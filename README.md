@@ -2,7 +2,7 @@
 
 A moddable tactical shooter for LAN parties: round-based, with a weapon buy phase each round, plus party modes such as Gun Game, TTT and Prop Hunt.
 
-> **Status: concept stage.** There is nothing playable yet.
+> **Status: early prototype (phase 1 of 10).** You can host, find each other on the LAN, walk around a test hall and shoot. No rounds, weapons or real graphics yet.
 
 ## Planned
 
@@ -22,10 +22,12 @@ Both are currently in German:
 
 - [Concept](docs/SubnetZero-Konzept.md)
 - [Build specification](docs/SubnetZero-Bauauftrag.md)
+- [Test guide for phase 1](docs/TEST-PHASE-1.md)
+- [Decisions](docs/ENTSCHEIDUNGEN.md)
 
 ## Contributing
 
-Ideas and feedback are welcome as issues. Please do not submit content from other games, or assets whose license does not allow redistribution.
+Ideas and feedback are welcome as issues. How to build and test is described in [CONTRIBUTING.md](CONTRIBUTING.md). Please do not submit content from other games, or assets whose license does not allow redistribution.
 
 ## License
 
@@ -35,4 +37,4 @@ Code is licensed under the [GNU GPL v3.0](LICENSE). Assets will be listed separa
 
 ## Deutsch
 
-SubnetZero ist ein modbarer Taktik-Shooter für LAN-Partys mit Waffenkauf pro Runde und Party-Modi wie Gun Game, TTT und Prop Hunt. Das Projekt ist noch in der Konzeptphase, spielbar ist noch nichts. Ideen und Rückmeldungen sind als Issue willkommen.
+SubnetZero ist ein modbarer Taktik-Shooter für LAN-Partys mit Waffenkauf pro Runde und Party-Modi wie Gun Game, TTT und Prop Hunt. Bisher gibt es einen frühen Prototyp: hosten, sich im LAN finden, durch eine Testhalle laufen und schießen. Ideen und Rückmeldungen sind als Issue willkommen.
