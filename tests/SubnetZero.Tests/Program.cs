@@ -25,7 +25,7 @@ internal static class Check
         That(MathF.Abs(actual - expected) <= tolerance, $"{what}: expected {expected} +/- {tolerance}, got {actual}");
 }
 
-/// <summary>Small test runner without external packages. Usage: [filter] or --load players seconds.</summary>
+/// <summary>Small test runner without external packages. Usage: [filter] or --load players seconds, or --scan.</summary>
 internal static class Program
 {
     private static int Main(string[] args)
@@ -33,6 +33,11 @@ internal static class Program
         if (args is ["--load", string players, string seconds])
         {
             return LoadTest.Run(int.Parse(players), int.Parse(seconds)) ? 0 : 1;
+        }
+
+        if (args is ["--scan"])
+        {
+            return Scan() ? 0 : 1;
         }
 
         string filter = args.FirstOrDefault() ?? "";
@@ -61,5 +66,35 @@ internal static class Program
 
         Console.WriteLine($"{tests.Count - failed} of {tests.Count} tests passed.");
         return failed == 0 && tests.Count > 0 ? 0 : 1;
+    }
+
+    /// <summary>Searches the real network and joins the first server. Helps to track down problems on a LAN.</summary>
+    private static bool Scan()
+    {
+        using var scanner = new Net.LanDiscoveryScanner();
+        long started = Stopwatch.GetTimestamp();
+        while (scanner.Servers.Count == 0 && Stopwatch.GetElapsedTime(started).TotalSeconds < 5)
+        {
+            scanner.Poll();
+            System.Threading.Thread.Sleep(5);
+        }
+
+        if (scanner.Servers.Count == 0)
+        {
+            Console.WriteLine("No server found.");
+            return false;
+        }
+
+        Net.FoundServer server = scanner.Servers[0];
+        Console.WriteLine($"Found \"{server.Info.Name}\" at {server.EndPoint} after {Stopwatch.GetElapsedTime(started).TotalMilliseconds:F0} ms");
+        using var client = new Net.GameClient(server.EndPoint, "Scan", "");
+        while (client.Status == Net.ClientStatus.Connecting)
+        {
+            client.Poll();
+            System.Threading.Thread.Sleep(5);
+        }
+
+        Console.WriteLine($"Join: {client.Status} {client.Reason}");
+        return client.Status == Net.ClientStatus.Connected;
     }
 }

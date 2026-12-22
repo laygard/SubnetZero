@@ -13,6 +13,9 @@ dotnet run -c Release --project tests/SubnetZero.Tests
 # 32 simulated clients for 30 seconds
 dotnet run -c Release --project tests/SubnetZero.Tests -- --load 32 30
 
+# Search the real network for a server and join it
+dotnet run -c Release --project tests/SubnetZero.Tests -- --scan
+
 # Game
 godot --path src/Game
 
