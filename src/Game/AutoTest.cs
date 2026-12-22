@@ -1,0 +1,227 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using SubnetZero.Core;
+using SubnetZero.Net;
+
+namespace SubnetZero.Game;
+
+/// <summary>
+/// Plays the acceptance test of phase 1 with two real game instances:
+/// one hosts, the other finds it by LAN search, joins, walks and shoots.
+/// Start with: godot -- --autotest host|join [--screenshots folder]
+/// </summary>
+public sealed partial class AutoTest : Node
+{
+    private const double TimeoutSeconds = 90;
+
+    private readonly Main m_Main;
+    private readonly bool m_Hosting;
+    private readonly string? m_ScreenshotFolder;
+    private readonly HashSet<string> m_Screenshots = [];
+    private Vector3? m_OtherStart;
+    private double m_Time;
+    private double m_DoneAt = double.MaxValue;
+    private bool m_Started;
+    private bool m_SawOtherMove;
+    private bool m_WasHit;
+    private bool m_ReachedLane;
+
+    private AutoTest(Main main, bool hosting, string? screenshotFolder)
+    {
+        m_Main = main;
+        m_Hosting = hosting;
+        m_ScreenshotFolder = screenshotFolder;
+    }
+
+    public string PlayerName => m_Hosting ? "Hosti" : "Gast";
+
+    public static AutoTest? FromCommandLine(Main main)
+    {
+        string[] arguments = OS.GetCmdlineUserArgs();
+        int index = Array.IndexOf(arguments, "--autotest");
+        if (index < 0 || index + 1 >= arguments.Length)
+        {
+            return null;
+        }
+
+        int folder = Array.IndexOf(arguments, "--screenshots");
+        return new AutoTest(main, arguments[index + 1] == "host", folder >= 0 && folder + 1 < arguments.Length ? arguments[folder + 1] : null);
+    }
+
+    public override void _Process(double delta)
+    {
+        m_Time += delta;
+        if (m_Time > TimeoutSeconds)
+        {
+            Finish(false, $"timeout; other moved: {m_SawOtherMove}, was hit: {m_WasHit}, menu: {m_Main.Menu.ShownText}");
+            return;
+        }
+
+        if (m_Main.Session is null)
+        {
+            DriveMenus();
+            return;
+        }
+
+        m_Main.Session.InputOverride ??= Drive;
+        Observe(m_Main.Session);
+        if (m_Time >= m_DoneAt)
+        {
+            Finish(true, $"search, join, movement and hits work; ping {m_Main.Session.Client.PingMilliseconds:F1} ms");
+        }
+    }
+
+    private void DriveMenus()
+    {
+        if (m_Started && m_Main.Menu.ShownText.Contains(Loca.Text("leave.title")))
+        {
+            Finish(false, $"disconnected: {m_Main.Menu.ShownText}");
+        }
+
+        if (m_Time < 1)
+        {
+            return;
+        }
+
+        Screenshot("main-menu");
+        if (m_Time < 2)
+        {
+            return;
+        }
+
+        if (m_Hosting)
+        {
+            if (!m_Started)
+            {
+                m_Started = true;
+                m_Main.Menu.Select(2);
+                Screenshot("host-menu");
+            }
+            else if (m_Time > 3)
+            {
+                m_Main.Menu.Select(1);
+            }
+
+            return;
+        }
+
+        if (!m_Started)
+        {
+            m_Started = true;
+            m_Main.Menu.Select(1);
+        }
+        else if (m_Main.Menu.ShownText.Contains("2. Autotest"))
+        {
+            Screenshot("server-list");
+            if (m_Time > 4)
+            {
+                m_Main.Menu.Select(2);
+            }
+        }
+    }
+
+    private void Observe(GameSession session)
+    {
+        GameClient client = session.Client;
+        if (client.Status != ClientStatus.Connected)
+        {
+            return;
+        }
+
+        PlayerSnapshot? other = client.GetRemotePlayers().Cast<PlayerSnapshot?>().FirstOrDefault();
+        if (other is { Alive: true } visible)
+        {
+            Vector3 position = WorldView.ToGodot(visible.Position);
+            m_OtherStart ??= position;
+            m_SawOtherMove |= position.DistanceTo(m_OtherStart.Value) > 2;
+        }
+
+        m_WasHit |= client.Health < client.Session.MaxHealth;
+        ushort self = client.Session.PlayerId;
+        bool ownHit = session.ReceivedShots.Any(shot => shot.ShooterId == self && shot.VictimId != 0);
+        bool ownKill = session.ReceivedShots.Any(shot => shot.ShooterId == self && shot.Killed);
+        if (m_ReachedLane)
+        {
+            Screenshot("in-game");
+        }
+
+        if (ownHit)
+        {
+            Screenshot("hit");
+        }
+
+        bool done = m_SawOtherMove && (m_Hosting ? m_WasHit && session.ReceivedShots.Any(shot => shot.Killed) : ownKill);
+        if (done && m_DoneAt == double.MaxValue)
+        {
+            // The host stays longer, so that the guest can finish without a lost connection.
+            m_DoneAt = m_Time + (m_Hosting ? 6 : 2);
+        }
+    }
+
+    /// <summary>Walks to the free lane of the test hall. There the guest shoots at the host.</summary>
+    private (InputButtons Buttons, float Yaw, float Pitch) Drive(GameClient client)
+    {
+        System.Numerics.Vector3 position = client.State.Position;
+        var wall = new System.Numerics.Vector3(-17.5f, 0, 0);
+        var target = m_Hosting ? new System.Numerics.Vector3(-13, 0, 0) : wall;
+        if (!client.Alive)
+        {
+            m_ReachedLane = false;
+            return default;
+        }
+
+        bool onLane = MathF.Abs(position.Z) < 0.5f && position.X < -10;
+        System.Numerics.Vector3 way = (onLane ? target : wall) - position;
+        way.Y = 0;
+        if (way.Length() > 0.4f)
+        {
+            // Along the outer walls first: from the far side that is around all obstacles.
+            if (!onLane && position.X > -16 && MathF.Abs(position.Z) < 13.8f)
+            {
+                way = new System.Numerics.Vector3(0, 0, position.Z >= 0 ? 1 : -1);
+            }
+            else if (!onLane && position.X > -17.2f)
+            {
+                way = new System.Numerics.Vector3(-1, 0, 0);
+            }
+
+            return (InputButtons.Forward, MathF.Atan2(-way.X, -way.Z), 0);
+        }
+
+        m_ReachedLane = true;
+        PlayerSnapshot? other = client.GetRemotePlayers().Cast<PlayerSnapshot?>().FirstOrDefault(player => player is { Alive: true });
+        if (other is not { } visible)
+        {
+            return (InputButtons.None, client.State.Yaw, 0);
+        }
+
+        System.Numerics.Vector3 aim = System.Numerics.Vector3.Normalize(
+            visible.Position + new System.Numerics.Vector3(0, 1.1f, 0) - client.State.EyePosition);
+        bool clear = MathF.Abs(visible.Position.Z) < 1 && visible.Position.X < -10;
+        InputButtons buttons = !m_Hosting && clear ? InputButtons.Fire : InputButtons.None;
+        return (buttons, MathF.Atan2(-aim.X, -aim.Z), MathF.Asin(aim.Y));
+    }
+
+    private async void Screenshot(string name)
+    {
+        if (m_ScreenshotFolder is null || !m_Screenshots.Add(name))
+        {
+            return;
+        }
+
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        string path = $"{m_ScreenshotFolder}/{(m_Hosting ? "host" : "join")}-{name}.png";
+        Error error = GetViewport().GetTexture().GetImage().SavePng(path);
+        GD.Print($"screenshot {path}: {error}");
+    }
+
+    private void Finish(bool passed, string message)
+    {
+        GD.Print($"AUTOTEST {(m_Hosting ? "host" : "join")} {(passed ? "PASSED" : "FAILED")}: {message}");
+        SetProcess(false);
+        GetTree().Quit(passed ? 0 : 1);
+    }
+}
