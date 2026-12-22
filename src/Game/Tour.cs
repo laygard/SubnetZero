@@ -11,7 +11,7 @@ using Vector3 = System.Numerics.Vector3;
 namespace SubnetZero.Game;
 
 /// <summary>Hosts a match in the arena, fills it with simulated players and shows weapons and menus one after the other.</summary>
-internal sealed class Tour(Main main, bool isShort)
+internal sealed class Tour(Main main, bool isShort, bool isTactical)
 {
     private const int Extras = 9;
 
@@ -22,6 +22,7 @@ internal sealed class Tour(Main main, bool isShort)
     private double m_Wait = 1;
     private bool m_AimAtOthers;
     private int m_Figure;
+    private string m_WaitForPhase = "";
     private Thread? m_Thread;
     private volatile bool m_Stop;
 
@@ -33,7 +34,14 @@ internal sealed class Tour(Main main, bool isShort)
             if ((m_Wait -= delta) <= 0)
             {
                 main.StartHosting();
-                Plan(screenshot);
+                if (isTactical)
+                {
+                    PlanTactical(screenshot);
+                }
+                else
+                {
+                    Plan(screenshot);
+                }
             }
 
             return false;
@@ -54,11 +62,12 @@ internal sealed class Tour(Main main, bool isShort)
             m_Thread.Start();
         }
 
-        if ((m_Wait -= delta) > 0)
+        if ((m_Wait -= delta) > 0 || (m_WaitForPhase.Length > 0 && session.Client.Phase != m_WaitForPhase))
         {
             return false;
         }
 
+        m_WaitForPhase = "";
         if (!m_Steps.TryDequeue(out var step))
         {
             m_Stop = true;
@@ -147,6 +156,49 @@ internal sealed class Tour(Main main, bool isShort)
         }
     }
 
+    /// <summary>One round of the tactical mode: shop, smoke, target areas and an armed charge.</summary>
+    private void PlanTactical(Action<string> screenshot)
+    {
+        void Step(double seconds, Action action) => m_Steps.Enqueue((seconds, action));
+        void View(string name, Godot.Vector3 from, Godot.Vector3 to)
+        {
+            Step(0.5, () => main.GetViewport().GetCamera3D().LookAtFromPosition(from, to, Godot.Vector3.Up));
+            Step(0.6, () => screenshot(name));
+        }
+
+        Step(0.1, () => m_WaitForPhase = "buy");
+        Step(1, () => main.ShowWeaponMenu());
+        Step(0.6, () => screenshot("shop"));
+        Step(0.5, () => main.ShowWeaponClass("shop.grenades", WeaponClass.Grenade));
+        Step(0.6, () => screenshot("shop-grenades"));
+        Step(0.5, () =>
+        {
+            main.Menu.Select(0);
+            main.Menu.Select(0);
+            foreach (string id in new[] { "base:rifle_heavy", "base:grenade_smoke", "base:grenade_frag", "base:vest_helmet" })
+            {
+                main.Session!.Client.Buy(id);
+            }
+        });
+        Step(0.1, () => m_WaitForPhase = "live");
+        Step(0.5, () => screenshot("round-start"));
+        Step(1, () => m_Slot = 4);
+        Step(0.4, () => m_Buttons = InputButtons.Fire);
+        Step(3.4, () => m_Buttons = InputButtons.None);
+        Step(0.5, () => screenshot("smoke"));
+        Step(1, () =>
+        {
+            main.Session!.Hud.Visible = false;
+            var camera = new Godot.Camera3D { Fov = 62 };
+            main.Session.AddChild(camera);
+            camera.MakeCurrent();
+        });
+        View("overview", new Godot.Vector3(30, 26, 40), new Godot.Vector3(-3, 0, -4));
+        View("site-a", new Godot.Vector3(17.5f, 4.4f, -4), new Godot.Vector3(27, 0.6f, -14));
+        View("site-b", new Godot.Vector3(-17, 5, -3), new Godot.Vector3(-29, 0, -15));
+        View("middle", new Godot.Vector3(-10.5f, 2.2f, 17), new Godot.Vector3(-3, 1, -6));
+    }
+
     private void ShowFigure()
     {
         List<PlayerSnapshot> alive = main.Session!.Client.GetRemotePlayers().Where(player => player.Alive).ToList();
@@ -184,6 +236,7 @@ internal sealed class Tour(Main main, bool isShort)
         private readonly Random m_Random;
         private readonly int m_Number;
         private bool m_Introduced;
+        private uint m_ShoppedInLife;
         private double m_TickTime;
         private float m_Yaw;
         private InputButtons m_Buttons = InputButtons.Forward;
@@ -227,6 +280,12 @@ internal sealed class Tour(Main main, bool isShort)
                 m_Client.SendCosmetics(new Cosmetics((byte)(m_Number % 3 == 0 ? 1 : 0), []));
             }
 
+            if (m_ShoppedInLife != m_Client.Life && m_Client.Own.ShopOpen && m_Client.Phase == "buy")
+            {
+                m_ShoppedInLife = m_Client.Life;
+                m_Client.Buy(m_Number % 2 == 0 ? "base:rifle_allround" : "base:smg_compact");
+            }
+
             while (m_TickTime >= m_Client.TickSeconds)
             {
                 m_TickTime -= m_Client.TickSeconds;
@@ -246,7 +305,7 @@ internal sealed class Tour(Main main, bool isShort)
                     buttons = m_Random.Next(12) == 0 ? InputButtons.Fire : InputButtons.Left;
                 }
 
-                m_Client.Tick(buttons, yaw, pitch, 1);
+                m_Client.Tick(buttons, yaw, pitch, m_Client.State.Primary.IsEmpty ? (byte)2 : (byte)1);
             }
 
             while (m_Client.TryGetEvent(out _))

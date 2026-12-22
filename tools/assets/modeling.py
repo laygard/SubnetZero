@@ -358,10 +358,11 @@ def anchor(name, position, parent):
 
 
 def export(path, **options):
+    options.setdefault("export_tangents", options.get("export_texcoords", True))
     os.makedirs(os.path.dirname(path), exist_ok=True)
     bpy.ops.export_scene.gltf(
         filepath=path, export_format="GLB", export_image_format="JPEG", export_image_quality=88,
-        export_tangents=True, export_yup=True, export_apply=False, **options)
+        export_yup=True, export_apply=False, **options)
 
 
 def triangles(item):

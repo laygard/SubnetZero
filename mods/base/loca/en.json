@@ -78,5 +78,7 @@
   "radio.enemy": "Enemy spotted!",
   "radio.help": "Need help!",
   "radio.clear": "Area is clear.",
-  "radio.thanks": "Thanks!"
+  "radio.thanks": "Thanks!",
+  "shop.wrong_team": "Only for defenders.",
+  "map.power_plant": "Power plant"
 }

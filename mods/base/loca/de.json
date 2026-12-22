@@ -78,5 +78,7 @@
   "radio.enemy": "Gegner gesichtet!",
   "radio.help": "Brauche Hilfe!",
   "radio.clear": "Bereich ist sauber.",
-  "radio.thanks": "Danke!"
+  "radio.thanks": "Danke!",
+  "shop.wrong_team": "Das gibt es nur für die Verteidiger.",
+  "map.power_plant": "Kraftwerk"
 }

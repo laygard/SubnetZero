@@ -14,6 +14,7 @@ public sealed partial class GameSession : Node3D
     private const float RadiansPerPixel = 0.0022f;
     private const int MaxTicksPerFrame = 8;
     private const float NormalFov = 62;
+    private const float SecondsBeforeSpectating = 2;
 
     private static readonly (Key Key, InputButtons Button)[] m_Keys =
     [
@@ -25,6 +26,7 @@ public sealed partial class GameSession : Node3D
         (Key.Ctrl, InputButtons.Crouch),
         (Key.Shift, InputButtons.Walk),
         (Key.R, InputButtons.Reload),
+        (Key.E, InputButtons.Use),
     ];
 
     private readonly GameClient m_Client;
@@ -47,6 +49,9 @@ public sealed partial class GameSession : Node3D
     private float m_ReloadPose;
     private Vector2 m_ShownRecoil;
     private byte m_Slot;
+    private int m_SpectatedIndex;
+    private float m_DeadFor;
+    private int m_LastMoney;
     private byte m_PreviousSlot = 2;
     private int m_ShownWeapon = -1;
     private int m_LastHealth;
@@ -129,6 +134,9 @@ public sealed partial class GameSession : Node3D
                 m_Pitch = Mathf.Clamp(m_Pitch - (motion.ScreenRelative.Y * scale), -PlayerInput.MaxPitch, PlayerInput.MaxPitch);
                 break;
             // Remember short presses, so nothing is lost between two ticks.
+            case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } when IsSpectating:
+                m_SpectatedIndex++;
+                break;
             case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }:
                 m_Tapped |= InputButtons.Fire;
                 break;
@@ -136,13 +144,19 @@ public sealed partial class GameSession : Node3D
                 m_Tapped |= InputButtons.Jump;
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.WheelUp, Pressed: true }:
-                SelectSlot((byte)(ActiveSlot == 1 ? 3 : ActiveSlot - 1));
+                SelectNextSlot(-1);
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.WheelDown, Pressed: true }:
-                SelectSlot((byte)(ActiveSlot == 3 ? 1 : ActiveSlot + 1));
+                SelectNextSlot(1);
                 break;
             case InputEventKey { PhysicalKeycode: >= Key.Key1 and <= Key.Key3, Pressed: true, Echo: false } key:
                 SelectSlot((byte)(key.PhysicalKeycode - Key.Key0));
+                break;
+            case InputEventKey { PhysicalKeycode: Key.Key4, Pressed: true, Echo: false }:
+                SelectGrenade();
+                break;
+            case InputEventKey { PhysicalKeycode: Key.G, Pressed: true, Echo: false }:
+                m_Client.DropWeapon();
                 break;
             case InputEventKey { PhysicalKeycode: Key.Q, Pressed: true, Echo: false }:
                 SelectSlot(m_PreviousSlot);
@@ -207,10 +221,30 @@ public sealed partial class GameSession : Node3D
             switch (message)
             {
                 case HudMessage hud:
-                    m_Hud.SetModLine(hud.Key, hud.Text);
+                    m_Hud.SetModLine(hud.Key, Loca.Message(hud.Text));
                     break;
                 case NoticeMessage notice:
-                    m_Hud.ShowNotice(notice.Text);
+                    m_Hud.ShowNotice(Loca.Message(notice.Text));
+                    break;
+                case ChatMessage chat:
+                    m_Hud.AddMessage(Loca.Message(chat.Text));
+                    break;
+                case BannerMessage banner:
+                    m_Hud.ShowBanner(Loca.Message(banner.Text), banner.Seconds);
+                    break;
+                case FlashMessage flash:
+                    m_Hud.ShowFlash(flash.Seconds);
+                    break;
+                case SmokeMessage smoke:
+                    m_World.ShowSmoke(WorldView.ToGodot(smoke.Position), smoke.Radius, smoke.Seconds);
+                    PlayAt("base:assets/sounds/smoke.wav", smoke.Position, 30);
+                    break;
+                case ExplosionMessage explosion:
+                    m_World.ShowExplosion(WorldView.ToGodot(explosion.Position), explosion.Radius);
+                    PlayAt(explosion.Radius > 0 ? "base:assets/sounds/explosion.wav" : "base:assets/sounds/flash.wav", explosion.Position, 120);
+                    break;
+                case FieldClearedMessage:
+                    m_World.ClearSmoke();
                     break;
                 case MenuMessage menu:
                     MenuRequested?.Invoke(menu);
@@ -225,6 +259,14 @@ public sealed partial class GameSession : Node3D
                     m_World.ShowLine(WorldView.ToGodot(line.From), WorldView.ToGodot(line.To), Color.FromString(line.Color, Colors.White), line.Seconds);
                     break;
             }
+        }
+    }
+
+    private void PlayAt(string file, System.Numerics.Vector3 position, float distance)
+    {
+        if (m_Assets!.Sound(file) is AudioStream stream)
+        {
+            m_World.PlayAt(WorldView.ToGodot(position), stream, distance);
         }
     }
 
@@ -271,8 +313,9 @@ public sealed partial class GameSession : Node3D
             m_ShownLife = m_Client.Life;
             m_Yaw = m_Client.SpawnYaw;
             m_Pitch = 0;
-            m_Slot = 1;
+            m_Slot = 0;
             m_PreviousSlot = 2;
+            m_DeadFor = 0;
             m_StepOffset = 0;
             m_LastHealth = m_Client.Health;
         }
@@ -298,6 +341,9 @@ public sealed partial class GameSession : Node3D
                 ShowOwnShot(predicted);
             }
 
+            // Only a wish. Once it is fulfilled, the server may change the weapon without being overruled.
+            m_Slot = m_Client.State.ActiveSlot == m_Slot || m_Client.State.SlotAt(m_Slot).IsEmpty ? (byte)0 : m_Slot;
+
             float climbed = m_Client.State.Position.Y - before.Position.Y;
             if (before.OnGround && m_Client.State.OnGround && Mathf.Abs(climbed) > 0.05f)
             {
@@ -315,7 +361,27 @@ public sealed partial class GameSession : Node3D
         m_Client.SmoothCorrection((float)delta);
         UpdateCamera((float)delta, (float)(m_TickTime / tickSeconds));
         UpdateViewModel((float)delta);
-        m_World.ShowPlayers(m_Client.GetRemotePlayers(), m_Client, (float)delta);
+        IReadOnlyList<PlayerSnapshot> players = m_Client.GetRemotePlayers();
+        m_DeadFor = m_Client.Alive ? 0 : m_DeadFor + (float)delta;
+        ushort watched = 0;
+        if (IsSpectating && Spectated(players) is PlayerSnapshot target)
+        {
+            watched = target.PlayerId;
+            float height = (target.Crouching ? PlayerState.CrouchingHeight : PlayerState.StandingHeight) - PlayerState.EyeBelowTop;
+            m_Camera.Position = WorldView.ToGodot(target.Position) + new Vector3(0, height, 0);
+            m_Camera.Rotation = new Vector3(target.Pitch, target.Yaw, 0);
+            m_Camera.Fov = NormalFov;
+        }
+
+        m_Hud.ShowSpectated(watched == 0 ? "" : NameOf(watched));
+        m_Hud.ShowSmoke(m_World.SmokeAt(m_Camera.Position));
+        if (m_Client.Own.Money < m_LastMoney && m_Client.Own.ShopOpen && m_Assets!.Sound("base:assets/sounds/buy.wav") is AudioStream bought)
+        {
+            Play(m_Feedback, bought);
+        }
+
+        m_LastMoney = m_Client.Own.Money;
+        m_World.ShowPlayers(players, m_Client, (float)delta, hidden: watched);
         m_World.ShowEntities(m_Client.Entities, (float)delta);
     }
 
@@ -363,11 +429,52 @@ public sealed partial class GameSession : Node3D
 
     private void SelectSlot(byte slot)
     {
-        if (slot != m_Slot)
+        if (slot != ActiveSlot && !m_Client.State.SlotAt(slot).IsEmpty)
         {
-            m_PreviousSlot = m_Slot;
+            m_PreviousSlot = ActiveSlot;
             m_Slot = slot;
         }
+    }
+
+    private void SelectNextSlot(int step)
+    {
+        int slot = m_Slot != 0 ? m_Slot : ActiveSlot;
+        do
+        {
+            slot = Mathf.PosMod(slot - 1 + step, WeaponHandling.LastSlot) + 1;
+        }
+        while (m_Client.State.SlotAt(slot).IsEmpty);
+        SelectSlot((byte)slot);
+    }
+
+    /// <summary>The same key goes through all grenades that are carried.</summary>
+    private void SelectGrenade()
+    {
+        int count = WeaponHandling.LastSlot - WeaponHandling.FirstGrenadeSlot + 1;
+        int start = ActiveSlot >= WeaponHandling.FirstGrenadeSlot ? ActiveSlot - WeaponHandling.FirstGrenadeSlot : -1;
+        for (int i = 1; i <= count; i++)
+        {
+            int slot = WeaponHandling.FirstGrenadeSlot + ((start + i + count) % count);
+            if (!m_Client.State.SlotAt(slot).IsEmpty)
+            {
+                SelectSlot((byte)slot);
+                return;
+            }
+        }
+    }
+
+    private GameModeInfo Mode => m_Client.Content.Modes[m_Client.Session.ModeId];
+
+    /// <summary>Out of the round: watch the others until the next one starts.</summary>
+    private bool IsSpectating => m_Client.Status == ClientStatus.Connected && !m_Client.Alive && !Mode.Respawn && m_DeadFor > SecondsBeforeSpectating;
+
+    /// <summary>Own team first. Nobody watches the opponents while friends are still alive.</summary>
+    private PlayerSnapshot? Spectated(IReadOnlyList<PlayerSnapshot> players)
+    {
+        List<PlayerSnapshot> alive = players.Where(player => player.Alive).OrderBy(player => player.PlayerId).ToList();
+        List<PlayerSnapshot> friends = alive.Where(player => m_Client.Session.HasTeams && player.Team == m_Client.Team).ToList();
+        List<PlayerSnapshot> choice = friends.Count > 0 ? friends : alive;
+        return choice.Count > 0 ? choice[m_SpectatedIndex % choice.Count] : null;
     }
 
     private void UpdateCamera(float delta, float alpha)
@@ -387,7 +494,7 @@ public sealed partial class GameSession : Node3D
     private void UpdateViewModel(float delta)
     {
         PlayerState state = m_Client.State;
-        if (m_ShownWeapon != state.Active.Weapon)
+        if (m_ShownWeapon != state.Active.Weapon && !state.Active.IsEmpty)
         {
             m_ShownWeapon = state.Active.Weapon;
             foreach (Node old in m_ViewModel.GetChildren())
@@ -483,12 +590,16 @@ public sealed partial class GameSession : Node3D
             {
                 Weapon weapon = m_Client.Weapons[item.Shot.Weapon];
                 Vector3 muzzle = m_World.MuzzleOf(item.ShooterId) ?? (WorldView.ToGodot(item.Shot.Origin) + new Vector3(0, -0.15f, 0));
-                if (weapon.Class != WeaponClass.Melee)
+                if (weapon.Class != WeaponClass.Melee && !weapon.IsGrenade)
                 {
                     m_World.ShowFlash(muzzle);
                 }
 
-                m_World.ShowShot(muzzle, m_Client.TraceForDisplay(item.Shot, item.ShooterId), weapon);
+                if (!weapon.IsGrenade)
+                {
+                    m_World.ShowShot(muzzle, m_Client.TraceForDisplay(item.Shot, item.ShooterId), weapon);
+                }
+
                 m_World.PlayAt(muzzle, m_Assets!.Sound(weapon.Sounds.GetValueOrDefault("shot")) ?? SoundBank.ShotOf(weapon), SoundBank.DistanceOf(weapon), 0.96f + (GD.Randf() * 0.08f));
             }
 
@@ -522,6 +633,11 @@ public sealed partial class GameSession : Node3D
         Play(m_OwnShot, m_Assets!.Sound(weapon.Sounds.GetValueOrDefault("shot")) ?? SoundBank.ShotOf(weapon));
         bool zoomed = m_Client.State.Zoomed;
         Vector3 muzzle = zoomed || m_ShownModel is null ? m_Camera.ToGlobal(new Vector3(0, -0.1f, -0.3f)) : m_ShownModel.ToGlobal(m_ShownModel.Muzzle);
+        if (weapon.IsGrenade)
+        {
+            return;
+        }
+
         if (!zoomed && weapon.Class != WeaponClass.Melee)
         {
             m_World.ShowFlash(muzzle);

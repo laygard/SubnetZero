@@ -23,6 +23,13 @@ public sealed class UserSettings
     public string HostMap { get; set; } = "base:arena";
     public int HostKillLimit { get; set; } = 30;
     public int HostTimeMinutes { get; set; } = 10;
+    public bool HostFriendlyFire { get; set; }
+
+    /// <summary>Changed rules for each mode.</summary>
+    public Dictionary<string, Dictionary<string, double>> HostRules { get; set; } = [];
+
+    /// <summary>Random number that lets a server recognize this player after a lost connection.</summary>
+    public ulong PlayerKey { get; set; }
     public string Primary { get; set; } = "";
     public string Secondary { get; set; } = "";
 
@@ -77,6 +84,8 @@ public sealed class UserSettings
         settings.Quality = Math.Clamp(settings.Quality, 0, 2);
         settings.Mods ??= [];
         settings.Skins ??= [];
+        settings.HostRules ??= [];
+        settings.PlayerKey = settings.PlayerKey == 0 ? (ulong)Random.Shared.NextInt64(1, long.MaxValue) : settings.PlayerKey;
         settings.ActionKeys ??= [];
         settings.HostKillLimit = Math.Clamp(settings.HostKillLimit, 0, 10000);
         settings.HostTimeMinutes = Math.Clamp(settings.HostTimeMinutes, 0, 1440);

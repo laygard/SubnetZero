@@ -29,6 +29,15 @@ public sealed partial class Hud : Control
     private readonly Label m_Score = CreateLabel(24);
     private readonly Label m_ModLines = CreateLabel(22);
     private readonly SortedDictionary<string, string> m_ModTexts = [];
+    private readonly Label m_Money = CreateLabel(30);
+    private readonly Label m_Grenades = CreateLabel(20);
+    private readonly Label m_Phase = CreateLabel(26);
+    private readonly Label m_Spectated = CreateLabel(26);
+    private readonly ColorRect m_Smoke = new() { Color = new Color(0.66f, 0.67f, 0.68f, 0), MouseFilter = MouseFilterEnum.Ignore };
+    private readonly ColorRect m_Flash = new() { Color = new Color(1, 1, 1, 0), MouseFilter = MouseFilterEnum.Ignore };
+    private string m_BannerText = "";
+    private double m_BannerLeft;
+    private float m_FlashLeft;
     private readonly ColorRect m_Pain = new() { Color = new Color(0.8f, 0, 0, 0), MouseFilter = MouseFilterEnum.Ignore };
     private readonly List<(string Text, double Left)> m_MessageList = [];
     private string m_Notice = "";
@@ -43,11 +52,20 @@ public sealed partial class Hud : Control
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
+        // Smoke and flash are below the texts, so health and time stay readable.
+        AddChild(m_Smoke);
+        m_Smoke.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        AddChild(m_Flash);
+        m_Flash.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(m_Pain);
         m_Pain.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         Place(m_Health, LayoutPreset.BottomLeft, new Vector2(60, -100));
         Place(m_Ammo, LayoutPreset.BottomRight, new Vector2(-460, -100), new Vector2(400, 45), HorizontalAlignment.Right);
         Place(m_Weapon, LayoutPreset.BottomRight, new Vector2(-460, -140), new Vector2(400, 30), HorizontalAlignment.Right);
+        Place(m_Money, LayoutPreset.BottomLeft, new Vector2(60, -148));
+        Place(m_Grenades, LayoutPreset.BottomRight, new Vector2(-860, -172), new Vector2(800, 24), HorizontalAlignment.Right);
+        Place(m_Phase, LayoutPreset.CenterTop, new Vector2(-450, 62), new Vector2(900, 30), HorizontalAlignment.Center);
+        Place(m_Spectated, LayoutPreset.CenterBottom, new Vector2(-500, -110), new Vector2(1000, 32), HorizontalAlignment.Center);
         Place(m_Status, LayoutPreset.TopLeft, new Vector2(60, 24));
         Place(m_Host, LayoutPreset.TopLeft, new Vector2(60, 56));
         Place(m_Match, LayoutPreset.CenterTop, new Vector2(-450, 20), new Vector2(900, 36), HorizontalAlignment.Center);
@@ -91,18 +109,26 @@ public sealed partial class Hud : Control
 
         m_ModLines.Text = menuOpen || !playing ? "" : string.Join('\n', m_ModTexts.Values);
         m_Match.Text = FormatMatch(client);
-        m_Controls.Text = m_ControlsLeft > 0 && playing ? Loca.Text(client.Session.HasTeams ? "game.controls" : "game.controls_solo") : "";
+        m_Controls.Text = m_ControlsLeft > 0 && playing ? Loca.Text(ControlsKey(client)) : "";
         if (!playing)
         {
             m_Banner.Text = FormatResult(client);
             m_Center.Text = "";
-            m_Health.Text = m_Ammo.Text = m_Weapon.Text = "";
+            m_Health.Text = m_Ammo.Text = m_Weapon.Text = m_Money.Text = m_Grenades.Text = m_Phase.Text = "";
             m_Scoped = false;
             QueueRedraw();
             return;
         }
 
-        m_Health.Text = Loca.Text("game.health", client.Health);
+        OwnStatus own = client.Own;
+        bool shop = client.Content.Modes[client.Session.ModeId].Shop;
+        m_Health.Text = !client.Alive ? ""
+            : own.Armor > 0 ? Loca.Text(own.Helmet ? "game.health_helmet" : "game.health_armor", own.Health, own.Armor) : Loca.Text("game.health", own.Health);
+        m_Money.Text = shop ? Loca.Text("game.money", own.Money.ToString("N0")) : "";
+        string phase = Loca.Text($"phase.{client.Phase}");
+        m_Phase.Text = m_BannerLeft > 0 || phase.StartsWith("phase.") ? "" : phase;
+        m_Banner.Text = m_BannerLeft > 0 ? m_BannerText : "";
+        m_Grenades.Text = client.Alive ? FormatGrenades(client) : "";
         m_Center.Text = CenterText(client);
         ShowWeapon(client, fieldOfView);
     }
@@ -118,6 +144,39 @@ public sealed partial class Hud : Control
         {
             m_ModTexts[key] = text;
         }
+    }
+
+    /// <summary>Large text for a few seconds, for example at the end of a round.</summary>
+    public void ShowBanner(string text, float seconds)
+    {
+        m_BannerText = text;
+        m_BannerLeft = seconds;
+    }
+
+    public void ShowFlash(float seconds) => m_FlashLeft = Mathf.Max(m_FlashLeft, seconds);
+
+    /// <param name="density">0 to 1, how thick the smoke is around the eyes.</param>
+    public void ShowSmoke(float density) => m_Smoke.Color = m_Smoke.Color with { A = density };
+
+    public void ShowSpectated(string name) => m_Spectated.Text = name.Length == 0 ? "" : Loca.Text("game.spectating", name);
+
+    private static string ControlsKey(GameClient client) => client.Content.Modes[client.Session.ModeId].Shop ? "game.controls_shop"
+        : client.Session.HasTeams ? "game.controls" : "game.controls_solo";
+
+    private static string FormatGrenades(GameClient client)
+    {
+        var parts = new List<string>();
+        for (int slot = WeaponHandling.FirstGrenadeSlot; slot <= WeaponHandling.LastSlot; slot++)
+        {
+            WeaponSlot content = client.State.SlotAt(slot);
+            if (!content.IsEmpty && content.Magazine > 0)
+            {
+                string name = Loca.Text(client.Weapons[content.Weapon].NameKey);
+                parts.Add(content.Magazine > 1 ? Loca.Text("game.several", content.Magazine, name) : name);
+            }
+        }
+
+        return string.Join("   ", parts);
     }
 
     public void ShowHitMarker() => m_HitMarkerLeft = HitMarkerSeconds;
@@ -143,6 +202,10 @@ public sealed partial class Hud : Control
         m_Messages.Text = string.Join('\n', m_MessageList.TakeLast(6).Select(message => message.Text));
         m_HitMarkerLeft -= delta;
         m_NoticeLeft -= delta;
+        m_BannerLeft -= delta;
+        m_FlashLeft = Mathf.Max(0, m_FlashLeft - (float)delta);
+        // Completely white at first, then the view slowly returns.
+        m_Flash.Color = m_Flash.Color with { A = Mathf.Clamp(m_FlashLeft / 1.6f, 0, 1) };
         m_ControlsLeft -= delta;
         m_Pain.Color = m_Pain.Color with { A = Mathf.MoveToward(m_Pain.Color.A, 0, (float)delta * 0.8f) };
         QueueRedraw();
@@ -202,7 +265,7 @@ public sealed partial class Hud : Control
     {
         if (!client.Alive && client.Life != 0)
         {
-            return Loca.Text("game.dead");
+            return client.Content.Modes[client.Session.ModeId].Respawn ? Loca.Text("game.dead") : "";
         }
 
         if (m_NoticeLeft > 0)
@@ -218,7 +281,7 @@ public sealed partial class Hud : Control
         Weapon weapon = client.ActiveWeapon;
         WeaponSlot slot = client.State.Active;
         m_Weapon.Text = client.Alive ? Loca.Text(weapon.NameKey) : "";
-        m_Ammo.Text = client.Alive && weapon.Magazine > 0 ? Loca.Text("game.ammo", slot.Magazine, slot.Reserve) : "";
+        m_Ammo.Text = client.Alive && weapon.Magazine > 0 && !weapon.IsGrenade ? Loca.Text("game.ammo", slot.Magazine, slot.Reserve) : "";
         m_Scoped = client.Alive && client.State.Zoomed;
         float spread = WeaponHandling.SpreadOf(client.State, weapon, client.Session.Movement);
         float pixels = Mathf.Tan(spread) / Mathf.Tan(Mathf.DegToRad(fieldOfView) / 2) * Size.Y / 2;
@@ -239,7 +302,7 @@ public sealed partial class Hud : Control
         string score = client.Session.HasTeams
             ? Loca.Text("game.score_teams", time, match.BlueKills, match.RedKills)
             : Loca.Text("game.score_solo", time, own, best);
-        return client.Session.KillLimit > 0 ? $"{score}   {Loca.Text("game.goal", client.Session.KillLimit)}" : score;
+        return match.Goal > 0 ? $"{score}   {Loca.Text("game.goal", match.Goal)}" : score;
     }
 
     private static string FormatResult(GameClient client)

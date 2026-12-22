@@ -1,7 +1,7 @@
 -- A grappling hook: hold the key to be pulled towards the place you look at.
 local RANGE, SPEED, COOLDOWN = 35, 15, 2
 
-local action = game.action("hook", "action.example_grapple", "E")
+local action = game.action("hook", "action.example_grapple", "F")
 
 local function release(player)
     local data = player.data
