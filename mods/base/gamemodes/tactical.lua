@@ -100,6 +100,91 @@ game.on("EntityTouched", function(event)
     end
 end)
 
+-- ---------- Bots ----------
+
+local bots = {}
+
+-- Rich teams buy rifles and armor, poor ones save or take something small.
+function bots.shop(player)
+    local function try(id) return player:buy(id) end
+    local money = player:money()
+    if money >= 5700 and math.random(5) == 1 then
+        try("base:sniper_heavy")
+    elseif money >= 3350 then
+        try(math.random(2) == 1 and "base:rifle_heavy" or "base:rifle_allround")
+    elseif money >= 1900 and math.random(3) > 1 then
+        try(math.random(4) == 1 and "base:shotgun_pump" or "base:smg_compact")
+    elseif money >= 1000 and math.random(4) == 1 then
+        try("base:pistol_revolver")
+    end
+    if player:money() >= 1000 then try("base:vest_helmet") elseif player:money() >= 650 and money > 1500 then try("base:vest") end
+    if player:team() ~= attackers and player:money() >= 400 and math.random(2) == 1 then try(KIT) end
+    if player:money() >= 300 and math.random(2) == 1 then try("base:grenade_frag") end
+    if player:money() >= 200 and math.random(2) == 1 then try("base:grenade_flash") end
+end
+
+function bots.near(position, spread)
+    return { x = position.x + (math.random() * 2 - 1) * spread, y = position.y, z = position.z + (math.random() * 2 - 1) * spread }
+end
+
+-- At the start of a round everybody gets a target. Attackers go together, defenders split up.
+function bots.plan()
+    local sites = { game.zone("site_a"), game.zone("site_b") }
+    if not sites[1] or not sites[2] then return end
+    bots.site = sites[math.random(2)]
+    local number = 0
+    each(function(player)
+        if not player:is_bot() then return end
+        number = number + 1
+        local site = player:team() == attackers and bots.site or sites[number % 2 + 1]
+        player.data.post = bots.near(site.position, player:team() == attackers and 6 or 9)
+        -- Not all in the same moment, as with real players.
+        game.after(0.5 + math.random() * 4, function()
+            if player:alive() and phase() == "buy" then bots.shop(player) end
+        end)
+    end)
+end
+
+local function flat_distance(a, b)
+    local x, z = a.x - b.x, a.z - b.z
+    return math.sqrt(x * x + z * z)
+end
+
+-- Repeated often, because the situation changes with every death.
+function bots.direct()
+    if not bots.site then return end
+    local closest, best = nil, math.huge
+    if charge and charge:exists() then
+        local position = charge:position()
+        each(function(player)
+            local wanted = planted_at and other(attackers) or attackers
+            if player:is_bot() and player:alive() and player:team() == wanted then
+                local distance = flat_distance(player:position(), position)
+                if distance < best then closest, best = player, distance end
+            end
+        end)
+    end
+
+    each(function(player)
+        if not player:is_bot() or not player:alive() then return end
+        if player == closest then
+            -- Defuse it, or pick it up again.
+            player:go_to(charge:position(), { radius = planted_at and 1.2 or 0.3, use = planted_at ~= nil })
+        elseif player:has_item(CHARGE) then
+            player:go_to(bots.site.position, { radius = 2.5, use = true })
+        elseif planted_at then
+            player.data.guard = player.data.guard or bots.near(planted_at, 7)
+            player:go_to(player.data.guard, { radius = 2 })
+        elseif player.data.post then
+            player:go_to(player.data.post, { radius = 2.5 })
+        end
+    end)
+end
+
+game.every(0.5, function()
+    if phase() == "live" or phase() == "planted" then bots.direct() end
+end)
+
 -- ---------- Rounds ----------
 
 local function reset_work()
@@ -139,6 +224,8 @@ local function start_round(fresh)
         if player:team() == attackers then candidates[#candidates + 1] = player end
     end)
     if #candidates > 0 then carry(candidates[math.random(#candidates)]) end
+    each(function(player) player.data.guard = nil end)
+    bots.plan()
 end
 
 local function start_half()
@@ -154,6 +241,7 @@ local function wait_for_players()
     attackers = 1
     match.phase("waiting", 0)
     each(function(player)
+        player:go_to(nil)
         player:set_money(setting("max_money"))
         player:set_spawn_group(side(player))
         if not player:alive() then player:respawn() end

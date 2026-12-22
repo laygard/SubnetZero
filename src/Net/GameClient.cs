@@ -645,7 +645,7 @@ public sealed class GameClient : IDisposable
         for (int i = 0; i < entries.Length; i++)
         {
             entries[i] = new RosterEntry(
-                reader.UShort(), TextRules.Clean(reader.Text(), TextRules.MaxPlayerNameLength + 8), reader.Byte(), reader.UShort(), reader.UShort(), reader.UShort());
+                reader.UShort(), TextRules.Clean(reader.Text(), TextRules.MaxPlayerNameLength + 8), reader.Byte(), reader.UShort(), reader.UShort(), reader.UShort(), reader.Bool());
         }
 
         if (reader.Failed || tick < m_RosterTick)

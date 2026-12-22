@@ -26,6 +26,16 @@ public sealed record GameSettings
     public string MapId { get; init; } = "base:arena";
     public string ModeId { get; init; } = "base:deathmatch";
     public int MaxPlayers { get; init; } = 16;
+
+    /// <summary>Number of bots, or of players and bots together if <see cref="BotsFillUp"/> is set.</summary>
+    public int Bots { get; init; }
+
+    /// <summary>A bot leaves for everybody who joins.</summary>
+    public bool BotsFillUp { get; init; } = true;
+
+    /// <summary>0 = easy, 1 = medium, 2 = hard, 3 = mixed.</summary>
+    public int BotSkill { get; init; } = 1;
+
     public int TickRate { get; init; } = 64;
     public int SnapshotEveryTicks { get; init; } = 2;
     public int MaxHealth { get; init; } = 100;
@@ -54,6 +64,8 @@ public sealed record GameSettings
         {
             ServerName = name.Length == 0 ? "SubnetZero" : name,
             MaxPlayers = Math.Clamp(MaxPlayers, 2, ushort.MaxValue),
+            Bots = Math.Clamp(Bots, 0, Math.Clamp(MaxPlayers, 2, ushort.MaxValue)),
+            BotSkill = Math.Clamp(BotSkill, 0, 3),
             TickRate = Math.Clamp(TickRate, 20, 128),
             SnapshotEveryTicks = Math.Clamp(SnapshotEveryTicks, 1, 8),
             MaxHealth = Math.Clamp(MaxHealth, 1, 10000),

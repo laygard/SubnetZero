@@ -41,6 +41,7 @@ public sealed partial class GameServer
     private void Explode(Vector3 position, float radius, int damage, Session? owner, byte weapon)
     {
         SendToAll(new ExplosionMessage(position, radius));
+        TellBots(position, 40, owner);
         Vector3 origin = position + new Vector3(0, 0.15f, 0);
         foreach (Session victim in m_Sessions.Values.Where(session => session.Alive).ToList())
         {
@@ -129,6 +130,7 @@ public sealed partial class GameServer
             float facing = distance < 0.5f ? 1 : Vector3.Dot(PlayerState.DirectionFromAngles(session.State.Yaw, session.State.Pitch), way / distance);
             float strength = (1 - (0.65f * distance / info.Radius)) * (facing > 0.45f ? 1 : facing > 0 ? 0.6f : 0.25f);
             SendTo(session, new FlashMessage(info.DurationSeconds * strength));
+            session.BlindUntil = (Tick * (double)m_TickSeconds) + (info.DurationSeconds * strength * 0.8);
         }
     }
 
@@ -265,38 +267,38 @@ public sealed partial class GameServer
 
     // ---------- Shop ----------
 
-    private void Buy(Session session, string id)
+    private bool Buy(Session session, string id)
     {
         Weapon? weapon = m_Weapons.All.FirstOrDefault(candidate => candidate.Id == id && candidate.Price > 0);
         ItemInfo? item = Content.Items.FirstOrDefault(candidate => candidate.Id == id && candidate.MenuPosition > 0);
         if (!m_Mode.Shop || (weapon is null && item is null))
         {
-            return;
+            return false;
         }
 
         if (!session.Alive || !session.ShopOpen)
         {
             session.Notice("shop.closed");
-            return;
+            return false;
         }
 
         if (weapon is not null ? HasAlready(session, weapon) : HasAlready(session, item!))
         {
             session.Notice("shop.owned");
-            return;
+            return false;
         }
 
         double? price = m_Scripts.RaiseChangeable("BuyRequest", [("player", session), ("id", id), ("price", weapon?.Price ?? item!.Price)], "price");
         if (price is null || !session.Alive)
         {
-            return;
+            return false;
         }
 
         int cost = (int)Math.Clamp(price.Value, 0, 10_000_000);
         if (cost > session.Money)
         {
             session.Notice("shop.no_money");
-            return;
+            return false;
         }
 
         if (weapon is not null)
@@ -309,7 +311,7 @@ public sealed partial class GameServer
             if (WeaponHandling.Give(ref session.State, m_Weapons, m_Weapons.NumberOf(id)) is null)
             {
                 session.Notice("shop.full");
-                return;
+                return false;
             }
         }
         else if (item!.Armor > 0)
@@ -324,6 +326,7 @@ public sealed partial class GameServer
 
         session.Money -= cost;
         m_Scripts.Raise("ItemBought", ("player", session), ("id", id), ("price", cost));
+        return true;
     }
 
     private bool HasAlready(Session session, Weapon weapon)

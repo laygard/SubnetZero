@@ -30,7 +30,7 @@ public readonly record struct GameEvent(
     public bool IsHit => VictimId != 0;
 }
 
-public readonly record struct RosterEntry(ushort PlayerId, string Name, byte Team, ushort Kills, ushort Deaths, ushort PingMilliseconds);
+public readonly record struct RosterEntry(ushort PlayerId, string Name, byte Team, ushort Kills, ushort Deaths, ushort PingMilliseconds, bool IsBot);
 
 /// <summary>What a client needs to know once, when it joins.</summary>
 public sealed record SessionInfo(

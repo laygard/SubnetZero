@@ -133,6 +133,9 @@ public sealed partial class GameServer : IScriptWorld
         return entity;
     }
 
+    (Vector3 Center, Vector3 Size)? IScriptWorld.FindZone(string name) => m_Map.Zones.FirstOrDefault(zone => zone.Name == name) is MapZone zone
+        ? ((zone.Bounds.Min + zone.Bounds.Max) / 2, zone.Bounds.Max - zone.Bounds.Min) : null;
+
     void IScriptWorld.PlaySoundAt(string file, Vector3 position, float distance) => SendToAll(new SoundAtMessage(file, position, distance));
 
     void IScriptWorld.DrawLine(Vector3 from, Vector3 to, string color, double seconds) =>
@@ -300,7 +303,7 @@ public sealed partial class GameServer : IScriptWorld
                 entity.Moved = false;
             }
 
-            foreach (Session session in m_Sessions.Values.Where(session => session.Ready))
+            foreach (Session session in m_Sessions.Values.Where(session => session.Ready && !session.IsBot))
             {
                 Send(m_Writer, session.EndPoint);
             }
@@ -387,7 +390,7 @@ public sealed partial class GameServer : IScriptWorld
 
     private void SendReliable()
     {
-        foreach (Session session in m_Sessions.Values)
+        foreach (Session session in m_Sessions.Values.Where(session => !session.IsBot))
         {
             m_Writer.Begin(PacketType.Reliable);
             if (session.Reliable.Write(m_Writer))
@@ -397,7 +400,13 @@ public sealed partial class GameServer : IScriptWorld
         }
     }
 
-    private void SendTo(Session session, ServerMessage message) => session.Reliable.Send(ModMessageFormat.Write(m_MessageWriter, message));
+    private void SendTo(Session session, ServerMessage message)
+    {
+        if (!session.IsBot)
+        {
+            session.Reliable.Send(ModMessageFormat.Write(m_MessageWriter, message));
+        }
+    }
 
     private void SendToAll(ServerMessage message)
     {

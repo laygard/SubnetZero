@@ -307,6 +307,18 @@ public sealed class ScriptHost
             m_World.ClearField();
             return null;
         });
+        Game("zone", arguments =>
+        {
+            if (m_World.FindZone(LuaLibrary.Text(state, arguments, 0, "zone")) is not (Vector3 center, Vector3 size))
+            {
+                return null;
+            }
+
+            LuaTable result = state.NewTable();
+            result["position"] = ToLua(mod, center);
+            result["size"] = ToLua(mod, size);
+            return result;
+        });
         Game("weapon", arguments =>
         {
             string id = LuaLibrary.Text(state, arguments, 0, "weapon");
@@ -426,6 +438,15 @@ public sealed class ScriptHost
             }
         });
         Command("take_item", (player, arguments) => player.Items.Remove(LuaLibrary.Text(state, arguments, 1, "take_item")));
+        Method("is_bot", (player, _) => player.IsBot);
+        Command("go_to", (player, arguments) =>
+        {
+            LuaTable? options = LuaLibrary.At(arguments, 2) as LuaTable;
+            player.GoTo(
+                LuaLibrary.At(arguments, 1) is null ? null : Vector(state, arguments, 1, "go_to"),
+                (float)Math.Clamp(LuaConvert.ToNumber(options?["radius"]) ?? 1, 0.3, 50), LuaConvert.IsTrue(options?["use"]));
+        });
+        Method("buy", (player, arguments) => player.Buy(LuaLibrary.Text(state, arguments, 1, "buy")));
         Command("reset_inventory", (player, _) => player.ResetInventory());
         Command("refill", (player, _) => player.Refill());
         Command("relocate", (player, _) => player.Relocate());

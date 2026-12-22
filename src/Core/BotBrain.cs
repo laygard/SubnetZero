@@ -1,0 +1,484 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+
+namespace SubnetZero.Core;
+
+/// <summary>How well a bot plays. All of them only know what a player could see and hear.</summary>
+public sealed record BotSkill(float ReactionSeconds, float AimErrorDegrees, float TurnDegreesPerSecond, float HeadShare, float ViewDegrees)
+{
+    public static IReadOnlyList<BotSkill> Levels { get; } =
+    [
+        new(0.75f, 4.2f, 190, 0.05f, 95),
+        new(0.42f, 2.2f, 340, 0.2f, 110),
+        new(0.22f, 1.0f, 560, 0.45f, 120),
+    ];
+}
+
+/// <summary>An opponent the bot currently sees.</summary>
+public readonly record struct BotEnemy(ushort PlayerId, Vector3 Position, bool Crouching);
+
+/// <param name="Use">Stand still there and hold the key for using things.</param>
+public sealed record BotGoal(Vector3 Position, float Radius, bool Use);
+
+/// <summary>Everything a bot knows in one moment.</summary>
+public readonly record struct BotView(double Time, PlayerState State, IReadOnlyList<BotEnemy> Enemies, bool Blind);
+
+public readonly record struct BotCommand(InputButtons Buttons, float Yaw, float Pitch, byte Slot);
+
+/// <summary>Turns what a bot perceives into the same inputs a player would give. Has no other influence on the game.</summary>
+public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, BotSkill skill, int seed)
+{
+    private const float ForgetSeconds = 6;
+    private const float StuckSeconds = 0.7f;
+    private const float CornerReached = 0.45f;
+
+    private readonly Random m_Random = new(seed);
+    private List<Vector3>? m_Path;
+    private int m_Corner;
+    private Vector3? m_Destination;
+    private BotGoal? m_Goal;
+    private Vector3? m_LastSeen;
+    private double m_LastSeenAt = double.MinValue;
+    private ushort m_Target;
+    private double m_TargetSince;
+    private bool m_AimAtHead;
+    private double m_StrafeUntil;
+    private int m_Strafe;
+    private double m_BurstUntil;
+    private double m_PauseUntil;
+    private double m_NextPath;
+    private double m_ProgressAt;
+    private Vector3 m_ProgressPosition;
+    private int m_StuckCount;
+    private double m_JumpUntil;
+    private double m_WatchUntil;
+    private float m_WatchYaw;
+    private double m_CrouchUntil;
+    private double m_GrenadeUntil;
+    private byte m_GrenadeSlot;
+    private bool m_FirePressed;
+    private double m_LastTime;
+    private float m_Yaw;
+    private float m_Pitch;
+    private bool m_Started;
+
+    /// <summary>Order of the mode. Without one the bot walks around looking for opponents.</summary>
+    public BotGoal? Goal
+    {
+        get => m_Goal;
+        set
+        {
+            if (value != m_Goal)
+            {
+                m_Goal = value;
+                m_Destination = null;
+                m_Path = null;
+            }
+        }
+    }
+
+    /// <summary>True if the bot needs a new way. Searching is expensive, so the server spreads it over several ticks.</summary>
+    public bool WantsPath { get; private set; }
+
+    /// <summary>A new life at another place.</summary>
+    public void Restart()
+    {
+        m_Path = null;
+        m_Destination = null;
+        m_LastSeen = null;
+        m_Target = 0;
+        m_Started = false;
+        m_GrenadeUntil = 0;
+        m_StuckCount = 0;
+    }
+
+    /// <summary>Shots and explosions make bots curious.</summary>
+    public void Hear(Vector3 position, double time)
+    {
+        if (m_Target == 0 && (m_LastSeen is null || time - m_LastSeenAt > 2) && m_Random.Next(3) > 0)
+        {
+            m_LastSeen = position;
+            m_LastSeenAt = time - (ForgetSeconds / 2);
+        }
+    }
+
+    public void SearchPath(in PlayerState state, double time)
+    {
+        WantsPath = false;
+        m_NextPath = time + 0.6 + (m_Random.NextDouble() * 0.6);
+        Vector3 destination = m_Destination ?? ChooseDestination(state, time);
+        m_Destination = destination;
+        m_Path = grid.FindPath(state.Position, destination);
+        m_Corner = 1;
+        if (m_Path is null)
+        {
+            m_Destination = null;
+        }
+    }
+
+    public BotCommand Think(in BotView view)
+    {
+        PlayerState state = view.State;
+        double time = view.Time;
+        float delta = (float)Math.Clamp(time - m_LastTime, 0.001, 0.1);
+        m_LastTime = time;
+        if (!m_Started)
+        {
+            m_Started = true;
+            (m_Yaw, m_Pitch) = (state.Yaw, 0);
+            (m_ProgressAt, m_ProgressPosition) = (time, state.Position);
+        }
+
+        Weapon weapon = weapons[state.Active.Weapon];
+        BotEnemy? enemy = view.Blind ? null : ChooseTarget(view, state);
+        BotCommand command = m_GrenadeUntil > time ? ThrowGrenade(state, time, delta)
+            : enemy is BotEnemy target ? Fight(state, weapon, target, time, delta)
+            : Travel(state, weapon, time, delta);
+        if (state.Frozen)
+        {
+            command = command with { Buttons = command.Buttons & InputButtons.Reload };
+        }
+
+        return view.Blind ? command with { Buttons = command.Buttons & ~InputButtons.Fire } : command;
+    }
+
+    // ---------- Fighting ----------
+
+    private BotEnemy? ChooseTarget(in BotView view, in PlayerState state)
+    {
+        BotEnemy? best = null;
+        float bestDistance = float.MaxValue;
+        foreach (BotEnemy enemy in view.Enemies)
+        {
+            // Rather stay with one opponent than jump between two at the same distance.
+            float distance = Vector3.Distance(enemy.Position, state.Position) * (enemy.PlayerId == m_Target ? 0.7f : 1);
+            if (distance < bestDistance)
+            {
+                (best, bestDistance) = (enemy, distance);
+            }
+        }
+
+        if (best is BotEnemy target)
+        {
+            if (target.PlayerId != m_Target)
+            {
+                m_Target = target.PlayerId;
+                // Quicker if something was expected there.
+                bool expected = view.Time - m_LastSeenAt < 1.5;
+                m_TargetSince = view.Time + (skill.ReactionSeconds * (expected ? 0.5f : 1) * (0.8 + (m_Random.NextDouble() * 0.5)));
+                m_AimAtHead = m_Random.NextDouble() < skill.HeadShare;
+            }
+
+            m_LastSeen = target.Position;
+            m_LastSeenAt = view.Time;
+        }
+        else if (m_Target != 0)
+        {
+            m_Target = 0;
+            MaybeThrowGrenade(state, view.Time);
+        }
+
+        return best;
+    }
+
+    private BotCommand Fight(in PlayerState state, Weapon weapon, in BotEnemy enemy, double time, float delta)
+    {
+        float height = enemy.Crouching ? PlayerState.CrouchingHeight : PlayerState.StandingHeight;
+        Vector3 point = enemy.Position + new Vector3(0, m_AimAtHead ? height - 0.17f : height * 0.68f, 0);
+        Vector3 way = point - state.EyePosition;
+        float distance = MathF.Max(way.Length(), 0.1f);
+
+        // The aim wanders around the target and gets steadier the longer it is in view.
+        float calm = 1 / (1 + (MathF.Max(0, (float)(time - m_TargetSince)) * 0.9f));
+        float error = skill.AimErrorDegrees * (0.35f + (0.65f * calm)) * MathF.PI / 180;
+        float t = (float)(time % 1000);
+        float yaw = MathF.Atan2(-way.X, -way.Z) + (error * ((0.7f * MathF.Sin((t * 2.3f) + seed)) + (0.3f * MathF.Sin((t * 5.9f) + (seed * 2)))));
+        float pitch = MathF.Asin(Math.Clamp(way.Y / distance, -1, 1)) + (error * 0.6f * MathF.Sin((t * 3.1f) + (seed * 3)));
+        Vector2 recoil = weapon.RecoilAt(state.RecoilShots) * 0.7f;
+        float off = TurnTowards(yaw - recoil.X, pitch - recoil.Y, delta, 1);
+
+        InputButtons buttons = InputButtons.None;
+        byte slot = BestSlot(state, distance);
+        bool melee = weapon.Class == WeaponClass.Melee;
+        if (weapon.HasZoom && distance > 7 && state.ReloadTicks == 0)
+        {
+            buttons |= InputButtons.Zoom;
+        }
+
+        bool ready = time >= m_TargetSince && off < MathF.Atan(0.42f / distance) + 0.01f && (!weapon.HasZoom || state.Zoomed || distance <= 7);
+        if (melee ? distance < weapon.Range + 0.3f : ready && !weapon.IsGrenade)
+        {
+            buttons |= PullTrigger(weapon, distance, time);
+        }
+        else
+        {
+            m_FirePressed = false;
+        }
+
+        if (melee || distance > 45)
+        {
+            buttons |= Towards(state, enemy.Position);
+        }
+        else
+        {
+            if (time > m_StrafeUntil)
+            {
+                m_StrafeUntil = time + 0.35 + (m_Random.NextDouble() * 0.8);
+                // Accurate shots at a distance need a stand, close ones a moving target.
+                m_Strafe = distance > 14 && m_Random.Next(3) > 0 ? 0 : m_Random.Next(3) - 1;
+                m_CrouchUntil = distance > 12 && m_Random.Next(4) == 0 ? m_StrafeUntil : 0;
+            }
+
+            buttons |= m_Strafe < 0 ? InputButtons.Left : m_Strafe > 0 ? InputButtons.Right : InputButtons.None;
+            buttons |= time < m_CrouchUntil ? InputButtons.Crouch : InputButtons.None;
+        }
+
+        (m_ProgressAt, m_ProgressPosition) = (time, state.Position);
+        return new BotCommand(buttons, m_Yaw, m_Pitch, slot);
+    }
+
+    private InputButtons PullTrigger(Weapon weapon, float distance, double time)
+    {
+        if (!weapon.Automatic)
+        {
+            // Released for one tick between two shots.
+            m_FirePressed = !m_FirePressed;
+            return m_FirePressed ? InputButtons.Fire : InputButtons.None;
+        }
+
+        if (time > m_BurstUntil && time > m_PauseUntil)
+        {
+            float shots = distance < 9 ? 14 : distance < 22 ? 5 : 3;
+            m_BurstUntil = time + (shots * 60 / weapon.FireRateRpm * (0.7 + (m_Random.NextDouble() * 0.6)));
+            m_PauseUntil = m_BurstUntil + (distance < 9 ? 0.12 : 0.3 + (m_Random.NextDouble() * 0.25));
+        }
+
+        return time <= m_BurstUntil ? InputButtons.Fire : InputButtons.None;
+    }
+
+    /// <summary>Best weapon that still has ammunition. Changing is quicker than reloading when somebody is close.</summary>
+    private byte BestSlot(in PlayerState state, float distance)
+    {
+        WeaponSlot primary = state.Primary;
+        if (!primary.IsEmpty && (primary.Magazine > 0 || (primary.Reserve > 0 && distance > 12)))
+        {
+            return 1;
+        }
+
+        return !state.Secondary.IsEmpty && state.Secondary.Magazine + state.Secondary.Reserve > 0 ? (byte)2 : (byte)3;
+    }
+
+    private void MaybeThrowGrenade(in PlayerState state, double time)
+    {
+        if (m_LastSeen is not Vector3 place || m_Random.Next(3) > 0)
+        {
+            return;
+        }
+
+        float distance = Vector3.Distance(place, state.Position);
+        for (byte slot = WeaponHandling.FirstGrenadeSlot; slot <= WeaponHandling.LastSlot; slot++)
+        {
+            WeaponSlot content = state.SlotAt(slot);
+            if (!content.IsEmpty && content.Magazine > 0 && distance is > 9 and < 26 && weapons[content.Weapon].Grenade!.Effect != GrenadeEffect.Smoke)
+            {
+                m_GrenadeSlot = slot;
+                m_GrenadeUntil = time + 1.4;
+                return;
+            }
+        }
+    }
+
+    private BotCommand ThrowGrenade(in PlayerState state, double time, float delta)
+    {
+        Vector3 way = (m_LastSeen ?? state.Position + new Vector3(0, 0, 1)) - state.EyePosition;
+        float distance = new Vector2(way.X, way.Z).Length();
+        float off = TurnTowards(MathF.Atan2(-way.X, -way.Z), Math.Clamp(distance * 0.014f, 0.05f, 0.5f), delta, 1);
+        bool holds = state.ActiveSlot == m_GrenadeSlot;
+        bool fire = holds && state.CooldownTicks == 0 && off < 0.08f;
+        if (fire || state.SlotAt(m_GrenadeSlot).IsEmpty)
+        {
+            m_GrenadeUntil = 0;
+        }
+
+        return new BotCommand(fire ? InputButtons.Fire : InputButtons.None, m_Yaw, m_Pitch, m_GrenadeSlot);
+    }
+
+    // ---------- Moving ----------
+
+    private Vector3 ChooseDestination(in PlayerState state, double time)
+    {
+        bool remembers = m_LastSeen is not null && time - m_LastSeenAt < ForgetSeconds;
+        if (m_Goal is BotGoal goal && (goal.Use || !remembers))
+        {
+            return goal.Position;
+        }
+
+        if (remembers)
+        {
+            return m_LastSeen!.Value;
+        }
+
+        // Far places are more interesting, otherwise bots would stay in their corner.
+        Vector3 best = state.Position;
+        for (int i = 0; i < 4; i++)
+        {
+            Vector3 candidate = grid.Places[m_Random.Next(grid.Places.Count)];
+            if (Vector3.DistanceSquared(candidate, state.Position) > Vector3.DistanceSquared(best, state.Position))
+            {
+                best = candidate;
+            }
+        }
+
+        return best;
+    }
+
+    private BotCommand Travel(in PlayerState state, Weapon weapon, double time, float delta)
+    {
+        m_FirePressed = false;
+        InputButtons buttons = InputButtons.None;
+        WeaponSlot active = state.Active;
+        if (weapon.Magazine > 0 && !weapon.IsGrenade && active.Magazine < weapon.Magazine * 0.45f && active.Reserve > 0 && time - m_LastSeenAt > 1.2)
+        {
+            buttons |= InputButtons.Reload;
+        }
+
+        byte slot = BestSlot(state, 100);
+        if (m_Goal is BotGoal goal && Vector3.Distance(goal.Position with { Y = state.Position.Y }, state.Position) <= goal.Radius
+            && MathF.Abs(goal.Position.Y - state.Position.Y) < 1.5f && (goal.Use || time - m_LastSeenAt > 2))
+        {
+            m_Path = null;
+            m_Destination = null;
+            (m_ProgressAt, m_ProgressPosition) = (time, state.Position);
+            return goal.Use ? UseSomething(state, goal, buttons, slot, delta) : KeepWatch(state, buttons, slot, time, delta);
+        }
+
+        if (m_Path is null || m_Corner >= m_Path.Count)
+        {
+            m_Destination = m_Path is not null ? null : m_Destination;
+            if (m_Path is not null && m_LastSeen is not null && time - m_LastSeenAt > 1)
+            {
+                // Nobody there any more.
+                m_LastSeen = null;
+            }
+
+            m_Path = null;
+            WantsPath = time >= m_NextPath;
+            return KeepWatch(state, buttons, slot, time, delta);
+        }
+
+        Vector3 corner = m_Path[m_Corner];
+        var way = new Vector2(corner.X - state.Position.X, corner.Z - state.Position.Z);
+        if (way.Length() < CornerReached)
+        {
+            m_Corner++;
+            return new BotCommand(buttons | InputButtons.Forward, m_Yaw, m_Pitch, slot);
+        }
+
+        // Look where it goes next, or to the place where somebody disappeared.
+        Vector3 ahead = m_LastSeen is Vector3 seen && time - m_LastSeenAt < 2.5 ? seen + new Vector3(0, 1.2f, 0)
+            : m_Path[Math.Min(m_Corner + 1, m_Path.Count - 1)] + new Vector3(0, 1.5f, 0);
+        Vector3 look = ahead - state.EyePosition;
+        if (new Vector2(look.X, look.Z).Length() < 1.5f)
+        {
+            look = new Vector3(way.X, 0, way.Y);
+        }
+
+        TurnTowards(MathF.Atan2(-look.X, -look.Z), Math.Clamp(MathF.Atan2(look.Y, new Vector2(look.X, look.Z).Length()), -0.5f, 0.5f), delta, 0.45f);
+        buttons |= Towards(state, corner);
+        buttons |= CheckProgress(state, corner, time);
+        return new BotCommand(buttons, m_Yaw, m_Pitch, slot);
+    }
+
+    private InputButtons CheckProgress(in PlayerState state, Vector3 corner, double time)
+    {
+        if (Vector3.Distance(state.Position, m_ProgressPosition) > 0.5f)
+        {
+            (m_ProgressAt, m_ProgressPosition) = (time, state.Position);
+            m_StuckCount = 0;
+        }
+        else if (time - m_ProgressAt > StuckSeconds)
+        {
+            m_ProgressAt = time;
+            m_JumpUntil = time + 0.15;
+            if (++m_StuckCount >= 2)
+            {
+                // Somebody or something is in the way. Try another one.
+                m_Path = null;
+                m_Destination = m_StuckCount >= 4 ? null : m_Destination;
+                m_NextPath = time;
+            }
+        }
+
+        bool ledge = corner.Y - state.Position.Y > 0.5f && new Vector2(corner.X - state.Position.X, corner.Z - state.Position.Z).Length() < 1.3f;
+        return time < m_JumpUntil || (ledge && state.OnGround) ? InputButtons.Jump : InputButtons.None;
+    }
+
+    private BotCommand UseSomething(in PlayerState state, BotGoal goal, InputButtons buttons, byte slot, float delta)
+    {
+        Vector3 way = goal.Position - state.EyePosition;
+        if (new Vector2(way.X, way.Z).Length() > 0.3f)
+        {
+            TurnTowards(MathF.Atan2(-way.X, -way.Z), -0.7f, delta, 0.5f);
+        }
+
+        return new BotCommand(buttons | InputButtons.Use | InputButtons.Crouch, m_Yaw, m_Pitch, slot);
+    }
+
+    /// <summary>Waits and looks into the directions from where somebody could come.</summary>
+    private BotCommand KeepWatch(in PlayerState state, InputButtons buttons, byte slot, double time, float delta)
+    {
+        if (time > m_WatchUntil)
+        {
+            m_WatchUntil = time + 1.5 + (m_Random.NextDouble() * 2.5);
+            float farthest = 0;
+            for (int i = 0; i < 6; i++)
+            {
+                float yaw = m_Random.NextSingle() * MathF.Tau;
+                float free = map.FirstHit(state.EyePosition, PlayerState.DirectionFromAngles(yaw, 0), 60)?.Distance ?? 60;
+                if (free > farthest)
+                {
+                    (farthest, m_WatchYaw) = (free, yaw);
+                }
+            }
+
+            m_CrouchUntil = m_Random.Next(3) == 0 ? m_WatchUntil : 0;
+        }
+
+        TurnTowards(m_WatchYaw, 0, delta, 0.35f);
+        return new BotCommand(time < m_CrouchUntil ? buttons | InputButtons.Crouch : buttons, m_Yaw, m_Pitch, slot);
+    }
+
+    /// <summary>Keys that lead to a point, whatever the bot is looking at.</summary>
+    private InputButtons Towards(in PlayerState state, Vector3 target)
+    {
+        float angle = MathF.IEEERemainder(MathF.Atan2(state.Position.X - target.X, state.Position.Z - target.Z) - m_Yaw, MathF.Tau);
+        int sector = (int)MathF.Round(angle / (MathF.PI / 4));
+        return sector switch
+        {
+            0 => InputButtons.Forward,
+            1 => InputButtons.Forward | InputButtons.Left,
+            2 => InputButtons.Left,
+            3 => InputButtons.Back | InputButtons.Left,
+            -1 => InputButtons.Forward | InputButtons.Right,
+            -2 => InputButtons.Right,
+            -3 => InputButtons.Back | InputButtons.Right,
+            _ => InputButtons.Back,
+        };
+    }
+
+    /// <summary>Returns how far the view is still away from the wanted direction.</summary>
+    private float TurnTowards(float yaw, float pitch, float delta, float hurry)
+    {
+        float yawWay = MathF.IEEERemainder(yaw - m_Yaw, MathF.Tau);
+        float pitchWay = pitch - m_Pitch;
+        float length = MathF.Sqrt((yawWay * yawWay) + (pitchWay * pitchWay));
+        float limit = skill.TurnDegreesPerSecond * MathF.PI / 180 * hurry * delta;
+        // Slows down shortly before the end, like a hand.
+        float share = length < 1e-5f ? 1 : MathF.Min(1, MathF.Min(limit / length, 14 * delta));
+        m_Yaw = MathF.IEEERemainder(m_Yaw + (yawWay * share), MathF.Tau);
+        m_Pitch = Math.Clamp(m_Pitch + (pitchWay * share), -PlayerInput.MaxPitch, PlayerInput.MaxPitch);
+        return length * (1 - share);
+    }
+}

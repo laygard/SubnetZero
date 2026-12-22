@@ -48,6 +48,14 @@ public interface IScriptPlayer
     /// <summary>Things without a slot, such as a kit. Names of <see cref="ItemInfo"/> or own ones.</summary>
     ISet<string> Items { get; }
 
+    bool IsBot { get; }
+
+    /// <summary>Order for a bot. Null lets it decide itself. Does nothing for real players.</summary>
+    void GoTo(Vector3? position, float radius, bool use);
+
+    /// <summary>Buys something as if the player had chosen it in the menu.</summary>
+    bool Buy(string id);
+
     /// <summary>Returns false if the weapon does not exist or there is no room.</summary>
     bool Give(string weaponId);
 
@@ -122,6 +130,8 @@ public interface IScriptWorld
     ScriptHit Raycast(Vector3 origin, Vector3 direction, float range, IScriptPlayer? ignore);
 
     IScriptEntity? Spawn(EntityDescription description);
+
+    (Vector3 Center, Vector3 Size)? FindZone(string name);
 
     void PlaySoundAt(string file, Vector3 position, float distance);
 
