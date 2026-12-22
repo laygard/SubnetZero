@@ -117,7 +117,8 @@ public static class NetTests
         Vector3 start = b.Client.State.Position;
         a.Yaw = a.Client.State.Yaw;
         b.Yaw = b.Client.State.Yaw;
-        b.Buttons = InputButtons.Forward;
+        // Sideways, along the outer wall: from some spawn points there is cover right ahead.
+        b.Buttons = InputButtons.Left;
         match.Run(0.5);
         b.Buttons = InputButtons.None;
         match.Run(0.3);
