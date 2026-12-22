@@ -89,6 +89,10 @@ public sealed class GameClient : IDisposable
     public int Health { get; private set; }
     public bool Alive { get; private set; }
     public byte Team { get; private set; }
+
+    /// <summary>Freshly started and not to be hurt yet.</summary>
+    public bool Protected { get; private set; }
+
     public MatchState Match { get; private set; }
     public WeaponCatalog Weapons { get; } = WeaponCatalog.BuiltIn;
     public Weapon ActiveWeapon => Weapons[m_State.Active.Weapon];
@@ -359,6 +363,7 @@ public sealed class GameClient : IDisposable
         uint life = reader.UInt();
         float spawnYaw = reader.Float();
         byte team = reader.Byte();
+        bool isProtected = reader.Bool();
         MatchState match = MessageFormat.ReadMatch(ref reader);
         PlayerState serverState = MessageFormat.ReadState(ref reader);
         int playerCount = reader.Byte();
@@ -417,6 +422,7 @@ public sealed class GameClient : IDisposable
         Alive = alive;
         SpawnYaw = spawnYaw;
         Team = team;
+        Protected = isProtected;
         Match = match;
         Reconcile(serverState, lastInput, life);
     }

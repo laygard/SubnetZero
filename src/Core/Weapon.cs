@@ -32,6 +32,9 @@ public sealed record Weapon
     /// <summary>1 = primary, 2 = secondary, 3 = melee.</summary>
     public required int Slot { get; init; }
 
+    /// <summary>Digit inside its class in the weapon menu. Never changes, so players can learn it by heart.</summary>
+    public required int MenuPosition { get; init; }
+
     public required int Damage { get; init; }
     public float HeadMultiplier { get; init; } = 4;
     public int Pellets { get; init; } = 1;
@@ -141,7 +144,7 @@ public sealed class WeaponCatalog
         List<Weapon> weapons = JsonSerializer.Deserialize<List<Weapon>>(json, m_JsonOptions) ?? [];
         foreach (Weapon weapon in weapons)
         {
-            bool valid = weapon is { Slot: >= 1 and <= 3, Damage: > 0, Pellets: >= 1 and <= 32, FireRateRpm: > 0, Range: > 0, Magazine: >= 0, Reserve: >= 0 }
+            bool valid = weapon is { Slot: >= 1 and <= 3, MenuPosition: >= 1, Damage: > 0, Pellets: >= 1 and <= 32, FireRateRpm: > 0, Range: > 0, Magazine: >= 0, Reserve: >= 0 }
                 && weapon.Recoil.Count > 0 && weapon.Recoil.All(step => step.Length == 2);
             if (!valid)
             {

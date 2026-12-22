@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using SubnetZero.Core;
 
 namespace SubnetZero.Tests;
 
@@ -23,6 +24,10 @@ public static class LocaTests
 
         string code = string.Join('\n', Directory.GetFiles(game, "*.cs").Select(File.ReadAllText));
         HashSet<string> used = Regex.Matches(code, "\"([a-z]+\\.[a-z_]+)\"").Select(match => match.Groups[1].Value).ToHashSet();
+        // These keys are not written in the code but follow from data.
+        used.UnionWith(WeaponCatalog.BuiltIn.All.Select(weapon => weapon.NameKey));
+        used.UnionWith(GameMap.BuiltInIds.Select(id => $"map.{id}"));
+        used.UnionWith(GameModes.All.Select(id => $"mode.{id}"));
         Check.That(used.All(english.ContainsKey), $"missing texts: {string.Join(", ", used.Where(key => !english.ContainsKey(key)))}");
         Check.That(english.Keys.All(used.Contains), $"unused texts: {string.Join(", ", english.Keys.Where(key => !used.Contains(key)))}");
     }

@@ -93,6 +93,21 @@ public sealed class GameMap
         return true;
     }
 
+    /// <summary>True if nothing stands between a point and the end of <paramref name="way"/>.</summary>
+    public bool IsFreeLine(Vector3 from, Vector3 way)
+    {
+        foreach (MapBox box in Boxes)
+        {
+            // The way is not normalized, so a distance of 1 is its end.
+            if (box.Bounds.Intersect(from, way) is (float near, _) && near < 1)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private static Vector3 ReadVector(JsonElement element) =>
         new(element[0].GetSingle(), element[1].GetSingle(), element[2].GetSingle());
 }
