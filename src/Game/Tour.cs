@@ -11,7 +11,7 @@ using Vector3 = System.Numerics.Vector3;
 namespace SubnetZero.Game;
 
 /// <summary>Hosts a match in the arena, fills it with simulated players and shows weapons and menus one after the other.</summary>
-internal sealed class Tour(Main main)
+internal sealed class Tour(Main main, bool isShort)
 {
     private const int Extras = 9;
 
@@ -104,18 +104,26 @@ internal sealed class Tour(Main main)
         }
 
         // Everything up to the rifle has to happen quickly: weapons can only be changed at the start of a life.
-        Show("base:pistol_revolver", InputButtons.None, "revolver");
-        Show("base:sniper_heavy", InputButtons.Zoom, "scope");
+        if (!isShort)
+        {
+            Show("base:pistol_revolver", InputButtons.None, "revolver");
+            Show("base:sniper_heavy", InputButtons.Zoom, "scope");
+        }
+
         Show("base:rifle_allround", InputButtons.Fire, "rifle");
         Show("base:shotgun_pump", InputButtons.None, "shotgun");
-        Step(1, () => main.ShowWeaponMenu());
-        Step(1, () => screenshot("weapon-menu"));
-        Step(1, () => main.ShowWeaponClass("weapons.rifles", WeaponClass.Rifle));
-        Step(1, () => screenshot("rifle-menu"));
-        Step(0.5, () => main.Menu.Select(0));
-        Step(0.5, () => main.Menu.Select(0));
-        Step(1, () => main.Session!.ShowScore = true);
-        Step(1, () => screenshot("score"));
+        if (!isShort)
+        {
+            Step(1, () => main.ShowWeaponMenu());
+            Step(1, () => screenshot("weapon-menu"));
+            Step(1, () => main.ShowWeaponClass("weapons.rifles", WeaponClass.Rifle));
+            Step(1, () => screenshot("rifle-menu"));
+            Step(0.5, () => main.Menu.Select(0));
+            Step(0.5, () => main.Menu.Select(0));
+            Step(1, () => main.Session!.ShowScore = true);
+            Step(1, () => screenshot("score"));
+        }
+
         Step(1, () =>
         {
             main.Session!.ShowScore = false;

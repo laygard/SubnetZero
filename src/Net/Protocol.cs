@@ -42,6 +42,9 @@ public static class Protocol
     /// <summary>Increase whenever a packet layout or the simulation changes.</summary>
     public const ushort Version = 3;
 
+    /// <summary>How long after joining a connection may be silent. Later the limit is much lower.</summary>
+    internal const double StartSeconds = 40;
+
     public const int DefaultGamePort = 47771;
     public const int DiscoveryPort = 47770;
 

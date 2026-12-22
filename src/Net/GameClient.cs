@@ -64,6 +64,7 @@ public sealed class GameClient : IDisposable
     private readonly ReliableStream m_Reliable = new();
     private readonly PacketWriter m_MessageWriter = new();
     private readonly Queue<ServerMessage> m_Messages = new();
+    private double m_Joined;
     private readonly Dictionary<ushort, RemoteEntity> m_Entities = [];
     private readonly Dictionary<ushort, Cosmetics> m_Cosmetics = [];
     private ModDownload? m_Download;
@@ -172,7 +173,8 @@ public sealed class GameClient : IDisposable
         }
         else if (Status != ClientStatus.Disconnected)
         {
-            if (Now - m_LastHeard > ConnectionTimeoutSeconds)
+            double timeout = Now - m_Joined < Protocol.StartSeconds ? Protocol.StartSeconds : ConnectionTimeoutSeconds;
+            if (Now - m_LastHeard > timeout)
             {
                 Disconnect(DisconnectReason.ConnectionLost);
                 return;
@@ -399,6 +401,7 @@ public sealed class GameClient : IDisposable
     private void OnAccepted(SessionInfo session)
     {
         m_Session = session;
+        m_Joined = Now;
         m_LastHeard = Now;
         Status = ClientStatus.Loading;
         if (m_Cache.Find(session.ContentHash) is ModContent content)

@@ -566,6 +566,10 @@ public sealed partial class GameServer : IDisposable
         m_Scripts.Raise("PlayerDeath", ("victim", session), ("killer", killer), ("weapon", weaponId), ("headshot", zone == HitZone.Head));
     }
 
+    /// <summary>Building the world for the first time can stop a slow computer for several seconds.</summary>
+    private static double TimeoutOf(Session session) =>
+        Stopwatch.GetElapsedTime(session.Joined).TotalSeconds < Protocol.StartSeconds ? Protocol.StartSeconds : SessionTimeoutSeconds;
+
     private void Equip(Session session)
     {
         session.Equipped = (session.WantedPrimary, session.WantedSecondary);
@@ -709,7 +713,7 @@ public sealed partial class GameServer : IDisposable
     private void DropSilentSessions()
     {
         foreach (Session session in m_Sessions.Values
-                     .Where(session => session.Reliable.Overflowed || Stopwatch.GetElapsedTime(session.LastHeard).TotalSeconds > SessionTimeoutSeconds).ToList())
+                     .Where(session => session.Reliable.Overflowed || Stopwatch.GetElapsedTime(session.LastHeard).TotalSeconds > TimeoutOf(session)).ToList())
         {
             Remove(session);
         }
@@ -804,6 +808,7 @@ public sealed partial class GameServer : IDisposable
         public uint LastProcessedInput;
         public uint LastClientTime;
         public int InputBudget;
+        public readonly long Joined = Stopwatch.GetTimestamp();
         public long LastHeard = Stopwatch.GetTimestamp();
 
         ushort IScriptPlayer.Id => PlayerId;

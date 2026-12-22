@@ -44,6 +44,15 @@ public sealed partial class WorldView : Node3D
     private readonly BoxMesh m_ImpactMesh = new() { Size = new Vector3(0.04f, 0.04f, 0.04f) };
     private ModAssets? m_Assets;
     private Godot.Environment? m_Environment;
+    private readonly DirectionalLight3D m_Sun = new()
+    {
+        RotationDegrees = new Vector3(-43, -37, 0),
+        ShadowEnabled = true,
+        LightEnergy = 1.5f,
+        LightColor = new Color(1f, 0.93f, 0.82f),
+        LightAngularDistance = 0.5f,
+        ShadowBlur = 1.2f,
+    };
 
     public static Color TeamColor(byte team) => team == 1 ? new Color(0.22f, 0.45f, 0.95f) : new Color(0.9f, 0.25f, 0.2f);
 
@@ -121,16 +130,7 @@ public sealed partial class WorldView : Node3D
         };
         SetQuality(quality);
         AddChild(new WorldEnvironment { Environment = m_Environment });
-        AddChild(new DirectionalLight3D
-        {
-            RotationDegrees = new Vector3(-43, -37, 0),
-            ShadowEnabled = true,
-            LightEnergy = 1.5f,
-            LightColor = new Color(1f, 0.93f, 0.82f),
-            LightAngularDistance = 0.5f,
-            ShadowBlur = 1.2f,
-            DirectionalShadowMaxDistance = 70,
-        });
+        AddChild(m_Sun);
     }
 
     public void SetQuality(int quality)
@@ -141,6 +141,13 @@ public sealed partial class WorldView : Node3D
             m_Environment.GlowEnabled = quality >= 1;
             m_Environment.SsilEnabled = quality >= 2;
             m_Environment.SdfgiEnabled = quality >= 2;
+            m_Sun.DirectionalShadowMaxDistance = quality == 0 ? 40 : 70;
+            m_Sun.DirectionalShadowMode = quality == 0 ? DirectionalLight3D.ShadowMode.Orthogonal : DirectionalLight3D.ShadowMode.Parallel4Splits;
+            RenderingServer.DirectionalShadowAtlasSetSize(quality switch { 0 => 1024, 1 => 4096, _ => 8192 }, false);
+            if (GetViewport() is Viewport viewport)
+            {
+                viewport.Msaa3D = quality switch { 0 => Viewport.Msaa.Disabled, 1 => Viewport.Msaa.Msaa2X, _ => Viewport.Msaa.Msaa4X };
+            }
         }
     }
 

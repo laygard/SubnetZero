@@ -113,7 +113,7 @@ jobs:
           mkdir -p screenshots/depot
           timeout 330 xvfb-run -a -s "-screen 0 960x540x24" godot --path src/Game --audio-driver Dummy \
             --rendering-method gl_compatibility --windowed --resolution 960x540 \
-            -- --autotest tour --map example_map:depot --screenshots "$PWD/screenshots/depot" > shots-depot.log 2>&1
+            -- --autotest tour --map example_map:depot --short yes --screenshots "$PWD/screenshots/depot" > shots-depot.log 2>&1
           grep -hE -A2 "AUTOTEST|screenshot|layout|ERROR" shots-*.log
       - name: Screenshots with the real renderer in software
         continue-on-error: true
@@ -124,7 +124,7 @@ jobs:
           mkdir -p screenshots/forward
           XDG_DATA_HOME="$RUNNER_TEMP/forward" timeout 600 xvfb-run -a -s "-screen 0 960x540x24" godot --path src/Game --audio-driver Dummy \
             --rendering-driver vulkan --rendering-method forward_plus --windowed --resolution 960x540 \
-            -- --autotest tour --screenshots "$PWD/screenshots/forward" > shots-forward.log 2>&1
+            -- --autotest tour --quality medium --short yes --screenshots "$PWD/screenshots/forward" > shots-forward.log 2>&1
           grep -hE -A2 "Vulkan|AUTOTEST|screenshot|ERROR" shots-forward.log
       - uses: actions/upload-artifact@v7
         with:

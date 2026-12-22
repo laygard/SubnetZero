@@ -66,9 +66,12 @@ internal static class ExampleModTests
         using var match = new TestMatch(content: Load("example_grapple"));
         TestPlayer a = match.Join("A");
         match.Run(0.3);
-        a.Yaw = a.Client.SpawnYaw;
-        a.Pitch = 0.1f;
-        match.Run(0.1);
+        // Always the same place, looking at the near outer wall.
+        IScriptWorld world = match.Server;
+        world.Players[0].Position = new System.Numerics.Vector3(-8, 0.001f, 0);
+        a.Yaw = MathF.PI / 2;
+        a.Pitch = 0.2f;
+        match.Run(0.2);
         System.Numerics.Vector3 start = a.Client.State.Position;
         a.Client.HeldActions = 1;
         match.Run(0.5);

@@ -36,7 +36,7 @@ public sealed partial class AutoTest : Node
     private AutoTest(Main main, string role, string? screenshotFolder)
     {
         m_Role = role;
-        m_Tour = role == "tour" ? new Tour(main) : null;
+        m_Tour = role == "tour" ? new Tour(main, isShort: Argument("--short") is not null) : null;
         m_Main = main;
         m_Hosting = role == "host";
         m_ScreenshotFolder = screenshotFolder;
@@ -47,6 +47,7 @@ public sealed partial class AutoTest : Node
         PlayerName = m_Hosting ? "Hosti" : "Gast",
         HostName = "Autotest",
         Language = "de",
+        Quality = Argument("--quality") == "medium" ? 1 : 0,
         HostMode = m_Tour is null ? "base:deathmatch" : "base:team_deathmatch",
         HostMap = m_Tour is null ? "base:testhall" : Argument("--map") ?? "base:arena",
         HostKillLimit = m_Tour is null ? 1 : 30,
