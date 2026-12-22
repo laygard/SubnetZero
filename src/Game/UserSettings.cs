@@ -1,5 +1,5 @@
 using System;
-using System.Linq;
+using System.Collections.Generic;
 using System.Text.Json;
 using Godot;
 using SubnetZero.Core;
@@ -19,12 +19,26 @@ public sealed class UserSettings
     public bool FullScreen { get; set; }
     public string HostName { get; set; } = "";
     public int HostMaxPlayers { get; set; } = 16;
-    public string HostMode { get; set; } = GameModes.Deathmatch;
-    public string HostMap { get; set; } = "arena";
+    public string HostMode { get; set; } = "base:deathmatch";
+    public string HostMap { get; set; } = "base:arena";
     public int HostKillLimit { get; set; } = 30;
     public int HostTimeMinutes { get; set; } = 10;
     public string Primary { get; set; } = "";
     public string Secondary { get; set; } = "";
+
+    /// <summary>0 = low, 1 = medium, 2 = high.</summary>
+    public int Quality { get; set; } = 1;
+
+    /// <summary>Ids of the switched on mods, without the base game.</summary>
+    public List<string> Mods { get; set; } = [];
+
+    public string Character { get; set; } = "";
+
+    /// <summary>Chosen skin for each weapon or character.</summary>
+    public Dictionary<string, string> Skins { get; set; } = [];
+
+    /// <summary>Own keys for actions of mods.</summary>
+    public Dictionary<string, string> ActionKeys { get; set; } = [];
 
     public static UserSettings Load()
     {
@@ -60,8 +74,10 @@ public sealed class UserSettings
         }
 
         settings.MouseSensitivity = Math.Clamp(settings.MouseSensitivity, 0.1f, 10f);
-        settings.HostMode = Array.IndexOf(GameModes.All, settings.HostMode) >= 0 ? settings.HostMode : GameModes.Deathmatch;
-        settings.HostMap = GameMap.BuiltInIds.Contains(settings.HostMap) ? settings.HostMap : GameMap.BuiltInIds[0];
+        settings.Quality = Math.Clamp(settings.Quality, 0, 2);
+        settings.Mods ??= [];
+        settings.Skins ??= [];
+        settings.ActionKeys ??= [];
         settings.HostKillLimit = Math.Clamp(settings.HostKillLimit, 0, 10000);
         settings.HostTimeMinutes = Math.Clamp(settings.HostTimeMinutes, 0, 1440);
         settings.HostMaxPlayers = Math.Clamp(settings.HostMaxPlayers, 2, ushort.MaxValue);

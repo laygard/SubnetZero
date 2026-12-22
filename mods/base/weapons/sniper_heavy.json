@@ -1,6 +1,7 @@
 {
   "id": "base:sniper_heavy",
   "nameKey": "weapon.sniper_heavy",
+  "model": "assets/weapons/sniper_heavy.glb",
   "class": "sniper",
   "slot": 1,
   "menuPosition": 5,

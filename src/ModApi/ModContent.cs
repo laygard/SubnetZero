@@ -65,6 +65,9 @@ public sealed record CharacterInfo
     public required string NameKey { get; init; }
     public required string Model { get; init; }
 
+    /// <summary>Optional model with the arms seen by the player: nodes "right", "left_long" and "left_short".</summary>
+    public string? Arms { get; init; }
+
     /// <summary>Materials of the model that get the color of the team.</summary>
     public IReadOnlyList<string> TeamMaterials { get; init; } = [];
 }
@@ -161,14 +164,35 @@ public sealed class ModContent
     {
         for (DirectoryInfo? folder = new(start); folder is not null; folder = folder.Parent)
         {
-            string candidate = Path.Combine(folder.FullName, "mods");
-            if (File.Exists(Path.Combine(candidate, BaseId, "mod.json")))
+            // The second place is the one inside of an app on macOS.
+            foreach (string candidate in (string[])[Path.Combine(folder.FullName, "mods"), Path.Combine(folder.FullName, "Resources", "mods")])
             {
-                return candidate;
+                if (File.Exists(Path.Combine(candidate, BaseId, "mod.json")))
+                {
+                    return candidate;
+                }
             }
         }
 
         return null;
+    }
+
+    /// <summary>Reads only what is needed to show a mod in a list.</summary>
+    public static (ModManifest Manifest, string Name) Describe(string folder, string language)
+    {
+        string name = Path.GetFileName(folder);
+        var source = new ModSource(name, [], _ => "");
+        ModManifest manifest = Read<ModManifest>(source, "mod.json", ParseJson(source, "mod.json", ReadFile(Path.Combine(folder, "mod.json"))));
+        foreach (string candidate in (string[])[language, "en"])
+        {
+            string path = Path.Combine(folder, "loca", $"{candidate}.json");
+            if (File.Exists(path) && ParseJson(source, path, ReadFile(path))[manifest.NameKey] is JsonValue value && value.TryGetValue(out string? text))
+            {
+                return (manifest, text);
+            }
+        }
+
+        return (manifest, manifest.Id);
     }
 
     public string Text(string language, string key) =>
@@ -429,6 +453,7 @@ public sealed class ModContent
         foreach (CharacterInfo character in Characters)
         {
             Check(character.Id, character.Model);
+            Check(character.Id, character.Arms);
         }
 
         foreach (GameMap map in Maps.Values)
@@ -474,12 +499,26 @@ public sealed class ModContent
         }
     }
 
-    private static JsonObject ReadJson(ModSource source, string path)
+    private static string ReadFile(string path)
+    {
+        try
+        {
+            return File.ReadAllText(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            throw new ModException(exception.Message);
+        }
+    }
+
+    private static JsonObject ReadJson(ModSource source, string path) => ParseJson(source, path, source.ReadText(path));
+
+    private static JsonObject ParseJson(ModSource source, string path, string text)
     {
         try
         {
             var options = new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true, MaxDepth = 32 };
-            return JsonNode.Parse(source.ReadText(path), documentOptions: options) as JsonObject
+            return JsonNode.Parse(text, documentOptions: options) as JsonObject
                 ?? throw new ModException($"{source.Id}/{path}: must contain an object in curly brackets");
         }
         catch (Exception exception) when (exception is JsonException or ArgumentException)

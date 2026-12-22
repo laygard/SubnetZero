@@ -6,6 +6,7 @@ using System.Net;
 using System.Net.Sockets;
 using Godot;
 using SubnetZero.Core;
+using SubnetZero.ModApi;
 using SubnetZero.Net;
 
 namespace SubnetZero.Game;
@@ -14,6 +15,7 @@ namespace SubnetZero.Game;
 public sealed partial class Main : Node
 {
     private const double NoServerHintSeconds = 4;
+    private const string UserModsFolder = "user://mods";
 
     /// <summary>The digits are final. Classes without weapons are shown in grey until they are filled.</summary>
     private static readonly (string Key, WeaponClass Class)[] m_WeaponClasses =
@@ -38,9 +40,13 @@ public sealed partial class Main : Node
     private string m_HostPassword = "";
     private string m_Notice = "";
     private double m_SearchSeconds;
+    private string[] m_ModRoots = [];
+    private ModContent? m_Content;
+    private ModCache m_Cache = null!;
 
     public TextMenu Menu => m_Menu;
     public GameSession? Session => m_Session;
+    public ModCache Cache => m_Cache;
 
     public override void _Ready()
     {
@@ -64,7 +70,7 @@ public sealed partial class Main : Node
             AddChild(test);
         }
 
-        ShowMainMenu();
+        LoadInstalledMods();
     }
 
     public override void _ExitTree() => m_Scanner?.Dispose();
@@ -90,7 +96,7 @@ public sealed partial class Main : Node
         else if (m_Session.Client.Status == ClientStatus.Disconnected)
         {
             DisconnectReason reason = m_Session.Client.Reason;
-            EndSession(Loca.Text(KeyOf(reason)), askForPassword: reason == DisconnectReason.WrongPassword);
+            EndSession(Loca.Text(KeyOf(reason), m_Session.Client.ReasonDetails), askForPassword: reason == DisconnectReason.WrongPassword);
         }
     }
 
@@ -104,7 +110,7 @@ public sealed partial class Main : Node
         Action? open = key.PhysicalKeycode switch
         {
             Key.Escape => ShowGameMenu,
-            Key.B when m_Session.Client.Status == ClientStatus.Connected => ShowWeaponMenu,
+            Key.B when m_Session.Client.Status == ClientStatus.Connected && m_Session.Client.Content.Modes[m_Session.Client.Session.ModeId].FreeWeapons => ShowWeaponMenu,
             Key.M when m_Session.Client.Status == ClientStatus.Connected && m_Session.Client.Session.HasTeams => ShowTeamMenu,
             _ => null,
         };
@@ -123,16 +129,121 @@ public sealed partial class Main : Node
         }
     }
 
+    /// <summary>Finds the folders for mods and loads the switched on ones. Without the base game nothing works.</summary>
+    private void LoadInstalledMods()
+    {
+        string user = ProjectSettings.GlobalizePath(UserModsFolder);
+        Directory.CreateDirectory(user);
+        string start = OS.HasFeature("editor") ? ProjectSettings.GlobalizePath("res://") : Path.GetDirectoryName(OS.GetExecutablePath())!;
+        string? shipped = ModContent.FindModsFolder(start);
+        m_ModRoots = shipped is null ? [user] : [shipped, Path.Combine(shipped, "examples"), user];
+        string? problem = TryLoadMods(m_Settings.Mods);
+        if (problem is not null && m_Settings.Mods.Count > 0)
+        {
+            m_Settings.Mods.Clear();
+            string? second = TryLoadMods([]);
+            if (second is null)
+            {
+                m_Notice = Loca.Text("mods.all_off", problem);
+                ShowModsMenu(keepNotice: true);
+                return;
+            }
+
+            problem = second;
+        }
+
+        if (problem is null)
+        {
+            ShowMainMenu();
+            return;
+        }
+
+        GD.PushError(problem);
+        OpenMenu(new MenuPage(() => "SUBNETZERO", () => [], () => GetTree().Quit(), () => Loca.Text("main.quit"), () => Loca.Text("mods.base_missing", problem)));
+    }
+
+    /// <summary>Returns the problem, or null if everything is loaded. After a problem the old content stays active.</summary>
+    private string? TryLoadMods(IReadOnlyList<string> mods)
+    {
+        try
+        {
+            m_Content = ModContent.LoadFolders(m_ModRoots, mods);
+        }
+        catch (ModException exception)
+        {
+            return exception.Message;
+        }
+
+        m_Cache = new ModCache(ProjectSettings.GlobalizePath("user://mod-cache"), m_Content);
+        Loca.Mods = m_Content;
+        m_Settings.HostMode = m_Content.Modes.ContainsKey(m_Settings.HostMode) ? m_Settings.HostMode : m_Content.Modes.Keys.First();
+        m_Settings.HostMap = m_Content.Maps.ContainsKey(m_Settings.HostMap) ? m_Settings.HostMap : m_Content.Maps.Keys.First();
+        return null;
+    }
+
+    public void ShowModsMenu(bool keepNotice = false)
+    {
+        m_Notice = keepNotice ? m_Notice : "";
+        OpenMenu(new MenuPage(
+            () => Loca.Text("mods.title"),
+            () => ModContent.FindFolders(m_ModRoots).Where(folder => Path.GetFileName(folder) != ModContent.BaseId).Select(ModItem).ToList(),
+            () =>
+            {
+                m_Settings.Save();
+                ShowMainMenu();
+            },
+            null,
+            ModsNote));
+    }
+
+    private MenuItem ModItem(string folder)
+    {
+        string id = Path.GetFileName(folder);
+        bool active = m_Settings.Mods.Contains(id);
+        string name;
+        try
+        {
+            (ModManifest manifest, string title) = ModContent.Describe(folder, m_Settings.Language);
+            name = $"{title} {manifest.Version}";
+        }
+        catch (ModException exception)
+        {
+            return new MenuItem($"{id}   ({Loca.Text("mods.broken")})", () => m_Notice = exception.Message);
+        }
+
+        return new MenuItem(Loca.Text(active ? "mods.on" : "mods.off", name), () =>
+        {
+            List<string> wanted = active ? m_Settings.Mods.Where(other => other != id).ToList() : [.. m_Settings.Mods, id];
+            string? problem = TryLoadMods(wanted);
+            m_Notice = problem is null ? "" : Loca.Text("mods.problem", problem);
+            m_Settings.Mods = problem is null ? wanted : m_Settings.Mods;
+        });
+    }
+
+    private string ModsNote()
+    {
+        if (m_Notice.Length > 0)
+        {
+            return m_Notice;
+        }
+
+        IReadOnlyList<string> conflicts = m_Content!.Conflicts;
+        return conflicts.Count > 0
+            ? Loca.Text("mods.conflicts", string.Join('\n', conflicts.Take(5)))
+            : Loca.Text("mods.note", ProjectSettings.GlobalizePath(UserModsFolder));
+    }
+
     public void ShowMainMenu()
     {
         StopSearch();
+        Loca.Mods = m_Content;
         OpenMenu(new MenuPage(
             () => "SUBNETZERO",
             () =>
             [
                 new MenuItem(Loca.Text("main.find"), ShowFindMenu),
                 new MenuItem(Loca.Text("main.host"), ShowHostMenu),
-                new MenuItem(Loca.Text("main.mods"), null),
+                new MenuItem(Loca.Text("main.mods"), () => ShowModsMenu()),
                 new MenuItem(Loca.Text("main.options"), ShowOptions),
             ],
             () => GetTree().Quit(),
@@ -164,10 +275,10 @@ public sealed partial class Main : Node
                     string name = TextRules.Clean(text, TextRules.MaxServerNameLength);
                     m_Settings.HostName = name.Length > 0 ? name : m_Settings.HostName;
                 })),
-                new MenuItem(Loca.Text("host.mode", Loca.Text($"mode.{m_Settings.HostMode}")), () =>
-                    m_Settings.HostMode = Next(GameModes.All, m_Settings.HostMode)),
-                new MenuItem(Loca.Text("host.map", Loca.Text($"map.{m_Settings.HostMap}")), () =>
-                    m_Settings.HostMap = Next(GameMap.BuiltInIds, m_Settings.HostMap)),
+                new MenuItem(Loca.Text("host.mode", Loca.Text(m_Content!.Modes[m_Settings.HostMode].NameKey)), () =>
+                    m_Settings.HostMode = Next(m_Content.Modes.Keys.ToList(), m_Settings.HostMode)),
+                new MenuItem(Loca.Text("host.map", Loca.Text(m_Content!.Maps[m_Settings.HostMap].NameKey)), () =>
+                    m_Settings.HostMap = Next(m_Content.Maps.Keys.ToList(), m_Settings.HostMap)),
                 NumberItem("host.kills", m_Settings.HostKillLimit, 10000, value => m_Settings.HostKillLimit = value),
                 NumberItem("host.time", m_Settings.HostTimeMinutes, 1440, value => m_Settings.HostTimeMinutes = value),
                 new MenuItem(Loca.Text("host.players", m_Settings.HostMaxPlayers), () => m_Menu.Edit(m_Settings.HostMaxPlayers.ToString(), 5, text =>
@@ -201,10 +312,10 @@ public sealed partial class Main : Node
                 MapId = m_Settings.HostMap,
                 KillLimit = m_Settings.HostKillLimit,
                 TimeLimitSeconds = m_Settings.HostTimeMinutes * 60,
-            });
+            }, m_Content!, log: text => GD.Print(text));
             StartSession(new IPEndPoint(IPAddress.Loopback, host.Port), m_HostPassword, host);
         }
-        catch (Exception exception) when (exception is SocketException or IOException)
+        catch (Exception exception) when (exception is SocketException or IOException or ModException)
         {
             m_Notice = Loca.Text("host.failed", exception.Message);
         }
@@ -215,7 +326,7 @@ public sealed partial class Main : Node
             () => Loca.Text("weapons.title"),
             () => m_WeaponClasses.Select(entry => new MenuItem(
                 Loca.Text(entry.Key),
-                WeaponCatalog.BuiltIn.All.Any(weapon => weapon.Class == entry.Class) ? () => ShowWeaponClass(entry.Key, entry.Class) : null)).ToList(),
+                m_Session!.Client.Weapons.All.Any(weapon => weapon.Class == entry.Class) ? () => ShowWeaponClass(entry.Key, entry.Class) : null)).ToList(),
             CloseMenu,
             () => Loca.Text("common.close"),
             () => Loca.Text("weapons.note")),
@@ -223,7 +334,7 @@ public sealed partial class Main : Node
 
     public void ShowWeaponClass(string titleKey, WeaponClass weaponClass)
     {
-        WeaponCatalog weapons = WeaponCatalog.BuiltIn;
+        WeaponCatalog weapons = m_Session!.Client.Weapons;
         OpenMenu(
             new MenuPage(
                 () => Loca.Text(titleKey).ToUpper(),
@@ -353,6 +464,9 @@ public sealed partial class Main : Node
                         m_Settings.MouseSensitivity = Math.Clamp(value, 0.1f, 10f);
                     }
                 })),
+            new MenuItem(Loca.Text("options.quality", Loca.Text(m_Settings.Quality switch { 0 => "options.low", 1 => "options.medium", _ => "options.high" })), () =>
+                m_Settings.Quality = (m_Settings.Quality + 1) % 3),
+            new MenuItem(Loca.Text("options.mod_keys"), m_Session?.Client.Actions.Count > 0 ? ShowModKeys : null),
             new MenuItem(Loca.Text("options.fullscreen", Loca.Text(m_Settings.FullScreen ? "common.on" : "common.off")), () =>
             {
                 m_Settings.FullScreen = !m_Settings.FullScreen;
@@ -362,6 +476,7 @@ public sealed partial class Main : Node
         () =>
         {
             m_Settings.Save();
+            m_Session?.ApplyQuality();
             if (m_Session is null)
             {
                 ShowMainMenu();
@@ -378,16 +493,84 @@ public sealed partial class Main : Node
         [
             new MenuItem(Loca.Text("game.resume"), CloseMenu),
             new MenuItem(Loca.Text("main.options"), ShowOptions),
+            new MenuItem(Loca.Text("game.look"), m_Session?.Client.Status == ClientStatus.Connected ? ShowLookMenu : null),
             new MenuItem(Loca.Text("game.leave"), () => EndSession("")),
         ],
         CloseMenu,
         () => Loca.Text("common.close")));
 
+    private void ShowModKeys() => OpenMenu(new MenuPage(
+        () => Loca.Text("options.mod_keys").ToUpper(),
+        () => m_Session!.Client.Actions.Select(action => new MenuItem(
+            Loca.Text("options.mod_key", Loca.Text(action.NameKey), GameSession.KeyOf(m_Settings, action)),
+            () => m_Menu.AskKey(key => m_Settings.ActionKeys[action.Id] = key.ToString()))).ToList(),
+        ShowOptions));
+
+    /// <summary>Character and skins. Everything comes from the mods that are active on this server.</summary>
+    public void ShowLookMenu() => OpenMenu(new MenuPage(
+        () => Loca.Text("look.title"),
+        () =>
+        {
+            ModContent content = m_Session!.Client.Content;
+            var items = new List<MenuItem>();
+            if (content.Characters.Count > 0)
+            {
+                CharacterInfo character = content.Characters.FirstOrDefault(entry => entry.Id == m_Settings.Character) ?? content.Characters[0];
+                items.Add(new MenuItem(Loca.Text("look.character", Loca.Text(character.NameKey)), () =>
+                {
+                    m_Settings.Character = Next(content.Characters.Select(entry => entry.Id).ToList(), character.Id);
+                    m_Session.UpdateLook();
+                }));
+            }
+
+            foreach (IGrouping<string, SkinInfo> group in content.Skins.GroupBy(skin => skin.Target))
+            {
+                string target = content.Weapons.All.FirstOrDefault(weapon => weapon.Id == group.Key)?.NameKey
+                    ?? content.Characters.First(character => character.Id == group.Key).NameKey;
+                SkinInfo? chosen = group.FirstOrDefault(skin => skin.Id == m_Settings.Skins.GetValueOrDefault(group.Key));
+                string name = chosen is null ? Loca.Text("look.standard") : Loca.Text(chosen.NameKey);
+                items.Add(new MenuItem(Loca.Text("look.skin", Loca.Text(target), name), () =>
+                {
+                    m_Settings.Skins[group.Key] = Next(["", .. group.Select(skin => skin.Id)], chosen?.Id ?? "");
+                    m_Session.UpdateLook();
+                }));
+            }
+
+            return items;
+        },
+        () =>
+        {
+            m_Settings.Save();
+            ShowGameMenu();
+        }));
+
+    /// <summary>A menu from the script of a mod. It looks and works like all others.</summary>
+    private void ShowScriptMenu(MenuMessage menu)
+    {
+        if (m_Menu.IsOpen)
+        {
+            return;
+        }
+
+        OpenMenu(
+            new MenuPage(
+                () => Loca.Text(menu.Title),
+                () => menu.Items.Select((text, index) => new MenuItem(Loca.Text(text), () =>
+                {
+                    CloseMenu();
+                    m_Session!.Client.SelectMenuItem(menu.Number, index + 1);
+                })).ToList(),
+                CloseMenu,
+                () => Loca.Text("common.close")),
+            sideMenu: true);
+    }
+
     private void StartSession(IPEndPoint server, string password, ServerHost? host)
     {
         StopSearch();
         m_LastServer = server;
-        m_Session = new GameSession(new GameClient(server, m_Settings.PlayerName, password), host, m_Settings);
+        m_Session = new GameSession(new GameClient(server, m_Settings.PlayerName, password, m_Cache), host, m_Settings);
+        m_Session.MenuRequested += ShowScriptMenu;
         AddChild(m_Session);
         m_Background.Visible = false;
         CloseMenu();
@@ -440,7 +623,7 @@ public sealed partial class Main : Node
             }
         }));
 
-    private static string NameOfMap(string id) => GameMap.BuiltInIds.Contains(id) ? Loca.Text($"map.{id}") : id;
+    private string NameOfMap(string id) => m_Content!.Maps.TryGetValue(id, out GameMap? map) ? Loca.Text(map.NameKey) : id;
 
     private static string Next(IReadOnlyList<string> values, string current)
     {
@@ -486,7 +669,7 @@ public sealed partial class Main : Node
         DisconnectReason.WrongPassword => "leave.wrong_password",
         DisconnectReason.ServerFull => "leave.server_full",
         DisconnectReason.InvalidName => "leave.invalid_name",
-        DisconnectReason.MapMismatch => "leave.map_mismatch",
+        DisconnectReason.BadMods => "leave.bad_mods",
         _ => "leave.connection_lost",
     };
 }

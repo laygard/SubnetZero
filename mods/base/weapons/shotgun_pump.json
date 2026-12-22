@@ -1,6 +1,7 @@
 {
   "id": "base:shotgun_pump",
   "nameKey": "weapon.shotgun_pump",
+  "model": "assets/weapons/shotgun_pump.glb",
   "class": "shotgun",
   "slot": 1,
   "menuPosition": 2,

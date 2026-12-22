@@ -1,6 +1,7 @@
 {
   "id": "base:rifle_allround",
   "nameKey": "weapon.rifle_allround",
+  "model": "assets/weapons/rifle_allround.glb",
   "class": "rifle",
   "slot": 1,
   "default": true,

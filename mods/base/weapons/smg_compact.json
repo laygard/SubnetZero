@@ -1,6 +1,7 @@
 {
   "id": "base:smg_compact",
   "nameKey": "weapon.smg_compact",
+  "model": "assets/weapons/smg_compact.glb",
   "class": "smg",
   "slot": 1,
   "menuPosition": 2,

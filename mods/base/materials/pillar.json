@@ -1,5 +1,7 @@
 {
   "id": "base:pillar",
-  "color": "#5c6b80",
-  "roughness": 0.9
+  "albedo": "assets/textures/concrete_albedo.jpg",
+  "normal": "assets/textures/concrete_normal.jpg",
+  "orm": "assets/textures/concrete_orm.jpg",
+  "meters": 2
 }

@@ -1,6 +1,7 @@
 {
   "id": "base:rifle_heavy",
   "nameKey": "weapon.rifle_heavy",
+  "model": "assets/weapons/rifle_heavy.glb",
   "class": "rifle",
   "slot": 1,
   "menuPosition": 4,

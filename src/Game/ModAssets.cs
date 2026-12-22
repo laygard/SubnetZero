@@ -1,0 +1,334 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Godot;
+using SubnetZero.Core;
+using SubnetZero.ModApi;
+
+namespace SubnetZero.Game;
+
+/// <summary>
+/// Turns the files of mods into models, materials and sounds while the game is running.
+/// Everything is loaded once and shared. Broken files are reported and replaced by simple shapes.
+/// </summary>
+public sealed class ModAssets(ModContent content) : IDisposable
+{
+    private readonly Dictionary<string, Node3D?> m_Models = [];
+    private readonly Dictionary<string, Texture2D?> m_Textures = [];
+    private readonly Dictionary<string, AudioStream?> m_Sounds = [];
+    private readonly Dictionary<string, StandardMaterial3D> m_Surfaces = [];
+
+    public ModContent Content => content;
+
+    public void Dispose()
+    {
+        foreach (Node3D? model in m_Models.Values)
+        {
+            model?.QueueFree();
+        }
+
+        m_Models.Clear();
+    }
+
+    /// <summary>A new copy of a model, or null if there is none or it cannot be read.</summary>
+    /// <param name="prepare">Called once for the original, before the first copy.</param>
+    public Node3D? CreateModel(string? reference, Action<Node3D>? prepare = null)
+    {
+        if (string.IsNullOrEmpty(reference))
+        {
+            return null;
+        }
+
+        if (!m_Models.TryGetValue(reference, out Node3D? model))
+        {
+            model = ReadModel(reference);
+            if (model is not null)
+            {
+                prepare?.Invoke(model);
+            }
+
+            m_Models[reference] = model;
+        }
+
+        return model?.Duplicate() as Node3D;
+    }
+
+    public AudioStream? Sound(string? reference)
+    {
+        if (string.IsNullOrEmpty(reference))
+        {
+            return null;
+        }
+
+        if (!m_Sounds.TryGetValue(reference, out AudioStream? sound))
+        {
+            byte[]? data = Read(reference);
+            sound = data is null ? null : Path.GetExtension(reference) == ".ogg" ? AudioStreamOggVorbis.LoadFromBuffer(data) : AudioStreamWav.LoadFromBuffer(data);
+            m_Sounds[reference] = sound;
+        }
+
+        return sound;
+    }
+
+    /// <summary>Material for surfaces of the map. The texture is projected from outside, so boxes need no texture coordinates.</summary>
+    public StandardMaterial3D Surface(string id)
+    {
+        if (!m_Surfaces.TryGetValue(id, out StandardMaterial3D? material))
+        {
+            m_Surfaces[id] = material = CreateMaterial(content.Materials.GetValueOrDefault(id) ?? new MaterialInfo(), world: true);
+        }
+
+        return material;
+    }
+
+    /// <summary>Gives the surfaces of a map model the materials of the mods, wherever the names match.</summary>
+    public void UseMapMaterials(Node3D model)
+    {
+        ForEachSurface(model, (mesh, index, name, _) =>
+        {
+            if (content.Materials.ContainsKey(name))
+            {
+                mesh.SetSurfaceOverrideMaterial(index, Surface(name));
+            }
+        });
+    }
+
+    public void ApplySkin(Node3D model, SkinInfo? skin)
+    {
+        if (skin is null)
+        {
+            return;
+        }
+
+        ForEachSurface(model, (mesh, index, name, original) =>
+        {
+            if (!skin.Materials.TryGetValue(name, out MaterialInfo? info))
+            {
+                return;
+            }
+
+            string key = $"{skin.Id}/{name}";
+            if (!m_Surfaces.TryGetValue(key, out StandardMaterial3D? material))
+            {
+                material = CreateMaterial(info, world: false);
+                if (info.Normal is null && original is not null)
+                {
+                    // A new color keeps the fine structure and the dark gaps of the model.
+                    material.NormalEnabled = original.NormalEnabled && !material.Uv1Triplanar;
+                    material.NormalTexture = material.NormalEnabled ? original.NormalTexture : null;
+                    material.AOEnabled = original.AOEnabled && !material.Uv1Triplanar;
+                    material.AOTexture = material.AOEnabled ? original.AOTexture : null;
+                }
+
+                m_Surfaces[key] = material;
+            }
+
+            mesh.SetSurfaceOverrideMaterial(index, material);
+        });
+    }
+
+    /// <summary>Copies the named materials, so that this one figure can have its own color.</summary>
+    public static List<StandardMaterial3D> OwnMaterials(Node3D model, IReadOnlyCollection<string> names)
+    {
+        var copies = new Dictionary<string, StandardMaterial3D>();
+        ForEachSurface(model, (mesh, index, name, original) =>
+        {
+            if (original is null || !names.Contains(name))
+            {
+                return;
+            }
+
+            if (!copies.TryGetValue(name, out StandardMaterial3D? copy))
+            {
+                copies[name] = copy = (StandardMaterial3D)original.Duplicate();
+            }
+
+            mesh.SetSurfaceOverrideMaterial(index, copy);
+        });
+        return [.. copies.Values];
+    }
+
+    public static IEnumerable<T> FindAll<T>(Node root)
+        where T : Node => root.FindChildren("*", typeof(T).Name, true, false).OfType<T>();
+
+    private static void ForEachSurface(Node3D model, Action<MeshInstance3D, int, string, StandardMaterial3D?> action)
+    {
+        IEnumerable<MeshInstance3D> meshes = FindAll<MeshInstance3D>(model);
+        foreach (MeshInstance3D mesh in model is MeshInstance3D self ? meshes.Prepend(self) : meshes)
+        {
+            for (int i = 0; i < (mesh.Mesh?.GetSurfaceCount() ?? 0); i++)
+            {
+                Material? original = mesh.Mesh!.SurfaceGetMaterial(i);
+                action(mesh, i, original?.ResourceName ?? "", original as StandardMaterial3D);
+            }
+        }
+    }
+
+    private StandardMaterial3D CreateMaterial(MaterialInfo info, bool world)
+    {
+        Texture2D? orm = Texture(info.Orm);
+        Texture2D? normal = Texture(info.Normal);
+        bool textured = info.Albedo is not null || normal is not null || orm is not null;
+        float scale = 1 / Mathf.Max(info.Meters, 0.01f);
+        return new StandardMaterial3D
+        {
+            ResourceName = info.Id,
+            AlbedoColor = Color.FromString(info.Color ?? "#ffffff", Colors.Gray),
+            AlbedoTexture = Texture(info.Albedo),
+            NormalEnabled = normal is not null,
+            NormalTexture = normal,
+            AOEnabled = orm is not null,
+            AOTexture = orm,
+            AOTextureChannel = BaseMaterial3D.TextureChannel.Red,
+            // With a texture the numbers are factors, and the texture alone should decide.
+            Roughness = orm is null ? info.Roughness : 1,
+            RoughnessTexture = orm,
+            RoughnessTextureChannel = BaseMaterial3D.TextureChannel.Green,
+            Metallic = orm is null ? info.Metallic : 1,
+            MetallicTexture = orm,
+            MetallicTextureChannel = BaseMaterial3D.TextureChannel.Blue,
+            Uv1Triplanar = textured,
+            Uv1WorldTriplanar = textured && world,
+            Uv1TriplanarSharpness = 8,
+            Uv1Scale = new Vector3(scale, scale, scale),
+            TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
+        };
+    }
+
+    private Texture2D? Texture(string? reference)
+    {
+        if (reference is null)
+        {
+            return null;
+        }
+
+        if (!m_Textures.TryGetValue(reference, out Texture2D? texture))
+        {
+            var image = new Image();
+            Error error = Read(reference) is not byte[] data ? Error.FileCantRead : Path.GetExtension(reference) switch
+            {
+                ".png" => image.LoadPngFromBuffer(data),
+                ".jpg" => image.LoadJpgFromBuffer(data),
+                ".ktx2" => image.LoadKtxFromBuffer(data),
+                _ => Error.FileUnrecognized,
+            };
+            if (error == Error.Ok)
+            {
+                if (!image.IsCompressed() && !image.HasMipmaps())
+                {
+                    image.GenerateMipmaps();
+                }
+
+                texture = ImageTexture.CreateFromImage(image);
+            }
+            else
+            {
+                GD.PushWarning($"{reference}: {error}");
+            }
+
+            m_Textures[reference] = texture;
+        }
+
+        return texture;
+    }
+
+    private Node3D? ReadModel(string reference)
+    {
+        if (Read(reference) is not byte[] data)
+        {
+            return null;
+        }
+
+        // No base path: the model cannot refer to any other file.
+        var document = new GltfDocument();
+        var state = new GltfState();
+        Error error = document.AppendFromBuffer(data, "", state);
+        if (error != Error.Ok || document.GenerateScene(state) is not Node3D model)
+        {
+            GD.PushWarning($"{reference}: {error}");
+            return null;
+        }
+
+        AddMipmaps(model);
+        return model;
+    }
+
+    /// <summary>The engine only creates them for imported files, not for those loaded while the game is running.</summary>
+    private static void AddMipmaps(Node3D model)
+    {
+        var done = new HashSet<ulong>();
+        ForEachSurface(model, (_, _, _, material) =>
+        {
+            foreach (Texture2D? texture in new[] { material?.AlbedoTexture, material?.NormalTexture, material?.RoughnessTexture, material?.AOTexture })
+            {
+                if (texture is ImageTexture picture && done.Add(picture.GetInstanceId()) && picture.GetImage() is Image image && !image.IsCompressed() && !image.HasMipmaps())
+                {
+                    image.GenerateMipmaps();
+                    picture.SetImage(image);
+                }
+            }
+        });
+    }
+
+    private byte[]? Read(string reference)
+    {
+        try
+        {
+            return File.ReadAllBytes(content.Locate(reference));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ModException or KeyNotFoundException or ArgumentException)
+        {
+            GD.PushWarning($"{reference}: {exception.Message}");
+            return null;
+        }
+    }
+}
+
+/// <summary>A weapon in somebody's hands. The origin is the grip, the barrel points along -Z.</summary>
+public sealed partial class WeaponModel : Node3D
+{
+    public WeaponModel(ModAssets assets, Weapon weapon, SkinInfo? skin)
+    {
+        Node3D? model = assets.CreateModel(weapon.Model);
+        if (model is null)
+        {
+            // Mods without a model still get something visible.
+            float length = weapon.Slot switch { 1 => 0.7f, 2 => 0.22f, _ => 0.3f };
+            AddChild(new MeshInstance3D
+            {
+                Mesh = new BoxMesh { Size = new Vector3(0.04f, 0.07f, length) },
+                Position = new Vector3(0, 0.03f, -length / 3),
+                MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.25f, 0.25f, 0.27f), Roughness = 0.5f },
+            });
+            Muzzle = new Vector3(0, 0.04f, -length * 0.85f);
+            return;
+        }
+
+        AddChild(model);
+        assets.ApplySkin(model, skin);
+        Muzzle = PositionOf(model, "muzzle") ?? new Vector3(0, 0.05f, -0.5f);
+        SupportHand = PositionOf(model, "support_hand");
+    }
+
+    public Vector3 Muzzle { get; }
+
+    /// <summary>Where the second hand holds the weapon, or null for weapons held with one hand.</summary>
+    public Vector3? SupportHand { get; }
+
+    private Vector3? PositionOf(Node3D model, string name)
+    {
+        if (model.FindChild(name, true, false) is not Node3D anchor)
+        {
+            return null;
+        }
+
+        Transform3D place = anchor.Transform;
+        for (Node? parent = anchor.GetParent(); parent is Node3D node && parent != this; parent = parent.GetParent())
+        {
+            place = node.Transform * place;
+        }
+
+        return place.Origin;
+    }
+}

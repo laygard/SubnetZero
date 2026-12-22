@@ -1,0 +1,7 @@
+{
+  "id": "base:plaster",
+  "albedo": "assets/textures/plaster_albedo.jpg",
+  "normal": "assets/textures/plaster_normal.jpg",
+  "orm": "assets/textures/plaster_orm.jpg",
+  "meters": 3
+}

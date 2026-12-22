@@ -1,6 +1,7 @@
 {
   "id": "base:pistol_revolver",
   "nameKey": "weapon.pistol_revolver",
+  "model": "assets/weapons/pistol_revolver.glb",
   "class": "pistol",
   "slot": 2,
   "menuPosition": 6,

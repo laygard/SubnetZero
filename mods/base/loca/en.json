@@ -11,5 +11,6 @@
   "weapon.pistol_standard": "Spatz 9",
   "weapon.pistol_revolver": "Bulle 44",
   "weapon.knife": "Knife",
-  "mod.base.name": "Base game"
+  "mod.base.name": "Base game",
+  "character.operator": "Operator"
 }

@@ -1,5 +1,7 @@
 {
   "id": "base:crate",
-  "color": "#805933",
-  "roughness": 0.8
+  "albedo": "assets/textures/wood_albedo.jpg",
+  "normal": "assets/textures/wood_normal.jpg",
+  "orm": "assets/textures/wood_orm.jpg",
+  "meters": 1.2
 }

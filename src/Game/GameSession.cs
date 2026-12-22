@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using SubnetZero.Core;
+using SubnetZero.ModApi;
 using SubnetZero.Net;
 
 namespace SubnetZero.Game;
@@ -53,23 +54,16 @@ public sealed partial class GameSession : Node3D
     private byte m_ChosenWeapon;
     private double m_ChoiceCheckLeft;
     private uint m_ShownLife;
-    private bool m_WorldBuilt;
+    private ModAssets? m_Assets;
+    private WeaponModel? m_ShownModel;
+    private Cosmetics m_Look = Cosmetics.Default;
+    private ushort m_ActionsHeld;
 
     public GameSession(GameClient client, ServerHost? host, UserSettings settings)
     {
         m_Client = client;
         m_Host = host;
         m_Settings = settings;
-        foreach (string id in new[] { settings.Primary, settings.Secondary })
-        {
-            if (client.Weapons.All.Any(weapon => weapon.Id == id))
-            {
-                byte number = client.Weapons.NumberOf(id);
-                client.WantedPrimary = client.Weapons[number].Slot == 1 ? number : client.WantedPrimary;
-                client.WantedSecondary = client.Weapons[number].Slot == 2 ? number : client.WantedSecondary;
-            }
-        }
-
         if (host is not null)
         {
             string addresses = string.Join('\n', LanGuard.ReadLocalNetworks().Select(network => $"{network.Address}:{host.Port}"));
@@ -84,6 +78,9 @@ public sealed partial class GameSession : Node3D
     public GameClient Client => m_Client;
     public ServerHost? Host => m_Host;
     public Hud Hud => m_Hud;
+
+    /// <summary>A menu of a mod wants to be shown.</summary>
+    public event Action<MenuMessage>? MenuRequested;
 
     public bool MenuOpen { get; set; }
 
@@ -112,6 +109,7 @@ public sealed partial class GameSession : Node3D
 
     public override void _ExitTree()
     {
+        m_Assets?.Dispose();
         m_Client.Dispose();
         m_Host?.Dispose();
     }
@@ -163,12 +161,109 @@ public sealed partial class GameSession : Node3D
         m_Hud.ShowState(m_Client, m_HostInfo, ShowScore || (HasControl && Input.IsPhysicalKeyPressed(Key.Tab)), m_Camera.Fov, MenuOpen);
     }
 
+    /// <summary>Everything that needs the content of the server's mods.</summary>
+    private void Prepare()
+    {
+        m_Assets = new ModAssets(m_Client.Content);
+        Loca.Mods = m_Client.Content;
+        m_World.Build(m_Client.Map, m_Assets, m_Settings.Quality);
+        foreach (string id in new[] { m_Settings.Primary, m_Settings.Secondary })
+        {
+            if (m_Client.Weapons.All.Any(weapon => weapon.Id == id))
+            {
+                byte number = m_Client.Weapons.NumberOf(id);
+                m_Client.WantedPrimary = m_Client.Weapons[number].Slot == 1 ? number : m_Client.WantedPrimary;
+                m_Client.WantedSecondary = m_Client.Weapons[number].Slot == 2 ? number : m_Client.WantedSecondary;
+            }
+        }
+
+        // Loaded now, so that the picture does not stop when a weapon appears for the first time.
+        foreach (Weapon weapon in m_Client.Weapons.All)
+        {
+            m_Assets.CreateModel(weapon.Model)?.QueueFree();
+        }
+
+        UpdateLook();
+    }
+
+    /// <summary>Tells everybody which character and skins this player has chosen.</summary>
+    public void UpdateLook()
+    {
+        IReadOnlyList<CharacterInfo> characters = m_Client.Content.Characters;
+        IReadOnlyList<SkinInfo> skins = m_Client.Content.Skins;
+        int character = Math.Max(0, characters.ToList().FindIndex(entry => entry.Id == m_Settings.Character));
+        m_Look = new Cosmetics((byte)character, Enumerable.Range(0, Math.Min(skins.Count, byte.MaxValue))
+            .Where(i => m_Settings.Skins.GetValueOrDefault(skins[i].Target) == skins[i].Id).Take(Cosmetics.MaxSkins).Select(i => (byte)i).ToList());
+        m_Client.SendCosmetics(m_Look);
+        m_ShownWeapon = -1;
+    }
+
+    public void ApplyQuality() => m_World.SetQuality(m_Settings.Quality);
+
+    private void ShowMessages()
+    {
+        while (m_Client.TryGetMessage(out ServerMessage? message))
+        {
+            switch (message)
+            {
+                case HudMessage hud:
+                    m_Hud.SetModLine(hud.Key, hud.Text);
+                    break;
+                case NoticeMessage notice:
+                    m_Hud.ShowNotice(notice.Text);
+                    break;
+                case MenuMessage menu:
+                    MenuRequested?.Invoke(menu);
+                    break;
+                case SoundMessage sound when m_Assets!.Sound(sound.File) is AudioStream stream:
+                    Play(m_Feedback, stream);
+                    break;
+                case SoundAtMessage sound when m_Assets!.Sound(sound.File) is AudioStream stream:
+                    m_World.PlayAt(WorldView.ToGodot(sound.Position), stream, sound.Distance);
+                    break;
+                case LineMessage line:
+                    m_World.ShowLine(WorldView.ToGodot(line.From), WorldView.ToGodot(line.To), Color.FromString(line.Color, Colors.White), line.Seconds);
+                    break;
+            }
+        }
+    }
+
+    private ushort ReadActions()
+    {
+        if (!HasControl || InputOverride is not null)
+        {
+            return InputOverride is null ? (ushort)0 : m_ActionsHeld;
+        }
+
+        int held = 0;
+        for (int i = 0; i < m_Client.Actions.Count; i++)
+        {
+            Key key = KeyOf(m_Settings, m_Client.Actions[i]);
+            held |= key != Key.None && Input.IsPhysicalKeyPressed(key) ? 1 << i : 0;
+        }
+
+        return (ushort)held;
+    }
+
+    /// <summary>Presses keys of mod actions in automatic tests.</summary>
+    public void HoldAction(string id, bool held)
+    {
+        int index = m_Client.Actions.ToList().FindIndex(action => action.Id == id);
+        if (index >= 0)
+        {
+            m_ActionsHeld = (ushort)(held ? m_ActionsHeld | (1 << index) : m_ActionsHeld & ~(1 << index));
+        }
+    }
+
+    /// <summary>The key chosen by the player, or the one proposed by the mod.</summary>
+    public static Key KeyOf(UserSettings settings, ModAction action) =>
+        Enum.TryParse(settings.ActionKeys.GetValueOrDefault(action.Id, action.DefaultKey), ignoreCase: true, out Key key) ? key : Key.None;
+
     private void UpdateGame(double delta)
     {
-        if (!m_WorldBuilt)
+        if (m_Assets is null)
         {
-            m_World.Build(m_Client.Map);
-            m_WorldBuilt = true;
+            Prepare();
         }
 
         if (m_ShownLife != m_Client.Life)
@@ -190,6 +285,8 @@ public sealed partial class GameSession : Node3D
 
         m_LastHealth = m_Client.Health;
 
+        ShowMessages();
+        m_Client.HeldActions = ReadActions();
         double tickSeconds = m_Client.TickSeconds;
         m_TickTime = Math.Min(m_TickTime + delta, tickSeconds * MaxTicksPerFrame);
         while (m_TickTime >= tickSeconds)
@@ -219,6 +316,7 @@ public sealed partial class GameSession : Node3D
         UpdateCamera((float)delta, (float)(m_TickTime / tickSeconds));
         UpdateViewModel((float)delta);
         m_World.ShowPlayers(m_Client.GetRemotePlayers(), m_Client, (float)delta);
+        m_World.ShowEntities(m_Client.Entities, (float)delta);
     }
 
     /// <summary>Remembers the choice. The server decides whether it still counts for this life.</summary>
@@ -297,14 +395,17 @@ public sealed partial class GameSession : Node3D
                 old.QueueFree();
             }
 
-            m_ViewModel.AddChild(new WeaponModel(m_Client.ActiveWeapon));
+            Weapon weapon = m_Client.ActiveWeapon;
+            m_ShownModel = new WeaponModel(m_Assets!, weapon, PlayerFigure.SkinFor(m_Client.Content, m_Look, weapon.Id));
+            m_ViewModel.AddChild(m_ShownModel);
+            AddArms(m_ShownModel, weapon);
             m_ReloadPose = 1;
         }
 
         bool reloading = state.ReloadTicks > 0;
         if (reloading != m_WasReloading)
         {
-            Play(m_Feedback, SoundBank.Reload);
+            Play(m_Feedback, m_Assets!.Sound(m_Client.ActiveWeapon.Sounds.GetValueOrDefault("reload")) ?? SoundBank.Reload);
             m_WasReloading = reloading;
         }
 
@@ -313,6 +414,33 @@ public sealed partial class GameSession : Node3D
         m_ViewModel.Visible = m_Client.Alive && !state.Zoomed;
         m_ViewModel.Position = new Vector3(0.18f, -0.18f - (m_ReloadPose * 0.16f), -0.46f + (m_Kick * 0.07f));
         m_ViewModel.Rotation = new Vector3((m_Kick * 0.07f) - (m_ReloadPose * 0.7f), 0.03f, 0);
+    }
+
+    private void AddArms(WeaponModel weaponModel, Weapon weapon)
+    {
+        IReadOnlyList<CharacterInfo> characters = m_Client.Content.Characters;
+        CharacterInfo? character = m_Look.Character < characters.Count ? characters[m_Look.Character] : null;
+        if (m_Assets!.CreateModel(character?.Arms) is not Node3D arms)
+        {
+            return;
+        }
+
+        weaponModel.AddChild(arms);
+        m_Assets.ApplySkin(arms, PlayerFigure.SkinFor(m_Client.Content, m_Look, character!.Id));
+        foreach (StandardMaterial3D material in ModAssets.OwnMaterials(arms, character.TeamMaterials))
+        {
+            material.AlbedoColor = m_Client.Team != 0 ? WorldView.TeamColor(m_Client.Team) : new Color(0.42f, 0.44f, 0.4f);
+        }
+
+        string left = weapon.Slot == 1 ? "left_long" : "left_short";
+        foreach (Node3D part in arms.GetChildren().OfType<Node3D>())
+        {
+            part.Visible = part.Name == "right" || (part.Name == left && weaponModel.SupportHand is not null);
+            if (part.Name == left && weaponModel.SupportHand is Vector3 support)
+            {
+                part.Position = support;
+            }
+        }
     }
 
     private static float Approach(float speed, float delta) => 1f - Mathf.Exp(-speed * delta);
@@ -354,9 +482,14 @@ public sealed partial class GameSession : Node3D
             if (!own && item.Shot.Weapon < m_Client.Weapons.All.Count)
             {
                 Weapon weapon = m_Client.Weapons[item.Shot.Weapon];
-                Vector3 muzzle = WorldView.ToGodot(item.Shot.Origin) + new Vector3(0, -0.15f, 0);
+                Vector3 muzzle = m_World.MuzzleOf(item.ShooterId) ?? (WorldView.ToGodot(item.Shot.Origin) + new Vector3(0, -0.15f, 0));
+                if (weapon.Class != WeaponClass.Melee)
+                {
+                    m_World.ShowFlash(muzzle);
+                }
+
                 m_World.ShowShot(muzzle, m_Client.TraceForDisplay(item.Shot, item.ShooterId), weapon);
-                m_World.PlayAt(muzzle, SoundBank.ShotOf(weapon), SoundBank.DistanceOf(weapon), 0.96f + (GD.Randf() * 0.08f));
+                m_World.PlayAt(muzzle, m_Assets!.Sound(weapon.Sounds.GetValueOrDefault("shot")) ?? SoundBank.ShotOf(weapon), SoundBank.DistanceOf(weapon), 0.96f + (GD.Randf() * 0.08f));
             }
 
             return;
@@ -369,7 +502,12 @@ public sealed partial class GameSession : Node3D
             Play(m_Feedback, item.Killed ? SoundBank.Kill : SoundBank.Hit);
         }
 
-        if (item.Killed && item.Shot.Weapon < m_Client.Weapons.All.Count)
+        if (item.Killed && item.Shot.Weapon >= m_Client.Weapons.All.Count)
+        {
+            // Not with a weapon, but by the script of a mod.
+            m_Hud.AddMessage(item.ShooterId == 0 ? Loca.Text("game.died", NameOf(item.VictimId)) : Loca.Text("game.killed", NameOf(item.ShooterId), NameOf(item.VictimId)));
+        }
+        else if (item.Killed)
         {
             string key = item.Zone == HitZone.Head ? "game.killed_headshot" : "game.killed_with";
             string weapon = Loca.Text(m_Client.Weapons[item.Shot.Weapon].NameKey);
@@ -381,8 +519,14 @@ public sealed partial class GameSession : Node3D
     {
         Weapon weapon = m_Client.Weapons[shot.Weapon];
         m_Kick = 1;
-        Play(m_OwnShot, SoundBank.ShotOf(weapon));
-        Vector3 muzzle = m_Camera.ToGlobal(m_Client.State.Zoomed ? new Vector3(0, -0.1f, -0.3f) : new Vector3(0.18f, -0.14f, -0.9f));
+        Play(m_OwnShot, m_Assets!.Sound(weapon.Sounds.GetValueOrDefault("shot")) ?? SoundBank.ShotOf(weapon));
+        bool zoomed = m_Client.State.Zoomed;
+        Vector3 muzzle = zoomed || m_ShownModel is null ? m_Camera.ToGlobal(new Vector3(0, -0.1f, -0.3f)) : m_ShownModel.ToGlobal(m_ShownModel.Muzzle);
+        if (!zoomed && weapon.Class != WeaponClass.Melee)
+        {
+            m_World.ShowFlash(muzzle);
+        }
+
         m_World.ShowShot(muzzle, m_Client.TraceForDisplay(shot, m_Client.Session.PlayerId), weapon);
     }
 

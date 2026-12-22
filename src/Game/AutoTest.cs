@@ -16,6 +16,7 @@ namespace SubnetZero.Game;
 public sealed partial class AutoTest : Node
 {
     private const double TimeoutSeconds = 90;
+    private const double TourTimeoutSeconds = 300;
 
     private readonly Main m_Main;
     private readonly string m_Role;
@@ -46,8 +47,8 @@ public sealed partial class AutoTest : Node
         PlayerName = m_Hosting ? "Hosti" : "Gast",
         HostName = "Autotest",
         Language = "de",
-        HostMode = m_Tour is null ? GameModes.Deathmatch : GameModes.TeamDeathmatch,
-        HostMap = m_Tour is null ? "testhall" : "arena",
+        HostMode = m_Tour is null ? "base:deathmatch" : "base:team_deathmatch",
+        HostMap = m_Tour is null ? "base:testhall" : "base:arena",
         HostKillLimit = m_Tour is null ? 1 : 30,
     };
 
@@ -67,7 +68,7 @@ public sealed partial class AutoTest : Node
     public override void _Process(double delta)
     {
         m_Time += delta;
-        if (m_Time > TimeoutSeconds)
+        if (m_Time > (m_Tour is null ? TimeoutSeconds : TourTimeoutSeconds))
         {
             Finish(false, $"timeout; other moved: {m_SawOtherMove}, was hit: {m_WasHit}, menu: {m_Main.Menu.ShownText}");
             return;

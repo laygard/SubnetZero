@@ -1,5 +1,7 @@
 {
   "id": "base:cover",
-  "color": "#66786e",
-  "roughness": 0.9
+  "albedo": "assets/textures/metal_green_albedo.jpg",
+  "normal": "assets/textures/metal_green_normal.jpg",
+  "orm": "assets/textures/metal_green_orm.jpg",
+  "meters": 2
 }

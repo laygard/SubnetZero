@@ -1,5 +1,7 @@
 {
   "id": "base:floor",
-  "color": "#6b6b69",
-  "roughness": 0.9
+  "albedo": "assets/textures/floor_albedo.jpg",
+  "normal": "assets/textures/floor_normal.jpg",
+  "orm": "assets/textures/floor_orm.jpg",
+  "meters": 3
 }

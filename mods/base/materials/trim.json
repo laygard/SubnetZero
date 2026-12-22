@@ -1,0 +1,8 @@
+{
+  "id": "base:trim",
+  "color": "#8f8f92",
+  "albedo": "assets/textures/metal_blue_albedo.jpg",
+  "normal": "assets/textures/metal_blue_normal.jpg",
+  "orm": "assets/textures/metal_blue_orm.jpg",
+  "meters": 1.6
+}

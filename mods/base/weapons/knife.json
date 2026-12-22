@@ -1,6 +1,7 @@
 {
   "id": "base:knife",
   "nameKey": "weapon.knife",
+  "model": "assets/weapons/knife.glb",
   "class": "melee",
   "slot": 3,
   "menuPosition": 1,

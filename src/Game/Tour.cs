@@ -19,6 +19,7 @@ internal sealed class Tour(Main main)
     private byte m_Slot = 1;
     private double m_Wait = 1;
     private bool m_AimAtOthers;
+    private int m_Figure;
 
     /// <summary>Returns true when everything has been shown.</summary>
     public bool Update(double delta, Action<string> screenshot)
@@ -43,7 +44,7 @@ internal sealed class Tour(Main main)
 
         if (m_Extras.Count == 0)
         {
-            m_Extras.AddRange(Enumerable.Range(1, Extras).Select(i => new Extra(new IPEndPoint(IPAddress.Loopback, session.Host!.Port), i)));
+            m_Extras.AddRange(Enumerable.Range(1, Extras).Select(i => new Extra(new IPEndPoint(IPAddress.Loopback, session.Host!.Port), i, main.Cache)));
         }
 
         foreach (Extra extra in m_Extras)
@@ -69,16 +70,16 @@ internal sealed class Tour(Main main)
 
     private void Plan(Action<string> screenshot)
     {
-        WeaponCatalog weapons = WeaponCatalog.BuiltIn;
         void Step(double seconds, Action action) => m_Steps.Enqueue((seconds, action));
         void Show(string weapon, InputButtons buttons, string name)
         {
-            byte number = weapons.NumberOf(weapon);
             Step(0.7, () =>
             {
+                WeaponCatalog weapons = main.Session!.Client.Weapons;
+                byte number = weapons.NumberOf(weapon);
                 m_Slot = (byte)weapons[number].Slot;
                 m_AimAtOthers = true;
-                main.Session!.Client.WantedTeam = 0;
+                main.Session.Client.WantedTeam = 0;
                 main.Session.ChooseWeapon(number);
             });
             Step(0.4, () => m_Buttons = buttons);
@@ -87,9 +88,10 @@ internal sealed class Tour(Main main)
         }
 
         // Everything up to the rifle has to happen quickly: weapons can only be changed at the start of a life.
-        Show("pistol_revolver", InputButtons.None, "revolver");
-        Show("sniper_heavy", InputButtons.Zoom, "scope");
-        Show("rifle_allround", InputButtons.Fire, "rifle");
+        Show("base:pistol_revolver", InputButtons.None, "revolver");
+        Show("base:sniper_heavy", InputButtons.Zoom, "scope");
+        Show("base:rifle_allround", InputButtons.Fire, "rifle");
+        Show("base:shotgun_pump", InputButtons.None, "shotgun");
         Step(1, () => main.ShowWeaponMenu());
         Step(1, () => screenshot("weapon-menu"));
         Step(1, () => main.ShowWeaponClass("weapons.rifles", WeaponClass.Rifle));
@@ -108,6 +110,32 @@ internal sealed class Tour(Main main)
             camera.MakeCurrent();
         });
         Step(1, () => screenshot("overview"));
+        for (int i = 1; i <= 3; i++)
+        {
+            string name = $"figure-{i}";
+            // The next one who is alive, seen from the front. The picture is taken in the same moment.
+            Step(0.4, () =>
+            {
+                ShowFigure();
+                screenshot(name);
+            });
+        }
+    }
+
+    private void ShowFigure()
+    {
+        List<PlayerSnapshot> alive = main.Session!.Client.GetRemotePlayers().Where(player => player.Alive).ToList();
+        if (alive.Count == 0)
+        {
+            return;
+        }
+
+        PlayerSnapshot player = alive[m_Figure++ % alive.Count];
+        Godot.Vector3 position = WorldView.ToGodot(player.Position);
+        float yaw = player.Yaw + 0.6f;
+        Godot.Camera3D camera = main.GetViewport().GetCamera3D();
+        camera.LookAtFromPosition(
+            position + new Godot.Vector3(-MathF.Sin(yaw) * 2.6f, 1.5f, -MathF.Cos(yaw) * 2.6f), position + new Godot.Vector3(0, 1, 0), Godot.Vector3.Up);
     }
 
     private (InputButtons Buttons, float Yaw, float Pitch, byte Slot) Drive(GameClient client)
@@ -133,10 +161,10 @@ internal sealed class Tour(Main main)
         private float m_Yaw;
         private InputButtons m_Buttons = InputButtons.Forward;
 
-        public Extra(IPEndPoint server, int number)
+        public Extra(IPEndPoint server, int number, ModCache cache)
         {
             m_Random = new Random(number);
-            m_Client = new GameClient(server, $"Statist {number}", "")
+            m_Client = new GameClient(server, $"Statist {number}", "", cache)
             {
                 WantedPrimary = (byte)(number % 5),
             };

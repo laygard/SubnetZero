@@ -1,6 +1,7 @@
 {
   "id": "base:pistol_standard",
   "nameKey": "weapon.pistol_standard",
+  "model": "assets/weapons/pistol_standard.glb",
   "class": "pistol",
   "slot": 2,
   "default": true,

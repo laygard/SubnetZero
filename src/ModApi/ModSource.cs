@@ -66,7 +66,7 @@ public static class ModFileRules
     /// Only neutral data formats. Godot scenes and resources can contain code, and libraries are code,
     /// so neither may ever be transferred. Scripts stay on the server because only the server runs them.
     /// </summary>
-    private static readonly string[] m_Transferable = [".json", ".glb", ".png", ".jpg", ".ogg", ".wav", ".txt", ".md"];
+    private static readonly string[] m_Transferable = [".json", ".glb", ".png", ".jpg", ".ktx2", ".ogg", ".wav", ".txt", ".md"];
 
     private static readonly string[] m_LocalOnly = [".lua", ".dll"];
 
