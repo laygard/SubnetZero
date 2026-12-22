@@ -46,7 +46,9 @@ public sealed partial class WorldView : Node3D
                 BackgroundMode = Godot.Environment.BGMode.Sky,
                 Sky = new Sky { SkyMaterial = sky },
                 AmbientLightSource = Godot.Environment.AmbientSource.Sky,
-                AmbientLightEnergy = 0.55f,
+                AmbientLightColor = new Color(0.62f, 0.61f, 0.58f),
+                AmbientLightSkyContribution = 0.35f,
+                AmbientLightEnergy = 0.75f,
                 TonemapMode = Godot.Environment.ToneMapper.Aces,
                 TonemapExposure = 0.9f,
                 SsaoEnabled = true,
@@ -193,14 +195,14 @@ public sealed partial class WorldView : Node3D
     private static ImageTexture CreateSurfaceTexture()
     {
         const int Size = 256;
-        var noise = new FastNoiseLite { Seed = 4, Frequency = 0.03f, FractalOctaves = 4 };
+        var noise = new FastNoiseLite { Seed = 4, Frequency = 0.012f, FractalOctaves = 6, FractalGain = 0.65f };
         Image image = Image.CreateEmpty(Size, Size, false, Image.Format.Rgb8);
         for (int y = 0; y < Size; y++)
         {
             for (int x = 0; x < Size; x++)
             {
                 // Mirrored coordinates make the edges fit together.
-                float value = 0.88f + (0.14f * noise.GetNoise2D(Math.Min(x, Size - x), Math.Min(y, Size - y)));
+                float value = 0.9f + (0.09f * noise.GetNoise2D(Math.Min(x, Size - x), Math.Min(y, Size - y)));
                 bool joint = x < 2 || y < 2;
                 value = joint ? value * 0.62f : value;
                 image.SetPixel(x, y, new Color(value, value, value));
@@ -245,7 +247,7 @@ public sealed partial class WorldView : Node3D
             m_Head.AddChild(m_Hand);
             m_Name.Billboard = BaseMaterial3D.BillboardModeEnum.Enabled;
             m_Name.FontSize = 40;
-            m_Name.PixelSize = 0.004f;
+            m_Name.PixelSize = 0.0028f;
             AddChild(m_Body);
             AddChild(m_Head);
             AddChild(m_Name);

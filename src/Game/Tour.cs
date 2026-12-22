@@ -74,33 +74,40 @@ internal sealed class Tour(Main main)
         void Show(string weapon, InputButtons buttons, string name)
         {
             byte number = weapons.NumberOf(weapon);
-            Step(1, () =>
+            Step(0.7, () =>
             {
                 m_Slot = (byte)weapons[number].Slot;
                 m_AimAtOthers = true;
                 main.Session!.Client.WantedTeam = 0;
                 main.Session.ChooseWeapon(number);
             });
-            Step(0.5, () => m_Buttons = buttons);
+            Step(0.4, () => m_Buttons = buttons);
             Step(0.6, () => screenshot(name));
             Step(0.2, () => m_Buttons = InputButtons.None);
         }
 
-        Step(2, () => { });
-        Step(1, () => screenshot("arena"));
+        // Everything up to the rifle has to happen quickly: weapons can only be changed at the start of a life.
+        Show("pistol_revolver", InputButtons.None, "revolver");
+        Show("sniper_heavy", InputButtons.Zoom, "scope");
+        Show("rifle_allround", InputButtons.Fire, "rifle");
         Step(1, () => main.ShowWeaponMenu());
         Step(1, () => screenshot("weapon-menu"));
         Step(1, () => main.ShowWeaponClass("weapons.rifles", WeaponClass.Rifle));
         Step(1, () => screenshot("rifle-menu"));
         Step(0.5, () => main.Menu.Select(0));
         Step(0.5, () => main.Menu.Select(0));
-        Show("sniper_heavy", InputButtons.Zoom, "scope");
-        Step(1.5, () => m_Buttons = InputButtons.Forward);
-        Show("rifle_allround", InputButtons.Fire, "rifle");
         Step(1, () => main.Session!.ShowScore = true);
         Step(1, () => screenshot("score"));
-        Step(0.5, () => main.Session!.ShowScore = false);
-        Show("pistol_revolver", InputButtons.None, "revolver");
+        Step(1, () =>
+        {
+            main.Session!.ShowScore = false;
+            main.Session.Hud.Visible = false;
+            var camera = new Godot.Camera3D { Fov = 60 };
+            main.Session.AddChild(camera);
+            camera.LookAtFromPosition(new Godot.Vector3(17, 9, 21), new Godot.Vector3(-1, 0.5f, 0), Godot.Vector3.Up);
+            camera.MakeCurrent();
+        });
+        Step(1, () => screenshot("overview"));
     }
 
     private (InputButtons Buttons, float Yaw, float Pitch, byte Slot) Drive(GameClient client)

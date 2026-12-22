@@ -8,9 +8,9 @@ public sealed partial class WeaponModel : Node3D
 {
     private static readonly StandardMaterial3D m_Metal = new()
     {
-        AlbedoColor = new Color(0.13f, 0.135f, 0.15f),
-        Metallic = 0.75f,
-        Roughness = 0.38f,
+        AlbedoColor = new Color(0.2f, 0.2f, 0.21f),
+        Metallic = 0.35f,
+        Roughness = 0.45f,
     };
 
     private static readonly StandardMaterial3D m_Grip = new() { AlbedoColor = new Color(0.22f, 0.2f, 0.18f), Roughness = 0.9f };

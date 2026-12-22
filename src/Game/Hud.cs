@@ -52,7 +52,7 @@ public sealed partial class Hud : Control
         Place(m_Controls, LayoutPreset.CenterBottom, new Vector2(-500, -60), new Vector2(1000, 26), HorizontalAlignment.Center);
         Place(m_Center, LayoutPreset.Center, new Vector2(-600, 110), new Vector2(1200, 40), HorizontalAlignment.Center);
         Place(m_Banner, LayoutPreset.CenterTop, new Vector2(-800, 90), new Vector2(1600, 76), HorizontalAlignment.Center);
-        Place(m_Messages, LayoutPreset.TopRight, new Vector2(-760, 24), new Vector2(700, 26), HorizontalAlignment.Right);
+        Place(m_Messages, LayoutPreset.TopRight, new Vector2(-760, 66), new Vector2(700, 26), HorizontalAlignment.Right);
         Place(m_Score, LayoutPreset.Center, new Vector2(-480, -330));
         m_Score.AddThemeStyleboxOverride("normal", new StyleBoxFlat
         {
@@ -70,8 +70,8 @@ public sealed partial class Hud : Control
         bool connected = client.Status == ClientStatus.Connected;
         bool playing = connected && client.Match.Phase == MatchPhase.Running;
         m_Status.Text = Loca.Text("game.status", Engine.GetFramesPerSecond(), Math.Round(client.PingMilliseconds));
-        // The menu needs the space on the left.
-        m_Host.Text = menuOpen ? "" : hostInfo;
+        // Only as long as somebody may still be waiting for the address. Later it is shown with the score.
+        m_Host.Text = !menuOpen && (client.Roster.Count < 2 || showScore) ? hostInfo : "";
         m_Score.Visible = connected && (showScore || !playing) && !menuOpen;
         m_Banner.Text = "";
         m_ShowCrosshair = playing && client.Alive;

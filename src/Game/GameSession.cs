@@ -311,7 +311,7 @@ public sealed partial class GameSession : Node3D
         m_Kick = Mathf.Lerp(m_Kick, 0, Approach(16, delta));
         m_ReloadPose = Mathf.Lerp(m_ReloadPose, reloading ? 0.7f : 0, Approach(10, delta));
         m_ViewModel.Visible = m_Client.Alive && !state.Zoomed;
-        m_ViewModel.Position = new Vector3(0.17f, -0.17f - (m_ReloadPose * 0.16f), -0.36f + (m_Kick * 0.07f));
+        m_ViewModel.Position = new Vector3(0.18f, -0.18f - (m_ReloadPose * 0.16f), -0.46f + (m_Kick * 0.07f));
         m_ViewModel.Rotation = new Vector3((m_Kick * 0.07f) - (m_ReloadPose * 0.7f), 0.03f, 0);
     }
 
@@ -382,7 +382,7 @@ public sealed partial class GameSession : Node3D
         Weapon weapon = m_Client.Weapons[shot.Weapon];
         m_Kick = 1;
         Play(m_OwnShot, SoundBank.ShotOf(weapon));
-        Vector3 muzzle = m_Camera.ToGlobal(m_Client.State.Zoomed ? new Vector3(0, -0.1f, -0.3f) : new Vector3(0.17f, -0.13f, -0.8f));
+        Vector3 muzzle = m_Camera.ToGlobal(m_Client.State.Zoomed ? new Vector3(0, -0.1f, -0.3f) : new Vector3(0.18f, -0.14f, -0.9f));
         m_World.ShowShot(muzzle, m_Client.TraceForDisplay(shot, m_Client.Session.PlayerId), weapon);
     }
 
