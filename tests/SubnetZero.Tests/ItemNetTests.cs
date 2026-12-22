@@ -176,6 +176,44 @@ internal static class ItemNetTests
         Check.That(stranger.Client.Own.Money == 5000, "others start normally");
     }
 
+    [Test]
+    public static void ATacticalMatchRunsOnARealServerUntilTheEnd()
+    {
+        GameSettings settings = TestMatch.Defaults with
+        {
+            ModeId = "base:tactical",
+            MapId = "base:power_plant",
+            ResultSeconds = 1,
+            ModeSettings = new Dictionary<string, double> { ["win_rounds"] = 2, ["half_rounds"] = 1, ["buy_time"] = 1, ["end_time"] = 1 },
+        };
+        using var match = new TestMatch(settings);
+        TestPlayer a = match.Join("A");
+        TestPlayer b = match.Join("B");
+        IScriptWorld world = match.Server;
+        Check.That(a.Client.Team == 1 && b.Client.Team == 2, "one in each team");
+        for (int round = 1; round <= 2; round++)
+        {
+            match.RunUntil(() => a.Client.Phase == "buy", 6, $"round {round} starts");
+            match.Run(0.2);
+            float start = a.Client.State.Position.Z;
+            Check.That(a.Client.State.Frozen && (round == 1 ? start > 20 : start < -20), $"round {round}: starts on its side, {start}");
+            a.Buttons = InputButtons.Forward;
+            match.Run(0.3);
+            a.Buttons = InputButtons.None;
+            Check.That(a.Client.State.Position.Z == start, "nobody moves in the buy phase");
+            a.Client.Buy("base:grenade_frag");
+            match.RunUntil(() => a.Client.Phase == "live" && !a.Client.State.Frozen, 3, "the round goes live");
+            Check.That(a.Client.Own.Money == 500, $"start money minus the grenade, {a.Client.Own.Money}");
+            world.Players[1].Hurt(1000, world.Players[0]);
+            match.RunUntil(() => a.Client.Match.BlueKills == round, 2, "the round is counted");
+        }
+
+        match.RunUntil(() => a.Client.Match.Phase == MatchPhase.Result, 3, "end of the match");
+        Check.That(a.Client.Match.Winner == 1, "winner");
+        match.RunUntil(() => a.Client.Phase == "buy" && a.Client.Match.BlueKills == 0, 8, "the next match starts");
+        Check.That(match.Log.Count == 0, string.Join("\n", match.Log));
+    }
+
     /// <summary>A mode with everything switched on, but without rounds.</summary>
     private static TestMatch Start()
     {

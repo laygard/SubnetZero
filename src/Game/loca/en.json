@@ -141,5 +141,6 @@
   "game.health_helmet": "HEALTH  {0}   VEST + HELMET  {1}",
   "game.several": "{0}x {1}",
   "game.spectating": "Watching {0}   (click: next)",
-  "game.controls_shop": "B Buy   E Use   G Drop   X C Radio   Tab Score   Esc Menu"
+  "game.controls_shop": "B Buy   E Use   G Drop   X C Radio   Tab Score   Esc Menu",
+  "common.thousands": ","
 }

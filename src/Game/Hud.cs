@@ -69,7 +69,7 @@ public sealed partial class Hud : Control
         Place(m_Status, LayoutPreset.TopLeft, new Vector2(60, 24));
         Place(m_Host, LayoutPreset.TopLeft, new Vector2(60, 56));
         Place(m_Match, LayoutPreset.CenterTop, new Vector2(-450, 20), new Vector2(900, 36), HorizontalAlignment.Center);
-        Place(m_Controls, LayoutPreset.CenterBottom, new Vector2(-500, -60), new Vector2(1000, 26), HorizontalAlignment.Center);
+        Place(m_Controls, LayoutPreset.CenterBottom, new Vector2(-500, -36), new Vector2(1000, 26), HorizontalAlignment.Center);
         Place(m_Center, LayoutPreset.Center, new Vector2(-600, 110), new Vector2(1200, 40), HorizontalAlignment.Center);
         Place(m_Banner, LayoutPreset.CenterTop, new Vector2(-450, 100), new Vector2(900, 76), HorizontalAlignment.Center);
         Place(m_Messages, LayoutPreset.TopRight, new Vector2(-760, 66), new Vector2(700, 26), HorizontalAlignment.Right);
@@ -124,7 +124,7 @@ public sealed partial class Hud : Control
         bool shop = client.Content.Modes[client.Session.ModeId].Shop;
         m_Health.Text = !client.Alive ? ""
             : own.Armor > 0 ? Loca.Text(own.Helmet ? "game.health_helmet" : "game.health_armor", own.Health, own.Armor) : Loca.Text("game.health", own.Health);
-        m_Money.Text = shop ? Loca.Text("game.money", own.Money.ToString("N0")) : "";
+        m_Money.Text = shop ? Loca.Text("game.money", Loca.Number(own.Money)) : "";
         string phase = Loca.Text($"phase.{client.Phase}");
         m_Phase.Text = m_BannerLeft > 0 || phase.StartsWith("phase.") ? "" : phase;
         m_Banner.Text = m_BannerLeft > 0 ? m_BannerText : "";

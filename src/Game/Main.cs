@@ -392,7 +392,7 @@ public sealed partial class Main : Node
     /// <summary>Choosing weapons freely or buying them, with the same digits in both cases.</summary>
     public void ShowWeaponMenu() => OpenMenu(
         new MenuPage(
-            () => Mode.Shop ? Loca.Text("shop.title", m_Session!.Client.Own.Money.ToString("N0")) : Loca.Text("weapons.title"),
+            () => Mode.Shop ? Loca.Text("shop.title", Loca.Number(m_Session!.Client.Own.Money)) : Loca.Text("weapons.title"),
             () =>
             {
                 List<MenuItem> items = m_WeaponClasses.Select(entry => new MenuItem(
@@ -415,7 +415,7 @@ public sealed partial class Main : Node
         WeaponCatalog weapons = m_Session!.Client.Weapons;
         OpenMenu(
             new MenuPage(
-                () => Mode.Shop ? Loca.Text("shop.class_title", Loca.Text(titleKey).ToUpper(), m_Session!.Client.Own.Money.ToString("N0")) : Loca.Text(titleKey).ToUpper(),
+                () => Mode.Shop ? Loca.Text("shop.class_title", Loca.Text(titleKey).ToUpper(), Loca.Number(m_Session!.Client.Own.Money)) : Loca.Text(titleKey).ToUpper(),
                 () =>
                 {
                     int last = weapons.All.Where(weapon => weapon.Class == weaponClass).Max(weapon => weapon.MenuPosition);
@@ -428,7 +428,7 @@ public sealed partial class Main : Node
 
     private void ShowEquipment() => OpenMenu(
         new MenuPage(
-            () => Loca.Text("shop.class_title", Loca.Text("shop.equipment").ToUpper(), m_Session!.Client.Own.Money.ToString("N0")),
+            () => Loca.Text("shop.class_title", Loca.Text("shop.equipment").ToUpper(), Loca.Number(m_Session!.Client.Own.Money)),
             () => m_Session!.Client.Content.Items.Where(item => item.MenuPosition > 0).OrderBy(item => item.MenuPosition)
                 .Select(item => PricedItem(item.Id, Loca.Text(item.NameKey), item.Price)).ToList(),
             ShowWeaponMenu),
@@ -440,7 +440,7 @@ public sealed partial class Main : Node
     private MenuItem PricedItem(string id, string name, int price)
     {
         OwnStatus own = m_Session!.Client.Own;
-        return new MenuItem(Loca.Text("shop.entry", name, price.ToString("N0")), own.ShopOpen && own.Money >= price ? () =>
+        return new MenuItem(Loca.Text("shop.entry", name, Loca.Number(price)), own.ShopOpen && own.Money >= price ? () =>
         {
             Buy(id);
             CloseMenu();

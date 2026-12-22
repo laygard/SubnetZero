@@ -32,6 +32,9 @@ public static class Loca
         return values.Length == 0 ? text : string.Format(text, values);
     }
 
+    /// <summary>With the separators of the chosen language, not those of the operating system.</summary>
+    public static string Number(int value) => value.ToString("N0", new System.Globalization.NumberFormatInfo { NumberGroupSeparator = Text("common.thousands") });
+
     /// <summary>Text from a script: a key, optionally followed by values, all separated by "|". Values can be keys as well.</summary>
     public static string Message(string message)
     {

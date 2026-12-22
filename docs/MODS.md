@@ -37,6 +37,7 @@ Fehler zeigt das Mod-Menü mit Datei und Grund an.
 | `characters/` | Figuren |
 | `skins/` | Aussehen für Waffen und Figuren |
 | `materials/` | Oberflächen für Maps |
+| `items/` | Ausrüstung, die keine Waffe ist, zum Beispiel Westen |
 | `gamemodes/` | Spielmodi, je eine JSON-Datei und ein Skript |
 | `scripts/` | Allgemeine Lua-Skripte, laufen in jedem Modus |
 | `loca/` | Texte, je Sprache eine Datei (`de.json`, `en.json`) |
@@ -62,7 +63,25 @@ Alle Werte stehen in den Dateien unter [`mods/base/weapons`](../mods/base/weapon
 | `muzzle` | Mündung, dort erscheint das Mündungsfeuer |
 | `support_hand` | Position der zweiten Hand. Fehlt der Punkt, wird die Waffe einhändig gehalten |
 
+**Kaufen:** `price` ist der Preis, `killReward` das Geld für einen Kill (ohne Angabe gilt die Regel des Modus), `armorPenetration` der Anteil des Schadens, der durch eine Weste geht.
+
+**Granaten** sind Waffen mit `"class": "grenade"`, `"slot": 4` und einem Block `grenade`:
+
+```json
+"grenade": { "effect": "smoke", "fuseSeconds": 1.9, "throwSpeed": 16, "radius": 3.6, "durationSeconds": 16 }
+```
+
+`effect` ist `explosion`, `flash` oder `smoke`. `magazine` ist die Anzahl, die man höchstens tragen kann.
+
 **Töne** (`"sounds"`): `"shot"` und `"reload"`, je eine `.ogg`- oder `.wav`-Datei.
+
+## Ausrüstung
+
+```json
+{ "id": "meine_mod:weste", "nameKey": "item.weste", "menuPosition": 4, "price": 500, "armor": 50, "helmet": false }
+```
+
+Mit `armor` schützt sie. Ohne ist es ein einfacher Gegenstand, den Skripte mit `player:has_item("meine_mod:weste")` abfragen.
 
 ## Maps
 
@@ -84,6 +103,8 @@ Alle Werte stehen in den Dateien unter [`mods/base/weapons`](../mods/base/weapon
 - `"visible": false` macht einen Quader unsichtbar, wenn ihn das Modell zeichnet.
 - Heißt ein Material im Modell wie ein Material aus den Mods (`base:brick`), wird es dadurch ersetzt. Das Modell braucht dann keine eigenen Bilder.
 - `yaw` ist die Blickrichtung in Grad, 0 schaut nach -Z.
+- `"group": "attack"` bei einem Startpunkt reserviert ihn für eine Seite. Skripte wählen die Seite mit `player:set_spawn_group("attack")`.
+- **Für den Taktik-Modus** braucht eine Map Startpunkte mit den Gruppen `attack` und `defend` und die Zonen `site_a`, `site_b`, `buy_attack` und `buy_defend`.
 - `zones` lösen in Skripten `ZoneEntered` und `ZoneLeft` aus.
 - Für 32 Spieler sollten es mindestens 32 Startpunkte sein.
 - Licht wird live berechnet. Vorberechnen ist nicht nötig.
@@ -159,10 +180,14 @@ end)
 | `MatchStart` | |
 | `MatchEnd` | `winner` |
 | `PhaseChanged`, `PhaseEnded` | `phase`, `seconds` (nur bei Changed) |
-| `PlayerJoin`, `PlayerLeave`, `PlayerSpawn` | `player` |
+| `PlayerJoin` | `player`, `returned` (wahr nach einem Verbindungsabbruch, Geld und Punkte sind dann schon wieder da) |
+| `PlayerLeave`, `PlayerSpawn` | `player` |
 | `PlayerDamage` | `victim`, `attacker`, `damage`, `weapon`, `headshot`. `event.damage = 10` ändert, `event.cancel = true` verhindert |
 | `PlayerDeath` | `victim`, `killer`, `weapon`, `headshot` |
-| `WeaponFired` | `player`, `weapon` |
+| `WeaponFired`, `WeaponDropped`, `WeaponPickup` | `player`, `weapon` |
+| `BuyRequest` | `player`, `id`, `price`. Preis ändern oder mit `event.cancel = true` ablehnen |
+| `ItemBought` | `player`, `id`, `price` |
+| `UsePressed`, `UseReleased` | `player` (Taste `E`) |
 | `ZoneEntered`, `ZoneLeft` | `player`, `zone` |
 | `ActionPressed`, `ActionReleased` | `player`, `action` |
 | `EntityTouched` | `entity`, `player` (leer bei Boden oder Wand) |
@@ -180,24 +205,32 @@ Eigene Ereignisse heißen `"meine_mod:name"`. Andere Mods empfangen sie mit `gam
 | `game.after(sekunden, funktion)`, `game.every(…)`, `game.cancel(id)` | Zeitgeber |
 | `game.players()`, `game.player(id)` | Spieler |
 | `game.raycast(von, richtung, weite, ohne_spieler)` | Gibt `position`, `distance`, `hit`, `player` |
-| `game.spawn{…}` | Objekt erzeugen: `position`, `size`, `color`, `shape` (`box` oder `sphere`), `model`, `velocity`, `gravity`, `lifetime` |
+| `game.spawn{…}` | Objekt erzeugen: `position`, `size`, `color`, `shape` (`box` oder `sphere`), `model`, `rotation`, `velocity`, `gravity`, `bounce`, `lifetime`. Ein Modell behält seine natürliche Größe, `size` zählt für Berührungen |
 | `game.sound(datei, position, weite)` | Ton an einem Ort |
 | `game.line(von, nach, farbe, sekunden)` | Linie, zum Beispiel ein Seil |
+| `game.explode{…}` | Explosion: `position`, `radius`, `damage`, `owner` |
+| `game.banner(text, sekunden)` | Großer Text für alle |
+| `game.clear_field()` | Waffen am Boden und Rauch entfernen |
+| `game.weapon(id)` | Gibt `price`, `kill_reward`, `slot`, `class`, `name` |
 | `game.action(name, text, taste)` | Neue Taste. Spieler können sie in den Optionen ändern |
 
 Objekte haben `position()`, `set_position(p)`, `velocity()`, `set_velocity(v)`, `exists()` und `remove()`. Positionen sind `{ x = 1, y = 2, z = 3 }` oder `{ 1, 2, 3 }`.
 
 ### match
 
-`match.phase(name, sekunden)`, `match.current_phase()`, `match.finish(sieger)`, `match.restart()`, `match.teams()`, `match.team_score(team)`, `match.add_team_score(team, punkte)`, `match.setting(name)` mit `kill_limit`, `time_limit`, `respawn_time`, `max_health`.
+`match.phase(name, sekunden)`, `match.current_phase()`, `match.finish(sieger)`, `match.restart()`, `match.teams()`, `match.team_score(team)`, `match.add_team_score(team, punkte)`, `match.goal(zahl)` (Anzeige neben dem Punktestand) und `match.setting(name)` mit `kill_limit`, `time_limit`, `respawn_time`, `max_health`, `friendly_fire` und allen Einstellungen des Modus.
 
 ### Spieler
 
 - **Lesen:** `name()`, `team()`, `alive()`, `health()`, `kills()`, `deaths()`, `position()`, `velocity()`, `eye()`, `look()`, `on_ground()`, `crouching()`, `weapon()`
 - **Ändern:** `set_team(t)`, `set_health(h)`, `hurt(schaden, angreifer)`, `respawn()`, `add_kills(n)`, `set_position(p)`, `set_velocity(v)`, `give(waffe)`
+- **Ausrüstung und Geld:** `money()`, `set_money(n)`, `armor()`, `set_armor(n)`, `helmet()`, `set_helmet(b)`, `has_item(id)`, `give_item(id)`, `take_item(id)`, `set_shop(offen)`, `refill()` (Munition auffüllen), `reset_inventory()`
+- **Runden:** `set_frozen(b)`, `set_spawn_group(name)`, `relocate()` (neuer Startpunkt, Ausrüstung bleibt), `bench()` (setzt aus), `using()` (hält `E`)
 - **Bewegung:** `set_movement{ speed = 1.2, gravity = 0.5, jump = 1.5, air_jumps = 1 }`. Gilt bis zum nächsten Leben.
-- **Anzeigen:** `notice(text)`, `hud(name, text)` (leerer Text löscht die Zeile), `menu(titel, { "A", "B" }, funktion(nummer))`, `sound(datei, lautstärke)`
+- **Anzeigen:** `notice(text)`, `message(text)` (Zeile oben rechts), `hud(name, text)` (leerer Text löscht die Zeile), `menu(titel, { "A", "B" }, funktion(nummer))`, `sound(datei, lautstärke)`
 - `player.id` und `player.data`. In `data` kannst du eigene Werte ablegen, sie gelten bis der Spieler geht.
+
+Texte sind am besten Loca-Schlüssel, dann sieht jeder seine Sprache. Werte folgen nach einem senkrechten Strich: `player:notice("meine.nachricht|" .. player:name())` füllt `{0}` im Text.
 
 ### Eigener Spielmodus
 
@@ -212,7 +245,16 @@ Objekte haben `position()`, `set_position(p)`, `velocity()`, `set_velocity(v)`, 
 }
 ```
 
-`teams` ist 0 oder 2. Vorlage ist [`deathmatch.lua`](../mods/base/gamemodes/deathmatch.lua), ein komplett eigener Modus liegt in [`example_mode`](../mods/examples/example_mode/gamemodes/hot_crate.lua).
+`teams` ist 0 oder 2. Weitere Angaben:
+
+| Feld | Bedeutung |
+|---|---|
+| `shop` | Spieler haben Geld und können kaufen, sobald das Skript den Laden öffnet |
+| `drops` | Waffen fallen zu Boden und lassen sich aufheben |
+| `startWeapons` | Waffen zu Beginn, wenn `freeWeapons` aus ist |
+| `settings` | Zahlen, die der Host ändern kann: `{ "id": "round_time", "nameKey": "…", "default": 105, "min": 15, "max": 3600 }`. Sie erscheinen von selbst im Menü „Regeln“ |
+
+Vorlage ist [`deathmatch.lua`](../mods/base/gamemodes/deathmatch.lua), ein ausführliches Beispiel mit Runden und Geld ist [`tactical.lua`](../mods/base/gamemodes/tactical.lua), ein kleiner eigener Modus liegt in [`example_mode`](../mods/examples/example_mode/gamemodes/hot_crate.lua).
 
 ### Grenzen
 
