@@ -51,7 +51,7 @@ public sealed partial class Hud : Control
         Place(m_Match, LayoutPreset.CenterTop, new Vector2(-450, 20), new Vector2(900, 36), HorizontalAlignment.Center);
         Place(m_Controls, LayoutPreset.CenterBottom, new Vector2(-500, -60), new Vector2(1000, 26), HorizontalAlignment.Center);
         Place(m_Center, LayoutPreset.Center, new Vector2(-600, 110), new Vector2(1200, 40), HorizontalAlignment.Center);
-        Place(m_Banner, LayoutPreset.CenterTop, new Vector2(-800, 90), new Vector2(1600, 76), HorizontalAlignment.Center);
+        Place(m_Banner, LayoutPreset.CenterTop, new Vector2(-450, 100), new Vector2(900, 76), HorizontalAlignment.Center);
         Place(m_Messages, LayoutPreset.TopRight, new Vector2(-760, 66), new Vector2(700, 26), HorizontalAlignment.Right);
         Place(m_Score, LayoutPreset.Center, new Vector2(-480, -330));
         m_Score.AddThemeStyleboxOverride("normal", new StyleBoxFlat

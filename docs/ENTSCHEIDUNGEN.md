@@ -2,6 +2,28 @@
 
 Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 
+## Phase 2
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Waffen | Reine Daten in `src/Core/Data/weapons.json` | Neue Waffen brauchen keinen Code. In Phase 3 wandert die Datei in die Grundspiel-Mod. |
+| Waffennamen | Erfundene Namen (Falke R5, Dachs 12 usw.) | Keine echten Hersteller. Leicht änderbar über die Loca-Dateien. |
+| Rückstoß | Festes Muster, die Ansicht steigt mit | Das Fadenkreuz zeigt immer, wohin der nächste Schuss geht. |
+| Streuung | Zufall aus der Eingabenummer, auf Server und Client gleich | Die eigene Schussspur stimmt sofort. Ein manipulierter Client könnte die Streuung vorhersagen, im LAN ist das vertretbar. |
+| Durchschlag | Kugeln gehen durch dünne Deckung und verlieren dabei Schaden | Teil der Waffenwerte im Bauauftrag. |
+| Waffenwahl | Menü mit `B`, dieselben Ziffern wie später im Kaufmenü | Spieler können die Ziffern schon jetzt lernen. Leere Plätze sind grau. |
+| Teamwechsel | Nur in das kleinere Team | Hält die Teams ausgeglichen. |
+| Gegnernamen | Werden nicht angezeigt, nur die der eigenen Leute | Namen würden Verstecke verraten. |
+| Ton | Beim Start berechnete Platzhalter | Echte Aufnahmen fehlen noch, siehe `ASSETLISTE.md`. |
+| Screenshots | CI legt sie im Zweig `ci-screenshots` ab, immer nur den neuesten Stand | Ansehen ohne Download. |
+
+### Bewusst noch nicht enthalten
+
+- Rüstung und Helm: Phase 4, zusammen mit dem Kaufen.
+- Zuschauen nach dem Tod: Im Deathmatch geht es nach 1,5 s weiter. Kommt mit dem Taktik-Modus.
+- Mapwechsel und Abstimmung: Phase 5 mit den Servereinstellungen.
+- Funksprüche: Phase 4.
+
 ## Phase 1
 
 | Thema | Entscheidung | Grund |

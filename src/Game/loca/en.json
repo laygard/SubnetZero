@@ -94,7 +94,7 @@
   "weapons.machine_guns": "Machine guns",
   "weapons.special": "Melee and special",
   "weapons.chosen": "{0}   (chosen)",
-  "weapons.note": "Applies at once if you have not fired since your start, otherwise from your next life.",
+  "weapons.note": "Applies at once if you have just started and not\nfired yet. Otherwise from your next life.",
   "team.title": "CHOOSE TEAM",
   "team.auto": "Automatic",
   "team.blue": "Blue",

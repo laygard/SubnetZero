@@ -94,7 +94,7 @@
   "weapons.machine_guns": "Maschinengewehre",
   "weapons.special": "Nahkampf und Spezial",
   "weapons.chosen": "{0}   (gewählt)",
-  "weapons.note": "Gilt sofort, solange du nach dem Start noch nicht geschossen hast, sonst ab dem nächsten Leben.",
+  "weapons.note": "Gilt sofort, wenn du gerade erst gestartet bist\nund noch nicht geschossen hast. Sonst ab dem\nnächsten Leben.",
   "team.title": "TEAM WÄHLEN",
   "team.auto": "Automatisch",
   "team.blue": "Blau",
