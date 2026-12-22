@@ -30,6 +30,12 @@ public struct PlayerState
     public WeaponSlot Primary;
     public WeaponSlot Secondary;
     public WeaponSlot Melee;
+
+    // Slots 4 to 7: one for each kind of grenade that is carried.
+    public WeaponSlot Grenade1;
+    public WeaponSlot Grenade2;
+    public WeaponSlot Grenade3;
+    public WeaponSlot Grenade4;
     public ushort CooldownTicks;
     public ushort ReloadTicks;
 
@@ -45,10 +51,19 @@ public struct PlayerState
     public bool JumpHeld;
     public bool Zoomed;
 
-    public readonly WeaponSlot Active => ActiveSlot switch
+    /// <summary>Set during a freeze phase: looking around and changing weapons is all that works.</summary>
+    public bool Frozen;
+
+    public readonly WeaponSlot Active => SlotAt(ActiveSlot);
+
+    public readonly WeaponSlot SlotAt(int slot) => slot switch
     {
         1 => Primary,
         2 => Secondary,
+        4 => Grenade1,
+        5 => Grenade2,
+        6 => Grenade3,
+        7 => Grenade4,
         _ => Melee,
     };
 

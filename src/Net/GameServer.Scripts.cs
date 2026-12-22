@@ -40,6 +40,12 @@ public sealed partial class GameServer : IScriptWorld
         BeginPhase(name, seconds);
     }
 
+    public WeaponCatalog Weapons => m_Weapons;
+
+    public void Banner(string text, double seconds) => SendToAll(new BannerMessage(text, (float)seconds));
+
+    public void SetGoal(int goal) => m_Goal = (ushort)goal;
+
     public void Finish(ushort winner)
     {
         if (m_Phase == MatchPhase.Result)
@@ -59,6 +65,8 @@ public sealed partial class GameServer : IScriptWorld
         m_Winner = 0;
         m_PhaseEndTick = 0;
         Array.Clear(m_TeamKills);
+        m_Left.Clear();
+        ClearField();
         m_RosterChanged = true;
         foreach (Entity entity in m_Entities.Values.ToList())
         {
@@ -73,9 +81,12 @@ public sealed partial class GameServer : IScriptWorld
         }
 
         m_Scripts.Raise("MatchStart");
-        foreach (Session session in m_Sessions.Values.Where(session => session.Ready))
+        if (m_Mode.Respawn)
         {
-            Spawn(session);
+            foreach (Session session in m_Sessions.Values.Where(session => session.Ready))
+            {
+                Spawn(session);
+            }
         }
     }
 
@@ -97,7 +108,9 @@ public sealed partial class GameServer : IScriptWorld
         return new ScriptHit(origin + (direction * distance), distance, m_Sessions.Values.FirstOrDefault(session => session.PlayerId == player));
     }
 
-    IScriptEntity? IScriptWorld.Spawn(EntityDescription description)
+    IScriptEntity? IScriptWorld.Spawn(EntityDescription description) => CreateEntity(description, fromScript: true);
+
+    private Entity? CreateEntity(EntityDescription description, bool fromScript = false)
     {
         if (m_Entities.Count >= MaxEntities)
         {
@@ -112,6 +125,7 @@ public sealed partial class GameServer : IScriptWorld
 
         var entity = new Entity(this, m_LastEntityId, description)
         {
+            FromScript = fromScript,
             ExpireTick = Tick + (uint)Math.Ceiling(description.Lifetime * Settings.TickRate),
         };
         m_Entities[entity.Id] = entity;
@@ -147,6 +161,7 @@ public sealed partial class GameServer : IScriptWorld
     private void BeginPhase(string name, double seconds)
     {
         m_PhaseName = name;
+        SendToAll(new PhaseMessage(name));
         m_PhaseEndTick = seconds > 0 ? Tick + (uint)Math.Ceiling(Math.Min(seconds, 86400) * Settings.TickRate) : 0;
         // Null while the scripts are being loaded for the first time.
         m_Scripts?.Raise("PhaseChanged", ("phase", name), ("seconds", seconds));
@@ -213,14 +228,14 @@ public sealed partial class GameServer : IScriptWorld
                 Vector3 direction = way / length;
                 // From the middle to the edge, so objects do not sink into walls.
                 float edge = Vector3.Dot(Vector3.Abs(direction), entity.Description.Size / 2);
-                (float distance, _) = HitTest.Raycast(m_Map, entity.Position, direction, length + edge, []);
+                (float distance, Vector3 normal) = m_Map.FirstHit(entity.Position, direction, length + edge) ?? (length + edge, Vector3.Zero);
                 blocked = distance < length + edge;
                 float step = blocked ? Math.Max(0, distance - edge - 0.01f) : length;
                 entity.Moved |= step > 0.001f;
                 entity.SetPosition(entity.Position + (direction * step));
                 if (blocked)
                 {
-                    entity.Velocity = Vector3.Zero;
+                    entity.Velocity = Bounce(entity.Velocity, normal, entity.Description.Bounce);
                 }
             }
 
@@ -228,9 +243,23 @@ public sealed partial class GameServer : IScriptWorld
         }
     }
 
+    private static Vector3 Bounce(Vector3 velocity, Vector3 normal, float bounce)
+    {
+        if (bounce <= 0)
+        {
+            return Vector3.Zero;
+        }
+
+        Vector3 reflected = Vector3.Reflect(velocity, normal);
+        // Loses more in the direction of the surface than along it. Slow objects come to rest.
+        Vector3 away = normal * Vector3.Dot(reflected, normal);
+        Vector3 result = (away * bounce) + ((reflected - away) * MathF.Min(1, bounce + 0.3f));
+        return result.Length() < 0.6f && normal.Y > 0.5f ? Vector3.Zero : result;
+    }
+
     private void NotifyTouches(Entity entity, bool blocked)
     {
-        if (!m_Scripts.HasHandlers("EntityTouched"))
+        if (!entity.FromScript || !m_Scripts.HasHandlers("EntityTouched"))
         {
             return;
         }
@@ -300,6 +329,17 @@ public sealed partial class GameServer : IScriptWorld
                     }
 
                     break;
+                case ClientMessageType.Buy when session.Ready:
+                    string wanted = message.Text();
+                    if (!message.Failed)
+                    {
+                        Buy(session, wanted);
+                    }
+
+                    break;
+                case ClientMessageType.Drop when session.Ready && session.Alive && m_Mode.Drops && !session.State.Frozen:
+                    Drop(session, session.State.ActiveSlot, thrown: true);
+                    break;
                 case ClientMessageType.MenuSelected:
                     int menu = message.Int();
                     int item = message.Byte();
@@ -317,6 +357,12 @@ public sealed partial class GameServer : IScriptWorld
     private void Welcome(Session session)
     {
         session.Ready = true;
+        SendTo(session, new PhaseMessage(m_PhaseName));
+        foreach (Smoke smoke in m_Smokes.Where(smoke => smoke.EndTick > Tick))
+        {
+            SendTo(session, new SmokeMessage(smoke.Position, smoke.Radius, (smoke.EndTick - Tick) * m_TickSeconds));
+        }
+
         if (m_Actions.Count > 0)
         {
             SendTo(session, new ActionsMessage(m_Actions.ToList()));
@@ -332,7 +378,7 @@ public sealed partial class GameServer : IScriptWorld
             SendTo(session, new CosmeticsMessage(other.PlayerId, other.Cosmetics));
         }
 
-        m_Scripts.Raise("PlayerJoin", ("player", session));
+        m_Scripts.Raise("PlayerJoin", ("player", session), ("returned", session.Returned));
         if (m_Phase == MatchPhase.Running && m_Mode.Respawn && !session.Alive)
         {
             Spawn(session);
@@ -366,6 +412,7 @@ public sealed partial class GameServer : IScriptWorld
         public readonly EntityDescription Description = description;
         public readonly HashSet<ushort> Touching = [];
         public uint ExpireTick;
+        public bool FromScript;
         public bool Moved;
         public bool Blocked;
 
@@ -387,7 +434,7 @@ public sealed partial class GameServer : IScriptWorld
         public void SetPosition(Vector3 position) => Position = position;
 
         public EntityMessage Describe() => new(
-            Id, Description.Shape, Description.Model ?? "", Description.Size, TextRules.Clean(Description.Color, 9), Position);
+            Id, Description.Shape, Description.Model ?? "", Description.Size, TextRules.Clean(Description.Color, 9), Position, Description.Rotation);
 
         public void Remove()
         {

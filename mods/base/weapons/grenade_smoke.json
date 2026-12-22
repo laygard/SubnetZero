@@ -1,0 +1,23 @@
+{
+  "id": "base:grenade_smoke",
+  "nameKey": "weapon.grenade_smoke",
+  "class": "grenade",
+  "slot": 4,
+  "menuPosition": 3,
+  "price": 300,
+  "model": "assets/weapons/grenade_smoke.glb",
+  "damage": 0,
+  "armorPenetration": 0.57,
+  "fireRateRpm": 75,
+  "magazine": 1,
+  "range": 1,
+  "speedFactor": 1.0,
+  "loudness": 0.1,
+  "grenade": {
+    "effect": "smoke",
+    "fuseSeconds": 1.9,
+    "throwSpeed": 16,
+    "radius": 3.6,
+    "durationSeconds": 16
+  }
+}

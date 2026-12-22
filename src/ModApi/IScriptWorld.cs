@@ -29,10 +29,44 @@ public interface IScriptPlayer
 
     void Respawn();
 
-    /// <summary>Returns false if the weapon does not exist.</summary>
+    int Armor { get; set; }
+    bool Helmet { get; set; }
+    int Money { get; set; }
+
+    /// <summary>Stands still and cannot shoot.</summary>
+    bool Frozen { get; set; }
+
+    /// <summary>Holds the key for using things.</summary>
+    bool Using { get; }
+
+    /// <summary>Whether this player may buy right now.</summary>
+    bool ShopOpen { get; set; }
+
+    /// <summary>Name of the starting points this player uses. Empty for all.</summary>
+    string SpawnGroup { get; set; }
+
+    /// <summary>Things without a slot, such as a kit. Names of <see cref="ItemInfo"/> or own ones.</summary>
+    ISet<string> Items { get; }
+
+    /// <summary>Returns false if the weapon does not exist or there is no room.</summary>
     bool Give(string weaponId);
 
+    /// <summary>Back to the weapons everybody starts with, without armor and items.</summary>
+    void ResetInventory();
+
+    /// <summary>Full ammunition for all weapons.</summary>
+    void Refill();
+
+    /// <summary>Starts again at another place but keeps everything that is carried.</summary>
+    void Relocate();
+
+    /// <summary>Puts the player out of the game until the next start, without counting a death.</summary>
+    void Bench();
+
     void Notice(string text);
+
+    /// <summary>A line in the list at the edge of the screen.</summary>
+    void Message(string text);
 
     /// <summary>A permanent line on the screen. An empty text removes it.</summary>
     void Hud(string key, string text);
@@ -43,7 +77,14 @@ public interface IScriptPlayer
 }
 
 public sealed record EntityDescription(
-    string Shape, string? Model, Vector3 Size, string Color, Vector3 Position, Vector3 Velocity, float Gravity, double Lifetime);
+    string Shape, string? Model, Vector3 Size, string Color, Vector3 Position, Vector3 Velocity, float Gravity, double Lifetime)
+{
+    /// <summary>Degrees around x, y and z. Only for the picture.</summary>
+    public Vector3 Rotation { get; init; }
+
+    /// <summary>0 stays where it lands, 1 loses nothing when it bounces.</summary>
+    public float Bounce { get; init; }
+}
 
 public interface IScriptEntity
 {
@@ -85,6 +126,19 @@ public interface IScriptWorld
     void PlaySoundAt(string file, Vector3 position, float distance);
 
     void DrawLine(Vector3 from, Vector3 to, string color, double seconds);
+
+    /// <summary>Large text in the middle of the screen for everybody.</summary>
+    void Banner(string text, double seconds);
+
+    /// <summary>Number to reach, shown next to the score. 0 for none.</summary>
+    void SetGoal(int goal);
+
+    /// <summary>Weapons lying around and smoke disappear.</summary>
+    void ClearField();
+
+    void Explode(Vector3 position, float radius, int damage, IScriptPlayer? owner);
+
+    WeaponCatalog Weapons { get; }
 
     /// <summary>Adds a key binding for all players. Returns its number, or null if there are too many.</summary>
     int? RegisterAction(string id, string nameKey, string defaultKey);

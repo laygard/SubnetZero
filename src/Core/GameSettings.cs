@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace SubnetZero.Core;
 
@@ -36,6 +37,9 @@ public sealed record GameSettings
 
     /// <summary>0 means no limit.</summary>
     public int TimeLimitSeconds { get; init; } = 600;
+
+    /// <summary>Changed rules of the mode. Everything that is missing keeps its default.</summary>
+    public IReadOnlyDictionary<string, double> ModeSettings { get; init; } = new Dictionary<string, double>();
 
     public float ResultSeconds { get; init; } = 10f;
     public bool FriendlyFire { get; init; }

@@ -19,6 +19,9 @@ def surfaces():
         "tan": surface("polymer", (0.19, 0.145, 0.088), 0.7, 0.0, 0.5, (0.32, 0.26, 0.18), bump=0.00022, bump_scale=1100),
         "wood": surface("wood", (0.20, 0.082, 0.03), 0.42, 0.0, 0.5, (0.36, 0.2, 0.1), ((0.065, 0.024, 0.009), 60.0, 0.1), bump=0.0002),
         "glass": surface("glass", (0.02, 0.035, 0.05), 0.12, 0.5),
+        "olive": surface("body", (0.075, 0.085, 0.045), 0.6, 0.1, 0.8, (0.25, 0.25, 0.22), bump=0.0002, bump_scale=500),
+        "grey": surface("body", (0.16, 0.175, 0.165), 0.55, 0.1, 0.8, (0.4, 0.4, 0.4), bump=0.0001, bump_scale=500),
+        "white": surface("stripe", (0.55, 0.55, 0.5), 0.5, 0.0),
         "red": surface("mark", (0.6, 0.02, 0.01), 0.4, 0.0),
     }
 
@@ -241,10 +244,78 @@ def knife(m):
     parts = [item, plate(grip, 0.024, m["polymer"], 0.008, 4), plate([(0.048, 0.024), (0.056, 0.024), (0.057, -0.024), (0.05, -0.028)], 0.014, m["metal"], 0.002), box((0, -0.072, 0.0), (0.018, 0.01, 0.022), m["metal"], 0.003)]
     for i in range(8):
         parts.append(box((0, 0.03 - i * 0.011, 0), (0.0255, 0.004, 0.026), m["polymer"], 0.0016))
-    return parts, (0, 0.236, 0.0), (-0.1, 0.05, -0.05)
+    return parts, (0, 0.236, 0.0), None
 
 
-BUILDERS = [pistol_standard, pistol_revolver, shotgun_pump, smg_compact, rifle_allround, rifle_heavy, sniper_heavy, knife]
+def upright(item):
+    """Turns a part from the barrel direction to the vertical."""
+    item.data.transform(Matrix.Rotation(math.radians(90), 4, "X"))
+    return item
+
+
+def fuse(m, z):
+    """Head with lever and ring, the same for all grenades."""
+    ring_ = ring((0.024, -0.012, z + 0.006), 0.012, 0.0098, 0.0018, m["steel"], 24)
+    return [
+        upright(lathe([(z - 0.008, 0.013), (z, 0.013), (z + 0.004, 0.0095), (z + 0.017, 0.0095), (z + 0.019, 0.008)], 0, m["metal"], sides=24)),
+        plate([(-0.006, z + 0.022), (0.016, z + 0.022), (0.03, z + 0.008), (0.031, z - 0.052), (0.027, z - 0.052), (0.026, z + 0.006), (0.014, z + 0.018), (-0.006, z + 0.018)], 0.011, m["metal"], 0.0012),
+        ring_, peg((0.006, -0.001, z + 0.012), 0.0016, 0.03, m["steel"]),
+    ]
+
+
+def grenade_frag(m):
+    body = [(-0.038, 0.012), (-0.034, 0.021), (-0.02, 0.0285), (0.0, 0.031), (0.018, 0.0275), (0.03, 0.018), (0.034, 0.013)]
+    parts = [upright(lathe(body, 0, m["olive"], sides=36))] + fuse(m, 0.038)
+    for z in (-0.022, -0.008, 0.006, 0.02):
+        radius = 0.0312 - abs(z) * abs(z) * 14
+        parts.append(upright(lathe([(z - 0.0018, radius - 0.002), (z - 0.0012, radius + 0.0009), (z + 0.0012, radius + 0.0009), (z + 0.0018, radius - 0.002)], 0, m["olive"], sides=36)))
+    return parts, (0, 0.03, 0), None
+
+
+def grenade_flash(m):
+    parts = [upright(lathe([(-0.052, 0.0185), (0.036, 0.0185)], 0, m["metal"], sides=36, bevel=0.0015))] + fuse(m, 0.044)
+    for z in (-0.05, 0.028):
+        parts.append(upright(lathe([(z, 0.0215), (z + 0.012, 0.0215)], 0, m["metal"], sides=6, bevel=0.002)))
+    for i in range(6):
+        a = i * math.pi / 3
+        for z in (-0.022, 0.004):
+            hole = peg((0, 0, 0), 0.0062, 0.002, m["polymer"], axis="Y")
+            hole.data.transform(Matrix.Rotation(a, 4, "Z") @ Matrix.Translation((0, 0.0182, z)))
+            parts.append(hole)
+    parts.append(upright(lathe([(0.018, 0.0189), (0.023, 0.0189)], 0, m["white"], sides=36)))
+    return parts, (0, 0.03, 0), None
+
+
+def grenade_smoke(m):
+    parts = [upright(lathe([(-0.062, 0.0255), (-0.058, 0.0275), (0.04, 0.0275), (0.044, 0.0255), (0.044, 0.02)], 0, m["grey"], sides=40))] + fuse(m, 0.052)
+    parts.append(upright(lathe([(-0.02, 0.0279), (-0.006, 0.0279)], 0, m["white"], sides=40)))
+    for z in (-0.057, 0.036):
+        parts.append(upright(lathe([(z - 0.002, 0.027), (z - 0.0012, 0.0286), (z + 0.0012, 0.0286), (z + 0.002, 0.027)], 0, m["grey"], sides=40)))
+    return parts, (0, 0.03, 0), None
+
+
+def charge(m):
+    """Object of the tactical mode: packs with a control unit. The origin is the middle."""
+    parts = [box((0, 0, -0.088), (0.32, 0.3, 0.018), m["metal"], 0.004)]
+    for i in range(4):
+        parts.append(box(((i - 1.5) * 0.074, 0.02, -0.03), (0.068, 0.22, 0.1), m["tan"], 0.009, segments=3))
+    for y in (-0.05, 0.09):
+        parts.append(box((0, y, -0.028), (0.306, 0.026, 0.108), m["polymer"], 0.004))
+    parts += [
+        box((0, 0.02, 0.042), (0.17, 0.13, 0.036), m["polymer"], 0.007, segments=3), box((0, 0.052, 0.0605), (0.12, 0.036, 0.004), m["glass"], 0.001),
+        peg((0.062, -0.02, 0.064), 0.008, 0.012, m["red"], axis="Z"), peg((-0.05, -0.02, 0.064), 0.011, 0.01, m["steel"], axis="Z"),
+        tube(-0.135, 0.13, 0.0045, 0.03, m["red"], x=0.115), tube(-0.135, 0.13, 0.0045, 0.03, m["metal"], x=-0.115),
+        lathe([(-0.02, 0.0025), (0.0, 0.0025)], 0.06, m["metal"], 0.07),
+    ]
+    for x in range(3):
+        for y in range(2):
+            parts.append(box((-0.018 + x * 0.02, 0.004 - y * 0.02, 0.0615), (0.013, 0.013, 0.005), m["metal"], 0.0012))
+    antenna = peg((0.075, 0.075, 0.1), 0.0025, 0.11, m["metal"], axis="Z", sides=10)
+    parts.append(antenna)
+    return parts, (0, 0, 0.1), None
+
+
+BUILDERS = [pistol_standard, pistol_revolver, shotgun_pump, smg_compact, rifle_allround, rifle_heavy, sniper_heavy, knife, grenade_frag, grenade_flash, grenade_smoke, charge]
 
 
 def main():
@@ -263,10 +334,12 @@ def main():
         parts, muzzle, support = builder(surfaces())
         item = join(parts)
         item.name = name
-        bake(item, name, 1024)
+        bake(item, name, 1024 if len(item.data.polygons) > 5000 or name == "charge" else 512)
         anchor("muzzle", muzzle, item)
-        anchor("support_hand", support, item)
-        export(os.path.join(folder, f"{name}.glb"))
+        if builder not in (knife, grenade_frag, grenade_flash, grenade_smoke, charge):
+            anchor("support_hand", support, item)
+        # The charge is not a weapon but an object of the tactical mode.
+        export(os.path.join(folder, "..", "props", f"{name}.glb") if builder is charge else os.path.join(folder, f"{name}.glb"))
         print(name, triangles(item), "triangles")
         if pictures:
             low = min(v.co.y for v in item.data.vertices)

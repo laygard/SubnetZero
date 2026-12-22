@@ -69,7 +69,14 @@ public sealed partial class GameServer : IDisposable
             ["time_limit"] = Settings.TimeLimitSeconds,
             ["respawn_time"] = Settings.RespawnSeconds,
             ["max_health"] = Settings.MaxHealth,
+            ["friendly_fire"] = Settings.FriendlyFire ? 1 : 0,
         };
+        foreach (SettingInfo setting in m_Mode.Settings)
+        {
+            double value = Settings.ModeSettings.GetValueOrDefault(setting.Id, setting.Default);
+            m_ScriptSettings[setting.Id] = double.IsFinite(value) ? Math.Clamp(value, setting.Min, setting.Max) : setting.Default;
+        }
+
         m_Scripts = new ScriptHost(this, [content.ReadModeScript(m_Mode), .. content.Scripts]);
     }
 
@@ -109,6 +116,8 @@ public sealed partial class GameServer : IDisposable
 
         m_Scripts.Tick();
         MoveEntities();
+        UpdateGrenades();
+        PickUpDrops();
         UpdateZones();
 
         RecordHistory();
@@ -233,6 +242,7 @@ public sealed partial class GameServer : IDisposable
         ulong clientId = reader.ULong();
         byte[] proof = reader.Bytes(Protocol.ProofSize);
         string name = TextRules.Clean(reader.Text(), TextRules.MaxPlayerNameLength);
+        ulong playerKey = reader.ULong();
         if (reader.Failed)
         {
             return;
@@ -267,6 +277,7 @@ public sealed partial class GameServer : IDisposable
         // The player starts as soon as the client reports that all mods are loaded.
         var session = new Session(this, sender, clientId, Protocol.RandomId(), NextPlayerId(), UniqueName(name));
         session.Team = m_Mode.HasTeams ? SmallerTeam() : (byte)0;
+        Remember(session, playerKey);
         m_Sessions[sender] = session;
         Tokens[session.Token] = true;
         m_RosterChanged = true;
@@ -345,6 +356,8 @@ public sealed partial class GameServer : IDisposable
             session.InputBudget--;
             session.LastProcessedInput = input.Sequence;
             NotifyActions(session, input.Actions);
+            NotifyUse(session, input.Buttons.HasFlag(InputButtons.Use));
+            session.ThrowsShort = input.Buttons.HasFlag(InputButtons.Zoom);
             if (!session.Alive)
             {
                 continue;
@@ -384,7 +397,16 @@ public sealed partial class GameServer : IDisposable
         {
             session.Team = session.WantedTeam;
             m_RosterChanged = true;
-            Spawn(session);
+            if (m_Mode.Respawn)
+            {
+                Spawn(session);
+            }
+            else
+            {
+                // Waits for the next round like everybody who joins late.
+                session.Alive = false;
+                session.Health = 0;
+            }
         }
 
         // Compared with the last choice and not with the hands, because a script may have given something else.
@@ -403,6 +425,12 @@ public sealed partial class GameServer : IDisposable
         if (m_Scripts.HasHandlers("WeaponFired"))
         {
             m_Scripts.Raise("WeaponFired", ("player", shooter), ("weapon", weapon.Id));
+        }
+
+        if (weapon.IsGrenade)
+        {
+            Throw(shooter, shot, weapon);
+            return;
         }
 
         List<PlayerPose> targets = TargetsAt(viewTick, shooter.PlayerId);
@@ -454,6 +482,12 @@ public sealed partial class GameServer : IDisposable
             points = (int)Math.Clamp(Math.Round(changed.Value), 1, ushort.MaxValue);
         }
 
+        if (weaponId is not null)
+        {
+            (points, int loss) = Protection.Absorb(points, zone, m_Weapons[weapon].ArmorPenetration, victim.Armor, victim.Helmet);
+            victim.Armor -= loss;
+        }
+
         victim.Health -= points;
         bool killed = victim.Health <= 0;
         AddEvent(new GameEvent(m_NextEventId++, attacker?.PlayerId ?? 0, new Shot { Weapon = weapon }, victim.PlayerId, (ushort)points, zone, killed));
@@ -468,7 +502,7 @@ public sealed partial class GameServer : IDisposable
         double left = m_PhaseEndTick == 0 ? 0 : Math.Max(0, m_PhaseEndTick - (double)Tick) * m_TickSeconds;
         return new MatchState(
             m_Phase, (ushort)Math.Clamp(Math.Ceiling(left), 0, ushort.MaxValue), m_Winner,
-            (ushort)Math.Clamp(m_TeamKills[1], 0, ushort.MaxValue), (ushort)Math.Clamp(m_TeamKills[2], 0, ushort.MaxValue));
+            (ushort)Math.Clamp(m_TeamKills[1], 0, ushort.MaxValue), (ushort)Math.Clamp(m_TeamKills[2], 0, ushort.MaxValue), m_Goal);
     }
 
     private int TeamSize(byte team) => m_Sessions.Values.Count(session => session.Team == team);
@@ -563,6 +597,11 @@ public sealed partial class GameServer : IDisposable
             killer!.Kills = Increment(killer.Kills);
         }
 
+        if (m_Mode.Drops)
+        {
+            DropOnDeath(session);
+        }
+
         m_Scripts.Raise("PlayerDeath", ("victim", session), ("killer", killer), ("weapon", weaponId), ("headshot", zone == HitZone.Head));
     }
 
@@ -573,22 +612,52 @@ public sealed partial class GameServer : IDisposable
     private void Equip(Session session)
     {
         session.Equipped = (session.WantedPrimary, session.WantedSecondary);
-        byte none = byte.MaxValue;
-        WeaponHandling.Equip(ref session.State, m_Weapons, m_Mode.FreeWeapons ? session.WantedPrimary : none, m_Mode.FreeWeapons ? session.WantedSecondary : none);
+        session.Armor = 0;
+        session.Helmet = false;
+        session.Items.Clear();
+        if (m_Mode.FreeWeapons)
+        {
+            WeaponHandling.Equip(ref session.State, m_Weapons, session.WantedPrimary, session.WantedSecondary);
+            return;
+        }
+
+        WeaponHandling.Clear(ref session.State, m_Weapons);
+        foreach (string id in m_Mode.StartWeapons)
+        {
+            WeaponHandling.Give(ref session.State, m_Weapons, m_Weapons.NumberOf(id));
+        }
     }
 
     private void Spawn(Session session)
     {
-        SpawnPoint spawn = FindSpawn(session);
-        session.State = new PlayerState { Position = spawn.Position, Yaw = spawn.Yaw, Modifiers = MovementModifiers.None };
+        Place(session);
         Equip(session);
+        m_Scripts.Raise("PlayerSpawn", ("player", session));
+    }
+
+    /// <summary>A new start at another place. Weapons and everything else stay.</summary>
+    private void Place(Session session)
+    {
+        SpawnPoint spawn = FindSpawn(session);
+        PlayerState old = session.State;
+        old.Position = spawn.Position;
+        old.Yaw = spawn.Yaw;
+        old.Pitch = 0;
+        old.Velocity = System.Numerics.Vector3.Zero;
+        old.Modifiers = MovementModifiers.None;
+        old.Frozen = false;
+        old.Crouching = false;
+        old.ReloadTicks = 0;
+        old.CooldownTicks = 0;
+        old.RecoilShots = 0;
+        old.AirJumpsUsed = 0;
+        session.State = old;
         session.SpawnYaw = spawn.Yaw;
         session.Health = Settings.MaxHealth;
         session.Alive = true;
         session.HasFired = false;
         session.SpawnTick = Tick;
         session.Life++;
-        m_Scripts.Raise("PlayerSpawn", ("player", session));
     }
 
     /// <summary>Prefers free places far away from all enemies, with some chance so that it stays unpredictable.</summary>
@@ -596,7 +665,11 @@ public sealed partial class GameServer : IDisposable
     {
         List<Session> others = m_Sessions.Values.Where(other => other != newcomer && other.Alive).ToList();
         List<Session> enemies = others.Where(other => !m_Mode.HasTeams || other.Team != newcomer.Team).ToList();
-        SpawnPoint[] best = m_Map.Spawns
+        List<SpawnPoint> allowed = m_Map.Spawns.Where(spawn => spawn.Group == newcomer.SpawnGroup).ToList();
+        IReadOnlyList<SpawnPoint> spawns = allowed.Count > 0 ? allowed : m_Map.Spawns;
+        // Teams that start together do not need to keep a distance from each other.
+        int choices = allowed.Count > 0 && newcomer.SpawnGroup.Length > 0 ? int.MaxValue : SpawnChoices;
+        SpawnPoint[] best = spawns
             .Where(spawn =>
             {
                 Aabb bounds = PlayerState.BoundsAt(spawn.Position, PlayerState.StandingHeight);
@@ -605,8 +678,8 @@ public sealed partial class GameServer : IDisposable
             .Select(spawn => (Spawn: spawn, Distance: enemies
                 .Select(enemy => System.Numerics.Vector3.DistanceSquared(enemy.State.Position, spawn.Position)).DefaultIfEmpty().Min(), Order: m_Random.Next()))
             .OrderByDescending(entry => entry.Distance).ThenBy(entry => entry.Order)
-            .Take(SpawnChoices).Select(entry => entry.Spawn).ToArray();
-        return best.Length > 0 ? best[m_Random.Next(best.Length)] : m_Map.Spawns[m_Random.Next(m_Map.Spawns.Count)];
+            .Take(choices).Select(entry => entry.Spawn).ToArray();
+        return best.Length > 0 ? best[m_Random.Next(best.Length)] : spawns[m_Random.Next(spawns.Count)];
     }
 
     private void SendSnapshots()
@@ -626,8 +699,9 @@ public sealed partial class GameServer : IDisposable
                 m_Writer.Begin(PacketType.Snapshot)
                     .UInt(Tick).UInt(session.LastProcessedInput).UInt(session.LastClientTime)
                     .UShort((ushort)Math.Min(Stopwatch.GetElapsedTime(session.LastHeard).TotalMilliseconds, ushort.MaxValue))
-                    .Int(session.Health).Bool(session.Alive).UInt(session.Life).Float(session.SpawnYaw).Byte(session.Team).Bool(session.Alive && IsProtected(session));
+                    .Bool(session.Alive).UInt(session.Life).Float(session.SpawnYaw).Byte(session.Team).Bool(session.Alive && IsProtected(session));
                 MessageFormat.Write(m_Writer, match);
+                MessageFormat.Write(m_Writer, new OwnStatus(session.Health, (ushort)session.Armor, session.Helmet, session.Money, session.ShopOpen));
                 MessageFormat.Write(m_Writer, session.State);
 
                 int countPosition = m_Writer.Length;
@@ -690,7 +764,7 @@ public sealed partial class GameServer : IDisposable
     {
         m_Writer.Begin(PacketType.Accepted).ULong(session.ClientId);
         MessageFormat.Write(m_Writer, new SessionInfo(
-            session.Token, session.PlayerId, Settings.ServerName, m_Map.Id, Content.Hash, m_Mode.Id, (byte)m_Mode.Teams, Settings.KillLimit,
+            session.Token, session.PlayerId, Settings.ServerName, m_Map.Id, Content.Hash, m_Mode.Id, (byte)m_Mode.Teams,
             Settings.TickRate, Settings.SnapshotEveryTicks, Settings.MaxHealth, Settings.Movement));
         Send(m_Writer, session.EndPoint);
     }
@@ -721,14 +795,16 @@ public sealed partial class GameServer : IDisposable
 
     private void Remove(Session session)
     {
-        m_Sessions.Remove(session.EndPoint);
-        Tokens.TryRemove(session.Token, out _);
-        m_RosterChanged = true;
+        Forget(session);
         if (session.Ready)
         {
+            // Scripts can still use the player at this moment.
             m_Scripts.Raise("PlayerLeave", ("player", session));
         }
 
+        m_Sessions.Remove(session.EndPoint);
+        Tokens.TryRemove(session.Token, out _);
+        m_RosterChanged = true;
         m_Scripts.ForgetPlayer(session);
     }
 
@@ -801,6 +877,16 @@ public sealed partial class GameServer : IDisposable
         public byte WantedTeam;
         public ushort HeldActions;
         public Cosmetics Cosmetics = Cosmetics.Default;
+        public ulong PlayerKey;
+        public bool Returned;
+        public int Armor;
+        public bool Helmet;
+        public int Money;
+        public bool ShopOpen;
+        public bool Using;
+        public bool ThrowsShort;
+        public string SpawnGroup = "";
+        public readonly HashSet<string> Items = [];
         public ushort Kills;
         public ushort Deaths;
         public ushort Ping;
@@ -896,17 +982,71 @@ public sealed partial class GameServer : IDisposable
             }
         }
 
+        int IScriptPlayer.Armor
+        {
+            get => Armor;
+            set => Armor = value;
+        }
+
+        bool IScriptPlayer.Helmet
+        {
+            get => Helmet;
+            set => Helmet = value;
+        }
+
+        int IScriptPlayer.Money
+        {
+            get => Money;
+            set => Money = Math.Max(0, value);
+        }
+
+        bool IScriptPlayer.Frozen
+        {
+            get => State.Frozen;
+            set => State.Frozen = value;
+        }
+
+        bool IScriptPlayer.Using => Using && Alive;
+
+        bool IScriptPlayer.ShopOpen
+        {
+            get => ShopOpen;
+            set => ShopOpen = value;
+        }
+
+        string IScriptPlayer.SpawnGroup
+        {
+            get => SpawnGroup;
+            set => SpawnGroup = value;
+        }
+
+        ISet<string> IScriptPlayer.Items => Items;
+
         public bool Give(string weaponId)
         {
             int number = server.m_Weapons.All.ToList().FindIndex(weapon => weapon.Id == weaponId);
-            if (number < 0)
-            {
-                return false;
-            }
-
-            WeaponHandling.Give(ref State, server.m_Weapons, (byte)number);
-            return true;
+            return number >= 0 && WeaponHandling.Give(ref State, server.m_Weapons, (byte)number) is not null;
         }
+
+        public void ResetInventory() => server.Equip(this);
+
+        public void Refill() => WeaponHandling.Refill(ref State, server.m_Weapons);
+
+        public void Relocate()
+        {
+            if (Ready)
+            {
+                server.Place(this);
+            }
+        }
+
+        public void Bench()
+        {
+            Alive = false;
+            Health = 0;
+        }
+
+        public void Message(string text) => server.SendTo(this, new ChatMessage(text));
 
         public void Notice(string text) => server.SendTo(this, new NoticeMessage(text));
 

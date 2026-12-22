@@ -32,11 +32,28 @@ public sealed record SoundAtMessage(string File, Vector3 Position, float Distanc
 
 public sealed record LineMessage(Vector3 From, Vector3 To, string Color, float Seconds) : ServerMessage;
 
-public sealed record EntityMessage(ushort Id, string Shape, string Model, Vector3 Size, string Color, Vector3 Position) : ServerMessage;
+/// <param name="Rotation">Degrees around x, y and z.</param>
+public sealed record EntityMessage(ushort Id, string Shape, string Model, Vector3 Size, string Color, Vector3 Position, Vector3 Rotation) : ServerMessage;
 
 public sealed record EntityRemovedMessage(ushort Id) : ServerMessage;
 
 public sealed record CosmeticsMessage(ushort PlayerId, Cosmetics Cosmetics) : ServerMessage;
+
+public sealed record ChatMessage(string Text) : ServerMessage;
+
+public sealed record PhaseMessage(string Name) : ServerMessage;
+
+public sealed record BannerMessage(string Text, float Seconds) : ServerMessage;
+
+/// <summary>This player was blinded.</summary>
+public sealed record FlashMessage(float Seconds) : ServerMessage;
+
+public sealed record SmokeMessage(Vector3 Position, float Radius, float Seconds) : ServerMessage;
+
+public sealed record ExplosionMessage(Vector3 Position, float Radius) : ServerMessage;
+
+/// <summary>All smoke disappears.</summary>
+public sealed record FieldClearedMessage : ServerMessage;
 
 internal enum ClientMessageType : byte
 {
@@ -44,11 +61,13 @@ internal enum ClientMessageType : byte
     Ready = 1,
     Cosmetics = 2,
     MenuSelected = 3,
+    Buy = 4,
+    Drop = 5,
 }
 
 internal static class ModMessageFormat
 {
-    private const int MaxText = 60;
+    private const int MaxText = 100;
 
     public static PacketWriter Write(PacketWriter writer, ServerMessage message)
     {
@@ -73,7 +92,7 @@ internal static class ModMessageFormat
                 writer.Byte(4).Int(menu.Number).Text(Short(menu.Title)).Byte((byte)menu.Items.Count);
                 foreach (string item in menu.Items)
                 {
-                    writer.Text(TextRules.Clean(item, MaxText / 2));
+                    writer.Text(TextRules.Clean(item, 40));
                 }
 
                 break;
@@ -87,13 +106,34 @@ internal static class ModMessageFormat
                 writer.Byte(7).Vector(line.From).Vector(line.To).Text(line.Color).Float(line.Seconds);
                 break;
             case EntityMessage entity:
-                writer.Byte(8).UShort(entity.Id).Text(entity.Shape).Text(entity.Model).Vector(entity.Size).Text(entity.Color).Vector(entity.Position);
+                writer.Byte(8).UShort(entity.Id).Text(entity.Shape).Text(entity.Model).Vector(entity.Size).Text(entity.Color).Vector(entity.Position).Vector(entity.Rotation);
                 break;
             case EntityRemovedMessage removed:
                 writer.Byte(9).UShort(removed.Id);
                 break;
             case CosmeticsMessage cosmetics:
                 Write(writer.Byte(10).UShort(cosmetics.PlayerId), cosmetics.Cosmetics);
+                break;
+            case PhaseMessage phase:
+                writer.Byte(11).Text(phase.Name);
+                break;
+            case BannerMessage banner:
+                writer.Byte(12).Text(Short(banner.Text)).Float(banner.Seconds);
+                break;
+            case FlashMessage flash:
+                writer.Byte(13).Float(flash.Seconds);
+                break;
+            case SmokeMessage smoke:
+                writer.Byte(14).Vector(smoke.Position).Float(smoke.Radius).Float(smoke.Seconds);
+                break;
+            case ExplosionMessage explosion:
+                writer.Byte(15).Vector(explosion.Position).Float(explosion.Radius);
+                break;
+            case FieldClearedMessage:
+                writer.Byte(16);
+                break;
+            case ChatMessage chat:
+                writer.Byte(17).Text(Short(chat.Text));
                 break;
         }
 
@@ -143,13 +183,34 @@ internal static class ModMessageFormat
                 message = new LineMessage(reader.Vector(), reader.Vector(), reader.Text(), reader.Float());
                 break;
             case 8:
-                message = new EntityMessage(reader.UShort(), reader.Text(), reader.Text(), reader.Vector(), reader.Text(), reader.Vector());
+                message = new EntityMessage(reader.UShort(), reader.Text(), reader.Text(), reader.Vector(), reader.Text(), reader.Vector(), reader.Vector());
                 break;
             case 9:
                 message = new EntityRemovedMessage(reader.UShort());
                 break;
             case 10:
                 message = new CosmeticsMessage(reader.UShort(), ReadCosmetics(ref reader));
+                break;
+            case 11:
+                message = new PhaseMessage(TextRules.Clean(reader.Text(), MaxText));
+                break;
+            case 12:
+                message = new BannerMessage(TextRules.Clean(reader.Text(), MaxText), reader.Float());
+                break;
+            case 13:
+                message = new FlashMessage(reader.Float());
+                break;
+            case 14:
+                message = new SmokeMessage(reader.Vector(), reader.Float(), reader.Float());
+                break;
+            case 15:
+                message = new ExplosionMessage(reader.Vector(), reader.Float());
+                break;
+            case 16:
+                message = new FieldClearedMessage();
+                break;
+            case 17:
+                message = new ChatMessage(TextRules.Clean(reader.Text(), MaxText));
                 break;
         }
 

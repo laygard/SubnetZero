@@ -4,8 +4,15 @@ using System.Numerics;
 
 namespace SubnetZero.Core;
 
-/// <summary>Weapon and ammunition in one slot.</summary>
-public record struct WeaponSlot(byte Weapon, short Magazine, short Reserve);
+/// <summary>Weapon and ammunition in one slot. For grenades the magazine is the number that is carried.</summary>
+public record struct WeaponSlot(byte Weapon, short Magazine, short Reserve)
+{
+    public const byte NoWeapon = byte.MaxValue;
+
+    public static WeaponSlot None => new(NoWeapon, 0, 0);
+
+    public readonly bool IsEmpty => Weapon == NoWeapon;
+}
 
 /// <summary>Everything needed to reproduce a shot on every computer.</summary>
 /// <param name="Yaw">Center of the shot including recoil.</param>
@@ -40,23 +47,106 @@ public static class WeaponHandling
     private const float SwitchSeconds = 0.35f;
     private const float CrouchSpreadFactor = 0.7f;
 
+    public const int FirstGrenadeSlot = 4;
+    public const int LastSlot = 7;
+
+    /// <summary>Freely chosen weapons with full ammunition.</summary>
     public static void Equip(ref PlayerState state, WeaponCatalog weapons, byte primary, byte secondary)
     {
+        Clear(ref state, weapons);
         state.Primary = Full(weapons, weapons.Fitting(primary, 1));
         state.Secondary = Full(weapons, weapons.Fitting(secondary, 2));
-        state.Melee = Full(weapons, weapons.Fitting(0, 3));
         state.ActiveSlot = 1;
-        state.CooldownTicks = 0;
-        state.ReloadTicks = 0;
-        state.RecoilShots = 0;
+    }
+
+    /// <summary>Takes away everything except the weapon for close combat.</summary>
+    public static void Clear(ref PlayerState state, WeaponCatalog weapons)
+    {
+        for (int slot = 1; slot <= LastSlot; slot++)
+        {
+            SlotOf(ref state, slot) = WeaponSlot.None;
+        }
+
+        state.Melee = Full(weapons, weapons.Fitting(0, 3));
+        Hold(ref state, 3);
         state.Zoomed = false;
     }
 
-    /// <summary>Puts a full weapon into its slot and into the hands.</summary>
-    public static void Give(ref PlayerState state, WeaponCatalog weapons, byte number)
+    /// <summary>
+    /// Puts a weapon into its slot and into the hands. Grenades are added to those already carried and stay in the pocket.
+    /// Returns what was in the slot before, or null if there is no room.
+    /// </summary>
+    public static WeaponSlot? Give(ref PlayerState state, WeaponCatalog weapons, byte number, WeaponSlot? content = null)
     {
-        state.ActiveSlot = (byte)weapons[number].Slot;
-        ActiveSlot(ref state) = Full(weapons, number);
+        Weapon weapon = weapons[number];
+        if (!weapon.IsGrenade)
+        {
+            WeaponSlot before = state.SlotAt(weapon.Slot);
+            SlotOf(ref state, weapon.Slot) = content ?? Full(weapons, number);
+            Hold(ref state, (byte)weapon.Slot);
+            return before;
+        }
+
+        int free = 0;
+        for (int slot = LastSlot; slot >= FirstGrenadeSlot; slot--)
+        {
+            WeaponSlot current = state.SlotAt(slot);
+            if (current.Weapon == number)
+            {
+                if (current.Magazine >= weapon.Magazine)
+                {
+                    return null;
+                }
+
+                SlotOf(ref state, slot) = current with { Magazine = (short)(current.Magazine + 1) };
+                return WeaponSlot.None;
+            }
+
+            free = current.IsEmpty ? slot : free;
+        }
+
+        if (free == 0)
+        {
+            return null;
+        }
+
+        SlotOf(ref state, free) = new WeaponSlot(number, 1, 0);
+        return WeaponSlot.None;
+    }
+
+    /// <summary>Removes a weapon and takes the next best one into the hands.</summary>
+    public static WeaponSlot Take(ref PlayerState state, int slot)
+    {
+        WeaponSlot content = state.SlotAt(slot);
+        SlotOf(ref state, slot) = WeaponSlot.None;
+        if (state.ActiveSlot == slot)
+        {
+            HoldBest(ref state);
+        }
+
+        return content;
+    }
+
+    /// <summary>Full magazines and reserves for everything that shoots.</summary>
+    public static void Refill(ref PlayerState state, WeaponCatalog weapons)
+    {
+        for (int slot = 1; slot < FirstGrenadeSlot; slot++)
+        {
+            WeaponSlot content = state.SlotAt(slot);
+            if (!content.IsEmpty)
+            {
+                SlotOf(ref state, slot) = Full(weapons, content.Weapon);
+            }
+        }
+
+        state.ReloadTicks = 0;
+    }
+
+    private static void HoldBest(ref PlayerState state) => Hold(ref state, (byte)(!state.Primary.IsEmpty ? 1 : !state.Secondary.IsEmpty ? 2 : 3));
+
+    private static void Hold(ref PlayerState state, byte slot)
+    {
+        state.ActiveSlot = slot;
         state.CooldownTicks = 0;
         state.ReloadTicks = 0;
         state.RecoilShots = 0;
@@ -70,7 +160,14 @@ public static class WeaponHandling
             state.CooldownTicks--;
         }
 
-        if (input.Slot is >= 1 and <= 3 && input.Slot != state.ActiveSlot)
+        if (state.CooldownTicks == 0 && state.ActiveSlot >= FirstGrenadeSlot && state.Active.Magazine == 0)
+        {
+            // The last grenade of this kind is gone.
+            SlotOf(ref state, state.ActiveSlot) = WeaponSlot.None;
+            HoldBest(ref state);
+        }
+
+        if (input.Slot is >= 1 and <= LastSlot && input.Slot != state.ActiveSlot && !state.SlotAt(input.Slot).IsEmpty)
         {
             state.ActiveSlot = input.Slot;
             state.CooldownTicks = (ushort)MathF.Ceiling(SwitchSeconds * tickRate);
@@ -78,12 +175,12 @@ public static class WeaponHandling
             state.RecoilShots = 0;
         }
 
-        ref WeaponSlot slot = ref ActiveSlot(ref state);
+        ref WeaponSlot slot = ref SlotOf(ref state, state.ActiveSlot);
         Weapon weapon = weapons[slot.Weapon];
         UpdateReload(ref state, ref slot, weapon, input, tickRate);
         state.Zoomed = weapon.HasZoom && input.Buttons.HasFlag(InputButtons.Zoom) && state.ReloadTicks == 0;
 
-        bool trigger = input.Buttons.HasFlag(InputButtons.Fire);
+        bool trigger = input.Buttons.HasFlag(InputButtons.Fire) && !state.Frozen;
         bool pulled = trigger && (weapon.Automatic || !state.TriggerHeld);
         state.TriggerHeld = trigger;
         if (!pulled || state.CooldownTicks > 0 || state.ReloadTicks > 0 || (weapon.Magazine > 0 && slot.Magazine == 0))
@@ -168,19 +265,25 @@ public static class WeaponHandling
         }
     }
 
-    private static ref WeaponSlot ActiveSlot(ref PlayerState state)
+    private static ref WeaponSlot SlotOf(ref PlayerState state, int slot)
     {
-        if (state.ActiveSlot == 1)
+        switch (slot)
         {
-            return ref state.Primary;
+            case 1:
+                return ref state.Primary;
+            case 2:
+                return ref state.Secondary;
+            case 4:
+                return ref state.Grenade1;
+            case 5:
+                return ref state.Grenade2;
+            case 6:
+                return ref state.Grenade3;
+            case 7:
+                return ref state.Grenade4;
+            default:
+                return ref state.Melee;
         }
-
-        if (state.ActiveSlot == 2)
-        {
-            return ref state.Secondary;
-        }
-
-        return ref state.Melee;
     }
 
     private static WeaponSlot Full(WeaponCatalog weapons, byte number) =>

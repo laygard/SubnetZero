@@ -18,6 +18,29 @@ public enum WeaponClass
     Sniper,
     MachineGun,
     Melee,
+    Grenade,
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<GrenadeEffect>))]
+public enum GrenadeEffect
+{
+    Explosion,
+    Flash,
+    Smoke,
+}
+
+/// <summary>What a thrown weapon does.</summary>
+public sealed record GrenadeInfo
+{
+    public required GrenadeEffect Effect { get; init; }
+    public float FuseSeconds { get; init; } = 1.6f;
+    public float ThrowSpeed { get; init; } = 17;
+
+    /// <summary>Meters around the grenade where it has an effect. The damage is that of the weapon.</summary>
+    public required float Radius { get; init; }
+
+    /// <summary>For smoke and for the longest possible flash.</summary>
+    public float DurationSeconds { get; init; }
 }
 
 /// <summary>All values of one weapon. Pure data: a normal new weapon needs no code.</summary>
@@ -27,7 +50,7 @@ public sealed record Weapon
     public required string NameKey { get; init; }
     public required WeaponClass Class { get; init; }
 
-    /// <summary>1 = primary, 2 = secondary, 3 = melee.</summary>
+    /// <summary>1 = primary, 2 = secondary, 3 = melee, 4 = grenades. Different grenades can be carried together.</summary>
     public required int Slot { get; init; }
 
     /// <summary>Used by everybody who has not chosen a weapon for this slot.</summary>
@@ -37,6 +60,18 @@ public sealed record Weapon
     public required int MenuPosition { get; init; }
 
     public required int Damage { get; init; }
+
+    /// <summary>Share of the damage that passes armor.</summary>
+    public float ArmorPenetration { get; init; } = 0.75f;
+
+    public int Price { get; init; }
+
+    /// <summary>Money for a kill, if it differs from the rule of the mode.</summary>
+    public int? KillReward { get; init; }
+
+    /// <summary>Only for weapons that are thrown.</summary>
+    public GrenadeInfo? Grenade { get; init; }
+
     public float HeadMultiplier { get; init; } = 4;
     public int Pellets { get; init; } = 1;
     public required float FireRateRpm { get; init; }
@@ -80,6 +115,9 @@ public sealed record Weapon
 
     /// <summary>Sound files for "shot" and "reload".</summary>
     public IReadOnlyDictionary<string, string> Sounds { get; init; } = new Dictionary<string, string>();
+
+    [JsonIgnore]
+    public bool IsGrenade => Grenade is not null;
 
     [JsonIgnore]
     public bool HasZoom => ZoomFov > 0;
@@ -147,7 +185,7 @@ public sealed class WeaponCatalog
         List<Weapon> weapons = JsonSerializer.Deserialize<List<Weapon>>(json, m_JsonOptions) ?? [];
         foreach (Weapon weapon in weapons)
         {
-            bool valid = weapon is { Slot: >= 1 and <= 3, HeadMultiplier: > 0, DamageKeptPer25m: > 0 and <= 1, SpeedFactor: > 0, MenuPosition: >= 1, Damage: > 0, Pellets: >= 1 and <= 32, FireRateRpm: > 0, Range: > 0, Magazine: >= 0, Reserve: >= 0 }
+            bool valid = weapon is { Slot: >= 1 and <= 4, HeadMultiplier: > 0, DamageKeptPer25m: > 0 and <= 1, SpeedFactor: > 0, MenuPosition: >= 1, Damage: >= 0, ArmorPenetration: >= 0 and <= 1, Price: >= 0, Pellets: >= 1 and <= 32, FireRateRpm: > 0, Range: > 0, Magazine: >= 0, Reserve: >= 0 }
                 && weapon.Recoil.Count > 0 && weapon.Recoil.All(step => step.Length == 2);
             if (!valid)
             {

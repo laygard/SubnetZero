@@ -17,7 +17,7 @@ public static class PlayerMovement
         state.Pitch = input.Pitch;
         UpdateCrouch(ref state, input, map);
 
-        Vector3 wish = WishDirection(input);
+        Vector3 wish = state.Frozen ? Vector3.Zero : WishDirection(input);
         float speed = state.Crouching ? settings.CrouchSpeed
             : input.Buttons.HasFlag(InputButtons.Walk) ? settings.WalkSpeed
             : settings.RunSpeed;
@@ -31,7 +31,7 @@ public static class PlayerMovement
         }
 
         float vertical = state.Velocity.Y;
-        bool jump = input.Buttons.HasFlag(InputButtons.Jump);
+        bool jump = input.Buttons.HasFlag(InputButtons.Jump) && !state.Frozen;
         if (state.OnGround)
         {
             state.AirJumpsUsed = 0;
