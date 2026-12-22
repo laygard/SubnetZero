@@ -64,7 +64,7 @@ public static class NetTests
                 {
                     // Valid header, so the junk reaches the actual parsers.
                     BitConverter.TryWriteBytes(junk, Protocol.Magic);
-                    junk[2] = (byte)random.Next(1, 27);
+                    junk[2] = (byte)random.Next(1, 28);
                 }
 
                 attacker.Send(junk, match.EndPoint);

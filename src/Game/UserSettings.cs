@@ -1,15 +1,26 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Text.Json;
 using Godot;
 using SubnetZero.Core;
+using SubnetZero.ModApi;
 
 namespace SubnetZero.Game;
+
+/// <summary>What the host has changed for one mode.</summary>
+public sealed class HostRules
+{
+    public Dictionary<string, double> Values { get; set; } = [];
+    public HashSet<string> Banned { get; set; } = [];
+    public int Count => Values.Count + Banned.Count;
+}
 
 /// <summary>Personal settings and the last used host values. Passwords are deliberately not saved.</summary>
 public sealed class UserSettings
 {
-    private const string Path = "user://settings.json";
+    private const string FilePath = "user://settings.json";
 
     private static readonly JsonSerializerOptions m_JsonOptions = new() { WriteIndented = true };
 
@@ -23,10 +34,19 @@ public sealed class UserSettings
     public string HostMap { get; set; } = "base:arena";
     public int HostKillLimit { get; set; } = 30;
     public int HostTimeMinutes { get; set; } = 10;
-    public bool HostFriendlyFire { get; set; }
+    public int HostBots { get; set; } = 8;
+    public bool HostBotsFillUp { get; set; } = true;
+
+    /// <summary>0 = easy, 1 = medium, 2 = hard, 3 = mixed.</summary>
+    public int HostBotSkill { get; set; } = 1;
+
+    /// <summary>Maps that follow one after the other, in this order.</summary>
+    public List<string> HostMaps { get; set; } = [];
+
+    public bool HostRandomMaps { get; set; }
 
     /// <summary>Changed rules for each mode.</summary>
-    public Dictionary<string, Dictionary<string, double>> HostRules { get; set; } = [];
+    public Dictionary<string, HostRules> HostRules { get; set; } = [];
 
     /// <summary>Random number that lets a server recognize this player after a lost connection.</summary>
     public ulong PlayerKey { get; set; }
@@ -50,11 +70,11 @@ public sealed class UserSettings
     public static UserSettings Load()
     {
         UserSettings settings = new();
-        if (FileAccess.FileExists(Path))
+        if (Godot.FileAccess.FileExists(FilePath))
         {
             try
             {
-                settings = JsonSerializer.Deserialize<UserSettings>(FileAccess.GetFileAsString(Path)) ?? settings;
+                settings = JsonSerializer.Deserialize<UserSettings>(Godot.FileAccess.GetFileAsString(FilePath)) ?? settings;
             }
             catch (JsonException exception)
             {
@@ -85,6 +105,9 @@ public sealed class UserSettings
         settings.Mods ??= [];
         settings.Skins ??= [];
         settings.HostRules ??= [];
+        settings.HostMaps ??= [];
+        settings.HostBots = Math.Clamp(settings.HostBots, 0, 64);
+        settings.HostBotSkill = Math.Clamp(settings.HostBotSkill, 0, 3);
         settings.PlayerKey = settings.PlayerKey == 0 ? (ulong)Random.Shared.NextInt64(1, long.MaxValue) : settings.PlayerKey;
         settings.ActionKeys ??= [];
         settings.HostKillLimit = Math.Clamp(settings.HostKillLimit, 0, 10000);
@@ -95,14 +118,57 @@ public sealed class UserSettings
 
     public void Save()
     {
-        using FileAccess? file = FileAccess.Open(Path, FileAccess.ModeFlags.Write);
+        using Godot.FileAccess? file = Godot.FileAccess.Open(FilePath, Godot.FileAccess.ModeFlags.Write);
         if (file is null)
         {
-            GD.PushWarning($"Settings could not be saved: {FileAccess.GetOpenError()}");
+            GD.PushWarning($"Settings could not be saved: {Godot.FileAccess.GetOpenError()}");
             return;
         }
 
         file.StoreString(JsonSerializer.Serialize(this, m_JsonOptions));
+    }
+
+    public static string PresetFolder => ProjectSettings.GlobalizePath("user://presets");
+
+    /// <summary>Presets saved by the player or received as a file from somebody else.</summary>
+    public IReadOnlyList<PresetInfo> LoadPresets()
+    {
+        var presets = new List<PresetInfo>();
+        if (!Directory.Exists(PresetFolder))
+        {
+            return presets;
+        }
+
+        foreach (string file in Directory.GetFiles(PresetFolder, "*.json").Order(StringComparer.Ordinal))
+        {
+            try
+            {
+                if (JsonSerializer.Deserialize<PresetInfo>(File.ReadAllText(file), m_JsonOptions) is { NameKey: not null, Rules: not null, BannedWeapons: not null } preset)
+                {
+                    presets.Add(preset with { NameKey = TextRules.Clean(preset.NameKey, 24) });
+                }
+            }
+            catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
+            {
+                GD.PushWarning($"{file}: {exception.Message}");
+            }
+        }
+
+        return presets;
+    }
+
+    public void SavePreset(PresetInfo preset)
+    {
+        string name = string.Concat(preset.NameKey.ToLowerInvariant().Select(letter => char.IsAsciiLetterOrDigit(letter) ? letter : '_'));
+        try
+        {
+            Directory.CreateDirectory(PresetFolder);
+            File.WriteAllText(System.IO.Path.Combine(PresetFolder, $"{name}.json"), JsonSerializer.Serialize(preset, m_JsonOptions));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            GD.PushWarning($"Preset could not be saved: {exception.Message}");
+        }
     }
 
     public void Apply()

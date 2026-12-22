@@ -27,7 +27,7 @@ public sealed partial class GameServer : IDisposable
 
     private readonly IDatagramSocket m_Socket;
     private readonly LanGuard m_Guard;
-    private readonly GameMap m_Map;
+    private GameMap m_Map;
     private readonly PacketWriter m_Writer = new();
     private readonly byte[] m_Buffer = new byte[Protocol.MaxPacketSize];
     private readonly Dictionary<IPEndPoint, Handshake> m_Handshakes = [];
@@ -53,7 +53,7 @@ public sealed partial class GameServer : IDisposable
         System.Collections.Concurrent.ConcurrentDictionary<ulong, bool>? tokens = null)
     {
         Tokens = tokens ?? new();
-        Settings = settings.Sanitized();
+        Settings = CommonRules.Apply(settings, settings.Rules).Sanitized();
         Content = content;
         m_Socket = socket;
         m_Guard = guard ?? new LanGuard();
@@ -63,24 +63,12 @@ public sealed partial class GameServer : IDisposable
         m_Weapons = content.Weapons;
         m_TickSeconds = 1f / Settings.TickRate;
         m_HistoryTicks = (int)MathF.Ceiling(Settings.MaxRewindSeconds * Settings.TickRate) + 2;
-        m_ScriptSettings = new Dictionary<string, double>
-        {
-            ["kill_limit"] = Settings.KillLimit,
-            ["time_limit"] = Settings.TimeLimitSeconds,
-            ["respawn_time"] = Settings.RespawnSeconds,
-            ["max_health"] = Settings.MaxHealth,
-            ["friendly_fire"] = Settings.FriendlyFire ? 1 : 0,
-        };
-        foreach (SettingInfo setting in m_Mode.Settings)
-        {
-            double value = Settings.ModeSettings.GetValueOrDefault(setting.Id, setting.Default);
-            m_ScriptSettings[setting.Id] = double.IsFinite(value) ? Math.Clamp(value, setting.Min, setting.Max) : setting.Default;
-        }
-
+        m_ScriptSettings = [];
+        ApplyRules();
         m_Scripts = new ScriptHost(this, [content.ReadModeScript(m_Mode), .. content.Scripts]);
     }
 
-    public GameSettings Settings { get; }
+    public GameSettings Settings { get; private set; }
     public ModContent Content { get; }
 
     /// <summary>Tokens of all current players. Safe to read from other threads.</summary>
@@ -120,6 +108,7 @@ public sealed partial class GameServer : IDisposable
         PickUpDrops();
         UpdateZones();
 
+        RemoveKicked();
         RecordHistory();
         DropSilentSessions();
         if (Tick % (uint)Settings.SnapshotEveryTicks == 0)
@@ -355,6 +344,7 @@ public sealed partial class GameServer : IDisposable
         {
             session.InputBudget--;
             session.LastProcessedInput = input.Sequence;
+            float falling = session.State.Velocity.Y;
             NotifyActions(session, input.Actions);
             NotifyUse(session, input.Buttons.HasFlag(InputButtons.Use));
             session.ThrowsShort = input.Buttons.HasFlag(InputButtons.Zoom);
@@ -370,6 +360,15 @@ public sealed partial class GameServer : IDisposable
 
             float speedFactor = WeaponHandling.SpeedFactor(session.State, m_Weapons);
             PlayerMovement.Step(ref session.State, input, m_Map, Settings.Movement, m_TickSeconds, speedFactor);
+            if (session.State.OnGround && falling < -SafeFallSpeed && Settings.FallDamage > 0)
+            {
+                Damage(session, null, (int)MathF.Ceiling((-falling - SafeFallSpeed) * DamagePerSpeed * Settings.FallDamage), byte.MaxValue, HitZone.Legs);
+                if (!session.Alive)
+                {
+                    continue;
+                }
+            }
+
             if (WeaponHandling.Step(ref session.State, input, m_Weapons, Settings.Movement, Settings.TickRate) is Shot shot)
             {
                 Fire(session, shot, input.ViewTick);
@@ -618,7 +617,8 @@ public sealed partial class GameServer : IDisposable
         session.Items.Clear();
         if (m_Mode.FreeWeapons)
         {
-            WeaponHandling.Equip(ref session.State, m_Weapons, session.WantedPrimary, session.WantedSecondary);
+            WeaponHandling.Equip(ref session.State, m_Weapons, Allowed(session.WantedPrimary, 1), Allowed(session.WantedSecondary, 2));
+            RemoveBanned(session);
             return;
         }
 
@@ -627,6 +627,8 @@ public sealed partial class GameServer : IDisposable
         {
             WeaponHandling.Give(ref session.State, m_Weapons, m_Weapons.NumberOf(id));
         }
+
+        RemoveBanned(session);
     }
 
     private void Spawn(Session session)

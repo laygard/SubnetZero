@@ -184,7 +184,7 @@ internal static class ItemNetTests
             ModeId = "base:tactical",
             MapId = "base:power_plant",
             ResultSeconds = 1,
-            ModeSettings = new Dictionary<string, double> { ["win_rounds"] = 2, ["half_rounds"] = 1, ["buy_time"] = 1, ["end_time"] = 1 },
+            Rules = new Dictionary<string, double> { ["win_rounds"] = 2, ["half_rounds"] = 1, ["buy_time"] = 1, ["end_time"] = 1 },
         };
         using var match = new TestMatch(settings);
         TestPlayer a = match.Join("A");

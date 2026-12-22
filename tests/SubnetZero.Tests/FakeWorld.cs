@@ -126,6 +126,18 @@ internal sealed class FakeWorld : IScriptWorld
         return entity;
     }
 
+    public IReadOnlyList<(string Id, string NameKey)> Maps => [];
+
+    public bool SetNextMap(string id) => false;
+
+    public void ApplySettings()
+    {
+    }
+
+    public void Kick(IScriptPlayer player)
+    {
+    }
+
     public (Vector3 Center, Vector3 Size)? FindZone(string name) => (Vector3.Zero, Vector3.One);
 
     public void PlaySoundAt(string file, Vector3 position, float distance) => Content.Locate(file);

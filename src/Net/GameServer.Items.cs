@@ -282,6 +282,12 @@ public sealed partial class GameServer
             return false;
         }
 
+        if (weapon is not null && m_Banned.Contains(m_Weapons.NumberOf(weapon.Id)))
+        {
+            session.Notice("shop.banned");
+            return false;
+        }
+
         if (weapon is not null ? HasAlready(session, weapon) : HasAlready(session, item!))
         {
             session.Notice("shop.owned");

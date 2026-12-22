@@ -206,6 +206,8 @@ end
 
 local function start_round(fresh)
     round = round + 1
+    match.apply_settings()
+    match.goal(setting("win_rounds"))
     reset_work()
     remove_charge()
     game.clear_field()
@@ -220,6 +222,7 @@ local function start_round(fresh)
             player:respawn()
         end
         prepare(player)
+        if setting("unlimited_money") > 0 then player:set_money(setting("max_money")) end
         player:notice(side(player) == "attack" and "tactical.you_attack" or "tactical.you_defend")
         if player:team() == attackers then candidates[#candidates + 1] = player end
     end)

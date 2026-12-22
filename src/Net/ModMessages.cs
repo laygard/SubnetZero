@@ -41,6 +41,9 @@ public sealed record CosmeticsMessage(ushort PlayerId, Cosmetics Cosmetics) : Se
 
 public sealed record ChatMessage(string Text) : ServerMessage;
 
+/// <param name="Banned">Numbers of weapons that nobody can get.</param>
+public sealed record RulesMessage(string MapId, int MaxHealth, MovementSettings Movement, IReadOnlyList<byte> Banned) : ServerMessage;
+
 public sealed record PhaseMessage(string Name) : ServerMessage;
 
 public sealed record BannerMessage(string Text, float Seconds) : ServerMessage;
@@ -132,6 +135,10 @@ internal static class ModMessageFormat
             case FieldClearedMessage:
                 writer.Byte(16);
                 break;
+            case RulesMessage rules:
+                MessageFormat.Write(writer.Byte(18).Text(rules.MapId).Int(rules.MaxHealth), rules.Movement);
+                writer.Byte((byte)rules.Banned.Count).Bytes(rules.Banned.ToArray());
+                break;
             case ChatMessage chat:
                 writer.Byte(17).Text(Short(chat.Text));
                 break;
@@ -211,6 +218,9 @@ internal static class ModMessageFormat
                 break;
             case 17:
                 message = new ChatMessage(TextRules.Clean(reader.Text(), MaxText));
+                break;
+            case 18:
+                message = new RulesMessage(reader.Text(), reader.Int(), MessageFormat.ReadMovement(ref reader), reader.Bytes(reader.Byte()));
                 break;
         }
 

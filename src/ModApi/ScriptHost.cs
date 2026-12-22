@@ -366,6 +366,24 @@ public sealed class ScriptHost
             m_World.SetGoal(Math.Clamp(LuaLibrary.Integer(state, arguments, 0, "goal"), 0, ushort.MaxValue));
             return null;
         });
+        Match("apply_settings", _ =>
+        {
+            m_World.ApplySettings();
+            return null;
+        });
+        Match("maps", _ =>
+        {
+            LuaTable list = state.NewTable();
+            foreach ((string id, string nameKey) in m_World.Maps)
+            {
+                LuaTable map = state.NewTable();
+                (map["id"], map["name"]) = (id, nameKey);
+                list.Add(map);
+            }
+
+            return list;
+        });
+        Match("next_map", arguments => m_World.SetNextMap(LuaLibrary.Text(state, arguments, 0, "next_map")));
         Match("restart", _ =>
         {
             m_World.Restart();
@@ -438,6 +456,7 @@ public sealed class ScriptHost
             }
         });
         Command("take_item", (player, arguments) => player.Items.Remove(LuaLibrary.Text(state, arguments, 1, "take_item")));
+        Command("kick", (player, _) => m_World.Kick(player));
         Method("is_bot", (player, _) => player.IsBot);
         Command("go_to", (player, arguments) =>
         {

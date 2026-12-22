@@ -48,11 +48,22 @@ public sealed record GameSettings
     /// <summary>0 means no limit.</summary>
     public int TimeLimitSeconds { get; init; } = 600;
 
-    /// <summary>Changed rules of the mode. Everything that is missing keeps its default.</summary>
-    public IReadOnlyDictionary<string, double> ModeSettings { get; init; } = new Dictionary<string, double>();
+    /// <summary>Changed rules, common ones and those of the mode. Everything that is missing keeps its default.</summary>
+    public IReadOnlyDictionary<string, double> Rules { get; init; } = new Dictionary<string, double>();
 
     public float ResultSeconds { get; init; } = 10f;
     public bool FriendlyFire { get; init; }
+
+    /// <summary>Factor for the damage of long falls, 0 for none.</summary>
+    public float FallDamage { get; init; } = 1;
+
+    /// <summary>Weapons nobody can get.</summary>
+    public IReadOnlyList<string> BannedWeapons { get; init; } = [];
+
+    /// <summary>Maps that follow one after the other. Empty for always the same.</summary>
+    public IReadOnlyList<string> MapRotation { get; init; } = [];
+
+    public bool RandomMapOrder { get; init; }
     public float MaxRewindSeconds { get; init; } = 0.25f;
     public MovementSettings Movement { get; init; } = new();
 

@@ -24,6 +24,7 @@ public enum PacketType : byte
     ServerClosing = 24,
     Reliable = 25,
     Entities = 26,
+    Kicked = 27,
 }
 
 public enum RejectReason : byte

@@ -2,6 +2,23 @@
 
 Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 
+## Phase 5
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Bots | Laufen auf dem Server und geben dieselben Eingaben wie Spieler | Gleiche Regeln für alle. Sie sehen nur, was im Blickfeld liegt, nicht durch Wände und nicht durch Rauch. |
+| Wege | Raster von 50 cm, beim Laden aus den Kollisionsquadern berechnet, Suche mit A* | Funktioniert mit jeder Map aus Mods ohne Vorarbeit. Dauert auf der großen Map unter 0,1 s. |
+| Verhalten im Modus | Der Modus gibt Bots Ziele (`player:go_to`), der Kern kennt keine Ladung | Eigene Modi können Bots genauso steuern. |
+| Regeln | Allgemeine Regeln in `CommonRules`, Regeln eines Modus in seiner JSON-Datei, beide im selben Format | Menü, Dateien und Prüfung entstehen aus einer einzigen Liste. |
+| Änderungen im Spiel | Gelten ab der nächsten Runde, im Deathmatch ab dem nächsten Match | Mitten in der Runde wäre es unfair. |
+| Mapwechsel | Ohne neues Verbinden, alle Maps der aktiven Mods sind schon bei allen | Kein Warten zwischen zwei Matches. |
+| Abstimmungen | Als Lua-Skript im Grundspiel, mehr als die Hälfte muss zustimmen | Bots zählen nicht mit. |
+
+### Bewusst noch nicht enthalten
+
+- Preise einzelner Waffen im Menü: geht über eine kleine Mod mit `"change"`.
+- Feste Teamverteilung für Bots: Sie gleichen die Teams aus.
+
 ## Phase 4
 
 | Thema | Entscheidung | Grund |
@@ -19,7 +36,6 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 
 ### Bewusst noch nicht enthalten
 
-- Voreinstellungen wie „Kurz“ zum Auswählen: Phase 5.
 - Ladung absichtlich fallen lassen: Bisher fällt sie nur beim Tod oder Verlassen.
 - Bewegliche Teile und eigene Geräusche in Maps: bei Bedarf mit späteren Maps.
 

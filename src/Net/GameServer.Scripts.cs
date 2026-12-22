@@ -67,6 +67,8 @@ public sealed partial class GameServer : IScriptWorld
         Array.Clear(m_TeamKills);
         m_Left.Clear();
         ClearField();
+        ApplySettings();
+        ChooseNextMap();
         m_RosterChanged = true;
         foreach (Entity entity in m_Entities.Values.ToList())
         {
@@ -360,6 +362,7 @@ public sealed partial class GameServer : IScriptWorld
     private void Welcome(Session session)
     {
         session.Ready = true;
+        SendTo(session, DescribeRules());
         SendTo(session, new PhaseMessage(m_PhaseName));
         foreach (Smoke smoke in m_Smokes.Where(smoke => smoke.EndTick > Tick))
         {

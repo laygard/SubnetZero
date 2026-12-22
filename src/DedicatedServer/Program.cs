@@ -40,6 +40,7 @@ internal static class Program
                 Password = Option(args, "--password") ?? settings.Password,
                 ModeId = Option(args, "--mode") ?? settings.ModeId,
                 MapId = Option(args, "--map") ?? settings.MapId,
+                Bots = int.Parse(Option(args, "--bots") ?? settings.Bots.ToString()),
                 MaxPlayers = int.Parse(Option(args, "--players") ?? settings.MaxPlayers.ToString()),
             };
             port = int.Parse(Option(args, "--port") ?? Protocol.DefaultGamePort.ToString());
@@ -48,7 +49,7 @@ internal static class Program
         catch (Exception exception) when (exception is FormatException or OverflowException or JsonException or IOException or UnauthorizedAccessException)
         {
             Console.Error.WriteLine($"Invalid settings: {exception.Message}");
-            Console.Error.WriteLine("Usage: subnetzero-server [--config file.json] [--name text] [--password text] [--players n] [--mode id] [--map id] [--mods a,b] [--mods-folder path] [--port n] [--seconds n]");
+            Console.Error.WriteLine("Usage: subnetzero-server [--config file.json] [--name text] [--password text] [--players n] [--bots n] [--mode id] [--map id] [--mods a,b] [--mods-folder path] [--port n] [--seconds n]");
             return 2;
         }
 

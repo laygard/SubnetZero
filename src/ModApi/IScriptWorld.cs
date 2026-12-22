@@ -150,6 +150,16 @@ public interface IScriptWorld
 
     WeaponCatalog Weapons { get; }
 
+    IReadOnlyList<(string Id, string NameKey)> Maps { get; }
+
+    /// <summary>Returns false if the map does not exist. It is used from the next match on.</summary>
+    bool SetNextMap(string id);
+
+    /// <summary>Uses rules the host has changed in the meantime. Modes call it between two rounds.</summary>
+    void ApplySettings();
+
+    void Kick(IScriptPlayer player);
+
     /// <summary>Adds a key binding for all players. Returns its number, or null if there are too many.</summary>
     int? RegisterAction(string id, string nameKey, string defaultKey);
 
