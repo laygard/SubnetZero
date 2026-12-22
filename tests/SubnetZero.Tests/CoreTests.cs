@@ -74,32 +74,159 @@ public static class CoreTests
     }
 
     [Test]
-    public static void HeadBodyAndWallAreTold()
+    public static void StairsCanBeWalkedButCratesCannot()
     {
-        GameMap map = Room(""", { "center": [0, 2, -20], "size": [10, 4, 1], "material": "wall" }""");
-        PlayerPose[] target = [new PlayerPose(7, new Vector3(0, 0, -10), false)];
-        ShotResult Shoot(float height, float x = 0) => HitTest.Trace(map, new Vector3(x, height, 0), -Vector3.UnitZ, 100, target);
-        Check.That(Shoot(1.65f) is { Zone: HitZone.Head, PlayerId: 7 }, "head");
-        Check.That(Shoot(1.0f) is { Zone: HitZone.Body, PlayerId: 7 }, "body");
-        Check.That(Shoot(1.65f, 0.25f).Zone == HitZone.None, "beside the head");
-        Check.Near(Shoot(1.0f, 2).End.Z, -19.5f, 0.01f, "wall");
-
-        PlayerPose[] behind = [new PlayerPose(7, new Vector3(0, 0, -25), false)];
-        Check.That(HitTest.Trace(map, new Vector3(0, 1, 0), -Vector3.UnitZ, 100, behind).Zone == HitZone.None, "walls must protect");
+        string stairs = string.Concat(Enumerable.Range(1, 6).Select(i =>
+            $$""", { "center": [0, {{(i * 0.125f).ToString(System.Globalization.CultureInfo.InvariantCulture)}}, {{(-2 - (i * 0.4f)).ToString(System.Globalization.CultureInfo.InvariantCulture)}}], "size": [4, {{(i * 0.25f).ToString(System.Globalization.CultureInfo.InvariantCulture)}}, 0.4], "material": "platform" }"""));
+        PlayerState top = Walk(Room(stairs), default, InputButtons.Forward, 50);
+        Check.That(top.Position.Y > 1.4f || top.Position.Z < -4.6f, $"should be up the stairs, is at {top.Position}");
+        GameMap crate = Room(""", { "center": [0, 0.45, -3], "size": [4, 0.9, 1], "material": "crate" }""");
+        Check.That(Walk(crate, default, InputButtons.Forward, 200).Position.Z > -2.2f, "a crate needs a jump");
     }
 
     [Test]
-    public static void TestHallSpawnsAreFreeAndEnoughFor32()
+    public static void HitZonesHaveDifferentDamage()
     {
-        GameMap map = GameMap.LoadBuiltIn("testhall");
+        GameMap map = Room(""", { "center": [0, 2, -20], "size": [10, 4, 1], "material": "wall" }""");
+        Weapon weapon = Rifle with { DamageKeptPer25m = 1, PenetrationMeters = 0 };
+        PlayerPose[] target = [new PlayerPose(7, new Vector3(0, 0, -10), false)];
+        TraceResult Shoot(float height, float x = 0) => HitTest.Trace(map, new Vector3(x, height, 0), -Vector3.UnitZ, weapon, target);
+        Check.That(Shoot(1.65f) is { Zone: HitZone.Head, PlayerId: 7, Damage: 124 }, $"head {Shoot(1.65f)}");
+        Check.That(Shoot(1.2f) is { Zone: HitZone.Chest, Damage: 31 }, "chest");
+        Check.That(Shoot(0.8f) is { Zone: HitZone.Stomach, Damage: 38.75f }, "stomach");
+        Check.That(Shoot(0.3f) is { Zone: HitZone.Legs, Damage: 23.25f }, "legs");
+        Check.That(Shoot(1.65f, 0.25f).Zone == HitZone.None, "beside the head");
+        Check.Near(Shoot(1.0f, 2).End.Z, -19.5f, 0.01f, "wall");
+    }
+
+    [Test]
+    public static void BulletsPassOnlyThinCoverAndLoseDamage()
+    {
+        PlayerPose[] target = [new PlayerPose(7, new Vector3(0, 0, -10), false)];
+        TraceResult Through(string thickness, Weapon weapon) => HitTest.Trace(
+            Room($$""", { "center": [0, 2, -5], "size": [10, 4, {{thickness}}], "material": "wall" }"""),
+            new Vector3(0, 1.2f, 0), -Vector3.UnitZ, weapon, target);
+        float free = HitTest.Trace(Room(), new Vector3(0, 1.2f, 0), -Vector3.UnitZ, Rifle, target).Damage;
+        float thin = Through("0.2", Rifle).Damage;
+        Check.That(thin > 0 && thin < free * 0.7f, $"thin wall: {thin} of {free}");
+        Check.That(Through("0.5", Rifle).PlayerId == 0, "thick wall must stop the bullet");
+        Check.That(Through("0.2", m_Weapons[m_Weapons.NumberOf("shotgun_pump")]).PlayerId == 0, "pellets must not pass");
+        Check.That(HitTest.Trace(Room(), new Vector3(0, 1.2f, 0), -Vector3.UnitZ, Rifle, [new PlayerPose(7, new Vector3(0, 0, -100), false)]).Damage < free * 0.95f, "less damage far away");
+    }
+
+    [Test]
+    public static void MagazineReloadAndFireRateWork()
+    {
+        PlayerState state = Armed("rifle_allround");
+        int shots = Fire(ref state, InputButtons.Fire, 64).Count;
+        Check.That(shots is 11 or 10, $"660 rounds per minute are 11 per second, got {shots}");
+        shots += Fire(ref state, InputButtons.Fire, 64 * 3).Count;
+        Check.That(shots == 30 && state.Primary.Magazine == 0 && state.ReloadTicks > 0, $"empty after 30, got {shots}");
+        Fire(ref state, InputButtons.None, 64 * 3);
+        Check.That(state.Primary is { Magazine: 30, Reserve: 60 }, $"reloaded, got {state.Primary}");
+
+        state = Armed("rifle_allround");
+        Fire(ref state, InputButtons.Fire, 30);
+        Fire(ref state, InputButtons.Reload, 10);
+        Check.That(state.ReloadTicks > 0, "reloading");
+        Fire(ref state, InputButtons.None, 5, slot: 2);
+        Check.That(state is { ActiveSlot: 2, ReloadTicks: 0 } && state.Primary.Magazine < 30, "switching cancels the reload");
+    }
+
+    [Test]
+    public static void SemiAutomaticWeaponsNeedAClickPerShot()
+    {
+        PlayerState state = Armed("rifle_allround");
+        Fire(ref state, InputButtons.None, 64, slot: 2);
+        Check.That(Fire(ref state, InputButtons.Fire, 64).Count == 1, "holding the button fires once");
+        int clicks = 0;
+        for (int i = 0; i < 4; i++)
+        {
+            Fire(ref state, InputButtons.None, 15);
+            clicks += Fire(ref state, InputButtons.Fire, 1).Count;
+        }
+
+        Check.That(clicks == 4, $"four clicks, {clicks} shots");
+    }
+
+    [Test]
+    public static void RecoilFollowsThePatternAndRecovers()
+    {
+        PlayerState state = Armed("rifle_heavy");
+        var shots = Fire(ref state, InputButtons.Fire, 60);
+        Check.That(shots[0].Pitch < 0.001f && shots[5].Pitch > 0.05f, "climbs");
+        PlayerState again = Armed("rifle_heavy");
+        Check.That(Fire(ref again, InputButtons.Fire, 60).Select(shot => shot.Pitch).SequenceEqual(shots.Select(shot => shot.Pitch)), "always the same pattern");
+        Fire(ref state, InputButtons.None, 128);
+        Check.That(state.RecoilShots == 0, "recovers");
+    }
+
+    [Test]
+    public static void SpreadDependsOnMovementAndIsReproducible()
+    {
+        Weapon sniper = m_Weapons[m_Weapons.NumberOf("sniper_heavy")];
+        PlayerState state = Armed("sniper_heavy");
+        state.OnGround = true;
+        float standing = WeaponHandling.SpreadOf(state, sniper, m_Movement);
+        state.Zoomed = true;
+        float zoomed = WeaponHandling.SpreadOf(state, sniper, m_Movement);
+        state.Velocity = new Vector3(5.5f, 0, 0);
+        float running = WeaponHandling.SpreadOf(state, sniper, m_Movement);
+        state.OnGround = false;
+        Check.That(zoomed < standing && standing < running && running < WeaponHandling.SpreadOf(state, sniper, m_Movement), "zoomed < standing < running < air");
+
+        var shot = new Shot(0, Vector3.Zero, 0.3f, 0.1f, 0.05f, 12345);
+        Vector3[] first = shot.Directions(500).ToArray();
+        Check.That(first.SequenceEqual(shot.Directions(500)), "same seed, same pellets");
+        Vector3 center = PlayerState.DirectionFromAngles(0.3f, 0.1f);
+        Check.That(first.All(direction => MathF.Acos(MathF.Min(1, Vector3.Dot(direction, center))) < 0.052f), "inside the cone");
+        Check.That(first.Count(direction => MathF.Acos(MathF.Min(1, Vector3.Dot(direction, center))) > 0.035f) > 200, "spread over the whole cone");
+    }
+
+    private static readonly WeaponCatalog m_Weapons = WeaponCatalog.BuiltIn;
+
+    private static Weapon Rifle => m_Weapons[m_Weapons.NumberOf("rifle_allround")];
+
+    private static PlayerState Armed(string primary)
+    {
+        PlayerState state = default;
+        WeaponHandling.Equip(ref state, m_Weapons, m_Weapons.NumberOf(primary), byte.MaxValue);
+        return state;
+    }
+
+    private static System.Collections.Generic.List<Shot> Fire(ref PlayerState state, InputButtons buttons, int ticks, byte slot = 0)
+    {
+        var shots = new System.Collections.Generic.List<Shot>();
+        for (int i = 0; i < ticks; i++)
+        {
+            if (WeaponHandling.Step(ref state, new PlayerInput((uint)i, buttons, 0, 0, 0, slot), m_Weapons, m_Movement, 64) is Shot shot)
+            {
+                shots.Add(shot);
+            }
+        }
+
+        return shots;
+    }
+
+    [Test]
+    public static void AllMapsHaveFreeSpawnsFor32()
+    {
+        foreach (GameMap map in GameMap.BuiltInIds.Select(GameMap.LoadBuiltIn))
+        {
+            CheckSpawns(map);
+        }
+    }
+
+    private static void CheckSpawns(GameMap map)
+    {
         Check.That(map.Spawns.Count >= 32, "at least 32 spawns");
         foreach (SpawnPoint spawn in map.Spawns)
         {
             Aabb bounds = PlayerState.BoundsAt(spawn.Position, PlayerState.StandingHeight);
-            Check.That(map.IsFree(bounds), $"spawn {spawn.Position} is inside a box");
-            Check.That(map.Spawns.Count(other => bounds.Overlaps(PlayerState.BoundsAt(other.Position, 1.8f))) == 1, $"spawn {spawn.Position} overlaps another");
+            Check.That(map.IsFree(bounds), $"{map.Id}: spawn {spawn.Position} is inside a box");
+            Check.That(map.Spawns.Count(other => bounds.Overlaps(PlayerState.BoundsAt(other.Position, 1.8f))) == 1, $"{map.Id}: spawn {spawn.Position} overlaps another");
             Vector3 look = PlayerState.DirectionFromAngles(spawn.Yaw, 0);
-            Check.That(Vector3.Dot(look, -spawn.Position) > 0, $"spawn {spawn.Position} looks at the wall");
+            Check.That(Vector3.Dot(look, -spawn.Position) > 0, $"{map.Id}: spawn {spawn.Position} looks at the wall");
         }
     }
 

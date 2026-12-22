@@ -128,12 +128,12 @@ public static class NetTests
         MoveToOpenArea(match, a, b);
         match.RunUntil(() =>
         {
-            a.Buttons = a.AimAt(idB, 1.0f) ? InputButtons.Fire : InputButtons.None;
-            return a.Shots.Any(shot => shot.Killed);
+            a.Buttons = a.AimAt(idB, 1.2f) ? InputButtons.Fire : InputButtons.None;
+            return a.Hits.Any(hit => hit.Killed);
         }, 5, "A kills B");
         a.Buttons = InputButtons.None;
         match.RunUntil(() => !b.Client.Alive, 1, "B notices");
-        Check.That(a.Shots.Count(shot => shot.VictimId == idB) == 3, "34 damage means three body hits");
+        Check.That(a.Hits.Count is 2 or 3 or 4 && a.Hits.All(hit => hit.VictimId == idB), $"31 damage at the chest means about four hits, got {a.Hits.Count}");
         Check.That(a.Shots.Select(shot => shot.EventId).Distinct().Count() == a.Shots.Count, "every shot is reported once");
         match.RunUntil(() => b.Client.Alive && b.Client.Health == 100, 2, "B respawns");
         match.RunUntil(() => a.Client.Roster.Any(entry => entry.PlayerId == idA && entry.Kills == 1)
@@ -143,10 +143,10 @@ public static class NetTests
     [Test]
     public static void LagCompensationHitsWhatTheShooterSees()
     {
-        (int hits, int misses) = ShootAtRunner(new GameSettings { MaxHealth = 10000 });
-        Check.That(hits >= 10 && misses <= 1, $"with compensation: {hits} hits, {misses} misses");
+        (int hits, int misses) = ShootAtRunner(TestMatch.Defaults with { MaxHealth = 10000 });
+        Check.That(hits >= 5 && misses <= 1, $"with compensation: {hits} hits, {misses} misses");
         // Cross-check: the same scene without compensation must miss, or this test would prove nothing.
-        (hits, misses) = ShootAtRunner(new GameSettings { MaxHealth = 10000, MaxRewindSeconds = 0 });
+        (hits, misses) = ShootAtRunner(TestMatch.Defaults with { MaxHealth = 10000, MaxRewindSeconds = 0 });
         Check.That(misses > hits, $"without compensation: {hits} hits, {misses} misses");
     }
 
@@ -164,9 +164,9 @@ public static class NetTests
         {
             // The runner strafes across the view of the shooter, who aims at what is on the screen.
             runner.Buttons = ticks++ / 40 % 2 == 0 ? InputButtons.Left : InputButtons.Right;
-            shooter.Buttons = shooter.AimAt(target, 1.0f) ? InputButtons.Fire : InputButtons.None;
+            shooter.Buttons = shooter.AimAt(target, 1.0f) && ticks % 32 == 0 ? InputButtons.Fire : InputButtons.None;
         });
-        return (shooter.Shots.Count(shot => shot.VictimId == target), shooter.Shots.Count(shot => shot.VictimId != target));
+        return (shooter.Hits.Count, shooter.Shots.Count(shot => shot.ShooterId == shooter.Client.Session.PlayerId) - shooter.Hits.Count);
     }
 
     [Test]
@@ -204,6 +204,115 @@ public static class NetTests
         Vector3 end = match.Players[1].Client.GetRemotePlayers().Single().Position;
         float limit = (match.Server.Settings.Movement.RunSpeed * 1.35f) + 0.5f;
         Check.That(Vector3.Distance(start, end) < limit, $"moved {Vector3.Distance(start, end)} m in one second");
+    }
+
+    [Test]
+    public static void ADeathmatchRunsFromStartToTheNextMatch()
+    {
+        using var match = new TestMatch(TestMatch.Defaults with { KillLimit = 2, ResultSeconds = 2 });
+        TestPlayer a = match.Join("A");
+        TestPlayer b = match.Join("B");
+        for (int kill = 1; kill <= 2; kill++)
+        {
+            match.RunUntil(() => a.Client.Alive && b.Client.Alive, 3, "both alive");
+            MoveToOpenArea(match, a, b);
+            ShootUntil(match, a, b, () => a.Hits.Count(hit => hit.Killed) == kill, $"kill {kill}");
+        }
+
+        match.RunUntil(() => b.Client.Match.Phase == MatchPhase.Result, 1, "result phase");
+        Check.That(b.Client.Match.Winner == a.Client.Session.PlayerId, "A must have won");
+        int shots = a.Shots.Count;
+        a.Buttons = InputButtons.Fire | InputButtons.Forward;
+        Vector3 position = a.Client.State.Position;
+        match.Run(1);
+        Check.That(a.Shots.Count <= shots + 1 && Vector3.Distance(position, a.Client.State.Position) < 0.5f, "nobody moves or shoots during the result");
+        a.Buttons = InputButtons.None;
+        match.RunUntil(() => a.Client.Match.Phase == MatchPhase.Running && a.Client.Roster.All(entry => entry is { Kills: 0, Deaths: 0 }), 3, "next match from zero");
+    }
+
+    [Test]
+    public static void TheTimeLimitEndsAMatchAsADraw()
+    {
+        using var match = new TestMatch(TestMatch.Defaults with { TimeLimitSeconds = 1 });
+        TestPlayer a = match.Join("A");
+        match.Join("B");
+        match.RunUntil(() => a.Client.Match.Phase == MatchPhase.Result, 2, "time is up");
+        Check.That(a.Client.Match.Winner == 0, "0:0 is a draw");
+    }
+
+    [Test]
+    public static void TeamsAreBalancedAndDoNotHurtEachOther()
+    {
+        using var match = new TestMatch(TestMatch.Defaults with { ModeId = GameModes.TeamDeathmatch, KillLimit = 1 });
+        TestPlayer[] players = [match.Join("A"), match.Join("B"), match.Join("C")];
+        Check.That(players.Count(player => player.Client.Team == 1) == 2 && players.Count(player => player.Client.Team == 2) == 1, "2 against 1");
+        TestPlayer a = players[0];
+        TestPlayer enemy = players[1];
+        TestPlayer friend = players[2];
+        Check.That(a.Client.Team == friend.Client.Team, "A and C together");
+
+        enemy.Client.WantedTeam = a.Client.Team;
+        match.Run(0.3);
+        Check.That(enemy.Client.Team != a.Client.Team, "3 against 0 must be refused");
+        enemy.Client.WantedTeam = 0;
+
+        MoveToOpenArea(match, a, friend);
+        ShootUntil(match, a, friend, () => a.Shots.Count > 5, "shoot at the friend");
+        Check.That(a.Hits.Count == 0 && friend.Client.Health == 100, "friends take no damage");
+        Go(match, friend, new Vector3(-17.5f, 0, 6));
+        Go(match, enemy, new Vector3(-17, 0, 0));
+        ShootUntil(match, a, enemy, () => a.Hits.Any(hit => hit.Killed), "kill the enemy");
+        match.RunUntil(() => a.Client.Match.Phase == MatchPhase.Result, 1, "result");
+        Check.That(a.Client.Match.Winner == a.Client.Team, "the team wins");
+
+        friend.Client.WantedTeam = enemy.Client.Team;
+        match.RunUntil(() => friend.Client.Team == enemy.Client.Team, 1, "changing to the smaller team works");
+    }
+
+    [Test]
+    public static void WeaponChoiceIsAppliedEarlyOrInTheNextLife()
+    {
+        using var match = new TestMatch();
+        TestPlayer a = match.Join("A");
+        WeaponCatalog weapons = a.Client.Weapons;
+        a.Yaw = a.Client.State.Yaw;
+        Check.That(a.Client.ActiveWeapon.Id == "rifle_allround", "default weapon");
+        a.Client.WantedPrimary = weapons.NumberOf("smg_compact");
+        match.RunUntil(() => a.Client.ActiveWeapon.Id == "smg_compact", 1, "change directly after the start");
+        a.Buttons = InputButtons.Fire;
+        match.Run(0.3);
+        a.Buttons = InputButtons.None;
+        a.Client.WantedPrimary = weapons.NumberOf("sniper_heavy");
+        match.Run(0.5);
+        Check.That(a.Client.ActiveWeapon.Id == "smg_compact", "no change after the first shot");
+        a.Client.WantedSecondary = weapons.NumberOf("knife");
+        match.Run(0.2);
+        Check.That(weapons[a.Client.State.Secondary.Weapon].Slot == 2, "a knife does not fit into the pistol slot");
+    }
+
+    [Test]
+    public static void FreshPlayersAreProtectedUntilTheyShoot()
+    {
+        using var match = new TestMatch(TestMatch.Defaults with { SpawnProtectionSeconds = 10 });
+        TestPlayer a = match.Join("A");
+        TestPlayer b = match.Join("B");
+        MoveToOpenArea(match, a, b);
+        ShootUntil(match, a, b, () => a.Shots.Count > 5, "shoot");
+        Check.That(b.Client.Health == 100, "protected");
+        b.Buttons = InputButtons.Fire;
+        match.Run(0.2);
+        b.Buttons = InputButtons.None;
+        ShootUntil(match, a, b, () => b.Client.Health < 100, "protection ends with the first shot");
+    }
+
+    private static void ShootUntil(TestMatch match, TestPlayer shooter, TestPlayer target, Func<bool> condition, string what)
+    {
+        match.RunUntil(() =>
+        {
+            shooter.Buttons = shooter.AimAt(target.Client.Session.PlayerId, 1.2f) ? InputButtons.Fire : InputButtons.None;
+            return condition();
+        }, 8, what);
+        shooter.Buttons = InputButtons.None;
     }
 
     [Test]
@@ -261,8 +370,17 @@ public static class NetTests
 
     private static void Go(TestMatch match, TestPlayer player, Vector3 target)
     {
-        // First along the outer wall, then inwards: there is no cover on this way.
-        foreach (Vector3 point in new[] { new Vector3(-17.5f, 0, 0), target })
+        // Along the outer walls, then inwards: there is no cover on this way.
+        Vector3 start = player.Client.State.Position;
+        float side = start.Z >= 0 ? 13.9f : -13.9f;
+        List<Vector3> route = [new Vector3(-17.5f, 0, 0), target];
+        if (start.X > -16)
+        {
+            bool onLane = MathF.Abs(start.Z) < 1 && start.X < -8;
+            route.InsertRange(0, onLane ? [] : [new Vector3(start.X, 0, side), new Vector3(-17.5f, 0, side)]);
+        }
+
+        foreach (Vector3 point in route)
         {
             match.RunUntil(() =>
             {
