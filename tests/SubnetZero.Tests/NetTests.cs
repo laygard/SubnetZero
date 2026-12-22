@@ -115,8 +115,8 @@ public static class NetTests
         ushort idB = b.Client.Session.PlayerId;
 
         Vector3 start = b.Client.State.Position;
-        a.Yaw = a.Client.State.Yaw;
-        b.Yaw = b.Client.State.Yaw;
+        a.Yaw = a.Client.SpawnYaw;
+        b.Yaw = b.Client.SpawnYaw;
         // Sideways, along the outer wall: from some spawn points there is cover right ahead.
         b.Buttons = InputButtons.Left;
         match.Run(0.5);
@@ -176,7 +176,7 @@ public static class NetTests
         using var match = new TestMatch();
         TestPlayer player = match.Join("A", delayMs: 30, jitterMs: 20, loss: 0.1);
         int tick = 0;
-        player.Yaw = player.Client.State.Yaw;
+        player.Yaw = player.Client.SpawnYaw;
         match.Run(5, () =>
         {
             tick++;
@@ -192,7 +192,7 @@ public static class NetTests
     {
         using var match = new TestMatch();
         TestPlayer cheater = match.Join("A");
-        cheater.Yaw = cheater.Client.State.Yaw;
+        cheater.Yaw = cheater.Client.SpawnYaw;
         match.Run(0.5);
         Vector3 start = match.Join("Watcher").Client.GetRemotePlayers().Single().Position;
         match.Run(1, () =>
@@ -276,7 +276,7 @@ public static class NetTests
         using var match = new TestMatch();
         TestPlayer a = match.Join("A");
         WeaponCatalog weapons = a.Client.Weapons;
-        a.Yaw = a.Client.State.Yaw;
+        a.Yaw = a.Client.SpawnYaw;
         Check.That(a.Client.ActiveWeapon.Id == "rifle_allround", "default weapon");
         a.Client.WantedPrimary = weapons.NumberOf("smg_compact");
         match.RunUntil(() => a.Client.ActiveWeapon.Id == "smg_compact", 1, "change directly after the start");
