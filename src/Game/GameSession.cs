@@ -412,7 +412,7 @@ public sealed partial class GameSession : Node3D
         m_Kick = Mathf.Lerp(m_Kick, 0, Approach(16, delta));
         m_ReloadPose = Mathf.Lerp(m_ReloadPose, reloading ? 0.7f : 0, Approach(10, delta));
         m_ViewModel.Visible = m_Client.Alive && !state.Zoomed;
-        m_ViewModel.Position = new Vector3(0.18f, -0.18f - (m_ReloadPose * 0.16f), -0.46f + (m_Kick * 0.07f));
+        m_ViewModel.Position = new Vector3(0.17f, -0.2f - (m_ReloadPose * 0.16f), -0.5f + (m_Kick * 0.07f));
         m_ViewModel.Rotation = new Vector3((m_Kick * 0.07f) - (m_ReloadPose * 0.7f), 0.03f, 0);
     }
 
@@ -429,7 +429,7 @@ public sealed partial class GameSession : Node3D
         m_Assets.ApplySkin(arms, PlayerFigure.SkinFor(m_Client.Content, m_Look, character!.Id));
         foreach (StandardMaterial3D material in ModAssets.OwnMaterials(arms, character.TeamMaterials))
         {
-            material.AlbedoColor = m_Client.Team != 0 ? WorldView.TeamColor(m_Client.Team) : new Color(0.42f, 0.44f, 0.4f);
+            material.AlbedoColor = m_Client.Team != 0 ? WorldView.TeamColor(m_Client.Team).Darkened(0.35f) : new Color(0.42f, 0.44f, 0.4f);
         }
 
         string left = weapon.Slot == 1 ? "left_long" : "left_short";

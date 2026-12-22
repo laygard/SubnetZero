@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Net;
+using System.Threading;
 using SubnetZero.Core;
 using SubnetZero.Net;
 using Vector3 = System.Numerics.Vector3;
@@ -20,6 +22,8 @@ internal sealed class Tour(Main main)
     private double m_Wait = 1;
     private bool m_AimAtOthers;
     private int m_Figure;
+    private Thread? m_Thread;
+    private volatile bool m_Stop;
 
     /// <summary>Returns true when everything has been shown.</summary>
     public bool Update(double delta, Action<string> screenshot)
@@ -45,11 +49,9 @@ internal sealed class Tour(Main main)
         if (m_Extras.Count == 0)
         {
             m_Extras.AddRange(Enumerable.Range(1, Extras).Select(i => new Extra(new IPEndPoint(IPAddress.Loopback, session.Host!.Port), i, main.Cache)));
-        }
-
-        foreach (Extra extra in m_Extras)
-        {
-            extra.Update(delta);
+            // On an own thread, so they also play while the picture is calculated slowly without a graphics card.
+            m_Thread = new Thread(DriveExtras) { IsBackground = true };
+            m_Thread.Start();
         }
 
         if ((m_Wait -= delta) > 0)
@@ -59,6 +61,8 @@ internal sealed class Tour(Main main)
 
         if (!m_Steps.TryDequeue(out var step))
         {
+            m_Stop = true;
+            m_Thread?.Join();
             m_Extras.ForEach(extra => extra.Dispose());
             return true;
         }
@@ -66,6 +70,18 @@ internal sealed class Tour(Main main)
         step.Action();
         m_Wait = step.Seconds;
         return false;
+    }
+
+    private void DriveExtras()
+    {
+        long last = Stopwatch.GetTimestamp();
+        while (!m_Stop)
+        {
+            double delta = Stopwatch.GetElapsedTime(last).TotalSeconds;
+            last = Stopwatch.GetTimestamp();
+            m_Extras.ForEach(extra => extra.Update(delta));
+            Thread.Sleep(8);
+        }
     }
 
     private void Plan(Action<string> screenshot)
@@ -106,7 +122,8 @@ internal sealed class Tour(Main main)
             main.Session.Hud.Visible = false;
             var camera = new Godot.Camera3D { Fov = 60 };
             main.Session.AddChild(camera);
-            camera.LookAtFromPosition(new Godot.Vector3(17, 9, 21), new Godot.Vector3(-1, 0.5f, 0), Godot.Vector3.Up);
+            bool arena = main.Session.Client.Session.MapId == "base:arena";
+            camera.LookAtFromPosition(arena ? new Godot.Vector3(17, 9, 21) : new Godot.Vector3(14, 7, 24), new Godot.Vector3(-1, 0.5f, 0), Godot.Vector3.Up);
             camera.MakeCurrent();
         });
         Step(1, () => screenshot("overview"));
@@ -157,12 +174,15 @@ internal sealed class Tour(Main main)
     {
         private readonly GameClient m_Client;
         private readonly Random m_Random;
+        private readonly int m_Number;
+        private bool m_Introduced;
         private double m_TickTime;
         private float m_Yaw;
         private InputButtons m_Buttons = InputButtons.Forward;
 
         public Extra(IPEndPoint server, int number, ModCache cache)
         {
+            m_Number = number;
             m_Random = new Random(number);
             m_Client = new GameClient(server, $"Statist {number}", "", cache)
             {
@@ -193,6 +213,12 @@ internal sealed class Tour(Main main)
             }
 
             m_TickTime = Math.Min(m_TickTime + delta, 0.2);
+            if (!m_Introduced)
+            {
+                m_Introduced = true;
+                m_Client.SendCosmetics(new Cosmetics((byte)(m_Number % 3 == 0 ? 1 : 0), []));
+            }
+
             while (m_TickTime >= m_Client.TickSeconds)
             {
                 m_TickTime -= m_Client.TickSeconds;

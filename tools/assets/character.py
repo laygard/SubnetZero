@@ -234,6 +234,46 @@ def build(m):
     return parts
 
 
+def build_robot(m):
+    """Second figure with the same skeleton, used by the example mod for characters."""
+    parts = [
+        sweep([(0, 0, 0.87), (0, 0, 0.92), (0, 0, 0.99), (0, 0, 1.03)], [(0.07, 0.1), (0.105, 0.15), (0.105, 0.15), (0.08, 0.11)], m["team"], "hips", power=3.4, sides=24),
+        sweep([(0, 0, 1.01), (0, 0, 1.14)], [(0.07, 0.085), (0.07, 0.085)], m["dark"], ["hips", "spine"], sides=20, smooth=0),
+        sweep([(0, 0, 1.12), (0, 0.006, 1.16), (0, 0.01, 1.28), (0, 0.004, 1.4), (0, 0, 1.45)], [(0.08, 0.1), (0.115, 0.145), (0.135, 0.185), (0.12, 0.18), (0.075, 0.1)], m["team"], "chest", power=3.6, sides=28),
+        sweep([(0, 0.135, 1.24), (0, 0.15, 1.24)], [(0.05, 0.05), (0.044, 0.044)], m["lens"], "chest", up=(0, 0, 1), sides=24, smooth=0),
+        block((0, -0.15, 1.28), (0.2, 0.07, 0.2), m["dark"], "chest", 0.02),
+        sweep([(0, 0, 1.44), (0, 0.004, 1.54)], [(0.036, 0.036), (0.036, 0.036)], m["dark"], ["neck", "head"], smooth=0),
+        sweep([(0, 0.008, 1.52), (0, 0.012, 1.55), (0, 0.012, 1.66), (0, 0.008, 1.75), (0, 0.004, 1.79)], [(0.07, 0.07), (0.105, 0.1), (0.118, 0.108), (0.095, 0.09), (0.04, 0.04)], m["team"], "head", power=3.2, sides=24),
+        block((0, 0.115, 1.655), (0.16, 0.036, 0.062), m["dark"], "head", 0.014),
+    ]
+    for sign in (-1, 1):
+        parts.append(sweep([(0.04 * sign, 0.128, 1.655), (0.04 * sign, 0.14, 1.655)], [(0.02, 0.02), (0.017, 0.017)], m["lens"], "head", up=(0, 0, 1), sides=16, smooth=0))
+        parts.append(sweep([(0.1 * sign, 0.01, 1.65), (0.128 * sign, 0.01, 1.65)], [(0.036, 0.036), (0.03, 0.03)], m["dark"], "head", up=(0, 0, 1), smooth=0))
+    for sign, tail in ((1, "_r"), (-1, "_l")):
+        def along(t):
+            return mirrored(SHOULDER + DOWN_ARM * t, sign)
+
+        def leg(x, y, z):
+            return mirrored((x, y, z), sign)
+
+        hand = [part for part in side_parts({**m, "glove": m["dark"], "gear": m["dark"], "trousers": m["dark"], "boots": m["team"], "sole": m["dark"]}, sign, tail) if "hand" + tail in part.vertex_groups]
+        for part in [item for item in bpy.data.objects if item not in parts and item not in hand and item.name.startswith(("part", "box"))]:
+            bpy.data.objects.remove(part)
+        parts += hand + [
+            sweep([along(-0.05), along(0.0), along(0.05)], [(0.05, 0.05), (0.078, 0.078), (0.055, 0.055)], m["team"], "upper_arm" + tail),
+            sweep([along(0.03), along(0.26)], [(0.034, 0.034), (0.034, 0.034)], m["dark"], "upper_arm" + tail, smooth=0),
+            sweep([along(0.24), along(0.285), along(0.33)], [(0.034, 0.034), (0.05, 0.05), (0.034, 0.034)], m["dark"], "lower_arm" + tail),
+            sweep([along(0.32), along(0.35), along(0.46), along(0.51)], [(0.036, 0.036), (0.056, 0.054), (0.05, 0.048), (0.034, 0.034)], m["team"], "lower_arm" + tail, power=3),
+            sweep([leg(0.095, 0, 0.98), leg(0.095, 0, 0.93), leg(0.095, 0, 0.87)], [(0.04, 0.04), (0.068, 0.068), (0.045, 0.045)], m["dark"], "upper_leg" + tail),
+            sweep([leg(0.096, 0, 0.86), leg(0.097, 0.004, 0.8), leg(0.099, 0.008, 0.62), leg(0.1, 0.01, 0.56)], [(0.045, 0.045), (0.078, 0.07), (0.062, 0.058), (0.038, 0.038)], m["team"], "upper_leg" + tail, power=3),
+            sweep([leg(0.1, 0.012, 0.56), leg(0.1, 0.012, 0.5), leg(0.1, 0.012, 0.44)], [(0.036, 0.036), (0.056, 0.056), (0.036, 0.036)], m["dark"], "lower_leg" + tail),
+            sweep([leg(0.1, 0.006, 0.44), leg(0.1, 0.004, 0.38), leg(0.1, -0.006, 0.2), leg(0.1, -0.012, 0.13)], [(0.038, 0.038), (0.064, 0.058), (0.048, 0.046), (0.034, 0.034)], m["team"], "lower_leg" + tail, power=3),
+            sweep([leg(0.1, -0.012, 0.15), leg(0.1, -0.012, 0.08)], [(0.036, 0.036), (0.036, 0.036)], m["dark"], ["lower_leg" + tail, "foot" + tail], smooth=0),
+            sweep([leg(0.1, -0.09, 0.035), leg(0.1, -0.03, 0.05), leg(0.102, 0.08, 0.04), leg(0.104, 0.18, 0.026)], [(0.03, 0.04), (0.048, 0.05), (0.036, 0.054), (0.022, 0.042)], m["team"], "foot" + tail, up=(0, 0, 1), power=4),
+        ]
+    return parts
+
+
 # ---------- Skeleton and movement ----------
 
 def create_skeleton():
@@ -484,13 +524,22 @@ def surfaces():
     }
 
 
+def robot_surfaces():
+    return {
+        "team": surface("team", (0.62, 0.62, 0.6), 0.38, 0.1, 0.8, (0.45, 0.45, 0.45), bump=0.0002, bump_scale=300),
+        "dark": surface("dark", (0.045, 0.047, 0.05), 0.45, 0.7, 0.7, (0.4, 0.4, 0.4), bump=0.0002, bump_scale=500),
+        "lens": surface("lens", (0.9, 0.42, 0.05), 0.15, 0.0),
+    }
+
+
 def main():
     arguments = sys.argv[1:]
     target = os.path.abspath(arguments[0])
     pictures = os.path.abspath(arguments[2]) if "--preview" in arguments else None
     quick = "--quick" in arguments
     reset()
-    parts = build(surfaces())
+    robot = "--robot" in arguments
+    parts = build_robot(robot_surfaces()) if robot else build(surfaces())
     body = join(parts)
     body.name = "body"
     print("body", triangles(body), "triangles")
@@ -501,7 +550,7 @@ def main():
             links.new(final.outputs[2], diffuse.inputs[0])
             links.new(diffuse.outputs[0], output.inputs[0])
     else:
-        bake(body, "character", 2048)
+        bake(body, "character", 1024 if robot else 2048)
     rig = create_skeleton()
     body.parent = rig
     modifier = body.modifiers.new("skeleton", "ARMATURE")
@@ -541,11 +590,24 @@ def export_arms(target, rig, body, recorded):
         copy.parent = None
         copy.name = name
         keep = set()
+        # The forearm leaves the picture at the bottom. Its natural pose would show the elbow in front of the camera.
+        sign = 1 if tail == "_r" else -1
+        wrist_rest = mirrored(WRIST, sign)
+        wrist = back @ (pose["hand" + tail].translation) - Vector(support)
+        way = Vector((0.32, -0.72, -0.62) if sign > 0 else (-0.5, -0.5, -0.7)).normalized()
+        axis = -mirrored(DOWN_ARM, sign)
+        turn = axis.rotation_difference(way)
+        rest_points = [vertex.co.copy() for vertex in body.data.vertices]
         for vertex, source in zip(copy.data.vertices, list(posed(rig, body, pose))):
             strongest = max(vertex.groups, key=lambda group: group.weight)
-            if names[strongest.group] in ("hand" + tail, "lower_arm" + tail):
+            bone = names[strongest.group]
+            if bone in ("hand" + tail, "lower_arm" + tail):
                 keep.add(vertex.index)
             vertex.co = back @ source - Vector(support)
+            if bone == "lower_arm" + tail:
+                local = rest_points[vertex.index] - wrist_rest
+                length = local.dot(axis)
+                vertex.co = wrist + turn @ (local + axis * max(length, 0) * 0.9)
         bm = bmesh.new()
         bm.from_mesh(copy.data)
         bm.verts.ensure_lookup_table()

@@ -27,8 +27,8 @@ def optic(m, y, z):
     """Compact sight without magnification."""
     return [
         ring((0, y, z + 0.022), 0.0185, 0.0155, 0.05, m["metal"]),
-        peg((0, y - 0.018, z + 0.022), 0.0156, 0.001, m["glass"], axis="Y"),
-        peg((0, y + 0.02, z + 0.022), 0.0156, 0.001, m["glass"], axis="Y"),
+        # Open tube, so that one can look through it.
+        box((0, y + 0.012, z + 0.0085), (0.004, 0.004, 0.005), m["red"], 0.0008),
         box((0, y, z + 0.0035), (0.024, 0.036, 0.009), m["metal"], 0.0015),
         peg((0.019, y + 0.004, z + 0.022), 0.007, 0.009, m["metal"]),
         peg((0, y + 0.004, z + 0.042), 0.006, 0.008, m["metal"], axis="Z"),

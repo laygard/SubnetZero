@@ -89,9 +89,9 @@ public sealed partial class WorldView : Node3D
     {
         var sky = new PhysicalSkyMaterial
         {
-            RayleighCoefficient = 1.6f,
-            MieCoefficient = 0.006f,
-            Turbidity = 6,
+            RayleighCoefficient = 2.2f,
+            MieCoefficient = 0.004f,
+            Turbidity = 4,
             SunDiskScale = 1,
             GroundColor = new Color(0.22f, 0.21f, 0.2f),
             EnergyMultiplier = 1.1f,
@@ -117,6 +117,7 @@ public sealed partial class WorldView : Node3D
             FogLightColor = new Color(0.68f, 0.71f, 0.75f),
             FogDensity = 0.0016f,
             FogSunScatter = 0.12f,
+            FogSkyAffect = 0.15f,
         };
         SetQuality(quality);
         AddChild(new WorldEnvironment { Environment = m_Environment });
@@ -124,7 +125,7 @@ public sealed partial class WorldView : Node3D
         {
             RotationDegrees = new Vector3(-43, -37, 0),
             ShadowEnabled = true,
-            LightEnergy = 1.7f,
+            LightEnergy = 1.5f,
             LightColor = new Color(1f, 0.93f, 0.82f),
             LightAngularDistance = 0.5f,
             ShadowBlur = 1.2f,

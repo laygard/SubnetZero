@@ -153,6 +153,30 @@ def pillar(low, high):
     return parts
 
 
+def container(low, high):
+    """Freight container with ribbed walls and doors at one end."""
+    frame = Frame(low, high)
+    height = high[1] - low[1]
+    skin = "example_map:container"
+    parts = [frame.part((0.05, 0.06, 0.06), (frame.length - 0.05, height - 0.05, frame.width - 0.06), skin, 0.01)]
+    for up in (0, height - 0.12):
+        for across in (0, frame.width - 0.12):
+            parts.append(frame.part((0, up, across), (frame.length, up + 0.12, across + 0.12), skin, 0.012))
+        for along in (0, frame.length - 0.12):
+            parts.append(frame.part((along, up, 0), (along + 0.12, up + 0.12, frame.width), skin, 0.012))
+    for along in (0, frame.length - 0.14):
+        for across in (0, frame.width - 0.14):
+            parts.append(frame.part((along, 0, across), (along + 0.14, height, across + 0.14), skin, 0.015))
+    count = round((frame.length - 0.3) / 0.28)
+    for i in range(count):
+        x = 0.2 + (i + 0.25) * (frame.length - 0.4) / count
+        parts.append(frame.part((x, 0.11, 0.022), (x + 0.14, height - 0.11, frame.width - 0.022), skin, 0.02))
+    for across in (0.45, 0.95, frame.width - 0.95, frame.width - 0.45):
+        parts.append(pipe(frame.point(0.03, 0.1, across), frame.point(0.03, height - 0.1, across), 0.02, "base:trim"))
+        parts.append(frame.part((0.01, 1.05, across - 0.02), (0.05, 1.1, across + 0.22), "base:trim", 0.004))
+    return parts
+
+
 def main():
     source, target = sys.argv[1], os.path.abspath(sys.argv[2])
     with open(source, encoding="utf-8") as file:
@@ -172,6 +196,8 @@ def main():
             parts += crate(low, high)
         elif kind == "cover":
             parts += partition(low, high) if high[1] - low[1] > 1.6 else barrier(low, high)
+        elif kind == "container":
+            parts += container(low, high)
         elif kind == "pillar":
             parts += pillar(low, high)
         else:

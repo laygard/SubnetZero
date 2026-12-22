@@ -1,0 +1,19 @@
+{
+  "id": "example_skin:operator_winter",
+  "nameKey": "skin.example_winter",
+  "target": "base:operator",
+  "materials": {
+    "trousers": {
+      "color": "#c9ccca",
+      "roughness": 0.9
+    },
+    "vest": {
+      "color": "#8b9194",
+      "roughness": 0.9
+    },
+    "boots": {
+      "color": "#5a5a58",
+      "roughness": 0.7
+    }
+  }
+}
