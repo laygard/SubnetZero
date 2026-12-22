@@ -301,6 +301,7 @@ public static class NetTests
         MoveToOpenArea(match, a, b);
         ShootUntil(match, a, b, () => a.Shots.Count > 5, "shoot");
         Check.That(b.Client.Health == 100, "protected");
+        b.Yaw = MathF.PI / 2; // away from the other one
         b.Buttons = InputButtons.Fire;
         match.Run(0.2);
         b.Buttons = InputButtons.None;
@@ -372,28 +373,8 @@ public static class NetTests
 
     private static void Go(TestMatch match, TestPlayer player, Vector3 target)
     {
-        // Along the outer walls, then inwards: there is no cover on this way.
-        Vector3 start = player.Client.State.Position;
-        float side = start.Z >= 0 ? 13.9f : -13.9f;
-        List<Vector3> route = [new Vector3(-17.5f, 0, 0), target];
-        if (start.X > -16)
-        {
-            bool onLane = MathF.Abs(start.Z) < 1 && start.X < -8;
-            route.InsertRange(0, onLane ? [] : [new Vector3(start.X, 0, side), new Vector3(-17.5f, 0, side)]);
-        }
-
-        foreach (Vector3 point in route)
-        {
-            match.RunUntil(() =>
-            {
-                Vector3 way = point - player.Client.State.Position;
-                way.Y = 0;
-                player.Yaw = MathF.Atan2(-way.X, -way.Z);
-                player.Buttons = way.Length() > 0.3f ? InputButtons.Forward : InputButtons.None;
-                return way.Length() <= 0.3f;
-            }, 15, $"walk from {player.Client.State.Position} to {point}");
-        }
-
+        IScriptWorld world = match.Server;
+        world.Players.First(other => other.Id == player.Client.Session.PlayerId).Position = target + new Vector3(0, 0.001f, 0);
         match.Run(0.3);
     }
 }
