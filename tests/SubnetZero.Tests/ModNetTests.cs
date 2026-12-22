@@ -82,9 +82,9 @@ internal static class ModNetTests
             """);
         using var match = new TestMatch(content: content);
         TestPlayer a = match.Join("A");
-        match.RunUntil(() => a.Client.Actions.Count == 1, 1, "the action is known");
-        Check.That(a.Client.Actions[0] == new ModAction("test:use", "action.use", "F"), "action");
-        a.Client.HeldActions = 1;
+        match.RunUntil(() => a.Client.Actions.Any(action => action.Id == "test:use"), 1, "the action is known");
+        Check.That(a.Client.Actions.Contains(new ModAction("test:use", "action.use", "F")), "action");
+        a.Press("test:use");
         MenuMessage? menu = null;
         match.RunUntil(() => (menu ??= Messages(a).OfType<MenuMessage>().FirstOrDefault()) is not null, 1, "menu opens");
         Check.That(menu!.Title == "Choose" && menu.Items.SequenceEqual(["first", "second"]), "menu content");

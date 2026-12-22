@@ -73,7 +73,7 @@ internal static class ExampleModTests
         a.Pitch = 0.2f;
         match.Run(0.2);
         System.Numerics.Vector3 start = a.Client.State.Position;
-        a.Client.HeldActions = 1;
+        a.Press("example_grapple:hook");
         match.Run(0.5);
         a.Client.HeldActions = 0;
         float way = System.Numerics.Vector3.Distance(start, a.Client.State.Position);
