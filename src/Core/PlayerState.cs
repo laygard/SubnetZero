@@ -3,6 +3,12 @@ using System.Numerics;
 
 namespace SubnetZero.Core;
 
+/// <param name="AirJumps">Additional jumps before landing.</param>
+public record struct MovementModifiers(float Speed, float Gravity, float Jump, byte AirJumps)
+{
+    public static MovementModifiers None => new(1, 1, 1, 0);
+}
+
 /// <summary>Everything the movement simulation needs. A value type, so history and replay are plain copies.</summary>
 public struct PlayerState
 {
@@ -31,6 +37,12 @@ public struct PlayerState
     public float RecoilShots;
 
     public bool TriggerHeld;
+
+    /// <summary>Changes made by mods. Part of the state, so clients predict them correctly.</summary>
+    public MovementModifiers Modifiers;
+
+    public byte AirJumpsUsed;
+    public bool JumpHeld;
     public bool Zoomed;
 
     public readonly WeaponSlot Active => ActiveSlot switch

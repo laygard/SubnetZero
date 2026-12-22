@@ -1,0 +1,28 @@
+{
+  "id": "base:shotgun_pump",
+  "nameKey": "weapon.shotgun_pump",
+  "class": "shotgun",
+  "slot": 1,
+  "menuPosition": 2,
+  "damage": 17,
+  "headMultiplier": 1.5,
+  "pellets": 9,
+  "fireRateRpm": 68,
+  "automatic": false,
+  "magazine": 8,
+  "reserve": 32,
+  "reloadSeconds": 3.2,
+  "range": 40,
+  "damageKeptPer25m": 0.45,
+  "penetrationMeters": 0,
+  "speedFactor": 0.94,
+  "loudness": 1,
+  "spreadStanding": 3.2,
+  "spreadRunning": 3.8,
+  "spreadInAir": 5,
+  "recoilRecoveryPerSecond": 5,
+  "recoil": [
+    [0, 0],
+    [0.5, 5]
+  ]
+}

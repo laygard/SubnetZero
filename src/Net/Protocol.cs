@@ -22,6 +22,8 @@ public enum PacketType : byte
     Roster = 22,
     Leave = 23,
     ServerClosing = 24,
+    Reliable = 25,
+    Entities = 26,
 }
 
 public enum RejectReason : byte
@@ -38,7 +40,7 @@ public static class Protocol
     public const ushort Magic = 0x5A53;
 
     /// <summary>Increase whenever a packet layout or the simulation changes.</summary>
-    public const ushort Version = 2;
+    public const ushort Version = 3;
 
     public const int DefaultGamePort = 47771;
     public const int DiscoveryPort = 47770;

@@ -1,0 +1,27 @@
+{
+  "id": "base:knife",
+  "nameKey": "weapon.knife",
+  "class": "melee",
+  "slot": 3,
+  "menuPosition": 1,
+  "damage": 45,
+  "headMultiplier": 1.5,
+  "pellets": 1,
+  "fireRateRpm": 100,
+  "automatic": true,
+  "magazine": 0,
+  "reserve": 0,
+  "reloadSeconds": 0,
+  "range": 1.9,
+  "damageKeptPer25m": 1,
+  "penetrationMeters": 0,
+  "speedFactor": 1.05,
+  "loudness": 0.15,
+  "spreadStanding": 0,
+  "spreadRunning": 0,
+  "spreadInAir": 0,
+  "recoilRecoveryPerSecond": 10,
+  "recoil": [
+    [0, 0]
+  ]
+}

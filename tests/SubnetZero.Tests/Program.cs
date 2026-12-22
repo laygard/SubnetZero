@@ -87,8 +87,8 @@ internal static class Program
 
         Net.FoundServer server = scanner.Servers[0];
         Console.WriteLine($"Found \"{server.Info.Name}\" at {server.EndPoint} after {Stopwatch.GetElapsedTime(started).TotalMilliseconds:F0} ms");
-        using var client = new Net.GameClient(server.EndPoint, "Scan", "");
-        while (client.Status == Net.ClientStatus.Connecting)
+        using var client = new Net.GameClient(server.EndPoint, "Scan", "", new Net.ModCache(System.IO.Path.GetTempPath(), TestMatch.BaseContent));
+        while (client.Status is Net.ClientStatus.Connecting or Net.ClientStatus.Loading)
         {
             client.Poll();
             System.Threading.Thread.Sleep(5);

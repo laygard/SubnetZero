@@ -31,10 +31,10 @@ public readonly record struct RosterEntry(ushort PlayerId, string Name, byte Tea
 
 /// <summary>What a client needs to know once, when it joins.</summary>
 public sealed record SessionInfo(
-    ulong Token, ushort PlayerId, string ServerName, string MapId, string MapHash, string WeaponsHash, string ModeId,
+    ulong Token, ushort PlayerId, string ServerName, string MapId, string ContentHash, string ModeId, byte Teams,
     int KillLimit, int TickRate, int SnapshotEveryTicks, int MaxHealth, MovementSettings Movement)
 {
-    public bool HasTeams => ModeId == GameModes.TeamDeathmatch;
+    public bool HasTeams => Teams == 2;
 }
 
 internal static class MessageFormat
@@ -93,7 +93,8 @@ internal static class MessageFormat
 
     public static void Write(PacketWriter writer, in PlayerState state) => writer
         .Vector(state.Position).Vector(state.Velocity).Float(state.Yaw).Float(state.Pitch)
-        .Byte((byte)((state.OnGround ? 1 : 0) | (state.Crouching ? 2 : 0) | (state.TriggerHeld ? 4 : 0) | (state.Zoomed ? 8 : 0)))
+        .Byte((byte)((state.OnGround ? 1 : 0) | (state.Crouching ? 2 : 0) | (state.TriggerHeld ? 4 : 0) | (state.Zoomed ? 8 : 0) | (state.JumpHeld ? 16 : 0)))
+        .Float(state.Modifiers.Speed).Float(state.Modifiers.Gravity).Float(state.Modifiers.Jump).Byte(state.Modifiers.AirJumps).Byte(state.AirJumpsUsed)
         .Byte(state.ActiveSlot).UShort(state.CooldownTicks).UShort(state.ReloadTicks).Float(state.RecoilShots)
         .Byte(state.Primary.Weapon).Short(state.Primary.Magazine).Short(state.Primary.Reserve)
         .Byte(state.Secondary.Weapon).Short(state.Secondary.Magazine).Short(state.Secondary.Reserve)
@@ -113,6 +114,9 @@ internal static class MessageFormat
         state.Crouching = (flags & 2) != 0;
         state.TriggerHeld = (flags & 4) != 0;
         state.Zoomed = (flags & 8) != 0;
+        state.JumpHeld = (flags & 16) != 0;
+        state.Modifiers = new MovementModifiers(reader.Float(), reader.Float(), reader.Float(), reader.Byte());
+        state.AirJumpsUsed = reader.Byte();
         state.ActiveSlot = reader.Byte();
         state.CooldownTicks = reader.UShort();
         state.ReloadTicks = reader.UShort();
@@ -124,14 +128,14 @@ internal static class MessageFormat
     }
 
     public static void Write(PacketWriter writer, in PlayerInput input) => writer
-        .UShort((ushort)input.Buttons).Float(input.Yaw).Float(input.Pitch).Double(input.ViewTick).Byte(input.Slot);
+        .UShort((ushort)input.Buttons).Float(input.Yaw).Float(input.Pitch).Double(input.ViewTick).Byte(input.Slot).UShort(input.Actions);
 
     public static PlayerInput ReadInput(ref PacketReader reader, uint sequence) =>
-        new(sequence, (InputButtons)reader.UShort(), reader.Float(), reader.Float(), reader.Double(), reader.Byte());
+        new(sequence, (InputButtons)reader.UShort(), reader.Float(), reader.Float(), reader.Double(), reader.Byte(), reader.UShort());
 
     public static void Write(PacketWriter writer, SessionInfo info)
     {
-        writer.ULong(info.Token).UShort(info.PlayerId).Text(info.ServerName).Text(info.MapId).Text(info.MapHash).Text(info.WeaponsHash).Text(info.ModeId)
+        writer.ULong(info.Token).UShort(info.PlayerId).Text(info.ServerName).Text(info.MapId).Text(info.ContentHash).Text(info.ModeId).Byte(info.Teams)
             .UShort((ushort)info.KillLimit).UShort((ushort)info.TickRate).Byte((byte)info.SnapshotEveryTicks).Int(info.MaxHealth);
         MovementSettings movement = info.Movement;
         writer.Float(movement.RunSpeed).Float(movement.WalkSpeed).Float(movement.CrouchSpeed)
@@ -140,7 +144,7 @@ internal static class MessageFormat
     }
 
     public static SessionInfo ReadSession(ref PacketReader reader) => new(
-        reader.ULong(), reader.UShort(), TextRules.Clean(reader.Text(), TextRules.MaxServerNameLength), reader.Text(), reader.Text(), reader.Text(), reader.Text(),
+        reader.ULong(), reader.UShort(), TextRules.Clean(reader.Text(), TextRules.MaxServerNameLength), reader.Text(), reader.Text(), reader.Text(), reader.Byte(),
         reader.UShort(), reader.UShort(), reader.Byte(), reader.Int(),
         new MovementSettings
         {

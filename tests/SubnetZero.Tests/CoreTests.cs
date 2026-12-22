@@ -11,6 +11,8 @@ public static class CoreTests
 
     private static readonly MovementSettings m_Movement = new();
 
+    private static PlayerState Standing => new() { Modifiers = MovementModifiers.None };
+
     private static GameMap Room(string extraBoxes = "") => GameMap.Parse("room", $$"""
         { "boxes": [ { "center": [0, -0.5, 0], "size": [100, 1, 100], "material": "floor" } {{extraBoxes}} ],
           "spawns": [ { "position": [0, 0, 0], "yaw": 0 } ] }
@@ -29,9 +31,9 @@ public static class CoreTests
     [Test]
     public static void RunningReachesExactlyRunSpeed()
     {
-        PlayerState state = Walk(Room(), default, InputButtons.Forward, 64);
+        PlayerState state = Walk(Room(), Standing, InputButtons.Forward, 64);
         Check.Near(state.Velocity.Z, -m_Movement.RunSpeed, 0.01f, "speed forward");
-        PlayerState diagonal = Walk(Room(), default, InputButtons.Forward | InputButtons.Right, 64);
+        PlayerState diagonal = Walk(Room(), Standing, InputButtons.Forward | InputButtons.Right, 64);
         Check.Near(new Vector2(diagonal.Velocity.X, diagonal.Velocity.Z).Length(), m_Movement.RunSpeed, 0.01f, "diagonal speed");
         Check.That(diagonal.Velocity.X > 0, "right must be +X when looking along -Z");
     }
@@ -41,14 +43,14 @@ public static class CoreTests
     {
         GameMap map = Room(""", { "center": [0, 2, -5], "size": [10, 4, 0.1], "material": "wall" }""");
         var fast = new MovementSettings { RunSpeed = 2000, GroundAcceleration = 1e6f };
-        PlayerState state = Walk(map, default, InputButtons.Forward, 64, fast);
+        PlayerState state = Walk(map, Standing, InputButtons.Forward, 64, fast);
         Check.That(state.Position.Z > -4.95f + PlayerState.HalfWidth - 0.01f, $"went through the wall to {state.Position.Z}");
     }
 
     [Test]
     public static void JumpGoesUpAndLands()
     {
-        PlayerState state = Walk(Room(), default, InputButtons.None, 5);
+        PlayerState state = Walk(Room(), Standing, InputButtons.None, 5);
         Check.That(state.OnGround, "should stand");
         float highest = 0;
         for (int i = 0; i < 80; i++)
@@ -66,8 +68,8 @@ public static class CoreTests
     public static void LowPassageNeedsCrouching()
     {
         GameMap map = Room(""", { "center": [0, 2.2, -3], "size": [10, 1.4, 2], "material": "cover" }""");
-        Check.That(Walk(map, default, InputButtons.Forward, 200).Position.Z > -2, "standing player must be blocked");
-        PlayerState below = Walk(map, default, InputButtons.Forward | InputButtons.Crouch, 88);
+        Check.That(Walk(map, Standing, InputButtons.Forward, 200).Position.Z > -2, "standing player must be blocked");
+        PlayerState below = Walk(map, Standing, InputButtons.Forward | InputButtons.Crouch, 88);
         Check.That(below.Position.Z is < -2 and > -4, $"should be below the obstacle, is at {below.Position.Z}");
         Check.That(Walk(map, below, InputButtons.None, 10).Crouching, "must not stand up inside the obstacle");
         Check.That(!Walk(map, below, InputButtons.Forward, 200).Crouching, "should stand up behind it");
@@ -78,10 +80,10 @@ public static class CoreTests
     {
         string stairs = string.Concat(Enumerable.Range(1, 6).Select(i =>
             $$""", { "center": [0, {{(i * 0.125f).ToString(System.Globalization.CultureInfo.InvariantCulture)}}, {{(-2 - (i * 0.4f)).ToString(System.Globalization.CultureInfo.InvariantCulture)}}], "size": [4, {{(i * 0.25f).ToString(System.Globalization.CultureInfo.InvariantCulture)}}, 0.4], "material": "platform" }"""));
-        PlayerState top = Walk(Room(stairs), default, InputButtons.Forward, 50);
+        PlayerState top = Walk(Room(stairs), Standing, InputButtons.Forward, 50);
         Check.That(top.Position.Y > 1.4f || top.Position.Z < -4.6f, $"should be up the stairs, is at {top.Position}");
         GameMap crate = Room(""", { "center": [0, 0.45, -3], "size": [4, 0.9, 1], "material": "crate" }""");
-        Check.That(Walk(crate, default, InputButtons.Forward, 200).Position.Z > -2.2f, "a crate needs a jump");
+        Check.That(Walk(crate, Standing, InputButtons.Forward, 200).Position.Z > -2.2f, "a crate needs a jump");
     }
 
     [Test]
@@ -110,14 +112,14 @@ public static class CoreTests
         float thin = Through("0.2", Rifle).Damage;
         Check.That(thin > 0 && thin < free * 0.7f, $"thin wall: {thin} of {free}");
         Check.That(Through("0.5", Rifle).PlayerId == 0, "thick wall must stop the bullet");
-        Check.That(Through("0.2", m_Weapons[m_Weapons.NumberOf("shotgun_pump")]).PlayerId == 0, "pellets must not pass");
+        Check.That(Through("0.2", m_Weapons[m_Weapons.NumberOf("base:shotgun_pump")]).PlayerId == 0, "pellets must not pass");
         Check.That(HitTest.Trace(Room(), new Vector3(0, 1.2f, 0), -Vector3.UnitZ, Rifle, [new PlayerPose(7, new Vector3(0, 0, -100), false)]).Damage < free * 0.95f, "less damage far away");
     }
 
     [Test]
     public static void MagazineReloadAndFireRateWork()
     {
-        PlayerState state = Armed("rifle_allround");
+        PlayerState state = Armed("base:rifle_allround");
         int shots = Fire(ref state, InputButtons.Fire, 64).Count;
         Check.That(shots is 11 or 10, $"660 rounds per minute are 11 per second, got {shots}");
         shots += Fire(ref state, InputButtons.Fire, 64 * 3).Count;
@@ -125,7 +127,7 @@ public static class CoreTests
         Fire(ref state, InputButtons.None, 64 * 3);
         Check.That(state.Primary is { Magazine: 30, Reserve: 60 }, $"reloaded, got {state.Primary}");
 
-        state = Armed("rifle_allround");
+        state = Armed("base:rifle_allround");
         Fire(ref state, InputButtons.Fire, 30);
         Fire(ref state, InputButtons.Reload, 10);
         Check.That(state.ReloadTicks > 0, "reloading");
@@ -136,7 +138,7 @@ public static class CoreTests
     [Test]
     public static void SemiAutomaticWeaponsNeedAClickPerShot()
     {
-        PlayerState state = Armed("rifle_allround");
+        PlayerState state = Armed("base:rifle_allround");
         Fire(ref state, InputButtons.None, 64, slot: 2);
         Check.That(Fire(ref state, InputButtons.Fire, 64).Count == 1, "holding the button fires once");
         int clicks = 0;
@@ -152,10 +154,10 @@ public static class CoreTests
     [Test]
     public static void RecoilFollowsThePatternAndRecovers()
     {
-        PlayerState state = Armed("rifle_heavy");
+        PlayerState state = Armed("base:rifle_heavy");
         var shots = Fire(ref state, InputButtons.Fire, 60);
         Check.That(shots[0].Pitch < 0.001f && shots[5].Pitch > 0.05f, "climbs");
-        PlayerState again = Armed("rifle_heavy");
+        PlayerState again = Armed("base:rifle_heavy");
         Check.That(Fire(ref again, InputButtons.Fire, 60).Select(shot => shot.Pitch).SequenceEqual(shots.Select(shot => shot.Pitch)), "always the same pattern");
         Fire(ref state, InputButtons.None, 128);
         Check.That(state.RecoilShots == 0, "recovers");
@@ -164,8 +166,8 @@ public static class CoreTests
     [Test]
     public static void SpreadDependsOnMovementAndIsReproducible()
     {
-        Weapon sniper = m_Weapons[m_Weapons.NumberOf("sniper_heavy")];
-        PlayerState state = Armed("sniper_heavy");
+        Weapon sniper = m_Weapons[m_Weapons.NumberOf("base:sniper_heavy")];
+        PlayerState state = Armed("base:sniper_heavy");
         state.OnGround = true;
         float standing = WeaponHandling.SpreadOf(state, sniper, m_Movement);
         state.Zoomed = true;
@@ -183,13 +185,13 @@ public static class CoreTests
         Check.That(first.Count(direction => MathF.Acos(MathF.Min(1, Vector3.Dot(direction, center))) > 0.035f) > 200, "spread over the whole cone");
     }
 
-    private static readonly WeaponCatalog m_Weapons = WeaponCatalog.BuiltIn;
+    private static readonly WeaponCatalog m_Weapons = TestMatch.BaseContent.Weapons;
 
-    private static Weapon Rifle => m_Weapons[m_Weapons.NumberOf("rifle_allround")];
+    private static Weapon Rifle => m_Weapons[m_Weapons.NumberOf("base:rifle_allround")];
 
     private static PlayerState Armed(string primary)
     {
-        PlayerState state = default;
+        PlayerState state = new() { Modifiers = MovementModifiers.None };
         WeaponHandling.Equip(ref state, m_Weapons, m_Weapons.NumberOf(primary), byte.MaxValue);
         return state;
     }
@@ -211,7 +213,7 @@ public static class CoreTests
     [Test]
     public static void AllMapsHaveFreeSpawnsFor32()
     {
-        foreach (GameMap map in GameMap.BuiltInIds.Select(GameMap.LoadBuiltIn))
+        foreach (GameMap map in TestMatch.BaseContent.Maps.Values)
         {
             CheckSpawns(map);
         }

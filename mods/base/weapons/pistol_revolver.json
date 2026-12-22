@@ -1,0 +1,29 @@
+{
+  "id": "base:pistol_revolver",
+  "nameKey": "weapon.pistol_revolver",
+  "class": "pistol",
+  "slot": 2,
+  "menuPosition": 6,
+  "damage": 54,
+  "headMultiplier": 4,
+  "pellets": 1,
+  "fireRateRpm": 150,
+  "automatic": false,
+  "magazine": 6,
+  "reserve": 30,
+  "reloadSeconds": 2.4,
+  "range": 120,
+  "damageKeptPer25m": 0.86,
+  "penetrationMeters": 0.4,
+  "speedFactor": 0.96,
+  "loudness": 1,
+  "spreadStanding": 0.3,
+  "spreadRunning": 3,
+  "spreadInAir": 8,
+  "recoilRecoveryPerSecond": 4,
+  "recoil": [
+    [0, 0],
+    [0.6, 4],
+    [-0.6, 7]
+  ]
+}

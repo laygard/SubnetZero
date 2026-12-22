@@ -4,6 +4,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Threading;
 using SubnetZero.Core;
+using SubnetZero.ModApi;
 
 namespace SubnetZero.Net;
 
@@ -16,13 +17,15 @@ public sealed class ServerHost : IDisposable
 
     private readonly GameServer m_Server;
     private readonly LanDiscoveryResponder? m_Discovery;
+    private readonly ModFileServer m_Files;
     private readonly Thread m_Thread;
     private volatile bool m_Stop;
     private volatile ServerStatus m_Status = new(0, 0, 0, 0, 0);
     private volatile Exception? m_Error;
 
-    private ServerHost(GameServer server, LanDiscoveryResponder? discovery)
+    private ServerHost(GameServer server, LanDiscoveryResponder? discovery, ModFileServer files)
     {
+        m_Files = files;
         m_Server = server;
         m_Discovery = discovery;
         m_Thread = new Thread(Run) { Name = "SubnetZero server", IsBackground = true, Priority = ThreadPriority.AboveNormal };
@@ -39,10 +42,25 @@ public sealed class ServerHost : IDisposable
     /// <summary>Set if the server stopped unexpectedly.</summary>
     public Exception? Error => m_Error;
 
-    public static ServerHost Start(GameSettings settings, int port = Protocol.DefaultGamePort)
+    /// <exception cref="ModException">The map or mode does not exist.</exception>
+    /// <exception cref="SocketException">No free port.</exception>
+    public static ServerHost Start(GameSettings settings, ModContent content, int port = Protocol.DefaultGamePort, Action<string>? log = null)
     {
         var guard = new LanGuard();
-        var server = new GameServer(settings, OpenSocket(port), guard);
+        var tokens = new System.Collections.Concurrent.ConcurrentDictionary<ulong, bool>();
+        (UdpDatagramSocket socket, ModFileServer files) = OpenSockets(content, port, tokens);
+        GameServer server;
+        try
+        {
+            server = new GameServer(settings, content, socket, guard, log, tokens);
+        }
+        catch
+        {
+            files.Dispose();
+            socket.Dispose();
+            throw;
+        }
+
         LanDiscoveryResponder? discovery = null;
         try
         {
@@ -53,7 +71,7 @@ public sealed class ServerHost : IDisposable
             // Reported through IsDiscoverable; hosting still works.
         }
 
-        var host = new ServerHost(server, discovery);
+        var host = new ServerHost(server, discovery, files);
         host.m_Thread.Start();
         return host;
     }
@@ -64,17 +82,22 @@ public sealed class ServerHost : IDisposable
         m_Thread.Join();
     }
 
-    private static UdpDatagramSocket OpenSocket(int port)
+    /// <summary>Game and mod files use the same port number, once as UDP and once as TCP.</summary>
+    private static (UdpDatagramSocket Socket, ModFileServer Files) OpenSockets(
+        ModContent content, int port, System.Collections.Concurrent.ConcurrentDictionary<ulong, bool> tokens)
     {
         for (int attempt = 0; ; attempt++)
         {
+            UdpDatagramSocket? socket = null;
             try
             {
-                return new UdpDatagramSocket(IPAddress.Any, port == 0 ? 0 : port + attempt);
+                socket = new UdpDatagramSocket(IPAddress.Any, port == 0 ? 0 : port + attempt);
+                return (socket, new ModFileServer(content, socket.LocalPort, tokens));
             }
-            catch (SocketException) when (attempt < PortAttempts - 1 && port != 0)
+            catch (SocketException) when (attempt < PortAttempts - 1)
             {
                 // Another server is running on this computer. The search tells clients the actual port.
+                socket?.Dispose();
             }
         }
     }
@@ -92,6 +115,7 @@ public sealed class ServerHost : IDisposable
         finally
         {
             m_Discovery?.Dispose();
+            m_Files.Dispose();
             m_Server.Dispose();
         }
     }

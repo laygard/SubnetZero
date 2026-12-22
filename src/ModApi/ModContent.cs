@@ -1,0 +1,520 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
+using SubnetZero.Core;
+
+namespace SubnetZero.ModApi;
+
+public sealed record ModManifest
+{
+    public required string Id { get; init; }
+    public required string Version { get; init; }
+    public required string ApiVersion { get; init; }
+    public required string NameKey { get; init; }
+    public IReadOnlyList<string> Dependencies { get; init; } = [];
+}
+
+/// <summary>Rules of a mode that the core has to know. Everything else is decided by its script.</summary>
+public sealed record GameModeInfo
+{
+    public required string Id { get; init; }
+    public required string NameKey { get; init; }
+
+    /// <summary>0 for everybody against everybody, 2 for two teams.</summary>
+    public int Teams { get; init; }
+
+    /// <summary>Whether players start again by themselves after the respawn time.</summary>
+    public bool Respawn { get; init; } = true;
+
+    /// <summary>Whether everybody may choose weapons freely.</summary>
+    public bool FreeWeapons { get; init; } = true;
+
+    public required string Script { get; init; }
+
+    [JsonIgnore]
+    public bool HasTeams => Teams == 2;
+}
+
+/// <summary>Surface of map boxes or a replacement for a material inside a model.</summary>
+public sealed record MaterialInfo
+{
+    public string Id { get; init; } = "";
+    public string? Color { get; init; }
+    public string? Albedo { get; init; }
+    public string? Normal { get; init; }
+
+    /// <summary>Red: ambient occlusion, green: roughness, blue: metal, as in glTF.</summary>
+    public string? Orm { get; init; }
+
+    public float Roughness { get; init; } = 0.9f;
+    public float Metallic { get; init; }
+
+    /// <summary>Size of one texture repetition in meters.</summary>
+    public float Meters { get; init; } = 2;
+}
+
+public sealed record CharacterInfo
+{
+    public required string Id { get; init; }
+    public required string NameKey { get; init; }
+    public required string Model { get; init; }
+
+    /// <summary>Materials of the model that get the color of the team.</summary>
+    public IReadOnlyList<string> TeamMaterials { get; init; } = [];
+}
+
+/// <summary>Changes only the look of a weapon or character.</summary>
+public sealed record SkinInfo
+{
+    public required string Id { get; init; }
+    public required string NameKey { get; init; }
+
+    /// <summary>Id of a weapon or character.</summary>
+    public required string Target { get; init; }
+
+    /// <summary>Name of a material in the model, and what replaces it.</summary>
+    public required IReadOnlyDictionary<string, MaterialInfo> Materials { get; init; }
+}
+
+public sealed record ScriptFile(string ModId, string Path, string Source);
+
+/// <summary>Everything the active mods provide, merged. Client and server build the same object from the same files.</summary>
+public sealed class ModContent
+{
+    public const string ApiVersion = "1";
+    public const string BaseId = "base";
+
+    private static readonly JsonSerializerOptions m_JsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        ReadCommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true,
+        MaxDepth = 32,
+    };
+
+    private readonly Dictionary<string, ModSource> m_Sources = [];
+    private readonly Dictionary<string, GameMap> m_Maps = [];
+    private readonly Dictionary<string, Dictionary<string, string>> m_Texts = [];
+
+    private ModContent()
+    {
+    }
+
+    public IReadOnlyList<ModManifest> Mods { get; private set; } = [];
+    public WeaponCatalog Weapons { get; private set; } = null!;
+    public IReadOnlyDictionary<string, GameMap> Maps => m_Maps;
+    public IReadOnlyDictionary<string, GameModeInfo> Modes { get; private set; } = null!;
+    public IReadOnlyDictionary<string, MaterialInfo> Materials { get; private set; } = null!;
+    public IReadOnlyList<CharacterInfo> Characters { get; private set; } = [];
+    public IReadOnlyList<SkinInfo> Skins { get; private set; } = [];
+
+    /// <summary>General scripts of the mods, not those of game modes. Empty on clients.</summary>
+    public IReadOnlyList<ScriptFile> Scripts { get; private set; } = [];
+
+    /// <summary>Things two mods both want to decide. The later mod wins.</summary>
+    public IReadOnlyList<string> Conflicts { get; private set; } = [];
+
+    /// <summary>Identifies all transferable files. If it matches, client and server have the same content.</summary>
+    public string Hash { get; private set; } = "";
+
+    /// <summary>Loads mods in the given order, but always after the mods they depend on.</summary>
+    public static ModContent Load(IEnumerable<ModSource> sources)
+    {
+        var content = new ModContent();
+        try
+        {
+            content.LoadAll(sources.ToList());
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            throw new ModException(exception.Message);
+        }
+
+        return content;
+    }
+
+    /// <summary>All mod folders below the given folders, for example the one of the game and the one of the user.</summary>
+    public static IReadOnlyList<string> FindFolders(IEnumerable<string> roots) => roots
+        .Where(Directory.Exists)
+        .SelectMany(root => Directory.EnumerateDirectories(root))
+        .Where(folder => File.Exists(Path.Combine(folder, "mod.json")))
+        .GroupBy(folder => Path.GetFileName(folder)).Select(group => group.First())
+        .OrderBy(folder => Path.GetFileName(folder) == BaseId ? 0 : 1).ThenBy(Path.GetFileName, StringComparer.Ordinal).ToList();
+
+    /// <summary>Loads the base game and the chosen mods from their folders.</summary>
+    public static ModContent LoadFolders(IEnumerable<string> roots, IEnumerable<string> enabled)
+    {
+        Dictionary<string, string> folders = FindFolders(roots).ToDictionary(folder => Path.GetFileName(folder)!);
+        return Load(enabled.Prepend(BaseId).Distinct().Select(id => folders.TryGetValue(id, out string? folder)
+            ? ModSource.FromFolder(folder) : throw new ModException($"The mod '{id}' is not installed.")));
+    }
+
+    /// <summary>The "mods" folder next to the program or, during development, in the repository.</summary>
+    public static string? FindModsFolder(string start)
+    {
+        for (DirectoryInfo? folder = new(start); folder is not null; folder = folder.Parent)
+        {
+            string candidate = Path.Combine(folder.FullName, "mods");
+            if (File.Exists(Path.Combine(candidate, BaseId, "mod.json")))
+            {
+                return candidate;
+            }
+        }
+
+        return null;
+    }
+
+    public string Text(string language, string key) =>
+        m_Texts.GetValueOrDefault(language)?.GetValueOrDefault(key) ?? m_Texts.GetValueOrDefault("en")?.GetValueOrDefault(key) ?? key;
+
+    public bool HasText(string language, string key) => m_Texts.GetValueOrDefault(language)?.ContainsKey(key) == true;
+
+    /// <summary>Turns a reference such as "base:assets/x.png" into a file on this computer.</summary>
+    public string Locate(string reference)
+    {
+        int colon = reference.IndexOf(':');
+        return m_Sources[reference[..colon]].Locate(reference[(colon + 1)..]);
+    }
+
+    public IReadOnlyList<(string Mod, ModFile File)> TransferableFiles() => Mods
+        .SelectMany(mod => m_Sources[mod.Id].Files.Where(file => ModFileRules.IsTransferable(file.Path)).Select(file => (mod.Id, file))).ToList();
+
+    private void LoadAll(List<ModSource> sources)
+    {
+        var manifests = new Dictionary<string, ModManifest>();
+        foreach (ModSource source in sources)
+        {
+            ModManifest manifest = Read<ModManifest>(source, "mod.json", ReadJson(source, "mod.json"));
+            if (!ModFileRules.IsValidId(manifest.Id))
+            {
+                throw new ModException($"{source.Id}: '{manifest.Id}' is not a valid mod id. Use a-z, 0-9, '-' and '_'.");
+            }
+
+            if (manifest.ApiVersion != ApiVersion)
+            {
+                throw new ModException($"{manifest.Id}: made for mod interface {manifest.ApiVersion}, this game offers {ApiVersion}");
+            }
+
+            if (!manifests.TryAdd(manifest.Id, manifest))
+            {
+                throw new ModException($"The mod '{manifest.Id}' is there twice.");
+            }
+
+            m_Sources[manifest.Id] = source;
+        }
+
+        Mods = SortByDependencies(manifests);
+        Merge();
+        Hash = CreateHash();
+    }
+
+    private static List<ModManifest> SortByDependencies(Dictionary<string, ModManifest> manifests)
+    {
+        var sorted = new List<ModManifest>();
+        var visiting = new HashSet<string>();
+        void Visit(ModManifest mod)
+        {
+            if (sorted.Contains(mod))
+            {
+                return;
+            }
+
+            if (!visiting.Add(mod.Id))
+            {
+                throw new ModException($"The mods {string.Join(", ", visiting)} depend on each other in a circle.");
+            }
+
+            foreach (string dependency in mod.Dependencies)
+            {
+                Visit(manifests.GetValueOrDefault(dependency) ?? throw new ModException($"{mod.Id}: needs the mod '{dependency}', which is not active"));
+            }
+
+            visiting.Remove(mod.Id);
+            sorted.Add(mod);
+        }
+
+        foreach (ModManifest mod in manifests.Values)
+        {
+            Visit(mod);
+        }
+
+        return sorted;
+    }
+
+    private void Merge()
+    {
+        var conflicts = new List<string>();
+        List<JsonObject> weapons = MergeKind("weapons", conflicts);
+        Weapons = Guard("weapons", () => WeaponCatalog.Parse(new JsonArray([.. weapons]).ToJsonString()));
+        foreach (JsonObject map in MergeKind("maps", conflicts))
+        {
+            string id = (string)map["id"]!;
+            m_Maps[id] = Guard(id, () => GameMap.Parse(id, map.ToJsonString()));
+        }
+
+        Modes = MergeTyped<GameModeInfo>("gamemodes", conflicts).ToDictionary(mode => mode.Id);
+        Materials = MergeTyped<MaterialInfo>("materials", conflicts).ToDictionary(material => material.Id);
+        Characters = MergeTyped<CharacterInfo>("characters", conflicts);
+        Skins = MergeTyped<SkinInfo>("skins", conflicts);
+        Conflicts = conflicts;
+        CheckReferences();
+
+        var scripts = new List<ScriptFile>();
+        foreach (ModManifest mod in Mods)
+        {
+            ModSource source = m_Sources[mod.Id];
+            foreach (ModFile file in source.Files)
+            {
+                if (file.Path.StartsWith("scripts/", StringComparison.Ordinal) && file.Path.EndsWith(".lua", StringComparison.Ordinal))
+                {
+                    scripts.Add(new ScriptFile(mod.Id, file.Path, source.ReadText(file.Path)));
+                }
+                else if (file.Path.StartsWith("loca/", StringComparison.Ordinal))
+                {
+                    LoadTexts(source, file.Path);
+                }
+            }
+        }
+
+        Scripts = scripts;
+        if (m_Maps.Count == 0 || Modes.Count == 0)
+        {
+            throw new ModException("The active mods contain no map or no game mode.");
+        }
+    }
+
+    /// <summary>
+    /// Reads all files of one kind. A file with "id" adds or replaces an entry,
+    /// a file with "change" modifies single values of an existing one.
+    /// </summary>
+    private List<JsonObject> MergeKind(string folder, List<string> conflicts)
+    {
+        var entries = new List<JsonObject>();
+        var changedBy = new Dictionary<string, string>();
+        foreach (ModManifest mod in Mods)
+        {
+            ModSource source = m_Sources[mod.Id];
+            foreach (ModFile file in source.Files.Where(file =>
+                file.Path.StartsWith($"{folder}/", StringComparison.Ordinal) && file.Path.EndsWith(".json", StringComparison.Ordinal)))
+            {
+                JsonObject json = ReadJson(source, file.Path);
+                ResolveReferences(json, mod.Id);
+                bool isChange = json.ContainsKey("change");
+                string id = (isChange ? json["change"] : json["id"]) is JsonValue value && value.TryGetValue(out string? text) ? text
+                    : throw new ModException($"{mod.Id}/{file.Path}: needs an \"id\", or \"change\" with the id of something that exists");
+                int index = entries.FindIndex(entry => (string)entry["id"]! == id);
+                if (index < 0 && (isChange || !id.StartsWith($"{mod.Id}:", StringComparison.Ordinal)))
+                {
+                    throw new ModException(isChange
+                        ? $"{mod.Id}/{file.Path}: '{id}' does not exist and cannot be changed"
+                        : $"{mod.Id}/{file.Path}: new ids must start with '{mod.Id}:'");
+                }
+
+                if (index < 0)
+                {
+                    entries.Add(json);
+                    continue;
+                }
+
+                string owner = id.Split(':')[0];
+                if (changedBy.TryGetValue(id, out string? other) && other != mod.Id)
+                {
+                    conflicts.Add($"{id}: {other}, {mod.Id}");
+                }
+
+                if (owner != mod.Id)
+                {
+                    changedBy[id] = mod.Id;
+                }
+
+                if (!isChange)
+                {
+                    entries[index] = json;
+                    continue;
+                }
+
+                json.Remove("change");
+                foreach ((string key, JsonNode? node) in json.ToList())
+                {
+                    json.Remove(key);
+                    entries[index][key] = node;
+                }
+            }
+        }
+
+        return entries;
+    }
+
+    private List<T> MergeTyped<T>(string folder, List<string> conflicts) => MergeKind(folder, conflicts)
+        .Select(json => Guard((string)json["id"]!, () => json.Deserialize<T>(m_JsonOptions)!)).ToList();
+
+    /// <summary>"assets/x.png" means a file of the same mod. Afterwards every reference names its mod.</summary>
+    private static void ResolveReferences(JsonNode? node, string modId)
+    {
+        switch (node)
+        {
+            case JsonObject json:
+                foreach ((string key, JsonNode? child) in json.ToList())
+                {
+                    if (child is JsonValue value && value.TryGetValue(out string? text) && IsLocalReference(text))
+                    {
+                        json[key] = $"{modId}:{text}";
+                    }
+                    else
+                    {
+                        ResolveReferences(child, modId);
+                    }
+                }
+
+                break;
+            case JsonArray array:
+                for (int i = 0; i < array.Count; i++)
+                {
+                    if (array[i] is JsonValue value && value.TryGetValue(out string? text) && IsLocalReference(text))
+                    {
+                        array[i] = $"{modId}:{text}";
+                    }
+                    else
+                    {
+                        ResolveReferences(array[i], modId);
+                    }
+                }
+
+                break;
+        }
+    }
+
+    private static bool IsLocalReference(string text) =>
+        text.StartsWith("assets/", StringComparison.Ordinal) || text.StartsWith("gamemodes/", StringComparison.Ordinal);
+
+    private void CheckReferences()
+    {
+        void Check(string owner, string? reference)
+        {
+            if (reference is null)
+            {
+                return;
+            }
+
+            int colon = reference.IndexOf(':');
+            if (colon < 0 || !m_Sources.TryGetValue(reference[..colon], out ModSource? source) || !source.Contains(reference[(colon + 1)..]))
+            {
+                throw new ModException($"{owner}: the file '{reference}' is missing");
+            }
+        }
+
+        foreach (Weapon weapon in Weapons.All)
+        {
+            Check(weapon.Id, weapon.Model);
+            foreach (string sound in weapon.Sounds.Values)
+            {
+                Check(weapon.Id, sound);
+            }
+        }
+
+        foreach (MaterialInfo material in Materials.Values.Concat(Skins.SelectMany(skin => skin.Materials.Values)))
+        {
+            Check(material.Id, material.Albedo);
+            Check(material.Id, material.Normal);
+            Check(material.Id, material.Orm);
+        }
+
+        foreach (CharacterInfo character in Characters)
+        {
+            Check(character.Id, character.Model);
+        }
+
+        foreach (GameMap map in Maps.Values)
+        {
+            Check(map.Id, map.Model);
+            string? missing = map.Boxes.Select(box => box.Material).FirstOrDefault(name => !Materials.ContainsKey(name));
+            if (missing is not null)
+            {
+                throw new ModException($"{map.Id}: the material '{missing}' does not exist");
+            }
+        }
+
+        foreach (SkinInfo skin in Skins)
+        {
+            if (Weapons.All.All(weapon => weapon.Id != skin.Target) && Characters.All(character => character.Id != skin.Target))
+            {
+                throw new ModException($"{skin.Id}: the target '{skin.Target}' does not exist");
+            }
+        }
+    }
+
+    /// <summary>Source of a mode script. Only available where the mod is really installed.</summary>
+    public ScriptFile ReadModeScript(GameModeInfo mode)
+    {
+        int colon = mode.Script.IndexOf(':');
+        string modId = mode.Script[..Math.Max(colon, 0)];
+        string path = mode.Script[(colon + 1)..];
+        return m_Sources.TryGetValue(modId, out ModSource? source)
+            ? new ScriptFile(modId, path, source.ReadText(path)) : throw new ModException($"{mode.Id}: the script '{mode.Script}' is missing");
+    }
+
+    private void LoadTexts(ModSource source, string path)
+    {
+        string language = Path.GetFileNameWithoutExtension(path);
+        if (!m_Texts.TryGetValue(language, out Dictionary<string, string>? texts))
+        {
+            m_Texts[language] = texts = [];
+        }
+
+        foreach ((string key, string text) in Read<Dictionary<string, string>>(source, path, ReadJson(source, path)))
+        {
+            texts[key] = text;
+        }
+    }
+
+    private static JsonObject ReadJson(ModSource source, string path)
+    {
+        try
+        {
+            var options = new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true, MaxDepth = 32 };
+            return JsonNode.Parse(source.ReadText(path), documentOptions: options) as JsonObject
+                ?? throw new ModException($"{source.Id}/{path}: must contain an object in curly brackets");
+        }
+        catch (Exception exception) when (exception is JsonException or ArgumentException)
+        {
+            throw new ModException($"{source.Id}/{path}: {exception.Message}");
+        }
+    }
+
+    private static T Read<T>(ModSource source, string path, JsonObject json) => Guard($"{source.Id}/{path}", () => json.Deserialize<T>(m_JsonOptions)!);
+
+    private static T Guard<T>(string owner, Func<T> action)
+    {
+        try
+        {
+            return action();
+        }
+        catch (Exception exception) when (exception is JsonException or InvalidDataException or InvalidOperationException
+            or KeyNotFoundException or FormatException or ArgumentException or NotSupportedException)
+        {
+            throw new ModException($"{owner}: {exception.Message}");
+        }
+    }
+
+    private string CreateHash()
+    {
+        var text = new StringBuilder();
+        foreach (ModManifest mod in Mods)
+        {
+            text.Append($"{mod.Id} {mod.Version}\n");
+            foreach (ModFile file in m_Sources[mod.Id].Files.Where(file => ModFileRules.IsTransferable(file.Path)).OrderBy(file => file.Path, StringComparer.Ordinal))
+            {
+                text.Append($"{file.Path} {file.Sha256}\n");
+            }
+        }
+
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())));
+    }
+}

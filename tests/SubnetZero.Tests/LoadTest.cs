@@ -14,9 +14,10 @@ internal static class LoadTest
 {
     public static bool Run(int players, int seconds)
     {
-        using ServerHost host = ServerHost.Start(new GameSettings { MaxPlayers = players, KillLimit = 100, ResultSeconds = 5 }, 0);
+        using ServerHost host = ServerHost.Start(new GameSettings { MaxPlayers = players, KillLimit = 100, ResultSeconds = 5 }, TestMatch.BaseContent, 0);
+        var cache = new ModCache(System.IO.Path.GetTempPath(), TestMatch.BaseContent);
         List<TestPlayer> clients = Enumerable.Range(1, players)
-            .Select(i => new TestPlayer(new GameClient(new IPEndPoint(IPAddress.Loopback, host.Port), $"Bot {i}", ""))).ToList();
+            .Select(i => new TestPlayer(new GameClient(new IPEndPoint(IPAddress.Loopback, host.Port), $"Bot {i}", "", cache))).ToList();
         var random = new Random(1);
         long started = Stopwatch.GetTimestamp();
         double worst = 0;

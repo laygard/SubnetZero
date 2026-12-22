@@ -20,6 +20,13 @@ public sealed class PacketWriter
         return UShort(Protocol.Magic).Byte((byte)type);
     }
 
+    /// <summary>Starts a message without packet header.</summary>
+    public PacketWriter Clear()
+    {
+        m_Length = 0;
+        return this;
+    }
+
     public PacketWriter Byte(byte value)
     {
         Reserve(1)[0] = value;

@@ -1,6 +1,2 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <ItemGroup>
-    <EmbeddedResource Include="Data/maps/*.json" LogicalName="maps/%(Filename)%(Extension)" />
-    <EmbeddedResource Include="Data/weapons.json" LogicalName="weapons.json" />
-  </ItemGroup>
 </Project>

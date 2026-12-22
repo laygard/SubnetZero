@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Threading;
 using SubnetZero.Core;
+using SubnetZero.ModApi;
 using SubnetZero.Net;
 
 namespace SubnetZero.Tests;
@@ -94,13 +95,21 @@ internal sealed class TestMatch : IDisposable
     public readonly List<TestPlayer> Players = [];
 
     /// <summary>The simple hall without spawn protection, so tests can aim and count exactly.</summary>
-    public static GameSettings Defaults => new() { MapId = "testhall", RespawnSeconds = 0.5f, SpawnProtectionSeconds = 0 };
+    public static GameSettings Defaults => new() { MapId = "base:testhall", RespawnSeconds = 0.5f, SpawnProtectionSeconds = 0 };
+
+    public static string ModsFolder { get; } = ModContent.FindModsFolder(AppContext.BaseDirectory)!;
+
+    public static ModContent BaseContent { get; } = ModContent.LoadFolders([ModsFolder], []);
+
+    public readonly List<string> Log = [];
+    public readonly ModCache Cache;
 
     private long m_NextTick = Stopwatch.GetTimestamp();
 
-    public TestMatch(GameSettings? settings = null)
+    public TestMatch(GameSettings? settings = null, ModContent? content = null)
     {
-        Server = new GameServer(settings ?? Defaults, new UdpDatagramSocket(IPAddress.Loopback, 0));
+        Server = new GameServer(settings ?? Defaults, content ?? BaseContent, new UdpDatagramSocket(IPAddress.Loopback, 0), log: Log.Add);
+        Cache = new ModCache(System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"subnetzero-{Guid.NewGuid():N}"), content ?? BaseContent);
     }
 
     public IPEndPoint EndPoint => new(IPAddress.Loopback, Server.Port);
@@ -113,9 +122,9 @@ internal sealed class TestMatch : IDisposable
             socket = new BadNetworkSocket(socket, delayMs, jitterMs, loss, seed: 1234);
         }
 
-        var player = new TestPlayer(new GameClient(EndPoint, name, password, socket));
+        var player = new TestPlayer(new GameClient(EndPoint, name, password, Cache, socket));
         Players.Add(player);
-        RunUntil(() => player.Client.Status != ClientStatus.Connecting, 6, $"{name} gets an answer");
+        RunUntil(() => player.Client.Status is ClientStatus.Connected or ClientStatus.Disconnected, 6, $"{name} gets an answer");
         if (player.Client.Status == ClientStatus.Connected)
         {
             RunUntil(() => player.Client.Alive, 2, $"{name} is alive");

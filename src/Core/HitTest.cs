@@ -58,6 +58,15 @@ public static class HitTest
         }
     }
 
+    /// <summary>First wall or player in one direction, without any weapon.</summary>
+    public static (float Distance, ushort PlayerId) Raycast(
+        GameMap map, Vector3 origin, Vector3 direction, float range, IReadOnlyList<PlayerPose> targets)
+    {
+        (float wall, _) = NextWall(map, origin, direction, 0, range);
+        return FindPlayer(origin, direction, 0, wall, targets) is (PlayerPose player, _, float distance)
+            ? (distance, player.PlayerId) : (MathF.Min(wall, range), (ushort)0);
+    }
+
     private static float Multiplier(HitZone zone, Weapon weapon) => zone switch
     {
         HitZone.Head => weapon.HeadMultiplier,
