@@ -214,8 +214,52 @@ public sealed partial class AutoTest : Node
         await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         string path = $"{m_ScreenshotFolder}/{(m_Hosting ? "host" : "join")}-{name}.png";
-        Error error = GetViewport().GetTexture().GetImage().SavePng(path);
-        GD.Print($"screenshot {path}: {error}");
+        Image image = GetViewport().GetTexture().GetImage();
+        Error error = image.SavePng(path);
+        GD.Print($"screenshot {path}: {error}, {CountColors(image)} colors");
+        CheckLayout(name);
+    }
+
+    /// <summary>A crashed renderer or missing world shows up as an almost empty picture.</summary>
+    private static int CountColors(Image image)
+    {
+        var colors = new HashSet<uint>();
+        for (int y = 0; y < image.GetHeight(); y += 7)
+        {
+            for (int x = 0; x < image.GetWidth(); x += 7)
+            {
+                colors.Add(image.GetPixel(x, y).ToRgba32());
+            }
+        }
+
+        return colors.Count;
+    }
+
+    /// <summary>Reports texts outside of the screen and overlapping texts.</summary>
+    private void CheckLayout(string name)
+    {
+        Rect2 screen = GetViewport().GetVisibleRect();
+        List<Label> labels = m_Main.FindChildren("*", nameof(Label), true, false).OfType<Label>()
+            .Where(label => label.IsVisibleInTree() && label.Text.Length > 0).ToList();
+        foreach (Label label in labels)
+        {
+            Rect2 rect = label.GetGlobalRect();
+            GD.Print($"layout {name}: {rect} \"{label.Text.Split('\n')[0]}\"");
+            if (!screen.Encloses(rect))
+            {
+                GD.PushError($"layout {name}: \"{label.Text}\" is outside of {screen}");
+            }
+
+            foreach (Label other in labels.Where(other => other.GetIndex() > label.GetIndex() && other.GetGlobalRect().Intersects(rect)))
+            {
+                GD.PushError($"layout {name}: \"{label.Text}\" overlaps \"{other.Text}\"");
+            }
+        }
+
+        if (m_Main.Session is GameSession session && session.Hud.Size != screen.Size)
+        {
+            GD.PushError($"layout {name}: the crosshair is not centered, HUD size is {session.Hud.Size}");
+        }
     }
 
     private void Finish(bool passed, string message)

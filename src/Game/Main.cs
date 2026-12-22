@@ -36,7 +36,7 @@ public sealed partial class Main : Node
         var layer = new CanvasLayer { Layer = 10 };
         AddChild(layer);
         layer.AddChild(m_Background);
-        m_Background.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        m_Background.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         m_Background.MouseFilter = Control.MouseFilterEnum.Ignore;
         layer.AddChild(m_Menu);
 

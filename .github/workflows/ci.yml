@@ -94,6 +94,7 @@ jobs:
           ! grep -E "SCRIPT ERROR|Unhandled|Exception" host.log join.log
       - name: Screenshots with software rendering
         continue-on-error: true
+        timeout-minutes: 8
         run: |
           set -uo pipefail
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri > /dev/null
@@ -104,7 +105,7 @@ jobs:
               -- --autotest $role --screenshots "$PWD/screenshots" > shots-$role.log 2>&1 &
           done
           wait
-          grep -hE "AUTOTEST|screenshot|ERROR" shots-*.log
+          grep -hE "AUTOTEST|screenshot|layout|ERROR" shots-*.log
       - uses: actions/upload-artifact@v7
         with:
           name: screenshots

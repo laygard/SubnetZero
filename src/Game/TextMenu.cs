@@ -49,7 +49,7 @@ public sealed partial class TextMenu : Control
 
     public override void _Ready()
     {
-        SetAnchorsPreset(LayoutPreset.FullRect);
+        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
         var background = new StyleBoxFlat { BgColor = new Color(0f, 0f, 0f, 0.6f) };
         background.SetContentMarginAll(28);

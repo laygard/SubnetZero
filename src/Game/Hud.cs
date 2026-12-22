@@ -24,7 +24,7 @@ public sealed partial class Hud : Control
 
     public override void _Ready()
     {
-        SetAnchorsPreset(LayoutPreset.FullRect);
+        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
         Place(m_Health, LayoutPreset.BottomLeft, new Vector2(60, -100));
         Place(m_Status, LayoutPreset.TopLeft, new Vector2(60, 24));
