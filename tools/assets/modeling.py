@@ -32,11 +32,18 @@ def _finish(bm, name, material, bevel, segments):
     if bevel > 0:
         edges = [edge for edge in bm.edges if len(edge.link_faces) == 2 and edge.calc_face_angle(0) > math.radians(28)]
         bmesh.ops.bevel(bm, geom=edges, offset=bevel, segments=segments, profile=0.5, affect="EDGES", clamp_overlap=True)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    outwards(bm)
     mesh = bpy.data.meshes.new(name)
     bm.to_mesh(mesh)
     bm.free()
     return _object(name, mesh, material)
+
+
+def outwards(bm):
+    """All faces of a closed shape look outwards. Blender alone gets some hollow parts such as barrels wrong."""
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if bm.calc_volume(signed=True) < 0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
 
 
 def _round_corners(points, radius, segments):

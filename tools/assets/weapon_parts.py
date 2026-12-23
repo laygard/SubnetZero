@@ -10,7 +10,7 @@ import bpy
 import bmesh
 from mathutils import Matrix, Vector
 
-from modeling import _finish, marking, plate
+from modeling import _finish, marking, outwards, plate
 from modeling import box as _box, lathe as _lathe, peg as _peg, ring as _ring
 
 
@@ -729,7 +729,7 @@ def ring_sight(m, y, z, length=0.046):
     for face in [f for f in bm.faces if len(f.verts) > 20]:
         bm.faces.remove(face)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.00001)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    outwards(bm)
     bm.to_mesh(parts[0].data)
     bm.free()
     parts += [

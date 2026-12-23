@@ -138,7 +138,7 @@ def pistol_auto(m):
     axis, slope = 0.0475, math.tan(math.radians(14))
     parts = automatic(m, "pistol_auto", -0.061, 0.124, 0.0322, 0.0622, 0.029, steel="metal", frame="park", texture="stipple", shoulder=0.0035, rear=(-0.053, -0.023), front=None, angle=0, count=7, port=(0.008, 0.048), dust=0.131, slots=None, barrel_to=0.13, hand=dict(width=0.0315, depth=0.0475), foot="park", foot_drop=0.072, blade="park", chamber="steel")
     tip = lathe([(0.1245, 0.0098), (0.1255, 0.0125), (0.1835, 0.0125), (0.1855, 0.0108)], axis, m["park"], sides=28)
-    cut(tip, bore(0.13, 0.2, 0.0068, axis), *[around(slot(0.1425 + i * 0.0125, axis, 0.0072, 0.0058, x=0.0125, depth=0.012), a, axis) for i in range(4) for a in (-90, -45, 0, 180)])
+    cut(tip, bore(0.1295, 0.2, 0.0073, axis), *[around(slot(0.1425 + i * 0.0125, axis, 0.0072, 0.0058, x=0.0125, depth=0.012), a, axis) for i in range(4) for a in (-90, -45, 0, 180)])
     parts += [tip, lathe([(0.12, 0.0066), (0.131, 0.0066), (0.131, 0.0047), (0.125, 0.0047)], axis, m["dark"], sides=16)]
     # Ribs of the long magazine
     for side in (-1, 1):

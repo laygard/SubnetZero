@@ -296,7 +296,7 @@ def _ground(material, back, edge, half, height):
     bm.faces.new((rim[-1], inner0[-1], inner1[-1]))
     bm.faces.new((rim[0], inner1[0], inner0[0]))
     bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    outwards(bm)
     mesh = bpy.data.meshes.new("blade")
     bm.to_mesh(mesh)
     bm.free()
