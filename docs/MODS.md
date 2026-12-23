@@ -224,6 +224,8 @@ Die Größe der Trefferzonen legt das Spiel fest, nicht das Modell: 1,80 m stehe
 
 **Skelett:** `root`, `hips`, `spine`, `chest`, `neck`, `head`, `weapon` sowie für beide Seiten mit `_l` und `_r`: `shoulder`, `upper_arm`, `lower_arm`, `hand`, `upper_leg`, `lower_leg`, `foot`. An `weapon` hängt die Waffe, der Knochen gehört zu `chest`.
 
+Mehr ist nicht nötig. Die Figuren des Grundspiels haben zusätzlich `spine_2` (zwischen `spine` und `chest`), `toe`, `upper_arm_twist`, `lower_arm_twist` und je Finger drei Knochen `hand_index_1` bis `hand_index_3` (ebenso `thumb`, `middle`, `ring`, `pinky`), alle mit `_l` und `_r`. Eigene Zusatzknochen gehen auch: Beginnt der Name mit `chest`, `shoulder`, `upper_arm`, `lower_arm`, `hand` oder `weapon`, folgen sie der Haltung der Waffe, sonst der Bewegung.
+
 **Animationen**
 
 | Name | Inhalt |
@@ -233,11 +235,13 @@ Die Größe der Trefferzonen legt das Spiel fest, nicht das Modell: 1,80 m stehe
 | `jump`, `death` | In der Luft, Fallen |
 | `hold_long`, `hold_short` | Haltung der Arme mit langer und kurzer Waffe |
 | `hold_compact`, `hold_dual` | Mit Waffen, deren `support_hand` näher als 18 cm am Griff liegt, und mit einer Waffe in jeder Hand. Fehlen sie, gilt `hold_long` oder `hold_short` |
+| `death_2`, `death_3` | Weitere Arten zu fallen, das Spiel wählt zufällig. Nicht nötig |
+| `throw` | Wurf einer Granate mit den Armen, nach 0,42 s verlässt sie die Hand. Nicht nötig |
 
 Brust und Arme folgen `hold_…`, alles andere der Bewegung. Fehlende Animationen werden übersprungen.
 
 - `teamMaterials`: Namen der Materialien, die die Teamfarbe bekommen. Bitte gut sichtbare Flächen wählen.
-- `arms`: Modell für die eigene Sicht mit den Objekten `right`, `left_long` und `left_short`.
+- `arms`: Modell für die eigene Sicht mit den Objekten `right`, `left_long` und `left_short`, auf Wunsch auch `left_dual` (zweite Waffe) und `left_compact` (vorderer Griff kurzer Waffen).
 - `side`: `"attackers"` (Terroristen) oder `"defenders"` (Anti-Terror-Einheit). Weglassen, wenn die Figur zu beiden passt.
 
 **Wer welche Figur trägt,** entscheidet der Server:
@@ -248,7 +252,7 @@ Brust und Arme folgen `hold_…`, alles andere der Bewegung. Fehlende Animatione
 | mit zwei Teams | die gewählte, wenn sie zur Seite passt oder keine `side` hat, sonst die erste Figur der Seite. Rot greift an, solange das Skript nichts anderes sagt: `match.attackers(1)` |
 | mit `"character": "base:raider"` in der Datei des Modus | alle dieselbe, damit sie nichts verrät. So machen es TTT und Prop Hunt |
 
-Am schnellsten geht es mit `tools/assets/character.py`: Das Skript erzeugt Skelett und Animationen, du tauschst nur die Form aus. Die beiden Figuren des Grundspiels stehen in `figures.py`, der Roboter der Beispiele in `character.py`.
+Am schnellsten geht es mit `tools/assets/character.py`: Das Skript erzeugt Skelett und Animationen, du tauschst nur die Form aus. Die beiden Figuren des Grundspiels stehen in `figures.py` und tragen Kleidung (`outfit.py`) über einem menschlichen Körper (`human.py`), die Bewegungen stehen in `motion.py`, der Roboter der Beispiele in `character.py`.
 
 ## Skins
 

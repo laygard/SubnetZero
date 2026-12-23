@@ -304,9 +304,6 @@ def retarget(body, clip, t, loop, arms=False, settle=1.0):
 CLIPS = {
     "idle": (3.0, "rifle-idle", True, 7, 0.4),
     "walk": (1.0, "rifle-walk", True, 8, 0.45),
-    "walk_back": (1.0, "walk-backwards", True, 6, 0.45),
-    "walk_left": (1.0, "strafe-left", True, 7, 0.4),
-    "walk_right": (1.0, "strafe-right", True, 7, 0.4),
     "run": (0.7, "rifle-run", True, 15, 0.45),
     "crouch": (3.0, "crouch-idle", True, 14, 0.3),
     "crouch_walk": (1.2, "crouch-walk", True, 15, 0.4),
@@ -314,7 +311,6 @@ CLIPS = {
     "death": (1.5, "death-b", False, 0, 1),
     "death_2": (1.7, "death-c", False, 0, 1),
     "death_3": (1.6, "death-d", False, 0, 1),
-    "hit": (0.36, "hit-chest", False, 7, 1),
     "throw": (1.1, "grenade-throw", False, 7, 1),
     "hold_long": (3.0, "rifle-idle", True, 7, 0.4),
     "hold_short": (3.0, "rifle-idle", True, 7, 0.4),
@@ -369,7 +365,7 @@ def pose(body, name, t, hold_as=None):
     # The head stays behind the sights: straight ahead, a little down and to the weapon.
     own = turns["head"]
     ahead = turn(Y, 7 if kind in ("hold_long", "hold_compact") else 2) @ turn(X, -7)
-    turns["head"] = mix(ahead, own, 0.12 if name != "hit" else 0.7)
+    turns["head"] = mix(ahead, own, 0.12)
     turns["neck"] = mix(turns["chest"], turns["head"], 0.55)
     return body.solve(body.finish(turns), hips)
 
