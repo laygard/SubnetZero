@@ -70,7 +70,7 @@ public sealed partial class Hud : Control
         Place(m_Host, LayoutPreset.TopLeft, new Vector2(60, 56));
         Place(m_Match, LayoutPreset.CenterTop, new Vector2(-450, 20), new Vector2(900, 36), HorizontalAlignment.Center);
         Place(m_Controls, LayoutPreset.CenterBottom, new Vector2(-500, -36), new Vector2(1000, 26), HorizontalAlignment.Center);
-        Place(m_Center, LayoutPreset.Center, new Vector2(-600, 110), new Vector2(1200, 40), HorizontalAlignment.Center);
+        Place(m_Center, LayoutPreset.Center, new Vector2(-450, 110), new Vector2(900, 40), HorizontalAlignment.Center);
         Place(m_Banner, LayoutPreset.CenterTop, new Vector2(-450, 100), new Vector2(900, 76), HorizontalAlignment.Center);
         Place(m_Messages, LayoutPreset.TopRight, new Vector2(-760, 66), new Vector2(700, 26), HorizontalAlignment.Right);
         Place(m_ModLines, LayoutPreset.CenterLeft, new Vector2(60, 60));
@@ -161,6 +161,7 @@ public sealed partial class Hud : Control
     public void ShowSpectated(string name) => m_Spectated.Text = name.Length == 0 ? "" : Loca.Text("game.spectating", name);
 
     private static string ControlsKey(GameClient client) => client.Content.Modes[client.Session.ModeId].Shop ? "game.controls_shop"
+        : !client.Content.Modes[client.Session.ModeId].FreeWeapons ? client.Session.HasTeams ? "game.controls_fixed_teams" : "game.controls_fixed"
         : client.Session.HasTeams ? "game.controls" : "game.controls_solo";
 
     private static string FormatGrenades(GameClient client)
@@ -199,7 +200,7 @@ public sealed partial class Hud : Control
         }
 
         m_MessageList.RemoveAll(message => message.Left <= 0);
-        m_Messages.Text = string.Join('\n', m_MessageList.TakeLast(6).Select(message => message.Text));
+        m_Messages.Text = string.Join('\n', m_MessageList.TakeLast(5).Select(message => message.Text));
         m_HitMarkerLeft -= delta;
         m_NoticeLeft -= delta;
         m_BannerLeft -= delta;

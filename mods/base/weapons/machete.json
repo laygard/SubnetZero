@@ -1,0 +1,31 @@
+{
+  "id": "base:machete",
+  "nameKey": "weapon.machete",
+  "model": "assets/weapons/machete.glb",
+  "class": "melee",
+  "slot": 3,
+  "menuPosition": 2,
+  "price": 100,
+  "killReward": 1000,
+  "armorPenetration": 0.8,
+  "damage": 65,
+  "headMultiplier": 1.5,
+  "pellets": 1,
+  "fireRateRpm": 70,
+  "automatic": true,
+  "magazine": 0,
+  "reserve": 0,
+  "reloadSeconds": 0,
+  "range": 2.15,
+  "damageKeptPer25m": 1,
+  "penetrationMeters": 0,
+  "speedFactor": 1.03,
+  "loudness": 0.2,
+  "spreadStanding": 0,
+  "spreadRunning": 0,
+  "spreadInAir": 0,
+  "recoilRecoveryPerSecond": 10,
+  "recoil": [
+    [0, 0]
+  ]
+}

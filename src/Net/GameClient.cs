@@ -137,6 +137,7 @@ public sealed class GameClient : IDisposable
     // Wishes, sent along with every input. The server applies them when the rules allow it.
     public byte WantedPrimary { get; set; } = byte.MaxValue;
     public byte WantedSecondary { get; set; } = byte.MaxValue;
+    public byte WantedMelee { get; set; } = byte.MaxValue;
 
     /// <summary>1 or 2, or 0 to stay.</summary>
     public byte WantedTeam { get; set; }
@@ -326,7 +327,7 @@ public sealed class GameClient : IDisposable
         int first = m_PendingInputs.Count - count;
         m_Writer.Begin(PacketType.Input).ULong(Session.Token)
             .UInt((uint)(Now * 1000)).UShort((ushort)Math.Clamp(PingMilliseconds, 0, ushort.MaxValue))
-            .Byte(WantedPrimary).Byte(WantedSecondary).Byte(WantedTeam)
+            .Byte(WantedPrimary).Byte(WantedSecondary).Byte(WantedMelee).Byte(WantedTeam)
             .UInt(m_PendingInputs[first].Sequence).Byte((byte)count);
         for (int i = first; i < m_PendingInputs.Count; i++)
         {
@@ -443,7 +444,7 @@ public sealed class GameClient : IDisposable
             m_LastSend = Now;
             m_Socket.Send(
                 m_Writer.Begin(PacketType.Input).ULong(Session.Token).UInt((uint)(Now * 1000)).UShort(0)
-                    .Byte(WantedPrimary).Byte(WantedSecondary).Byte(WantedTeam).UInt(1).Byte(0).Data,
+                    .Byte(WantedPrimary).Byte(WantedSecondary).Byte(WantedMelee).Byte(WantedTeam).UInt(1).Byte(0).Data,
                 m_ServerEndPoint);
         }
 

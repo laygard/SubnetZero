@@ -39,6 +39,7 @@ internal sealed class FakeWorld : IScriptWorld
     public IReadOnlyList<IScriptPlayer> Players => m_Players;
     public IReadOnlyDictionary<string, double> Settings { get; }
     public WeaponCatalog Weapons => Content.Weapons;
+    public HashSet<string> Banned { get; } = [];
 
     public FakePlayer Join(string name, byte team, bool returned = false)
     {
@@ -125,6 +126,8 @@ internal sealed class FakeWorld : IScriptWorld
         Entities.Add(entity);
         return entity;
     }
+
+    public bool IsBanned(string weaponId) => Banned.Contains(weaponId);
 
     public IReadOnlyList<(string Id, string NameKey)> Maps => [];
 
@@ -217,9 +220,20 @@ internal sealed class FakeWorld : IScriptWorld
 
         public bool Buy(string id) => world.MayBuy(this, id);
 
-        public bool Give(string weaponId) => true;
+        /// <summary>The weapon a script has given since the last fresh start, or null.</summary>
+        public string? Given { get; private set; }
 
-        public void ResetInventory() => Items.Clear();
+        public bool Give(string weaponId)
+        {
+            Given = weaponId;
+            return true;
+        }
+
+        public void ResetInventory()
+        {
+            Items.Clear();
+            Given = null;
+        }
 
         public void Refill()
         {

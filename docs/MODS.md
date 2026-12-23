@@ -62,6 +62,11 @@ Alle Werte stehen in den Dateien unter [`mods/base/weapons`](../mods/base/weapon
 |---|---|
 | `muzzle` | Mündung, dort erscheint das Mündungsfeuer |
 | `support_hand` | Position der zweiten Hand. Fehlt der Punkt, wird die Waffe einhändig gehalten |
+| `muzzle_left` | Nur für Waffen in beiden Händen: Mündung der linken. Das Modell enthält beide im Abstand von 34 cm, `support_hand` liegt dann am linken Griff |
+
+**Feuerstoß:** `"burst": 3` gibt drei Schüsse je Abzug im Takt von `burstRpm`. `fireRateRpm` bestimmt dann die Pause danach. Dazu gehört `"automatic": false`.
+
+**Nahkampf:** Waffen mit `"slot": 3` ersetzen das Messer. Die mit `"default": true` hat jeder von Anfang an, sie lässt sich nicht sperren.
 
 **Kaufen:** `price` ist der Preis, `killReward` das Geld für einen Kill (ohne Angabe gilt die Regel des Modus), `armorPenetration` der Anteil des Schadens, der durch eine Weste geht.
 
@@ -125,6 +130,7 @@ Die Größe der Trefferzonen legt das Spiel fest, nicht das Modell: 1,80 m stehe
 | `crouch`, `crouch_walk` | Geduckt stehen, geduckt gehen (1,28 m/s) |
 | `jump`, `death` | In der Luft, Fallen |
 | `hold_long`, `hold_short` | Haltung der Arme mit langer und kurzer Waffe |
+| `hold_compact`, `hold_dual` | Mit Waffen, deren `support_hand` näher als 18 cm am Griff liegt, und mit einer Waffe in jeder Hand. Fehlen sie, gilt `hold_long` oder `hold_short` |
 
 Brust und Arme folgen `hold_…`, alles andere der Bewegung. Fehlende Animationen werden übersprungen.
 
@@ -211,7 +217,7 @@ Eigene Ereignisse heißen `"meine_mod:name"`. Andere Mods empfangen sie mit `gam
 | `game.explode{…}` | Explosion: `position`, `radius`, `damage`, `owner` |
 | `game.banner(text, sekunden)` | Großer Text für alle |
 | `game.clear_field()` | Waffen am Boden und Rauch entfernen |
-| `game.weapon(id)` | Gibt `price`, `kill_reward`, `slot`, `class`, `name` |
+| `game.weapon(id)` | Gibt `price`, `kill_reward`, `slot`, `class`, `name` und `banned` (vom Host gesperrt), oder nichts, wenn es sie nicht gibt |
 | `game.action(name, text, taste)` | Neue Taste. Spieler können sie in den Optionen ändern |
 
 Objekte haben `position()`, `set_position(p)`, `velocity()`, `set_velocity(v)`, `exists()` und `remove()`. Positionen sind `{ x = 1, y = 2, z = 3 }` oder `{ 1, 2, 3 }`.
@@ -254,7 +260,7 @@ Texte sind am besten Loca-Schlüssel, dann sieht jeder seine Sprache. Werte folg
 | `startWeapons` | Waffen zu Beginn, wenn `freeWeapons` aus ist |
 | `settings` | Zahlen, die der Host ändern kann: `{ "id": "round_time", "nameKey": "…", "default": 105, "min": 15, "max": 3600 }`. Sie erscheinen von selbst im Menü „Regeln“ |
 
-Vorlage ist [`deathmatch.lua`](../mods/base/gamemodes/deathmatch.lua), ein ausführliches Beispiel mit Runden und Geld ist [`tactical.lua`](../mods/base/gamemodes/tactical.lua), ein kleiner eigener Modus liegt in [`example_mode`](../mods/examples/example_mode/gamemodes/hot_crate.lua).
+Vorlage ist [`deathmatch.lua`](../mods/base/gamemodes/deathmatch.lua), ein Modus mit eigener Waffenreihenfolge ist [`gungame.lua`](../mods/base/gamemodes/gungame.lua), ein ausführliches Beispiel mit Runden und Geld ist [`tactical.lua`](../mods/base/gamemodes/tactical.lua), ein kleiner eigener Modus liegt in [`example_mode`](../mods/examples/example_mode/gamemodes/hot_crate.lua).
 
 ### Bots
 

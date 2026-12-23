@@ -72,6 +72,7 @@ public sealed partial class GameServer
         m_Sessions[endPoint] = bot;
         bot.WantedPrimary = RandomWeapon(1);
         bot.WantedSecondary = RandomWeapon(2);
+        bot.WantedMelee = RandomWeapon(3);
         if (Content.Characters.Count > 1)
         {
             bot.Cosmetics = new Cosmetics((byte)m_Random.Next(Content.Characters.Count), []);

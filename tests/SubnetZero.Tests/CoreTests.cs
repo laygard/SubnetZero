@@ -212,6 +212,54 @@ public static class CoreTests
     }
 
     [Test]
+    public static void BurstsFireByThemselvesAndPauseAfterwards()
+    {
+        PlayerState state = Armed("base:rifle_burst");
+        Weapon weapon = m_Weapons[state.Primary.Weapon];
+        // Even a very short click fires the whole burst.
+        List<Shot> shots = [.. Fire(ref state, InputButtons.Fire, 1), .. Fire(ref state, InputButtons.None, 40)];
+        Check.That(shots.Count == 3 && state.Primary.Magazine == weapon.Magazine - 3, $"{shots.Count} shots");
+        Check.That(shots[2].Pitch > shots[0].Pitch, "the recoil adds up inside the burst");
+
+        // Holding the trigger does not start another one, repeated clicks are limited by the pause.
+        state = Armed("base:rifle_burst");
+        Check.That(Fire(ref state, InputButtons.Fire, 120).Count == 3, "one burst for each pull");
+        state = Armed("base:rifle_burst");
+        int count = 0;
+        for (int i = 0; i < 64; i++)
+        {
+            count += Fire(ref state, i % 2 == 0 ? InputButtons.Fire : InputButtons.None, 1).Count;
+        }
+
+        int cycle = (2 * weapon.BurstIntervalTicks(64)) + weapon.FireIntervalTicks(64);
+        Check.That(Math.Abs(count - (3 * 64f / cycle)) <= 3, $"{count} shots in a second");
+    }
+
+    [Test]
+    public static void BurstsEndWithTheMagazineAndWithAnotherWeapon()
+    {
+        PlayerState state = Armed("base:rifle_burst");
+        state.Primary = state.Primary with { Magazine = 2, Reserve = 0 };
+        Check.That(Fire(ref state, InputButtons.Fire, 60).Count == 2 && state.BurstLeft == 0, "only what is in the magazine");
+        state = Armed("base:rifle_burst");
+        Check.That(Fire(ref state, InputButtons.Fire, 1).Count == 1, "first shot");
+        Check.That(Fire(ref state, InputButtons.None, 60, 2).Count == 0 && state.ActiveSlot == 2, "the burst does not go on with the pistol");
+    }
+
+    [Test]
+    public static void AllWeaponsAreCompleteAndHaveTheirOwnDigit()
+    {
+        List<Weapon> weapons = m_Weapons.All.Where(weapon => !weapon.IsGrenade && weapon.Id.StartsWith("base:", StringComparison.Ordinal)).ToList();
+        Check.That(weapons.Count == 20, $"{weapons.Count} weapons");
+        Check.That(weapons.GroupBy(weapon => (weapon.Class, weapon.MenuPosition)).All(group => group.Count() == 1), "every digit is used once");
+        Check.That(weapons.Count(weapon => weapon is { Slot: 3, Default: true }) == 1, "one weapon for close combat is always there");
+        foreach (Weapon weapon in weapons)
+        {
+            Check.That(System.IO.File.Exists(TestMatch.BaseContent.Locate(weapon.Model!)), $"{weapon.Id}: model");
+        }
+    }
+
+    [Test]
     public static void AllMapsHaveFreeSpawnsFor32()
     {
         foreach (GameMap map in TestMatch.BaseContent.Maps.Values)

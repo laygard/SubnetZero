@@ -51,11 +51,12 @@ public static class WeaponHandling
     public const int LastSlot = 7;
 
     /// <summary>Freely chosen weapons with full ammunition.</summary>
-    public static void Equip(ref PlayerState state, WeaponCatalog weapons, byte primary, byte secondary)
+    public static void Equip(ref PlayerState state, WeaponCatalog weapons, byte primary, byte secondary, byte melee = byte.MaxValue)
     {
         Clear(ref state, weapons);
         state.Primary = Full(weapons, weapons.Fitting(primary, 1));
         state.Secondary = Full(weapons, weapons.Fitting(secondary, 2));
+        state.Melee = Full(weapons, weapons.Fitting(melee, 3));
         state.ActiveSlot = 1;
     }
 
@@ -67,7 +68,7 @@ public static class WeaponHandling
             SlotOf(ref state, slot) = WeaponSlot.None;
         }
 
-        state.Melee = Full(weapons, weapons.Fitting(0, 3));
+        state.Melee = Full(weapons, weapons.Fitting(byte.MaxValue, 3));
         Hold(ref state, 3);
         state.Zoomed = false;
     }
@@ -150,6 +151,7 @@ public static class WeaponHandling
         state.CooldownTicks = 0;
         state.ReloadTicks = 0;
         state.RecoilShots = 0;
+        state.BurstLeft = 0;
     }
 
     /// <summary>Call once per input, after the movement. Returns the shot fired in this tick, if any.</summary>
@@ -173,6 +175,7 @@ public static class WeaponHandling
             state.CooldownTicks = (ushort)MathF.Ceiling(SwitchSeconds * tickRate);
             state.ReloadTicks = 0;
             state.RecoilShots = 0;
+            state.BurstLeft = 0;
         }
 
         ref WeaponSlot slot = ref SlotOf(ref state, state.ActiveSlot);
@@ -183,6 +186,13 @@ public static class WeaponHandling
         bool trigger = input.Buttons.HasFlag(InputButtons.Fire) && !state.Frozen;
         bool pulled = trigger && (weapon.Automatic || !state.TriggerHeld);
         state.TriggerHeld = trigger;
+        if (state.Frozen || state.ReloadTicks > 0 || slot.Magazine == 0)
+        {
+            state.BurstLeft = 0;
+        }
+
+        // Once started, a burst runs on even if the trigger is released.
+        pulled |= state.BurstLeft > 0;
         if (!pulled || state.CooldownTicks > 0 || state.ReloadTicks > 0 || (weapon.Magazine > 0 && slot.Magazine == 0))
         {
             if (state.CooldownTicks == 0)
@@ -191,7 +201,7 @@ public static class WeaponHandling
             }
 
             // Semi-automatic: a click that came slightly too early still counts once the weapon is ready.
-            if (pulled && !weapon.Automatic && state.CooldownTicks > 0)
+            if (pulled && !weapon.Automatic && state.CooldownTicks > 0 && state.BurstLeft == 0)
             {
                 state.TriggerHeld = false;
             }
@@ -203,7 +213,8 @@ public static class WeaponHandling
         var shot = new Shot(
             slot.Weapon, state.EyePosition, input.Yaw + recoil.X, Math.Clamp(input.Pitch + recoil.Y, -PlayerInput.MaxPitch, PlayerInput.MaxPitch),
             SpreadOf(state, weapon, movement), (input.Sequence * 2654435761u) ^ 0x5A5A5A5A);
-        state.CooldownTicks = (ushort)weapon.FireIntervalTicks(tickRate);
+        state.BurstLeft = (byte)((state.BurstLeft > 0 ? state.BurstLeft : weapon.Burst) - 1);
+        state.CooldownTicks = (ushort)(state.BurstLeft > 0 ? weapon.BurstIntervalTicks(tickRate) : weapon.FireIntervalTicks(tickRate));
         state.RecoilShots = MathF.Min(state.RecoilShots + 1, weapon.Recoil.Count - 1);
         if (weapon.Magazine > 0)
         {

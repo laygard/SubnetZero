@@ -141,6 +141,8 @@
   "game.health_helmet": "LEBEN  {0}   WESTE + HELM  {1}",
   "game.several": "{0}x {1}",
   "game.spectating": "Du schaust {0} zu   (Klick: nächster)",
+  "game.controls_fixed": "Tab Punkte   Esc Menü",
+  "game.controls_fixed_teams": "M Team   Tab Punkte   Esc Menü",
   "game.controls_shop": "B Kaufen   E Benutzen   G Fallenlassen   X C Funk   Tab Punkte   Esc Menü",
   "common.thousands": ".",
   "host.no_bots": "Bots: keine",

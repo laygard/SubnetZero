@@ -54,6 +54,9 @@ if __name__ == "__main__":
     save(folder, "buy", tone(t, 700, 30) + 0.8 * np.where(t > 0.06, tone(np.maximum(t - 0.06, 0), 1050, 30), 0), 0.35)
     t = time(0.18)
     save(folder, "radio", noise(len(t), 2500, 5) * np.exp(-t * 26) + 0.4 * tone(t, 900, 40), 0.3)
+    for name, notes in (("level_up", (660, 880)), ("level_down", (440, 311))):
+        t = time(0.4)
+        save(folder, name, sum(np.where(t > i * 0.09, tone(np.maximum(t - i * 0.09, 0), f, 11) + 0.3 * tone(np.maximum(t - i * 0.09, 0), 2 * f, 16), 0) for i, f in enumerate(notes)), 0.4)
     for name, notes in (("round_attack", (330, 392, 494)), ("round_defend", (294, 370, 440))):
         t = time(1.3)
         chord = sum(np.where(t > i * 0.13, tone(np.maximum(t - i * 0.13, 0), f, 3.2) + 0.3 * tone(np.maximum(t - i * 0.13, 0), 2 * f, 5), 0) for i, f in enumerate(notes))

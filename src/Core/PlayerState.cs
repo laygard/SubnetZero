@@ -42,6 +42,9 @@ public struct PlayerState
     /// <summary>Position in the recoil pattern. Grows with every shot and recovers in pauses.</summary>
     public float RecoilShots;
 
+    /// <summary>Shots that still follow by themselves after the trigger was pulled.</summary>
+    public byte BurstLeft;
+
     public bool TriggerHeld;
 
     /// <summary>Changes made by mods. Part of the state, so clients predict them correctly.</summary>

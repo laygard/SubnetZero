@@ -84,14 +84,14 @@ jobs:
           godot --headless --path src/Game --import
       - name: Two game instances find each other, walk and shoot
         run: |
-          set -uo pipefail
+          set +e -uo pipefail
           # Separate user folders, so the guest really has to load the mods of the host.
           XDG_DATA_HOME="$RUNNER_TEMP/a" timeout 150 godot --headless --path src/Game -- --autotest host > host.log 2>&1 & host=$!
           XDG_DATA_HOME="$RUNNER_TEMP/b" timeout 150 godot --headless --path src/Game -- --autotest join > join.log 2>&1 & join=$!
           wait $join; joined=$?
           wait $host; hosted=$?
           cat host.log join.log
-          test $joined -eq 0 && test $hosted -eq 0
+          test $joined -eq 0 && test $hosted -eq 0 || exit 1
           ! grep -E "SCRIPT ERROR|Unhandled|Exception" host.log join.log
       - name: Screenshots with software rendering
         continue-on-error: true
@@ -107,12 +107,15 @@ jobs:
               -- --autotest $role --screenshots "$PWD/screenshots" > shots-$role.log 2>&1 &
           done
           wait
-          timeout 330 xvfb-run -a -s "-screen 0 960x540x24" godot --path src/Game --audio-driver Dummy \
-            --rendering-method gl_compatibility --windowed --resolution 960x540 \
-            -- --autotest tour --screenshots "$PWD/screenshots" > shots-tour.log 2>&1
-          timeout 330 xvfb-run -a -s "-screen 0 960x540x24" godot --path src/Game --audio-driver Dummy \
-            --rendering-method gl_compatibility --windowed --resolution 960x540 \
-            -- --autotest tactical --screenshots "$PWD/screenshots" > shots-tactical.log 2>&1
+          # Two at a time, more would slow each other down.
+          for pair in "tour tactical" "gungame armory"; do
+            for role in $pair; do
+              XDG_DATA_HOME="$RUNNER_TEMP/$role" timeout 330 xvfb-run -a -s "-screen 0 960x540x24" godot --path src/Game --audio-driver Dummy \
+                --rendering-method gl_compatibility --windowed --resolution 960x540 \
+                -- --autotest $role --screenshots "$PWD/screenshots" > shots-$role.log 2>&1 &
+            done
+            wait
+          done
           grep -hE -A2 "AUTOTEST|screenshot|layout|ERROR" shots-*.log
       - name: Screenshots with the real renderer in software
         continue-on-error: true
@@ -123,7 +126,7 @@ jobs:
           mkdir -p screenshots/forward
           XDG_DATA_HOME="$RUNNER_TEMP/forward" timeout 600 xvfb-run -a -s "-screen 0 960x540x24" godot --path src/Game --audio-driver Dummy \
             --rendering-driver vulkan --rendering-method forward_plus --windowed --resolution 960x540 \
-            -- --autotest tactical --quality medium --screenshots "$PWD/screenshots/forward" > shots-forward.log 2>&1
+            -- --autotest armory --quality medium --screenshots "$PWD/screenshots/forward" > shots-forward.log 2>&1
           grep -hE -A2 "Vulkan|AUTOTEST|screenshot|ERROR" shots-forward.log
       - uses: actions/upload-artifact@v7
         with:
@@ -222,10 +225,12 @@ jobs:
       - name: Two exported instances play together
         shell: bash
         run: |
-          set -uo pipefail
+          # The shell stops at the first error by itself, but the logs are needed most in that case.
+          set +e -uo pipefail
           ${{ matrix.start }} --headless -- --autotest host > host.log 2>&1 & host=$!
           ${{ matrix.start }} --headless -- --autotest join > join.log 2>&1 & join=$!
           wait $join; joined=$?
           wait $host; hosted=$?
           cat host.log join.log
+          echo "exit codes: join $joined, host $hosted"
           test $joined -eq 0 && test $hosted -eq 0

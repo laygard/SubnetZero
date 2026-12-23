@@ -86,7 +86,9 @@ public sealed partial class GameServer
             m_ScriptSettings[setting.Id] = double.IsFinite(value) ? Math.Clamp(value, setting.Min, setting.Max) : setting.Default;
         }
 
-        m_Banned = m_Weapons.All.Where(weapon => Settings.BannedWeapons.Contains(weapon.Id) && weapon.Slot != 3).Select(weapon => m_Weapons.NumberOf(weapon.Id)).ToHashSet();
+        // Everybody always has something for close combat.
+        byte always = m_Weapons.Fitting(byte.MaxValue, 3);
+        m_Banned = m_Weapons.All.Where(weapon => Settings.BannedWeapons.Contains(weapon.Id)).Select(weapon => m_Weapons.NumberOf(weapon.Id)).Where(number => number != always).ToHashSet();
     }
 
     private RulesMessage DescribeRules() => new(m_Map.Id, Settings.MaxHealth, Settings.Movement, m_Banned.ToList());
@@ -104,7 +106,7 @@ public sealed partial class GameServer
     {
         for (int slot = 1; slot <= WeaponHandling.LastSlot; slot++)
         {
-            if (slot != 3 && m_Banned.Contains(session.State.SlotAt(slot).Weapon))
+            if (m_Banned.Contains(session.State.SlotAt(slot).Weapon))
             {
                 WeaponHandling.Take(ref session.State, slot);
             }

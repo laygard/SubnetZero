@@ -12,6 +12,10 @@ namespace SubnetZero.Game;
 public sealed partial class PlayerFigure : Node3D
 {
     private const string UpperPlayer = "UpperBody";
+
+    /// <summary>If the second hand is closer to the first one than this, the weapon counts as compact.</summary>
+    private const float CompactReach = 0.18f;
+
     private const float StepLength = 2.1f;
     private const float AudibleStepSpeed = 3.2f;
     private const float RunFrom = 2.6f;
@@ -48,8 +52,9 @@ public sealed partial class PlayerFigure : Node3D
         AddChild(m_Steps);
     }
 
-    public Vector3 MuzzlePosition => m_Hand.GetChildCount() > 0 && m_Hand.GetChild(m_Hand.GetChildCount() - 1) is WeaponModel weapon && weapon.IsInsideTree()
-        ? weapon.ToGlobal(weapon.Muzzle) : GlobalPosition + new Vector3(0, 1.4f, 0);
+    private WeaponModel? HeldWeapon => m_Hand.GetChildCount() > 0 ? m_Hand.GetChild(m_Hand.GetChildCount() - 1) as WeaponModel : null;
+
+    public Vector3 NextMuzzle() => HeldWeapon is { } weapon && weapon.IsInsideTree() ? weapon.ToGlobal(weapon.NextMuzzle()) : GlobalPosition + new Vector3(0, 1.4f, 0);
 
     public void Show(in PlayerSnapshot player, WeaponCatalog weapons, Cosmetics cosmetics, string name, bool friend, float delta)
     {
@@ -240,7 +245,9 @@ public sealed partial class PlayerFigure : Node3D
 
         float rate = m_ClipSpeeds.TryGetValue(clip, out float natural) ? Mathf.Clamp(speed / natural, 0.5f, 2.2f) * direction : 1;
         Play(m_Legs, clip, 0.16, rate);
-        Play(m_Upper, longWeapon ? "hold_long" : "hold_short", 0.2, 1);
+        // Characters of older mods do not have the poses for pairs and compact weapons.
+        string hold = HeldWeapon?.LeftMuzzle is not null ? "hold_dual" : !longWeapon ? "hold_short" : HeldWeapon?.SupportHand is { Z: > -CompactReach } ? "hold_compact" : "hold_long";
+        Play(m_Upper, m_Upper?.HasAnimation(hold) == true ? hold : longWeapon ? "hold_long" : "hold_short", 0.2, 1);
     }
 
     private static void Play(AnimationPlayer? player, string clip, double blend, float speed)

@@ -104,18 +104,24 @@ end)
 
 local bots = {}
 
+-- What bots buy: the first line for which there is enough money and which is lucky enough.
+local WISHES = {
+    { money = 5700, chance = 0.2, "base:sniper_heavy", "base:sniper_auto", "base:mg_medium" },
+    { money = 3350, chance = 1, "base:rifle_heavy", "base:rifle_allround", "base:rifle_allround", "base:rifle_burst", "base:mg_light" },
+    { money = 2700, chance = 0.6, "base:rifle_budget", "base:rifle_burst", "base:sniper_light" },
+    { money = 1900, chance = 0.65, "base:smg_compact", "base:smg_compact", "base:smg_cheap", "base:shotgun_pump", "base:shotgun_sawed", "base:smg_fast" },
+    { money = 1000, chance = 0.3, "base:pistol_revolver", "base:pistol_burst", "base:pistol_dual" },
+}
+
 -- Rich teams buy rifles and armor, poor ones save or take something small.
 function bots.shop(player)
     local function try(id) return player:buy(id) end
     local money = player:money()
-    if money >= 5700 and math.random(5) == 1 then
-        try("base:sniper_heavy")
-    elseif money >= 3350 then
-        try(math.random(2) == 1 and "base:rifle_heavy" or "base:rifle_allround")
-    elseif money >= 1900 and math.random(3) > 1 then
-        try(math.random(4) == 1 and "base:shotgun_pump" or "base:smg_compact")
-    elseif money >= 1000 and math.random(4) == 1 then
-        try("base:pistol_revolver")
+    for _, wish in ipairs(WISHES) do
+        if money >= wish.money and math.random() < wish.chance then
+            try(wish[math.random(#wish)])
+            break
+        end
     end
     if player:money() >= 1000 then try("base:vest_helmet") elseif player:money() >= 650 and money > 1500 then try("base:vest") end
     if player:team() ~= attackers and player:money() >= 400 and math.random(2) == 1 then try(KIT) end

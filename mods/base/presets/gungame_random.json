@@ -1,0 +1,8 @@
+{
+  "id": "base:gungame_random",
+  "nameKey": "preset.gungame_random",
+  "mode": "base:gungame",
+  "rules": {
+    "weapon_order": 2
+  }
+}

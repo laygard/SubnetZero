@@ -325,15 +325,15 @@ class Puppet:
                 self.targets[limb + tail], self.targets[limb + tail + "_pole"] = target, knee
                 ik = rig.pose.bones[limb + tail].constraints.new("IK")
                 ik.target, ik.pole_target, ik.chain_count = target, knee, 2
-                # The bones' z axis looks to the front at rest: arms bend backwards, legs forwards.
-                ik.pole_angle = math.radians(-90 if limb == "lower_arm" else 90)
+                ik.iterations = 500
+                ik.pole_angle = math.radians(90)
             for end in ("hand", "foot"):
                 target = empty(end + tail)
                 self.targets[end + tail] = target
                 turn = rig.pose.bones[end + tail].constraints.new("COPY_ROTATION")
                 turn.target = target
 
-    def pose(self, hips=(0, 0, 0), hips_turn=(0, 0, 0), spine=(0, 0, 0), chest=(0, 0, 0), head=(0, 0, 0), grip=(0.09, 0.29, 1.375), support=(0, 0.25, -0.012), feet=None, short=False, weapon_turn=(0, 0, 0)):
+    def pose(self, hips=(0, 0, 0), hips_turn=(0, 0, 0), spine=(0, 0, 0), chest=(0, 0, 0), head=(0, 0, 0), grip=(0.09, 0.29, 1.375), support=(0, 0.25, -0.012), feet=None, short=False, pair=False, weapon_turn=(0, 0, 0)):
         """Angles in degrees around x (forwards negative), y, z. grip is a point in the upright rest pose."""
         bones = self.rig.pose.bones
         for bone in bones:
@@ -350,6 +350,9 @@ class Puppet:
         hip_bone.location = hip_bone.bone.matrix_local.to_quaternion().inverted() @ Vector(hips)
         for name, degrees in (("hips", hips_turn), ("spine", spine), ("chest", chest), ("head", head)):
             turn(name, degrees)
+        for tail in ("_r", "_l"):
+            # The solver does not find a bent arm if it starts from a straight one.
+            bones["lower_arm" + tail].rotation_quaternion = Quaternion((1, 0, 0), math.radians(-70))
         weapon = bones["weapon"]
         shift = Vector(grip) - Vector(BONES["weapon"][1])
         # The turned chest must not turn the weapon with it.
@@ -376,7 +379,9 @@ class Puppet:
             place("hand" + tail, wrist, frame_from(y_axis, thumb))
 
         grasp("_r", (0, -0.004, -0.02), (0, 0.97, 0.22), (-1, 0, 0), 1)
-        if short:
+        if pair:
+            grasp("_l", (support[0], -0.004, -0.02), (0, 0.97, 0.22), (1, 0, 0), -1)
+        elif short:
             grasp("_l", (-0.006, 0.008, -0.035), (0.5, 0.85, 0.12), (0.86, -0.5, 0), -1)
         else:
             grasp("_l", support, (0.62, 0.72, 0.1), (-0.05, 0, 1), -1)
@@ -438,6 +443,10 @@ def falling(t):
 
 LONG = dict(chest=(0, 0, -24), head_turn=(0, -6, 18))
 SHORT = dict(chest=(0, 0, 0), grip=(0.015, 0.47, 1.43), short=True)
+# For weapons whose second grip is close to the first.
+COMPACT = dict(chest=(0, 0, -16), grip=(0.07, 0.36, 1.385), support=(0, 0.12, -0.03))
+# One weapon in each hand, as far apart as in the model of the weapon.
+PAIR = dict(chest=(0, 0, 0), grip=(0.17, 0.46, 1.42), support=(-0.34, 0, 0), pair=True)
 
 # name: (seconds, frame function, loop)
 CROUCH_FEET = {"_r": ((0.13, -0.24, 0), -42), "_l": ((-0.13, 0.17, 0), 0)}
@@ -451,6 +460,8 @@ CLIPS = {
     "death": (0.9, falling, False),
     "hold_long": (3.0, still(), True),
     "hold_short": (3.0, still(), True),
+    "hold_dual": (3.0, still(), True),
+    "hold_compact": (3.0, still(), True),
 }
 
 
@@ -459,15 +470,15 @@ def animate(rig, puppet):
     scene.render.fps = 30
     recorded = {}
     for name, (seconds, frame, loop) in CLIPS.items():
-        count = max(2, round(seconds * 30)) if name not in ("idle", "crouch", "hold_long", "hold_short", "jump") else 12
+        count = max(2, round(seconds * 30)) if name not in ("idle", "crouch", "hold_long", "hold_short", "hold_dual", "hold_compact", "jump") else 12
         poses = []
         for i in range(count + 1):
             values = frame(i / count)
             if name != "death":
-                style = SHORT if name == "hold_short" else LONG
+                style = {"hold_short": SHORT, "hold_dual": PAIR, "hold_compact": COMPACT}.get(name, LONG)
                 values["chest"] = style["chest"]
-                if style is SHORT:
-                    values.update(grip=style["grip"], short=True)
+                if style is not LONG:
+                    values.update(style)
                 elif not name.startswith("crouch"):
                     extra = style["head_turn"]
                     values["head"] = tuple(a + b for a, b in zip(values["head"], extra))
@@ -562,7 +573,7 @@ def main():
         for item in arms:
             item.hide_render = True
     if pictures:
-        shots = [("idle", 0), ("run", 2), ("run", 9), ("crouch", 0), ("crouch_walk", 5), ("hold_short", 0), ("jump", 0), ("death", 27)]
+        shots = [("idle", 0), ("run", 2), ("run", 9), ("crouch", 0), ("crouch_walk", 5), ("hold_dual", 0), ("jump", 0), ("death", 27)]
         for index, (clip, frame) in enumerate(shots):
             copy = body.copy()
             copy.data = body.data.copy()
@@ -580,7 +591,7 @@ def export_arms(target, rig, body, recorded):
     """Hands and forearms as the player sees them. The right one is relative to the grip, the left ones to the support point."""
     names = [group.name for group in body.vertex_groups]
     created = []
-    for name, clip, tail, support in (("right", "hold_long", "_r", (0, 0, 0)), ("left_long", "hold_long", "_l", (0, 0.25, -0.012)), ("left_short", "hold_short", "_l", (-0.004, 0, -0.045))):
+    for name, clip, tail, support in (("right", "hold_long", "_r", (0, 0, 0)), ("left_long", "hold_long", "_l", (0, 0.25, -0.012)), ("left_short", "hold_short", "_l", (-0.004, 0, -0.045)), ("left_dual", "hold_dual", "_l", (-0.34, 0, 0))):
         pose = recorded[clip][1][0]
         rest = rig.data.bones["weapon"].matrix_local
         back = (pose["weapon"] @ rest.inverted().to_3x3().to_4x4()).inverted()
@@ -618,7 +629,7 @@ def export_arms(target, rig, body, recorded):
         copy.data.shade_smooth()
         bpy.context.scene.collection.objects.link(copy)
         created.append(copy)
-    for image in {node.image for slot in body.material_slots for node in slot.material.node_tree.nodes if node.type == "TEX_IMAGE"}:
+    for image in {node.image for slot in body.material_slots for node in slot.material.node_tree.nodes if node.type == "TEX_IMAGE" and node.image}:
         image.scale(1024, 1024)
     bpy.ops.object.select_all(action="DESELECT")
     for item in created:

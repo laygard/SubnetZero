@@ -2,10 +2,19 @@
   "id": "base:pistols",
   "nameKey": "preset.pistols",
   "bannedWeapons": [
+    "base:mg_light",
+    "base:mg_medium",
     "base:rifle_allround",
+    "base:rifle_budget",
+    "base:rifle_burst",
     "base:rifle_heavy",
     "base:shotgun_pump",
+    "base:shotgun_sawed",
+    "base:smg_cheap",
     "base:smg_compact",
-    "base:sniper_heavy"
+    "base:smg_fast",
+    "base:sniper_auto",
+    "base:sniper_heavy",
+    "base:sniper_light"
   ]
 }

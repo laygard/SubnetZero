@@ -77,6 +77,12 @@ public sealed record Weapon
     public required float FireRateRpm { get; init; }
     public bool Automatic { get; init; }
 
+    /// <summary>Shots for one pull of the trigger. FireRateRpm then counts the pause after the last of them.</summary>
+    public int Burst { get; init; } = 1;
+
+    /// <summary>Rate of fire inside a burst.</summary>
+    public float BurstRpm { get; init; } = 900;
+
     /// <summary>0 means the weapon needs no ammunition.</summary>
     public int Magazine { get; init; }
 
@@ -122,7 +128,11 @@ public sealed record Weapon
     [JsonIgnore]
     public bool HasZoom => ZoomFov > 0;
 
-    public int FireIntervalTicks(int tickRate) => Math.Max(1, (int)MathF.Round(60f / FireRateRpm * tickRate));
+    public int FireIntervalTicks(int tickRate) => Ticks(FireRateRpm, tickRate);
+
+    public int BurstIntervalTicks(int tickRate) => Ticks(BurstRpm, tickRate);
+
+    private static int Ticks(float rpm, int tickRate) => Math.Max(1, (int)MathF.Round(60f / rpm * tickRate));
 
     /// <summary>Recoil offset in radians (yaw, pitch) for a possibly fractional number of shots.</summary>
     public Vector2 RecoilAt(float shots)
@@ -185,7 +195,7 @@ public sealed class WeaponCatalog
         List<Weapon> weapons = JsonSerializer.Deserialize<List<Weapon>>(json, m_JsonOptions) ?? [];
         foreach (Weapon weapon in weapons)
         {
-            bool valid = weapon is { Slot: >= 1 and <= 4, HeadMultiplier: > 0, DamageKeptPer25m: > 0 and <= 1, SpeedFactor: > 0, MenuPosition: >= 1, Damage: >= 0, ArmorPenetration: >= 0 and <= 1, Price: >= 0, Pellets: >= 1 and <= 32, FireRateRpm: > 0, Range: > 0, Magazine: >= 0, Reserve: >= 0 }
+            bool valid = weapon is { Slot: >= 1 and <= 4, HeadMultiplier: > 0, DamageKeptPer25m: > 0 and <= 1, SpeedFactor: > 0, MenuPosition: >= 1, Damage: >= 0, ArmorPenetration: >= 0 and <= 1, Price: >= 0, Pellets: >= 1 and <= 32, Burst: >= 1 and <= 20, BurstRpm: > 0, FireRateRpm: > 0, Range: > 0, Magazine: >= 0, Reserve: >= 0 }
                 && weapon.Recoil.Count > 0 && weapon.Recoil.All(step => step.Length == 2);
             if (!valid)
             {

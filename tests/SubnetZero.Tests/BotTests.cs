@@ -95,10 +95,12 @@ internal static class BotTests
     [Test]
     public static void HarderBotsWin()
     {
+        // The same weapon for all, otherwise luck with the weapon counts more than the skill.
+        List<string> others = TestMatch.BaseContent.Weapons.All.Where(weapon => weapon.Slot == 1 && weapon.Id != "base:rifle_allround").Select(weapon => weapon.Id).ToList();
         int[] kills = new int[2];
         for (int run = 0; run < 2; run++)
         {
-            using GameServer server = Start(new GameSettings { Bots = 6, BotSkill = 3, KillLimit = 0, TimeLimitSeconds = 0 });
+            using GameServer server = Start(new GameSettings { Bots = 6, BotSkill = 3, KillLimit = 0, TimeLimitSeconds = 0, BannedWeapons = others });
             Run(server, 150);
             // Mixed: the number of a bot decides, and the names appear in the same order as the numbers.
             List<IScriptPlayer> bots = ((IScriptWorld)server).Players.OrderBy(bot => bot.Id).ToList();
@@ -160,12 +162,12 @@ internal static class BotTests
         Check.That(b.Client.GetRemotePlayers().Count == 2, "bots are visible");
     }
 
-    private static GameServer Start(GameSettings settings, List<string>? log = null) =>
+    internal static GameServer Start(GameSettings settings, List<string>? log = null) =>
         new(settings with { MaxPlayers = 32 }, TestMatch.BaseContent, new FakeSocket(), log: text => log?.Add(text)) { BotsWithoutPlayers = true };
 
-    private static void Run(GameServer server, double seconds, Action? eachTick = null)
+    internal static void Run(GameServer server, double seconds, Action? eachTick = null, Func<bool>? stop = null)
     {
-        for (int i = 0; i < seconds * server.Settings.TickRate; i++)
+        for (int i = 0; i < seconds * server.Settings.TickRate && stop?.Invoke() != true; i++)
         {
             server.Step();
             eachTick?.Invoke();

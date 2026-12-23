@@ -150,6 +150,9 @@ public interface IScriptWorld
 
     WeaponCatalog Weapons { get; }
 
+    /// <summary>Whether the host does not allow this weapon.</summary>
+    bool IsBanned(string weaponId);
+
     IReadOnlyList<(string Id, string NameKey)> Maps { get; }
 
     /// <summary>Returns false if the map does not exist. It is used from the next match on.</summary>
