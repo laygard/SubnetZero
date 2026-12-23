@@ -1,0 +1,284 @@
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using SubnetZero.Core;
+using SubnetZero.ModApi;
+
+namespace SubnetZero.Game;
+
+/// <summary>
+/// What bullets and explosions do to their surroundings: holes, dust, sparks, splinters, splashes, soot and blood.
+/// Nothing of it changes the map, so the server does not have to know about it. Everything is limited in number.
+/// </summary>
+public sealed partial class Impacts : Node3D
+{
+    private const float PartsDistance = 45;
+    private const float MarksDistance = 110;
+    private const float HoleSize = 0.12f;
+    private const int BurstsAtOnce = 10;
+
+    private static readonly Color m_BloodColor = new(0.30f, 0.012f, 0.012f);
+
+    private static readonly Dictionary<SurfaceKind, BurstLook[]> m_Looks = new()
+    {
+        [SurfaceKind.Concrete] =
+        [
+            new(new Color(0.66f, 0.63f, 0.58f, 0.5f), Vector3.One * 0.2f, 6, 0.8f, 0.4f, 1.6f, 32, -0.5f, Soft: true),
+            new(new Color(0.55f, 0.53f, 0.49f), new Vector3(0.016f, 0.012f, 0.02f), 8, 0.8f, 1.2f, 4, 50, -9),
+        ],
+        [SurfaceKind.Wood] =
+        [
+            new(new Color(0.66f, 0.54f, 0.38f, 0.32f), Vector3.One * 0.14f, 3, 0.5f, 0.3f, 1, 30, -0.4f, Soft: true),
+            new(new Color(0.62f, 0.45f, 0.27f), new Vector3(0.007f, 0.055f, 0.009f), 10, 0.9f, 1, 3.6f, 48, -8),
+        ],
+        [SurfaceKind.Metal] =
+        [
+            new(new Color(1, 0.62f, 0.2f), new Vector3(0.006f, 0.10f, 0.006f), 12, 0.38f, 3, 9, 42, -9, Glow: true),
+            new(new Color(0.5f, 0.5f, 0.5f, 0.2f), Vector3.One * 0.12f, 2, 0.4f, 0.3f, 0.8f, 30, 0.2f, Soft: true),
+        ],
+        [SurfaceKind.Sand] =
+        [
+            new(new Color(0.76f, 0.63f, 0.42f, 0.55f), Vector3.One * 0.26f, 8, 0.9f, 0.8f, 2.6f, 24, -2.2f, Soft: true),
+            new(new Color(0.72f, 0.58f, 0.38f), Vector3.One * 0.007f, 16, 0.8f, 1.5f, 4.5f, 26, -9),
+        ],
+        [SurfaceKind.Grass] =
+        [
+            new(new Color(0.24f, 0.42f, 0.13f), new Vector3(0.007f, 0.045f, 0.014f), 9, 1.1f, 1, 3.2f, 40, -5),
+            new(new Color(0.2f, 0.14f, 0.08f), Vector3.One * 0.014f, 9, 0.8f, 1.2f, 3.8f, 36, -9),
+        ],
+        [SurfaceKind.Tiles] =
+        [
+            new(new Color(0.84f, 0.82f, 0.78f, 0.4f), Vector3.One * 0.16f, 4, 0.6f, 0.4f, 1.4f, 32, -0.5f, Soft: true),
+            new(new Color(0.88f, 0.86f, 0.82f), new Vector3(0.024f, 0.006f, 0.018f), 10, 0.9f, 1.2f, 4.2f, 52, -9),
+        ],
+        [SurfaceKind.Glass] = [new(new Color(0.8f, 0.92f, 0.95f, 0.99f), new Vector3(0.024f, 0.003f, 0.018f), 14, 0.9f, 1, 3.8f, 55, -9)],
+        [SurfaceKind.Water] =
+        [
+            new(new Color(0.86f, 0.93f, 0.96f, 0.6f), Vector3.One * 0.05f, 16, 0.7f, 1.8f, 4.4f, 18, -9, Soft: true),
+            new(new Color(0.86f, 0.93f, 0.96f, 0.3f), Vector3.One * 0.3f, 4, 0.5f, 0.4f, 1.2f, 40, -1.5f, Soft: true),
+        ],
+    };
+
+    private readonly Dictionary<SurfaceKind, BurstPool[]> m_Bursts = [];
+    private readonly Dictionary<SurfaceKind, MarkLayer> m_Holes = [];
+    private readonly MarkLayer m_Soot = new(MarkPictures.Scorch, 24, 60);
+    private readonly MarkLayer[] m_Splashes = [.. MarkPictures.Splashes.Select(picture => new MarkLayer(picture, 40, 30, 0.35f))];
+    private readonly MarkLayer m_Pools = new(MarkPictures.Pool, 24, 30, 0.15f, growSeconds: 7);
+    private readonly BurstPool m_Drops = new(new BurstLook(m_BloodColor with { A = 0.9f }, Vector3.One * 0.045f, 9, 0.55f, 0.8f, 3, 30, -7, Soft: true), BurstsAtOnce);
+    private readonly BurstPool m_Mist = new(new BurstLook(m_BloodColor with { A = 0.35f }, Vector3.One * 0.24f, 4, 0.4f, 0.4f, 1.6f, 35, -1, Soft: true), BurstsAtOnce);
+    private readonly BurstPool m_Rubble = new(new BurstLook(new Color(0.16f, 0.15f, 0.14f), new Vector3(0.05f, 0.035f, 0.06f), 22, 1.7f, 4, 11, 65, -11), 4);
+    private readonly BurstPool m_Ring = new(new BurstLook(new Color(0.5f, 0.47f, 0.43f, 0.3f), Vector3.One * 1.3f, 14, 1.8f, 2.5f, 6, 85, 0.1f, Soft: true), 4);
+    private GameMap? m_Map;
+    private SurfaceMap? m_Surfaces;
+    private ModContent? m_Content;
+
+    public Impacts()
+    {
+        foreach ((SurfaceKind kind, BurstLook[] looks) in m_Looks)
+        {
+            m_Bursts[kind] = [.. looks.Select(look => new BurstPool(look, BurstsAtOnce))];
+            foreach (BurstPool pool in m_Bursts[kind])
+            {
+                AddChild(pool);
+            }
+
+            if (MarkPictures.Hole(kind) is ImageTexture hole)
+            {
+                m_Holes[kind] = new MarkLayer(hole, kind == SurfaceKind.Concrete ? 160 : 80, 45, kind is SurfaceKind.Metal or SurfaceKind.Glass ? 0.35f : 1);
+                AddChild(m_Holes[kind]);
+            }
+        }
+
+        foreach (Node node in (Node[])[m_Soot, .. m_Splashes, m_Pools, m_Drops, m_Mist, m_Rubble, m_Ring])
+        {
+            AddChild(node);
+        }
+    }
+
+    public void UseMap(GameMap map, SurfaceMap surfaces, ModContent content)
+    {
+        (m_Map, m_Surfaces, m_Content) = (map, surfaces, content);
+        Clear();
+    }
+
+    public void Clear()
+    {
+        foreach (MarkLayer layer in (MarkLayer[])[.. m_Holes.Values, m_Soot, .. m_Splashes, m_Pools])
+        {
+            layer.Clear();
+        }
+    }
+
+    /// <summary>Material below the feet. Water counts if it is at least ankle-deep.</summary>
+    public SurfaceKind GroundAt(Vector3 feet) =>
+        m_Surfaces?.WaterAbove(ToCore(feet) + new System.Numerics.Vector3(0, 0.06f, 0), 1.6f) is null ? KindAt(feet, Vector3.Up) : SurfaceKind.Water;
+
+    /// <summary>Shows where a bullet has ended. Returns what it has hit and where, or null if it was a player or nothing.</summary>
+    /// <param name="eye">Where the picture is seen from.</param>
+    public (SurfaceKind Kind, Vector3 Place)? ShowBullet(Vector3 from, Vector3 to, Vector3 eye)
+    {
+        if (m_Map is null || from.DistanceTo(to) < 0.05f)
+        {
+            return null;
+        }
+
+        Vector3? splash = m_Surfaces!.WaterHit(ToCore(from), ToCore(to)) is System.Numerics.Vector3 wet ? WorldView.ToGodot(wet) : null;
+        if (splash is Vector3 surface)
+        {
+            Burst(SurfaceKind.Water, surface, Vector3.Up, eye);
+        }
+
+        Vector3 direction = (to - from).Normalized();
+        // Starts shortly before the end. In front of it there may be thin walls that the bullet went through.
+        Vector3 start = to - (direction * Mathf.Min(0.4f, from.DistanceTo(to)));
+        if (Surface(start, direction, 0.7f) is not (Vector3 point, Vector3 normal) || point.DistanceTo(to) > 0.25f)
+        {
+            return splash is Vector3 only ? (SurfaceKind.Water, only) : null;
+        }
+
+        SurfaceKind kind = KindAt(point, normal);
+        if (point.DistanceTo(eye) < MarksDistance && m_Holes.TryGetValue(kind, out MarkLayer? holes))
+        {
+            holes.Add(point, normal, HoleSize * (0.8f + (GD.Randf() * 0.5f)) * (kind is SurfaceKind.Sand or SurfaceKind.Grass or SurfaceKind.Glass ? 1.7f : 1), Colors.White);
+        }
+
+        if (splash is Vector3 hit)
+        {
+            return (SurfaceKind.Water, hit);
+        }
+
+        // Half away from the wall, half the way a ball would bounce.
+        Burst(kind, point + (normal * 0.02f), (normal + (direction.Bounce(normal) * 0.6f)).Normalized(), eye);
+        return (kind, point);
+    }
+
+    /// <summary>Soot on everything close by, parts of the ground and rolling dust.</summary>
+    public void ShowExplosion(Vector3 position, float radius)
+    {
+        if (m_Map is null)
+        {
+            return;
+        }
+
+        float reach = Mathf.Clamp(radius * 0.3f, 0.8f, 2.2f);
+        bool onGround = false;
+        Vector3 middle = position + (Vector3.Up * 0.05f);
+        foreach (Vector3 direction in (Vector3[])[Vector3.Down, Vector3.Left, Vector3.Right, Vector3.Forward, Vector3.Back, Vector3.Up])
+        {
+            if (Surface(middle, direction, reach) is not (Vector3 point, Vector3 normal))
+            {
+                continue;
+            }
+
+            AddFitting(m_Soot, point, normal, reach * 2 * (1.15f - (middle.DistanceTo(point) / reach * 0.6f)), Colors.White);
+            if (direction == Vector3.Down)
+            {
+                onGround = true;
+                BurstPool[] pools = m_Bursts[GroundAt(point)];
+                for (int i = 0; i < 4; i++)
+                {
+                    Vector3 way = new Vector3(0.7f, 1, 0).Rotated(Vector3.Up, (i + GD.Randf()) * Mathf.Pi / 2).Normalized();
+                    pools[i % pools.Length].Play(point + (way * 0.2f), way, 3);
+                }
+            }
+        }
+
+        m_Rubble.Play(position + (Vector3.Up * 0.15f), Vector3.Up);
+        if (onGround)
+        {
+            m_Ring.Play(position + (Vector3.Up * 0.25f), Vector3.Up);
+        }
+    }
+
+    /// <summary>A hit on a player.</summary>
+    /// <param name="direction">Where the bullet goes.</param>
+    /// <param name="damage">Share of the full health.</param>
+    /// <param name="level">0 = none, 1 = little, 2 = normal.</param>
+    public void ShowBlood(Vector3 point, Vector3 direction, float damage, int level, Vector3 eye)
+    {
+        if (level <= 0 || m_Map is null)
+        {
+            return;
+        }
+
+        float power = 0.7f + Mathf.Clamp(damage, 0, 1);
+        if (point.DistanceTo(eye) < PartsDistance)
+        {
+            m_Drops.Play(point, direction, level == 1 ? power * 0.8f : power * 1.2f);
+            if (level > 1)
+            {
+                m_Drops.Play(point, -direction, 0.6f);
+                m_Mist.Play(point, direction, power);
+            }
+        }
+
+        // Behind the player, as far as it can fly.
+        float range = level == 1 ? 1.8f : 3.5f;
+        if (Surface(point, direction, range) is (Vector3 wall, Vector3 normal))
+        {
+            float size = (level == 1 ? 0.3f : 0.55f) * power * (0.7f + (0.5f * point.DistanceTo(wall) / range));
+            AddFitting(m_Splashes[GD.Randi() % (uint)m_Splashes.Length], wall, normal, size, BloodTone());
+        }
+
+        if (level > 1 && Surface(point + (direction * 0.3f), Vector3.Down, 3) is (Vector3 ground, Vector3 up))
+        {
+            AddFitting(m_Splashes[GD.Randi() % (uint)m_Splashes.Length], ground, up, 0.35f * power, BloodTone());
+        }
+    }
+
+    /// <summary>Spreads slowly below somebody who lies on the ground.</summary>
+    public void ShowPool(Vector3 position)
+    {
+        if (m_Map is not null && Surface(position + (Vector3.Up * 0.3f), Vector3.Down, 0.7f) is (Vector3 ground, Vector3 normal))
+        {
+            AddFitting(m_Pools, ground, normal, 0.8f + (GD.Randf() * 0.35f), BloodTone());
+        }
+    }
+
+    /// <summary>A little lighter or darker each time.</summary>
+    public static Color BloodTone() => m_BloodColor.Lightened(GD.Randf() * 0.06f) with { A = 0.92f };
+
+    private SurfaceKind KindAt(Vector3 point, Vector3 normal)
+    {
+        if (m_Surfaces?.At(ToCore(point), ToCore(normal)) is SurfaceKind seen)
+        {
+            return seen;
+        }
+
+        return m_Map?.MaterialAt(ToCore(point)) is string material && m_Content!.Materials.TryGetValue(material, out MaterialInfo? info) ? info.Kind : SurfaceKind.Concrete;
+    }
+
+    private void Burst(SurfaceKind kind, Vector3 point, Vector3 direction, Vector3 eye)
+    {
+        if (point.DistanceTo(eye) < PartsDistance)
+        {
+            foreach (BurstPool pool in m_Bursts[kind])
+            {
+                pool.Play(point, direction);
+            }
+        }
+    }
+
+    private (Vector3 Point, Vector3 Normal)? Surface(Vector3 start, Vector3 direction, float range) =>
+        m_Map!.FirstHit(ToCore(start), ToCore(direction), range) is (float distance, System.Numerics.Vector3 side) ? (start + (direction * distance), WorldView.ToGodot(side)) : null;
+
+    /// <summary>Large marks get smaller until nothing of them hangs over an edge.</summary>
+    private void AddFitting(MarkLayer layer, Vector3 point, Vector3 normal, float size, Color color)
+    {
+        Vector3 across = Mathf.Abs(normal.Y) > 0.9f ? Vector3.Right : Vector3.Up;
+        Vector3 along = normal.Cross(across);
+        for (int i = 0; i < 4; i++, size *= 0.65f)
+        {
+            float half = size * 0.42f;
+            if (Behind(across * half) && Behind(across * -half) && Behind(along * half) && Behind(along * -half))
+            {
+                layer.Add(point, normal, size, color);
+                return;
+            }
+        }
+
+        bool Behind(Vector3 offset) => Surface(point + offset + (normal * 0.1f), -normal, 0.2f) is not null;
+    }
+
+    private static System.Numerics.Vector3 ToCore(Vector3 value) => new(value.X, value.Y, value.Z);
+}

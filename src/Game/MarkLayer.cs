@@ -1,0 +1,106 @@
+using System;
+using Godot;
+
+namespace SubnetZero.Game;
+
+/// <summary>
+/// Flat pictures on walls and on the ground, such as bullet holes. All of one kind are drawn at once, and there is a fixed
+/// number of them: a new one takes the place of the oldest. In the end they fade.
+/// </summary>
+public sealed partial class MarkLayer : MultiMeshInstance3D
+{
+    private const double FadeSeconds = 4;
+
+    /// <summary>Different for neighbours, so that marks on top of each other do not flicker.</summary>
+    private const float Lift = 0.004f;
+    private const int Lifts = 24;
+
+    private readonly double m_Seconds;
+    private readonly double m_GrowSeconds;
+    private readonly Mark[] m_Marks;
+    private double m_Now;
+    private int m_Next;
+
+    /// <param name="growSeconds">A new mark starts small and has its full size after this time.</param>
+    public MarkLayer(Texture2D picture, int capacity, double seconds, float roughness = 1, double growSeconds = 0)
+    {
+        m_Seconds = seconds;
+        m_GrowSeconds = growSeconds;
+        m_Marks = new Mark[capacity];
+        var material = new StandardMaterial3D
+        {
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            VertexColorUseAsAlbedo = true,
+            AlbedoTexture = picture,
+            Roughness = roughness,
+            TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
+        };
+        // The colors have to be switched on before the number is set.
+        Multimesh = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseColors = true,
+            Mesh = new QuadMesh { Size = Vector2.One, Material = material },
+            InstanceCount = capacity,
+            VisibleInstanceCount = 0,
+        };
+        CastShadow = ShadowCastingSetting.Off;
+        // The marks are spread over the whole map, and the engine would have to measure them again for each new one.
+        CustomAabb = new Aabb(new Vector3(-500, -200, -500), new Vector3(1000, 400, 1000));
+    }
+
+    /// <param name="normal">Direction the surface faces.</param>
+    public void Add(Vector3 position, Vector3 normal, float size, Color color)
+    {
+        int index = m_Next;
+        m_Next = (m_Next + 1) % m_Marks.Length;
+        // A quad looks along its positive Z axis.
+        Basis basis = Basis.LookingAt(-normal, Mathf.Abs(normal.Y) > 0.9f ? Vector3.Right : Vector3.Up);
+        basis = new Basis(normal, GD.Randf() * Mathf.Tau) * basis;
+        m_Marks[index] = new Mark(new Transform3D(basis, position + (normal * (Lift + (index % Lifts * 0.0002f)))), size, color, m_Now + m_Seconds);
+        Multimesh.VisibleInstanceCount = Math.Max(Multimesh.VisibleInstanceCount, index + 1);
+        Show(index, m_GrowSeconds > 0 ? 0.25f : 1);
+        Multimesh.SetInstanceColor(index, color);
+    }
+
+    public void Clear()
+    {
+        Multimesh.VisibleInstanceCount = 0;
+        m_Next = 0;
+        Array.Clear(m_Marks);
+    }
+
+    public override void _Process(double delta)
+    {
+        m_Now += delta;
+        for (int i = 0; i < Multimesh.VisibleInstanceCount; i++)
+        {
+            Mark mark = m_Marks[i];
+            double left = mark.End - m_Now;
+            if (left < -1)
+            {
+                continue;
+            }
+
+            if (left < FadeSeconds)
+            {
+                Multimesh.SetInstanceColor(i, mark.Color with { A = mark.Color.A * (float)Math.Clamp(left / FadeSeconds, 0, 1) });
+            }
+
+            double age = m_Seconds - left;
+            if (age < m_GrowSeconds + 0.1)
+            {
+                float share = (float)Math.Clamp(age / m_GrowSeconds, 0, 1);
+                Show(i, m_GrowSeconds > 0 ? 0.25f + (0.75f * Mathf.Sqrt(share)) : 1);
+            }
+        }
+    }
+
+    private void Show(int index, float share)
+    {
+        Mark mark = m_Marks[index];
+        Multimesh.SetInstanceTransform(index, new Transform3D(mark.Place.Basis.Scaled(Vector3.One * mark.Size * share), mark.Place.Origin));
+    }
+
+    private readonly record struct Mark(Transform3D Place, float Size, Color Color, double End);
+}
