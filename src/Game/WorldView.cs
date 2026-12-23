@@ -308,6 +308,8 @@ public sealed partial class WorldView : Node3D
         m_Fires.Add(patch);
     }
 
+    public bool HasSmoke => m_Clouds.Count > 0;
+
     /// <summary>0 to 1, how thick the smoke is at one place.</summary>
     public float SmokeAt(Vector3 position)
     {

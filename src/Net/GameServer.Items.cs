@@ -60,7 +60,7 @@ public sealed partial class GameServer
             int points = (int)MathF.Round(damage * MathF.Min(1, share * 1.25f));
             if (points > 0)
             {
-                Damage(victim, owner, points, weapon, HitZone.Chest);
+                Damage(victim, owner, points, weapon, HitZone.Chest, position);
             }
         }
 

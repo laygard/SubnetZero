@@ -10,7 +10,7 @@ Stand der Liste des Besitzers. **Ursache** ist im Code geprüft.
 | LOD wirkt seltsam | Modelle haben keine LOD-Stufen. Verdacht: Schatten enden sichtbar nach 40 bis 70 m | Körper |
 | Mündungsfeuer oder Schussanimation fehlt | Erledigt. Fehlte bei Schalldämpfern und Werfern und beim Blick durch das Zielfernrohr | Waffen |
 | Einige Waffen ohne Rückstoß, Rückstoß endet abrupt | Erledigt: schneller Stoß, kurzer Halt, weiche Rückkehr | Waffen |
-| Keine Reaktion auf eigene Treffer, keine Richtung | Es gibt nur einen Ton | HUD |
+| Keine Reaktion auf eigene Treffer, keine Richtung | Fertig: roter Bogen mit Richtung, kurzer roter Rand, Warnung bei wenig Leben | HUD |
 | Keine Nachlade-Animation | Erledigt | Waffen |
 | Keine Hülsen und Magazine | Erledigt | Waffen |
 | Keine Nahkampf-Animation | Erledigt | Waffen |
@@ -24,21 +24,21 @@ Stand der Liste des Besitzers. **Ursache** ist im Code geprüft.
 |---|---|---|
 | Eigener Schaden je Waffe | Ist da, siehe `docs/WAFFEN.md` | fertig |
 | Klänge austauschbar | Geht über Mods, siehe `docs/MODS.md` | fertig |
-| Jeder gegen jeden und Teams, Friendly Fire | Ist da, aber schwer zu finden | Regeln |
+| Jeder gegen jeden und Teams, Friendly Fire | Fertig, steht oben unter „Regeln“ | Regeln |
 | Feuermodus umschalten | Erledigt, Taste `V` | Waffen |
 | Zielen über Kimme und Korn | Erledigt | Waffen |
-| Ausrüstung wie bei Taktik-Shootern, Waffen aufheben | Aufheben ist da, Anzeige fehlt | HUD |
+| Ausrüstung wie bei Taktik-Shootern, Waffen aufheben | Fertig: Leiste mit Umrissen der Waffen | HUD |
 | Eigene Waffen je Seite | Fertig, abschaltbar | Regeln |
-| Zuschauen nach dem Tod | Erst in Modi mit Runden | HUD |
+| Zuschauen nach dem Tod | Fertig, in jedem Modus | HUD |
 | Blut, einstellbar | Fehlt | Körper |
 | Sterbe-Schrei und lustiges Fallen | Fehlt. Eigener Schrei, keine Aufnahme aus Filmen | Körper |
 | Splitter und Staub je Material | Nur Staub | Körper |
 | Schießstand | Fertig: eigene Map und eigener Modus mit Anzeige von Schaden und Entfernung | Regeln |
 | Mehrere Lager mit vielen Startpunkten | Fertig, 6 bis 9 Lager je Map | Regeln |
 | Bots mit allen Waffen | Fertig, auch Armbrust und Granatwerfer | Regeln |
-| Kaufmenü mit Maus und Vorschau, bessere Auswahl, Map-Bild von oben | Fehlt. Ziffern bleiben | HUD |
-| Map mit neuen Regeln neu starten | Server kann es, Menü im Paket HUD | Regeln |
-| Modi verständlich erklären | Texte fertig, Anzeige im Paket HUD | Regeln |
+| Kaufmenü mit Maus und Vorschau, bessere Auswahl, Map-Bild von oben | Fertig, die Ziffern sind geblieben | HUD |
+| Map mit neuen Regeln neu starten | Fertig, im Menü des Hosts | Regeln |
+| Modi verständlich erklären | Fertig, neben der Auswahl und in der Serverliste | Regeln |
 | Duck-Jump | Fertig, in der Luft ducken | Regeln |
-| Modernes HUD | Fehlt | HUD |
+| Modernes HUD | Fertig, auf echten Bildern noch zu prüfen | HUD |
 | Zufällige Fallen | Später | später |

@@ -1,0 +1,32 @@
+using System.Collections.Generic;
+using SubnetZero.Core;
+using SubnetZero.ModApi;
+using SubnetZero.Net;
+
+namespace SubnetZero.Game;
+
+/// <summary>Explains modes and sides in the menus.</summary>
+public static class ModeText
+{
+    /// <summary>What it is about, followed by the most important rules.</summary>
+    public static string Describe(GameModeInfo mode)
+    {
+        var lines = new List<string>
+        {
+            Loca.Text(mode.HasTeams ? "about.teams" : "about.solo"),
+            Loca.Text(mode.Respawn ? "about.respawn" : "about.rounds"),
+            Loca.Text(mode.Shop ? "about.shop" : mode.FreeWeapons ? "about.free_weapons" : "about.fixed_weapons"),
+        };
+        if (!mode.Bots)
+        {
+            lines.Add(Loca.Text("about.no_bots"));
+        }
+
+        string facts = "- " + string.Join("\n- ", lines);
+        return mode.DescriptionKey is string key ? $"{Loca.Text(key)}\n\n{facts}" : facts;
+    }
+
+    /// <summary>Whether a weapon belongs to the opponents of this player.</summary>
+    public static bool IsOfOtherSide(Weapon weapon, GameClient client) =>
+        weapon.Side is string side && client.IsAttacker is bool attacks && attacks != (side == CharacterInfo.Attackers);
+}

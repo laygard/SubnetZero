@@ -1,0 +1,173 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using SubnetZero.Core;
+using SubnetZero.ModApi;
+using SubnetZero.Net;
+
+namespace SubnetZero.Game;
+
+/// <summary>Choosing or buying weapons and changing the team, while the game goes on.</summary>
+public sealed partial class Main
+{
+    /// <summary>Choosing weapons freely or buying them, with the same digits in both cases.</summary>
+    public void ShowWeaponMenu() => OpenMenu(
+        new MenuPage(
+            () => Mode.Shop ? Loca.Text("shop.title", Loca.Number(m_Session!.Client.Own.Money)) : Loca.Text("weapons.title"),
+            () =>
+            {
+                List<MenuItem> items = m_WeaponClasses.Select(entry => new MenuItem(
+                    Loca.Text(entry.Key), HasMenuEntries(entry.Class) ? () => ShowWeaponClass(entry.Key, entry.Class) : null)).ToList();
+                if (Mode.Shop)
+                {
+                    items.Add(new MenuItem(Loca.Text("shop.grenades"), HasMenuEntries(WeaponClass.Grenade) ? () => ShowWeaponClass("shop.grenades", WeaponClass.Grenade) : null));
+                    items.Add(new MenuItem(Loca.Text("shop.equipment"), ShowEquipment));
+                }
+
+                return items;
+            },
+            CloseMenu,
+            () => Loca.Text("common.close"),
+            () => $"{(!Mode.Shop ? Loca.Text("weapons.note") : Loca.Text(m_Session!.Client.Own.ShopOpen ? "shop.note" : "shop.closed"))}\n\n{Loca.Text("menu.mouse_free")}",
+            () => PreviewOf(m_Session!.Client.ActiveWeapon)),
+        sideMenu: true, mouse: true);
+
+    public void ShowWeaponClass(string titleKey, WeaponClass weaponClass)
+    {
+        WeaponCatalog weapons = m_Session!.Client.Weapons;
+        OpenMenu(
+            new MenuPage(
+                () => Mode.Shop ? Loca.Text("shop.class_title", Loca.Text(titleKey).ToUpper(), Loca.Number(m_Session!.Client.Own.Money)) : Loca.Text(titleKey).ToUpper(),
+                () =>
+                {
+                    List<Weapon> all = weapons.All.Where(weapon => IsIn(weapon, weaponClass) && (!Mode.Shop || !weapon.Party)).ToList();
+                    List<Weapon?> places = Enumerable.Range(1, all.Max(weapon => weapon.MenuPosition)).Select(position => all.FirstOrDefault(weapon => weapon.MenuPosition == position)).ToList();
+                    // Two mods may have chosen the same digit.
+                    return places.Concat(all.Except(places)).Select(WeaponItem).ToList();
+                },
+                ShowWeaponMenu),
+            sideMenu: true, mouse: true);
+    }
+
+    private void ShowEquipment() => OpenMenu(
+        new MenuPage(
+            () => Loca.Text("shop.class_title", Loca.Text("shop.equipment").ToUpper(), Loca.Number(m_Session!.Client.Own.Money)),
+            () => m_Session!.Client.Content.Items.Where(item => item.MenuPosition > 0).OrderBy(item => item.MenuPosition)
+                .Select(item => PricedItem(item.Id, Loca.Text(item.NameKey), item.Price, ShopAdvice.Problem(item, m_Session.Client.Own), new MenuPreview(item.Id, Loca.Text(item.NameKey))
+                {
+                    Text = Loca.Text(item.Helmet ? "about.vest_helmet" : item.Armor > 0 ? "about.vest" : "about.item"),
+                })).ToList(),
+            ShowWeaponMenu),
+        sideMenu: true, mouse: true);
+
+    private bool HasMenuEntries(WeaponClass weaponClass) =>
+        m_Session!.Client.Weapons.All.Any(weapon => IsIn(weapon, weaponClass) && (!Mode.Shop || weapon.Price > 0));
+
+    /// <param name="problem">Key of the reason why it cannot be bought, or null.</param>
+    private MenuItem PricedItem(string id, string name, int price, string? problem, MenuPreview preview)
+    {
+        // What somebody has already can still be chosen. The server knows best and answers.
+        bool possible = problem is null or "shop.owned" or "shop.full";
+        preview = preview with
+        {
+            Title = $"{name}   {Loca.Text("game.money", Loca.Number(price))}",
+            Warning = problem is null ? "" : Loca.Text(problem),
+        };
+        return new MenuItem(Loca.Text("shop.entry", name, Loca.Number(price)), possible ? () =>
+        {
+            Buy(id);
+            CloseMenu();
+        } : null, preview);
+    }
+
+    /// <summary>The model of a weapon with its values.</summary>
+    private MenuPreview PreviewOf(Weapon weapon)
+    {
+        GameSession session = m_Session!;
+        return new MenuPreview(weapon.Id, Loca.Text(weapon.NameKey))
+        {
+            Model = () => session.CreateWeaponModel(weapon),
+            Facts = WeaponFacts.Of(weapon),
+            Text = HudLoadout.ModeOf(weapon),
+        };
+    }
+
+    private void Buy(string id)
+    {
+        GameClient client = m_Session!.Client;
+        // Everything bought in the same life belongs together and can be repeated with one key.
+        if (m_BoughtInLife != client.Life)
+        {
+            m_BoughtInLife = client.Life;
+            m_Bought.Clear();
+        }
+
+        m_Bought.Add(id);
+        client.Buy(id);
+    }
+
+    private void BuyAgain()
+    {
+        foreach (string id in m_Bought.ToList())
+        {
+            m_Session!.Client.Buy(id);
+        }
+    }
+
+    private void BuyProtection()
+    {
+        ItemInfo? best = m_Session!.Client.Content.Items.Where(item => item.Armor > 0 && item.MenuPosition > 0 && item.Price <= m_Session.Client.Own.Money)
+            .OrderByDescending(item => item.Price).FirstOrDefault();
+        if (best is not null)
+        {
+            m_Session.Client.Buy(best.Id);
+        }
+    }
+
+    public void ShowTeamMenu() => OpenMenu(
+        new MenuPage(
+            () => Loca.Text("team.title"),
+            () => new[] { "team.auto", "team.blue", "team.red" }.Select((key, team) => new MenuItem(
+                team != 0 && m_Session?.Client.Team == team ? Loca.Text("team.current", Loca.Text(key)) : Loca.Text(key),
+                () =>
+                {
+                    m_Session!.Client.WantedTeam = (byte)team;
+                    CloseMenu();
+                })).ToList(),
+            CloseMenu,
+            () => Loca.Text("common.close"),
+            () => $"{Loca.Text("team.note")}\n\n{Loca.Text("menu.mouse_free")}"),
+        sideMenu: true, mouse: true);
+
+
+    private MenuItem WeaponItem(Weapon? weapon)
+    {
+        if (weapon is null || m_Session is null)
+        {
+            return new MenuItem("-", null);
+        }
+
+        GameClient client = m_Session.Client;
+        byte number = client.Weapons.NumberOf(weapon.Id);
+        string name = Loca.Text(weapon.NameKey);
+        if (client.BannedWeapons.Contains(number))
+        {
+            return new MenuItem(Loca.Text("weapons.banned", name), null, PreviewOf(weapon) with { Warning = Loca.Text("shop.banned") });
+        }
+
+        if (Mode.Shop)
+        {
+            string? problem = ShopAdvice.Problem(weapon, client.Weapons, client.State, client.Own, client.BannedWeapons, ModeText.IsOfOtherSide(weapon, client));
+            return weapon.Price > 0 ? PricedItem(weapon.Id, name, weapon.Price, problem, PreviewOf(weapon)) : new MenuItem(name, null, PreviewOf(weapon));
+        }
+
+        bool chosen = client.State.Primary.Weapon == number || client.State.Secondary.Weapon == number || client.State.Melee.Weapon == number;
+        return new MenuItem(chosen ? Loca.Text("weapons.chosen", name) : name, () =>
+        {
+            m_Session.ChooseWeapon(number);
+            m_Settings.Save();
+            CloseMenu();
+        }, PreviewOf(weapon));
+    }
+}

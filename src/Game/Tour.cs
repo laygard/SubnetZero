@@ -5,6 +5,7 @@ using System.Linq;
 using System.Net;
 using System.Threading;
 using SubnetZero.Core;
+using SubnetZero.ModApi;
 using SubnetZero.Net;
 using Vector3 = System.Numerics.Vector3;
 
@@ -50,6 +51,8 @@ internal sealed class Tour(Main main, bool isShort, string role)
     private int m_Figure;
     private Godot.Camera3D? m_ObjectCamera;
     private string m_WaitForPhase = "";
+    private readonly Queue<(double Seconds, Action Action)> m_MenuSteps = new();
+    private bool m_MenusPlanned;
     private Thread? m_Thread;
     private volatile bool m_Stop;
 
@@ -58,8 +61,21 @@ internal sealed class Tour(Main main, bool isShort, string role)
     {
         if (main.Session is null)
         {
+            if (!m_MenusPlanned)
+            {
+                m_MenusPlanned = true;
+                PlanMenus(screenshot);
+            }
+
             if ((m_Wait -= delta) <= 0)
             {
+                if (m_MenuSteps.TryDequeue(out var menuStep))
+                {
+                    menuStep.Action();
+                    m_Wait = menuStep.Seconds;
+                    return false;
+                }
+
                 main.StartHosting();
                 Action<Action<string>> plan = role switch
                 {
@@ -123,6 +139,55 @@ internal sealed class Tour(Main main, bool isShort, string role)
             m_Extras.ForEach(extra => extra.Update(delta));
             Thread.Sleep(8);
         }
+    }
+
+    /// <summary>The pages with pictures, before a match is running.</summary>
+    private void PlanMenus(Action<string> screenshot)
+    {
+        if (role != "tour" || isShort)
+        {
+            return;
+        }
+
+        void Show(string name, Action open, int marked)
+        {
+            m_MenuSteps.Enqueue((0.4, () =>
+            {
+                open();
+                main.Menu.Mark(marked);
+            }));
+            m_MenuSteps.Enqueue((0.5, () => screenshot(name)));
+        }
+
+        Show("menu-host", main.ShowHostMenu, 1);
+        Show("menu-modes", main.ShowModes, 3);
+        // The last ones are the large maps of the base game or those of mods.
+        Show("menu-maps", main.ShowMaps, 3);
+        Show("menu-display", main.ShowDisplayOptions, 1);
+        Show("menu-crosshair", main.ShowCrosshairOptions, 1);
+    }
+
+    /// <summary>Hurts or kills the player of this tour, because nobody can say when a bot would do it.</summary>
+    private void HurtSelf(int damage)
+    {
+        ushort self = main.Session!.Client.Session.PlayerId;
+        main.Session.Host!.Ask(server =>
+        {
+            ((IScriptWorld)server).Players.First(player => player.Id == self).Hurt(damage, null);
+            return true;
+        });
+    }
+
+    /// <summary>Little health, a hit from the right and a hit marker at the same time.</summary>
+    private void ShowHit()
+    {
+        Hud hud = main.Session!.Hud;
+        GameClient client = main.Session.Client;
+        hud.ShowDamageFrom(main.GetViewport().GetCamera3D().Rotation.Y - (MathF.PI / 2), 0.3f);
+        hud.ShowHitMarker(HitKind.Head);
+        Weapon weapon = client.Weapons[client.Weapons.NumberOf("base:rifle_allround")];
+        hud.AddKill(new KillEntry("Hosti", client.Team, weapon, true, "Statist 4", (byte)(3 - client.Team), true));
+        hud.AddKill(new KillEntry("Statist 7", (byte)(3 - client.Team), weapon, false, "Statist 2", client.Team, false));
     }
 
     private void Plan(Action<string> screenshot)
@@ -213,6 +278,12 @@ internal sealed class Tour(Main main, bool isShort, string role)
         Step(0.6, () => screenshot("shop"));
         Step(0.5, () => main.ShowWeaponClass("shop.grenades", WeaponClass.Grenade));
         Step(0.6, () => screenshot("shop-grenades"));
+        Step(1.2, () =>
+        {
+            main.ShowWeaponClass("weapons.rifles", WeaponClass.Rifle);
+            main.Menu.Mark(4);
+        });
+        Step(0.6, () => screenshot("shop-rifles"));
         Step(0.5, () =>
         {
             main.Menu.Select(0);
@@ -228,6 +299,11 @@ internal sealed class Tour(Main main, bool isShort, string role)
         Step(0.4, () => m_Buttons = InputButtons.Fire);
         Step(3.4, () => m_Buttons = InputButtons.None);
         Step(0.5, () => screenshot("smoke"));
+        Step(0.3, () => HurtSelf(80));
+        Step(0, ShowHit);
+        Step(0.5, () => screenshot("hit"));
+        Step(3, () => HurtSelf(10000));
+        Step(0.5, () => screenshot("ghost"));
         Step(1, () =>
         {
             main.Session!.Hud.Visible = false;
@@ -243,6 +319,13 @@ internal sealed class Tour(Main main, bool isShort, string role)
 
     private void PlanMap(Action<string> screenshot)
     {
+        if (role == "freibad")
+        {
+            m_Steps.Enqueue((3, () => { }));
+            m_Steps.Enqueue((1.5, () => HurtSelf(10000)));
+            m_Steps.Enqueue((0.5, () => screenshot("ghost-free")));
+        }
+
         m_Steps.Enqueue((3, () =>
         {
             main.Session!.Hud.Visible = false;
