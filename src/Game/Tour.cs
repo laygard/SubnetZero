@@ -276,7 +276,7 @@ internal sealed class Tour(Main main, bool isShort, string role)
         Step(1, () => main.Session!.HoldAction("base:role", false));
         Step(1, () => main.Session!.ShowScore = true);
         Step(0.5, () => screenshot("players"));
-        Step(8, () => main.Session!.ShowScore = false);
+        Step(45, () => main.Session!.ShowScore = false);
         Step(1, () => LookAtObjects("body", 2.2f, 1.7f));
         Step(0.5, () => screenshot("body"));
         Step(1, () => LookAtObjects("weapons", 5, 3));
@@ -379,7 +379,7 @@ internal sealed class Tour(Main main, bool isShort, string role)
         {
             Vector3 eye = client.State.EyePosition;
             return client.GetRemotePlayers()
-                .Where(player => player.Alive && player.Team != client.Team)
+                .Where(player => player.Alive && (player.Team == 0 || player.Team != client.Team))
                 .Where(player =>
                 {
                     Vector3 way = player.Position + new Vector3(0, 1.2f, 0) - eye;

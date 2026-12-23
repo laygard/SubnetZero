@@ -79,6 +79,15 @@ public sealed partial class Hud : Control
         Place(m_Messages, LayoutPreset.TopRight, new Vector2(-760, 66), new Vector2(700, 26), HorizontalAlignment.Right);
         Place(m_ModLines, LayoutPreset.CenterLeft, new Vector2(60, 60));
         Place(m_Score, LayoutPreset.Center, new Vector2(-480, -330));
+        // Lines of the mode have to be readable in front of any wall.
+        m_ModLines.AddThemeStyleboxOverride("normal", new StyleBoxFlat
+        {
+            BgColor = new Color(0, 0, 0, 0.45f),
+            ContentMarginLeft = 12,
+            ContentMarginRight = 12,
+            ContentMarginTop = 6,
+            ContentMarginBottom = 6,
+        });
         m_Score.AddThemeStyleboxOverride("normal", new StyleBoxFlat
         {
             BgColor = new Color(0, 0, 0, 0.7f),
@@ -112,6 +121,7 @@ public sealed partial class Hud : Control
         }
 
         m_ModLines.Text = menuOpen || !playing ? "" : string.Join('\n', m_ModTexts.Values);
+        m_ModLines.Visible = m_ModLines.Text.Length > 0;
         m_Match.Text = FormatMatch(client);
         m_Controls.Text = m_ControlsLeft > 0 && playing ? Loca.Text(ControlsKey(client)) : "";
         if (!playing)

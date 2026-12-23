@@ -117,10 +117,12 @@ local function equip(player)
     if hides(player) then
         become(player, KINDS[math.random(#KINDS)], true)
         player:hud("help", "hunt.help_hide")
+        player:hud("help_sound", "hunt.help_sound")
     else
         player:give("base:smg_compact")
         player:give("base:pistol_revolver")
         player:hud("prop", "")
+        player:hud("help_sound", "")
         player:hud("help", "hunt.help_seek|" .. math.floor(setting("wrong_shot")))
     end
 end
@@ -163,7 +165,7 @@ local function wait_for_players()
         match.phase("waiting", 0)
         each(function(player)
             player:respawn()
-            for _, line in ipairs { "prop", "help", "left" } do player:hud(line, "") end
+            for _, line in ipairs { "prop", "help", "help_sound", "left" } do player:hud(line, "") end
         end)
     end
 end
