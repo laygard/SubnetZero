@@ -380,7 +380,10 @@ public sealed partial class AutoTest : Node
         string path = $"{m_ScreenshotFolder}/{m_Role}-{name}.png";
         Image image = GetViewport().GetTexture().GetImage();
         Error error = image.SavePng(path);
-        GD.Print($"screenshot {path}: {error}, {CountColors(image)} colors");
+        double draws = Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame);
+        double triangles = Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame);
+        double memory = Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / (1024 * 1024);
+        GD.Print($"screenshot {path}: {error}, {CountColors(image)} colors, {draws:0} draw calls, {triangles / 1000:0}k triangles, {memory:0} MB of video memory");
         CheckLayout(name);
     }
 
