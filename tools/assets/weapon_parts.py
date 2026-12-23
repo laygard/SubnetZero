@@ -21,10 +21,10 @@ def box(center, size, material, bevel=0.002, tilt=0.0, segments=1):
 
 def _sides(radius, wanted):
     """Small round parts need fewer corners to look round."""
-    for limit, count in ((0.0025, 8), (0.005, 12), (0.0085, 16), (0.013, 22), (0.021, 28)):
+    for limit, count in ((0.0025, 7), (0.005, 10), (0.0085, 14), (0.013, 20), (0.021, 26)):
         if radius < limit:
             return min(wanted, count)
-    return min(wanted, 40)
+    return min(wanted, 36)
 
 
 def lathe(profile, z, material, x=0.0, hole=0.0, sides=32, bevel=0.0):
@@ -187,7 +187,7 @@ def wire(path, radius, material, sides=14, closed=False):
 def knurled(profile, z, material, x=0.0, teeth=28, depth=0.0006, smooth_ends=1):
     """Turned part with a rough surface for the fingers. The first and last rings stay round."""
     bm = bmesh.new()
-    teeth = min(teeth, max(8, round(max(r for _, r in profile) * 1450)))
+    teeth = min(teeth, max(8, round(max(r for _, r in profile) * 1150)))
     sides, rings = teeth * 2, []
     for index, (y, r) in enumerate(profile):
         flat = index < smooth_ends or index >= len(profile) - smooth_ends
@@ -237,6 +237,14 @@ def around(item, degrees, z):
     return move(item, Matrix.Translation((0, 0, z)) @ Matrix.Rotation(math.radians(degrees), 4, "Y") @ Matrix.Translation((0, 0, -z)))
 
 
+def _volume(mesh):
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    volume = abs(bm.calc_volume(signed=True))
+    bm.free()
+    return volume
+
+
 def cut(item, *cutters):
     """Removes the volume of the cutters. They disappear afterwards."""
     cutters = list(flat(cutters))
@@ -245,14 +253,19 @@ def cut(item, *cutters):
         if not cutter.data.materials:
             cutter.data.materials.append(item.data.materials[0])
         group.objects.link(cutter)
-    # Cutters that overlap each other are taken one after the other.
-    for cutter in cutters:
-        modifier = item.modifiers.new("cut", "BOOLEAN")
-        modifier.operation, modifier.object, modifier.solver, modifier.material_mode = "DIFFERENCE", cutter, "EXACT", "TRANSFER"
-    bpy.context.view_layer.update()
-    mesh = bpy.data.meshes.new_from_object(item.evaluated_get(bpy.context.evaluated_depsgraph_get()))
-    item.modifiers.clear()
-    if len(mesh.polygons) == 0:
+    before = _volume(item.data)
+    for solver in ("EXACT", "MANIFOLD"):
+        # Cutters that overlap each other are taken one after the other.
+        for cutter in cutters:
+            modifier = item.modifiers.new("cut", "BOOLEAN")
+            modifier.operation, modifier.object, modifier.solver, modifier.material_mode = "DIFFERENCE", cutter, solver, "TRANSFER"
+        bpy.context.view_layer.update()
+        mesh = bpy.data.meshes.new_from_object(item.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+        item.modifiers.clear()
+        # Touching faces sometimes make the exact solver throw away everything.
+        if 0.02 * before < _volume(mesh) < before * 1.0001:
+            break
+    else:
         raise ValueError("cut left nothing over")
     bm = bmesh.new()
     bm.from_mesh(mesh)
@@ -450,6 +463,11 @@ def gas_block(y, z, tube_z, m, radius=0.0105, length=0.026, material="park"):
     item = body([S(y - length / 2, z - radius - 0.003, top, 0.0175, 0.004, radius * 2.2, 0.006), S(y + length / 2, z - radius - 0.003, top, 0.0175, 0.004, radius * 2.2, 0.006)], m[material], cap=0.0015)
     return [item, pin(y - length * 0.22, z - radius * 0.72, radius * 1.02, m, 0.0016, 12), pin(y + length * 0.22, z - radius * 0.72, radius * 1.02, m, 0.0016, 12),
             knurled([(y + length / 2 - 0.001, 0.0052), (y + length / 2 + 0.002, 0.0058), (y + length / 2 + 0.006, 0.0058), (y + length / 2 + 0.007, 0.005)], tube_z, m["steel"], teeth=14, depth=0.0005)]
+
+
+def tube_cap(m, y, radius, z, material="park"):
+    """Rough cap at the front of a magazine tube."""
+    return knurled([(y, radius * 0.95), (y + 0.001, radius), (y + 0.013, radius), (y + 0.016, radius * 0.86), (y + 0.0165, radius * 0.4)], z, m[material], teeth=24, depth=0.0007)
 
 
 # ---------- Receivers ----------

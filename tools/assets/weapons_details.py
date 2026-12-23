@@ -42,7 +42,7 @@ LOOPS = {
 
 
 # Weapons whose own builder already has all of this.
-REWORKED = ("rifle_allround", "pistol_standard", "shotgun_pump", "rifle_heavy", "rifle_budget", "rifle_budget_b", "rifle_burst", "rifle_silenced", "rifle_scoped", "pistol_revolver", "pistol_burst", "pistol_dual", "pistol_silenced", "pistol_auto", "shotgun_sawed", "shotgun_semi", "shotgun_auto", "smg_compact", "smg_cheap", "smg_fast", "smg_silenced", "smg_large", "smg_piercing")
+REWORKED = ("rifle_allround", "pistol_standard", "shotgun_pump", "rifle_heavy", "rifle_budget", "rifle_budget_b", "rifle_burst", "rifle_silenced", "rifle_scoped", "pistol_revolver", "pistol_burst", "pistol_dual", "pistol_silenced", "pistol_auto", "shotgun_sawed", "shotgun_semi", "shotgun_auto", "smg_compact", "smg_cheap", "smg_fast", "smg_silenced", "smg_large", "smg_piercing", "sniper_light", "sniper_heavy", "sniper_auto", "sniper_auto_b", "sniper_lever", "mg_light", "mg_medium", "mg_heavy")
 
 
 def details(name, m):
