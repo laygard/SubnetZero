@@ -31,6 +31,7 @@ public sealed class ServerHost : IDisposable
     public int Port => m_Server.Port;
     public GameSettings Settings => m_Server.Settings;
     public ServerStatus Status => m_Status;
+    public uint Ticks => m_Server.Tick;
 
     /// <summary>False if the search port is taken by another program. Players can then only join by address.</summary>
     public bool IsDiscoverable => m_Discovery is not null;

@@ -10,6 +10,7 @@ public struct PlayerState
     public const float StandingHeight = 1.8f;
     public const float CrouchingHeight = 1.3f;
     public const float EyeBelowTop = 0.15f;
+    public const float StepHeight = 0.3f;
 
     /// <summary>Center of the feet.</summary>
     public Vector3 Position;
@@ -18,13 +19,30 @@ public struct PlayerState
     public float Pitch;
     public bool OnGround;
     public bool Crouching;
-    public int FireCooldownTicks;
+
+    public byte ActiveSlot;
+    public WeaponSlot Primary;
+    public WeaponSlot Secondary;
+    public WeaponSlot Melee;
+    public ushort CooldownTicks;
+    public ushort ReloadTicks;
+
+    /// <summary>Position in the recoil pattern. Grows with every shot and recovers in pauses.</summary>
+    public float RecoilShots;
+
+    public bool TriggerHeld;
+    public bool Zoomed;
+
+    public readonly WeaponSlot Active => ActiveSlot switch
+    {
+        1 => Primary,
+        2 => Secondary,
+        _ => Melee,
+    };
 
     public readonly float Height => Crouching ? CrouchingHeight : StandingHeight;
 
     public readonly Vector3 EyePosition => Position + new Vector3(0f, Height - EyeBelowTop, 0f);
-
-    public readonly Vector3 LookDirection => DirectionFromAngles(Yaw, Pitch);
 
     public readonly Aabb Bounds => BoundsAt(Position, Height);
 

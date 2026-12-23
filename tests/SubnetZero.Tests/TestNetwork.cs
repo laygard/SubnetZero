@@ -93,11 +93,14 @@ internal sealed class TestMatch : IDisposable
     public readonly GameServer Server;
     public readonly List<TestPlayer> Players = [];
 
+    /// <summary>The simple hall without spawn protection, so tests can aim and count exactly.</summary>
+    public static GameSettings Defaults => new() { MapId = "testhall", RespawnSeconds = 0.5f, SpawnProtectionSeconds = 0 };
+
     private long m_NextTick = Stopwatch.GetTimestamp();
 
     public TestMatch(GameSettings? settings = null)
     {
-        Server = new GameServer(settings ?? new GameSettings { RespawnSeconds = 0.5f }, new UdpDatagramSocket(IPAddress.Loopback, 0));
+        Server = new GameServer(settings ?? Defaults, new UdpDatagramSocket(IPAddress.Loopback, 0));
     }
 
     public IPEndPoint EndPoint => new(IPAddress.Loopback, Server.Port);
@@ -170,7 +173,9 @@ internal sealed class TestMatch : IDisposable
 internal sealed class TestPlayer(GameClient client)
 {
     public readonly GameClient Client = client;
-    public readonly List<ShotEvent> Shots = [];
+    public readonly List<GameEvent> Shots = [];
+    public readonly List<GameEvent> Hits = [];
+    public byte Slot;
     public InputButtons Buttons;
     public float Yaw;
     public float Pitch;
@@ -178,10 +183,10 @@ internal sealed class TestPlayer(GameClient client)
     public void Update()
     {
         Client.Poll();
-        Client.Tick(Buttons, Yaw, Pitch);
-        while (Client.TryGetShot(out ShotEvent shot))
+        Client.Tick(Buttons, Yaw, Pitch, Slot);
+        while (Client.TryGetEvent(out GameEvent item))
         {
-            Shots.Add(shot);
+            (item.IsHit ? Hits : Shots).Add(item);
         }
     }
 

@@ -40,7 +40,7 @@ public sealed class GameClient : IDisposable
     private const double ConnectionTimeoutSeconds = 5;
     private const int InputsPerPacket = 6;
     private const int MaxPendingInputs = 256;
-    private const uint ShotMemory = 1000;
+    private const uint EventMemory = 1000;
     private const float SnapDistance = 2f;
     private const float CorrectionDecayPerSecond = 12f;
 
@@ -54,7 +54,7 @@ public sealed class GameClient : IDisposable
     private readonly byte[] m_Buffer = new byte[Protocol.MaxPacketSize];
     private readonly List<PlayerInput> m_PendingInputs = [];
     private readonly Dictionary<ushort, RemotePlayer> m_Remotes = [];
-    private readonly Queue<ShotEvent> m_Shots = new();
+    private readonly Queue<GameEvent> m_Events = new();
     private readonly Dictionary<ushort, RosterEntry[]> m_RosterParts = [];
     private SessionInfo? m_Session;
     private GameMap? m_Map;
@@ -68,8 +68,8 @@ public sealed class GameClient : IDisposable
     private bool m_HasTickOffset;
     private uint m_Sequence;
     private uint m_NewestSnapshot;
-    private readonly HashSet<uint> m_SeenShots = [];
-    private uint m_NewestShotId;
+    private readonly HashSet<uint> m_SeenEvents = [];
+    private uint m_NewestEventId;
     private uint m_RosterTick;
     private uint m_Life;
 
@@ -88,6 +88,21 @@ public sealed class GameClient : IDisposable
     public PlayerState State => m_State;
     public int Health { get; private set; }
     public bool Alive { get; private set; }
+    public byte Team { get; private set; }
+
+    /// <summary>Freshly started and not to be hurt yet.</summary>
+    public bool Protected { get; private set; }
+
+    public MatchState Match { get; private set; }
+    public WeaponCatalog Weapons { get; } = WeaponCatalog.BuiltIn;
+    public Weapon ActiveWeapon => Weapons[m_State.Active.Weapon];
+
+    // Wishes, sent along with every input. The server applies them when the rules allow it.
+    public byte WantedPrimary { get; set; } = byte.MaxValue;
+    public byte WantedSecondary { get; set; } = byte.MaxValue;
+
+    /// <summary>1 or 2, or 0 to stay.</summary>
+    public byte WantedTeam { get; set; }
     public double PingMilliseconds { get; private set; }
 
     /// <summary>Changes with every respawn. The view should then turn to <see cref="SpawnYaw"/>.</summary>
@@ -138,14 +153,14 @@ public sealed class GameClient : IDisposable
     /// Advances the own player by one tick. Call <see cref="SessionInfo.TickRate"/> times per second.
     /// Returns a predicted shot for immediate feedback; damage is decided by the server.
     /// </summary>
-    public ShotEvent? Tick(InputButtons buttons, float yaw, float pitch)
+    public Shot? Tick(InputButtons buttons, float yaw, float pitch, byte slot = 0)
     {
         if (Status != ClientStatus.Connected)
         {
             return null;
         }
 
-        PlayerInput input = new PlayerInput(++m_Sequence, buttons, yaw, pitch, ViewTick()).Normalized();
+        PlayerInput input = new PlayerInput(++m_Sequence, buttons, yaw, pitch, ViewTick(), slot).Normalized();
         m_PendingInputs.Add(input);
         if (m_PendingInputs.Count > MaxPendingInputs)
         {
@@ -154,7 +169,7 @@ public sealed class GameClient : IDisposable
 
         SendInputs();
         m_PreviousPosition = m_State.Position;
-        return Alive && Predict(input) ? TracePredictedShot() : null;
+        return Alive ? Predict(input) : null;
     }
 
     /// <summary>Position for drawing the own player.</summary>
@@ -172,7 +187,21 @@ public sealed class GameClient : IDisposable
         return m_Remotes.Values.Select(remote => remote.At(viewTick)).ToList();
     }
 
-    public bool TryGetShot(out ShotEvent shot) => m_Shots.TryDequeue(out shot);
+    public bool TryGetEvent(out GameEvent item) => m_Events.TryDequeue(out item);
+
+    /// <summary>Where the pellets of a shot end on this computer's screen. Only for drawing.</summary>
+    public IReadOnlyList<Vector3> TraceForDisplay(Shot shot, ushort shooterId)
+    {
+        if (shot.Weapon >= Weapons.All.Count)
+        {
+            return [];
+        }
+
+        Weapon weapon = Weapons[shot.Weapon];
+        List<PlayerPose> targets = GetRemotePlayers().Where(player => player.Alive && player.PlayerId != shooterId)
+            .Select(player => new PlayerPose(player.PlayerId, player.Position, player.Crouching)).ToList();
+        return shot.Directions(weapon.Pellets).Select(direction => HitTest.Trace(Map, shot.Origin, direction, weapon, targets).End).ToList();
+    }
 
     public void Dispose()
     {
@@ -189,24 +218,15 @@ public sealed class GameClient : IDisposable
         m_Socket.Dispose();
     }
 
-    private bool Predict(in PlayerInput input)
+    private Shot? Predict(PlayerInput input)
     {
-        PlayerMovement.Step(ref m_State, input, Map, Session.Movement, TickSeconds);
-        if (!input.Buttons.HasFlag(InputButtons.Fire) || m_State.FireCooldownTicks != 0)
+        if (Match.Phase == MatchPhase.Result)
         {
-            return false;
+            input = input with { Buttons = InputButtons.None };
         }
 
-        m_State.FireCooldownTicks = Session.FireIntervalTicks;
-        return true;
-    }
-
-    private ShotEvent TracePredictedShot()
-    {
-        IEnumerable<PlayerPose> targets = GetRemotePlayers().Where(player => player.Alive)
-            .Select(player => new PlayerPose(player.PlayerId, player.Position, player.Crouching));
-        ShotResult result = HitTest.Trace(Map, m_State.EyePosition, m_State.LookDirection, Session.WeaponRange, targets);
-        return new ShotEvent(0, Session.PlayerId, m_State.EyePosition, result.End, result.PlayerId, result.Zone, false);
+        PlayerMovement.Step(ref m_State, input, Map, Session.Movement, TickSeconds, WeaponHandling.SpeedFactor(m_State, Weapons));
+        return WeaponHandling.Step(ref m_State, input, Weapons, Session.Movement, Session.TickRate);
     }
 
     private double ViewTick() => Math.Max(0, (Now * Session.TickRate) + m_TickOffset - InterpolationTicks);
@@ -232,6 +252,7 @@ public sealed class GameClient : IDisposable
         int first = m_PendingInputs.Count - count;
         m_Writer.Begin(PacketType.Input).ULong(Session.Token)
             .UInt((uint)(Now * 1000)).UShort((ushort)Math.Clamp(PingMilliseconds, 0, ushort.MaxValue))
+            .Byte(WantedPrimary).Byte(WantedSecondary).Byte(WantedTeam)
             .UInt(m_PendingInputs[first].Sequence).Byte((byte)count);
         for (int i = first; i < m_PendingInputs.Count; i++)
         {
@@ -320,7 +341,7 @@ public sealed class GameClient : IDisposable
             return;
         }
 
-        if (m_Map.Hash != session.MapHash)
+        if (m_Map.Hash != session.MapHash || Weapons.Hash != session.WeaponsHash)
         {
             Disconnect(DisconnectReason.MapMismatch);
             return;
@@ -341,10 +362,14 @@ public sealed class GameClient : IDisposable
         bool alive = reader.Bool();
         uint life = reader.UInt();
         float spawnYaw = reader.Float();
+        byte team = reader.Byte();
+        bool isProtected = reader.Bool();
+        MatchState match = MessageFormat.ReadMatch(ref reader);
         PlayerState serverState = MessageFormat.ReadState(ref reader);
         int playerCount = reader.Byte();
-        int shotCount = reader.Byte();
-        if (reader.Failed)
+        int eventCount = reader.Byte();
+        bool validWeapons = Math.Max(serverState.Primary.Weapon, Math.Max(serverState.Secondary.Weapon, serverState.Melee.Weapon)) < Weapons.All.Count;
+        if (reader.Failed || !validWeapons)
         {
             return;
         }
@@ -366,20 +391,20 @@ public sealed class GameClient : IDisposable
             remote.Add(tick, player);
         }
 
-        for (int i = 0; i < shotCount; i++)
+        for (int i = 0; i < eventCount; i++)
         {
-            ShotEvent shot = MessageFormat.ReadShot(ref reader);
-            // Every shot arrives several times in case a packet is lost.
-            if (!reader.Failed && shot.EventId + ShotMemory > m_NewestShotId && m_SeenShots.Add(shot.EventId))
+            GameEvent item = MessageFormat.ReadEvent(ref reader);
+            // Every event arrives several times in case a packet is lost.
+            if (!reader.Failed && item.EventId + EventMemory > m_NewestEventId && m_SeenEvents.Add(item.EventId))
             {
-                m_NewestShotId = Math.Max(m_NewestShotId, shot.EventId);
-                m_Shots.Enqueue(shot);
+                m_NewestEventId = Math.Max(m_NewestEventId, item.EventId);
+                m_Events.Enqueue(item);
             }
         }
 
-        if (m_SeenShots.Count > ShotMemory * 2)
+        if (m_SeenEvents.Count > EventMemory * 2)
         {
-            m_SeenShots.RemoveWhere(id => id + ShotMemory <= m_NewestShotId);
+            m_SeenEvents.RemoveWhere(id => id + EventMemory <= m_NewestEventId);
         }
 
         if (tick <= m_NewestSnapshot)
@@ -396,6 +421,9 @@ public sealed class GameClient : IDisposable
         Health = health;
         Alive = alive;
         SpawnYaw = spawnYaw;
+        Team = team;
+        Protected = isProtected;
+        Match = match;
         Reconcile(serverState, lastInput, life);
     }
 
@@ -457,7 +485,7 @@ public sealed class GameClient : IDisposable
         for (int i = 0; i < entries.Length; i++)
         {
             entries[i] = new RosterEntry(
-                reader.UShort(), TextRules.Clean(reader.Text(), TextRules.MaxPlayerNameLength + 8), reader.UShort(), reader.UShort(), reader.UShort());
+                reader.UShort(), TextRules.Clean(reader.Text(), TextRules.MaxPlayerNameLength + 8), reader.Byte(), reader.UShort(), reader.UShort(), reader.UShort());
         }
 
         if (reader.Failed || tick < m_RosterTick)

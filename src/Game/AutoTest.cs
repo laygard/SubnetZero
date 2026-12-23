@@ -10,14 +10,17 @@ namespace SubnetZero.Game;
 /// <summary>
 /// Plays the acceptance test of phase 1 with two real game instances:
 /// one hosts, the other finds it by LAN search, joins, walks and shoots.
-/// Start with: godot -- --autotest host|join [--screenshots folder]
+/// "tour" shows the arena with several simulated players and takes pictures.
+/// Start with: godot -- --autotest host|join|tour [--screenshots folder]
 /// </summary>
 public sealed partial class AutoTest : Node
 {
     private const double TimeoutSeconds = 90;
 
     private readonly Main m_Main;
+    private readonly string m_Role;
     private readonly bool m_Hosting;
+    private readonly Tour? m_Tour;
     private readonly string? m_ScreenshotFolder;
     private readonly HashSet<string> m_Screenshots = [];
     private Vector3? m_OtherStart;
@@ -27,15 +30,26 @@ public sealed partial class AutoTest : Node
     private bool m_SawOtherMove;
     private bool m_WasHit;
     private bool m_ReachedLane;
+    private bool m_SawResult;
 
-    private AutoTest(Main main, bool hosting, string? screenshotFolder)
+    private AutoTest(Main main, string role, string? screenshotFolder)
     {
+        m_Role = role;
+        m_Tour = role == "tour" ? new Tour(main) : null;
         m_Main = main;
-        m_Hosting = hosting;
+        m_Hosting = role == "host";
         m_ScreenshotFolder = screenshotFolder;
     }
 
-    public string PlayerName => m_Hosting ? "Hosti" : "Gast";
+    public UserSettings CreateSettings() => new()
+    {
+        PlayerName = m_Hosting ? "Hosti" : "Gast",
+        HostName = "Autotest",
+        Language = "de",
+        HostMode = m_Tour is null ? GameModes.Deathmatch : GameModes.TeamDeathmatch,
+        HostMap = m_Tour is null ? "testhall" : "arena",
+        HostKillLimit = m_Tour is null ? 1 : 30,
+    };
 
     public static AutoTest? FromCommandLine(Main main)
     {
@@ -47,7 +61,7 @@ public sealed partial class AutoTest : Node
         }
 
         int folder = Array.IndexOf(arguments, "--screenshots");
-        return new AutoTest(main, arguments[index + 1] == "host", folder >= 0 && folder + 1 < arguments.Length ? arguments[folder + 1] : null);
+        return new AutoTest(main, arguments[index + 1], folder >= 0 && folder + 1 < arguments.Length ? arguments[folder + 1] : null);
     }
 
     public override void _Process(double delta)
@@ -56,6 +70,16 @@ public sealed partial class AutoTest : Node
         if (m_Time > TimeoutSeconds)
         {
             Finish(false, $"timeout; other moved: {m_SawOtherMove}, was hit: {m_WasHit}, menu: {m_Main.Menu.ShownText}");
+            return;
+        }
+
+        if (m_Tour is not null)
+        {
+            if (m_Tour.Update(delta, Screenshot))
+            {
+                Finish(true, "all pictures taken");
+            }
+
             return;
         }
 
@@ -69,7 +93,7 @@ public sealed partial class AutoTest : Node
         Observe(m_Main.Session);
         if (m_Time >= m_DoneAt)
         {
-            Finish(true, $"search, join, movement and hits work; ping {m_Main.Session.Client.PingMilliseconds:F1} ms");
+            Finish(true, $"search, join, movement, hits and match end work; ping {m_Main.Session.Client.PingMilliseconds:F1} ms");
         }
     }
 
@@ -140,19 +164,25 @@ public sealed partial class AutoTest : Node
 
         m_WasHit |= client.Health < client.Session.MaxHealth;
         ushort self = client.Session.PlayerId;
-        bool ownHit = session.ReceivedShots.Any(shot => shot.ShooterId == self && shot.VictimId != 0);
-        bool ownKill = session.ReceivedShots.Any(shot => shot.ShooterId == self && shot.Killed);
+        bool ownHit = session.ReceivedHits.Any(hit => hit.ShooterId == self);
+        bool ownKill = session.ReceivedHits.Any(hit => hit.ShooterId == self && hit.Killed);
         if (m_ReachedLane)
         {
             Screenshot("in-game");
         }
 
-        if (ownHit)
+        if (ownHit && client.Match.Phase == MatchPhase.Running)
         {
             Screenshot("hit");
         }
 
-        bool done = m_SawOtherMove && (m_Hosting ? m_WasHit && session.ReceivedShots.Any(shot => shot.Killed) : ownKill);
+        if (client.Match.Phase == MatchPhase.Result)
+        {
+            Screenshot("result");
+            m_SawResult = true;
+        }
+
+        bool done = m_SawResult && m_SawOtherMove && (m_Hosting ? m_WasHit && session.ReceivedHits.Any(hit => hit.Killed) : ownKill);
         if (done && m_DoneAt == double.MaxValue)
         {
             // The host stays longer, so that the guest can finish without a lost connection.
@@ -161,7 +191,7 @@ public sealed partial class AutoTest : Node
     }
 
     /// <summary>Walks to the free lane of the test hall. There the guest shoots at the host.</summary>
-    private (InputButtons Buttons, float Yaw, float Pitch) Drive(GameClient client)
+    private (InputButtons Buttons, float Yaw, float Pitch, byte Slot) Drive(GameClient client)
     {
         System.Numerics.Vector3 position = client.State.Position;
         var wall = new System.Numerics.Vector3(-17.5f, 0, 0);
@@ -187,21 +217,21 @@ public sealed partial class AutoTest : Node
                 way = new System.Numerics.Vector3(-1, 0, 0);
             }
 
-            return (InputButtons.Forward, MathF.Atan2(-way.X, -way.Z), 0);
+            return (InputButtons.Forward, MathF.Atan2(-way.X, -way.Z), 0, 1);
         }
 
         m_ReachedLane = true;
         PlayerSnapshot? other = client.GetRemotePlayers().Cast<PlayerSnapshot?>().FirstOrDefault(player => player is { Alive: true });
         if (other is not { } visible)
         {
-            return (InputButtons.None, client.State.Yaw, 0);
+            return (InputButtons.None, client.State.Yaw, 0, 1);
         }
 
         System.Numerics.Vector3 aim = System.Numerics.Vector3.Normalize(
             visible.Position + new System.Numerics.Vector3(0, 1.1f, 0) - client.State.EyePosition);
         bool clear = MathF.Abs(visible.Position.Z) < 1 && visible.Position.X < -10;
         InputButtons buttons = !m_Hosting && clear ? InputButtons.Fire : InputButtons.None;
-        return (buttons, MathF.Atan2(-aim.X, -aim.Z), MathF.Asin(aim.Y));
+        return (buttons, MathF.Atan2(-aim.X, -aim.Z), MathF.Asin(aim.Y), 1);
     }
 
     private async void Screenshot(string name)
@@ -213,7 +243,7 @@ public sealed partial class AutoTest : Node
 
         await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-        string path = $"{m_ScreenshotFolder}/{(m_Hosting ? "host" : "join")}-{name}.png";
+        string path = $"{m_ScreenshotFolder}/{m_Role}-{name}.png";
         Image image = GetViewport().GetTexture().GetImage();
         Error error = image.SavePng(path);
         GD.Print($"screenshot {path}: {error}, {CountColors(image)} colors");
@@ -264,7 +294,7 @@ public sealed partial class AutoTest : Node
 
     private void Finish(bool passed, string message)
     {
-        GD.Print($"AUTOTEST {(m_Hosting ? "host" : "join")} {(passed ? "PASSED" : "FAILED")}: {message}");
+        GD.Print($"AUTOTEST {m_Role} {(passed ? "PASSED" : "FAILED")}: {message}");
         SetProcess(false);
         GetTree().Quit(passed ? 0 : 1);
     }

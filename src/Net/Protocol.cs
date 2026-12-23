@@ -38,7 +38,7 @@ public static class Protocol
     public const ushort Magic = 0x5A53;
 
     /// <summary>Increase whenever a packet layout or the simulation changes.</summary>
-    public const ushort Version = 1;
+    public const ushort Version = 2;
 
     public const int DefaultGamePort = 47771;
     public const int DiscoveryPort = 47770;

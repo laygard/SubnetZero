@@ -11,21 +11,17 @@ public static class PlayerMovement
 {
     private const float Skin = 0.001f;
 
-    public static void Step(ref PlayerState state, in PlayerInput input, GameMap map, MovementSettings settings, float deltaSeconds)
+    public static void Step(ref PlayerState state, in PlayerInput input, GameMap map, MovementSettings settings, float deltaSeconds, float speedFactor = 1)
     {
         state.Yaw = input.Yaw;
         state.Pitch = input.Pitch;
-        if (state.FireCooldownTicks > 0)
-        {
-            state.FireCooldownTicks--;
-        }
-
         UpdateCrouch(ref state, input, map);
 
         Vector3 wish = WishDirection(input);
         float speed = state.Crouching ? settings.CrouchSpeed
             : input.Buttons.HasFlag(InputButtons.Walk) ? settings.WalkSpeed
             : settings.RunSpeed;
+        speed *= speedFactor;
         float maxChange = (state.OnGround ? settings.GroundAcceleration : settings.AirAcceleration) * deltaSeconds;
         var horizontal = new Vector3(state.Velocity.X, 0f, state.Velocity.Z);
         // In the air, no input means keeping momentum instead of braking.
@@ -42,12 +38,36 @@ public static class PlayerMovement
 
         vertical = MathF.Max(vertical - settings.Gravity * deltaSeconds, -settings.MaxFallSpeed);
         state.Velocity = new Vector3(horizontal.X, vertical, horizontal.Z);
+        bool canStep = state.OnGround && vertical <= 0;
         state.OnGround = false;
-
-        MoveAxis(ref state, map, 0, state.Velocity.X * deltaSeconds);
-        MoveAxis(ref state, map, 2, state.Velocity.Z * deltaSeconds);
+        MoveSideways(ref state, map, deltaSeconds, canStep);
         MoveAxis(ref state, map, 1, state.Velocity.Y * deltaSeconds);
     }
+
+    private static void MoveSideways(ref PlayerState state, GameMap map, float deltaSeconds, bool canStep)
+    {
+        PlayerState before = state;
+        MoveAxis(ref state, map, 0, before.Velocity.X * deltaSeconds);
+        MoveAxis(ref state, map, 2, before.Velocity.Z * deltaSeconds);
+        if (!canStep || state.Velocity == before.Velocity)
+        {
+            return;
+        }
+
+        // Something was in the way. Try the same movement a little higher, so stairs can be walked.
+        PlayerState raised = before;
+        MoveAxis(ref raised, map, 1, PlayerState.StepHeight);
+        MoveAxis(ref raised, map, 0, before.Velocity.X * deltaSeconds);
+        MoveAxis(ref raised, map, 2, before.Velocity.Z * deltaSeconds);
+        MoveAxis(ref raised, map, 1, -PlayerState.StepHeight);
+        if (raised.OnGround && HorizontalDistance(before, raised) > HorizontalDistance(before, state) + 0.0001f)
+        {
+            state = raised with { Velocity = new Vector3(raised.Velocity.X, before.Velocity.Y, raised.Velocity.Z), OnGround = false };
+        }
+    }
+
+    private static float HorizontalDistance(in PlayerState from, in PlayerState to) =>
+        new Vector2(to.Position.X - from.Position.X, to.Position.Z - from.Position.Z).Length();
 
     private static void UpdateCrouch(ref PlayerState state, in PlayerInput input, GameMap map)
     {

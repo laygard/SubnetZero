@@ -11,11 +11,11 @@ public readonly record struct Aabb(Vector3 Min, Vector3 Max)
         Min.Y < other.Max.Y && Max.Y > other.Min.Y &&
         Min.Z < other.Max.Z && Max.Z > other.Min.Z;
 
-    /// <summary>Distance along the ray to the entry point, or null if the ray misses within <paramref name="maxDistance"/>.</summary>
-    public float? Raycast(Vector3 origin, Vector3 direction, float maxDistance)
+    /// <summary>Distances along the ray where it enters and leaves the box, or null if it misses. Both are at least 0.</summary>
+    public (float Near, float Far)? Intersect(Vector3 origin, Vector3 direction)
     {
         float near = 0f;
-        float far = maxDistance;
+        float far = float.MaxValue;
         for (int axis = 0; axis < 3; axis++)
         {
             float start = origin[axis];
@@ -40,6 +40,6 @@ public readonly record struct Aabb(Vector3 Min, Vector3 Max)
             }
         }
 
-        return near;
+        return (near, far);
     }
 }

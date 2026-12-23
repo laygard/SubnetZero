@@ -94,18 +94,22 @@ jobs:
           ! grep -E "SCRIPT ERROR|Unhandled|Exception" host.log join.log
       - name: Screenshots with software rendering
         continue-on-error: true
-        timeout-minutes: 8
+        timeout-minutes: 12
         run: |
           set -uo pipefail
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri > /dev/null
           mkdir -p screenshots
           for role in host join; do
-            timeout 200 xvfb-run -a -s "-screen 0 1280x720x24" godot --path src/Game --audio-driver Dummy \
+            # Separate user folders: two instances must not write the same shader cache at the same time.
+            XDG_DATA_HOME="$RUNNER_TEMP/$role" timeout 200 xvfb-run -a -s "-screen 0 1280x720x24" godot --path src/Game --audio-driver Dummy \
               --rendering-method gl_compatibility --windowed --resolution 1280x720 \
               -- --autotest $role --screenshots "$PWD/screenshots" > shots-$role.log 2>&1 &
           done
           wait
-          grep -hE "AUTOTEST|screenshot|layout|ERROR" shots-*.log
+          timeout 240 xvfb-run -a -s "-screen 0 1280x720x24" godot --path src/Game --audio-driver Dummy \
+            --rendering-method gl_compatibility --windowed --resolution 1280x720 \
+            -- --autotest tour --screenshots "$PWD/screenshots" > shots-tour.log 2>&1
+          grep -hE -A2 "AUTOTEST|screenshot|layout|ERROR" shots-*.log
       - uses: actions/upload-artifact@v7
         with:
           name: screenshots
@@ -136,6 +140,33 @@ jobs:
           name: SubnetZero-macOS
           path: builds/macos
           if-no-files-found: error
+
+  # Keeps only the newest pictures in a separate branch, so they can be linked and viewed without a download.
+  publish-screenshots:
+    name: Publish screenshots
+    needs: game
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: screenshots
+          path: screenshots
+      - name: Push to branch ci-screenshots
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd screenshots
+          git init -q -b ci-screenshots
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -qm "Screenshots of ${{ github.sha }}"
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}.git" ci-screenshots
 
   exported:
     name: Exported game (${{ matrix.system }})

@@ -3,35 +3,57 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using Godot;
+using SubnetZero.Core;
 using SubnetZero.Net;
 
 namespace SubnetZero.Game;
 
-/// <summary>Crosshair, health, messages and score table.</summary>
+/// <summary>Crosshair, health, ammunition, match state, messages and score table.</summary>
 public sealed partial class Hud : Control
 {
     private const double HitMarkerSeconds = 0.2;
     private const double MessageSeconds = 5;
+    private const double NoticeSeconds = 3;
+    private const double ControlsSeconds = 15;
 
     private readonly Label m_Health = CreateLabel(38);
-    private readonly Label m_Status = CreateLabel(20);
-    private readonly Label m_Host = CreateLabel(30);
+    private readonly Label m_Weapon = CreateLabel(24);
+    private readonly Label m_Ammo = CreateLabel(38);
+    private readonly Label m_Status = CreateLabel(18);
+    private readonly Label m_Host = CreateLabel(24);
+    private readonly Label m_Match = CreateLabel(30);
     private readonly Label m_Center = CreateLabel(30);
+    private readonly Label m_Banner = CreateLabel(60);
+    private readonly Label m_Controls = CreateLabel(20);
     private readonly Label m_Messages = CreateLabel(20);
     private readonly Label m_Score = CreateLabel(24);
+    private readonly ColorRect m_Pain = new() { Color = new Color(0.8f, 0, 0, 0), MouseFilter = MouseFilterEnum.Ignore };
     private readonly List<(string Text, double Left)> m_MessageList = [];
+    private string m_Notice = "";
+    private double m_NoticeLeft;
+    private double m_ControlsLeft = ControlsSeconds;
     private double m_HitMarkerLeft;
+    private float m_CrosshairGap = 6;
+    private bool m_Scoped;
+    private bool m_ShowCrosshair;
 
     public override void _Ready()
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
+        AddChild(m_Pain);
+        m_Pain.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         Place(m_Health, LayoutPreset.BottomLeft, new Vector2(60, -100));
+        Place(m_Ammo, LayoutPreset.BottomRight, new Vector2(-460, -100), new Vector2(400, 45), HorizontalAlignment.Right);
+        Place(m_Weapon, LayoutPreset.BottomRight, new Vector2(-460, -140), new Vector2(400, 30), HorizontalAlignment.Right);
         Place(m_Status, LayoutPreset.TopLeft, new Vector2(60, 24));
-        Place(m_Host, LayoutPreset.TopLeft, new Vector2(60, 60));
-        Place(m_Center, LayoutPreset.Center, new Vector2(-600, 90), new Vector2(1200, 0), HorizontalAlignment.Center);
-        Place(m_Messages, LayoutPreset.TopRight, new Vector2(-760, 24), new Vector2(700, 0), HorizontalAlignment.Right);
-        Place(m_Score, LayoutPreset.Center, new Vector2(-420, -360));
+        Place(m_Host, LayoutPreset.TopLeft, new Vector2(60, 56));
+        Place(m_Match, LayoutPreset.CenterTop, new Vector2(-450, 20), new Vector2(900, 36), HorizontalAlignment.Center);
+        Place(m_Controls, LayoutPreset.CenterBottom, new Vector2(-500, -60), new Vector2(1000, 26), HorizontalAlignment.Center);
+        Place(m_Center, LayoutPreset.Center, new Vector2(-600, 110), new Vector2(1200, 40), HorizontalAlignment.Center);
+        Place(m_Banner, LayoutPreset.CenterTop, new Vector2(-450, 100), new Vector2(900, 76), HorizontalAlignment.Center);
+        Place(m_Messages, LayoutPreset.TopRight, new Vector2(-760, 66), new Vector2(700, 26), HorizontalAlignment.Right);
+        Place(m_Score, LayoutPreset.Center, new Vector2(-480, -330));
         m_Score.AddThemeStyleboxOverride("normal", new StyleBoxFlat
         {
             BgColor = new Color(0, 0, 0, 0.7f),
@@ -43,27 +65,55 @@ public sealed partial class Hud : Control
         m_Score.Visible = false;
     }
 
-    public void ShowState(GameClient client, string hostInfo, bool showScore)
+    public void ShowState(GameClient client, string hostInfo, bool showScore, float fieldOfView, bool menuOpen)
     {
         bool connected = client.Status == ClientStatus.Connected;
-        m_Health.Text = connected ? Loca.Text("game.health", client.Health) : "";
+        bool playing = connected && client.Match.Phase == MatchPhase.Running;
         m_Status.Text = Loca.Text("game.status", Engine.GetFramesPerSecond(), Math.Round(client.PingMilliseconds));
-        m_Host.Text = hostInfo;
-        m_Center.Text = !connected ? Loca.Text("game.connecting") : client.Alive || client.Life == 0 ? "" : Loca.Text("game.dead");
-        m_Score.Visible = showScore && connected;
+        // Only as long as somebody may still be waiting for the address. Later it is shown with the score.
+        m_Host.Text = !menuOpen && (client.Roster.Count < 2 || showScore) ? hostInfo : "";
+        m_Score.Visible = connected && (showScore || !playing) && !menuOpen;
+        m_Banner.Text = "";
+        m_ShowCrosshair = playing && client.Alive;
+        if (!connected)
+        {
+            m_Center.Text = Loca.Text("game.connecting");
+            return;
+        }
+
         if (m_Score.Visible)
         {
-            m_Score.Text = FormatScore(client.Roster);
+            m_Score.Text = FormatScore(client);
         }
+
+        m_Match.Text = FormatMatch(client);
+        m_Controls.Text = m_ControlsLeft > 0 && playing ? Loca.Text(client.Session.HasTeams ? "game.controls" : "game.controls_solo") : "";
+        if (!playing)
+        {
+            m_Banner.Text = FormatResult(client);
+            m_Center.Text = "";
+            m_Health.Text = m_Ammo.Text = m_Weapon.Text = "";
+            m_Scoped = false;
+            QueueRedraw();
+            return;
+        }
+
+        m_Health.Text = Loca.Text("game.health", client.Health);
+        m_Center.Text = CenterText(client);
+        ShowWeapon(client, fieldOfView);
     }
 
-    public void ShowHitMarker()
-    {
-        m_HitMarkerLeft = HitMarkerSeconds;
-        QueueRedraw();
-    }
+    public void ShowHitMarker() => m_HitMarkerLeft = HitMarkerSeconds;
+
+    public void ShowPain(float share) => m_Pain.Color = m_Pain.Color with { A = Mathf.Clamp(m_Pain.Color.A + (share * 0.5f), 0, 0.45f) };
 
     public void AddMessage(string text) => m_MessageList.Add((text, MessageSeconds));
+
+    public void ShowNotice(string text)
+    {
+        m_Notice = text;
+        m_NoticeLeft = NoticeSeconds;
+    }
 
     public override void _Process(double delta)
     {
@@ -74,20 +124,28 @@ public sealed partial class Hud : Control
 
         m_MessageList.RemoveAll(message => message.Left <= 0);
         m_Messages.Text = string.Join('\n', m_MessageList.TakeLast(6).Select(message => message.Text));
-        if (m_HitMarkerLeft > 0)
-        {
-            m_HitMarkerLeft -= delta;
-            QueueRedraw();
-        }
+        m_HitMarkerLeft -= delta;
+        m_NoticeLeft -= delta;
+        m_ControlsLeft -= delta;
+        m_Pain.Color = m_Pain.Color with { A = Mathf.MoveToward(m_Pain.Color.A, 0, (float)delta * 0.8f) };
+        QueueRedraw();
     }
 
     public override void _Draw()
     {
         Vector2 center = Size / 2f;
-        foreach (Vector2 direction in new[] { Vector2.Up, Vector2.Down, Vector2.Left, Vector2.Right })
+        if (m_Scoped)
         {
-            DrawLine(center + (direction * 5), center + (direction * 14), Colors.Black, 4);
-            DrawLine(center + (direction * 6), center + (direction * 13), Colors.LightGreen, 2);
+            DrawScope(center);
+        }
+        else if (m_ShowCrosshair)
+        {
+            foreach (Vector2 direction in new[] { Vector2.Up, Vector2.Down, Vector2.Left, Vector2.Right })
+            {
+                Vector2 start = center + (direction * m_CrosshairGap);
+                DrawLine(start - direction, start + (direction * 11), new Color(0, 0, 0, 0.7f), 4);
+                DrawLine(start, start + (direction * 10), new Color(0.55f, 1f, 0.55f), 2);
+            }
         }
 
         if (m_HitMarkerLeft > 0)
@@ -99,12 +157,91 @@ public sealed partial class Hud : Control
         }
     }
 
-    private static string FormatScore(IReadOnlyList<RosterEntry> roster)
+    private void DrawScope(Vector2 center)
     {
-        var text = new StringBuilder(Loca.Text("score.header"));
-        foreach (RosterEntry entry in roster.OrderByDescending(entry => entry.Kills).ThenBy(entry => entry.Deaths))
+        float radius = Size.Y * 0.47f;
+        // One thick ring covers everything around the circle, whatever the screen format.
+        float outer = Size.Length();
+        DrawArc(center, (radius + outer) / 2, 0, Mathf.Tau, 128, Colors.Black, outer - radius, true);
+        DrawLine(center - new Vector2(radius, 0), center + new Vector2(radius, 0), Colors.Black, 2);
+        DrawLine(center - new Vector2(0, radius), center + new Vector2(0, radius), Colors.Black, 2);
+        DrawCircle(center, 2.5f, new Color(0.9f, 0.1f, 0.1f));
+    }
+
+    private string CenterText(GameClient client)
+    {
+        if (!client.Alive && client.Life != 0)
         {
-            text.Append($"\n{entry.Name,-28}{entry.Kills,5}{entry.Deaths,8}{entry.PingMilliseconds,6}");
+            return Loca.Text("game.dead");
+        }
+
+        if (m_NoticeLeft > 0)
+        {
+            return m_Notice;
+        }
+
+        return client.State.ReloadTicks > 0 ? Loca.Text("game.reloading") : client.Protected ? Loca.Text("game.protected") : "";
+    }
+
+    private void ShowWeapon(GameClient client, float fieldOfView)
+    {
+        Weapon weapon = client.ActiveWeapon;
+        WeaponSlot slot = client.State.Active;
+        m_Weapon.Text = client.Alive ? Loca.Text(weapon.NameKey) : "";
+        m_Ammo.Text = client.Alive && weapon.Magazine > 0 ? Loca.Text("game.ammo", slot.Magazine, slot.Reserve) : "";
+        m_Scoped = client.Alive && client.State.Zoomed;
+        float spread = WeaponHandling.SpreadOf(client.State, weapon, client.Session.Movement);
+        float pixels = Mathf.Tan(spread) / Mathf.Tan(Mathf.DegToRad(fieldOfView) / 2) * Size.Y / 2;
+        m_CrosshairGap = Mathf.Lerp(m_CrosshairGap, 4 + Mathf.Min(pixels, 160), 0.35f);
+    }
+
+    private static string FormatMatch(GameClient client)
+    {
+        MatchState match = client.Match;
+        if (match.Phase == MatchPhase.Result)
+        {
+            return Loca.Text("result.next", match.SecondsLeft);
+        }
+
+        string time = match.SecondsLeft > 0 ? $"{match.SecondsLeft / 60}:{match.SecondsLeft % 60:00}" : "";
+        int own = client.Roster.FirstOrDefault(entry => entry.PlayerId == client.Session.PlayerId).Kills;
+        int best = client.Roster.Select(entry => (int)entry.Kills).DefaultIfEmpty().Max();
+        string score = client.Session.HasTeams
+            ? Loca.Text("game.score_teams", time, match.BlueKills, match.RedKills)
+            : Loca.Text("game.score_solo", time, own, best);
+        return client.Session.KillLimit > 0 ? $"{score}   {Loca.Text("game.goal", client.Session.KillLimit)}" : score;
+    }
+
+    private static string FormatResult(GameClient client)
+    {
+        ushort winner = client.Match.Winner;
+        if (winner == 0)
+        {
+            return Loca.Text("result.draw");
+        }
+
+        return client.Session.HasTeams
+            ? Loca.Text(winner == 1 ? "result.blue" : "result.red")
+            : Loca.Text("result.player", client.Roster.FirstOrDefault(entry => entry.PlayerId == winner).Name ?? "?");
+    }
+
+    private static string FormatScore(GameClient client)
+    {
+        const int MaxRows = 20;
+        var text = new StringBuilder(Loca.Text("score.header"));
+        IEnumerable<RosterEntry> sorted = client.Roster.OrderByDescending(entry => entry.Kills).ThenBy(entry => entry.Deaths);
+        foreach (IGrouping<byte, RosterEntry> team in sorted.GroupBy(entry => entry.Team).OrderBy(group => group.Key))
+        {
+            if (team.Key != 0)
+            {
+                text.Append($"\n\n{Loca.Text(team.Key == 1 ? "team.blue" : "team.red")}");
+            }
+
+            foreach (RosterEntry entry in team.Take(client.Session.HasTeams ? MaxRows / 2 : MaxRows))
+            {
+                string mark = entry.PlayerId == client.Session.PlayerId ? ">" : " ";
+                text.Append($"\n{mark}{entry.Name,-27}{entry.Kills,5}{entry.Deaths,8}{entry.PingMilliseconds,6}");
+            }
         }
 
         return text.ToString();

@@ -15,6 +15,18 @@ public sealed partial class Main : Node
 {
     private const double NoServerHintSeconds = 4;
 
+    /// <summary>The digits are final. Classes without weapons are shown in grey until they are filled.</summary>
+    private static readonly (string Key, WeaponClass Class)[] m_WeaponClasses =
+    [
+        ("weapons.pistols", WeaponClass.Pistol),
+        ("weapons.shotguns", WeaponClass.Shotgun),
+        ("weapons.smgs", WeaponClass.Smg),
+        ("weapons.rifles", WeaponClass.Rifle),
+        ("weapons.snipers", WeaponClass.Sniper),
+        ("weapons.machine_guns", WeaponClass.MachineGun),
+        ("weapons.special", WeaponClass.Melee),
+    ];
+
     private readonly TextMenu m_Menu = new();
     private readonly ColorRect m_Background = new() { Color = new Color(0.09f, 0.11f, 0.13f) };
     private readonly List<ulong> m_ServerSlots = [];
@@ -47,7 +59,7 @@ public sealed partial class Main : Node
         }
         else
         {
-            m_Settings = new UserSettings { PlayerName = test.PlayerName, HostName = "Autotest", Language = "de" };
+            m_Settings = test.CreateSettings();
             Loca.SetLanguage(m_Settings.Language);
             AddChild(test);
         }
@@ -84,10 +96,22 @@ public sealed partial class Main : Node
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (m_Session is not null && !m_Menu.IsOpen && @event is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Escape })
+        if (m_Session is null || m_Menu.IsOpen || @event is not InputEventKey { Pressed: true, Echo: false } key)
+        {
+            return;
+        }
+
+        Action? open = key.PhysicalKeycode switch
+        {
+            Key.Escape => ShowGameMenu,
+            Key.B when m_Session.Client.Status == ClientStatus.Connected => ShowWeaponMenu,
+            Key.M when m_Session.Client.Status == ClientStatus.Connected && m_Session.Client.Session.HasTeams => ShowTeamMenu,
+            _ => null,
+        };
+        if (open is not null)
         {
             GetViewport().SetInputAsHandled();
-            ShowGameMenu();
+            open();
         }
     }
 
@@ -140,6 +164,12 @@ public sealed partial class Main : Node
                     string name = TextRules.Clean(text, TextRules.MaxServerNameLength);
                     m_Settings.HostName = name.Length > 0 ? name : m_Settings.HostName;
                 })),
+                new MenuItem(Loca.Text("host.mode", Loca.Text($"mode.{m_Settings.HostMode}")), () =>
+                    m_Settings.HostMode = Next(GameModes.All, m_Settings.HostMode)),
+                new MenuItem(Loca.Text("host.map", Loca.Text($"map.{m_Settings.HostMap}")), () =>
+                    m_Settings.HostMap = Next(GameMap.BuiltInIds, m_Settings.HostMap)),
+                NumberItem("host.kills", m_Settings.HostKillLimit, 10000, value => m_Settings.HostKillLimit = value),
+                NumberItem("host.time", m_Settings.HostTimeMinutes, 1440, value => m_Settings.HostTimeMinutes = value),
                 new MenuItem(Loca.Text("host.players", m_Settings.HostMaxPlayers), () => m_Menu.Edit(m_Settings.HostMaxPlayers.ToString(), 5, text =>
                 {
                     if (int.TryParse(text, out int players))
@@ -167,6 +197,10 @@ public sealed partial class Main : Node
                 ServerName = m_Settings.HostName,
                 MaxPlayers = m_Settings.HostMaxPlayers,
                 Password = m_HostPassword,
+                ModeId = m_Settings.HostMode,
+                MapId = m_Settings.HostMap,
+                KillLimit = m_Settings.HostKillLimit,
+                TimeLimitSeconds = m_Settings.HostTimeMinutes * 60,
             });
             StartSession(new IPEndPoint(IPAddress.Loopback, host.Port), m_HostPassword, host);
         }
@@ -175,6 +209,48 @@ public sealed partial class Main : Node
             m_Notice = Loca.Text("host.failed", exception.Message);
         }
     }
+
+    public void ShowWeaponMenu() => OpenMenu(
+        new MenuPage(
+            () => Loca.Text("weapons.title"),
+            () => m_WeaponClasses.Select(entry => new MenuItem(
+                Loca.Text(entry.Key),
+                WeaponCatalog.BuiltIn.All.Any(weapon => weapon.Class == entry.Class) ? () => ShowWeaponClass(entry.Key, entry.Class) : null)).ToList(),
+            CloseMenu,
+            () => Loca.Text("common.close"),
+            () => Loca.Text("weapons.note")),
+        sideMenu: true);
+
+    public void ShowWeaponClass(string titleKey, WeaponClass weaponClass)
+    {
+        WeaponCatalog weapons = WeaponCatalog.BuiltIn;
+        OpenMenu(
+            new MenuPage(
+                () => Loca.Text(titleKey).ToUpper(),
+                () =>
+                {
+                    int last = weapons.All.Where(weapon => weapon.Class == weaponClass).Max(weapon => weapon.MenuPosition);
+                    return Enumerable.Range(1, last).Select(position => WeaponItem(
+                        weapons.All.FirstOrDefault(weapon => weapon.Class == weaponClass && weapon.MenuPosition == position))).ToList();
+                },
+                ShowWeaponMenu),
+            sideMenu: true);
+    }
+
+    public void ShowTeamMenu() => OpenMenu(
+        new MenuPage(
+            () => Loca.Text("team.title"),
+            () => new[] { "team.auto", "team.blue", "team.red" }.Select((key, team) => new MenuItem(
+                team != 0 && m_Session?.Client.Team == team ? Loca.Text("team.current", Loca.Text(key)) : Loca.Text(key),
+                () =>
+                {
+                    m_Session!.Client.WantedTeam = (byte)team;
+                    CloseMenu();
+                })).ToList(),
+            CloseMenu,
+            () => Loca.Text("common.close"),
+            () => Loca.Text("team.note")),
+        sideMenu: true);
 
     public void Join(IPEndPoint server, string password) => StartSession(server, password, null);
 
@@ -212,7 +288,7 @@ public sealed partial class Main : Node
         }
 
         string text = Loca.Text(
-            "find.entry", server.Info.Name, server.Info.MapId, server.Info.Players, server.Info.MaxPlayers, Math.Max(1, Math.Round(server.PingMilliseconds)));
+            "find.entry", server.Info.Name, NameOfMap(server.Info.MapId), server.Info.Players, server.Info.MaxPlayers, Math.Max(1, Math.Round(server.PingMilliseconds)));
         if (server.IsFull)
         {
             return new MenuItem($"{text}   {Loca.Text("find.full")}", null);
@@ -335,12 +411,51 @@ public sealed partial class Main : Node
     private MenuItem EnterPasswordItem() => new(Loca.Text("leave.enter_password"), () =>
         m_Menu.Edit("", 32, password => Join(m_LastServer!, password.Trim()), secret: true));
 
-    private void OpenMenu(MenuPage page)
+    private MenuItem WeaponItem(Weapon? weapon)
     {
-        Input.MouseMode = Input.MouseModeEnum.Visible;
+        if (weapon is null || m_Session is null)
+        {
+            return new MenuItem("-", null);
+        }
+
+        GameClient client = m_Session.Client;
+        byte number = client.Weapons.NumberOf(weapon.Id);
+        string name = Loca.Text(weapon.NameKey);
+        bool chosen = client.State.Primary.Weapon == number || client.State.Secondary.Weapon == number;
+        return new MenuItem(chosen ? Loca.Text("weapons.chosen", name) : name, () =>
+        {
+            m_Session.ChooseWeapon(number);
+            m_Settings.Save();
+            CloseMenu();
+        });
+    }
+
+    private MenuItem NumberItem(string key, int value, int maximum, Action<int> set) => new(
+        Loca.Text(key, value == 0 ? Loca.Text("host.unlimited") : value),
+        () => m_Menu.Edit(value.ToString(), 5, text =>
+        {
+            if (int.TryParse(text, out int number))
+            {
+                set(Math.Clamp(number, 0, maximum));
+            }
+        }));
+
+    private static string NameOfMap(string id) => GameMap.BuiltInIds.Contains(id) ? Loca.Text($"map.{id}") : id;
+
+    private static string Next(IReadOnlyList<string> values, string current)
+    {
+        int index = values.ToList().IndexOf(current);
+        return values[(index + 1) % values.Count];
+    }
+
+    /// <param name="sideMenu">Keeps mouse and movement in the game, only the digits belong to the menu.</param>
+    private void OpenMenu(MenuPage page, bool sideMenu = false)
+    {
+        Input.MouseMode = sideMenu ? Input.MouseModeEnum.Captured : Input.MouseModeEnum.Visible;
         if (m_Session is not null)
         {
-            m_Session.HasControl = false;
+            m_Session.HasControl = sideMenu;
+            m_Session.MenuOpen = true;
         }
 
         m_Menu.Open(page);
@@ -353,6 +468,7 @@ public sealed partial class Main : Node
         if (m_Session is not null)
         {
             m_Session.HasControl = true;
+            m_Session.MenuOpen = false;
         }
     }
 

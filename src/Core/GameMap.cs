@@ -32,6 +32,9 @@ public sealed class GameMap
     /// <summary>SHA-256 of the map file. Client and server must match, or prediction would drift.</summary>
     public string Hash { get; }
 
+    /// <summary>Ids of all maps that come with the game.</summary>
+    public static IReadOnlyList<string> BuiltInIds { get; } = ["arena", "testhall"];
+
     public static GameMap LoadBuiltIn(string id)
     {
         using Stream? stream = typeof(GameMap).Assembly.GetManifestResourceStream($"maps/{id}.json");
@@ -90,16 +93,19 @@ public sealed class GameMap
         return true;
     }
 
-    /// <summary>Distance to the first wall, or <paramref name="maxDistance"/> if nothing is in the way.</summary>
-    public float RaycastDistance(Vector3 origin, Vector3 direction, float maxDistance)
+    /// <summary>True if nothing stands between a point and the end of <paramref name="way"/>.</summary>
+    public bool IsFreeLine(Vector3 from, Vector3 way)
     {
-        float distance = maxDistance;
         foreach (MapBox box in Boxes)
         {
-            distance = box.Bounds.Raycast(origin, direction, distance) ?? distance;
+            // The way is not normalized, so a distance of 1 is its end.
+            if (box.Bounds.Intersect(from, way) is (float near, _) && near < 1)
+            {
+                return false;
+            }
         }
 
-        return distance;
+        return true;
     }
 
     private static Vector3 ReadVector(JsonElement element) =>

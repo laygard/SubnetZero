@@ -14,6 +14,8 @@ public enum InputButtons : ushort
     Crouch = 32,
     Walk = 64,
     Fire = 128,
+    Reload = 256,
+    Zoom = 512,
 }
 
 /// <summary>
@@ -24,7 +26,8 @@ public enum InputButtons : ushort
 /// <param name="Yaw">Radians, 0 looks along -Z.</param>
 /// <param name="Pitch">Radians, positive looks up.</param>
 /// <param name="ViewTick">Server tick at which the client saw the other players, for lag compensation.</param>
-public readonly record struct PlayerInput(uint Sequence, InputButtons Buttons, float Yaw, float Pitch, double ViewTick)
+/// <param name="Slot">Weapon slot the player wants to hold, 0 for no change.</param>
+public readonly record struct PlayerInput(uint Sequence, InputButtons Buttons, float Yaw, float Pitch, double ViewTick, byte Slot = 0)
 {
     public const float MaxPitch = 1.55f;
 

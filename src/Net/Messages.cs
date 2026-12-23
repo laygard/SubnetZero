@@ -6,31 +6,50 @@ namespace SubnetZero.Net;
 
 /// <summary>Another player as seen in one snapshot.</summary>
 public readonly record struct PlayerSnapshot(
-    ushort PlayerId, Vector3 Position, float Yaw, float Pitch, bool Crouching, bool Alive);
+    ushort PlayerId, Vector3 Position, float Yaw, float Pitch, bool Crouching, bool Alive, byte Team, bool Protected, byte Weapon);
 
-/// <summary>A shot decided by the server.</summary>
-public readonly record struct ShotEvent(
-    uint EventId, ushort ShooterId, Vector3 Origin, Vector3 End, ushort VictimId, HitZone Zone, bool Killed);
+public enum MatchPhase : byte
+{
+    Running = 0,
 
-public readonly record struct RosterEntry(ushort PlayerId, string Name, ushort Kills, ushort Deaths, ushort PingMilliseconds);
+    /// <summary>The match is over, the result is shown. The next one starts by itself.</summary>
+    Result = 1,
+}
+
+/// <param name="SecondsLeft">Until the end of the phase, 0 without a time limit.</param>
+/// <param name="Winner">Player id or team number, 0 for a draw. Only valid in the result phase.</param>
+public readonly record struct MatchState(MatchPhase Phase, ushort SecondsLeft, ushort Winner, ushort BlueKills, ushort RedKills);
+
+/// <summary>Something that happened once. Either a shot or, if <see cref="VictimId"/> is set, a hit.</summary>
+public readonly record struct GameEvent(
+    uint EventId, ushort ShooterId, Shot Shot, ushort VictimId = 0, ushort Damage = 0, HitZone Zone = HitZone.None, bool Killed = false)
+{
+    public bool IsHit => VictimId != 0;
+}
+
+public readonly record struct RosterEntry(ushort PlayerId, string Name, byte Team, ushort Kills, ushort Deaths, ushort PingMilliseconds);
 
 /// <summary>What a client needs to know once, when it joins.</summary>
 public sealed record SessionInfo(
-    ulong Token, ushort PlayerId, string ServerName, string MapId, string MapHash, int TickRate,
-    int SnapshotEveryTicks, int MaxHealth, MovementSettings Movement, int FireIntervalTicks, float WeaponRange);
+    ulong Token, ushort PlayerId, string ServerName, string MapId, string MapHash, string WeaponsHash, string ModeId,
+    int KillLimit, int TickRate, int SnapshotEveryTicks, int MaxHealth, MovementSettings Movement)
+{
+    public bool HasTeams => ModeId == GameModes.TeamDeathmatch;
+}
 
 internal static class MessageFormat
 {
     private const float AngleScale = short.MaxValue / MathF.PI;
 
     /// <summary>Upper bound of one serialized player, used to split large matches over several packets.</summary>
-    public const int PlayerSize = 19;
-    public const int ShotSize = 34;
+    public const int PlayerSize = 20;
+    public const int EventSize = 37;
 
     public static void Write(PacketWriter writer, in PlayerSnapshot player) => writer
         .UShort(player.PlayerId).Vector(player.Position)
         .Short(PackAngle(player.Yaw)).Short(PackAngle(player.Pitch))
-        .Byte((byte)((player.Crouching ? 1 : 0) | (player.Alive ? 2 : 0)));
+        .Byte((byte)((player.Crouching ? 1 : 0) | (player.Alive ? 2 : 0) | (player.Protected ? 4 : 0) | (player.Team << 3)))
+        .Byte(player.Weapon);
 
     public static PlayerSnapshot ReadPlayer(ref PacketReader reader)
     {
@@ -39,20 +58,46 @@ internal static class MessageFormat
         float yaw = reader.Short() / AngleScale;
         float pitch = reader.Short() / AngleScale;
         byte flags = reader.Byte();
-        return new PlayerSnapshot(id, position, yaw, pitch, (flags & 1) != 0, (flags & 2) != 0);
+        return new PlayerSnapshot(id, position, yaw, pitch, (flags & 1) != 0, (flags & 2) != 0, (byte)(flags >> 3), (flags & 4) != 0, reader.Byte());
     }
 
-    public static void Write(PacketWriter writer, in ShotEvent shot) => writer
-        .UInt(shot.EventId).UShort(shot.ShooterId).Vector(shot.Origin).Vector(shot.End)
-        .UShort(shot.VictimId).Byte((byte)shot.Zone).Bool(shot.Killed);
+    public static void Write(PacketWriter writer, in GameEvent item)
+    {
+        writer.UInt(item.EventId).UShort(item.ShooterId).UShort(item.VictimId).Byte(item.Shot.Weapon);
+        if (item.IsHit)
+        {
+            writer.UShort(item.Damage).Byte((byte)item.Zone).Bool(item.Killed);
+        }
+        else
+        {
+            writer.Vector(item.Shot.Origin).Float(item.Shot.Yaw).Float(item.Shot.Pitch).Float(item.Shot.Spread).UInt(item.Shot.Seed);
+        }
+    }
 
-    public static ShotEvent ReadShot(ref PacketReader reader) => new(
-        reader.UInt(), reader.UShort(), reader.Vector(), reader.Vector(), reader.UShort(), (HitZone)reader.Byte(), reader.Bool());
+    public static GameEvent ReadEvent(ref PacketReader reader)
+    {
+        uint id = reader.UInt();
+        ushort shooter = reader.UShort();
+        ushort victim = reader.UShort();
+        byte weapon = reader.Byte();
+        return victim != 0
+            ? new GameEvent(id, shooter, new Shot { Weapon = weapon }, victim, reader.UShort(), (HitZone)reader.Byte(), reader.Bool())
+            : new GameEvent(id, shooter, new Shot(weapon, reader.Vector(), reader.Float(), reader.Float(), reader.Float(), reader.UInt()));
+    }
+
+    public static void Write(PacketWriter writer, in MatchState match) => writer
+        .Byte((byte)match.Phase).UShort(match.SecondsLeft).UShort(match.Winner).UShort(match.BlueKills).UShort(match.RedKills);
+
+    public static MatchState ReadMatch(ref PacketReader reader) =>
+        new((MatchPhase)reader.Byte(), reader.UShort(), reader.UShort(), reader.UShort(), reader.UShort());
 
     public static void Write(PacketWriter writer, in PlayerState state) => writer
         .Vector(state.Position).Vector(state.Velocity).Float(state.Yaw).Float(state.Pitch)
-        .Byte((byte)((state.OnGround ? 1 : 0) | (state.Crouching ? 2 : 0)))
-        .UShort((ushort)Math.Clamp(state.FireCooldownTicks, 0, ushort.MaxValue));
+        .Byte((byte)((state.OnGround ? 1 : 0) | (state.Crouching ? 2 : 0) | (state.TriggerHeld ? 4 : 0) | (state.Zoomed ? 8 : 0)))
+        .Byte(state.ActiveSlot).UShort(state.CooldownTicks).UShort(state.ReloadTicks).Float(state.RecoilShots)
+        .Byte(state.Primary.Weapon).Short(state.Primary.Magazine).Short(state.Primary.Reserve)
+        .Byte(state.Secondary.Weapon).Short(state.Secondary.Magazine).Short(state.Secondary.Reserve)
+        .Byte(state.Melee.Weapon);
 
     public static PlayerState ReadState(ref PacketReader reader)
     {
@@ -66,30 +111,37 @@ internal static class MessageFormat
         byte flags = reader.Byte();
         state.OnGround = (flags & 1) != 0;
         state.Crouching = (flags & 2) != 0;
-        state.FireCooldownTicks = reader.UShort();
+        state.TriggerHeld = (flags & 4) != 0;
+        state.Zoomed = (flags & 8) != 0;
+        state.ActiveSlot = reader.Byte();
+        state.CooldownTicks = reader.UShort();
+        state.ReloadTicks = reader.UShort();
+        state.RecoilShots = reader.Float();
+        state.Primary = new WeaponSlot(reader.Byte(), reader.Short(), reader.Short());
+        state.Secondary = new WeaponSlot(reader.Byte(), reader.Short(), reader.Short());
+        state.Melee = new WeaponSlot(reader.Byte(), 0, 0);
         return state;
     }
 
     public static void Write(PacketWriter writer, in PlayerInput input) => writer
-        .UShort((ushort)input.Buttons).Float(input.Yaw).Float(input.Pitch).Double(input.ViewTick);
+        .UShort((ushort)input.Buttons).Float(input.Yaw).Float(input.Pitch).Double(input.ViewTick).Byte(input.Slot);
 
     public static PlayerInput ReadInput(ref PacketReader reader, uint sequence) =>
-        new(sequence, (InputButtons)reader.UShort(), reader.Float(), reader.Float(), reader.Double());
+        new(sequence, (InputButtons)reader.UShort(), reader.Float(), reader.Float(), reader.Double(), reader.Byte());
 
     public static void Write(PacketWriter writer, SessionInfo info)
     {
-        writer.ULong(info.Token).UShort(info.PlayerId).Text(info.ServerName).Text(info.MapId).Text(info.MapHash)
-            .UShort((ushort)info.TickRate).Byte((byte)info.SnapshotEveryTicks).Int(info.MaxHealth);
+        writer.ULong(info.Token).UShort(info.PlayerId).Text(info.ServerName).Text(info.MapId).Text(info.MapHash).Text(info.WeaponsHash).Text(info.ModeId)
+            .UShort((ushort)info.KillLimit).UShort((ushort)info.TickRate).Byte((byte)info.SnapshotEveryTicks).Int(info.MaxHealth);
         MovementSettings movement = info.Movement;
         writer.Float(movement.RunSpeed).Float(movement.WalkSpeed).Float(movement.CrouchSpeed)
             .Float(movement.GroundAcceleration).Float(movement.AirAcceleration)
-            .Float(movement.JumpSpeed).Float(movement.Gravity).Float(movement.MaxFallSpeed)
-            .Int(info.FireIntervalTicks).Float(info.WeaponRange);
+            .Float(movement.JumpSpeed).Float(movement.Gravity).Float(movement.MaxFallSpeed);
     }
 
     public static SessionInfo ReadSession(ref PacketReader reader) => new(
-        reader.ULong(), reader.UShort(), TextRules.Clean(reader.Text(), TextRules.MaxServerNameLength), reader.Text(), reader.Text(),
-        reader.UShort(), reader.Byte(), reader.Int(),
+        reader.ULong(), reader.UShort(), TextRules.Clean(reader.Text(), TextRules.MaxServerNameLength), reader.Text(), reader.Text(), reader.Text(), reader.Text(),
+        reader.UShort(), reader.UShort(), reader.Byte(), reader.Int(),
         new MovementSettings
         {
             RunSpeed = reader.Float(),
@@ -100,8 +152,7 @@ internal static class MessageFormat
             JumpSpeed = reader.Float(),
             Gravity = reader.Float(),
             MaxFallSpeed = reader.Float(),
-        },
-        reader.Int(), reader.Float());
+        });
 
     private static short PackAngle(float angle) => (short)MathF.Round(Math.Clamp(angle, -MathF.PI, MathF.PI) * AngleScale);
 }
