@@ -27,6 +27,12 @@ public sealed partial class PlayerFigure : Node3D
     /// <summary>These bones follow the weapon, all others follow the movement.</summary>
     private static readonly string[] m_UpperBones = ["chest", "shoulder", "upper_arm", "lower_arm", "hand", "weapon"];
 
+    private static readonly string[] m_StepSounds =
+    [
+        "base:assets/sounds/step_1.wav", "base:assets/sounds/step_2.wav", "base:assets/sounds/step_3.wav",
+        "base:assets/sounds/step_4.wav", "base:assets/sounds/step_5.wav", "base:assets/sounds/step_6.wav",
+    ];
+
     private readonly ModAssets m_Assets;
     private readonly Label3D m_Name = new() { Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FontSize = 40, PixelSize = 0.0028f };
     private readonly AudioStreamPlayer3D m_Steps = new() { Stream = SoundBank.Footstep, MaxDistance = 22, UnitSize = 3 };
@@ -333,7 +339,8 @@ public sealed partial class PlayerFigure : Node3D
         if (m_Walked >= StepLength)
         {
             m_Walked = 0;
-            m_Steps.PitchScale = 0.9f + (GD.Randf() * 0.2f);
+            m_Steps.Stream = m_Assets.AnyOf(m_StepSounds) ?? SoundBank.Footstep;
+            m_Steps.PitchScale = 0.94f + (GD.Randf() * 0.12f);
             m_Steps.Play();
         }
     }

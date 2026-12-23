@@ -473,7 +473,7 @@ public sealed partial class WorldView : Node3D
         }
     }
 
-    public void PlayAt(Vector3 position, AudioStream sound, float maxDistance, float pitch = 1)
+    public void PlayAt(Vector3 position, AudioStream sound, float maxDistance, float pitch = 1, float volume = 1)
     {
         var player = new AudioStreamPlayer3D
         {
@@ -482,6 +482,7 @@ public sealed partial class WorldView : Node3D
             MaxDistance = maxDistance,
             UnitSize = maxDistance / 10,
             PitchScale = pitch,
+            VolumeDb = Mathf.LinearToDb(volume),
         };
         AddChild(player);
         player.Play();

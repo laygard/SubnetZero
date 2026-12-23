@@ -52,5 +52,13 @@
     [0.61, 6.32],
     [-0.85, 6.36],
     [-2.12, 6.4]
-  ]
+  ],
+  "sounds": {
+    "shot": ["assets/sounds/weapons/mg_heavy_shot_1.ogg", "assets/sounds/weapons/mg_heavy_shot_2.ogg", "assets/sounds/weapons/mg_heavy_shot_3.ogg"],
+    "shot_far": "assets/sounds/weapons/mg_heavy_shot_far.ogg",
+    "reload": "assets/sounds/weapons/mg_heavy_reload.ogg",
+    "dry": "assets/sounds/weapons/mg_heavy_dry.ogg",
+    "spin_up": "assets/sounds/weapons/mg_heavy_spin_up.ogg",
+    "spin_down": "assets/sounds/weapons/mg_heavy_spin_down.ogg"
+  }
 }

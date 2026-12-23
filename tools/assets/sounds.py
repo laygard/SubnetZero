@@ -1,4 +1,4 @@
-"""Calculates the sounds of the base game and of the mod "fun". Usage: python sounds.py <output folder> [folder of the mod]"""
+"""Calculates signals and gestures of the base game and the sounds of the mod "fun". Weapons: see weapon_sounds.py. Usage: python sounds.py <output folder> [folder of the mod]"""
 import os
 import sys
 import wave
@@ -42,14 +42,6 @@ if __name__ == "__main__":
     t = time(0.5)
     clicks = sum(np.where((t > start) & (t < start + 0.05), noise(len(t), 3500, i) * np.exp(-np.maximum(t - start, 0) * 90), 0) for i, start in enumerate((0.0, 0.14, 0.23, 0.38)))
     save(folder, "work", clicks, 0.4)
-    t = time(2.6)
-    boom = noise(len(t), 420, 1) * np.exp(-t * 2.1) + 0.7 * noise(len(t), 5000, 2) * np.exp(-t * 14)
-    boom += 1.1 * np.std(boom) * 3 * np.sin(2 * np.pi * (38 * t + 9 * (1 - np.exp(-t * 7)))) * np.exp(-t * 3)
-    save(folder, "explosion", np.tanh(boom / np.std(boom) * 0.6), 0.95)
-    t = time(1.1)
-    save(folder, "flash", np.tanh(3 * noise(len(t), 9000, 3) * np.exp(-t * 16)) + 0.12 * tone(t, 3900, 2.6), 0.85)
-    t = time(2.2)
-    save(folder, "smoke", noise(len(t), 6000, 4) * np.minimum(1, t * 12) * np.exp(-t * 1.3), 0.4)
     t = time(0.16)
     save(folder, "buy", tone(t, 700, 30) + 0.8 * np.where(t > 0.06, tone(np.maximum(t - 0.06, 0), 1050, 30), 0), 0.35)
     t = time(0.18)
@@ -69,18 +61,6 @@ if __name__ == "__main__":
         t = time(1.3)
         chord = sum(np.where(t > i * 0.13, tone(np.maximum(t - i * 0.13, 0), f, 3.2) + 0.3 * tone(np.maximum(t - i * 0.13, 0), 2 * f, 5), 0) for i, f in enumerate(notes))
         save(folder, name, chord, 0.4)
-    t = time(0.22)
-    save(folder, "shot_silenced", noise(len(t), 1800, 21) * np.exp(-t * 34) + 0.5 * noise(len(t), 6000, 22) * np.exp(-t * 90) + 0.5 * np.where(t > 0.05, noise(len(t), 4500, 23) * np.exp(-np.maximum(t - 0.05, 0) * 120), 0), 0.5)
-    t = time(0.35)
-    crackle = np.where((t * 90) % 1 < 0.35, 1.0, 0.15) * noise(len(t), 9000, 24)
-    save(folder, "shot_taser", crackle * np.exp(-t * 7) + 0.6 * np.std(crackle) * np.sign(np.sin(2 * np.pi * 95 * t)) * np.exp(-t * 9), 0.45)
-    t = time(0.4)
-    save(folder, "shot_crossbow", 0.8 * np.std(noise(len(t), 1200, 25)) * 3 * tone(t, 92, 16) + noise(len(t), 1200, 25) * np.exp(-t * 45) + 0.4 * tone(t, 410, 28) * np.std(noise(len(t), 1200, 25)), 0.5)
-    t = time(0.55)
-    pop = noise(len(t), 700, 26) * np.exp(-t * 18)
-    save(folder, "shot_launcher", pop + 3 * np.std(pop) * np.sin(2 * np.pi * (70 * t + 6 * (1 - np.exp(-t * 20)))) * np.exp(-t * 13), 0.75)
-    t = time(0.3)
-    save(folder, "shot_flame", noise(len(t), 900, 27) * np.minimum(1, t * 25) * np.minimum(1, (0.3 - t) * 9), 0.45)
     if len(sys.argv) > 2:
         fun = sys.argv[2]
         t = time(0.42)

@@ -19,6 +19,7 @@ public sealed class ModAssets(ModContent content) : IDisposable
 
     private readonly Dictionary<string, Texture2D?> m_Textures = [];
     private readonly Dictionary<string, AudioStream?> m_Sounds = [];
+    private readonly Dictionary<string, int> m_LastTake = [];
     private readonly Dictionary<string, StandardMaterial3D> m_Surfaces = [];
     private static readonly ImageTexture m_Stains = CreateStains();
 
@@ -73,6 +74,23 @@ public sealed class ModAssets(ModContent content) : IDisposable
 
         return sound;
     }
+
+    /// <summary>One of several files for the same sound, never the same twice in a row. Null if there is none.</summary>
+    public AudioStream? AnyOf(IReadOnlyList<string>? references)
+    {
+        if (references is null || references.Count == 0)
+        {
+            return null;
+        }
+
+        int last = m_LastTake.GetValueOrDefault(references[0], -1);
+        int next = references.Count == 1 ? 0 : (last + 1 + (int)(GD.Randi() % (uint)(references.Count - 1))) % references.Count;
+        m_LastTake[references[0]] = next;
+        return Sound(references[next]);
+    }
+
+    /// <summary>A sound of a weapon such as "reload", or null if it has none.</summary>
+    public AudioStream? SoundOf(Weapon weapon, string name) => AnyOf(weapon.Sounds.GetValueOrDefault(name));
 
     /// <summary>Material for surfaces of the map. The texture is projected from outside, so boxes need no texture coordinates.</summary>
     public StandardMaterial3D Surface(string id)

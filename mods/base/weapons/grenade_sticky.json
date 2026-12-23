@@ -19,5 +19,8 @@
     "throwSpeed": 13,
     "radius": 5.5,
     "sticky": true
+  },
+  "sounds": {
+    "shot": ["assets/sounds/weapons/grenade_sticky_shot_1.ogg", "assets/sounds/weapons/grenade_sticky_shot_2.ogg", "assets/sounds/weapons/grenade_sticky_shot_3.ogg"]
   }
 }
