@@ -52,6 +52,7 @@ public sealed class UserSettings
     public ulong PlayerKey { get; set; }
     public string Primary { get; set; } = "";
     public string Secondary { get; set; } = "";
+    public string Melee { get; set; } = "";
 
     /// <summary>0 = low, 1 = medium, 2 = high.</summary>
     public int Quality { get; set; } = 1;

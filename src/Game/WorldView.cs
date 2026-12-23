@@ -164,7 +164,7 @@ public sealed partial class WorldView : Node3D
     }
 
     /// <summary>Position of the barrel as seen by everybody else.</summary>
-    public Vector3? MuzzleOf(ushort playerId) => m_Figures.TryGetValue(playerId, out PlayerFigure? figure) && figure.Visible ? figure.MuzzlePosition : null;
+    public Vector3? MuzzleOf(ushort playerId) => m_Figures.TryGetValue(playerId, out PlayerFigure? figure) && figure.Visible ? figure.NextMuzzle() : null;
 
     public void ShowEntities(IReadOnlyCollection<RemoteEntity> entities, float delta)
     {

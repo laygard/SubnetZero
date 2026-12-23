@@ -104,7 +104,7 @@ internal static class MessageFormat
         .Vector(state.Position).Vector(state.Velocity).Float(state.Yaw).Float(state.Pitch)
         .Byte((byte)((state.OnGround ? 1 : 0) | (state.Crouching ? 2 : 0) | (state.TriggerHeld ? 4 : 0) | (state.Zoomed ? 8 : 0) | (state.JumpHeld ? 16 : 0) | (state.Frozen ? 32 : 0)))
         .Float(state.Modifiers.Speed).Float(state.Modifiers.Gravity).Float(state.Modifiers.Jump).Byte(state.Modifiers.AirJumps).Byte(state.AirJumpsUsed)
-        .Byte(state.ActiveSlot).UShort(state.CooldownTicks).UShort(state.ReloadTicks).Float(state.RecoilShots)
+        .Byte(state.ActiveSlot).UShort(state.CooldownTicks).UShort(state.ReloadTicks).Float(state.RecoilShots).Byte(state.BurstLeft)
         .Byte(state.Primary.Weapon).Short(state.Primary.Magazine).Short(state.Primary.Reserve)
         .Byte(state.Secondary.Weapon).Short(state.Secondary.Magazine).Short(state.Secondary.Reserve)
         .Byte(state.Melee.Weapon)
@@ -133,6 +133,7 @@ internal static class MessageFormat
         state.CooldownTicks = reader.UShort();
         state.ReloadTicks = reader.UShort();
         state.RecoilShots = reader.Float();
+        state.BurstLeft = reader.Byte();
         state.Primary = new WeaponSlot(reader.Byte(), reader.Short(), reader.Short());
         state.Secondary = new WeaponSlot(reader.Byte(), reader.Short(), reader.Short());
         state.Melee = new WeaponSlot(reader.Byte(), 0, 0);

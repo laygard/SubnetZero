@@ -288,6 +288,8 @@ public sealed class ModAssets(ModContent content) : IDisposable
 /// <summary>A weapon in somebody's hands. The origin is the grip, the barrel points along -Z.</summary>
 public sealed partial class WeaponModel : Node3D
 {
+    private bool m_LeftTurn;
+
     public WeaponModel(ModAssets assets, Weapon weapon, SkinInfo? skin)
     {
         Node3D? model = assets.CreateModel(weapon.Model);
@@ -309,9 +311,20 @@ public sealed partial class WeaponModel : Node3D
         assets.ApplySkin(model, skin);
         Muzzle = PositionOf(model, "muzzle") ?? new Vector3(0, 0.05f, -0.5f);
         SupportHand = PositionOf(model, "support_hand");
+        LeftMuzzle = PositionOf(model, "muzzle_left");
     }
 
     public Vector3 Muzzle { get; }
+
+    /// <summary>Only for a pair of weapons, one in each hand. They fire in turns.</summary>
+    public Vector3? LeftMuzzle { get; }
+
+    /// <summary>The muzzle of the next shot.</summary>
+    public Vector3 NextMuzzle()
+    {
+        m_LeftTurn = !m_LeftTurn;
+        return !m_LeftTurn && LeftMuzzle is Vector3 left ? left : Muzzle;
+    }
 
     /// <summary>Where the second hand holds the weapon, or null for weapons held with one hand.</summary>
     public Vector3? SupportHand { get; }

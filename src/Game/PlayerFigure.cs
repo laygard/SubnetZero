@@ -48,8 +48,9 @@ public sealed partial class PlayerFigure : Node3D
         AddChild(m_Steps);
     }
 
-    public Vector3 MuzzlePosition => m_Hand.GetChildCount() > 0 && m_Hand.GetChild(m_Hand.GetChildCount() - 1) is WeaponModel weapon && weapon.IsInsideTree()
-        ? weapon.ToGlobal(weapon.Muzzle) : GlobalPosition + new Vector3(0, 1.4f, 0);
+    private WeaponModel? HeldWeapon => m_Hand.GetChildCount() > 0 ? m_Hand.GetChild(m_Hand.GetChildCount() - 1) as WeaponModel : null;
+
+    public Vector3 NextMuzzle() => HeldWeapon is { } weapon && weapon.IsInsideTree() ? weapon.ToGlobal(weapon.NextMuzzle()) : GlobalPosition + new Vector3(0, 1.4f, 0);
 
     public void Show(in PlayerSnapshot player, WeaponCatalog weapons, Cosmetics cosmetics, string name, bool friend, float delta)
     {
@@ -240,7 +241,8 @@ public sealed partial class PlayerFigure : Node3D
 
         float rate = m_ClipSpeeds.TryGetValue(clip, out float natural) ? Mathf.Clamp(speed / natural, 0.5f, 2.2f) * direction : 1;
         Play(m_Legs, clip, 0.16, rate);
-        Play(m_Upper, longWeapon ? "hold_long" : "hold_short", 0.2, 1);
+        bool pair = HeldWeapon?.LeftMuzzle is not null && m_Upper?.HasAnimation("hold_dual") == true;
+        Play(m_Upper, pair ? "hold_dual" : longWeapon ? "hold_long" : "hold_short", 0.2, 1);
     }
 
     private static void Play(AnimationPlayer? player, string clip, double blend, float speed)

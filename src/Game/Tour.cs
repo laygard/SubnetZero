@@ -11,7 +11,7 @@ using Vector3 = System.Numerics.Vector3;
 namespace SubnetZero.Game;
 
 /// <summary>Hosts a match in the arena, fills it with simulated players and shows weapons and menus one after the other.</summary>
-internal sealed class Tour(Main main, bool isShort, bool isTactical)
+internal sealed class Tour(Main main, bool isShort, string role)
 {
     private const int Extras = 9;
 
@@ -34,14 +34,14 @@ internal sealed class Tour(Main main, bool isShort, bool isTactical)
             if ((m_Wait -= delta) <= 0)
             {
                 main.StartHosting();
-                if (isTactical)
+                Action<Action<string>> plan = role switch
                 {
-                    PlanTactical(screenshot);
-                }
-                else
-                {
-                    Plan(screenshot);
-                }
+                    "tactical" => PlanTactical,
+                    "gungame" => PlanGunGame,
+                    "armory" => PlanArmory,
+                    _ => Plan,
+                };
+                plan(screenshot);
             }
 
             return false;
@@ -54,8 +54,8 @@ internal sealed class Tour(Main main, bool isShort, bool isTactical)
             return false;
         }
 
-        // In the tactical mode real bots play.
-        if (m_Extras.Count == 0 && !isTactical)
+        // In the other modes real bots play.
+        if (m_Extras.Count == 0 && role == "tour")
         {
             m_Extras.AddRange(Enumerable.Range(1, Extras).Select(i => new Extra(new IPEndPoint(IPAddress.Loopback, session.Host!.Port), i, main.Cache)));
             // On an own thread, so they also play while the picture is calculated slowly without a graphics card.
@@ -198,6 +198,65 @@ internal sealed class Tour(Main main, bool isShort, bool isTactical)
         View("site-a", new Godot.Vector3(17.5f, 4.4f, -4), new Godot.Vector3(27, 0.6f, -14));
         View("site-b", new Godot.Vector3(-17, 5, -3), new Godot.Vector3(-29, 0, -15));
         View("middle", new Godot.Vector3(-10.5f, 2.2f, 17), new Godot.Vector3(-3, 1, -6));
+    }
+
+    /// <summary>Bots play for a while, then the own view and the scores are shown.</summary>
+    private void PlanGunGame(Action<string> screenshot)
+    {
+        void Step(double seconds, Action action) => m_Steps.Enqueue((seconds, action));
+
+        Step(3, () => (m_Slot, m_AimAtOthers) = (0, true));
+        Step(0.5, () => screenshot("gungame"));
+        Step(40, () => m_Buttons = InputButtons.Fire);
+        Step(0.5, () => screenshot("gungame-later"));
+        Step(1, () => main.Session!.ShowScore = true);
+        Step(0.5, () => screenshot("gungame-score"));
+        Step(1, () =>
+        {
+            main.Session!.ShowScore = false;
+            main.Session.Hud.Visible = false;
+            var camera = new Godot.Camera3D { Fov = 55 };
+            main.Session.AddChild(camera);
+            camera.MakeCurrent();
+        });
+        for (int i = 1; i <= 4; i++)
+        {
+            string name = $"gungame-figure-{i}";
+            Step(2, () =>
+            {
+                ShowFigure();
+                screenshot(name);
+            });
+        }
+    }
+
+    /// <summary>Buys one weapon after the other and shows how it lies in the hands.</summary>
+    private void PlanArmory(Action<string> screenshot)
+    {
+        void Step(double seconds, Action action) => m_Steps.Enqueue((seconds, action));
+
+        Step(1, () => main.ShowWeaponMenu());
+        Step(0.5, () => screenshot("armory-menu"));
+        Step(1, () => main.ShowWeaponClass("weapons.rifles", WeaponClass.Rifle));
+        Step(0.5, () => screenshot("armory-rifles"));
+        Step(0.5, () =>
+        {
+            main.Menu.Select(0);
+            main.Menu.Select(0);
+        });
+        foreach (string name in new[]
+        {
+            "pistol_burst", "pistol_dual", "shotgun_sawed", "smg_cheap", "smg_fast", "rifle_budget", "rifle_burst", "sniper_light", "sniper_auto", "mg_light", "mg_medium", "machete",
+        })
+        {
+            Step(1.2, () =>
+            {
+                WeaponCatalog weapons = main.Session!.Client.Weapons;
+                main.Session.Client.Buy($"base:{name}");
+                m_Slot = (byte)weapons[weapons.NumberOf($"base:{name}")].Slot;
+            });
+            Step(0.3, () => screenshot($"armory-{name}"));
+        }
     }
 
     private void ShowFigure()

@@ -2,6 +2,26 @@
 
 Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 
+## Phase 6
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Gun Game | Ein Lua-Skript, kein Code im Server | Genau das verlangt die Abnahme. Andere Modi lassen sich davon ableiten. |
+| Fortschritt | Die Zahl der Kills ist der Fortschritt | Punktestand, Ziel und Wiederbeitritt funktionieren ohne eigene Verwaltung. |
+| Reihenfolge | Pistolen, Maschinenpistolen, Schrotflinten, Gewehre, Maschinengewehre, Präzisionsgewehre, Machete, Messer | Erst leicht, dann schwer. Rückwärts und zufällig als Einstellung, das Messer bleibt immer am Ende. |
+| Messer | Der Kill bringt den Angreifer weiter und wirft das Opfer eine Waffe zurück | Wie im Bauauftrag. Abschaltbar. Die Machete stuft niemanden zurück. |
+| Gesperrte Waffen | Werden übersprungen | Sonst käme niemand an ihnen vorbei. |
+| Später dazukommen | Start beim Stand des Letzten | Sonst wäre ein Match für Nachzügler schon verloren. |
+| Team | Jeder hat seine eigene Reihe, das Team steht so gut wie sein bester Spieler | Einfach zu verstehen, niemand bremst die anderen. |
+| Feuerstoß | Zwei neue Felder in den Waffendaten | Jede Waffe aus einer Mod kann das nutzen. |
+| Machete | Ersetzt das Messer, sperrbar | Das Messer selbst hat jeder und bleibt erlaubt. |
+| Doppelpistolen | Ein Modell mit beiden Pistolen, eigene Armhaltung, das Mündungsfeuer wechselt | Für die Regeln ist es eine normale Waffe. |
+
+### Bewusst noch nicht enthalten
+
+- Die übrigen 19 der 39 Waffen und die Spaßwaffen: Phase 9.
+- Eigene Töne je Waffe: Weiter berechnete Platzhalter, siehe `ASSETLISTE.md`.
+
 ## Phase 5
 
 | Thema | Entscheidung | Grund |

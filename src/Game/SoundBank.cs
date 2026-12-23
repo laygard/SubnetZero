@@ -36,6 +36,7 @@ public static class SoundBank
                 WeaponClass.Pistol => Noise(0.28f, 24, 0.55f, 0.8f, 170 - weapon.Damage, 0.6f, seed),
                 WeaponClass.Shotgun => Noise(0.5f, 11, 0.35f, 1f, 75, 0.9f, seed),
                 WeaponClass.Sniper => Noise(0.8f, 7, 0.45f, 1f, 65, 0.9f, seed),
+                WeaponClass.MachineGun => Noise(0.36f, 16, 0.42f, 1f, 105 - weapon.Damage, 0.9f, seed),
                 WeaponClass.Smg => Noise(0.18f, 32, 0.6f, 0.75f, 150, 0.5f, seed),
                 _ => Noise(0.34f, 19, 0.5f, 0.95f, 125 - weapon.Damage, 0.75f, seed),
             };

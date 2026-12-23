@@ -10,8 +10,9 @@ namespace SubnetZero.Game;
 /// <summary>
 /// Plays the acceptance test of phase 1 with two real game instances:
 /// one hosts, the other finds it by LAN search, joins, walks and shoots.
-/// "tour" shows the arena with several simulated players and takes pictures, "tactical" a round of the tactical mode.
-/// Start with: godot -- --autotest host|join|tour|tactical [--screenshots folder]
+/// "tour" shows the arena with several simulated players and takes pictures, "tactical" a round of the tactical mode,
+/// "gungame" bots in that mode and "armory" the newer weapons.
+/// Start with: godot -- --autotest host|join|tour|tactical|gungame|armory [--screenshots folder]
 /// </summary>
 public sealed partial class AutoTest : Node
 {
@@ -36,7 +37,7 @@ public sealed partial class AutoTest : Node
     private AutoTest(Main main, string role, string? screenshotFolder)
     {
         m_Role = role;
-        m_Tour = role is "tour" or "tactical" ? new Tour(main, isShort: Argument("--short") is not null, isTactical: role == "tactical") : null;
+        m_Tour = role is "tour" or "tactical" or "gungame" or "armory" ? new Tour(main, isShort: Argument("--short") is not null, role) : null;
         m_Main = main;
         m_Hosting = role == "host";
         m_ScreenshotFolder = screenshotFolder;
@@ -48,10 +49,15 @@ public sealed partial class AutoTest : Node
         HostName = "Autotest",
         Language = "de",
         Quality = Argument("--quality") == "medium" ? 1 : 0,
-        HostMode = m_Tour is null ? "base:deathmatch" : m_Role == "tactical" ? "base:tactical" : "base:team_deathmatch",
-        HostMap = m_Tour is null ? "base:testhall" : Argument("--map") ?? (m_Role == "tactical" ? "base:power_plant" : "base:arena"),
-        HostRules = m_Role != "tactical" ? [] : new() { ["base:tactical"] = new() { Values = new() { ["start_money"] = 9000, ["buy_time"] = 10 } } },
-        HostBots = m_Role == "tactical" ? 10 : 0,
+        HostMode = m_Tour is null ? "base:deathmatch" : m_Role switch { "tactical" or "armory" => "base:tactical", "gungame" => "base:gungame", _ => "base:team_deathmatch" },
+        HostMap = m_Tour is null ? "base:testhall" : Argument("--map") ?? (m_Role is "tactical" or "armory" ? "base:power_plant" : "base:arena"),
+        HostRules = m_Role switch
+        {
+            "tactical" => new() { ["base:tactical"] = new() { Values = new() { ["start_money"] = 9000, ["buy_time"] = 10 } } },
+            "armory" => new() { ["base:tactical"] = new() { Values = new() { ["unlimited_money"] = 1 } } },
+            _ => [],
+        },
+        HostBots = m_Role switch { "tactical" => 10, "gungame" => 7, _ => 0 },
         HostKillLimit = m_Tour is null ? 1 : 30,
         // Only the host switches these on. The guest has to get everything from the host.
         Mods = m_Hosting || m_Tour is not null ? ["example_weapon", "example_skin", "example_character", "example_double_jump", "example_map"] : [],

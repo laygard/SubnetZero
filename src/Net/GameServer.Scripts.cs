@@ -42,6 +42,8 @@ public sealed partial class GameServer : IScriptWorld
 
     public WeaponCatalog Weapons => m_Weapons;
 
+    public bool IsBanned(string weaponId) => m_Banned.Contains(m_Weapons.NumberOf(weaponId));
+
     public void Banner(string text, double seconds) => SendToAll(new BannerMessage(text, (float)seconds));
 
     public void SetGoal(int goal) => m_Goal = (ushort)goal;

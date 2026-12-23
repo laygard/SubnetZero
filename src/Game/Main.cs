@@ -397,7 +397,7 @@ public sealed partial class Main : Node
         () => m_WeaponClasses.Append(("shop.grenades", WeaponClass.Grenade)).Select(entry =>
         {
             (string key, WeaponClass weaponClass) = entry;
-            List<Weapon> weapons = m_Content!.Weapons.All.Where(weapon => weapon.Class == weaponClass && weapon.Slot != 3).ToList();
+            List<Weapon> weapons = m_Content!.Weapons.All.Where(weapon => weapon.Class == weaponClass && weapon is not { Slot: 3, Default: true }).ToList();
             int banned = weapons.Count(weapon => ChangedRules().Banned.Contains(weapon.Id));
             return new MenuItem(Loca.Text("rules.banned_class", Loca.Text(key), banned, weapons.Count), weapons.Count == 0 ? null : () => ShowBannedWeapons(key, weapons));
         }).ToList(),
@@ -876,7 +876,7 @@ public sealed partial class Main : Node
             return weapon.Price > 0 ? PricedItem(weapon.Id, name, weapon.Price) : new MenuItem(name, null);
         }
 
-        bool chosen = client.State.Primary.Weapon == number || client.State.Secondary.Weapon == number;
+        bool chosen = client.State.Primary.Weapon == number || client.State.Secondary.Weapon == number || client.State.Melee.Weapon == number;
         return new MenuItem(chosen ? Loca.Text("weapons.chosen", name) : name, () =>
         {
             m_Session.ChooseWeapon(number);

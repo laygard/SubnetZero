@@ -4,6 +4,7 @@
   "model": "assets/weapons/knife.glb",
   "class": "melee",
   "slot": 3,
+  "default": true,
   "menuPosition": 1,
   "price": 0,
   "killReward": 1500,

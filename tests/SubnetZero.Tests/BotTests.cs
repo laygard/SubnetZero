@@ -160,12 +160,12 @@ internal static class BotTests
         Check.That(b.Client.GetRemotePlayers().Count == 2, "bots are visible");
     }
 
-    private static GameServer Start(GameSettings settings, List<string>? log = null) =>
+    internal static GameServer Start(GameSettings settings, List<string>? log = null) =>
         new(settings with { MaxPlayers = 32 }, TestMatch.BaseContent, new FakeSocket(), log: text => log?.Add(text)) { BotsWithoutPlayers = true };
 
-    private static void Run(GameServer server, double seconds, Action? eachTick = null)
+    internal static void Run(GameServer server, double seconds, Action? eachTick = null, Func<bool>? stop = null)
     {
-        for (int i = 0; i < seconds * server.Settings.TickRate; i++)
+        for (int i = 0; i < seconds * server.Settings.TickRate && stop?.Invoke() != true; i++)
         {
             server.Step();
             eachTick?.Invoke();

@@ -299,6 +299,7 @@ public sealed partial class GameServer : IDisposable
         ushort ping = reader.UShort();
         byte primary = reader.Byte();
         byte secondary = reader.Byte();
+        byte melee = reader.Byte();
         byte team = reader.Byte();
         uint firstSequence = reader.UInt();
         int count = reader.Byte();
@@ -325,6 +326,7 @@ public sealed partial class GameServer : IDisposable
             session.Ping = ping;
             session.WantedPrimary = primary;
             session.WantedSecondary = secondary;
+            session.WantedMelee = melee;
             session.WantedTeam = team;
         }
     }
@@ -409,7 +411,7 @@ public sealed partial class GameServer : IDisposable
         }
 
         // Compared with the last choice and not with the hands, because a script may have given something else.
-        bool wantsOther = m_Mode.FreeWeapons && session.Equipped != (session.WantedPrimary, session.WantedSecondary);
+        bool wantsOther = m_Mode.FreeWeapons && session.Equipped != (session.WantedPrimary, session.WantedSecondary, session.WantedMelee);
         if (wantsOther && session.Alive && !session.HasFired && Tick - session.SpawnTick < LoadoutChangeSeconds * Settings.TickRate)
         {
             Equip(session);
@@ -611,13 +613,13 @@ public sealed partial class GameServer : IDisposable
 
     private void Equip(Session session)
     {
-        session.Equipped = (session.WantedPrimary, session.WantedSecondary);
+        session.Equipped = (session.WantedPrimary, session.WantedSecondary, session.WantedMelee);
         session.Armor = 0;
         session.Helmet = false;
         session.Items.Clear();
         if (m_Mode.FreeWeapons)
         {
-            WeaponHandling.Equip(ref session.State, m_Weapons, Allowed(session.WantedPrimary, 1), Allowed(session.WantedSecondary, 2));
+            WeaponHandling.Equip(ref session.State, m_Weapons, Allowed(session.WantedPrimary, 1), Allowed(session.WantedSecondary, 2), Allowed(session.WantedMelee, 3));
             RemoveBanned(session);
             return;
         }
@@ -653,6 +655,7 @@ public sealed partial class GameServer : IDisposable
         old.ReloadTicks = 0;
         old.CooldownTicks = 0;
         old.RecoilShots = 0;
+        old.BurstLeft = 0;
         old.AirJumpsUsed = 0;
         session.State = old;
         session.SpawnYaw = spawn.Yaw;
@@ -881,7 +884,8 @@ public sealed partial class GameServer : IDisposable
         public byte Team;
         public byte WantedPrimary = byte.MaxValue;
         public byte WantedSecondary = byte.MaxValue;
-        public (byte Primary, byte Secondary) Equipped;
+        public byte WantedMelee = byte.MaxValue;
+        public (byte Primary, byte Secondary, byte Melee) Equipped;
         public byte WantedTeam;
         public ushort HeldActions;
         public Cosmetics Cosmetics = Cosmetics.Default;

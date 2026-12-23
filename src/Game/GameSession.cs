@@ -183,13 +183,14 @@ public sealed partial class GameSession : Node3D
         Loca.Mods = m_Client.Content;
         m_ShownMap = m_Client.Map;
         m_World.Build(m_Client.Map, m_Assets, m_Settings.Quality);
-        foreach (string id in new[] { m_Settings.Primary, m_Settings.Secondary })
+        foreach (string id in new[] { m_Settings.Primary, m_Settings.Secondary, m_Settings.Melee })
         {
             if (m_Client.Weapons.All.Any(weapon => weapon.Id == id))
             {
                 byte number = m_Client.Weapons.NumberOf(id);
                 m_Client.WantedPrimary = m_Client.Weapons[number].Slot == 1 ? number : m_Client.WantedPrimary;
                 m_Client.WantedSecondary = m_Client.Weapons[number].Slot == 2 ? number : m_Client.WantedSecondary;
+                m_Client.WantedMelee = m_Client.Weapons[number].Slot == 3 ? number : m_Client.WantedMelee;
             }
         }
 
@@ -406,6 +407,11 @@ public sealed partial class GameSession : Node3D
             m_Client.WantedSecondary = number;
             m_Settings.Secondary = weapon.Id;
         }
+        else if (weapon.Slot == 3)
+        {
+            m_Client.WantedMelee = number;
+            m_Settings.Melee = weapon.Id;
+        }
 
         SelectSlot((byte)weapon.Slot);
         m_ChosenWeapon = number;
@@ -424,6 +430,7 @@ public sealed partial class GameSession : Node3D
         {
             1 => m_Client.State.Primary.Weapon,
             2 => m_Client.State.Secondary.Weapon,
+            3 => m_Client.State.Melee.Weapon,
             _ => m_ChosenWeapon,
         };
         if (held != m_ChosenWeapon)
@@ -546,7 +553,7 @@ public sealed partial class GameSession : Node3D
             material.AlbedoColor = m_Client.Team != 0 ? WorldView.TeamColor(m_Client.Team).Darkened(0.35f) : new Color(0.42f, 0.44f, 0.4f);
         }
 
-        string left = weapon.Slot == 1 ? "left_long" : "left_short";
+        string left = weaponModel.LeftMuzzle is not null && arms.HasNode("left_dual") ? "left_dual" : weapon.Slot == 1 ? "left_long" : "left_short";
         foreach (Node3D part in arms.GetChildren().OfType<Node3D>())
         {
             part.Visible = part.Name == "right" || (part.Name == left && weaponModel.SupportHand is not null);
@@ -639,7 +646,7 @@ public sealed partial class GameSession : Node3D
         m_Kick = 1;
         Play(m_OwnShot, m_Assets!.Sound(weapon.Sounds.GetValueOrDefault("shot")) ?? SoundBank.ShotOf(weapon));
         bool zoomed = m_Client.State.Zoomed;
-        Vector3 muzzle = zoomed || m_ShownModel is null ? m_Camera.ToGlobal(new Vector3(0, -0.1f, -0.3f)) : m_ShownModel.ToGlobal(m_ShownModel.Muzzle);
+        Vector3 muzzle = zoomed || m_ShownModel is null ? m_Camera.ToGlobal(new Vector3(0, -0.1f, -0.3f)) : m_ShownModel.ToGlobal(m_ShownModel.NextMuzzle());
         if (weapon.IsGrenade)
         {
             return;

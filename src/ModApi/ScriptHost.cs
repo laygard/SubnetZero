@@ -331,6 +331,7 @@ public sealed class ScriptHost
             (result["price"], result["slot"]) = ((double)weapon.Price, (double)weapon.Slot);
             result["kill_reward"] = weapon.KillReward is int reward ? (double)reward : null;
             (result["name"], result["class"]) = (weapon.NameKey, weapon.Class.ToString().ToLowerInvariant());
+            result["banned"] = m_World.IsBanned(weapon.Id);
             return result;
         });
         Game("action", arguments =>
