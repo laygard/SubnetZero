@@ -228,10 +228,12 @@ def loop(y, z, material, radius=0.009):
 
 # ---------- Surfaces ----------
 
-def surface(name, color, roughness, metallic, wear=0.0, wear_color=(0.5, 0.5, 0.5), grain=None, bump=0.0, bump_scale=600.0):
+def surface(name, color, roughness, metallic, wear=0.0, wear_color=(0.5, 0.5, 0.5), grain=None, bump=0.0, bump_scale=600.0, pattern=None, rounding=0.0, touch=0.0):
     """Material whose values are read by the bake: base color with dirt, brighter worn edges, fine structure.
 
-    grain is (second color, scale, stretch) for wood.
+    grain is (second color, scale, stretch) for wood. pattern "checker" cuts small diamonds of the size 1 / bump_scale, "brushed" draws fine lines along the weapon,
+    "rings" makes yearly rings and pores of wood. rounding softens all hard edges in the normal picture by this radius.
+    touch is how much hands have polished the places given to touched().
     """
     material = bpy.data.materials.new(name)
     material.use_nodes = True
@@ -274,7 +276,26 @@ def surface(name, color, roughness, metallic, wear=0.0, wear_color=(0.5, 0.5, 0.
     links.new(position, fine.inputs["Vector"])
     base = tuple(color)
     height = fine.outputs[0]
-    if grain:
+    if grain and pattern in ("rings", "checker"):
+        second, scale, stretch = grain
+        mapping = nodes.new("ShaderNodeMapping")
+        mapping.inputs["Scale"].default_value = (scale, scale * stretch, scale)
+        links.new(position, mapping.inputs["Vector"])
+        warp = node("ShaderNodeTexNoise", Scale=0.55, Detail=2.0, Roughness=0.5, Distortion=0.6)
+        links.new(mapping.outputs[0], warp.inputs["Vector"])
+        # Contour lines of a slow noise look like yearly rings that were cut lengthwise.
+        lines = math_node("FRACT", math_node("MULTIPLY", warp.outputs[0], 13.0))
+        lines = math_node("POWER", lines, 2.2)
+        pores = nodes.new("ShaderNodeMapping")
+        pores.inputs["Scale"].default_value = (scale * 26, scale * 0.9, scale * 26)
+        links.new(position, pores.inputs["Vector"])
+        pore = node("ShaderNodeTexNoise", Scale=1.0, Detail=3.0, Roughness=0.7)
+        links.new(pores.outputs[0], pore.inputs["Vector"])
+        pore = math_node("MULTIPLY", math_node("MAXIMUM", math_node("SUBTRACT", pore.outputs[0], 0.52), 0.0), 5.0)
+        cloud = math_node("MULTIPLY_ADD", warp.outputs[0], 1.6, -0.45)
+        base = blend(base, second, math_node("MINIMUM", math_node("MAXIMUM", math_node("ADD", math_node("ADD", math_node("MULTIPLY", lines, 0.5), math_node("MULTIPLY", pore, 0.45)), math_node("MULTIPLY", cloud, 0.45)), 0.0), 1.0))
+        height = math_node("SUBTRACT", 1.0, math_node("ADD", math_node("MULTIPLY", pore, 0.7), math_node("MULTIPLY", lines, 0.15)))
+    elif grain:
         second, scale, stretch = grain
         mapping = nodes.new("ShaderNodeMapping")
         mapping.inputs["Scale"].default_value = (scale, scale * stretch, scale)
@@ -285,6 +306,25 @@ def surface(name, color, roughness, metallic, wear=0.0, wear_color=(0.5, 0.5, 0.
         base = blend(base, second, math_node("MAXIMUM", contrast, 0.0))
         height = rings.outputs[0]
     base = blend(base, tuple(v * 0.62 for v in color), math_node("MULTIPLY", math_node("SUBTRACT", large.outputs[0], 0.35), 0.9))
+
+    if pattern == "checker":
+        split = nodes.new("ShaderNodeSeparateXYZ")
+        links.new(position, split.inputs[0])
+        ways = []
+        for sign in (1.0, -1.0):
+            # Two sets of cuts across each other leave small pyramids.
+            along = math_node("ADD", math_node("MULTIPLY", split.outputs[1], bump_scale * 0.5), math_node("MULTIPLY", split.outputs[2], bump_scale * 0.87 * sign))
+            ways.append(math_node("PINGPONG", along, 0.5))
+        peak = math_node("MULTIPLY", math_node("MINIMUM", ways[0], ways[1]), 2.0)
+        height = peak
+        base = blend(tuple(v * 0.35 for v in color), base, math_node("MINIMUM", math_node("MULTIPLY_ADD", peak, 1.6, 0.25), 1.0))
+    elif pattern == "brushed":
+        mapping = nodes.new("ShaderNodeMapping")
+        mapping.inputs["Scale"].default_value = (1600.0, 22.0, 1600.0)
+        links.new(position, mapping.inputs["Vector"])
+        lines = node("ShaderNodeTexNoise", Scale=1.0, Detail=2.0)
+        links.new(mapping.outputs[0], lines.inputs["Vector"])
+        height = lines.outputs[0]
 
     # Edges: compare the real normal with one that is rounded off.
     soft = nodes.new("ShaderNodeBevel")
@@ -325,7 +365,22 @@ def surface(name, color, roughness, metallic, wear=0.0, wear_color=(0.5, 0.5, 0.
     final = blend(final, tuple(0.35 * v + 0.022 * w for v, w in zip(color, (1.0, 0.85, 0.65))), dirt)
     smears = node("ShaderNodeTexNoise", Scale=55.0, Detail=4.0, Roughness=0.65, Distortion=0.8)
     links.new(position, smears.inputs["Vector"])
-    rough = math_node("MULTIPLY_ADD", large.outputs[0], 0.22, roughness - 0.11)
+    if touch > 0:
+        # Skin and gloves polish what they hold, and their fat makes it darker.
+        held = 0.0
+        for i in range(2):
+            place = node("ShaderNodeVectorMath")
+            place.name, place.operation = f"touch{i}", "DISTANCE"
+            place.inputs[1].default_value = (0, 0, -9)
+            links.new(position, place.inputs[0])
+            near = math_node("MAXIMUM", math_node("MULTIPLY_ADD", place.outputs["Value"], -1 / 0.085, 1.0), 0.0)
+            held = near if i == 0 else math_node("MAXIMUM", held, near)
+        held = math_node("MULTIPLY", math_node("MINIMUM", math_node("MULTIPLY", held, math_node("MULTIPLY_ADD", large.outputs[0], 3.0, 0.2)), 1.0), touch)
+        final = blend(final, tuple(v * 0.7 + 0.004 for v in color), math_node("MULTIPLY", held, 0.5))
+        roughness = math_node("MULTIPLY_ADD", held, -0.4 * roughness, roughness)
+        rough = math_node("ADD", math_node("MULTIPLY", large.outputs[0], 0.22), math_node("SUBTRACT", roughness, 0.11))
+    else:
+        rough = math_node("MULTIPLY_ADD", large.outputs[0], 0.22, roughness - 0.11)
     rough = math_node("ADD", rough, math_node("MULTIPLY_ADD", smears.outputs[0], 0.3, -0.15))
     rough = math_node("ADD", rough, math_node("MULTIPLY", dirt, 0.35))
     rough = math_node("SUBTRACT", rough, math_node("MULTIPLY", worn, 0.15))
@@ -342,6 +397,12 @@ def surface(name, color, roughness, metallic, wear=0.0, wear_color=(0.5, 0.5, 0.
     bumps.inputs["Strength"].default_value = 1.0
     bumps.inputs["Distance"].default_value = bump
     links.new(height, bumps.inputs["Height"])
+    if rounding > 0:
+        # Hard edges of the model get a small radius in the normal picture.
+        edges = nodes.new("ShaderNodeBevel")
+        edges.samples = 6
+        edges.inputs["Radius"].default_value = rounding
+        links.new(edges.outputs[0], bumps.inputs["Normal"])
     links.new(bumps.outputs[0], diffuse.inputs["Normal"])
     output = nodes.new("ShaderNodeOutputMaterial")
     image = nodes.new("ShaderNodeTexImage")
@@ -351,9 +412,32 @@ def surface(name, color, roughness, metallic, wear=0.0, wear_color=(0.5, 0.5, 0.
     return material
 
 
+def touched(materials, places):
+    """Tells the surfaces where hands hold the weapon."""
+    for material in materials:
+        for i, place in enumerate(places[:2]):
+            node = material.node_tree.nodes.get(f"touch{i}")
+            if node:
+                node.inputs[1].default_value = place
+
+
+def show(material):
+    """Uses the calculated values directly, for quick pictures without baking."""
+    nodes, links = material.node_tree.nodes, material.node_tree.links
+    final, orm, _, diffuse, output, _ = (nodes[key] for key in material.node_tree["parts"])
+    shader, split = nodes.new("ShaderNodeBsdfPrincipled"), nodes.new("ShaderNodeSeparateColor")
+    links.new(final.outputs[2], shader.inputs["Base Color"])
+    links.new(orm.outputs[0], split.inputs[0])
+    links.new(split.outputs[1], shader.inputs["Roughness"])
+    links.new(split.outputs[2], shader.inputs["Metallic"])
+    links.new(diffuse.inputs["Normal"].links[0].from_socket, shader.inputs["Normal"])
+    links.new(shader.outputs[0], output.inputs[0])
+
+
 # ---------- Baking and export ----------
 
-def join(parts):
+def join(parts, weighted=False):
+    """One object of all parts. weighted keeps large flat faces flat next to small rounded edges."""
     flat = []
     for part in parts:
         flat.extend(part if isinstance(part, (list, tuple)) else [part])
@@ -372,6 +456,10 @@ def join(parts):
     bm.free()
     mesh.shade_smooth()
     mesh.set_sharp_from_angle(angle=math.radians(40))
+    if weighted:
+        modifier = result.modifiers.new("normals", "WEIGHTED_NORMAL")
+        modifier.keep_sharp, modifier.weight = True, 70
+        bpy.ops.object.modifier_apply(modifier=modifier.name)
     return result
 
 
@@ -430,6 +518,25 @@ def bake(item, name, size):
         extra = nodes.new("ShaderNodeGroup")
         extra.node_tree = group
         links.new(split.outputs[0], extra.inputs["Occlusion"])
+    _merge_materials(item)
+
+
+def _merge_materials(item):
+    """After the bake all surfaces with the same name are equal. One of each is enough, and skins find it by its plain name."""
+    first, target = {}, []
+    for index, slot in enumerate(item.material_slots):
+        target.append(first.setdefault(slot.material["sockets"], index))
+    numbers = [target[face.material_index] for face in item.data.polygons]
+    kept = [(slot.material["sockets"], slot.material) for index, slot in enumerate(item.material_slots) if index in target]
+    order = {index: place for place, index in enumerate(sorted(set(target)))}
+    item.data.materials.clear()
+    for material in list(bpy.data.materials):
+        material.name = f"old_{material.name}"
+    for name, material in kept:
+        material.name = name
+        item.data.materials.append(material)
+    for face, number in zip(item.data.polygons, numbers):
+        face.material_index = order[number]
 
 
 def anchor(name, position, parent):

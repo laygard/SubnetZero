@@ -41,8 +41,14 @@ LOOPS = {
 }
 
 
+# Weapons whose own builder already has all of this.
+REWORKED = ("rifle_allround", "pistol_standard", "shotgun_pump", "rifle_heavy", "rifle_budget", "rifle_budget_b", "rifle_burst", "rifle_silenced", "rifle_scoped", "pistol_revolver", "pistol_burst", "pistol_dual", "pistol_silenced", "pistol_auto")
+
+
 def details(name, m):
     parts = []
+    if name in REWORKED:
+        return parts
     if name in PORTS:
         y, z, length, height, x = PORTS[name]
         parts.append(port(y - length / 2, y + length / 2, z - height / 2, z + height / 2, x, m["metal"], m["dark"], m["steel"]))
