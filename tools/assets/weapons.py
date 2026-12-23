@@ -14,9 +14,10 @@ import weapons_fun as fun  # noqa: E402
 import weapons_more as more  # noqa: E402
 from weapon_parts import flat  # noqa: E402
 from weapons_details import details  # noqa: E402
+from weapons_smgs import smg_cheap, smg_compact, smg_fast, smg_large, smg_piercing, smg_silenced  # noqa: E402
+from weapons_shotguns import shotgun_auto, shotgun_pump, shotgun_sawed, shotgun_semi  # noqa: E402
 from weapons_pistols import pistol_auto, pistol_burst, pistol_dual, pistol_revolver, pistol_silenced, pistol_standard  # noqa: E402
 from weapons_rifles import rifle_allround, rifle_budget, rifle_budget_b, rifle_burst, rifle_heavy, rifle_scoped, rifle_silenced  # noqa: E402
-from weapons_shotguns import shotgun_pump  # noqa: E402
 
 
 # Between the two pistols of a pair. The character holds its hands this far apart, too.
@@ -34,6 +35,7 @@ def surfaces():
         "steel": surface("steel", (0.42, 0.42, 0.43), 0.28, 1.0, 0.4, (0.7, 0.7, 0.7), bump=0.00002, pattern="brushed", rounding=0.0005),
         "polymer": surface("polymer", (0.024, 0.025, 0.026), 0.66, 0.0, 0.45, (0.085, 0.085, 0.085), bump=0.0001, bump_scale=1300, rounding=0.0007, touch=0.7),
         "stipple": surface("polymer", (0.021, 0.022, 0.023), 0.82, 0.0, 0.3, (0.07, 0.07, 0.07), bump=0.0006, bump_scale=1150, rounding=0.0005, touch=0.35),
+        "checker_dark": surface("polymer", (0.024, 0.024, 0.025), 0.7, 0.0, 0.3, (0.08, 0.08, 0.08), bump=0.0007, bump_scale=560.0, pattern="checker", rounding=0.0005, touch=0.5),
         "rubber": surface("polymer", (0.014, 0.014, 0.0145), 0.9, 0.0, 0.15, (0.05, 0.05, 0.05), bump=0.0001, bump_scale=900, rounding=0.0007),
         "tan": surface("polymer", (0.19, 0.145, 0.088), 0.66, 0.0, 0.5, (0.32, 0.26, 0.18), bump=0.0001, bump_scale=1300, rounding=0.0007, touch=0.7),
         "tan_stipple": surface("polymer", (0.17, 0.13, 0.078), 0.82, 0.0, 0.3, (0.28, 0.22, 0.15), bump=0.0006, bump_scale=1150, rounding=0.0005, touch=0.35),
@@ -79,28 +81,6 @@ def pistol_grip(m, material, top=0.018, lean=0.022, length=0.105):
         z = top - 0.034 - i * 0.0105
         parts.append(box((0, -0.004 - (top - z) * lean / length, z), (0.0285, 0.026, 0.0035), material, 0.0012, 12))
     return parts
-
-
-def smg_compact(m):
-    upper = [(-0.13, 0.034), (-0.13, 0.066), (-0.12, 0.074), (0.15, 0.074), (0.158, 0.066), (0.158, 0.034)]
-    lower = [(-0.07, 0.036), (0.13, 0.036), (0.126, 0.02), (0.105, -0.012), (0.066, -0.014), (0.06, 0.008), (-0.028, 0.01), (-0.066, 0.024)]
-    hand = [(0.142, 0.07), (0.25, 0.068), (0.256, 0.06), (0.254, 0.03), (0.24, 0.02), (0.142, 0.02)]
-    parts = [
-        plate(upper, 0.036, m["metal"], 0.006, 3), plate(lower, 0.032, m["polymer"], 0.004), plate(hand, 0.04, m["polymer"], 0.009, 3), pistol_grip(m, m["polymer"]),
-        lathe([(0.25, 0.0085), (0.29, 0.0085), (0.29, 0.0125), (0.335, 0.0125)], 0.05, m["metal"], hole=0.0055, bevel=0.001),
-        trigger(0.018, 0.012, m["metal"], m["polymer"]), rail(-0.115, 0.14, 0.0735, m["metal"]), optic(m, 0.01, 0.081),
-        plate([(0.07, 0.0), (0.103, 0.0), (0.108, -0.09), (0.114, -0.185), (0.08, -0.188), (0.073, -0.09)], 0.022, m["metal"], 0.003),
-        box((0, 0.0975, -0.188), (0.0245, 0.04, 0.008), m["polymer"], 0.002, 2), box((0.0175, 0.03, 0.057), (0.004, 0.05, 0.016), m["steel"], 0.001),
-        peg((-0.022, 0.08, 0.063), 0.005, 0.018, m["metal"]), peg((0, 0.045, 0.02), 0.004, 0.036, m["metal"]), peg((0, -0.035, 0.026), 0.004, 0.036, m["metal"]),
-        # Folding stock made of two rods
-        tube(-0.3, -0.12, 0.0045, 0.058, m["metal"], x=0.013), tube(-0.3, -0.12, 0.0045, 0.058, m["metal"], x=-0.013),
-        plate([(-0.312, 0.074), (-0.296, 0.074), (-0.292, 0.04), (-0.298, -0.03), (-0.312, -0.032)], 0.034, m["polymer"], 0.004, 3),
-        box((0, -0.13, 0.054), (0.038, 0.016, 0.034), m["metal"], 0.003), box((0, 0.13, 0.079), (0.01, 0.012, 0.012), m["metal"], 0.0015),
-    ]
-    for i in range(5):
-        for x in (-0.0206, 0.0206):
-            parts.append(box((x, 0.165 + i * 0.0165, 0.045), (0.0015, 0.0085, 0.022), m["metal"], 0.0006, 0, 1))
-    return parts, (0, 0.336, 0.05), (0, 0.2, 0.012)
 
 
 def sniper_heavy(m):
@@ -243,80 +223,6 @@ def _slim_pistol(m):
         for x in (-0.0121, 0.0121):
             parts.append(box((x, -0.036 + i * 0.0045, 0.045), (0.0014, 0.0022, 0.018), m["metal"], 0.0004, 0, 1))
     return parts
-
-
-def shotgun_sawed(m):
-    """Two barrels side by side, cut short at both ends."""
-    receiver = [(-0.06, 0.022), (-0.062, 0.04), (-0.045, 0.062), (0.0, 0.07), (0.058, 0.07), (0.062, 0.06), (0.062, 0.012), (0.03, 0.006), (-0.03, 0.01)]
-    grip = [(-0.03, 0.052), (-0.056, 0.05), (-0.076, 0.03), (-0.086, -0.012), (-0.112, -0.066), (-0.128, -0.082), (-0.118, -0.1), (-0.086, -0.098), (-0.064, -0.066), (-0.036, -0.022), (-0.012, 0.01), (-0.01, 0.03)]
-    fore = [(0.07, 0.034), (0.23, 0.036), (0.238, 0.028), (0.226, 0.012), (0.16, 0.006), (0.09, 0.006), (0.07, 0.014)]
-    parts = [
-        plate(receiver, 0.05, m["steel"], 0.007, 4), plate(grip, 0.034, m["wood"], 0.012, 4), plate(fore, 0.052, m["wood"], 0.006, 3),
-        trigger(0.002, 0.01, m["metal"], m["metal"], 0.0065), plate([(0.03, 0.01), (0.037, 0.01), (0.034, -0.002), (0.038, -0.013), (0.034, -0.014), (0.028, -0.002)], 0.0065, m["metal"], 0.001),
-        plate([(-0.048, 0.058), (-0.03, 0.064), (-0.036, 0.07), (-0.062, 0.076), (-0.068, 0.07)], 0.009, m["metal"], 0.002),
-        box((0, 0.17, 0.0695), (0.008, 0.21, 0.004), m["metal"], 0.0008), peg((0, 0.268, 0.0735), 0.0025, 0.005, m["steel"], axis="Z"),
-        peg((0, 0.05, 0.022), 0.006, 0.053, m["metal"]), box((0, 0.072, 0.03), (0.046, 0.02, 0.03), m["metal"], 0.004), box((0, 0.232, 0.03), (0.018, 0.018, 0.01), m["metal"], 0.003),
-        peg((0.0, -0.066, -0.01), 0.004, 0.036, m["steel"]),
-    ]
-    for side in (-1, 1):
-        parts += [
-            lathe([(0.055, 0.0148), (0.1, 0.0132), (0.28, 0.0122)], 0.053, m["metal"], side * 0.0137, hole=0.0098, sides=40, bevel=0.0008),
-            tube(0.045, 0.06, 0.0165, 0.053, m["steel"], side * 0.0122), box((side * 0.0252, 0.012, 0.045), (0.0015, 0.05, 0.026), m["metal"], 0.0006),
-        ]
-    for i in range(8):
-        parts.append(box((0, 0.092 + i * 0.016, 0.021), (0.0535, 0.005, 0.02), m["wood"], 0.0018))
-    return parts, (0, 0.282, 0.053), (0, 0.16, 0.0)
-
-
-def smg_cheap(m):
-    """Simple tube of sheet metal with the magazine in front."""
-    parts = [
-        lathe([(-0.13, 0.02), (-0.12, 0.0235), (0.19, 0.0235), (0.196, 0.0215)], 0.052, m["metal"], sides=48), tube(-0.146, -0.126, 0.021, 0.052, m["steel"]),
-        lathe([(0.19, 0.0105), (0.21, 0.0088), (0.3, 0.0088)], 0.052, m["metal"], hole=0.006, bevel=0.0008), tube(0.186, 0.202, 0.0195, 0.052, m["steel"]),
-        plate([(-0.055, 0.036), (0.06, 0.036), (0.056, 0.014), (-0.04, 0.012)], 0.026, m["metal"], 0.003), pistol_grip(m, m["polymer"], 0.02, 0.026, 0.1), trigger(0.018, 0.014, m["metal"], m["metal"], 0.0065),
-        # Housing and long straight magazine
-        plate([(0.088, 0.042), (0.136, 0.042), (0.134, -0.03), (0.09, -0.03)], 0.032, m["metal"], 0.003), plate([(0.094, 0.0), (0.13, 0.0), (0.13, -0.19), (0.094, -0.19)], 0.022, m["steel"], 0.002),
-        box((0, 0.112, -0.192), (0.026, 0.042, 0.007), m["metal"], 0.002), box((0, 0.085, -0.022), (0.014, 0.006, 0.022), m["steel"], 0.001, -12),
-        # Bolt handle in its slot
-        box((0.0215, 0.035, 0.064), (0.006, 0.12, 0.006), m["polymer"], 0.001), peg((0.034, 0.072, 0.066), 0.0055, 0.026, m["steel"]),
-        box((0.022, 0.13, 0.057), (0.005, 0.04, 0.017), m["polymer"], 0.001),
-        plate([(0.17, 0.072), (0.19, 0.072), (0.188, 0.094), (0.176, 0.094)], 0.006, m["metal"], 0.001), plate([(-0.11, 0.072), (-0.088, 0.072), (-0.094, 0.09), (-0.106, 0.09)], 0.016, m["metal"], 0.0015),
-        # Stock bent from one piece of wire
-        tube(-0.33, -0.135, 0.0048, 0.052, m["steel"], x=0.02), tube(-0.33, -0.135, 0.0048, 0.052, m["steel"], x=-0.02),
-        peg((0, -0.33, 0.052), 0.0048, 0.046, m["steel"]), box((0, -0.334, -0.012), (0.04, 0.008, 0.13), m["metal"], 0.003, 4), box((0, -0.138, 0.052), (0.05, 0.016, 0.018), m["metal"], 0.003),
-    ]
-    for i in range(6):
-        for a in (35, 90, 145, 215, 325):
-            hole = box((0, 0, 0.0228), (0.007, 0.012, 0.0022), m["polymer"], 0.0008, 0, 1)
-            if i < 3:
-                hole.data.transform(Matrix.Translation((0, 0.145 + i * 0.016, 0.052)) @ Matrix.Rotation(math.radians(a - 90), 4, "Y"))
-                parts.append(hole)
-            else:
-                bpy.data.objects.remove(hole)
-    return parts, (0, 0.301, 0.052), (0, 0.112, -0.045)
-
-
-def smg_fast(m):
-    """Very short, with the magazine inside the grip."""
-    body = [(-0.12, 0.028), (-0.124, 0.06), (-0.112, 0.078), (0.12, 0.078), (0.134, 0.066), (0.136, 0.034), (0.126, 0.022), (0.03, 0.018), (-0.04, 0.02)]
-    grip = [(0.026, 0.02), (-0.028, 0.02), (-0.034, 0.0), (-0.032, -0.05), (-0.038, -0.1), (0.008, -0.104), (0.014, -0.05), (0.022, -0.01)]
-    parts = [
-        plate(body, 0.04, m["polymer"], 0.007, 4), plate(grip, 0.033, m["polymer"], 0.008, 3), trigger(0.024, 0.02, m["metal"], m["polymer"]),
-        plate([(-0.032, -0.09), (0.004, -0.094), (0.0, -0.2), (-0.036, -0.196)], 0.022, m["metal"], 0.0025), box((0, -0.019, -0.2), (0.027, 0.044, 0.01), m["polymer"], 0.003, 6),
-        lathe([(0.13, 0.0095), (0.162, 0.0095), (0.164, 0.0115), (0.19, 0.0115)], 0.052, m["metal"], hole=0.0058, bevel=0.001),
-        rail(-0.1, 0.11, 0.0775, m["metal"]), optic(m, -0.015, 0.085), box((0.0195, 0.02, 0.06), (0.004, 0.05, 0.017), m["steel"], 0.001),
-        plate([(0.086, 0.024), (0.128, 0.024), (0.122, -0.036), (0.112, -0.066), (0.09, -0.066), (0.088, -0.02)], 0.026, m["polymer"], 0.008, 3),
-        box((0, 0.06, 0.082), (0.014, 0.024, 0.008), m["metal"], 0.002), peg((-0.0205, 0.0, 0.034), 0.006, 0.005, m["metal"]), box((-0.023, 0.006, 0.034), (0.002, 0.018, 0.005), m["metal"], 0.0008, 20),
-        # Folded shoulder rest along the right side
-        box((0.0235, -0.03, 0.044), (0.006, 0.19, 0.01), m["metal"], 0.002), box((0.0235, 0.072, 0.024), (0.008, 0.016, 0.058), m["metal"], 0.003), box((0, -0.126, 0.052), (0.044, 0.012, 0.044), m["metal"], 0.003),
-        box((0, 0.13, 0.05), (0.03, 0.012, 0.03), m["metal"], 0.003),
-    ]
-    for i in range(6):
-        parts.append(box((0, -0.01 - i * 0.0006, -0.018 - i * 0.012), (0.0344, 0.036, 0.0035), m["polymer"], 0.0012, 4, 1))
-    for i in range(5):
-        for x in (-0.0204, 0.0204):
-            parts.append(box((x, 0.085 + i * 0.0085, 0.066), (0.0014, 0.0042, 0.014), m["metal"], 0.0005, 18, 1))
-    return parts, (0, 0.191, 0.052), (0, 0.105, -0.028)
 
 
 def _scope(m, z, y0, y1, radius=0.0135, front=0.021):
@@ -473,7 +379,7 @@ def _blade(outline, half, material, sharp):
 
 BUILDERS = [pistol_standard, pistol_revolver, shotgun_pump, smg_compact, rifle_allround, rifle_heavy, sniper_heavy, knife, grenade_frag, grenade_flash, grenade_smoke, charge,
             pistol_burst, pistol_dual, shotgun_sawed, smg_cheap, smg_fast, rifle_budget, rifle_burst, sniper_light, sniper_auto, mg_light, mg_medium, machete,
-            rifle_budget_b, rifle_silenced, rifle_scoped, pistol_silenced, pistol_auto, *more.WEAPONS, more.grenade_fire, more.grenade_decoy, more.grenade_sticky, *more.OBJECTS, *fun.WEAPONS, *fun.OBJECTS]
+            rifle_budget_b, rifle_silenced, rifle_scoped, pistol_silenced, pistol_auto, shotgun_semi, shotgun_auto, smg_silenced, smg_large, smg_piercing, *more.WEAPONS, more.grenade_fire, more.grenade_decoy, more.grenade_sticky, *more.OBJECTS, *fun.WEAPONS, *fun.OBJECTS]
 WITHOUT_LEFT_HAND = [knife, machete, grenade_frag, grenade_flash, grenade_smoke, charge, *more.WITHOUT_LEFT_HAND, *more.OBJECTS, *fun.WITHOUT_LEFT_HAND, *fun.OBJECTS]
 
 

@@ -100,7 +100,7 @@ def pistol_burst(m):
     parts = automatic(m, "pistol_burst", -0.06, 0.112, 0.0322, 0.0618, 0.0282, steel="park", frame="tan", texture="tan_stipple", shoulder=0.0026, rear=(-0.052, -0.024), front=None, angle=18, count=6, port=(0.006, 0.044), dust=0.143, slots=(0.094, 0.107, 0.12), barrel_to=0.115, hand=dict(width=0.0312, depth=0.047), foot="tan", foot_drop=0.026, blade="park", chamber="park")
     # Weight that moves with the barrel, open at the top
     weight = body([S(0.1135, 0.0332, 0.0618, 0.0282, 0.0026, 0.0282, 0.001), S(0.151, 0.0332, 0.0618, 0.0282, 0.0026, 0.0282, 0.001), S(0.158, 0.0345, 0.0595, 0.0255, 0.0026, 0.0255, 0.002)], m["park"], steps=2)
-    cut(weight, bore(0.1, 0.17, 0.0076, axis), *[box((0, 0.1245 + i * 0.0105, 0.0605), (0.0115, 0.0048, 0.016), None, 0.0) for i in range(3)], *[move(box((side * 0.0145, 0.1285 + i * 0.0088, 0.0455), (0.0032, 0.0034, 0.017), None, 0.0), Matrix.Identity(4)) for side in (-1, 1) for i in range(3)])
+    cut(weight, bore(0.1, 0.17, 0.0076, axis), *[box((0, 0.1245 + i * 0.0105, 0.0605), (0.0115, 0.0048, 0.016), None, 0.0) for i in range(3)], *[box((side * 0.0145, 0.1285 + i * 0.0088, 0.0455), (0.0032, 0.0034, 0.017), None, 0.0) for side in (-1, 1) for i in range(3)])
     parts += [weight, barrel_end(m, 0.11, 0.1605, 0.0072, axis), bolt_head(0.118, 0.0385, 0.0141, m, 0.0022), bolt_head(0.118, 0.0385, 0.0141, m, 0.0022, -1)]
     parts += [selector(-0.032, 0.0405, 0.0141, m, -20, 0.015)]
     # Long magazine with openings to count the rest
