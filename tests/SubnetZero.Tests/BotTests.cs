@@ -95,10 +95,12 @@ internal static class BotTests
     [Test]
     public static void HarderBotsWin()
     {
+        // The same weapon for all, otherwise luck with the weapon counts more than the skill.
+        List<string> others = TestMatch.BaseContent.Weapons.All.Where(weapon => weapon.Slot == 1 && weapon.Id != "base:rifle_allround").Select(weapon => weapon.Id).ToList();
         int[] kills = new int[2];
         for (int run = 0; run < 2; run++)
         {
-            using GameServer server = Start(new GameSettings { Bots = 6, BotSkill = 3, KillLimit = 0, TimeLimitSeconds = 0 });
+            using GameServer server = Start(new GameSettings { Bots = 6, BotSkill = 3, KillLimit = 0, TimeLimitSeconds = 0, BannedWeapons = others });
             Run(server, 150);
             // Mixed: the number of a bot decides, and the names appear in the same order as the numbers.
             List<IScriptPlayer> bots = ((IScriptWorld)server).Players.OrderBy(bot => bot.Id).ToList();
