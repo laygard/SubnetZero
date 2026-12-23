@@ -1,0 +1,185 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+
+namespace SubnetZero.Core;
+
+/// <summary>What a surface is made of. Decides how steps sound and what a bullet knocks out of it.</summary>
+public enum SurfaceKind : byte
+{
+    Concrete,
+    Wood,
+    Metal,
+    Sand,
+    Grass,
+    Tiles,
+    Water,
+    Glass,
+}
+
+/// <summary>
+/// Finds the material at a place of the visible map. The boxes of the collision only know it roughly, because one box can
+/// carry a floor of planks, tiles and sand. Only for picture and sound, the server never needs it.
+/// </summary>
+public sealed class SurfaceMap
+{
+    private const float CellSize = 1;
+
+    /// <summary>The model may differ from the collision by a few centimeters.</summary>
+    private const float Tolerance = 0.16f;
+
+    /// <summary>A larger triangle belongs to the landscape far outside.</summary>
+    private const int MaxCells = 20000;
+
+    private readonly Aabb m_Area;
+    private readonly List<(Vector3 A, Vector3 B, Vector3 C, Vector3 Normal, SurfaceKind Kind)> m_Triangles = [];
+    private readonly Dictionary<(int X, int Y, int Z), List<int>> m_Cells = [];
+    private readonly List<float> m_WaterLevels = [];
+
+    /// <param name="area">Where players can be. Everything outside of it is left out.</param>
+    public SurfaceMap(Aabb area)
+    {
+        m_Area = new Aabb(area.Min - new Vector3(1), area.Max + new Vector3(1));
+    }
+
+    public int Count => m_Triangles.Count;
+
+    /// <summary>Box around all parts of the collision.</summary>
+    public static Aabb AreaOf(GameMap map)
+    {
+        var min = new Vector3(float.MaxValue);
+        var max = new Vector3(float.MinValue);
+        foreach (MapBox box in map.Boxes)
+        {
+            min = Vector3.Min(min, box.Bounds.Min);
+            max = Vector3.Max(max, box.Bounds.Max);
+        }
+
+        return new Aabb(min, max);
+    }
+
+    public void Add(Vector3 a, Vector3 b, Vector3 c, SurfaceKind kind)
+    {
+        Vector3 min = Vector3.Max(Vector3.Min(a, Vector3.Min(b, c)), m_Area.Min);
+        Vector3 max = Vector3.Min(Vector3.Max(a, Vector3.Max(b, c)), m_Area.Max);
+        Vector3 normal = Vector3.Cross(b - a, c - a);
+        float size = normal.Length();
+        if (size < 1e-8f || min.X > max.X || min.Y > max.Y || min.Z > max.Z)
+        {
+            return;
+        }
+
+        (int X, int Y, int Z) first = CellOf(min - new Vector3(Tolerance));
+        (int X, int Y, int Z) last = CellOf(max + new Vector3(Tolerance));
+        if ((long)(last.X - first.X + 1) * (last.Y - first.Y + 1) * (last.Z - first.Z + 1) > MaxCells)
+        {
+            return;
+        }
+
+        normal /= size;
+        int number = m_Triangles.Count;
+        m_Triangles.Add((a, b, c, normal, kind));
+        for (int x = first.X; x <= last.X; x++)
+        {
+            for (int y = first.Y; y <= last.Y; y++)
+            {
+                for (int z = first.Z; z <= last.Z; z++)
+                {
+                    if (!m_Cells.TryGetValue((x, y, z), out List<int>? cell))
+                    {
+                        m_Cells[(x, y, z)] = cell = [];
+                    }
+
+                    cell.Add(number);
+                }
+            }
+        }
+
+        if (kind == SurfaceKind.Water && MathF.Abs(normal.Y) > 0.9f && !m_WaterLevels.Exists(level => MathF.Abs(level - a.Y) < 0.05f))
+        {
+            m_WaterLevels.Add(a.Y);
+        }
+    }
+
+    /// <summary>Material of the surface that is closest to a point and faces roughly the same way, or null if there is none.</summary>
+    public SurfaceKind? At(Vector3 point, Vector3 normal)
+    {
+        SurfaceKind? result = null;
+        float nearest = Tolerance;
+        foreach (int number in Around(point))
+        {
+            (Vector3 a, Vector3 b, Vector3 c, Vector3 side, SurfaceKind kind) = m_Triangles[number];
+            float distance = MathF.Abs(Vector3.Dot(point - a, side));
+            if (kind != SurfaceKind.Water && distance < nearest && MathF.Abs(Vector3.Dot(side, normal)) > 0.6f && Covers(a, b, c, side, point))
+            {
+                (nearest, result) = (distance, kind);
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>Height of the water above a point, or null if the point is dry.</summary>
+    /// <param name="depth">Water that is higher than this above the point does not count.</param>
+    public float? WaterAbove(Vector3 point, float depth)
+    {
+        foreach (float level in m_WaterLevels)
+        {
+            if (level > point.Y && level < point.Y + depth && IsWater(new Vector3(point.X, level, point.Z)))
+            {
+                return level;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Where a way enters the water, or null.</summary>
+    public Vector3? WaterHit(Vector3 from, Vector3 to)
+    {
+        Vector3? result = null;
+        float first = 1;
+        foreach (float level in m_WaterLevels)
+        {
+            float share = (level - from.Y) / (to.Y - from.Y);
+            if (from.Y > level && to.Y < level && share < first && IsWater(Vector3.Lerp(from, to, share)))
+            {
+                (first, result) = (share, Vector3.Lerp(from, to, share));
+            }
+        }
+
+        return result;
+    }
+
+    private bool IsWater(Vector3 point)
+    {
+        foreach (int number in Around(point))
+        {
+            (Vector3 a, Vector3 b, Vector3 c, Vector3 side, SurfaceKind kind) = m_Triangles[number];
+            if (kind == SurfaceKind.Water && MathF.Abs(side.Y) > 0.9f && MathF.Abs(point.Y - a.Y) < Tolerance && Covers(a, b, c, side, point))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private List<int> Around(Vector3 point) => m_Cells.TryGetValue(CellOf(point), out List<int>? cell) ? cell : [];
+
+    private static (int X, int Y, int Z) CellOf(Vector3 point) =>
+        ((int)MathF.Floor(point.X / CellSize), (int)MathF.Floor(point.Y / CellSize), (int)MathF.Floor(point.Z / CellSize));
+
+    /// <summary>Whether a point lies above a triangle, with a little room at the edges against gaps.</summary>
+    private static bool Covers(Vector3 a, Vector3 b, Vector3 c, Vector3 normal, Vector3 point)
+    {
+        const float room = 0.01f;
+        return Side(a, b) && Side(b, c) && Side(c, a);
+
+        bool Side(Vector3 from, Vector3 to)
+        {
+            Vector3 edge = to - from;
+            return Vector3.Dot(Vector3.Cross(edge, point - from), normal) >= -room * edge.Length();
+        }
+    }
+}

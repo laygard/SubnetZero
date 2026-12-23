@@ -1,5 +1,6 @@
 {
   "id": "base:tiles",
+  "surface": "tiles",
   "albedo": "assets/textures/tiles_albedo.jpg",
   "normal": "assets/textures/tiles_normal.jpg",
   "orm": "assets/textures/tiles_orm.jpg",

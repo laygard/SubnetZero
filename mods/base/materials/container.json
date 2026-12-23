@@ -1,5 +1,6 @@
 {
   "id": "base:container",
+  "surface": "metal",
   "color": "#ffd9c8",
   "albedo": "assets/textures/metal_blue_albedo.jpg",
   "normal": "assets/textures/metal_blue_normal.jpg",

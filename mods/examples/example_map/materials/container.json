@@ -1,5 +1,6 @@
 {
   "id": "example_map:container",
+  "surface": "metal",
   "albedo": "base:assets/textures/metal_blue_albedo.jpg",
   "normal": "base:assets/textures/metal_blue_normal.jpg",
   "orm": "base:assets/textures/metal_blue_orm.jpg",
