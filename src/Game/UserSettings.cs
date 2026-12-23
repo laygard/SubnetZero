@@ -84,6 +84,35 @@ public sealed class UserSettings
     /// <summary>Own keys for actions of mods.</summary>
     public Dictionary<string, string> ActionKeys { get; set; } = [];
 
+    // ---------- Display ----------
+
+    /// <summary>1 is the size it was designed for.</summary>
+    public float HudScale { get; set; } = 1;
+
+    /// <summary>How dark the plates behind the texts are.</summary>
+    public float HudOpacity { get; set; } = 0.76f;
+
+    /// <summary>Number in <see cref="HudTheme.Accents"/>, or the one after them for the color of the team.</summary>
+    public int HudAccent { get; set; }
+
+    /// <summary>Number in <see cref="HudTheme.Palettes"/>, for people who see some colors badly.</summary>
+    public int HudPalette { get; set; }
+
+    public bool HudContrast { get; set; }
+
+    /// <summary>Strength of the red edge after a hit and with little health. 0 switches it off.</summary>
+    public float HudRedEdge { get; set; } = 1;
+
+    /// <summary>Number in <see cref="HudTheme.CrosshairColors"/>.</summary>
+    public int CrosshairColor { get; set; }
+
+    // In pixels of a screen with 1080 lines.
+    public float CrosshairThickness { get; set; } = 2;
+    public float CrosshairLength { get; set; } = 10;
+    public float CrosshairGap { get; set; } = 4;
+    public bool CrosshairOutline { get; set; } = true;
+    public bool CrosshairDot { get; set; }
+
     public static UserSettings Load()
     {
         UserSettings settings = new();
@@ -130,11 +159,37 @@ public sealed class UserSettings
         settings.HostBotSkill = Math.Clamp(settings.HostBotSkill, 0, 3);
         settings.PlayerKey = settings.PlayerKey == 0 ? (ulong)Random.Shared.NextInt64(1, long.MaxValue) : settings.PlayerKey;
         settings.ActionKeys ??= [];
+        settings.LimitDisplay();
         settings.HostKillLimit = Math.Clamp(settings.HostKillLimit, 0, 10000);
         settings.HostTimeMinutes = Math.Clamp(settings.HostTimeMinutes, 0, 1440);
         settings.HostMaxPlayers = Math.Clamp(settings.HostMaxPlayers, 2, ushort.MaxValue);
         return settings;
     }
+
+    /// <summary>The file can be edited by hand, and nobody should end up with an invisible display.</summary>
+    private void LimitDisplay()
+    {
+        HudScale = Limit(HudScale, 0.7f, 1.4f, 1);
+        HudOpacity = Limit(HudOpacity, 0.1f, 1, 0.76f);
+        HudRedEdge = Limit(HudRedEdge, 0, 1.5f, 1);
+        HudAccent = Math.Clamp(HudAccent, 0, HudTheme.Accents.Length);
+        HudPalette = Math.Clamp(HudPalette, 0, HudTheme.Palettes.Length - 1);
+        CrosshairColor = Math.Clamp(CrosshairColor, 0, HudTheme.CrosshairColors.Length - 1);
+        CrosshairThickness = Limit(CrosshairThickness, 1, 8, 2);
+        CrosshairLength = Limit(CrosshairLength, 0, 30, 10);
+        CrosshairGap = Limit(CrosshairGap, 0, 30, 4);
+    }
+
+    /// <summary>Everything as it was after the installation.</summary>
+    public void ResetDisplay()
+    {
+        var standard = new UserSettings();
+        (HudScale, HudOpacity, HudAccent, HudPalette, HudContrast, HudRedEdge) = (standard.HudScale, standard.HudOpacity, standard.HudAccent, standard.HudPalette, standard.HudContrast, standard.HudRedEdge);
+        (CrosshairColor, CrosshairThickness, CrosshairLength, CrosshairGap) = (standard.CrosshairColor, standard.CrosshairThickness, standard.CrosshairLength, standard.CrosshairGap);
+        (CrosshairOutline, CrosshairDot) = (standard.CrosshairOutline, standard.CrosshairDot);
+    }
+
+    private static float Limit(float value, float min, float max, float standard) => float.IsFinite(value) ? Math.Clamp(value, min, max) : standard;
 
     public void Save()
     {

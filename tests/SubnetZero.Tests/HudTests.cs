@@ -253,6 +253,23 @@ internal static class HudTests
     }
 
     [Test]
+    public static void ValuesOfWeaponsCanBeCompared()
+    {
+        WeaponCatalog weapons = TestMatch.BaseContent.Weapons;
+        float Share(string id, string key) => WeaponFacts.Of(weapons[weapons.NumberOf($"base:{id}")]).Single(fact => fact.Key == key).Share;
+        foreach (Weapon weapon in weapons.All)
+        {
+            IReadOnlyList<WeaponFact> facts = WeaponFacts.Of(weapon);
+            Check.That(facts.Count is >= 1 and <= 6 && facts.All(fact => fact.Share is >= 0 and <= 1 && fact.Value.Length > 0), $"{weapon.Id}: {string.Join(", ", facts)}");
+        }
+
+        Check.That(Share("sniper_heavy", "facts.damage") > Share("rifle_allround", "facts.damage"), "damage");
+        Check.That(Share("sniper_heavy", "facts.accuracy") > Share("smg_fast", "facts.accuracy"), "a scope counts");
+        Check.That(Share("sniper_heavy", "facts.far") > Share("smg_fast", "facts.far"), "far away");
+        Check.That(Share("smg_fast", "facts.rate") > Share("rifle_burst", "facts.rate") && Share("rifle_burst", "facts.rate") > Share("shotgun_pump", "facts.rate"), "rate of fire, with bursts");
+    }
+
+    [Test]
     public static void PlansOfMapsShowRoomsWithoutTheirRoofs()
     {
         GameMap map = GameMap.Parse("test", """

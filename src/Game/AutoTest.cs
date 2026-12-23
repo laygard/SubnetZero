@@ -62,11 +62,13 @@ public sealed partial class AutoTest : Node
         HostMap = m_Tour is null ? "base:testhall" : Argument("--map") ?? (Tour.MapViews.ContainsKey(m_Role) ? $"base:{m_Role}" : m_Role is "tactical" or "armory" ? "base:power_plant" : "base:arena"),
         HostRules = m_Role switch
         {
-            "tactical" => new() { ["base:tactical"] = new() { Values = new() { ["start_money"] = 9000, ["buy_time"] = 10 } } },
+            "tactical" => new() { ["base:tactical"] = new() { Values = new() { ["start_money"] = 9000, ["buy_time"] = 16 } } },
             "armory" => new()
             {
                 ["base:tactical"] = new() { Values = new() { ["start_money"] = 100000, ["max_money"] = 100000 }, Allowed = ["base:crossbow", "base:grenade_launcher", "base:flamethrower"] },
             },
+            // Long enough for a picture of the free camera.
+            "freibad" => new() { ["base:team_deathmatch"] = new() { Values = new() { ["respawn_time"] = 30 } } },
             "ttt" => new() { ["base:ttt"] = new() { Values = new() { ["prepare_time"] = 12 } } },
             _ => [],
         },
@@ -402,25 +404,33 @@ public sealed partial class AutoTest : Node
         return colors.Count;
     }
 
-    /// <summary>Reports texts outside of the screen and overlapping texts.</summary>
+    /// <summary>Reports texts outside of the screen and overlapping texts, whatever part of the display or menu they belong to.</summary>
     private void CheckLayout(string name)
     {
         Rect2 screen = GetViewport().GetVisibleRect();
-        List<Label> labels = m_Main.FindChildren("*", nameof(Label), true, false).OfType<Label>()
-            .Where(label => label.IsVisibleInTree() && label.Text.Length > 0).ToList();
-        foreach (Label label in labels)
+        List<(string Text, Rect2 Area)> texts = m_Main.FindChildren("*", nameof(Label), true, false).OfType<Label>()
+            .Where(label => label.IsVisibleInTree() && label.Text.Length > 0).Select(label => (label.Text, label.GetGlobalRect()))
+            .Concat(m_Main.FindChildren("*", nameof(Button), true, false).OfType<Button>()
+                .Where(button => button.IsVisibleInTree() && button.Text.Length > 0).Select(button => (button.Text, button.GetGlobalRect()))).ToList();
+        for (int i = 0; i < texts.Count; i++)
         {
-            Rect2 rect = label.GetGlobalRect();
-            GD.Print($"layout {name}: {rect} \"{label.Text.Split('\n')[0]}\"");
-            if (!screen.Encloses(rect))
+            (string text, Rect2 area) = texts[i];
+            GD.Print($"layout {name}: {area} \"{text.Split('\n')[0]}\"");
+            if (!screen.Encloses(area))
             {
-                GD.PushError($"layout {name}: \"{label.Text}\" is outside of {screen}");
+                GD.PushError($"layout {name}: \"{text}\" is outside of {screen}");
             }
 
-            foreach (Label other in labels.Where(other => other.GetIndex() > label.GetIndex() && other.GetGlobalRect().Intersects(rect)))
+            // Lines that only touch each other are fine.
+            foreach ((string other, _) in texts.Skip(i + 1).Where(other => other.Area.Grow(-0.5f).Intersects(area)))
             {
-                GD.PushError($"layout {name}: \"{label.Text}\" overlaps \"{other.Text}\"");
+                GD.PushError($"layout {name}: \"{text}\" overlaps \"{other}\"");
             }
+        }
+
+        foreach (MenuPane pane in m_Main.FindChildren("*", nameof(PanelContainer), true, false).OfType<MenuPane>().Where(pane => pane.IsVisibleInTree() && !screen.Encloses(pane.GetGlobalRect())))
+        {
+            GD.PushError($"layout {name}: the picture of the menu is outside of the screen, {pane.GetGlobalRect()}");
         }
 
         if (m_Main.Session is GameSession session && session.Hud.Size != screen.Size)

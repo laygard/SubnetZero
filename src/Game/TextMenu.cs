@@ -7,16 +7,19 @@ namespace SubnetZero.Game;
 
 /// <param name="Text">Already translated text.</param>
 /// <param name="Action">What happens on selection, or null for a greyed-out entry that keeps its number.</param>
-public sealed record MenuItem(string Text, Action? Action);
+/// <param name="Preview">Shown next to the list while the entry is below the mouse.</param>
+public sealed record MenuItem(string Text, Action? Action, MenuPreview? Preview = null);
 
 /// <param name="Build">Creates the entries. Called again regularly, so lists stay up to date.</param>
 /// <param name="Note">Optional text below the entries.</param>
 /// <param name="Back">Action for key 0.</param>
+/// <param name="Preview">Shown next to the list for all entries that have none of their own.</param>
 public sealed record MenuPage(
-    Func<string> Title, Func<IReadOnlyList<MenuItem>> Build, Action Back, Func<string>? BackText = null, Func<string>? Note = null);
+    Func<string> Title, Func<IReadOnlyList<MenuItem>> Build, Action Back, Func<string>? BackText = null, Func<string>? Note = null, Func<MenuPreview>? Preview = null);
 
 /// <summary>
-/// Plain numbered text menu. Keys 1 to 9 select, 0 goes back, the mouse is optional.
+/// Numbered menu. Keys 1 to 9 select, 0 goes back, and everything can be clicked.
+/// The arrow keys and Enter work as well. Next to the list there is room for a picture of the current entry.
 /// Mods create their menus through the same class.
 /// </summary>
 public sealed partial class TextMenu : Control
@@ -24,18 +27,29 @@ public sealed partial class TextMenu : Control
     private const int ItemsPerPage = 9;
     private const double RefreshSeconds = 0.25;
     private const int FontSize = 26;
+    private const float PaneGap = 16;
+
+    /// <summary>Upper left corner of the list, and the distance the pane keeps to the right border.</summary>
+    private static readonly Vector2 m_Corner = new(60, 220);
 
     private readonly VBoxContainer m_Lines = new();
     private readonly PanelContainer m_Panel = new();
     private readonly LineEdit m_Edit = new();
     private readonly Label m_EditHint = new();
     private readonly List<Action> m_Actions = [];
+    private readonly MenuPane m_Pane = new() { Visible = false };
+    private readonly List<(Button Button, int Digit)> m_Buttons = [];
+    private readonly StyleBoxEmpty m_Plain = new();
+    private IReadOnlyList<MenuPreview?> m_Previews = [];
     private MenuPage? m_Page;
     private Action<string>? m_EditDone;
     private Action<Key>? m_KeyDone;
     private string m_Shown = "";
     private double m_SinceRefresh;
     private int m_FirstItem;
+
+    // Digit of the marked entry, by mouse or arrow keys. -1 if there is none yet.
+    private int m_Marked = -1;
 
     public static Font MenuFont { get; } = new SystemFont
     {
@@ -52,12 +66,11 @@ public sealed partial class TextMenu : Control
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
-        var background = new StyleBoxFlat { BgColor = new Color(0f, 0f, 0f, 0.6f) };
-        background.SetContentMarginAll(28);
-        m_Panel.AddThemeStyleboxOverride("panel", background);
-        m_Panel.Position = new Vector2(60, 220);
+        m_Plain.SetContentMarginAll(5);
+        m_Panel.Position = m_Corner;
         m_Panel.CustomMinimumSize = new Vector2(620, 0);
         AddChild(m_Panel);
+        AddChild(m_Pane);
 
         var column = new VBoxContainer();
         m_Panel.AddChild(column);
@@ -79,7 +92,10 @@ public sealed partial class TextMenu : Control
         CloseEdit();
         m_Page = page;
         m_FirstItem = 0;
+        m_Marked = -1;
         m_Shown = "";
+        m_Panel.AddThemeStyleboxOverride("panel", HudTheme.Panel(HudTheme.Accent, Mathf.Max(HudTheme.Opacity, 0.82f), 26));
+        m_Pane.Clear();
         Visible = true;
         Refresh();
     }
@@ -88,6 +104,8 @@ public sealed partial class TextMenu : Control
     {
         CloseEdit();
         m_Page = null;
+        // Models in the pane must not go on turning where nobody sees them.
+        m_Pane.Clear();
         Visible = false;
     }
 
@@ -112,6 +130,15 @@ public sealed partial class TextMenu : Control
         m_KeyDone = done;
         m_EditHint.Text = Loca.Text("common.key_hint");
         m_EditHint.Visible = true;
+    }
+
+    /// <summary>After a change of the colors.</summary>
+    public void ApplyTheme()
+    {
+        m_Panel.AddThemeStyleboxOverride("panel", HudTheme.Panel(HudTheme.Accent, Mathf.Max(HudTheme.Opacity, 0.82f), 26));
+        m_Pane.Clear();
+        m_Shown = "";
+        Refresh();
     }
 
     public override void _Process(double delta)
@@ -167,6 +194,66 @@ public sealed partial class TextMenu : Control
             GetViewport().SetInputAsHandled();
             Select(digit);
         }
+        else if (key.PhysicalKeycode is Key.Up or Key.Down)
+        {
+            GetViewport().SetInputAsHandled();
+            MarkNext(key.PhysicalKeycode == Key.Up ? -1 : 1);
+        }
+        else if (key.PhysicalKeycode is Key.Enter or Key.KpEnter && m_Marked >= 0)
+        {
+            GetViewport().SetInputAsHandled();
+            Select(m_Marked);
+        }
+    }
+
+    /// <summary>Goes through the entries in the order in which they are on the screen, the way back comes last.</summary>
+    private void MarkNext(int step)
+    {
+        int count = m_Buttons.Count;
+        if (count > 0)
+        {
+            int index = m_Buttons.FindIndex(entry => entry.Digit == m_Marked);
+            Mark(m_Buttons[index < 0 ? (step > 0 ? 0 : count - 1) : (index + step + count) % count].Digit);
+        }
+    }
+
+    /// <summary>Marks an entry and shows its picture, without selecting it.</summary>
+    public void Mark(int digit)
+    {
+        m_Marked = digit;
+        ShowMark();
+        ShowPane();
+    }
+
+    private void ShowMark()
+    {
+        StyleBoxFlat marked = HudTheme.Panel(HudTheme.Accent);
+        marked.BgColor = HudTheme.Accent with { A = 0.2f };
+        marked.SetContentMarginAll(5);
+        foreach ((Button button, int digit) in m_Buttons)
+        {
+            StyleBox style = digit == m_Marked ? marked : m_Plain;
+            foreach (string state in new[] { "normal", "hover", "pressed", "disabled", "hover_pressed" })
+            {
+                button.AddThemeStyleboxOverride(state, style);
+            }
+        }
+    }
+
+    private void ShowPane()
+    {
+        MenuPreview? preview = m_Marked > 0 && m_Marked <= m_Previews.Count ? m_Previews[m_Marked - 1] : null;
+        preview ??= m_Page?.Preview?.Invoke() ?? m_Previews.FirstOrDefault(entry => entry is not null);
+        float left = m_Corner.X + m_Panel.GetCombinedMinimumSize().X + PaneGap;
+        // Very long lists of servers need the whole width.
+        if (preview is null || left + MenuPane.PaneWidth + (m_Corner.X / 2) > Size.X)
+        {
+            m_Pane.Clear();
+            return;
+        }
+
+        m_Pane.Position = new Vector2(left, m_Corner.Y);
+        m_Pane.Show(preview);
     }
 
     public void Select(int digit)
@@ -195,6 +282,7 @@ public sealed partial class TextMenu : Control
         }
 
         var lines = new List<(string Text, Action? Action)>();
+        m_Previews = items.Skip(m_FirstItem).Take(visibleCount).Select(item => item.Preview).ToList();
         foreach (MenuItem item in items.Skip(m_FirstItem).Take(visibleCount))
         {
             lines.Add(($"{lines.Count + 1}. {item.Text}", item.Action));
@@ -225,6 +313,7 @@ public sealed partial class TextMenu : Control
         string shown = string.Join('\n', [title, .. lines.Select(line => $"{line.Text}|{line.Action is not null}"), back, note]);
         if (shown == m_Shown)
         {
+            ShowPane();
             return;
         }
 
@@ -235,7 +324,8 @@ public sealed partial class TextMenu : Control
             child.QueueFree();
         }
 
-        AddLabel(title, new Color(1f, 0.75f, 0.2f));
+        m_Buttons.Clear();
+        AddLabel(title, HudTheme.Accent);
         AddLabel("", Colors.White);
         for (int i = 0; i < lines.Count; i++)
         {
@@ -251,6 +341,8 @@ public sealed partial class TextMenu : Control
         }
 
         m_Panel.ResetSize();
+        ShowMark();
+        ShowPane();
     }
 
     private void AddButton(string text, int digit, bool enabled)
@@ -258,14 +350,14 @@ public sealed partial class TextMenu : Control
         var button = new Button
         {
             Text = text,
-            Flat = true,
             Disabled = !enabled,
             Alignment = HorizontalAlignment.Left,
             FocusMode = FocusModeEnum.None,
         };
         button.AddThemeFontOverride("font", MenuFont);
         button.AddThemeFontSizeOverride("font_size", FontSize);
-        button.AddThemeColorOverride("font_disabled_color", new Color(1, 1, 1, 0.35f));
+        button.AddThemeColorOverride("font_color", HudTheme.Text);
+        button.AddThemeColorOverride("font_disabled_color", new Color(1, 1, 1, HudTheme.Contrast ? 0.55f : 0.38f));
         button.Pressed += () =>
         {
             if (m_EditDone is null && m_KeyDone is null)
@@ -273,6 +365,8 @@ public sealed partial class TextMenu : Control
                 Select(digit);
             }
         };
+        button.MouseEntered += () => Mark(digit);
+        m_Buttons.Add((button, digit));
         m_Lines.AddChild(button);
     }
 

@@ -15,7 +15,6 @@ public sealed partial class GameSession : Node3D
     private const int MaxTicksPerFrame = 8;
     private const float NormalFov = 62;
     private const float ObjectCameraDistance = 2.6f;
-    private const float SecondsBeforeSpectating = 2;
     private const int OwnShotVoices = 12;
     private const float FarSoundFrom = 35;
     private const float OnlyFarSoundFrom = 75;
@@ -46,7 +45,7 @@ public sealed partial class GameSession : Node3D
     private readonly UserSettings m_Settings;
     private readonly WorldView m_World = new();
     private readonly DecorView m_Decor = new();
-    private readonly Hud m_Hud = new();
+    private readonly Hud m_Hud;
     private DisguiseMessage? m_Disguise;
     private Node3D? m_OwnObject;
     private readonly Camera3D m_Camera = new() { Fov = NormalFov, Near = 0.03f };
@@ -69,7 +68,6 @@ public sealed partial class GameSession : Node3D
     private float m_ReloadPose;
     private Vector2 m_ShownRecoil;
     private byte m_Slot;
-    private int m_SpectatedIndex;
     private float m_DeadFor;
     private int m_LastMoney;
     private byte m_PreviousSlot = 2;
@@ -95,6 +93,7 @@ public sealed partial class GameSession : Node3D
         m_Client = client;
         m_Host = host;
         m_Settings = settings;
+        m_Hud = new Hud(settings);
         if (host is not null)
         {
             string addresses = string.Join('\n', LanGuard.ReadLocalNetworks().Select(network => $"{network.Address}:{host.Port}"));
@@ -162,7 +161,8 @@ public sealed partial class GameSession : Node3D
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (!HasControl)
+        // With a visible mouse the buttons belong to a menu.
+        if (!HasControl || (@event is InputEventMouseButton && Input.MouseMode != Input.MouseModeEnum.Captured) || HandleGhostInput(@event))
         {
             return;
         }
@@ -175,9 +175,6 @@ public sealed partial class GameSession : Node3D
                 m_Pitch = Mathf.Clamp(m_Pitch - (motion.ScreenRelative.Y * scale), -PlayerInput.MaxPitch, PlayerInput.MaxPitch);
                 break;
             // Remember short presses, so nothing is lost between two ticks.
-            case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } when IsSpectating:
-                m_SpectatedIndex++;
-                break;
             case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }:
                 m_Tapped |= InputButtons.Fire;
                 break;
@@ -213,7 +210,7 @@ public sealed partial class GameSession : Node3D
             UpdateGame(delta);
         }
 
-        m_Hud.ShowState(m_Client, m_HostInfo, ShowScore || (HasControl && Input.IsPhysicalKeyPressed(Key.Tab)), m_Camera.Fov, MenuOpen);
+        m_Hud.ShowState(m_Client, m_HostInfo, ShowScore || (HasControl && Input.IsPhysicalKeyPressed(Key.Tab)), CurrentView(), MenuOpen, MenuOpen && !HasControl, DescribeGhost());
     }
 
     /// <summary>Everything that needs the content of the server's mods.</summary>
@@ -221,6 +218,7 @@ public sealed partial class GameSession : Node3D
     {
         m_Assets = new ModAssets(m_Client.Content);
         Loca.Mods = m_Client.Content;
+        m_Hud.UseAssets(m_Assets);
         m_ShownMap = m_Client.Map;
         m_World.Build(m_Client.Map, m_Assets, m_Settings.Quality);
         m_ClientMods = new ClientMods(m_Client.Libraries, m_Settings.TrustedLibraries.ContainsKey, this, m_Client, problem => m_Hud.ShowNotice(Loca.Text("mods.problem", problem)));
@@ -255,7 +253,23 @@ public sealed partial class GameSession : Node3D
         m_Client.SendCosmetics(wish);
     }
 
-    public void ApplyQuality() => m_World.SetQuality(m_Settings.Quality);
+    /// <summary>A weapon as this player would hold it, for the menus.</summary>
+    public Node3D? CreateWeaponModel(Weapon weapon)
+    {
+        Node3D? model = m_Assets?.CreateModel(weapon.Model);
+        if (model is not null)
+        {
+            m_Assets!.ApplySkin(model, PlayerFigure.SkinFor(m_Client.Content, m_Look, weapon.Id));
+        }
+
+        return model;
+    }
+
+    public void ApplySettings()
+    {
+        m_World.SetQuality(m_Settings.Quality);
+        m_Hud.ApplySettings();
+    }
 
     private void ShowMessages()
     {
@@ -387,11 +401,14 @@ public sealed partial class GameSession : Node3D
             m_DeadFor = 0;
             m_StepOffset = 0;
             m_LastHealth = m_Client.Health;
+            m_Hud.ForgetDamage();
+            EndGhost();
         }
 
         if (m_Client.Health < m_LastHealth)
         {
-            m_Hud.ShowPain((m_LastHealth - m_Client.Health) / (float)m_Client.Session.MaxHealth);
+            float whole = Math.Max(1, m_Client.Session.MaxHealth);
+            m_Hud.ShowPain((m_LastHealth - m_Client.Health) / whole, m_Client.Health / whole);
             Play(m_Feedback, SoundBank.Hurt);
         }
 
@@ -435,17 +452,7 @@ public sealed partial class GameSession : Node3D
         UpdateViewModel((float)delta);
         IReadOnlyList<PlayerSnapshot> players = m_Client.GetRemotePlayers();
         m_DeadFor = m_Client.Alive ? 0 : m_DeadFor + (float)delta;
-        ushort watched = 0;
-        if (IsSpectating && Spectated(players) is PlayerSnapshot target)
-        {
-            watched = target.PlayerId;
-            float height = (target.Crouching ? PlayerState.CrouchingHeight : PlayerState.StandingHeight) - PlayerState.EyeBelowTop;
-            m_Camera.Position = WorldView.ToGodot(target.Position) + new Vector3(0, height, 0);
-            m_Camera.Rotation = new Vector3(target.Pitch, target.Yaw, 0);
-            m_Camera.Fov = NormalFov;
-        }
-
-        m_Hud.ShowSpectated(watched == 0 ? "" : NameOf(watched));
+        ushort watched = UpdateGhost(players, (float)delta);
         m_Hud.ShowSmoke(m_World.SmokeAt(m_Camera.Position));
         if (m_Client.Own.Money < m_LastMoney && m_Client.Own.ShopOpen && m_Assets!.Sound("base:assets/sounds/buy.wav") is AudioStream bought)
         {
@@ -543,18 +550,6 @@ public sealed partial class GameSession : Node3D
     }
 
     private GameModeInfo Mode => m_Client.Content.Modes[m_Client.Session.ModeId];
-
-    /// <summary>Out of the round: watch the others until the next one starts.</summary>
-    private bool IsSpectating => m_Client.Status == ClientStatus.Connected && !m_Client.Alive && !Mode.Respawn && m_DeadFor > SecondsBeforeSpectating;
-
-    /// <summary>Own team first. Nobody watches the opponents while friends are still alive.</summary>
-    private PlayerSnapshot? Spectated(IReadOnlyList<PlayerSnapshot> players)
-    {
-        List<PlayerSnapshot> alive = players.Where(player => player.Alive).OrderBy(player => player.PlayerId).ToList();
-        List<PlayerSnapshot> friends = alive.Where(player => m_Client.Session.HasTeams && player.Team == m_Client.Team).ToList();
-        List<PlayerSnapshot> choice = friends.Count > 0 ? friends : alive;
-        return choice.Count > 0 ? choice[m_SpectatedIndex % choice.Count] : null;
-    }
 
     private void UpdateCamera(float delta, float alpha)
     {
@@ -697,6 +692,7 @@ public sealed partial class GameSession : Node3D
 
         InputButtons result = m_Tapped;
         m_Tapped = InputButtons.None;
+        bool mouse = MouseBelongsToGame();
         if (!HasControl)
         {
             return InputButtons.None;
@@ -711,8 +707,8 @@ public sealed partial class GameSession : Node3D
             }
         }
 
-        result |= Input.IsMouseButtonPressed(MouseButton.Left) ? InputButtons.Fire : InputButtons.None;
-        return Input.IsMouseButtonPressed(MouseButton.Right) ? result | InputButtons.Zoom : result;
+        result |= mouse && Input.IsMouseButtonPressed(MouseButton.Left) ? InputButtons.Fire : InputButtons.None;
+        return mouse && Input.IsMouseButtonPressed(MouseButton.Right) ? result | InputButtons.Zoom : result;
     }
 
     private void OnEvent(in GameEvent item)
@@ -747,8 +743,13 @@ public sealed partial class GameSession : Node3D
         m_World.ShowHurt(item.VictimId);
         if (own)
         {
-            m_Hud.ShowHitMarker();
+            m_Hud.ShowHitMarker(item.Killed ? HitKind.Kill : item.Zone == HitZone.Head ? HitKind.Head : item.Armored ? HitKind.Armor : HitKind.Body);
             Play(m_Feedback, item.Killed ? SoundBank.Kill : SoundBank.Hit);
+        }
+
+        if (item.VictimId == m_Client.Session.PlayerId && item.From is float bearing)
+        {
+            m_Hud.ShowDamageFrom(bearing, item.Damage / (float)Math.Max(1, m_Client.Session.MaxHealth));
         }
 
         if (item.Killed && item.Shot.Weapon >= m_Client.Weapons.All.Count)
@@ -758,9 +759,9 @@ public sealed partial class GameSession : Node3D
         }
         else if (item.Killed)
         {
-            string key = item.Zone == HitZone.Head ? "game.killed_headshot" : "game.killed_with";
-            string weapon = Loca.Text(m_Client.Weapons[item.Shot.Weapon].NameKey);
-            m_Hud.AddMessage(Loca.Text(key, NameOf(item.ShooterId), weapon, NameOf(item.VictimId)));
+            m_Hud.AddKill(new KillEntry(
+                item.ShooterId == 0 ? "" : NameOf(item.ShooterId), TeamOf(item.ShooterId), m_Client.Weapons[item.Shot.Weapon], item.Zone == HitZone.Head,
+                NameOf(item.VictimId), TeamOf(item.VictimId), own || item.VictimId == m_Client.Session.PlayerId));
         }
     }
 
@@ -869,6 +870,8 @@ public sealed partial class GameSession : Node3D
         player.Stream = sound;
         player.Play();
     }
+
+    private byte TeamOf(ushort playerId) => m_Client.Session.HasTeams ? m_Client.Roster.FirstOrDefault(entry => entry.PlayerId == playerId).Team : (byte)0;
 
     private string NameOf(ushort playerId) =>
         m_Client.Roster.FirstOrDefault(entry => entry.PlayerId == playerId).Name ?? "?";
