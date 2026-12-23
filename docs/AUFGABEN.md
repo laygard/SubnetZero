@@ -28,17 +28,17 @@ Stand der Liste des Besitzers. **Ursache** ist im Code geprüft.
 | Feuermodus umschalten | Fehlt | Waffen |
 | Zielen über Kimme und Korn | Nur Zielfernrohre | Waffen |
 | Ausrüstung wie bei Taktik-Shootern, Waffen aufheben | Aufheben ist da, Anzeige fehlt | HUD |
-| Eigene Waffen je Seite | Fehlt | Regeln |
+| Eigene Waffen je Seite | Fertig, abschaltbar | Regeln |
 | Zuschauen nach dem Tod | Erst in Modi mit Runden | HUD |
 | Blut, einstellbar | Fehlt | Körper |
 | Sterbe-Schrei und lustiges Fallen | Fehlt. Eigener Schrei, keine Aufnahme aus Filmen | Körper |
 | Splitter und Staub je Material | Nur Staub | Körper |
 | Schießstand | Fehlt | Regeln |
-| Mehrere Lager mit vielen Startpunkten | Fehlt | Regeln |
-| Bots mit allen Waffen | Zu prüfen | Regeln |
+| Mehrere Lager mit vielen Startpunkten | Fertig, 6 bis 9 Lager je Map | Regeln |
+| Bots mit allen Waffen | Fertig, auch Armbrust und Granatwerfer | Regeln |
 | Kaufmenü mit Maus und Vorschau, bessere Auswahl, Map-Bild von oben | Fehlt. Ziffern bleiben | HUD |
-| Map mit neuen Regeln neu starten | Fehlt | Regeln |
-| Modi verständlich erklären | Fehlt | Regeln |
-| Duck-Jump | Fehlt | Regeln |
+| Map mit neuen Regeln neu starten | Server kann es, Menü im Paket HUD | Regeln |
+| Modi verständlich erklären | Texte fertig, Anzeige im Paket HUD | Regeln |
+| Duck-Jump | Fertig, in der Luft ducken | Regeln |
 | Modernes HUD | Fehlt | HUD |
 | Zufällige Fallen | Später | später |

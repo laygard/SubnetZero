@@ -177,6 +177,7 @@
   "rotation.random": "Random order: {0}",
   "rotation.note": "The next map follows after every match.\nWithout a choice it always stays the same.",
   "weapons.banned": "{0}   (banned)",
+  "shop.other_side": "Only the other side can buy this weapon.",
   "shop.banned": "This weapon is banned on this server.",
   "leave.kicked": "You were removed from the server.",
   "score.bot": "Bot",
@@ -279,6 +280,5 @@
   "rules.own_team": "Friendly fire: {0}",
   "rules.needs_teams": "only with teams",
   "rules.hurts": "On, own team can be hurt",
-  "rules.is_safe": "Off, own team is safe",
-  "shop.other_side": "This weapon is only for the other side."
+  "rules.is_safe": "Off, own team is safe"
 }

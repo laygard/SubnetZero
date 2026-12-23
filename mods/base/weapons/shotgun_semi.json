@@ -4,6 +4,7 @@
   "model": "assets/weapons/shotgun_semi.glb",
   "class": "shotgun",
   "slot": 1,
+  "side": "defenders",
   "menuPosition": 3,
   "price": 1700,
   "killReward": 600,

@@ -117,6 +117,9 @@ public sealed class GameClient : IDisposable
     public OwnStatus Own { get; private set; }
     public int Health => Own.Health;
 
+    /// <summary>Which side the player is on, null if both sides can buy the same.</summary>
+    public bool? IsAttacker => Own.Attacker;
+
     /// <summary>Numbers of weapons that are not allowed on this server.</summary>
     public IReadOnlyList<byte> BannedWeapons { get; private set; } = [];
 

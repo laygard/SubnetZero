@@ -4,6 +4,7 @@
   "model": "assets/weapons/rifle_budget.glb",
   "class": "rifle",
   "slot": 1,
+  "side": "attackers",
   "menuPosition": 1,
   "price": 1800,
   "armorPenetration": 0.7,

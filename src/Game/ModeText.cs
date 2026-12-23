@@ -8,18 +8,6 @@ namespace SubnetZero.Game;
 /// <summary>Explains modes and sides in the menus.</summary>
 public static class ModeText
 {
-    /// <summary>Key of the explanation a mode brings along, or null.</summary>
-    // Merge with phase-11-feedback: mode.DescriptionKey
-    private static string? DescriptionKeyOf(GameModeInfo mode) => null;
-
-    /// <summary>"attackers" or "defenders", or null if both sides can use the weapon.</summary>
-    // Merge with phase-11-feedback: weapon.Side
-    private static string? SideOf(Weapon weapon) => null;
-
-    /// <summary>Null if the mode has no sides.</summary>
-    // Merge with phase-11-feedback: client.IsAttacker
-    private static bool? IsAttacker(GameClient client) => null;
-
     /// <summary>What it is about, followed by the most important rules.</summary>
     public static string Describe(GameModeInfo mode)
     {
@@ -35,10 +23,10 @@ public static class ModeText
         }
 
         string facts = "- " + string.Join("\n- ", lines);
-        return DescriptionKeyOf(mode) is string key ? $"{Loca.Text(key)}\n\n{facts}" : facts;
+        return mode.DescriptionKey is string key ? $"{Loca.Text(key)}\n\n{facts}" : facts;
     }
 
     /// <summary>Whether a weapon belongs to the opponents of this player.</summary>
     public static bool IsOfOtherSide(Weapon weapon, GameClient client) =>
-        SideOf(weapon) is string side && IsAttacker(client) is bool attacker && side != (attacker ? "attackers" : "defenders");
+        weapon.Side is string side && client.IsAttacker is bool attacks && attacks != (side == CharacterInfo.Attackers);
 }

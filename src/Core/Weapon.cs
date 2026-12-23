@@ -131,6 +131,9 @@ public sealed record Weapon
     /// <summary>Not meant seriously. Only available in modes that allow such weapons.</summary>
     public bool Party { get; init; }
 
+    /// <summary>"attackers" or "defenders" if only one side can buy it, null for both. Everybody can pick it up.</summary>
+    public string? Side { get; init; }
+
     public float HeadMultiplier { get; init; } = 4;
     public int Pellets { get; init; } = 1;
     public required float FireRateRpm { get; init; }
@@ -318,6 +321,7 @@ public sealed class WeaponCatalog
             bool valid = weapon is { Slot: >= 1 and <= 4, HeadMultiplier: > 0, DamageKeptPer25m: > 0 and <= 1, SpeedFactor: > 0, MenuPosition: >= 1, Damage: >= 0, ArmorPenetration: >= 0 and <= 1, Price: >= 0, Pellets: >= 1 and <= 32, Burst: >= 1 and <= 20, BurstRpm: > 0, FireRateRpm: > 0, Range: > 0, Magazine: >= 0, Reserve: >= 0 }
                 && weapon is { SpinUpSeconds: >= 0 and <= 10 } && weapon.Projectile is null or { Speed: > 0 and <= 200, Radius: >= 0 and <= 50 } && weapon.Burn is null or { DamagePerSecond: >= 0, Seconds: >= 0 and <= 60 }
                 && weapon.Grenade is null or { Radius: >= 0 and <= 100, FuseSeconds: >= 0, DurationSeconds: >= 0 and <= 300 }
+                && weapon.Side is null or "attackers" or "defenders"
                 && weapon.Recoil.Count > 0 && weapon.Recoil.All(step => step.Length == 2);
             if (!valid)
             {

@@ -1,6 +1,7 @@
 {
   "id": "base:gungame",
   "nameKey": "mode.gungame",
+  "descriptionKey": "mode.gungame.description",
   "teams": 0,
   "respawn": true,
   "freeWeapons": false,

@@ -433,6 +433,12 @@ public sealed partial class GameSession : Node3D
             // Only a wish. Once it is fulfilled, the server may change the weapon without being overruled.
             m_Slot = m_Client.State.ActiveSlot == m_Slot || m_Client.State.SlotAt(m_Slot).IsEmpty ? (byte)0 : m_Slot;
 
+            if (before.Crouching != m_Client.State.Crouching && !before.OnGround && !m_Client.State.OnGround)
+            {
+                // Only the legs move, the eyes stay where they are.
+                m_EyeHeight = m_Client.State.Height - PlayerState.EyeBelowTop;
+            }
+
             float climbed = m_Client.State.Position.Y - before.Position.Y;
             if (before.OnGround && m_Client.State.OnGround && Mathf.Abs(climbed) > 0.05f)
             {

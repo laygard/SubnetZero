@@ -4,6 +4,7 @@
   "model": "assets/weapons/rifle_silenced.glb",
   "class": "rifle",
   "slot": 1,
+  "side": "defenders",
   "menuPosition": 5,
   "price": 3000,
   "armorPenetration": 0.74,

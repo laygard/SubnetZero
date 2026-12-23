@@ -21,8 +21,9 @@ public enum MatchPhase : byte
 public readonly record struct MatchState(MatchPhase Phase, ushort SecondsLeft, ushort Winner, ushort BlueKills, ushort RedKills, ushort Goal);
 
 /// <summary>What only the player itself gets to know in every snapshot.</summary>
+/// <param name="Attacker">Side of the player, null if both sides can buy the same.</param>
 /// <param name="RespawnSeconds">Until the next life, 0 while alive and in modes with rounds.</param>
-public readonly record struct OwnStatus(int Health, ushort Armor, bool Helmet, int Money, bool ShopOpen, float RespawnSeconds = 0);
+public readonly record struct OwnStatus(int Health, ushort Armor, bool Helmet, int Money, bool ShopOpen, bool? Attacker = null, float RespawnSeconds = 0);
 
 /// <summary>Something that happened once. Either a shot or, if <see cref="VictimId"/> is set, a hit.</summary>
 /// <param name="Armored">Vest or helmet has taken a part of the damage.</param>
@@ -110,11 +111,11 @@ internal static class MessageFormat
         new((MatchPhase)reader.Byte(), reader.UShort(), reader.UShort(), reader.UShort(), reader.UShort(), reader.UShort());
 
     public static void Write(PacketWriter writer, in OwnStatus own) => writer
-        .Int(own.Health).UShort(own.Armor).Bool(own.Helmet).Int(own.Money).Bool(own.ShopOpen)
+        .Int(own.Health).UShort(own.Armor).Bool(own.Helmet).Int(own.Money).Bool(own.ShopOpen).Byte(own.Attacker switch { null => 0, true => 1, _ => 2 })
         .UShort((ushort)Math.Clamp(MathF.Ceiling(own.RespawnSeconds * 10), 0, ushort.MaxValue));
 
     public static OwnStatus ReadOwn(ref PacketReader reader) =>
-        new(reader.Int(), reader.UShort(), reader.Bool(), reader.Int(), reader.Bool(), reader.UShort() / 10f);
+        new(reader.Int(), reader.UShort(), reader.Bool(), reader.Int(), reader.Bool(), reader.Byte() switch { 1 => true, 2 => false, _ => null }, reader.UShort() / 10f);
 
     public static void Write(PacketWriter writer, in PlayerState state) => writer
         .Vector(state.Position).Vector(state.Velocity).Float(state.Yaw).Float(state.Pitch)

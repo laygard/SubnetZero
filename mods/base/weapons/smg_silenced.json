@@ -4,6 +4,7 @@
   "model": "assets/weapons/smg_silenced.glb",
   "class": "smg",
   "slot": 1,
+  "side": "defenders",
   "menuPosition": 3,
   "price": 1500,
   "killReward": 600,

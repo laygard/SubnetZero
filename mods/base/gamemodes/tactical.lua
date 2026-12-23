@@ -106,11 +106,11 @@ local bots = {}
 
 -- What bots buy: the first line for which there is enough money and which is lucky enough.
 local WISHES = {
-    { money = 5700, chance = 0.2, "base:sniper_heavy", "base:sniper_auto", "base:mg_medium" },
-    { money = 3350, chance = 1, "base:rifle_heavy", "base:rifle_allround", "base:rifle_allround", "base:rifle_burst", "base:mg_light" },
-    { money = 2700, chance = 0.6, "base:rifle_budget", "base:rifle_burst", "base:sniper_light" },
-    { money = 1900, chance = 0.65, "base:smg_compact", "base:smg_compact", "base:smg_cheap", "base:shotgun_pump", "base:shotgun_sawed", "base:smg_fast" },
-    { money = 1000, chance = 0.3, "base:pistol_revolver", "base:pistol_burst", "base:pistol_dual" },
+    { money = 5700, chance = 0.2, "base:sniper_heavy", "base:sniper_auto", "base:sniper_auto_b", "base:mg_medium", "base:mg_heavy" },
+    { money = 3350, chance = 1, "base:rifle_heavy", "base:rifle_allround", "base:rifle_allround", "base:rifle_burst", "base:rifle_silenced", "base:rifle_scoped", "base:mg_light" },
+    { money = 2700, chance = 0.6, "base:rifle_budget", "base:rifle_budget_b", "base:rifle_burst", "base:sniper_light", "base:sniper_lever" },
+    { money = 1900, chance = 0.65, "base:smg_compact", "base:smg_compact", "base:smg_cheap", "base:shotgun_pump", "base:shotgun_sawed", "base:shotgun_semi", "base:shotgun_auto", "base:smg_fast", "base:smg_silenced", "base:smg_large", "base:smg_piercing" },
+    { money = 1000, chance = 0.3, "base:pistol_revolver", "base:pistol_burst", "base:pistol_dual", "base:pistol_auto", "base:pistol_silenced" },
 }
 
 -- Rich teams buy rifles and armor, poor ones save or take something small.
@@ -119,7 +119,11 @@ function bots.shop(player)
     local money = player:money()
     for _, wish in ipairs(WISHES) do
         if money >= wish.money and math.random() < wish.chance then
-            try(wish[math.random(#wish)])
+            -- Some weapons belong to the other side, then the next one has to do.
+            local first = math.random(#wish)
+            for i = 0, #wish - 1 do
+                if try(wish[(first + i - 1) % #wish + 1]) then break end
+            end
             break
         end
     end
