@@ -45,6 +45,7 @@ public sealed partial class WorldView : Node3D
 
     private readonly BoxMesh m_ImpactMesh = new() { Size = new Vector3(0.04f, 0.04f, 0.04f) };
     private ModAssets? m_Assets;
+    private Node3D m_Map = new();
     private Godot.Environment? m_Environment;
     private readonly DirectionalLight3D m_Sun = new()
     {
@@ -63,8 +64,17 @@ public sealed partial class WorldView : Node3D
     /// <param name="quality">0 = low, 1 = medium, 2 = high. Only changes effects, never what can be seen.</param>
     public void Build(GameMap map, ModAssets assets, int quality)
     {
+        // A second call replaces the old map.
         m_Assets = assets;
-        AddLight(quality);
+        ClearSmoke();
+        m_Map.QueueFree();
+        m_Map = new Node3D();
+        AddChild(m_Map);
+        if (m_Environment is null)
+        {
+            AddLight(quality);
+        }
+
         foreach (MapBox box in map.Boxes)
         {
             if (!box.Visible)
@@ -74,7 +84,7 @@ public sealed partial class WorldView : Node3D
 
             Vector3 min = ToGodot(box.Bounds.Min);
             Vector3 max = ToGodot(box.Bounds.Max);
-            AddChild(new MeshInstance3D
+            m_Map.AddChild(new MeshInstance3D
             {
                 Mesh = new BoxMesh { Size = max - min },
                 Position = (min + max) / 2f,
@@ -91,7 +101,7 @@ public sealed partial class WorldView : Node3D
                 mesh.GIMode = GeometryInstance3D.GIModeEnum.Static;
             }
 
-            AddChild(model);
+            m_Map.AddChild(model);
         }
     }
 

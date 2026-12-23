@@ -1,0 +1,320 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+
+namespace SubnetZero.Core;
+
+/// <summary>
+/// Places where somebody can stand, and how they are connected. Calculated from the collision boxes when a map is loaded,
+/// so every map from a mod works with bots without any preparation.
+/// </summary>
+public sealed class NavGrid
+{
+    public const float CellSize = 0.5f;
+
+    private const float Skin = 0.01f;
+    private const float MaxClimb = 0.55f;
+    private const float MaxJump = 0.95f;
+    private const float MaxDrop = 3;
+    private const float JumpCost = 3;
+    private const float NarrowCost = 0.6f;
+    private const int MaxCells = 400_000;
+
+    private static readonly (int X, int Z)[] m_Directions = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)];
+
+    private readonly Dictionary<(int, int), List<int>> m_Cells = [];
+    private readonly List<Vector3> m_Nodes = [];
+    private readonly List<(int Node, float Cost)[]> m_Links = [];
+    private readonly bool[] m_Reachable;
+
+    // Reused for every search.
+    private readonly float[] m_Costs;
+    private readonly int[] m_From;
+    private readonly int[] m_Visited;
+    private readonly PriorityQueue<int, float> m_Open = new();
+    private int m_Search;
+
+    public NavGrid(GameMap map)
+    {
+        FindPlaces(map);
+        for (int i = 0; i < m_Nodes.Count; i++)
+        {
+            m_Links.Add(FindLinks(i).ToArray());
+        }
+
+        m_Costs = new float[m_Nodes.Count];
+        m_From = new int[m_Nodes.Count];
+        m_Visited = new int[m_Nodes.Count];
+        m_Reachable = FindReachable(map.Spawns);
+        Places = Enumerable.Range(0, m_Nodes.Count).Where(i => m_Reachable[i]).Select(i => m_Nodes[i]).ToList();
+    }
+
+    /// <summary>Everything that can be reached from a starting point.</summary>
+    public IReadOnlyList<Vector3> Places { get; }
+
+    /// <summary>Way from one point to another as a list of corners, or null if there is none.</summary>
+    public List<Vector3>? FindPath(Vector3 from, Vector3 to)
+    {
+        int start = Nearest(from);
+        int goal = Nearest(to);
+        if (start < 0 || goal < 0)
+        {
+            return null;
+        }
+
+        m_Search++;
+        m_Open.Clear();
+        m_Costs[start] = 0;
+        m_From[start] = -1;
+        m_Visited[start] = m_Search;
+        m_Open.Enqueue(start, 0);
+        while (m_Open.TryDequeue(out int node, out _))
+        {
+            if (node == goal)
+            {
+                return Straighten(node);
+            }
+
+            foreach ((int next, float cost) in m_Links[node])
+            {
+                float total = m_Costs[node] + cost;
+                if (m_Visited[next] != m_Search || total < m_Costs[next] - 0.001f)
+                {
+                    m_Visited[next] = m_Search;
+                    m_Costs[next] = total;
+                    m_From[next] = node;
+                    m_Open.Enqueue(next, total + Vector3.Distance(m_Nodes[next], m_Nodes[goal]));
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>The standing place closest to a point.</summary>
+    public Vector3? NearestPlace(Vector3 position) => Nearest(position) is int node and >= 0 ? m_Nodes[node] : null;
+
+    /// <summary>Whether one can walk straight from one point to another without falling or bumping into something.</summary>
+    public bool CanWalkStraight(Vector3 from, Vector3 to)
+    {
+        Vector3 way = to - from;
+        int steps = Math.Max(1, (int)(new Vector2(way.X, way.Z).Length() / (CellSize * 0.5f)));
+        float height = from.Y;
+        for (int i = 1; i <= steps; i++)
+        {
+            Vector3 point = from + (way * i / steps);
+            float? next = null;
+            foreach (int node in At(point))
+            {
+                float difference = m_Nodes[node].Y - height;
+                if (difference is < 0.3f and > -0.6f && (next is null || m_Nodes[node].Y > next))
+                {
+                    next = m_Nodes[node].Y;
+                }
+            }
+
+            if (next is null)
+            {
+                return false;
+            }
+
+            height = next.Value;
+        }
+
+        return MathF.Abs(height - to.Y) < 0.6f;
+    }
+
+    private void FindPlaces(GameMap map)
+    {
+        // Every surface that somebody could stand on, looked up by cell.
+        var tops = new Dictionary<(int, int), HashSet<float>>();
+        foreach (Aabb box in map.Boxes.Select(box => box.Bounds))
+        {
+            int minX = (int)MathF.Ceiling((box.Min.X - PlayerState.HalfWidth) / CellSize);
+            int maxX = (int)MathF.Floor((box.Max.X + PlayerState.HalfWidth) / CellSize);
+            int minZ = (int)MathF.Ceiling((box.Min.Z - PlayerState.HalfWidth) / CellSize);
+            int maxZ = (int)MathF.Floor((box.Max.Z + PlayerState.HalfWidth) / CellSize);
+            if ((long)(maxX - minX + 1) * (maxZ - minZ + 1) > MaxCells)
+            {
+                continue;
+            }
+
+            for (int x = minX; x <= maxX; x++)
+            {
+                for (int z = minZ; z <= maxZ; z++)
+                {
+                    if (!tops.TryGetValue((x, z), out HashSet<float>? heights))
+                    {
+                        tops[(x, z)] = heights = [];
+                    }
+
+                    heights.Add(box.Max.Y);
+                }
+            }
+        }
+
+        foreach (((int x, int z), HashSet<float> heights) in tops)
+        {
+            foreach (float height in heights)
+            {
+                var place = new Vector3(x * CellSize, height, z * CellSize);
+                if (map.IsFree(PlayerState.BoundsAt(place + new Vector3(0, Skin, 0), PlayerState.StandingHeight)))
+                {
+                    if (!m_Cells.TryGetValue((x, z), out List<int>? nodes))
+                    {
+                        m_Cells[(x, z)] = nodes = [];
+                    }
+
+                    nodes.Add(m_Nodes.Count);
+                    m_Nodes.Add(place);
+                }
+            }
+        }
+    }
+
+    private IEnumerable<(int Node, float Cost)> FindLinks(int node)
+    {
+        Vector3 here = m_Nodes[node];
+        (int x, int z) = CellOf(here);
+        int neighbours = m_Directions.Count(direction => Level(x + direction.X, z + direction.Z, here.Y) >= 0);
+        float narrow = neighbours < m_Directions.Length ? NarrowCost : 0;
+        foreach ((int dx, int dz) in m_Directions)
+        {
+            bool diagonal = dx != 0 && dz != 0;
+            if (diagonal && (Level(x + dx, z, here.Y) < 0 || Level(x, z + dz, here.Y) < 0))
+            {
+                continue;
+            }
+
+            foreach (int next in m_Cells.GetValueOrDefault((x + dx, z + dz)) ?? [])
+            {
+                float climb = m_Nodes[next].Y - here.Y;
+                if (climb is > MaxJump or < -MaxDrop || (diagonal && MathF.Abs(climb) > 0.3f))
+                {
+                    continue;
+                }
+
+                float length = CellSize * (diagonal ? 1.4142f : 1);
+                yield return (next, (length * (1 + narrow)) + (climb > MaxClimb ? JumpCost : MathF.Abs(climb)));
+            }
+        }
+    }
+
+    /// <summary>Node of a cell at about the same height, or -1.</summary>
+    private int Level(int x, int z, float height)
+    {
+        foreach (int node in m_Cells.GetValueOrDefault((x, z)) ?? [])
+        {
+            if (MathF.Abs(m_Nodes[node].Y - height) < MaxClimb)
+            {
+                return node;
+            }
+        }
+
+        return -1;
+    }
+
+    private bool[] FindReachable(IReadOnlyList<SpawnPoint> spawns)
+    {
+        var reachable = new bool[m_Nodes.Count];
+        var open = new Stack<int>();
+        foreach (SpawnPoint spawn in spawns)
+        {
+            int node = Nearest(spawn.Position);
+            if (node >= 0 && !reachable[node])
+            {
+                reachable[node] = true;
+                open.Push(node);
+            }
+
+            while (open.TryPop(out int current))
+            {
+                foreach ((int next, _) in m_Links[current])
+                {
+                    if (!reachable[next])
+                    {
+                        reachable[next] = true;
+                        open.Push(next);
+                    }
+                }
+            }
+        }
+
+        return reachable;
+    }
+
+    private List<Vector3> Straighten(int goal)
+    {
+        var nodes = new List<Vector3>();
+        for (int node = goal; node >= 0; node = m_From[node])
+        {
+            nodes.Add(m_Nodes[node]);
+        }
+
+        nodes.Reverse();
+        var corners = new List<Vector3> { nodes[0] };
+        int current = 0;
+        while (current < nodes.Count - 1)
+        {
+            int next = current + 1;
+            // Large steps first, so long straight ways need only a few tests.
+            for (int step = Math.Min(nodes.Count - 1 - current, 24); step > 1; step /= 2)
+            {
+                if (CanWalkStraight(nodes[current], nodes[current + step]))
+                {
+                    next = current + step;
+                    break;
+                }
+            }
+
+            corners.Add(nodes[next]);
+            current = next;
+        }
+
+        return corners;
+    }
+
+    private int Nearest(Vector3 position)
+    {
+        (int x, int z) = CellOf(position);
+        int best = -1;
+        float bestDistance = float.MaxValue;
+        for (int ring = 0; ring <= 8; ring++)
+        {
+            for (int dx = -ring; dx <= ring; dx++)
+            {
+                for (int dz = -ring; dz <= ring; dz++)
+                {
+                    if (Math.Max(Math.Abs(dx), Math.Abs(dz)) != ring)
+                    {
+                        continue;
+                    }
+
+                    foreach (int node in m_Cells.GetValueOrDefault((x + dx, z + dz)) ?? [])
+                    {
+                        // Another floor is much further away than it looks. Places nobody gets to are no use.
+                        Vector3 way = m_Nodes[node] - position;
+                        float distance = new Vector2(way.X, way.Z).LengthSquared() + (way.Y * way.Y * 9);
+                        if (distance < bestDistance && (m_Reachable is null || m_Reachable[node]))
+                        {
+                            bestDistance = distance;
+                            best = node;
+                        }
+                    }
+                }
+            }
+
+            if (best >= 0 && bestDistance < 1 + (ring * ring * CellSize * CellSize))
+            {
+                break;
+            }
+        }
+
+        return best;
+    }
+
+    private IReadOnlyList<int> At(Vector3 position) => (IReadOnlyList<int>?)m_Cells.GetValueOrDefault(CellOf(position)) ?? [];
+
+    private static (int, int) CellOf(Vector3 position) => ((int)MathF.Round(position.X / CellSize), (int)MathF.Round(position.Z / CellSize));
+}

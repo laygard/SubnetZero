@@ -333,7 +333,7 @@ public sealed partial class Hud : Control
             foreach (RosterEntry entry in team.Take(client.Session.HasTeams ? MaxRows / 2 : MaxRows))
             {
                 string mark = entry.PlayerId == client.Session.PlayerId ? ">" : " ";
-                text.Append($"\n{mark}{entry.Name,-27}{entry.Kills,5}{entry.Deaths,8}{entry.PingMilliseconds,6}");
+                text.Append($"\n{mark}{entry.Name,-27}{entry.Kills,5}{entry.Deaths,8}{(entry.IsBot ? Loca.Text("score.bot") : entry.PingMilliseconds.ToString()),6}");
             }
         }
 

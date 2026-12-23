@@ -126,6 +126,20 @@ internal sealed class FakeWorld : IScriptWorld
         return entity;
     }
 
+    public IReadOnlyList<(string Id, string NameKey)> Maps => [];
+
+    public bool SetNextMap(string id) => false;
+
+    public void ApplySettings()
+    {
+    }
+
+    public void Kick(IScriptPlayer player)
+    {
+    }
+
+    public (Vector3 Center, Vector3 Size)? FindZone(string name) => (Vector3.Zero, Vector3.One);
+
     public void PlaySoundAt(string file, Vector3 position, float distance) => Content.Locate(file);
 
     public void DrawLine(Vector3 from, Vector3 to, string color, double seconds)
@@ -194,6 +208,14 @@ internal sealed class FakeWorld : IScriptWorld
 
         /// <summary>How often the player started with an empty inventory.</summary>
         public int FreshStarts { get; private set; }
+
+        public bool IsBot { get; set; }
+
+        public void GoTo(Vector3? position, float radius, bool use)
+        {
+        }
+
+        public bool Buy(string id) => world.MayBuy(this, id);
 
         public bool Give(string weaponId) => true;
 

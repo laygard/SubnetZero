@@ -20,16 +20,6 @@ public sealed record ModManifest
     public IReadOnlyList<string> Dependencies { get; init; } = [];
 }
 
-/// <summary>A number the host can change. Menu, files and scripts all use this one definition.</summary>
-public sealed record SettingInfo
-{
-    public required string Id { get; init; }
-    public required string NameKey { get; init; }
-    public required double Default { get; init; }
-    public required double Min { get; init; }
-    public required double Max { get; init; }
-}
-
 /// <summary>Something that can be bought or carried and is not a weapon.</summary>
 public sealed record ItemInfo
 {
@@ -45,6 +35,23 @@ public sealed record ItemInfo
     public int Armor { get; init; }
 
     public bool Helmet { get; init; }
+}
+
+/// <summary>A ready-made set of rules for the host.</summary>
+public sealed record PresetInfo
+{
+    public string Id { get; init; } = "";
+
+    /// <summary>Key of a text, or simply a name for presets saved by players.</summary>
+    public required string NameKey { get; init; }
+
+    /// <summary>Mode it belongs to, or null if it fits all.</summary>
+    public string? Mode { get; init; }
+
+    public IReadOnlyDictionary<string, double> Rules { get; init; } = new Dictionary<string, double>();
+
+    /// <summary>Weapons nobody can get.</summary>
+    public IReadOnlyList<string> BannedWeapons { get; init; } = [];
 }
 
 /// <summary>Rules of a mode that the core has to know. Everything else is decided by its script.</summary>
@@ -156,6 +163,7 @@ public sealed class ModContent
     public IReadOnlyList<CharacterInfo> Characters { get; private set; } = [];
     public IReadOnlyList<SkinInfo> Skins { get; private set; } = [];
     public IReadOnlyList<ItemInfo> Items { get; private set; } = [];
+    public IReadOnlyList<PresetInfo> Presets { get; private set; } = [];
 
     /// <summary>General scripts of the mods, not those of game modes. Empty on clients.</summary>
     public IReadOnlyList<ScriptFile> Scripts { get; private set; } = [];
@@ -327,6 +335,7 @@ public sealed class ModContent
         Characters = MergeTyped<CharacterInfo>("characters", conflicts);
         Skins = MergeTyped<SkinInfo>("skins", conflicts);
         Items = MergeTyped<ItemInfo>("items", conflicts);
+        Presets = MergeTyped<PresetInfo>("presets", conflicts);
         Conflicts = conflicts;
         CheckReferences();
 
@@ -496,6 +505,12 @@ public sealed class ModContent
             if (missing is not null)
             {
                 throw new ModException($"{mode.Id}: the weapon '{missing}' does not exist");
+            }
+
+            string? twice = mode.Settings.Select(setting => setting.Id).FirstOrDefault(id => CommonRules.All.Any(rule => rule.Id == id));
+            if (twice is not null)
+            {
+                throw new ModException($"{mode.Id}: the name '{twice}' already belongs to a rule of the game");
             }
 
             SettingInfo? wrong = mode.Settings.FirstOrDefault(setting => !(setting.Min <= setting.Default && setting.Default <= setting.Max));

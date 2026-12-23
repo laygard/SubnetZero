@@ -50,7 +50,8 @@ public sealed partial class AutoTest : Node
         Quality = Argument("--quality") == "medium" ? 1 : 0,
         HostMode = m_Tour is null ? "base:deathmatch" : m_Role == "tactical" ? "base:tactical" : "base:team_deathmatch",
         HostMap = m_Tour is null ? "base:testhall" : Argument("--map") ?? (m_Role == "tactical" ? "base:power_plant" : "base:arena"),
-        HostRules = m_Role != "tactical" ? [] : new() { ["base:tactical"] = new() { ["start_money"] = 9000, ["buy_time"] = 10 } },
+        HostRules = m_Role != "tactical" ? [] : new() { ["base:tactical"] = new() { Values = new() { ["start_money"] = 9000, ["buy_time"] = 10 } } },
+        HostBots = m_Role == "tactical" ? 10 : 0,
         HostKillLimit = m_Tour is null ? 1 : 30,
         // Only the host switches these on. The guest has to get everything from the host.
         Mods = m_Hosting || m_Tour is not null ? ["example_weapon", "example_skin", "example_character", "example_double_jump", "example_map"] : [],

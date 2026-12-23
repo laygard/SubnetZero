@@ -30,6 +30,7 @@ public enum DisconnectReason
     ServerFull,
     InvalidName,
     BadMods,
+    Kicked,
     Left,
 }
 
@@ -102,6 +103,9 @@ public sealed class GameClient : IDisposable
     public PlayerState State => m_State;
     public OwnStatus Own { get; private set; }
     public int Health => Own.Health;
+
+    /// <summary>Numbers of weapons that are not allowed on this server.</summary>
+    public IReadOnlyList<byte> BannedWeapons { get; private set; } = [];
 
     /// <summary>Name of the current phase, given by the mode.</summary>
     public string Phase { get; private set; } = "";
@@ -368,6 +372,9 @@ public sealed class GameClient : IDisposable
             case PacketType.Entities:
                 OnEntities(ref reader);
                 break;
+            case PacketType.Kicked:
+                Disconnect(DisconnectReason.Kicked);
+                break;
             case PacketType.ServerClosing:
                 Disconnect(DisconnectReason.ServerClosed);
                 break;
@@ -475,6 +482,17 @@ public sealed class GameClient : IDisposable
     {
         switch (message)
         {
+            case RulesMessage rules:
+                m_Session = Session with { MapId = rules.MapId, MaxHealth = rules.MaxHealth, Movement = rules.Movement };
+                BannedWeapons = rules.Banned;
+                if (Map.Id != rules.MapId && Content.Maps.TryGetValue(rules.MapId, out GameMap? map))
+                {
+                    // Whoever draws the world notices the change by comparing the map.
+                    m_Map = map;
+                    m_Remotes.Clear();
+                }
+
+                break;
             case PhaseMessage phase:
                 Phase = phase.Name;
                 break;
@@ -645,7 +663,7 @@ public sealed class GameClient : IDisposable
         for (int i = 0; i < entries.Length; i++)
         {
             entries[i] = new RosterEntry(
-                reader.UShort(), TextRules.Clean(reader.Text(), TextRules.MaxPlayerNameLength + 8), reader.Byte(), reader.UShort(), reader.UShort(), reader.UShort());
+                reader.UShort(), TextRules.Clean(reader.Text(), TextRules.MaxPlayerNameLength + 8), reader.Byte(), reader.UShort(), reader.UShort(), reader.UShort(), reader.Bool());
         }
 
         if (reader.Failed || tick < m_RosterTick)

@@ -1,0 +1,11 @@
+{
+  "id": "base:pistols",
+  "nameKey": "preset.pistols",
+  "bannedWeapons": [
+    "base:rifle_allround",
+    "base:rifle_heavy",
+    "base:shotgun_pump",
+    "base:smg_compact",
+    "base:sniper_heavy"
+  ]
+}

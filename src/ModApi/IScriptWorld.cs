@@ -48,6 +48,14 @@ public interface IScriptPlayer
     /// <summary>Things without a slot, such as a kit. Names of <see cref="ItemInfo"/> or own ones.</summary>
     ISet<string> Items { get; }
 
+    bool IsBot { get; }
+
+    /// <summary>Order for a bot. Null lets it decide itself. Does nothing for real players.</summary>
+    void GoTo(Vector3? position, float radius, bool use);
+
+    /// <summary>Buys something as if the player had chosen it in the menu.</summary>
+    bool Buy(string id);
+
     /// <summary>Returns false if the weapon does not exist or there is no room.</summary>
     bool Give(string weaponId);
 
@@ -123,6 +131,8 @@ public interface IScriptWorld
 
     IScriptEntity? Spawn(EntityDescription description);
 
+    (Vector3 Center, Vector3 Size)? FindZone(string name);
+
     void PlaySoundAt(string file, Vector3 position, float distance);
 
     void DrawLine(Vector3 from, Vector3 to, string color, double seconds);
@@ -139,6 +149,16 @@ public interface IScriptWorld
     void Explode(Vector3 position, float radius, int damage, IScriptPlayer? owner);
 
     WeaponCatalog Weapons { get; }
+
+    IReadOnlyList<(string Id, string NameKey)> Maps { get; }
+
+    /// <summary>Returns false if the map does not exist. It is used from the next match on.</summary>
+    bool SetNextMap(string id);
+
+    /// <summary>Uses rules the host has changed in the meantime. Modes call it between two rounds.</summary>
+    void ApplySettings();
+
+    void Kick(IScriptPlayer player);
 
     /// <summary>Adds a key binding for all players. Returns its number, or null if there are too many.</summary>
     int? RegisterAction(string id, string nameKey, string defaultKey);

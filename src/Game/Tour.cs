@@ -54,7 +54,8 @@ internal sealed class Tour(Main main, bool isShort, bool isTactical)
             return false;
         }
 
-        if (m_Extras.Count == 0)
+        // In the tactical mode real bots play.
+        if (m_Extras.Count == 0 && !isTactical)
         {
             m_Extras.AddRange(Enumerable.Range(1, Extras).Select(i => new Extra(new IPEndPoint(IPAddress.Loopback, session.Host!.Port), i, main.Cache)));
             // On an own thread, so they also play while the picture is calculated slowly without a graphics card.
@@ -229,14 +230,13 @@ internal sealed class Tour(Main main, bool isShort, bool isTactical)
         return (m_Buttons, yaw, pitch, m_Slot);
     }
 
-    /// <summary>A simulated player that walks around and shoots now and then. Not a real bot, those follow in phase 5.</summary>
+    /// <summary>A simulated player that walks around and shoots now and then. Not a real bot: it shows that several clients work at the same time.</summary>
     private sealed class Extra : IDisposable
     {
         private readonly GameClient m_Client;
         private readonly Random m_Random;
         private readonly int m_Number;
         private bool m_Introduced;
-        private uint m_ShoppedInLife;
         private double m_TickTime;
         private float m_Yaw;
         private InputButtons m_Buttons = InputButtons.Forward;
@@ -278,12 +278,6 @@ internal sealed class Tour(Main main, bool isShort, bool isTactical)
             {
                 m_Introduced = true;
                 m_Client.SendCosmetics(new Cosmetics((byte)(m_Number % 3 == 0 ? 1 : 0), []));
-            }
-
-            if (m_ShoppedInLife != m_Client.Life && m_Client.Own.ShopOpen && m_Client.Phase == "buy")
-            {
-                m_ShoppedInLife = m_Client.Life;
-                m_Client.Buy(m_Number % 2 == 0 ? "base:rifle_allround" : "base:smg_compact");
             }
 
             while (m_TickTime >= m_Client.TickSeconds)

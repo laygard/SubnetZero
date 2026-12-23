@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Net;
 using System.Threading;
 using SubnetZero.Core;
@@ -197,6 +198,14 @@ internal sealed class TestPlayer(GameClient client)
         {
             (item.IsHit ? Hits : Shots).Add(item);
         }
+    }
+
+    /// <summary>Presses only the key of one mod action.</summary>
+    public void Press(string id)
+    {
+        int index = Client.Actions.ToList().FindIndex(action => action.Id == id);
+        Check.That(index >= 0, $"unknown action {id}");
+        Client.HeldActions = (ushort)(1 << index);
     }
 
     /// <summary>Aims at another player exactly as shown on this player's screen.</summary>

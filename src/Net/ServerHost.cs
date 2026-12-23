@@ -33,6 +33,9 @@ public sealed class ServerHost : IDisposable
 
     public int Port => m_Server.Port;
     public GameSettings Settings => m_Server.Settings;
+    /// <summary>New rules for the running server. They count from the next round on.</summary>
+    public void ChangeSettings(GameSettings settings) => m_Server.ChangeSettings(settings);
+
     public ServerStatus Status => m_Status;
     public uint Ticks => m_Server.Tick;
 

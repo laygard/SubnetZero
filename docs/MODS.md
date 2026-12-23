@@ -256,6 +256,34 @@ Texte sind am besten Loca-Schlüssel, dann sieht jeder seine Sprache. Werte folg
 
 Vorlage ist [`deathmatch.lua`](../mods/base/gamemodes/deathmatch.lua), ein ausführliches Beispiel mit Runden und Geld ist [`tactical.lua`](../mods/base/gamemodes/tactical.lua), ein kleiner eigener Modus liegt in [`example_mode`](../mods/examples/example_mode/gamemodes/hot_crate.lua).
 
+### Bots
+
+Bots laufen auf jeder Map von selbst, das Wegenetz entsteht aus den Quadern. Ohne Anweisung suchen sie Gegner. Ein Modus kann ihnen Ziele geben:
+
+```lua
+for _, player in ipairs(game.players()) do
+    if player:is_bot() then
+        player:go_to(game.zone("site_a").position, { radius = 2, use = true })
+    end
+end
+```
+
+- `use = true` heißt: dort stehen bleiben und `E` halten.
+- `player:go_to(nil)` lässt den Bot wieder selbst entscheiden.
+- `player:buy(id)` kauft für ihn ein.
+
+### Maps, Regeln und Spieler
+
+`game.zone(name)` gibt `position` und `size` einer Zone. `match.maps()` nennt alle Maps, `match.next_map(id)` legt die nächste fest. `match.apply_settings()` übernimmt geänderte Regeln des Hosts, am besten zwischen zwei Runden. `player:kick()` schließt jemanden aus.
+
+### Voreinstellungen
+
+Fertige Regelsätze liegen in `presets/`:
+
+```json
+{ "id": "meine_mod:schnell", "nameKey": "preset.schnell", "mode": "base:tactical", "rules": { "win_rounds": 3 }, "bannedWeapons": [] }
+```
+
 ### Grenzen
 
 - Lua 5.2 mit `string`, `table`, `math` und den Grundfunktionen. Kein Zugriff auf Dateien, Netzwerk oder andere Programme.

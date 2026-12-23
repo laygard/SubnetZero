@@ -30,7 +30,7 @@ public readonly record struct GameEvent(
     public bool IsHit => VictimId != 0;
 }
 
-public readonly record struct RosterEntry(ushort PlayerId, string Name, byte Team, ushort Kills, ushort Deaths, ushort PingMilliseconds);
+public readonly record struct RosterEntry(ushort PlayerId, string Name, byte Team, ushort Kills, ushort Deaths, ushort PingMilliseconds, bool IsBot);
 
 /// <summary>What a client needs to know once, when it joins.</summary>
 public sealed record SessionInfo(
@@ -153,26 +153,30 @@ internal static class MessageFormat
     {
         writer.ULong(info.Token).UShort(info.PlayerId).Text(info.ServerName).Text(info.MapId).Text(info.ContentHash).Text(info.ModeId).Byte(info.Teams)
             .UShort((ushort)info.TickRate).Byte((byte)info.SnapshotEveryTicks).Int(info.MaxHealth);
-        MovementSettings movement = info.Movement;
-        writer.Float(movement.RunSpeed).Float(movement.WalkSpeed).Float(movement.CrouchSpeed)
-            .Float(movement.GroundAcceleration).Float(movement.AirAcceleration)
-            .Float(movement.JumpSpeed).Float(movement.Gravity).Float(movement.MaxFallSpeed);
+        Write(writer, info.Movement);
     }
+
+    public static void Write(PacketWriter writer, MovementSettings movement) => writer
+        .Float(movement.RunSpeed).Float(movement.WalkSpeed).Float(movement.CrouchSpeed)
+        .Float(movement.GroundAcceleration).Float(movement.AirAcceleration)
+        .Float(movement.JumpSpeed).Float(movement.Gravity).Float(movement.MaxFallSpeed);
 
     public static SessionInfo ReadSession(ref PacketReader reader) => new(
         reader.ULong(), reader.UShort(), TextRules.Clean(reader.Text(), TextRules.MaxServerNameLength), reader.Text(), reader.Text(), reader.Text(), reader.Byte(),
         reader.UShort(), reader.Byte(), reader.Int(),
-        new MovementSettings
-        {
-            RunSpeed = reader.Float(),
-            WalkSpeed = reader.Float(),
-            CrouchSpeed = reader.Float(),
-            GroundAcceleration = reader.Float(),
-            AirAcceleration = reader.Float(),
-            JumpSpeed = reader.Float(),
-            Gravity = reader.Float(),
-            MaxFallSpeed = reader.Float(),
-        });
+        ReadMovement(ref reader));
+
+    public static MovementSettings ReadMovement(ref PacketReader reader) => new MovementSettings
+    {
+        RunSpeed = reader.Float(),
+        WalkSpeed = reader.Float(),
+        CrouchSpeed = reader.Float(),
+        GroundAcceleration = reader.Float(),
+        AirAcceleration = reader.Float(),
+        JumpSpeed = reader.Float(),
+        Gravity = reader.Float(),
+        MaxFallSpeed = reader.Float(),
+    };
 
     private static short PackAngle(float angle) => (short)MathF.Round(Math.Clamp(angle, -MathF.PI, MathF.PI) * AngleScale);
 }

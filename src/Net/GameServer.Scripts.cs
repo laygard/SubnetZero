@@ -67,6 +67,8 @@ public sealed partial class GameServer : IScriptWorld
         Array.Clear(m_TeamKills);
         m_Left.Clear();
         ClearField();
+        ApplySettings();
+        ChooseNextMap();
         m_RosterChanged = true;
         foreach (Entity entity in m_Entities.Values.ToList())
         {
@@ -132,6 +134,9 @@ public sealed partial class GameServer : IScriptWorld
         SendToAll(entity.Describe());
         return entity;
     }
+
+    (Vector3 Center, Vector3 Size)? IScriptWorld.FindZone(string name) => m_Map.Zones.FirstOrDefault(zone => zone.Name == name) is MapZone zone
+        ? ((zone.Bounds.Min + zone.Bounds.Max) / 2, zone.Bounds.Max - zone.Bounds.Min) : null;
 
     void IScriptWorld.PlaySoundAt(string file, Vector3 position, float distance) => SendToAll(new SoundAtMessage(file, position, distance));
 
@@ -300,7 +305,7 @@ public sealed partial class GameServer : IScriptWorld
                 entity.Moved = false;
             }
 
-            foreach (Session session in m_Sessions.Values.Where(session => session.Ready))
+            foreach (Session session in m_Sessions.Values.Where(session => session.Ready && !session.IsBot))
             {
                 Send(m_Writer, session.EndPoint);
             }
@@ -357,6 +362,7 @@ public sealed partial class GameServer : IScriptWorld
     private void Welcome(Session session)
     {
         session.Ready = true;
+        SendTo(session, DescribeRules());
         SendTo(session, new PhaseMessage(m_PhaseName));
         foreach (Smoke smoke in m_Smokes.Where(smoke => smoke.EndTick > Tick))
         {
@@ -387,7 +393,7 @@ public sealed partial class GameServer : IScriptWorld
 
     private void SendReliable()
     {
-        foreach (Session session in m_Sessions.Values)
+        foreach (Session session in m_Sessions.Values.Where(session => !session.IsBot))
         {
             m_Writer.Begin(PacketType.Reliable);
             if (session.Reliable.Write(m_Writer))
@@ -397,7 +403,13 @@ public sealed partial class GameServer : IScriptWorld
         }
     }
 
-    private void SendTo(Session session, ServerMessage message) => session.Reliable.Send(ModMessageFormat.Write(m_MessageWriter, message));
+    private void SendTo(Session session, ServerMessage message)
+    {
+        if (!session.IsBot)
+        {
+            session.Reliable.Send(ModMessageFormat.Write(m_MessageWriter, message));
+        }
+    }
 
     private void SendToAll(ServerMessage message)
     {

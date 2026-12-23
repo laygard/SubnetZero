@@ -60,6 +60,7 @@ public sealed partial class GameSession : Node3D
     private double m_ChoiceCheckLeft;
     private uint m_ShownLife;
     private ModAssets? m_Assets;
+    private GameMap? m_ShownMap;
     private WeaponModel? m_ShownModel;
     private Cosmetics m_Look = Cosmetics.Default;
     private ushort m_ActionsHeld;
@@ -180,6 +181,7 @@ public sealed partial class GameSession : Node3D
     {
         m_Assets = new ModAssets(m_Client.Content);
         Loca.Mods = m_Client.Content;
+        m_ShownMap = m_Client.Map;
         m_World.Build(m_Client.Map, m_Assets, m_Settings.Quality);
         foreach (string id in new[] { m_Settings.Primary, m_Settings.Secondary })
         {
@@ -306,6 +308,11 @@ public sealed partial class GameSession : Node3D
         if (m_Assets is null)
         {
             Prepare();
+        }
+        else if (m_ShownMap != m_Client.Map)
+        {
+            m_ShownMap = m_Client.Map;
+            m_World.Build(m_Client.Map, m_Assets, m_Settings.Quality);
         }
 
         if (m_ShownLife != m_Client.Life)

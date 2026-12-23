@@ -2,7 +2,7 @@
 
 A moddable tactical shooter for LAN parties: round-based, with a weapon buy phase each round, plus party modes such as Gun Game, TTT and Prop Hunt.
 
-> **Status: early prototype (phase 4 of 10).** You can host, find each other on the LAN and play three modes with 8 weapons: deathmatch, team deathmatch and the round-based tactical mode with money, grenades and two target sites. Mods work: maps, characters, weapons, skins and Lua scripts, sent to all players automatically by the host. Graphics are a first version, sounds are placeholders.
+> **Status: early prototype (phase 5 of 10).** You can host, find each other on the LAN and play three modes, alone against bots or together, with 8 weapons: deathmatch, team deathmatch and the round-based tactical mode with money, grenades and two target sites. Mods work: maps, characters, weapons, skins and Lua scripts, sent to all players automatically by the host. Graphics are a first version, sounds are placeholders.
 
 ## Planned
 
@@ -26,6 +26,7 @@ All are currently in German:
 - [Test guide for phase 2](docs/TEST-PHASE-2.md)
 - [Test guide for phase 3](docs/TEST-PHASE-3.md)
 - [Test guide for phase 4](docs/TEST-PHASE-4.md)
+- [Test guide for phase 5](docs/TEST-PHASE-5.md)
 - [Guide for making mods](docs/MODS.md), with [examples](mods/examples)
 - [Decisions](docs/ENTSCHEIDUNGEN.md)
 
