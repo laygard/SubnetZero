@@ -399,7 +399,7 @@ def cloth(name, color, roughness=0.92, folds=0.0022, weave=0.00035, stitches=0.0
     crease = value_of("crease")
     if cut:
         x, y = calc("ADD", height_above.outputs[0], calc("MULTIPLY", height_above.outputs[1], 0.7)), value_of("along")
-        to_x, to_y = calc("ABSOLUTE", value_of("seam")), value_of("hem")
+        to_x, to_y = calc("MINIMUM", calc("MINIMUM", calc("ABSOLUTE", value_of("seam")), calc("ABSOLUTE", value_of("seam2"))), calc("ABSOLUTE", value_of("seam3"))), value_of("hem")
     else:
         x, y = split("cloth")
         half_x, half_y = split("edge")

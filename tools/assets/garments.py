@@ -1,7 +1,7 @@
 """Clothes cut from the surface of the body and laid into folds by a cloth simulation.
 
 A garment has a fine mesh with real folds and a light one for the game. The pictures of the light one are baked from the fine one.
-Values of the points for the surface in fabric.py: "seam" is the distance to the next seam with a sign, "hem" the one to the border,
+Values of the points for the surface in fabric.py: "seam", "seam2" and "seam3" are the distances to seams, on both sides with different signs, "hem" the one to the border,
 "along" the way along the limb, "crease" how much the cloth is wrinkled.
 The simulation takes minutes. With the environment variable FIGURE_CACHE its results are kept in a folder.
 """
@@ -159,9 +159,16 @@ def drape(item, colliders, pinned, larger, frames=36, stiff=(16, 1.5), mass=0.4,
     return item
 
 
+def beyond(distance, valid):
+    """Distance to a seam that only exists where valid is true. The sign stays, or a line would appear at the border."""
+    return np.where(valid, np.clip(distance, -0.2, 0.2), np.where(distance < 0, -0.2, 0.2))
+
+
 def mark(item, **values):
     """Stores values for the surface. hem is found by itself."""
     mesh = item.data
+    for name in ("seam2", "seam3"):
+        values.setdefault(name, np.full(len(mesh.vertices), 0.2))
     points = coordinates(item)
     edges = {}
     for face in mesh.polygons:

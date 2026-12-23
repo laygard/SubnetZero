@@ -5,11 +5,13 @@ Source and license of every file that is not code.
 | File | Author | Source | License |
 |---|---|---|---|
 | `mods/base/assets/**` | SubnetZero | made for this project with `tools/assets` | CC0 |
+| `tools/assets/human.npz` | MakeHuman: Data Collection AB, Joel Palmius, Jonas Hauquier | https://github.com/makehumancommunity/mpfb2, commit `30c159e4632ce72a6c0c6ec9650987cf432608cc`, details below | CC0 |
+| `tools/assets/motion.npz` | Mesh2Motion | https://github.com/Mesh2Motion/mesh2motion-app, commit `342da14956893dab0d2a4687588c2ce09f423e01`, details below | CC0 |
 | `mods/base/maps/*.json`, `mods/base/decor/*.json` | SubnetZero | made for this project | CC0 |
 | `mods/fun/assets/**` | SubnetZero | made for this project with `tools/assets` | CC0 |
 | `mods/examples/*/assets/**`, `mods/examples/example_map/maps/*.json` | SubnetZero | made for this project with `tools/assets` | CC0 |
 
-Models, textures and animations come from the scripts in `tools/assets` (Blender and Python), no external sources were used, except for the bodies of the figures, see below. This includes the map `power_plant.glb` with its signs and markings (`power_plant.py`, `decals.py`): all symbols are generic and drawn by the script, no font is used. Sounds are calculated, by `tools/assets/weapon_sounds.py` (weapons, explosions, impacts, steps), by `tools/assets/sounds.py` (signals) or by the game itself. They contain no recordings. Fonts of the menus come from the operating system.
+Models, textures and animations come from the scripts in `tools/assets` (Blender and Python), no external sources were used, except for the bodies and the movement of the figures, see below. This includes the map `power_plant.glb` with its signs and markings (`power_plant.py`, `decals.py`): all symbols are generic and drawn by the script, no font is used. Sounds are calculated, by `tools/assets/weapon_sounds.py` (weapons, explosions, impacts, steps), by `tools/assets/sounds.py` (signals) or by the game itself. They contain no recordings. Fonts of the menus come from the operating system.
 
 ## Body of the figures
 
@@ -20,3 +22,11 @@ Models, textures and animations come from the scripts in `tools/assets` (Blender
 - `rigs/standard/rig.game_engine.json` and `weights.game_engine.json`: places of the bones and weights.
 
 The program code of MakeHuman and MPFB (GPL and AGPL) is not used and not part of this repository. Clothes and equipment of the figures are made for this project.
+
+## Movement of the figures
+
+`tools/assets/motion_prepare.py` makes `motion.npz` from animations of Mesh2Motion. `LICENSE-CC0.MD` there releases all 3D models, rigs and animations as CC0 1.0. Used are only these files from `static/assets/human/animations`, no models and no program code:
+
+`rifle-idle`, `rifle-walk`, `rifle-run`, `walk-backwards`, `strafe-left`, `strafe-right`, `jog`, `sprint`, `crouch-idle`, `crouch-walk`, `jump-air`, `death-a`, `death-b`, `death-c`, `death-d`, `hit-chest`, `hit-head`, `grenade-throw`, `rifle-reload`, `pistol-reload` (each `.glb`).
+
+`tools/assets/motion.py` transfers them to our skeleton. How the arms hold a weapon is calculated there and does not come from the library.

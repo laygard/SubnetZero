@@ -433,7 +433,7 @@ def show_pictures(body, pictures):
     layers = body.data.uv_layers
     for name in [layer.name for layer in layers if layer.name != "picture"]:
         layers.remove(layers[name])
-    for name in ("crease", "seam", "hem", "along", "part"):
+    for name in ("crease", "seam", "seam2", "seam3", "hem", "along", "part"):
         if name in body.data.attributes:
             body.data.attributes.remove(body.data.attributes[name])
 

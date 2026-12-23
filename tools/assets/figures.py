@@ -192,7 +192,7 @@ def hands(k, bare, count=1000):
     way, *_, upper, lower = arm_way(human, middle)
     names = human.names
     for tail, side in SIDES:
-        mine = (middle[:, 0] * side > 0.3) & (way > upper + lower - 0.05) & (human.share("hand", "lower_arm")[human.faces].mean(axis=1) > 0.5)
+        mine = (middle[:, 0] * side > 0.3) & ((way > upper + lower - 0.05) & (human.share("hand", "lower_arm")[human.faces].mean(axis=1) > 0.5) | (human.share("hand")[human.faces].mean(axis=1) > 0.5))
         tips = sum(human.weights[:, names.index(f"hand_{finger}_3{tail}")] + human.weights[:, names.index(f"hand_{finger}_2{tail}")] * (0.35 if finger != "thumb" else 0.0) for finger in ("thumb", "index", "middle", "ring", "pinky"))[human.faces].mean(axis=1)
         wrist = human.joints["r-hand"] * (side, 1, 1)
 
@@ -300,9 +300,9 @@ def raider(k):
     # Zip with its flap, collar, pockets
     k.strap("jacket", line_on(trunk, [(0.012, z) for z in (1.47, 1.4, 1.3, 1.2, 1.1, 1.0, 0.915)]), 0.055, trunk, count=24, thickness=0.009, across=4, smooth=4)
     k.strap("gear", line_on(trunk, [(-0.02, z) for z in (1.47, 1.4, 1.3, 1.2, 1.1, 1.0, 0.915)]), 0.01, trunk, count=24, thickness=0.0095, across=2, smooth=4)
-    k.band("jacket", (0, -0.02, 0.927), (0, 0.02, 1), 0.055, trunk, count=44, thickness=0.009, reach=0.5, folds=0.0015)
+    k.band("jacket", (0, -0.02, 0.917), (0, 0.02, 1), 0.062, trunk, count=44, thickness=0.0125, reach=0.5, folds=0.0015)
     for side in (-1, 1):
-        k.strap("jacket", line_on(trunk, [(side * 0.1, 1.035), (side * 0.102, 0.985)]), 0.115, trunk, count=5, thickness=0.0045, across=6, smooth=0)
+        k.band("jacket", (0, -0.02, 1.02), (0, 0, 1), 0.052, trunk, count=9, thickness=0.009, across=3, part=(16, 46) if side > 0 else (-46, -16), reach=0.5)
     for tail, side in SIDES:
         p, way = limb(human, "lower_arm", 0.87, side)
         k.band("jacket", p, way, 0.045, sleeves, count=24, thickness=0.0075, reach=0.14, inside=True)
@@ -335,7 +335,7 @@ def raider(k):
     # Harness of old canvas, everything a little crooked
     k.band("vest", (0, -0.02, 1.205), (0.03, 0.02, 1), 0.055, trunk, count=40, thickness=0.0045, reach=0.5)
     belt = k.parts[-1]
-    over = tree_of(coat, belt, hood)
+    over = tree_of(coat, belt)
     for side in (-1, 1):
         k.strap("vest", [*line_on(over, [(side * 0.1, 1.24), (side * 0.105, 1.33), (side * 0.11, 1.41)]), *over_shoulder(over, side * 0.117, (0.02, -0.02, -0.06, -0.1)), *line_on(over, [(side * 0.09, 1.42), (side * 0.035, 1.33), (-side * 0.05, 1.23)], True)], 0.038, over, count=30, thickness=0.0055, smooth=5)
         on = tree_of(k.parts[-1])

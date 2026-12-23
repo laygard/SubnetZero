@@ -1,7 +1,7 @@
 """Boots, trousers and jackets that both sides of the base game use, each cut a little differently."""
 from fabric import *  # noqa: F403
 from garments import *  # noqa: F403
-from garments import apply, bell, coordinates, drape, fold, lighter, lining, mark, piece, ramp, soften
+from garments import apply, bell, beyond, coordinates, drape, fold, lighter, lining, mark, piece, ramp, soften
 from human import SIDES, SOLE
 from mathutils.geometry import convex_hull_2d
 import numpy as np
@@ -37,8 +37,7 @@ def boots(human, material, sole, high):
         points = points + coordinates(upper, "normal") * (fold + cap)[:, None]
         points[:, 2] = np.maximum(points[:, 2], 0.022)
         place(upper, points)
-        seams = np.where(local[:, 1] > 0.1, local[:, 1] + 0.25 * (local[:, 2] - 0.05) - 0.158, np.where(local[:, 1] < -0.01, 0.038 + local[:, 1] + 0.54 * np.abs(local[:, 0]), 0.2))
-        mark(upper, seam=np.clip(seams, -0.2, 0.2), along=local[:, 2] + local[:, 0], crease=0.35 + 0.65 * bell(local[:, 2] - 0.155, 0.05))
+        mark(upper, seam=beyond(local[:, 1] + 0.25 * (local[:, 2] - 0.05) - 0.158, local[:, 1] > 0.1), seam2=beyond(0.038 + local[:, 1] + 0.54 * np.abs(local[:, 0]), local[:, 1] < -0.01), along=local[:, 2] + local[:, 0], crease=0.35 + 0.65 * bell(local[:, 2] - 0.155, 0.05))
         upper.data.attributes["hem"].data.foreach_set("value", np.maximum(high - 0.004 - points[:, 2], 0.0).astype(np.float32))
         upper.data.materials.clear()
         upper.data.materials.append(material)
@@ -122,11 +121,9 @@ def trousers(human, material, colliders, tucked=None, seed=1):
     drape(item, colliders, pinned, larger, stiff=(14, 0.9), mass=0.35)
     p = coordinates(item)
     x, y = _leg(human, p)
-    seam = y.copy()
-    centre = (p[:, 2] > crotch + 0.02) & (np.abs(p[:, 0]) < np.abs(y))
-    seam[centre] = p[centre, 0]
-    # Second seam: the knees have their own piece of cloth in front.
-    mark(item, seam=np.clip(seam, -0.2, 0.2), along=p[:, 2], crease=0.25 + 0.75 * np.maximum.reduce([bell(p[:, 2] - knee, 0.09), bell(p[:, 2] - crotch, 0.05), ramp(-p[:, 2], -0.35, -0.15)]))
+    soften(item, 0.8 * ramp(-np.abs(p[:, 0]), -0.09, -0.03) * bell(p[:, 2] - crotch - 0.07, 0.07) * (p[:, 1] > 0), 40)
+    p = coordinates(item)
+    mark(item, seam=beyond(y, np.abs(y) < 0.15), seam2=beyond(p[:, 0], (p[:, 2] > crotch + 0.02) & (np.abs(p[:, 0]) < 0.06)), along=p[:, 2], crease=0.25 + 0.75 * np.maximum.reduce([bell(p[:, 2] - knee, 0.09), bell(p[:, 2] - crotch, 0.05), ramp(-p[:, 2], -0.35, -0.15)]))
     apply(item, "SUBSURF", levels=1)
     p = coordinates(item)
     x, y = _leg(human, p)
@@ -178,8 +175,8 @@ def arm_way(human, p):
     along = np.where(bent, upper + second, np.minimum(first, upper))
     middle = np.where(bent[:, None], elbow + second[:, None] * b, shoulder + first[:, None] * a)
     across = q - middle
-    # The side of the chest lies next to the upper arm but is no part of it.
-    beside = ramp(np.linalg.norm(across, axis=1), 0.08, 0.115) * ~bent
+    # The chest and the belly lie next to the arm but are no part of it.
+    beside = ramp(np.linalg.norm(across, axis=1), 0.08, 0.115)
     along = along * (1 - beside) - 0.1 * beside
     # Down, at a right angle to the arm.
     axis = np.where(bent[:, None], b, a)
@@ -194,6 +191,7 @@ def jacket(human, material, colliders, hem, waist=0.0, room=1.0, cuff=0.02, tuck
     along, *_, upper, lower = arm_way(human, middle)
     arms = human.share("upper_arm", "lower_arm", "hand")[human.faces].mean(axis=1)
     mask = ~human.eyes & (middle[:, 2] > hem) & (human.share("head")[human.faces].mean(axis=1) < 0.12) & (middle[:, 2] < 1.505 + SOLE) & ((arms < 0.5) | (along < upper + lower - cuff)) & ((middle[:, 2] > hem + 0.0) | (arms > 0.5))
+    mask &= human.share("hand")[human.faces].mean(axis=1) < 0.5
     mask &= (human.share("upper_leg", "lower_leg")[human.faces].mean(axis=1) < 0.93)
 
     def distance(p, share):
@@ -244,11 +242,8 @@ def jacket(human, material, colliders, hem, waist=0.0, room=1.0, cuff=0.02, tuck
     p = coordinates(item)
     way, back, down, *_ = arm_way(human, p)
     on_arm = way > 0.035
-    seam = np.where(on_arm, np.where(down > 0, back, 0.2), np.where(p[:, 2] < 1.36, p[:, 1] + 0.02, 0.2))
-    armhole = way - 0.03
-    seam = np.where((np.abs(armhole) < np.abs(seam)) & (p[:, 2] > 1.2), armhole, seam)
     crease = np.where(on_arm, 0.35 + 0.65 * np.maximum(bell(way - upper, 0.09), ramp(way, upper + lower - 0.1, upper + lower)), 0.3 + 0.6 * bell(p[:, 2] - 1.08, 0.09))
-    mark(item, seam=np.clip(seam, -0.2, 0.2), along=np.where(on_arm, way, p[:, 2]), crease=crease)
+    mark(item, seam=np.where(on_arm, np.clip(back, -0.2, 0.2), 0.2), seam2=beyond(p[:, 1] + 0.02, ~on_arm & (p[:, 2] < 1.36)), seam3=beyond(way - 0.03, p[:, 2] > 1.2), along=np.where(on_arm, way, p[:, 2]), crease=crease)
     apply(item, "SUBSURF", levels=1)
     p = coordinates(item)
     way, back, down, *_ = arm_way(human, p)
