@@ -184,7 +184,7 @@ class Plan:
             kit.shade_corners(rays)
         kit.split_groups(self.size)
         target = os.path.join(folder, "assets", "maps", f"{self.name}.glb")
-        mesh.write(target, kit.materials(), list(zip(decals.sheets(), ("png", "jpeg", "png", "jpeg"))))
+        mesh.write(target, kit.materials(), [*zip(decals.sheets(), ("png", "jpeg", "png", "jpeg")), (decals.twig(), "png")])
         print(target, mesh.triangle_count(), "triangles,", round(os.path.getsize(target) / 1e6, 1), "MB,", len({p["material"] for p in mesh.pieces}), "materials,", len(self.boxes), "boxes")
 
 

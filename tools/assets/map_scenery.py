@@ -8,38 +8,39 @@ from geometry import linear, quads, unit
 from map_kit import mesh, random
 
 GRASS, STUCCO, SAND, PAVING, TILES, ROOF = "base:grass", "base:stucco", "base:sand", "base:paving", "base:tiles", "base:roof_tiles"
-BARK, TIMBER = (150, 128, 104), (150, 118, 88)
+BARK, TIMBER = (214, 190, 164), (226, 188, 150)
 
 
-def colored(material, positions, normals, faces, tints):
+def colored(material, positions, normals, faces, tints, uv=None):
     """Part whose corners have different colors."""
-    mesh.add(material, positions, normals, faces)
+    mesh.add(material, positions, normals, faces, uv=uv)
     mesh.pieces[-1]["tint"] = linear(np.asarray(tints))
 
 
-def leaf_cloud(center, radius, count, size, tint=(96, 128, 58), flat=0.8):
-    """Crown of many small leaves. The normals point away from the middle, so the light is soft."""
-    center = np.array(center, dtype=float)
-    way = random.normal(size=(count, 3))
+def leaf_cards(places, facing, size, tint, light):
+    """Small pictures of twigs that face roughly in the given directions."""
+    count = len(places)
+    way = facing + 0.55 * random.normal(size=(count, 3))
     way /= np.linalg.norm(way, axis=1, keepdims=True)
-    # A crown consists of several bulges.
-    bulges = random.normal(size=(7, 3))
-    bulges /= np.linalg.norm(bulges, axis=1, keepdims=True)
-    shape = 0.72 + 0.34 * np.clip((way @ bulges.T).max(1), 0, 1) ** 3
-    deep = random.uniform(0.62, 1.0, count) ** 0.5
-    places = center + way * (shape * deep)[:, None] * radius * np.array((1, flat, 1))
     a = np.cross(way, random.normal(size=(count, 3)))
-    a /= np.linalg.norm(a, axis=1, keepdims=True)
-    b = np.cross(way + 0.7 * random.normal(size=(count, 3)), a)
-    b /= np.linalg.norm(b, axis=1, keepdims=True)
-    scale = size * random.uniform(0.6, 1.3, count)[:, None]
-    corners = np.stack([places - a * scale * 0.5, places + b * scale * 0.32, places + a * scale * 0.5, places - b * scale * 0.32], 1)
-    normals = np.repeat(way * 0.8 + (0, 0.35, 0), 4, axis=0)
+    a /= np.maximum(np.linalg.norm(a, axis=1, keepdims=True), 1e-6)
+    b = np.cross(way, a)
+    half = (size * random.uniform(0.75, 1.25, count) / 2)[:, None]
+    corners = np.stack([places - a * half - b * half, places + a * half - b * half, places + a * half + b * half, places - a * half + b * half], 1)
     first = np.arange(count) * 4
     faces = np.concatenate([np.stack([first, first + 1, first + 2], 1), np.stack([first, first + 2, first + 3], 1)])
-    light = (0.55 + 0.45 * (deep - 0.78) / 0.22) * (0.82 + 0.18 * way[:, 1]) * random.uniform(0.8, 1.1, count)
-    tints = np.clip(np.array(tint) * light[:, None] + random.uniform(-6, 6, (count, 3)), 5, 255)
-    colored("leaves", corners.reshape(-1, 3), normals, faces, np.repeat(tints, 4, axis=0))
+    tints = np.clip(np.array(tint) * light[:, None] + random.uniform(-7, 7, (count, 3)), 5, 255)
+    normals = np.repeat(facing * 0.8 + (0, 0.35, 0), 4, axis=0)
+    colored("leaves", corners.reshape(-1, 3), normals, faces, np.repeat(tints, 4, axis=0), np.tile([(0, 0), (1, 0), (1, 1), (0, 1)], (count, 1)))
+
+
+def leaf_cloud(center, radius, count, size, tint=(150, 186, 104), flat=0.85):
+    """Clump of twigs. The normals point away from its middle, so the light is soft."""
+    way = random.normal(size=(count, 3))
+    way /= np.linalg.norm(way, axis=1, keepdims=True)
+    deep = random.uniform(0.62, 1.0, count)
+    places = np.array(center) + way * deep[:, None] * radius * np.array((1, flat, 1))
+    leaf_cards(places, way, size, tint, (0.62 + 0.38 * (deep - 0.62) / 0.38) * (0.84 + 0.16 * way[:, 1]) * random.uniform(0.82, 1.08, count))
 
 
 def core(center, radius, tint, flat=0.8):
@@ -59,20 +60,29 @@ def outside(plan, reach, y, material, tint, step=26):
         mesh.sheet((x0, y, z1), (1, 0, 0), (0, 0, -1), x1 - x0, z1 - z0, material, tint, step)
 
 
-def tree(x, z, y=0.0, height=6.5, radius=2.4, tint=(96, 128, 58), trunk=0.17, leaves=2000, plan=None, bark=BARK):
-    """Broad-leaved tree. With a plan its trunk stops players and shots."""
+def tree(x, z, y=0.0, height=6.5, radius=2.4, tint=(150, 186, 104), trunk=0.17, leaves=620, plan=None, bark=BARK):
+    """Broad-leaved tree: a few clumps of different size on strong branches. With a plan its trunk stops players and shots."""
     lean = random.uniform(-0.25, 0.25, 2)
-    crown = np.array((x + lean[0], y + height - radius * 0.75, z + lean[1]))
+    middle = np.array((x + lean[0], y + height - radius * 0.85, z + lean[1]))
     mesh.lathe((x, y - 0.05, z), (0, 1, 0), [(0, trunk * 1.35), (0.35, trunk * 1.05), (2.4, trunk * 0.9)], kit.WOOD, bark, 10, False)
-    mesh.tube([(x, y + 2.3, z), (x + lean[0] * 0.15, y + 3.2, z + lean[1] * 0.15), crown], trunk * 0.72, kit.WOOD, bark, 7)
-    for i in range(4):
-        turn = i * 1.57 + random.uniform(-0.4, 0.4)
-        end = crown + radius * np.array((math.cos(turn) * 0.62, random.uniform(-0.1, 0.35), math.sin(turn) * 0.62))
-        mesh.tube([(x + lean[0] * 0.2, y + 3.15, z + lean[1] * 0.2), (crown + end) / 2 - (0, radius * 0.1, 0), end], trunk * 0.32, kit.WOOD, bark, 5)
-    core(crown, radius * 0.74, kit.shade(tint, 0.95))
-    leaf_cloud(crown, radius, leaves, 0.42 * radius / math.sqrt(leaves / 60), tint)
+    mesh.tube([(x, y + 2.3, z), (x + lean[0] * 0.15, y + 3.2, z + lean[1] * 0.15), middle], trunk * 0.72, kit.WOOD, bark, 7)
+    clumps = [(middle + (0, radius * 0.38, 0), radius * 0.62)]
+    count = 6
+    for i in range(count):
+        turn = 2 * math.pi * i / count + random.uniform(-0.35, 0.35)
+        far, up = random.uniform(0.42, 0.66), random.uniform(-0.22, 0.3)
+        clumps.append((middle + radius * np.array((math.cos(turn) * far, up, math.sin(turn) * far)), radius * random.uniform(0.38, 0.54)))
+    share = sum(r * r for _, r in clumps)
+    for place, size in clumps:
+        if place[1] - y > 3.0:
+            mesh.tube([(x + lean[0] * 0.2, y + 3.15, z + lean[1] * 0.2), (middle + place) / 2 - (0, radius * 0.1, 0), place], trunk * 0.3, kit.WOOD, bark, 5)
+        core(place, size * 0.62, kit.shade(tint, 0.5))
+        number = max(12, round(leaves * size * size / share))
+        leaf_cloud(place, size, number, 2.6 * size / math.sqrt(number / 14), tint)
     if plan is not None:
-        plan.hidden((x - trunk, y - 0.05, z - trunk), (x + trunk, y + 3.2, z + trunk), "round")
+        # A little wider than the trunk, so that bots do not get caught on it
+        wide = max(trunk, 0.25)
+        plan.hidden((x - wide, y - 0.05, z - wide), (x + wide, y + 3.2, z + wide), "round")
 
 
 def palm(x, z, y=0.0, height=6.0, tint=(104, 128, 62), fronds=15, plan=None, dates=True):
@@ -82,7 +92,7 @@ def palm(x, z, y=0.0, height=6.0, tint=(104, 128, 62), fronds=15, plan=None, dat
     for i in range(int(height / 0.28)):
         profile += [(i * 0.28, 0.17), (i * 0.28 + 0.24, 0.205)]
     top = np.array((x + lean[0], y + height, z + lean[1]))
-    mesh.lathe((x, y - 0.05, z), top - (x, y, z), profile, kit.WOOD, (158, 134, 104), 9, False)
+    mesh.lathe((x, y - 0.05, z), top - (x, y, z), profile, kit.WOOD, (246, 222, 190), 9, False)
     for i in range(fronds):
         turn = 2 * math.pi * i / fronds + random.uniform(-0.15, 0.15)
         up = random.uniform(0.15, 1.15)
@@ -93,6 +103,11 @@ def palm(x, z, y=0.0, height=6.0, tint=(104, 128, 62), fronds=15, plan=None, dat
         shadeful = 0.75 + 0.25 * min(up, 1)
         points, normals, faces, tints = [], [], [], []
         for a, b in zip(way, way[1:]):
+            start = len(points)
+            points += [a - side * 0.022, a + side * 0.022, b + side * 0.018, b - side * 0.018]
+            normals += [np.array((0.0, 1.0, 0.0))] * 4
+            faces += [[start, start + 1, start + 2], [start, start + 2, start + 3]]
+            tints += [np.array((140, 134, 80))] * 4
             for k in range(3):
                 p = a + (b - a) * (k + 0.5) / 3
                 t = np.linalg.norm(p - top) / length
@@ -106,17 +121,16 @@ def palm(x, z, y=0.0, height=6.0, tint=(104, 128, 62), fronds=15, plan=None, dat
                     faces.append([start, start + 1, start + 2])
                     value = np.array(tint) * shadeful * random.uniform(0.8, 1.12)
                     tints += [value * 0.8, value * 0.8, np.minimum(value * 1.15, 255)]
-        colored("leaves", points, normals, faces, tints)
-        mesh.tube(way, 0.018, "leaves", (128, 122, 70), 4, 0.05)
+        colored("fronds", points, normals, faces, tints)
     if dates:
         for i in range(3):
             turn = i * 2.1
-            leaf_cloud(top + (math.cos(turn) * 0.42, -0.45, math.sin(turn) * 0.42), 0.2, 45, 0.09, (150, 92, 40), 1.5)
+            leaf_cloud(top + (math.cos(turn) * 0.42, -0.45, math.sin(turn) * 0.42), 0.24, 14, 0.24, (206, 130, 60), 1.5)
     if plan is not None:
-        plan.hidden((x - 0.2, y - 0.05, z - 0.2), (x + 0.2, y + height, z + 0.2), "round")
+        plan.hidden((x - 0.25, y - 0.05, z - 0.25), (x + 0.25, y + height, z + 0.25), "round")
 
 
-def hedge(plan, x0, z0, x1, z1, height, y=0.0, tint=(150, 190, 120), step=0.35, collide=True):
+def hedge(plan, x0, z0, x1, z1, height, y=0.0, tint=(120, 156, 92), step=0.35, collide=True):
     """Trimmed hedge: a box with an uneven surface and leaves that stand out a little."""
     start = len(mesh.pieces)
     mesh.box((x0 + 0.04, y, z0 + 0.04), (x1 - 0.04, y + height - 0.03, z1 - 0.04), GRASS, tint, 0.06, step, ("-y",))
@@ -124,27 +138,18 @@ def hedge(plan, x0, z0, x1, z1, height, y=0.0, tint=(150, 190, 120), step=0.35, 
         bump = np.sin(piece["positions"] * 5.3 + 1.7)[:, [1, 2, 0]] * np.sin(piece["positions"] * 3.1)[:, [2, 0, 1]]
         piece["positions"] += piece["normals"] * bump * 0.035
         piece["tint"] *= (0.85 + 0.15 * bump[:, :1])
-    area = 2 * (x1 - x0 + z1 - z0) * height + (x1 - x0) * (z1 - z0)
-    count = int(area * 26)
-    low, high = np.array((x0, y + 0.03, z0)), np.array((x1, y + height, z1))
-    places = random.uniform(low, high, (count, 3))
-    share = random.random(count) * area
-    normals = np.zeros((count, 3))
+    # Twigs on all sides, a little below the surface that one feels
+    low, high = np.array((x0, y, z0)), np.array((x1, y + height, z1))
     sizes = [((x1 - x0) * height, 2, -1), ((x1 - x0) * height, 2, 1), ((z1 - z0) * height, 0, -1), ((z1 - z0) * height, 0, 1), ((x1 - x0) * (z1 - z0), 1, 1)]
-    total = 0
     for size, axis, side in sizes:
-        chosen = (share >= total) & (share < total + size)
-        places[chosen, axis] = (high if side > 0 else low)[axis] - side * 0.02
-        normals[chosen, axis] = side
-        total += size
-    a = random.normal(size=(count, 3))
-    a /= np.linalg.norm(a, axis=1, keepdims=True)
-    b = np.cross(a, normals + 0.3 * random.normal(size=(count, 3)))
-    b /= np.maximum(np.linalg.norm(b, axis=1, keepdims=True), 0.01)
-    corners = np.stack([places - a * 0.05, places + b * 0.03 + normals * 0.02, places + a * 0.05 + normals * 0.02], 1).reshape(-1, 3)
-    corners = np.clip(corners, low - 0.05, high + 0.05)
-    tints = np.repeat(np.array((92, 122, 58)) * random.uniform(0.6, 1.25, count)[:, None], 3, axis=0)
-    colored("leaves", corners, np.repeat(normals + (0, 0.25, 0), 3, axis=0), np.arange(count * 3).reshape(-1, 3), np.clip(tints, 0, 255))
+        count = max(4, round(size * 42))
+        places = random.uniform(low + 0.1, high - 0.08, (count, 3))
+        places[:, axis] = (high if side > 0 else low)[axis] - side * random.uniform(0.02, 0.1, count)
+        facing = np.zeros((count, 3))
+        facing[:, axis] = side * 2.6
+        leaf_cards(places, facing, 0.25, (146, 184, 100), random.uniform(0.6, 1.05, count))
+        spots = mesh.pieces[-1]["positions"]
+        np.clip(spots, low - 0.09, high + 0.09, out=spots)
     if collide:
         plan.hidden((x0, y, z0), (x1, y + height, z1), GRASS)
 
@@ -189,7 +194,7 @@ def parasol(plan, x, z, y=0.0, tint=(214, 74, 58), second=(236, 228, 208), radiu
         normal = normal if normal[1] > 0 else -normal
         mesh.add("cloth", [p, q, top], [normal] * 3, [[0, 1, 2]], (tint, second)[i % 2])
         mesh.add("cloth", [p, q, q - (0, 0.14, 0), p - (0, 0.14, 0)], [unit((normal[0], 0.1, normal[2]))] * 4, [[0, 1, 2], [0, 2, 3]], (tint, second)[i % 2])
-    plan.hidden((x - 0.05, y, z - 0.05), (x + 0.05, y + height, z + 0.05), kit.METAL)
+    plan.hidden((x - 0.14, y, z - 0.14), (x + 0.14, y + height, z + 0.14), "round")
     plan.hidden((x - radius * 0.9, y + height - 0.26, z - radius * 0.9), (x + radius * 0.9, y + height + 0.1, z + radius * 0.9), "canopy")
 
 
@@ -255,3 +260,26 @@ def hills(radius, height, tint, seed, y=-1.0, wide=70, gap=None, material=GRASS)
     normals /= np.linalg.norm(normals, axis=2, keepdims=True)
     normals *= np.where(normals[..., 1:2] < 0, -1, 1)
     mesh.add(material, points.reshape(-1, 3), normals.reshape(-1, 3), quads(np.arange(points.shape[0] * points.shape[1]).reshape(points.shape[:2])), tint)
+
+
+def arch(plan, axis, a0, a1, spring, top, d0, d1, material, tint=(255, 255, 255), pointed=0.8):
+    """Fills the upper corners of a square opening, so that it becomes an arch. axis: 0 if the wall runs along x, 2 along z.
+
+    a0..a1 is the opening along the wall, d0..d1 the thickness of the wall.
+    """
+    steps, half, middle = 7, (a1 - a0) / 2, (a0 + a1) / 2
+    curve = [(half * (1 - math.cos(t * math.pi / 2)), spring + (top - spring) * math.sin(t * math.pi / 2) ** pointed) for t in np.linspace(0, 1, steps + 1)]
+    for side in (-1, 1):
+        for (p, y0), (q, y1) in zip(curve, curve[1:]):
+            outline = [(middle + side * (p - half), y0), (middle + side * (q - half), y1), (middle + side * (q - half), top + 0.01), (middle + side * (p - half), top + 0.01)]
+            mesh.extrude(outline, d0, d1, 2 if axis == 0 else 0, material, tint)
+        reach, low = half * 0.32, spring + (top - spring) * 0.5
+        p, q = (a0, a0 + reach) if side < 0 else (a1 - reach, a1)
+        plan.hidden((p, low, d0) if axis == 0 else (d0, low, p), (q, top, d1) if axis == 0 else (d1, top, q), "round")
+
+
+def dome(x, z, y, radius, material, tint, height=0.8, tip=True):
+    profile = [(math.sin(t) * radius * height, math.cos(t) * radius) for t in np.linspace(0, math.pi / 2 - 0.05, 9)]
+    mesh.lathe((x, y, z), (0, 1, 0), profile + [(radius * height + 0.01, 0.02)], material, tint, 24, False)
+    if tip:
+        mesh.lathe((x, y + radius * height - 0.05, z), (0, 1, 0), [(0, 0.12), (0.2, 0.16), (0.35, 0.05), (0.7, 0.03), (0.75, 0.01)], kit.METAL, (150, 128, 84), 10)

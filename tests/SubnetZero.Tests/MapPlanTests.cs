@@ -75,6 +75,9 @@ internal static class MapPlanTests
                 Check.That(grid.FindPath(home, spawn.Position) is not null, $"{map.Id}: no way to {spawn.Position}");
             }
 
+            Vector3 up = grid.Places.MaxBy(place => place.Y);
+            List<Vector3> climb = grid.FindPath(home, up)!;
+            Console.WriteLine($"        {map.Id}: highest place {up}, last corners {string.Join(" ", climb.TakeLast(7))}");
             for (int i = 0; i < 400; i++)
             {
                 Vector3 place = grid.Places[random.Next(grid.Places.Count)];
@@ -98,6 +101,50 @@ internal static class MapPlanTests
                 Console.WriteLine($"        {map.Id} {site}: attack {attack:F1} s, defend {defend:F1} s");
                 Check.That(defend < attack + 0.5f && defend > attack * 0.55f && attack is > 5 and < 20, $"{map.Id} {site}: attack {attack:F1} s, defend {defend:F1} s");
             }
+        }
+    }
+
+    /// <summary>Without any opponents: from everywhere to everywhere, through doors, over stairs and around posts.</summary>
+    [Test]
+    public static void BotsWalkEverywhereWithoutGettingCaught()
+    {
+        foreach (GameMap map in Bordered)
+        {
+            var random = new Random(11);
+            var grid = new NavGrid(map);
+            var caught = new List<string>();
+            double slowest = 0;
+            const int walks = 300;
+            for (int i = 0; i < walks; i++)
+            {
+                Vector3 from = grid.Places[random.Next(grid.Places.Count)], to = grid.Places[random.Next(grid.Places.Count)];
+                List<Vector3> path = grid.FindPath(from, to)!;
+                float expected = path.Zip(path.Skip(1), Vector3.Distance).Sum() / 5;
+                var brain = new BotBrain(grid, map, TestMatch.BaseContent.Weapons, BotSkill.Levels[1], i) { Goal = new BotGoal(to, 1, false) };
+                var state = new PlayerState { Position = from + new Vector3(0, 0.01f, 0), Modifiers = MovementModifiers.None };
+                WeaponHandling.Equip(ref state, TestMatch.BaseContent.Weapons, 0, 0);
+                float time = 0;
+                for (uint tick = 1; !Arrived(state.Position, to) && time < (expected * 2) + 8; tick++)
+                {
+                    time = tick / 64f;
+                    BotCommand command = brain.Think(new BotView(time, state, [], false));
+                    if (brain.WantsPath)
+                    {
+                        brain.SearchPath(state, time);
+                    }
+
+                    PlayerMovement.Step(ref state, new PlayerInput(tick, command.Buttons, command.Yaw, command.Pitch, 0, command.Slot), map, new MovementSettings(), 1 / 64f, 0.92f);
+                }
+
+                slowest = Math.Max(slowest, time / (expected + 1));
+                if (!Arrived(state.Position, to))
+                {
+                    caught.Add($"{from} to {to} at {state.Position}");
+                }
+            }
+
+            Console.WriteLine($"        {map.Id}: {caught.Count} of {walks} caught, slowest {slowest:F1} times the expected time");
+            Check.That(caught.Count == 0, $"{map.Id}: caught\n{string.Join("\n", caught.Take(12))}");
         }
     }
 
@@ -171,11 +218,23 @@ internal static class MapPlanTests
             var still = new Dictionary<string, (Vector3 Position, double Since)>();
             double longest = 0;
             Vector3 where = default;
+            string phase = "";
+            int kills = 0, before = 0;
             BotTests.Run(server, 120, () =>
             {
-                foreach (IScriptPlayer bot in world.Players.Where(bot => bot.Alive))
+                // A gun game may end and start again in this time.
+                int now = world.Players.Sum(bot => bot.Kills);
+                kills += Math.Max(0, now - before);
+                before = now;
+                if (world.Phase != phase)
                 {
-                    if (!still.TryGetValue(bot.Name, out var before) || Vector3.Distance(before.Position, bot.Position) > 1)
+                    phase = world.Phase;
+                    still.Clear();
+                }
+
+                foreach (IScriptPlayer bot in world.Players.Where(bot => bot.Alive && phase != "result"))
+                {
+                    if (!still.TryGetValue(bot.Name, out var last) || Vector3.Distance(last.Position, bot.Position) > 1)
                     {
                         still[bot.Name] = (bot.Position, world.Time);
                     }
@@ -186,13 +245,15 @@ internal static class MapPlanTests
                     }
                 }
             });
-            int kills = world.Players.Sum(bot => bot.Kills);
             Console.WriteLine($"        {mode}: {kills} kills in 2 minutes, longest stand {longest:F0} s at {where}");
             Check.That(log.Count == 0, string.Join("\n", log.Take(5)));
             Check.That(kills > 25, $"{mode}: {kills} kills");
             Check.That(longest < 25, $"{mode}: somebody stood still for {longest:F0} s");
         }
     }
+
+    private static bool Arrived(Vector3 position, Vector3 goal) =>
+        Vector2.Distance(new Vector2(position.X, position.Z), new Vector2(goal.X, goal.Z)) < 1.3f && MathF.Abs(position.Y - goal.Y) < 1.3f;
 
     private static bool Contains(Aabb box, float x, float z) => box.Min.X <= x && box.Max.X >= x && box.Min.Z <= z && box.Max.Z >= z;
 

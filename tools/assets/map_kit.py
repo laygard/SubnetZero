@@ -447,7 +447,7 @@ def check(boxes, size=(38, 32), ground=None):
         if piece["material"] in FLAT and abs(piece["normals"][0][1]) > 0.99:
             continue  # painted on the ground
         over = points[:, 1] - (0 if ground is None else ground(points[:, 0], points[:, 2]))
-        points = points[(over < (2.4 if piece["material"] == "leaves" else HIGH)) & (over > 0.02) & (np.abs(points[:, 0]) < size[0]) & (np.abs(points[:, 2]) < size[1])]
+        points = points[(over < (2.4 if piece["material"] in ("leaves", "fronds") else HIGH)) & (over > 0.02) & (np.abs(points[:, 0]) < size[0]) & (np.abs(points[:, 2]) < size[1])]
         if len(points) == 0:
             continue
         gap = np.linalg.norm(np.maximum(np.maximum(lows[None] - points[:, None], points[:, None] - highs[None]), 0), axis=2).min(1)
@@ -498,7 +498,8 @@ def materials():
         "markings": surface(0, 1, "BLEND"), "decals": surface(2, 3, "BLEND"),
         "window": {"pbrMetallicRoughness": {"metallicFactor": 0.55, "roughnessFactor": 0.14}},
         "pane": {"pbrMetallicRoughness": {"baseColorFactor": [0.55, 0.7, 0.72, 0.07], "metallicFactor": 0.2, "roughnessFactor": 0.06}, "alphaMode": "BLEND"},
-        "leaves": {"pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": 0.75}, "doubleSided": True},
+        "leaves": {"pbrMetallicRoughness": {"baseColorTexture": {"index": 4}, "metallicFactor": 0, "roughnessFactor": 0.8}, "alphaMode": "MASK", "alphaCutoff": 0.4, "doubleSided": True},
+        "fronds": {"pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": 0.75}, "doubleSided": True},
         "cloth": {"pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": 0.95}, "doubleSided": True},
         "water": {"pbrMetallicRoughness": {"baseColorFactor": [0.10, 0.42, 0.52, 0.42], "metallicFactor": 0.1, "roughnessFactor": 0.05}, "alphaMode": "BLEND"},
         "lamp": {"pbrMetallicRoughness": {"metallicFactor": 0}, "emissiveFactor": [1.0, 0.9, 0.72], "extensions": {"KHR_materials_emissive_strength": {"emissiveStrength": 3.0}}},

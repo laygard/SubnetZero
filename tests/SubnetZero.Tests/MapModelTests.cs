@@ -60,7 +60,7 @@ internal static class MapModelTests
                     continue;
                 }
 
-                float height = surface == "leaves" ? 2.4f : HeightOfPlayers;
+                float height = surface is "leaves" or "fronds" ? 2.4f : HeightOfPlayers;
                 foreach (Vector3 point in Positions(root, data, body, part.GetProperty("attributes").GetProperty("POSITION").GetInt32()))
                 {
                     bool reachable = places.TryGetValue(((int)MathF.Floor(point.X), (int)MathF.Floor(point.Z)), out List<float>? floors)

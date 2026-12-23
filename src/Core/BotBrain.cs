@@ -54,6 +54,9 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
     private Vector3 m_ProgressPosition;
     private int m_StuckCount;
     private double m_StoodSince;
+    private double m_DetourUntil;
+    private double m_CenterUntil;
+    private Vector3 m_Center;
     private Vector3 m_StoodPosition;
     private double m_JumpUntil;
     private double m_WatchUntil;
@@ -136,6 +139,14 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
 
         Weapon weapon = weapons[state.Active.Weapon];
         BotEnemy? enemy = view.Blind ? null : ChooseTarget(view, state);
+        if (enemy is not null && time - m_StoodSince > LongestStandSeconds * 1.5 && Vector3.Distance(state.Position, m_StoodPosition) <= 1)
+        {
+            // The opponent is behind a window or a pit, the straight way does not lead there. Take the real one for a moment.
+            m_DetourUntil = time + 2.5;
+            (m_StoodSince, m_Path, m_Destination, m_NextPath) = (time, null, enemy.Value.Position, time);
+        }
+
+        enemy = time < m_DetourUntil ? null : enemy;
         BotCommand command = m_GrenadeUntil > time ? ThrowGrenade(state, time, delta)
             : enemy is BotEnemy target ? Fight(state, weapon, target, time, delta)
             : Travel(state, weapon, time, delta);
@@ -364,6 +375,16 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
             return goal.Use ? UseSomething(state, goal, buttons, slot, delta) : KeepWatch(state, buttons, slot, time, delta);
         }
 
+        if (time < m_CenterUntil && MathF.Abs(m_Center.Y - state.Position.Y) < 0.6f)
+        {
+            if (new Vector2(m_Center.X - state.Position.X, m_Center.Z - state.Position.Z).Length() > 0.12f)
+            {
+                return new BotCommand(buttons | Towards(state, m_Center), m_Yaw, m_Pitch, slot);
+            }
+
+            (m_CenterUntil, m_Path, m_NextPath) = (0, null, time);
+        }
+
         if (m_Path is null || m_Corner >= m_Path.Count)
         {
             m_Destination = m_Path is not null ? null : m_Destination;
@@ -380,7 +401,9 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
 
         Vector3 corner = m_Path[m_Corner];
         var way = new Vector2(corner.X - state.Position.X, corner.Z - state.Position.Z);
-        if (way.Length() < CornerReached)
+        // Somebody who turns too early misses the lower end of a stair.
+        bool climbs = m_Corner + 1 < m_Path.Count && m_Path[m_Corner + 1].Y > corner.Y + 0.1f;
+        if (way.Length() < (climbs ? 0.2f : CornerReached))
         {
             m_Corner++;
             return new BotCommand(buttons | InputButtons.Forward, m_Yaw, m_Pitch, slot);
@@ -398,12 +421,14 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         TurnTowards(MathF.Atan2(-look.X, -look.Z), Math.Clamp(MathF.Atan2(look.Y, new Vector2(look.X, look.Z).Length()), -0.5f, 0.5f), delta, 0.45f);
         buttons |= Towards(state, corner);
         buttons |= CheckProgress(state, corner, time);
+
         return new BotCommand(buttons, m_Yaw, m_Pitch, slot);
     }
 
     private InputButtons CheckProgress(in PlayerState state, Vector3 corner, double time)
     {
-        if (Vector3.Distance(state.Position, m_ProgressPosition) > 0.5f)
+        // Jumping on the spot is no progress.
+        if (Vector3.Distance(state.Position with { Y = 0 }, m_ProgressPosition with { Y = 0 }) > 0.5f)
         {
             (m_ProgressAt, m_ProgressPosition) = (time, state.Position);
             m_StuckCount = 0;
@@ -412,6 +437,9 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         {
             m_ProgressAt = time;
             m_JumpUntil = time + 0.15;
+            // Caught on an edge: back to the middle of the nearest free place, and plan again from there.
+            m_Center = grid.NearestPlace(state.Position) ?? state.Position;
+            m_CenterUntil = time + 0.4;
             if (++m_StuckCount >= 2)
             {
                 // Somebody or something is in the way. Try another one.
@@ -422,7 +450,21 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         }
 
         bool ledge = corner.Y - state.Position.Y > 0.5f && new Vector2(corner.X - state.Position.X, corner.Z - state.Position.Z).Length() < 1.3f;
-        return time < m_JumpUntil || (ledge && state.OnGround) ? InputButtons.Jump : InputButtons.None;
+        return time < m_JumpUntil || (state.OnGround && (ledge || (corner.Y > state.Position.Y + 0.1f && IsLedgeAhead(state, corner)))) ? InputButtons.Jump : InputButtons.None;
+    }
+
+    /// <summary>Something that is too high for a step, but low enough for a jump.</summary>
+    private bool IsLedgeAhead(in PlayerState state, Vector3 corner)
+    {
+        var way = new Vector3(corner.X - state.Position.X, 0, corner.Z - state.Position.Z);
+        if (way.Length() < 0.05f)
+        {
+            return false;
+        }
+
+        Vector3 next = state.Position + (Vector3.Normalize(way) * 0.3f);
+        return !map.IsFree(PlayerState.BoundsAt(next + new Vector3(0, PlayerState.StepHeight + 0.02f, 0), PlayerState.CrouchingHeight))
+            && map.IsFree(PlayerState.BoundsAt(next + new Vector3(0, 0.98f, 0), PlayerState.StandingHeight));
     }
 
     private BotCommand UseSomething(in PlayerState state, BotGoal goal, InputButtons buttons, byte slot, float delta)

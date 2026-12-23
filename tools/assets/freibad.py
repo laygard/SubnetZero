@@ -24,7 +24,7 @@ def land():
     pool = (TILES, AQUA)
     plan.ground([
         (-25, -19, 25, 19, 0, GRASS, (236, 240, 220)),
-        (-25, -19, -13, 11, 0, PAVING, SLAB), (-13, -10.6, 15, 8.4, 0, PAVING, SLAB), (15, -8, 25, -5.6, 0, PAVING, SLAB), (3.4, 8.4, 20, 16.4, 0, PAVING, WARM),
+        (-25, -19, -13, 11, 0, PAVING, SLAB), (-13, -10.6, 15, 8.4, 0, PAVING, SLAB), (15, -8, 25, -5.6, 0, PAVING, SLAB), (15, -18.7, 24, -8, 0, kit.FLOOR, (240, 236, 228)), (3.4, 8.4, 20, 16.4, 0, PAVING, WARM),
         (16.4, -4.6, 24.6, 4.6, -0.2, SAND, (255, 246, 228), (WOOD, (190, 160, 130))),
         (-9, -6, 9, 2, -1.2, *pool, pool), (-9, 2, -1, 7, -0.6, *pool, pool),
         (-12.6, 10.6, -5.4, 16, -0.4, TILES, (166, 214, 226), pool),
@@ -82,7 +82,7 @@ def fence():
         mesh.box((24.69, y, -8), (24.75, y + 0.1, 5.4), WOOD, (150, 118, 88), 0, 2)
 
 
-def roof_plate(x0, z0, x1, z1, y, tint=(238, 236, 228), edge=SUNNY, thick=0.22, hole=None):
+def roof_plate(x0, z0, x1, z1, y, tint=(255, 254, 248), edge=SUNNY, thick=0.22, hole=None):
     """Flat roof of the sixties: a thin plate with a colored edge. hole: (x0, z0, x1, z1) that is open to the sky."""
     a, b, c, d = hole or (x1, z1, x1, z1)
     for p, q, r, s in ((x0, z0, a, z1), (c, z0, x1, z1), (a, z0, c, b), (a, d, c, z1)) if hole else ((x0, z0, x1, z1),):
@@ -104,7 +104,7 @@ def changing_block():
     ends = [(-22.6, -21, 0, 2.2), (-17.6, -16, 0, 2.2)]
     plan.wall(x0 + 0.2, z0, x1 - 0.2, z0 + 0.2, 0, height, STUCCO, paint, ends)
     plan.wall(x0 + 0.2, z1 - 0.2, x1 - 0.2, z1, 0, height, STUCCO, paint, ends)
-    roof_plate(x0 - 0.3, z0 - 0.5, x1 + 1.9, z1 + 0.5, height, hole=(-21.2, -9, -17.6, 7))
+    roof_plate(x0 - 0.3, z0 - 0.5, x1 + 1.9, z1 + 0.5, height, hole=(-22, -9, -16.4, 7))
     # Cubicles: every one can be entered from the shoe side, most of them also lead to the pool side.
     a, b, count = -20.4, -18.4, 11
     pitch = (z1 - z0 - 0.8) / count
@@ -166,7 +166,7 @@ def changing_block():
     outside.decal("exit", 7.5, 1.95, 0.34, 0.34, out=0.012)
     outside.decal("warning", -2.5, 1.95, 0.34, 0.34, out=0.012)
     for z in (-7, -2, 3):
-        for x in (-22.2, -16.6):
+        for x in (-22.6, -15.6):
             mesh.box((x - 0.06, height - 0.07, z - 0.6), (x + 0.06, height, z + 0.6), METAL, (220, 220, 214), 0)
             mesh.box((x - 0.045, height - 0.09, z - 0.56), (x + 0.045, height - 0.065, z + 0.56), "lamp")
     west = Face(np.array((x0, 0, z0)), np.array((x1, height, z1)), "-x")
@@ -246,7 +246,7 @@ def pump_house():
     plan.wall(x0 + 0.3, z1 - 0.3, x1, z1, 0, height, kit.BRICK, brick, [(20.2, 21.8, 0, 2.3), (16.6, 18.6, 1.5, 2.5)])
     plan.wall(x1 - 0.3, z0, x1, z1 - 0.3, 0, height, kit.BRICK, brick)
     plan.solid((x1, 0, z0), (25, 2.6, z1), STUCCO, (238, 226, 200))
-    roof_plate(x0 - 0.35, z0, x1 + 0.3, z1 + 0.35, height, edge=(226, 96, 72), hole=(18, -17, 20.4, -10))
+    roof_plate(x0 - 0.35, z0, x1 + 0.3, z1 + 0.35, height, edge=(226, 96, 72), hole=(16.6, -17, 20.6, -10))
     # Three filters: round tanks on a common base, that fills the space between them up to the hip
     plan.solid((20.6, 0, -17.6), (23.7, 0.3, -10.6), CONCRETE, (222, 218, 210), 0.02)
     for z in (-16.5, -14.1, -11.7):
@@ -261,6 +261,9 @@ def pump_house():
         front.decal("gauge", z, 1.45, 0.24, 0.24, out=0.0)
     mesh.tube([(21.36, 2.44, -17.5), (21.36, 2.44, -10.8)], 0.07, METAL, (62, 128, 78), 10)
     mesh.tube([(23.04, 2.44, -17.5), (23.04, 2.44, -10.8)], 0.07, METAL, (206, 200, 186), 10)
+    for x, z in ((19.6, -15.4), (19.6, -12.2), (16.4, -10.4)):
+        ground("drain", x, z, 0.9, 0.45, 90, tint=(225, 222, 216))
+    ground("puddle", 19.2, -11.4, 1.5, 1.1, 20, alpha=0.8)
     # Pumps on a low base and the control cabinets on the north wall
     plan.hidden((17.4, 0, -14.2), (19.0, 1.0, -12.6), METAL)
     mesh.box((17.4, 0, -14.2), (19.0, 0.9, -12.6), METAL, (92, 116, 134), 0.03, 0.9)
@@ -274,6 +277,12 @@ def pump_house():
         cabinet.decal(name, 16.95 + i * 0.7, 1.4, 0.55, 0.55 if i in (0, 3) else 0.28)
         cabinet.decal("voltage", 16.95 + i * 0.7, 0.8, 0.2, 0.2)
     inside = Face(np.array((x0, 0, z0)), np.array((x0 + 0.3, height, z1)), "+x")
+    # White tiles make the room bright.
+    for face, spans in ((inside, ((z0, -17.05), (-15.35, -14.4), (-12.6, -11.25), (-9.55, z1 - 0.3))), (Face(np.array((x1 - 0.3, 0, z0)), np.array((x1, height, z1)), "-x"), ((z0, z1 - 0.3),)),
+                        (Face(np.array((x0, 0, z1 - 0.3)), np.array((x1, height, z1)), "-z"), ((x0 + 0.3, 16.6), (18.6, 20.15), (21.85, x1 - 0.3)))):
+        for a, b in spans:
+            face.box(a, 0.05, b, 2.4, -0.02, 0.012, TILES, (252, 252, 248), 0, 1.0)
+            face.box(a, 2.4, b, 3.28, -0.02, 0.01, STUCCO, (255, 253, 246), 0, 1.0)
     kit.cable_tray(inside, -18.2, -8.6, 2.75)
     west, south = Face(np.array((x0, 0, z0)), np.array((x1, height, z1)), "-x"), Face(np.array((x0, 0, z0)), np.array((x1, height, z1)), "+z")
     for face, a, b in ((west, -11.2, -9.6), (west, -17, -15.4), (south, 20.2, 21.8)):
@@ -301,7 +310,7 @@ def kiosk():
     plan.wall(x0, z0 + 0.2, x0 + 0.2, z1 - 0.2, 0, height, STUCCO, paint, [(11.4, 13.4, 1.0, 2.2)])
     plan.wall(x1 - 0.2, z0 + 0.2, x1, z1 - 0.2, 0, height, STUCCO, paint, [(11.4, 13, 0, 2.2)])
     plan.wall(x0, z1 - 0.2, x1, z1, 0, height, STUCCO, paint, [(15.2, 16.8, 0, 2.2)])
-    roof_plate(x0 - 0.9, z0 - 0.9, x1 + 0.4, z1 + 0.4, height, edge=trim)
+    roof_plate(x0 - 0.9, z0 - 0.9, x1 + 0.4, z1 + 0.4, height, edge=trim, hole=(12.6, 11.3, 16.4, 13.8))
     # Counter behind the hatches, fridges and shelves
     plan.solid((x0 + 0.2, 0, z0 + 0.2), (14.8, 0.92, z0 + 0.75), WOOD, (232, 206, 172), 0.01)
     plan.solid((x0 + 0.2, 0, z0 + 0.75), (x0 + 0.75, 0.92, 13.6), WOOD, (232, 206, 172), 0.01)
@@ -339,8 +348,6 @@ def kiosk():
         face.dirt(face.start, face.end, 0, 0.35, 0.5, 0.004)
     south = Face(np.array((x0, 0, z0)), np.array((x1, height, z1)), "+z")
     south.decal("extinguisher", 14.6, 1.7, 0.36, 0.36)
-    mesh.box((14.4, height - 0.07, 12.0), (14.52, height, 13.2), METAL, (220, 220, 214), 0)
-    mesh.box((14.415, height - 0.09, 12.04), (14.505, height - 0.065, 13.16), "lamp")
     # A cone with two scoops above the roof tells everybody what they sell
     mesh.lathe((10.9, 3.2, 9.9), (0, 1, 0), [(0, 0.02), (0.75, 0.26), (0.8, 0.26)], METAL, (226, 172, 104), 16)
     mesh.lathe((10.9, 3.95, 9.9), (0, 1, 0), [(0, 0.24), (0.08, 0.3), (0.2, 0.3), (0.34, 0.2), (0.42, 0.05)], METAL, (244, 214, 214), 16)
@@ -352,7 +359,7 @@ def kiosk():
 def lawn():
     for x0, z0, x1, z1, height in ((-21.4, 11.6, -15.6, 12.4, 1.25), (-3.6, 11.4, -2.8 + 2.6, 12.2, 1.25), (3.4, 11.2, 4.2, 14.4, 1.25), (20.6, 8.6, 21.4, 12.2, 1.25), (-17, 15.4, -14.4, 16.2, 1.25)):
         hedge(plan, x0, z0, x1, z1, height)
-    for x, z, height, radius in ((-22.4, 15.8, 7.2, 2.5), (-3.8, 16.4, 6.6, 2.3), (7.4, 16.6, 7.0, 2.4), (22.2, 14.8, 7.6, 2.7), (21.6, 6.6, 6.0, 2.0), (-14.2, -14.4, 6.8, 2.4)):
+    for x, z, height, radius in ((-22.5, 16, 7.2, 2.5), (-4, 16.5, 6.6, 2.3), (7.5, 16.5, 7.0, 2.4), (22.5, 15, 7.6, 2.7), (21.5, 6.5, 6.0, 2.0), (-14.5, -14.5, 6.8, 2.4)):
         tree(x, z, 0, height, radius, plan=plan)
         ground("grime", x, z, 2.4, 2.4, alpha=0.8)
     # Wooden decks for lying in the sun
@@ -385,8 +392,8 @@ def lawn():
             if face.end - face.start < 1.6:
                 middle = (face.start + face.end) / 2
                 mesh.lathe(face.point(middle, y / 2 - 0.2, -0.03), face.normal, [(0, 0.34), (0.036, 0.34)], CONCRETE, (70, 66, 60), 20)
-    for x, z, tint in ((5.6, 9.2, (226, 96, 72)), (8.4, 9.4, (86, 158, 170)), (20.4, -6.6, (240, 190, 70)), (-12, 9.4 - 0.2, (86, 158, 170)), (-19.6, 14.8, (226, 96, 72)), (6.2, 14.8, (240, 190, 70))):
-        parasol(plan, x, z, 0.28 if (x, z) == (-19.6, 14.8) else 0, tint)
+    for x, z, tint in ((5.5, 9.5, (226, 96, 72)), (8.5, 9.5, (86, 158, 170)), (20.5, -6.5, (240, 190, 70)), (-12, 9, (86, 158, 170)), (-19.5, 15, (226, 96, 72)), (6, 15, (240, 190, 70))):
+        parasol(plan, x, z, 0.28 if (x, z) == (-19.5, 15) else 0, tint)
     for x, z, yaw in ((2, 9, 0), (12, 8.2, 0), (15.4, 8.2, 0), (-0.2, 5.2, 90), (10.6, -8.4, 0), (-12.4, -9.4, 0), (19.0, 17.2, 0), (23.4, 6.4 + 2, 90)):
         bench(plan, x, z, yaw)
     # Chair of the lifeguard: a post with a seat, only its foot can be touched
@@ -403,9 +410,9 @@ def surroundings():
     mesh.group = "far"
     outside(plan, 260, -0.03, GRASS, (214, 220, 190))
     for x, z in ((-29, -14), (-29.5, -3), (-29, 9), (-20, -23), (-9, -23.5), (3, -23), (13, -24), (29.5, -14), (29, -3), (30, 9), (-33, 2), (34, 3), (-26, -26), (22, -25)):
-        tree(x, z, 0, random.uniform(7, 10.5), random.uniform(2.6, 3.6), (random.uniform(80, 108), random.uniform(112, 134), random.uniform(48, 66)), 0.24, 650)
+        tree(x, z, 0, random.uniform(7, 10.5), random.uniform(2.6, 3.6), (random.uniform(128, 164), random.uniform(166, 196), random.uniform(84, 112)), 0.24, 300)
     for x in range(-22, 26, 9):
-        tree(x, 24.5, 0, random.uniform(5, 6.4), 2.3, (104, 128, 60), 0.18, 420)
+        tree(x, 24.5, 0, random.uniform(5, 6.4), 2.3, (156, 184, 100), 0.18, 220)
     for x0, z0, w, d, eaves, ridge, wall, along in ((-46, -46, 12, 9, 5.8, 10, (240, 226, 196), "x"), (-26, -44, 10, 11, 5.6, 9.6, (226, 206, 176), "z"), (-8, -47, 13, 9, 5.8, 10.2, (244, 238, 226), "x"),
                                                     (12, -43, 10, 12, 5.8, 9.8, (222, 196, 160), "z"), (30, -45, 13, 9, 6, 10.4, (240, 230, 206), "x"), (42, -20, 9, 12, 5.8, 9.8, (230, 212, 186), "z"),
                                                     (43, 2, 10, 11, 5.6, 9.6, (244, 236, 220), "z"), (-52, -18, 9, 13, 5.6, 9.4, (236, 220, 190), "z"), (-54, 6, 10, 10, 5.4, 9, (244, 238, 226), "z"),
@@ -416,7 +423,7 @@ def surroundings():
     mesh.lathe((64, 34, -88), (0, 1, 0), [(0, 8.3), (0.5, 8.4), (6.5, 0.3)], ROOF, (240, 226, 214), 28, False)
     for x, z, r in ((-70, -80, 5), (-58, -92, 6), (90, -50, 6), (84, -28, 5), (-86, -30, 6), (-88, 14, 5)):
         for k in range(4):
-            tree(x + random.uniform(-8, 8), z + random.uniform(-8, 8), 0, random.uniform(9, 14), random.uniform(3.5, r), (86, 116, 54), 0.3, 320)
+            tree(x + random.uniform(-8, 8), z + random.uniform(-8, 8), 0, random.uniform(9, 14), random.uniform(3.5, r), (132, 166, 90), 0.3, 130)
     hills(230, 34, (150, 176, 128), 3)
     mesh.group = "map"
 
