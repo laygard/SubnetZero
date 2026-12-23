@@ -1,10 +1,14 @@
 name: Release
 
-# A tag such as v0.1.0 builds all packages and creates a DRAFT, which the owner checks and publishes.
-# Started by hand it is a trial run: the same packages, but only as artifacts of the run.
+# A tag such as v0.1.0 builds all packages. Two ways lead to a release:
+# - The owner publishes a new release with a new tag on the website. The packages are added to it.
+# - The tag is pushed. Then this creates a DRAFT, which the owner checks and publishes.
+# Started by hand or by a pull request it is a trial run: the same packages, but only as artifacts of the run.
 on:
   push:
     tags: ["v*"]
+  pull_request:
+    paths: [".github/workflows/release.yml", "tools/release/**", "packaging/**"]
   workflow_dispatch:
 
 permissions:
@@ -12,6 +16,8 @@ permissions:
 
 concurrency:
   group: release-${{ github.ref }}
+  # A release is always finished, only trial runs make way for newer ones.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   DOTNET_NOLOGO: "true"
@@ -171,7 +177,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    name: Draft
+    name: Release
     needs: [version, server, pack, installer]
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -199,7 +205,7 @@ jobs:
           name: release-${{ needs.version.outputs.version }}
           path: packages
           if-no-files-found: error
-      - name: Create draft
+      - name: Add to the release or create a draft
         if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -207,13 +213,18 @@ jobs:
         run: |
           set -euo pipefail
           sed "s/@VERSION@/$VERSION/g" tools/release/notes.md > notes.md
-          # A second run for the same tag renews the draft, but never touches something published.
-          draft=$(gh release view "$TAG" --json isDraft --jq .isDraft 2> /dev/null || echo none)
-          case "$draft" in
+          # A second run for the same tag renews a draft. Packages that are already published are never replaced.
+          state=$(gh release view "$TAG" --json isDraft,assets --jq 'if .isDraft then "draft" elif (.assets | length) == 0 then "empty" else "full" end' 2> /dev/null || echo none)
+          case "$state" in
             none)
               options=()
               case "$VERSION" in *-*) options+=(--prerelease) ;; esac
               gh release create "$TAG" packages/* --draft --verify-tag --title "SubnetZero $VERSION" --notes-file notes.md "${options[@]}" ;;
-            true) gh release upload "$TAG" packages/* --clobber ;;
+            draft) gh release upload "$TAG" packages/* --clobber ;;
+            empty)
+              # Published on the website. What the owner has written there stays.
+              gh release upload "$TAG" packages/*
+              text=$(gh release view "$TAG" --json body --jq .body)
+              if [ -z "$text" ]; then gh release edit "$TAG" --notes-file notes.md; fi ;;
             *) echo "::error::$TAG is already published"; exit 1 ;;
           esac
