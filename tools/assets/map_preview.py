@@ -83,6 +83,28 @@ def surface(material, info, folder):
         links.new(turn.outputs[0], shader.inputs["Normal"])
 
 
+def furnish(folder, name):
+    """Puts the loose decoration of a map into the picture."""
+    with open(os.path.join(folder, "maps", f"{name}.json"), encoding="utf-8") as file:
+        pieces = json.load(file).get("decor", [])
+    kinds = {}
+    for piece in pieces:
+        kind = piece["type"].split(":")[1]
+        if kind not in kinds:
+            before = set(bpy.data.objects)
+            bpy.ops.import_scene.gltf(filepath=os.path.abspath(os.path.join(folder, "assets", "props", f"{kind}.glb")))
+            kinds[kind] = [item for item in bpy.data.objects if item not in before and item.type == "MESH"]
+            for item in kinds[kind]:
+                item.data.transform(item.matrix_world)
+                item.parent, item.hide_render = None, True
+                item.matrix_world.identity()
+        x, y, z = piece["position"]
+        for item in kinds[kind]:
+            copy = bpy.data.objects.new(kind, item.data)
+            copy.location, copy.rotation_euler = (x, -z, y), (0, 0, math.radians(piece.get("yaw", 0)))
+            bpy.context.scene.collection.objects.link(copy)
+
+
 def main():
     folder, model, target = sys.argv[1:4]
     samples = int(sys.argv[4]) if sys.argv[4].isdigit() else 24
@@ -103,6 +125,8 @@ def main():
             item.matrix_world.identity()
             project(item.data, {i: known.get(slot.material.name, {}).get("meters", 1) for i, slot in enumerate(item.material_slots)})
 
+    if "decor" in sys.argv[4:]:
+        furnish(folder, os.path.splitext(os.path.basename(model))[0])
     scene = bpy.context.scene
     scene.render.engine, scene.cycles.device, scene.cycles.samples = "CYCLES", "CPU", samples
     scene.cycles.use_denoising, scene.cycles.max_bounces, scene.cycles.transparent_max_bounces = True, 3, 12

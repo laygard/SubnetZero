@@ -124,7 +124,7 @@ def tree(x, z, y=0.0, height=6.5, radius=2.4, tint=(150, 186, 104), trunk=0.17, 
     way = (places - middle) / np.maximum(np.linalg.norm(places - middle, axis=1, keepdims=True), 1e-6)
     deep = np.linalg.norm((places - middle) / (radius * np.array((1, 0.86, 1))), axis=1) / crown_shape(way, seed)
     # Leaves stay above the heads.
-    keep = (deep < 1.05) & (places[:, 1] > y + 2.45 + 0.85 * size)
+    keep = (deep < 1.05) & (places[:, 1] > y + 2.75 + 0.85 * size)
     places, way, deep = places[keep], way[keep], np.clip(deep[keep], 0, 1)
     light = (0.5 + 0.42 * deep ** 1.5) * (0.88 + 0.16 * way[:, 1]) * random.uniform(0.86, 1.1, len(places))
     leaf_cards(places, unit_rows(way * 0.7 + ways[pick][keep] * 0.5), size, tint, light, 0.9)

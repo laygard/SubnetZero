@@ -331,7 +331,8 @@ class Weather:
                 break
             size = self.random.uniform(*sizes)
             x, z = self.random.uniform(-self.size[0] + 1, self.size[0] - 1), self.random.uniform(-self.size[1] + 1, self.size[1] - 1)
-            heights = [self.floor(x + a * size / 2, 1e3, z + b * size / 2) for a in (-1, 0, 1) for b in (-1, 0, 1)]
+            # The picture is turned, so its corners reach further than half of its size.
+            heights = [self.floor(x + a * size * 0.72, 1e3, z + b * size * 0.72) for a in (-1, 0, 1) for b in (-1, 0, 1)]
             # Only where the whole picture lies on the same open ground
             if None in heights or max(heights) - min(heights) > 0.01 or (where and not where(x, z, heights[4])):
                 continue

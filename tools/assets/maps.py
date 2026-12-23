@@ -1,6 +1,7 @@
 """Builds the visible part of a map from its collision boxes: walls get plinths and pillars, crates get frames and so on.
 
-Usage: python maps.py <map.json> <output.glb>
+Usage: python maps.py <map.json> <output.glb> [samples]
+With samples the model also gets traces of weather and soft light in its corners, like the big maps.
 Materials are only names such as "base:brick". The game replaces them by the materials of the mods.
 """
 import json
@@ -245,6 +246,73 @@ def outline(zone, ground):
     return result
 
 
+def weathered(item, data, target, samples):
+    """Hands the finished body over to the tools of the big maps."""
+    import numpy as np
+    import map_kit as kit
+    from map_finish import Weather, complete
+    from map_plan import pictures
+    body = item.data
+    count = len(body.loops)
+    vertices, normals = np.empty(len(body.vertices) * 3, np.float32), np.empty(count * 3, np.float32)
+    corner = np.empty(count, np.int32)
+    body.vertices.foreach_get("co", vertices)
+    body.corner_normals.foreach_get("vector", normals)
+    body.loops.foreach_get("vertex_index", corner)
+    body.calc_loop_triangles()
+    faces, slots = np.empty(len(body.loop_triangles) * 3, np.int32), np.empty(len(body.loop_triangles), np.int32)
+    body.loop_triangles.foreach_get("loops", faces)
+    body.loop_triangles.foreach_get("material_index", slots)
+
+    def bodies(points, chosen):
+        """Splits triangles into groups that hang together. points: numbers of their corners."""
+        label = np.arange(points.max() + 1)
+        while True:
+            lowest = label[points].min(1)
+            fresh = label.copy()
+            np.minimum.at(fresh, points.ravel(), np.repeat(lowest, 3))
+            if (fresh == label).all():
+                break
+            label = fresh
+        group = label[points[:, 0]]
+        order = np.argsort(group, kind="stable")
+        return np.split(chosen[order], np.flatnonzero(np.diff(group[order])) + 1)
+
+    def turned(values):
+        return values.reshape(-1, 3).astype(float)[:, [0, 2, 1]] * (1, 1, -1)
+
+    positions, normals, faces = turned(vertices)[corner], turned(normals), faces.reshape(-1, 3)
+    for slot, material_slot in enumerate(item.material_slots):
+        chosen = faces[slots == slot]
+        if not len(chosen):
+            continue
+        # Corners with the same place and direction become one again, and every body becomes a part of its own.
+        for body_faces in bodies(corner[chosen], chosen):
+            used, fresh = np.unique(body_faces, return_inverse=True)
+            key = np.round(np.concatenate([positions[used] * 2000, normals[used] * 50], 1)).astype(np.int64)
+            _, first, number = np.unique(key, axis=0, return_index=True, return_inverse=True)
+            kit.mesh.add(material_slot.material.name, positions[used][first], normals[used][first], number.reshape(-1)[fresh.reshape(-1)].reshape(-1, 3))
+    # The outer sides of the border face away from everybody.
+    size = max((e for e in data["boxes"] if e["material"] == "base:floor"), key=lambda e: e["size"][0])["size"]
+    half = np.array((size[0], 0, size[2])) / 2
+    for piece in kit.mesh.pieces:
+        middle, way = piece["positions"][piece["faces"]].mean(1), piece["normals"][piece["faces"]].mean(1)
+        away = ((np.abs(middle) > half + 0.3) & (middle * way > 0) & (np.abs(way) > 0.5))[:, [0, 2]].any(1)
+        piece["faces"] = piece["faces"][~away]
+    kit.mesh.pieces = [piece for piece in kit.mesh.pieces if len(piece["faces"])]
+    boxes = [(np.array(e["center"], dtype=float) - np.array(e["size"]) / 2, np.array(e["center"], dtype=float) + np.array(e["size"]) / 2, e["material"].split(":")[1]) for e in data["boxes"]]
+    time = Weather(boxes, half[[0, 2]])
+    time.edges((186, 182, 174), ("platform",), 0.6)
+    time.dirt((255, 255, 255), 0.75, 0.9, 0.55, wall=0.4)
+    time.weeds(0.1, (128, 138, 78), 0.2)
+    for name, number, sizes, alpha in (("damp", 16, (1.6, 3.4), 0.85), ("crackle", 14, (1.4, 2.8), 0.7), ("litter", 14, (1.0, 1.8), 0.9), ("joints", 14, (0.9, 1.7), 0.7), ("dust", 8, (1.6, 3.0), 0.5)):
+        time.scatter(name, number, sizes, alpha=alpha)
+    complete(boxes, samples, large=1.7, narrow=8.0, amount=0.006, high=0.008)
+    kit.split_groups()
+    kit.mesh.write(target, kit.materials(), pictures())
+    print(target, kit.mesh.triangle_count(), "triangles,", round(os.path.getsize(target) / 1e6, 1), "MB")
+
+
 def main():
     source, target = sys.argv[1], os.path.abspath(sys.argv[2])
     with open(source, encoding="utf-8") as file:
@@ -279,6 +347,9 @@ def main():
                 parts += outline(zone, label["position"][1])
     item = join(parts)
     item.name = "map"
+    if len(sys.argv) > 3:
+        weathered(item, data, target, int(sys.argv[3]))
+        return
     # Surfaces are projected in the game, so the model needs no texture coordinates.
     export(target, export_texcoords=False)
     print(target, triangles(item), "triangles")

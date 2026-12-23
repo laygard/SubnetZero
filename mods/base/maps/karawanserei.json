@@ -490,7 +490,7 @@
     {"type": "base:flower_pot", "position": [4.7, 3.0, -20.16], "yaw": -13},
     {"type": "base:flower_pot", "position": [5.27, 3.0, -20.18], "yaw": 63},
     {"type": "base:jar_small", "position": [5.72, 3.0, -20.14], "yaw": -9},
-    {"type": "base:barrel", "position": [17.67, -1.0, 25.09], "yaw": -48},
+    {"type": "base:barrel", "position": [17.67, -1.0, 25.09], "yaw": -90},
     {"type": "base:barrel", "position": [18.31, -1.0, 25.07], "yaw": -84},
     {"type": "base:oil_can", "position": [17.7, -0.1, 25.09], "yaw": 70},
     {"type": "base:barrel", "position": [18.05, -1.0, 24.44], "yaw": 166},
@@ -525,7 +525,6 @@
     {"type": "base:barrel", "position": [-4.83, -1.0, 24.27], "yaw": -142},
     {"type": "base:oil_can", "position": [-4.81, -0.1, 24.9], "yaw": 160},
     {"type": "base:barrel", "position": [-5.46, -1.0, 24.54], "yaw": 96},
-    {"type": "base:sack", "position": [9.29, 0, -4.75], "yaw": -86},
     {"type": "base:basket", "position": [9.29, 0, -3.11], "yaw": -94},
     {"type": "base:basket", "position": [9.83, 0, -4.46], "yaw": -81},
     {"type": "base:flower_pot", "position": [7.1, 0, -29.24], "yaw": -157},
@@ -636,6 +635,11 @@
     {"type": "base:sack", "position": [18.62, 0, -4.04], "yaw": 26},
     {"type": "base:sack", "position": [19.19, 0, -4.08], "yaw": 68},
     {"type": "base:basket", "position": [19.74, 0, -4.06], "yaw": -3},
-    {"type": "base:basket", "position": [18.33, 0, -4.6], "yaw": -5}
+    {"type": "base:basket", "position": [18.33, 0, -4.6], "yaw": -5},
+    {"type": "base:barrel", "position": [-4.81, -1.0, 19.74], "yaw": 0},
+    {"type": "base:barrel", "position": [-4.83, -1.0, 19.07], "yaw": -152},
+    {"type": "base:oil_can", "position": [-4.81, -0.1, 19.7], "yaw": 160},
+    {"type": "base:barrel", "position": [-5.46, -1.0, 19.34], "yaw": -21},
+    {"type": "base:bucket", "position": [-4.83, -1.0, 18.58], "yaw": 88}
   ]
 }

@@ -220,6 +220,13 @@ class Placer:
                 best = min(before, after), max(before, after)
         return best[1]
 
+    def corner_in_wall(self, kind, position, turn):
+        """The game measures round things with a turned box, whose corners reach further."""
+        wide, high, deep = self.kinds[f"base:{kind}"]["size"]
+        s, c = abs(math.sin(math.radians(turn))), abs(math.cos(math.radians(turn)))
+        half = ((c * wide + s * deep) / 2 + 0.005, (s * wide + c * deep) / 2 + 0.005)
+        return any(a[0] < position[0] + half[0] and b[0] > position[0] - half[0] and a[2] < position[2] + half[1] and b[2] > position[2] - half[1] and a[1] < position[1] + high and b[1] > position[1] + 0.01 for a, b, _ in self.boxes)
+
     def stands(self, position, low, high):
         """Whether solid ground is below the middle and all corners."""
         def ground(x, z):
@@ -279,7 +286,11 @@ class Placer:
             out += gap
             position = (round(x + along * math.cos(turn) - out * math.sin(turn), 2), round(height + up, 3), round(z - along * math.sin(turn) - out * math.cos(turn), 2))
             own = (facing + own + 180) % 360 - 180
+            if solid and kind in ROUND and self.corner_in_wall(kind, position, own):
+                own = round(own / 90) * 90
             reason = self.problem(kind, position, own)
+            if reason is None and solid and self.corner_in_wall(kind, position, own):
+                reason = "inside of a wall"
             if reason is None and solid and up == 0:
                 low, high = self.bounds(kind, position, own)
                 reason = "over an edge" if not self.stands(position, low, high) else "in a narrow way" if wide and self.room(position, low, high) < 1.5 else None
