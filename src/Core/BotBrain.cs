@@ -377,9 +377,11 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
 
         if (time < m_CenterUntil && MathF.Abs(m_Center.Y - state.Position.Y) < 0.6f)
         {
-            if (new Vector2(m_Center.X - state.Position.X, m_Center.Z - state.Position.Z).Length() > 0.12f)
+            float off = new Vector2(m_Center.X - state.Position.X, m_Center.Z - state.Position.Z).Length();
+            if (off > 0.04f)
             {
-                return new BotCommand(buttons | Towards(state, m_Center), m_Yaw, m_Pitch, slot);
+                // Slowly at the end: in a narrow opening a few centimeters decide.
+                return new BotCommand(buttons | Towards(state, m_Center) | (off < 0.3f ? InputButtons.Walk : InputButtons.None), m_Yaw, m_Pitch, slot);
             }
 
             (m_CenterUntil, m_Path, m_NextPath) = (0, null, time);
@@ -401,9 +403,12 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
 
         Vector3 corner = m_Path[m_Corner];
         var way = new Vector2(corner.X - state.Position.X, corner.Z - state.Position.Z);
-        // Somebody who turns too early misses the lower end of a stair.
+        // Somebody who turns too early misses the lower end of a stair, or stays on the edge from which the way leads down.
         bool climbs = m_Corner + 1 < m_Path.Count && m_Path[m_Corner + 1].Y > corner.Y + 0.1f;
-        if (way.Length() < (climbs ? 0.2f : CornerReached))
+        bool drops = state.OnGround && state.Position.Y - corner.Y > 0.6f;
+        bool last = m_Corner + 1 >= m_Path.Count;
+        if (way.Length() < (drops ? 0.08f : climbs ? 0.2f : CornerReached)
+            && (drops || last || way.Length() < 0.15f || grid.CanWalkStraight(state.Position, m_Path[m_Corner + 1])))
         {
             m_Corner++;
             return new BotCommand(buttons | InputButtons.Forward, m_Yaw, m_Pitch, slot);
@@ -439,7 +444,7 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
             m_JumpUntil = time + 0.15;
             // Caught on an edge: back to the middle of the nearest free place, and plan again from there.
             m_Center = grid.NearestPlace(state.Position) ?? state.Position;
-            m_CenterUntil = time + 0.4;
+            m_CenterUntil = time + 0.6;
             if (++m_StuckCount >= 2)
             {
                 // Somebody or something is in the way. Try another one.

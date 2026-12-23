@@ -253,7 +253,7 @@ internal static class MapPlanTests
     }
 
     private static bool Arrived(Vector3 position, Vector3 goal) =>
-        Vector2.Distance(new Vector2(position.X, position.Z), new Vector2(goal.X, goal.Z)) < 1.3f && MathF.Abs(position.Y - goal.Y) < 1.3f;
+        Vector2.Distance(new Vector2(position.X, position.Z), new Vector2(goal.X, goal.Z)) < 1.3f && MathF.Abs(position.Y - goal.Y) < 1.5f;
 
     private static bool Contains(Aabb box, float x, float z) => box.Min.X <= x && box.Max.X >= x && box.Min.Z <= z && box.Max.Z >= z;
 

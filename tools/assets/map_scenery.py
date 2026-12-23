@@ -60,7 +60,7 @@ def outside(plan, reach, y, material, tint, step=26):
         mesh.sheet((x0, y, z1), (1, 0, 0), (0, 0, -1), x1 - x0, z1 - z0, material, tint, step)
 
 
-def tree(x, z, y=0.0, height=6.5, radius=2.4, tint=(150, 186, 104), trunk=0.17, leaves=620, plan=None, bark=BARK):
+def tree(x, z, y=0.0, height=6.5, radius=2.4, tint=(150, 186, 104), trunk=0.17, leaves=1100, plan=None, bark=BARK):
     """Broad-leaved tree: a few clumps of different size on strong branches. With a plan its trunk stops players and shots."""
     lean = random.uniform(-0.25, 0.25, 2)
     middle = np.array((x + lean[0], y + height - radius * 0.85, z + lean[1]))
@@ -78,7 +78,7 @@ def tree(x, z, y=0.0, height=6.5, radius=2.4, tint=(150, 186, 104), trunk=0.17, 
             mesh.tube([(x + lean[0] * 0.2, y + 3.15, z + lean[1] * 0.2), (middle + place) / 2 - (0, radius * 0.1, 0), place], trunk * 0.3, kit.WOOD, bark, 5)
         core(place, size * 0.62, kit.shade(tint, 0.5))
         number = max(12, round(leaves * size * size / share))
-        leaf_cloud(place, size, number, 2.6 * size / math.sqrt(number / 14), tint)
+        leaf_cloud(place, size, number, 1.9 * size / math.sqrt(number / 14), tint)
     if plan is not None:
         # A little wider than the trunk, so that bots do not get caught on it
         wide = max(trunk, 0.25)
