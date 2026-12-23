@@ -16,6 +16,49 @@ public static class NetTests
     private static LanGuard GuardFor(string address, int prefix) => new(() => [new LocalNetwork(IPAddress.Parse(address), prefix)]);
 
     [Test]
+    public static void ManyMessagesArriveInOrderEvenWithLosses()
+    {
+        foreach (double loss in new[] { 0.0, 0.3 })
+        {
+            var from = new ReliableStream();
+            var to = new ReliableStream();
+            var writer = new PacketWriter();
+            var random = new Random(3);
+            for (int i = 0; i < 300; i++)
+            {
+                from.Send(new PacketWriter().Int(i).Bytes(new byte[90]));
+            }
+
+            var received = new List<int>();
+            int rounds = 0;
+            long started = System.Diagnostics.Stopwatch.GetTimestamp();
+            for (; received.Count < 300; rounds++)
+            {
+                Check.That(System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalSeconds < 20, $"only {received.Count} arrived");
+                for (int i = 0; i < 6 && from.Write(writer.Clear()); i++)
+                {
+                    if (random.NextDouble() >= loss)
+                    {
+                        var reader = new PacketReader(writer.Data.ToArray());
+                        received.AddRange(to.Read(ref reader).Select(message => new PacketReader(message).Int()));
+                    }
+                }
+
+                if (to.Write(writer.Clear()) && random.NextDouble() >= loss)
+                {
+                    var reader = new PacketReader(writer.Data.ToArray());
+                    from.Read(ref reader);
+                }
+
+                System.Threading.Thread.Sleep(loss > 0 ? 1 : 0);
+            }
+
+            Check.That(received.SequenceEqual(Enumerable.Range(0, 300)), "all of them, once and in order");
+            Check.That(loss > 0 || rounds <= 8, $"{rounds} rounds without any loss");
+        }
+    }
+
+    [Test]
     public static void GuardAcceptsOnlyTheOwnSubnet()
     {
         LanGuard guard = GuardFor("192.168.178.20", 24);

@@ -2,6 +2,28 @@
 
 Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 
+## Phase 7
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| TTT und Prop Hunt | Zwei Lua-Skripte. Der Server hat nur allgemeine neue Bausteine bekommen | Jede Mod kann Rollen, Leichen, Läden und Verkleidungen genauso bauen. |
+| Rollen | Bleiben im Skript auf dem Server. Jeder bekommt nur die eigene, Verräter dazu die Namen der anderen Verräter | Was nicht verschickt wird, kann niemand auslesen. Tests prüfen das. |
+| Kills in TTT | `"secret": true`: Treffer sieht nur, wer schießt, das Opfer erfährt nicht, von wem. Punkte erst am Ende | Sonst verrät die Meldung den Verräter. |
+| Rolle anzeigen | Nur solange `T` gedrückt ist, als einfacher Text ohne Farbe | Alle sitzen im selben Raum. |
+| Läden | Je drei bis vier Dinge als Textmenü | Reicht für den Anfang, leicht zu erweitern. |
+| Waffen und Gegenstände | Werden zufällig auf erreichbare Stellen verteilt | Funktioniert auf jeder Map, auch auf denen aus Mods. |
+| Gegenstände in Prop Hunt | Zwölf eigene Modelle. Man kann durch sie hindurchlaufen, durch Versteckte auch | Wären nur die echten fest, würde Dagegenlaufen jeden verraten. |
+| Größe der Versteckten | Treffer zählen nach der Größe des Gegenstands, die Bewegung bleibt wie bei einer Person | Sonst könnten Versteckte in Lücken verschwinden, in die niemand folgen kann. |
+| Verkleidung im Netzwerk | Alle Clients wissen, wer welcher Gegenstand ist, weil sie ihn zeichnen müssen | Ein manipulierter Client könnte das anzeigen. Im LAN unter Freunden vertretbar. |
+| Bots | In beiden Modi nicht möglich | Steht so im Bauauftrag. |
+| Zuverlässige Nachrichten | Bis zu sechs Pakete je Tick statt eines je Antwort | 90 Gegenstände zu Rundenbeginn brauchten vorher fast eine Sekunde. |
+| Zeitlimit für Skripte | Arbeit des Spiels zählt nicht mit | Auf langsamen Rechnern brach sonst der Rundenstart ab. |
+
+### Bewusst noch nicht enthalten
+
+- Karma und weitere Gegenstände für TTT, Suchhilfen für Sucher: nach Rückmeldung aus echten Runden.
+- Drehung eines Versteckten festhalten: ebenfalls nach Rückmeldung.
+
 ## Phase 6
 
 | Thema | Entscheidung | Grund |

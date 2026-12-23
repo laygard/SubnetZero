@@ -61,6 +61,8 @@
   "game.score_solo": "{0}   Du {1}   Bester {2}",
   "game.score_teams": "{0}   Blau {1} : {2} Rot",
   "game.goal": "Ziel {0}",
+  "score.header_secret": "SPIELER                                    PING",
+  "host.bots_impossible": "Bots: In diesem Modus nicht möglich",
   "score.header": "SPIELER                     KILLS  TODE    PING",
   "leave.title": "VERBINDUNG BEENDET",
   "leave.no_answer": "Der Server antwortet nicht. Stimmt die Adresse, und lässt die Firewall des Hosts SubnetZero zu?",

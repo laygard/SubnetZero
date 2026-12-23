@@ -283,7 +283,8 @@ public sealed partial class Main : Node
                     m_Settings.HostMode = Next(m_Content.Modes.Keys.ToList(), m_Settings.HostMode)),
                 new MenuItem(Loca.Text("host.map", Loca.Text(m_Content!.Maps[m_Settings.HostMap].NameKey)), () =>
                     m_Settings.HostMap = Next(m_Content.Maps.Keys.ToList(), m_Settings.HostMap)),
-                new MenuItem(m_Settings.HostBots == 0 ? Loca.Text("host.no_bots")
+                !m_Content!.Modes[m_Settings.HostMode].Bots ? new MenuItem(Loca.Text("host.bots_impossible"), null)
+                    : new MenuItem(m_Settings.HostBots == 0 ? Loca.Text("host.no_bots")
                     : Loca.Text(m_Settings.HostBotsFillUp ? "host.bots_fill" : "host.bots", m_Settings.HostBots, SkillName()), ShowBots),
                 new MenuItem(Loca.Text(ChangedRules().Count > 0 ? "host.rules_changed" : "host.rules", ChangedRules().Count), ShowRules),
                 new MenuItem(Loca.Text("host.players", m_Settings.HostMaxPlayers), () => m_Menu.Edit(m_Settings.HostMaxPlayers.ToString(), 5, text =>

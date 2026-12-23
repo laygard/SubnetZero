@@ -38,7 +38,7 @@ public sealed partial class GameServer
         int players = PlayerCount;
         int wanted = players == 0 && !BotsWithoutPlayers ? 0
             : Settings.BotsFillUp ? Math.Max(0, Settings.Bots - players) : Settings.Bots;
-        wanted = Math.Min(wanted, Settings.MaxPlayers - players);
+        wanted = m_Mode.Bots ? Math.Min(wanted, Settings.MaxPlayers - players) : 0;
         int bots = BotCount;
         if (bots < wanted)
         {

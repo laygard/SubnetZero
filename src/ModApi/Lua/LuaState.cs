@@ -92,6 +92,20 @@ public sealed class LuaState
 
     public LuaException Error(string message) => new(Line > 0 ? $"{Chunk}:{Line}: {message}" : message);
 
+    /// <summary>For work the game does on behalf of a script. The time it takes does not count for the script.</summary>
+    internal T WithoutTimeLimit<T>(Func<T> work)
+    {
+        long before = Stopwatch.GetTimestamp();
+        try
+        {
+            return work();
+        }
+        finally
+        {
+            m_Started += Stopwatch.GetTimestamp() - before;
+        }
+    }
+
     internal void Step(int count = 1)
     {
         m_StepsLeft -= count;

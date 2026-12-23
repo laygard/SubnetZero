@@ -24,6 +24,7 @@ internal sealed class FakeWorld : IScriptWorld
         GameModeInfo mode = Content.Modes[modeId];
         Teams = mode.Teams;
         Settings = mode.Settings.ToDictionary(setting => setting.Id, setting => settings?.GetValueOrDefault(setting.Id, setting.Default) ?? setting.Default);
+        Settings["max_health"] = 100;
         m_Scripts = new ScriptHost(this, [Content.ReadModeScript(mode)]);
         Raise("MatchStart");
     }
@@ -37,7 +38,8 @@ internal sealed class FakeWorld : IScriptWorld
     public int Teams { get; }
     public string Phase { get; private set; } = "";
     public IReadOnlyList<IScriptPlayer> Players => m_Players;
-    public IReadOnlyDictionary<string, double> Settings { get; }
+    public Dictionary<string, double> Settings { get; }
+    IReadOnlyDictionary<string, double> IScriptWorld.Settings => Settings;
     public WeaponCatalog Weapons => Content.Weapons;
     public HashSet<string> Banned { get; } = [];
 
@@ -87,6 +89,18 @@ internal sealed class FakeWorld : IScriptWorld
         Raise("PlayerDeath", ("victim", victim), ("killer", killer), ("weapon", weapon), ("headshot", false));
     }
 
+    /// <summary>Returns the damage the scripts let through.</summary>
+    public double Hit(FakePlayer victim, FakePlayer? attacker, string weapon, double damage) => m_Scripts.RaiseChangeable(
+        "PlayerDamage", [("victim", victim), ("attacker", attacker), ("damage", damage), ("weapon", weapon), ("headshot", false)], "damage") ?? 0;
+
+    public void Use(FakePlayer player) => Raise("UsePressed", ("player", player));
+
+    public void Act(FakePlayer player, string action, bool pressed = true) => Raise(pressed ? "ActionPressed" : "ActionReleased", ("player", player), ("action", action));
+
+    public void Fire(FakePlayer player, string weapon) => Raise("WeaponFired", ("player", player), ("weapon", weapon));
+
+    public void Choose(FakePlayer player, int item) => m_Scripts.MenuSelected(player, player.OpenMenu, item);
+
     public void Enter(FakePlayer player, string zone) => Raise("ZoneEntered", ("player", player), ("zone", zone));
 
     public void Touch(FakePlayer player, FakeEntity entity) => Raise("EntityTouched", ("entity", entity), ("player", player));
@@ -118,7 +132,12 @@ internal sealed class FakeWorld : IScriptWorld
 
     public void AddTeamScore(int team, int points) => m_Scores[team] += points;
 
-    public ScriptHit Raycast(Vector3 origin, Vector3 direction, float range, IScriptPlayer? ignore) => new(origin + (direction * range), range, null);
+    /// <summary>Nothing but a floor at height 0.</summary>
+    public ScriptHit Raycast(Vector3 origin, Vector3 direction, float range, IScriptPlayer? ignore)
+    {
+        float distance = origin.Y > 0 && direction.Y < 0 ? MathF.Min(range, origin.Y / -direction.Y) : range;
+        return new ScriptHit(origin + (direction * distance), distance, null);
+    }
 
     public IScriptEntity Spawn(EntityDescription description)
     {
@@ -143,7 +162,9 @@ internal sealed class FakeWorld : IScriptWorld
 
     public (Vector3 Center, Vector3 Size)? FindZone(string name) => (Vector3.Zero, Vector3.One);
 
-    public void PlaySoundAt(string file, Vector3 position, float distance) => Content.Locate(file);
+    public List<string> Sounds { get; } = [];
+
+    public void PlaySoundAt(string file, Vector3 position, float distance) => Sounds.Add(Content.Locate(file));
 
     public void DrawLine(Vector3 from, Vector3 to, string color, double seconds)
     {
@@ -155,8 +176,17 @@ internal sealed class FakeWorld : IScriptWorld
     {
     }
 
-    public void ClearField()
+    public void ClearField() => DroppedWeapons.Clear();
+
+    public List<string> DroppedWeapons { get; } = [];
+
+    /// <summary>A long row, so that every place is different.</summary>
+    public IReadOnlyList<Vector3> FindPlaces(int count, float distance) => Enumerable.Range(0, count).Select(i => new Vector3(i * 3, 0, 40)).ToList();
+
+    public bool DropWeapon(string weaponId, Vector3 position)
     {
+        DroppedWeapons.Add(weaponId);
+        return true;
     }
 
     public void Explode(Vector3 position, float radius, int damage, IScriptPlayer? owner)
@@ -194,8 +224,8 @@ internal sealed class FakeWorld : IScriptWorld
         public int Deaths { get; set; }
         public Vector3 Position { get; set; }
         public Vector3 Velocity { get; set; }
-        public float Yaw => 0;
-        public float Pitch => 0;
+        public float Yaw { get; set; }
+        public float Pitch { get; set; }
         public bool OnGround => true;
         public bool Crouching => false;
         public MovementModifiers Modifiers { get; set; } = MovementModifiers.None;
@@ -243,33 +273,46 @@ internal sealed class FakeWorld : IScriptWorld
 
         public void Bench() => Alive = false;
 
-        public void Hurt(int damage, IScriptPlayer? attacker)
-        {
-        }
+        public void Hurt(int damage, IScriptPlayer? attacker) => Health -= damage;
 
         public void Respawn()
         {
             Alive = true;
+            Costume = null;
             Frozen = false;
             FreshStarts++;
             Items.Clear();
             world.Raise("PlayerSpawn", ("player", this));
         }
 
-        public void Message(string text)
-        {
-        }
+        /// <summary>Everything the player was told, in order.</summary>
+        public List<string> Texts { get; } = [];
 
-        public void Notice(string text)
-        {
-        }
+        public Dictionary<string, string> HudLines { get; } = [];
+        public string? Costume { get; private set; }
+        public bool Covered { get; private set; }
+
+        public void Disguise(string? model, Vector3 size) => Costume = model;
+
+        public void CoverScreen(string color, double seconds) => Covered = seconds > 0;
+
+        public void Message(string text) => Texts.Add(text);
+
+        public void Notice(string text) => Texts.Add(text);
 
         public void Hud(string key, string text)
         {
+            HudLines[key] = text;
+            Texts.Add(text);
         }
+
+        public int OpenMenu { get; private set; }
 
         public void ShowMenu(int number, string title, IReadOnlyList<string> items)
         {
+            OpenMenu = number;
+            Texts.Add(title);
+            Texts.AddRange(items);
         }
 
         public void PlaySound(string file, float volume)

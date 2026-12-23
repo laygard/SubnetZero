@@ -218,6 +218,8 @@ Eigene Ereignisse heißen `"meine_mod:name"`. Andere Mods empfangen sie mit `gam
 | `game.banner(text, sekunden)` | Großer Text für alle |
 | `game.clear_field()` | Waffen am Boden und Rauch entfernen |
 | `game.weapon(id)` | Gibt `price`, `kill_reward`, `slot`, `class`, `name` und `banned` (vom Host gesperrt), oder nichts, wenn es sie nicht gibt |
+| `game.places(anzahl, abstand)` | Zufällige erreichbare Stellen am Boden, möglichst mit diesem Abstand. Gut, um Dinge auf jeder Map zu verteilen |
+| `game.drop_weapon(id, position)` | Waffe zum Aufheben hinlegen |
 | `game.action(name, text, taste)` | Neue Taste. Spieler können sie in den Optionen ändern |
 
 Objekte haben `position()`, `set_position(p)`, `velocity()`, `set_velocity(v)`, `exists()` und `remove()`. Positionen sind `{ x = 1, y = 2, z = 3 }` oder `{ 1, 2, 3 }`.
@@ -233,7 +235,8 @@ Objekte haben `position()`, `set_position(p)`, `velocity()`, `set_velocity(v)`, 
 - **Ausrüstung und Geld:** `money()`, `set_money(n)`, `armor()`, `set_armor(n)`, `helmet()`, `set_helmet(b)`, `has_item(id)`, `give_item(id)`, `take_item(id)`, `set_shop(offen)`, `refill()` (Munition auffüllen), `reset_inventory()`
 - **Runden:** `set_frozen(b)`, `set_spawn_group(name)`, `relocate()` (neuer Startpunkt, Ausrüstung bleibt), `bench()` (setzt aus), `using()` (hält `E`)
 - **Bewegung:** `set_movement{ speed = 1.2, gravity = 0.5, jump = 1.5, air_jumps = 1 }`. Gilt bis zum nächsten Leben.
-- **Anzeigen:** `notice(text)`, `message(text)` (Zeile oben rechts), `hud(name, text)` (leerer Text löscht die Zeile), `menu(titel, { "A", "B" }, funktion(nummer))`, `sound(datei, lautstärke)`
+- **Verkleiden:** `disguise{ model = "assets/props/kiste.glb", size = { 0.9, 0.9, 0.9 } }`. Alle sehen das Modell statt der Figur, Treffer zählen nach der Größe, der Spieler selbst sieht sich von hinten. `disguise(nil)` beendet es, ein neuer Start auch. Der Ursprung des Modells liegt am Boden.
+- **Anzeigen:** `cover("#000000", sekunden)` (Bildschirm verdecken, 0 beendet es), `notice(text)`, `message(text)` (Zeile oben rechts), `hud(name, text)` (leerer Text löscht die Zeile), `menu(titel, { "A", "B" }, funktion(nummer))`, `sound(datei, lautstärke)`
 - `player.id` und `player.data`. In `data` kannst du eigene Werte ablegen, sie gelten bis der Spieler geht.
 
 Texte sind am besten Loca-Schlüssel, dann sieht jeder seine Sprache. Werte folgen nach einem senkrechten Strich: `player:notice("meine.nachricht|" .. player:name())` füllt `{0}` im Text.
@@ -258,9 +261,11 @@ Texte sind am besten Loca-Schlüssel, dann sieht jeder seine Sprache. Werte folg
 | `shop` | Spieler haben Geld und können kaufen, sobald das Skript den Laden öffnet |
 | `drops` | Waffen fallen zu Boden und lassen sich aufheben |
 | `startWeapons` | Waffen zu Beginn, wenn `freeWeapons` aus ist |
+| `bots` | `false`, wenn Bots den Modus nicht spielen können. Der Host kann dann keine hinzufügen |
+| `secret` | Niemand erfährt während des Matches, wer wen getroffen hat: keine Meldungen, keine Zahlen in der Spielerliste, und auch im Netzwerk wird nichts davon verschickt |
 | `settings` | Zahlen, die der Host ändern kann: `{ "id": "round_time", "nameKey": "…", "default": 105, "min": 15, "max": 3600 }`. Sie erscheinen von selbst im Menü „Regeln“ |
 
-Vorlage ist [`deathmatch.lua`](../mods/base/gamemodes/deathmatch.lua), ein Modus mit eigener Waffenreihenfolge ist [`gungame.lua`](../mods/base/gamemodes/gungame.lua), ein ausführliches Beispiel mit Runden und Geld ist [`tactical.lua`](../mods/base/gamemodes/tactical.lua), ein kleiner eigener Modus liegt in [`example_mode`](../mods/examples/example_mode/gamemodes/hot_crate.lua).
+Vorlage ist [`deathmatch.lua`](../mods/base/gamemodes/deathmatch.lua), ein Modus mit eigener Waffenreihenfolge ist [`gungame.lua`](../mods/base/gamemodes/gungame.lua), geheime Rollen, Leichen und Läden zeigt [`ttt.lua`](../mods/base/gamemodes/ttt.lua), Verkleidungen [`prop_hunt.lua`](../mods/base/gamemodes/prop_hunt.lua), ein ausführliches Beispiel mit Runden und Geld ist [`tactical.lua`](../mods/base/gamemodes/tactical.lua), ein kleiner eigener Modus liegt in [`example_mode`](../mods/examples/example_mode/gamemodes/hot_crate.lua).
 
 ### Bots
 
@@ -289,6 +294,10 @@ Fertige Regelsätze liegen in `presets/`:
 ```json
 { "id": "meine_mod:schnell", "nameKey": "preset.schnell", "mode": "base:tactical", "rules": { "win_rounds": 3 }, "bannedWeapons": [] }
 ```
+
+### Geheimnisse
+
+Was ein Mitspieler nicht wissen darf, sollte den Server nie verlassen. `notice`, `message`, `hud`, `menu` und `sound` gehen nur an den einen Spieler, `game.banner`, `game.spawn` und `game.sound` an alle. `player.data` bleibt auf dem Server.
 
 ### Grenzen
 

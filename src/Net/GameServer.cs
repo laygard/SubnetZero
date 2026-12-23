@@ -65,6 +65,7 @@ public sealed partial class GameServer : IDisposable
         m_HistoryTicks = (int)MathF.Ceiling(Settings.MaxRewindSeconds * Settings.TickRate) + 2;
         m_ScriptSettings = [];
         ApplyRules();
+        PrepareGrid();
         m_Scripts = new ScriptHost(this, [content.ReadModeScript(m_Mode), .. content.Scripts]);
     }
 
@@ -126,8 +127,12 @@ public sealed partial class GameServer : IDisposable
         }
     }
 
+    /// <summary>Whether nobody may learn right now who has killed whom.</summary>
+    private bool KillsAreSecret => m_Mode.Secret && m_Phase == MatchPhase.Running;
+
     public IReadOnlyList<RosterEntry> GetRoster() => m_Sessions.Values
-        .Select(session => new RosterEntry(session.PlayerId, session.Name, session.Team, session.Kills, session.Deaths, session.Ping, session.IsBot))
+        .Select(session => new RosterEntry(
+            session.PlayerId, session.Name, session.Team, KillsAreSecret ? (ushort)0 : session.Kills, KillsAreSecret ? (ushort)0 : session.Deaths, session.Ping, session.IsBot))
         .ToList();
 
     public void Dispose()
@@ -548,7 +553,7 @@ public sealed partial class GameServer : IDisposable
                 continue;
             }
 
-            var pose = new PlayerPose(session.PlayerId, session.State.Position, session.State.Crouching);
+            var pose = new PlayerPose(session.PlayerId, session.State.Position, session.State.Crouching, session.Costume?.Size ?? default);
             // Lives differ after a respawn. Never hit somebody at the place of an earlier life.
             if (source is not null && source.Poses.TryGetValue(session.PlayerId, out HistoryPose past) && past.Life == session.Life)
             {
@@ -575,7 +580,7 @@ public sealed partial class GameServer : IDisposable
             if (session.Alive)
             {
                 poses[session.PlayerId] = new HistoryPose(
-                    new PlayerPose(session.PlayerId, session.State.Position, session.State.Crouching), session.Life);
+                    new PlayerPose(session.PlayerId, session.State.Position, session.State.Crouching, session.Costume?.Size ?? default), session.Life);
             }
         }
 
@@ -593,6 +598,7 @@ public sealed partial class GameServer : IDisposable
         session.Deaths = Increment(session.Deaths);
         session.RespawnTick = Tick + (uint)(Settings.RespawnSeconds * Settings.TickRate);
         m_RosterChanged = true;
+        SetDisguise(session, null, default);
         bool enemy = killer is not null && killer != session && !(m_Mode.HasTeams && killer.Team == session.Team);
         if (enemy)
         {
@@ -664,6 +670,7 @@ public sealed partial class GameServer : IDisposable
         session.HasFired = false;
         session.SpawnTick = Tick;
         session.Life++;
+        SetDisguise(session, null, default);
     }
 
     /// <summary>Prefers free places far away from all enemies, with some chance so that it stays unpredictable.</summary>
@@ -699,6 +706,7 @@ public sealed partial class GameServer : IDisposable
         {
             int player = 0;
             int next = 0;
+            IReadOnlyList<GameEvent> events = EventsFor(session);
             // Usually one packet. Each packet can be used on its own, so losing one of several does little harm.
             do
             {
@@ -726,9 +734,9 @@ public sealed partial class GameServer : IDisposable
 
                 m_Writer.PatchByte(countPosition, count);
                 count = 0;
-                while (player == players.Count && next < m_Events.Count && count < byte.MaxValue && Fits(MessageFormat.EventSize))
+                while (player == players.Count && next < events.Count && count < byte.MaxValue && Fits(MessageFormat.EventSize))
                 {
-                    MessageFormat.Write(m_Writer, m_Events[next].Event);
+                    MessageFormat.Write(m_Writer, events[next]);
                     count++;
                     next++;
                 }
@@ -736,7 +744,7 @@ public sealed partial class GameServer : IDisposable
                 m_Writer.PatchByte(countPosition + 1, count);
                 Send(m_Writer, session.EndPoint);
             }
-            while (player < players.Count || next < m_Events.Count);
+            while (player < players.Count || next < events.Count);
         }
 
         for (int i = 0; i < m_Events.Count; i++)
@@ -745,6 +753,24 @@ public sealed partial class GameServer : IDisposable
         }
 
         m_Events.RemoveAll(entry => entry.SendsLeft <= 0);
+    }
+
+    /// <summary>What one player may know. A secret that is sent and only not shown would be none.</summary>
+    private IReadOnlyList<GameEvent> EventsFor(Session session) => !KillsAreSecret
+        ? m_Events.ConvertAll(entry => entry.Event)
+        : m_Events.Select(entry => entry.Event).Where(item => !item.IsHit || item.ShooterId == session.PlayerId || item.VictimId == session.PlayerId)
+            .Select(item => item.IsHit && item.ShooterId != session.PlayerId ? item with { ShooterId = 0, Shot = new Shot { Weapon = byte.MaxValue } } : item).ToList();
+
+    private void SetDisguise(Session session, string? model, System.Numerics.Vector3 size)
+    {
+        if (model is null && session.Costume is null)
+        {
+            return;
+        }
+
+        var message = new DisguiseMessage(session.PlayerId, model ?? "", size);
+        session.Costume = model is null ? null : message;
+        SendToAll(message);
     }
 
     private void SendRoster()
@@ -889,6 +915,7 @@ public sealed partial class GameServer : IDisposable
         public byte WantedTeam;
         public ushort HeldActions;
         public Cosmetics Cosmetics = Cosmetics.Default;
+        public DisguiseMessage? Costume;
         public BotBrain? Brain;
         public int BotNumber;
         public uint ThinkingLife;
@@ -1074,6 +1101,16 @@ public sealed partial class GameServer : IDisposable
             Alive = false;
             Health = 0;
         }
+
+        public void Disguise(string? model, System.Numerics.Vector3 size)
+        {
+            if (Alive || model is null)
+            {
+                server.SetDisguise(this, model, size);
+            }
+        }
+
+        public void CoverScreen(string color, double seconds) => server.SendTo(this, new CoverMessage(TextRules.Clean(color, 9), (float)seconds));
 
         public void Message(string text) => server.SendTo(this, new ChatMessage(text));
 

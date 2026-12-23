@@ -14,7 +14,8 @@ public enum HitZone : byte
 }
 
 /// <summary>Where a player stood at a certain moment.</summary>
-public readonly record struct PlayerPose(ushort PlayerId, Vector3 Position, bool Crouching);
+/// <param name="Size">Size of a disguise that replaces the body, or zero.</param>
+public readonly record struct PlayerPose(ushort PlayerId, Vector3 Position, bool Crouching, Vector3 Size = default);
 
 /// <param name="Damage">Damage before any protection, 0 if nobody was hit.</param>
 public readonly record struct TraceResult(Vector3 End, ushort PlayerId, HitZone Zone, float Damage);
@@ -97,6 +98,13 @@ public static class HitTest
         (PlayerPose, HitZone, float)? result = null;
         foreach (PlayerPose target in targets)
         {
+            if (target.Size != Vector3.Zero)
+            {
+                // An object has no head. It may be turned, so its longer side counts for both directions.
+                Test(HitZone.Chest, MathF.Max(target.Size.X, target.Size.Z) / 2, 0, target.Size.Y);
+                continue;
+            }
+
             float height = target.Crouching ? PlayerState.CrouchingHeight : PlayerState.StandingHeight;
             float neck = height - HeadHeight;
             // The head comes first, so it wins if a bullet enters two zones at the same distance.

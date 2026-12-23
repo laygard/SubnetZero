@@ -39,6 +39,11 @@ public sealed record EntityRemovedMessage(ushort Id) : ServerMessage;
 
 public sealed record CosmeticsMessage(ushort PlayerId, Cosmetics Cosmetics) : ServerMessage;
 
+/// <summary>A player looks like an object. An empty model ends it.</summary>
+public sealed record DisguiseMessage(ushort PlayerId, string Model, Vector3 Size) : ServerMessage;
+
+public sealed record CoverMessage(string Color, float Seconds) : ServerMessage;
+
 public sealed record ChatMessage(string Text) : ServerMessage;
 
 /// <param name="Banned">Numbers of weapons that nobody can get.</param>
@@ -139,6 +144,12 @@ internal static class ModMessageFormat
                 MessageFormat.Write(writer.Byte(18).Text(rules.MapId).Int(rules.MaxHealth), rules.Movement);
                 writer.Byte((byte)rules.Banned.Count).Bytes(rules.Banned.ToArray());
                 break;
+            case DisguiseMessage disguise:
+                writer.Byte(19).UShort(disguise.PlayerId).Text(disguise.Model).Vector(disguise.Size);
+                break;
+            case CoverMessage cover:
+                writer.Byte(20).Text(cover.Color).Float(cover.Seconds);
+                break;
             case ChatMessage chat:
                 writer.Byte(17).Text(Short(chat.Text));
                 break;
@@ -221,6 +232,12 @@ internal static class ModMessageFormat
                 break;
             case 18:
                 message = new RulesMessage(reader.Text(), reader.Int(), MessageFormat.ReadMovement(ref reader), reader.Bytes(reader.Byte()));
+                break;
+            case 19:
+                message = new DisguiseMessage(reader.UShort(), reader.Text(), reader.Vector());
+                break;
+            case 20:
+                message = new CoverMessage(TextRules.Clean(reader.Text(), 9), reader.Float());
                 break;
         }
 

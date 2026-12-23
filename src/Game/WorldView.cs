@@ -310,7 +310,7 @@ public sealed partial class WorldView : Node3D
 
             bool friend = client.Session.HasTeams && player.Team == client.Team;
             string name = client.Roster.FirstOrDefault(entry => entry.PlayerId == player.PlayerId).Name ?? "";
-            figure.Show(player, client.Weapons, client.GetCosmetics(player.PlayerId), name, friend, delta);
+            figure.Show(player, client.Weapons, client.GetCosmetics(player.PlayerId), client.GetDisguise(player.PlayerId), name, friend, delta);
             figure.Visible &= player.PlayerId != hidden;
         }
 

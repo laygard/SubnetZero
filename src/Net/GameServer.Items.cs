@@ -177,6 +177,29 @@ public sealed partial class GameServer
         }
     }
 
+    public bool DropWeapon(string weaponId, Vector3 position)
+    {
+        byte number = m_Weapons.NumberOf(weaponId);
+        if (m_Banned.Contains(number))
+        {
+            return true;
+        }
+
+        Weapon weapon = m_Weapons[number];
+        var content = new WeaponSlot(number, (short)(weapon.IsGrenade ? 1 : weapon.Magazine), (short)weapon.Reserve);
+        Entity? entity = CreateEntity(new EntityDescription(
+            "box", weapon.Model, new Vector3(0.22f, 0.12f, 0.22f), "#3a3a3c", position + new Vector3(0, 0.3f, 0), Vector3.Zero, 1, 86400)
+        {
+            Rotation = new Vector3(0, m_Random.Next(360), weapon.IsGrenade ? 0 : 88),
+        });
+        if (entity is not null)
+        {
+            m_Drops.Add(new GroundWeapon(entity, content, null, Tick));
+        }
+
+        return entity is not null;
+    }
+
     private void DropOnDeath(Session session)
     {
         Drop(session, session.State.Primary.IsEmpty ? 2 : 1, thrown: false);
@@ -380,7 +403,7 @@ public sealed partial class GameServer
         }
     }
 
-    private sealed record GroundWeapon(Entity Entity, WeaponSlot Content, Session Owner, uint Tick);
+    private sealed record GroundWeapon(Entity Entity, WeaponSlot Content, Session? Owner, uint Tick);
 
     private sealed record Grenade(Entity Entity, Session Owner, byte Weapon, uint FuseTick);
 

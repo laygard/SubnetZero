@@ -14,6 +14,7 @@ public sealed partial class GameSession : Node3D
     private const float RadiansPerPixel = 0.0022f;
     private const int MaxTicksPerFrame = 8;
     private const float NormalFov = 62;
+    private const float ObjectCameraDistance = 2.6f;
     private const float SecondsBeforeSpectating = 2;
 
     private static readonly (Key Key, InputButtons Button)[] m_Keys =
@@ -34,6 +35,8 @@ public sealed partial class GameSession : Node3D
     private readonly UserSettings m_Settings;
     private readonly WorldView m_World = new();
     private readonly Hud m_Hud = new();
+    private DisguiseMessage? m_Disguise;
+    private Node3D? m_OwnObject;
     private readonly Camera3D m_Camera = new() { Fov = NormalFov, Near = 0.03f };
     private readonly Node3D m_ViewModel = new();
     private readonly AudioStreamPlayer m_OwnShot = new() { MaxPolyphony = 6, VolumeDb = -6 };
@@ -237,6 +240,9 @@ public sealed partial class GameSession : Node3D
                     break;
                 case FlashMessage flash:
                     m_Hud.ShowFlash(flash.Seconds);
+                    break;
+                case CoverMessage cover:
+                    m_Hud.ShowCover(Color.FromString(cover.Color, Colors.Black), cover.Seconds);
                     break;
                 case SmokeMessage smoke:
                     m_World.ShowSmoke(WorldView.ToGodot(smoke.Position), smoke.Radius, smoke.Seconds);
@@ -503,6 +509,40 @@ public sealed partial class GameSession : Node3D
         m_Camera.Position = WorldView.ToGodot(m_Client.GetRenderPosition(alpha)) + new Vector3(0, m_EyeHeight + m_StepOffset, 0);
         m_Camera.Rotation = new Vector3(Mathf.Clamp(m_Pitch + m_ShownRecoil.Y, -1.56f, 1.56f), m_Yaw + m_ShownRecoil.X, 0);
         m_Camera.Fov = Mathf.Lerp(m_Camera.Fov, state.Zoomed ? weapon.ZoomFov : NormalFov, Approach(25, delta));
+        ShowOwnDisguise(WorldView.ToGodot(m_Client.GetRenderPosition(alpha)));
+    }
+
+    /// <summary>Whoever looks like an object sees it from behind instead of the own hands.</summary>
+    private void ShowOwnDisguise(Vector3 feet)
+    {
+        DisguiseMessage? disguise = m_Client.Alive ? m_Client.GetDisguise(m_Client.Session.PlayerId) : null;
+        if (disguise != m_Disguise)
+        {
+            m_Disguise = disguise;
+            m_OwnObject?.QueueFree();
+            m_OwnObject = disguise is null ? null : m_Assets!.CreateModel(disguise.Model);
+            if (m_OwnObject is not null)
+            {
+                AddChild(m_OwnObject);
+            }
+        }
+
+        if (disguise is null)
+        {
+            return;
+        }
+
+        if (m_OwnObject is not null)
+        {
+            m_OwnObject.Position = feet;
+            m_OwnObject.Rotation = new Vector3(0, m_Yaw, 0);
+        }
+
+        Vector3 middle = feet + new Vector3(0, disguise.Size.Y + 0.35f, 0);
+        Vector3 back = m_Camera.Basis.Z;
+        float room = m_Client.Map.FirstHit(
+            new System.Numerics.Vector3(middle.X, middle.Y, middle.Z), new System.Numerics.Vector3(back.X, back.Y, back.Z), ObjectCameraDistance + 0.2f)?.Distance ?? ObjectCameraDistance + 0.2f;
+        m_Camera.Position = middle + (back * Mathf.Max(0.1f, room - 0.2f));
     }
 
     private void UpdateViewModel(float delta)
@@ -532,7 +572,7 @@ public sealed partial class GameSession : Node3D
 
         m_Kick = Mathf.Lerp(m_Kick, 0, Approach(16, delta));
         m_ReloadPose = Mathf.Lerp(m_ReloadPose, reloading ? 0.7f : 0, Approach(10, delta));
-        m_ViewModel.Visible = m_Client.Alive && !state.Zoomed;
+        m_ViewModel.Visible = m_Client.Alive && !state.Zoomed && m_Disguise is null;
         m_ViewModel.Position = new Vector3(0.17f, -0.2f - (m_ReloadPose * 0.16f), -0.5f + (m_Kick * 0.07f));
         m_ViewModel.Rotation = new Vector3((m_Kick * 0.07f) - (m_ReloadPose * 0.7f), 0.03f, 0);
     }

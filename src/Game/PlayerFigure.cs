@@ -33,6 +33,8 @@ public sealed partial class PlayerFigure : Node3D
     private readonly Node3D m_Hand = new();
     private Node3D? m_Model;
     private Node3D? m_Placeholder;
+    private Node3D? m_Object;
+    private DisguiseMessage? m_Disguise;
     private AnimationPlayer? m_Legs;
     private AnimationPlayer? m_Upper;
     private AimModifier? m_Aim;
@@ -56,7 +58,7 @@ public sealed partial class PlayerFigure : Node3D
 
     public Vector3 NextMuzzle() => HeldWeapon is { } weapon && weapon.IsInsideTree() ? weapon.ToGlobal(weapon.NextMuzzle()) : GlobalPosition + new Vector3(0, 1.4f, 0);
 
-    public void Show(in PlayerSnapshot player, WeaponCatalog weapons, Cosmetics cosmetics, string name, bool friend, float delta)
+    public void Show(in PlayerSnapshot player, WeaponCatalog weapons, Cosmetics cosmetics, DisguiseMessage? disguise, string name, bool friend, float delta)
     {
         if (m_Cosmetics != cosmetics)
         {
@@ -65,6 +67,7 @@ public sealed partial class PlayerFigure : Node3D
             BuildModel(cosmetics);
         }
 
+        ShowDisguise(disguise);
         m_DeadFor = player.Alive ? 0 : m_DeadFor + delta;
         Visible = m_DeadFor < DeadSeconds;
         Vector3 position = WorldView.ToGodot(player.Position);
@@ -98,11 +101,44 @@ public sealed partial class PlayerFigure : Node3D
             material.AlbedoColor = player.Protected ? color.Lerp(Colors.White, 0.6f) : color;
         }
 
-        float height = player.Crouching ? PlayerState.CrouchingHeight : PlayerState.StandingHeight;
+        float height = disguise?.Size.Y ?? (player.Crouching ? PlayerState.CrouchingHeight : PlayerState.StandingHeight);
         m_Name.Position = new Vector3(0, height + 0.25f, 0);
         m_Name.Text = name;
         // Enemy names would give away hiding places.
         m_Name.Visible = friend && player.Alive;
+    }
+
+    /// <summary>An object takes the place of the body and turns with the player.</summary>
+    private void ShowDisguise(DisguiseMessage? disguise)
+    {
+        if (disguise != m_Disguise)
+        {
+            m_Disguise = disguise;
+            m_Object?.QueueFree();
+            m_Object = null;
+            if (disguise is not null)
+            {
+                m_Object = m_Assets.CreateModel(disguise.Model) ?? new MeshInstance3D
+                {
+                    Mesh = new BoxMesh { Size = WorldView.ToGodot(disguise.Size) },
+                    Position = new Vector3(0, disguise.Size.Y / 2, 0),
+                };
+                AddChild(m_Object);
+            }
+        }
+
+        bool person = m_Object is null;
+        if (m_Model is not null)
+        {
+            m_Model.Visible = person;
+        }
+
+        if (m_Placeholder is not null && !person)
+        {
+            m_Placeholder.Visible = false;
+        }
+
+        m_Hand.Visible = person;
     }
 
     /// <summary>The skin a player has chosen for a weapon or character.</summary>
@@ -200,7 +236,7 @@ public sealed partial class PlayerFigure : Node3D
         {
             float height = player.Crouching ? PlayerState.CrouchingHeight : PlayerState.StandingHeight;
             m_Placeholder.Scale = new Vector3(1, height / PlayerState.StandingHeight, 1);
-            m_Placeholder.Visible = player.Alive;
+            m_Placeholder.Visible = player.Alive && m_Object is null;
             return;
         }
 

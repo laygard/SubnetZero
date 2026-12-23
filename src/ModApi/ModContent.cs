@@ -75,6 +75,12 @@ public sealed record GameModeInfo
     /// <summary>Whether weapons fall to the ground and can be picked up.</summary>
     public bool Drops { get; init; }
 
+    /// <summary>False if bots cannot play this mode. The host cannot add any then.</summary>
+    public bool Bots { get; init; } = true;
+
+    /// <summary>Whether kills stay a secret while the match runs: no messages, no numbers in the list of players.</summary>
+    public bool Secret { get; init; }
+
     /// <summary>Weapons everybody starts with, if they are not chosen freely.</summary>
     public IReadOnlyList<string> StartWeapons { get; init; } = [];
 
