@@ -206,8 +206,13 @@ def hand(k, side, tail, bare):
     def at(a, b, c):
         return mirrored(WRIST, side) + y_axis * a + palm * b + thumb * c
 
-    k.tube("glove", [bone, "lower_arm" + tail], [at(-0.055, 0, 0), at(-0.03, 0, 0), at(0.0, 0, 0), at(0.03, 0, 0), at(0.062, 0.002, 0), at(0.084, 0.006, 0), at(0.094, 0.012, 0)],
+    glove = k.tube("glove", [bone, "lower_arm" + tail], [at(-0.055, 0, 0), at(-0.03, 0, 0), at(0.0, 0, 0), at(0.03, 0, 0), at(0.062, 0.002, 0), at(0.084, 0.006, 0), at(0.094, 0.012, 0)],
            [(0.0375, 0.0355), (0.036, 0.033), (0.034, 0.027), (0.039, 0.0225), (0.0435, 0.0195), (0.041, 0.0165), (0.034, 0.009)], up=(0, 1, 0), power=2.6, rings=13, sides=18, folds=0.0012, seam=0, crease=[0.4, 0.8, 0.9, 0.4, 0.2, 0.3, 0.1])
+    # The cuff stays on the forearm and only the wrist bends, otherwise the skin below it would come through.
+    for vertex in glove.data.vertices:
+        share = ramp((vertex.co - mirrored(WRIST, side)).dot(y_axis), -0.028, 0.02)
+        glove.vertex_groups[bone].add([vertex.index], share, "REPLACE")
+        glove.vertex_groups["lower_arm" + tail].add([vertex.index], 1 - share, "REPLACE")
     k.pad("gear", bone, at(0.024, -0.0225, 0), (0.005, 0.046, 0.02), turn=(0, -45 * side, 0), bevel=0.002, segments=1)
 
     def finger(points, radius, ends):
@@ -298,7 +303,7 @@ def raider(k):
                                [(0.062, 0.05), (0.07, 0.058), (0.0725, 0.063), (0.071, 0.064), (0.067, 0.062), (0.063, 0.06), (0.061, 0.059), (0.061, 0.058), (0.058, 0.055), (0.053, 0.05), (0.044 if side > 0 else 0.041, 0.042 if side > 0 else 0.039)],
                                rings=30, sides=20, folds=0.0085, crease=[0.2, 0.2, 0.35, 0.4, 0.45, 0.75, 1.0, 1.0, 0.8, 0.9, 0.7], hem=(False, True), seam=180, seed=side * 4.1)
         on = tree_of(sleeves[side])
-        k.tube("skin", "lower_arm" + tail, [arm_point(t, side) for t in (0.42, 0.47, 0.505)], [(0.036, 0.034), (0.032, 0.03), (0.029, 0.027)], rings=5, sides=14)
+        k.tube("skin", "lower_arm" + tail, [arm_point(t, side) for t in (0.42, 0.465, 0.498)], [(0.036, 0.034), (0.033, 0.031), (0.029, 0.027)], rings=5, sides=14)
         k.band("jacket", "lower_arm" + tail, arm_point(end - 0.012, side), DOWN_ARM * Vector((side, 1, 1)), 0.032, on, count=20, thickness=0.003)
         hand(k, side, tail, bare=True)
         # Leather patch on the elbow
@@ -347,7 +352,10 @@ def raider(k):
     back = tree_of(jacket, k.parts[-1], *[part for part in k.parts if part.name.startswith("hood")])
     for side in (-1, 1):
         k.strap("vest", ["chest", "spine"], [(side * 0.105, 0.2, 1.2), (side * 0.108, 0.2, 1.3), (side * 0.112, 0.12, 1.43), (side * 0.113, 0.0, 1.56), (side * 0.1, -0.13, 1.42), (side * 0.03, -0.2, 1.3), (-side * 0.06, -0.2, 1.18)], 0.034, back, count=26, thickness=0.0055)
-        k.pad("gear", "chest", (side * 0.107, 0.134, 1.327 + side * 0.012), (0.044, 0.007, 0.018), turn=(8, 0, side * -5), bevel=0.002, segments=1)
+        place, away, _, _ = tree_of(k.parts[-1]).find_nearest(Vector((side * 0.105, 0.3, 1.32 + side * 0.012)))
+        if away.y < 0:
+            away = -away
+        k.pad("gear", "chest", place - away * 0.001, (0.042, 0.007, 0.018), turn=(math.degrees(math.asin(away.z)), 0, -math.degrees(math.atan2(away.x, away.y))), bevel=0.002, segments=1)
     for i, (x, tilt) in enumerate(((-0.088, 9), (-0.012, 1), (0.064, -6))):
         k.pouch("vest", ["spine", "chest"], (x, 0.153 - abs(x) * 0.13, 1.155 + (0.006 if i == 1 else 0)), (0.07, 0.036, 0.15), turn=(2, (2, -1.5, 1)[i], tilt), flap=0.34 if i < 2 else 0)
     # The third pouch is open, the magazine can be seen.
