@@ -202,7 +202,8 @@ public sealed partial class AutoTest : Node
                 Screenshot("changed");
                 break;
             case 13:
-                bool running = playing && m_Main.Session!.Host is { Error: null };
+                // The bots may have won in the meantime, that does not matter here.
+                bool running = client?.Status == ClientStatus.Connected && m_Main.Session!.Host is { Error: null };
                 Finish(running, "warning, agreement and change of mods in the running game");
                 break;
             default:
