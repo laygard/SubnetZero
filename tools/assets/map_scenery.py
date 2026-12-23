@@ -287,8 +287,14 @@ def gabled(x0, z0, x1, z1, y, eaves, ridge, wall, tint, roof=ROOF, roof_tint=(25
         points = np.array(points, dtype=float)
         normal = unit(np.cross(points[1] - points[0], points[3] - points[0]))
         normal = normal if normal[1] > 0 else -normal
-        for lift, tone in ((0.0, 0.7), (0.12, 1.0)):
-            mesh.add(roof, points + (0, lift, 0), [normal] * 4, [[0, 1, 2], [0, 2, 3]], kit.shade(roof_tint, tone))
+        # Tiles above, boards below, and a rim all around
+        mesh.add(roof, points + (0, 0.12, 0), [normal] * 4, [[0, 1, 2], [0, 2, 3]], roof_tint)
+        mesh.add(kit.WOOD, points, [-normal] * 4, [[0, 1, 2], [0, 2, 3]], (196, 164, 132))
+        for i in range(4):
+            p, q = points[i], points[(i + 1) % 4]
+            out = unit(np.cross(q - p, normal))
+            out = out if out @ ((p + q) / 2 - points.mean(0)) > 0 else -out
+            mesh.add(roof, [p, q, q + (0, 0.12, 0), p + (0, 0.12, 0)], [out] * 4, [[0, 1, 2], [0, 2, 3]], kit.shade(roof_tint, 0.7))
     if windows:
         for face in kit.around(np.array((x0, y, z0)), np.array((x1, eaves, z1))):
             count = max(1, round((face.end - face.start) / 3))

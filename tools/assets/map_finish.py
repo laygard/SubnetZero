@@ -61,10 +61,9 @@ def cull(boxes, groups=("map",)):
     """Takes away what lies inside of walls and below houses. Nobody will ever see it."""
     solid = [b for b in boxes if b[2] not in ("border", "canopy", "bench", "round")]
     lows, highs = np.array([b[0] for b in solid]), np.array([b[1] for b in solid])
-    # Bodies may lie back a little behind their box, and one can look under decks and between boards. So only what is
-    # well inside counts. Downwards the box reaches further, for the ground below it.
-    margin = np.minimum(0.03, (highs - lows) * 0.25)
-    lows, highs = lows + margin * (1, 0, 1) - (0, 0.1, 0), highs - margin
+    # Two bodies that touch hide each other's sides, and nobody sees what is deep inside. In between lie parts that stand back a
+    # little behind their box, such as boards of a fence, and those can be seen.
+    least = np.minimum(0.03, (highs - lows).min(1) * 0.25)
     before = mesh.triangle_count()
     for piece in mesh.pieces:
         # The uneven surface of hedges lies partly behind their box.
@@ -82,7 +81,11 @@ def cull(boxes, groups=("map",)):
         for k in range(4):
             # The corners a little inside of the triangle, and its middle, seen from just in front of it
             point = (middle if k == 3 else corners[:, k] * 0.94 + middle * 0.06) + normal * 0.035
-            inside = ((lows[near][None] < point[:, None]) & (highs[near][None] > point[:, None])).all(2).any(1)
+            above, below = point[:, None] - lows[near][None], highs[near][None] - point[:, None]
+            # What faces up may lie right at the lower side of a box: the ground under a wall.
+            above[..., 1] = np.where((normal[:, 1:2] > 0.5) & (above[..., 1] > -0.1), 9, above[..., 1])
+            depth = np.minimum(above, below).min(2)
+            inside = (((depth > least[near]) & (depth < 0.05)) | (depth > 0.16)).any(1)
             hidden &= inside
         if hidden.any():
             keep = faces[~hidden]

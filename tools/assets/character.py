@@ -417,7 +417,7 @@ def bake_figure(body, fine, name, size):
 
 def show_pictures(body, pictures):
     """Plain materials with the baked pictures. "jacket" and "jacket_cut" become one."""
-    names = [slot.material.name.split(".")[0].replace("_cut", "") for slot in body.material_slots]
+    names = [slot.material.name.split(".")[0].split("_")[0] for slot in body.material_slots]
     index = np.empty(len(body.data.polygons), np.int32)
     body.data.polygons.foreach_get("material_index", index)
     kept = sorted({names[i] for i in np.unique(index)}, key=names.index)
@@ -599,6 +599,24 @@ def lower_arms_of(body):
     return copy
 
 
+def tidy(item):
+    """One material for each name, skins find them by it."""
+    names = [slot.material.name.split(".")[0].split("_")[0] for slot in item.material_slots]
+    index = np.empty(len(item.data.polygons), np.int32)
+    item.data.polygons.foreach_get("material_index", index)
+    first = {name: names.index(name) for name in names}
+    kept = [slot.material for i, slot in enumerate(item.material_slots) if first[names[i]] == i]
+    spare = [slot.material for slot in item.material_slots if slot.material not in kept]
+    places = {name: i for i, name in enumerate(first)}
+    item.data.materials.clear()
+    for material in kept:
+        item.data.materials.append(material)
+    item.data.polygons.foreach_set("material_index", np.array([places[names[i]] for i in index], np.int32))
+    # Otherwise they would keep the name.
+    for material in spare:
+        bpy.data.materials.remove(material)
+
+
 def rename(item, ending):
     for slot in item.material_slots:
         slot.material.name = slot.material.name.split(".")[0].split("_")[0] + ending
@@ -616,6 +634,8 @@ def main():
             bpy.ops.wm.save_as_mainfile(filepath=kept)
     arms, item = bpy.data.objects["arms"], bpy.data.objects["body"]
     arms.hide_render = True
+    tidy(arms)
+    tidy(item)
     body = motion.Body(RobotBones if figure == "robot" else Human())
     rig = create_skeleton(body.bones)
     recorded = {name: record(rig, body, name) for name in motion.CLIPS}
