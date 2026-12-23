@@ -1,0 +1,138 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using SubnetZero.Core;
+using SubnetZero.ModApi;
+using SubnetZero.Net;
+
+namespace SubnetZero.DedicatedServer;
+
+/// <summary>Writes a file with all settings, their explanation, standard and limits. Values come from the code, so they always fit.</summary>
+internal static class ExampleConfig
+{
+    private static readonly (string Title, (string Name, string Comment)[] Settings)[] m_Sections =
+    [
+        ("Server",
+        [
+            (nameof(GameSettings.ServerName), "Shown in the list of servers."),
+            (nameof(GameSettings.Password), "Empty for none. Everybody who can read this file can read it."),
+            (nameof(ServerConfig.Port), $"UDP for the game and TCP for mods. The search always uses UDP {Protocol.DiscoveryPort}."),
+            (nameof(GameSettings.MaxPlayers), "Players including bots."),
+            (nameof(ServerConfig.LogFile), "For example \"server.log\". Empty for none."),
+            (nameof(ServerConfig.LogMegabytes), "The log file starts again when it is larger."),
+            (nameof(ServerConfig.LogFiles), "So many log files are kept."),
+        ]),
+        ("Mode and maps",
+        [
+            (nameof(GameSettings.ModeId), ""),
+            (nameof(GameSettings.MapId), "The first map."),
+            (nameof(GameSettings.MapRotation), "Maps one after the other, for example [\"base:arena\", \"base:power_plant\"]. Empty for always the same."),
+            (nameof(GameSettings.RandomMapOrder), "Maps of the rotation in random order."),
+        ]),
+        ("Bots",
+        [
+            (nameof(GameSettings.Bots), "Not more than maxPlayers."),
+            (nameof(GameSettings.BotsFillUp), "true: \"bots\" counts players and bots together, a bot leaves for everybody who joins."),
+            (nameof(GameSettings.BotSkill), "0 easy, 1 medium, 2 hard, 3 mixed."),
+        ]),
+        ("Match",
+        [
+            (nameof(GameSettings.KillLimit), "The match ends with so many kills. 0 for no limit."),
+            (nameof(GameSettings.TimeLimitSeconds), "0 for no limit."),
+            (nameof(GameSettings.ResultSeconds), "How long the result is shown."),
+            (nameof(GameSettings.MaxHealth), ""),
+            (nameof(GameSettings.RespawnSeconds), ""),
+            (nameof(GameSettings.SpawnProtectionSeconds), ""),
+            (nameof(GameSettings.FriendlyFire), "Whether players can hurt their own team."),
+            (nameof(GameSettings.FallDamage), "Factor for long falls, 0 for none."),
+            (nameof(GameSettings.BannedWeapons), "For example [\"base:sniper_heavy\"]."),
+            (nameof(GameSettings.Rules), "Rules by name, also those of the mode. For example { \"speed\": 120, \"win_rounds\": 5 }."),
+        ]),
+        ("Mods",
+        [
+            (nameof(ServerConfig.Mods), "Ids of the active mods, for example [\"example_grapple\"]. Players get them automatically."),
+            (nameof(ServerConfig.ModsFolders), "Further folders with mods. In paths write / or \\\\, also on Windows."),
+            (nameof(ServerConfig.CsharpModsFolders), "Folders with C# mods. Empty for \"csharp_mods\" next to the folder \"mods\"."),
+            (nameof(ServerConfig.TrustedMods), "SHA-256 of C# libraries that may run. They have full access to this computer!"),
+            (nameof(GameSettings.ModMegabytesPerSecond), "Limit for sending mods to players. 0 for no limit."),
+            (nameof(GameSettings.ModWaitSeconds), "How long the next match waits for players who are still loading new mods."),
+        ]),
+        ("Technology, only for experiments",
+        [
+            (nameof(GameSettings.TickRate), "Steps of the simulation per second."),
+            (nameof(GameSettings.SnapshotEveryTicks), "Players get the positions of the others every so many ticks."),
+            (nameof(GameSettings.MaxRewindSeconds), "Balances the ping of whoever shoots, up to this limit."),
+            (nameof(GameSettings.Movement), "Usually the rules speed, gravity and jump are easier."),
+        ]),
+    ];
+
+    // Readable names in every language, not \u00FC.
+    private static readonly JsonSerializerOptions m_JsonOptions = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+
+    /// <param name="content">For the lists of what is available, or null if it could not be loaded.</param>
+    public static string Create(ModContent? content)
+    {
+        var config = new ServerConfig();
+        var text = new StringBuilder("""
+            // Settings of a SubnetZero server. Text after // is only an explanation.
+            // Everything that is missing here keeps its standard. All values below are the standard.
+            {
+
+            """.ReplaceLineEndings("\n"));
+        foreach ((string title, (string Name, string Comment)[] settings) in m_Sections)
+        {
+            text.Append($"{(title == m_Sections[0].Title ? "" : "\n")}  // ----- {title} -----\n");
+            foreach ((string name, string comment) in settings)
+            {
+                PropertyInfo? own = ConfigReader.ServerProperties.FirstOrDefault(property => property.Name == name);
+                PropertyInfo property = own ?? RuleBook.GameProperties.First(property => property.Name == name);
+                object value = property.GetValue(own is null ? config.Game : config)!;
+                string line = string.Join(' ', ((string[])[comment, own is null ? DescribeLimits(property) : "", Available(name, content)]).Where(part => part.Length > 0));
+                text.Append(line.Length > 0 ? $"  // {line}\n" : "").Append($"  \"{ConfigReader.NameOf(property)}\": {JsonSerializer.Serialize(value, m_JsonOptions)},\n");
+            }
+        }
+
+        text.Append("}\n");
+        if (content is not null)
+        {
+            text.Append("\n// Names for \"rules\" in every mode:\n").Append(DescribeRules(CommonRules.All));
+            foreach (GameModeInfo mode in content.Modes.Values.Where(mode => mode.Settings.Count > 0))
+            {
+                text.Append($"//\n// and in {mode.Id}:\n").Append(DescribeRules(mode.Settings));
+            }
+
+            text.Append($"//\n// Names for \"bannedWeapons\":\n");
+            foreach (string[] weapons in content.Weapons.All.Select(weapon => weapon.Id).Chunk(5))
+            {
+                text.Append($"//   {string.Join(", ", weapons)}\n");
+            }
+        }
+
+        return text.ToString();
+    }
+
+    private static string DescribeLimits(PropertyInfo property)
+    {
+        if (!RuleBook.IsNumber(property) || property.PropertyType == typeof(bool))
+        {
+            return "";
+        }
+
+        (double min, double max) = RuleBook.Limits(property, new GameSettings());
+        return property.Name == nameof(GameSettings.Bots) ? "" : $"{Texts.Number(min)} to {Texts.Number(max)}.";
+    }
+
+    private static string Available(string name, ModContent? content) => content is null ? "" : name switch
+    {
+        nameof(GameSettings.ModeId) => $"Available: {string.Join(", ", content.Modes.Keys)}",
+        nameof(GameSettings.MapId) => $"Available: {string.Join(", ", content.Maps.Keys)}",
+        _ => "",
+    };
+
+    private static string DescribeRules(IEnumerable<SettingInfo> rules) => string.Concat(rules.Select(rule =>
+        $"//   {rule.Id,-18} standard {Texts.Number(rule.Default)}, {Texts.Number(rule.Min)} to {Texts.Number(rule.Max)}\n"));
+}

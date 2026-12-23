@@ -5,3 +5,4 @@
 *.ogg binary
 *.wav binary
 *.ktx2 binary
+*.cmd text eol=crlf

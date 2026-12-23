@@ -9,20 +9,22 @@ using SubnetZero.Net;
 
 namespace SubnetZero.Tests;
 
-/// <summary>Real server thread plus many simulated clients on one computer.</summary>
+/// <summary>Real server thread plus many simulated clients on one computer. Or only the clients, for a dedicated server that is running already.</summary>
 internal static class LoadTest
 {
-    public static bool Run(int players, int seconds)
+    /// <param name="port">Port of a running dedicated server on this computer, or null to start one here.</param>
+    public static bool Run(int players, int seconds, int? port = null)
     {
-        using ServerHost host = ServerHost.Start(new GameSettings { MaxPlayers = players, KillLimit = 100, ResultSeconds = 5 }, TestMatch.BaseContent, 0);
+        using ServerHost? host = port is not null ? null : ServerHost.Start(new GameSettings { MaxPlayers = players, KillLimit = 100, ResultSeconds = 5 }, TestMatch.BaseContent, 0);
         var cache = new ModCache(System.IO.Path.GetTempPath(), TestMatch.BaseContent);
         List<TestPlayer> clients = Enumerable.Range(1, players)
-            .Select(i => new TestPlayer(new GameClient(new IPEndPoint(IPAddress.Loopback, host.Port), $"Bot {i}", "", cache))).ToList();
+            .Select(i => new TestPlayer(new GameClient(new IPEndPoint(IPAddress.Loopback, port ?? host!.Port), $"Bot {i}", "", cache))).ToList();
         var random = new Random(1);
         long started = Stopwatch.GetTimestamp();
         double worst = 0;
         double sum = 0;
         int samples = 0;
+        long lateAtStart = 0;
         long shots = 0;
         long kills = 0;
         double cpuBefore = Process.GetCurrentProcess().TotalProcessorTime.TotalSeconds;
@@ -45,11 +47,11 @@ internal static class LoadTest
                 client.Hits.Clear();
             }
 
-            if (tick % 64 == 0 && Stopwatch.GetElapsedTime(started).TotalSeconds > 3)
+            if (host is not null && tick % 64 == 0 && Stopwatch.GetElapsedTime(started).TotalSeconds > 3)
             {
                 worst = Math.Max(worst, host.Status.WorstTickMilliseconds);
                 sum += host.Status.AverageTickMilliseconds;
-                samples++;
+                lateAtStart = samples++ == 0 ? host.Status.LateTicks : lateAtStart;
             }
 
             while (Stopwatch.GetElapsedTime(started).TotalSeconds < tick / 64.0)
@@ -58,13 +60,18 @@ internal static class LoadTest
             }
         }
 
-        uint ticksDone = host.Ticks;
+        double elapsed = Stopwatch.GetElapsedTime(started).TotalSeconds;
         int connected = clients.Count(client => client.Client.Status == ClientStatus.Connected);
-        double average = sum / Math.Max(samples, 1);
-        Console.WriteLine($"{connected} of {players} clients still connected after {seconds} s, {shots / players} shots and {kills / players} kills, tick rate {ticksDone / Stopwatch.GetElapsedTime(started).TotalSeconds:F1}");
-        Console.WriteLine($"memory {GC.GetTotalMemory(true) / 1048576} MiB, processor {(Process.GetCurrentProcess().TotalProcessorTime.TotalSeconds - cpuBefore) / seconds * 100:F0} % of one core for server and all clients");
-        Console.WriteLine($"server tick {average:F2} ms average, {worst:F2} ms worst (budget {1000.0 / 64:F1} ms), {host.Status.BytesPerSecond / 1024} KiB/s, {host.Status.LateTicks} late ticks");
-        bool good = connected == players && host.Error is null && average < 1000.0 / 64 / 2 && samples > 0;
+        Console.WriteLine($"{connected} of {players} clients still connected after {seconds} s, {shots / players} shots and {kills / players} kills, {(host is null ? "clients" : "server and clients")} used {(Process.GetCurrentProcess().TotalProcessorTime.TotalSeconds - cpuBefore) / seconds * 100:F0} % of one core");
+        bool good = connected == players;
+        if (host is not null)
+        {
+            double average = sum / Math.Max(samples, 1);
+            Console.WriteLine($"tick rate {host.Ticks / elapsed:F1}, memory {GC.GetTotalMemory(true) / 1048576} MiB");
+            Console.WriteLine($"server tick {average:F2} ms average, {worst:F2} ms worst (budget {1000.0 / 64:F1} ms), {host.Status.BytesPerSecond / 1024} KiB/s, {host.Status.LateTicks} late ticks, {lateAtStart} of them while everybody joined");
+            good = good && host.Error is null && average < 1000.0 / 64 / 2 && samples > 0;
+        }
+
         foreach (TestPlayer client in clients)
         {
             client.Client.Dispose();

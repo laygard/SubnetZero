@@ -220,5 +220,6 @@
   "weapon.grenade_fire": "Brandgranate",
   "weapon.grenade_decoy": "Köder",
   "weapon.grenade_sticky": "Haftladung",
-  "setting.all_weapons": "Alle Waffen (0 nein, 1 ja)"
+  "setting.all_weapons": "Alle Waffen (0 nein, 1 ja)",
+  "server.say": "Server: {0}"
 }

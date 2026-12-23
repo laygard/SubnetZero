@@ -1,0 +1,42 @@
+# SubnetZero server as a service. How to install it is described in SERVER.md.
+[Unit]
+Description=SubnetZero server (LAN only)
+Wants=network-online.target
+After=network-online.target
+Requires=subnetzero-server.socket
+
+[Service]
+User=subnetzero
+Group=subnetzero
+WorkingDirectory=/var/lib/subnetzero
+StateDirectory=subnetzero
+ExecStart=/opt/subnetzero/subnetzero-server --config /etc/subnetzero/server.json
+# Reads the settings again.
+ExecReload=/bin/kill -HUP $MAINPID
+
+# Commands come from the pipe /run/subnetzero-server, answers go to the journal.
+StandardInput=socket
+StandardOutput=journal
+StandardError=journal
+
+Restart=on-failure
+RestartSec=5
+# Wrong settings do not get better by trying again.
+RestartPreventExitStatus=2
+TimeoutStopSec=15
+
+# The server only needs its own folder and the network.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_NETLINK AF_UNIX
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target
