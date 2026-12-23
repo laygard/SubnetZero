@@ -1,0 +1,279 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Net;
+using System.Numerics;
+using System.Threading;
+using SubnetZero.Core;
+using SubnetZero.Net;
+
+namespace SubnetZero.Tests;
+
+public static class NetTests
+{
+    private static LanGuard GuardFor(string address, int prefix) => new(() => [new LocalNetwork(IPAddress.Parse(address), prefix)]);
+
+    [Test]
+    public static void GuardAcceptsOnlyTheOwnSubnet()
+    {
+        LanGuard guard = GuardFor("192.168.178.20", 24);
+        Check.That(guard.IsAllowed(IPAddress.Loopback), "loopback");
+        Check.That(guard.IsAllowed(IPAddress.Parse("192.168.178.99")), "same subnet");
+        Check.That(guard.IsAllowed(IPAddress.Parse("::ffff:192.168.178.99")), "same subnet, mapped to IPv6");
+        foreach (string foreign in new[] { "192.168.179.1", "10.0.0.1", "8.8.8.8", "93.184.216.34", "2001:db8::1" })
+        {
+            Check.That(!guard.IsAllowed(IPAddress.Parse(foreign)), $"{foreign} must be rejected");
+        }
+
+        Check.That(!GuardFor("1.2.3.4", 0).IsAllowed(IPAddress.Parse("8.8.8.8")), "a zero prefix must not admit the internet");
+        Check.That(new LocalNetwork(IPAddress.Parse("172.16.5.4"), 20).Broadcast.Equals(IPAddress.Parse("172.16.15.255")), "broadcast address");
+    }
+
+    [Test]
+    public static void ServerIgnoresPacketsFromOutsideTheLan()
+    {
+        var socket = new FakeSocket();
+        using var server = new GameServer(new GameSettings(), socket, GuardFor("192.168.1.2", 24));
+        byte[] hello = new PacketWriter().Begin(PacketType.Hello).UShort(Protocol.Version).ULong(5).Data.ToArray();
+        socket.Incoming.Enqueue((hello, new IPEndPoint(IPAddress.Parse("8.8.8.8"), 1000)));
+        server.Step();
+        Check.That(socket.SentTo.Count == 0 && server.RejectedForeignPackets == 1, "foreign sender must get no answer");
+        socket.Incoming.Enqueue((hello, new IPEndPoint(IPAddress.Parse("192.168.1.50"), 1000)));
+        server.Step();
+        Check.That(socket.SentTo.Count == 1, "LAN sender must get an answer");
+    }
+
+    [Test]
+    public static void GarbageDoesNotCrashServerOrClient()
+    {
+        var random = new Random(42);
+        using var match = new TestMatch();
+        TestPlayer player = match.Join("A");
+        using var attacker = new UdpDatagramSocket(IPAddress.Loopback, 0);
+        var clientSocket = new FakeSocket();
+        using var client = new GameClient(match.EndPoint, "B", "", clientSocket);
+        match.Run(1, () =>
+        {
+            for (int i = 0; i < 100; i++)
+            {
+                byte[] junk = new byte[random.Next(1, Protocol.MaxPacketSize)];
+                random.NextBytes(junk);
+                if (junk.Length > 3 && i % 2 == 0)
+                {
+                    // Valid header, so the junk reaches the actual parsers.
+                    BitConverter.TryWriteBytes(junk, Protocol.Magic);
+                    junk[2] = (byte)random.Next(1, 25);
+                }
+
+                attacker.Send(junk, match.EndPoint);
+                clientSocket.Incoming.Enqueue((junk, match.EndPoint));
+            }
+
+            client.Poll();
+        });
+        Check.That(player.Client.Status == ClientStatus.Connected && match.Server.PlayerCount == 1, "real player must be unaffected");
+    }
+
+    [Test]
+    public static void JoinRulesAreEnforced()
+    {
+        using var match = new TestMatch(new GameSettings { Password = "geheim", MaxPlayers = 2 });
+        Check.That(match.Join("A", "falsch").Client.Reason == DisconnectReason.WrongPassword, "wrong password");
+        Check.That(match.Join("A").Client.Reason == DisconnectReason.WrongPassword, "missing password");
+        Check.That(match.Join("\n", "geheim").Client.Reason == DisconnectReason.InvalidName, "invalid name");
+        Check.That(match.Join("A", "geheim").Client.Status == ClientStatus.Connected, "first player");
+        TestPlayer second = match.Join("A", "geheim");
+        match.RunUntil(() => second.Client.Roster.Count == 2, 2, "roster");
+        Check.That(second.Client.Roster.Select(entry => entry.Name).Order().SequenceEqual(["A", "A (2)"]), "equal names must differ");
+        Check.That(match.Join("C", "geheim").Client.Reason == DisconnectReason.ServerFull, "server full");
+        second.Client.Dispose();
+        match.Players.Remove(second);
+        match.RunUntil(() => match.Server.PlayerCount == 1, 1, "leaving frees the slot");
+    }
+
+    [Test]
+    public static void OtherVersionsGetAReason()
+    {
+        using var match = new TestMatch();
+        using var socket = new UdpDatagramSocket(IPAddress.Loopback, 0);
+        socket.Send(new PacketWriter().Begin(PacketType.Hello).UShort(999).ULong(5).Data, match.EndPoint);
+        match.Run(0.1);
+        byte[] buffer = new byte[2048];
+        var reader = new PacketReader(buffer.AsSpan(0, socket.Receive(buffer, out _)));
+        Check.That(reader.TryReadHeader(out PacketType type) && type == PacketType.Rejected, "must be rejected");
+        Check.That(reader.ULong() == 5 && reader.Byte() == (byte)RejectReason.WrongVersion, "with the right reason");
+    }
+
+    [Test]
+    public static void PlayersSeeEachOtherMoveShootDieAndRespawn()
+    {
+        using var match = new TestMatch();
+        TestPlayer a = match.Join("A");
+        TestPlayer b = match.Join("B");
+        ushort idA = a.Client.Session.PlayerId;
+        ushort idB = b.Client.Session.PlayerId;
+
+        Vector3 start = b.Client.State.Position;
+        a.Yaw = a.Client.State.Yaw;
+        b.Yaw = b.Client.State.Yaw;
+        b.Buttons = InputButtons.Forward;
+        match.Run(0.5);
+        b.Buttons = InputButtons.None;
+        match.Run(0.3);
+        Vector3 seen = a.Client.GetRemotePlayers().Single(player => player.PlayerId == idB).Position;
+        Check.That(Vector3.Distance(start, seen) > 1.5f, "A must see B walking");
+        Check.That(Vector3.Distance(seen, b.Client.State.Position) < 0.01f, "both must agree on the position");
+
+        MoveToOpenArea(match, a, b);
+        match.RunUntil(() =>
+        {
+            a.Buttons = a.AimAt(idB, 1.0f) ? InputButtons.Fire : InputButtons.None;
+            return a.Shots.Any(shot => shot.Killed);
+        }, 5, "A kills B");
+        a.Buttons = InputButtons.None;
+        match.RunUntil(() => !b.Client.Alive, 1, "B notices");
+        Check.That(a.Shots.Count(shot => shot.VictimId == idB) == 3, "34 damage means three body hits");
+        Check.That(a.Shots.Select(shot => shot.EventId).Distinct().Count() == a.Shots.Count, "every shot is reported once");
+        match.RunUntil(() => b.Client.Alive && b.Client.Health == 100, 2, "B respawns");
+        match.RunUntil(() => a.Client.Roster.Any(entry => entry.PlayerId == idA && entry.Kills == 1)
+            && a.Client.Roster.Any(entry => entry.PlayerId == idB && entry.Deaths == 1), 2, "score");
+    }
+
+    [Test]
+    public static void LagCompensationHitsWhatTheShooterSees()
+    {
+        (int hits, int misses) = ShootAtRunner(new GameSettings { MaxHealth = 10000 });
+        Check.That(hits >= 10 && misses <= 1, $"with compensation: {hits} hits, {misses} misses");
+        // Cross-check: the same scene without compensation must miss, or this test would prove nothing.
+        (hits, misses) = ShootAtRunner(new GameSettings { MaxHealth = 10000, MaxRewindSeconds = 0 });
+        Check.That(misses > hits, $"without compensation: {hits} hits, {misses} misses");
+    }
+
+    private static (int Hits, int Misses) ShootAtRunner(GameSettings settings)
+    {
+        using var match = new TestMatch(settings);
+        TestPlayer shooter = match.Join("Shooter", delayMs: 40, jitterMs: 5);
+        TestPlayer runner = match.Join("Runner");
+        MoveToOpenArea(match, shooter, runner);
+        ushort target = runner.Client.Session.PlayerId;
+        Vector3 way = shooter.Client.State.Position - runner.Client.State.Position;
+        runner.Yaw = MathF.Atan2(-way.X, -way.Z);
+        int ticks = 0;
+        match.Run(3, () =>
+        {
+            // The runner strafes across the view of the shooter, who aims at what is on the screen.
+            runner.Buttons = ticks++ / 40 % 2 == 0 ? InputButtons.Left : InputButtons.Right;
+            shooter.Buttons = shooter.AimAt(target, 1.0f) ? InputButtons.Fire : InputButtons.None;
+        });
+        return (shooter.Shots.Count(shot => shot.VictimId == target), shooter.Shots.Count(shot => shot.VictimId != target));
+    }
+
+    [Test]
+    public static void PredictionStaysCloseOnABadNetwork()
+    {
+        using var match = new TestMatch();
+        TestPlayer player = match.Join("A", delayMs: 30, jitterMs: 20, loss: 0.1);
+        int tick = 0;
+        player.Yaw = player.Client.State.Yaw;
+        match.Run(5, () =>
+        {
+            tick++;
+            player.Yaw += 0.03f;
+            player.Buttons = InputButtons.Forward | (tick % 50 < 5 ? InputButtons.Jump : 0) | (tick % 90 < 30 ? InputButtons.Crouch : 0);
+        });
+        Check.That(player.Client.Status == ClientStatus.Connected, "must stay connected");
+        Check.That(player.Client.LargestCorrection < 0.25f, $"largest correction {player.Client.LargestCorrection} m");
+    }
+
+    [Test]
+    public static void ExtraInputsDoNotMakePlayersFaster()
+    {
+        using var match = new TestMatch();
+        TestPlayer cheater = match.Join("A");
+        cheater.Yaw = cheater.Client.State.Yaw;
+        match.Run(0.5);
+        Vector3 start = match.Join("Watcher").Client.GetRemotePlayers().Single().Position;
+        match.Run(1, () =>
+        {
+            for (int i = 0; i < 5; i++)
+            {
+                cheater.Client.Tick(InputButtons.Forward, cheater.Yaw, 0);
+            }
+        });
+        Vector3 end = match.Players[1].Client.GetRemotePlayers().Single().Position;
+        float limit = (match.Server.Settings.Movement.RunSpeed * 1.35f) + 0.5f;
+        Check.That(Vector3.Distance(start, end) < limit, $"moved {Vector3.Distance(start, end)} m in one second");
+    }
+
+    [Test]
+    public static void SearchFindsSeveralServersWithinTwoSeconds()
+    {
+        using var scanner = new LanDiscoveryScanner();
+        ServerHost first = ServerHost.Start(new GameSettings { ServerName = "Eins", MaxPlayers = 8 });
+        using ServerHost second = ServerHost.Start(new GameSettings { ServerName = "Zwei", Password = "x" });
+        Check.That(first.Port != second.Port, "each server needs its own port");
+        IReadOnlyList<FoundServer> found = [];
+        void Wait(Func<bool> condition, double seconds, string what)
+        {
+            long started = Stopwatch.GetTimestamp();
+            while (!condition())
+            {
+                Check.That(Stopwatch.GetElapsedTime(started).TotalSeconds < seconds, $"{what}; found: {string.Join(", ", found.Select(server => server.Info.Name))}");
+                scanner.Poll();
+                found = scanner.Servers;
+                Thread.Sleep(5);
+            }
+        }
+
+        Wait(() => found.Count == 2, 2, "both servers within two seconds");
+        Check.That(found[0].Info is { Name: "Eins", MaxPlayers: 8, HasPassword: false } && found[0].EndPoint.Port == first.Port, "details of the first");
+        Check.That(found[1].Info is { Name: "Zwei", HasPassword: true } && found[1].IsCompatible, "details of the second");
+        first.Dispose();
+        Wait(() => found.Count == 1, 6, "stopped server disappears");
+    }
+
+    [Test]
+    public static void ClientsNoticeWhenTheServerStops()
+    {
+        ServerHost host = ServerHost.Start(new GameSettings(), 0);
+        using var client = new GameClient(new IPEndPoint(IPAddress.Loopback, host.Port), "A", "");
+        long started = Stopwatch.GetTimestamp();
+        while (client.Status == ClientStatus.Connecting && Stopwatch.GetElapsedTime(started).TotalSeconds < 5)
+        {
+            client.Poll();
+            Thread.Sleep(5);
+        }
+
+        Check.That(client.Status == ClientStatus.Connected, "connected");
+        host.Dispose();
+        Thread.Sleep(50);
+        client.Poll();
+        Check.That(client.Reason == DisconnectReason.ServerClosed, $"reason {client.Reason}");
+    }
+
+    /// <summary>Puts both players on the free lane along x = +/-10 of the test hall, facing each other.</summary>
+    private static void MoveToOpenArea(TestMatch match, TestPlayer a, TestPlayer b)
+    {
+        Go(match, a, new Vector3(-10, 0, 0));
+        Go(match, b, new Vector3(-17, 0, 0));
+    }
+
+    private static void Go(TestMatch match, TestPlayer player, Vector3 target)
+    {
+        // First along the outer wall, then inwards: there is no cover on this way.
+        foreach (Vector3 point in new[] { new Vector3(-17.5f, 0, 0), target })
+        {
+            match.RunUntil(() =>
+            {
+                Vector3 way = point - player.Client.State.Position;
+                way.Y = 0;
+                player.Yaw = MathF.Atan2(-way.X, -way.Z);
+                player.Buttons = way.Length() > 0.3f ? InputButtons.Forward : InputButtons.None;
+                return way.Length() <= 0.3f;
+            }, 15, $"walk from {player.Client.State.Position} to {point}");
+        }
+
+        match.Run(0.3);
+    }
+}

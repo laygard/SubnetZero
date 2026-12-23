@@ -1,0 +1,140 @@
+using System;
+using System.Numerics;
+
+namespace SubnetZero.Core;
+
+/// <summary>
+/// Movement step. Server and client run exactly this code; tiny platform differences are corrected by the server,
+/// so client-side prediction works across operating systems.
+/// </summary>
+public static class PlayerMovement
+{
+    private const float Skin = 0.001f;
+
+    public static void Step(ref PlayerState state, in PlayerInput input, GameMap map, MovementSettings settings, float deltaSeconds)
+    {
+        state.Yaw = input.Yaw;
+        state.Pitch = input.Pitch;
+        if (state.FireCooldownTicks > 0)
+        {
+            state.FireCooldownTicks--;
+        }
+
+        UpdateCrouch(ref state, input, map);
+
+        Vector3 wish = WishDirection(input);
+        float speed = state.Crouching ? settings.CrouchSpeed
+            : input.Buttons.HasFlag(InputButtons.Walk) ? settings.WalkSpeed
+            : settings.RunSpeed;
+        float maxChange = (state.OnGround ? settings.GroundAcceleration : settings.AirAcceleration) * deltaSeconds;
+        var horizontal = new Vector3(state.Velocity.X, 0f, state.Velocity.Z);
+        // In the air, no input means keeping momentum instead of braking.
+        if (state.OnGround || wish != Vector3.Zero)
+        {
+            horizontal = MoveTowards(horizontal, wish * speed, maxChange);
+        }
+
+        float vertical = state.Velocity.Y;
+        if (state.OnGround && input.Buttons.HasFlag(InputButtons.Jump))
+        {
+            vertical = settings.JumpSpeed;
+        }
+
+        vertical = MathF.Max(vertical - settings.Gravity * deltaSeconds, -settings.MaxFallSpeed);
+        state.Velocity = new Vector3(horizontal.X, vertical, horizontal.Z);
+        state.OnGround = false;
+
+        MoveAxis(ref state, map, 0, state.Velocity.X * deltaSeconds);
+        MoveAxis(ref state, map, 2, state.Velocity.Z * deltaSeconds);
+        MoveAxis(ref state, map, 1, state.Velocity.Y * deltaSeconds);
+    }
+
+    private static void UpdateCrouch(ref PlayerState state, in PlayerInput input, GameMap map)
+    {
+        if (input.Buttons.HasFlag(InputButtons.Crouch))
+        {
+            state.Crouching = true;
+        }
+        else if (state.Crouching && map.IsFree(PlayerState.BoundsAt(state.Position, PlayerState.StandingHeight)))
+        {
+            state.Crouching = false;
+        }
+    }
+
+    private static Vector3 WishDirection(in PlayerInput input)
+    {
+        float forward = Axis(input.Buttons, InputButtons.Forward, InputButtons.Back);
+        float right = Axis(input.Buttons, InputButtons.Right, InputButtons.Left);
+        if (forward == 0f && right == 0f)
+        {
+            return Vector3.Zero;
+        }
+
+        float sin = MathF.Sin(input.Yaw);
+        float cos = MathF.Cos(input.Yaw);
+        var direction = new Vector3((-sin * forward) + (cos * right), 0f, (-cos * forward) - (sin * right));
+        return Vector3.Normalize(direction);
+    }
+
+    private static float Axis(InputButtons buttons, InputButtons positive, InputButtons negative) =>
+        (buttons.HasFlag(positive) ? 1f : 0f) - (buttons.HasFlag(negative) ? 1f : 0f);
+
+    private static Vector3 MoveTowards(Vector3 current, Vector3 target, float maxChange)
+    {
+        Vector3 difference = target - current;
+        float length = difference.Length();
+        return length <= maxChange || length < 1e-6f ? target : current + (difference / length * maxChange);
+    }
+
+    /// <summary>Moves along one axis and stops at the first box. Swept, so high speeds cannot tunnel through walls.</summary>
+    private static void MoveAxis(ref PlayerState state, GameMap map, int axis, float distance)
+    {
+        if (distance == 0f)
+        {
+            return;
+        }
+
+        Aabb bounds = state.Bounds;
+        Vector3 min = bounds.Min;
+        Vector3 max = bounds.Max;
+        if (distance > 0f)
+        {
+            max[axis] += distance;
+        }
+        else
+        {
+            min[axis] += distance;
+        }
+
+        var swept = new Aabb(min, max);
+        float allowed = distance;
+        bool blocked = false;
+        foreach (MapBox box in map.Boxes)
+        {
+            if (!box.Bounds.Overlaps(swept))
+            {
+                continue;
+            }
+
+            float room = distance > 0f
+                ? MathF.Max(0f, box.Bounds.Min[axis] - bounds.Max[axis] - Skin)
+                : MathF.Min(0f, box.Bounds.Max[axis] - bounds.Min[axis] + Skin);
+            if (MathF.Abs(room) < MathF.Abs(allowed))
+            {
+                allowed = room;
+            }
+
+            blocked = true;
+        }
+
+        state.Position[axis] += allowed;
+        if (blocked)
+        {
+            state.Velocity[axis] = 0f;
+            if (axis == 1 && distance < 0f)
+            {
+                state.OnGround = true;
+            }
+        }
+    }
+}

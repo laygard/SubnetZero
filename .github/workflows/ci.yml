@@ -1,0 +1,171 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: "4.8"
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+
+jobs:
+  tests:
+    name: Tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build tests/SubnetZero.Tests -c Release
+      - run: dotnet run --no-build -c Release --project tests/SubnetZero.Tests
+      - name: Load test with 32 simulated clients
+        if: runner.os == 'Linux'
+        run: dotnet run --no-build -c Release --project tests/SubnetZero.Tests -- --load 32 30
+
+  game:
+    name: Build game
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Cache Godot
+        id: godot
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-stable-mono
+      - name: Download Godot
+        if: steps.godot.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          editor="Godot_v${GODOT_VERSION}-stable_mono_linux_x86_64.zip"
+          templates="Godot_v${GODOT_VERSION}-stable_mono_export_templates.tpz"
+          cd "$RUNNER_TEMP"
+          curl -fsSLO "$base/SHA512-SUMS.txt"
+          curl -fsSLO "$base/$editor"
+          curl -fsSLO "$base/$templates"
+          grep -E " ($editor|$templates)\$" SHA512-SUMS.txt | tee /dev/stderr | sha512sum --check --strict
+          mkdir -p ~/godot ~/.local/share/godot/export_templates
+          unzip -q "$editor" -d ~/godot
+          unzip -q "$templates" -d templates
+          mv templates/templates ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable.mono
+      - name: Prepare Godot
+        run: |
+          set -euo pipefail
+          binary=$(find ~/godot -type f -name 'Godot_v*_mono_linux*x86_64' | head -1)
+          mkdir -p ~/bin && printf '#!/bin/sh\nexec "%s" "$@"\n' "$binary" > ~/bin/godot && chmod +x ~/bin/godot
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+          "$binary" --version
+      - name: Import and build
+        run: |
+          dotnet build src/Game/SubnetZero.csproj
+          godot --headless --path src/Game --import
+      - name: Two game instances find each other, walk and shoot
+        run: |
+          set -uo pipefail
+          timeout 150 godot --headless --path src/Game -- --autotest host > host.log 2>&1 & host=$!
+          timeout 150 godot --headless --path src/Game -- --autotest join > join.log 2>&1 & join=$!
+          wait $join; joined=$?
+          wait $host; hosted=$?
+          cat host.log join.log
+          test $joined -eq 0 && test $hosted -eq 0
+          ! grep -E "SCRIPT ERROR|Unhandled|Exception" host.log join.log
+      - name: Screenshots with software rendering
+        continue-on-error: true
+        timeout-minutes: 8
+        run: |
+          set -uo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri > /dev/null
+          mkdir -p screenshots
+          for role in host join; do
+            timeout 200 xvfb-run -a -s "-screen 0 1280x720x24" godot --path src/Game --audio-driver Dummy \
+              --rendering-method gl_compatibility --windowed --resolution 1280x720 \
+              -- --autotest $role --screenshots "$PWD/screenshots" > shots-$role.log 2>&1 &
+          done
+          wait
+          grep -hE "AUTOTEST|screenshot|layout|ERROR" shots-*.log
+      - uses: actions/upload-artifact@v7
+        with:
+          name: screenshots
+          path: screenshots
+          if-no-files-found: warn
+      - name: Export for Windows, Linux and macOS
+        run: |
+          set -euo pipefail
+          mkdir -p builds/windows builds/linux builds/macos
+          godot --headless --path src/Game --export-release Windows ../../builds/windows/SubnetZero.exe
+          godot --headless --path src/Game --export-release Linux ../../builds/linux/SubnetZero.x86_64
+          godot --headless --path src/Game --export-release macOS ../../builds/macos/SubnetZero.zip
+          for system in windows linux macos; do cp LICENSE "builds/$system/"; du -sh "builds/$system"; find "builds/$system" -maxdepth 2 | head; done
+          test -s builds/windows/SubnetZero.exe && test -s builds/linux/SubnetZero.x86_64 && test -s builds/macos/SubnetZero.zip
+          tar -C builds -czf builds/linux.tar.gz linux
+      - uses: actions/upload-artifact@v7
+        with:
+          name: SubnetZero-Windows
+          path: builds/windows
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: SubnetZero-Linux
+          path: builds/linux.tar.gz
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: SubnetZero-macOS
+          path: builds/macos
+          if-no-files-found: error
+
+  exported:
+    name: Exported game (${{ matrix.system }})
+    needs: game
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, system: Windows, start: ./SubnetZero.exe }
+          - { os: ubuntu-latest, system: Linux, start: ./linux/SubnetZero.x86_64 }
+          - { os: macos-latest, system: macOS, start: ./SubnetZero.app/Contents/MacOS/SubnetZero }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: SubnetZero-${{ matrix.system }}
+      - name: Unpack
+        shell: bash
+        run: |
+          if [ -f linux.tar.gz ]; then tar -xzf linux.tar.gz; fi
+          if [ -f SubnetZero.zip ]; then unzip -q SubnetZero.zip; fi
+          ls
+      - name: Two exported instances play together
+        shell: bash
+        run: |
+          set -uo pipefail
+          ${{ matrix.start }} --headless -- --autotest host > host.log 2>&1 & host=$!
+          ${{ matrix.start }} --headless -- --autotest join > join.log 2>&1 & join=$!
+          wait $join; joined=$?
+          wait $host; hosted=$?
+          cat host.log join.log
+          test $joined -eq 0 && test $hosted -eq 0

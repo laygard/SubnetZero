@@ -1,0 +1,39 @@
+using System;
+
+namespace SubnetZero.Core;
+
+[Flags]
+public enum InputButtons : ushort
+{
+    None = 0,
+    Forward = 1,
+    Back = 2,
+    Left = 4,
+    Right = 8,
+    Jump = 16,
+    Crouch = 32,
+    Walk = 64,
+    Fire = 128,
+}
+
+/// <summary>
+/// One tick of player intent. This is all a client may send about itself;
+/// positions and hits are always decided by the server.
+/// </summary>
+/// <param name="Sequence">Increases by one per client tick.</param>
+/// <param name="Yaw">Radians, 0 looks along -Z.</param>
+/// <param name="Pitch">Radians, positive looks up.</param>
+/// <param name="ViewTick">Server tick at which the client saw the other players, for lag compensation.</param>
+public readonly record struct PlayerInput(uint Sequence, InputButtons Buttons, float Yaw, float Pitch, double ViewTick)
+{
+    public const float MaxPitch = 1.55f;
+
+    /// <summary>False if the values could poison the simulation (NaN, infinity).</summary>
+    public bool IsFinite => float.IsFinite(Yaw) && float.IsFinite(Pitch) && double.IsFinite(ViewTick);
+
+    public PlayerInput Normalized() => this with
+    {
+        Yaw = MathF.IEEERemainder(Yaw, MathF.Tau),
+        Pitch = Math.Clamp(Pitch, -MaxPitch, MaxPitch),
+    };
+}
