@@ -142,7 +142,7 @@ def hedge(plan, x0, z0, x1, z1, height, y=0.0, tint=(120, 156, 92), step=0.35, c
     low, high = np.array((x0, y, z0)), np.array((x1, y + height, z1))
     sizes = [((x1 - x0) * height, 2, -1), ((x1 - x0) * height, 2, 1), ((z1 - z0) * height, 0, -1), ((z1 - z0) * height, 0, 1), ((x1 - x0) * (z1 - z0), 1, 1)]
     for size, axis, side in sizes:
-        count = max(4, round(size * 42))
+        count = max(4, round(size * (42 if height < 2 else 24)))
         places = random.uniform(low + 0.1, high - 0.08, (count, 3))
         places[:, axis] = (high if side > 0 else low)[axis] - side * random.uniform(0.02, 0.1, count)
         facing = np.zeros((count, 3))

@@ -15,6 +15,7 @@ import numpy as np
 import map_kit as kit
 from map_kit import CONCRETE, METAL, WOOD, Face, around, ground, line, mesh, random, shade
 from map_plan import Plan
+from geometry import unit
 from map_scenery import PAVING, SAND, STUCCO, TILES, TIMBER, arch, bench, cloth, dome, hills, outside, palm
 
 MUD, PALE, ROSE, OCHRE = (222, 184, 136), (238, 214, 176), (214, 160, 124), (208, 162, 104)
@@ -429,7 +430,7 @@ def cistern():
 
 
 def river_bed():
-    """Dry river bed: boulders, an old foot bridge and the potter's workshop on its bank."""
+    """Dry river bed: boulders and the potter's workshop on its bank."""
     y = -1.0
     # Potter's workshop, open to both sides of the river bed
     x0, x1, z0, z1 = 0, 7, 18, 25.5
@@ -454,8 +455,8 @@ def river_bed():
     # Boulders
     for x, z, w, d, h in ((9.6, 20.2, 1.6, 1.3, 1.1), (15, 23.2, 2.0, 1.6, 1.4), (18.4, 18.8, 1.5, 1.5, 1.2), (24.6, 21.2, 1.8, 1.4, 1.25), (27.6, 17.2, 1.4, 1.2, 1.0), (-1.4, 16.4, 1.3, 1.1, 0.9)):
         boulder(x, z, w, d, h, y)
-    # Foot bridge of beams over the bed, one can walk below it with a bent head
-    plan.stairs(20, 17.2, 22, 19.6, y, 0.0, "-z", WOOD, (190, 156, 120))
+    # Wooden steps up to the embankment
+    plan.stairs(20, 15, 22, 17, y, 0.0, "-z", WOOD, (236, 204, 170))
     low_wall(3.2, 12.6, 7.4, 13.1, 1.1)
     low_wall(17.4, 13.4, 19.6, 13.9, 1.1)
     low_wall(25.4, 12.4, 25.9, 15, 1.1)
@@ -467,23 +468,34 @@ def river_bed():
 
 
 def boulder(x, z, w, d, h, y=0.0):
-    sides, rows = 12, 7
-    turn, up = np.meshgrid(np.linspace(0, 2 * math.pi, sides + 1), np.linspace(-0.35, math.pi / 2, rows), indexing="ij")
-    flat = np.abs(np.cos(turn)) ** 6 + np.abs(np.sin(turn)) ** 6
-    way = np.stack([np.cos(up) ** 0.4 * np.cos(turn) / flat ** (1 / 6), np.sign(np.sin(up)) * np.abs(np.sin(up)) ** 0.6, np.cos(up) ** 0.4 * np.sin(turn) / flat ** (1 / 6)], -1)
-    bump = 1 + 0.05 * np.sin(turn * 3 + x) * np.cos(up) + 0.03 * np.sin(turn * 2 + up * 5 + z)
-    points = np.array((x, y, z)) + way * bump[..., None] * (w / 2, h * 0.97, d / 2)
-    normals = np.cross(np.gradient(points, axis=1), np.gradient(points, axis=0))
-    normals /= np.maximum(np.linalg.norm(normals, axis=2, keepdims=True), 1e-6)
-    normals *= np.where((normals * way).sum(2, keepdims=True) < 0, -1, 1)
-    normals[..., -1, :] = (0, 1, 0)
-    mesh.add(SAND, points.reshape(-1, 3), normals.reshape(-1, 3), kit_quads(turn.shape), (214, 192, 160))
+    """Weathered rock with flat faces. It fills its box almost completely."""
+    sides = 9
+    turns = np.linspace(0, 2 * math.pi, sides + 1)[:-1] + random.uniform(-0.12, 0.12, sides)
+    rings = []
+    for share, size in ((-0.05, 1.0), (0.45, 1.02), (0.8, 0.9), (1.0, 0.62)):
+        # Between a circle and a square, so that the corners of the box are not empty
+        flat = (np.abs(np.cos(turns)) ** 5 + np.abs(np.sin(turns)) ** 5) ** (1 / 5)
+        reach = size * random.uniform(0.92, 1.02, sides) / flat
+        rings.append(np.stack([x + np.cos(turns) * reach * w / 2, y + h * (share + random.uniform(-0.05, 0.03, sides) * (0 < share < 1)), z + np.sin(turns) * reach * d / 2], 1))
+    top = np.array((x + random.uniform(-0.1, 0.1), y + h * 1.0, z + random.uniform(-0.1, 0.1)))
+    middle = np.array((x, y + h * 0.3, z))
+
+    def facet(points):
+        points = np.array(points)
+        normal = unit(np.cross(points[1] - points[0], points[2] - points[0]))
+        normal = normal if normal @ (points.mean(0) - middle) > 0 else -normal
+        # A little rounding, so that the edges do not look like glass
+        soft = [unit(normal * 1.6 + unit(p - middle)) for p in points]
+        mesh.add(STUCCO, points, soft, [[0, 1, 2]], shade((196, 172, 140), random.uniform(0.92, 1.0)))
+
+    for low, high in zip(rings, rings[1:]):
+        for i in range(sides):
+            j = (i + 1) % sides
+            facet([low[i], low[j], high[j]])
+            facet([low[i], high[j], high[i]])
+    for i in range(sides):
+        facet([rings[-1][i], rings[-1][(i + 1) % sides], top])
     plan.hidden((x - w / 2, y, z - d / 2), (x + w / 2, y + h, z + d / 2), "round")
-
-
-def kit_quads(shape):
-    from geometry import quads
-    return quads(np.arange(shape[0] * shape[1]).reshape(shape))
 
 
 # ---------- Surroundings of the play area ----------
@@ -607,7 +619,7 @@ def surroundings():
     # Table mountains in the north and east
     for x, z, r, h in ((-120, -210, 60, 46), (30, -260, 80, 60), (190, -150, 56, 42), (240, 20, 60, 36), (120, -230, 44, 50)):
         profile = [(-2, r * 1.5), (h * 0.35, r * 1.12), (h * 0.4, r * 0.98), (h * 0.8, r * 0.92), (h * 0.84, r * 0.84), (h, r * 0.8), (h + 0.5, 0.5)]
-        mesh.lathe((x, 0, z), (0, 1, 0), profile, SAND, (214, 160, 118), 22, False)
+        mesh.lathe((x, 0, z), (0, 1, 0), profile, STUCCO, (222, 176, 136), 22, False)
     hills(280, 16, (238, 208, 162), 8, material=SAND)
     mesh.group = "map"
 
