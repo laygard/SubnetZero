@@ -1,6 +1,6 @@
 # Lasttest mit 64 simulierten Clients
 
-**Ergebnis:** Der dedizierte Server hält mit 64 Clients 64 Ticks pro Sekunde. Ein Tick dauert im Mittel unter 1 ms, erlaubt sind 15,6 ms. Ausgelassene Ticks gab es nur in der ersten Sekunde, als alle 64 gleichzeitig beitraten.
+**Ergebnis:** Der dedizierte Server hält mit 64 Clients 64 Ticks pro Sekunde. Ein Tick dauert im Mittel unter 1 ms, erlaubt sind 15,6 ms. Im längsten Lauf (180 s) fielen nur beim gleichzeitigen Beitritt aller 64 Ticks aus (63), danach keiner mehr. In anderen Läufen gab es auch später einzelne Aussetzer, siehe unten.
 
 ## Aufbau
 
