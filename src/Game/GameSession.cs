@@ -114,6 +114,10 @@ public sealed partial class GameSession : Node3D
         return host;
     }
 
+    /// <summary>Sounds of weapons, steps and hits that cannot be played, for automatic tests of the exported game.</summary>
+    public IReadOnlyList<string> FindSilentSounds() => m_Client.Weapons.All.SelectMany(weapon => weapon.Sounds.Values.SelectMany(files => files)).Concat(WorldView.Sounds)
+        .Distinct().Where(file => m_Assets!.Sound(file) is not AudioStream sound || sound.GetLength() < 0.05).ToList();
+
     /// <summary>A menu of a mod wants to be shown.</summary>
     public event Action<MenuMessage>? MenuRequested;
 

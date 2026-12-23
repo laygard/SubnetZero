@@ -234,12 +234,17 @@ public sealed class ModAssets(ModContent content) : IDisposable
 
         ForEachSurface(model, (mesh, index, name, _) =>
         {
-            if (content.SurfaceOf(name) is not SurfaceKind kind || mesh.Mesh.SurfaceGetPrimitiveType(index) != Mesh.PrimitiveType.Triangles)
+            if (content.SurfaceOf(name) is not SurfaceKind kind || mesh.Mesh is not ArrayMesh shape || shape.SurfaceGetPrimitiveType(index) != Mesh.PrimitiveType.Triangles)
             {
                 return;
             }
 
-            Godot.Collections.Array arrays = mesh.Mesh.SurfaceGetArrays(index);
+            Godot.Collections.Array arrays = shape.SurfaceGetArrays(index);
+            if (arrays.Count == 0)
+            {
+                return;
+            }
+
             Transform3D place = mesh.Transform;
             for (Node? parent = mesh == model ? null : mesh.GetParent(); parent is Node3D node; parent = node == model ? null : node.GetParent())
             {

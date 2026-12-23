@@ -28,8 +28,8 @@ public sealed partial class SoundPool : Node3D
                 // that is cut off, and all weapons end in the same crackle.
                 MaxDb = NearDecibel,
                 // Far sounds lose their high frequencies, but not so much that all sound alike.
-                AttenuationFilterCutoffHz = 7000,
-                AttenuationFilterDb = -14,
+                AttenuationFilterCutoffHz = 8000,
+                AttenuationFilterDb = -12,
             };
             AddChild(m_Players[i]);
         }

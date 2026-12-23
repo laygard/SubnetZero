@@ -26,7 +26,7 @@ public sealed partial class Corpses : Node3D
     public event Action<Vector3>? Landed;
     public event Action<Vector3>? Rested;
 
-    /// <summary>Takes a figure that belongs to this node already.</summary>
+    /// <summary>From now on the figure is moved and removed here. It stays in its place in the tree, so its skeleton does not have to be set up again.</summary>
     /// <param name="seconds">How long the body stays, 0 to vanish as soon as it lies.</param>
     /// <param name="own">The own body, which could not be seen until now.</param>
     public void Add(PlayerFigure figure, FallPlan plan, float seconds, int limit, bool keepsWeapon, bool own)
@@ -39,6 +39,9 @@ public sealed partial class Corpses : Node3D
             old.Left = 0;
         }
     }
+
+    /// <summary>Where somebody lies, or null if nobody does.</summary>
+    public Vector3? NewestPlace => m_Bodies.LastOrDefault()?.Figure.Position;
 
     /// <summary>Whether somebody falls at a place right now who will vanish afterwards.</summary>
     public bool FallsAt(Vector3 position) => m_Bodies.Any(body => body.Vanishes && new Vector2(body.Start.X - position.X, body.Start.Z - position.Z).Length() < 0.8f);
