@@ -103,7 +103,10 @@ class Sheet:
         weight, spreaded = blur(alpha, 5), np.dstack([blur(color[..., i] * alpha, 5) for i in range(3)])
         around = spreaded / np.maximum(weight, 1e-3)[..., None]
         amount = np.clip(alpha * 4, 0, 1)[..., None]
-        full = np.dstack([color * amount + around * (1 - amount), alpha])
+        # One flat color where nothing can be seen, and slightly fewer steps: that makes the files a third smaller.
+        far = (weight < 2e-3)[..., None]
+        flat = np.where(far, 0.5, color * amount + around * (1 - amount))
+        full = np.dstack([np.round(flat * 42) / 42, np.round(alpha * 51) / 51])
         orm = np.dstack([np.ones_like(alpha), self.rough, self.metal])
         def picture(data):
             return Image.fromarray((np.clip(data, 0, 1) * 255 + 0.5).astype(np.uint8))
@@ -399,6 +402,169 @@ def natural(sheet):
     light = np.roll(holes, 2, 0) - holes
     chips = np.dstack([(np.array((116, 108, 98)) / 255) * (1 - 0.5 * np.clip(-light, 0, 1))[..., None] * np.ones((1, 1, 3)), np.clip(holes, 0, 1)])
     sheet.put("chips", chips, rough=0.95)
+
+
+WEAR = {
+    "edge_1": (0, 0, 1, 4), "edge_2": (1, 0, 1, 4), "loss_1": (2, 0, 2, 2), "loss_2": (4, 0, 2, 2), "litter": (6, 0, 2, 2),
+    "crackle": (2, 2, 2, 2), "damp": (4, 2, 2, 2), "repair": (6, 2, 2, 2), "drift": (0, 4, 4, 1), "dust": (4, 4, 4, 1),
+    "poster_1": (0, 5, 1, 2), "poster_2": (1, 5, 1, 2), "meter": (2, 5, 1, 1), "grille": (3, 5, 1, 1), "loss_3": (4, 5, 2, 2),
+    "streak_1": (6, 5, 1, 3), "streak_2": (7, 5, 1, 3), "poster_3": (2, 6, 1, 2), "blotch": (3, 6, 1, 1), "joints": (3, 7, 3, 1),
+}
+
+
+def wear_sheet():
+    """Traces of time. Most of them are light, so that every map can give them the color of its stone, sand or dust."""
+    sheet = Sheet(WEAR, 930)
+    y, x = np.mgrid[0:SIZE, 0:SIZE] / CELL
+    soft, rough, crumbs = noise(931, 1.6, 2), noise(932, 0.9, 8), noise(933, 0.45, 30)
+    long, tall = noise(934, 0.9, 6, 400, (1, 16)), noise(935, 1.1, 4, 200, (1, 5))
+
+    def local(name):
+        cell = sheet.cells[name]
+        return cell, (crop(x, cell) - cell[0]) / cell[2], (crop(y, cell) - cell[1]) / cell[3], crop(soft, cell), crop(rough, cell), crop(crumbs, cell)
+
+    def flat(value, alpha):
+        value = np.asarray(value, dtype=float)
+        value = np.broadcast_to(value / 255, (*alpha.shape, 3)) if value.ndim == 1 else value / 255
+        return np.dstack([value, np.clip(alpha, 0, 1)])
+
+    def rim(shape):
+        """Light on the lower and shade on the upper edge of a hollow."""
+        return np.clip(np.roll(shape, -3, 0) - np.roll(shape, 3, 0), -1, 1)
+
+    # Broken corners: the corner of the wall is at the left side of the picture.
+    for name, shift in (("edge_1", 0.0), ("edge_2", 0.35)):
+        cell, u, v, s, r, c = local(name)
+        reach = 0.16 + 0.34 * np.clip(crop(tall, cell) + shift * np.sin(v * 9), -0.6, 1) + 0.1 * r + 0.04 * c
+        ends = smoothstep(0, 0.12, v) * smoothstep(0, 0.12, 1 - v)
+        shape = 1 - smoothstep(-0.02, 0.03, u - reach * ends)
+        tone = 206 + 22 * r + 14 * c + 46 * rim(shape)
+        sheet.put(name, flat(np.dstack([tone, tone * 0.985, tone * 0.955]), shape * 0.97), rough=0.95)
+    # Plaster that has come off, with courses of brick or rough stone behind it
+    for name, seed, bricks in (("loss_1", 0.0, True), ("loss_2", 0.6, True), ("loss_3", 0.3, False)):
+        cell, u, v, s, r, c = local(name)
+        distance = np.hypot((u - 0.5) * (1 + seed * 0.5), v - 0.5) * 2 + 0.55 * s + 0.2 * r + 0.03 * c
+        shape = (1 - smoothstep(0.6, 0.64, distance)) * (1 - smoothstep(0.86, 0.96, np.maximum(np.abs(u - 0.5), np.abs(v - 0.5)) * 2))
+        if bricks:
+            rows = 11
+            row = np.floor(v * rows + 0.12 * s)
+            fu, fv = (u * 4.2 + 0.5 * (row % 2) + 0.05 * r) % 1, (v * rows + 0.12 * s) % 1
+            joint = np.minimum(np.minimum(fu, 1 - fu) * 1.0, np.minimum(fv, 1 - fv) * 0.42)
+            body = smoothstep(0.03, 0.075, joint + 0.02 * c)
+            number = np.floor(u * 4.2 + 0.5 * (row % 2)) * 7 + row * 13
+            tone = 150 + 40 * np.modf(np.abs(np.sin(number * 12.9898) * 43758.5))[0] + 14 * r
+            tone = tone * body + 118 * (1 - body) + 8 * c
+        else:
+            cells = np.abs(crop(noise(936, 0.9, 5, 26), cell))
+            tone = 128 + 90 * smoothstep(0.03, 0.2, cells) + 18 * r + 8 * c
+        inner = np.clip(blur(_wide(shape), 7)[:shape.shape[0], :shape.shape[1]], 0, 1)
+        tone = tone * (0.62 + 0.38 * smoothstep(0.5, 1.0, inner)) + 40 * rim(shape)
+        sheet.put(name, flat(np.dstack([tone, tone * 0.96, tone * 0.9]), shape), rough=0.95)
+    cell, u, v, s, r, c = local("crackle")
+    net = np.minimum(np.abs(crop(noise(937, 1.0, 5, 40), cell)), np.abs(crop(noise(938, 1.0, 5, 40), cell)))
+    inside = 1 - smoothstep(0.5, 0.95, np.hypot(u - 0.5, v - 0.5) * 2 + 0.4 * s)
+    sheet.put("crackle", flat((44, 36, 28), (1 - smoothstep(0.004, 0.018, net)) * 0.8 * inside), rough=0.95)
+    cell, u, v, s, r, c = local("damp")
+    distance = np.hypot(u - 0.5, v - 0.5) * 2 + 0.5 * s + 0.08 * r
+    shape = 1 - smoothstep(0.25, 0.8, distance)
+    sheet.put("damp", flat((34, 31, 27), shape * 0.62), rough=1 - 0.8 * smoothstep(0.2, 0.9, shape))
+    # A place that was paved again, with smaller stones
+    cell, u, v, s, r, c = local("repair")
+    border = np.maximum(np.abs(u - 0.5), np.abs(v - 0.5)) * 2 + 0.08 * np.sin(np.floor(v * 9) * 2.4) + 0.02 * r
+    row = np.floor(v * 9)
+    fu, fv = (u * 9 + 0.5 * (row % 2) + 0.06 * r) % 1, (v * 9 + 0.05 * s) % 1
+    body = smoothstep(0.05, 0.14, np.minimum(np.minimum(fu, 1 - fu), np.minimum(fv, 1 - fv)) + 0.02 * c)
+    number = np.floor(u * 9 + 0.5 * (row % 2)) * 7 + row * 13
+    tone = (138 + 60 * np.modf(np.abs(np.sin(number * 78.233) * 43758.5))[0] + 14 * r) * body + 84 * (1 - body)
+    sheet.put("repair", flat(np.dstack([tone, tone * 0.97, tone * 0.91]), 1 - smoothstep(0.86, 0.9, border)), rough=0.85)
+    for name, sharp in (("drift", 0.5), ("dust", 0.9)):
+        cell, u, v, s, r, c = local(name)
+        ends = smoothstep(0, 0.06, u) * smoothstep(0, 0.06, 1 - u)
+        shape = smoothstep(0.25, 0.25 + sharp, v + 0.32 * s + 0.1 * r + 0.05 * c) * ends * smoothstep(0, 0.2, v)
+        tone = 224 + 14 * r + 10 * c
+        sheet.put(name, flat(np.dstack([tone, tone * 0.99, tone * 0.97]), shape * (1.0 if name == "drift" else 0.7)), rough=0.97)
+    # Fallen leaves
+    random = np.random.default_rng(94)
+    canvas = Canvas(2, 2)
+    for _ in range(120):
+        a, b, turn, length = random.normal(0.5, 0.17), random.normal(0.5, 0.17), random.uniform(0, 6.28), random.uniform(0.025, 0.045)
+        points = [(t * length, 0.3 * length * math.sin(math.pi * t)) for t in np.linspace(0, 1, 6)]
+        points += [(p, -q) for p, q in reversed(points)]
+        tone = random.uniform(0.65, 1.0)
+        place = [(a + p * math.cos(turn) - q * math.sin(turn), b + p * math.sin(turn) + q * math.cos(turn)) for p, q in points]
+        canvas.polygon(place, tuple(int(k * tone) for k in ((196, 150, 74), (168, 120, 58), (150, 146, 72))[int(random.integers(0, 3))]) + (255,))
+    sheet.put("litter", canvas.result(), rough=0.9)
+    posters(sheet)
+    # Electricity meter and a small grille
+    canvas = Canvas(1, 1)
+    canvas.rectangle(0.14, 0.04, 0.86, 0.96, (150, 152, 148, 255), 0.05, (92, 94, 92, 255), 0.02)
+    canvas.rectangle(0.24, 0.14, 0.76, 0.5, (34, 38, 40, 255), 0.03)
+    canvas.rectangle(0.29, 0.2, 0.71, 0.32, (206, 204, 192, 255), 0.01)
+    for i in range(5):
+        canvas.rectangle(0.3 + i * 0.083, 0.215, 0.365 + i * 0.083, 0.305, (24, 26, 28, 255))
+    canvas.circle(0.5, 0.41, 0.045, (170, 174, 176, 255))
+    canvas.rectangle(0.3, 0.62, 0.44, 0.82, (62, 66, 68, 255), 0.02)
+    canvas.rectangle(0.56, 0.62, 0.7, 0.82, (150, 48, 40, 255), 0.02)
+    sheet.put("meter", canvas.result(), rough=0.45)
+    canvas = Canvas(1, 1)
+    canvas.rectangle(0.04, 0.04, 0.96, 0.96, (112, 108, 100, 255), 0.02)
+    for i in range(6):
+        for k in range(6):
+            canvas.rectangle(0.11 + i * 0.135, 0.11 + k * 0.135, 0.2 + i * 0.135, 0.2 + k * 0.135, (18, 17, 16, 255), 0.01)
+    sheet.put("grille", canvas.result(), rough=0.7, metal=0.4)
+    for name in ("streak_1", "streak_2"):
+        cell, u, v, s, r, c = local(name)
+        reach = 0.52 + 0.48 * crop(long, cell)
+        shape = smoothstep(v * 1.05 - 0.15, v * 1.05 + 0.4, reach) * smoothstep(0.0, 0.25, u) * smoothstep(0.0, 0.25, 1 - u) * (1 - v) ** 0.4
+        sheet.put(name, flat((52, 45, 36), shape * (0.62 + 0.15 * r)), rough=0.9)
+    cell, u, v, s, r, c = local("blotch")
+    sheet.put("blotch", flat((215, 212, 205), (1 - smoothstep(0.35, 0.8, np.hypot(u - 0.5, v - 0.5) * 2 + 0.5 * s + 0.2 * r)) * 0.7), rough=0.95)
+    # Weeds and moss along a joint
+    cell, u, v, s, r, c = local("joints")
+    shape = smoothstep(0.45, 0.8, 1 - np.abs(v - 0.6) * 2.4 + 0.5 * r + 0.3 * s + 0.1 * c) * smoothstep(0, 0.1, u) * smoothstep(0, 0.1, 1 - u) * smoothstep(0, 0.15, v) * smoothstep(0, 0.15, 1 - v)
+    sheet.put("joints", flat(np.dstack([92 + 30 * c, 108 + 30 * c, 54 + 14 * c]), shape * 0.9), rough=0.95)
+    return sheet.pictures()
+
+
+def _wide(shape):
+    """The blur works on whole sheets."""
+    result = np.zeros((SIZE, SIZE))
+    result[:shape.shape[0], :shape.shape[1]] = shape
+    return result
+
+
+def posters(sheet):
+    """Faded pictures without any writing: a sun over the sea, a fish, a jar with a branch."""
+    random = np.random.default_rng(95)
+    for number, name in enumerate(("poster_1", "poster_2", "poster_3")):
+        c = Canvas(1, 2, ((226, 214, 186, 255), (206, 220, 214, 255), (234, 222, 200, 255))[number])
+        if number == 0:
+            c.rectangle(0.08, 0.1, 0.92, 1.9, (238, 172, 96, 255))
+            c.circle(0.5, 0.78, 0.27, (244, 226, 170, 255))
+            for i in range(6):
+                points = [(0.08 + 0.84 * t, 1.1 + i * 0.14 + 0.03 * math.sin(t * 9 + i)) for t in np.linspace(0, 1, 24)]
+                c.polygon(points + [(0.92, 1.9), (0.08, 1.9)], ((64, 132, 150, 255), (48, 108, 132, 255))[i % 2])
+        elif number == 1:
+            c.rectangle(0.08, 0.1, 0.92, 1.9, (74, 124, 142, 255))
+            for i, y in enumerate((0.5, 1.0, 1.5)):
+                body = [(0.2 + 0.46 * t, y + 0.13 * math.sin(math.pi * t) * s) for s, way in ((1, 1), (-1, -1)) for t in np.linspace(0, 1, 12)[::way]]
+                c.polygon(body, ((236, 214, 168, 255), (222, 120, 84, 255), (236, 214, 168, 255))[i])
+                c.polygon([(0.63, y), (0.82, y - 0.12), (0.78, y), (0.82, y + 0.12)], ((236, 214, 168, 255), (222, 120, 84, 255), (236, 214, 168, 255))[i])
+                c.circle(0.3, y - 0.03, 0.02, (40, 60, 70, 255))
+        else:
+            c.rectangle(0.08, 0.1, 0.92, 1.9, (204, 132, 92, 255))
+            c.polygon([(0.4, 1.0), (0.6, 1.0), (0.74, 1.3), (0.62, 1.7), (0.38, 1.7), (0.26, 1.3)], (240, 224, 192, 255))
+            for i in range(7):
+                x, y = 0.5 + 0.2 * math.sin(i * 1.3), 0.95 - i * 0.1
+                c.line([(0.5, 1.0), (x, y)], 0.014, (84, 92, 58, 255))
+                c.circle(x, y, 0.045, (104, 116, 70, 255))
+        picture = c.result()
+        # Bleached by the sun, a corner torn off
+        picture[..., :3] = picture[..., :3] * 0.72 + 0.2
+        v, u = np.mgrid[0:picture.shape[0], 0:picture.shape[1]] / CELL
+        tear = u + v * 0.9 - 0.35 - 0.12 * np.sin(u * 13 + number) + (number == 1) * 0.4
+        picture[..., 3] *= smoothstep(0.0, 0.03, tear) * smoothstep(0, 0.03, 2.6 - (1 - u) - v * 0.9 - 0.1 * random.random())
+        sheet.put(name, picture, 0.12, 0.85)
 
 
 def twig():

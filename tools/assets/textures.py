@@ -212,56 +212,93 @@ def metal(folder, name, paint, dark, seed, first_chip=0.62):
 
 
 def stucco(folder):
-    """Lime plaster in an almost white tone, for painted houses and for mud brick. The parts of the map bring the color."""
-    fine, soft, lumps = noise(61, 0.55, 40), noise(62, 1.8), noise(63, 1.0, 9, 140)
-    strokes = noise(64, 0.9, 6, 260, (1, 5)) * 0.5 + noise(65, 0.9, 6, 260, (5, 1)) * 0.5
-    field = np.abs(noise(66, 1.5, 3, 160))
-    cracks = (1 - smoothstep(0.003, 0.012, field)) * smoothstep(0.3, 0.6, noise(67, 1.8, 2))
-    base = mix(color((226, 223, 215)), color((206, 201, 190)), (0.5 + 0.5 * soft)[..., None])
-    base = base * (1 + 0.03 * fine + 0.05 * lumps + 0.03 * strokes - 0.45 * cracks)[..., None]
-    save(folder, "stucco", base, 0.6 + 0.1 * lumps + 0.12 * strokes + 0.035 * fine - 0.3 * cracks, 0.92 + 0.04 * fine, depth=0.012, meters=2.5)
+    """Lime plaster in an almost white tone, for painted houses and for mud brick. The parts of the map bring the color.
+
+    Four meters in one picture: traces of the trowel, places that were mended, washed out grain and fine cracks.
+    """
+    fine, soft, lumps = noise(61, 0.35, 90), noise(62, 1.8), noise(63, 1.1, 5, 90)
+    strokes = noise(64, 0.9, 10, 300, (1, 6)) * 0.5 + noise(65, 0.9, 10, 300, (6, 1)) * 0.5
+    arcs = np.sin(38 * noise(66, 2.0, 1, 14)) * smoothstep(0.0, 0.5, noise(67, 1.6, 2))
+    washed = smoothstep(0.1, 0.6, noise(68, 1.35, 3))
+    grains = smoothstep(0.35, 0.75, noise(69, 0.1, 130, 420)) * washed
+    mended = smoothstep(0.46, 0.5, noise(70, 1.75, 2) + 0.03 * lumps)
+    rim = np.clip(mended * (1 - mended) * 4, 0, 1)
+    field = np.abs(noise(660, 1.5, 4, 190))
+    cracks = (1 - smoothstep(0.002, 0.009, field)) * smoothstep(0.25, 0.55, noise(661, 1.8, 2))
+    base = mix(color((226, 222, 213)), color((200, 193, 180)), (0.5 + 0.5 * soft)[..., None])
+    base = mix(base, color((214, 211, 205)), (0.55 * mended)[..., None])
+    base = mix(base, color((186, 176, 160)), (0.35 * washed)[..., None])
+    base = base * (1 + 0.035 * fine + 0.06 * lumps + 0.03 * strokes - 0.12 * grains - 0.5 * cracks - 0.14 * rim)[..., None]
+    height = 0.55 + 0.13 * lumps + 0.1 * strokes * (1 - washed) + 0.04 * arcs + 0.05 * fine * washed + 0.09 * grains + 0.05 * mended - 0.3 * cracks
+    save(folder, "stucco", base, height, 0.9 + 0.05 * fine - 0.1 * mended + 0.04 * washed, depth=0.026, meters=4.0)
 
 
 def sand(folder):
+    """Five meters of trodden sand: ripples, old footprints, small stones and firm places."""
     x, y = grid()
-    fine, soft = noise(71, 0.3, 60), noise(72, 1.7)
-    bend = noise(73, 1.8, 1, 12)
-    ripples = np.sin(2 * np.pi * (17 * y + 1.4 * bend)) * smoothstep(-0.3, 0.6, noise(74, 1.7, 2))
-    stones = smoothstep(0.72, 0.84, noise(75, 0.4, 24, 90))
-    base = mix(color((205, 177, 134)), color((183, 153, 112)), (0.5 + 0.5 * soft)[..., None])
-    base = base * (1 + 0.06 * fine + 0.04 * ripples)[..., None]
-    base = mix(base, color((150, 134, 112)), (0.75 * stones)[..., None])
-    save(folder, "sand", base, 0.4 + 0.08 * ripples + 0.05 * fine + 0.1 * soft + 0.28 * stones, 0.95, depth=0.014, meters=3.0)
+    random = np.random.default_rng(70)
+    fine, soft = noise(71, 0.25, 90), noise(72, 1.7)
+    bend = noise(73, 1.9, 1, 10)
+    ripples = np.sin(2 * np.pi * (26 * y + 2.4 * bend)) * smoothstep(-0.1, 0.6, noise(74, 1.6, 2))
+    firm = smoothstep(0.1, 0.7, noise(78, 1.4, 3))
+    stones = smoothstep(0.74, 0.85, noise(75, 0.35, 40, 150))
+    pebbles = smoothstep(0.78, 0.86, noise(76, 0.8, 10, 60))
+    steps = np.zeros((SIZE, SIZE))
+    for _ in range(26):
+        cx, cy, turn = random.random(), random.random(), random.uniform(0, 6.28)
+        dx, dy = (x - cx + 0.5) % 1 - 0.5, (y - cy + 0.5) % 1 - 0.5
+        u, v = dx * np.cos(turn) + dy * np.sin(turn), -dx * np.sin(turn) + dy * np.cos(turn)
+        steps = np.maximum(steps, np.exp(-((u / 0.026) ** 4 + (v / 0.0105) ** 4)))
+    base = mix(color((206, 178, 136)), color((180, 149, 108)), (0.5 + 0.5 * soft)[..., None])
+    base = mix(base, color((168, 142, 108)), (0.35 * firm)[..., None])
+    base = base * (1 + 0.07 * fine + 0.04 * ripples - 0.035 * steps)[..., None]
+    base = mix(base, color((146, 130, 110)), (0.7 * np.maximum(stones, pebbles))[..., None])
+    height = 0.45 + 0.07 * ripples * (1 - firm) + 0.045 * fine + 0.12 * soft + 0.2 * stones + 0.32 * pebbles - 0.2 * steps
+    save(folder, "sand", base, height, 0.95 - 0.08 * firm, depth=0.026, meters=5.0)
 
 
 def paving(folder):
-    """Flagstones in rows of different height."""
+    """Four meters of flagstones: rows of different height, worn and broken corners, single cracked stones, moss and sand in the joints."""
     x, y = grid()
     random = np.random.default_rng(81)
-    warp = noise(82, 1.3, 5, 90) * 0.0035
-    px, py = (x + warp) % 1, (y - warp) % 1
-    edges = np.array([0, 0.11, 0.25, 0.37, 0.52, 0.64, 0.75, 0.89, 1.0])
-    row = np.clip(np.searchsorted(edges, py, side="right") - 1, 0, 7)
-    gap, tone, warm = np.zeros((SIZE, SIZE)), np.zeros((SIZE, SIZE)), np.zeros((SIZE, SIZE))
-    for i in range(8):
-        cuts = np.cumsum(random.uniform(0.7, 1.5, 5))
+    warp, wave = noise(82, 1.3, 8, 120) * 0.0028, noise(820, 1.7, 2, 9) * 0.006
+    px, py = (x + warp + wave) % 1, (y - warp + wave) % 1
+    rows = 13
+    edges = np.cumsum(random.uniform(0.75, 1.35, rows))
+    edges = np.concatenate([[0], edges / edges[-1]])
+    row = np.clip(np.searchsorted(edges, py, side="right") - 1, 0, rows - 1)
+    gap, tone, warm, tilt, broken = (np.zeros((SIZE, SIZE)) for _ in range(5))
+    for i in range(rows):
+        stones = int(random.integers(7, 11))
+        cuts = np.cumsum(random.uniform(0.6, 1.6, stones))
         cuts = np.concatenate([[0], cuts / cuts[-1]])
-        shift = random.random()
         inside = row == i
-        along = (px[inside] + shift) % 1
-        number = np.clip(np.searchsorted(cuts, along, side="right") - 1, 0, 4)
-        side = np.minimum(along - cuts[number], cuts[number + 1] - along)
-        height = np.minimum(py[inside] - edges[i], edges[i + 1] - py[inside])
-        gap[inside] = np.minimum(side, height)
-        tone[inside], warm[inside] = random.random(5)[number], random.random(5)[number]
-    fine, soft, pits = noise(83, 0.5, 30), noise(84, 1.6, 3), smoothstep(0.5, 0.8, noise(85, 0.4, 30, 180))
-    stone = smoothstep(0.003, 0.0085, gap + 0.0016 * noise(86, 0.7, 20))
-    base = mix(color((176, 166, 148)), color((143, 136, 124)), tone[..., None])
-    base = mix(base, color((178, 154, 122)), (0.45 * warm ** 2)[..., None])
-    base = base * (1 + 0.06 * fine + 0.06 * soft - 0.2 * pits)[..., None]
-    joint = color((104, 94, 78)) * (1 + 0.15 * fine)[..., None]
+        along = (px[inside] + random.random()) % 1
+        number = np.clip(np.searchsorted(cuts, along, side="right") - 1, 0, stones - 1)
+        left, right = along - cuts[number], cuts[number + 1] - along
+        below, above = py[inside] - edges[i], edges[i + 1] - py[inside]
+        side, high = np.minimum(left, right), np.minimum(below, above)
+        # Corners are worn round, some are broken off.
+        worn = random.uniform(0.004, 0.02, stones)[number]
+        corner = worn - np.hypot(np.maximum(worn - side, 0), np.maximum(worn - high, 0))
+        gap[inside] = np.where((side < worn) & (high < worn), np.maximum(corner, 0), np.minimum(side, high))
+        tone[inside], warm[inside] = random.random(stones)[number], random.random(stones)[number]
+        slope = random.uniform(-1, 1, (2, stones))[:, number]
+        tilt[inside] = slope[0] * (left / (left + right) - 0.5) + slope[1] * (below / (below + above) - 0.5)
+        broken[inside] = (random.random(stones) < 0.09)[number]
+    fine, soft, hollow = noise(83, 0.4, 60), noise(84, 1.6, 3), noise(87, 1.2, 10, 90)
+    pits = smoothstep(0.5, 0.8, noise(85, 0.35, 50, 240))
+    cracks = (1 - smoothstep(0.004, 0.016, np.abs(noise(88, 1.4, 6, 200)))) * broken
+    stone = smoothstep(0.0016, 0.0062, gap + 0.0014 * noise(86, 0.7, 30))
+    moss = smoothstep(0.1, 0.6, noise(89, 1.5, 2))
+    base = mix(color((184, 173, 154)), color((138, 131, 120)), tone[..., None])
+    base = mix(base, color((186, 156, 118)), (0.5 * warm ** 2)[..., None])
+    base = base * (1 + 0.07 * fine + 0.07 * soft + 0.05 * hollow - 0.22 * pits - 0.55 * cracks)[..., None]
+    joint = mix(color((112, 100, 82)), color((74, 82, 46)), moss[..., None]) * (1 + 0.22 * fine)[..., None]
     base = mix(joint, base, stone[..., None])
-    save(folder, "paving", base, 0.3 + stone * (0.42 + 0.1 * (tone - 0.5) + 0.05 * soft + 0.03 * fine - 0.1 * pits), 0.88 - 0.14 * stone, depth=0.014, meters=2.4)
+    polish = smoothstep(-0.2, 0.7, hollow) * stone
+    height = 0.26 + 0.1 * moss * (1 - stone) + stone * (0.42 + 0.12 * (tone - 0.5) + 0.12 * tilt + 0.07 * hollow + 0.03 * fine - 0.12 * pits - 0.3 * cracks)
+    save(folder, "paving", base, height, 0.93 - 0.2 * polish - 0.06 * tone * stone, depth=0.028, meters=4.0)
 
 
 def tiles(folder):
@@ -282,12 +319,16 @@ def tiles(folder):
 
 
 def grass(folder):
-    fine, soft = noise(95, 0.2, 90), noise(96, 1.5, 3)
-    blades = noise(97, 0.35, 40, 460, (1, 4)) * 0.6 + noise(98, 0.35, 40, 460, (3, 1)) * 0.5
-    dry = smoothstep(0.1, 0.9, noise(99, 1.3, 3))
-    base = mix(color((66, 92, 38)), color((104, 126, 56)), np.clip(0.5 + 0.55 * blades, 0, 1)[..., None])
-    base = mix(base, color((148, 140, 84)), (0.42 * dry)[..., None]) * (1 + 0.12 * fine + 0.08 * soft)[..., None]
-    save(folder, "grass", base, 0.5 + 0.2 * blades + 0.06 * fine, 0.95, depth=0.016, meters=2.5)
+    """Four meters of lawn: blades in all directions, clover, dry and worn places."""
+    fine, soft = noise(95, 0.15, 120), noise(96, 1.5, 3)
+    blades = noise(97, 0.3, 60, 500, (1, 5)) * 0.45 + noise(98, 0.3, 60, 500, (4, 1)) * 0.35 + noise(980, 0.3, 60, 500) * 0.35
+    dry, clover = smoothstep(0.05, 0.9, noise(99, 1.35, 3)), smoothstep(0.42, 0.62, noise(990, 0.9, 6, 60))
+    bare = smoothstep(0.6, 0.8, noise(991, 1.3, 4))
+    base = mix(color((60, 82, 34)), color((112, 130, 60)), np.clip(0.5 + 0.6 * blades, 0, 1)[..., None])
+    base = mix(base, color((156, 144, 90)), (0.5 * dry * np.clip(0.55 + 0.5 * blades, 0, 1))[..., None])
+    base = mix(base, color((70, 104, 48)), (0.4 * clover)[..., None])
+    base = mix(base, color((118, 98, 70)), (0.6 * bare)[..., None]) * (1 + 0.14 * fine + 0.09 * soft)[..., None]
+    save(folder, "grass", base, 0.5 + 0.26 * blades + 0.08 * fine + 0.1 * clover - 0.15 * bare, 0.94, depth=0.03, meters=4.0)
 
 
 def roof_tiles(folder):

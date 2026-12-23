@@ -64,7 +64,7 @@ class Face:
 
     def decal(self, name, along, y, width, height, tint=WHITE, alpha=1.0, out=0.006, flip=False, sheet="decals"):
         """The middle of the picture is at (along, y)."""
-        u0, v0, u1, v1 = decals.window(decals.DECALS if sheet == "decals" else decals.MARKINGS, name)
+        u0, v0, u1, v1 = decals.window(SHEETS[sheet], name)
         origin = self.point(along, y - height / 2, out) - self.right * width / 2
         mesh.sheet(origin, self.right, (0, 1, 0), width, height, sheet, tint, uv=(u1, v0, u0, v1) if flip else (u0, v0, u1, v1), alpha=alpha)
 
@@ -99,14 +99,15 @@ def around(low, high):
     return [Face(low, high, side) for side in ("-x", "+x", "-z", "+z")]
 
 # Pictures on the ground lie on top of each other in this order.
-LAYERS = {"patch": 0.002, "grime": 0.003, "tyres": 0.004, "dirt": 0.004, "oil": 0.005, "crack": 0.005, "manhole": 0.006, "drain": 0.006, "puddle": 0.006}
+SHEETS = {"decals": decals.DECALS, "markings": decals.MARKINGS, "wear": decals.WEAR}
+LAYERS = {"repair": 0.002, "damp": 0.003, "drift": 0.004, "dust": 0.004, "litter": 0.007, "joints": 0.005, "crackle": 0.003, "blotch": 0.003, "patch": 0.002, "grime": 0.003, "tyres": 0.004, "dirt": 0.004, "oil": 0.005, "crack": 0.005, "manhole": 0.006, "drain": 0.006, "puddle": 0.006}
 
 
 def ground(name, x, z, width, height, yaw=0.0, y=0.0, tint=WHITE, alpha=1.0, sheet="decals", flip=False, uv=None):
     """Picture on the ground. Without yaw its upper side points to the north (-z)."""
     angle = math.radians(yaw)
     right, up = np.array((math.cos(angle), 0, math.sin(angle))), np.array((math.sin(angle), 0, -math.cos(angle)))
-    u0, v0, u1, v1 = uv or decals.window(decals.DECALS if sheet == "decals" else decals.MARKINGS, name)
+    u0, v0, u1, v1 = uv or decals.window(SHEETS[sheet], name)
     layer = LAYERS.get(name, 0.007) + 0.001 * random.random()
     mesh.sheet(np.array((x, y + layer, z)) - right * width / 2 - up * height / 2, right, up, width, height, sheet, tint,
                uv=(u1, v0, u0, v1) if flip else (u0, v0, u1, v1), alpha=alpha)
@@ -373,7 +374,7 @@ def soft_noise(points, size, seed):
                 result = result + weight * table[(cell[:, 0] + x) % 32, (cell[:, 1] + y) % 32, (cell[:, 2] + z) % 32]
     return result
 
-FLAT = ("decals", "markings", "pane", "lamp", "glow", "window", "water")
+FLAT = ("decals", "markings", "wear", "pane", "lamp", "glow", "window", "water")
 
 
 def shade_corners(rays=28, distance=2.2):
@@ -456,7 +457,7 @@ def check(boxes, size=(38, 32), ground=None):
         far = max(far, gap.max())
     from mathutils import Vector
     from mathutils.bvhtree import BVHTree
-    solid = [p for p in mesh.pieces if p["material"] not in ("decals", "markings")]
+    solid = [p for p in mesh.pieces if p["material"] not in ("decals", "markings", "wear")]
     offsets = np.cumsum([0] + [len(p["positions"]) for p in solid])
     tree = BVHTree.FromPolygons(np.concatenate([p["positions"] for p in solid]).tolist(), np.concatenate([p["faces"] + o for p, o in zip(solid, offsets)]).tolist())
     deepest = 0.0
@@ -498,6 +499,9 @@ def materials():
         "markings": surface(0, 1, "BLEND"), "decals": surface(2, 3, "BLEND"),
         "window": {"pbrMetallicRoughness": {"metallicFactor": 0.55, "roughnessFactor": 0.14}},
         "pane": {"pbrMetallicRoughness": {"baseColorFactor": [0.55, 0.7, 0.72, 0.07], "metallicFactor": 0.2, "roughnessFactor": 0.06}, "alphaMode": "BLEND"},
+        "wear": surface(5, 6, "BLEND"),
+        # Landscape far away: colors of the corners only, so no picture can repeat
+        "far": {"pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": 1.0}},
         "leaves": {"pbrMetallicRoughness": {"baseColorTexture": {"index": 4}, "metallicFactor": 0, "roughnessFactor": 0.8}, "alphaMode": "MASK", "alphaCutoff": 0.4, "doubleSided": True},
         "fronds": {"pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": 0.75}, "doubleSided": True},
         "cloth": {"pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": 0.95}, "doubleSided": True},

@@ -1,6 +1,6 @@
 """Renders pictures of a map model with the materials of the game, for a look at it without the engine.
 
-Usage: python map_preview.py <mod folder> <map.glb> <output folder> [samples] <name=x,y,z:x,y,z> ...
+Usage: python map_preview.py <mod folder> <map.glb> <output folder> [samples] [sun=height,yaw] <name=x,y,z:x,y,z> ...
 Every view has the position of the camera and the point it looks at, in the coordinates of the game.
 The light is only similar to that of the game.
 """
@@ -86,7 +86,7 @@ def surface(material, info, folder):
 def main():
     folder, model, target = sys.argv[1:4]
     samples = int(sys.argv[4]) if sys.argv[4].isdigit() else 24
-    views = [v for v in sys.argv[4:] if "=" in v]
+    views = [v for v in sys.argv[4:] if "=" in v and not v.startswith("sun=")]
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=os.path.abspath(model))
     known = {}
@@ -124,8 +124,9 @@ def main():
     nodes["Background"].inputs[1].default_value = 1.0
     sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
     sun.data.energy, sun.data.angle, sun.data.color = 4.2, 0.009, (1, 0.93, 0.82)
-    # The game turns its sun by (-43, -37) degrees.
-    a, b = math.radians(-43), math.radians(-37)
+    # Every map has its own sun. The game turns it by (-height, yaw) degrees.
+    height, yaw = next(([float(v) for v in text[4:].split(",")] for text in sys.argv[4:] if text.startswith("sun=")), (43, -37))
+    a, b = math.radians(-height), math.radians(yaw)
     ray = Vector((-math.sin(b) * math.cos(a), math.cos(b) * math.cos(a), math.sin(a)))
     sun.rotation_euler = ray.to_track_quat("-Z", "Y").to_euler()
     scene.collection.objects.link(sun)
