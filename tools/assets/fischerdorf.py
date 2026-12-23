@@ -68,13 +68,19 @@ def land():
 
 # ---------- Houses ----------
 
+def climbable(place):
+    """Beside the stairs one can jump on low walls and gets close to the windows above."""
+    return any(math.hypot(place[0] - x, place[2] - z) < 3.4 for x, z in ((-19.5, 6), (1.5, 6), (20.5, 6), (0.5, -6.5)))
+
+
 def shuttered(face, a, y, width=0.95, height=1.35, tint=SEA_GREEN, lit=False, shut=False, leak=True, reachable=False):
     """Window with a deep stone frame and wooden shutters. Out of reach the shutters stand open at any angle."""
     tint = shade(tint, random.uniform(0.82, 1.06))
-    deep = 0.095
+    # Within reach everything stays closer to the wall, because players collide only with the wall itself.
+    deep = 0.06 if reachable else 0.095
     for p, q, r_, t in ((a - width / 2 - 0.12, y - 0.1, a - width / 2, y + height + 0.12), (a + width / 2, y - 0.1, a + width / 2 + 0.12, y + height + 0.12), (a - width / 2, y + height, a + width / 2, y + height + 0.12)):
         face.box(p, q, r_, t, -0.02, deep, STUCCO, WHITEWASH, 0.012)
-    face.box(a - width / 2 - 0.18, y - 0.16, a + width / 2 + 0.18, y - 0.06, -0.02, 0.145, CONCRETE, STONE, 0.015)
+    face.box(a - width / 2 - 0.18, y - 0.16, a + width / 2 + 0.18, y - 0.06, -0.02, 0.1 if reachable else 0.145, CONCRETE, STONE, 0.015)
     if not shut:
         face.flat(a - width / 2, y - 0.06, a + width / 2, y + height, 0.006, "glow" if lit else "window", (255, 255, 255) if lit else shade((112, 126, 134), random.uniform(0.75, 1.15)))
         for p, q, r_, t in ((a - 0.025, y, a + 0.025, y + height), (a - width / 2, y + height * 0.62, a + width / 2, y + height * 0.62 + 0.04), (a - width / 2, y - 0.06, a - width / 2 + 0.05, y + height), (a + width / 2 - 0.05, y - 0.06, a + width / 2, y + height),
@@ -239,7 +245,7 @@ def house(x0, z0, x1, z1, base, height, tint, shutters=SEA_GREEN, floor_doors=()
                 a = face.start + (i + 0.5) * length / count
                 if any(abs(a - d[1]) < 1.35 and level < d[2] + 2.6 for d in doors):
                     continue
-                shuttered(face, a, level, tint=shutters, lit=random.random() < 0.04, shut=random.random() < 0.18, reachable=level < base + 3.2)
+                shuttered(face, a, level, tint=shutters, lit=random.random() < 0.04, shut=random.random() < 0.18, reachable=level < base + 3.2 or climbable(face.point(a, level)))
     if roof:
         pitched(x0, z0, x1, z1, base + height, shade((255, 250, 244), random.uniform(0.9, 1)), tint)
 

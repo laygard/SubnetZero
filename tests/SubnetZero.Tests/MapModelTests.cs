@@ -14,7 +14,9 @@ namespace SubnetZero.Tests;
 internal static class MapModelTests
 {
     private const float Reach = 0.2f;
-    private const float HeightOfPlayers = 3.1f;
+
+    // 1.80 m tall, and a jump lifts the head by 5.6² / (2 * 15) = 1.05 m.
+    private const float HeightOfPlayers = 2.86f;
 
     [Test]
     public static void ModelsOfTheMapsFitTheirCollision()

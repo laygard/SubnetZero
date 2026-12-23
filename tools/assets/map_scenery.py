@@ -76,7 +76,7 @@ def tree(x, z, y=0.0, height=6.5, radius=2.4, tint=(150, 186, 104), trunk=0.17, 
     seed = random.uniform(0, 6.28)
     lean = random.uniform(-0.25, 0.25, 2)
     middle = np.array((x + lean[0], y + height - radius * 0.86, z + lean[1]))
-    fork = np.array((x + lean[0] * 0.3, max(y + 2.75, middle[1] - radius * 0.85), z + lean[1] * 0.3))
+    fork = np.array((x + lean[0] * 0.3, max(y + 3.05, middle[1] - radius * 0.85), z + lean[1] * 0.3))
     detail = leaves >= 500
     mesh.lathe((x, y - 0.05, z), fork - (x, y - 0.05, z), [(0, trunk * 1.45), (0.12, trunk * 1.2), (0.4, trunk * 1.03), (np.linalg.norm(fork - (x, y - 0.05, z)), trunk * 0.86)], STUCCO, bark, 10 if detail else 6, False)
     ends = []
