@@ -287,9 +287,9 @@ def raider(k):
         k.add(below, bones=None)
     laces(k, shoes, 0.2)
     legs = tree_of(pants)
-    lining(pants, 0.025, 0.004)
+    lining(pants, 0.022, 0.009)
     sleeves, trunk = tree_of(coat), trunk_of(k, coat)
-    lining(coat, 0.03, 0.005)
+    lining(coat, 0.02, 0.009)
     k.cut(pants, 5000)
     k.cut(coat, 6200)
     mask, centre = head(k)
@@ -539,10 +539,10 @@ def unit(k):
 
         # Knee: soft pad with a hard cap and two straps
         knee = Vector(human.joints["r-knee"]) * Vector((side, 1, 1))
-        both = {"lower_leg" + tail: 0.62, "upper_leg" + tail: 0.38}
-        k.band("vest", knee, (0, 0, 1), 0.18, legs, bones=both, count=11, thickness=0.006, across=5, bulge=0.005, part=(-74, 74), reach=0.2, inside=True, sink=0.022)
-        k.band("gear", knee + Vector((0, 0, 0.003)), (0, 0, 1), 0.125, tree_of(k.parts[-1]), bones=both, count=10, thickness=0.006, across=5, bulge=0.009, part=(-50, 50), reach=0.2)
-        for z in (0.058, -0.066):
+        both = {"lower_leg" + tail: 0.5, "upper_leg" + tail: 0.5}
+        k.band("vest", knee, (0, 0, 1), 0.145, legs, bones=both, count=11, thickness=0.006, across=5, bulge=0.005, part=(-74, 74), reach=0.2, inside=True, sink=0.022)
+        k.band("gear", knee + Vector((0, 0, 0.003)), (0, 0, 1), 0.108, tree_of(k.parts[-1]), bones=both, count=10, thickness=0.006, across=5, bulge=0.009, part=(-50, 50), reach=0.2)
+        for z in (0.05, -0.052):
             k.band("gear", knee + Vector((0, 0, z)), (0, 0, 1), 0.02, legs, bones={("upper_leg" if z > 0 else "lower_leg") + tail: 1}, count=18, thickness=0.005, across=2, reach=0.2, inside=True)
         p, way = limb(human, "upper_leg", 0.5, side)
         if side > 0:
