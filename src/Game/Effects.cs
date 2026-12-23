@@ -8,6 +8,7 @@ public static class Effects
 {
     public const double FlameSeconds = 0.5;
     public const double ConfettiSeconds = 2.6;
+    public const double DustSeconds = 0.6;
     private const float FlameSpeed = 17;
 
     private static readonly StandardMaterial3D m_Flame = new()
@@ -39,6 +40,43 @@ public static class Effects
         InterpolationMode = Gradient.InterpolationModeEnum.Constant,
         Colors = [new Color(0.95f, 0.25f, 0.3f), new Color(1, 0.8f, 0.15f), new Color(0.2f, 0.75f, 0.35f), new Color(0.2f, 0.5f, 0.95f), new Color(0.95f, 0.45f, 0.8f), Colors.White],
         Offsets = [0, 0.17f, 0.33f, 0.5f, 0.67f, 0.83f],
+    };
+
+    private static readonly StandardMaterial3D m_DustMaterial = new()
+    {
+        Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+        BillboardMode = BaseMaterial3D.BillboardModeEnum.Particles,
+        BillboardKeepScale = true,
+        VertexColorUseAsAlbedo = true,
+        AlbedoTexture = SmokeCloud.Puff,
+        Roughness = 1,
+    };
+
+    private static readonly Gradient m_DustColors = new()
+    {
+        Colors = [new Color(0.66f, 0.63f, 0.58f, 0.55f), new Color(0.62f, 0.6f, 0.56f, 0)],
+        Offsets = [0, 1],
+    };
+
+    /// <summary>Broken plaster where a bullet has hit.</summary>
+    public static CpuParticles3D Dust(Vector3 position, Vector3 normal) => new()
+    {
+        Position = position + (normal * 0.03f),
+        Amount = 5,
+        Lifetime = DustSeconds,
+        OneShot = true,
+        Explosiveness = 1,
+        Emitting = true,
+        Direction = normal,
+        Spread = 35,
+        InitialVelocityMin = 0.3f,
+        InitialVelocityMax = 1.2f,
+        Gravity = new Vector3(0, -0.6f, 0),
+        ScaleAmountMin = 0.5f,
+        ScaleAmountMax = 1.4f,
+        ColorRamp = m_DustColors,
+        Mesh = new QuadMesh { Size = Vector2.One * 0.16f, Material = m_DustMaterial },
+        CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
     };
 
     public static Color PartyColor(uint seed) => m_PartyColors.Colors[(int)(seed / 7 % (uint)m_PartyColors.Colors.Length)];

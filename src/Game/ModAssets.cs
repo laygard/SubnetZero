@@ -15,9 +15,12 @@ namespace SubnetZero.Game;
 public sealed class ModAssets(ModContent content) : IDisposable
 {
     private readonly Dictionary<string, Node3D?> m_Models = [];
+    private const float StainMeters = 13;
+
     private readonly Dictionary<string, Texture2D?> m_Textures = [];
     private readonly Dictionary<string, AudioStream?> m_Sounds = [];
     private readonly Dictionary<string, StandardMaterial3D> m_Surfaces = [];
+    private static readonly ImageTexture m_Stains = CreateStains();
 
     public ModContent Content => content;
 
@@ -171,7 +174,7 @@ public sealed class ModAssets(ModContent content) : IDisposable
         Texture2D? normal = Texture(info.Normal);
         bool textured = info.Albedo is not null || normal is not null || orm is not null;
         float scale = 1 / Mathf.Max(info.Meters, 0.01f);
-        return new StandardMaterial3D
+        var material = new StandardMaterial3D
         {
             ResourceName = info.Id,
             AlbedoColor = Color.FromString(info.Color ?? "#ffffff", Colors.Gray),
@@ -194,6 +197,60 @@ public sealed class ModAssets(ModContent content) : IDisposable
             Uv1Scale = new Vector3(scale, scale, scale),
             TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
         };
+        if (textured && world)
+        {
+            // Large soft stains over everything, so that the eye does not find the repetition of the picture.
+            material.DetailEnabled = true;
+            material.DetailBlendMode = BaseMaterial3D.BlendModeEnum.Mul;
+            material.DetailAlbedo = m_Stains;
+            material.DetailUVLayer = BaseMaterial3D.DetailUV.UV2;
+            material.Uv2Triplanar = true;
+            material.Uv2WorldTriplanar = true;
+            material.Uv2TriplanarSharpness = 2;
+            material.Uv2Scale = Vector3.One / StainMeters;
+        }
+
+        return material;
+    }
+
+    /// <summary>Between light grey and white, without a visible edge where it repeats.</summary>
+    private static ImageTexture CreateStains()
+    {
+        const int size = 256;
+        var image = Image.CreateEmpty(size, size, false, Image.Format.Rgb8);
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float value = 0;
+                float strength = 0.5f;
+                for (int cells = 3; cells <= 48; cells *= 2)
+                {
+                    value += strength * SoftNoise(x / (float)size * cells, y / (float)size * cells, cells);
+                    strength *= 0.5f;
+                }
+
+                float light = Mathf.Lerp(0.62f, 1, Mathf.SmoothStep(0.25f, 0.62f, value));
+                image.SetPixel(x, y, new Color(light, light * 0.99f, light * 0.97f));
+            }
+        }
+
+        image.GenerateMipmaps();
+        return ImageTexture.CreateFromImage(image);
+    }
+
+    private static float SoftNoise(float x, float y, int cells)
+    {
+        (int column, int row) = ((int)x, (int)y);
+        (float right, float down) = (Mathf.SmoothStep(0, 1, x - column), Mathf.SmoothStep(0, 1, y - row));
+        float At(int c, int r)
+        {
+            uint value = ((uint)(c % cells) * 374761393u) + ((uint)(r % cells) * 668265263u) + ((uint)cells * 2246822519u);
+            value = (value ^ (value >> 13)) * 1274126177u;
+            return (value ^ (value >> 16)) / (float)uint.MaxValue;
+        }
+
+        return Mathf.Lerp(Mathf.Lerp(At(column, row), At(column + 1, row), right), Mathf.Lerp(At(column, row + 1), At(column + 1, row + 1), right), down);
     }
 
     private Texture2D? Texture(string? reference)
