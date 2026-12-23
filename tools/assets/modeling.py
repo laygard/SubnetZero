@@ -8,6 +8,7 @@ import os
 import bpy  # isort: skip  (makes the other modules available)
 import bmesh
 from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
 
 
 def reset():
@@ -402,7 +403,17 @@ def surface(name, color, roughness, metallic, wear=0.0, wear_color=(0.5, 0.5, 0.
         edges = nodes.new("ShaderNodeBevel")
         edges.samples = 6
         edges.inputs["Radius"].default_value = rounding
-        links.new(edges.outputs[0], bumps.inputs["Normal"])
+        # Thin sheets have no room for a radius. There the plain normal stays.
+        side = nodes.new("ShaderNodeVectorMath")
+        side.operation = "DOT_PRODUCT"
+        links.new(edges.outputs[0], side.inputs[0])
+        links.new(normal, side.inputs[1])
+        choice = nodes.new("ShaderNodeMix")
+        choice.data_type = "VECTOR"
+        links.new(math_node("GREATER_THAN", side.outputs["Value"], 0.45), choice.inputs[0])
+        links.new(nodes.new("ShaderNodeNewGeometry").outputs["Normal"], choice.inputs[4])
+        links.new(edges.outputs[0], choice.inputs[5])
+        links.new(choice.outputs[1], bumps.inputs["Normal"])
     links.new(bumps.outputs[0], diffuse.inputs["Normal"])
     output = nodes.new("ShaderNodeOutputMaterial")
     image = nodes.new("ShaderNodeTexImage")
@@ -436,8 +447,28 @@ def show(material):
 
 # ---------- Baking and export ----------
 
-def join(parts, weighted=False):
-    """One object of all parts. weighted keeps large flat faces flat next to small rounded edges."""
+def _seen_from_outside(mesh_data, rays=72):
+    """Marks the faces from which at least one of many lines leaves the model without hitting anything."""
+    tree = BVHTree.FromBMesh(mesh_data)
+    ways = [Vector(v).normalized() for v in ((0, 1, 0), (0, -1, 0), (1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1), (0.08, 1, 0.05), (-0.08, 1, -0.05), (0.2, -1, 0.15), (-0.2, -1, 0.15))]
+    for i in range(rays):
+        # Evenly spread over the whole sphere
+        z, a = 1 - (2 * i + 1) / rays, i * 2.39996
+        r = math.sqrt(1 - z * z)
+        ways.append(Vector((r * math.cos(a), r * math.sin(a), z)))
+    seen = {}
+    for face in mesh_data.faces:
+        normal, middle = face.normal, face.calc_center_median()
+        points = [middle, *(v.co.lerp(middle, 0.12) for v in face.verts), *((a.co + b.co).lerp(middle * 2, 0.12) / 2 for a, b in zip(face.verts, face.verts[1:]))]
+        seen[face] = any(tree.ray_cast(point + normal * 0.00004, way, 5.0)[0] is None for way in ways if way.dot(normal) > 0.02 for point in points)
+    return seen
+
+
+def join(parts, weighted=False, clean=False):
+    """One object of all parts. weighted keeps large flat faces flat next to small rounded edges.
+
+    clean removes faces that nobody can see because they are inside other parts. That saves a third of the size.
+    """
     flat = []
     for part in parts:
         flat.extend(part if isinstance(part, (list, tuple)) else [part])
@@ -452,6 +483,9 @@ def join(parts, weighted=False):
     bm = bmesh.new()
     bm.from_mesh(mesh)
     bmesh.ops.triangulate(bm, faces=bm.faces)
+    if clean:
+        bm.normal_update()
+        bmesh.ops.delete(bm, geom=[face for face, seen in _seen_from_outside(bm).items() if not seen], context="FACES")
     bm.to_mesh(mesh)
     bm.free()
     mesh.shade_smooth()

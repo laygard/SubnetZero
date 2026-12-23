@@ -150,12 +150,14 @@ def main():
         reset()
         surfaces_of_this = surfaces()
         parts, muzzle, support, *left = builder(surfaces_of_this)
-        item = join(list(flat(parts)), weighted=True)
+        item = join(list(flat(parts)), weighted=True, clean=True)
         touched(surfaces_of_this.values(), [(0, -0.01, -0.03), support or (0, 0, -9)])
         item.name = name
         if not shapes:
             # What the player holds close to the eyes gets the large pictures.
             close = builder not in WITHOUT_LEFT_HAND or builder in (knife, machete, crowbar, axe, charge)
+            # The surfaces take several samples of their own, so few are enough here.
+            bpy.context.scene.cycles.samples = 6
             bake(item, name, 1024 if close else 512)
         anchor("muzzle", muzzle, item)
         if builder not in WITHOUT_LEFT_HAND:
