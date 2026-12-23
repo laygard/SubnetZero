@@ -23,7 +23,7 @@ public sealed partial class Hud : Control
     private readonly Label m_Host = CreateLabel(24);
     private readonly Label m_Match = CreateLabel(30);
     private readonly Label m_Center = CreateLabel(30);
-    private readonly Label m_Banner = CreateLabel(46);
+    private readonly Label m_Banner = CreateLabel(40);
     private readonly Label m_Controls = CreateLabel(20);
     private readonly Label m_Messages = CreateLabel(20);
     private readonly Label m_Score = CreateLabel(24);
@@ -75,7 +75,7 @@ public sealed partial class Hud : Control
         Place(m_Match, LayoutPreset.CenterTop, new Vector2(-450, 20), new Vector2(900, 36), HorizontalAlignment.Center);
         Place(m_Controls, LayoutPreset.CenterBottom, new Vector2(-500, -36), new Vector2(1000, 26), HorizontalAlignment.Center);
         Place(m_Center, LayoutPreset.Center, new Vector2(-450, 110), new Vector2(900, 40), HorizontalAlignment.Center);
-        Place(m_Banner, LayoutPreset.CenterTop, new Vector2(-450, 146), new Vector2(900, 56), HorizontalAlignment.Center);
+        Place(m_Banner, LayoutPreset.CenterTop, new Vector2(-450, 152), new Vector2(900, 50), HorizontalAlignment.Center);
         Place(m_Messages, LayoutPreset.TopRight, new Vector2(-760, 66), new Vector2(700, 26), HorizontalAlignment.Right);
         Place(m_ModLines, LayoutPreset.CenterLeft, new Vector2(60, 60));
         Place(m_Score, LayoutPreset.Center, new Vector2(-480, -330));
@@ -224,7 +224,7 @@ public sealed partial class Hud : Control
         m_CoverLeft -= delta;
         m_Cover.Visible &= m_CoverLeft > 0;
         m_MessageList.RemoveAll(message => message.Left <= 0);
-        m_Messages.Text = string.Join('\n', m_MessageList.TakeLast(5).Select(message => message.Text));
+        m_Messages.Text = string.Join('\n', m_MessageList.TakeLast(3).Select(message => message.Text));
         m_HitMarkerLeft -= delta;
         m_NoticeLeft -= delta;
         m_BannerLeft -= delta;
