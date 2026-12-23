@@ -143,6 +143,10 @@ Mit `armor` schützt sie. Ohne ist es ein einfacher Gegenstand, den Skripte mit 
 - **Kollision kommt immer aus `boxes`**, auch wenn es ein Modell gibt. Server und Spieler rechnen damit exakt gleich.
 - `"visible": false` macht einen Quader unsichtbar, wenn ihn das Modell zeichnet.
 - Heißt ein Material im Modell wie ein Material aus den Mods (`base:brick`), wird es dadurch ersetzt. Das Modell braucht dann keine eigenen Bilder.
+- Farben an den Eckpunkten des Modells (`COLOR_0`) werden mit der Oberfläche multipliziert. So bekommen Teile mit demselben Material verschiedene Farben, Schmutz und Schatten in Ecken. `base:metal` und `base:cladding` sind dafür fast weiß.
+- Andere Materialien bleiben, wie sie im Modell stehen, zum Beispiel Schilder mit Transparenz oder leuchtende Lampen.
+- Ein großes Modell am besten in mehrere Objekte teilen, etwa Felder von 25 m. Das Spiel zeichnet nur, was im Bild ist, und speichert die Eckpunkte genauer.
+- Das Modell zeigt nur feste Teile und muss zur Kollision passen: In Reichweite der Spieler höchstens wenige Zentimeter Abstand.
 - `yaw` ist die Blickrichtung in Grad, 0 schaut nach -Z.
 - `"group": "attack"` bei einem Startpunkt reserviert ihn für eine Seite. Skripte wählen die Seite mit `player:set_spawn_group("attack")`.
 - **Für den Taktik-Modus** braucht eine Map Startpunkte mit den Gruppen `attack` und `defend` und die Zonen `site_a`, `site_b`, `buy_attack` und `buy_defend`.
@@ -150,7 +154,9 @@ Mit `armor` schützt sie. Ohne ist es ein einfacher Gegenstand, den Skripte mit 
 - Für 32 Spieler sollten es mindestens 32 Startpunkte sein.
 - Licht wird live berechnet. Vorberechnen ist nicht nötig.
 
-`tools/assets/maps.py` baut aus den Quadern automatisch ein Modell mit Sockeln, Rahmen und Kanten. So sind die beiden Maps des Grundspiels entstanden.
+`tools/assets/maps.py` baut aus den Quadern automatisch ein Modell mit Sockeln, Rahmen und Kanten. So sind die Testhalle und die Arena entstanden.
+
+Das Kraftwerk hat ein eigenes Skript, `tools/assets/power_plant.py`. Es zeigt, wie man ein Modell von Hand ausbaut, und prüft dabei, ob es zu den Quadern passt. Schilder und Markierungen zeichnet `tools/assets/decals.py`. `tools/assets/map_preview.py` macht Bilder einer Map ohne das Spiel.
 
 ## Figuren
 

@@ -197,6 +197,8 @@ public sealed class ModAssets(ModContent content) : IDisposable
             ResourceName = info.Id,
             AlbedoColor = Color.FromString(info.Color ?? "#ffffff", Colors.Gray),
             AlbedoTexture = Texture(info.Albedo),
+            // Models of maps can bring paint, dirt and shade as colors of their corners. Without them everything stays white.
+            VertexColorUseAsAlbedo = world,
             NormalEnabled = normal is not null,
             NormalTexture = normal,
             AOEnabled = orm is not null,
