@@ -20,6 +20,8 @@ internal static class Program
     /// <summary>Wrong settings. Starting again without a change makes no sense.</summary>
     private const int BadSettings = 2;
 
+    private const int InputPauseMilliseconds = 200;
+
     private static int Main(string[] args)
     {
         try
@@ -213,16 +215,22 @@ internal static class Program
     /// <summary>Ends quietly if there is no input, for example as a service. The server goes on.</summary>
     private static void ReadCommands(AdminConsole console)
     {
-        try
+        while (true)
         {
-            while (Console.ReadLine() is string line)
+            try
             {
+                if (Console.ReadLine() is not string line)
+                {
+                    return;
+                }
+
                 console.Execute(line, Console.WriteLine);
             }
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)
-        {
-            // No usable input. Signals still work.
+            catch (IOException)
+            {
+                // A pipe from systemd reports an error when it is only empty. The next command may come at any time.
+                Thread.Sleep(InputPauseMilliseconds);
+            }
         }
     }
 }

@@ -1,0 +1,10 @@
+# Takes commands for the running service, for example:
+#   echo "say Pizza is here" | sudo tee /run/subnetzero-server
+[Unit]
+Description=Commands for the SubnetZero server
+PartOf=subnetzero-server.service
+
+[Socket]
+ListenFIFO=/run/subnetzero-server
+SocketMode=0600
+RemoveOnStop=true
