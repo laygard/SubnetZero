@@ -158,6 +158,12 @@ public sealed class GameClient : IDisposable
 
     public Weapon ActiveWeapon => Weapons[m_State.Active.Weapon];
 
+    /// <summary>What the next pull of the trigger does with the weapon in the hands.</summary>
+    public FireMode ActiveFireMode => WeaponHandling.FireModeOf(m_State, ActiveWeapon);
+
+    /// <summary>False if the weapon has only one fire mode, then there is nothing worth showing.</summary>
+    public bool HasFireModes => ActiveWeapon.Modes.Count > 1;
+
     // Wishes, sent along with every input. The server applies them when the rules allow it.
     public byte WantedPrimary { get; set; } = byte.MaxValue;
     public byte WantedSecondary { get; set; } = byte.MaxValue;

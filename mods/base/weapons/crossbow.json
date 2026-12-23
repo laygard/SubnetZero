@@ -32,6 +32,9 @@
     "gravity": 0.35,
     "model": "assets/weapons/bolt.glb"
   },
+  "cycle": "none",
+  "reloadStyle": "front",
+  "flash": 0,
   "recoilRecoveryPerSecond": 6,
   "recoil": [
     [0, 0],

@@ -24,10 +24,12 @@
   "spreadRunning": 4.2,
   "spreadInAir": 12,
   "spinUpSeconds": 0.6,
+  "aim": {"enabled": false},
+  "reloadStyle": "belt",
   "recoilRecoveryPerSecond": 4,
   "recoil": [
     [0, 0],
-    [0.0, 0.8],
+    [0.0, 0.9],
     [0.0, 1.51],
     [0.0, 2.13],
     [-0.08, 2.67],

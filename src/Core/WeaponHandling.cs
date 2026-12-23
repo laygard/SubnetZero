@@ -5,7 +5,8 @@ using System.Numerics;
 namespace SubnetZero.Core;
 
 /// <summary>Weapon and ammunition in one slot. For grenades the magazine is the number that is carried.</summary>
-public record struct WeaponSlot(byte Weapon, short Magazine, short Reserve)
+/// <param name="Mode">Position in the list of the weapon's fire modes. Stays with a weapon that is dropped.</param>
+public record struct WeaponSlot(byte Weapon, short Magazine, short Reserve, byte Mode = 0)
 {
     public const byte NoWeapon = byte.MaxValue;
 
@@ -70,7 +71,7 @@ public static class WeaponHandling
 
         state.Melee = Full(weapons, weapons.Fitting(byte.MaxValue, 3));
         Hold(ref state, 3);
-        state.Zoomed = false;
+        (state.Zoomed, state.AimShare) = (false, 0);
     }
 
     /// <summary>
@@ -136,7 +137,7 @@ public static class WeaponHandling
             WeaponSlot content = state.SlotAt(slot);
             if (!content.IsEmpty)
             {
-                SlotOf(ref state, slot) = Full(weapons, content.Weapon);
+                SlotOf(ref state, slot) = Full(weapons, content.Weapon) with { Mode = content.Mode };
             }
         }
 
@@ -150,7 +151,8 @@ public static class WeaponHandling
         state.ActiveSlot = slot;
         state.CooldownTicks = 0;
         state.ReloadTicks = 0;
-        state.RecoilShots = 0;
+        state.AimShare = 0;
+        Recoil.ChangeWeapon(ref state);
         state.BurstLeft = 0;
         state.SpinTicks = 0;
     }
@@ -175,7 +177,8 @@ public static class WeaponHandling
             state.ActiveSlot = input.Slot;
             state.CooldownTicks = (ushort)MathF.Ceiling(SwitchSeconds * tickRate);
             state.ReloadTicks = 0;
-            state.RecoilShots = 0;
+            state.AimShare = 0;
+            Recoil.ChangeWeapon(ref state);
             state.BurstLeft = 0;
             state.SpinTicks = 0;
         }
@@ -183,10 +186,18 @@ public static class WeaponHandling
         ref WeaponSlot slot = ref SlotOf(ref state, state.ActiveSlot);
         Weapon weapon = weapons[slot.Weapon];
         UpdateReload(ref state, ref slot, weapon, input, tickRate);
-        state.Zoomed = weapon.HasZoom && input.Buttons.HasFlag(InputButtons.Zoom) && state.ReloadTicks == 0;
+        UpdateAim(ref state, weapon, input, tickRate);
+        Recoil.Step(ref state, weapon, tickRate);
+        bool changesMode = input.Buttons.HasFlag(InputButtons.FireMode);
+        if (changesMode && !state.FireModeHeld && state.BurstLeft == 0)
+        {
+            slot.Mode = (byte)((slot.Mode + 1) % weapon.Modes.Count);
+        }
 
+        state.FireModeHeld = changesMode;
+        FireMode mode = FireModeOf(state, weapon);
         bool trigger = input.Buttons.HasFlag(InputButtons.Fire) && !state.Frozen;
-        bool pulled = trigger && (weapon.Automatic || !state.TriggerHeld);
+        bool pulled = trigger && (mode == FireMode.Automatic || !state.TriggerHeld);
         state.TriggerHeld = trigger;
         if (state.Frozen || state.ReloadTicks > 0 || slot.Magazine == 0)
         {
@@ -205,13 +216,8 @@ public static class WeaponHandling
         pulled |= state.BurstLeft > 0;
         if (!pulled || state.CooldownTicks > 0 || state.ReloadTicks > 0 || (weapon.Magazine > 0 && slot.Magazine == 0))
         {
-            if (state.CooldownTicks == 0)
-            {
-                state.RecoilShots = MathF.Max(0, state.RecoilShots - (weapon.RecoilRecoveryPerSecond / tickRate));
-            }
-
             // Semi-automatic: a click that came slightly too early still counts once the weapon is ready.
-            if (pulled && !weapon.Automatic && state.CooldownTicks > 0 && state.BurstLeft == 0)
+            if (pulled && mode != FireMode.Automatic && state.CooldownTicks > 0 && state.BurstLeft == 0)
             {
                 state.TriggerHeld = false;
             }
@@ -219,13 +225,13 @@ public static class WeaponHandling
             return null;
         }
 
-        Vector2 recoil = weapon.RecoilAt(state.RecoilShots);
+        Vector2 recoil = state.RecoilOffset;
         var shot = new Shot(
             slot.Weapon, state.EyePosition, input.Yaw + recoil.X, Math.Clamp(input.Pitch + recoil.Y, -PlayerInput.MaxPitch, PlayerInput.MaxPitch),
             SpreadOf(state, weapon, movement), (input.Sequence * 2654435761u) ^ 0x5A5A5A5A);
-        state.BurstLeft = (byte)((state.BurstLeft > 0 ? state.BurstLeft : weapon.Burst) - 1);
+        state.BurstLeft = (byte)((state.BurstLeft > 0 ? state.BurstLeft : mode == FireMode.Burst ? weapon.Burst : 1) - 1);
         state.CooldownTicks = (ushort)(state.BurstLeft > 0 ? weapon.BurstIntervalTicks(tickRate) : weapon.FireIntervalTicks(tickRate));
-        state.RecoilShots = MathF.Min(state.RecoilShots + 1, weapon.Recoil.Count - 1);
+        Recoil.Kick(ref state, weapon, shot.Seed, mode == FireMode.Automatic || state.BurstLeft > 0, tickRate);
         if (weapon.Magazine > 0)
         {
             slot.Magazine--;
@@ -233,6 +239,9 @@ public static class WeaponHandling
 
         return shot;
     }
+
+    /// <summary>What the next pull of the trigger does.</summary>
+    public static FireMode FireModeOf(in PlayerState state, Weapon weapon) => weapon.Modes[Math.Min(state.Active.Mode, weapon.Modes.Count - 1)];
 
     /// <summary>Current inaccuracy in radians. Also used for the size of the crosshair.</summary>
     public static float SpreadOf(in PlayerState state, Weapon weapon, MovementSettings movement)
@@ -247,8 +256,10 @@ public static class WeaponHandling
             // Walking slowly is still accurate, only above walking speed it gets worse.
             float speed = new Vector2(state.Velocity.X, state.Velocity.Z).Length();
             float running = Math.Clamp((speed - (movement.WalkSpeed * 0.6f)) / (movement.RunSpeed - (movement.WalkSpeed * 0.6f)), 0, 1);
-            float standing = state.Zoomed ? weapon.ZoomSpread : weapon.SpreadStanding;
-            degrees = standing + ((weapon.SpreadRunning - standing) * running);
+            // Over the sights both get better, but running stays running.
+            float aimed = weapon.CanAim ? 1 - (state.AimShare * (1 - weapon.AimSpreadFactor)) : 1;
+            float standing = state.Zoomed ? weapon.ZoomSpread : (weapon.SpreadStanding + Recoil.BloomOf(state, weapon)) * aimed;
+            degrees = standing + ((MathF.Max(standing, weapon.SpreadRunning * (1 + aimed) / 2) - standing) * running);
             if (state.Crouching)
             {
                 degrees *= CrouchSpreadFactor;
@@ -261,7 +272,16 @@ public static class WeaponHandling
     public static float SpeedFactor(in PlayerState state, WeaponCatalog weapons)
     {
         Weapon weapon = weapons[state.Active.Weapon];
-        return weapon.SpeedFactor * (state.Zoomed ? weapon.ZoomSpeedFactor : 1);
+        return weapon.SpeedFactor * (state.Zoomed ? weapon.ZoomSpeedFactor : weapon.CanAim ? 1 - (state.AimShare * (1 - weapon.AimSpeedFactor)) : 1);
+    }
+
+    /// <summary>Raises the weapon to the eye and lowers it again. A scope can only be used when it is there.</summary>
+    private static void UpdateAim(ref PlayerState state, Weapon weapon, in PlayerInput input, int tickRate)
+    {
+        bool wanted = (weapon.HasZoom || weapon.CanAim) && input.Buttons.HasFlag(InputButtons.Zoom) && state.ReloadTicks == 0;
+        float step = 1 / MathF.Max(1, weapon.AimSeconds * tickRate);
+        state.AimShare = Math.Clamp(state.AimShare + (wanted ? step : -step), 0, 1);
+        state.Zoomed = weapon.HasZoom && wanted && state.AimShare >= 1;
     }
 
     private static void UpdateReload(ref PlayerState state, ref WeaponSlot slot, Weapon weapon, in PlayerInput input, int tickRate)
@@ -273,7 +293,6 @@ public static class WeaponHandling
                 short amount = (short)Math.Min(weapon.Magazine - slot.Magazine, slot.Reserve);
                 slot.Magazine += amount;
                 slot.Reserve -= amount;
-                state.RecoilShots = 0;
             }
 
             return;

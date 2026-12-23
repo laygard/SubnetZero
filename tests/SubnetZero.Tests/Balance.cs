@@ -64,7 +64,7 @@ internal static class Balance
         double each = weapon.Damage * weapon.Pellets * share * Math.Pow(weapon.DamageKeptPer25m, meters / 25);
         int shots = (int)Math.Ceiling(100 / Math.Max(0.1, each));
         int reloads = weapon.Magazine > 0 ? (shots - 1) / weapon.Magazine : 0;
-        double pause = weapon.Burst > 1 ? (((weapon.Burst - 1) * 60 / weapon.BurstRpm) + (60 / weapon.FireRateRpm)) / weapon.Burst : 60 / weapon.FireRateRpm;
+        double pause = weapon.Modes[0] == FireMode.Burst ? (((weapon.Burst - 1) * 60 / weapon.BurstRpm) + (60 / weapon.FireRateRpm)) / weapon.Burst : 60 / weapon.FireRateRpm;
         double time = weapon.SpinUpSeconds + ((shots - 1) * pause) + (reloads * weapon.ReloadSeconds);
         return time > 10 ? "> 10 s" : time == 0 ? "sofort" : $"{time:F2} s";
     }

@@ -210,13 +210,13 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         float t = (float)(time % 1000);
         float yaw = MathF.Atan2(-way.X, -way.Z) + (error * ((0.7f * MathF.Sin((t * 2.3f) + seed)) + (0.3f * MathF.Sin((t * 5.9f) + (seed * 2)))));
         float pitch = MathF.Asin(Math.Clamp(way.Y / distance, -1, 1)) + (error * 0.6f * MathF.Sin((t * 3.1f) + (seed * 3)));
-        Vector2 recoil = weapon.RecoilAt(state.RecoilShots) * 0.7f;
+        Vector2 recoil = state.RecoilOffset * 0.7f;
         float off = TurnTowards(yaw - recoil.X, pitch - recoil.Y, delta, 1);
 
         InputButtons buttons = InputButtons.None;
         byte slot = BestSlot(state, distance);
         bool melee = weapon.Class == WeaponClass.Melee;
-        if (weapon.HasZoom && distance > 7 && state.ReloadTicks == 0)
+        if (((weapon.HasZoom && distance > 7) || (weapon.CanAim && distance > 14)) && state.ReloadTicks == 0)
         {
             buttons |= InputButtons.Zoom;
         }
@@ -224,7 +224,7 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         bool ready = time >= m_TargetSince && off < MathF.Atan(0.42f / distance) + 0.01f && (!weapon.HasZoom || state.Zoomed || distance <= 7);
         if (melee ? distance < weapon.Range + 0.3f : ready && !weapon.IsGrenade && distance < weapon.Range)
         {
-            buttons |= PullTrigger(weapon, distance, time);
+            buttons |= PullTrigger(weapon, WeaponHandling.FireModeOf(state, weapon), distance, time);
         }
         else
         {
@@ -260,9 +260,9 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         return new BotCommand(buttons, m_Yaw, m_Pitch, slot);
     }
 
-    private InputButtons PullTrigger(Weapon weapon, float distance, double time)
+    private InputButtons PullTrigger(Weapon weapon, FireMode mode, float distance, double time)
     {
-        if (!weapon.Automatic)
+        if (mode != FireMode.Automatic)
         {
             // Released for one tick between two shots.
             m_FirePressed = !m_FirePressed;

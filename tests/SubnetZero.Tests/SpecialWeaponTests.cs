@@ -39,7 +39,9 @@ internal static class SpecialWeaponTests
             (TestPlayer a, TestPlayer b) = FaceToFace(match, weapon.Class == WeaponClass.Melee || weapon.Range < 5 ? 1.5f : 6);
             Hold(match, a, weapon.Id);
             // Precision rifles are only accurate while aiming.
-            a.Buttons = InputButtons.Fire | InputButtons.Zoom;
+            a.Buttons = InputButtons.Zoom;
+            match.Run(0.4);
+            a.Buttons |= InputButtons.Fire;
             match.Run(1.6);
             WeaponStatistic used = match.Server.GetStatistics().FirstOrDefault(entry => entry.Id == weapon.Id);
             if (used is not { Shots: > 0, Hits: > 0, Damage: > 0 })
