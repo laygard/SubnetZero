@@ -287,7 +287,7 @@ def retarget(body, clip, t, loop, arms=False, settle=1.0):
         wanted = (places["foot" + tail][2] - clip.rest["foot" + tail][2]) * size + body.start["foot" + tail][2]
         ankle[2] = ankle[2] * (1 - settle) + wanted * settle
         rest = body.start["foot" + tail]
-        ball = body.start["toe" + tail]
+        ball = body.bones["foot" + tail][2]
         heel, inner, outer, tip = body.sole[tail]
         joint = foot @ (ball - rest)
         lowest = min([(foot @ (p - rest))[2] for p in (heel, inner, outer)] + [(joint + toe @ (tip - ball))[2]])
@@ -300,17 +300,17 @@ def retarget(body, clip, t, loop, arms=False, settle=1.0):
     return result, hips
 
 
-# name: (seconds, clip, loop, lean of the back, share of the movement of the back)
+# name: (seconds, clip, loop, lean of the upper back, share of the movement it takes part in). With a lean of 7 the weapon is level.
 CLIPS = {
     "idle": (3.0, "rifle-idle", True, 7, 0.4),
     "walk": (1.0, "rifle-walk", True, 8, 0.45),
-    "run": (0.7, "rifle-run", True, 15, 0.45),
-    "crouch": (3.0, "crouch-idle", True, 14, 0.3),
-    "crouch_walk": (1.2, "crouch-walk", True, 15, 0.4),
+    "run": (0.7, "rifle-run", True, 9, 0.3),
+    "crouch": (3.0, "crouch-idle", True, 4, 0.12),
+    "crouch_walk": (1.2, "crouch-walk", True, 5, 0.15),
     "jump": (1.0, "jump-air", True, 9, 0.4),
-    "death": (1.5, "death-b", False, 0, 1),
-    "death_2": (1.7, "death-c", False, 0, 1),
-    "death_3": (1.6, "death-d", False, 0, 1),
+    # To the knees and forwards, or backwards. The other two of the library throw the body through the air.
+    "death": (2.3, "death-a", False, 0, 1),
+    "death_2": (1.6, "death-d", False, 0, 1),
     "throw": (1.1, "grenade-throw", False, 7, 1),
     "hold_long": (3.0, "rifle-idle", True, 7, 0.4),
     "hold_short": (3.0, "rifle-idle", True, 7, 0.4),
@@ -381,7 +381,7 @@ def natural_speed(body, name):
     for i in range(count):
         turns, hips = retarget(body, clip, i / count, loop)
         solved = body.solve(turns, hips)
-        rows.append([solved["toe" + tail][1] for tail in ("_r", "_l")])
+        rows.append([solved["foot" + tail][1] + solved["foot" + tail][0] @ (body.bones["foot" + tail][2] - body.start["foot" + tail]) for tail in ("_r", "_l")])
     rows = np.array(rows)
     step = (np.roll(rows, -1, axis=0) - rows) * count / seconds
     low = rows[:, :, 2] < rows[:, :, 2].min() + 0.015
