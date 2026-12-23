@@ -31,6 +31,7 @@ public sealed class ServerHost : IDisposable
     private ServerHost(Running running, HashSet<string> trustedLibraries, Action<string>? log)
     {
         m_Running = running;
+        Port = running.Server.Port;
         m_TrustedLibraries = trustedLibraries;
         m_Log = log;
         try
@@ -45,7 +46,8 @@ public sealed class ServerHost : IDisposable
         m_Thread = new Thread(Run) { Name = "SubnetZero server", IsBackground = true, Priority = ThreadPriority.AboveNormal };
     }
 
-    public int Port => m_Running.Server.Port;
+    /// <summary>Stays the same when the mods change, also in the moment between the old and the new server.</summary>
+    public int Port { get; }
 
     /// <summary>Content of mods this computer has sent itself.</summary>
     public long ModBytesSent => m_Running.Files.SentBytes;
@@ -155,7 +157,6 @@ public sealed class ServerHost : IDisposable
     /// <summary>Ends the old server and starts the new one at the same address. The players come back by themselves.</summary>
     private void Replace(Plan plan)
     {
-        int port = m_Running.Server.Port;
         int players = m_Running.Server.PlayerCount;
         m_Running.Server.RequestReload();
         m_Running.Dispose();
@@ -163,7 +164,7 @@ public sealed class ServerHost : IDisposable
         {
             try
             {
-                m_Running = Open(plan, port, 1, players, m_TrustedLibraries, m_Log);
+                m_Running = Open(plan, Port, 1, players, m_TrustedLibraries, m_Log);
                 return;
             }
             catch (SocketException) when (attempt < 40 && !m_Stop)
