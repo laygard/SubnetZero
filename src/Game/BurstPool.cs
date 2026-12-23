@@ -1,0 +1,124 @@
+using System;
+using Godot;
+
+namespace SubnetZero.Game;
+
+/// <summary>How small parts look that fly away for a moment.</summary>
+/// <param name="Shape">Size of one part in meters. For soft ones only X counts.</param>
+/// <param name="Soft">Dust, smoke and spray instead of solid parts.</param>
+/// <param name="Glow">Bright by itself and stretched along the way, for sparks.</param>
+public sealed record BurstLook(Color Color, Vector3 Shape, int Amount, float Seconds, float Slowest, float Fastest, float Spread, float Gravity, bool Soft = false, bool Glow = false);
+
+/// <summary>
+/// A few particle nodes of one kind that are used again and again. If all are busy, the oldest one starts anew: with 32
+/// players shooting nobody misses it, but new nodes for every bullet would cost time.
+/// </summary>
+public sealed partial class BurstPool : Node3D
+{
+    private static readonly Curve m_Shrinking = CreateCurve((0, 1), (0.7f, 0.9f), (1, 0));
+    private static readonly Curve m_Growing = CreateCurve((0, 0.35f), (0.3f, 0.8f), (1, 1));
+
+    private readonly CpuParticles3D[] m_Nodes;
+    private readonly BurstLook m_Look;
+    private int m_Next;
+
+    public BurstPool(BurstLook look, int count)
+    {
+        m_Look = look;
+        m_Nodes = new CpuParticles3D[count];
+        Mesh mesh = CreateMesh(look);
+        Color clear = look.Color with { A = 0 };
+        var colors = look.Glow
+            ? new Gradient { Colors = [Colors.White, look.Color, look.Color.Darkened(0.5f), clear], Offsets = [0, 0.25f, 0.8f, 1] }
+            : new Gradient { Colors = [look.Color, look.Color, clear], Offsets = [0, look.Soft ? 0.1f : 0.9f, 1] };
+        for (int i = 0; i < count; i++)
+        {
+            m_Nodes[i] = new CpuParticles3D
+            {
+                Emitting = false,
+                OneShot = true,
+                Amount = look.Amount,
+                Lifetime = look.Seconds,
+                Explosiveness = look.Soft ? 0.9f : 1,
+                Randomness = 0.4f,
+                LifetimeRandomness = 0.4f,
+                Spread = look.Spread,
+                Gravity = new Vector3(0, look.Gravity, 0),
+                DampingMin = look.Soft ? 1.5f : 0,
+                DampingMax = look.Soft ? 3 : 0,
+                AngleMin = 0,
+                AngleMax = look.Glow ? 0 : 360,
+                AngularVelocityMin = look.Soft || look.Glow ? 0 : -600,
+                AngularVelocityMax = look.Soft || look.Glow ? 0 : 600,
+                ParticleFlagAlignY = look.Glow,
+                ParticleFlagRotateY = !look.Soft && !look.Glow,
+                ScaleAmountCurve = look.Soft ? m_Growing : m_Shrinking,
+                ColorRamp = colors,
+                Mesh = mesh,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            };
+            AddChild(m_Nodes[i]);
+        }
+    }
+
+    /// <param name="power">Factor for speed and size, more than 1 for explosions.</param>
+    public void Play(Vector3 position, Vector3 direction, float power = 1)
+    {
+        CpuParticles3D node = m_Nodes[m_Next];
+        m_Next = (m_Next + 1) % m_Nodes.Length;
+        node.Position = position;
+        node.Direction = direction;
+        node.InitialVelocityMin = m_Look.Slowest * power;
+        node.InitialVelocityMax = m_Look.Fastest * power;
+        float size = Mathf.Sqrt(power);
+        node.ScaleAmountMin = 0.5f * size;
+        node.ScaleAmountMax = 1.3f * size;
+        node.Restart();
+        node.Emitting = true;
+    }
+
+    private static Mesh CreateMesh(BurstLook look)
+    {
+        if (look.Soft)
+        {
+            return new QuadMesh
+            {
+                Size = Vector2.One * look.Shape.X,
+                Material = new StandardMaterial3D
+                {
+                    Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                    BillboardMode = BaseMaterial3D.BillboardModeEnum.Particles,
+                    BillboardKeepScale = true,
+                    VertexColorUseAsAlbedo = true,
+                    AlbedoTexture = SmokeCloud.Puff,
+                    Roughness = 1,
+                },
+            };
+        }
+
+        return new BoxMesh
+        {
+            Size = look.Shape,
+            Material = look.Glow
+                ? new StandardMaterial3D
+                {
+                    ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                    Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                    BlendMode = BaseMaterial3D.BlendModeEnum.Add,
+                    VertexColorUseAsAlbedo = true,
+                }
+                : new StandardMaterial3D { VertexColorUseAsAlbedo = true, Roughness = look.Color.A < 1 ? 0.1f : 0.8f, Metallic = look.Color.A < 1 ? 0.4f : 0 },
+        };
+    }
+
+    private static Curve CreateCurve(params (float Time, float Value)[] points)
+    {
+        var curve = new Curve();
+        foreach ((float time, float value) in points)
+        {
+            curve.AddPoint(new Vector2(time, value));
+        }
+
+        return curve;
+    }
+}

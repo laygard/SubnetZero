@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using SubnetZero.Core;
+using SubnetZero.ModApi;
 using SubnetZero.Net;
 
 namespace SubnetZero.Game;
@@ -11,13 +12,47 @@ namespace SubnetZero.Game;
 public sealed partial class WorldView : Node3D
 {
     private const double TracerSeconds = 0.07;
-    private const double ImpactSeconds = 20;
-    private const int MaxImpacts = 200;
+    private const int MaxTemporary = 200;
     private const double FlashSeconds = 0.045;
     private const double PaintSeconds = 9;
 
+    /// <summary>What everybody sees.</summary>
+    public const uint WorldLayer = 1;
+
+    /// <summary>In addition for figures, so that blood on clothes stays on the clothes.</summary>
+    public const uint FigureLayer = 2;
+
+    /// <summary>The own hands, weapon and legs. The shadow of the own body must not fall on them, because both are at the same place.</summary>
+    public const uint ViewLayer = 4;
+    private const uint AllLayers = 0xFFFFF;
+
+    /// <summary>The message about a death can come a moment later than the picture of it.</summary>
+    private const float DeathPatience = 0.25f;
+    private const double HitMemory = 0.6;
+    private const float LegsBehind = 0.26f;
+    private const float LegsFrom = -0.45f;
+    private const float ImpactDistance = 28;
+    private const double ImpactPause = 0.04;
+    private const float ScreamDistance = 50;
+
+    /// <summary>Quieter than those of others: they would cover what matters.</summary>
+    private const float OwnStepDecibel = -13;
+
+    private static readonly string[] m_ConcreteSounds =
+        ["base:assets/sounds/impact_1.wav", "base:assets/sounds/impact_2.wav", "base:assets/sounds/impact_3.wav", "base:assets/sounds/impact_4.wav"];
+    private static readonly string[][] m_ImpactSounds = [.. Enum.GetValues<SurfaceKind>().Select(kind => kind == SurfaceKind.Concrete ? m_ConcreteSounds
+        : [.. Enumerable.Range(1, 3).Select(take => $"base:assets/sounds/impact_{kind.ToString().ToLowerInvariant()}_{take}.ogg")])];
+    private static readonly string[] m_FallSounds = ["base:assets/sounds/body_fall_1.ogg", "base:assets/sounds/body_fall_2.ogg", "base:assets/sounds/body_fall_3.ogg"];
+    private static readonly string[] m_Screams = [.. Enumerable.Range(1, 6).Select(take => $"base:assets/sounds/scream_{take}.ogg")];
+
     private readonly Dictionary<ushort, PlayerFigure> m_Figures = [];
-    private readonly Dictionary<RemoteEntity, Node3D> m_Entities = [];
+    private readonly Dictionary<RemoteEntity, (Node3D Node, double Born)> m_Entities = [];
+    private readonly Dictionary<ushort, LastHit> m_LastHits = [];
+    private readonly List<(Vector3 Position, float Radius, double Time)> m_Blasts = [];
+    private readonly Impacts m_Impacts = new();
+    private readonly Corpses m_Corpses = new();
+    private readonly SoundPool m_Sounds = new();
+    private readonly AudioStreamPlayer m_OwnSteps = new() { VolumeDb = OwnStepDecibel };
     private readonly List<SmokeCloud> m_Clouds = [];
     private readonly List<SmokeCloud> m_Dust = [];
     private readonly List<FirePatch> m_Fires = [];
@@ -30,26 +65,6 @@ public sealed partial class WorldView : Node3D
     };
 
     private readonly StandardMaterial3D m_SparkMaterial = new() { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(0.65f, 0.85f, 1) };
-    private readonly StandardMaterial3D m_HoleMaterial = new()
-    {
-        Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-        Roughness = 1,
-        // Dark in the middle, broken light edge around it.
-        AlbedoTexture = new GradientTexture2D
-        {
-            Width = 64,
-            Height = 64,
-            Gradient = new Gradient
-            {
-                Colors = [new Color(0.02f, 0.02f, 0.02f), new Color(0.05f, 0.05f, 0.05f), new Color(0.6f, 0.58f, 0.55f, 0.75f), new Color(0.5f, 0.48f, 0.46f, 0.3f), new Color(0.4f, 0.4f, 0.4f, 0)],
-                Offsets = [0, 0.26f, 0.36f, 0.62f, 1],
-            },
-            Fill = GradientTexture2D.FillEnum.Radial,
-            FillFrom = new Vector2(0.5f, 0.5f),
-            FillTo = new Vector2(1, 0.5f),
-        },
-    };
-
     private readonly StandardMaterial3D m_FlashMaterial = new()
     {
         ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
@@ -65,7 +80,6 @@ public sealed partial class WorldView : Node3D
         },
     };
 
-    private readonly QuadMesh m_HoleMesh = new() { Size = Vector2.One * 0.11f };
     private ModAssets? m_Assets;
     private GameMap? m_GameMap;
     private Node3D m_Map = new();
@@ -77,9 +91,53 @@ public sealed partial class WorldView : Node3D
         ShadowBlur = 1.2f,
     };
 
+    /// <summary>The same sun for what is only close to the camera. It has no shadows, <see cref="UpdateViewLight"/> switches it off in the shade.</summary>
+    private readonly DirectionalLight3D m_ViewSun = new()
+    {
+        LightCullMask = ViewLayer,
+        SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly,
+        LightBakeMode = Light3D.BakeMode.Disabled,
+        LightVolumetricFogEnergy = 0,
+        ShadowEnabled = false,
+    };
+
+    private PlayerFigure? m_Self;
+    private PlayerFigure? m_OwnLegs;
+    private bool m_HasViewSun;
+    private float m_SunShare = 1;
+    private double m_Time;
+    private double m_NextImpactSound;
+
+    /// <summary>Every file that is played here, for automatic tests.</summary>
+    public static IEnumerable<string> Sounds => m_ImpactSounds.Concat(Enum.GetValues<SurfaceKind>().Select(Footsteps.FilesOf)).Append(m_FallSounds).Append(m_Screams).SelectMany(files => files);
+
+    /// <summary>Read all the time, so changes in the menu are seen at once.</summary>
+    public UserSettings Settings { get; set; } = new();
+
+    /// <summary>Where the picture is seen from.</summary>
+    private Vector3 Eye => GetViewport().GetCamera3D() is Camera3D camera ? camera.GlobalPosition : Vector3.Zero;
+
     public static Color TeamColor(byte team) => team == 1 ? new Color(0.24f, 0.4f, 0.72f) : new Color(0.72f, 0.24f, 0.19f);
 
     public static Vector3 ToGodot(System.Numerics.Vector3 value) => new(value.X, value.Y, value.Z);
+
+    public override void _Ready()
+    {
+        SoundBank.PrepareOutput();
+        foreach (Node node in (Node[])[m_Impacts, m_Corpses, m_Sounds, m_OwnSteps])
+        {
+            AddChild(node);
+        }
+
+        m_Corpses.Landed += place => PlayAny(m_FallSounds, place, 30);
+        m_Corpses.Rested += place =>
+        {
+            if (Settings.Blood > 1)
+            {
+                m_Impacts.ShowPool(place);
+            }
+        };
+    }
 
     /// <param name="quality">0 = low, 1 = medium, 2 = high. Only changes effects, never what can be seen.</param>
     public void Build(GameMap map, ModAssets assets, int quality)
@@ -87,7 +145,7 @@ public sealed partial class WorldView : Node3D
         // A second call replaces the old map.
         m_Assets = assets;
         m_GameMap = map;
-        ClearSmoke();
+        ClearField();
         m_Map.QueueFree();
         m_Map = new Node3D();
         AddChild(m_Map);
@@ -115,7 +173,10 @@ public sealed partial class WorldView : Node3D
             });
         }
 
-        if (assets.CreateModel(map.Model) is Node3D model)
+        // Walls have to stay exactly where the collision is, so a map gets no simpler shapes for the distance.
+        Node3D? model = assets.CreateModel(map.Model, detailed: true);
+        m_Impacts.UseMap(map, assets.SurfacesOf(map, model), assets.Content);
+        if (model is not null)
         {
             assets.UseMapMaterials(model);
             foreach (MeshInstance3D mesh in ModAssets.FindAll<MeshInstance3D>(model))
@@ -158,6 +219,13 @@ public sealed partial class WorldView : Node3D
         SetQuality(quality);
         AddChild(new WorldEnvironment { Environment = m_Environment });
         AddChild(m_Sun);
+        // The Compatibility renderer would let both suns shine on everything.
+        m_HasViewSun = RenderingServer.GetCurrentRenderingMethod() != "gl_compatibility";
+        if (m_HasViewSun)
+        {
+            m_Sun.LightCullMask = AllLayers & ~ViewLayer;
+            AddChild(m_ViewSun);
+        }
     }
 
     /// <summary>Every map brings its own weather.</summary>
@@ -168,6 +236,7 @@ public sealed partial class WorldView : Node3D
         m_Sun.RotationDegrees = new Vector3(-light.SunHeight, light.SunYaw, 0);
         m_Sun.LightColor = Read(light.SunColor);
         m_Sun.LightEnergy = light.SunEnergy;
+        (m_ViewSun.Rotation, m_ViewSun.LightColor) = (m_Sun.Rotation, m_Sun.LightColor);
         // A closed sky makes soft shadows.
         m_Sun.LightAngularDistance = 0.3f + (light.Clouds * 0.5f);
         Color haze = Read(light.HazeColor);
@@ -190,13 +259,44 @@ public sealed partial class WorldView : Node3D
             m_Environment.SdfgiEnabled = quality >= 2;
             m_Environment.SsrEnabled = quality >= 2;
             m_Environment.VolumetricFogEnabled = quality >= 2;
-            m_Sun.DirectionalShadowMaxDistance = quality == 0 ? 40 : 70;
-            m_Sun.DirectionalShadowMode = quality == 0 ? DirectionalLight3D.ShadowMode.Orthogonal : DirectionalLight3D.ShadowMode.Parallel4Splits;
-            RenderingServer.DirectionalShadowAtlasSetSize(quality switch { 0 => 1024, 1 => 4096, _ => 8192 }, false);
+            SetShadows(quality);
             if (GetViewport() is Viewport viewport)
             {
                 viewport.Msaa3D = quality switch { 0 => Viewport.Msaa.Disabled, 1 => Viewport.Msaa.Msaa2X, _ => Viewport.Msaa.Msaa4X };
             }
+        }
+    }
+
+    /// <summary>
+    /// No visible changes while walking: the shadows reach over the whole map, each stage fades into the next one,
+    /// and what is left at the end fades away slowly.
+    /// </summary>
+    private void SetShadows(int quality)
+    {
+        m_Sun.DirectionalShadowMaxDistance = quality switch { 0 => 70, 1 => 120, _ => 160 };
+        m_Sun.DirectionalShadowMode = quality == 0 ? DirectionalLight3D.ShadowMode.Parallel2Splits : DirectionalLight3D.ShadowMode.Parallel4Splits;
+        // The first stages end at about 9, 24 and 58 m, so that near shadows are as sharp as before.
+        (m_Sun.DirectionalShadowSplit1, m_Sun.DirectionalShadowSplit2, m_Sun.DirectionalShadowSplit3) =
+            quality switch { 0 => (0.22f, 0.5f, 0.8f), 1 => (0.075f, 0.2f, 0.48f), _ => (0.06f, 0.16f, 0.4f) };
+        m_Sun.DirectionalShadowBlendSplits = true;
+        m_Sun.DirectionalShadowFadeStart = 0.6f;
+        RenderingServer.DirectionalShadowAtlasSetSize(quality switch { 0 => 2048, 1 => 4096, _ => 8192 }, false);
+        if (m_Environment is not null)
+        {
+            // Bounced light is calculated in boxes around the camera that jump along with it. More and larger boxes move the
+            // places where that can be seen away from the player.
+            m_Environment.SdfgiCascades = 6;
+            m_Environment.SdfgiMinCellSize = 0.25f;
+        }
+    }
+
+    /// <summary>Hands and weapon in front of the camera cast no shadow of their own, the shadow of the whole body takes their place.</summary>
+    public void PrepareViewModel(Node3D model)
+    {
+        foreach (MeshInstance3D part in ModAssets.FindAll<MeshInstance3D>(model))
+        {
+            part.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            part.Layers = ViewLayer;
         }
     }
 
@@ -222,6 +322,60 @@ public sealed partial class WorldView : Node3D
         }
     }
 
+    /// <summary>Somebody was hit. Shows the blood and remembers the direction in case it was deadly.</summary>
+    /// <param name="own">Id of the player at this computer.</param>
+    public void ShowHit(in GameEvent hit, WeaponCatalog weapons, ushort own, int maxHealth)
+    {
+        ShowHurt(hit.VictimId);
+        PlayerFigure? victim = FigureOf(hit.VictimId, own);
+        if (victim is null)
+        {
+            return;
+        }
+
+        Weapon? weapon = hit.Shot.Weapon < weapons.All.Count ? weapons[hit.Shot.Weapon] : null;
+        float height = hit.Zone switch { HitZone.Head => 1.62f, HitZone.Stomach => 1.05f, HitZone.Legs => 0.55f, _ => 1.32f };
+        Vector3 point = victim.Position + new Vector3(0, height * (victim.IsLow ? PlayerState.CrouchingHeight / PlayerState.StandingHeight : 1), 0);
+        bool blast = weapon is { IsGrenade: true } or { Projectile.Radius: > 0 } or null;
+        Vector3 origin = point;
+        if (blast && m_Blasts.Where(entry => m_Time - entry.Time < HitMemory && entry.Position.DistanceTo(point) < entry.Radius + 2)
+            .OrderBy(entry => entry.Position.DistanceTo(point)).Select(entry => (Vector3?)entry.Position).FirstOrDefault() is Vector3 middle)
+        {
+            origin = middle;
+        }
+        else if (hit.ShooterId != hit.VictimId && FigureOf(hit.ShooterId, own) is PlayerFigure shooter)
+        {
+            origin = shooter.Position + new Vector3(0, 1.45f, 0);
+        }
+
+        Vector3 way = point - origin;
+        Vector3 direction = way.Length() > 0.05f ? way.Normalized() : Vector3.Zero;
+        float strength = blast && direction != Vector3.Zero ? 1 : weapon?.Class is WeaponClass.Shotgun or WeaponClass.Sniper ? 0.8f : Mathf.Clamp(hit.Damage / 150f, 0, 0.7f);
+        if (hit.Killed)
+        {
+            m_LastHits[hit.VictimId] = new LastHit(direction, strength, m_Time);
+        }
+
+        // Paint, sparks and confetti hurt without a wound. A thing that bleeds would tell who hides in it.
+        if (weapon is null || weapon.Look is not (ShotLook.Bullet or ShotLook.Hidden) || victim.IsDisguised || direction == Vector3.Zero || Settings.Blood <= 0)
+        {
+            return;
+        }
+
+        float share = hit.Damage / (float)Math.Max(1, maxHealth);
+        if (hit.VictimId == own)
+        {
+            // Not in front of the own eyes. What flies onto the wall behind can be seen when turning around.
+            point += direction * 0.45f;
+        }
+
+        m_Impacts.ShowBlood(point, direction, share, Settings.Blood, Eye);
+        // The bullet enters on the side of the shooter.
+        victim.AddStain(hit.Zone, point - (direction * 0.18f), direction, (Settings.Blood == 1 ? 0.13f : 0.2f) + (share * 0.12f), Settings.Blood == 1 ? 2 : 5);
+    }
+
+    private PlayerFigure? FigureOf(ushort playerId, ushort own) => playerId == own ? m_Self : m_Figures.GetValueOrDefault(playerId);
+
     public void ShowThrow(ushort playerId)
     {
         if (m_Figures.TryGetValue(playerId, out PlayerFigure? figure))
@@ -230,23 +384,29 @@ public sealed partial class WorldView : Node3D
         }
     }
 
-    public void ShowEntities(IReadOnlyCollection<RemoteEntity> entities, float delta)
+    /// <param name="client">Its mode may lay down bodies by script. They appear when the figure has finished falling.</param>
+    public void ShowEntities(IReadOnlyCollection<RemoteEntity> entities, GameClient client, float delta)
     {
+        bool scriptBodies = !ModeOf(client).Corpses;
         foreach (RemoteEntity entity in entities)
         {
-            if (!m_Entities.TryGetValue(entity, out Node3D? node))
+            if (!m_Entities.TryGetValue(entity, out (Node3D Node, double Born) shown))
             {
-                m_Entities[entity] = node = CreateEntity(entity.Description);
-                AddChild(node);
-                node.Position = ToGodot(entity.Position);
+                m_Entities[entity] = shown = (CreateEntity(entity.Description), m_Time);
+                AddChild(shown.Node);
+                shown.Node.Position = ToGodot(entity.Position);
             }
 
-            node.Position = node.Position.Lerp(ToGodot(entity.Position), 1 - Mathf.Exp(-20 * delta));
+            shown.Node.Position = shown.Node.Position.Lerp(ToGodot(entity.Position), 1 - Mathf.Exp(-20 * delta));
+            if (scriptBodies && m_Time - shown.Born < 5 && client.Weapons.All.All(weapon => weapon.Model != entity.Description.Model))
+            {
+                shown.Node.Visible = m_Time - shown.Born > 0.15 && !m_Corpses.FallsAt(ToGodot(entity.Position));
+            }
         }
 
         foreach (RemoteEntity gone in m_Entities.Keys.Where(entity => !entities.Contains(entity)).ToList())
         {
-            m_Entities[gone].QueueFree();
+            m_Entities[gone].Node.QueueFree();
             m_Entities.Remove(gone);
         }
     }
@@ -285,8 +445,12 @@ public sealed partial class WorldView : Node3D
         m_Clouds.Add(cloud);
     }
 
-    public void ClearSmoke()
+    /// <summary>A new round: nothing of the last one stays.</summary>
+    public void ClearField()
     {
+        m_Corpses.Clear();
+        m_Impacts.Clear();
+        m_LastHits.Clear();
         m_Clouds.ForEach(cloud => cloud.QueueFree());
         m_Clouds.Clear();
         m_Fires.ForEach(fire => fire.QueueFree());
@@ -332,6 +496,9 @@ public sealed partial class WorldView : Node3D
             return;
         }
 
+        m_Blasts.RemoveAll(blast => m_Time - blast.Time > HitMemory);
+        m_Blasts.Add((position, radius, m_Time));
+        m_Impacts.ShowExplosion(position, radius);
         float size = Mathf.Min(radius * 0.32f, 6);
         for (int i = 0; i < 14; i++)
         {
@@ -345,10 +512,13 @@ public sealed partial class WorldView : Node3D
             }, 0.1 + (GD.Randf() * 0.22));
         }
 
-        var dust = new SmokeCloud(size * 0.8f, 1.6f, dark: true) { Position = position };
-        AddChild(dust);
-        m_Dust.Add(dust);
         m_Dust.RemoveAll(old => old.IsOver);
+        if (m_Dust.Count < 5)
+        {
+            var dust = new SmokeCloud(size * 0.8f, 1.6f, dark: true) { Position = position };
+            AddChild(dust);
+            m_Dust.Add(dust);
+        }
     }
 
     private void AddTemporary(Node3D node, double seconds)
@@ -395,6 +565,7 @@ public sealed partial class WorldView : Node3D
             if (!m_Figures.TryGetValue(player.PlayerId, out PlayerFigure? figure))
             {
                 m_Figures[player.PlayerId] = figure = new PlayerFigure(m_Assets!);
+                figure.Stepped += PlayStep;
                 AddChild(figure);
             }
 
@@ -402,6 +573,11 @@ public sealed partial class WorldView : Node3D
             string name = client.Roster.FirstOrDefault(entry => entry.PlayerId == player.PlayerId).Name ?? "";
             figure.Show(player, client.Weapons, client.GetCosmetics(player.PlayerId), client.GetDisguise(player.PlayerId), name, friend, delta);
             figure.Visible &= player.PlayerId != hidden;
+            if (!player.Alive && figure.Lives && LayDown(figure, player.PlayerId, client, own: false))
+            {
+                // The next life gets a figure of its own.
+                m_Figures.Remove(player.PlayerId);
+            }
         }
 
         foreach (ushort gone in m_Figures.Keys.Where(id => players.All(player => player.PlayerId != id)).ToList())
@@ -409,6 +585,145 @@ public sealed partial class WorldView : Node3D
             m_Figures[gone].QueueFree();
             m_Figures.Remove(gone);
         }
+    }
+
+    /// <summary>The own body: its shadow with the weapon in the hands, and the legs when looking down.</summary>
+    /// <param name="shown">False while the player looks like a thing.</param>
+    public void ShowSelf(in PlayerSnapshot self, GameClient client, bool shown, float delta)
+    {
+        if (m_Self is null && self.Alive)
+        {
+            m_Self = new PlayerFigure(m_Assets!, FigureRole.Shadow);
+            m_Self.Stepped += PlayOwnStep;
+            AddChild(m_Self);
+        }
+
+        Cosmetics cosmetics = client.GetCosmetics(self.PlayerId);
+        m_Self?.Show(self, client.Weapons, cosmetics, client.GetDisguise(self.PlayerId), "", friend: false, delta);
+        if (m_Self is not null)
+        {
+            m_Self.Visible &= shown;
+            if (!self.Alive && LayDown(m_Self, self.PlayerId, client, own: true))
+            {
+                m_Self = null;
+            }
+        }
+
+        bool legs = shown && self.Alive && Settings.ShowOwnLegs && self.Pitch < LegsFrom;
+        if (legs && m_OwnLegs is null)
+        {
+            m_OwnLegs = new PlayerFigure(m_Assets!, FigureRole.Legs);
+            AddChild(m_OwnLegs);
+        }
+
+        if (m_OwnLegs is null)
+        {
+            return;
+        }
+
+        if (legs)
+        {
+            // A step back, otherwise the camera would look into the open waist.
+            var back = new System.Numerics.Vector3(MathF.Sin(self.Yaw), 0, MathF.Cos(self.Yaw));
+            m_OwnLegs.Show(self with { Position = self.Position + (back * LegsBehind) }, client.Weapons, cosmetics, null, "", friend: false, delta);
+        }
+
+        m_OwnLegs.Visible = legs;
+        m_OwnLegs.ProcessMode = legs ? ProcessModeEnum.Inherit : ProcessModeEnum.Disabled;
+    }
+
+    private static GameModeInfo ModeOf(GameClient client) => client.Content.Modes[client.Session.ModeId];
+
+    /// <summary>Turns the figure of somebody who has died into a body. Returns false as long as it is not known what has happened.</summary>
+    private bool LayDown(PlayerFigure figure, ushort playerId, GameClient client, bool own)
+    {
+        GameModeInfo mode = ModeOf(client);
+        bool known = m_LastHits.Remove(playerId, out LastHit hit) && m_Time - hit.Time < HitMemory;
+        if (!known && figure.DeadFor < DeathPatience)
+        {
+            return false;
+        }
+
+        // Without a deadly hit the player was only taken out of the game, or fell out of the world. In a secret mode nobody is told.
+        if ((!known && !mode.Secret) || m_GameMap is null)
+        {
+            figure.QueueFree();
+            return true;
+        }
+
+        System.Numerics.Vector3 place = ToCore(figure.Position);
+        uint seed = FallPlan.SeedOf(playerId, place);
+        if (!mode.Corpses)
+        {
+            FallLikeTheScript(figure, place, own);
+            return true;
+        }
+
+        bool funny = FallPlan.Roll(seed, 10) < Settings.FunnyFallPercent && figure.CanFall(FallStyle.Funny);
+        if (FallPlan.Create(m_GameMap, place, figure.Rotation.Y, ToCore(hit.Direction), hit.Strength, seed, funny) is not FallPlan plan)
+        {
+            figure.QueueFree();
+            return true;
+        }
+
+        // The weapon of the hands may lie on the ground already.
+        m_Corpses.Add(figure, plan, Settings.CorpseSeconds, Settings.MaxCorpses, keepsWeapon: !mode.Drops, own);
+        if (FallPlan.Roll(seed, 11) < Settings.ScreamPercent && m_Assets!.Sound(m_Screams[FallPlan.Roll(seed, 12) * m_Screams.Length / 100]) is AudioStream scream)
+        {
+            m_Sounds.Play(figure.Position + (Vector3.Up * 1.4f), scream, ScreamDistance, 0.94f + (FallPlan.Roll(seed, 13) * 0.0014f), unit: 6);
+        }
+
+        return true;
+    }
+
+    /// <summary>The script puts its body where the player has died, lying forwards with its middle there. The figure falls exactly into it.</summary>
+    private void FallLikeTheScript(PlayerFigure figure, System.Numerics.Vector3 place, bool own)
+    {
+        const float middle = 0.79f;
+        float yaw = figure.Rotation.Y;
+        float ground = m_GameMap!.FirstHit(place + new System.Numerics.Vector3(0, 0.5f, 0), -System.Numerics.Vector3.UnitY, 40)?.Distance - 0.5f ?? 0;
+        System.Numerics.Vector3 rest = place + new System.Numerics.Vector3(MathF.Sin(yaw) * middle, -ground, MathF.Cos(yaw) * middle);
+        m_Corpses.Add(figure, new FallPlan(FallStyle.Forward, yaw, rest, 0, 0, 0), 0, Settings.MaxCorpses, keepsWeapon: false, own);
+    }
+
+    private void PlayStep(PlayerFigure figure)
+    {
+        if (figure.Visible && !figure.IsDisguised)
+        {
+            PlayAny(Footsteps.FilesOf(m_Impacts.GroundAt(figure.Position)), figure.Position, Footsteps.Distance, Footsteps.NearDistance);
+        }
+    }
+
+    private void PlayOwnStep(PlayerFigure figure)
+    {
+        if (m_Assets!.AnyOf(Footsteps.FilesOf(m_Impacts.GroundAt(figure.Position))) is AudioStream step)
+        {
+            m_OwnSteps.Stream = step;
+            m_OwnSteps.PitchScale = 0.94f + (GD.Randf() * 0.12f);
+            m_OwnSteps.Play();
+        }
+    }
+
+    private void PlayAny(string[] files, Vector3 position, float distance, float unit = 0)
+    {
+        if (position.DistanceTo(Eye) < distance && m_Assets!.AnyOf(files) is AudioStream sound)
+        {
+            m_Sounds.Play(position, sound, distance, 0.94f + (GD.Randf() * 0.12f), unit: unit);
+        }
+    }
+
+    /// <summary>Light for the hands: like the place where the player stands.</summary>
+    private void UpdateViewLight(float delta)
+    {
+        if (!m_HasViewSun || m_GameMap is null)
+        {
+            return;
+        }
+
+        bool inShade = m_Impacts.IsInShade(Eye - new Vector3(0, 0.15f, 0), m_Sun.Basis.Z);
+        m_SunShare = Mathf.Lerp(m_SunShare, inShade ? 0 : 1, 1 - Mathf.Exp(-12 * delta));
+        m_ViewSun.LightEnergy = m_Sun.LightEnergy * m_SunShare;
+        m_ViewSun.Visible = m_SunShare > 0.01f;
     }
 
     /// <summary>Light and fire at the muzzle, for weapons that have it.</summary>
@@ -461,46 +776,28 @@ public sealed partial class WorldView : Node3D
                 AddBeam(from, to, 0.012f, m_TracerMaterial, TracerSeconds);
             }
 
-            if (length < weapon.Range - 1 && m_Temporary.Count < MaxImpacts)
+            if (length < weapon.Range - 1 && m_Impacts.ShowBullet(from, to, Eye) is (SurfaceKind kind, Vector3 place) && weapon.Look == ShotLook.Bullet)
             {
-                ShowImpact(from, to);
+                PlayImpact(kind, place);
             }
         }
     }
 
-    /// <summary>Hole and a little dust, if a wall was hit and not a player.</summary>
-    private void ShowImpact(Vector3 from, Vector3 to)
+    /// <summary>Not more than a few in a row, they would only cover each other.</summary>
+    private void PlayImpact(SurfaceKind kind, Vector3 place)
     {
-        Vector3 way = to - from;
-        float length = way.Length();
-        Vector3 direction = way / length;
-        var start = new System.Numerics.Vector3(from.X, from.Y, from.Z);
-        if (m_GameMap?.FirstHit(start, new System.Numerics.Vector3(direction.X, direction.Y, direction.Z), length + 0.3f) is not (float distance, System.Numerics.Vector3 side)
-            || Mathf.Abs(distance - length) > 0.25f)
+        if (m_Time >= m_NextImpactSound && place.DistanceTo(Eye) < ImpactDistance)
         {
-            return;
+            m_NextImpactSound = m_Time + ImpactPause;
+            PlayAny(m_ImpactSounds[(int)kind], place, ImpactDistance);
         }
-
-        Vector3 normal = ToGodot(side);
-        var hole = new MeshInstance3D
-        {
-            Mesh = m_HoleMesh,
-            MaterialOverride = m_HoleMaterial,
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-        };
-        AddTemporary(hole, ImpactSeconds);
-        // A quad looks along its positive Z axis.
-        hole.LookAtFromPosition(to + (normal * 0.006f), to - normal, Mathf.Abs(normal.Y) > 0.9f ? Vector3.Right : Vector3.Up);
-        hole.RotateObjectLocal(Vector3.Back, GD.Randf() * Mathf.Tau);
-        hole.Scale = Vector3.One * (0.8f + (GD.Randf() * 0.5f));
-        AddTemporary(Effects.Dust(to, normal), Effects.DustSeconds + 0.1);
     }
 
     private void ShowPaint(Vector3 to, Weapon weapon, Vector3 from, uint seed)
     {
         var material = new StandardMaterial3D { AlbedoColor = Effects.PartyColor(seed), Roughness = 0.35f };
         AddBeam(from.Lerp(to, 0.35f), from.Lerp(to, 0.55f), 0.03f, material, 0.06);
-        if (from.DistanceTo(to) > weapon.Range - 1 || m_Temporary.Count >= MaxImpacts)
+        if (from.DistanceTo(to) > weapon.Range - 1 || m_Temporary.Count >= MaxTemporary)
         {
             return;
         }
@@ -520,24 +817,13 @@ public sealed partial class WorldView : Node3D
         }
     }
 
-    public void PlayAt(Vector3 position, AudioStream sound, float maxDistance, float pitch = 1, float volume = 1)
-    {
-        var player = new AudioStreamPlayer3D
-        {
-            Stream = sound,
-            Position = position,
-            MaxDistance = maxDistance,
-            UnitSize = maxDistance / 10,
-            PitchScale = pitch,
-            VolumeDb = Mathf.LinearToDb(volume),
-        };
-        AddChild(player);
-        player.Play();
-        m_Temporary.Add((player, sound.GetLength() / pitch + 0.1));
-    }
+    public void PlayAt(Vector3 position, AudioStream sound, float maxDistance, float pitch = 1, float volume = 1) =>
+        m_Sounds.Play(position, sound, maxDistance, pitch, volume);
 
     public override void _Process(double delta)
     {
+        m_Time += delta;
+        UpdateViewLight((float)delta);
         for (int i = m_Temporary.Count - 1; i >= 0; i--)
         {
             (Node3D node, double left) = m_Temporary[i];
@@ -552,4 +838,9 @@ public sealed partial class WorldView : Node3D
             }
         }
     }
+
+    private static System.Numerics.Vector3 ToCore(Vector3 value) => new(value.X, value.Y, value.Z);
+
+    /// <param name="Direction">Of the bullet or the blast, zero if nobody knows it.</param>
+    private readonly record struct LastHit(Vector3 Direction, float Strength, double Time);
 }

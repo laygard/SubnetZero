@@ -1,5 +1,6 @@
 {
   "id": "base:cladding",
+  "surface": "metal",
   "albedo": "assets/textures/cladding_albedo.jpg",
   "normal": "assets/textures/cladding_normal.jpg",
   "orm": "assets/textures/cladding_orm.jpg",

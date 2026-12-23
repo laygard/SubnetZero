@@ -46,6 +46,7 @@ internal sealed class Tour(Main main, bool isShort, string role)
     private readonly Queue<(double Seconds, Action Action)> m_Steps = new();
     private InputButtons m_Buttons;
     private byte m_Slot = 1;
+    private float? m_Look;
     private double m_Wait = 1;
     private bool m_AimAtOthers;
     private int m_Figure;
@@ -251,6 +252,8 @@ internal sealed class Tour(Main main, bool isShort, string role)
             camera.MakeCurrent();
         });
         Step(1, () => screenshot("overview"));
+        Step(0.1, ShowBody);
+        Step(0.6, () => screenshot("body"));
         for (int i = 1; i <= 3; i++)
         {
             string name = $"figure-{i}";
@@ -319,6 +322,13 @@ internal sealed class Tour(Main main, bool isShort, string role)
 
     private void PlanMap(Action<string> screenshot)
     {
+        // The own shadow and legs, then what bullets do to the ground.
+        m_Steps.Enqueue((1.2, () => (m_Look, m_Buttons) = (-1.15f, InputButtons.Forward)));
+        m_Steps.Enqueue((0.4, () => screenshot("legs")));
+        m_Steps.Enqueue((1.2, () => (m_Look, m_Buttons) = (-0.3f, InputButtons.Fire)));
+        m_Steps.Enqueue((0.4, () => screenshot("impacts")));
+        m_Steps.Enqueue((0.1, () => (m_Look, m_Buttons) = (null, InputButtons.None)));
+
         if (role == "freibad")
         {
             m_Steps.Enqueue((3, () => { }));
@@ -488,6 +498,15 @@ internal sealed class Tour(Main main, bool isShort, string role)
         m_ObjectCamera.LookAtFromPosition(WorldView.ToGodot(place + (inwards * distance) + new Vector3(0, height, 0)), WorldView.ToGodot(place), Godot.Vector3.Up);
     }
 
+    /// <summary>Somebody who has fallen, seen from above. Nothing changes if there is nobody.</summary>
+    private void ShowBody()
+    {
+        if (main.Session!.GetChildren().OfType<WorldView>().SelectMany(world => world.GetChildren().OfType<Corpses>()).FirstOrDefault()?.NewestPlace is Godot.Vector3 place)
+        {
+            main.GetViewport().GetCamera3D().LookAtFromPosition(place + new Godot.Vector3(1.6f, 2.4f, 1.6f), place, Godot.Vector3.Up);
+        }
+    }
+
     private void ShowFigure()
     {
         List<PlayerSnapshot> alive = main.Session!.Client.GetRemotePlayers().Where(player => player.Alive).ToList();
@@ -515,7 +534,7 @@ internal sealed class Tour(Main main, bool isShort, string role)
             (yaw, pitch) = (MathF.Atan2(-aim.X, -aim.Z), MathF.Asin(aim.Y));
         }
 
-        return (m_Buttons, yaw, pitch, m_Slot);
+        return (m_Buttons, yaw, m_Look ?? pitch, m_Slot);
     }
 
     /// <summary>A simulated player that walks around and shoots now and then. Not a real bot: it shows that several clients work at the same time.</summary>

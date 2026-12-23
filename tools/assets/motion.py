@@ -308,9 +308,11 @@ CLIPS = {
     "crouch": (3.0, "crouch-idle", True, 4, 0.12),
     "crouch_walk": (1.2, "crouch-walk", True, 5, 0.15),
     "jump": (1.0, "jump-air", True, 9, 0.4),
-    # To the knees and forwards, or backwards. The other two of the library throw the body through the air.
+    # To the knees and forwards, backwards, thrown backwards by a hard hit, and the one that nobody takes seriously.
     "death": (2.3, "death-a", False, 0, 1),
     "death_2": (1.6, "death-d", False, 0, 1),
+    "death_3": (1.5, "death-b", False, 0, 1),
+    "death_funny": (1.7, "death-c", False, 0, 1),
     "throw": (1.1, "grenade-throw", False, 7, 1),
     "hold_long": (3.0, "rifle-idle", True, 7, 0.4),
     "hold_short": (3.0, "rifle-idle", True, 7, 0.4),

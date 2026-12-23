@@ -6,17 +6,17 @@ Stand der Liste des Besitzers. **Ursache** ist im Code geprüft.
 
 | Punkt | Ursache oder Stand | Paket |
 |---|---|---|
-| Nur Arme und Waffe werfen Schatten | Der eigene Körper wird nicht gezeichnet | Körper |
-| LOD wirkt seltsam | Modelle haben keine LOD-Stufen. Verdacht: Schatten enden sichtbar nach 40 bis 70 m | Körper |
+| Nur Arme und Waffe werfen Schatten | Gebaut: Der ganze eigene Körper wirft den Schatten, dazu Beine beim Blick nach unten. Im Spiel anzusehen | Körper |
+| LOD wirkt seltsam | Gebaut: Schatten reichen über die Map und gehen weich ineinander über, schwere Modelle haben Detailstufen. Im Spiel anzusehen | Körper |
 | Mündungsfeuer oder Schussanimation fehlt | Erledigt. Fehlte bei Schalldämpfern und Werfern und beim Blick durch das Zielfernrohr | Waffen |
 | Einige Waffen ohne Rückstoß, Rückstoß endet abrupt | Erledigt: schneller Stoß, kurzer Halt, weiche Rückkehr | Waffen |
 | Keine Reaktion auf eigene Treffer, keine Richtung | Fertig: roter Bogen mit Richtung, kurzer roter Rand, Warnung bei wenig Leben | HUD |
 | Keine Nachlade-Animation | Erledigt | Waffen |
 | Keine Hülsen und Magazine | Erledigt | Waffen |
 | Keine Nahkampf-Animation | Erledigt | Waffen |
-| Waffen klingen gleich oder gar nicht | Jede Waffe hat eigene Dateien. Lautstärke und Unterschiede zu prüfen | Körper |
-| Keine Schritte | Andere haben welche, die eigenen fehlen | Körper |
-| Leichen verschwinden sofort | Nur kurze feste Zeit | Körper |
+| Waffen klingen gleich oder gar nicht | Gebaut: Gemessen klangen 87 Paare fast gleich, jetzt keines mehr. Nahe Schüsse wurden zudem übersteuert. Nach Gehör zu prüfen | Körper |
+| Keine Schritte | Gebaut: eigene und fremde, je nach Boden. Nach Gehör zu prüfen | Körper |
+| Leichen verschwinden sofort | Gebaut: 20 s, einstellbar | Körper |
 
 ## Wünsche
 
@@ -30,9 +30,9 @@ Stand der Liste des Besitzers. **Ursache** ist im Code geprüft.
 | Ausrüstung wie bei Taktik-Shootern, Waffen aufheben | Fertig: Leiste mit Umrissen der Waffen | HUD |
 | Eigene Waffen je Seite | Fertig, abschaltbar | Regeln |
 | Zuschauen nach dem Tod | Fertig, in jedem Modus | HUD |
-| Blut, einstellbar | Fehlt | Körper |
-| Sterbe-Schrei und lustiges Fallen | Fehlt. Eigener Schrei, keine Aufnahme aus Filmen | Körper |
-| Splitter und Staub je Material | Nur Staub | Körper |
+| Blut, einstellbar | Gebaut: keins, wenig, normal, unter Optionen | Körper |
+| Sterbe-Schrei und lustiges Fallen | Gebaut, Häufigkeit einstellbar, unter Optionen | Körper |
+| Splitter und Staub je Material | Gebaut | Körper |
 | Schießstand | Fertig: eigene Map und eigener Modus mit Anzeige von Schaden und Entfernung | Regeln |
 | Mehrere Lager mit vielen Startpunkten | Fertig, 6 bis 9 Lager je Map | Regeln |
 | Bots mit allen Waffen | Fertig, auch Armbrust und Granatwerfer | Regeln |

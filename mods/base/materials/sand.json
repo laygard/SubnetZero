@@ -1,5 +1,6 @@
 {
   "id": "base:sand",
+  "surface": "sand",
   "albedo": "assets/textures/sand_albedo.jpg",
   "normal": "assets/textures/sand_normal.jpg",
   "orm": "assets/textures/sand_orm.jpg",

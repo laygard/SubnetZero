@@ -35,6 +35,7 @@ public sealed partial class Main
             new MenuItem(Loca.Text("options.quality", Loca.Text(m_Settings.Quality switch { 0 => "options.low", 1 => "options.medium", _ => "options.high" })), () =>
                 m_Settings.Quality = (m_Settings.Quality + 1) % 3),
             new MenuItem(Loca.Text("options.display"), ShowDisplayOptions),
+            new MenuItem(Loca.Text("options.effects"), ShowEffectOptions),
             new MenuItem(Loca.Text("options.mod_keys"), m_Session?.Client.Actions.Count > 0 ? ShowModKeys : null),
             new MenuItem(Loca.Text("options.mods"), ShowModOptions),
             new MenuItem(Loca.Text("options.fullscreen", Loca.Text(m_Settings.FullScreen ? "common.on" : "common.off")), () =>
@@ -76,6 +77,22 @@ public sealed partial class Main
         null,
         () => Loca.Text("display.note"),
         () => new MenuPreview("display", Loca.Text("options.preview")) { Display = m_Settings }));
+
+    /// <summary>Blood, corpses and jokes. Everybody decides for his own screen.</summary>
+    public void ShowEffectOptions() => OpenMenu(new MenuPage(
+        () => Loca.Text("options.effects").ToUpper(),
+        () =>
+        [
+            StepItem("effects.blood", Loca.Text(m_Settings.Blood switch { 0 => "effects.blood_none", 1 => "effects.blood_little", _ => "effects.blood_normal" }), () => m_Settings.Blood = (m_Settings.Blood + 1) % 3),
+            StepItem("effects.corpse_seconds", m_Settings.CorpseSeconds.ToString(), () => m_Settings.CorpseSeconds = (int)Step(m_Settings.CorpseSeconds, 0, 60, 10)),
+            StepItem("effects.corpses", m_Settings.MaxCorpses.ToString(), () => m_Settings.MaxCorpses = (int)Step(m_Settings.MaxCorpses, 0, 32, 8)),
+            StepItem("effects.funny_falls", $"{m_Settings.FunnyFallPercent} %", () => m_Settings.FunnyFallPercent = (int)Step(m_Settings.FunnyFallPercent, 0, 100, 25)),
+            StepItem("effects.screams", $"{m_Settings.ScreamPercent} %", () => m_Settings.ScreamPercent = (int)Step(m_Settings.ScreamPercent, 0, 100, 25)),
+            StepItem("effects.legs", OnOff(m_Settings.ShowOwnLegs), () => m_Settings.ShowOwnLegs = !m_Settings.ShowOwnLegs),
+        ],
+        ShowOptions,
+        null,
+        () => Loca.Text("effects.note")));
 
     public void ShowCrosshairOptions() => OpenMenu(new MenuPage(
         () => Loca.Text("options.crosshair").ToUpper(),

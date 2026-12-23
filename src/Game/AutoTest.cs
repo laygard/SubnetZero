@@ -150,6 +150,13 @@ public sealed partial class AutoTest : Node
         {
             GameClient client = m_Main.Session.Client;
             bool complete = client.Content.Characters.Count == 3 && client.Content.Mods.Count == 6;
+            IReadOnlyList<string> silent = m_Main.Session.FindSilentSounds();
+            if (silent.Count > 0)
+            {
+                Finish(false, $"no sound in {string.Join(", ", silent)}");
+                return;
+            }
+
             Finish(complete, $"search, join, mods ({client.Progress.Received / 1024} KB loaded), movement, hits and match end; ping {client.PingMilliseconds:F1} ms");
         }
     }

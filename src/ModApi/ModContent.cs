@@ -91,6 +91,9 @@ public sealed record GameModeInfo
     /// <summary>Whether kills stay a secret while the match runs: no messages, no numbers in the list of players.</summary>
     public bool Secret { get; init; }
 
+    /// <summary>False if the script lays down bodies of its own. Otherwise fallen players stay on the ground for a while, only as decoration.</summary>
+    public bool Corpses { get; init; } = true;
+
     /// <summary>Weapons everybody starts with, if they are not chosen freely.</summary>
     public IReadOnlyList<string> StartWeapons { get; init; } = [];
 
@@ -131,6 +134,12 @@ public sealed record MaterialInfo
 
     /// <summary>Size of one texture repetition in meters.</summary>
     public float Meters { get; init; } = 2;
+
+    /// <summary>One of <see cref="SurfaceKind"/> in lower case, for steps and the marks of bullets.</summary>
+    public string Surface { get; init; } = "concrete";
+
+    [JsonIgnore]
+    public SurfaceKind Kind => Enum.Parse<SurfaceKind>(Surface, ignoreCase: true);
 }
 
 public sealed record CharacterInfo
@@ -558,6 +567,11 @@ public sealed class ModContent
             Check(material.Id, material.Albedo);
             Check(material.Id, material.Normal);
             Check(material.Id, material.Orm);
+            string[] kinds = Enum.GetNames<SurfaceKind>().Select(name => name.ToLowerInvariant()).ToArray();
+            if (!kinds.Contains(material.Surface))
+            {
+                throw new ModException($"{material.Id}: the surface '{material.Surface}' does not exist. Possible: {string.Join(", ", kinds)}");
+            }
         }
 
         foreach (GameModeInfo mode in Modes.Values)
@@ -605,10 +619,10 @@ public sealed class ModContent
             }
         }
 
-        HashSet<string> kinds = Decor.Select(decor => decor.Id).ToHashSet();
+        HashSet<string> decorKinds = Decor.Select(decor => decor.Id).ToHashSet();
         foreach (GameMap map in Maps.Values)
         {
-            if (map.Decor.FirstOrDefault(thing => !kinds.Contains(thing.Type)) is MapDecor unknown)
+            if (map.Decor.FirstOrDefault(thing => !decorKinds.Contains(thing.Type)) is MapDecor unknown)
             {
                 throw new ModException($"{map.Id}: the decoration '{unknown.Type}' does not exist");
             }
@@ -629,6 +643,14 @@ public sealed class ModContent
             }
         }
     }
+
+    /// <summary>What a part of a map model is made of, by the name of its material. Null for signs, leaves and everything else that nobody can stand on or hit.</summary>
+    public SurfaceKind? SurfaceOf(string material) => Materials.TryGetValue(material, out MaterialInfo? info) ? info.Kind : material switch
+    {
+        "water" => SurfaceKind.Water,
+        "window" or "pane" or "lamp" or "glow" => SurfaceKind.Glass,
+        _ => null,
+    };
 
     /// <summary>Source of a mode script. Only available where the mod is really installed.</summary>
     public ScriptFile ReadModeScript(GameModeInfo mode)
