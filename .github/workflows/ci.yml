@@ -27,7 +27,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # macOS is paused for now. The game still has everything for it, see the export preset.
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -151,18 +152,16 @@ jobs:
           name: screenshots
           path: screenshots
           if-no-files-found: warn
-      - name: Export for Windows, Linux and macOS
+      - name: Export for Windows and Linux
         run: |
           set -euo pipefail
-          mkdir -p builds/windows builds/linux builds/macos
+          mkdir -p builds/windows builds/linux
           godot --headless --path src/Game --export-release Windows ../../builds/windows/SubnetZero.exe
           godot --headless --path src/Game --export-release Linux ../../builds/linux/SubnetZero.x86_64
-          godot --headless --path src/Game --export-release macOS ../../builds/macos/SubnetZero.zip
-          # The base game is a mod like all others: its files lie next to the program, inside of the app on macOS.
+          # The base game is a mod like all others: its files lie next to the program.
           cp -r mods builds/windows/ && cp -r mods builds/linux/
-          (cd builds/macos && unzip -q SubnetZero.zip && rm SubnetZero.zip && cp -r ../../mods SubnetZero.app/Contents/Resources/ && zip -qry SubnetZero.zip SubnetZero.app && rm -r SubnetZero.app)
-          for system in windows linux macos; do cp LICENSE "builds/$system/"; du -sh "builds/$system"; find "builds/$system" -maxdepth 2 | head; done
-          test -s builds/windows/SubnetZero.exe && test -s builds/linux/SubnetZero.x86_64 && test -s builds/macos/SubnetZero.zip
+          for system in windows linux; do cp LICENSE "builds/$system/"; du -sh "builds/$system"; find "builds/$system" -maxdepth 2 | head; done
+          test -s builds/windows/SubnetZero.exe && test -s builds/linux/SubnetZero.x86_64
           tar -C builds -czf builds/linux.tar.gz linux
       - uses: actions/upload-artifact@v7
         with:
@@ -173,11 +172,6 @@ jobs:
         with:
           name: SubnetZero-Linux
           path: builds/linux.tar.gz
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v7
-        with:
-          name: SubnetZero-macOS
-          path: builds/macos
           if-no-files-found: error
 
   # Keeps only the newest pictures in a separate branch, so they can be linked and viewed without a download.
@@ -216,7 +210,6 @@ jobs:
         include:
           - { os: windows-latest, system: Windows, start: ./SubnetZero.exe }
           - { os: ubuntu-latest, system: Linux, start: ./linux/SubnetZero.x86_64 }
-          - { os: macos-latest, system: macOS, start: ./SubnetZero.app/Contents/MacOS/SubnetZero }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -227,19 +220,7 @@ jobs:
         shell: bash
         run: |
           if [ -f linux.tar.gz ]; then tar -xzf linux.tar.gz; fi
-          if [ -f SubnetZero.zip ]; then unzip -q SubnetZero.zip; fi
           ls
-      - name: Sign the app again, because the mods were added
-        if: runner.os == 'macOS'
-        run: |
-          codesign --force --deep --sign - SubnetZero.app
-          codesign --verify --deep SubnetZero.app
-          ditto -c -k --keepParent SubnetZero.app SubnetZero-signed.zip
-      - uses: actions/upload-artifact@v7
-        if: runner.os == 'macOS'
-        with:
-          name: SubnetZero-macOS-signed
-          path: SubnetZero-signed.zip
       - name: Two exported instances play together
         shell: bash
         run: |
