@@ -1,0 +1,7 @@
+{
+  "id": "base:asphalt",
+  "albedo": "assets/textures/asphalt_albedo.jpg",
+  "normal": "assets/textures/asphalt_normal.jpg",
+  "orm": "assets/textures/asphalt_orm.jpg",
+  "meters": 2.5
+}

@@ -1,0 +1,7 @@
+{
+  "id": "base:metal",
+  "albedo": "assets/textures/metal_light_albedo.jpg",
+  "normal": "assets/textures/metal_light_normal.jpg",
+  "orm": "assets/textures/metal_light_orm.jpg",
+  "meters": 2.2
+}
