@@ -1,0 +1,30 @@
+SubnetZero @VERSION@
+====================
+
+Ein modbarer Shooter für das lokale Netzwerk. Kein Konto, kein Internet nötig.
+
+STARTEN
+Zuerst alles entpacken. Unter Windows und Linux muss der Ordner "mods" beim
+Programm bleiben.
+
+  Windows  SubnetZero.exe
+           Windows warnt, weil das Programm nicht signiert ist:
+           "Weitere Informationen", dann "Trotzdem ausführen".
+  Linux    ./SubnetZero.x86_64
+  macOS    SubnetZero.app öffnen und die Meldung schließen. Dann in den
+           Systemeinstellungen unter "Datenschutz & Sicherheit" auf
+           "Dennoch öffnen". Den Zugriff auf das lokale Netzwerk erlauben.
+
+MITSPIELEN
+  Beitreten  1 "Spiel suchen (LAN)", dann die Ziffer des Servers.
+  Hosten     2 "Spiel erstellen", dann 1 "Starten".
+             Die Firewall für private Netzwerke erlauben.
+Alle brauchen dieselbe Version.
+
+Server nicht gefunden? "IP eingeben" und die Adresse, die der Host links am
+Bildschirm sieht. Der Host braucht UDP 47770, UDP 47771 und TCP 47771.
+
+MEHR
+  Anleitung  https://github.com/laygard/SubnetZero/blob/main/docs/SPIELANLEITUNG.md
+  Quelltext  https://github.com/laygard/SubnetZero/tree/v@VERSION@
+  Lizenz     GPL-3.0, siehe LICENSE.txt. Enthaltene Projekte: THIRD-PARTY.txt

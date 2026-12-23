@@ -25,8 +25,15 @@ Eine Mod ist ein Ordner mit JSON-Dateien, Modellen, Bildern, Tönen und auf Wuns
    ```
 
 5. Mod im Menü einschalten und ein Spiel erstellen. Alle Mitspieler bekommen sie automatisch.
+6. Damit im Menü ein richtiger Name statt `meine_mod` steht, `loca/de.json` und `loca/en.json` anlegen:
+
+   ```json
+   { "mod.meine_mod.name": "Meine erste Mod" }
+   ```
 
 Fehler zeigt das Mod-Menü mit Datei und Grund an.
+
+**Etwas geändert?** Das Spiel liest die Dateien beim Start und beim Umschalten im Menü. Also die Mod unter **Mods** aus- und wieder einschalten. Im laufenden Spiel geht das als Host mit **Esc → Mods**, danach „Sofort verwenden“.
 
 ## Ordner
 
@@ -39,6 +46,7 @@ Fehler zeigt das Mod-Menü mit Datei und Grund an.
 | `materials/` | Oberflächen für Maps |
 | `items/` | Ausrüstung, die keine Waffe ist, zum Beispiel Westen |
 | `gamemodes/` | Spielmodi, je eine JSON-Datei und ein Skript |
+| `presets/` | [Fertige Regelsätze](#voreinstellungen) für den Host |
 | `scripts/` | Allgemeine Lua-Skripte, laufen in jedem Modus |
 | `loca/` | Texte, je Sprache eine Datei (`de.json`, `en.json`) |
 | `assets/` | Modelle, Bilder, Töne |
@@ -47,10 +55,13 @@ Fehler zeigt das Mod-Menü mit Datei und Grund an.
 
 - Dateinamen nur mit `a-z`, `0-9`, `-`, `_` und `.`, alles klein geschrieben. So funktionieren sie unter Windows, Linux und macOS.
 - Erlaubt sind `.json`, `.glb`, `.png`, `.jpg`, `.ktx2`, `.ogg`, `.wav`, `.txt`, `.md` und `.lua`.
+- Die Id einer Mod hat 2 bis 40 Zeichen aus `a-z`, `0-9`, `-` und `_` und beginnt mit einem Buchstaben.
 - Neue Inhalte brauchen eine Id mit dem Namen der Mod: `"id": "meine_mod:falke"`.
 - `"change": "andere_mod:id"` ändert nur die genannten Werte. Dieselbe `"id"` wie ein vorhandener Inhalt ersetzt ihn ganz.
 - `"assets/bild.png"` meint die eigene Mod, `"base:assets/bild.png"` eine andere.
 - Ändern zwei Mods dasselbe, gewinnt die später geladene. Das Mod-Menü zeigt solche Fälle an.
+- Kommentare mit `//` sind in JSON-Dateien erlaubt. Ein Tippfehler in einem Feldnamen ist ein Fehler, nur in Maps wird er stillschweigend übergangen.
+- `"nameKey"` ist ein Schlüssel aus `loca/`. Fehlt der Text in einer Sprache, gilt der englische, fehlt auch der, steht der Schlüssel selbst da.
 
 ## Waffen
 
@@ -136,9 +147,30 @@ Mit `armor` schützt sie. Ohne ist es ein einfacher Gegenstand, den Skripte mit 
 
 `tools/assets/maps.py` baut aus den Quadern automatisch ein Modell mit Sockeln, Rahmen und Kanten. So sind die beiden Maps des Grundspiels entstanden.
 
+## Materialien
+
+Oberflächen für die Quader von Maps, zum Beispiel `materials/rot.json`:
+
+```json
+{ "id": "meine_mod:rot", "color": "#b03020", "roughness": 0.8, "metallic": 0 }
+```
+
+| Feld | Bedeutung |
+|---|---|
+| `color` | Farbe. Zusammen mit `albedo` tönt sie das Bild |
+| `albedo`, `normal`, `orm` | Bilder für Farbe, Struktur und Oberfläche. `orm` enthält Schatten in Spalten (Rot), Rauheit (Grün) und Metall (Blau), wie bei glTF |
+| `roughness`, `metallic` | 0 bis 1, Standard 0.9 und 0. Zählen nur ohne `orm` |
+| `meters` | So viele Meter deckt eine Wiederholung des Bildes ab, Standard 2 |
+
+Die Bilder werden von außen aufgelegt, UV-Karten sind nicht nötig. In einer Map heißt das Material dann `"material": "meine_mod:rot"`.
+
 ## Figuren
 
-Die Größe der Trefferzonen legt das Spiel fest, nicht das Modell: 1,80 m stehend, 1,30 m geduckt. Die Figur schaut nach -Z und steht auf dem Boden bei Y = 0.
+```json
+{ "id": "meine_mod:roboter", "nameKey": "character.roboter", "model": "assets/roboter.glb", "arms": "assets/roboter_arme.glb", "teamMaterials": ["team"] }
+```
+
+Nur `arms` und `teamMaterials` dürfen fehlen. Die Größe der Trefferzonen legt das Spiel fest, nicht das Modell: 1,80 m stehend, 1,30 m geduckt. Die Figur schaut nach -Z und steht auf dem Boden bei Y = 0.
 
 **Skelett:** `root`, `hips`, `spine`, `chest`, `neck`, `head`, `weapon` sowie für beide Seiten mit `_l` und `_r`: `shoulder`, `upper_arm`, `lower_arm`, `hand`, `upper_leg`, `lower_leg`, `foot`. An `weapon` hängt die Waffe, der Knochen gehört zu `chest`.
 
@@ -155,7 +187,7 @@ Die Größe der Trefferzonen legt das Spiel fest, nicht das Modell: 1,80 m stehe
 Brust und Arme folgen `hold_…`, alles andere der Bewegung. Fehlende Animationen werden übersprungen.
 
 - `teamMaterials`: Namen der Materialien, die die Teamfarbe bekommen. Bitte gut sichtbare Flächen wählen.
-- `arms`: Modell für die eigene Sicht mit den Objekten `right`, `left_long` und `left_short`.
+- `arms`: Modell für die eigene Sicht mit den Objekten `right`, `left_long`, `left_short` und `left_dual` (für Waffen in beiden Händen).
 
 Am schnellsten geht es mit `tools/assets/character.py`: Das Skript erzeugt Skelett und Animationen, du tauschst nur die Form aus. Der Roboter in den Beispielen ist so gebaut.
 
@@ -174,7 +206,7 @@ Am schnellsten geht es mit `tools/assets/character.py`: Das Skript erzeugt Skele
 
 `materials` nennt die Materialnamen im Modell. Die Farbe ersetzt das alte Bild, die feinen Strukturen bleiben erhalten. Mit `albedo` (und auf Wunsch `normal` und `orm`) kannst du eigene Bilder angeben. Sie werden von außen aufgelegt, du brauchst also keine UV-Karte.
 
-Materialien der Waffen: `metal`, `steel`, `polymer`, `wood`, `glass`. Materialien der Einsatzkraft: `team`, `trousers`, `vest`, `gear`, `glove`, `boots`, `sole`, `skin`, `lens`.
+Materialien der Waffen: `metal`, `steel`, `polymer`, `wood`, `glass`. Bei manchen heißt das Gehäuse `body`, `body.001` oder `polymer.001`, farbige Markierungen `mark` oder `stripe`. Welche ein Modell hat, zeigt Blender oder ein glTF-Betrachter. Unbekannte Namen bleiben ohne Wirkung. Materialien der Einsatzkraft: `team`, `trousers`, `vest`, `gear`, `glove`, `boots`, `sole`, `skin`, `lens`.
 
 Ausgewählt werden Figuren und Skins im Spiel über **Esc → Aussehen**.
 
@@ -199,27 +231,29 @@ game.on("PlayerDeath", function(event)
 end)
 ```
 
+`print("Text")` schreibt in das Protokoll des Servers. Dort stehen auch alle Fehler, mit Datei und Zeile. Hostest du im Spiel, ist das die Datei `logs/godot.log` neben dem Ordner für eigene Mods. Der dedizierte Server schreibt direkt in sein Fenster.
+
 ### Ereignisse
 
 | Ereignis | Felder |
 |---|---|
 | `MatchStart` | |
-| `MatchEnd` | `winner` |
+| `MatchEnd` | `winner`: Id des Spielers oder Nummer des Teams, 0 bei Unentschieden |
 | `PhaseChanged`, `PhaseEnded` | `phase`, `seconds` (nur bei Changed) |
 | `PlayerJoin` | `player`, `returned` (wahr nach einem Verbindungsabbruch, Geld und Punkte sind dann schon wieder da) |
 | `PlayerLeave`, `PlayerSpawn` | `player` |
-| `PlayerDamage` | `victim`, `attacker`, `damage`, `weapon`, `headshot`. `event.damage = 10` ändert, `event.cancel = true` verhindert |
-| `PlayerDeath` | `victim`, `killer`, `weapon`, `headshot` |
+| `PlayerDamage` | `victim`, `attacker`, `damage`, `weapon`, `headshot`. `event.damage = 10` ändert, `event.cancel = true` verhindert. `attacker` und `weapon` können leer sein |
+| `PlayerDeath` | `victim`, `killer`, `weapon`, `headshot`. `killer` und `weapon` sind leer, wenn niemand schuld war, zum Beispiel nach einem Sturz. Wer sich selbst trifft, ist beides: `victim` und `killer` |
 | `WeaponFired`, `WeaponDropped`, `WeaponPickup` | `player`, `weapon` |
 | `BuyRequest` | `player`, `id`, `price`. Preis ändern oder mit `event.cancel = true` ablehnen |
 | `ItemBought` | `player`, `id`, `price` |
 | `UsePressed`, `UseReleased` | `player` (Taste `E`) |
 | `ZoneEntered`, `ZoneLeft` | `player`, `zone` |
-| `ActionPressed`, `ActionReleased` | `player`, `action` |
+| `ActionPressed`, `ActionReleased` | `player`, `action` (vollständige Id wie `meine_mod:haken`, die auch `game.action` zurückgibt) |
 | `EntityTouched` | `entity`, `player` (leer bei Boden oder Wand) |
 | `Tick` | `time`. Läuft 64-mal pro Sekunde, meistens reicht `game.every` |
 
-Eigene Ereignisse heißen `"meine_mod:name"`. Andere Mods empfangen sie mit `game.on`.
+Eigene Ereignisse heißen `"meine_mod:name"`. Andere Mods empfangen sie mit `game.on`. Mitgeschickte Tabellen werden kopiert. Einen Spieler schickst du deshalb als `player.id`, der Empfänger holt ihn mit `game.player(id)`. Mods in C# hören Ereignisse aus Lua nicht, umgekehrt geht es.
 
 ### game
 
@@ -228,26 +262,40 @@ Eigene Ereignisse heißen `"meine_mod:name"`. Andere Mods empfangen sie mit `gam
 | `game.on(name, funktion)` | Auf ein Ereignis reagieren |
 | `game.emit("meine_mod:name", daten)` | Eigenes Ereignis auslösen |
 | `game.time()` | Sekunden seit dem Start des Servers |
-| `game.after(sekunden, funktion)`, `game.every(…)`, `game.cancel(id)` | Zeitgeber |
-| `game.players()`, `game.player(id)` | Spieler |
-| `game.raycast(von, richtung, weite, ohne_spieler)` | Gibt `position`, `distance`, `hit`, `player` |
-| `game.spawn{…}` | Objekt erzeugen: `position`, `size`, `color`, `shape` (`box` oder `sphere`), `model`, `rotation`, `velocity`, `gravity`, `bounce`, `lifetime`. Ein Modell behält seine natürliche Größe, `size` zählt für Berührungen |
+| `game.after(sekunden, funktion)`, `game.every(…)`, `game.cancel(id)` | Zeitgeber: einmal, immer wieder, beenden. Die ersten beiden geben die Id zurück |
+| `game.players()`, `game.player(id)` | Alle Spieler als Liste, oder einer (leer, wenn er nicht da ist) |
+| `game.raycast(von, richtung, weite, ohne_spieler)` | Gibt `position`, `distance`, `hit` (wahr, wenn etwas im Weg war), `player` (falls es ein Spieler war) |
+| `game.spawn{…}` | Objekt erzeugen: `position`, `size`, `color`, `shape` (`box` oder `sphere`), `model`, `rotation`, `velocity`, `gravity`, `bounce`, `lifetime`. Ein Modell behält seine natürliche Größe, `size` zählt für Berührungen. Ohne `lifetime` verschwindet das Objekt nach 30 s, höchstens sind 3600 möglich. Ohne `gravity` schwebt es, 1 ist normal |
 | `game.sound(datei, position, weite)` | Ton an einem Ort |
 | `game.line(von, nach, farbe, sekunden)` | Linie, zum Beispiel ein Seil |
 | `game.explode{…}` | Explosion: `position`, `radius`, `damage`, `owner` |
-| `game.banner(text, sekunden)` | Großer Text für alle |
+| `game.banner(text, sekunden)` | Großer Text für alle, ohne Angabe 4 s |
 | `game.clear_field()` | Waffen am Boden und Rauch entfernen |
 | `game.weapon(id)` | Gibt `price`, `kill_reward`, `slot`, `class`, `name`, `banned` (gesperrt) und `party` (Spaßwaffe), oder nichts, wenn es sie nicht gibt |
 | `game.weapons()` | Liste mit den Ids aller Waffen, auch der aus anderen Mods |
 | `game.places(anzahl, abstand)` | Zufällige erreichbare Stellen am Boden, möglichst mit diesem Abstand. Gut, um Dinge auf jeder Map zu verteilen |
-| `game.drop_weapon(id, position)` | Waffe zum Aufheben hinlegen |
-| `game.action(name, text, taste)` | Neue Taste. Spieler können sie in den Optionen ändern |
+| `game.drop_weapon(id, position)` | Waffe zum Aufheben hinlegen. Gibt falsch zurück, wenn schon zu viele Objekte da sind |
+| `game.action(name, text, taste)` | Neue Taste. Spieler können sie in den Optionen ändern. Gibt die Id für `ActionPressed` zurück |
 
-Objekte haben `position()`, `set_position(p)`, `velocity()`, `set_velocity(v)`, `exists()` und `remove()`. Positionen sind `{ x = 1, y = 2, z = 3 }` oder `{ 1, 2, 3 }`.
+```lua
+local haken = game.action("haken", "action.haken", "F")
+
+game.on("ActionPressed", function(event)
+    if event.action == haken then event.player:notice("Taste gedrückt") end
+end)
+```
+
+Tasten heißen wie in Godot: `"F"`, `"F5"`, `"Shift"`, Ziffern `"Key5"`. Vom Spiel belegt sind `W` `A` `S` `D` `E` `R` `Q` `G` `B` `M`, Ziffern, Leertaste, `Shift`, `Ctrl`, `Tab`, `Esc`, `F1` und `F2`, vom Grundspiel als Mod `N`, `X`, `C` und `T`.
+
+Objekte haben `id`, `position()`, `set_position(p)`, `velocity()`, `set_velocity(v)`, `exists()` und `remove()`. Positionen sind `{ x = 1, y = 2, z = 3 }` oder `{ 1, 2, 3 }`.
 
 ### match
 
 `match.phase(name, sekunden)`, `match.current_phase()`, `match.finish(sieger)`, `match.restart()`, `match.teams()`, `match.team_score(team)`, `match.add_team_score(team, punkte)`, `match.goal(zahl)` (Anzeige neben dem Punktestand) und `match.setting(name)` mit `kill_limit`, `time_limit`, `respawn_time`, `max_health`, `friendly_fire` und allen Einstellungen des Modus.
+
+- `match.teams()` ist 0 oder 2. Die Teams haben die Nummern 1 (Blau) und 2 (Rot).
+- `match.finish(sieger)` nimmt die Id eines Spielers, bei zwei Teams die Nummer des Teams, 0 heißt unentschieden.
+- `match.phase(name, 0)` hat kein Ende. Gibt es einen Text `phase.<name>`, steht er oben am Bildschirm.
 
 ### Spieler
 
@@ -258,6 +306,7 @@ Objekte haben `position()`, `set_position(p)`, `velocity()`, `set_velocity(v)`, 
 - **Bewegung:** `set_movement{ speed = 1.2, gravity = 0.5, jump = 1.5, air_jumps = 1 }`. Gilt bis zum nächsten Leben.
 - **Verkleiden:** `disguise{ model = "assets/props/kiste.glb", size = { 0.9, 0.9, 0.9 } }`. Alle sehen das Modell statt der Figur, Treffer zählen nach der Größe, der Spieler selbst sieht sich von hinten. `disguise(nil)` beendet es, ein neuer Start auch. Der Ursprung des Modells liegt am Boden.
 - **Anzeigen:** `cover("#000000", sekunden)` (Bildschirm verdecken, 0 beendet es), `notice(text)`, `message(text)` (Zeile oben rechts), `hud(name, text)` (leerer Text löscht die Zeile), `menu(titel, { "A", "B" }, funktion(nummer))`, `sound(datei, lautstärke)`
+- Texte dürfen höchstens 100 Zeichen haben, ein Menü höchstens 9 Einträge. Hat der Spieler schon ein Menü offen, erscheint das neue nicht.
 - `player.id` und `player.data`. In `data` kannst du eigene Werte ablegen, sie gelten bis der Spieler geht.
 
 Texte sind am besten Loca-Schlüssel, dann sieht jeder seine Sprache. Werte folgen nach einem senkrechten Strich: `player:notice("meine.nachricht|" .. player:name())` füllt `{0}` im Text.
@@ -275,7 +324,26 @@ Texte sind am besten Loca-Schlüssel, dann sieht jeder seine Sprache. Werte folg
 }
 ```
 
-`teams` ist 0 oder 2. Weitere Angaben:
+Dazu gehört das Skript. Dieses hier ist schon ein vollständiger Modus: Wer zuerst fünf Kills hat, gewinnt.
+
+```lua
+game.on("MatchStart", function()
+    match.goal(5)
+    match.phase("running", 300)
+end)
+
+game.on("PlayerDeath", function(event)
+    if event.killer and event.killer:kills() >= 5 then match.finish(event.killer.id) end
+end)
+
+game.on("PhaseEnded", function(event)
+    if event.phase == "running" then match.finish(0) else match.restart() end
+end)
+```
+
+`match.finish` zeigt das Ergebnis und beginnt die Phase `result`. Ist sie zu Ende, muss das Skript `match.restart()` aufrufen, sonst geht es nicht weiter. Mit `"respawn": false` startet auch niemand von selbst: Dann ruft das Skript `player:respawn()` auf.
+
+`teams` ist 0 oder 2, `respawn` und `freeWeapons` sind ohne Angabe an. Weitere Angaben:
 
 | Feld | Bedeutung |
 |---|---|
@@ -286,7 +354,7 @@ Texte sind am besten Loca-Schlüssel, dann sieht jeder seine Sprache. Werte folg
 | `startWeapons` | Waffen zu Beginn, wenn `freeWeapons` aus ist |
 | `bots` | `false`, wenn Bots den Modus nicht spielen können. Der Host kann dann keine hinzufügen |
 | `secret` | Niemand erfährt während des Matches, wer wen getroffen hat: keine Meldungen, keine Zahlen in der Spielerliste, und auch im Netzwerk wird nichts davon verschickt |
-| `settings` | Zahlen, die der Host ändern kann: `{ "id": "round_time", "nameKey": "…", "default": 105, "min": 15, "max": 3600 }`. Sie erscheinen von selbst im Menü „Regeln“ |
+| `settings` | Zahlen, die der Host ändern kann: `{ "id": "round_time", "nameKey": "…", "default": 105, "min": 15, "max": 3600 }`. Sie erscheinen von selbst im Menü „Regeln“. Namen der allgemeinen Regeln wie `max_health` oder `speed` sind schon vergeben. Ohne eigene Einstellungen zeigt das Menü „Kills bis zum Sieg“ und „Zeit in Minuten“ |
 
 Vorlage ist [`deathmatch.lua`](../mods/base/gamemodes/deathmatch.lua), ein Modus mit eigener Waffenreihenfolge ist [`gungame.lua`](../mods/base/gamemodes/gungame.lua), geheime Rollen, Leichen und Läden zeigt [`ttt.lua`](../mods/base/gamemodes/ttt.lua), Verkleidungen [`prop_hunt.lua`](../mods/base/gamemodes/prop_hunt.lua), ein ausführliches Beispiel mit Runden und Geld ist [`tactical.lua`](../mods/base/gamemodes/tactical.lua), ein kleiner eigener Modus liegt in [`example_mode`](../mods/examples/example_mode/gamemodes/hot_crate.lua).
 
@@ -304,11 +372,11 @@ end
 
 - `use = true` heißt: dort stehen bleiben und `E` halten.
 - `player:go_to(nil)` lässt den Bot wieder selbst entscheiden.
-- `player:buy(id)` kauft für ihn ein.
+- `player:buy(id)` kauft für ihn ein und gibt zurück, ob es geklappt hat. Das geht auch bei echten Spielern.
 
 ### Maps, Regeln und Spieler
 
-`game.zone(name)` gibt `position` und `size` einer Zone. `match.maps()` nennt alle Maps, `match.next_map(id)` legt die nächste fest. `match.apply_settings()` übernimmt geänderte Regeln des Hosts, am besten zwischen zwei Runden. `player:kick()` schließt jemanden aus.
+`game.zone(name)` gibt `position` und `size` einer Zone. `match.maps()` nennt alle Maps als Liste mit `id` und `name`, `match.next_map(id)` legt die nächste fest. `match.apply_settings()` übernimmt geänderte Regeln des Hosts, am besten zwischen zwei Runden. `player:kick()` schließt jemanden aus.
 
 ### Voreinstellungen
 
@@ -318,16 +386,18 @@ Fertige Regelsätze liegen in `presets/`:
 { "id": "meine_mod:schnell", "nameKey": "preset.schnell", "mode": "base:tactical", "rules": { "win_rounds": 3 }, "bannedWeapons": [] }
 ```
 
+Ohne `mode` passt eine Voreinstellung zu allen Modi. `rules` nimmt die Einstellungen des Modus und die allgemeinen: `max_health`, `respawn_time`, `spawn_protection`, `friendly_fire`, `fall_damage`, `speed`, `gravity`, `jump`, `mod_speed` und `mod_wait`.
+
 ### Geheimnisse
 
 Was ein Mitspieler nicht wissen darf, sollte den Server nie verlassen. `notice`, `message`, `hud`, `menu` und `sound` gehen nur an den einen Spieler, `game.banner`, `game.spawn` und `game.sound` an alle. `player.data` bleibt auf dem Server.
 
 ### Grenzen
 
-- Lua 5.2 mit `string`, `table`, `math` und den Grundfunktionen. Kein Zugriff auf Dateien, Netzwerk oder andere Programme.
+- Lua 5.2 mit `string`, `table`, `math` und den Grundfunktionen. Kein Zugriff auf Dateien, Netzwerk oder andere Programme, auch kein `require`, `load` und keine Koroutinen. Jede Mod hat ihre eigenen Variablen, alle Skripte derselben Mod teilen sie sich.
 - Je Aufruf höchstens 2 Millionen Schritte und 50 ms, je Mod 64 MB Speicher.
 - Nach 20 Fehlern wird eine Mod bis zum Ende abgeschaltet. Die Meldung steht im Protokoll des Servers.
-- Höchstens 512 Objekte und 16 Tasten gleichzeitig.
+- Höchstens 512 Objekte (auch Waffen am Boden zählen) und 16 Tasten gleichzeitig, je Mod 1000 Zeitgeber.
 
 ## Mods in C#
 
@@ -361,11 +431,13 @@ public sealed class MeineMod : IServerMod
 }
 ```
 
+- Oben in die Datei gehört `using SubnetZero.ModApi;`.
 - Ereignisse und Felder sind dieselben wie in Lua. `happened.Cancel = true` verhindert, `happened.Number` ändert Schaden oder Preis.
 - `game.World` bietet Spieler, Objekte und Regeln. Alle Aufrufe kommen aus dem Thread des Servers. Eigene Threads dürfen darauf nicht zugreifen.
 - Es gibt **keine** Zeit- und Speichergrenzen. Eine Endlosschleife hält den Server an.
 - Nach 20 Fehlern wird eine Mod abgeschaltet, wie bei Lua.
-- `IClientModContext` gibt den Knoten des laufenden Spiels (`Scene`) und die Verbindung (`Client`) als `object` heraus. Was darunter liegt, kann sich mit jeder Version ändern.
+- Außerdem gibt es `After`, `Cancel` und `Emit("meine_mod:name", ("feld", wert))`, wie bei Lua.
+- `IClientModContext` meldet jedes Bild mit `Updated` und das Verlassen des Servers mit `Closed`. Dann bitte alles rückgängig machen. Außerdem gibt es den Knoten des laufenden Spiels (`Scene`) und die Verbindung (`Client`) als `object`. Was darunter liegt, kann sich mit jeder Version ändern.
 
 Fertiges Beispiel: [`examples/example_streak`](../examples/example_streak). `dotnet build examples/example_streak` legt die fertige Mod in `examples/example_streak/bin/example_streak`. Diesen Ordner nach `csharp_mods` kopieren.
 
