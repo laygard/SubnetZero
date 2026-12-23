@@ -694,7 +694,7 @@ def weather():
     """Sand in all corners, washed out earth below the walls, broken edges."""
     time = Weather(plan.boxes, plan.size)
     core = {STUCCO: (206, 164, 116), PAVING: (232, 214, 184), RUBBLE: (232, 214, 184)}
-    time.edges(lambda kind: core[kind], core)
+    time.edges(lambda kind: core[kind], (STUCCO,))
     time.dirt((255, 255, 255), 0.55, 0.7, 0.6)
     time.dirt((246, 214, 164), 0.95, 0.75, 0.9, "wear", "drift", 0.5)
     time.drifts((246, 230, 202), 0.42)

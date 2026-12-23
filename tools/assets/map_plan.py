@@ -98,6 +98,8 @@ class Plan:
         """Wall between two corners of its footprint. openings: (from, to, bottom, top) along its longer side, heights from y0."""
         axis = 0 if x1 - x0 > z1 - z0 else 2
         a0, a1 = (x0, x1) if axis == 0 else (z0, z1)
+        # Cut edges would show as grooves between the parts.
+        bevel = 0 if openings else bevel
 
         def part(p, q, low, high):
             if q - p < 0.01 or high - low < 0.01:

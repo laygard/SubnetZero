@@ -785,11 +785,12 @@ def weather():
     """Salt and rain: washed out plaster, moss in the joints, wet places at the harbour."""
     time = Weather(plan.boxes, plan.size)
     core = {STUCCO: (226, 208, 178), RUBBLE: (244, 236, 220)}
-    time.edges(lambda kind: core[kind], core, 0.75)
+    # Field stones have no paint that could come off.
+    time.edges(lambda kind: core[kind], (STUCCO,), 0.75)
     time.dirt((255, 255, 255), 0.75, 0.9, 0.5, wall=0.45)
     time.weeds(0.3, (134, 152, 84), 0.22)
     time.scatter("joints", 46, (0.8, 1.7), alpha=0.95)
-    time.scatter("repair", 9, (1.2, 2.0), (244, 236, 220), 1)
+    time.scatter("repair", 7, (1.2, 2.0), (142, 138, 130), 0.95)
     time.scatter("litter", 16, (1.0, 1.8), alpha=0.95, where=lambda x, z, y: y > 1)
     time.scatter("damp", 16, (1.4, 3.2), alpha=0.9, where=lambda x, z, y: abs(y) < 0.1)
     time.scatter("crackle", 8, (1.2, 2.2), alpha=0.5)

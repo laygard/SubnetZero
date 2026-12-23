@@ -105,18 +105,18 @@ def lounger(m):
     """Lounger with a raised back. The head is at -Y."""
     parts = []
     for x in (-0.29, 0.29):
-        parts += rod((x, -0.22, 0.32), (x, 0.92, 0.32), 0.016, m["white"]) + rod((x, -0.22, 0.32), (x, -0.86, 0.72), 0.016, m["white"])
+        parts += rod((x, -0.22, 0.32), (x, 0.92, 0.32), 0.016, m["white"], 8) + rod((x, -0.22, 0.32), (x, -0.86, 0.72), 0.016, m["white"], 8)
         for y in (-0.55, 0.6):
-            parts += rod((x, y - 0.06, 0.0), (x, y, 0.32 if y > 0 else 0.33), 0.015, m["white"]) + rod((x, y + 0.14, 0.0), (x, y, 0.32), 0.015, m["white"])
-        parts += rod((x, -0.22, 0.32), (x, -0.64, 0.32), 0.016, m["white"]) + rod((x, -0.62, 0.32), (x, -0.7, 0.62), 0.01, m["white"], 8)
+            parts += rod((x, y - 0.06, 0.0), (x, y, 0.32 if y > 0 else 0.33), 0.015, m["white"], 8) + rod((x, y + 0.14, 0.0), (x, y, 0.32), 0.015, m["white"], 8)
+        parts += rod((x, -0.22, 0.32), (x, -0.64, 0.32), 0.016, m["white"], 8) + rod((x, -0.62, 0.32), (x, -0.7, 0.62), 0.01, m["white"], 8)
     for a, b in (((-0.29, 0.92, 0.32), (0.29, 0.92, 0.32)), ((-0.29, -0.22, 0.32), (0.29, -0.22, 0.32)), ((-0.29, -0.86, 0.72), (0.29, -0.86, 0.72))):
-        parts += rod(a, b, 0.016, m["white"])
+        parts += rod(a, b, 0.016, m["white"], 8)
     for i in range(15):
         y = -0.16 + i * 0.074
-        parts.append(box((0, y, 0.336 - 0.012 * math.sin(math.pi * i / 14)), (0.59, 0.06, 0.007), m["straps"], 0.002))
+        parts.append(box((0, y, 0.336 - 0.012 * math.sin(math.pi * i / 14)), (0.59, 0.06, 0.007), m["straps"], 0.002, 0, 1))
     for i in range(9):
         t = 0.08 + i * 0.105
-        parts.append(box((0, -0.22 - 0.64 * t, 0.336 + 0.4 * t), (0.59, 0.06, 0.007), m["straps"], 0.002, -32))
+        parts.append(box((0, -0.22 - 0.64 * t, 0.336 + 0.4 * t), (0.59, 0.06, 0.007), m["straps"], 0.002, -32, 1))
     return parts
 
 
@@ -159,7 +159,7 @@ def towels(m):
     for i, name in enumerate(("towel_b", "towel_a", "towel_c", "towel_b", "towel_a")):
         for k in range(3):
             w, d = 0.44 - 0.012 * i - 0.006 * k, 0.3 - 0.008 * i
-            parts += at([box((0, rng.uniform(-0.004, 0.004), z + 0.0115), (w, d, 0.022), m[name], 0.009, 0, 3)], turn=rng.uniform(-3, 3) + (i % 2) * 4)
+            parts += at([box((0, rng.uniform(-0.004, 0.004), z + 0.0115), (w, d, 0.022), m[name], 0.009, 0, 2)], turn=rng.uniform(-3, 3) + (i % 2) * 4)
             z += 0.0212
     parts += moved([turned([(-0.17, 0.02), (-0.168, 0.05), (0.168, 0.05), (0.17, 0.02)], m["towel_c"], sides=24)], Matrix.Translation((0, 0, z + 0.048)) @ Matrix.Rotation(math.radians(90), 4, "Y"))
     return parts
@@ -199,20 +199,20 @@ def jar_small(m):
 
 def basket(m):
     """Woven basket: strands that go in and out between upright rods."""
-    parts, posts = [turned([(0.0, 0.17), (0.02, 0.175), (0.022, 0.001)], m["wicker"], sides=32)], 16
-    for layer in range(15):
-        z = 0.02 + layer * 0.0215
-        radius = 0.175 + 0.055 * math.sin(math.pi * 0.5 * min(1, (layer + 1) / 12))
+    parts, posts = [turned([(0.0, 0.17), (0.02, 0.175), (0.022, 0.001)], m["wicker"], sides=24)], 12
+    for layer in range(9):
+        z = 0.024 + layer * 0.0365
+        radius = 0.175 + 0.055 * math.sin(math.pi * 0.5 * min(1, (layer + 1) / 7))
         phase = math.pi * (layer % 2)
 
         def strand(edge, radius=radius, z=z, phase=phase):
             return lambda a: (math.cos(a) * (radius + 0.007 * math.sin(a * posts / 2 + phase) + edge[0]), math.sin(a) * (radius + 0.007 * math.sin(a * posts / 2 + phase) + edge[0]), z + edge[1])
 
-        around = [(-0.007, 0.0), (0.0, 0.0115), (0.007, 0.0), (0.0, -0.0115), (-0.007, 0.0)]
+        around = [(-0.007, 0.0), (0.004, 0.0195), (0.004, -0.0195), (-0.007, 0.0)]
         parts.append(wavy([strand(e) for e in around], m["wicker"], posts * 3, "strand", (False, False)))
-    parts += [torus((0, 0, 0.345), 0.232, 0.014, m["wicker"], 48, 8), torus((0, 0, 0.008), 0.18, 0.012, m["wicker"], 40, 8)]
+    parts += [torus((0, 0, 0.345), 0.232, 0.014, m["wicker"], 32, 6), torus((0, 0, 0.008), 0.18, 0.012, m["wicker"], 28, 6)]
     for s in (-1, 1):
-        parts += bend([(s * 0.232, -0.07, 0.345), (s * 0.242, -0.045, 0.395), (s * 0.244, 0.0, 0.41), (s * 0.242, 0.045, 0.395), (s * 0.232, 0.07, 0.345)], 0.01, m["wicker"], 8)
+        parts += bend([(s * 0.232, -0.07, 0.345), (s * 0.242, -0.045, 0.395), (s * 0.244, 0.0, 0.41), (s * 0.242, 0.045, 0.395), (s * 0.232, 0.07, 0.345)], 0.01, m["wicker"], 6)
     return parts
 
 
@@ -234,14 +234,14 @@ def _open_crate(m, wide, deep, high):
     parts = []
     for x in (-1, 1):
         for y in (-1, 1):
-            parts.append(box((x * (wide / 2 - 0.022), y * (deep / 2 - 0.022), high / 2), (0.028, 0.028, high), m["pine"], 0.002))
+            parts.append(box((x * (wide / 2 - 0.022), y * (deep / 2 - 0.022), high / 2), (0.028, 0.028, high), m["pine"], 0.002, 0, 1))
     for z in (0.045, high - 0.045):
         for y in (-1, 1):
-            parts.append(box((0, y * (deep / 2 - 0.004), z), (wide, 0.008, 0.075), m["pine"], 0.002))
+            parts.append(box((0, y * (deep / 2 - 0.004), z), (wide, 0.008, 0.075), m["pine"], 0.002, 0, 1))
         for x in (-1, 1):
-            parts.append(box((x * (wide / 2 - 0.004), 0, z), (0.008, deep - 0.018, 0.075), m["pine"], 0.002))
+            parts.append(box((x * (wide / 2 - 0.004), 0, z), (0.008, deep - 0.018, 0.075), m["pine"], 0.002, 0, 1))
     for i in range(5):
-        parts.append(box((0, -deep / 2 + 0.05 + i * (deep - 0.1) / 4, 0.012), (wide - 0.02, (deep - 0.1) / 4 - 0.012, 0.01), m["pine"], 0.002))
+        parts.append(box((0, -deep / 2 + 0.05 + i * (deep - 0.1) / 4, 0.012), (wide - 0.02, (deep - 0.1) / 4 - 0.012, 0.01), m["pine"], 0.002, 0, 1))
     return parts
 
 
@@ -252,10 +252,11 @@ def crate_fruit(m):
             for k in range(ny):
                 x = (i - (nx - 1) / 2) * 0.083 + rng.uniform(-0.006, 0.006)
                 y = (k - (ny - 1) / 2) * 0.083 + rng.uniform(-0.006, 0.006)
-                if layer == 0:
+                # Nobody sees the lowest layer and the middle of the second one.
+                if layer == 0 or layer == 1 and 0 < i < nx - 1 and 0 < k < ny - 1:
                     continue
                 r = rng.uniform(0.038, 0.043)
-                parts.append(turned([(z - r, 0.003), (z - r * 0.8, r * 0.6), (z - r * 0.35, r * 0.94), (z + r * 0.1, r), (z + r * 0.6, r * 0.8), (z + r * 0.92, r * 0.36), (z + r * 0.9, 0.003)], m["orange_fruit"], x, y, sides=12))
+                parts.append(turned([(z - r * 0.7, r * 0.7), (z, r), (z + r * 0.62, r * 0.78), (z + r * 0.93, r * 0.33), (z + r * 0.9, 0.003)], m["orange_fruit"], x, y, sides=8))
     parts.append(box((0, 0, 0.09), (0.52, 0.36, 0.05), m["board"], 0.002))
     return parts
 
@@ -285,9 +286,9 @@ def net_pile(m):
             return r * math.cos(a), r * 0.8 * math.sin(a), max(0.0, z + 0.03 * math.sin(5 * a + phase[3]) * min(1, z * 8))
         return point
 
-    parts = [wavy([ring(0.36, 0.0), ring(0.4, 0.04), ring(0.37, 0.12), ring(0.3, 0.2), ring(0.235, 0.27), ring(0.15, 0.33), ring(0.05, 0.36)], m["net"], 72, "heap")]
+    parts = [wavy([ring(0.36, 0.0), ring(0.4, 0.04), ring(0.37, 0.12), ring(0.3, 0.2), ring(0.235, 0.27), ring(0.15, 0.33), ring(0.05, 0.36)], m["net"], 60, "heap")]
     # Strands over the heap
-    for i in range(34):
+    for i in range(26):
         a, turn, points = rng.uniform(0, 6.28), rng.uniform(-1.3, 1.3), []
         for k in range(8):
             t = k / 7
@@ -295,13 +296,13 @@ def net_pile(m):
             radius = float(0.405 * math.sqrt(max(0.0, 1 - (level / 0.38) ** 1.35)))
             x, y, _ = ring(max(radius, 0.03), level)(a + turn * t)
             points.append((x * 1.02, y * 1.02, level + 0.012))
-        parts += bend(points, 0.0055, m["net"], 5)
+        parts += bend(points, 0.0055, m["net"], 3)
     for i in range(13):
         a = i * 0.36 + 0.4
         x, y, _ = ring(0.33 - 0.008 * i, 0.12 + 0.012 * i)(a)
-        parts += moved([turned([(-0.025, 0.026), (-0.02, 0.034), (0.02, 0.034), (0.025, 0.026)], m["cork"], sides=14)], Matrix.Translation((x * 1.05, y * 1.05, 0.15 + 0.013 * i)) @ Matrix.Rotation(a, 4, "Z") @ Matrix.Rotation(math.radians(80), 4, "X"))
+        parts += moved([turned([(-0.025, 0.026), (-0.02, 0.034), (0.02, 0.034), (0.025, 0.026)], m["cork"], sides=9)], Matrix.Translation((x * 1.05, y * 1.05, 0.15 + 0.013 * i)) @ Matrix.Rotation(a, 4, "Z") @ Matrix.Rotation(math.radians(80), 4, "X"))
     for k in range(3):
-        parts.append(torus((0.2, -0.17, 0.02 + 0.026 * k), 0.13 - 0.006 * k, 0.014, m["rope"], 32, 8))
+        parts.append(torus((0.2, -0.17, 0.02 + 0.026 * k), 0.13 - 0.006 * k, 0.014, m["rope"], 22, 5))
     return parts
 
 
