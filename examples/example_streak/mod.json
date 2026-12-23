@@ -1,0 +1,13 @@
+{
+  "id": "example_streak",
+  "version": "1.0.0",
+  "apiVersion": "1",
+  "nameKey": "mod.example_streak.name",
+  "dependencies": [
+    "base"
+  ],
+  "csharp": {
+    "file": "example_streak.dll",
+    "runs": "server"
+  }
+}

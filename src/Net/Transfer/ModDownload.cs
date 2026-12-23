@@ -79,6 +79,9 @@ internal sealed class ModDownload : IDisposable
     /// <summary>What was passed on to others.</summary>
     public long SharedBytes => m_Sharing?.SentBytes ?? 0;
 
+    /// <summary>C# libraries this server wants to run here. All of them were installed and agreed to by the player.</summary>
+    public IReadOnlyList<CSharpMod> Libraries { get; private set; } = [];
+
     public string CurrentMod { get; private set; } = "";
 
     /// <summary>During a game only little is passed on.</summary>
@@ -106,7 +109,7 @@ internal sealed class ModDownload : IDisposable
                 await TakePartAsync();
                 return;
             }
-            catch (Exception exception) when (exception is IOException or SocketException or OperationCanceledException or UnauthorizedAccessException or ModException or ObjectDisposedException)
+            catch (Exception exception) when (exception is IOException or SocketException or OperationCanceledException or UnauthorizedAccessException or ModException or CSharpModMissingException or ObjectDisposedException)
             {
                 bool again = exception is IOException or SocketException && attempt < Attempts && !m_Stop.IsCancellationRequested;
                 if (m_Result.Task.IsCompleted || !again)
@@ -139,6 +142,7 @@ internal sealed class ModDownload : IDisposable
         BlockPlan plan = BlockPlan.Build(await ReadListAsync(stream));
         if (!m_Result.Task.IsCompleted)
         {
+            CheckLibraries(plan);
             CheckLimit(plan);
         }
 
@@ -197,6 +201,18 @@ internal sealed class ModDownload : IDisposable
         }
 
         await reporting;
+    }
+
+    /// <summary>Before anything is loaded: is something needed that only the player can install?</summary>
+    private void CheckLibraries(BlockPlan plan)
+    {
+        if (plan.Mods.FirstOrDefault(mod => mod.Library is not null && !m_Cache.Libraries.ContainsKey(mod.Library.Sha256)) is TransferMod missing)
+        {
+            string checksum = new([.. (missing.Library!.Sha256 ?? "").Where(char.IsAsciiHexDigit).Take(64)]);
+            throw new CSharpModMissingException(missing.Id, new([.. missing.Version.Where(letter => char.IsAsciiLetterOrDigit(letter) || letter is '.' or '-').Take(20)]), checksum);
+        }
+
+        Libraries = plan.Mods.Where(mod => mod.Library is not null).Select(mod => m_Cache.Libraries[mod.Library!.Sha256]).ToList();
     }
 
     private void CheckLimit(BlockPlan plan)

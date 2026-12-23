@@ -66,6 +66,13 @@ public sealed partial class GameServer : IScriptWorld
 
     public void Restart()
     {
+        if (m_ReloadAfterMatch)
+        {
+            // Another server with other mods takes over from here.
+            ReloadRequested = true;
+            return;
+        }
+
         m_Phase = MatchPhase.Running;
         m_Winner = 0;
         m_PhaseEndTick = 0;
@@ -386,6 +393,13 @@ public sealed partial class GameServer : IScriptWorld
     /// <summary>The client has loaded everything. It gets the current state of the world and starts to play.</summary>
     private void Welcome(Session session)
     {
+        if (!m_Started)
+        {
+            m_Early.Add(session);
+            SendTo(session, new PhaseMessage("loading"));
+            return;
+        }
+
         session.Ready = true;
         SendTo(session, DescribeRules());
         SendTo(session, new PhaseMessage(m_PhaseName));

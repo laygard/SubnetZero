@@ -18,6 +18,10 @@ public sealed record ModManifest
     public required string ApiVersion { get; init; }
     public required string NameKey { get; init; }
     public IReadOnlyList<string> Dependencies { get; init; } = [];
+
+    /// <summary>Only for mods with own C# code. They have to be in the folder "csharp_mods".</summary>
+    [JsonPropertyName("csharp")]
+    public CSharpInfo? CSharp { get; init; }
 }
 
 /// <summary>Something that can be bought or carried and is not a weapon.</summary>
@@ -174,6 +178,9 @@ public sealed class ModContent
     /// <summary>General scripts of the mods, not those of game modes. Empty on clients.</summary>
     public IReadOnlyList<ScriptFile> Scripts { get; private set; } = [];
 
+    /// <summary>Libraries of the active mods on this computer. Never filled from what a server sends.</summary>
+    public IReadOnlyList<CSharpMod> CSharpMods { get; private set; } = [];
+
     /// <summary>Things two mods both want to decide. The later mod wins.</summary>
     public IReadOnlyList<string> Conflicts { get; private set; } = [];
 
@@ -205,11 +212,13 @@ public sealed class ModContent
         .OrderBy(folder => Path.GetFileName(folder) == BaseId ? 0 : 1).ThenBy(Path.GetFileName, StringComparer.Ordinal).ToList();
 
     /// <summary>Loads the base game and the chosen mods from their folders.</summary>
-    public static ModContent LoadFolders(IEnumerable<string> roots, IEnumerable<string> enabled)
+    /// <param name="codeRoots">Folders with mods that contain C# code. Only from there libraries are used.</param>
+    public static ModContent LoadFolders(IEnumerable<string> roots, IEnumerable<string> enabled, IEnumerable<string>? codeRoots = null)
     {
         Dictionary<string, string> folders = FindFolders(roots).ToDictionary(folder => Path.GetFileName(folder)!);
-        return Load(enabled.Prepend(BaseId).Distinct().Select(id => folders.TryGetValue(id, out string? folder)
-            ? ModSource.FromFolder(folder) : throw new ModException($"The mod '{id}' is not installed.")));
+        Dictionary<string, string> code = FindFolders(codeRoots ?? []).ToDictionary(folder => Path.GetFileName(folder)!);
+        return Load(enabled.Prepend(BaseId).Distinct().Select(id => folders.TryGetValue(id, out string? folder) ? ModSource.FromFolder(folder)
+            : code.TryGetValue(id, out folder) ? ModSource.FromFolder(folder, ModOrigin.CodeFolder) : throw new ModException($"The mod '{id}' is not installed.")));
     }
 
     /// <summary>The "mods" folder next to the program or, during development, in the repository.</summary>
@@ -288,8 +297,25 @@ public sealed class ModContent
         }
 
         Mods = SortByDependencies(manifests);
+        CSharpMods = Mods.Where(mod => mod.CSharp is not null).Select(FindLibrary).OfType<CSharpMod>().ToList();
         Merge();
         Hash = CreateHash();
+    }
+
+    private CSharpMod? FindLibrary(ModManifest mod)
+    {
+        ModSource source = m_Sources[mod.Id];
+        switch (source.Origin)
+        {
+            case ModOrigin.Network:
+                return null;
+            case ModOrigin.Folder:
+                throw new ModException($"{mod.Id}: contains C# code. Such mods belong into the folder 'csharp_mods'.");
+        }
+
+        ModFile file = source.Files.FirstOrDefault(file => file.Path == mod.CSharp!.File && file.Path.EndsWith(".dll", StringComparison.Ordinal))
+            ?? throw new ModException($"{mod.Id}: the library '{mod.CSharp!.File}' is missing");
+        return new CSharpMod(mod.Id, mod.Version, source.Locate(file.Path), file.Sha256, mod.CSharp!.Runs);
     }
 
     private static List<ModManifest> SortByDependencies(Dictionary<string, ModManifest> manifests)

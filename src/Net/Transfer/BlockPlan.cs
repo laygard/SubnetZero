@@ -8,9 +8,12 @@ using SubnetZero.ModApi;
 
 namespace SubnetZero.Net;
 
+/// <summary>A C# library every player needs. Only its description is sent, never the library.</summary>
+internal sealed record TransferLibrary(string Sha256);
+
 /// <summary>One mod in the list a server sends.</summary>
 /// <param name="Blocks">Checksums of the blocks of every file that is larger than one block, by the checksum of the file.</param>
-internal sealed record TransferMod(string Id, string Version, IReadOnlyList<ModFile> Files, IReadOnlyDictionary<string, IReadOnlyList<string>> Blocks)
+internal sealed record TransferMod(string Id, string Version, IReadOnlyList<ModFile> Files, IReadOnlyDictionary<string, IReadOnlyList<string>> Blocks, TransferLibrary? Library = null)
 {
     /// <summary>Short name of exactly these files, for the server list.</summary>
     public static ulong ShortHash(string id, IEnumerable<ModFile> files) => BitConverter.ToUInt64(SHA256.HashData(Encoding.UTF8.GetBytes(
@@ -59,7 +62,8 @@ internal sealed class BlockPlan
                 blocks[file.Sha256] = hashes;
             }
 
-            return new TransferMod(mod.Id, mod.Version, files[mod.Id].ToList(), blocks);
+            CSharpMod? library = content.CSharpMods.FirstOrDefault(library => library.ModId == mod.Id && library.Side == CSharpSide.Both);
+            return new TransferMod(mod.Id, mod.Version, files[mod.Id].ToList(), blocks, library is null ? null : new TransferLibrary(library.Sha256));
         }).ToList());
     }
 

@@ -12,9 +12,8 @@ internal sealed class ModFileServer : IDisposable
     private readonly BlockServer m_Server;
     private readonly RateLimiter m_Limiter;
 
-    public ModFileServer(ModContent content, int port, ConcurrentDictionary<ulong, bool> tokens, double megabytesPerSecond)
+    public ModFileServer(ModContent content, BlockPlan plan, int port, ConcurrentDictionary<ulong, bool> tokens, double megabytesPerSecond)
     {
-        BlockPlan plan = BlockPlan.Create(content);
         Coordinator = new SwarmCoordinator(plan.Blocks.Select(block => block.Size).ToList());
         m_Limiter = new RateLimiter(megabytesPerSecond * 1e6);
         m_Server = new BlockServer(port, tokens.ContainsKey, hash => plan.ByHash.TryGetValue(hash, out Block? block)

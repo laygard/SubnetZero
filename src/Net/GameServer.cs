@@ -51,7 +51,7 @@ public sealed partial class GameServer : IDisposable
     private bool m_RosterChanged;
 
     public GameServer(GameSettings settings, ModContent content, IDatagramSocket socket, LanGuard? guard = null, Action<string>? log = null,
-        System.Collections.Concurrent.ConcurrentDictionary<ulong, bool>? tokens = null)
+        System.Collections.Concurrent.ConcurrentDictionary<ulong, bool>? tokens = null, IEnumerable<(string Id, IServerMod Mod)>? code = null)
     {
         Tokens = tokens ?? new();
         Settings = CommonRules.Apply(settings, settings.Rules).Sanitized();
@@ -70,6 +70,10 @@ public sealed partial class GameServer : IDisposable
         ApplyRules();
         PrepareGrid();
         m_Scripts = new ScriptHost(this, [content.ReadModeScript(m_Mode), .. content.Scripts]);
+        foreach ((string id, IServerMod mod) in code ?? [])
+        {
+            m_Scripts.Add(id, mod);
+        }
     }
 
     public GameSettings Settings { get; private set; }
@@ -95,13 +99,27 @@ public sealed partial class GameServer : IDisposable
     public void Step()
     {
         Tick++;
-        if (!m_Started)
+        if (!m_Started && !IsWaitingForPlayers())
         {
-            m_Started = true;
-            m_Scripts.Raise("MatchStart");
+            Start();
         }
 
         ReceiveAll();
+        if (!m_Started)
+        {
+            // Everybody who is there already only has to be kept until it begins.
+            SkipInputs();
+            if (Tick % (uint)Settings.TickRate == 0)
+            {
+                // Also shows the others that the server is still there.
+                SendRoster();
+            }
+
+            DropSilentSessions();
+            SendReliable();
+            return;
+        }
+
         UpdatePhase();
         ThinkBots();
         foreach (Session session in m_Sessions.Values)
@@ -143,7 +161,7 @@ public sealed partial class GameServer : IDisposable
 
     public void Dispose()
     {
-        m_Writer.Begin(PacketType.ServerClosing);
+        m_Writer.Begin(PacketType.ServerClosing).Bool(ReloadRequested);
         // Repeated, because there is nobody left to resend it later.
         for (int i = 0; i < 3; i++)
         {

@@ -46,6 +46,9 @@ public sealed class ModCache
     /// <summary>Mods of a server may not be larger than this together.</summary>
     public int MaxDownloadMegabytes { get; set; } = 1024;
 
+    /// <summary>C# libraries on this computer the player has agreed to, by checksum.</summary>
+    public IReadOnlyDictionary<string, CSharpMod> Libraries { get; set; } = new Dictionary<string, CSharpMod>();
+
     /// <summary>All files that are stored right now.</summary>
     public long SizeInBytes => StoredFiles().Sum(file => file.Length);
 
