@@ -153,11 +153,10 @@ def pillar(low, high):
     return parts
 
 
-def container(low, high):
+def container(low, high, skin):
     """Freight container with ribbed walls and doors at one end."""
     frame = Frame(low, high)
     height = high[1] - low[1]
-    skin = "example_map:container"
     parts = [frame.part((0.05, 0.06, 0.06), (frame.length - 0.05, height - 0.05, frame.width - 0.06), skin, 0.01)]
     for up in (0, height - 0.12):
         for across in (0, frame.width - 0.12):
@@ -175,6 +174,75 @@ def container(low, high):
         parts.append(pipe(frame.point(0.03, 0.1, across), frame.point(0.03, height - 0.1, across), 0.02, "base:trim"))
         parts.append(frame.part((0.01, 1.05, across - 0.02), (0.05, 1.1, across + 0.22), "base:trim", 0.004))
     return parts
+
+
+def building(low, high):
+    """Solid house: plinth, corner pillars, a roof edge and dark windows on all sides."""
+    height = high[1] - low[1]
+    parts = [
+        solid(low, (high[0], high[1] - 0.25, high[2]), "base:building", 0.02),
+        solid((low[0] - 0.05, low[1], low[2] - 0.05), (high[0] + 0.05, low[1] + 0.55, high[2] + 0.05), "base:concrete", 0.02),
+        solid((low[0] - 0.12, high[1] - 0.3, low[2] - 0.12), (high[0] + 0.12, high[1], high[2] + 0.12), "base:concrete", 0.03),
+        solid((low[0] - 0.04, low[1] + 3.0, low[2] - 0.04), (high[0] + 0.04, low[1] + 3.18, high[2] + 0.04), "base:concrete", 0.015),
+    ]
+    for x in (0, 1):
+        for z in (0, 1):
+            corner = (high[0] if x else low[0], high[2] if z else low[2])
+            parts.append(solid((corner[0] - 0.3 + 0.24 * (x * 2 - 1) * -1 - 0.06, low[1], corner[1] - 0.3 + 0.24 * (z * 2 - 1) * -1 - 0.06),
+                               (corner[0] + 0.3 + 0.24 * (x * 2 - 1) * -1 + 0.06, high[1] - 0.3, corner[1] + 0.3 + 0.24 * (z * 2 - 1) * -1 + 0.06), "base:concrete", 0.02))
+    for axis, other in ((0, 2), (2, 0)):
+        length = high[axis] - low[axis]
+        count = int((length - 1.2) // 2.6)
+        for end in (0, 1):
+            wall = high[other] if end else low[other]
+            out = 1 if end else -1
+            for i in range(count):
+                middle = low[axis] + (i + 0.5) * length / count
+                for bottom, top in ((1.25, 2.6), (3.6, min(4.9, height - 0.6))):
+                    if top - bottom < 0.7:
+                        continue
+
+                    def part(a, b, depth, name, bevel=0.01):
+                        p, q = [0, low[1] + a[1], 0], [0, low[1] + b[1], 0]
+                        p[axis], q[axis] = middle + a[0], middle + b[0]
+                        p[other], q[other] = wall - 0.03 * out, wall + depth * out
+                        parts.append(solid(p, q, name, bevel))
+
+                    part((-0.75, bottom), (0.75, top), 0.012, "base:glass", 0.002)
+                    part((-0.88, bottom - 0.12), (0.88, bottom), 0.1, "base:concrete")
+                    part((-0.82, top), (0.82, top + 0.09), 0.06, "base:concrete")
+                    for x in (-0.79, -0.025, 0.74):
+                        part((x, bottom), (x + 0.05, top), 0.045, "base:trim", 0.004)
+                    part((-0.75, (bottom + top) / 2 - 0.025), (0.75, (bottom + top) / 2 + 0.025), 0.04, "base:trim", 0.004)
+    return parts
+
+
+def ground_text(text, position, size):
+    curve = bpy.data.curves.new("text", "FONT")
+    curve.body, curve.size, curve.extrude = text, size, 0.004
+    curve.align_x, curve.align_y = "CENTER", "CENTER"
+    item = bpy.data.objects.new("text", curve)
+    bpy.context.scene.collection.objects.link(item)
+    bpy.context.view_layer.update()
+    mesh = bpy.data.meshes.new_from_object(item)
+    bpy.data.objects.remove(item)
+    mesh.transform(Matrix.Translation((position[0], -position[2], position[1] + 0.006)))
+    mesh.materials.clear()
+    mesh.materials.append(material("base:paint"))
+    result = bpy.data.objects.new("text", mesh)
+    bpy.context.scene.collection.objects.link(result)
+    return result
+
+
+def outline(zone, ground):
+    """Painted border around a target area."""
+    (x, _, z), (w, _, d) = zone["center"], zone["size"]
+    line = 0.12
+    result = []
+    for a, b in (((x - w / 2, z - d / 2), (x + w / 2, z - d / 2 + line)), ((x - w / 2, z + d / 2 - line), (x + w / 2, z + d / 2)),
+                 ((x - w / 2, z - d / 2), (x - w / 2 + line, z + d / 2)), ((x + w / 2 - line, z - d / 2), (x + w / 2, z + d / 2))):
+        result.append(solid((a[0], ground, a[1]), (b[0], ground + 0.008, b[1]), "base:paint", 0.001))
+    return result
 
 
 def main():
@@ -196,15 +264,23 @@ def main():
             parts += crate(low, high)
         elif kind == "cover":
             parts += partition(low, high) if high[1] - low[1] > 1.6 else barrier(low, high)
+        elif kind == "building":
+            parts += building(low, high)
         elif kind == "container":
-            parts += container(low, high)
+            parts += container(low, high, entry["material"])
         elif kind == "pillar":
             parts += pillar(low, high)
         else:
             parts += concrete_block(low, high)
+    for label in data.get("labels", []):
+        parts.append(ground_text(label["text"], label["position"], label["size"]))
+        for zone in data.get("zones", []):
+            if zone["name"] == f"site_{label['text'].lower()}":
+                parts += outline(zone, label["position"][1])
     item = join(parts)
     item.name = "map"
-    export(target)
+    # Surfaces are projected in the game, so the model needs no texture coordinates.
+    export(target, export_texcoords=False)
     print(target, triangles(item), "triangles")
 
 

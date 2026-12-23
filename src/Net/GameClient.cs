@@ -100,7 +100,15 @@ public sealed class GameClient : IDisposable
     public SessionInfo Session => m_Session ?? throw new InvalidOperationException("Not connected yet.");
     public GameMap Map => m_Map ?? throw new InvalidOperationException("Not connected yet.");
     public PlayerState State => m_State;
-    public int Health { get; private set; }
+    public OwnStatus Own { get; private set; }
+    public int Health => Own.Health;
+
+    /// <summary>Name of the current phase, given by the mode.</summary>
+    public string Phase { get; private set; } = "";
+
+    /// <summary>Recognizes this player when coming back after a lost connection.</summary>
+    public ulong PlayerKey { get; init; }
+
     public bool Alive { get; private set; }
     public byte Team { get; private set; }
 
@@ -239,6 +247,12 @@ public sealed class GameClient : IDisposable
     public void SendCosmetics(Cosmetics cosmetics) =>
         m_Reliable.Send(ModMessageFormat.Write(m_MessageWriter.Clear().Byte((byte)ClientMessageType.Cosmetics), cosmetics));
 
+    /// <param name="id">Weapon or item. The server decides and answers with a notice if it does not work.</param>
+    public void Buy(string id) => m_Reliable.Send(m_MessageWriter.Clear().Byte((byte)ClientMessageType.Buy).Text(id));
+
+    /// <summary>Drops the weapon in the hands.</summary>
+    public void DropWeapon() => m_Reliable.Send(m_MessageWriter.Clear().Byte((byte)ClientMessageType.Drop));
+
     public void SelectMenuItem(int menu, int item) =>
         m_Reliable.Send(m_MessageWriter.Clear().Byte((byte)ClientMessageType.MenuSelected).Int(menu).Byte((byte)item));
 
@@ -296,7 +310,7 @@ public sealed class GameClient : IDisposable
         }
         else
         {
-            m_Writer.Begin(PacketType.Connect).ULong(m_ClientId).Bytes(Protocol.PasswordProof(m_Password, m_Nonce)).Text(m_Name);
+            m_Writer.Begin(PacketType.Connect).ULong(m_ClientId).Bytes(Protocol.PasswordProof(m_Password, m_Nonce)).Text(m_Name).ULong(PlayerKey);
         }
 
         m_Socket.Send(m_Writer.Data, m_ServerEndPoint);
@@ -461,6 +475,9 @@ public sealed class GameClient : IDisposable
     {
         switch (message)
         {
+            case PhaseMessage phase:
+                Phase = phase.Name;
+                break;
             case ActionsMessage actions:
                 Actions = actions.Actions;
                 break;
@@ -500,17 +517,18 @@ public sealed class GameClient : IDisposable
         uint lastInput = reader.UInt();
         uint echoedTime = reader.UInt();
         ushort heldMilliseconds = reader.UShort();
-        int health = reader.Int();
         bool alive = reader.Bool();
         uint life = reader.UInt();
         float spawnYaw = reader.Float();
         byte team = reader.Byte();
         bool isProtected = reader.Bool();
         MatchState match = MessageFormat.ReadMatch(ref reader);
+        OwnStatus own = MessageFormat.ReadOwn(ref reader);
         PlayerState serverState = MessageFormat.ReadState(ref reader);
         int playerCount = reader.Byte();
         int eventCount = reader.Byte();
-        bool validWeapons = Math.Max(serverState.Primary.Weapon, Math.Max(serverState.Secondary.Weapon, serverState.Melee.Weapon)) < Weapons.All.Count;
+        bool validWeapons = serverState.Melee.Weapon < Weapons.All.Count && !serverState.Active.IsEmpty && Enumerable.Range(1, WeaponHandling.LastSlot)
+            .All(slot => serverState.SlotAt(slot).IsEmpty || serverState.SlotAt(slot).Weapon < Weapons.All.Count);
         if (reader.Failed || !validWeapons)
         {
             return;
@@ -560,7 +578,7 @@ public sealed class GameClient : IDisposable
             m_Remotes.Remove(gone);
         }
 
-        Health = health;
+        Own = own;
         Alive = alive;
         SpawnYaw = spawnYaw;
         Team = team;

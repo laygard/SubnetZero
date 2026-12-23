@@ -20,7 +20,7 @@ public sealed class ScriptHost
     private static readonly HashSet<string> m_KnownEvents =
     [
         "MatchStart", "MatchEnd", "PhaseChanged", "PhaseEnded", "PlayerJoin", "PlayerLeave", "PlayerSpawn", "PlayerDamage", "PlayerDeath",
-        "WeaponFired", "ZoneEntered", "ZoneLeft", "ActionPressed", "ActionReleased", "EntityTouched", "Tick",
+        "WeaponFired", "BuyRequest", "ItemBought", "WeaponPickup", "WeaponDropped", "UsePressed", "UseReleased", "ZoneEntered", "ZoneLeft", "ActionPressed", "ActionReleased", "EntityTouched", "Tick",
     ];
 
     private readonly IScriptWorld m_World;
@@ -288,6 +288,39 @@ public sealed class ScriptHost
                 Math.Clamp(arguments.Length > 3 ? LuaLibrary.Number(state, arguments, 3, "line") : 0.2, 0, 60));
             return null;
         });
+        Game("banner", arguments =>
+        {
+            m_World.Banner(Short(state, arguments, 0, "banner"), Math.Clamp(arguments.Length > 1 ? LuaLibrary.Number(state, arguments, 1, "banner") : 4, 0.1, 60));
+            return null;
+        });
+        Game("explode", arguments =>
+        {
+            LuaTable values = LuaLibrary.Table(state, arguments, 0, "explode");
+            state.Step(200);
+            m_World.Explode(
+                Vector(state, [values["position"]], 0, "explode"), (float)Math.Clamp(LuaConvert.ToNumber(values["radius"]) ?? 5, 0.1, 200),
+                (int)Math.Clamp(LuaConvert.ToNumber(values["damage"]) ?? 100, 0, 100000), FindPlayer(mod, values["owner"]));
+            return null;
+        });
+        Game("clear_field", _ =>
+        {
+            m_World.ClearField();
+            return null;
+        });
+        Game("weapon", arguments =>
+        {
+            string id = LuaLibrary.Text(state, arguments, 0, "weapon");
+            if (m_World.Weapons.All.FirstOrDefault(weapon => weapon.Id == id) is not Weapon weapon)
+            {
+                return null;
+            }
+
+            LuaTable result = state.NewTable();
+            (result["price"], result["slot"]) = ((double)weapon.Price, (double)weapon.Slot);
+            result["kill_reward"] = weapon.KillReward is int reward ? (double)reward : null;
+            (result["name"], result["class"]) = (weapon.NameKey, weapon.Class.ToString().ToLowerInvariant());
+            return result;
+        });
         Game("action", arguments =>
         {
             string id = LuaLibrary.Text(state, arguments, 0, "action");
@@ -314,6 +347,11 @@ public sealed class ScriptHost
         Match("finish", arguments =>
         {
             m_World.Finish((ushort)Math.Clamp(LuaLibrary.At(arguments, 0) is null ? 0 : LuaLibrary.Number(state, arguments, 0, "finish"), 0, ushort.MaxValue));
+            return null;
+        });
+        Match("goal", arguments =>
+        {
+            m_World.SetGoal(Math.Clamp(LuaLibrary.Integer(state, arguments, 0, "goal"), 0, ushort.MaxValue));
             return null;
         });
         Match("restart", _ =>
@@ -369,13 +407,38 @@ public sealed class ScriptHost
         Method("on_ground", (player, _) => player.OnGround);
         Method("crouching", (player, _) => player.Crouching);
         Method("weapon", (player, _) => player.Weapon);
+        Method("armor", (player, _) => (double)player.Armor);
+        Command("set_armor", (player, arguments) => player.Armor = Math.Clamp(Whole(arguments, "set_armor"), 0, 1000));
+        Method("helmet", (player, _) => player.Helmet);
+        Command("set_helmet", (player, arguments) => player.Helmet = LuaConvert.IsTrue(LuaLibrary.At(arguments, 1)));
+        Method("money", (player, _) => (double)player.Money);
+        Command("set_money", (player, arguments) => player.Money = Math.Clamp(Whole(arguments, "set_money"), 0, 10_000_000));
+        Command("set_frozen", (player, arguments) => player.Frozen = LuaConvert.IsTrue(LuaLibrary.At(arguments, 1)));
+        Method("using", (player, _) => player.Using);
+        Command("set_shop", (player, arguments) => player.ShopOpen = LuaConvert.IsTrue(LuaLibrary.At(arguments, 1)));
+        Command("set_spawn_group", (player, arguments) => player.SpawnGroup = LuaLibrary.Text(state, arguments, 1, "set_spawn_group"));
+        Method("has_item", (player, arguments) => player.Items.Contains(LuaLibrary.Text(state, arguments, 1, "has_item")));
+        Command("give_item", (player, arguments) =>
+        {
+            if (player.Items.Count < 32)
+            {
+                player.Items.Add(TextRules.Clean(LuaLibrary.Text(state, arguments, 1, "give_item"), 60));
+            }
+        });
+        Command("take_item", (player, arguments) => player.Items.Remove(LuaLibrary.Text(state, arguments, 1, "take_item")));
+        Command("reset_inventory", (player, _) => player.ResetInventory());
+        Command("refill", (player, _) => player.Refill());
+        Command("relocate", (player, _) => player.Relocate());
+        Command("bench", (player, _) => player.Bench());
         Command("give", (player, arguments) =>
         {
             string id = LuaLibrary.Text(state, arguments, 1, "give");
-            if (!player.Give(id))
+            if (m_World.Weapons.All.All(weapon => weapon.Id != id))
             {
                 throw state.Error($"unknown weapon '{id}'");
             }
+
+            player.Give(id);
         });
         Command("set_movement", (player, arguments) =>
         {
@@ -386,6 +449,7 @@ public sealed class ScriptHost
             player.Modifiers = new MovementModifiers(
                 Value("speed", old.Speed, 0, 5), Value("gravity", old.Gravity, -1, 5), Value("jump", old.Jump, 0, 5), (byte)Value("air_jumps", old.AirJumps, 0, 10));
         });
+        Command("message", (player, arguments) => player.Message(Short(state, arguments, 1, "message")));
         Command("notice", (player, arguments) => player.Notice(Short(state, arguments, 1, "notice")));
         Command("hud", (player, arguments) => player.Hud($"{mod.Id}:{LuaLibrary.Text(state, arguments, 1, "hud")}", Short(state, arguments, 2, "hud")));
         Command("sound", (player, arguments) => player.PlaySound(
@@ -449,7 +513,11 @@ public sealed class ScriptHost
         IScriptEntity? entity = m_World.Spawn(new EntityDescription(
             shape, values["model"] is string model ? FileReference(mod, model) : null, size, values["color"] as string ?? "#cccccc",
             Read("position", Vector3.Zero), Limit(Read("velocity", Vector3.Zero), 200), (float)Math.Clamp(Number("gravity", 0), -5, 5),
-            Math.Clamp(Number("lifetime", 30), 0.1, 3600)));
+            Math.Clamp(Number("lifetime", 30), 0.1, 3600))
+        {
+            Rotation = Read("rotation", Vector3.Zero),
+            Bounce = (float)Math.Clamp(Number("bounce", 0), 0, 1),
+        });
         if (entity is null)
         {
             throw state.Error("too many entities");

@@ -21,7 +21,8 @@ public static class LocaTests
             Check.That(Placeholders(english[key]).SetEquals(Placeholders(german[key])), $"different placeholders in {key}");
         }
 
-        string code = string.Join('\n', Directory.GetFiles(game, "*.cs").Select(File.ReadAllText));
+        // The server sends keys as well, for example why something cannot be bought.
+        string code = string.Join('\n', Directory.GetFiles(game, "*.cs").Concat(Directory.GetFiles(Path.Combine(game, "..", "Net"), "*.cs")).Select(File.ReadAllText));
         HashSet<string> used = Regex.Matches(code, "\"([a-z]+\\.[a-z_]+)\"").Select(match => match.Groups[1].Value).ToHashSet();
         Check.That(used.All(english.ContainsKey), $"missing texts: {string.Join(", ", used.Where(key => !english.ContainsKey(key)))}");
         Check.That(english.Keys.All(used.Contains), $"unused texts: {string.Join(", ", english.Keys.Where(key => !used.Contains(key)))}");
@@ -34,10 +35,24 @@ public static class LocaTests
         IEnumerable<string> keys = content.Weapons.All.Select(weapon => weapon.NameKey)
             .Concat(content.Maps.Values.Select(map => map.NameKey)).Concat(content.Modes.Values.Select(mode => mode.NameKey))
             .Concat(content.Characters.Select(character => character.NameKey)).Concat(content.Skins.Select(skin => skin.NameKey))
-            .Concat(content.Mods.Select(mod => mod.NameKey));
+            .Concat(content.Mods.Select(mod => mod.NameKey)).Concat(content.Items.Select(item => item.NameKey))
+            .Concat(content.Modes.Values.SelectMany(mode => mode.Settings).Select(setting => setting.NameKey));
         foreach (string key in keys)
         {
             Check.That(content.HasText("de", key) && content.HasText("en", key), $"missing text: {key}");
+        }
+    }
+
+    [Test]
+    public static void ScriptsOfTheBaseGameOnlyUseExistingTexts()
+    {
+        ModApi.ModContent content = TestMatch.BaseContent;
+        foreach (string file in Directory.GetFiles(Path.Combine(TestMatch.ModsFolder, "base"), "*.lua", SearchOption.AllDirectories))
+        {
+            foreach (Match match in Regex.Matches(File.ReadAllText(file), "\"((?:tactical|radio|shop)\\.[a-z_]*[a-z])\""))
+            {
+                Check.That(content.HasText("de", match.Groups[1].Value) && content.HasText("en", match.Groups[1].Value), $"{Path.GetFileName(file)}: {match.Value}");
+            }
         }
     }
 

@@ -16,6 +16,7 @@ public enum InputButtons : ushort
     Fire = 128,
     Reload = 256,
     Zoom = 512,
+    Use = 1024,
 }
 
 /// <summary>

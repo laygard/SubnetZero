@@ -25,6 +25,7 @@ local function finish()
 end
 
 game.on("MatchStart", function()
+    match.goal(match.setting("kill_limit"))
     match.phase("running", match.setting("time_limit"))
 end)
 

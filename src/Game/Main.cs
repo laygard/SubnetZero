@@ -40,6 +40,8 @@ public sealed partial class Main : Node
     private string m_HostPassword = "";
     private string m_Notice = "";
     private double m_SearchSeconds;
+    private readonly List<string> m_Bought = [];
+    private uint m_BoughtInLife;
     private string[] m_ModRoots = [];
     private ModContent? m_Content;
     private ModCache m_Cache = null!;
@@ -110,7 +112,9 @@ public sealed partial class Main : Node
         Action? open = key.PhysicalKeycode switch
         {
             Key.Escape => ShowGameMenu,
-            Key.B when m_Session.Client.Status == ClientStatus.Connected && m_Session.Client.Content.Modes[m_Session.Client.Session.ModeId].FreeWeapons => ShowWeaponMenu,
+            Key.B when m_Session.Client.Status == ClientStatus.Connected && (Mode.FreeWeapons || Mode.Shop) => ShowWeaponMenu,
+            Key.F1 when m_Session.Client.Status == ClientStatus.Connected && Mode.Shop => BuyAgain,
+            Key.F2 when m_Session.Client.Status == ClientStatus.Connected && Mode.Shop => BuyProtection,
             Key.M when m_Session.Client.Status == ClientStatus.Connected && m_Session.Client.Session.HasTeams => ShowTeamMenu,
             _ => null,
         };
@@ -279,8 +283,7 @@ public sealed partial class Main : Node
                     m_Settings.HostMode = Next(m_Content.Modes.Keys.ToList(), m_Settings.HostMode)),
                 new MenuItem(Loca.Text("host.map", Loca.Text(m_Content!.Maps[m_Settings.HostMap].NameKey)), () =>
                     m_Settings.HostMap = Next(m_Content.Maps.Keys.ToList(), m_Settings.HostMap)),
-                NumberItem("host.kills", m_Settings.HostKillLimit, 10000, value => m_Settings.HostKillLimit = value),
-                NumberItem("host.time", m_Settings.HostTimeMinutes, 1440, value => m_Settings.HostTimeMinutes = value),
+                new MenuItem(Loca.Text(ChangedRules().Count > 0 ? "host.rules_changed" : "host.rules", ChangedRules().Count), ShowRules),
                 new MenuItem(Loca.Text("host.players", m_Settings.HostMaxPlayers), () => m_Menu.Edit(m_Settings.HostMaxPlayers.ToString(), 5, text =>
                 {
                     if (int.TryParse(text, out int players))
@@ -298,6 +301,67 @@ public sealed partial class Main : Node
                 : m_Settings.HostMaxPlayers > GameSettings.RecommendedPlayersWithoutDedicatedServer ? Loca.Text("host.many_players") : ""));
     }
 
+    /// <summary>Rules of the chosen mode. The mode itself says which ones exist and what is allowed.</summary>
+    private void ShowRules() => OpenMenu(new MenuPage(
+        () => Loca.Text("rules.title", Loca.Text(m_Content!.Modes[m_Settings.HostMode].NameKey)),
+        () =>
+        {
+            GameModeInfo mode = m_Content!.Modes[m_Settings.HostMode];
+            var items = new List<MenuItem>();
+            if (mode.Settings.Count == 0)
+            {
+                items.Add(NumberItem("host.kills", m_Settings.HostKillLimit, 10000, value => m_Settings.HostKillLimit = value));
+                items.Add(NumberItem("host.time", m_Settings.HostTimeMinutes, 1440, value => m_Settings.HostTimeMinutes = value));
+            }
+
+            if (mode.HasTeams)
+            {
+                items.Add(new MenuItem(Loca.Text("rules.friendly_fire", Loca.Text(m_Settings.HostFriendlyFire ? "common.on" : "common.off")), () =>
+                    m_Settings.HostFriendlyFire = !m_Settings.HostFriendlyFire));
+            }
+
+            Dictionary<string, double> changed = ChangedRules();
+            items.AddRange(mode.Settings.Select(setting => RuleItem(setting, changed)));
+            items.Add(new MenuItem(Loca.Text("rules.reset"), changed.Count == 0 ? null : changed.Clear));
+            return items;
+        },
+        ShowHostMenu));
+
+    private MenuItem RuleItem(SettingInfo setting, Dictionary<string, double> changed)
+    {
+        double value = changed.GetValueOrDefault(setting.Id, setting.Default);
+        string text = Loca.Text("rules.entry", Loca.Text(setting.NameKey), value.ToString("0.##"));
+        return new MenuItem(changed.ContainsKey(setting.Id) ? Loca.Text("rules.changed", text, setting.Default.ToString("0.##")) : text, () =>
+            m_Menu.Edit(value.ToString("0.##"), 8, input =>
+            {
+                if (!double.TryParse(input.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double number)
+                    || !double.IsFinite(number))
+                {
+                    return;
+                }
+
+                number = Math.Clamp(number, setting.Min, setting.Max);
+                if (number == setting.Default)
+                {
+                    changed.Remove(setting.Id);
+                }
+                else
+                {
+                    changed[setting.Id] = number;
+                }
+            }));
+    }
+
+    private Dictionary<string, double> ChangedRules()
+    {
+        if (!m_Settings.HostRules.TryGetValue(m_Settings.HostMode, out Dictionary<string, double>? rules))
+        {
+            m_Settings.HostRules[m_Settings.HostMode] = rules = [];
+        }
+
+        return rules;
+    }
+
     public void StartHosting()
     {
         m_Settings.Save();
@@ -312,6 +376,8 @@ public sealed partial class Main : Node
                 MapId = m_Settings.HostMap,
                 KillLimit = m_Settings.HostKillLimit,
                 TimeLimitSeconds = m_Settings.HostTimeMinutes * 60,
+                FriendlyFire = m_Settings.HostFriendlyFire,
+                ModeSettings = new Dictionary<string, double>(ChangedRules()),
             }, m_Content!, log: text => GD.Print(text));
             StartSession(new IPEndPoint(IPAddress.Loopback, host.Port), m_HostPassword, host);
         }
@@ -321,15 +387,27 @@ public sealed partial class Main : Node
         }
     }
 
+    private GameModeInfo Mode => m_Session!.Client.Content.Modes[m_Session.Client.Session.ModeId];
+
+    /// <summary>Choosing weapons freely or buying them, with the same digits in both cases.</summary>
     public void ShowWeaponMenu() => OpenMenu(
         new MenuPage(
-            () => Loca.Text("weapons.title"),
-            () => m_WeaponClasses.Select(entry => new MenuItem(
-                Loca.Text(entry.Key),
-                m_Session!.Client.Weapons.All.Any(weapon => weapon.Class == entry.Class) ? () => ShowWeaponClass(entry.Key, entry.Class) : null)).ToList(),
+            () => Mode.Shop ? Loca.Text("shop.title", Loca.Number(m_Session!.Client.Own.Money)) : Loca.Text("weapons.title"),
+            () =>
+            {
+                List<MenuItem> items = m_WeaponClasses.Select(entry => new MenuItem(
+                    Loca.Text(entry.Key), HasMenuEntries(entry.Class) ? () => ShowWeaponClass(entry.Key, entry.Class) : null)).ToList();
+                if (Mode.Shop)
+                {
+                    items.Add(new MenuItem(Loca.Text("shop.grenades"), HasMenuEntries(WeaponClass.Grenade) ? () => ShowWeaponClass("shop.grenades", WeaponClass.Grenade) : null));
+                    items.Add(new MenuItem(Loca.Text("shop.equipment"), ShowEquipment));
+                }
+
+                return items;
+            },
             CloseMenu,
             () => Loca.Text("common.close"),
-            () => Loca.Text("weapons.note")),
+            () => !Mode.Shop ? Loca.Text("weapons.note") : Loca.Text(m_Session!.Client.Own.ShopOpen ? "shop.note" : "shop.closed")),
         sideMenu: true);
 
     public void ShowWeaponClass(string titleKey, WeaponClass weaponClass)
@@ -337,7 +415,7 @@ public sealed partial class Main : Node
         WeaponCatalog weapons = m_Session!.Client.Weapons;
         OpenMenu(
             new MenuPage(
-                () => Loca.Text(titleKey).ToUpper(),
+                () => Mode.Shop ? Loca.Text("shop.class_title", Loca.Text(titleKey).ToUpper(), Loca.Number(m_Session!.Client.Own.Money)) : Loca.Text(titleKey).ToUpper(),
                 () =>
                 {
                     int last = weapons.All.Where(weapon => weapon.Class == weaponClass).Max(weapon => weapon.MenuPosition);
@@ -346,6 +424,59 @@ public sealed partial class Main : Node
                 },
                 ShowWeaponMenu),
             sideMenu: true);
+    }
+
+    private void ShowEquipment() => OpenMenu(
+        new MenuPage(
+            () => Loca.Text("shop.class_title", Loca.Text("shop.equipment").ToUpper(), Loca.Number(m_Session!.Client.Own.Money)),
+            () => m_Session!.Client.Content.Items.Where(item => item.MenuPosition > 0).OrderBy(item => item.MenuPosition)
+                .Select(item => PricedItem(item.Id, Loca.Text(item.NameKey), item.Price)).ToList(),
+            ShowWeaponMenu),
+        sideMenu: true);
+
+    private bool HasMenuEntries(WeaponClass weaponClass) =>
+        m_Session!.Client.Weapons.All.Any(weapon => weapon.Class == weaponClass && (!Mode.Shop || weapon.Price > 0));
+
+    private MenuItem PricedItem(string id, string name, int price)
+    {
+        OwnStatus own = m_Session!.Client.Own;
+        return new MenuItem(Loca.Text("shop.entry", name, Loca.Number(price)), own.ShopOpen && own.Money >= price ? () =>
+        {
+            Buy(id);
+            CloseMenu();
+        } : null);
+    }
+
+    private void Buy(string id)
+    {
+        GameClient client = m_Session!.Client;
+        // Everything bought in the same life belongs together and can be repeated with one key.
+        if (m_BoughtInLife != client.Life)
+        {
+            m_BoughtInLife = client.Life;
+            m_Bought.Clear();
+        }
+
+        m_Bought.Add(id);
+        client.Buy(id);
+    }
+
+    private void BuyAgain()
+    {
+        foreach (string id in m_Bought.ToList())
+        {
+            m_Session!.Client.Buy(id);
+        }
+    }
+
+    private void BuyProtection()
+    {
+        ItemInfo? best = m_Session!.Client.Content.Items.Where(item => item.Armor > 0 && item.MenuPosition > 0 && item.Price <= m_Session.Client.Own.Money)
+            .OrderByDescending(item => item.Price).FirstOrDefault();
+        if (best is not null)
+        {
+            m_Session.Client.Buy(best.Id);
+        }
     }
 
     public void ShowTeamMenu() => OpenMenu(
@@ -554,8 +685,8 @@ public sealed partial class Main : Node
 
         OpenMenu(
             new MenuPage(
-                () => Loca.Text(menu.Title),
-                () => menu.Items.Select((text, index) => new MenuItem(Loca.Text(text), () =>
+                () => Loca.Message(menu.Title),
+                () => menu.Items.Select((text, index) => new MenuItem(Loca.Message(text), () =>
                 {
                     CloseMenu();
                     m_Session!.Client.SelectMenuItem(menu.Number, index + 1);
@@ -569,7 +700,7 @@ public sealed partial class Main : Node
     {
         StopSearch();
         m_LastServer = server;
-        m_Session = new GameSession(new GameClient(server, m_Settings.PlayerName, password, m_Cache), host, m_Settings);
+        m_Session = new GameSession(new GameClient(server, m_Settings.PlayerName, password, m_Cache) { PlayerKey = m_Settings.PlayerKey }, host, m_Settings);
         m_Session.MenuRequested += ShowScriptMenu;
         AddChild(m_Session);
         m_Background.Visible = false;
@@ -604,6 +735,11 @@ public sealed partial class Main : Node
         GameClient client = m_Session.Client;
         byte number = client.Weapons.NumberOf(weapon.Id);
         string name = Loca.Text(weapon.NameKey);
+        if (Mode.Shop)
+        {
+            return weapon.Price > 0 ? PricedItem(weapon.Id, name, weapon.Price) : new MenuItem(name, null);
+        }
+
         bool chosen = client.State.Primary.Weapon == number || client.State.Secondary.Weapon == number;
         return new MenuItem(chosen ? Loca.Text("weapons.chosen", name) : name, () =>
         {

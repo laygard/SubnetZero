@@ -2,6 +2,27 @@
 
 Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 
+## Phase 4
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Taktik-Modus | Komplett in `tactical.lua`, der Kern kennt nur Phasen, Geld, Laden, Zonen, Gegenstände und Objekte | Vorgabe des Bauauftrags. Andere Modi können dieselben Bausteine nutzen. |
+| Einstellungen | Ein Modus nennt seine Zahlen mit Standard, Minimum und Maximum einmal in JSON | Menü, dedizierter Server und Skript nutzen dieselbe Definition. Phase 5 baut darauf auf. |
+| Granaten | Waffen in Platz 4 bis 7, der Server berechnet den Flug | Werfen, Tragen und Kaufen laufen über denselben Weg wie bei Waffen. |
+| Rauch | Viele weiche Bilder statt echtem Nebel | Auf jeder Grafikstufe gleich dicht, niemand kann durch niedrige Einstellungen hindurchsehen. |
+| Blenden | Der Server berechnet Stärke aus Entfernung, Sicht und Blickrichtung | Ein Client kann das nicht umgehen, höchstens die Anzeige abschalten. |
+| Munition | Wird zu Beginn jeder Runde aufgefüllt | Weniger Menüarbeit, Munition kostet nichts. |
+| Kaufen für andere | Waffe kaufen und mit `G` fallen lassen | Kein eigenes Menü nötig. |
+| Waffe der Toten | Nur die beste Waffe fällt | Sonst liegt schnell alles voll. |
+| Wiederbeitritt | Zufallszahl je Installation, der Server merkt sich 10 Minuten Geld und Punkte | Kein Konto nötig. |
+| Gleichstand 8:8 | Die nächste Runde entscheidet | Es gewinnt, wer zuerst 9 hat. |
+
+### Bewusst noch nicht enthalten
+
+- Voreinstellungen wie „Kurz“ zum Auswählen: Phase 5.
+- Ladung absichtlich fallen lassen: Bisher fällt sie nur beim Tod oder Verlassen.
+- Bewegliche Teile und eigene Geräusche in Maps: bei Bedarf mit späteren Maps.
+
 ## Phase 3
 
 | Thema | Entscheidung | Grund |

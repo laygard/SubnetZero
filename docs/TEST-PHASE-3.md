@@ -9,7 +9,7 @@ Dauer: etwa 20 Minuten, mindestens zu zweit. Woher du das Spiel bekommst, steht 
 | 3 | Mitspieler ohne eingeschaltete Mods tritt bei | „Lade Mods vom Host …“, danach ist er im Spiel |
 | 4 | Mitspieler verlässt das Spiel und tritt erneut bei | Diesmal ohne Laden |
 | 5 | Zweimal springen | Doppelsprung |
-| 6 | Wand anschauen und `E` halten | Der Enterhaken zieht dich hin |
+| 6 | Wand anschauen und `F` halten | Der Enterhaken zieht dich hin |
 | 7 | Esc → Aussehen: Roboter und goldenen Revolver wählen | Der andere sieht beides |
 | 8 | Esc → Optionen → Tasten der Mods | Enterhaken lässt sich umlegen |
 | 9 | Modus „Heiße Kiste“ | Wer die orange Kiste trägt, bekommt jede Sekunde einen Punkt |

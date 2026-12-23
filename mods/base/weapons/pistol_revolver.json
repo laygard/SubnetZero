@@ -5,6 +5,8 @@
   "class": "pistol",
   "slot": 2,
   "menuPosition": 6,
+  "price": 800,
+  "armorPenetration": 0.93,
   "damage": 54,
   "headMultiplier": 4,
   "pellets": 1,

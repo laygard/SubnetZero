@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 using Godot;
 using SubnetZero.ModApi;
@@ -29,6 +30,30 @@ public static class Loca
     {
         string text = m_Texts.GetValueOrDefault(key) ?? m_Fallback.GetValueOrDefault(key) ?? Mods?.Text(Language, key) ?? key;
         return values.Length == 0 ? text : string.Format(text, values);
+    }
+
+    /// <summary>With the separators of the chosen language, not those of the operating system.</summary>
+    public static string Number(int value) => value.ToString("N0", new System.Globalization.NumberFormatInfo { NumberGroupSeparator = Text("common.thousands") });
+
+    /// <summary>Text from a script: a key, optionally followed by values, all separated by "|". Values can be keys as well.</summary>
+    public static string Message(string message)
+    {
+        string[] parts = message.Split('|');
+        string text = Text(parts[0]);
+        if (parts.Length == 1)
+        {
+            return text;
+        }
+
+        try
+        {
+            return string.Format(text, parts.Skip(1).Select(part => (object)Text(part)).ToArray());
+        }
+        catch (System.FormatException)
+        {
+            // The text of a mod expects more values than its script sends.
+            return text;
+        }
     }
 
     private static Dictionary<string, string> Load(string language)

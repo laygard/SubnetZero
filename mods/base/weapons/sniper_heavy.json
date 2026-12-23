@@ -5,6 +5,8 @@
   "class": "sniper",
   "slot": 1,
   "menuPosition": 5,
+  "price": 4700,
+  "armorPenetration": 0.975,
   "damage": 115,
   "headMultiplier": 4,
   "pellets": 1,

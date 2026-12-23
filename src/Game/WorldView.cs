@@ -17,6 +17,8 @@ public sealed partial class WorldView : Node3D
 
     private readonly Dictionary<ushort, PlayerFigure> m_Figures = [];
     private readonly Dictionary<RemoteEntity, Node3D> m_Entities = [];
+    private readonly List<SmokeCloud> m_Clouds = [];
+    private readonly List<SmokeCloud> m_Dust = [];
     private readonly List<(Node3D Node, double Left)> m_Temporary = [];
     private readonly StandardMaterial3D m_TracerMaterial = new()
     {
@@ -54,7 +56,7 @@ public sealed partial class WorldView : Node3D
         ShadowBlur = 1.2f,
     };
 
-    public static Color TeamColor(byte team) => team == 1 ? new Color(0.22f, 0.45f, 0.95f) : new Color(0.9f, 0.25f, 0.2f);
+    public static Color TeamColor(byte team) => team == 1 ? new Color(0.24f, 0.4f, 0.72f) : new Color(0.72f, 0.24f, 0.19f);
 
     public static Vector3 ToGodot(System.Numerics.Vector3 value) => new(value.X, value.Y, value.Z);
 
@@ -195,6 +197,60 @@ public sealed partial class WorldView : Node3D
         }, FlashSeconds);
     }
 
+    public void ShowSmoke(Vector3 position, float radius, float seconds)
+    {
+        var cloud = new SmokeCloud(radius, seconds) { Position = position };
+        AddChild(cloud);
+        m_Clouds.Add(cloud);
+    }
+
+    public void ClearSmoke()
+    {
+        m_Clouds.ForEach(cloud => cloud.QueueFree());
+        m_Clouds.Clear();
+    }
+
+    /// <summary>0 to 1, how thick the smoke is at one place.</summary>
+    public float SmokeAt(Vector3 position)
+    {
+        m_Clouds.RemoveAll(cloud => cloud.IsOver);
+        return m_Clouds.Select(cloud => cloud.DensityAt(position)).DefaultIfEmpty().Max();
+    }
+
+    /// <param name="radius">0 for a bang without destruction.</param>
+    public void ShowExplosion(Vector3 position, float radius)
+    {
+        AddTemporary(new OmniLight3D
+        {
+            Position = position + new Vector3(0, 0.6f, 0),
+            LightColor = radius > 0 ? new Color(1, 0.62f, 0.28f) : Colors.White,
+            LightEnergy = radius > 0 ? 9 : 14,
+            OmniRange = radius > 0 ? radius * 2.2f : 14,
+        }, 0.12);
+        if (radius <= 0)
+        {
+            return;
+        }
+
+        float size = Mathf.Min(radius * 0.32f, 6);
+        for (int i = 0; i < 14; i++)
+        {
+            var direction = new Vector3(GD.Randf() - 0.5f, GD.Randf() * 0.7f, GD.Randf() - 0.5f);
+            AddTemporary(new MeshInstance3D
+            {
+                Position = position + (direction * size * 1.3f),
+                Mesh = new QuadMesh { Size = Vector2.One * size * (0.6f + (GD.Randf() * 0.7f)) },
+                MaterialOverride = m_FlashMaterial,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            }, 0.1 + (GD.Randf() * 0.22));
+        }
+
+        var dust = new SmokeCloud(size * 0.8f, 1.6f, dark: true) { Position = position };
+        AddChild(dust);
+        m_Dust.Add(dust);
+        m_Dust.RemoveAll(old => old.IsOver);
+    }
+
     private void AddTemporary(Node3D node, double seconds)
     {
         AddChild(node);
@@ -219,7 +275,8 @@ public sealed partial class WorldView : Node3D
         Vector3 size = ToGodot(description.Size);
         if (m_Assets!.CreateModel(description.Model) is Node3D model)
         {
-            model.Scale = size;
+            // Scripts give the size for touching, the model has its natural size.
+            model.RotationDegrees = ToGodot(description.Rotation);
             return model;
         }
 
@@ -227,10 +284,11 @@ public sealed partial class WorldView : Node3D
         {
             Mesh = description.Shape == "sphere" ? new SphereMesh { Radius = size.X / 2, Height = size.Y } : new BoxMesh { Size = size },
             MaterialOverride = new StandardMaterial3D { AlbedoColor = Color.FromString(description.Color, Colors.Gray), Roughness = 0.6f },
+            RotationDegrees = ToGodot(description.Rotation),
         };
     }
 
-    public void ShowPlayers(IReadOnlyList<PlayerSnapshot> players, GameClient client, float delta)
+    public void ShowPlayers(IReadOnlyList<PlayerSnapshot> players, GameClient client, float delta, ushort hidden = 0)
     {
         foreach (PlayerSnapshot player in players)
         {
@@ -243,6 +301,7 @@ public sealed partial class WorldView : Node3D
             bool friend = client.Session.HasTeams && player.Team == client.Team;
             string name = client.Roster.FirstOrDefault(entry => entry.PlayerId == player.PlayerId).Name ?? "";
             figure.Show(player, client.Weapons, client.GetCosmetics(player.PlayerId), name, friend, delta);
+            figure.Visible &= player.PlayerId != hidden;
         }
 
         foreach (ushort gone in m_Figures.Keys.Where(id => players.All(player => player.PlayerId != id)).ToList())

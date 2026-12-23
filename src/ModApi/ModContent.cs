@@ -20,6 +20,33 @@ public sealed record ModManifest
     public IReadOnlyList<string> Dependencies { get; init; } = [];
 }
 
+/// <summary>A number the host can change. Menu, files and scripts all use this one definition.</summary>
+public sealed record SettingInfo
+{
+    public required string Id { get; init; }
+    public required string NameKey { get; init; }
+    public required double Default { get; init; }
+    public required double Min { get; init; }
+    public required double Max { get; init; }
+}
+
+/// <summary>Something that can be bought or carried and is not a weapon.</summary>
+public sealed record ItemInfo
+{
+    public required string Id { get; init; }
+    public required string NameKey { get; init; }
+
+    /// <summary>Digit in the menu for equipment, 0 if it cannot be bought.</summary>
+    public int MenuPosition { get; init; }
+
+    public int Price { get; init; }
+
+    /// <summary>Protection it gives, 0 for none.</summary>
+    public int Armor { get; init; }
+
+    public bool Helmet { get; init; }
+}
+
 /// <summary>Rules of a mode that the core has to know. Everything else is decided by its script.</summary>
 public sealed record GameModeInfo
 {
@@ -34,6 +61,17 @@ public sealed record GameModeInfo
 
     /// <summary>Whether everybody may choose weapons freely.</summary>
     public bool FreeWeapons { get; init; } = true;
+
+    /// <summary>Whether players have money and can buy. The script decides when.</summary>
+    public bool Shop { get; init; }
+
+    /// <summary>Whether weapons fall to the ground and can be picked up.</summary>
+    public bool Drops { get; init; }
+
+    /// <summary>Weapons everybody starts with, if they are not chosen freely.</summary>
+    public IReadOnlyList<string> StartWeapons { get; init; } = [];
+
+    public IReadOnlyList<SettingInfo> Settings { get; init; } = [];
 
     public required string Script { get; init; }
 
@@ -117,6 +155,7 @@ public sealed class ModContent
     public IReadOnlyDictionary<string, MaterialInfo> Materials { get; private set; } = null!;
     public IReadOnlyList<CharacterInfo> Characters { get; private set; } = [];
     public IReadOnlyList<SkinInfo> Skins { get; private set; } = [];
+    public IReadOnlyList<ItemInfo> Items { get; private set; } = [];
 
     /// <summary>General scripts of the mods, not those of game modes. Empty on clients.</summary>
     public IReadOnlyList<ScriptFile> Scripts { get; private set; } = [];
@@ -287,6 +326,7 @@ public sealed class ModContent
         Materials = MergeTyped<MaterialInfo>("materials", conflicts).ToDictionary(material => material.Id);
         Characters = MergeTyped<CharacterInfo>("characters", conflicts);
         Skins = MergeTyped<SkinInfo>("skins", conflicts);
+        Items = MergeTyped<ItemInfo>("items", conflicts);
         Conflicts = conflicts;
         CheckReferences();
 
@@ -448,6 +488,21 @@ public sealed class ModContent
             Check(material.Id, material.Albedo);
             Check(material.Id, material.Normal);
             Check(material.Id, material.Orm);
+        }
+
+        foreach (GameModeInfo mode in Modes.Values)
+        {
+            string? missing = mode.StartWeapons.FirstOrDefault(id => Weapons.All.All(weapon => weapon.Id != id));
+            if (missing is not null)
+            {
+                throw new ModException($"{mode.Id}: the weapon '{missing}' does not exist");
+            }
+
+            SettingInfo? wrong = mode.Settings.FirstOrDefault(setting => !(setting.Min <= setting.Default && setting.Default <= setting.Max));
+            if (wrong is not null)
+            {
+                throw new ModException($"{mode.Id}: the default of '{wrong.Id}' is outside of its limits");
+            }
         }
 
         foreach (CharacterInfo character in Characters)

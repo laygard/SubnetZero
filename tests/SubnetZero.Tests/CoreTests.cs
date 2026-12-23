@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using SubnetZero.Core;
@@ -217,6 +218,62 @@ public static class CoreTests
         {
             CheckSpawns(map);
         }
+    }
+
+    /// <summary>Walks over the map with a grid of half meters, including steps.</summary>
+    [Test]
+    public static void BothTeamsReachBothTargetsOfTheTacticalMap()
+    {
+        GameMap map = TestMatch.BaseContent.Maps["base:power_plant"];
+        foreach (string group in new[] { "attack", "defend" })
+        {
+            List<SpawnPoint> spawns = map.Spawns.Where(spawn => spawn.Group == group).ToList();
+            Check.That(spawns.Count >= 16, $"{group}: enough spawns for a full team");
+            MapZone shop = map.Zones.Single(zone => zone.Name == $"buy_{group}");
+            Check.That(spawns.All(spawn => shop.Bounds.Overlaps(PlayerState.BoundsAt(spawn.Position, 1.8f))), $"{group}: all start in the shop");
+            Dictionary<(int, int), float> reached = Explore(map, spawns[0].Position);
+            foreach (string target in new[] { "site_a", "site_b" })
+            {
+                MapZone zone = map.Zones.Single(zone => zone.Name == target);
+                int places = reached.Count(cell => zone.Bounds.Overlaps(PlayerState.BoundsAt(new Vector3(cell.Key.Item1 * 0.5f, cell.Value, cell.Key.Item2 * 0.5f), 1.8f)));
+                Check.That(places > 60, $"{group} reaches {target}: {places} places");
+            }
+        }
+    }
+
+    private static Dictionary<(int, int), float> Explore(GameMap map, Vector3 start)
+    {
+        var reached = new Dictionary<(int, int), float>();
+        var open = new Queue<(int X, int Z)>();
+        (int X, int Z) first = ((int)MathF.Round(start.X * 2), (int)MathF.Round(start.Z * 2));
+        reached[first] = 0;
+        open.Enqueue(first);
+        while (open.TryDequeue(out (int X, int Z) cell))
+        {
+            foreach ((int dx, int dz) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+            {
+                (int X, int Z) next = (cell.X + dx, cell.Z + dz);
+                if (reached.ContainsKey(next))
+                {
+                    continue;
+                }
+
+                for (int step = 2; step >= -8; step--)
+                {
+                    // Up two steps of 25 cm at once, because a cell is wider than a step. Down as far as wanted.
+                    float height = MathF.Max(0, reached[cell] + (step * 0.25f));
+                    if (map.IsFree(PlayerState.BoundsAt(new Vector3(next.X * 0.5f, height + 0.01f, next.Z * 0.5f), 1.8f))
+                        && (height == 0 || !map.IsFree(PlayerState.BoundsAt(new Vector3(next.X * 0.5f, height - 0.1f, next.Z * 0.5f), 0.2f))))
+                    {
+                        reached[next] = height;
+                        open.Enqueue(next);
+                        break;
+                    }
+                }
+            }
+        }
+
+        return reached;
     }
 
     private static void CheckSpawns(GameMap map)

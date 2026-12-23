@@ -6,6 +6,8 @@
   "slot": 1,
   "default": true,
   "menuPosition": 3,
+  "price": 2700,
+  "armorPenetration": 0.775,
   "damage": 31,
   "headMultiplier": 4,
   "pellets": 1,

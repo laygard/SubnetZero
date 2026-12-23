@@ -12,7 +12,8 @@ public sealed record MapBox(Aabb Bounds, string Material, bool Visible);
 /// <summary>An area that scripts are told about when somebody enters or leaves it.</summary>
 public sealed record MapZone(string Name, Aabb Bounds);
 
-public sealed record SpawnPoint(Vector3 Position, float Yaw);
+/// <param name="Group">Optional name of a side, such as "attack". The mode decides who starts where.</param>
+public sealed record SpawnPoint(Vector3 Position, float Yaw, string Group = "");
 
 /// <summary>
 /// Collision geometry and spawn points. Phase 1 maps consist of boxes only;
@@ -61,7 +62,8 @@ public sealed class GameMap
         foreach (JsonElement spawn in document.RootElement.GetProperty("spawns").EnumerateArray())
         {
             float degrees = spawn.GetProperty("yaw").GetSingle();
-            spawns.Add(new SpawnPoint(ReadVector(spawn.GetProperty("position")), degrees * MathF.PI / 180f));
+            string group = spawn.TryGetProperty("group", out JsonElement name) ? name.GetString() ?? "" : "";
+            spawns.Add(new SpawnPoint(ReadVector(spawn.GetProperty("position")), degrees * MathF.PI / 180f, group));
         }
 
         if (spawns.Count == 0)
@@ -111,6 +113,46 @@ public sealed class GameMap
         }
 
         return true;
+    }
+
+    /// <summary>First surface on a way, with the direction it faces. Null if the way is free.</summary>
+    public (float Distance, Vector3 Normal)? FirstHit(Vector3 origin, Vector3 direction, float range)
+    {
+        float nearest = range;
+        MapBox? hit = null;
+        foreach (MapBox box in Boxes)
+        {
+            if (box.Bounds.Intersect(origin, direction) is (float near, float far) && far > 0 && near >= -0.05f && near < nearest)
+            {
+                nearest = near;
+                hit = box;
+            }
+        }
+
+        if (hit is null)
+        {
+            return null;
+        }
+
+        // The side of the box that is closest to the point of the hit.
+        Vector3 point = origin + (direction * nearest);
+        Vector3 normal = Vector3.UnitY;
+        float best = float.MaxValue;
+        for (int axis = 0; axis < 3; axis++)
+        {
+            foreach ((float surface, float sign) in new[] { (hit.Bounds.Min[axis], -1f), (hit.Bounds.Max[axis], 1f) })
+            {
+                float distance = MathF.Abs(point[axis] - surface);
+                if (distance < best && direction[axis] * sign < 0)
+                {
+                    best = distance;
+                    normal = Vector3.Zero;
+                    normal[axis] = sign;
+                }
+            }
+        }
+
+        return (MathF.Max(0, nearest), normal);
     }
 
     private static Vector3 ReadVector(JsonElement element) =>

@@ -5,6 +5,8 @@
   "class": "rifle",
   "slot": 1,
   "menuPosition": 4,
+  "price": 2900,
+  "armorPenetration": 0.8,
   "damage": 36,
   "headMultiplier": 4,
   "pellets": 1,
