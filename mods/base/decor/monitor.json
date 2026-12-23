@@ -1,0 +1,9 @@
+{
+  "id": "base:monitor",
+  "nameKey": "prop.monitor",
+  "model": "assets/props/monitor.glb",
+  "size": [0.55, 0.43, 0.17],
+  "health": 20,
+  "material": "glass",
+  "color": "#30363c"
+}

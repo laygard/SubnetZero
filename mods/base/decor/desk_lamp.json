@@ -1,0 +1,9 @@
+{
+  "id": "base:desk_lamp",
+  "nameKey": "prop.desk_lamp",
+  "model": "assets/props/desk_lamp.glb",
+  "size": [0.18, 0.44, 0.32],
+  "health": 15,
+  "material": "metal",
+  "color": "#1f4a3a"
+}

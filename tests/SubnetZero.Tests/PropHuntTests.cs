@@ -51,15 +51,19 @@ internal static class PropHuntTests
     {
         (FakeWorld world, FakeWorld.FakePlayer hider, FakeWorld.FakePlayer seeker) = Start();
         world.RunUntilPhase("live", 31);
-        // The first object is a crate at (0, 0, 40). The figure looks towards -Z.
-        seeker.Position = new Vector3(0, -1.2f, 46);
-        seeker.Yaw = 0;
         seeker.Health = 100;
+        double first = world.HitDecor(seeker, 0), second = world.HitDecor(seeker, 1);
+        world.Run(0.1);
+        Check.That(seeker.Health == 95 && first == 10 && second == 10, $"one bullet costs once, whatever it goes through: {seeker.Health}");
         world.Fire(seeker, "base:smg_compact");
-        Check.That(seeker.Health == 95, $"{seeker.Health}");
-        seeker.Yaw = MathF.PI;
-        world.Fire(seeker, "base:smg_compact");
+        world.Run(0.1);
         Check.That(seeker.Health == 95, "a wall costs nothing");
+        world.HitDecor(seeker, 0);
+        world.Hit(hider, seeker, "base:smg_compact", 20);
+        world.Run(0.1);
+        Check.That(seeker.Health == 95, "whoever hits a hider pays nothing");
+        Check.That(world.HitDecor(hider, 0) == 0, "hiders cannot clear up");
+        // The second object is a small crate at (3, 0, 40). The figure looks towards -Z.
         hider.Yaw = 0;
         hider.Position = new Vector3(3, -1.2f, 44);
         string? before = hider.Costume;
@@ -103,10 +107,11 @@ internal static class PropHuntTests
         match.Run(1);
         TestPlayer hider = a.Client.Team == 1 ? a : b, seeker = hider == a ? b : a;
         DisguiseMessage? disguise = seeker.Client.GetDisguise(hider.Client.Session.PlayerId);
-        Check.That(disguise is not null && hider.Client.GetDisguise(hider.Client.Session.PlayerId) == disguise, $"both know it: {disguise}, {hider.Client.GetDisguise(hider.Client.Session.PlayerId)}, teams {a.Client.Team} {b.Client.Team}, {a.Client.Phase}, objects {seeker.Client.Entities.Count}, {string.Join(";", match.Log)}");
-        Check.That(seeker.Client.Entities.Count >= 80, $"{seeker.Client.Entities.Count} real objects");
+        Check.That(disguise is not null && hider.Client.GetDisguise(hider.Client.Session.PlayerId) == disguise, $"both know it: {disguise}, {hider.Client.GetDisguise(hider.Client.Session.PlayerId)}, teams {a.Client.Team} {b.Client.Team}, {a.Client.Phase}, objects {Standing(seeker.Client)}, {string.Join(";", match.Log)}");
+        Check.That(Standing(seeker.Client) >= 80, $"{Standing(seeker.Client)} real objects");
         TestPlayer late = match.Join("C", waits: true);
         match.RunUntil(() => late.Client.GetDisguise(hider.Client.Session.PlayerId) is not null, 10, "the late guest knows the disguise");
+        match.RunUntil(() => Places(late.Client).SequenceEqual(Places(seeker.Client)), 5, "and all objects, even those that have moved");
         ((IScriptWorld)match.Server).Players.Single(player => player.Id == hider.Client.Session.PlayerId).Disguise(null, default);
         match.RunUntil(() => seeker.Client.GetDisguise(hider.Client.Session.PlayerId) is null, 5, "the disguise is gone");
     }
@@ -118,6 +123,70 @@ internal static class PropHuntTests
         BotTests.Run(server, 5);
         Check.That(server.BotCount == 0, $"{server.BotCount} bots");
     }
+
+    [Test]
+    public static void ObjectsOfTheMapAreUsedAndSomeOfThemMove()
+    {
+        string[] kinds = ["base:locker", "base:mug", "base:desk", "base:trolley"];
+        var world = new FakeWorld("base:prop_hunt", new() { ["props"] = 60, ["moved_props"] = 25 }, Enumerable.Range(0, 100).Select(i => kinds[i % 4]));
+        FakeWorld.FakePlayer first = world.Join("A", 1);
+        world.Join("B", 2);
+        world.RunUntilPhase("hide", 5);
+        List<ScriptDecor> Moved() => world.Decor.Where(piece => !piece.Broken && piece.Position.Z > 0).ToList();
+        List<int> Missing() => world.Decor.Where(piece => piece.Broken).Select(piece => piece.Id).ToList();
+        List<int> before = Missing();
+        Check.That(Moved().Count == 25 && before.Count == 25, $"{Moved().Count} are somewhere else, {before.Count} are missing");
+        Check.That(world.Decor.Count(piece => !piece.Broken) == 100 && Moved().All(piece => kinds.Contains(piece.Type)), "only what belongs to this map, and not more of it");
+        Check.That(kinds.Any(kind => first.Costume == $"base:assets/props/{kind[5..]}.glb"), $"the first shape is one of the map: {first.Costume}");
+        world.RunUntilPhase("round_end", 300);
+        world.RunUntilPhase("hide", 20);
+        Check.That(Missing().Count == 25 && !Missing().SequenceEqual(before), "others in the next round");
+        Done(world);
+    }
+
+    [Test]
+    public static void MapsWithoutEnoughDecorationGetMoreOfIt()
+    {
+        var empty = new FakeWorld("base:prop_hunt", new() { ["props"] = 24 });
+        empty.Join("A", 1);
+        empty.Join("B", 2);
+        empty.RunUntilPhase("hide", 5);
+        Check.That(empty.Decor.Count == 24 && empty.Decor.GroupBy(piece => piece.Type).All(group => group.Count() == 2), $"{empty.Decor.Count} objects, all of the usual kinds");
+        var few = new FakeWorld("base:prop_hunt", new() { ["props"] = 24, ["moved_props"] = 0 }, Enumerable.Repeat("base:locker", 10));
+        few.Join("A", 1);
+        few.Join("B", 2);
+        few.RunUntilPhase("hide", 5);
+        Check.That(few.Decor.Count(piece => !piece.Broken) == 24 && few.Decor.All(piece => piece.Type == "base:locker"), "filled up with the same kinds");
+        Done(empty);
+        Done(few);
+    }
+
+    [Test]
+    public static void SearchingWithBulletsClearsTheMapAtAPrice()
+    {
+        using var match = new TestMatch(new GameSettings
+        {
+            ModeId = "base:prop_hunt", MapId = "base:testhall", SpawnProtectionSeconds = 0, Rules = new Dictionary<string, double> { ["hide_time"] = 3, ["moved_props"] = 0 },
+        });
+        TestPlayer a = match.Join("A"), b = match.Join("B");
+        match.RunUntil(() => a.Client.Phase == "live" && b.Client.Phase == "live", 20, "the search starts");
+        TestPlayer seeker = a.Client.Team == 1 ? b : a;
+        var world = (IScriptWorld)match.Server;
+        IScriptPlayer player = world.Players.Single(entry => entry.Id == seeker.Client.Session.PlayerId);
+        // A crate right in front of the eyes.
+        int crate = world.AddDecor("base:crate", new Vector3(-17, 0.01f, 3), 0)!.Value;
+        player.Position = new Vector3(-17, 0.01f, 6);
+        (seeker.Slot, seeker.Yaw, seeker.Pitch, seeker.Buttons) = (1, 0, -0.35f, InputButtons.Fire);
+        match.RunUntil(() => world.Decor[crate].Broken, 5, "the crate breaks");
+        seeker.Buttons = InputButtons.None;
+        match.Run(0.3);
+        Check.That(player.Health < 100 && player.Health % 5 == 0 && player.Health > 0, $"it has cost health: {player.Health} left");
+        Check.That(seeker.Client.Decor[crate].Gone, "the seeker sees that it is gone");
+    }
+
+    private static int Standing(GameClient client) => Enumerable.Range(0, client.Decor.Count).Count(i => !client.Decor[i].Gone);
+
+    private static IEnumerable<Vector3> Places(GameClient client) => Enumerable.Range(0, client.Decor.Count).Where(i => !client.Decor[i].Gone).Select(i => client.Decor[i].Position);
 
     private static (FakeWorld World, FakeWorld.FakePlayer First, FakeWorld.FakePlayer Second) Start(Dictionary<string, double>? settings = null)
     {

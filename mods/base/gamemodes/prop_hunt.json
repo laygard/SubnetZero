@@ -12,6 +12,7 @@
     { "id": "search_time", "nameKey": "setting.search_time", "default": 180, "min": 20, "max": 3600 },
     { "id": "end_time", "nameKey": "setting.end_time", "default": 7, "min": 1, "max": 60 },
     { "id": "props", "nameKey": "setting.props", "default": 90, "min": 10, "max": 300 },
+    { "id": "moved_props", "nameKey": "setting.moved_props", "default": 20, "min": 0, "max": 100 },
     { "id": "wrong_shot", "nameKey": "setting.wrong_shot", "default": 5, "min": 0, "max": 100 },
     { "id": "taunt_time", "nameKey": "setting.taunt_time", "default": 25, "min": 5, "max": 600 }
   ]

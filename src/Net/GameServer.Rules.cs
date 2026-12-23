@@ -139,6 +139,8 @@ public sealed partial class GameServer
         m_Map = map;
         m_History.Clear();
         PrepareGrid();
+        m_Decor = new DecorField(map, Content.Decor);
+        m_Blasts.Clear();
         foreach (Entity entity in m_Entities.Values.ToList())
         {
             entity.Remove();

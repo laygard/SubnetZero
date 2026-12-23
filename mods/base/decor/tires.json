@@ -1,0 +1,9 @@
+{
+  "id": "base:tires",
+  "nameKey": "prop.tires",
+  "model": "assets/props/tires.glb",
+  "size": [0.68, 0.66, 0.68],
+  "health": 120,
+  "material": "plastic",
+  "color": "#26262a"
+}

@@ -188,6 +188,9 @@ public sealed class ModContent
     public IReadOnlyList<ItemInfo> Items { get; private set; } = [];
     public IReadOnlyList<PresetInfo> Presets { get; private set; } = [];
 
+    /// <summary>All kinds of loose decoration. Server and clients have them in the same order.</summary>
+    public IReadOnlyList<DecorInfo> Decor { get; private set; } = [];
+
     /// <summary>General scripts of the mods, not those of game modes. Empty on clients.</summary>
     public IReadOnlyList<ScriptFile> Scripts { get; private set; } = [];
 
@@ -381,6 +384,7 @@ public sealed class ModContent
         Skins = MergeTyped<SkinInfo>("skins", conflicts);
         Items = MergeTyped<ItemInfo>("items", conflicts);
         Presets = MergeTyped<PresetInfo>("presets", conflicts);
+        Decor = MergeTyped<DecorInfo>("decor", conflicts);
         Conflicts = conflicts;
         CheckReferences();
 
@@ -571,8 +575,23 @@ public sealed class ModContent
             Check(character.Id, character.Arms);
         }
 
+        foreach (DecorInfo decor in Decor)
+        {
+            Check(decor.Id, decor.Model);
+            if (decor.FindProblem() is string problem)
+            {
+                throw new ModException($"{decor.Id}: {problem}");
+            }
+        }
+
+        HashSet<string> kinds = Decor.Select(decor => decor.Id).ToHashSet();
         foreach (GameMap map in Maps.Values)
         {
+            if (map.Decor.FirstOrDefault(thing => !kinds.Contains(thing.Type)) is MapDecor unknown)
+            {
+                throw new ModException($"{map.Id}: the decoration '{unknown.Type}' does not exist");
+            }
+
             Check(map.Id, map.Model);
             string? missing = map.Boxes.Select(box => box.Material).FirstOrDefault(name => !Materials.ContainsKey(name));
             if (missing is not null)

@@ -1,0 +1,9 @@
+{
+  "id": "base:bottle",
+  "nameKey": "prop.bottle",
+  "model": "assets/props/bottle.glb",
+  "size": [0.09, 0.28, 0.09],
+  "health": 5,
+  "material": "glass",
+  "color": "#2f6b3c"
+}

@@ -18,9 +18,14 @@ internal sealed class FakeWorld : IScriptWorld
     private double m_PhaseEnd;
     private ushort m_NextEntity = 1;
 
-    public FakeWorld(string modeId, Dictionary<string, double>? settings = null)
+    private readonly DecorField m_Decor;
+
+    /// <param name="decor">Kinds of decoration, each three meters away from the one before.</param>
+    public FakeWorld(string modeId, Dictionary<string, double>? settings = null, IEnumerable<string>? decor = null)
     {
         Content = TestMatch.BaseContent;
+        string things = string.Join(",", (decor ?? []).Select((type, i) => $$"""{ "type": "{{type}}", "position": [{{i * 3}}, 0, -40] }"""));
+        m_Decor = new DecorField(GameMap.Parse("test", $$"""{ "boxes": [], "spawns": [{ "position": [0, 0, 0], "yaw": 0 }], "decor": [{{things}}] }"""), Content.Decor);
         GameModeInfo mode = Content.Modes[modeId];
         Teams = mode.Teams;
         Settings = mode.Settings.ToDictionary(setting => setting.Id, setting => settings?.GetValueOrDefault(setting.Id, setting.Default) ?? setting.Default);
@@ -176,7 +181,33 @@ internal sealed class FakeWorld : IScriptWorld
     {
     }
 
-    public void ClearField() => DroppedWeapons.Clear();
+    public void ClearField()
+    {
+        DroppedWeapons.Clear();
+        m_Decor.Reset();
+    }
+
+    public IReadOnlyList<DecorInfo> DecorTypes => Content.Decor;
+
+    public IReadOnlyList<ScriptDecor> Decor => Enumerable.Range(0, m_Decor.Count).Select(Describe).ToList();
+
+    public ScriptDecor? FindDecor(Vector3 origin, Vector3 direction, float range, float margin) =>
+        m_Decor.FindAlong(origin, direction, range, margin) is [(_, int first), ..] ? Describe(first) : null;
+
+    public int? AddDecor(string type, Vector3 position, float yaw) => m_Decor.Add(Content.Decor.First(entry => entry.Id == type), position, yaw * MathF.PI / 180);
+
+    public bool BreakDecor(int id, Vector3 direction, IScriptPlayer? player) => RemoveDecor(id);
+
+    public bool RemoveDecor(int id) => m_Decor.Take(id).Count > 0;
+
+    public void RestoreDecor(int id) => m_Decor.Restore(id);
+
+    /// <summary>A bullet touches a piece. Returns the damage the scripts let through.</summary>
+    public double HitDecor(FakePlayer player, int id, double damage = 10) => m_Scripts.RaiseChangeable(
+        "DecorDamage", [("player", player), ("id", id), ("type", m_Decor[id].Type.Id), ("position", m_Decor[id].Position), ("damage", damage), ("weapon", "base:smg_compact")], "damage") ?? 0;
+
+    private ScriptDecor Describe(int id) => new(
+        id, m_Decor[id].Type.Id, m_Decor[id].Position, m_Decor[id].Yaw * 180 / MathF.PI, m_Decor[id].Gone, m_Decor[id].Carried.Count > 0);
 
     public List<string> DroppedWeapons { get; } = [];
 

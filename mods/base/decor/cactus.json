@@ -1,0 +1,9 @@
+{
+  "id": "base:cactus",
+  "nameKey": "prop.cactus",
+  "model": "assets/props/cactus.glb",
+  "size": [0.17, 0.26, 0.17],
+  "health": 12,
+  "material": "ceramic",
+  "color": "#2f5f78"
+}
