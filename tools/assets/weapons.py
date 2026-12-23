@@ -33,12 +33,12 @@ def surfaces():
         "steel": surface("steel", (0.42, 0.42, 0.43), 0.28, 1.0, 0.4, (0.7, 0.7, 0.7), bump=0.00002, pattern="brushed", rounding=0.0005),
         "polymer": surface("polymer", (0.024, 0.025, 0.026), 0.66, 0.0, 0.45, (0.085, 0.085, 0.085), bump=0.0001, bump_scale=1300, rounding=0.0007, touch=0.7),
         "stipple": surface("polymer", (0.021, 0.022, 0.023), 0.82, 0.0, 0.3, (0.07, 0.07, 0.07), bump=0.0006, bump_scale=1150, rounding=0.0005, touch=0.35),
-        "checker_dark": surface("polymer", (0.024, 0.024, 0.025), 0.7, 0.0, 0.3, (0.08, 0.08, 0.08), bump=0.0007, bump_scale=560.0, pattern="checker", rounding=0.0005, touch=0.5),
+        "checker_dark": surface("polymer", (0.024, 0.024, 0.025), 0.7, 0.0, 0.3, (0.08, 0.08, 0.08), bump=0.00045, bump_scale=560.0, pattern="checker", rounding=0.0005, touch=0.5),
         "rubber": surface("polymer", (0.014, 0.014, 0.0145), 0.9, 0.0, 0.15, (0.05, 0.05, 0.05), bump=0.0001, bump_scale=900, rounding=0.0007),
         "tan": surface("polymer", (0.19, 0.145, 0.088), 0.66, 0.0, 0.5, (0.32, 0.26, 0.18), bump=0.0001, bump_scale=1300, rounding=0.0007, touch=0.7),
         "tan_stipple": surface("polymer", (0.17, 0.13, 0.078), 0.82, 0.0, 0.3, (0.28, 0.22, 0.15), bump=0.0006, bump_scale=1150, rounding=0.0005, touch=0.35),
         "wood": surface("wood", (0.23, 0.093, 0.032), 0.4, 0.0, 0.35, (0.34, 0.18, 0.085), (dark_oak, 42.0, 0.11), bump=0.00012, pattern="rings", **oil),
-        "checker": surface("wood", (0.16, 0.062, 0.021), 0.55, 0.0, 0.3, (0.3, 0.16, 0.08), (dark_oak, 42.0, 0.11), bump=0.0007, bump_scale=560.0, pattern="checker", **oil),
+        "checker": surface("wood", (0.16, 0.062, 0.021), 0.55, 0.0, 0.3, (0.3, 0.16, 0.08), (dark_oak, 42.0, 0.11), bump=0.00045, bump_scale=560.0, pattern="checker", **oil),
         "glass": surface("glass", (0.02, 0.035, 0.05), 0.12, 0.5),
         "olive": surface("body", (0.075, 0.085, 0.045), 0.62, 0.0, 0.7, (0.2, 0.2, 0.15), bump=0.0001, bump_scale=1100, rounding=0.0007, touch=0.6),
         "olive_stipple": surface("body", (0.066, 0.075, 0.04), 0.82, 0.0, 0.3, (0.16, 0.16, 0.12), bump=0.0006, bump_scale=1150, rounding=0.0005, touch=0.35),
@@ -154,7 +154,9 @@ def main():
         touched(surfaces_of_this.values(), [(0, -0.01, -0.03), support or (0, 0, -9)])
         item.name = name
         if not shapes:
-            bake(item, name, 1024 if len(item.data.polygons) > 5000 or name == "charge" else 512)
+            # What the player holds close to the eyes gets the large pictures.
+            close = builder not in WITHOUT_LEFT_HAND or builder in (knife, machete, crowbar, axe, charge)
+            bake(item, name, 1024 if close else 512)
         anchor("muzzle", muzzle, item)
         if builder not in WITHOUT_LEFT_HAND:
             anchor("support_hand", support, item)

@@ -154,7 +154,7 @@ def flamethrower(m):
         line = [Vector(p) for p in points]
         parts.append(wire(curve(line), 0.0056, m["rubber"], 10))
     # Gauge and valve
-    dial = lathe([(-0.002, 0.0145), (0.0, 0.0178), (0.0108, 0.0178), (0.0125, 0.0165), (0.0125, 0.0152), (0.0108, 0.015)], 0, m["brass"], sides=28)
+    dial = lathe([(-0.002, 0.0145), (0.0, 0.0178), (0.0108, 0.0178), (0.0125, 0.0165), (0.0125, 0.0152), (0.0088, 0.015)], 0, m["brass"], sides=28)
     parts += [move([dial, lathe([(0.0092, 0.0152), (0.0102, 0.0152)], 0, m["white"], sides=24), box((0.0025, 0.0106, 0.0035), (0.0014, 0.0008, 0.0125), m["red"], 0.0, 0), *[move(box((0, 0.0104, 0.0118), (0.0009, 0.0006, 0.0034), m["dark"], 0.0), Matrix.Rotation(math.radians(a), 4, "Y")) for a in range(-135, 136, 45)]], Matrix.Translation((0.0195, 0.075, 0.0435)) @ Matrix.Rotation(math.radians(-90), 4, "Z"))]
     wheel = [Vector((0.0145 * math.cos(a) * (1 + 0.09 * math.cos(6 * a)), 0.0105, 0.0145 * math.sin(a) * (1 + 0.09 * math.cos(6 * a)))) for a in (2 * math.pi * i / 36 for i in range(36))]
     valve = [wire(wheel, 0.0028, m["red"], 8, closed=True), lathe([(-0.002, 0.0055), (0.008, 0.0055), (0.0085, 0.0042), (0.0135, 0.0042)], 0, m["brass"], sides=14)] + [move(box((0, 0.0105, 0), (0.027, 0.0036, 0.0042), m["red"], 0.0008), Matrix.Rotation(math.radians(60 * i), 4, "Y")) for i in range(3)]
@@ -262,9 +262,9 @@ def _handle(m, rows, material, pins_, half):
 def machete(m):
     """Broad blade with a ground edge and a groove, wooden scales with brass rivets."""
     edge = [(0.459, 0.0035), (0.452, -0.0145), (0.4325, -0.0305), (0.4, -0.0382), (0.34, -0.0372), (0.24, -0.0282), (0.14, -0.0205), (0.078, -0.0185)]
-    back = [(0.058, -0.0125), (0.058, 0.0165), (0.15, 0.0182), (0.3, 0.0215), (0.395, 0.0255), (0.438, 0.0205)]
+    back = [(0.058, -0.004), (0.058, 0.0165), (0.15, 0.0182), (0.3, 0.0215), (0.395, 0.0255), (0.438, 0.0205)]
     blade = _ground(m["steel"], back, edge, 0.0016, 0.0125)
-    cut(blade, *[slot(0.21, 0.0095, 0.2, 0.0048, x=side * 0.0052, depth=0.0084) for side in (-1, 1)], slot(0.418, 0.0085, 0.0075, 0.0075, depth=0.02))
+    cut(blade, *[slot(0.21, 0.0085, 0.2, 0.0048, x=side * 0.0054, depth=0.0086) for side in (-1, 1)], slot(0.418, 0.0085, 0.0075, 0.0075, depth=0.02))
     rows = [S(-0.0885, -0.0275, 0.0085, 0.0215, 0.0085), S(-0.074, -0.0282, 0.0165, 0.0258, 0.0112), S(-0.055, -0.0185, 0.0185, 0.0262, 0.0118), S(-0.02, -0.0158, 0.0165, 0.0258, 0.0118), S(0.015, -0.0175, 0.0178, 0.0262, 0.0118), S(0.045, -0.0158, 0.0178, 0.0252, 0.0112), S(0.0645, -0.0192, 0.0182, 0.0225, 0.0098)]
     return [blade, _handle(m, rows, "wood", ((0.04, 0.0), (-0.004, 0.0), (-0.05, 0.0)), 0.0122), body([S(0.063, -0.0215, 0.0205, 0.0165, 0.003), S(0.0695, -0.0205, 0.0195, 0.0125, 0.003)], m["steel"], steps=3)], (0, 0.45, 0.0), None
 
@@ -272,6 +272,7 @@ def machete(m):
 def _ground(material, back, edge, half, height):
     """Blade: flat sides, then a bevel of the given height down to the sharp edge."""
     bm = bmesh.new()
+    edge = [tuple(p) for p in curve(edge)]
     count = len(edge)
     rim = [bm.verts.new((0, *p)) for p in edge]
     sides = []
@@ -281,7 +282,7 @@ def _ground(material, back, edge, half, height):
             a, b = Vector(edge[max(i - 1, 0)]), Vector(edge[min(i + 1, count - 1)])
             way = (b - a).normalized()
             # The bevel gets narrower towards the point.
-            depth = height * min(1.0, 0.25 + 0.35 * i)
+            depth = height * min(1.0, 0.25 + 0.12 * i)
             inner.append(bm.verts.new((side * half, p[0] + way.y * depth, p[1] - way.x * depth)))
         spine = [bm.verts.new((side * half * (0.55 if i in (len(back) - 1,) else 1), *p)) for i, p in enumerate(back)]
         sides.append((inner, spine))
@@ -308,7 +309,7 @@ def _ground(material, back, edge, half, height):
 def knife(m):
     """Field knife: ground blade with a groove, small teeth at the rear of the back, rough handle."""
     edge = [(0.2365, -0.0035), (0.2255, -0.0088), (0.2075, -0.0128), (0.18, -0.0152), (0.13, -0.0162), (0.076, -0.0158)]
-    back = [(0.056, -0.0125), (0.056, 0.0142), (0.13, 0.0142), (0.176, 0.0135), (0.205, 0.0078), (0.226, 0.0012)]
+    back = [(0.056, -0.0035), (0.056, 0.0142), (0.13, 0.0142), (0.176, 0.0135), (0.205, 0.0078), (0.226, 0.0012)]
     blade = _ground(m["steel"], back, edge, 0.0021, 0.0112)
     cut(blade, *[slot(0.115, 0.0065, 0.09, 0.0042, x=side * 0.0058, depth=0.0088) for side in (-1, 1)], *[prism([(0.066 + i * 0.0055, 0.016), (0.0685 + i * 0.0055, 0.0118), (0.0702 + i * 0.0055, 0.016)], 0.02, m["steel"]) for i in range(7)])
     rows = [S(-0.066, -0.0125, 0.0125, 0.0205, 0.0085), S(-0.056, -0.0142, 0.0148, 0.0238, 0.0108), S(-0.03, -0.0138, 0.0135, 0.0242, 0.0112), S(-0.008, -0.0162, 0.0142, 0.0252, 0.0118), S(0.014, -0.0138, 0.0145, 0.0242, 0.0112), S(0.034, -0.0162, 0.0142, 0.0238, 0.0108), S(0.0485, -0.0138, 0.0135, 0.0215, 0.0098)]

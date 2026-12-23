@@ -35,22 +35,6 @@ def dot_sight(m, y, z):
     ]
 
 
-# ---------- Pistols ----------
-
-# ---------- Shotguns ----------
-
-# ---------- Submachine guns ----------
-
-# ---------- Rifles ----------
-
-# ---------- Precision rifles ----------
-
-# ---------- Machine gun ----------
-
-# ---------- Close combat ----------
-
-# ---------- Special weapons ----------
-
 def _bolt(m, y0, y1, z):
     parts = [tube(y0, y1 - 0.02, 0.0038, z, m["metal"], sides=14), lathe([(y1 - 0.024, 0.0045), (y1 - 0.016, 0.0052), (y1, 0.0006)], z, m["steel"], sides=12), tube(y0 - 0.004, y0 + 0.006, 0.0044, z, m["red"], sides=14)]
     for a in (90, 210, 330):
