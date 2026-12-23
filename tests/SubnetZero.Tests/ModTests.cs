@@ -30,6 +30,16 @@ internal static class ModTests
     }
 
     [Test]
+    public static void EveryWeaponHasAModelOfItsOwn()
+    {
+        // A copy means that a placeholder was never replaced.
+        IEnumerable<string> files = new[] { "base/assets/weapons", "fun/assets" }.SelectMany(folder => Directory.GetFiles(Path.Combine(TestMatch.ModsFolder, folder), "*.glb"));
+        List<string> copies = files.GroupBy(file => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(file))))
+            .Where(same => same.Count() > 1).Select(same => string.Join(" = ", same.Select(Path.GetFileName))).ToList();
+        Check.That(copies.Count == 0, string.Join(", ", copies));
+    }
+
+    [Test]
     public static void SoundsCanBeOneFileOrSeveral()
     {
         using var mods = new TestMods();
