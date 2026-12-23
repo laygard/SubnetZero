@@ -1,4 +1,4 @@
-"""The second half of the weapons: quiet, heavy and special ones, and the remaining grenades. Built by weapons.py."""
+"""The remaining grenades, things that fly, and simple parts for the weapons of the mod "fun". Built by weapons.py."""
 import math
 
 import bpy
@@ -28,50 +28,11 @@ def grip(m, material, top=0.018, lean=0.022, length=0.105):
     return parts
 
 
-def silencer(m, y0, y1, radius, z, material=None):
-    """Long tube with turned grooves in front of the barrel."""
-    material = material or m["polymer"]
-    profile = [(y0, radius * 0.72), (y0 + 0.006, radius)]
-    y = y0 + 0.018
-    while y < min(y0 + 0.05, y1 - 0.03):
-        profile += [(y, radius), (y + 0.001, radius - 0.0012), (y + 0.004, radius - 0.0012), (y + 0.005, radius)]
-        y += 0.009
-    profile += [(y1 - 0.02, radius), (y1 - 0.019, radius - 0.001), (y1 - 0.016, radius - 0.001), (y1 - 0.015, radius), (y1 - 0.002, radius), (y1, radius - 0.002)]
-    return [lathe(profile, z, material, hole=0.0055, sides=48)]
-
-
-def scope(m, y0, y1, z, tube_radius=0.0132, front=0.021):
-    """Sight with magnification, two rings and two turrets. z is its axis."""
-    middle = (y0 + y1) / 2
-    parts = [
-        lathe([(y0, front * 0.86), (y0 + 0.004, front * 0.94), (y0 + 0.04, front * 0.94), (y0 + 0.055, tube_radius), (y1 - 0.075, tube_radius), (y1 - 0.045, front), (y1 - 0.003, front), (y1, front - 0.0015)],
-              z, m["metal"], sides=48),
-        peg((0, y1 - 0.0005, z), front - 0.0025, 0.002, m["glass"], axis="Y", sides=40), peg((0, y0 + 0.0005, z), front * 0.8, 0.002, m["glass"], axis="Y", sides=40),
-        peg((0, middle, z + tube_radius + 0.007), 0.0095, 0.018, m["metal"], axis="Z", sides=28), peg((tube_radius + 0.007, middle, z), 0.0095, 0.018, m["metal"], sides=28),
-        box((0, middle, z), (tube_radius * 2.25, 0.026, tube_radius * 2.25), m["metal"], 0.005, 0, 3),
-    ]
-    for y in (middle - 0.045, middle + 0.04):
-        parts += [ring((0, y, z), tube_radius + 0.0042, tube_radius - 0.0006, 0.015, m["metal"]), box((0, y, z - tube_radius - 0.0085), (0.022, 0.015, 0.018), m["metal"], 0.002)]
-    return parts
-
-
 def dot_sight(m, y, z):
     return [
         ring((0, y, z + 0.022), 0.0185, 0.0155, 0.05, m["metal"]), box((0, y + 0.012, z + 0.0085), (0.004, 0.004, 0.005), m["red"], 0.0008),
         box((0, y, z + 0.0035), (0.024, 0.036, 0.009), m["metal"], 0.0015), peg((0.019, y + 0.004, z + 0.022), 0.007, 0.009, m["metal"]),
     ]
-
-
-def iron_sights(m, rear, front, z):
-    return [
-        plate([(front - 0.012, z), (front + 0.012, z), (front + 0.005, z + 0.026), (front - 0.005, z + 0.026)], 0.008, m["metal"], 0.0014),
-        box((0, rear, z + 0.008), (0.022, 0.014, 0.014), m["metal"], 0.002), box((-0.007, rear, z + 0.019), (0.005, 0.01, 0.01), m["metal"], 0.001), box((0.007, rear, z + 0.019), (0.005, 0.01, 0.01), m["metal"], 0.001),
-    ]
-
-
-def ribs(material, y0, y1, count, size, z):
-    """Raised bars for a better grip, evenly along the barrel direction."""
-    return [box((0, y0 + (y1 - y0) * i / max(1, count - 1), z), size, material, min(size) * 0.3, 0, 1) for i in range(count)]
 
 
 # ---------- Pistols ----------
@@ -88,64 +49,7 @@ def ribs(material, y0, y1, count, size, z):
 
 # ---------- Close combat ----------
 
-def crowbar(m):
-    path = [(-0.09, 0.0), (0.36, 0.0), (0.4, 0.006), (0.425, 0.024), (0.43, 0.05), (0.415, 0.072), (0.39, 0.078)]
-    parts = []
-    for (y0, z0), (y1, z1) in zip(path, path[1:]):
-        length = math.hypot(y1 - y0, z1 - z0)
-        piece = lathe([(-0.006, 0.0088), (length + 0.004, 0.0088)], 0, m["paint"], sides=6, bevel=0.0012)
-        parts.append(move(piece, Matrix.Translation((0, y0, z0)) @ Matrix.Rotation(math.atan2(z1 - z0, y1 - y0), 4, "X")))
-    parts += [
-        plate([(0.4, 0.07), (0.396, 0.086), (0.35, 0.078), (0.336, 0.066), (0.34, 0.063)], 0.022, m["steel"], 0.0015), plate([(-0.085, 0.008), (-0.085, -0.009), (-0.15, -0.026), (-0.158, -0.022), (-0.11, 0.004)], 0.022, m["steel"], 0.0015),
-        lathe([(-0.055, 0.0112), (0.06, 0.0112)], 0, m["polymer"], sides=16, bevel=0.002),
-    ]
-    for i in range(9):
-        parts.append(lathe([(-0.048 + i * 0.0125, 0.011), (-0.0465 + i * 0.0125, 0.0124), (-0.043 + i * 0.0125, 0.0124), (-0.0415 + i * 0.0125, 0.011)], 0, m["polymer"], sides=16))
-    return parts, (0, 0.43, 0.05), None
-
-
-def axe(m):
-    shaft = [(-0.12, 0.018), (-0.09, 0.012), (0.0, 0.014), (0.2, 0.013), (0.44, 0.015), (0.44, -0.013), (0.2, -0.012), (0.0, -0.014), (-0.08, -0.02), (-0.115, -0.026), (-0.128, -0.012)]
-    head = [(0.36, 0.034), (0.425, 0.034), (0.43, 0.014), (0.43, -0.03), (0.462, -0.1), (0.4, -0.112), (0.335, -0.098), (0.356, -0.03), (0.356, 0.014)]
-    # The edge is a wedge below the flat head.
-    bm = bmesh.new()
-    curve = [(0.462, -0.1), (0.44, -0.12), (0.4, -0.128), (0.36, -0.12), (0.335, -0.098)]
-    for side in (-1, 1):
-        low = [bm.verts.new((0, y, z)) for y, z in curve]
-        high = [bm.verts.new((side * 0.0055, y * 0.96 + 0.016, z * 0.7 - 0.012)) for y, z in curve]
-        for i in range(len(curve) - 1):
-            bm.faces.new((low[i], low[i + 1], high[i + 1], high[i]))
-    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.00001)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    mesh = bpy.data.meshes.new("edge")
-    bm.to_mesh(mesh)
-    bm.free()
-    edge = bpy.data.objects.new("edge", mesh)
-    bpy.context.scene.collection.objects.link(edge)
-    mesh.materials.append(m["steel"])
-    parts = [plate(shaft, 0.022, m["wood"], 0.008, 4), plate(head, 0.013, m["paint"], 0.003, 2), plate([(0.365, 0.03), (0.42, 0.03), (0.424, -0.024), (0.362, -0.024)], 0.034, m["paint"], 0.007, 3), box((0, 0.392, 0.045), (0.03, 0.05, 0.03), m["steel"], 0.004), edge]
-    for i in range(10):
-        parts.append(box((0, -0.075 + i * 0.013, -0.001), (0.0245, 0.007, 0.032), m["polymer"], 0.003, -14, 1))
-    return parts, (0, 0.42, -0.1), None
-
-
 # ---------- Special weapons ----------
-
-def taser(m):
-    body = [(-0.05, 0.03), (-0.052, 0.054), (-0.04, 0.066), (0.07, 0.066), (0.084, 0.056), (0.084, 0.026), (0.05, 0.016), (0.026, 0.012), (-0.03, 0.012)]
-    hand = [(0.026, 0.018), (-0.028, 0.018), (-0.038, 0.0), (-0.036, -0.03), (-0.046, -0.078), (-0.006, -0.084), (0.006, -0.04), (0.018, -0.008)]
-    parts = [
-        plate(body, 0.034, m["yellow"], 0.008, 4), plate(hand, 0.031, m["yellow"], 0.008, 3), trigger(0.022, 0.017, m["metal"], m["polymer"]), box((0, 0.098, 0.042), (0.034, 0.034, 0.036), m["polymer"], 0.004), box((0, 0.1165, 0.05), (0.024, 0.004, 0.009), m["white"], 0.001), box((0, 0.1165, 0.034), (0.024, 0.004, 0.009), m["white"], 0.001),
-        box((0, -0.004, 0.0675), (0.02, 0.06, 0.004), m["polymer"], 0.0015), box((0, 0.062, 0.07), (0.004, 0.009, 0.007), m["polymer"], 0.001), box((0, -0.036, 0.07), (0.016, 0.008, 0.007), m["polymer"], 0.001), box((0, -0.024, -0.083), (0.033, 0.046, 0.01), m["polymer"], 0.003, 6),
-        peg((-0.0185, -0.022, 0.045), 0.006, 0.006, m["metal"]), peg((0.0, 0.074, 0.02), 0.004, 0.008, m["glass"], axis="Y"),
-    ]
-    for side in (-1, 1):
-        parts.append(plate([(0.0, 0.034), (0.052, 0.036), (0.056, 0.052), (0.002, 0.052)], 0.002, m["polymer"], 0.0008, x=side * 0.0172))
-        parts.append(tube(0.115, 0.123, 0.0028, 0.042, m["steel"], x=side * 0.0145))
-    for i in range(7):
-        parts.append(box((0, -0.018 - i * 0.0014, -0.012 - i * 0.0092), (0.0322, 0.03, 0.0034), m["polymer"], 0.001, 8, 1))
-    return parts, (0, 0.124, 0.042), (-0.004, 0.0, -0.045)
-
 
 def _bolt(m, y0, y1, z):
     parts = [tube(y0, y1 - 0.02, 0.0038, z, m["metal"], sides=14), lathe([(y1 - 0.024, 0.0045), (y1 - 0.016, 0.0052), (y1, 0.0006)], z, m["steel"], sides=12), tube(y0 - 0.004, y0 + 0.006, 0.0044, z, m["red"], sides=14)]
@@ -153,80 +57,6 @@ def _bolt(m, y0, y1, z):
         fin = plate([(y0 + 0.012, 0.003), (y0 + 0.052, 0.003), (y0 + 0.042, 0.013), (y0 + 0.014, 0.014)], 0.0012, m["white"] if a != 90 else m["red"], 0.0003, 1)
         parts.append(move(fin, Matrix.Translation((0, 0, z)) @ Matrix.Rotation(math.radians(a - 90), 4, "Y")))
     return parts
-
-
-def crossbow(m):
-    body = [(-0.13, 0.02), (-0.132, 0.048), (0.38, 0.048), (0.39, 0.04), (0.384, 0.024), (0.24, 0.01), (0.1, 0.006), (0.03, 0.006), (-0.04, 0.008)]
-    stock = [(-0.125, 0.046), (-0.2, 0.05), (-0.33, 0.056), (-0.34, 0.046), (-0.336, -0.058), (-0.32, -0.064), (-0.28, -0.044), (-0.2, 0.004), (-0.125, 0.018)]
-    parts = [
-        plate(body, 0.038, m["polymer"], 0.007, 3), plate(stock, 0.036, m["polymer"], 0.009, 3), grip(m, m["polymer"], 0.014), trigger(0.02, 0.006, m["metal"], m["polymer"]), box((0, -0.34, -0.004), (0.038, 0.012, 0.118), m["metal"], 0.004, -2),
-        box((-0.011, 0.15, 0.051), (0.012, 0.44, 0.008), m["metal"], 0.002), box((0.011, 0.15, 0.051), (0.012, 0.44, 0.008), m["metal"], 0.002), _bolt(m, -0.02, 0.36, 0.059), box((0, -0.07, 0.058), (0.036, 0.07, 0.022), m["metal"], 0.004, 0, 3),
-        rail(-0.11, 0.0, 0.0695, m["metal"]), scope(m, -0.13, 0.07, 0.11, 0.0115, 0.0175), box((0, 0.375, 0.036), (0.062, 0.04, 0.034), m["metal"], 0.006, 0, 3),
-        # Foot bracket at the front
-        plate([(0.39, 0.05), (0.45, 0.05), (0.452, 0.024), (0.444, 0.024), (0.442, 0.042), (0.39, 0.042)], 0.05, m["metal"], 0.002),
-    ]
-    for side in (-1, 1):
-        # Limb in three pieces, wheel and string
-        points = [(0.03, 0.375), (0.11, 0.372), (0.19, 0.345), (0.255, 0.298)]
-        for i, ((x0, y0), (x1, y1)) in enumerate(zip(points, points[1:])):
-            length = math.hypot(x1 - x0, y1 - y0)
-            limb = box((length / 2, 0, 0), (length + 0.008, 0.012 - i * 0.002, 0.03 - i * 0.005), m["tan"], 0.002)
-            matrix = Matrix.Translation((x0, y0, 0.036)) @ Matrix.Rotation(math.atan2(y1 - y0, x1 - x0), 4, "Z")
-            parts.append(move(limb, matrix if side > 0 else Matrix.Rotation(math.pi, 4, "Y") @ Matrix.Translation((0, 0, -0.072)) @ matrix))
-        parts.append(peg((side * 0.257, 0.294, 0.036), 0.019, 0.008, m["metal"], axis="Z", sides=32))
-        parts.append(peg((side * 0.257, 0.294, 0.036), 0.006, 0.026, m["steel"], axis="Z", sides=20))
-        ends = ((side * 0.245, 0.283), (0.0, -0.024))
-        length = math.hypot(ends[0][0], ends[0][1] - ends[1][1])
-        string = tube(0, length, 0.0018, 0.058, m["white"], sides=8, bevel=0.0002)
-        parts.append(move(string, Matrix.Translation((0, ends[1][1], 0)) @ Matrix.Rotation(-math.atan2(ends[0][0], ends[0][1] - ends[1][1]), 4, "Z")))
-    return parts, (0, 0.38, 0.059), (0, 0.2, 0.004)
-
-
-def grenade_launcher(m):
-    """Short, with six chambers that turn."""
-    frame = [(-0.1, 0.036), (-0.102, 0.06), (-0.085, 0.076), (0.03, 0.082), (0.05, 0.09), (0.21, 0.09), (0.22, 0.082), (0.21, 0.076), (0.056, 0.076), (0.044, 0.03), (0.03, 0.01), (-0.04, 0.012)]
-    z = 0.024
-    parts = [
-        plate(frame, 0.034, m["metal"], 0.006, 3), grip(m, m["polymer"]), trigger(0.014, 0.012, m["metal"], m["metal"], 0.007), lathe([(0.052, 0.052), (0.058, 0.056), (0.186, 0.056), (0.192, 0.052)], z, m["olive"], sides=56), lathe([(0.046, 0.014), (0.2, 0.014)], z, m["steel"]),
-        lathe([(0.194, 0.028), (0.21, 0.028), (0.214, 0.0255), (0.4, 0.0255), (0.402, 0.029), (0.42, 0.029)], z + 0.032, m["metal"], hole=0.0205, sides=48, bevel=0.001), box((0, 0.205, z + 0.006), (0.05, 0.018, 0.1), m["metal"], 0.006, 0, 3),
-        plate([(0.25, 0.03), (0.33, 0.03), (0.326, 0.012), (0.308, 0.004), (0.304, -0.062), (0.296, -0.074), (0.276, -0.074), (0.27, -0.062), (0.27, 0.004), (0.254, 0.012)], 0.028, m["polymer"], 0.008, 3),
-        tube(-0.28, -0.09, 0.013, 0.05, m["metal"]), plate([(-0.27, 0.07), (-0.3, 0.07), (-0.31, 0.06), (-0.306, -0.05), (-0.292, -0.056), (-0.276, -0.03), (-0.22, 0.03), (-0.22, 0.066)], 0.034, m["polymer"], 0.007, 3), box((0, -0.309, 0.004), (0.036, 0.014, 0.12), m["polymer"], 0.005),
-        rail(0.05, 0.2, 0.0885, m["metal"]), dot_sight(m, 0.1, 0.096),
-    ]
-    for i in range(6):
-        a = i * math.pi / 3 + math.pi / 2
-        x, height = 0.0335 * math.cos(a), z + 0.0335 * math.sin(a)
-        if i:
-            parts.append(tube(0.188, 0.197, 0.0148, height, m["steel"], x=x, hole=0.012))
-            parts.append(lathe([(0.17, 0.0125), (0.192, 0.0125), (0.2, 0.004)], height, m["brass"], x, sides=24))
-        groove = lathe([(0.066, 0.009), (0.178, 0.009)], z + 0.0605 * math.sin(a + math.pi / 6), m["metal"], 0.0605 * math.cos(a + math.pi / 6), sides=20, bevel=0.003)
-        parts.append(groove)
-    return parts, (0, 0.422, z + 0.032), (0, 0.288, -0.03)
-
-
-def flamethrower(m):
-    """Two tanks below, a long lance with a pilot flame."""
-    receiver = [(-0.12, 0.018), (-0.122, 0.052), (-0.106, 0.068), (0.13, 0.068), (0.14, 0.058), (0.14, 0.02), (0.04, 0.008), (-0.04, 0.01)]
-    parts = [
-        plate(receiver, 0.04, m["metal"], 0.007, 3), grip(m, m["polymer"], 0.014), trigger(0.02, 0.008, m["metal"], m["metal"], 0.007),
-        lathe([(0.135, 0.017), (0.15, 0.014), (0.47, 0.0125), (0.47, 0.018), (0.482, 0.021), (0.55, 0.024), (0.556, 0.022)], 0.048, m["steel"], hole=0.014, sides=40), lathe([(0.26, 0.0225), (0.4, 0.0225)], 0.048, m["polymer"], sides=40, bevel=0.003),
-        # Pilot flame with its own thin tube
-        tube(0.16, 0.54, 0.004, 0.018, m["brass"]), lathe([(0.53, 0.0058), (0.566, 0.0075)], 0.018, m["metal"], hole=0.005), box((0, 0.49, 0.03), (0.012, 0.012, 0.024), m["metal"], 0.002),
-        box((0, 0.1, -0.012), (0.09, 0.03, 0.012), m["metal"], 0.003), box((0, -0.075, -0.006), (0.09, 0.024, 0.022), m["metal"], 0.003),
-        plate([(-0.12, 0.062), (-0.3, 0.056), (-0.31, 0.046), (-0.306, -0.054), (-0.292, -0.06), (-0.272, -0.044), (-0.2, 0.01), (-0.12, 0.024)], 0.034, m["polymer"], 0.008, 3), peg((0.028, 0.06, 0.044), 0.018, 0.016, m["white"], sides=32), peg((0.0365, 0.06, 0.044), 0.0155, 0.002, m["glass"], sides=32),
-        peg((-0.028, 0.02, 0.044), 0.012, 0.018, m["red"], sides=6), iron_sights(m, -0.09, 0.44, 0.066), box((0, 0.44, 0.064), (0.02, 0.026, 0.012), m["metal"], 0.002),
-        plate([(0.225, 0.03), (0.256, 0.03), (0.25, -0.05), (0.244, -0.062), (0.23, -0.062), (0.224, -0.05)], 0.024, m["polymer"], 0.007, 3), box((0, 0.24, 0.034), (0.046, 0.044, 0.016), m["metal"], 0.004),
-    ]
-    for side, material in ((-1, m["red"]), (1, m["red"])):
-        tank = lathe([(-0.13, 0.008), (-0.124, 0.022), (-0.104, 0.032), (0.12, 0.032), (0.142, 0.022), (0.148, 0.01)], -0.045, material, side * 0.034, sides=40)
-        parts += [tank, lathe([(0.146, 0.008), (0.168, 0.008)], -0.045, m["brass"], side * 0.034), lathe([(-0.03, 0.0326), (-0.028, 0.0338), (-0.006, 0.0338), (-0.004, 0.0326)], -0.045, m["metal"], side * 0.034, sides=40)]
-    points = [(0.166, -0.045), (0.19, -0.03), (0.196, 0.0), (0.186, 0.03)]
-    for (y0, z0), (y1, z1) in zip(points, points[1:]):
-        length = math.hypot(y1 - y0, z1 - z0)
-        parts.append(move(lathe([(-0.004, 0.0062), (length + 0.004, 0.0062)], 0, m["polymer"], sides=16), Matrix.Translation((0.022, y0, z0)) @ Matrix.Rotation(math.atan2(z1 - z0, y1 - y0), 4, "X")))
-    for i in range(3):
-        parts.append(lathe([(0.492 + i * 0.018, 0.0212 + i * 0.0008), (0.494 + i * 0.018, 0.0262), (0.5 + i * 0.018, 0.0262), (0.502 + i * 0.018, 0.0212 + i * 0.0008)], 0.048, m["steel"], sides=40))
-    return parts, (0, 0.558, 0.048), (0, 0.24, -0.02)
 
 
 # ---------- Grenades ----------
@@ -283,6 +113,5 @@ def shell(m):
     return [lathe([(-0.04, 0.0185), (-0.004, 0.0185), (-0.002, 0.02), (0.014, 0.02), (0.034, 0.0135), (0.042, 0.005)], 0, m["olive"], sides=32), lathe([(-0.043, 0.0195), (-0.036, 0.0195)], 0, m["brass"], sides=32, bevel=0.0008), lathe([(0.0, 0.0204), (0.006, 0.0204)], 0, m["yellow"], sides=32)], (0, 0.04, 0), None
 
 
-WEAPONS = [           crowbar, axe, taser, crossbow, grenade_launcher, flamethrower]
-WITHOUT_LEFT_HAND = [crowbar, axe, grenade_fire, grenade_decoy, grenade_sticky]
+GRENADES = [grenade_fire, grenade_decoy, grenade_sticky]
 OBJECTS = [bolt, shell]

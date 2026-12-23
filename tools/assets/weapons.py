@@ -13,17 +13,13 @@ from modeling import *  # noqa: E402,F403
 import weapons_fun as fun  # noqa: E402
 import weapons_more as more  # noqa: E402
 from weapon_parts import flat  # noqa: E402
-from weapons_details import details  # noqa: E402
 from weapons_heavy import mg_heavy, mg_light, mg_medium  # noqa: E402
-from weapons_snipers import sniper_auto, sniper_auto_b, sniper_heavy, sniper_lever, sniper_light  # noqa: E402
-from weapons_smgs import smg_cheap, smg_compact, smg_fast, smg_large, smg_piercing, smg_silenced  # noqa: E402
-from weapons_shotguns import shotgun_auto, shotgun_pump, shotgun_sawed, shotgun_semi  # noqa: E402
 from weapons_pistols import pistol_auto, pistol_burst, pistol_dual, pistol_revolver, pistol_silenced, pistol_standard  # noqa: E402
 from weapons_rifles import rifle_allround, rifle_budget, rifle_budget_b, rifle_burst, rifle_heavy, rifle_scoped, rifle_silenced  # noqa: E402
-
-
-# Between the two pistols of a pair. The character holds its hands this far apart, too.
-PAIR_DISTANCE = 0.34
+from weapons_shotguns import shotgun_auto, shotgun_pump, shotgun_sawed, shotgun_semi  # noqa: E402
+from weapons_smgs import smg_cheap, smg_compact, smg_fast, smg_large, smg_piercing, smg_silenced  # noqa: E402
+from weapons_snipers import sniper_auto, sniper_auto_b, sniper_heavy, sniper_lever, sniper_light  # noqa: E402
+from weapons_special import axe, crossbow, crowbar, flamethrower, grenade_launcher, knife, machete, taser  # noqa: E402
 
 
 def surfaces():
@@ -59,56 +55,6 @@ def surfaces():
         "blue": surface("stripe", (0.03, 0.2, 0.6), 0.4, 0.0),
         "green": surface("stripe", (0.08, 0.42, 0.1), 0.45, 0.0),
     }
-
-
-def optic(m, y, z):
-    """Compact sight without magnification."""
-    return [
-        ring((0, y, z + 0.022), 0.0185, 0.0155, 0.05, m["metal"]),
-        # Open tube, so that one can look through it.
-        box((0, y + 0.012, z + 0.0085), (0.004, 0.004, 0.005), m["red"], 0.0008),
-        box((0, y, z + 0.0035), (0.024, 0.036, 0.009), m["metal"], 0.0015),
-        peg((0.019, y + 0.004, z + 0.022), 0.007, 0.009, m["metal"]),
-        peg((0, y + 0.004, z + 0.042), 0.006, 0.008, m["metal"], axis="Z"),
-        box((0.0145, y, z + 0.004), (0.006, 0.012, 0.012), m["metal"], 0.001),
-    ]
-
-
-def pistol_grip(m, material, top=0.018, lean=0.022, length=0.105):
-    """The hand sits at the origin."""
-    points = [(0.022, top), (-0.022, top), (-0.026, top - 0.015), (-0.022 - lean * 0.4, top - length * 0.45),
-              (-0.024 - lean, top - length), (0.012 - lean, top - length - 0.004), (0.016 - lean * 0.5, top - length * 0.6), (0.017, top - length * 0.35)]
-    parts = [plate(points, 0.027, material, 0.007, 3)]
-    for i in range(6):
-        z = top - 0.034 - i * 0.0105
-        parts.append(box((0, -0.004 - (top - z) * lean / length, z), (0.0285, 0.026, 0.0035), material, 0.0012, 12))
-    return parts
-
-
-def knife(m):
-    blade = [(0.055, 0.017), (0.185, 0.014), (0.222, 0.004), (0.236, -0.006), (0.21, -0.012), (0.12, -0.016), (0.072, -0.013), (0.055, -0.013)]
-    bm = bmesh.new()
-    # Sharp lower edge: the thickness goes to zero towards the bottom.
-    ridge = [(y, max(min(z - 0.004, 0.009), -0.002)) for y, z in blade]
-    outline = [bm.verts.new((0, y, z)) for y, z in blade]
-    sides = [[bm.verts.new((x * (0.35 if 0.2 < y else 1), y, z * 0.55)) for y, z in ridge] for x in (-0.0022, 0.0022)]
-    for ring_, flip in ((sides[0], False), (sides[1], True)):
-        for i in range(len(blade)):
-            j = (i + 1) % len(blade)
-            face = (outline[i], outline[j], ring_[j], ring_[i])
-            bm.faces.new(face if not flip else tuple(reversed(face)))
-        bm.faces.new(ring_ if not flip else list(reversed(ring_)))
-    mesh = bpy.data.meshes.new("blade")
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    bm.to_mesh(mesh)
-    item = bpy.data.objects.new("blade", mesh)
-    bpy.context.scene.collection.objects.link(item)
-    mesh.materials.append(m["steel"])
-    grip = [(0.05, 0.013), (0.02, 0.016), (-0.03, 0.013), (-0.062, 0.015), (-0.07, 0.008), (-0.066, -0.013), (-0.05, -0.012), (-0.02, -0.016), (0.01, -0.012), (0.034, -0.017), (0.05, -0.013)]
-    parts = [item, plate(grip, 0.024, m["polymer"], 0.008, 4), plate([(0.048, 0.024), (0.056, 0.024), (0.057, -0.024), (0.05, -0.028)], 0.014, m["metal"], 0.002), box((0, -0.072, 0.0), (0.018, 0.01, 0.022), m["metal"], 0.003)]
-    for i in range(8):
-        parts.append(box((0, 0.03 - i * 0.011, 0), (0.0255, 0.004, 0.026), m["polymer"], 0.0016))
-    return parts, (0, 0.236, 0.0), None
 
 
 def upright(item):
@@ -179,78 +125,11 @@ def charge(m):
     return parts, (0, 0, 0.1), None
 
 
-def _slim_pistol(m):
-    slide = [(-0.052, 0.034), (-0.05, 0.053), (-0.04, 0.0585), (0.13, 0.0585), (0.139, 0.052), (0.139, 0.036), (0.06, 0.034)]
-    frame = [(-0.04, 0.035), (0.128, 0.035), (0.126, 0.026), (0.052, 0.018), (0.028, 0.012), (-0.026, 0.012), (-0.056, 0.034), (-0.058, 0.04), (-0.046, 0.039)]
-    grip = [(0.024, 0.016), (-0.026, 0.016), (-0.034, 0.0), (-0.033, -0.03), (-0.045, -0.084), (-0.006, -0.09), (0.004, -0.04), (0.016, -0.008)]
-    parts = [
-        plate(slide, 0.024, m["steel"], 0.0035, 3), plate(frame, 0.022, m["steel"], 0.003), plate(grip, 0.022, m["steel"], 0.004), trigger(0.022, 0.017, m["metal"], m["steel"], 0.0055),
-        lathe([(0.12, 0.0066), (0.146, 0.0066)], 0.047, m["metal"], hole=0.0045, bevel=0.0008), tube(0.06, 0.128, 0.0052, 0.03, m["metal"]),
-        plate([(0.02, 0.008), (-0.026, 0.01), (-0.031, -0.005), (-0.031, -0.03), (-0.041, -0.078), (-0.01, -0.083), (0.0, -0.04), (0.012, -0.012)], 0.03, m["wood"], 0.006, 3),
-        box((0, 0.128, 0.0605), (0.0035, 0.009, 0.005), m["metal"], 0.0008), box((0, -0.036, 0.0605), (0.014, 0.008, 0.0055), m["metal"], 0.0008),
-        box((0.0092, 0.03, 0.052), (0.0065, 0.034, 0.0085), m["metal"], 0.001), plate([(-0.046, 0.04), (-0.038, 0.04), (-0.05, 0.058), (-0.06, 0.056)], 0.007, m["metal"], 0.0012),
-        box((0, -0.026, -0.091), (0.024, 0.042, 0.006), m["metal"], 0.002, 6), peg((0.0, -0.014, -0.02), 0.003, 0.0312, m["steel"]), peg((0.0, -0.028, -0.066), 0.003, 0.0312, m["steel"]),
-    ]
-    for i in range(7):
-        for x in (-0.0121, 0.0121):
-            parts.append(box((x, -0.036 + i * 0.0045, 0.045), (0.0014, 0.0022, 0.018), m["metal"], 0.0004, 0, 1))
-    return parts
-
-
-def _scope(m, z, y0, y1, radius=0.0135, front=0.021):
-    """Telescopic sight between y0 and y1 at the height z."""
-    middle = (y0 + y1) / 2
-    return [
-        lathe([(y0, radius + 0.003), (y0 + 0.004, radius + 0.005), (y0 + 0.04, radius + 0.005), (y0 + 0.055, radius), (y1 - 0.09, radius), (y1 - 0.055, front), (y1 - 0.003, front), (y1, front - 0.0015)], z, m["metal"], sides=44),
-        peg((0, y1 - 0.0005, z), front - 0.0025, 0.002, m["glass"], axis="Y", sides=40), peg((0, y0, z), radius + 0.0015, 0.002, m["glass"], axis="Y", sides=40),
-        peg((0, middle - 0.01, z + radius + 0.005), 0.0095, 0.016, m["metal"], axis="Z", sides=32), peg((radius + 0.005, middle - 0.01, z), 0.0095, 0.016, m["metal"], sides=32),
-    ]
-
-
-def _bipod(m, y, z, length, spread=0.034):
-    """Two legs folded back along the barrel."""
-    parts = [box((0, y, z), (spread + 0.018, 0.024, 0.02), m["metal"], 0.004)]
-    for side in (-1, 1):
-        parts += [tube(y - length, y, 0.0062, z - 0.002, m["metal"], x=side * spread / 2), tube(y - length - 0.03, y - length + 0.004, 0.008, z - 0.002, m["polymer"], x=side * spread / 2)]
-    return parts
-
-
-def machete(m):
-    blade = [(0.06, 0.02), (0.3, 0.022), (0.4, 0.026), (0.445, 0.018), (0.458, 0.0), (0.446, -0.022), (0.41, -0.036), (0.34, -0.036), (0.2, -0.024), (0.1, -0.018), (0.06, -0.017)]
-    grip = [(0.066, 0.016), (0.03, 0.019), (-0.03, 0.016), (-0.062, 0.018), (-0.08, 0.008), (-0.084, -0.02), (-0.066, -0.026), (-0.05, -0.014), (-0.01, -0.017), (0.03, -0.015), (0.066, -0.019)]
-    parts = [_blade(blade, 0.0019, m["steel"], 0.45), plate(grip, 0.026, m["wood"], 0.009, 4), box((0, 0.066, 0.0), (0.02, 0.008, 0.042), m["metal"], 0.002)]
-    for y in (0.04, -0.005, -0.05):
-        parts.append(peg((0, y, 0.0), 0.0042, 0.0275, m["steel"]))
-    return parts, (0, 0.45, 0.0), None
-
-
-def _blade(outline, half, material, sharp):
-    """Flat piece that gets thinner towards its lower edge. sharp is how much of the height the taper covers."""
-    bm = bmesh.new()
-    top, low = max(z for _, z in outline), min(z for _, z in outline)
-    ridge = [(y, max(z, low + (top - low) * sharp * 0.45)) for y, z in outline]
-    edge = [bm.verts.new((0, y, z)) for y, z in outline]
-    for x in (-half, half):
-        side = [bm.verts.new((x, y, z)) for y, z in ridge]
-        for i in range(len(outline)):
-            j = (i + 1) % len(outline)
-            bm.faces.new((edge[i], edge[j], side[j], side[i]))
-        bm.faces.new(side)
-    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.00001)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    mesh = bpy.data.meshes.new("blade")
-    bm.to_mesh(mesh)
-    bm.free()
-    item = bpy.data.objects.new("blade", mesh)
-    bpy.context.scene.collection.objects.link(item)
-    mesh.materials.append(material)
-    return item
-
-
-BUILDERS = [pistol_standard, pistol_revolver, shotgun_pump, smg_compact, rifle_allround, rifle_heavy, sniper_heavy, knife, grenade_frag, grenade_flash, grenade_smoke, charge,
-            pistol_burst, pistol_dual, shotgun_sawed, smg_cheap, smg_fast, rifle_budget, rifle_burst, sniper_light, sniper_auto, mg_light, mg_medium, machete,
-            rifle_budget_b, rifle_silenced, rifle_scoped, pistol_silenced, pistol_auto, shotgun_semi, shotgun_auto, smg_silenced, smg_large, smg_piercing, sniper_auto_b, sniper_lever, mg_heavy, *more.WEAPONS, more.grenade_fire, more.grenade_decoy, more.grenade_sticky, *more.OBJECTS, *fun.WEAPONS, *fun.OBJECTS]
-WITHOUT_LEFT_HAND = [knife, machete, grenade_frag, grenade_flash, grenade_smoke, charge, *more.WITHOUT_LEFT_HAND, *more.OBJECTS, *fun.WITHOUT_LEFT_HAND, *fun.OBJECTS]
+BUILDERS = [pistol_standard, pistol_revolver, pistol_burst, pistol_dual, pistol_silenced, pistol_auto, shotgun_pump, shotgun_sawed, shotgun_semi, shotgun_auto,
+            smg_compact, smg_cheap, smg_fast, smg_silenced, smg_large, smg_piercing, rifle_allround, rifle_heavy, rifle_budget, rifle_budget_b, rifle_burst, rifle_silenced, rifle_scoped,
+            sniper_light, sniper_heavy, sniper_auto, sniper_auto_b, sniper_lever, mg_light, mg_medium, mg_heavy, crossbow, grenade_launcher, flamethrower, taser, knife, machete, crowbar, axe,
+            grenade_frag, grenade_flash, grenade_smoke, *more.GRENADES, charge, *more.OBJECTS, *fun.WEAPONS, *fun.OBJECTS]
+WITHOUT_LEFT_HAND = [knife, machete, crowbar, axe, grenade_frag, grenade_flash, grenade_smoke, *more.GRENADES, charge, *more.OBJECTS, *fun.WITHOUT_LEFT_HAND, *fun.OBJECTS]
 
 
 def main():
@@ -271,7 +150,7 @@ def main():
         reset()
         surfaces_of_this = surfaces()
         parts, muzzle, support, *left = builder(surfaces_of_this)
-        item = join([*flat(parts), *details(name, surfaces_of_this)], weighted=True)
+        item = join(list(flat(parts)), weighted=True)
         touched(surfaces_of_this.values(), [(0, -0.01, -0.03), support or (0, 0, -9)])
         item.name = name
         if not shapes:

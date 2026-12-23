@@ -150,6 +150,18 @@ def rounded(path, radius, steps=4):
     return result + [points[-1]]
 
 
+def curve(points, steps=3):
+    """Soft line through points on a plane or in space."""
+    points = [Vector(p) for p in points]
+    result = []
+    for i in range(len(points) - 1):
+        p0, p1, p2, p3 = points[max(i - 1, 0)], points[i], points[i + 1], points[min(i + 2, len(points) - 1)]
+        for step in range(steps):
+            t = step / steps
+            result.append(0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t ** 3))
+    return result + [points[-1]]
+
+
 def strip(path, width, thick, material, r=0.0008, x=0.0, closed=False, steps=2):
     """Bent bar in the side view: path is a line of (y, z)."""
     points = [Vector(p) for p in path]
@@ -739,7 +751,7 @@ def scope(m, y0, y1, z, foot, tube_radius=0.0132, front=0.024, eye=0.0195, rings
     length = y1 - y0
     parts = [
         lathe([(y0 + 0.002, eye * 0.78), (y0, eye * 0.8), (y0, eye - 0.001), (y0 + 0.0015, eye), (y0 + 0.014, eye), (y0 + 0.0145, eye - 0.0012), (y0 + 0.0165, eye - 0.0012), (y0 + 0.017, eye), (y0 + length * 0.17, eye), (y0 + length * 0.25, tube_radius), (y1 - length * 0.36, tube_radius), (y1 - length * 0.2, front),
-               (y1 - 0.016, front), (y1 - 0.0155, front - 0.0008), (y1 - 0.0135, front - 0.0008), (y1 - 0.013, front), (y1 - 0.0008, front), (y1, front - 0.0008), (y1, front - 0.0028), (y1 - 0.007, front - 0.0034)], z, m["metal"], sides=48),
+               (y1 - 0.016, front), (y1 - 0.0155, front - 0.0008), (y1 - 0.0135, front - 0.0008), (y1 - 0.013, front), (y1 - 0.0008, front), (y1, front - 0.0008), (y1, front - 0.0028), (y1 - 0.007, front - 0.0034)], z, m["metal"], sides=30),
         peg((0, y1 - 0.0068, z), front - 0.0032, 0.001, m["glass"], axis="Y", sides=36), peg((0, y0 + 0.0018, z), eye * 0.79, 0.001, m["glass"], axis="Y", sides=36),
         # Ring with ribs for the magnification
         knurled([(y0 + length * 0.17 + 0.002, eye - 0.0012), (y0 + length * 0.17 + 0.003, eye - 0.0002), (y0 + length * 0.17 + 0.012, eye - 0.0014), (y0 + length * 0.17 + 0.013, eye - 0.003)], z, m["metal"], teeth=24, depth=0.0008),
@@ -752,14 +764,14 @@ def scope(m, y0, y1, z, foot, tube_radius=0.0132, front=0.024, eye=0.0195, rings
         parts.append(move(upright(cap), Matrix.Translation((0, middle, z)) @ Matrix.Rotation(math.radians(turn), 4, "Y") @ Matrix.Translation((0, 0, tube_radius - 0.001))))
     for offset in rings:
         y = middle + offset
-        parts += [ring((0, y, z), tube_radius + 0.0036, tube_radius - 0.0004, 0.016, m["metal"], 40),
+        parts += [ring((0, y, z), tube_radius + 0.0036, tube_radius - 0.0004, 0.016, m["metal"], 24),
                   body([S(y - 0.008, foot + 0.0075, z - tube_radius - 0.0012, 0.017, 0.0016, 0.0215, 0.0016), S(y + 0.008, foot + 0.0075, z - tube_radius - 0.0012, 0.017, 0.0016, 0.0215, 0.0016)], m["metal"]),
                   body([S(y - 0.0082, foot - 0.0002, foot + 0.0092, 0.0225, 0.0016, 0.027, 0.0022), S(y + 0.0082, foot - 0.0002, foot + 0.0092, 0.0225, 0.0016, 0.027, 0.0022)], m["metal"])]
         for side in (-1, 1):
             # Joint of the two halves of a ring
             parts += [box((side * (tube_radius + 0.0042), y, z), (0.0055, 0.0135, 0.009), m["metal"], 0.0012), box((side * (tube_radius + 0.0042), y, z), (0.0058, 0.0139, 0.0007), m["dark"], 0.0)]
             for step in (-0.0038, 0.0038):
-                parts.append(shift(upright(lathe([(0, 0.0019), (0.0012, 0.0019), (0.0012, 0.001), (0.0004, 0.001)], 0, m["park"], sides=12)), side * (tube_radius + 0.0044), y + step, z + 0.0043))
+                parts.append(shift(upright(lathe([(0, 0.0019), (0.0012, 0.0019), (0.0012, 0.001), (0.0004, 0.001)], 0, m["park"], sides=6)), side * (tube_radius + 0.0044), y + step, z + 0.0043))
         parts.append(move(lathe([(0, 0.0044), (0.004, 0.0044), (0.005, 0.0034)], 0, m["park"], sides=6), Matrix.Translation((0.0125, y, foot + 0.0042)) @ Matrix.Rotation(math.radians(-90), 4, "Z")))
     return parts
 

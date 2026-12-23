@@ -9,24 +9,12 @@ from weapon_parts import *  # noqa: F403
 def turn_bolt(m, y, axis, radius, x, reach=0.043, drop=0.03, knob=0.0092, knob_material="park", back=0.02):
     """Closed bolt: its rear end, the root of the handle and a bent handle with a knob."""
     parts = [lathe([(y - back - 0.017, radius * 0.45), (y - back - 0.0165, radius * 0.62), (y - back - 0.008, radius * 0.66), (y - back - 0.007, radius + 0.0012), (y - back + 0.006, radius + 0.0016), (y - back + 0.007, radius), (y + 0.012, radius)], axis, m["steel"], sides=28)]
-    path = rounded3([(x - 0.012, y, axis - 0.001), (x + 0.006, y - 0.001, axis - 0.0035), (x + reach * 0.52, y - 0.006, axis - drop * 0.55), (x + reach * 0.72, y - 0.011, axis - drop)])
+    path = curve([(x - 0.012, y, axis - 0.001), (x + 0.006, y - 0.001, axis - 0.0035), (x + reach * 0.52, y - 0.006, axis - drop * 0.55), (x + reach * 0.72, y - 0.011, axis - drop)], 4)
     parts += [wire(path, [0.0052 - 0.0014 * min(1, i / (len(path) - 1)) for i in range(len(path))], m["steel"], 12)]
     way = (path[-1] - path[-2]).normalized()
     ball = lathe([(-0.004, 0.0042), (0.0, knob * 0.72), (knob * 0.6, knob), (knob * 1.5, knob * 0.95), (knob * 2.1, knob * 0.55), (knob * 2.2, knob * 0.2)], 0, m[knob_material], sides=20)
     parts.append(move(ball, Matrix.Translation(path[-1]) @ way.to_track_quat("Y", "Z").to_matrix().to_4x4()))
     return parts
-
-
-def rounded3(points, steps=4):
-    """Soft line through points in space."""
-    points = [Vector(p) for p in points]
-    result = []
-    for i in range(len(points) - 1):
-        p0, p1, p2, p3 = points[max(i - 1, 0)], points[i], points[i + 1], points[min(i + 2, len(points) - 1)]
-        for step in range(steps):
-            t = step / steps
-            result.append(0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t ** 3))
-    return result + [points[-1]]
 
 
 def sniper_light(m):
