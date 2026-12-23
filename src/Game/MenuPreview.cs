@@ -30,21 +30,24 @@ public sealed record MenuPreview(string Key, string Title)
 /// <summary>The plate on the right side of a menu.</summary>
 public sealed partial class MenuPane : PanelContainer
 {
-    public const float PaneWidth = 620;
     private const float PictureHeight = 270;
-    private const float TextWidth = PaneWidth - 48;
 
     private readonly VBoxContainer m_Column = new() { MouseFilter = MouseFilterEnum.Ignore };
     private string m_Shown = "";
 
-    public MenuPane()
+    public MenuPane(float width = 620)
     {
+        PaneWidth = width;
         // A click on it is not a click next to the menu.
         MouseFilter = MouseFilterEnum.Stop;
         CustomMinimumSize = new Vector2(PaneWidth, 0);
         m_Column.AddThemeConstantOverride("separation", 10);
         AddChild(m_Column);
     }
+
+    public float PaneWidth { get; }
+
+    private float TextWidth => PaneWidth - 48;
 
     /// <summary>All texts, so that changes are noticed.</summary>
     public string ShownText => m_Shown;

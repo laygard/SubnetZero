@@ -96,6 +96,7 @@ public sealed partial class ViewModel : Node3D
             AddArms(m_Model, weapon, arms);
         }
 
+        m_PlayAge = NoTrick;
         m_Raise = 1;
         (m_Kick, m_KickShown, m_Aim, m_Bump) = (0, 0, 0, 0);
         (m_ReloadShare, m_BlowAge, m_ThrowAge) = (-1, 10, 10);
@@ -104,6 +105,7 @@ public sealed partial class ViewModel : Node3D
     /// <summary>Everything that starts with an own shot, blow or throw.</summary>
     public void Shoot(Weapon weapon)
     {
+        StopPlaying();
         if (weapon.Class == WeaponClass.Melee)
         {
             m_BlowAge = 0;
@@ -165,6 +167,7 @@ public sealed partial class ViewModel : Node3D
         CycleByHand(frame.Weapon, ref position, ref turn);
         Blow(frame.Weapon, delta, ref position, ref turn);
         Throw(frame, delta, ref position, ref turn);
+        Fidget(frame, delta, ref position, ref turn);
         m_Weapon.Position = position;
         m_Weapon.Rotation = turn;
         if (m_Dot is not null)

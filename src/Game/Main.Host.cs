@@ -131,6 +131,8 @@ public sealed partial class Main
         () => Loca.Text("bots.title"),
         () =>
         [
+            new MenuItem(Loca.Text("bots.more"), m_Settings.HostBots >= 64 ? null : () => ChangeBots(1)),
+            new MenuItem(Loca.Text("bots.fewer"), m_Settings.HostBots <= 0 ? null : () => ChangeBots(-1)),
             new MenuItem(Loca.Text("bots.count", m_Settings.HostBots), () => m_Menu.Edit(m_Settings.HostBots.ToString(), 3, text =>
             {
                 if (int.TryParse(text, out int bots))
@@ -154,7 +156,7 @@ public sealed partial class Main
         if (m_Session?.Host is ServerHost host)
         {
             host.ChangeSettings(HostSettings());
-            ShowGameMenu();
+            ShowManage();
         }
         else
         {
@@ -172,6 +174,7 @@ public sealed partial class Main
             var items = new List<MenuItem>();
             if (m_Session?.Host is not null)
             {
+                items.Add(new MenuItem(Loca.Text("rules.now"), ApplyNow));
                 items.Add(new MenuItem(Loca.Text("rules.restart"), RestartMap));
             }
 
@@ -305,7 +308,7 @@ public sealed partial class Main
         () => m_Session!.Host!.Statistics.OrderByDescending(entry => entry.Kills).ThenByDescending(entry => entry.Damage).Select(entry => new MenuItem(
             Loca.Text("statistics.entry", Loca.Text(m_Session.Client.Weapons.All.FirstOrDefault(weapon => weapon.Id == entry.Id)?.NameKey ?? entry.Id), entry.Kills, entry.Damage, entry.Shots, entry.Hits, entry.Headshots),
             () => { })).ToList(),
-        ShowGameMenu,
+        ShowManage,
         null,
         () => Loca.Text("statistics.note")));
 
@@ -406,7 +409,6 @@ public sealed partial class Main
     }
 
     private GameModeInfo Mode => m_Session!.Client.Content.Modes[m_Session.Client.Session.ModeId];
-
 
     private MenuItem NumberItem(string key, int value, int maximum, Action<int> set) => new(
         Loca.Text(key, value == 0 ? Loca.Text("host.unlimited") : value),

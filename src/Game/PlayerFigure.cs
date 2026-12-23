@@ -28,6 +28,7 @@ public sealed partial class PlayerFigure : Node3D
 
     /// <summary>If the second hand is closer to the first one than this, the weapon counts as compact.</summary>
     public const float CompactReach = 0.18f;
+    private const float LeanBack = 0.09f;
 
     private const float RunFrom = 2.6f;
     private const int MaxStains = 5;
@@ -229,6 +230,8 @@ public sealed partial class PlayerFigure : Node3D
         }
 
         AddChild(m_Model);
+        // Leaning into the weapon brings the head forward. A step back puts it into the zone where the server counts hits.
+        m_Model.Position = new Vector3(0, 0, LeanBack);
         m_Assets.ApplySkin(m_Model, SkinFor(m_Assets.Content, cosmetics, character!.Id));
         m_TeamMaterials = ModAssets.OwnMaterials(m_Model, character.TeamMaterials);
         m_Upper = m_Model.FindChild(UpperPlayer, true, false) as AnimationPlayer;

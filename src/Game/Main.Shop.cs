@@ -30,35 +30,61 @@ public sealed partial class Main
             CloseMenu,
             () => Loca.Text("common.close"),
             () => $"{(!Mode.Shop ? Loca.Text("weapons.note") : Loca.Text(m_Session!.Client.Own.ShopOpen ? "shop.note" : "shop.closed"))}\n\n{Loca.Text("menu.mouse_free")}",
-            () => PreviewOf(m_Session!.Client.ActiveWeapon)),
+            () => PreviewOf(m_Session!.Client.ActiveWeapon)) { Grid = () => BuildShopGrid(0) },
         sideMenu: true, mouse: true);
+
+    /// <summary>All classes next to each other. The columns have the digits of the list.</summary>
+    private MenuGridContent BuildShopGrid(int selected)
+    {
+        List<MenuColumn> columns = m_WeaponClasses.Select(entry => new MenuColumn(Loca.Text(entry.Key), BuildClass(entry.Class))).ToList();
+        if (Mode.Shop)
+        {
+            columns.Add(new MenuColumn(Loca.Text("shop.grenades"), BuildClass(WeaponClass.Grenade)));
+            columns.Add(new MenuColumn(Loca.Text("shop.equipment"), BuildEquipment()));
+        }
+
+        return new MenuGridContent(columns, selected, Loca.Text("loadouts.title"), BuildLoadoutTiles(), m_LoadoutKeys);
+    }
 
     public void ShowWeaponClass(string titleKey, WeaponClass weaponClass)
     {
-        WeaponCatalog weapons = m_Session!.Client.Weapons;
+        int column = weaponClass == WeaponClass.Grenade ? m_WeaponClasses.Length + 1 : Array.FindIndex(m_WeaponClasses, entry => entry.Class == weaponClass) + 1;
         OpenMenu(
             new MenuPage(
                 () => Mode.Shop ? Loca.Text("shop.class_title", Loca.Text(titleKey).ToUpper(), Loca.Number(m_Session!.Client.Own.Money)) : Loca.Text(titleKey).ToUpper(),
-                () =>
-                {
-                    List<Weapon> all = weapons.All.Where(weapon => IsIn(weapon, weaponClass) && (!Mode.Shop || !weapon.Party)).ToList();
-                    List<Weapon?> places = Enumerable.Range(1, all.Max(weapon => weapon.MenuPosition)).Select(position => all.FirstOrDefault(weapon => weapon.MenuPosition == position)).ToList();
-                    // Two mods may have chosen the same digit.
-                    return places.Concat(all.Except(places)).Select(WeaponItem).ToList();
-                },
-                ShowWeaponMenu),
+                () => BuildClass(weaponClass),
+                ShowWeaponMenu,
+                Note: () => Loca.Text("shop.grid_note")) { Grid = () => BuildShopGrid(column) },
             sideMenu: true, mouse: true);
     }
+
+    private List<MenuItem> BuildClass(WeaponClass weaponClass)
+    {
+        List<Weapon> all = m_Session!.Client.Weapons.All.Where(weapon => IsIn(weapon, weaponClass) && (!Mode.Shop || (!weapon.Party && weapon.Price > 0))).ToList();
+        if (all.Count == 0)
+        {
+            return [];
+        }
+
+        List<Weapon?> places = Enumerable.Range(1, all.Max(weapon => weapon.MenuPosition)).Select(position => all.FirstOrDefault(weapon => weapon.MenuPosition == position)).ToList();
+        // Two mods may have chosen the same digit.
+        return places.Concat(all.Except(places)).Select(WeaponItem).ToList();
+    }
+
+    private List<MenuItem> BuildEquipment() => m_Session!.Client.Content.Items.Where(item => item.MenuPosition > 0).OrderBy(item => item.MenuPosition)
+        .Select(item => PricedItem(item.Id, Loca.Text(item.NameKey), item.Price, ShopAdvice.Problem(item, m_Session.Client.Own), PreviewOf(item))).ToList();
+
+    private static MenuPreview PreviewOf(ItemInfo item) => new(item.Id, Loca.Text(item.NameKey))
+    {
+        Text = Loca.Text(item.Helmet ? "about.vest_helmet" : item.Armor > 0 ? "about.vest" : "about.item"),
+    };
 
     private void ShowEquipment() => OpenMenu(
         new MenuPage(
             () => Loca.Text("shop.class_title", Loca.Text("shop.equipment").ToUpper(), Loca.Number(m_Session!.Client.Own.Money)),
-            () => m_Session!.Client.Content.Items.Where(item => item.MenuPosition > 0).OrderBy(item => item.MenuPosition)
-                .Select(item => PricedItem(item.Id, Loca.Text(item.NameKey), item.Price, ShopAdvice.Problem(item, m_Session.Client.Own), new MenuPreview(item.Id, Loca.Text(item.NameKey))
-                {
-                    Text = Loca.Text(item.Helmet ? "about.vest_helmet" : item.Armor > 0 ? "about.vest" : "about.item"),
-                })).ToList(),
-            ShowWeaponMenu),
+            BuildEquipment,
+            ShowWeaponMenu,
+            Note: () => Loca.Text("shop.grid_note")) { Grid = () => BuildShopGrid(m_WeaponClasses.Length + 2) },
         sideMenu: true, mouse: true);
 
     private bool HasMenuEntries(WeaponClass weaponClass) =>
@@ -74,20 +100,40 @@ public sealed partial class Main
             Title = $"{name}   {Loca.Text("game.money", Loca.Number(price))}",
             Warning = problem is null ? "" : Loca.Text(problem),
         };
+        (TileState state, string detail) = problem switch
+        {
+            null => (TileState.Ready, Loca.Text("game.money", Loca.Number(price))),
+            "shop.owned" => (TileState.Chosen, Loca.Text("tile.owned")),
+            "shop.full" => (TileState.Blocked, Loca.Text("tile.full")),
+            "shop.other_side" => (TileState.Blocked, Loca.Text("tile.other_side")),
+            "shop.banned" => (TileState.Blocked, Loca.Text("tile.banned")),
+            "shop.no_money" => (TileState.TooExpensive, Loca.Text("game.money", Loca.Number(price))),
+            _ => (TileState.Blocked, Loca.Text("game.money", Loca.Number(price))),
+        };
         return new MenuItem(Loca.Text("shop.entry", name, Loca.Number(price)), possible ? () =>
         {
             Buy(id);
             CloseMenu();
-        } : null, preview);
+        } : null, preview)
+        {
+            Tile = new MenuTile(name, detail, state, IconOf(id)),
+        };
+    }
+
+    private Func<Texture2D?>? IconOf(string id)
+    {
+        WeaponIcons icons = m_Session?.Hud.Icons ?? m_Icons;
+        WeaponCatalog weapons = m_Session?.Client.Weapons ?? m_Content!.Weapons;
+        return weapons.All.FirstOrDefault(weapon => weapon.Id == id) is Weapon weapon ? () => icons.Of(weapon) : null;
     }
 
     /// <summary>The model of a weapon with its values.</summary>
     private MenuPreview PreviewOf(Weapon weapon)
     {
-        GameSession session = m_Session!;
+        GameSession? session = m_Session;
         return new MenuPreview(weapon.Id, Loca.Text(weapon.NameKey))
         {
-            Model = () => session.CreateWeaponModel(weapon),
+            Model = () => session is null ? m_MenuAssets?.CreateModel(weapon.Model) : session.CreateWeaponModel(weapon),
             Facts = WeaponFacts.Of(weapon),
             Text = HudLoadout.ModeOf(weapon),
         };
@@ -140,12 +186,11 @@ public sealed partial class Main
             () => $"{Loca.Text("team.note")}\n\n{Loca.Text("menu.mouse_free")}"),
         sideMenu: true, mouse: true);
 
-
     private MenuItem WeaponItem(Weapon? weapon)
     {
         if (weapon is null || m_Session is null)
         {
-            return new MenuItem("-", null);
+            return new MenuItem("-", null) { Tile = new MenuTile("", "", TileState.Blocked) };
         }
 
         GameClient client = m_Session.Client;
@@ -153,7 +198,10 @@ public sealed partial class Main
         string name = Loca.Text(weapon.NameKey);
         if (client.BannedWeapons.Contains(number))
         {
-            return new MenuItem(Loca.Text("weapons.banned", name), null, PreviewOf(weapon) with { Warning = Loca.Text("shop.banned") });
+            return new MenuItem(Loca.Text("weapons.banned", name), null, PreviewOf(weapon) with { Warning = Loca.Text("shop.banned") })
+            {
+                Tile = new MenuTile(name, Loca.Text("tile.banned"), TileState.Blocked, IconOf(weapon.Id)),
+            };
         }
 
         if (Mode.Shop)
@@ -168,6 +216,9 @@ public sealed partial class Main
             m_Session.ChooseWeapon(number);
             m_Settings.Save();
             CloseMenu();
-        }, PreviewOf(weapon));
+        }, PreviewOf(weapon))
+        {
+            Tile = new MenuTile(name, chosen ? Loca.Text("tile.chosen") : "", chosen ? TileState.Chosen : TileState.Ready, IconOf(weapon.Id)),
+        };
     }
 }

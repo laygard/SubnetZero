@@ -84,6 +84,9 @@ Links am Bildschirm steht deine Adresse, falls jemand sie braucht. Später zeigt
 | `G` | Waffe fallen lassen (Taktik und TTT) |
 | `B` | Waffen wählen oder kaufen, in TTT der Laden für Verräter und Detektiv |
 | `F1`, `F2` | Dasselbe wie zuletzt kaufen, Weste und Helm kaufen (Taktik) |
+| `F3` bis `F7` | Eine Ausrüstung kaufen, zusammengestellt unter „Ausrüstungen“ im Hauptmenü |
+| `F8` | Nur Host: Spiel verwalten (Map, Modus, Spieler, Bots, Regeln, Nachricht) |
+| `F` | Spielerei mit der Waffe, jedes Mal eine andere |
 | `M` | Team wechseln |
 | `Tab` | Punkte |
 | `Esc` | Menü |

@@ -164,6 +164,7 @@ internal sealed class Tour(Main main, bool isShort, string role)
         Show("menu-modes", main.ShowModes, 3);
         // The last ones are the large maps of the base game or those of mods.
         Show("menu-maps", main.ShowMaps, 3);
+        Show("menu-loadout", main.EditFirstLoadout, 0);
         Show("menu-display", main.ShowDisplayOptions, 1);
         Show("menu-crosshair", main.ShowCrosshairOptions, 1);
     }

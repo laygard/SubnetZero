@@ -21,6 +21,7 @@ public sealed partial class WeaponModel : Node3D
 
     private readonly Weapon m_Weapon;
     private readonly Node3D? m_Model;
+    private readonly Transform3D m_ModelPlace;
     private readonly MovingPart? m_Bolt;
     private readonly MovingPart? m_Pump;
     private readonly MovingPart? m_Lever;
@@ -53,6 +54,7 @@ public sealed partial class WeaponModel : Node3D
         else
         {
             AddChild(m_Model);
+            m_ModelPlace = m_Model.Transform;
             assets.ApplySkin(m_Model, skin);
             Muzzle = PositionOf("muzzle") ?? new Vector3(0, 0.05f, -0.5f);
             SupportHand = PositionOf("support_hand");
@@ -105,6 +107,18 @@ public sealed partial class WeaponModel : Node3D
 
     /// <summary>In the first person the whole weapon already moves with the arms.</summary>
     public bool KicksItself { get; set; } = true;
+
+    /// <summary>Moves the weapon without the hands, for tricks.</summary>
+    public Transform3D Trick
+    {
+        set
+        {
+            if (m_Model is not null)
+            {
+                m_Model.Transform = value * m_ModelPlace;
+            }
+        }
+    }
 
     /// <summary>0 to 1, how far a hand pulls the handle, for reloading.</summary>
     public float PulledByHand { get; set; }

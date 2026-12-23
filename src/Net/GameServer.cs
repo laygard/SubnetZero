@@ -427,7 +427,7 @@ public sealed partial class GameServer : IDisposable
     /// <summary>Carries out team changes, and weapon changes shortly after a start. Later ones wait for the next life.</summary>
     private void ApplyWishes(Session session)
     {
-        if (m_Mode.HasTeams && session.WantedTeam is 1 or 2 && session.WantedTeam != session.Team
+        if (m_Mode.HasTeams && !session.MovedByHost && session.WantedTeam is 1 or 2 && session.WantedTeam != session.Team
             && TeamSize(session.WantedTeam) < TeamSize(session.Team))
         {
             session.Team = session.WantedTeam;
@@ -965,6 +965,7 @@ public sealed partial class GameServer : IDisposable
         public byte WantedMelee = byte.MaxValue;
         public (byte Primary, byte Secondary, byte Melee) Equipped;
         public byte WantedTeam;
+        public bool MovedByHost;
         public ushort HeldActions;
         /// <summary>What the player has chosen.</summary>
         public Cosmetics Cosmetics = Cosmetics.Default;

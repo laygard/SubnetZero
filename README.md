@@ -44,7 +44,7 @@ Plus arena and test hall for quick rounds. Chairs, crates, bottles and gas bottl
 
 <img src="docs/bilder/waffen-en.png" alt="All 39 weapons" width="100%">
 
-No real manufacturers, but recoil, spread and penetration. Three keys, one rifle: <kbd>B</kbd> <kbd>4</kbd> <kbd>3</kbd> buys the Falke R5. All values are in the [weapon overview](docs/WAFFEN.md) (German). The rubber chicken belongs to the fun mod, which is off by default.
+No real manufacturers, but recoil, spread and penetration. Three keys, one rifle: <kbd>B</kbd> <kbd>4</kbd> <kbd>3</kbd> buys the Kestrel R5. All values are in the [weapon overview](docs/WAFFEN.md) (German). The rubber chicken belongs to the fun mod, which is off by default.
 
 ## One has the mod, soon everybody has
 

@@ -41,4 +41,13 @@ Stand der Liste des Besitzers. **Ursache** ist im Code geprüft.
 | Modi verständlich erklären | Fertig, neben der Auswahl und in der Serverliste | Regeln |
 | Duck-Jump | Fertig, in der Luft ducken | Regeln |
 | Modernes HUD | Fertig, auf echten Bildern noch zu prüfen | HUD |
+| Titelbildschirm im Stil alter Shooter | Gebaut: eigenes Motiv, Menü unten links | HUD |
+| Kaufmenü übersichtlicher | Gebaut: alle Waffen auf einer Seite, nach Klassen | HUD |
+| Ausrüstungen zusammenstellen und sofort kaufen | Gebaut: fünf Plätze, `F3` bis `F7` | HUD |
+| Im laufenden Spiel verwalten | Gebaut: `F8` für den Host | HUD |
+| Natürliche Arm- und Schulterhaltung | Gebaut, für beide Figuren | Körper |
+| Spielereien mit der Waffe | Gebaut: Taste `F` | Waffen |
+| Waffennamen nicht übersetzen | Fertig: ein englischer Name für alle Sprachen | Waffen |
+| Viel mehr Details an den Waffen | Als Nächstes | Waffen |
+| Alle Waffen untereinander ausgewogen | Als Nächstes: lange Messung, dann Werte anpassen | Waffen |
 | Zufällige Fallen | Später | später |

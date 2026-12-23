@@ -58,6 +58,9 @@ public sealed class UserSettings
     public string Secondary { get; set; } = "";
     public string Melee { get; set; } = "";
 
+    /// <summary>Ids of weapons and equipment, see <see cref="Net.Loadouts"/>.</summary>
+    public List<List<string>> Loadouts { get; set; } = [];
+
     /// <summary>0 = low, 1 = medium, 2 = high.</summary>
     public int Quality { get; set; } = 1;
 
@@ -178,11 +181,31 @@ public sealed class UserSettings
         settings.HostBotSkill = Math.Clamp(settings.HostBotSkill, 0, 3);
         settings.PlayerKey = settings.PlayerKey == 0 ? (ulong)Random.Shared.NextInt64(1, long.MaxValue) : settings.PlayerKey;
         settings.ActionKeys ??= [];
+        settings.FixLoadouts();
         settings.LimitDisplay();
         settings.HostKillLimit = Math.Clamp(settings.HostKillLimit, 0, 10000);
         settings.HostTimeMinutes = Math.Clamp(settings.HostTimeMinutes, 0, 1440);
         settings.HostMaxPlayers = Math.Clamp(settings.HostMaxPlayers, 2, ushort.MaxValue);
         return settings;
+    }
+
+    private void FixLoadouts()
+    {
+        Loadouts ??= [];
+        if (Loadouts.Count == 0)
+        {
+            // Something to start with.
+            Loadouts.Add(["base:rifle_allround", "base:vest_helmet", "base:grenade_frag", "base:grenade_flash"]);
+            Loadouts.Add(["base:rifle_heavy", "base:vest_helmet", "base:grenade_smoke"]);
+            Loadouts.Add(["base:sniper_heavy", "base:pistol_revolver", "base:vest"]);
+            Loadouts.Add(["base:smg_compact", "base:vest", "base:grenade_flash"]);
+        }
+
+        Loadouts = Loadouts.Take(Net.Loadouts.Count).Select(entry => entry ?? []).ToList();
+        while (Loadouts.Count < Net.Loadouts.Count)
+        {
+            Loadouts.Add([]);
+        }
     }
 
     /// <summary>The file can be edited by hand, and nobody should end up with an invisible display.</summary>

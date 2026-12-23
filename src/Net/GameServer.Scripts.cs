@@ -81,6 +81,11 @@ public sealed partial class GameServer : IScriptWorld
         ClearField();
         ApplySettings();
         ChooseNextMap();
+        foreach (Session session in m_Sessions.Values)
+        {
+            session.MovedByHost = false;
+        }
+
         m_RosterChanged = true;
         foreach (Entity entity in m_Entities.Values.ToList())
         {

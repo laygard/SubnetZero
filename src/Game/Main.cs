@@ -31,6 +31,8 @@ public sealed partial class Main : Node
     ];
 
     private readonly TextMenu m_Menu = new();
+    private readonly WeaponIcons m_Icons = new();
+    private readonly TitleScreen m_Title = new();
     private readonly ColorRect m_Background = new() { Color = new Color(0.09f, 0.11f, 0.13f) };
     private readonly List<ulong> m_ServerSlots = [];
     private readonly Dictionary<ulong, string> m_SlotNames = [];
@@ -50,6 +52,7 @@ public sealed partial class Main : Node
     private uint m_BoughtInLife;
     private string[] m_ModRoots = [];
     private ModContent? m_Content;
+    private ModAssets? m_MenuAssets;
     private ModCache m_Cache = null!;
 
     public TextMenu Menu => m_Menu;
@@ -65,7 +68,9 @@ public sealed partial class Main : Node
         layer.AddChild(m_Background);
         m_Background.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         m_Background.MouseFilter = Control.MouseFilterEnum.Ignore;
+        layer.AddChild(m_Title);
         layer.AddChild(m_Menu);
+        AddChild(m_Icons);
 
         AutoTest? test = AutoTest.FromCommandLine(this);
         if (test is null)
@@ -148,9 +153,11 @@ public sealed partial class Main : Node
         Action? open = key.PhysicalKeycode switch
         {
             Key.Escape => ShowGameMenu,
+            Key.F8 when m_Session.Host is not null && m_Session.Client.Status == ClientStatus.Connected => ShowManage,
             Key.B when m_Session.Client.Status == ClientStatus.Connected && (Mode.FreeWeapons || Mode.Shop) => ShowWeaponMenu,
             Key.F1 when m_Session.Client.Status == ClientStatus.Connected && Mode.Shop => BuyAgain,
             Key.F2 when m_Session.Client.Status == ClientStatus.Connected && Mode.Shop => BuyProtection,
+            >= Key.F3 and <= Key.F7 when m_Session.Client.Status == ClientStatus.Connected && (Mode.Shop || Mode.FreeWeapons) => () => UseLoadout((int)(key.PhysicalKeycode - Key.F3)),
             Key.M when m_Session.Client.Status == ClientStatus.Connected && m_Session.Client.Session.HasTeams => ShowTeamMenu,
             _ => null,
         };
@@ -158,7 +165,7 @@ public sealed partial class Main : Node
         {
             GetViewport().SetInputAsHandled();
             open();
-            m_OpenedBy = key.PhysicalKeycode;
+            m_OpenedBy = m_Menu.IsOpen ? key.PhysicalKeycode : Key.None;
         }
     }
 
@@ -177,6 +184,10 @@ public sealed partial class Main : Node
                 break;
             case InputEventKey { Pressed: true, Echo: false } key when key.PhysicalKeycode == m_OpenedBy:
                 CloseMenu();
+                break;
+            case InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: >= Key.F3 and <= Key.F7 } key when Mode.Shop || Mode.FreeWeapons:
+                CloseMenu();
+                UseLoadout((int)(key.PhysicalKeycode - Key.F3));
                 break;
             default:
                 return;
@@ -240,7 +251,9 @@ public sealed partial class Main : Node
                 return Loca.Text("mods.not_agreed", changed.ModId);
             }
 
-            m_Content = content;
+                m_Content = content;
+            m_MenuAssets = new ModAssets(content);
+            m_Icons.Use(m_MenuAssets);
         }
         catch (ModException exception)
         {
@@ -358,7 +371,7 @@ public sealed partial class Main : Node
                 }
                 else
                 {
-                    ShowGameMenu();
+                    ShowManage();
                 }
             },
             null,
@@ -424,12 +437,13 @@ public sealed partial class Main : Node
             [
                 new MenuItem(Loca.Text("main.find"), ShowFindMenu),
                 new MenuItem(Loca.Text("main.host"), ShowHostMenu),
+                new MenuItem(Loca.Text("main.loadouts"), () => ShowLoadouts(ShowMainMenu)),
                 new MenuItem(Loca.Text("main.mods"), () => ShowModsMenu()),
                 new MenuItem(Loca.Text("main.options"), ShowOptions),
             ],
             () => GetTree().Quit(),
             () => Loca.Text("main.quit"),
-            () => Loca.Text("main.version", Protocol.GameVersion)));
+            () => Loca.Text("main.version", Protocol.GameVersion)) { Bare = true });
     }
 
     public void ShowFindMenu()
@@ -538,11 +552,8 @@ public sealed partial class Main : Node
             new MenuItem(Loca.Text("game.resume"), CloseMenu),
             new MenuItem(Loca.Text("main.options"), ShowOptions),
             new MenuItem(Loca.Text("game.look"), m_Session?.Client.Status == ClientStatus.Connected ? ShowLookMenu : null),
-            new MenuItem(Loca.Text("host.rules"), m_Session?.Host is null ? null : ShowRules),
-            new MenuItem(Loca.Text("rules.restart"), m_Session?.Host is null ? null : RestartMap),
-            new MenuItem(Loca.Text("bots.title_short"), m_Session?.Host is null ? null : ShowBots),
-            new MenuItem(Loca.Text("statistics.title"), m_Session?.Host is null ? null : ShowStatistics),
-            new MenuItem(Loca.Text("main.mods"), m_Session?.Host is null ? null : () => ShowModsMenu()),
+            new MenuItem(Loca.Text("main.loadouts"), () => ShowLoadouts(ShowGameMenu)),
+            new MenuItem(Loca.Text("manage.title"), m_Session?.Host is null ? null : ShowManage),
             new MenuItem(Loca.Text("game.leave"), () => EndSession("")),
         ],
         CloseMenu,
@@ -618,6 +629,7 @@ public sealed partial class Main : Node
         m_Session.MenuRequested += ShowScriptMenu;
         AddChild(m_Session);
         m_Background.Visible = false;
+        m_Title.Visible = false;
         CloseMenu();
     }
 
@@ -626,6 +638,7 @@ public sealed partial class Main : Node
         m_Session?.QueueFree();
         m_Session = null;
         m_Background.Visible = true;
+        m_Title.Visible = true;
         if (message.Length == 0)
         {
             ShowMainMenu();

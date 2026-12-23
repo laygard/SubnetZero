@@ -49,7 +49,7 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Bewegungen der eigenen Waffe | Berechnet statt als Clips, bewegliche Teile sind benannte Knoten | Jede Waffe aus einer Mod funktioniert ohne Zusatzarbeit. |
 | Hülsen und Magazine | Nur auf dem eigenen Rechner, höchstens 60 und 6 | Kein Netzverkehr, keine Wirkung auf das Spiel. |
 | Schalldämpfer | Jetzt mit schwachem Glimmen an der Mündung | Ganz ohne wirkte der Schuss wie ein Fehler. |
-| Zielen ohne Zielfernrohr | Alle Schusswaffen außer Doppelpistolen und Bison M9 | Die beiden hält niemand vor das Auge. |
+| Zielen ohne Zielfernrohr | Alle Schusswaffen außer Doppelpistolen und Buffalo X9 | Die beiden hält niemand vor das Auge. |
 | Feuermodus | Gehört zur Waffe und bleibt beim Fallenlassen erhalten, Taste `V` | `X` gehört schon dem Funk. |
 | Installer | Nur für Windows und nur für den angemeldeten Benutzer | Kommt ohne Administratorrechte aus. |
 | Server-Paket | Eine einzelne Datei ohne .NET-Installation, `mods` liegt daneben | Kopieren und starten. |
@@ -212,7 +212,7 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Thema | Entscheidung | Grund |
 |---|---|---|
 | Waffen | Reine Daten in `src/Core/Data/weapons.json` | Neue Waffen brauchen keinen Code. In Phase 3 wandert die Datei in die Grundspiel-Mod. |
-| Waffennamen | Erfundene Namen (Falke R5, Dachs 12 usw.) | Keine echten Hersteller. Leicht änderbar über die Loca-Dateien. |
+| Waffennamen | Erfundene Namen (Kestrel R5, Beaver 12 usw.) | Keine echten Hersteller. Leicht änderbar über die Loca-Dateien. |
 | Rückstoß | Festes Muster, die Ansicht steigt mit | Das Fadenkreuz zeigt immer, wohin der nächste Schuss geht. |
 | Streuung | Zufall aus der Eingabenummer, auf Server und Client gleich | Die eigene Schussspur stimmt sofort. Ein manipulierter Client könnte die Streuung vorhersagen, im LAN ist das vertretbar. |
 | Durchschlag | Kugeln gehen durch dünne Deckung und verlieren dabei Schaden | Teil der Waffenwerte im Bauauftrag. |

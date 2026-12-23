@@ -192,6 +192,9 @@ public sealed partial class GameSession : Node3D
             case InputEventKey { PhysicalKeycode: Key.V, Pressed: true, Echo: false }:
                 m_Tapped |= InputButtons.FireMode;
                 break;
+            case InputEventKey { PhysicalKeycode: Key.F, Pressed: true, Echo: false }:
+                m_ViewModel.Play();
+                break;
             case InputEventMouseButton { ButtonIndex: MouseButton.WheelUp, Pressed: true }:
                 SelectNextSlot(-1);
                 break;
