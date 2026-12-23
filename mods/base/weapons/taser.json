@@ -25,12 +25,14 @@
   "spreadRunning": 0,
   "spreadInAir": 0,
   "look": "spark",
-  "sounds": {
-    "shot": "assets/sounds/shot_taser.wav"
-  },
   "recoilRecoveryPerSecond": 10,
   "recoil": [
     [0, 0],
     [0, 1]
-  ]
+  ],
+  "sounds": {
+    "shot": ["assets/sounds/weapons/taser_shot_1.ogg", "assets/sounds/weapons/taser_shot_2.ogg", "assets/sounds/weapons/taser_shot_3.ogg"],
+    "reload": "assets/sounds/weapons/taser_reload.ogg",
+    "dry": "assets/sounds/weapons/taser_dry.ogg"
+  }
 }

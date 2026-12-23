@@ -32,12 +32,14 @@
     "gravity": 0.35,
     "model": "assets/weapons/bolt.glb"
   },
-  "sounds": {
-    "shot": "assets/sounds/shot_crossbow.wav"
-  },
   "recoilRecoveryPerSecond": 6,
   "recoil": [
     [0, 0],
     [0.1, 1.6]
-  ]
+  ],
+  "sounds": {
+    "shot": ["assets/sounds/weapons/crossbow_shot_1.ogg", "assets/sounds/weapons/crossbow_shot_2.ogg", "assets/sounds/weapons/crossbow_shot_3.ogg"],
+    "reload": "assets/sounds/weapons/crossbow_reload.ogg",
+    "dry": "assets/sounds/weapons/crossbow_dry.ogg"
+  }
 }

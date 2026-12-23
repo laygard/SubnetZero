@@ -24,9 +24,6 @@
   "spreadRunning": 2.4,
   "spreadInAir": 7,
   "look": "hidden",
-  "sounds": {
-    "shot": "assets/sounds/shot_silenced.wav"
-  },
   "recoilRecoveryPerSecond": 8,
   "recoil": [
     [0, 0],
@@ -44,5 +41,10 @@
     [0.18, 4.88],
     [-0.67, 4.95],
     [-1.35, 5.0]
-  ]
+  ],
+  "sounds": {
+    "shot": ["assets/sounds/weapons/rifle_silenced_shot_1.ogg", "assets/sounds/weapons/rifle_silenced_shot_2.ogg", "assets/sounds/weapons/rifle_silenced_shot_3.ogg"],
+    "reload": "assets/sounds/weapons/rifle_silenced_reload.ogg",
+    "dry": "assets/sounds/weapons/rifle_silenced_dry.ogg"
+  }
 }

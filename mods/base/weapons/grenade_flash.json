@@ -19,5 +19,8 @@
     "throwSpeed": 17,
     "radius": 30,
     "durationSeconds": 4.5
+  },
+  "sounds": {
+    "shot": ["assets/sounds/weapons/grenade_flash_shot_1.ogg", "assets/sounds/weapons/grenade_flash_shot_2.ogg", "assets/sounds/weapons/grenade_flash_shot_3.ogg"]
   }
 }

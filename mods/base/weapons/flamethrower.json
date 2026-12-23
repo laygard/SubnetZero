@@ -28,13 +28,15 @@
     "damagePerSecond": 12,
     "seconds": 3
   },
-  "sounds": {
-    "shot": "assets/sounds/shot_flame.wav"
-  },
   "recoilRecoveryPerSecond": 10,
   "recoil": [
     [0, 0],
     [0.2, 0.3],
     [-0.2, 0.5]
-  ]
+  ],
+  "sounds": {
+    "shot": ["assets/sounds/weapons/flamethrower_shot_1.ogg", "assets/sounds/weapons/flamethrower_shot_2.ogg", "assets/sounds/weapons/flamethrower_shot_3.ogg"],
+    "reload": "assets/sounds/weapons/flamethrower_reload.ogg",
+    "dry": "assets/sounds/weapons/flamethrower_dry.ogg"
+  }
 }

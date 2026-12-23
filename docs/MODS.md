@@ -78,7 +78,23 @@ Alle Werte stehen in den Dateien unter [`mods/base/weapons`](../mods/base/weapon
 
 `effect` ist `explosion`, `flash` oder `smoke`. `magazine` ist die Anzahl, die man höchstens tragen kann.
 
-**Töne** (`"sounds"`): `"shot"` und `"reload"`, je eine `.ogg`- oder `.wav`-Datei.
+**Töne** (`"sounds"`): je eine `.ogg`- oder `.wav`-Datei oder eine Liste davon. Aus einer Liste nimmt das Spiel jedes Mal eine andere, so klingt Dauerfeuer nicht nach Maschine.
+
+| Name | Wann |
+|---|---|
+| `shot` | Schuss, Schlag oder Wurf |
+| `shot_far` | Schuss aus der Ferne, wird ab 35 m eingeblendet und ersetzt `shot` ab 75 m. Darf fehlen |
+| `reload` | Nachladen, ein Ton über die ganze `reloadSeconds` |
+| `dry` | Abzug ohne Munition. Darf fehlen |
+| `spin_up`, `spin_down` | Nur mit `spinUpSeconds`: Motor vom Anlaufen bis zum Ende des Feuers, danach das Auslaufen |
+
+**Eigene Aufnahmen einsetzen:** Nur Aufnahmen verwenden, die du selbst gemacht hast oder deren Lizenz die Weitergabe erlaubt. Mono, 44,1 kHz, der Knall beginnt sofort (höchstens 1 ms Stille davor), Spitze bei etwa -1 dB, am Ende ausgeblendet. Bei automatischen Waffen sollte der Ton nach einem Schussabstand schon um etwa 15 dB gefallen sein, sonst verschwimmt das Dauerfeuer. Dann eine Mod mit den Dateien anlegen:
+
+```json
+{ "change": "base:rifle_allround", "sounds": { "shot": ["assets/knall_1.wav", "assets/knall_2.wav"], "reload": "assets/nachladen.wav" } }
+```
+
+`sounds` ersetzt immer den ganzen Block, nicht genannte Töne fallen weg. `python tools/assets/sound_check.py <Dateien>` misst Pegel, Abklingen und Klangfarbe.
 
 ## Ausrüstung
 
