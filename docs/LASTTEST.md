@@ -16,7 +16,7 @@ Die Zeiten enthalten also auch Wartezeiten auf einen freien Kern. Auf einem Rech
 
 ## Messwerte
 
-Server als eigenes Programm, Clients in einem zweiten. Die Ticks stammen aus dem Befehl `status`, alle 2 s abgefragt.
+Server als eigenes Programm, Clients in einem zweiten. Die Ticks stammen aus dem Befehl `status`, alle 2 s abgefragt. Er zeigt immer die letzte Sekunde, ein einzelner noch längerer Tick kann also dazwischen liegen. Ausgelassene Ticks zählt der Server lückenlos.
 
 | Aufbau | Dauer | Tick im Mittel | längster Tick | gesendet | ausgelassen beim Beitreten | danach |
 |---|---:|---:|---:|---:|---:|---:|
