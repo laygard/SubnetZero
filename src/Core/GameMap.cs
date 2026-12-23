@@ -21,7 +21,7 @@ public sealed record SpawnPoint(Vector3 Position, float Yaw, string Group = "");
 /// </summary>
 public sealed class GameMap
 {
-    private GameMap(string id, IReadOnlyList<MapBox> boxes, IReadOnlyList<SpawnPoint> spawns, IReadOnlyList<MapZone> zones, IReadOnlyList<MapDecor> decor, string? model, string nameKey)
+    private GameMap(string id, IReadOnlyList<MapBox> boxes, IReadOnlyList<SpawnPoint> spawns, IReadOnlyList<MapZone> zones, IReadOnlyList<MapDecor> decor, string? model, string nameKey, MapLight light)
     {
         Id = id;
         Boxes = boxes;
@@ -30,6 +30,7 @@ public sealed class GameMap
         Decor = decor;
         Model = model;
         NameKey = nameKey;
+        Light = light;
     }
 
     public string Id { get; }
@@ -45,6 +46,9 @@ public sealed class GameMap
 
     /// <summary>Optional model that is only drawn. Collision always comes from the boxes.</summary>
     public string? Model { get; }
+
+    /// <summary>Only for the picture, it changes nothing in the game.</summary>
+    public MapLight Light { get; }
 
     public static GameMap Parse(string id, string json)
     {
@@ -104,7 +108,8 @@ public sealed class GameMap
 
         string? model = document.RootElement.TryGetProperty("model", out JsonElement file) ? file.GetString() : null;
         string nameKey = document.RootElement.TryGetProperty("nameKey", out JsonElement key) ? key.GetString() ?? id : id;
-        return new GameMap(id, boxes, spawns, zones, decor, model, nameKey);
+        MapLight light = document.RootElement.TryGetProperty("light", out JsonElement weather) ? MapLight.Read(id, weather) : new MapLight();
+        return new GameMap(id, boxes, spawns, zones, decor, model, nameKey, light);
     }
 
     public bool IsFree(in Aabb bounds)

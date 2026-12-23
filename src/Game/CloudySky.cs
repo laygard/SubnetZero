@@ -11,6 +11,7 @@ public static class CloudySky
         uniform vec3 zenith : source_color = vec3(0.17, 0.33, 0.6);
         uniform vec3 horizon : source_color = vec3(0.71, 0.77, 0.83);
         uniform vec3 ground : source_color = vec3(0.36, 0.34, 0.31);
+        uniform float cover = 0.5;
         uniform float energy = 1.0;
 
         float random(vec2 p) {
@@ -51,7 +52,7 @@ public static class CloudySky
             if (EYEDIR.y > 0.01) {
                 vec2 place = EYEDIR.xz / (EYEDIR.y + 0.16) * 1.15 + vec2(3.7, 1.3);
                 float thickness = layers(place);
-                clouds = smoothstep(0.43, 0.72, thickness) * smoothstep(0.01, 0.2, EYEDIR.y);
+                clouds = smoothstep(0.7 - cover * 0.54, 0.99 - cover * 0.54, thickness) * smoothstep(0.01, 0.2, EYEDIR.y);
                 // Thinner towards the sun means brighter.
                 float towards_sun = layers(place + to_sun.xz * 0.16);
                 float bright = clamp(0.62 + (thickness - towards_sun) * 2.2, 0.35, 1.0);
@@ -65,10 +66,13 @@ public static class CloudySky
         }
         """;
 
-    public static Sky Create() => new()
+    /// <param name="clouds">0 is a clear sky, 1 a closed one.</param>
+    public static Sky Create(Color zenith, Color horizon, float clouds)
     {
-        SkyMaterial = new ShaderMaterial { Shader = new Shader { Code = Code } },
-        RadianceSize = Sky.RadianceSizeEnum.Size256,
-        ProcessMode = Sky.ProcessModeEnum.Quality,
-    };
+        var material = new ShaderMaterial { Shader = new Shader { Code = Code } };
+        material.SetShaderParameter("zenith", zenith);
+        material.SetShaderParameter("horizon", horizon);
+        material.SetShaderParameter("cover", clouds);
+        return new Sky { SkyMaterial = material, RadianceSize = Sky.RadianceSizeEnum.Size256, ProcessMode = Sky.ProcessModeEnum.Quality };
+    }
 }

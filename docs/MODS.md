@@ -154,6 +154,22 @@ Mit `armor` schützt sie. Ohne ist es ein einfacher Gegenstand, den Skripte mit 
 - Für 32 Spieler sollten es mindestens 32 Startpunkte sein.
 - Licht wird live berechnet. Vorberechnen ist nicht nötig.
 
+**Wetter und Tageszeit** stehen in `light`. Alle Angaben sind freiwillig:
+
+```json
+"light": { "sunHeight": 30, "sunYaw": 34, "sunColor": "#ffe2bc", "clouds": 0.45, "haze": 1.6 }
+```
+
+| Feld | Bedeutung |
+|---|---|
+| `sunHeight` | Höhe der Sonne in Grad, 8 bis 90, ohne Angabe 43 |
+| `sunYaw` | Richtung, in die das Licht scheint, in Grad wie bei Startpunkten, ohne Angabe -37 |
+| `sunColor`, `sunEnergy` | Farbe und Stärke (0 bis 3, ohne Angabe 1.5) der Sonne |
+| `ambient` | Helligkeit im Schatten, 0.4 bis 2, ohne Angabe 0.8 |
+| `zenithColor`, `horizonColor` | Himmel oben und am Rand |
+| `clouds` | 0 ist klar, 1 bedeckt, ohne Angabe 0.5 |
+| `hazeColor`, `haze` | Farbe und Stärke des Dunstes, 0 bis 5, ohne Angabe 1 |
+
 `tools/assets/maps.py` baut aus den Quadern automatisch ein Modell mit Sockeln, Rahmen und Kanten. So sind die Testhalle und die Arena entstanden.
 
 Das Kraftwerk hat ein eigenes Skript, `tools/assets/power_plant.py`. Es zeigt, wie man ein Modell von Hand ausbaut, und prüft dabei, ob es zu den Quadern passt. Schilder und Markierungen zeichnet `tools/assets/decals.py`. `tools/assets/map_preview.py` macht Bilder einer Map ohne das Spiel.

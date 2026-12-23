@@ -2,6 +2,7 @@
   "id": "base:karawanserei",
   "nameKey": "map.karawanserei",
   "model": "assets/maps/karawanserei.glb",
+  "light": {"sunHeight": 38, "sunYaw": -52, "sunColor": "#ffdcae", "sunEnergy": 1.75, "ambient": 1.1, "zenithColor": "#3a6aa6", "horizonColor": "#dccfb4", "clouds": 0.12, "hazeColor": "#d3c3a4", "haze": 1.8},
   "boxes": [
     {"center": [0, -1, -24.75], "size": [80, 2, 10.5], "material": "base:concrete", "visible": false},
     {"center": [-26.75, -1, -16.25], "size": [26.5, 2, 6.5], "material": "base:concrete", "visible": false},
