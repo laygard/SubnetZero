@@ -204,10 +204,10 @@ public sealed class ModAssets(ModContent content) : IDisposable
             material.DetailBlendMode = BaseMaterial3D.BlendModeEnum.Mul;
             material.DetailAlbedo = m_Stains;
             material.DetailUVLayer = BaseMaterial3D.DetailUV.UV2;
-            material.Uv2Triplanar = true;
-            material.Uv2WorldTriplanar = true;
-            material.Uv2TriplanarSharpness = 2;
-            material.Uv2Scale = Vector3.One / StainMeters;
+            material.UV2Triplanar = true;
+            material.UV2WorldTriplanar = true;
+            material.UV2TriplanarSharpness = 2;
+            material.UV2Scale = Vector3.One / StainMeters;
         }
 
         return material;
