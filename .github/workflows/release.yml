@@ -1,0 +1,183 @@
+name: Release
+
+# A tag such as v0.1.0 builds all packages and creates a DRAFT, which the owner checks and publishes.
+# Started by hand it is a trial run: the same packages, but only as artifacts of the run.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+
+env:
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+
+jobs:
+  version:
+    name: Check version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.version.outputs.code }}
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: version
+        env:
+          TAG: ${{ github.event_name == 'push' && github.ref_name || '' }}
+        run: |
+          set -euo pipefail
+          tools/release/check-version.sh "$TAG" | tee -a "$GITHUB_OUTPUT"
+
+  # Exactly the packages that CI has tested on all three systems, nothing is built twice.
+  game:
+    name: Game
+    needs: version
+    uses: ./.github/workflows/ci.yml
+    # Only upper limit: ci.yml itself allows reading, except for its job that shows screenshots in pull requests.
+    permissions:
+      contents: write
+
+  server:
+    name: Server (${{ matrix.system }})
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        # Each one is built where it can also be started.
+        include:
+          - { system: win-x64, os: windows-latest }
+          - { system: linux-x64, os: ubuntu-latest }
+          - { system: linux-arm64, os: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    env:
+      CODE: ${{ needs.version.outputs.code }}
+      VERSION: ${{ needs.version.outputs.version }}
+      SYSTEM: ${{ matrix.system }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Build
+        run: |
+          set -euo pipefail
+          dotnet publish src/DedicatedServer -c Release -r "$SYSTEM" --self-contained true -p:PublishSingleFile=true -p:DebugType=embedded -o server
+          cp -R mods server/
+      - name: Start it for a moment
+        run: |
+          set -euo pipefail
+          # From another folder, because it has to find its mods by itself.
+          server="$PWD/server/subnetzero-server"
+          cd "$RUNNER_TEMP"
+          "$server" --name Release --map base:arena --bots 4 --seconds 5 | tee server.log
+          grep -F "SubnetZero $CODE server" server.log
+      - name: Pack
+        run: tools/release/pack.sh server "$SYSTEM" "$VERSION" server packages
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-server-${{ matrix.system }}
+          path: packages
+          if-no-files-found: error
+
+  pack:
+    name: Pack game (${{ matrix.system }})
+    needs: [version, game]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: windows, os: ubuntu-latest, artifact: SubnetZero-Windows }
+          - { system: linux, os: ubuntu-latest, artifact: SubnetZero-Linux }
+          # Only macOS itself can pack and check the signature.
+          - { system: macos, os: macos-latest, artifact: SubnetZero-macOS-signed }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      SYSTEM: ${{ matrix.system }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ matrix.artifact }}
+          path: download
+      - name: Unpack
+        run: |
+          set -euo pipefail
+          case "$SYSTEM" in
+            windows) mv download game ;;
+            linux) tar -xzf download/linux.tar.gz && mv linux game && test -x game/SubnetZero.x86_64 ;;
+            macos) mkdir game && ditto -x -k download/SubnetZero-signed.zip game ;;
+          esac
+          ls -l game
+      - name: Pack
+        run: tools/release/pack.sh game "$SYSTEM" "$VERSION" game packages
+      - name: The signature has survived
+        if: matrix.system == 'macos'
+        run: |
+          set -euo pipefail
+          mkdir check && ditto -x -k packages/*.zip check
+          codesign --verify --deep check/*/SubnetZero.app
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-game-${{ matrix.system }}
+          path: packages
+          if-no-files-found: error
+
+  release:
+    name: Draft
+    needs: [version, server, pack]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: package-*
+          path: packages
+          merge-multiple: true
+      - name: Checksums
+        working-directory: packages
+        run: |
+          set -euo pipefail
+          test "$(ls | wc -l)" -eq 6
+          sha256sum -- * > ../SHA256SUMS
+          mv ../SHA256SUMS .
+          cat SHA256SUMS
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ needs.version.outputs.version }}
+          path: packages
+          if-no-files-found: error
+      - name: Create draft
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          sed "s/@VERSION@/$VERSION/g" tools/release/notes.md > notes.md
+          # A second run for the same tag renews the draft, but never touches something published.
+          draft=$(gh release view "$TAG" --json isDraft --jq .isDraft 2> /dev/null || echo none)
+          case "$draft" in
+            none)
+              options=()
+              case "$VERSION" in *-*) options+=(--prerelease) ;; esac
+              gh release create "$TAG" packages/* --draft --verify-tag --title "SubnetZero $VERSION" --notes-file notes.md "${options[@]}" ;;
+            true) gh release upload "$TAG" packages/* --clobber ;;
+            *) echo "::error::$TAG is already published"; exit 1 ;;
+          esac
