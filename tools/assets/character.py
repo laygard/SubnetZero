@@ -610,7 +610,17 @@ def export_arms(target, rig, body, recorded):
     bpy.ops.object.select_all(action="DESELECT")
     for item in created:
         item.select_set(True)
+    # Skins find materials by name, so those of the arms must be called like those of the body.
+    own = [slot.material for slot in body.material_slots if "." in slot.material.name]
+    names = [material.name.split(".")[0] for material in own]
+    others = [bpy.data.materials[name] for name in names]
+    for material, other, name in zip(own, others, names):
+        other.name = name + "_body"
+        material.name = name
     export(target, use_selection=True, export_animations=False)
+    for material, other, name in zip(own, others, names):
+        material.name = name + "_arms"
+        other.name = name
     return created
 
 

@@ -208,7 +208,7 @@ def hand(k, side, tail, bare):
 
     k.tube("glove", [bone, "lower_arm" + tail], [at(-0.055, 0, 0), at(-0.03, 0, 0), at(0.0, 0, 0), at(0.03, 0, 0), at(0.062, 0.002, 0), at(0.084, 0.006, 0), at(0.094, 0.012, 0)],
            [(0.0375, 0.0355), (0.036, 0.033), (0.034, 0.027), (0.039, 0.0225), (0.0435, 0.0195), (0.041, 0.0165), (0.034, 0.009)], up=(0, 1, 0), power=2.6, rings=13, sides=18, folds=0.0012, seam=0, crease=[0.4, 0.8, 0.9, 0.4, 0.2, 0.3, 0.1])
-    k.pad("gear", bone, at(-0.012, -0.0235, 0), (0.006, 0.05, 0.022), turn=(0, -45 * side, 0), bevel=0.002, segments=1)
+    k.pad("gear", bone, at(0.024, -0.0225, 0), (0.005, 0.046, 0.02), turn=(0, -45 * side, 0), bevel=0.002, segments=1)
 
     def finger(points, radius, ends):
         rows = spline([(*p, radius * s) for p, s in zip(points, (1.1, 1.04, 1.02, 0.98, 0.9))], 10)
