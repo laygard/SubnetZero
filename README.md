@@ -4,10 +4,18 @@ A moddable tactical shooter for LAN parties: round-based, with a weapon buy phas
 
 > **Status: early prototype (phase 8 of 10).** You can host, find each other on the LAN and play seven modes, alone against bots or together, with 20 weapons: deathmatch and gun game (both also in teams), TTT, prop hunt, and the round-based tactical mode with money, grenades and two target sites. (TTT and prop hunt need real players.) Mods work: maps, characters, weapons, skins and Lua scripts, sent to all players automatically by the host and passed on between them. Mods in C# are installed by hand. Graphics are a first version, sounds are placeholders.
 
-## Planned
+## Play
+
+1. Download the package for your system from [Releases](https://github.com/laygard/SubnetZero/releases) and unpack all of it. Everybody needs the same version. (No release yet? The builds of the latest test run are under "Actions".)
+2. Start `SubnetZero.exe` (Windows), `SubnetZero.x86_64` (Linux) or `SubnetZero.app` (macOS). The game is not signed, so the first start needs a confirmation. Windows: "More info", "Run anyway". macOS: System Settings, Privacy & Security, "Open Anyway".
+3. Press `1` to find a game on your network, or `2` and then `1` to host one. Allow the firewall for private networks.
+
+No server in the list? Use "Enter address" with the address shown on the left of the host's screen. The host needs UDP 47770, UDP 47771 and TCP 47771. More help: [player guide](docs/SPIELANLEITUNG.md) (German).
+
+## Features
 
 - **LAN only:** no internet connection or account needed. Host with a few clicks, and others find the server automatically.
-- **Up to 32 players,** including bots. A dedicated server is planned for larger groups.
+- **Up to 32 players,** including bots. For larger groups there is a [dedicated server](docs/SERVER.md), measured with [64 and 128 simulated players](docs/LASTTEST.md).
 - **Fully moddable:** maps, characters, weapons, skins and game mechanics. The base game is itself a mod.
 - **Automatic mod distribution** from the host and between clients. C# mods are the exception and must be installed by hand.
 - **Everything configurable** when hosting: maps, money, bots, rules.
@@ -20,6 +28,8 @@ Built with Godot 4 and C#. Mods use data files, Lua or C#.
 
 All are currently in German:
 
+- [Player guide](docs/SPIELANLEITUNG.md)
+- [Dedicated server](docs/SERVER.md)
 - [Concept](docs/SubnetZero-Konzept.md)
 - [Build specification](docs/SubnetZero-Bauauftrag.md)
 - [Test guide for phase 1](docs/TEST-PHASE-1.md)
@@ -28,6 +38,8 @@ All are currently in German:
 - [Test guide for phase 4](docs/TEST-PHASE-4.md)
 - [Test guide for phase 7](docs/TEST-PHASE-7.md)
 - [Test guide for phase 8](docs/TEST-PHASE-8.md)
+- [Test guide for phase 9](docs/TEST-PHASE-9.md)
+- [Weapons in comparison](docs/WAFFEN.md)
 - [Guide for making mods](docs/MODS.md), with [examples](mods/examples) and [one in C#](examples/example_streak)
 - [Decisions](docs/ENTSCHEIDUNGEN.md)
 

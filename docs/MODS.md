@@ -441,7 +441,7 @@ public sealed class MeineMod : IServerMod
 
 Fertiges Beispiel: [`examples/example_streak`](../examples/example_streak). `dotnet build examples/example_streak` legt die fertige Mod in `examples/example_streak/bin/example_streak`. Diesen Ordner nach `csharp_mods` kopieren.
 
-Auf dem dedizierten Server gibt es kein Menü. Er nennt beim Start die Prüfsumme, erlaubt wird sie mit `--trust <Prüfsumme>`.
+Auf dem dedizierten Server gibt es kein Menü. Er nennt beim Start die Prüfsumme, erlaubt wird sie mit `trustedMods` in `server.json`, mit `--trust <Prüfsumme>` oder in der Konsole mit `mods trust <Prüfsumme>`.
 
 ## Verteilung
 
