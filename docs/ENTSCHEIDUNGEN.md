@@ -10,7 +10,7 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Befehle in der Konsole | Laufen im Thread des Servers, zwischen zwei Ticks | Dadurch braucht der Server keine Sperren. |
 | `reload config` | Regeln ab der nächsten Runde, Mods und Modus ab dem nächsten Match, Port und Protokoll erst nach einem Neustart | Niemand fliegt mitten im Match heraus. |
 | Downloads | Der Release-Ablauf verpackt genau das, was die Tests auf beiden Systemen bestanden hat | Kein zweiter Bauweg, der sich anders verhalten könnte. |
-| Release | Nur als Entwurf, der Besitzer veröffentlicht selbst | Nichts geht ungeprüft raus. |
+| Release | Der Besitzer veröffentlicht selbst auf der Webseite, der Ablauf hängt die Pakete an. Ein hochgeladenes Tag ergibt nur einen Entwurf | Nichts geht ungeprüft raus. |
 | macOS | Pausiert, ohne Tests und ohne Paket | Wunsch des Besitzers. Der Code bleibt dafür geeignet. |
 | Installer | Nur für Windows und nur für den angemeldeten Benutzer | Kommt ohne Administratorrechte aus. |
 | Server-Paket | Eine einzelne Datei ohne .NET-Installation, `mods` liegt daneben | Kopieren und starten. |
