@@ -531,7 +531,7 @@ public sealed class ModContent
         foreach (Weapon weapon in Weapons.All)
         {
             Check(weapon.Id, weapon.Model);
-            foreach (string sound in weapon.Sounds.Values)
+            foreach (string sound in weapon.Sounds.Values.SelectMany(files => files))
             {
                 Check(weapon.Id, sound);
             }

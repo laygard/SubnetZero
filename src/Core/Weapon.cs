@@ -178,8 +178,12 @@ public sealed record Weapon
     /// <summary>Reference to a model file, or null for a placeholder.</summary>
     public string? Model { get; init; }
 
-    /// <summary>Sound files for "shot" and "reload".</summary>
-    public IReadOnlyDictionary<string, string> Sounds { get; init; } = new Dictionary<string, string>();
+    /// <summary>
+    /// Sound files for "shot", "shot_far", "reload", "dry", "spin_up" and "spin_down". Several files for the same sound are used in turn.
+    /// In JSON a single file can be written without a list.
+    /// </summary>
+    [JsonConverter(typeof(SoundFilesConverter))]
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> Sounds { get; init; } = new Dictionary<string, IReadOnlyList<string>>();
 
     [JsonIgnore]
     public bool IsGrenade => Grenade is not null;
@@ -205,6 +209,61 @@ public sealed record Weapon
         // Turning right means a smaller yaw.
         return new Vector2(-offset.X, offset.Y) * (MathF.PI / 180f);
     }
+}
+
+/// <summary>Reads both { "shot": "a.wav" } and { "shot": ["a.wav", "b.wav"] }.</summary>
+public sealed class SoundFilesConverter : JsonConverter<IReadOnlyDictionary<string, IReadOnlyList<string>>>
+{
+    public override IReadOnlyDictionary<string, IReadOnlyList<string>> Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType != JsonTokenType.StartObject)
+        {
+            throw new JsonException("'sounds' needs names and files.");
+        }
+
+        var sounds = new Dictionary<string, IReadOnlyList<string>>();
+        while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
+        {
+            string name = reader.GetString()!;
+            reader.Read();
+            var files = new List<string>();
+            if (reader.TokenType == JsonTokenType.StartArray)
+            {
+                while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
+                {
+                    files.Add(ReadFile(ref reader, name));
+                }
+            }
+            else if (reader.TokenType != JsonTokenType.Null)
+            {
+                files.Add(ReadFile(ref reader, name));
+            }
+
+            sounds[name] = files;
+        }
+
+        return sounds;
+    }
+
+    public override void Write(Utf8JsonWriter writer, IReadOnlyDictionary<string, IReadOnlyList<string>> value, JsonSerializerOptions options)
+    {
+        writer.WriteStartObject();
+        foreach ((string name, IReadOnlyList<string> files) in value)
+        {
+            writer.WriteStartArray(name);
+            foreach (string file in files)
+            {
+                writer.WriteStringValue(file);
+            }
+
+            writer.WriteEndArray();
+        }
+
+        writer.WriteEndObject();
+    }
+
+    private static string ReadFile(ref Utf8JsonReader reader, string name) =>
+        reader.TokenType == JsonTokenType.String ? reader.GetString()! : throw new JsonException($"The sound '{name}' needs a file or a list of files.");
 }
 
 /// <summary>The weapons of a match. Their position in the list is their number in network packets.</summary>
