@@ -4,6 +4,7 @@
   "teams": 2,
   "respawn": false,
   "freeWeapons": false,
+  "character": "base:raider",
   "bots": false,
   "script": "gamemodes/prop_hunt.lua",
   "settings": [

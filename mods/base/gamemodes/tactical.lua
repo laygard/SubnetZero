@@ -214,6 +214,7 @@ local function start_round(fresh)
     round = round + 1
     match.apply_settings()
     match.goal(setting("win_rounds"))
+    match.attackers(attackers)
     reset_work()
     remove_charge()
     game.clear_field()
@@ -248,6 +249,7 @@ local function wait_for_players()
     remove_charge()
     round = 0
     attackers = 1
+    match.attackers(attackers)
     match.phase("waiting", 0)
     each(function(player)
         player:go_to(nil)

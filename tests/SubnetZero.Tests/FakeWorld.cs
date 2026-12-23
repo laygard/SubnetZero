@@ -137,6 +137,10 @@ internal sealed class FakeWorld : IScriptWorld
 
     public void AddTeamScore(int team, int points) => m_Scores[team] += points;
 
+    public int Attackers { get; private set; } = 2;
+
+    public void SetAttackers(int team) => Attackers = team;
+
     /// <summary>Nothing but a floor at height 0.</summary>
     public ScriptHit Raycast(Vector3 origin, Vector3 direction, float range, IScriptPlayer? ignore)
     {

@@ -250,10 +250,9 @@ public sealed partial class GameSession : Node3D
         IReadOnlyList<CharacterInfo> characters = m_Client.Content.Characters;
         IReadOnlyList<SkinInfo> skins = m_Client.Content.Skins;
         int character = Math.Max(0, characters.ToList().FindIndex(entry => entry.Id == m_Settings.Character));
-        m_Look = new Cosmetics((byte)character, Enumerable.Range(0, Math.Min(skins.Count, byte.MaxValue))
+        var wish = new Cosmetics((byte)character, Enumerable.Range(0, Math.Min(skins.Count, byte.MaxValue))
             .Where(i => m_Settings.Skins.GetValueOrDefault(skins[i].Target) == skins[i].Id).Take(Cosmetics.MaxSkins).Select(i => (byte)i).ToList());
-        m_Client.SendCosmetics(m_Look);
-        m_ShownWeapon = -1;
+        m_Client.SendCosmetics(wish);
     }
 
     public void ApplyQuality() => m_World.SetQuality(m_Settings.Quality);
@@ -608,6 +607,14 @@ public sealed partial class GameSession : Node3D
     private void UpdateViewModel(float delta)
     {
         PlayerState state = m_Client.State;
+        // The server decides, because the figure can depend on the side and the mode.
+        Cosmetics look = m_Client.GetCosmetics(m_Client.Session.PlayerId);
+        if (m_Look != look)
+        {
+            m_Look = look;
+            m_ShownWeapon = -1;
+        }
+
         if (m_ShownWeapon != state.Active.Weapon && !state.Active.IsEmpty)
         {
             m_ShownWeapon = state.Active.Weapon;

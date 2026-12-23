@@ -138,6 +138,7 @@ public sealed partial class GameServer : IDisposable
         UpdateZones();
 
         RemoveKicked();
+        UpdateFigures();
         RecordHistory();
         DropSilentSessions();
         if (Tick % (uint)Settings.SnapshotEveryTicks == 0)
@@ -954,7 +955,11 @@ public sealed partial class GameServer : IDisposable
         public (byte Primary, byte Secondary, byte Melee) Equipped;
         public byte WantedTeam;
         public ushort HeldActions;
+        /// <summary>What the player has chosen.</summary>
         public Cosmetics Cosmetics = Cosmetics.Default;
+
+        /// <summary>What everybody sees.</summary>
+        public Cosmetics Shown = Cosmetics.Default;
         public DisguiseMessage? Costume;
         public BotBrain? Brain;
         public int BotNumber;

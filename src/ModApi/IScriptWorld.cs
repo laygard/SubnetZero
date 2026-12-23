@@ -138,6 +138,9 @@ public interface IScriptWorld
 
     void AddTeamScore(int team, int points);
 
+    /// <summary>Which team attacks. The figures of the players follow it.</summary>
+    void SetAttackers(int team);
+
     ScriptHit Raycast(Vector3 origin, Vector3 direction, float range, IScriptPlayer? ignore);
 
     IScriptEntity? Spawn(EntityDescription description);
