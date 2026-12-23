@@ -200,7 +200,7 @@ public sealed partial class Hud : Control
         }
 
         m_MessageList.RemoveAll(message => message.Left <= 0);
-        m_Messages.Text = string.Join('\n', m_MessageList.TakeLast(6).Select(message => message.Text));
+        m_Messages.Text = string.Join('\n', m_MessageList.TakeLast(5).Select(message => message.Text));
         m_HitMarkerLeft -= delta;
         m_NoticeLeft -= delta;
         m_BannerLeft -= delta;

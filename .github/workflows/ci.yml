@@ -231,4 +231,15 @@ jobs:
           wait $join; joined=$?
           wait $host; hosted=$?
           cat host.log join.log
+          echo "exit codes: join $joined, host $hosted"
           test $joined -eq 0 && test $hosted -eq 0
+      - name: Why the game did not start
+        if: failure() && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = (Get-Date).AddMinutes(-10) } -MaxEvents 12 -ErrorAction Continue | Format-List TimeCreated, ProviderName, Message
+          Get-MpThreatDetection -ErrorAction Continue | Format-List
+          Get-ChildItem "$env:APPDATA/Godot" -Recurse -Filter *.log -ErrorAction Continue | ForEach-Object { $_.FullName; Get-Content $_ -Tail 40 }
+          Get-ChildItem | Format-Table Name, Length
+          $process = Start-Process ./SubnetZero.exe -ArgumentList '--headless', '--version' -PassThru -Wait -RedirectStandardOutput version.log -RedirectStandardError errors.log
+          "exit code $($process.ExitCode)"; Get-Content version.log, errors.log
