@@ -1,0 +1,9 @@
+{
+  "id": "base:pallet",
+  "nameKey": "prop.pallet",
+  "model": "assets/props/pallet.glb",
+  "size": [1.2, 0.15, 0.8],
+  "health": 60,
+  "material": "wood",
+  "color": "#a98a5f"
+}

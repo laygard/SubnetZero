@@ -1,0 +1,10 @@
+{
+  "id": "base:gas_bottle",
+  "nameKey": "prop.gas_bottle",
+  "model": "assets/props/gas_bottle.glb",
+  "size": [0.32, 0.72, 0.32],
+  "health": 30,
+  "material": "metal",
+  "color": "#8f2a22",
+  "explosive": { "radius": 3.5, "damage": 45 }
+}

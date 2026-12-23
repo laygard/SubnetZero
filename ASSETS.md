@@ -5,7 +5,7 @@ Source and license of every file that is not code.
 | File | Author | Source | License |
 |---|---|---|---|
 | `mods/base/assets/**` | SubnetZero | made for this project with `tools/assets` | CC0 |
-| `mods/base/maps/*.json` | SubnetZero | made for this project | CC0 |
+| `mods/base/maps/*.json`, `mods/base/decor/*.json` | SubnetZero | made for this project | CC0 |
 | `mods/fun/assets/**` | SubnetZero | made for this project with `tools/assets` | CC0 |
 | `mods/examples/*/assets/**`, `mods/examples/example_map/maps/*.json` | SubnetZero | made for this project with `tools/assets` | CC0 |
 

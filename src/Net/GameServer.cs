@@ -69,6 +69,7 @@ public sealed partial class GameServer : IDisposable
         m_ScriptSettings = [];
         ApplyRules();
         PrepareGrid();
+        m_Decor = new DecorField(m_Map, content.Decor);
         m_Scripts = new ScriptHost(this, [content.ReadModeScript(m_Mode), .. content.Scripts]);
         foreach ((string id, IServerMod mod) in code ?? [])
         {
@@ -132,6 +133,7 @@ public sealed partial class GameServer : IDisposable
         UpdateGrenades();
         UpdateProjectiles();
         UpdateFires();
+        UpdateDecor();
         PickUpDrops();
         UpdateZones();
 
@@ -479,6 +481,7 @@ public sealed partial class GameServer : IDisposable
         foreach (System.Numerics.Vector3 direction in shot.Directions(weapon.Pellets))
         {
             TraceResult result = HitTest.Trace(m_Map, shot.Origin, direction, weapon, targets);
+            HurtDecor(shooter, shot.Weapon, shot.Origin, result.End);
             if (result.PlayerId != 0)
             {
                 (float damage, HitZone zone) = hits.GetValueOrDefault(result.PlayerId);

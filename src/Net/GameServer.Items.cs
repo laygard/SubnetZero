@@ -34,6 +34,7 @@ public sealed partial class GameServer
         m_Smokes.Clear();
         m_Projectiles.Clear();
         m_Fires.Clear();
+        ResetDecor();
         SendToAll(new FieldClearedMessage());
     }
 
@@ -62,6 +63,8 @@ public sealed partial class GameServer
                 Damage(victim, owner, points, weapon, HitZone.Chest);
             }
         }
+
+        BlastDecor(origin, radius, damage, owner, weapon);
     }
 
     /// <summary>Whether head, body or feet can be seen from a point.</summary>

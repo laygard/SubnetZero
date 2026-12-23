@@ -1,0 +1,9 @@
+{
+  "id": "base:water_cooler",
+  "nameKey": "prop.water_cooler",
+  "model": "assets/props/water_cooler.glb",
+  "size": [0.32, 1.2, 0.36],
+  "health": 45,
+  "material": "plastic",
+  "color": "#8fb6cc"
+}

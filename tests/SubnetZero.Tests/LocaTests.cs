@@ -37,7 +37,7 @@ public static class LocaTests
             .Concat(content.Maps.Values.Select(map => map.NameKey)).Concat(content.Modes.Values.Select(mode => mode.NameKey))
             .Concat(content.Characters.Select(character => character.NameKey)).Concat(content.Skins.Select(skin => skin.NameKey))
             .Concat(content.Mods.Select(mod => mod.NameKey)).Concat(content.Items.Select(item => item.NameKey))
-            .Concat(content.Presets.Select(preset => preset.NameKey))
+            .Concat(content.Presets.Select(preset => preset.NameKey)).Concat(content.Decor.Select(decor => decor.NameKey))
             .Concat(content.Modes.Values.SelectMany(mode => mode.Settings).Select(setting => setting.NameKey));
         foreach (string key in keys)
         {

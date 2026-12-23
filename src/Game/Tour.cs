@@ -327,9 +327,10 @@ internal sealed class Tour(Main main, bool isShort, string role)
     /// <summary>A camera of its own next to one of the objects whose model has a certain name.</summary>
     private void LookAtObjects(string model, float distance, float height)
     {
-        RemoteEntity? found = main.Session!.Client.Entities.Where(entity => entity.Description.Model.Contains(model, StringComparison.Ordinal)).Skip(m_Figure++ * 7 % 5).FirstOrDefault()
-            ?? main.Session.Client.Entities.FirstOrDefault(entity => entity.Description.Model.Contains(model, StringComparison.Ordinal));
-        if (found is null)
+        DecorField decor = main.Session!.Client.Decor;
+        List<Vector3> places = main.Session.Client.Entities.Where(entity => entity.Description.Model.Contains(model, StringComparison.Ordinal)).Select(entity => entity.Position)
+            .Concat(Enumerable.Range(0, decor.Count).Select(index => decor[index]).Where(piece => !piece.Gone && (piece.Type.Model?.Contains(model, StringComparison.Ordinal) ?? false)).Select(piece => piece.Position)).ToList();
+        if (places.Count == 0)
         {
             Godot.GD.Print($"nothing with '{model}' to look at");
             return;
@@ -343,10 +344,12 @@ internal sealed class Tour(Main main, bool isShort, string role)
             m_ObjectCamera.MakeCurrent();
         }
 
+        Vector3 place = places[m_Figure++ * 37 % places.Count];
+
         // Towards the middle of the map, where nothing is in the way.
-        Vector3 inwards = new(-found.Position.X, 0, -found.Position.Z);
+        Vector3 inwards = new(-place.X, 0, -place.Z);
         inwards = inwards.Length() < 1 ? Vector3.UnitX : Vector3.Normalize(inwards);
-        m_ObjectCamera.LookAtFromPosition(WorldView.ToGodot(found.Position + (inwards * distance) + new Vector3(0, height, 0)), WorldView.ToGodot(found.Position), Godot.Vector3.Up);
+        m_ObjectCamera.LookAtFromPosition(WorldView.ToGodot(place + (inwards * distance) + new Vector3(0, height, 0)), WorldView.ToGodot(place), Godot.Vector3.Up);
     }
 
     private void ShowFigure()

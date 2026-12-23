@@ -1,0 +1,8 @@
+{
+  "id": "base:carton_stack",
+  "nameKey": "prop.carton_stack",
+  "model": "assets/props/carton_stack.glb",
+  "size": [0.55, 0.78, 0.45],
+  "health": 35,
+  "material": "cardboard"
+}

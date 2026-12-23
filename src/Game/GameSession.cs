@@ -45,6 +45,7 @@ public sealed partial class GameSession : Node3D
     private ClientMods? m_ClientMods;
     private readonly UserSettings m_Settings;
     private readonly WorldView m_World = new();
+    private readonly DecorView m_Decor = new();
     private readonly Hud m_Hud = new();
     private DisguiseMessage? m_Disguise;
     private Node3D? m_OwnObject;
@@ -136,6 +137,7 @@ public sealed partial class GameSession : Node3D
     public override void _Ready()
     {
         AddChild(m_World);
+        AddChild(m_Decor);
         AddChild(m_Camera);
         m_Camera.AddChild(m_ViewModel);
         foreach (AudioStreamPlayer player in m_OwnShots)
@@ -298,6 +300,14 @@ public sealed partial class GameSession : Node3D
                     }
 
                     break;
+                case DecorBrokenMessage broken when broken.Index < m_Client.Decor.Count:
+                    DecorPiece piece = m_Client.Decor[broken.Index];
+                    if (m_Decor.Burst(piece, WorldView.ToGodot(broken.Direction)))
+                    {
+                        PlayAt(DecorView.SoundOf(piece.Type), piece.Center, DecorView.DistanceOf(piece.Type));
+                    }
+
+                    break;
                 case FieldClearedMessage:
                     m_World.ClearSmoke();
                     break;
@@ -446,6 +456,7 @@ public sealed partial class GameSession : Node3D
         m_LastMoney = m_Client.Own.Money;
         m_World.ShowPlayers(players, m_Client, (float)delta, hidden: watched);
         m_World.ShowEntities(m_Client.Entities, (float)delta);
+        m_Decor.ShowField(m_Client.Decor, m_Assets!);
     }
 
     /// <summary>Remembers the choice. The server decides whether it still counts for this life.</summary>

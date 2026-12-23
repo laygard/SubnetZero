@@ -79,6 +79,11 @@ public sealed partial class GameServer
             float length = way.Length();
             TraceResult hit = length < 1e-4f ? default
                 : HitTest.Trace(m_Map, projectile.Last, way / length, weapon with { Range = length, PenetrationMeters = 0 }, TargetsAt(Tick, projectile.Owner.PlayerId));
+            if (length >= 1e-4f && weapon.Projectile!.Radius <= 0)
+            {
+                HurtDecor(projectile.Owner, projectile.Weapon, projectile.Last, hit.End, inFlight: true);
+            }
+
             projectile.Last = projectile.Entity.Position;
             Session? victim = hit.PlayerId == 0 ? null : m_Sessions.Values.FirstOrDefault(session => session.PlayerId == hit.PlayerId);
             if (victim is null && !projectile.Entity.HitWall)

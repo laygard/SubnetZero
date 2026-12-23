@@ -1,0 +1,8 @@
+{
+  "id": "base:plant",
+  "nameKey": "prop.plant",
+  "model": "assets/props/plant.glb",
+  "size": [0.5, 1.05, 0.5],
+  "health": 30,
+  "material": "plant"
+}
