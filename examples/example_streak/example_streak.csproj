@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>example_streak</AssemblyName>
+    <!-- The finished mod: copy this folder to "csharp_mods". -->
+    <OutputPath>$(MSBuildThisFileDirectory)bin/example_streak/</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The game brings these itself. They must not be part of the mod. -->
+    <ProjectReference Include="../../src/ModApi/SubnetZero.ModApi.csproj" Private="false" />
+    <ProjectReference Include="../../src/Core/SubnetZero.Core.csproj" Private="false" />
+    <None Include="mod.json;loca/*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

@@ -168,7 +168,7 @@ Das Spiel kann Bilder nicht selbst für die Grafikkarte komprimieren, das kann n
 
 ## Skripte
 
-Skripte laufen **nur auf dem Server**. Sie entscheiden alles Wichtige und schicken den Spielern, was sie sehen und hören sollen. Mitspieler führen nie fremden Code aus.
+Skripte laufen **nur auf dem Server**. Sie entscheiden alles Wichtige und schicken den Spielern, was sie sehen und hören sollen. Mitspieler führen nie fremden Code aus. (Einzige Ausnahme sind [Mods in C#](#mods-in-c), die jeder selbst installieren und erlauben muss.)
 
 ```lua
 game.on("PlayerDeath", function(event)
@@ -305,3 +305,52 @@ Was ein Mitspieler nicht wissen darf, sollte den Server nie verlassen. `notice`,
 - Je Aufruf höchstens 2 Millionen Schritte und 50 ms, je Mod 64 MB Speicher.
 - Nach 20 Fehlern wird eine Mod bis zum Ende abgeschaltet. Die Meldung steht im Protokoll des Servers.
 - Höchstens 512 Objekte und 16 Tasten gleichzeitig.
+
+## Mods in C#
+
+Fast alles geht mit Lua. C# lohnt sich nur für Dinge, die Lua nicht kann. Der Preis dafür: Der Code hat vollen Zugriff auf den Rechner. Deshalb gelten andere Regeln:
+
+- C#-Mods liegen in einem eigenen Ordner `csharp_mods`, neben `mods` oder im Benutzerordner. Das Spiel zeigt den Ort an, wenn eine C#-Mod fehlt. Im normalen Ordner werden sie abgelehnt.
+- Das Spiel überträgt **nie** eine DLL. Jeder kopiert sie selbst.
+- Vor dem ersten Einschalten kommt eine Warnung. Die Erlaubnis gilt nur für genau diese Datei. Nach jeder Änderung fragt das Spiel neu.
+
+`mod.json` bekommt einen zusätzlichen Eintrag:
+
+```json
+"csharp": { "file": "meine_mod.dll", "runs": "server" }
+```
+
+| `runs` | Bedeutung |
+|---|---|
+| `server` | Nur der Host braucht die DLL. Texte, Modelle und Lua-Skripte der Mod bekommen die Mitspieler wie immer automatisch. |
+| `both` | Alle brauchen genau dieselbe Datei. Wem sie fehlt, der sieht vor dem Beitritt Name, Version und Prüfsumme. |
+
+Die DLL enthält genau eine öffentliche Klasse mit `IServerMod`, bei `both` dazu eine mit `IClientMod`:
+
+```csharp
+public sealed class MeineMod : IServerMod
+{
+    public void Start(IServerModContext game)
+    {
+        game.On("PlayerDeath", happened => (happened["killer"] as IScriptPlayer)?.Notice("Treffer!"));
+        game.Every(60, () => game.Log("Noch eine Minute vorbei"));
+    }
+}
+```
+
+- Ereignisse und Felder sind dieselben wie in Lua. `happened.Cancel = true` verhindert, `happened.Number` ändert Schaden oder Preis.
+- `game.World` bietet Spieler, Objekte und Regeln. Alle Aufrufe kommen aus dem Thread des Servers. Eigene Threads dürfen darauf nicht zugreifen.
+- Es gibt **keine** Zeit- und Speichergrenzen. Eine Endlosschleife hält den Server an.
+- Nach 20 Fehlern wird eine Mod abgeschaltet, wie bei Lua.
+- `IClientModContext` gibt den Knoten des laufenden Spiels (`Scene`) und die Verbindung (`Client`) als `object` heraus. Was darunter liegt, kann sich mit jeder Version ändern.
+
+Fertiges Beispiel: [`examples/example_streak`](../examples/example_streak). `dotnet build examples/example_streak` legt die fertige Mod in `examples/example_streak/bin/example_streak`. Diesen Ordner nach `csharp_mods` kopieren.
+
+Auf dem dedizierten Server gibt es kein Menü. Er nennt beim Start die Prüfsumme, erlaubt wird sie mit `--trust <Prüfsumme>`.
+
+## Verteilung
+
+- Jede Datei geht möglichst nur einmal vom Host ins Netz, in Blöcken von 1 MB. Den Rest geben die Spieler untereinander weiter. Jeder Block wird geprüft, bevor er benutzt oder weitergegeben wird.
+- Einmal geladene Dateien bleiben gespeichert. Ändert sich eine Mod, wird nur das Neue geladen. Nach einem Abbruch geht es an derselben Stelle weiter.
+- Der Host stellt unter **Regeln** die Bandbreite und die Wartezeit nach einem Mod-Wechsel ein. Jeder Spieler stellt unter **Optionen → Mods von Servern** ein, ob er weitergibt, wie viel Platz der Speicher belegen darf und wie viel er höchstens lädt.
+- Der Host kann im laufenden Spiel unter **Esc → Mods** andere Mods wählen, nach dem Match oder sofort. Alle treten von selbst wieder bei.

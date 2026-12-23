@@ -138,7 +138,8 @@ internal static class ItemNetTests
         short left = a.Client.State.Primary.Magazine;
         a.Client.DropWeapon();
         match.RunUntil(() => a.Client.Entities.Count == 1, 1, "on the ground");
-        Check.That(a.Client.State.Primary.IsEmpty && Holds(a) == "base:pistol_standard", "gone from the hands");
+        // Objects and inventory come in different packets, one of them can be a moment earlier.
+        match.RunUntil(() => a.Client.State.Primary.IsEmpty && Holds(a) == "base:pistol_standard", 1, "gone from the hands");
         match.Run(1.2);
         world.Players[1].Position = a.Client.Entities.Single().Position with { Y = 0.001f };
         match.RunUntil(() => !b.Client.State.Primary.IsEmpty, 1, "picked up by walking over it");

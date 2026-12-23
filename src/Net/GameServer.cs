@@ -39,6 +39,7 @@ public sealed partial class GameServer : IDisposable
     private readonly ScriptHost m_Scripts;
     private readonly Random m_Random = new();
     private readonly int[] m_TeamKills = new int[3];
+    private readonly IReadOnlyList<(ulong, int)> m_AdvertisedMods;
     private readonly ulong m_InstanceId = Protocol.RandomId();
     private readonly float m_TickSeconds;
     private readonly int m_HistoryTicks;
@@ -50,7 +51,7 @@ public sealed partial class GameServer : IDisposable
     private bool m_RosterChanged;
 
     public GameServer(GameSettings settings, ModContent content, IDatagramSocket socket, LanGuard? guard = null, Action<string>? log = null,
-        System.Collections.Concurrent.ConcurrentDictionary<ulong, bool>? tokens = null)
+        System.Collections.Concurrent.ConcurrentDictionary<ulong, bool>? tokens = null, IEnumerable<(string Id, IServerMod Mod)>? code = null)
     {
         Tokens = tokens ?? new();
         Settings = CommonRules.Apply(settings, settings.Rules).Sanitized();
@@ -61,12 +62,18 @@ public sealed partial class GameServer : IDisposable
         m_Map = content.Maps.GetValueOrDefault(Settings.MapId) ?? throw new ModException($"The map '{Settings.MapId}' does not exist.");
         m_Mode = content.Modes.GetValueOrDefault(Settings.ModeId) ?? throw new ModException($"The game mode '{Settings.ModeId}' does not exist.");
         m_Weapons = content.Weapons;
+        m_AdvertisedMods = content.TransferableFiles().GroupBy(entry => entry.Mod, entry => entry.File)
+            .Select(mod => (TransferMod.ShortHash(mod.Key, mod), (int)(mod.Sum(file => file.Size) >> 10))).ToList();
         m_TickSeconds = 1f / Settings.TickRate;
         m_HistoryTicks = (int)MathF.Ceiling(Settings.MaxRewindSeconds * Settings.TickRate) + 2;
         m_ScriptSettings = [];
         ApplyRules();
         PrepareGrid();
         m_Scripts = new ScriptHost(this, [content.ReadModeScript(m_Mode), .. content.Scripts]);
+        foreach ((string id, IServerMod mod) in code ?? [])
+        {
+            m_Scripts.Add(id, mod);
+        }
     }
 
     public GameSettings Settings { get; private set; }
@@ -84,18 +91,35 @@ public sealed partial class GameServer : IDisposable
 
     public ServerAdvertisement Describe() => new(
         m_InstanceId, Protocol.Version, Protocol.GameVersion, Port, Settings.ServerName,
-        Settings.ModeId, Settings.MapId, PlayerCount, Settings.MaxPlayers, Settings.Password.Length > 0);
+        Settings.ModeId, Settings.MapId, PlayerCount, Settings.MaxPlayers, Settings.Password.Length > 0)
+    {
+        Mods = m_AdvertisedMods,
+    };
 
     public void Step()
     {
         Tick++;
-        if (!m_Started)
+        if (!m_Started && !IsWaitingForPlayers())
         {
-            m_Started = true;
-            m_Scripts.Raise("MatchStart");
+            Start();
         }
 
         ReceiveAll();
+        if (!m_Started)
+        {
+            // Everybody who is there already only has to be kept until it begins.
+            SkipInputs();
+            if (Tick % (uint)Settings.TickRate == 0)
+            {
+                // Also shows the others that the server is still there.
+                SendRoster();
+            }
+
+            DropSilentSessions();
+            SendReliable();
+            return;
+        }
+
         UpdatePhase();
         ThinkBots();
         foreach (Session session in m_Sessions.Values)
@@ -137,7 +161,7 @@ public sealed partial class GameServer : IDisposable
 
     public void Dispose()
     {
-        m_Writer.Begin(PacketType.ServerClosing);
+        m_Writer.Begin(PacketType.ServerClosing).Bool(ReloadRequested);
         // Repeated, because there is nobody left to resend it later.
         for (int i = 0; i < 3; i++)
         {

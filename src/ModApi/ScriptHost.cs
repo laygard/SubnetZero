@@ -25,6 +25,7 @@ public sealed class ScriptHost
 
     private readonly IScriptWorld m_World;
     private readonly List<ModScript> m_Mods = [];
+    private readonly List<NativeMod> m_Native = [];
     private int m_Depth;
     private int m_NextTimer = 1;
     private int m_NextMenu = 1;
@@ -45,9 +46,17 @@ public sealed class ScriptHost
     }
 
     /// <summary>Mods that were switched off because of too many errors.</summary>
-    public IReadOnlyList<string> Disabled => m_Mods.Where(mod => mod.Disabled).Select(mod => mod.Id).ToList();
+    public IReadOnlyList<string> Disabled => [.. m_Mods.Where(mod => mod.Disabled).Select(mod => mod.Id), .. m_Native.Where(mod => mod.Disabled).Select(mod => mod.ModId)];
 
-    public bool HasHandlers(string name) => m_Mods.Any(mod => !mod.Disabled && mod.Handlers.ContainsKey(name));
+    public bool HasHandlers(string name) => m_Mods.Any(mod => !mod.Disabled && mod.Handlers.ContainsKey(name)) || m_Native.Any(mod => !mod.Disabled && mod.Handlers.ContainsKey(name));
+
+    /// <summary>Starts a mod written in C#. It hears about everything after the Lua scripts.</summary>
+    public void Add(string modId, IServerMod mod)
+    {
+        var native = new NativeMod(this, modId);
+        m_Native.Add(native);
+        native.Guard(() => mod.Start(native));
+    }
 
     /// <summary>Tells all scripts about something. Values can be numbers, texts, bools, players, entities or vectors.</summary>
     public void Raise(string name, params (string Key, object? Value)[] values) => RaiseChangeable(name, values);
@@ -109,6 +118,30 @@ public sealed class ScriptHost
             }
         }
 
+        foreach (NativeMod mod in m_Native)
+        {
+            if (mod.Disabled || !mod.Handlers.TryGetValue(name, out List<Action<ModEvent>>? handlers))
+            {
+                continue;
+            }
+
+            var data = new ModEvent(name, values.ToDictionary(value => value.Key, value => value.Value), changeable is null ? null : result);
+            foreach (Action<ModEvent> handler in handlers.ToArray())
+            {
+                mod.Guard(() => handler(data));
+            }
+
+            if (changeable is not null)
+            {
+                if (data.Cancel)
+                {
+                    return null;
+                }
+
+                result = data.Number is double changed && double.IsFinite(changed) ? changed : result;
+            }
+        }
+
         return result;
     }
 
@@ -137,6 +170,7 @@ public sealed class ScriptHost
             }
         }
 
+        m_Native.ForEach(mod => mod.RunTimers(now));
         if (HasHandlers("Tick"))
         {
             Raise("Tick", ("time", now));
@@ -720,6 +754,106 @@ public sealed class ScriptHost
     private static string Trim(string text) => TextRules.Clean(text, 100);
 
     private static string FileReference(ModScript mod, string file) => file.Contains(':') ? file : $"{mod.Id}:{file}";
+
+    /// <summary>A mod in C#. No limits, but its errors do not stop the server either.</summary>
+    private sealed class NativeMod(ScriptHost host, string modId) : IServerModContext
+    {
+        public readonly Dictionary<string, List<Action<ModEvent>>> Handlers = [];
+
+        private readonly List<(int Id, double Due, double Interval, Action Action)> m_Timers = [];
+        private int m_Errors;
+
+        public string ModId => modId;
+        public IScriptWorld World => host.m_World;
+        public bool Disabled { get; private set; }
+
+        public void On(string name, Action<ModEvent> handler)
+        {
+            if (!m_KnownEvents.Contains(name) && !name.Contains(':'))
+            {
+                throw new ArgumentException($"unknown event '{name}'", nameof(name));
+            }
+
+            if (!Handlers.TryGetValue(name, out List<Action<ModEvent>>? handlers))
+            {
+                Handlers[name] = handlers = [];
+            }
+
+            handlers.Add(handler);
+        }
+
+        public void Emit(string name, params (string Key, object? Value)[] values)
+        {
+            if (!name.Contains(':'))
+            {
+                throw new ArgumentException("own events need the form 'my_mod:name'", nameof(name));
+            }
+
+            host.Raise(name, values);
+        }
+
+        public int After(double seconds, Action action) => AddTimer(seconds, 0, action);
+
+        public int Every(double seconds, Action action) => AddTimer(seconds, Math.Max(seconds, 0.001), action);
+
+        public void Cancel(int timer) => m_Timers.RemoveAll(entry => entry.Id == timer);
+
+        public void Log(string text) => World.Log(modId, text);
+
+        public void RunTimers(double now)
+        {
+            if (Disabled || m_Timers.Count == 0)
+            {
+                return;
+            }
+
+            foreach ((int id, double due, double interval, Action action) in m_Timers.Where(timer => timer.Due <= now).ToList())
+            {
+                int index = m_Timers.FindIndex(timer => timer.Id == id);
+                if (index < 0)
+                {
+                    // Cancelled by one of the others just now.
+                    continue;
+                }
+
+                if (interval > 0)
+                {
+                    m_Timers[index] = (id, Math.Max(due + interval, now), interval, action);
+                }
+                else
+                {
+                    m_Timers.RemoveAt(index);
+                }
+
+                Guard(action);
+            }
+        }
+
+        public void Guard(Action action)
+        {
+            try
+            {
+                action();
+            }
+            catch (Exception exception)
+            {
+                // Any kind of error can come out of foreign code.
+                Log($"error: {exception.GetType().Name}: {exception.Message}");
+                if (++m_Errors >= MaxErrors && !Disabled)
+                {
+                    Disabled = true;
+                    Log("switched off after too many errors");
+                }
+            }
+        }
+
+        private int AddTimer(double seconds, double interval, Action action)
+        {
+            int id = host.m_NextTimer++;
+            m_Timers.Add((id, World.Time + Math.Max(seconds, 0), interval, action));
+            return id;
+        }
+    }
 
     private sealed class Timer
     {

@@ -5,6 +5,8 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Net/SubnetZero.Net.csproj" />
     <ProjectReference Include="../../src/ModApi/SubnetZero.ModApi.csproj" />
+    <!-- Only built, not used directly: the tests load it like a mod that somebody has installed. -->
+    <ProjectReference Include="../../examples/example_streak/example_streak.csproj" ReferenceOutputAssembly="false" />
     <None Include="lua-basics.*" CopyToOutputDirectory="PreserveNewest" Link="lua/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

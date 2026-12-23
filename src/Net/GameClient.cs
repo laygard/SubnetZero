@@ -32,6 +32,12 @@ public enum DisconnectReason
     BadMods,
     Kicked,
     Left,
+
+    /// <summary>The server continues with other mods in a moment. Joining again loads what is new.</summary>
+    ModsChanged,
+
+    /// <summary>A mod with C# code is missing. Only the player can install it.</summary>
+    LibraryMissing,
 }
 
 /// <summary>
@@ -63,6 +69,7 @@ public sealed class GameClient : IDisposable
     private readonly Dictionary<ushort, RosterEntry[]> m_RosterParts = [];
     private readonly Dictionary<ushort, DisguiseMessage> m_Disguises = [];
     private readonly ModCache m_Cache;
+    private readonly TransferOptions m_Transfer;
     private readonly ReliableStream m_Reliable = new();
     private readonly PacketWriter m_MessageWriter = new();
     private readonly Queue<ServerMessage> m_Messages = new();
@@ -88,9 +95,10 @@ public sealed class GameClient : IDisposable
     private uint m_RosterTick;
     private uint m_Life;
 
-    public GameClient(IPEndPoint server, string playerName, string password, ModCache cache, IDatagramSocket? socket = null)
+    public GameClient(IPEndPoint server, string playerName, string password, ModCache cache, IDatagramSocket? socket = null, TransferOptions? transfer = null)
     {
         m_Cache = cache;
+        m_Transfer = transfer ?? new TransferOptions();
         m_ServerEndPoint = server;
         m_Name = TextRules.Clean(playerName, TextRules.MaxPlayerNameLength);
         m_Password = password;
@@ -129,9 +137,20 @@ public sealed class GameClient : IDisposable
     /// <summary>Details about a refused mod, in English.</summary>
     public string ReasonDetails { get; private set; } = "";
 
+    /// <summary>What has to be installed by hand, after <see cref="DisconnectReason.LibraryMissing"/>.</summary>
+    public CSharpModMissingException? MissingLibrary { get; private set; }
+
+    /// <summary>C# libraries that belong to this server and run on this computer, too.</summary>
+    public IReadOnlyList<CSharpMod> Libraries => m_Download?.Libraries ?? [];
+
     /// <summary>Transfer of missing mods: mod name, received and total bytes.</summary>
     public (string Mod, long Received, long Total) Progress =>
         m_Download is null ? ("", 0, 0) : (m_Download.CurrentMod, m_Download.ReceivedBytes, m_Download.TotalBytes);
+
+    public double? LoadingSecondsLeft => m_Download?.SecondsLeft;
+
+    /// <summary>How much of it came from other players, and how much was passed on to them.</summary>
+    public (long FromPlayers, long PassedOn) Exchange => m_Download is null ? (0, 0) : (m_Download.FromPlayersBytes, m_Download.SharedBytes);
 
     public Weapon ActiveWeapon => Weapons[m_State.Active.Weapon];
 
@@ -381,7 +400,7 @@ public sealed class GameClient : IDisposable
                 Disconnect(DisconnectReason.Kicked);
                 break;
             case PacketType.ServerClosing:
-                Disconnect(DisconnectReason.ServerClosed);
+                Disconnect(reader.Bool() ? DisconnectReason.ModsChanged : DisconnectReason.ServerClosed);
                 break;
         }
     }
@@ -430,13 +449,16 @@ public sealed class GameClient : IDisposable
         m_Joined = Now;
         m_LastHeard = Now;
         Status = ClientStatus.Loading;
-        if (m_Cache.Find(session.ContentHash) is ModContent content)
+        // Libraries are not part of the checksum, because they are never transferred. They have to be compared one by one.
+        ModContent? content = m_Cache.Find(session.ContentHash) is ModContent known && known.CSharpMods.All(mod => mod.Side == CSharpSide.Server) ? known : null;
+        if (content is null || m_Transfer.Share)
+        {
+            m_Download = new ModDownload(m_ServerEndPoint, session.Token, session.ContentHash, m_Cache, m_Transfer, content);
+        }
+
+        if (content is not null)
         {
             FinishLoading(content);
-        }
-        else
-        {
-            m_Download = new ModDownload(m_ServerEndPoint, session.Token, session.ContentHash, m_Cache);
         }
     }
 
@@ -464,6 +486,13 @@ public sealed class GameClient : IDisposable
         }
 
         Exception? error = download.Result.Exception?.InnerException;
+        if (error is CSharpModMissingException library)
+        {
+            MissingLibrary = library;
+            Disconnect(DisconnectReason.LibraryMissing);
+            return;
+        }
+
         ReasonDetails = error?.Message ?? "";
         Disconnect(error is ModException ? DisconnectReason.BadMods : DisconnectReason.ConnectionLost);
     }
@@ -480,6 +509,11 @@ public sealed class GameClient : IDisposable
         m_Content = content;
         m_State.Modifiers = MovementModifiers.None;
         Status = ClientStatus.Connected;
+        if (m_Download is not null)
+        {
+            m_Download.Playing = true;
+        }
+
         m_Reliable.Send(m_MessageWriter.Clear().Byte((byte)ClientMessageType.Ready));
     }
 

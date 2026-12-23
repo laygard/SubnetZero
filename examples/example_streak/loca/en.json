@@ -1,0 +1,5 @@
+{
+  "mod.example_streak.name": "Example: streaks",
+  "streak.running": "{0} is on a streak of {1}!",
+  "streak.ended": "{0} has ended the streak of {1}"
+}

@@ -60,6 +60,18 @@ public sealed class UserSettings
     /// <summary>Ids of the switched on mods, without the base game.</summary>
     public List<string> Mods { get; set; } = [];
 
+    /// <summary>Checksums of C# libraries the player has agreed to, with the name of the mod.</summary>
+    public Dictionary<string, string> TrustedLibraries { get; set; } = [];
+
+    /// <summary>Pass on mods of a server to other players there.</summary>
+    public bool ShareMods { get; set; } = true;
+
+    /// <summary>Space for mods received from servers. 0 for no limit.</summary>
+    public int ModCacheMegabytes { get; set; } = 4096;
+
+    /// <summary>A server that needs more than this is not joined. 0 for no limit.</summary>
+    public int ModDownloadMegabytes { get; set; } = 1024;
+
     public string Character { get; set; } = "";
 
     /// <summary>Chosen skin for each weapon or character.</summary>
@@ -104,6 +116,9 @@ public sealed class UserSettings
         settings.MouseSensitivity = Math.Clamp(settings.MouseSensitivity, 0.1f, 10f);
         settings.Quality = Math.Clamp(settings.Quality, 0, 2);
         settings.Mods ??= [];
+        settings.TrustedLibraries ??= [];
+        settings.ModCacheMegabytes = Math.Clamp(settings.ModCacheMegabytes, 0, 1_000_000);
+        settings.ModDownloadMegabytes = Math.Clamp(settings.ModDownloadMegabytes, 0, 1_000_000);
         settings.Skins ??= [];
         settings.HostRules ??= [];
         settings.HostMaps ??= [];

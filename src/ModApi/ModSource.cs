@@ -14,8 +14,18 @@ public sealed class ModException(string message) : Exception(message);
 /// <param name="Path">Relative to the mod folder, lower case, with forward slashes.</param>
 public sealed record ModFile(string Path, long Size, string Sha256);
 
+public enum ModOrigin
+{
+    /// <summary>Received from a server. Never contains code that runs here.</summary>
+    Network,
+    Folder,
+
+    /// <summary>The separate folder for mods with C# code, filled by hand.</summary>
+    CodeFolder,
+}
+
 /// <summary>The files of one mod, wherever they come from: a folder, or the cache after a download.</summary>
-public sealed class ModSource(string id, IReadOnlyList<ModFile> files, Func<ModFile, string> locate)
+public sealed class ModSource(string id, IReadOnlyList<ModFile> files, Func<ModFile, string> locate, ModOrigin origin = ModOrigin.Network)
 {
     private readonly Dictionary<string, ModFile> m_ByPath = files.ToDictionary(file => file.Path);
 
@@ -23,6 +33,7 @@ public sealed class ModSource(string id, IReadOnlyList<ModFile> files, Func<ModF
     public string Id { get; } = id;
 
     public IReadOnlyList<ModFile> Files { get; } = files;
+    public ModOrigin Origin { get; } = origin;
 
     public bool Contains(string path) => m_ByPath.ContainsKey(path);
 
@@ -32,7 +43,7 @@ public sealed class ModSource(string id, IReadOnlyList<ModFile> files, Func<ModF
 
     public string ReadText(string path) => File.ReadAllText(Locate(path)).Replace("\r\n", "\n");
 
-    public static ModSource FromFolder(string folder)
+    public static ModSource FromFolder(string folder, ModOrigin origin = ModOrigin.Folder)
     {
         string root = Path.GetFullPath(folder);
         string name = Path.GetFileName(root);
@@ -50,7 +61,7 @@ public sealed class ModSource(string id, IReadOnlyList<ModFile> files, Func<ModF
             files.Add(new ModFile(path, stream.Length, Convert.ToHexString(SHA256.HashData(stream))));
         }
 
-        return new ModSource(name, files, file => Path.Combine(root, file.Path));
+        return new ModSource(name, files, file => Path.Combine(root, file.Path), origin);
     }
 }
 

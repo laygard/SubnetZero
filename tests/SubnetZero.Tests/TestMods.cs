@@ -32,6 +32,24 @@ internal sealed class TestMods : IDisposable
         return file;
     }
 
+    /// <summary>Something large that cannot be compressed and is the same every time.</summary>
+    public TestMods AddLarge(string id, int megabytes, int seed = 1)
+    {
+        Add(id);
+        string file = Path.Combine(m_Folder, id, "assets", "large.ogg");
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        var random = new Random(seed);
+        byte[] block = new byte[1 << 20];
+        using FileStream stream = File.Create(file);
+        for (int i = 0; i < megabytes; i++)
+        {
+            random.NextBytes(block);
+            stream.Write(block);
+        }
+
+        return this;
+    }
+
     /// <summary>Loads the base game together with the given mods.</summary>
     public ModContent Load(params IEnumerable<string> mods) => ModContent.LoadFolders([TestMatch.ModsFolder, m_Folder], mods);
 

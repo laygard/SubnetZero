@@ -31,3 +31,6 @@ Thumbs.db
 *.pfx
 *.keystore
 *.log
+
+# C# mods are installed by hand and never belong into the repository
+/csharp_mods/

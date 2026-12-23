@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <InternalsVisibleTo Include="SubnetZero.Tests" />
     <ProjectReference Include="../Core/SubnetZero.Core.csproj" />
     <ProjectReference Include="../ModApi/SubnetZero.ModApi.csproj" />
   </ItemGroup>

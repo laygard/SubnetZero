@@ -2,6 +2,27 @@
 
 Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 
+## Phase 8
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Verteilung zwischen Clients | Eigene Umsetzung statt einer fertigen Bibliothek wie MonoTorrent | BitTorrent kennt keine Anmeldung: Jeder im Netz könnte mitladen. Dazu kämen Torrent-Dateien, Tracker und ein zweiter Port. Gebraucht werden nur Blöcke, Prüfsummen und ein Verteiler, der ohnehin schon alle Spieler kennt. Außerdem waren beim Bauen keine fremden Pakete erreichbar. |
+| Wer lädt wo? | Der Host entscheidet für jeden Block | Er weiß, wer was schon hat. So geht jeder Block nur einmal vom Host aus, ohne dass Clients miteinander verhandeln müssen. |
+| Ausfälle | Nach 2 s ohne Fortschritt springt der Host selbst ein, unzuverlässige Quellen werden gemieden | Beitreten klappt auch, wenn eine Firewall alle Clients voneinander trennt. |
+| Prüfung | Jeder Block einzeln mit SHA-256, danach die ganze Datei | Ein kaputter Block fällt sofort auf und wird neu geholt, nicht erst nach 200 MB. |
+| Weitergeben im Spiel | Höchstens 1 MB/s, abschaltbar | Der Ping soll nicht leiden. |
+| Wechsel der Mods | Der Server startet auf demselben Port neu, alle treten von selbst wieder bei | Ein halb gewechselter Zustand ist damit unmöglich. Der Punktestand beginnt ohnehin mit jedem Match neu. |
+| Warten nach dem Wechsel | Höchstens 60 s, einstellbar | Ein langsamer Rechner soll nicht alle aufhalten. Wer später fertig wird, steigt ein. |
+| Erlaubnis für C# | Gilt für die Prüfsumme der Datei, nicht für den Namen | Eine ausgetauschte DLL läuft nie ungefragt. Geprüft werden genau die Bytes, die danach laufen. |
+| Eigener Ordner für C# | `csharp_mods`, im normalen Ordner ein Fehler | Niemand schaltet Programmcode versehentlich ein. |
+| Kein Schutzkäfig für C# | Klare Warnung statt Versprechen | .NET kann Code nicht sicher einsperren. |
+| Prüfsummen zwischen Host und Clients | Kommen vom Host und sind nicht signiert | Sie schützen vor Übertragungsfehlern und vor falschen Blöcken anderer Spieler, nicht vor einem bösartigen Host. Dessen Mods können aber nur Daten und Lua auf seinem eigenen Server sein. |
+
+### Bewusst noch nicht enthalten
+
+- Mods am dedizierten Server im laufenden Betrieb wechseln: Phase 10 mit der Verwaltung.
+- Ein C#-Beispiel für die Client-Seite: Die Schnittstelle ist da, aber was unter `Scene` liegt, ändert sich noch.
+
 ## Phase 7
 
 | Thema | Entscheidung | Grund |

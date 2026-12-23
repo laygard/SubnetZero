@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Threading;
@@ -13,31 +16,56 @@ public sealed record ServerStatus(int Players, double AverageTickMilliseconds, d
 /// <summary>Runs a server on its own thread, so a slow frame in the host's game never slows down the others.</summary>
 public sealed class ServerHost : IDisposable
 {
+    // Windows keeps whole ranges of ports for itself, but only for TCP. The next free one can be far away.
+    private const int AnyPortAttempts = 500;
     private const int PortAttempts = 20;
 
-    private readonly GameServer m_Server;
     private readonly LanDiscoveryResponder? m_Discovery;
-    private readonly ModFileServer m_Files;
     private readonly Thread m_Thread;
+    private readonly Action<string>? m_Log;
+    private readonly HashSet<string> m_TrustedLibraries;
+    private volatile Running m_Running;
+    private volatile Plan? m_Next;
     private volatile bool m_Stop;
     private volatile ServerStatus m_Status = new(0, 0, 0, 0, 0);
     private volatile Exception? m_Error;
 
-    private ServerHost(GameServer server, LanDiscoveryResponder? discovery, ModFileServer files)
+    private ServerHost(Running running, HashSet<string> trustedLibraries, Action<string>? log)
     {
-        m_Files = files;
-        m_Server = server;
-        m_Discovery = discovery;
+        m_Running = running;
+        Port = running.Server.Port;
+        m_TrustedLibraries = trustedLibraries;
+        m_Log = log;
+        try
+        {
+            m_Discovery = new LanDiscoveryResponder(new LanGuard(), () => m_Running.Server.Describe());
+        }
+        catch (SocketException)
+        {
+            // Reported through IsDiscoverable; hosting still works.
+        }
+
         m_Thread = new Thread(Run) { Name = "SubnetZero server", IsBackground = true, Priority = ThreadPriority.AboveNormal };
     }
 
-    public int Port => m_Server.Port;
-    public GameSettings Settings => m_Server.Settings;
+    /// <summary>Stays the same when the mods change, also in the moment between the old and the new server.</summary>
+    public int Port { get; }
+
+    /// <summary>Content of mods this computer has sent itself.</summary>
+    public long ModBytesSent => m_Running.Files.SentBytes;
+
+    public GameSettings Settings => m_Running.Server.Settings;
+
+
     /// <summary>New rules for the running server. They count from the next round on.</summary>
-    public void ChangeSettings(GameSettings settings) => m_Server.ChangeSettings(settings);
+    public void ChangeSettings(GameSettings settings)
+    {
+        m_Running.Files.MegabytesPerSecond = ModSpeed(settings);
+        m_Running.Server.ChangeSettings(settings);
+    }
 
     public ServerStatus Status => m_Status;
-    public uint Ticks => m_Server.Tick;
+    public uint Ticks => m_Running.Server.Tick;
 
     /// <summary>False if the search port is taken by another program. Players can then only join by address.</summary>
     public bool IsDiscoverable => m_Discovery is not null;
@@ -45,36 +73,35 @@ public sealed class ServerHost : IDisposable
     /// <summary>Set if the server stopped unexpectedly.</summary>
     public Exception? Error => m_Error;
 
+    /// <summary>
+    /// Other mods, from the next match on. Everybody gets what is new automatically, and the match waits for them for a while.
+    /// Reads all new files, so better not on the thread that draws the picture.
+    /// </summary>
+    /// <param name="now">Ends the running match at once.</param>
+    /// <exception cref="ModException">The mods do not work. Then everything stays as it is.</exception>
+    public void ChangeMods(ModContent content, GameSettings settings, IEnumerable<string>? trustedLibraries = null, bool now = false)
+    {
+        m_TrustedLibraries.UnionWith(trustedLibraries ?? []);
+        if (!content.Maps.ContainsKey(settings.MapId) || !content.Modes.ContainsKey(settings.ModeId))
+        {
+            throw new ModException($"'{settings.MapId}' or '{settings.ModeId}' does not exist with these mods.");
+        }
+
+        using (var trial = new CSharpLoader())
+        {
+            LoadLibraries(content, trial, m_TrustedLibraries);
+        }
+
+        m_Next = new Plan(content, BlockPlan.Create(content), settings, now);
+    }
+
+    /// <param name="trustedLibraries">Checksums of C# libraries the user has agreed to.</param>
     /// <exception cref="ModException">The map or mode does not exist.</exception>
     /// <exception cref="SocketException">No free port.</exception>
-    public static ServerHost Start(GameSettings settings, ModContent content, int port = Protocol.DefaultGamePort, Action<string>? log = null)
+    public static ServerHost Start(GameSettings settings, ModContent content, int port = Protocol.DefaultGamePort, Action<string>? log = null, IEnumerable<string>? trustedLibraries = null)
     {
-        var guard = new LanGuard();
-        var tokens = new System.Collections.Concurrent.ConcurrentDictionary<ulong, bool>();
-        (UdpDatagramSocket socket, ModFileServer files) = OpenSockets(content, port, tokens);
-        GameServer server;
-        try
-        {
-            server = new GameServer(settings, content, socket, guard, log, tokens);
-        }
-        catch
-        {
-            files.Dispose();
-            socket.Dispose();
-            throw;
-        }
-
-        LanDiscoveryResponder? discovery = null;
-        try
-        {
-            discovery = new LanDiscoveryResponder(new LanGuard(), server.Describe);
-        }
-        catch (SocketException)
-        {
-            // Reported through IsDiscoverable; hosting still works.
-        }
-
-        var host = new ServerHost(server, discovery, files);
+        HashSet<string> trusted = [.. trustedLibraries ?? []];
+        var host = new ServerHost(Open(new Plan(content, BlockPlan.Create(content), settings, false), port, port == 0 ? AnyPortAttempts : PortAttempts, 0, trusted, log), trusted, log);
         host.m_Thread.Start();
         return host;
     }
@@ -85,9 +112,33 @@ public sealed class ServerHost : IDisposable
         m_Thread.Join();
     }
 
+    /// <summary>The host may have chosen another speed under the rules.</summary>
+    private static double ModSpeed(GameSettings settings) => CommonRules.Apply(settings, settings.Rules).ModMegabytesPerSecond;
+
+    private static Running Open(Plan plan, int port, int attempts, int expectedPlayers, HashSet<string> trusted, Action<string>? log)
+    {
+        var tokens = new ConcurrentDictionary<ulong, bool>();
+        (UdpDatagramSocket socket, ModFileServer files) = OpenSockets(plan, port, attempts, tokens);
+        var libraries = new CSharpLoader();
+        try
+        {
+            var server = new GameServer(plan.Settings, plan.Content, socket, new LanGuard(), log, tokens, LoadLibraries(plan.Content, libraries, trusted)) { ExpectedPlayers = expectedPlayers };
+            return new Running(server, files, libraries);
+        }
+        catch
+        {
+            libraries.Dispose();
+            files.Dispose();
+            socket.Dispose();
+            throw;
+        }
+    }
+
+    private static List<(string, IServerMod)> LoadLibraries(ModContent content, CSharpLoader loader, HashSet<string> trusted) =>
+        content.CSharpMods.Select(mod => (mod.ModId, loader.Load<IServerMod>(mod, trusted.Contains))).ToList();
+
     /// <summary>Game and mod files use the same port number, once as UDP and once as TCP.</summary>
-    private static (UdpDatagramSocket Socket, ModFileServer Files) OpenSockets(
-        ModContent content, int port, System.Collections.Concurrent.ConcurrentDictionary<ulong, bool> tokens)
+    private static (UdpDatagramSocket Socket, ModFileServer Files) OpenSockets(Plan plan, int port, int attempts, ConcurrentDictionary<ulong, bool> tokens)
     {
         for (int attempt = 0; ; attempt++)
         {
@@ -95,12 +146,33 @@ public sealed class ServerHost : IDisposable
             try
             {
                 socket = new UdpDatagramSocket(IPAddress.Any, port == 0 ? 0 : port + attempt);
-                return (socket, new ModFileServer(content, socket.LocalPort, tokens));
+                return (socket, new ModFileServer(plan.Content, plan.Blocks, socket.LocalPort, tokens, ModSpeed(plan.Settings)));
             }
-            catch (SocketException) when (attempt < PortAttempts - 1)
+            catch (SocketException) when (attempt < attempts - 1)
             {
                 // Another server is running on this computer. The search tells clients the actual port.
                 socket?.Dispose();
+            }
+        }
+    }
+
+    /// <summary>Ends the old server and starts the new one at the same address. The players come back by themselves.</summary>
+    private void Replace(Plan plan)
+    {
+        int players = m_Running.Server.PlayerCount;
+        m_Running.Server.RequestReload();
+        m_Running.Dispose();
+        for (int attempt = 0; ; attempt++)
+        {
+            try
+            {
+                m_Running = Open(plan, Port, 1, players, m_TrustedLibraries, m_Log);
+                return;
+            }
+            catch (SocketException) when (attempt < 40 && !m_Stop)
+            {
+                // The system may need a moment until the address is free again.
+                Thread.Sleep(50);
             }
         }
     }
@@ -118,14 +190,15 @@ public sealed class ServerHost : IDisposable
         finally
         {
             m_Discovery?.Dispose();
-            m_Files.Dispose();
-            m_Server.Dispose();
+            m_Running.Dispose();
         }
     }
 
     private void Loop()
     {
-        double interval = (double)Stopwatch.Frequency / m_Server.Settings.TickRate;
+        GameServer server = m_Running.Server;
+        Plan? announced = null;
+        double interval = (double)Stopwatch.Frequency / server.Settings.TickRate;
         double next = Stopwatch.GetTimestamp();
         double total = 0;
         double worst = 0;
@@ -134,16 +207,34 @@ public sealed class ServerHost : IDisposable
         int ticks = 0;
         while (!m_Stop)
         {
+            if (m_Next is Plan plan)
+            {
+                if (plan.Now || server.ReloadRequested)
+                {
+                    m_Next = null;
+                    Replace(plan);
+                    server = m_Running.Server;
+                    lastBytes = 0;
+                    next = Stopwatch.GetTimestamp();
+                }
+                else if (announced != plan)
+                {
+                    announced = plan;
+                    server.ReloadAfterMatch();
+                    server.Announce("mods.after_match");
+                }
+            }
+
             long started = Stopwatch.GetTimestamp();
-            m_Server.Step();
+            server.Step();
             m_Discovery?.Poll();
             double elapsed = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
             total += elapsed;
             worst = Math.Max(worst, elapsed);
-            if (++ticks == m_Server.Settings.TickRate)
+            if (++ticks == server.Settings.TickRate)
             {
-                m_Status = new ServerStatus(m_Server.PlayerCount, total / ticks, worst, m_Server.BytesSent - lastBytes, late);
-                lastBytes = m_Server.BytesSent;
+                m_Status = new ServerStatus(server.PlayerCount, total / ticks, worst, server.BytesSent - lastBytes, late);
+                lastBytes = server.BytesSent;
                 (total, worst, ticks) = (0, 0, 0);
             }
 
@@ -174,6 +265,18 @@ public sealed class ServerHost : IDisposable
                     Thread.Yield();
                 }
             }
+        }
+    }
+
+    private sealed record Plan(ModContent Content, BlockPlan Blocks, GameSettings Settings, bool Now);
+
+    private sealed record Running(GameServer Server, ModFileServer Files, CSharpLoader Libraries) : IDisposable
+    {
+        public void Dispose()
+        {
+            Files.Dispose();
+            Server.Dispose();
+            Libraries.Dispose();
         }
     }
 }

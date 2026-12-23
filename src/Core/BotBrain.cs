@@ -30,6 +30,7 @@ public readonly record struct BotCommand(InputButtons Buttons, float Yaw, float 
 /// <summary>Turns what a bot perceives into the same inputs a player would give. Has no other influence on the game.</summary>
 public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, BotSkill skill, int seed)
 {
+    private const double LongestStandSeconds = 6;
     private const float ForgetSeconds = 6;
     private const float StuckSeconds = 0.7f;
     private const float CornerReached = 0.45f;
@@ -52,6 +53,8 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
     private double m_ProgressAt;
     private Vector3 m_ProgressPosition;
     private int m_StuckCount;
+    private double m_StoodSince;
+    private Vector3 m_StoodPosition;
     private double m_JumpUntil;
     private double m_WatchUntil;
     private float m_WatchYaw;
@@ -217,7 +220,14 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
             m_FirePressed = false;
         }
 
-        if (melee || distance > 45)
+        if (Vector3.Distance(state.Position, m_StoodPosition) > 1)
+        {
+            (m_StoodSince, m_StoodPosition) = (time, state.Position);
+        }
+
+        // Two who cannot hit each other from where they are would otherwise stand there forever.
+        bool stands = time - m_StoodSince > LongestStandSeconds;
+        if (melee || stands || distance > 45)
         {
             buttons |= Towards(state, enemy.Position);
         }

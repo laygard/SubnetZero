@@ -9,5 +9,6 @@
   <Project Path="src/Net/SubnetZero.Net.csproj" />
   <Project Path="src/DedicatedServer/SubnetZero.DedicatedServer.csproj" />
   <Project Path="src/Game/SubnetZero.csproj" />
+  <Project Path="examples/example_streak/example_streak.csproj" />
   <Project Path="tests/SubnetZero.Tests/SubnetZero.Tests.csproj" />
 </Solution>

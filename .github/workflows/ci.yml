@@ -93,6 +93,16 @@ jobs:
           cat host.log join.log
           test $joined -eq 0 && test $hosted -eq 0 || exit 1
           ! grep -E "SCRIPT ERROR|Unhandled|Exception" host.log join.log
+      - name: Mod in C#, agreed to and switched on in the running game
+        run: |
+          set -uo pipefail
+          dotnet build examples/example_streak -c Release
+          XDG_DATA_HOME="$RUNNER_TEMP/mods" timeout 150 godot --headless --path src/Game -- --autotest mods --code-mod "$PWD/examples/example_streak/bin/example_streak" 2>&1 | tee mods.log
+          grep -q "AUTOTEST mods PASSED" mods.log && ! grep -E "SCRIPT ERROR|Unhandled|Exception" mods.log
+      - uses: actions/upload-artifact@v7
+        with:
+          name: example_streak
+          path: examples/example_streak/bin/example_streak
       - name: Screenshots with software rendering
         continue-on-error: true
         timeout-minutes: 20
@@ -107,6 +117,9 @@ jobs:
               -- --autotest $role --screenshots "$PWD/screenshots" > shots-$role.log 2>&1 &
           done
           wait
+          XDG_DATA_HOME="$RUNNER_TEMP/shots-mods" timeout 200 xvfb-run -a -s "-screen 0 960x540x24" godot --path src/Game --audio-driver Dummy \
+            --rendering-method gl_compatibility --windowed --resolution 960x540 \
+            -- --autotest mods --code-mod "$PWD/examples/example_streak/bin/example_streak" --screenshots "$PWD/screenshots" > shots-mods.log 2>&1
           # Two at a time, more would slow each other down.
           for pair in "tour tactical" "gungame armory" "ttt prophunt"; do
             for role in $pair; do
@@ -234,3 +247,16 @@ jobs:
           cat host.log join.log
           echo "exit codes: join $joined, host $hosted"
           test $joined -eq 0 && test $hosted -eq 0
+      - uses: actions/download-artifact@v8
+        with:
+          name: example_streak
+          path: example_streak
+      - name: The exported game runs a mod in C#
+        shell: bash
+        run: |
+          set +e -uo pipefail
+          # Printed live, so that something can be seen if the game hangs. Perl exists on all three systems, "timeout" does not.
+          perl -e 'alarm 200; exec @ARGV' ${{ matrix.start }} --headless -- --autotest mods --code-mod "$GITHUB_WORKSPACE/example_streak" 2>&1 | tee mods.log
+          code=${PIPESTATUS[0]}
+          echo "exit code $code"
+          test $code -eq 0

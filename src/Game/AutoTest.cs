@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Godot;
 using SubnetZero.Core;
@@ -12,10 +13,12 @@ namespace SubnetZero.Game;
 /// one hosts, the other finds it by LAN search, joins, walks and shoots.
 /// "tour" shows the arena with several simulated players and takes pictures, "tactical" a round of the tactical mode,
 /// "gungame" bots in that mode and "armory" the newer weapons, "ttt" and "prophunt" those modes.
-/// Start with: godot -- --autotest host|join|tour|tactical|gungame|armory|ttt|prophunt [--screenshots folder]
+/// "mods" agrees to the mod in C# from --code-mod and changes to it while a match is running.
+/// Start with: godot -- --autotest host|join|tour|tactical|gungame|armory|ttt|prophunt|mods [--screenshots folder]
 /// </summary>
 public sealed partial class AutoTest : Node
 {
+    private const string CodeMod = "example_streak";
     private const double TimeoutSeconds = 90;
     private const double TourTimeoutSeconds = 300;
 
@@ -36,6 +39,9 @@ public sealed partial class AutoTest : Node
     private bool m_WasHit;
     private bool m_ReachedLane;
     private bool m_SawResult;
+    private double? m_ServerSeenAt;
+    private int m_ModStep;
+    private double m_NextModStep = 1;
 
     private AutoTest(Main main, string role, string? screenshotFolder)
     {
@@ -61,8 +67,8 @@ public sealed partial class AutoTest : Node
             "ttt" => new() { ["base:ttt"] = new() { Values = new() { ["prepare_time"] = 12 } } },
             _ => [],
         },
-        HostBots = m_Role switch { "tactical" => 10, "gungame" => 7, _ => 0 },
-        HostKillLimit = m_Tour is null ? 1 : 30,
+        HostBots = m_Role switch { "tactical" => 10, "gungame" => 7, "mods" => 3, _ => 0 },
+        HostKillLimit = m_Tour is null && m_Role != "mods" ? 1 : 30,
         // Only the host switches these on. The guest has to get everything from the host.
         Mods = m_Hosting || m_Tour is not null ? ["example_weapon", "example_skin", "example_character", "example_double_jump", "example_map"] : [],
         Character = m_Hosting ? "example_character:robot" : "",
@@ -76,6 +82,18 @@ public sealed partial class AutoTest : Node
         if (index < 0 || index + 1 >= arguments.Length)
         {
             return null;
+        }
+
+        if (Argument("--code-mod") is string mod)
+        {
+            // The way a player installs it: by hand into the folder of the user.
+            string target = Path.Combine(ProjectSettings.GlobalizePath(Main.UserCodeFolder), CodeMod);
+            foreach (string file in Directory.GetFiles(mod, "*", SearchOption.AllDirectories))
+            {
+                string copy = Path.Combine(target, Path.GetRelativePath(mod, file));
+                Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+                File.Copy(file, copy, overwrite: true);
+            }
         }
 
         return new AutoTest(main, arguments[index + 1], Argument("--screenshots"));
@@ -107,6 +125,12 @@ public sealed partial class AutoTest : Node
             return;
         }
 
+        if (m_Role == "mods")
+        {
+            DriveMods();
+            return;
+        }
+
         if (m_Main.Session is null)
         {
             DriveMenus();
@@ -121,6 +145,80 @@ public sealed partial class AutoTest : Node
             bool complete = client.Content.Characters.Count == 2 && client.Content.Mods.Count == 6;
             Finish(complete, $"search, join, mods ({client.Progress.Received / 1024} KB loaded), movement, hits and match end; ping {client.PingMilliseconds:F1} ms");
         }
+    }
+
+    /// <summary>Uses the menus like a player: warning, agreement, hosting, other mods in the running game.</summary>
+    private void DriveMods()
+    {
+        if (m_Time < m_NextModStep)
+        {
+            return;
+        }
+
+        m_NextModStep = m_Time + 1;
+        GameClient? client = m_Main.Session?.Client;
+        bool playing = client is { Status: ClientStatus.Connected, Alive: true };
+        switch (m_ModStep)
+        {
+            case 0:
+                m_Main.ShowModsMenu();
+                break;
+            case 1:
+                Screenshot("menu");
+                break;
+            case 2 when SelectLine("C#"):
+                break;
+            case 3:
+                if (!m_Main.Menu.ShownText.Contains(Loca.Text("mods.code_yes")) || m_Main.Settings.Mods.Count > 0)
+                {
+                    Finish(false, $"no warning: {m_Main.Menu.ShownText}");
+                }
+
+                Screenshot("warning");
+                break;
+            case 4 when SelectLine(Loca.Text("mods.code_yes")):
+                break;
+            case 5 when m_Main.Settings.Mods.Contains(CodeMod):
+                // Agreed to, but the match starts without it.
+                SelectLine("C#");
+                break;
+            case 6 when m_Main.Settings.Mods.Count == 0:
+                m_Main.StartHosting();
+                break;
+            case 7 when playing && client!.Content.Mods.Count == 1:
+                m_Main.ShowModsMenu();
+                break;
+            case 8 when SelectLine("C#"):
+                break;
+            case 9 when m_Main.Settings.Mods.Contains(CodeMod):
+                Screenshot("in-game");
+                break;
+            case 10 when SelectLine(Loca.Text("mods.use_now")):
+                break;
+            case 11 when playing && client!.Content.Mods.Any(mod => mod.Id == CodeMod):
+                m_NextModStep = m_Time + 3;
+                break;
+            case 12:
+                Screenshot("changed");
+                break;
+            case 13:
+                // The bots may have won in the meantime, that does not matter here.
+                bool running = client?.Status == ClientStatus.Connected && m_Main.Session!.Host is { Error: null };
+                Finish(running, "warning, agreement and change of mods in the running game");
+                break;
+            default:
+                return;
+        }
+
+        m_ModStep++;
+    }
+
+    /// <summary>Chooses the first entry with this text, on the next page if necessary.</summary>
+    private bool SelectLine(string text)
+    {
+        string? line = m_Main.Menu.ShownText.Split('\n').FirstOrDefault(line => line.Length > 0 && char.IsAsciiDigit(line[0]) && line.Contains(text));
+        m_Main.Menu.Select(line is null ? 9 : line[0] - '0');
+        return line is not null;
     }
 
     private void DriveMenus()
@@ -165,7 +263,8 @@ public sealed partial class AutoTest : Node
         else if (m_Main.Menu.ShownText.Contains("2. Autotest"))
         {
             Screenshot("server-list");
-            if (m_Time > 4)
+            m_ServerSeenAt ??= m_Time;
+            if (m_Time > m_ServerSeenAt + 1.5)
             {
                 m_Main.Menu.Select(2);
             }

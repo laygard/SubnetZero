@@ -196,5 +196,6 @@
   "prop.tires": "Tires",
   "prop.chair": "Chair",
   "prop.plant": "Plant",
-  "prop.cable_drum": "Cable drum"
+  "prop.cable_drum": "Cable drum",
+  "phase.loading": "Waiting for players who are still loading"
 }
