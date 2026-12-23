@@ -130,6 +130,7 @@ Die Größe der Trefferzonen legt das Spiel fest, nicht das Modell: 1,80 m stehe
 | `crouch`, `crouch_walk` | Geduckt stehen, geduckt gehen (1,28 m/s) |
 | `jump`, `death` | In der Luft, Fallen |
 | `hold_long`, `hold_short` | Haltung der Arme mit langer und kurzer Waffe |
+| `hold_compact`, `hold_dual` | Mit Waffen, deren `support_hand` näher als 18 cm am Griff liegt, und mit einer Waffe in jeder Hand. Fehlen sie, gilt `hold_long` oder `hold_short` |
 
 Brust und Arme folgen `hold_…`, alles andere der Bewegung. Fehlende Animationen werden übersprungen.
 

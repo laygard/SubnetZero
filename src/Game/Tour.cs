@@ -206,11 +206,11 @@ internal sealed class Tour(Main main, bool isShort, string role)
         void Step(double seconds, Action action) => m_Steps.Enqueue((seconds, action));
 
         Step(3, () => (m_Slot, m_AimAtOthers) = (0, true));
-        Step(0.5, () => screenshot("gungame"));
+        Step(0.5, () => screenshot("start"));
         Step(40, () => m_Buttons = InputButtons.Fire);
-        Step(0.5, () => screenshot("gungame-later"));
+        Step(0.5, () => screenshot("later"));
         Step(1, () => main.Session!.ShowScore = true);
-        Step(0.5, () => screenshot("gungame-score"));
+        Step(0.5, () => screenshot("score"));
         Step(1, () =>
         {
             main.Session!.ShowScore = false;
@@ -221,7 +221,7 @@ internal sealed class Tour(Main main, bool isShort, string role)
         });
         for (int i = 1; i <= 4; i++)
         {
-            string name = $"gungame-figure-{i}";
+            string name = $"figure-{i}";
             Step(2, () =>
             {
                 ShowFigure();
@@ -236,9 +236,9 @@ internal sealed class Tour(Main main, bool isShort, string role)
         void Step(double seconds, Action action) => m_Steps.Enqueue((seconds, action));
 
         Step(1, () => main.ShowWeaponMenu());
-        Step(0.5, () => screenshot("armory-menu"));
+        Step(0.5, () => screenshot("menu"));
         Step(1, () => main.ShowWeaponClass("weapons.rifles", WeaponClass.Rifle));
-        Step(0.5, () => screenshot("armory-rifles"));
+        Step(0.5, () => screenshot("rifles"));
         Step(0.5, () =>
         {
             main.Menu.Select(0);
@@ -255,7 +255,7 @@ internal sealed class Tour(Main main, bool isShort, string role)
                 main.Session.Client.Buy($"base:{name}");
                 m_Slot = (byte)weapons[weapons.NumberOf($"base:{name}")].Slot;
             });
-            Step(0.3, () => screenshot($"armory-{name}"));
+            Step(0.3, () => screenshot(name));
         }
     }
 

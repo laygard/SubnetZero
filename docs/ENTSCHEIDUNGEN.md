@@ -15,6 +15,7 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Team | Jeder hat seine eigene Reihe, das Team steht so gut wie sein bester Spieler | Einfach zu verstehen, niemand bremst die anderen. |
 | Feuerstoß | Zwei neue Felder in den Waffendaten | Jede Waffe aus einer Mod kann das nutzen. |
 | Machete | Ersetzt das Messer, sperrbar | Das Messer selbst hat jeder und bleibt erlaubt. |
+| Haltung der Arme | Berechnung startet aus gebeugten Armen, eigene Haltung für kurze Waffen | Vorher lagen die Hände bis zu 20 cm neben dem Griff. |
 | Doppelpistolen | Ein Modell mit beiden Pistolen, eigene Armhaltung, das Mündungsfeuer wechselt | Für die Regeln ist es eine normale Waffe. |
 
 ### Bewusst noch nicht enthalten

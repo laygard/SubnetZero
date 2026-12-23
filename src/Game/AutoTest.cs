@@ -54,7 +54,7 @@ public sealed partial class AutoTest : Node
         HostRules = m_Role switch
         {
             "tactical" => new() { ["base:tactical"] = new() { Values = new() { ["start_money"] = 9000, ["buy_time"] = 10 } } },
-            "armory" => new() { ["base:tactical"] = new() { Values = new() { ["unlimited_money"] = 1 } } },
+            "armory" => new() { ["base:tactical"] = new() { Values = new() { ["start_money"] = 100000, ["max_money"] = 100000 } } },
             _ => [],
         },
         HostBots = m_Role switch { "tactical" => 10, "gungame" => 7, _ => 0 },

@@ -325,8 +325,8 @@ class Puppet:
                 self.targets[limb + tail], self.targets[limb + tail + "_pole"] = target, knee
                 ik = rig.pose.bones[limb + tail].constraints.new("IK")
                 ik.target, ik.pole_target, ik.chain_count = target, knee, 2
-                # The bones' z axis looks to the front at rest: arms bend backwards, legs forwards.
-                ik.pole_angle = math.radians(-90 if limb == "lower_arm" else 90)
+                ik.iterations = 500
+                ik.pole_angle = math.radians(90)
             for end in ("hand", "foot"):
                 target = empty(end + tail)
                 self.targets[end + tail] = target
@@ -350,6 +350,9 @@ class Puppet:
         hip_bone.location = hip_bone.bone.matrix_local.to_quaternion().inverted() @ Vector(hips)
         for name, degrees in (("hips", hips_turn), ("spine", spine), ("chest", chest), ("head", head)):
             turn(name, degrees)
+        for tail in ("_r", "_l"):
+            # The solver does not find a bent arm if it starts from a straight one.
+            bones["lower_arm" + tail].rotation_quaternion = Quaternion((1, 0, 0), math.radians(-70))
         weapon = bones["weapon"]
         shift = Vector(grip) - Vector(BONES["weapon"][1])
         # The turned chest must not turn the weapon with it.
@@ -440,6 +443,8 @@ def falling(t):
 
 LONG = dict(chest=(0, 0, -24), head_turn=(0, -6, 18))
 SHORT = dict(chest=(0, 0, 0), grip=(0.015, 0.47, 1.43), short=True)
+# For weapons whose second grip is close to the first.
+COMPACT = dict(chest=(0, 0, -16), grip=(0.07, 0.36, 1.385), support=(0, 0.12, -0.03))
 # One weapon in each hand, as far apart as in the model of the weapon.
 PAIR = dict(chest=(0, 0, 0), grip=(0.17, 0.46, 1.42), support=(-0.34, 0, 0), pair=True)
 
@@ -456,6 +461,7 @@ CLIPS = {
     "hold_long": (3.0, still(), True),
     "hold_short": (3.0, still(), True),
     "hold_dual": (3.0, still(), True),
+    "hold_compact": (3.0, still(), True),
 }
 
 
@@ -464,12 +470,12 @@ def animate(rig, puppet):
     scene.render.fps = 30
     recorded = {}
     for name, (seconds, frame, loop) in CLIPS.items():
-        count = max(2, round(seconds * 30)) if name not in ("idle", "crouch", "hold_long", "hold_short", "hold_dual", "jump") else 12
+        count = max(2, round(seconds * 30)) if name not in ("idle", "crouch", "hold_long", "hold_short", "hold_dual", "hold_compact", "jump") else 12
         poses = []
         for i in range(count + 1):
             values = frame(i / count)
             if name != "death":
-                style = SHORT if name == "hold_short" else PAIR if name == "hold_dual" else LONG
+                style = {"hold_short": SHORT, "hold_dual": PAIR, "hold_compact": COMPACT}.get(name, LONG)
                 values["chest"] = style["chest"]
                 if style is not LONG:
                     values.update(style)
@@ -623,7 +629,7 @@ def export_arms(target, rig, body, recorded):
         copy.data.shade_smooth()
         bpy.context.scene.collection.objects.link(copy)
         created.append(copy)
-    for image in {node.image for slot in body.material_slots for node in slot.material.node_tree.nodes if node.type == "TEX_IMAGE"}:
+    for image in {node.image for slot in body.material_slots for node in slot.material.node_tree.nodes if node.type == "TEX_IMAGE" and node.image}:
         image.scale(1024, 1024)
     bpy.ops.object.select_all(action="DESELECT")
     for item in created:
