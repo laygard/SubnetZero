@@ -45,6 +45,9 @@ public struct PlayerState
     /// <summary>Shots that still follow by themselves after the trigger was pulled.</summary>
     public byte BurstLeft;
 
+    /// <summary>For weapons that have to get up to speed before they fire.</summary>
+    public ushort SpinTicks;
+
     public bool TriggerHeld;
 
     /// <summary>Changes made by mods. Part of the state, so clients predict them correctly.</summary>

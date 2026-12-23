@@ -112,6 +112,11 @@ public interface IScriptEntity
 
 public readonly record struct ScriptHit(Vector3 Position, float Distance, IScriptPlayer? Player);
 
+/// <summary>One piece of the loose decoration.</summary>
+/// <param name="Yaw">Degrees.</param>
+/// <param name="Loaded">Whether something stands on it.</param>
+public readonly record struct ScriptDecor(int Id, string Type, Vector3 Position, float Yaw, bool Broken, bool Loaded);
+
 /// <summary>The part of the game that scripts can reach. Everything goes through here, nothing else is accessible.</summary>
 public interface IScriptWorld
 {
@@ -133,6 +138,9 @@ public interface IScriptWorld
 
     void AddTeamScore(int team, int points);
 
+    /// <summary>Which team attacks. The figures of the players follow it.</summary>
+    void SetAttackers(int team);
+
     ScriptHit Raycast(Vector3 origin, Vector3 direction, float range, IScriptPlayer? ignore);
 
     IScriptEntity? Spawn(EntityDescription description);
@@ -149,7 +157,7 @@ public interface IScriptWorld
     /// <summary>Number to reach, shown next to the score. 0 for none.</summary>
     void SetGoal(int goal);
 
-    /// <summary>Weapons lying around and smoke disappear.</summary>
+    /// <summary>Weapons lying around and smoke disappear, and the decoration is complete again.</summary>
     void ClearField();
 
     /// <summary>Random points on the ground that players can reach, at least some meters apart from each other if there is enough room.</summary>
@@ -157,6 +165,28 @@ public interface IScriptWorld
 
     /// <summary>Puts a weapon on the ground. Returns false if there is no room for more objects.</summary>
     bool DropWeapon(string weaponId, Vector3 position);
+
+    /// <summary>All kinds of loose decoration.</summary>
+    IReadOnlyList<DecorInfo> DecorTypes { get; }
+
+    /// <summary>All pieces on the map, the broken ones as well. The number of a piece is its place in this list.</summary>
+    IReadOnlyList<ScriptDecor> Decor { get; }
+
+    /// <summary>The first piece in a direction that is not behind a wall, or null.</summary>
+    /// <param name="margin">Meters by which the pieces count as larger.</param>
+    ScriptDecor? FindDecor(Vector3 origin, Vector3 direction, float range, float margin);
+
+    /// <summary>Puts something on the map until the field is cleared. Returns its number, or null if there are too many.</summary>
+    int? AddDecor(string type, Vector3 position, float yaw);
+
+    /// <summary>Breaks a piece and everything on it as if somebody had shot at it. Returns false if it is gone already.</summary>
+    bool BreakDecor(int id, Vector3 direction, IScriptPlayer? player);
+
+    /// <summary>Lets a piece and everything on it disappear without anything to see or hear.</summary>
+    bool RemoveDecor(int id);
+
+    /// <summary>Puts a piece back, as good as new.</summary>
+    void RestoreDecor(int id);
 
     void Explode(Vector3 position, float radius, int damage, IScriptPlayer? owner);
 

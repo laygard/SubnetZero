@@ -15,6 +15,32 @@ internal sealed class Tour(Main main, bool isShort, string role)
 {
     private const int Extras = 9;
 
+    /// <summary>Views of the maps that have no tour of their own. The role is the name of the map.</summary>
+    public static readonly IReadOnlyDictionary<string, (string Name, Godot.Vector3 From, Godot.Vector3 To)[]> MapViews = new Dictionary<string, (string, Godot.Vector3, Godot.Vector3)[]>
+    {
+        ["freibad"] =
+        [
+            ("overview", new(24, 17, 24), new(-1, -2, -2)),
+            ("pool", new(-11.4f, 1.65f, 8), new(5, 0.2f, -6)),
+            ("kiosk", new(6.5f, 1.65f, 4.4f), new(14, 1.4f, 12)),
+            ("cubicles", new(-17.3f, 1.65f, 7.4f), new(-19.6f, 1.2f, -6)),
+        ],
+        ["karawanserei"] =
+        [
+            ("overview", new(34, 30, 44), new(-4, 0, -2)),
+            ("bazaar", new(26.5f, 1.65f, -1.5f), new(5, 1.8f, -1)),
+            ("cistern", new(-5.2f, 1.65f, 10.8f), new(-12, 0.2f, 20)),
+            ("portal", new(-1.6f, 1.65f, 0.6f), new(-5.6f, 2.9f, -8)),
+        ],
+        ["fischerdorf"] =
+        [
+            ("overview", new(26, 26, 44), new(-3, 0, -4)),
+            ("lane", new(-19, 3.25f, -1.2f), new(0, 3.4f, -3.4f)),
+            ("quay", new(-3.5f, 1.65f, 9.6f), new(-16, 1.9f, 11.5f)),
+            ("square", new(-3, 4.85f, -11.8f), new(8, 6.4f, -20)),
+        ],
+    };
+
     private readonly List<Extra> m_Extras = [];
     private readonly Queue<(double Seconds, Action Action)> m_Steps = new();
     private InputButtons m_Buttons;
@@ -40,8 +66,10 @@ internal sealed class Tour(Main main, bool isShort, string role)
                     "tactical" => PlanTactical,
                     "gungame" => PlanGunGame,
                     "armory" => PlanArmory,
+                    "fun" => PlanFun,
                     "ttt" => PlanTtt,
                     "prophunt" => PlanPropHunt,
+                    _ when MapViews.ContainsKey(role) => PlanMap,
                     _ => Plan,
                 };
                 plan(screenshot);
@@ -203,6 +231,22 @@ internal sealed class Tour(Main main, bool isShort, string role)
         View("middle", new Godot.Vector3(-10.5f, 2.2f, 17), new Godot.Vector3(-3, 1, -6));
     }
 
+    private void PlanMap(Action<string> screenshot)
+    {
+        m_Steps.Enqueue((3, () =>
+        {
+            main.Session!.Hud.Visible = false;
+            var camera = new Godot.Camera3D { Fov = 65 };
+            main.Session.AddChild(camera);
+            camera.MakeCurrent();
+        }));
+        foreach ((string name, Godot.Vector3 from, Godot.Vector3 to) in MapViews[role])
+        {
+            m_Steps.Enqueue((1, () => main.GetViewport().GetCamera3D().LookAtFromPosition(from, to, Godot.Vector3.Up)));
+            m_Steps.Enqueue((0.3, () => screenshot(name)));
+        }
+    }
+
     /// <summary>Bots play for a while, then the own view and the scores are shown.</summary>
     private void PlanGunGame(Action<string> screenshot)
     {
@@ -249,7 +293,8 @@ internal sealed class Tour(Main main, bool isShort, string role)
         });
         foreach (string name in new[]
         {
-            "pistol_burst", "pistol_dual", "shotgun_sawed", "smg_cheap", "smg_fast", "rifle_budget", "rifle_burst", "sniper_light", "sniper_auto", "mg_light", "mg_medium", "machete",
+            "pistol_silenced", "pistol_auto", "shotgun_semi", "shotgun_auto", "smg_silenced", "smg_large", "smg_piercing", "rifle_budget_b", "rifle_silenced", "rifle_scoped", "sniper_lever", "sniper_auto_b", "mg_heavy",
+            "crowbar", "axe", "taser", "crossbow", "grenade_launcher", "flamethrower",
         })
         {
             Step(1.2, () =>
@@ -260,6 +305,29 @@ internal sealed class Tour(Main main, bool isShort, string role)
             });
             Step(0.3, () => screenshot(name));
         }
+
+        // The last one in the list is the flamethrower.
+        Step(0.8, () => m_Buttons = InputButtons.Fire);
+        Step(0.3, () => screenshot("flames"));
+        Step(1, () => (m_Buttons, m_Slot) = (InputButtons.None, 4));
+        Step(0.3, () => main.Session!.Client.Buy("base:grenade_fire"));
+        Step(0.8, () => m_Slot = 4);
+        Step(0.3, () => m_Buttons = InputButtons.Fire);
+        Step(4, () => m_Buttons = InputButtons.None);
+        Step(0.5, () => screenshot("fire"));
+    }
+
+    /// <summary>The mod with weapons that nobody has to take seriously.</summary>
+    private void PlanFun(Action<string> screenshot)
+    {
+        void Step(double seconds, Action action) => m_Steps.Enqueue((seconds, action));
+
+        Step(1, () => m_Slot = 3);
+        Step(0.5, () => screenshot("chicken"));
+        Step(1, () => m_Slot = 1);
+        Step(0.5, () => screenshot("cannon"));
+        Step(0.35, () => m_Buttons = InputButtons.Fire);
+        Step(0.5, () => screenshot("confetti"));
     }
 
     /// <summary>The secret role, the shop and what is left of somebody.</summary>
@@ -302,9 +370,10 @@ internal sealed class Tour(Main main, bool isShort, string role)
     /// <summary>A camera of its own next to one of the objects whose model has a certain name.</summary>
     private void LookAtObjects(string model, float distance, float height)
     {
-        RemoteEntity? found = main.Session!.Client.Entities.Where(entity => entity.Description.Model.Contains(model, StringComparison.Ordinal)).Skip(m_Figure++ * 7 % 5).FirstOrDefault()
-            ?? main.Session.Client.Entities.FirstOrDefault(entity => entity.Description.Model.Contains(model, StringComparison.Ordinal));
-        if (found is null)
+        DecorField decor = main.Session!.Client.Decor;
+        List<Vector3> places = main.Session.Client.Entities.Where(entity => entity.Description.Model.Contains(model, StringComparison.Ordinal)).Select(entity => entity.Position)
+            .Concat(Enumerable.Range(0, decor.Count).Select(index => decor[index]).Where(piece => !piece.Gone && (piece.Type.Model?.Contains(model, StringComparison.Ordinal) ?? false)).Select(piece => piece.Position)).ToList();
+        if (places.Count == 0)
         {
             Godot.GD.Print($"nothing with '{model}' to look at");
             return;
@@ -318,10 +387,12 @@ internal sealed class Tour(Main main, bool isShort, string role)
             m_ObjectCamera.MakeCurrent();
         }
 
+        Vector3 place = places[m_Figure++ * 37 % places.Count];
+
         // Towards the middle of the map, where nothing is in the way.
-        Vector3 inwards = new(-found.Position.X, 0, -found.Position.Z);
+        Vector3 inwards = new(-place.X, 0, -place.Z);
         inwards = inwards.Length() < 1 ? Vector3.UnitX : Vector3.Normalize(inwards);
-        m_ObjectCamera.LookAtFromPosition(WorldView.ToGodot(found.Position + (inwards * distance) + new Vector3(0, height, 0)), WorldView.ToGodot(found.Position), Godot.Vector3.Up);
+        m_ObjectCamera.LookAtFromPosition(WorldView.ToGodot(place + (inwards * distance) + new Vector3(0, height, 0)), WorldView.ToGodot(place), Godot.Vector3.Up);
     }
 
     private void ShowFigure()

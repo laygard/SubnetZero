@@ -28,5 +28,8 @@
   "recoilRecoveryPerSecond": 10,
   "recoil": [
     [0, 0]
-  ]
+  ],
+  "sounds": {
+    "shot": ["assets/sounds/weapons/knife_shot_1.ogg", "assets/sounds/weapons/knife_shot_2.ogg", "assets/sounds/weapons/knife_shot_3.ogg"]
+  }
 }

@@ -1,0 +1,7 @@
+{
+  "id": "base:roof_tiles",
+  "albedo": "assets/textures/roof_tiles_albedo.jpg",
+  "normal": "assets/textures/roof_tiles_normal.jpg",
+  "orm": "assets/textures/roof_tiles_orm.jpg",
+  "meters": 2
+}

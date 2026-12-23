@@ -1,4 +1,4 @@
-"""Calculates the sounds of the base game. Usage: python sounds.py <output folder>"""
+"""Calculates signals and gestures of the base game and the sounds of the mod "fun". Weapons: see weapon_sounds.py. Usage: python sounds.py <output folder> [folder of the mod]"""
 import os
 import sys
 import wave
@@ -42,14 +42,6 @@ if __name__ == "__main__":
     t = time(0.5)
     clicks = sum(np.where((t > start) & (t < start + 0.05), noise(len(t), 3500, i) * np.exp(-np.maximum(t - start, 0) * 90), 0) for i, start in enumerate((0.0, 0.14, 0.23, 0.38)))
     save(folder, "work", clicks, 0.4)
-    t = time(2.6)
-    boom = noise(len(t), 420, 1) * np.exp(-t * 2.1) + 0.7 * noise(len(t), 5000, 2) * np.exp(-t * 14)
-    boom += 1.1 * np.std(boom) * 3 * np.sin(2 * np.pi * (38 * t + 9 * (1 - np.exp(-t * 7)))) * np.exp(-t * 3)
-    save(folder, "explosion", np.tanh(boom / np.std(boom) * 0.6), 0.95)
-    t = time(1.1)
-    save(folder, "flash", np.tanh(3 * noise(len(t), 9000, 3) * np.exp(-t * 16)) + 0.12 * tone(t, 3900, 2.6), 0.85)
-    t = time(2.2)
-    save(folder, "smoke", noise(len(t), 6000, 4) * np.minimum(1, t * 12) * np.exp(-t * 1.3), 0.4)
     t = time(0.16)
     save(folder, "buy", tone(t, 700, 30) + 0.8 * np.where(t > 0.06, tone(np.maximum(t - 0.06, 0), 1050, 30), 0), 0.35)
     t = time(0.18)
@@ -69,3 +61,17 @@ if __name__ == "__main__":
         t = time(1.3)
         chord = sum(np.where(t > i * 0.13, tone(np.maximum(t - i * 0.13, 0), f, 3.2) + 0.3 * tone(np.maximum(t - i * 0.13, 0), 2 * f, 5), 0) for i, f in enumerate(notes))
         save(folder, name, chord, 0.4)
+    if len(sys.argv) > 2:
+        fun = sys.argv[2]
+        t = time(0.42)
+        pitch = 620 + 520 * np.sin(np.pi * np.minimum(t / 0.42, 1)) ** 0.7
+        phase = 2 * np.pi * np.cumsum(pitch) / RATE
+        save(fun, "shot_squeak", (np.sin(phase) + 0.5 * np.sin(2 * phase) + 0.35 * np.sin(3 * phase)) * np.minimum(1, t * 50) * np.minimum(1, (0.42 - t) * 12), 0.5)
+        t = time(0.7)
+        toot = sum(np.sin(2 * np.pi * f * t * k) / k for f in (523, 659) for k in range(1, 5)) * np.where(t > 0.12, np.minimum(1, (0.7 - t) * 5), 0) * 0.18
+        save(fun, "shot_confetti", noise(len(t), 1500, 28) / np.std(noise(len(t), 1500, 28)) * np.exp(-t * 22) + toot, 0.65)
+        t = time(0.16)
+        save(fun, "shot_paint", noise(len(t), 1100, 29) / np.std(noise(len(t), 1100, 29)) * np.exp(-t * 48) + 2 * np.sin(2 * np.pi * (240 * t - 500 * t * t)) * np.exp(-t * 30), 0.5)
+        t = time(0.5)
+        thud = noise(len(t), 500, 30) / np.std(noise(len(t), 500, 30)) * np.exp(-t * 14)
+        save(fun, "shot_potato", thud + 2.5 * np.sin(2 * np.pi * (55 * t + 5 * (1 - np.exp(-t * 14)))) * np.exp(-t * 10), 0.8)

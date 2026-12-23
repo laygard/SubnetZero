@@ -28,5 +28,11 @@
     [0, 0],
     [0.6, 4],
     [-0.6, 7]
-  ]
+  ],
+  "sounds": {
+    "shot": ["assets/sounds/weapons/pistol_revolver_shot_1.ogg", "assets/sounds/weapons/pistol_revolver_shot_2.ogg", "assets/sounds/weapons/pistol_revolver_shot_3.ogg"],
+    "shot_far": "assets/sounds/weapons/pistol_revolver_shot_far.ogg",
+    "reload": "assets/sounds/weapons/pistol_revolver_reload.ogg",
+    "dry": "assets/sounds/weapons/pistol_revolver_dry.ogg"
+  }
 }

@@ -1,0 +1,9 @@
+{
+  "id": "base:office_chair",
+  "nameKey": "prop.office_chair",
+  "model": "assets/props/office_chair.glb",
+  "size": [0.6, 1.02, 0.6],
+  "health": 50,
+  "material": "plastic",
+  "color": "#2b323c"
+}

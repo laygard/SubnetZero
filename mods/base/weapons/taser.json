@@ -1,0 +1,38 @@
+{
+  "id": "base:taser",
+  "nameKey": "weapon.taser",
+  "model": "assets/weapons/taser.glb",
+  "class": "special",
+  "slot": 2,
+  "menuPosition": 5,
+  "price": 200,
+  "killReward": 600,
+  "armorPenetration": 1,
+  "damage": 180,
+  "headMultiplier": 1,
+  "pellets": 1,
+  "fireRateRpm": 60,
+  "automatic": false,
+  "magazine": 1,
+  "reserve": 3,
+  "reloadSeconds": 3.4,
+  "range": 4.5,
+  "damageKeptPer25m": 1,
+  "penetrationMeters": 0,
+  "speedFactor": 1.02,
+  "loudness": 0.25,
+  "spreadStanding": 0,
+  "spreadRunning": 0,
+  "spreadInAir": 0,
+  "look": "spark",
+  "recoilRecoveryPerSecond": 10,
+  "recoil": [
+    [0, 0],
+    [0, 1]
+  ],
+  "sounds": {
+    "shot": ["assets/sounds/weapons/taser_shot_1.ogg", "assets/sounds/weapons/taser_shot_2.ogg", "assets/sounds/weapons/taser_shot_3.ogg"],
+    "reload": "assets/sounds/weapons/taser_reload.ogg",
+    "dry": "assets/sounds/weapons/taser_dry.ogg"
+  }
+}

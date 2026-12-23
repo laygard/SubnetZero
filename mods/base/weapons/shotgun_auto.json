@@ -1,0 +1,41 @@
+{
+  "id": "base:shotgun_auto",
+  "nameKey": "weapon.shotgun_auto",
+  "model": "assets/weapons/shotgun_auto.glb",
+  "class": "shotgun",
+  "slot": 1,
+  "menuPosition": 4,
+  "price": 2000,
+  "killReward": 600,
+  "armorPenetration": 0.45,
+  "damage": 11,
+  "headMultiplier": 1.5,
+  "pellets": 9,
+  "fireRateRpm": 280,
+  "automatic": true,
+  "magazine": 16,
+  "reserve": 48,
+  "reloadSeconds": 4.2,
+  "range": 34,
+  "damageKeptPer25m": 0.38,
+  "penetrationMeters": 0,
+  "speedFactor": 0.88,
+  "loudness": 1,
+  "spreadStanding": 4.6,
+  "spreadRunning": 5.4,
+  "spreadInAir": 7,
+  "recoilRecoveryPerSecond": 5,
+  "recoil": [
+    [0, 0],
+    [0.6, 3],
+    [-0.8, 5.5],
+    [1, 7.5],
+    [-1, 9]
+  ],
+  "sounds": {
+    "shot": ["assets/sounds/weapons/shotgun_auto_shot_1.ogg", "assets/sounds/weapons/shotgun_auto_shot_2.ogg", "assets/sounds/weapons/shotgun_auto_shot_3.ogg"],
+    "shot_far": "assets/sounds/weapons/shotgun_auto_shot_far.ogg",
+    "reload": "assets/sounds/weapons/shotgun_auto_reload.ogg",
+    "dry": "assets/sounds/weapons/shotgun_auto_dry.ogg"
+  }
+}

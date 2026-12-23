@@ -58,5 +58,33 @@
     {"position": [-10, 0.01, 14.2], "yaw": 0},
     {"position": [14, 0.01, -14.2], "yaw": 180},
     {"position": [-14, 0.01, 14.2], "yaw": 0}
+  ],
+  "decor": [
+    {"type": "base:pallet", "position": [-16.77, 0.0, -14.35], "yaw": 177},
+    {"type": "base:carton_stack", "position": [-16.53, 0.15, -14.38], "yaw": 0},
+    {"type": "base:crate_small", "position": [-17.1, 0.15, -14.35], "yaw": -175},
+    {"type": "base:carton", "position": [-17.73, 0.0, -14.45], "yaw": -169},
+    {"type": "base:carton", "position": [-17.75, 0.34, -14.46], "yaw": 173},
+    {"type": "base:bottle", "position": [-17.61, 0.0, -14.05], "yaw": -179},
+    {"type": "base:barrel", "position": [16.46, 0.0, 14.47], "yaw": 156},
+    {"type": "base:barrel", "position": [17.16, 0.0, 14.45], "yaw": -1},
+    {"type": "base:oil_can", "position": [16.5, 0.9, 14.47], "yaw": 70},
+    {"type": "base:barrel", "position": [16.87, 0.0, 13.82], "yaw": 161},
+    {"type": "base:bucket", "position": [17.68, 0.0, 14.45], "yaw": 2},
+    {"type": "base:locker", "position": [17.02, 0.0, -14.54], "yaw": -180},
+    {"type": "base:locker", "position": [16.59, 0.0, -14.54], "yaw": -180},
+    {"type": "base:carton", "position": [17.02, 1.8, -14.55], "yaw": -90},
+    {"type": "base:stool", "position": [16.06, 0.0, -14.2], "yaw": 179},
+    {"type": "base:plant_tall", "position": [-17.12, 0.0, 14.38], "yaw": 173},
+    {"type": "base:plant", "position": [-16.41, 0.0, 14.48], "yaw": -30},
+    {"type": "base:bucket", "position": [-15.84, 0.0, 14.55], "yaw": 1},
+    {"type": "base:cone", "position": [0.59, 0.0, -14.45], "yaw": -179},
+    {"type": "base:sign_stand", "position": [-0.02, 0.0, -14.35], "yaw": -176},
+    {"type": "base:cone", "position": [-0.6, 0.0, -14.42], "yaw": -160},
+    {"type": "base:toolbox", "position": [-0.13, 0.0, -13.85], "yaw": 153},
+    {"type": "base:cone", "position": [-0.61, 0.0, 14.45], "yaw": 3},
+    {"type": "base:sign_stand", "position": [0.01, 0.0, 14.35], "yaw": 3},
+    {"type": "base:cone", "position": [0.57, 0.0, 14.42], "yaw": 19},
+    {"type": "base:toolbox", "position": [0.15, 0.0, 13.85], "yaw": -33}
   ]
 }

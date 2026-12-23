@@ -1,0 +1,8 @@
+{
+  "id": "base:flower_pot",
+  "nameKey": "prop.flower_pot",
+  "model": "assets/props/flower_pot.glb",
+  "size": [0.44, 0.56, 0.44],
+  "health": 20,
+  "material": "ceramic"
+}

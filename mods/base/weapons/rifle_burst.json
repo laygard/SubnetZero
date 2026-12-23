@@ -34,5 +34,11 @@
     [-0.2, 2.2],
     [0.1, 2.6],
     [0.2, 2.9]
-  ]
+  ],
+  "sounds": {
+    "shot": ["assets/sounds/weapons/rifle_burst_shot_1.ogg", "assets/sounds/weapons/rifle_burst_shot_2.ogg", "assets/sounds/weapons/rifle_burst_shot_3.ogg"],
+    "shot_far": "assets/sounds/weapons/rifle_burst_shot_far.ogg",
+    "reload": "assets/sounds/weapons/rifle_burst_reload.ogg",
+    "dry": "assets/sounds/weapons/rifle_burst_dry.ogg"
+  }
 }

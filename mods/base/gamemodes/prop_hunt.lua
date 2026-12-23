@@ -1,25 +1,14 @@
 -- Prop Hunt: one team turns into objects and hides between real ones, the other one searches.
--- After every round the sides change.
+-- The real ones are the decoration of the map. After every round the sides change.
 
 local setting = match.setting
 local round = 0
-local props = {}
 local STEP = 0.25
 
--- Size as wide, high, deep in meters. Small objects are hard to hit but do not survive much.
-local KINDS = {
-    { model = "crate", size = { 0.9, 0.9, 0.9 } },
-    { model = "crate_small", size = { 0.5, 0.45, 0.5 } },
-    { model = "barrel", size = { 0.6, 0.9, 0.6 } },
-    { model = "canister", size = { 0.36, 0.48, 0.2 } },
-    { model = "cone", size = { 0.4, 0.62, 0.4 } },
-    { model = "bucket", size = { 0.32, 0.32, 0.32 } },
-    { model = "toolbox", size = { 0.5, 0.26, 0.24 } },
-    { model = "gas_bottle", size = { 0.32, 0.72, 0.32 } },
-    { model = "tires", size = { 0.68, 0.66, 0.68 } },
-    { model = "chair", size = { 0.46, 0.86, 0.5 } },
-    { model = "plant", size = { 0.5, 1.05, 0.5 } },
-    { model = "cable_drum", size = { 0.48, 0.8, 0.8 } },
+-- For maps without any decoration of their own.
+local USUAL = {
+    "base:crate", "base:crate_small", "base:barrel", "base:canister", "base:cone", "base:bucket",
+    "base:toolbox", "base:gas_bottle", "base:tires", "base:chair", "base:plant", "base:cable_drum",
 }
 
 local TAUNTS = { "assets/sounds/taunt_whistle.wav", "assets/sounds/taunt_honk.wav", "assets/sounds/taunt_knock.wav" }
@@ -41,63 +30,46 @@ local function count(test)
     return number
 end
 
-local function model_of(kind) return "assets/props/" .. kind.model .. ".glb" end
-
+-- Small objects are hard to hit but do not survive much.
 local function health_of(kind)
-    local volume = kind.size[1] * kind.size[2] * kind.size[3]
+    local volume = kind.size.x * kind.size.y * kind.size.z
     return math.floor(math.max(25, math.min(150, 30 + volume * 180)))
 end
 
 -- ---------- Objects of the map ----------
 
-local function scatter_props()
-    props = {}
-    local spots = game.places(math.floor(setting("props")), 2)
-    for i, place in ipairs(spots) do
-        local kind = KINDS[(i - 1) % #KINDS + 1]
-        local turn = math.random(360)
-        local entity = game.spawn { position = place, size = kind.size, color = "#8a6d45", model = model_of(kind), rotation = { 0, turn, 0 }, lifetime = 3600 }
-        if entity then table.insert(props, { entity = entity, kind = kind, position = place }) end
+-- Some objects change their place in every round, so nobody can learn by heart where the real ones are.
+local function arrange_objects()
+    local pieces = game.decor()
+    local types = {}
+    for _, piece in ipairs(pieces) do
+        table.insert(types, piece.type)
     end
-end
+    if #types == 0 then types = USUAL end
 
-local function clear_props()
-    for _, prop in ipairs(props) do
-        if prop.entity:exists() then prop.entity:remove() end
-    end
-    props = {}
-end
-
--- Distance along a ray to an upright box, or nil.
-local function hit_box(origin, direction, position, size, extra)
-    local wide = math.max(size[1], size[3]) / 2 + extra
-    local low = { position.x - wide, position.y - extra, position.z - wide }
-    local high = { position.x + wide, position.y + size[2] + extra, position.z + wide }
-    local from, to = { origin.x, origin.y, origin.z }, { direction.x, direction.y, direction.z }
-    local near, far = 0, math.huge
-    for axis = 1, 3 do
-        if math.abs(to[axis]) < 1e-6 then
-            if from[axis] < low[axis] or from[axis] > high[axis] then return nil end
-        else
-            local a, b = (low[axis] - from[axis]) / to[axis], (high[axis] - from[axis]) / to[axis]
-            if a > b then a, b = b, a end
-            near, far = math.max(near, a), math.min(far, b)
-            if near > far then return nil end
+    local missing = {}
+    local moving = math.floor(#pieces * setting("moved_props") / 100)
+    for i = #pieces, 1, -1 do
+        -- Mixed on the way, so every piece has the same chance.
+        local other = math.random(i)
+        pieces[i], pieces[other] = pieces[other], pieces[i]
+        -- Nothing may float in the air.
+        if #missing < moving and not pieces[i].loaded and game.remove_decor(pieces[i].id) then
+            table.insert(missing, pieces[i].type)
         end
     end
-    return near
+    for i = 1, math.floor(setting("props")) - #pieces do
+        table.insert(missing, types == USUAL and USUAL[(i - 1) % #USUAL + 1] or types[math.random(#types)])
+    end
+
+    for i, place in ipairs(game.places(#missing, 2)) do
+        game.add_decor { type = missing[i], position = place, yaw = math.random(360) }
+    end
 end
 
-local function prop_in_view(player, reach, extra)
-    local eye, look = player:eye(), player:look()
-    local wall = game.raycast(eye, look, reach, player)
-    local best, distance = nil, wall.distance + 0.05
-    if wall.player then return nil end
-    for _, prop in ipairs(props) do
-        local hit = hit_box(eye, look, prop.position, prop.kind.size, extra)
-        if hit and hit < distance then best, distance = prop, hit end
-    end
-    return best
+local function object_in_view(player, reach, margin)
+    local object = game.find_decor(player:eye(), player:look(), reach, margin)
+    return object and game.decor_type(object.type)
 end
 
 -- ---------- Players ----------
@@ -107,15 +79,16 @@ local function become(player, kind, fresh)
     local before = player.data.kind
     local share = not fresh and before and player:health() / health_of(before) or 1
     player.data.kind = kind
-    player:disguise { model = model_of(kind), size = kind.size }
+    player:disguise { model = kind.model, size = kind.size }
     player:set_health(math.max(1, math.floor(health_of(kind) * share + 0.5)))
-    player:hud("prop", "hunt.you_are|prop." .. kind.model .. "|" .. player:health())
+    player:hud("prop", "hunt.you_are|" .. kind.name .. "|" .. player:health())
 end
 
 local function equip(player)
     player:reset_inventory()
     if hides(player) then
-        become(player, KINDS[math.random(#KINDS)], true)
+        local pieces = game.decor()
+        become(player, game.decor_type(#pieces > 0 and pieces[math.random(#pieces)].type or USUAL[1]), true)
         player:hud("help", "hunt.help_hide")
         player:hud("help_sound", "hunt.help_sound")
     else
@@ -135,11 +108,11 @@ end
 -- ---------- Rounds ----------
 
 local function begin_round()
-    clear_props()
+    -- Also puts all decoration back.
     game.clear_field()
     match.apply_settings()
     round = round + 1
-    scatter_props()
+    arrange_objects()
     match.phase("hide", setting("hide_time"))
     each(function(player)
         player.data.kind = nil
@@ -161,7 +134,6 @@ local function wait_for_players()
     if count(function(player) return player:team() == 1 end) > 0 and count(function(player) return player:team() == 2 end) > 0 then
         begin_round()
     elseif phase() ~= "waiting" then
-        clear_props()
         match.phase("waiting", 0)
         each(function(player)
             player:respawn()
@@ -194,7 +166,6 @@ end
 
 game.on("MatchStart", function()
     round = 0
-    props = {}
     match.goal(0)
     match.phase("waiting", 0)
     game.after(1, function() if phase() == "waiting" then wait_for_players() end end)
@@ -219,7 +190,11 @@ end)
 
 game.on("PlayerDamage", function(event)
     local attacker = event.attacker
-    if phase() ~= "live" or (attacker and attacker ~= event.victim and hides(attacker)) then event.cancel = true end
+    if phase() ~= "live" or (attacker and attacker ~= event.victim and hides(attacker)) then
+        event.cancel = true
+    elseif attacker and attacker ~= event.victim then
+        attacker.data.wrong = false
+    end
 end)
 
 game.on("PlayerDeath", function(event)
@@ -233,21 +208,26 @@ game.on("PlayerDeath", function(event)
     check_end()
 end)
 
--- A bullet into a real object costs the seeker health.
-game.on("WeaponFired", function(event)
+-- A bullet into a real object costs the seeker health, however many objects it hits. The object suffers as well,
+-- so the map can be cleared, but only at a price. Whoever hits a hider with the same bullet pays nothing.
+game.on("DecorDamage", function(event)
     local player = event.player
-    if phase() ~= "live" or hides(player) or not player:alive() then return end
-    local weapon = game.weapon(event.weapon)
-    if prop_in_view(player, weapon and weapon.class == "melee" and 2 or 80, 0) then
-        player:hurt(math.floor(setting("wrong_shot")))
+    if phase() ~= "live" or (player and hides(player)) then
+        event.cancel = true
+    elseif player and event.weapon and player:alive() and not player.data.wrong then
+        player.data.wrong = true
+        game.after(0, function()
+            if player.data.wrong and phase() == "live" and player:alive() then player:hurt(math.floor(setting("wrong_shot"))) end
+            player.data.wrong = false
+        end)
     end
 end)
 
 game.on("UsePressed", function(event)
     local player = event.player
     if not hides(player) or not player:alive() or (phase() ~= "hide" and phase() ~= "live") then return end
-    local prop = prop_in_view(player, 6, 0.15)
-    if prop then become(player, prop.kind, false) else player:notice("hunt.nothing") end
+    local kind = object_in_view(player, 6, 0.15)
+    if kind then become(player, kind, false) else player:notice("hunt.nothing") end
 end)
 
 game.on("ActionPressed", function(event)
@@ -264,7 +244,7 @@ game.every(STEP, function()
         if not hides(player) or not player:alive() then return end
         if game.time() >= (player.data.next_taunt or 0) then taunt(player) end
         local kind = player.data.kind
-        if kind then player:hud("prop", "hunt.you_are|prop." .. kind.model .. "|" .. player:health()) end
+        if kind then player:hud("prop", "hunt.you_are|" .. kind.name .. "|" .. player:health()) end
     end)
 end)
 

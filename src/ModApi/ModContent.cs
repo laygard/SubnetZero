@@ -56,6 +56,9 @@ public sealed record PresetInfo
 
     /// <summary>Weapons nobody can get.</summary>
     public IReadOnlyList<string> BannedWeapons { get; init; } = [];
+
+    /// <summary>Weapons that are available although the mode does not allow them by itself.</summary>
+    public IReadOnlyList<string> AllowedWeapons { get; init; } = [];
 }
 
 /// <summary>Rules of a mode that the core has to know. Everything else is decided by its script.</summary>
@@ -88,12 +91,25 @@ public sealed record GameModeInfo
     /// <summary>Weapons everybody starts with, if they are not chosen freely.</summary>
     public IReadOnlyList<string> StartWeapons { get; init; } = [];
 
+    /// <summary>Not available unless the host allows them.</summary>
+    public IReadOnlyList<string> BannedWeapons { get; init; } = [];
+
+    /// <summary>Everybody looks like this character, so that nobody can be told apart. Null if figures follow the side or the choice of the player.</summary>
+    public string? Character { get; init; }
+
+    /// <summary>Whether weapons that are not meant seriously can be used.</summary>
+    public bool PartyWeapons { get; init; } = true;
+
     public IReadOnlyList<SettingInfo> Settings { get; init; } = [];
 
     public required string Script { get; init; }
 
     [JsonIgnore]
     public bool HasTeams => Teams == 2;
+
+    /// <summary>What nobody can use, from the rules of the mode and the choice of the host.</summary>
+    public bool Bans(Weapon weapon, IEnumerable<string> banned, IEnumerable<string> allowed) =>
+        (weapon.Party && !PartyWeapons) || banned.Contains(weapon.Id) || (BannedWeapons.Contains(weapon.Id) && !allowed.Contains(weapon.Id));
 }
 
 /// <summary>Surface of map boxes or a replacement for a material inside a model.</summary>
@@ -116,12 +132,18 @@ public sealed record MaterialInfo
 
 public sealed record CharacterInfo
 {
+    public const string Attackers = "attackers";
+    public const string Defenders = "defenders";
+
     public required string Id { get; init; }
     public required string NameKey { get; init; }
     public required string Model { get; init; }
 
     /// <summary>Optional model with the arms seen by the player: nodes "right", "left_long" and "left_short".</summary>
     public string? Arms { get; init; }
+
+    /// <summary>"attackers" or "defenders" in modes with two teams, or null if the character fits both.</summary>
+    public string? Side { get; init; }
 
     /// <summary>Materials of the model that get the color of the team.</summary>
     public IReadOnlyList<string> TeamMaterials { get; init; } = [];
@@ -174,6 +196,9 @@ public sealed class ModContent
     public IReadOnlyList<SkinInfo> Skins { get; private set; } = [];
     public IReadOnlyList<ItemInfo> Items { get; private set; } = [];
     public IReadOnlyList<PresetInfo> Presets { get; private set; } = [];
+
+    /// <summary>All kinds of loose decoration. Server and clients have them in the same order.</summary>
+    public IReadOnlyList<DecorInfo> Decor { get; private set; } = [];
 
     /// <summary>General scripts of the mods, not those of game modes. Empty on clients.</summary>
     public IReadOnlyList<ScriptFile> Scripts { get; private set; } = [];
@@ -368,6 +393,7 @@ public sealed class ModContent
         Skins = MergeTyped<SkinInfo>("skins", conflicts);
         Items = MergeTyped<ItemInfo>("items", conflicts);
         Presets = MergeTyped<PresetInfo>("presets", conflicts);
+        Decor = MergeTyped<DecorInfo>("decor", conflicts);
         Conflicts = conflicts;
         CheckReferences();
 
@@ -518,7 +544,7 @@ public sealed class ModContent
         foreach (Weapon weapon in Weapons.All)
         {
             Check(weapon.Id, weapon.Model);
-            foreach (string sound in weapon.Sounds.Values)
+            foreach (string sound in weapon.Sounds.Values.SelectMany(files => files))
             {
                 Check(weapon.Id, sound);
             }
@@ -539,6 +565,11 @@ public sealed class ModContent
                 throw new ModException($"{mode.Id}: the weapon '{missing}' does not exist");
             }
 
+            if (mode.Character is not null && Characters.All(character => character.Id != mode.Character))
+            {
+                throw new ModException($"{mode.Id}: the character '{mode.Character}' does not exist");
+            }
+
             string? twice = mode.Settings.Select(setting => setting.Id).FirstOrDefault(id => CommonRules.All.Any(rule => rule.Id == id));
             if (twice is not null)
             {
@@ -556,10 +587,29 @@ public sealed class ModContent
         {
             Check(character.Id, character.Model);
             Check(character.Id, character.Arms);
+            if (character.Side is not (null or CharacterInfo.Attackers or CharacterInfo.Defenders))
+            {
+                throw new ModException($"{character.Id}: the side '{character.Side}' does not exist, use '{CharacterInfo.Attackers}' or '{CharacterInfo.Defenders}'");
+            }
         }
 
+        foreach (DecorInfo decor in Decor)
+        {
+            Check(decor.Id, decor.Model);
+            if (decor.FindProblem() is string problem)
+            {
+                throw new ModException($"{decor.Id}: {problem}");
+            }
+        }
+
+        HashSet<string> kinds = Decor.Select(decor => decor.Id).ToHashSet();
         foreach (GameMap map in Maps.Values)
         {
+            if (map.Decor.FirstOrDefault(thing => !kinds.Contains(thing.Type)) is MapDecor unknown)
+            {
+                throw new ModException($"{map.Id}: the decoration '{unknown.Type}' does not exist");
+            }
+
             Check(map.Id, map.Model);
             string? missing = map.Boxes.Select(box => box.Material).FirstOrDefault(name => !Materials.ContainsKey(name));
             if (missing is not null)

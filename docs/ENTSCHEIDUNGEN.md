@@ -2,6 +2,32 @@
 
 Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 
+## Phase 9
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Besondere Waffen | Sechs neue Felder in den Waffendaten (Geschoss, Brennen, Anlaufzeit, Aussehen, Spaßwaffe, haftende Granate) statt Sonderfällen im Code | Jede Mod kann damit eigene bauen. |
+| Neue Klasse `special` | Teilt sich die Ziffer 7 mit dem Nahkampf | Die Ziffern der anderen Klassen bleiben, wie sie sind. |
+| Elektroschocker | Belegt den Platz der Pistole | Einen eigenen Platz bräuchte sonst keine andere Waffe. |
+| Schalldämpfer | Kein Mündungsfeuer, keine Schussspur, kaum zu hören | So bleibt der Schütze wirklich verborgen. |
+| Gesperrt im Taktik-Modus | Armbrust, Granatwerfer und Flammenwerfer, vom Host freischaltbar | Steht so im Bauauftrag. |
+| Spaßwaffen | Eigene Mod `mods/fun`, ab Werk aus. Der Host schaltet sie unter „Mods“ ein. In Gun Game kommen sie kurz vor dem Ende | Wer eine ernste Runde will, sieht sie nie. Im Taktik-Modus sind sie fest gesperrt. |
+| Gun Game | Bleibt bei 20 Waffen, alle 39 als Einstellung | Mit 39 dauert ein Match doppelt so lange. |
+| Geschosse | Fliegen nur auf dem Server, ohne Zurückrechnen der Zeit | Bei sichtbarer Flugzeit zielt man ohnehin vor. |
+| Bots | Benutzen keine Armbrust und keinen Granatwerfer | Sie zielen nicht vor. |
+| Zerstörbare Deko | Hält weder Spieler noch Kugeln auf | Wäre nur die echte Deko fest, würde Dagegenlaufen die Versteckten in Prop Hunt verraten. Und der Client muss beim Vorausberechnen nicht wissen, was schon kaputt ist. |
+| Deko in der Ferne | Keine einfacheren Modelle | Sie würden Echte von Verkleideten unterscheiden. |
+| Deko im Netz | Übertragen werden nur Nummern | Die Liste steht schon in der Map. |
+| Waffenklänge | Berechnet statt aufgenommen, drei Fassungen je Schuss, eigene für die Ferne | Echte Aufnahmen kann eine Mod ohne Code ersetzen. |
+| Himmel | Eigener Shader mit Wolken, die stillstehen | Bewegte Wolken würden die Spiegelungen in jedem Bild neu berechnen. |
+| Grafik der Map | Farbe, Schmutz und Schatten stecken in den Ecken des Modells | So reichen wenige Materialien. Ein Test vergleicht Modell und Kollision. |
+| Neue Maps | Freibad, Karawanserei und Fischerdorf haben eigene Grundrisse und eigene Namen | Maps anderer Spiele gehören deren Herstellern, auch als Nachbau. Nur die Stimmung darf an bekannte LAN-Maps erinnern. |
+| Licht | Steht als `light` in der Map-Datei, mit Grenzen für Helligkeit und Dunst | Jede Map bekommt ihre Tageszeit, und keine kann so dunkel oder neblig sein, dass man niemanden sieht. |
+| Wasser | Nur Aussehen, ohne Kollision und ohne Schwimmen | Client und Server müssen dafür nichts Neues berechnen. |
+| Figuren | Der Server legt die Figur nach der Seite fest: Angreifer sind Terroristen, Verteidiger die Anti-Terror-Einheit | Beim Seitenwechsel wechselt die Kleidung mit. Teams erkennt man an Tuch und Armbinde. |
+| Figuren in TTT und Prop Hunt | Alle sehen gleich aus | Kleidung würde die Rolle verraten. |
+| Statistik | Zählt der Server, sichtbar für den Host unter `Esc` → „Waffenstatistik“. Werte aus Bot-Duellen stehen in [WAFFEN.md](WAFFEN.md) | Grundlage, um Preise und Schaden nach echten Runden anzupassen. |
+
 ## Phase 8
 
 | Thema | Entscheidung | Grund |

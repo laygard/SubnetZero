@@ -1,0 +1,40 @@
+{
+  "id": "base:shotgun_semi",
+  "nameKey": "weapon.shotgun_semi",
+  "model": "assets/weapons/shotgun_semi.glb",
+  "class": "shotgun",
+  "slot": 1,
+  "menuPosition": 3,
+  "price": 1700,
+  "killReward": 600,
+  "armorPenetration": 0.5,
+  "damage": 14,
+  "headMultiplier": 1.5,
+  "pellets": 9,
+  "fireRateRpm": 200,
+  "automatic": false,
+  "magazine": 7,
+  "reserve": 28,
+  "reloadSeconds": 3.4,
+  "range": 38,
+  "damageKeptPer25m": 0.42,
+  "penetrationMeters": 0,
+  "speedFactor": 0.93,
+  "loudness": 1,
+  "spreadStanding": 3.6,
+  "spreadRunning": 4.3,
+  "spreadInAir": 6,
+  "recoilRecoveryPerSecond": 5,
+  "recoil": [
+    [0, 0],
+    [0.5, 4],
+    [-0.6, 7],
+    [0.4, 9]
+  ],
+  "sounds": {
+    "shot": ["assets/sounds/weapons/shotgun_semi_shot_1.ogg", "assets/sounds/weapons/shotgun_semi_shot_2.ogg", "assets/sounds/weapons/shotgun_semi_shot_3.ogg"],
+    "shot_far": "assets/sounds/weapons/shotgun_semi_shot_far.ogg",
+    "reload": "assets/sounds/weapons/shotgun_semi_reload.ogg",
+    "dry": "assets/sounds/weapons/shotgun_semi_dry.ogg"
+  }
+}

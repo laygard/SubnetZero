@@ -14,7 +14,11 @@ public sealed class HostRules
 {
     public Dictionary<string, double> Values { get; set; } = [];
     public HashSet<string> Banned { get; set; } = [];
-    public int Count => Values.Count + Banned.Count;
+
+    /// <summary>What the mode would not allow by itself.</summary>
+    public HashSet<string> Allowed { get; set; } = [];
+
+    public int Count => Values.Count + Banned.Count + Allowed.Count;
 }
 
 /// <summary>Personal settings and the last used host values. Passwords are deliberately not saved.</summary>

@@ -1,0 +1,9 @@
+{
+  "id": "base:extinguisher",
+  "nameKey": "prop.extinguisher",
+  "model": "assets/props/extinguisher.glb",
+  "size": [0.2, 0.57, 0.18],
+  "health": 45,
+  "material": "metal",
+  "color": "#a12a20"
+}

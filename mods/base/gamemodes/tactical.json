@@ -6,6 +6,8 @@
   "freeWeapons": false,
   "shop": true,
   "drops": true,
+  "partyWeapons": false,
+  "bannedWeapons": ["base:crossbow", "base:grenade_launcher", "base:flamethrower"],
   "startWeapons": [
     "base:pistol_standard"
   ],

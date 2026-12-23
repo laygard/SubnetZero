@@ -73,11 +73,7 @@ public sealed partial class GameServer
         bot.WantedPrimary = RandomWeapon(1);
         bot.WantedSecondary = RandomWeapon(2);
         bot.WantedMelee = RandomWeapon(3);
-        if (Content.Characters.Count > 1)
-        {
-            bot.Cosmetics = new Cosmetics((byte)m_Random.Next(Content.Characters.Count), []);
-            SendToAll(new CosmeticsMessage(bot.PlayerId, bot.Cosmetics));
-        }
+        bot.Cosmetics = new Cosmetics((byte)m_Random.Next(Math.Clamp(Content.Characters.Count, 1, byte.MaxValue)), []);
 
         m_RosterChanged = true;
         Welcome(bot);
@@ -85,7 +81,7 @@ public sealed partial class GameServer
 
     private byte RandomWeapon(int slot)
     {
-        List<Weapon> choice = m_Weapons.All.Where(weapon => weapon.Slot == slot && !m_Banned.Contains(m_Weapons.NumberOf(weapon.Id))).ToList();
+        List<Weapon> choice = m_Weapons.All.Where(weapon => weapon.Slot == slot && weapon.Projectile is null && !m_Banned.Contains(m_Weapons.NumberOf(weapon.Id))).ToList();
         return choice.Count == 0 ? byte.MaxValue : m_Weapons.NumberOf(choice[m_Random.Next(choice.Count)].Id);
     }
 

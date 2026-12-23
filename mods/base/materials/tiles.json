@@ -1,0 +1,7 @@
+{
+  "id": "base:tiles",
+  "albedo": "assets/textures/tiles_albedo.jpg",
+  "normal": "assets/textures/tiles_normal.jpg",
+  "orm": "assets/textures/tiles_orm.jpg",
+  "meters": 1.2
+}

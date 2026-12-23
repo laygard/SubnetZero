@@ -1,0 +1,9 @@
+{
+  "id": "base:oil_can",
+  "nameKey": "prop.oil_can",
+  "model": "assets/props/oil_can.glb",
+  "size": [0.15, 0.27, 0.27],
+  "health": 20,
+  "material": "metal",
+  "color": "#3d4a30"
+}

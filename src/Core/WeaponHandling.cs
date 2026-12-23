@@ -152,6 +152,7 @@ public static class WeaponHandling
         state.ReloadTicks = 0;
         state.RecoilShots = 0;
         state.BurstLeft = 0;
+        state.SpinTicks = 0;
     }
 
     /// <summary>Call once per input, after the movement. Returns the shot fired in this tick, if any.</summary>
@@ -176,6 +177,7 @@ public static class WeaponHandling
             state.ReloadTicks = 0;
             state.RecoilShots = 0;
             state.BurstLeft = 0;
+            state.SpinTicks = 0;
         }
 
         ref WeaponSlot slot = ref SlotOf(ref state, state.ActiveSlot);
@@ -189,6 +191,14 @@ public static class WeaponHandling
         if (state.Frozen || state.ReloadTicks > 0 || slot.Magazine == 0)
         {
             state.BurstLeft = 0;
+        }
+
+        if (weapon.SpinUpSeconds > 0)
+        {
+            int needed = weapon.SpinUpTicks(tickRate);
+            bool turning = trigger && state.ReloadTicks == 0 && slot.Magazine > 0;
+            state.SpinTicks = (ushort)Math.Clamp(state.SpinTicks + (turning ? 1 : -1), 0, needed);
+            pulled &= state.SpinTicks == needed;
         }
 
         // Once started, a burst runs on even if the trigger is released.

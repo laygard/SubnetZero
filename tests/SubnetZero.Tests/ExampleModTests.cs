@@ -18,7 +18,7 @@ internal static class ExampleModTests
         ModContent content = Load(Directory.GetDirectories(m_Folder).Select(folder => Path.GetFileName(folder)).ToArray());
         Check.That(content.Conflicts.Count == 0, string.Join(", ", content.Conflicts));
         Check.That(content.Weapons.All.Any(weapon => weapon.Id == "example_weapon:hummingbird"), "weapon");
-        Check.That(content.Characters.Count == 2 && content.Skins.Count == 3, "characters and skins");
+        Check.That(content.Characters.Count == 3 && content.Skins.Count == 3, "characters and skins");
         foreach ((string mod, ModFile file) in content.TransferableFiles())
         {
             string? problem = ModFileRules.CheckContent(file.Path, content.Locate($"{mod}:{file.Path}"));

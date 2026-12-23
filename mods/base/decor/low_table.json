@@ -1,0 +1,8 @@
+{
+  "id": "base:low_table",
+  "nameKey": "prop.low_table",
+  "model": "assets/props/low_table.glb",
+  "size": [0.86, 0.4, 0.56],
+  "health": 50,
+  "material": "wood"
+}

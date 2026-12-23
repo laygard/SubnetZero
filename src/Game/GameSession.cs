@@ -16,6 +16,16 @@ public sealed partial class GameSession : Node3D
     private const float NormalFov = 62;
     private const float ObjectCameraDistance = 2.6f;
     private const float SecondsBeforeSpectating = 2;
+    private const int OwnShotVoices = 12;
+    private const float FarSoundFrom = 35;
+    private const float OnlyFarSoundFrom = 75;
+    private const float ImpactDistance = 25;
+    private const double ImpactPauseSeconds = 0.05;
+
+    private static readonly string[] m_ExplosionSounds = ["base:assets/sounds/explosion.wav", "base:assets/sounds/explosion_2.wav", "base:assets/sounds/explosion_3.wav"];
+    private static readonly string[] m_FlashSounds = ["base:assets/sounds/flash.wav"];
+    private static readonly string[] m_ImpactSounds =
+        ["base:assets/sounds/impact_1.wav", "base:assets/sounds/impact_2.wav", "base:assets/sounds/impact_3.wav", "base:assets/sounds/impact_4.wav"];
 
     private static readonly (Key Key, InputButtons Button)[] m_Keys =
     [
@@ -35,12 +45,18 @@ public sealed partial class GameSession : Node3D
     private ClientMods? m_ClientMods;
     private readonly UserSettings m_Settings;
     private readonly WorldView m_World = new();
+    private readonly DecorView m_Decor = new();
     private readonly Hud m_Hud = new();
     private DisguiseMessage? m_Disguise;
     private Node3D? m_OwnObject;
     private readonly Camera3D m_Camera = new() { Fov = NormalFov, Near = 0.03f };
     private readonly Node3D m_ViewModel = new();
-    private readonly AudioStreamPlayer m_OwnShot = new() { MaxPolyphony = 6, VolumeDb = -6 };
+
+    // Another file stops whatever a player still plays. With several of them in turn, the end of the last shots stays audible.
+    private readonly AudioStreamPlayer[] m_OwnShots = [.. Enumerable.Range(0, OwnShotVoices).Select(_ => new AudioStreamPlayer { VolumeDb = -6 })];
+
+    // Reloading and the motor of heavy weapons. These sounds are long and end when the weapon does something else.
+    private readonly AudioStreamPlayer m_Handling = new() { VolumeDb = -4 };
     private readonly AudioStreamPlayer m_Feedback = new() { MaxPolyphony = 4, VolumeDb = -8 };
     private readonly string m_HostInfo = "";
     private InputButtons m_Tapped;
@@ -60,6 +76,11 @@ public sealed partial class GameSession : Node3D
     private int m_ShownWeapon = -1;
     private int m_LastHealth;
     private bool m_WasReloading;
+    private int m_NextOwnShot;
+    private int m_LastSpin;
+    private bool m_Spinning;
+    private bool m_WasTriggered;
+    private double m_NextImpactSound;
     private byte m_ChosenWeapon;
     private double m_ChoiceCheckLeft;
     private uint m_ShownLife;
@@ -116,9 +137,15 @@ public sealed partial class GameSession : Node3D
     public override void _Ready()
     {
         AddChild(m_World);
+        AddChild(m_Decor);
         AddChild(m_Camera);
         m_Camera.AddChild(m_ViewModel);
-        AddChild(m_OwnShot);
+        foreach (AudioStreamPlayer player in m_OwnShots)
+        {
+            AddChild(player);
+        }
+
+        AddChild(m_Handling);
         AddChild(m_Feedback);
         var layer = new CanvasLayer();
         AddChild(layer);
@@ -223,10 +250,9 @@ public sealed partial class GameSession : Node3D
         IReadOnlyList<CharacterInfo> characters = m_Client.Content.Characters;
         IReadOnlyList<SkinInfo> skins = m_Client.Content.Skins;
         int character = Math.Max(0, characters.ToList().FindIndex(entry => entry.Id == m_Settings.Character));
-        m_Look = new Cosmetics((byte)character, Enumerable.Range(0, Math.Min(skins.Count, byte.MaxValue))
+        var wish = new Cosmetics((byte)character, Enumerable.Range(0, Math.Min(skins.Count, byte.MaxValue))
             .Where(i => m_Settings.Skins.GetValueOrDefault(skins[i].Target) == skins[i].Id).Take(Cosmetics.MaxSkins).Select(i => (byte)i).ToList());
-        m_Client.SendCosmetics(m_Look);
-        m_ShownWeapon = -1;
+        m_Client.SendCosmetics(wish);
     }
 
     public void ApplyQuality() => m_World.SetQuality(m_Settings.Quality);
@@ -259,9 +285,27 @@ public sealed partial class GameSession : Node3D
                     m_World.ShowSmoke(WorldView.ToGodot(smoke.Position), smoke.Radius, smoke.Seconds);
                     PlayAt("base:assets/sounds/smoke.wav", smoke.Position, 30);
                     break;
+                case FireMessage fire:
+                    m_World.ShowFire(WorldView.ToGodot(fire.Position), fire.Radius, fire.Seconds, m_Assets!.Sound("base:assets/sounds/fire.wav"));
+                    break;
+                case DecoyMessage decoy when decoy.Weapon < m_Client.Weapons.All.Count:
+                    PlayShotAt(WorldView.ToGodot(decoy.Position), m_Client.Weapons[decoy.Weapon]);
+                    break;
                 case ExplosionMessage explosion:
                     m_World.ShowExplosion(WorldView.ToGodot(explosion.Position), explosion.Radius);
-                    PlayAt(explosion.Radius > 0 ? "base:assets/sounds/explosion.wav" : "base:assets/sounds/flash.wav", explosion.Position, 120);
+                    if (m_Assets!.AnyOf(explosion.Radius > 0 ? m_ExplosionSounds : m_FlashSounds) is AudioStream bang)
+                    {
+                        m_World.PlayAt(WorldView.ToGodot(explosion.Position), bang, 120);
+                    }
+
+                    break;
+                case DecorBrokenMessage broken when broken.Index < m_Client.Decor.Count:
+                    DecorPiece piece = m_Client.Decor[broken.Index];
+                    if (m_Decor.Burst(piece, WorldView.ToGodot(broken.Direction)))
+                    {
+                        PlayAt(DecorView.SoundOf(piece.Type), piece.Center, DecorView.DistanceOf(piece.Type));
+                    }
+
                     break;
                 case FieldClearedMessage:
                     m_World.ClearSmoke();
@@ -362,7 +406,9 @@ public sealed partial class GameSession : Node3D
         {
             m_TickTime -= tickSeconds;
             PlayerState before = m_Client.State;
-            if (m_Client.Tick(ReadButtons(), m_Yaw, m_Pitch, m_Slot) is Shot predicted)
+            InputButtons buttons = ReadButtons();
+            CheckEmpty(before, buttons);
+            if (m_Client.Tick(buttons, m_Yaw, m_Pitch, m_Slot) is Shot predicted)
             {
                 ShowOwnShot(predicted);
             }
@@ -409,6 +455,7 @@ public sealed partial class GameSession : Node3D
         m_LastMoney = m_Client.Own.Money;
         m_World.ShowPlayers(players, m_Client, (float)delta, hidden: watched);
         m_World.ShowEntities(m_Client.Entities, (float)delta);
+        m_Decor.ShowField(m_Client.Decor, m_Assets!);
     }
 
     /// <summary>Remembers the choice. The server decides whether it still counts for this life.</summary>
@@ -560,9 +607,20 @@ public sealed partial class GameSession : Node3D
     private void UpdateViewModel(float delta)
     {
         PlayerState state = m_Client.State;
+        // The server decides, because the figure can depend on the side and the mode.
+        Cosmetics look = m_Client.GetCosmetics(m_Client.Session.PlayerId);
+        if (m_Look != look)
+        {
+            m_Look = look;
+            m_ShownWeapon = -1;
+        }
+
         if (m_ShownWeapon != state.Active.Weapon && !state.Active.IsEmpty)
         {
             m_ShownWeapon = state.Active.Weapon;
+            m_Handling.Stop();
+            m_Spinning = false;
+            m_LastSpin = 0;
             foreach (Node old in m_ViewModel.GetChildren())
             {
                 old.QueueFree();
@@ -578,9 +636,18 @@ public sealed partial class GameSession : Node3D
         bool reloading = state.ReloadTicks > 0;
         if (reloading != m_WasReloading)
         {
-            Play(m_Feedback, m_Assets!.Sound(m_Client.ActiveWeapon.Sounds.GetValueOrDefault("reload")) ?? SoundBank.Reload);
             m_WasReloading = reloading;
+            if (m_Assets!.SoundOf(m_Client.ActiveWeapon, "reload") is not AudioStream steps)
+            {
+                Play(m_Feedback, SoundBank.Reload);
+            }
+            else if (reloading)
+            {
+                Play(m_Handling, steps);
+            }
         }
+
+        PlayMotor(state);
 
         m_Kick = Mathf.Lerp(m_Kick, 0, Approach(16, delta));
         m_ReloadPose = Mathf.Lerp(m_ReloadPose, reloading ? 0.7f : 0, Approach(10, delta));
@@ -605,7 +672,9 @@ public sealed partial class GameSession : Node3D
             material.AlbedoColor = m_Client.Team != 0 ? WorldView.TeamColor(m_Client.Team).Darkened(0.35f) : new Color(0.42f, 0.44f, 0.4f);
         }
 
-        string left = weaponModel.LeftMuzzle is not null && arms.HasNode("left_dual") ? "left_dual" : weapon.Slot == 1 ? "left_long" : "left_short";
+        bool compact = weaponModel.SupportHand is { Z: > -PlayerFigure.CompactReach } && arms.HasNode("left_compact");
+        string left = weaponModel.LeftMuzzle is not null && arms.HasNode("left_dual") ? "left_dual"
+            : weapon.Slot != 1 ? "left_short" : compact ? "left_compact" : "left_long";
         foreach (Node3D part in arms.GetChildren().OfType<Node3D>())
         {
             part.Visible = part.Name == "right" || (part.Name == left && weaponModel.SupportHand is not null);
@@ -656,23 +725,26 @@ public sealed partial class GameSession : Node3D
             {
                 Weapon weapon = m_Client.Weapons[item.Shot.Weapon];
                 Vector3 muzzle = m_World.MuzzleOf(item.ShooterId) ?? (WorldView.ToGodot(item.Shot.Origin) + new Vector3(0, -0.15f, 0));
-                if (weapon.Class != WeaponClass.Melee && !weapon.IsGrenade)
+                m_World.ShowMuzzle(muzzle, weapon);
+                if (weapon.IsGrenade)
                 {
-                    m_World.ShowFlash(muzzle);
+                    m_World.ShowThrow(item.ShooterId);
+                }
+                else
+                {
+                    IReadOnlyList<System.Numerics.Vector3> ends = m_Client.TraceForDisplay(item.Shot, item.ShooterId);
+                    m_World.ShowShot(muzzle, ends, weapon, item.Shot.Seed);
+                    PlayImpact(muzzle, ends, weapon);
                 }
 
-                if (!weapon.IsGrenade)
-                {
-                    m_World.ShowShot(muzzle, m_Client.TraceForDisplay(item.Shot, item.ShooterId), weapon);
-                }
-
-                m_World.PlayAt(muzzle, m_Assets!.Sound(weapon.Sounds.GetValueOrDefault("shot")) ?? SoundBank.ShotOf(weapon), SoundBank.DistanceOf(weapon), 0.96f + (GD.Randf() * 0.08f));
+                PlayShotAt(muzzle, weapon);
             }
 
             return;
         }
 
         ReceivedHits.Add(item);
+        m_World.ShowHurt(item.VictimId);
         if (own)
         {
             m_Hud.ShowHitMarker();
@@ -696,7 +768,8 @@ public sealed partial class GameSession : Node3D
     {
         Weapon weapon = m_Client.Weapons[shot.Weapon];
         m_Kick = 1;
-        Play(m_OwnShot, m_Assets!.Sound(weapon.Sounds.GetValueOrDefault("shot")) ?? SoundBank.ShotOf(weapon));
+        Play(m_OwnShots[m_NextOwnShot], SoundOf(weapon));
+        m_NextOwnShot = (m_NextOwnShot + 1) % m_OwnShots.Length;
         bool zoomed = m_Client.State.Zoomed;
         Vector3 muzzle = zoomed || m_ShownModel is null ? m_Camera.ToGlobal(new Vector3(0, -0.1f, -0.3f)) : m_ShownModel.ToGlobal(m_ShownModel.NextMuzzle());
         if (weapon.IsGrenade)
@@ -704,12 +777,91 @@ public sealed partial class GameSession : Node3D
             return;
         }
 
-        if (!zoomed && weapon.Class != WeaponClass.Melee)
+        if (!zoomed)
         {
-            m_World.ShowFlash(muzzle);
+            m_World.ShowMuzzle(muzzle, weapon);
         }
 
-        m_World.ShowShot(muzzle, m_Client.TraceForDisplay(shot, m_Client.Session.PlayerId), weapon);
+        IReadOnlyList<System.Numerics.Vector3> ends = m_Client.TraceForDisplay(shot, m_Client.Session.PlayerId);
+        m_World.ShowShot(muzzle, ends, weapon, shot.Seed);
+        PlayImpact(muzzle, ends, weapon);
+    }
+
+    private AudioStream SoundOf(Weapon weapon) => m_Assets!.SoundOf(weapon, "shot") ?? SoundBank.ShotOf(weapon);
+
+    /// <summary>From far away the duller recording takes over, if the weapon has one.</summary>
+    private void PlayShotAt(Vector3 position, Weapon weapon)
+    {
+        float range = SoundBank.DistanceOf(weapon);
+        float pitch = 0.98f + (GD.Randf() * 0.04f);
+        float distance = position.DistanceTo(m_Camera.GlobalPosition);
+        float share = Mathf.Clamp((distance - FarSoundFrom) / (OnlyFarSoundFrom - FarSoundFrom), 0, 1);
+        if (share > 0 && distance < range && m_Assets!.SoundOf(weapon, "shot_far") is AudioStream far)
+        {
+            m_World.PlayAt(position, far, range, pitch, Mathf.Sqrt(share));
+            if (share >= 1)
+            {
+                return;
+            }
+
+            m_World.PlayAt(position, SoundOf(weapon), range, pitch, Mathf.Sqrt(1 - share));
+            return;
+        }
+
+        m_World.PlayAt(position, SoundOf(weapon), range, pitch);
+    }
+
+    /// <summary>A bullet hits something close to the listener. Not more than a few in a row, they would only cover each other.</summary>
+    private void PlayImpact(Vector3 from, IReadOnlyList<System.Numerics.Vector3> ends, Weapon weapon)
+    {
+        double now = Time.GetTicksMsec() / 1000.0;
+        if (weapon.Look != ShotLook.Bullet || weapon.Class == WeaponClass.Melee || weapon.Projectile is not null || ends.Count == 0 || now < m_NextImpactSound)
+        {
+            return;
+        }
+
+        Vector3 end = WorldView.ToGodot(ends[0]);
+        if (from.DistanceTo(end) < weapon.Range - 1 && end.DistanceTo(m_Camera.GlobalPosition) < ImpactDistance && m_Assets!.AnyOf(m_ImpactSounds) is AudioStream crack)
+        {
+            m_NextImpactSound = now + ImpactPauseSeconds;
+            m_World.PlayAt(end, crack, ImpactDistance, 0.92f + (GD.Randf() * 0.16f));
+        }
+    }
+
+    /// <summary>The trigger is pulled, but there is nothing left to shoot or to reload.</summary>
+    private void CheckEmpty(in PlayerState state, InputButtons buttons)
+    {
+        bool triggered = buttons.HasFlag(InputButtons.Fire);
+        bool pulled = triggered && !m_WasTriggered;
+        m_WasTriggered = triggered;
+        if (!pulled || !m_Client.Alive || state.Frozen || state.Active.IsEmpty || state.ReloadTicks > 0 || state.CooldownTicks > 0)
+        {
+            return;
+        }
+
+        Weapon weapon = m_Client.ActiveWeapon;
+        if (!weapon.IsGrenade && weapon.Magazine > 0 && state.Active.Magazine == 0 && state.Active.Reserve == 0 && m_Assets!.SoundOf(weapon, "dry") is AudioStream click)
+        {
+            Play(m_Feedback, click);
+        }
+    }
+
+    /// <summary>Only for weapons whose barrels have to turn first.</summary>
+    private void PlayMotor(in PlayerState state)
+    {
+        int spin = state.SpinTicks;
+        bool spinning = spin > m_LastSpin || (spin > 0 && spin == m_LastSpin && m_Spinning);
+        m_LastSpin = spin;
+        if (spinning == m_Spinning)
+        {
+            return;
+        }
+
+        m_Spinning = spinning;
+        if (state.ReloadTicks == 0 && m_Assets!.SoundOf(m_Client.ActiveWeapon, spinning ? "spin_up" : "spin_down") is AudioStream motor)
+        {
+            Play(m_Handling, motor);
+        }
     }
 
     private static void Play(AudioStreamPlayer player, AudioStream sound)

@@ -1,0 +1,7 @@
+{
+  "id": "base:slabs",
+  "albedo": "assets/textures/slabs_albedo.jpg",
+  "normal": "assets/textures/slabs_normal.jpg",
+  "orm": "assets/textures/slabs_orm.jpg",
+  "meters": 3
+}

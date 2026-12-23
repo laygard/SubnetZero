@@ -1,0 +1,9 @@
+{
+  "id": "base:locker",
+  "nameKey": "prop.locker",
+  "model": "assets/props/locker.glb",
+  "size": [0.4, 1.8, 0.5],
+  "health": 120,
+  "material": "metal",
+  "color": "#a9aeae"
+}

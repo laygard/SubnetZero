@@ -1,0 +1,7 @@
+{
+  "id": "base:setts",
+  "albedo": "assets/textures/setts_albedo.jpg",
+  "normal": "assets/textures/setts_normal.jpg",
+  "orm": "assets/textures/setts_orm.jpg",
+  "meters": 2
+}

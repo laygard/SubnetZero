@@ -1,0 +1,9 @@
+{
+  "id": "base:waste_bin",
+  "nameKey": "prop.waste_bin",
+  "model": "assets/props/waste_bin.glb",
+  "size": [0.3, 0.32, 0.3],
+  "health": 20,
+  "material": "plastic",
+  "color": "#2c2d30"
+}

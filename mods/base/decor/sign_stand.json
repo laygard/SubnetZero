@@ -1,0 +1,9 @@
+{
+  "id": "base:sign_stand",
+  "nameKey": "prop.sign_stand",
+  "model": "assets/props/sign_stand.glb",
+  "size": [0.28, 0.61, 0.3],
+  "health": 20,
+  "material": "plastic",
+  "color": "#d9a319"
+}

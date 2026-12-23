@@ -256,6 +256,12 @@ public sealed partial class GameServer : IScriptWorld
                 continue;
             }
 
+            entity.HitWall = false;
+            if (entity.Stuck)
+            {
+                continue;
+            }
+
             entity.Velocity += new Vector3(0, -Settings.Movement.Gravity * entity.Description.Gravity * m_TickSeconds, 0);
             Vector3 way = entity.Velocity * m_TickSeconds;
             float length = way.Length();
@@ -272,6 +278,7 @@ public sealed partial class GameServer : IScriptWorld
                 entity.SetPosition(entity.Position + (direction * step));
                 if (blocked)
                 {
+                    entity.HitWall = true;
                     entity.Velocity = Bounce(entity.Velocity, normal, entity.Description.Bounce);
                 }
             }
@@ -362,7 +369,6 @@ public sealed partial class GameServer : IScriptWorld
                     if (!message.Failed)
                     {
                         session.Cosmetics = cosmetics;
-                        SendToAll(new CosmeticsMessage(session.PlayerId, cosmetics));
                     }
 
                     break;
@@ -408,6 +414,12 @@ public sealed partial class GameServer : IScriptWorld
             SendTo(session, new SmokeMessage(smoke.Position, smoke.Radius, (smoke.EndTick - Tick) * m_TickSeconds));
         }
 
+        foreach (FireArea fire in m_Fires)
+        {
+            SendTo(session, new FireMessage(fire.Position, fire.Radius, (fire.EndTick - Tick) * m_TickSeconds));
+        }
+
+        SendDecor(session);
         if (m_Actions.Count > 0)
         {
             SendTo(session, new ActionsMessage(m_Actions.ToList()));
@@ -418,9 +430,9 @@ public sealed partial class GameServer : IScriptWorld
             SendTo(session, entity.Describe());
         }
 
-        foreach (Session other in m_Sessions.Values.Where(other => other != session && other.Cosmetics != Cosmetics.Default))
+        foreach (Session other in m_Sessions.Values.Where(other => other.Shown != Cosmetics.Default))
         {
-            SendTo(session, new CosmeticsMessage(other.PlayerId, other.Cosmetics));
+            SendTo(session, new CosmeticsMessage(other.PlayerId, other.Shown));
         }
 
         foreach (Session other in m_Sessions.Values)
@@ -473,6 +485,12 @@ public sealed partial class GameServer : IScriptWorld
         public bool FromScript;
         public bool Moved;
         public bool Blocked;
+
+        /// <summary>Has touched a wall in this tick.</summary>
+        public bool HitWall;
+
+        /// <summary>Stays where it is.</summary>
+        public bool Stuck;
 
         public ushort Id { get; } = id;
         public Vector3 Velocity { get; set; } = description.Velocity;

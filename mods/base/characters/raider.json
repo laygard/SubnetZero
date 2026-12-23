@@ -1,0 +1,10 @@
+{
+  "id": "base:raider",
+  "nameKey": "character.raider",
+  "side": "attackers",
+  "model": "assets/characters/raider.glb",
+  "arms": "assets/characters/raider_arms.glb",
+  "teamMaterials": [
+    "team"
+  ]
+}

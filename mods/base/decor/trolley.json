@@ -1,0 +1,9 @@
+{
+  "id": "base:trolley",
+  "nameKey": "prop.trolley",
+  "model": "assets/props/trolley.glb",
+  "size": [0.75, 0.87, 0.46],
+  "health": 110,
+  "material": "metal",
+  "color": "#29466b"
+}

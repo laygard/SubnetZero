@@ -1,0 +1,8 @@
+{
+  "id": "base:table_small",
+  "nameKey": "prop.table_small",
+  "model": "assets/props/table_small.glb",
+  "size": [0.6, 0.55, 0.6],
+  "health": 45,
+  "material": "wood"
+}

@@ -1,0 +1,7 @@
+{
+  "id": "base:cladding",
+  "albedo": "assets/textures/cladding_albedo.jpg",
+  "normal": "assets/textures/cladding_normal.jpg",
+  "orm": "assets/textures/cladding_orm.jpg",
+  "meters": 2
+}

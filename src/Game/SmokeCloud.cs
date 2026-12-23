@@ -14,7 +14,8 @@ public sealed partial class SmokeCloud : Node3D
     private const float FadeSeconds = 2.2f;
     private const int Puffs = 46;
 
-    private static readonly GradientTexture2D m_Texture = new()
+    /// <summary>Soft round picture, also used for flames.</summary>
+    public static GradientTexture2D Puff { get; } = new()
     {
         Width = 128,
         Height = 128,
@@ -47,7 +48,7 @@ public sealed partial class SmokeCloud : Node3D
                 BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled,
                 BillboardKeepScale = true,
                 AlbedoColor = new Color(tone, tone, tone * 1.01f, m_Opacity),
-                AlbedoTexture = m_Texture,
+                AlbedoTexture = Puff,
             };
         }
 

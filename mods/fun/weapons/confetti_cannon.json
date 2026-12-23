@@ -1,0 +1,36 @@
+{
+  "id": "fun:confetti_cannon",
+  "nameKey": "weapon.confetti_cannon",
+  "model": "assets/confetti_cannon.glb",
+  "class": "shotgun",
+  "slot": 1,
+  "menuPosition": 5,
+  "price": 0,
+  "armorPenetration": 0.8,
+  "damage": 9,
+  "headMultiplier": 1,
+  "pellets": 12,
+  "fireRateRpm": 75,
+  "automatic": false,
+  "magazine": 3,
+  "reserve": 30,
+  "reloadSeconds": 2.4,
+  "range": 16,
+  "damageKeptPer25m": 0.4,
+  "penetrationMeters": 0,
+  "speedFactor": 0.98,
+  "loudness": 0.8,
+  "spreadStanding": 8,
+  "spreadRunning": 9,
+  "spreadInAir": 10,
+  "recoilRecoveryPerSecond": 5,
+  "recoil": [
+    [0, 0],
+    [1, 6]
+  ],
+  "party": true,
+  "look": "confetti",
+  "sounds": {
+    "shot": "assets/shot_confetti.wav"
+  }
+}

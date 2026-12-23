@@ -15,9 +15,14 @@ namespace SubnetZero.Game;
 public sealed class ModAssets(ModContent content) : IDisposable
 {
     private readonly Dictionary<string, Node3D?> m_Models = [];
+    private const float StainMeters = 13;
+
     private readonly Dictionary<string, Texture2D?> m_Textures = [];
     private readonly Dictionary<string, AudioStream?> m_Sounds = [];
+    private readonly Dictionary<string, int> m_LastTake = [];
     private readonly Dictionary<string, StandardMaterial3D> m_Surfaces = [];
+    private ShaderMaterial? m_Water;
+    private static readonly ImageTexture m_Stains = CreateStains();
 
     public ModContent Content => content;
 
@@ -71,6 +76,23 @@ public sealed class ModAssets(ModContent content) : IDisposable
         return sound;
     }
 
+    /// <summary>One of several files for the same sound, never the same twice in a row. Null if there is none.</summary>
+    public AudioStream? AnyOf(IReadOnlyList<string>? references)
+    {
+        if (references is null || references.Count == 0)
+        {
+            return null;
+        }
+
+        int last = m_LastTake.GetValueOrDefault(references[0], -1);
+        int next = references.Count == 1 ? 0 : (last + 1 + (int)(GD.Randi() % (uint)(references.Count - 1))) % references.Count;
+        m_LastTake[references[0]] = next;
+        return Sound(references[next]);
+    }
+
+    /// <summary>A sound of a weapon such as "reload", or null if it has none.</summary>
+    public AudioStream? SoundOf(Weapon weapon, string name) => AnyOf(weapon.Sounds.GetValueOrDefault(name));
+
     /// <summary>Material for surfaces of the map. The texture is projected from outside, so boxes need no texture coordinates.</summary>
     public StandardMaterial3D Surface(string id)
     {
@@ -85,13 +107,59 @@ public sealed class ModAssets(ModContent content) : IDisposable
     /// <summary>Gives the surfaces of a map model the materials of the mods, wherever the names match.</summary>
     public void UseMapMaterials(Node3D model)
     {
+        if (RenderingServer.GetCurrentRenderingMethod() == "gl_compatibility")
+        {
+            foreach (MeshInstance3D mesh in FindAll<MeshInstance3D>(model))
+            {
+                UseSrgbCorners(mesh);
+            }
+        }
+
         ForEachSurface(model, (mesh, index, name, _) =>
         {
             if (content.Materials.ContainsKey(name))
             {
                 mesh.SetSurfaceOverrideMaterial(index, Surface(name));
             }
+            else if (name == WaterSurface.Name)
+            {
+                mesh.SetSurfaceOverrideMaterial(index, m_Water ??= WaterSurface.Create());
+            }
         });
+    }
+
+    /// <summary>
+    /// Models store the colors of their corners linear. The Compatibility renderer multiplies them with the texture before it
+    /// converts the result to linear, so there they would count twice: too dark and too strong. VertexColorIsSrgb has no effect in it.
+    /// </summary>
+    private static void UseSrgbCorners(MeshInstance3D mesh)
+    {
+        if (mesh.Mesh is not ArrayMesh old)
+        {
+            return;
+        }
+
+        const int colorIndex = (int)Mesh.ArrayType.Color;
+        var result = new ArrayMesh();
+        for (int i = 0; i < old.GetSurfaceCount(); i++)
+        {
+            Godot.Collections.Array arrays = old.SurfaceGetArrays(i);
+            if (arrays[colorIndex].VariantType == Variant.Type.PackedColorArray)
+            {
+                Color[] colors = arrays[colorIndex].AsColorArray();
+                for (int k = 0; k < colors.Length; k++)
+                {
+                    colors[k] = colors[k].LinearToSrgb();
+                }
+
+                arrays[colorIndex] = colors;
+            }
+
+            result.AddSurfaceFromArrays(old.SurfaceGetPrimitiveType(i), arrays);
+            result.SurfaceSetMaterial(i, old.SurfaceGetMaterial(i));
+        }
+
+        mesh.Mesh = result;
     }
 
     public void ApplySkin(Node3D model, SkinInfo? skin)
@@ -171,11 +239,13 @@ public sealed class ModAssets(ModContent content) : IDisposable
         Texture2D? normal = Texture(info.Normal);
         bool textured = info.Albedo is not null || normal is not null || orm is not null;
         float scale = 1 / Mathf.Max(info.Meters, 0.01f);
-        return new StandardMaterial3D
+        var material = new StandardMaterial3D
         {
             ResourceName = info.Id,
             AlbedoColor = Color.FromString(info.Color ?? "#ffffff", Colors.Gray),
             AlbedoTexture = Texture(info.Albedo),
+            // Models of maps can bring paint, dirt and shade as colors of their corners. Without them everything stays white.
+            VertexColorUseAsAlbedo = world,
             NormalEnabled = normal is not null,
             NormalTexture = normal,
             AOEnabled = orm is not null,
@@ -194,6 +264,60 @@ public sealed class ModAssets(ModContent content) : IDisposable
             Uv1Scale = new Vector3(scale, scale, scale),
             TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
         };
+        if (textured && world)
+        {
+            // Large soft stains over everything, so that the eye does not find the repetition of the picture.
+            material.DetailEnabled = true;
+            material.DetailBlendMode = BaseMaterial3D.BlendModeEnum.Mul;
+            material.DetailAlbedo = m_Stains;
+            material.DetailUVLayer = BaseMaterial3D.DetailUV.UV2;
+            material.UV2Triplanar = true;
+            material.UV2WorldTriplanar = true;
+            material.UV2TriplanarSharpness = 2;
+            material.UV2Scale = Vector3.One / StainMeters;
+        }
+
+        return material;
+    }
+
+    /// <summary>Between light grey and white, without a visible edge where it repeats.</summary>
+    private static ImageTexture CreateStains()
+    {
+        const int size = 256;
+        var image = Image.CreateEmpty(size, size, false, Image.Format.Rgb8);
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float value = 0;
+                float strength = 0.5f;
+                for (int cells = 3; cells <= 48; cells *= 2)
+                {
+                    value += strength * SoftNoise(x / (float)size * cells, y / (float)size * cells, cells);
+                    strength *= 0.5f;
+                }
+
+                float light = Mathf.Lerp(0.62f, 1, Mathf.SmoothStep(0.25f, 0.62f, value));
+                image.SetPixel(x, y, new Color(light, light * 0.99f, light * 0.97f));
+            }
+        }
+
+        image.GenerateMipmaps();
+        return ImageTexture.CreateFromImage(image);
+    }
+
+    private static float SoftNoise(float x, float y, int cells)
+    {
+        (int column, int row) = ((int)x, (int)y);
+        (float right, float down) = (Mathf.SmoothStep(0, 1, x - column), Mathf.SmoothStep(0, 1, y - row));
+        float At(int c, int r)
+        {
+            uint value = ((uint)(c % cells) * 374761393u) + ((uint)(r % cells) * 668265263u) + ((uint)cells * 2246822519u);
+            value = (value ^ (value >> 13)) * 1274126177u;
+            return (value ^ (value >> 16)) / (float)uint.MaxValue;
+        }
+
+        return Mathf.Lerp(Mathf.Lerp(At(column, row), At(column + 1, row), right), Mathf.Lerp(At(column, row + 1), At(column + 1, row + 1), right), down);
     }
 
     private Texture2D? Texture(string? reference)

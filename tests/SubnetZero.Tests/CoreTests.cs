@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Numerics;
 using SubnetZero.Core;
@@ -27,6 +28,31 @@ public static class CoreTests
         }
 
         return state;
+    }
+
+    [Test]
+    public static void LightOfAMapIsCheckedAndOptional()
+    {
+        static GameMap With(string light) => GameMap.Parse("room", $$"""{ "boxes": [], "spawns": [{ "position": [0, 0, 0], "yaw": 0 }]{{light}} }""");
+
+        Check.That(With("").Light == new MapLight(), "without an entry it is a usual day");
+        MapLight evening = With(""", "light": { "sunHeight": 12, "sunColor": "#ff8040" }""").Light;
+        Check.Near(evening.SunHeight, 12, 0.001f, "height of the sun");
+        Check.Near(evening.Ambient, new MapLight().Ambient, 0.001f, "what is missing stays normal");
+        foreach (string wrong in new[] { "\"haze\": 50", "\"ambient\": 0", "\"sunColor\": \"red\"", "\"sunColor\": null" })
+        {
+            bool refused = false;
+            try
+            {
+                With($", \"light\": {{ {wrong} }}");
+            }
+            catch (Exception exception) when (exception is InvalidDataException or System.Text.Json.JsonException)
+            {
+                refused = true;
+            }
+
+            Check.That(refused, $"{wrong} must be refused");
+        }
     }
 
     [Test]
@@ -250,7 +276,7 @@ public static class CoreTests
     public static void AllWeaponsAreCompleteAndHaveTheirOwnDigit()
     {
         List<Weapon> weapons = m_Weapons.All.Where(weapon => !weapon.IsGrenade && weapon.Id.StartsWith("base:", StringComparison.Ordinal)).ToList();
-        Check.That(weapons.Count == 20, $"{weapons.Count} weapons");
+        Check.That(weapons.Count == 39, $"{weapons.Count} weapons");
         Check.That(weapons.GroupBy(weapon => (weapon.Class, weapon.MenuPosition)).All(group => group.Count() == 1), "every digit is used once");
         Check.That(weapons.Count(weapon => weapon is { Slot: 3, Default: true }) == 1, "one weapon for close combat is always there");
         foreach (Weapon weapon in weapons)

@@ -54,6 +54,9 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
     private Vector3 m_ProgressPosition;
     private int m_StuckCount;
     private double m_StoodSince;
+    private double m_DetourUntil;
+    private double m_CenterUntil;
+    private Vector3 m_Center;
     private Vector3 m_StoodPosition;
     private double m_JumpUntil;
     private double m_WatchUntil;
@@ -136,6 +139,14 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
 
         Weapon weapon = weapons[state.Active.Weapon];
         BotEnemy? enemy = view.Blind ? null : ChooseTarget(view, state);
+        if (enemy is not null && time - m_StoodSince > LongestStandSeconds * 1.5 && Vector3.Distance(state.Position, m_StoodPosition) <= 1)
+        {
+            // The opponent is behind a window or a pit, the straight way does not lead there. Take the real one for a moment.
+            m_DetourUntil = time + 2.5;
+            (m_StoodSince, m_Path, m_Destination, m_NextPath) = (time, null, enemy.Value.Position, time);
+        }
+
+        enemy = time < m_DetourUntil ? null : enemy;
         BotCommand command = m_GrenadeUntil > time ? ThrowGrenade(state, time, delta)
             : enemy is BotEnemy target ? Fight(state, weapon, target, time, delta)
             : Travel(state, weapon, time, delta);
@@ -211,7 +222,7 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         }
 
         bool ready = time >= m_TargetSince && off < MathF.Atan(0.42f / distance) + 0.01f && (!weapon.HasZoom || state.Zoomed || distance <= 7);
-        if (melee ? distance < weapon.Range + 0.3f : ready && !weapon.IsGrenade)
+        if (melee ? distance < weapon.Range + 0.3f : ready && !weapon.IsGrenade && distance < weapon.Range)
         {
             buttons |= PullTrigger(weapon, distance, time);
         }
@@ -227,7 +238,7 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
 
         // Two who cannot hit each other from where they are would otherwise stand there forever.
         bool stands = time - m_StoodSince > LongestStandSeconds;
-        if (melee || stands || distance > 45)
+        if (melee || stands || distance > 45 || distance > weapon.Range * 0.8f)
         {
             buttons |= Towards(state, enemy.Position);
         }
@@ -261,7 +272,7 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         if (time > m_BurstUntil && time > m_PauseUntil)
         {
             float shots = distance < 9 ? 14 : distance < 22 ? 5 : 3;
-            m_BurstUntil = time + (shots * 60 / weapon.FireRateRpm * (0.7 + (m_Random.NextDouble() * 0.6)));
+            m_BurstUntil = time + weapon.SpinUpSeconds + (shots * 60 / weapon.FireRateRpm * (0.7 + (m_Random.NextDouble() * 0.6)));
             m_PauseUntil = m_BurstUntil + (distance < 9 ? 0.12 : 0.3 + (m_Random.NextDouble() * 0.25));
         }
 
@@ -291,7 +302,7 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         for (byte slot = WeaponHandling.FirstGrenadeSlot; slot <= WeaponHandling.LastSlot; slot++)
         {
             WeaponSlot content = state.SlotAt(slot);
-            if (!content.IsEmpty && content.Magazine > 0 && distance is > 9 and < 26 && weapons[content.Weapon].Grenade!.Effect != GrenadeEffect.Smoke)
+            if (!content.IsEmpty && content.Magazine > 0 && distance is > 9 and < 26 && weapons[content.Weapon].Grenade!.Effect is not (GrenadeEffect.Smoke or GrenadeEffect.Decoy))
             {
                 m_GrenadeSlot = slot;
                 m_GrenadeUntil = time + 1.4;
@@ -364,6 +375,18 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
             return goal.Use ? UseSomething(state, goal, buttons, slot, delta) : KeepWatch(state, buttons, slot, time, delta);
         }
 
+        if (time < m_CenterUntil && MathF.Abs(m_Center.Y - state.Position.Y) < 0.6f)
+        {
+            float off = new Vector2(m_Center.X - state.Position.X, m_Center.Z - state.Position.Z).Length();
+            if (off > 0.04f)
+            {
+                // Slowly at the end: in a narrow opening a few centimeters decide.
+                return new BotCommand(buttons | Towards(state, m_Center) | (off < 0.3f ? InputButtons.Walk : InputButtons.None), m_Yaw, m_Pitch, slot);
+            }
+
+            (m_CenterUntil, m_Path, m_NextPath) = (0, null, time);
+        }
+
         if (m_Path is null || m_Corner >= m_Path.Count)
         {
             m_Destination = m_Path is not null ? null : m_Destination;
@@ -380,10 +403,20 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
 
         Vector3 corner = m_Path[m_Corner];
         var way = new Vector2(corner.X - state.Position.X, corner.Z - state.Position.Z);
-        if (way.Length() < CornerReached)
+        // Somebody who turns too early misses the lower end of a stair, or stays on the edge from which the way leads down.
+        bool climbs = m_Corner + 1 < m_Path.Count && m_Path[m_Corner + 1].Y > corner.Y + 0.1f;
+        bool drops = state.OnGround && state.Position.Y - corner.Y > 0.6f;
+        bool last = m_Corner + 1 >= m_Path.Count;
+        if (way.Length() < (drops ? 0.08f : climbs ? 0.2f : CornerReached))
         {
-            m_Corner++;
-            return new BotCommand(buttons | InputButtons.Forward, m_Yaw, m_Pitch, slot);
+            if (drops || last || way.Length() < 0.08f || grid.CanWalkStraight(state.Position, m_Path[m_Corner + 1]))
+            {
+                m_Corner++;
+                return new BotCommand(buttons | InputButtons.Forward, m_Yaw, m_Pitch, slot);
+            }
+
+            // A tight turn, for example into a door: slowly to the exact place.
+            buttons |= InputButtons.Walk;
         }
 
         // Look where it goes next, or to the place where somebody disappeared.
@@ -398,12 +431,14 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         TurnTowards(MathF.Atan2(-look.X, -look.Z), Math.Clamp(MathF.Atan2(look.Y, new Vector2(look.X, look.Z).Length()), -0.5f, 0.5f), delta, 0.45f);
         buttons |= Towards(state, corner);
         buttons |= CheckProgress(state, corner, time);
+
         return new BotCommand(buttons, m_Yaw, m_Pitch, slot);
     }
 
     private InputButtons CheckProgress(in PlayerState state, Vector3 corner, double time)
     {
-        if (Vector3.Distance(state.Position, m_ProgressPosition) > 0.5f)
+        // Jumping on the spot is no progress.
+        if (Vector3.Distance(state.Position with { Y = 0 }, m_ProgressPosition with { Y = 0 }) > 0.5f)
         {
             (m_ProgressAt, m_ProgressPosition) = (time, state.Position);
             m_StuckCount = 0;
@@ -412,6 +447,9 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         {
             m_ProgressAt = time;
             m_JumpUntil = time + 0.15;
+            // Caught on an edge: back to the middle of the nearest free place, and plan again from there.
+            m_Center = grid.NearestPlace(state.Position) ?? state.Position;
+            m_CenterUntil = time + 0.6;
             if (++m_StuckCount >= 2)
             {
                 // Somebody or something is in the way. Try another one.
@@ -422,7 +460,21 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         }
 
         bool ledge = corner.Y - state.Position.Y > 0.5f && new Vector2(corner.X - state.Position.X, corner.Z - state.Position.Z).Length() < 1.3f;
-        return time < m_JumpUntil || (ledge && state.OnGround) ? InputButtons.Jump : InputButtons.None;
+        return time < m_JumpUntil || (state.OnGround && (ledge || (corner.Y > state.Position.Y + 0.1f && IsLedgeAhead(state, corner)))) ? InputButtons.Jump : InputButtons.None;
+    }
+
+    /// <summary>Something that is too high for a step, but low enough for a jump.</summary>
+    private bool IsLedgeAhead(in PlayerState state, Vector3 corner)
+    {
+        var way = new Vector3(corner.X - state.Position.X, 0, corner.Z - state.Position.Z);
+        if (way.Length() < 0.05f)
+        {
+            return false;
+        }
+
+        Vector3 next = state.Position + (Vector3.Normalize(way) * 0.3f);
+        return !map.IsFree(PlayerState.BoundsAt(next + new Vector3(0, PlayerState.StepHeight + 0.02f, 0), PlayerState.CrouchingHeight))
+            && map.IsFree(PlayerState.BoundsAt(next + new Vector3(0, 0.98f, 0), PlayerState.StandingHeight));
     }
 
     private BotCommand UseSomething(in PlayerState state, BotGoal goal, InputButtons buttons, byte slot, float delta)

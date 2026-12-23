@@ -1,0 +1,44 @@
+{
+  "id": "base:grenade_launcher",
+  "nameKey": "weapon.grenade_launcher",
+  "model": "assets/weapons/grenade_launcher.glb",
+  "class": "special",
+  "slot": 1,
+  "menuPosition": 7,
+  "price": 3500,
+  "armorPenetration": 0.57,
+  "damage": 110,
+  "headMultiplier": 4,
+  "pellets": 1,
+  "fireRateRpm": 75,
+  "automatic": false,
+  "magazine": 6,
+  "reserve": 12,
+  "reloadSeconds": 4.6,
+  "range": 200,
+  "damageKeptPer25m": 1,
+  "penetrationMeters": 0,
+  "speedFactor": 0.86,
+  "loudness": 0.8,
+  "spreadStanding": 0.3,
+  "spreadRunning": 2.5,
+  "spreadInAir": 6,
+  "look": "hidden",
+  "projectile": {
+    "speed": 30,
+    "gravity": 1,
+    "radius": 5,
+    "model": "assets/weapons/shell.glb"
+  },
+  "recoilRecoveryPerSecond": 5,
+  "recoil": [
+    [0, 0],
+    [0.3, 4]
+  ],
+  "sounds": {
+    "shot": ["assets/sounds/weapons/grenade_launcher_shot_1.ogg", "assets/sounds/weapons/grenade_launcher_shot_2.ogg", "assets/sounds/weapons/grenade_launcher_shot_3.ogg"],
+    "shot_far": "assets/sounds/weapons/grenade_launcher_shot_far.ogg",
+    "reload": "assets/sounds/weapons/grenade_launcher_reload.ogg",
+    "dry": "assets/sounds/weapons/grenade_launcher_dry.ogg"
+  }
+}

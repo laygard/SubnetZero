@@ -1,0 +1,9 @@
+{
+  "id": "base:bucket",
+  "nameKey": "prop.bucket",
+  "model": "assets/props/bucket.glb",
+  "size": [0.32, 0.32, 0.32],
+  "health": 30,
+  "material": "metal",
+  "color": "#a5a7a8"
+}

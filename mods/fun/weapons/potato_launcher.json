@@ -1,0 +1,41 @@
+{
+  "id": "fun:potato_launcher",
+  "nameKey": "weapon.potato_launcher",
+  "model": "assets/potato_launcher.glb",
+  "class": "special",
+  "slot": 1,
+  "menuPosition": 10,
+  "price": 0,
+  "armorPenetration": 0.8,
+  "damage": 85,
+  "headMultiplier": 1.5,
+  "pellets": 1,
+  "fireRateRpm": 60,
+  "automatic": false,
+  "magazine": 1,
+  "reserve": 24,
+  "reloadSeconds": 1.5,
+  "range": 200,
+  "damageKeptPer25m": 1,
+  "penetrationMeters": 0,
+  "speedFactor": 0.95,
+  "loudness": 0.7,
+  "spreadStanding": 0.4,
+  "spreadRunning": 2,
+  "spreadInAir": 5,
+  "recoilRecoveryPerSecond": 6,
+  "recoil": [
+    [0, 0],
+    [0.2, 4]
+  ],
+  "party": true,
+  "look": "hidden",
+  "projectile": {
+    "speed": 34,
+    "gravity": 1,
+    "model": "assets/potato.glb"
+  },
+  "sounds": {
+    "shot": "assets/shot_potato.wav"
+  }
+}

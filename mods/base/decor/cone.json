@@ -1,0 +1,9 @@
+{
+  "id": "base:cone",
+  "nameKey": "prop.cone",
+  "model": "assets/props/cone.glb",
+  "size": [0.4, 0.62, 0.4],
+  "health": 30,
+  "material": "plastic",
+  "color": "#d0561c"
+}

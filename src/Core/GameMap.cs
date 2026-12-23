@@ -21,14 +21,16 @@ public sealed record SpawnPoint(Vector3 Position, float Yaw, string Group = "");
 /// </summary>
 public sealed class GameMap
 {
-    private GameMap(string id, IReadOnlyList<MapBox> boxes, IReadOnlyList<SpawnPoint> spawns, IReadOnlyList<MapZone> zones, string? model, string nameKey)
+    private GameMap(string id, IReadOnlyList<MapBox> boxes, IReadOnlyList<SpawnPoint> spawns, IReadOnlyList<MapZone> zones, IReadOnlyList<MapDecor> decor, string? model, string nameKey, MapLight light)
     {
         Id = id;
         Boxes = boxes;
         Spawns = spawns;
         Zones = zones;
+        Decor = decor;
         Model = model;
         NameKey = nameKey;
+        Light = light;
     }
 
     public string Id { get; }
@@ -36,10 +38,17 @@ public sealed class GameMap
     public IReadOnlyList<SpawnPoint> Spawns { get; }
 
     public IReadOnlyList<MapZone> Zones { get; }
+
+    /// <summary>Loose things that can break. They are not part of the collision.</summary>
+    public IReadOnlyList<MapDecor> Decor { get; }
+
     public string NameKey { get; }
 
     /// <summary>Optional model that is only drawn. Collision always comes from the boxes.</summary>
     public string? Model { get; }
+
+    /// <summary>Only for the picture, it changes nothing in the game.</summary>
+    public MapLight Light { get; }
 
     public static GameMap Parse(string id, string json)
     {
@@ -82,9 +91,25 @@ public sealed class GameMap
             }
         }
 
+        var decor = new List<MapDecor>();
+        if (document.RootElement.TryGetProperty("decor", out JsonElement things))
+        {
+            foreach (JsonElement thing in things.EnumerateArray())
+            {
+                float degrees = thing.TryGetProperty("yaw", out JsonElement yaw) ? yaw.GetSingle() : 0;
+                decor.Add(new MapDecor(thing.GetProperty("type").GetString() ?? "", ReadVector(thing.GetProperty("position")), degrees * MathF.PI / 180f));
+            }
+        }
+
+        if (decor.Count > DecorField.MaxPieces)
+        {
+            throw new InvalidDataException($"Map '{id}' has {decor.Count} pieces of decoration. {DecorField.MaxPieces} are possible.");
+        }
+
         string? model = document.RootElement.TryGetProperty("model", out JsonElement file) ? file.GetString() : null;
         string nameKey = document.RootElement.TryGetProperty("nameKey", out JsonElement key) ? key.GetString() ?? id : id;
-        return new GameMap(id, boxes, spawns, zones, model, nameKey);
+        MapLight light = document.RootElement.TryGetProperty("light", out JsonElement weather) ? MapLight.Read(id, weather) : new MapLight();
+        return new GameMap(id, boxes, spawns, zones, decor, model, nameKey, light);
     }
 
     public bool IsFree(in Aabb bounds)
