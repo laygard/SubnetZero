@@ -1,0 +1,44 @@
+# Aufgaben aus dem ersten Spieltest
+
+Stand der Liste des Besitzers. **Ursache** ist im Code geprüft.
+
+## Fehler
+
+| Punkt | Ursache oder Stand | Paket |
+|---|---|---|
+| Nur Arme und Waffe werfen Schatten | Der eigene Körper wird nicht gezeichnet | Körper |
+| LOD wirkt seltsam | Modelle haben keine LOD-Stufen. Verdacht: Schatten enden sichtbar nach 40 bis 70 m | Körper |
+| Mündungsfeuer oder Schussanimation fehlt | Je Waffe zu prüfen | Waffen |
+| Einige Waffen ohne Rückstoß, Rückstoß endet abrupt | Werte sind da, die Ansicht springt zu schnell zurück | Waffen |
+| Keine Reaktion auf eigene Treffer, keine Richtung | Es gibt nur einen Ton | HUD |
+| Keine Nachlade-Animation | Die Waffe senkt sich nur ab | Waffen |
+| Keine Hülsen und Magazine | Fehlt | Waffen |
+| Keine Nahkampf-Animation | Fehlt | Waffen |
+| Waffen klingen gleich oder gar nicht | Jede Waffe hat eigene Dateien. Lautstärke und Unterschiede zu prüfen | Körper |
+| Keine Schritte | Andere haben welche, die eigenen fehlen | Körper |
+| Leichen verschwinden sofort | Nur kurze feste Zeit | Körper |
+
+## Wünsche
+
+| Punkt | Stand | Paket |
+|---|---|---|
+| Eigener Schaden je Waffe | Ist da, siehe `docs/WAFFEN.md` | fertig |
+| Klänge austauschbar | Geht über Mods, siehe `docs/MODS.md` | fertig |
+| Jeder gegen jeden und Teams, Friendly Fire | Ist da, aber schwer zu finden | Regeln |
+| Feuermodus umschalten | Fehlt | Waffen |
+| Zielen über Kimme und Korn | Nur Zielfernrohre | Waffen |
+| Ausrüstung wie bei Taktik-Shootern, Waffen aufheben | Aufheben ist da, Anzeige fehlt | HUD |
+| Eigene Waffen je Seite | Fehlt | Regeln |
+| Zuschauen nach dem Tod | Erst in Modi mit Runden | HUD |
+| Blut, einstellbar | Fehlt | Körper |
+| Sterbe-Schrei und lustiges Fallen | Fehlt. Eigener Schrei, keine Aufnahme aus Filmen | Körper |
+| Splitter und Staub je Material | Nur Staub | Körper |
+| Schießstand | Fehlt | Regeln |
+| Mehrere Lager mit vielen Startpunkten | Fehlt | Regeln |
+| Bots mit allen Waffen | Zu prüfen | Regeln |
+| Kaufmenü mit Maus und Vorschau, bessere Auswahl, Map-Bild von oben | Fehlt. Ziffern bleiben | HUD |
+| Map mit neuen Regeln neu starten | Fehlt | Regeln |
+| Modi verständlich erklären | Fehlt | Regeln |
+| Duck-Jump | Fehlt | Regeln |
+| Modernes HUD | Fehlt | HUD |
+| Zufällige Fallen | Später | später |
