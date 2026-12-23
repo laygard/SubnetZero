@@ -197,5 +197,6 @@
   "prop.chair": "Stuhl",
   "prop.plant": "Pflanze",
   "prop.cable_drum": "Kabeltrommel",
-  "phase.loading": "Warte auf Spieler, die noch laden"
+  "phase.loading": "Warte auf Spieler, die noch laden",
+  "server.say": "Server: {0}"
 }
