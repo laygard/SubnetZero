@@ -1,0 +1,12 @@
+{
+  "id": "example_skin:revolver_gold",
+  "nameKey": "skin.example_gold",
+  "target": "base:pistol_revolver",
+  "materials": {
+    "steel": {
+      "color": "#e0a63a",
+      "roughness": 0.25,
+      "metallic": 1
+    }
+  }
+}

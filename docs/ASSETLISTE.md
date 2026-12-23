@@ -1,6 +1,6 @@
 # Fehlende Assets
 
-Alles, was noch durch Platzhalter ersetzt ist. Wer etwas beisteuern möchte: bitte vorher kurz ein Issue öffnen, damit nichts doppelt entsteht.
+Alles, was noch fehlt oder besser werden darf. Modelle, Figuren und Oberflächen sind seit Phase 3 vorhanden (erzeugt mit `tools/assets`), wirken aber noch einfach. Töne fehlen ganz. Wer etwas beisteuern möchte: bitte vorher kurz ein Issue öffnen, damit nichts doppelt entsteht.
 
 **Bedingungen:** eigene Arbeit oder eine Lizenz, die das Weitergeben der Rohdateien erlaubt (am liebsten CC0). Keine echten Hersteller, Modellnamen oder Logos. Stil: realistisch, PBR.
 
@@ -8,7 +8,7 @@ Alles, was noch durch Platzhalter ersetzt ist. Wer etwas beisteuern möchte: bit
 
 ## Waffen
 
-Ursprung am Griff, Lauf entlang -Z. Bis 30.000 Dreiecke in der Ich-Ansicht, dazu eine Stufe mit etwa 3.000 für andere Spieler. Ankerpunkte: `muzzle` (Mündung), `eject` (Hülsenauswurf), `hand_left`.
+Ursprung am Griff, Lauf entlang -Z. Bis 30.000 Dreiecke in der Ich-Ansicht, dazu eine Stufe mit etwa 3.000 für andere Spieler. Ankerpunkte: `muzzle` (Mündung), `support_hand` (zweite Hand).
 
 | Waffe | Art | Länge | Töne |
 |---|---|---|---|
@@ -23,11 +23,11 @@ Ursprung am Griff, Lauf entlang -Z. Bis 30.000 Dreiecke in der Ich-Ansicht, dazu
 
 ## Figuren
 
-Eine Figur je Team (Blau und Rot), 1,80 m groß, bis 25.000 Dreiecke, dazu eine Stufe mit etwa 5.000. Animationen: Stehen, Gehen, Laufen, Ducken, Springen, Nachladen, Fallen. Das verbindliche Skelett wird in Phase 3 festgelegt, bitte bis dahin noch keine Animationen bauen.
+Eine Figur je Team (Blau und Rot), 1,80 m groß, bis 25.000 Dreiecke, dazu eine Stufe mit etwa 5.000. Skelett und Animationen stehen in [MODS.md](MODS.md#figuren). Es fehlt noch eine Animation zum Nachladen.
 
 ## Umgebung
 
-Wiederholbare Materialien (Farbe, Normalen, Rauheit): Beton, Putz, Holzkiste, Metall. Dazu Kisten in 0,9 m, 1,2 m und 1,8 m Kantenlänge.
+Vorhanden: Beton, Boden, Ziegel, Putz, Holz, lackiertes Metall. Willkommen sind Asphalt, Fliesen, Glas, Pflanzen und Kleinteile wie Lampen, Schilder und Rohre.
 
 ## Weitere Töne
 

@@ -1,0 +1,79 @@
+{
+  "id": "example_weapon:hummingbird",
+  "nameKey": "weapon.example_burst",
+  "model": "base:assets/weapons/smg_compact.glb",
+  "class": "smg",
+  "slot": 1,
+  "menuPosition": 2,
+  "damage": 17,
+  "headMultiplier": 4,
+  "pellets": 1,
+  "fireRateRpm": 1150,
+  "automatic": true,
+  "magazine": 45,
+  "reserve": 135,
+  "reloadSeconds": 2.2,
+  "range": 100,
+  "damageKeptPer25m": 0.74,
+  "penetrationMeters": 0.12,
+  "speedFactor": 1,
+  "loudness": 0.7,
+  "spreadStanding": 0.6,
+  "spreadRunning": 1.2,
+  "spreadInAir": 4,
+  "recoilRecoveryPerSecond": 9,
+  "recoil": [
+    [
+      0,
+      0
+    ],
+    [
+      0.1,
+      0.5
+    ],
+    [
+      -0.1,
+      1.1
+    ],
+    [
+      0.3,
+      1.8
+    ],
+    [
+      0.6,
+      2.4
+    ],
+    [
+      0.4,
+      2.9
+    ],
+    [
+      -0.2,
+      3.3
+    ],
+    [
+      -0.8,
+      3.6
+    ],
+    [
+      -1.2,
+      3.8
+    ],
+    [
+      -0.8,
+      4.0
+    ],
+    [
+      0,
+      4.1
+    ],
+    [
+      0.8,
+      4.2
+    ],
+    [
+      1.2,
+      4.3
+    ]
+  ]
+}

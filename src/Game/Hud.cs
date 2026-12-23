@@ -27,6 +27,8 @@ public sealed partial class Hud : Control
     private readonly Label m_Controls = CreateLabel(20);
     private readonly Label m_Messages = CreateLabel(20);
     private readonly Label m_Score = CreateLabel(24);
+    private readonly Label m_ModLines = CreateLabel(22);
+    private readonly SortedDictionary<string, string> m_ModTexts = [];
     private readonly ColorRect m_Pain = new() { Color = new Color(0.8f, 0, 0, 0), MouseFilter = MouseFilterEnum.Ignore };
     private readonly List<(string Text, double Left)> m_MessageList = [];
     private string m_Notice = "";
@@ -53,6 +55,7 @@ public sealed partial class Hud : Control
         Place(m_Center, LayoutPreset.Center, new Vector2(-600, 110), new Vector2(1200, 40), HorizontalAlignment.Center);
         Place(m_Banner, LayoutPreset.CenterTop, new Vector2(-450, 100), new Vector2(900, 76), HorizontalAlignment.Center);
         Place(m_Messages, LayoutPreset.TopRight, new Vector2(-760, 66), new Vector2(700, 26), HorizontalAlignment.Right);
+        Place(m_ModLines, LayoutPreset.CenterLeft, new Vector2(60, 60));
         Place(m_Score, LayoutPreset.Center, new Vector2(-480, -330));
         m_Score.AddThemeStyleboxOverride("normal", new StyleBoxFlat
         {
@@ -77,7 +80,7 @@ public sealed partial class Hud : Control
         m_ShowCrosshair = playing && client.Alive;
         if (!connected)
         {
-            m_Center.Text = Loca.Text("game.connecting");
+            m_Center.Text = LoadingText(client);
             return;
         }
 
@@ -86,6 +89,7 @@ public sealed partial class Hud : Control
             m_Score.Text = FormatScore(client);
         }
 
+        m_ModLines.Text = menuOpen || !playing ? "" : string.Join('\n', m_ModTexts.Values);
         m_Match.Text = FormatMatch(client);
         m_Controls.Text = m_ControlsLeft > 0 && playing ? Loca.Text(client.Session.HasTeams ? "game.controls" : "game.controls_solo") : "";
         if (!playing)
@@ -101,6 +105,19 @@ public sealed partial class Hud : Control
         m_Health.Text = Loca.Text("game.health", client.Health);
         m_Center.Text = CenterText(client);
         ShowWeapon(client, fieldOfView);
+    }
+
+    /// <summary>A line that a mod keeps on the screen. An empty text removes it.</summary>
+    public void SetModLine(string key, string text)
+    {
+        if (text.Length == 0)
+        {
+            m_ModTexts.Remove(key);
+        }
+        else
+        {
+            m_ModTexts[key] = text;
+        }
     }
 
     public void ShowHitMarker() => m_HitMarkerLeft = HitMarkerSeconds;
@@ -166,6 +183,19 @@ public sealed partial class Hud : Control
         DrawLine(center - new Vector2(radius, 0), center + new Vector2(radius, 0), Colors.Black, 2);
         DrawLine(center - new Vector2(0, radius), center + new Vector2(0, radius), Colors.Black, 2);
         DrawCircle(center, 2.5f, new Color(0.9f, 0.1f, 0.1f));
+    }
+
+    private static string LoadingText(GameClient client)
+    {
+        if (client.Status != ClientStatus.Loading)
+        {
+            return Loca.Text("game.connecting");
+        }
+
+        (string mod, long received, long total) = client.Progress;
+        const double megabyte = 1024 * 1024;
+        return total == 0 ? Loca.Text("game.loading")
+            : Loca.Text("game.loading_mods", mod, (received / megabyte).ToString("0.0"), (total / megabyte).ToString("0.0"));
     }
 
     private string CenterText(GameClient client)

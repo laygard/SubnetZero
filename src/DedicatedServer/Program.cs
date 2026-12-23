@@ -5,6 +5,7 @@ using System.Net.Sockets;
 using System.Text.Json;
 using System.Threading;
 using SubnetZero.Core;
+using SubnetZero.ModApi;
 using SubnetZero.Net;
 
 namespace SubnetZero.DedicatedServer;
@@ -37,6 +38,8 @@ internal static class Program
             {
                 ServerName = Option(args, "--name") ?? settings.ServerName,
                 Password = Option(args, "--password") ?? settings.Password,
+                ModeId = Option(args, "--mode") ?? settings.ModeId,
+                MapId = Option(args, "--map") ?? settings.MapId,
                 MaxPlayers = int.Parse(Option(args, "--players") ?? settings.MaxPlayers.ToString()),
             };
             port = int.Parse(Option(args, "--port") ?? Protocol.DefaultGamePort.ToString());
@@ -45,16 +48,25 @@ internal static class Program
         catch (Exception exception) when (exception is FormatException or OverflowException or JsonException or IOException or UnauthorizedAccessException)
         {
             Console.Error.WriteLine($"Invalid settings: {exception.Message}");
-            Console.Error.WriteLine("Usage: subnetzero-server [--config file.json] [--name text] [--password text] [--players n] [--port n] [--seconds n]");
+            Console.Error.WriteLine("Usage: subnetzero-server [--config file.json] [--name text] [--password text] [--players n] [--mode id] [--map id] [--mods a,b] [--mods-folder path] [--port n] [--seconds n]");
             return 2;
         }
 
         ServerHost host;
         try
         {
-            host = ServerHost.Start(settings, port);
+            string folder = Option(args, "--mods-folder") ?? ModContent.FindModsFolder(AppContext.BaseDirectory)
+                ?? throw new ModException("The folder 'mods' with the base game is missing.");
+            string[] mods = Option(args, "--mods")?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [];
+            ModContent content = ModContent.LoadFolders([folder], mods);
+            foreach (string conflict in content.Conflicts)
+            {
+                Console.WriteLine($"  Conflict: {conflict}");
+            }
+
+            host = ServerHost.Start(settings, content, port, Console.WriteLine);
         }
-        catch (Exception exception) when (exception is SocketException or FileNotFoundException or ArgumentOutOfRangeException)
+        catch (Exception exception) when (exception is SocketException or ModException or ArgumentOutOfRangeException)
         {
             Console.Error.WriteLine($"Could not start: {exception.Message}");
             return 1;

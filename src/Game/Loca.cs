@@ -1,16 +1,20 @@
 using System.Collections.Generic;
 using System.Text.Json;
 using Godot;
+using SubnetZero.ModApi;
 
 namespace SubnetZero.Game;
 
-/// <summary>All visible texts. Code only knows keys, the texts are in loca/*.json.</summary>
+/// <summary>All visible texts. Code only knows keys, the texts are in loca/*.json of the game and of the mods.</summary>
 public static class Loca
 {
     public static readonly string[] Languages = ["de", "en"];
 
     private static Dictionary<string, string> m_Texts = [];
     private static Dictionary<string, string> m_Fallback = [];
+
+    /// <summary>Texts of the active mods. The own texts of the game come first.</summary>
+    public static ModContent? Mods { get; set; }
 
     public static string Language { get; private set; } = "en";
 
@@ -23,7 +27,7 @@ public static class Loca
 
     public static string Text(string key, params object[] values)
     {
-        string text = m_Texts.GetValueOrDefault(key) ?? m_Fallback.GetValueOrDefault(key) ?? key;
+        string text = m_Texts.GetValueOrDefault(key) ?? m_Fallback.GetValueOrDefault(key) ?? Mods?.Text(Language, key) ?? key;
         return values.Length == 0 ? text : string.Format(text, values);
     }
 

@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Net;
+using System.Threading;
 using SubnetZero.Core;
 using SubnetZero.Net;
 using Vector3 = System.Numerics.Vector3;
@@ -9,7 +11,7 @@ using Vector3 = System.Numerics.Vector3;
 namespace SubnetZero.Game;
 
 /// <summary>Hosts a match in the arena, fills it with simulated players and shows weapons and menus one after the other.</summary>
-internal sealed class Tour(Main main)
+internal sealed class Tour(Main main, bool isShort)
 {
     private const int Extras = 9;
 
@@ -19,6 +21,9 @@ internal sealed class Tour(Main main)
     private byte m_Slot = 1;
     private double m_Wait = 1;
     private bool m_AimAtOthers;
+    private int m_Figure;
+    private Thread? m_Thread;
+    private volatile bool m_Stop;
 
     /// <summary>Returns true when everything has been shown.</summary>
     public bool Update(double delta, Action<string> screenshot)
@@ -43,12 +48,10 @@ internal sealed class Tour(Main main)
 
         if (m_Extras.Count == 0)
         {
-            m_Extras.AddRange(Enumerable.Range(1, Extras).Select(i => new Extra(new IPEndPoint(IPAddress.Loopback, session.Host!.Port), i)));
-        }
-
-        foreach (Extra extra in m_Extras)
-        {
-            extra.Update(delta);
+            m_Extras.AddRange(Enumerable.Range(1, Extras).Select(i => new Extra(new IPEndPoint(IPAddress.Loopback, session.Host!.Port), i, main.Cache)));
+            // On an own thread, so they also play while the picture is calculated slowly without a graphics card.
+            m_Thread = new Thread(DriveExtras) { IsBackground = true };
+            m_Thread.Start();
         }
 
         if ((m_Wait -= delta) > 0)
@@ -58,6 +61,8 @@ internal sealed class Tour(Main main)
 
         if (!m_Steps.TryDequeue(out var step))
         {
+            m_Stop = true;
+            m_Thread?.Join();
             m_Extras.ForEach(extra => extra.Dispose());
             return true;
         }
@@ -67,18 +72,30 @@ internal sealed class Tour(Main main)
         return false;
     }
 
+    private void DriveExtras()
+    {
+        long last = Stopwatch.GetTimestamp();
+        while (!m_Stop)
+        {
+            double delta = Stopwatch.GetElapsedTime(last).TotalSeconds;
+            last = Stopwatch.GetTimestamp();
+            m_Extras.ForEach(extra => extra.Update(delta));
+            Thread.Sleep(8);
+        }
+    }
+
     private void Plan(Action<string> screenshot)
     {
-        WeaponCatalog weapons = WeaponCatalog.BuiltIn;
         void Step(double seconds, Action action) => m_Steps.Enqueue((seconds, action));
         void Show(string weapon, InputButtons buttons, string name)
         {
-            byte number = weapons.NumberOf(weapon);
             Step(0.7, () =>
             {
+                WeaponCatalog weapons = main.Session!.Client.Weapons;
+                byte number = weapons.NumberOf(weapon);
                 m_Slot = (byte)weapons[number].Slot;
                 m_AimAtOthers = true;
-                main.Session!.Client.WantedTeam = 0;
+                main.Session.Client.WantedTeam = 0;
                 main.Session.ChooseWeapon(number);
             });
             Step(0.4, () => m_Buttons = buttons);
@@ -87,27 +104,63 @@ internal sealed class Tour(Main main)
         }
 
         // Everything up to the rifle has to happen quickly: weapons can only be changed at the start of a life.
-        Show("pistol_revolver", InputButtons.None, "revolver");
-        Show("sniper_heavy", InputButtons.Zoom, "scope");
-        Show("rifle_allround", InputButtons.Fire, "rifle");
-        Step(1, () => main.ShowWeaponMenu());
-        Step(1, () => screenshot("weapon-menu"));
-        Step(1, () => main.ShowWeaponClass("weapons.rifles", WeaponClass.Rifle));
-        Step(1, () => screenshot("rifle-menu"));
-        Step(0.5, () => main.Menu.Select(0));
-        Step(0.5, () => main.Menu.Select(0));
-        Step(1, () => main.Session!.ShowScore = true);
-        Step(1, () => screenshot("score"));
+        if (!isShort)
+        {
+            Show("base:pistol_revolver", InputButtons.None, "revolver");
+            Show("base:sniper_heavy", InputButtons.Zoom, "scope");
+        }
+
+        Show("base:rifle_allround", InputButtons.Fire, "rifle");
+        Show("base:shotgun_pump", InputButtons.None, "shotgun");
+        if (!isShort)
+        {
+            Step(1, () => main.ShowWeaponMenu());
+            Step(1, () => screenshot("weapon-menu"));
+            Step(1, () => main.ShowWeaponClass("weapons.rifles", WeaponClass.Rifle));
+            Step(1, () => screenshot("rifle-menu"));
+            Step(0.5, () => main.Menu.Select(0));
+            Step(0.5, () => main.Menu.Select(0));
+            Step(1, () => main.Session!.ShowScore = true);
+            Step(1, () => screenshot("score"));
+        }
+
         Step(1, () =>
         {
             main.Session!.ShowScore = false;
             main.Session.Hud.Visible = false;
             var camera = new Godot.Camera3D { Fov = 60 };
             main.Session.AddChild(camera);
-            camera.LookAtFromPosition(new Godot.Vector3(17, 9, 21), new Godot.Vector3(-1, 0.5f, 0), Godot.Vector3.Up);
+            bool arena = main.Session.Client.Session.MapId == "base:arena";
+            camera.LookAtFromPosition(arena ? new Godot.Vector3(17, 9, 21) : new Godot.Vector3(14, 7, 24), new Godot.Vector3(-1, 0.5f, 0), Godot.Vector3.Up);
             camera.MakeCurrent();
         });
         Step(1, () => screenshot("overview"));
+        for (int i = 1; i <= 3; i++)
+        {
+            string name = $"figure-{i}";
+            // The next one who is alive, seen from the front. The picture is taken in the same moment.
+            Step(0.4, () =>
+            {
+                ShowFigure();
+                screenshot(name);
+            });
+        }
+    }
+
+    private void ShowFigure()
+    {
+        List<PlayerSnapshot> alive = main.Session!.Client.GetRemotePlayers().Where(player => player.Alive).ToList();
+        if (alive.Count == 0)
+        {
+            return;
+        }
+
+        PlayerSnapshot player = alive[m_Figure++ % alive.Count];
+        Godot.Vector3 position = WorldView.ToGodot(player.Position);
+        float yaw = player.Yaw + 0.6f;
+        Godot.Camera3D camera = main.GetViewport().GetCamera3D();
+        camera.LookAtFromPosition(
+            position + new Godot.Vector3(-MathF.Sin(yaw) * 2.6f, 1.5f, -MathF.Cos(yaw) * 2.6f), position + new Godot.Vector3(0, 1, 0), Godot.Vector3.Up);
     }
 
     private (InputButtons Buttons, float Yaw, float Pitch, byte Slot) Drive(GameClient client)
@@ -129,14 +182,17 @@ internal sealed class Tour(Main main)
     {
         private readonly GameClient m_Client;
         private readonly Random m_Random;
+        private readonly int m_Number;
+        private bool m_Introduced;
         private double m_TickTime;
         private float m_Yaw;
         private InputButtons m_Buttons = InputButtons.Forward;
 
-        public Extra(IPEndPoint server, int number)
+        public Extra(IPEndPoint server, int number, ModCache cache)
         {
+            m_Number = number;
             m_Random = new Random(number);
-            m_Client = new GameClient(server, $"Statist {number}", "")
+            m_Client = new GameClient(server, $"Statist {number}", "", cache)
             {
                 WantedPrimary = (byte)(number % 5),
             };
@@ -165,6 +221,12 @@ internal sealed class Tour(Main main)
             }
 
             m_TickTime = Math.Min(m_TickTime + delta, 0.2);
+            if (!m_Introduced)
+            {
+                m_Introduced = true;
+                m_Client.SendCosmetics(new Cosmetics((byte)(m_Number % 3 == 0 ? 1 : 0), []));
+            }
+
             while (m_TickTime >= m_Client.TickSeconds)
             {
                 m_TickTime -= m_Client.TickSeconds;

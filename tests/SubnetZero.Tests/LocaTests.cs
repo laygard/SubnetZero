@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using SubnetZero.Core;
 
 namespace SubnetZero.Tests;
 
@@ -24,12 +23,22 @@ public static class LocaTests
 
         string code = string.Join('\n', Directory.GetFiles(game, "*.cs").Select(File.ReadAllText));
         HashSet<string> used = Regex.Matches(code, "\"([a-z]+\\.[a-z_]+)\"").Select(match => match.Groups[1].Value).ToHashSet();
-        // These keys are not written in the code but follow from data.
-        used.UnionWith(WeaponCatalog.BuiltIn.All.Select(weapon => weapon.NameKey));
-        used.UnionWith(GameMap.BuiltInIds.Select(id => $"map.{id}"));
-        used.UnionWith(GameModes.All.Select(id => $"mode.{id}"));
         Check.That(used.All(english.ContainsKey), $"missing texts: {string.Join(", ", used.Where(key => !english.ContainsKey(key)))}");
         Check.That(english.Keys.All(used.Contains), $"unused texts: {string.Join(", ", english.Keys.Where(key => !used.Contains(key)))}");
+    }
+
+    [Test]
+    public static void TheBaseGameHasTextsInAllLanguages()
+    {
+        ModApi.ModContent content = TestMatch.BaseContent;
+        IEnumerable<string> keys = content.Weapons.All.Select(weapon => weapon.NameKey)
+            .Concat(content.Maps.Values.Select(map => map.NameKey)).Concat(content.Modes.Values.Select(mode => mode.NameKey))
+            .Concat(content.Characters.Select(character => character.NameKey)).Concat(content.Skins.Select(skin => skin.NameKey))
+            .Concat(content.Mods.Select(mod => mod.NameKey));
+        foreach (string key in keys)
+        {
+            Check.That(content.HasText("de", key) && content.HasText("en", key), $"missing text: {key}");
+        }
     }
 
     private static HashSet<string> Placeholders(string text) => Regex.Matches(text, "\\{\\d\\}").Select(match => match.Value).ToHashSet();

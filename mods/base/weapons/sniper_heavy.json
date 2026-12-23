@@ -1,0 +1,32 @@
+{
+  "id": "base:sniper_heavy",
+  "nameKey": "weapon.sniper_heavy",
+  "model": "assets/weapons/sniper_heavy.glb",
+  "class": "sniper",
+  "slot": 1,
+  "menuPosition": 5,
+  "damage": 115,
+  "headMultiplier": 4,
+  "pellets": 1,
+  "fireRateRpm": 41,
+  "automatic": false,
+  "magazine": 5,
+  "reserve": 25,
+  "reloadSeconds": 3.6,
+  "range": 300,
+  "damageKeptPer25m": 0.99,
+  "penetrationMeters": 0.7,
+  "speedFactor": 0.82,
+  "loudness": 1,
+  "spreadStanding": 4,
+  "spreadRunning": 7,
+  "spreadInAir": 12,
+  "zoomFov": 18,
+  "zoomSpread": 0.02,
+  "zoomSpeedFactor": 0.55,
+  "recoilRecoveryPerSecond": 5,
+  "recoil": [
+    [0, 0],
+    [0.3, 5]
+  ]
+}

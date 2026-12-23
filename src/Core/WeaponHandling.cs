@@ -52,6 +52,16 @@ public static class WeaponHandling
         state.Zoomed = false;
     }
 
+    /// <summary>Puts a full weapon into its slot and into the hands.</summary>
+    public static void Give(ref PlayerState state, WeaponCatalog weapons, byte number)
+    {
+        state.ActiveSlot = (byte)weapons[number].Slot;
+        ActiveSlot(ref state) = Full(weapons, number);
+        state.CooldownTicks = 0;
+        state.ReloadTicks = 0;
+        state.RecoilShots = 0;
+    }
+
     /// <summary>Call once per input, after the movement. Returns the shot fired in this tick, if any.</summary>
     public static Shot? Step(ref PlayerState state, in PlayerInput input, WeaponCatalog weapons, MovementSettings movement, int tickRate)
     {

@@ -16,6 +16,7 @@ namespace SubnetZero.Game;
 public sealed partial class AutoTest : Node
 {
     private const double TimeoutSeconds = 90;
+    private const double TourTimeoutSeconds = 300;
 
     private readonly Main m_Main;
     private readonly string m_Role;
@@ -35,7 +36,7 @@ public sealed partial class AutoTest : Node
     private AutoTest(Main main, string role, string? screenshotFolder)
     {
         m_Role = role;
-        m_Tour = role == "tour" ? new Tour(main) : null;
+        m_Tour = role == "tour" ? new Tour(main, isShort: Argument("--short") is not null) : null;
         m_Main = main;
         m_Hosting = role == "host";
         m_ScreenshotFolder = screenshotFolder;
@@ -46,9 +47,14 @@ public sealed partial class AutoTest : Node
         PlayerName = m_Hosting ? "Hosti" : "Gast",
         HostName = "Autotest",
         Language = "de",
-        HostMode = m_Tour is null ? GameModes.Deathmatch : GameModes.TeamDeathmatch,
-        HostMap = m_Tour is null ? "testhall" : "arena",
+        Quality = Argument("--quality") == "medium" ? 1 : 0,
+        HostMode = m_Tour is null ? "base:deathmatch" : "base:team_deathmatch",
+        HostMap = m_Tour is null ? "base:testhall" : Argument("--map") ?? "base:arena",
         HostKillLimit = m_Tour is null ? 1 : 30,
+        // Only the host switches these on. The guest has to get everything from the host.
+        Mods = m_Hosting || m_Tour is not null ? ["example_weapon", "example_skin", "example_character", "example_double_jump", "example_map"] : [],
+        Character = m_Hosting ? "example_character:robot" : "",
+        Skins = m_Tour is null ? [] : new() { ["base:pistol_revolver"] = "example_skin:revolver_gold" },
     };
 
     public static AutoTest? FromCommandLine(Main main)
@@ -60,14 +66,20 @@ public sealed partial class AutoTest : Node
             return null;
         }
 
-        int folder = Array.IndexOf(arguments, "--screenshots");
-        return new AutoTest(main, arguments[index + 1], folder >= 0 && folder + 1 < arguments.Length ? arguments[folder + 1] : null);
+        return new AutoTest(main, arguments[index + 1], Argument("--screenshots"));
+    }
+
+    private static string? Argument(string name)
+    {
+        string[] arguments = OS.GetCmdlineUserArgs();
+        int index = Array.IndexOf(arguments, name);
+        return index >= 0 && index + 1 < arguments.Length ? arguments[index + 1] : null;
     }
 
     public override void _Process(double delta)
     {
         m_Time += delta;
-        if (m_Time > TimeoutSeconds)
+        if (m_Time > (m_Tour is null ? TimeoutSeconds : TourTimeoutSeconds))
         {
             Finish(false, $"timeout; other moved: {m_SawOtherMove}, was hit: {m_WasHit}, menu: {m_Main.Menu.ShownText}");
             return;
@@ -93,7 +105,9 @@ public sealed partial class AutoTest : Node
         Observe(m_Main.Session);
         if (m_Time >= m_DoneAt)
         {
-            Finish(true, $"search, join, movement, hits and match end work; ping {m_Main.Session.Client.PingMilliseconds:F1} ms");
+            GameClient client = m_Main.Session.Client;
+            bool complete = client.Content.Characters.Count == 2 && client.Content.Mods.Count == 6;
+            Finish(complete, $"search, join, mods ({client.Progress.Received / 1024} KB loaded), movement, hits and match end; ping {client.PingMilliseconds:F1} ms");
         }
     }
 

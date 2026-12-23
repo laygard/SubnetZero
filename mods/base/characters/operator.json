@@ -1,0 +1,9 @@
+{
+  "id": "base:operator",
+  "nameKey": "character.operator",
+  "model": "assets/characters/operator.glb",
+  "arms": "assets/characters/operator_arms.glb",
+  "teamMaterials": [
+    "team"
+  ]
+}

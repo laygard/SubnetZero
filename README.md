@@ -2,7 +2,7 @@
 
 A moddable tactical shooter for LAN parties: round-based, with a weapon buy phase each round, plus party modes such as Gun Game, TTT and Prop Hunt.
 
-> **Status: early prototype (phase 2 of 10).** You can host, find each other on the LAN and play deathmatch or team deathmatch with 8 weapons in a small arena. All graphics and sounds are placeholders.
+> **Status: early prototype (phase 3 of 10).** You can host, find each other on the LAN and play deathmatch or team deathmatch with 8 weapons in a small arena. Mods work: maps, characters, weapons, skins and Lua scripts, sent to all players automatically by the host. Graphics are a first version, sounds are placeholders.
 
 ## Planned
 
@@ -18,12 +18,14 @@ Built with Godot 4 and C#. Mods use data files, Lua or C#.
 
 ## Documents
 
-Both are currently in German:
+All are currently in German:
 
 - [Concept](docs/SubnetZero-Konzept.md)
 - [Build specification](docs/SubnetZero-Bauauftrag.md)
 - [Test guide for phase 1](docs/TEST-PHASE-1.md)
 - [Test guide for phase 2](docs/TEST-PHASE-2.md)
+- [Test guide for phase 3](docs/TEST-PHASE-3.md)
+- [Guide for making mods](docs/MODS.md), with [examples](mods/examples)
 - [Decisions](docs/ENTSCHEIDUNGEN.md)
 
 ## Contributing
@@ -38,4 +40,4 @@ Code is licensed under the [GNU GPL v3.0](LICENSE). Assets will be listed separa
 
 ## Deutsch
 
-SubnetZero ist ein modbarer Taktik-Shooter für LAN-Partys mit Waffenkauf pro Runde und Party-Modi wie Gun Game, TTT und Prop Hunt. Bisher gibt es einen frühen Prototyp: hosten, sich im LAN finden und in einer kleinen Arena Deathmatch oder Team-Deathmatch mit 8 Waffen spielen. Grafik und Ton sind Platzhalter. Ideen und Rückmeldungen sind als Issue willkommen.
+SubnetZero ist ein modbarer Taktik-Shooter für LAN-Partys mit Waffenkauf pro Runde und Party-Modi wie Gun Game, TTT und Prop Hunt. Bisher gibt es einen frühen Prototyp: hosten, sich im LAN finden und in einer kleinen Arena Deathmatch oder Team-Deathmatch mit 8 Waffen spielen. Eigene Maps, Figuren, Waffen, Skins und Lua-Skripte funktionieren schon und werden vom Host automatisch verteilt, siehe [Mod-Anleitung](docs/MODS.md). Die Grafik ist ein erster Stand, der Ton noch Platzhalter. Ideen und Rückmeldungen sind als Issue willkommen.

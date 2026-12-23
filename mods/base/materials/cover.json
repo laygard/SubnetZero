@@ -1,0 +1,7 @@
+{
+  "id": "base:cover",
+  "albedo": "assets/textures/metal_green_albedo.jpg",
+  "normal": "assets/textures/metal_green_normal.jpg",
+  "orm": "assets/textures/metal_green_orm.jpg",
+  "meters": 2
+}

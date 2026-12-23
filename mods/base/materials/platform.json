@@ -1,0 +1,7 @@
+{
+  "id": "base:platform",
+  "albedo": "assets/textures/concrete_albedo.jpg",
+  "normal": "assets/textures/concrete_normal.jpg",
+  "orm": "assets/textures/concrete_orm.jpg",
+  "meters": 2.5
+}

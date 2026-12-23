@@ -85,8 +85,9 @@ jobs:
       - name: Two game instances find each other, walk and shoot
         run: |
           set -uo pipefail
-          timeout 150 godot --headless --path src/Game -- --autotest host > host.log 2>&1 & host=$!
-          timeout 150 godot --headless --path src/Game -- --autotest join > join.log 2>&1 & join=$!
+          # Separate user folders, so the guest really has to load the mods of the host.
+          XDG_DATA_HOME="$RUNNER_TEMP/a" timeout 150 godot --headless --path src/Game -- --autotest host > host.log 2>&1 & host=$!
+          XDG_DATA_HOME="$RUNNER_TEMP/b" timeout 150 godot --headless --path src/Game -- --autotest join > join.log 2>&1 & join=$!
           wait $join; joined=$?
           wait $host; hosted=$?
           cat host.log join.log
@@ -94,22 +95,37 @@ jobs:
           ! grep -E "SCRIPT ERROR|Unhandled|Exception" host.log join.log
       - name: Screenshots with software rendering
         continue-on-error: true
-        timeout-minutes: 12
+        timeout-minutes: 16
         run: |
           set -uo pipefail
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri > /dev/null
           mkdir -p screenshots
           for role in host join; do
             # Separate user folders: two instances must not write the same shader cache at the same time.
-            XDG_DATA_HOME="$RUNNER_TEMP/$role" timeout 200 xvfb-run -a -s "-screen 0 1280x720x24" godot --path src/Game --audio-driver Dummy \
-              --rendering-method gl_compatibility --windowed --resolution 1280x720 \
+            XDG_DATA_HOME="$RUNNER_TEMP/$role" timeout 200 xvfb-run -a -s "-screen 0 960x540x24" godot --path src/Game --audio-driver Dummy \
+              --rendering-method gl_compatibility --windowed --resolution 960x540 \
               -- --autotest $role --screenshots "$PWD/screenshots" > shots-$role.log 2>&1 &
           done
           wait
-          timeout 240 xvfb-run -a -s "-screen 0 1280x720x24" godot --path src/Game --audio-driver Dummy \
-            --rendering-method gl_compatibility --windowed --resolution 1280x720 \
+          timeout 330 xvfb-run -a -s "-screen 0 960x540x24" godot --path src/Game --audio-driver Dummy \
+            --rendering-method gl_compatibility --windowed --resolution 960x540 \
             -- --autotest tour --screenshots "$PWD/screenshots" > shots-tour.log 2>&1
+          mkdir -p screenshots/depot
+          timeout 330 xvfb-run -a -s "-screen 0 960x540x24" godot --path src/Game --audio-driver Dummy \
+            --rendering-method gl_compatibility --windowed --resolution 960x540 \
+            -- --autotest tour --map example_map:depot --short yes --screenshots "$PWD/screenshots/depot" > shots-depot.log 2>&1
           grep -hE -A2 "AUTOTEST|screenshot|layout|ERROR" shots-*.log
+      - name: Screenshots with the real renderer in software
+        continue-on-error: true
+        timeout-minutes: 12
+        run: |
+          set -uo pipefail
+          sudo apt-get install -y -qq mesa-vulkan-drivers > /dev/null
+          mkdir -p screenshots/forward
+          XDG_DATA_HOME="$RUNNER_TEMP/forward" timeout 600 xvfb-run -a -s "-screen 0 960x540x24" godot --path src/Game --audio-driver Dummy \
+            --rendering-driver vulkan --rendering-method forward_plus --windowed --resolution 960x540 \
+            -- --autotest tour --quality medium --short yes --screenshots "$PWD/screenshots/forward" > shots-forward.log 2>&1
+          grep -hE -A2 "Vulkan|AUTOTEST|screenshot|ERROR" shots-forward.log
       - uses: actions/upload-artifact@v7
         with:
           name: screenshots
@@ -122,6 +138,9 @@ jobs:
           godot --headless --path src/Game --export-release Windows ../../builds/windows/SubnetZero.exe
           godot --headless --path src/Game --export-release Linux ../../builds/linux/SubnetZero.x86_64
           godot --headless --path src/Game --export-release macOS ../../builds/macos/SubnetZero.zip
+          # The base game is a mod like all others: its files lie next to the program, inside of the app on macOS.
+          cp -r mods builds/windows/ && cp -r mods builds/linux/
+          (cd builds/macos && unzip -q SubnetZero.zip && rm SubnetZero.zip && cp -r ../../mods SubnetZero.app/Contents/Resources/ && zip -qry SubnetZero.zip SubnetZero.app && rm -r SubnetZero.app)
           for system in windows linux macos; do cp LICENSE "builds/$system/"; du -sh "builds/$system"; find "builds/$system" -maxdepth 2 | head; done
           test -s builds/windows/SubnetZero.exe && test -s builds/linux/SubnetZero.x86_64 && test -s builds/macos/SubnetZero.zip
           tar -C builds -czf builds/linux.tar.gz linux
@@ -190,6 +209,17 @@ jobs:
           if [ -f linux.tar.gz ]; then tar -xzf linux.tar.gz; fi
           if [ -f SubnetZero.zip ]; then unzip -q SubnetZero.zip; fi
           ls
+      - name: Sign the app again, because the mods were added
+        if: runner.os == 'macOS'
+        run: |
+          codesign --force --deep --sign - SubnetZero.app
+          codesign --verify --deep SubnetZero.app
+          ditto -c -k --keepParent SubnetZero.app SubnetZero-signed.zip
+      - uses: actions/upload-artifact@v7
+        if: runner.os == 'macOS'
+        with:
+          name: SubnetZero-macOS-signed
+          path: SubnetZero-signed.zip
       - name: Two exported instances play together
         shell: bash
         run: |

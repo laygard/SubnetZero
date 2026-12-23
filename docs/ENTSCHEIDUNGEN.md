@@ -2,6 +2,30 @@
 
 Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 
+## Phase 3
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Lua | Eigener kleiner Interpreter statt MoonSharp (**Abweichung vom Bauauftrag**) | MoonSharp kann Endlosschleifen in Rückrufen, riesige Texte und tiefe Verschachtelung nicht sicher begrenzen. Der eigene zählt jeden Schritt und jedes Byte. Er liefert dieselben Ausgaben wie das originale Lua 5.2 (Vergleichstest in `LuaTests`). |
+| Skripte | Laufen nur auf dem Server, `.lua` wird nicht verteilt | So führt kein Mitspieler je fremden Code aus. Anzeige, Töne, Menüs und Objekte steuert der Server über Nachrichten. |
+| Bewegung durch Mods | Als Werte im Spielerzustand (Tempo, Schwerkraft, Sprung, Luftsprünge) | Der Client kann sie vorhersagen, deshalb fühlt sich ein Doppelsprung sofort an. |
+| Kollision | Weiterhin Quader, das Modell der Map wird nur gezeichnet | Server und Client rechnen exakt gleich, auch ohne Godot. Schrägen und Rundungen fehlen dadurch noch. |
+| Verteilung | TCP auf demselben Port wie das Spiel, Dateien nach SHA-256 | Das Betriebssystem übernimmt Reihenfolge und Wiederholung. Nur Spieler mit gültiger Sitzung bekommen Dateien, nur die der aktiven Mods. |
+| Zuverlässige Nachrichten | Kleiner eigener Strom über UDP | Für seltene Ereignisse wie Menüs und Objekte. Ein zweiter Kanal wäre dafür zu viel. |
+| Prüfung empfangener Dateien | Endungen, Pfade, Größen, Prüfsummen, dazu ein Blick in Modelle und Bilder | Modelle dürfen nicht auf andere Dateien verweisen, Bilder nicht den Speicher füllen. |
+| Texturen | Bis 1024 Pixel als JPG, größer als KTX2 | Ein exportiertes Godot-Spiel kann nicht selbst komprimieren (`etcpak`, `betsy` und `cvtt` gibt es nur im Editor), aber KTX2 mit Basis Universal lesen. Bilder ohne Verkleinerungsstufen bekommen sie beim Laden. |
+| Licht in Maps | Live berechnet: Sonne, Himmel, Umgebungsschatten, auf „Hoch“ zusätzlich SDFGI | Maps aus Mods sehen ohne Vorberechnen im Editor richtig aus. |
+| Eigene Modelle | Mit Blender-Skripten erzeugt (`tools/assets`) | Nachvollziehbar, CC0, jederzeit änderbar. |
+| macOS | Die Mods liegen in der App, danach wird sie neu signiert | Neben der App würden sie nicht gefunden, wenn macOS sie an einen anderen Ort verschiebt. |
+
+### Bewusst noch nicht enthalten
+
+- Verteilung zwischen Clients, begrenzte Bandbreite, Aufräumen des Caches, Wechsel der Mods zwischen zwei Matches: Phase 8. Fertige Dateien bleiben nach einem Abbruch schon jetzt erhalten.
+- Fremde Skins ausblenden und Skins als Host abschalten: Phase 5 mit den Servereinstellungen.
+- Bewegliche Teile in Maps, eigene Geräusche und Lichter je Map: Phase 4 mit der Taktik-Map.
+- Inventar und Geld in Lua: Phase 4.
+- Detailstufen für entfernte Modelle: Phase 9 mit der endgültigen Grafik.
+
 ## Phase 2
 
 | Thema | Entscheidung | Grund |

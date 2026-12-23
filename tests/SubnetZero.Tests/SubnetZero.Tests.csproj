@@ -4,5 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Net/SubnetZero.Net.csproj" />
+    <ProjectReference Include="../../src/ModApi/SubnetZero.ModApi.csproj" />
+    <None Include="lua-basics.*" CopyToOutputDirectory="PreserveNewest" Link="lua/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

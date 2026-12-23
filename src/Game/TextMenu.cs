@@ -17,7 +17,7 @@ public sealed record MenuPage(
 
 /// <summary>
 /// Plain numbered text menu. Keys 1 to 9 select, 0 goes back, the mouse is optional.
-/// Mods will later create their menus through the same class.
+/// Mods create their menus through the same class.
 /// </summary>
 public sealed partial class TextMenu : Control
 {
@@ -32,6 +32,7 @@ public sealed partial class TextMenu : Control
     private readonly List<Action> m_Actions = [];
     private MenuPage? m_Page;
     private Action<string>? m_EditDone;
+    private Action<Key>? m_KeyDone;
     private string m_Shown = "";
     private double m_SinceRefresh;
     private int m_FirstItem;
@@ -105,6 +106,14 @@ public sealed partial class TextMenu : Control
         m_Edit.CallDeferred(LineEdit.MethodName.SelectAll);
     }
 
+    /// <summary>Waits for one key. Escape keeps the old one.</summary>
+    public void AskKey(Action<Key> done)
+    {
+        m_KeyDone = done;
+        m_EditHint.Text = Loca.Text("common.key_hint");
+        m_EditHint.Visible = true;
+    }
+
     public override void _Process(double delta)
     {
         m_SinceRefresh += delta;
@@ -118,6 +127,20 @@ public sealed partial class TextMenu : Control
     {
         if (!IsOpen || @event is not InputEventKey { Pressed: true, Echo: false } key)
         {
+            return;
+        }
+
+        if (m_KeyDone is not null)
+        {
+            Action<Key> done = m_KeyDone;
+            CloseEdit();
+            if (key.PhysicalKeycode != Key.Escape)
+            {
+                done(key.PhysicalKeycode);
+            }
+
+            GetViewport().SetInputAsHandled();
+            Refresh();
             return;
         }
 
@@ -245,7 +268,7 @@ public sealed partial class TextMenu : Control
         button.AddThemeColorOverride("font_disabled_color", new Color(1, 1, 1, 0.35f));
         button.Pressed += () =>
         {
-            if (m_EditDone is null)
+            if (m_EditDone is null && m_KeyDone is null)
             {
                 Select(digit);
             }
@@ -272,6 +295,7 @@ public sealed partial class TextMenu : Control
     private void CloseEdit()
     {
         m_EditDone = null;
+        m_KeyDone = null;
         m_Edit.ReleaseFocus();
         m_Edit.Visible = false;
         m_EditHint.Visible = false;

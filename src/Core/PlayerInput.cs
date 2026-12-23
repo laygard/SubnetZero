@@ -27,7 +27,8 @@ public enum InputButtons : ushort
 /// <param name="Pitch">Radians, positive looks up.</param>
 /// <param name="ViewTick">Server tick at which the client saw the other players, for lag compensation.</param>
 /// <param name="Slot">Weapon slot the player wants to hold, 0 for no change.</param>
-public readonly record struct PlayerInput(uint Sequence, InputButtons Buttons, float Yaw, float Pitch, double ViewTick, byte Slot = 0)
+/// <param name="Actions">Held keys of mod actions, one bit each.</param>
+public readonly record struct PlayerInput(uint Sequence, InputButtons Buttons, float Yaw, float Pitch, double ViewTick, byte Slot = 0, ushort Actions = 0)
 {
     public const float MaxPitch = 1.55f;
 

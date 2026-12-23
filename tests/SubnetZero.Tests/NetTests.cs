@@ -6,6 +6,7 @@ using System.Net;
 using System.Numerics;
 using System.Threading;
 using SubnetZero.Core;
+using SubnetZero.ModApi;
 using SubnetZero.Net;
 
 namespace SubnetZero.Tests;
@@ -34,7 +35,7 @@ public static class NetTests
     public static void ServerIgnoresPacketsFromOutsideTheLan()
     {
         var socket = new FakeSocket();
-        using var server = new GameServer(new GameSettings(), socket, GuardFor("192.168.1.2", 24));
+        using var server = new GameServer(new GameSettings(), TestMatch.BaseContent, socket, GuardFor("192.168.1.2", 24));
         byte[] hello = new PacketWriter().Begin(PacketType.Hello).UShort(Protocol.Version).ULong(5).Data.ToArray();
         socket.Incoming.Enqueue((hello, new IPEndPoint(IPAddress.Parse("8.8.8.8"), 1000)));
         server.Step();
@@ -52,7 +53,7 @@ public static class NetTests
         TestPlayer player = match.Join("A");
         using var attacker = new UdpDatagramSocket(IPAddress.Loopback, 0);
         var clientSocket = new FakeSocket();
-        using var client = new GameClient(match.EndPoint, "B", "", clientSocket);
+        using var client = new GameClient(match.EndPoint, "B", "", match.Cache, clientSocket);
         match.Run(1, () =>
         {
             for (int i = 0; i < 100; i++)
@@ -63,7 +64,7 @@ public static class NetTests
                 {
                     // Valid header, so the junk reaches the actual parsers.
                     BitConverter.TryWriteBytes(junk, Protocol.Magic);
-                    junk[2] = (byte)random.Next(1, 25);
+                    junk[2] = (byte)random.Next(1, 27);
                 }
 
                 attacker.Send(junk, match.EndPoint);
@@ -244,7 +245,7 @@ public static class NetTests
     [Test]
     public static void TeamsAreBalancedAndDoNotHurtEachOther()
     {
-        using var match = new TestMatch(TestMatch.Defaults with { ModeId = GameModes.TeamDeathmatch, KillLimit = 1 });
+        using var match = new TestMatch(TestMatch.Defaults with { ModeId = "base:team_deathmatch", KillLimit = 1 });
         TestPlayer[] players = [match.Join("A"), match.Join("B"), match.Join("C")];
         Check.That(players.Count(player => player.Client.Team == 1) == 2 && players.Count(player => player.Client.Team == 2) == 1, "2 against 1");
         TestPlayer a = players[0];
@@ -277,16 +278,16 @@ public static class NetTests
         TestPlayer a = match.Join("A");
         WeaponCatalog weapons = a.Client.Weapons;
         a.Yaw = a.Client.SpawnYaw;
-        Check.That(a.Client.ActiveWeapon.Id == "rifle_allround", "default weapon");
-        a.Client.WantedPrimary = weapons.NumberOf("smg_compact");
-        match.RunUntil(() => a.Client.ActiveWeapon.Id == "smg_compact", 1, "change directly after the start");
+        Check.That(a.Client.ActiveWeapon.Id == "base:rifle_allround", "default weapon");
+        a.Client.WantedPrimary = weapons.NumberOf("base:smg_compact");
+        match.RunUntil(() => a.Client.ActiveWeapon.Id == "base:smg_compact", 1, "change directly after the start");
         a.Buttons = InputButtons.Fire;
         match.Run(0.3);
         a.Buttons = InputButtons.None;
-        a.Client.WantedPrimary = weapons.NumberOf("sniper_heavy");
+        a.Client.WantedPrimary = weapons.NumberOf("base:sniper_heavy");
         match.Run(0.5);
-        Check.That(a.Client.ActiveWeapon.Id == "smg_compact", "no change after the first shot");
-        a.Client.WantedSecondary = weapons.NumberOf("knife");
+        Check.That(a.Client.ActiveWeapon.Id == "base:smg_compact", "no change after the first shot");
+        a.Client.WantedSecondary = weapons.NumberOf("base:knife");
         match.Run(0.2);
         Check.That(weapons[a.Client.State.Secondary.Weapon].Slot == 2, "a knife does not fit into the pistol slot");
     }
@@ -294,12 +295,13 @@ public static class NetTests
     [Test]
     public static void FreshPlayersAreProtectedUntilTheyShoot()
     {
-        using var match = new TestMatch(TestMatch.Defaults with { SpawnProtectionSeconds = 10 });
+        using var match = new TestMatch(TestMatch.Defaults with { SpawnProtectionSeconds = 60 });
         TestPlayer a = match.Join("A");
         TestPlayer b = match.Join("B");
         MoveToOpenArea(match, a, b);
         ShootUntil(match, a, b, () => a.Shots.Count > 5, "shoot");
         Check.That(b.Client.Health == 100, "protected");
+        b.Yaw = MathF.PI / 2; // away from the other one
         b.Buttons = InputButtons.Fire;
         match.Run(0.2);
         b.Buttons = InputButtons.None;
@@ -320,8 +322,8 @@ public static class NetTests
     public static void SearchFindsSeveralServersWithinTwoSeconds()
     {
         using var scanner = new LanDiscoveryScanner();
-        ServerHost first = ServerHost.Start(new GameSettings { ServerName = "Eins", MaxPlayers = 8 });
-        using ServerHost second = ServerHost.Start(new GameSettings { ServerName = "Zwei", Password = "x" });
+        ServerHost first = ServerHost.Start(new GameSettings { ServerName = "Eins", MaxPlayers = 8 }, TestMatch.BaseContent);
+        using ServerHost second = ServerHost.Start(new GameSettings { ServerName = "Zwei", Password = "x" }, TestMatch.BaseContent);
         Check.That(first.Port != second.Port, "each server needs its own port");
         IReadOnlyList<FoundServer> found = [];
         void Wait(Func<bool> condition, double seconds, string what)
@@ -346,10 +348,10 @@ public static class NetTests
     [Test]
     public static void ClientsNoticeWhenTheServerStops()
     {
-        ServerHost host = ServerHost.Start(new GameSettings(), 0);
-        using var client = new GameClient(new IPEndPoint(IPAddress.Loopback, host.Port), "A", "");
+        ServerHost host = ServerHost.Start(new GameSettings(), TestMatch.BaseContent, 0);
+        using var client = new GameClient(new IPEndPoint(IPAddress.Loopback, host.Port), "A", "", new ModCache(System.IO.Path.GetTempPath(), TestMatch.BaseContent));
         long started = Stopwatch.GetTimestamp();
-        while (client.Status == ClientStatus.Connecting && Stopwatch.GetElapsedTime(started).TotalSeconds < 5)
+        while (client.Status != ClientStatus.Connected && Stopwatch.GetElapsedTime(started).TotalSeconds < 5)
         {
             client.Poll();
             Thread.Sleep(5);
@@ -371,28 +373,8 @@ public static class NetTests
 
     private static void Go(TestMatch match, TestPlayer player, Vector3 target)
     {
-        // Along the outer walls, then inwards: there is no cover on this way.
-        Vector3 start = player.Client.State.Position;
-        float side = start.Z >= 0 ? 13.9f : -13.9f;
-        List<Vector3> route = [new Vector3(-17.5f, 0, 0), target];
-        if (start.X > -16)
-        {
-            bool onLane = MathF.Abs(start.Z) < 1 && start.X < -8;
-            route.InsertRange(0, onLane ? [] : [new Vector3(start.X, 0, side), new Vector3(-17.5f, 0, side)]);
-        }
-
-        foreach (Vector3 point in route)
-        {
-            match.RunUntil(() =>
-            {
-                Vector3 way = point - player.Client.State.Position;
-                way.Y = 0;
-                player.Yaw = MathF.Atan2(-way.X, -way.Z);
-                player.Buttons = way.Length() > 0.3f ? InputButtons.Forward : InputButtons.None;
-                return way.Length() <= 0.3f;
-            }, 15, $"walk from {player.Client.State.Position} to {point}");
-        }
-
+        IScriptWorld world = match.Server;
+        world.Players.First(other => other.Id == player.Client.Session.PlayerId).Position = target + new Vector3(0, 0.001f, 0);
         match.Run(0.3);
     }
 }

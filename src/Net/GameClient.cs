@@ -5,12 +5,16 @@ using System.Linq;
 using System.Net;
 using System.Numerics;
 using SubnetZero.Core;
+using SubnetZero.ModApi;
 
 namespace SubnetZero.Net;
 
 public enum ClientStatus
 {
     Connecting,
+
+    /// <summary>Accepted by the server, but mods are still being transferred or loaded.</summary>
+    Loading,
     Connected,
     Disconnected,
 }
@@ -25,7 +29,7 @@ public enum DisconnectReason
     WrongPassword,
     ServerFull,
     InvalidName,
-    MapMismatch,
+    BadMods,
     Left,
 }
 
@@ -56,6 +60,15 @@ public sealed class GameClient : IDisposable
     private readonly Dictionary<ushort, RemotePlayer> m_Remotes = [];
     private readonly Queue<GameEvent> m_Events = new();
     private readonly Dictionary<ushort, RosterEntry[]> m_RosterParts = [];
+    private readonly ModCache m_Cache;
+    private readonly ReliableStream m_Reliable = new();
+    private readonly PacketWriter m_MessageWriter = new();
+    private readonly Queue<ServerMessage> m_Messages = new();
+    private double m_Joined;
+    private readonly Dictionary<ushort, RemoteEntity> m_Entities = [];
+    private readonly Dictionary<ushort, Cosmetics> m_Cosmetics = [];
+    private ModDownload? m_Download;
+    private ModContent? m_Content;
     private SessionInfo? m_Session;
     private GameMap? m_Map;
     private byte[]? m_Nonce;
@@ -73,8 +86,9 @@ public sealed class GameClient : IDisposable
     private uint m_RosterTick;
     private uint m_Life;
 
-    public GameClient(IPEndPoint server, string playerName, string password, IDatagramSocket? socket = null)
+    public GameClient(IPEndPoint server, string playerName, string password, ModCache cache, IDatagramSocket? socket = null)
     {
+        m_Cache = cache;
         m_ServerEndPoint = server;
         m_Name = TextRules.Clean(playerName, TextRules.MaxPlayerNameLength);
         m_Password = password;
@@ -94,7 +108,18 @@ public sealed class GameClient : IDisposable
     public bool Protected { get; private set; }
 
     public MatchState Match { get; private set; }
-    public WeaponCatalog Weapons { get; } = WeaponCatalog.BuiltIn;
+    public ModContent Content => m_Content ?? throw new InvalidOperationException("Not connected yet.");
+    public WeaponCatalog Weapons => Content.Weapons;
+    public IReadOnlyList<ModAction> Actions { get; private set; } = [];
+    public IReadOnlyCollection<RemoteEntity> Entities => m_Entities.Values;
+
+    /// <summary>Details about a refused mod, in English.</summary>
+    public string ReasonDetails { get; private set; } = "";
+
+    /// <summary>Transfer of missing mods: mod name, received and total bytes.</summary>
+    public (string Mod, long Received, long Total) Progress =>
+        m_Download is null ? ("", 0, 0) : (m_Download.CurrentMod, m_Download.ReceivedBytes, m_Download.TotalBytes);
+
     public Weapon ActiveWeapon => Weapons[m_State.Active.Weapon];
 
     // Wishes, sent along with every input. The server applies them when the rules allow it.
@@ -103,6 +128,9 @@ public sealed class GameClient : IDisposable
 
     /// <summary>1 or 2, or 0 to stay.</summary>
     public byte WantedTeam { get; set; }
+
+    /// <summary>Held keys of mod actions, one bit each in the order of <see cref="Actions"/>.</summary>
+    public ushort HeldActions { get; set; }
     public double PingMilliseconds { get; private set; }
 
     /// <summary>Changes with every respawn. The view should then turn to <see cref="SpawnYaw"/>.</summary>
@@ -143,9 +171,25 @@ public sealed class GameClient : IDisposable
                 SendHandshake();
             }
         }
-        else if (Status == ClientStatus.Connected && Now - m_LastHeard > ConnectionTimeoutSeconds)
+        else if (Status != ClientStatus.Disconnected)
         {
-            Disconnect(DisconnectReason.ConnectionLost);
+            double timeout = Now - m_Joined < Protocol.StartSeconds ? Protocol.StartSeconds : ConnectionTimeoutSeconds;
+            if (Now - m_LastHeard > timeout)
+            {
+                Disconnect(DisconnectReason.ConnectionLost);
+                return;
+            }
+
+            if (Status == ClientStatus.Loading)
+            {
+                ContinueLoading();
+            }
+
+            m_Writer.Begin(PacketType.Reliable).ULong(Session.Token);
+            if (m_Reliable.Write(m_Writer))
+            {
+                m_Socket.Send(m_Writer.Data, m_ServerEndPoint);
+            }
         }
     }
 
@@ -160,7 +204,7 @@ public sealed class GameClient : IDisposable
             return null;
         }
 
-        PlayerInput input = new PlayerInput(++m_Sequence, buttons, yaw, pitch, ViewTick(), slot).Normalized();
+        PlayerInput input = new PlayerInput(++m_Sequence, buttons, yaw, pitch, ViewTick(), slot, HeldActions).Normalized();
         m_PendingInputs.Add(input);
         if (m_PendingInputs.Count > MaxPendingInputs)
         {
@@ -187,6 +231,17 @@ public sealed class GameClient : IDisposable
         return m_Remotes.Values.Select(remote => remote.At(viewTick)).ToList();
     }
 
+    /// <summary>Messages from mods for the user interface.</summary>
+    public bool TryGetMessage(out ServerMessage? message) => m_Messages.TryDequeue(out message);
+
+    public Cosmetics GetCosmetics(ushort playerId) => m_Cosmetics.GetValueOrDefault(playerId) ?? Cosmetics.Default;
+
+    public void SendCosmetics(Cosmetics cosmetics) =>
+        m_Reliable.Send(ModMessageFormat.Write(m_MessageWriter.Clear().Byte((byte)ClientMessageType.Cosmetics), cosmetics));
+
+    public void SelectMenuItem(int menu, int item) =>
+        m_Reliable.Send(m_MessageWriter.Clear().Byte((byte)ClientMessageType.MenuSelected).Int(menu).Byte((byte)item));
+
     public bool TryGetEvent(out GameEvent item) => m_Events.TryDequeue(out item);
 
     /// <summary>Where the pellets of a shot end on this computer's screen. Only for drawing.</summary>
@@ -205,7 +260,8 @@ public sealed class GameClient : IDisposable
 
     public void Dispose()
     {
-        if (Status == ClientStatus.Connected)
+        m_Download?.Dispose();
+        if (Status is ClientStatus.Connected or ClientStatus.Loading)
         {
             for (int i = 0; i < 3; i++)
             {
@@ -279,11 +335,24 @@ public sealed class GameClient : IDisposable
         m_LastHeard = Now;
         switch (type)
         {
-            case PacketType.Snapshot:
+            case PacketType.Snapshot when Status == ClientStatus.Connected:
                 OnSnapshot(ref reader);
                 break;
             case PacketType.Roster:
                 OnRoster(ref reader);
+                break;
+            case PacketType.Reliable:
+                foreach (byte[] content in m_Reliable.Read(ref reader))
+                {
+                    if (ModMessageFormat.Read(content) is ServerMessage message)
+                    {
+                        OnMessage(message);
+                    }
+                }
+
+                break;
+            case PacketType.Entities:
+                OnEntities(ref reader);
                 break;
             case PacketType.ServerClosing:
                 Disconnect(DisconnectReason.ServerClosed);
@@ -331,25 +400,98 @@ public sealed class GameClient : IDisposable
 
     private void OnAccepted(SessionInfo session)
     {
-        try
-        {
-            m_Map = GameMap.LoadBuiltIn(session.MapId);
-        }
-        catch (System.IO.FileNotFoundException)
-        {
-            Disconnect(DisconnectReason.MapMismatch);
-            return;
-        }
-
-        if (m_Map.Hash != session.MapHash || Weapons.Hash != session.WeaponsHash)
-        {
-            Disconnect(DisconnectReason.MapMismatch);
-            return;
-        }
-
         m_Session = session;
+        m_Joined = Now;
         m_LastHeard = Now;
+        Status = ClientStatus.Loading;
+        if (m_Cache.Find(session.ContentHash) is ModContent content)
+        {
+            FinishLoading(content);
+        }
+        else
+        {
+            m_Download = new ModDownload(m_ServerEndPoint, session.Token, session.ContentHash, m_Cache);
+        }
+    }
+
+    private void ContinueLoading()
+    {
+        if (Now - m_LastSend >= RetrySeconds)
+        {
+            // Without inputs yet, only to show that this client is still there.
+            m_LastSend = Now;
+            m_Socket.Send(
+                m_Writer.Begin(PacketType.Input).ULong(Session.Token).UInt((uint)(Now * 1000)).UShort(0)
+                    .Byte(WantedPrimary).Byte(WantedSecondary).Byte(WantedTeam).UInt(1).Byte(0).Data,
+                m_ServerEndPoint);
+        }
+
+        if (m_Download is not { Result.IsCompleted: true } download)
+        {
+            return;
+        }
+
+        if (download.Result.IsCompletedSuccessfully)
+        {
+            FinishLoading(download.Result.Result);
+            return;
+        }
+
+        Exception? error = download.Result.Exception?.InnerException;
+        ReasonDetails = error?.Message ?? "";
+        Disconnect(error is ModException ? DisconnectReason.BadMods : DisconnectReason.ConnectionLost);
+    }
+
+    private void FinishLoading(ModContent content)
+    {
+        if (!content.Maps.TryGetValue(Session.MapId, out m_Map))
+        {
+            ReasonDetails = Session.MapId;
+            Disconnect(DisconnectReason.BadMods);
+            return;
+        }
+
+        m_Content = content;
+        m_State.Modifiers = MovementModifiers.None;
         Status = ClientStatus.Connected;
+        m_Reliable.Send(m_MessageWriter.Clear().Byte((byte)ClientMessageType.Ready));
+    }
+
+    private void OnMessage(ServerMessage message)
+    {
+        switch (message)
+        {
+            case ActionsMessage actions:
+                Actions = actions.Actions;
+                break;
+            case EntityMessage entity:
+                m_Entities[entity.Id] = new RemoteEntity(entity);
+                break;
+            case EntityRemovedMessage removed:
+                m_Entities.Remove(removed.Id);
+                break;
+            case CosmeticsMessage cosmetics:
+                m_Cosmetics[cosmetics.PlayerId] = cosmetics.Cosmetics;
+                break;
+            default:
+                m_Messages.Enqueue(message);
+                break;
+        }
+    }
+
+    private void OnEntities(ref PacketReader reader)
+    {
+        uint tick = reader.UInt();
+        int count = reader.Byte();
+        for (int i = 0; i < count; i++)
+        {
+            ushort id = reader.UShort();
+            Vector3 position = reader.Vector();
+            if (!reader.Failed && m_Entities.TryGetValue(id, out RemoteEntity? entity))
+            {
+                entity.MoveTo(tick, position);
+            }
+        }
     }
 
     private void OnSnapshot(ref PacketReader reader)
@@ -508,6 +650,7 @@ public sealed class GameClient : IDisposable
 
     private void Disconnect(DisconnectReason reason)
     {
+        m_Download?.Dispose();
         Status = ClientStatus.Disconnected;
         Reason = reason;
     }
@@ -573,6 +716,26 @@ public sealed class GameClient : IDisposable
             }
 
             return m_Snapshots[0].Snapshot;
+        }
+    }
+}
+
+/// <summary>An object created by a mod, as shown on this computer.</summary>
+public sealed class RemoteEntity(EntityMessage description)
+{
+    private uint m_Tick;
+
+    public EntityMessage Description { get; } = description;
+
+    /// <summary>Last known position. The display glides there.</summary>
+    public Vector3 Position { get; private set; } = description.Position;
+
+    internal void MoveTo(uint tick, Vector3 position)
+    {
+        if (tick > m_Tick)
+        {
+            m_Tick = tick;
+            Position = position;
         }
     }
 }

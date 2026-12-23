@@ -7,14 +7,16 @@ using SubnetZero.Net;
 
 namespace SubnetZero.Game;
 
-/// <summary>Draws the map, the other players and shots. Placeholder graphics made of basic shapes.</summary>
+/// <summary>Draws the map, the light, the other players, objects of mods and shots.</summary>
 public sealed partial class WorldView : Node3D
 {
     private const double TracerSeconds = 0.07;
     private const double ImpactSeconds = 2.5;
     private const int MaxImpacts = 120;
+    private const double FlashSeconds = 0.045;
 
     private readonly Dictionary<ushort, PlayerFigure> m_Figures = [];
+    private readonly Dictionary<RemoteEntity, Node3D> m_Entities = [];
     private readonly List<(Node3D Node, double Left)> m_Temporary = [];
     private readonly StandardMaterial3D m_TracerMaterial = new()
     {
@@ -24,59 +26,48 @@ public sealed partial class WorldView : Node3D
     };
 
     private readonly StandardMaterial3D m_ImpactMaterial = new() { AlbedoColor = new Color(0.06f, 0.06f, 0.06f), Roughness = 1 };
-    private readonly BoxMesh m_ImpactMesh = new() { Size = new Vector3(0.05f, 0.05f, 0.05f) };
+    private readonly StandardMaterial3D m_FlashMaterial = new()
+    {
+        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+        Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+        BlendMode = BaseMaterial3D.BlendModeEnum.Add,
+        BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled,
+        AlbedoTexture = new GradientTexture2D
+        {
+            Gradient = new Gradient { Colors = [new Color(1, 0.95f, 0.8f), new Color(1, 0.6f, 0.2f, 0.6f), new Color(1, 0.4f, 0.1f, 0)], Offsets = [0, 0.3f, 1] },
+            Fill = GradientTexture2D.FillEnum.Radial,
+            FillFrom = new Vector2(0.5f, 0.5f),
+            FillTo = new Vector2(1, 0.5f),
+        },
+    };
+
+    private readonly BoxMesh m_ImpactMesh = new() { Size = new Vector3(0.04f, 0.04f, 0.04f) };
+    private ModAssets? m_Assets;
+    private Godot.Environment? m_Environment;
+    private readonly DirectionalLight3D m_Sun = new()
+    {
+        RotationDegrees = new Vector3(-43, -37, 0),
+        ShadowEnabled = true,
+        LightEnergy = 1.5f,
+        LightColor = new Color(1f, 0.93f, 0.82f),
+        LightAngularDistance = 0.5f,
+        ShadowBlur = 1.2f,
+    };
 
     public static Color TeamColor(byte team) => team == 1 ? new Color(0.22f, 0.45f, 0.95f) : new Color(0.9f, 0.25f, 0.2f);
 
     public static Vector3 ToGodot(System.Numerics.Vector3 value) => new(value.X, value.Y, value.Z);
 
-    public void Build(GameMap map)
+    /// <param name="quality">0 = low, 1 = medium, 2 = high. Only changes effects, never what can be seen.</param>
+    public void Build(GameMap map, ModAssets assets, int quality)
     {
-        var sky = new ProceduralSkyMaterial
-        {
-            SkyTopColor = new Color(0.24f, 0.4f, 0.62f),
-            SkyHorizonColor = new Color(0.62f, 0.68f, 0.74f),
-            GroundHorizonColor = new Color(0.45f, 0.45f, 0.44f),
-            GroundBottomColor = new Color(0.25f, 0.25f, 0.25f),
-        };
-        AddChild(new WorldEnvironment
-        {
-            Environment = new Godot.Environment
-            {
-                BackgroundMode = Godot.Environment.BGMode.Sky,
-                Sky = new Sky { SkyMaterial = sky },
-                AmbientLightSource = Godot.Environment.AmbientSource.Sky,
-                AmbientLightColor = new Color(0.62f, 0.61f, 0.58f),
-                AmbientLightSkyContribution = 0.35f,
-                AmbientLightEnergy = 0.75f,
-                TonemapMode = Godot.Environment.ToneMapper.Aces,
-                TonemapExposure = 0.9f,
-                SsaoEnabled = true,
-            },
-        });
-        AddChild(new DirectionalLight3D
-        {
-            RotationDegrees = new Vector3(-52, -35, 0),
-            ShadowEnabled = true,
-            LightEnergy = 0.95f,
-            LightColor = new Color(1f, 0.95f, 0.87f),
-        });
-
-        Texture2D surface = CreateSurfaceTexture();
-        var materials = new Dictionary<string, StandardMaterial3D>();
+        m_Assets = assets;
+        AddLight(quality);
         foreach (MapBox box in map.Boxes)
         {
-            if (!materials.TryGetValue(box.Material, out StandardMaterial3D? material))
+            if (!box.Visible)
             {
-                materials[box.Material] = material = new StandardMaterial3D
-                {
-                    AlbedoColor = ColorOf(box.Material),
-                    AlbedoTexture = surface,
-                    Uv1Triplanar = true,
-                    Uv1WorldTriplanar = true,
-                    Uv1Scale = new Vector3(0.5f, 0.5f, 0.5f),
-                    Roughness = 0.9f,
-                };
+                continue;
             }
 
             Vector3 min = ToGodot(box.Bounds.Min);
@@ -85,9 +76,158 @@ public sealed partial class WorldView : Node3D
             {
                 Mesh = new BoxMesh { Size = max - min },
                 Position = (min + max) / 2f,
-                MaterialOverride = material,
+                MaterialOverride = assets.Surface(box.Material),
+                GIMode = GeometryInstance3D.GIModeEnum.Static,
             });
         }
+
+        if (assets.CreateModel(map.Model) is Node3D model)
+        {
+            assets.UseMapMaterials(model);
+            foreach (MeshInstance3D mesh in ModAssets.FindAll<MeshInstance3D>(model))
+            {
+                mesh.GIMode = GeometryInstance3D.GIModeEnum.Static;
+            }
+
+            AddChild(model);
+        }
+    }
+
+    /// <summary>Light that is calculated live, so maps from mods look right without any preparation in the editor.</summary>
+    private void AddLight(int quality)
+    {
+        var sky = new PhysicalSkyMaterial
+        {
+            RayleighCoefficient = 2.2f,
+            MieCoefficient = 0.004f,
+            Turbidity = 4,
+            SunDiskScale = 1,
+            GroundColor = new Color(0.22f, 0.21f, 0.2f),
+            EnergyMultiplier = 1.1f,
+        };
+        m_Environment = new Godot.Environment
+        {
+            BackgroundMode = Godot.Environment.BGMode.Sky,
+            Sky = new Sky { SkyMaterial = sky },
+            AmbientLightSource = Godot.Environment.AmbientSource.Sky,
+            AmbientLightColor = new Color(0.72f, 0.7f, 0.66f),
+            AmbientLightSkyContribution = 0.55f,
+            AmbientLightEnergy = 0.8f,
+            ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
+            TonemapMode = Godot.Environment.ToneMapper.Aces,
+            TonemapExposure = 1.05f,
+            TonemapWhite = 6,
+            SsaoRadius = 1.4f,
+            SsaoIntensity = 2.4f,
+            SdfgiUseOcclusion = true,
+            GlowIntensity = 0.35f,
+            GlowBloom = 0.02f,
+            FogEnabled = true,
+            FogLightColor = new Color(0.68f, 0.71f, 0.75f),
+            FogDensity = 0.0016f,
+            FogSunScatter = 0.12f,
+            FogSkyAffect = 0.15f,
+        };
+        SetQuality(quality);
+        AddChild(new WorldEnvironment { Environment = m_Environment });
+        AddChild(m_Sun);
+    }
+
+    public void SetQuality(int quality)
+    {
+        if (m_Environment is not null)
+        {
+            m_Environment.SsaoEnabled = quality >= 1;
+            m_Environment.GlowEnabled = quality >= 1;
+            m_Environment.SsilEnabled = quality >= 2;
+            m_Environment.SdfgiEnabled = quality >= 2;
+            m_Sun.DirectionalShadowMaxDistance = quality == 0 ? 40 : 70;
+            m_Sun.DirectionalShadowMode = quality == 0 ? DirectionalLight3D.ShadowMode.Orthogonal : DirectionalLight3D.ShadowMode.Parallel4Splits;
+            RenderingServer.DirectionalShadowAtlasSetSize(quality switch { 0 => 1024, 1 => 4096, _ => 8192 }, false);
+            if (GetViewport() is Viewport viewport)
+            {
+                viewport.Msaa3D = quality switch { 0 => Viewport.Msaa.Disabled, 1 => Viewport.Msaa.Msaa2X, _ => Viewport.Msaa.Msaa4X };
+            }
+        }
+    }
+
+    /// <summary>Position of the barrel as seen by everybody else.</summary>
+    public Vector3? MuzzleOf(ushort playerId) => m_Figures.TryGetValue(playerId, out PlayerFigure? figure) && figure.Visible ? figure.MuzzlePosition : null;
+
+    public void ShowEntities(IReadOnlyCollection<RemoteEntity> entities, float delta)
+    {
+        foreach (RemoteEntity entity in entities)
+        {
+            if (!m_Entities.TryGetValue(entity, out Node3D? node))
+            {
+                m_Entities[entity] = node = CreateEntity(entity.Description);
+                AddChild(node);
+                node.Position = ToGodot(entity.Position);
+            }
+
+            node.Position = node.Position.Lerp(ToGodot(entity.Position), 1 - Mathf.Exp(-20 * delta));
+        }
+
+        foreach (RemoteEntity gone in m_Entities.Keys.Where(entity => !entities.Contains(entity)).ToList())
+        {
+            m_Entities[gone].QueueFree();
+            m_Entities.Remove(gone);
+        }
+    }
+
+    public void ShowLine(Vector3 from, Vector3 to, Color color, float seconds)
+    {
+        if (from.DistanceTo(to) > 0.05f)
+        {
+            AddBeam(from, to, 0.02f, new StandardMaterial3D { AlbedoColor = color, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded }, seconds);
+        }
+    }
+
+    public void ShowFlash(Vector3 position)
+    {
+        AddTemporary(new OmniLight3D { Position = position, LightColor = new Color(1, 0.75f, 0.4f), LightEnergy = 2.2f, OmniRange = 5, ShadowEnabled = false }, FlashSeconds);
+        AddTemporary(new MeshInstance3D
+        {
+            Position = position,
+            Mesh = new QuadMesh { Size = Vector2.One * (0.22f + (GD.Randf() * 0.1f)) },
+            MaterialOverride = m_FlashMaterial,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        }, FlashSeconds);
+    }
+
+    private void AddTemporary(Node3D node, double seconds)
+    {
+        AddChild(node);
+        m_Temporary.Add((node, seconds));
+    }
+
+    private void AddBeam(Vector3 from, Vector3 to, float width, Material material, double seconds)
+    {
+        var beam = new MeshInstance3D
+        {
+            Mesh = new BoxMesh { Size = new Vector3(width, width, from.DistanceTo(to)) },
+            MaterialOverride = material,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        };
+        AddTemporary(beam, seconds);
+        Vector3 up = Mathf.Abs((to - from).Normalized().Y) > 0.99f ? Vector3.Right : Vector3.Up;
+        beam.LookAtFromPosition((from + to) / 2f, to, up);
+    }
+
+    private Node3D CreateEntity(EntityMessage description)
+    {
+        Vector3 size = ToGodot(description.Size);
+        if (m_Assets!.CreateModel(description.Model) is Node3D model)
+        {
+            model.Scale = size;
+            return model;
+        }
+
+        return new MeshInstance3D
+        {
+            Mesh = description.Shape == "sphere" ? new SphereMesh { Radius = size.X / 2, Height = size.Y } : new BoxMesh { Size = size },
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = Color.FromString(description.Color, Colors.Gray), Roughness = 0.6f },
+        };
     }
 
     public void ShowPlayers(IReadOnlyList<PlayerSnapshot> players, GameClient client, float delta)
@@ -96,13 +236,13 @@ public sealed partial class WorldView : Node3D
         {
             if (!m_Figures.TryGetValue(player.PlayerId, out PlayerFigure? figure))
             {
-                m_Figures[player.PlayerId] = figure = new PlayerFigure();
+                m_Figures[player.PlayerId] = figure = new PlayerFigure(m_Assets!);
                 AddChild(figure);
             }
 
             bool friend = client.Session.HasTeams && player.Team == client.Team;
             string name = client.Roster.FirstOrDefault(entry => entry.PlayerId == player.PlayerId).Name ?? "";
-            figure.Show(player, client.Weapons, name, friend, delta);
+            figure.Show(player, client.Weapons, client.GetCosmetics(player.PlayerId), name, friend, delta);
         }
 
         foreach (ushort gone in m_Figures.Keys.Where(id => players.All(player => player.PlayerId != id)).ToList())
@@ -123,16 +263,7 @@ public sealed partial class WorldView : Node3D
                 continue;
             }
 
-            var tracer = new MeshInstance3D
-            {
-                Mesh = new BoxMesh { Size = new Vector3(0.012f, 0.012f, length) },
-                MaterialOverride = m_TracerMaterial,
-                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            };
-            AddChild(tracer);
-            Vector3 up = Mathf.Abs((to - from).Normalized().Y) > 0.99f ? Vector3.Right : Vector3.Up;
-            tracer.LookAtFromPosition((from + to) / 2f, to, up);
-            m_Temporary.Add((tracer, TracerSeconds));
+            AddBeam(from, to, 0.012f, m_TracerMaterial, TracerSeconds);
 
             if (length < weapon.Range - 1 && m_Temporary.Count < MaxImpacts)
             {
@@ -143,8 +274,7 @@ public sealed partial class WorldView : Node3D
                     Position = to,
                     CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
                 };
-                AddChild(impact);
-                m_Temporary.Add((impact, ImpactSeconds));
+                AddTemporary(impact, ImpactSeconds);
             }
         }
     }
@@ -179,131 +309,5 @@ public sealed partial class WorldView : Node3D
                 m_Temporary[i] = (node, left - delta);
             }
         }
-    }
-
-    private static Color ColorOf(string material) => material switch
-    {
-        "floor" => new Color(0.42f, 0.42f, 0.41f),
-        "wall" => new Color(0.55f, 0.51f, 0.45f),
-        "crate" => new Color(0.5f, 0.35f, 0.2f),
-        "pillar" => new Color(0.36f, 0.42f, 0.5f),
-        "platform" => new Color(0.47f, 0.48f, 0.5f),
-        _ => new Color(0.4f, 0.47f, 0.43f),
-    };
-
-    /// <summary>Concrete-like panels of two meters, so distances and speed can be judged without real textures.</summary>
-    private static ImageTexture CreateSurfaceTexture()
-    {
-        const int Size = 256;
-        var noise = new FastNoiseLite { Seed = 4, Frequency = 0.012f, FractalOctaves = 6, FractalGain = 0.65f };
-        Image image = Image.CreateEmpty(Size, Size, false, Image.Format.Rgb8);
-        for (int y = 0; y < Size; y++)
-        {
-            for (int x = 0; x < Size; x++)
-            {
-                // Mirrored coordinates make the edges fit together.
-                float value = 0.9f + (0.09f * noise.GetNoise2D(Math.Min(x, Size - x), Math.Min(y, Size - y)));
-                bool joint = x < 2 || y < 2;
-                value = joint ? value * 0.62f : value;
-                image.SetPixel(x, y, new Color(value, value, value));
-            }
-        }
-
-        image.GenerateMipmaps();
-        return ImageTexture.CreateFromImage(image);
-    }
-
-    private sealed partial class PlayerFigure : Node3D
-    {
-        private const float StepLength = 2.1f;
-        private const float AudibleStepSpeed = 3.2f;
-
-        private readonly Node3D m_Body = new();
-        private readonly Node3D m_Head = new();
-        private readonly Node3D m_Hand = new() { Position = new Vector3(0.2f, -0.3f, -0.3f) };
-        private readonly Label3D m_Name = new();
-        private readonly AudioStreamPlayer3D m_Steps = new() { Stream = SoundBank.Footstep, MaxDistance = 22, UnitSize = 3 };
-        private readonly StandardMaterial3D m_Cloth = new() { Roughness = 0.85f };
-        private int m_Weapon = -1;
-        private Vector3 m_LastPosition;
-        private float m_Walked;
-
-        public PlayerFigure()
-        {
-            var skin = new StandardMaterial3D { AlbedoColor = new Color(0.72f, 0.55f, 0.43f), Roughness = 0.7f };
-            var dark = new StandardMaterial3D { AlbedoColor = new Color(0.13f, 0.14f, 0.16f), Roughness = 0.7f };
-            var trousers = new StandardMaterial3D { AlbedoColor = new Color(0.24f, 0.25f, 0.24f), Roughness = 0.95f };
-            m_Body.AddChild(Part(new BoxMesh { Size = new Vector3(0.17f, 0.72f, 0.2f) }, new Vector3(-0.12f, 0.38f, 0), trousers));
-            m_Body.AddChild(Part(new BoxMesh { Size = new Vector3(0.17f, 0.72f, 0.2f) }, new Vector3(0.12f, 0.38f, 0), trousers));
-            m_Body.AddChild(Part(new BoxMesh { Size = new Vector3(0.18f, 0.08f, 0.3f) }, new Vector3(-0.12f, 0.04f, -0.04f), dark));
-            m_Body.AddChild(Part(new BoxMesh { Size = new Vector3(0.18f, 0.08f, 0.3f) }, new Vector3(0.12f, 0.04f, -0.04f), dark));
-            m_Body.AddChild(Part(new BoxMesh { Size = new Vector3(0.46f, 0.68f, 0.26f) }, new Vector3(0, 1.08f, 0), m_Cloth));
-            m_Body.AddChild(Part(new BoxMesh { Size = new Vector3(0.4f, 0.4f, 0.34f) }, new Vector3(0, 1.15f, 0), dark));
-            m_Head.AddChild(Part(new BoxMesh { Size = new Vector3(0.21f, 0.25f, 0.23f) }, new Vector3(0, -0.02f, 0), skin));
-            m_Head.AddChild(Part(new BoxMesh { Size = new Vector3(0.26f, 0.15f, 0.29f) }, new Vector3(0, 0.08f, 0.01f), m_Cloth));
-            m_Head.AddChild(Part(new BoxMesh { Size = new Vector3(0.22f, 0.06f, 0.05f) }, new Vector3(0, 0, -0.11f), dark));
-            m_Head.AddChild(Part(new BoxMesh { Size = new Vector3(0.11f, 0.11f, 0.42f) }, new Vector3(0.24f, -0.34f, -0.14f), m_Cloth));
-            m_Head.AddChild(Part(new BoxMesh { Size = new Vector3(0.1f, 0.1f, 0.5f) }, new Vector3(-0.1f, -0.36f, -0.24f), m_Cloth));
-            m_Head.AddChild(m_Hand);
-            m_Name.Billboard = BaseMaterial3D.BillboardModeEnum.Enabled;
-            m_Name.FontSize = 40;
-            m_Name.PixelSize = 0.0028f;
-            AddChild(m_Body);
-            AddChild(m_Head);
-            AddChild(m_Name);
-            AddChild(m_Steps);
-        }
-
-        public void Show(in PlayerSnapshot player, WeaponCatalog weapons, string name, bool friend, float delta)
-        {
-            Visible = player.Alive;
-            Vector3 position = ToGodot(player.Position);
-            if (player.Alive)
-            {
-                PlaySteps(position, delta);
-            }
-
-            m_LastPosition = position;
-            if (m_Weapon != player.Weapon && player.Weapon < weapons.All.Count)
-            {
-                m_Weapon = player.Weapon;
-                foreach (Node old in m_Hand.GetChildren())
-                {
-                    old.QueueFree();
-                }
-
-                m_Hand.AddChild(new WeaponModel(weapons[player.Weapon]));
-            }
-
-            // Golden ratio steps give well distinguishable colors for any number of players.
-            Color color = player.Team != 0 ? TeamColor(player.Team) : Color.FromHsv(player.PlayerId * 0.618f % 1f, 0.6f, 0.75f);
-            m_Cloth.AlbedoColor = player.Protected ? color.Lerp(Colors.White, 0.6f) : color;
-            float height = player.Crouching ? PlayerState.CrouchingHeight : PlayerState.StandingHeight;
-            Position = position;
-            Rotation = new Vector3(0, player.Yaw, 0);
-            m_Body.Scale = new Vector3(1, (height - 0.32f) / (PlayerState.StandingHeight - 0.32f), 1);
-            m_Head.Position = new Vector3(0, height - 0.15f, 0);
-            m_Head.Rotation = new Vector3(player.Pitch, 0, 0);
-            m_Name.Position = new Vector3(0, height + 0.25f, 0);
-            m_Name.Text = name;
-            // Enemy names would give away hiding places.
-            m_Name.Visible = friend;
-        }
-
-        private void PlaySteps(Vector3 position, float delta)
-        {
-            float distance = new Vector2(position.X - m_LastPosition.X, position.Z - m_LastPosition.Z).Length();
-            bool audible = distance / Mathf.Max(delta, 0.0001f) > AudibleStepSpeed && distance < 1 && Mathf.Abs(position.Y - m_LastPosition.Y) < 0.05f;
-            m_Walked = audible ? m_Walked + distance : m_Walked;
-            if (m_Walked >= StepLength)
-            {
-                m_Walked = 0;
-                m_Steps.PitchScale = 0.9f + (GD.Randf() * 0.2f);
-                m_Steps.Play();
-            }
-        }
-
-        private static MeshInstance3D Part(Mesh mesh, Vector3 position, Material material) =>
-            new() { Mesh = mesh, Position = position, MaterialOverride = material };
     }
 }

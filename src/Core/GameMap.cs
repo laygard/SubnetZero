@@ -2,12 +2,15 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Numerics;
-using System.Security.Cryptography;
 using System.Text.Json;
 
 namespace SubnetZero.Core;
 
-public sealed record MapBox(Aabb Bounds, string Material);
+/// <param name="Visible">False for collision that is drawn by the model of the map.</param>
+public sealed record MapBox(Aabb Bounds, string Material, bool Visible);
+
+/// <summary>An area that scripts are told about when somebody enters or leaves it.</summary>
+public sealed record MapZone(string Name, Aabb Bounds);
 
 public sealed record SpawnPoint(Vector3 Position, float Yaw);
 
@@ -17,36 +20,25 @@ public sealed record SpawnPoint(Vector3 Position, float Yaw);
 /// </summary>
 public sealed class GameMap
 {
-    private GameMap(string id, IReadOnlyList<MapBox> boxes, IReadOnlyList<SpawnPoint> spawns, string hash)
+    private GameMap(string id, IReadOnlyList<MapBox> boxes, IReadOnlyList<SpawnPoint> spawns, IReadOnlyList<MapZone> zones, string? model, string nameKey)
     {
         Id = id;
         Boxes = boxes;
         Spawns = spawns;
-        Hash = hash;
+        Zones = zones;
+        Model = model;
+        NameKey = nameKey;
     }
 
     public string Id { get; }
     public IReadOnlyList<MapBox> Boxes { get; }
     public IReadOnlyList<SpawnPoint> Spawns { get; }
 
-    /// <summary>SHA-256 of the map file. Client and server must match, or prediction would drift.</summary>
-    public string Hash { get; }
+    public IReadOnlyList<MapZone> Zones { get; }
+    public string NameKey { get; }
 
-    /// <summary>Ids of all maps that come with the game.</summary>
-    public static IReadOnlyList<string> BuiltInIds { get; } = ["arena", "testhall"];
-
-    public static GameMap LoadBuiltIn(string id)
-    {
-        using Stream? stream = typeof(GameMap).Assembly.GetManifestResourceStream($"maps/{id}.json");
-        if (stream is null)
-        {
-            throw new FileNotFoundException($"Unknown map '{id}'.");
-        }
-
-        using var reader = new StreamReader(stream);
-        // Line endings may differ per checkout; the hash must not.
-        return Parse(id, reader.ReadToEnd().Replace("\r\n", "\n"));
-    }
+    /// <summary>Optional model that is only drawn. Collision always comes from the boxes.</summary>
+    public string? Model { get; }
 
     public static GameMap Parse(string id, string json)
     {
@@ -61,7 +53,8 @@ public sealed class GameMap
                 throw new InvalidDataException($"Map '{id}' contains a box without volume.");
             }
 
-            boxes.Add(new MapBox(new Aabb(center - half, center + half), box.GetProperty("material").GetString() ?? ""));
+            boxes.Add(new MapBox(new Aabb(center - half, center + half), box.GetProperty("material").GetString() ?? "",
+                !box.TryGetProperty("visible", out JsonElement visible) || visible.GetBoolean()));
         }
 
         var spawns = new List<SpawnPoint>();
@@ -76,8 +69,20 @@ public sealed class GameMap
             throw new InvalidDataException($"Map '{id}' has no spawn points.");
         }
 
-        string hash = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(json)));
-        return new GameMap(id, boxes, spawns, hash);
+        var zones = new List<MapZone>();
+        if (document.RootElement.TryGetProperty("zones", out JsonElement zoneList))
+        {
+            foreach (JsonElement zone in zoneList.EnumerateArray())
+            {
+                Vector3 center = ReadVector(zone.GetProperty("center"));
+                Vector3 half = ReadVector(zone.GetProperty("size")) / 2f;
+                zones.Add(new MapZone(zone.GetProperty("name").GetString() ?? "", new Aabb(center - half, center + half)));
+            }
+        }
+
+        string? model = document.RootElement.TryGetProperty("model", out JsonElement file) ? file.GetString() : null;
+        string nameKey = document.RootElement.TryGetProperty("nameKey", out JsonElement key) ? key.GetString() ?? id : id;
+        return new GameMap(id, boxes, spawns, zones, model, nameKey);
     }
 
     public bool IsFree(in Aabb bounds)

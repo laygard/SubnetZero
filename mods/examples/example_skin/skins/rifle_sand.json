@@ -1,0 +1,16 @@
+{
+  "id": "example_skin:rifle_sand",
+  "nameKey": "skin.example_sand",
+  "target": "base:rifle_allround",
+  "materials": {
+    "metal": {
+      "color": "#8d7a55",
+      "roughness": 0.6,
+      "metallic": 0.2
+    },
+    "polymer": {
+      "color": "#a8946a",
+      "roughness": 0.75
+    }
+  }
+}

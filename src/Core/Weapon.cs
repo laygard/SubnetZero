@@ -3,8 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Numerics;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -31,6 +29,9 @@ public sealed record Weapon
 
     /// <summary>1 = primary, 2 = secondary, 3 = melee.</summary>
     public required int Slot { get; init; }
+
+    /// <summary>Used by everybody who has not chosen a weapon for this slot.</summary>
+    public bool Default { get; init; }
 
     /// <summary>Digit inside its class in the weapon menu. Never changes, so players can learn it by heart.</summary>
     public required int MenuPosition { get; init; }
@@ -74,6 +75,13 @@ public sealed record Weapon
     /// <summary>Fixed pattern: total offset in degrees (right, up) after 0, 1, 2 ... shots.</summary>
     public IReadOnlyList<float[]> Recoil { get; init; } = [[0, 0]];
 
+    /// <summary>Reference to a model file, or null for a placeholder.</summary>
+    public string? Model { get; init; }
+
+    /// <summary>Sound files for "shot" and "reload".</summary>
+    public IReadOnlyDictionary<string, string> Sounds { get; init; } = new Dictionary<string, string>();
+
+    [JsonIgnore]
     public bool HasZoom => ZoomFov > 0;
 
     public int FireIntervalTicks(int tickRate) => Math.Max(1, (int)MathF.Round(60f / FireRateRpm * tickRate));
@@ -100,18 +108,12 @@ public sealed class WeaponCatalog
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
     };
 
-    private WeaponCatalog(IReadOnlyList<Weapon> all, string hash)
+    private WeaponCatalog(IReadOnlyList<Weapon> all)
     {
         All = all;
-        Hash = hash;
     }
 
-    public static WeaponCatalog BuiltIn { get; } = LoadBuiltIn();
-
     public IReadOnlyList<Weapon> All { get; }
-
-    /// <summary>Client and server must use the same values, or prediction would drift.</summary>
-    public string Hash { get; }
 
     public Weapon this[int number] => All[number];
 
@@ -136,7 +138,8 @@ public sealed class WeaponCatalog
             return wanted;
         }
 
-        return (byte)All.TakeWhile(weapon => weapon.Slot != slot).Count();
+        Weapon fallback = All.FirstOrDefault(weapon => weapon.Slot == slot && weapon.Default) ?? All.First(weapon => weapon.Slot == slot);
+        return NumberOf(fallback.Id);
     }
 
     public static WeaponCatalog Parse(string json)
@@ -144,7 +147,7 @@ public sealed class WeaponCatalog
         List<Weapon> weapons = JsonSerializer.Deserialize<List<Weapon>>(json, m_JsonOptions) ?? [];
         foreach (Weapon weapon in weapons)
         {
-            bool valid = weapon is { Slot: >= 1 and <= 3, MenuPosition: >= 1, Damage: > 0, Pellets: >= 1 and <= 32, FireRateRpm: > 0, Range: > 0, Magazine: >= 0, Reserve: >= 0 }
+            bool valid = weapon is { Slot: >= 1 and <= 3, HeadMultiplier: > 0, DamageKeptPer25m: > 0 and <= 1, SpeedFactor: > 0, MenuPosition: >= 1, Damage: > 0, Pellets: >= 1 and <= 32, FireRateRpm: > 0, Range: > 0, Magazine: >= 0, Reserve: >= 0 }
                 && weapon.Recoil.Count > 0 && weapon.Recoil.All(step => step.Length == 2);
             if (!valid)
             {
@@ -165,14 +168,6 @@ public sealed class WeaponCatalog
             }
         }
 
-        return new WeaponCatalog(weapons, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(json))));
-    }
-
-    private static WeaponCatalog LoadBuiltIn()
-    {
-        using Stream stream = typeof(WeaponCatalog).Assembly.GetManifestResourceStream("weapons.json")
-            ?? throw new FileNotFoundException("weapons.json");
-        using var reader = new StreamReader(stream);
-        return Parse(reader.ReadToEnd().Replace("\r\n", "\n"));
+        return new WeaponCatalog(weapons);
     }
 }

@@ -1,0 +1,9 @@
+{
+  "id": "example_grapple",
+  "version": "1.0.0",
+  "apiVersion": "1",
+  "nameKey": "mod.example_grapple.name",
+  "dependencies": [
+    "base"
+  ]
+}

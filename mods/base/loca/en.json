@@ -1,0 +1,16 @@
+{
+  "map.arena": "Arena",
+  "map.testhall": "Test hall",
+  "mode.deathmatch": "Deathmatch",
+  "mode.team_deathmatch": "Team deathmatch",
+  "weapon.rifle_allround": "Falke R5",
+  "weapon.rifle_heavy": "Keiler K7",
+  "weapon.smg_compact": "Wespe 9",
+  "weapon.shotgun_pump": "Dachs 12",
+  "weapon.sniper_heavy": "Horizont 50",
+  "weapon.pistol_standard": "Spatz 9",
+  "weapon.pistol_revolver": "Bulle 44",
+  "weapon.knife": "Knife",
+  "mod.base.name": "Base game",
+  "character.operator": "Operator"
+}

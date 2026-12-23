@@ -21,7 +21,7 @@ public static class PlayerMovement
         float speed = state.Crouching ? settings.CrouchSpeed
             : input.Buttons.HasFlag(InputButtons.Walk) ? settings.WalkSpeed
             : settings.RunSpeed;
-        speed *= speedFactor;
+        speed *= speedFactor * state.Modifiers.Speed;
         float maxChange = (state.OnGround ? settings.GroundAcceleration : settings.AirAcceleration) * deltaSeconds;
         var horizontal = new Vector3(state.Velocity.X, 0f, state.Velocity.Z);
         // In the air, no input means keeping momentum instead of braking.
@@ -31,12 +31,25 @@ public static class PlayerMovement
         }
 
         float vertical = state.Velocity.Y;
-        if (state.OnGround && input.Buttons.HasFlag(InputButtons.Jump))
+        bool jump = input.Buttons.HasFlag(InputButtons.Jump);
+        if (state.OnGround)
         {
-            vertical = settings.JumpSpeed;
+            state.AirJumpsUsed = 0;
         }
 
-        vertical = MathF.Max(vertical - settings.Gravity * deltaSeconds, -settings.MaxFallSpeed);
+        if (jump && state.OnGround)
+        {
+            vertical = settings.JumpSpeed * state.Modifiers.Jump;
+        }
+        else if (jump && !state.JumpHeld && state.AirJumpsUsed < state.Modifiers.AirJumps)
+        {
+            // In the air every jump needs its own key press.
+            state.AirJumpsUsed++;
+            vertical = settings.JumpSpeed * state.Modifiers.Jump;
+        }
+
+        state.JumpHeld = jump;
+        vertical = MathF.Max(vertical - (settings.Gravity * state.Modifiers.Gravity * deltaSeconds), -settings.MaxFallSpeed);
         state.Velocity = new Vector3(horizontal.X, vertical, horizontal.Z);
         bool canStep = state.OnGround && vertical <= 0;
         state.OnGround = false;
