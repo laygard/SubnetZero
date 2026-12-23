@@ -255,7 +255,8 @@ jobs:
         shell: bash
         run: |
           set +e -uo pipefail
-          ${{ matrix.start }} --headless -- --autotest mods --code-mod example_streak > mods.log 2>&1
-          code=$?
-          cat mods.log
+          # Printed live, so that something can be seen if the game hangs. Perl exists on all three systems, "timeout" does not.
+          perl -e 'alarm 200; exec @ARGV' ${{ matrix.start }} --headless -- --autotest mods --code-mod example_streak 2>&1 | tee mods.log
+          code=${PIPESTATUS[0]}
+          echo "exit code $code"
           test $code -eq 0
