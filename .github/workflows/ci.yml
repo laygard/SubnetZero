@@ -84,14 +84,14 @@ jobs:
           godot --headless --path src/Game --import
       - name: Two game instances find each other, walk and shoot
         run: |
-          set -uo pipefail
+          set +e -uo pipefail
           # Separate user folders, so the guest really has to load the mods of the host.
           XDG_DATA_HOME="$RUNNER_TEMP/a" timeout 150 godot --headless --path src/Game -- --autotest host > host.log 2>&1 & host=$!
           XDG_DATA_HOME="$RUNNER_TEMP/b" timeout 150 godot --headless --path src/Game -- --autotest join > join.log 2>&1 & join=$!
           wait $join; joined=$?
           wait $host; hosted=$?
           cat host.log join.log
-          test $joined -eq 0 && test $hosted -eq 0
+          test $joined -eq 0 && test $hosted -eq 0 || exit 1
           ! grep -E "SCRIPT ERROR|Unhandled|Exception" host.log join.log
       - name: Screenshots with software rendering
         continue-on-error: true
@@ -225,7 +225,8 @@ jobs:
       - name: Two exported instances play together
         shell: bash
         run: |
-          set -uo pipefail
+          # The shell stops at the first error by itself, but the logs are needed most in that case.
+          set +e -uo pipefail
           ${{ matrix.start }} --headless -- --autotest host > host.log 2>&1 & host=$!
           ${{ matrix.start }} --headless -- --autotest join > join.log 2>&1 & join=$!
           wait $join; joined=$?
@@ -233,13 +234,3 @@ jobs:
           cat host.log join.log
           echo "exit codes: join $joined, host $hosted"
           test $joined -eq 0 && test $hosted -eq 0
-      - name: Why the game did not start
-        if: failure() && runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = (Get-Date).AddMinutes(-10) } -MaxEvents 12 -ErrorAction Continue | Format-List TimeCreated, ProviderName, Message
-          Get-MpThreatDetection -ErrorAction Continue | Format-List
-          Get-ChildItem "$env:APPDATA/Godot" -Recurse -Filter *.log -ErrorAction Continue | ForEach-Object { $_.FullName; Get-Content $_ -Tail 40 }
-          Get-ChildItem | Format-Table Name, Length
-          $process = Start-Process ./SubnetZero.exe -ArgumentList '--headless', '--version' -PassThru -Wait -RedirectStandardOutput version.log -RedirectStandardError errors.log
-          "exit code $($process.ExitCode)"; Get-Content version.log, errors.log

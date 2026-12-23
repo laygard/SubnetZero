@@ -19,6 +19,9 @@ public sealed partial class AutoTest : Node
     private const double TimeoutSeconds = 90;
     private const double TourTimeoutSeconds = 300;
 
+    /// <summary>A guest who came late may need another match to see the host walk.</summary>
+    private const double HostWaitSeconds = 35;
+
     private readonly Main m_Main;
     private readonly string m_Role;
     private readonly bool m_Hosting;
@@ -207,8 +210,12 @@ public sealed partial class AutoTest : Node
         bool done = m_SawResult && m_SawOtherMove && (m_Hosting ? m_WasHit && session.ReceivedHits.Any(hit => hit.Killed) : ownKill);
         if (done && m_DoneAt == double.MaxValue)
         {
-            // The host stays longer, so that the guest can finish without a lost connection.
-            m_DoneAt = m_Time + (m_Hosting ? 6 : 2);
+            m_DoneAt = m_Time + (m_Hosting ? HostWaitSeconds : 2);
+        }
+        else if (done && m_Hosting && client.Roster.Count < 2)
+        {
+            // The guest has everything and is gone.
+            m_DoneAt = m_Time;
         }
     }
 
