@@ -15,7 +15,7 @@ def reset():
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
-    scene.cycles.samples = 24
+    scene.cycles.samples = 12
     scene.view_settings.view_transform = "Standard"
 
 
