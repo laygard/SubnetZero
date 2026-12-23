@@ -281,7 +281,7 @@ public sealed partial class ViewModel : Node3D
                 ? Along(share, (0.14f, new(0.03f, 0.03f, 0.1f), new(0.05f, 0.1f, 0.1f)), (0.34f, new(-0.12f, 0.09f, -0.3f), new(0.02f, 0.14f, 0.5f)), (0.46f, new(-0.12f, 0.08f, -0.27f), new(0, 0.14f, 0.6f)))
                 : Along(share, (0.14f, new(0.05f, 0.1f, 0.06f), new(0.5f, 0.2f, -0.2f)), (0.34f, new(-0.13f, 0.02f, -0.26f), new(-0.35f, 0.25f, 0.2f)), (0.46f, new(-0.14f, -0.02f, -0.22f), new(-0.5f, 0.25f, 0.2f))),
             SwingStyle.Slash => other
-                ? Along(share, (0.15f, new(0.12f, 0.12f, 0.05f), new(0.5f, -0.5f, -0.5f)), (0.36f, new(-0.22f, 0.02f, -0.2f), new(-0.15f, 0.8f, 1.1f)), (0.5f, new(-0.36f, -0.1f, -0.1f), new(-0.4f, 1.3f, 1.3f)))
+                ? Along(share, (0.15f, new(0.12f, 0.12f, 0.05f), new(0.5f, -0.5f, -0.5f)), (0.36f, new(-0.22f, 0.02f, -0.2f), new(-0.1f, 0.75f, 0.35f)), (0.5f, new(-0.36f, -0.1f, -0.1f), new(-0.2f, 1.15f, 0.3f)))
                 : Along(share, (0.16f, new(-0.32f, 0.1f, 0), new(0.3f, 1.1f, 0.9f)), (0.37f, new(-0.05f, 0.02f, -0.2f), new(-0.1f, 0.1f, -1)), (0.5f, new(0.16f, -0.06f, -0.08f), new(-0.3f, -0.8f, -1.2f))),
             SwingStyle.Swing => other
                 ? Along(share, (0.17f, new(0.1f, 0.2f, 0.1f), new(1.1f, -0.3f, -0.4f)), (0.38f, new(-0.16f, 0.02f, -0.22f), new(-0.3f, 0.5f, 0.6f)), (0.52f, new(-0.24f, -0.14f, -0.12f), new(-0.9f, 0.8f, 0.8f)))
@@ -315,7 +315,7 @@ public sealed partial class ViewModel : Node3D
             float back = Mathf.Sin(Mathf.Min(1, share * 2) * Mathf.Pi);
             float forward = Mathf.SmoothStep(0.35f, 1, share);
             position += new Vector3(-0.1f * forward, (0.09f * back) + (0.12f * forward), (0.08f * back) - (0.34f * forward));
-            turn += new Vector3((0.5f * back) - (0.9f * forward), 0, 0);
+            turn += new Vector3((0.5f * back) - (0.4f * forward), 0, 0);
             m_Weapon.Visible = true;
             return;
         }
@@ -670,6 +670,11 @@ public sealed partial class ViewModel : Node3D
             else if (part.Name == "right")
             {
                 (m_Right, m_RightRest) = (part, part.Position);
+            }
+
+            if (part.Visible)
+            {
+                ArmSleeve.Extend(part);
             }
         }
     }

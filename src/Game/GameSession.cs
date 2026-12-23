@@ -828,6 +828,12 @@ public sealed partial class GameSession : Node3D
         if (shown != m_ShownMode && shown.Weapon == m_ShownMode.Weapon)
         {
             Play(m_Feedback, m_Assets!.SoundOf(m_Client.ActiveWeapon, "dry") ?? SoundBank.Reload);
+            m_Hud.ShowNotice(Loca.Text(shown.Mode switch
+            {
+                FireMode.Automatic => "firemode.automatic",
+                FireMode.Burst => "firemode.burst",
+                _ => "firemode.single",
+            }));
         }
 
         m_ShownMode = shown;

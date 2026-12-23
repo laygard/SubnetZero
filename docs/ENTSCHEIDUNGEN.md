@@ -12,6 +12,13 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Downloads | Der Release-Ablauf verpackt genau das, was die Tests auf beiden Systemen bestanden hat | Kein zweiter Bauweg, der sich anders verhalten könnte. |
 | Release | Der Besitzer veröffentlicht selbst auf der Webseite, der Ablauf hängt die Pakete an. Ein hochgeladenes Tag ergibt nur einen Entwurf | Nichts geht ungeprüft raus. |
 | macOS | Pausiert, ohne Tests und ohne Paket | Wunsch des Besitzers. Der Code bleibt dafür geeignet. |
+| Rückstoß | Steckt ganz in den Regeln (`Recoil.cs`), die Kamera zeigt nur den Zustand | Fadenkreuz, Server und Client stimmen immer überein. Die Waffe selbst darf dazu frei wackeln. |
+| Zufall im Rückstoß | Klein und aus der Nummer der Eingabe berechnet | Das Muster bleibt lernbar, wirkt aber nicht mehr mechanisch. |
+| Bewegungen der eigenen Waffe | Berechnet statt als Clips, bewegliche Teile sind benannte Knoten | Jede Waffe aus einer Mod funktioniert ohne Zusatzarbeit. |
+| Hülsen und Magazine | Nur auf dem eigenen Rechner, höchstens 60 und 6 | Kein Netzverkehr, keine Wirkung auf das Spiel. |
+| Schalldämpfer | Jetzt mit schwachem Glimmen an der Mündung | Ganz ohne wirkte der Schuss wie ein Fehler. |
+| Zielen ohne Zielfernrohr | Alle Schusswaffen außer Doppelpistolen und Bison M9 | Die beiden hält niemand vor das Auge. |
+| Feuermodus | Gehört zur Waffe und bleibt beim Fallenlassen erhalten, Taste `V` | `X` gehört schon dem Funk. |
 | Installer | Nur für Windows und nur für den angemeldeten Benutzer | Kommt ohne Administratorrechte aus. |
 | Server-Paket | Eine einzelne Datei ohne .NET-Installation, `mods` liegt daneben | Kopieren und starten. |
 | Linux | `.tar.gz` statt Zip | Zip verliert oft das Recht zum Ausführen. |
