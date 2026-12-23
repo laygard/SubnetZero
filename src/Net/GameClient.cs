@@ -61,6 +61,7 @@ public sealed class GameClient : IDisposable
     private readonly Dictionary<ushort, RemotePlayer> m_Remotes = [];
     private readonly Queue<GameEvent> m_Events = new();
     private readonly Dictionary<ushort, RosterEntry[]> m_RosterParts = [];
+    private readonly Dictionary<ushort, DisguiseMessage> m_Disguises = [];
     private readonly ModCache m_Cache;
     private readonly ReliableStream m_Reliable = new();
     private readonly PacketWriter m_MessageWriter = new();
@@ -255,6 +256,9 @@ public sealed class GameClient : IDisposable
     /// <param name="id">Weapon or item. The server decides and answers with a notice if it does not work.</param>
     public void Buy(string id) => m_Reliable.Send(m_MessageWriter.Clear().Byte((byte)ClientMessageType.Buy).Text(id));
 
+    /// <summary>What a player looks like instead of a person, or null.</summary>
+    public DisguiseMessage? GetDisguise(ushort playerId) => m_Disguises.GetValueOrDefault(playerId);
+
     /// <summary>Drops the weapon in the hands.</summary>
     public void DropWeapon() => m_Reliable.Send(m_MessageWriter.Clear().Byte((byte)ClientMessageType.Drop));
 
@@ -273,7 +277,7 @@ public sealed class GameClient : IDisposable
 
         Weapon weapon = Weapons[shot.Weapon];
         List<PlayerPose> targets = GetRemotePlayers().Where(player => player.Alive && player.PlayerId != shooterId)
-            .Select(player => new PlayerPose(player.PlayerId, player.Position, player.Crouching)).ToList();
+            .Select(player => new PlayerPose(player.PlayerId, player.Position, player.Crouching, GetDisguise(player.PlayerId)?.Size ?? default)).ToList();
         return shot.Directions(weapon.Pellets).Select(direction => HitTest.Trace(Map, shot.Origin, direction, weapon, targets).End).ToList();
     }
 
@@ -505,6 +509,17 @@ public sealed class GameClient : IDisposable
                 break;
             case EntityRemovedMessage removed:
                 m_Entities.Remove(removed.Id);
+                break;
+            case DisguiseMessage disguise:
+                if (disguise.Model.Length == 0)
+                {
+                    m_Disguises.Remove(disguise.PlayerId);
+                }
+                else
+                {
+                    m_Disguises[disguise.PlayerId] = disguise;
+                }
+
                 break;
             case CosmeticsMessage cosmetics:
                 m_Cosmetics[cosmetics.PlayerId] = cosmetics.Cosmetics;

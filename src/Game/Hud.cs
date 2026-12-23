@@ -38,6 +38,8 @@ public sealed partial class Hud : Control
     private string m_BannerText = "";
     private double m_BannerLeft;
     private float m_FlashLeft;
+    private readonly ColorRect m_Cover = new() { Color = Colors.Black, Visible = false, MouseFilter = MouseFilterEnum.Ignore };
+    private double m_CoverLeft;
     private readonly ColorRect m_Pain = new() { Color = new Color(0.8f, 0, 0, 0), MouseFilter = MouseFilterEnum.Ignore };
     private readonly List<(string Text, double Left)> m_MessageList = [];
     private string m_Notice = "";
@@ -55,6 +57,8 @@ public sealed partial class Hud : Control
         // Smoke and flash are below the texts, so health and time stay readable.
         AddChild(m_Smoke);
         m_Smoke.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        AddChild(m_Cover);
+        m_Cover.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(m_Flash);
         m_Flash.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(m_Pain);
@@ -75,6 +79,15 @@ public sealed partial class Hud : Control
         Place(m_Messages, LayoutPreset.TopRight, new Vector2(-760, 66), new Vector2(700, 26), HorizontalAlignment.Right);
         Place(m_ModLines, LayoutPreset.CenterLeft, new Vector2(60, 60));
         Place(m_Score, LayoutPreset.Center, new Vector2(-480, -330));
+        // Lines of the mode have to be readable in front of any wall.
+        m_ModLines.AddThemeStyleboxOverride("normal", new StyleBoxFlat
+        {
+            BgColor = new Color(0, 0, 0, 0.45f),
+            ContentMarginLeft = 12,
+            ContentMarginRight = 12,
+            ContentMarginTop = 6,
+            ContentMarginBottom = 6,
+        });
         m_Score.AddThemeStyleboxOverride("normal", new StyleBoxFlat
         {
             BgColor = new Color(0, 0, 0, 0.7f),
@@ -95,7 +108,7 @@ public sealed partial class Hud : Control
         m_Host.Text = !menuOpen && (client.Roster.Count < 2 || showScore) ? hostInfo : "";
         m_Score.Visible = connected && (showScore || !playing) && !menuOpen;
         m_Banner.Text = "";
-        m_ShowCrosshair = playing && client.Alive;
+        m_ShowCrosshair = playing && client.Alive && client.GetDisguise(client.Session.PlayerId) is null;
         if (!connected)
         {
             m_Center.Text = LoadingText(client);
@@ -108,6 +121,7 @@ public sealed partial class Hud : Control
         }
 
         m_ModLines.Text = menuOpen || !playing ? "" : string.Join('\n', m_ModTexts.Values);
+        m_ModLines.Visible = m_ModLines.Text.Length > 0;
         m_Match.Text = FormatMatch(client);
         m_Controls.Text = m_ControlsLeft > 0 && playing ? Loca.Text(ControlsKey(client)) : "";
         if (!playing)
@@ -151,6 +165,14 @@ public sealed partial class Hud : Control
     {
         m_BannerText = text;
         m_BannerLeft = seconds;
+    }
+
+    /// <summary>The texts stay readable, only the world disappears.</summary>
+    public void ShowCover(Color color, float seconds)
+    {
+        m_Cover.Color = color with { A = 1 };
+        m_CoverLeft = seconds;
+        m_Cover.Visible = seconds > 0;
     }
 
     public void ShowFlash(float seconds) => m_FlashLeft = Mathf.Max(m_FlashLeft, seconds);
@@ -199,6 +221,8 @@ public sealed partial class Hud : Control
             m_MessageList[i] = (m_MessageList[i].Text, m_MessageList[i].Left - delta);
         }
 
+        m_CoverLeft -= delta;
+        m_Cover.Visible &= m_CoverLeft > 0;
         m_MessageList.RemoveAll(message => message.Left <= 0);
         m_Messages.Text = string.Join('\n', m_MessageList.TakeLast(5).Select(message => message.Text));
         m_HitMarkerLeft -= delta;
@@ -281,8 +305,9 @@ public sealed partial class Hud : Control
     {
         Weapon weapon = client.ActiveWeapon;
         WeaponSlot slot = client.State.Active;
-        m_Weapon.Text = client.Alive ? Loca.Text(weapon.NameKey) : "";
-        m_Ammo.Text = client.Alive && weapon.Magazine > 0 && !weapon.IsGrenade ? Loca.Text("game.ammo", slot.Magazine, slot.Reserve) : "";
+        bool disguised = client.GetDisguise(client.Session.PlayerId) is not null;
+        m_Weapon.Text = client.Alive && !disguised ? Loca.Text(weapon.NameKey) : "";
+        m_Ammo.Text = client.Alive && !disguised && weapon.Magazine > 0 && !weapon.IsGrenade ? Loca.Text("game.ammo", slot.Magazine, slot.Reserve) : "";
         m_Scoped = client.Alive && client.State.Zoomed;
         float spread = WeaponHandling.SpreadOf(client.State, weapon, client.Session.Movement);
         float pixels = Mathf.Tan(spread) / Mathf.Tan(Mathf.DegToRad(fieldOfView) / 2) * Size.Y / 2;
@@ -298,6 +323,11 @@ public sealed partial class Hud : Control
         }
 
         string time = match.SecondsLeft > 0 ? $"{match.SecondsLeft / 60}:{match.SecondsLeft % 60:00}" : "";
+        if (client.Content.Modes[client.Session.ModeId].Secret)
+        {
+            return time;
+        }
+
         int own = client.Roster.FirstOrDefault(entry => entry.PlayerId == client.Session.PlayerId).Kills;
         int best = client.Roster.Select(entry => (int)entry.Kills).DefaultIfEmpty().Max();
         string score = client.Session.HasTeams
@@ -322,7 +352,9 @@ public sealed partial class Hud : Control
     private static string FormatScore(GameClient client)
     {
         const int MaxRows = 20;
-        var text = new StringBuilder(Loca.Text("score.header"));
+        // Everybody would ask why all numbers are zero.
+        bool secret = client.Content.Modes[client.Session.ModeId].Secret && client.Match.Phase == MatchPhase.Running;
+        var text = new StringBuilder(Loca.Text(secret ? "score.header_secret" : "score.header"));
         IEnumerable<RosterEntry> sorted = client.Roster.OrderByDescending(entry => entry.Kills).ThenBy(entry => entry.Deaths);
         foreach (IGrouping<byte, RosterEntry> team in sorted.GroupBy(entry => entry.Team).OrderBy(group => group.Key))
         {
@@ -334,7 +366,7 @@ public sealed partial class Hud : Control
             foreach (RosterEntry entry in team.Take(client.Session.HasTeams ? MaxRows / 2 : MaxRows))
             {
                 string mark = entry.PlayerId == client.Session.PlayerId ? ">" : " ";
-                text.Append($"\n{mark}{entry.Name,-27}{entry.Kills,5}{entry.Deaths,8}{(entry.IsBot ? Loca.Text("score.bot") : entry.PingMilliseconds.ToString()),6}");
+                text.Append($"\n{mark}{entry.Name,-27}{(secret ? "" : entry.Kills),5}{(secret ? "" : entry.Deaths),8}{(entry.IsBot ? Loca.Text("score.bot") : entry.PingMilliseconds.ToString()),6}");
             }
         }
 

@@ -131,11 +131,14 @@ public sealed partial class GameServer
         }
     }
 
+    /// <summary>Modes without bots use it to spread objects over the map. That should not make the first round start with a jerk.</summary>
+    private void PrepareGrid() => m_Grid = m_Mode.Bots ? null : new NavGrid(m_Map);
+
     private void ChangeMap(GameMap map)
     {
         m_Map = map;
         m_History.Clear();
-        m_Grid = null;
+        PrepareGrid();
         foreach (Entity entity in m_Entities.Values.ToList())
         {
             entity.Remove();

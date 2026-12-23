@@ -22,6 +22,7 @@ internal sealed class Tour(Main main, bool isShort, string role)
     private double m_Wait = 1;
     private bool m_AimAtOthers;
     private int m_Figure;
+    private Godot.Camera3D? m_ObjectCamera;
     private string m_WaitForPhase = "";
     private Thread? m_Thread;
     private volatile bool m_Stop;
@@ -39,6 +40,8 @@ internal sealed class Tour(Main main, bool isShort, string role)
                     "tactical" => PlanTactical,
                     "gungame" => PlanGunGame,
                     "armory" => PlanArmory,
+                    "ttt" => PlanTtt,
+                    "prophunt" => PlanPropHunt,
                     _ => Plan,
                 };
                 plan(screenshot);
@@ -55,7 +58,7 @@ internal sealed class Tour(Main main, bool isShort, string role)
         }
 
         // In the other modes real bots play.
-        if (m_Extras.Count == 0 && role == "tour")
+        if (m_Extras.Count == 0 && (role is "tour" or "ttt" or "prophunt"))
         {
             m_Extras.AddRange(Enumerable.Range(1, Extras).Select(i => new Extra(new IPEndPoint(IPAddress.Loopback, session.Host!.Port), i, main.Cache)));
             // On an own thread, so they also play while the picture is calculated slowly without a graphics card.
@@ -259,6 +262,68 @@ internal sealed class Tour(Main main, bool isShort, string role)
         }
     }
 
+    /// <summary>The secret role, the shop and what is left of somebody.</summary>
+    private void PlanTtt(Action<string> screenshot)
+    {
+        void Step(double seconds, Action action) => m_Steps.Enqueue((seconds, action));
+
+        Step(0.1, () => m_WaitForPhase = "prepare");
+        Step(1, () => { });
+        Step(0.5, () => screenshot("prepare"));
+        Step(0.1, () => m_WaitForPhase = "live");
+        Step(0.8, () => main.Session!.HoldAction("base:role", true));
+        Step(0.5, () => screenshot("role"));
+        Step(1, () => main.Session!.HoldAction("base:role", false));
+        Step(1, () => main.Session!.ShowScore = true);
+        Step(0.5, () => screenshot("players"));
+        Step(45, () => main.Session!.ShowScore = false);
+        Step(1, () => LookAtObjects("body", 2.2f, 1.7f));
+        Step(0.5, () => screenshot("body"));
+        Step(1, () => LookAtObjects("weapons", 5, 3));
+        Step(0.5, () => screenshot("weapons"));
+    }
+
+    /// <summary>First as an object, then a look at the real ones.</summary>
+    private void PlanPropHunt(Action<string> screenshot)
+    {
+        void Step(double seconds, Action action) => m_Steps.Enqueue((seconds, action));
+
+        Step(0.1, () => m_WaitForPhase = "hide");
+        Step(1.5, () => { });
+        Step(0.5, () => screenshot("hidden"));
+        Step(1, () => LookAtObjects("props", 6, 3));
+        Step(0.5, () => screenshot("objects"));
+        Step(1, () => LookAtObjects("props", 4, 2));
+        Step(0.5, () => screenshot("objects-2"));
+        Step(1, () => LookAtObjects("props", 9, 5));
+        Step(0.5, () => screenshot("objects-3"));
+    }
+
+    /// <summary>A camera of its own next to one of the objects whose model has a certain name.</summary>
+    private void LookAtObjects(string model, float distance, float height)
+    {
+        RemoteEntity? found = main.Session!.Client.Entities.Where(entity => entity.Description.Model.Contains(model, StringComparison.Ordinal)).Skip(m_Figure++ * 7 % 5).FirstOrDefault()
+            ?? main.Session.Client.Entities.FirstOrDefault(entity => entity.Description.Model.Contains(model, StringComparison.Ordinal));
+        if (found is null)
+        {
+            Godot.GD.Print($"nothing with '{model}' to look at");
+            return;
+        }
+
+        if (m_ObjectCamera is null)
+        {
+            main.Session.Hud.Visible = false;
+            m_ObjectCamera = new Godot.Camera3D { Fov = 60 };
+            main.Session.AddChild(m_ObjectCamera);
+            m_ObjectCamera.MakeCurrent();
+        }
+
+        // Towards the middle of the map, where nothing is in the way.
+        Vector3 inwards = new(-found.Position.X, 0, -found.Position.Z);
+        inwards = inwards.Length() < 1 ? Vector3.UnitX : Vector3.Normalize(inwards);
+        m_ObjectCamera.LookAtFromPosition(WorldView.ToGodot(found.Position + (inwards * distance) + new Vector3(0, height, 0)), WorldView.ToGodot(found.Position), Godot.Vector3.Up);
+    }
+
     private void ShowFigure()
     {
         List<PlayerSnapshot> alive = main.Session!.Client.GetRemotePlayers().Where(player => player.Alive).ToList();
@@ -314,7 +379,7 @@ internal sealed class Tour(Main main, bool isShort, string role)
         {
             Vector3 eye = client.State.EyePosition;
             return client.GetRemotePlayers()
-                .Where(player => player.Alive && player.Team != client.Team)
+                .Where(player => player.Alive && (player.Team == 0 || player.Team != client.Team))
                 .Where(player =>
                 {
                     Vector3 way = player.Position + new Vector3(0, 1.2f, 0) - eye;

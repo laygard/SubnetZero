@@ -115,7 +115,7 @@ internal sealed class TestMatch : IDisposable
 
     public IPEndPoint EndPoint => new(IPAddress.Loopback, Server.Port);
 
-    public TestPlayer Join(string name, string password = "", double delayMs = 0, double jitterMs = 0, double loss = 0, ulong key = 0)
+    public TestPlayer Join(string name, string password = "", double delayMs = 0, double jitterMs = 0, double loss = 0, ulong key = 0, bool waits = false)
     {
         IDatagramSocket socket = new UdpDatagramSocket(IPAddress.Loopback, 0);
         if (delayMs > 0 || jitterMs > 0 || loss > 0)
@@ -126,7 +126,7 @@ internal sealed class TestMatch : IDisposable
         var player = new TestPlayer(new GameClient(EndPoint, name, password, Cache, socket) { PlayerKey = key });
         Players.Add(player);
         RunUntil(() => player.Client.Status is ClientStatus.Connected or ClientStatus.Disconnected, 6, $"{name} gets an answer");
-        if (player.Client.Status == ClientStatus.Connected)
+        if (player.Client.Status == ClientStatus.Connected && !waits)
         {
             RunUntil(() => player.Client.Alive, 2, $"{name} is alive");
         }

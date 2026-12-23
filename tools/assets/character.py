@@ -1,6 +1,7 @@
 """Builds the player character of the base game with skeleton and animations.
 
-Usage: python character.py <output file> [--preview folder]
+Usage: python character.py <output file> [--preview folder] [--robot] [--body file]
+With --body a second file shows the figure lying on the ground.
 In Blender the figure looks towards +Y and its right side is +X. Height 1.8 m including the helmet.
 """
 import math
@@ -572,6 +573,8 @@ def main():
         arms = export_arms(target.replace(".glb", "_arms.glb"), rig, body, recorded)
         for item in arms:
             item.hide_render = True
+    if "--body" in arguments:
+        export_fallen(os.path.abspath(arguments[arguments.index("--body") + 1]), rig, body, recorded)
     if pictures:
         shots = [("idle", 0), ("run", 2), ("run", 9), ("crouch", 0), ("crouch_walk", 5), ("hold_dual", 0), ("jump", 0), ("death", 27)]
         for index, (clip, frame) in enumerate(shots):
@@ -585,6 +588,30 @@ def main():
             bpy.context.scene.collection.objects.link(copy)
         body.hide_render = True
         preview(os.path.join(pictures, "character.png"), (1.65, 0, -0.12), 9.5, (0.75, 1.0, 0.12), (1400, 1100))
+
+
+def export_fallen(target, rig, body, recorded):
+    """Somebody lying on the ground, as an object without a skeleton."""
+    pose = recorded["death"][1][-1]
+    copy = body.copy()
+    copy.data = body.data.copy()
+    copy.modifiers.clear()
+    copy.parent = None
+    copy.name = "body"
+    points = [source.copy() for source in posed(rig, body, pose)]
+    middle = sum(points, Vector()) / len(points)
+    low = min(point.z for point in points)
+    for vertex, point in zip(copy.data.vertices, points):
+        vertex.co = point - Vector((middle.x, middle.y, low))
+    copy.vertex_groups.clear()
+    copy.data.shade_smooth()
+    bpy.context.scene.collection.objects.link(copy)
+    for image in {node.image for slot in body.material_slots for node in slot.material.node_tree.nodes if node.type == "TEX_IMAGE" and node.image}:
+        image.scale(512, 512)
+    bpy.ops.object.select_all(action="DESELECT")
+    copy.select_set(True)
+    export(target, use_selection=True, export_animations=False)
+    bpy.data.objects.remove(copy)
 
 
 def export_arms(target, rig, body, recorded):

@@ -1,0 +1,20 @@
+{
+  "id": "base:ttt",
+  "nameKey": "mode.ttt",
+  "teams": 0,
+  "respawn": false,
+  "freeWeapons": false,
+  "drops": true,
+  "bots": false,
+  "secret": true,
+  "script": "gamemodes/ttt.lua",
+  "settings": [
+    { "id": "rounds", "nameKey": "setting.rounds", "default": 6, "min": 1, "max": 100 },
+    { "id": "round_minutes", "nameKey": "setting.round_minutes", "default": 5, "min": 1, "max": 60 },
+    { "id": "prepare_time", "nameKey": "setting.prepare_time", "default": 25, "min": 3, "max": 300 },
+    { "id": "end_time", "nameKey": "setting.end_time", "default": 10, "min": 1, "max": 60 },
+    { "id": "min_players", "nameKey": "setting.min_players", "default": 3, "min": 2, "max": 64 },
+    { "id": "players_per_traitor", "nameKey": "setting.players_per_traitor", "default": 4, "min": 2, "max": 32 },
+    { "id": "detective_from", "nameKey": "setting.detective_from", "default": 8, "min": 2, "max": 64 }
+  ]
+}

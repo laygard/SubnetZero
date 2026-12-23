@@ -61,6 +61,8 @@
   "game.score_solo": "{0}   You {1}   Best {2}",
   "game.score_teams": "{0}   Blue {1} : {2} Red",
   "game.goal": "Goal {0}",
+  "score.header_secret": "PLAYER                                     PING",
+  "host.bots_impossible": "Bots: not possible in this mode",
   "score.header": "PLAYER                      KILLS  DEATHS  PING",
   "leave.title": "CONNECTION CLOSED",
   "leave.no_answer": "The server does not answer. Is the address correct, and does the host's firewall allow SubnetZero?",

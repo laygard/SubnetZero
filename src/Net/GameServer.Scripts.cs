@@ -10,6 +10,9 @@ namespace SubnetZero.Net;
 /// <summary>The part of the server that mods talk to: phases, entities, zones, actions and messages.</summary>
 public sealed partial class GameServer : IScriptWorld
 {
+    /// <summary>A new round can bring a hundred objects. They should be there at once, but without flooding slow computers.</summary>
+    private const int ReliablePacketsPerTick = 6;
+
     private const int MaxEntities = 512;
     private const int MaxActions = 16;
     private const int EntityPacketSize = 14;
@@ -108,7 +111,7 @@ public sealed partial class GameServer : IScriptWorld
     {
         (float distance, ushort player) = HitTest.Raycast(m_Map, origin, direction, range, m_Sessions.Values
             .Where(session => session.Alive && session != ignore)
-            .Select(session => new PlayerPose(session.PlayerId, session.State.Position, session.State.Crouching)).ToList());
+            .Select(session => new PlayerPose(session.PlayerId, session.State.Position, session.State.Crouching, session.Costume?.Size ?? default)).ToList());
         return new ScriptHit(origin + (direction * distance), distance, m_Sessions.Values.FirstOrDefault(session => session.PlayerId == player));
     }
 
@@ -139,6 +142,26 @@ public sealed partial class GameServer : IScriptWorld
 
     (Vector3 Center, Vector3 Size)? IScriptWorld.FindZone(string name) => m_Map.Zones.FirstOrDefault(zone => zone.Name == name) is MapZone zone
         ? ((zone.Bounds.Min + zone.Bounds.Max) / 2, zone.Bounds.Max - zone.Bounds.Min) : null;
+
+    public IReadOnlyList<Vector3> FindPlaces(int count, float distance)
+    {
+        m_Grid ??= new NavGrid(m_Map);
+        var found = new List<Vector3>();
+        // With too many wishes for a small map the distance shrinks.
+        for (float apart = distance; found.Count < count && m_Grid.Places.Count > 0; apart = apart < 0.5f ? 0 : apart * 0.6f)
+        {
+            for (int i = 0; i < count * 12 && found.Count < count; i++)
+            {
+                Vector3 place = m_Grid.Places[m_Random.Next(m_Grid.Places.Count)];
+                if (found.All(other => Vector3.Distance(other, place) >= apart))
+                {
+                    found.Add(place);
+                }
+            }
+        }
+
+        return found;
+    }
 
     void IScriptWorld.PlaySoundAt(string file, Vector3 position, float distance) => SendToAll(new SoundAtMessage(file, position, distance));
 
@@ -386,6 +409,14 @@ public sealed partial class GameServer : IScriptWorld
             SendTo(session, new CosmeticsMessage(other.PlayerId, other.Cosmetics));
         }
 
+        foreach (Session other in m_Sessions.Values)
+        {
+            if (other.Costume is DisguiseMessage disguise)
+            {
+                SendTo(session, disguise);
+            }
+        }
+
         m_Scripts.Raise("PlayerJoin", ("player", session), ("returned", session.Returned));
         if (m_Phase == MatchPhase.Running && m_Mode.Respawn && !session.Alive)
         {
@@ -397,8 +428,7 @@ public sealed partial class GameServer : IScriptWorld
     {
         foreach (Session session in m_Sessions.Values.Where(session => !session.IsBot))
         {
-            m_Writer.Begin(PacketType.Reliable);
-            if (session.Reliable.Write(m_Writer))
+            for (int i = 0; i < ReliablePacketsPerTick && session.Reliable.Write(m_Writer.Begin(PacketType.Reliable)); i++)
             {
                 Send(m_Writer, session.EndPoint);
             }

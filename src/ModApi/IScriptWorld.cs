@@ -71,6 +71,12 @@ public interface IScriptPlayer
     /// <summary>Puts the player out of the game until the next start, without counting a death.</summary>
     void Bench();
 
+    /// <summary>Everybody sees this model instead of the player, and hits count for its size. Null ends it. It also ends with every new start.</summary>
+    void Disguise(string? model, Vector3 size);
+
+    /// <summary>Covers the whole screen of this player with one color. 0 seconds takes it away.</summary>
+    void CoverScreen(string color, double seconds);
+
     void Notice(string text);
 
     /// <summary>A line in the list at the edge of the screen.</summary>
@@ -145,6 +151,12 @@ public interface IScriptWorld
 
     /// <summary>Weapons lying around and smoke disappear.</summary>
     void ClearField();
+
+    /// <summary>Random points on the ground that players can reach, at least some meters apart from each other if there is enough room.</summary>
+    IReadOnlyList<Vector3> FindPlaces(int count, float distance);
+
+    /// <summary>Puts a weapon on the ground. Returns false if there is no room for more objects.</summary>
+    bool DropWeapon(string weaponId, Vector3 position);
 
     void Explode(Vector3 position, float radius, int damage, IScriptPlayer? owner);
 

@@ -319,6 +319,25 @@ public sealed class ScriptHost
             result["size"] = ToLua(mod, size);
             return result;
         });
+        Game("places", arguments =>
+        {
+            LuaTable list = state.NewTable();
+            float distance = arguments.Length > 1 ? (float)Math.Clamp(LuaLibrary.Number(state, arguments, 1, "places"), 0, 100) : 0;
+            int count = Math.Clamp(LuaLibrary.Integer(state, arguments, 0, "places"), 0, 500);
+            // The first call looks at the whole map.
+            foreach (Vector3 place in state.WithoutTimeLimit(() => m_World.FindPlaces(count, distance)))
+            {
+                list.Add(ToLua(mod, place));
+            }
+
+            return list;
+        });
+        Game("drop_weapon", arguments =>
+        {
+            string id = LuaLibrary.Text(state, arguments, 0, "drop_weapon");
+            return m_World.Weapons.All.Any(weapon => weapon.Id == id)
+                ? m_World.DropWeapon(id, Vector(state, arguments, 1, "drop_weapon")) : throw state.Error($"unknown weapon '{id}'");
+        });
         Game("weapon", arguments =>
         {
             string id = LuaLibrary.Text(state, arguments, 0, "weapon");
@@ -490,6 +509,20 @@ public sealed class ScriptHost
             player.Modifiers = new MovementModifiers(
                 Value("speed", old.Speed, 0, 5), Value("gravity", old.Gravity, -1, 5), Value("jump", old.Jump, 0, 5), (byte)Value("air_jumps", old.AirJumps, 0, 10));
         });
+        Command("disguise", (player, arguments) =>
+        {
+            if (LuaLibrary.At(arguments, 1) is null)
+            {
+                player.Disguise(null, Vector3.Zero);
+                return;
+            }
+
+            LuaTable values = LuaLibrary.Table(state, arguments, 1, "disguise");
+            string model = values["model"] as string ?? throw state.Error("'disguise' needs a model");
+            player.Disguise(FileReference(mod, model), Vector3.Clamp(Vector(state, [values["size"]], 0, "disguise"), new Vector3(0.1f), new Vector3(5)));
+        });
+        Command("cover", (player, arguments) => player.CoverScreen(
+            LuaLibrary.Text(state, arguments, 1, "cover"), Math.Clamp(LuaLibrary.Number(state, arguments, 2, "cover"), 0, 600)));
         Command("message", (player, arguments) => player.Message(Short(state, arguments, 1, "message")));
         Command("notice", (player, arguments) => player.Notice(Short(state, arguments, 1, "notice")));
         Command("hud", (player, arguments) => player.Hud($"{mod.Id}:{LuaLibrary.Text(state, arguments, 1, "hud")}", Short(state, arguments, 2, "hud")));
@@ -551,14 +584,14 @@ public sealed class ScriptHost
         }
 
         Vector3 size = Vector3.Clamp(Read("size", new Vector3(0.5f)), new Vector3(0.05f), new Vector3(20));
-        IScriptEntity? entity = m_World.Spawn(new EntityDescription(
+        IScriptEntity? entity = state.WithoutTimeLimit(() => m_World.Spawn(new EntityDescription(
             shape, values["model"] is string model ? FileReference(mod, model) : null, size, values["color"] as string ?? "#cccccc",
             Read("position", Vector3.Zero), Limit(Read("velocity", Vector3.Zero), 200), (float)Math.Clamp(Number("gravity", 0), -5, 5),
             Math.Clamp(Number("lifetime", 30), 0.1, 3600))
         {
             Rotation = Read("rotation", Vector3.Zero),
             Bounce = (float)Math.Clamp(Number("bounce", 0), 0, 1),
-        });
+        }));
         if (entity is null)
         {
             throw state.Error("too many entities");
