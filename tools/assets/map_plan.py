@@ -1,0 +1,338 @@
+"""Plans a map: collision boxes, walls with openings, stairs and ground on several levels, together with what they look like.
+
+A script describes a map once. From that come the map file and its model, so the two always fit together.
+The walk check at the end calculates ways like the bots of the game do (src/Core/NavGrid.cs).
+"""
+import heapq
+import json
+import math
+import os
+
+import numpy as np
+
+import decals
+import map_kit as kit
+from map_kit import mesh
+
+CELL, HALF, TALL = 0.5, 0.4, 1.8
+RUN = 5.5  # meters per second
+
+
+class Plan:
+    def __init__(self, name, half_x, half_z, top):
+        """The area goes from -half to +half. top: height of the invisible border, out of reach from every roof."""
+        self.name, self.size, self.top = name, (half_x, half_z), top
+        self.boxes, self.zones, self.spawns, self.labels, self.places = [], [], [], [], []
+        self.levels = []
+
+    # ---------- Collision with a body ----------
+
+    def hidden(self, low, high, kind="base:wall"):
+        """Only collision. The body has to come from somewhere else."""
+        low, high = np.minimum(low, high).astype(float), np.maximum(low, high).astype(float)
+        self.boxes.append((low, high, kind))
+        return low, high
+
+    def solid(self, low, high, material, tint=(255, 255, 255), bevel=0.012, step=0.95, kind=None, skip=()):
+        low, high = self.hidden(low, high, kind or material)
+        mesh.box(low, high, material, tint, bevel, step, skip)
+        return low, high
+
+    def border(self):
+        """Invisible walls around everything, up to the top."""
+        (x, z), deep = self.size, 3.0
+        for low, high in (((-x - 1, -deep, -z - 1), (-x, self.top, z + 1)), ((x, -deep, -z - 1), (x + 1, self.top, z + 1)),
+                          ((-x, -deep, -z - 1), (x, self.top, -z)), ((-x, -deep, z), (x, self.top, z + 1))):
+            self.boxes.append((np.array(low, dtype=float), np.array(high, dtype=float), "border"))
+
+    def ground(self, regions, thick=1.0, step=0.95, grid=0.0):
+        """Ground on different levels: (x0, z0, x1, z1, y, material, tint). Later regions replace earlier ones.
+
+        Upright sides between two levels get the material given as eighth value of the higher region.
+        """
+        self.levels = regions
+        xs = sorted({v for r in regions for v in (r[0], r[2])})
+        zs = sorted({v for r in regions for v in (r[1], r[3])})
+        owner = {}
+        for i in range(len(xs) - 1):
+            for j in range(len(zs) - 1):
+                x, z = (xs[i] + xs[i + 1]) / 2, (zs[j] + zs[j + 1]) / 2
+                for number, r in enumerate(regions):
+                    if r[0] < x < r[2] and r[1] < z < r[3]:
+                        owner[i, j] = number
+        # The same region may be cut into pieces. Every piece grows to a rectangle that is as large as possible.
+        free = dict(owner)
+        while free:
+            i, j = min(free, key=lambda key: (key[1], key[0]))
+            number, i1, j1 = free[i, j], i, j
+            while free.get((i1 + 1, j)) == number:
+                i1 += 1
+            while all(free.get((k, j1 + 1)) == number for k in range(i, i1 + 1)):
+                j1 += 1
+            for a in range(i, i1 + 1):
+                for b in range(j, j1 + 1):
+                    del free[a, b]
+            x0, x1, z0, z1 = xs[i], xs[i1 + 1], zs[j], zs[j1 + 1]
+            y = regions[number][4]
+            lowest = min(r[4] for r in regions)
+            self.boxes.append((np.array((x0, lowest - thick, z0)), np.array((x1, y, z1)), "ground"))
+        for (i, j), number in owner.items():
+            r = regions[number]
+            x0, x1, z0, z1, y = xs[i], xs[i + 1], zs[j], zs[j + 1], r[4]
+            mesh.sheet((x0, y, z1), (1, 0, 0), (0, 0, -1), x1 - x0, z1 - z0, r[5], r[6], step)
+            side = r[7] if len(r) > 7 else (kit.CONCRETE, (232, 228, 220))
+            for di, dj, start, right in ((1, 0, (x1, z1), (0, 0, -1)), (-1, 0, (x0, z0), (0, 0, 1)), (0, 1, (x0, z1), (1, 0, 0)), (0, -1, (x1, z0), (-1, 0, 0))):
+                other = owner.get((i + di, j + dj))
+                below = regions[other][4] if other is not None else y
+                if below < y - 0.001:
+                    mesh.sheet((start[0], below, start[1]), right, (0, 1, 0), z1 - z0 if di else x1 - x0, y - below, side[0], side[1], step)
+
+    def height(self, x, z):
+        result = np.full(np.shape(x), min(r[4] for r in self.levels), dtype=float)
+        for r in self.levels:
+            result = np.where((x >= r[0]) & (x <= r[2]) & (z >= r[1]) & (z <= r[3]), r[4], result)
+        return result
+
+    def wall(self, x0, z0, x1, z1, y0, y1, material, tint=(255, 255, 255), openings=(), bevel=0.012, step=0.95):
+        """Wall between two corners of its footprint. openings: (from, to, bottom, top) along its longer side, heights from y0."""
+        axis = 0 if x1 - x0 > z1 - z0 else 2
+        a0, a1 = (x0, x1) if axis == 0 else (z0, z1)
+
+        def part(p, q, low, high):
+            if q - p < 0.01 or high - low < 0.01:
+                return
+            corners = ((p, low, z0), (q, high, z1)) if axis == 0 else ((x0, low, p), (x1, high, q))
+            self.solid(*corners, material, tint, bevel, step)
+
+        place = a0
+        for start, end, bottom, top in sorted(openings):
+            part(place, start, y0, y1)
+            part(start, end, y0, y0 + bottom)
+            part(start, end, y0 + top, y1)
+            place = end
+        part(place, a1, y0, y1)
+
+    def stairs(self, x0, z0, x1, z1, bottom, top, towards, material, tint=(255, 255, 255), nose=None, rise=0.2):
+        """Flight of steps that goes up towards "+x", "-x", "+z" or "-z". The last step is level with the top."""
+        count = max(1, math.ceil((top - bottom) / rise - 0.001))
+        axis, sign = {"x": 0, "z": 2}[towards[1]], 1 if towards[0] == "+" else -1
+        a0, a1 = (x0, x1) if axis == 0 else (z0, z1)
+        run = (a1 - a0) / count
+        for i in range(count):
+            y = bottom + (top - bottom) * (i + 1) / count
+            # Every step reaches to the end, so there is nothing hollow below.
+            p, q = (a0 + run * i, a1) if sign > 0 else (a0, a1 - run * i)
+            low, high = ((p, bottom - 0.05, z0), (q, y, z1)) if axis == 0 else ((x0, bottom - 0.05, p), (x1, y, q))
+            self.boxes.append((np.array(low, dtype=float), np.array(high, dtype=float), "stairs"))
+            # Only the visible part of the step
+            p, q = (a0 + run * i, a0 + run * (i + 1)) if sign > 0 else (a1 - run * (i + 1), a1 - run * i)
+            low, high = ((p, bottom, z0), (q, y, z1)) if axis == 0 else ((x0, bottom, p), (x1, y, q))
+            mesh.box(low, high, material, kit.shade(tint, kit.random.uniform(0.94, 1.0)), 0.015, 0.95, ("-y",))
+            if nose:
+                edge = p if sign > 0 else q
+                low, high = ((edge, y - 0.04, z0 + 0.02), (edge + sign * 0.06, y + 0.004, z1 - 0.02)) if axis == 0 else ((x0 + 0.02, y - 0.04, edge), (x1 - 0.02, y + 0.004, edge + sign * 0.06))
+                mesh.box(np.minimum(low, high), np.maximum(low, high), kit.METAL, nose, 0)
+
+    # ---------- Marks for the game ----------
+
+    def zone(self, name, center, size):
+        self.zones.append({"name": name, "center": list(center), "size": list(size)})
+
+    def spawn(self, x, z, yaw, group=None, y=None):
+        y = float(self.height(np.array(x), np.array(z))) if y is None else y
+        self.spawns.append({"position": [round(x, 2), round(y, 2), round(z, 2)], "yaw": yaw, **({"group": group} if group else {})})
+
+    def decor(self, x, y, z, yaw, *kinds):
+        """Good place for something loose, against a wall if yaw looks away from one."""
+        self.places.append({"position": [round(x, 2), round(y, 2), round(z, 2)], "yaw": yaw, "fits": list(kinds)})
+
+    def is_free(self, place):
+        """Whether something small stands on solid ground there, not in a wall and not on a starting point."""
+        x, y, z = place["position"]
+        room = 0.2 if {"bottle", "mug"} & set(place["fits"]) else 0.25
+        stands = any(low[0] <= x <= high[0] and low[2] <= z <= high[2] and abs(high[1] - y) < 0.09 for low, high, _ in self.boxes)
+        blocked = any(low[0] < x + room and high[0] > x - room and low[2] < z + room and high[2] > z - room and low[1] < y + 0.3 and high[1] > y + 0.06 for low, high, _ in self.boxes)
+        start = any(math.hypot(x - s["position"][0], z - s["position"][2]) < 0.8 and abs(y - s["position"][1]) < 1 for s in self.spawns)
+        return stands and not blocked and not start
+
+    # ---------- Files ----------
+
+    def text(self):
+        def number(value):
+            return f"{round(float(value), 3):g}"
+
+        def vector(values):
+            return "[" + ", ".join(number(v) for v in values) + "]"
+
+        known = {"border": "base:wall", "ground": "base:concrete", "stairs": "base:concrete", "bench": "base:crate", "canopy": "base:cover", "round": "base:metal"}
+        boxes = [f'    {{"center": {vector((low + high) / 2)}, "size": {vector(high - low)}, "material": "{known.get(kind, kind)}", "visible": false}}' for low, high, kind in self.boxes]
+        spawns = [f'    {{"position": {vector(s["position"])}, "yaw": {s["yaw"]}' + (f', "group": "{s["group"]}"' if "group" in s else "") + "}" for s in self.spawns]
+        zones = [f'    {{"name": "{z["name"]}", "center": {vector(z["center"])}, "size": {vector(z["size"])}}}' for z in self.zones]
+        parts = [f'  "id": "base:{self.name}"', f'  "nameKey": "map.{self.name}"', f'  "model": "assets/maps/{self.name}.glb"']
+        for key, rows in (("boxes", boxes), ("spawns", spawns), ("zones", zones)):
+            parts.append(f'  "{key}": [\n' + ",\n".join(rows) + "\n  ]" if rows else f'  "{key}": []')
+        return "{\n" + ",\n".join(parts) + "\n}\n"
+
+    def finish(self, folder, rays=0, glb=True):
+        """folder: mods/base. Writes the map, checks the ways and builds the model."""
+        here = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(folder, "maps", f"{self.name}.json"), "w", encoding="utf-8") as file:
+            file.write(self.text())
+        os.makedirs(os.path.join(here, "decor_places"), exist_ok=True)
+        walk = Walk(self)
+        walk.report()
+        before = len(self.places)
+        self.places = [p for p in self.places if self.is_free(p)]
+        print(f"   {len(self.places)} places for decoration, {before - len(self.places)} left out because something stands there")
+        with open(os.path.join(here, "decor_places", f"{self.name}.json"), "w", encoding="utf-8") as file:
+            file.write('{\n  "map": "base:' + self.name + '",\n  "places": [\n' + ",\n".join("    " + json.dumps(p) for p in self.places) + "\n  ]\n}\n")
+        if not glb:
+            return
+        import bpy  # noqa: F401
+        solid = [box for box in self.boxes if box[2] not in ("border", "ground", "stairs")]
+        lowest = [box for box in self.boxes if box[2] in ("ground", "stairs")]
+        check_body(solid, lowest, self)
+        if rays:
+            kit.shade_corners(rays)
+        kit.split_groups(self.size)
+        target = os.path.join(folder, "assets", "maps", f"{self.name}.glb")
+        mesh.write(target, kit.materials(), [*zip(decals.sheets(), ("png", "jpeg", "png", "jpeg")), (decals.twig(), "png")])
+        print(target, mesh.triangle_count(), "triangles,", round(os.path.getsize(target) / 1e6, 1), "MB,", len({p["material"] for p in mesh.pieces}), "materials,", len(self.boxes), "boxes")
+
+
+def check_body(solid, ground, plan):
+    """Compares the model with the collision, see kit.check."""
+    kit.check(solid + ground, plan.size, plan.height)
+
+
+class Walk:
+    """Where somebody can stand and walk, on the same grid as the bots."""
+
+    def __init__(self, plan):
+        self.plan = plan
+        lows, highs = np.array([b[0] for b in plan.boxes]), np.array([b[1] for b in plan.boxes])
+        (hx, hz) = plan.size
+        xs, zs = np.arange(math.ceil(-hx / CELL), math.floor(hx / CELL) + 1), np.arange(math.ceil(-hz / CELL), math.floor(hz / CELL) + 1)
+        self.cells, self.nodes = {}, []
+        for x in xs:
+            for z in zs:
+                px, pz = x * CELL, z * CELL
+                near = (lows[:, 0] < px + HALF) & (highs[:, 0] > px - HALF) & (lows[:, 2] < pz + HALF) & (highs[:, 2] > pz - HALF)
+                tops = sorted(set(np.round(highs[near][:, 1], 4)))
+                for y in tops:
+                    if not (near & (lows[:, 1] < y + 0.01 + TALL) & (highs[:, 1] > y + 0.01)).any():
+                        self.cells.setdefault((x, z), []).append(len(self.nodes))
+                        self.nodes.append((px, y, pz))
+        self.links = [self._links(i) for i in range(len(self.nodes))]
+
+    def _links(self, node):
+        x, y, z = self.nodes[node]
+        i, j = round(x / CELL), round(z / CELL)
+
+        def level(a, b):
+            return any(abs(self.nodes[n][1] - y) < 0.55 for n in self.cells.get((a, b), ()))
+
+        around = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)]
+        narrow = 0.6 if sum(level(i + a, j + b) for a, b in around) < 8 else 0
+        result = []
+        for a, b in around:
+            diagonal = a and b
+            if diagonal and not (level(i + a, j) and level(i, j + b)):
+                continue
+            for n in self.cells.get((i + a, j + b), ()):
+                climb = self.nodes[n][1] - y
+                if climb > 0.95 or climb < -3 or (diagonal and abs(climb) > 0.3):
+                    continue
+                length = CELL * (1.4142 if diagonal else 1)
+                result.append((n, length * (1 + narrow) + (3 if climb > 0.55 else abs(climb)), length, climb))
+        return result
+
+    def nearest(self, x, y, z):
+        return min(range(len(self.nodes)), key=lambda n: (self.nodes[n][0] - x) ** 2 + (self.nodes[n][2] - z) ** 2 + 9 * (self.nodes[n][1] - y) ** 2)
+
+    def flood(self, start, walk_only=False):
+        """Shortest way in meters to every place."""
+        best, queue = {start: 0.0}, [(0.0, start)]
+        while queue:
+            far, node = heapq.heappop(queue)
+            if far > best[node]:
+                continue
+            for n, _, length, climb in self.links[node]:
+                if walk_only and climb > 0.55:
+                    continue
+                if far + length < best.get(n, 1e9) - 1e-6:
+                    best[n] = far + length
+                    heapq.heappush(queue, (best[n], n))
+        return best
+
+    def report(self):
+        plan = self.plan
+        starts = [self.nearest(*s["position"]) for s in plan.spawns]
+        reached = self.flood(starts[0], True)
+        problems = [f"spawn {plan.spawns[i]['position']} cannot walk to the others" for i, n in enumerate(starts) if n not in reached]
+        for i, n in enumerate(starts):
+            if math.dist(self.nodes[n], plan.spawns[i]["position"]) > 0.6:
+                problems.append(f"spawn {plan.spawns[i]['position']} is not free")
+        lonely = {}
+        for i in range(0, len(self.nodes)):
+            if i in reached and starts[0] not in lonely.get(i, {starts[0]}):
+                problems.append("one way")
+        # Everything one can get to must have a way back.
+        back = {}
+        for i, links in enumerate(self.links):
+            for n, *_ in links:
+                back.setdefault(n, []).append(i)
+        returns, stack = {starts[0]}, [starts[0]]
+        while stack:
+            for n in back.get(stack.pop(), ()):
+                if n not in returns:
+                    returns.add(n)
+                    stack.append(n)
+        everywhere = self.flood(starts[0])
+        trapped = [self.nodes[n] for n in everywhere if n not in returns]
+        if trapped:
+            problems.append(f"{len(trapped)} places without a way back, such as {trapped[0]}, {trapped[-1]}")
+        highest = max(self.nodes[n][1] for n in everywhere)
+        if highest + 1.2 > plan.top:
+            problems.append(f"the border is too low: somebody can stand at {highest}")
+        print(f"{plan.name}: {len(plan.boxes)} boxes, {len(reached)} places to walk, {len(everywhere)} with jumps, highest {highest:.1f} m")
+        groups = {}
+        for s, n in zip(plan.spawns, starts):
+            groups.setdefault(s.get("group", ""), []).append(n)
+        for zone in plan.zones:
+            if zone["name"].startswith("site_"):
+                goal = self.nearest(zone["center"][0], zone["center"][1] - zone["size"][1] / 2, zone["center"][2])
+                times = {g: np.median([self.flood(n, True).get(goal, 1e9) for n in ns[::4]]) / RUN for g, ns in groups.items() if g}
+                print("  ", zone["name"], {g: f"{t:.1f} s" for g, t in times.items()})
+        if problems:
+            print("\n".join(problems))
+
+    def picture(self, path, scale=12):
+        """Plan of all places that can be walked to, colored by height."""
+        from PIL import Image, ImageDraw
+        hx, hz = self.plan.size
+        image = Image.new("RGB", (round(2 * hx * scale), round(2 * hz * scale)), (30, 30, 34))
+        draw = ImageDraw.Draw(image)
+        starts = [self.nearest(*s["position"]) for s in self.plan.spawns]
+        walk, jump = self.flood(starts[0], True), self.flood(starts[0])
+        for n in sorted(jump, key=lambda n: self.nodes[n][1]):
+            x, y, z = self.nodes[n]
+            h = min(max((y + 1.5) / 7, 0), 1)
+            color = (int(60 + 190 * h), int(120 + 60 * h), int(200 - 150 * h)) if n in walk else (120, 60, 110)
+            px, pz = (x + hx) * scale, (z + hz) * scale
+            draw.rectangle((px - scale * 0.24, pz - scale * 0.24, px + scale * 0.24, pz + scale * 0.24), fill=color)
+        for low, high, kind in self.plan.boxes:
+            if kind not in ("border", "ground", "stairs"):
+                draw.rectangle([(low[0] + hx) * scale, (low[2] + hz) * scale, (high[0] + hx) * scale, (high[2] + hz) * scale], outline=(225, 225, 225))
+        for s in self.plan.spawns:
+            x, _, z = s["position"]
+            c = {"attack": (255, 70, 60), "defend": (80, 160, 255)}.get(s.get("group"), (255, 255, 90))
+            draw.ellipse([(x + hx) * scale - 4, (z + hz) * scale - 4, (x + hx) * scale + 4, (z + hz) * scale + 4], fill=c)
+        for z in self.plan.zones:
+            (x, _, y), (w, _, d) = z["center"], z["size"]
+            draw.rectangle([(x - w / 2 + hx) * scale, (y - d / 2 + hz) * scale, (x + w / 2 + hx) * scale, (y + d / 2 + hz) * scale], outline=(255, 220, 40))
+        for v in range(-int(hx) // 10 * 10, int(hx) + 1, 10):
+            draw.text(((v + hx) * scale, 2), str(v), fill=(255, 255, 255))
+        for v in range(-int(hz) // 10 * 10, int(hz) + 1, 10):
+            draw.text((2, (v + hz) * scale), str(v), fill=(255, 255, 255))
+        image.save(path)

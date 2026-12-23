@@ -1,0 +1,7 @@
+{
+  "id": "base:stucco",
+  "albedo": "assets/textures/stucco_albedo.jpg",
+  "normal": "assets/textures/stucco_normal.jpg",
+  "orm": "assets/textures/stucco_orm.jpg",
+  "meters": 2.5
+}
