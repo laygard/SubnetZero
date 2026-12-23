@@ -30,6 +30,7 @@
   },
   "aim": {"eye": 0.1},
   "cycle": "none",
+  "reloadStyle": "belt",
   "recoilRecoveryPerSecond": 10,
   "recoil": [
     [0, 0],

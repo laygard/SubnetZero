@@ -20,6 +20,7 @@ public sealed partial class GameSession : Node3D
     private const float FarSoundFrom = 35;
     private const float OnlyFarSoundFrom = 75;
     private const float ImpactDistance = 25;
+    private const float CaseDistance = 22;
     private const double ImpactPauseSeconds = 0.05;
 
     private static readonly string[] m_ExplosionSounds = ["base:assets/sounds/explosion.wav", "base:assets/sounds/explosion_2.wav", "base:assets/sounds/explosion_3.wav"];
@@ -38,6 +39,7 @@ public sealed partial class GameSession : Node3D
         (Key.Shift, InputButtons.Walk),
         (Key.R, InputButtons.Reload),
         (Key.E, InputButtons.Use),
+        (Key.V, InputButtons.FireMode),
     ];
 
     private readonly GameClient m_Client;
@@ -50,7 +52,8 @@ public sealed partial class GameSession : Node3D
     private DisguiseMessage? m_Disguise;
     private Node3D? m_OwnObject;
     private readonly Camera3D m_Camera = new() { Fov = NormalFov, Near = 0.03f };
-    private readonly Node3D m_ViewModel = new();
+    private readonly ViewModel m_ViewModel = new();
+    private readonly LooseParts m_Loose;
 
     // Another file stops whatever a player still plays. With several of them in turn, the end of the last shots stays audible.
     private readonly AudioStreamPlayer[] m_OwnShots = [.. Enumerable.Range(0, OwnShotVoices).Select(_ => new AudioStreamPlayer { VolumeDb = -6 })];
@@ -65,9 +68,11 @@ public sealed partial class GameSession : Node3D
     private float m_Pitch;
     private float m_EyeHeight;
     private float m_StepOffset;
-    private float m_Kick;
-    private float m_ReloadPose;
-    private Vector2 m_ShownRecoil;
+    private System.Numerics.Vector2 m_RecoilBefore;
+    private float m_Roll;
+    private float m_RollShown;
+    private Vector2 m_LookBefore;
+    private (byte Weapon, FireMode Mode) m_ShownMode;
     private byte m_Slot;
     private int m_SpectatedIndex;
     private float m_DeadFor;
@@ -86,7 +91,6 @@ public sealed partial class GameSession : Node3D
     private uint m_ShownLife;
     private ModAssets? m_Assets;
     private GameMap? m_ShownMap;
-    private WeaponModel? m_ShownModel;
     private Cosmetics m_Look = Cosmetics.Default;
     private ushort m_ActionsHeld;
 
@@ -95,6 +99,9 @@ public sealed partial class GameSession : Node3D
         m_Client = client;
         m_Host = host;
         m_Settings = settings;
+        m_Loose = new LooseParts(PlayLoose);
+        m_ViewModel.MagazineFell += (part, place, center, height) => m_Loose.Drop(part, place, center, height, OwnVelocity + new Vector3(0, -0.6f, 0));
+        m_ViewModel.CasesPoured += (kind, count, from, direction) => m_Loose.Pour(kind, count, from, direction + OwnVelocity);
         if (host is not null)
         {
             string addresses = string.Join('\n', LanGuard.ReadLocalNetworks().Select(network => $"{network.Address}:{host.Port}"));
@@ -138,6 +145,7 @@ public sealed partial class GameSession : Node3D
     {
         AddChild(m_World);
         AddChild(m_Decor);
+        AddChild(m_Loose);
         AddChild(m_Camera);
         m_Camera.AddChild(m_ViewModel);
         foreach (AudioStreamPlayer player in m_OwnShots)
@@ -184,6 +192,9 @@ public sealed partial class GameSession : Node3D
             case InputEventKey { PhysicalKeycode: Key.Space, Pressed: true, Echo: false }:
                 m_Tapped |= InputButtons.Jump;
                 break;
+            case InputEventKey { PhysicalKeycode: Key.V, Pressed: true, Echo: false }:
+                m_Tapped |= InputButtons.FireMode;
+                break;
             case InputEventMouseButton { ButtonIndex: MouseButton.WheelUp, Pressed: true }:
                 SelectNextSlot(-1);
                 break;
@@ -223,6 +234,7 @@ public sealed partial class GameSession : Node3D
         Loca.Mods = m_Client.Content;
         m_ShownMap = m_Client.Map;
         m_World.Build(m_Client.Map, m_Assets, m_Settings.Quality);
+        m_Loose.Map = m_Client.Map;
         m_ClientMods = new ClientMods(m_Client.Libraries, m_Settings.TrustedLibraries.ContainsKey, this, m_Client, problem => m_Hud.ShowNotice(Loca.Text("mods.problem", problem)));
         foreach (string id in new[] { m_Settings.Primary, m_Settings.Secondary, m_Settings.Melee })
         {
@@ -375,6 +387,8 @@ public sealed partial class GameSession : Node3D
         {
             m_ShownMap = m_Client.Map;
             m_World.Build(m_Client.Map, m_Assets, m_Settings.Quality);
+            m_Loose.Map = m_Client.Map;
+            m_Loose.Clear();
         }
 
         if (m_ShownLife != m_Client.Life)
@@ -406,6 +420,7 @@ public sealed partial class GameSession : Node3D
         {
             m_TickTime -= tickSeconds;
             PlayerState before = m_Client.State;
+            m_RecoilBefore = before.RecoilOffset;
             InputButtons buttons = ReadButtons();
             CheckEmpty(before, buttons);
             if (m_Client.Tick(buttons, m_Yaw, m_Pitch, m_Slot) is Shot predicted)
@@ -432,7 +447,7 @@ public sealed partial class GameSession : Node3D
         CheckWeaponChoice(delta);
         m_Client.SmoothCorrection((float)delta);
         UpdateCamera((float)delta, (float)(m_TickTime / tickSeconds));
-        UpdateViewModel((float)delta);
+        UpdateViewModel((float)delta, (float)(m_TickTime / tickSeconds));
         IReadOnlyList<PlayerSnapshot> players = m_Client.GetRemotePlayers();
         m_DeadFor = m_Client.Alive ? 0 : m_DeadFor + (float)delta;
         ushort watched = 0;
@@ -562,12 +577,17 @@ public sealed partial class GameSession : Node3D
         Weapon weapon = m_Client.ActiveWeapon;
         m_EyeHeight = Mathf.Lerp(m_EyeHeight, state.Height - PlayerState.EyeBelowTop, Approach(18, delta));
         m_StepOffset = Mathf.Lerp(m_StepOffset, 0, Approach(14, delta));
-        System.Numerics.Vector2 recoil = weapon.RecoilAt(state.RecoilShots);
-        // The view climbs with the recoil, so the crosshair always shows where the next bullet goes.
-        m_ShownRecoil = m_ShownRecoil.Lerp(new Vector2(recoil.X, recoil.Y), Approach(30, delta));
+        // The view climbs with the recoil, so the crosshair always shows where the next bullet goes. All of the movement comes from the rules.
+        var recoil = System.Numerics.Vector2.Lerp(m_RecoilBefore, state.RecoilOffset, alpha);
+        // Leaning to the side does not move the crosshair, so this may be only for the eye.
+        m_Roll = Mathf.Lerp(m_Roll, 0, Approach(9, delta));
+        m_RollShown = Mathf.Lerp(m_RollShown, m_Roll, Approach(40, delta));
         m_Camera.Position = WorldView.ToGodot(m_Client.GetRenderPosition(alpha)) + new Vector3(0, m_EyeHeight + m_StepOffset, 0);
-        m_Camera.Rotation = new Vector3(Mathf.Clamp(m_Pitch + m_ShownRecoil.Y, -1.56f, 1.56f), m_Yaw + m_ShownRecoil.X, 0);
-        m_Camera.Fov = Mathf.Lerp(m_Camera.Fov, state.Zoomed ? weapon.ZoomFov : NormalFov, Approach(25, delta));
+        m_Camera.Rotation = new Vector3(Mathf.Clamp(m_Pitch + recoil.Y, -1.56f, 1.56f), m_Yaw + recoil.X, m_RollShown);
+        // A scope begins with a slight approach while it comes to the eye.
+        float aimFov = weapon.CanAim ? weapon.AimFov : NormalFov * 0.88f;
+        float fov = state.Zoomed ? weapon.ZoomFov : Mathf.Lerp(NormalFov, aimFov, Mathf.SmoothStep(0, 1, state.AimShare));
+        m_Camera.Fov = Mathf.Lerp(m_Camera.Fov, fov, Approach(28, delta));
         ShowOwnDisguise(WorldView.ToGodot(m_Client.GetRenderPosition(alpha)));
     }
 
@@ -604,7 +624,7 @@ public sealed partial class GameSession : Node3D
         m_Camera.Position = middle + (back * Mathf.Max(0.1f, room - 0.2f));
     }
 
-    private void UpdateViewModel(float delta)
+    private void UpdateViewModel(float delta, float alpha)
     {
         PlayerState state = m_Client.State;
         // The server decides, because the figure can depend on the side and the mode.
@@ -621,16 +641,8 @@ public sealed partial class GameSession : Node3D
             m_Handling.Stop();
             m_Spinning = false;
             m_LastSpin = 0;
-            foreach (Node old in m_ViewModel.GetChildren())
-            {
-                old.QueueFree();
-            }
-
             Weapon weapon = m_Client.ActiveWeapon;
-            m_ShownModel = new WeaponModel(m_Assets!, weapon, PlayerFigure.SkinFor(m_Client.Content, m_Look, weapon.Id));
-            m_ViewModel.AddChild(m_ShownModel);
-            AddArms(m_ShownModel, weapon);
-            m_ReloadPose = 1;
+            m_ViewModel.Equip(m_Assets!, weapon, PlayerFigure.SkinFor(m_Client.Content, m_Look, weapon.Id), CreateArms());
         }
 
         bool reloading = state.ReloadTicks > 0;
@@ -648,41 +660,28 @@ public sealed partial class GameSession : Node3D
         }
 
         PlayMotor(state);
-
-        m_Kick = Mathf.Lerp(m_Kick, 0, Approach(16, delta));
-        m_ReloadPose = Mathf.Lerp(m_ReloadPose, reloading ? 0.7f : 0, Approach(10, delta));
-        m_ViewModel.Visible = m_Client.Alive && !state.Zoomed && m_Disguise is null;
-        m_ViewModel.Position = new Vector3(0.17f, -0.2f - (m_ReloadPose * 0.16f), -0.5f + (m_Kick * 0.07f));
-        m_ViewModel.Rotation = new Vector3((m_Kick * 0.07f) - (m_ReloadPose * 0.7f), 0.03f, 0);
+        PlayFireMode(state);
+        var turned = new Vector2(Mathf.Wrap(m_Yaw - m_LookBefore.X, -Mathf.Pi, Mathf.Pi), m_Pitch - m_LookBefore.Y);
+        m_LookBefore = new Vector2(m_Yaw, m_Pitch);
+        m_ViewModel.Update(new ViewFrame(state, m_Client.ActiveWeapon, m_Client.Session.TickRate, alpha, turned, Hidden: !m_Client.Alive || m_Disguise is not null), delta);
     }
 
-    private void AddArms(WeaponModel weaponModel, Weapon weapon)
+    private Node3D? CreateArms()
     {
         IReadOnlyList<CharacterInfo> characters = m_Client.Content.Characters;
         CharacterInfo? character = m_Look.Character < characters.Count ? characters[m_Look.Character] : null;
         if (m_Assets!.CreateModel(character?.Arms) is not Node3D arms)
         {
-            return;
+            return null;
         }
 
-        weaponModel.AddChild(arms);
         m_Assets.ApplySkin(arms, PlayerFigure.SkinFor(m_Client.Content, m_Look, character!.Id));
         foreach (StandardMaterial3D material in ModAssets.OwnMaterials(arms, character.TeamMaterials))
         {
             material.AlbedoColor = m_Client.Team != 0 ? WorldView.TeamColor(m_Client.Team).Darkened(0.35f) : new Color(0.42f, 0.44f, 0.4f);
         }
 
-        bool compact = weaponModel.SupportHand is { Z: > -PlayerFigure.CompactReach } && arms.HasNode("left_compact");
-        string left = weaponModel.LeftMuzzle is not null && arms.HasNode("left_dual") ? "left_dual"
-            : weapon.Slot != 1 ? "left_short" : compact ? "left_compact" : "left_long";
-        foreach (Node3D part in arms.GetChildren().OfType<Node3D>())
-        {
-            part.Visible = part.Name == "right" || (part.Name == left && weaponModel.SupportHand is not null);
-            if (part.Name == left && weaponModel.SupportHand is Vector3 support)
-            {
-                part.Position = support;
-            }
-        }
+        return arms;
     }
 
     private static float Approach(float speed, float delta) => 1f - Mathf.Exp(-speed * delta);
@@ -724,6 +723,7 @@ public sealed partial class GameSession : Node3D
             if (!own && item.Shot.Weapon < m_Client.Weapons.All.Count)
             {
                 Weapon weapon = m_Client.Weapons[item.Shot.Weapon];
+                ShowHandling(item.ShooterId, weapon);
                 Vector3 muzzle = m_World.MuzzleOf(item.ShooterId) ?? (WorldView.ToGodot(item.Shot.Origin) + new Vector3(0, -0.15f, 0));
                 m_World.ShowMuzzle(muzzle, weapon);
                 if (weapon.IsGrenade)
@@ -767,24 +767,70 @@ public sealed partial class GameSession : Node3D
     private void ShowOwnShot(in Shot shot)
     {
         Weapon weapon = m_Client.Weapons[shot.Weapon];
-        m_Kick = 1;
+        m_ViewModel.Shoot(weapon);
+        m_Roll = Mathf.Clamp(m_Roll + (((GD.Randf() * 2) - 1) * weapon.RecoilAt(1).Length() * 0.22f), -0.025f, 0.025f);
         Play(m_OwnShots[m_NextOwnShot], SoundOf(weapon));
         m_NextOwnShot = (m_NextOwnShot + 1) % m_OwnShots.Length;
         bool zoomed = m_Client.State.Zoomed;
-        Vector3 muzzle = zoomed || m_ShownModel is null ? m_Camera.ToGlobal(new Vector3(0, -0.1f, -0.3f)) : m_ShownModel.ToGlobal(m_ShownModel.NextMuzzle());
+        Vector3 muzzle = zoomed || m_ViewModel.Model is null ? m_Camera.ToGlobal(new Vector3(0, -0.1f, -0.3f)) : m_ViewModel.Flash(weapon.FlashSize);
         if (weapon.IsGrenade)
         {
             return;
         }
 
-        if (!zoomed)
+        if (zoomed)
         {
-            m_World.ShowMuzzle(muzzle, weapon);
+            // The weapon is not in the picture, but it still lights up the surroundings.
+            m_World.ShowMuzzle(muzzle, weapon, onlyLight: true);
+        }
+
+        if (m_ViewModel.Model is WeaponModel model)
+        {
+            m_Loose.Eject(model, weapon.CaseKind, OwnVelocity);
         }
 
         IReadOnlyList<System.Numerics.Vector3> ends = m_Client.TraceForDisplay(shot, m_Client.Session.PlayerId);
         m_World.ShowShot(muzzle, ends, weapon, shot.Seed);
         PlayImpact(muzzle, ends, weapon);
+    }
+
+    private Vector3 OwnVelocity => WorldView.ToGodot(m_Client.State.Velocity);
+
+    /// <summary>The hands and the weapon of another player: bolt, blow and empty cases.</summary>
+    private void ShowHandling(ushort shooterId, Weapon weapon)
+    {
+        if (weapon.Class == WeaponClass.Melee)
+        {
+            m_World.ShowBlow(shooterId, weapon);
+        }
+        else if (!weapon.IsGrenade && m_World.HeldBy(shooterId) is WeaponModel held)
+        {
+            held.Shoot();
+            if (held.IsInsideTree() && held.GlobalPosition.DistanceTo(m_Camera.GlobalPosition) < CaseDistance)
+            {
+                m_Loose.Eject(held, weapon.CaseKind, Vector3.Zero);
+            }
+        }
+    }
+
+    private void PlayLoose(Vector3 position, IReadOnlyList<string> sounds, float distance)
+    {
+        if (position.DistanceTo(m_Camera.GlobalPosition) < distance && m_Assets?.AnyOf(sounds) is AudioStream sound)
+        {
+            m_World.PlayAt(position, sound, distance, 0.94f + (GD.Randf() * 0.12f), 0.6f);
+        }
+    }
+
+    /// <summary>A small click when the lever moves.</summary>
+    private void PlayFireMode(in PlayerState state)
+    {
+        (byte Weapon, FireMode Mode) shown = (state.Active.Weapon, m_Client.ActiveFireMode);
+        if (shown != m_ShownMode && shown.Weapon == m_ShownMode.Weapon)
+        {
+            Play(m_Feedback, m_Assets!.SoundOf(m_Client.ActiveWeapon, "dry") ?? SoundBank.Reload);
+        }
+
+        m_ShownMode = shown;
     }
 
     private AudioStream SoundOf(Weapon weapon) => m_Assets!.SoundOf(weapon, "shot") ?? SoundBank.ShotOf(weapon);

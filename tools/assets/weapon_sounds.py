@@ -706,6 +706,19 @@ def main():
             for number, take in enumerate(data if isinstance(data, list) else [data], 1):
                 writer.ogg(f"weapons/{name}_{event}{f'_{number}' if isinstance(data, list) else ''}", take, 7 if event == "shot" else 5)
         print(name, flush=True)
+    if not wanted or "falling" in wanted:
+        # What weapons lose: empty cases, shells of shotguns, magazines
+        for take in (1, 2, 3):
+            writer.wav(f"case_{take}", finish(case_falls(random("case", take), 0.9 + 0.12 * take), 0.5, 0.08))
+        for take in (1, 2):
+            rng = random("case_shell", take)
+            writer.wav(f"case_shell_{take}", finish(low(case_falls(rng, 2.3 + 0.2 * take), 5200) + 0.4 * low(case_falls(rng, 7), 900), 0.45, 0.1))
+            rng = random("magazine_falls", take)
+            fall = silence(0.5)
+            for at, gain in ((0.0, 1.0), (0.11 + 0.02 * take, 0.5), (0.2 + 0.02 * take, 0.24), (0.25 + 0.03 * take, 0.12)):
+                add(fall, strike(f"falling-magazine{take}", 620 + 90 * take, 0.12, rng, 1.7, 1.2), at, gain)
+            writer.wav(f"magazine_falls_{take}", finish(fall, 0.55, 0.1))
+        print("falling", flush=True)
     if not wanted or "world" in wanted:
         # The first one keeps its old name, mods may use it.
         for take in (1, 2, 3):
