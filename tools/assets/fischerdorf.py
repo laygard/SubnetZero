@@ -165,7 +165,7 @@ def room(x0, z0, x1, z1, base, height, tint, doors, shutters=SEA_GREEN, light=No
         for q, s in ((z0 + thick, b), (d, z1 - thick)) if a < x < c else ((z0 + thick, z1 - thick),):
             mesh.rod((x, top - 0.06, q), (x, top - 0.06, s), 0.07, WOOD, shade(BEAM, random.uniform(0.85, 1.05)), 8, False)
     # Row of tiles along the edge of the roof
-    for low, high in (((x0 - 0.1, z0 - 0.1), (x1 + 0.1, z0 + 0.25)), ((x0 - 0.1, z1 - 0.25), (x1 + 0.1, z1 + 0.1)), ((x0 - 0.1, z0 + 0.25), (x0 + 0.25, z1 - 0.25)), ((x1 - 0.25, z0 + 0.25), (x1 + 0.1, z1 - 0.25))):
+    for low, high in (((x0 - 0.06, z0 - 0.06), (x1 + 0.06, z0 + 0.25)), ((x0 - 0.06, z1 - 0.25), (x1 + 0.06, z1 + 0.06)), ((x0 - 0.06, z0 + 0.25), (x0 + 0.25, z1 - 0.25)), ((x1 - 0.25, z0 + 0.25), (x1 + 0.06, z1 - 0.25))):
         mesh.box((low[0], top + 0.24, low[1]), (high[0], top + 0.36, high[1]), ROOF, (255, 250, 244), 0.02, 1.2)
     outer = np.array((x0, base, z0), dtype=float), np.array((x1, top, z1), dtype=float)
     for face in around(*outer):
@@ -193,8 +193,8 @@ def market():
             mesh.box((x - 0.24, 0, z - 0.24), (x + 0.24, 0.3, z + 0.24), PAVING, STONE, 0.03)
     plan.solid((x0 - 0.4, top, z0 - 0.4), (x1 + 0.4, top + 0.25, z1 + 0.4), WOOD, BEAM, 0.02, 1.1)
     for x in np.arange(x0, x1 + 0.1, 0.9):
-        mesh.box((x - 0.06, top - 0.16, z0 - 0.3), (x + 0.06, top, z1 + 0.3), WOOD, shade(BEAM, random.uniform(0.85, 1.05)), 0, 2)
-    pitched(x0 - 0.3, z0 - 0.3, x1 + 0.3, z1 + 0.3, top + 0.24, wall=CREAM, rise=0.36)
+        mesh.box((x - 0.06, top - 0.13, z0 - 0.3), (x + 0.06, top, z1 + 0.3), WOOD, shade(BEAM, random.uniform(0.85, 1.05)), 0, 2)
+    pitched(x0 - 0.3, z0 - 0.3, x1 + 0.3, z1 + 0.3, top + 0.24, wall=CREAM, rise=0.36, over=0.14)
     for x, z in ((-15.2, 10.1), (-8.8, 10.1), (-15.2, 13.9), (-8.8, 13.9)):
         plan.solid((x - 1.05, 0.12, z - 0.45), (x + 1.05, 0.9, z + 0.45), TILES, (236, 244, 246), 0.02, 0.7)
         plan.hidden((x - 1.0, 0, z - 0.4), (x + 1.0, 0.12, z + 0.4), "round")
@@ -551,7 +551,7 @@ def square():
     crate(29.8, -4.9, 1.2, LANE)
     crate(-26.6, -4.9, 0.9, LANE)
     # Laundry over the lane and the upper street
-    for x, z0, z1, h in ((-16.4, -6, 1, LANE + 4.5), (-9.4, -6, 0.5, LANE + 4.7), (6.4, -6, 1, LANE + 4.7), (21.2, -6, 1, LANE + 4.6), (-19, -18, -11, UPPER + 4.4)):
+    for x, z0, z1, h in ((-14.2, -6, 0.5, LANE + 4.6), (-9.4, -6, 0.5, LANE + 4.7), (12.4, -6, 1, LANE + 4.7), (18.8, -6, 1, LANE + 4.6), (-19, -18, -11, UPPER + 4.4)):
         mesh.tube([(x, h + 0.25, z0), (x, h, (z0 + z1) / 2), (x, h + 0.25, z1)], 0.009, METAL, (220, 220, 214), 4, 1.5)
         place = z0 + 0.8
         while place < z1 - 1.2:
@@ -564,7 +564,7 @@ def square():
 
 
 def lamps():
-    for low, high, side, places, y in (((-32, 0, -11), (32, 5, -6), "+z", (-30, -14.8, -7.4, 1.4, 13.2, 21.8), LANE + 3.35), ((-32, 0, 1), (32, 5, 6), "+z", (-24, -5, 9.6, 17.2, 31), QUAY + 3.6), ((-32, 0, -26), (-14, 9, -18), "+z", (-30, -23), UPPER + 3.45)):
+    for low, high, side, places, y in (((-32, 0, -11), (32, 5, -6), "+z", (-30, -14.8, -7.4, 13.2, 21.8), LANE + 3.35), ((-32, 0, 1), (32, 5, 6), "+z", (-24, -5, 9.6, 17.2, 31), QUAY + 3.6), ((-32, 0, -26), (-14, 9, -18), "+z", (-30, -23), UPPER + 3.45)):
         face = Face(np.array(low, dtype=float), np.array(high, dtype=float), side)
         for a in places:
             face.tube([(a, y, 0.01), (a, y + 0.25, 0.3), (a, y + 0.1, 0.5)], 0.016, (48, 50, 52), sides=5)

@@ -48,6 +48,7 @@ internal static class MapModelTests
         Check.That(materials.Count <= 20, $"{materials.Count} materials are few enough");
 
         int triangles = 0;
+        var loose = new HashSet<string>();
         foreach (JsonElement mesh in root.GetProperty("meshes").EnumerateArray())
         {
             foreach (JsonElement part in mesh.GetProperty("primitives").EnumerateArray())
@@ -65,11 +66,15 @@ internal static class MapModelTests
                 {
                     bool reachable = places.TryGetValue(((int)MathF.Floor(point.X), (int)MathF.Floor(point.Z)), out List<float>? floors)
                         && floors.Any(floor => point.Y > floor + 0.02f && point.Y < floor + height);
-                    Check.That(!reachable || map.Boxes.Any(box => Distance(box.Bounds, point) < Reach), $"{map.Id}: something without collision stands at {point}");
+                    if (reachable && !map.Boxes.Any(box => Distance(box.Bounds, point) < Reach))
+                    {
+                        loose.Add($"{surface} at {point.X:F1}, {point.Y:F1}, {point.Z:F1}");
+                    }
                 }
             }
         }
 
+        Check.That(loose.Count == 0, $"{map.Id}: parts without collision: {string.Join("; ", loose.Take(12))}");
         Check.That(triangles is > 1000 and < 250_000, $"{map.Id}: {triangles} triangles");
     }
 
