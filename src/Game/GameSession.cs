@@ -672,7 +672,9 @@ public sealed partial class GameSession : Node3D
             material.AlbedoColor = m_Client.Team != 0 ? WorldView.TeamColor(m_Client.Team).Darkened(0.35f) : new Color(0.42f, 0.44f, 0.4f);
         }
 
-        string left = weaponModel.LeftMuzzle is not null && arms.HasNode("left_dual") ? "left_dual" : weapon.Slot == 1 ? "left_long" : "left_short";
+        bool compact = weaponModel.SupportHand is { Z: > -PlayerFigure.CompactReach } && arms.HasNode("left_compact");
+        string left = weaponModel.LeftMuzzle is not null && arms.HasNode("left_dual") ? "left_dual"
+            : weapon.Slot != 1 ? "left_short" : compact ? "left_compact" : "left_long";
         foreach (Node3D part in arms.GetChildren().OfType<Node3D>())
         {
             part.Visible = part.Name == "right" || (part.Name == left && weaponModel.SupportHand is not null);
@@ -724,7 +726,11 @@ public sealed partial class GameSession : Node3D
                 Weapon weapon = m_Client.Weapons[item.Shot.Weapon];
                 Vector3 muzzle = m_World.MuzzleOf(item.ShooterId) ?? (WorldView.ToGodot(item.Shot.Origin) + new Vector3(0, -0.15f, 0));
                 m_World.ShowMuzzle(muzzle, weapon);
-                if (!weapon.IsGrenade)
+                if (weapon.IsGrenade)
+                {
+                    m_World.ShowThrow(item.ShooterId);
+                }
+                else
                 {
                     IReadOnlyList<System.Numerics.Vector3> ends = m_Client.TraceForDisplay(item.Shot, item.ShooterId);
                     m_World.ShowShot(muzzle, ends, weapon, item.Shot.Seed);
@@ -738,6 +744,7 @@ public sealed partial class GameSession : Node3D
         }
 
         ReceivedHits.Add(item);
+        m_World.ShowHurt(item.VictimId);
         if (own)
         {
             m_Hud.ShowHitMarker();

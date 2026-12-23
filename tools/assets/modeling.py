@@ -577,29 +577,7 @@ def bake(item, name, size):
         picture.pack()
         pictures[kind] = picture
     for material in materials:
-        nodes, links = material.node_tree.nodes, material.node_tree.links
-        nodes.clear()
-        shader = nodes.new("ShaderNodeBsdfPrincipled")
-        output = nodes.new("ShaderNodeOutputMaterial")
-        links.new(shader.outputs[0], output.inputs[0])
-        albedo, orm, normal = (nodes.new("ShaderNodeTexImage") for _ in range(3))
-        albedo.image, orm.image, normal.image = pictures["albedo"], pictures["orm"], pictures["normal"]
-        split = nodes.new("ShaderNodeSeparateColor")
-        turn = nodes.new("ShaderNodeNormalMap")
-        links.new(albedo.outputs[0], shader.inputs["Base Color"])
-        links.new(orm.outputs[0], split.inputs[0])
-        links.new(split.outputs[1], shader.inputs["Roughness"])
-        links.new(split.outputs[2], shader.inputs["Metallic"])
-        links.new(normal.outputs[0], turn.inputs["Color"])
-        links.new(turn.outputs[0], shader.inputs["Normal"])
-        # The exporter looks for this group to find the occlusion picture.
-        group = bpy.data.node_groups.get("glTF Material Output")
-        if group is None:
-            group = bpy.data.node_groups.new("glTF Material Output", "ShaderNodeTree")
-            group.interface.new_socket("Occlusion", in_out="INPUT", socket_type="NodeSocketFloat")
-        extra = nodes.new("ShaderNodeGroup")
-        extra.node_tree = group
-        links.new(split.outputs[0], extra.inputs["Occlusion"])
+        dress_material(material, pictures)
     _merge_materials(item)
 
 
@@ -619,6 +597,34 @@ def _merge_materials(item):
         item.data.materials.append(material)
     for face, number in zip(item.data.polygons, numbers):
         face.material_index = order[number]
+
+
+def dress_material(material, pictures):
+    """Plain material with the baked pictures."""
+    material.use_nodes = True
+    nodes, links = material.node_tree.nodes, material.node_tree.links
+    nodes.clear()
+    shader = nodes.new("ShaderNodeBsdfPrincipled")
+    output = nodes.new("ShaderNodeOutputMaterial")
+    links.new(shader.outputs[0], output.inputs[0])
+    albedo, orm, normal = (nodes.new("ShaderNodeTexImage") for _ in range(3))
+    albedo.image, orm.image, normal.image = pictures["albedo"], pictures["orm"], pictures["normal"]
+    split = nodes.new("ShaderNodeSeparateColor")
+    turn = nodes.new("ShaderNodeNormalMap")
+    links.new(albedo.outputs[0], shader.inputs["Base Color"])
+    links.new(orm.outputs[0], split.inputs[0])
+    links.new(split.outputs[1], shader.inputs["Roughness"])
+    links.new(split.outputs[2], shader.inputs["Metallic"])
+    links.new(normal.outputs[0], turn.inputs["Color"])
+    links.new(turn.outputs[0], shader.inputs["Normal"])
+    # The exporter looks for this group to find the occlusion picture.
+    group = bpy.data.node_groups.get("glTF Material Output")
+    if group is None:
+        group = bpy.data.node_groups.new("glTF Material Output", "ShaderNodeTree")
+        group.interface.new_socket("Occlusion", in_out="INPUT", socket_type="NodeSocketFloat")
+    extra = nodes.new("ShaderNodeGroup")
+    extra.node_tree = group
+    links.new(split.outputs[0], extra.inputs["Occlusion"])
 
 
 def anchor(name, position, parent):
