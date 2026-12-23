@@ -60,7 +60,13 @@ public sealed record SmokeMessage(Vector3 Position, float Radius, float Seconds)
 
 public sealed record ExplosionMessage(Vector3 Position, float Radius) : ServerMessage;
 
-/// <summary>All smoke disappears.</summary>
+/// <param name="Seconds">0 if the fire at this place goes out.</param>
+public sealed record FireMessage(Vector3 Position, float Radius, float Seconds) : ServerMessage;
+
+/// <summary>Something that only sounds like a shot.</summary>
+public sealed record DecoyMessage(Vector3 Position, byte Weapon) : ServerMessage;
+
+/// <summary>All smoke and fire disappears.</summary>
 public sealed record FieldClearedMessage : ServerMessage;
 
 internal enum ClientMessageType : byte
@@ -150,6 +156,12 @@ internal static class ModMessageFormat
             case CoverMessage cover:
                 writer.Byte(20).Text(cover.Color).Float(cover.Seconds);
                 break;
+            case FireMessage fire:
+                writer.Byte(21).Vector(fire.Position).Float(fire.Radius).Float(fire.Seconds);
+                break;
+            case DecoyMessage decoy:
+                writer.Byte(22).Vector(decoy.Position).Byte(decoy.Weapon);
+                break;
             case ChatMessage chat:
                 writer.Byte(17).Text(Short(chat.Text));
                 break;
@@ -238,6 +250,12 @@ internal static class ModMessageFormat
                 break;
             case 20:
                 message = new CoverMessage(TextRules.Clean(reader.Text(), 9), reader.Float());
+                break;
+            case 21:
+                message = new FireMessage(reader.Vector(), reader.Float(), reader.Float());
+                break;
+            case 22:
+                message = new DecoyMessage(reader.Vector(), reader.Byte());
                 break;
         }
 

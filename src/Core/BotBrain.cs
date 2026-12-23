@@ -211,7 +211,7 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         }
 
         bool ready = time >= m_TargetSince && off < MathF.Atan(0.42f / distance) + 0.01f && (!weapon.HasZoom || state.Zoomed || distance <= 7);
-        if (melee ? distance < weapon.Range + 0.3f : ready && !weapon.IsGrenade)
+        if (melee ? distance < weapon.Range + 0.3f : ready && !weapon.IsGrenade && distance < weapon.Range)
         {
             buttons |= PullTrigger(weapon, distance, time);
         }
@@ -227,7 +227,7 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
 
         // Two who cannot hit each other from where they are would otherwise stand there forever.
         bool stands = time - m_StoodSince > LongestStandSeconds;
-        if (melee || stands || distance > 45)
+        if (melee || stands || distance > 45 || distance > weapon.Range * 0.8f)
         {
             buttons |= Towards(state, enemy.Position);
         }
@@ -261,7 +261,7 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         if (time > m_BurstUntil && time > m_PauseUntil)
         {
             float shots = distance < 9 ? 14 : distance < 22 ? 5 : 3;
-            m_BurstUntil = time + (shots * 60 / weapon.FireRateRpm * (0.7 + (m_Random.NextDouble() * 0.6)));
+            m_BurstUntil = time + weapon.SpinUpSeconds + (shots * 60 / weapon.FireRateRpm * (0.7 + (m_Random.NextDouble() * 0.6)));
             m_PauseUntil = m_BurstUntil + (distance < 9 ? 0.12 : 0.3 + (m_Random.NextDouble() * 0.25));
         }
 
@@ -291,7 +291,7 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         for (byte slot = WeaponHandling.FirstGrenadeSlot; slot <= WeaponHandling.LastSlot; slot++)
         {
             WeaponSlot content = state.SlotAt(slot);
-            if (!content.IsEmpty && content.Magazine > 0 && distance is > 9 and < 26 && weapons[content.Weapon].Grenade!.Effect != GrenadeEffect.Smoke)
+            if (!content.IsEmpty && content.Magazine > 0 && distance is > 9 and < 26 && weapons[content.Weapon].Grenade!.Effect is not (GrenadeEffect.Smoke or GrenadeEffect.Decoy))
             {
                 m_GrenadeSlot = slot;
                 m_GrenadeUntil = time + 1.4;

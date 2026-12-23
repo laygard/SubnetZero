@@ -1,0 +1,31 @@
+{
+  "id": "base:axe",
+  "nameKey": "weapon.axe",
+  "model": "assets/weapons/axe.glb",
+  "class": "melee",
+  "slot": 3,
+  "menuPosition": 4,
+  "price": 300,
+  "killReward": 1000,
+  "armorPenetration": 0.9,
+  "damage": 95,
+  "headMultiplier": 1.5,
+  "pellets": 1,
+  "fireRateRpm": 46,
+  "automatic": true,
+  "magazine": 0,
+  "reserve": 0,
+  "reloadSeconds": 0,
+  "range": 2.2,
+  "damageKeptPer25m": 1,
+  "penetrationMeters": 0,
+  "speedFactor": 0.98,
+  "loudness": 0.3,
+  "spreadStanding": 0,
+  "spreadRunning": 0,
+  "spreadInAir": 0,
+  "recoilRecoveryPerSecond": 10,
+  "recoil": [
+    [0, 0]
+  ]
+}

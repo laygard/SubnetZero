@@ -130,6 +130,8 @@ public sealed partial class GameServer : IDisposable
         m_Scripts.Tick();
         MoveEntities();
         UpdateGrenades();
+        UpdateProjectiles();
+        UpdateFires();
         PickUpDrops();
         UpdateZones();
 
@@ -464,6 +466,13 @@ public sealed partial class GameServer : IDisposable
             return;
         }
 
+        CountShot(shot.Weapon);
+        if (weapon.Projectile is not null)
+        {
+            Launch(shooter, shot, weapon);
+            return;
+        }
+
         List<PlayerPose> targets = TargetsAt(viewTick, shooter.PlayerId);
         // Several pellets on the same player count as one hit.
         var hits = new Dictionary<ushort, (float Damage, HitZone Zone)>();
@@ -487,6 +496,7 @@ public sealed partial class GameServer : IDisposable
             }
 
             Damage(victim, shooter, Math.Clamp((int)MathF.Round(damage), 1, ushort.MaxValue), shot.Weapon, zone);
+            Ignite(victim, shooter, shot.Weapon);
         }
     }
 
@@ -519,6 +529,7 @@ public sealed partial class GameServer : IDisposable
             victim.Armor -= loss;
         }
 
+        CountHit(weapon, victim, attacker, Math.Min(points, victim.Health), zone);
         victim.Health -= points;
         bool killed = victim.Health <= 0;
         AddEvent(new GameEvent(m_NextEventId++, attacker?.PlayerId ?? 0, new Shot { Weapon = weapon }, victim.PlayerId, (ushort)points, zone, killed));
@@ -686,6 +697,7 @@ public sealed partial class GameServer : IDisposable
         old.CooldownTicks = 0;
         old.RecoilShots = 0;
         old.BurstLeft = 0;
+        old.SpinTicks = 0;
         old.AirJumpsUsed = 0;
         session.State = old;
         session.SpawnYaw = spawn.Yaw;
@@ -694,6 +706,7 @@ public sealed partial class GameServer : IDisposable
         session.HasFired = false;
         session.SpawnTick = Tick;
         session.Life++;
+        session.BurnEndTick = 0;
         SetDisguise(session, null, default);
     }
 
@@ -944,6 +957,9 @@ public sealed partial class GameServer : IDisposable
         public int BotNumber;
         public uint ThinkingLife;
         public double BlindUntil;
+        public uint BurnEndTick;
+        public Session? BurnOwner;
+        public byte BurnWeapon;
         public readonly List<Session> Seen = [];
         public ulong PlayerKey;
         public bool Returned;

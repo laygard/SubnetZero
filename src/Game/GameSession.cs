@@ -259,6 +259,13 @@ public sealed partial class GameSession : Node3D
                     m_World.ShowSmoke(WorldView.ToGodot(smoke.Position), smoke.Radius, smoke.Seconds);
                     PlayAt("base:assets/sounds/smoke.wav", smoke.Position, 30);
                     break;
+                case FireMessage fire:
+                    m_World.ShowFire(WorldView.ToGodot(fire.Position), fire.Radius, fire.Seconds, m_Assets!.Sound("base:assets/sounds/shot_flame.wav"));
+                    break;
+                case DecoyMessage decoy when decoy.Weapon < m_Client.Weapons.All.Count:
+                    Weapon imitated = m_Client.Weapons[decoy.Weapon];
+                    m_World.PlayAt(WorldView.ToGodot(decoy.Position), SoundOf(imitated), SoundBank.DistanceOf(imitated), 0.96f + (GD.Randf() * 0.08f));
+                    break;
                 case ExplosionMessage explosion:
                     m_World.ShowExplosion(WorldView.ToGodot(explosion.Position), explosion.Radius);
                     PlayAt(explosion.Radius > 0 ? "base:assets/sounds/explosion.wav" : "base:assets/sounds/flash.wav", explosion.Position, 120);
@@ -656,17 +663,13 @@ public sealed partial class GameSession : Node3D
             {
                 Weapon weapon = m_Client.Weapons[item.Shot.Weapon];
                 Vector3 muzzle = m_World.MuzzleOf(item.ShooterId) ?? (WorldView.ToGodot(item.Shot.Origin) + new Vector3(0, -0.15f, 0));
-                if (weapon.Class != WeaponClass.Melee && !weapon.IsGrenade)
-                {
-                    m_World.ShowFlash(muzzle);
-                }
-
+                m_World.ShowMuzzle(muzzle, weapon);
                 if (!weapon.IsGrenade)
                 {
-                    m_World.ShowShot(muzzle, m_Client.TraceForDisplay(item.Shot, item.ShooterId), weapon);
+                    m_World.ShowShot(muzzle, m_Client.TraceForDisplay(item.Shot, item.ShooterId), weapon, item.Shot.Seed);
                 }
 
-                m_World.PlayAt(muzzle, m_Assets!.Sound(weapon.Sounds.GetValueOrDefault("shot")) ?? SoundBank.ShotOf(weapon), SoundBank.DistanceOf(weapon), 0.96f + (GD.Randf() * 0.08f));
+                m_World.PlayAt(muzzle, SoundOf(weapon), SoundBank.DistanceOf(weapon), 0.96f + (GD.Randf() * 0.08f));
             }
 
             return;
@@ -696,7 +699,7 @@ public sealed partial class GameSession : Node3D
     {
         Weapon weapon = m_Client.Weapons[shot.Weapon];
         m_Kick = 1;
-        Play(m_OwnShot, m_Assets!.Sound(weapon.Sounds.GetValueOrDefault("shot")) ?? SoundBank.ShotOf(weapon));
+        Play(m_OwnShot, SoundOf(weapon));
         bool zoomed = m_Client.State.Zoomed;
         Vector3 muzzle = zoomed || m_ShownModel is null ? m_Camera.ToGlobal(new Vector3(0, -0.1f, -0.3f)) : m_ShownModel.ToGlobal(m_ShownModel.NextMuzzle());
         if (weapon.IsGrenade)
@@ -704,13 +707,15 @@ public sealed partial class GameSession : Node3D
             return;
         }
 
-        if (!zoomed && weapon.Class != WeaponClass.Melee)
+        if (!zoomed)
         {
-            m_World.ShowFlash(muzzle);
+            m_World.ShowMuzzle(muzzle, weapon);
         }
 
-        m_World.ShowShot(muzzle, m_Client.TraceForDisplay(shot, m_Client.Session.PlayerId), weapon);
+        m_World.ShowShot(muzzle, m_Client.TraceForDisplay(shot, m_Client.Session.PlayerId), weapon, shot.Seed);
     }
+
+    private AudioStream SoundOf(Weapon weapon) => m_Assets!.Sound(weapon.Sounds.GetValueOrDefault("shot")) ?? SoundBank.ShotOf(weapon);
 
     private static void Play(AudioStreamPlayer player, AudioStream sound)
     {

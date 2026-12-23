@@ -60,6 +60,9 @@ public sealed record GameSettings
     /// <summary>Weapons nobody can get.</summary>
     public IReadOnlyList<string> BannedWeapons { get; init; } = [];
 
+    /// <summary>Weapons that the mode does not allow by itself, but the host does.</summary>
+    public IReadOnlyList<string> AllowedWeapons { get; init; } = [];
+
     /// <summary>Maps that follow one after the other. Empty for always the same.</summary>
     public IReadOnlyList<string> MapRotation { get; init; } = [];
 

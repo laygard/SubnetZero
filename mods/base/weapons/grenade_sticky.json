@@ -1,0 +1,23 @@
+{
+  "id": "base:grenade_sticky",
+  "nameKey": "weapon.grenade_sticky",
+  "class": "grenade",
+  "slot": 4,
+  "menuPosition": 6,
+  "price": 600,
+  "model": "assets/weapons/grenade_sticky.glb",
+  "damage": 130,
+  "armorPenetration": 0.57,
+  "fireRateRpm": 75,
+  "magazine": 1,
+  "range": 1,
+  "speedFactor": 1.0,
+  "loudness": 0.1,
+  "grenade": {
+    "effect": "explosion",
+    "fuseSeconds": 2.6,
+    "throwSpeed": 13,
+    "radius": 5.5,
+    "sticky": true
+  }
+}

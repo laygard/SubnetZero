@@ -1,0 +1,280 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using SubnetZero.Core;
+using SubnetZero.ModApi;
+using SubnetZero.Net;
+
+namespace SubnetZero.Tests;
+
+/// <summary>Weapons that do more than shooting in a straight line, the remaining grenades, bans by the mode and statistics.</summary>
+internal static class SpecialWeaponTests
+{
+    private const string Fun = "fun";
+
+    [Test]
+    public static void AllWeaponsOfTheListExist()
+    {
+        List<Weapon> all = TestMatch.BaseContent.Weapons.All.ToList();
+        Check.That(all.Count(weapon => !weapon.IsGrenade) == 39, $"{all.Count(weapon => !weapon.IsGrenade)} weapons");
+        Check.That(all.Count(weapon => weapon.IsGrenade) == 6, "six grenades");
+        foreach (IGrouping<string, Weapon> menu in all.GroupBy(weapon => weapon.Class is WeaponClass.Special ? "Melee" : weapon.Class.ToString()))
+        {
+            Check.That(menu.Select(weapon => weapon.MenuPosition).Order().SequenceEqual(Enumerable.Range(1, menu.Count())), $"{menu.Key}: digits without gaps");
+            Check.That(menu.Count() <= 9, $"{menu.Key}: fits on one page");
+        }
+
+        Check.That(all.Select(weapon => weapon.Model).Distinct().Count() == all.Count, "each with its own model");
+    }
+
+    [Test]
+    public static void EveryWeaponHurtsSomebody()
+    {
+        ModContent content = ModContent.LoadFolders([TestMatch.ModsFolder], [Fun]);
+        var weak = new List<string>();
+        foreach (Weapon weapon in content.Weapons.All.Where(weapon => !weapon.IsGrenade))
+        {
+            using TestMatch match = Start("base:deathmatch", content);
+            (TestPlayer a, TestPlayer b) = FaceToFace(match, weapon.Class == WeaponClass.Melee || weapon.Range < 5 ? 1.5f : 6);
+            Hold(match, a, weapon.Id);
+            // Precision rifles are only accurate while aiming.
+            a.Buttons = InputButtons.Fire | InputButtons.Zoom;
+            match.Run(1.6);
+            WeaponStatistic used = match.Server.GetStatistics().FirstOrDefault(entry => entry.Id == weapon.Id);
+            if (used is not { Shots: > 0, Hits: > 0, Damage: > 0 })
+            {
+                weak.Add($"{weapon.Id} {used}");
+            }
+
+            Check.That(match.Log.Count == 0, string.Join("\n", match.Log));
+        }
+
+        Check.That(weak.Count == 0, string.Join("; ", weak));
+    }
+
+    [Test]
+    public static void TheHeavyMachineGunNeedsTimeToTurn()
+    {
+        using TestMatch match = Start();
+        TestPlayer a = match.Join("A");
+        Hold(match, a, "base:mg_heavy");
+        a.Buttons = InputButtons.Fire;
+        match.Run(0.6);
+        Check.That(a.Client.State.Primary.Magazine == 200 && a.Client.State.SpinTicks > 20, $"not yet, {a.Client.State.SpinTicks}");
+        match.Run(0.5);
+        Check.That(a.Client.State.Primary.Magazine < 197, "now");
+        a.Buttons = InputButtons.None;
+        match.Run(1);
+        Check.That(a.Client.State.SpinTicks == 0, "stands still again");
+        Check.That(a.Client.LargestCorrection < 0.001f, $"client and server agree, {a.Client.LargestCorrection} m");
+    }
+
+    [Test]
+    public static void BoltsNeedTimeAndStayInTheWall()
+    {
+        using TestMatch match = Start();
+        (TestPlayer a, TestPlayer b) = FaceToFace(match, 7);
+        Hold(match, a, "base:crossbow");
+        IScriptWorld world = match.Server;
+        a.Buttons = InputButtons.Fire;
+        match.RunUntil(() => a.Client.Entities.Count == 1, 1, "on its way");
+        a.Buttons = InputButtons.None;
+        match.RunUntil(() => b.Client.Health < 100, 1, "arrives");
+        match.Run(0.1);
+        Check.That(a.Client.Entities.Count == 0, "gone after the hit");
+        world.Players[1].Position = new Vector3(-10, 0.001f, 6);
+        match.Run(3.2);
+        a.Buttons = InputButtons.Fire;
+        match.Run(0.6);
+        a.Buttons = InputButtons.None;
+        Vector3 first = a.Client.Entities.Single().Position;
+        match.Run(0.5);
+        Check.That(Vector3.Distance(first, a.Client.Entities.Single().Position) < 0.01f, "sticks in the wall");
+    }
+
+    [Test]
+    public static void TheGrenadeLauncherAlsoHurtsNextToTheImpact()
+    {
+        using TestMatch match = Start();
+        (TestPlayer a, TestPlayer b) = FaceToFace(match, 7);
+        ((IScriptWorld)match.Server).Players[1].Position += new Vector3(0, 0, 1.4f);
+        Hold(match, a, "base:grenade_launcher");
+        a.Pitch = -0.12f;
+        a.Buttons = InputButtons.Fire;
+        match.Run(0.05);
+        a.Buttons = InputButtons.None;
+        match.RunUntil(() => b.Client.Health < 100, 2, "hurt without a direct hit");
+        Check.That(a.Client.Health == 100, "far enough away");
+    }
+
+    [Test]
+    public static void FlamesReachOnlyAFewMetersAndBurnOn()
+    {
+        using TestMatch match = Start();
+        (TestPlayer a, TestPlayer b) = FaceToFace(match, 6);
+        Hold(match, a, "base:flamethrower");
+        a.Buttons = InputButtons.Fire;
+        match.Run(0.25);
+        a.Buttons = InputButtons.None;
+        match.Run(0.2);
+        int direct = b.Client.Health;
+        Check.That(direct is < 100 and > 0, $"{direct}");
+        match.Run(1.5);
+        Check.That(b.Client.Health is > 0 && b.Client.Health < direct - 10, $"burns on, {direct} to {b.Client.Health}");
+        match.Run(2);
+        int after = b.Client.Health;
+        match.Run(0.6);
+        Check.That(b.Client.Health == after, "and stops");
+    }
+
+    [Test]
+    public static void FireBurnsOnTheGroundUntilSmokeComes()
+    {
+        using TestMatch match = Start();
+        (TestPlayer a, TestPlayer b) = FaceToFace(match, 5);
+        IScriptWorld world = match.Server;
+        Vector3 target = world.Players[1].Position;
+        world.Players[1].Position = new Vector3(-10, 0.001f, 6);
+        var messages = new List<FireMessage>();
+        Throw(match, a, "base:grenade_fire", -0.35f);
+        match.RunUntil(() => Read(a, messages).Count == 1, 4, "burns");
+        FireMessage fire = messages[0];
+        Check.That(fire.Seconds > 5 && fire.Position.Y < 0.3f, $"{fire}");
+        world.Players[1].Position = fire.Position with { Y = 0.001f };
+        match.Run(1.05);
+        Check.That(b.Client.Health is > 55 and < 90, $"about 28 per second, {b.Client.Health}");
+        world.Players[1].Position = target with { Z = 6 };
+        match.Run(0.4);
+        int left = b.Client.Health;
+        match.Run(0.6);
+        Check.That(b.Client.Health == left, "outside nothing happens");
+        Throw(match, a, "base:grenade_smoke", -0.35f);
+        match.RunUntil(() => Read(a, messages).Count == 2, 4, "goes out");
+        Check.That(messages[1].Seconds == 0 && messages[1].Position == fire.Position, "the same fire");
+        match.Run(1);
+        world.Players[1].Position = fire.Position with { Y = 0.001f };
+        match.Run(0.6);
+        Check.That(b.Client.Health == left, "harmless now");
+    }
+
+    [Test]
+    public static void DecoysSoundLikeTheWeaponOfTheThrower()
+    {
+        using TestMatch match = Start();
+        TestPlayer a = match.Join("A");
+        Hold(match, a, "base:mg_light");
+        Throw(match, a, "base:grenade_decoy", 0);
+        var shots = new List<DecoyMessage>();
+        match.Run(5, () =>
+        {
+            while (a.Client.TryGetMessage(out ServerMessage? message))
+            {
+                if (message is DecoyMessage decoy)
+                {
+                    shots.Add(decoy);
+                }
+            }
+        });
+        Check.That(shots.Count > 8 && shots.All(shot => a.Client.Weapons[shot.Weapon].Id == "base:mg_light"), $"{shots.Count} shots");
+        Check.That(a.Client.Entities.Count == 1, "still lies there");
+    }
+
+    [Test]
+    public static void StickyChargesHoldOnToPlayers()
+    {
+        using TestMatch match = Start();
+        (TestPlayer a, TestPlayer b) = FaceToFace(match, 3);
+        IScriptWorld world = match.Server;
+        Throw(match, a, "base:grenade_sticky", 0, release: 0.7);
+        world.Players[1].Position += new Vector3(-3, 0, 6);
+        match.Run(0.3);
+        Check.That(Vector3.Distance(a.Client.Entities.Single().Position, world.Players[1].Position) < 2, "comes along");
+        match.RunUntil(() => !b.Client.Alive || b.Client.Health < 40, 3, "explodes there");
+        Check.That(a.Client.Health == 100, "far away from the one who threw it");
+    }
+
+    [Test]
+    public static void ModesAndHostsDecideWhatIsAllowed()
+    {
+        ModContent content = ModContent.LoadFolders([TestMatch.ModsFolder], [Fun]);
+        bool Banned(string mode, string weapon, GameSettings? settings = null)
+        {
+            using var match = new TestMatch((settings ?? TestMatch.Defaults) with { ModeId = mode, MapId = "base:power_plant" }, content);
+            return ((IScriptWorld)match.Server).IsBanned(weapon);
+        }
+
+        Check.That(Banned("base:tactical", "base:flamethrower") && !Banned("base:deathmatch", "base:flamethrower"), "by the mode");
+        Check.That(!Banned("base:tactical", "base:flamethrower", TestMatch.Defaults with { AllowedWeapons = ["base:flamethrower"] }), "allowed by the host");
+        Check.That(!Banned("base:gungame", "fun:rubber_chicken") && Banned("base:tactical", "fun:rubber_chicken"), "fun only in some modes");
+        Check.That(Banned("base:tactical", "fun:rubber_chicken", TestMatch.Defaults with { AllowedWeapons = ["fun:rubber_chicken"] }), "even if the host tries");
+    }
+
+    [Test]
+    public static void GunGameCanUseAllWeaponsAndThoseForFun()
+    {
+        double Goal(string[] mods, double all)
+        {
+            ModContent content = ModContent.LoadFolders([TestMatch.ModsFolder], mods);
+            using var match = new TestMatch(TestMatch.Defaults with { ModeId = "base:gungame", Rules = new Dictionary<string, double> { ["all_weapons"] = all } }, content);
+            TestPlayer a = match.Join("A");
+            match.Run(0.2);
+            Check.That(match.Log.Count == 0, string.Join("\n", match.Log));
+            return a.Client.Match.Goal;
+        }
+
+        Check.That(Goal([], 0) == 20, "twenty weapons as before");
+        Check.That(Goal([], 1) == 39, "all of them");
+        Check.That(Goal([Fun], 0) == 24, "and four for fun");
+    }
+
+    private static TestMatch Start(string mode = "base:deathmatch", ModContent? content = null) =>
+        new(TestMatch.Defaults with { ModeId = mode, KillLimit = 0, TimeLimitSeconds = 0, MaxHealth = 100 }, content);
+
+    /// <summary>Two players on the free lane. The first one looks at the second one.</summary>
+    private static (TestPlayer A, TestPlayer B) FaceToFace(TestMatch match, float distance)
+    {
+        TestPlayer a = match.Join("A"), b = match.Join("B");
+        IReadOnlyList<IScriptPlayer> players = ((IScriptWorld)match.Server).Players;
+        players[0].Position = new Vector3(-10, 0.001f, 0);
+        players[1].Position = new Vector3(-10 - distance, 0.001f, 0);
+        a.Yaw = MathF.PI / 2;
+        match.Run(0.2);
+        return (a, b);
+    }
+
+    private static void Hold(TestMatch match, TestPlayer player, string id)
+    {
+        Check.That(((IScriptWorld)match.Server).Players[0].Give(id), $"got {id}");
+        player.Slot = (byte)player.Client.Weapons.All.First(weapon => weapon.Id == id).Slot;
+        match.Run(0.6);
+        player.Slot = 0;
+    }
+
+    private static void Throw(TestMatch match, TestPlayer player, string id, float pitch, double release = 0.1)
+    {
+        Check.That(((IScriptWorld)match.Server).Players[0].Give(id), $"got {id}");
+        player.Slot = 4;
+        match.Run(0.6);
+        player.Slot = 0;
+        player.Pitch = pitch;
+        player.Buttons = InputButtons.Fire;
+        match.Run(0.1);
+        player.Buttons = InputButtons.None;
+        match.Run(release - 0.1);
+        player.Pitch = 0;
+    }
+
+    private static List<FireMessage> Read(TestPlayer player, List<FireMessage> messages)
+    {
+        while (player.Client.TryGetMessage(out ServerMessage? message))
+        {
+            if (message is FireMessage fire)
+            {
+                messages.Add(fire);
+            }
+        }
+
+        return messages;
+    }
+}

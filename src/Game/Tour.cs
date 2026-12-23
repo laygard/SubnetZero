@@ -249,7 +249,8 @@ internal sealed class Tour(Main main, bool isShort, string role)
         });
         foreach (string name in new[]
         {
-            "pistol_burst", "pistol_dual", "shotgun_sawed", "smg_cheap", "smg_fast", "rifle_budget", "rifle_burst", "sniper_light", "sniper_auto", "mg_light", "mg_medium", "machete",
+            "pistol_silenced", "pistol_auto", "shotgun_semi", "shotgun_auto", "smg_silenced", "smg_large", "smg_piercing", "rifle_budget_b", "rifle_silenced", "rifle_scoped", "sniper_lever", "sniper_auto_b", "mg_heavy",
+            "crowbar", "axe", "taser", "crossbow", "grenade_launcher", "flamethrower",
         })
         {
             Step(1.2, () =>

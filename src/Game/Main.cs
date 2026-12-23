@@ -493,7 +493,7 @@ public sealed partial class Main : Node
             var items = new List<MenuItem>
             {
                 new(Loca.Text("rules.presets"), ShowPresets),
-                new(Loca.Text("rules.banned", rules.Banned.Count), ShowBannedClasses),
+                new(Loca.Text("rules.banned", m_Content!.Weapons.All.Count(IsBanned)), ShowBannedClasses),
                 new(Loca.Text("rules.maps", m_Settings.HostMaps.Count == 0 ? Loca.Text("common.empty") : m_Settings.HostMaps.Count), ShowRotation),
             };
             if (mode.Settings.Count == 0)
@@ -521,14 +521,14 @@ public sealed partial class Main : Node
                     if (TextRules.Clean(name, 24) is { Length: > 0 } clean)
                     {
                         HostRules rules = ChangedRules();
-                        m_Settings.SavePreset(new PresetInfo { NameKey = clean, Mode = m_Settings.HostMode, Rules = rules.Values, BannedWeapons = [.. rules.Banned] });
+                        m_Settings.SavePreset(new PresetInfo { NameKey = clean, Mode = m_Settings.HostMode, Rules = rules.Values, BannedWeapons = [.. rules.Banned], AllowedWeapons = [.. rules.Allowed] });
                     }
                 })),
             };
             items.AddRange(m_Content!.Presets.Concat(m_Settings.LoadPresets()).Where(preset => preset.Mode is null || preset.Mode == m_Settings.HostMode)
                 .Select(preset => new MenuItem(Loca.Text(preset.NameKey), () =>
                 {
-                    m_Settings.HostRules[m_Settings.HostMode] = new HostRules { Values = new Dictionary<string, double>(preset.Rules), Banned = [.. preset.BannedWeapons] };
+                    m_Settings.HostRules[m_Settings.HostMode] = new HostRules { Values = new Dictionary<string, double>(preset.Rules), Banned = [.. preset.BannedWeapons], Allowed = [.. preset.AllowedWeapons] };
                     ShowRules();
                 })));
             return items;
@@ -542,8 +542,8 @@ public sealed partial class Main : Node
         () => m_WeaponClasses.Append(("shop.grenades", WeaponClass.Grenade)).Select(entry =>
         {
             (string key, WeaponClass weaponClass) = entry;
-            List<Weapon> weapons = m_Content!.Weapons.All.Where(weapon => weapon.Class == weaponClass && weapon is not { Slot: 3, Default: true }).ToList();
-            int banned = weapons.Count(weapon => ChangedRules().Banned.Contains(weapon.Id));
+            List<Weapon> weapons = m_Content!.Weapons.All.Where(weapon => IsIn(weapon, weaponClass) && weapon is not { Slot: 3, Default: true }).ToList();
+            int banned = weapons.Count(IsBanned);
             return new MenuItem(Loca.Text("rules.banned_class", Loca.Text(key), banned, weapons.Count), weapons.Count == 0 ? null : () => ShowBannedWeapons(key, weapons));
         }).ToList(),
         ShowRules));
@@ -552,19 +552,42 @@ public sealed partial class Main : Node
         () => Loca.Text(titleKey).ToUpper(),
         () =>
         {
-            HashSet<string> banned = ChangedRules().Banned;
-            List<MenuItem> items = weapons.Select(weapon => new MenuItem(Loca.Text(banned.Contains(weapon.Id) ? "rules.weapon_banned" : "rules.weapon_allowed", Loca.Text(weapon.NameKey)), () =>
-            {
-                if (!banned.Remove(weapon.Id))
-                {
-                    banned.Add(weapon.Id);
-                }
-            })).ToList();
-            bool all = weapons.All(weapon => banned.Contains(weapon.Id));
-            items.Add(new MenuItem(Loca.Text(all ? "rules.allow_all" : "rules.ban_all"), () => weapons.ForEach(weapon => _ = all ? banned.Remove(weapon.Id) : banned.Add(weapon.Id))));
+            bool allowsParty = m_Content!.Modes[m_Settings.HostMode].PartyWeapons;
+            List<MenuItem> items = weapons.Select(weapon => new MenuItem(
+                Loca.Text(IsBanned(weapon) ? "rules.weapon_banned" : "rules.weapon_allowed", Loca.Text(weapon.NameKey)),
+                weapon.Party && !allowsParty ? null : () => SetBanned(weapon, !IsBanned(weapon)))).ToList();
+            bool all = weapons.All(IsBanned);
+            items.Add(new MenuItem(Loca.Text(all ? "rules.allow_all" : "rules.ban_all"), () => weapons.ForEach(weapon => SetBanned(weapon, !all))));
             return items;
         },
         ShowBannedClasses));
+
+    private bool IsBanned(Weapon weapon) => m_Content!.Modes[m_Settings.HostMode].Bans(weapon, ChangedRules().Banned, ChangedRules().Allowed);
+
+    private void SetBanned(Weapon weapon, bool banned)
+    {
+        HostRules rules = ChangedRules();
+        bool byMode = m_Content!.Modes[m_Settings.HostMode].BannedWeapons.Contains(weapon.Id);
+        rules.Banned.Remove(weapon.Id);
+        rules.Allowed.Remove(weapon.Id);
+        if (banned != byMode)
+        {
+            (banned ? rules.Banned : rules.Allowed).Add(weapon.Id);
+        }
+    }
+
+    /// <summary>Close combat and special weapons share one digit of the menu.</summary>
+    private static bool IsIn(Weapon weapon, WeaponClass weaponClass) => weapon.Class == weaponClass || (weaponClass == WeaponClass.Melee && weapon.Class == WeaponClass.Special);
+
+    /// <summary>Which weapons are used and how well they hit. Only for the host.</summary>
+    private void ShowStatistics() => OpenMenu(new MenuPage(
+        () => Loca.Text("statistics.title"),
+        () => m_Session!.Host!.Statistics.OrderByDescending(entry => entry.Kills).ThenByDescending(entry => entry.Damage).Select(entry => new MenuItem(
+            Loca.Text("statistics.entry", Loca.Text(m_Session.Client.Weapons.All.FirstOrDefault(weapon => weapon.Id == entry.Id)?.NameKey ?? entry.Id), entry.Kills, entry.Damage, entry.Shots, entry.Hits, entry.Headshots),
+            () => { })).ToList(),
+        ShowGameMenu,
+        null,
+        () => Loca.Text("statistics.note")));
 
     /// <summary>Maps are played in the order in which they were chosen.</summary>
     private void ShowRotation() => OpenMenu(new MenuPage(
@@ -642,6 +665,7 @@ public sealed partial class Main : Node
             BotSkill = m_Settings.HostBotSkill,
             Rules = new Dictionary<string, double>(rules.Values),
             BannedWeapons = [.. rules.Banned],
+            AllowedWeapons = [.. rules.Allowed],
             MapRotation = [.. m_Settings.HostMaps],
             RandomMapOrder = m_Settings.HostRandomMaps,
         };
@@ -692,9 +716,10 @@ public sealed partial class Main : Node
                 () => Mode.Shop ? Loca.Text("shop.class_title", Loca.Text(titleKey).ToUpper(), Loca.Number(m_Session!.Client.Own.Money)) : Loca.Text(titleKey).ToUpper(),
                 () =>
                 {
-                    int last = weapons.All.Where(weapon => weapon.Class == weaponClass).Max(weapon => weapon.MenuPosition);
-                    return Enumerable.Range(1, last).Select(position => WeaponItem(
-                        weapons.All.FirstOrDefault(weapon => weapon.Class == weaponClass && weapon.MenuPosition == position))).ToList();
+                    List<Weapon> all = weapons.All.Where(weapon => IsIn(weapon, weaponClass) && (!Mode.Shop || !weapon.Party)).ToList();
+                    List<Weapon?> places = Enumerable.Range(1, all.Max(weapon => weapon.MenuPosition)).Select(position => all.FirstOrDefault(weapon => weapon.MenuPosition == position)).ToList();
+                    // Two mods may have chosen the same digit.
+                    return places.Concat(all.Except(places)).Select(WeaponItem).ToList();
                 },
                 ShowWeaponMenu),
             sideMenu: true);
@@ -709,7 +734,7 @@ public sealed partial class Main : Node
         sideMenu: true);
 
     private bool HasMenuEntries(WeaponClass weaponClass) =>
-        m_Session!.Client.Weapons.All.Any(weapon => weapon.Class == weaponClass && (!Mode.Shop || weapon.Price > 0));
+        m_Session!.Client.Weapons.All.Any(weapon => IsIn(weapon, weaponClass) && (!Mode.Shop || weapon.Price > 0));
 
     private MenuItem PricedItem(string id, string name, int price)
     {
@@ -926,6 +951,7 @@ public sealed partial class Main : Node
             new MenuItem(Loca.Text("game.look"), m_Session?.Client.Status == ClientStatus.Connected ? ShowLookMenu : null),
             new MenuItem(Loca.Text("host.rules"), m_Session?.Host is null ? null : ShowRules),
             new MenuItem(Loca.Text("bots.title_short"), m_Session?.Host is null ? null : ShowBots),
+            new MenuItem(Loca.Text("statistics.title"), m_Session?.Host is null ? null : ShowStatistics),
             new MenuItem(Loca.Text("main.mods"), m_Session?.Host is null ? null : () => ShowModsMenu()),
             new MenuItem(Loca.Text("game.leave"), () => EndSession("")),
         ],

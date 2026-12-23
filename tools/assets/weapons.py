@@ -10,6 +10,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from modeling import *  # noqa: E402,F403
+import weapons_fun as fun  # noqa: E402
+import weapons_more as more  # noqa: E402
 
 
 # Between the two pistols of a pair. The character holds its hands this far apart, too.
@@ -28,6 +30,13 @@ def surfaces():
         "grey": surface("body", (0.16, 0.175, 0.165), 0.55, 0.1, 0.8, (0.4, 0.4, 0.4), bump=0.0001, bump_scale=500),
         "white": surface("stripe", (0.55, 0.55, 0.5), 0.5, 0.0),
         "red": surface("mark", (0.6, 0.02, 0.01), 0.4, 0.0),
+        "brass": surface("brass", (0.55, 0.36, 0.12), 0.3, 1.0, 0.4, (0.8, 0.6, 0.3), bump=0.00004, bump_scale=700),
+        "paint": surface("body", (0.32, 0.03, 0.02), 0.5, 0.2, 0.9, (0.4, 0.4, 0.41), bump=0.0001, bump_scale=500),
+        "yellow": surface("body", (0.62, 0.42, 0.02), 0.5, 0.0, 0.5, (0.75, 0.6, 0.2), bump=0.00015, bump_scale=900),
+        "orange": surface("mark", (0.72, 0.2, 0.01), 0.45, 0.0),
+        "pink": surface("body", (0.7, 0.12, 0.3), 0.45, 0.0, 0.4, (0.8, 0.4, 0.5)),
+        "blue": surface("stripe", (0.03, 0.2, 0.6), 0.4, 0.0),
+        "green": surface("stripe", (0.08, 0.42, 0.1), 0.45, 0.0),
     }
 
 
@@ -649,7 +658,9 @@ def _blade(outline, half, material, sharp):
 
 
 BUILDERS = [pistol_standard, pistol_revolver, shotgun_pump, smg_compact, rifle_allround, rifle_heavy, sniper_heavy, knife, grenade_frag, grenade_flash, grenade_smoke, charge,
-            pistol_burst, pistol_dual, shotgun_sawed, smg_cheap, smg_fast, rifle_budget, rifle_burst, sniper_light, sniper_auto, mg_light, mg_medium, machete]
+            pistol_burst, pistol_dual, shotgun_sawed, smg_cheap, smg_fast, rifle_budget, rifle_burst, sniper_light, sniper_auto, mg_light, mg_medium, machete,
+            *more.WEAPONS, more.grenade_fire, more.grenade_decoy, more.grenade_sticky, *more.OBJECTS, *fun.WEAPONS, *fun.OBJECTS]
+WITHOUT_LEFT_HAND = [knife, machete, grenade_frag, grenade_flash, grenade_smoke, charge, *more.WITHOUT_LEFT_HAND, *more.OBJECTS, *fun.WITHOUT_LEFT_HAND, *fun.OBJECTS]
 
 
 def main():
@@ -674,7 +685,7 @@ def main():
         if not shapes:
             bake(item, name, 1024 if len(item.data.polygons) > 5000 or name == "charge" else 512)
         anchor("muzzle", muzzle, item)
-        if builder not in (knife, machete, grenade_frag, grenade_flash, grenade_smoke, charge):
+        if builder not in WITHOUT_LEFT_HAND:
             anchor("support_hand", support, item)
         if left:
             anchor("muzzle_left", left[0], item)
@@ -682,8 +693,10 @@ def main():
             print(name, triangles(item), "triangles")
             preview(os.path.join(pictures, f"{name}.png"), (0, 0.13, 0.0), 1.9)
             continue
-        # The charge is not a weapon but an object of the tactical mode.
-        export(os.path.join(folder, "..", "props", f"{name}.glb") if builder is charge else os.path.join(folder, f"{name}.glb"))
+        # The charge is not a weapon but an object of the tactical mode, and the fun weapons are a mod of their own.
+        target = os.path.join(folder, "..", "props") if builder is charge else os.path.join(folder, "..", "..", "..", "fun", "assets") if builder.__module__ == fun.__name__ else folder
+        os.makedirs(target, exist_ok=True)
+        export(os.path.join(target, f"{name}.glb"))
         print(name, triangles(item), "triangles")
         if pictures:
             low = min(v.co.y for v in item.data.vertices)

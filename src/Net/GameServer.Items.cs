@@ -24,7 +24,7 @@ public sealed partial class GameServer
 
     public void ClearField()
     {
-        foreach (Entity entity in m_Drops.Select(drop => drop.Entity).Concat(m_Grenades.Select(grenade => grenade.Entity)).ToList())
+        foreach (Entity entity in m_Drops.Select(drop => drop.Entity).Concat(m_Grenades.Select(grenade => grenade.Entity)).Concat(m_Projectiles.Select(projectile => projectile.Entity)).ToList())
         {
             entity.Remove();
         }
@@ -32,6 +32,8 @@ public sealed partial class GameServer
         m_Drops.Clear();
         m_Grenades.Clear();
         m_Smokes.Clear();
+        m_Projectiles.Clear();
+        m_Fires.Clear();
         SendToAll(new FieldClearedMessage());
     }
 
@@ -76,23 +78,34 @@ public sealed partial class GameServer
         float room = m_Map.FirstHit(shot.Origin, direction, 0.6f)?.Distance ?? 0.6f;
         Entity? entity = CreateEntity(new EntityDescription(
             "sphere", weapon.Model, new Vector3(0.09f), "#4a5240", shot.Origin + (direction * Math.Max(0, room - 0.1f)),
-            (direction * info.ThrowSpeed * (session.ThrowsShort ? ShortThrowFactor : 1)) + (session.State.Velocity * 0.6f), 1, info.FuseSeconds + 5)
+            (direction * info.ThrowSpeed * (session.ThrowsShort ? ShortThrowFactor : 1)) + (session.State.Velocity * 0.6f), 1, info.FuseSeconds + info.DurationSeconds + 5)
         {
-            Bounce = 0.42f,
+            Bounce = info.Sticky ? 0 : 0.42f,
         });
         if (entity is not null)
         {
             m_Grenades.Add(new Grenade(entity, session, shot.Weapon, Tick + (uint)MathF.Ceiling(info.FuseSeconds * Settings.TickRate)));
+            CountShot(shot.Weapon);
         }
     }
 
     private void UpdateGrenades()
     {
+        foreach (Grenade grenade in m_Grenades.Where(grenade => m_Weapons[grenade.Weapon].Grenade!.Sticky))
+        {
+            Stick(grenade);
+        }
+
         foreach (Grenade grenade in m_Grenades.Where(grenade => Tick >= grenade.FuseTick).ToList())
         {
+            Weapon weapon = m_Weapons[grenade.Weapon];
+            if (weapon.Grenade!.Effect == GrenadeEffect.Decoy && Imitate(grenade, weapon.Grenade))
+            {
+                continue;
+            }
+
             m_Grenades.Remove(grenade);
             grenade.Entity.Remove();
-            Weapon weapon = m_Weapons[grenade.Weapon];
             GrenadeInfo info = weapon.Grenade!;
             Vector3 position = grenade.Entity.Position;
             switch (info.Effect)
@@ -109,6 +122,13 @@ public sealed partial class GameServer
                     m_Smokes.RemoveAll(old => old.EndTick <= Tick);
                     m_Smokes.Add(smoke);
                     SendToAll(new SmokeMessage(position, info.Radius, info.DurationSeconds));
+                    ExtinguishFires(position, info.Radius);
+                    break;
+                case GrenadeEffect.Fire:
+                    StartFire(grenade, position, info);
+                    break;
+                case GrenadeEffect.Decoy:
+                    SendToAll(new ExplosionMessage(position, 0));
                     break;
             }
         }
@@ -405,7 +425,12 @@ public sealed partial class GameServer
 
     private sealed record GroundWeapon(Entity Entity, WeaponSlot Content, Session? Owner, uint Tick);
 
-    private sealed record Grenade(Entity Entity, Session Owner, byte Weapon, uint FuseTick);
+    private sealed record Grenade(Entity Entity, Session Owner, byte Weapon, uint FuseTick)
+    {
+        public Session? Carrier { get; set; }
+        public Vector3 Offset { get; set; }
+        public uint NextNoiseTick { get; set; }
+    }
 
     private sealed record Smoke(Vector3 Position, float Radius, uint EndTick);
 

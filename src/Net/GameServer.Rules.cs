@@ -88,7 +88,7 @@ public sealed partial class GameServer
 
         // Everybody always has something for close combat.
         byte always = m_Weapons.Fitting(byte.MaxValue, 3);
-        m_Banned = m_Weapons.All.Where(weapon => Settings.BannedWeapons.Contains(weapon.Id)).Select(weapon => m_Weapons.NumberOf(weapon.Id)).Where(number => number != always).ToHashSet();
+        m_Banned = m_Weapons.All.Where(weapon => m_Mode.Bans(weapon, Settings.BannedWeapons, Settings.AllowedWeapons)).Select(weapon => m_Weapons.NumberOf(weapon.Id)).Where(number => number != always).ToHashSet();
     }
 
     private RulesMessage DescribeRules() => new(m_Map.Id, Settings.MaxHealth, Settings.Movement, m_Banned.ToList());

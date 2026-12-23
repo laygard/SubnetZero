@@ -385,7 +385,18 @@ public sealed class ScriptHost
             result["kill_reward"] = weapon.KillReward is int reward ? (double)reward : null;
             (result["name"], result["class"]) = (weapon.NameKey, weapon.Class.ToString().ToLowerInvariant());
             result["banned"] = m_World.IsBanned(weapon.Id);
+            result["party"] = weapon.Party;
             return result;
+        });
+        Game("weapons", _ =>
+        {
+            LuaTable list = state.NewTable();
+            foreach (Weapon weapon in m_World.Weapons.All)
+            {
+                list.Add(weapon.Id);
+            }
+
+            return list;
         });
         Game("action", arguments =>
         {

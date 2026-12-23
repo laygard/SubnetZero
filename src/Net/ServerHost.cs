@@ -62,6 +62,9 @@ public sealed class ServerHost : IDisposable
         m_Running.Server.ChangeSettings(settings);
     }
 
+    /// <summary>Use and success of every weapon since the start, or since the mods were changed.</summary>
+    public IReadOnlyList<WeaponStatistic> Statistics => m_Running.Server.GetStatistics();
+
     public ServerStatus Status => m_Status;
     public uint Ticks => m_Running.Server.Tick;
 

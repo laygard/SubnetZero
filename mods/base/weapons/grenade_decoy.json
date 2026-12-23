@@ -1,0 +1,23 @@
+{
+  "id": "base:grenade_decoy",
+  "nameKey": "weapon.grenade_decoy",
+  "class": "grenade",
+  "slot": 4,
+  "menuPosition": 5,
+  "price": 200,
+  "model": "assets/weapons/grenade_decoy.glb",
+  "damage": 0,
+  "armorPenetration": 0.57,
+  "fireRateRpm": 75,
+  "magazine": 1,
+  "range": 1,
+  "speedFactor": 1.0,
+  "loudness": 0.1,
+  "grenade": {
+    "effect": "decoy",
+    "fuseSeconds": 1.5,
+    "throwSpeed": 17,
+    "radius": 0,
+    "durationSeconds": 12
+  }
+}

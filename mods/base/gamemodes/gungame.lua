@@ -14,7 +14,41 @@ local ORDER = {
     "base:machete",
 }
 
+-- With all weapons these come in addition, each kind after its relatives above.
+local MORE = {
+    pistol = { "base:pistol_silenced", "base:pistol_auto" },
+    smg = { "base:smg_silenced", "base:smg_large", "base:smg_piercing" },
+    shotgun = { "base:shotgun_semi", "base:shotgun_auto" },
+    rifle = { "base:rifle_budget_b", "base:rifle_silenced", "base:rifle_scoped" },
+    machinegun = { "base:mg_heavy" },
+    sniper = { "base:sniper_lever", "base:sniper_auto_b" },
+    melee = { "base:flamethrower", "base:grenade_launcher", "base:crossbow", "base:taser", "base:axe", "base:crowbar" },
+}
+
 local ladder = {}
+
+local function all_ids()
+    local ids = {}
+    local all = match.setting("all_weapons") >= 1
+    for i, id in ipairs(ORDER) do
+        local class = game.weapon(id).class
+        local following = ORDER[i + 1] and game.weapon(ORDER[i + 1]).class
+        if class == "melee" then
+            -- What a mod brings for fun comes shortly before the end.
+            for _, other in ipairs(game.weapons()) do
+                if game.weapon(other).party then table.insert(ids, other) end
+            end
+        end
+        if all and class == "melee" then
+            for _, other in ipairs(MORE.melee) do table.insert(ids, other) end
+        end
+        table.insert(ids, id)
+        if all and class ~= "melee" and following ~= class then
+            for _, other in ipairs(MORE[class] or {}) do table.insert(ids, other) end
+        end
+    end
+    return ids
+end
 
 local function per_level() return math.floor(match.setting("level_kills")) end
 
@@ -23,7 +57,7 @@ local function goal() return #ladder * per_level() end
 local function build_ladder()
     local order = math.floor(match.setting("weapon_order"))
     ladder = {}
-    for _, id in ipairs(ORDER) do
+    for _, id in ipairs(all_ids()) do
         local weapon = game.weapon(id)
         if weapon and not weapon.banned then
             table.insert(ladder, order == 1 and 1 or #ladder + 1, id)

@@ -19,6 +19,7 @@ public enum WeaponClass
     MachineGun,
     Melee,
     Grenade,
+    Special,
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<GrenadeEffect>))]
@@ -27,6 +28,26 @@ public enum GrenadeEffect
     Explosion,
     Flash,
     Smoke,
+
+    /// <summary>Burns on the ground for a while. The damage of the weapon is meant per second.</summary>
+    Fire,
+
+    /// <summary>Sounds like the weapon of the one who threw it.</summary>
+    Decoy,
+}
+
+/// <summary>How a shot looks. The effect of the shot does not depend on it.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<ShotLook>))]
+public enum ShotLook
+{
+    Bullet,
+
+    /// <summary>Neither flash nor trail.</summary>
+    Hidden,
+    Flame,
+    Spark,
+    Confetti,
+    Paint,
 }
 
 /// <summary>What a thrown weapon does.</summary>
@@ -39,8 +60,33 @@ public sealed record GrenadeInfo
     /// <summary>Meters around the grenade where it has an effect. The damage is that of the weapon.</summary>
     public required float Radius { get; init; }
 
-    /// <summary>For smoke and for the longest possible flash.</summary>
+    /// <summary>For smoke, fire, decoys and for the longest possible flash.</summary>
     public float DurationSeconds { get; init; }
+
+    /// <summary>Stays at the first wall or player it touches.</summary>
+    public bool Sticky { get; init; }
+}
+
+/// <summary>For weapons whose shots need time to arrive and fall on their way.</summary>
+public sealed record ProjectileInfo
+{
+    public required float Speed { get; init; }
+
+    /// <summary>Share of the normal gravity.</summary>
+    public float Gravity { get; init; } = 1;
+
+    /// <summary>Explodes with this radius on contact. 0 hurts only the player that is hit.</summary>
+    public float Radius { get; init; }
+
+    /// <summary>Reference to a model file.</summary>
+    public string? Model { get; init; }
+}
+
+/// <summary>Whoever is hit goes on burning for a moment.</summary>
+public sealed record BurnInfo
+{
+    public required float DamagePerSecond { get; init; }
+    public required float Seconds { get; init; }
 }
 
 /// <summary>All values of one weapon. Pure data: a normal new weapon needs no code.</summary>
@@ -71,6 +117,19 @@ public sealed record Weapon
 
     /// <summary>Only for weapons that are thrown.</summary>
     public GrenadeInfo? Grenade { get; init; }
+
+    /// <summary>Only for weapons that shoot something slower than a bullet.</summary>
+    public ProjectileInfo? Projectile { get; init; }
+
+    public BurnInfo? Burn { get; init; }
+
+    /// <summary>The trigger has to be held this long before the first shot.</summary>
+    public float SpinUpSeconds { get; init; }
+
+    public ShotLook Look { get; init; }
+
+    /// <summary>Not meant seriously. Only available in modes that allow such weapons.</summary>
+    public bool Party { get; init; }
 
     public float HeadMultiplier { get; init; } = 4;
     public int Pellets { get; init; } = 1;
@@ -129,6 +188,8 @@ public sealed record Weapon
     public bool HasZoom => ZoomFov > 0;
 
     public int FireIntervalTicks(int tickRate) => Ticks(FireRateRpm, tickRate);
+
+    public int SpinUpTicks(int tickRate) => (int)MathF.Ceiling(SpinUpSeconds * tickRate);
 
     public int BurstIntervalTicks(int tickRate) => Ticks(BurstRpm, tickRate);
 
@@ -196,6 +257,8 @@ public sealed class WeaponCatalog
         foreach (Weapon weapon in weapons)
         {
             bool valid = weapon is { Slot: >= 1 and <= 4, HeadMultiplier: > 0, DamageKeptPer25m: > 0 and <= 1, SpeedFactor: > 0, MenuPosition: >= 1, Damage: >= 0, ArmorPenetration: >= 0 and <= 1, Price: >= 0, Pellets: >= 1 and <= 32, Burst: >= 1 and <= 20, BurstRpm: > 0, FireRateRpm: > 0, Range: > 0, Magazine: >= 0, Reserve: >= 0 }
+                && weapon is { SpinUpSeconds: >= 0 and <= 10 } && weapon.Projectile is null or { Speed: > 0 and <= 200, Radius: >= 0 and <= 50 } && weapon.Burn is null or { DamagePerSecond: >= 0, Seconds: >= 0 and <= 60 }
+                && weapon.Grenade is null or { Radius: >= 0 and <= 100, FuseSeconds: >= 0, DurationSeconds: >= 0 and <= 300 }
                 && weapon.Recoil.Count > 0 && weapon.Recoil.All(step => step.Length == 2);
             if (!valid)
             {

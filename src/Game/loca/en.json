@@ -207,5 +207,8 @@
   "common.unlimited": "no limit",
   "common.megabytes": "{0} MB",
   "find.missing_mods": "loads {0} mods, {1} MB",
-  "mods.after_match": "After this match the host changes the mods. Everybody gets them automatically."
+  "mods.after_match": "After this match the host changes the mods. Everybody gets them automatically.",
+  "statistics.title": "Weapon statistics",
+  "statistics.entry": "{0}   {1} kills   {2} damage   {3} shots   {4} hits   {5} head",
+  "statistics.note": "Counted since the start of the server, including bots."
 }

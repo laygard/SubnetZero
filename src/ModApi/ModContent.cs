@@ -56,6 +56,9 @@ public sealed record PresetInfo
 
     /// <summary>Weapons nobody can get.</summary>
     public IReadOnlyList<string> BannedWeapons { get; init; } = [];
+
+    /// <summary>Weapons that are available although the mode does not allow them by itself.</summary>
+    public IReadOnlyList<string> AllowedWeapons { get; init; } = [];
 }
 
 /// <summary>Rules of a mode that the core has to know. Everything else is decided by its script.</summary>
@@ -88,12 +91,22 @@ public sealed record GameModeInfo
     /// <summary>Weapons everybody starts with, if they are not chosen freely.</summary>
     public IReadOnlyList<string> StartWeapons { get; init; } = [];
 
+    /// <summary>Not available unless the host allows them.</summary>
+    public IReadOnlyList<string> BannedWeapons { get; init; } = [];
+
+    /// <summary>Whether weapons that are not meant seriously can be used.</summary>
+    public bool PartyWeapons { get; init; } = true;
+
     public IReadOnlyList<SettingInfo> Settings { get; init; } = [];
 
     public required string Script { get; init; }
 
     [JsonIgnore]
     public bool HasTeams => Teams == 2;
+
+    /// <summary>What nobody can use, from the rules of the mode and the choice of the host.</summary>
+    public bool Bans(Weapon weapon, IEnumerable<string> banned, IEnumerable<string> allowed) =>
+        (weapon.Party && !PartyWeapons) || banned.Contains(weapon.Id) || (BannedWeapons.Contains(weapon.Id) && !allowed.Contains(weapon.Id));
 }
 
 /// <summary>Surface of map boxes or a replacement for a material inside a model.</summary>

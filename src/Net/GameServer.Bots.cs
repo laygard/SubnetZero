@@ -85,7 +85,7 @@ public sealed partial class GameServer
 
     private byte RandomWeapon(int slot)
     {
-        List<Weapon> choice = m_Weapons.All.Where(weapon => weapon.Slot == slot && !m_Banned.Contains(m_Weapons.NumberOf(weapon.Id))).ToList();
+        List<Weapon> choice = m_Weapons.All.Where(weapon => weapon.Slot == slot && weapon.Projectile is null && !m_Banned.Contains(m_Weapons.NumberOf(weapon.Id))).ToList();
         return choice.Count == 0 ? byte.MaxValue : m_Weapons.NumberOf(choice[m_Random.Next(choice.Count)].Id);
     }
 

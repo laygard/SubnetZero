@@ -14,11 +14,13 @@ public sealed partial class WorldView : Node3D
     private const double ImpactSeconds = 2.5;
     private const int MaxImpacts = 120;
     private const double FlashSeconds = 0.045;
+    private const double PaintSeconds = 9;
 
     private readonly Dictionary<ushort, PlayerFigure> m_Figures = [];
     private readonly Dictionary<RemoteEntity, Node3D> m_Entities = [];
     private readonly List<SmokeCloud> m_Clouds = [];
     private readonly List<SmokeCloud> m_Dust = [];
+    private readonly List<FirePatch> m_Fires = [];
     private readonly List<(Node3D Node, double Left)> m_Temporary = [];
     private readonly StandardMaterial3D m_TracerMaterial = new()
     {
@@ -27,6 +29,7 @@ public sealed partial class WorldView : Node3D
         AlbedoColor = new Color(1f, 0.85f, 0.45f, 0.7f),
     };
 
+    private readonly StandardMaterial3D m_SparkMaterial = new() { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(0.65f, 0.85f, 1) };
     private readonly StandardMaterial3D m_ImpactMaterial = new() { AlbedoColor = new Color(0.06f, 0.06f, 0.06f), Roughness = 1 };
     private readonly StandardMaterial3D m_FlashMaterial = new()
     {
@@ -218,6 +221,23 @@ public sealed partial class WorldView : Node3D
     {
         m_Clouds.ForEach(cloud => cloud.QueueFree());
         m_Clouds.Clear();
+        m_Fires.ForEach(fire => fire.QueueFree());
+        m_Fires.Clear();
+    }
+
+    /// <param name="seconds">0 if the fire at this place goes out.</param>
+    public void ShowFire(Vector3 position, float radius, float seconds, AudioStream? sound)
+    {
+        m_Fires.RemoveAll(fire => fire.IsOver);
+        if (seconds <= 0)
+        {
+            m_Fires.Where(fire => fire.Position.DistanceTo(position) < 0.1f).ToList().ForEach(fire => fire.Extinguish());
+            return;
+        }
+
+        var patch = new FirePatch(radius, seconds, sound) { Position = position };
+        AddChild(patch);
+        m_Fires.Add(patch);
     }
 
     /// <summary>0 to 1, how thick the smoke is at one place.</summary>
@@ -321,8 +341,42 @@ public sealed partial class WorldView : Node3D
         }
     }
 
-    public void ShowShot(Vector3 from, IReadOnlyList<System.Numerics.Vector3> ends, Weapon weapon)
+    /// <summary>Light and fire at the muzzle, for weapons that have it.</summary>
+    public void ShowMuzzle(Vector3 position, Weapon weapon)
     {
+        if (weapon.Class != WeaponClass.Melee && !weapon.IsGrenade && weapon.Look == ShotLook.Bullet)
+        {
+            ShowFlash(position);
+        }
+    }
+
+    public void ShowShot(Vector3 from, IReadOnlyList<System.Numerics.Vector3> ends, Weapon weapon, uint seed)
+    {
+        if (weapon.Projectile is not null || ends.Count == 0)
+        {
+            return;
+        }
+
+        Vector3 first = ToGodot(ends[0]);
+        switch (weapon.Look)
+        {
+            case ShotLook.Flame:
+                AddTemporary(Effects.Jet(from, first), Effects.FlameSeconds + 0.1);
+                AddTemporary(new OmniLight3D { Position = from.Lerp(first, 0.4f), LightColor = new Color(1, 0.5f, 0.16f), LightEnergy = 1.6f, OmniRange = 6 }, 0.12);
+                return;
+            case ShotLook.Confetti:
+                AddTemporary(Effects.Confetti(from, (first - from).Normalized()), Effects.ConfettiSeconds + 0.2);
+                return;
+            case ShotLook.Spark:
+                AddBeam(from, first, 0.006f, m_SparkMaterial, 0.35);
+                AddBeam(from + new Vector3(0, -0.02f, 0), first + new Vector3(0, -0.12f, 0), 0.006f, m_SparkMaterial, 0.35);
+                AddTemporary(new OmniLight3D { Position = from, LightColor = new Color(0.5f, 0.75f, 1), LightEnergy = 2, OmniRange = 3 }, 0.12);
+                return;
+            case ShotLook.Paint:
+                ShowPaint(first, weapon, from, seed);
+                return;
+        }
+
         foreach (System.Numerics.Vector3 end in ends)
         {
             Vector3 to = ToGodot(end);
@@ -332,7 +386,10 @@ public sealed partial class WorldView : Node3D
                 continue;
             }
 
-            AddBeam(from, to, 0.012f, m_TracerMaterial, TracerSeconds);
+            if (weapon.Look == ShotLook.Bullet)
+            {
+                AddBeam(from, to, 0.012f, m_TracerMaterial, TracerSeconds);
+            }
 
             if (length < weapon.Range - 1 && m_Temporary.Count < MaxImpacts)
             {
@@ -345,6 +402,30 @@ public sealed partial class WorldView : Node3D
                 };
                 AddTemporary(impact, ImpactSeconds);
             }
+        }
+    }
+
+    private void ShowPaint(Vector3 to, Weapon weapon, Vector3 from, uint seed)
+    {
+        var material = new StandardMaterial3D { AlbedoColor = Effects.PartyColor(seed), Roughness = 0.35f };
+        AddBeam(from.Lerp(to, 0.35f), from.Lerp(to, 0.55f), 0.03f, material, 0.06);
+        if (from.DistanceTo(to) > weapon.Range - 1 || m_Temporary.Count >= MaxImpacts)
+        {
+            return;
+        }
+
+        // Some drops around the spot. Half of each one is inside of the wall.
+        for (int i = 0; i < 5; i++)
+        {
+            float size = i == 0 ? 0.11f : 0.02f + (GD.Randf() * 0.04f);
+            Vector3 offset = i == 0 ? Vector3.Zero : new Vector3(GD.Randf() - 0.5f, GD.Randf() - 0.5f, GD.Randf() - 0.5f) * 0.32f;
+            AddTemporary(new MeshInstance3D
+            {
+                Mesh = new SphereMesh { Radius = size, Height = size, RadialSegments = 12, Rings = 6 },
+                MaterialOverride = material,
+                Position = to + offset,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            }, PaintSeconds);
         }
     }
 

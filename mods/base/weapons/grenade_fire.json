@@ -1,0 +1,23 @@
+{
+  "id": "base:grenade_fire",
+  "nameKey": "weapon.grenade_fire",
+  "class": "grenade",
+  "slot": 4,
+  "menuPosition": 4,
+  "price": 500,
+  "model": "assets/weapons/grenade_fire.glb",
+  "damage": 28,
+  "armorPenetration": 1,
+  "fireRateRpm": 75,
+  "magazine": 1,
+  "range": 1,
+  "speedFactor": 1.0,
+  "loudness": 0.1,
+  "grenade": {
+    "effect": "fire",
+    "fuseSeconds": 1.5,
+    "throwSpeed": 16,
+    "radius": 3.4,
+    "durationSeconds": 7
+  }
+}

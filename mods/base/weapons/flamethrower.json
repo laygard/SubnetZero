@@ -1,0 +1,40 @@
+{
+  "id": "base:flamethrower",
+  "nameKey": "weapon.flamethrower",
+  "model": "assets/weapons/flamethrower.glb",
+  "class": "special",
+  "slot": 1,
+  "menuPosition": 8,
+  "price": 4000,
+  "armorPenetration": 0.6,
+  "damage": 5,
+  "headMultiplier": 1,
+  "pellets": 3,
+  "fireRateRpm": 600,
+  "automatic": true,
+  "magazine": 100,
+  "reserve": 100,
+  "reloadSeconds": 4.8,
+  "range": 9.5,
+  "damageKeptPer25m": 1,
+  "penetrationMeters": 0,
+  "speedFactor": 0.84,
+  "loudness": 0.55,
+  "spreadStanding": 5,
+  "spreadRunning": 6,
+  "spreadInAir": 7,
+  "look": "flame",
+  "burn": {
+    "damagePerSecond": 12,
+    "seconds": 3
+  },
+  "sounds": {
+    "shot": "assets/sounds/shot_flame.wav"
+  },
+  "recoilRecoveryPerSecond": 10,
+  "recoil": [
+    [0, 0],
+    [0.2, 0.3],
+    [-0.2, 0.5]
+  ]
+}
