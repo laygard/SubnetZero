@@ -165,7 +165,7 @@ def room(x0, z0, x1, z1, base, height, tint, doors, shutters=SEA_GREEN, light=No
         for q, s in ((z0 + thick, b), (d, z1 - thick)) if a < x < c else ((z0 + thick, z1 - thick),):
             mesh.rod((x, top - 0.06, q), (x, top - 0.06, s), 0.07, WOOD, shade(BEAM, random.uniform(0.85, 1.05)), 8, False)
     # Row of tiles along the edge of the roof
-    for low, high in (((x0 - 0.12, z0 - 0.12), (x1 + 0.12, z0 + 0.25)), ((x0 - 0.12, z1 - 0.25), (x1 + 0.12, z1 + 0.12)), ((x0 - 0.12, z0 + 0.25), (x0 + 0.25, z1 - 0.25)), ((x1 - 0.25, z0 + 0.25), (x1 + 0.12, z1 - 0.25))):
+    for low, high in (((x0 - 0.1, z0 - 0.1), (x1 + 0.1, z0 + 0.25)), ((x0 - 0.1, z1 - 0.25), (x1 + 0.1, z1 + 0.1)), ((x0 - 0.1, z0 + 0.25), (x0 + 0.25, z1 - 0.25)), ((x1 - 0.25, z0 + 0.25), (x1 + 0.1, z1 - 0.25))):
         mesh.box((low[0], top + 0.24, low[1]), (high[0], top + 0.36, high[1]), ROOF, (255, 250, 244), 0.02, 1.2)
     outer = np.array((x0, base, z0), dtype=float), np.array((x1, top, z1), dtype=float)
     for face in around(*outer):
@@ -589,7 +589,7 @@ def surroundings():
     """The open sea in the south, more houses on the slope in the north, a lighthouse and sails."""
     mesh.group = "far"
     water(-700, 26, 700, 900, SEA, 90)
-    mesh.sheet((-700, -6, 900), (1, 0, 0), (0, 0, -1), 1400, 874, SAND, (60, 120, 130), 200)
+    mesh.sheet((-700, -6, 900), (1, 0, 0), (0, 0, -1), 1400, 960, SAND, (60, 120, 130), 200)
     for x0, z0, x1, z1 in ((-300, -300, 300, -26), (-300, -26, -32, 25), (32, -26, 300, 25)):
         mesh.sheet((x0, UPPER - 0.3 if z1 < 0 else LANE - 0.3, z1), (1, 0, 0), (0, 0, -1), x1 - x0, z1 - z0, "base:grass", (226, 214, 160), 30)
     for z0, z1, y in ((-26, -6, UPPER - 0.2), (-6, 6, LANE - 0.2), (6, 25, -0.3)):
