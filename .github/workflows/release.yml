@@ -34,7 +34,7 @@ jobs:
           set -euo pipefail
           tools/release/check-version.sh "$TAG" | tee -a "$GITHUB_OUTPUT"
 
-  # Exactly the packages that CI has tested on all three systems, nothing is built twice.
+  # Exactly the packages that CI has tested on both systems, nothing is built twice.
   game:
     name: Game
     needs: version
@@ -98,8 +98,6 @@ jobs:
         include:
           - { system: windows, os: ubuntu-latest, artifact: SubnetZero-Windows }
           - { system: linux, os: ubuntu-latest, artifact: SubnetZero-Linux }
-          # Only macOS itself can pack and check the signature.
-          - { system: macos, os: macos-latest, artifact: SubnetZero-macOS-signed }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     env:
@@ -117,26 +115,64 @@ jobs:
           case "$SYSTEM" in
             windows) mv download game ;;
             linux) tar -xzf download/linux.tar.gz && mv linux game && test -x game/SubnetZero.x86_64 ;;
-            macos) mkdir game && ditto -x -k download/SubnetZero-signed.zip game ;;
           esac
           ls -l game
       - name: Pack
         run: tools/release/pack.sh game "$SYSTEM" "$VERSION" game packages
-      - name: The signature has survived
-        if: matrix.system == 'macos'
-        run: |
-          set -euo pipefail
-          mkdir check && ditto -x -k packages/*.zip check
-          codesign --verify --deep check/*/SubnetZero.app
       - uses: actions/upload-artifact@v7
         with:
           name: package-game-${{ matrix.system }}
           path: packages
           if-no-files-found: error
 
+  installer:
+    name: Installer for Windows
+    needs: [version, pack]
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      CODE: ${{ needs.version.outputs.code }}
+      # Otherwise the shell turns options such as /DIR into paths.
+      MSYS2_ARG_CONV_EXCL: "*"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: package-game-windows
+          path: download
+      - name: Build
+        run: |
+          set -euo pipefail
+          7z x -bso0 "download/SubnetZero-$VERSION-windows.zip"
+          compiler="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
+          if [ ! -f "$compiler" ]; then choco install innosetup --no-progress -y; fi
+          here=$(cygpath -w "$PWD")
+          "$compiler" "/DVersion=$VERSION" "/DCode=$CODE" "/DSource=$here\\SubnetZero-$VERSION-windows" "/O$here\\packages" packaging/windows/SubnetZero.iss
+      - name: Install, start and remove it
+        run: |
+          set -euo pipefail
+          target="$RUNNER_TEMP/installed"
+          "packages/SubnetZero-$VERSION-windows-setup.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART "/DIR=$(cygpath -w "$target")"
+          test -s "$target/SubnetZero.exe" && test -s "$target/mods/base/mod.json"
+          "$target/SubnetZero.exe" --headless -- --autotest host > host.log 2>&1 & host=$!
+          "$target/SubnetZero.exe" --headless -- --autotest join > join.log 2>&1 || { cat host.log join.log; exit 1; }
+          wait $host || { cat host.log join.log; exit 1; }
+          "$target/unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES
+          for i in $(seq 20); do [ -e "$target/SubnetZero.exe" ] || break; sleep 1; done
+          test ! -e "$target/SubnetZero.exe"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-installer
+          path: packages
+          if-no-files-found: error
+
   release:
     name: Draft
-    needs: [version, server, pack]
+    needs: [version, server, pack, installer]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

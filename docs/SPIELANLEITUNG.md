@@ -2,6 +2,8 @@
 
 SubnetZero läuft nur im lokalen Netzwerk. Du brauchst kein Konto und zum Spielen kein Internet.
 
+Fertige Pakete gibt es für Windows und Linux. macOS pausiert vorerst.
+
 **Kurz:** Herunterladen, entpacken, starten. `1` sucht Spiele, `2` erstellt eins. Fertig.
 
 ## 1. Herunterladen
@@ -10,33 +12,26 @@ Auf der Seite [Releases](https://github.com/laygard/SubnetZero/releases) das Pak
 
 | System | Datei |
 |---|---|
-| Windows | `SubnetZero-…-windows.zip` |
+| Windows, zum Installieren | `SubnetZero-…-windows-setup.exe` |
+| Windows, ohne Installation (USB-Stick) | `SubnetZero-…-windows.zip` |
 | Linux (x86_64) | `SubnetZero-…-linux.tar.gz` |
-| macOS (Apple und Intel) | `SubnetZero-…-macos.zip` |
 
 **Alle brauchen dieselbe Version.** Auf einer LAN-Party reicht ein Download: Datei auf einen USB-Stick kopieren und herumgeben.
 
 ## 2. Starten
 
-Zuerst das ganze Paket entpacken, nicht direkt aus der Zip-Datei starten. Unter Windows und Linux muss der Ordner `mods` neben dem Programm bleiben.
+Beim Installer für Windows reicht ein Doppelklick, er braucht keine Administratorrechte. Bei den anderen Paketen zuerst alles entpacken, nicht direkt aus der Zip-Datei starten. Unter Windows und Linux muss der Ordner `mods` neben dem Programm bleiben.
 
-Das Spiel ist **nicht signiert**, denn solche Zertifikate kosten jedes Jahr Geld. Windows und macOS können deshalb nicht prüfen, von wem es stammt, und warnen beim ersten Start. Lade es nur von der Seite oben. Der Quelltext ist offen, und mit der [Prüfsumme](#prüfsumme-vergleichen) kannst du nachsehen, ob die Datei unverändert ist.
+Das Spiel ist **nicht signiert**, denn solche Zertifikate kosten jedes Jahr Geld. Windows kann deshalb nicht prüfen, von wem es stammt, und warnt beim ersten Start. Lade es nur von der Seite oben. Der Quelltext ist offen, und mit der [Prüfsumme](#prüfsumme-vergleichen) kannst du nachsehen, ob die Datei unverändert ist.
 
 ### Windows
 
-1. Zip-Datei mit der rechten Maustaste anklicken, „Alle extrahieren“.
-2. `SubnetZero.exe` starten.
+1. `…-setup.exe` starten. Oder die Zip-Datei mit der rechten Maustaste anklicken und „Alle extrahieren“ wählen.
+2. SubnetZero über das Startmenü oder `SubnetZero.exe` starten.
 3. Bei „Der Computer wurde durch Windows geschützt“: **Weitere Informationen**, dann **Trotzdem ausführen**.
 4. Fragt die Firewall, **private Netzwerke** erlauben.
 
 Auf manchen Rechnern mit Windows 11 blockiert stattdessen **Smart App Control**. Dort gibt es keinen solchen Knopf und keine Ausnahme für einzelne Programme. Das Spiel läuft dann nur, wenn dieser Schutz für den ganzen Rechner aus ist. Wir raten davon ab, ihn nur für ein Spiel auszuschalten.
-
-### macOS
-
-1. Zip-Datei doppelt anklicken und `SubnetZero.app` öffnen. macOS blockiert sie, die Meldung schließen.
-2. **Systemeinstellungen → Datenschutz & Sicherheit** öffnen, nach unten scrollen und bei SubnetZero **Dennoch öffnen** wählen.
-3. Noch einmal bestätigen. Das ist nur beim ersten Mal nötig.
-4. Fragt macOS nach dem **lokalen Netzwerk**, erlauben. Sonst findet das Spiel keine Server.
 
 ### Linux
 
@@ -153,7 +148,6 @@ Läuft auf dem Rechner schon ein Server, nimmt der nächste 47772 und so weiter,
 
 - **Windows:** Einstellungen → Netzwerk und Internet → deine Verbindung → **Privates Netzwerk** wählen. In einem öffentlichen Netzwerk blockiert Windows sonst auch ein erlaubtes Spiel. Hast du die Frage der Firewall verneint: im Startmenü „Eine App durch die Windows-Firewall zulassen“ suchen und bei SubnetZero „Privat“ ankreuzen.
 - **Linux mit ufw:** `sudo ufw allow 47770:47771/udp` und `sudo ufw allow 47771/tcp`
-- **macOS:** Systemeinstellungen → Netzwerk → Firewall. Ist sie an, dort eingehende Verbindungen für SubnetZero erlauben.
 
 Mitspieler geben geladene Mods auch untereinander weiter. Erlaubt ihre Firewall das nicht, kommt alles vom Host. Das dauert höchstens etwas länger.
 
@@ -170,5 +164,4 @@ Zu jeder Version gibt es die Datei `SHA256SUMS`. Dieser Befehl muss dieselbe Zei
 | System | Befehl |
 |---|---|
 | Windows (PowerShell) | `Get-FileHash SubnetZero-…-windows.zip` |
-| macOS | `shasum -a 256 SubnetZero-…-macos.zip` |
 | Linux | `sha256sum SubnetZero-…-linux.tar.gz` |

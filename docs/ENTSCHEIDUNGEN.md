@@ -9,11 +9,13 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Einstellungen des Servers | Eine einfache `server.json` mit den Namen aus den Spieleinstellungen | Grenzen kommen aus den Prüfungen des Spiels und stehen nur an einer Stelle. |
 | Befehle in der Konsole | Laufen im Thread des Servers, zwischen zwei Ticks | Dadurch braucht der Server keine Sperren. |
 | `reload config` | Regeln ab der nächsten Runde, Mods und Modus ab dem nächsten Match, Port und Protokoll erst nach einem Neustart | Niemand fliegt mitten im Match heraus. |
-| Downloads | Der Release-Ablauf verpackt genau das, was die Tests auf allen drei Systemen bestanden hat | Kein zweiter Bauweg, der sich anders verhalten könnte. |
+| Downloads | Der Release-Ablauf verpackt genau das, was die Tests auf beiden Systemen bestanden hat | Kein zweiter Bauweg, der sich anders verhalten könnte. |
 | Release | Nur als Entwurf, der Besitzer veröffentlicht selbst | Nichts geht ungeprüft raus. |
+| macOS | Pausiert, ohne Tests und ohne Paket | Wunsch des Besitzers. Der Code bleibt dafür geeignet. |
+| Installer | Nur für Windows und nur für den angemeldeten Benutzer | Kommt ohne Administratorrechte aus. |
 | Server-Paket | Eine einzelne Datei ohne .NET-Installation, `mods` liegt daneben | Kopieren und starten. |
 | Linux | `.tar.gz` statt Zip | Zip verliert oft das Recht zum Ausführen. |
-| Signatur | Keine, dafür Prüfsummen und ehrliche Hinweise | Signaturen für Windows und macOS kosten jedes Jahr Geld. |
+| Signatur | Keine, dafür Prüfsummen und ehrliche Hinweise | Signaturen kosten jedes Jahr Geld. |
 | Mod-Anleitung | Ein Test vergleicht sie mit dem Code | Neue Funktionen und Ereignisse können nicht vergessen werden. |
 
 ## Phase 9

@@ -10,6 +10,6 @@ Der Ordner "mods" muss beim Programm bleiben.
 Beenden mit Strg+C. Der Rechner braucht UDP 47770, UDP 47771 und TCP 47771.
 Server und Spieler brauchen dieselbe Version.
 
-  Anleitung  https://github.com/laygard/SubnetZero/blob/main/docs/SERVER.md
+  Anleitung  https://github.com/laygard/SubnetZero/blob/v@VERSION@/docs/SERVER.md
   Quelltext  https://github.com/laygard/SubnetZero/tree/v@VERSION@
   Lizenz     GPL-3.0, siehe LICENSE.txt. Enthaltene Projekte: THIRD-PARTY.txt
