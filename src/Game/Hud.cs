@@ -283,7 +283,9 @@ public sealed partial class Hud : Control
         (string mod, long received, long total) = client.Progress;
         const double megabyte = 1024 * 1024;
         return total == 0 ? Loca.Text("game.loading")
-            : Loca.Text("game.loading_mods", mod, (received / megabyte).ToString("0.0"), (total / megabyte).ToString("0.0"));
+            : Loca.Text(
+                "game.loading_mods", mod, (received / megabyte).ToString("0.0"), (total / megabyte).ToString("0.0"), received * 100 / total,
+                client.LoadingSecondsLeft is double left ? Math.Ceiling(left) : "?");
     }
 
     private string CenterText(GameClient client)

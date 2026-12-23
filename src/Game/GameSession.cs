@@ -31,7 +31,8 @@ public sealed partial class GameSession : Node3D
     ];
 
     private readonly GameClient m_Client;
-    private readonly ServerHost? m_Host;
+    private ServerHost? m_Host;
+    private ClientMods? m_ClientMods;
     private readonly UserSettings m_Settings;
     private readonly WorldView m_World = new();
     private readonly Hud m_Hud = new();
@@ -88,6 +89,14 @@ public sealed partial class GameSession : Node3D
     public ServerHost? Host => m_Host;
     public Hud Hud => m_Hud;
 
+    /// <summary>The server goes on without this session, for example while its mods change.</summary>
+    public ServerHost? ReleaseHost()
+    {
+        ServerHost? host = m_Host;
+        m_Host = null;
+        return host;
+    }
+
     /// <summary>A menu of a mod wants to be shown.</summary>
     public event Action<MenuMessage>? MenuRequested;
 
@@ -119,6 +128,7 @@ public sealed partial class GameSession : Node3D
     public override void _ExitTree()
     {
         m_Assets?.Dispose();
+        m_ClientMods?.Dispose();
         m_Client.Dispose();
         m_Host?.Dispose();
     }
@@ -186,6 +196,7 @@ public sealed partial class GameSession : Node3D
         Loca.Mods = m_Client.Content;
         m_ShownMap = m_Client.Map;
         m_World.Build(m_Client.Map, m_Assets, m_Settings.Quality);
+        m_ClientMods = new ClientMods(m_Client.Libraries, m_Settings.TrustedLibraries.ContainsKey, this, m_Client, problem => m_Hud.ShowNotice(Loca.Text("mods.problem", problem)));
         foreach (string id in new[] { m_Settings.Primary, m_Settings.Secondary, m_Settings.Melee })
         {
             if (m_Client.Weapons.All.Any(weapon => weapon.Id == id))
@@ -343,6 +354,7 @@ public sealed partial class GameSession : Node3D
         m_LastHealth = m_Client.Health;
 
         ShowMessages();
+        m_ClientMods?.Update(delta);
         m_Client.HeldActions = ReadActions();
         double tickSeconds = m_Client.TickSeconds;
         m_TickTime = Math.Min(m_TickTime + delta, tickSeconds * MaxTicksPerFrame);

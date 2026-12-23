@@ -147,6 +147,8 @@ public sealed class GameClient : IDisposable
     public (string Mod, long Received, long Total) Progress =>
         m_Download is null ? ("", 0, 0) : (m_Download.CurrentMod, m_Download.ReceivedBytes, m_Download.TotalBytes);
 
+    public double? LoadingSecondsLeft => m_Download?.SecondsLeft;
+
     /// <summary>How much of it came from other players, and how much was passed on to them.</summary>
     public (long FromPlayers, long PassedOn) Exchange => m_Download is null ? (0, 0) : (m_Download.FromPlayersBytes, m_Download.SharedBytes);
 

@@ -49,7 +49,7 @@ internal static class Program
         catch (Exception exception) when (exception is FormatException or OverflowException or JsonException or IOException or UnauthorizedAccessException)
         {
             Console.Error.WriteLine($"Invalid settings: {exception.Message}");
-            Console.Error.WriteLine("Usage: subnetzero-server [--config file.json] [--name text] [--password text] [--players n] [--bots n] [--mode id] [--map id] [--mods a,b] [--mods-folder path] [--port n] [--seconds n]");
+            Console.Error.WriteLine("Usage: subnetzero-server [--config file.json] [--name text] [--password text] [--players n] [--bots n] [--mode id] [--map id] [--mods a,b] [--mods-folder path] [--csharp-mods-folder path] [--trust checksum,...] [--port n] [--seconds n]");
             return 2;
         }
 
@@ -58,14 +58,21 @@ internal static class Program
         {
             string folder = Option(args, "--mods-folder") ?? ModContent.FindModsFolder(AppContext.BaseDirectory)
                 ?? throw new ModException("The folder 'mods' with the base game is missing.");
-            string[] mods = Option(args, "--mods")?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [];
-            ModContent content = ModContent.LoadFolders([folder], mods);
+            string code = Option(args, "--csharp-mods-folder") ?? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(folder))!, "csharp_mods");
+            string[] trusted = List(args, "--trust").Select(checksum => checksum.ToUpperInvariant()).ToArray();
+            ModContent content = ModContent.LoadFolders([folder, Path.Combine(folder, "examples")], List(args, "--mods"), [code]);
+            foreach (CSharpMod library in content.CSharpMods.Where(library => !trusted.Contains(library.Sha256)))
+            {
+                Console.Error.WriteLine($"  {library.ModId} {library.Version} contains C# code with full access to this computer.");
+                Console.Error.WriteLine($"  If you trust exactly this file, add: --trust {library.Sha256}");
+            }
+
             foreach (string conflict in content.Conflicts)
             {
                 Console.WriteLine($"  Conflict: {conflict}");
             }
 
-            host = ServerHost.Start(settings, content, port, Console.WriteLine);
+            host = ServerHost.Start(settings, content, port, Console.WriteLine, trusted);
         }
         catch (Exception exception) when (exception is SocketException or ModException or ArgumentOutOfRangeException)
         {
@@ -115,6 +122,9 @@ internal static class Program
 
         return 0;
     }
+
+    private static string[] List(string[] args, string name) =>
+        Option(args, name)?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [];
 
     private static string? Option(string[] args, string name) =>
         args.SkipWhile(argument => argument != name).Skip(1).FirstOrDefault();

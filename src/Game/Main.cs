@@ -16,6 +16,7 @@ public sealed partial class Main : Node
 {
     private const double NoServerHintSeconds = 4;
     private const string UserModsFolder = "user://mods";
+    public const string UserCodeFolder = "user://csharp_mods";
 
     /// <summary>The digits are final. Classes without weapons are shown in grey until they are filled.</summary>
     private static readonly (string Key, WeaponClass Class)[] m_WeaponClasses =
@@ -37,6 +38,9 @@ public sealed partial class Main : Node
     private LanDiscoveryScanner? m_Scanner;
     private GameSession? m_Session;
     private IPEndPoint? m_LastServer;
+    private string m_LastPassword = "";
+    private string[] m_CodeRoots = [];
+    private System.Threading.Tasks.Task? m_ModChange;
     private string m_HostPassword = "";
     private string m_Notice = "";
     private double m_SearchSeconds;
@@ -49,6 +53,7 @@ public sealed partial class Main : Node
     public TextMenu Menu => m_Menu;
     public GameSession? Session => m_Session;
     public ModCache Cache => m_Cache;
+    public UserSettings Settings => m_Settings;
 
     public override void _Ready()
     {
@@ -98,7 +103,29 @@ public sealed partial class Main : Node
         else if (m_Session.Client.Status == ClientStatus.Disconnected)
         {
             DisconnectReason reason = m_Session.Client.Reason;
-            EndSession(Loca.Text(KeyOf(reason), m_Session.Client.ReasonDetails), askForPassword: reason == DisconnectReason.WrongPassword);
+            if (reason == DisconnectReason.ModsChanged)
+            {
+                Rejoin();
+                return;
+            }
+
+            string details = m_Session.Client.ReasonDetails;
+            CSharpModMissingException? library = m_Session.Client.MissingLibrary;
+            EndSession(
+                library is null ? Loca.Text(KeyOf(reason), details)
+                    : Loca.Text("leave.library_missing", library.ModId, library.Version, library.Sha256, ProjectSettings.GlobalizePath(UserCodeFolder)),
+                askForPassword: reason == DisconnectReason.WrongPassword,
+                canRetry: m_Session.Host is null && reason is DisconnectReason.NoAnswer or DisconnectReason.ConnectionLost or DisconnectReason.ServerClosed
+                    or DisconnectReason.BadMods or DisconnectReason.LibraryMissing or DisconnectReason.ServerFull);
+        }
+
+        if (m_ModChange is { IsCompleted: true } change)
+        {
+            m_ModChange = null;
+            if (change.Exception?.InnerException is Exception problem)
+            {
+                m_Session?.Hud.ShowNotice(Loca.Text("mods.problem", problem.Message));
+            }
         }
     }
 
@@ -141,6 +168,9 @@ public sealed partial class Main : Node
         string start = OS.HasFeature("editor") ? ProjectSettings.GlobalizePath("res://") : Path.GetDirectoryName(OS.GetExecutablePath())!;
         string? shipped = ModContent.FindModsFolder(start);
         m_ModRoots = shipped is null ? [user] : [shipped, Path.Combine(shipped, "examples"), user];
+        string code = ProjectSettings.GlobalizePath(UserCodeFolder);
+        Directory.CreateDirectory(code);
+        m_CodeRoots = shipped is null ? [code] : [Path.Combine(Path.GetDirectoryName(shipped)!, "csharp_mods"), code];
         string? problem = TryLoadMods(m_Settings.Mods);
         if (problem is not null && m_Settings.Mods.Count > 0)
         {
@@ -171,18 +201,103 @@ public sealed partial class Main : Node
     {
         try
         {
-            m_Content = ModContent.LoadFolders(m_ModRoots, mods);
+            ModContent content = ModContent.LoadFolders(m_ModRoots, mods, m_CodeRoots);
+            if (content.CSharpMods.FirstOrDefault(library => !m_Settings.TrustedLibraries.ContainsKey(library.Sha256)) is CSharpMod changed)
+            {
+                return Loca.Text("mods.not_agreed", changed.ModId);
+            }
+
+            m_Content = content;
         }
         catch (ModException exception)
         {
             return exception.Message;
         }
 
-        m_Cache = new ModCache(ProjectSettings.GlobalizePath("user://mod-cache"), m_Content);
-        Loca.Mods = m_Content;
+        m_Cache = new ModCache(ProjectSettings.GlobalizePath("user://mod-cache"), m_Content)
+        {
+            MaxMegabytes = m_Settings.ModCacheMegabytes,
+            MaxDownloadMegabytes = m_Settings.ModDownloadMegabytes,
+            Libraries = FindTrustedLibraries(),
+        };
+        // During a game the texts of the server count.
+        Loca.Mods = m_Session is null ? m_Content : Loca.Mods;
         m_Settings.HostMode = m_Content.Modes.ContainsKey(m_Settings.HostMode) ? m_Settings.HostMode : m_Content.Modes.Keys.First();
         m_Settings.HostMap = m_Content.Maps.ContainsKey(m_Settings.HostMap) ? m_Settings.HostMap : m_Content.Maps.Keys.First();
         return null;
+    }
+
+    /// <summary>C# mods that may run when a server needs them, switched on or not.</summary>
+    private Dictionary<string, CSharpMod> FindTrustedLibraries()
+    {
+        var libraries = new Dictionary<string, CSharpMod>();
+        foreach (string folder in ModContent.FindFolders(m_CodeRoots))
+        {
+            if (ReadLibrary(folder) is CSharpMod library && m_Settings.TrustedLibraries.ContainsKey(library.Sha256))
+            {
+                libraries[library.Sha256] = library;
+            }
+        }
+
+        return libraries;
+    }
+
+    private CSharpMod? ReadLibrary(string folder)
+    {
+        try
+        {
+            (ModManifest manifest, _) = ModContent.Describe(folder, m_Settings.Language);
+            if (manifest.CSharp is null)
+            {
+                return null;
+            }
+
+            ModFile file = ModSource.FromFolder(folder, ModOrigin.CodeFolder).Files.First(file => file.Path == manifest.CSharp.File);
+            return new CSharpMod(manifest.Id, manifest.Version, Path.Combine(folder, file.Path), file.Sha256, manifest.CSharp.Runs);
+        }
+        catch (Exception exception) when (exception is ModException or InvalidOperationException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The warning before foreign code runs for the first time. No is the first entry.</summary>
+    private void AskForAgreement(CSharpMod library, Action agreed) => OpenMenu(new MenuPage(
+        () => Loca.Text("mods.code_title"),
+        () =>
+        [
+            new MenuItem(Loca.Text("mods.code_no"), () => ShowModsMenu()),
+            new MenuItem(Loca.Text("mods.code_yes"), () =>
+            {
+                m_Settings.TrustedLibraries[library.Sha256] = library.ModId;
+                agreed();
+                ShowModsMenu(keepNotice: true);
+            }),
+        ],
+        () => ShowModsMenu(),
+        null,
+        () => Loca.Text("mods.code_warning", library.ModId, library.Version, library.Sha256)));
+
+    /// <summary>The running server takes over the chosen mods after this match.</summary>
+    private void ChangeModsOfServer(bool now)
+    {
+        if (m_Session?.Host is not ServerHost host)
+        {
+            return;
+        }
+
+        (ModContent content, GameSettings settings, List<string> trusted) = (m_Content!, HostSettings(), m_Settings.TrustedLibraries.Keys.ToList());
+        m_ModChange = System.Threading.Tasks.Task.Run(() => host.ChangeMods(content, settings, trusted, now));
+        m_Settings.Save();
+        CloseMenu();
+    }
+
+    private void Rejoin()
+    {
+        ServerHost? host = m_Session!.ReleaseHost();
+        m_Session.QueueFree();
+        m_Session = null;
+        StartSession(m_LastServer!, m_LastPassword, host);
     }
 
     public void ShowModsMenu(bool keepNotice = false)
@@ -190,11 +305,28 @@ public sealed partial class Main : Node
         m_Notice = keepNotice ? m_Notice : "";
         OpenMenu(new MenuPage(
             () => Loca.Text("mods.title"),
-            () => ModContent.FindFolders(m_ModRoots).Where(folder => Path.GetFileName(folder) != ModContent.BaseId).Select(ModItem).ToList(),
+            () =>
+            {
+                List<MenuItem> items = ModContent.FindFolders(m_ModRoots).Where(folder => Path.GetFileName(folder) != ModContent.BaseId)
+                    .Concat(ModContent.FindFolders(m_CodeRoots)).Select(ModItem).ToList();
+                if (m_Session?.Host is not null)
+                {
+                    items.InsertRange(0, [new MenuItem(Loca.Text("mods.use_after"), () => ChangeModsOfServer(now: false)), new MenuItem(Loca.Text("mods.use_now"), () => ChangeModsOfServer(now: true))]);
+                }
+
+                return items;
+            },
             () =>
             {
                 m_Settings.Save();
-                ShowMainMenu();
+                if (m_Session is null)
+                {
+                    ShowMainMenu();
+                }
+                else
+                {
+                    ShowGameMenu();
+                }
             },
             null,
             ModsNote));
@@ -208,19 +340,31 @@ public sealed partial class Main : Node
         try
         {
             (ModManifest manifest, string title) = ModContent.Describe(folder, m_Settings.Language);
-            name = $"{title} {manifest.Version}";
+            name = $"{title} {manifest.Version}{(manifest.CSharp is null ? "" : "   C#")}";
         }
         catch (ModException exception)
         {
             return new MenuItem($"{id}   ({Loca.Text("mods.broken")})", () => m_Notice = exception.Message);
         }
 
-        return new MenuItem(Loca.Text(active ? "mods.on" : "mods.off", name), () =>
+        void Switch()
         {
             List<string> wanted = active ? m_Settings.Mods.Where(other => other != id).ToList() : [.. m_Settings.Mods, id];
             string? problem = TryLoadMods(wanted);
             m_Notice = problem is null ? "" : Loca.Text("mods.problem", problem);
             m_Settings.Mods = problem is null ? wanted : m_Settings.Mods;
+        }
+
+        return new MenuItem(Loca.Text(active ? "mods.on" : "mods.off", name), () =>
+        {
+            if (!active && ReadLibrary(folder) is CSharpMod library && !m_Settings.TrustedLibraries.ContainsKey(library.Sha256))
+            {
+                AskForAgreement(library, Switch);
+            }
+            else
+            {
+                Switch();
+            }
         });
     }
 
@@ -508,7 +652,7 @@ public sealed partial class Main : Node
         m_Settings.Save();
         try
         {
-            ServerHost host = ServerHost.Start(HostSettings(), m_Content!, log: text => GD.Print(text));
+            ServerHost host = ServerHost.Start(HostSettings(), m_Content!, log: text => GD.Print(text), trustedLibraries: m_Settings.TrustedLibraries.Keys);
             StartSession(new IPEndPoint(IPAddress.Loopback, host.Port), m_HostPassword, host);
         }
         catch (Exception exception) when (exception is SocketException or IOException or ModException)
@@ -661,6 +805,8 @@ public sealed partial class Main : Node
 
         string text = Loca.Text(
             "find.entry", server.Info.Name, NameOfMap(server.Info.MapId), server.Info.Players, server.Info.MaxPlayers, Math.Max(1, Math.Round(server.PingMilliseconds)));
+        (int mods, int kilobytes) = server.Missing(m_Cache);
+        text += mods == 0 ? "" : $"   {Loca.Text("find.missing_mods", mods, (kilobytes / 1024.0).ToString("0.0"))}";
         if (server.IsFull)
         {
             return new MenuItem($"{text}   {Loca.Text("find.full")}", null);
@@ -728,6 +874,7 @@ public sealed partial class Main : Node
             new MenuItem(Loca.Text("options.quality", Loca.Text(m_Settings.Quality switch { 0 => "options.low", 1 => "options.medium", _ => "options.high" })), () =>
                 m_Settings.Quality = (m_Settings.Quality + 1) % 3),
             new MenuItem(Loca.Text("options.mod_keys"), m_Session?.Client.Actions.Count > 0 ? ShowModKeys : null),
+            new MenuItem(Loca.Text("options.mods"), ShowModOptions),
             new MenuItem(Loca.Text("options.fullscreen", Loca.Text(m_Settings.FullScreen ? "common.on" : "common.off")), () =>
             {
                 m_Settings.FullScreen = !m_Settings.FullScreen;
@@ -748,6 +895,28 @@ public sealed partial class Main : Node
             }
         }));
 
+    private void ShowModOptions() => OpenMenu(new MenuPage(
+        () => Loca.Text("options.mods").ToUpper(),
+        () =>
+        [
+            new MenuItem(Loca.Text("options.share_mods", Loca.Text(m_Settings.ShareMods ? "common.on" : "common.off")), () => m_Settings.ShareMods = !m_Settings.ShareMods),
+            MegabytesItem("options.mod_cache", m_Settings.ModCacheMegabytes, value => m_Settings.ModCacheMegabytes = m_Cache.MaxMegabytes = value),
+            MegabytesItem("options.mod_download", m_Settings.ModDownloadMegabytes, value => m_Settings.ModDownloadMegabytes = m_Cache.MaxDownloadMegabytes = value),
+        ],
+        ShowOptions,
+        null,
+        () => Loca.Text("options.mods_note", m_Cache.SizeInBytes >> 20)));
+
+    private MenuItem MegabytesItem(string key, int value, Action<int> change) => new(
+        Loca.Text(key, value == 0 ? Loca.Text("common.unlimited") : Loca.Text("common.megabytes", value)),
+        () => m_Menu.Edit(value.ToString(), 7, text =>
+        {
+            if (int.TryParse(text, out int number))
+            {
+                change(Math.Clamp(number, 0, 1_000_000));
+            }
+        }));
+
     private void ShowGameMenu() => OpenMenu(new MenuPage(
         () => Loca.Text("game.menu"),
         () =>
@@ -757,6 +926,7 @@ public sealed partial class Main : Node
             new MenuItem(Loca.Text("game.look"), m_Session?.Client.Status == ClientStatus.Connected ? ShowLookMenu : null),
             new MenuItem(Loca.Text("host.rules"), m_Session?.Host is null ? null : ShowRules),
             new MenuItem(Loca.Text("bots.title_short"), m_Session?.Host is null ? null : ShowBots),
+            new MenuItem(Loca.Text("main.mods"), m_Session?.Host is null ? null : () => ShowModsMenu()),
             new MenuItem(Loca.Text("game.leave"), () => EndSession("")),
         ],
         CloseMenu,
@@ -831,15 +1001,17 @@ public sealed partial class Main : Node
     private void StartSession(IPEndPoint server, string password, ServerHost? host)
     {
         StopSearch();
-        m_LastServer = server;
-        m_Session = new GameSession(new GameClient(server, m_Settings.PlayerName, password, m_Cache) { PlayerKey = m_Settings.PlayerKey }, host, m_Settings);
+        (m_LastServer, m_LastPassword) = (server, password);
+        // The computer of the host sends anyway. There is no use in doing it twice.
+        var transfer = new TransferOptions(m_Settings.ShareMods && host is null);
+        m_Session = new GameSession(new GameClient(server, m_Settings.PlayerName, password, m_Cache, transfer: transfer) { PlayerKey = m_Settings.PlayerKey }, host, m_Settings);
         m_Session.MenuRequested += ShowScriptMenu;
         AddChild(m_Session);
         m_Background.Visible = false;
         CloseMenu();
     }
 
-    private void EndSession(string message, bool askForPassword = false)
+    private void EndSession(string message, bool askForPassword = false, bool canRetry = false)
     {
         m_Session?.QueueFree();
         m_Session = null;
@@ -850,7 +1022,8 @@ public sealed partial class Main : Node
             return;
         }
 
-        OpenMenu(new MenuPage(() => Loca.Text("leave.title"), () => askForPassword ? [EnterPasswordItem()] : [], ShowMainMenu, null, () => message));
+        OpenMenu(new MenuPage(() => Loca.Text("leave.title"), () => askForPassword ? [EnterPasswordItem()]
+            : canRetry ? [new MenuItem(Loca.Text("leave.retry"), () => Join(m_LastServer!, m_LastPassword))] : [], ShowMainMenu, null, () => message));
     }
 
     /// <summary>Also covers servers joined by address, where the password is only asked for by the server itself.</summary>

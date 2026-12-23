@@ -56,7 +56,7 @@ public sealed class ServerHost : IDisposable
     /// <summary>New rules for the running server. They count from the next round on.</summary>
     public void ChangeSettings(GameSettings settings)
     {
-        m_Running.Files.MegabytesPerSecond = settings.ModMegabytesPerSecond;
+        m_Running.Files.MegabytesPerSecond = ModSpeed(settings);
         m_Running.Server.ChangeSettings(settings);
     }
 
@@ -108,6 +108,9 @@ public sealed class ServerHost : IDisposable
         m_Thread.Join();
     }
 
+    /// <summary>The host may have chosen another speed under the rules.</summary>
+    private static double ModSpeed(GameSettings settings) => CommonRules.Apply(settings, settings.Rules).ModMegabytesPerSecond;
+
     private static Running Open(Plan plan, int port, int attempts, int expectedPlayers, HashSet<string> trusted, Action<string>? log)
     {
         var tokens = new ConcurrentDictionary<ulong, bool>();
@@ -139,7 +142,7 @@ public sealed class ServerHost : IDisposable
             try
             {
                 socket = new UdpDatagramSocket(IPAddress.Any, port == 0 ? 0 : port + attempt);
-                return (socket, new ModFileServer(plan.Content, plan.Blocks, socket.LocalPort, tokens, plan.Settings.ModMegabytesPerSecond));
+                return (socket, new ModFileServer(plan.Content, plan.Blocks, socket.LocalPort, tokens, ModSpeed(plan.Settings)));
             }
             catch (SocketException) when (attempt < attempts - 1)
             {

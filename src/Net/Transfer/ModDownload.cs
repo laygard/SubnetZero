@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -50,6 +51,7 @@ internal sealed class ModDownload : IDisposable
     private long m_Received;
     private long m_FromPlayers;
     private long m_Total;
+    private long m_Began;
     private int m_HostFailures;
     private volatile bool m_Playing;
 
@@ -81,6 +83,17 @@ internal sealed class ModDownload : IDisposable
 
     /// <summary>C# libraries this server wants to run here. All of them were installed and agreed to by the player.</summary>
     public IReadOnlyList<CSharpMod> Libraries { get; private set; } = [];
+
+    /// <summary>Estimate from the speed so far, or null at the beginning.</summary>
+    public double? SecondsLeft
+    {
+        get
+        {
+            double elapsed = Stopwatch.GetElapsedTime(Interlocked.Read(ref m_Began)).TotalSeconds;
+            long received = ReceivedBytes;
+            return m_Began == 0 || received <= 0 || elapsed < 1 ? null : elapsed * Math.Max(0, TotalBytes - received) / received;
+        }
+    }
 
     public string CurrentMod { get; private set; } = "";
 
@@ -149,6 +162,7 @@ internal sealed class ModDownload : IDisposable
         bool[] have = FindBlocks(plan);
         Interlocked.Exchange(ref m_Total, plan.Blocks.Where(block => !have[block.Number]).Sum(block => (long)block.Size));
         Interlocked.Exchange(ref m_Received, 0);
+        Interlocked.Exchange(ref m_Began, Stopwatch.GetTimestamp());
         StartSharing();
 
         await stream.WriteAsync(TransferProtocol.CreateRequest(m_Token, TransferProtocol.TalkRequest), m_Stop.Token);
