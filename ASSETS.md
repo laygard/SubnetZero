@@ -8,4 +8,4 @@ Source and license of every file that is not code.
 | `mods/base/maps/*.json` | SubnetZero | made for this project | CC0 |
 | `mods/examples/*/assets/**`, `mods/examples/example_map/maps/*.json` | SubnetZero | made for this project with `tools/assets` | CC0 |
 
-Models, textures and animations come from the scripts in `tools/assets` (Blender and Python), no external sources were used. Sounds are calculated, either by `tools/assets/sounds.py` or by the game itself. Fonts come from the operating system.
+Models, textures and animations come from the scripts in `tools/assets` (Blender and Python), no external sources were used. This includes the map `power_plant.glb` with its signs and markings (`power_plant.py`, `decals.py`): all symbols are generic and drawn by the script, no font is used. Sounds are calculated, either by `tools/assets/sounds.py` or by the game itself. Fonts come from the operating system.
