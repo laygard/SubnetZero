@@ -9,10 +9,12 @@ namespace SubnetZero.DedicatedServer;
 internal sealed class ServerWatcher(ServerHost host, ServerLog log)
 {
     private const double WarningPauseSeconds = 60;
+    private const int SlowLooks = 3;
 
     private IReadOnlyList<ConnectedPlayer> m_Players = [];
     private string m_Map = "";
     private long m_LateTicks;
+    private int m_SlowInARow;
     private long m_LastWarning;
 
     public void Look()
@@ -45,11 +47,12 @@ internal sealed class ServerWatcher(ServerHost host, ServerLog log)
     {
         ServerStatus status = host.Status;
         int tickRate = host.Settings.TickRate;
-        // A single jerk is normal, for example while another map is loading.
         long skipped = status.LateTicks - m_LateTicks;
         bool slow = status.AverageTickMilliseconds > 1000.0 / tickRate || skipped > tickRate / 4;
         m_LateTicks = status.LateTicks;
-        if (slow && (m_LastWarning == 0 || Stopwatch.GetElapsedTime(m_LastWarning).TotalSeconds > WarningPauseSeconds))
+        // A short jerk is normal, for example while another map is loading or when the first players join.
+        m_SlowInARow = slow ? m_SlowInARow + 1 : 0;
+        if (m_SlowInARow >= SlowLooks && (m_LastWarning == 0 || Stopwatch.GetElapsedTime(m_LastWarning).TotalSeconds > WarningPauseSeconds))
         {
             m_LastWarning = Stopwatch.GetTimestamp();
             log.Write(Texts.Slow(status, tickRate, skipped));
