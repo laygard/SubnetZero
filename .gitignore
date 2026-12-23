@@ -34,3 +34,6 @@ Thumbs.db
 
 # C# mods are installed by hand and never belong into the repository
 /csharp_mods/
+
+# Python
+__pycache__/
