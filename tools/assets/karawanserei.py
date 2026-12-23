@@ -744,7 +744,7 @@ def main():
         Walk(plan).picture(sys.argv[sys.argv.index("--plan") + 1], 16)
         return
     surroundings()
-    plan.finish(folder, rays, amount=0.026, high=0.04)
+    plan.finish(folder, rays, large=0.95, amount=0.026, high=0.04)
 
 
 if __name__ == "__main__":

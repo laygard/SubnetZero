@@ -361,7 +361,7 @@ def lawn():
     for x0, z0, x1, z1, height in ((-21.4, 11.6, -15.6, 12.4, 1.25), (-3.6, 11.4, -2.8 + 2.6, 12.2, 1.25), (3.4, 11.2, 4.2, 14.4, 1.25), (20.6, 8.6, 21.4, 12.2, 1.25), (-17, 15.4, -14.4, 16.2, 1.25)):
         hedge(plan, x0, z0, x1, z1, height)
     for x, z, height, radius in ((-22.5, 16, 7.2, 2.5), (-4, 16.5, 6.6, 2.3), (7.5, 16.5, 7.0, 2.4), (22.5, 15, 7.6, 2.7), (21.5, 6.5, 6.0, 2.0), (-14.5, -14.5, 6.8, 2.4)):
-        tree(x, z, 0, height, radius, leaves=1700, plan=plan, size=0.6)
+        tree(x, z, 0, height, radius, leaves=1450, plan=plan, size=0.62)
         ground("grime", x, z, 2.4, 2.4, alpha=0.8)
     # Wooden decks for lying in the sun
     for x0, z0, x1, z1 in ((-21, 13.6, -18.2, 16), (6, 11, 8.6, 13.4), (17, 5.4, 20, 7.6)):
@@ -546,7 +546,7 @@ def main():
         Walk(plan).picture(sys.argv[sys.argv.index("--plan") + 1], 20)
         return
     surroundings()
-    plan.finish(folder, rays, amount=0.014, high=0.02)
+    plan.finish(folder, rays, large=0.95, amount=0.014, high=0.02)
 
 
 if __name__ == "__main__":

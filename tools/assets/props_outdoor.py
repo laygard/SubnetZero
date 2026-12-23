@@ -87,6 +87,18 @@ def torus(center, radius, thick, material, sides=40, rings=12, turn=0.0, part=1.
     return item
 
 
+def small_leaf(length, wide, material):
+    """Leaf along +Y with a slight fold, only a few triangles."""
+    points = [(0, 0, 0), (wide / 2, length * 0.4, 0.004), (0, length, -0.004), (-wide / 2, length * 0.4, 0.004), (0, length * 0.4, -0.002), (0, length * 0.4, -0.005)]
+    faces = [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4), (1, 0, 5), (2, 1, 5), (3, 2, 5), (0, 3, 5)]
+    mesh = bpy.data.meshes.new("leaf")
+    mesh.from_pydata(points, [], faces)
+    mesh.materials.append(material)
+    item = bpy.data.objects.new("leaf", mesh)
+    bpy.context.scene.collection.objects.link(item)
+    return item
+
+
 # ---------- Swimming pool ----------
 
 def lounger(m):
@@ -328,18 +340,17 @@ def flower_pot(m):
     """Clay pot with a bush full of small flowers."""
     rng = random.Random(31)
     parts = [turned([(0.0, 0.1), (0.01, 0.11), (0.17, 0.145), (0.175, 0.16), (0.225, 0.165), (0.23, 0.15), (0.19, 0.135)], m["terracotta"], sides=36), turned([(0.195, 0.137), (0.2, 0.001)], m["soil"], sides=20)]
-    for i in range(16):
+    for i in range(13):
         a, far, high = rng.uniform(0, 6.28), rng.uniform(0.03, 0.17), rng.uniform(0.34, 0.52)
         tip = (math.cos(a) * far, math.sin(a) * far, high)
-        parts += bend([(math.cos(a) * 0.03, math.sin(a) * 0.03, 0.19), (math.cos(a) * far * 0.45, math.sin(a) * far * 0.45, 0.19 + (high - 0.19) * 0.6), tip], 0.004, m["leaf"], 5)
+        parts += bend([(math.cos(a) * 0.03, math.sin(a) * 0.03, 0.19), (math.cos(a) * far * 0.45, math.sin(a) * far * 0.45, 0.19 + (high - 0.19) * 0.6), tip], 0.004, m["leaf"], 4)
         for k in range(9):
             t, b = rng.uniform(0.25, 1.0), rng.uniform(0, 6.28)
             p = Vector((math.cos(a) * far * t, math.sin(a) * far * t, 0.19 + (high - 0.19) * t ** 0.8))
-            leaf = plate([(0.0, 0.0), (0.022, 0.016), (0.06, 0.0), (0.022, -0.016)], 0.0022, m["leaf"], 0.0005, 1)
-            parts += moved([leaf], Matrix.Translation(p) @ Matrix.Rotation(b, 4, "Z") @ Matrix.Rotation(rng.uniform(-0.3, 0.9), 4, "X") @ Matrix.Rotation(math.pi / 2, 4, "Y"))
-        for k in range(3):
+            parts += moved([small_leaf(0.07, 0.036, m["leaf"])], Matrix.Translation(p) @ Matrix.Rotation(b, 4, "Z") @ Matrix.Rotation(rng.uniform(-0.3, 0.9), 4, "X"))
+        for k in range(2):
             p = Vector(tip) + Vector((rng.uniform(-0.03, 0.03), rng.uniform(-0.03, 0.03), rng.uniform(-0.01, 0.03)))
-            parts += moved([turned([(-0.006, 0.004), (0.004, 0.019), (0.01, 0.02), (0.006, 0.004)], m["vinyl"] if i % 3 else m["vinyl_light"], sides=8)], Matrix.Translation(p) @ Matrix.Rotation(rng.uniform(-0.6, 0.6), 4, "X"))
+            parts += moved([turned([(-0.006, 0.004), (0.006, 0.023), (0.004, 0.004)], m["vinyl"] if i % 3 else m["vinyl_light"], sides=7)], Matrix.Translation(p) @ Matrix.Rotation(rng.uniform(-0.6, 0.6), 4, "X"))
     return parts
 
 

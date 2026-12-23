@@ -13,8 +13,10 @@ import re
 import sys
 
 NORTH, WEST, SOUTH, EAST = 0, 90, 180, -90
-ROUND = {"barrel", "gas_bottle", "plant", "plant_tall", "tires", "bucket", "table_small", "waste_bin", "bottle", "mug", "cactus", "stool"}
+ROUND = {"barrel", "gas_bottle", "plant", "plant_tall", "tires", "bucket", "table_small", "waste_bin", "bottle", "mug", "cactus", "stool",
+         "swim_ring", "jar_large", "jar_small", "basket", "sack", "buoy", "flower_pot"}
 GAP = 0.2  # walls have pillars and pipes
+LIMIT = 214  # pieces on one map
 
 
 # A scene is a list of (type, along the wall, away from the wall, height, turn). Turn 0 looks away from the wall.
@@ -112,9 +114,67 @@ POWER_PLANT = [
 TEST_HALL = [(storage, -16.8, -15, SOUTH), (barrels, 16.8, 15, NORTH), (lockers(2), 16.8, -15, SOUTH), (green, -16.8, 15, NORTH), (works, 0, -15, SOUTH), (works, 0, 15, NORTH)]
 
 
+# ---------- Outside: swimming pool, market, harbour ----------
+
+def group(*parts, spread=6):
+    """Fixed group with small differences. parts: (type, along, out, height, turn)."""
+    def build(rng):
+        side = rng.choice((-1, 1))
+        return [(kind, along * side, out, up, turn * side + rng.randint(-spread, spread)) for kind, along, out, up, turn in parts]
+    build.__name__ = parts[0][0]
+    return build
+
+
+LOUNGERS = group(("lounger", -0.5, 1.0, 0, 0), ("lounger", 0.5, 1.0, 0, 0), ("towels", 1.15, 0.45, 0, 10), ("bottle", 0.0, 0.3, 0, 0), spread=3)
+LOUNGER = group(("lounger", 0, 1.0, 0, 0), ("wood_stool", 0.68, 0.6, 0, 0), ("mug", 0.68, 0.6, 0.43, 0), ("swim_ring", -0.85, 1.2, 0, 0), spread=3)
+CAMP = group(("beach_chair", -0.55, 0.6, 0, 14), ("beach_chair", 0.55, 0.62, 0, -12), ("low_table", 0, 1.35, 0, 0), ("bottle", -0.2, 1.35, 0.4, 0), ("mug", 0.2, 1.3, 0.4, 40))
+PLAY = group(("swim_ring", 0, 0.5, 0, 0), ("bucket", 0.65, 0.4, 0, 0), ("towels", -0.7, 0.35, 0, 0))
+SHELF = group(("towels", -0.25, 0.25, 0, 0), ("basket", 0.4, 0.35, 0, 0), ("bottle", 0.85, 0.25, 0, 0))
+CHANGING = group(("stool", 0, 0.3, 0, 0), ("towels", 0, 0.3, 0.6, 10), ("waste_bin", 0.55, 0.22, 0, 0))
+KIOSK = group(("crate_fruit", 0, 0.3, 0, 0), ("crate_fruit", 0.02, 0.3, 0.27, 6), ("carton", 0.65, 0.3, 0, 8), ("bottle", -0.45, 0.2, 0, 0))
+CAFE = group(("table_small", 0, 0.8, 0, 0), ("chair", -0.75, 0.75, 0, -85), ("chair", 0.75, 0.8, 0, 95), ("bottle", 0.1, 0.75, 0.55, 0), ("mug", -0.12, 0.85, 0.55, 30))
+JARS = group(("jar_large", -0.32, 0.35, 0, 0), ("jar_large", 0.32, 0.38, 0, 40), ("jar_small", 0.0, 0.82, 0, 15), ("jar_small", 0.78, 0.3, 0, 60))
+SPICES = group(("sack", -0.55, 0.36, 0, 0), ("sack", 0.02, 0.34, 0, 30), ("sack", 0.58, 0.38, 0, 70), ("basket", 1.12, 0.36, 0, 0), ("basket", -0.25, 0.9, 0, 0))
+MARKET = group(("crate_fruit", -0.35, 0.3, 0, 0), ("crate_fruit", -0.33, 0.3, 0.27, 5), ("crate_fruit", 0.3, 0.32, 0, -6), ("basket", 0.9, 0.36, 0, 0), ("wood_stool", 0.2, 0.85, 0, 20))
+TEA = group(("low_table", 0, 0.75, 0, 0), ("wood_stool", -0.7, 0.75, 0, 90), ("wood_stool", 0.72, 0.8, 0, 90), ("jar_small", 0.18, 0.75, 0.4, 0), ("mug", -0.2, 0.68, 0.4, 0), ("mug", -0.05, 0.85, 0.4, 60))
+STORE = group(("crate_small", -0.35, 0.32, 0, 0), ("sack", 0.3, 0.34, 0, 0), ("jar_small", -0.35, 0.32, 0.45, 20), ("jar_large", 0.92, 0.36, 0, 0))
+STABLE = group(("bucket", -0.5, 0.28, 0, 0), ("sack", 0, 0.34, 0, 0), ("basket", 0.58, 0.36, 0, 0), ("wood_stool", 0.1, 0.92, 0, 25))
+POTTERY = group(("jar_small", -0.5, 0.28, 0, 0), ("jar_small", -0.1, 0.26, 0, 40), ("jar_small", 0.28, 0.3, 0, 10), ("jar_large", 0.78, 0.36, 0, 0), ("flower_pot", -0.95, 0.32, 0, 0))
+POTS = group(("flower_pot", -0.3, 0.28, 0, 0), ("flower_pot", 0.25, 0.3, 0, 70), ("jar_small", 0.7, 0.26, 0, 0), spread=30)
+POTS_CHAIR = group(("flower_pot", -0.45, 0.28, 0, 0), ("wood_stool", 0.12, 0.3, 0, 0), ("basket", 0.68, 0.34, 0, 0), spread=20)
+NETS = group(("net_pile", 0, 0.5, 0, 0), ("buoy", 0.8, 0.35, 0, 0), ("buoy", -0.78, 0.36, 0, 60), ("bucket", 0.62, 0.92, 0, 0))
+CATCH = group(("crate_fish", 0, 0.3, 0, 0), ("crate_fish", 0.02, 0.3, 0.22, 5), ("crate_fish", 0.7, 0.32, 0, -4), ("bucket", -0.55, 0.26, 0, 0))
+FLOATS = group(("buoy", -0.3, 0.32, 0, 0), ("buoy", 0.25, 0.34, 0, 80), ("buoy", 0.0, 0.8, 0, 200), ("canister", 0.75, 0.25, 0, 10))
+HARBOUR = group(("barrel", -0.35, 0.36, 0, 0), ("crate_small", 0.35, 0.34, 0, 5), ("net_pile", 1.15, 0.5, 0, 0), ("oil_can", 0.35, 0.34, 0.45, 40))
+SHED = group(("toolbox", 0, 0.25, 0, 0), ("canister", 0.5, 0.25, 0, 15), ("buoy", -0.55, 0.35, 0, 0), ("wood_stool", 0.1, 0.8, 0, 30))
+TAVERN = group(("low_table", 0, 0.7, 0, 0), ("wood_stool", -0.68, 0.7, 0, 90), ("wood_stool", 0.7, 0.72, 0, 90), ("bottle", 0.12, 0.7, 0.4, 0), ("mug", -0.18, 0.62, 0.4, 0))
+SMALL = [group(("mug", 0, 0, 0, 0), ("bottle", 0.22, 0.03, 0, 0)), group(("jar_small", 0, 0, 0, 0)), group(("bottle", 0, 0, 0, 0), ("bottle", 0.12, 0.05, 0, 0))]
+RUBBISH = group(("trash_bin", 0, 0.38, 0, 0), ("carton", 0.65, 0.3, 0, -15), ("bottle", 0.45, 0.72, 0, 0))
+
+# For every map: (x0, z0, x1, z1, lowest, highest) and the groups that fit there. The first area that holds a place counts.
+AREAS = {
+    "freibad": [
+        ((-23.6, -10, -21, 8, -1, 0.1), [CHANGING, SHELF]), ((-21, -10, -14.6, 8, -1, 0.1), [CHANGING, SHELF, group(("stool", 0, 0.3, 0, 0), ("bottle", 0, 0.3, 0.6, 0))]),
+        ((-12, -19, 9, -10, 0.2, 2), [group(("towels", 0, 0.2, 0, 0), ("bottle", 0.4, 0.1, 0, 0)), SMALL[0], group(("beach_chair", 0, 0.5, 0, 0), ("towels", 0.6, 0.3, 0, 0))]),
+        ((10.6, 9.4, 16, 14.6, 0.5, 2), SMALL), ((13, 9.4, 18, 15, -1, 0.1), [KIOSK]), ((15, -18.7, 24, -8, -1, 0.1), [SHED, gas, workshop]),
+        ((15, -5, 24.8, 5, -1, 0), [group(("bucket", 0, 0.3, 0, 0), ("swim_ring", 0.7, 0.5, 0, 0)), PLAY]), ((9, -19, 15, -9, -1, 0.1), [storage, empties]), ((-25, -19, -11.4, -10, -1, 0.1), [RUBBISH, POTS, empties]),
+        ((3.4, 6.5, 20, 17, -1, 0.1), [CAFE, CAFE, LOUNGER, CAMP]), ((-13, -10.6, 15, 8.4, -1, 0.1), [LOUNGERS, LOUNGER, PLAY]), ((-25, 8, 25, 19, 0.2, 1), [LOUNGER, SHELF, CAMP]), ((-25, 8, 25, 19, -1, 0.1), [CAMP, LOUNGER, PLAY, LOUNGERS]),
+    ],
+    "karawanserei": [
+        ((-40, -30, 40, 30, 0.5, 2), SMALL), ((-17.8, -24, 8, -19.5, 2, 4), [TEA, POTS, JARS]), ((11.5, 1, 19, 9, -1, 0.1), [TEA, TEA, POTS]), ((0, 17, 7, 25.5, -2, -0.5), [POTTERY]), ((-19, 11, 33, 26, -2, -0.5), [JARS, STORE, barrels]),
+        ((-30, -5, 30, 1, -1, 0.1), [SPICES, MARKET, JARS, MARKET, SPICES, STORE]), ((3.6, -21, 14, -8.6, -1, 0.1), [STABLE, STORE]), ((-14.4, -19.5, 3.4, -8.6, -1, 0.1), [POTS, TEA, JARS]), ((28, -30, 40, 13, -1, 0.1), [storage, STORE, barrels, empties]),
+        ((-40, -30, 40, 30, -1, 0.1), [STORE, JARS, POTS, SPICES, STABLE]),
+    ],
+    "fischerdorf": [
+        ((6.4, 9.9, 14.6, 15.1, -1, 0.1), [SHED, FLOATS]), ((-17, 9, -7, 15, -1, 0.1), [CATCH]), ((-32, 6, 32, 9, -1, 0.1), [HARBOUR, CATCH, POTS, NETS]), ((-32, 9, 32, 17, -1, 0.1), [NETS, FLOATS, HARBOUR, CATCH]),
+        ((-17, 1, -8, 6, 1.4, 1.8), [TAVERN]), ((-32, -6, 32, 6, 2, 2.9), SMALL), ((-32, -6, 32, 6, 1.4, 1.8), [POTS, POTS_CHAIR, POTS, MARKET]), ((-13, -25, -5, -17.8, 3, 3.4), [KIOSK, STORE]), ((-32, -26, 32, -6, 3, 3.4), [POTS, TAVERN, POTS_CHAIR, JARS, MARKET]),
+    ],
+}
+
+
 class Placer:
     def __init__(self, data, kinds, seed):
-        self.kinds, self.rng, self.pieces, self.problems = kinds, random.Random(seed), [], []
+        self.kinds, self.rng, self.pieces, self.problems, self.used = kinds, random.Random(seed), [], [], 0
         self.boxes = [([c - s / 2 for c, s in zip(b["center"], b["size"])], [c + s / 2 for c, s in zip(b["center"], b["size"])], b["material"]) for b in data["boxes"]]
         self.spawns = [spawn["position"] for spawn in data["spawns"]]
         self.sites = [zone for zone in data.get("zones", []) if zone["name"].startswith("site_")]
@@ -151,7 +211,7 @@ class Placer:
         for axis, other in ((0, 2), (2, 0)):
             before, after = 60.0, 60.0
             for a, b, _ in self.boxes:
-                if a[1] < 1 < b[1] + 0.2 and a[other] < high[other] and b[other] > low[other]:
+                if a[1] < position[1] + 1 < b[1] + 0.2 and a[other] < high[other] and b[other] > low[other]:
                     if b[axis] <= position[axis]:
                         before = min(before, low[axis] - b[axis])
                     elif a[axis] >= position[axis]:
@@ -160,7 +220,57 @@ class Placer:
                 best = min(before, after), max(before, after)
         return best[1]
 
-    def scene(self, build, x, z, facing, height=0.0, gap=GAP):
+    def stands(self, position, low, high):
+        """Whether solid ground is below the middle and all corners."""
+        def ground(x, z):
+            return any(a[0] <= x <= b[0] and a[2] <= z <= b[2] and abs(b[1] - position[1]) < 0.015 for a, b, _ in self.boxes)
+        return ground(position[0], position[2]) and all(ground(x, z) for x in (low[0], high[0]) for z in (low[2], high[2]))
+
+    def wall_near(self, x, y, z, reach=1.7):
+        """Closest wall beside a place: (point at the wall, direction away from it), or None."""
+        best = None
+        for a, b, _ in self.boxes:
+            if not a[1] < y + 0.25 < b[1]:
+                continue
+            for axis, other, low_side, high_side in ((0, 2, EAST, WEST), (2, 0, SOUTH, NORTH)):
+                place = (x, y, z)
+                if not a[other] - 0.1 < place[other] < b[other] + 0.1:
+                    continue
+                for edge, facing in ((b[axis], low_side), (a[axis], high_side)):
+                    distance = place[axis] - edge if facing in (EAST, SOUTH) else edge - place[axis]
+                    if -0.05 < distance < reach and (best is None or distance < best[0]):
+                        best = distance, (edge if axis == 0 else x, edge if axis == 2 else z), facing
+        return best and best[1:]
+
+    def spot(self, place, builds):
+        """Sets up the group of a checked place that finds the most room there."""
+        (x, y, z), small = place["position"], builds is SMALL
+        near = None if small else self.wall_near(x, y, z)
+        ways = [(*near[0], near[1], 0.08)] if near else [(x, z, facing, 0 if small else -0.6) for facing in (NORTH, EAST, SOUTH, WEST)]
+        before, best = len(self.pieces), None
+        state = self.rng.getstate()
+        for number in range(len(builds)):
+            for way in ways:
+                self.rng.setstate(state)
+                self.rng.seed(self.rng.random() + number + way[2])
+                build = builds[(number + self.used) % len(builds)]
+                quiet = len(self.problems)
+                self.scene(build, way[0], way[1], way[2], y, way[3], True, not small)
+                found, tried = self.pieces[before:], len(self.pieces) - before + len(self.problems) - quiet
+                del self.pieces[before:], self.problems[quiet:]
+                # The first type is the reason for the group.
+                share = len(found) / max(tried, 1) - (0.5 if not found or found[0][0] != build.__name__ and len(found) < 2 else 0) - 0.02 * number
+                if found and (best is None or share > best[0] + 1e-9):
+                    best = share, found
+        self.rng.setstate(state)
+        self.rng.random()
+        if best is None:
+            self.problems.append(f"place {place['position']}: nothing fits")
+            return
+        self.used += 1
+        self.pieces += best[1]
+
+    def scene(self, build, x, z, facing, height=0.0, gap=GAP, solid=False, wide=False):
         turn = math.radians(facing)
         for kind, along, out, up, own in build(self.rng):
             if up == 0 and kind != "locker":
@@ -170,6 +280,9 @@ class Placer:
             position = (round(x + along * math.cos(turn) - out * math.sin(turn), 2), round(height + up, 3), round(z - along * math.sin(turn) - out * math.cos(turn), 2))
             own = (facing + own + 180) % 360 - 180
             reason = self.problem(kind, position, own)
+            if reason is None and solid and up == 0:
+                low, high = self.bounds(kind, position, own)
+                reason = "over an edge" if not self.stands(position, low, high) else "in a narrow way" if wide and self.room(position, low, high) < 1.5 else None
             if reason is None and up > 0 and not any(abs(p[1] + self.kinds[f"base:{k}"]["size"][1] - position[1]) < 0.03 and self.covers(k, p, t, position) for k, p, t in self.pieces):
                 reason = "nothing below"
             if reason:
@@ -202,6 +315,24 @@ def write(path, pieces):
         file.write(text)
 
 
+def outside(folder, name, kinds):
+    """Maps whose scripts already name checked places."""
+    path = os.path.join(folder, "maps", f"{name}.json")
+    with open(path, encoding="utf-8") as file:
+        placer = Placer(json.load(file), kinds, name)
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "decor_places", f"{name}.json"), encoding="utf-8") as file:
+        places = json.load(file)["places"]
+    # In a mixed order, so that no part of the map stays empty when the limit is reached
+    placer.rng.shuffle(places)
+    for place in places:
+        x, y, z = place["position"]
+        builds = next((builds for (x0, z0, x1, z1, low, high), builds in AREAS[name] if x0 <= x <= x1 and z0 <= z <= z1 and low <= y <= high), None)
+        # Groups need room between them. Places that lie in one stay empty.
+        if builds and not any(abs(p[1] - y) < 1 and math.hypot(p[0] - x, p[2] - z) < 0.75 for _, p, _ in placer.pieces) and len(placer.pieces) < LIMIT:
+            placer.spot(place, builds)
+    return path, placer
+
+
 def main():
     folder = sys.argv[1]
     kinds = {}
@@ -222,6 +353,12 @@ def main():
         for scene in scenes:
             placer.scene(*scene)
         placer.crates(share)
+        write(path, placer.pieces)
+        print(f"{name}: {len(placer.pieces)} pieces of {len({kind for kind, _, _ in placer.pieces})} kinds")
+        for problem in placer.problems:
+            print("  left out:", problem)
+    for name in AREAS:
+        path, placer = outside(folder, name, kinds)
         write(path, placer.pieces)
         print(f"{name}: {len(placer.pieces)} pieces of {len({kind for kind, _, _ in placer.pieces})} kinds")
         for problem in placer.problems:

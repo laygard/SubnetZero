@@ -123,7 +123,8 @@ def tree(x, z, y=0.0, height=6.5, radius=2.4, tint=(150, 186, 104), trunk=0.17, 
     places = spots[pick] + random.normal(0, 0.22 * radius / 2.4 + 0.1, (leaves, 3))
     way = (places - middle) / np.maximum(np.linalg.norm(places - middle, axis=1, keepdims=True), 1e-6)
     deep = np.linalg.norm((places - middle) / (radius * np.array((1, 0.86, 1))), axis=1) / crown_shape(way, seed)
-    keep = deep < 1.05
+    # Leaves stay above the heads.
+    keep = (deep < 1.05) & (places[:, 1] > y + 2.45 + 0.85 * size)
     places, way, deep = places[keep], way[keep], np.clip(deep[keep], 0, 1)
     light = (0.5 + 0.42 * deep ** 1.5) * (0.88 + 0.16 * way[:, 1]) * random.uniform(0.86, 1.1, len(places))
     leaf_cards(places, unit_rows(way * 0.7 + ways[pick][keep] * 0.5), size, tint, light, 0.9)
@@ -182,7 +183,7 @@ def palm(x, z, y=0.0, height=6.0, tint=(104, 128, 62), fronds=15, plan=None, dat
         plan.hidden((x - 0.25, y - 0.05, z - 0.25), (x + 0.25, y + height, z + 0.25), "round")
 
 
-def hedge(plan, x0, z0, x1, z1, height, y=0.0, tint=(120, 156, 92), step=0.35, collide=True):
+def hedge(plan, x0, z0, x1, z1, height, y=0.0, tint=(120, 156, 92), step=0.5, collide=True):
     """Trimmed hedge: a box with an uneven surface and leaves that stand out a little."""
     start = len(mesh.pieces)
     mesh.box((x0 + 0.04, y, z0 + 0.04), (x1 - 0.04, y + height - 0.03, z1 - 0.04), GRASS, tint, 0.06, step, ("-y",))
@@ -194,12 +195,12 @@ def hedge(plan, x0, z0, x1, z1, height, y=0.0, tint=(120, 156, 92), step=0.35, c
     low, high = np.array((x0, y, z0)), np.array((x1, y + height, z1))
     sizes = [((x1 - x0) * height, 2, -1), ((x1 - x0) * height, 2, 1), ((z1 - z0) * height, 0, -1), ((z1 - z0) * height, 0, 1), ((x1 - x0) * (z1 - z0), 1, 1)]
     for size, axis, side in sizes:
-        count = max(4, round(size * (42 if height < 2 else 24)))
+        count = max(4, round(size * (56 if height < 2 else 34)))
         places = random.uniform(low + 0.1, high - 0.08, (count, 3))
         places[:, axis] = (high if side > 0 else low)[axis] - side * random.uniform(0.02, 0.1, count)
         facing = np.zeros((count, 3))
         facing[:, axis] = side * 2.6
-        leaf_cards(places, facing, 0.25, (146, 184, 100), random.uniform(0.6, 1.05, count))
+        leaf_cards(places, facing, 0.34, (146, 184, 100), random.uniform(0.6, 1.05, count))
         spots = mesh.pieces[-1]["positions"]
         np.clip(spots, low - 0.09, high + 0.09, out=spots)
     if collide:
