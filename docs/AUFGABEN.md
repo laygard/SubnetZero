@@ -6,7 +6,7 @@ Stand der Liste des Besitzers. **Ursache** ist im Code geprüft.
 
 | Punkt | Ursache oder Stand | Paket |
 |---|---|---|
-| Nur Arme und Waffe werfen Schatten | Gebaut: Der ganze eigene Körper wirft den Schatten, dazu Beine beim Blick nach unten. Im Spiel anzusehen | Körper |
+| Nur Arme und Waffe werfen Schatten | Gebaut: Der ganze eigene Körper wirft den Schatten, im Bild geprüft. Eigene Beine beim Blick nach unten gibt es als Option, sie sehen noch nicht gut aus | Körper |
 | LOD wirkt seltsam | Gebaut: Schatten reichen über die Map und gehen weich ineinander über, schwere Modelle haben Detailstufen. Im Spiel anzusehen | Körper |
 | Mündungsfeuer oder Schussanimation fehlt | Erledigt. Fehlte bei Schalldämpfern und Werfern und beim Blick durch das Zielfernrohr | Waffen |
 | Einige Waffen ohne Rückstoß, Rückstoß endet abrupt | Erledigt: schneller Stoß, kurzer Halt, weiche Rückkehr | Waffen |

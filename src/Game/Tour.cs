@@ -226,7 +226,7 @@ internal sealed class Tour(Main main, bool isShort, string role)
             Step(0.3, () => screenshot("aiming"));
             Step(0.15, () => m_Buttons = InputButtons.Fire);
             Step(2, () => m_Buttons = InputButtons.Reload);
-            Step(0.1, () => screenshot("reloading"));
+            Step(1.1, () => screenshot("reloading"));
             Step(0.8, () => (m_Buttons, m_Slot) = (InputButtons.None, 3));
             Step(0.15, () => m_Buttons = InputButtons.Fire);
             Step(0.1, () => screenshot("stab"));

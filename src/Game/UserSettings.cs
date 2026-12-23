@@ -72,8 +72,8 @@ public sealed class UserSettings
     public int FunnyFallPercent { get; set; } = 15;
     public int ScreamPercent { get; set; } = 15;
 
-    /// <summary>Legs below the camera when looking down.</summary>
-    public bool ShowOwnLegs { get; set; } = true;
+    /// <summary>Legs below the camera when looking down. Off, because raised knees still look like cut pipes.</summary>
+    public bool ShowOwnLegs { get; set; }
 
     /// <summary>Ids of the switched on mods, without the base game.</summary>
     public List<string> Mods { get; set; } = [];
