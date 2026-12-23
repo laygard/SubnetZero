@@ -6,17 +6,17 @@ Stand der Liste des Besitzers. **Ursache** ist im Code geprüft.
 
 | Punkt | Ursache oder Stand | Paket |
 |---|---|---|
-| Nur Arme und Waffe werfen Schatten | Der eigene Körper wird nicht gezeichnet | Körper |
-| LOD wirkt seltsam | Modelle haben keine LOD-Stufen. Verdacht: Schatten enden sichtbar nach 40 bis 70 m | Körper |
+| Nur Arme und Waffe werfen Schatten | Gebaut: Der ganze eigene Körper wirft den Schatten, dazu Beine beim Blick nach unten. Im Spiel anzusehen | Körper |
+| LOD wirkt seltsam | Gebaut: Schatten reichen über die Map und gehen weich ineinander über, schwere Modelle haben Detailstufen. Im Spiel anzusehen | Körper |
 | Mündungsfeuer oder Schussanimation fehlt | Je Waffe zu prüfen | Waffen |
 | Einige Waffen ohne Rückstoß, Rückstoß endet abrupt | Werte sind da, die Ansicht springt zu schnell zurück | Waffen |
 | Keine Reaktion auf eigene Treffer, keine Richtung | Es gibt nur einen Ton | HUD |
 | Keine Nachlade-Animation | Die Waffe senkt sich nur ab | Waffen |
 | Keine Hülsen und Magazine | Fehlt | Waffen |
 | Keine Nahkampf-Animation | Fehlt | Waffen |
-| Waffen klingen gleich oder gar nicht | Jede Waffe hat eigene Dateien. Lautstärke und Unterschiede zu prüfen | Körper |
-| Keine Schritte | Andere haben welche, die eigenen fehlen | Körper |
-| Leichen verschwinden sofort | Nur kurze feste Zeit | Körper |
+| Waffen klingen gleich oder gar nicht | Gebaut: Gemessen klangen 87 Paare fast gleich, jetzt keines mehr. Nahe Schüsse wurden zudem übersteuert. Nach Gehör zu prüfen | Körper |
+| Keine Schritte | Gebaut: eigene und fremde, je nach Boden. Nach Gehör zu prüfen | Körper |
+| Leichen verschwinden sofort | Gebaut: 20 s, einstellbar | Körper |
 
 ## Wünsche
 
@@ -30,9 +30,9 @@ Stand der Liste des Besitzers. **Ursache** ist im Code geprüft.
 | Ausrüstung wie bei Taktik-Shootern, Waffen aufheben | Aufheben ist da, Anzeige fehlt | HUD |
 | Eigene Waffen je Seite | Fehlt | Regeln |
 | Zuschauen nach dem Tod | Erst in Modi mit Runden | HUD |
-| Blut, einstellbar | Fehlt | Körper |
-| Sterbe-Schrei und lustiges Fallen | Fehlt. Eigener Schrei, keine Aufnahme aus Filmen | Körper |
-| Splitter und Staub je Material | Nur Staub | Körper |
+| Blut, einstellbar | Gebaut: keins, wenig, normal. Eintrag im Menü fehlt noch | Körper |
+| Sterbe-Schrei und lustiges Fallen | Gebaut, Häufigkeit einstellbar. Eintrag im Menü fehlt noch | Körper |
+| Splitter und Staub je Material | Gebaut | Körper |
 | Schießstand | Fehlt | Regeln |
 | Mehrere Lager mit vielen Startpunkten | Fehlt | Regeln |
 | Bots mit allen Waffen | Zu prüfen | Regeln |

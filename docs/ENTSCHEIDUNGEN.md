@@ -2,6 +2,21 @@
 
 Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 
+## Phase 11
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Leichen | Nur Dekoration auf jedem Rechner. Der Server kennt sie nicht | Kein Verkehr im Netz, niemand bleibt an ihnen hängen. |
+| Fallen | Wird aus Ort, Spieler und Schussrichtung berechnet, nicht zufällig | So liegt jede Leiche bei allen fast gleich, ohne dass etwas übertragen wird. |
+| Leichen in TTT | Schaltet der Modus mit `"corpses": false` ab, die Figur fällt genau in die Leiche des Skripts | Sonst lägen zwei da, und der Verräter könnte eine nicht wegräumen. |
+| Eigener Körper | Eine zweite Figur, die nur Schatten wirft, und eine nur aus Beinen | Kopf und Arme wären vor der Kamera im Weg. |
+| Licht auf Händen und Waffe | Eigene Sonne ohne Schatten. Ein Strahl prüft, ob der Spieler im Schatten steht | Sonst fiele der Schatten des eigenen Körpers auf die eigenen Hände. |
+| Boden und Wände | Das Material kommt aus dem sichtbaren Modell der Map | Ein Quader der Kollision trägt oft mehrere Beläge. |
+| Waffenklänge | Jede Waffe hat eigene Lieblingsfrequenzen, Nachklänge und Echos. `sound_compare.py` misst Unterschiede und Lautstärke | Kaliber und Lauf allein ergaben fast gleiche Töne. |
+| Lautstärke | Fremde Schüsse nie lauter als die Datei, dazu ein Begrenzer am Ausgang | Vorher waren nahe Schüsse bis 3 dB zu laut und wurden abgeschnitten. Dann klingt alles gleich. |
+| Schreie | Sechs eigene, berechnete Scherze | Bekannte Filmschreie gehören anderen. |
+| Detailstufen | Aus dem Modell berechnet, die Engine wechselt erst, wenn der Unterschied kleiner als ein Bildpunkt ist. Nicht für Maps | Kein sichtbarer Wechsel. Verkleidete benutzen dieselben Modelle wie echte Dinge und fallen nicht auf. |
+
 ## Phase 10
 
 | Thema | Entscheidung | Grund |
@@ -32,7 +47,7 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Geschosse | Fliegen nur auf dem Server, ohne Zurückrechnen der Zeit | Bei sichtbarer Flugzeit zielt man ohnehin vor. |
 | Bots | Benutzen keine Armbrust und keinen Granatwerfer | Sie zielen nicht vor. |
 | Zerstörbare Deko | Hält weder Spieler noch Kugeln auf | Wäre nur die echte Deko fest, würde Dagegenlaufen die Versteckten in Prop Hunt verraten. Und der Client muss beim Vorausberechnen nicht wissen, was schon kaputt ist. |
-| Deko in der Ferne | Keine einfacheren Modelle | Sie würden Echte von Verkleideten unterscheiden. |
+| Deko in der Ferne | Keine eigenen einfacheren Modelle | Sie würden Echte von Verkleideten unterscheiden. Seit Phase 11 gibt es berechnete Stufen, für beide dieselben. |
 | Deko im Netz | Übertragen werden nur Nummern | Die Liste steht schon in der Map. |
 | Waffenklänge | Berechnet statt aufgenommen, drei Fassungen je Schuss, eigene für die Ferne | Echte Aufnahmen kann eine Mod ohne Code ersetzen. |
 | Himmel | Eigener Shader mit Wolken, die stillstehen | Bewegte Wolken würden die Spiegelungen in jedem Bild neu berechnen. |

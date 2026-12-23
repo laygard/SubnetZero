@@ -125,6 +125,8 @@ Die Klasse `special` erscheint im Menü zusammen mit den Nahkampfwaffen. Beispie
 { "change": "base:rifle_allround", "sounds": { "shot": ["assets/knall_1.wav", "assets/knall_2.wav"], "reload": "assets/nachladen.wav" } }
 ```
 
+`python tools/assets/sound_compare.py <mods/base>` findet Waffen, die zu leise oder einander zu ähnlich sind.
+
 `sounds` ersetzt immer den ganzen Block, nicht genannte Töne fallen weg. `python tools/assets/sound_check.py <Dateien>` misst Pegel, Abklingen und Klangfarbe.
 
 ## Ausrüstung
