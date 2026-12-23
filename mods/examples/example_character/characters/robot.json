@@ -1,9 +1,0 @@
-{
-  "id": "example_character:robot",
-  "nameKey": "character.example_robot",
-  "model": "assets/robot.glb",
-  "arms": "assets/robot_arms.glb",
-  "teamMaterials": [
-    "team"
-  ]
-}

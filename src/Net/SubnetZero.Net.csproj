@@ -1,6 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <ItemGroup>
-    <ProjectReference Include="../Core/SubnetZero.Core.csproj" />
-    <ProjectReference Include="../ModApi/SubnetZero.ModApi.csproj" />
-  </ItemGroup>
-</Project>

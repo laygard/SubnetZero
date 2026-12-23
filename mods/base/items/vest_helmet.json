@@ -1,8 +1,0 @@
-{
-  "id": "base:vest_helmet",
-  "nameKey": "item.vest_helmet",
-  "menuPosition": 2,
-  "price": 1000,
-  "armor": 100,
-  "helmet": true
-}

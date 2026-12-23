@@ -1,7 +1,0 @@
-{
-  "id": "base:floor",
-  "albedo": "assets/textures/floor_albedo.jpg",
-  "normal": "assets/textures/floor_normal.jpg",
-  "orm": "assets/textures/floor_orm.jpg",
-  "meters": 3
-}

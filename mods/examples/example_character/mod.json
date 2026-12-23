@@ -1,9 +1,0 @@
-{
-  "id": "example_character",
-  "version": "1.0.0",
-  "apiVersion": "1",
-  "nameKey": "mod.example_character.name",
-  "dependencies": [
-    "base"
-  ]
-}

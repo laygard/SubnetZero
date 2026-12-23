@@ -1,9 +1,0 @@
-{
-  "id": "example_double_jump",
-  "version": "1.0.0",
-  "apiVersion": "1",
-  "nameKey": "mod.example_double_jump.name",
-  "dependencies": [
-    "base"
-  ]
-}

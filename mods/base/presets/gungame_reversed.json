@@ -1,8 +1,0 @@
-{
-  "id": "base:gungame_reversed",
-  "nameKey": "preset.gungame_reversed",
-  "mode": "base:gungame",
-  "rules": {
-    "weapon_order": 1
-  }
-}

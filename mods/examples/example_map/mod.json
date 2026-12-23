@@ -1,9 +1,0 @@
-{
-  "id": "example_map",
-  "version": "1.0.0",
-  "apiVersion": "1",
-  "nameKey": "mod.example_map.name",
-  "dependencies": [
-    "base"
-  ]
-}

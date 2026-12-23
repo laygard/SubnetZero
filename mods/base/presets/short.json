@@ -1,9 +1,0 @@
-{
-  "id": "base:short",
-  "nameKey": "preset.short",
-  "mode": "base:tactical",
-  "rules": {
-    "win_rounds": 5,
-    "half_rounds": 4
-  }
-}

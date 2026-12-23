@@ -1,8 +1,0 @@
-{
-  "id": "base:container",
-  "color": "#ffd9c8",
-  "albedo": "assets/textures/metal_blue_albedo.jpg",
-  "normal": "assets/textures/metal_blue_normal.jpg",
-  "orm": "assets/textures/metal_blue_orm.jpg",
-  "meters": 3
-}

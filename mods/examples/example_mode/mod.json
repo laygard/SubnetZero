@@ -1,9 +1,0 @@
-{
-  "id": "example_mode",
-  "version": "1.0.0",
-  "apiVersion": "1",
-  "nameKey": "mod.example_mode.name",
-  "dependencies": [
-    "base"
-  ]
-}

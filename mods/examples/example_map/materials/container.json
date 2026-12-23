@@ -1,8 +1,0 @@
-{
-  "id": "example_map:container",
-  "albedo": "base:assets/textures/metal_blue_albedo.jpg",
-  "normal": "base:assets/textures/metal_blue_normal.jpg",
-  "orm": "base:assets/textures/metal_blue_orm.jpg",
-  "color": "#ffc0a0",
-  "meters": 3
-}

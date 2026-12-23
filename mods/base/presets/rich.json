@@ -1,9 +1,0 @@
-{
-  "id": "base:rich",
-  "nameKey": "preset.rich",
-  "mode": "base:tactical",
-  "rules": {
-    "start_money": 12000,
-    "unlimited_money": 1
-  }
-}

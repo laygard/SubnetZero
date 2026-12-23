@@ -1,5 +1,0 @@
-{
-  // Changes one value of an existing weapon. Everything else stays as it is.
-  "change": "base:shotgun_pump",
-  "magazine": 9
-}

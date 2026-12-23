@@ -1,8 +1,0 @@
-{
-  "id": "example_mode:hot_crate",
-  "nameKey": "mode.example_hot_potato",
-  "teams": 0,
-  "respawn": true,
-  "freeWeapons": true,
-  "script": "gamemodes/hot_crate.lua"
-}
