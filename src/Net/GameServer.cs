@@ -699,7 +699,8 @@ public sealed partial class GameServer : IDisposable
         old.Crouching = false;
         old.ReloadTicks = 0;
         old.CooldownTicks = 0;
-        old.RecoilShots = 0;
+        old.AimShare = 0;
+        Recoil.Clear(ref old);
         old.BurstLeft = 0;
         old.SpinTicks = 0;
         old.AirJumpsUsed = 0;

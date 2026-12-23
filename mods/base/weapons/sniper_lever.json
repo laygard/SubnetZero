@@ -26,6 +26,8 @@
   "zoomFov": 38,
   "zoomSpread": 0.06,
   "zoomSpeedFactor": 0.8,
+  "cycle": "lever",
+  "reloadStyle": "shells",
   "recoilRecoveryPerSecond": 6,
   "recoil": [
     [0, 0],

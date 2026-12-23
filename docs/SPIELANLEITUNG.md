@@ -72,8 +72,9 @@ Links am Bildschirm steht deine Adresse, falls jemand sie braucht. Später zeigt
 | `Strg` | Ducken |
 | `Umschalt` | Leise gehen |
 | Linke Maustaste | Schießen, nach dem Tod: nächster Spieler |
-| Rechte Maustaste | Zielfernrohr, mit Granate: kurz werfen |
+| Rechte Maustaste | Zielen über Kimme und Korn oder durch das Zielfernrohr, mit Granate: kurz werfen |
 | `R` | Nachladen |
+| `V` | Feuermodus: Dauerfeuer, Feuerstoß, Einzelfeuer (je nach Waffe) |
 | `1` `2` `3` | Hauptwaffe, Pistole, Messer |
 | `4` | Granaten, noch einmal drücken wechselt |
 | Mausrad, `Q` | Nächste Waffe, vorherige Waffe |

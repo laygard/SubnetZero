@@ -102,11 +102,12 @@ internal static class MessageFormat
 
     public static void Write(PacketWriter writer, in PlayerState state) => writer
         .Vector(state.Position).Vector(state.Velocity).Float(state.Yaw).Float(state.Pitch)
-        .Byte((byte)((state.OnGround ? 1 : 0) | (state.Crouching ? 2 : 0) | (state.TriggerHeld ? 4 : 0) | (state.Zoomed ? 8 : 0) | (state.JumpHeld ? 16 : 0) | (state.Frozen ? 32 : 0)))
+        .Byte((byte)((state.OnGround ? 1 : 0) | (state.Crouching ? 2 : 0) | (state.TriggerHeld ? 4 : 0) | (state.Zoomed ? 8 : 0) | (state.JumpHeld ? 16 : 0) | (state.Frozen ? 32 : 0) | (state.FireModeHeld ? 64 : 0)))
         .Float(state.Modifiers.Speed).Float(state.Modifiers.Gravity).Float(state.Modifiers.Jump).Byte(state.Modifiers.AirJumps).Byte(state.AirJumpsUsed)
         .Byte(state.ActiveSlot).UShort(state.CooldownTicks).UShort(state.ReloadTicks).Float(state.RecoilShots).Byte(state.BurstLeft).UShort(state.SpinTicks)
-        .Byte(state.Primary.Weapon).Short(state.Primary.Magazine).Short(state.Primary.Reserve)
-        .Byte(state.Secondary.Weapon).Short(state.Secondary.Magazine).Short(state.Secondary.Reserve)
+        .Float(state.RecoilOffset.X).Float(state.RecoilOffset.Y).Float(state.RecoilGoal.X).Float(state.RecoilGoal.Y).Short(state.RecoilWait).Float(state.Heat).Float(state.AimShare)
+        .Byte(state.Primary.Weapon).Short(state.Primary.Magazine).Short(state.Primary.Reserve).Byte(state.Primary.Mode)
+        .Byte(state.Secondary.Weapon).Short(state.Secondary.Magazine).Short(state.Secondary.Reserve).Byte(state.Secondary.Mode)
         .Byte(state.Melee.Weapon)
         .Byte(state.Grenade1.Weapon).Byte((byte)state.Grenade1.Magazine).Byte(state.Grenade2.Weapon).Byte((byte)state.Grenade2.Magazine)
         .Byte(state.Grenade3.Weapon).Byte((byte)state.Grenade3.Magazine).Byte(state.Grenade4.Weapon).Byte((byte)state.Grenade4.Magazine);
@@ -127,6 +128,7 @@ internal static class MessageFormat
         state.Zoomed = (flags & 8) != 0;
         state.JumpHeld = (flags & 16) != 0;
         state.Frozen = (flags & 32) != 0;
+        state.FireModeHeld = (flags & 64) != 0;
         state.Modifiers = new MovementModifiers(reader.Float(), reader.Float(), reader.Float(), reader.Byte());
         state.AirJumpsUsed = reader.Byte();
         state.ActiveSlot = reader.Byte();
@@ -135,8 +137,13 @@ internal static class MessageFormat
         state.RecoilShots = reader.Float();
         state.BurstLeft = reader.Byte();
         state.SpinTicks = reader.UShort();
-        state.Primary = new WeaponSlot(reader.Byte(), reader.Short(), reader.Short());
-        state.Secondary = new WeaponSlot(reader.Byte(), reader.Short(), reader.Short());
+        state.RecoilOffset = new Vector2(reader.Float(), reader.Float());
+        state.RecoilGoal = new Vector2(reader.Float(), reader.Float());
+        state.RecoilWait = reader.Short();
+        state.Heat = reader.Float();
+        state.AimShare = reader.Float();
+        state.Primary = new WeaponSlot(reader.Byte(), reader.Short(), reader.Short(), reader.Byte());
+        state.Secondary = new WeaponSlot(reader.Byte(), reader.Short(), reader.Short(), reader.Byte());
         state.Melee = new WeaponSlot(reader.Byte(), 0, 0);
         state.Grenade1 = new WeaponSlot(reader.Byte(), reader.Byte(), 0);
         state.Grenade2 = new WeaponSlot(reader.Byte(), reader.Byte(), 0);

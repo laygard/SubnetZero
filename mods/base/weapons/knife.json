@@ -25,6 +25,7 @@
   "spreadStanding": 0,
   "spreadRunning": 0,
   "spreadInAir": 0,
+  "swing": "stab",
   "recoilRecoveryPerSecond": 10,
   "recoil": [
     [0, 0]

@@ -24,10 +24,12 @@
   "spreadStanding": 0.7,
   "spreadRunning": 4.6,
   "spreadInAir": 11,
+  "aim": {"eye": 0.1},
+  "reloadStyle": "belt",
   "recoilRecoveryPerSecond": 5,
   "recoil": [
     [0, 0],
-    [0.32, 0.77],
+    [0.32, 0.95],
     [0.18, 1.5],
     [-0.55, 2.19],
     [-1.45, 2.83],

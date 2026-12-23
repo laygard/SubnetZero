@@ -23,6 +23,9 @@
   "spreadStanding": 0.3,
   "spreadRunning": 3,
   "spreadInAir": 8,
+  "cycle": "none",
+  "reloadStyle": "cylinder",
+  "cases": "none",
   "recoilRecoveryPerSecond": 4,
   "recoil": [
     [0, 0],

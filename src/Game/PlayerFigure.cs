@@ -52,6 +52,7 @@ public sealed partial class PlayerFigure : Node3D
     private AnimationPlayer? m_Legs;
     private AnimationPlayer? m_Upper;
     private AimModifier? m_Aim;
+    private BlowModifier? m_Blow;
     private List<StandardMaterial3D> m_TeamMaterials = [];
     private Cosmetics? m_Cosmetics;
     private int m_Weapon = -1;
@@ -71,9 +72,13 @@ public sealed partial class PlayerFigure : Node3D
         AddChild(m_Steps);
     }
 
-    private WeaponModel? HeldWeapon => m_Hand.GetChildCount() > 0 ? m_Hand.GetChild(m_Hand.GetChildCount() - 1) as WeaponModel : null;
+    /// <summary>The weapon in the hands, null while there is none.</summary>
+    public WeaponModel? HeldWeapon => m_Hand.GetChildCount() > 0 ? m_Hand.GetChild(m_Hand.GetChildCount() - 1) as WeaponModel : null;
 
     public Vector3 NextMuzzle() => HeldWeapon is { } weapon && weapon.IsInsideTree() ? weapon.ToGlobal(weapon.NextMuzzle()) : GlobalPosition + new Vector3(0, 1.4f, 0);
+
+    /// <summary>A stab or a blow with the weapon in the hand.</summary>
+    public void ShowBlow(Weapon weapon) => m_Blow?.Start(weapon.Swing, 60 / weapon.FireRateRpm);
 
     /// <summary>The body jerks for a moment.</summary>
     public void ShowHurt() => m_Flinch = 1;
@@ -181,7 +186,7 @@ public sealed partial class PlayerFigure : Node3D
         m_Hand.GetParent()?.RemoveChild(m_Hand);
         m_Model?.QueueFree();
         m_Placeholder?.QueueFree();
-        (m_Model, m_Placeholder, m_Legs, m_Upper, m_Aim) = (null, null, null, null, null);
+        (m_Model, m_Placeholder, m_Legs, m_Upper, m_Aim, m_Blow) = (null, null, null, null, null, null);
         IReadOnlyList<CharacterInfo> characters = m_Assets.Content.Characters;
         CharacterInfo? character = cosmetics.Character < characters.Count ? characters[cosmetics.Character] : characters.FirstOrDefault();
         m_Model = m_Assets.CreateModel(character?.Model, SplitAnimations);
@@ -198,6 +203,8 @@ public sealed partial class PlayerFigure : Node3D
         m_Legs = ModAssets.FindAll<AnimationPlayer>(m_Model).FirstOrDefault(player => player != m_Upper);
         m_Aim = new AimModifier();
         skeleton.AddChild(m_Aim);
+        m_Blow = new BlowModifier();
+        skeleton.AddChild(m_Blow);
         int bone = skeleton.FindBone("weapon");
         if (bone < 0)
         {

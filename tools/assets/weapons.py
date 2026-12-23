@@ -10,6 +10,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from modeling import *  # noqa: E402,F403
+import weapon_split  # noqa: E402
 import weapons_fun as fun  # noqa: E402
 import weapons_more as more  # noqa: E402
 from weapon_parts import flat  # noqa: E402
@@ -174,6 +175,7 @@ def main():
         target = os.path.join(folder, "..", "props") if builder is charge else os.path.join(folder, "..", "..", "..", "fun", "assets") if builder.__module__ == fun.__name__ else folder
         os.makedirs(target, exist_ok=True)
         export(os.path.join(target, f"{name}.glb"), export_image_quality=80)
+        weapon_split.split(os.path.join(target, f"{name}.glb"))
         print(name, triangles(item), "triangles")
         if pictures:
             low = min(v.co.y for v in item.data.vertices)

@@ -203,6 +203,17 @@ public sealed partial class WorldView : Node3D
     /// <summary>Position of the barrel as seen by everybody else.</summary>
     public Vector3? MuzzleOf(ushort playerId) => m_Figures.TryGetValue(playerId, out PlayerFigure? figure) && figure.Visible ? figure.NextMuzzle() : null;
 
+    /// <summary>The weapon in the hands of another player, null if nobody can see it.</summary>
+    public WeaponModel? HeldBy(ushort playerId) => m_Figures.TryGetValue(playerId, out PlayerFigure? figure) && figure.Visible ? figure.HeldWeapon : null;
+
+    public void ShowBlow(ushort playerId, Weapon weapon)
+    {
+        if (m_Figures.TryGetValue(playerId, out PlayerFigure? figure))
+        {
+            figure.ShowBlow(weapon);
+        }
+    }
+
     public void ShowHurt(ushort playerId)
     {
         if (m_Figures.TryGetValue(playerId, out PlayerFigure? figure))
@@ -248,13 +259,20 @@ public sealed partial class WorldView : Node3D
         }
     }
 
-    public void ShowFlash(Vector3 position)
+    /// <param name="size">1 for a rifle, less for small or silenced weapons.</param>
+    /// <param name="onlyLight">For the own weapon while it is not in the picture.</param>
+    public void ShowFlash(Vector3 position, float size = 1, bool onlyLight = false)
     {
-        AddTemporary(new OmniLight3D { Position = position, LightColor = new Color(1, 0.75f, 0.4f), LightEnergy = 2.2f, OmniRange = 5, ShadowEnabled = false }, FlashSeconds);
+        AddTemporary(new OmniLight3D { Position = position, LightColor = new Color(1, 0.75f, 0.4f), LightEnergy = 2.2f * size, OmniRange = 5, ShadowEnabled = false }, FlashSeconds);
+        if (onlyLight)
+        {
+            return;
+        }
+
         AddTemporary(new MeshInstance3D
         {
             Position = position,
-            Mesh = new QuadMesh { Size = Vector2.One * (0.22f + (GD.Randf() * 0.1f)) },
+            Mesh = new QuadMesh { Size = Vector2.One * size * (0.22f + (GD.Randf() * 0.1f)) },
             MaterialOverride = m_FlashMaterial,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         }, FlashSeconds);
@@ -392,11 +410,11 @@ public sealed partial class WorldView : Node3D
     }
 
     /// <summary>Light and fire at the muzzle, for weapons that have it.</summary>
-    public void ShowMuzzle(Vector3 position, Weapon weapon)
+    public void ShowMuzzle(Vector3 position, Weapon weapon, bool onlyLight = false)
     {
-        if (weapon.Class != WeaponClass.Melee && !weapon.IsGrenade && weapon.Look == ShotLook.Bullet)
+        if (weapon.FlashSize > 0)
         {
-            ShowFlash(position);
+            ShowFlash(position, weapon.FlashSize, onlyLight);
         }
     }
 

@@ -26,6 +26,7 @@
   "zoomFov": 18,
   "zoomSpread": 0.02,
   "zoomSpeedFactor": 0.55,
+  "cycle": "bolt",
   "recoilRecoveryPerSecond": 5,
   "recoil": [
     [0, 0],

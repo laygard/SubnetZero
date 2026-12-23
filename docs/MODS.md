@@ -73,7 +73,53 @@ Alle Werte stehen in den Dateien unter [`mods/base/weapons`](../mods/base/weapon
 |---|---|
 | `muzzle` | Mündung, dort erscheint das Mündungsfeuer |
 | `support_hand` | Position der zweiten Hand. Fehlt der Punkt, wird die Waffe einhändig gehalten |
+| `sight` | Durch diesen Punkt schaut das Auge beim Zielen: Mitte der hinteren Visierung oder des Rings einer Optik |
+| `eject` | Hier fliegen die Hülsen heraus. Fehlt der Punkt, passt meist die rechte Seite über dem Griff |
 | `muzzle_left` | Nur für Waffen in beiden Händen: Mündung der linken. Das Modell enthält beide im Abstand von 34 cm, `support_hand` liegt dann am linken Griff |
+
+**Bewegliche Teile:** Eigene Objekte im Modell mit diesen Namen bewegen sich von selbst. Alle sind freiwillig, ohne sie bewegt sich die ganze Waffe.
+
+| Name | Bewegung |
+|---|---|
+| `bolt` | Verschluss, Schlitten oder Kammergriff |
+| `pump`, `lever` | Vorderschaft oder Unterhebel, mit passendem `cycle` |
+| `cylinder`, `barrels` | Trommel eines Revolvers oder Werfers, abklappende Läufe |
+| `magazine` | Wird beim Nachladen herausgenommen und fällt zu Boden. Fehlt es, nimmt das Spiel ein einfaches Magazin |
+| `round` | Sichtbares Geschoss, zum Beispiel der Bolzen einer Armbrust. Verschwindet mit dem Schuss |
+| `spinning` | Läufe, die sich mit `spinUpSeconds` drehen |
+
+Bei den mitgelieferten Modellen trennt `tools/assets/weapon_split.py` diese Teile ab.
+
+**Handhabung:**
+
+| Feld | Bedeutung |
+|---|---|
+| `cycle` | `self` (Standard), `pump`, `bolt`, `lever` oder `none`. Bei den drei mittleren kommt die Hülse erst beim Durchladen heraus |
+| `reloadStyle` | Ablauf des Nachladens: `magazine` (Standard), `shells` (Patrone für Patrone), `cylinder`, `break`, `belt`, `front`. Die Dauer bleibt immer `reloadSeconds` |
+| `cases` | Hülsen: `none`, `pistol`, `rifle`, `large`, `shell`. Ohne Angabe nach der Klasse |
+| `flash` | Größe des Mündungsfeuers, 1 wie bei einem Gewehr, 0 für keines |
+| `swing` | Nahkampf: `stab`, `slash`, `swing`, `chop`, `slap` |
+
+**Rückstoß:** `recoil` ist das Muster in Grad (rechts, oben) nach 0, 1, 2 … Schüssen. Die Ansicht wird schnell dorthin gestoßen, bleibt kurz stehen und kehrt weich zurück. Das Fadenkreuz zeigt immer, wohin der nächste Schuss geht. Waffen für einzelne Schüsse brauchen mindestens zwei Einträge, sonst haben sie keinen Rückstoß.
+
+| Feld | Bedeutung |
+|---|---|
+| `recoilRecoveryPerSecond` | Tempo der Rückkehr. 8 braucht etwa 0,4 s, 4 etwa doppelt so lang |
+| `recoilHoldSeconds` | Pause nach dem letzten Schuss, bevor die Rückkehr beginnt |
+| `recoilRandom` | Zufälliger Anteil jedes Stoßes, 0.18 heißt 18 %. Auf Server und Client gleich |
+| `bloomPerShot`, `bloomMax` | Zusätzliche Streuung in Grad je Schuss ab dem dritten einer Serie, und ihre Grenze |
+
+Außer dem Tempo haben alle passende Werte je Klasse und können fehlen.
+
+**Zielen über Kimme und Korn:** Geht mit der rechten Maustaste bei jeder Schusswaffe ohne `zoomFov`. Der Block `aim` ist freiwillig, was fehlt, kommt aus der Klasse:
+
+```json
+"aim": { "fov": 48, "spreadFactor": 0.4, "speedFactor": 0.7, "seconds": 0.2, "sight": [0, 0.11, -0.01], "eye": 0.2, "dot": true }
+```
+
+`fov` ist das Blickfeld (normal 62), `spreadFactor` der verbleibende Anteil der Streuung, `speedFactor` das Tempo beim Gehen. `sight` ist derselbe Punkt wie das leere Objekt im Modell und hat Vorrang, `eye` der Abstand des Auges dazu in Metern, `dot` ein Leuchtpunkt in der Optik. `"enabled": false` schaltet das Zielen ab.
+
+**Feuermodus:** `"fireModes": ["automatic", "burst", "single"]` legt fest, was `V` durchschaltet. Der erste gilt am Anfang. `burst` braucht `"burst"` ab 2. Ohne Liste bekommen automatische Pistolen, Maschinenpistolen, Gewehre und Schrotflinten auch Einzelfeuer.
 
 **Feuerstoß:** `"burst": 3` gibt drei Schüsse je Abzug im Takt von `burstRpm`. `fireRateRpm` bestimmt dann die Pause danach. Dazu gehört `"automatic": false`.
 
@@ -103,7 +149,7 @@ Alle Werte stehen in den Dateien unter [`mods/base/weapons`](../mods/base/weapon
 | `projectile` | Geschoss mit Flugzeit statt sofortigem Treffer: `{ "speed": 30, "gravity": 1, "radius": 5, "model": "assets/geschoss.glb" }`. Mit `radius` explodiert es beim Aufprall, ohne trifft es nur eine Person und bleibt sonst in der Wand stecken |
 | `burn` | Wer getroffen wird, brennt weiter: `{ "damagePerSecond": 12, "seconds": 3 }` |
 | `spinUpSeconds` | So lange muss der Abzug vor dem ersten Schuss gehalten werden |
-| `look` | Aussehen des Schusses: `bullet`, `hidden` (kein Mündungsfeuer, keine Spur), `flame`, `spark`, `confetti`, `paint` |
+| `look` | Aussehen des Schusses: `bullet`, `hidden` (nur ein schwaches Glimmen an der Mündung, keine Spur), `flame`, `spark`, `confetti`, `paint` |
 | `loudness` | 0 bis 1, wie weit man den Schuss hört. Auch Bots richten sich danach |
 | `party` | Spaßwaffe. Es gibt sie nur in Modi, die solche Waffen erlauben |
 
@@ -404,7 +450,7 @@ game.on("ActionPressed", function(event)
 end)
 ```
 
-Tasten heißen wie in Godot: `"F"`, `"F5"`, `"Shift"`, Ziffern `"Key5"`. Vom Spiel belegt sind `W` `A` `S` `D` `E` `R` `Q` `G` `B` `M`, Ziffern, Leertaste, `Shift`, `Ctrl`, `Tab`, `Esc`, `F1` und `F2`, vom Grundspiel als Mod `N`, `X`, `C` und `T`.
+Tasten heißen wie in Godot: `"F"`, `"F5"`, `"Shift"`, Ziffern `"Key5"`. Vom Spiel belegt sind `W` `A` `S` `D` `E` `R` `Q` `G` `B` `M` `V`, Ziffern, Leertaste, `Shift`, `Ctrl`, `Tab`, `Esc`, `F1` und `F2`, vom Grundspiel als Mod `N`, `X`, `C` und `T`.
 
 Objekte haben `id`, `position()`, `set_position(p)`, `velocity()`, `set_velocity(v)`, `exists()` und `remove()`. Positionen sind `{ x = 1, y = 2, z = 3 }` oder `{ 1, 2, 3 }`.
 

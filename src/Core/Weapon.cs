@@ -173,10 +173,40 @@ public sealed record Weapon
 
     public float ZoomSpread { get; init; }
     public float ZoomSpeedFactor { get; init; } = 1;
+
+    /// <summary>How quickly the view comes back after the last shot: 8 needs about 0.4 seconds, 4 about twice as long.</summary>
     public float RecoilRecoveryPerSecond { get; init; } = 8;
+
+    /// <summary>Time after a shot before the return starts.</summary>
+    public float? RecoilHoldSeconds { get; init; }
+
+    /// <summary>Random part of every kick as a share of its step in the pattern.</summary>
+    public float? RecoilRandom { get; init; }
+
+    /// <summary>Degrees of additional spread for every shot of a long burst.</summary>
+    public float? BloomPerShot { get; init; }
+
+    public float? BloomMax { get; init; }
 
     /// <summary>Fixed pattern: total offset in degrees (right, up) after 0, 1, 2 ... shots.</summary>
     public IReadOnlyList<float[]> Recoil { get; init; } = [[0, 0]];
+
+    /// <summary>The first one is active in a new weapon. Without a list they follow from "automatic" and "burst".</summary>
+    public IReadOnlyList<FireMode>? FireModes { get; init; }
+
+    public AimInfo? Aim { get; init; }
+
+    public WeaponCycle Cycle { get; init; }
+
+    public ReloadStyle ReloadStyle { get; init; }
+
+    /// <summary>What flies out of the weapon.</summary>
+    public CaseKind? Cases { get; init; }
+
+    public SwingStyle Swing { get; init; }
+
+    /// <summary>Size of the fire at the muzzle, 1 is that of a rifle.</summary>
+    public float? Flash { get; init; }
 
     /// <summary>Reference to a model file, or null for a placeholder.</summary>
     public string? Model { get; init; }
@@ -193,6 +223,44 @@ public sealed record Weapon
 
     [JsonIgnore]
     public bool HasZoom => ZoomFov > 0;
+
+    /// <summary>Aims over its sights. Weapons with a scope use <see cref="HasZoom"/>.</summary>
+    [JsonIgnore]
+    public bool CanAim => !HasZoom && !IsGrenade && Class != WeaponClass.Melee && Aim?.Enabled != false;
+
+    [JsonIgnore]
+    public float AimFov => Aim?.Fov ?? WeaponDefaults.AimFov(Class);
+
+    [JsonIgnore]
+    public float AimSpreadFactor => Aim?.SpreadFactor ?? WeaponDefaults.AimSpread(Class);
+
+    [JsonIgnore]
+    public float AimSpeedFactor => Aim?.SpeedFactor ?? WeaponDefaults.AimSpeed(Class);
+
+    [JsonIgnore]
+    public float AimSeconds => Aim?.Seconds ?? WeaponDefaults.AimSeconds(Class);
+
+    /// <summary>What the player can choose from, never empty.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<FireMode> Modes => FireModes is { Count: > 0 } ? FireModes : WeaponDefaults.FireModes(this);
+
+    [JsonIgnore]
+    public float RecoilHold => RecoilHoldSeconds ?? WeaponDefaults.RecoilHold(Class);
+
+    [JsonIgnore]
+    public float RecoilShake => RecoilRandom ?? WeaponDefaults.RecoilRandom(Class);
+
+    [JsonIgnore]
+    public float BloomEachShot => BloomPerShot ?? WeaponDefaults.Bloom(Class).PerShot;
+
+    [JsonIgnore]
+    public float MostBloom => BloomMax ?? WeaponDefaults.Bloom(Class).Most;
+
+    [JsonIgnore]
+    public CaseKind CaseKind => Cases ?? WeaponDefaults.Cases(this);
+
+    [JsonIgnore]
+    public float FlashSize => Flash ?? WeaponDefaults.Flash(this);
 
     public int FireIntervalTicks(int tickRate) => Ticks(FireRateRpm, tickRate);
 
@@ -322,6 +390,9 @@ public sealed class WeaponCatalog
                 && weapon is { SpinUpSeconds: >= 0 and <= 10 } && weapon.Projectile is null or { Speed: > 0 and <= 200, Radius: >= 0 and <= 50 } && weapon.Burn is null or { DamagePerSecond: >= 0, Seconds: >= 0 and <= 60 }
                 && weapon.Grenade is null or { Radius: >= 0 and <= 100, FuseSeconds: >= 0, DurationSeconds: >= 0 and <= 300 }
                 && weapon.Side is null or "attackers" or "defenders"
+                && weapon is { RecoilRecoveryPerSecond: > 0 and <= 100, RecoilHoldSeconds: null or (>= 0 and <= 5), RecoilRandom: null or (>= 0 and <= 2), BloomPerShot: null or (>= 0 and <= 10), BloomMax: null or (>= 0 and <= 20), Flash: null or (>= 0 and <= 5) }
+                && weapon.Aim is null or { Fov: null or (>= 10 and <= 90), SpreadFactor: null or (>= 0 and <= 1), SpeedFactor: null or (> 0 and <= 1), Seconds: null or (>= 0 and <= 2), Sight: null or { Length: 3 }, Eye: null or (>= 0.03f and <= 1) }
+                && (weapon.FireModes is null || (weapon.FireModes.Count > 0 && weapon.FireModes.Distinct().Count() == weapon.FireModes.Count && (weapon.Burst > 1 || !weapon.FireModes.Contains(FireMode.Burst))))
                 && weapon.Recoil.Count > 0 && weapon.Recoil.All(step => step.Length == 2);
             if (!valid)
             {

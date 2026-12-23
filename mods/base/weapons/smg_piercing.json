@@ -24,6 +24,10 @@
   "spreadStanding": 0.6,
   "spreadRunning": 1.4,
   "spreadInAir": 6.5,
+  "aim": {"eye": 0.2, "dot": true},
+  "burst": 3,
+  "burstRpm": 950,
+  "fireModes": ["automatic", "burst", "single"],
   "recoilRecoveryPerSecond": 9,
   "recoil": [
     [0, 0],

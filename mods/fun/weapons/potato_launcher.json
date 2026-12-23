@@ -23,6 +23,10 @@
   "spreadStanding": 0.4,
   "spreadRunning": 2,
   "spreadInAir": 5,
+  "aim": {"eye": 0.2, "dot": true},
+  "cycle": "none",
+  "reloadStyle": "front",
+  "flash": 0.5,
   "recoilRecoveryPerSecond": 6,
   "recoil": [
     [0, 0],

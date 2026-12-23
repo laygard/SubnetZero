@@ -8,12 +8,12 @@ Stand der Liste des Besitzers. **Ursache** ist im Code geprüft.
 |---|---|---|
 | Nur Arme und Waffe werfen Schatten | Der eigene Körper wird nicht gezeichnet | Körper |
 | LOD wirkt seltsam | Modelle haben keine LOD-Stufen. Verdacht: Schatten enden sichtbar nach 40 bis 70 m | Körper |
-| Mündungsfeuer oder Schussanimation fehlt | Je Waffe zu prüfen | Waffen |
-| Einige Waffen ohne Rückstoß, Rückstoß endet abrupt | Werte sind da, die Ansicht springt zu schnell zurück | Waffen |
+| Mündungsfeuer oder Schussanimation fehlt | Erledigt. Fehlte bei Schalldämpfern und Werfern und beim Blick durch das Zielfernrohr | Waffen |
+| Einige Waffen ohne Rückstoß, Rückstoß endet abrupt | Erledigt: schneller Stoß, kurzer Halt, weiche Rückkehr | Waffen |
 | Keine Reaktion auf eigene Treffer, keine Richtung | Es gibt nur einen Ton | HUD |
-| Keine Nachlade-Animation | Die Waffe senkt sich nur ab | Waffen |
-| Keine Hülsen und Magazine | Fehlt | Waffen |
-| Keine Nahkampf-Animation | Fehlt | Waffen |
+| Keine Nachlade-Animation | Erledigt | Waffen |
+| Keine Hülsen und Magazine | Erledigt | Waffen |
+| Keine Nahkampf-Animation | Erledigt | Waffen |
 | Waffen klingen gleich oder gar nicht | Jede Waffe hat eigene Dateien. Lautstärke und Unterschiede zu prüfen | Körper |
 | Keine Schritte | Andere haben welche, die eigenen fehlen | Körper |
 | Leichen verschwinden sofort | Nur kurze feste Zeit | Körper |
@@ -25,8 +25,8 @@ Stand der Liste des Besitzers. **Ursache** ist im Code geprüft.
 | Eigener Schaden je Waffe | Ist da, siehe `docs/WAFFEN.md` | fertig |
 | Klänge austauschbar | Geht über Mods, siehe `docs/MODS.md` | fertig |
 | Jeder gegen jeden und Teams, Friendly Fire | Ist da, aber schwer zu finden | Regeln |
-| Feuermodus umschalten | Fehlt | Waffen |
-| Zielen über Kimme und Korn | Nur Zielfernrohre | Waffen |
+| Feuermodus umschalten | Erledigt, Taste `V` | Waffen |
+| Zielen über Kimme und Korn | Erledigt | Waffen |
 | Ausrüstung wie bei Taktik-Shootern, Waffen aufheben | Aufheben ist da, Anzeige fehlt | HUD |
 | Eigene Waffen je Seite | Fertig, abschaltbar | Regeln |
 | Zuschauen nach dem Tod | Erst in Modi mit Runden | HUD |

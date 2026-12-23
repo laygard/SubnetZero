@@ -28,11 +28,14 @@
     "damagePerSecond": 12,
     "seconds": 3
   },
+  "aim": {"eye": 0.1},
+  "cycle": "none",
+  "reloadStyle": "belt",
   "recoilRecoveryPerSecond": 10,
   "recoil": [
     [0, 0],
-    [0.2, 0.3],
-    [-0.2, 0.5]
+    [0.2, 0.45],
+    [-0.2, 0.7]
   ],
   "sounds": {
     "shot": ["assets/sounds/weapons/flamethrower_shot_1.ogg", "assets/sounds/weapons/flamethrower_shot_2.ogg", "assets/sounds/weapons/flamethrower_shot_3.ogg"],
