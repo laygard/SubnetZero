@@ -196,6 +196,8 @@ def pitched(x0, z0, x1, z1, y, tint=(255, 250, 244), wall=CREAM, over=0.32, rise
                 normals.append(normal)
         from geometry import quads
         mesh.add(ROOF, points, normals, quads(np.arange(10).reshape(2, 5)), tone)
+        # Closed below, because it reaches over the edge of the roof
+        mesh.add(ROOF, [points[0], points[4], points[9], points[5]], [-up] * 4, [[0, 1, 2], [0, 2, 3]], shade(tone, 0.6))
 
     count = round((end - start + 2 * over) / 0.24)
     for side in (-1, 1):
@@ -594,7 +596,12 @@ def church():
     mesh.extrude([(2.0, y + 3.95), (8.0, y + 3.95), (5, y + 5.1)], -21, -18.85, 2, STUCCO, LEMON)
     for s in (-1, 1):
         points = [(5 + s * 3.2, y + 3.93, -18.7), (5, y + 5.2, -18.7), (5, y + 5.2, -21), (5 + s * 3.2, y + 3.93, -21)]
-        mesh.add(ROOF, points, [(s * 0.37, 0.93, 0)] * 4, [[0, 1, 2], [0, 2, 3]], (255, 250, 244))
+        up = np.array((0, 0.1, 0))
+        mesh.add(ROOF, np.array(points) + up, [(s * 0.37, 0.93, 0)] * 4, [[0, 1, 2], [0, 2, 3]], (255, 250, 244))
+        mesh.add(WOOD, points, [(-s * 0.37, -0.93, 0)] * 4, [[0, 1, 2], [0, 2, 3]], BEAM)
+        for i, out in ((0, (0, 0, 1)), (2, (0, 0, -1)), (3, (s, 0, 0))):
+            p, q = np.array(points[i]), np.array(points[(i + 1) % 4])
+            mesh.add(ROOF, [p, q, q + up, p + up], [out] * 4, [[0, 1, 2], [0, 2, 3]], (190, 180, 170))
     for a in (1.6, 8.4):
         front.box(a - 0.4, y + 2.2, a + 0.4, y + 4.4, -0.02, 0.05, STUCCO, LEMON, 0)
         front.flat(a - 0.28, y + 2.32, a + 0.28, y + 4.28, 0.056, "window", (110, 130, 170))
@@ -856,7 +863,7 @@ def main():
         Walk(plan).picture(sys.argv[sys.argv.index("--plan") + 1], 18)
         return
     surroundings()
-    plan.finish(folder, rays, large=1.05, narrow=3.0, amount=0.018, high=0.03)
+    plan.finish(folder, rays, large=1.15, narrow=3.4, amount=0.018, high=0.03)
 
 
 if __name__ == "__main__":

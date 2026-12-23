@@ -446,6 +446,8 @@ def blast_wall(low, high, hazard=True):
         a[x] += 0.008
         b[x] -= 0.008
         mesh.box(a, b, CONCRETE, shade((236, 232, 224), random.uniform(0.86, 1.0)), 0.03, 0.8, skip=("-y",))
+    # Closes the joints between the plates.
+    mesh.box(low + 0.05 * np.array((1, 0, 1)), high - 0.05, CONCRETE, (120, 116, 110), 0, 2, skip=("-y",))
     for face in [f for f in around(low, high) if f.axis != x]:
         for i in range(count):
             a = low[x] + (high[x] - low[x]) * (i + 0.5) / count
