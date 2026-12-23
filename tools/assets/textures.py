@@ -211,6 +211,104 @@ def metal(folder, name, paint, dark, seed, first_chip=0.62):
     save(folder, name, base, height, 0.5 + 0.06 * soft + 0.38 * chips + 0.15 * halo, 0.15 * (1 - chips), depth=0.004)
 
 
+def stucco(folder):
+    """Lime plaster in an almost white tone, for painted houses and for mud brick. The parts of the map bring the color."""
+    fine, soft, lumps = noise(61, 0.55, 40), noise(62, 1.8), noise(63, 1.0, 9, 140)
+    strokes = noise(64, 0.9, 6, 260, (1, 5)) * 0.5 + noise(65, 0.9, 6, 260, (5, 1)) * 0.5
+    field = np.abs(noise(66, 1.5, 3, 160))
+    cracks = (1 - smoothstep(0.003, 0.012, field)) * smoothstep(0.3, 0.6, noise(67, 1.8, 2))
+    base = mix(color((226, 223, 215)), color((206, 201, 190)), (0.5 + 0.5 * soft)[..., None])
+    base = base * (1 + 0.03 * fine + 0.05 * lumps + 0.03 * strokes - 0.45 * cracks)[..., None]
+    save(folder, "stucco", base, 0.6 + 0.1 * lumps + 0.12 * strokes + 0.035 * fine - 0.3 * cracks, 0.92 + 0.04 * fine, depth=0.012, meters=2.5)
+
+
+def sand(folder):
+    x, y = grid()
+    fine, soft = noise(71, 0.3, 60), noise(72, 1.7)
+    bend = noise(73, 1.8, 1, 12)
+    ripples = np.sin(2 * np.pi * (17 * y + 1.4 * bend)) * smoothstep(-0.3, 0.6, noise(74, 1.7, 2))
+    stones = smoothstep(0.72, 0.84, noise(75, 0.4, 24, 90))
+    base = mix(color((205, 177, 134)), color((183, 153, 112)), (0.5 + 0.5 * soft)[..., None])
+    base = base * (1 + 0.06 * fine + 0.04 * ripples)[..., None]
+    base = mix(base, color((150, 134, 112)), (0.75 * stones)[..., None])
+    save(folder, "sand", base, 0.4 + 0.08 * ripples + 0.05 * fine + 0.1 * soft + 0.28 * stones, 0.95, depth=0.014, meters=3.0)
+
+
+def paving(folder):
+    """Flagstones in rows of different height."""
+    x, y = grid()
+    random = np.random.default_rng(81)
+    warp = noise(82, 1.3, 5, 90) * 0.0035
+    px, py = (x + warp) % 1, (y - warp) % 1
+    edges = np.array([0, 0.11, 0.25, 0.37, 0.52, 0.64, 0.75, 0.89, 1.0])
+    row = np.clip(np.searchsorted(edges, py, side="right") - 1, 0, 7)
+    gap, tone, warm = np.zeros((SIZE, SIZE)), np.zeros((SIZE, SIZE)), np.zeros((SIZE, SIZE))
+    for i in range(8):
+        cuts = np.cumsum(random.uniform(0.7, 1.5, 5))
+        cuts = np.concatenate([[0], cuts / cuts[-1]])
+        shift = random.random()
+        inside = row == i
+        along = (px[inside] + shift) % 1
+        number = np.clip(np.searchsorted(cuts, along, side="right") - 1, 0, 4)
+        side = np.minimum(along - cuts[number], cuts[number + 1] - along)
+        height = np.minimum(py[inside] - edges[i], edges[i + 1] - py[inside])
+        gap[inside] = np.minimum(side, height)
+        tone[inside], warm[inside] = random.random(5)[number], random.random(5)[number]
+    fine, soft, pits = noise(83, 0.5, 30), noise(84, 1.6, 3), smoothstep(0.5, 0.8, noise(85, 0.4, 30, 180))
+    stone = smoothstep(0.003, 0.0085, gap + 0.0016 * noise(86, 0.7, 20))
+    base = mix(color((176, 166, 148)), color((143, 136, 124)), tone[..., None])
+    base = mix(base, color((178, 154, 122)), (0.45 * warm ** 2)[..., None])
+    base = base * (1 + 0.06 * fine + 0.06 * soft - 0.2 * pits)[..., None]
+    joint = color((104, 94, 78)) * (1 + 0.15 * fine)[..., None]
+    base = mix(joint, base, stone[..., None])
+    save(folder, "paving", base, 0.3 + stone * (0.42 + 0.1 * (tone - 0.5) + 0.05 * soft + 0.03 * fine - 0.1 * pits), 0.88 - 0.14 * stone, depth=0.014, meters=2.4)
+
+
+def tiles(folder):
+    """Square tiles of a swimming pool, almost white. The parts of the map bring the color."""
+    x, y = grid()
+    count = 8
+    random = np.random.default_rng(91)
+    tone = random.random((count, count))[(y * count).astype(int), (x * count).astype(int)]
+    fx, fy = (x * count) % 1, (y * count) % 1
+    edge = np.minimum.reduce([fx, 1 - fx, fy, 1 - fy])
+    tile = smoothstep(0.022, 0.045, edge)
+    fine, soft = noise(92, 0.6, 30), noise(93, 1.6)
+    dirt = smoothstep(0.1, 0.9, noise(94, 1.3, 3))
+    base = mix(color((232, 234, 232)), color((214, 218, 217)), tone[..., None]) * (1 + 0.012 * fine)[..., None]
+    joint = mix(color((168, 168, 162)), color((122, 120, 112)), dirt[..., None])
+    base = mix(joint, base, tile[..., None])
+    save(folder, "tiles", base, 0.4 + 0.4 * tile + 0.02 * soft, 0.75 - 0.55 * tile + 0.12 * dirt * tile, depth=0.004, meters=1.2)
+
+
+def grass(folder):
+    fine, soft = noise(95, 0.2, 90), noise(96, 1.5, 3)
+    blades = noise(97, 0.35, 40, 460, (1, 4)) * 0.6 + noise(98, 0.35, 40, 460, (3, 1)) * 0.5
+    dry = smoothstep(0.1, 0.9, noise(99, 1.3, 3))
+    base = mix(color((66, 92, 38)), color((104, 126, 56)), np.clip(0.5 + 0.55 * blades, 0, 1)[..., None])
+    base = mix(base, color((148, 140, 84)), (0.42 * dry)[..., None]) * (1 + 0.12 * fine + 0.08 * soft)[..., None]
+    save(folder, "grass", base, 0.5 + 0.2 * blades + 0.06 * fine, 0.95, depth=0.016, meters=2.5)
+
+
+def roof_tiles(folder):
+    """Rows of clay tiles, upright on walls and seen from above on roofs."""
+    x, y = grid()
+    columns, rows = 10, 7
+    random = np.random.default_rng(101)
+    row = np.floor(y * rows).astype(int)
+    column = np.floor(x * columns).astype(int)
+    tone, hue = (random.random((rows, columns))[row, column] for _ in range(2))
+    fx, fy = (x * columns) % 1, (y * rows) % 1
+    round_top = np.sqrt(np.clip(1 - ((fx - 0.5) * 2) ** 2, 0, 1))
+    lip = smoothstep(0.0, 0.05, fy) * (1 - smoothstep(0.97, 1.0, fy))
+    fine, soft, moss = noise(102, 0.5, 30), noise(103, 1.6), smoothstep(0.35, 0.9, noise(104, 1.2, 4))
+    base = mix(color((178, 98, 62)), color((142, 76, 52)), tone[..., None])
+    base = mix(base, color((200, 142, 98)), (0.5 * hue ** 2)[..., None])
+    base = base * ((0.5 + 0.5 * round_top) * (0.6 + 0.4 * lip) * (1 + 0.08 * fine + 0.06 * soft))[..., None]
+    base = mix(base, color((92, 88, 62)), (0.35 * moss)[..., None])
+    save(folder, "roof_tiles", base, 0.1 + 0.55 * round_top + 0.22 * fy * lip + 0.02 * fine, 0.9, depth=0.05)
+
+
 if __name__ == "__main__":
     target = sys.argv[1]
     os.makedirs(target, exist_ok=True)
@@ -224,3 +322,9 @@ if __name__ == "__main__":
     metal(target, "metal_light", (218, 218, 214), (196, 196, 191), 100, 0.98)
     asphalt(target)
     cladding(target)
+    stucco(target)
+    sand(target)
+    paving(target)
+    tiles(target)
+    grass(target)
+    roof_tiles(target)

@@ -21,6 +21,7 @@ public sealed class ModAssets(ModContent content) : IDisposable
     private readonly Dictionary<string, AudioStream?> m_Sounds = [];
     private readonly Dictionary<string, int> m_LastTake = [];
     private readonly Dictionary<string, StandardMaterial3D> m_Surfaces = [];
+    private ShaderMaterial? m_Water;
     private static readonly ImageTexture m_Stains = CreateStains();
 
     public ModContent Content => content;
@@ -111,6 +112,10 @@ public sealed class ModAssets(ModContent content) : IDisposable
             if (content.Materials.ContainsKey(name))
             {
                 mesh.SetSurfaceOverrideMaterial(index, Surface(name));
+            }
+            else if (name == WaterSurface.Name)
+            {
+                mesh.SetSurfaceOverrideMaterial(index, m_Water ??= WaterSurface.Create());
             }
         });
     }

@@ -1,0 +1,485 @@
+"""Builds the map "Freibad": a small public open-air pool of the sixties, somewhere at the edge of a town.
+
+Usage: python freibad.py <mods/base> [rays] [--plan picture.png]
+Layout: an L-shaped basin (swimming lanes and a shallow bay) between four different sides: the long changing block with its
+walk-through cubicles in the west, concrete seat steps in the north, the pump house and the diving platform in the east,
+the lawn with hedges, a paddling pool and the kiosk in the south.
+"""
+import math
+import sys
+
+import numpy as np
+
+import map_kit as kit
+from map_kit import Face, METAL, CONCRETE, WOOD, around, ground, line, mesh, random, shade
+from map_plan import Plan
+from map_scenery import (GRASS, PAVING, ROOF, SAND, STUCCO, TILES, bench, cloth, gabled, hedge, hills, outside, parasol, tree, water)
+
+AQUA, NAVY, SUNNY, MINT, WHITE_PAINT = (150, 205, 222), (58, 92, 142), (240, 196, 84), (166, 208, 190), (246, 244, 236)
+SLAB, WARM = (236, 230, 216), (226, 214, 194)
+plan = Plan("freibad", 25, 19, 11)
+
+
+def land():
+    pool = (TILES, AQUA)
+    plan.ground([
+        (-25, -19, 25, 19, 0, GRASS, (236, 240, 220)),
+        (-25, -19, -13, 11, 0, PAVING, SLAB), (-13, -10.6, 15, 8.4, 0, PAVING, SLAB), (15, -8, 25, -5.6, 0, PAVING, SLAB), (3.4, 8.4, 20, 16.4, 0, PAVING, WARM),
+        (16.4, -4.6, 24.6, 4.6, -0.2, SAND, (255, 246, 228), (WOOD, (190, 160, 130))),
+        (-9, -6, 9, 2, -1.2, *pool, pool), (-9, 2, -1, 7, -0.6, *pool, pool),
+        (-12.6, 10.6, -5.4, 16, -0.4, TILES, (166, 214, 226), pool),
+    ])
+    white = (244, 246, 244)
+    plan.stairs(-9, -6, -6.6, -2, -1.2, 0, "-x", TILES, white, NAVY)
+    plan.stairs(0, -6, 5, -3.6, -1.2, 0, "-z", TILES, white, NAVY)
+    plan.stairs(6.6, -2, 9, 2, -1.2, 0, "+x", TILES, white, NAVY)
+    plan.stairs(1, -0.4, 5, 2, -1.2, 0, "+z", TILES, white, NAVY)
+    plan.stairs(-9, 0.8, -1, 2, -1.2, -0.6, "+z", TILES, white, NAVY)
+    plan.stairs(-9, 5.8, -1, 7, -0.6, 0, "+z", TILES, white, NAVY)
+    plan.stairs(-12.6, 14.8, -5.4, 16, -0.4, 0, "+z", TILES, white, NAVY)
+    plan.stairs(-12.6, 10.6, -5.4, 11.4, -0.4, 0, "-z", TILES, white, NAVY)
+    water(-9, -6, 9, 2, -0.16)
+    water(-9, 2, -1, 7, -0.16)
+    water(-12.6, 10.6, -5.4, 16, -0.14)
+    # Rim of the basins: light stones, a dark line and a gutter
+    for x0, z0, x1, z1 in ((-9.4, -6.4, 9.4, -6), (9, -6, 9.4, 2.4), (-1, 2, 9, 2.4), (-1, 2.4, -0.6, 7.4), (-9.4, 7, -1, 7.4), (-9.4, -6, -9, 7),
+                           (-12.9, 10.3, -5.1, 10.6), (-12.9, 16, -5.1, 16.3), (-12.9, 10.6, -12.6, 16), (-5.4, 10.6, -5.1, 16)):
+        mesh.box((x0, -0.03, z0), (x1, 0.012, z1), TILES, WHITE_PAINT, 0.005, 1.2, ("-y",))
+    # Lanes on the bottom and their numbers at the edge
+    for i, z in enumerate((-4.6, -3.0, -1.4)):
+        for a, b in ((-6.2, -0.4), (-0.4, 6.2)):
+            line((a, z), (b, z), 0.22, (30, 56, 104), -1.2, 0.95)
+        ground(str(i + 1), 9.75, z, 0.45, 0.8, 90, tint=(40, 70, 120), alpha=0.9, sheet="markings")
+    for x, z, name in ((-9.8, -4, "1"), (2.4, -6.9, "1"), (-4, 7.9, "2")):
+        ground(name, x, z, 0.4, 0.7, 0, tint=(40, 70, 120), alpha=0.8, sheet="markings")
+    for x, z, size in ((-11, -8, 3), (10.8, 3.4, 2.6), (1.6, 5.4, 3), (6, 9.6, 3.4), (17, -7, 2.5), (-11.4, 2, 2.4), (-19, 9.6, 3)):
+        ground("grime", x, z, size, size, random.uniform(0, 360), alpha=0.6)
+    for x, z, size in ((-10.6, -1.5, 1.6), (0.6, 3.6, 2.0), (10.6, -0.6, 1.5), (3, -7.6, 1.7), (-7, 8.2, 1.4)):
+        ground("puddle", x, z, size, size * 0.8, random.uniform(0, 360), alpha=0.75)
+    for x, z in ((-11.8, -5), (-11.8, 4.2), (11.4, 5.6), (2.2, 7.4)):
+        ground("drain", x, z, 0.8, 0.4, 0, tint=(215, 212, 206))
+    # Path through the grass
+    for i, (x, z) in enumerate(((-3.6, 9.2), (-3.2, 10.6), (-2.9, 12.0), (-2.8, 13.4), (-2.2, 14.8), (-1.0, 16.0), (0.6, 16.6), (2.2, 16.6))):
+        mesh.box((x - 0.42, -0.02, z - 0.42), (x + 0.42, 0.018, z + 0.42), PAVING, shade(SLAB, random.uniform(0.9, 1)), 0.01, None, ("-y",))
+
+
+def fence():
+    """The border: hedges, a plastered wall and boards, in turns."""
+    wall = (238, 226, 200)
+    for x0, z0, x1, z1 in ((-25, -19, 25, -18.7), (-25, -18.7, -24.7, 19)):
+        plan.solid((x0, 0, z0), (x1, 2.6, z1), STUCCO, wall)
+        mesh.box((x0 - 0.05, 2.6, z0 - 0.05), (x1 + 0.05, 2.7, z1 + 0.05), CONCRETE, (232, 228, 220), 0.02, 1.5)
+    hedge(plan, -24.7, 18.3, 25, 19, 2.7)
+    hedge(plan, 24.3, 5.4, 25, 18.3, 2.7)
+    # Wooden boards behind the sand
+    plan.hidden((24.7, -0.2, -8), (25, 2.7, 5.4), WOOD)
+    for i in range(round(13.4 / 0.18)):
+        z = -8 + i * 0.18
+        mesh.box((24.74, 0.02, z + 0.006), (24.8, 2.62 + 0.05 * (i % 2), z + 0.174), WOOD, shade((206, 176, 140), random.uniform(0.8, 1.05)), 0)
+    mesh.box((24.8, -0.2, -8), (24.98, 2.68, 5.4), WOOD, (120, 96, 74), 0, 1.5)
+    mesh.box((24.71, 2.66, -8), (24.99, 2.72, 5.4), WOOD, (170, 140, 110), 0.01, 2)
+    for y in (0.5, 2.1):
+        mesh.box((24.69, y, -8), (24.75, y + 0.1, 5.4), WOOD, (150, 118, 88), 0, 2)
+
+
+def roof_plate(x0, z0, x1, z1, y, tint=(238, 236, 228), edge=SUNNY, thick=0.22, hole=None):
+    """Flat roof of the sixties: a thin plate with a colored edge. hole: (x0, z0, x1, z1) that is open to the sky."""
+    a, b, c, d = hole or (x1, z1, x1, z1)
+    for p, q, r, s in ((x0, z0, a, z1), (c, z0, x1, z1), (a, z0, c, b), (a, d, c, z1)) if hole else ((x0, z0, x1, z1),):
+        plan.solid((p, y, q), (r, y + thick, s), CONCRETE, tint, 0, 1.1)
+    if hole:
+        # Thin bars across the opening
+        for z in np.arange(b + 1.5, d - 0.5, 1.5):
+            plan.solid((a, y + 0.06, z - 0.05), (c, y + 0.16, z + 0.05), METAL, (246, 244, 236), 0)
+    for face in around(np.array((x0, y, z0)), np.array((x1, y + thick, z1))):
+        face.box(face.start - 0.01, y + 0.03, face.end + 0.01, y + thick + 0.03, -0.02, 0.03, METAL, edge, 0.008, 2)
+
+
+def changing_block():
+    """Two corridors with cubicles in between that have a door on both sides, and showers on the outside."""
+    x0, x1, z0, z1 = -23.6, -14.6, -10, 8
+    height, paint = 2.7, (250, 246, 232)
+    plan.wall(x0, z0, x0 + 0.2, z1, 0, height, STUCCO, paint, [(-7.6, -6.4, 1.7, 2.3), (-3.6, -2.4, 1.7, 2.3), (0.4, 1.6, 1.7, 2.3), (4.4, 5.6, 1.7, 2.3)])
+    plan.wall(x1 - 0.2, z0, x1, z1, 0, height, STUCCO, paint, [(-8, -6, 0, 2.2), (-2, 0, 0, 2.2), (5, 7, 0, 2.2)])
+    ends = [(-22.6, -21, 0, 2.2), (-17.6, -16, 0, 2.2)]
+    plan.wall(x0 + 0.2, z0, x1 - 0.2, z0 + 0.2, 0, height, STUCCO, paint, ends)
+    plan.wall(x0 + 0.2, z1 - 0.2, x1 - 0.2, z1, 0, height, STUCCO, paint, ends)
+    roof_plate(x0 - 0.3, z0 - 0.5, x1 + 1.9, z1 + 0.5, height, hole=(-21.2, -9, -17.6, 7))
+    # Cubicles: every one can be entered from the shoe side, most of them also lead to the pool side.
+    a, b, count = -20.4, -18.4, 11
+    pitch = (z1 - z0 - 0.8) / count
+    colors = [(226, 96, 72), (240, 190, 70), (86, 158, 170), (120, 172, 116)]
+    for i in range(count + 1):
+        z = z0 + 0.4 + i * pitch
+        plan.solid((a, 0, z - 0.04), (b, 2.1, z + 0.04), METAL, (232, 230, 220), 0.006)
+        for x in (a, b):
+            mesh.box((x - 0.035, 0, z - 0.05), (x + 0.035, 2.14, z + 0.05), METAL, (150, 156, 158), 0)
+    for i in range(count):
+        low, high = z0 + 0.44 + i * pitch, z0 + 0.36 + (i + 1) * pitch
+        tint = colors[i % 4]
+        closed = {2: b, 5: a, 8: b, 9: a}.get(i)
+        if closed is not None:
+            plan.solid((closed - 0.03, 0.12, low), (closed + 0.03, 2.0, high), METAL, tint, 0.008)
+        # Open doors lie flat against the partition
+        for x, s in ((a, 1), (b, -1)):
+            if closed != x:
+                mesh.box((x + s * 0.02, 0.14, high - 0.045), (x + s * 0.85, 1.98, high - 0.004), METAL, tint, 0)
+                mesh.box((x + s * 0.72, 1.0, high - 0.07), (x + s * 0.78, 1.12, high - 0.045), METAL, (190, 194, 196), 0)
+        if i in (2, 5, 8, 9):
+            x = a + 1.55 if closed == b else a + 0.45
+            plan.solid((x - 0.2, 0.36, low + 0.02), (x + 0.2, 0.42, high - 0.02), WOOD, (214, 184, 148), 0.008)
+    for x in (a, b):
+        plan.solid((x - 0.03, 2.1, z0 + 0.4), (x + 0.03, 2.16, z1 - 0.4), METAL, (150, 156, 158), 0)
+    # Lockers along the outer wall
+    for start, end in ((-9.0, -5.4), (-1.6, 2.6)):
+        plan.hidden((x0 + 0.2, 0, start), (x0 + 0.62, 1.55, end), METAL)
+        n = round((end - start) / 0.4)
+        for i in range(n):
+            z = start + (end - start) * i / n
+            for k in range(2):
+                mesh.box((x0 + 0.2, 0.05 + k * 0.75, z + 0.004), (x0 + 0.61, 0.79 + k * 0.75, z + (end - start) / n - 0.004), METAL, shade(MINT, random.uniform(0.93, 1.0)), 0.006)
+                mesh.box((x0 + 0.61, 0.4 + k * 0.75, z + 0.06), (x0 + 0.63, 0.46 + k * 0.75, z + 0.1), METAL, (120, 124, 126), 0)
+        mesh.box((x0 + 0.2, 0, start), (x0 + 0.58, 0.06, end), CONCRETE, (200, 196, 188), 0)
+        mesh.box((x0 + 0.2, 1.54, start), (x0 + 0.62, 1.555, end), METAL, shade(MINT, 0.9), 0)
+    # Washing place at the southern end of the barefoot corridor, a mirror over it
+    plan.solid((-17.2, 0.72, 2.2), (-15.2 + 0.4, 0.86, 4.2), TILES, WHITE_PAINT, 0.02)
+    plan.solid((-15.4, 0, 2.3), (-14.8, 0.72, 4.1), TILES, (214, 226, 226), 0.01)
+    inner = Face(np.array((x1 - 0.2, 0, z0)), np.array((x1 - 0.2, height, z1)), "-x")
+    # Tiles up to the height of the hands, inside and on the pool side
+    outside = Face(np.array((x0, 0, z0)), np.array((x1, height, z1)), "+x")
+    for face, out in ((outside, 0.012), (inner, 0.012)):
+        for p, q in ((z0 + 0.02, -8), (-6, -2), (0, 5), (7, z1 - 0.02)):
+            face.box(p, 0, q, 1.45, -0.02, out, TILES, (186, 220, 228), 0, 1.0)
+            face.box(p, 1.45, q, 1.51, -0.02, out + 0.012, TILES, NAVY, 0, 2)
+    # Showers under the roof on the pool side
+    for z in (-5.4, -4.4, -3.4, 1.0, 2.0, 3.0, 4.0):
+        outside.tube([(z, 1.15, 0.05), (z, 2.32, 0.05), (z, 2.4, 0.09)], 0.016, (206, 210, 212), sides=6)
+        mesh.lathe(outside.point(z, 2.38, 0.09), (0, -1, 0), [(0, 0.02), (0.05, 0.05), (0.07, 0.05)], METAL, (206, 210, 212), 10)
+        outside.box(z - 0.045, 1.12, z + 0.045, 1.2, 0, 0.07, METAL, (206, 210, 212), 0)
+        place = outside.point(z, 0, 0.55)
+        ground("drain", place[0], place[2], 0.36, 0.18, 0, tint=(225, 224, 220))
+    for z in (-9.6, -2.6, 0.6, 7.6):
+        plan.solid((-12.98, 0, z - 0.09), (-12.8, height, z + 0.09), METAL, WHITE_PAINT, 0.01)
+    for z, digit in ((-7, "1"), (-1, "2"), (6, "3")):
+        outside.decal(digit, z, 2.45, 0.24, 0.42, (40, 70, 120), 0.95, 0.012, sheet="markings")
+    outside.decal("no_entry", -8.6, 1.95, 0.34, 0.34, out=0.012)
+    outside.decal("exit", 7.5, 1.95, 0.34, 0.34, out=0.012)
+    outside.decal("warning", -2.5, 1.95, 0.34, 0.34, out=0.012)
+    for z in (-7, -2, 3):
+        for x in (-22.2, -16.6):
+            mesh.box((x - 0.06, height - 0.07, z - 0.6), (x + 0.06, height, z + 0.6), METAL, (220, 220, 214), 0)
+            mesh.box((x - 0.045, height - 0.09, z - 0.56), (x + 0.045, height - 0.065, z + 0.56), "lamp")
+    west = Face(np.array((x0, 0, z0)), np.array((x1, height, z1)), "-x")
+    west.dirt(z0, z1, 0, 0.5, 0.7)
+    for x in (-18.8, -23.0, -20.6):
+        Face(np.array((x0, 0, z0)), np.array((x1, height, z1)), "+z").decal("leak_1", x, 1.9, 0.8, 1.5, alpha=0.5)
+
+
+def seat_steps():
+    """Seat steps of concrete with wooden planks. Three flights of stairs lead up to the walkway in front of the wall."""
+    x0, x1, front, depth, rows = -11, 8, -10.6, 1.3, 4
+    aisles = [(-11, -9.4), (-2.4, -0.8), (6.4, 8)]
+    blocks = [(-9.4, -2.4), (-0.8, 6.4)]
+    for p, q in aisles:
+        plan.stairs(p, front - depth * rows, q, front, 0, 1.6, "-z", CONCRETE, (232, 226, 216), SUNNY)
+    for p, q in blocks:
+        for i in range(rows):
+            z = front - depth * i
+            plan.hidden((p, 0, front - depth * rows), (q, 0.4 * (i + 1), z), CONCRETE)
+            mesh.box((p, 0.4 * i, z - depth), (q, 0.4 * (i + 1), z), CONCRETE, shade((236, 230, 220), random.uniform(0.94, 1)), 0.02, 0.95, ("-y", "-z"))
+            for k in range(3):
+                mesh.box((p + 0.15, 0.4 * (i + 1) + 0.002, z - 0.14 - k * 0.13), (q - 0.15, 0.4 * (i + 1) + 0.03, z - 0.03 - k * 0.13), WOOD, shade((226, 180, 132), random.uniform(0.88, 1.05)), 0, 2.4)
+            face = Face(np.array((p, 0, z - depth)), np.array((q, 0.4 * (i + 1), z)), "+z")
+            for _ in range(3):
+                face.decal("leak_2", random.uniform(p + 0.5, q - 0.5), 0.4 * i + 0.2, 0.7, 0.4, alpha=0.5)
+    # Walkway at the top with a roof on slender posts
+    top = front - depth * rows
+    plan.solid((x0, 0, -18.7), (x1, 1.6, top), CONCRETE, (232, 226, 216), 0.02, skip=("-y",))
+    ground("grime", -4, -17.2, 3, 2, 10, 1.6)
+    plan.solid((x0 + 0.5, 4.3, -18.7), (x1 - 0.5, 4.46, -15.6), CONCRETE, WHITE_PAINT, 0.02, 1.2)
+    mesh.box((x0 + 0.44, 4.3, -15.62), (x1 - 0.44, 4.5, -15.56), METAL, SUNNY, 0.008, 3)
+    for x in (-9.8, -5.6, -1.6, 2.6, 6.8):
+        plan.solid((x - 0.08, 1.6, -16.18), (x + 0.08, 4.3, -16.02), METAL, WHITE_PAINT, 0.01)
+    plan.solid((x0, 1.6, -18.7), (x1, 4.3, -18.5), STUCCO, (120, 178, 196), 0.01)
+    back = Face(np.array((x0, 1.6, -18.7)), np.array((x1, 4.3, -18.5)), "+z")
+    # A wave painted on the wall, the sign of this pool
+    for k, tint in enumerate(((240, 238, 226), (242, 196, 84), (226, 96, 72))):
+        for i in range(60):
+            a, b = (x0 + 0.4 + (x1 - x0 - 0.8) * t / 60 for t in (i, i + 1))
+            ya, yb = (2.75 + k * 0.32 + 0.28 * math.sin(v * 0.95 + k * 0.5) for v in (a, b))
+            points = [back.point(a, ya, 0.008), back.point(b, yb, 0.008), back.point(b, yb + 0.22, 0.008), back.point(a, ya + 0.22, 0.008)]
+            mesh.add(STUCCO, points, [(0, 0, 1)] * 4, [[0, 1, 2], [0, 2, 3]], tint)
+    for p, q in ((x0 - 0.12, x0), (x1, x1 + 0.12)):
+        plan.solid((p, 0, -18.7), (q, 2.6, front - depth), CONCRETE, (228, 222, 212), 0.015)
+
+
+def diving_platform():
+    """Platform of concrete, 2.6 m above the water, with a board over the edge of the pool."""
+    x0, x1, z0, z1, top = 11.6, 14.4, -5.6, -2.6, 2.6
+    concrete = (240, 236, 228)
+    plan.solid((x0, top - 0.26, z0), (x1, top, z1), CONCRETE, concrete, 0.02)
+    for x, z in ((x0 + 0.2, z0 + 0.2), (x0 + 0.2, z1 - 0.55), (x1 - 0.55, z0 + 0.2)):
+        plan.solid((x, 0, z), (x + 0.35, top - 0.26, z + 0.35), CONCRETE, concrete, 0.03)
+    plan.solid((8.2, top - 0.14, -4.6), (x0, top, -3.4), CONCRETE, concrete, 0.015)
+    mesh.box((8.2, top - 0.002, -4.55), (x0, top + 0.012, -3.45), TILES, (86, 150, 172), 0, 1)
+    plan.stairs(12.8, z1, x1, z1 + 5.2, 0, top, "-z", CONCRETE, concrete, SUNNY)
+    # Railings with plates of sheet metal, so that they give cover
+    rails = [((x0, z0), (x1, z0)), ((x1, z0), (x1, z1)), ((x0, z1), (12.8, z1)), ((x0, z0), (x0, -4.7)), ((x0, -3.3), (x0, z1))]
+    for (a, b), (c, d) in rails:
+        low, high = (min(a, c) - 0.04, top, min(b, d) - 0.04), (max(a, c) + 0.04, top + 1.0, max(b, d) + 0.04)
+        plan.hidden(low, high, METAL)
+        mesh.box((low[0] + 0.02, top + 0.08, low[2] + 0.02), (high[0] - 0.02, top + 0.9, high[2] - 0.02), METAL, (86, 150, 172), 0.006, 1)
+        mesh.box((low[0] - 0.01, top + 0.94, low[2] - 0.01), (high[0] + 0.01, top + 1.0, high[2] + 0.01), METAL, WHITE_PAINT, 0.012, 1.5)
+    face = Face(np.array((x0, 0, z0)), np.array((x1, top, z1)), "-x")
+    face.decal("3", -5.0, top - 0.13, 0.12, 0.22, (40, 70, 120), 0.9, sheet="markings")
+    side = Face(np.array((12.8, 0, z1)), np.array((x1, 1, z1 + 5.2)), "-x")
+    for i in range(12):
+        z = z1 + (i + 0.5) * 0.4
+        side.decal("leak_2", z, max(0.15, top - 0.2 * (i + 1) - 0.35), 0.4, min(0.6, max(0.25, top - 0.2 * (i + 1))), alpha=0.4)
+
+
+def pump_house():
+    """Technical room with filters, pipes and a control cabinet. Doors in the west and in the south."""
+    x0, x1, z0, z1, height = 15, 24, -18.7, -8, 3.3
+    brick = (255, 250, 242)
+    plan.wall(x0, z0, x0 + 0.3, z1, 0, height, kit.BRICK, brick, [(-11.2, -9.6, 0, 2.3), (-17, -15.4, 0, 2.3), (-14.4, -12.6, 1.5, 2.5)])
+    plan.wall(x0 + 0.3, z1 - 0.3, x1, z1, 0, height, kit.BRICK, brick, [(20.2, 21.8, 0, 2.3), (16.6, 18.6, 1.5, 2.5)])
+    plan.wall(x1 - 0.3, z0, x1, z1 - 0.3, 0, height, kit.BRICK, brick)
+    plan.solid((x1, 0, z0), (25, 2.6, z1), STUCCO, (238, 226, 200))
+    roof_plate(x0 - 0.35, z0, x1 + 0.3, z1 + 0.35, height, edge=(226, 96, 72), hole=(18, -17, 20.4, -10))
+    # Three filters: round tanks on a common base, that fills the space between them up to the hip
+    plan.solid((20.6, 0, -17.6), (23.7, 0.3, -10.6), CONCRETE, (222, 218, 210), 0.02)
+    for z in (-16.5, -14.1, -11.7):
+        plan.hidden((21.25, 0.3, z - 1.1), (23.15, 2.5, z + 1.1), "round")
+        mesh.lathe((22.2, 0.3, z), (0, 1, 0), [(0, 0.7), (0.12, 0.7), (0.14, 0.93), (0.3, 0.97), (1.75, 0.97), (1.95, 0.86), (2.12, 0.55), (2.18, 0.2), (2.2, 0.02)], METAL, (98, 146, 178), 26)
+        for y in (0.7, 1.7):
+            mesh.lathe((22.2, y, z), (0, 1, 0), [(0, 0.97), (0, 1.0), (0.08, 1.0), (0.08, 0.97)], METAL, (78, 118, 146), 26, False)
+        # The square corners belong to the collision, so pipes stand there.
+        for sx, sz in ((-1, -1), (-1, 1), (1, -1), (1, 1)):
+            mesh.tube([(22.2 + sx * 0.84, 0.3, z + sz * 1.0), (22.2 + sx * 0.84, 2.5, z + sz * 1.0)], 0.07, METAL, (206, 200, 186) if sx > 0 else (62, 128, 78), 10)
+        front = Face(np.array((21.23, 0.3, z - 0.95)), np.array((23, 2.5, z + 0.95)), "-x")
+        front.decal("gauge", z, 1.45, 0.24, 0.24, out=0.0)
+    mesh.tube([(21.36, 2.44, -17.5), (21.36, 2.44, -10.8)], 0.07, METAL, (62, 128, 78), 10)
+    mesh.tube([(23.04, 2.44, -17.5), (23.04, 2.44, -10.8)], 0.07, METAL, (206, 200, 186), 10)
+    # Pumps on a low base and the control cabinets on the north wall
+    plan.hidden((17.4, 0, -14.2), (19.0, 1.0, -12.6), METAL)
+    mesh.box((17.4, 0, -14.2), (19.0, 0.9, -12.6), METAL, (92, 116, 134), 0.03, 0.9)
+    mesh.lathe((17.7, 0.92, -13.4), (1, 0, 0), [(0, 0.05), (0.02, 0.16), (0.9, 0.16), (1.0, 0.09)], METAL, (226, 96, 72), 14)
+    pump = Face(np.array((17.4, 0, -14.2)), np.array((19.0, 0.9, -12.6)), "+z")
+    pump.decal("louvre", 18.2, 0.45, 0.7, 0.5)
+    Face(np.array((17.4, 0, -14.2)), np.array((19.0, 0.9, -12.6)), "-x").decal("panel", -13.4, 0.5, 0.6, 0.6)
+    plan.solid((16.6, 0, z0), (19.4, 2.0, z0 + 0.45), METAL, (188, 190, 184), 0.015)
+    cabinet = Face(np.array((16.6, 0, z0)), np.array((19.4, 2.0, z0 + 0.45)), "+z")
+    for i, name in enumerate(("panel", "switches", "screen", "louvre")):
+        cabinet.decal(name, 16.95 + i * 0.7, 1.4, 0.55, 0.55 if i in (0, 3) else 0.28)
+        cabinet.decal("voltage", 16.95 + i * 0.7, 0.8, 0.2, 0.2)
+    inside = Face(np.array((x0, 0, z0)), np.array((x0 + 0.3, height, z1)), "+x")
+    kit.cable_tray(inside, -18.2, -8.6, 2.75)
+    west, south = Face(np.array((x0, 0, z0)), np.array((x1, height, z1)), "-x"), Face(np.array((x0, 0, z0)), np.array((x1, height, z1)), "+z")
+    for face, a, b in ((west, -11.2, -9.6), (west, -17, -15.4), (south, 20.2, 21.8)):
+        for p in (a - 0.07, b):
+            face.box(p, 0, p + 0.07, 2.36, -0.31, 0.03, METAL, (226, 96, 72), 0)
+        face.box(a - 0.07, 2.3, b + 0.07, 2.37, -0.31, 0.03, METAL, (226, 96, 72), 0)
+    for face, a, b in ((west, -14.4, -12.6), (south, 16.6, 18.6)):
+        face.box(a - 0.08, 1.42, b + 0.08, 1.5, -0.3, 0.06, CONCRETE, (228, 224, 216), 0.01)
+    west.decal("voltage", -12.0, 1.8, 0.4, 0.4)
+    west.decal("no_fire", -17.6, 1.8, 0.4, 0.4)
+    south.decal("helmet", 19.6, 1.8, 0.4, 0.4)
+    south.dirt(x0, 20.2, 0, 0.5, 0.8)
+    west.dirt(-15.4, -11.2, 0, 0.5, 0.8)
+    kit.downpipe(south, 15.5, 0, 3.1, 0.07, (150, 154, 150))
+    for z in (-17.6, -9.4):
+        mesh.box((18.0, height - 0.07, z - 0.6), (18.12, height, z + 0.6), METAL, (220, 220, 214), 0)
+        mesh.box((18.015, height - 0.09, z - 0.56), (18.105, height - 0.065, z + 0.56), "lamp")
+
+
+def kiosk():
+    """Round the corner everybody meets here: a hatch on two sides, shelves inside, tables outside."""
+    x0, x1, z0, z1, height = 11, 18, 10, 15, 2.7
+    paint, trim = (244, 206, 112), (226, 96, 72)
+    plan.wall(x0, z0, x1, z0 + 0.2, 0, height, STUCCO, paint, [(12, 14.6, 1.0, 2.2)])
+    plan.wall(x0, z0 + 0.2, x0 + 0.2, z1 - 0.2, 0, height, STUCCO, paint, [(11.4, 13.4, 1.0, 2.2)])
+    plan.wall(x1 - 0.2, z0 + 0.2, x1, z1 - 0.2, 0, height, STUCCO, paint, [(11.4, 13, 0, 2.2)])
+    plan.wall(x0, z1 - 0.2, x1, z1, 0, height, STUCCO, paint, [(15.2, 16.8, 0, 2.2)])
+    roof_plate(x0 - 0.9, z0 - 0.9, x1 + 0.4, z1 + 0.4, height, edge=trim)
+    # Counter behind the hatches, fridges and shelves
+    plan.solid((x0 + 0.2, 0, z0 + 0.2), (14.8, 0.92, z0 + 0.75), WOOD, (232, 206, 172), 0.01)
+    plan.solid((x0 + 0.2, 0, z0 + 0.75), (x0 + 0.75, 0.92, 13.6), WOOD, (232, 206, 172), 0.01)
+    for low, high in (((x0 + 0.18, 0.92, z0 + 0.18), (14.84, 0.96, z0 + 0.8)), ((x0 + 0.18, 0.92, z0 + 0.8), (x0 + 0.8, 0.96, 13.64))):
+        mesh.box(low, high, TILES, WHITE_PAINT, 0.008)
+    plan.solid((15.6, 0, z0 + 0.2), (17.6, 1.95, z0 + 0.8), METAL, (236, 238, 236), 0.02)
+    fridge = Face(np.array((15.6, 0, z0 + 0.2)), np.array((17.6, 1.95, z0 + 0.8)), "+z")
+    for i in range(2):
+        a = 16.1 + i * 1.0
+        fridge.box(a - 0.44, 0.3, a + 0.44, 1.75, 0, 0.012, METAL, (60, 66, 70), 0)
+        fridge.flat(a - 0.4, 0.34, a + 0.4, 1.71, 0.014, "window", (150, 176, 186))
+        for k in range(4):
+            fridge.box(a - 0.4, 0.62 + k * 0.32, a + 0.4, 0.64 + k * 0.32, 0.012, 0.02, METAL, (206, 208, 206), 0)
+    plan.solid((11.2, 0, 14.4), (14.6, 1.9, 14.8), WOOD, (206, 172, 134), 0.01)
+    shelf = Face(np.array((11.2, 0, 14.4)), np.array((14.6, 1.9, 14.8)), "-z")
+    for k in range(4):
+        shelf.box(11.25, 0.35 + k * 0.42, 14.55, 0.38 + k * 0.42, 0, 0.09, WOOD, (232, 206, 172), 0)
+        for i in range(17):
+            tone = [(226, 96, 72), (92, 140, 170), (240, 200, 96), (130, 168, 104), (240, 238, 230)][(i * 3 + k) % 5]
+            shelf.box(11.35 + i * 0.19, 0.38 + k * 0.42, 11.49 + i * 0.19, 0.38 + k * 0.42 + 0.14 + 0.08 * ((i + k) % 3), 0.0, 0.075, METAL, tone, 0)
+    # Awnings and shutters that are held open above the hatches
+    north, west = Face(np.array((x0, 0, z0)), np.array((x1, height, z1)), "-z"), Face(np.array((x0, 0, z0)), np.array((x1, height, z1)), "-x")
+    for face, a, b in ((north, 12, 14.6), (west, 11.4, 13.4)):
+        face.box(a - 0.1, 0.96, b + 0.1, 1.02, -0.2, 0.12, TILES, WHITE_PAINT, 0.008)
+        for p in (a - 0.08, b):
+            face.box(p, 0.96, p + 0.08, 2.28, -0.21, 0.03, WOOD, WHITE_PAINT, 0)
+        count = round((b - a) / 0.26)
+        for i in range(count):
+            p, q = a + (b - a) * i / count, a + (b - a) * (i + 1) / count
+            points = [face.point(p, 2.66, 0.02), face.point(q, 2.66, 0.02), face.point(q, 2.56, 0.12), face.point(p, 2.56, 0.12)]
+            mesh.add("cloth", points, [face.normal + (0, 1, 0)] * 4, [[0, 1, 2], [0, 2, 3]], trim if i % 2 else (244, 240, 228))
+            points = [face.point(p, 2.56, 0.12), face.point(q, 2.56, 0.12), face.point(q, 2.36, 0.125), face.point(p, 2.36, 0.125)]
+            mesh.add("cloth", points, [face.normal] * 4, [[0, 1, 2], [0, 2, 3]], trim if i % 2 else (244, 240, 228))
+    for face in (north, west):
+        face.dirt(face.start, face.end, 0, 0.35, 0.5, 0.004)
+    south = Face(np.array((x0, 0, z0)), np.array((x1, height, z1)), "+z")
+    south.decal("extinguisher", 14.6, 1.7, 0.36, 0.36)
+    mesh.box((14.4, height - 0.07, 12.0), (14.52, height, 13.2), METAL, (220, 220, 214), 0)
+    mesh.box((14.415, height - 0.09, 12.04), (14.505, height - 0.065, 13.16), "lamp")
+    # A cone with two scoops above the roof tells everybody what they sell
+    mesh.lathe((10.9, 3.2, 9.9), (0, 1, 0), [(0, 0.02), (0.75, 0.26), (0.8, 0.26)], METAL, (226, 172, 104), 16)
+    mesh.lathe((10.9, 3.95, 9.9), (0, 1, 0), [(0, 0.24), (0.08, 0.3), (0.2, 0.3), (0.34, 0.2), (0.42, 0.05)], METAL, (244, 214, 214), 16)
+    mesh.lathe((10.9, 4.25, 9.9), (0, 1, 0), [(0, 0.22), (0.08, 0.27), (0.2, 0.26), (0.32, 0.16), (0.38, 0.03)], METAL, (150, 96, 66), 16)
+    plan.hidden((10.7, 2.92, 9.7), (11.1, 4.6, 10.1), "canopy")
+    mesh.rod((10.9, 2.9, 9.9), (10.9, 3.25, 9.9), 0.03, METAL, WHITE_PAINT, 8)
+
+
+def lawn():
+    for x0, z0, x1, z1, height in ((-21.4, 11.6, -15.6, 12.4, 1.25), (-3.6, 11.4, -2.8 + 2.6, 12.2, 1.25), (3.4, 11.2, 4.2, 14.4, 1.25), (20.6, 8.6, 21.4, 12.2, 1.25), (-17, 15.4, -14.4, 16.2, 1.25)):
+        hedge(plan, x0, z0, x1, z1, height)
+    for x, z, height, radius in ((-22.4, 15.8, 7.2, 2.5), (-3.8, 16.4, 6.6, 2.3), (7.4, 16.6, 7.0, 2.4), (22.2, 14.8, 7.6, 2.7), (21.6, 6.6, 6.0, 2.0), (-14.2, -14.4, 6.8, 2.4)):
+        tree(x, z, 0, height, radius, plan=plan)
+        ground("grime", x, z, 2.4, 2.4, alpha=0.8)
+    # Wooden decks for lying in the sun
+    for x0, z0, x1, z1 in ((-21, 13.6, -18.2, 16), (6, 11, 8.6, 13.4), (17, 5.4, 20, 7.6)):
+        plan.hidden((x0, 0, z0), (x1, 0.28, z1), WOOD)
+        mesh.box((x0 + 0.06, 0, z0 + 0.06), (x1 - 0.06, 0.24, z1 - 0.06), WOOD, (128, 102, 80), 0, None, ("-y",))
+        for i in range(round((z1 - z0) / 0.15)):
+            mesh.box((x0, 0.235, z0 + i * 0.15 + 0.005), (x1, 0.28, z0 + i * 0.15 + 0.145), WOOD, shade((222, 190, 152), random.uniform(0.86, 1.04)), 0, 1.5, ("-y",))
+    # Table tennis table of concrete
+    plan.solid((-0.6, 0.62, 13.6), (2.1, 0.76, 15.1), CONCRETE, (112, 150, 142), 0.015)
+    for x in (-0.1, 1.3):
+        plan.solid((x, 0, 13.9), (x + 0.3, 0.62, 14.8), CONCRETE, (226, 222, 214), 0.02)
+    mesh.box((0.735, 0.76, 13.58), (0.765, 0.9, 15.12), METAL, (190, 194, 196), 0)
+    for z in (13.62, 15.08):
+        line((-0.58, z), (2.08, z), 0.03, (240, 240, 234), 0.76)
+    # Mushroom of the paddling pool: water would run over its cap
+    plan.hidden((-9.2, -0.4, 13.0), (-8.8, 1.9, 13.4), "round")
+    mesh.lathe((-9, -0.4, 13.2), (0, 1, 0), [(0, 0.26), (0.3, 0.2), (2.1, 0.18)], TILES, (226, 96, 72), 16)
+    plan.hidden((-9.98, 1.8, 12.22), (-8.02, 2.2, 14.18), "round")
+    mesh.lathe((-9, 1.72, 13.2), (0, 1, 0), [(0, 0.2), (0.06, 1.06), (0.16, 1.12), (0.34, 0.9), (0.48, 0.5), (0.54, 0.03)], TILES, (240, 238, 230), 26)
+    for i in range(7):
+        t = i * 0.9
+        p = np.array((-9 + math.cos(t) * 0.72, 2.12, 13.2 + math.sin(t) * 0.72))
+        mesh.lathe(p, (math.cos(t) * 0.45, 1, math.sin(t) * 0.45), [(0, 0.16), (0.03, 0.13), (0.045, 0.02)], TILES, (226, 96, 72), 12)
+    # Playground in the sand: three painted concrete tubes and a wall to climb
+    for x0, z0, x1, z1, y, tint in ((18, -3.2, 19.4, -1.8, 1.1, (240, 190, 70)), (21.4, -1.0, 22.8, 0.4, 1.5, (86, 158, 170)), (18.8, 1.6, 21.6, 2.4, 1.2, (226, 96, 72))):
+        plan.solid((x0, -0.2, z0), (x1, y - 0.2, z1), CONCRETE, tint, 0.05, 0.5)
+        for face in around(np.array((x0, -0.2, z0)), np.array((x1, y - 0.2, z1))):
+            face.dirt(face.start, face.end, -0.2, 0.35, 0.8)
+            if face.end - face.start < 1.6:
+                middle = (face.start + face.end) / 2
+                mesh.lathe(face.point(middle, y / 2 - 0.2, -0.03), face.normal, [(0, 0.34), (0.036, 0.34)], CONCRETE, (70, 66, 60), 20)
+    for x, z, tint in ((5.6, 9.2, (226, 96, 72)), (8.4, 9.4, (86, 158, 170)), (20.4, -6.6, (240, 190, 70)), (-12, 9.4 - 0.2, (86, 158, 170)), (-19.6, 14.8, (226, 96, 72)), (6.2, 14.8, (240, 190, 70))):
+        parasol(plan, x, z, 0.28 if (x, z) == (-19.6, 14.8) else 0, tint)
+    for x, z, yaw in ((2, 9, 0), (12, 8.2, 0), (15.4, 8.2, 0), (-0.2, 5.2, 90), (10.6, -8.4, 0), (-12.4, -9.4, 0), (19.0, 17.2, 0), (23.4, 6.4 + 2, 90)):
+        bench(plan, x, z, yaw)
+    # Chair of the lifeguard: a post with a seat, only its foot can be touched
+    plan.solid((10.2, 0, 3.6), (11.2, 1.3, 4.6), METAL, WHITE_PAINT, 0.02)
+    guard = np.array((10.2, 0, 3.6)), np.array((11.2, 1.3, 4.6))
+    for face in around(*guard):
+        for k in range(3):
+            face.box(face.start + 0.12, 0.2 + k * 0.38, face.end - 0.12, 0.42 + k * 0.38, 0, 0.012, WOOD, (226, 96, 72) if k % 2 else (240, 238, 230), 0)
+    mesh.box((10.25, 1.3, 3.65), (11.15, 1.34, 4.55), WOOD, (226, 96, 72), 0.01)
+
+
+def surroundings():
+    """Gardens, houses, a water tower and wooded hills. The sun comes from the south west, tall things stand elsewhere."""
+    mesh.group = "far"
+    outside(plan, 260, -0.03, GRASS, (214, 220, 190))
+    for x, z in ((-29, -14), (-29.5, -3), (-29, 9), (-20, -23), (-9, -23.5), (3, -23), (13, -24), (29.5, -14), (29, -3), (30, 9), (-33, 2), (34, 3), (-26, -26), (22, -25)):
+        tree(x, z, 0, random.uniform(7, 10.5), random.uniform(2.6, 3.6), (random.uniform(80, 108), random.uniform(112, 134), random.uniform(48, 66)), 0.24, 650)
+    for x in range(-22, 26, 9):
+        tree(x, 24.5, 0, random.uniform(5, 6.4), 2.3, (104, 128, 60), 0.18, 420)
+    for x0, z0, w, d, eaves, ridge, wall, along in ((-46, -46, 12, 9, 5.8, 10, (240, 226, 196), "x"), (-26, -44, 10, 11, 5.6, 9.6, (226, 206, 176), "z"), (-8, -47, 13, 9, 5.8, 10.2, (244, 238, 226), "x"),
+                                                    (12, -43, 10, 12, 5.8, 9.8, (222, 196, 160), "z"), (30, -45, 13, 9, 6, 10.4, (240, 230, 206), "x"), (42, -20, 9, 12, 5.8, 9.8, (230, 212, 186), "z"),
+                                                    (43, 2, 10, 11, 5.6, 9.6, (244, 236, 220), "z"), (-52, -18, 9, 13, 5.6, 9.4, (236, 220, 190), "z"), (-54, 6, 10, 10, 5.4, 9, (244, 238, 226), "z"),
+                                                    (-24, 40, 12, 9, 5.2, 8.6, (232, 216, 188), "x"), (4, 41, 13, 9, 5.2, 8.8, (244, 236, 220), "x")):
+        gabled(x0, z0, x0 + w, z0 + d, 0, eaves, ridge, STUCCO, wall, along=along)
+    # Water tower
+    mesh.lathe((64, 0, -88), (0, 1, 0), [(0, 5.0), (3, 4.2), (24, 3.6), (26, 7.6), (33, 8.0), (35.5, 7.6), (39, 1.2), (40.5, 0.2)], kit.BRICK, (250, 240, 230), 28)
+    mesh.lathe((64, 34, -88), (0, 1, 0), [(0, 8.3), (0.5, 8.4), (6.5, 0.3)], ROOF, (240, 226, 214), 28, False)
+    for x, z, r in ((-70, -80, 5), (-58, -92, 6), (90, -50, 6), (84, -28, 5), (-86, -30, 6), (-88, 14, 5)):
+        for k in range(4):
+            tree(x + random.uniform(-8, 8), z + random.uniform(-8, 8), 0, random.uniform(9, 14), random.uniform(3.5, r), (86, 116, 54), 0.3, 320)
+    hills(230, 34, (150, 176, 128), 3)
+    mesh.group = "map"
+
+
+def starts():
+    """Starting points all around, everybody looks to the middle."""
+    places = [(-22, -9), (-22, -4), (-22, 3.4), (-22, 7), (-17, -9), (-17, -1), (-17, 6.6), (-20, 9.6), (-23.4, 9.8), (-23, 13), (-17.6, 17.2), (-13.6, 13.6), (-11.4, 17.4), (-6.4, 17.4), (1.8, 17.4), (5.2, 17.4),
+              (10, 17.2), (13.4, 17.2), (21, 17.4), (23.4, 12.4), (19.4, 13.6), (17.2, 13.4), (23.4, 3.6), (23.4, -3.6), (23.2, -6.6), (17.2, -6.6), (18.6, -9.4), (16.4, -12), (19.8, -16.6), (12.6, -12.4), (12.6, -16.6), (9.8, -14.4),
+              (-13.4, -17.4), (-17.4, -17.4), (-21, -17.4), (-23.4, -13), (-18.4, -12.4), (-7, -17.2), (3.4, -17.2)]
+    for x, z in places:
+        y = 1.6 if -11 < x < 8 and z < -15.8 else None
+        plan.spawn(x, z, round(math.degrees(math.atan2(x, z))) % 360, y=y)
+
+
+def decoration():
+    """Suggestions for loose things. Everything stays free there."""
+    d = plan.decor
+    for z in (-3.6, 3.6, 5.2, 6.8):
+        d(-23.1, 0, z, -90, "locker", "waste_bin", "bucket")
+    for z in (-9.2, -4.6, -3.4, 1.0, 4.8):
+        d(-15.2, 0, z, 90, "stool", "bucket", "waste_bin", "plant")
+    for i, z in enumerate((-8.8, -7.1, -5.5, -2.4, -0.8, 2.4)):
+        d(-19.4, 0, z, 90, "stool", "carton", "bucket")
+    for x, z in ((-21.8, -12), (-17.2, -11.4), (-24, -16.6), (-15.6, -17.8), (-12.2, -17.8), (-19.4, -17.9)):
+        d(x, 0, z, 180, "trash_bin", "pallet", "crate_small", "plant_tall")
+    for x in (-8.4, -5.0, 1.6, 5.0):
+        d(x, 1.6, -18.1, 180, "chair", "table_small", "plant", "waste_bin")
+    for x, y, z in ((-7.6, 0.4, -11.4), (-4, 0.8, -12.7), (0.8, 0.4, -11.4), (4.6, 1.2, -14), (2.4, 0.8, -12.7)):
+        d(x, y + 0.03, z, 180, "bottle", "mug", "carton", "plant")
+    for x, z in ((-11.6, -7.2), (-10.6, 5.0), (10.6, -5.6), (10.8, 1.2), (0.4, 7.6), (6.8, 3.6), (4, 5.2), (9.4, 7.0), (-10.8, 8.6)):
+        d(x, 0, z, int(random.integers(0, 360)), "chair", "stool", "table_small", "cone", "plant")
+    for x, z in ((5.4, 7.6), (7.4, 7.4), (9.8, 9.0), (9.2, 13.8), (9.4, 15.4), (5, 15.6), (19.2, 10.8), (19.2, 12.8), (13, 16.2)):
+        d(x, 0, z, int(random.integers(0, 360)), "table_small", "chair", "stool", "waste_bin", "sign_stand")
+    for x, y, z in ((12.2, 0.96, 10.5), (13.8, 0.96, 10.5), (11.5, 0.96, 12.0), (11.5, 0.96, 13.2)):
+        d(x, y, z, 0, "bottle", "mug", "carton", "cactus")
+    for x, z in ((14.9, 14.4), (17.4, 14.2), (17.4, 11.0), (13.2, 13.9)):
+        d(x, 0, z, 180, "carton_stack", "crate_small", "canister", "stool")
+    for x, z in ((15.7, -14.6), (15.8, -13), (19.9, -17.9), (19.8, -11.2), (16.2, -8.8), (18.8, -8.8), (23.2, -9.3), (19.9, -9.2)):
+        d(x, 0, z, 90, "canister", "barrel", "toolbox", "gas_bottle", "trolley", "extinguisher")
+    for x, z in ((13.4, -9.4), (14.2, -14.2), (12.4, -17.9), (9.4, -17.8), (23.8, -7.2), (13.8, 4.6)):
+        d(x, 0, z, 0, "pallet", "crate", "tires", "barrel")
+    for x, z in ((17.4, 3.8), (23.6, 1.8), (20.2, -3.6), (23.2, -4.0), (17.2, 0.2)):
+        d(x, -0.2, z, 0, "bucket", "cone", "tires")
+    for x, z in ((-23.6, 17.4), (-15, 13.6), (-14.2, 17.4), (-18.6, 12.9), (-13.6, 11), (-4.4, 14.6), (0.6, 12.8), (3.2, 15.6), (14.6, 17.4), (22.8, 10.2), (22.6, 17.0), (19.4, 8.6), (-22.8, 11.2)):
+        d(x, 0, z, int(random.integers(0, 360)), "chair", "table_small", "plant_tall", "trash_bin", "cone")
+    for x, z in ((-20.2, 14.2), (-18.8, 15.4), (6.8, 11.6), (8, 12.8), (17.6, 6), (19.4, 7)):
+        d(x, 0.28, z, int(random.integers(0, 360)), "chair", "stool", "carton", "bottle")
+
+
+def main():
+    folder = sys.argv[1]
+    rays = int(sys.argv[2]) if len(sys.argv) > 2 and sys.argv[2].isdigit() else 0
+    for part in (land, fence, changing_block, seat_steps, diving_platform, pump_house, kiosk, lawn, starts, decoration):
+        part()
+    plan.border()
+    if "--plan" in sys.argv:
+        from map_plan import Walk
+        plan.finish(folder, glb=False)
+        Walk(plan).picture(sys.argv[sys.argv.index("--plan") + 1], 20)
+        return
+    surroundings()
+    plan.finish(folder, rays or 28)
+
+
+if __name__ == "__main__":
+    main()
