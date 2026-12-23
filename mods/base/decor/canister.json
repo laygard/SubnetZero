@@ -1,0 +1,9 @@
+{
+  "id": "base:canister",
+  "nameKey": "prop.canister",
+  "model": "assets/props/canister.glb",
+  "size": [0.36, 0.48, 0.2],
+  "health": 50,
+  "material": "metal",
+  "color": "#3d4a30"
+}

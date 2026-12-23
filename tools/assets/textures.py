@@ -166,9 +166,39 @@ def wood(folder):
     save(folder, "wood", base, height, 0.72 + 0.12 * grey + 0.05 * fibres, depth=0.010, meters=1.6)
 
 
-def metal(folder, name, paint, dark, seed):
+def asphalt(folder):
+    fine, soft = noise(51, 0.3, 60), noise(52, 1.6, 3)
+    stones = smoothstep(0.1, 0.55, noise(53, 0.0, 90, 260))
+    light = smoothstep(0.35, 0.8, noise(54, 0.0, 70, 200)) * stones
+    worn = smoothstep(-0.1, 0.8, noise(55, 1.3, 4))
+    base = mix(color((74, 73, 71)), color((97, 95, 91)), (0.6 * stones)[..., None])
+    base = mix(base, color((140, 136, 128)), (0.6 * light)[..., None])
+    base = mix(base, color((108, 105, 99)), (0.45 * worn)[..., None]) * (1 + 0.08 * fine + 0.07 * soft)[..., None]
+    height = 0.45 + 0.32 * stones + 0.05 * fine
+    save(folder, "asphalt", base, height, 0.92 - 0.12 * worn * stones, depth=0.006, meters=2.5)
+
+
+def cladding(folder):
+    """Trapezoidal steel sheets in a light paint. The parts of the map bring the color."""
+    x, y = grid()
+    ribs = 8
+    fx = np.abs((x * ribs) % 1 - 0.5) * 2
+    shape = smoothstep(0.38, 0.62, fx)
+    fine, soft = noise(56, 0.5, 40), noise(57, 1.7)
+    streaks = smoothstep(0.0, 0.9, noise(58, 1.0, 3, 300, (0.8, 16)))
+    seam = 1 - smoothstep(0.002, 0.004, np.minimum(y, 1 - y))
+    screws = 1 - smoothstep(0.0035, 0.0045, np.hypot((((x * ribs / 2) % 1) - 0.5) * 2 / ribs, ((y * 2) % 1 - 0.5) / 2))
+    base = mix(color((214, 214, 210)), color((196, 196, 191)), (0.5 + 0.5 * soft)[..., None]) * (1 + 0.025 * fine)[..., None]
+    base = mix(base, color((138, 130, 118)), (0.42 * streaks * (0.5 + 0.5 * (1 - shape)))[..., None])
+    base = mix(base, color((120, 74, 48)), (0.7 * np.clip(blur(screws, 3) * 2 - screws, 0, 1))[..., None])
+    base = base * (1 - 0.55 * seam - 0.45 * screws)[..., None]
+    height = 0.15 + 0.7 * shape + 0.01 * soft - 0.1 * seam + 0.12 * screws
+    save(folder, "cladding", base, height, 0.48 + 0.2 * streaks + 0.05 * soft, 0.1, depth=0.035)
+
+
+def metal(folder, name, paint, dark, seed, first_chip=0.62):
     fine, soft = noise(seed, 0.5, 40), noise(seed + 1, 1.7)
-    chips = smoothstep(0.62, 0.7, noise(seed + 2, 1.15, 5) + 0.12 * noise(seed + 3, 0.4, 60))
+    chips = smoothstep(first_chip, first_chip + 0.08, noise(seed + 2, 1.15, 5) + 0.12 * noise(seed + 3, 0.4, 60))
     halo = np.clip(blur(chips, 7) * 1.7 - chips, 0, 1)
     scratches = np.zeros((SIZE, SIZE))
     for i, stretch in enumerate(((40, 1), (1, 40), (30, 2))):
@@ -191,3 +221,6 @@ if __name__ == "__main__":
     wood(target)
     metal(target, "metal_green", (74, 92, 78), (58, 74, 64), 60)
     metal(target, "metal_blue", (62, 84, 108), (48, 66, 88), 80)
+    metal(target, "metal_light", (218, 218, 214), (196, 196, 191), 100, 0.98)
+    asphalt(target)
+    cladding(target)

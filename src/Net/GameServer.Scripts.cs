@@ -420,6 +420,7 @@ public sealed partial class GameServer : IScriptWorld
             SendTo(session, new FireMessage(fire.Position, fire.Radius, (fire.EndTick - Tick) * m_TickSeconds));
         }
 
+        SendDecor(session);
         if (m_Actions.Count > 0)
         {
             SendTo(session, new ActionsMessage(m_Actions.ToList()));

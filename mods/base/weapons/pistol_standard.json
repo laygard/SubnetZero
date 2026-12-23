@@ -31,5 +31,11 @@
     [-0.2, 1.7],
     [0.2, 2.4],
     [-0.1, 3.0]
-  ]
+  ],
+  "sounds": {
+    "shot": ["assets/sounds/weapons/pistol_standard_shot_1.ogg", "assets/sounds/weapons/pistol_standard_shot_2.ogg", "assets/sounds/weapons/pistol_standard_shot_3.ogg"],
+    "shot_far": "assets/sounds/weapons/pistol_standard_shot_far.ogg",
+    "reload": "assets/sounds/weapons/pistol_standard_reload.ogg",
+    "dry": "assets/sounds/weapons/pistol_standard_dry.ogg"
+  }
 }

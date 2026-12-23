@@ -1,0 +1,8 @@
+{
+  "id": "base:crate",
+  "nameKey": "prop.crate",
+  "model": "assets/props/crate.glb",
+  "size": [0.9, 0.9, 0.9],
+  "health": 90,
+  "material": "wood"
+}

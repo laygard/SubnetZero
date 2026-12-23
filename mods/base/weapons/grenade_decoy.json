@@ -19,5 +19,8 @@
     "throwSpeed": 17,
     "radius": 0,
     "durationSeconds": 12
+  },
+  "sounds": {
+    "shot": ["assets/sounds/weapons/grenade_decoy_shot_1.ogg", "assets/sounds/weapons/grenade_decoy_shot_2.ogg", "assets/sounds/weapons/grenade_decoy_shot_3.ogg"]
   }
 }

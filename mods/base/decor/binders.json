@@ -1,0 +1,9 @@
+{
+  "id": "base:binders",
+  "nameKey": "prop.binders",
+  "model": "assets/props/binders.glb",
+  "size": [0.35, 0.32, 0.28],
+  "health": 20,
+  "material": "cardboard",
+  "color": "#33506e"
+}

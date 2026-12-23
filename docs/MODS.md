@@ -109,7 +109,23 @@ Alle Werte stehen in den Dateien unter [`mods/base/weapons`](../mods/base/weapon
 
 Die Klasse `special` erscheint im Menü zusammen mit den Nahkampfwaffen. Beispiele sind Armbrust, Granatwerfer und Flammenwerfer im Grundspiel und die mitgelieferte Mod [`mods/fun`](../mods/fun).
 
-**Töne** (`"sounds"`): `"shot"` und `"reload"`, je eine `.ogg`- oder `.wav`-Datei.
+**Töne** (`"sounds"`): je eine `.ogg`- oder `.wav`-Datei oder eine Liste davon. Aus einer Liste nimmt das Spiel jedes Mal eine andere, so klingt Dauerfeuer nicht nach Maschine.
+
+| Name | Wann |
+|---|---|
+| `shot` | Schuss, Schlag oder Wurf |
+| `shot_far` | Schuss aus der Ferne, wird ab 35 m eingeblendet und ersetzt `shot` ab 75 m. Darf fehlen |
+| `reload` | Nachladen, ein Ton über die ganze `reloadSeconds` |
+| `dry` | Abzug ohne Munition. Darf fehlen |
+| `spin_up`, `spin_down` | Nur mit `spinUpSeconds`: Motor vom Anlaufen bis zum Ende des Feuers, danach das Auslaufen |
+
+**Eigene Aufnahmen einsetzen:** Nur Aufnahmen verwenden, die du selbst gemacht hast oder deren Lizenz die Weitergabe erlaubt. Mono, 44,1 kHz, der Knall beginnt sofort (höchstens 1 ms Stille davor), Spitze bei etwa -1 dB, am Ende ausgeblendet. Bei automatischen Waffen sollte der Ton nach einem Schussabstand schon um etwa 15 dB gefallen sein, sonst verschwimmt das Dauerfeuer. Dann eine Mod mit den Dateien anlegen:
+
+```json
+{ "change": "base:rifle_allround", "sounds": { "shot": ["assets/knall_1.wav", "assets/knall_2.wav"], "reload": "assets/nachladen.wav" } }
+```
+
+`sounds` ersetzt immer den ganzen Block, nicht genannte Töne fallen weg. `python tools/assets/sound_check.py <Dateien>` misst Pegel, Abklingen und Klangfarbe.
 
 ## Ausrüstung
 
@@ -138,6 +154,10 @@ Mit `armor` schützt sie. Ohne ist es ein einfacher Gegenstand, den Skripte mit 
 - **Kollision kommt immer aus `boxes`**, auch wenn es ein Modell gibt. Server und Spieler rechnen damit exakt gleich.
 - `"visible": false` macht einen Quader unsichtbar, wenn ihn das Modell zeichnet.
 - Heißt ein Material im Modell wie ein Material aus den Mods (`base:brick`), wird es dadurch ersetzt. Das Modell braucht dann keine eigenen Bilder.
+- Farben an den Eckpunkten des Modells (`COLOR_0`) werden mit der Oberfläche multipliziert. So bekommen Teile mit demselben Material verschiedene Farben, Schmutz und Schatten in Ecken. `base:metal` und `base:cladding` sind dafür fast weiß.
+- Andere Materialien bleiben, wie sie im Modell stehen, zum Beispiel Schilder mit Transparenz oder leuchtende Lampen.
+- Ein großes Modell am besten in mehrere Objekte teilen, etwa Felder von 25 m. Das Spiel zeichnet nur, was im Bild ist, und speichert die Eckpunkte genauer.
+- Das Modell zeigt nur feste Teile und muss zur Kollision passen: In Reichweite der Spieler höchstens wenige Zentimeter Abstand.
 - `yaw` ist die Blickrichtung in Grad, 0 schaut nach -Z.
 - `"group": "attack"` bei einem Startpunkt reserviert ihn für eine Seite. Skripte wählen die Seite mit `player:set_spawn_group("attack")`.
 - **Für den Taktik-Modus** braucht eine Map Startpunkte mit den Gruppen `attack` und `defend` und die Zonen `site_a`, `site_b`, `buy_attack` und `buy_defend`.
@@ -145,7 +165,69 @@ Mit `armor` schützt sie. Ohne ist es ein einfacher Gegenstand, den Skripte mit 
 - Für 32 Spieler sollten es mindestens 32 Startpunkte sein.
 - Licht wird live berechnet. Vorberechnen ist nicht nötig.
 
-`tools/assets/maps.py` baut aus den Quadern automatisch ein Modell mit Sockeln, Rahmen und Kanten. So sind die beiden Maps des Grundspiels entstanden.
+`tools/assets/maps.py` baut aus den Quadern automatisch ein Modell mit Sockeln, Rahmen und Kanten. So sind die Testhalle und die Arena entstanden.
+
+Das Kraftwerk hat ein eigenes Skript, `tools/assets/power_plant.py`. Es zeigt, wie man ein Modell von Hand ausbaut, und prüft dabei, ob es zu den Quadern passt. Schilder und Markierungen zeichnet `tools/assets/decals.py`. `tools/assets/map_preview.py` macht Bilder einer Map ohne das Spiel.
+
+## Zerstörbare Dekoration
+
+Lose Dinge wie Stühle, Kisten oder Flaschen gehen durch Schüsse, Nahkampf und Explosionen kaputt. Zu Beginn jeder Runde ist alles wieder da. In Prop Hunt sind sie die Gegenstände, zwischen denen man sich versteckt.
+
+**Jede Art** ist eine Datei in `decor/`:
+
+```json
+{
+  "id": "meine_mod:lampe",
+  "nameKey": "prop.lampe",
+  "model": "assets/lampe.glb",
+  "size": [0.3, 1.2, 0.3],
+  "health": 25,
+  "material": "glass",
+  "color": "#d8d3c6",
+  "explosive": { "radius": 3.5, "damage": 45 }
+}
+```
+
+| Feld | Bedeutung |
+|---|---|
+| `size` | Breite, Höhe und Tiefe in Metern, je 0,02 bis 5. Zählt für Treffer. Der Ursprung des Modells liegt unten in der Mitte, vorne ist -Z |
+| `health` | So viel Schaden hält es aus (gleiche Skala wie bei Spielern), ohne Angabe 40 |
+| `material` | `wood`, `metal`, `glass`, `plastic`, `ceramic`, `cardboard` oder `plant`. Bestimmt Geräusch und Splitter |
+| `color` | Farbe der Splitter, freiwillig |
+| `explosive` | Nur für Dinge, die beim Zerbrechen explodieren, zum Beispiel Gasflaschen |
+
+**Auf der Map** stehen sie in der Liste `decor`:
+
+```json
+"decor": [
+  { "type": "base:desk", "position": [4, 0, -11.2], "yaw": 180 },
+  { "type": "meine_mod:lampe", "position": [4.4, 0.74, -11.3], "yaw": 20 }
+]
+```
+
+- `position` ist die Mitte der Unterseite. Steht etwas genau auf einem anderen Teil (hier auf dem Tisch, 0,74 m hoch), geht es mit ihm kaputt.
+- Dekoration hält **niemanden auf und auch keine Kugeln**. Wäre sie fest, würde Dagegenlaufen in Prop Hunt jeden Versteckten verraten. Deckung gehört in `boxes`.
+- Höchstens 1000 Teile je Map. Über das Netz geht nur, was kaputt ist, etwa 8 Byte je Teil.
+- `tools/assets/decor.py` stellt fertige Gruppen wie Schreibtische und Lagerecken an die Wände der eigenen Maps und prüft dabei, ob alles richtig steht.
+
+**In Skripten:**
+
+| Ereignis | Felder |
+|---|---|
+| `DecorDamage` | `player` (leer bei Explosionen ohne Verursacher), `id`, `type`, `position`, `damage`, `weapon` (leer bei Gasflaschen und Skripten). `event.damage = 10` ändert, `event.cancel = true` verhindert |
+| `DecorBroken` | `player` (oder leer), `id`, `type`, `position` |
+
+| Funktion | Bedeutung |
+|---|---|
+| `game.decor()` | Alles, was noch steht. Jedes Teil hat `id`, `type`, `position`, `yaw` und `loaded` (etwas steht darauf) |
+| `game.find_decor(von, richtung, weite, spielraum)` | Das erste Teil in einer Richtung, das nicht hinter einer Wand steht, oder nichts. `spielraum` in Metern erleichtert das Zielen |
+| `game.decor_types()`, `game.decor_type(id)` | Alle Arten, und zu einer davon `name`, `model`, `size` (`x`, `y`, `z`), `health`, `material`, `explosive` |
+| `game.add_decor{ type = …, position = …, yaw = … }` | Stellt etwas dazu und gibt die Nummer zurück. Es bleibt, bis das Feld geräumt wird |
+| `game.break_decor(id, richtung, spieler)` | Zerbricht ein Teil mit allem, was darauf steht. Richtung und Spieler sind freiwillig |
+| `game.remove_decor(id)` | Lässt es ohne Splitter und Geräusch verschwinden |
+| `game.restore_decor(id)` | Stellt ein Teil wieder hin, ohne Nummer alle |
+
+`game.clear_field()` stellt die ganze Dekoration wieder her und entfernt, was Skripte dazugestellt haben.
 
 ## Materialien
 

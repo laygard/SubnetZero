@@ -39,7 +39,9 @@ Eine Figur je Team (Blau und Rot), 1,80 m groß, bis 25.000 Dreiecke, dazu eine 
 
 ## Umgebung
 
-Vorhanden: Beton, Boden, Ziegel, Putz, Holz, lackiertes Metall. Willkommen sind Asphalt, Fliesen, Glas, Pflanzen und Kleinteile wie Lampen, Schilder und Rohre.
+Vorhanden: Beton, Boden, Asphalt, Ziegel, Putz, Holz, Trapezblech, lackiertes Metall (dunkel und hell zum Einfärben). Willkommen sind Fliesen und Pflanzen.
+
+Das Kraftwerk (Taktik-Map) hat seine endgültige Grafik: Hallen, Maschinen, Rohre, Schilder, Markierungen und das Werk hinter den Mauern, erzeugt mit `tools/assets/power_plant.py`. Testhalle und Arena sind noch einfach.
 
 ## Weitere Töne
 

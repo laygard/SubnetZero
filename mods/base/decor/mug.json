@@ -1,0 +1,9 @@
+{
+  "id": "base:mug",
+  "nameKey": "prop.mug",
+  "model": "assets/props/mug.glb",
+  "size": [0.11, 0.1, 0.09],
+  "health": 5,
+  "material": "ceramic",
+  "color": "#d8d3c6"
+}

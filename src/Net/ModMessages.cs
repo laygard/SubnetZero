@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -66,7 +67,19 @@ public sealed record FireMessage(Vector3 Position, float Radius, float Seconds) 
 /// <summary>Something that only sounds like a shot.</summary>
 public sealed record DecoyMessage(Vector3 Position, byte Weapon) : ServerMessage;
 
-/// <summary>All smoke and fire disappears.</summary>
+/// <summary>One piece of the decoration breaks.</summary>
+/// <param name="Direction">Where the parts fly.</param>
+public sealed record DecorBrokenMessage(ushort Index, Vector3 Direction) : ServerMessage;
+
+/// <summary>A script has put something on the map. It gets the next number.</summary>
+/// <param name="Type">Number in the list of all kinds.</param>
+public sealed record DecorAddedMessage(ushort Type, Vector3 Position, float Yaw) : ServerMessage;
+
+/// <summary>What is missing without anything to see, for guests who come late and after changes by scripts.</summary>
+/// <param name="Gone">One bit for each piece.</param>
+public sealed record DecorStateMessage(byte[] Gone) : ServerMessage;
+
+/// <summary>All smoke and fire disappears, and the decoration is complete again.</summary>
 public sealed record FieldClearedMessage : ServerMessage;
 
 internal enum ClientMessageType : byte
@@ -161,6 +174,15 @@ internal static class ModMessageFormat
                 break;
             case DecoyMessage decoy:
                 writer.Byte(22).Vector(decoy.Position).Byte(decoy.Weapon);
+                break;
+            case DecorBrokenMessage broken:
+                writer.Byte(23).UShort(broken.Index).Bytes(PackDirection(broken.Direction));
+                break;
+            case DecorAddedMessage added:
+                writer.Byte(24).UShort(added.Type).Vector(added.Position).Float(added.Yaw);
+                break;
+            case DecorStateMessage state:
+                writer.Byte(25).Byte((byte)state.Gone.Length).Bytes(state.Gone);
                 break;
             case ChatMessage chat:
                 writer.Byte(17).Text(Short(chat.Text));
@@ -257,6 +279,15 @@ internal static class ModMessageFormat
             case 22:
                 message = new DecoyMessage(reader.Vector(), reader.Byte());
                 break;
+            case 23:
+                message = new DecorBrokenMessage(reader.UShort(), UnpackDirection(reader.Bytes(3)));
+                break;
+            case 24:
+                message = new DecorAddedMessage(reader.UShort(), reader.Vector(), reader.Float());
+                break;
+            case 25:
+                message = new DecorStateMessage(reader.Bytes(reader.Byte()));
+                break;
         }
 
         return reader.Failed ? null : message;
@@ -278,6 +309,13 @@ internal static class ModMessageFormat
         byte character = reader.Byte();
         return new Cosmetics(character, reader.Bytes(reader.Byte()).Take(Cosmetics.MaxSkins).ToList());
     }
+
+    /// <summary>Only for the picture, so one byte for each axis is enough.</summary>
+    private static byte[] PackDirection(Vector3 direction) => [Pack(direction.X), Pack(direction.Y), Pack(direction.Z)];
+
+    private static byte Pack(float value) => (byte)(sbyte)Math.Clamp(value * sbyte.MaxValue, -sbyte.MaxValue, sbyte.MaxValue);
+
+    private static Vector3 UnpackDirection(byte[] data) => new Vector3((sbyte)data[0], (sbyte)data[1], (sbyte)data[2]) / sbyte.MaxValue;
 
     private static string Short(string text) => TextRules.Clean(text, MaxText);
 }

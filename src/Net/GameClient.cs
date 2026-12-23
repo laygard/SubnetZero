@@ -80,6 +80,7 @@ public sealed class GameClient : IDisposable
     private ModContent? m_Content;
     private SessionInfo? m_Session;
     private GameMap? m_Map;
+    private DecorField? m_Decor;
     private byte[]? m_Nonce;
     private PlayerState m_State;
     private Vector3 m_PreviousPosition;
@@ -110,6 +111,9 @@ public sealed class GameClient : IDisposable
     public SessionInfo Session => m_Session ?? throw new InvalidOperationException("Not connected yet.");
     public GameMap Map => m_Map ?? throw new InvalidOperationException("Not connected yet.");
     public PlayerState State => m_State;
+
+    /// <summary>The loose decoration and what is left of it.</summary>
+    public DecorField Decor => m_Decor ?? throw new InvalidOperationException("Not connected yet.");
     public OwnStatus Own { get; private set; }
     public int Health => Own.Health;
 
@@ -507,6 +511,7 @@ public sealed class GameClient : IDisposable
         }
 
         m_Content = content;
+        m_Decor = new DecorField(m_Map, content.Decor);
         m_State.Modifiers = MovementModifiers.None;
         Status = ClientStatus.Connected;
         if (m_Download is not null)
@@ -528,6 +533,7 @@ public sealed class GameClient : IDisposable
                 {
                     // Whoever draws the world notices the change by comparing the map.
                     m_Map = map;
+                    m_Decor = new DecorField(map, Content.Decor);
                     m_Remotes.Clear();
                 }
 
@@ -554,6 +560,28 @@ public sealed class GameClient : IDisposable
                     m_Disguises[disguise.PlayerId] = disguise;
                 }
 
+                break;
+            case DecorBrokenMessage broken:
+                if (broken.Index < Decor.Count)
+                {
+                    Decor.MarkGone(broken.Index);
+                    m_Messages.Enqueue(message);
+                }
+
+                break;
+            case DecorAddedMessage added:
+                if (added.Type < Content.Decor.Count)
+                {
+                    Decor.Add(Content.Decor[added.Type], added.Position, added.Yaw);
+                }
+
+                break;
+            case DecorStateMessage state:
+                Decor.ApplyGone(state.Gone);
+                break;
+            case FieldClearedMessage:
+                Decor.Reset();
+                m_Messages.Enqueue(message);
                 break;
             case CosmeticsMessage cosmetics:
                 m_Cosmetics[cosmetics.PlayerId] = cosmetics.Cosmetics;

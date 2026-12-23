@@ -30,6 +30,38 @@ internal static class ModTests
     }
 
     [Test]
+    public static void SoundsCanBeOneFileOrSeveral()
+    {
+        using var mods = new TestMods();
+        mods.Add(
+            "alpha",
+            ("weapons/a.json", """{ "change": "base:knife", "sounds": { "shot": "assets/one.wav" } }"""),
+            ("weapons/b.json", """{ "change": "base:axe", "sounds": { "shot": ["assets/one.wav", "base:assets/sounds/beep.wav"] } }"""),
+            ("assets/one.wav", "not read here"));
+        ModContent content = mods.Load("alpha");
+        IReadOnlyList<string> Shot(string id) => content.Weapons.All.First(weapon => weapon.Id == id).Sounds["shot"];
+        Check.That(Shot("base:knife").SequenceEqual(["alpha:assets/one.wav"]), "one file");
+        Check.That(Shot("base:axe").SequenceEqual(["alpha:assets/one.wav", "base:assets/sounds/beep.wav"]), "list of files");
+        mods.Add("beta", ("weapons/a.json", """{ "change": "base:knife", "sounds": { "shot": ["assets/none.wav"] } }"""));
+        ExpectError(() => mods.Load("beta"), "the file 'beta:assets/none.wav' is missing");
+        mods.Add("gamma", ("weapons/a.json", """{ "change": "base:knife", "sounds": { "shot": 5 } }"""));
+        ExpectError(() => mods.Load("gamma"), "needs a file or a list of files");
+    }
+
+    [Test]
+    public static void EveryWeaponOfTheBaseGameHasItsOwnSounds()
+    {
+        List<Core.Weapon> all = TestMatch.BaseContent.Weapons.All.ToList();
+        foreach (Core.Weapon weapon in all)
+        {
+            Check.That(weapon.Sounds.TryGetValue("shot", out IReadOnlyList<string>? shots) && shots.Count == 3, $"{weapon.Id}: three takes");
+            Check.That(weapon.ReloadSeconds == 0 || weapon.Sounds.ContainsKey("reload"), $"{weapon.Id}: reloading");
+        }
+
+        Check.That(all.Select(weapon => weapon.Sounds["shot"][0]).Distinct().Count() == all.Count, "no sound is used twice");
+    }
+
+    [Test]
     public static void ConflictsAreReportedAndTheLaterModWins()
     {
         using var mods = new TestMods();

@@ -30,5 +30,11 @@
   "recoil": [
     [0, 0],
     [0.2, 3]
-  ]
+  ],
+  "sounds": {
+    "shot": ["assets/sounds/weapons/sniper_light_shot_1.ogg", "assets/sounds/weapons/sniper_light_shot_2.ogg", "assets/sounds/weapons/sniper_light_shot_3.ogg"],
+    "shot_far": "assets/sounds/weapons/sniper_light_shot_far.ogg",
+    "reload": "assets/sounds/weapons/sniper_light_reload.ogg",
+    "dry": "assets/sounds/weapons/sniper_light_dry.ogg"
+  }
 }

@@ -1,4 +1,4 @@
-"""Builds the objects that lie around in Prop Hunt. Other modes and mods can use them, too.
+"""Builds the loose decoration of the maps. props_more.py contains the second part.
 
 Usage: python props.py <output folder> [--preview folder] [object ...]
 The origin is on the ground in the middle. In Blender the front looks towards +Y.
@@ -207,7 +207,7 @@ def cable_drum(m):
 BUILDERS = [crate, crate_small, barrel, canister, cone, bucket, toolbox, gas_bottle, tires, chair, plant, cable_drum]
 
 
-def main():
+def main(builders=BUILDERS, materials=surfaces):
     arguments = sys.argv[1:]
     folder = os.path.abspath(arguments.pop(0))
     pictures = None
@@ -215,12 +215,12 @@ def main():
         index = arguments.index("--preview")
         pictures = os.path.abspath(arguments[index + 1])
         del arguments[index:index + 2]
-    for builder in BUILDERS:
+    for builder in builders:
         name = builder.__name__
         if arguments and name not in arguments:
             continue
         reset()
-        item = join(builder(surfaces()))
+        item = join(builder(materials()))
         item.name = name
         low = [min(v.co[i] for v in item.data.vertices) for i in range(3)]
         high = [max(v.co[i] for v in item.data.vertices) for i in range(3)]

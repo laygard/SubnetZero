@@ -46,5 +46,11 @@
     [0.06, 5.9],
     [0.92, 5.95],
     [1.34, 6.0]
-  ]
+  ],
+  "sounds": {
+    "shot": ["assets/sounds/weapons/smg_piercing_shot_1.ogg", "assets/sounds/weapons/smg_piercing_shot_2.ogg", "assets/sounds/weapons/smg_piercing_shot_3.ogg"],
+    "shot_far": "assets/sounds/weapons/smg_piercing_shot_far.ogg",
+    "reload": "assets/sounds/weapons/smg_piercing_reload.ogg",
+    "dry": "assets/sounds/weapons/smg_piercing_dry.ogg"
+  }
 }

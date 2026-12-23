@@ -31,5 +31,11 @@
     [-0.8, 5.5],
     [1, 7.5],
     [-1, 9]
-  ]
+  ],
+  "sounds": {
+    "shot": ["assets/sounds/weapons/shotgun_auto_shot_1.ogg", "assets/sounds/weapons/shotgun_auto_shot_2.ogg", "assets/sounds/weapons/shotgun_auto_shot_3.ogg"],
+    "shot_far": "assets/sounds/weapons/shotgun_auto_shot_far.ogg",
+    "reload": "assets/sounds/weapons/shotgun_auto_reload.ogg",
+    "dry": "assets/sounds/weapons/shotgun_auto_dry.ogg"
+  }
 }

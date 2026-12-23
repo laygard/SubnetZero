@@ -11,7 +11,7 @@ namespace SubnetZero.ModApi;
 /// Runs the scripts of all mods on the server. Each mod has its own environment and its own limits.
 /// A mod that keeps failing is switched off instead of disturbing the game.
 /// </summary>
-public sealed class ScriptHost
+public sealed partial class ScriptHost
 {
     private const int MaxErrors = 20;
     private const int MaxTimers = 1000;
@@ -20,7 +20,8 @@ public sealed class ScriptHost
     private static readonly HashSet<string> m_KnownEvents =
     [
         "MatchStart", "MatchEnd", "PhaseChanged", "PhaseEnded", "PlayerJoin", "PlayerLeave", "PlayerSpawn", "PlayerDamage", "PlayerDeath",
-        "WeaponFired", "BuyRequest", "ItemBought", "WeaponPickup", "WeaponDropped", "UsePressed", "UseReleased", "ZoneEntered", "ZoneLeft", "ActionPressed", "ActionReleased", "EntityTouched", "Tick",
+        "WeaponFired", "BuyRequest", "ItemBought", "WeaponPickup", "WeaponDropped", "UsePressed", "UseReleased", "ZoneEntered", "ZoneLeft", "ActionPressed", "ActionReleased", "EntityTouched",
+        "DecorDamage", "DecorBroken", "Tick",
     ];
 
     private readonly IScriptWorld m_World;
@@ -405,6 +406,8 @@ public sealed class ScriptHost
             string key = LuaLibrary.Text(state, arguments, 2, "action");
             return m_World.RegisterAction($"{mod.Id}:{id}", nameKey, key) is not null ? $"{mod.Id}:{id}" : throw state.Error("too many actions");
         });
+
+        InstallDecor(mod, Game);
 
         LuaTable match = state.NewTable();
         state.Globals["match"] = match;

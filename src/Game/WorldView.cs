@@ -11,8 +11,8 @@ namespace SubnetZero.Game;
 public sealed partial class WorldView : Node3D
 {
     private const double TracerSeconds = 0.07;
-    private const double ImpactSeconds = 2.5;
-    private const int MaxImpacts = 120;
+    private const double ImpactSeconds = 20;
+    private const int MaxImpacts = 200;
     private const double FlashSeconds = 0.045;
     private const double PaintSeconds = 9;
 
@@ -30,7 +30,26 @@ public sealed partial class WorldView : Node3D
     };
 
     private readonly StandardMaterial3D m_SparkMaterial = new() { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(0.65f, 0.85f, 1) };
-    private readonly StandardMaterial3D m_ImpactMaterial = new() { AlbedoColor = new Color(0.06f, 0.06f, 0.06f), Roughness = 1 };
+    private readonly StandardMaterial3D m_HoleMaterial = new()
+    {
+        Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+        Roughness = 1,
+        // Dark in the middle, broken light edge around it.
+        AlbedoTexture = new GradientTexture2D
+        {
+            Width = 64,
+            Height = 64,
+            Gradient = new Gradient
+            {
+                Colors = [new Color(0.02f, 0.02f, 0.02f), new Color(0.05f, 0.05f, 0.05f), new Color(0.6f, 0.58f, 0.55f, 0.75f), new Color(0.5f, 0.48f, 0.46f, 0.3f), new Color(0.4f, 0.4f, 0.4f, 0)],
+                Offsets = [0, 0.26f, 0.36f, 0.62f, 1],
+            },
+            Fill = GradientTexture2D.FillEnum.Radial,
+            FillFrom = new Vector2(0.5f, 0.5f),
+            FillTo = new Vector2(1, 0.5f),
+        },
+    };
+
     private readonly StandardMaterial3D m_FlashMaterial = new()
     {
         ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
@@ -46,8 +65,9 @@ public sealed partial class WorldView : Node3D
         },
     };
 
-    private readonly BoxMesh m_ImpactMesh = new() { Size = new Vector3(0.04f, 0.04f, 0.04f) };
+    private readonly QuadMesh m_HoleMesh = new() { Size = Vector2.One * 0.11f };
     private ModAssets? m_Assets;
+    private GameMap? m_GameMap;
     private Node3D m_Map = new();
     private Godot.Environment? m_Environment;
     private readonly DirectionalLight3D m_Sun = new()
@@ -69,6 +89,7 @@ public sealed partial class WorldView : Node3D
     {
         // A second call replaces the old map.
         m_Assets = assets;
+        m_GameMap = map;
         ClearSmoke();
         m_Map.QueueFree();
         m_Map = new Node3D();
@@ -111,27 +132,20 @@ public sealed partial class WorldView : Node3D
     /// <summary>Light that is calculated live, so maps from mods look right without any preparation in the editor.</summary>
     private void AddLight(int quality)
     {
-        var sky = new PhysicalSkyMaterial
-        {
-            RayleighCoefficient = 2.2f,
-            MieCoefficient = 0.004f,
-            Turbidity = 4,
-            SunDiskScale = 1,
-            GroundColor = new Color(0.22f, 0.21f, 0.2f),
-            EnergyMultiplier = 1.1f,
-        };
         m_Environment = new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Sky,
-            Sky = new Sky { SkyMaterial = sky },
+            Sky = CloudySky.Create(),
             AmbientLightSource = Godot.Environment.AmbientSource.Sky,
             AmbientLightColor = new Color(0.72f, 0.7f, 0.66f),
             AmbientLightSkyContribution = 0.55f,
             AmbientLightEnergy = 0.8f,
             ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
-            TonemapMode = Godot.Environment.ToneMapper.Aces,
-            TonemapExposure = 1.05f,
-            TonemapWhite = 6,
+            TonemapMode = Godot.Environment.ToneMapper.Agx,
+            TonemapExposure = 1.15f,
+            AdjustmentEnabled = true,
+            AdjustmentContrast = 1.08f,
+            AdjustmentSaturation = 1.05f,
             SsaoRadius = 1.4f,
             SsaoIntensity = 2.4f,
             SdfgiUseOcclusion = true,
@@ -142,6 +156,13 @@ public sealed partial class WorldView : Node3D
             FogDensity = 0.0016f,
             FogSunScatter = 0.12f,
             FogSkyAffect = 0.15f,
+            SsrMaxSteps = 48,
+            SsrFadeOut = 2,
+            VolumetricFogDensity = 0.006f,
+            VolumetricFogAlbedo = new Color(0.86f, 0.88f, 0.9f),
+            VolumetricFogLength = 48,
+            VolumetricFogAnisotropy = 0.45f,
+            VolumetricFogSkyAffect = 0,
         };
         SetQuality(quality);
         AddChild(new WorldEnvironment { Environment = m_Environment });
@@ -156,6 +177,8 @@ public sealed partial class WorldView : Node3D
             m_Environment.GlowEnabled = quality >= 1;
             m_Environment.SsilEnabled = quality >= 2;
             m_Environment.SdfgiEnabled = quality >= 2;
+            m_Environment.SsrEnabled = quality >= 2;
+            m_Environment.VolumetricFogEnabled = quality >= 2;
             m_Sun.DirectionalShadowMaxDistance = quality == 0 ? 40 : 70;
             m_Sun.DirectionalShadowMode = quality == 0 ? DirectionalLight3D.ShadowMode.Orthogonal : DirectionalLight3D.ShadowMode.Parallel4Splits;
             RenderingServer.DirectionalShadowAtlasSetSize(quality switch { 0 => 1024, 1 => 4096, _ => 8192 }, false);
@@ -393,16 +416,37 @@ public sealed partial class WorldView : Node3D
 
             if (length < weapon.Range - 1 && m_Temporary.Count < MaxImpacts)
             {
-                var impact = new MeshInstance3D
-                {
-                    Mesh = m_ImpactMesh,
-                    MaterialOverride = m_ImpactMaterial,
-                    Position = to,
-                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-                };
-                AddTemporary(impact, ImpactSeconds);
+                ShowImpact(from, to);
             }
         }
+    }
+
+    /// <summary>Hole and a little dust, if a wall was hit and not a player.</summary>
+    private void ShowImpact(Vector3 from, Vector3 to)
+    {
+        Vector3 way = to - from;
+        float length = way.Length();
+        Vector3 direction = way / length;
+        var start = new System.Numerics.Vector3(from.X, from.Y, from.Z);
+        if (m_GameMap?.FirstHit(start, new System.Numerics.Vector3(direction.X, direction.Y, direction.Z), length + 0.3f) is not (float distance, System.Numerics.Vector3 side)
+            || Mathf.Abs(distance - length) > 0.25f)
+        {
+            return;
+        }
+
+        Vector3 normal = ToGodot(side);
+        var hole = new MeshInstance3D
+        {
+            Mesh = m_HoleMesh,
+            MaterialOverride = m_HoleMaterial,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        };
+        AddTemporary(hole, ImpactSeconds);
+        // A quad looks along its positive Z axis.
+        hole.LookAtFromPosition(to + (normal * 0.006f), to - normal, Mathf.Abs(normal.Y) > 0.9f ? Vector3.Right : Vector3.Up);
+        hole.RotateObjectLocal(Vector3.Back, GD.Randf() * Mathf.Tau);
+        hole.Scale = Vector3.One * (0.8f + (GD.Randf() * 0.5f));
+        AddTemporary(Effects.Dust(to, normal), Effects.DustSeconds + 0.1);
     }
 
     private void ShowPaint(Vector3 to, Weapon weapon, Vector3 from, uint seed)
@@ -429,7 +473,7 @@ public sealed partial class WorldView : Node3D
         }
     }
 
-    public void PlayAt(Vector3 position, AudioStream sound, float maxDistance, float pitch = 1)
+    public void PlayAt(Vector3 position, AudioStream sound, float maxDistance, float pitch = 1, float volume = 1)
     {
         var player = new AudioStreamPlayer3D
         {
@@ -438,6 +482,7 @@ public sealed partial class WorldView : Node3D
             MaxDistance = maxDistance,
             UnitSize = maxDistance / 10,
             PitchScale = pitch,
+            VolumeDb = Mathf.LinearToDb(volume),
         };
         AddChild(player);
         player.Play();

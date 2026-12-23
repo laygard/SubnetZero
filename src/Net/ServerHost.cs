@@ -16,6 +16,8 @@ public sealed record ServerStatus(int Players, double AverageTickMilliseconds, d
 /// <summary>Runs a server on its own thread, so a slow frame in the host's game never slows down the others.</summary>
 public sealed partial class ServerHost : IDisposable
 {
+    // Windows keeps whole ranges of ports for itself, but only for TCP. The next free one can be far away.
+    private const int AnyPortAttempts = 500;
     private const int PortAttempts = 20;
 
     private readonly LanDiscoveryResponder? m_Discovery;
@@ -103,7 +105,7 @@ public sealed partial class ServerHost : IDisposable
     public static ServerHost Start(GameSettings settings, ModContent content, int port = Protocol.DefaultGamePort, Action<string>? log = null, IEnumerable<string>? trustedLibraries = null)
     {
         HashSet<string> trusted = [.. trustedLibraries ?? []];
-        var host = new ServerHost(Open(new Plan(content, BlockPlan.Create(content), settings, false), port, PortAttempts, 0, trusted, log), trusted, log);
+        var host = new ServerHost(Open(new Plan(content, BlockPlan.Create(content), settings, false), port, port == 0 ? AnyPortAttempts : PortAttempts, 0, trusted, log), trusted, log);
         host.m_Thread.Start();
         return host;
     }

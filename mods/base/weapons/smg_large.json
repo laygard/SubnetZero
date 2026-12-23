@@ -50,5 +50,11 @@
     [1.28, 6.51],
     [1.61, 6.56],
     [1.24, 6.6]
-  ]
+  ],
+  "sounds": {
+    "shot": ["assets/sounds/weapons/smg_large_shot_1.ogg", "assets/sounds/weapons/smg_large_shot_2.ogg", "assets/sounds/weapons/smg_large_shot_3.ogg"],
+    "shot_far": "assets/sounds/weapons/smg_large_shot_far.ogg",
+    "reload": "assets/sounds/weapons/smg_large_reload.ogg",
+    "dry": "assets/sounds/weapons/smg_large_dry.ogg"
+  }
 }
