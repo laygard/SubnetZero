@@ -41,6 +41,15 @@ Woher du das Spiel bekommst, steht in der [Anleitung zu Phase 1](TEST-PHASE-1.md
 | 4 | Optionen → Grafik auf „hoch“ | Spiegelungen, Dunst und weicheres Licht. Bitte die Bilder pro Sekunde notieren |
 | 5 | Verschiedene Waffen nah und weit weg hören | Von weitem dumpfer, Dauerfeuer klingt nicht wie eine Maschine |
 
+## Neue Maps und Figuren
+
+| Nr. | Schritt | Erwartet |
+|:---:|---|---|
+| 1 | Freibad, Team-Deathmatch mit Bots | Ins Becken und über die Treppen wieder heraus. Die Umkleiden haben mehrere Ausgänge |
+| 2 | Karawanserei und Fischerdorf, Taktik-Modus mit Bots | Bots finden beide Ziele, niemand bleibt hängen |
+| 3 | Nach der Halbzeit im Taktik-Modus | Die Teams tauschen auch die Kleidung |
+| 4 | TTT zu mehreren | Alle tragen dasselbe |
+
 ## Rückmeldung
 
 Welche Waffe ist zu stark, welche nimmt niemand? Die Vergleichswerte aus Bot-Duellen stehen in [WAFFEN.md](WAFFEN.md).

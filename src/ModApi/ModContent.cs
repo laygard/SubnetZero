@@ -94,6 +94,9 @@ public sealed record GameModeInfo
     /// <summary>Not available unless the host allows them.</summary>
     public IReadOnlyList<string> BannedWeapons { get; init; } = [];
 
+    /// <summary>Everybody looks like this character, so that nobody can be told apart. Null if figures follow the side or the choice of the player.</summary>
+    public string? Character { get; init; }
+
     /// <summary>Whether weapons that are not meant seriously can be used.</summary>
     public bool PartyWeapons { get; init; } = true;
 
@@ -129,12 +132,18 @@ public sealed record MaterialInfo
 
 public sealed record CharacterInfo
 {
+    public const string Attackers = "attackers";
+    public const string Defenders = "defenders";
+
     public required string Id { get; init; }
     public required string NameKey { get; init; }
     public required string Model { get; init; }
 
     /// <summary>Optional model with the arms seen by the player: nodes "right", "left_long" and "left_short".</summary>
     public string? Arms { get; init; }
+
+    /// <summary>"attackers" or "defenders" in modes with two teams, or null if the character fits both.</summary>
+    public string? Side { get; init; }
 
     /// <summary>Materials of the model that get the color of the team.</summary>
     public IReadOnlyList<string> TeamMaterials { get; init; } = [];
@@ -556,6 +565,11 @@ public sealed class ModContent
                 throw new ModException($"{mode.Id}: the weapon '{missing}' does not exist");
             }
 
+            if (mode.Character is not null && Characters.All(character => character.Id != mode.Character))
+            {
+                throw new ModException($"{mode.Id}: the character '{mode.Character}' does not exist");
+            }
+
             string? twice = mode.Settings.Select(setting => setting.Id).FirstOrDefault(id => CommonRules.All.Any(rule => rule.Id == id));
             if (twice is not null)
             {
@@ -573,6 +587,10 @@ public sealed class ModContent
         {
             Check(character.Id, character.Model);
             Check(character.Id, character.Arms);
+            if (character.Side is not (null or CharacterInfo.Attackers or CharacterInfo.Defenders))
+            {
+                throw new ModException($"{character.Id}: the side '{character.Side}' does not exist, use '{CharacterInfo.Attackers}' or '{CharacterInfo.Defenders}'");
+            }
         }
 
         foreach (DecorInfo decor in Decor)

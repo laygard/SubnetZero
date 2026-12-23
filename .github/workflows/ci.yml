@@ -124,7 +124,7 @@ jobs:
             --rendering-method gl_compatibility --windowed --resolution 960x540 \
             -- --autotest mods --code-mod "$PWD/examples/example_streak/bin/example_streak" --screenshots "$PWD/screenshots" > shots-mods.log 2>&1
           # Two at a time, more would slow each other down.
-          for pair in "tour tactical" "gungame armory" "ttt prophunt" "fun"; do
+          for pair in "tour tactical" "gungame armory" "ttt prophunt" "fun freibad" "karawanserei fischerdorf"; do
             for role in $pair; do
               XDG_DATA_HOME="$RUNNER_TEMP/$role" timeout 330 xvfb-run -a -s "-screen 0 960x540x24" godot --path src/Game --audio-driver Dummy \
                 --rendering-method gl_compatibility --windowed --resolution 960x540 \
@@ -140,10 +140,12 @@ jobs:
           set -uo pipefail
           sudo apt-get install -y -qq mesa-vulkan-drivers > /dev/null
           mkdir -p screenshots/forward
-          XDG_DATA_HOME="$RUNNER_TEMP/forward" timeout 600 xvfb-run -a -s "-screen 0 960x540x24" godot --path src/Game --audio-driver Dummy \
-            --rendering-driver vulkan --rendering-method forward_plus --windowed --resolution 960x540 \
-            -- --autotest prophunt --quality medium --screenshots "$PWD/screenshots/forward" > shots-forward.log 2>&1
-          grep -hE -A2 "Vulkan|AUTOTEST|screenshot|ERROR" shots-forward.log
+          for role in prophunt freibad karawanserei fischerdorf; do
+            XDG_DATA_HOME="$RUNNER_TEMP/forward" timeout 170 xvfb-run -a -s "-screen 0 960x540x24" godot --path src/Game --audio-driver Dummy \
+              --rendering-driver vulkan --rendering-method forward_plus --windowed --resolution 960x540 \
+              -- --autotest $role --quality medium --screenshots "$PWD/screenshots/forward" > shots-forward-$role.log 2>&1
+          done
+          grep -hE -A2 "Vulkan|AUTOTEST|screenshot|ERROR" shots-forward-*.log
       - uses: actions/upload-artifact@v7
         with:
           name: screenshots

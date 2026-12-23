@@ -15,6 +15,32 @@ internal sealed class Tour(Main main, bool isShort, string role)
 {
     private const int Extras = 9;
 
+    /// <summary>Views of the maps that have no tour of their own. The role is the name of the map.</summary>
+    public static readonly IReadOnlyDictionary<string, (string Name, Godot.Vector3 From, Godot.Vector3 To)[]> MapViews = new Dictionary<string, (string, Godot.Vector3, Godot.Vector3)[]>
+    {
+        ["freibad"] =
+        [
+            ("overview", new(24, 17, 24), new(-1, -2, -2)),
+            ("pool", new(-11.4f, 1.65f, 8), new(5, 0.2f, -6)),
+            ("kiosk", new(6.5f, 1.65f, 4.4f), new(14, 1.4f, 12)),
+            ("cubicles", new(-17.3f, 1.65f, 7.4f), new(-19.6f, 1.2f, -6)),
+        ],
+        ["karawanserei"] =
+        [
+            ("overview", new(34, 30, 44), new(-4, 0, -2)),
+            ("bazaar", new(26.5f, 1.65f, -1.5f), new(5, 1.8f, -1)),
+            ("cistern", new(-5.2f, 1.65f, 10.8f), new(-12, 0.2f, 20)),
+            ("portal", new(-1.6f, 1.65f, 0.6f), new(-5.6f, 2.9f, -8)),
+        ],
+        ["fischerdorf"] =
+        [
+            ("overview", new(26, 26, 44), new(-3, 0, -4)),
+            ("lane", new(-19, 3.25f, -1.2f), new(0, 3.4f, -3.4f)),
+            ("quay", new(-3.5f, 1.65f, 9.6f), new(-16, 1.9f, 11.5f)),
+            ("square", new(-3, 4.85f, -11.8f), new(8, 6.4f, -20)),
+        ],
+    };
+
     private readonly List<Extra> m_Extras = [];
     private readonly Queue<(double Seconds, Action Action)> m_Steps = new();
     private InputButtons m_Buttons;
@@ -43,6 +69,7 @@ internal sealed class Tour(Main main, bool isShort, string role)
                     "fun" => PlanFun,
                     "ttt" => PlanTtt,
                     "prophunt" => PlanPropHunt,
+                    _ when MapViews.ContainsKey(role) => PlanMap,
                     _ => Plan,
                 };
                 plan(screenshot);
@@ -202,6 +229,22 @@ internal sealed class Tour(Main main, bool isShort, string role)
         View("site-a", new Godot.Vector3(17.5f, 4.4f, -4), new Godot.Vector3(27, 0.6f, -14));
         View("site-b", new Godot.Vector3(-17, 5, -3), new Godot.Vector3(-29, 0, -15));
         View("middle", new Godot.Vector3(-10.5f, 2.2f, 17), new Godot.Vector3(-3, 1, -6));
+    }
+
+    private void PlanMap(Action<string> screenshot)
+    {
+        m_Steps.Enqueue((3, () =>
+        {
+            main.Session!.Hud.Visible = false;
+            var camera = new Godot.Camera3D { Fov = 65 };
+            main.Session.AddChild(camera);
+            camera.MakeCurrent();
+        }));
+        foreach ((string name, Godot.Vector3 from, Godot.Vector3 to) in MapViews[role])
+        {
+            m_Steps.Enqueue((1, () => main.GetViewport().GetCamera3D().LookAtFromPosition(from, to, Godot.Vector3.Up)));
+            m_Steps.Enqueue((0.3, () => screenshot(name)));
+        }
     }
 
     /// <summary>Bots play for a while, then the own view and the scores are shown.</summary>

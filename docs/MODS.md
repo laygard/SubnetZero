@@ -165,9 +165,31 @@ Mit `armor` schützt sie. Ohne ist es ein einfacher Gegenstand, den Skripte mit 
 - Für 32 Spieler sollten es mindestens 32 Startpunkte sein.
 - Licht wird live berechnet. Vorberechnen ist nicht nötig.
 
+**Wetter und Tageszeit** stehen in `light`. Alle Angaben sind freiwillig:
+
+```json
+"light": { "sunHeight": 30, "sunYaw": 34, "sunColor": "#ffe2bc", "clouds": 0.45, "haze": 1.6 }
+```
+
+| Feld | Bedeutung |
+|---|---|
+| `sunHeight` | Höhe der Sonne in Grad, 8 bis 90, ohne Angabe 43 |
+| `sunYaw` | Richtung, in die das Licht scheint, in Grad wie bei Startpunkten, ohne Angabe -37 |
+| `sunColor`, `sunEnergy` | Farbe und Stärke (0 bis 3, ohne Angabe 1.5) der Sonne |
+| `ambient` | Helligkeit im Schatten, 0.4 bis 2, ohne Angabe 0.8 |
+| `zenithColor`, `horizonColor` | Himmel oben und am Rand |
+| `clouds` | 0 ist klar, 1 bedeckt, ohne Angabe 0.5 |
+| `hazeColor`, `haze` | Farbe und Stärke des Dunstes, 0 bis 5, ohne Angabe 1 |
+
 `tools/assets/maps.py` baut aus den Quadern automatisch ein Modell mit Sockeln, Rahmen und Kanten. So sind die Testhalle und die Arena entstanden.
 
 Das Kraftwerk hat ein eigenes Skript, `tools/assets/power_plant.py`. Es zeigt, wie man ein Modell von Hand ausbaut, und prüft dabei, ob es zu den Quadern passt. Schilder und Markierungen zeichnet `tools/assets/decals.py`. `tools/assets/map_preview.py` macht Bilder einer Map ohne das Spiel.
+
+Freibad, Karawanserei und Fischerdorf entstehen ganz aus einem Skript (`tools/assets/freibad.py`, `karawanserei.py`, `fischerdorf.py`). Dabei beschreibt `map_plan.py` Kollision und Aussehen in einem Schritt, zum Beispiel `plan.wall(…)` mit Türen oder `plan.stairs(…)`, und berechnet Laufwege und Zeiten zu den Zielen. Mit `--plan bild.png` bekommt man in wenigen Sekunden einen Grundriss.
+
+- **Wasser:** Flächen mit dem Material `water` im Modell bewegen sich im Spiel. Sie haben keine Kollision, schwimmen kann man nicht. Becken deshalb höchstens etwa 1,20 m tief bauen, mit Treppen nach draußen.
+- **Rand:** Vier unsichtbare Quader um die ganze Fläche, deutlich höher als alles, worauf man stehen kann.
+- **Für Bots:** Stufen bis 0,30 m werden gelaufen, bis 0,95 m gesprungen. Durchgänge mindestens 1,20 m breit, dünne Pfosten besser auf ein Raster von 0,50 m setzen.
 
 ## Zerstörbare Dekoration
 
@@ -270,8 +292,17 @@ Brust und Arme folgen `hold_…`, alles andere der Bewegung. Fehlende Animatione
 
 - `teamMaterials`: Namen der Materialien, die die Teamfarbe bekommen. Bitte gut sichtbare Flächen wählen.
 - `arms`: Modell für die eigene Sicht mit den Objekten `right`, `left_long`, `left_short` und `left_dual` (für Waffen in beiden Händen).
+- `side`: `"attackers"` (Terroristen) oder `"defenders"` (Anti-Terror-Einheit). Weglassen, wenn die Figur zu beiden passt.
 
-Am schnellsten geht es mit `tools/assets/character.py`: Das Skript erzeugt Skelett und Animationen, du tauschst nur die Form aus. Der Roboter in den Beispielen ist so gebaut.
+**Wer welche Figur trägt,** entscheidet der Server:
+
+| Modus | Figur |
+|---|---|
+| ohne Teams | die gewählte |
+| mit zwei Teams | die gewählte, wenn sie zur Seite passt oder keine `side` hat, sonst die erste Figur der Seite. Rot greift an, solange das Skript nichts anderes sagt: `match.attackers(1)` |
+| mit `"character": "base:raider"` in der Datei des Modus | alle dieselbe, damit sie nichts verrät. So machen es TTT und Prop Hunt |
+
+Am schnellsten geht es mit `tools/assets/character.py`: Das Skript erzeugt Skelett und Animationen, du tauschst nur die Form aus. Die beiden Figuren des Grundspiels stehen in `figures.py`, der Roboter der Beispiele in `character.py`.
 
 ## Skins
 
@@ -288,7 +319,7 @@ Am schnellsten geht es mit `tools/assets/character.py`: Das Skript erzeugt Skele
 
 `materials` nennt die Materialnamen im Modell. Die Farbe ersetzt das alte Bild, die feinen Strukturen bleiben erhalten. Mit `albedo` (und auf Wunsch `normal` und `orm`) kannst du eigene Bilder angeben. Sie werden von außen aufgelegt, du brauchst also keine UV-Karte.
 
-Materialien der Waffen: `metal`, `steel`, `polymer`, `wood`, `glass`. Bei manchen heißt das Gehäuse `body`, `body.001` oder `polymer.001`, farbige Markierungen `mark` oder `stripe`. Welche ein Modell hat, zeigt Blender oder ein glTF-Betrachter. Unbekannte Namen bleiben ohne Wirkung. Materialien der Einsatzkraft: `team`, `trousers`, `vest`, `gear`, `glove`, `boots`, `sole`, `skin`, `lens`.
+Materialien der Waffen: `metal`, `steel`, `polymer`, `wood`, `glass`. Bei manchen heißt das Gehäuse `body`, `body.001` oder `polymer.001`, farbige Markierungen `mark` oder `stripe`. Welche ein Modell hat, zeigt Blender oder ein glTF-Betrachter. Unbekannte Namen bleiben ohne Wirkung. Materialien der beiden Figuren `base:operator` und `base:raider`: `team`, `jacket`, `trousers`, `vest`, `gear`, `glove` (auch die Sturmhaube), `boots`, `sole`, `skin`, bei `base:operator` zusätzlich `helmet` und `lens`.
 
 Ausgewählt werden Figuren und Skins im Spiel über **Esc → Aussehen**.
 
@@ -373,7 +404,7 @@ Objekte haben `id`, `position()`, `set_position(p)`, `velocity()`, `set_velocity
 
 ### match
 
-`match.phase(name, sekunden)`, `match.current_phase()`, `match.finish(sieger)`, `match.restart()`, `match.teams()`, `match.team_score(team)`, `match.add_team_score(team, punkte)`, `match.goal(zahl)` (Anzeige neben dem Punktestand) und `match.setting(name)` mit `kill_limit`, `time_limit`, `respawn_time`, `max_health`, `friendly_fire` und allen Einstellungen des Modus.
+`match.phase(name, sekunden)`, `match.current_phase()`, `match.finish(sieger)`, `match.restart()`, `match.teams()`, `match.team_score(team)`, `match.add_team_score(team, punkte)`, `match.goal(zahl)` (Anzeige neben dem Punktestand), `match.attackers(team)` (dieses Team greift an, die Figuren folgen) und `match.setting(name)` mit `kill_limit`, `time_limit`, `respawn_time`, `max_health`, `friendly_fire` und allen Einstellungen des Modus.
 
 - `match.teams()` ist 0 oder 2. Die Teams haben die Nummern 1 (Blau) und 2 (Rot).
 - `match.finish(sieger)` nimmt die Id eines Spielers, bei zwei Teams die Nummer des Teams, 0 heißt unentschieden.
@@ -435,6 +466,7 @@ end)
 | `partyWeapons` | `false`, wenn Spaßwaffen nicht passen. Auch der Host kann sie dann nicht freigeben |
 | `startWeapons` | Waffen zu Beginn, wenn `freeWeapons` aus ist |
 | `bots` | `false`, wenn Bots den Modus nicht spielen können. Der Host kann dann keine hinzufügen |
+| `character` | Alle tragen diese Figur, egal was sie gewählt haben |
 | `secret` | Niemand erfährt während des Matches, wer wen getroffen hat: keine Meldungen, keine Zahlen in der Spielerliste, und auch im Netzwerk wird nichts davon verschickt |
 | `settings` | Zahlen, die der Host ändern kann: `{ "id": "round_time", "nameKey": "…", "default": 105, "min": 15, "max": 3600 }`. Sie erscheinen von selbst im Menü „Regeln“. Namen der allgemeinen Regeln wie `max_health` oder `speed` sind schon vergeben. Ohne eigene Einstellungen zeigt das Menü „Kills bis zum Sieg“ und „Zeit in Minuten“ |
 

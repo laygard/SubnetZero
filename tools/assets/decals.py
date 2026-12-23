@@ -401,6 +401,39 @@ def natural(sheet):
     sheet.put("chips", chips, rough=0.95)
 
 
+def twig():
+    """Picture of a twig with many leaves, cut out by its transparency. Almost white, the plants bring their color."""
+    size = 512
+    random = np.random.default_rng(77)
+    image = Image.new("RGBA", (size * 2, size * 2), (150, 158, 120, 0))
+    draw = ImageDraw.Draw(image)
+
+    def leaf(x, y, angle, length, tone):
+        side, points = length * 0.27, []
+        for t in np.linspace(0, 1, 9):
+            points.append((t * length, side * math.sin(math.pi * t ** 0.8)))
+        outline = points + [(a, -b) for a, b in reversed(points)]
+        c, s = math.cos(angle), math.sin(angle)
+        turn = [(x + a * c - b * s, y + a * s + b * c) for a, b in outline]
+        base = np.array((206, 226, 168)) * tone + np.array((14, 4, -10)) * random.uniform(-1, 1)
+        draw.polygon(turn, fill=(*np.clip(base, 0, 255).astype(int), 255))
+        # One half lies in the shade of the other
+        half = points + [(length, 0), (0, 0)]
+        draw.polygon([(x + a * c - b * s, y + a * s + b * c) for a, b in half], fill=(*np.clip(base * 0.86, 0, 255).astype(int), 255))
+        draw.line([(x, y), (x + length * 0.94 * c, y + length * 0.94 * s)], fill=(*np.clip(base * 1.12, 0, 255).astype(int), 255), width=3)
+
+    middle = size
+    twigs = [(i * 2 * math.pi / 9 + random.uniform(-0.2, 0.2), random.uniform(0.6, 0.95)) for i in range(9)]
+    for layer, tone in ((0, 0.62), (1, 0.82), (2, 1.0)):
+        for angle, reach in twigs:
+            angle += layer * 0.35
+            for t in np.linspace(0.12, 1, 7):
+                x, y = middle + math.cos(angle) * t * reach * size * 0.8, middle + math.sin(angle) * t * reach * size * 0.8
+                for s in (-1, 1):
+                    leaf(x, y, angle + s * random.uniform(0.5, 1.1), random.uniform(110, 165) * (1.1 - 0.35 * t), tone * random.uniform(0.86, 1.08))
+    return image.resize((size, size), Image.LANCZOS)
+
+
 def sheets():
     """Returns color and orm of the markings, then color and orm of the decals."""
     markings = Sheet(MARKINGS, 700)

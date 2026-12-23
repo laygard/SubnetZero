@@ -72,10 +72,7 @@ public sealed partial class WorldView : Node3D
     private Godot.Environment? m_Environment;
     private readonly DirectionalLight3D m_Sun = new()
     {
-        RotationDegrees = new Vector3(-43, -37, 0),
         ShadowEnabled = true,
-        LightEnergy = 1.5f,
-        LightColor = new Color(1f, 0.93f, 0.82f),
         LightAngularDistance = 0.5f,
         ShadowBlur = 1.2f,
     };
@@ -99,6 +96,7 @@ public sealed partial class WorldView : Node3D
             AddLight(quality);
         }
 
+        SetLight(map.Light);
         foreach (MapBox box in map.Boxes)
         {
             if (!box.Visible)
@@ -135,11 +133,8 @@ public sealed partial class WorldView : Node3D
         m_Environment = new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Sky,
-            Sky = CloudySky.Create(),
             AmbientLightSource = Godot.Environment.AmbientSource.Sky,
-            AmbientLightColor = new Color(0.72f, 0.7f, 0.66f),
             AmbientLightSkyContribution = 0.55f,
-            AmbientLightEnergy = 0.8f,
             ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
             TonemapMode = Godot.Environment.ToneMapper.Agx,
             TonemapExposure = 1.15f,
@@ -152,14 +147,10 @@ public sealed partial class WorldView : Node3D
             GlowIntensity = 0.35f,
             GlowBloom = 0.02f,
             FogEnabled = true,
-            FogLightColor = new Color(0.68f, 0.71f, 0.75f),
-            FogDensity = 0.0016f,
             FogSunScatter = 0.12f,
             FogSkyAffect = 0.15f,
             SsrMaxSteps = 48,
             SsrFadeOut = 2,
-            VolumetricFogDensity = 0.006f,
-            VolumetricFogAlbedo = new Color(0.86f, 0.88f, 0.9f),
             VolumetricFogLength = 48,
             VolumetricFogAnisotropy = 0.45f,
             VolumetricFogSkyAffect = 0,
@@ -167,6 +158,26 @@ public sealed partial class WorldView : Node3D
         SetQuality(quality);
         AddChild(new WorldEnvironment { Environment = m_Environment });
         AddChild(m_Sun);
+    }
+
+    /// <summary>Every map brings its own weather.</summary>
+    private void SetLight(MapLight light)
+    {
+        static Color Read(string color) => Color.FromHtml(color);
+
+        m_Sun.RotationDegrees = new Vector3(-light.SunHeight, light.SunYaw, 0);
+        m_Sun.LightColor = Read(light.SunColor);
+        m_Sun.LightEnergy = light.SunEnergy;
+        // A closed sky makes soft shadows.
+        m_Sun.LightAngularDistance = 0.3f + (light.Clouds * 0.5f);
+        Color haze = Read(light.HazeColor);
+        m_Environment!.Sky = CloudySky.Create(Read(light.ZenithColor), Read(light.HorizonColor), light.Clouds);
+        m_Environment.AmbientLightColor = new Color(0.72f, 0.7f, 0.66f).Lerp(Read(light.HorizonColor), 0.25f);
+        m_Environment.AmbientLightEnergy = light.Ambient;
+        m_Environment.FogLightColor = haze;
+        m_Environment.FogDensity = 0.0016f * light.Haze;
+        m_Environment.VolumetricFogDensity = 0.006f * light.Haze;
+        m_Environment.VolumetricFogAlbedo = haze.Lerp(Colors.White, 0.5f);
     }
 
     public void SetQuality(int quality)

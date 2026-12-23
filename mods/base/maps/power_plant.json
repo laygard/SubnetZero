@@ -2,6 +2,7 @@
   "id": "base:power_plant",
   "nameKey": "map.power_plant",
   "model": "assets/maps/power_plant.glb",
+  "light": {"sunHeight": 43, "sunYaw": -37, "sunColor": "#ffedd1", "clouds": 0.55},
   "boxes": [
     {"center": [0.0, -0.5, 0.0], "size": [76, 1, 64], "material": "base:floor", "visible": false},
     {"center": [-38.25, 3, 0], "size": [0.5, 8, 65], "material": "base:wall", "visible": false},

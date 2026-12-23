@@ -2,7 +2,7 @@
 
 A moddable tactical shooter for LAN parties: round-based, with a weapon buy phase each round, plus party modes such as Gun Game, TTT and Prop Hunt.
 
-> **Status: early prototype (phase 8 of 10).** You can host, find each other on the LAN and play seven modes, alone against bots or together, with 20 weapons: deathmatch and gun game (both also in teams), TTT, prop hunt, and the round-based tactical mode with money, grenades and two target sites. (TTT and prop hunt need real players.) Mods work: maps, characters, weapons, skins and Lua scripts, sent to all players automatically by the host and passed on between them. Mods in C# are installed by hand. Graphics are a first version, sounds are placeholders.
+> **Status: early prototype (phase 9 of 10).** You can host, find each other on the LAN and play seven modes, alone against bots or together, with 39 weapons on six maps: deathmatch and gun game (both also in teams), TTT, prop hunt, and the round-based tactical mode with money, grenades and two target sites. (TTT and prop hunt need real players.) Mods work: maps, characters, weapons, skins and Lua scripts, sent to all players automatically by the host and passed on between them. Mods in C# are installed by hand. All sounds are calculated, not recorded.
 
 ## Play
 
@@ -39,7 +39,7 @@ All are currently in German:
 - [Test guide for phase 7](docs/TEST-PHASE-7.md)
 - [Test guide for phase 8](docs/TEST-PHASE-8.md)
 - [Test guide for phase 9](docs/TEST-PHASE-9.md)
-- [Weapons in comparison](docs/WAFFEN.md)
+- [All weapons and their values](docs/WAFFEN.md)
 - [Guide for making mods](docs/MODS.md), with [examples](mods/examples) and [one in C#](examples/example_streak)
 - [Decisions](docs/ENTSCHEIDUNGEN.md)
 
@@ -55,4 +55,4 @@ Code is licensed under the [GNU GPL v3.0](LICENSE). Assets will be listed separa
 
 ## Deutsch
 
-SubnetZero ist ein modbarer Taktik-Shooter für LAN-Partys mit Waffenkauf pro Runde und Party-Modi wie Gun Game, TTT und Prop Hunt. Bisher gibt es einen frühen Prototyp: hosten, sich im LAN finden und Deathmatch, Gun Game (beide auch im Team), TTT, Prop Hunt oder den Taktik-Modus mit Runden, Geld und Granaten spielen, mit 20 Waffen und auf Wunsch mit Bots. Eigene Maps, Figuren, Waffen, Skins und Lua-Skripte funktionieren schon und werden automatisch verteilt, vom Host und zwischen den Mitspielern, siehe [Mod-Anleitung](docs/MODS.md). Die Grafik ist ein erster Stand, der Ton noch Platzhalter. Ideen und Rückmeldungen sind als Issue willkommen.
+SubnetZero ist ein modbarer Taktik-Shooter für LAN-Partys mit Waffenkauf pro Runde und Party-Modi wie Gun Game, TTT und Prop Hunt. Bisher gibt es einen frühen Prototyp: hosten, sich im LAN finden und Deathmatch, Gun Game (beide auch im Team), TTT, Prop Hunt oder den Taktik-Modus mit Runden, Geld und Granaten spielen, mit 39 Waffen, auf sechs Maps und auf Wunsch mit Bots. Eigene Maps, Figuren, Waffen, Skins und Lua-Skripte funktionieren schon und werden automatisch verteilt, vom Host und zwischen den Mitspielern, siehe [Mod-Anleitung](docs/MODS.md). Alle Klänge sind berechnet, nicht aufgenommen. Ideen und Rückmeldungen sind als Issue willkommen.

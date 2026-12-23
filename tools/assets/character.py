@@ -1,7 +1,8 @@
 """Builds the player character of the base game with skeleton and animations.
 
-Usage: python character.py <output file> [--preview folder] [--robot] [--body file]
-With --body a second file shows the figure lying on the ground.
+Usage: python character.py <output file> --figure raider|operator|robot [--preview folder] [--body file] [--quick]
+With --body a second file shows the figure lying on the ground. --quick only makes the preview, without baking.
+The shapes of the two sides are in figures.py, those of the robot for the example mod are here.
 In Blender the figure looks towards +Y and its right side is +X. Height 1.8 m including the helmet.
 """
 import math
@@ -11,6 +12,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from modeling import *  # noqa: E402,F403
 from mathutils import Euler, Quaternion, noise as space_noise  # noqa: E402
+from figures import BUILDERS, Maker  # noqa: E402
 
 ARM = math.radians(45)
 SHOULDER = Vector((0.185, 0.0, 1.425))
@@ -118,120 +120,25 @@ def block(center, size, material, bone, bevel=0.008, turn=(0, 0, 0)):
     return dress(item, bone)
 
 
-def shell(center, radius, material, bone, cut_z, power=2.2, thickness=0.012, brim=None):
-    """Upper part of an egg shape with an open bottom, for the helmet."""
-    bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=40, v_segments=24, radius=1)
-    for vertex in bm.verts:
-        v = vertex.co
-        length = (abs(v.x) ** power + abs(v.y) ** power + abs(v.z) ** power) ** (1 / power)
-        vertex.co = Vector((v.x / length * radius[0], v.y / length * radius[1], v.z / length * radius[2]))
-    limit = [vertex for vertex in bm.verts if vertex.co.z < cut_z(vertex.co)]
-    bmesh.ops.delete(bm, geom=limit, context="VERTS")
-    bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=thickness)
-    for vertex in bm.verts:
-        vertex.co += Vector(center)
-    return dress(_finish_mesh(bm, "shell", material), bone, 0)
-
-
 def finger(points, radius, material, bone):
     return sweep(points, [(radius, radius)] * (len(points) - 1) + [(radius * 0.8, radius * 0.8)], material, bone, up=(0.3, 0.9, 0.2), sides=8, smooth=0)
 
 
-def side_parts(m, sign, tail):
-    """Arm, hand, leg and boot of one side."""
-    def at(point):
-        return mirrored(point, sign)
-
-    def along(t0, start=SHOULDER, way=DOWN_ARM):
-        return at(start + way * t0)
-
-    arm = ["shoulder" + tail, "upper_arm" + tail, "lower_arm" + tail, "chest"]
-    parts = [
-        sweep([at((0.1, 0, 1.415)), at((0.15, 0, 1.425)), along(0.02), along(0.08), along(0.16), along(0.24), along(0.285), along(0.33), along(0.4), along(0.48), along(0.525)],
-              [(0.075, 0.07), (0.078, 0.072), (0.073, 0.068), (0.066, 0.062), (0.061, 0.058), (0.056, 0.053), (0.055, 0.052), (0.056, 0.053), (0.05, 0.048), (0.041, 0.04), (0.039, 0.038)],
-              m["team"], arm, folds=0.0045, sides=16, smooth=1),
-        block(along(0.292) + Vector((0.034 * sign, 0, 0.034)), (0.05, 0.085, 0.12), m["gear"], "lower_arm" + tail, 0.02, (0, -45 * sign, 0)),
-        sweep([along(0.5), along(0.53), along(0.555)], [(0.043, 0.041), (0.044, 0.042), (0.04, 0.036)], m["gear"], "lower_arm" + tail),
-    ]
-    # Hand: closed as if it held a grip. x along the hand, palm towards the body, thumb to the front.
-    y_axis, palm, thumb = at(DOWN_ARM), at((-math.cos(ARM), 0, -math.sin(ARM))), Vector((0, 1, 0))
+def robot_hand(m, sign, tail):
+    """Closed as if it held a grip. x along the hand, palm towards the body, thumb to the front."""
+    y_axis, palm, thumb = mirrored(DOWN_ARM, sign), mirrored((-math.cos(ARM), 0, -math.sin(ARM)), sign), Vector((0, 1, 0))
 
     def hand(a, b, c):
-        return at(WRIST) + y_axis * a + palm * b + thumb * c
+        return mirrored(WRIST, sign) + y_axis * a + palm * b + thumb * c
 
-    glove, hand_bone = m["glove"], "hand" + tail
-    parts.append(sweep([hand(0.0, 0, 0), hand(0.03, 0, 0.0), hand(0.065, 0.002, 0), hand(0.09, 0.008, 0)], [(0.031, 0.022), (0.039, 0.021), (0.043, 0.019), (0.04, 0.015)], glove, hand_bone, up=(0, 1, 0), power=2.8))
+    dark, bone = m["dark"], "hand" + tail
+    parts = [sweep([hand(0.0, 0, 0), hand(0.03, 0, 0.0), hand(0.065, 0.002, 0), hand(0.09, 0.008, 0)], [(0.031, 0.022), (0.039, 0.021), (0.043, 0.019), (0.04, 0.015)], dark, bone, up=(0, 1, 0), power=2.8)]
     for i in range(4):
         c = 0.031 - i * 0.0205
         reach = (0.026, 0.03, 0.027, 0.021)[i]
-        parts.append(finger([hand(0.078, 0.004, c), hand(0.088 + reach * 0.35, 0.012, c), hand(0.09 + reach * 0.45, 0.034, c), hand(0.078 + reach * 0.1, 0.052, c * 0.96), hand(0.052, 0.054, c * 0.93)], 0.0108, glove, hand_bone))
-    parts.append(finger([hand(0.018, 0.01, 0.03), hand(0.04, 0.026, 0.048), hand(0.066, 0.04, 0.05), hand(0.088, 0.046, 0.044)], 0.0125, glove, hand_bone))
-    parts.append(block(hand(0.06, -0.018, 0), (0.012, 0.066, 0.045), m["gear"], hand_bone, 0.005, (0, -45 * sign, 0)))
-
-    leg = ["hips", "upper_leg" + tail, "lower_leg" + tail]
-    parts += [
-        sweep([at((0.07, 0.0, 0.985)), at((0.088, 0, 0.92)), at((0.096, 0.002, 0.84)), at((0.099, 0.006, 0.74)), at((0.1, 0.01, 0.63)), at((0.1, 0.012, 0.55)), at((0.1, 0.012, 0.5)), at((0.1, 0.008, 0.45)), at((0.1, -0.004, 0.37)), at((0.1, -0.01, 0.28)), at((0.1, -0.012, 0.215)), at((0.1, -0.012, 0.19))],
-              [(0.1, 0.075), (0.106, 0.086), (0.1, 0.086), (0.091, 0.081), (0.08, 0.072), (0.071, 0.065), (0.07, 0.064), (0.069, 0.063), (0.071, 0.064), (0.067, 0.061), (0.061, 0.057), (0.05, 0.048)],
-              m["trousers"], leg, folds=0.006, sides=18, smooth=1),
-        sweep([at((0.1, 0.07, 0.575)), at((0.1, 0.083, 0.54)), at((0.1, 0.084, 0.49)), at((0.1, 0.07, 0.435))], [(0.012, 0.045), (0.02, 0.055), (0.02, 0.054), (0.011, 0.04)], m["gear"], ["upper_leg" + tail, "lower_leg" + tail], power=3),
-        # Boot
-        sweep([at((0.1, -0.012, 0.27)), at((0.1, -0.012, 0.2)), at((0.1, -0.012, 0.13)), at((0.1, -0.004, 0.085)), at((0.1, 0.008, 0.045))], [(0.058, 0.052), (0.054, 0.049), (0.052, 0.046), (0.06, 0.046), (0.075, 0.046)], m["boots"], ["lower_leg" + tail, "foot" + tail]),
-        sweep([at((0.1, -0.075, 0.045)), at((0.1, -0.04, 0.055)), at((0.101, 0.03, 0.062)), at((0.103, 0.09, 0.048)), at((0.104, 0.15, 0.04)), at((0.104, 0.185, 0.032))], [(0.032, 0.036), (0.042, 0.042), (0.05, 0.046), (0.036, 0.05), (0.028, 0.047), (0.014, 0.03)], m["boots"], "foot" + tail, up=(0, 0, 1), power=2.6),
-        sweep([at((0.1, -0.085, 0.012)), at((0.1, -0.05, 0.012)), at((0.102, 0.04, 0.012)), at((0.104, 0.12, 0.012)), at((0.104, 0.195, 0.014))], [(0.012, 0.036), (0.012, 0.045), (0.012, 0.046), (0.012, 0.053), (0.011, 0.032)], m["sole"], "foot" + tail, up=(0, 0, 1), power=4),
-    ]
-    for i in range(5):
-        parts.append(block(at((0.1, 0.0445 + (0.004 if i < 3 else 0.012 * (i - 2)), 0.235 - i * 0.033)), (0.034, 0.008, 0.006), m["sole"], "lower_leg" + tail if i < 4 else "foot" + tail, 0.003))
-    return parts
-
-
-def build(m):
-    torso = ["hips", "spine", "chest", "neck"]
-    parts = [
-        sweep([(0, 0, 0.865), (0, -0.004, 0.9), (0, -0.004, 0.95), (0, -0.004, 1.0)], [(0.085, 0.09), (0.112, 0.15), (0.117, 0.162), (0.112, 0.156)], m["trousers"], "hips", folds=0.003, sides=24, power=2.3),
-        sweep([(0, -0.004, 0.985), (0, 0, 1.06), (0, 0.004, 1.14), (0, 0.006, 1.24), (0, 0.002, 1.34), (0, -0.004, 1.41), (0, -0.006, 1.455), (0, -0.002, 1.485)],
-              [(0.112, 0.158), (0.105, 0.148), (0.105, 0.147), (0.115, 0.162), (0.117, 0.172), (0.1, 0.16), (0.07, 0.1), (0.056, 0.062)],
-              m["team"], torso, folds=0.004, sides=28, smooth=1, power=2.3),
-        sweep([(0, -0.004, 0.965), (0, -0.004, 1.015)], [(0.121, 0.168), (0.12, 0.166)], m["gear"], "hips", sides=32, power=2.3, smooth=0),
-        # Neck and face with a cloth mask
-        sweep([(0, -0.004, 1.45), (0, 0.0, 1.5), (0, 0.006, 1.56)], [(0.062, 0.066), (0.056, 0.056), (0.056, 0.055)], m["glove"], ["neck", "head", "chest"], folds=0.003),
-        sweep([(0, 0.022, 1.535), (0, 0.028, 1.56), (0, 0.022, 1.6), (0, 0.014, 1.65), (0, 0.008, 1.7), (0, 0.004, 1.74)],
-              [(0.052, 0.042), (0.078, 0.058), (0.089, 0.069), (0.093, 0.074), (0.088, 0.073), (0.05, 0.045)], m["glove"], "head", sides=24, smooth=1, power=2.2),
-        sweep([(0, 0.1, 1.6), (0, 0.118, 1.608), (0, 0.108, 1.63)], [(0.008, 0.01), (0.013, 0.014), (0.012, 0.01)], m["glove"], "head", up=(0, 0, 1)),
-        block((0, 0.1, 1.652), (0.112, 0.028, 0.036), m["skin"], "head", 0.012),
-        # Goggles
-        sweep([(-0.072, 0.066, 1.662), (-0.05, 0.1, 1.66), (0, 0.118, 1.659), (0.05, 0.1, 1.66), (0.072, 0.066, 1.662)], [(0.02, 0.01), (0.027, 0.013), (0.027, 0.013), (0.027, 0.013), (0.02, 0.01)], m["sole"], "head", up=(0, 0, 1), power=3.4),
-        sweep([(-0.056, 0.105, 1.661), (-0.035, 0.121, 1.66), (0, 0.1275, 1.659), (0.035, 0.121, 1.66), (0.056, 0.105, 1.661)], [(0.013, 0.004), (0.019, 0.006), (0.0195, 0.006), (0.019, 0.006), (0.013, 0.004)], m["lens"], "head", up=(0, 0, 1), power=3.4),
-        shell((0, 0.004, 1.655), (0.112, 0.135, 0.142), m["team"], "head", lambda v: 0.045 if v.y > 0.03 else (-0.018 if v.y < -0.05 else 0.045 - (0.03 - v.y) / 0.08 * 0.063)),
-    ]
-    for sign in (-1, 1):
-        parts += [
-            block((0.108 * sign, 0.004, 1.695), (0.014, 0.11, 0.022), m["gear"], "head", 0.004),
-            sweep([(0.082 * sign, -0.006, 1.635), (0.115 * sign, -0.006, 1.635)], [(0.042, 0.03), (0.038, 0.027)], m["gear"], "head", up=(0, 0, 1), power=2.6),
-            sweep([(0.088 * sign, 0.03, 1.62), (0.074 * sign, 0.062, 1.578), (0.03 * sign, 0.088, 1.545), (0, 0.092, 1.54)], [(0.007, 0.003)] * 4, m["gear"], "head", up=(0, 0.5, 1), sides=8),
-            # Shoulder straps
-            sweep([(0.098 * sign, 0.118, 1.33), (0.1 * sign, 0.1, 1.41), (0.102 * sign, 0.045, 1.482), (0.102 * sign, -0.03, 1.488), (0.1 * sign, -0.095, 1.43), (0.098 * sign, -0.12, 1.34)], [(0.012, 0.03)] * 6, m["vest"], ["chest"], up=(0, 0.6, 0.8), power=4),
-            block((0.155 * sign, 0.012, 1.17), (0.04, 0.15, 0.09), m["vest"], ["spine", "chest"], 0.012),
-        ]
-    # Vest with plates and pouches
-    parts += [
-        sweep([(0, 0.105, 1.09), (0, 0.118, 1.12), (0, 0.126, 1.22), (0, 0.124, 1.32), (0, 0.105, 1.385)], [(0.028, 0.125), (0.033, 0.142), (0.034, 0.145), (0.032, 0.135), (0.02, 0.1)], m["vest"], ["spine", "chest"], power=4, sides=24),
-        sweep([(0, -0.105, 1.09), (0, -0.118, 1.12), (0, -0.126, 1.22), (0, -0.122, 1.34), (0, -0.105, 1.41)], [(0.028, 0.125), (0.033, 0.142), (0.034, 0.145), (0.032, 0.14), (0.02, 0.11)], m["vest"], ["spine", "chest"], power=4, sides=24),
-        block((0, -0.172, 1.24), (0.2, 0.065, 0.22), m["gear"], "chest", 0.022), block((0, -0.208, 1.205), (0.14, 0.03, 0.12), m["vest"], "chest", 0.012),
-        block((-0.09, 0.166, 1.335), (0.055, 0.032, 0.085), m["gear"], "chest", 0.008), sweep([(-0.108, 0.168, 1.37), (-0.112, 0.166, 1.44), (-0.116, 0.16, 1.52)], [(0.0045, 0.0045), (0.0035, 0.0035), (0.0025, 0.0025)], m["sole"], "chest", sides=8),
-        block((0.07, 0.162, 1.335), (0.09, 0.012, 0.05), m["glove"], "chest", 0.004),
-        block((-0.165, 0.045, 0.965), (0.045, 0.1, 0.11), m["vest"], "hips", 0.014), block((0.1, -0.13, 0.96), (0.11, 0.045, 0.1), m["vest"], "hips", 0.014), block((-0.06, -0.13, 0.965), (0.09, 0.04, 0.085), m["gear"], "hips", 0.012),
-        # Holster on the right thigh
-        block((0.192, 0.01, 0.79), (0.035, 0.075, 0.17), m["gear"], "upper_leg_r", 0.012, (6, -3, 0)), block((0.2, 0.012, 0.885), (0.026, 0.04, 0.07), m["sole"], "upper_leg_r", 0.01, (14, 0, 0)),
-        sweep([(0.1, 0.004, 0.735), (0.1, 0.004, 0.76)], [(0.1, 0.0895), (0.101, 0.0905)], m["gear"], "upper_leg_r", smooth=0, sides=24),
-    ]
-    for i in range(3):
-        x = (i - 1) * 0.083
-        parts += [block((x, 0.172, 1.155), (0.074, 0.04, 0.115), m["gear"], ["spine", "chest"], 0.01), block((x, 0.176, 1.205), (0.078, 0.044, 0.042), m["vest"], ["spine", "chest"], 0.009), block((x, 0.2, 1.19), (0.018, 0.006, 0.03), m["sole"], ["spine", "chest"], 0.002)]
-    for i in range(4):
-        parts.append(block((0, 0.16, 1.262 + i * 0.03), (0.24 - 0.02 * max(i - 1, 0), 0.006, 0.014), m["gear"], "chest", 0.002))
-    for sign, tail in ((1, "_r"), (-1, "_l")):
-        parts += side_parts(m, sign, tail)
+        parts.append(finger([hand(0.078, 0.004, c), hand(0.088 + reach * 0.35, 0.012, c), hand(0.09 + reach * 0.45, 0.034, c), hand(0.078 + reach * 0.1, 0.052, c * 0.96), hand(0.052, 0.054, c * 0.93)], 0.0108, dark, bone))
+    parts.append(finger([hand(0.018, 0.01, 0.03), hand(0.04, 0.026, 0.048), hand(0.066, 0.04, 0.05), hand(0.088, 0.046, 0.044)], 0.0125, dark, bone))
+    parts.append(block(hand(0.06, -0.018, 0), (0.012, 0.066, 0.045), dark, bone, 0.005, (0, -45 * sign, 0)))
     return parts
 
 
@@ -257,10 +164,7 @@ def build_robot(m):
         def leg(x, y, z):
             return mirrored((x, y, z), sign)
 
-        hand = [part for part in side_parts({**m, "glove": m["dark"], "gear": m["dark"], "trousers": m["dark"], "boots": m["team"], "sole": m["dark"]}, sign, tail) if "hand" + tail in part.vertex_groups]
-        for part in [item for item in bpy.data.objects if item not in parts and item not in hand and item.name.startswith(("part", "box"))]:
-            bpy.data.objects.remove(part)
-        parts += hand + [
+        parts += robot_hand(m, sign, tail) + [
             sweep([along(-0.05), along(0.0), along(0.05)], [(0.05, 0.05), (0.078, 0.078), (0.055, 0.055)], m["team"], "upper_arm" + tail),
             sweep([along(0.03), along(0.26)], [(0.034, 0.034), (0.034, 0.034)], m["dark"], "upper_arm" + tail, smooth=0),
             sweep([along(0.24), along(0.285), along(0.33)], [(0.034, 0.034), (0.05, 0.05), (0.034, 0.034)], m["dark"], "lower_arm" + tail),
@@ -466,6 +370,22 @@ CLIPS = {
 }
 
 
+def frame_values(name, t, hold=None):
+    """What the puppet has to do at one moment of a clip. hold: the arms of another clip."""
+    values = CLIPS[name][1](t)
+    if name != "death":
+        style = {"hold_short": SHORT, "hold_dual": PAIR, "hold_compact": COMPACT}.get(hold or name, LONG)
+        values["chest"] = style["chest"]
+        if style is not LONG:
+            values.update(style)
+        elif not name.startswith("crouch"):
+            extra = style["head_turn"]
+            values["head"] = tuple(a + b for a, b in zip(values["head"], extra))
+        else:
+            values["head"] = (values["head"][0], -6, 18)
+    return values
+
+
 def animate(rig, puppet):
     scene = bpy.context.scene
     scene.render.fps = 30
@@ -474,18 +394,7 @@ def animate(rig, puppet):
         count = max(2, round(seconds * 30)) if name not in ("idle", "crouch", "hold_long", "hold_short", "hold_dual", "hold_compact", "jump") else 12
         poses = []
         for i in range(count + 1):
-            values = frame(i / count)
-            if name != "death":
-                style = {"hold_short": SHORT, "hold_dual": PAIR, "hold_compact": COMPACT}.get(name, LONG)
-                values["chest"] = style["chest"]
-                if style is not LONG:
-                    values.update(style)
-                elif not name.startswith("crouch"):
-                    extra = style["head_turn"]
-                    values["head"] = tuple(a + b for a, b in zip(values["head"], extra))
-                else:
-                    values["head"] = (values["head"][0], -6, 18)
-            poses.append(puppet.pose(**values))
+            poses.append(puppet.pose(**frame_values(name, i / count)))
         recorded[name] = (seconds, poses)
 
     for bone in rig.pose.bones:
@@ -521,21 +430,6 @@ def animate(rig, puppet):
     return recorded
 
 
-def surfaces():
-    cloth = dict(bump=0.0016, bump_scale=420)
-    return {
-        "team": surface("team", (0.62, 0.62, 0.6), 0.9, 0, 0.25, (0.8, 0.8, 0.8), **cloth),
-        "trousers": surface("trousers", (0.088, 0.084, 0.066), 0.92, 0, 0.3, (0.16, 0.15, 0.12), **cloth),
-        "vest": surface("vest", (0.052, 0.056, 0.05), 0.88, 0, 0.4, (0.12, 0.125, 0.11), **cloth),
-        "gear": surface("gear", (0.03, 0.031, 0.032), 0.72, 0, 0.5, (0.11, 0.11, 0.11), bump=0.0008, bump_scale=500),
-        "glove": surface("glove", (0.034, 0.034, 0.036), 0.85, 0, 0.3, (0.09, 0.09, 0.09), **cloth),
-        "boots": surface("boots", (0.05, 0.036, 0.025), 0.6, 0, 0.6, (0.14, 0.1, 0.07), bump=0.0006, bump_scale=300),
-        "sole": surface("sole", (0.018, 0.018, 0.018), 0.75, 0),
-        "skin": surface("skin", (0.48, 0.27, 0.18), 0.55, 0),
-        "lens": surface("lens", (0.05, 0.034, 0.012), 0.08, 0.6),
-    }
-
-
 def robot_surfaces():
     return {
         "team": surface("team", (0.62, 0.62, 0.6), 0.38, 0.1, 0.8, (0.45, 0.45, 0.45), bump=0.0002, bump_scale=300),
@@ -544,37 +438,94 @@ def robot_surfaces():
     }
 
 
+def option(name):
+    return sys.argv[sys.argv.index(name) + 1] if name in sys.argv else None
+
+
+def simplify(item):
+    """Shows the colors without the bake."""
+    for slot in item.material_slots:
+        nodes, links = slot.material.node_tree.nodes, slot.material.node_tree.links
+        final, _, _, diffuse, output, _ = (nodes[key] for key in slot.material.node_tree["parts"])
+        links.new(final.outputs[2], diffuse.inputs[0])
+        links.new(diffuse.outputs[0], output.inputs[0])
+
+
+def bake_figure(item, name, size):
+    """The maps for seams and folds are only needed until the pictures exist."""
+    layers, fields = item.data.uv_layers, item.data.attributes
+    helpers = [layer.name for layer in layers]
+    layers.new(name="picture")
+    layers.active = layers["picture"]
+    layers["picture"].active_render = True
+    bake(item, name, size)
+    for helper in helpers:
+        layers.remove(layers[helper])
+    if "crease" in fields:
+        fields.remove(fields["crease"])
+
+
+def lower_arms(body):
+    """The parts the player sees of himself, with surfaces of their own so that they get sharper pictures."""
+    copy = body.copy()
+    copy.data = body.data.copy()
+    names = [group.name for group in body.vertex_groups]
+    bm = bmesh.new()
+    bm.from_mesh(copy.data)
+    weights = bm.verts.layers.deform.verify()
+    away = [vertex for vertex in bm.verts if not names[max(vertex[weights].items(), key=lambda entry: entry[1])[0]].startswith(("hand", "lower_arm"))]
+    bmesh.ops.delete(bm, geom=away, context="VERTS")
+    bm.to_mesh(copy.data)
+    bm.free()
+    bpy.context.scene.collection.objects.link(copy)
+    for slot in copy.material_slots:
+        slot.material = slot.material.copy()
+    # Materials that are not on the arms would only be extra work.
+    used = {face.material_index for face in copy.data.polygons}
+    for index in reversed(range(len(copy.data.materials))):
+        if index not in used:
+            copy.data.materials.pop(index=index)
+    return copy
+
+
 def main():
-    arguments = sys.argv[1:]
-    target = os.path.abspath(arguments[0])
-    pictures = os.path.abspath(arguments[2]) if "--preview" in arguments else None
-    quick = "--quick" in arguments
+    target = os.path.abspath(sys.argv[1])
+    pictures, fallen = option("--preview"), option("--body")
+    figure, quick = option("--figure"), "--quick" in sys.argv
     reset()
-    robot = "--robot" in arguments
-    parts = build_robot(robot_surfaces()) if robot else build(surfaces())
+    if figure == "robot":
+        parts = build_robot(robot_surfaces())
+    else:
+        build, surfaces = BUILDERS[figure]
+        parts = build(Maker(surfaces(), dress))
     body = join(parts)
     body.name = "body"
+    body.data.set_sharp_from_angle(angle=math.radians(40 if figure == "robot" else 58))
     print("body", triangles(body), "triangles")
+    arms = lower_arms(body)
     if quick:
-        for slot in body.material_slots:
-            nodes, links = slot.material.node_tree.nodes, slot.material.node_tree.links
-            final, _, _, diffuse, output, _ = (nodes[key] for key in slot.material.node_tree["parts"])
-            links.new(final.outputs[2], diffuse.inputs[0])
-            links.new(diffuse.outputs[0], output.inputs[0])
+        simplify(body)
     else:
-        bake(body, "character", 1024 if robot else 2048)
+        # Each without the other one, or they would shade each other.
+        body.hide_render = True
+        bake_figure(arms, "arms", 1024)
+        body.hide_render, arms.hide_render = False, True
+        bake_figure(body, "character", 1024)
+    arms.hide_render = True
     rig = create_skeleton()
     body.parent = rig
     modifier = body.modifiers.new("skeleton", "ARMATURE")
     modifier.object = rig
     recorded = animate(rig, Puppet(rig))
     if not quick:
-        export(target, export_animation_mode="NLA_TRACKS", export_force_sampling=True, export_optimize_animation_size=True, export_def_bones=False)
-        arms = export_arms(target.replace(".glb", "_arms.glb"), rig, body, recorded)
-        for item in arms:
+        bpy.ops.object.select_all(action="DESELECT")
+        rig.select_set(True)
+        body.select_set(True)
+        export(target, use_selection=True, export_animation_mode="NLA_TRACKS", export_force_sampling=True, export_optimize_animation_size=True, export_def_bones=False)
+        for item in export_arms(target.replace(".glb", "_arms.glb"), rig, arms, recorded):
             item.hide_render = True
-    if "--body" in arguments:
-        export_fallen(os.path.abspath(arguments[arguments.index("--body") + 1]), rig, body, recorded)
+        if fallen:
+            export_fallen(os.path.abspath(fallen), rig, body, recorded)
     if pictures:
         shots = [("idle", 0), ("run", 2), ("run", 9), ("crouch", 0), ("crouch_walk", 5), ("hold_dual", 0), ("jump", 0), ("death", 27)]
         for index, (clip, frame) in enumerate(shots):
@@ -656,12 +607,20 @@ def export_arms(target, rig, body, recorded):
         copy.data.shade_smooth()
         bpy.context.scene.collection.objects.link(copy)
         created.append(copy)
-    for image in {node.image for slot in body.material_slots for node in slot.material.node_tree.nodes if node.type == "TEX_IMAGE" and node.image}:
-        image.scale(1024, 1024)
     bpy.ops.object.select_all(action="DESELECT")
     for item in created:
         item.select_set(True)
+    # Skins find materials by name, so those of the arms must be called like those of the body.
+    own = [slot.material for slot in body.material_slots if "." in slot.material.name]
+    names = [material.name.split(".")[0] for material in own]
+    others = [bpy.data.materials[name] for name in names]
+    for material, other, name in zip(own, others, names):
+        other.name = name + "_body"
+        material.name = name
     export(target, use_selection=True, export_animations=False)
+    for material, other, name in zip(own, others, names):
+        material.name = name + "_arms"
+        other.name = name
     return created
 
 

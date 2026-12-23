@@ -369,7 +369,6 @@ public sealed partial class GameServer : IScriptWorld
                     if (!message.Failed)
                     {
                         session.Cosmetics = cosmetics;
-                        SendToAll(new CosmeticsMessage(session.PlayerId, cosmetics));
                     }
 
                     break;
@@ -431,9 +430,9 @@ public sealed partial class GameServer : IScriptWorld
             SendTo(session, entity.Describe());
         }
 
-        foreach (Session other in m_Sessions.Values.Where(other => other != session && other.Cosmetics != Cosmetics.Default))
+        foreach (Session other in m_Sessions.Values.Where(other => other.Shown != Cosmetics.Default))
         {
-            SendTo(session, new CosmeticsMessage(other.PlayerId, other.Cosmetics));
+            SendTo(session, new CosmeticsMessage(other.PlayerId, other.Shown));
         }
 
         foreach (Session other in m_Sessions.Values)

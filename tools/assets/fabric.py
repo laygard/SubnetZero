@@ -1,0 +1,380 @@
+"""Clothes: tubes and strips of cloth with folds, seams and stitches, and the surface that shows them.
+
+Every part carries two extra maps in meters. "cloth" is the place on the piece of cloth, measured from its middle,
+"edge" its half width and height. From both the surface knows how far it is to the next seam.
+The value "crease" of the points says how much the cloth is wrinkled there.
+"""
+from modeling import *  # noqa: F403
+from mathutils import Euler, noise as space_noise
+from mathutils.bvhtree import BVHTree
+
+FAR = 1000.0  # no seam in this direction
+
+
+# ---------- Shapes ----------
+
+def spline(rows, count):
+    """The same curve with evenly spaced points. The first three values of a row are the place, all others follow."""
+    rows = [tuple(row) for row in rows]
+    lengths = [0.0]
+    for a, b in zip(rows, rows[1:]):
+        lengths.append(lengths[-1] + max((Vector(b[:3]) - Vector(a[:3])).length, 1e-5))
+
+    def slope(i, k):
+        a, b = max(i - 1, 0), min(i + 1, len(rows) - 1)
+        return (rows[b][k] - rows[a][k]) / (lengths[b] - lengths[a])
+
+    result, piece = [], 0
+    for step in range(count):
+        at = lengths[-1] * step / (count - 1)
+        while piece < len(rows) - 2 and at > lengths[piece + 1]:
+            piece += 1
+        size = lengths[piece + 1] - lengths[piece]
+        t = min(1.0, (at - lengths[piece]) / size)
+        h = (2 * t ** 3 - 3 * t ** 2 + 1, t ** 3 - 2 * t ** 2 + t, 3 * t ** 2 - 2 * t ** 3, t ** 3 - t ** 2)
+        result.append(tuple(h[0] * a + h[1] * size * slope(piece, k) + h[2] * b + h[3] * size * slope(piece + 1, k)
+                            for k, (a, b) in enumerate(zip(rows[piece], rows[piece + 1]))))
+    return result
+
+
+def wrinkle(along, a, b, seed):
+    """Height of a fold between about -1 and 1. The folds lie across the limb and run into each other."""
+    bend = 0.7 * space_noise.noise(Vector((a * 1.1 + seed, b * 1.1, along * 7)))
+    sharp = 1 - 3.2 * abs(space_noise.noise(Vector((a * 0.9, b * 0.9 + seed, along * 17 + bend * 2.2))))
+    return 0.65 * sharp + 0.8 * space_noise.noise(Vector((a * 1.7, b * 1.7 - seed, along * 9)))
+
+
+def _mapped(bm):
+    return bm.loops.layers.uv.new("cloth"), bm.loops.layers.uv.new("edge"), bm.verts.layers.float.new("crease")
+
+
+def _mesh(bm, name, material, outside=True):
+    if outside:
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    item = bpy.data.objects.new(name, mesh)
+    bpy.context.scene.collection.objects.link(item)
+    mesh.materials.append(material)
+    return item
+
+
+def cloth_tube(path, sizes, material, rings=24, sides=20, up=(0, 1, 0), power=2.0, folds=0.0, crease=None, hem=(False, False), seam=180, seed=0.0, name="part"):
+    """Sleeve, leg or body of a garment. sizes: (along up, across) radius, crease: 0..1 for each point of the path.
+
+    hem: whether the cloth is turned in at the start and at the end. seam: angle of the seam, 0 is the direction up.
+    """
+    rows = spline([(*p, *s, c) for p, s, c in zip(path, sizes, crease or [0.5] * len(path))], rings)
+    places = [Vector(row[:3]) for row in rows]
+    lengths = [0.0]
+    for a, b in zip(places, places[1:]):
+        lengths.append(lengths[-1] + (b - a).length)
+    total = lengths[-1]
+    bm = bmesh.new()
+    cloth, edge, wrinkled = _mapped(bm)
+    loops = []
+
+    def circle(i, less=0.0, shift=0.0):
+        way = (places[min(i + 1, rings - 1)] - places[max(i - 1, 0)]).normalized()
+        first = (Vector(up) - way * way.dot(Vector(up))).normalized()
+        second = way.cross(first)
+        a, b, c = rows[i][3:6]
+        points = []
+        for k in range(sides):
+            angle = math.radians(seam) + 2 * math.pi * k / sides
+            x, y = math.cos(angle), math.sin(angle)
+            x, y = math.copysign(abs(x) ** (2 / power), x), math.copysign(abs(y) ** (2 / power), y)
+            high = folds * max(c, 0) * wrinkle(lengths[i] + shift, x, y, seed) if folds else 0.0
+            vertex = bm.verts.new(places[i] + way * shift + first * x * (a + high - less) + second * y * (b + high - less))
+            vertex[wrinkled] = max(c, 0)
+            points.append(vertex)
+        around = sum((points[k].co - points[k - 1].co).length for k in range(sides))
+        loops.append((points, lengths[i] + shift - total / 2, around))
+
+    if hem[0]:
+        circle(0, 0.006, 0.022)
+        circle(0, 0.005, 0.002)
+    for i in range(rings):
+        circle(i)
+    if hem[1]:
+        circle(rings - 1, 0.005, -0.002)
+        circle(rings - 1, 0.006, -0.022)
+    end = total / 2 if any(hem) else FAR
+    for (a, ya, ra), (b, yb, rb) in zip(loops, loops[1:]):
+        for k in range(sides):
+            j = (k + 1) % sides
+            face = bm.faces.new((a[k], a[j], b[j], b[k]))
+            for loop, part, y, r in zip(face.loops, (k, k + 1, k + 1, k), (ya, ya, yb, yb), (ra, ra, rb, rb)):
+                loop[cloth].uv = ((part / sides - 0.5) * r, y)
+                loop[edge].uv = (r / 2, end)
+    for points, y, _ in (loops[0], loops[-1]):
+        face = bm.faces.new(points)
+        for loop in face.loops:
+            loop[cloth].uv, loop[edge].uv = (0, y), (FAR, FAR)
+    return _mesh(bm, name, material)
+
+
+def tree_of(*parts):
+    """Search tree of finished parts, so that straps and pockets can lie on them."""
+    points, faces = [], []
+    for part in parts:
+        start = len(points)
+        points += [vertex.co.copy() for vertex in part.data.vertices]
+        faces += [[start + index for index in face.vertices] for face in part.data.polygons]
+    return BVHTree.FromPolygons(points, faces)
+
+
+def _strip(rows, normals, thickness, width, length, material, closed, name, sink=0.004, crease=0.0):
+    """Cloth on something else. rows[i][j] are points of its upper side, i along, j across."""
+    bm = bmesh.new()
+    cloth, edge, wrinkled = _mapped(bm)
+    grid = []
+    for line, normal in zip(rows, normals):
+        low = [p - n * (thickness + sink) for p, n in zip(line, normal)]
+        grid.append([bm.verts.new(p) for p in (low[0], *line, low[-1])])
+    if not closed:
+        # Both ends are turned down as well.
+        for at, i in ((0, 0), (len(grid), -1)):
+            grid.insert(at, [bm.verts.new(p - n * (thickness + sink)) for p, n in zip((rows[i][0], *rows[i], rows[i][-1]), (normals[i][0], *normals[i], normals[i][-1]))])
+    for line in grid:
+        for vertex in line:
+            vertex[wrinkled] = crease
+    count, across = len(grid), len(grid[0])
+    for i in range(count if closed else count - 1):
+        for j in range(across - 1):
+            following = (i + 1) % count
+            face = bm.faces.new((grid[i][j], grid[following][j], grid[following][j + 1], grid[i][j + 1]))
+            for loop, a, b in zip(face.loops, (i, i + 1, i + 1, i), (j, j, j + 1, j + 1)):
+                along = a / count if closed else min(max((a - 1) / (count - 3), 0), 1)
+                loop[cloth].uv = ((min(max((b - 1) / (across - 3), 0), 1) - 0.5) * width, (along - 0.5) * length)
+                loop[edge].uv = (width / 2, FAR if closed else length / 2)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
+    return _mesh(bm, name, material)
+
+
+def strap(points, width, material, on, count=20, thickness=0.003, across=3, smooth=2, bulge=0.0, name="part"):
+    """Strip that lies on other parts: harness, belt, pocket. points are only roughly on the surface."""
+    middle = [Vector(p[:3]) for p in spline(points, count)]
+
+    def snap(point):
+        place, normal, _, _ = on.find_nearest(point)
+        return place, normal if (point - place).dot(normal) > -0.5 * (point - place).length else -normal
+
+    found = [snap(p) for p in middle]
+    for _ in range(smooth):
+        found = [(found[i][0] if i in (0, count - 1) else (found[i - 1][0] + found[i][0] * 2 + found[i + 1][0]) / 4,
+                  (found[max(i - 1, 0)][1] + found[i][1] * 2 + found[min(i + 1, count - 1)][1]).normalized()) for i in range(count)]
+    rows, normals = [], []
+    for i, (place, normal) in enumerate(found):
+        way = (found[min(i + 1, count - 1)][0] - found[max(i - 1, 0)][0]).normalized()
+        side = way.cross(normal).normalized()
+        line, directions = [], []
+        for j in range(across):
+            t = j / (across - 1) * 2 - 1
+            point = place + side * t * width / 2
+            low, away = snap(point + normal * 0.01)
+            # Straps are tight: they do not sink into every small fold.
+            height = max((low - place).dot(normal), -0.004 - width * 0.12)
+            line.append(point + normal * (height + thickness + bulge * (1 - t * t) * (0.25 + 0.75 * math.sin(math.pi * i / (count - 1)))))
+            directions.append(normal)
+        rows.append(line)
+        normals.append(directions)
+    length = sum((a[0] - b[0]).length for a, b in zip(found, found[1:]))
+    return _strip(rows, normals, thickness, width, length, material, False, name)
+
+
+def band(center, axis, width, material, on, count=28, thickness=0.004, across=3, bulge=0.0, part=None, front=(0, 1, 0), reach=0.3, folds=0.0, sink=0.004, name="part"):
+    """Strip around a limb or the body. part: (from, to) in degrees around the axis if it is not closed, 0 is the direction front.
+
+    sink: how deep its edges reach into what it lies on. Pads on joints need more, or a gap opens when the limb bends.
+    """
+    center, axis = Vector(center), Vector(axis).normalized()
+    first = (Vector(front) - axis * axis.dot(Vector(front))).normalized()
+    second = axis.cross(first)
+    rows, normals = [], []
+    for i in range(count):
+        angle = math.radians(360 * i / count if part is None else part[0] + (part[1] - part[0]) * i / (count - 1))
+        way = first * math.cos(angle) + second * math.sin(angle)
+        line = []
+        for j in range(across):
+            t = j / (across - 1) * 2 - 1
+            start = center + axis * t * width / 2
+            hit = on.ray_cast(start + way * reach, -way, reach)[0]
+            line.append(((hit - start).dot(way) if hit else 0.03, start, t))
+        rows.append((way, line))
+    result = []
+    for i, (way, line) in enumerate(rows):
+        points = []
+        for j, (_, start, t) in enumerate(line):
+            near = [rows[(i + step) % count if part is None else min(max(i + step, 0), count - 1)][1][j][0] for step in (-1, 0, 1)]
+            radius = max(near[1] - 0.001, (near[0] + 2 * near[1] + near[2]) / 4)
+            end = 1.0 if part is None else math.sin(math.pi * min(max(i / (count - 1), 0.12), 0.88)) ** 0.5
+            wave = folds * wrinkle(t * width / 2, way.x, way.y, 3.3)
+            points.append(start + way * (radius + thickness + bulge * (1 - t * t) * end + wave))
+        result.append(points)
+        normals.append([way] * across)
+    length = sum((a[0] - b[0]).length for a, b in zip(result, result[1:]))
+    return _strip(result, normals, thickness, width, length, material, part is None, name, sink)
+
+
+def pad(center, size, material, turn=(0, 0, 0), bevel=0.008, segments=2, taper=0.0):
+    """Block with stitches along its edges: pouch, flap, buckle, box. taper: how much smaller it is at the bottom."""
+    item = box((0, 0, 0), size, material, min(bevel, min(size) * 0.45), segments=segments)
+    mesh = item.data
+    cloth, edge = mesh.uv_layers.new(name="cloth"), mesh.uv_layers.new(name="edge")
+    for face in mesh.polygons:
+        away = max(range(3), key=lambda k: abs(face.normal[k]))
+        a, b = [k for k in range(3) if k != away]
+        for index in face.loop_indices:
+            point = mesh.vertices[mesh.loops[index].vertex_index].co
+            cloth.data[index].uv = (point[a], point[b])
+            edge.data[index].uv = (size[a] / 2, size[b] / 2)
+    for vertex in mesh.vertices:
+        less = 1 - taper * (0.5 - vertex.co.z / size[2])
+        vertex.co.x *= less
+        vertex.co.y *= less
+    mesh.transform(Matrix.Translation(center) @ Euler([math.radians(v) for v in turn]).to_matrix().to_4x4())
+    return item
+
+
+# ---------- Surface ----------
+
+def cloth(name, color, roughness=0.92, folds=0.0022, weave=0.00035, stitches=0.0, wear=0.3, faded=(1.45, 1.4, 1.32), dirt=0.3, mud=0.0, rib=0.0, metallic=0.0):
+    """Cloth, leather or canvas for the bake. Lengths in meters.
+
+    folds: height of the fine wrinkles, weave: height of the threads, stitches: how bright the thread of the seams is,
+    dirt: stains, mud: dried mud that comes from below, rib: distance of knitted lines.
+    """
+    material = bpy.data.materials.new(name)
+    material.use_nodes = True
+    nodes, links = material.node_tree.nodes, material.node_tree.links
+    nodes.clear()
+
+    def calc(operation, a, b=None, c=None):
+        item = nodes.new("ShaderNodeMath")
+        item.operation = operation
+        for index, value in enumerate((a, b, c)):
+            if isinstance(value, (int, float)):
+                item.inputs[index].default_value = value
+            elif value is not None:
+                links.new(value, item.inputs[index])
+        return item.outputs[0]
+
+    def between(value, low, high):
+        """0 below low, 1 above high."""
+        item = nodes.new("ShaderNodeMapRange")
+        item.interpolation_type = "SMOOTHSTEP"
+        links.new(value, item.inputs["Value"])
+        turned = low > high
+        item.inputs["From Min"].default_value, item.inputs["From Max"].default_value = (high, low) if turned else (low, high)
+        item.inputs["To Min"].default_value, item.inputs["To Max"].default_value = (1, 0) if turned else (0, 1)
+        return item.outputs["Result"]
+
+    def blend(a, b, factor):
+        item = nodes.new("ShaderNodeMix")
+        item.data_type = "RGBA"
+        links.new(factor, item.inputs[0])
+        for socket, value in ((item.inputs[6], a), (item.inputs[7], b)):
+            if isinstance(value, tuple):
+                socket.default_value = (*value, 1)
+            else:
+                links.new(value, socket)
+        return item.outputs[2]
+
+    def spots(vector, scale, detail=3.0, rough=0.55, bent=0.0):
+        item = nodes.new("ShaderNodeTexNoise")
+        for key, value in (("Scale", scale), ("Detail", detail), ("Roughness", rough), ("Distortion", bent)):
+            item.inputs[key].default_value = value
+        links.new(vector, item.inputs["Vector"])
+        return item.outputs[0]
+
+    def split(layer):
+        source = nodes.new("ShaderNodeUVMap")
+        source.uv_map = layer
+        item = nodes.new("ShaderNodeSeparateXYZ")
+        links.new(source.outputs[0], item.inputs[0])
+        return item.outputs[0], item.outputs[1]
+
+    place = nodes.new("ShaderNodeTexCoord").outputs["Object"]
+    height_above = nodes.new("ShaderNodeSeparateXYZ")
+    links.new(place, height_above.inputs[0])
+    x, y = split("cloth")
+    half_x, half_y = split("edge")
+    crease = nodes.new("ShaderNodeAttribute")
+    crease.attribute_name = "crease"
+    crease = crease.outputs["Fac"]
+
+    # Wrinkles across the limb, on both sides of the body different ones.
+    flat = nodes.new("ShaderNodeCombineXYZ")
+    links.new(calc("MULTIPLY", x, 9.0), flat.inputs[0])
+    links.new(calc("MULTIPLY", y, 30.0), flat.inputs[1])
+    links.new(calc("MULTIPLY", height_above.outputs[0], 1.5), flat.inputs[2])
+    lines = calc("SUBTRACT", 1.0, calc("MULTIPLY", calc("ABSOLUTE", calc("SUBTRACT", spots(flat.outputs[0], 1.0, 2.0, 0.5, 0.9), 0.5)), 5.0))
+    soft = spots(place, 26.0, 3.0)
+    fold = calc("MULTIPLY", calc("ADD", calc("MULTIPLY", lines, 0.6), soft), calc("ADD", calc("MULTIPLY", crease, 0.95), 0.08))
+    height = calc("MULTIPLY", fold, folds)
+    height = calc("ADD", height, calc("MULTIPLY", spots(place, 650.0, 2.0), weave))
+    if rib:
+        height = calc("ADD", height, calc("MULTIPLY", calc("MULTIPLY", calc("SINE", calc("MULTIPLY", x, 2 * math.pi / rib)), rib * 0.11), calc("MINIMUM", calc("MULTIPLY", crease, 4.0), 1.0)))
+
+    # Seam: a groove, next to it the cloth is double and held by a row of stitches.
+    to_x, to_y = calc("SUBTRACT", half_x, calc("ABSOLUTE", x)), calc("SUBTRACT", half_y, calc("ABSOLUTE", y))
+    distance = calc("MINIMUM", to_x, to_y)
+    along = calc("ADD", calc("MULTIPLY", y, calc("LESS_THAN", to_x, to_y)), calc("MULTIPLY", x, calc("GREATER_THAN", to_x, to_y)))
+    height = calc("SUBTRACT", height, calc("MULTIPLY", between(distance, 0.0032, 0.0008), 0.0014))
+    height = calc("ADD", height, calc("MULTIPLY", between(distance, 0.0105, 0.0085), 0.0007))
+    thread = calc("MULTIPLY", between(calc("ABSOLUTE", calc("SUBTRACT", distance, 0.0066)), 0.0013, 0.0006), between(calc("SINE", calc("MULTIPLY", along, 2 * math.pi / 0.0085)), -0.35, 0.1))
+    height = calc("SUBTRACT", height, calc("MULTIPLY", thread, 0.0005))
+
+    large = spots(place, 7.0, 5.0, 0.62)
+    dark, light = tuple(v * 0.66 for v in color), tuple(v * w for v, w in zip(color, faded))
+    final = blend(tuple(color), dark, calc("MULTIPLY", between(large, 0.42, 0.68), 0.6))
+    # Cloth fades where it sticks out and stays dark in the folds.
+    final = blend(final, light, calc("MULTIPLY", calc("MULTIPLY", between(calc("ADD", calc("MULTIPLY", lines, 0.5), soft), 0.62, 1.05), calc("ADD", crease, 0.12)), min(1.0, 0.25 + wear)))
+    normal = nodes.new("ShaderNodeNewGeometry").outputs["Normal"]
+    rounded = nodes.new("ShaderNodeBevel")
+    rounded.samples = 6
+    rounded.inputs["Radius"].default_value = 0.0035
+    dot = nodes.new("ShaderNodeVectorMath")
+    dot.operation = "DOT_PRODUCT"
+    links.new(rounded.outputs[0], dot.inputs[0])
+    links.new(normal, dot.inputs[1])
+    worn = calc("MULTIPLY", calc("MULTIPLY", calc("SUBTRACT", 1.0, dot.outputs["Value"]), 8.0), calc("MULTIPLY_ADD", spots(place, 120.0, 4.0, 0.7), 2.4, -0.6))
+    worn = calc("MULTIPLY", calc("MINIMUM", calc("MAXIMUM", worn, 0.0), 1.0), wear)
+    final = blend(final, tuple(min(1.0, v * 1.8 + 0.012) for v in light), worn)
+    if stitches:
+        final = blend(final, tuple(min(1.0, v * 2.0 + 0.03) for v in color), calc("MULTIPLY", thread, stitches))
+    stains = calc("MULTIPLY", between(spots(place, 15.0, 6.0, 0.66, 0.6), 0.56, 0.72), dirt)
+    final = blend(final, tuple(0.4 * v + 0.012 * w for v, w in zip(color, (1.0, 0.82, 0.6))), stains)
+    if mud:
+        level = calc("ADD", height_above.outputs[2], calc("MULTIPLY", calc("SUBTRACT", spots(place, 11.0, 6.0, 0.7), 0.5), 0.9))
+        final = blend(final, (0.17, 0.125, 0.08), calc("MULTIPLY", between(level, 0.46, 0.0), mud))
+    corner, wide = nodes.new("ShaderNodeAmbientOcclusion"), nodes.new("ShaderNodeAmbientOcclusion")
+    corner.samples = wide.samples = 10
+    corner.inputs["Distance"].default_value, wide.inputs["Distance"].default_value = 0.012, 0.05
+    grime = calc("MULTIPLY", between(corner.outputs["AO"], 0.85, 0.25), calc("MULTIPLY_ADD", large, 0.8, 0.2))
+    final = blend(final, tuple(0.3 * v + 0.004 for v in color), grime)
+
+    rough = calc("ADD", calc("MULTIPLY_ADD", large, 0.16, roughness - 0.08), calc("SUBTRACT", calc("MULTIPLY", stains, 0.1), calc("MULTIPLY", worn, 0.12)))
+    rough = calc("MINIMUM", calc("MAXIMUM", rough, 0.05), 1.0)
+    orm = nodes.new("ShaderNodeCombineColor")
+    links.new(calc("POWER", wide.outputs["AO"], 1.15), orm.inputs[0])
+    links.new(rough, orm.inputs[1])
+    orm.inputs[2].default_value = metallic
+    return finish(material, final, orm, height)
+
+
+def finish(material, final, orm, height):
+    """The nodes the bake looks for."""
+    nodes, links = material.node_tree.nodes, material.node_tree.links
+    emission, diffuse = nodes.new("ShaderNodeEmission"), nodes.new("ShaderNodeBsdfDiffuse")
+    bumps = nodes.new("ShaderNodeBump")
+    bumps.inputs["Strength"].default_value, bumps.inputs["Distance"].default_value = 1.0, 1.0
+    if height is not None:
+        links.new(height, bumps.inputs["Height"])
+    links.new(bumps.outputs[0], diffuse.inputs["Normal"])
+    output, image = nodes.new("ShaderNodeOutputMaterial"), nodes.new("ShaderNodeTexImage")
+    nodes.active = image
+    material.node_tree["parts"] = [final.node.name, orm.name, emission.name, diffuse.name, output.name, image.name]
+    return material

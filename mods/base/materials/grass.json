@@ -1,0 +1,7 @@
+{
+  "id": "base:grass",
+  "albedo": "assets/textures/grass_albedo.jpg",
+  "normal": "assets/textures/grass_normal.jpg",
+  "orm": "assets/textures/grass_orm.jpg",
+  "meters": 2.5
+}

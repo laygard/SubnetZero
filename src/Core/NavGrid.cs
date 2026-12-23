@@ -19,12 +19,16 @@ public sealed class NavGrid
     private const float MaxDrop = 3;
     private const float JumpCost = 3;
     private const float NarrowCost = 0.6f;
+    private const float TightCost = 1.5f;
     private const int MaxCells = 400_000;
 
     private static readonly (int X, int Z)[] m_Directions = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)];
 
     private readonly Dictionary<(int, int), List<int>> m_Cells = [];
     private readonly List<Vector3> m_Nodes = [];
+
+    // Places without a finger's breadth between body and wall. One can stand there, but only just get in.
+    private readonly List<bool> m_Tight = [];
     private readonly List<(int Node, float Cost)[]> m_Links = [];
     private readonly bool[] m_Reachable;
 
@@ -108,13 +112,13 @@ public sealed class NavGrid
             foreach (int node in At(point))
             {
                 float difference = m_Nodes[node].Y - height;
-                if (difference is < 0.3f and > -0.6f && (next is null || m_Nodes[node].Y > next))
+                if (!m_Tight[node] && difference is < 0.3f and > -0.6f && (next is null || m_Nodes[node].Y > next))
                 {
                     next = m_Nodes[node].Y;
                 }
             }
 
-            if (next is null)
+            if (next is null || !HasRoomBeside(point, next.Value))
             {
                 return false;
             }
@@ -123,6 +127,31 @@ public sealed class NavGrid
         }
 
         return MathF.Abs(height - to.Y) < 0.6f;
+    }
+
+    /// <summary>Between two cells the body reaches into both, so the other one must not be a wall either.</summary>
+    private bool HasRoomBeside(Vector3 point, float height)
+    {
+        (int x, int z) = CellOf(point);
+        float right = (point.X / CellSize) - x;
+        float back = (point.Z / CellSize) - z;
+        int sideX = MathF.Abs(right) > 0.15f ? MathF.Sign(right) : 0;
+        int sideZ = MathF.Abs(back) > 0.15f ? MathF.Sign(back) : 0;
+        return (sideX == 0 || IsLowEnough(x + sideX, z, height)) && (sideZ == 0 || IsLowEnough(x, z + sideZ, height))
+            && (sideX == 0 || sideZ == 0 || IsLowEnough(x + sideX, z + sideZ, height));
+    }
+
+    private bool IsLowEnough(int x, int z, float height)
+    {
+        foreach (int node in m_Cells.GetValueOrDefault((x, z)) ?? [])
+        {
+            if (m_Nodes[node].Y - height < 0.3f)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void FindPlaces(GameMap map)
@@ -168,6 +197,10 @@ public sealed class NavGrid
 
                     nodes.Add(m_Nodes.Count);
                     m_Nodes.Add(place);
+                    // From above the next step, so that stairs do not count as walls.
+                    var margin = new Vector3(0.05f, 0, 0.05f);
+                    Aabb body = PlayerState.BoundsAt(place + new Vector3(0, PlayerState.StepHeight + 0.02f, 0), PlayerState.CrouchingHeight);
+                    m_Tight.Add(!map.IsFree(new Aabb(body.Min - margin, body.Max + margin)));
                 }
             }
         }
@@ -196,7 +229,7 @@ public sealed class NavGrid
                 }
 
                 float length = CellSize * (diagonal ? 1.4142f : 1);
-                yield return (next, (length * (1 + narrow)) + (climb > MaxClimb ? JumpCost : MathF.Abs(climb)));
+                yield return (next, (length * (1 + narrow)) + (climb > MaxClimb ? JumpCost : MathF.Abs(climb)) + (m_Tight[next] ? TightCost : 0));
             }
         }
     }

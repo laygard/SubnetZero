@@ -73,11 +73,7 @@ public sealed partial class GameServer
         bot.WantedPrimary = RandomWeapon(1);
         bot.WantedSecondary = RandomWeapon(2);
         bot.WantedMelee = RandomWeapon(3);
-        if (Content.Characters.Count > 1)
-        {
-            bot.Cosmetics = new Cosmetics((byte)m_Random.Next(Content.Characters.Count), []);
-            SendToAll(new CosmeticsMessage(bot.PlayerId, bot.Cosmetics));
-        }
+        bot.Cosmetics = new Cosmetics((byte)m_Random.Next(Math.Clamp(Content.Characters.Count, 1, byte.MaxValue)), []);
 
         m_RosterChanged = true;
         Welcome(bot);

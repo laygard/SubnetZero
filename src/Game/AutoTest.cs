@@ -14,7 +14,7 @@ namespace SubnetZero.Game;
 /// "tour" shows the arena with several simulated players and takes pictures, "tactical" a round of the tactical mode,
 /// "gungame" bots in that mode and "armory" the newer weapons, "fun" those of the mod, "ttt" and "prophunt" those modes.
 /// "mods" agrees to the mod in C# from --code-mod and changes to it while a match is running.
-/// Start with: godot -- --autotest host|join|tour|tactical|gungame|armory|fun|ttt|prophunt|mods [--screenshots folder]
+/// Start with: godot -- --autotest host|join|tour|tactical|gungame|armory|fun|ttt|prophunt|mods|freibad|karawanserei|fischerdorf [--screenshots folder]
 /// </summary>
 public sealed partial class AutoTest : Node
 {
@@ -46,7 +46,7 @@ public sealed partial class AutoTest : Node
     private AutoTest(Main main, string role, string? screenshotFolder)
     {
         m_Role = role;
-        m_Tour = role is "tour" or "tactical" or "gungame" or "armory" or "fun" or "ttt" or "prophunt" ? new Tour(main, isShort: Argument("--short") is not null, role) : null;
+        m_Tour = role is "tour" or "tactical" or "gungame" or "armory" or "fun" or "ttt" or "prophunt" || Tour.MapViews.ContainsKey(role) ? new Tour(main, isShort: Argument("--short") is not null, role) : null;
         m_Main = main;
         m_Hosting = role == "host";
         m_ScreenshotFolder = screenshotFolder;
@@ -59,7 +59,7 @@ public sealed partial class AutoTest : Node
         Language = "de",
         Quality = Argument("--quality") == "medium" ? 1 : 0,
         HostMode = m_Tour is null ? "base:deathmatch" : m_Role switch { "tactical" or "armory" => "base:tactical", "gungame" => "base:gungame", "ttt" => "base:ttt", "prophunt" => "base:prop_hunt", _ => "base:team_deathmatch" },
-        HostMap = m_Tour is null ? "base:testhall" : Argument("--map") ?? (m_Role is "tactical" or "armory" ? "base:power_plant" : "base:arena"),
+        HostMap = m_Tour is null ? "base:testhall" : Argument("--map") ?? (Tour.MapViews.ContainsKey(m_Role) ? $"base:{m_Role}" : m_Role is "tactical" or "armory" ? "base:power_plant" : "base:arena"),
         HostRules = m_Role switch
         {
             "tactical" => new() { ["base:tactical"] = new() { Values = new() { ["start_money"] = 9000, ["buy_time"] = 10 } } },
@@ -147,7 +147,7 @@ public sealed partial class AutoTest : Node
         if (m_Time >= m_DoneAt)
         {
             GameClient client = m_Main.Session.Client;
-            bool complete = client.Content.Characters.Count == 2 && client.Content.Mods.Count == 6;
+            bool complete = client.Content.Characters.Count == 3 && client.Content.Mods.Count == 6;
             Finish(complete, $"search, join, mods ({client.Progress.Received / 1024} KB loaded), movement, hits and match end; ping {client.PingMilliseconds:F1} ms");
         }
     }
@@ -380,7 +380,10 @@ public sealed partial class AutoTest : Node
         string path = $"{m_ScreenshotFolder}/{m_Role}-{name}.png";
         Image image = GetViewport().GetTexture().GetImage();
         Error error = image.SavePng(path);
-        GD.Print($"screenshot {path}: {error}, {CountColors(image)} colors");
+        double draws = Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame);
+        double triangles = Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame);
+        double memory = Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / (1024 * 1024);
+        GD.Print($"screenshot {path}: {error}, {CountColors(image)} colors, {draws:0} draw calls, {triangles / 1000:0}k triangles, {memory:0} MB of video memory");
         CheckLayout(name);
     }
 

@@ -434,6 +434,11 @@ public sealed partial class ScriptHost
             m_World.SetGoal(Math.Clamp(LuaLibrary.Integer(state, arguments, 0, "goal"), 0, ushort.MaxValue));
             return null;
         });
+        Match("attackers", arguments =>
+        {
+            m_World.SetAttackers(LuaLibrary.Integer(state, arguments, 0, "attackers"));
+            return null;
+        });
         Match("apply_settings", _ =>
         {
             m_World.ApplySettings();
