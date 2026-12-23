@@ -289,7 +289,7 @@ internal sealed class Tour(Main main, bool isShort, string role)
         Step(0.4, () => m_Buttons = InputButtons.Fire);
         Step(3.4, () => m_Buttons = InputButtons.None);
         Step(0.5, () => screenshot("smoke"));
-        Step(0.3, () => HurtSelf(60));
+        Step(0.3, () => HurtSelf(80));
         Step(0, ShowHit);
         Step(0.5, () => screenshot("hit"));
         Step(3, () => HurtSelf(10000));

@@ -140,7 +140,6 @@ public sealed partial class ModelView : SubViewportContainer
     private const float WidestTurn = 0.75f;
     private const float CameraFov = 28;
 
-    private readonly Func<Node3D?> m_Create;
     private readonly SubViewport m_Stage = new() { OwnWorld3D = true, TransparentBg = true, Msaa3D = Viewport.Msaa.Msaa4X, RenderTargetUpdateMode = SubViewport.UpdateMode.WhenVisible };
     private readonly Node3D m_Pivot = new();
     private readonly Camera3D m_Camera = new() { Fov = CameraFov, Near = 0.02f, Far = 30 };
@@ -148,13 +147,9 @@ public sealed partial class ModelView : SubViewportContainer
 
     public ModelView(Func<Node3D?> create)
     {
-        m_Create = create;
         Stretch = true;
         MouseFilter = MouseFilterEnum.Ignore;
-    }
-
-    public override void _Ready()
-    {
+        // Already here: the container only gives its size to stages that it has when it gets its own.
         AddChild(m_Stage);
         m_Stage.AddChild(m_Pivot);
         m_Stage.AddChild(m_Camera);
@@ -170,7 +165,7 @@ public sealed partial class ModelView : SubViewportContainer
         });
         m_Stage.AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-42, 60, 0), LightEnergy = 1.5f });
         m_Stage.AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-12, -150, 0), LightEnergy = 0.8f, LightColor = new Color(0.7f, 0.82f, 1) });
-        if (m_Create() is not Node3D model)
+        if (create() is not Node3D model)
         {
             return;
         }

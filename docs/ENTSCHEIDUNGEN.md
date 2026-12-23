@@ -2,6 +2,21 @@
 
 Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 
+## Phase 11: Anzeige und Menüs
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Gegner auf der kleinen Karte | Nur, wen man selbst gerade im Bild hat, danach 1,5 s an der alten Stelle. Nicht durch Wände, Rauch oder geblendet, keine Verkleideten. Sichtungen anderer werden nicht geteilt | Der Client kennt alle Positionen. Die Karte darf nichts zeigen, was der Spieler nicht weiß. |
+| Bild der Map | Aus den Kollisionsquadern berechnet, ohne Dächer | Funktioniert mit jeder Map aus Mods und braucht keine Dateien. |
+| Umrisse der Waffen | Beim ersten Bedarf vom eigenen Modell fotografiert | Auch neue Waffen aus Mods bekommen einen. |
+| Trefferrichtung | Der Server schickt nur dem Opfer eine Richtung, nicht den Ort. In TTT auch, aber nicht den Namen | Den Schuss selbst sieht und hört ohnehin jeder. |
+| Lebende Spieler | Nur in Modi mit Runden, nie in TTT | Die Zahl allein würde dort einen Mord verraten. |
+| Freie Kamera | Bei schnellem Neustart immer, in Runden erst, wenn vom eigenen Team niemand mehr lebt, in TTT nie | Alle sitzen im selben Raum. |
+| Kaufmenü | Maus sofort sichtbar, Ziffern wie vorher. Klick daneben oder `Alt` gibt die Maus zurück | Wer Ziffern gewohnt ist, verliert nur einen Klick. |
+| Menüs von Skripten | Öffnen ohne Maus, `Alt` zeigt sie | Eine Abstimmung mitten im Kampf darf die Sicht nicht wegnehmen. |
+| Roter Rand | Schmal, nur einen Moment lang stark | Gegner am Bildrand müssen sichtbar bleiben. |
+| Farbschwäche | Eigene Farbpaare, zusätzlich verschiedene Formen für Treffer und Punkte auf der Karte | Farbe allein reicht nicht. |
+
 ## Phase 10
 
 | Thema | Entscheidung | Grund |

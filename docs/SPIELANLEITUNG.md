@@ -43,7 +43,7 @@ cd SubnetZero-*-linux
 
 ## 3. Beitreten
 
-Jedes Menü bedienst du mit den Zifferntasten oder der Maus, `0` geht zurück.
+Jedes Menü bedienst du mit den Zifferntasten oder der Maus, `0` geht zurück. Pfeiltasten und `Enter` gehen auch.
 
 1. `1` **Spiel suchen (LAN)**. Server erscheinen nach höchstens zwei Sekunden.
 2. Die Ziffer vor dem Server drücken, beim ersten ist das `2`.
@@ -54,12 +54,14 @@ Deinen Namen änderst du unter **Optionen**.
 ## 4. Hosten
 
 1. `2` **Spiel erstellen**.
-2. Wenn du willst, Modus, Map, Bots, Regeln oder Passwort ändern. Ohne Änderung startet ein Deathmatch, in dem Bots die freien Plätze bis acht Spieler füllen.
+2. Wenn du willst, Modus, Map, Bots, Regeln oder Passwort ändern. Zu jedem Modus steht eine Erklärung daneben, zu jeder Map ein Bild von oben. Ohne Änderung startet ein Deathmatch, in dem Bots die freien Plätze bis acht Spieler füllen.
 3. `1` **Starten**, bei Bedarf die Firewall für private Netzwerke erlauben.
 
 Links am Bildschirm steht deine Adresse, falls jemand sie braucht. Später zeigt `Tab` sie wieder.
 
 - Im Spiel ändert der Host mit `Esc` Regeln, Bots und Mods. Neue Regeln gelten ab der nächsten Runde.
+- **Map mit diesen Regeln neu starten** beendet das Match und beginnt auf derselben Map sofort neu.
+- Ganz oben unter **Regeln** steht, ob jeder gegen jeden oder in Teams gespielt wird und ob Eigenbeschuss an ist.
 - Beendet der Host das Spiel, ist es für alle vorbei.
 - Für mehr als 32 Spieler oder einen Rechner, der nur hostet, gibt es den [dedizierten Server](SERVER.md).
 
@@ -68,11 +70,11 @@ Links am Bildschirm steht deine Adresse, falls jemand sie braucht. Später zeigt
 | Taste | Aktion |
 |---|---|
 | `W` `A` `S` `D` | Laufen |
-| `Leertaste` | Springen |
+| `Leertaste` | Springen, nach dem Tod: freie Kamera |
 | `Strg` | Ducken |
 | `Umschalt` | Leise gehen |
 | Linke Maustaste | Schießen, nach dem Tod: nächster Spieler |
-| Rechte Maustaste | Zielfernrohr, mit Granate: kurz werfen |
+| Rechte Maustaste | Zielfernrohr, mit Granate: kurz werfen, nach dem Tod: voriger Spieler |
 | `R` | Nachladen |
 | `1` `2` `3` | Hauptwaffe, Pistole, Messer |
 | `4` | Granaten, noch einmal drücken wechselt |
@@ -89,6 +91,28 @@ Links am Bildschirm steht deine Adresse, falls jemand sie braucht. Später zeigt
 | `T` | TTT: Rolle anzeigen, Prop Hunt: Geräusch machen |
 
 `N`, `X`, `C`, `T` und alle Tasten von Mods lassen sich im Spiel unter **Esc → Optionen → Tasten der Mods** ändern.
+
+## Anzeige
+
+| Wo | Was |
+|---|---|
+| Oben links | Kleine Karte mit Kompass. Eigene Leute sind Kreise. Gegner erscheinen als Rauten, solange du sie siehst, und noch kurz danach |
+| Oben Mitte | Punkte und Zeit, in Modi mit Runden ein Licht je lebendem Spieler |
+| Oben rechts | Wer wen womit ausgeschaltet hat |
+| Unten links | Leben, Weste und Helm |
+| Unten rechts | Waffen und Granaten mit ihrer Taste, Munition, Geld |
+
+- **Du wirst getroffen:** Ein roter Bogen zeigt, woher. Oben heißt von vorn, unten von hinten. Der Rand wird kurz rot.
+- **Du triffst:** Vier weiße Striche. Mit Kreis war es der Kopf, mit Raute hat eine Weste etwas abgefangen, große rote Striche sind ein Kill.
+- **Nach dem Tod** schaust du anderen zu, solange dein Team noch lebt nur den eigenen Leuten. Die Maustasten wechseln den Spieler. Die freie Kamera gibt es, wenn sie niemandem etwas verrät: in Modi mit schnellem Neustart, oder sobald vom eigenen Team niemand mehr lebt. In TTT gibt es sie nie.
+
+Unter **Optionen → Anzeige und Farben** stellst du Größe, Deckkraft, Akzentfarbe, Kontrast, den roten Rand und das Fadenkreuz ein. Dort gibt es auch Farbschemas für Rot-Grün- und Blau-Gelb-Schwäche. Die Vorschau daneben ändert sich sofort.
+
+## Kaufen und Waffen wählen
+
+`B` öffnet das Menü, noch einmal `B` schließt es. Die Ziffern bleiben immer gleich, mit der Maus geht es genauso. Neben der Liste siehst du die Waffe mit ihren Werten und, falls etwas nicht geht, den Grund.
+
+Laufen kannst du dabei weiter. Ein Klick neben das Menü oder `Alt` gibt dir die Sicht mit der Maus zurück, die Ziffern gelten weiter. In Menüs, die von selbst aufgehen, zeigt `Alt` die Maus.
 
 ## Modi
 
