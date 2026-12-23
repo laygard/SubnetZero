@@ -1,5 +1,5 @@
 {
-  "mod.example_streak.name": "Beispiel: Serien (C#)",
+  "mod.example_streak.name": "Beispiel: Serien",
   "streak.running": "{0} hat eine Serie von {1}!",
   "streak.ended": "{0} hat die Serie von {1} beendet"
 }

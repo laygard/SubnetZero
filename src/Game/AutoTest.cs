@@ -39,6 +39,7 @@ public sealed partial class AutoTest : Node
     private bool m_WasHit;
     private bool m_ReachedLane;
     private bool m_SawResult;
+    private double? m_ServerSeenAt;
     private int m_ModStep;
     private double m_NextModStep = 1;
 
@@ -261,7 +262,8 @@ public sealed partial class AutoTest : Node
         else if (m_Main.Menu.ShownText.Contains("2. Autotest"))
         {
             Screenshot("server-list");
-            if (m_Time > 4)
+            m_ServerSeenAt ??= m_Time;
+            if (m_Time > m_ServerSeenAt + 1.5)
             {
                 m_Main.Menu.Select(2);
             }
