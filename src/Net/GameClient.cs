@@ -63,6 +63,7 @@ public sealed class GameClient : IDisposable
     private readonly Dictionary<ushort, RosterEntry[]> m_RosterParts = [];
     private readonly Dictionary<ushort, DisguiseMessage> m_Disguises = [];
     private readonly ModCache m_Cache;
+    private readonly TransferOptions m_Transfer;
     private readonly ReliableStream m_Reliable = new();
     private readonly PacketWriter m_MessageWriter = new();
     private readonly Queue<ServerMessage> m_Messages = new();
@@ -88,9 +89,10 @@ public sealed class GameClient : IDisposable
     private uint m_RosterTick;
     private uint m_Life;
 
-    public GameClient(IPEndPoint server, string playerName, string password, ModCache cache, IDatagramSocket? socket = null)
+    public GameClient(IPEndPoint server, string playerName, string password, ModCache cache, IDatagramSocket? socket = null, TransferOptions? transfer = null)
     {
         m_Cache = cache;
+        m_Transfer = transfer ?? new TransferOptions();
         m_ServerEndPoint = server;
         m_Name = TextRules.Clean(playerName, TextRules.MaxPlayerNameLength);
         m_Password = password;
@@ -132,6 +134,9 @@ public sealed class GameClient : IDisposable
     /// <summary>Transfer of missing mods: mod name, received and total bytes.</summary>
     public (string Mod, long Received, long Total) Progress =>
         m_Download is null ? ("", 0, 0) : (m_Download.CurrentMod, m_Download.ReceivedBytes, m_Download.TotalBytes);
+
+    /// <summary>How much of it came from other players, and how much was passed on to them.</summary>
+    public (long FromPlayers, long PassedOn) Exchange => m_Download is null ? (0, 0) : (m_Download.FromPlayersBytes, m_Download.SharedBytes);
 
     public Weapon ActiveWeapon => Weapons[m_State.Active.Weapon];
 
@@ -430,13 +435,15 @@ public sealed class GameClient : IDisposable
         m_Joined = Now;
         m_LastHeard = Now;
         Status = ClientStatus.Loading;
-        if (m_Cache.Find(session.ContentHash) is ModContent content)
+        ModContent? content = m_Cache.Find(session.ContentHash);
+        if (content is null || m_Transfer.Share)
+        {
+            m_Download = new ModDownload(m_ServerEndPoint, session.Token, session.ContentHash, m_Cache, m_Transfer, content);
+        }
+
+        if (content is not null)
         {
             FinishLoading(content);
-        }
-        else
-        {
-            m_Download = new ModDownload(m_ServerEndPoint, session.Token, session.ContentHash, m_Cache);
         }
     }
 
@@ -480,6 +487,11 @@ public sealed class GameClient : IDisposable
         m_Content = content;
         m_State.Modifiers = MovementModifiers.None;
         Status = ClientStatus.Connected;
+        if (m_Download is not null)
+        {
+            m_Download.Playing = true;
+        }
+
         m_Reliable.Send(m_MessageWriter.Clear().Byte((byte)ClientMessageType.Ready));
     }
 

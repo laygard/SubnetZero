@@ -32,9 +32,17 @@ public sealed class ServerHost : IDisposable
     }
 
     public int Port => m_Server.Port;
+
+    /// <summary>Content of mods this computer has sent itself.</summary>
+    public long ModBytesSent => m_Files.SentBytes;
+
     public GameSettings Settings => m_Server.Settings;
     /// <summary>New rules for the running server. They count from the next round on.</summary>
-    public void ChangeSettings(GameSettings settings) => m_Server.ChangeSettings(settings);
+    public void ChangeSettings(GameSettings settings)
+    {
+        m_Files.MegabytesPerSecond = settings.ModMegabytesPerSecond;
+        m_Server.ChangeSettings(settings);
+    }
 
     public ServerStatus Status => m_Status;
     public uint Ticks => m_Server.Tick;
@@ -51,7 +59,7 @@ public sealed class ServerHost : IDisposable
     {
         var guard = new LanGuard();
         var tokens = new System.Collections.Concurrent.ConcurrentDictionary<ulong, bool>();
-        (UdpDatagramSocket socket, ModFileServer files) = OpenSockets(content, port, tokens);
+        (UdpDatagramSocket socket, ModFileServer files) = OpenSockets(content, port, tokens, settings.ModMegabytesPerSecond);
         GameServer server;
         try
         {
@@ -87,7 +95,7 @@ public sealed class ServerHost : IDisposable
 
     /// <summary>Game and mod files use the same port number, once as UDP and once as TCP.</summary>
     private static (UdpDatagramSocket Socket, ModFileServer Files) OpenSockets(
-        ModContent content, int port, System.Collections.Concurrent.ConcurrentDictionary<ulong, bool> tokens)
+        ModContent content, int port, System.Collections.Concurrent.ConcurrentDictionary<ulong, bool> tokens, double megabytesPerSecond)
     {
         for (int attempt = 0; ; attempt++)
         {
@@ -95,7 +103,7 @@ public sealed class ServerHost : IDisposable
             try
             {
                 socket = new UdpDatagramSocket(IPAddress.Any, port == 0 ? 0 : port + attempt);
-                return (socket, new ModFileServer(content, socket.LocalPort, tokens));
+                return (socket, new ModFileServer(content, socket.LocalPort, tokens, megabytesPerSecond));
             }
             catch (SocketException) when (attempt < PortAttempts - 1)
             {

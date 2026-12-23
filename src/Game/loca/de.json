@@ -175,6 +175,8 @@
   "rules.spawn_protection": "Schutz nach dem Start (s)",
   "rules.fall_damage": "Fallschaden (0 = aus)",
   "rules.speed": "Lauftempo (%)",
+  "rules.mod_speed": "Mods senden mit höchstens (MB/s, 0 = frei)",
+  "rules.mod_wait": "Warten auf ladende Spieler (s)",
   "rules.gravity": "Schwerkraft (%)",
   "rules.jump": "Sprungkraft (%)",
   "presets.save": "Aktuelle Regeln speichern als ...",

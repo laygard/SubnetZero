@@ -65,6 +65,12 @@ public sealed record GameSettings
 
     public bool RandomMapOrder { get; init; }
     public float MaxRewindSeconds { get; init; } = 0.25f;
+
+    /// <summary>Megabytes per second for sending mods to players, so that a running game keeps its share of the network. 0 for no limit.</summary>
+    public float ModMegabytesPerSecond { get; init; } = 60;
+
+    /// <summary>How long the next match waits for players who are still loading new mods.</summary>
+    public float ModWaitSeconds { get; init; } = 60;
     public MovementSettings Movement { get; init; } = new();
 
     /// <summary>Returns a copy with every value forced into a range the simulation can handle.</summary>
@@ -86,6 +92,8 @@ public sealed record GameSettings
             ResultSeconds = Math.Clamp(ResultSeconds, 1f, 120f),
             RespawnSeconds = Math.Clamp(RespawnSeconds, 0f, 60f),
             MaxRewindSeconds = Math.Clamp(MaxRewindSeconds, 0f, 1f),
+            ModMegabytesPerSecond = Math.Clamp(ModMegabytesPerSecond, 0f, 10000f),
+            ModWaitSeconds = Math.Clamp(ModWaitSeconds, 0f, 600f),
         };
     }
 }

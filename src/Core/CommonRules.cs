@@ -27,6 +27,8 @@ public static class CommonRules
         Rule("fall_damage", m_Default.FallDamage, 0, 10, (settings, value) => settings with { FallDamage = (float)value }),
         Rule("speed", 100, 20, 400, (settings, value) => settings with { Movement = Faster(settings.Movement, (float)value / 100) }),
         Rule("gravity", 100, 10, 400, (settings, value) => settings with { Movement = settings.Movement with { Gravity = m_Default.Movement.Gravity * (float)value / 100 } }),
+        Rule("mod_speed", m_Default.ModMegabytesPerSecond, 0, 10000, (settings, value) => settings with { ModMegabytesPerSecond = (float)value }),
+        Rule("mod_wait", m_Default.ModWaitSeconds, 0, 600, (settings, value) => settings with { ModWaitSeconds = (float)value }),
         Rule("jump", 100, 0, 300, (settings, value) => settings with { Movement = settings.Movement with { JumpSpeed = m_Default.Movement.JumpSpeed * (float)value / 100 } }),
     ];
 

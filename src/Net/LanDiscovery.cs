@@ -10,12 +10,26 @@ namespace SubnetZero.Net;
 
 public sealed record ServerAdvertisement(
     ulong InstanceId, ushort ProtocolVersion, string GameVersion, int GamePort, string Name,
-    string ModeId, string MapId, int Players, int MaxPlayers, bool HasPassword);
+    string ModeId, string MapId, int Players, int MaxPlayers, bool HasPassword)
+{
+    /// <summary>Fits into one packet together with the longest names.</summary>
+    public const int MaxMods = 60;
+
+    /// <summary>Active mods, each as a short checksum and its size. Players see before joining what they would have to load.</summary>
+    public IReadOnlyList<(ulong Hash, int Kilobytes)> Mods { get; init; } = [];
+}
 
 public sealed record FoundServer(IPEndPoint EndPoint, ServerAdvertisement Info, double PingMilliseconds)
 {
     public bool IsCompatible => Info.ProtocolVersion == Protocol.Version;
     public bool IsFull => Info.Players >= Info.MaxPlayers;
+
+    /// <summary>What joining would load: number of mods and their size.</summary>
+    public (int Mods, int Kilobytes) Missing(ModCache cache)
+    {
+        List<(ulong Hash, int Kilobytes)> missing = Info.Mods.Where(mod => !cache.HasMod(mod.Hash)).ToList();
+        return (missing.Count, missing.Sum(mod => mod.Kilobytes));
+    }
 }
 
 /// <summary>Server side of the search: answers queries from the LAN.</summary>
@@ -67,7 +81,13 @@ public sealed class LanDiscoveryResponder : IDisposable
                 .ULong((ulong)timestamp).ULong(info.InstanceId)
                 .UShort(info.ProtocolVersion).Text(info.GameVersion)
                 .UShort((ushort)info.GamePort).Text(info.Name).Text(info.ModeId).Text(info.MapId)
-                .UShort((ushort)info.Players).UShort((ushort)info.MaxPlayers).Bool(info.HasPassword);
+                .UShort((ushort)info.Players).UShort((ushort)info.MaxPlayers).Bool(info.HasPassword)
+                .Byte((byte)Math.Min(info.Mods.Count, ServerAdvertisement.MaxMods));
+            foreach ((ulong hash, int kilobytes) in info.Mods.Take(ServerAdvertisement.MaxMods))
+            {
+                m_Writer.ULong(hash).Int(kilobytes);
+            }
+
             m_Socket.Send(m_Writer.Data, sender);
         }
     }
@@ -199,6 +219,13 @@ public sealed class LanDiscoveryScanner : IDisposable
             info = new ServerAdvertisement(
                 instance, version, gameVersion, reader.UShort(), TextRules.Clean(reader.Text(), TextRules.MaxServerNameLength),
                 TextRules.Clean(reader.Text(), 32), TextRules.Clean(reader.Text(), 32), reader.UShort(), reader.UShort(), reader.Bool());
+            var mods = new (ulong, int)[Math.Min(reader.Byte(), (byte)ServerAdvertisement.MaxMods)];
+            for (int i = 0; i < mods.Length; i++)
+            {
+                mods[i] = (reader.ULong(), Math.Max(0, reader.Int()));
+            }
+
+            info = info with { Mods = mods };
         }
         else
         {
