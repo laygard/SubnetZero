@@ -21,6 +21,7 @@ public sealed partial class GameServer
     private readonly List<Projectile> m_Projectiles = [];
     private readonly List<FireArea> m_Fires = [];
     private long[][]? m_Statistics;
+    private bool m_Burning;
 
     /// <summary>One entry for every weapon that was used. Can be called from other threads.</summary>
     public IReadOnlyList<WeaponStatistic> GetStatistics() => m_Statistics is not long[][] statistics ? []
@@ -30,13 +31,15 @@ public sealed partial class GameServer
 
     private void CountHit(byte weapon, Session victim, Session? attacker, int points, HitZone zone)
     {
+        // Going on burning belongs to the damage of the weapon, but it is not another hit.
+        int hits = m_Burning ? 0 : 1;
         if (weapon >= m_Weapons.All.Count || attacker is null || attacker == victim || (m_Mode.HasTeams && attacker.Team == victim.Team))
         {
             return;
         }
 
         long[] values = StatisticOf(weapon);
-        values[1]++;
+        values[1] += hits;
         values[2] += zone == HitZone.Head ? 1 : 0;
         values[3] += points;
         values[4] += victim.Health <= points ? 1 : 0;
@@ -230,7 +233,9 @@ public sealed partial class GameServer
     {
         if (!IsProtected(victim))
         {
+            m_Burning = true;
             Damage(victim, owner is not null && m_Sessions.ContainsValue(owner) ? owner : null, Math.Max(1, (int)MathF.Round(damagePerSecond * FireStepSeconds)), weapon, HitZone.Legs);
+            m_Burning = false;
         }
     }
 

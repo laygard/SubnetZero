@@ -121,7 +121,7 @@ jobs:
             --rendering-method gl_compatibility --windowed --resolution 960x540 \
             -- --autotest mods --code-mod "$PWD/examples/example_streak/bin/example_streak" --screenshots "$PWD/screenshots" > shots-mods.log 2>&1
           # Two at a time, more would slow each other down.
-          for pair in "tour tactical" "gungame armory" "ttt prophunt"; do
+          for pair in "tour tactical" "gungame armory" "ttt prophunt" "fun"; do
             for role in $pair; do
               XDG_DATA_HOME="$RUNNER_TEMP/$role" timeout 330 xvfb-run -a -s "-screen 0 960x540x24" godot --path src/Game --audio-driver Dummy \
                 --rendering-method gl_compatibility --windowed --resolution 960x540 \

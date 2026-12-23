@@ -157,11 +157,73 @@ def trigger(y, z, metal, guard, width=0.006):
     """Trigger and the bow around it. y is the rear end of the opening."""
     parts = [plate([(y + 0.014, z), (y + 0.021, z), (y + 0.018, z - 0.012), (y + 0.022, z - 0.024), (y + 0.018, z - 0.025), (y + 0.012, z - 0.012)],
                    width, metal, 0.001)]
-    outer = [(y, z), (y + 0.055, z), (y + 0.053, z - 0.024), (y + 0.044, z - 0.033), (y + 0.008, z - 0.033), (y, z - 0.028)]
-    inner = [(y + 0.004, z), (y + 0.051, z), (y + 0.049, z - 0.022), (y + 0.042, z - 0.029), (y + 0.010, z - 0.029), (y + 0.004, z - 0.025)]
-    for i in range(5):
-        parts.append(plate([outer[i], outer[i + 1], inner[i + 1], inner[i]], 0.011, guard, 0.0008, 1))
+    # One closed bow, so that there are no gaps between straight pieces.
+    outer, inner = [], []
+    for i in range(15):
+        a = math.pi * i / 14
+        for points, wide, deep in ((outer, 0.0275, 0.033), (inner, 0.0237, 0.0292)):
+            c, s = math.cos(a), math.sin(a)
+            points.append((y + 0.0275 + wide * math.copysign(abs(c) ** 0.55, c), z - deep * abs(s) ** 0.6))
+    parts.append(plate(outer + inner[::-1], 0.011, guard, 0.0008, 1))
     return parts
+
+
+def screw(center, radius, material, slot_material, turn=0.5):
+    """Head of a screw on the side of the weapon. It looks away from the middle."""
+    x, y, z = center
+    side = math.copysign(1, x)
+    head = peg((x, y, z), radius, 0.0022, material, sides=20, bevel=0.0005)
+    cut = box((0, 0, 0), (0.0008, radius * 1.7, radius * 0.32), slot_material, 0.0001, 0, 1)
+    cut.data.transform(Matrix.Translation((x + side * 0.0009, y, z)) @ Matrix.Rotation(turn, 4, "X"))
+    return [head, cut]
+
+
+def pins(places, x, radius, material, slot_material):
+    """The same screws on both sides."""
+    return [screw((side * x, y, z), radius, material, slot_material, 0.4 + 7.1 * y + side) for y, z in places for side in (-1, 1)]
+
+
+def seam(y0, z0, y1, z1, x, material, width=0.0009):
+    """Fine gap between two parts, on both sides."""
+    length = math.hypot(y1 - y0, z1 - z0)
+    parts = []
+    for side in (-1, 1):
+        line = box((0, 0, 0), (0.0006, length, width), material, 0.0, 0, 1)
+        line.data.transform(Matrix.Translation((side * x, (y0 + y1) / 2, (z0 + z1) / 2)) @ Matrix.Rotation(math.atan2(z1 - z0, y1 - y0), 4, "X"))
+        parts.append(line)
+    return parts
+
+
+def port(y0, y1, z0, z1, x, frame, dark, bolt):
+    """Opening for the empty cases: dark, with a frame, and the bolt can be seen inside."""
+    y, z, length, height = (y0 + y1) / 2, (z0 + z1) / 2, y1 - y0, z1 - z0
+    edge = 0.0022
+    return [
+        box((x, y, z), (0.0012, length, height), dark, 0.0002, 0, 1), box((x + 0.0004, y0 + length * 0.36, z - height * 0.04), (0.0018, length * 0.66, height * 0.62), bolt, 0.0006),
+        box((x + 0.0008, y, z1 + edge / 2), (0.003, length + 2 * edge, edge), frame, 0.0007), box((x + 0.0008, y, z0 - edge / 2), (0.003, length + 2 * edge, edge), frame, 0.0007),
+        box((x + 0.0008, y0 - edge / 2, z), (0.003, edge, height), frame, 0.0007), box((x + 0.0008, y1 + edge / 2, z), (0.003, edge, height), frame, 0.0007),
+    ]
+
+
+def marking(text, y, z, size, x, material):
+    """Engraved number on the left side."""
+    curve = bpy.data.curves.new("marking", "FONT")
+    curve.body, curve.size, curve.extrude, curve.align_x, curve.align_y = text, size, 0.0002, "CENTER", "CENTER"
+    curve.resolution_u = 2
+    item = bpy.data.objects.new("marking", curve)
+    bpy.context.scene.collection.objects.link(item)
+    mesh = bpy.data.meshes.new_from_object(item)
+    bpy.data.objects.remove(item)
+    # Upright and readable for somebody who looks at the left side.
+    mesh.transform(Matrix.Translation((-x, y, z)) @ Matrix.Rotation(math.radians(-90), 4, "Z") @ Matrix.Rotation(math.radians(90), 4, "X"))
+    return _object("marking", mesh, material)
+
+
+def loop(y, z, material, radius=0.009):
+    """Eye for a sling below the weapon."""
+    item = ring((0, 0, 0), radius, radius - 0.0024, 0.003, material, 24)
+    item.data.transform(Matrix.Translation((0, y, z)) @ Matrix.Rotation(math.radians(90), 4, "Z"))
+    return item
 
 
 # ---------- Surfaces ----------
@@ -239,12 +301,33 @@ def surface(name, color, roughness, metallic, wear=0.0, wear_color=(0.5, 0.5, 0.
     worn = math_node("MULTIPLY", edge, 9.0)
     worn = math_node("MULTIPLY", worn, math_node("MULTIPLY_ADD", scratch.outputs[0], 2.6, -0.75))
     worn = math_node("MULTIPLY", math_node("MINIMUM", math_node("MAXIMUM", worn, 0.0), 1.0), wear)
+    # Fine scratches along the weapon, only where it is touched and laid down often.
+    lines = nodes.new("ShaderNodeMapping")
+    lines.inputs["Scale"].default_value = (900.0, 26.0, 900.0)
+    lines.inputs["Rotation"].default_value = (0.22, 0.0, 0.0)
+    links.new(position, lines.inputs["Vector"])
+    hair = node("ShaderNodeTexNoise", Scale=1.0, Detail=2.0)
+    links.new(lines.outputs[0], hair.inputs["Vector"])
+    hair = math_node("MULTIPLY", math_node("MAXIMUM", math_node("SUBTRACT", hair.outputs[0], 0.66), 0.0), 6.0)
+    hair = math_node("MULTIPLY", hair, math_node("MAXIMUM", math_node("MULTIPLY_ADD", large.outputs[0], 3.0, -1.35), 0.0))
+    worn = math_node("MINIMUM", math_node("ADD", worn, math_node("MULTIPLY", hair, wear * 0.55)), 1.0)
     final = blend(base, tuple(wear_color), worn)
 
     occlusion = nodes.new("ShaderNodeAmbientOcclusion")
     occlusion.samples = 12
     occlusion.inputs["Distance"].default_value = 0.03
+    # Dust and old oil collect where nobody wipes.
+    corner = nodes.new("ShaderNodeAmbientOcclusion")
+    corner.samples = 12
+    corner.inputs["Distance"].default_value = 0.006
+    dirt = math_node("MULTIPLY", math_node("SUBTRACT", 1.0, corner.outputs["AO"]), math_node("MULTIPLY_ADD", large.outputs[0], 1.5, 0.05))
+    dirt = math_node("MINIMUM", math_node("MAXIMUM", dirt, 0.0), 0.7)
+    final = blend(final, tuple(0.35 * v + 0.022 * w for v, w in zip(color, (1.0, 0.85, 0.65))), dirt)
+    smears = node("ShaderNodeTexNoise", Scale=55.0, Detail=4.0, Roughness=0.65, Distortion=0.8)
+    links.new(position, smears.inputs["Vector"])
     rough = math_node("MULTIPLY_ADD", large.outputs[0], 0.22, roughness - 0.11)
+    rough = math_node("ADD", rough, math_node("MULTIPLY_ADD", smears.outputs[0], 0.3, -0.15))
+    rough = math_node("ADD", rough, math_node("MULTIPLY", dirt, 0.35))
     rough = math_node("SUBTRACT", rough, math_node("MULTIPLY", worn, 0.15))
     rough = math_node("MINIMUM", math_node("MAXIMUM", rough, 0.05), 1.0)
     metal = math_node("MAXIMUM", metallic, math_node("MULTIPLY", worn, 1.0 if metallic > 0.2 else 0.0))

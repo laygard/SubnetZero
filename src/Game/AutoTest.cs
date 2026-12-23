@@ -12,9 +12,9 @@ namespace SubnetZero.Game;
 /// Plays the acceptance test of phase 1 with two real game instances:
 /// one hosts, the other finds it by LAN search, joins, walks and shoots.
 /// "tour" shows the arena with several simulated players and takes pictures, "tactical" a round of the tactical mode,
-/// "gungame" bots in that mode and "armory" the newer weapons, "ttt" and "prophunt" those modes.
+/// "gungame" bots in that mode and "armory" the newer weapons, "fun" those of the mod, "ttt" and "prophunt" those modes.
 /// "mods" agrees to the mod in C# from --code-mod and changes to it while a match is running.
-/// Start with: godot -- --autotest host|join|tour|tactical|gungame|armory|ttt|prophunt|mods [--screenshots folder]
+/// Start with: godot -- --autotest host|join|tour|tactical|gungame|armory|fun|ttt|prophunt|mods [--screenshots folder]
 /// </summary>
 public sealed partial class AutoTest : Node
 {
@@ -46,7 +46,7 @@ public sealed partial class AutoTest : Node
     private AutoTest(Main main, string role, string? screenshotFolder)
     {
         m_Role = role;
-        m_Tour = role is "tour" or "tactical" or "gungame" or "armory" or "ttt" or "prophunt" ? new Tour(main, isShort: Argument("--short") is not null, role) : null;
+        m_Tour = role is "tour" or "tactical" or "gungame" or "armory" or "fun" or "ttt" or "prophunt" ? new Tour(main, isShort: Argument("--short") is not null, role) : null;
         m_Main = main;
         m_Hosting = role == "host";
         m_ScreenshotFolder = screenshotFolder;
@@ -63,14 +63,19 @@ public sealed partial class AutoTest : Node
         HostRules = m_Role switch
         {
             "tactical" => new() { ["base:tactical"] = new() { Values = new() { ["start_money"] = 9000, ["buy_time"] = 10 } } },
-            "armory" => new() { ["base:tactical"] = new() { Values = new() { ["start_money"] = 100000, ["max_money"] = 100000 } } },
+            "armory" => new()
+            {
+                ["base:tactical"] = new() { Values = new() { ["start_money"] = 100000, ["max_money"] = 100000 }, Allowed = ["base:crossbow", "base:grenade_launcher", "base:flamethrower"] },
+            },
             "ttt" => new() { ["base:ttt"] = new() { Values = new() { ["prepare_time"] = 12 } } },
             _ => [],
         },
         HostBots = m_Role switch { "tactical" => 10, "gungame" => 7, "mods" => 3, _ => 0 },
         HostKillLimit = m_Tour is null && m_Role != "mods" ? 1 : 30,
         // Only the host switches these on. The guest has to get everything from the host.
-        Mods = m_Hosting || m_Tour is not null ? ["example_weapon", "example_skin", "example_character", "example_double_jump", "example_map"] : [],
+        Mods = m_Role == "fun" ? ["fun"] : m_Hosting || m_Tour is not null ? ["example_weapon", "example_skin", "example_character", "example_double_jump", "example_map"] : [],
+        Primary = m_Role == "fun" ? "fun:confetti_cannon" : "",
+        Melee = m_Role == "fun" ? "fun:rubber_chicken" : "",
         Character = m_Hosting ? "example_character:robot" : "",
         Skins = m_Tour is null ? [] : new() { ["base:pistol_revolver"] = "example_skin:revolver_gold" },
     };

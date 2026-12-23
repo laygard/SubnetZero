@@ -2,6 +2,21 @@
 
 Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 
+## Phase 9
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Besondere Waffen | Sechs neue Felder in den Waffendaten (Geschoss, Brennen, Anlaufzeit, Aussehen, Spaßwaffe, haftende Granate) statt Sonderfällen im Code | Jede Mod kann damit eigene bauen. |
+| Neue Klasse `special` | Teilt sich die Ziffer 7 mit dem Nahkampf | Die Ziffern der anderen Klassen bleiben, wie sie sind. |
+| Elektroschocker | Belegt den Platz der Pistole | Einen eigenen Platz bräuchte sonst keine andere Waffe. |
+| Schalldämpfer | Kein Mündungsfeuer, keine Schussspur, kaum zu hören | So bleibt der Schütze wirklich verborgen. |
+| Gesperrt im Taktik-Modus | Armbrust, Granatwerfer und Flammenwerfer, vom Host freischaltbar | Steht so im Bauauftrag. |
+| Spaßwaffen | Eigene Mod `mods/fun`, ab Werk aus. Der Host schaltet sie unter „Mods“ ein. In Gun Game kommen sie kurz vor dem Ende | Wer eine ernste Runde will, sieht sie nie. Im Taktik-Modus sind sie fest gesperrt. |
+| Gun Game | Bleibt bei 20 Waffen, alle 39 als Einstellung | Mit 39 dauert ein Match doppelt so lange. |
+| Geschosse | Fliegen nur auf dem Server, ohne Zurückrechnen der Zeit | Bei sichtbarer Flugzeit zielt man ohnehin vor. |
+| Bots | Benutzen keine Armbrust und keinen Granatwerfer | Sie zielen nicht vor. |
+| Statistik | Zählt der Server, sichtbar für den Host unter `Esc` → „Waffenstatistik“. Werte aus Bot-Duellen stehen in [WAFFEN.md](WAFFEN.md) | Grundlage, um Preise und Schaden nach echten Runden anzupassen. |
+
 ## Phase 8
 
 | Thema | Entscheidung | Grund |

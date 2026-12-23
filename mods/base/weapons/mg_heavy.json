@@ -7,7 +7,7 @@
   "menuPosition": 3,
   "price": 5200,
   "armorPenetration": 0.75,
-  "damage": 27,
+  "damage": 29,
   "headMultiplier": 4,
   "pellets": 1,
   "fireRateRpm": 1400,
@@ -23,7 +23,7 @@
   "spreadStanding": 1.5,
   "spreadRunning": 4.2,
   "spreadInAir": 12,
-  "spinUpSeconds": 0.75,
+  "spinUpSeconds": 0.6,
   "recoilRecoveryPerSecond": 4,
   "recoil": [
     [0, 0],

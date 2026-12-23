@@ -76,7 +76,27 @@ Alle Werte stehen in den Dateien unter [`mods/base/weapons`](../mods/base/weapon
 "grenade": { "effect": "smoke", "fuseSeconds": 1.9, "throwSpeed": 16, "radius": 3.6, "durationSeconds": 16 }
 ```
 
-`effect` ist `explosion`, `flash` oder `smoke`. `magazine` ist die Anzahl, die man höchstens tragen kann.
+| `effect` | Wirkung |
+|---|---|
+| `explosion` | Schaden im Umkreis. Mit `"sticky": true` bleibt sie an der ersten Wand oder dem ersten Mitspieler hängen |
+| `flash`, `smoke` | Blendet, nimmt die Sicht |
+| `fire` | Brennt `durationSeconds` lang am Boden. `damage` gilt hier je Sekunde. Rauch löscht das Feuer |
+| `decoy` | Klingt wie die Waffe des Werfers |
+
+`magazine` ist die Anzahl, die man höchstens tragen kann.
+
+**Besondere Waffen** kommen ebenfalls ohne Code aus:
+
+| Feld | Bedeutung |
+|---|---|
+| `projectile` | Geschoss mit Flugzeit statt sofortigem Treffer: `{ "speed": 30, "gravity": 1, "radius": 5, "model": "assets/geschoss.glb" }`. Mit `radius` explodiert es beim Aufprall, ohne trifft es nur eine Person und bleibt sonst in der Wand stecken |
+| `burn` | Wer getroffen wird, brennt weiter: `{ "damagePerSecond": 12, "seconds": 3 }` |
+| `spinUpSeconds` | So lange muss der Abzug vor dem ersten Schuss gehalten werden |
+| `look` | Aussehen des Schusses: `bullet`, `hidden` (kein Mündungsfeuer, keine Spur), `flame`, `spark`, `confetti`, `paint` |
+| `loudness` | 0 bis 1, wie weit man den Schuss hört. Auch Bots richten sich danach |
+| `party` | Spaßwaffe. Es gibt sie nur in Modi, die solche Waffen erlauben |
+
+Die Klasse `special` erscheint im Menü zusammen mit den Nahkampfwaffen. Beispiele sind Armbrust, Granatwerfer und Flammenwerfer im Grundspiel und die mitgelieferte Mod [`mods/fun`](../mods/fun).
 
 **Töne** (`"sounds"`): `"shot"` und `"reload"`, je eine `.ogg`- oder `.wav`-Datei.
 
@@ -217,7 +237,8 @@ Eigene Ereignisse heißen `"meine_mod:name"`. Andere Mods empfangen sie mit `gam
 | `game.explode{…}` | Explosion: `position`, `radius`, `damage`, `owner` |
 | `game.banner(text, sekunden)` | Großer Text für alle |
 | `game.clear_field()` | Waffen am Boden und Rauch entfernen |
-| `game.weapon(id)` | Gibt `price`, `kill_reward`, `slot`, `class`, `name` und `banned` (vom Host gesperrt), oder nichts, wenn es sie nicht gibt |
+| `game.weapon(id)` | Gibt `price`, `kill_reward`, `slot`, `class`, `name`, `banned` (gesperrt) und `party` (Spaßwaffe), oder nichts, wenn es sie nicht gibt |
+| `game.weapons()` | Liste mit den Ids aller Waffen, auch der aus anderen Mods |
 | `game.places(anzahl, abstand)` | Zufällige erreichbare Stellen am Boden, möglichst mit diesem Abstand. Gut, um Dinge auf jeder Map zu verteilen |
 | `game.drop_weapon(id, position)` | Waffe zum Aufheben hinlegen |
 | `game.action(name, text, taste)` | Neue Taste. Spieler können sie in den Optionen ändern |
@@ -260,6 +281,8 @@ Texte sind am besten Loca-Schlüssel, dann sieht jeder seine Sprache. Werte folg
 |---|---|
 | `shop` | Spieler haben Geld und können kaufen, sobald das Skript den Laden öffnet |
 | `drops` | Waffen fallen zu Boden und lassen sich aufheben |
+| `bannedWeapons` | Waffen, die es nur gibt, wenn der Host sie freigibt |
+| `partyWeapons` | `false`, wenn Spaßwaffen nicht passen. Auch der Host kann sie dann nicht freigeben |
 | `startWeapons` | Waffen zu Beginn, wenn `freeWeapons` aus ist |
 | `bots` | `false`, wenn Bots den Modus nicht spielen können. Der Host kann dann keine hinzufügen |
 | `secret` | Niemand erfährt während des Matches, wer wen getroffen hat: keine Meldungen, keine Zahlen in der Spielerliste, und auch im Netzwerk wird nichts davon verschickt |

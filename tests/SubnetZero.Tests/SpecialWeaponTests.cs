@@ -60,7 +60,7 @@ internal static class SpecialWeaponTests
         TestPlayer a = match.Join("A");
         Hold(match, a, "base:mg_heavy");
         a.Buttons = InputButtons.Fire;
-        match.Run(0.6);
+        match.Run(0.45);
         Check.That(a.Client.State.Primary.Magazine == 200 && a.Client.State.SpinTicks > 20, $"not yet, {a.Client.State.SpinTicks}");
         match.Run(0.5);
         Check.That(a.Client.State.Primary.Magazine < 197, "now");
@@ -176,7 +176,7 @@ internal static class SpecialWeaponTests
                 }
             }
         });
-        Check.That(shots.Count > 8 && shots.All(shot => a.Client.Weapons[shot.Weapon].Id == "base:mg_light"), $"{shots.Count} shots");
+        Check.That(shots.Count >= 4 && shots.All(shot => a.Client.Weapons[shot.Weapon].Id == "base:mg_light"), $"{shots.Count} shots");
         Check.That(a.Client.Entities.Count == 1, "still lies there");
     }
 

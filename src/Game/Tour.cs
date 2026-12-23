@@ -40,6 +40,7 @@ internal sealed class Tour(Main main, bool isShort, string role)
                     "tactical" => PlanTactical,
                     "gungame" => PlanGunGame,
                     "armory" => PlanArmory,
+                    "fun" => PlanFun,
                     "ttt" => PlanTtt,
                     "prophunt" => PlanPropHunt,
                     _ => Plan,
@@ -261,6 +262,29 @@ internal sealed class Tour(Main main, bool isShort, string role)
             });
             Step(0.3, () => screenshot(name));
         }
+
+        // The last one in the list is the flamethrower.
+        Step(0.8, () => m_Buttons = InputButtons.Fire);
+        Step(0.3, () => screenshot("flames"));
+        Step(1, () => (m_Buttons, m_Slot) = (InputButtons.None, 4));
+        Step(0.3, () => main.Session!.Client.Buy("base:grenade_fire"));
+        Step(0.8, () => m_Slot = 4);
+        Step(0.3, () => m_Buttons = InputButtons.Fire);
+        Step(4, () => m_Buttons = InputButtons.None);
+        Step(0.5, () => screenshot("fire"));
+    }
+
+    /// <summary>The mod with weapons that nobody has to take seriously.</summary>
+    private void PlanFun(Action<string> screenshot)
+    {
+        void Step(double seconds, Action action) => m_Steps.Enqueue((seconds, action));
+
+        Step(1, () => m_Slot = 3);
+        Step(0.5, () => screenshot("chicken"));
+        Step(1, () => m_Slot = 1);
+        Step(0.5, () => screenshot("cannon"));
+        Step(0.35, () => m_Buttons = InputButtons.Fire);
+        Step(0.5, () => screenshot("confetti"));
     }
 
     /// <summary>The secret role, the shop and what is left of somebody.</summary>

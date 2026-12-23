@@ -12,6 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from modeling import *  # noqa: E402,F403
 import weapons_fun as fun  # noqa: E402
 import weapons_more as more  # noqa: E402
+from weapons_details import details  # noqa: E402
 
 
 # Between the two pistols of a pair. The character holds its hands this far apart, too.
@@ -30,6 +31,8 @@ def surfaces():
         "grey": surface("body", (0.16, 0.175, 0.165), 0.55, 0.1, 0.8, (0.4, 0.4, 0.4), bump=0.0001, bump_scale=500),
         "white": surface("stripe", (0.55, 0.55, 0.5), 0.5, 0.0),
         "red": surface("mark", (0.6, 0.02, 0.01), 0.4, 0.0),
+        "dark": surface("metal", (0.006, 0.006, 0.007), 0.8, 0.2),
+        "mark_light": surface("metal", (0.2, 0.2, 0.2), 0.6, 0.4),
         "brass": surface("brass", (0.55, 0.36, 0.12), 0.3, 1.0, 0.4, (0.8, 0.6, 0.3), bump=0.00004, bump_scale=700),
         "paint": surface("body", (0.32, 0.03, 0.02), 0.5, 0.2, 0.9, (0.4, 0.4, 0.41), bump=0.0001, bump_scale=500),
         "yellow": surface("body", (0.62, 0.42, 0.02), 0.5, 0.0, 0.5, (0.75, 0.6, 0.2), bump=0.00015, bump_scale=900),
@@ -679,8 +682,9 @@ def main():
         if arguments and name not in arguments:
             continue
         reset()
-        parts, muzzle, support, *left = builder(surfaces())
-        item = join(parts)
+        surfaces_of_this = surfaces()
+        parts, muzzle, support, *left = builder(surfaces_of_this)
+        item = join(parts + details(name, surfaces_of_this))
         item.name = name
         if not shapes:
             bake(item, name, 1024 if len(item.data.polygons) > 5000 or name == "charge" else 512)

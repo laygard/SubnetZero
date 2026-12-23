@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Net;
 using SubnetZero.Core;
 using SubnetZero.ModApi;
 using SubnetZero.Net;
@@ -32,7 +31,7 @@ internal static class Balance
             string line = $"| {content.Text("de", weapon.NameKey)} | {weapon.Price} | {damage} | {Time(weapon, 10)} | {Time(weapon, 30)} |";
             if (weapon.Projectile is null)
             {
-                (WeaponStatistic used, long others) = Duel(content, weapon, minutes);
+                (WeaponStatistic used, long others) = Duel(weapon, minutes);
                 string share = weapon.Id == Reference ? "–" : $"{100.0 * used.Kills / Math.Max(1, used.Kills + others):F0} %";
                 line += $" {100.0 * used.Hits / Math.Max(1, used.Shots):F0} % | {100.0 * used.Headshots / Math.Max(1, used.Hits):F0} % | {share} |";
             }
@@ -66,13 +65,15 @@ internal static class Balance
         int shots = (int)Math.Ceiling(100 / Math.Max(0.1, each));
         int reloads = weapon.Magazine > 0 ? (shots - 1) / weapon.Magazine : 0;
         double pause = weapon.Burst > 1 ? (((weapon.Burst - 1) * 60 / weapon.BurstRpm) + (60 / weapon.FireRateRpm)) / weapon.Burst : 60 / weapon.FireRateRpm;
-        return $"{weapon.SpinUpSeconds + ((shots - 1) * pause) + (reloads * weapon.ReloadSeconds):F2} s";
+        double time = weapon.SpinUpSeconds + ((shots - 1) * pause) + (reloads * weapon.ReloadSeconds);
+        return time > 10 ? "> 10 s" : time == 0 ? "sofort" : $"{time:F2} s";
     }
 
-    private static (WeaponStatistic Used, long Others) Duel(ModContent content, Weapon weapon, double minutes)
+    private static (WeaponStatistic Used, long Others) Duel(Weapon weapon, double minutes)
     {
-        using var server = new GameServer(
-            new GameSettings { MapId = "base:arena", Bots = Bots, BotSkill = 1, KillLimit = 0, TimeLimitSeconds = 0 }, content, new UdpDatagramSocket(IPAddress.Loopback, 0));
+        // Everything else is taken away. What a bot gets by hand does not need permission.
+        List<string> others = TestMatch.BaseContent.Weapons.All.Where(other => other.Slot is 1 or 2).Select(other => other.Id).ToList();
+        using GameServer server = BotTests.Start(new GameSettings { BannedWeapons = others, MapId = "base:arena", Bots = Bots, BotSkill = 1, KillLimit = 0, TimeLimitSeconds = 0 });
         IScriptWorld world = server;
         var dead = new HashSet<ushort>();
         var known = new HashSet<ushort>();
