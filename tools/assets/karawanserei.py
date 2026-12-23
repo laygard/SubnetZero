@@ -699,8 +699,8 @@ def weather():
     time.dirt((246, 214, 164), 0.95, 0.75, 0.9, "wear", "drift", 0.5)
     time.drifts((246, 230, 202), 0.42)
     time.weeds(0.1, (176, 164, 98), 0.2)
-    time.scatter("drift", 60, (1.6, 3.4), (240, 208, 158), 0.8)
-    time.scatter("crackle", 14, (1.4, 2.6), alpha=0.7)
+    time.scatter("drift", 60, (1.6, 3.4), (240, 208, 158), 0.8, where=lambda x, z, y: y < 0.5)
+    time.scatter("crackle", 14, (1.4, 2.6), alpha=0.7, where=lambda x, z, y: y < 0.5)
     time.scatter("repair", 6, (1.3, 1.9), (238, 214, 178), 1, where=lambda x, z, y: -11 < x < 9 and -4 < z < 9 or z < -9 and -13 < x < 3)
     # Plaster that has come off the houses, close to the ground and below the roofs
     faces = [(face, low, high) for low, high in solids for face in around(low, high) if face.end - face.start > 3]
