@@ -590,9 +590,10 @@ def anchor(name, position, parent):
 
 def export(path, **options):
     options.setdefault("export_tangents", options.get("export_texcoords", True))
+    options.setdefault("export_image_quality", 88)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     bpy.ops.export_scene.gltf(
-        filepath=path, export_format="GLB", export_image_format="JPEG", export_image_quality=88,
+        filepath=path, export_format="GLB", export_image_format="JPEG",
         export_yup=True, export_apply=False, **options)
 
 

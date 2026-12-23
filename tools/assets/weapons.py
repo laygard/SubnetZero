@@ -173,7 +173,7 @@ def main():
         # The charge is not a weapon but an object of the tactical mode, and the fun weapons are a mod of their own.
         target = os.path.join(folder, "..", "props") if builder is charge else os.path.join(folder, "..", "..", "..", "fun", "assets") if builder.__module__ == fun.__name__ else folder
         os.makedirs(target, exist_ok=True)
-        export(os.path.join(target, f"{name}.glb"))
+        export(os.path.join(target, f"{name}.glb"), export_image_quality=80)
         print(name, triangles(item), "triangles")
         if pictures:
             low = min(v.co.y for v in item.data.vertices)
