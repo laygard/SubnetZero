@@ -568,7 +568,7 @@ def posters(sheet):
 
 
 def twig():
-    """Picture of a twig with many leaves, cut out by its transparency. Almost white, the plants bring their color."""
+    """Picture of a small branch with many leaves, cut out by its transparency. Almost white, the plants bring their color."""
     size = 512
     random = np.random.default_rng(77)
     image = Image.new("RGBA", (size * 2, size * 2), (150, 158, 120, 0))
@@ -588,15 +588,26 @@ def twig():
         draw.polygon([(x + a * c - b * s, y + a * s + b * c) for a, b in half], fill=(*np.clip(base * 0.86, 0, 255).astype(int), 255))
         draw.line([(x, y), (x + length * 0.94 * c, y + length * 0.94 * s)], fill=(*np.clip(base * 1.12, 0, 255).astype(int), 255), width=3)
 
-    middle = size
-    twigs = [(i * 2 * math.pi / 9 + random.uniform(-0.2, 0.2), random.uniform(0.6, 0.95)) for i in range(9)]
-    for layer, tone in ((0, 0.62), (1, 0.82), (2, 1.0)):
-        for angle, reach in twigs:
-            angle += layer * 0.35
-            for t in np.linspace(0.12, 1, 7):
-                x, y = middle + math.cos(angle) * t * reach * size * 0.8, middle + math.sin(angle) * t * reach * size * 0.8
+    # A thin branch from the lower edge with side twigs. Between the leaves one looks through.
+    def stem(x, y, angle, length, width, depth, tone):
+        points = [(x, y)]
+        for _ in range(8):
+            angle += random.uniform(-0.13, 0.13)
+            x, y = x + math.cos(angle) * length / 8, y + math.sin(angle) * length / 8
+            points.append((x, y))
+        draw.line(points, fill=(118, 100, 76, 255), width=width)
+        for i, (px, py) in enumerate(points[1:], 1):
+            if depth and i in (2, 3, 4, 5, 6, 7):
+                side = 1 if i % 2 else -1
+                stem(px, py, angle + side * random.uniform(0.6, 1.0), length * random.uniform(0.42, 0.6) * (1.1 - 0.06 * i), 4, depth - 1, tone)
+            elif not depth or i > 6:
                 for s in (-1, 1):
-                    leaf(x, y, angle + s * random.uniform(0.5, 1.1), random.uniform(110, 165) * (1.1 - 0.35 * t), tone * random.uniform(0.86, 1.08))
+                    if random.random() < 0.86:
+                        leaf(px, py, angle + s * random.uniform(0.35, 1.2), random.uniform(62, 98), tone * random.uniform(0.8, 1.1))
+        leaf(x, y, angle, random.uniform(70, 100), tone)
+
+    for angle, length, tone in ((-1.95, 640, 0.66), (-1.2, 640, 0.72), (-1.57, 860, 0.98)):
+        stem(size, size * 1.93, angle, length, 9, 1, tone)
     return image.resize((size, size), Image.LANCZOS)
 
 

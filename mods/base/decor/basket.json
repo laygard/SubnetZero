@@ -1,0 +1,8 @@
+{
+  "id": "base:basket",
+  "nameKey": "prop.basket",
+  "model": "assets/props/basket.glb",
+  "size": [0.5, 0.42, 0.5],
+  "health": 25,
+  "material": "wood"
+}

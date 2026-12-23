@@ -1,7 +1,7 @@
 """Builds the model of the map "power plant": halls, machines, pipes, signs and the plant behind the walls.
 
-Usage: python power_plant.py <mods/base/maps/power_plant.json> <output.glb>
-Needs the Python module bpy, only for the shade in the corners.
+Usage: python power_plant.py <mods/base/maps/power_plant.json> <output.glb> [samples]
+Needs the Python module bpy for the light in the corners. samples = 0 leaves it out, for quick tests.
 
 The collision stays in the map file. This script puts a body around every box of it:
 near the ground nothing may stand out more than REACH, and nothing may be missing. check() looks after that.
@@ -17,6 +17,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from map_kit import *  # noqa: E402,F403
 from map_kit import decals  # noqa: E402
+from map_finish import Weather, complete, far_trees, fractal, landscape, mix  # noqa: E402
 
 
 # ---------- Ground ----------
@@ -1050,7 +1051,28 @@ def surroundings():
         for y in (8.1, 9.05, 11):
             mesh.beam((42, y, z), (44, y, z), 0.25, 0.2, METAL, STEEL)
     # Ground outside, seen by those who watch from above
-    mesh.sheet((-300, -0.06, 300), (1, 0, 0), (0, 0, -1), 600, 600, ASPHALT, (225, 220, 208), 40)
+    gravel, soil, grass, scrub = (124, 120, 110), (132, 118, 94), (122, 128, 82), (82, 96, 58)
+
+    def height(x, z, r):
+        return -0.08 + 0.4 * fractal(x, z, 26, 91, 3) * np.clip((r - 60) / 40, 0, 1) + np.clip((r - 190) / 260, 0, 1) ** 1.4 * (26 + 24 * fractal(x, z, 130, 92, 5))
+
+    def color(x, z, y, slope):
+        far = np.hypot(x, z)
+        base = mix(gravel, soil, np.clip(0.4 + 0.9 * fractal(x, z, 30, 93, 4), 0, 1))
+        base = mix(base, grass, np.clip((far - 70) / 60 + 1.4 * fractal(x, z, 34, 94, 4), 0, 0.95))
+        base = mix(base, scrub, np.clip(1.8 * fractal(x, z, 55, 95, 4) + (far - 200) / 200, 0, 0.85) * np.clip((far - 90) / 50, 0, 1))
+        return base * (1 + 0.09 * fractal(x, z, 5, 96, 3))[..., None]
+
+    landscape((37.8, 31.8), 480, height, color, 130, 32, 2.0)
+    rng, places = np.random.default_rng(97), []
+    for _ in range(4000):
+        if len(places) >= 100:
+            break
+        turn, far = rng.uniform(0, 2 * math.pi), rng.uniform(150, 260)
+        x, z = np.array([math.cos(turn) * far]), np.array([math.sin(turn) * far])
+        if fractal(x, z, 55, 95, 4)[0] > 0.1:
+            places.append((x[0], height(x, z, np.array([far]))[0], z[0], rng.uniform(6, 10)))
+    far_trees(places, [(86, 100, 58), (102, 112, 66), (74, 88, 52)], rng, 0.3)
     # Low halls and silos in the south and west: their shadows end at the walls
     saw = (-34, 26)
     mesh.box((saw[0], 0, 46), (saw[1], 9.5, 66), BRICK, (240, 226, 216), 0, 3, skip=("-y",))
@@ -1152,20 +1174,43 @@ def build(data):
     return boxes
 
 
-# ---------- Dirt, shade, checks ----------
+# ---------- Traces of weather ----------
+
+def weather(boxes):
+    """Rain, oil and thirty years of work: broken concrete, weeds in the joints, dirt below everything that drips."""
+    time = Weather(boxes, (38, 32))
+    core = {"wall": (190, 184, 174), "building": (190, 184, 174)}
+    time.edges(lambda kind: core[kind], core, 0.7)
+    time.dirt((255, 255, 255), 0.7, 0.8, 0.6, wall=0.45)
+    time.weeds(0.28, (132, 142, 78), 0.2)
+    time.scatter("damp", 26, (1.6, 3.6), alpha=0.9)
+    time.scatter("repair", 9, (1.4, 2.4), (206, 204, 198), 1)
+    time.scatter("joints", 24, (0.9, 1.9), alpha=0.8)
+    time.scatter("litter", 18, (1.0, 1.9), alpha=0.9)
+    time.scatter("crackle", 16, (1.4, 2.8), alpha=0.75)
+    time.scatter("dust", 14, (1.6, 3.2), (206, 196, 176), 0.6)
+    for low, high, kind in boxes:
+        if kind != "building":
+            continue
+        for face in around(low, high):
+            for _ in range(round((face.end - face.start) / 1.7)):
+                a = random.uniform(face.start + 0.4, face.end - 0.4)
+                face.decal(str(random.choice(["streak_1", "streak_2"])), a, high[1] - 1.5, random.uniform(0.35, 0.9), random.uniform(1.4, 2.4), (214, 208, 198), random.uniform(0.3, 0.7), 0.0055, random.random() < 0.5, "wear")
 
 
 def main():
     source, target = sys.argv[1], os.path.abspath(sys.argv[2])
+    samples = int(sys.argv[3]) if len(sys.argv) > 3 else 48
     with open(source, encoding="utf-8") as file:
         data = json.load(file)
     boxes = build(data)
+    weather(boxes)
     import bpy  # noqa: F401
     check(boxes)
-    shade_corners(*(int(v) for v in sys.argv[3:4]))
+    complete(boxes, samples, large=1.1, narrow=8.0, amount=0.008, high=0.012)
     split_groups()
-    pictures = decals.sheets()
-    mesh.write(target, materials(), list(zip(pictures, ("png", "jpeg", "png", "jpeg"))))
+    from map_plan import pictures
+    mesh.write(target, materials(), pictures())
     print(target, mesh.triangle_count(), "triangles,", round(os.path.getsize(target) / 1e6, 1), "MB")
     for group in sorted({p["group"] for p in mesh.pieces}):
         print(" ", group, sum(len(p["faces"]) for p in mesh.pieces if p["group"] == group))

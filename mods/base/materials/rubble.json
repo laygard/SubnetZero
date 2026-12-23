@@ -1,0 +1,7 @@
+{
+  "id": "base:rubble",
+  "albedo": "assets/textures/rubble_albedo.jpg",
+  "normal": "assets/textures/rubble_normal.jpg",
+  "orm": "assets/textures/rubble_orm.jpg",
+  "meters": 2.5
+}

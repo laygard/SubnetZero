@@ -12,11 +12,12 @@ import numpy as np
 
 import map_kit as kit
 from map_kit import Face, METAL, CONCRETE, WOOD, around, ground, line, mesh, random, shade
+from map_finish import Weather, far_trees, fractal, landscape, mix, tuft
 from map_plan import Plan
-from map_scenery import (GRASS, PAVING, ROOF, SAND, STUCCO, TILES, bench, cloth, gabled, hedge, hills, outside, parasol, tree, water)
+from map_scenery import (GRASS, SLABS, ROOF, SAND, STUCCO, TILES, bench, cloth, gabled, hedge, parasol, tree, water)
 
 AQUA, NAVY, SUNNY, MINT, WHITE_PAINT = (150, 205, 222), (58, 92, 142), (240, 196, 84), (166, 208, 190), (246, 244, 236)
-SLAB, WARM = (236, 230, 216), (226, 214, 194)
+SLAB, WARM = (250, 247, 240), (244, 236, 222)
 plan = Plan("freibad", 25, 19, 11)
 
 
@@ -24,7 +25,7 @@ def land():
     pool = (TILES, AQUA)
     plan.ground([
         (-25, -19, 25, 19, 0, GRASS, (236, 240, 220)),
-        (-25, -19, -13, 11, 0, PAVING, SLAB), (-13, -10.6, 15, 8.4, 0, PAVING, SLAB), (15, -8, 25, -5.6, 0, PAVING, SLAB), (15, -18.7, 24, -8, 0, kit.FLOOR, (240, 236, 228)), (3.4, 8.4, 20, 16.4, 0, PAVING, WARM),
+        (-25, -19, -13, 11, 0, SLABS, SLAB), (-13, -10.6, 15, 8.4, 0, SLABS, SLAB), (15, -8, 25, -5.6, 0, SLABS, SLAB), (15, -18.7, 24, -8, 0, kit.FLOOR, (240, 236, 228)), (3.4, 8.4, 20, 16.4, 0, SLABS, WARM),
         (16.4, -4.6, 24.6, 4.6, -0.2, SAND, (255, 246, 228), (WOOD, (190, 160, 130))),
         (-9, -6, 9, 2, -1.2, *pool, pool), (-9, 2, -1, 7, -0.6, *pool, pool),
         (-12.6, 10.6, -5.4, 16, -0.4, TILES, (166, 214, 226), pool),
@@ -60,7 +61,7 @@ def land():
         ground("drain", x, z, 0.8, 0.4, 0, tint=(215, 212, 206))
     # Path through the grass
     for i, (x, z) in enumerate(((-3.6, 9.2), (-3.2, 10.6), (-2.9, 12.0), (-2.8, 13.4), (-2.2, 14.8), (-1.0, 16.0), (0.6, 16.6), (2.2, 16.6))):
-        mesh.box((x - 0.42, -0.02, z - 0.42), (x + 0.42, 0.018, z + 0.42), PAVING, shade(SLAB, random.uniform(0.9, 1)), 0.01, None, ("-y",))
+        mesh.box((x - 0.42, -0.02, z - 0.42), (x + 0.42, 0.018, z + 0.42), SLABS, shade(SLAB, random.uniform(0.9, 1)), 0.01, None, ("-y",))
 
 
 def fence():
@@ -360,7 +361,7 @@ def lawn():
     for x0, z0, x1, z1, height in ((-21.4, 11.6, -15.6, 12.4, 1.25), (-3.6, 11.4, -2.8 + 2.6, 12.2, 1.25), (3.4, 11.2, 4.2, 14.4, 1.25), (20.6, 8.6, 21.4, 12.2, 1.25), (-17, 15.4, -14.4, 16.2, 1.25)):
         hedge(plan, x0, z0, x1, z1, height)
     for x, z, height, radius in ((-22.5, 16, 7.2, 2.5), (-4, 16.5, 6.6, 2.3), (7.5, 16.5, 7.0, 2.4), (22.5, 15, 7.6, 2.7), (21.5, 6.5, 6.0, 2.0), (-14.5, -14.5, 6.8, 2.4)):
-        tree(x, z, 0, height, radius, plan=plan)
+        tree(x, z, 0, height, radius, leaves=1700, plan=plan, size=0.6)
         ground("grime", x, z, 2.4, 2.4, alpha=0.8)
     # Wooden decks for lying in the sun
     for x0, z0, x1, z1 in ((-21, 13.6, -18.2, 16), (6, 11, 8.6, 13.4), (17, 5.4, 20, 7.6)):
@@ -408,11 +409,34 @@ def lawn():
 def surroundings():
     """Gardens, houses, a water tower and wooded hills. The sun comes from the south west, tall things stand elsewhere."""
     mesh.group = "far"
-    outside(plan, 260, -0.03, GRASS, (214, 220, 190))
+    lawn, meadow, field, wood, earth = (112, 132, 66), (134, 146, 78), (176, 164, 98), (70, 92, 50), (150, 128, 92)
+
+    def height(x, z, r):
+        rise = np.clip((r - 130) / 210, 0, 1) ** 1.3
+        return -0.06 + 0.5 * fractal(x, z, 30, 81, 3) * np.clip((r - 40) / 40, 0, 1) + rise * (30 + 22 * fractal(x, z, 120, 82, 5))
+
+    def color(x, z, y, slope):
+        # Meadows and fields with soft edges, woods on the hills
+        base = mix(lawn, meadow, 0.5 + 0.9 * fractal(x, z, 24, 83, 4))
+        base = mix(base, field, np.clip(3 * fractal(x * 0.7, z, 70, 84, 3) - 0.4, 0, 0.85) * np.clip((np.hypot(x, z) - 75) / 30, 0, 1))
+        base = mix(base, wood, np.clip(2.2 * fractal(x, z, 58, 85, 4) + 0.02 * y - 0.25, 0, 0.92) * np.clip((np.hypot(x, z) - 90) / 40, 0, 1))
+        base = mix(base, earth, 0.3 * np.clip(fractal(x, z, 9, 86, 3), 0, 1))
+        return base * (1 + 0.1 * fractal(x, z, 5, 87, 3))[..., None]
+
+    landscape((24.8, 18.8), 430, height, color, 170, 40, 2.1)
+    places = []
+    for _ in range(5000):
+        if len(places) >= 300:
+            break
+        turn, far = random.uniform(0, 2 * math.pi), random.uniform(95, 230)
+        x, z = np.array([math.cos(turn) * far]), np.array([math.sin(turn) * far])
+        if fractal(x, z, 58, 85, 4)[0] > 0.12 or random.random() < 0.05:
+            places.append((x[0], height(x, z, np.array([far]))[0], z[0], random.uniform(6, 10)))
+    far_trees(places, [(86, 108, 56), (104, 122, 66), (74, 96, 52)], random, 0.2)
     for x, z in ((-29, -14), (-29.5, -3), (-29, 9), (-20, -23), (-9, -23.5), (3, -23), (13, -24), (29.5, -14), (29, -3), (30, 9), (-33, 2), (34, 3), (-26, -26), (22, -25)):
-        tree(x, z, 0, random.uniform(7, 10.5), random.uniform(2.6, 3.6), (random.uniform(128, 164), random.uniform(166, 196), random.uniform(84, 112)), 0.24, 300)
+        tree(x, z, 0, random.uniform(7, 10.5), random.uniform(2.6, 3.6), (random.uniform(128, 164), random.uniform(166, 196), random.uniform(84, 112)), 0.24, 330, size=1.05)
     for x in range(-22, 26, 9):
-        tree(x, 24.5, 0, random.uniform(5, 6.4), 2.3, (156, 184, 100), 0.18, 220)
+        tree(x, 24.5, 0, random.uniform(5, 6.4), 2.3, (156, 184, 100), 0.18, 260, size=0.9)
     for x0, z0, w, d, eaves, ridge, wall, along in ((-46, -46, 12, 9, 5.8, 10, (240, 226, 196), "x"), (-26, -44, 10, 11, 5.6, 9.6, (226, 206, 176), "z"), (-8, -47, 13, 9, 5.8, 10.2, (244, 238, 226), "x"),
                                                     (12, -43, 10, 12, 5.8, 9.8, (222, 196, 160), "z"), (30, -45, 13, 9, 6, 10.4, (240, 230, 206), "x"), (42, -20, 9, 12, 5.8, 9.8, (230, 212, 186), "z"),
                                                     (43, 2, 10, 11, 5.6, 9.6, (244, 236, 220), "z"), (-52, -18, 9, 13, 5.6, 9.4, (236, 220, 190), "z"), (-54, 6, 10, 10, 5.4, 9, (244, 238, 226), "z"),
@@ -423,8 +447,7 @@ def surroundings():
     mesh.lathe((64, 34, -88), (0, 1, 0), [(0, 8.3), (0.5, 8.4), (6.5, 0.3)], ROOF, (240, 226, 214), 28, False)
     for x, z, r in ((-70, -80, 5), (-58, -92, 6), (90, -50, 6), (84, -28, 5), (-86, -30, 6), (-88, 14, 5)):
         for k in range(4):
-            tree(x + random.uniform(-8, 8), z + random.uniform(-8, 8), 0, random.uniform(9, 14), random.uniform(3.5, r), (132, 166, 90), 0.3, 130)
-    hills(230, 34, (150, 176, 128), 3)
+            tree(x + random.uniform(-8, 8), z + random.uniform(-8, 8), 0, random.uniform(9, 14), random.uniform(3.5, r), (132, 166, 90), 0.3, 110, size=1.9)
     mesh.group = "map"
 
 
@@ -473,11 +496,49 @@ def decoration():
         d(x, 0.28, z, int(random.integers(0, 360)), "chair", "stool", "carton", "bottle")
 
 
+def weather():
+    """Sixty summers: dark joints, worn lawn, wet feet, paint that comes off."""
+    time = Weather(plan.boxes, plan.size)
+    core = {STUCCO: (206, 196, 178), CONCRETE: (196, 192, 184), kit.BRICK: (198, 120, 88)}
+    time.edges(lambda kind: core[kind], core, 0.6)
+    time.dirt((255, 255, 255), 0.6, 0.85, 0.45, wall=0.35)
+    time.weeds(0.4, (128, 154, 74), 0.2)
+    stone = lambda x, z, y: abs(y) < 0.01 and (-24 < x < -12 and z < 10 or -12 < x < 15 and -10 < z < 8.4 or 4 < x < 20 and 8.6 < z < 16)
+    time.scatter("joints", 34, (0.8, 1.6), alpha=0.85, where=stone)
+    time.scatter("damp", 24, (1.2, 2.8), alpha=0.85, where=lambda x, z, y: stone(x, z, y) and -13 < x < 13 and -9.5 < z < 8.4)
+    time.scatter("litter", 18, (1.0, 1.8), alpha=0.9, where=lambda x, z, y: abs(y) < 0.01)
+    time.scatter("crackle", 10, (1.2, 2.2), alpha=0.55, where=stone)
+    time.scatter("repair", 5, (1.2, 1.8), (236, 234, 228), 1, where=stone)
+    # Sand that children carried out of the pit
+    time.scatter("dust", 9, (1.2, 2.4), (238, 214, 170), 0.8, where=lambda x, z, y: abs(y) < 0.01 and x > 13 and -8 < z < 8)
+    walls = (((-25, 0, -19), (25, 2.6, -18.7), "+z"), ((-25, 0, -18.7), (-24.7, 2.6, 19), "+x"), ((-23.6, 0, -10), (-14.6, 2.7, 8), "-x"), ((-23.6, 0, -10), (-14.6, 2.7, 8), "-z"), ((-23.6, 0, -10), (-14.6, 2.7, 8), "+z"))
+    for low, high, side in walls:
+        face = Face(np.array(low, dtype=float), np.array(high, dtype=float), side)
+        for a in np.arange(face.start + 1.2, face.end - 1, 1.9):
+            a += random.uniform(-0.6, 0.6)
+            # Only where the wall is closed from the ground to the top and the ground in front of it is free
+            if time.floor(*face.point(a, high[1], 0.15)) not in (0, None) or not all(time.is_solid(*face.point(a + b, y, -0.1)) for b in (-1.1, -0.5, 0, 0.5, 1.1) for y in (0.4, 1.3, 2.0, 2.5)):
+                continue
+            face.decal(str(random.choice(["streak_1", "streak_2"])), a, high[1] - 0.75, random.uniform(0.3, 0.8), 1.4, (226, 222, 210), random.uniform(0.3, 0.7), 0.004, random.random() < 0.5, "wear")
+            if random.random() < 0.25 and side in ("+z", "+x") and low[1] == 0 and abs(face.plane) > 18:
+                wide = random.uniform(0.6, 1.2)
+                face.decal(str(random.choice(["loss_1", "loss_2", "loss_3"])), a + 0.5, random.uniform(0.5, 1.7), wide, wide * 0.8, (214, 196, 176), 1, 0.0035, random.random() < 0.5, "wear")
+    # Longer grass where nobody mows: at the trees, the hedges and in single tufts
+    rng = np.random.default_rng(88)
+    for _ in range(700):
+        x, z = rng.uniform(-24.3, 24), rng.uniform(-18.4, 18)
+        size = rng.uniform(0.05, 0.12)
+        if time.floor(x, 0.05, z) != 0 or time.is_solid(x, 0.1, z) or -24.9 < x < -13 and -19 < z < 11 or -13.2 < x < 15.2 and -10.8 < z < 8.6 or x > 14.8 and z < 4.8 or 3.2 < x < 20.2 and 8.2 < z < 16.6 or -13.2 < x < -4.8 and 10 < z < 16.6:
+            continue
+        tuft((x, 0, z), size, (126, 150, 72), rng)
+
+
 def main():
     folder = sys.argv[1]
-    rays = int(sys.argv[2]) if len(sys.argv) > 2 and sys.argv[2].isdigit() else 0
+    rays = int(sys.argv[2]) if len(sys.argv) > 2 and sys.argv[2].isdigit() else 48
     for part in (land, fence, changing_block, seat_steps, diving_platform, pump_house, kiosk, lawn, starts, decoration):
         part()
+    weather()
     plan.border()
     if "--plan" in sys.argv:
         from map_plan import Walk
@@ -485,7 +546,7 @@ def main():
         Walk(plan).picture(sys.argv[sys.argv.index("--plan") + 1], 20)
         return
     surroundings()
-    plan.finish(folder, rays or 28)
+    plan.finish(folder, rays, amount=0.014, high=0.02)
 
 
 if __name__ == "__main__":

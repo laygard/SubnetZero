@@ -61,6 +61,10 @@ def cull(boxes, groups=("map",)):
     """Takes away what lies inside of walls and below houses. Nobody will ever see it."""
     solid = [b for b in boxes if b[2] not in ("border", "canopy", "bench", "round")]
     lows, highs = np.array([b[0] for b in solid]), np.array([b[1] for b in solid])
+    # Bodies may lie back a little behind their box, and one can look under decks and between boards. So only what is
+    # well inside counts. Downwards the box reaches further, for the ground below it.
+    margin = np.minimum(0.1, (highs - lows) * 0.25)
+    lows, highs = lows + margin * (1, 0, 1) - (0, 0.1, 0), highs - margin
     before = mesh.triangle_count()
     for piece in mesh.pieces:
         if piece["group"] not in groups or piece["material"] in PLAIN + SOFT:

@@ -1,0 +1,8 @@
+{
+  "id": "base:beach_chair",
+  "nameKey": "prop.beach_chair",
+  "model": "assets/props/beach_chair.glb",
+  "size": [0.6, 0.88, 0.88],
+  "health": 40,
+  "material": "wood"
+}

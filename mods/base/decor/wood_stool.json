@@ -1,0 +1,8 @@
+{
+  "id": "base:wood_stool",
+  "nameKey": "prop.wood_stool",
+  "model": "assets/props/wood_stool.glb",
+  "size": [0.37, 0.43, 0.28],
+  "health": 40,
+  "material": "wood"
+}

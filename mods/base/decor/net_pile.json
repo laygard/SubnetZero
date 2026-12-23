@@ -1,0 +1,8 @@
+{
+  "id": "base:net_pile",
+  "nameKey": "prop.net_pile",
+  "model": "assets/props/net_pile.glb",
+  "size": [0.92, 0.38, 0.76],
+  "health": 40,
+  "material": "cardboard"
+}

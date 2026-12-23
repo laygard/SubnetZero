@@ -107,6 +107,14 @@ public sealed class ModAssets(ModContent content) : IDisposable
     /// <summary>Gives the surfaces of a map model the materials of the mods, wherever the names match.</summary>
     public void UseMapMaterials(Node3D model)
     {
+        if (RenderingServer.GetCurrentRenderingMethod() == "gl_compatibility")
+        {
+            foreach (MeshInstance3D mesh in FindAll<MeshInstance3D>(model))
+            {
+                UseSrgbCorners(mesh);
+            }
+        }
+
         ForEachSurface(model, (mesh, index, name, _) =>
         {
             if (content.Materials.ContainsKey(name))
@@ -118,6 +126,40 @@ public sealed class ModAssets(ModContent content) : IDisposable
                 mesh.SetSurfaceOverrideMaterial(index, m_Water ??= WaterSurface.Create());
             }
         });
+    }
+
+    /// <summary>
+    /// Models store the colors of their corners linear. The Compatibility renderer multiplies them with the texture before it
+    /// converts the result to linear, so there they would count twice: too dark and too strong. VertexColorIsSrgb has no effect in it.
+    /// </summary>
+    private static void UseSrgbCorners(MeshInstance3D mesh)
+    {
+        if (mesh.Mesh is not ArrayMesh old)
+        {
+            return;
+        }
+
+        const int colorIndex = (int)Mesh.ArrayType.Color;
+        var result = new ArrayMesh();
+        for (int i = 0; i < old.GetSurfaceCount(); i++)
+        {
+            Godot.Collections.Array arrays = old.SurfaceGetArrays(i);
+            if (arrays[colorIndex].VariantType == Variant.Type.PackedColorArray)
+            {
+                Color[] colors = arrays[colorIndex].AsColorArray();
+                for (int k = 0; k < colors.Length; k++)
+                {
+                    colors[k] = colors[k].LinearToSrgb();
+                }
+
+                arrays[colorIndex] = colors;
+            }
+
+            result.AddSurfaceFromArrays(old.SurfaceGetPrimitiveType(i), arrays);
+            result.SurfaceSetMaterial(i, old.SurfaceGetMaterial(i));
+        }
+
+        mesh.Mesh = result;
     }
 
     public void ApplySkin(Node3D model, SkinInfo? skin)

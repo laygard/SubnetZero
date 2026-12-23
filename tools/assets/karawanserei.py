@@ -17,7 +17,7 @@ from map_kit import CONCRETE, METAL, WOOD, Face, around, ground, line, mesh, ran
 from map_plan import Plan
 from geometry import unit
 from map_finish import Weather, fractal, landscape, mix, rock_table
-from map_scenery import PAVING, SAND, STUCCO, TILES, TIMBER, arch, bench, cloth, dome, outside, palm
+from map_scenery import PAVING, RUBBLE, SAND, STUCCO, TILES, TIMBER, arch, bench, cloth, dome, palm
 
 MUD, PALE, ROSE, OCHRE = (222, 184, 136), (238, 214, 176), (214, 160, 124), (208, 162, 104)
 BEAM, TURQUOISE, INDIGO, SAFFRON, CRIMSON = (236, 200, 164), (110, 214, 208), (110, 136, 206), (240, 186, 84), (206, 84, 72)
@@ -299,7 +299,7 @@ def portal():
 def well():
     """Dry well with its wooden frame. It is the cover next to the middle of target A."""
     x, z = A[0] + 2.4, A[1] - 1.6
-    plan.solid((x - 1.1, 0, z - 1.1), (x + 1.1, 0.85, z + 1.1), PAVING, STONE, 0.06, 0.6, skip=("-y",))
+    plan.solid((x - 1.1, 0, z - 1.1), (x + 1.1, 0.85, z + 1.1), RUBBLE, STONE, 0.06, 0.6, skip=("-y",))
     mesh.box((x - 0.7, 0.8, z - 0.7), (x + 0.7, 0.858, z + 0.7), METAL, (20, 17, 14), 0)
     for i in range(7):
         mesh.box((x - 0.78, 0.86, z - 0.75 + i * 0.22), (x + 0.78, 0.89, z - 0.6 + i * 0.22), WOOD, shade(BEAM, random.uniform(0.8, 1.1)), 0)
@@ -413,8 +413,8 @@ def cistern():
     wind_tower(-20.2, 20.6, 2.0, 7.6, 0, shade(MUD, 0.96))
     # Dry basin in the middle, a low wall and stone benches as cover
     x, z = B
-    plan.solid((x - 1.4, y, z + 1.0), (x + 1.4, y + 0.7, z + 1.35), PAVING, STONE, 0.04, 0.7)
-    plan.solid((x - 1.4, y, z - 1.35), (x + 1.4, y + 0.7, z - 1.0), PAVING, STONE, 0.04, 0.7)
+    plan.solid((x - 1.4, y, z + 1.0), (x + 1.4, y + 0.7, z + 1.35), RUBBLE, STONE, 0.04, 0.7)
+    plan.solid((x - 1.4, y, z - 1.35), (x + 1.4, y + 0.7, z - 1.0), RUBBLE, STONE, 0.04, 0.7)
     mesh.sheet((x - 1.05, y + 0.012, z + 1.0), (1, 0, 0), (0, 0, -1), 2.1, 2.0, TILES, TURQUOISE, 0.7)
     low_wall(-13.4, 14.6, -12.9, 17.4, 1.2, y, STONE)
     crate(-5.2, 21.6, 1.2, y)
@@ -596,8 +596,7 @@ def town():
 def surroundings():
     """More houses, a caravan road, rocks and dunes. The sun comes from the south west, so tall things stand elsewhere."""
     mesh.group = "far"
-    outside(plan, 58, -0.03, SAND, (240, 224, 198), 4)
-    land, rubble, path = (216, 184, 138), (186, 146, 106), (228, 200, 156)
+    land, rubble, path = (212, 178, 130), (186, 146, 106), (224, 194, 148)
 
     def height(x, z, r):
         dunes = 1.5 * fractal(x, z * 0.45, 46, 61, 4) + 5 * np.clip(fractal(x, z, 150, 62, 3), 0, 1)
@@ -609,7 +608,7 @@ def surroundings():
         base = mix(base, rubble, np.clip(slope * 9, 0, 0.7) + 0.35 * np.clip(fractal(x, z, 24, 65, 4), 0, 1))
         return base * (1 + 0.07 * fractal(x, z, 7, 66, 3))[..., None]
 
-    landscape((56, 56), 420, height, color)
+    landscape((39.7, 29.7), 420, height, color, 170, 40, 2.1)
     for x0, z0, w, d, h, tint in ((-38, -46, 12, 10, 5, MUD), (-22, -44, 9, 9, 6.2, PALE), (-8, -48, 14, 11, 5, ROSE), (10, -44, 10, 9, 5.6, MUD), (24, -47, 12, 11, 6.6, OCHRE), (40, -42, 9, 10, 5, PALE),
                                   (45, -22, 9, 12, 5.4, MUD), (46, -4, 10, 10, 6, ROSE), (45, 12, 9, 13, 5, PALE), (-54, -24, 9, 12, 5, ROSE), (-55, -6, 10, 11, 5.6, MUD), (-54, 11, 9, 12, 4.6, PALE),
                                   (-30, 36, 12, 9, 4.4, MUD), (-10, 37, 11, 9, 4.8, OCHRE), (8, 36, 13, 10, 4.4, PALE), (28, 37, 10, 9, 4.8, MUD)):
@@ -694,7 +693,7 @@ def decoration():
 def weather():
     """Sand in all corners, washed out earth below the walls, broken edges."""
     time = Weather(plan.boxes, plan.size)
-    core = {STUCCO: (206, 164, 116), PAVING: (232, 214, 184)}
+    core = {STUCCO: (206, 164, 116), PAVING: (232, 214, 184), RUBBLE: (232, 214, 184)}
     time.edges(lambda kind: core[kind], core)
     time.dirt((255, 255, 255), 0.55, 0.7, 0.6)
     time.dirt((246, 214, 164), 0.95, 0.75, 0.9, "wear", "drift", 0.5)

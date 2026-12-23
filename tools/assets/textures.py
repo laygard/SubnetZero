@@ -8,15 +8,17 @@ import sys
 
 import numpy as np
 from PIL import Image
+from scipy.spatial import cKDTree
 
 SIZE = 1024
 
 
-def noise(seed, exponent=1.0, low=1, high=None, stretch=(1, 1)):
-    """Seamless noise from random waves, scaled to -1..1. A higher exponent makes it softer."""
+def noise(seed, exponent=1.0, low=1, high=None, stretch=(1, 1), turn=0.0):
+    """Seamless noise from random waves, scaled to -1..1. A higher exponent makes it softer. turn: angle of a stretched pattern."""
     random = np.random.default_rng(seed)
-    y = np.fft.fftfreq(SIZE)[:, None] * SIZE * stretch[1]
-    x = np.fft.rfftfreq(SIZE)[None, :] * SIZE * stretch[0]
+    y = np.fft.fftfreq(SIZE)[:, None] * SIZE
+    x = np.fft.rfftfreq(SIZE)[None, :] * SIZE
+    x, y = (x * np.cos(turn) + y * np.sin(turn)) * stretch[0], (y * np.cos(turn) - x * np.sin(turn)) * stretch[1]
     distance = np.hypot(x, y)
     strength = np.where((distance >= low) & (distance <= (high or SIZE)), np.maximum(distance, 1) ** -exponent, 0)
     waves = strength * np.exp(2j * np.pi * random.random(strength.shape))
@@ -215,22 +217,28 @@ def stucco(folder):
     """Lime plaster in an almost white tone, for painted houses and for mud brick. The parts of the map bring the color.
 
     Four meters in one picture: traces of the trowel, places that were mended, washed out grain and fine cracks.
+    The color stays calm, the differences are in the relief.
     """
-    fine, soft, lumps = noise(61, 0.35, 90), noise(62, 1.8), noise(63, 1.1, 5, 90)
-    strokes = noise(64, 0.9, 10, 300, (1, 6)) * 0.5 + noise(65, 0.9, 10, 300, (6, 1)) * 0.5
-    arcs = np.sin(38 * noise(66, 2.0, 1, 14)) * smoothstep(0.0, 0.5, noise(67, 1.6, 2))
-    washed = smoothstep(0.1, 0.6, noise(68, 1.35, 3))
-    grains = smoothstep(0.35, 0.75, noise(69, 0.1, 130, 420)) * washed
-    mended = smoothstep(0.46, 0.5, noise(70, 1.75, 2) + 0.03 * lumps)
+    fine, soft, lumps = noise(61, 0.35, 90), noise(62, 1.8), noise(63, 1.1, 8, 90)
+    # The hand moved in another direction in every patch.
+    strokes, best = np.zeros((SIZE, SIZE)), np.full((SIZE, SIZE), -9.0)
+    for i, turn in enumerate((0.3, 0.95, 1.7, 2.4, 2.9)):
+        patch = noise(640 + i, 1.7, 3, 40)
+        part = noise(650 + i, 1.0, 14, 260, (1, 6), turn)
+        strokes, best = mix(strokes, part, smoothstep(-0.05, 0.05, patch - best)), np.maximum(best, patch)
+    arcs = np.sin(46 * noise(66, 2.0, 1, 14)) * smoothstep(0.0, 0.5, noise(67, 1.6, 2))
+    washed = smoothstep(0.1, 0.6, noise(68, 1.2, 4))
+    grains = smoothstep(0.35, 0.75, noise(69, 0.1, 150, 450)) * (0.35 + 0.65 * washed)
+    mended = smoothstep(0.52, 0.535, noise(70, 1.75, 2) + 0.03 * lumps)
     rim = np.clip(mended * (1 - mended) * 4, 0, 1)
-    field = np.abs(noise(660, 1.5, 4, 190))
-    cracks = (1 - smoothstep(0.002, 0.009, field)) * smoothstep(0.25, 0.55, noise(661, 1.8, 2))
-    base = mix(color((226, 222, 213)), color((200, 193, 180)), (0.5 + 0.5 * soft)[..., None])
-    base = mix(base, color((214, 211, 205)), (0.55 * mended)[..., None])
-    base = mix(base, color((186, 176, 160)), (0.35 * washed)[..., None])
-    base = base * (1 + 0.035 * fine + 0.06 * lumps + 0.03 * strokes - 0.12 * grains - 0.5 * cracks - 0.14 * rim)[..., None]
-    height = 0.55 + 0.13 * lumps + 0.1 * strokes * (1 - washed) + 0.04 * arcs + 0.05 * fine * washed + 0.09 * grains + 0.05 * mended - 0.3 * cracks
-    save(folder, "stucco", base, height, 0.9 + 0.05 * fine - 0.1 * mended + 0.04 * washed, depth=0.026, meters=4.0)
+    field = np.abs(noise(660, 1.45, 4, 260))
+    cracks = (1 - smoothstep(0.001, 0.0055, field)) * smoothstep(0.2, 0.5, noise(661, 1.8, 2))
+    chips = smoothstep(0.94, 1.0, noise(662, 1.0, 8, 90))
+    base = mix(color((221, 217, 209)), color((212, 207, 198)), (0.5 + 0.5 * soft)[..., None])
+    base = mix(base, color((214, 212, 207)), (0.6 * mended)[..., None])
+    base = base * (1 + 0.03 * fine + 0.012 * lumps + 0.014 * strokes - 0.08 * grains - 0.42 * cracks - 0.07 * rim - 0.13 * chips)[..., None]
+    height = 0.55 + 0.07 * lumps + 0.13 * strokes * (1 - 0.6 * washed) + 0.035 * arcs + 0.04 * fine + 0.1 * grains + 0.05 * mended - 0.3 * cracks - 0.22 * chips
+    save(folder, "stucco", base, height, 0.9 + 0.05 * fine - 0.1 * mended + 0.04 * washed, depth=0.024, meters=4.0)
 
 
 def sand(folder):
@@ -257,48 +265,159 @@ def sand(folder):
     save(folder, "sand", base, height, 0.95 - 0.08 * firm, depth=0.026, meters=5.0)
 
 
-def paving(folder):
-    """Four meters of flagstones: rows of different height, worn and broken corners, single cracked stones, moss and sand in the joints."""
+def stones(points, wave=0.0, stretch=1.0):
+    """Seamless cells around points in 0..1. Returns the number of the cell, the distance to its border and the place inside it.
+
+    stretch > 1 makes the cells wider than high. wave bends the borders.
+    """
     x, y = grid()
-    random = np.random.default_rng(81)
-    warp, wave = noise(82, 1.3, 8, 120) * 0.0028, noise(820, 1.7, 2, 9) * 0.006
-    px, py = (x + warp + wave) % 1, (y - warp + wave) % 1
-    rows = 13
-    edges = np.cumsum(random.uniform(0.75, 1.35, rows))
-    edges = np.concatenate([[0], edges / edges[-1]])
+    px, py = x + wave, y + np.roll(wave, SIZE // 3, 0) if np.ndim(wave) else y
+    scale = np.array((1.0, stretch))
+    copies = np.concatenate([points + (i, j) for i in (-1, 0, 1) for j in (-1, 0, 1)]) * scale
+    here = np.stack([px.ravel(), py.ravel()], 1) * scale
+    _, near = cKDTree(copies).query(here, 7, workers=2)
+    first = copies[near[:, 0]]
+    border = np.full(len(here), 9.0)
+    for k in range(1, 7):
+        other = copies[near[:, k]]
+        way = other - first
+        border = np.minimum(border, np.einsum("ij,ij->i", (first + other) / 2 - here, way) / np.linalg.norm(way, axis=1))
+    inside = (here - first) / scale
+    return (near[:, 0] % len(points)).reshape(x.shape), border.reshape(x.shape), inside[:, 0].reshape(x.shape), inside[:, 1].reshape(x.shape)
+
+
+def courses(random, rows, columns, wave, spread=0.3, corner=(0.1, 0.3), tall=0.12):
+    """Stones in rows: number of the stone, distance to its edge with round corners, place inside it from -0.5 to 0.5.
+
+    columns: from, to. corner: radius as a part of the height of a row.
+    """
+    x, y = grid()
+    px, py = (x + wave) % 1, (y + np.roll(wave, SIZE // 3, 1)) % 1
+    edges = np.concatenate([[0], np.cumsum(random.uniform(1 - tall, 1 + tall, rows))])
+    edges /= edges[-1]
     row = np.clip(np.searchsorted(edges, py, side="right") - 1, 0, rows - 1)
-    gap, tone, warm, tilt, broken = (np.zeros((SIZE, SIZE)) for _ in range(5))
+    cell, gap, u, v = np.zeros((SIZE, SIZE), dtype=int), np.zeros((SIZE, SIZE)), np.zeros((SIZE, SIZE)), np.zeros((SIZE, SIZE))
+    first = 0
     for i in range(rows):
-        stones = int(random.integers(7, 11))
-        cuts = np.cumsum(random.uniform(0.6, 1.6, stones))
-        cuts = np.concatenate([[0], cuts / cuts[-1]])
-        inside = row == i
-        along = (px[inside] + random.random()) % 1
-        number = np.clip(np.searchsorted(cuts, along, side="right") - 1, 0, stones - 1)
-        left, right = along - cuts[number], cuts[number + 1] - along
-        below, above = py[inside] - edges[i], edges[i + 1] - py[inside]
-        side, high = np.minimum(left, right), np.minimum(below, above)
-        # Corners are worn round, some are broken off.
-        worn = random.uniform(0.004, 0.02, stones)[number]
-        corner = worn - np.hypot(np.maximum(worn - side, 0), np.maximum(worn - high, 0))
-        gap[inside] = np.where((side < worn) & (high < worn), np.maximum(corner, 0), np.minimum(side, high))
-        tone[inside], warm[inside] = random.random(stones)[number], random.random(stones)[number]
-        slope = random.uniform(-1, 1, (2, stones))[:, number]
-        tilt[inside] = slope[0] * (left / (left + right) - 0.5) + slope[1] * (below / (below + above) - 0.5)
-        broken[inside] = (random.random(stones) < 0.09)[number]
-    fine, soft, hollow = noise(83, 0.4, 60), noise(84, 1.6, 3), noise(87, 1.2, 10, 90)
+        count = int(random.integers(columns[0], columns[1] + 1))
+        cuts = np.concatenate([[0], np.cumsum(random.uniform(1 - spread, 1 + spread, count))])
+        cuts /= cuts[-1]
+        here = row == i
+        along = (px[here] + random.random()) % 1
+        number = np.clip(np.searchsorted(cuts, along, side="right") - 1, 0, count - 1)
+        wide, high = (cuts[number + 1] - cuts[number]) / 2, (edges[i + 1] - edges[i]) / 2
+        a, b = along - cuts[number] - wide, py[here] - edges[i] - high
+        # Every stone is turned and shaped a little differently.
+        a, b = a + b * random.uniform(-0.1, 0.1, count)[number], b + a * random.uniform(-0.07, 0.07, count)[number]
+        radius = random.uniform(*corner, count)[number] / rows
+        p, q = np.abs(a) - wide + radius, np.abs(b) - high + radius
+        gap[here] = radius - np.hypot(np.maximum(p, 0), np.maximum(q, 0)) - np.minimum(np.maximum(p, q), 0)
+        cell[here], u[here], v[here] = first + number, a / (2 * wide), b / (2 * high)
+        first += count
+    return cell, gap, u, v, first
+
+
+def paving(folder):
+    """Three meters of worn flagstones without rows. Sand lies in the joints and covers parts of the stones."""
+    random = np.random.default_rng(81)
+    points = random.random((70, 2))
+    for _ in range(3):
+        # Evens out the sizes a little, but not completely
+        copies = np.concatenate([points + (i, j) for i in (-1, 0, 1) for j in (-1, 0, 1)])
+        _, near = cKDTree(copies).query(points, 5)
+        push = (points[:, None] - copies[near[:, 1:]]) / np.maximum(np.linalg.norm(points[:, None] - copies[near[:, 1:]], axis=2, keepdims=True), 1e-6) ** 2
+        points = (points + 0.0014 * push.sum(1)) % 1
+    cell, gap, u, v = stones(points, noise(82, 1.35, 5, 120) * 0.008)
+    tone, warm, lift = (random.random(len(points))[cell] for _ in range(3))
+    slope = random.uniform(-1, 1, (2, len(points)))
+    fine, soft, hollow = noise(83, 0.4, 60), noise(84, 1.6, 3), noise(87, 1.2, 8, 90)
     pits = smoothstep(0.5, 0.8, noise(85, 0.35, 50, 240))
-    cracks = (1 - smoothstep(0.004, 0.016, np.abs(noise(88, 1.4, 6, 200)))) * broken
-    stone = smoothstep(0.0016, 0.0062, gap + 0.0014 * noise(86, 0.7, 30))
-    moss = smoothstep(0.1, 0.6, noise(89, 1.5, 2))
-    base = mix(color((184, 173, 154)), color((138, 131, 120)), tone[..., None])
-    base = mix(base, color((186, 156, 118)), (0.5 * warm ** 2)[..., None])
-    base = base * (1 + 0.07 * fine + 0.07 * soft + 0.05 * hollow - 0.22 * pits - 0.55 * cracks)[..., None]
-    joint = mix(color((112, 100, 82)), color((74, 82, 46)), moss[..., None]) * (1 + 0.22 * fine)[..., None]
-    base = mix(joint, base, stone[..., None])
-    polish = smoothstep(-0.2, 0.7, hollow) * stone
-    height = 0.26 + 0.1 * moss * (1 - stone) + stone * (0.42 + 0.12 * (tone - 0.5) + 0.12 * tilt + 0.07 * hollow + 0.03 * fine - 0.12 * pits - 0.3 * cracks)
-    save(folder, "paving", base, height, 0.93 - 0.2 * polish - 0.06 * tone * stone, depth=0.028, meters=4.0)
+    cracks = (1 - smoothstep(0.003, 0.011, np.abs(noise(88, 1.4, 5, 200)))) * (random.random(len(points)) < 0.16)[cell]
+    ragged = gap + 0.0016 * noise(86, 1.0, 16, 160)
+    stone = smoothstep(0.0006, 0.0036, ragged)
+    round_edge = smoothstep(0.0, 0.022, ragged)
+    base = mix(color((190, 172, 146)), color((162, 146, 124)), tone[..., None])
+    base = mix(base, color((178, 158, 132)), (0.7 * warm ** 2)[..., None])
+    base = base * (1 + 0.05 * fine + 0.04 * soft + 0.05 * hollow - 0.16 * pits - 0.4 * cracks)[..., None]
+    loose = color((184, 161, 129)) * (1 + 0.08 * fine)[..., None]
+    height = 0.3 + stone * (0.12 + 0.2 * round_edge + 0.09 * (lift - 0.5) + 0.5 * (slope[0][cell] * u + slope[1][cell] * v) + 0.07 * hollow + 0.02 * fine - 0.08 * pits - 0.15 * cracks)
+    # Sand fills everything below its own soft surface.
+    level = 0.45 + 0.2 * noise(89, 1.6, 2, 40) + 0.03 * fine
+    covered = smoothstep(-0.02, 0.05, level - height)
+    base = mix(base, loose, (0.88 * covered)[..., None])
+    base = base * (1 - 0.13 * (1 - stone))[..., None]
+    height = np.maximum(height, level * covered + height * (1 - covered))
+    save(folder, "paving", base, height, 0.93 - 0.2 * (1 - covered) * smoothstep(-0.2, 0.7, hollow), depth=0.034, meters=3.0)
+
+
+def slabs(folder):
+    """Three meters of concrete slabs, 50 cm each, with thin joints. Single slabs are newer, stained, cracked or sunk a little."""
+    x, y = grid()
+    count = 6
+    random = np.random.default_rng(181)
+    wave = noise(182, 1.4, 10, 160) * 0.0004
+    px, py = (x + wave) * count, (y - wave) * count
+    row, column = np.floor(py).astype(int) % count, np.floor(px).astype(int) % count
+    fx, fy = px % 1, py % 1
+    tone, warm, lift = (random.random((count, count))[row, column] for _ in range(3))
+    lean = random.uniform(-1, 1, (2, count, count))[:, row, column]
+    edge = np.minimum.reduce([fx, 1 - fx, fy, 1 - fy]) * 0.5
+    side, high = np.minimum(fx, 1 - fx) * 0.5, np.minimum(fy, 1 - fy) * 0.5
+    # A few corners are broken off.
+    corner = (random.random((count * 2, count * 2)) < 0.07)[(np.floor(py * 2).astype(int)) % (count * 2), (np.floor(px * 2).astype(int)) % (count * 2)]
+    lost = corner * (1 - smoothstep(0.028, 0.033, side + high + 0.006 * noise(183, 0.8, 20)))
+    slab = smoothstep(0.0025, 0.0062, edge + 0.0008 * noise(184, 0.6, 40))
+    fine, soft, grit = noise(185, 0.3, 80), noise(186, 1.6, 3), smoothstep(0.35, 0.75, noise(187, 0.0, 140, 420))
+    stains = smoothstep(0.25, 0.8, noise(188, 1.4, 3))
+    cracks = (1 - smoothstep(0.002, 0.008, np.abs(noise(189, 1.5, 3, 200)))) * (random.random((count, count)) < 0.11)[row, column]
+    moss = smoothstep(0.35, 0.75, noise(190, 1.3, 3)) * (1 - slab)
+    base = mix(color((178, 175, 168)), color((157, 154, 147)), tone[..., None])
+    base = mix(base, color((178, 168, 152)), (0.45 * warm ** 2)[..., None])
+    base = base * (1 + 0.05 * fine + 0.04 * soft - 0.1 * grit - 0.1 * stains - 0.4 * cracks - 0.16 * lost)[..., None]
+    joint = mix(color((144, 139, 129)), color((112, 118, 86)), (0.7 * moss)[..., None]) * (1 + 0.12 * fine)[..., None]
+    base = mix(joint, base, slab[..., None])
+    height = 0.3 + slab * (0.42 + 0.1 * (lift - 0.5) + 0.07 * (lean[0] * (fx - 0.5) + lean[1] * (fy - 0.5)) + 0.03 * fine + 0.05 * grit - 0.2 * cracks - 0.3 * lost)
+    save(folder, "slabs", base, height, 0.88 - 0.12 * stains + 0.04 * fine, depth=0.014, meters=3.0)
+
+
+def setts(folder):
+    """Two meters of small granite setts, about 10 cm, laid by hand in rows that swing a little."""
+    random = np.random.default_rng(191)
+    cell, gap, u, v, count = courses(random, 20, (17, 21), noise(192, 1.7, 2, 9) * 0.004 + noise(1920, 1.3, 12, 90) * 0.0011)
+    tone, warm, lift = (random.random(count)[cell] for _ in range(3))
+    fine, soft, speckle = noise(193, 0.4, 60), noise(194, 1.6, 2), noise(195, 0.0, 150, 460)
+    ragged = gap + 0.0007 * noise(196, 1.0, 20, 200)
+    stone = smoothstep(0.0008, 0.0034, ragged)
+    head = 1 - (1 - np.clip(ragged / 0.02, 0, 1)) ** 2.4
+    moss = smoothstep(0.2, 0.7, noise(197, 1.4, 2))
+    base = mix(color((158, 153, 145)), color((118, 116, 113)), tone[..., None])
+    base = mix(base, color((160, 140, 120)), (0.55 * warm ** 3)[..., None])
+    base = base * (1 + 0.05 * fine + 0.04 * soft + 0.1 * speckle)[..., None]
+    joint = mix(color((124, 117, 105)), color((104, 108, 80)), (0.6 * moss)[..., None]) * (1 + 0.16 * fine)[..., None]
+    base = mix(joint, base * (0.88 + 0.12 * head)[..., None], stone[..., None])
+    height = 0.3 + stone * (0.12 + 0.42 * head + 0.16 * (lift - 0.5) + 0.03 * fine + 0.02 * speckle)
+    save(folder, "setts", base, height, 0.9 - 0.26 * stone * smoothstep(0.5, 1.0, head), depth=0.02, meters=2.0)
+
+
+def rubble(folder):
+    """Masonry of field stones in rough layers with light, partly washed out mortar. Two and a half meters."""
+    random = np.random.default_rng(201)
+    cell, gap, u, v, count = courses(random, 14, (7, 11), noise(202, 1.5, 3, 60) * 0.006, 0.5, (0.18, 0.5), 0.35)
+    tone, warm, lift = (random.random(count)[cell] for _ in range(3))
+    lean = random.uniform(-1, 1, (2, count))
+    fine, soft, hollow = noise(203, 0.45, 50), noise(204, 1.6, 2), noise(205, 1.1, 12, 140)
+    pits = smoothstep(0.5, 0.8, noise(206, 0.35, 50, 260))
+    ragged = gap + 0.0028 * noise(207, 1.1, 10, 160)
+    stone = smoothstep(0.0012, 0.0066, ragged)
+    head = smoothstep(0.0, 0.034, ragged)
+    base = mix(color((186, 174, 152)), color((146, 138, 124)), tone[..., None])
+    base = mix(base, color((184, 152, 118)), (0.5 * warm ** 2)[..., None])
+    base = base * (1 + 0.06 * fine + 0.04 * soft + 0.07 * hollow - 0.17 * pits)[..., None]
+    mortar = color((168, 159, 142)) * (1 + 0.09 * fine + 0.05 * soft)[..., None]
+    washed = smoothstep(0.0, 0.7, noise(208, 1.4, 3))
+    base = mix(mortar * (1 - 0.22 * washed)[..., None], base, stone[..., None])
+    height = 0.42 - 0.14 * washed + 0.03 * fine + stone * (0.1 + 0.14 * washed + 0.14 * head + 0.12 * (lift - 0.5) + 0.09 * (lean[0][cell] * u + lean[1][cell] * v) + 0.1 * hollow - 0.08 * pits)
+    save(folder, "rubble", base, height, 0.93 - 0.05 * stone, depth=0.045, meters=2.5)
 
 
 def tiles(folder):
@@ -366,6 +485,9 @@ if __name__ == "__main__":
     stucco(target)
     sand(target)
     paving(target)
+    slabs(target)
+    setts(target)
+    rubble(target)
     tiles(target)
     grass(target)
     roof_tiles(target)
