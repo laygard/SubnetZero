@@ -155,6 +155,16 @@ internal sealed class Tour(Main main, bool isShort, string role)
         Show("base:shotgun_pump", InputButtons.None, "shotgun");
         if (!isShort)
         {
+            // With whatever is in the hands now: over the sights, a hand at the magazine, and a stab.
+            Step(0.7, () => m_Buttons = InputButtons.Zoom);
+            Step(0.3, () => screenshot("aiming"));
+            Step(0.15, () => m_Buttons = InputButtons.Fire);
+            Step(2, () => m_Buttons = InputButtons.Reload);
+            Step(0.1, () => screenshot("reloading"));
+            Step(0.8, () => (m_Buttons, m_Slot) = (InputButtons.None, 3));
+            Step(0.15, () => m_Buttons = InputButtons.Fire);
+            Step(0.1, () => screenshot("stab"));
+            Step(0.5, () => (m_Buttons, m_Slot) = (InputButtons.None, 1));
             Step(1, () => main.ShowWeaponMenu());
             Step(1, () => screenshot("weapon-menu"));
             Step(1, () => main.ShowWeaponClass("weapons.rifles", WeaponClass.Rifle));
