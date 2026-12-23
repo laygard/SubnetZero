@@ -1,0 +1,8 @@
+{
+  "id": "base:jar_large",
+  "nameKey": "prop.jar_large",
+  "model": "assets/props/jar_large.glb",
+  "size": [0.56, 0.88, 0.56],
+  "health": 35,
+  "material": "ceramic"
+}

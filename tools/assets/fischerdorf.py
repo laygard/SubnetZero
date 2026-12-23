@@ -14,7 +14,9 @@ import numpy as np
 import map_kit as kit
 from map_kit import CONCRETE, METAL, WOOD, Face, around, ground, mesh, random, shade
 from map_plan import Plan
-from map_scenery import (PAVING, ROOF, SAND, STUCCO, TILES, arch, bench, cloth, dome, gabled, hills, leaf_cards, tree, water)
+from map_finish import Weather, far_trees, fractal, landscape, mix
+from geometry import unit
+from map_scenery import (ROOF, RUBBLE, SAND, SETTS, STUCCO, TILES, arch, bench, cloth, dome, gabled, leaf_cards, tree, water)
 
 CREAM, ROSE, CORAL, OCHRE, SKY, LEMON, WHITEWASH = (250, 238, 212), (244, 190, 168), (232, 142, 112), (236, 184, 108), (178, 208, 222), (248, 220, 150), (252, 250, 244)
 SEA_GREEN, BLUE, WINE, OLIVE = (112, 168, 150), (92, 138, 186), (172, 82, 78), (140, 152, 100)
@@ -25,22 +27,22 @@ plan = Plan("fischerdorf", 32, 26, 15)
 
 
 def land():
-    rock = (PAVING, shade(STONE, 0.86))
+    rock = (RUBBLE, shade(STONE, 0.86))
     plan.ground([
-        (-32, -26, 32, 26, UPPER, PAVING, STONE, rock),
-        (-32, -6, 32, 6, LANE, PAVING, shade(STONE, 0.97), rock),
-        (-32, 6, 32, 17, QUAY, PAVING, shade(STONE, 1.0), rock),
+        (-32, -26, 32, 26, UPPER, SETTS, STONE, rock),
+        (-32, -6, 32, 6, LANE, SETTS, shade(STONE, 0.97), rock),
+        (-32, 6, 32, 17, QUAY, SETTS, shade(STONE, 1.0), rock),
         (-32, 17, 32, 26, SEABED, SAND, (214, 214, 190), rock),
         (6.4, 9.9, 14.6, 15.1, QUAY, WOOD, (226, 200, 170), rock),
     ])
     for x0, x1 in ((-21, -18), (0, 3), (19, 22)):
-        plan.stairs(x0, 6, x1, 9.2, QUAY, LANE, "-z", PAVING, STONE)
+        plan.stairs(x0, 6, x1, 9.2, QUAY, LANE, "-z", CONCRETE, STONE)
     for x0, x1 in ((-22, -19.5), (8, 10.5), (24, 27)):
-        plan.stairs(x0, -6, x1, -2.8, LANE, UPPER, "-z", PAVING, STONE)
+        plan.stairs(x0, -6, x1, -2.8, LANE, UPPER, "-z", CONCRETE, STONE)
     # Out of the water: the slipway of the boat shed and three flights of steps
     plan.stairs(8, 17, 13, 20.4, SEABED, QUAY, "-z", CONCRETE, (222, 220, 206), rise=0.14)
     for x0, x1 in ((-28, -25), (-4.5, -1.5), (25, 28)):
-        plan.stairs(x0, 17, x1, 19.2, SEABED, QUAY, "-z", PAVING, STONE)
+        plan.stairs(x0, 17, x1, 19.2, SEABED, QUAY, "-z", CONCRETE, STONE)
     water(-32, 17, 32, 24.6, SEA)
     for z0, z1 in ((16.5, 17.04),):
         for a, b in ((-32, -28), (-25, -4.5), (-1.5, 8), (13, 25), (28, 32)):
@@ -51,45 +53,102 @@ def land():
         ground("puddle", x, z, size, size * 0.75, random.uniform(0, 360), QUAY, alpha=0.8)
     for x, z in ((-22, 13), (16.6, 8), (5, -11.8), (-16, -1.6)):
         ground("manhole", x, z, 0.75, 0.75, 0, float(plan.height(np.array(x), np.array(z))), tint=(210, 206, 198))
+    # The rain runs down the middle of the lane and along the quay in a channel of long stones.
+    for x0, x1, z, y in ((-31.6, 31.6, 0.05, LANE), (-31.6, 6.3, 15.75, QUAY), (14.7, 31.6, 15.75, QUAY)):
+        x = x0
+        while x < x1 - 0.3:
+            length = min(random.uniform(0.7, 1.15), x1 - x)
+            tone = shade((214, 206, 192), random.uniform(0.84, 1.0))
+            mesh.box((x + 0.004, y - 0.03, z - 0.17), (x + length - 0.004, y + 0.004, z + 0.17), CONCRETE, tone, 0.003, None, ("-y",))
+            mesh.box((x + 0.004, y - 0.03, z - 0.06), (x + length - 0.004, y + 0.0055, z + 0.06), CONCRETE, shade(tone, 0.72), 0, None, ("-y",))
+            x += length
     for x in (-6.5, 5, 16.6, 30):
         ground("drain", x, 16.1, 0.9, 0.4, 0, QUAY, tint=(215, 212, 206))
 
 
 # ---------- Houses ----------
 
-def shuttered(face, a, y, width=0.95, height=1.35, tint=SEA_GREEN, lit=False, shut=False, leak=True):
-    """Window with a stone frame and wooden shutters."""
-    face.box(a - width / 2 - 0.1, y - 0.1, a + width / 2 + 0.1, y + height + 0.1, -0.02, 0.035, STUCCO, WHITEWASH, 0)
-    face.box(a - width / 2 - 0.16, y - 0.16, a + width / 2 + 0.16, y - 0.08, -0.02, 0.1, STUCCO, WHITEWASH, 0)
+def climbable(place):
+    """Beside the stairs one can jump on low walls and gets close to the windows above."""
+    return any(math.hypot(place[0] - x, place[2] - z) < 3.4 for x, z in ((-19.5, 6), (1.5, 6), (20.5, 6), (0.5, -6.5)))
+
+
+def shuttered(face, a, y, width=0.95, height=1.35, tint=SEA_GREEN, lit=False, shut=False, leak=True, reachable=False):
+    """Window with a deep stone frame and wooden shutters. Out of reach the shutters stand open at any angle."""
+    tint = shade(tint, random.uniform(0.82, 1.06))
+    # Within reach everything stays closer to the wall, because players collide only with the wall itself.
+    deep = 0.06 if reachable else 0.095
+    for p, q, r_, t in ((a - width / 2 - 0.12, y - 0.1, a - width / 2, y + height + 0.12), (a + width / 2, y - 0.1, a + width / 2 + 0.12, y + height + 0.12), (a - width / 2, y + height, a + width / 2, y + height + 0.12)):
+        face.box(p, q, r_, t, -0.02, deep, STUCCO, WHITEWASH, 0.012)
+    face.box(a - width / 2 - 0.18, y - 0.16, a + width / 2 + 0.18, y - 0.06, -0.02, 0.1 if reachable else 0.145, CONCRETE, STONE, 0.015)
     if not shut:
-        face.flat(a - width / 2, y, a + width / 2, y + height, 0.04, "glow" if lit else "window", (255, 255, 255) if lit else (112, 126, 134))
-        for p, q, r, s in ((a - 0.02, y, a + 0.02, y + height), (a - width / 2, y + height * 0.62, a + width / 2, y + height * 0.62 + 0.035)):
-            face.box(p, q, r, s, 0.035, 0.06, WOOD, WHITEWASH, 0)
+        face.flat(a - width / 2, y - 0.06, a + width / 2, y + height, 0.006, "glow" if lit else "window", (255, 255, 255) if lit else shade((112, 126, 134), random.uniform(0.75, 1.15)))
+        for p, q, r_, t in ((a - 0.025, y, a + 0.025, y + height), (a - width / 2, y + height * 0.62, a + width / 2, y + height * 0.62 + 0.04), (a - width / 2, y - 0.06, a - width / 2 + 0.05, y + height), (a + width / 2 - 0.05, y - 0.06, a + width / 2, y + height),
+                            (a - width / 2, y - 0.06, a + width / 2, y - 0.01), (a - width / 2, y + height - 0.05, a + width / 2, y + height)):
+            face.box(p, q, r_, t, 0.004, 0.035, WOOD, WHITEWASH, 0)
+        if random.random() < 0.45:
+            # A curtain behind the glass
+            edge = a + random.choice((-1, 1)) * width * 0.46
+            face.flat(edge, y, a + (edge - a) * random.uniform(0.1, 0.5), y + height, 0.0075, "cloth", (214, 208, 194))
     for side in (-1, 1):
-        start = a + side * (width / 4 if shut else width * 0.77)
-        p, q = start - width / 4 + 0.01, start + width / 4 - 0.01
-        face.box(p, y, q, y + height, 0.035, 0.065, WOOD, tint, 0)
-        for i in range(8):
-            h = y + 0.08 + i * (height - 0.14) / 8
-            face.box(p + 0.05, h, q - 0.05, h + 0.09, 0.06, 0.08, WOOD, shade(tint, 0.86 + 0.1 * (i % 2)), 0)
+        if shut:
+            slab(face, a + side * width / 2, a, y, height, 0.05, 0.0, tint)
+            continue
+        angle = 0.0 if reachable else random.choice((0.0, 0.0, random.uniform(0.15, 1.2)))
+        hinge = a + side * (width / 2 + 0.04)
+        slab(face, hinge, hinge + side * width / 2, y, height, deep + 0.012 if angle == 0 else deep, angle, tint)
     if leak:
-        face.decal("leak_2", a, y - 0.6, width, 0.9, alpha=random.uniform(0.2, 0.5), out=0.004)
+        for side in (-1, 1):
+            face.decal(str(random.choice(["streak_1", "streak_2"])), a + side * (width / 2 + 0.1), y - 0.62, 0.3, random.uniform(0.7, 1.1), (220, 214, 200), random.uniform(0.35, 0.8), 0.005, sheet="wear")
+
+
+def slab(face, hinge, end, y, height, out, angle, tint):
+    """One wing of a shutter: a frame with slats. angle: how far it stands away from the wall."""
+    way = 1 if end > hinge else -1
+    wide = abs(end - hinge)
+    c, s_ = math.cos(angle), math.sin(angle)
+
+    def at(along, up, depth):
+        return face.point(hinge + way * (along * c - depth * s_), up, out + along * s_ + depth * c)
+
+    normal = face.normal * c - way * s_ * np.array([1.0 if i == face.along else 0.0 for i in range(3)])
+    thick = 0.032
+
+    def board(p, q, low, high, front, tone):
+        points = [at(p, low, front), at(q, low, front), at(q, high, front), at(p, high, front)]
+        mesh.add(WOOD, points, [normal] * 4, [[0, 1, 2], [0, 2, 3]], tone)
+
+    for p, q, low, high in ((0, 0.055, y, y + height), (wide - 0.055, wide, y, y + height), (0.055, wide - 0.055, y, y + 0.07), (0.055, wide - 0.055, y + height - 0.07, y + height), (0.055, wide - 0.055, y + height * 0.5 - 0.03, y + height * 0.5 + 0.03)):
+        board(p, q, low, high, thick, tint)
+    count = 11
+    for i in range(count):
+        low = y + 0.075 + i * (height - 0.15) / count
+        high = low + (height - 0.15) / count * 0.92
+        points = [at(0.055, low, thick - 0.006), at(wide - 0.055, low, thick - 0.006), at(wide - 0.055, high, 0.008), at(0.055, high, 0.008)]
+        mesh.add(WOOD, points, [unit(normal + (0, 0.45, 0))] * 4, [[0, 1, 2], [0, 2, 3]], shade(tint, 0.93))
+    # Back and edges
+    points = [at(0, y, 0), at(wide, y, 0), at(wide, y + height, 0), at(0, y + height, 0)]
+    mesh.add(WOOD, points, [-normal] * 4, [[0, 1, 2], [0, 2, 3]], shade(tint, 0.8))
+    for p, direction in ((0, -1), (wide, 1)):
+        points = [at(p, y, 0), at(p, y, thick), at(p, y + height, thick), at(p, y + height, 0)]
+        side = np.cross((0, 1, 0), normal) * direction * (1 if face.way * way > 0 else -1)
+        mesh.add(WOOD, points, [side] * 4, [[0, 1, 2], [0, 2, 3]], shade(tint, 0.9))
 
 
 def front_door(face, a, base, width=1.05, height=2.15, tint=BLUE):
-    face.box(a - width / 2 - 0.16, base, a + width / 2 + 0.16, base + height + 0.18, -0.02, 0.05, PAVING, STONE, 0.01)
+    face.box(a - width / 2 - 0.16, base, a + width / 2 + 0.16, base + height + 0.18, -0.02, 0.05, CONCRETE, STONE, 0.01)
     for i in range(5):
         p, q = a - width / 2 + width * i / 5, a - width / 2 + width * (i + 1) / 5
         face.box(p + 0.005, base + 0.02, q - 0.005, base + height, 0.04, 0.075, WOOD, shade(tint, random.uniform(0.88, 1.05)), 0)
     face.box(a + width * 0.3, base + 1.0, a + width * 0.36, base + 1.16, 0.07, 0.11, METAL, (190, 160, 90), 0)
-    face.box(a - width / 2, base, a + width / 2, base + 0.06, 0.05, 0.12, PAVING, STONE, 0)
+    face.box(a - width / 2, base, a + width / 2, base + 0.06, 0.05, 0.12, CONCRETE, STONE, 0)
 
 
 def balcony(face, a, y, width=2.0, tint=(52, 56, 58)):
     """Only high above the ground."""
-    face.box(a - width / 2, y - 0.12, a + width / 2, y, -0.05, 0.85, PAVING, STONE, 0.02)
+    face.box(a - width / 2, y - 0.12, a + width / 2, y, -0.05, 0.85, CONCRETE, STONE, 0.02)
     for s in (-1, 1):
-        face.box(a + s * width * 0.36 - 0.06, y - 0.4, a + s * width * 0.36 + 0.06, y - 0.1, -0.02, 0.5, PAVING, STONE, 0.02)
+        face.box(a + s * width * 0.36 - 0.06, y - 0.4, a + s * width * 0.36 + 0.06, y - 0.1, -0.02, 0.5, CONCRETE, STONE, 0.02)
     for h in (0.08, 0.92):
         face.tube([(a - width / 2 + 0.03, y + h, 0.02), (a - width / 2 + 0.03, y + h, 0.81), (a + width / 2 - 0.03, y + h, 0.81), (a + width / 2 - 0.03, y + h, 0.02)], 0.014, tint, sides=5, bend=0.02)
     for i in range(12):
@@ -115,10 +174,50 @@ def flowers(face, a, y, width, height, tint=(214, 84, 150)):
 
 
 def pitched(x0, z0, x1, z1, y, tint=(255, 250, 244), wall=CREAM, over=0.32, rise=0.42):
-    """Low roof of clay tiles on top of a house."""
+    """Low roof of clay tiles on top of a house. The outer rows are single tiles, none of them lies quite straight."""
     along = "x" if x1 - x0 >= z1 - z0 else "z"
     half = min(x1 - x0, z1 - z0) / 2
     gabled(x0, z0, x1, z1, y - 0.02, y, y + half * rise, STUCCO, wall, roof_tint=tint, along=along, overhang=over, windows=False, step=2.5)
+    middle = (z0 + z1) / 2 if along == "x" else (x0 + x1) / 2
+    start, end = (x0, x1) if along == "x" else (z0, z1)
+    slope = unit((1, -rise))
+
+    def tile(position, out, down, radius, length, tone):
+        """Half round tile that points down the roof."""
+        way = np.array((0, down, out) if along == "x" else (out, down, 0), dtype=float)
+        across = np.array((1, 0, 0) if along == "x" else (0, 0, 1), dtype=float)
+        up = unit(np.cross(way, across)) * (1 if np.cross(way, across)[1] > 0 else -1)
+        points, normals = [], []
+        for t in (0, 1):
+            for k in range(5):
+                angle = math.pi * k / 4
+                normal = across * math.cos(angle) + up * math.sin(angle)
+                points.append(position + way * length * t + normal * radius * (1.0 + 0.12 * t))
+                normals.append(normal)
+        from geometry import quads
+        mesh.add(ROOF, points, normals, quads(np.arange(10).reshape(2, 5)), tone)
+
+    count = round((end - start + 2 * over) / 0.24)
+    for side in (-1, 1):
+        for i in range(count):
+            place = start - over + (i + 0.5) * (end - start + 2 * over) / count
+            edge = half + over - 0.34
+            position = np.array((place, y + (half - edge) * rise + 0.13 + random.uniform(-0.012, 0.02), middle + side * edge) if along == "x" else (middle + side * edge, y + (half - edge) * rise + 0.13 + random.uniform(-0.012, 0.02), place))
+            tile(position, side * slope[0], slope[1], 0.1, random.uniform(0.36, 0.44), shade(tint, random.uniform(0.72, 1.0)))
+    # Ridge
+    for i in range(round((end - start + 2 * over) / 0.4)):
+        p = start - over + i * 0.4
+        a_, b_ = (np.array((q, y + half * rise + 0.1 + random.uniform(-0.01, 0.02), middle) if along == "x" else (middle, y + half * rise + 0.1 + random.uniform(-0.01, 0.02), q)) for q in (p, p + 0.43))
+        mesh.lathe(a_, b_ - a_, [(0, 0.12), (np.linalg.norm(b_ - a_), 0.135)], ROOF, shade(tint, random.uniform(0.75, 1.0)), 7)
+    # A chimney on most of the houses
+    if half > 1.8 and random.random() < 0.7:
+        x, z = (random.uniform(start + 1, end - 1), middle + random.uniform(-0.8, 0.8)) if along == "x" else (middle + random.uniform(-0.8, 0.8), random.uniform(start + 1, end - 1))
+        top = y + half * rise + 0.75
+        mesh.box((x - 0.3, y, z - 0.24), (x + 0.3, top, z + 0.24), STUCCO, WHITEWASH, 0.02, 1)
+        mesh.box((x - 0.36, top, z - 0.3), (x + 0.36, top + 0.09, z + 0.3), CONCRETE, STONE, 0.015)
+        for s_ in (-0.15, 0.15):
+            mesh.box((x + s_ - 0.05, top + 0.09, z - 0.22), (x + s_ + 0.05, top + 0.34, z + 0.22), "base:brick", WHITEWASH, 0)
+        mesh.box((x - 0.36, top + 0.34, z - 0.3), (x + 0.36, top + 0.4, z + 0.3), ROOF, tint, 0.01)
 
 
 def house(x0, z0, x1, z1, base, height, tint, shutters=SEA_GREEN, floor_doors=(), rows=None, sides="-x+x-z+z", roof=True):
@@ -130,7 +229,7 @@ def house(x0, z0, x1, z1, base, height, tint, shutters=SEA_GREEN, floor_doors=()
         if name not in sides:
             continue
         length = face.end - face.start
-        face.box(face.start, base - 0.03, face.end, base + 0.45, -0.02, 0.014, PAVING, shade(STONE, 0.95), 0.01, 1.2)
+        face.box(face.start, base - 0.03, face.end, base + 0.45, -0.02, 0.014, RUBBLE, shade(STONE, 0.95), 0.01, 1.2)
         face.box(face.start - 0.02, base + height - 0.22, face.end + 0.02, base + height, -0.02, 0.1, STUCCO, WHITEWASH, 0.02, 2)
         face.dirt(face.start, face.end, base + 0.44, 0.55, 0.45, 0.004)
         for _ in range(round(length / 2.2)):
@@ -146,7 +245,7 @@ def house(x0, z0, x1, z1, base, height, tint, shutters=SEA_GREEN, floor_doors=()
                 a = face.start + (i + 0.5) * length / count
                 if any(abs(a - d[1]) < 1.35 and level < d[2] + 2.6 for d in doors):
                     continue
-                shuttered(face, a, level, tint=shutters, lit=random.random() < 0.06, shut=random.random() < 0.18)
+                shuttered(face, a, level, tint=shutters, lit=random.random() < 0.04, shut=random.random() < 0.18, reachable=level < base + 3.2 or climbable(face.point(a, level)))
     if roof:
         pitched(x0, z0, x1, z1, base + height, shade((255, 250, 244), random.uniform(0.9, 1)), tint)
 
@@ -188,9 +287,9 @@ def market():
     x0, x1, z0, z1, top = -17, -7, 8.8, 15.2, 3.5
     for x in (x0 + 0.2, x0 + 3.4, x1 - 3.4, x1 - 0.2):
         for z in (z0 + 0.2, z1 - 0.2):
-            plan.solid((x - 0.17, 0, z - 0.17), (x + 0.17, top, z + 0.17), PAVING, STONE, 0.03, 0.8)
-            mesh.box((x - 0.27, top - 0.3, z - 0.27), (x + 0.27, top - 0.02, z + 0.27), PAVING, STONE, 0.03)
-            mesh.box((x - 0.24, 0, z - 0.24), (x + 0.24, 0.3, z + 0.24), PAVING, STONE, 0.03)
+            plan.solid((x - 0.17, 0, z - 0.17), (x + 0.17, top, z + 0.17), RUBBLE, STONE, 0.03, 0.8)
+            mesh.box((x - 0.27, top - 0.3, z - 0.27), (x + 0.27, top - 0.02, z + 0.27), CONCRETE, STONE, 0.03)
+            mesh.box((x - 0.24, 0, z - 0.24), (x + 0.24, 0.3, z + 0.24), CONCRETE, STONE, 0.03)
     plan.solid((x0 - 0.4, top, z0 - 0.4), (x1 + 0.4, top + 0.25, z1 + 0.4), WOOD, BEAM, 0.02, 1.1)
     for x in np.arange(x0, x1 + 0.1, 0.9):
         mesh.box((x - 0.06, top - 0.13, z0 - 0.3), (x + 0.06, top, z1 + 0.3), WOOD, shade(BEAM, random.uniform(0.85, 1.05)), 0, 2)
@@ -198,7 +297,7 @@ def market():
     for x, z in ((-15.2, 10.1), (-8.8, 10.1), (-15.2, 13.9), (-8.8, 13.9)):
         plan.solid((x - 1.05, 0.12, z - 0.45), (x + 1.05, 0.9, z + 0.45), TILES, (236, 244, 246), 0.02, 0.7)
         plan.hidden((x - 1.0, 0, z - 0.4), (x + 1.0, 0.12, z + 0.4), "round")
-        mesh.box((x - 0.9, 0, z - 0.3), (x + 0.9, 0.12, z + 0.3), PAVING, STONE, 0)
+        mesh.box((x - 0.9, 0, z - 0.3), (x + 0.9, 0.12, z + 0.3), CONCRETE, STONE, 0)
         mesh.box((x - 0.95, 0.9, z - 0.36), (x + 0.95, 0.94, z + 0.36), STUCCO, (236, 246, 252), 0.01, 0.2)
         for i in range(11):
             fish(x - 0.82 + i * 0.165, 0.955, z + random.uniform(-0.06, 0.06), random.uniform(0.24, 0.32), [(150, 166, 178), (196, 124, 104), (120, 140, 150)][i % 3])
@@ -314,7 +413,7 @@ def harbour():
     # Breakwater: a wall of large blocks, in front of the open sea
     for i in range(16):
         a = -32 + i * 4
-        plan.solid((a + 0.02, SEABED, 24.6), (a + 3.98, 1.7, 26), PAVING, shade(STONE, random.uniform(0.82, 0.95)), 0.08, 1.0, skip=("-y",))
+        plan.solid((a + 0.02, SEABED, 24.6), (a + 3.98, 1.7, 26), RUBBLE, shade(STONE, random.uniform(0.82, 0.95)), 0.08, 1.0, skip=("-y",))
     wall = Face(np.array((-32, SEABED, 24.6)), np.array((32, 1.7, 26)), "-z")
     for i in range(15):
         wall.decal("moss", -30 + i * 4.3, -0.2, 3, 0.7, alpha=0.8)
@@ -376,7 +475,7 @@ def lower_row():
     # Lower fronts at the level of the quay: cellars with round doors, closed
     front = Face(np.array((-32, 0, 0)), np.array((32, LANE, 6)), "+z")
     for a, tint in ((-29, BLUE), (-25, WINE), (-15, SEA_GREEN), (-10.4, BLUE), (-5.6, OLIVE), (6, WINE), (9.4, SEA_GREEN), (13.4, BLUE), (16.4, OLIVE), (25.4, SEA_GREEN), (29.4, WINE)):
-        front.box(a - 0.75, 0, a + 0.75, 1.42, -0.02, 0.05, PAVING, STONE, 0.01)
+        front.box(a - 0.75, 0, a + 0.75, 1.42, -0.02, 0.05, CONCRETE, STONE, 0.01)
         for i in range(6):
             p = a - 0.6 + i * 0.2
             front.box(p + 0.005, 0.03, p + 0.195, 1.28, 0.04, 0.07, WOOD, shade(tint, random.uniform(0.88, 1.05)), 0)
@@ -396,7 +495,7 @@ def tavern():
     x0, x1, z0, z1 = -17, -8, 0.5, 6
     room(x0, z0, x1, z1, LANE, 3.2, OCHRE, {"-z": [(-15, -13.2, 0, 2.3), (-11.6, -10, 1.0, 2.1)], "+z": [(-15.8, -13.8, 0.95, 2.2), (-12.8, -10.8, 0.95, 2.2)], "-x": [(2.2, 3.8, 0, 2.3)]}, BLUE, (-14.6, 2.2, -10, 4.4))
     plan.solid((-9.6, LANE, 1.4), (-8.9, LANE + 1.0, 4.6), WOOD, (240, 206, 168), 0.015, 0.8)
-    mesh.box((-9.68, LANE + 1.0, 1.34), (-8.85, LANE + 1.05, 4.66), PAVING, STONE, 0.01)
+    mesh.box((-9.68, LANE + 1.0, 1.34), (-8.85, LANE + 1.05, 4.66), CONCRETE, STONE, 0.01)
     shelf = Face(np.array((-9, LANE, 0.8)), np.array((-8.3, LANE + 3, 5.7)), "-x")
     shelf.plane = -8.3
     for k in range(3):
@@ -415,7 +514,7 @@ def bakery():
     plan.solid((x0 + 0.3, UPPER, z0 + 0.3), (-9.6, UPPER + 2.0, -23.6), STUCCO, WHITEWASH, 0.04, 0.8)
     oven = Face(np.array((x0 + 0.3, UPPER, z0 + 0.3)), np.array((-9.6, UPPER + 2.0, -23.6)), "+z")
     oven.box(-11.7, UPPER + 0.85, -10.6, UPPER + 1.45, -0.02, 0.012, METAL, (34, 28, 24), 0)
-    oven.box(-11.85, UPPER + 0.75, -10.45, UPPER + 0.85, -0.02, 0.1, PAVING, STONE, 0)
+    oven.box(-11.85, UPPER + 0.75, -10.45, UPPER + 0.85, -0.02, 0.1, CONCRETE, STONE, 0)
     plan.solid((-9.2, UPPER, -19.0), (-6.4, UPPER + 0.95, -18.4), WOOD, (240, 206, 168), 0.015)
     for i in range(9):
         c = np.array((-9.0 + i * 0.3, UPPER + 0.98, -18.7))
@@ -430,7 +529,7 @@ def upper_row():
     house(12, -11, 23, -6, UPPER, 5.8, LEMON, OLIVE, [("-z", 16.5, UPPER, WINE)])
     lane = Face(np.array((-32, LANE, -11)), np.array((32, UPPER, -6)), "+z")
     for a, tint in ((-28, SEA_GREEN), (-24.6, BLUE), (-16.4, WINE), (-6, BLUE), (14.6, WINE), (19.4, SEA_GREEN)):
-        lane.box(a - 0.62, LANE, a + 0.62, LANE + 1.5, -0.02, 0.05, PAVING, STONE, 0.01)
+        lane.box(a - 0.62, LANE, a + 0.62, LANE + 1.5, -0.02, 0.05, CONCRETE, STONE, 0.01)
         for i in range(5):
             p = a - 0.5 + i * 0.2
             lane.box(p + 0.005, LANE + 0.03, p + 0.195, LANE + 1.36, 0.04, 0.07, WOOD, shade(tint, random.uniform(0.88, 1.05)), 0)
@@ -485,12 +584,12 @@ def church():
     for i in range(8):
         a = 4.1 + i * 0.225
         front.box(a + 0.005, y + 0.02, a + 0.22, y + 2.9, 0.0, 0.05, WOOD, shade(WINE, random.uniform(0.9, 1.08)), 0)
-    front.box(3.85, y, 4.08, y + 3.1, -0.02, 0.1, PAVING, STONE, 0.01)
-    front.box(5.92, y, 6.15, y + 3.1, -0.02, 0.1, PAVING, STONE, 0.01)
-    front.box(3.85, y + 2.9, 6.15, y + 3.15, -0.02, 0.1, PAVING, STONE, 0.01)
+    front.box(3.85, y, 4.08, y + 3.1, -0.02, 0.1, CONCRETE, STONE, 0.01)
+    front.box(5.92, y, 6.15, y + 3.1, -0.02, 0.1, CONCRETE, STONE, 0.01)
+    front.box(3.85, y + 2.9, 6.15, y + 3.15, -0.02, 0.1, CONCRETE, STONE, 0.01)
     for x in (2.6, 7.4):
         plan.hidden((x - 0.26, y, -19.6), (x + 0.26, y + 3.6, -19.08), "round")
-        mesh.lathe((x, y, -19.34), (0, 1, 0), [(0, 0.3), (0.18, 0.3), (0.22, 0.24), (3.3, 0.2), (3.35, 0.27), (3.6, 0.3)], PAVING, STONE, 18)
+        mesh.lathe((x, y, -19.34), (0, 1, 0), [(0, 0.3), (0.18, 0.3), (0.22, 0.24), (3.3, 0.2), (3.35, 0.27), (3.6, 0.3)], CONCRETE, STONE, 18)
     plan.solid((2.1, y + 3.6, -21), (7.9, y + 3.95, -18.9), STUCCO, WHITEWASH, 0.03)
     mesh.extrude([(2.0, y + 3.95), (8.0, y + 3.95), (5, y + 5.1)], -21, -18.85, 2, STUCCO, LEMON)
     for s in (-1, 1):
@@ -530,10 +629,10 @@ def square():
     y = UPPER
     x, z = 11.4, -14.4
     plan.hidden((x - 1.25, y, z - 1.25), (x + 1.25, y + 0.75, z + 1.25), "round")
-    mesh.lathe((x, y, z), (0, 1, 0), [(0, 1.3), (0.12, 1.3), (0.16, 1.18), (0.62, 1.18), (0.66, 1.3), (0.76, 1.3), (0.76, 1.08), (0.5, 1.05)], PAVING, STONE, 8)
+    mesh.lathe((x, y, z), (0, 1, 0), [(0, 1.3), (0.12, 1.3), (0.16, 1.18), (0.62, 1.18), (0.66, 1.3), (0.76, 1.3), (0.76, 1.08), (0.5, 1.05)], CONCRETE, STONE, 8)
     mesh.lathe((x, y + 0.6, z), (0, 1, 0), [(0, 1.08), (0.01, 0.01)], "water", (255, 255, 255), 24, False)
     plan.hidden((x - 0.3, y + 0.75, z - 0.3), (x + 0.3, y + 2.1, z + 0.3), "round")
-    mesh.lathe((x, y + 0.4, z), (0, 1, 0), [(0, 0.26), (0.9, 0.18), (1.0, 0.42), (1.12, 0.44), (1.2, 0.16), (1.55, 0.1), (1.6, 0.2), (1.7, 0.06)], PAVING, STONE, 16)
+    mesh.lathe((x, y + 0.4, z), (0, 1, 0), [(0, 0.26), (0.9, 0.18), (1.0, 0.42), (1.12, 0.44), (1.2, 0.16), (1.55, 0.1), (1.6, 0.2), (1.7, 0.06)], CONCRETE, STONE, 16)
     for px, pz in ((-1.5, -15), (14.5, -19.5), (28.5, -14.5)):
         tree(px, pz, y, 7.4, 2.4, (156, 184, 100), 0.2, 1000, plan)
     for px, pz, yaw in ((-1.5, -13.4, 0), (4, -7.2, 0), (15.6, -14.4, 90), (-24, -11.6, 0), (22, -16.8, 0)):
@@ -578,7 +677,7 @@ def edges():
     for x0, x1 in ((-32, -31.6), (31.6, 32)):
         plan.solid((x0, SEABED, -26), (x1, UPPER + 2.8, -6), STUCCO, WHITEWASH, 0.03, 1.1, skip=("-y",))
         plan.solid((x0, SEABED, -6), (x1, LANE + 2.8, 6), STUCCO, WHITEWASH, 0.03, 1.1, skip=("-y",))
-        plan.solid((x0, SEABED, 6), (x1, 2.8, 24.6), PAVING, shade(STONE, 0.95), 0.03, 1.1, skip=("-y",))
+        plan.solid((x0, SEABED, 6), (x1, 2.8, 24.6), RUBBLE, shade(STONE, 0.95), 0.03, 1.1, skip=("-y",))
     plan.solid((-5, UPPER, -26), (0, UPPER + 3.2, -25.4), STUCCO, WHITEWASH, 0.03, skip=("-y",))
     plan.solid((10, UPPER, -26), (16.5, UPPER + 3.2, -25.6), STUCCO, WHITEWASH, 0.03, skip=("-y",))
     plan.solid((-14, UPPER, -26), (-13, UPPER + 5, -17.8), STUCCO, SKY, 0.02, skip=("-y",))
@@ -589,17 +688,41 @@ def surroundings():
     """The open sea in the south, more houses on the slope in the north, a lighthouse and sails."""
     mesh.group = "far"
     water(-700, 26, 700, 900, SEA, 90)
-    mesh.sheet((-700, -6, 900), (1, 0, 0), (0, 0, -1), 1400, 960, SAND, (60, 120, 130), 200)
-    for x0, z0, x1, z1 in ((-300, -300, 300, -26), (-300, -26, -32, 25), (32, -26, 300, 25)):
-        mesh.sheet((x0, UPPER - 0.3 if z1 < 0 else LANE - 0.3, z1), (1, 0, 0), (0, 0, -1), x1 - x0, z1 - z0, "base:grass", (226, 214, 160), 30)
+    mesh.sheet((-700, -6, 900), (1, 0, 0), (0, 0, -1), 1400, 960, "far", (52, 104, 116), 200)
+    meadow, scrub, bare, wood = (150, 152, 96), (104, 116, 66), (176, 162, 126), (74, 92, 56)
+
+    def height(x, z, r):
+        # A bay: the coast runs from west to east, hills rise in the north and embrace the village.
+        inland = np.clip((22 - z + 0.16 * np.abs(x) - 0.0009 * x * x) / 46, -1, 1)
+        rise = np.clip((r - 70) / 190, 0, 1) ** 1.25
+        ridge = 54 + 34 * fractal(x, z, 120, 71, 5) + 26 * np.abs(fractal(x, z, 60, 72, 4))
+        return np.where(inland > 0, UPPER - 3.4 + 5 * np.clip(inland, 0, 1) * np.clip((r - 40) / 30, 0, 1) + rise * ridge * np.clip(inland * 1.6, 0, 1) + 1.2 * fractal(x, z, 14, 73, 3) * np.clip((r - 45) / 20, 0, 1), -5.0)
+
+    def color(x, z, y, slope):
+        base = mix(meadow, scrub, 0.5 + 0.9 * fractal(x, z, 38, 74, 4))
+        base = mix(base, wood, np.clip(1.6 * fractal(x, z, 52, 75, 4) + 0.1, 0, 0.9))
+        base = mix(base, bare, np.clip(slope * 3.2 - 0.25, 0, 0.85) + 0.5 * np.clip(fractal(x, z, 17, 76, 4) - 0.25, 0, 1))
+        base = mix(base, bare, np.clip(1.4 - np.abs(y - SEA) * 0.7, 0, 1))
+        return base * (1 + 0.1 * fractal(x, z, 6, 77, 3))[..., None]
+
+    landscape((34, 28), 460, height, color, 140, 32, 1.7)
+    slope_trees = []
+    for _ in range(4000):
+        if len(slope_trees) >= 210:
+            break
+        turn, far = random.uniform(math.pi, 2 * math.pi), random.uniform(75, 215)
+        x, z = np.array([math.cos(turn) * far]), np.array([math.sin(turn) * far])
+        if fractal(x, z, 52, 75, 4)[0] > -0.05 or random.random() < 0.12:
+            slope_trees.append((x[0], height(x, z, np.array([far]))[0], z[0], random.uniform(4.5, 8.5)))
+    far_trees(slope_trees, [(92, 110, 62), (112, 124, 74), (78, 96, 58)], random, 0.25)
     for z0, z1, y in ((-26, -6, UPPER - 0.2), (-6, 6, LANE - 0.2), (6, 25, -0.3)):
         for side in (-1, 1):
             a, b = sorted((side * 32, side * 60))
-            mesh.box((a, -3, z0), (b, y, z1), PAVING, shade(STONE, 0.9), 0, 3, ("-y",))
+            mesh.box((a, -3, z0), (b, y, z1), RUBBLE, shade(STONE, 0.9), 0, 3, ("-y",))
     tints = [CREAM, ROSE, CORAL, OCHRE, SKY, LEMON, WHITEWASH]
     spots = [(-44, -24, 9, 9, 3), (-45, -10, 10, 8, 2), (-43, 3, 8, 8, 1), (35, -24, 9, 9, 3), (36, -11, 10, 9, 2), (35, 2, 9, 9, 1), (47, -20, 9, 10, 3.4), (49, -4, 9, 9, 2), (-57, -20, 9, 9, 3.4), (-58, -4, 9, 9, 2)]
     for row, (z, y, n) in enumerate(((-40, 5, 9), (-53, 9.5, 8), (-66, 14.5, 7), (-79, 20, 5))):
-        mesh.box((-70 + row * 6, -2, z - 14), (70 - row * 6, y, z + 11), PAVING, shade(STONE, 0.9), 0, 6, ("-y",))
+        mesh.box((-70 + row * 6, -2, z - 14), (70 - row * 6, y, z + 11), RUBBLE, shade(STONE, 0.9), 0, 6, ("-y",))
         for i in range(n):
             x = -52 + row * 4 + i * (104 - row * 8) / n + random.uniform(-1.5, 1.5)
             if row == 0 and -8 < x < 14:
@@ -613,7 +736,7 @@ def surroundings():
         y = {-46: 5, -59: 9.5, -72: 14.5}[int(z)]
         mesh.lathe((x, y, z), (0, 1, 0), [(0, 0.2), (1.0, 0.2), (1.0, 0.75), (3.5, 0.95), (7.5, 0.45), (9.2, 0.03)], "base:grass", (110, 128, 88), 9)
     # Lighthouse at the end of a mole in the east
-    mesh.box((60, -4, 28), (92, 1.6, 34), PAVING, shade(STONE, 0.85), 0.2, 4)
+    mesh.box((60, -4, 28), (92, 1.6, 34), RUBBLE, shade(STONE, 0.85), 0.2, 4)
     mesh.lathe((86, 1.6, 31), (0, 1, 0), [(0, 2.5), (1, 2.5), (1, 2.1), (14, 1.5), (14, 2.1), (14.5, 2.1), (14.5, 1.1), (16.6, 1.1), (16.6, 1.4), (17.8, 0.1)], STUCCO, WHITEWASH, 22)
     for h, r in ((4.4, 1.96), (9.2, 1.74)):
         mesh.lathe((86, 1.6 + h, 31), (0, 1, 0), [(0, r + 0.02), (2.2, r - 0.08)], STUCCO, WINE, 22, False)
@@ -621,7 +744,6 @@ def surroundings():
         mesh.lathe((x - 4 * s, SEA + 0.5, z), (1, 0, 0), [(0, 0.1), (1.5 * s, 0.9 * s), (6 * s, 1.0 * s), (8 * s, 0.1)], WOOD, BLUE, 10)
         mesh.add("cloth", [(x, 1.5, z), (x + 3.4 * s, 1.5, z), (x, 11 * s, z)], [(0, 0, -1)] * 3, [[0, 1, 2]], tint)
         mesh.add("cloth", [(x - 0.4, 1.8, z), (x - 3 * s, 1.8, z), (x - 0.4, 9 * s, z)], [(0, 0, -1)] * 3, [[0, 1, 2]], tint)
-    hills(260, 70, (170, 176, 120), 21, gap=(-8, 188))
     mesh.group = "map"
 
 
@@ -665,11 +787,68 @@ def decoration():
             d(x, y, z, int(random.integers(0, 4)) * 90, *kinds)
 
 
+def weather():
+    """Salt and rain: washed out plaster, moss in the joints, wet places at the harbour."""
+    time = Weather(plan.boxes, plan.size)
+    core = {STUCCO: (226, 208, 178), RUBBLE: (244, 236, 220)}
+    # Field stones have no paint that could come off.
+    time.edges(lambda kind: core[kind], (STUCCO,), 0.75)
+    time.dirt((255, 255, 255), 0.75, 0.9, 0.5, wall=0.45)
+    time.weeds(0.3, (134, 152, 84), 0.22)
+    time.scatter("joints", 46, (0.8, 1.7), alpha=0.95)
+    time.scatter("repair", 7, (1.2, 2.0), (142, 138, 130), 0.95)
+    time.scatter("litter", 16, (1.0, 1.8), alpha=0.95, where=lambda x, z, y: y > 1)
+    time.scatter("damp", 16, (1.4, 3.2), alpha=0.9, where=lambda x, z, y: abs(y) < 0.1)
+    time.scatter("crackle", 8, (1.2, 2.2), alpha=0.5)
+    # Plaster that has come off, long traces below the roofs, posters, meters
+    quay_wall = Face(np.array((-32, 0, 1)), np.array((32, 8, 6)), "+z")
+    houses = [(low, high) for low, high, kind in plan.boxes if kind == STUCCO and high[1] - low[1] > 4.5 and min(high[0] - low[0], high[2] - low[2]) > 3]
+    for low, high in houses:
+        for face in around(low, high):
+            length = face.end - face.start
+            if abs(face.plane) > (31 if face.axis == 0 else 25):
+                continue
+            for _ in range(max(1, round(length / 4.5))):
+                a, y = random.uniform(face.start + 0.8, face.end - 0.8), random.uniform(low[1] + 0.7, high[1] - 1.0)
+                wide = random.uniform(0.7, 1.5)
+                face.decal(str(random.choice(["loss_1", "loss_2", "loss_3"])), a, y, wide, wide * random.uniform(0.7, 1), (226, 190, 158), 1, 0.0035, random.random() < 0.5, "wear")
+            for _ in range(round(length / 1.6)):
+                face.decal(str(random.choice(["streak_1", "streak_2"])), random.uniform(face.start + 0.4, face.end - 0.4), high[1] - 1.15, random.uniform(0.3, 0.9), random.uniform(1.3, 2.2), (226, 220, 206), random.uniform(0.25, 0.65), 0.004, random.random() < 0.5, "wear")
+            for _ in range(round(length / 5)):
+                face.decal("blotch", random.uniform(face.start + 1, face.end - 1), random.uniform(low[1] + 1, high[1] - 1), random.uniform(1, 2.2), random.uniform(0.8, 1.6), (240, 232, 214), 0.4, 0.003, False, "wear")
+    for face, a, y, name in ((Face(np.array((-19.5, 0, -11)), np.array((-8.5, 9, -6)), "+z"), -12.9, LANE + 1.55, "poster_1"), (Face(np.array((-8.5, 0, -11)), np.array((0, 9, -6)), "+z"), -1.0, LANE + 1.45, "poster_3"),
+                             (Face(np.array((12, 0, -11)), np.array((23, 9, -6)), "+z"), 17.0, LANE + 1.5, "poster_2"), (quay_wall, -7.4, QUAY + 0.95, "poster_2"), (quay_wall, 11.6, QUAY + 0.95, "poster_1"), (quay_wall, 27.4, QUAY + 0.95, "poster_3")):
+        for shift in (0, 0.52) if name == "poster_1" else (0,):
+            face.decal(name, a + shift, y, 0.48, 0.9, alpha=0.95, out=0.009, sheet="wear")
+    for low, high, side, a, y in (((-22, 0, -11), (-19.5, 9, -6), "+z", 0, 0), ((-19.5, 0, -11), (-8.5, 9, -6), "+z", -9.2, LANE + 1.6), ((12, 0, -11), (23, 9, -6), "+z", 22.3, LANE + 1.6), ((4, 0, 1), (11, 8, 6), "-z", 10.2, LANE + 1.6), ((-8, 0, 1), (-1, 8, 6), "-z", -7.2, LANE + 1.6)):
+        if y == 0:
+            continue
+        face = Face(np.array(low, dtype=float), np.array(high, dtype=float), side)
+        face.box(a - 0.17, y - 0.2, a + 0.17, y + 0.2, -0.01, 0.1, METAL, (196, 196, 188), 0.012)
+        face.decal("meter", a, y, 0.34, 0.4, out=0.102, sheet="wear")
+        face.tube([(a, y + 0.2, 0.03), (a, y + 2.2, 0.03)], 0.012, (58, 56, 54), sides=5)
+    # Gutters with pipes that lead down
+    for x0, x1, base, high, faces in ((-32, -22, LANE, 5.6, "+-"), (-8, -1, LANE, 6.4, "+-"), (4, 11, LANE, 5.8, "+-"), (11, 18, LANE, 6.8, "+-"), (23, 32, LANE, 5.6, "+-")):
+        for side in faces:
+            face = Face(np.array((x0, 0, 1)), np.array((x1, base + high, 6)), side + "z")
+            top = base + high - 0.08
+            face.tube([(x0 - 0.2, top, 0.3), (x1 + 0.2, top - 0.05, 0.3)], 0.055, (150, 118, 92), sides=7)
+            a = x0 + 0.22
+            foot = QUAY if side == "+" else LANE
+            face.tube([(a, top - 0.03, 0.28), (a, top - 0.4, 0.07), (a, foot + 0.25, 0.07)], 0.04, (150, 118, 92), sides=7, clamps=1.9)
+    # Cables between the houses
+    for points in (((-10, 7.2, -5.9), (-6, 7.0, 1.0)), ((2, 8.4, -6), (6, 6.6, 1.0)), ((20, 8.2, -5.9), (17.6, 7.6, 1.0)), ((-24, 7.6, -6), (-25, 6.6, 1.0)), ((-14, 7.2, -17.9), (-16, 8.4, -11.0)), ((16.6, 8.0, -18), (15, 8.4, -11.0))):
+        a, b = (np.array(p) for p in points)
+        for shift in (0, 0.09):
+            mesh.tube([a + (b - a) * t - (0, (0.35 + shift) * 4 * t * (1 - t), 0) for t in np.linspace(0, 1, 8)], 0.01, METAL, (48, 46, 46), 4, 0.02)
+
+
 def main():
     folder = sys.argv[1]
-    rays = int(sys.argv[2]) if len(sys.argv) > 2 and sys.argv[2].isdigit() else 28
+    rays = int(sys.argv[2]) if len(sys.argv) > 2 and sys.argv[2].isdigit() else 48
     for part in (land, market, boat_shed, harbour, lower_row, upper_row, church, square, edges, marks, decoration):
         part()
+    weather()
     plan.border()
     if "--plan" in sys.argv:
         from map_plan import Walk
@@ -677,7 +856,7 @@ def main():
         Walk(plan).picture(sys.argv[sys.argv.index("--plan") + 1], 18)
         return
     surroundings()
-    plan.finish(folder, rays)
+    plan.finish(folder, rays, large=1.05, narrow=3.0, amount=0.018, high=0.03)
 
 
 if __name__ == "__main__":

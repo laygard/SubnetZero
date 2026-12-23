@@ -263,7 +263,8 @@ internal static class DecorTests
     public static void DecorationOfAllMapsStandsWhereItShould()
     {
         ModContent content = TestMatch.BaseContent;
-        foreach ((string id, int least, int most) in ((string, int, int)[])[("base:arena", 80, 150), ("base:testhall", 8, 40), ("base:power_plant", 150, 250)])
+        foreach ((string id, int least, int most) in ((string, int, int)[])[("base:arena", 80, 150), ("base:testhall", 8, 40), ("base:power_plant", 150, 250),
+                     ("base:freibad", 130, 220), ("base:karawanserei", 130, 220), ("base:fischerdorf", 130, 220)])
         {
             GameMap map = content.Maps[id];
             Check.That(map.Decor.Count >= least && map.Decor.Count <= most, $"{id}: {map.Decor.Count} pieces");

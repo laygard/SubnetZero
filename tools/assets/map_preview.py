@@ -1,6 +1,6 @@
 """Renders pictures of a map model with the materials of the game, for a look at it without the engine.
 
-Usage: python map_preview.py <mod folder> <map.glb> <output folder> [samples] <name=x,y,z:x,y,z> ...
+Usage: python map_preview.py <mod folder> <map.glb> <output folder> [samples] [sun=height,yaw] <name=x,y,z:x,y,z> ...
 Every view has the position of the camera and the point it looks at, in the coordinates of the game.
 The light is only similar to that of the game.
 """
@@ -83,10 +83,32 @@ def surface(material, info, folder):
         links.new(turn.outputs[0], shader.inputs["Normal"])
 
 
+def furnish(folder, name):
+    """Puts the loose decoration of a map into the picture."""
+    with open(os.path.join(folder, "maps", f"{name}.json"), encoding="utf-8") as file:
+        pieces = json.load(file).get("decor", [])
+    kinds = {}
+    for piece in pieces:
+        kind = piece["type"].split(":")[1]
+        if kind not in kinds:
+            before = set(bpy.data.objects)
+            bpy.ops.import_scene.gltf(filepath=os.path.abspath(os.path.join(folder, "assets", "props", f"{kind}.glb")))
+            kinds[kind] = [item for item in bpy.data.objects if item not in before and item.type == "MESH"]
+            for item in kinds[kind]:
+                item.data.transform(item.matrix_world)
+                item.parent, item.hide_render = None, True
+                item.matrix_world.identity()
+        x, y, z = piece["position"]
+        for item in kinds[kind]:
+            copy = bpy.data.objects.new(kind, item.data)
+            copy.location, copy.rotation_euler = (x, -z, y), (0, 0, math.radians(piece.get("yaw", 0)))
+            bpy.context.scene.collection.objects.link(copy)
+
+
 def main():
     folder, model, target = sys.argv[1:4]
     samples = int(sys.argv[4]) if sys.argv[4].isdigit() else 24
-    views = [v for v in sys.argv[4:] if "=" in v]
+    views = [v for v in sys.argv[4:] if "=" in v and not v.startswith("sun=")]
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=os.path.abspath(model))
     known = {}
@@ -103,6 +125,8 @@ def main():
             item.matrix_world.identity()
             project(item.data, {i: known.get(slot.material.name, {}).get("meters", 1) for i, slot in enumerate(item.material_slots)})
 
+    if "decor" in sys.argv[4:]:
+        furnish(folder, os.path.splitext(os.path.basename(model))[0])
     scene = bpy.context.scene
     scene.render.engine, scene.cycles.device, scene.cycles.samples = "CYCLES", "CPU", samples
     scene.cycles.use_denoising, scene.cycles.max_bounces, scene.cycles.transparent_max_bounces = True, 3, 12
@@ -124,8 +148,9 @@ def main():
     nodes["Background"].inputs[1].default_value = 1.0
     sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
     sun.data.energy, sun.data.angle, sun.data.color = 4.2, 0.009, (1, 0.93, 0.82)
-    # The game turns its sun by (-43, -37) degrees.
-    a, b = math.radians(-43), math.radians(-37)
+    # Every map has its own sun. The game turns it by (-height, yaw) degrees.
+    height, yaw = next(([float(v) for v in text[4:].split(",")] for text in sys.argv[4:] if text.startswith("sun=")), (43, -37))
+    a, b = math.radians(-height), math.radians(yaw)
     ray = Vector((-math.sin(b) * math.cos(a), math.cos(b) * math.cos(a), math.sin(a)))
     sun.rotation_euler = ray.to_track_quat("-Z", "Y").to_euler()
     scene.collection.objects.link(sun)

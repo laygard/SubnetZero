@@ -1,0 +1,8 @@
+{
+  "id": "base:sack",
+  "nameKey": "prop.sack",
+  "model": "assets/props/sack.glb",
+  "size": [0.52, 0.56, 0.5],
+  "health": 40,
+  "material": "cardboard"
+}
