@@ -11,7 +11,13 @@ Source and license of every file that is not code.
 | `mods/fun/assets/**` | SubnetZero | made for this project with `tools/assets` | CC0 |
 | `mods/examples/*/assets/**`, `mods/examples/example_map/maps/*.json` | SubnetZero | made for this project with `tools/assets` | CC0 |
 
-Models, textures and animations come from the scripts in `tools/assets` (Blender and Python), no external sources were used, except for the bodies and the movement of the figures, see below. This includes the maps `power_plant.glb`, `freibad.glb`, `karawanserei.glb` and `fischerdorf.glb` with their signs, markings and leaves (scripts of the same names, `decals.py`): the layouts are own designs, all symbols are generic and drawn by the script, no font is used. Sounds are calculated, by `tools/assets/weapon_sounds.py` (weapons, explosions, impacts and steps on concrete), by `tools/assets/world_sounds.py` (steps and impacts on other grounds, falling bodies, screams), by `tools/assets/sounds.py` (signals) or by the game itself. They contain no recordings, and the screams do not imitate any from films. Fonts of the menus come from the operating system.
+Models, textures and animations come from the scripts in `tools/assets` (Blender and Python), no external sources were used, except for the bodies and the movement of the figures and the shots of the firearms, see below. This includes the maps `power_plant.glb`, `freibad.glb`, `karawanserei.glb` and `fischerdorf.glb` with their signs, markings and leaves (scripts of the same names, `decals.py`): the layouts are own designs, all symbols are generic and drawn by the script, no font is used. The other sounds are calculated, by `tools/assets/weapon_sounds.py` (special weapons, explosions, impacts and steps on concrete), by `tools/assets/world_sounds.py` (steps and impacts on other grounds, falling bodies, screams), by `tools/assets/sounds.py` (signals) or by the game itself. These contain no recordings, and the screams do not imitate any from films. Fonts of the menus come from the operating system.
+
+## Shots of the firearms
+
+Shots, empty clicks and the moving parts while reloading of pistols, submachine guns, rifles, machine guns and shotguns (`mods/base/assets/sounds/weapons/`) are cut from the "Free Firearm Sound Library" by Ben Jaszczak and others, released as CC0 1.0. Used was the mirror https://github.com/buddingmonkey/FreeFirearmsSFXLibrary, commit `beb2f4041f3d6740fa0aeaf0e71159bd65a78c1b`, folder `Master Tracks`. `tools/assets/weapon_recordings.py` lists the used tracks and mixes them. The recordings themselves (9 GB) are not part of this repository.
+
+Pitch, strength and echo are changed, and some weapons are mixed from two recordings. The weapons of the game are invented and do not represent the recorded ones.
 
 ## Body of the figures
 

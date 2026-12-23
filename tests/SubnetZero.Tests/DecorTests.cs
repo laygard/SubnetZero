@@ -25,22 +25,30 @@ internal static class DecorTests
     {
         using var match = new TestMatch(TestMatch.Defaults with { ModeId = "base:range", MapId = "base:range" });
         TestPlayer player = match.Join("A");
-        match.Run(1);
+        match.Run(0.5);
+        // From the back of the hall to the counter, where no wall hides the targets.
+        player.Buttons = InputButtons.Forward;
+        match.Run(3);
+        player.Buttons = InputButtons.None;
+        match.Run(0.5);
         MapDecor target = TestMatch.BaseContent.Maps["base:range"].Decor.Where(thing => thing.Type == "base:target_person")
             .MinBy(thing => Vector3.Distance(thing.Position, player.Client.State.Position))!;
         Vector3 way = target.Position + new Vector3(0, 1.2f, 0) - player.Client.State.EyePosition;
         player.Yaw = MathF.Atan2(-way.X, -way.Z);
         player.Pitch = MathF.Asin(way.Y / way.Length());
-        player.Buttons = InputButtons.Fire;
-        match.Run(2);
-        player.Buttons = InputButtons.None;
         List<string> lines = [];
-        while (player.Client.TryGetMessage(out ServerMessage? message))
+        // The first shot may miss, every weapon has a little spread.
+        for (int i = 0; i < 6 && !lines.Any(line => line.Contains("range.hit|", StringComparison.Ordinal)); i++)
         {
-            lines.Add($"{message}");
+            Fire(match, player);
+            match.Run(0.7);
+            while (player.Client.TryGetMessage(out ServerMessage? message))
+            {
+                lines.Add($"{message}");
+            }
         }
 
-        Check.That(lines.Any(line => line.Contains("range.hit|", StringComparison.Ordinal) && line.Contains("weapon.", StringComparison.Ordinal)), string.Join(", ", lines));
+        Check.That(lines.Any(line => line.Contains("range.hit|", StringComparison.Ordinal) && line.Contains("weapon.", StringComparison.Ordinal)), $"{player.Client.State.Position} at {target.Position}: {string.Join(", ", lines)}");
         match.Run(2.5);
         Check.That(match.Log.Count == 0, string.Join("\n", match.Log));
         Check.That(Enumerable.Range(0, player.Client.Decor.Count).All(i => !player.Client.Decor[i].Gone), "all targets stand again");

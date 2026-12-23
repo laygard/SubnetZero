@@ -27,6 +27,8 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Eigener Körper | Eine zweite Figur, die nur Schatten wirft, und eine nur aus Beinen | Kopf und Arme wären vor der Kamera im Weg. |
 | Licht auf Händen und Waffe | Eigene Sonne ohne Schatten. Ein Strahl prüft, ob der Spieler im Schatten steht | Sonst fiele der Schatten des eigenen Körpers auf die eigenen Hände. |
 | Boden und Wände | Das Material kommt aus dem sichtbaren Modell der Map | Ein Quader der Kollision trägt oft mehrere Beläge. |
+| Schüsse | Aus Aufnahmen echter Waffen unter CC0, für jede Waffe des Spiels verändert und gemischt | Berechnete Schüsse klangen im Spieltest seltsam. |
+| Nachhall der Schüsse | Der aufgenommene Nachhall beginnt früher als in der Aufnahme | Auf freiem Feld antwortet der Waldrand erst nach 0,14 s. Das klang wie zwei Schüsse. |
 | Waffenklänge | Jede Waffe hat eigene Lieblingsfrequenzen, Nachklänge und Echos. `sound_compare.py` misst Unterschiede und Lautstärke | Kaliber und Lauf allein ergaben fast gleiche Töne. |
 | Lautstärke | Fremde Schüsse nie lauter als die Datei, dazu ein Begrenzer am Ausgang | Vorher waren nahe Schüsse bis 3 dB zu laut und wurden abgeschnitten. Dann klingt alles gleich. |
 | Schreie | Sechs eigene, berechnete Scherze | Bekannte Filmschreie gehören anderen. |
@@ -71,7 +73,7 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Zerstörbare Deko | Hält weder Spieler noch Kugeln auf | Wäre nur die echte Deko fest, würde Dagegenlaufen die Versteckten in Prop Hunt verraten. Und der Client muss beim Vorausberechnen nicht wissen, was schon kaputt ist. |
 | Deko in der Ferne | Keine eigenen einfacheren Modelle | Sie würden Echte von Verkleideten unterscheiden. Seit Phase 11 gibt es berechnete Stufen, für beide dieselben. |
 | Deko im Netz | Übertragen werden nur Nummern | Die Liste steht schon in der Map. |
-| Waffenklänge | Berechnet statt aufgenommen, drei Fassungen je Schuss, eigene für die Ferne | Echte Aufnahmen kann eine Mod ohne Code ersetzen. |
+| Waffenklänge | Berechnet statt aufgenommen, drei Fassungen je Schuss, eigene für die Ferne. Seit Phase 11 aus Aufnahmen | Echte Aufnahmen kann eine Mod ohne Code ersetzen. |
 | Himmel | Eigener Shader mit Wolken, die stillstehen | Bewegte Wolken würden die Spiegelungen in jedem Bild neu berechnen. |
 | Grafik der Map | Farbe, Schmutz und Schatten stecken in den Ecken des Modells | So reichen wenige Materialien. Ein Test vergleicht Modell und Kollision. |
 | Neue Maps | Freibad, Karawanserei und Fischerdorf haben eigene Grundrisse und eigene Namen | Maps anderer Spiele gehören deren Herstellern, auch als Nachbau. Nur die Stimmung darf an bekannte LAN-Maps erinnern. |

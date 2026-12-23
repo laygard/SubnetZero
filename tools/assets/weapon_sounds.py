@@ -1,7 +1,9 @@
 """Calculates the sounds of the weapons: shots, far shots, reloading, explosions, impacts and footsteps.
 
 Usage: python weapon_sounds.py <mods/base> [part of a weapon name ...]
-Needs numpy, scipy and ffmpeg (libvorbis). No recordings are used, everything is original synthesis.
+Needs numpy, scipy and ffmpeg (libvorbis).
+Shots, empty clicks and reloading of normal firearms are cut from recordings of real ones, see weapon_recordings.py. Set
+SUBNETZERO_RECORDINGS to the folder of the recordings. Everything else is original synthesis, and without the recordings all is.
 
 The model of a shot follows what is published about the acoustics of firearms:
   shock    N-shaped wave of a supersonic bullet, below 0.25 ms
@@ -21,6 +23,8 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 from scipy import signal
+
+import weapon_recordings
 
 RATE = 44100
 OVER = 4
@@ -490,6 +494,9 @@ class Steps:
 
     def __init__(self, name, seconds, metal):
         self.name, self.seconds, self.metal = name, seconds, metal
+        self.count = {}
+        # In a recording the parts already slide.
+        self.sliding = 0.3 if weapon_recordings.has_library() and name in weapon_recordings.PARTS else 1.0
         self.rng = random(name, "reload")
         self.data = silence(seconds + 0.1)
 
@@ -498,13 +505,21 @@ class Steps:
         return self
 
     def hit(self, at, part, pitch=1.0, gain=1.0, dull=1.1, thud=0.5, seconds=0.11):
+        number = self.count[part] = self.count.get(part, -1) + 1
+        recorded = weapon_recordings.part_of(self.name, part, number)
+        if recorded is not None:
+            # The loudest moment comes exactly where the hand moves.
+            data, middle = recorded
+            first = int(at * self.seconds * RATE) - middle
+            add(self.data, data[max(0, -first):], max(0, first) / RATE, gain)
+            return self
         return self.put(at, strike(f"{self.name}-{part}", self.metal * pitch, seconds, self.rng, dull, thud), gain)
 
     def slide(self, at, seconds, gain=0.7, bottom=1100, top=6000, rough=70):
-        return self.put(at, slip(self.rng, seconds, bottom, top, rough), gain)
+        return self.put(at, slip(self.rng, seconds, bottom, top, rough), gain * self.sliding)
 
     def cloth(self, at, seconds=0.3, gain=0.35):
-        return self.put(at, slip(self.rng, seconds, 350, 2600, 14), gain)
+        return self.put(at, slip(self.rng, seconds, 350, 2600, 14), gain * self.sliding)
 
     def rattle(self, at, seconds, count, pitch=2.0, gain=0.25):
         for i in range(count):
@@ -724,7 +739,12 @@ def weapon_sounds(name, seconds):
     """All sounds of one weapon by the name of the event. Lists are takes of the same sound."""
     takes = range(1, TAKES + 1)
     result = {}
-    if name in GUNS or name == "grenade_launcher":
+    if name in weapon_recordings.MIXES and weapon_recordings.has_library():
+        result["shot"] = [weapon_recordings.recorded_shot(name, take) for take in takes]
+        if weapon_recordings.MIXES[name].far:
+            result["shot_far"] = weapon_recordings.recorded_far_shot(name)
+        result["dry"] = weapon_recordings.recorded_dry(name)
+    elif name in GUNS or name == "grenade_launcher":
         gun = GUNS.get(name, LAUNCHER)
         result["shot"] = [shot(gun, name, take) for take in takes]
         if not gun.muffled or name == "grenade_launcher":

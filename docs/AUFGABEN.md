@@ -14,7 +14,7 @@ Stand der Liste des Besitzers. **Ursache** ist im Code geprüft.
 | Keine Nachlade-Animation | Erledigt | Waffen |
 | Keine Hülsen und Magazine | Erledigt | Waffen |
 | Keine Nahkampf-Animation | Erledigt | Waffen |
-| Waffen klingen gleich oder gar nicht | Gebaut: Gemessen klangen 87 Paare fast gleich, jetzt keines mehr. Nahe Schüsse wurden zudem übersteuert. Nach Gehör zu prüfen | Körper |
+| Waffen klingen gleich oder gar nicht | Gebaut: Schüsse und Nachladen aus Aufnahmen echter Waffen (CC0), nahe Schüsse nicht mehr übersteuert. Nach Gehör zu prüfen | Körper |
 | Keine Schritte | Gebaut: eigene und fremde, je nach Boden. Nach Gehör zu prüfen | Körper |
 | Leichen verschwinden sofort | Gebaut: 20 s, einstellbar | Körper |
 
