@@ -4,8 +4,9 @@ config_version=5
 [application]
 
 config/name="SubnetZero"
-config/version="0.1.0"
+config/version="0.9.1"
 run/main_scene="res://Main.tscn"
+config/icon="res://icon.png"
 config/features=PackedStringArray("4.8", "C#", "Forward Plus")
 
 [display]

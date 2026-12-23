@@ -1,0 +1,79 @@
+<p align="center"><img src="docs/bilder/kopf-de.jpg" alt="SubnetZero. Dieses Spiel bleibt im LAN." width="100%"></p>
+
+<p align="center">
+<a href="https://github.com/laygard/SubnetZero/releases"><img src="docs/bilder/windows.png" alt="Windows" height="56"></a>
+<a href="https://github.com/laygard/SubnetZero/releases"><img src="docs/bilder/linux.png" alt="Linux" height="56"></a>
+<a href="https://github.com/laygard/SubnetZero/releases"><img src="docs/bilder/server.png" alt="Server" height="56"></a>
+</p>
+
+[English](README.md) · **Deutsch**
+
+# SubnetZero
+
+Terroristen gegen Anti-Terror-Einheit: Jede Runde kaufst du Waffen, planst mit deinem Team und stürmst los. Und wenn keiner mehr planen will, gibt es die Party-Modi. Alles im eigenen Netz, ohne Konto und ohne Internet.
+
+> **Früher Prototyp.** Du kannst hosten, dich im LAN finden und alle sieben Modi spielen. Maps, Figuren und Waffen werden gerade noch verfeinert.
+
+## In drei Schritten im Spiel
+
+1. **Holen.** Unter [Releases](https://github.com/laygard/SubnetZero/releases) das Paket für dein System laden. Für Windows gibt es einen Installer und eine Version zum Entpacken, für Linux ein Archiv. Alle brauchen dieselbe Version.
+2. **Einer hostet.** <kbd>2</kbd> Spiel erstellen, dann <kbd>1</kbd> Starten. Die Firewall für private Netzwerke erlauben.
+3. **Der Rest tritt bei.** <kbd>1</kbd> Spiel suchen, Ziffer drücken, drin. Fehlende Mods kommen von selbst.
+
+Das Spiel ist nicht signiert, deshalb warnt Windows beim ersten Start: **Weitere Informationen**, dann **Trotzdem ausführen**. Kein Server in der Liste? Alle ins selbe Netz, kein Gäste-WLAN. Mehr steht in der [Spielanleitung](docs/SPIELANLEITUNG.md).
+
+## Sieben Modi
+
+| | |
+|---|---|
+| **Taktik** | Zwei Teams, zwei Ziele, ein knappes Konto. Wer zuerst neun Runden hat, gewinnt. |
+| **Deathmatch** | Waffe aussuchen und los, allein oder im Team. |
+| **Gun Game** | Jeder Kill bringt die nächste Waffe, der letzte muss mit dem Messer sitzen. Allein oder im Team. |
+| **TTT** | Wer ist Verräter? Ab 3 Spielern, ohne Bots. |
+| **Prop Hunt** | Versteck dich als Papierkorb, Stuhl oder Topfpflanze. Ab 2 Spielern, ohne Bots. |
+
+Bis zu 32 Spieler, Bots zählen mit. In Taktik, Deathmatch und Gun Game füllen sie leere Plätze.
+
+## Sechs Maps, alle selbst gebaut
+
+<img src="docs/bilder/maps-de.jpg" alt="Karawanserei, Fischerdorf, Freibad und Kraftwerk" width="100%">
+
+Dazu Arena und Testhalle für schnelle Runden. Stühle, Kisten, Flaschen und Gasflaschen gehen kaputt, und in Prop Hunt ist eins davon vielleicht dein Sitznachbar.
+
+## 39 Waffen und ein Huhn
+
+<img src="docs/bilder/waffen-de.png" alt="Alle 39 Waffen" width="100%">
+
+Echte Hersteller gibt es keine, dafür Rückstoß, Streuung und Durchschlag. Drei Tasten, ein Gewehr: <kbd>B</kbd> <kbd>4</kbd> <kbd>3</kbd> kauft den Falke R5. Alle Werte stehen in der [Waffenübersicht](docs/WAFFEN.md). Das Gummihuhn gehört zur Spaß-Mod und ist ab Werk aus.
+
+## Einer hat die Mod, gleich haben sie alle
+
+<img src="docs/bilder/mods-de.png" alt="Der Host verteilt die Teile einer Mod, die Spieler tauschen den Rest untereinander" width="100%">
+
+Maps, Figuren, Waffen, Skins und Spielregeln: Alles lässt sich ändern, auch das Grundspiel ist eine Mod. So klein kann eine sein:
+
+```json
+{ "change": "base:rifle_allround", "fireRateRpm": 900 }
+```
+
+Spielmechanik schreibst du in Lua. Mods in C# dürfen alles auf deinem Rechner und kommen deshalb nie automatisch, sondern nur von Hand und mit Warnung. Los geht es mit der [Mod-Anleitung](docs/MODS.md), den [Beispielen](mods/examples) und [einem in C#](examples/example_streak).
+
+## 8 von 10 Ports belegt
+
+<img src="docs/bilder/ports.png" alt="" width="100%">
+
+Fertig: Netzwerk, Deathmatch, Mods, Taktik, Bots, Gun Game, TTT und Prop Hunt, Mod-Verteilung. In Arbeit: Arsenal, Maps und Grafik. Danach kommt der Feinschliff. Geprüft wird auf Windows und Linux, macOS pausiert vorerst. Für große Runden gibt es einen [eigenständigen Server](docs/SERVER.md), gemessen mit [64 und 128 simulierten Spielern](docs/LASTTEST.md).
+
+## Mitmachen
+
+Spielen und sagen, was hakt, hilft am meisten: einfach ein [Issue](https://github.com/laygard/SubnetZero/issues) öffnen. Wie man baut und testet, steht in [CONTRIBUTING.md](CONTRIBUTING.md). Bitte keine Inhalte aus anderen Spielen und nichts, was man nicht weitergeben darf.
+
+<details><summary>Alle Dokumente</summary>
+
+- [Spielanleitung](docs/SPIELANLEITUNG.md), [Server](docs/SERVER.md), [Mod-Anleitung](docs/MODS.md), [Waffen](docs/WAFFEN.md)
+- [Konzept](docs/SubnetZero-Konzept.md), [Bauauftrag](docs/SubnetZero-Bauauftrag.md), [Entscheidungen](docs/ENTSCHEIDUNGEN.md)
+- Testanleitungen: [Phase 1](docs/TEST-PHASE-1.md), [Phase 2](docs/TEST-PHASE-2.md), [Phase 3](docs/TEST-PHASE-3.md), [Phase 4](docs/TEST-PHASE-4.md), [Phase 5](docs/TEST-PHASE-5.md), [Phase 6](docs/TEST-PHASE-6.md), [Phase 7](docs/TEST-PHASE-7.md), [Phase 8](docs/TEST-PHASE-8.md), [Phase 9](docs/TEST-PHASE-9.md)
+
+</details>
+
+Gebaut mit Godot 4 und C#. Der Code steht unter der [GPL-3.0](LICENSE), eigene Modelle, Bilder und Töne stehen unter CC0, siehe [ASSETS.md](ASSETS.md).

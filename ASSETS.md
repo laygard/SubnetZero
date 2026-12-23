@@ -30,3 +30,7 @@ The program code of MakeHuman and MPFB (GPL and AGPL) is not used and not part o
 `rifle-idle`, `rifle-walk`, `rifle-run`, `walk-backwards`, `strafe-left`, `strafe-right`, `jog`, `sprint`, `crouch-idle`, `crouch-walk`, `jump-air`, `death-a`, `death-b`, `death-c`, `death-d`, `hit-chest`, `hit-head`, `grenade-throw`, `rifle-reload`, `pistol-reload` (each `.glb`).
 
 `tools/assets/motion.py` transfers them to our skeleton. How the arms hold a weapon is calculated there and does not come from the library.
+
+## Pictures of the front page
+
+`docs/bilder/` is our own work under CC0: drawn with HTML and SVG, with screenshots of the game and views of our own models. The lettering uses the font Sofia Sans (SIL Open Font License 1.1). `src/Game/icon.png` and `packaging/icon.ico` are our own work under CC0, too.

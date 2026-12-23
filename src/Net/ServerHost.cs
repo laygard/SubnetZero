@@ -14,7 +14,7 @@ namespace SubnetZero.Net;
 public sealed record ServerStatus(int Players, double AverageTickMilliseconds, double WorstTickMilliseconds, long BytesPerSecond, long LateTicks);
 
 /// <summary>Runs a server on its own thread, so a slow frame in the host's game never slows down the others.</summary>
-public sealed class ServerHost : IDisposable
+public sealed partial class ServerHost : IDisposable
 {
     // Windows keeps whole ranges of ports for itself, but only for TCP. The next free one can be far away.
     private const int AnyPortAttempts = 500;
@@ -62,6 +62,7 @@ public sealed class ServerHost : IDisposable
     {
         m_Running.Files.MegabytesPerSecond = ModSpeed(settings);
         m_Running.Server.ChangeSettings(settings);
+        ChangeSettingsOfPlan(settings);
     }
 
     /// <summary>Use and success of every weapon since the start, or since the mods were changed.</summary>
@@ -200,7 +201,7 @@ public sealed class ServerHost : IDisposable
     private void Loop()
     {
         GameServer server = m_Running.Server;
-        Plan? announced = null;
+        ModContent? announced = null;
         double interval = (double)Stopwatch.Frequency / server.Settings.TickRate;
         double next = Stopwatch.GetTimestamp();
         double total = 0;
@@ -214,20 +215,23 @@ public sealed class ServerHost : IDisposable
             {
                 if (plan.Now || server.ReloadRequested)
                 {
-                    m_Next = null;
+                    // Something newer may have arrived in this moment. It is next then.
+                    Interlocked.CompareExchange(ref m_Next, null, plan);
                     Replace(plan);
                     server = m_Running.Server;
+                    announced = null;
                     lastBytes = 0;
                     next = Stopwatch.GetTimestamp();
                 }
-                else if (announced != plan)
+                else if (announced != plan.Content)
                 {
-                    announced = plan;
+                    announced = plan.Content;
                     server.ReloadAfterMatch();
                     server.Announce("mods.after_match");
                 }
             }
 
+            AnswerQuestions(server);
             long started = Stopwatch.GetTimestamp();
             server.Step();
             m_Discovery?.Poll();

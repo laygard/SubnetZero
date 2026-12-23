@@ -92,7 +92,7 @@ public sealed partial class GameServer : IDisposable
 
     public ServerAdvertisement Describe() => new(
         m_InstanceId, Protocol.Version, Protocol.GameVersion, Port, Settings.ServerName,
-        Settings.ModeId, Settings.MapId, PlayerCount, Settings.MaxPlayers, Settings.Password.Length > 0)
+        Settings.ModeId, m_Map.Id, PlayerCount, Settings.MaxPlayers, Settings.Password.Length > 0)
     {
         Mods = m_AdvertisedMods,
     };

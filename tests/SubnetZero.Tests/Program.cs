@@ -25,7 +25,7 @@ internal static class Check
         That(MathF.Abs(actual - expected) <= tolerance, $"{what}: expected {expected} +/- {tolerance}, got {actual}");
 }
 
-/// <summary>Small test runner without external packages. Usage: [filter] or --load players seconds, or --swarm players megabytes, or --balance minutes [file], or --scan.</summary>
+/// <summary>Small test runner without external packages. Usage: [filter] or --load players seconds [port of a running server], or --swarm players megabytes, or --balance minutes [file], or --scan.</summary>
 internal static class Program
 {
     private static int Main(string[] args)
@@ -33,6 +33,11 @@ internal static class Program
         if (args is ["--load", string players, string seconds])
         {
             return LoadTest.Run(int.Parse(players), int.Parse(seconds)) ? 0 : 1;
+        }
+
+        if (args is ["--load", string guests, string duration, string port])
+        {
+            return LoadTest.Run(int.Parse(guests), int.Parse(duration), int.Parse(port)) ? 0 : 1;
         }
 
         if (args is ["--swarm", string clients, string megabytes])

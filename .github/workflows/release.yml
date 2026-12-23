@@ -1,0 +1,230 @@
+name: Release
+
+# A tag such as v0.1.0 builds all packages. Two ways lead to a release:
+# - The owner publishes a new release with a new tag on the website. The packages are added to it.
+# - The tag is pushed. Then this creates a DRAFT, which the owner checks and publishes.
+# Started by hand or by a pull request it is a trial run: the same packages, but only as artifacts of the run.
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths: [".github/workflows/release.yml", "tools/release/**", "packaging/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  # A release is always finished, only trial runs make way for newer ones.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+
+jobs:
+  version:
+    name: Check version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.version.outputs.code }}
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: version
+        env:
+          TAG: ${{ github.event_name == 'push' && github.ref_name || '' }}
+        run: |
+          set -euo pipefail
+          tools/release/check-version.sh "$TAG" | tee -a "$GITHUB_OUTPUT"
+
+  # Exactly the packages that CI has tested on both systems, nothing is built twice.
+  game:
+    name: Game
+    needs: version
+    uses: ./.github/workflows/ci.yml
+    # Only upper limit: ci.yml itself allows reading, except for its job that shows screenshots in pull requests.
+    permissions:
+      contents: write
+
+  server:
+    name: Server (${{ matrix.system }})
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        # Each one is built where it can also be started.
+        include:
+          - { system: win-x64, os: windows-latest }
+          - { system: linux-x64, os: ubuntu-latest }
+          - { system: linux-arm64, os: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    env:
+      CODE: ${{ needs.version.outputs.code }}
+      VERSION: ${{ needs.version.outputs.version }}
+      SYSTEM: ${{ matrix.system }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Build
+        run: |
+          set -euo pipefail
+          dotnet publish src/DedicatedServer -c Release -r "$SYSTEM" --self-contained true -p:PublishSingleFile=true -p:DebugType=embedded -o server
+          cp -R mods server/
+      - name: Start it for a moment
+        run: |
+          set -euo pipefail
+          # From another folder, because it has to find its mods by itself.
+          server="$PWD/server/subnetzero-server"
+          cd "$RUNNER_TEMP"
+          "$server" --name Release --map base:arena --bots 4 --seconds 5 | tee server.log
+          grep -F "SubnetZero $CODE server" server.log
+      - name: Pack
+        run: tools/release/pack.sh server "$SYSTEM" "$VERSION" server packages
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-server-${{ matrix.system }}
+          path: packages
+          if-no-files-found: error
+
+  pack:
+    name: Pack game (${{ matrix.system }})
+    needs: [version, game]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: windows, os: ubuntu-latest, artifact: SubnetZero-Windows }
+          - { system: linux, os: ubuntu-latest, artifact: SubnetZero-Linux }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      SYSTEM: ${{ matrix.system }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ matrix.artifact }}
+          path: download
+      - name: Unpack
+        run: |
+          set -euo pipefail
+          case "$SYSTEM" in
+            windows) mv download game ;;
+            linux) tar -xzf download/linux.tar.gz && mv linux game && test -x game/SubnetZero.x86_64 ;;
+          esac
+          ls -l game
+      - name: Pack
+        run: tools/release/pack.sh game "$SYSTEM" "$VERSION" game packages
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-game-${{ matrix.system }}
+          path: packages
+          if-no-files-found: error
+
+  installer:
+    name: Installer for Windows
+    needs: [version, pack]
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      CODE: ${{ needs.version.outputs.code }}
+      # Otherwise the shell turns options such as /DIR into paths.
+      MSYS2_ARG_CONV_EXCL: "*"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: package-game-windows
+          path: download
+      - name: Build
+        run: |
+          set -euo pipefail
+          7z x -bso0 "download/SubnetZero-$VERSION-windows.zip"
+          compiler="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
+          if [ ! -f "$compiler" ]; then choco install innosetup --no-progress -y; fi
+          here=$(cygpath -w "$PWD")
+          "$compiler" "/DVersion=$VERSION" "/DCode=$CODE" "/DSource=$here\\SubnetZero-$VERSION-windows" "/O$here\\packages" packaging/windows/SubnetZero.iss
+      - name: Install, start and remove it
+        run: |
+          set -euo pipefail
+          target="$RUNNER_TEMP/installed"
+          "packages/SubnetZero-$VERSION-windows-setup.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART "/DIR=$(cygpath -w "$target")"
+          test -s "$target/SubnetZero.exe" && test -s "$target/mods/base/mod.json"
+          "$target/SubnetZero.exe" --headless -- --autotest host > host.log 2>&1 & host=$!
+          "$target/SubnetZero.exe" --headless -- --autotest join > join.log 2>&1 || { cat host.log join.log; exit 1; }
+          wait $host || { cat host.log join.log; exit 1; }
+          "$target/unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES
+          for i in $(seq 20); do [ -e "$target/SubnetZero.exe" ] || break; sleep 1; done
+          test ! -e "$target/SubnetZero.exe"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-installer
+          path: packages
+          if-no-files-found: error
+
+  release:
+    name: Release
+    needs: [version, server, pack, installer]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: package-*
+          path: packages
+          merge-multiple: true
+      - name: Checksums
+        working-directory: packages
+        run: |
+          set -euo pipefail
+          test "$(ls | wc -l)" -eq 6
+          sha256sum -- * > ../SHA256SUMS
+          mv ../SHA256SUMS .
+          cat SHA256SUMS
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ needs.version.outputs.version }}
+          path: packages
+          if-no-files-found: error
+      - name: Add to the release or create a draft
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          sed "s/@VERSION@/$VERSION/g" tools/release/notes.md > notes.md
+          # A second run for the same tag renews a draft. Packages that are already published are never replaced.
+          state=$(gh release view "$TAG" --json isDraft,assets --jq 'if .isDraft then "draft" elif (.assets | length) == 0 then "empty" else "full" end' 2> /dev/null || echo none)
+          case "$state" in
+            none)
+              options=()
+              case "$VERSION" in *-*) options+=(--prerelease) ;; esac
+              gh release create "$TAG" packages/* --draft --verify-tag --title "SubnetZero $VERSION" --notes-file notes.md "${options[@]}" ;;
+            draft) gh release upload "$TAG" packages/* --clobber ;;
+            empty)
+              # Published on the website. What the owner has written there stays.
+              gh release upload "$TAG" packages/*
+              text=$(gh release view "$TAG" --json body --jq .body)
+              if [ -z "$text" ]; then gh release edit "$TAG" --notes-file notes.md; fi ;;
+            *) echo "::error::$TAG is already published"; exit 1 ;;
+          esac
