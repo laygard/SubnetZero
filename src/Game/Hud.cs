@@ -57,7 +57,6 @@ public sealed partial class Hud : Control
     private double m_ControlsLeft = ControlsSeconds;
     private double m_Delta;
     private string? m_FireMode;
-    private bool m_CenterIsLow;
 
     public Hud(UserSettings settings)
     {
@@ -119,8 +118,7 @@ public sealed partial class Hud : Control
         m_Status = Place(15, LayoutPreset.TopLeft, new Vector2(30, 318), color: HudTheme.Dim);
         m_Host = Place(20, LayoutPreset.TopLeft, new Vector2(30, 344));
         m_Phase = Place(22, LayoutPreset.CenterTop, new Vector2(0, 134), HorizontalAlignment.Center, HudTheme.Accent);
-        m_Banner = Place(38, LayoutPreset.CenterTop, new Vector2(0, 157), HorizontalAlignment.Center);
-        m_CenterIsLow = false;
+        m_Banner = Place(38, LayoutPreset.CenterTop, new Vector2(0, 162), HorizontalAlignment.Center);
         m_Center = Place(26, LayoutPreset.Center, new Vector2(0, 120), HorizontalAlignment.Center);
         m_Controls = Place(17, LayoutPreset.CenterBottom, new Vector2(0, -212), HorizontalAlignment.Center);
         m_ModLines = Place(20, LayoutPreset.CenterLeft, new Vector2(28, 60));
@@ -203,16 +201,11 @@ public sealed partial class Hud : Control
         ShowOwn(client, view, playing, menuOpen, ghost);
 
         string phase = Loca.Text($"phase.{client.Phase}");
-        m_Phase.Text = !playing || m_BannerLeft > 0 || phase.StartsWith("phase.", StringComparison.Ordinal) ? "" : phase;
+        // A menu covers the middle of the screen, so its messages move up.
+        m_Phase.Text = playing && menuOpen && m_NoticeLeft > 0 ? m_Notice
+            : !playing || m_BannerLeft > 0 || phase.StartsWith("phase.", StringComparison.Ordinal) ? "" : phase;
         m_Banner.Text = !playing ? FormatResult(client) : m_BannerLeft > 0 ? m_BannerText : "";
-        m_Center.Text = playing && !table ? CenterText(client, ghost is not null) : "";
-        // The large menus lie over the middle of the screen, below them there is room.
-        if (m_CenterIsLow != menuOpen)
-        {
-            m_CenterIsLow = menuOpen;
-            (m_Center.AnchorTop, m_Center.AnchorBottom) = menuOpen ? (1, 1) : (0.5f, 0.5f);
-            (m_Center.OffsetTop, m_Center.OffsetBottom) = menuOpen ? (-186, -186) : (120, 120);
-        }
+        m_Center.Text = playing && !table && !menuOpen ? CenterText(client, ghost is not null) : "";
     }
 
     private void ShowOwn(GameClient client, in HudView view, bool playing, bool menuOpen, GhostState? ghost)

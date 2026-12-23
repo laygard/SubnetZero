@@ -242,6 +242,13 @@ public sealed partial class TextMenu : Control
 
     private void ShowPane()
     {
+        if (Input.MouseMode == Input.MouseModeEnum.Captured)
+        {
+            // The player looks around at the same time and needs the middle of the screen.
+            m_Pane.Clear();
+            return;
+        }
+
         MenuPreview? preview = m_Marked > 0 && m_Marked <= m_Previews.Count ? m_Previews[m_Marked - 1] : null;
         preview ??= m_Page?.Preview?.Invoke() ?? m_Previews.FirstOrDefault(entry => entry is not null);
         float left = m_Corner.X + m_Panel.GetCombinedMinimumSize().X + PaneGap;
