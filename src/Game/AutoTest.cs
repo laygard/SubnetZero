@@ -147,7 +147,7 @@ public sealed partial class AutoTest : Node
         if (m_Time >= m_DoneAt)
         {
             GameClient client = m_Main.Session.Client;
-            bool complete = client.Content.Characters.Count == 2 && client.Content.Mods.Count == 6;
+            bool complete = client.Content.Characters.Count == 3 && client.Content.Mods.Count == 6;
             Finish(complete, $"search, join, mods ({client.Progress.Received / 1024} KB loaded), movement, hits and match end; ping {client.PingMilliseconds:F1} ms");
         }
     }
