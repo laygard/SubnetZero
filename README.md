@@ -1,58 +1,79 @@
+<p align="center"><img src="docs/bilder/kopf-en.jpg" alt="SubnetZero. This game stays on the LAN." width="100%"></p>
+
+<p align="center">
+<a href="https://github.com/laygard/SubnetZero/releases"><img src="docs/bilder/windows.png" alt="Windows" height="56"></a>
+<a href="https://github.com/laygard/SubnetZero/releases"><img src="docs/bilder/linux.png" alt="Linux" height="56"></a>
+<a href="https://github.com/laygard/SubnetZero/releases"><img src="docs/bilder/server.png" alt="Server" height="56"></a>
+</p>
+
+**English** · [Deutsch](README.de.md)
+
 # SubnetZero
 
-A moddable tactical shooter for LAN parties: round-based, with a weapon buy phase each round, plus party modes such as Gun Game, TTT and Prop Hunt.
+Terrorists against a counter-terror unit: every round you buy weapons, make a plan with your team and go in. And when nobody wants to plan any more, there are the party modes. All on your own network, without an account and without the internet.
 
-> **Status: early prototype (phase 9 of 10).** You can host, find each other on the LAN and play seven modes, alone against bots or together, with 39 weapons on six maps: deathmatch and gun game (both also in teams), TTT, prop hunt, and the round-based tactical mode with money, grenades and two target sites. (TTT and prop hunt need real players.) Mods work: maps, characters, weapons, skins and Lua scripts, sent to all players automatically by the host and passed on between them. Mods in C# are installed by hand. All sounds are calculated, not recorded.
+> **Early prototype.** You can host, find each other on the LAN and play all seven modes. Maps, characters and weapons are still being refined.
 
-## Play
+## Playing in three steps
 
-1. Download the package for your system from [Releases](https://github.com/laygard/SubnetZero/releases) and unpack all of it. Everybody needs the same version. (No release yet? The builds of the latest test run are under "Actions".)
-2. Start `SubnetZero.exe` (Windows), `SubnetZero.x86_64` (Linux) or `SubnetZero.app` (macOS). The game is not signed, so the first start needs a confirmation. Windows: "More info", "Run anyway". macOS: System Settings, Privacy & Security, "Open Anyway".
-3. Press `1` to find a game on your network, or `2` and then `1` to host one. Allow the firewall for private networks.
+1. **Get it.** Load the package for your system from [Releases](https://github.com/laygard/SubnetZero/releases). For Windows there is an installer and a version to unpack, for Linux an archive. Everybody needs the same version.
+2. **One hosts.** <kbd>2</kbd> Create game, then <kbd>1</kbd> Start. Allow the firewall for private networks.
+3. **The others join.** <kbd>1</kbd> Find game, press a digit, done. Missing mods come by themselves.
 
-No server in the list? Use "Enter address" with the address shown on the left of the host's screen. The host needs UDP 47770, UDP 47771 and TCP 47771. More help: [player guide](docs/SPIELANLEITUNG.md) (German).
+The game is not signed, so Windows warns at the first start: **More info**, then **Run anyway**. No server in the list? Everybody has to be in the same network, not in a guest Wi-Fi. More in the [player guide](docs/SPIELANLEITUNG.md) (German).
 
-## Features
+## Seven modes
 
-- **LAN only:** no internet connection or account needed. Host with a few clicks, and others find the server automatically.
-- **Up to 32 players,** including bots. For larger groups there is a [dedicated server](docs/SERVER.md), measured with [64 and 128 simulated players](docs/LASTTEST.md).
-- **Fully moddable:** maps, characters, weapons, skins and game mechanics. The base game is itself a mod.
-- **Automatic mod distribution** from the host and between clients. C# mods are the exception and must be installed by hand.
-- **Everything configurable** when hosting: maps, money, bots, rules.
-- **Simple text menus** that work entirely with number keys.
-- **Windows, Linux and macOS.**
+| | |
+|---|---|
+| **Tactical** | Two teams, two sites, little money. The first team with nine rounds wins. |
+| **Deathmatch** | Pick a weapon and go, alone or in teams. |
+| **Gun Game** | Every kill brings the next weapon, the last one takes the knife. Alone or in teams. |
+| **TTT** | Who is the traitor? From 3 players, without bots. |
+| **Prop Hunt** | Hide as a waste bin, a chair or a potted plant. From 2 players, without bots. |
 
-Built with Godot 4 and C#. Mods use data files, Lua or C#.
+Up to 32 players, including bots. They fill empty places in tactical, deathmatch and gun game.
 
-## Documents
+## Six maps, all our own
 
-All are currently in German:
+<img src="docs/bilder/maps-en.jpg" alt="Caravanserai, Fishing village, Lido and Power plant" width="100%">
 
-- [Player guide](docs/SPIELANLEITUNG.md)
-- [Dedicated server](docs/SERVER.md)
-- [Concept](docs/SubnetZero-Konzept.md)
-- [Build specification](docs/SubnetZero-Bauauftrag.md)
-- [Test guide for phase 1](docs/TEST-PHASE-1.md)
-- [Test guide for phase 2](docs/TEST-PHASE-2.md)
-- [Test guide for phase 3](docs/TEST-PHASE-3.md)
-- [Test guide for phase 4](docs/TEST-PHASE-4.md)
-- [Test guide for phase 7](docs/TEST-PHASE-7.md)
-- [Test guide for phase 8](docs/TEST-PHASE-8.md)
-- [Test guide for phase 9](docs/TEST-PHASE-9.md)
-- [All weapons and their values](docs/WAFFEN.md)
-- [Guide for making mods](docs/MODS.md), with [examples](mods/examples) and [one in C#](examples/example_streak)
-- [Decisions](docs/ENTSCHEIDUNGEN.md)
+Plus arena and test hall for quick rounds. Chairs, crates, bottles and gas bottles break, and in prop hunt one of them may be the person next to you.
 
-## Contributing
+## 39 weapons and a chicken
 
-Ideas and feedback are welcome as issues. How to build and test is described in [CONTRIBUTING.md](CONTRIBUTING.md). Please do not submit content from other games, or assets whose license does not allow redistribution.
+<img src="docs/bilder/waffen-en.png" alt="All 39 weapons" width="100%">
 
-## License
+No real manufacturers, but recoil, spread and penetration. Three keys, one rifle: <kbd>B</kbd> <kbd>4</kbd> <kbd>3</kbd> buys the Falke R5. All values are in the [weapon overview](docs/WAFFEN.md) (German). The rubber chicken belongs to the fun mod, which is off by default.
 
-Code is licensed under the [GNU GPL v3.0](LICENSE). Assets will be listed separately with their source and license.
+## One has the mod, soon everybody has
 
----
+<img src="docs/bilder/mods-en.png" alt="The host hands out the parts of a mod, the players swap the rest" width="100%">
 
-## Deutsch
+Maps, characters, weapons, skins and rules: everything can be changed, even the base game is a mod. One can be as small as this:
 
-SubnetZero ist ein modbarer Taktik-Shooter für LAN-Partys mit Waffenkauf pro Runde und Party-Modi wie Gun Game, TTT und Prop Hunt. Bisher gibt es einen frühen Prototyp: hosten, sich im LAN finden und Deathmatch, Gun Game (beide auch im Team), TTT, Prop Hunt oder den Taktik-Modus mit Runden, Geld und Granaten spielen, mit 39 Waffen, auf sechs Maps und auf Wunsch mit Bots. Eigene Maps, Figuren, Waffen, Skins und Lua-Skripte funktionieren schon und werden automatisch verteilt, vom Host und zwischen den Mitspielern, siehe [Mod-Anleitung](docs/MODS.md). Alle Klänge sind berechnet, nicht aufgenommen. Ideen und Rückmeldungen sind als Issue willkommen.
+```json
+{ "change": "base:rifle_allround", "fireRateRpm": 900 }
+```
+
+Game mechanics are written in Lua. Mods in C# may do anything on your computer, so they never come automatically, only by hand and with a warning. Start with the [guide for mods](docs/MODS.md) (German), the [examples](mods/examples) and [one in C#](examples/example_streak).
+
+## 8 of 10 ports taken
+
+<img src="docs/bilder/ports.png" alt="" width="100%">
+
+Done: network, deathmatch, mods, tactical, bots, gun game, TTT and prop hunt, sharing of mods. In progress: weapons, maps and graphics. Then comes the polish. Tested on Windows and Linux, macOS is paused for now. For large rounds there is a [dedicated server](docs/SERVER.md), measured with [64 and 128 simulated players](docs/LASTTEST.md).
+
+## Join in
+
+Playing and telling us what is wrong helps most: just open an [issue](https://github.com/laygard/SubnetZero/issues). How to build and test is described in [CONTRIBUTING.md](CONTRIBUTING.md). Please no content from other games and nothing that may not be passed on.
+
+<details><summary>All documents (German)</summary>
+
+- [Player guide](docs/SPIELANLEITUNG.md), [Server](docs/SERVER.md), [Guide for mods](docs/MODS.md), [Weapons](docs/WAFFEN.md)
+- [Concept](docs/SubnetZero-Konzept.md), [Build specification](docs/SubnetZero-Bauauftrag.md), [Decisions](docs/ENTSCHEIDUNGEN.md)
+- Test guides: [phase 1](docs/TEST-PHASE-1.md), [phase 2](docs/TEST-PHASE-2.md), [phase 3](docs/TEST-PHASE-3.md), [phase 4](docs/TEST-PHASE-4.md), [phase 5](docs/TEST-PHASE-5.md), [phase 6](docs/TEST-PHASE-6.md), [phase 7](docs/TEST-PHASE-7.md), [phase 8](docs/TEST-PHASE-8.md), [phase 9](docs/TEST-PHASE-9.md)
+
+</details>
+
+Built with Godot 4 and C#. The code is under the [GPL-3.0](LICENSE), our own models, pictures and sounds are under CC0, see [ASSETS.md](ASSETS.md).

@@ -319,7 +319,7 @@ Am schnellsten geht es mit `tools/assets/character.py`: Das Skript erzeugt Skele
 
 `materials` nennt die Materialnamen im Modell. Die Farbe ersetzt das alte Bild, die feinen Strukturen bleiben erhalten. Mit `albedo` (und auf Wunsch `normal` und `orm`) kannst du eigene Bilder angeben. Sie werden von außen aufgelegt, du brauchst also keine UV-Karte.
 
-Materialien der Waffen: `metal`, `steel`, `polymer`, `wood`, `glass`. Bei manchen heißt das Gehäuse `body`, `body.001` oder `polymer.001`, farbige Markierungen `mark` oder `stripe`. Welche ein Modell hat, zeigt Blender oder ein glTF-Betrachter. Unbekannte Namen bleiben ohne Wirkung. Materialien der beiden Figuren `base:operator` und `base:raider`: `team`, `jacket`, `trousers`, `vest`, `gear`, `glove` (auch die Sturmhaube), `boots`, `sole`, `skin`, bei `base:operator` zusätzlich `helmet` und `lens`.
+Materialien der Waffen: `metal`, `steel`, `polymer`, `wood`, `glass`. Farbige Markierungen `mark` oder `stripe`. Welche ein Modell hat, zeigt Blender oder ein glTF-Betrachter. Unbekannte Namen bleiben ohne Wirkung. Materialien der beiden Figuren `base:operator` und `base:raider`: `team`, `jacket`, `trousers`, `vest`, `gear`, `glove` (auch die Sturmhaube), `boots`, `sole`, `skin`, bei `base:operator` zusätzlich `helmet` und `lens`.
 
 Ausgewählt werden Figuren und Skins im Spiel über **Esc → Aussehen**.
 
