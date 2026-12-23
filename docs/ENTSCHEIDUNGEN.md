@@ -21,6 +21,11 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Waffenklänge | Berechnet statt aufgenommen, drei Fassungen je Schuss, eigene für die Ferne | Echte Aufnahmen kann eine Mod ohne Code ersetzen. |
 | Himmel | Eigener Shader mit Wolken, die stillstehen | Bewegte Wolken würden die Spiegelungen in jedem Bild neu berechnen. |
 | Grafik der Map | Farbe, Schmutz und Schatten stecken in den Ecken des Modells | So reichen wenige Materialien. Ein Test vergleicht Modell und Kollision. |
+| Neue Maps | Freibad, Karawanserei und Fischerdorf haben eigene Grundrisse und eigene Namen | Maps anderer Spiele gehören deren Herstellern, auch als Nachbau. Nur die Stimmung darf an bekannte LAN-Maps erinnern. |
+| Licht | Steht als `light` in der Map-Datei, mit Grenzen für Helligkeit und Dunst | Jede Map bekommt ihre Tageszeit, und keine kann so dunkel oder neblig sein, dass man niemanden sieht. |
+| Wasser | Nur Aussehen, ohne Kollision und ohne Schwimmen | Client und Server müssen dafür nichts Neues berechnen. |
+| Figuren | Der Server legt die Figur nach der Seite fest: Angreifer sind Terroristen, Verteidiger die Anti-Terror-Einheit | Beim Seitenwechsel wechselt die Kleidung mit. Teams erkennt man an Tuch und Armbinde. |
+| Figuren in TTT und Prop Hunt | Alle sehen gleich aus | Kleidung würde die Rolle verraten. |
 | Statistik | Zählt der Server, sichtbar für den Host unter `Esc` → „Waffenstatistik“. Werte aus Bot-Duellen stehen in [WAFFEN.md](WAFFEN.md) | Grundlage, um Preise und Schaden nach echten Runden anzupassen. |
 
 ## Phase 8
