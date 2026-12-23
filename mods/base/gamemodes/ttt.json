@@ -4,6 +4,7 @@
   "teams": 0,
   "respawn": false,
   "freeWeapons": false,
+  "character": "base:raider",
   "drops": true,
   "bots": false,
   "secret": true,
