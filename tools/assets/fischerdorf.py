@@ -130,7 +130,7 @@ def house(x0, z0, x1, z1, base, height, tint, shutters=SEA_GREEN, floor_doors=()
         if name not in sides:
             continue
         length = face.end - face.start
-        face.box(face.start, base, face.end, base + 0.45, -0.02, 0.03, PAVING, shade(STONE, 0.95), 0.01, 1.2)
+        face.box(face.start, base - 0.03, face.end, base + 0.45, -0.02, 0.014, PAVING, shade(STONE, 0.95), 0.01, 1.2)
         face.box(face.start - 0.02, base + height - 0.22, face.end + 0.02, base + height, -0.02, 0.1, STUCCO, WHITEWASH, 0.02, 2)
         face.dirt(face.start, face.end, base + 0.44, 0.55, 0.45, 0.004)
         for _ in range(round(length / 2.2)):
@@ -165,7 +165,7 @@ def room(x0, z0, x1, z1, base, height, tint, doors, shutters=SEA_GREEN, light=No
         for q, s in ((z0 + thick, b), (d, z1 - thick)) if a < x < c else ((z0 + thick, z1 - thick),):
             mesh.rod((x, top - 0.06, q), (x, top - 0.06, s), 0.07, WOOD, shade(BEAM, random.uniform(0.85, 1.05)), 8, False)
     # Row of tiles along the edge of the roof
-    for low, high in (((x0 - 0.2, z0 - 0.2), (x1 + 0.2, z0 + 0.25)), ((x0 - 0.2, z1 - 0.25), (x1 + 0.2, z1 + 0.2)), ((x0 - 0.2, z0 + 0.25), (x0 + 0.25, z1 - 0.25)), ((x1 - 0.25, z0 + 0.25), (x1 + 0.2, z1 - 0.25))):
+    for low, high in (((x0 - 0.12, z0 - 0.12), (x1 + 0.12, z0 + 0.25)), ((x0 - 0.12, z1 - 0.25), (x1 + 0.12, z1 + 0.12)), ((x0 - 0.12, z0 + 0.25), (x0 + 0.25, z1 - 0.25)), ((x1 - 0.25, z0 + 0.25), (x1 + 0.12, z1 - 0.25))):
         mesh.box((low[0], top + 0.24, low[1]), (high[0], top + 0.36, high[1]), ROOF, (255, 250, 244), 0.02, 1.2)
     outer = np.array((x0, base, z0), dtype=float), np.array((x1, top, z1), dtype=float)
     for face in around(*outer):
@@ -222,7 +222,7 @@ def fish(x, y, z, length, tint):
 def boat_shed():
     """Wooden shed on the quay with a boat on trestles. Open to the slipway and at both ends."""
     x0, x1, z0, z1, top = 6, 15, 9.5, 15.5, 3.8
-    boards = (196, 214, 208)
+    boards = (255, 255, 255)
     plan.wall(x0, z0, x1, z0 + 0.2, 0, top, WOOD, boards, [(7.2, 8.8, 1.1, 2.2), (12.2, 13.8, 1.1, 2.2)], 0.01)
     plan.wall(x0, z1 - 0.2, x1, z1, 0, top, WOOD, boards, [(8.4, 12.6, 0, 3.0)], 0.01)
     plan.wall(x0, z0 + 0.2, x0 + 0.2, z1 - 0.2, 0, top, WOOD, boards, [(12.2, 14.2, 0, 2.5)], 0.01)

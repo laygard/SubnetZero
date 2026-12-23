@@ -407,11 +407,16 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         bool climbs = m_Corner + 1 < m_Path.Count && m_Path[m_Corner + 1].Y > corner.Y + 0.1f;
         bool drops = state.OnGround && state.Position.Y - corner.Y > 0.6f;
         bool last = m_Corner + 1 >= m_Path.Count;
-        if (way.Length() < (drops ? 0.08f : climbs ? 0.2f : CornerReached)
-            && (drops || last || way.Length() < 0.15f || grid.CanWalkStraight(state.Position, m_Path[m_Corner + 1])))
+        if (way.Length() < (drops ? 0.08f : climbs ? 0.2f : CornerReached))
         {
-            m_Corner++;
-            return new BotCommand(buttons | InputButtons.Forward, m_Yaw, m_Pitch, slot);
+            if (drops || last || way.Length() < 0.08f || grid.CanWalkStraight(state.Position, m_Path[m_Corner + 1]))
+            {
+                m_Corner++;
+                return new BotCommand(buttons | InputButtons.Forward, m_Yaw, m_Pitch, slot);
+            }
+
+            // A tight turn, for example into a door: slowly to the exact place.
+            buttons |= InputButtons.Walk;
         }
 
         // Look where it goes next, or to the place where somebody disappeared.

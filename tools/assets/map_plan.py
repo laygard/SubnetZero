@@ -146,6 +146,15 @@ class Plan:
         """Good place for something loose, against a wall if yaw looks away from one."""
         self.places.append({"position": [round(x, 2), round(y, 2), round(z, 2)], "yaw": yaw, "fits": list(kinds)})
 
+    def is_free(self, place):
+        """Whether something small stands on solid ground there, not in a wall and not on a starting point."""
+        x, y, z = place["position"]
+        room = 0.2 if {"bottle", "mug"} & set(place["fits"]) else 0.25
+        stands = any(low[0] <= x <= high[0] and low[2] <= z <= high[2] and abs(high[1] - y) < 0.09 for low, high, _ in self.boxes)
+        blocked = any(low[0] < x + room and high[0] > x - room and low[2] < z + room and high[2] > z - room and low[1] < y + 0.3 and high[1] > y + 0.06 for low, high, _ in self.boxes)
+        start = any(math.hypot(x - s["position"][0], z - s["position"][2]) < 0.8 and abs(y - s["position"][1]) < 1 for s in self.spawns)
+        return stands and not blocked and not start
+
     # ---------- Files ----------
 
     def text(self):
@@ -172,6 +181,9 @@ class Plan:
         os.makedirs(os.path.join(here, "decor_places"), exist_ok=True)
         walk = Walk(self)
         walk.report()
+        before = len(self.places)
+        self.places = [p for p in self.places if self.is_free(p)]
+        print(f"   {len(self.places)} places for decoration, {before - len(self.places)} left out because something stands there")
         with open(os.path.join(here, "decor_places", f"{self.name}.json"), "w", encoding="utf-8") as file:
             file.write('{\n  "map": "base:' + self.name + '",\n  "places": [\n' + ",\n".join("    " + json.dumps(p) for p in self.places) + "\n  ]\n}\n")
         if not glb:

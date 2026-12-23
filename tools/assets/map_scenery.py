@@ -8,7 +8,7 @@ from geometry import linear, quads, unit
 from map_kit import mesh, random
 
 GRASS, STUCCO, SAND, PAVING, TILES, ROOF = "base:grass", "base:stucco", "base:sand", "base:paving", "base:tiles", "base:roof_tiles"
-BARK, TIMBER = (214, 190, 164), (226, 188, 150)
+BARK, TIMBER = (128, 102, 78), (226, 188, 150)
 
 
 def colored(material, positions, normals, faces, tints, uv=None):
@@ -64,8 +64,8 @@ def tree(x, z, y=0.0, height=6.5, radius=2.4, tint=(150, 186, 104), trunk=0.17, 
     """Broad-leaved tree: a few clumps of different size on strong branches. With a plan its trunk stops players and shots."""
     lean = random.uniform(-0.25, 0.25, 2)
     middle = np.array((x + lean[0], y + height - radius * 0.85, z + lean[1]))
-    mesh.lathe((x, y - 0.05, z), (0, 1, 0), [(0, trunk * 1.35), (0.35, trunk * 1.05), (2.4, trunk * 0.9)], kit.WOOD, bark, 10, False)
-    mesh.tube([(x, y + 2.3, z), (x + lean[0] * 0.15, y + 3.2, z + lean[1] * 0.15), middle], trunk * 0.72, kit.WOOD, bark, 7)
+    mesh.lathe((x, y - 0.05, z), (0, 1, 0), [(0, trunk * 1.35), (0.35, trunk * 1.05), (2.4, trunk * 0.9)], STUCCO, bark, 10, False)
+    mesh.tube([(x, y + 2.3, z), (x + lean[0] * 0.15, y + 3.2, z + lean[1] * 0.15), middle], trunk * 0.72, STUCCO, bark, 7)
     clumps = [(middle + (0, radius * 0.38, 0), radius * 0.62)]
     count = 6
     for i in range(count):
@@ -75,7 +75,7 @@ def tree(x, z, y=0.0, height=6.5, radius=2.4, tint=(150, 186, 104), trunk=0.17, 
     share = sum(r * r for _, r in clumps)
     for place, size in clumps:
         if place[1] - y > 3.0:
-            mesh.tube([(x + lean[0] * 0.2, y + 3.15, z + lean[1] * 0.2), (middle + place) / 2 - (0, radius * 0.1, 0), place], trunk * 0.3, kit.WOOD, bark, 5)
+            mesh.tube([(x + lean[0] * 0.2, y + 3.15, z + lean[1] * 0.2), (middle + place) / 2 - (0, radius * 0.1, 0), place], trunk * 0.3, STUCCO, bark, 5)
         core(place, size * 0.62, kit.shade(tint, 0.5))
         number = max(12, round(leaves * size * size / share))
         leaf_cloud(place, size, number, 1.9 * size / math.sqrt(number / 14), tint)
@@ -92,7 +92,7 @@ def palm(x, z, y=0.0, height=6.0, tint=(104, 128, 62), fronds=15, plan=None, dat
     for i in range(int(height / 0.28)):
         profile += [(i * 0.28, 0.17), (i * 0.28 + 0.24, 0.205)]
     top = np.array((x + lean[0], y + height, z + lean[1]))
-    mesh.lathe((x, y - 0.05, z), top - (x, y, z), profile, kit.WOOD, (246, 222, 190), 9, False)
+    mesh.lathe((x, y - 0.05, z), top - (x, y, z), profile, STUCCO, (166, 132, 96), 9, False)
     for i in range(fronds):
         turn = 2 * math.pi * i / fronds + random.uniform(-0.15, 0.15)
         up = random.uniform(0.15, 1.15)
@@ -173,7 +173,8 @@ def cloth(corners, tint, second=None, sag=0.25, wide=9, deep=7, stripes=6):
     across, along = np.gradient(points, axis=0), np.gradient(points, axis=1)
     normals = np.cross(along, across)
     normals /= np.linalg.norm(normals, axis=2, keepdims=True)
-    normals *= np.where(normals[..., 1:2] < 0, -1, 1)
+    # One side for the whole cloth, also if it hangs upright
+    normals *= -1 if normals[..., 1].mean() < 0 else 1
     if second is None:
         mesh.add("cloth", points.reshape(-1, 3), normals.reshape(-1, 3), quads(np.arange(u.size).reshape(u.shape)), tint)
         return
