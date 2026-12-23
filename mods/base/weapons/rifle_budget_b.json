@@ -4,6 +4,7 @@
   "model": "assets/weapons/rifle_budget_b.glb",
   "class": "rifle",
   "slot": 1,
+  "side": "defenders",
   "menuPosition": 2,
   "price": 2000,
   "armorPenetration": 0.72,

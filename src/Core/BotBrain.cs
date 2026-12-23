@@ -30,6 +30,8 @@ public readonly record struct BotCommand(InputButtons Buttons, float Yaw, float 
 /// <summary>Turns what a bot perceives into the same inputs a player would give. Has no other influence on the game.</summary>
 public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, BotSkill skill, int seed)
 {
+    /// <summary>Usual value. Bots shoot a little too high or low if the host changes it.</summary>
+    private const float Gravity = 15;
     private const double LongestStandSeconds = 6;
     private const float ForgetSeconds = 6;
     private const float StuckSeconds = 0.7f;
@@ -203,6 +205,14 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         Vector3 point = enemy.Position + new Vector3(0, m_AimAtHead ? height - 0.17f : height * 0.68f, 0);
         Vector3 way = point - state.EyePosition;
         float distance = MathF.Max(way.Length(), 0.1f);
+        if (weapon.Projectile is ProjectileInfo thrown)
+        {
+            // It flies in an arc. What explodes only has to land at the feet.
+            point = thrown.Radius > 0 ? enemy.Position + new Vector3(0, 0.3f, 0) : point;
+            float seconds = distance / thrown.Speed;
+            way = point - state.EyePosition + new Vector3(0, 0.5f * Gravity * thrown.Gravity * seconds * seconds, 0);
+            distance = MathF.Max(way.Length(), 0.1f);
+        }
 
         // The aim wanders around the target and gets steadier the longer it is in view.
         float calm = 1 / (1 + (MathF.Max(0, (float)(time - m_TargetSince)) * 0.9f));
@@ -283,7 +293,9 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
     private byte BestSlot(in PlayerState state, float distance)
     {
         WeaponSlot primary = state.Primary;
-        if (!primary.IsEmpty && (primary.Magazine > 0 || (primary.Reserve > 0 && distance > 12)))
+        // Not with something that explodes when somebody is right in front.
+        bool tooClose = !primary.IsEmpty && weapons[primary.Weapon].Projectile is { Radius: > 0 } blast && distance < blast.Radius + 1.5f;
+        if (!primary.IsEmpty && !tooClose && (primary.Magazine > 0 || (primary.Reserve > 0 && distance > 12)))
         {
             return 1;
         }

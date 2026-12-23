@@ -67,6 +67,9 @@ public sealed record GameModeInfo
     public required string Id { get; init; }
     public required string NameKey { get; init; }
 
+    /// <summary>What the mode is about, in one or two sentences for the menu.</summary>
+    public string? DescriptionKey { get; init; }
+
     /// <summary>0 for everybody against everybody, 2 for two teams.</summary>
     public int Teams { get; init; }
 

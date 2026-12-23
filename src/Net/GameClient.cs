@@ -118,6 +118,9 @@ public sealed class GameClient : IDisposable
     public int Health => Own.Health;
 
     /// <summary>Numbers of weapons that are not allowed on this server.</summary>
+    /// <summary>Which side the player is on, null if both sides can buy the same.</summary>
+    public bool? IsAttacker => Own.Attacker;
+
     public IReadOnlyList<byte> BannedWeapons { get; private set; } = [];
 
     /// <summary>Name of the current phase, given by the mode.</summary>

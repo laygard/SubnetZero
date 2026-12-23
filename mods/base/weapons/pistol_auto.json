@@ -4,6 +4,7 @@
   "model": "assets/weapons/pistol_auto.glb",
   "class": "pistol",
   "slot": 2,
+  "side": "attackers",
   "menuPosition": 5,
   "price": 700,
   "armorPenetration": 0.5,

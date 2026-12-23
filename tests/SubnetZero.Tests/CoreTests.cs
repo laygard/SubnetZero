@@ -31,6 +31,31 @@ public static class CoreTests
     }
 
     [Test]
+    public static void CrouchingInTheAirReachesHigherLedges()
+    {
+        // A ledge of 1.3 m: too high for a jump, but not with the legs pulled up.
+        GameMap map = GameMap.Parse("ledge", """
+            { "boxes": [ { "center": [0, -0.5, 0], "size": [20, 1, 20], "material": "a" }, { "center": [0, 0.65, -5], "size": [6, 1.3, 6], "material": "a" } ],
+              "spawns": [ { "position": [0, 0, 0], "yaw": 0 } ] }
+            """);
+        float Climb(bool crouch)
+        {
+            var state = new PlayerState { Position = new Vector3(0, 0, -0.5f), OnGround = true, Modifiers = MovementModifiers.None };
+            for (uint tick = 1; tick < 120; tick++)
+            {
+                InputButtons buttons = InputButtons.Forward | (tick < 3 ? InputButtons.Jump : 0) | (crouch && tick is > 4 and < 60 ? InputButtons.Crouch : 0);
+                PlayerMovement.Step(ref state, new PlayerInput(tick, buttons, 0, 0, tick, 0), map, new MovementSettings(), 1 / 64f);
+                Check.That(map.IsFree(state.Bounds), $"stuck at {state.Position}");
+            }
+
+            return state.Position.Y;
+        }
+
+        Check.That(Climb(false) < 0.1f, $"a normal jump reaches {Climb(false)}");
+        Check.Near(Climb(true), 1.3f, 0.02f, "with the legs pulled up");
+    }
+
+    [Test]
     public static void LightOfAMapIsCheckedAndOptional()
     {
         static GameMap With(string light) => GameMap.Parse("room", $$"""{ "boxes": [], "spawns": [{ "position": [0, 0, 0], "yaw": 0 }]{{light}} }""");

@@ -4,6 +4,7 @@
   "model": "assets/weapons/pistol_silenced.glb",
   "class": "pistol",
   "slot": 2,
+  "side": "defenders",
   "menuPosition": 2,
   "price": 300,
   "armorPenetration": 0.5,

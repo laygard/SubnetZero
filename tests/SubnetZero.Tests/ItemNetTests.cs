@@ -33,6 +33,27 @@ internal static class ItemNetTests
     }
 
     [Test]
+    public static void EachSideHasWeaponsOfItsOwn()
+    {
+        List<Weapon> sided = TestMatch.BaseContent.Weapons.All.Where(weapon => weapon.Side is not null).ToList();
+        foreach (string side in new[] { "attackers", "defenders" })
+        {
+            Check.That(sided.Any(weapon => weapon.Side == side && weapon.Class == WeaponClass.Rifle), $"a rifle for the {side}");
+        }
+
+        using var match = new TestMatch(TestMatch.Defaults with { ModeId = "base:tactical", Rules = new Dictionary<string, double> { ["start_money"] = 9000 } });
+        TestPlayer a = match.Join("A");
+        TestPlayer b = match.Join("B");
+        match.Run(0.5);
+        Check.That(a.Client.IsAttacker == true && b.Client.IsAttacker == false, $"sides {a.Client.IsAttacker}, {b.Client.IsAttacker}");
+        a.Client.Buy("base:rifle_allround");
+        b.Client.Buy("base:rifle_allround");
+        match.Run(0.3);
+        Check.That(a.Client.State.Primary.IsEmpty && Notices(a).Contains("shop.other_side"), "only for defenders");
+        Check.That(Holds(b) == "base:rifle_allround", Holds(b));
+    }
+
+    [Test]
     public static void GrenadesHaveALimitAndAreUsedUp()
     {
         using TestMatch match = Start();

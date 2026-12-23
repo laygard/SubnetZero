@@ -1,6 +1,7 @@
 {
   "id": "base:ttt",
   "nameKey": "mode.ttt",
+  "descriptionKey": "mode.ttt.description",
   "teams": 0,
   "respawn": false,
   "freeWeapons": false,

@@ -469,6 +469,7 @@ end)
 | `shop` | Spieler haben Geld und können kaufen, sobald das Skript den Laden öffnet |
 | `drops` | Waffen fallen zu Boden und lassen sich aufheben |
 | `bannedWeapons` | Waffen, die es nur gibt, wenn der Host sie freigibt |
+| `descriptionKey` | Text, der den Modus im Menü in ein bis zwei Sätzen erklärt |
 | `partyWeapons` | `false`, wenn Spaßwaffen nicht passen. Auch der Host kann sie dann nicht freigeben |
 | `startWeapons` | Waffen zu Beginn, wenn `freeWeapons` aus ist |
 | `bots` | `false`, wenn Bots den Modus nicht spielen können. Der Host kann dann keine hinzufügen |

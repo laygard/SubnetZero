@@ -4,6 +4,7 @@
   "model": "assets/weapons/rifle_allround.glb",
   "class": "rifle",
   "slot": 1,
+  "side": "defenders",
   "default": true,
   "menuPosition": 3,
   "price": 2700,

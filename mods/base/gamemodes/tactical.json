@@ -1,6 +1,7 @@
 {
   "id": "base:tactical",
   "nameKey": "mode.tactical",
+  "descriptionKey": "mode.tactical.description",
   "teams": 2,
   "respawn": false,
   "freeWeapons": false,
@@ -25,6 +26,7 @@
     { "id": "end_time", "nameKey": "setting.end_time", "default": 5, "min": 1, "max": 60 },
     { "id": "start_money", "nameKey": "setting.start_money", "default": 800, "min": 0, "max": 100000 },
     { "id": "max_money", "nameKey": "setting.max_money", "default": 12000, "min": 0, "max": 1000000 },
+    { "id": "side_weapons", "nameKey": "setting.side_weapons", "default": 1, "min": 0, "max": 1 },
     { "id": "unlimited_money", "nameKey": "setting.unlimited_money", "default": 0, "min": 0, "max": 1 },
     { "id": "win_money", "nameKey": "setting.win_money", "default": 3000, "min": 0, "max": 100000 },
     { "id": "loss_money", "nameKey": "setting.loss_money", "default": 1500, "min": 0, "max": 100000 },

@@ -756,7 +756,7 @@ public sealed partial class GameServer : IDisposable
                     .UShort((ushort)Math.Min(Stopwatch.GetElapsedTime(session.LastHeard).TotalMilliseconds, ushort.MaxValue))
                     .Bool(session.Alive).UInt(session.Life).Float(session.SpawnYaw).Byte(session.Team).Bool(session.Alive && IsProtected(session));
                 MessageFormat.Write(m_Writer, match);
-                MessageFormat.Write(m_Writer, new OwnStatus(session.Health, (ushort)session.Armor, session.Helmet, session.Money, session.ShopOpen));
+                MessageFormat.Write(m_Writer, new OwnStatus(session.Health, (ushort)session.Armor, session.Helmet, session.Money, session.ShopOpen, SideOf(session)));
                 MessageFormat.Write(m_Writer, session.State);
 
                 int countPosition = m_Writer.Length;

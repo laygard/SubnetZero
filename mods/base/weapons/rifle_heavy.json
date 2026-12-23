@@ -4,6 +4,7 @@
   "model": "assets/weapons/rifle_heavy.glb",
   "class": "rifle",
   "slot": 1,
+  "side": "attackers",
   "menuPosition": 4,
   "price": 2900,
   "armorPenetration": 0.8,

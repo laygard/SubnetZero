@@ -21,7 +21,7 @@ public enum MatchPhase : byte
 public readonly record struct MatchState(MatchPhase Phase, ushort SecondsLeft, ushort Winner, ushort BlueKills, ushort RedKills, ushort Goal);
 
 /// <summary>What only the player itself gets to know in every snapshot.</summary>
-public readonly record struct OwnStatus(int Health, ushort Armor, bool Helmet, int Money, bool ShopOpen);
+public readonly record struct OwnStatus(int Health, ushort Armor, bool Helmet, int Money, bool ShopOpen, bool? Attacker = null);
 
 /// <summary>Something that happened once. Either a shot or, if <see cref="VictimId"/> is set, a hit.</summary>
 public readonly record struct GameEvent(
@@ -95,10 +95,10 @@ internal static class MessageFormat
         new((MatchPhase)reader.Byte(), reader.UShort(), reader.UShort(), reader.UShort(), reader.UShort(), reader.UShort());
 
     public static void Write(PacketWriter writer, in OwnStatus own) => writer
-        .Int(own.Health).UShort(own.Armor).Bool(own.Helmet).Int(own.Money).Bool(own.ShopOpen);
+        .Int(own.Health).UShort(own.Armor).Bool(own.Helmet).Int(own.Money).Bool(own.ShopOpen).Byte(own.Attacker switch { null => 0, true => 1, _ => 2 });
 
     public static OwnStatus ReadOwn(ref PacketReader reader) =>
-        new(reader.Int(), reader.UShort(), reader.Bool(), reader.Int(), reader.Bool());
+        new(reader.Int(), reader.UShort(), reader.Bool(), reader.Int(), reader.Bool(), reader.Byte() switch { 1 => true, 2 => false, _ => null });
 
     public static void Write(PacketWriter writer, in PlayerState state) => writer
         .Vector(state.Position).Vector(state.Velocity).Float(state.Yaw).Float(state.Pitch)

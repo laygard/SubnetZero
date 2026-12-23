@@ -1,6 +1,7 @@
 {
   "id": "base:deathmatch",
   "nameKey": "mode.deathmatch",
+  "descriptionKey": "mode.deathmatch.description",
   "teams": 0,
   "script": "gamemodes/deathmatch.lua"
 }

@@ -187,6 +187,7 @@
   "rotation.random": "Zufällige Reihenfolge: {0}",
   "rotation.note": "Nach jedem Match kommt die nächste Map.\nOhne Auswahl bleibt es immer dieselbe.",
   "weapons.banned": "{0}   (gesperrt)",
+  "shop.other_side": "Diese Waffe gibt es nur für die andere Seite.",
   "shop.banned": "Diese Waffe ist auf dem Server gesperrt.",
   "leave.kicked": "Du wurdest vom Server ausgeschlossen.",
   "score.bot": "Bot",

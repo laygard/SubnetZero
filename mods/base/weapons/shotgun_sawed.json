@@ -4,6 +4,7 @@
   "model": "assets/weapons/shotgun_sawed.glb",
   "class": "shotgun",
   "slot": 1,
+  "side": "attackers",
   "menuPosition": 1,
   "price": 1000,
   "killReward": 600,

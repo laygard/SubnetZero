@@ -4,6 +4,7 @@
   "model": "assets/weapons/mg_medium.glb",
   "class": "machineGun",
   "slot": 1,
+  "side": "defenders",
   "menuPosition": 2,
   "price": 4000,
   "armorPenetration": 0.8,
