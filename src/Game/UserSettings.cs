@@ -61,6 +61,20 @@ public sealed class UserSettings
     /// <summary>0 = low, 1 = medium, 2 = high.</summary>
     public int Quality { get; set; } = 1;
 
+    /// <summary>0 = none, 1 = little, 2 = normal.</summary>
+    public int Blood { get; set; } = 1;
+
+    /// <summary>How long the fallen stay on the ground. 0 lets them vanish at once.</summary>
+    public int CorpseSeconds { get; set; } = 20;
+    public int MaxCorpses { get; set; } = 16;
+
+    /// <summary>How many of 100 deaths look or sound less serious.</summary>
+    public int FunnyFallPercent { get; set; } = 15;
+    public int ScreamPercent { get; set; } = 15;
+
+    /// <summary>Legs below the camera when looking down.</summary>
+    public bool ShowOwnLegs { get; set; } = true;
+
     /// <summary>Ids of the switched on mods, without the base game.</summary>
     public List<string> Mods { get; set; } = [];
 
@@ -119,6 +133,11 @@ public sealed class UserSettings
 
         settings.MouseSensitivity = Math.Clamp(settings.MouseSensitivity, 0.1f, 10f);
         settings.Quality = Math.Clamp(settings.Quality, 0, 2);
+        settings.Blood = Math.Clamp(settings.Blood, 0, 2);
+        settings.CorpseSeconds = Math.Clamp(settings.CorpseSeconds, 0, 300);
+        settings.MaxCorpses = Math.Clamp(settings.MaxCorpses, 0, 64);
+        settings.FunnyFallPercent = Math.Clamp(settings.FunnyFallPercent, 0, 100);
+        settings.ScreamPercent = Math.Clamp(settings.ScreamPercent, 0, 100);
         settings.Mods ??= [];
         settings.TrustedLibraries ??= [];
         settings.ModCacheMegabytes = Math.Clamp(settings.ModCacheMegabytes, 0, 1_000_000);

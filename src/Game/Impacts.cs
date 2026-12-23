@@ -111,7 +111,7 @@ public sealed partial class Impacts : Node3D
 
     /// <summary>Material below the feet. Water counts if it is at least ankle-deep.</summary>
     public SurfaceKind GroundAt(Vector3 feet) =>
-        m_Surfaces?.WaterAbove(ToCore(feet) + new System.Numerics.Vector3(0, 0.06f, 0), 1.6f) is null ? KindAt(feet, Vector3.Up) : SurfaceKind.Water;
+        m_Surfaces?.WaterAbove(ToCore(feet) + new System.Numerics.Vector3(0, 0.06f, 0), 1.6f) is null ? KindAt(feet, Vector3.Up) ?? SurfaceKind.Concrete : SurfaceKind.Water;
 
     /// <summary>Shows where a bullet has ended. Returns what it has hit and where, or null if it was a player or nothing.</summary>
     /// <param name="eye">Where the picture is seen from.</param>
@@ -136,7 +136,11 @@ public sealed partial class Impacts : Node3D
             return splash is Vector3 only ? (SurfaceKind.Water, only) : null;
         }
 
-        SurfaceKind kind = KindAt(point, normal);
+        if (KindAt(point, normal) is not SurfaceKind kind)
+        {
+            return splash is Vector3 other ? (SurfaceKind.Water, other) : null;
+        }
+
         if (point.DistanceTo(eye) < MarksDistance && m_Holes.TryGetValue(kind, out MarkLayer? holes))
         {
             holes.Add(point, normal, HoleSize * (0.8f + (GD.Randf() * 0.5f)) * (kind is SurfaceKind.Sand or SurfaceKind.Grass or SurfaceKind.Glass ? 1.7f : 1), Colors.White);
@@ -238,14 +242,33 @@ public sealed partial class Impacts : Node3D
     /// <summary>A little lighter or darker each time.</summary>
     public static Color BloodTone() => m_BloodColor.Lightened(GD.Randf() * 0.06f) with { A = 0.92f };
 
-    private SurfaceKind KindAt(Vector3 point, Vector3 normal)
+    /// <summary>Whether something visible stands between a place and the sun. The invisible border of a map does not count.</summary>
+    public bool IsInShade(Vector3 place, Vector3 toSun)
+    {
+        System.Numerics.Vector3 start = ToCore(place);
+        System.Numerics.Vector3 way = ToCore(toSun);
+        foreach (MapBox box in m_Map?.Boxes ?? [])
+        {
+            if (box.Bounds.Intersect(start, way) is (float near, _) && near > 0.02f
+                && Surface(place + (toSun * (near - 0.02f)), toSun, 0.1f) is (Vector3 point, Vector3 normal) && KindAt(point, normal) is not null)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Null where nothing can be seen, such as at the border of a map.</summary>
+    private SurfaceKind? KindAt(Vector3 point, Vector3 normal)
     {
         if (m_Surfaces?.At(ToCore(point), ToCore(normal)) is SurfaceKind seen)
         {
             return seen;
         }
 
-        return m_Map?.MaterialAt(ToCore(point)) is string material && m_Content!.Materials.TryGetValue(material, out MaterialInfo? info) ? info.Kind : SurfaceKind.Concrete;
+        return m_Map?.BoxAt(ToCore(point)) is MapBox box && (box.Visible || m_Surfaces is not { Count: > 0 })
+            ? m_Content!.Materials.TryGetValue(box.Material, out MaterialInfo? info) ? info.Kind : SurfaceKind.Concrete : null;
     }
 
     private void Burst(SurfaceKind kind, Vector3 point, Vector3 direction, Vector3 eye)

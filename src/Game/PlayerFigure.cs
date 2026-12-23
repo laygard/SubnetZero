@@ -8,7 +8,20 @@ using SubnetZero.Net;
 
 namespace SubnetZero.Game;
 
-/// <summary>Another player: animated model, weapon in the hands, footsteps and the name of friends.</summary>
+/// <summary>What a figure is there for.</summary>
+public enum FigureRole
+{
+    /// <summary>Another player.</summary>
+    Other,
+
+    /// <summary>The own body, of which only the shadow can be seen.</summary>
+    Shadow,
+
+    /// <summary>The own body from the hips down, for the view to the ground.</summary>
+    Legs,
+}
+
+/// <summary>A player: animated model, weapon in the hands, footsteps and the name of friends. After death it stays as a body, see <see cref="Corpses"/>.</summary>
 public sealed partial class PlayerFigure : Node3D
 {
     private const string UpperPlayer = "UpperBody";
@@ -16,18 +29,16 @@ public sealed partial class PlayerFigure : Node3D
     /// <summary>If the second hand is closer to the first one than this, the weapon counts as compact.</summary>
     public const float CompactReach = 0.18f;
 
-    private const float StepLength = 2.1f;
-    private const float AudibleStepSpeed = 3.2f;
     private const float RunFrom = 2.6f;
-    private const double DeadSeconds = 4;
+    private const int MaxStains = 5;
     private const float FlinchSeconds = 0.3f;
 
     /// <summary>The message about a throw comes when the grenade leaves the hand. The clip starts there.</summary>
     private const double ThrowRelease = 0.42;
     private const double ThrowSeconds = 0.6;
 
-    /// <summary>Only the first one is necessary.</summary>
-    private static readonly string[] m_Deaths = ["death", "death_2", "death_3"];
+    /// <summary>One clip for each <see cref="FallStyle"/>. Only the first one is necessary.</summary>
+    private static readonly string[] m_Deaths = ["death", "death_2", "death_3", "death_funny"];
 
     /// <summary>Speed in meters per second at which the feet do not slide, for each movement clip.</summary>
     private static readonly Dictionary<string, float> m_ClipSpeeds = new() { ["walk"] = 1.42f, ["run"] = 3.71f, ["crouch_walk"] = 1.28f };
@@ -35,16 +46,12 @@ public sealed partial class PlayerFigure : Node3D
     /// <summary>These bones follow the weapon, all others follow the movement.</summary>
     private static readonly string[] m_UpperBones = ["chest", "shoulder", "upper_arm", "lower_arm", "hand", "weapon"];
 
-    private static readonly string[] m_StepSounds =
-    [
-        "base:assets/sounds/step_1.wav", "base:assets/sounds/step_2.wav", "base:assets/sounds/step_3.wav",
-        "base:assets/sounds/step_4.wav", "base:assets/sounds/step_5.wav", "base:assets/sounds/step_6.wav",
-    ];
-
     private readonly ModAssets m_Assets;
     private readonly Label3D m_Name = new() { Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FontSize = 40, PixelSize = 0.0028f };
-    private readonly AudioStreamPlayer3D m_Steps = new() { Stream = SoundBank.Footstep, MaxDistance = 22, UnitSize = 3 };
+    private readonly Footsteps m_Steps = new();
+    private readonly FigureRole m_Role;
     private readonly Node3D m_Hand = new();
+    private readonly List<Decal> m_Stains = [];
     private Node3D? m_Model;
     private Node3D? m_Placeholder;
     private Node3D? m_Object;
@@ -58,18 +65,29 @@ public sealed partial class PlayerFigure : Node3D
     private Vector3 m_LastPosition;
     private Vector3 m_Velocity;
     private float m_LegTurn;
-    private float m_Walked;
-    private double m_DeadFor = DeadSeconds;
-    private string m_Death = "";
     private float m_Flinch;
     private double m_ThrowFor;
 
-    public PlayerFigure(ModAssets assets)
+    public PlayerFigure(ModAssets assets, FigureRole role = FigureRole.Other)
     {
         m_Assets = assets;
+        m_Role = role;
         AddChild(m_Name);
-        AddChild(m_Steps);
     }
+
+    /// <summary>A foot touches the ground.</summary>
+    public event Action<PlayerFigure>? Stepped;
+
+    /// <summary>True as long as the player is alive.</summary>
+    public bool Lives { get; private set; }
+
+    /// <summary>Seconds since the player was seen alive for the last time.</summary>
+    public float DeadFor { get; private set; }
+
+    public bool IsLow { get; private set; }
+
+    /// <summary>Looks like a thing at the moment.</summary>
+    public bool IsDisguised => m_Object is not null;
 
     private WeaponModel? HeldWeapon => m_Hand.GetChildCount() > 0 ? m_Hand.GetChild(m_Hand.GetChildCount() - 1) as WeaponModel : null;
 
@@ -90,24 +108,36 @@ public sealed partial class PlayerFigure : Node3D
 
     public void Show(in PlayerSnapshot player, WeaponCatalog weapons, Cosmetics cosmetics, DisguiseMessage? disguise, string name, bool friend, float delta)
     {
+        if (!player.Alive)
+        {
+            // Whoever is shown the player decides what becomes of the body.
+            DeadFor += delta;
+            Visible &= Lives;
+            return;
+        }
+
+        DeadFor = 0;
+        Visible = true;
         if (m_Cosmetics != cosmetics)
         {
             m_Cosmetics = cosmetics;
             m_Weapon = -1;
             BuildModel(cosmetics);
+            ApplyRole();
         }
 
         ShowDisguise(disguise);
-        m_DeadFor = player.Alive ? 0 : m_DeadFor + delta;
-        Visible = m_DeadFor < DeadSeconds;
         Vector3 position = WorldView.ToGodot(player.Position);
-        if (player.Alive)
+        if (Lives && m_Steps.Move(m_LastPosition, position, player.Crouching, delta))
         {
-            PlaySteps(position, delta);
-            Position = position;
-            Rotation = new Vector3(0, player.Yaw, 0);
+            Stepped?.Invoke(this);
         }
 
+        m_LastPosition = Lives ? m_LastPosition : position;
+        Lives = true;
+        IsLow = player.Crouching;
+        Position = position;
+        Rotation = new Vector3(0, player.Yaw, 0);
         UpdateVelocity(position, delta);
         m_LastPosition = position;
         if (m_Weapon != player.Weapon && player.Weapon < weapons.All.Count)
@@ -120,6 +150,7 @@ public sealed partial class PlayerFigure : Node3D
 
             Weapon weapon = weapons[player.Weapon];
             m_Hand.AddChild(new WeaponModel(m_Assets, weapon, SkinFor(m_Assets.Content, cosmetics, weapon.Id)));
+            ApplyRole();
         }
 
         Animate(player, m_Weapon >= 0 && weapons[(byte)m_Weapon].Slot == 1, delta);
@@ -135,7 +166,7 @@ public sealed partial class PlayerFigure : Node3D
         m_Name.Position = new Vector3(0, height + 0.25f, 0);
         m_Name.Text = name;
         // Enemy names would give away hiding places.
-        m_Name.Visible = friend && player.Alive;
+        m_Name.Visible = friend && m_Role == FigureRole.Other;
     }
 
     /// <summary>An object takes the place of the body and turns with the player.</summary>
@@ -169,7 +200,7 @@ public sealed partial class PlayerFigure : Node3D
         }
 
         // A thrown grenade is no longer in the hand.
-        m_Hand.Visible = person && m_ThrowFor <= 0;
+        m_Hand.Visible = person && m_ThrowFor <= 0 && m_Role != FigureRole.Legs;
     }
 
     /// <summary>The skin a player has chosen for a weapon or character.</summary>
@@ -181,6 +212,7 @@ public sealed partial class PlayerFigure : Node3D
         m_Hand.GetParent()?.RemoveChild(m_Hand);
         m_Model?.QueueFree();
         m_Placeholder?.QueueFree();
+        m_Stains.Clear();
         (m_Model, m_Placeholder, m_Legs, m_Upper, m_Aim) = (null, null, null, null, null);
         IReadOnlyList<CharacterInfo> characters = m_Assets.Content.Characters;
         CharacterInfo? character = cosmetics.Character < characters.Count ? characters[cosmetics.Character] : characters.FirstOrDefault();
@@ -267,34 +299,18 @@ public sealed partial class PlayerFigure : Node3D
         {
             float height = player.Crouching ? PlayerState.CrouchingHeight : PlayerState.StandingHeight;
             m_Placeholder.Scale = new Vector3(1, height / PlayerState.StandingHeight, 1);
-            m_Placeholder.Visible = player.Alive && m_Object is null;
+            m_Placeholder.Visible = m_Object is null;
             return;
         }
 
         if (m_Aim is not null)
         {
-            m_Aim.Pitch = player.Alive ? player.Pitch : 0;
-            m_Aim.Flinch = player.Alive ? m_Flinch : 0;
+            m_Aim.Pitch = player.Pitch;
+            m_Aim.Flinch = m_Flinch;
         }
 
         m_Flinch = Mathf.Max(0, m_Flinch - (delta / FlinchSeconds));
         m_ThrowFor = Math.Max(0, m_ThrowFor - delta);
-        if (!player.Alive)
-        {
-            m_ThrowFor = 0;
-            if (m_Death.Length == 0)
-            {
-                string[] choice = m_Deaths.Where(name => m_Legs?.HasAnimation(name) == true).ToArray();
-                m_Death = choice.Length > 0 ? choice[GD.RandRange(0, choice.Length - 1)] : m_Deaths[0];
-            }
-
-            Play(m_Legs, m_Death, 0.1, 1);
-            Play(m_Upper, m_Death, 0.1, 1);
-            return;
-        }
-
-        m_Death = "";
-
         var flat = new Vector2(m_Velocity.X, m_Velocity.Z);
         float speed = flat.Length();
         bool inAir = Mathf.Abs(m_Velocity.Y) > 1.2f && speed < 12;
@@ -373,17 +389,130 @@ public sealed partial class PlayerFigure : Node3D
         AddChild(m_Placeholder);
     }
 
-    private void PlaySteps(Vector3 position, float delta)
+    /// <summary>The player has died: the figure falls and stays as it is afterwards. Returns the length of the movement in seconds.</summary>
+    /// <param name="keepsWeapon">False if the weapon lies on the ground by itself.</param>
+    public float Fall(FallStyle style, float speed, bool keepsWeapon)
     {
-        float distance = new Vector2(position.X - m_LastPosition.X, position.Z - m_LastPosition.Z).Length();
-        bool audible = distance / Mathf.Max(delta, 0.0001f) > AudibleStepSpeed && distance < 1 && Mathf.Abs(position.Y - m_LastPosition.Y) < 0.05f;
-        m_Walked = audible ? m_Walked + distance : m_Walked;
-        if (m_Walked >= StepLength)
+        Lives = false;
+        ShowDisguise(null);
+        Visible = true;
+        m_Name.Visible = false;
+        m_Hand.Visible = keepsWeapon;
+        if (m_Aim is not null)
         {
-            m_Walked = 0;
-            m_Steps.Stream = m_Assets.AnyOf(m_StepSounds) ?? SoundBank.Footstep;
-            m_Steps.PitchScale = 0.94f + (GD.Randf() * 0.12f);
-            m_Steps.Play();
+            m_Aim.Active = false;
+        }
+
+        string clip = m_Deaths[(int)style];
+        clip = m_Legs?.HasAnimation(clip) == true ? clip : m_Deaths[0];
+        if (m_Legs is null || !m_Legs.HasAnimation(clip))
+        {
+            return 0;
+        }
+
+        Play(m_Legs, clip, 0.1, speed);
+        Play(m_Upper, clip, 0.1, speed);
+        return (float)m_Legs.GetAnimation(clip).Length / speed;
+    }
+
+    /// <summary>False for characters of mods that can only fall forwards.</summary>
+    public bool CanFall(FallStyle style) => m_Legs is null || m_Legs.HasAnimation(m_Deaths[(int)style]);
+
+    /// <summary>Nothing moves any more, so nothing has to be calculated.</summary>
+    public void Freeze()
+    {
+        if (m_Model is not null)
+        {
+            m_Model.ProcessMode = ProcessModeEnum.Disabled;
+        }
+    }
+
+    /// <summary>Something that was only a shadow can be seen from now on.</summary>
+    public void Reveal() => ForEachPart(part =>
+    {
+        part.CastShadow = GeometryInstance3D.ShadowCastingSetting.On;
+        part.Layers = WorldView.WorldLayer | WorldView.FigureLayer;
+    });
+
+    /// <summary>Blood on the clothes where a bullet has hit. It moves with the body.</summary>
+    /// <param name="direction">Where the bullet went.</param>
+    public void AddStain(HitZone zone, Vector3 point, Vector3 direction, float size, int limit)
+    {
+        // The Compatibility renderer cannot draw it.
+        if (m_Model is null || m_Object is not null || !IsInsideTree() || RenderingServer.GetCurrentRenderingMethod() == "gl_compatibility"
+            || ModAssets.FindAll<Skeleton3D>(m_Model).FirstOrDefault() is not Skeleton3D skeleton)
+        {
+            return;
+        }
+
+        string bone = zone switch { HitZone.Head => "head", HitZone.Stomach => "spine", HitZone.Legs => "hips", _ => "chest" };
+        if (skeleton.FindBone(bone) < 0)
+        {
+            return;
+        }
+
+        if (m_Stains.Count >= Math.Min(limit, MaxStains))
+        {
+            m_Stains[0].GetParent().QueueFree();
+            m_Stains.RemoveAt(0);
+        }
+
+        var place = new BoneAttachment3D { BoneName = bone };
+        skeleton.AddChild(place);
+        var stain = new Decal
+        {
+            TextureAlbedo = MarkPictures.Splashes[GD.Randi() % (uint)MarkPictures.Splashes.Length],
+            Modulate = Impacts.BloodTone(),
+            Size = new Vector3(size, 0.3f, size),
+            UpperFade = 0.1f,
+            LowerFade = 0.1f,
+            NormalFade = 0.2f,
+            CullMask = WorldView.FigureLayer,
+            DistanceFadeEnabled = true,
+            DistanceFadeBegin = 25,
+            DistanceFadeLength = 8,
+        };
+        place.AddChild(stain);
+        // A decal is projected along its negative Y axis.
+        Vector3 up = -direction;
+        Vector3 side = up.Cross(Mathf.Abs(up.Y) > 0.9f ? Vector3.Right : Vector3.Up).Normalized();
+        // The new attachment only moves to its bone with the next frame, so the place on the bone is calculated here.
+        Transform3D bonePlace = skeleton.GlobalTransform * skeleton.GetBoneGlobalPose(skeleton.FindBone(bone));
+        stain.Transform = bonePlace.AffineInverse() * new Transform3D(new Basis(side, up, side.Cross(up)), point);
+        m_Stains.Add(stain);
+    }
+
+    private void ApplyRole()
+    {
+        if (m_Role == FigureRole.Other)
+        {
+            ForEachPart(part => part.Layers = WorldView.WorldLayer | WorldView.FigureLayer);
+        }
+        else if (m_Role == FigureRole.Shadow)
+        {
+            ForEachPart(part => part.CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly);
+        }
+        else
+        {
+            m_Hand.Visible = false;
+            if (m_Aim is not null)
+            {
+                m_Aim.OnlyLegs = true;
+            }
+
+            ForEachPart(part =>
+            {
+                part.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+                part.Layers = WorldView.ViewLayer;
+            });
+        }
+    }
+
+    private void ForEachPart(Action<GeometryInstance3D> change)
+    {
+        foreach (MeshInstance3D part in ModAssets.FindAll<MeshInstance3D>(this))
+        {
+            change(part);
         }
     }
 }
@@ -397,10 +526,21 @@ public sealed partial class AimModifier : SkeletonModifier3D
     /// <summary>1 right after a hit, 0 when it is over.</summary>
     public float Flinch { get; set; }
 
+    /// <summary>Everything above the hips shrinks to a point. The clothes close the gap.</summary>
+    public bool OnlyLegs { get; set; }
+
     public override void _ProcessModificationWithDelta(double delta)
     {
         Skeleton3D skeleton = GetSkeleton();
         Turn(skeleton, "hips", new Basis(Vector3.Up, LegTurn));
+        if (OnlyLegs)
+        {
+            int spine = skeleton.FindBone("spine");
+            Transform3D pose = skeleton.GetBoneGlobalPose(spine);
+            skeleton.SetBoneGlobalPose(spine, new Transform3D(pose.Basis.Scaled(Vector3.One * 0.001f), pose.Origin));
+            return;
+        }
+
         Turn(skeleton, "spine", new Basis(Vector3.Right, Pitch * 0.35f) * new Basis(Vector3.Up, -LegTurn));
         Turn(skeleton, "chest", new Basis(Vector3.Right, (Pitch * 0.65f) + (Flinch * 0.12f)) * new Basis(Vector3.Up, Flinch * 0.1f));
         Turn(skeleton, "head", new Basis(Vector3.Right, (Pitch * -0.2f) + (Flinch * 0.16f)));

@@ -165,6 +165,44 @@ internal static class BodyTests
     }
 
     [Test]
+    public static void WallsOfTheMapsAreKnown()
+    {
+        foreach (string id in (string[])["base:karawanserei", "base:freibad", "base:fischerdorf", "base:power_plant"])
+        {
+            GameMap map = TestMatch.BaseContent.Maps[id];
+            SurfaceMap surfaces = Read(map);
+            Aabb area = SurfaceMap.AreaOf(map);
+            var random = new Random(5);
+            int hits = 0;
+            int unknown = 0;
+            foreach (SpawnPoint spawn in map.Spawns)
+            {
+                for (int i = 0; i < 60; i++)
+                {
+                    float angle = random.NextSingle() * MathF.Tau;
+                    var way = Vector3.Normalize(new Vector3(MathF.Sin(angle), (random.NextSingle() * 0.5f) - 0.25f, MathF.Cos(angle)));
+                    Vector3 eye = spawn.Position + new Vector3(0, 1.6f, 0);
+                    if (map.FirstHit(eye, way, 60) is not (float distance, Vector3 normal))
+                    {
+                        continue;
+                    }
+
+                    Vector3 point = eye + (way * distance);
+                    // The invisible border of the map has no surface, and nothing may appear there.
+                    bool border = MathF.Min(point.X - area.Min.X, area.Max.X - point.X) < 1.05f || MathF.Min(point.Z - area.Min.Z, area.Max.Z - point.Z) < 1.05f;
+                    if (!border)
+                    {
+                        hits++;
+                        unknown += surfaces.At(point, normal) is null ? 1 : 0;
+                    }
+                }
+            }
+
+            Check.That(unknown * 20 < hits, $"{id}: {unknown} of {hits} hits have no known surface");
+        }
+    }
+
+    [Test]
     public static void WrongSurfacesAreExplained()
     {
         using var mods = new TestMods();

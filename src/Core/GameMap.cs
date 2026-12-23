@@ -180,15 +180,15 @@ public sealed class GameMap
         return (MathF.Max(0, nearest), normal);
     }
 
-    /// <summary>Material of the collision at a point on its surface, or null.</summary>
-    public string? MaterialAt(Vector3 point)
+    /// <summary>Part of the collision that has a point on its surface, or null.</summary>
+    public MapBox? BoxAt(Vector3 point)
     {
         var margin = new Vector3(0.05f);
         foreach (MapBox box in Boxes)
         {
             if (new Aabb(box.Bounds.Min - margin, box.Bounds.Max + margin).Overlaps(new Aabb(point, point)))
             {
-                return box.Material;
+                return box;
             }
         }
 
