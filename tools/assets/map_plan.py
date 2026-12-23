@@ -7,6 +7,7 @@ import heapq
 import json
 import math
 import os
+import re
 
 import numpy as np
 
@@ -97,6 +98,8 @@ class Plan:
         """Wall between two corners of its footprint. openings: (from, to, bottom, top) along its longer side, heights from y0."""
         axis = 0 if x1 - x0 > z1 - z0 else 2
         a0, a1 = (x0, x1) if axis == 0 else (z0, z1)
+        # Cut edges would show as grooves between the parts.
+        bevel = 0 if openings else bevel
 
         def part(p, q, low, high):
             if q - p < 0.01 or high - low < 0.01:
@@ -173,11 +176,28 @@ class Plan:
             parts.append(f'  "{key}": [\n' + ",\n".join(rows) + "\n  ]" if rows else f'  "{key}": []')
         return "{\n" + ",\n".join(parts) + "\n}\n"
 
-    def finish(self, folder, rays=0, glb=True):
-        """folder: mods/base. Writes the map, checks the ways and builds the model."""
+    def save(self, path):
+        """Writes the map file. The light and the decoration belong to others and stay as they are."""
+        kept = {}
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as file:
+                old = file.read()
+            light = re.search(r'^  "light": \{.*?\},?$', old, re.MULTILINE | re.DOTALL)
+            decor = re.search(r'^  "decor": \[\n.*?^  \]', old, re.MULTILINE | re.DOTALL)
+            kept = {"light": light and light.group(0).rstrip(","), "decor": decor and decor.group(0)}
+        text = self.text()
+        if kept.get("light"):
+            text = text.replace(f'"assets/maps/{self.name}.glb",\n', f'"assets/maps/{self.name}.glb",\n{kept["light"]},\n')
+        if kept.get("decor"):
+            text = text.removesuffix("\n}\n") + ",\n" + kept["decor"] + "\n}\n"
+        json.loads(text)
+        with open(path, "w", encoding="utf-8", newline="\n") as file:
+            file.write(text)
+
+    def finish(self, folder, samples=0, glb=True, **options):
+        """folder: mods/base. Writes the map, checks the ways and builds the model. options: see map_finish.complete."""
         here = os.path.dirname(os.path.abspath(__file__))
-        with open(os.path.join(folder, "maps", f"{self.name}.json"), "w", encoding="utf-8") as file:
-            file.write(self.text())
+        self.save(os.path.join(folder, "maps", f"{self.name}.json"))
         os.makedirs(os.path.join(here, "decor_places"), exist_ok=True)
         walk = Walk(self)
         walk.report()
@@ -192,12 +212,17 @@ class Plan:
         solid = [box for box in self.boxes if box[2] not in ("border", "ground", "stairs")]
         lowest = [box for box in self.boxes if box[2] in ("ground", "stairs")]
         check_body(solid, lowest, self)
-        if rays:
-            kit.shade_corners(rays)
+        import map_finish
+        map_finish.complete(self.boxes, samples, **options)
         kit.split_groups(self.size)
         target = os.path.join(folder, "assets", "maps", f"{self.name}.glb")
-        mesh.write(target, kit.materials(), [*zip(decals.sheets(), ("png", "jpeg", "png", "jpeg")), (decals.twig(), "png")])
+        mesh.write(target, kit.materials(), pictures())
         print(target, mesh.triangle_count(), "triangles,", round(os.path.getsize(target) / 1e6, 1), "MB,", len({p["material"] for p in mesh.pieces}), "materials,", len(self.boxes), "boxes")
+
+
+def pictures():
+    """All sheets of the maps, in the order in which the materials of map_kit count them."""
+    return [*zip(decals.sheets(), ("png", "jpeg", "png", "jpeg")), (decals.twig(), "png"), *zip(decals.wear_sheet(), ("png", "jpeg"))]
 
 
 def check_body(solid, ground, plan):

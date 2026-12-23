@@ -14,12 +14,20 @@ public sealed partial class PlayerFigure : Node3D
     private const string UpperPlayer = "UpperBody";
 
     /// <summary>If the second hand is closer to the first one than this, the weapon counts as compact.</summary>
-    private const float CompactReach = 0.18f;
+    public const float CompactReach = 0.18f;
 
     private const float StepLength = 2.1f;
     private const float AudibleStepSpeed = 3.2f;
     private const float RunFrom = 2.6f;
     private const double DeadSeconds = 4;
+    private const float FlinchSeconds = 0.3f;
+
+    /// <summary>The message about a throw comes when the grenade leaves the hand. The clip starts there.</summary>
+    private const double ThrowRelease = 0.42;
+    private const double ThrowSeconds = 0.6;
+
+    /// <summary>Only the first one is necessary.</summary>
+    private static readonly string[] m_Deaths = ["death", "death_2", "death_3"];
 
     /// <summary>Speed in meters per second at which the feet do not slide, for each movement clip.</summary>
     private static readonly Dictionary<string, float> m_ClipSpeeds = new() { ["walk"] = 1.42f, ["run"] = 3.71f, ["crouch_walk"] = 1.28f };
@@ -52,6 +60,9 @@ public sealed partial class PlayerFigure : Node3D
     private float m_LegTurn;
     private float m_Walked;
     private double m_DeadFor = DeadSeconds;
+    private string m_Death = "";
+    private float m_Flinch;
+    private double m_ThrowFor;
 
     public PlayerFigure(ModAssets assets)
     {
@@ -63,6 +74,19 @@ public sealed partial class PlayerFigure : Node3D
     private WeaponModel? HeldWeapon => m_Hand.GetChildCount() > 0 ? m_Hand.GetChild(m_Hand.GetChildCount() - 1) as WeaponModel : null;
 
     public Vector3 NextMuzzle() => HeldWeapon is { } weapon && weapon.IsInsideTree() ? weapon.ToGlobal(weapon.NextMuzzle()) : GlobalPosition + new Vector3(0, 1.4f, 0);
+
+    /// <summary>The body jerks for a moment.</summary>
+    public void ShowHurt() => m_Flinch = 1;
+
+    public void ShowThrow()
+    {
+        if (m_Upper is not null && m_Upper.HasAnimation("throw"))
+        {
+            m_ThrowFor = ThrowSeconds;
+            m_Upper.Play("throw", 0.08);
+            m_Upper.Seek(ThrowRelease, true);
+        }
+    }
 
     public void Show(in PlayerSnapshot player, WeaponCatalog weapons, Cosmetics cosmetics, DisguiseMessage? disguise, string name, bool friend, float delta)
     {
@@ -144,7 +168,8 @@ public sealed partial class PlayerFigure : Node3D
             m_Placeholder.Visible = false;
         }
 
-        m_Hand.Visible = person;
+        // A thrown grenade is no longer in the hand.
+        m_Hand.Visible = person && m_ThrowFor <= 0;
     }
 
     /// <summary>The skin a player has chosen for a weapon or character.</summary>
@@ -201,7 +226,7 @@ public sealed partial class PlayerFigure : Node3D
         foreach (StringName name in legs.GetAnimationList())
         {
             Animation source = legs.GetAnimation(name);
-            source.LoopMode = name == "death" ? Animation.LoopModeEnum.None : Animation.LoopModeEnum.Linear;
+            source.LoopMode = m_Deaths.Contains(name.ToString()) || name == "throw" ? Animation.LoopModeEnum.None : Animation.LoopModeEnum.Linear;
             lower.AddAnimation(name, Without(source, IsUpper));
             upper.AddAnimation(name, Without(source, bone => !IsUpper(bone)));
         }
@@ -249,14 +274,26 @@ public sealed partial class PlayerFigure : Node3D
         if (m_Aim is not null)
         {
             m_Aim.Pitch = player.Alive ? player.Pitch : 0;
+            m_Aim.Flinch = player.Alive ? m_Flinch : 0;
         }
 
+        m_Flinch = Mathf.Max(0, m_Flinch - (delta / FlinchSeconds));
+        m_ThrowFor = Math.Max(0, m_ThrowFor - delta);
         if (!player.Alive)
         {
-            Play(m_Legs, "death", 0.1, 1);
-            Play(m_Upper, "death", 0.1, 1);
+            m_ThrowFor = 0;
+            if (m_Death.Length == 0)
+            {
+                string[] choice = m_Deaths.Where(name => m_Legs?.HasAnimation(name) == true).ToArray();
+                m_Death = choice.Length > 0 ? choice[GD.RandRange(0, choice.Length - 1)] : m_Deaths[0];
+            }
+
+            Play(m_Legs, m_Death, 0.1, 1);
+            Play(m_Upper, m_Death, 0.1, 1);
             return;
         }
+
+        m_Death = "";
 
         var flat = new Vector2(m_Velocity.X, m_Velocity.Z);
         float speed = flat.Length();
@@ -287,6 +324,11 @@ public sealed partial class PlayerFigure : Node3D
 
         float rate = m_ClipSpeeds.TryGetValue(clip, out float natural) ? Mathf.Clamp(speed / natural, 0.5f, 2.2f) * direction : 1;
         Play(m_Legs, clip, 0.16, rate);
+        if (m_ThrowFor > 0)
+        {
+            return;
+        }
+
         // Characters of older mods do not have the poses for pairs and compact weapons.
         string hold = HeldWeapon?.LeftMuzzle is not null ? "hold_dual" : !longWeapon ? "hold_short" : HeldWeapon?.SupportHand is { Z: > -CompactReach } ? "hold_compact" : "hold_long";
         Play(m_Upper, m_Upper?.HasAnimation(hold) == true ? hold : longWeapon ? "hold_long" : "hold_short", 0.2, 1);
@@ -352,13 +394,16 @@ public sealed partial class AimModifier : SkeletonModifier3D
     public float Pitch { get; set; }
     public float LegTurn { get; set; }
 
+    /// <summary>1 right after a hit, 0 when it is over.</summary>
+    public float Flinch { get; set; }
+
     public override void _ProcessModificationWithDelta(double delta)
     {
         Skeleton3D skeleton = GetSkeleton();
         Turn(skeleton, "hips", new Basis(Vector3.Up, LegTurn));
         Turn(skeleton, "spine", new Basis(Vector3.Right, Pitch * 0.35f) * new Basis(Vector3.Up, -LegTurn));
-        Turn(skeleton, "chest", new Basis(Vector3.Right, Pitch * 0.65f));
-        Turn(skeleton, "head", new Basis(Vector3.Right, Pitch * -0.2f));
+        Turn(skeleton, "chest", new Basis(Vector3.Right, (Pitch * 0.65f) + (Flinch * 0.12f)) * new Basis(Vector3.Up, Flinch * 0.1f));
+        Turn(skeleton, "head", new Basis(Vector3.Right, (Pitch * -0.2f) + (Flinch * 0.16f)));
     }
 
     private static void Turn(Skeleton3D skeleton, string name, Basis turn)

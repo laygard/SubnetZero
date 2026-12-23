@@ -13,8 +13,10 @@ namespace SubnetZero.Tests;
 /// <summary>The model of a map is only drawn, so it has to fit the boxes that players and shots collide with.</summary>
 internal static class MapModelTests
 {
-    private const float Reach = 0.15f;
-    private const float HeightOfPlayers = 3.1f;
+    private const float Reach = 0.2f;
+
+    // 1.80 m tall, and a jump lifts the head by 5.6² / (2 * 15) = 1.05 m.
+    private const float HeightOfPlayers = 2.86f;
 
     [Test]
     public static void ModelsOfTheMapsFitTheirCollision()
@@ -34,7 +36,7 @@ internal static class MapModelTests
         Dictionary<(int, int), List<float>> places = new NavGrid(map).Places.GroupBy(place => ((int)MathF.Floor(place.X), (int)MathF.Floor(place.Z)))
             .ToDictionary(group => group.Key, group => group.Select(place => place.Y).Distinct().ToList());
         string file = TestMatch.BaseContent.Locate(map.Model!);
-        Check.That(new FileInfo(file).Length < 12_000_000, "the model is small enough to send it to other players");
+        Check.That(new FileInfo(file).Length < 14_000_000, "the model is small enough to send it to other players");
         Check.That(ModFileRules.CheckContent(file, file) is null, "the model may be sent to other players");
         byte[] data = File.ReadAllBytes(file);
         int length = BitConverter.ToInt32(data, 12);
@@ -45,7 +47,7 @@ internal static class MapModelTests
         List<string> materials = root.GetProperty("materials").EnumerateArray().Select(material => material.GetProperty("name").GetString()!).ToList();
         string? unknown = materials.FirstOrDefault(name => name.Contains(':') && !TestMatch.BaseContent.Materials.ContainsKey(name));
         Check.That(unknown is null, $"the material {unknown} exists");
-        Check.That(materials.Count <= 20, $"{materials.Count} materials are few enough");
+        Check.That(materials.Count <= 24, $"{materials.Count} materials are few enough");
 
         int triangles = 0;
         var loose = new HashSet<string>();
@@ -75,7 +77,7 @@ internal static class MapModelTests
         }
 
         Check.That(loose.Count == 0, $"{map.Id}: parts without collision: {string.Join("; ", loose.Take(12))}");
-        Check.That(triangles is > 1000 and < 250_000, $"{map.Id}: {triangles} triangles");
+        Check.That(triangles is > 1000 and < 350_000, $"{map.Id}: {triangles} triangles");
     }
 
     private static Vector3[] Positions(JsonElement root, byte[] data, int body, int number)

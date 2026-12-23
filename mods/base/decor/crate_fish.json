@@ -1,0 +1,8 @@
+{
+  "id": "base:crate_fish",
+  "nameKey": "prop.crate_fish",
+  "model": "assets/props/crate_fish.glb",
+  "size": [0.6, 0.22, 0.4],
+  "health": 30,
+  "material": "wood"
+}

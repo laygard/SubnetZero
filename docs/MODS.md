@@ -154,7 +154,7 @@ Mit `armor` schützt sie. Ohne ist es ein einfacher Gegenstand, den Skripte mit 
 - **Kollision kommt immer aus `boxes`**, auch wenn es ein Modell gibt. Server und Spieler rechnen damit exakt gleich.
 - `"visible": false` macht einen Quader unsichtbar, wenn ihn das Modell zeichnet.
 - Heißt ein Material im Modell wie ein Material aus den Mods (`base:brick`), wird es dadurch ersetzt. Das Modell braucht dann keine eigenen Bilder.
-- Farben an den Eckpunkten des Modells (`COLOR_0`) werden mit der Oberfläche multipliziert. So bekommen Teile mit demselben Material verschiedene Farben, Schmutz und Schatten in Ecken. `base:metal` und `base:cladding` sind dafür fast weiß.
+- Farben an den Eckpunkten des Modells (`COLOR_0`) werden mit der Oberfläche multipliziert. So bekommen Teile mit demselben Material verschiedene Farben, Schmutz und Schatten in Ecken. `base:metal`, `base:cladding` und `base:stucco` sind dafür fast weiß. Die Farben stehen linear im Modell, wie es glTF verlangt. Für den Kompatibilitäts-Renderer rechnet das Spiel sie beim Laden um.
 - Andere Materialien bleiben, wie sie im Modell stehen, zum Beispiel Schilder mit Transparenz oder leuchtende Lampen.
 - Ein großes Modell am besten in mehrere Objekte teilen, etwa Felder von 25 m. Das Spiel zeichnet nur, was im Bild ist, und speichert die Eckpunkte genauer.
 - Das Modell zeigt nur feste Teile und muss zur Kollision passen: In Reichweite der Spieler höchstens wenige Zentimeter Abstand.
@@ -186,6 +186,8 @@ Mit `armor` schützt sie. Ohne ist es ein einfacher Gegenstand, den Skripte mit 
 Das Kraftwerk hat ein eigenes Skript, `tools/assets/power_plant.py`. Es zeigt, wie man ein Modell von Hand ausbaut, und prüft dabei, ob es zu den Quadern passt. Schilder und Markierungen zeichnet `tools/assets/decals.py`. `tools/assets/map_preview.py` macht Bilder einer Map ohne das Spiel.
 
 Freibad, Karawanserei und Fischerdorf entstehen ganz aus einem Skript (`tools/assets/freibad.py`, `karawanserei.py`, `fischerdorf.py`). Dabei beschreibt `map_plan.py` Kollision und Aussehen in einem Schritt, zum Beispiel `plan.wall(…)` mit Türen oder `plan.stairs(…)`, und berechnet Laufwege und Zeiten zu den Zielen. Mit `--plan bild.png` bekommt man in wenigen Sekunden einen Grundriss.
+
+Den letzten Schliff gibt allen großen Maps `map_finish.py`: feinere Netze, leicht unebene Linien, abgeplatzte Kanten, Schmutz, Sandwehen und Unkraut an den Wandfüßen, eine Landschaft ohne Kachelmuster und weiches Licht in den Ecken. Die Zahl hinter dem Ordner ist die Qualität dieses Lichts, mit `0` ist ein Versuch schnell fertig. Eine große Map sollte unter 350.000 Dreiecken und 14 MB bleiben.
 
 - **Wasser:** Flächen mit dem Material `water` im Modell bewegen sich im Spiel. Sie haben keine Kollision, schwimmen kann man nicht. Becken deshalb höchstens etwa 1,20 m tief bauen, mit Treppen nach draußen.
 - **Rand:** Vier unsichtbare Quader um die ganze Fläche, deutlich höher als alles, worauf man stehen kann.
@@ -230,7 +232,7 @@ Lose Dinge wie Stühle, Kisten oder Flaschen gehen durch Schüsse, Nahkampf und 
 - `position` ist die Mitte der Unterseite. Steht etwas genau auf einem anderen Teil (hier auf dem Tisch, 0,74 m hoch), geht es mit ihm kaputt.
 - Dekoration hält **niemanden auf und auch keine Kugeln**. Wäre sie fest, würde Dagegenlaufen in Prop Hunt jeden Versteckten verraten. Deckung gehört in `boxes`.
 - Höchstens 1000 Teile je Map. Über das Netz geht nur, was kaputt ist, etwa 8 Byte je Teil.
-- `tools/assets/decor.py` stellt fertige Gruppen wie Schreibtische und Lagerecken an die Wände der eigenen Maps und prüft dabei, ob alles richtig steht.
+- `tools/assets/decor.py` stellt fertige Gruppen wie Schreibtische und Lagerecken an die Wände der eigenen Maps und prüft dabei, ob alles richtig steht. Bei Freibad, Karawanserei und Fischerdorf nimmt es die geprüften Plätze aus `tools/assets/decor_places`.
 
 **In Skripten:**
 
@@ -278,6 +280,8 @@ Nur `arms` und `teamMaterials` dürfen fehlen. Die Größe der Trefferzonen legt
 
 **Skelett:** `root`, `hips`, `spine`, `chest`, `neck`, `head`, `weapon` sowie für beide Seiten mit `_l` und `_r`: `shoulder`, `upper_arm`, `lower_arm`, `hand`, `upper_leg`, `lower_leg`, `foot`. An `weapon` hängt die Waffe, der Knochen gehört zu `chest`.
 
+Mehr ist nicht nötig. Die Figuren des Grundspiels haben zusätzlich `spine_2` (zwischen `spine` und `chest`), `toe`, `upper_arm_twist`, `lower_arm_twist` und je Finger drei Knochen `hand_index_1` bis `hand_index_3` (ebenso `thumb`, `middle`, `ring`, `pinky`), alle mit `_l` und `_r`. Eigene Zusatzknochen gehen auch: Beginnt der Name mit `chest`, `shoulder`, `upper_arm`, `lower_arm`, `hand` oder `weapon`, folgen sie der Haltung der Waffe, sonst der Bewegung.
+
 **Animationen**
 
 | Name | Inhalt |
@@ -287,11 +291,13 @@ Nur `arms` und `teamMaterials` dürfen fehlen. Die Größe der Trefferzonen legt
 | `jump`, `death` | In der Luft, Fallen |
 | `hold_long`, `hold_short` | Haltung der Arme mit langer und kurzer Waffe |
 | `hold_compact`, `hold_dual` | Mit Waffen, deren `support_hand` näher als 18 cm am Griff liegt, und mit einer Waffe in jeder Hand. Fehlen sie, gilt `hold_long` oder `hold_short` |
+| `death_2`, `death_3` | Weitere Arten zu fallen, das Spiel wählt zufällig. Nicht nötig |
+| `throw` | Wurf einer Granate mit den Armen, nach 0,42 s verlässt sie die Hand. Nicht nötig |
 
 Brust und Arme folgen `hold_…`, alles andere der Bewegung. Fehlende Animationen werden übersprungen.
 
 - `teamMaterials`: Namen der Materialien, die die Teamfarbe bekommen. Bitte gut sichtbare Flächen wählen.
-- `arms`: Modell für die eigene Sicht mit den Objekten `right`, `left_long`, `left_short` und `left_dual` (für Waffen in beiden Händen).
+- `arms`: Modell für die eigene Sicht mit den Objekten `right`, `left_long` und `left_short`, auf Wunsch auch `left_dual` (zweite Waffe) und `left_compact` (vorderer Griff kurzer Waffen).
 - `side`: `"attackers"` (Terroristen) oder `"defenders"` (Anti-Terror-Einheit). Weglassen, wenn die Figur zu beiden passt.
 
 **Wer welche Figur trägt,** entscheidet der Server:
@@ -302,7 +308,7 @@ Brust und Arme folgen `hold_…`, alles andere der Bewegung. Fehlende Animatione
 | mit zwei Teams | die gewählte, wenn sie zur Seite passt oder keine `side` hat, sonst die erste Figur der Seite. Rot greift an, solange das Skript nichts anderes sagt: `match.attackers(1)` |
 | mit `"character": "base:raider"` in der Datei des Modus | alle dieselbe, damit sie nichts verrät. So machen es TTT und Prop Hunt |
 
-Am schnellsten geht es mit `tools/assets/character.py`: Das Skript erzeugt Skelett und Animationen, du tauschst nur die Form aus. Die beiden Figuren des Grundspiels stehen in `figures.py`, der Roboter der Beispiele in `character.py`.
+Am schnellsten geht es mit `tools/assets/character.py`: Das Skript erzeugt Skelett und Animationen, du tauschst nur die Form aus. Die beiden Figuren des Grundspiels stehen in `figures.py` und tragen Kleidung (`outfit.py`) über einem menschlichen Körper (`human.py`), die Bewegungen stehen in `motion.py`, der Roboter der Beispiele in `character.py`.
 
 ## Skins
 

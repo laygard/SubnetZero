@@ -3,5 +3,5 @@
   "albedo": "assets/textures/paving_albedo.jpg",
   "normal": "assets/textures/paving_normal.jpg",
   "orm": "assets/textures/paving_orm.jpg",
-  "meters": 2.4
+  "meters": 3
 }

@@ -115,6 +115,95 @@ def cloth_tube(path, sizes, material, rings=24, sides=20, up=(0, 1, 0), power=2.
     return _mesh(bm, name, material)
 
 
+def rings_of_cloth(rows, material, hem=(False, False), crease=0.5, name="part"):
+    """Tube through given rings of points, bottom first. The seam is where the rings begin."""
+    middle = [sum(row, Vector()) / len(row) for row in rows]
+    lines = [(row, 0.0) for row in rows]
+    if hem[0]:
+        lines = [([p + (middle[0] - p) * 0.06 + (middle[1] - middle[0]).normalized() * 0.022 for p in rows[0]], 0.022), ([p + (middle[0] - p) * 0.05 for p in rows[0]], 0.0)] + lines
+    if hem[1]:
+        lines += [([p + (middle[-1] - p) * 0.05 for p in rows[-1]], 0.0), ([p + (middle[-1] - p) * 0.06 + (middle[-2] - middle[-1]).normalized() * 0.022 for p in rows[-1]], -0.022)]
+    sides, bm = len(rows[0]), bmesh.new()
+    cloth, edge, wrinkled = _mapped(bm)
+    grid, ways, way = [], [], 0.0
+    for i, (row, _) in enumerate(lines):
+        if i:
+            way += sum((a - b).length for a, b in zip(row, lines[i - 1][0])) / sides
+        ways.append(way)
+        grid.append([bm.verts.new(p) for p in row])
+        for vertex in grid[-1]:
+            vertex[wrinkled] = crease
+    around = [sum((row[k] - row[k - 1]).length for k in range(sides)) for row, _ in lines]
+    end = ways[-1] / 2 if any(hem) else FAR
+    for i in range(len(grid) - 1):
+        for k in range(sides):
+            j = (k + 1) % sides
+            face = bm.faces.new((grid[i][k], grid[i][j], grid[i + 1][j], grid[i + 1][k]))
+            for loop, a, b in zip(face.loops, (k, k + 1, k + 1, k), (i, i, i + 1, i + 1)):
+                loop[cloth].uv = ((a / sides - 0.5) * around[b], ways[b] - ways[-1] / 2)
+                loop[edge].uv = (around[b] / 2, end)
+    item = _mesh(bm, name, material, outside=False)
+    bm = bmesh.new()
+    bm.from_mesh(item.data)
+    bm.normal_update()
+    if sum(face.normal.dot(face.calc_center_median() - sum(middle, Vector()) / len(middle)) for face in bm.faces) < 0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
+        bm.to_mesh(item.data)
+    bm.free()
+    return item
+
+
+def around(tree, levels, material, room=0.01, sides=36, hollow=1.0, folds=0.0, seed=0.0, seam=90, middle=(0.0, -0.02), hem=(False, False), crease=0.5, limit=9.0, name="part"):
+    """Garment around the trunk or the neck. room: distance from what is below it, one value or one for each height.
+
+    hollow: 1 follows the surface, 0 spans all hollows like stiff material. limit: largest distance from the middle.
+    """
+    from mathutils.geometry import convex_hull_2d
+    rooms = room if isinstance(room, (list, tuple)) else [room] * len(levels)
+    rows = []
+    for z, space in zip(levels, rooms):
+        flat = []
+        for k in range(sides):
+            angle = math.radians(seam) + 2 * math.pi * k / sides
+            way = Vector((math.cos(angle), math.sin(angle), 0))
+            start = Vector((*middle, z))
+            hit = tree.ray_cast(start + way * 0.5, -way, 0.5)[0]
+            flat.append((way, min((hit - start).length, limit) if hit else 0.05))
+        points = [Vector((way.x, way.y)) * far for way, far in flat]
+        corners = [points[i] for i in convex_hull_2d(points)]
+        row = []
+        for way, far in flat:
+            outer = far
+            for a, b in zip(corners, corners[1:] + corners[:1]):
+                side = Vector((b.y - a.y, a.x - b.x))
+                against = side.x * way.x + side.y * way.y
+                if abs(against) > 1e-9:
+                    t = (side.x * a.x + side.y * a.y) / against
+                    place = Vector((way.x, way.y)) * t
+                    if t > 0 and (place - a).dot(b - a) >= -1e-9 and (place - b).dot(a - b) >= -1e-9:
+                        outer = max(outer, t)
+            wave = folds * wrinkle(z, way.x, way.y, seed) if folds else 0.0
+            row.append(Vector((*middle, z)) + way * (far * hollow + outer * (1 - hollow) + space + wave))
+        # Single points that hit a fold do not show in stiff material.
+        rows.append([(row[k - 1] + row[k] * 2 + row[(k + 1) % sides]) / 4 for k in range(sides)])
+    return rings_of_cloth(rows, material, hem, crease, name)
+
+
+def facing(normal):
+    """Turn of a part whose outer side is +Y, so that it lies on a surface with this normal."""
+    return math.degrees(math.asin(max(-1, min(1, normal.z)))), 0, -math.degrees(math.atan2(normal.x, normal.y))
+
+
+def spot(tree, angle, z, middle=(0.0, -0.02), reach=0.5):
+    """Place and normal on the outside at one height. angle: 0 is the front, 90 the right side."""
+    way = Vector((math.sin(math.radians(angle)), math.cos(math.radians(angle)), 0))
+    start = Vector((*middle, z))
+    place, normal, _, _ = tree.ray_cast(start + way * reach, -way, reach)
+    if place is None:
+        place, normal, _, _ = tree.find_nearest(start + way * 0.12)
+    return place, normal if normal.dot(way) > 0 else -normal
+
+
 def tree_of(*parts):
     """Search tree of finished parts, so that straps and pockets can lie on them."""
     points, faces = [], []
@@ -184,10 +273,11 @@ def strap(points, width, material, on, count=20, thickness=0.003, across=3, smoo
     return _strip(rows, normals, thickness, width, length, material, False, name)
 
 
-def band(center, axis, width, material, on, count=28, thickness=0.004, across=3, bulge=0.0, part=None, front=(0, 1, 0), reach=0.3, folds=0.0, sink=0.004, name="part"):
+def band(center, axis, width, material, on, count=28, thickness=0.004, across=3, bulge=0.0, part=None, front=(0, 1, 0), reach=0.3, folds=0.0, sink=0.004, inside=False, name="part"):
     """Strip around a limb or the body. part: (from, to) in degrees around the axis if it is not closed, 0 is the direction front.
 
     sink: how deep its edges reach into what it lies on. Pads on joints need more, or a gap opens when the limb bends.
+    inside: measured from the middle of the limb, because something else is next to it.
     """
     center, axis = Vector(center), Vector(axis).normalized()
     first = (Vector(front) - axis * axis.dot(Vector(front))).normalized()
@@ -200,7 +290,7 @@ def band(center, axis, width, material, on, count=28, thickness=0.004, across=3,
         for j in range(across):
             t = j / (across - 1) * 2 - 1
             start = center + axis * t * width / 2
-            hit = on.ray_cast(start + way * reach, -way, reach)[0]
+            hit = on.ray_cast(start, way, reach)[0] if inside else on.ray_cast(start + way * reach, -way, reach)[0]
             line.append(((hit - start).dot(way) if hit else 0.03, start, t))
         rows.append((way, line))
     result = []
@@ -240,11 +330,12 @@ def pad(center, size, material, turn=(0, 0, 0), bevel=0.008, segments=2, taper=0
 
 # ---------- Surface ----------
 
-def cloth(name, color, roughness=0.92, folds=0.0022, weave=0.00035, stitches=0.0, wear=0.3, faded=(1.45, 1.4, 1.32), dirt=0.3, mud=0.0, rib=0.0, metallic=0.0):
+def cloth(name, color, roughness=0.92, folds=0.0022, weave=0.00035, stitches=0.0, wear=0.3, faded=(1.45, 1.4, 1.32), dirt=0.3, mud=0.0, rib=0.0, metallic=0.0, cut=False):
     """Cloth, leather or canvas for the bake. Lengths in meters.
 
     folds: height of the fine wrinkles, weave: height of the threads, stitches: how bright the thread of the seams is,
     dirt: stains, mud: dried mud that comes from below, rib: distance of knitted lines.
+    cut: for garments from garments.py, which know the distance to their seams.
     """
     material = bpy.data.materials.new(name)
     material.use_nodes = True
@@ -299,11 +390,20 @@ def cloth(name, color, roughness=0.92, folds=0.0022, weave=0.00035, stitches=0.0
     place = nodes.new("ShaderNodeTexCoord").outputs["Object"]
     height_above = nodes.new("ShaderNodeSeparateXYZ")
     links.new(place, height_above.inputs[0])
-    x, y = split("cloth")
-    half_x, half_y = split("edge")
-    crease = nodes.new("ShaderNodeAttribute")
-    crease.attribute_name = "crease"
-    crease = crease.outputs["Fac"]
+
+    def value_of(name):
+        item = nodes.new("ShaderNodeAttribute")
+        item.attribute_name = name
+        return item.outputs["Fac"]
+
+    crease = value_of("crease")
+    if cut:
+        x, y = calc("ADD", height_above.outputs[0], calc("MULTIPLY", height_above.outputs[1], 0.7)), value_of("along")
+        to_x, to_y = calc("MINIMUM", calc("MINIMUM", calc("ABSOLUTE", value_of("seam")), calc("ABSOLUTE", value_of("seam2"))), calc("ABSOLUTE", value_of("seam3"))), value_of("hem")
+    else:
+        x, y = split("cloth")
+        half_x, half_y = split("edge")
+        to_x, to_y = calc("SUBTRACT", half_x, calc("ABSOLUTE", x)), calc("SUBTRACT", half_y, calc("ABSOLUTE", y))
 
     # Wrinkles across the limb, on both sides of the body different ones.
     flat = nodes.new("ShaderNodeCombineXYZ")
@@ -319,7 +419,6 @@ def cloth(name, color, roughness=0.92, folds=0.0022, weave=0.00035, stitches=0.0
         height = calc("ADD", height, calc("MULTIPLY", calc("MULTIPLY", calc("SINE", calc("MULTIPLY", x, 2 * math.pi / rib)), rib * 0.11), calc("MINIMUM", calc("MULTIPLY", crease, 4.0), 1.0)))
 
     # Seam: a groove, next to it the cloth is double and held by a row of stitches.
-    to_x, to_y = calc("SUBTRACT", half_x, calc("ABSOLUTE", x)), calc("SUBTRACT", half_y, calc("ABSOLUTE", y))
     distance = calc("MINIMUM", to_x, to_y)
     along = calc("ADD", calc("MULTIPLY", y, calc("LESS_THAN", to_x, to_y)), calc("MULTIPLY", x, calc("GREATER_THAN", to_x, to_y)))
     height = calc("SUBTRACT", height, calc("MULTIPLY", between(distance, 0.0032, 0.0008), 0.0014))
