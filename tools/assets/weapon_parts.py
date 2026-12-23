@@ -10,7 +10,7 @@ import bpy
 import bmesh
 from mathutils import Matrix, Vector
 
-from modeling import _finish, marking, outwards, plate
+from modeling import _finish, marking, outwards, plate, split_faces
 from modeling import box as _box, lathe as _lathe, peg as _peg, ring as _ring
 
 
@@ -281,8 +281,11 @@ def cut(item, *cutters):
         raise ValueError("cut left nothing over")
     bm = bmesh.new()
     bm.from_mesh(mesh)
-    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.00002)
-    bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=0.00002)
+    # First triangles, then cleaning: merged points would spoil faces with holes.
+    bm.normal_update()
+    split_faces(bm)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.00001)
+    bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=0.00001)
     bm.to_mesh(mesh)
     bm.free()
     item.data = mesh

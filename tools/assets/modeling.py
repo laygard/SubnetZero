@@ -9,6 +9,7 @@ import bpy  # isort: skip  (makes the other modules available)
 import bmesh
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
+from mathutils.geometry import delaunay_2d_cdt
 
 
 def reset():
@@ -454,6 +455,41 @@ def show(material):
 
 # ---------- Baking and export ----------
 
+def split_faces(bm):
+    """Splits faces with many corners. Cut-outs leave faces with holes, which the simple way of Blender fills up again."""
+    for face in [f for f in bm.faces if len(f.verts) > 4]:
+        verts, normal = list(face.verts), face.normal.copy()
+        along = (verts[1].co - verts[0].co).normalized()
+        across = normal.cross(along)
+        flat = [Vector((v.co.dot(along), v.co.dot(across))) for v in verts]
+        count = len(flat)
+        points, _, triangles_, sources, _, _ = delaunay_2d_cdt(flat, [(i, (i + 1) % count) for i in range(count)], [], 0, 1e-7, True)
+        # Corners that lie on each other were merged, new ones can only come from edges that cross.
+        origin = [verts[found[0]] if found else None for found in sources]
+        chosen = []
+        for triangle in triangles_:
+            middle = sum((points[i] for i in triangle), Vector((0, 0))) / 3
+            winding = 0
+            for i in range(count):
+                a, b = flat[i], flat[(i + 1) % count]
+                if (a.y <= middle.y) != (b.y <= middle.y):
+                    side = (b - a).cross(middle - a)
+                    winding += 1 if b.y > a.y and side > 0 else -1 if b.y <= a.y and side < 0 else 0
+            if winding:
+                chosen.append([origin[i] for i in triangle])
+        area = sum((b.co - a.co).cross(c.co - a.co).length / 2 for a, b, c in (t for t in chosen if None not in t))
+        if any(None in t for t in chosen) or abs(area - face.calc_area()) > 0.002 * area + 1e-9:
+            continue
+        material, smooth = face.material_index, face.smooth
+        bm.faces.remove(face)
+        for corners in chosen:
+            if len(set(corners)) == 3 and bm.faces.get(corners) is None:
+                new = bm.faces.new(corners)
+                new.material_index, new.smooth = material, smooth
+    rest = [f for f in bm.faces if len(f.verts) > 3]
+    bmesh.ops.triangulate(bm, faces=rest)
+
+
 def _seen_from_outside(mesh_data, rays=72):
     """Marks the faces from which at least one of many lines leaves the model without hitting anything."""
     tree = BVHTree.FromBMesh(mesh_data)
@@ -466,7 +502,10 @@ def _seen_from_outside(mesh_data, rays=72):
     seen = {}
     for face in mesh_data.faces:
         normal, middle = face.normal, face.calc_center_median()
-        points = [middle, *(v.co.lerp(middle, 0.12) for v in face.verts), *((a.co + b.co).lerp(middle * 2, 0.12) / 2 for a, b in zip(face.verts, face.verts[1:]))]
+        # Long faces need more places: often only a short piece of them looks out of another part.
+        a, b, c = (v.co for v in face.verts)
+        steps = min(24, 2 + int(max((b - a).length, (c - b).length, (a - c).length) / 0.007))
+        points = [middle, *((a * (i + 0.12) + b * (j + 0.12) + c * (steps - i - j + 0.12)) / (steps + 0.36) for i in range(steps + 1) for j in range(steps + 1 - i))]
         seen[face] = any(tree.ray_cast(point + normal * 0.00004, way, 5.0)[0] is None for way in ways if way.dot(normal) > 0.02 for point in points)
     return seen
 
@@ -489,10 +528,12 @@ def join(parts, weighted=False, clean=False):
     mesh = result.data
     bm = bmesh.new()
     bm.from_mesh(mesh)
-    bmesh.ops.triangulate(bm, faces=bm.faces)
     if clean:
+        split_faces(bm)
         bm.normal_update()
         bmesh.ops.delete(bm, geom=[face for face, seen in _seen_from_outside(bm).items() if not seen], context="FACES")
+    else:
+        bmesh.ops.triangulate(bm, faces=bm.faces)
     bm.to_mesh(mesh)
     bm.free()
     mesh.shade_smooth()
