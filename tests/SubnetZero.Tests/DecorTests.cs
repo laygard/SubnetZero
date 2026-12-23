@@ -21,6 +21,32 @@ internal static class DecorTests
         """;
 
     [Test]
+    public static void TargetsOfTheRangeShowTheDamageAndComeBack()
+    {
+        using var match = new TestMatch(TestMatch.Defaults with { ModeId = "base:range", MapId = "base:range" });
+        TestPlayer player = match.Join("A");
+        match.Run(1);
+        MapDecor target = TestMatch.BaseContent.Maps["base:range"].Decor.Where(thing => thing.Type == "base:target_person")
+            .MinBy(thing => Vector3.Distance(thing.Position, player.Client.State.Position))!;
+        Vector3 way = target.Position + new Vector3(0, 1.2f, 0) - player.Client.State.EyePosition;
+        player.Yaw = MathF.Atan2(-way.X, -way.Z);
+        player.Pitch = MathF.Asin(way.Y / way.Length());
+        player.Buttons = InputButtons.Fire;
+        match.Run(2);
+        player.Buttons = InputButtons.None;
+        List<string> lines = [];
+        while (player.Client.TryGetMessage(out ServerMessage? message))
+        {
+            lines.Add($"{message}");
+        }
+
+        Check.That(lines.Any(line => line.Contains("range.hit|", StringComparison.Ordinal) && line.Contains("weapon.", StringComparison.Ordinal)), string.Join(", ", lines));
+        match.Run(2.5);
+        Check.That(match.Log.Count == 0, string.Join("\n", match.Log));
+        Check.That(Enumerable.Range(0, player.Client.Decor.Count).All(i => !player.Client.Decor[i].Gone), "all targets stand again");
+    }
+
+    [Test]
     public static void ShotsBreakThingsButAreNotStoppedByThem()
     {
         var things = new[] { Thing("base:carton", 0, 0, -3), Thing("base:locker", 0, 0, -5), Thing("base:locker", 0, 0, -12), Thing("base:locker", 3, 0, -3) };

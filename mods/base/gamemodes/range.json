@@ -1,0 +1,7 @@
+{
+  "id": "base:range",
+  "nameKey": "mode.range",
+  "descriptionKey": "mode.range.description",
+  "teams": 0,
+  "script": "gamemodes/range.lua"
+}

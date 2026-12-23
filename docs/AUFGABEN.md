@@ -33,7 +33,7 @@ Stand der Liste des Besitzers. **Ursache** ist im Code geprüft.
 | Blut, einstellbar | Fehlt | Körper |
 | Sterbe-Schrei und lustiges Fallen | Fehlt. Eigener Schrei, keine Aufnahme aus Filmen | Körper |
 | Splitter und Staub je Material | Nur Staub | Körper |
-| Schießstand | Fehlt | Regeln |
+| Schießstand | Fertig: eigene Map und eigener Modus mit Anzeige von Schaden und Entfernung | Regeln |
 | Mehrere Lager mit vielen Startpunkten | Fertig, 6 bis 9 Lager je Map | Regeln |
 | Bots mit allen Waffen | Fertig, auch Armbrust und Granatwerfer | Regeln |
 | Kaufmenü mit Maus und Vorschau, bessere Auswahl, Map-Bild von oben | Fehlt. Ziffern bleiben | HUD |
