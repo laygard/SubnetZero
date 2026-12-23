@@ -60,7 +60,7 @@ public sealed partial class GameServer
         });
         if (entity is not null)
         {
-            m_Projectiles.Add(new Projectile(entity, shooter, shot.Weapon) { Last = shot.Origin });
+            m_Projectiles.Add(new Projectile(entity, shooter, shot.Weapon, shot.Origin) { Last = shot.Origin });
         }
     }
 
@@ -105,7 +105,7 @@ public sealed partial class GameServer
                 bool sameTeam = m_Mode.HasTeams && owner is not null && victim.Team == owner.Team;
                 if ((!sameTeam || Settings.FriendlyFire) && !IsProtected(victim))
                 {
-                    Damage(victim, owner, Math.Clamp((int)MathF.Round(hit.Damage), 1, ushort.MaxValue), projectile.Weapon, hit.Zone);
+                    Damage(victim, owner, Math.Clamp((int)MathF.Round(hit.Damage), 1, ushort.MaxValue), projectile.Weapon, hit.Zone, projectile.Start);
                     Ignite(victim, owner, projectile.Weapon);
                 }
             }
@@ -229,22 +229,22 @@ public sealed partial class GameServer
             bool spared = fire is not null && m_Mode.HasTeams && fire.Owner != session && fire.Owner.Team == session.Team && !Settings.FriendlyFire;
             if (fire is not null && !spared && session.Alive)
             {
-                Burn(session, fire.Owner, fire.Weapon, m_Weapons[fire.Weapon].Damage);
+                Burn(session, fire.Owner, fire.Weapon, m_Weapons[fire.Weapon].Damage, fire.Position);
             }
         }
     }
 
-    private void Burn(Session victim, Session? owner, byte weapon, float damagePerSecond)
+    private void Burn(Session victim, Session? owner, byte weapon, float damagePerSecond, Vector3? source = null)
     {
         if (!IsProtected(victim))
         {
             m_Burning = true;
-            Damage(victim, owner is not null && m_Sessions.ContainsValue(owner) ? owner : null, Math.Max(1, (int)MathF.Round(damagePerSecond * FireStepSeconds)), weapon, HitZone.Legs);
+            Damage(victim, owner is not null && m_Sessions.ContainsValue(owner) ? owner : null, Math.Max(1, (int)MathF.Round(damagePerSecond * FireStepSeconds)), weapon, HitZone.Legs, source);
             m_Burning = false;
         }
     }
 
-    private sealed record Projectile(Entity Entity, Session Owner, byte Weapon)
+    private sealed record Projectile(Entity Entity, Session Owner, byte Weapon, Vector3 Start)
     {
         public Vector3 Last { get; set; }
     }

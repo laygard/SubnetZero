@@ -21,11 +21,15 @@ public enum MatchPhase : byte
 public readonly record struct MatchState(MatchPhase Phase, ushort SecondsLeft, ushort Winner, ushort BlueKills, ushort RedKills, ushort Goal);
 
 /// <summary>What only the player itself gets to know in every snapshot.</summary>
-public readonly record struct OwnStatus(int Health, ushort Armor, bool Helmet, int Money, bool ShopOpen);
+/// <param name="RespawnSeconds">Until the next life, 0 while alive and in modes with rounds.</param>
+public readonly record struct OwnStatus(int Health, ushort Armor, bool Helmet, int Money, bool ShopOpen, float RespawnSeconds = 0);
 
 /// <summary>Something that happened once. Either a shot or, if <see cref="VictimId"/> is set, a hit.</summary>
+/// <param name="Armored">Vest or helmet has taken a part of the damage.</param>
+/// <param name="From">Direction the damage came from, see <see cref="HitDirection"/>. Only the victim gets to know it.</param>
 public readonly record struct GameEvent(
-    uint EventId, ushort ShooterId, Shot Shot, ushort VictimId = 0, ushort Damage = 0, HitZone Zone = HitZone.None, bool Killed = false)
+    uint EventId, ushort ShooterId, Shot Shot, ushort VictimId = 0, ushort Damage = 0, HitZone Zone = HitZone.None, bool Killed = false,
+    bool Armored = false, float? From = null)
 {
     public bool IsHit => VictimId != 0;
 }
@@ -69,7 +73,11 @@ internal static class MessageFormat
         writer.UInt(item.EventId).UShort(item.ShooterId).UShort(item.VictimId).Byte(item.Shot.Weapon);
         if (item.IsHit)
         {
-            writer.UShort(item.Damage).Byte((byte)item.Zone).Bool(item.Killed);
+            writer.UShort(item.Damage).Byte((byte)item.Zone).Byte((byte)((item.Killed ? 1 : 0) | (item.Armored ? 2 : 0) | (item.From is null ? 0 : 4)));
+            if (item.From is float bearing)
+            {
+                writer.Short(PackAngle(bearing));
+            }
         }
         else
         {
@@ -83,9 +91,16 @@ internal static class MessageFormat
         ushort shooter = reader.UShort();
         ushort victim = reader.UShort();
         byte weapon = reader.Byte();
-        return victim != 0
-            ? new GameEvent(id, shooter, new Shot { Weapon = weapon }, victim, reader.UShort(), (HitZone)reader.Byte(), reader.Bool())
-            : new GameEvent(id, shooter, new Shot(weapon, reader.Vector(), reader.Float(), reader.Float(), reader.Float(), reader.UInt()));
+        if (victim == 0)
+        {
+            return new GameEvent(id, shooter, new Shot(weapon, reader.Vector(), reader.Float(), reader.Float(), reader.Float(), reader.UInt()));
+        }
+
+        ushort damage = reader.UShort();
+        var zone = (HitZone)reader.Byte();
+        byte flags = reader.Byte();
+        float? from = (flags & 4) != 0 ? reader.Short() / AngleScale : null;
+        return new GameEvent(id, shooter, new Shot { Weapon = weapon }, victim, damage, zone, (flags & 1) != 0, (flags & 2) != 0, from);
     }
 
     public static void Write(PacketWriter writer, in MatchState match) => writer
@@ -95,10 +110,11 @@ internal static class MessageFormat
         new((MatchPhase)reader.Byte(), reader.UShort(), reader.UShort(), reader.UShort(), reader.UShort(), reader.UShort());
 
     public static void Write(PacketWriter writer, in OwnStatus own) => writer
-        .Int(own.Health).UShort(own.Armor).Bool(own.Helmet).Int(own.Money).Bool(own.ShopOpen);
+        .Int(own.Health).UShort(own.Armor).Bool(own.Helmet).Int(own.Money).Bool(own.ShopOpen)
+        .UShort((ushort)Math.Clamp(MathF.Ceiling(own.RespawnSeconds * 10), 0, ushort.MaxValue));
 
     public static OwnStatus ReadOwn(ref PacketReader reader) =>
-        new(reader.Int(), reader.UShort(), reader.Bool(), reader.Int(), reader.Bool());
+        new(reader.Int(), reader.UShort(), reader.Bool(), reader.Int(), reader.Bool(), reader.UShort() / 10f);
 
     public static void Write(PacketWriter writer, in PlayerState state) => writer
         .Vector(state.Position).Vector(state.Velocity).Float(state.Yaw).Float(state.Pitch)
