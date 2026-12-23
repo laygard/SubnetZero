@@ -289,7 +289,7 @@ internal sealed class AdminConsole
         List<string> ids = m_Content.Weapons.All.Select(weapon => weapon.Id).ToList();
         if (text.Length == 0)
         {
-            Reply(m_Content.Weapons.All.Select(weapon => Texts.ListLine(m_Config.Game.BannedWeapons.Contains(weapon.Id) ? "x" : " ", weapon.Id, m_Content.Text("en", weapon.NameKey))));
+            Reply(m_Content.Weapons.All.Select(weapon => Texts.ListLine(IsBanned(weapon) ? "x" : " ", weapon.Id, m_Content.Text("en", weapon.NameKey))));
             m_Reply(Texts.WeaponsFooter);
             return;
         }
@@ -303,10 +303,13 @@ internal sealed class AdminConsole
             throw new CommandException(Texts.AlwaysAllowed(id));
         }
 
-        IEnumerable<string> others = m_Config.Game.BannedWeapons.Where(weapon => weapon != id);
-        ChangeSettings(m_Config.Game with { BannedWeapons = (ban ? others.Append(id) : others).ToList() });
-        m_Reply(ban ? Texts.Banned(id) : Texts.Allowed(id));
+        IEnumerable<string> banned = m_Config.Game.BannedWeapons.Where(weapon => weapon != id);
+        IEnumerable<string> allowed = m_Config.Game.AllowedWeapons.Where(weapon => weapon != id);
+        ChangeSettings(m_Config.Game with { BannedWeapons = (ban ? banned.Append(id) : banned).ToList(), AllowedWeapons = (ban ? allowed : allowed.Append(id)).ToList() });
+        m_Reply(ban ? Texts.Banned(id) : IsBanned(m_Content.Weapons.All.First(weapon => weapon.Id == id)) ? Texts.NotInThisMode(id, m_Config.Game.ModeId) : Texts.Allowed(id));
     }
+
+    private bool IsBanned(Weapon weapon) => m_Content.Modes[m_Config.Game.ModeId].Bans(weapon, m_Config.Game.BannedWeapons, m_Config.Game.AllowedWeapons);
 
     private void Mods(string text)
     {

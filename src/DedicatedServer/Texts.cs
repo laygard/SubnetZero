@@ -130,6 +130,7 @@ internal static class Texts
     public static string Fits(string text, IEnumerable<string> found) => $"'{text}' fits to several: {string.Join(", ", found)}";
     public static string Banned(string weapon) => $"{weapon} is not allowed any more. {NextRound}";
     public static string Allowed(string weapon) => $"{weapon} is allowed. {NextRound}";
+    public static string NotInThisMode(string weapon, string mode) => $"{mode} never allows {weapon}. Other modes do.";
     public static string AlwaysAllowed(string weapon) => $"{weapon} cannot be banned, everybody keeps it for close combat.";
     public static string ListLine(string mark, string id, string more) => $"  {mark} {id}{(more.Length > 0 ? $"  {more}" : "")}";
     public const string MapsFooter = "* now";

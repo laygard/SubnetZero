@@ -209,9 +209,12 @@ internal sealed class ConfigReader
         }
 
         List<string> weapons = content.Weapons.All.Select(weapon => weapon.Id).ToList();
-        foreach (string weapon in game.BannedWeapons.Where(weapon => !weapons.Contains(weapon)))
+        foreach ((string setting, IReadOnlyList<string> chosen) in new[] { ("bannedWeapons", game.BannedWeapons), ("allowedWeapons", game.AllowedWeapons) })
         {
-            Report("bannedWeapons", Texts.Unknown(weapon, weapons));
+            foreach (string weapon in chosen.Where(weapon => !weapons.Contains(weapon)))
+            {
+                Report(setting, Texts.Unknown(weapon, weapons));
+            }
         }
 
         if (!content.Modes.TryGetValue(game.ModeId, out GameModeInfo? mode))
