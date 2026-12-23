@@ -23,7 +23,7 @@ public sealed partial class Hud : Control
     private readonly Label m_Host = CreateLabel(24);
     private readonly Label m_Match = CreateLabel(30);
     private readonly Label m_Center = CreateLabel(30);
-    private readonly Label m_Banner = CreateLabel(60);
+    private readonly Label m_Banner = CreateLabel(46);
     private readonly Label m_Controls = CreateLabel(20);
     private readonly Label m_Messages = CreateLabel(20);
     private readonly Label m_Score = CreateLabel(24);
@@ -75,7 +75,7 @@ public sealed partial class Hud : Control
         Place(m_Match, LayoutPreset.CenterTop, new Vector2(-450, 20), new Vector2(900, 36), HorizontalAlignment.Center);
         Place(m_Controls, LayoutPreset.CenterBottom, new Vector2(-500, -36), new Vector2(1000, 26), HorizontalAlignment.Center);
         Place(m_Center, LayoutPreset.Center, new Vector2(-450, 110), new Vector2(900, 40), HorizontalAlignment.Center);
-        Place(m_Banner, LayoutPreset.CenterTop, new Vector2(-450, 100), new Vector2(900, 76), HorizontalAlignment.Center);
+        Place(m_Banner, LayoutPreset.CenterTop, new Vector2(-450, 146), new Vector2(900, 56), HorizontalAlignment.Center);
         Place(m_Messages, LayoutPreset.TopRight, new Vector2(-760, 66), new Vector2(700, 26), HorizontalAlignment.Right);
         Place(m_ModLines, LayoutPreset.CenterLeft, new Vector2(60, 60));
         Place(m_Score, LayoutPreset.Center, new Vector2(-480, -330));
@@ -385,13 +385,19 @@ public sealed partial class Hud : Control
         return label;
     }
 
+    /// <summary>The label is as wide as its text. A long text grows to both sides or to the left, never out of the screen.</summary>
     private void Place(Label label, LayoutPreset preset, Vector2 offset, Vector2 size = default, HorizontalAlignment alignment = HorizontalAlignment.Left)
     {
         AddChild(label);
         label.SetAnchorsPreset(preset);
-        label.OffsetLeft = offset.X;
+        (float origin, label.GrowHorizontal) = alignment switch
+        {
+            HorizontalAlignment.Center => (offset.X + (size.X / 2), GrowDirection.Both),
+            HorizontalAlignment.Right => (offset.X + size.X, GrowDirection.Begin),
+            _ => (offset.X, GrowDirection.End),
+        };
+        label.OffsetLeft = label.OffsetRight = origin;
         label.OffsetTop = offset.Y;
-        label.OffsetRight = offset.X + size.X;
         label.OffsetBottom = offset.Y + size.Y;
         label.HorizontalAlignment = alignment;
     }
