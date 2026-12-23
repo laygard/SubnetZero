@@ -148,7 +148,7 @@ Die Spieler bekommen alles automatisch und treten beim Wechsel von selbst wieder
 - dauerhaft mit `"trustedMods": ["2B41…"]` in der Datei
 - einmalig mit `--trust 2B41…` oder dem Befehl `mods trust 2B41…`
 
-Ändert sich die Datei, gilt die Erlaubnis nicht mehr. Näheres in der [Mod-Anleitung](MODS.md).
+Ändert sich die Datei, gilt die Erlaubnis nicht mehr. Näheres in der [Mod-Anleitung](https://github.com/laygard/subnetzero/blob/main/docs/MODS.md).
 
 ## Als Dienst
 
@@ -209,6 +209,6 @@ Alle Spieler brauchen dieselbe Version. In der Serverliste steht sonst „andere
 | Beitritt per Adresse klappt nicht | UDP 47771 freigeben, Server und Spieler müssen im selben Netz sein |
 | Mods laden nicht | TCP 47771 freigeben |
 | „Search port 47770 is in use“ | Ein anderes Programm belegt die Suche. Spieler geben die Adresse ein |
-| „The computer is too slow“ | Weniger Bots oder Spieler, anderes auf dem Rechner beenden. Was ein Rechner schafft, zeigt der [Lasttest](LASTTEST.md) |
+| „The computer is too slow“ | Weniger Bots oder Spieler, anderes auf dem Rechner beenden. Was ein Rechner schafft, zeigt der [Lasttest](https://github.com/laygard/subnetzero/blob/main/docs/LASTTEST.md) |
 | Virtuelle Maschine oder Container | Die Netzwerkkarte muss im LAN hängen (Brücke, nicht NAT), sonst gelten die Spieler als fremd |
 | Ende mit Code 2 | Einstellungen sind falsch, die Meldung nennt sie |
