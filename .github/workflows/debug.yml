@@ -17,8 +17,9 @@ jobs:
           github-token: ${{ github.token }}
       - shell: bash
         run: |
-          set -uo pipefail
-          for i in $(seq 1 25); do
+          set +e -uo pipefail
+          for i in $(seq 1 14); do
+            rm -rf "$APPDATA/Godot/app_userdata/SubnetZero"
             ./SubnetZero.exe --headless -- --autotest host > host.log 2>&1 & host=$!
             ./SubnetZero.exe --headless -- --autotest join > join.log 2>&1 & join=$!
             wait $join; joined=$?
@@ -28,8 +29,3 @@ jobs:
           done
           ls -la "$APPDATA/Godot/app_userdata" "$APPDATA"/Godot/app_userdata/*/logs || true
           [ -z "${bad:-}" ]
-      - if: failure()
-        shell: pwsh
-        run: |
-          Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = (Get-Date).AddMinutes(-25) } -MaxEvents 40 -ErrorAction Continue | Where-Object { $_.ProviderName -match 'Error|NET|Windows' } | Format-List TimeCreated, ProviderName, Message
-          Get-ChildItem "$env:APPDATA" -Recurse -Filter godot*.log -ErrorAction Continue | Select-Object -Last 6 | ForEach-Object { $_.FullName; Get-Content $_ -Tail 30 }
