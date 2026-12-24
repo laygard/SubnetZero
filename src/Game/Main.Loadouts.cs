@@ -60,7 +60,7 @@ public sealed partial class Main
             () => $"{NamesOf(loadout)}\n{Loca.Text("loadouts.edit_note")}")
         {
             Grid = () => new MenuGridContent(
-                columns.Select(entry => new MenuColumn(Loca.Text(entry.Key), Column(entry.Class))).ToList(), column, "",
+                columns.Select(entry => new MenuColumn(ShortNameOf(entry.Key), Column(entry.Class))).ToList(), column, "",
                 [new MenuItem(Loca.Text("loadouts.clear"), loadout.Clear), new MenuItem(Loca.Text("loadouts.done"), () => ShowLoadouts(back))], []),
         });
     }

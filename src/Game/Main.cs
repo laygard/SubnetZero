@@ -80,6 +80,7 @@ public sealed partial class Main : Node
         else
         {
             m_Settings = test.CreateSettings();
+            m_Settings.FixLoadouts();
             Loca.SetLanguage(m_Settings.Language);
             AddChild(test);
         }

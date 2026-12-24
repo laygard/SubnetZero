@@ -36,7 +36,7 @@ public sealed partial class Main
     /// <summary>All classes next to each other. The columns have the digits of the list.</summary>
     private MenuGridContent BuildShopGrid(int selected)
     {
-        List<MenuColumn> columns = m_WeaponClasses.Select(entry => new MenuColumn(Loca.Text(entry.Key), BuildClass(entry.Class))).ToList();
+        List<MenuColumn> columns = m_WeaponClasses.Select(entry => new MenuColumn(ShortNameOf(entry.Key), BuildClass(entry.Class))).ToList();
         if (Mode.Shop)
         {
             columns.Add(new MenuColumn(Loca.Text("shop.grenades"), BuildClass(WeaponClass.Grenade)));
@@ -57,6 +57,16 @@ public sealed partial class Main
                 Note: () => Loca.Text("shop.grid_note")) { Grid = () => BuildShopGrid(column) },
             sideMenu: true, mouse: true);
     }
+
+    /// <summary>The columns are narrow.</summary>
+    private static string ShortNameOf(string key) => Loca.Text(key switch
+    {
+        "weapons.smgs" => "column.smgs",
+        "weapons.snipers" => "column.snipers",
+        "weapons.machine_guns" => "column.machine_guns",
+        "weapons.special" => "column.special",
+        _ => key,
+    });
 
     private List<MenuItem> BuildClass(WeaponClass weaponClass)
     {

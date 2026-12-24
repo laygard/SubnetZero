@@ -189,7 +189,8 @@ public sealed class UserSettings
         return settings;
     }
 
-    private void FixLoadouts()
+    /// <summary>Always as many loadouts as there are keys, with something in them at the first start.</summary>
+    public void FixLoadouts()
     {
         Loadouts ??= [];
         if (Loadouts.Count == 0)

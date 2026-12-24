@@ -327,5 +327,9 @@
   "manage.kick": "Kick",
   "bots.more": "One bot more",
   "bots.fewer": "One bot fewer",
-  "rules.now": "Use changed rules now"
+  "rules.now": "Use changed rules now",
+  "column.smgs": "SMGs",
+  "column.snipers": "Precision",
+  "column.machine_guns": "MGs",
+  "column.special": "Melee, special"
 }

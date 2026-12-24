@@ -327,5 +327,9 @@
   "manage.kick": "Aus dem Spiel werfen",
   "bots.more": "Ein Bot dazu",
   "bots.fewer": "Ein Bot weniger",
-  "rules.now": "Geänderte Regeln sofort anwenden"
+  "rules.now": "Geänderte Regeln sofort anwenden",
+  "column.smgs": "MPs",
+  "column.snipers": "Präzision",
+  "column.machine_guns": "MGs",
+  "column.special": "Nahkampf, Spezial"
 }

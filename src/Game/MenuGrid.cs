@@ -75,7 +75,7 @@ public sealed partial class MenuGrid : PanelContainer
 
         m_Shown = shown;
         Empty();
-        AddThemeStyleboxOverride("panel", HudTheme.Panel(HudTheme.Accent, Mathf.Max(HudTheme.Opacity, 0.88f), 20));
+        AddThemeStyleboxOverride("panel", HudTheme.Panel(HudTheme.Accent, Mathf.Max(HudTheme.Opacity, 0.95f), 20));
         Label head = HudTheme.CreateLabel(26, HudTheme.Accent);
         head.Text = title;
         m_Column.AddChild(head);
