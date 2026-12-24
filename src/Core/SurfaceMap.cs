@@ -15,6 +15,7 @@ public enum SurfaceKind : byte
     Tiles,
     Water,
     Glass,
+    Plastic,
 }
 
 /// <summary>

@@ -10,11 +10,13 @@ import sys
 
 import numpy as np
 
+import map_edges as edges
 import map_kit as kit
+import scars
 from map_kit import Face, METAL, CONCRETE, WOOD, around, ground, line, mesh, random, shade
-from map_finish import Weather, far_trees, fractal, landscape, mix, tuft
+from map_finish import Weather, fractal, landscape, mix, tuft
 from map_plan import Plan
-from map_scenery import (GRASS, SLABS, ROOF, SAND, STUCCO, TILES, bench, cloth, gabled, hedge, parasol, tree, water)
+from map_scenery import (GRASS, SLABS, ROOF, SAND, STUCCO, TILES, bench, gabled, hedge, parasol, tree, water)
 
 AQUA, NAVY, SUNNY, MINT, WHITE_PAINT = (150, 205, 222), (58, 92, 142), (240, 196, 84), (166, 208, 190), (246, 244, 236)
 SLAB, WARM = (250, 247, 240), (244, 236, 222)
@@ -65,22 +67,73 @@ def land():
 
 
 def fence():
-    """The border: hedges, a plastered wall and boards, in turns."""
+    """The border: a wall that has seen better days, wire mesh, hedges and boards. One looks over most of it."""
     wall = (238, 226, 200)
-    for x0, z0, x1, z1 in ((-25, -19, 25, -18.7), (-25, -18.7, -24.7, 19)):
-        plan.solid((x0, 0, z0), (x1, 2.6, z1), STUCCO, wall)
-        mesh.box((x0 - 0.05, 2.6, z0 - 0.05), (x1 + 0.05, 2.7, z1 + 0.05), CONCRETE, (232, 228, 220), 0.02, 1.5)
-    hedge(plan, -24.7, 18.3, 25, 19, 2.7)
-    hedge(plan, 24.3, 5.4, 25, 18.3, 2.7)
-    # Wooden boards behind the sand
-    plan.hidden((24.7, -0.2, -8), (25, 2.7, 5.4), WOOD)
-    for i in range(round(13.4 / 0.18)):
+    # Everything keeps its full height for the feet, also where one looks over it.
+    for x0, z0, x1, z1 in ((-25, -19, -11.2, -18.7), (-11.2, -19, 8.2, -18.7), (8.2, -19, 15, -18.7), (-25, -18.7, -24.7, -10.4), (-25, 8.3, -24.7, 19)):
+        plan.hidden((x0, 0, z0), (x1, 2.6, z1), "round")
+    plan.solid((-25, 0, -10.4), (-24.7, 2.6, 8.3), STUCCO, wall)
+    # Back wall of the pump house
+    plan.solid((15, 0, -19), (25, 2.6, -18.7), STUCCO, wall)
+    mesh.box((15, 2.6, -19.05), (25.05, 2.7, -18.65), CONCRETE, (232, 228, 220), 0.02, 1.5)
+    mesh.box((-25.05, 2.6, -10.45), (-24.65, 2.7, 8.35), CONCRETE, (232, 228, 220), 0.02, 1.5)
+    # North west: wire mesh towards the street
+    edges.wire_fence((-24.86, -18.86), (-11.3, -18.86), 1.75, torn=(3,), plinth=0.22)
+    edges.wire_fence((-24.86, -10.45), (-24.86, -18.86), 1.75, plinth=0.22)
+    # North east: here the wall has come down
+    edges.ragged_wall((8.25, -18.85), (15, -18.85), ((0, 2.6), (0.17, 2.6), (0.2, 2.0), (0.27, 1.75), (0.31, 0.95), (0.42, 0.7), (0.6, 0.62), (0.68, 1.0), (0.72, 1.7), (0.8, 1.95), (0.84, 2.6), (1, 2.6)), 0.26, STUCCO, wall, (255, 236, 222), seed=12, inside=kit.BRICK)
+    edges.rails((9.6, -18.74), (13.9, -18.74), 1.05, tint=(222, 120, 84), levels=(0.55, 0.94), radius=0.03, post=2.1, material=METAL)
+    entrance()
+    # South west: wire mesh in front of the car park, a low hedge around the corner
+    edges.wire_fence((-24.86, 18.4), (-24.86, 11.6), 1.75, torn=(1,))
+    for x0, z0, x1, z1, height in ((-24.7, 18.3, -13.5, 19, 1.05), (-13.5, 18.3, -2.5, 19, 2.7), (9.4, 18.3, 18.6, 19, 2.7), (24.3, 5.4, 25, 11.8, 1.1)):
+        plan.hidden((x0, 0, z0), (x1, 2.7, z1), GRASS if height > 2 else "round")
+        hedge(plan, x0, z0, x1, z1, height, collide=False, sides="-z+y-x+x" if z0 > 18 else "-x+y-z+z")
+    # South: a low fence that somebody painted white long ago, and wire mesh in the corner
+    for x0, z0, x1, z1 in ((-2.5, 18.3, 9.4, 19), (18.6, 18.3, 25, 19), (24.3, 11.8, 25, 18.3)):
+        plan.hidden((x0, 0, z0), (x1, 2.7, z1), "round")
+    edges.picket_fence((9.35, 18.45), (-2.45, 18.45), 1.05, paint=(238, 236, 226))
+    edges.wire_fence((24.42, 18.42), (18.65, 18.42), 1.75)
+    edges.wire_fence((24.42, 11.85), (24.42, 18.42), 1.75, torn=(1,))
+    # East: high boards behind the platform, what is left of them behind the sand
+    plan.hidden((24.7, -0.2, -8), (25, 2.7, -3.8), WOOD)
+    plan.hidden((24.7, -0.2, -3.8), (25, 2.7, 5.4), "round")
+    for i in range(round(4.2 / 0.18)):
         z = -8 + i * 0.18
-        mesh.box((24.74, 0.02, z + 0.006), (24.8, 2.62 + 0.05 * (i % 2), z + 0.174), WOOD, shade((206, 176, 140), random.uniform(0.8, 1.05)), 0)
-    mesh.box((24.8, -0.2, -8), (24.98, 2.68, 5.4), WOOD, (120, 96, 74), 0, 1.5)
-    mesh.box((24.71, 2.66, -8), (24.99, 2.72, 5.4), WOOD, (170, 140, 110), 0.01, 2)
-    for y in (0.5, 2.1):
-        mesh.box((24.69, y, -8), (24.75, y + 0.1, 5.4), WOOD, (150, 118, 88), 0, 2)
+        mesh.box((24.74, 0.02, z + 0.006), (24.8, 2.62 + 0.05 * (i % 2) - (0.5 if i in (13, 20) else 0), z + 0.174), WOOD, shade((206, 176, 140), random.uniform(0.7, 1.05)), 0)
+    mesh.box((24.8, -0.2, -8), (24.98, 2.66, -3.8), WOOD, (120, 96, 74), 0, 1.5)
+    mesh.box((24.71, 2.66, -8), (24.99, 2.71, -3.8), WOOD, (170, 140, 110), 0.01, 2)
+    for y in (0.5, 2.0):
+        mesh.box((24.69, y, -8), (24.75, y + 0.1, -3.8), WOOD, (150, 118, 88), 0, 2)
+    mesh.box((24.7, -0.2, -4.7), (24.98, 0.05, 5.4), CONCRETE, (206, 202, 192), 0.01, 2)
+    edges.picket_fence((24.82, -3.75), (24.82, 5.35), 1.2, tint=(214, 204, 190), missing=0.14, broken=0.2, board=0.14, gap=0.05)
+
+
+def entrance():
+    """The way in from the car park: turnstile, bars and a gate for prams that is locked with a chain."""
+    paint, steel = (86, 158, 170), (196, 200, 200)
+    x = -24.84
+    for z in (8.55, 9.5, 10.5, 11.55):
+        mesh.box((x - 0.09, 0, z - 0.09), (x + 0.09, 1.2, z + 0.09), CONCRETE, (228, 222, 210), 0.015)
+        mesh.box((x - 0.11, 1.2, z - 0.11), (x + 0.11, 1.26, z + 0.11), CONCRETE, (206, 202, 192), 0.01)
+    # Turnstile with three arms
+    mesh.lathe((x, 0, 10.0), (0, 1, 0), [(0, 0.1), (0.04, 0.1), (0.05, 0.05), (1.02, 0.05), (1.03, 0.09), (1.12, 0.09), (1.15, 0.03)], METAL, paint, 12)
+    for i in range(3):
+        t = 0.55 + i * math.pi * 2 / 3
+        # The arms stay inside of the collision.
+        end = np.array((float(np.clip(math.cos(t) * 0.42, -0.12, 0.22)), 0.0, math.sin(t) * 0.42))
+        for y in (0.62, 0.96):
+            mesh.rod((x, y, 10.0), np.array((x, y, 10.0)) + end, 0.017, METAL, steel, 7)
+    for z0, z1, broken in ((8.64, 9.41, False), (10.59, 11.46, True)):
+        for y in (0.3, 0.65, 1.0):
+            mesh.rod((x, y, z0), (x, y - (0.12 if broken and y > 0.9 else 0), z1), 0.02, METAL, paint, 7)
+    edges.chain((x + 0.05, 0.86, 10.6), (x + 0.07, 0.84, 11.45), 0.16)
+    # Sign on the wall beside it
+    board = Face(np.array((-25, 0, -10.4)), np.array((-24.7, 2.6, 8.3)), "+x")
+    board.box(7.1, 1.35, 7.9, 2.15, -0.01, 0.03, METAL, (238, 236, 226), 0.006)
+    board.decal("no_fire", 7.3, 1.95, 0.3, 0.3, out=0.036)
+    board.decal("warning", 7.7, 1.95, 0.3, 0.3, out=0.036)
+    board.decal("rust_run", 7.5, 1.55, 0.7, 0.4, alpha=0.8, out=0.035, sheet="scars")
 
 
 def roof_plate(x0, z0, x1, z1, y, tint=(255, 254, 248), edge=SUNNY, thick=0.22, hole=None):
@@ -189,7 +242,13 @@ def seat_steps():
             plan.hidden((p, 0, front - depth * rows), (q, 0.4 * (i + 1), z), CONCRETE)
             mesh.box((p, 0.4 * i, z - depth), (q, 0.4 * (i + 1), z), CONCRETE, shade((236, 230, 220), random.uniform(0.94, 1)), 0.02, 0.95, ("-y", "-z"))
             for k in range(3):
-                mesh.box((p + 0.15, 0.4 * (i + 1) + 0.002, z - 0.14 - k * 0.13), (q - 0.15, 0.4 * (i + 1) + 0.03, z - 0.03 - k * 0.13), WOOD, shade((226, 180, 132), random.uniform(0.88, 1.05)), 0, 2.4)
+                # Every plank has two halves. Some are gone, some are broken off.
+                for a, b in ((p + 0.15, (p + q) / 2 - 0.005), ((p + q) / 2 + 0.005, q - 0.15)):
+                    luck = random.random()
+                    if luck < 0.08:
+                        continue
+                    b = b if luck > 0.2 else a + (b - a) * random.uniform(0.35, 0.8)
+                    mesh.box((a, 0.4 * (i + 1) + 0.002, z - 0.14 - k * 0.13), (b, 0.4 * (i + 1) + 0.03, z - 0.03 - k * 0.13), WOOD, shade((226, 180, 132), random.uniform(0.62, 1.05)), 0, 2.4)
             face = Face(np.array((p, 0, z - depth)), np.array((q, 0.4 * (i + 1), z)), "+z")
             for _ in range(3):
                 face.decal("leak_2", random.uniform(p + 0.5, q - 0.5), 0.4 * i + 0.2, 0.7, 0.4, alpha=0.5)
@@ -368,7 +427,10 @@ def lawn():
         plan.hidden((x0, 0, z0), (x1, 0.28, z1), WOOD)
         mesh.box((x0 + 0.06, 0, z0 + 0.06), (x1 - 0.06, 0.24, z1 - 0.06), WOOD, (128, 102, 80), 0, None, ("-y",))
         for i in range(round((z1 - z0) / 0.15)):
-            mesh.box((x0, 0.235, z0 + i * 0.15 + 0.005), (x1, 0.28, z0 + i * 0.15 + 0.145), WOOD, shade((222, 190, 152), random.uniform(0.86, 1.04)), 0, 1.5, ("-y",))
+            luck = random.random()
+            a, b = (x0, x1) if luck > 0.2 else (x0 + (x1 - x0) * random.uniform(0.15, 0.5), x1) if luck > 0.12 else (x0, x0 + (x1 - x0) * random.uniform(0.4, 0.85))
+            if luck > 0.05:
+                mesh.box((a, 0.235, z0 + i * 0.15 + 0.005), (b, 0.28, z0 + i * 0.15 + 0.145), WOOD, shade((222, 200, 174), random.uniform(0.7, 1.04)), 0, 1.5, ("-y",))
     # Table tennis table of concrete
     plan.solid((-0.6, 0.62, 13.6), (2.1, 0.76, 15.1), CONCRETE, (112, 150, 142), 0.015)
     for x in (-0.1, 1.3):
@@ -407,13 +469,13 @@ def lawn():
 
 
 def surroundings():
-    """Gardens, houses, a water tower and wooded hills. The sun comes from the south west, tall things stand elsewhere."""
+    """A street with houses, the car park, a meadow with goals, gardens, a water tower and wooded hills. The sun comes from the south west, tall things stand elsewhere."""
     mesh.group = "far"
-    lawn, meadow, field, wood, earth = (112, 132, 66), (134, 146, 78), (176, 164, 98), (70, 92, 50), (150, 128, 92)
+    lawn, meadow, field, wood, earth = (96, 118, 58), (120, 134, 70), (176, 164, 98), (70, 92, 50), (138, 120, 84)
 
     def height(x, z, r):
         rise = np.clip((r - 130) / 210, 0, 1) ** 1.3
-        return -0.06 + 0.5 * fractal(x, z, 30, 81, 3) * np.clip((r - 40) / 40, 0, 1) + rise * (30 + 22 * fractal(x, z, 120, 82, 5))
+        return -0.06 + 0.5 * fractal(x, z, 30, 81, 3) * np.clip((r - 66) / 40, 0, 1) + rise * (30 + 22 * fractal(x, z, 120, 82, 5))
 
     def color(x, z, y, slope):
         # Meadows and fields with soft edges, woods on the hills
@@ -423,32 +485,141 @@ def surroundings():
         base = mix(base, earth, 0.3 * np.clip(fractal(x, z, 9, 86, 3), 0, 1))
         return base * (1 + 0.1 * fractal(x, z, 5, 87, 3))[..., None]
 
-    landscape((24.8, 18.8), 430, height, color, 170, 40, 2.1)
+    landscape((24.8, 18.8), 430, height, color, 150, 36, 2.1)
+    edges.turf(78, GRASS, (0.099, 0.148, 0.0385), 1.0)
+    street()
+    car_park()
+    meadow_games()
     places = []
     for _ in range(5000):
-        if len(places) >= 300:
+        if len(places) >= 260:
             break
         turn, far = random.uniform(0, 2 * math.pi), random.uniform(95, 230)
         x, z = np.array([math.cos(turn) * far]), np.array([math.sin(turn) * far])
         if fractal(x, z, 58, 85, 4)[0] > 0.12 or random.random() < 0.05:
             places.append((x[0], height(x, z, np.array([far]))[0], z[0], random.uniform(6, 10)))
-    far_trees(places, [(86, 108, 56), (104, 122, 66), (74, 96, 52)], random, 0.2)
-    for x, z in ((-29, -14), (-29.5, -3), (-29, 9), (-20, -23), (-9, -23.5), (3, -23), (13, -24), (29.5, -14), (29, -3), (30, 9), (-33, 2), (34, 3), (-26, -26), (22, -25)):
-        tree(x, z, 0, random.uniform(7, 10.5), random.uniform(2.6, 3.6), (random.uniform(128, 164), random.uniform(166, 196), random.uniform(84, 112)), 0.24, 330, size=1.05)
-    for x in range(-22, 26, 9):
-        tree(x, 24.5, 0, random.uniform(5, 6.4), 2.3, (156, 184, 100), 0.18, 260, size=0.9)
+    edges.thin_far_trees(places, [(86, 108, 56), (104, 122, 66), (74, 96, 52)], random, 0.2)
+    for x, z in ((-28.4, -14), (-28.6, -5), (-21, -30.5), (-5, -31), (17, -21.3), (29.5, -14), (30, -5), (29.5, 9), (34, 3), (24, -31), (31, 19), (-19, 23), (4, 27.5), (-7, 24)):
+        edges.young_tree(x, z, 0, random.uniform(6.4, 9), random.uniform(2.4, 3.2), (random.uniform(128, 164), random.uniform(166, 196), random.uniform(84, 112)), 230)
     for x0, z0, w, d, eaves, ridge, wall, along in ((-46, -46, 12, 9, 5.8, 10, (240, 226, 196), "x"), (-26, -44, 10, 11, 5.6, 9.6, (226, 206, 176), "z"), (-8, -47, 13, 9, 5.8, 10.2, (244, 238, 226), "x"),
                                                     (12, -43, 10, 12, 5.8, 9.8, (222, 196, 160), "z"), (30, -45, 13, 9, 6, 10.4, (240, 230, 206), "x"), (42, -20, 9, 12, 5.8, 9.8, (230, 212, 186), "z"),
-                                                    (43, 2, 10, 11, 5.6, 9.6, (244, 236, 220), "z"), (-52, -18, 9, 13, 5.6, 9.4, (236, 220, 190), "z"), (-54, 6, 10, 10, 5.4, 9, (244, 238, 226), "z"),
-                                                    (-24, 40, 12, 9, 5.2, 8.6, (232, 216, 188), "x"), (4, 41, 13, 9, 5.2, 8.8, (244, 236, 220), "x")):
+                                                    (43, 2, 10, 11, 5.6, 9.6, (244, 236, 220), "z"), (-56, -18, 9, 13, 5.6, 9.4, (236, 220, 190), "z"), (-58, 6, 10, 10, 5.4, 9, (244, 238, 226), "z"),
+                                                    (-28, 42, 12, 9, 5.2, 8.6, (232, 216, 188), "x"), (4, 45, 13, 9, 5.2, 8.8, (244, 236, 220), "x")):
         gabled(x0, z0, x0 + w, z0 + d, 0, eaves, ridge, STUCCO, wall, along=along)
     # Water tower
     mesh.lathe((64, 0, -88), (0, 1, 0), [(0, 5.0), (3, 4.2), (24, 3.6), (26, 7.6), (33, 8.0), (35.5, 7.6), (39, 1.2), (40.5, 0.2)], kit.BRICK, (250, 240, 230), 28)
     mesh.lathe((64, 34, -88), (0, 1, 0), [(0, 8.3), (0.5, 8.4), (6.5, 0.3)], ROOF, (240, 226, 214), 28, False)
     for x, z, r in ((-70, -80, 5), (-58, -92, 6), (90, -50, 6), (84, -28, 5), (-86, -30, 6), (-88, 14, 5)):
         for k in range(4):
-            tree(x + random.uniform(-8, 8), z + random.uniform(-8, 8), 0, random.uniform(9, 14), random.uniform(3.5, r), (132, 166, 90), 0.3, 110, size=1.9)
+            edges.young_tree(x + random.uniform(-8, 8), z + random.uniform(-8, 8), 0, random.uniform(9, 14), random.uniform(3.5, r), (132, 166, 90), 100, 1.9)
     mesh.group = "map"
+
+
+def street():
+    """Street in the north with a pavement, lamps, power lines and garden fences."""
+    gray, stone = (206, 206, 204), (214, 212, 206)
+    edges.patch(-70, -28.4, 70, -23, -0.035, kit.ASPHALT, gray)
+    edges.patch(-37.5, -23, -31.5, 4, -0.034, kit.ASPHALT, gray)
+    for x0, x1 in ((-70, -38), (-31, 70)):
+        edges.patch(x0, -23, x1, -21, 0.06, SLABS, SLAB)
+        mesh.box((x0, -0.1, -23.12), (x1, 0.065, -22.98), CONCRETE, stone, 0, 8, ("-y",))
+    mesh.box((-70, -0.1, -28.5), (70, 0.065, -28.36), CONCRETE, stone, 0, 8, ("-y",))
+    for i in range(22):
+        ground("line", -63 + i * 6, -25.7, 2.6, 0.13, 0, -0.03, (226, 224, 214), 0.8, "markings")
+    for x, z, size in ((-14, -24.4, 2.4), (5, -26.6, 2.8), (12, -24.2, 2), (-34, -12, 2.4), (-22, -26.8, 2)):
+        ground("patch", x, z, size, size, random.uniform(0, 360), -0.034)
+    for x, z in ((-18, -25), (9, -25.4)):
+        ground("manhole", x, z, 0.75, 0.75, 0, -0.03, (200, 198, 192))
+    for x in (-27, -2, 22):
+        edges.street_lamp(x, -21.3, -90)
+    ends = [edges.pole(x, -29.2, 7.4, arms=(90,)) for x in (-52, -29, -6, 17, 40)]
+    for a, b in zip(ends, ends[1:]):
+        for p, q in zip(a, b):
+            edges.hanging((p, q), 0.7, 0.012, (52, 50, 48), METAL, 7)
+    for x0, x1, tint in ((-46, -34, (238, 234, 222)), (-26, -14, (150, 176, 132)), (-8, 6, (214, 190, 158)), (12, 23, (238, 234, 222))):
+        for h in (0.35, 0.85):
+            mesh.beam((x0, h, -30.4), (x1, h, -30.4), 0.03, 0.09, WOOD, shade(tint, 0.8))
+        for i in range(round((x1 - x0) / 0.26)):
+            mesh.sheet((x0 + i * 0.26, 0, -30.36), (1, 0, 0), (0, 1, 0), 0.15, 1.05, WOOD, shade(tint, random.uniform(0.8, 1.05)))
+    for x, yaw, tint, van in ((-20.5, 180, (172, 74, 58), False), (-15, 180, (214, 206, 180), False), (-23.6, 0, (92, 126, 150), True), (11, 0, (236, 190, 90), False), (29, 180, (120, 150, 120), False)):
+        edges.car(x, -27.4 if yaw else -24, yaw, tint, -0.03, van)
+
+
+def car_park():
+    """Car park in the west with a small house for the tickets."""
+    edges.patch(-43, 2, -28.2, 24, -0.033, kit.ASPHALT, (212, 210, 206))
+    edges.patch(-28.2, 8.2, -24.9, 11.8, -0.01, SLABS, SLAB)
+    for x in (-43, -28.2):
+        for z0, z1 in ((2, 8.2), (11.8, 24)) if x > -30 else ((2, 24),):
+            mesh.box((x - 0.07, -0.1, z0), (x + 0.07, 0.08, z1), CONCRETE, (214, 212, 206), 0, 6, ("-y",))
+    for i in range(6):
+        for x in (-30.6, -40.6):
+            if x < -40 or not 7 < 4.4 + i * 2.6 < 12.6:
+                ground("line", x, 4.4 + i * 2.6 + 1.3, 4.4, 0.11, 0, -0.03, (228, 226, 216), 0.85, "markings")
+    for x, z, yaw, tint, van in ((-30.6, 14.8, 180, (190, 84, 62), False), (-30.5, 20.0, 0, (226, 214, 186), False), (-40.4, 7.0, 0, (96, 134, 150), False), (-40.6, 12.2, 180, (150, 168, 120), True), (-30.7, 17.4, 180, (74, 88, 104), False)):
+        edges.car(x, z, yaw, tint, -0.03, van)
+    for x, z, name, size in ((-33, 13, "oil", 1.6), (-36, 18, "puddle", 2.4), (-35, 8, "crack", 2.6), (-32.6, 21, "patch", 2)):
+        ground(name, x, z, size, size, random.uniform(0, 360), -0.03)
+    # House for the tickets with a hatch towards the way
+    mesh.box((-28.0, 0, 5.4), (-26.2, 2.5, 7.8), STUCCO, (244, 206, 112), 0.02, 2)
+    mesh.box((-28.3, 2.5, 5.1), (-25.9, 2.66, 8.3), CONCRETE, (240, 236, 226), 0, 3)
+    booth = Face(np.array((-28.0, 0, 5.4)), np.array((-26.2, 2.5, 7.8)), "+z")
+    booth.flat(-27.7, 1.05, -26.5, 2.0, 0.01, "window", (112, 126, 134))
+    booth.box(-27.8, 0.95, -26.4, 1.03, 0, 0.16, WOOD, (238, 236, 226), 0)
+    booth.decal("shatter", -26.9, 1.5, 0.8, 0.8, out=0.016, sheet="scars")
+    side = Face(np.array((-28.0, 0, 5.4)), np.array((-26.2, 2.5, 7.8)), "+x")
+    side.decal("poster_1", 6.6, 1.5, 0.6, 1.1, out=0.01, sheet="wear")
+    # Rack with bicycles
+    for i in range(3):
+        bicycle(-27.4 + i * 0.7, 13.4, (((176, 64, 52), (70, 110, 130), (214, 180, 90))[i]))
+    mesh.tube([(-27.9, 0, 12.6), (-27.9, 0.5, 12.6), (-25.4, 0.5, 12.6), (-25.4, 0, 12.6)], 0.025, METAL, (186, 190, 188), 6)
+    edges.street_lamp(-28.6, 24.4, 180)
+
+
+def bicycle(x, z, tint):
+    """Bicycle in a rack, seen from some meters away."""
+    for c in (z - 0.52, z + 0.52):
+        ring = [(x, 0.33 + 0.33 * math.sin(t), c + 0.33 * math.cos(t)) for t in np.linspace(0, 2 * math.pi, 13)]
+        edges.strand(ring, 0.018, METAL, (44, 44, 44))
+        for t in (0.3, 1.35, 2.4):
+            mesh.rod((x, 0.33 + 0.32 * math.sin(t), c + 0.32 * math.cos(t)), (x, 0.33 - 0.32 * math.sin(t), c - 0.32 * math.cos(t)), 0.004, METAL, (170, 172, 172), 3, False)
+    for a, b in (((0.33, 0.52), (0.72, 0.12)), ((0.72, 0.12), (0.74, -0.4)), ((0.72, 0.12), (0.3, 0.02)), ((0.3, 0.02), (0.74, -0.4)), ((0.33, -0.52), (0.92, -0.42))):
+        mesh.rod((x, a[0], z + a[1]), (x, b[0], z + b[1]), 0.017, METAL, tint, 5, False)
+    mesh.rod((x - 0.26, 0.93, z - 0.4), (x + 0.26, 0.93, z - 0.4), 0.014, METAL, (190, 192, 190), 5)
+    mesh.box((x - 0.07, 0.86, z + 0.05), (x + 0.07, 0.92, z + 0.3), METAL, (50, 44, 40), 0.02)
+
+
+def meadow_games():
+    """Meadow in the south with two goals and a path, allotments in the east."""
+    edges.patch(-26, 20.6, 60, 22, -0.045, SAND, (214, 196, 164))
+    for x in (-3.5, 20.5):
+        side = 1 if x < 8 else -1
+        a, b, c, d = (x, 0, 28), (x, 2.0, 28), (x, 2.0, 32.4), (x, 0, 32.4)
+        mesh.tube([a, b, c, d], 0.05, METAL, (238, 238, 232), 7, 0.02)
+        back = [(x - side * 1.1, 0, 28), (x - side * 0.5, 2.0, 28)], [(x - side * 1.1, 0, 32.4), (x - side * 0.5, 2.0, 32.4)]
+        for p, q in back:
+            mesh.tube([p, q, (x, 2.0, q[2])], 0.025, METAL, (226, 226, 220), 5, 0.02)
+        for k in range(2):
+            z = 28 + 2.2 * k
+            right = (0, 0, 1) if side < 0 else (0, 0, -1)
+            edges.card((x - side * 1.1, 0, z if right[2] > 0 else z + 2.2), right, (side * 0.29, 1, 0), 2.2, 2.05, "net", (236, 236, 230))
+        ground("grime", x + side, 30.2, 3.4, 4, 0, -0.05, (190, 160, 120), 0.8)
+    edges.rails((58, 24), (26, 24), 1.05)
+    # Allotments: beds, a shed and a greenhouse with broken panes
+    for i in range(4):
+        edges.patch(28 + i * 3, -2, 30.2 + i * 3, 4.5, -0.04, SAND, (150, 122, 92))
+        for k in range(5):
+            tuft((29.1 + i * 3, -0.05, -1.2 + k * 1.25), random.uniform(0.35, 0.6), ((120, 150, 70), (96, 140, 84), (160, 160, 80), (110, 130, 60))[i], random)
+    mesh.box((31, 0, -10), (34, 2.1, -7.4), WOOD, (190, 152, 116), 0, 2)
+    mesh.extrude([(30.7, 2.05), (34.3, 2.05), (32.5, 2.9)], -10.3, -7.1, 2, ROOF, (220, 210, 200))
+    Face(np.array((31, 0, -10)), np.array((34, 2.1, -7.4)), "-x").flat(-9.2, 0.9, -8.2, 1.6, 0.01, "window", (116, 128, 132))
+    house = Face(np.array((27.2, 0, 6)), np.array((30, 1.9, 10.4)), "-x")
+    house.flat(6, 0.3, 10.4, 1.9, 0, "window", (150, 172, 172))
+    for a in np.linspace(6, 10.4, 6):
+        house.box(a - 0.03, 0, a + 0.03, 1.94, -0.02, 0.03, METAL, (232, 234, 228), 0)
+    house.box(6, 0, 10.4, 0.3, -0.05, 0.03, CONCRETE, (206, 202, 192), 0)
+    house.decal("shatter", 7.4, 1.2, 0.85, 0.9, out=0.012, sheet="scars")
+    house.decal("shatter", 9.1, 0.9, 0.85, 0.9, out=0.012, sheet="scars", flip=True)
 
 
 def starts():
@@ -511,7 +682,7 @@ def weather():
     time.scatter("repair", 5, (1.2, 1.8), (236, 234, 228), 1, where=stone)
     # Sand that children carried out of the pit
     time.scatter("dust", 9, (1.2, 2.4), (238, 214, 170), 0.8, where=lambda x, z, y: abs(y) < 0.01 and x > 13 and -8 < z < 8)
-    walls = (((-25, 0, -19), (25, 2.6, -18.7), "+z"), ((-25, 0, -18.7), (-24.7, 2.6, 19), "+x"), ((-23.6, 0, -10), (-14.6, 2.7, 8), "-x"), ((-23.6, 0, -10), (-14.6, 2.7, 8), "-z"), ((-23.6, 0, -10), (-14.6, 2.7, 8), "+z"))
+    walls = (((-25, 0, -10.4), (-24.7, 2.6, 8.3), "+x"), ((-23.6, 0, -10), (-14.6, 2.7, 8), "-x"), ((-23.6, 0, -10), (-14.6, 2.7, 8), "-z"), ((-23.6, 0, -10), (-14.6, 2.7, 8), "+z"))
     for low, high, side in walls:
         face = Face(np.array(low, dtype=float), np.array(high, dtype=float), side)
         for a in np.arange(face.start + 1.2, face.end - 1, 1.9):
@@ -531,11 +702,111 @@ def weather():
         if time.floor(x, 0.05, z) != 0 or time.is_solid(x, 0.1, z) or -24.9 < x < -13 and -19 < z < 11 or -13.2 < x < 15.2 and -10.8 < z < 8.6 or x > 14.8 and z < 4.8 or 3.2 < x < 20.2 and 8.2 < z < 16.6 or -13.2 < x < -4.8 and 10 < z < 16.6:
             continue
         tuft((x, 0, z), size, (126, 150, 72), rng)
+    # and along the fences
+    for _ in range(260):
+        side = rng.integers(0, 4)
+        x, z = ((rng.uniform(-24.5, -11.6), -18.6), (-24.6, rng.uniform(-18.4, -10.6)), (rng.uniform(-2.4, 9.2), 18.24), (24.24, rng.uniform(12, 18.2)))[side]
+        tuft((x, 0, z + 0 * side), rng.uniform(0.08, 0.17), (136, 152, 78), rng)
+    damage(time)
+
+
+def damage(time):
+    """What sixty summers, some winters without anybody and a few shots have done."""
+    harm = edges.Damage(time)
+    # A green line and lime where the water ends, on all sides of the basins that are free
+    for x0, z0, x1, z1, bottom, level in ((-9, -6, 9, 2, -1.2, -0.16), (-9, 2, -1, 7, -0.6, -0.16), (-12.6, 10.6, -5.4, 16, -0.4, -0.14)):
+        for side, low, high in (("+z", (x0, bottom, z0 - 1), (x1, 0, z0)), ("-z", (x0, bottom, z1), (x1, 0, z1 + 1)), ("+x", (x0 - 1, bottom, z0), (x0, 0, z1)), ("-x", (x1, bottom, z0), (x1 + 1, 0, z1))):
+            face = Face(np.array(low, dtype=float), np.array(high, dtype=float), side)
+            count = max(1, round((face.end - face.start) / 1.5))
+            wide = (face.end - face.start) / count
+            for i in range(count):
+                a = face.start + (i + 0.5) * wide
+                harm.on_wall(face, "algae", a, level - 0.12, wide, 0.46, (200, 235, 190), random.uniform(0.75, 1), 0.006, strict=False)
+                harm.on_wall(face, "lime", a, level + 0.02, wide, 0.24, alpha=random.uniform(0.4, 0.8), out=0.008, strict=False)
+    for x, z, y, size in ((-6, -4.9, -1.2, 1.5), (5.9, -2.6, -1.2, 1.3), (-2.6, -0.6, -1.2, 1.7), (-5.4, 4.0, -0.6, 1.4), (-7.6, 13.2, -0.4, 1.2), (3.2, -2.6, -1.2, 1.1)):
+        ground("lost_tiles", x, z, size, size, 90 * int(random.integers(0, 4)), y, (206, 212, 210), sheet="scars")
+        ground("damp", x + 0.6, z + 0.5, 1.6, 1.4, random.uniform(0, 360), y, (150, 190, 130), 0.6, "wear")
+    # Tiles have come off the changing block, and what fell lies below
+    block = Face(np.array((-23.6, 0, -10)), np.array((-14.6, 2.7, 8)), "+x")
+    for a, y, size in ((-9.2, 0.6, 1.0), (-4.2, 0.55, 0.9), (2.6, 0.75, 1.2), (7.45, 0.5, 0.8)):
+        block.decal("lost_tiles", a, y, size, size, (222, 220, 212), 1, 0.016, random.random() < 0.5, "scars")
+        edges.crumbs(block, a - 0.5, a + 0.5, 0, [(186, 220, 228), (222, 220, 212), (186, 220, 228)], 7, 0.06, TILES)
+    inner = Face(np.array((-14.8, 0, -10)), np.array((-14.6, 2.7, 8)), "-x")
+    for a, y, size in ((-5, 0.7, 1.1), (3.6, 1.0, 0.9)):
+        inner.decal("lost_tiles", a, y, size, size, (222, 220, 212), 1, 0.016, sheet="scars")
+    # Rust below everything that is made of iron
+    for z in (-5.4, -3.4, 2.0, 4.0):
+        block.decal("rust_run", z, 0.72, 0.2, 0.85, alpha=0.85, out=0.0145, sheet="scars")
+    brick, plaster = (206, 128, 96), (232, 222, 200)
+    houses = [(low, high, kind) for low, high, kind in plan.boxes if kind in (STUCCO, kit.BRICK, CONCRETE) and high[1] - low[1] > 1.1 and max(high[0] - low[0], high[2] - low[2]) > 0.7]
+    faces = [face for low, high, _ in houses for face in around(low, high)]
+    harm.walls(faces, ("split_1", "split_2"), 0.15, (0.35, 0.5), 3.4, (1.0, 1.7), alpha=(0.75, 1))
+    harm.walls(faces, "burst", 0.09, (0.9, 1.3), 0.5, (0.8, 1.9), (238, 230, 214))
+    harm.walls(faces, ("bullet", "chip"), 0.32, (0.13, 0.22), 1.0, (0.5, 2.1), (238, 230, 214))
+    harm.walls(faces, "flakes", 0.16, (0.8, 1.4), 0.9, (0.5, 1.9), (214, 204, 186))
+    plastered = [face for low, high, kind in houses if kind == STUCCO for face in around(low, high)]
+    harm.walls(plastered, ("loss_1", "loss_2", "loss_3"), 0.16, (0.7, 1.3), 0.8, (0.45, 1.7), (226, 158, 128), (1.0, 1.0), 0.0072, "wear")
+    harm.walls(faces, "wet_run", 0.12, (0.3, 0.6), (0.9, 1.5), (1.4, 2.2), alpha=(0.5, 0.9))
+    harm.walls(faces, "rust_run", 0.05, (0.2, 0.4), (0.6, 1.1), (1.4, 2.2))
+    tints = {kit.BRICK: [brick, shade(brick, 0.85), (206, 200, 190)], CONCRETE: [(206, 202, 194), (176, 172, 164)], STUCCO: [plaster, shade(plaster, 0.9), brick]}
+    harm.rubble(lambda kind: tints.get(kind, [plaster]), 0.3, (3, 8), kinds=tints)
+    broken = Face(np.array((8.2, 0, -19)), np.array((15, 2.6, -18.7)), "+z")
+    edges.crumbs(broken, 9.4, 13.8, 0, [plaster, brick, shade(brick, 0.8), (206, 200, 190)], 46, 0.12)
+    for x, z in ((10.4, -18.1), (11.9, -18.0), (13.2, -18.2)):
+        ground("gravel", x, z, 1.9, 1.2, random.uniform(-20, 20), tint=plaster, sheet="scars")
+    # The painted wave fades and comes off, lockers and doors rust and have been shot at
+    wave = Face(np.array((-11, 1.6, -18.7)), np.array((8, 4.3, -18.5)), "+z")
+    for name, a, y, wide, high in (("flakes", -8.2, 2.9, 1.8, 1.6), ("flakes", 0.4, 3.3, 2.0, 1.5), ("flakes", 5.2, 2.5, 1.6, 1.4), ("split_1", -3.4, 3.0, 0.55, 2.3), ("burst", 3.6, 2.7, 1.5, 0.7), ("wet_run", -5.6, 3.7, 0.8, 1.1), ("wet_run", 7.0, 3.7, 0.6, 1.1)):
+        wave.decal(name, a, y, wide, high, (222, 216, 204) if name == "flakes" else (255, 255, 255), 0.95, 0.0115, sheet="scars")
+    wave.decal("loss_2", -1.7, 2.3, 1.3, 1.0, (226, 158, 128), 1, 0.0105, sheet="wear")
+    lockers = Face(np.array((-23.4, 0, -10)), np.array((-22.99, 1.55, 8)), "+x")
+    for a, y, wide, high in ((-8.5, 1.2, 0.36, 0.6), (-7.0, 0.45, 0.36, 0.65), (-5.9, 1.25, 0.36, 0.5), (-1.1, 0.5, 0.36, 0.7), (0.6, 1.2, 0.36, 0.6), (1.9, 0.45, 0.36, 0.65)):
+        lockers.decal("rust_run", a, y, wide, high, alpha=0.75, out=0.006, sheet="scars")
+    lockers.decal("burst", -0.2, 1.05, 1.2, 0.55, (150, 156, 152), 1, 0.008, sheet="scars")
+    for x, side, i in ((-18.4, "+x", 2), (-20.4, "-x", 5), (-18.4, "+x", 8), (-20.4, "-x", 9)):
+        shut = Face(np.array((x - 0.03, 0.12, -10)), np.array((x + 0.03, 2.0, 8)), side)
+        middle = -9.6 + (i + 0.5) * 17.2 / 11
+        shut.decal("rust_run", middle + 0.3, 0.42, 0.5, 0.55, alpha=0.8, out=0.005, sheet="scars")
+        shut.decal("burst" if i % 3 else "flakes", middle - 0.1, 1.35, 0.9, 0.5, (190, 190, 184), 1, 0.006, sheet="scars")
+    # Glass of the fridge in the kiosk, soot in the pump house, where a motor burned
+    fridge = Face(np.array((15.6, 0, 10.2)), np.array((17.6, 1.95, 10.8)), "+z")
+    fridge.decal("shatter", 17.1, 1.1, 0.78, 0.8, out=0.024, sheet="scars")
+    ground("soot", 18.6, -13.2, 2.2, 2.2, 40, sheet="scars")
+    Face(np.array((17.4, 0, -14.2)), np.array((19.0, 0.9, -12.6)), "+z").decal("soot", 17.9, 0.5, 0.9, 0.8, out=0.012, sheet="scars")
+    kiosk_ice()
+    dry = lambda x, z, y: abs(y) < 0.01
+    stone = lambda x, z, y: dry(x, z, y) and (-24 < x < -12.6 and z < 10 or -12 < x < 15 and -10 < z < 8.2 or 4 < x < 20 and 8.6 < z < 16)
+    for name in ("split_1", "split_2"):
+        for _ in range(9):
+            x, z = random.uniform(-23, 19), random.uniform(-17, 15)
+            if stone(x, z, 0) and time.floor(x, 1e3, z) == 0:
+                ground(name, x, z, 0.5, 2.0, random.uniform(0, 360), sheet="scars", alpha=0.85)
+    harm.ground("rubbish", 15, (0.8, 1.3), where=dry)
+    harm.ground("gravel", 9, (0.7, 1.3), (222, 216, 204), 0.9, dry)
+    harm.ground("lost_tiles", 3, (0.6, 0.9), (200, 196, 188), 1, lambda x, z, y: dry(x, z, y) and -13 < x < 15 and -10 < z < 8.4)
+    # The wind gathers leaves and twigs at the foot of hedges and fences
+    for x, z, yaw in ((-20.4, 18.0, 0), (-16.6, 18.05, 0), (-10.5, 18.05, 0), (-5.4, 18.05, 0), (1.2, 18.05, 0), (6.4, 18.0, 0), (12.2, 18.05, 0), (16.8, 18.05, 0), (21.6, 18.05, 0), (24.05, 8.4, 90), (24.05, 14.6, 90), (-24.4, -14, 90), (-24.4, 14.6, 90), (-20, -18.4, 180), (-15.2, -18.4, 180), (-10.7, 9.8, 0), (24.4, -6, 90)):
+        ground("roots", x, z, 3.0, 0.62, yaw, sheet="scars")
+        ground("litter", x + random.uniform(-0.5, 0.5), z + (0 if yaw % 180 else (-0.45 if z > 0 else 0.45)), 1.4, 1.1, random.uniform(0, 360), sheet="wear")
+    for x, z, yaw, long in ((23.9, -2.4, 70, 0.95), (23.7, 0.6, 20, 0.7), (24.0, 2.7, 100, 0.8), (6.2, 17.7, 12, 0.8), (1.0, 17.6, -30, 0.6), (-6.4, -10.1, 14, 1.2), (3.4, -10.0, -8, 0.9)):
+        level = 0.0 if abs(z) > 4.6 else -0.2
+        edges.lying_board(x, z, yaw, level, long, 0.1, (206, 172, 134))
+    # Loose cables below the roof of the changing block
+    for a, b in ((-9.4, -6.2), (-6.2, -2.2), (0.4, 4.6)):
+        edges.hanging(((-14.5, 2.66, a), (-14.5, 2.67, b)), 0.1, 0.011, (52, 50, 50), METAL)
+
+
+def kiosk_ice():
+    """The great cone above the kiosk has lost a piece, and paint runs down the wall below."""
+    north = Face(np.array((11, 0, 10)), np.array((18, 2.7, 15)), "-z")
+    north.decal("wet_run", 11.4, 2.1, 0.4, 1.1, alpha=0.8, out=0.008, sheet="scars")
+    north.decal("burst", 16.0, 1.6, 1.3, 0.65, (244, 226, 170), 1, 0.008, sheet="scars")
 
 
 def main():
     folder = sys.argv[1]
     rays = int(sys.argv[2]) if len(sys.argv) > 2 and sys.argv[2].isdigit() else 48
+    scars.use(plan)
     for part in (land, fence, changing_block, seat_steps, diving_platform, pump_house, kiosk, lawn, starts, decoration):
         part()
     weather()
@@ -546,6 +817,7 @@ def main():
         Walk(plan).picture(sys.argv[sys.argv.index("--plan") + 1], 20)
         return
     surroundings()
+    edges.drop_unseen(plan)
     plan.finish(folder, rays, large=0.95, amount=0.014, high=0.02)
 
 

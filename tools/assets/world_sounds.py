@@ -75,6 +75,10 @@ def step(ground, take):
             # Hard and wet: a sharp click and the answer of a tiled room.
             add(result, strike("tile", 2300, 0.04, rng, 1.5, 0.35), at, gain * 0.9)
             result += gain * modes(rng, seconds, ((165, 0.013, 0.6), (1180, 0.012, 0.35)), at)
+        elif ground == "plastic":
+            # A hollow, dull clack without any ringing.
+            add(result, strike("plastic", 1100, 0.03, rng, 1.0, 0.1), at, gain * 0.5)
+            result += gain * modes(rng, seconds, ((138, 0.020, 0.8), (410, 0.016, 0.55), (980, 0.009, 0.3)), at)
         elif ground == "sand":
             result += gain * modes(rng, seconds, ((74, 0.022, 0.55),), at)
             result += gain * 0.75 * grains(rng, seconds, 90, 0.045, 900, 5200, 0.006, at)
@@ -124,6 +128,12 @@ def impact(ground, take):
         add(result, strike("tile-break", 2600, 0.08, rng, 1.2, 0.2), 0, 1.0)
         for i in range(11):
             add(result, strike(f"tile-bit{i % 4}", rng.uniform(2900, 5200), 0.04, rng, 1.0, 0.0), 0.02 + rng.gamma(1.8, 0.055), rng.uniform(0.08, 0.35))
+    elif ground == "plastic":
+        # A dry crack of the shell, its hollow answer, and light pieces that fall down.
+        result += 0.9 * unit(band(rng.standard_normal(len(t)), 700, 5200)) * np.exp(-t / 0.007)
+        result += modes(rng, seconds, ((210, 0.030, 0.8), (620, 0.022, 0.6), (1450, 0.012, 0.4)))
+        for i in range(8):
+            add(result, strike(f"plastic-bit{i % 4}", rng.uniform(1500, 3000), 0.025, rng, 0.8, 0.0), 0.03 + rng.gamma(1.8, 0.05), rng.uniform(0.06, 0.25))
     elif ground == "glass":
         result += 0.9 * high(rng.standard_normal(len(t)), 3000) * np.exp(-t / 0.004)
         for _ in range(26):
@@ -226,9 +236,9 @@ def main():
     base, wanted = sys.argv[1], sys.argv[2:]
     writer = Writer(os.path.join(base, "assets", "sounds"))
     files = {}
-    for ground in ("wood", "metal", "sand", "grass", "tiles", "water"):
+    for ground in ("wood", "metal", "sand", "grass", "tiles", "water", "plastic"):
         files.update({f"step_{ground}_{take}": (step, ground, take) for take in range(1, STEP_TAKES + 1)})
-    for ground in ("wood", "metal", "sand", "grass", "tiles", "water", "glass"):
+    for ground in ("wood", "metal", "sand", "grass", "tiles", "water", "glass", "plastic"):
         files.update({f"impact_{ground}_{take}": (impact, ground, take) for take in range(1, IMPACT_TAKES + 1)})
     files.update({f"body_fall_{take}": (body_fall, take) for take in (1, 2, 3)})
     files.update({f"scream_{take}": (scream, take) for take in range(1, SCREAMS + 1)})

@@ -3,5 +3,7 @@
   "albedo": "assets/textures/rubble_albedo.jpg",
   "normal": "assets/textures/rubble_normal.jpg",
   "orm": "assets/textures/rubble_orm.jpg",
+  "height": "assets/textures/rubble_height.jpg",
+  "depth": 0.035,
   "meters": 2.5
 }

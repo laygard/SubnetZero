@@ -53,7 +53,7 @@ public sealed class WaterSurface
             float foam = 0.0;
             for (int i = 0; i < RINGS; i++) {
                 float age = clock - rings[i].z;
-                if (rings[i].w <= 0.0 || age < 0.0 || age > 4.0) {
+                if (rings[i].w <= 0.0 || age < 0.0 || age > 5.0) {
                     continue;
                 }
                 vec2 way = place - rings[i].xy;
@@ -61,8 +61,8 @@ public sealed class WaterSurface
                 float front = 0.12 + age * 1.5;
                 float gap = far - front;
                 float wide = 0.16 + age * 0.22;
-                float strength = rings[i].w * exp(-age * 1.35) * exp(-(gap * gap) / (wide * wide));
-                sum += way / max(far, 0.02) * cos(gap * 15.0) * strength * 0.42;
+                float strength = rings[i].w * exp(-age * 0.8) * exp(-(gap * gap) / (wide * wide));
+                sum += way / max(far, 0.02) * cos(gap * 15.0) * strength * 0.55;
                 foam += smoothstep(0.45, 1.6, strength * (0.6 + 0.4 * sin(far * 31.0 + atan(way.y, way.x) * 9.0)));
             }
             vec3 up = normalize(vec3(-sum.x, 1.0, -sum.y));
@@ -85,12 +85,14 @@ public sealed class WaterSurface
     public ShaderMaterial Material { get; } = new() { ResourceName = Name, Shader = new Shader { Code = Code } };
 
     /// <param name="strength">1 for a step, 5 for an explosion.</param>
-    public void AddRing(Vector3 place, float strength)
+    /// <param name="age">Seconds since it began, for pictures.</param>
+    public void AddRing(Vector3 place, float strength, float age = 0)
     {
-        m_Rings[m_Next] = new Color(place.X, place.Z, m_Clock, strength);
+        m_Rings[m_Next] = new Color(place.X, place.Z, m_Clock - age, strength);
         m_Next = (m_Next + 1) % Rings;
         m_Quiet = 0;
         Material.SetShaderParameter("rings", m_Rings);
+        Material.SetShaderParameter("clock", m_Clock);
     }
 
     public void Advance(float delta)
@@ -98,7 +100,7 @@ public sealed class WaterSurface
         // Without rings nothing has to be sent to the graphics card.
         m_Clock += delta;
         m_Quiet += delta;
-        if (m_Quiet < 5)
+        if (m_Quiet < 6)
         {
             Material.SetShaderParameter("clock", m_Clock);
         }

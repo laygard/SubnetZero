@@ -3,5 +3,7 @@
   "albedo": "assets/textures/brick_albedo.jpg",
   "normal": "assets/textures/brick_normal.jpg",
   "orm": "assets/textures/brick_orm.jpg",
+  "height": "assets/textures/brick_height.jpg",
+  "depth": 0.014,
   "meters": 2
 }

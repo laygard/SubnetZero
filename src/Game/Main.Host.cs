@@ -32,7 +32,7 @@ public sealed partial class Main
                     string name = TextRules.Clean(text, TextRules.MaxServerNameLength);
                     m_Settings.HostName = name.Length > 0 ? name : m_Settings.HostName;
                 })) { Control = new MenuControl(ControlKind.Link, m_Settings.HostName), Help = HelpOf("host.name") },
-                TextItem("host.mode", Loca.Text(m_Content!.Modes[m_Settings.HostMode].NameKey), ShowModes),
+                TextItem("host.mode", Loca.Text(m_Content!.Modes[m_Settings.HostMode].NameKey), ShowModes) with { Help = $"{HelpOf("host.mode")}\n\n{Loca.Text(m_Content.Modes[m_Settings.HostMode].NameKey)}: {ModeText.Describe(m_Content.Modes[m_Settings.HostMode])}" },
                 TextItem("host.map", Loca.Text(m_Content!.Maps[m_Settings.HostMap].NameKey), ShowMaps),
                 BotsItem(),
                 new MenuItem(Loca.Text(ChangedRules().Count > 0 ? "host.rules_changed" : "host.rules", ChangedRules().Count), ShowRules) { Help = HelpOf("host.rules") },

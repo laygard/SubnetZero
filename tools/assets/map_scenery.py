@@ -138,8 +138,8 @@ def unit_rows(values):
     return values / np.maximum(np.linalg.norm(values, axis=1, keepdims=True), 1e-6)
 
 
-def palm(x, z, y=0.0, height=6.0, tint=(104, 128, 62), fronds=15, plan=None, dates=True):
-    """Date palm with bent feathers."""
+def palm(x, z, y=0.0, height=6.0, tint=(104, 128, 62), fronds=15, plan=None, dates=True, leaflets=3):
+    """Date palm with bent feathers. leaflets: pairs on each of the seven parts of a feather."""
     lean = random.uniform(-0.35, 0.35, 2)
     profile = []
     for i in range(int(height / 0.28)):
@@ -161,14 +161,14 @@ def palm(x, z, y=0.0, height=6.0, tint=(104, 128, 62), fronds=15, plan=None, dat
             normals += [np.array((0.0, 1.0, 0.0))] * 4
             faces += [[start, start + 1, start + 2], [start, start + 2, start + 3]]
             tints += [np.array((140, 134, 80))] * 4
-            for k in range(3):
-                p = a + (b - a) * (k + 0.5) / 3
+            for k in range(leaflets):
+                p = a + (b - a) * (k + 0.5) / leaflets
                 t = np.linalg.norm(p - top) / length
                 reach = 0.62 * math.sin(math.pi * min(0.12 + 0.88 * t, 1) ** 0.75) + 0.08
                 for s in (-1, 1):
                     tip = p + side * s * reach + (b - a) / np.linalg.norm(b - a) * reach * 0.6 - np.array((0, reach * 0.42, 0))
                     start = len(points)
-                    across = (b - a) / np.linalg.norm(b - a) * 0.045
+                    across = (b - a) / np.linalg.norm(b - a) * 0.045 * 3 / leaflets
                     points += [p - across, p + across, tip]
                     normals += [unit(np.array((0, 1, 0)) + side * s * 0.4 + out * 0.2)] * 3
                     faces.append([start, start + 1, start + 2])
@@ -183,8 +183,8 @@ def palm(x, z, y=0.0, height=6.0, tint=(104, 128, 62), fronds=15, plan=None, dat
         plan.hidden((x - 0.25, y - 0.05, z - 0.25), (x + 0.25, y + height, z + 0.25), "round")
 
 
-def hedge(plan, x0, z0, x1, z1, height, y=0.0, tint=(120, 156, 92), step=0.5, collide=True):
-    """Trimmed hedge: a box with an uneven surface and leaves that stand out a little."""
+def hedge(plan, x0, z0, x1, z1, height, y=0.0, tint=(120, 156, 92), step=0.5, collide=True, sides="-x+x-z+z+y"):
+    """Trimmed hedge: a box with an uneven surface and leaves that stand out a little. sides: where leaves grow."""
     start = len(mesh.pieces)
     mesh.box((x0 + 0.04, y, z0 + 0.04), (x1 - 0.04, y + height - 0.03, z1 - 0.04), GRASS, tint, 0.06, step, ("-y",))
     for piece in mesh.pieces[start:]:
@@ -195,6 +195,8 @@ def hedge(plan, x0, z0, x1, z1, height, y=0.0, tint=(120, 156, 92), step=0.5, co
     low, high = np.array((x0, y, z0)), np.array((x1, y + height, z1))
     sizes = [((x1 - x0) * height, 2, -1), ((x1 - x0) * height, 2, 1), ((z1 - z0) * height, 0, -1), ((z1 - z0) * height, 0, 1), ((x1 - x0) * (z1 - z0), 1, 1)]
     for size, axis, side in sizes:
+        if ("+" if side > 0 else "-") + "xyz"[axis] not in sides:
+            continue
         count = max(4, round(size * (56 if height < 2 else 34)))
         places = random.uniform(low + 0.1, high - 0.08, (count, 3))
         places[:, axis] = (high if side > 0 else low)[axis] - side * random.uniform(0.02, 0.1, count)
