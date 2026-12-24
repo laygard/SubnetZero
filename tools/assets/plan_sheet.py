@@ -2,6 +2,7 @@
 
 words.json: title, text, routes [{name, color, points, at}], links [points], places [{text, at}], sites {a: [x, z], b: ...},
 starts {attack: [x0, z0, x1, z1], defend: ...}, times [..], legend. All places in meters as in the game.
+For maps with sunken places: low [[x0, z0, x1, z1]], steps [[x0, z0, x1, z1, "x" or "z"]] and, drawn above the walls, open (covered ways), closed and high.
 """
 import json
 import math
@@ -43,6 +44,8 @@ def main():
     draw.rectangle((*at(-hx, -hz), *at(hx, hz)), fill=(226, 224, 216))
     for x0, z0, x1, z1 in words.get("covered", ()):
         draw.rectangle((*at(x0, z0), *at(x1, z1)), fill=(204, 212, 218))
+    for x0, z0, x1, z1 in words.get("low", ()):
+        draw.rectangle((*at(x0, z0), *at(x1, z1)), fill=(214, 190, 150))
     shown = [b for b in boxes if b[1][1] > 0.05 and b[0][1] < 3 and b[1][1] - b[0][1] < 17 and b[2] != "border"]
     for low, high, kind in sorted(shown, key=lambda b: b[1][1]):
         floor = words.get("floors", ())
@@ -57,13 +60,23 @@ def main():
         elif low[1] < 2.5 or high[1] - low[1] < 1.2:
             draw.rectangle(spot, fill=(128, 110, 92) if high[1] - low[1] > 1.6 else (176, 156, 132), outline=(80, 66, 54), width=ZOOM)
         del floor
+    for x0, z0, x1, z1 in words.get("open", ()):
+        draw.rectangle((*at(x0, z0), *at(x1, z1)), fill=(204, 212, 218))
+    for x0, z0, x1, z1 in words.get("closed", ()):
+        draw.rectangle((*at(x0, z0), *at(x1, z1)), fill=(52, 60, 66))
+    for x0, z0, x1, z1 in words.get("high", ()):
+        draw.rectangle((*at(x0, z0), *at(x1, z1)), fill=(240, 206, 140), outline=(150, 116, 60), width=2 * ZOOM)
+    for x0, z0, x1, z1, along in words.get("steps", ()):
+        draw.rectangle((*at(x0, z0), *at(x1, z1)), fill=(246, 226, 180), outline=(176, 146, 92), width=ZOOM)
+        for i in range(1, round(((x1 - x0) if along == "x" else (z1 - z0)) / 0.4)):
+            draw.line((*at(x0 + i * 0.4, z0), *at(x0 + i * 0.4, z1)) if along == "x" else (*at(x0, z0 + i * 0.4), *at(x1, z0 + i * 0.4)), fill=(176, 146, 92), width=ZOOM)
     for letter, (x, z) in words["sites"].items():
         overlay = (*at(x - 4, z - 4), *at(x + 4, z + 4))
         draw.rectangle(overlay, fill=(246, 184, 0, 150), outline=(190, 130, 0), width=3 * ZOOM)
     for name, color in (("attack", (214, 60, 48)), ("defend", (44, 110, 210))):
         x0, z0, x1, z1 = words["starts"][name]
         draw.rounded_rectangle((*at(x0, z0), *at(x1, z1)), 8 * ZOOM, fill=(*color, 210))
-        centred((x0 + x1) / 2, (z0 + z1) / 2, "Start Angreifer" if name == "attack" else "Start Verteidiger", 24, (255, 255, 255))
+        centred((x0 + x1) / 2, (z0 + z1) / 2, ("Start Angreifer" if name == "attack" else "Start Verteidiger").replace(" ", " " if x1 - x0 > 9 else "\n"), 24, (255, 255, 255))
 
     def path(points, color, wide, dashed=False, arrow=True):
         dense = [points[0]]
@@ -103,7 +116,7 @@ def main():
         y += 34 * ZOOM
     y += 10 * ZOOM
     x = left
-    for color, text in (((52, 60, 66), "Wand"), ((128, 110, 92), "hohe Deckung"), ((176, 156, 132), "niedrige Deckung"), ((240, 206, 140), "erhöht"), ((204, 212, 218), "überdacht"), ((110, 50, 150), "Querverbindung")):
+    for color, text in (((52, 60, 66), "Wand"), ((128, 110, 92), "hohe Deckung"), ((176, 156, 132), "niedrige Deckung"), ((240, 206, 140), "erhöht"), ((204, 212, 218), "überdacht"), ((110, 50, 150), "Querverbindung"), *([((214, 190, 150), "tiefer")] if words.get("low") else [])):
         draw.rectangle((x, y, x + 26 * ZOOM, y + 26 * ZOOM), fill=color, outline=(200, 200, 200))
         draw.text((x + 34 * ZOOM, y - ZOOM), text, font=font(20, False), fill=(236, 238, 238))
         x += 34 * ZOOM + draw.textlength(text, font=font(20, False)) + 26 * ZOOM
