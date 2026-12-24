@@ -41,7 +41,7 @@ public sealed partial class WorldView : Node3D
     private static readonly string[] m_ConcreteSounds =
         ["base:assets/sounds/impact_1.wav", "base:assets/sounds/impact_2.wav", "base:assets/sounds/impact_3.wav", "base:assets/sounds/impact_4.wav"];
     private static readonly string[][] m_ImpactSounds = [.. Enum.GetValues<SurfaceKind>().Select(kind => kind == SurfaceKind.Concrete ? m_ConcreteSounds
-        : [.. Enumerable.Range(1, 3).Select(take => $"base:assets/sounds/impact_{(kind == SurfaceKind.Plastic ? SurfaceKind.Wood : kind).ToString().ToLowerInvariant()}_{take}.ogg")])];
+        : [.. Enumerable.Range(1, 3).Select(take => $"base:assets/sounds/impact_{kind.ToString().ToLowerInvariant()}_{take}.ogg")])];
     private static readonly string[] m_FallSounds = ["base:assets/sounds/body_fall_1.ogg", "base:assets/sounds/body_fall_2.ogg", "base:assets/sounds/body_fall_3.ogg"];
     private static readonly string[] m_Screams = [.. Enumerable.Range(1, 6).Select(take => $"base:assets/sounds/scream_{take}.ogg")];
 
