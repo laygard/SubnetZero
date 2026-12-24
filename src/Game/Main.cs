@@ -412,7 +412,7 @@ public sealed partial class Main : Node
             {
                 Switch();
             }
-        });
+        }) { Control = new MenuControl(ControlKind.Toggle, OnOff(active)) { On = active } };
     }
 
     private string ModsNote()
@@ -436,16 +436,18 @@ public sealed partial class Main : Node
             () => "SUBNETZERO",
             () =>
             [
-                new MenuItem(Loca.Text("main.find"), ShowFindMenu),
-                new MenuItem(Loca.Text("main.host"), ShowHostMenu),
-                new MenuItem(Loca.Text("main.loadouts"), () => ShowLoadouts(ShowMainMenu)),
-                new MenuItem(Loca.Text("main.mods"), () => ShowModsMenu()),
-                new MenuItem(Loca.Text("main.options"), ShowOptions),
+                TitleItem("main.find", ShowFindMenu),
+                TitleItem("main.host", ShowHostMenu),
+                TitleItem("main.loadouts", () => ShowLoadouts(ShowMainMenu)),
+                TitleItem("main.mods", () => ShowModsMenu()),
+                TitleItem("main.options", ShowOptions),
             ],
             () => GetTree().Quit(),
             () => Loca.Text("main.quit"),
             () => Loca.Text("main.version", Protocol.GameVersion)) { Bare = true });
     }
+
+    private static MenuItem TitleItem(string key, Action action) => new(Loca.Text(key), action) { Subtitle = HelpOf(key) };
 
     public void ShowFindMenu()
     {
@@ -550,7 +552,7 @@ public sealed partial class Main : Node
         () => Loca.Text("game.menu"),
         () =>
         [
-            new MenuItem(Loca.Text("game.resume"), CloseMenu),
+            new MenuItem(Loca.Text("game.resume"), CloseMenu) { Control = new MenuControl(ControlKind.Primary) },
             new MenuItem(Loca.Text("main.options"), ShowOptions),
             new MenuItem(Loca.Text("game.look"), m_Session?.Client.Status == ClientStatus.Connected ? ShowLookMenu : null),
             new MenuItem(Loca.Text("main.loadouts"), () => ShowLoadouts(ShowGameMenu)),

@@ -13,7 +13,7 @@ public sealed partial class GameSession : Node3D
 {
     private const float RadiansPerPixel = 0.0022f;
     private const int MaxTicksPerFrame = 8;
-    private const float NormalFov = 62;
+    private float NormalFov => m_Settings.FieldOfView;
     private const float ObjectCameraDistance = 2.6f;
     private const int OwnShotVoices = 12;
     private const float FarSoundFrom = 35;
@@ -46,7 +46,7 @@ public sealed partial class GameSession : Node3D
     private readonly Hud m_Hud;
     private DisguiseMessage? m_Disguise;
     private Node3D? m_OwnObject;
-    private readonly Camera3D m_Camera = new() { Fov = NormalFov, Near = 0.03f };
+    private readonly Camera3D m_Camera = new() { Fov = 62, Near = 0.03f };
     private readonly ViewModel m_ViewModel = new();
     private readonly LooseParts m_Loose;
 

@@ -12,6 +12,18 @@ public sealed record MenuItem(string Text, Action? Action, MenuPreview? Preview 
 {
     /// <summary>How the entry looks between the tiles of a grid.</summary>
     public MenuTile? Tile { get; init; }
+
+    /// <summary>What stands on the right side of the line.</summary>
+    public MenuControl? Control { get; init; }
+
+    /// <summary>One or two sentences about what the entry does, shown next to the list.</summary>
+    public string Help { get; init; } = "";
+
+    /// <summary>Small text below the name, only on the title screen.</summary>
+    public string Subtitle { get; init; } = "";
+
+    /// <summary>Whether this is the current choice, for cards.</summary>
+    public bool Chosen { get; init; }
 }
 
 /// <param name="Build">Creates the entries. Called again regularly, so lists stay up to date.</param>
@@ -26,10 +38,17 @@ public sealed record MenuPage(
 
     /// <summary>Without a plate, for the title.</summary>
     public bool Bare { get; init; }
+
+    /// <summary>Pictures next to each other instead of lines.</summary>
+    public bool Cards { get; init; }
+
+    /// <summary>Pages that belong together. The key Tab goes to the next one.</summary>
+    public Func<IReadOnlyList<MenuTab>>? Tabs { get; init; }
 }
 
 /// <summary>
-/// Numbered menu. Keys 1 to 9 select, 0 goes back, and everything can be clicked.
+/// Numbered menu. Keys 1 to 9 select, 0 goes back, and everything can be clicked. With a free mouse it is a sheet with
+/// controls, during the movement a small list.
 /// The arrow keys and Enter work as well. Next to the list there is room for a picture of the current entry.
 /// Mods create their menus through the same class.
 /// </summary>
@@ -53,9 +72,12 @@ public sealed partial class TextMenu : Control
     private readonly MenuPane m_Pane = new() { Visible = false };
     private readonly MenuGrid m_Grid = new() { Visible = false };
     private readonly MenuPane m_GridPane = new(500) { Visible = false };
+    private readonly MenuSheet m_Sheet = new() { Visible = false };
+    private readonly VBoxContainer m_Column = new();
     private readonly List<(Button Button, int Digit)> m_Buttons = [];
     private readonly StyleBoxEmpty m_Plain = new();
     private IReadOnlyList<MenuPreview?> m_Previews = [];
+    private IReadOnlyList<MenuItem> m_Items = [];
     private MenuPage? m_Page;
     private Action<string>? m_EditDone;
     private Action<Key>? m_KeyDone;
@@ -65,6 +87,9 @@ public sealed partial class TextMenu : Control
 
     // Digit of the marked entry, by mouse or arrow keys. -1 if there is none yet.
     private int m_Marked = -1;
+
+    // Number of the marked entry on a sheet, -1 for the way back.
+    private int? m_Entry;
 
     // The tile below the mouse.
     private MenuItem? m_Pointed;
@@ -104,18 +129,21 @@ public sealed partial class TextMenu : Control
             Refresh();
         };
 
-        var column = new VBoxContainer();
-        m_Panel.AddChild(column);
+        AddChild(m_Sheet);
+        m_Sheet.Pointed += number => MarkEntry(number);
+        m_Sheet.Chosen += number => WhenFree(number < 0 ? m_Page!.Back : m_Items[number].Action ?? (() => { }));
+        m_Sheet.Used += WhenFree;
+        m_Panel.AddChild(m_Column);
         m_Lines.AddThemeConstantOverride("separation", 4);
-        column.AddChild(m_Lines);
+        m_Column.AddChild(m_Lines);
         m_Edit.AddThemeFontOverride("font", MenuFont);
         m_Edit.AddThemeFontSizeOverride("font_size", FontSize);
         m_Edit.TextSubmitted += OnEditSubmitted;
         m_Edit.Visible = false;
-        column.AddChild(m_Edit);
+        m_Column.AddChild(m_Edit);
         Style(m_EditHint, new Color(1, 1, 1, 0.6f));
         m_EditHint.Visible = false;
-        column.AddChild(m_EditHint);
+        m_Column.AddChild(m_EditHint);
         Visible = false;
     }
 
@@ -125,10 +153,16 @@ public sealed partial class TextMenu : Control
         m_Page = page;
         m_FirstItem = 0;
         m_Marked = -1;
+        m_Entry = null;
         m_Shown = "";
         m_Pointed = null;
         StylePanel();
         m_Pane.Clear();
+        if (page.Grid is not null)
+        {
+            m_Sheet.Clear();
+        }
+
         Visible = true;
         Refresh();
     }
@@ -141,6 +175,7 @@ public sealed partial class TextMenu : Control
         m_Pane.Clear();
         m_GridPane.Clear();
         m_Grid.Clear();
+        m_Sheet.Clear();
         Visible = false;
     }
 
@@ -229,6 +264,10 @@ public sealed partial class TextMenu : Control
             GetViewport().SetInputAsHandled();
             Select(digit);
         }
+        else if (m_Sheet.Visible && UseSheetKey(key.PhysicalKeycode))
+        {
+            GetViewport().SetInputAsHandled();
+        }
         else if (key.PhysicalKeycode is Key.Up or Key.Down)
         {
             GetViewport().SetInputAsHandled();
@@ -238,6 +277,97 @@ public sealed partial class TextMenu : Control
         {
             GetViewport().SetInputAsHandled();
             Select(m_Marked);
+        }
+    }
+
+    /// <summary>Arrows, Enter and Tab on a sheet.</summary>
+    private bool UseSheetKey(Key key)
+    {
+        int count = m_Items.Count;
+        switch (key)
+        {
+            case Key.Up or Key.Down:
+                // The way back is after the last entry.
+                int step = key == Key.Up ? -1 : 1;
+                int place = m_Entry is int now ? (now < 0 ? count : now) : step > 0 ? -1 : 0;
+                int next = (place + step + count + 1) % (count + 1);
+                MarkEntry(next == count ? -1 : next);
+                m_Sheet.Reveal(next);
+                return true;
+            case Key.Left or Key.Right when m_Entry is int entry && entry >= 0 && entry < count && m_Items[entry].Control?.Turn is Action<int> turn:
+                WhenFree(() => turn(key == Key.Left ? -1 : 1));
+                return true;
+            case Key.Enter or Key.KpEnter when m_Entry is int chosen && chosen < count:
+                WhenFree(chosen < 0 ? m_Page!.Back : m_Items[chosen].Action ?? (() => { }));
+                return true;
+            case Key.Tab when m_Page?.Tabs?.Invoke() is { Count: > 1 } tabs:
+                WhenFree(tabs[(tabs.ToList().FindIndex(tab => tab.Selected) + 1) % tabs.Count].Open);
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private void MarkEntry(int number)
+    {
+        m_Entry = number;
+        Refresh();
+    }
+
+    /// <summary>Nothing else can be used while a text or a key is asked for.</summary>
+    private void WhenFree(Action action)
+    {
+        if (m_EditDone is null && m_KeyDone is null)
+        {
+            action();
+            Refresh();
+        }
+    }
+
+    /// <summary>The sheet instead of the list. False while the player looks around at the same time.</summary>
+    private bool ShowSheet(IReadOnlyList<MenuItem> items, int digits, string title, string back, string note)
+    {
+        m_Items = items;
+        if (m_Page!.Grid is not null || Input.MouseMode == Input.MouseModeEnum.Captured)
+        {
+            m_Sheet.Clear();
+            MoveEdit(m_Column);
+            return false;
+        }
+
+        m_Panel.Visible = false;
+        MoveEdit(m_Sheet.Slot);
+        var numbers = items.Select((_, i) => i >= m_FirstItem && i < m_FirstItem + digits ? i - m_FirstItem + 1 : -1).ToList();
+        IReadOnlyList<MenuTab> tabs = m_Page.Tabs?.Invoke() ?? [];
+        float top = m_Page.Bare ? 230 : m_Corner.Y;
+        m_Sheet.Show(new SheetContent(title, tabs, items, numbers, back, note, m_Page.Cards, m_Page.Bare), m_Entry, Size.Y - top - 40);
+        m_Sheet.Position = m_Page.Bare ? new Vector2(m_Corner.X, Size.Y - m_Sheet.GetCombinedMinimumSize().Y - 40) : m_Corner;
+        MenuItem? marked = m_Entry is int number && number >= 0 && number < items.Count ? items[number] : null;
+        MenuPreview? preview = marked?.Preview ?? m_Page.Preview?.Invoke() ?? (m_Page.Bare ? null : items.FirstOrDefault(item => item.Chosen)?.Preview);
+        if (marked is { Help.Length: > 0 })
+        {
+            int end = marked.Text.IndexOf(": ", StringComparison.Ordinal);
+            string name = end > 0 && marked.Control is not null ? marked.Text[..end] : marked.Text;
+            preview = (preview ?? new MenuPreview("", "")) with { Key = $"{preview?.Key}|{name}", Title = name, Text = marked.Help };
+        }
+
+        if (preview is null)
+        {
+            m_Pane.Clear();
+            return true;
+        }
+
+        m_Pane.Position = new Vector2(m_Corner.X + MenuSheet.SheetWidth + PaneGap, m_Corner.Y);
+        m_Pane.Show(preview);
+        return true;
+    }
+
+    private void MoveEdit(Container place)
+    {
+        if (m_Edit.GetParent() != place)
+        {
+            m_Edit.Reparent(place, false);
+            m_EditHint.Reparent(place, false);
         }
     }
 
@@ -257,6 +387,13 @@ public sealed partial class TextMenu : Control
     {
         m_Pointed = null;
         m_Marked = digit;
+        m_Entry = digit == 0 ? -1 : digit < 0 ? null : m_FirstItem + digit - 1;
+        if (m_Sheet.Visible)
+        {
+            Refresh();
+            return;
+        }
+
         ShowMark();
         if (m_Page?.Grid is not null)
         {
@@ -392,7 +529,7 @@ public sealed partial class TextMenu : Control
 
         // Rebuilding while the mouse button is down would swallow clicks, so only do it when something changed.
         string shown = string.Join('\n', [title, .. lines.Select(line => $"{line.Text}|{line.Action is not null}"), back, note]);
-        bool grid = ShowGrid(title, note);
+        bool grid = ShowGrid(title, note) || ShowSheet(items, paged ? visibleCount : ItemsPerPage, title, m_Page.BackText?.Invoke() ?? Loca.Text("common.back"), note);
         if (shown == m_Shown)
         {
             if (!grid)

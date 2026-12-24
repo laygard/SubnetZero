@@ -176,7 +176,10 @@ internal sealed class Tour(Main main, bool isShort, string role)
             m_MenuSteps.Enqueue((0.5, () => screenshot(name)));
         }
 
-        Show("menu-host", main.ShowHostMenu, 1);
+        Show("menu-main", main.ShowMainMenu, 2);
+        Show("menu-host", main.ShowHostMenu, 3);
+        Show("menu-rules", main.ShowFunRules, 2);
+        Show("menu-graphics", main.ShowGraphicOptions, 3);
         Show("menu-modes", main.ShowModes, 3);
         // The last ones are the large maps of the base game or those of mods.
         Show("menu-maps", main.ShowMaps, 3);

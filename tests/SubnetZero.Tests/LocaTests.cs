@@ -25,6 +25,10 @@ public static class LocaTests
         string code = string.Join('\n', Directory.GetFiles(game, "*.cs").Concat(Directory.GetFiles(Path.Combine(game, "..", "Net"), "*.cs")).Select(File.ReadAllText));
         HashSet<string> used = Regex.Matches(code, "\"([a-z]+\\.[a-z_]+)\"").Select(match => match.Groups[1].Value)
             .Concat(Core.CommonRules.All.Select(rule => rule.NameKey)).ToHashSet();
+        // Explanations are looked up by the key of the entry they belong to.
+        used.UnionWith(english.Keys.Where(key => key.EndsWith("_help", StringComparison.Ordinal) && used.Contains(key[..^5])));
+        string[] unexplained = [.. Core.CommonRules.All.Select(rule => rule.NameKey).Where(key => !english.ContainsKey($"{key}_help"))];
+        Check.That(unexplained.Length == 0, $"rules without an explanation: {string.Join(", ", unexplained)}");
         Check.That(used.All(english.ContainsKey), $"missing texts: {string.Join(", ", used.Where(key => !english.ContainsKey(key)))}");
         Check.That(english.Keys.All(used.Contains), $"unused texts: {string.Join(", ", english.Keys.Where(key => !used.Contains(key)))}");
     }
@@ -38,7 +42,7 @@ public static class LocaTests
             .Concat(content.Characters.Select(character => character.NameKey)).Concat(content.Skins.Select(skin => skin.NameKey))
             .Concat(content.Mods.Select(mod => mod.NameKey)).Concat(content.Items.Select(item => item.NameKey))
             .Concat(content.Presets.Select(preset => preset.NameKey)).Concat(content.Decor.Select(decor => decor.NameKey))
-            .Concat(content.Modes.Values.SelectMany(mode => mode.Settings).Select(setting => setting.NameKey));
+            .Concat(content.Modes.Values.SelectMany(mode => mode.Settings).SelectMany(setting => new[] { setting.NameKey, $"{setting.NameKey}_help" }));
         foreach (string key in keys)
         {
             Check.That(content.HasText("de", key) && content.HasText("en", key), $"missing text: {key}");
