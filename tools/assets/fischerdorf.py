@@ -719,13 +719,11 @@ def lamps():
 
 def ends():
     """Ends of the terraces. The streets go on behind chains, nets and low walls."""
-    for x0, x1, side in ((-32, -31.6, 1), (31.6, 32, -1)):
-        plan.hidden((x0, SEABED, -26), (x1, UPPER + 2.8, -6), "round")
-        plan.hidden((x0, SEABED, -6), (x1, LANE + 2.8, 6), "round")
-        plan.hidden((x0, SEABED, 6), (x1, 2.8, 24.6), "round")
+    # Everything stands right behind the invisible border, so that it alone stops everybody.
+    for side in (1, -1):
         # The way from one end of a barrier to the other, so that its front looks into the village
         def across(p, q):
-            x = -side * 31.78
+            x = -side * 32.19
             return ((x, q), (x, p)) if side > 0 else ((x, p), (x, q))
         if side > 0:
             low_end(*across(-18, -15.0), UPPER, 51)
@@ -739,16 +737,17 @@ def ends():
             edges.picket_fence(*across(-5.9, 1), 1.1, LANE, tint=(200, 206, 210), missing=0.12, broken=0.16, paint=(120, 160, 176))
             net_fence(*across(6, 12.2), QUAY)
             edges.rails(*across(12.2, 16.9), 1.05, QUAY, (92, 100, 104), (0.5, 0.96), broken=(2,), radius=0.026, post=1.2, material=METAL)
+        mesh.group = "far"
         # On the water a rope with floats, from the quay to the mole
-        x = -side * 31.72
+        x = -side * 32.14
         for z in (17.2, 24.4):
             mesh.rod((x, SEABED, z), (x, 1.0, z), 0.11, WOOD, shade(BEAM, 0.6), 9)
         edges.strand([(x + 0.03 * math.sin(z * 2), SEA + 0.05 if 17.9 < z < 23.8 else SEA + 0.6, z) for z in np.linspace(17.2, 24.4, 15)], 0.016, "cloth", (206, 190, 156))
         for i, z in enumerate(np.linspace(18.2, 23.5, 7)):
             mesh.lathe((x, SEA - 0.1, z), (0.1, 1, 0.05), [(0, 0.05), (0.06, 0.12), (0.16, 0.13), (0.23, 0.07), (0.25, 0.02)], METAL, ((222, 108, 66), (236, 230, 214))[i % 2], 9, False)
+        mesh.group = "map"
     # North: an alley with steps goes up between bakery and church, a wall closes the corner behind the bell tower.
-    plan.hidden((-5, UPPER, -26), (0, UPPER + 3.2, -25.4), "round")
-    edges.ragged_wall((-5, -25.72), (0, -25.72), ((0, 1.9), (0.12, 1.5), (0.2, 0.95), (0.8, 0.85), (0.9, 1.2), (1, 1.4)), 0.4, STUCCO, WHITEWASH, (236, 214, 190), UPPER, seed=53, inside=kit.BRICK)
+    edges.ragged_wall((-5, -26.22), (0, -26.22), ((0, 1.9), (0.12, 1.5), (0.2, 0.95), (0.8, 0.85), (0.9, 1.2), (1, 1.4)), 0.4, STUCCO, WHITEWASH, (236, 214, 190), UPPER, seed=53, inside=kit.BRICK)
     plan.solid((10, UPPER, -26), (16.5, UPPER + 3.2, -25.6), STUCCO, WHITEWASH, 0.03, skip=("-y",))
     plan.solid((-14, UPPER, -26), (-13, UPPER + 5, -17.8), STUCCO, SKY, 0.02, skip=("-y",))
     plan.solid((-13, UPPER, -26), (-5, UPPER + 3.55, -25.4), STUCCO, LEMON, 0.02, skip=("-y",))
@@ -757,11 +756,13 @@ def ends():
 def low_end(a, b, y, seed):
     """Low wall of field stones with plants on it."""
     edges.ragged_wall(a, b, ((0, 1.25), (0.1, 1.05), (0.5, 0.95), (0.62, 0.72), (0.8, 1.0), (1, 1.2)), 0.34, STUCCO, WHITEWASH, (240, 226, 206), y, seed=seed, rough=0.05, inside=RUBBLE)
+    mesh.group = "far"
     for share in (0.2, 0.34, 0.88):
         place = edges.between((a[0], y + 0.9, a[1]), (b[0], y + 0.9, b[1]), share)
         mesh.lathe(place, (0, 1, 0), [(0, 0.08), (0.2, 0.13), (0.22, 0.15), (0.25, 0.14)], ROOF, (240, 214, 200), 9)
         for _ in range(3):
             tuft(place + (random.uniform(-0.04, 0.04), 0.22, random.uniform(-0.04, 0.04)), 0.34, (112, 148, 78), random)
+    mesh.group = "map"
 
 
 def chains(a, b, y):
@@ -849,7 +850,7 @@ def neighbours():
     # Alley beside the church: steps, a lamp, laundry and houses at its end
     edges.patch(-5, -29.2, 0.2, -26, UPPER - 0.012, SETTS, shade(STONE, 0.95), 3)
     for i in range(9):
-        mesh.box((-5, UPPER - 0.2, -26.2 - (i + 1) * 0.32), (0.2, UPPER + 0.2 * (i + 1), -26.2 - i * 0.32), CONCRETE, shade(STONE, random.uniform(0.85, 1.0)), 0, 3, ("-y", "-z"))
+        mesh.box((-5, UPPER - 0.2, -26.6 - (i + 1) * 0.28), (0.2, UPPER + 0.2 * (i + 1), -26.6 - i * 0.28), CONCRETE, shade(STONE, random.uniform(0.85, 1.0)), 0, 3, ("-y", "-z"))
     edges.patch(-7, -46, 0.4, -29.0, 5.01, SETTS, shade(STONE, 0.95), 3)
     gabled(-15.2, -40, -5.2, -29.6, 3.2, 10.4, 12.6, STUCCO, ROSE, along="z")
     gabled(-6.5, -47, 3, -40.4, 5, 10.6, 12.6, STUCCO, OCHRE, along="x")

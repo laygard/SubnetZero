@@ -642,7 +642,8 @@ def border():
     plan.hidden((7.4, 0, 29.4), (34, 3.2, 30), "round")
     plan.solid((34, 0, 29.4), (40, 3.2, 30), STUCCO, tint, 0.03, 1.4, skip=("-y",))
     for number, (side, p, q, kind) in enumerate(parts):
-        plane = {"n": -29.8, "w": -39.8, "e": 39.8}[side]
+        # What one looks over stands right behind the invisible border, so that it alone stops everybody there.
+        plane = {"n": -30.36, "w": -40.36, "e": 40.36}[side]
         low, high = ((p, 0, -30), (q, 3.2, -29.6)) if side == "n" else ((-40, 0, p), (-39.6, 3.2, q)) if side == "w" else ((39.6, 0, p), (40, 3.2, q))
         face = Face(np.array(low, dtype=float), np.array(high, dtype=float), {"n": "+z", "w": "+x", "e": "-x"}[side])
         ends = ((p, plane), (q, plane)) if side == "n" else ((plane, p), (plane, q))
@@ -655,26 +656,26 @@ def border():
                 beams(face, 2.75, max(2, round((q - p) / 2.2)))
             solids.append((np.array(low, dtype=float), np.array(high, dtype=float)))
             continue
-        plan.hidden(low, high, "round")
+        face.plane += -0.54 * face.sign
         if kind in broken:
             edges.ragged_wall(*ends, broken[kind], 0.36, STUCCO, tint, shade(MUD, 0.84), seed=40 + number, rough=0.2)
             edges.crumbs(face, p + 1, q - 1, 0, [MUD, shade(MUD, 0.8), OCHRE], round((q - p) * 5), 0.13, STUCCO)
             for a in np.arange(p + 2, q - 1.4, 1.7):
-                place = face.point(a, 0, 0.55)
+                place = face.point(a, 0, 0.75)
                 ground("gravel", place[0], place[2], 1.8, 1.1, 0 if side == "n" else 90, 0, (214, 172, 124), sheet="scars")
         elif kind == "low":
             # Wall of a garden, as high as a hip, with a rope above
             edges.ragged_wall(*ends, ((0, 1.35), (0.05, 1.0), (0.4, 0.92), (0.45, 0.7), (0.6, 0.95), (0.95, 1.0), (1, 1.35)), 0.34, STUCCO, OCHRE, shade(OCHRE, 0.86), seed=40 + number, rough=0.05)
-            posts = [face.point(a, 0, -0.2) for a in np.linspace(p + 0.8, q - 0.8, max(3, round((q - p) / 2.6)))]
+            posts = [face.point(a, 0, 0.0) for a in np.linspace(p + 0.8, q - 0.8, max(3, round((q - p) / 2.6)))]
             for place in posts:
                 mesh.rod(place + (0, 0.5, 0), place + (random.uniform(-0.05, 0.05), 1.5, random.uniform(-0.05, 0.05)), 0.04, WOOD, shade(BEAM, random.uniform(0.7, 1)), 6)
             edges.hanging([place + (0, 1.42, 0) for place in posts], 0.16, 0.013)
         else:
             # A street goes on here. Ropes with rags, sacks and stones keep everybody inside.
             for a in (p + 0.2,):
-                place = face.point(a, 0, -0.2)
+                place = face.point(a, 0, -0.1)
                 mesh.box(place - (0.2, 0, 0.2), place + (0.2, 3.5, 0.2), STUCCO, MUD, 0.05, 1.1)
-            posts = [face.point(a, 0, -0.12) for a in np.linspace(p + 0.5, q - 0.5, 4)]
+            posts = [face.point(a, 0, 0.0) for a in np.linspace(p + 0.5, q - 0.5, 4)]
             for place in posts[1:-1]:
                 mesh.rod(place, place + (random.uniform(-0.05, 0.05), 1.12, 0), 0.05, WOOD, shade(BEAM, 0.8), 7)
                 for k in range(4):
@@ -682,11 +683,11 @@ def border():
             for h, tone in ((0.55, (190, 168, 128)), (0.98, (172, 96, 70))):
                 edges.hanging([place + (0, h, 0) for place in posts], 0.13, 0.015, tone)
             for a in np.arange(p + 1.0, q - 0.8, 0.95):
-                top, right = face.point(a, 0.9, -0.12), face.right * 0.09
+                top, right = face.point(a, 0.9, 0.0), face.right * 0.09
                 mesh.add("cloth", [top - right, top + right, top + right * 0.7 - (0, random.uniform(0.2, 0.34), 0), top - right * 0.8 - (0, random.uniform(0.22, 0.4), 0)], [face.normal] * 4, [[0, 1, 2], [0, 2, 3]], (CRIMSON, SAFFRON, (232, 220, 196))[int(random.integers(0, 3))])
             for a in np.arange(p + 0.75, q - 0.6, 0.62):
                 if random.random() < 0.72:
-                    sack(face.point(a, 0, -0.06), face.right, random.uniform(0.8, 1.0))
+                    sack(face.point(a, 0, -0.02), face.right, random.uniform(0.8, 1.0))
 
 
 def sack(place, along, tone=1.0):
