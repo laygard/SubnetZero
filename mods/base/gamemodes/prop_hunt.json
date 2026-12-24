@@ -1,6 +1,7 @@
 {
   "id": "base:prop_hunt",
   "nameKey": "mode.prop_hunt",
+  "descriptionKey": "mode.prop_hunt.description",
   "teams": 2,
   "respawn": false,
   "freeWeapons": false,

@@ -1,0 +1,13 @@
+{
+  "id": "base:target_person",
+  "nameKey": "prop.target_person",
+  "model": "assets/props/target_person.glb",
+  "size": [
+    0.52,
+    1.76,
+    0.2
+  ],
+  "health": 100,
+  "material": "cardboard",
+  "color": "#b48c5c"
+}

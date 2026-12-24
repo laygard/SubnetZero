@@ -30,6 +30,10 @@
     "radius": 5,
     "model": "assets/weapons/shell.glb"
   },
+  "aim": {"eye": 0.2, "dot": true},
+  "cycle": "none",
+  "reloadStyle": "shells",
+  "flash": 0.5,
   "recoilRecoveryPerSecond": 5,
   "recoil": [
     [0, 0],

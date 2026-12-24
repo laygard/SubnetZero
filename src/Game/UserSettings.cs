@@ -58,8 +58,25 @@ public sealed class UserSettings
     public string Secondary { get; set; } = "";
     public string Melee { get; set; } = "";
 
+    /// <summary>Ids of weapons and equipment, see <see cref="Net.Loadouts"/>.</summary>
+    public List<List<string>> Loadouts { get; set; } = [];
+
     /// <summary>0 = low, 1 = medium, 2 = high.</summary>
     public int Quality { get; set; } = 1;
+
+    /// <summary>0 = none, 1 = little, 2 = normal.</summary>
+    public int Blood { get; set; } = 1;
+
+    /// <summary>How long the fallen stay on the ground. 0 lets them vanish at once.</summary>
+    public int CorpseSeconds { get; set; } = 20;
+    public int MaxCorpses { get; set; } = 16;
+
+    /// <summary>How many of 100 deaths look or sound less serious.</summary>
+    public int FunnyFallPercent { get; set; } = 15;
+    public int ScreamPercent { get; set; } = 15;
+
+    /// <summary>Legs below the camera when looking down. Off, because raised knees still look like cut pipes.</summary>
+    public bool ShowOwnLegs { get; set; }
 
     /// <summary>Ids of the switched on mods, without the base game.</summary>
     public List<string> Mods { get; set; } = [];
@@ -83,6 +100,35 @@ public sealed class UserSettings
 
     /// <summary>Own keys for actions of mods.</summary>
     public Dictionary<string, string> ActionKeys { get; set; } = [];
+
+    // ---------- Display ----------
+
+    /// <summary>1 is the size it was designed for.</summary>
+    public float HudScale { get; set; } = 1;
+
+    /// <summary>How dark the plates behind the texts are.</summary>
+    public float HudOpacity { get; set; } = 0.76f;
+
+    /// <summary>Number in <see cref="HudTheme.Accents"/>, or the one after them for the color of the team.</summary>
+    public int HudAccent { get; set; }
+
+    /// <summary>Number in <see cref="HudTheme.Palettes"/>, for people who see some colors badly.</summary>
+    public int HudPalette { get; set; }
+
+    public bool HudContrast { get; set; }
+
+    /// <summary>Strength of the red edge after a hit and with little health. 0 switches it off.</summary>
+    public float HudRedEdge { get; set; } = 1;
+
+    /// <summary>Number in <see cref="HudTheme.CrosshairColors"/>.</summary>
+    public int CrosshairColor { get; set; }
+
+    // In pixels of a screen with 1080 lines.
+    public float CrosshairThickness { get; set; } = 2;
+    public float CrosshairLength { get; set; } = 10;
+    public float CrosshairGap { get; set; } = 4;
+    public bool CrosshairOutline { get; set; } = true;
+    public bool CrosshairDot { get; set; }
 
     public static UserSettings Load()
     {
@@ -119,6 +165,11 @@ public sealed class UserSettings
 
         settings.MouseSensitivity = Math.Clamp(settings.MouseSensitivity, 0.1f, 10f);
         settings.Quality = Math.Clamp(settings.Quality, 0, 2);
+        settings.Blood = Math.Clamp(settings.Blood, 0, 2);
+        settings.CorpseSeconds = Math.Clamp(settings.CorpseSeconds, 0, 300);
+        settings.MaxCorpses = Math.Clamp(settings.MaxCorpses, 0, 64);
+        settings.FunnyFallPercent = Math.Clamp(settings.FunnyFallPercent, 0, 100);
+        settings.ScreamPercent = Math.Clamp(settings.ScreamPercent, 0, 100);
         settings.Mods ??= [];
         settings.TrustedLibraries ??= [];
         settings.ModCacheMegabytes = Math.Clamp(settings.ModCacheMegabytes, 0, 1_000_000);
@@ -130,11 +181,58 @@ public sealed class UserSettings
         settings.HostBotSkill = Math.Clamp(settings.HostBotSkill, 0, 3);
         settings.PlayerKey = settings.PlayerKey == 0 ? (ulong)Random.Shared.NextInt64(1, long.MaxValue) : settings.PlayerKey;
         settings.ActionKeys ??= [];
+        settings.FixLoadouts();
+        settings.LimitDisplay();
         settings.HostKillLimit = Math.Clamp(settings.HostKillLimit, 0, 10000);
         settings.HostTimeMinutes = Math.Clamp(settings.HostTimeMinutes, 0, 1440);
         settings.HostMaxPlayers = Math.Clamp(settings.HostMaxPlayers, 2, ushort.MaxValue);
         return settings;
     }
+
+    /// <summary>Always as many loadouts as there are keys, with something in them at the first start.</summary>
+    public void FixLoadouts()
+    {
+        Loadouts ??= [];
+        if (Loadouts.Count == 0)
+        {
+            // Something to start with.
+            Loadouts.Add(["base:rifle_allround", "base:vest_helmet", "base:grenade_frag", "base:grenade_flash"]);
+            Loadouts.Add(["base:rifle_heavy", "base:vest_helmet", "base:grenade_smoke"]);
+            Loadouts.Add(["base:sniper_heavy", "base:pistol_revolver", "base:vest"]);
+            Loadouts.Add(["base:smg_compact", "base:vest", "base:grenade_flash"]);
+        }
+
+        Loadouts = Loadouts.Take(Net.Loadouts.Count).Select(entry => entry ?? []).ToList();
+        while (Loadouts.Count < Net.Loadouts.Count)
+        {
+            Loadouts.Add([]);
+        }
+    }
+
+    /// <summary>The file can be edited by hand, and nobody should end up with an invisible display.</summary>
+    private void LimitDisplay()
+    {
+        HudScale = Limit(HudScale, 0.7f, 1.4f, 1);
+        HudOpacity = Limit(HudOpacity, 0.1f, 1, 0.76f);
+        HudRedEdge = Limit(HudRedEdge, 0, 1.5f, 1);
+        HudAccent = Math.Clamp(HudAccent, 0, HudTheme.Accents.Length);
+        HudPalette = Math.Clamp(HudPalette, 0, HudTheme.Palettes.Length - 1);
+        CrosshairColor = Math.Clamp(CrosshairColor, 0, HudTheme.CrosshairColors.Length - 1);
+        CrosshairThickness = Limit(CrosshairThickness, 1, 8, 2);
+        CrosshairLength = Limit(CrosshairLength, 0, 30, 10);
+        CrosshairGap = Limit(CrosshairGap, 0, 30, 4);
+    }
+
+    /// <summary>Everything as it was after the installation.</summary>
+    public void ResetDisplay()
+    {
+        var standard = new UserSettings();
+        (HudScale, HudOpacity, HudAccent, HudPalette, HudContrast, HudRedEdge) = (standard.HudScale, standard.HudOpacity, standard.HudAccent, standard.HudPalette, standard.HudContrast, standard.HudRedEdge);
+        (CrosshairColor, CrosshairThickness, CrosshairLength, CrosshairGap) = (standard.CrosshairColor, standard.CrosshairThickness, standard.CrosshairLength, standard.CrosshairGap);
+        (CrosshairOutline, CrosshairDot) = (standard.CrosshairOutline, standard.CrosshairDot);
+    }
+
+    private static float Limit(float value, float min, float max, float standard) => float.IsFinite(value) ? Math.Clamp(value, min, max) : standard;
 
     public void Save()
     {

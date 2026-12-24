@@ -4,6 +4,7 @@
   "model": "assets/weapons/smg_silenced.glb",
   "class": "smg",
   "slot": 1,
+  "side": "defenders",
   "menuPosition": 3,
   "price": 1500,
   "killReward": 600,
@@ -25,6 +26,7 @@
   "spreadRunning": 1.2,
   "spreadInAir": 6,
   "look": "hidden",
+  "aim": {"eye": 0.2, "dot": true},
   "recoilRecoveryPerSecond": 9,
   "recoil": [
     [0, 0],

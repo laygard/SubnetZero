@@ -5,6 +5,7 @@ using System.Linq;
 using System.Net;
 using System.Threading;
 using SubnetZero.Core;
+using SubnetZero.ModApi;
 using SubnetZero.Net;
 using Vector3 = System.Numerics.Vector3;
 
@@ -32,6 +33,13 @@ internal sealed class Tour(Main main, bool isShort, string role)
             ("cistern", new(-5.2f, 1.65f, 10.8f), new(-12, 0.2f, 20)),
             ("portal", new(-1.6f, 1.65f, 0.6f), new(-5.6f, 2.9f, -8)),
         ],
+        ["switch"] =
+        [
+            ("overview", new(30, 30, 46), new(-2, -2, -4)),
+            ("board", new(-9, 1.65f, 15.2f), new(9, 1.6f, -4)),
+            ("site-a", new(-13.5f, 1.85f, -12.4f), new(-26, 1.2f, -20)),
+            ("sockets", new(-27.5f, 1.65f, 20), new(0, 1.5f, 19.7f)),
+        ],
         ["fischerdorf"] =
         [
             ("overview", new(26, 26, 44), new(-3, 0, -4)),
@@ -45,11 +53,14 @@ internal sealed class Tour(Main main, bool isShort, string role)
     private readonly Queue<(double Seconds, Action Action)> m_Steps = new();
     private InputButtons m_Buttons;
     private byte m_Slot = 1;
+    private float? m_Look;
     private double m_Wait = 1;
     private bool m_AimAtOthers;
     private int m_Figure;
     private Godot.Camera3D? m_ObjectCamera;
     private string m_WaitForPhase = "";
+    private readonly Queue<(double Seconds, Action Action)> m_MenuSteps = new();
+    private bool m_MenusPlanned;
     private Thread? m_Thread;
     private volatile bool m_Stop;
 
@@ -58,8 +69,21 @@ internal sealed class Tour(Main main, bool isShort, string role)
     {
         if (main.Session is null)
         {
+            if (!m_MenusPlanned)
+            {
+                m_MenusPlanned = true;
+                PlanMenus(screenshot);
+            }
+
             if ((m_Wait -= delta) <= 0)
             {
+                if (m_MenuSteps.TryDequeue(out var menuStep))
+                {
+                    menuStep.Action();
+                    m_Wait = menuStep.Seconds;
+                    return false;
+                }
+
                 main.StartHosting();
                 Action<Action<string>> plan = role switch
                 {
@@ -125,6 +149,56 @@ internal sealed class Tour(Main main, bool isShort, string role)
         }
     }
 
+    /// <summary>The pages with pictures, before a match is running.</summary>
+    private void PlanMenus(Action<string> screenshot)
+    {
+        if (role != "tour" || isShort)
+        {
+            return;
+        }
+
+        void Show(string name, Action open, int marked)
+        {
+            m_MenuSteps.Enqueue((0.4, () =>
+            {
+                open();
+                main.Menu.Mark(marked);
+            }));
+            m_MenuSteps.Enqueue((0.5, () => screenshot(name)));
+        }
+
+        Show("menu-host", main.ShowHostMenu, 1);
+        Show("menu-modes", main.ShowModes, 3);
+        // The last ones are the large maps of the base game or those of mods.
+        Show("menu-maps", main.ShowMaps, 3);
+        Show("menu-loadout", main.EditFirstLoadout, 0);
+        Show("menu-display", main.ShowDisplayOptions, 1);
+        Show("menu-crosshair", main.ShowCrosshairOptions, 1);
+    }
+
+    /// <summary>Hurts or kills the player of this tour, because nobody can say when a bot would do it.</summary>
+    private void HurtSelf(int damage)
+    {
+        ushort self = main.Session!.Client.Session.PlayerId;
+        main.Session.Host!.Ask(server =>
+        {
+            ((IScriptWorld)server).Players.First(player => player.Id == self).Hurt(damage, null);
+            return true;
+        });
+    }
+
+    /// <summary>Little health, a hit from the right and a hit marker at the same time.</summary>
+    private void ShowHit()
+    {
+        Hud hud = main.Session!.Hud;
+        GameClient client = main.Session.Client;
+        hud.ShowDamageFrom(main.GetViewport().GetCamera3D().Rotation.Y - (MathF.PI / 2), 0.3f);
+        hud.ShowHitMarker(HitKind.Head);
+        Weapon weapon = client.Weapons[client.Weapons.NumberOf("base:rifle_allround")];
+        hud.AddKill(new KillEntry("Hosti", client.Team, weapon, true, "Statist 4", (byte)(3 - client.Team), true));
+        hud.AddKill(new KillEntry("Statist 7", (byte)(3 - client.Team), weapon, false, "Statist 2", client.Team, false));
+    }
+
     private void Plan(Action<string> screenshot)
     {
         void Step(double seconds, Action action) => m_Steps.Enqueue((seconds, action));
@@ -155,6 +229,16 @@ internal sealed class Tour(Main main, bool isShort, string role)
         Show("base:shotgun_pump", InputButtons.None, "shotgun");
         if (!isShort)
         {
+            // With whatever is in the hands now: over the sights, a hand at the magazine, and a stab.
+            Step(0.7, () => m_Buttons = InputButtons.Zoom);
+            Step(0.3, () => screenshot("aiming"));
+            Step(0.15, () => m_Buttons = InputButtons.Fire);
+            Step(2, () => m_Buttons = InputButtons.Reload);
+            Step(1.1, () => screenshot("reloading"));
+            Step(0.8, () => (m_Buttons, m_Slot) = (InputButtons.None, 3));
+            Step(0.15, () => m_Buttons = InputButtons.Fire);
+            Step(0.1, () => screenshot("stab"));
+            Step(0.5, () => (m_Buttons, m_Slot) = (InputButtons.None, 1));
             Step(1, () => main.ShowWeaponMenu());
             Step(1, () => screenshot("weapon-menu"));
             Step(1, () => main.ShowWeaponClass("weapons.rifles", WeaponClass.Rifle));
@@ -176,6 +260,8 @@ internal sealed class Tour(Main main, bool isShort, string role)
             camera.MakeCurrent();
         });
         Step(1, () => screenshot("overview"));
+        Step(0.1, ShowBody);
+        Step(0.6, () => screenshot("body"));
         for (int i = 1; i <= 3; i++)
         {
             string name = $"figure-{i}";
@@ -203,6 +289,12 @@ internal sealed class Tour(Main main, bool isShort, string role)
         Step(0.6, () => screenshot("shop"));
         Step(0.5, () => main.ShowWeaponClass("shop.grenades", WeaponClass.Grenade));
         Step(0.6, () => screenshot("shop-grenades"));
+        Step(1.2, () =>
+        {
+            main.ShowWeaponClass("weapons.rifles", WeaponClass.Rifle);
+            main.Menu.Mark(4);
+        });
+        Step(0.6, () => screenshot("shop-rifles"));
         Step(0.5, () =>
         {
             main.Menu.Select(0);
@@ -218,6 +310,11 @@ internal sealed class Tour(Main main, bool isShort, string role)
         Step(0.4, () => m_Buttons = InputButtons.Fire);
         Step(3.4, () => m_Buttons = InputButtons.None);
         Step(0.5, () => screenshot("smoke"));
+        Step(0.3, () => HurtSelf(80));
+        Step(0, ShowHit);
+        Step(0.5, () => screenshot("hit"));
+        Step(3, () => HurtSelf(10000));
+        Step(0.5, () => screenshot("ghost"));
         Step(1, () =>
         {
             main.Session!.Hud.Visible = false;
@@ -233,6 +330,20 @@ internal sealed class Tour(Main main, bool isShort, string role)
 
     private void PlanMap(Action<string> screenshot)
     {
+        // The own shadow and legs, then what bullets do to the ground.
+        m_Steps.Enqueue((1.2, () => (m_Look, m_Buttons) = (-1.15f, InputButtons.Forward)));
+        m_Steps.Enqueue((0.4, () => screenshot("legs")));
+        m_Steps.Enqueue((1.2, () => (m_Look, m_Buttons) = (-0.3f, InputButtons.Fire)));
+        m_Steps.Enqueue((0.4, () => screenshot("impacts")));
+        m_Steps.Enqueue((0.1, () => (m_Look, m_Buttons) = (null, InputButtons.None)));
+
+        if (role == "freibad")
+        {
+            m_Steps.Enqueue((3, () => { }));
+            m_Steps.Enqueue((1.5, () => HurtSelf(10000)));
+            m_Steps.Enqueue((0.5, () => screenshot("ghost-free")));
+        }
+
         m_Steps.Enqueue((3, () =>
         {
             main.Session!.Hud.Visible = false;
@@ -395,6 +506,15 @@ internal sealed class Tour(Main main, bool isShort, string role)
         m_ObjectCamera.LookAtFromPosition(WorldView.ToGodot(place + (inwards * distance) + new Vector3(0, height, 0)), WorldView.ToGodot(place), Godot.Vector3.Up);
     }
 
+    /// <summary>Somebody who has fallen, seen from above. Nothing changes if there is nobody.</summary>
+    private void ShowBody()
+    {
+        if (main.Session!.GetChildren().OfType<WorldView>().SelectMany(world => world.GetChildren().OfType<Corpses>()).FirstOrDefault()?.NewestPlace is Godot.Vector3 place)
+        {
+            main.GetViewport().GetCamera3D().LookAtFromPosition(place + new Godot.Vector3(1.6f, 2.4f, 1.6f), place, Godot.Vector3.Up);
+        }
+    }
+
     private void ShowFigure()
     {
         List<PlayerSnapshot> alive = main.Session!.Client.GetRemotePlayers().Where(player => player.Alive).ToList();
@@ -422,7 +542,7 @@ internal sealed class Tour(Main main, bool isShort, string role)
             (yaw, pitch) = (MathF.Atan2(-aim.X, -aim.Z), MathF.Asin(aim.Y));
         }
 
-        return (m_Buttons, yaw, pitch, m_Slot);
+        return (m_Buttons, yaw, m_Look ?? pitch, m_Slot);
     }
 
     /// <summary>A simulated player that walks around and shoots now and then. Not a real bot: it shows that several clients work at the same time.</summary>

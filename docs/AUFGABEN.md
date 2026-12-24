@@ -1,0 +1,54 @@
+# Aufgaben aus dem ersten Spieltest
+
+Stand der Liste des Besitzers. **Ursache** ist im Code geprüft.
+
+## Fehler
+
+| Punkt | Ursache oder Stand | Paket |
+|---|---|---|
+| Nur Arme und Waffe werfen Schatten | Gebaut: Der ganze eigene Körper wirft den Schatten, im Bild geprüft. Eigene Beine beim Blick nach unten gibt es als Option, sie sehen noch nicht gut aus | Körper |
+| LOD wirkt seltsam | Gebaut: Schatten reichen über die Map und gehen weich ineinander über, schwere Modelle haben Detailstufen. Im Spiel anzusehen | Körper |
+| Mündungsfeuer oder Schussanimation fehlt | Erledigt. Fehlte bei Schalldämpfern und Werfern und beim Blick durch das Zielfernrohr | Waffen |
+| Einige Waffen ohne Rückstoß, Rückstoß endet abrupt | Erledigt: schneller Stoß, kurzer Halt, weiche Rückkehr | Waffen |
+| Keine Reaktion auf eigene Treffer, keine Richtung | Fertig: roter Bogen mit Richtung, kurzer roter Rand, Warnung bei wenig Leben | HUD |
+| Keine Nachlade-Animation | Erledigt | Waffen |
+| Keine Hülsen und Magazine | Erledigt | Waffen |
+| Keine Nahkampf-Animation | Erledigt | Waffen |
+| Waffen klingen gleich oder gar nicht | Gebaut: Schüsse und Nachladen aus Aufnahmen echter Waffen (CC0), nahe Schüsse nicht mehr übersteuert. Nach Gehör zu prüfen | Körper |
+| Keine Schritte | Gebaut: eigene und fremde, je nach Boden. Nach Gehör zu prüfen | Körper |
+| Leichen verschwinden sofort | Gebaut: 20 s, einstellbar | Körper |
+
+## Wünsche
+
+| Punkt | Stand | Paket |
+|---|---|---|
+| Eigener Schaden je Waffe | Ist da, siehe `docs/WAFFEN.md` | fertig |
+| Klänge austauschbar | Geht über Mods, siehe `docs/MODS.md` | fertig |
+| Jeder gegen jeden und Teams, Friendly Fire | Fertig, steht oben unter „Regeln“ | Regeln |
+| Feuermodus umschalten | Erledigt, Taste `V` | Waffen |
+| Zielen über Kimme und Korn | Erledigt | Waffen |
+| Ausrüstung wie bei Taktik-Shootern, Waffen aufheben | Fertig: Leiste mit Umrissen der Waffen | HUD |
+| Eigene Waffen je Seite | Fertig, abschaltbar | Regeln |
+| Zuschauen nach dem Tod | Fertig, in jedem Modus | HUD |
+| Blut, einstellbar | Gebaut: keins, wenig, normal, unter Optionen | Körper |
+| Sterbe-Schrei und lustiges Fallen | Gebaut, Häufigkeit einstellbar, unter Optionen | Körper |
+| Splitter und Staub je Material | Gebaut | Körper |
+| Schießstand | Fertig: eigene Map und eigener Modus mit Anzeige von Schaden und Entfernung | Regeln |
+| Mehrere Lager mit vielen Startpunkten | Fertig, 6 bis 9 Lager je Map | Regeln |
+| Bots mit allen Waffen | Fertig, auch Armbrust und Granatwerfer | Regeln |
+| Kaufmenü mit Maus und Vorschau, bessere Auswahl, Map-Bild von oben | Fertig, die Ziffern sind geblieben | HUD |
+| Map mit neuen Regeln neu starten | Fertig, im Menü des Hosts | Regeln |
+| Modi verständlich erklären | Fertig, neben der Auswahl und in der Serverliste | Regeln |
+| Duck-Jump | Fertig, in der Luft ducken | Regeln |
+| Modernes HUD | Fertig, auf echten Bildern noch zu prüfen | HUD |
+| Titelbildschirm im Stil alter Shooter | Gebaut: eigenes Motiv, Menü unten links | HUD |
+| Kaufmenü übersichtlicher | Gebaut: alle Waffen auf einer Seite, nach Klassen | HUD |
+| Ausrüstungen zusammenstellen und sofort kaufen | Gebaut: fünf Plätze, `F3` bis `F7` | HUD |
+| Im laufenden Spiel verwalten | Gebaut: `F8` für den Host | HUD |
+| Natürliche Arm- und Schulterhaltung | Gebaut, für beide Figuren | Körper |
+| Spielereien mit der Waffe | Gebaut: Taste `F` | Waffen |
+| Waffennamen nicht übersetzen | Fertig: ein englischer Name für alle Sprachen | Waffen |
+| Viel mehr Details an den Waffen | Gebaut: Gravuren, Griffe mit Fingermulden, Sichtfenster im Magazin, feinere Kanten, doppelte Auflösung in der eigenen Hand | Waffen |
+| Alle Waffen untereinander ausgewogen | Gemessen mit 60 Spielminuten je Waffe, 13 Waffen angepasst, siehe `docs/WAFFEN.md`. Mit Menschen zu prüfen | Waffen |
+| Map im Switch, wie auf dem Titel der Broschüre | Gebaut: „Switch“ mit zwei Zielbereichen, für alle Modi | Maps |
+| Zufällige Fallen | Später | später |

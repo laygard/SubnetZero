@@ -103,13 +103,18 @@ jobs:
           dotnet build examples/example_streak -c Release
           XDG_DATA_HOME="$RUNNER_TEMP/mods" timeout 150 godot --headless --path src/Game -- --autotest mods --code-mod "$PWD/examples/example_streak/bin/example_streak" 2>&1 | tee mods.log
           grep -q "AUTOTEST mods PASSED" mods.log && ! grep -E "SCRIPT ERROR|Unhandled|Exception" mods.log
+      - name: The host changes players, map and mode in the running game
+        run: |
+          set -uo pipefail
+          XDG_DATA_HOME="$RUNNER_TEMP/manage" timeout 150 godot --headless --path src/Game -- --autotest manage 2>&1 | tee manage.log
+          grep -q "AUTOTEST manage PASSED" manage.log && ! grep -E "SCRIPT ERROR|Unhandled|Exception" manage.log
       - uses: actions/upload-artifact@v7
         with:
           name: example_streak
           path: examples/example_streak/bin/example_streak
       - name: Screenshots with software rendering
         continue-on-error: true
-        timeout-minutes: 20
+        timeout-minutes: 26
         run: |
           set -uo pipefail
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri > /dev/null
@@ -125,7 +130,7 @@ jobs:
             --rendering-method gl_compatibility --windowed --resolution 960x540 \
             -- --autotest mods --code-mod "$PWD/examples/example_streak/bin/example_streak" --screenshots "$PWD/screenshots" > shots-mods.log 2>&1
           # Two at a time, more would slow each other down.
-          for pair in "tour tactical" "gungame armory" "ttt prophunt" "fun freibad" "karawanserei fischerdorf"; do
+          for pair in "tour tactical" "gungame armory" "ttt prophunt" "fun freibad" "karawanserei fischerdorf" "switch"; do
             for role in $pair; do
               XDG_DATA_HOME="$RUNNER_TEMP/$role" timeout 330 xvfb-run -a -s "-screen 0 960x540x24" godot --path src/Game --audio-driver Dummy \
                 --rendering-method gl_compatibility --windowed --resolution 960x540 \
@@ -136,15 +141,15 @@ jobs:
           grep -hE -A2 "AUTOTEST|screenshot|layout|ERROR" shots-*.log
       - name: Screenshots with the real renderer in software
         continue-on-error: true
-        timeout-minutes: 12
+        timeout-minutes: 16
         run: |
           set -uo pipefail
           sudo apt-get install -y -qq mesa-vulkan-drivers > /dev/null
           mkdir -p screenshots/forward
-          for role in prophunt freibad karawanserei fischerdorf; do
-            XDG_DATA_HOME="$RUNNER_TEMP/forward" timeout 170 xvfb-run -a -s "-screen 0 960x540x24" godot --path src/Game --audio-driver Dummy \
+          for role in switch prophunt freibad karawanserei fischerdorf manage; do
+            XDG_DATA_HOME="$RUNNER_TEMP/forward" timeout 200 xvfb-run -a -s "-screen 0 960x540x24" godot --path src/Game --audio-driver Dummy \
               --rendering-driver vulkan --rendering-method forward_plus --windowed --resolution 960x540 \
-              -- --autotest $role --quality medium --screenshots "$PWD/screenshots/forward" > shots-forward-$role.log 2>&1
+              -- --autotest $role --quality medium --screenshots "$PWD/screenshots/forward" > shots-forward-$role.log 2>&1 || tail -n 5 shots-forward-$role.log
           done
           grep -hE -A2 "Vulkan|AUTOTEST|screenshot|ERROR" shots-forward-*.log
       - uses: actions/upload-artifact@v7

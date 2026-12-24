@@ -4,6 +4,7 @@
   "model": "assets/weapons/shotgun_sawed.glb",
   "class": "shotgun",
   "slot": 1,
+  "side": "attackers",
   "menuPosition": 1,
   "price": 1000,
   "killReward": 600,
@@ -24,6 +25,10 @@
   "spreadStanding": 5.2,
   "spreadRunning": 5.6,
   "spreadInAir": 6.5,
+  "aim": {"eye": 0.3},
+  "cycle": "none",
+  "reloadStyle": "break",
+  "cases": "none",
   "recoilRecoveryPerSecond": 4,
   "recoil": [
     [0, 0],

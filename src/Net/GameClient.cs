@@ -117,6 +117,9 @@ public sealed class GameClient : IDisposable
     public OwnStatus Own { get; private set; }
     public int Health => Own.Health;
 
+    /// <summary>Which side the player is on, null if both sides can buy the same.</summary>
+    public bool? IsAttacker => Own.Attacker;
+
     /// <summary>Numbers of weapons that are not allowed on this server.</summary>
     public IReadOnlyList<byte> BannedWeapons { get; private set; } = [];
 
@@ -157,6 +160,12 @@ public sealed class GameClient : IDisposable
     public (long FromPlayers, long PassedOn) Exchange => m_Download is null ? (0, 0) : (m_Download.FromPlayersBytes, m_Download.SharedBytes);
 
     public Weapon ActiveWeapon => Weapons[m_State.Active.Weapon];
+
+    /// <summary>What the next pull of the trigger does with the weapon in the hands.</summary>
+    public FireMode ActiveFireMode => WeaponHandling.FireModeOf(m_State, ActiveWeapon);
+
+    /// <summary>False if the weapon has only one fire mode, then there is nothing worth showing.</summary>
+    public bool HasFireModes => ActiveWeapon.Modes.Count > 1;
 
     // Wishes, sent along with every input. The server applies them when the rules allow it.
     public byte WantedPrimary { get; set; } = byte.MaxValue;

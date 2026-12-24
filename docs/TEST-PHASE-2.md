@@ -22,7 +22,7 @@ Dauer: etwa 20 Minuten, am besten zu dritt oder zu viert. Woher du das Spiel bek
 |:---:|---|---|
 | 1 | Deathmatch in der Arena hosten, Ziel 10 Kills | Match endet beim zehnten Kill, das nächste startet nach 10 s |
 | 2 | Alle 8 Waffen ausprobieren | Jede fühlt sich anders an, keine ist nutzlos oder viel zu stark |
-| 3 | Mit Falke R5 lange auf eine Wand schießen | Der Rückstoß ist jedes Mal gleich und lässt sich ausgleichen |
+| 3 | Mit Kestrel R5 lange auf eine Wand schießen | Der Rückstoß ist jedes Mal gleich und lässt sich ausgleichen |
 | 4 | Treppen zur Plattform hinauf- und hinunterlaufen | Kein Hängenbleiben, kein Ruckeln |
 | 5 | Durch dünne Deckung schießen | Mit Gewehren trifft man, mit der Schrotflinte nicht |
 | 6 | Schritte und Schüsse mit Kopfhörern | Man hört, woher sie kommen. Wer geht oder sich duckt, ist leise |

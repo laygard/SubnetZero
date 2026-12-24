@@ -1,5 +1,6 @@
 {
   "id": "base:cover_blue",
+  "surface": "metal",
   "albedo": "assets/textures/metal_blue_albedo.jpg",
   "normal": "assets/textures/metal_blue_normal.jpg",
   "orm": "assets/textures/metal_blue_orm.jpg",

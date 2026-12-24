@@ -34,17 +34,17 @@ The game is not signed, so Windows warns at the first start: **More info**, then
 
 Up to 32 players, including bots. They fill empty places in tactical, deathmatch and gun game.
 
-## Six maps, all our own
+## Seven maps, all our own
 
 <img src="docs/bilder/maps-en.jpg" alt="Caravanserai, Fishing village, Lido and Power plant" width="100%">
 
-Plus arena and test hall for quick rounds. Chairs, crates, bottles and gas bottles break, and in prop hunt one of them may be the person next to you.
+In **Switch** you fight as a tiny figure inside of an open network switch, between chips and capacitors. Plus arena and test hall for quick rounds. Chairs, crates, bottles and gas bottles break, and in prop hunt one of them may be the person next to you.
 
 ## 39 weapons and a chicken
 
 <img src="docs/bilder/waffen-en.png" alt="All 39 weapons" width="100%">
 
-No real manufacturers, but recoil, spread and penetration. Three keys, one rifle: <kbd>B</kbd> <kbd>4</kbd> <kbd>3</kbd> buys the Falke R5. All values are in the [weapon overview](docs/WAFFEN.md) (German). The rubber chicken belongs to the fun mod, which is off by default.
+No real manufacturers, but recoil, spread and penetration. Three keys, one rifle: <kbd>B</kbd> <kbd>4</kbd> <kbd>3</kbd> buys the Kestrel R5. All values are in the [weapon overview](docs/WAFFEN.md) (German). The rubber chicken belongs to the fun mod, which is off by default.
 
 ## One has the mod, soon everybody has
 
@@ -72,7 +72,7 @@ Playing and telling us what is wrong helps most: just open an [issue](https://gi
 
 - [Player guide](docs/SPIELANLEITUNG.md), [Server](docs/SERVER.md), [Guide for mods](docs/MODS.md), [Weapons](docs/WAFFEN.md)
 - [Concept](docs/SubnetZero-Konzept.md), [Build specification](docs/SubnetZero-Bauauftrag.md), [Decisions](docs/ENTSCHEIDUNGEN.md)
-- Test guides: [phase 1](docs/TEST-PHASE-1.md), [phase 2](docs/TEST-PHASE-2.md), [phase 3](docs/TEST-PHASE-3.md), [phase 4](docs/TEST-PHASE-4.md), [phase 5](docs/TEST-PHASE-5.md), [phase 6](docs/TEST-PHASE-6.md), [phase 7](docs/TEST-PHASE-7.md), [phase 8](docs/TEST-PHASE-8.md), [phase 9](docs/TEST-PHASE-9.md)
+- Test guides: [phase 1](docs/TEST-PHASE-1.md), [phase 2](docs/TEST-PHASE-2.md), [phase 3](docs/TEST-PHASE-3.md), [phase 4](docs/TEST-PHASE-4.md), [phase 5](docs/TEST-PHASE-5.md), [phase 6](docs/TEST-PHASE-6.md), [phase 7](docs/TEST-PHASE-7.md), [phase 8](docs/TEST-PHASE-8.md), [phase 9](docs/TEST-PHASE-9.md), [phase 11](docs/TEST-PHASE-11.md)
 
 </details>
 

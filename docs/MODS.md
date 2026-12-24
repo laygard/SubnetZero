@@ -67,13 +67,63 @@ Fehler zeigt das Mod-Menü mit Datei und Grund an.
 
 Alle Werte stehen in den Dateien unter [`mods/base/weapons`](../mods/base/weapons). Am einfachsten kopierst du eine davon. `menuPosition` ist die Ziffer im Waffenmenü.
 
+**Bild im Kaufmenü:** ein weißer Umriss als `.png` mit demselben Namen neben dem Modell, Lauf nach rechts. Ohne Bild fotografiert das Spiel das Modell selbst, das dauert beim ersten Öffnen einen Moment. `tools/assets/weapon_icons.py` erzeugt die Bilder.
+
+**Scharfe Bilder für die eigene Hand:** Neben `waffe.glb` dürfen `waffe_close_albedo.jpg`, `waffe_close_normal.jpg` und `waffe_close_orm.jpg` liegen, mit derselben Aufteilung wie die Bilder im Modell, aber größer. Das Spiel lädt sie ab mittlerer Grafik im Hintergrund nach, und nur für die Waffe, die man gerade selbst hält. Alle drei müssen vorhanden sein.
+
 **Modell** (`"model"`, `.glb`): Ursprung am Griff, Lauf entlang -Z, Y nach oben, Einheit Meter. Zwei leere Objekte dienen als Ankerpunkte:
 
 | Name | Bedeutung |
 |---|---|
 | `muzzle` | Mündung, dort erscheint das Mündungsfeuer |
 | `support_hand` | Position der zweiten Hand. Fehlt der Punkt, wird die Waffe einhändig gehalten |
+| `sight` | Durch diesen Punkt schaut das Auge beim Zielen: Mitte der hinteren Visierung oder des Rings einer Optik |
+| `eject` | Hier fliegen die Hülsen heraus. Fehlt der Punkt, passt meist die rechte Seite über dem Griff |
 | `muzzle_left` | Nur für Waffen in beiden Händen: Mündung der linken. Das Modell enthält beide im Abstand von 34 cm, `support_hand` liegt dann am linken Griff |
+
+**Bewegliche Teile:** Eigene Objekte im Modell mit diesen Namen bewegen sich von selbst. Alle sind freiwillig, ohne sie bewegt sich die ganze Waffe.
+
+| Name | Bewegung |
+|---|---|
+| `bolt` | Verschluss, Schlitten oder Kammergriff |
+| `pump`, `lever` | Vorderschaft oder Unterhebel, mit passendem `cycle` |
+| `cylinder`, `barrels` | Trommel eines Revolvers oder Werfers, abklappende Läufe |
+| `magazine` | Wird beim Nachladen herausgenommen und fällt zu Boden. Fehlt es, nimmt das Spiel ein einfaches Magazin |
+| `round` | Sichtbares Geschoss, zum Beispiel der Bolzen einer Armbrust. Verschwindet mit dem Schuss |
+| `spinning` | Läufe, die sich mit `spinUpSeconds` drehen |
+
+Bei den mitgelieferten Modellen trennt `tools/assets/weapon_split.py` diese Teile ab.
+
+**Handhabung:**
+
+| Feld | Bedeutung |
+|---|---|
+| `cycle` | `self` (Standard), `pump`, `bolt`, `lever` oder `none`. Bei den drei mittleren kommt die Hülse erst beim Durchladen heraus |
+| `reloadStyle` | Ablauf des Nachladens: `magazine` (Standard), `shells` (Patrone für Patrone), `cylinder`, `break`, `belt`, `front`. Die Dauer bleibt immer `reloadSeconds` |
+| `cases` | Hülsen: `none`, `pistol`, `rifle`, `large`, `shell`. Ohne Angabe nach der Klasse |
+| `flash` | Größe des Mündungsfeuers, 1 wie bei einem Gewehr, 0 für keines |
+| `swing` | Nahkampf: `stab`, `slash`, `swing`, `chop`, `slap` |
+
+**Rückstoß:** `recoil` ist das Muster in Grad (rechts, oben) nach 0, 1, 2 … Schüssen. Die Ansicht wird schnell dorthin gestoßen, bleibt kurz stehen und kehrt weich zurück. Das Fadenkreuz zeigt immer, wohin der nächste Schuss geht. Waffen für einzelne Schüsse brauchen mindestens zwei Einträge, sonst haben sie keinen Rückstoß.
+
+| Feld | Bedeutung |
+|---|---|
+| `recoilRecoveryPerSecond` | Tempo der Rückkehr. 8 braucht etwa 0,4 s, 4 etwa doppelt so lang |
+| `recoilHoldSeconds` | Pause nach dem letzten Schuss, bevor die Rückkehr beginnt |
+| `recoilRandom` | Zufälliger Anteil jedes Stoßes, 0.18 heißt 18 %. Auf Server und Client gleich |
+| `bloomPerShot`, `bloomMax` | Zusätzliche Streuung in Grad je Schuss ab dem dritten einer Serie, und ihre Grenze |
+
+Außer dem Tempo haben alle passende Werte je Klasse und können fehlen.
+
+**Zielen über Kimme und Korn:** Geht mit der rechten Maustaste bei jeder Schusswaffe ohne `zoomFov`. Der Block `aim` ist freiwillig, was fehlt, kommt aus der Klasse:
+
+```json
+"aim": { "fov": 48, "spreadFactor": 0.4, "speedFactor": 0.7, "seconds": 0.2, "sight": [0, 0.11, -0.01], "eye": 0.2, "dot": true }
+```
+
+`fov` ist das Blickfeld (normal 62), `spreadFactor` der verbleibende Anteil der Streuung, `speedFactor` das Tempo beim Gehen. `sight` ist derselbe Punkt wie das leere Objekt im Modell und hat Vorrang, `eye` der Abstand des Auges dazu in Metern, `dot` ein Leuchtpunkt in der Optik. `"enabled": false` schaltet das Zielen ab.
+
+**Feuermodus:** `"fireModes": ["automatic", "burst", "single"]` legt fest, was `V` durchschaltet. Der erste gilt am Anfang. `burst` braucht `"burst"` ab 2. Ohne Liste bekommen automatische Pistolen, Maschinenpistolen, Gewehre und Schrotflinten auch Einzelfeuer.
 
 **Feuerstoß:** `"burst": 3` gibt drei Schüsse je Abzug im Takt von `burstRpm`. `fireRateRpm` bestimmt dann die Pause danach. Dazu gehört `"automatic": false`.
 
@@ -103,7 +153,7 @@ Alle Werte stehen in den Dateien unter [`mods/base/weapons`](../mods/base/weapon
 | `projectile` | Geschoss mit Flugzeit statt sofortigem Treffer: `{ "speed": 30, "gravity": 1, "radius": 5, "model": "assets/geschoss.glb" }`. Mit `radius` explodiert es beim Aufprall, ohne trifft es nur eine Person und bleibt sonst in der Wand stecken |
 | `burn` | Wer getroffen wird, brennt weiter: `{ "damagePerSecond": 12, "seconds": 3 }` |
 | `spinUpSeconds` | So lange muss der Abzug vor dem ersten Schuss gehalten werden |
-| `look` | Aussehen des Schusses: `bullet`, `hidden` (kein Mündungsfeuer, keine Spur), `flame`, `spark`, `confetti`, `paint` |
+| `look` | Aussehen des Schusses: `bullet`, `hidden` (nur ein schwaches Glimmen an der Mündung, keine Spur), `flame`, `spark`, `confetti`, `paint` |
 | `loudness` | 0 bis 1, wie weit man den Schuss hört. Auch Bots richten sich danach |
 | `party` | Spaßwaffe. Es gibt sie nur in Modi, die solche Waffen erlauben |
 
@@ -124,6 +174,8 @@ Die Klasse `special` erscheint im Menü zusammen mit den Nahkampfwaffen. Beispie
 ```json
 { "change": "base:rifle_allround", "sounds": { "shot": ["assets/knall_1.wav", "assets/knall_2.wav"], "reload": "assets/nachladen.wav" } }
 ```
+
+`python tools/assets/sound_compare.py <mods/base>` findet Waffen, die zu leise oder einander zu ähnlich sind.
 
 `sounds` ersetzt immer den ganzen Block, nicht genannte Töne fallen weg. `python tools/assets/sound_check.py <Dateien>` misst Pegel, Abklingen und Klangfarbe.
 
@@ -185,7 +237,7 @@ Mit `armor` schützt sie. Ohne ist es ein einfacher Gegenstand, den Skripte mit 
 
 Das Kraftwerk hat ein eigenes Skript, `tools/assets/power_plant.py`. Es zeigt, wie man ein Modell von Hand ausbaut, und prüft dabei, ob es zu den Quadern passt. Schilder und Markierungen zeichnet `tools/assets/decals.py`. `tools/assets/map_preview.py` macht Bilder einer Map ohne das Spiel.
 
-Freibad, Karawanserei und Fischerdorf entstehen ganz aus einem Skript (`tools/assets/freibad.py`, `karawanserei.py`, `fischerdorf.py`). Dabei beschreibt `map_plan.py` Kollision und Aussehen in einem Schritt, zum Beispiel `plan.wall(…)` mit Türen oder `plan.stairs(…)`, und berechnet Laufwege und Zeiten zu den Zielen. Mit `--plan bild.png` bekommt man in wenigen Sekunden einen Grundriss.
+Freibad, Karawanserei, Fischerdorf und Switch entstehen ganz aus einem Skript (`tools/assets/freibad.py`, `karawanserei.py`, `fischerdorf.py`, `switch.py`). Dabei beschreibt `map_plan.py` Kollision und Aussehen in einem Schritt, zum Beispiel `plan.wall(…)` mit Türen oder `plan.stairs(…)`, und berechnet Laufwege und Zeiten zu den Zielen. Mit `--plan bild.png` bekommt man in wenigen Sekunden einen Grundriss.
 
 Den letzten Schliff gibt allen großen Maps `map_finish.py`: feinere Netze, leicht unebene Linien, abgeplatzte Kanten, Schmutz, Sandwehen und Unkraut an den Wandfüßen, eine Landschaft ohne Kachelmuster und weiches Licht in den Ecken. Die Zahl hinter dem Ordner ist die Qualität dieses Lichts, mit `0` ist ein Versuch schnell fertig. Eine große Map sollte unter 350.000 Dreiecken und 14 MB bleiben. `check_backs.py` sucht Flächen, die man nur von hinten sieht: Das Spiel zeichnet sie nicht, dort wäre ein Loch.
 
@@ -267,6 +319,9 @@ Oberflächen für die Quader von Maps, zum Beispiel `materials/rot.json`:
 | `albedo`, `normal`, `orm` | Bilder für Farbe, Struktur und Oberfläche. `orm` enthält Schatten in Spalten (Rot), Rauheit (Grün) und Metall (Blau), wie bei glTF |
 | `roughness`, `metallic` | 0 bis 1, Standard 0.9 und 0. Zählen nur ohne `orm` |
 | `meters` | So viele Meter deckt eine Wiederholung des Bildes ab, Standard 2 |
+| `surface` | Woraus es ist: `concrete` (Standard, auch Stein und Putz), `wood`, `metal`, `sand`, `grass`, `tiles`, `water` oder `glass`. Bestimmt Schritte, Einschusslöcher, Splitter und Funken |
+
+Für Schritte und Treffer zählt das Material im Modell der Map an genau dieser Stelle, erst ohne Modell das des Quaders. Von den eingebauten Materialien sind `water` Wasser, `window`, `pane`, `lamp` und `glow` Glas.
 
 Die Bilder werden von außen aufgelegt, UV-Karten sind nicht nötig. In einer Map heißt das Material dann `"material": "meine_mod:rot"`.
 
@@ -291,7 +346,7 @@ Mehr ist nicht nötig. Die Figuren des Grundspiels haben zusätzlich `spine_2` (
 | `jump`, `death` | In der Luft, Fallen |
 | `hold_long`, `hold_short` | Haltung der Arme mit langer und kurzer Waffe |
 | `hold_compact`, `hold_dual` | Mit Waffen, deren `support_hand` näher als 18 cm am Griff liegt, und mit einer Waffe in jeder Hand. Fehlen sie, gilt `hold_long` oder `hold_short` |
-| `death_2`, `death_3` | Weitere Arten zu fallen, das Spiel wählt zufällig. Nicht nötig |
+| `death_2`, `death_3`, `death_funny` | Nach hinten fallen, nach hinten geschleudert werden, Purzelbaum. Das Spiel wählt nach der Richtung des Schusses. Was fehlt, ersetzt `death`, in dem die Figur nach vorn auf das Gesicht fällt |
 | `throw` | Wurf einer Granate mit den Armen, nach 0,42 s verlässt sie die Hand. Nicht nötig |
 
 Brust und Arme folgen `hold_…`, alles andere der Bewegung. Fehlende Animationen werden übersprungen.
@@ -404,7 +459,7 @@ game.on("ActionPressed", function(event)
 end)
 ```
 
-Tasten heißen wie in Godot: `"F"`, `"F5"`, `"Shift"`, Ziffern `"Key5"`. Vom Spiel belegt sind `W` `A` `S` `D` `E` `R` `Q` `G` `B` `M`, Ziffern, Leertaste, `Shift`, `Ctrl`, `Tab`, `Esc`, `F1` und `F2`, vom Grundspiel als Mod `N`, `X`, `C` und `T`.
+Tasten heißen wie in Godot: `"F"`, `"F5"`, `"Shift"`, Ziffern `"Key5"`. Vom Spiel belegt sind `W` `A` `S` `D` `E` `R` `Q` `G` `B` `M` `V` `F`, Ziffern, Leertaste, `Shift`, `Ctrl`, `Tab`, `Esc`, `F1` bis `F8`, vom Grundspiel als Mod `N`, `X`, `C` und `T`.
 
 Objekte haben `id`, `position()`, `set_position(p)`, `velocity()`, `set_velocity(v)`, `exists()` und `remove()`. Positionen sind `{ x = 1, y = 2, z = 3 }` oder `{ 1, 2, 3 }`.
 
@@ -469,11 +524,13 @@ end)
 | `shop` | Spieler haben Geld und können kaufen, sobald das Skript den Laden öffnet |
 | `drops` | Waffen fallen zu Boden und lassen sich aufheben |
 | `bannedWeapons` | Waffen, die es nur gibt, wenn der Host sie freigibt |
+| `descriptionKey` | Text, der den Modus im Menü in ein bis zwei Sätzen erklärt |
 | `partyWeapons` | `false`, wenn Spaßwaffen nicht passen. Auch der Host kann sie dann nicht freigeben |
 | `startWeapons` | Waffen zu Beginn, wenn `freeWeapons` aus ist |
 | `bots` | `false`, wenn Bots den Modus nicht spielen können. Der Host kann dann keine hinzufügen |
 | `character` | Alle tragen diese Figur, egal was sie gewählt haben |
 | `secret` | Niemand erfährt während des Matches, wer wen getroffen hat: keine Meldungen, keine Zahlen in der Spielerliste, und auch im Netzwerk wird nichts davon verschickt |
+| `corpses` | `false`, wenn das Skript selbst Leichen hinlegt wie in TTT. Sonst bleiben Gefallene eine Weile liegen. Das ist nur Dekoration auf jedem Rechner für sich: Skripte sehen sie nicht, und sie halten niemanden auf. `game.clear_field()` räumt sie weg |
 | `settings` | Zahlen, die der Host ändern kann: `{ "id": "round_time", "nameKey": "…", "default": 105, "min": 15, "max": 3600 }`. Sie erscheinen von selbst im Menü „Regeln“. Namen der allgemeinen Regeln wie `max_health` oder `speed` sind schon vergeben. Ohne eigene Einstellungen zeigt das Menü „Kills bis zum Sieg“ und „Zeit in Minuten“ |
 
 Vorlage ist [`deathmatch.lua`](../mods/base/gamemodes/deathmatch.lua), ein Modus mit eigener Waffenreihenfolge ist [`gungame.lua`](../mods/base/gamemodes/gungame.lua), geheime Rollen, Leichen und Läden zeigt [`ttt.lua`](../mods/base/gamemodes/ttt.lua), Verkleidungen [`prop_hunt.lua`](../mods/base/gamemodes/prop_hunt.lua), ein ausführliches Beispiel mit Runden und Geld ist [`tactical.lua`](../mods/base/gamemodes/tactical.lua), ein kleiner eigener Modus liegt in [`example_mode`](../mods/examples/example_mode/gamemodes/hot_crate.lua).

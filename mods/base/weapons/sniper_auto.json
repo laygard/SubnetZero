@@ -4,6 +4,7 @@
   "model": "assets/weapons/sniper_auto.glb",
   "class": "sniper",
   "slot": 1,
+  "side": "attackers",
   "menuPosition": 3,
   "price": 3500,
   "armorPenetration": 0.82,
@@ -29,7 +30,7 @@
   "recoilRecoveryPerSecond": 3.5,
   "recoil": [
     [0, 0],
-    [0.4, 2.2],
+    [0.4, 2.6],
     [-0.3, 4],
     [0.5, 5.4],
     [-0.4, 6.4]

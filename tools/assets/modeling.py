@@ -338,7 +338,7 @@ def surface(name, color, roughness, metallic, wear=0.0, wear_color=(0.5, 0.5, 0.
     # Edges: compare the real normal with one that is rounded off.
     soft = nodes.new("ShaderNodeBevel")
     soft.samples = 8
-    soft.inputs["Radius"].default_value = 0.0028
+    soft.inputs["Radius"].default_value = 0.0015
     normal = nodes.new("ShaderNodeNewGeometry").outputs["Normal"]
     dot = nodes.new("ShaderNodeVectorMath")
     dot.operation = "DOT_PRODUCT"
@@ -347,8 +347,9 @@ def surface(name, color, roughness, metallic, wear=0.0, wear_color=(0.5, 0.5, 0.
     edge = math_node("SUBTRACT", 1.0, dot.outputs["Value"])
     scratch = node("ShaderNodeTexNoise", Scale=130.0, Detail=5.0, Roughness=0.7)
     links.new(position, scratch.inputs["Vector"])
-    worn = math_node("MULTIPLY", edge, 9.0)
-    worn = math_node("MULTIPLY", worn, math_node("MULTIPLY_ADD", scratch.outputs[0], 2.6, -0.75))
+    worn = math_node("MULTIPLY", edge, 13.0)
+    # Chipped, not blurred: bare metal shows in small spots with a clear border.
+    worn = math_node("MULTIPLY", worn, math_node("MULTIPLY_ADD", scratch.outputs[0], 5.0, -1.95))
     worn = math_node("MULTIPLY", math_node("MINIMUM", math_node("MAXIMUM", worn, 0.0), 1.0), wear)
     # Fine scratches along the weapon, only where it is touched and laid down often.
     lines = nodes.new("ShaderNodeMapping")

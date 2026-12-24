@@ -14,7 +14,7 @@ namespace SubnetZero.Game;
 /// "tour" shows the arena with several simulated players and takes pictures, "tactical" a round of the tactical mode,
 /// "gungame" bots in that mode and "armory" the newer weapons, "fun" those of the mod, "ttt" and "prophunt" those modes.
 /// "mods" agrees to the mod in C# from --code-mod and changes to it while a match is running.
-/// Start with: godot -- --autotest host|join|tour|tactical|gungame|armory|fun|ttt|prophunt|mods|freibad|karawanserei|fischerdorf [--screenshots folder]
+/// Start with: godot -- --autotest host|join|tour|tactical|gungame|armory|fun|ttt|prophunt|mods|freibad|karawanserei|fischerdorf|switch|manage [--screenshots folder]
 /// </summary>
 public sealed partial class AutoTest : Node
 {
@@ -58,23 +58,25 @@ public sealed partial class AutoTest : Node
         HostName = "Autotest",
         Language = "de",
         Quality = Argument("--quality") == "medium" ? 1 : 0,
-        HostMode = m_Tour is null ? "base:deathmatch" : m_Role switch { "tactical" or "armory" => "base:tactical", "gungame" => "base:gungame", "ttt" => "base:ttt", "prophunt" => "base:prop_hunt", _ => "base:team_deathmatch" },
-        HostMap = m_Tour is null ? "base:testhall" : Argument("--map") ?? (Tour.MapViews.ContainsKey(m_Role) ? $"base:{m_Role}" : m_Role is "tactical" or "armory" ? "base:power_plant" : "base:arena"),
+        HostMode = m_Role == "manage" ? "base:team_deathmatch" : m_Tour is null ? "base:deathmatch" : m_Role switch { "tactical" or "armory" => "base:tactical", "gungame" => "base:gungame", "ttt" => "base:ttt", "prophunt" => "base:prop_hunt", _ => "base:team_deathmatch" },
+        HostMap = m_Role == "manage" ? "base:arena" : m_Tour is null ? "base:testhall" : Argument("--map") ?? (Tour.MapViews.ContainsKey(m_Role) ? $"base:{m_Role}" : m_Role is "tactical" or "armory" ? "base:power_plant" : "base:arena"),
         HostRules = m_Role switch
         {
-            "tactical" => new() { ["base:tactical"] = new() { Values = new() { ["start_money"] = 9000, ["buy_time"] = 10 } } },
+            "tactical" => new() { ["base:tactical"] = new() { Values = new() { ["start_money"] = 9000, ["buy_time"] = 16 } } },
             "armory" => new()
             {
                 ["base:tactical"] = new() { Values = new() { ["start_money"] = 100000, ["max_money"] = 100000 }, Allowed = ["base:crossbow", "base:grenade_launcher", "base:flamethrower"] },
             },
+            // Long enough for a picture of the free camera.
+            "freibad" => new() { ["base:team_deathmatch"] = new() { Values = new() { ["respawn_time"] = 30 } } },
             "ttt" => new() { ["base:ttt"] = new() { Values = new() { ["prepare_time"] = 12 } } },
             _ => [],
         },
-        HostBots = m_Role switch { "tactical" => 10, "gungame" => 7, "mods" => 3, _ => 0 },
-        HostKillLimit = m_Tour is null && m_Role != "mods" ? 1 : 30,
+        HostBots = m_Role switch { "tactical" => 10, "gungame" => 7, "mods" => 3, "manage" => 4, _ => 0 },
+        HostKillLimit = m_Tour is null && m_Role is not ("mods" or "manage") ? 1 : 30,
         // Only the host switches these on. The guest has to get everything from the host.
         Mods = m_Role == "fun" ? ["fun"] : m_Hosting || m_Tour is not null ? ["example_weapon", "example_skin", "example_character", "example_double_jump", "example_map"] : [],
-        Primary = m_Role == "fun" ? "fun:confetti_cannon" : "",
+        Primary = m_Role switch { "fun" => "fun:confetti_cannon", "manage" => "base:rifle_allround", _ => "" },
         Melee = m_Role == "fun" ? "fun:rubber_chicken" : "",
         Character = m_Hosting ? "example_character:robot" : "",
         Skins = m_Tour is null ? [] : new() { ["base:pistol_revolver"] = "example_skin:revolver_gold" },
@@ -114,7 +116,7 @@ public sealed partial class AutoTest : Node
     public override void _Process(double delta)
     {
         m_Time += delta;
-        if (m_Time > (m_Tour is null ? TimeoutSeconds : TourTimeoutSeconds))
+        if (m_Time > (m_Tour is null && m_Role != "manage" ? TimeoutSeconds : TourTimeoutSeconds))
         {
             Finish(false, $"timeout; other moved: {m_SawOtherMove}, was hit: {m_WasHit}, menu: {m_Main.Menu.ShownText}");
             return;
@@ -136,6 +138,12 @@ public sealed partial class AutoTest : Node
             return;
         }
 
+        if (m_Role == "manage")
+        {
+            DriveManage();
+            return;
+        }
+
         if (m_Main.Session is null)
         {
             DriveMenus();
@@ -148,6 +156,13 @@ public sealed partial class AutoTest : Node
         {
             GameClient client = m_Main.Session.Client;
             bool complete = client.Content.Characters.Count == 3 && client.Content.Mods.Count == 6;
+            IReadOnlyList<string> silent = m_Main.Session.FindSilentSounds();
+            if (silent.Count > 0)
+            {
+                Finish(false, $"no sound in {string.Join(", ", silent)}");
+                return;
+            }
+
             Finish(complete, $"search, join, mods ({client.Progress.Received / 1024} KB loaded), movement, hits and match end; ping {client.PingMilliseconds:F1} ms");
         }
     }
@@ -402,25 +417,33 @@ public sealed partial class AutoTest : Node
         return colors.Count;
     }
 
-    /// <summary>Reports texts outside of the screen and overlapping texts.</summary>
+    /// <summary>Reports texts outside of the screen and overlapping texts, whatever part of the display or menu they belong to.</summary>
     private void CheckLayout(string name)
     {
         Rect2 screen = GetViewport().GetVisibleRect();
-        List<Label> labels = m_Main.FindChildren("*", nameof(Label), true, false).OfType<Label>()
-            .Where(label => label.IsVisibleInTree() && label.Text.Length > 0).ToList();
-        foreach (Label label in labels)
+        List<(string Text, Rect2 Area)> texts = m_Main.FindChildren("*", nameof(Label), true, false).OfType<Label>()
+            .Where(label => label.IsVisibleInTree() && label.Text.Length > 0).Select(label => (label.Text, label.GetGlobalRect()))
+            .Concat(m_Main.FindChildren("*", nameof(Button), true, false).OfType<Button>()
+                .Where(button => button.IsVisibleInTree() && button.Text.Length > 0).Select(button => (button.Text, button.GetGlobalRect()))).ToList();
+        for (int i = 0; i < texts.Count; i++)
         {
-            Rect2 rect = label.GetGlobalRect();
-            GD.Print($"layout {name}: {rect} \"{label.Text.Split('\n')[0]}\"");
-            if (!screen.Encloses(rect))
+            (string text, Rect2 area) = texts[i];
+            GD.Print($"layout {name}: {area} \"{text.Split('\n')[0]}\"");
+            if (!screen.Encloses(area))
             {
-                GD.PushError($"layout {name}: \"{label.Text}\" is outside of {screen}");
+                GD.PushError($"layout {name}: \"{text}\" is outside of {screen}");
             }
 
-            foreach (Label other in labels.Where(other => other.GetIndex() > label.GetIndex() && other.GetGlobalRect().Intersects(rect)))
+            // Lines that only touch each other are fine.
+            foreach ((string other, _) in texts.Skip(i + 1).Where(other => other.Area.Grow(-0.5f).Intersects(area)))
             {
-                GD.PushError($"layout {name}: \"{label.Text}\" overlaps \"{other.Text}\"");
+                GD.PushError($"layout {name}: \"{text}\" overlaps \"{other}\"");
             }
+        }
+
+        foreach (MenuPane pane in m_Main.FindChildren("*", nameof(PanelContainer), true, false).OfType<MenuPane>().Where(pane => pane.IsVisibleInTree() && !screen.Encloses(pane.GetGlobalRect())))
+        {
+            GD.PushError($"layout {name}: the picture of the menu is outside of the screen, {pane.GetGlobalRect()}");
         }
 
         if (m_Main.Session is GameSession session && session.Hud.Size != screen.Size)

@@ -1,6 +1,7 @@
 {
   "id": "base:ttt",
   "nameKey": "mode.ttt",
+  "descriptionKey": "mode.ttt.description",
   "teams": 0,
   "respawn": false,
   "freeWeapons": false,
@@ -8,6 +9,7 @@
   "drops": true,
   "bots": false,
   "secret": true,
+  "corpses": false,
   "script": "gamemodes/ttt.lua",
   "settings": [
     { "id": "rounds", "nameKey": "setting.rounds", "default": 6, "min": 1, "max": 100 },

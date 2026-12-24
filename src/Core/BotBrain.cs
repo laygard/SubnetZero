@@ -30,9 +30,12 @@ public readonly record struct BotCommand(InputButtons Buttons, float Yaw, float 
 /// <summary>Turns what a bot perceives into the same inputs a player would give. Has no other influence on the game.</summary>
 public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, BotSkill skill, int seed)
 {
+    /// <summary>Usual value. Bots shoot a little too high or low if the host changes it.</summary>
+    private const float Gravity = 15;
     private const double LongestStandSeconds = 6;
     private const float ForgetSeconds = 6;
     private const float StuckSeconds = 0.7f;
+    private const float LongestIdleSeconds = 6;
     private const float CornerReached = 0.45f;
 
     private readonly Random m_Random = new(seed);
@@ -53,6 +56,11 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
     private double m_ProgressAt;
     private Vector3 m_ProgressPosition;
     private int m_StuckCount;
+    private Vector3 m_Place;
+    private double m_PlaceSince;
+    private double m_TravelledAt;
+    private double m_FreeUntil;
+    private float m_FreeYaw;
     private double m_StoodSince;
     private double m_DetourUntil;
     private double m_CenterUntil;
@@ -203,6 +211,14 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         Vector3 point = enemy.Position + new Vector3(0, m_AimAtHead ? height - 0.17f : height * 0.68f, 0);
         Vector3 way = point - state.EyePosition;
         float distance = MathF.Max(way.Length(), 0.1f);
+        if (weapon.Projectile is ProjectileInfo thrown)
+        {
+            // It flies in an arc. What explodes only has to land at the feet.
+            point = thrown.Radius > 0 ? enemy.Position + new Vector3(0, 0.3f, 0) : point;
+            float seconds = distance / thrown.Speed;
+            way = point - state.EyePosition + new Vector3(0, 0.5f * Gravity * thrown.Gravity * seconds * seconds, 0);
+            distance = MathF.Max(way.Length(), 0.1f);
+        }
 
         // The aim wanders around the target and gets steadier the longer it is in view.
         float calm = 1 / (1 + (MathF.Max(0, (float)(time - m_TargetSince)) * 0.9f));
@@ -210,13 +226,13 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         float t = (float)(time % 1000);
         float yaw = MathF.Atan2(-way.X, -way.Z) + (error * ((0.7f * MathF.Sin((t * 2.3f) + seed)) + (0.3f * MathF.Sin((t * 5.9f) + (seed * 2)))));
         float pitch = MathF.Asin(Math.Clamp(way.Y / distance, -1, 1)) + (error * 0.6f * MathF.Sin((t * 3.1f) + (seed * 3)));
-        Vector2 recoil = weapon.RecoilAt(state.RecoilShots) * 0.7f;
+        Vector2 recoil = state.RecoilOffset * 0.7f;
         float off = TurnTowards(yaw - recoil.X, pitch - recoil.Y, delta, 1);
 
         InputButtons buttons = InputButtons.None;
         byte slot = BestSlot(state, distance);
         bool melee = weapon.Class == WeaponClass.Melee;
-        if (weapon.HasZoom && distance > 7 && state.ReloadTicks == 0)
+        if (((weapon.HasZoom && distance > 7) || (weapon.CanAim && distance > 14)) && state.ReloadTicks == 0)
         {
             buttons |= InputButtons.Zoom;
         }
@@ -224,7 +240,7 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         bool ready = time >= m_TargetSince && off < MathF.Atan(0.42f / distance) + 0.01f && (!weapon.HasZoom || state.Zoomed || distance <= 7);
         if (melee ? distance < weapon.Range + 0.3f : ready && !weapon.IsGrenade && distance < weapon.Range)
         {
-            buttons |= PullTrigger(weapon, distance, time);
+            buttons |= PullTrigger(weapon, WeaponHandling.FireModeOf(state, weapon), distance, time);
         }
         else
         {
@@ -260,9 +276,9 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         return new BotCommand(buttons, m_Yaw, m_Pitch, slot);
     }
 
-    private InputButtons PullTrigger(Weapon weapon, float distance, double time)
+    private InputButtons PullTrigger(Weapon weapon, FireMode mode, float distance, double time)
     {
-        if (!weapon.Automatic)
+        if (mode != FireMode.Automatic)
         {
             // Released for one tick between two shots.
             m_FirePressed = !m_FirePressed;
@@ -283,7 +299,9 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
     private byte BestSlot(in PlayerState state, float distance)
     {
         WeaponSlot primary = state.Primary;
-        if (!primary.IsEmpty && (primary.Magazine > 0 || (primary.Reserve > 0 && distance > 12)))
+        // Not with something that explodes when somebody is right in front.
+        bool tooClose = !primary.IsEmpty && weapons[primary.Weapon].Projectile is { Radius: > 0 } blast && distance < blast.Radius + 1.5f;
+        if (!primary.IsEmpty && !tooClose && (primary.Magazine > 0 || (primary.Reserve > 0 && distance > 12)))
         {
             return 1;
         }
@@ -375,6 +393,11 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
             return goal.Use ? UseSomething(state, goal, buttons, slot, delta) : KeepWatch(state, buttons, slot, time, delta);
         }
 
+        if (BreakFree(state, buttons, slot, time) is BotCommand free)
+        {
+            return free;
+        }
+
         if (time < m_CenterUntil && MathF.Abs(m_Center.Y - state.Position.Y) < 0.6f)
         {
             float off = new Vector2(m_Center.X - state.Position.X, m_Center.Z - state.Position.Z).Length();
@@ -433,6 +456,30 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         buttons |= CheckProgress(state, corner, time);
 
         return new BotCommand(buttons, m_Yaw, m_Pitch, slot);
+    }
+
+    /// <summary>The last resort of a bot that has been at one place for a long time without a reason: off into any free direction, then a new plan.</summary>
+    private BotCommand? BreakFree(in PlayerState state, InputButtons buttons, byte slot, double time)
+    {
+        if (time - m_TravelledAt > 1 || Vector3.Distance(state.Position with { Y = 0 }, m_Place with { Y = 0 }) > 1)
+        {
+            (m_PlaceSince, m_Place) = (time, state.Position);
+        }
+
+        m_TravelledAt = time;
+        if (time - m_PlaceSince > LongestIdleSeconds)
+        {
+            (m_PlaceSince, m_FreeUntil, m_FreeYaw) = (time - (LongestIdleSeconds / 2), time + 0.9, m_Random.NextSingle() * MathF.Tau);
+            (m_Path, m_Destination, m_LastSeen, m_CenterUntil, m_NextPath) = (null, null, null, 0, time + 0.9);
+        }
+
+        if (time >= m_FreeUntil)
+        {
+            return null;
+        }
+
+        buttons |= Towards(state, state.Position + PlayerState.DirectionFromAngles(m_FreeYaw, 0));
+        return new BotCommand(time < m_FreeUntil - 0.6 ? buttons | InputButtons.Jump : buttons, m_Yaw, m_Pitch, slot);
     }
 
     private InputButtons CheckProgress(in PlayerState state, Vector3 corner, double time)

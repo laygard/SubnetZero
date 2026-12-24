@@ -20,7 +20,7 @@ Host: Modus „Taktik“, Map „Kraftwerk“. Für einen schnellen Durchlauf un
 | Nr. | Schritt | Erwartet |
 |:---:|---|---|
 | 1 | Allein warten | Ausprobieren mit viel Geld, bis im anderen Team jemand beitritt |
-| 2 | `B` `4` `3` | Keiler K7, falls das Geld reicht |
+| 2 | `B` `4` `3` | Boar R7, falls das Geld reicht |
 | 3 | Kaufphase | Niemand kann laufen, danach geht es los |
 | 4 | Ladung in Zone A oder B platzieren | 40 s bis zur Explosion, dazu ein Piepton jede Sekunde |
 | 5 | Entschärfen mit und ohne Kit | 5 s und 10 s |

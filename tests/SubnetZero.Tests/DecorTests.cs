@@ -21,6 +21,40 @@ internal static class DecorTests
         """;
 
     [Test]
+    public static void TargetsOfTheRangeShowTheDamageAndComeBack()
+    {
+        using var match = new TestMatch(TestMatch.Defaults with { ModeId = "base:range", MapId = "base:range" });
+        TestPlayer player = match.Join("A");
+        match.Run(0.5);
+        // From the back of the hall to the counter, where no wall hides the targets.
+        player.Buttons = InputButtons.Forward;
+        match.Run(3);
+        player.Buttons = InputButtons.None;
+        match.Run(0.5);
+        MapDecor target = TestMatch.BaseContent.Maps["base:range"].Decor.Where(thing => thing.Type == "base:target_person")
+            .MinBy(thing => Vector3.Distance(thing.Position, player.Client.State.Position))!;
+        Vector3 way = target.Position + new Vector3(0, 1.2f, 0) - player.Client.State.EyePosition;
+        player.Yaw = MathF.Atan2(-way.X, -way.Z);
+        player.Pitch = MathF.Asin(way.Y / way.Length());
+        List<string> lines = [];
+        // The first shot may miss, every weapon has a little spread.
+        for (int i = 0; i < 6 && !lines.Any(line => line.Contains("range.hit|", StringComparison.Ordinal)); i++)
+        {
+            Fire(match, player);
+            match.Run(0.7);
+            while (player.Client.TryGetMessage(out ServerMessage? message))
+            {
+                lines.Add($"{message}");
+            }
+        }
+
+        Check.That(lines.Any(line => line.Contains("range.hit|", StringComparison.Ordinal) && line.Contains("weapon.", StringComparison.Ordinal)), $"{player.Client.State.Position} at {target.Position}: {string.Join(", ", lines)}");
+        match.Run(2.5);
+        Check.That(match.Log.Count == 0, string.Join("\n", match.Log));
+        Check.That(Enumerable.Range(0, player.Client.Decor.Count).All(i => !player.Client.Decor[i].Gone), "all targets stand again");
+    }
+
+    [Test]
     public static void ShotsBreakThingsButAreNotStoppedByThem()
     {
         var things = new[] { Thing("base:carton", 0, 0, -3), Thing("base:locker", 0, 0, -5), Thing("base:locker", 0, 0, -12), Thing("base:locker", 3, 0, -3) };
@@ -264,7 +298,7 @@ internal static class DecorTests
     {
         ModContent content = TestMatch.BaseContent;
         foreach ((string id, int least, int most) in ((string, int, int)[])[("base:arena", 80, 150), ("base:testhall", 8, 40), ("base:power_plant", 150, 250),
-                     ("base:freibad", 130, 220), ("base:karawanserei", 130, 220), ("base:fischerdorf", 130, 220)])
+                     ("base:freibad", 130, 220), ("base:karawanserei", 130, 220), ("base:fischerdorf", 130, 220), ("base:switch", 130, 220)])
         {
             GameMap map = content.Maps[id];
             Check.That(map.Decor.Count >= least && map.Decor.Count <= most, $"{id}: {map.Decor.Count} pieces");

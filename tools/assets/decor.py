@@ -153,6 +153,10 @@ RUBBISH = group(("trash_bin", 0, 0.38, 0, 0), ("carton", 0.65, 0.3, 0, -15), ("b
 
 # For every map: (x0, z0, x1, z1, lowest, highest) and the groups that fit there. The first area that holds a place counts.
 AREAS = {
+    "switch": [
+        ((-31, -24, 31, 17, -1, 0.3), [storage, barrels, empties, RUBBISH, group(("cone", 0, 0.3, 0, 0), ("cone", 0.7, 0.35, 0, 30)), group(("carton_stack", 0, 0.4, 0, 0), ("carton", 0.7, 0.35, 0, 20))]),
+        ((-31, 17, 31, 24, -1, 0.3), [storage, RUBBISH, group(("crate_small", 0, 0.4, 0, 0), ("bottle", 0, 0.4, 0.5, 0)), group(("carton_stack", 0, 0.4, 0, 0)), group(("bucket", 0, 0.3, 0, 0), ("canister", 0.5, 0.3, 0, 15))]),
+    ],
     "freibad": [
         ((-23.6, -10, -21, 8, -1, 0.1), [CHANGING, SHELF]), ((-21, -10, -14.6, 8, -1, 0.1), [CHANGING, SHELF, group(("stool", 0, 0.3, 0, 0), ("bottle", 0, 0.3, 0.6, 0))]),
         ((-12, -19, 9, -10, 0.2, 2), [group(("towels", 0, 0.2, 0, 0), ("bottle", 0.4, 0.1, 0, 0)), SMALL[0], group(("beach_chair", 0, 0.5, 0, 0), ("towels", 0.6, 0.3, 0, 0))]),

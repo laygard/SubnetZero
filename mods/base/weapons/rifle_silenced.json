@@ -4,6 +4,7 @@
   "model": "assets/weapons/rifle_silenced.glb",
   "class": "rifle",
   "slot": 1,
+  "side": "defenders",
   "menuPosition": 5,
   "price": 3000,
   "armorPenetration": 0.74,
@@ -24,6 +25,10 @@
   "spreadRunning": 2.4,
   "spreadInAir": 7,
   "look": "hidden",
+  "aim": {"eye": 0.2, "dot": true},
+  "burst": 3,
+  "burstRpm": 800,
+  "fireModes": ["automatic", "burst", "single"],
   "recoilRecoveryPerSecond": 8,
   "recoil": [
     [0, 0],

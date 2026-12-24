@@ -34,17 +34,17 @@ Das Spiel ist nicht signiert, deshalb warnt Windows beim ersten Start: **Weitere
 
 Bis zu 32 Spieler, Bots zählen mit. In Taktik, Deathmatch und Gun Game füllen sie leere Plätze.
 
-## Sechs Maps, alle selbst gebaut
+## Sieben Maps, alle selbst gebaut
 
 <img src="docs/bilder/maps-de.jpg" alt="Karawanserei, Fischerdorf, Freibad und Kraftwerk" width="100%">
 
-Dazu Arena und Testhalle für schnelle Runden. Stühle, Kisten, Flaschen und Gasflaschen gehen kaputt, und in Prop Hunt ist eins davon vielleicht dein Sitznachbar.
+In **Switch** kämpfst du als Winzling in einem aufgeschraubten Netzwerk-Switch, zwischen Chips und Kondensatoren. Dazu Arena und Testhalle für schnelle Runden. Stühle, Kisten, Flaschen und Gasflaschen gehen kaputt, und in Prop Hunt ist eins davon vielleicht dein Sitznachbar.
 
 ## 39 Waffen und ein Huhn
 
 <img src="docs/bilder/waffen-de.png" alt="Alle 39 Waffen" width="100%">
 
-Echte Hersteller gibt es keine, dafür Rückstoß, Streuung und Durchschlag. Drei Tasten, ein Gewehr: <kbd>B</kbd> <kbd>4</kbd> <kbd>3</kbd> kauft den Falke R5. Alle Werte stehen in der [Waffenübersicht](docs/WAFFEN.md). Das Gummihuhn gehört zur Spaß-Mod und ist ab Werk aus.
+Echte Hersteller gibt es keine, dafür Rückstoß, Streuung und Durchschlag. Drei Tasten, ein Gewehr: <kbd>B</kbd> <kbd>4</kbd> <kbd>3</kbd> kauft den Kestrel R5. Alle Werte stehen in der [Waffenübersicht](docs/WAFFEN.md). Das Gummihuhn gehört zur Spaß-Mod und ist ab Werk aus.
 
 ## Einer hat die Mod, gleich haben sie alle
 
@@ -72,7 +72,7 @@ Spielen und sagen, was hakt, hilft am meisten: einfach ein [Issue](https://githu
 
 - [Spielanleitung](docs/SPIELANLEITUNG.md), [Server](docs/SERVER.md), [Mod-Anleitung](docs/MODS.md), [Waffen](docs/WAFFEN.md)
 - [Konzept](docs/SubnetZero-Konzept.md), [Bauauftrag](docs/SubnetZero-Bauauftrag.md), [Entscheidungen](docs/ENTSCHEIDUNGEN.md)
-- Testanleitungen: [Phase 1](docs/TEST-PHASE-1.md), [Phase 2](docs/TEST-PHASE-2.md), [Phase 3](docs/TEST-PHASE-3.md), [Phase 4](docs/TEST-PHASE-4.md), [Phase 5](docs/TEST-PHASE-5.md), [Phase 6](docs/TEST-PHASE-6.md), [Phase 7](docs/TEST-PHASE-7.md), [Phase 8](docs/TEST-PHASE-8.md), [Phase 9](docs/TEST-PHASE-9.md)
+- Testanleitungen: [Phase 1](docs/TEST-PHASE-1.md), [Phase 2](docs/TEST-PHASE-2.md), [Phase 3](docs/TEST-PHASE-3.md), [Phase 4](docs/TEST-PHASE-4.md), [Phase 5](docs/TEST-PHASE-5.md), [Phase 6](docs/TEST-PHASE-6.md), [Phase 7](docs/TEST-PHASE-7.md), [Phase 8](docs/TEST-PHASE-8.md), [Phase 9](docs/TEST-PHASE-9.md), [Phase 11](docs/TEST-PHASE-11.md)
 
 </details>
 

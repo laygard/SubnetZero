@@ -18,7 +18,8 @@ public static class PlayerMovement
         UpdateCrouch(ref state, input, map);
 
         Vector3 wish = state.Frozen ? Vector3.Zero : WishDirection(input);
-        float speed = state.Crouching ? settings.CrouchSpeed
+        // Pulling the legs up in a jump does not slow down.
+        float speed = state.Crouching && state.OnGround ? settings.CrouchSpeed
             : input.Buttons.HasFlag(InputButtons.Walk) ? settings.WalkSpeed
             : settings.RunSpeed;
         speed *= speedFactor * state.Modifiers.Speed;
@@ -84,9 +85,22 @@ public static class PlayerMovement
 
     private static void UpdateCrouch(ref PlayerState state, in PlayerInput input, GameMap map)
     {
+        float lift = PlayerState.StandingHeight - PlayerState.CrouchingHeight;
         if (input.Buttons.HasFlag(InputButtons.Crouch))
         {
+            // In the air the legs are pulled up instead of lowering the head. That way one reaches higher ledges.
+            Vector3 raised = state.Position + new Vector3(0, lift, 0);
+            if (!state.Crouching && !state.OnGround && map.IsFree(PlayerState.BoundsAt(raised, PlayerState.CrouchingHeight)))
+            {
+                state.Position = raised;
+            }
+
             state.Crouching = true;
+        }
+        else if (state.Crouching && !state.OnGround && map.IsFree(PlayerState.BoundsAt(state.Position - new Vector3(0, lift, 0), PlayerState.StandingHeight)))
+        {
+            state.Position.Y -= lift;
+            state.Crouching = false;
         }
         else if (state.Crouching && map.IsFree(PlayerState.BoundsAt(state.Position, PlayerState.StandingHeight)))
         {

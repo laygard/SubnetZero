@@ -482,7 +482,7 @@ def lower_arms(parts, fine):
 
 
 # Where the forearm goes from the wrist, so that it leaves the picture at the bottom.
-FOREARMS = {"_r": (0.32, -0.72, -0.62), "_l": (-0.5, -0.5, -0.7)}
+FOREARMS = {"_r": (0.30, -0.80, -0.52), "_l": (-0.5, -0.5, -0.7)}
 
 
 def export_arms(target, rig, arms, body):
@@ -492,12 +492,17 @@ def export_arms(target, rig, arms, body):
         solved = motion.pose(body, clip, 0.0)
         turned, grip = solved["weapon"]
         support = np.array(motion.HOLDS[clip]["mark"]) if tail == "_l" else np.zeros(3)
+        forearm = np.array(FOREARMS[tail])
+        if tail == "_l" and clip in motion.VIEWS:
+            left, forearm = motion.view_hand(body, clip)
+            solved = {**solved, **left}
+            turned, grip, support = np.eye(3), np.zeros(3), np.zeros(3)
         hand, wrist = solved["hand" + tail]
         limb = "lower_arm" + tail
         rest_way = body.way[limb]
         # The forearm bends away at the wrist without turning, so that the sleeve stays smooth.
         now = hand @ rest_way
-        wanted = motion.between(now, -(turned @ motion.unit(np.array(FOREARMS[tail])))) @ hand
+        wanted = motion.between(now, -(turned @ motion.unit(forearm))) @ hand
         half = motion.mix(wanted, hand, 0.4)
         moves = {}
         for group in arms.vertex_groups:

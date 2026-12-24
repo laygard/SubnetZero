@@ -2,6 +2,47 @@
 
 Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 
+## Phase 11: Anzeige und Menüs
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Gegner auf der kleinen Karte | Nur, wen man selbst gerade im Bild hat, danach 1,5 s an der alten Stelle. Nicht durch Wände, Rauch oder geblendet, keine Verkleideten. Sichtungen anderer werden nicht geteilt | Der Client kennt alle Positionen. Die Karte darf nichts zeigen, was der Spieler nicht weiß. |
+| Bild der Map | Aus den Kollisionsquadern berechnet, ohne Dächer | Funktioniert mit jeder Map aus Mods und braucht keine Dateien. |
+| Umrisse der Waffen | Fertige Bilder neben den Modellen. Fehlt eins, fotografiert das Spiel das Modell | Alle Bilder sind sofort da, und neue Waffen aus Mods bekommen auch eins. |
+| Trefferrichtung | Der Server schickt nur dem Opfer eine Richtung, nicht den Ort. In TTT auch, aber nicht den Namen | Den Schuss selbst sieht und hört ohnehin jeder. |
+| Lebende Spieler | Nur in Modi mit Runden, nie in TTT | Die Zahl allein würde dort einen Mord verraten. |
+| Freie Kamera | Bei schnellem Neustart immer, in Runden erst, wenn vom eigenen Team niemand mehr lebt, in TTT nie | Alle sitzen im selben Raum. |
+| Kaufmenü | Maus sofort sichtbar, Ziffern wie vorher. Klick daneben oder `Alt` gibt die Maus zurück | Wer Ziffern gewohnt ist, verliert nur einen Klick. |
+| Menüs von Skripten | Öffnen ohne Maus, `Alt` zeigt sie | Eine Abstimmung mitten im Kampf darf die Sicht nicht wegnehmen. |
+| Roter Rand | Schmal, nur einen Moment lang stark | Gegner am Bildrand müssen sichtbar bleiben. |
+| Farbschwäche | Eigene Farbpaare, zusätzlich verschiedene Formen für Treffer und Punkte auf der Karte | Farbe allein reicht nicht. |
+
+## Phase 11: Waffen
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Scharfe Bilder | Doppelte Auflösung nur für die Waffe in der eigenen Hand, im Hintergrund geladen, ab mittlerer Grafik | Für alle 39 Waffen zugleich wären das über 2 GB Grafikspeicher. |
+| Beschriftung | Eigenes Zeichen, erfundener Name, Kaliber und Nummer | Keine echten Hersteller. |
+| Namen | Ein englischer Name für alle Sprachen | Wunsch des Besitzers. |
+| Spielereien mit der Waffe | Nur auf dem eigenen Bildschirm, jeder Schuss bricht sie ab | Sie dürfen nie einen Nachteil bringen. |
+
+## Phase 11: Körper, Klang und Umgebung
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Leichen | Nur Dekoration auf jedem Rechner. Der Server kennt sie nicht | Kein Verkehr im Netz, niemand bleibt an ihnen hängen. |
+| Fallen | Wird aus Ort, Spieler und Schussrichtung berechnet, nicht zufällig | So liegt jede Leiche bei allen fast gleich, ohne dass etwas übertragen wird. |
+| Leichen in TTT | Schaltet der Modus mit `"corpses": false` ab, die Figur fällt genau in die Leiche des Skripts | Sonst lägen zwei da, und der Verräter könnte eine nicht wegräumen. |
+| Eigener Körper | Eine zweite Figur, die nur Schatten wirft, und eine nur aus Beinen | Kopf und Arme wären vor der Kamera im Weg. |
+| Licht auf Händen und Waffe | Eigene Sonne ohne Schatten. Ein Strahl prüft, ob der Spieler im Schatten steht | Sonst fiele der Schatten des eigenen Körpers auf die eigenen Hände. |
+| Boden und Wände | Das Material kommt aus dem sichtbaren Modell der Map | Ein Quader der Kollision trägt oft mehrere Beläge. |
+| Schüsse | Aus Aufnahmen echter Waffen unter CC0, für jede Waffe des Spiels verändert und gemischt | Berechnete Schüsse klangen im Spieltest seltsam. |
+| Nachhall der Schüsse | Der aufgenommene Nachhall beginnt früher als in der Aufnahme | Auf freiem Feld antwortet der Waldrand erst nach 0,14 s. Das klang wie zwei Schüsse. |
+| Waffenklänge | Jede Waffe hat eigene Lieblingsfrequenzen, Nachklänge und Echos. `sound_compare.py` misst Unterschiede und Lautstärke | Kaliber und Lauf allein ergaben fast gleiche Töne. |
+| Lautstärke | Fremde Schüsse nie lauter als die Datei, dazu ein Begrenzer am Ausgang | Vorher waren nahe Schüsse bis 3 dB zu laut und wurden abgeschnitten. Dann klingt alles gleich. |
+| Schreie | Sechs eigene, berechnete Scherze | Bekannte Filmschreie gehören anderen. |
+| Detailstufen | Aus dem Modell berechnet, die Engine wechselt erst, wenn der Unterschied kleiner als ein Bildpunkt ist. Nicht für Maps | Kein sichtbarer Wechsel. Verkleidete benutzen dieselben Modelle wie echte Dinge und fallen nicht auf. |
+
 ## Phase 10
 
 | Thema | Entscheidung | Grund |
@@ -12,6 +53,13 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Downloads | Der Release-Ablauf verpackt genau das, was die Tests auf beiden Systemen bestanden hat | Kein zweiter Bauweg, der sich anders verhalten könnte. |
 | Release | Der Besitzer veröffentlicht selbst auf der Webseite, der Ablauf hängt die Pakete an. Ein hochgeladenes Tag ergibt nur einen Entwurf | Nichts geht ungeprüft raus. |
 | macOS | Pausiert, ohne Tests und ohne Paket | Wunsch des Besitzers. Der Code bleibt dafür geeignet. |
+| Rückstoß | Steckt ganz in den Regeln (`Recoil.cs`), die Kamera zeigt nur den Zustand | Fadenkreuz, Server und Client stimmen immer überein. Die Waffe selbst darf dazu frei wackeln. |
+| Zufall im Rückstoß | Klein und aus der Nummer der Eingabe berechnet | Das Muster bleibt lernbar, wirkt aber nicht mehr mechanisch. |
+| Bewegungen der eigenen Waffe | Berechnet statt als Clips, bewegliche Teile sind benannte Knoten | Jede Waffe aus einer Mod funktioniert ohne Zusatzarbeit. |
+| Hülsen und Magazine | Nur auf dem eigenen Rechner, höchstens 60 und 6 | Kein Netzverkehr, keine Wirkung auf das Spiel. |
+| Schalldämpfer | Jetzt mit schwachem Glimmen an der Mündung | Ganz ohne wirkte der Schuss wie ein Fehler. |
+| Zielen ohne Zielfernrohr | Alle Schusswaffen außer Doppelpistolen und Buffalo X9 | Die beiden hält niemand vor das Auge. |
+| Feuermodus | Gehört zur Waffe und bleibt beim Fallenlassen erhalten, Taste `V` | `X` gehört schon dem Funk. |
 | Installer | Nur für Windows und nur für den angemeldeten Benutzer | Kommt ohne Administratorrechte aus. |
 | Server-Paket | Eine einzelne Datei ohne .NET-Installation, `mods` liegt daneben | Kopieren und starten. |
 | Linux | `.tar.gz` statt Zip | Zip verliert oft das Recht zum Ausführen. |
@@ -32,9 +80,9 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Geschosse | Fliegen nur auf dem Server, ohne Zurückrechnen der Zeit | Bei sichtbarer Flugzeit zielt man ohnehin vor. |
 | Bots | Benutzen keine Armbrust und keinen Granatwerfer | Sie zielen nicht vor. |
 | Zerstörbare Deko | Hält weder Spieler noch Kugeln auf | Wäre nur die echte Deko fest, würde Dagegenlaufen die Versteckten in Prop Hunt verraten. Und der Client muss beim Vorausberechnen nicht wissen, was schon kaputt ist. |
-| Deko in der Ferne | Keine einfacheren Modelle | Sie würden Echte von Verkleideten unterscheiden. |
+| Deko in der Ferne | Keine eigenen einfacheren Modelle | Sie würden Echte von Verkleideten unterscheiden. Seit Phase 11 gibt es berechnete Stufen, für beide dieselben. |
 | Deko im Netz | Übertragen werden nur Nummern | Die Liste steht schon in der Map. |
-| Waffenklänge | Berechnet statt aufgenommen, drei Fassungen je Schuss, eigene für die Ferne | Echte Aufnahmen kann eine Mod ohne Code ersetzen. |
+| Waffenklänge | Berechnet statt aufgenommen, drei Fassungen je Schuss, eigene für die Ferne. Seit Phase 11 aus Aufnahmen | Echte Aufnahmen kann eine Mod ohne Code ersetzen. |
 | Himmel | Eigener Shader mit Wolken, die stillstehen | Bewegte Wolken würden die Spiegelungen in jedem Bild neu berechnen. |
 | Grafik der Map | Farbe, Schmutz und Schatten stecken in den Ecken des Modells | So reichen wenige Materialien. Ein Test vergleicht Modell und Kollision. |
 | Neue Maps | Freibad, Karawanserei und Fischerdorf haben eigene Grundrisse und eigene Namen | Maps anderer Spiele gehören deren Herstellern, auch als Nachbau. Nur die Stimmung darf an bekannte LAN-Maps erinnern. |
@@ -173,7 +221,7 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Thema | Entscheidung | Grund |
 |---|---|---|
 | Waffen | Reine Daten in `src/Core/Data/weapons.json` | Neue Waffen brauchen keinen Code. In Phase 3 wandert die Datei in die Grundspiel-Mod. |
-| Waffennamen | Erfundene Namen (Falke R5, Dachs 12 usw.) | Keine echten Hersteller. Leicht änderbar über die Loca-Dateien. |
+| Waffennamen | Erfundene Namen (Kestrel R5, Beaver 12 usw.) | Keine echten Hersteller. Leicht änderbar über die Loca-Dateien. |
 | Rückstoß | Festes Muster, die Ansicht steigt mit | Das Fadenkreuz zeigt immer, wohin der nächste Schuss geht. |
 | Streuung | Zufall aus der Eingabenummer, auf Server und Client gleich | Die eigene Schussspur stimmt sofort. Ein manipulierter Client könnte die Streuung vorhersagen, im LAN ist das vertretbar. |
 | Durchschlag | Kugeln gehen durch dünne Deckung und verlieren dabei Schaden | Teil der Waffenwerte im Bauauftrag. |

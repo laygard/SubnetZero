@@ -427,7 +427,7 @@ public sealed partial class GameServer : IDisposable
     /// <summary>Carries out team changes, and weapon changes shortly after a start. Later ones wait for the next life.</summary>
     private void ApplyWishes(Session session)
     {
-        if (m_Mode.HasTeams && session.WantedTeam is 1 or 2 && session.WantedTeam != session.Team
+        if (m_Mode.HasTeams && !session.MovedByHost && session.WantedTeam is 1 or 2 && session.WantedTeam != session.Team
             && TeamSize(session.WantedTeam) < TeamSize(session.Team))
         {
             session.Team = session.WantedTeam;
@@ -499,12 +499,13 @@ public sealed partial class GameServer : IDisposable
                 continue;
             }
 
-            Damage(victim, shooter, Math.Clamp((int)MathF.Round(damage), 1, ushort.MaxValue), shot.Weapon, zone);
+            Damage(victim, shooter, Math.Clamp((int)MathF.Round(damage), 1, ushort.MaxValue), shot.Weapon, zone, shot.Origin);
             Ignite(victim, shooter, shot.Weapon);
         }
     }
 
-    private void Damage(Session victim, Session? attacker, int points, byte weapon, HitZone zone)
+    /// <param name="source">Place the damage comes from, or null if there is none, for example after a fall.</param>
+    private void Damage(Session victim, Session? attacker, int points, byte weapon, HitZone zone, System.Numerics.Vector3? source = null)
     {
         if (!victim.Alive || m_Phase == MatchPhase.Result)
         {
@@ -527,16 +528,19 @@ public sealed partial class GameServer : IDisposable
             points = (int)Math.Clamp(Math.Round(changed.Value), 1, ushort.MaxValue);
         }
 
+        bool armored = false;
         if (weaponId is not null)
         {
             (points, int loss) = Protection.Absorb(points, zone, m_Weapons[weapon].ArmorPenetration, victim.Armor, victim.Helmet);
             victim.Armor -= loss;
+            armored = loss > 0;
         }
 
         CountHit(weapon, victim, attacker, Math.Min(points, victim.Health), zone);
         victim.Health -= points;
         bool killed = victim.Health <= 0;
-        AddEvent(new GameEvent(m_NextEventId++, attacker?.PlayerId ?? 0, new Shot { Weapon = weapon }, victim.PlayerId, (ushort)points, zone, killed));
+        AddEvent(new GameEvent(m_NextEventId++, attacker?.PlayerId ?? 0, new Shot { Weapon = weapon }, victim.PlayerId, (ushort)points, zone, killed,
+            armored, HitDirection.Bearing(victim.State.Position, source)));
         if (killed)
         {
             Kill(victim, attacker, weaponId, zone);
@@ -699,7 +703,8 @@ public sealed partial class GameServer : IDisposable
         old.Crouching = false;
         old.ReloadTicks = 0;
         old.CooldownTicks = 0;
-        old.RecoilShots = 0;
+        old.AimShare = 0;
+        Recoil.Clear(ref old);
         old.BurstLeft = 0;
         old.SpinTicks = 0;
         old.AirJumpsUsed = 0;
@@ -756,7 +761,8 @@ public sealed partial class GameServer : IDisposable
                     .UShort((ushort)Math.Min(Stopwatch.GetElapsedTime(session.LastHeard).TotalMilliseconds, ushort.MaxValue))
                     .Bool(session.Alive).UInt(session.Life).Float(session.SpawnYaw).Byte(session.Team).Bool(session.Alive && IsProtected(session));
                 MessageFormat.Write(m_Writer, match);
-                MessageFormat.Write(m_Writer, new OwnStatus(session.Health, (ushort)session.Armor, session.Helmet, session.Money, session.ShopOpen));
+                MessageFormat.Write(m_Writer, new OwnStatus(
+                    session.Health, (ushort)session.Armor, session.Helmet, session.Money, session.ShopOpen, SideOf(session), SecondsUntilRespawn(session)));
                 MessageFormat.Write(m_Writer, session.State);
 
                 int countPosition = m_Writer.Length;
@@ -798,9 +804,14 @@ public sealed partial class GameServer : IDisposable
 
     /// <summary>What one player may know. A secret that is sent and only not shown would be none.</summary>
     private IReadOnlyList<GameEvent> EventsFor(Session session) => !KillsAreSecret
-        ? m_Events.ConvertAll(entry => entry.Event)
+        ? m_Events.ConvertAll(entry => entry.Event.VictimId == session.PlayerId ? entry.Event : entry.Event with { From = null })
         : m_Events.Select(entry => entry.Event).Where(item => !item.IsHit || item.ShooterId == session.PlayerId || item.VictimId == session.PlayerId)
-            .Select(item => item.IsHit && item.ShooterId != session.PlayerId ? item with { ShooterId = 0, Shot = new Shot { Weapon = byte.MaxValue } } : item).ToList();
+            // The direction stays: whoever is hit feels it and could have seen the shot as well.
+            .Select(item => item.IsHit && item.ShooterId != session.PlayerId ? item with { ShooterId = 0, Shot = new Shot { Weapon = byte.MaxValue } }
+                : item.VictimId == session.PlayerId ? item : item with { From = null }).ToList();
+
+    private float SecondsUntilRespawn(Session session) =>
+        session.Alive || !m_Mode.Respawn || m_Phase != MatchPhase.Running || session.RespawnTick <= Tick ? 0 : (session.RespawnTick - Tick) * m_TickSeconds;
 
     private void SetDisguise(Session session, string? model, System.Numerics.Vector3 size)
     {
@@ -954,6 +965,7 @@ public sealed partial class GameServer : IDisposable
         public byte WantedMelee = byte.MaxValue;
         public (byte Primary, byte Secondary, byte Melee) Equipped;
         public byte WantedTeam;
+        public bool MovedByHost;
         public ushort HeldActions;
         /// <summary>What the player has chosen.</summary>
         public Cosmetics Cosmetics = Cosmetics.Default;

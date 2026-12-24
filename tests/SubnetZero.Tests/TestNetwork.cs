@@ -185,6 +185,9 @@ internal sealed class TestPlayer(GameClient client)
     public readonly GameClient Client = client;
     public readonly List<GameEvent> Shots = [];
     public readonly List<GameEvent> Hits = [];
+
+    /// <summary>Own shots as this player saw them at once, before the server knew about them.</summary>
+    public readonly List<Shot> Predicted = [];
     public byte Slot;
     public InputButtons Buttons;
     public float Yaw;
@@ -193,7 +196,11 @@ internal sealed class TestPlayer(GameClient client)
     public void Update()
     {
         Client.Poll();
-        Client.Tick(Buttons, Yaw, Pitch, Slot);
+        if (Client.Tick(Buttons, Yaw, Pitch, Slot) is Shot shot)
+        {
+            Predicted.Add(shot);
+        }
+
         while (Client.TryGetEvent(out GameEvent item))
         {
             (item.IsHit ? Hits : Shots).Add(item);

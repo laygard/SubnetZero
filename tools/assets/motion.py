@@ -188,20 +188,48 @@ def grasp(body, turns, hips, tail, point, along, palm, elbow, shape, reach=(0.07
 
 # Everybody stands half sideways: the right shoulder behind the weapon, the left one in front.
 CHEST = turn(X, -9) @ turn(Z, -27)
+# With a stock the body leans into the weapon. The stock sits in the pocket of the shoulder, its upper edge a little above it.
+LEANING = turn(X, -15) @ turn(Z, -30)
 HOLDS = {
     # grip: place of the weapon. support: where the second hand touches it, seen from the grip. mark: usual place of "support_hand"
     # in the models. way and palm: direction of the second hand and of its palm. reach: from the wrist to the held surface.
-    "hold_long": dict(grip=(0.092, 0.262, 1.462), support=(0.0, 0.255, 0.012), mark=(0.0, 0.255, 0.004), way=(0.70, 0.70, 0.14), palm=(0.12, -0.20, 0.97), shape=BELOW, reach=(0.078, 0.022)),
-    "hold_compact": dict(grip=(0.088, 0.30, 1.455), support=(0.0, 0.12, -0.034), mark=(0.0, 0.12, -0.03), way=(0.10, 0.95, 0.30), palm=(1, 0, 0), shape=FIST, reach=(0.074, 0.03)),
+    "hold_long": dict(grip=(0.122, 0.350, 1.394), support=(0.0, 0.255, 0.012), mark=(0.0, 0.255, 0.004), way=(0.70, 0.70, 0.14), palm=(0.12, -0.20, 0.97), shape=BELOW, reach=(0.078, 0.022)),
+    "hold_compact": dict(grip=(0.120, 0.350, 1.392), support=(0.0, 0.12, -0.034), mark=(0.0, 0.12, -0.03), way=(0.10, 0.95, 0.30), palm=(1, 0, 0), shape=FIST, reach=(0.074, 0.03)),
     "hold_short": dict(grip=(0.045, 0.44, 1.475), support=(-0.012, 0.012, -0.05), mark=(-0.004, 0.0, -0.045), way=(0.62, 0.74, 0.18), palm=(0.80, -0.58, 0.08), shape=AROUND, reach=(0.082, 0.040)),
     "hold_dual": dict(grip=(0.17, 0.48, 1.42), support=(-0.34, -0.006, -0.032), mark=(-0.34, 0.0, 0.0), way=(0.0, 0.95, 0.30), palm=(1, 0, 0), shape=GRIP, reach=(0.074, 0.03)),
 }
 
 
+# The arms as the player sees them, seen from the weapon. From so close every bent wrist looks wrong, so these hands lie on the
+# weapon the way the forearm comes: from below and from the side. forearm: from the wrist to the elbow.
+UNDER = {"index": curled(26, 56, 40, 0.06), "middle": curled(29, 58, 42, 0.02), "ring": curled(32, 58, 42, -0.03), "pinky": curled(37, 56, 42, -0.08),
+         "thumb": [(0.56, 0.44, 0.66), (0.84, 0.46, 0.28), (0.92, 0.26, 0.22)]}
+VIEWS = {
+    "hold_long": dict(way=(0.62, 0.76, 0.20), palm=(0.34, -0.26, 0.90), shape=UNDER, reach=(0.074, 0.019), forearm=(-0.46, -0.78, -0.42)),
+    "hold_compact": dict(way=(0.58, 0.79, 0.20), palm=(0.40, -0.26, 0.88), shape=UNDER, reach=(0.072, 0.022), forearm=(-0.44, -0.78, -0.44)),
+    "hold_short": dict(way=(0.62, 0.74, 0.22), palm=(0.80, -0.58, 0.08), shape=AROUND, reach=(0.082, 0.040), forearm=(-0.46, -0.78, -0.42)),
+}
+
+
+def view_hand(body, name):
+    """Turns and places of the left hand and its fingers, with the point of the support in the middle."""
+    values = VIEWS[name]
+    along = unit(np.asarray(values["way"], float))
+    palm = np.asarray(values["palm"], float)
+    palm = unit(palm - along * (palm @ along))
+    turns = {"hand_l": frame(along, palm) @ frame(*body.hand["_l"]).T}
+    fingers(body, turns, "_l", values["shape"])
+    solved = body.solve(turns, np.zeros(3))
+    wrist = np.subtract(HOLDS[name]["support"], HOLDS[name]["mark"]) - along * values["reach"][0] - palm * values["reach"][1]
+    move = wrist - solved["hand_l"][1]
+    return {bone: (value[0], value[1] + move) for bone, value in solved.items() if bone.startswith("hand") and bone.endswith("_l")}, unit(np.asarray(values["forearm"], float))
+
+
 def hold(body, turns, hips, name, breath=0.0):
     """Chest, arms and weapon for one kind of weapon."""
     values = HOLDS[name]
-    turns["chest"] = turn(X, breath * 0.5) @ CHEST
+    stock = name in ("hold_long", "hold_compact")
+    turns["chest"] = turn(X, breath * 0.5) @ (LEANING if stock else CHEST)
     for tail, side in (("_r", 1), ("_l", -1)):
         # Shoulders up and forward, as if something was pressed against them.
         forward, up = (6, 5) if side > 0 else (20, 4)
@@ -210,8 +238,8 @@ def hold(body, turns, hips, name, breath=0.0):
         turns["shoulder" + tail] = turn(Z, forward * side) @ turn(Y, -up * side) @ turns["chest"]
     weapon = np.array(values["grip"]) + (0, 0, breath * 0.0025)
     turns["_weapon"] = (np.eye(3), weapon)
-    grasp(body, turns, hips, "_r", weapon + (0.0, -0.006, -0.032), (0, 0.95, 0.30), (-1, 0, 0), (0.62, -0.25, -0.75), GRIP)
-    elbow = (-0.45, 0.05, -0.9) if name != "hold_dual" else (-0.62, -0.25, -0.75)
+    grasp(body, turns, hips, "_r", weapon + (0.0, -0.006, -0.032), (0, 0.95, 0.30), (-1, 0, 0), (0.30, -0.22, -0.93) if stock else (0.62, -0.25, -0.75), GRIP)
+    elbow = (-0.22, 0.05, -0.97) if stock else (-0.45, 0.05, -0.9) if name != "hold_dual" else (-0.62, -0.25, -0.75)
     grasp(body, turns, hips, "_l", weapon + values["support"], values["way"], values["palm"], elbow, values["shape"], values["reach"])
 
 
@@ -308,9 +336,11 @@ CLIPS = {
     "crouch": (3.0, "crouch-idle", True, 4, 0.12),
     "crouch_walk": (1.2, "crouch-walk", True, 5, 0.15),
     "jump": (1.0, "jump-air", True, 9, 0.4),
-    # To the knees and forwards, or backwards. The other two of the library throw the body through the air.
+    # To the knees and forwards, backwards, thrown backwards by a hard hit, and the one that nobody takes seriously.
     "death": (2.3, "death-a", False, 0, 1),
     "death_2": (1.6, "death-d", False, 0, 1),
+    "death_3": (1.5, "death-b", False, 0, 1),
+    "death_funny": (1.7, "death-c", False, 0, 1),
     "throw": (1.1, "grenade-throw", False, 7, 1),
     "hold_long": (3.0, "rifle-idle", True, 7, 0.4),
     "hold_short": (3.0, "rifle-idle", True, 7, 0.4),
@@ -364,9 +394,11 @@ def pose(body, name, t, hold_as=None):
             turns[bone] = carry @ value
     # The head stays behind the sights: straight ahead, a little down and to the weapon.
     own = turns["head"]
-    ahead = turn(Y, 7 if kind in ("hold_long", "hold_compact") else 2) @ turn(X, -7)
+    stock = kind in ("hold_long", "hold_compact")
+    # The cheek lies on the stock: the neck goes forward and down, the head leans over to the weapon.
+    ahead = turn(Y, 15) @ turn(X, -10) if stock else turn(Y, 2) @ turn(X, -7)
     turns["head"] = mix(ahead, own, 0.12)
-    turns["neck"] = mix(turns["chest"], turns["head"], 0.55)
+    turns["neck"] = turn(Y, 19) @ turn(X, -43) if stock else mix(turns["chest"], turns["head"], 0.55)
     return body.solve(body.finish(turns), hips)
 
 

@@ -60,7 +60,7 @@ public sealed partial class GameServer
             int points = (int)MathF.Round(damage * MathF.Min(1, share * 1.25f));
             if (points > 0)
             {
-                Damage(victim, owner, points, weapon, HitZone.Chest);
+                Damage(victim, owner, points, weapon, HitZone.Chest, position);
             }
         }
 
@@ -313,6 +313,10 @@ public sealed partial class GameServer
 
     // ---------- Shop ----------
 
+    /// <summary>True for attackers. Null if both sides can buy the same weapons.</summary>
+    private bool? SideOf(Session session) =>
+        m_Mode.Shop && m_Mode.HasTeams && m_ScriptSettings.GetValueOrDefault("side_weapons") >= 0.5 ? session.Team == m_Attackers : null;
+
     private bool Buy(Session session, string id)
     {
         Weapon? weapon = m_Weapons.All.FirstOrDefault(candidate => candidate.Id == id && candidate.Price > 0);
@@ -331,6 +335,12 @@ public sealed partial class GameServer
         if (weapon is not null && m_Banned.Contains(m_Weapons.NumberOf(weapon.Id)))
         {
             session.Notice("shop.banned");
+            return false;
+        }
+
+        if (weapon?.Side is string side && SideOf(session) is bool attacks && attacks != (side == CharacterInfo.Attackers))
+        {
+            session.Notice("shop.other_side");
             return false;
         }
 

@@ -34,7 +34,7 @@ def pistol_grip(m, material, texture, top=0.0325, bottom=-0.088, lean=14.0, widt
         rows.append(P(y - (first - z) * slope - arch / 2, z, depth + arch + 0.0012 * (t > 0.99), full * 0.86, 0.0062, full * 0.84, 0.0115, -lean))
     item = column(rows, m[material], smooth=3, steps=4, cap=0.0006)
     if texture:
-        paint(item, m[texture], lambda p, n: bottom + 0.009 < p.z < first + 0.004 - low_texture and abs(n.z) < 0.7)
+        paint(item, m[texture], lambda p, n: bottom + 0.009 < p.z < first + 0.004 - low_texture and abs(n.z) < 0.7, z=(bottom + 0.009, first + 0.004 - low_texture))
     return item
 
 
@@ -115,7 +115,7 @@ def _slim_pistol(m, name="pistol_dual"):
     """Slender pistol of bare steel with an outside hammer and wooden grip panels."""
     parts = automatic(m, name, -0.05, 0.137, 0.0322, 0.0588, 0.0232, steel="steel", frame="steel", texture=None, shoulder=0.0072, rear=(-0.043, -0.017), front=None, angle=0, count=8, dust=0.121, slots=None, barrel_to=0.1445, hand=dict(width=0.0222, depth=0.043, lean=15.0, swell=0.0, tail=0.068), foot="park", foot_drop=-0.001, sights=0.0052, blade="park", guard="steel", chamber="park")
     panel = column([P(-0.0125, 0.0125, 0.034, 0.0245, 0.003, 0.0245, 0.004, -4), P(-0.0135, 0.002, 0.0345, 0.0285, 0.007, 0.028, 0.008, -9), P(-0.0165, -0.018, 0.035, 0.0302, 0.0085, 0.0298, 0.0095, -14), P(-0.0225, -0.045, 0.036, 0.0306, 0.0085, 0.0302, 0.0095, -15), P(-0.0305, -0.076, 0.0375, 0.0288, 0.0075, 0.0285, 0.0085, -15)], m["wood"], 2, 4, 0.0012)
-    paint(panel, m["checker"], lambda p, n: abs(n.x) > 0.75 and -0.068 < p.z < -0.004)
+    paint(panel, m["checker"], lambda p, n: abs(n.x) > 0.75 and -0.068 < p.z < -0.004, z=(-0.068, -0.004))
     parts += [panel, hammer(m), slot_screw(-0.0135, 0.0045, 0.0141, m, 0.003), slot_screw(-0.0135, 0.0045, 0.0141, m, 0.003, -1), slot_screw(-0.0285, -0.0695, 0.0142, m, 0.003), slot_screw(-0.0285, -0.0695, 0.0142, m, 0.003, -1)]
     return parts
 
@@ -147,7 +147,7 @@ def pistol_auto(m):
             z = -0.1 - i * 0.0155
             parts.append(sideways_peg(side, -0.0235 + (z + 0.0145) * slope, z, 0.0111, 0.0017, m["brass"], 10, 0.0003))
     front = column([P(0.106, 0.019, 0.03, 0.0225, 0.004), P(0.106, 0.008, 0.0265, 0.0205, 0.007), P(0.104, -0.018, 0.025, 0.0222, 0.009), P(0.1025, -0.046, 0.0265, 0.0228, 0.0095), P(0.102, -0.06, 0.0245, 0.021, 0.009)], m["polymer"], 2, 4, 0.002)
-    paint(front, m["stipple"], lambda p, n: -0.054 < p.z < 0.002 and abs(n.z) < 0.5)
+    paint(front, m["stipple"], lambda p, n: -0.054 < p.z < 0.002 and abs(n.z) < 0.5, z=(-0.054, 0.002))
     parts += [front, body([S(0.088, 0.0145, 0.021, 0.0295, 0.002), S(0.124, 0.0145, 0.021, 0.0295, 0.002)], m["park"]), pin(0.114, 0.0175, 0.0147, m, 0.0022), selector(-0.033, 0.041, 0.0145, m, 30, 0.016)]
     return parts, (0, 0.1865, axis), (-0.004, 0.0, -0.045)
 
@@ -189,6 +189,6 @@ def pistol_revolver(m):
     parts += [pin(0.0285, 0.0155, 0.0086, m, 0.0014, 10), number("pistol_revolver", 0.128, 0.0445, 0.0055, 0.0049, m)]
     # Grip: slim below the frame, wide at the end
     wood = column([P(-0.0255, 0.0325, 0.03, 0.0195, 0.005, 0.0185, 0.007, -4), P(-0.0225, 0.0185, 0.0345, 0.0255, 0.009, 0.0245, 0.0105, -8), P(-0.0175, -0.004, 0.0355, 0.0292, 0.0115, 0.028, 0.0125, -16), P(-0.0235, -0.032, 0.0365, 0.0312, 0.0125, 0.0302, 0.0135, -20), P(-0.0345, -0.061, 0.0415, 0.0325, 0.013, 0.032, 0.0145, -22), P(-0.0445, -0.0835, 0.0475, 0.0318, 0.0125, 0.031, 0.0145, -16)], m["wood"], 3, 5, 0.0025)
-    paint(wood, m["checker"], lambda p, n: abs(n.x) > 0.6 and -0.066 < p.z < 0.004)
+    paint(wood, m["checker"], lambda p, n: abs(n.x) > 0.6 and -0.066 < p.z < 0.004, z=(-0.066, 0.004))
     parts += [wood, slot_screw(-0.0205, -0.0195, 0.0149, m, 0.0032), slot_screw(-0.0205, -0.0195, 0.0149, m, 0.0032, -1), plate([(-0.0435, 0.03), (-0.0485, 0.028), (-0.0435, 0.0085), (-0.0385, 0.01)], 0.0165, m["steel"], 0.002, 2)]
     return parts, (0, 0.202, axis), (-0.004, 0.0, -0.045)

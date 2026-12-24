@@ -4,6 +4,7 @@
   "model": "assets/weapons/rifle_budget.glb",
   "class": "rifle",
   "slot": 1,
+  "side": "attackers",
   "menuPosition": 1,
   "price": 1800,
   "armorPenetration": 0.7,
@@ -23,6 +24,7 @@
   "spreadStanding": 0.4,
   "spreadRunning": 2.7,
   "spreadInAir": 7,
+  "aim": {"eye": 0.1},
   "recoilRecoveryPerSecond": 8,
   "recoil": [
     [0, 0],

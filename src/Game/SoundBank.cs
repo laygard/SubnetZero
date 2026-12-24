@@ -45,6 +45,15 @@ public static class SoundBank
         return sound;
     }
 
+    /// <summary>Many weapons at once are louder than the output can be. A limiter turns that down for a moment instead of cutting it off.</summary>
+    public static void PrepareOutput()
+    {
+        if (AudioServer.GetBusEffectCount(0) == 0)
+        {
+            AudioServer.AddBusEffect(0, new AudioEffectHardLimiter { CeilingDb = -0.5f, Release = 0.12f });
+        }
+    }
+
     public static float DistanceOf(Weapon weapon) => Mathf.Lerp(QuietestDistance, LoudestDistance, weapon.Loudness);
 
     /// <param name="decay">Higher values end the sound faster.</param>

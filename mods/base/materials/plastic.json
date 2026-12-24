@@ -1,0 +1,8 @@
+{
+  "id": "base:plastic",
+  "surface": "tiles",
+  "albedo": "assets/textures/plastic_albedo.jpg",
+  "normal": "assets/textures/plastic_normal.jpg",
+  "orm": "assets/textures/plastic_orm.jpg",
+  "meters": 1.6
+}

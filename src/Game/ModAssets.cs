@@ -24,7 +24,45 @@ public sealed class ModAssets(ModContent content) : IDisposable
     private ShaderMaterial? m_Water;
     private static readonly ImageTexture m_Stains = CreateStains();
 
+    // The ones used last are at the end. A player carries only a few weapons at a time.
+    private readonly List<(string Model, CloseUp Pictures)> m_CloseUps = [];
+
     public ModContent Content => content;
+
+    /// <summary>Larger pictures for a model right in front of the eyes, or null if the mod brings none. They load in the background.</summary>
+    public CloseUp? CloseUpOf(string? model)
+    {
+        const int most = 5;
+        if (string.IsNullOrEmpty(model))
+        {
+            return null;
+        }
+
+        int index = m_CloseUps.FindIndex(entry => entry.Model == model);
+        if (index >= 0)
+        {
+            (string Model, CloseUp Pictures) known = m_CloseUps[index];
+            m_CloseUps.RemoveAt(index);
+            m_CloseUps.Add(known);
+            return known.Pictures;
+        }
+
+        string start = model[..^Path.GetExtension(model).Length];
+        string[] files = [$"{start}_close_albedo.jpg", $"{start}_close_normal.jpg", $"{start}_close_orm.jpg"];
+        if (!files.All(content.Exists))
+        {
+            return null;
+        }
+
+        var pictures = new CloseUp([.. files.Select(content.Locate)]);
+        m_CloseUps.Add((model, pictures));
+        if (m_CloseUps.Count > most)
+        {
+            m_CloseUps.RemoveAt(0);
+        }
+
+        return pictures;
+    }
 
     public void Dispose()
     {
@@ -38,7 +76,8 @@ public sealed class ModAssets(ModContent content) : IDisposable
 
     /// <summary>A new copy of a model, or null if there is none or it cannot be read.</summary>
     /// <param name="prepare">Called once for the original, before the first copy.</param>
-    public Node3D? CreateModel(string? reference, Action<Node3D>? prepare = null)
+    /// <param name="detailed">Without simpler shapes for the distance. Only the first call for a model decides.</param>
+    public Node3D? CreateModel(string? reference, Action<Node3D>? prepare = null, bool detailed = false)
     {
         if (string.IsNullOrEmpty(reference))
         {
@@ -50,6 +89,11 @@ public sealed class ModAssets(ModContent content) : IDisposable
             model = ReadModel(reference);
             if (model is not null)
             {
+                if (!detailed)
+                {
+                    AddDistantShapes(model);
+                }
+
                 prepare?.Invoke(model);
             }
 
@@ -217,10 +261,53 @@ public sealed class ModAssets(ModContent content) : IDisposable
         return [.. copies.Values];
     }
 
+    /// <summary>Everything of a map that steps and bullets can touch, with its material. Call it before the materials are replaced.</summary>
+    public SurfaceMap SurfacesOf(GameMap map, Node3D? model)
+    {
+        var result = new SurfaceMap(SurfaceMap.AreaOf(map));
+        if (model is null)
+        {
+            return result;
+        }
+
+        ForEachSurface(model, (mesh, index, name, _) =>
+        {
+            if (content.SurfaceOf(name) is not SurfaceKind kind || mesh.Mesh is not ArrayMesh shape || shape.SurfaceGetPrimitiveType(index) != Mesh.PrimitiveType.Triangles)
+            {
+                return;
+            }
+
+            Godot.Collections.Array arrays = shape.SurfaceGetArrays(index);
+            if (arrays.Count == 0)
+            {
+                return;
+            }
+
+            Transform3D place = mesh.Transform;
+            for (Node? parent = mesh == model ? null : mesh.GetParent(); parent is Node3D node; parent = node == model ? null : node.GetParent())
+            {
+                place = node.Transform * place;
+            }
+
+            System.Numerics.Vector3[] points = Array.ConvertAll(arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array(), point =>
+            {
+                Vector3 moved = place * point;
+                return new System.Numerics.Vector3(moved.X, moved.Y, moved.Z);
+            });
+            Variant list = arrays[(int)Mesh.ArrayType.Index];
+            int[] order = list.VariantType == Variant.Type.PackedInt32Array ? list.AsInt32Array() : [.. Enumerable.Range(0, points.Length)];
+            for (int i = 0; i + 2 < order.Length; i += 3)
+            {
+                result.Add(points[order[i]], points[order[i + 1]], points[order[i + 2]], kind);
+            }
+        });
+        return result;
+    }
+
     public static IEnumerable<T> FindAll<T>(Node root)
         where T : Node => root.FindChildren("*", typeof(T).Name, true, false).OfType<T>();
 
-    private static void ForEachSurface(Node3D model, Action<MeshInstance3D, int, string, StandardMaterial3D?> action)
+    internal static void ForEachSurface(Node3D model, Action<MeshInstance3D, int, string, StandardMaterial3D?> action)
     {
         IEnumerable<MeshInstance3D> meshes = FindAll<MeshInstance3D>(model);
         foreach (MeshInstance3D mesh in model is MeshInstance3D self ? meshes.Prepend(self) : meshes)
@@ -320,6 +407,15 @@ public sealed class ModAssets(ModContent content) : IDisposable
         return Mathf.Lerp(Mathf.Lerp(At(column, row), At(column + 1, row), right), Mathf.Lerp(At(column, row + 1), At(column + 1, row + 1), right), down);
     }
 
+    /// <summary>The picture next to a model, or null if there is none.</summary>
+    public Texture2D? PictureOf(string? model) => string.IsNullOrEmpty(model) ? null : Picture(Path.ChangeExtension(model, ".png"));
+
+    /// <summary>A picture that may be missing.</summary>
+    public Texture2D? Picture(string reference) => content.Exists(reference) ? Texture(reference) : null;
+
+    /// <summary>"mod:name" becomes "mod:folder/name.ending".</summary>
+    public static string Join(string id, string folder, string ending) => id.Insert(id.IndexOf(':') + 1, folder) + ending;
+
     private Texture2D? Texture(string? reference)
     {
         if (reference is null)
@@ -378,6 +474,39 @@ public sealed class ModAssets(ModContent content) : IDisposable
         return model;
     }
 
+    /// <summary>
+    /// Simpler shapes of heavy models. The engine takes them as soon as the difference is smaller than a pixel, so nobody sees a
+    /// change, and nothing has to be faded. Disguised players use the same models as real things and cannot be told apart by it.
+    /// </summary>
+    private static void AddDistantShapes(Node3D model)
+    {
+        const int enough = 1500;
+        const float mergedAngle = 60;
+        var done = new Dictionary<ulong, ArrayMesh>();
+        IEnumerable<MeshInstance3D> meshes = FindAll<MeshInstance3D>(model);
+        foreach (MeshInstance3D mesh in model is MeshInstance3D self ? meshes.Prepend(self) : meshes)
+        {
+            if (mesh.Mesh is not ArrayMesh shape || shape.GetBlendShapeCount() > 0
+                || Enumerable.Range(0, shape.GetSurfaceCount()).Sum(shape.SurfaceGetArrayIndexLen) < enough * 3)
+            {
+                continue;
+            }
+
+            if (!done.TryGetValue(shape.GetInstanceId(), out ArrayMesh? lighter))
+            {
+                ImporterMesh source = ImporterMesh.FromMesh(shape);
+                source.GenerateLods(mergedAngle, 0, []);
+                lighter = source.GetMesh();
+                done[shape.GetInstanceId()] = lighter;
+            }
+
+            if (lighter is not null && lighter.GetSurfaceCount() == shape.GetSurfaceCount())
+            {
+                mesh.Mesh = lighter;
+            }
+        }
+    }
+
     /// <summary>The engine only creates them for imported files, not for those loaded while the game is running.</summary>
     private static void AddMipmaps(Node3D model)
     {
@@ -406,66 +535,5 @@ public sealed class ModAssets(ModContent content) : IDisposable
             GD.PushWarning($"{reference}: {exception.Message}");
             return null;
         }
-    }
-}
-
-/// <summary>A weapon in somebody's hands. The origin is the grip, the barrel points along -Z.</summary>
-public sealed partial class WeaponModel : Node3D
-{
-    private bool m_LeftTurn;
-
-    public WeaponModel(ModAssets assets, Weapon weapon, SkinInfo? skin)
-    {
-        Node3D? model = assets.CreateModel(weapon.Model);
-        if (model is null)
-        {
-            // Mods without a model still get something visible.
-            float length = weapon.Slot switch { 1 => 0.7f, 2 => 0.22f, _ => 0.3f };
-            AddChild(new MeshInstance3D
-            {
-                Mesh = new BoxMesh { Size = new Vector3(0.04f, 0.07f, length) },
-                Position = new Vector3(0, 0.03f, -length / 3),
-                MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.25f, 0.25f, 0.27f), Roughness = 0.5f },
-            });
-            Muzzle = new Vector3(0, 0.04f, -length * 0.85f);
-            return;
-        }
-
-        AddChild(model);
-        assets.ApplySkin(model, skin);
-        Muzzle = PositionOf(model, "muzzle") ?? new Vector3(0, 0.05f, -0.5f);
-        SupportHand = PositionOf(model, "support_hand");
-        LeftMuzzle = PositionOf(model, "muzzle_left");
-    }
-
-    public Vector3 Muzzle { get; }
-
-    /// <summary>Only for a pair of weapons, one in each hand. They fire in turns.</summary>
-    public Vector3? LeftMuzzle { get; }
-
-    /// <summary>The muzzle of the next shot.</summary>
-    public Vector3 NextMuzzle()
-    {
-        m_LeftTurn = !m_LeftTurn;
-        return !m_LeftTurn && LeftMuzzle is Vector3 left ? left : Muzzle;
-    }
-
-    /// <summary>Where the second hand holds the weapon, or null for weapons held with one hand.</summary>
-    public Vector3? SupportHand { get; }
-
-    private Vector3? PositionOf(Node3D model, string name)
-    {
-        if (model.FindChild(name, true, false) is not Node3D anchor)
-        {
-            return null;
-        }
-
-        Transform3D place = anchor.Transform;
-        for (Node? parent = anchor.GetParent(); parent is Node3D node && parent != this; parent = parent.GetParent())
-        {
-            place = node.Transform * place;
-        }
-
-        return place.Origin;
     }
 }

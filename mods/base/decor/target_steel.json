@@ -1,0 +1,13 @@
+{
+  "id": "base:target_steel",
+  "nameKey": "prop.target_steel",
+  "model": "assets/props/target_steel.glb",
+  "size": [
+    0.42,
+    1.56,
+    0.2
+  ],
+  "health": 100,
+  "material": "metal",
+  "color": "#d8a21c"
+}

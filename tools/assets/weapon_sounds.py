@@ -1,7 +1,9 @@
 """Calculates the sounds of the weapons: shots, far shots, reloading, explosions, impacts and footsteps.
 
 Usage: python weapon_sounds.py <mods/base> [part of a weapon name ...]
-Needs numpy, scipy and ffmpeg (libvorbis). No recordings are used, everything is original synthesis.
+Needs numpy, scipy and ffmpeg (libvorbis).
+Shots, empty clicks and reloading of normal firearms are cut from recordings of real ones, see weapon_recordings.py. Set
+SUBNETZERO_RECORDINGS to the folder of the recordings. Everything else is original synthesis, and without the recordings all is.
 
 The model of a shot follows what is published about the acoustics of firearms:
   shock    N-shaped wave of a supersonic bullet, below 0.25 ms
@@ -21,6 +23,8 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 from scipy import signal
+
+import weapon_recordings
 
 RATE = 44100
 OVER = 4
@@ -68,6 +72,13 @@ def saturate(data, drive):
     return signal.resample_poly(np.tanh(drive * fine) / np.tanh(drive), 1, 2)[:len(data)]
 
 
+def loudness(data, seconds=0.1):
+    """Loudest 100 ms as the ear counts it (K weighting of ITU-R BS.1770 for 44.1 kHz)."""
+    data = signal.lfilter([1.5308412300498355, -2.6509799951536985, 1.1690790799210682], [1, -1.6636551132560204, 0.7125954280732254], np.pad(data, (0, int(seconds * RATE))))
+    data = signal.lfilter([1, -2, 1], [1, -1.9891696736297957, 0.9891990357870394], data)
+    return -0.691 + 10 * np.log10(max(np.convolve(data ** 2, np.ones(int(seconds * RATE)) / (seconds * RATE), "valid").max(), 1e-10))
+
+
 def finish(data, level, fade=0.03):
     """No constant part, no click at the end, exact peak."""
     data = high(data, 28)
@@ -89,6 +100,7 @@ class Gun:
     weight: float               # strength of the low part
     hold: float                 # time constant of the low part
     level: float                # peak in the file
+    loud: float = -9.5          # a dense sound must not become louder than this, in LUFS, however low its peak is
     shock: float = 0            # 0 for bullets slower than sound
     drive: float = 2.2          # saturation, more makes a denser sound
     place: float = 0.5          # strength of the reflections
@@ -99,6 +111,11 @@ class Gun:
     metal: float = 1700         # lowest resonance of the moving parts
     clack: float = 0.06         # how loud they are
     cycle: float = 0.05         # time until the bolt is back
+    # What makes this one weapon recognizable. Calibre and barrel alone leave weapons of one class nearly alike.
+    colour: tuple = ()          # (frequency, gain in dB, quality): stock, receiver and handguard favour some frequencies
+    ring: tuple = ()            # (frequency, decay in seconds, strength): parts that go on ringing after the shot
+    slap: tuple = ()            # (delay in seconds, strength, remaining high frequencies): single hard echoes
+    crackle: float = 0          # torn, uneven gas, as from a very short or worn barrel
 
 
 # Walls and ground of an average yard: delay in seconds, strength, remaining high frequencies. The same for all weapons.
@@ -261,6 +278,35 @@ def action(gun, name, rng, seconds):
     return result
 
 
+def bell(data, frequency, gain, quality):
+    """Raises or lowers one region, a peaking filter as in the cookbook of R. Bristow-Johnson."""
+    a, w = 10 ** (gain / 40), 2 * np.pi * frequency / RATE
+    alpha = np.sin(w) / (2 * quality)
+    return signal.lfilter([1 + alpha * a, -2 * np.cos(w), 1 - alpha * a], [1 + alpha / a, -2 * np.cos(w), 1 - alpha / a], data)
+
+
+def character(data, gun, rng, share=1.0):
+    """The voice of one weapon: its favourite frequencies, ringing parts and hard echoes."""
+    data = data / np.abs(data).max()
+    t = np.arange(len(data)) / RATE
+    if gun.crackle and share == 1:
+        grains = np.zeros(len(data))
+        for _ in range(26):
+            grain = high(rng.standard_normal(220), 1200) * np.exp(-np.arange(220) / rng.uniform(8, 45))
+            add(grains, grain, rng.exponential(0.028), rng.uniform(0.2, 1))
+        data = data + gun.crackle * 0.35 * grains
+    for frequency, decay, strength in gun.ring:
+        beat = np.sin(2 * np.pi * frequency * rng.uniform(0.995, 1.005) * t) + 0.6 * np.sin(2 * np.pi * frequency * 1.007 * t + 1)
+        data = data + share * strength * 0.6 * beat * np.minimum(1, t / 0.002) * np.exp(-t / decay)
+    for delay, strength, top in gun.slap:
+        echo = low(data[:int(0.09 * RATE)], top, 1)
+        data = data.copy()
+        add(data, echo * np.linspace(1, 0, len(echo)), delay * rng.uniform(0.98, 1.02), strength * share)
+    for frequency, gain, quality in gun.colour:
+        data = bell(data, frequency, gain * share, quality)
+    return data
+
+
 def shot(gun, name, take):
     rng = random(name, "take", take)
     dry = blast(gun, rng)
@@ -269,11 +315,14 @@ def shot(gun, name, take):
     walls = FAR_WALLS if gun.seconds > 1.3 else ()
     room = surroundings(gun.seconds, gun.tail * rng.uniform(0.96, 1.04), rng, walls)
     result += gun.place * signal.fftconvolve(dry[:int(0.12 * RATE)], room)[:len(result)]
-    result /= np.abs(result).max()
-    result = saturate(result, gun.drive)
+    result = saturate(result / np.abs(result).max(), gun.drive)
+    if gun.colour or gun.ring or gun.slap or gun.crackle:
+        result = character(result, gun, rng)
+        result = saturate(result / np.abs(result).max(), 1.7)
     # The parts are not driven into the saturation. During a real blast one does not hear them either.
     result += gun.clack * action(gun, name, rng, gun.seconds)
-    return finish(result, gun.level * rng.uniform(0.97, 1.0), 0.3 * gun.seconds)
+    result = finish(result, gun.level * rng.uniform(0.97, 1.0), 0.3 * gun.seconds)
+    return result * min(1, 10 ** ((gun.loud - loudness(result)) / 20))
 
 
 def far_shot(gun, name):
@@ -292,48 +341,55 @@ def far_shot(gun, name):
         crack = np.pad(crack, (0, len(result)))[:len(result)]
         crack = crack + 0.55 * signal.fftconvolve(crack[:600], surroundings(seconds, gun.tail * 0.6, rng))[:len(result)]
         result += 0.75 * gun.shock * crack / np.abs(crack).max()
+    result = character(result, gun, rng, 0.55)
     return finish(saturate(result / np.abs(result).max(), 1.6), 0.85, 0.35 * seconds)
 
 
 # Pressure pulses and bodies by size: small pistol rounds, large pistol rounds, small rifle rounds, full rifle rounds, very large ones, shot shells.
-PISTOL = Gun(pulse=0.00042, bright=1.15, body=205, weight=0.42, hold=0.022, level=0.76, shock=0.25, drive=3.0, place=0.50, tail=0.62, seconds=0.75, action="slide", metal=2300, clack=0.075, cycle=0.052)
-SMG = Gun(pulse=0.00046, bright=0.95, body=175, weight=0.42, hold=0.020, level=0.74, shock=0.22, drive=3.0, place=0.40, tail=0.45, seconds=0.50, action="bolt", metal=1900, clack=0.085, cycle=0.045)
-RIFLE = Gun(pulse=0.00085, bright=1.10, body=128, weight=0.46, hold=0.027, level=0.86, shock=0.55, drive=3.3, place=0.46, tail=0.62, seconds=0.75, action="bolt", metal=1750, clack=0.055, cycle=0.058)
-SNIPER = Gun(pulse=0.00135, bright=1.15, body=90, weight=0.46, hold=0.040, level=0.91, shock=0.70, drive=3.0, place=0.70, tail=1.50, seconds=2.1, action="turn", metal=1600, clack=0.075, cycle=0.40)
-SHOTGUN = Gun(pulse=0.00190, bright=0.90, body=84, weight=0.52, hold=0.036, level=0.91, shock=0.12, drive=3.0, place=0.60, tail=0.95, seconds=1.25, action="slide", metal=1350, clack=0.07, cycle=0.075)
+PISTOL = Gun(pulse=0.00042, bright=1.15, body=205, weight=0.42, hold=0.022, level=0.76, loud=-12.5, shock=0.25, drive=3.0, place=0.50, tail=0.62, seconds=0.75, action="slide", metal=2300, clack=0.075, cycle=0.052)
+SMG = Gun(pulse=0.00046, bright=0.95, body=175, weight=0.42, hold=0.020, level=0.74, loud=-13.5, shock=0.22, drive=3.0, place=0.40, tail=0.45, seconds=0.50, action="bolt", metal=1900, clack=0.085, cycle=0.045)
+RIFLE = Gun(pulse=0.00085, bright=1.10, body=128, weight=0.46, hold=0.027, level=0.86, loud=-11, shock=0.55, drive=3.3, place=0.46, tail=0.62, seconds=0.75, action="bolt", metal=1750, clack=0.055, cycle=0.058)
+SNIPER = Gun(pulse=0.00135, bright=1.15, body=90, weight=0.46, hold=0.040, level=0.91, loud=-9.5, shock=0.70, drive=3.0, place=0.70, tail=1.50, seconds=2.1, action="turn", metal=1600, clack=0.075, cycle=0.40)
+SHOTGUN = Gun(pulse=0.00190, bright=0.90, body=84, weight=0.52, hold=0.036, level=0.91, loud=-9.5, shock=0.12, drive=3.0, place=0.60, tail=0.95, seconds=1.25, action="slide", metal=1350, clack=0.07, cycle=0.075)
 
 GUNS = {
-    "pistol_standard": PISTOL,
-    "pistol_burst": replace(PISTOL, pulse=0.00039, bright=1.25, body=222, metal=2550, cycle=0.034, place=0.40, tail=0.50, seconds=0.6),
-    "pistol_dual": replace(PISTOL, pulse=0.00045, bright=1.05, body=188, weight=0.38, metal=2050, clack=0.095),
-    "pistol_auto": replace(PISTOL, pulse=0.00040, bright=1.3, body=212, metal=2750, clack=0.09, cycle=0.036, place=0.36, tail=0.46, seconds=0.55),
-    "pistol_revolver": replace(PISTOL, pulse=0.00088, bright=1.45, body=112, weight=0.58, hold=0.036, level=0.88, shock=0.45, drive=3.0, place=0.72, tail=1.15, seconds=1.45, action="drum", metal=2100, clack=0.05),
-    "pistol_silenced": replace(PISTOL, pulse=0.00095, bright=0.22, body=150, weight=0.30, hold=0.014, level=0.17, shock=0, drive=1.2, place=0.16, tail=0.28, seconds=0.42, muffled=1500, clack=0.62, metal=2150),
-    "smg_compact": SMG,
-    "smg_cheap": replace(SMG, pulse=0.00068, bright=0.72, body=138, weight=0.48, hold=0.026, shock=0, action="open", metal=1650, clack=0.14, cycle=0.066, tail=0.5, seconds=0.55),
-    "smg_fast": replace(SMG, pulse=0.00040, bright=1.2, body=196, weight=0.32, hold=0.015, metal=2450, clack=0.10, cycle=0.030, place=0.30, tail=0.34, seconds=0.40),
-    "smg_large": replace(SMG, pulse=0.00050, bright=0.85, body=160, weight=0.42, metal=1500, clack=0.12, cycle=0.050),
-    "smg_piercing": replace(SMG, pulse=0.00048, bright=1.35, body=182, shock=0.48, metal=2050, cycle=0.042, place=0.38),
-    "smg_silenced": replace(SMG, pulse=0.00085, bright=0.20, body=165, weight=0.24, hold=0.011, level=0.15, shock=0, drive=1.2, place=0.13, tail=0.22, seconds=0.32, muffled=1700, clack=0.72, metal=1850, cycle=0.046),
-    "rifle_allround": RIFLE,
-    "rifle_budget": replace(RIFLE, pulse=0.00080, bright=1.3, body=136, metal=1950, clack=0.075, cycle=0.062),
-    "rifle_budget_b": replace(RIFLE, pulse=0.00076, bright=1.2, body=146, weight=0.40, metal=2150, clack=0.085, cycle=0.050, place=0.42, tail=0.56),
-    "rifle_burst": replace(RIFLE, pulse=0.00082, bright=1.0, body=132, metal=1600, cycle=0.042, place=0.38, tail=0.55, seconds=0.68),
-    "rifle_heavy": replace(RIFLE, pulse=0.00112, bright=0.92, body=102, weight=0.58, hold=0.034, level=0.89, metal=1300, clack=0.085, cycle=0.070, tail=0.68, seconds=0.82),
-    "rifle_scoped": replace(RIFLE, pulse=0.00092, bright=0.85, body=118, weight=0.48, metal=1850, clack=0.045, cycle=0.064, place=0.52, tail=0.72, seconds=0.85),
-    "rifle_silenced": replace(RIFLE, pulse=0.00130, bright=0.26, body=112, weight=0.40, hold=0.019, level=0.20, shock=0, drive=1.3, place=0.18, tail=0.32, seconds=0.45, muffled=1350, clack=0.50, metal=1600, cycle=0.055),
-    "sniper_light": replace(SNIPER, pulse=0.00118, bright=1.2, body=102, weight=0.42, hold=0.036, level=0.89, tail=1.30, seconds=1.8, metal=1850, cycle=0.38),
-    "sniper_lever": replace(SNIPER, pulse=0.00128, bright=0.85, body=96, weight=0.48, hold=0.036, level=0.89, shock=0.50, tail=1.10, seconds=1.5, action="lever", metal=1700, clack=0.085),
-    "sniper_auto": replace(SNIPER, pulse=0.00125, body=97, weight=0.45, hold=0.036, level=0.90, place=0.58, tail=1.05, seconds=1.4, action="bolt", metal=1450, clack=0.07, cycle=0.075),
-    "sniper_auto_b": replace(SNIPER, pulse=0.00142, bright=0.95, body=90, weight=0.50, hold=0.040, level=0.90, place=0.62, tail=1.15, seconds=1.5, action="bolt", metal=1250, clack=0.08, cycle=0.082),
-    "sniper_heavy": replace(SNIPER, pulse=0.00225, bright=1.25, body=70, weight=0.58, hold=0.052, level=0.92, shock=0.75, drive=3.2, place=0.78, tail=2.00, seconds=2.6, metal=1250, clack=0.085, cycle=0.48),
-    "mg_light": replace(RIFLE, pulse=0.00090, bright=1.05, body=120, weight=0.50, hold=0.026, level=0.88, action="belt", metal=1700, clack=0.09, cycle=0.050, place=0.42, tail=0.58, seconds=0.70),
-    "mg_medium": replace(RIFLE, pulse=0.00125, bright=0.95, body=100, weight=0.52, hold=0.029, level=0.91, drive=3.4, action="belt", metal=1350, clack=0.09, cycle=0.060, place=0.46, tail=0.66, seconds=0.80),
-    "mg_heavy": replace(RIFLE, pulse=0.00105, bright=1.0, body=112, weight=0.46, hold=0.015, level=0.86, shock=0.5, action="barrels", metal=1500, clack=0.06, cycle=0.030, place=0.26, tail=0.42, seconds=0.45),
-    "shotgun_pump": replace(SHOTGUN, action="pump", clack=0.12, seconds=1.35),
-    "shotgun_semi": replace(SHOTGUN, pulse=0.00178, bright=0.88, body=92, weight=0.48, hold=0.033, tail=0.85, seconds=1.1),
-    "shotgun_auto": replace(SHOTGUN, pulse=0.00170, bright=0.82, body=96, weight=0.48, hold=0.030, place=0.46, tail=0.72, seconds=0.9, action="open", metal=1500, clack=0.09, cycle=0.085),
-    "shotgun_sawed": replace(SHOTGUN, pulse=0.00230, bright=1.35, body=74, weight=0.60, hold=0.042, level=0.92, drive=3.5, place=0.70, tail=1.15, seconds=1.5, action="", shock=0),
+    # Pistols: dry crack, thin snap, two bells, nasal buzz, big boom, puff with a clack
+    "pistol_standard": replace(PISTOL, colour=((950, 7, 1.0), (3800, -5, 0.8), (190, -3, 1.0)), slap=((0.034, 0.30, 3500),)),
+    "pistol_burst": replace(PISTOL, pulse=0.00034, bright=1.5, body=250, weight=0.22, hold=0.012, metal=2900, clack=0.12, cycle=0.030, place=0.26, tail=0.30, seconds=0.36, colour=((2500, 11, 1.4), (300, -6, 0.7), (7500, -8, 0.8))),
+    "pistol_dual": replace(PISTOL, pulse=0.00048, bright=0.9, body=170, weight=0.40, metal=1500, clack=0.17, place=0.60, tail=0.80, seconds=0.85, ring=((1480, 0.055, 0.20), (2310, 0.040, 0.12)), slap=((0.062, 0.42, 2600), (0.118, 0.24, 1800)), colour=((420, 5, 1.0), (5200, -8, 0.7))),
+    "pistol_auto": replace(PISTOL, pulse=0.00040, bright=0.8, body=230, weight=0.30, hold=0.012, metal=2200, clack=0.11, cycle=0.032, place=0.18, tail=0.22, seconds=0.30, crackle=0.5, colour=((1350, 11, 1.6), (4800, -9, 0.7), (180, -8, 0.8))),
+    "pistol_revolver": replace(PISTOL, pulse=0.00110, bright=1.6, body=92, weight=0.75, hold=0.048, level=0.90, loud=-10, shock=0.5, drive=3.4, place=0.85, tail=1.35, seconds=1.7, action="drum", metal=2100, clack=0.06, colour=((2700, 7, 1.0), (105, 6, 1.0), (600, -6, 0.9)), slap=((0.085, 0.42, 3200), (0.19, 0.26, 2000))),
+    "pistol_silenced": replace(PISTOL, pulse=0.00095, bright=0.55, body=150, weight=0.18, hold=0.010, level=0.42, shock=0, drive=1.3, place=0.10, tail=0.18, seconds=0.36, muffled=4800, clack=0.30, metal=2700, cycle=0.060, colour=((4200, 9, 0.9), (300, -7, 0.8))),
+    # Submachine guns: tight, sheet metal, zip, hollow, whip, sewing machine
+    "smg_compact": replace(SMG, place=0.24, tail=0.28, seconds=0.38, colour=((1900, 8, 1.2), (420, -6, 0.9), (150, 3, 1.0))),
+    "smg_cheap": replace(SMG, pulse=0.00075, bright=0.6, body=128, weight=0.40, hold=0.024, shock=0, action="open", metal=1150, clack=0.26, cycle=0.068, tail=0.55, seconds=0.60, ring=((640, 0.045, 0.24), (1130, 0.035, 0.16)), colour=((620, 8, 1.2), (3500, -8, 0.7))),
+    "smg_fast": replace(SMG, pulse=0.00030, bright=1.6, body=260, weight=0.10, hold=0.006, level=0.78, metal=3300, clack=0.10, cycle=0.022, place=0.14, tail=0.16, seconds=0.24, colour=((7600, 11, 0.8), (260, -13, 0.6), (1700, -8, 0.8))),
+    "smg_large": replace(SMG, pulse=0.00085, bright=0.45, body=145, weight=0.62, hold=0.030, shock=0, metal=1300, clack=0.12, cycle=0.055, place=0.34, tail=0.42, colour=((340, 9, 1.2), (2400, -9, 0.7), (6500, -8, 0.8))),
+    "smg_piercing": replace(SMG, pulse=0.00044, bright=1.3, body=182, weight=0.24, shock=0.9, metal=2300, cycle=0.042, place=0.52, tail=0.62, seconds=0.66, colour=((7200, 9, 0.8), (780, -9, 0.9), (170, 5, 1.2)), slap=((0.048, 0.36, 7500),)),
+    "smg_silenced": replace(SMG, pulse=0.00085, bright=0.18, body=175, weight=0.16, hold=0.008, level=0.40, shock=0, drive=1.3, place=0.08, tail=0.14, seconds=0.26, muffled=2200, clack=0.60, metal=2050, cycle=0.040, colour=((2200, 8, 1.4), (190, -8, 0.8))),
+    # Rifles: full punch, clanking, papery, tight double, deep, clean with a long echo, dull thud
+    "rifle_allround": replace(RIFLE, colour=((150, 6, 1.0), (2100, 5, 1.0), (560, -7, 0.9)), tail=0.66),
+    "rifle_budget": replace(RIFLE, pulse=0.00088, bright=1.1, body=140, metal=1350, clack=0.20, cycle=0.066, crackle=0.45, ring=((1240, 0.040, 0.16), (1890, 0.030, 0.12)), colour=((1150, 9, 1.1), (130, -5, 1.0), (5500, -5, 0.8)), place=0.36),
+    "rifle_budget_b": replace(RIFLE, pulse=0.00060, bright=1.5, body=165, weight=0.24, hold=0.016, shock=0.7, metal=2500, clack=0.11, cycle=0.046, place=0.26, tail=0.36, seconds=0.50, colour=((4300, 9, 0.8), (320, -9, 0.7))),
+    "rifle_burst": replace(RIFLE, pulse=0.00078, bright=0.8, body=150, weight=0.42, hold=0.018, metal=1700, cycle=0.036, place=0.16, tail=0.24, seconds=0.36, colour=((820, 7, 1.0), (260, 5, 1.2), (3200, -8, 0.8)), slap=((0.021, 0.5, 5000),)),
+    "rifle_heavy": replace(RIFLE, pulse=0.00150, bright=0.6, body=86, weight=0.85, hold=0.045, level=0.90, metal=1000, clack=0.12, cycle=0.078, tail=0.72, seconds=0.88, colour=((95, 7, 1.0), (1600, -7, 0.8), (6000, -7, 0.8), (420, 4, 1.4))),
+    "rifle_scoped": replace(RIFLE, pulse=0.00080, bright=0.9, body=118, weight=0.34, shock=0.85, metal=2050, clack=0.04, cycle=0.064, place=0.80, tail=1.15, seconds=1.3, colour=((2900, 6, 0.9), (210, -5, 0.8)), slap=((0.105, 0.40, 4200), (0.23, 0.24, 2600))),
+    "rifle_silenced": replace(RIFLE, pulse=0.00150, bright=0.30, body=118, weight=0.55, hold=0.022, level=0.46, shock=0, drive=1.5, place=0.16, tail=0.30, seconds=0.45, muffled=1500, clack=0.22, metal=1500, cycle=0.058, colour=((430, 8, 1.1), (110, 4, 1.0))),
+    # Precision rifles: whip, wood and lever, dry boom, bell, cannon
+    "sniper_light": replace(SNIPER, pulse=0.00085, bright=1.5, body=125, weight=0.24, hold=0.024, level=0.89, shock=1.0, place=0.78, tail=1.55, seconds=2.0, metal=2000, cycle=0.38, colour=((4600, 9, 0.7), (260, -8, 0.7)), slap=((0.14, 0.34, 6000), (0.29, 0.20, 3800))),
+    "sniper_lever": replace(SNIPER, pulse=0.00140, bright=0.65, body=112, weight=0.55, hold=0.030, level=0.89, shock=0.25, place=0.42, tail=0.70, seconds=1.2, action="lever", metal=1500, clack=0.17, ring=((390, 0.050, 0.18),), colour=((480, 8, 1.1), (3800, -8, 0.7))),
+    "sniper_auto": replace(SNIPER, pulse=0.00125, bright=0.9, body=100, weight=0.62, hold=0.036, level=0.90, place=0.30, tail=0.50, seconds=0.85, action="bolt", metal=1600, clack=0.12, cycle=0.075, colour=((125, 7, 1.1), (1500, 6, 1.2), (450, -8, 0.9))),
+    "sniper_auto_b": replace(SNIPER, pulse=0.00155, bright=0.8, body=84, weight=0.50, hold=0.036, level=0.90, place=0.62, tail=1.15, seconds=1.5, action="bolt", metal=950, clack=0.16, cycle=0.090, ring=((1010, 0.150, 0.30), (1530, 0.110, 0.20)), colour=((1100, 8, 1.4), (6000, -8, 0.7), (230, -8, 0.8))),
+    "sniper_heavy": replace(SNIPER, pulse=0.00300, bright=1.4, body=52, weight=0.95, hold=0.085, level=0.92, shock=0.75, drive=4.0, place=0.90, tail=2.30, seconds=2.8, metal=1000, clack=0.10, cycle=0.55, colour=((58, 9, 0.9), (2300, 4, 1.0), (380, -5, 0.9)), slap=((0.12, 0.45, 1800), (0.31, 0.38, 1100))),
+    # Machine guns: rattling belt, pounding, saw
+    "mg_light": replace(RIFLE, pulse=0.00080, bright=1.0, body=132, weight=0.36, hold=0.020, level=0.88, action="belt", metal=2300, clack=0.30, cycle=0.048, place=0.30, tail=0.40, seconds=0.52, ring=((2750, 0.030, 0.14),), colour=((2600, 7, 1.4), (700, 4, 1.4), (190, -5, 0.9))),
+    "mg_medium": replace(RIFLE, loud=-10, pulse=0.00180, bright=0.75, body=74, weight=1.0, hold=0.040, level=0.91, drive=4.2, action="belt", metal=900, clack=0.16, cycle=0.064, place=0.50, tail=0.80, seconds=0.95, colour=((78, 8, 1.0), (750, 5, 1.2), (3400, -6, 0.8))),
+    "mg_heavy": replace(RIFLE, pulse=0.00062, bright=1.2, body=190, weight=0.36, hold=0.010, level=0.88, shock=0.4, drive=4.5, action="barrels", metal=1500, clack=0.12, cycle=0.022, place=0.12, tail=0.20, seconds=0.26, crackle=0.8, colour=((520, 7, 1.0), (3000, 5, 1.0), (140, -6, 1.0))),
+    # Shotguns: boom and pump, flat whump, bark, torn blast
+    "shotgun_pump": replace(SHOTGUN, action="pump", clack=0.20, seconds=1.35, tail=0.80, colour=((210, 6, 1.0), (1300, 4, 1.0), (5000, -5, 0.8))),
+    "shotgun_semi": replace(SHOTGUN, pulse=0.00240, bright=0.42, body=70, weight=0.85, hold=0.050, tail=0.85, seconds=1.1, metal=1050, clack=0.12, colour=((260, 8, 0.9), (2600, -12, 0.5), (75, -5, 1.0))),
+    "shotgun_auto": replace(SHOTGUN, pulse=0.00140, bright=0.95, body=120, weight=0.36, hold=0.020, place=0.22, tail=0.30, seconds=0.50, action="open", metal=1250, clack=0.17, cycle=0.085, crackle=0.5, colour=((720, 9, 1.0), (110, -5, 0.9))),
+    "shotgun_sawed": replace(SHOTGUN, pulse=0.00260, bright=2.0, body=64, weight=0.60, hold=0.048, level=0.92, drive=4.5, place=1.0, tail=1.35, seconds=1.7, action="", shock=0, crackle=1.4, colour=((3400, 8, 0.6), (75, 5, 1.0), (480, -5, 0.8)), slap=((0.075, 0.5, 4500),)),
 }
 
 
@@ -415,11 +471,18 @@ def throw(name, take):
         t = np.arange(int(0.25 * RATE)) / RATE
         add(result, unit(band(rng.standard_normal(len(t)), 150, 900)) * np.sin(np.pi * t / 0.25) ** 2, 0.11, 0.22)
     else:
-        heavy = {"grenade_frag": 1900, "grenade_flash": 2500, "grenade_smoke": 2200}[name]
-        add(result, slip(rng, 0.05, 2200, 9000, 200), 0, 0.8)
-        add(result, strike(f"{name}-pin", heavy * 1.7, 0.09, rng, 0.6, 0), 0.045, 0.45)
-        add(result, strike(f"{name}-lever", heavy, 0.1, rng, 0.7, 0.2), 0.19, 0.55)
-        add(result, spring(rng, 0.09, heavy * 1.3), 0.19, 0.25)
+        # Heavy iron, thin aluminium with two pins, and a can that already hisses.
+        heavy, dull, first, second = {"grenade_frag": (1150, 0.7, 0.045, 0.19), "grenade_flash": (3400, 0.5, 0.02, 0.10), "grenade_smoke": (620, 1.7, 0.08, 0.26)}[name]
+        add(result, slip(rng, 0.05, heavy, heavy * 4.5, 200), 0, 0.8)
+        add(result, strike(f"{name}-pin", heavy * 1.7, 0.09, rng, dull, 0), first, 0.45)
+        add(result, strike(f"{name}-lever", heavy, 0.14, rng, dull * 1.1, 0.2), second, 0.55)
+        if name == "grenade_flash":
+            add(result, strike(f"{name}-pin", heavy * 1.4, 0.09, rng, dull, 0), 0.16, 0.4)
+        elif name == "grenade_frag":
+            add(result, spring(rng, 0.16, 1500), 0.19, 0.3)
+        else:
+            t = np.arange(int(0.34 * RATE)) / RATE
+            add(result, unit(band(rng.standard_normal(len(t)), 2600, 7500)) * np.minimum(1, t / 0.03) * np.exp(-t / 0.16), 0.27, 0.10)
     add(result, swing(take, f"{name}-arm", 0.24, 750, 2.0, 0.5), 0.2, 0.2)
     return result
 
@@ -431,6 +494,9 @@ class Steps:
 
     def __init__(self, name, seconds, metal):
         self.name, self.seconds, self.metal = name, seconds, metal
+        self.count = {}
+        # In a recording the parts already slide.
+        self.sliding = 0.3 if weapon_recordings.has_library() and name in weapon_recordings.PARTS else 1.0
         self.rng = random(name, "reload")
         self.data = silence(seconds + 0.1)
 
@@ -439,13 +505,21 @@ class Steps:
         return self
 
     def hit(self, at, part, pitch=1.0, gain=1.0, dull=1.1, thud=0.5, seconds=0.11):
+        number = self.count[part] = self.count.get(part, -1) + 1
+        recorded = weapon_recordings.part_of(self.name, part, number)
+        if recorded is not None:
+            # The loudest moment comes exactly where the hand moves.
+            data, middle = recorded
+            first = int(at * self.seconds * RATE) - middle
+            add(self.data, data[max(0, -first):], max(0, first) / RATE, gain)
+            return self
         return self.put(at, strike(f"{self.name}-{part}", self.metal * pitch, seconds, self.rng, dull, thud), gain)
 
     def slide(self, at, seconds, gain=0.7, bottom=1100, top=6000, rough=70):
-        return self.put(at, slip(self.rng, seconds, bottom, top, rough), gain)
+        return self.put(at, slip(self.rng, seconds, bottom, top, rough), gain * self.sliding)
 
     def cloth(self, at, seconds=0.3, gain=0.35):
-        return self.put(at, slip(self.rng, seconds, 350, 2600, 14), gain)
+        return self.put(at, slip(self.rng, seconds, 350, 2600, 14), gain * self.sliding)
 
     def rattle(self, at, seconds, count, pitch=2.0, gain=0.25):
         for i in range(count):
@@ -632,9 +706,11 @@ def step(take):
     roll = rng.uniform(0.055, 0.075)
     for at, gain, pitch in ((0.0, 1.0, rng.uniform(92, 115)), (roll, 0.5, rng.uniform(140, 175))):
         since = np.maximum(t - at, 0)
-        result += gain * (t >= at) * (np.sin(2 * np.pi * pitch * since) * np.exp(-since / 0.014) + 0.45 * unit(band(rng.standard_normal(len(t)), 250, 1500)) * np.exp(-since / 0.008))
-    add(result, slip(rng, 0.09, 1500, 6500, 300), roll * 0.5, 0.35)
-    return finish(result * np.minimum(1, t / 0.0008), 0.42, 0.06)
+        result += gain * (t >= at) * (np.sin(2 * np.pi * pitch * since) * np.exp(-since / 0.012) * 0.6 + 1.15 * unit(band(rng.standard_normal(len(t)), 380, 2300)) * np.exp(-since / 0.009))
+    add(result, slip(rng, 0.09, 1500, 6500, 300), roll * 0.5, 0.6)
+    # Same loudness as the other grounds in world_sounds.py. Deep thumps alone would be lost on small speakers.
+    result = finish(result * np.minimum(1, t / 0.0008), 0.9, 0.06)
+    return result * min(10 ** ((-21 - loudness(result)) / 20), CEILING / np.abs(result).max())
 
 
 # ---------------------------------------------------------------- files
@@ -663,7 +739,12 @@ def weapon_sounds(name, seconds):
     """All sounds of one weapon by the name of the event. Lists are takes of the same sound."""
     takes = range(1, TAKES + 1)
     result = {}
-    if name in GUNS or name == "grenade_launcher":
+    if name in weapon_recordings.MIXES and weapon_recordings.has_library():
+        result["shot"] = [weapon_recordings.recorded_shot(name, take) for take in takes]
+        if weapon_recordings.MIXES[name].far:
+            result["shot_far"] = weapon_recordings.recorded_far_shot(name)
+        result["dry"] = weapon_recordings.recorded_dry(name)
+    elif name in GUNS or name == "grenade_launcher":
         gun = GUNS.get(name, LAUNCHER)
         result["shot"] = [shot(gun, name, take) for take in takes]
         if not gun.muffled or name == "grenade_launcher":
@@ -673,10 +754,10 @@ def weapon_sounds(name, seconds):
         result["shot"] = [finish(throw(name, take), 0.42, 0.1) for take in takes]
     else:
         create, level = {
-            "knife": (lambda take: swing(take, "knife", 0.17, 3400, 1.5, 0.05, 4200), 0.30),
-            "machete": (lambda take: swing(take, "machete", 0.25, 2200, 1.6, 0.15, 3000), 0.38),
-            "crowbar": (lambda take: swing(take, "crowbar", 0.22, 1250, 1.35, 0.25), 0.40),
-            "axe": (lambda take: swing(take, "axe", 0.36, 800, 1.8, 0.6), 0.50),
+            "knife": (lambda take: swing(take, "knife", 0.17, 3400, 1.5, 0.05, 4200), 0.46),
+            "machete": (lambda take: swing(take, "machete", 0.25, 2300, 1.6, 0.10, 3000), 0.50),
+            "crowbar": (lambda take: swing(take, "crowbar", 0.22, 950, 1.35, 0.35), 0.52),
+            "axe": (lambda take: swing(take, "axe", 0.36, 700, 1.8, 0.7), 0.60),
             "taser": (taser, 0.52),
             "crossbow": (crossbow, 0.50),
             "flamethrower": (flame, 0.50),
@@ -706,6 +787,19 @@ def main():
             for number, take in enumerate(data if isinstance(data, list) else [data], 1):
                 writer.ogg(f"weapons/{name}_{event}{f'_{number}' if isinstance(data, list) else ''}", take, 7 if event == "shot" else 5)
         print(name, flush=True)
+    if not wanted or "falling" in wanted:
+        # What weapons lose: empty cases, shells of shotguns, magazines
+        for take in (1, 2, 3):
+            writer.wav(f"case_{take}", finish(case_falls(random("case", take), 0.9 + 0.12 * take), 0.5, 0.08))
+        for take in (1, 2):
+            rng = random("case_shell", take)
+            writer.wav(f"case_shell_{take}", finish(low(case_falls(rng, 2.3 + 0.2 * take), 5200) + 0.4 * low(case_falls(rng, 7), 900), 0.45, 0.1))
+            rng = random("magazine_falls", take)
+            fall = silence(0.5)
+            for at, gain in ((0.0, 1.0), (0.11 + 0.02 * take, 0.5), (0.2 + 0.02 * take, 0.24), (0.25 + 0.03 * take, 0.12)):
+                add(fall, strike(f"falling-magazine{take}", 620 + 90 * take, 0.12, rng, 1.7, 1.2), at, gain)
+            writer.wav(f"magazine_falls_{take}", finish(fall, 0.55, 0.1))
+        print("falling", flush=True)
     if not wanted or "world" in wanted:
         # The first one keeps its old name, mods may use it.
         for take in (1, 2, 3):

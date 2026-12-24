@@ -4,6 +4,7 @@
   "model": "assets/weapons/smg_cheap.glb",
   "class": "smg",
   "slot": 1,
+  "side": "attackers",
   "menuPosition": 1,
   "price": 1000,
   "killReward": 500,
@@ -24,6 +25,7 @@
   "spreadStanding": 0.8,
   "spreadRunning": 1.5,
   "spreadInAir": 4.5,
+  "aim": {"eye": 0.1},
   "recoilRecoveryPerSecond": 8,
   "recoil": [
     [0, 0],

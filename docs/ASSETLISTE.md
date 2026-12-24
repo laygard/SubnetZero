@@ -12,25 +12,25 @@ Ursprung am Griff, Lauf entlang -Z. Bis 30.000 Dreiecke in der Ich-Ansicht, dazu
 
 | Waffe | Art | Länge | Töne |
 |---|---|---|---|
-| Falke R5 | Sturmgewehr, Allrounder | ca. 0,85 m | Schuss, Nachladen |
-| Keiler K7 | Sturmgewehr, schwerer, mit Holz | ca. 0,9 m | Schuss, Nachladen |
-| Wespe 9 | kompakte Maschinenpistole | ca. 0,5 m | Schuss, Nachladen |
-| Dachs 12 | Pump-Action-Schrotflinte | ca. 1,0 m | Schuss, Durchladen, Patrone einlegen |
-| Horizont 50 | schweres Repetiergewehr mit Zielfernrohr | ca. 1,2 m | Schuss, Repetieren, Nachladen |
-| Spatz 9 | Pistole | ca. 0,2 m | Schuss, Nachladen |
-| Bulle 44 | schwerer Revolver | ca. 0,3 m | Schuss, Nachladen |
+| Kestrel R5 | Sturmgewehr, Allrounder | ca. 0,85 m | Schuss, Nachladen |
+| Boar R7 | Sturmgewehr, schwerer, mit Holz | ca. 0,9 m | Schuss, Nachladen |
+| Wasp 9 | kompakte Maschinenpistole | ca. 0,5 m | Schuss, Nachladen |
+| Beaver 12 | Pump-Action-Schrotflinte | ca. 1,0 m | Schuss, Durchladen, Patrone einlegen |
+| Horizon 50 | schweres Repetiergewehr mit Zielfernrohr | ca. 1,2 m | Schuss, Repetieren, Nachladen |
+| Finch 9 | Pistole | ca. 0,2 m | Schuss, Nachladen |
+| Mule 44 | schwerer Revolver | ca. 0,3 m | Schuss, Nachladen |
 | Messer | Kampfmesser | ca. 0,3 m | Schwung, Treffer |
-| Specht 9 | Pistole mit Feuerstoß | ca. 0,25 m | Schuss, Nachladen |
-| Duett 9 | zwei schlanke Pistolen, eine je Hand | je ca. 0,2 m | Schuss, Nachladen |
-| Frettchen 12 | abgesägte Schrotflinte mit zwei Läufen | ca. 0,4 m | Schuss, zwei Patronen einlegen |
-| Mücke 45 | einfache Maschinenpistole aus Blech | ca. 0,65 m | Schuss, Nachladen |
-| Libelle 10 | sehr kurze, schnelle Maschinenpistole | ca. 0,3 m | Schuss, Nachladen |
-| Kauz A1 | günstiges Sturmgewehr | ca. 0,85 m | Schuss, Nachladen |
-| Kranich B3 | Gewehr mit Feuerstoß | ca. 0,95 m | Schuss, Nachladen |
-| Reiher 30 | leichtes Repetiergewehr mit Holz | ca. 1,0 m | Schuss, Repetieren, Nachladen |
-| Habicht A2 | halbautomatisches Präzisionsgewehr | ca. 1,05 m | Schuss, Nachladen |
+| Woodpecker 9 | Pistole mit Feuerstoß | ca. 0,25 m | Schuss, Nachladen |
+| Duet 9 | zwei schlanke Pistolen, eine je Hand | je ca. 0,2 m | Schuss, Nachladen |
+| Ferret 12 | abgesägte Schrotflinte mit zwei Läufen | ca. 0,4 m | Schuss, zwei Patronen einlegen |
+| Midge 45 | einfache Maschinenpistole aus Blech | ca. 0,65 m | Schuss, Nachladen |
+| Dragonfly 10 | sehr kurze, schnelle Maschinenpistole | ca. 0,3 m | Schuss, Nachladen |
+| Owl A1 | günstiges Sturmgewehr | ca. 0,85 m | Schuss, Nachladen |
+| Crane B3 | Gewehr mit Feuerstoß | ca. 0,95 m | Schuss, Nachladen |
+| Heron 30 | leichtes Repetiergewehr mit Holz | ca. 1,0 m | Schuss, Repetieren, Nachladen |
+| Goshawk A2 | halbautomatisches Präzisionsgewehr | ca. 1,05 m | Schuss, Nachladen |
 | Hamster L5 | leichtes Maschinengewehr mit Trommel | ca. 1,0 m | Schuss, Nachladen |
-| Walross M6 | mittleres Maschinengewehr mit Gurt | ca. 1,1 m | Schuss, Gurt einlegen |
+| Walrus M6 | mittleres Maschinengewehr mit Gurt | ca. 1,1 m | Schuss, Gurt einlegen |
 | Machete | breite Klinge, Holzgriff | ca. 0,55 m | Schwung, Treffer |
 
 ## Figuren

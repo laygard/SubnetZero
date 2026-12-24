@@ -10,7 +10,7 @@
   "damage": 76,
   "headMultiplier": 4,
   "pellets": 1,
-  "fireRateRpm": 52,
+  "fireRateRpm": 58,
   "automatic": false,
   "magazine": 8,
   "reserve": 40,
@@ -26,6 +26,7 @@
   "zoomFov": 26,
   "zoomSpread": 0.03,
   "zoomSpeedFactor": 0.75,
+  "cycle": "bolt",
   "recoilRecoveryPerSecond": 5,
   "recoil": [
     [0, 0],

@@ -4,6 +4,7 @@
   "model": "assets/weapons/shotgun_semi.glb",
   "class": "shotgun",
   "slot": 1,
+  "side": "defenders",
   "menuPosition": 3,
   "price": 1700,
   "killReward": 600,
@@ -24,6 +25,8 @@
   "spreadStanding": 3.6,
   "spreadRunning": 4.3,
   "spreadInAir": 6,
+  "aim": {"eye": 0.2, "dot": true},
+  "reloadStyle": "shells",
   "recoilRecoveryPerSecond": 5,
   "recoil": [
     [0, 0],

@@ -42,6 +42,21 @@ public struct PlayerState
     /// <summary>Position in the recoil pattern. Grows with every shot and recovers in pauses.</summary>
     public float RecoilShots;
 
+    /// <summary>How far the weapon points away from the view (yaw, pitch) in radians. The next shot goes there, and the camera shows it.</summary>
+    public Vector2 RecoilOffset;
+
+    /// <summary>Where the last kick pushes it to.</summary>
+    public Vector2 RecoilGoal;
+
+    /// <summary>Ticks until the return starts. Below 0 it is on its way back.</summary>
+    public short RecoilWait;
+
+    /// <summary>Shots of the current burst, for the growing spread.</summary>
+    public float Heat;
+
+    /// <summary>0 with the weapon at the hip, 1 with the eye behind the sights or the scope.</summary>
+    public float AimShare;
+
     /// <summary>Shots that still follow by themselves after the trigger was pulled.</summary>
     public byte BurstLeft;
 
@@ -49,12 +64,15 @@ public struct PlayerState
     public ushort SpinTicks;
 
     public bool TriggerHeld;
+    public bool FireModeHeld;
 
     /// <summary>Changes made by mods. Part of the state, so clients predict them correctly.</summary>
     public MovementModifiers Modifiers;
 
     public byte AirJumpsUsed;
     public bool JumpHeld;
+
+    /// <summary>Looks through a scope. <see cref="AimShare"/> tells how far weapons without one are raised.</summary>
     public bool Zoomed;
 
     /// <summary>Set during a freeze phase: looking around and changing weapons is all that works.</summary>

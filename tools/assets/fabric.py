@@ -7,6 +7,7 @@ The value "crease" of the points says how much the cloth is wrinkled there.
 from modeling import *  # noqa: F403
 from mathutils import Euler, noise as space_noise
 from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
 
 FAR = 1000.0  # no seam in this direction
 
@@ -238,8 +239,19 @@ def _strip(rows, normals, thickness, width, length, material, closed, name, sink
                 along = a / count if closed else min(max((a - 1) / (count - 3), 0), 1)
                 loop[cloth].uv = ((min(max((b - 1) / (across - 3), 0), 1) - 0.5) * width, (along - 0.5) * length)
                 loop[edge].uv = (width / 2, FAR if closed else length / 2)
+    # The strip is open below, and there Blender only guesses which side is outside. All faces were made in the same order, so
+    # the upper side tells it for all of them. A part that is inside out would be baked as if it was in the dark.
+    bm.normal_update()
+    first = 0 if closed else 1
+    upper = [(grid[first + i][1 + j].co, away) for i, line in enumerate(normals) for j, away in enumerate(line)]
+    nearest = KDTree(len(upper))
+    for i, (point, _) in enumerate(upper):
+        nearest.insert(point, i)
+    nearest.balance()
+    if sum(face.normal.dot(upper[nearest.find(face.calc_center_median())[1]][1]) * face.calc_area() for face in bm.faces) < 0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
-    return _mesh(bm, name, material)
+    return _mesh(bm, name, material, outside=False)
 
 
 def strap(points, width, material, on, count=20, thickness=0.003, across=3, smooth=2, bulge=0.0, name="part"):
