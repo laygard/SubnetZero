@@ -4,5 +4,7 @@
   "albedo": "assets/textures/roof_tiles_albedo.jpg",
   "normal": "assets/textures/roof_tiles_normal.jpg",
   "orm": "assets/textures/roof_tiles_orm.jpg",
+  "height": "assets/textures/roof_tiles_height.jpg",
+  "depth": 0.035,
   "meters": 2
 }

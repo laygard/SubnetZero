@@ -104,7 +104,11 @@ public sealed partial class WorldView : Node3D
 
     private PlayerFigure? m_Self;
     private PlayerFigure? m_OwnLegs;
+    private readonly FilmLook m_Film = new();
     private bool m_HasViewSun;
+    /// <summary>Strong sun and calm shade look more like a real day than an even light.</summary>
+    private const float SunStrength = 1.35f;
+
     private float m_SunShare = 1;
     private double m_Time;
     private double m_NextImpactSound;
@@ -185,7 +189,7 @@ public sealed partial class WorldView : Node3D
             {
                 Mesh = new BoxMesh { Size = max - min },
                 Position = (min + max) / 2f,
-                MaterialOverride = assets.Surface(box.Material),
+                MaterialOverride = assets.Wall(box.Material, map.Light.Wet),
                 GIMode = GeometryInstance3D.GIModeEnum.Static,
             });
         }
@@ -195,7 +199,7 @@ public sealed partial class WorldView : Node3D
         m_Impacts.UseMap(map, assets.SurfacesOf(map, model), assets.Content, assets.Water);
         if (model is not null)
         {
-            assets.UseMapMaterials(model);
+            assets.UseMapMaterials(model, map.Light.Wet);
             foreach (MeshInstance3D mesh in ModAssets.FindAll<MeshInstance3D>(model))
             {
                 mesh.GIMode = GeometryInstance3D.GIModeEnum.Static;
@@ -208,6 +212,7 @@ public sealed partial class WorldView : Node3D
     /// <summary>Light that is calculated live, so maps from mods look right without any preparation in the editor.</summary>
     private void AddLight(int quality)
     {
+        AddChild(m_Film);
         m_Environment = new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Sky,
@@ -215,12 +220,16 @@ public sealed partial class WorldView : Node3D
             AmbientLightSkyContribution = 0.55f,
             ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
             TonemapMode = Godot.Environment.ToneMapper.Agx,
-            TonemapExposure = 1.15f,
+            TonemapExposure = 1.05f,
             AdjustmentEnabled = true,
-            AdjustmentContrast = 1.08f,
-            AdjustmentSaturation = 1.05f,
+            AdjustmentContrast = 1.12f,
+            AdjustmentSaturation = 1.08f,
             SsaoRadius = 1.4f,
-            SsaoIntensity = 2.4f,
+            SsaoIntensity = 2.8f,
+            SsaoLightAffect = 0.12f,
+            SsilRadius = 4,
+            SsilIntensity = 1.2f,
+            SdfgiEnergy = 1.1f,
             SdfgiUseOcclusion = true,
             GlowIntensity = 0.35f,
             GlowBloom = 0.02f,
@@ -229,8 +238,9 @@ public sealed partial class WorldView : Node3D
             FogSkyAffect = 0.15f,
             SsrMaxSteps = 48,
             SsrFadeOut = 2,
-            VolumetricFogLength = 48,
-            VolumetricFogAnisotropy = 0.45f,
+            VolumetricFogLength = 64,
+            VolumetricFogAnisotropy = 0.6f,
+            VolumetricFogGIInject = 0.6f,
             VolumetricFogSkyAffect = 0,
         };
         SetQuality(quality);
@@ -252,7 +262,7 @@ public sealed partial class WorldView : Node3D
 
         m_Sun.RotationDegrees = new Vector3(-light.SunHeight, light.SunYaw, 0);
         m_Sun.LightColor = Read(light.SunColor);
-        m_Sun.LightEnergy = light.SunEnergy;
+        m_Sun.LightEnergy = light.SunEnergy * SunStrength;
         (m_ViewSun.Rotation, m_ViewSun.LightColor) = (m_Sun.Rotation, m_Sun.LightColor);
         // A closed sky makes soft shadows.
         m_Sun.LightAngularDistance = 0.3f + (light.Clouds * 0.5f);
@@ -262,7 +272,7 @@ public sealed partial class WorldView : Node3D
         m_Environment.AmbientLightEnergy = light.Ambient;
         m_Environment.FogLightColor = haze;
         m_Environment.FogDensity = 0.0016f * light.Haze;
-        m_Environment.VolumetricFogDensity = 0.006f * light.Haze;
+        m_Environment.VolumetricFogDensity = 0.009f * light.Haze;
         m_Environment.VolumetricFogAlbedo = haze.Lerp(Colors.White, 0.5f);
     }
 
@@ -270,6 +280,12 @@ public sealed partial class WorldView : Node3D
     {
         if (m_Environment is not null)
         {
+            WorldSurface.SetQuality(quality);
+            m_Film.Visible = quality >= 1;
+            RenderingServer.DirectionalSoftShadowFilterSetQuality(quality switch
+            {
+                0 => RenderingServer.ShadowQuality.SoftVeryLow, 1 => RenderingServer.ShadowQuality.SoftMedium, _ => RenderingServer.ShadowQuality.SoftHigh,
+            });
             m_Environment.SsaoEnabled = quality >= 1;
             m_Environment.GlowEnabled = quality >= 1;
             m_Environment.SsilEnabled = quality >= 2;
@@ -279,6 +295,8 @@ public sealed partial class WorldView : Node3D
             SetShadows(quality);
             if (GetViewport() is Viewport viewport)
             {
+                viewport.ScreenSpaceAA = quality == 0 ? Viewport.ScreenSpaceAAEnum.Disabled : Viewport.ScreenSpaceAAEnum.Smaa;
+                viewport.UseDebanding = quality >= 1;
                 viewport.Msaa3D = quality switch { 0 => Viewport.Msaa.Disabled, 1 => Viewport.Msaa.Msaa2X, _ => Viewport.Msaa.Msaa4X };
             }
         }

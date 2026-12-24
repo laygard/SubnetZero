@@ -51,6 +51,9 @@ public sealed record MapLight
     /// <summary>1 is a normal day.</summary>
     public float Haze { get; init; } = 1;
 
+    /// <summary>Puddles and damp places on the ground, 0 is dry and 1 is after heavy rain.</summary>
+    public float Wet { get; init; }
+
     public IReadOnlyList<MapLamp> Lamps { get; init; } = [];
 
     public static MapLight Read(string map, JsonElement element)
@@ -66,7 +69,7 @@ public sealed record MapLight
         foreach ((string name, float value, float min, float max) in new[]
         {
             ("sunHeight", SunHeight, 8f, 90f), ("sunYaw", SunYaw, -360f, 360f), ("sunEnergy", SunEnergy, 0f, 3f),
-            ("ambient", Ambient, 0.4f, 2f), ("clouds", Clouds, 0f, 1f), ("haze", Haze, 0f, 5f),
+            ("ambient", Ambient, 0.4f, 2f), ("clouds", Clouds, 0f, 1f), ("haze", Haze, 0f, 5f), ("wet", Wet, 0f, 1f),
         })
         {
             if (!(value >= min && value <= max))

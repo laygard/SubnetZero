@@ -3,5 +3,7 @@
   "albedo": "assets/textures/slabs_albedo.jpg",
   "normal": "assets/textures/slabs_normal.jpg",
   "orm": "assets/textures/slabs_orm.jpg",
+  "height": "assets/textures/slabs_height.jpg",
+  "depth": 0.01,
   "meters": 3
 }

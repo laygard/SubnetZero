@@ -2,7 +2,7 @@
   "id": "base:arena",
   "nameKey": "map.arena",
   "model": "assets/maps/arena.glb",
-  "light": {"sunHeight": 38, "sunYaw": -40, "sunColor": "#ffe8c8", "clouds": 0.5, "hazeColor": "#c6ccd0", "haze": 0.8},
+  "light": {"wet": 0.45, "sunHeight": 38, "sunYaw": -40, "sunColor": "#ffe8c8", "clouds": 0.5, "hazeColor": "#c6ccd0", "haze": 0.8},
   "boxes": [
     {"center": [-23.5, -0.5, 0], "size": [1, 1, 48], "material": "base:concrete", "visible": false},
     {"center": [-21.5, -0.5, 0], "size": [3, 1, 48], "material": "base:concrete", "visible": false},
