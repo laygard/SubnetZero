@@ -593,7 +593,7 @@ Was ein Mitspieler nicht wissen darf, sollte den Server nie verlassen. `notice`,
 ### Grenzen
 
 - Lua 5.2 mit `string`, `table`, `math` und den Grundfunktionen. Kein Zugriff auf Dateien, Netzwerk oder andere Programme, auch kein `require`, `load` und keine Koroutinen. Jede Mod hat ihre eigenen Variablen, alle Skripte derselben Mod teilen sie sich.
-- Je Aufruf höchstens 2 Millionen Schritte und 50 ms, je Mod 64 MB Speicher.
+- Je Aufruf höchstens 2 Millionen Schritte und 200 ms, je Mod 64 MB Speicher.
 - Nach 20 Fehlern wird eine Mod bis zum Ende abgeschaltet. Die Meldung steht im Protokoll des Servers.
 - Höchstens 512 Objekte (auch Waffen am Boden zählen) und 16 Tasten gleichzeitig, je Mod 1000 Zeitgeber.
 
