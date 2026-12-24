@@ -134,7 +134,8 @@ public sealed partial class Main
     {
         WeaponIcons icons = m_Session?.Hud.Icons ?? m_Icons;
         WeaponCatalog weapons = m_Session?.Client.Weapons ?? m_Content!.Weapons;
-        return weapons.All.FirstOrDefault(weapon => weapon.Id == id) is Weapon weapon ? () => icons.Of(weapon) : null;
+        return weapons.All.FirstOrDefault(weapon => weapon.Id == id) is Weapon weapon ? () => icons.Of(weapon)
+            : (m_Session?.Client.Content ?? m_Content!).Items.FirstOrDefault(item => item.Id == id) is ItemInfo item ? () => icons.Of(item) : null;
     }
 
     /// <summary>The model of a weapon with its values.</summary>

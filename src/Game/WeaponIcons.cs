@@ -1,12 +1,14 @@
 using System.Collections.Generic;
 using Godot;
 using SubnetZero.Core;
+using SubnetZero.ModApi;
 using Aabb = Godot.Aabb;
 
 namespace SubnetZero.Game;
 
 /// <summary>
-/// Silhouettes of weapons, photographed once from their own models. So every weapon of a mod gets one without any extra file.
+/// Silhouettes of weapons. A picture with the name of the model lies next to it. Weapons without one, for example from mods,
+/// are photographed from their own model.
 /// </summary>
 public sealed partial class WeaponIcons : Node
 {
@@ -50,6 +52,11 @@ public sealed partial class WeaponIcons : Node
             return icon;
         }
 
+        if (m_Assets?.PictureOf(weapon.Model) is Texture2D ready)
+        {
+            return m_Icons[weapon.Id] = ready;
+        }
+
         if (m_Assets is not null)
         {
             m_Icons[weapon.Id] = null;
@@ -58,6 +65,9 @@ public sealed partial class WeaponIcons : Node
 
         return null;
     }
+
+    /// <summary>Equipment has no model, only a picture.</summary>
+    public Texture2D? Of(ItemInfo item) => m_Assets?.Picture(ModAssets.Join(item.Id, "assets/items/", ".png"));
 
     public override void _Process(double delta)
     {

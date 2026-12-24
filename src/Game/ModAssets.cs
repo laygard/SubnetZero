@@ -369,6 +369,15 @@ public sealed class ModAssets(ModContent content) : IDisposable
         return Mathf.Lerp(Mathf.Lerp(At(column, row), At(column + 1, row), right), Mathf.Lerp(At(column, row + 1), At(column + 1, row + 1), right), down);
     }
 
+    /// <summary>The picture next to a model, or null if there is none.</summary>
+    public Texture2D? PictureOf(string? model) => string.IsNullOrEmpty(model) ? null : Picture(Path.ChangeExtension(model, ".png"));
+
+    /// <summary>A picture that may be missing.</summary>
+    public Texture2D? Picture(string reference) => content.Exists(reference) ? Texture(reference) : null;
+
+    /// <summary>"mod:name" becomes "mod:folder/name.ending".</summary>
+    public static string Join(string id, string folder, string ending) => id.Insert(id.IndexOf(':') + 1, folder) + ending;
+
     private Texture2D? Texture(string? reference)
     {
         if (reference is null)

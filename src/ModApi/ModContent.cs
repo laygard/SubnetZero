@@ -306,6 +306,13 @@ public sealed class ModContent
         return m_Sources[reference[..colon]].Locate(reference[(colon + 1)..]);
     }
 
+    /// <summary>For files that nobody has to deliver.</summary>
+    public bool Exists(string reference)
+    {
+        int colon = reference.IndexOf(':');
+        return colon > 0 && m_Sources.TryGetValue(reference[..colon], out ModSource? source) && source.Files.Any(file => file.Path == reference[(colon + 1)..]);
+    }
+
     public IReadOnlyList<(string Mod, ModFile File)> TransferableFiles() => Mods
         .SelectMany(mod => m_Sources[mod.Id].Files.Where(file => ModFileRules.IsTransferable(file.Path)).Select(file => (mod.Id, file))).ToList();
 
