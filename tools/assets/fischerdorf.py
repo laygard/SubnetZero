@@ -852,7 +852,8 @@ def neighbours():
         mesh.box((-5, UPPER - 0.2, -26.2 - (i + 1) * 0.32), (0.2, UPPER + 0.2 * (i + 1), -26.2 - i * 0.32), CONCRETE, shade(STONE, random.uniform(0.85, 1.0)), 0, 3, ("-y", "-z"))
     edges.patch(-7, -46, 0.4, -29.0, 5.01, SETTS, shade(STONE, 0.95), 3)
     gabled(-15.2, -40, -5.2, -29.6, 3.2, 10.4, 12.6, STUCCO, ROSE, along="z")
-    gabled(-6.5, -53.5, 3, -44.5, 5, 11, 13.2, STUCCO, OCHRE, along="x")
+    gabled(-6.5, -47, 3, -40.4, 5, 10.6, 12.6, STUCCO, OCHRE, along="x")
+    front_door(Face(np.array((-6.5, 5, -47)), np.array((3, 10.6, -40.4)), "+z"), -2.4, 5, tint=SEA_GREEN)
     for z, h in ((-30.5, 8.0), (-35, 8.6)):
         edges.hanging(((-5.2, h, z), (0.2, h - 0.2, z)), 0.2, 0.012, (220, 220, 214))
         for k in range(4):
@@ -877,7 +878,7 @@ def surroundings():
         inland = np.clip((22 - z + 0.16 * np.abs(x) - 0.0009 * x * x) / 46, -1, 1)
         rise = np.clip((r - 70) / 190, 0, 1) ** 1.25
         ridge = 54 + 34 * fractal(x, z, 120, 71, 5) + 26 * np.abs(fractal(x, z, 60, 72, 4))
-        return np.where(inland > 0, UPPER - 3.4 + 5 * np.clip(inland, 0, 1) * np.clip((r - 40) / 30, 0, 1) + rise * ridge * np.clip(inland * 1.6, 0, 1) + 1.2 * fractal(x, z, 14, 73, 3) * np.clip((r - 45) / 20, 0, 1), -5.0)
+        return np.where(inland > 0, UPPER - 3.4 + 5 * np.clip(inland, 0, 1) * np.clip((r - 40) / 30, 0, 1) + rise * ridge * np.clip(inland * 1.6, 0, 1) + 1.2 * fractal(x, z, 14, 73, 3) * np.clip((r - 45) / 20, 0, 1), np.maximum(UPPER - 3.4 + inland * 24, -5.0))
 
     def color(x, z, y, slope):
         base = mix(meadow, scrub, 0.5 + 0.9 * fractal(x, z, 38, 74, 4))
@@ -885,6 +886,7 @@ def surroundings():
         base = mix(base, bare, np.clip(slope * 3.2 - 0.25, 0, 0.85) + 0.5 * np.clip(fractal(x, z, 17, 76, 4) - 0.25, 0, 1))
         base = mix(base, bare, np.clip(1.4 - np.abs(y - SEA) * 0.7, 0, 1))
         base = mix(base, (198, 182, 146), np.clip((z - 4) / 3, 0, 1) * np.clip((88 - np.hypot(x, z)) / 20, 0, 1))
+        base = mix(base, (58, 112, 122), np.clip((-0.9 - y) / 1.6, 0, 1))
         return base * (1 + 0.1 * fractal(x, z, 6, 77, 3))[..., None]
 
     landscape((32.5, 27), 460, height, color, 140, 32, 1.7)
