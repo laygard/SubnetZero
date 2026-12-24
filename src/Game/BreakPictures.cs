@@ -21,6 +21,7 @@ public static class BreakPictures
         SurfaceKind.Wood => Create(Splinters),
         SurfaceKind.Metal => Create(Dents),
         SurfaceKind.Tiles => Create(BrokenTiles),
+        SurfaceKind.Plastic => Create(Shell),
         SurfaceKind.Sand or SurfaceKind.Grass => Create(Crater),
         _ => null,
     };
@@ -58,7 +59,7 @@ public static class BreakPictures
         float length = 0.42f + (0.62f * Fractal(x * 13, 3.3f + Mathf.Sign(y), 12));
         float across = Mathf.Abs(x) / (0.42f + (0.12f * Fractal(2.2f, y * 6, 13)));
         float along = Mathf.Abs(y) / length;
-        float inside = 1 - Mathf.Max(across, along);
+        float inside = 1 - Mathf.Sqrt((across * across) + (along * along));
         if (inside < 0)
         {
             return (new Color(0.5f, 0.35f, 0.2f, 0), 0);
@@ -103,6 +104,32 @@ public static class BreakPictures
 
         float crack = Mathf.Abs(Fractal(x * 4, y * 4, 36) - 0.5f);
         return far < 0.95f && crack < 0.014f ? (new Color(0.12f, 0.11f, 0.10f, 0.8f), -0.15f) : (new Color(0.5f, 0.48f, 0.45f, 0), 0);
+    }
+
+    /// <summary>A hole with sharp corners in a thin shell. Behind it is darkness, and long cracks run away from it.</summary>
+    private static (Color Color, float Height) Shell(float x, float y)
+    {
+        const int corners = 9;
+        float distance = Mathf.Sqrt((x * x) + (y * y));
+        float turn = (Mathf.Atan2(y, x) / Mathf.Tau) + 0.5f;
+        float place = turn * corners;
+        int corner = (int)Mathf.Floor(place);
+        float Reach(int number) => 0.30f + (0.38f * Random(number % corners, 1, 51));
+        float edge = Mathf.Lerp(Reach(corner), Reach(corner + 1), place - corner);
+        float inside = edge - distance;
+        if (inside > 0)
+        {
+            float depth = Mathf.SmoothStep(0, 0.09f, inside);
+            float tone = Mathf.Lerp(0.55f, 0.045f + (0.03f * Fractal(x * 14, y * 14, 52)), depth);
+            return (new Color(tone, tone, tone * 1.05f), -0.9f * depth);
+        }
+
+        // One crack starts at each corner. Around the hole the plastic is pale from bending.
+        float side = Mathf.Abs(place - Mathf.Round(place) + (0.10f * (Fractal(x * 5, y * 5, 53) - 0.5f))) * distance;
+        float length = Reach((int)Mathf.Round(place)) + 0.12f + (0.30f * Random((int)Mathf.Round(place) % corners, 2, 54));
+        bool crack = side < 0.012f && distance < length;
+        float pale = 0.3f * Mathf.SmoothStep(-0.10f, 0, inside);
+        return crack ? (new Color(0.05f, 0.05f, 0.055f, 0.85f), -0.3f) : (new Color(0.82f, 0.84f, 0.86f, pale), 0.12f * pale);
     }
 
     private static (Color Color, float Height) Crater(float x, float y)

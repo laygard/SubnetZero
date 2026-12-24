@@ -129,6 +129,12 @@ public sealed record MaterialInfo
     /// <summary>Red: ambient occlusion, green: roughness, blue: metal, as in glTF.</summary>
     public string? Orm { get; init; }
 
+    /// <summary>Optional grey picture, white is high. Joints then have real depth at high quality.</summary>
+    public string? Height { get; init; }
+
+    /// <summary>Meters between black and white in <see cref="Height"/>.</summary>
+    public float Depth { get; init; } = 0.02f;
+
     public float Roughness { get; init; } = 0.9f;
     public float Metallic { get; init; }
 
@@ -574,6 +580,12 @@ public sealed class ModContent
             Check(material.Id, material.Albedo);
             Check(material.Id, material.Normal);
             Check(material.Id, material.Orm);
+            Check(material.Id, material.Height);
+            if (!(material.Depth is >= 0 and <= 0.2f))
+            {
+                throw new ModException($"{material.Id}: 'depth' must be between 0 and 0.2");
+            }
+
             string[] kinds = Enum.GetNames<SurfaceKind>().Select(name => name.ToLowerInvariant()).ToArray();
             if (!kinds.Contains(material.Surface))
             {
@@ -655,7 +667,7 @@ public sealed class ModContent
     public SurfaceKind? SurfaceOf(string material) => Materials.TryGetValue(material, out MaterialInfo? info) ? info.Kind : material switch
     {
         "water" => SurfaceKind.Water,
-        "window" or "pane" or "lamp" or "glow" => SurfaceKind.Glass,
+        "window" or "pane" or "lamp" or "glow" or "led" or "monitor" => SurfaceKind.Glass,
         _ => null,
     };
 

@@ -1,6 +1,6 @@
 {
   "id": "base:circuit",
-  "surface": "tiles",
+  "surface": "plastic",
   "albedo": "assets/textures/circuit_albedo.jpg",
   "normal": "assets/textures/circuit_normal.jpg",
   "orm": "assets/textures/circuit_orm.jpg",

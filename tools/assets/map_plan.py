@@ -200,14 +200,15 @@ class Plan:
         """folder: mods/base. Writes the map, checks the ways and builds the model. options: see map_finish.complete."""
         here = os.path.dirname(os.path.abspath(__file__))
         self.save(os.path.join(folder, "maps", f"{self.name}.json"))
-        os.makedirs(os.path.join(here, "decor_places"), exist_ok=True)
         walk = Walk(self)
         walk.report()
-        before = len(self.places)
-        self.places = [p for p in self.places if self.is_free(p)]
-        print(f"   {len(self.places)} places for decoration, {before - len(self.places)} left out because something stands there")
-        with open(os.path.join(here, "decor_places", f"{self.name}.json"), "w", encoding="utf-8") as file:
-            file.write('{\n  "map": "base:' + self.name + '",\n  "places": [\n' + ",\n".join("    " + json.dumps(p) for p in self.places) + "\n  ]\n}\n")
+        if self.places:
+            before = len(self.places)
+            self.places = [p for p in self.places if self.is_free(p)]
+            print(f"   {len(self.places)} places for decoration, {before - len(self.places)} left out because something stands there")
+            os.makedirs(os.path.join(here, "decor_places"), exist_ok=True)
+            with open(os.path.join(here, "decor_places", f"{self.name}.json"), "w", encoding="utf-8") as file:
+                file.write('{\n  "map": "base:' + self.name + '",\n  "places": [\n' + ",\n".join("    " + json.dumps(p) for p in self.places) + "\n  ]\n}\n")
         if not glb:
             return
         import bpy  # noqa: F401

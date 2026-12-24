@@ -2,7 +2,7 @@
   "id": "base:freibad",
   "nameKey": "map.freibad",
   "model": "assets/maps/freibad.glb",
-  "light": {"sunHeight": 56, "sunYaw": -28, "sunColor": "#fff3df", "sunEnergy": 1.7, "ambient": 0.9, "zenithColor": "#1f55a8", "horizonColor": "#b3d0e6", "clouds": 0.3, "hazeColor": "#bccbd8", "haze": 0.7},
+  "light": {"wet": 0.3, "sunHeight": 56, "sunYaw": -28, "sunColor": "#fff3df", "sunEnergy": 1.7, "ambient": 0.9, "zenithColor": "#1f55a8", "horizonColor": "#b3d0e6", "clouds": 0.3, "hazeColor": "#bccbd8", "haze": 0.7},
   "boxes": [
     {"center": [-19, -1.1, -4], "size": [12, 2.2, 30], "material": "base:concrete", "visible": false},
     {"center": [6, -1.1, -18.85], "size": [38, 2.2, 0.3], "material": "base:concrete", "visible": false},

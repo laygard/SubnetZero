@@ -104,7 +104,11 @@ public sealed partial class WorldView : Node3D
 
     private PlayerFigure? m_Self;
     private PlayerFigure? m_OwnLegs;
+    private readonly FilmLook m_Film = new();
     private bool m_HasViewSun;
+    /// <summary>Strong sun and calm shade look more like a real day than an even light.</summary>
+    private const float SunStrength = 1.35f;
+
     private float m_SunShare = 1;
     private double m_Time;
     private double m_NextImpactSound;
@@ -156,6 +160,22 @@ public sealed partial class WorldView : Node3D
         }
 
         SetLight(map.Light);
+        foreach (MapLamp lamp in map.Light.Lamps)
+        {
+            // The same at every quality, nobody may see less in a room than others.
+            m_Map.AddChild(new OmniLight3D
+            {
+                Position = new Vector3(lamp.Position[0], lamp.Position[1], lamp.Position[2]),
+                LightColor = Color.FromHtml(lamp.Color),
+                LightEnergy = lamp.Energy,
+                LightSpecular = 0.4f,
+                LightVolumetricFogEnergy = 0.3f,
+                OmniRange = lamp.Range,
+                OmniAttenuation = 0.8f,
+                ShadowEnabled = false,
+            });
+        }
+
         foreach (MapBox box in map.Boxes)
         {
             if (!box.Visible)
@@ -169,7 +189,7 @@ public sealed partial class WorldView : Node3D
             {
                 Mesh = new BoxMesh { Size = max - min },
                 Position = (min + max) / 2f,
-                MaterialOverride = assets.Surface(box.Material),
+                MaterialOverride = assets.Wall(box.Material, map.Light.Wet),
                 GIMode = GeometryInstance3D.GIModeEnum.Static,
             });
         }
@@ -179,7 +199,7 @@ public sealed partial class WorldView : Node3D
         m_Impacts.UseMap(map, assets.SurfacesOf(map, model), assets.Content, assets.Water);
         if (model is not null)
         {
-            assets.UseMapMaterials(model);
+            assets.UseMapMaterials(model, map.Light.Wet);
             foreach (MeshInstance3D mesh in ModAssets.FindAll<MeshInstance3D>(model))
             {
                 mesh.GIMode = GeometryInstance3D.GIModeEnum.Static;
@@ -192,6 +212,7 @@ public sealed partial class WorldView : Node3D
     /// <summary>Light that is calculated live, so maps from mods look right without any preparation in the editor.</summary>
     private void AddLight(int quality)
     {
+        AddChild(m_Film);
         m_Environment = new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Sky,
@@ -199,12 +220,16 @@ public sealed partial class WorldView : Node3D
             AmbientLightSkyContribution = 0.55f,
             ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
             TonemapMode = Godot.Environment.ToneMapper.Agx,
-            TonemapExposure = 1.15f,
+            TonemapExposure = 1.05f,
             AdjustmentEnabled = true,
-            AdjustmentContrast = 1.08f,
-            AdjustmentSaturation = 1.05f,
+            AdjustmentContrast = 1.12f,
+            AdjustmentSaturation = 1.08f,
             SsaoRadius = 1.4f,
-            SsaoIntensity = 2.4f,
+            SsaoIntensity = 2.8f,
+            SsaoLightAffect = 0.12f,
+            SsilRadius = 4,
+            SsilIntensity = 1.2f,
+            SdfgiEnergy = 1.1f,
             SdfgiUseOcclusion = true,
             GlowIntensity = 0.35f,
             GlowBloom = 0.02f,
@@ -213,8 +238,9 @@ public sealed partial class WorldView : Node3D
             FogSkyAffect = 0.15f,
             SsrMaxSteps = 48,
             SsrFadeOut = 2,
-            VolumetricFogLength = 48,
-            VolumetricFogAnisotropy = 0.45f,
+            VolumetricFogLength = 64,
+            VolumetricFogAnisotropy = 0.6f,
+            VolumetricFogGIInject = 0.6f,
             VolumetricFogSkyAffect = 0,
         };
         SetQuality(quality);
@@ -236,7 +262,7 @@ public sealed partial class WorldView : Node3D
 
         m_Sun.RotationDegrees = new Vector3(-light.SunHeight, light.SunYaw, 0);
         m_Sun.LightColor = Read(light.SunColor);
-        m_Sun.LightEnergy = light.SunEnergy;
+        m_Sun.LightEnergy = light.SunEnergy * SunStrength;
         (m_ViewSun.Rotation, m_ViewSun.LightColor) = (m_Sun.Rotation, m_Sun.LightColor);
         // A closed sky makes soft shadows.
         m_Sun.LightAngularDistance = 0.3f + (light.Clouds * 0.5f);
@@ -246,7 +272,7 @@ public sealed partial class WorldView : Node3D
         m_Environment.AmbientLightEnergy = light.Ambient;
         m_Environment.FogLightColor = haze;
         m_Environment.FogDensity = 0.0016f * light.Haze;
-        m_Environment.VolumetricFogDensity = 0.006f * light.Haze;
+        m_Environment.VolumetricFogDensity = 0.009f * light.Haze;
         m_Environment.VolumetricFogAlbedo = haze.Lerp(Colors.White, 0.5f);
     }
 
@@ -254,6 +280,12 @@ public sealed partial class WorldView : Node3D
     {
         if (m_Environment is not null)
         {
+            WorldSurface.SetQuality(quality);
+            m_Film.Visible = quality >= 1;
+            RenderingServer.DirectionalSoftShadowFilterSetQuality(quality switch
+            {
+                0 => RenderingServer.ShadowQuality.SoftVeryLow, 1 => RenderingServer.ShadowQuality.SoftMedium, _ => RenderingServer.ShadowQuality.SoftHigh,
+            });
             m_Environment.SsaoEnabled = quality >= 1;
             m_Environment.GlowEnabled = quality >= 1;
             m_Environment.SsilEnabled = quality >= 2;
@@ -263,6 +295,8 @@ public sealed partial class WorldView : Node3D
             SetShadows(quality);
             if (GetViewport() is Viewport viewport)
             {
+                viewport.ScreenSpaceAA = quality == 0 ? Viewport.ScreenSpaceAAEnum.Disabled : Viewport.ScreenSpaceAAEnum.Smaa;
+                viewport.UseDebanding = quality >= 1;
                 viewport.Msaa3D = quality switch { 0 => Viewport.Msaa.Disabled, 1 => Viewport.Msaa.Msaa2X, _ => Viewport.Msaa.Msaa4X };
             }
         }
@@ -519,6 +553,21 @@ public sealed partial class WorldView : Node3D
             var dust = new SmokeCloud(size * 0.8f, 1.6f, dark: true) { Position = position };
             AddChild(dust);
             m_Dust.Add(dust);
+        }
+    }
+
+    /// <summary>Something has broken, and its parts lie around until the next round.</summary>
+    public void Litter(DecorPiece piece)
+    {
+        (int amount, Vector3 shape, Color color) = DecorView.RemainsOf(piece.Type);
+        m_Impacts.Litter(ToGodot(piece.Center), 0.35f + (piece.Type.Extent.X * 0.7f), amount, shape, color);
+    }
+
+    public void Wade(Vector3 place)
+    {
+        for (int i = 0; i < 3; i++)
+        {
+            m_Impacts.Wade(place + new Vector3((i * 1.1f) - 1, -0.3f, (i % 2 * 0.8f) - 0.4f), 1.5f + i, Eye, 0.3f + (i * 0.35f));
         }
     }
 

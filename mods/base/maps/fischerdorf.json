@@ -2,7 +2,7 @@
   "id": "base:fischerdorf",
   "nameKey": "map.fischerdorf",
   "model": "assets/maps/fischerdorf.glb",
-  "light": {"sunHeight": 30, "sunYaw": 34, "sunColor": "#ffe2bc", "sunEnergy": 1.6, "ambient": 1.0, "zenithColor": "#2d62a3", "horizonColor": "#c6d3da", "clouds": 0.45, "hazeColor": "#bccad2", "haze": 1.6},
+  "light": {"wet": 0.5, "sunHeight": 30, "sunYaw": 34, "sunColor": "#ffe2bc", "sunEnergy": 1.6, "ambient": 1.0, "zenithColor": "#2d62a3", "horizonColor": "#c6d3da", "clouds": 0.45, "hazeColor": "#bccad2", "haze": 1.6},
   "boxes": [
     {"center": [0, 0.55, -16], "size": [64, 5.3, 20], "material": "base:concrete", "visible": false},
     {"center": [0, -0.25, 0], "size": [64, 3.7, 12], "material": "base:concrete", "visible": false},

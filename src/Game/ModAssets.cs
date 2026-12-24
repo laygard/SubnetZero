@@ -21,6 +21,7 @@ public sealed class ModAssets(ModContent content) : IDisposable
     private readonly Dictionary<string, AudioStream?> m_Sounds = [];
     private readonly Dictionary<string, int> m_LastTake = [];
     private readonly Dictionary<string, StandardMaterial3D> m_Surfaces = [];
+    private readonly Dictionary<(string Id, float Wet), ShaderMaterial> m_Walls = [];
 
     /// <summary>All water of the map.</summary>
     public WaterSurface Water { get; } = new();
@@ -151,8 +152,27 @@ public sealed class ModAssets(ModContent content) : IDisposable
         return material;
     }
 
+    /// <summary>The material for walls and grounds of a map, with all details the renderer can show.</summary>
+    /// <param name="wet">0 to 1, see <see cref="MapLight.Wet"/>.</param>
+    public Material Wall(string id, float wet)
+    {
+        StandardMaterial3D simple = Surface(id);
+        if (!WorldSurface.IsPossible || !simple.Uv1Triplanar)
+        {
+            return simple;
+        }
+
+        if (!m_Walls.TryGetValue((id, wet), out ShaderMaterial? material))
+        {
+            MaterialInfo info = content.Materials[id];
+            m_Walls[(id, wet)] = material = WorldSurface.Create(simple, m_Stains, Texture(info.Height), info.Depth, wet);
+        }
+
+        return material;
+    }
+
     /// <summary>Gives the surfaces of a map model the materials of the mods, wherever the names match.</summary>
-    public void UseMapMaterials(Node3D model)
+    public void UseMapMaterials(Node3D model, float wet = 0)
     {
         if (RenderingServer.GetCurrentRenderingMethod() == "gl_compatibility")
         {
@@ -166,7 +186,7 @@ public sealed class ModAssets(ModContent content) : IDisposable
         {
             if (content.Materials.ContainsKey(name))
             {
-                mesh.SetSurfaceOverrideMaterial(index, Surface(name));
+                mesh.SetSurfaceOverrideMaterial(index, Wall(name, wet));
             }
             else if (name == WaterSurface.Name)
             {
@@ -396,7 +416,7 @@ public sealed class ModAssets(ModContent content) : IDisposable
         return ImageTexture.CreateFromImage(image);
     }
 
-    private static float SoftNoise(float x, float y, int cells)
+    internal static float SoftNoise(float x, float y, int cells)
     {
         (int column, int row) = ((int)x, (int)y);
         (float right, float down) = (Mathf.SmoothStep(0, 1, x - column), Mathf.SmoothStep(0, 1, y - row));

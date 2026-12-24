@@ -53,7 +53,7 @@ Stand der Liste des Besitzers. **Ursache** ist im Code geprüft.
 | Map im Switch, wie auf dem Titel der Broschüre | Gebaut: „Switch“ mit zwei Zielbereichen, für alle Modi | Maps |
 | Zufällige Fallen | Fertig: Regel „Zufällige Fallen und Geschenke“, 0 bis 40 je Map, in jedem Modus. Mine, Sprungteller, Mausefalle, Blitz, Sirene, Geschenk | Regeln |
 | Low Gravity und zufällige Gravitation | Fertig: Voreinstellungen „Low Gravity“, „Zufalls-Gravitation“ und „Chaos“, dazu die Regeln einzeln | Regeln |
-| Map beschädigen, mehr Realismus | Geplant: bleibende Schäden je Material, Brandflecken, mehr Kleinkram | Maps |
-| Wasser reagiert | Geplant: Spritzer, Ringe, Kielwasser | Maps |
-| Menüs modern und einfach, jede Einstellung mit Erklärung | Geplant, das Kaufmenü bleibt | Menüs |
+| Map beschädigen, mehr Realismus | Gebaut: Putz, Holz, Metall, Fliesen, Kunststoff und Sand brechen verschieden auf, Trümmer bleiben liegen, Explosionen hinterlassen Brandflecken | Maps |
+| Wasser reagiert | Gebaut: Ringe und Spritzer bei Schritten, Schüssen, Granaten und Trümmern, dazu Lichtmuster am Grund | Maps |
+| Menüs modern und einfach, jede Einstellung mit Erklärung | Gebaut: Reiter, Regler, Schalter und Karten, unten steht die Erklärung. Das Kaufmenü bleibt wie es ist | Menüs |
 | Map-Grenzen ohne dicke Mauern | Geplant: Absperrungen mit unsichtbarer Wand, dahinter geht es sichtbar weiter | Maps |

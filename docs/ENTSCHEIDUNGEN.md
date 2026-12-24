@@ -2,6 +2,18 @@
 
 Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 
+## Phase 12
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Fallen und Geschenke | Als Skript im Grundspiel, Regel von 0 bis 40, Standard aus | Dient zugleich als Beispiel für Mods und stört niemanden, der ernst spielen will. |
+| Wechselnde Schwerkraft | Der Server wechselt sie und sagt sie allen an | Alle fallen gleich, und keiner wird überrascht. |
+| Niemand verlässt die Map | Der Rand der Map hält die Figur auf, auch hoch in der Luft | Bei wenig Schwerkraft springt man sonst über jede Mauer. |
+| Schäden an Wänden | Bleiben 15 Minuten, sind aber nur Bilder und liegende Stücke. Man kann keine Wände durchbrechen | Deckung bleibt für alle gleich, und ein Server mit 32 Spielern muss nichts davon übertragen. |
+| Wasser | Ringe und Spritzer berechnet jeder Rechner selbst | Sie haben keinen Einfluss auf das Spiel. |
+| Menüs | Reiter und Regler, die Erklärung steht immer an derselben Stelle. Ziffern gehen weiter | Lesbar für Neue, schnell für Geübte. |
+| Erklärungen | Ein Test verlangt sie für jede Regel und jede Einstellung eines Modus | Sonst fehlen sie bei der nächsten neuen Regel. |
+
 ## Phase 11: Anzeige und Menüs
 
 | Thema | Entscheidung | Grund |
