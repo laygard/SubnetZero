@@ -133,6 +133,19 @@ BUILDERS = [pistol_standard, pistol_revolver, pistol_burst, pistol_dual, pistol_
 WITHOUT_LEFT_HAND = [knife, machete, crowbar, axe, grenade_frag, grenade_flash, grenade_smoke, *more.GRENADES, charge, *more.OBJECTS, *fun.WITHOUT_LEFT_HAND, *fun.OBJECTS]
 
 
+def close_pictures(target, name):
+    """The large pictures lie next to the model. The game only loads them for the weapon in the own hands, the model itself gets half of the size."""
+    for kind in ("albedo", "normal", "orm"):
+        picture = bpy.data.images[f"{name}_{kind}"]
+        if picture.size[0] <= 1024:
+            continue
+        picture.filepath_raw = os.path.join(target, f"{name}_close_{kind}.jpg")
+        picture.file_format = "JPEG"
+        picture.save(quality=77)
+        picture.scale(1024, 1024)
+        picture.pack()
+
+
 def main():
     arguments = sys.argv[1:]
     folder = os.path.abspath(arguments.pop(0))
@@ -159,7 +172,7 @@ def main():
             close = builder not in WITHOUT_LEFT_HAND or builder in (knife, machete, crowbar, axe, charge)
             # The surfaces take several samples of their own, so few are enough here.
             bpy.context.scene.cycles.samples = 6
-            bake(item, name, 1024 if close else 512)
+            bake(item, name, 2048 if close else 512)
         anchor("muzzle", muzzle, item)
         if builder not in WITHOUT_LEFT_HAND:
             anchor("support_hand", support, item)
@@ -174,7 +187,8 @@ def main():
         # The charge is not a weapon but an object of the tactical mode, and the fun weapons are a mod of their own.
         target = os.path.join(folder, "..", "props") if builder is charge else os.path.join(folder, "..", "..", "..", "fun", "assets") if builder.__module__ == fun.__name__ else folder
         os.makedirs(target, exist_ok=True)
-        export(os.path.join(target, f"{name}.glb"), export_image_quality=80)
+        close_pictures(target, name)
+        export(os.path.join(target, f"{name}.glb"), export_image_quality=84)
         weapon_split.split(os.path.join(target, f"{name}.glb"))
         print(name, triangles(item), "triangles")
         if pictures:

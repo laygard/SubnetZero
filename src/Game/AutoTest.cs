@@ -58,8 +58,8 @@ public sealed partial class AutoTest : Node
         HostName = "Autotest",
         Language = "de",
         Quality = Argument("--quality") == "medium" ? 1 : 0,
-        HostMode = m_Tour is null ? "base:deathmatch" : m_Role switch { "tactical" or "armory" => "base:tactical", "gungame" => "base:gungame", "ttt" => "base:ttt", "prophunt" => "base:prop_hunt", _ => "base:team_deathmatch" },
-        HostMap = m_Tour is null ? "base:testhall" : Argument("--map") ?? (Tour.MapViews.ContainsKey(m_Role) ? $"base:{m_Role}" : m_Role is "tactical" or "armory" ? "base:power_plant" : "base:arena"),
+        HostMode = m_Role == "manage" ? "base:team_deathmatch" : m_Tour is null ? "base:deathmatch" : m_Role switch { "tactical" or "armory" => "base:tactical", "gungame" => "base:gungame", "ttt" => "base:ttt", "prophunt" => "base:prop_hunt", _ => "base:team_deathmatch" },
+        HostMap = m_Role == "manage" ? "base:arena" : m_Tour is null ? "base:testhall" : Argument("--map") ?? (Tour.MapViews.ContainsKey(m_Role) ? $"base:{m_Role}" : m_Role is "tactical" or "armory" ? "base:power_plant" : "base:arena"),
         HostRules = m_Role switch
         {
             "tactical" => new() { ["base:tactical"] = new() { Values = new() { ["start_money"] = 9000, ["buy_time"] = 16 } } },
@@ -72,11 +72,11 @@ public sealed partial class AutoTest : Node
             "ttt" => new() { ["base:ttt"] = new() { Values = new() { ["prepare_time"] = 12 } } },
             _ => [],
         },
-        HostBots = m_Role switch { "tactical" => 10, "gungame" => 7, "mods" => 3, _ => 0 },
-        HostKillLimit = m_Tour is null && m_Role != "mods" ? 1 : 30,
+        HostBots = m_Role switch { "tactical" => 10, "gungame" => 7, "mods" => 3, "manage" => 4, _ => 0 },
+        HostKillLimit = m_Tour is null && m_Role is not ("mods" or "manage") ? 1 : 30,
         // Only the host switches these on. The guest has to get everything from the host.
         Mods = m_Role == "fun" ? ["fun"] : m_Hosting || m_Tour is not null ? ["example_weapon", "example_skin", "example_character", "example_double_jump", "example_map"] : [],
-        Primary = m_Role == "fun" ? "fun:confetti_cannon" : "",
+        Primary = m_Role switch { "fun" => "fun:confetti_cannon", "manage" => "base:rifle_allround", _ => "" },
         Melee = m_Role == "fun" ? "fun:rubber_chicken" : "",
         Character = m_Hosting ? "example_character:robot" : "",
         Skins = m_Tour is null ? [] : new() { ["base:pistol_revolver"] = "example_skin:revolver_gold" },
@@ -135,6 +135,12 @@ public sealed partial class AutoTest : Node
         if (m_Role == "mods")
         {
             DriveMods();
+            return;
+        }
+
+        if (m_Role == "manage")
+        {
+            DriveManage();
             return;
         }
 

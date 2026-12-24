@@ -105,6 +105,9 @@ public sealed partial class WeaponModel : Node3D
     /// <summary>What the hand has to pull before the next shot.</summary>
     public MovingPart? Handle => m_Pump ?? m_Lever ?? m_Bolt;
 
+    /// <summary>The model itself, without hands and additions.</summary>
+    public Node3D? Body => m_Model;
+
     /// <summary>In the first person the whole weapon already moves with the arms.</summary>
     public bool KicksItself { get; set; } = true;
 

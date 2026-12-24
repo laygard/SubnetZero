@@ -15,6 +15,8 @@ public sealed partial class ViewModel
     private float m_PlayAge = NoTrick;
     private int m_Trick;
 
+    public bool IsPlaying => m_PlayAge >= 0;
+
     /// <summary>Starts the next trick. Each time another one comes.</summary>
     public void Play()
     {

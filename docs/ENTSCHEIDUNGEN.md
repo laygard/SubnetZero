@@ -8,7 +8,7 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 |---|---|---|
 | Gegner auf der kleinen Karte | Nur, wen man selbst gerade im Bild hat, danach 1,5 s an der alten Stelle. Nicht durch Wände, Rauch oder geblendet, keine Verkleideten. Sichtungen anderer werden nicht geteilt | Der Client kennt alle Positionen. Die Karte darf nichts zeigen, was der Spieler nicht weiß. |
 | Bild der Map | Aus den Kollisionsquadern berechnet, ohne Dächer | Funktioniert mit jeder Map aus Mods und braucht keine Dateien. |
-| Umrisse der Waffen | Beim ersten Bedarf vom eigenen Modell fotografiert | Auch neue Waffen aus Mods bekommen einen. |
+| Umrisse der Waffen | Fertige Bilder neben den Modellen. Fehlt eins, fotografiert das Spiel das Modell | Alle Bilder sind sofort da, und neue Waffen aus Mods bekommen auch eins. |
 | Trefferrichtung | Der Server schickt nur dem Opfer eine Richtung, nicht den Ort. In TTT auch, aber nicht den Namen | Den Schuss selbst sieht und hört ohnehin jeder. |
 | Lebende Spieler | Nur in Modi mit Runden, nie in TTT | Die Zahl allein würde dort einen Mord verraten. |
 | Freie Kamera | Bei schnellem Neustart immer, in Runden erst, wenn vom eigenen Team niemand mehr lebt, in TTT nie | Alle sitzen im selben Raum. |
@@ -16,6 +16,15 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Menüs von Skripten | Öffnen ohne Maus, `Alt` zeigt sie | Eine Abstimmung mitten im Kampf darf die Sicht nicht wegnehmen. |
 | Roter Rand | Schmal, nur einen Moment lang stark | Gegner am Bildrand müssen sichtbar bleiben. |
 | Farbschwäche | Eigene Farbpaare, zusätzlich verschiedene Formen für Treffer und Punkte auf der Karte | Farbe allein reicht nicht. |
+
+## Phase 11: Waffen
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Scharfe Bilder | Doppelte Auflösung nur für die Waffe in der eigenen Hand, im Hintergrund geladen, ab mittlerer Grafik | Für alle 39 Waffen zugleich wären das über 2 GB Grafikspeicher. |
+| Beschriftung | Eigenes Zeichen, erfundener Name, Kaliber und Nummer | Keine echten Hersteller. |
+| Namen | Ein englischer Name für alle Sprachen | Wunsch des Besitzers. |
+| Spielereien mit der Waffe | Nur auf dem eigenen Bildschirm, jeder Schuss bricht sie ab | Sie dürfen nie einen Nachteil bringen. |
 
 ## Phase 11: Körper, Klang und Umgebung
 

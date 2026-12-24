@@ -337,8 +337,13 @@ def bore(y0, y1, radius, z, x=0.0, sides=28, material=None):
 # ---------- Small parts ----------
 
 def pin(y, z, x, m, radius=0.0028, sides=12):
-    """End of a pushed-in pin on both sides."""
-    return [sideways_peg(side, y, z, x, radius, m["steel"], sides) for side in (-1, 1)]
+    """End of a pushed-in pin on both sides: dark, with a bright rim and a small dent from the lathe."""
+    parts = []
+    for side in (-1, 1):
+        head = lathe([(-0.001, radius), (0.0005, radius), (0.0009, radius - 0.0005), (0.0009, radius * 0.42), (0.0003, radius * 0.2)], 0, m["park"], sides=sides)
+        rim = lathe([(-0.0002, radius + 0.0005), (0.00012, radius + 0.0005), (0.00012, radius)], 0, m["dark"], sides=sides)
+        parts += move([head, rim], Matrix.Translation((side * x, y, z)) @ Matrix.Rotation(math.radians(-90 * side), 4, "Z"))
+    return parts
 
 
 def sideways_peg(side, y, z, x, radius, material, sides=16, height=0.0009):
@@ -353,7 +358,7 @@ def bolt_head(y, z, x, m, radius=0.0036, side=1, material="park"):
     return move([item, hole], Matrix.Translation((side * x, y, z)) @ Matrix.Rotation(math.radians(-90 * side), 4, "Z"))
 
 
-def slot_screw(y, z, x, m, radius=0.0036, side=1, turn=20.0, material="steel"):
+def slot_screw(y, z, x, m, radius=0.0036, side=1, turn=20.0, material="blued"):
     item = lathe([(-0.003, radius), (0.0008, radius), (0.0014, radius * 0.8)], 0, m[material], sides=20)
     line = box((0, 0.00125, 0), (radius * 0.32, 0.0008, radius * 1.75), m["dark"], 0.0)
     move(line, Matrix.Rotation(math.radians(turn + 40 * side), 4, "Y"))
@@ -370,9 +375,26 @@ def joint(y0, z0, y1, z1, x, m, width=0.0007):
     return parts
 
 
+# What is engraved on the left side. Everything is invented, the crossed zero is the sign of the game.
+ENGRAVED = {
+    "pistol_standard": ("FINCH 9", "9 MM"), "pistol_revolver": ("MULE 44", "CAL .44"), "pistol_burst": ("WOODPECKER 9", "9 MM"), "pistol_dual": ("DUET 9", "9 MM"),
+    "pistol_silenced": ("OWLET 9", "9 MM"), "pistol_auto": ("HORNET 9", "9 MM"), "shotgun_pump": ("BEAVER 12", "CAL 12"), "shotgun_sawed": ("FERRET 12", "CAL 12"),
+    "shotgun_semi": ("MARTEN 12", "CAL 12"), "shotgun_auto": ("GLUTTON 12", "CAL 12"), "smg_compact": ("WASP 9", "9 MM"), "smg_cheap": ("MIDGE 45", "CAL .45"),
+    "smg_fast": ("DRAGONFLY 10", "10 MM"), "smg_silenced": ("MOTH 9", "9 MM"), "smg_large": ("LOCUST 9", "9 MM"), "smg_piercing": ("STINGRAY 5", "5 MM"),
+    "rifle_allround": ("KESTREL R5", "5.6 MM"), "rifle_heavy": ("BOAR R7", "7.6 MM"), "rifle_budget": ("OWL A1", "5.6 MM"), "rifle_budget_b": ("JACKDAW B2", "5.6 MM"),
+    "rifle_burst": ("CRANE B3", "7.6 MM"), "rifle_silenced": ("NIGHTJAR S4", "7.6 MM"), "rifle_scoped": ("SPARROWHAWK V8", "5.6 MM"), "sniper_light": ("HERON 30", "7.6 MM"),
+    "sniper_heavy": ("HORIZON 50", "12.7 MM"), "sniper_auto": ("GOSHAWK A2", "7.6 MM"), "sniper_auto_b": ("BUZZARD D8", "7.6 MM"), "sniper_lever": ("OCELOT 38", "CAL .38"),
+    "mg_light": ("HAMSTER L5", "5.6 MM"), "mg_medium": ("WALRUS M6", "7.6 MM"), "mg_heavy": ("BUFFALO X9", "7.6 MM"),
+}
+
+
 def number(name, y, z, size, x, m):
-    """Always the same invented number for the same weapon."""
-    return marking(f"SZ {zlib.crc32(name.encode()) % 9000 + 1000}", y, z, size, x, m["mark_light"])
+    """Name, calibre and always the same invented number for the same weapon."""
+    serial = f"SZ {zlib.crc32(name.encode()) % 9000 + 1000}"
+    if name not in ENGRAVED:
+        return marking(serial, y, z, size, x, m["mark_light"])
+    title, calibre = ENGRAVED[name]
+    return [marking(f"\u00d8 {title}", y, z + size * 0.42, size * 0.86, x, m["mark_light"]), marking(f"{calibre}   {serial}", y, z - size * 0.48, size * 0.5, x, m["mark_light"])]
 
 
 def sling_eye(y, z, m, radius=0.0085, turn=0):
@@ -527,6 +549,9 @@ def selector(y, z, x, m, angle=0.0, length=0.019, side=-1, dots=True):
             dot = lathe([(-0.001, 0.0012), (0.00025, 0.0012)], 0, m[material], sides=12)
             move(dot, turn @ Matrix.Translation((r * math.cos(math.radians(a)) * -1, 0, r * math.sin(math.radians(a)))))
             parts.append(dot)
+            if side < 0:
+                where = (turn @ Matrix.Translation((-0.0138 * math.cos(math.radians(a)), 0, 0.0138 * math.sin(math.radians(a))))).to_translation()
+                parts.append(marking("S" if material == "white" else "F", where.y, where.z, 0.0042, x, m["mark_light"]))
     return parts
 
 
@@ -578,14 +603,37 @@ def grip(m, material="polymer", top=0.02, length=0.108, lean=17.0, width=0.0295,
     """Pistol grip of a rifle: rounded back, slight swell for the palm, rough panels. The hand sits at the origin."""
     slope = math.tan(math.radians(lean))
     rows = []
-    for t, d, w, back in ((0.0, depth * 1.12, width * 0.93, 0.86), (0.12, depth * 1.02, width * 0.95, 0.84), (0.26, depth * 0.95, width, 0.84), (0.46, depth * 0.97, width + swell, 0.88), (0.68, depth * 0.98, width + swell * 0.8, 0.88), (0.88, depth, width, 0.88), (1.0, depth * 1.03, width * 0.98, 0.88)):
+    shape = ((0.0, 1.12, 0.93, 0.0, 0.86), (0.12, 1.02, 0.95, 0.0, 0.84), (0.26, 0.95, 1.0, 0.0, 0.84), (0.46, 0.97, 1.0, 1.0, 0.88), (0.68, 0.98, 1.0, 0.8, 0.88), (0.88, 1.0, 1.0, 0.0, 0.88), (1.0, 1.03, 0.98, 0.0, 0.88))
+
+    def at(t):
+        """Middle, depth, width, share of the back and tilt at one height, from 0 at the top to 1."""
+        i = max(k for k in range(len(shape) - 1) if shape[k][0] <= t)
+        a, b = shape[i], shape[i + 1]
+        f = (t - a[0]) / (b[0] - a[0])
+        f = f * f * (3 - 2 * f)
+        d, w, s, back = (a[k] + (b[k] - a[k]) * f for k in range(1, 5))
         z = top - length * t
-        # Shallow hollows for the fingers at the front
-        rows.append(P(y - (top - z) * slope * (0.55 + 0.45 * t) + 0.002, z, d, w * 0.84, 0.0085, w * back, 0.0125, -lean * (0.35 + 0.65 * t)))
-    item = column(rows, m[material], smooth=2, steps=4, cap=0.0015)
+        return y - (top - z) * slope * (0.55 + 0.45 * t) + 0.002, z, depth * d, width * w + swell * s, back, -lean * (0.35 + 0.65 * t)
+
+    steps = 26
+    for i in range(steps + 1):
+        t = i / steps
+        middle, z, d, w, back, tilt = at(t)
+        # Hollows for three fingers, only at the front
+        hollow = 0.0021 * (1 - math.cos(2 * math.pi * (t - 0.22) / 0.225)) / 2 if 0.22 < t < 0.895 else 0.0
+        rows.append(P(middle - hollow / 2, z, d - hollow, w * 0.84, 0.0085, w * back, 0.0125, tilt))
+    item = column(rows, m[material], smooth=1, steps=4, cap=0.0015)
     if texture:
         paint(item, m[texture], lambda p, n: top - length * 0.93 < p.z < top - length * 0.25 and abs(n.z) < 0.6)
     parts = [item]
+    if texture and "stipple" in texture:
+        # Ribs across the panel, so that a wet hand does not slip
+        for i in range(9):
+            t = 0.33 + i * 0.062
+            middle, z, d, w, back, tilt = at(t)
+            for side in (-1, 1):
+                rib = move(box((0, 0, 0), (0.0022, d * (0.5 - 0.012 * abs(i - 4)), 0.0026), m[material], 0.0008, 0, 1), Matrix.Rotation(math.radians(tilt), 4, "X"))
+                parts.append(shift(rib, side * (w * (0.84 + back) / 4 - 0.0004), middle - d * 0.04, z))
     if beaver:
         parts.append(body([S(y - 0.043, top - 0.006, top + 0.004, width * 0.62, 0.003), S(y - 0.03, top - 0.013, top + 0.008, width * 0.84, 0.005), S(y + 0.005, top - 0.012, top + 0.009, width * 0.9, 0.004)], m[material], 3))
     if base:
@@ -667,6 +715,11 @@ def magazine(m, y, top, length, depth, width, bend=0.0, lean=0.0, style="steel",
             fy, fz, a = at(start + 0.018 + usable * i / (number_ - 1), depth / 2)
             parts.append(shift(move(box((0, 0, 0), (width * 0.62, 0.0022, 0.0062), m[material], 0.0009, 0, 1), Matrix.Rotation(math.radians(a), 4, "X")), 0, fy, fz))
         parts += [along_rib(-depth * 0.41, start + 0.012, length - 0.012, 0.002, 0.0009)]
+        for i in range(5):
+            # Windows that show the rounds
+            py, pz, a = at(start + 0.026 + usable * (0.1 + 0.19 * i), -depth * 0.34)
+            for side in (-1, 1):
+                parts += [sideways_peg(side, py, pz, width / 2 - 0.0006, 0.0024, m["dark"], 12, 0.0009), sideways_peg(side, py, pz, width / 2 - 0.0004, 0.0016, m["brass"], 12, 0.0009)]
     else:
         parts += [along_rib(-depth * 0.36, start + 0.006, length - 0.004, depth * 0.09, 0.0007)]
         for i in range(5):

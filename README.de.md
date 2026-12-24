@@ -72,7 +72,7 @@ Spielen und sagen, was hakt, hilft am meisten: einfach ein [Issue](https://githu
 
 - [Spielanleitung](docs/SPIELANLEITUNG.md), [Server](docs/SERVER.md), [Mod-Anleitung](docs/MODS.md), [Waffen](docs/WAFFEN.md)
 - [Konzept](docs/SubnetZero-Konzept.md), [Bauauftrag](docs/SubnetZero-Bauauftrag.md), [Entscheidungen](docs/ENTSCHEIDUNGEN.md)
-- Testanleitungen: [Phase 1](docs/TEST-PHASE-1.md), [Phase 2](docs/TEST-PHASE-2.md), [Phase 3](docs/TEST-PHASE-3.md), [Phase 4](docs/TEST-PHASE-4.md), [Phase 5](docs/TEST-PHASE-5.md), [Phase 6](docs/TEST-PHASE-6.md), [Phase 7](docs/TEST-PHASE-7.md), [Phase 8](docs/TEST-PHASE-8.md), [Phase 9](docs/TEST-PHASE-9.md)
+- Testanleitungen: [Phase 1](docs/TEST-PHASE-1.md), [Phase 2](docs/TEST-PHASE-2.md), [Phase 3](docs/TEST-PHASE-3.md), [Phase 4](docs/TEST-PHASE-4.md), [Phase 5](docs/TEST-PHASE-5.md), [Phase 6](docs/TEST-PHASE-6.md), [Phase 7](docs/TEST-PHASE-7.md), [Phase 8](docs/TEST-PHASE-8.md), [Phase 9](docs/TEST-PHASE-9.md), [Phase 11](docs/TEST-PHASE-11.md)
 
 </details>
 

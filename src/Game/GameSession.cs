@@ -129,6 +129,9 @@ public sealed partial class GameSession : Node3D
 
     public bool MenuOpen { get; set; }
 
+    /// <summary>A trick with the weapon is going on.</summary>
+    public bool IsPlayingWithWeapon => m_ViewModel.IsPlaying;
+
     /// <summary>False while a full menu is open: the player stands still, but the game goes on.</summary>
     public bool HasControl { get; set; } = true;
 
@@ -656,7 +659,7 @@ public sealed partial class GameSession : Node3D
             m_Spinning = false;
             m_LastSpin = 0;
             Weapon weapon = m_Client.ActiveWeapon;
-            m_ViewModel.Equip(m_Assets!, weapon, PlayerFigure.SkinFor(m_Client.Content, m_Look, weapon.Id), CreateArms());
+            m_ViewModel.Equip(m_Assets!, weapon, PlayerFigure.SkinFor(m_Client.Content, m_Look, weapon.Id), CreateArms(), sharp: m_Settings.Quality >= 1);
             m_World.PrepareViewModel(m_ViewModel);
         }
 

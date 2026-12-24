@@ -35,6 +35,7 @@ public sealed partial class ViewModel : Node3D
     private Node3D? m_Right;
     private MeshInstance3D? m_Dot;
     private Weapon? m_Shown;
+    private CloseUp? m_CloseUp;
     private Vector3 m_LeftRest;
     private Vector3 m_RightRest;
     private float m_Raise;
@@ -70,7 +71,8 @@ public sealed partial class ViewModel : Node3D
 
     /// <summary>Another weapon comes from below.</summary>
     /// <param name="arms">Arms of the own figure, or null.</param>
-    public void Equip(ModAssets assets, Weapon weapon, SkinInfo? skin, Node3D? arms)
+    /// <param name="sharp">With the large pictures, as soon as they are loaded.</param>
+    public void Equip(ModAssets assets, Weapon weapon, SkinInfo? skin, Node3D? arms, bool sharp)
     {
         m_Model?.QueueFree();
         m_Cartridge?.QueueFree();
@@ -78,6 +80,8 @@ public sealed partial class ViewModel : Node3D
         m_Shown = weapon;
         m_Model = new WeaponModel(assets, weapon, skin) { KicksItself = false };
         m_Weapon.AddChild(m_Model);
+        m_CloseUp = sharp ? assets.CloseUpOf(weapon.Model) : null;
+        ShowCloseUp();
         if (weapon.CanAim && weapon.Aim?.Dot == true)
         {
             m_Dot = new MeshInstance3D
@@ -100,6 +104,15 @@ public sealed partial class ViewModel : Node3D
         m_Raise = 1;
         (m_Kick, m_KickShown, m_Aim, m_Bump) = (0, 0, 0, 0);
         (m_ReloadShare, m_BlowAge, m_ThrowAge) = (-1, 10, 10);
+    }
+
+    private void ShowCloseUp()
+    {
+        if (m_CloseUp is not null && m_Model?.Body is Node3D body && m_CloseUp.Advance())
+        {
+            m_CloseUp.Dress(body);
+            m_CloseUp = null;
+        }
     }
 
     /// <summary>Everything that starts with an own shot, blow or throw.</summary>
@@ -148,6 +161,7 @@ public sealed partial class ViewModel : Node3D
             return;
         }
 
+        ShowCloseUp();
         m_Time += delta;
         m_Aim = Mathf.Lerp(m_Aim, Mathf.SmoothStep(0, 1, state.AimShare), Approach(45, delta));
         m_Raise = Mathf.Max(0, m_Raise - (delta / RaiseSeconds));

@@ -24,7 +24,45 @@ public sealed class ModAssets(ModContent content) : IDisposable
     private ShaderMaterial? m_Water;
     private static readonly ImageTexture m_Stains = CreateStains();
 
+    // The ones used last are at the end. A player carries only a few weapons at a time.
+    private readonly List<(string Model, CloseUp Pictures)> m_CloseUps = [];
+
     public ModContent Content => content;
+
+    /// <summary>Larger pictures for a model right in front of the eyes, or null if the mod brings none. They load in the background.</summary>
+    public CloseUp? CloseUpOf(string? model)
+    {
+        const int most = 5;
+        if (string.IsNullOrEmpty(model))
+        {
+            return null;
+        }
+
+        int index = m_CloseUps.FindIndex(entry => entry.Model == model);
+        if (index >= 0)
+        {
+            (string Model, CloseUp Pictures) known = m_CloseUps[index];
+            m_CloseUps.RemoveAt(index);
+            m_CloseUps.Add(known);
+            return known.Pictures;
+        }
+
+        string start = model[..^Path.GetExtension(model).Length];
+        string[] files = [$"{start}_close_albedo.jpg", $"{start}_close_normal.jpg", $"{start}_close_orm.jpg"];
+        if (!files.All(content.Exists))
+        {
+            return null;
+        }
+
+        var pictures = new CloseUp([.. files.Select(content.Locate)]);
+        m_CloseUps.Add((model, pictures));
+        if (m_CloseUps.Count > most)
+        {
+            m_CloseUps.RemoveAt(0);
+        }
+
+        return pictures;
+    }
 
     public void Dispose()
     {
@@ -269,7 +307,7 @@ public sealed class ModAssets(ModContent content) : IDisposable
     public static IEnumerable<T> FindAll<T>(Node root)
         where T : Node => root.FindChildren("*", typeof(T).Name, true, false).OfType<T>();
 
-    private static void ForEachSurface(Node3D model, Action<MeshInstance3D, int, string, StandardMaterial3D?> action)
+    internal static void ForEachSurface(Node3D model, Action<MeshInstance3D, int, string, StandardMaterial3D?> action)
     {
         IEnumerable<MeshInstance3D> meshes = FindAll<MeshInstance3D>(model);
         foreach (MeshInstance3D mesh in model is MeshInstance3D self ? meshes.Prepend(self) : meshes)
