@@ -8,7 +8,7 @@ using Godot;
 namespace SubnetZero.Game;
 
 /// <summary>
-/// The large pictures of one model: color, structure and shine. Only the weapon in the own hands is close enough to need them.
+/// The large pictures of one model: color, structure and shine. Only the weapon in the own hands and the arms that hold it are close enough to need them.
 /// Reading takes too long for one frame, so it happens in the background, and the model keeps its small pictures until then.
 /// </summary>
 public sealed class CloseUp
