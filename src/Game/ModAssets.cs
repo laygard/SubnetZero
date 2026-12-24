@@ -28,7 +28,7 @@ public sealed class ModAssets(ModContent content) : IDisposable
 
     private static readonly ImageTexture m_Stains = CreateStains();
 
-    // The ones used last are at the end. A player carries only a few weapons at a time.
+    // The ones used last are at the end. A player carries only a few weapons at a time, and there are the own arms.
     private readonly List<(string Model, CloseUp Pictures)> m_CloseUps = [];
 
     public ModContent Content => content;
@@ -36,7 +36,7 @@ public sealed class ModAssets(ModContent content) : IDisposable
     /// <summary>Larger pictures for a model right in front of the eyes, or null if the mod brings none. They load in the background.</summary>
     public CloseUp? CloseUpOf(string? model)
     {
-        const int most = 5;
+        const int most = 6;
         if (string.IsNullOrEmpty(model))
         {
             return null;

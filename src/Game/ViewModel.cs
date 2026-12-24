@@ -36,6 +36,8 @@ public sealed partial class ViewModel : Node3D
     private MeshInstance3D? m_Dot;
     private Weapon? m_Shown;
     private CloseUp? m_CloseUp;
+    private CloseUp? m_ArmsCloseUp;
+    private Node3D? m_Arms;
     private Vector3 m_LeftRest;
     private Vector3 m_RightRest;
     private float m_Raise;
@@ -71,8 +73,9 @@ public sealed partial class ViewModel : Node3D
 
     /// <summary>Another weapon comes from below.</summary>
     /// <param name="arms">Arms of the own figure, or null.</param>
+    /// <param name="armsModel">The file they come from.</param>
     /// <param name="sharp">With the large pictures, as soon as they are loaded.</param>
-    public void Equip(ModAssets assets, Weapon weapon, SkinInfo? skin, Node3D? arms, bool sharp)
+    public void Equip(ModAssets assets, Weapon weapon, SkinInfo? skin, Node3D? arms, string? armsModel, bool sharp)
     {
         m_Model?.QueueFree();
         m_Cartridge?.QueueFree();
@@ -81,7 +84,8 @@ public sealed partial class ViewModel : Node3D
         m_Model = new WeaponModel(assets, weapon, skin) { KicksItself = false };
         m_Weapon.AddChild(m_Model);
         m_CloseUp = sharp ? assets.CloseUpOf(weapon.Model) : null;
-        ShowCloseUp();
+        m_ArmsCloseUp = sharp && arms is not null ? assets.CloseUpOf(armsModel) : null;
+        m_Arms = arms;
         if (weapon.CanAim && weapon.Aim?.Dot == true)
         {
             m_Dot = new MeshInstance3D
@@ -100,6 +104,8 @@ public sealed partial class ViewModel : Node3D
             AddArms(m_Model, weapon, arms);
         }
 
+        ShowCloseUp();
+
         m_PlayAge = NoTrick;
         m_Raise = 1;
         (m_Kick, m_KickShown, m_Aim, m_Bump) = (0, 0, 0, 0);
@@ -112,6 +118,12 @@ public sealed partial class ViewModel : Node3D
         {
             m_CloseUp.Dress(body);
             m_CloseUp = null;
+        }
+
+        if (m_ArmsCloseUp is not null && m_Arms is not null && m_ArmsCloseUp.Advance())
+        {
+            m_ArmsCloseUp.Dress(m_Arms);
+            m_ArmsCloseUp = null;
         }
     }
 

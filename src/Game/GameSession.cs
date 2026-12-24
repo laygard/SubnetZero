@@ -669,7 +669,7 @@ public sealed partial class GameSession : Node3D
             m_Spinning = false;
             m_LastSpin = 0;
             Weapon weapon = m_Client.ActiveWeapon;
-            m_ViewModel.Equip(m_Assets!, weapon, PlayerFigure.SkinFor(m_Client.Content, m_Look, weapon.Id), CreateArms(), sharp: m_Settings.Quality >= 1);
+            m_ViewModel.Equip(m_Assets!, weapon, PlayerFigure.SkinFor(m_Client.Content, m_Look, weapon.Id), CreateArms(out string? armsModel), armsModel, sharp: m_Settings.Quality >= 1);
             m_World.PrepareViewModel(m_ViewModel);
         }
 
@@ -694,11 +694,12 @@ public sealed partial class GameSession : Node3D
         m_ViewModel.Update(new ViewFrame(state, m_Client.ActiveWeapon, m_Client.Session.TickRate, alpha, turned, Hidden: !m_Client.Alive || m_Disguise is not null), delta);
     }
 
-    private Node3D? CreateArms()
+    private Node3D? CreateArms(out string? model)
     {
         IReadOnlyList<CharacterInfo> characters = m_Client.Content.Characters;
         CharacterInfo? character = m_Look.Character < characters.Count ? characters[m_Look.Character] : null;
-        if (m_Assets!.CreateModel(character?.Arms) is not Node3D arms)
+        model = character?.Arms;
+        if (m_Assets!.CreateModel(model) is not Node3D arms)
         {
             return null;
         }
