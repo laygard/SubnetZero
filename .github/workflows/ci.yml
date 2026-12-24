@@ -114,7 +114,7 @@ jobs:
           path: examples/example_streak/bin/example_streak
       - name: Screenshots with software rendering
         continue-on-error: true
-        timeout-minutes: 26
+        timeout-minutes: 12
         run: |
           set -uo pipefail
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri > /dev/null
@@ -129,15 +129,6 @@ jobs:
           XDG_DATA_HOME="$RUNNER_TEMP/shots-mods" timeout 200 xvfb-run -a -s "-screen 0 960x540x24" godot --path src/Game --audio-driver Dummy \
             --rendering-method gl_compatibility --windowed --resolution 960x540 \
             -- --autotest mods --code-mod "$PWD/examples/example_streak/bin/example_streak" --screenshots "$PWD/screenshots" > shots-mods.log 2>&1
-          # Two at a time, more would slow each other down.
-          for pair in "tour tactical" "gungame armory" "ttt prophunt" "fun freibad" "karawanserei fischerdorf" "switch"; do
-            for role in $pair; do
-              XDG_DATA_HOME="$RUNNER_TEMP/$role" timeout 330 xvfb-run -a -s "-screen 0 960x540x24" godot --path src/Game --audio-driver Dummy \
-                --rendering-method gl_compatibility --windowed --resolution 960x540 \
-                -- --autotest $role --screenshots "$PWD/screenshots" > shots-$role.log 2>&1 &
-            done
-            wait
-          done
           grep -hE -A2 "AUTOTEST|screenshot|layout|ERROR" shots-*.log
       - uses: actions/upload-artifact@v7
         with:
@@ -166,20 +157,26 @@ jobs:
           path: builds/linux.tar.gz
           if-no-files-found: error
 
-  # The renderer that players see, calculated without a graphics card. Several small jobs, so that nobody waits long.
+  # The game as players see it, calculated without a graphics card. Several small jobs, so that nobody waits long.
   real-pictures:
     name: Pictures (${{ matrix.folder }}, ${{ matrix.roles }})
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { folder: forward, quality: medium, roles: "switch freibad" }
-          - { folder: forward, quality: medium, roles: "karawanserei fischerdorf" }
-          - { folder: forward, quality: medium, roles: "power_plant arena" }
-          - { folder: forward, quality: medium, roles: "prophunt manage" }
-          - { folder: high, quality: high, roles: "power_plant" }
-          - { folder: high, quality: high, roles: "fischerdorf" }
-          - { folder: high, quality: high, roles: "freibad" }
+          - { folder: forward, quality: medium, roles: "switch freibad", with: "--rendering-driver vulkan --rendering-method forward_plus" }
+          - { folder: forward, quality: medium, roles: "karawanserei fischerdorf", with: "--rendering-driver vulkan --rendering-method forward_plus" }
+          - { folder: forward, quality: medium, roles: "power_plant arena", with: "--rendering-driver vulkan --rendering-method forward_plus" }
+          - { folder: forward, quality: medium, roles: "prophunt manage", with: "--rendering-driver vulkan --rendering-method forward_plus" }
+          - { folder: high, quality: high, roles: "power_plant", with: "--rendering-driver vulkan --rendering-method forward_plus" }
+          - { folder: high, quality: high, roles: "fischerdorf", with: "--rendering-driver vulkan --rendering-method forward_plus" }
+          - { folder: high, quality: high, roles: "freibad", with: "--rendering-driver vulkan --rendering-method forward_plus" }
+          - { folder: high, quality: high, roles: "karawanserei", with: "--rendering-driver vulkan --rendering-method forward_plus" }
+          # The simple renderer for old computers
+          - { folder: ., quality: low, roles: "tour tactical", with: "--rendering-method gl_compatibility" }
+          - { folder: ., quality: low, roles: "gungame armory", with: "--rendering-method gl_compatibility" }
+          - { folder: ., quality: low, roles: "ttt prophunt", with: "--rendering-method gl_compatibility" }
+          - { folder: ., quality: low, roles: "fun freibad", with: "--rendering-method gl_compatibility" }
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -226,11 +223,11 @@ jobs:
         continue-on-error: true
         run: |
           set -uo pipefail
-          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb mesa-vulkan-drivers > /dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri mesa-vulkan-drivers > /dev/null
           mkdir -p screenshots/${{ matrix.folder }}
           for role in ${{ matrix.roles }}; do
             XDG_DATA_HOME="$RUNNER_TEMP/$role" timeout 420 xvfb-run -a -s "-screen 0 960x540x24" godot --path src/Game --audio-driver Dummy \
-              --rendering-driver vulkan --rendering-method forward_plus --windowed --resolution 960x540 \
+              ${{ matrix.with }} --windowed --resolution 960x540 \
               -- --autotest $role --quality ${{ matrix.quality }} --screenshots "$PWD/screenshots/${{ matrix.folder }}" > shots-$role.log 2>&1 || tail -n 5 shots-$role.log
           done
           grep -hE -A3 "Vulkan|AUTOTEST|screenshot|ERROR" shots-*.log
