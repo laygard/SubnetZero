@@ -36,6 +36,15 @@ Woher du das Spiel bekommst, steht in der [Anleitung zu Phase 1](TEST-PHASE-1.md
 | 1 | Auf jeder Map am Rand entlanglaufen | Zäune, Absperrungen und Trümmer statt dicker Mauern, dahinter geht es sichtbar weiter |
 | 2 | Versuchen, darüberzuspringen, auch mit „Low Gravity“ | Geht nicht, und man bleibt nirgends hängen |
 
+## Grafik und Hühner
+
+| Nr. | Schritt | Erwartet |
+|:---:|---|---|
+| 1 | Kraftwerk auf „Mittel“, dann auf „Hoch“ | Pfützen spiegeln, Pflaster und Ziegel haben Tiefe |
+| 2 | Bilder pro Sekunde auf beiden Stufen notieren | Unter 60 auf deiner Grafikkarte bitte melden |
+| 3 | Im Fischerdorf zum Kirchplatz oder ans westliche Ende des Kais gehen | Hühner und Küken laufen herum und picken |
+| 4 | In ihre Nähe schießen, dann eins treffen | Sie gackern und flüchten. Ein getroffenes verliert Federn und flattert davon |
+
 ## Darauf kommt es an
 
 - Flüssigkeit auf deiner Grafikkarte, vor allem nach langem Schießen.

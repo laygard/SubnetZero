@@ -56,4 +56,7 @@ Stand der Liste des Besitzers. **Ursache** ist im Code geprüft.
 | Map beschädigen, mehr Realismus | Gebaut: Putz, Holz, Metall, Fliesen, Kunststoff und Sand brechen verschieden auf, Trümmer bleiben liegen, Explosionen hinterlassen Brandflecken | Maps |
 | Wasser reagiert | Gebaut: Ringe und Spritzer bei Schritten, Schüssen, Granaten und Trümmern, dazu Lichtmuster am Grund | Maps |
 | Menüs modern und einfach, jede Einstellung mit Erklärung | Gebaut: Reiter, Regler, Schalter und Karten, unten steht die Erklärung. Das Kaufmenü bleibt wie es ist | Menüs |
-| Map-Grenzen ohne dicke Mauern | Geplant: Absperrungen mit unsichtbarer Wand, dahinter geht es sichtbar weiter | Maps |
+| Map-Grenzen ohne dicke Mauern | Gebaut: Zäune, Absperrungen und Trümmer, dahinter geht es sichtbar weiter | Maps |
+| Grafik und Details näher an großen Produktionen | Erster Schritt gebaut: Licht, Oberflächen, Pfützen, Kanten. Pflanzen und Figuren in Arbeit | Grafik |
+| Bäume und Büsche realistischer | In Arbeit | Grafik |
+| Hühner im Fischerdorf | Gebaut: laufen, picken, gackern, flüchten | Maps |

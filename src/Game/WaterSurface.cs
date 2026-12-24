@@ -62,7 +62,7 @@ public sealed class WaterSurface
                 float gap = far - front;
                 float wide = 0.16 + age * 0.22;
                 float strength = rings[i].w * exp(-age * 0.8) * exp(-(gap * gap) / (wide * wide));
-                sum += way / max(far, 0.02) * cos(gap * 15.0) * strength * 0.55;
+                sum += way / max(far, 0.02) * cos(gap * 15.0) * strength * 0.42;
                 foam += smoothstep(0.45, 1.6, strength * (0.6 + 0.4 * sin(far * 31.0 + atan(way.y, way.x) * 9.0)));
             }
             vec3 up = normalize(vec3(-sum.x, 1.0, -sum.y));
@@ -70,7 +70,7 @@ public sealed class WaterSurface
             // Flat views reflect, steep ones show the ground.
             float flat_view = pow(1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 3.0);
             float bright = light_lines(place + sum * 1.5) * (1.0 - flat_view);
-            ALBEDO = mix(shallow, deep, flat_view) + vec3(0.55, 0.62, 0.55) * bright + vec3(foam * 0.5);
+            ALBEDO = mix(shallow, deep, flat_view) + vec3(0.55, 0.62, 0.55) * bright + vec3(foam * 0.28);
             ROUGHNESS = mix(0.05, 0.5, clamp(foam, 0.0, 1.0));
             SPECULAR = 0.6;
             ALPHA = clamp(mix(0.38, 0.88, flat_view) + bright * 0.18 + foam * 0.35, 0.0, 0.96);
