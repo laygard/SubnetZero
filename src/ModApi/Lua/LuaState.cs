@@ -7,7 +7,8 @@ namespace SubnetZero.ModApi.Lua;
 
 /// <summary>Limits for one mod.</summary>
 /// <param name="StepsPerCall">Roughly the number of executed statements, calls and loop rounds.</param>
-public sealed record LuaLimits(long StepsPerCall = 2_000_000, int MillisecondsPerCall = 50, long MemoryBytes = 64L << 20, int MaxTextLength = 1 << 20);
+/// <param name="MillisecondsPerCall">Generous, because a busy computer can hold up a harmless script. The steps are the real limit.</param>
+public sealed record LuaLimits(long StepsPerCall = 2_000_000, int MillisecondsPerCall = 200, long MemoryBytes = 64L << 20, int MaxTextLength = 1 << 20);
 
 /// <summary>
 /// One isolated script environment. Scripts can only reach what is put into <see cref="Globals"/>:
