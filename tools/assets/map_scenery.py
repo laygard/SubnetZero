@@ -5,6 +5,7 @@ import numpy as np
 
 import map_kit as kit
 from geometry import linear, quads, unit
+from houses import gabled  # noqa: F401
 from leaf_sheet import window
 from map_kit import mesh, random
 from plants import BARK, bush, conifer, limb, tree  # noqa: F401
@@ -35,8 +36,8 @@ def leaf_cards(places, facing, size, tint, light, loose=0.55, kind="bush"):
     corners = np.stack([places - side * half - up * half, places + side * half - up * half, places + side * half + up * half, places - side * half + up * half], 1)
     first = np.arange(count) * 4
     faces = np.concatenate([np.stack([first, first + 1, first + 2], 1), np.stack([first, first + 2, first + 3], 1)])
-    tone = np.clip(np.array(tint) * light[:, None] + random.uniform(-9, 9, (count, 1)) * (1.2, 0.4, -0.9), 5, 255)
-    tints = np.clip(np.stack([tone * 0.72, tone * 0.72, tone * 1.12, tone * 1.12], 1), 0, 255)
+    tone = np.clip(np.array(tint) * light[:, None] + random.uniform(-5, 5, (count, 1)) * (1.2, 0.4, -0.9), 5, 255)
+    tints = np.clip(np.stack([tone * 0.8, tone * 0.8, tone * 1.1, tone * 1.1], 1), 0, 255)
     normals = np.repeat(facing * 0.7 + (0, 0.6, 0), 4, axis=0)
     u0, v0, u1, v1 = window(kind)
     colored("leaves", corners.reshape(-1, 3), normals, faces, tints.reshape(-1, 3), np.tile([(u0, v1), (u1, v1), (u1, v0), (u0, v0)], (count, 1)))
@@ -68,6 +69,10 @@ def outside(plan, reach, y, material, tint, step=26):
         mesh.sheet((x0, y, z1), (1, 0, 0), (0, 0, -1), x1 - x0, z1 - z0, material, tint, step)
 
 
+def unit_rows(values):
+    return values / np.maximum(np.linalg.norm(values, axis=1, keepdims=True), 1e-6)
+
+
 def palm(x, z, y=0.0, height=6.0, tint=(104, 128, 62), fronds=15, plan=None, dates=True, leaflets=3):
     """Date palm with bent feathers. leaflets: pairs on each of the seven parts of a feather."""
     lean = random.uniform(-0.35, 0.35, 2)
@@ -75,7 +80,7 @@ def palm(x, z, y=0.0, height=6.0, tint=(104, 128, 62), fronds=15, plan=None, dat
     for i in range(int(height / 0.28)):
         profile += [(i * 0.28, 0.17), (i * 0.28 + 0.24, 0.205)]
     top = np.array((x + lean[0], y + height, z + lean[1]))
-    mesh.lathe((x, y - 0.05, z), top - (x, y, z), profile, STUCCO, (166, 132, 96), 9, False)
+    mesh.lathe((x, y - 0.05, z), top - (x, y, z), profile, STUCCO, (166, 132, 96), 14 if mesh.group != "far" else 9, False, exact=True)
     for i in range(fronds):
         turn = 2 * math.pi * i / fronds + random.uniform(-0.15, 0.15)
         up = random.uniform(0.15, 1.15)
@@ -121,25 +126,27 @@ def palm(x, z, y=0.0, height=6.0, tint=(104, 128, 62), fronds=15, plan=None, dat
 def hedge(plan, x0, z0, x1, z1, height, y=0.0, tint=(120, 156, 92), step=0.5, collide=True, sides="-x+x-z+z+y"):
     """Trimmed hedge: a box with an uneven surface and leaves that stand out a little. sides: where leaves grow."""
     start = len(mesh.pieces)
-    mesh.box((x0 + 0.04, y, z0 + 0.04), (x1 - 0.04, y + height - 0.03, z1 - 0.04), GRASS, tint, 0.06, step, ("-y",))
+    mesh.box((x0 + 0.08, y, z0 + 0.08), (x1 - 0.08, y + height - 0.08, z1 - 0.08), GRASS, kit.shade(tint, 0.62), 0.06, step * 0.7, ("-y",))
     for piece in mesh.pieces[start:]:
         bump = np.sin(piece["positions"] * 5.3 + 1.7)[:, [1, 2, 0]] * np.sin(piece["positions"] * 3.1)[:, [2, 0, 1]]
-        piece["positions"] += piece["normals"] * bump * 0.035
-        piece["tint"] *= (0.85 + 0.15 * bump[:, :1])
-    # Twigs on all sides, a little below the surface that one feels
+        piece["positions"] += piece["normals"] * bump * 0.05
+        piece["tint"] *= (0.8 + 0.3 * bump[:, :1])
+    # Twigs on all sides: a dense dark layer in front of the wood, then lighter ones that stand out unevenly
     low, high = np.array((x0, y, z0)), np.array((x1, y + height, z1))
     sizes = [((x1 - x0) * height, 2, -1), ((x1 - x0) * height, 2, 1), ((z1 - z0) * height, 0, -1), ((z1 - z0) * height, 0, 1), ((x1 - x0) * (z1 - z0), 1, 1)]
     for size, axis, side in sizes:
         if ("+" if side > 0 else "-") + "xyz"[axis] not in sides:
             continue
-        count = max(4, round(size * (56 if height < 2 else 34)))
-        places = random.uniform(low + 0.1, high - 0.08, (count, 3))
-        places[:, axis] = (high if side > 0 else low)[axis] - side * random.uniform(0.02, 0.1, count)
-        facing = np.zeros((count, 3))
-        facing[:, axis] = side * 2.6
-        leaf_cards(places, facing, 0.34, (146, 184, 100), random.uniform(0.6, 1.05, count))
-        spots = mesh.pieces[-1]["positions"]
-        np.clip(spots, low - 0.09, high + 0.09, out=spots)
+        for share, deep, large, bright, loose in ((52, (0.03, 0.09), 0.34, (0.42, 0.66), 0.5), (62, (-0.07, 0.04), 0.27, (0.66, 1.0), 0.8)):
+            count = max(6, round(size * share))
+            places = random.uniform(low + 0.06, high - 0.04, (count, 3))
+            wave = 0.04 * np.sin(places.sum(1) * 3.3 + axis) * np.cos((places[:, 0] - places[:, 2]) * 2.1)
+            places[:, axis] = (high if side > 0 else low)[axis] - side * (random.uniform(*deep, count) + wave)
+            facing = np.zeros((count, 3))
+            facing[:, axis] = side * 1.7
+            leaf_cards(places, facing, large, (134, 162, 98), random.uniform(*bright, count) * (0.8 + 0.2 * (places[:, 1] - y) / height), loose)
+            spots = mesh.pieces[-1]["positions"]
+            np.clip(spots, low - 0.085, high + 0.085, out=spots)
     if collide:
         plan.hidden((x0, y, z0), (x1, y + height, z1), GRASS)
 
@@ -178,15 +185,21 @@ def parasol(plan, x, z, y=0.0, tint=(214, 74, 58), second=(236, 228, 208), radiu
     """Sunshade with a stone foot. The canopy also stops shots, as it can be touched."""
     mesh.box((x - 0.24, y, z - 0.24), (x + 0.24, y + 0.09, z + 0.24), kit.CONCRETE, (214, 210, 202), 0.02)
     mesh.rod((x, y, z), (x, y + height + 0.18, z), 0.024, kit.METAL, (214, 214, 208), 8)
-    sides = 8
-    for i in range(sides):
-        a, b = (2 * math.pi * (k + 0.5) / sides for k in (i, i + 1))
-        p, q = (np.array((x + math.cos(t) * radius, y + height - 0.12, z + math.sin(t) * radius)) for t in (a, b))
-        top = np.array((x, y + height + 0.12, z))
-        normal = unit(np.cross(q - p, top - p))
-        normal = normal if normal[1] > 0 else -normal
-        mesh.add("cloth", [p, q, top], [normal] * 3, [[0, 1, 2]], (tint, second)[i % 2])
-        mesh.add("cloth", [p, q, q - (0, 0.14, 0), p - (0, 0.14, 0)], [unit((normal[0], 0.1, normal[2]))] * 4, [[0, 1, 2], [0, 2, 3]], (tint, second)[i % 2])
+    top, ribs, parts = np.array((x, y + height + 0.12, z)), 8, 6
+    for i in range(ribs):
+        # Between two ribs the cloth hangs through a little, its edge is a soft curve.
+        t, r = np.meshgrid(np.linspace(0, 1, parts + 1), np.linspace(0, 1, 5), indexing="ij")
+        turn, sag = 2 * math.pi * (i + 0.5 + t) / ribs, 4 * t * (1 - t) * r
+        reach = radius * r * (1 - 0.045 * sag)
+        points = np.stack([x + np.cos(turn) * reach, top[1] - 0.24 * r ** 1.25 - 0.035 * sag, z + np.sin(turn) * reach], -1)
+        lean = 0.3 * r ** 0.25
+        normal = unit_rows(np.stack([np.cos(turn) * lean + np.sin(turn) * 0.1 * (2 * t - 1) * r, np.ones_like(t), np.sin(turn) * lean - np.cos(turn) * 0.1 * (2 * t - 1) * r], -1).reshape(-1, 3))
+        tone = (tint, second)[i % 2]
+        mesh.add("cloth", points.reshape(-1, 3), normal, quads(np.arange(t.size).reshape(t.shape)), tone)
+        edge = points[:, -1]
+        low = edge - np.stack([np.zeros(parts + 1), 0.11 + 0.035 * np.sin(np.linspace(0, math.pi, parts + 1)), np.zeros(parts + 1)], 1)
+        out = np.stack([np.cos(turn[:, -1]), np.full(parts + 1, 0.1), np.sin(turn[:, -1])], 1)
+        mesh.add("cloth", np.concatenate([edge, low]), np.concatenate([out, out]), quads(np.arange(2 * parts + 2).reshape(2, -1)), tone)
     plan.hidden((x - 0.14, y, z - 0.14), (x + 0.14, y + height, z + 0.14), "round")
     plan.hidden((x - radius * 0.9, y + height - 0.26, z - radius * 0.9), (x + radius * 0.9, y + height + 0.1, z + radius * 0.9), "canopy")
 
@@ -202,44 +215,6 @@ def bench(plan, x, z, yaw=0, y=0.0, length=1.8, tint=TIMBER):
         low, high = ((x - half[0], z + o - 0.047), (x + half[0], z + o + 0.047)) if yaw % 180 == 0 else ((x + o - 0.047, z - half[1]), (x + o + 0.047, z + half[1]))
         mesh.box((low[0], y + 0.38, low[1]), (high[0], y + 0.43, high[1]), kit.WOOD, kit.shade(tint, random.uniform(0.88, 1.05)), 0.008)
     plan.hidden((x - half[0], y, z - half[1]), (x + half[0], y + 0.43, z + half[1]), "bench")
-
-
-def gabled(x0, z0, x1, z1, y, eaves, ridge, wall, tint, roof=ROOF, roof_tint=(255, 250, 244), along="x", overhang=0.35, windows=True, step=3.0):
-    """House with a pitched roof for the surroundings."""
-    mesh.box((x0, y, z0), (x1, eaves, z1), wall, tint, 0, step, ("-y",))
-    if along == "x":
-        middle = (z0 + z1) / 2
-        ends = [((x, eaves, z0), (x, eaves, z1), (x, ridge, middle), s) for x, s in ((x0, -1), (x1, 1))]
-        slopes = [((x0 - overhang, z0 - overhang), (x1 + overhang, middle), -1), ((x0 - overhang, z1 + overhang), (x1 + overhang, middle), 1)]
-    else:
-        middle = (x0 + x1) / 2
-        ends = [((x0, eaves, z), (x1, eaves, z), (middle, ridge, z), s) for z, s in ((z0, -1), (z1, 1))]
-        slopes = [((x0 - overhang, z0 - overhang), (middle, z1 + overhang), -1), ((x1 + overhang, z0 - overhang), (middle, z1 + overhang), 1)]
-    for a, b, c, s in ends:
-        mesh.add(wall, [a, b, c], [(s, 0, 0) if along == "x" else (0, 0, s)] * 3, [[0, 1, 2]], tint)
-    half = (z1 - z0) / 2 if along == "x" else (x1 - x0) / 2
-    low = eaves - (ridge - eaves) / half * overhang
-    for (a, b), (c, d), s in slopes:
-        points = [(a, low, b), (c, low, b), (c, ridge, d), (a, ridge, d)] if along == "x" else [(a, low, b), (a, low, d), (c, ridge, d), (c, ridge, b)]
-        points = np.array(points, dtype=float)
-        normal = unit(np.cross(points[1] - points[0], points[3] - points[0]))
-        normal = normal if normal[1] > 0 else -normal
-        # Tiles above, boards below, and a rim all around
-        mesh.add(roof, points + (0, 0.12, 0), [normal] * 4, [[0, 1, 2], [0, 2, 3]], roof_tint)
-        mesh.add(kit.WOOD, points, [-normal] * 4, [[0, 1, 2], [0, 2, 3]], (196, 164, 132))
-        for i in range(4):
-            p, q = points[i], points[(i + 1) % 4]
-            out = unit(np.cross(q - p, normal))
-            out = out if out @ ((p + q) / 2 - points.mean(0)) > 0 else -out
-            mesh.add(roof, [p, q, q + (0, 0.12, 0), p + (0, 0.12, 0)], [out] * 4, [[0, 1, 2], [0, 2, 3]], kit.shade(roof_tint, 0.7))
-    if windows:
-        for face in kit.around(np.array((x0, y, z0)), np.array((x1, eaves, z1))):
-            count = max(1, round((face.end - face.start) / 3))
-            for i in range(count):
-                a = face.start + (i + 0.5) * (face.end - face.start) / count
-                for level in np.arange(y + 1.0, eaves - 1.4, 2.8):
-                    face.box(a - 0.55, level - 0.08, a + 0.55, level + 1.38, 0, 0.05, kit.METAL, (228, 224, 214), 0)
-                    face.flat(a - 0.45, level, a + 0.45, level + 1.3, 0.055, "window", (118, 130, 138))
 
 
 def hills(radius, height, tint, seed, y=-1.0, wide=70, gap=None, material=GRASS):

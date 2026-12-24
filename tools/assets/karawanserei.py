@@ -15,9 +15,11 @@ import numpy as np
 import map_edges as edges
 import map_kit as kit
 import scars
+import stones
 from map_kit import CONCRETE, METAL, WOOD, Face, around, ground, line, mesh, random, shade
 from map_plan import Plan
 from geometry import unit
+from plants import own_numbers
 from map_finish import Weather, fractal, landscape, mix, rock_table, tuft
 from map_scenery import PAVING, RUBBLE, SAND, STUCCO, TILES, TIMBER, arch, bench, cloth, dome, palm
 
@@ -58,7 +60,7 @@ def beams(face, y, count=None, size=0.13, out=0.12):
     for i in range(count or max(2, round(length / 0.95))):
         a = face.start + (i + 0.5) * length / (count or max(2, round(length / 0.95))) + random.uniform(-0.05, 0.05)
         far = out if y - face.bottom < 3.1 else random.uniform(0.25, 0.42)
-        mesh.lathe(face.point(a, y, 0), face.normal + (0, random.uniform(-0.06, 0.06), 0), [(0, size / 2), (far, size / 2), (far + 0.004, 0.01)], WOOD, shade(BEAM, random.uniform(0.8, 1.1)), 5, False)
+        mesh.lathe(face.point(a, y, 0), face.normal + (0, random.uniform(-0.06, 0.06), 0), [(0, size / 2), (far, size / 2), (far + 0.004, 0.01)], WOOD, shade(BEAM, random.uniform(0.8, 1.1)), 10, False, exact=True)
 
 
 def lattice(face, a, y, width=0.8, height=1.0, tint=BEAM, back=0.0):
@@ -305,7 +307,7 @@ def portal():
 def well():
     """Dry well with its wooden frame. It is the cover next to the middle of target A."""
     x, z = A[0] + 2.4, A[1] - 1.6
-    plan.solid((x - 1.1, 0, z - 1.1), (x + 1.1, 0.85, z + 1.1), RUBBLE, STONE, 0.06, 0.6, skip=("-y",))
+    stones.block(*plan.hidden((x - 1.1, 0, z - 1.1), (x + 1.1, 0.85, z + 1.1), RUBBLE), RUBBLE, STONE, 0.12, 0.3, 0.02)
     mesh.box((x - 0.7, 0.8, z - 0.7), (x + 0.7, 0.858, z + 0.7), METAL, (20, 17, 14), 0)
     for i in range(7):
         mesh.box((x - 0.78, 0.86, z - 0.75 + i * 0.22), (x + 0.78, 0.89, z - 0.6 + i * 0.22), WOOD, shade(BEAM, random.uniform(0.8, 1.1)), 0)
@@ -419,8 +421,8 @@ def cistern():
     wind_tower(-20.2, 20.6, 2.0, 7.6, 0, shade(MUD, 0.96))
     # Dry basin in the middle, a low wall and stone benches as cover
     x, z = B
-    plan.solid((x - 1.4, y, z + 1.0), (x + 1.4, y + 0.7, z + 1.35), RUBBLE, STONE, 0.04, 0.7)
-    plan.solid((x - 1.4, y, z - 1.35), (x + 1.4, y + 0.7, z - 1.0), RUBBLE, STONE, 0.04, 0.7)
+    stones.block(*plan.hidden((x - 1.4, y, z + 1.0), (x + 1.4, y + 0.7, z + 1.35), RUBBLE), RUBBLE, STONE, 0.07, 0.3)
+    stones.block(*plan.hidden((x - 1.4, y, z - 1.35), (x + 1.4, y + 0.7, z - 1.0), RUBBLE), RUBBLE, STONE, 0.07, 0.3)
     mesh.sheet((x - 1.05, y + 0.012, z + 1.0), (1, 0, 0), (0, 0, -1), 2.1, 2.0, TILES, TURQUOISE, 0.7)
     low_wall(-13.4, 14.6, -12.9, 17.4, 1.2, y, STONE)
     crate(-5.2, 21.6, 1.2, y)
@@ -505,38 +507,19 @@ def river_bed():
     for x in np.arange(-3, 31, 1.7):
         if 8.4 < x < 13.6 or 19.4 < x < 22.6:
             continue
-        mesh.box((x - 0.24, -0.02, 14.72), (x + 0.24, 0.1, 14.98), PAVING, shade(STONE, random.uniform(0.85, 1)), 0.03)
+        stones.block((x - 0.24, -0.02, 14.72), (x + 0.24, 0.1, 14.98), PAVING, shade(STONE, random.uniform(0.85, 1)), 0.04, 0.2, 0.012)
 
 
 def boulder(x, z, w, d, h, y=0.0):
-    """Weathered rock with flat faces. It fills its box almost completely."""
-    sides = 9
-    turns = np.linspace(0, 2 * math.pi, sides + 1)[:-1] + random.uniform(-0.12, 0.12, sides)
-    rings = []
-    for share, size in ((-0.05, 1.0), (0.45, 1.02), (0.8, 0.9), (1.0, 0.62)):
-        # Between a circle and a square, so that the corners of the box are not empty
-        flat = (np.abs(np.cos(turns)) ** 5 + np.abs(np.sin(turns)) ** 5) ** (1 / 5)
-        reach = size * random.uniform(0.92, 1.02, sides) / flat
-        rings.append(np.stack([x + np.cos(turns) * reach * w / 2, y + h * (share + random.uniform(-0.05, 0.03, sides) * (0 < share < 1)), z + np.sin(turns) * reach * d / 2], 1))
-    top = np.array((x + random.uniform(-0.1, 0.1), y + h * 1.0, z + random.uniform(-0.1, 0.1)))
-    middle = np.array((x, y + h * 0.3, z))
-
-    def facet(points):
-        points = np.array(points)
-        normal = unit(np.cross(points[1] - points[0], points[2] - points[0]))
-        normal = normal if normal @ (points.mean(0) - middle) > 0 else -normal
-        # A little rounding, so that the edges do not look like glass
-        soft = [unit(normal * 1.6 + unit(p - middle)) for p in points]
-        mesh.add(STUCCO, points, soft, [[0, 1, 2]], shade((196, 172, 140), random.uniform(0.92, 1.0)))
-
-    for low, high in zip(rings, rings[1:]):
-        for i in range(sides):
-            j = (i + 1) % sides
-            facet([low[i], low[j], high[j]])
-            facet([low[i], high[j], high[i]])
-    for i in range(sides):
-        facet([rings[-1][i], rings[-1][(i + 1) % sides], top])
+    """Weathered rock with smaller stones around it. Its collision is a box that it fills almost completely."""
+    rng = own_numbers(x, z, 5)
+    stones.boulder(x, z, w, d, h, y, rng, STUCCO, (216, 184, 146), (176, 140, 104), (226, 192, 148))
     plan.hidden((x - w / 2, y, z - d / 2), (x + w / 2, y + h, z + d / 2), "round")
+    for _ in range(18):
+        turn, far = rng.uniform(0, 2 * math.pi), rng.uniform(0.54, 0.8) + 0.4 * rng.random() ** 2
+        size = rng.uniform(0.04, 0.28) * rng.uniform(0.6, 1)
+        high = min(size * rng.uniform(0.5, 0.8), 0.16)
+        stones.lump((x + math.cos(turn) * far * w, y + high * 0.36, z + math.sin(turn) * far * d), (size * rng.uniform(1, 1.6), high, size), STUCCO, (204, 170, 132), rng, 2.4, tip=0.1)
 
 
 # ---------- Surroundings of the play area ----------

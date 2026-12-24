@@ -379,6 +379,49 @@ def mix(a, b, share):
     return np.asarray(a, dtype=float) * (1 - share) + np.asarray(b, dtype=float) * share
 
 
+def parcels(x, z, size, seed):
+    """Uneven fields as people divide their land: (random number of each field, distance to its edge in meters)."""
+    shape = np.shape(x)
+    x, z = np.ravel(x) / size, np.ravel(z) / size
+    table = np.random.default_rng(seed).random((64, 64, 3))
+    best, second, number = np.full(x.shape, 9.0), np.full(x.shape, 9.0), np.zeros(x.shape)
+    for i in range(-1, 2):
+        for k in range(-1, 2):
+            a, b = np.floor(x).astype(int) + i, np.floor(z).astype(int) + k
+            entry = table[a % 64, b % 64]
+            far = np.hypot((x - a - 0.15 - 0.7 * entry[:, 0]) * 0.8, z - b - 0.15 - 0.7 * entry[:, 1])
+            closer = far < best
+            second = np.where(closer, best, np.minimum(second, far))
+            number, best = np.where(closer, entry[:, 2], number), np.where(closer, far, best)
+    return number.reshape(shape), ((second - best) * size / 2).reshape(shape)
+
+
+def woods(x, z, seed, share=0.0):
+    """Where forests stand, 0 to 1. share: more or less of them."""
+    return np.clip((fractal(x, z, 95, seed, 4) + share) * 5, 0, 1)
+
+
+def canopy(x, z, seed, share=0.0, height=7.0):
+    """Height of the tops of a forest, to be added to that of the ground."""
+    return woods(x, z, seed, share) * height * (0.8 + 0.45 * fractal(x, z, 15, seed + 3, 2))
+
+
+FIELDS = ((184, 166, 98), (92, 120, 54), (128, 140, 72), (124, 100, 72), (74, 104, 50), (164, 146, 92), (110, 130, 62), (196, 178, 82))
+
+
+def countryside(base, x, z, start, seed, share=0.0, fields=FIELDS, size=46.0, strength=0.85):
+    """Lays fields with hedges between them and forests over the color of a landscape, beginning at a distance from the map."""
+    far = np.hypot(x, z)
+    number, edge = parcels(x + 9 * fractal(x, z, 60, seed + 1, 2), z, size, seed)
+    tones = np.array(fields, dtype=float)[np.minimum((number * len(fields)).astype(int), len(fields) - 1)]
+    tones = tones * (1 + 0.07 * np.sin((x * np.cos(number * 6) + z * np.sin(number * 6)) * 0.8))[..., None]
+    shown = np.clip((far - start) / 25, 0, 1) * strength
+    base = mix(base, tones, shown)
+    base = mix(base, (62, 80, 42), np.clip(1.4 - edge / 3.2, 0, 1) * shown)
+    forest = mix((30, 46, 25), (60, 80, 38), 0.5 + 0.9 * fractal(x, z, 9, seed + 5, 2))
+    return mix(base, forest, woods(x, z, seed + 2, share) * np.clip((far - start) / 20, 0, 1))
+
+
 def rock_table(x, z, radius, height, seed, light=(214, 164, 122), dark=(158, 104, 74), sides=76, rows=23):
     """Table mountain: layers of rock, a slope of rubble below, a flat top. All colors come from its layers."""
     turn = np.linspace(0, 2 * math.pi, sides + 1)

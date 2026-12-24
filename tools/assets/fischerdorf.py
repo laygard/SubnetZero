@@ -14,10 +14,11 @@ import numpy as np
 import map_edges as edges
 import map_kit as kit
 import scars
+import stones
 from map_kit import CONCRETE, METAL, WOOD, Face, around, ground, mesh, random, shade
 from map_plan import Plan
-from map_finish import Weather, fractal, landscape, mix, tuft
-from geometry import unit
+from map_finish import canopy, countryside, Weather, fractal, landscape, mix, tuft
+from geometry import quads, unit
 from map_scenery import (ROOF, RUBBLE, SAND, SETTS, STUCCO, TILES, arch, bench, cloth, dome, gabled, leaf_cards, tree, water)
 
 CREAM, ROSE, CORAL, OCHRE, SKY, LEMON, WHITEWASH = (250, 238, 212), (244, 190, 168), (232, 142, 112), (236, 184, 108), (178, 208, 222), (248, 220, 150), (252, 250, 244)
@@ -208,7 +209,6 @@ def pitched(x0, z0, x1, z1, y, tint=(255, 250, 244), wall=CREAM, over=0.32, rise
                 normal = across * math.cos(angle) + up * math.sin(angle)
                 points.append(position + way * length * t + normal * radius * (1.0 + 0.12 * t))
                 normals.append(normal)
-        from geometry import quads
         mesh.add(ROOF, points, normals, quads(np.arange(10).reshape(2, 5)), tone)
         # Closed below, because it reaches over the edge of the roof
         mesh.add(ROOF, [points[0], points[4], points[9], points[5]], [-up] * 4, [[0, 1, 2], [0, 2, 3]], shade(tone, 0.6))
@@ -226,7 +226,7 @@ def pitched(x0, z0, x1, z1, y, tint=(255, 250, 244), wall=CREAM, over=0.32, rise
     for i in range(round((end - start + 2 * over) / 0.4)):
         p = start - over + i * 0.4
         a_, b_ = (np.array((q, y + half * rise + 0.1 + random.uniform(-0.01, 0.02), middle) if along == "x" else (middle, y + half * rise + 0.1 + random.uniform(-0.01, 0.02), q)) for q in (p, p + 0.43))
-        mesh.lathe(a_, b_ - a_, [(0, 0.12), (np.linalg.norm(b_ - a_), 0.135)], ROOF, shade(tint, random.uniform(0.75, 1.0)), 7)
+        mesh.lathe(a_, b_ - a_, [(0, 0.12), (np.linalg.norm(b_ - a_), 0.135)], ROOF, shade(tint, random.uniform(0.75, 1.0)), 10, exact=True)
     # A chimney on most of the houses
     if half > 1.8 and random.random() < 0.7:
         x, z = (random.uniform(start + 1, end - 1), middle + random.uniform(-0.8, 0.8)) if along == "x" else (middle + random.uniform(-0.8, 0.8), random.uniform(start + 1, end - 1))
@@ -396,7 +396,6 @@ def boat(x, z, y, length, width, height, tint, along="x", dry=False, cabin=False
             result[:, 0], result[:, 2] = x + points[:, 2], z + points[:, 0]
         return result
 
-    from geometry import quads
     turned = normal if along == "x" else normal[..., [2, 1, 0]]
     index = quads(np.arange(grid.shape[0] * grid.shape[1]).reshape(grid.shape[:2]))
     mesh.add(WOOD, place(grid), turned.reshape(-1, 3), index, tint)
@@ -458,12 +457,12 @@ def breakwater():
         plan.hidden((a + 0.02, SEABED, 24.6), (a + 3.98, 1.7, 26), RUBBLE if i in (0, 1, 14, 15) else "round")
         tone = shade(STONE, random.uniform(0.82, 0.95))
         if i in (0, 1, 14, 15):
-            mesh.box((a + 0.02, SEABED, 24.6), (a + 3.98, 1.7, 26), RUBBLE, tone, 0.08, 1.2, ("-y",))
+            stones.block((a + 0.02, SEABED, 24.6), (a + 3.98, 1.7, 26), RUBBLE, tone, 0.16, 0.4, 0.03)
             continue
         cut = a + random.uniform(1.4, 2.6)
         for p, q in ((a + 0.02, cut - 0.03), (cut + 0.03, a + 3.98)):
             top = random.choice((-0.12, 0.05, 0.2, 0.42))
-            mesh.box((p, SEABED, 24.6 + random.uniform(0, 0.12)), (q, top, 26), RUBBLE, shade(tone, random.uniform(0.9, 1.05)), 0.08, 1.3, ("-y",))
+            stones.block((p, SEABED, 24.6 + random.uniform(0, 0.12)), (q, top, 26), RUBBLE, shade(tone, random.uniform(0.9, 1.05)), 0.15, 0.6, 0.03)
             for _ in range(int(random.integers(0, 3))):
                 edges.chunk(np.array((random.uniform(p + 0.4, q - 0.3), top - 0.05, random.uniform(24.95, 25.7))), random.uniform(0.2, 0.42), tone, RUBBLE, 0.9)
     # Iron posts with a rope that still mark the mole
@@ -669,15 +668,54 @@ def church():
         mesh.beam(p, p + np.array((math.sin(turn) * length, math.cos(turn) * length, 0)), 0.06, 0.02, METAL, (40, 40, 42))
 
 
+def fountain(x, z, y):
+    """Round basin, a turned column with two bowls and spouts. Its collision follows the circles in small steps."""
+
+    def round_box(radius, bottom, top, steps):
+        for i in range(steps):
+            t = math.pi / 2 * (i + 0.5) / steps
+            a, b = radius * math.cos(t), radius * math.sin(t)
+            plan.hidden((x - a, bottom, z - b), (x + a, top, z + b), "round")
+
+    first = len(mesh.pieces)
+    round_box(1.31, y, y + 0.75, 10)
+    round_box(0.41, y + 0.75, y + 1.4, 5)
+    round_box(0.5, y + 1.36, y + 1.52, 5)
+    round_box(0.14, y + 1.52, y + 2.05, 2)
+    up = (0, 1, 0)
+    mesh.lathe((x, y, z), up, [(-0.02, 1.42), (0.055, 1.42), (0.075, 1.405), (0.08, 1.38)], CONCRETE, shade(STONE, 0.86), 72, False)
+    # Foot, hollow, belly and rounded rim of the basin, then its inside
+    basin = stones.moulded([(0.07, 1.36), (0.12, 1.35), (0.16, 1.27), (0.24, 1.215), (0.36, 1.205), (0.48, 1.225), (0.55, 1.27), (0.59, 1.31), (0.64, 1.335), (0.7, 1.33), (0.742, 1.29), (0.752, 1.22), (0.742, 1.15), (0.7, 1.11), (0.55, 1.09), (0.3, 1.02)], 3)
+    mesh.lathe((x, y, z), up, basin, CONCRETE, STONE, 72, False)
+    mesh.lathe((x, y, z), up, [(0.62, 1.1), (0.621, 0.02)], "water", (255, 255, 255), 72, False)
+    column = stones.moulded([(0.3, 0.36), (0.6, 0.35), (0.66, 0.3), (0.7, 0.235), (0.78, 0.19), (0.9, 0.17), (1.02, 0.19), (1.12, 0.235), (1.18, 0.24), (1.24, 0.2), (1.29, 0.17), (1.34, 0.24), (1.39, 0.36), (1.44, 0.455), (1.49, 0.49), (1.52, 0.485), (1.527, 0.455), (1.5, 0.42), (1.46, 0.36)], 3)
+    mesh.lathe((x, y, z), up, column, CONCRETE, STONE, 48, False)
+    mesh.lathe((x, y, z), up, [(1.49, 0.435), (1.491, 0.02)], "water", (255, 255, 255), 48, False)
+    top = stones.moulded([(1.44, 0.13), (1.52, 0.12), (1.58, 0.085), (1.68, 0.07), (1.76, 0.095), (1.8, 0.12), (1.83, 0.085), (1.87, 0.075), (1.92, 0.115), (1.98, 0.13), (2.04, 0.108), (2.09, 0.05), (2.11, 0.002)], 3)
+    mesh.lathe((x, y, z), up, top, CONCRETE, shade(STONE, 1.03), 40, False)
+    stones.weather(first, 0.5, y + 0.5)
+    # Thin jets from the edge of the bowl into the basin
+    for i in range(4):
+        way = np.array((math.cos(i * math.pi / 2 + 0.6), 0, math.sin(i * math.pi / 2 + 0.6)))
+        side, count = np.array((-way[2], 0, way[0])), 9
+        line = [np.array((x, y + 1.13, z)) + way * (0.475 + 0.06 * t ** 0.6) + (0, 0.36 - 0.86 * t ** 1.4, 0) for t in np.linspace(0, 1, count)]
+        for across, wide in ((side, 0.013), (np.cross(way, side), 0.011)):
+            points = np.stack([np.array(line) - across * wide, np.array(line) + across * wide], 1).reshape(-1, 3)
+            for face in (1, -1):
+                normal = unit(np.cross(across, way) + (0, 0.2, 0)) * face
+                mesh.add("pane", points, np.tile(normal, (2 * count, 1)), quads(np.arange(2 * count).reshape(count, 2)), (235, 245, 250), alpha=0.8)
+    # Four bronze spouts below the upper bowl
+    for i in range(4):
+        way = np.array((math.cos(i * math.pi / 2 + 0.6), 0, math.sin(i * math.pi / 2 + 0.6)))
+        root = np.array((x, y + 1.12, z)) + way * 0.21
+        mesh.tube([root, root + way * 0.08 + (0, 0.015, 0), root + way * 0.13 - (0, 0.03, 0)], 0.022, METAL, (132, 104, 62), 14, 0.06)
+        mesh.lathe(root + way * 0.01, way, [(0, 0.05), (0.012, 0.045), (0.02, 0.025)], METAL, (118, 92, 56), 20)
+
+
 def square():
     """Fountain, plane trees and benches."""
     y = UPPER
-    x, z = 11.4, -14.4
-    plan.hidden((x - 1.25, y, z - 1.25), (x + 1.25, y + 0.75, z + 1.25), "round")
-    mesh.lathe((x, y, z), (0, 1, 0), [(0, 1.3), (0.12, 1.3), (0.16, 1.18), (0.62, 1.18), (0.66, 1.3), (0.76, 1.3), (0.76, 1.08), (0.5, 1.05)], CONCRETE, STONE, 8)
-    mesh.lathe((x, y + 0.6, z), (0, 1, 0), [(0, 1.08), (0.01, 0.01)], "water", (255, 255, 255), 24, False)
-    plan.hidden((x - 0.3, y + 0.75, z - 0.3), (x + 0.3, y + 2.1, z + 0.3), "round")
-    mesh.lathe((x, y + 0.4, z), (0, 1, 0), [(0, 0.26), (0.9, 0.18), (1.0, 0.42), (1.12, 0.44), (1.2, 0.16), (1.55, 0.1), (1.6, 0.2), (1.7, 0.06)], CONCRETE, STONE, 16)
+    fountain(11.4, -14.4, y)
     for px, pz in ((-1.5, -15), (14.5, -19.5), (28.5, -14.5)):
         tree(px, pz, y, 7.4, 2.4, (156, 184, 100), 0.2, 1000, plan)
     for px, pz, yaw in ((-1.5, -13.4, 0), (4, -7.2, 0), (15.6, -14.4, 90), (-24, -11.6, 0), (22, -16.8, 0)):
@@ -818,7 +856,7 @@ def neighbours():
             (32.6, -26.8, 10.6, 9.2, UPPER, 5.8, CREAM), (43.9, -25.8, 11, 9.4, UPPER, 6.6, ROSE), (32.6, -11.1, 9.4, 4.8, LANE, 6.8, SKY), (43.4, -12.2, 10.8, 6.4, LANE, 7.6, OCHRE), (32.6, 1.3, 10.2, 4.6, QUAY, 7.2, LEMON),
             (43.6, 0.3, 10.6, 5.9, QUAY, 7.8, CORAL), (59, -17, 11, 9, UPPER, 6, WHITEWASH), (57, -6, 10, 8.4, LANE, 6, SKY)]
     for x, z, w, d, y, h, tint in rows:
-        gabled(x, z, x + w, z + d, y - 0.1, y + h, y + h + min(w, d) * 0.24, STUCCO, tint, along="x" if w > d else "z")
+        gabled(x, z, x + w, z + d, y - 0.1, y + h, y + h + min(w, d) * 0.24, STUCCO, tint, along="x" if w > d else "z", shutters=(SEA_GREEN, OLIVE, BLUE, WINE)[int(abs(x * 3 + z)) % 4])
         # The fronts that one sees from the village get doors, stains and holes.
         for name in ("+z", "-z"):
             face = Face(np.array((x, y, z)), np.array((x + w, y + h, z + d)), name)
@@ -852,8 +890,8 @@ def neighbours():
     for i in range(9):
         mesh.box((-5, UPPER - 0.2, -26.6 - (i + 1) * 0.28), (0.2, UPPER + 0.2 * (i + 1), -26.6 - i * 0.28), CONCRETE, shade(STONE, random.uniform(0.85, 1.0)), 0, 3, ("-y", "-z"))
     edges.patch(-7, -46, 0.4, -29.0, 5.01, SETTS, shade(STONE, 0.95), 3)
-    gabled(-15.2, -40, -5.2, -29.6, 3.2, 10.4, 12.6, STUCCO, ROSE, along="z")
-    gabled(-6.5, -47, 3, -40.4, 5, 10.6, 12.6, STUCCO, OCHRE, along="x")
+    gabled(-15.2, -40, -5.2, -29.6, 3.2, 10.4, 12.6, STUCCO, ROSE, along="z", shutters=SEA_GREEN)
+    gabled(-6.5, -47, 3, -40.4, 5, 10.6, 12.6, STUCCO, OCHRE, along="x", shutters=BLUE)
     front_door(Face(np.array((-6.5, 5, -47)), np.array((3, 10.6, -40.4)), "+z"), -2.4, 5, tint=SEA_GREEN)
     for z, h in ((-30.5, 8.0), (-35, 8.6)):
         edges.hanging(((-5.2, h, z), (0.2, h - 0.2, z)), 0.2, 0.012, (220, 220, 214))
@@ -885,12 +923,15 @@ def surroundings():
         base = mix(meadow, scrub, 0.5 + 0.9 * fractal(x, z, 38, 74, 4))
         base = mix(base, wood, np.clip(1.6 * fractal(x, z, 52, 75, 4) + 0.1, 0, 0.9))
         base = mix(base, bare, np.clip(slope * 3.2 - 0.25, 0, 0.85) + 0.5 * np.clip(fractal(x, z, 17, 76, 4) - 0.25, 0, 1))
+        # Terraces with olives and vines, bare stubble, woods higher up
+        olive = ((150, 146, 96), (112, 122, 70), (176, 158, 104), (132, 116, 78), (96, 112, 62), (166, 150, 110))
+        base = np.where((np.clip((14 - z) / 10, 0, 1) > 0)[..., None], countryside(base, x, z, 100, 410, -0.06, olive, 34.0, 0.75), base)
         base = mix(base, bare, np.clip(1.4 - np.abs(y - SEA) * 0.7, 0, 1))
         base = mix(base, (198, 182, 146), np.clip((z - 4) / 3, 0, 1) * np.clip((88 - np.hypot(x, z)) / 20, 0, 1))
         base = mix(base, (58, 112, 122), np.clip((-0.9 - y) / 1.6, 0, 1))
         return base * (1 + 0.1 * fractal(x, z, 6, 77, 3))[..., None]
 
-    landscape((32.5, 27), 460, height, color, 140, 32, 1.7)
+    landscape((32.5, 27), 460, height, color, 190, 48, 1.6)
     edges.turf(86, SAND, (0.5213, 0.3621, 0.1927))
     neighbours()
     slope_trees = []
@@ -913,7 +954,7 @@ def surroundings():
             spots.append((x, z, random.uniform(7, 10), random.uniform(6.5, 8.5), y))
     for i, (x, z, w, d, y) in enumerate(spots):
         h = random.uniform(5, 7.6)
-        gabled(x, z, x + w, z + d, y - 1.5, y + h, y + h + 1.7, STUCCO, tints[int(random.integers(0, 7))], along="x" if w > d else "z")
+        gabled(x, z, x + w, z + d, y - 1.5, y + h, y + h + 1.7, STUCCO, tints[int(random.integers(0, 7))], along="x" if w > d else "z", shutters=(SEA_GREEN, OLIVE, BLUE, WINE)[i % 4])
     for i in range(16):
         x, z = random.uniform(-64, 64), random.choice([-46, -59, -72])
         y = {-46: 5, -59: 9.5, -72: 14.5}[int(z)]
@@ -1097,7 +1138,7 @@ def main():
         return
     surroundings()
     edges.drop_unseen(plan)
-    plan.finish(folder, rays, large=1.15, narrow=3.4, amount=0.018, high=0.03)
+    plan.finish(folder, rays, large=1.42, narrow=5.0, amount=0.018, high=0.03)
 
 
 if __name__ == "__main__":

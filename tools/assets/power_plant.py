@@ -17,7 +17,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from map_kit import *  # noqa: E402,F403
 from map_kit import decals  # noqa: E402
-from map_finish import Weather, complete, far_trees, fractal, landscape, mix  # noqa: E402
+from map_finish import Weather, canopy, complete, countryside, far_trees, fractal, landscape, mix  # noqa: E402
 import map_outskirts as out  # noqa: E402
 from plants import tree  # noqa: E402
 
@@ -1220,16 +1220,17 @@ def surroundings():
     def height(x, z, r):
         flat = np.clip((np.abs(x) - 9) / 14, 0, 1) if np.ndim(x) else 1
         flat = np.where(z > 0, flat, 1)
-        return -0.08 + 0.4 * fractal(x, z, 26, 91, 3) * np.clip((r - 74) / 40, 0, 1) * flat + np.clip((r - 190) / 260, 0, 1) ** 1.4 * (26 + 24 * fractal(x, z, 130, 92, 5))
+        return -0.08 + 0.4 * fractal(x, z, 26, 91, 3) * np.clip((r - 74) / 40, 0, 1) * flat + np.clip((r - 190) / 260, 0, 1) ** 1.4 * (26 + 24 * fractal(x, z, 130, 92, 5)) + canopy(x, z, 422) * np.clip((r - 170) / 25, 0, 1)
 
     def color(x, z, y, slope):
         far = np.hypot(x, z)
         base = mix(gravel, soil, np.clip(0.4 + 0.9 * fractal(x, z, 30, 93, 4), 0, 1))
         base = mix(base, grass, np.clip((far - 70) / 60 + 1.4 * fractal(x, z, 34, 94, 4), 0, 0.95))
         base = mix(base, scrub, np.clip(1.8 * fractal(x, z, 55, 95, 4) + (far - 200) / 200, 0, 0.85) * np.clip((far - 90) / 50, 0, 1))
+        base = countryside(base, x, z, 125, 420)
         return base * (1 + 0.09 * fractal(x, z, 5, 96, 3))[..., None]
 
-    landscape((71.8, 57.8), 480, height, color, 120, 26, 1.7)
+    landscape((71.8, 57.8), 480, height, color, 190, 50, 1.5)
     rng, places = np.random.default_rng(97), []
     for _ in range(6000):
         if len(places) >= 85:

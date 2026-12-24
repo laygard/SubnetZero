@@ -12,6 +12,7 @@ import decals
 import map_kit as kit
 from geometry import linear, quads, unit
 from map_finish import fractal
+from stones import lump
 from plants import bush, tuft
 from map_kit import ASPHALT, BRICK, CONCRETE, DARK, GALVANIZED, METAL, WOOD, Face, around, mesh, shade
 
@@ -96,23 +97,8 @@ def rebar(place, count=3, length=0.5, way=(0, 1, 0), spread=0.15, bend=0.35):
 
 
 def chunk(place, size, material=CONCRETE, tint=CHALK):
-    """Broken stone with flat sides. The place is its middle."""
-    corners = np.array([(x, y, z) for x in (-0.5, 0.5) for y in (-0.5, 0.5) for z in (-0.5, 0.5)]) * size * rng.uniform(0.62, 1.0, (8, 3))
-    turn, tip = rng.uniform(0, 2 * math.pi), rng.uniform(-0.35, 0.35)
-    corners = corners @ np.array(((math.cos(tip), -math.sin(tip), 0), (math.sin(tip), math.cos(tip), 0), (0, 0, 1))).T
-    corners = corners @ np.array(((math.cos(turn), 0, math.sin(turn)), (0, 1, 0), (-math.sin(turn), 0, math.cos(turn)))).T
-    positions, normals, faces = [], [], []
-    for side in ((0, 1, 3, 2), (4, 5, 7, 6), (2, 3, 7, 6), (0, 1, 5, 4), (0, 2, 6, 4), (1, 3, 7, 5)):
-        points = corners[list(side)]
-        normal = unit(np.cross(points[2] - points[0], points[3] - points[1]))
-        normal = normal if normal @ points.mean(0) > 0 else -normal
-        if normal[1] < -0.8:
-            continue  # lies on the ground
-        start = len(positions)
-        positions += list(points)
-        normals += [normal] * 4
-        faces += [[start, start + 1, start + 2], [start, start + 2, start + 3]]
-    mesh.add(material, np.array(positions) + place, normals, faces, shade(tint, rng.uniform(0.72, 1.0)))
+    """Broken stone or brick. The place is its middle."""
+    lump(place, np.asarray(size, dtype=float) * rng.uniform(0.78, 1.0, 3), material, tint, rng, 5.5 if material == BRICK else 3.2, tip=0.35)
 
 
 def heap(x, z, wide, deep, height, tint=(172, 164, 152), stones=14, size=0.4, bricks=0.35, bars=2, y=0.0, yaw=0.0):
@@ -530,7 +516,7 @@ def wagon(kind="hopper", tint=(120, 88, 70), y=0.34, length=11.0):
             mesh.box((-2.6, y + 3.36, 1.5 * s - 0.03), (2.6, y + 3.46, 1.5 * s + 0.03), METAL, DARK, 0)
 
 
-def panes(face, along, y, width, height, columns=3, rows=2, broken=0.25, frame=DARK, soot=0.0, out=0.0, arch=False):
+def panes(face, along, y, width, height, columns=3, rows=2, broken=0.25, frame=DARK, soot=0.0, out=0.0, curtains=False):
     """Window of a house behind the border, with panes that are missing."""
     face.box(along - width / 2 - 0.12, y - 0.14, along + width / 2 + 0.12, y, out, out + 0.12, CONCRETE, (214, 208, 198), 0)
     face.box(along - width / 2 - 0.08, y + height, along + width / 2 + 0.08, y + height + 0.22, out, out + 0.05, CONCRETE, (214, 208, 198), 0)
@@ -539,8 +525,12 @@ def panes(face, along, y, width, height, columns=3, rows=2, broken=0.25, frame=D
             a, b = (along - width / 2 + width * j / columns for j in (i, i + 1))
             c, d = (y + height * j / rows for j in (k, k + 1))
             gone = rng.random() < broken
-            tone = (15, 15, 16) if gone else shade((112, 126, 132), rng.uniform(0.5, 1.05))
+            tone = (15, 15, 16) if gone else shade((58, 66, 72), rng.uniform(0.5, 1.2))
             face.flat(a, c, b, d, out + 0.012, "far" if gone else "window", tone)
+            if not gone and curtains and rng.random() < 0.22:
+                face.flat(a, d - (d - c) * rng.uniform(0.35, 1.0), b, d, out + 0.016, CLOTH, shade((180, 170, 150), rng.uniform(0.4, 0.7)))
+    # Shadow of the lintel
+    face.flat(along - width / 2, y + height - 0.12, along + width / 2, y + height, out + 0.02, "far", (18, 18, 19))
     for i in range(columns + 1):
         a = along - width / 2 + width * i / columns
         face.box(a - 0.035, y, a + 0.035, y + height, out, out + 0.045, METAL, frame, 0)
@@ -606,7 +596,9 @@ def flats(x0, z0, x1, z1, floors, tint=(206, 200, 188), sides="+z", broken=0.18,
             face.box(face.start, y - 0.95, face.end, y - 0.8, 0, 0.03, CONCRETE, shade(tint, 0.8), 0, 9)
             for i in range(count):
                 a = face.start + length * (i + 0.5) / count
-                panes(face, a, y, 1.5, 1.35, 2, 1, broken, (196, 192, 182), soot)
+                panes(face, a, y, 1.5, 1.35, 2, 1, broken, (196, 192, 182), soot, curtains=True)
+                if rng.random() < 0.5:
+                    face.decal(str(rng.choice(["streak_1", "streak_2"])), a + rng.uniform(-0.6, 0.6), y - 0.7, 0.5, 1.2, (200, 192, 178), 0.7, 0.032, False, "wear")
                 if i % 3 == 1 and level:
                     face.box(a - 1.5, y - 0.95, a + 1.5, y - 0.8, 0, 1.0, CONCRETE, (186, 180, 170), 0)
                     face.box(a - 1.5, y - 0.8, a + 1.5, y + 0.15, 0.93, 1.0, METAL, shade((130, 146, 150), rng.uniform(0.7, 1.05)), 0)

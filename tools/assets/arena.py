@@ -12,8 +12,8 @@ import numpy as np
 
 import map_kit as kit
 import map_outskirts as out
-from map_finish import Weather, far_trees, fractal, landscape, mix
-from map_kit import ASPHALT, BRICK, CLADDING, CONCRETE, DARK, FLOOR, GALVANIZED, METAL, MARK_WHITE, MARK_YELLOW, PLASTER, WOOD, around, ground, hazard_ground, line, mesh, random, shade
+from map_finish import Weather, canopy, countryside, far_trees, fractal, landscape, mix
+from map_kit import ASPHALT, BRICK, CLADDING, CONCRETE, DARK, FLOOR, GALVANIZED, METAL, MARK_WHITE, MARK_YELLOW, PLASTER, WOOD, Face, around, ground, hazard_ground, line, mesh, random, shade
 from map_plan import Plan
 from map_scenery import SETTS
 from plants import conifer, tree
@@ -552,16 +552,17 @@ def surroundings():
     gravel, grass, meadow, wood = (128, 124, 114), (112, 124, 76), (140, 142, 92), (78, 92, 56)
 
     def height(x, z, r):
-        return -0.1 + 0.5 * fractal(x, z, 28, 71, 3) * np.clip((r - 100) / 40, 0, 1) + np.clip((r - 190) / 230, 0, 1) ** 1.3 * (34 + 26 * fractal(x, z, 120, 72, 5))
+        return -0.1 + 0.5 * fractal(x, z, 28, 71, 3) * np.clip((r - 100) / 40, 0, 1) + np.clip((r - 190) / 230, 0, 1) ** 1.3 * (34 + 26 * fractal(x, z, 120, 72, 5)) + canopy(x, z, 432) * np.clip((r - 200) / 20, 0, 1)
 
     def color(x, z, y, slope):
         far = np.hypot(x, z)
         base = mix(gravel, grass, np.clip(0.2 + (far - 80) / 60 + 1.3 * fractal(x, z, 26, 73, 4), 0, 1))
         base = mix(base, meadow, np.clip(1.6 * fractal(x, z, 60, 74, 3), 0, 0.9))
         base = mix(base, wood, np.clip(2.0 * fractal(x, z, 58, 75, 4) + (far - 210) / 160, 0, 0.9) * np.clip((far - 100) / 40, 0, 1))
+        base = countryside(base, x, z, 185, 430)
         return base * (1 + 0.09 * fractal(x, z, 5, 76, 3))[..., None]
 
-    landscape((58, 46), 460, height, color, 130, 30, 1.9)
+    landscape((58, 46), 460, height, color, 200, 56, 1.5)
     rng = np.random.default_rng(78)
     # The town goes on: roofs and blocks that get lost in the haze
     for _ in range(420):
@@ -574,10 +575,21 @@ def surroundings():
         mesh.box((x - w / 2, -2, z - d / 2), (x + w / 2, h, z + d / 2), "far", tint, 0, None, ("-y",))
         if h < 9:
             mesh.extrude([(z - d / 2 - 0.5, h), (z + d / 2 + 0.5, h), (z, h + d * 0.3)], x - w / 2 - 0.4, x + w / 2 + 0.4, 0, "far", ((104, 74, 62), (88, 86, 84), (112, 82, 66))[int(rng.integers(0, 3))])
-        for level in np.arange(1.6, h - 1.4, 2.8):
-            # Rows of dark windows on the side of the players
-            s = -1 if z > 0 else 1
-            mesh.sheet((x - w / 2 + 0.8 if s > 0 else x + w / 2 - 0.8, level, z + s * (d / 2 + 0.05)), (s, 0, 0), (0, 1, 0), w - 1.6, 1.1, "far", shade(tint, 0.5))
+        else:
+            mesh.box((x - w / 2 - 0.2, h, z - d / 2 - 0.2), (x + w / 2 + 0.2, h + 0.5, z + d / 2 + 0.2), "far", shade(tint, 0.72), 0, None, ("-y",))
+            mesh.box((x - 1.5, h, z - 1.2), (x + 1.5, h + 2.2, z + 1.2), "far", shade(tint, 0.85), 0, None, ("-y",))
+        # Single windows on the two sides that look to the players, a few of them with blinds
+        for name, reach in ((("-z" if z > 0 else "+z"), w), (("-x" if x > 0 else "+x"), d)):
+            face = Face(np.array((x - w / 2, 0.0, z - d / 2)), np.array((x + w / 2, h, z + d / 2)), name)
+            count = max(2, round(reach / 3.0))
+            for level in np.arange(1.4, h - 1.5, 2.9):
+                for i in range(count):
+                    a, luck = face.start + (i + 0.5) * reach / count, rng.random()
+                    if luck < 0.05:
+                        continue
+                    face.flat(a - 0.75, level - 0.12, a + 0.75, level + 1.5, 0.04, "far", shade(tint, 1.16 if i % 2 else 1.1))
+                    face.flat(a - 0.6, level, a + 0.6, level + 1.36, 0.08, "far", shade((46, 52, 58), rng.uniform(0.6, 1.2)) if luck > 0.2 else shade(tint, 0.8))
+            face.flat(face.start, 0, face.end, 0.9, 0.05, "far", shade(tint, 0.62))
     places = []
     for _ in range(130):
         turn, far = rng.uniform(0, 2 * math.pi), rng.uniform(195, 250)

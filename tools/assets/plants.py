@@ -17,7 +17,8 @@ from map_kit import mesh
 
 BARK = (128, 102, 78)
 BARE = "base:stucco"
-WILD = 0.26  # how uneven the outline of a crown is
+PALE = 0.24  # how far the green of the maps is moved towards grey
+WILD = 0.3  # how uneven the outline of a crown is
 
 
 def own_numbers(x, z, more=0):
@@ -62,8 +63,12 @@ def sprays(starts, ways, sizes, kind, tint, light, middle, rng, wide=1.0, up=0.2
     uv[flip, :, 0] = u0 + u1 - uv[flip, :, 0]
     normals = rows(rows(corners - np.asarray(middle).reshape(-1, 1, 3) if np.ndim(middle) > 1 else corners - middle) * soft + (0, up, 0) + rng.normal(0, 0.1, (count, 1, 3)))
     # Old leaves are darker and bluer, young ones at the tips light and yellow.
-    tone = np.array(tint, dtype=float) * light[:, None] + rng.normal(0, 1, (count, 1)) * (7, 2, -5) * light[:, None]
-    tints = np.stack([tone * 0.8, tone * 0.8, tone * (1.16, 1.13, 1.04), tone * (1.16, 1.13, 1.04)], 1)
+    tint = np.array(tint, dtype=float)
+    tint = (tint + (tint.mean() - tint) * PALE) * 0.94
+    # Neighbours have nearly the same shade, it changes slowly from one side of the crown to the other.
+    drift = kit.soft_noise(ends, max(float(np.mean(sizes)) * 2.5, 0.8), 61)[:, None]
+    tone = tint * light[:, None] * (1 + 0.07 * drift) + (drift * 0.7 + rng.normal(0, 0.3, (count, 1))) * (6, 1, -4) * light[:, None]
+    tints = np.stack([tone * 0.88, tone * 0.88, tone * (1.1, 1.08, 1.03), tone * (1.1, 1.08, 1.03)], 1)
     first = np.arange(count) * 4
     faces = np.concatenate([np.stack([first, first + 1, first + 2], 1), np.stack([first, first + 2, first + 3], 1)])
     colored("leaves", corners.reshape(-1, 3), normals.reshape(-1, 3), faces, tints.reshape(-1, 3), uv.reshape(-1, 2))
@@ -129,7 +134,7 @@ def tree(x, z, y=0.0, height=6.5, radius=2.4, tint=(150, 186, 104), trunk=0.17, 
     wander = 0.09 * radius * np.sin(levels[:, None] * (1.1, 0.8) + (seed, seed * 2)) * (share > 0)[:, None] * np.minimum(share * 4, 1)[:, None]
     stem = np.stack([x + lean[0] * share + wander[:, 0], y - 0.06 + levels, z + lean[1] * share + wander[:, 1]], 1)
     thick = trunk * (1.0 - 0.24 * np.clip(levels / fork, 0, 1)) * np.where(levels > fork, np.clip(1 - (levels - fork) / (height * 0.95 - fork), 0.12, 1) ** 0.8, 1)
-    limb(stem, thick, 14 if detail else 7, bark, ridges=0.07, seed=seed, flare=min(trunk * 0.95, wide + 0.12 - trunk * 1.08))
+    limb(stem, thick, 26 if detail else 11, bark, ridges=0.07, seed=seed, flare=min(trunk * 0.95, wide + 0.12 - trunk * 1.08))
 
     def at(level):
         return np.array([np.interp(level, levels, stem[:, i]) for i in range(3)])
@@ -171,10 +176,10 @@ def tree(x, z, y=0.0, height=6.5, radius=2.4, tint=(150, 186, 104), trunk=0.17, 
         root = at(level)
         points = inside_crown(bent(root, way, length, 5 if detail else 3, rng, 0.05))
         strong = trunk * (0.5 - 0.2 * high)
-        limb(points, np.linspace(strong, strong * 0.28, len(points)), 6 if detail else 4, kit.shade(bark, 0.94))
+        limb(points, np.linspace(strong, strong * 0.28, len(points)), 9 if detail else 5, kit.shade(bark, 0.94))
         twigs(points, 0.42, 0.14)
-        for k in range(6 if detail else 3):
-            t = 0.3 + 0.65 * (k + rng.uniform(0, 0.6)) / (6 if detail else 3)
+        for k in range(8 if detail else 4):
+            t = 0.28 + 0.7 * (k + rng.uniform(0, 0.6)) / (8 if detail else 4)
             place = t * (len(points) - 1)
             j = min(int(place), len(points) - 2)
             start, along = points[j] + (points[j + 1] - points[j]) * (place - j), unit(points[j + 1] - points[j])
@@ -182,19 +187,27 @@ def tree(x, z, y=0.0, height=6.5, radius=2.4, tint=(150, 186, 104), trunk=0.17, 
             branch = inside_crown(bent(start, along * 0.75 + across * rng.uniform(0.6, 1.1) + (0, rng.uniform(-0.1, 0.5), 0), length * rng.uniform(0.34, 0.6) * (1.2 - 0.5 * t), 3 if detail else 2, rng, 0.04, 0.16))
             limb(branch, np.linspace(strong * 0.36, strong * 0.1, len(branch)), 4 if detail else 3, kit.shade(bark, 0.86))
             twigs(branch, 0.22, 0.13)
+            # The finest twigs are only places for leaves, nobody would see their wood.
+            for end in branch[1:]:
+                for _ in range(2):
+                    fine = inside_crown(np.array([end, end + unit(end - middle + rng.normal(0, 0.9, 3)) * radius * rng.uniform(0.1, 0.24)]))
+                    twigs(fine, 0.5, 0.5)
     starts, ways, inside = np.array(starts), np.array(ways), np.array(inside)
     # Twigs at the ends carry most of the leaves, some limbs are nearly bare.
     offset = starts - middle
     deep = np.clip(np.linalg.norm(offset / reach, axis=1) / outline(rows(offset), seed, WILD), 0, 1.1)
-    chance = (0.12 + deep ** 1.8) * (0.4 + inside) * (0.6 + 0.4 * np.sin(offset @ (2.1, 1.3, 1.7) + seed) ** 2)
+    # Many small pictures at the edge, few inside, and holes through which one sees the sky
+    leaves, size = round(leaves * (2.3 if detail else 2.0)), size * 0.68
+    hole = kit.soft_noise(starts + seed, radius * 0.42, 62)
+    chance = (0.05 + np.clip(deep, 0, 1) ** 3.2) * (0.5 + 0.5 * inside) * np.where(hole < -0.26, 0.02, 1)
     pick = rng.choice(len(starts), leaves, p=chance / chance.sum())
-    spread = 0.1 * radius / 2.4 if detail else 0.16 * radius
+    spread = 0.13 * radius / 2.4 if detail else 0.12 * radius
     places = starts[pick] + rng.normal(0, spread, (leaves, 3))
     way = ways[pick] + rng.normal(0, 0.34, (leaves, 3)) + rows(offset[pick]) * 0.55
     deep = deep[pick]
     below = (offset[pick][:, 1] / reach[1]) * 0.5 + 0.5
-    light = (0.42 + 0.6 * np.clip(deep, 0, 1) ** 1.7) * (0.76 + 0.26 * np.clip(below, 0, 1)) * rng.uniform(0.86, 1.12, leaves)
-    sprays(places, way, size * rng.uniform(0.95, 1.5, leaves), kind, tint, light, middle - (0, reach[1] * 0.35, 0), rng, 0.95, lowest=y + 2.9)
+    light = (0.46 + 0.52 * np.clip(deep, 0, 1) ** 1.7) * (0.76 + 0.24 * np.clip(below, 0, 1)) * rng.uniform(0.95, 1.05, leaves)
+    sprays(places, way, size * rng.uniform(1.0, 1.5, leaves) * (1.25 - 0.4 * np.clip(deep, 0, 1)), kind, tint, light, middle - (0, reach[1] * 0.35, 0), rng, 0.95, lowest=y + 2.9)
     if plan is not None:
         # A little wider than the trunk, so that bots do not get caught on it
         plan.hidden((x - wide, y - 0.05, z - wide), (x + wide, y + 3.2, z + wide), "round")
@@ -276,7 +289,7 @@ def far_trees(places, tints, random, conifer=0.0, sides=6, twigs=16):
         tone = np.array(tints[int(random.integers(0, len(tints)))]) * random.uniform(0.82, 1.1)
         pointed = random.random() < conifer
         profile = [(0.12, 0.05), (0.16, 0.26), (0.58, 0.1), (0.56, 0.2), (0.98, 0.06), (0.96, 0.12), (1.4, 0.01)] if pointed else [(0.0, 0.035), (0.3, 0.05), (0.44, 0.22), (0.7, 0.31), (0.94, 0.2), (1.04, 0.02)]
-        if twigs < 8 and not pointed:
+        if twigs < 10 and not pointed:
             del profile[-2]
         turn = np.linspace(0, 2 * math.pi, sides, endpoint=False) + random.uniform(0, 1)
         phase = random.uniform(0, 6.28)
@@ -288,7 +301,7 @@ def far_trees(places, tints, random, conifer=0.0, sides=6, twigs=16):
         normal = np.stack([np.broadcast_to(np.cos(turn), bump.shape), np.broadcast_to(slope, bump.shape), np.broadcast_to(np.sin(turn), bump.shape)], -1)
         index = np.arange(points.shape[0] * sides).reshape(-1, sides)
         high = np.clip(up / (size * 1.2), 0, 1) * np.ones(sides)
-        colors = tone * (0.26 + 0.3 * high.ravel())[:, None]
+        colors = tone * (0.38 + 0.26 * high.ravel())[:, None]
         if not pointed:
             colors[:2 * sides] = np.array((92, 80, 66)) * 0.8
         colored("far", points.reshape(-1, 3), rows(normal.reshape(-1, 3)), quads(np.concatenate([index, index[:, :1]], 1)), colors)
@@ -301,9 +314,9 @@ def far_trees(places, tints, random, conifer=0.0, sides=6, twigs=16):
             ways, sizes = out + (0, -0.12, 0), size * (0.56 - 0.38 * share)
             picture, crown = "needle", np.stack([np.full(twigs, x), starts[:, 1], np.full(twigs, z)], 1)
         else:
-            level = 0.42 + 0.66 * share
-            wide = 0.3 * np.sin(np.pi * np.clip((level - 0.26) / 0.98, 0, 1)) + 0.02
+            level = 0.33 + 0.75 * share
+            wide = 0.3 * np.sin(np.pi * np.clip((level - 0.2) / 1.02, 0, 1)) + 0.02
             starts = np.array((x, y, z)) + out * (size * wide * random.uniform(0.7, 1.05, twigs))[:, None] + np.stack([np.zeros(twigs), size * level, np.zeros(twigs)], 1)
-            ways, sizes = out * (1.1 - 0.9 * share)[:, None] + (0, 0.5, 0) + random.normal(0, 0.25, (twigs, 3)), size * random.uniform(0.4, 0.6, twigs)
+            ways, sizes = out * (1.1 - 0.9 * share)[:, None] + (0, 0.5, 0) + random.normal(0, 0.25, (twigs, 3)), size * random.uniform(0.34, 0.5, twigs)
             picture, crown = "broad", np.array((x, y + 0.6 * size, z))
-        sprays(starts, ways, sizes * (1.3 if twigs < 8 else 1), picture, np.minimum(tone * (1.36, 1.24, 1.3), 255), 0.72 + 0.34 * share, crown, random, 1.25, up=0.4)
+        sprays(starts, ways, sizes * (1.15 if twigs < 10 else 1), picture, np.minimum(tone * (1.36, 1.24, 1.3), 255), 0.72 + 0.34 * share, crown, random, 1.25, up=0.4)

@@ -14,7 +14,7 @@ import map_edges as edges
 import map_kit as kit
 import scars
 from map_kit import Face, METAL, CONCRETE, WOOD, around, ground, line, mesh, random, shade
-from map_finish import Weather, fractal, landscape, mix, tuft
+from map_finish import canopy, countryside, Weather, fractal, landscape, mix, tuft
 from map_plan import Plan
 from map_scenery import (GRASS, SLABS, ROOF, SAND, STUCCO, TILES, bench, gabled, hedge, parasol, tree, water)
 
@@ -478,7 +478,7 @@ def surroundings():
 
     def height(x, z, r):
         rise = np.clip((r - 130) / 210, 0, 1) ** 1.3
-        return -0.06 + 0.5 * fractal(x, z, 30, 81, 3) * np.clip((r - 66) / 40, 0, 1) + rise * (30 + 22 * fractal(x, z, 120, 82, 5))
+        return -0.06 + 0.5 * fractal(x, z, 30, 81, 3) * np.clip((r - 66) / 40, 0, 1) + rise * (30 + 22 * fractal(x, z, 120, 82, 5)) + canopy(x, z, 402) * np.clip((r - 135) / 20, 0, 1)
 
     def color(x, z, y, slope):
         # Meadows and fields with soft edges, woods on the hills
@@ -486,9 +486,10 @@ def surroundings():
         base = mix(base, field, np.clip(3 * fractal(x * 0.7, z, 70, 84, 3) - 0.4, 0, 0.85) * np.clip((np.hypot(x, z) - 75) / 30, 0, 1))
         base = mix(base, wood, np.clip(2.2 * fractal(x, z, 58, 85, 4) + 0.02 * y - 0.25, 0, 0.92) * np.clip((np.hypot(x, z) - 90) / 40, 0, 1))
         base = mix(base, earth, 0.3 * np.clip(fractal(x, z, 9, 86, 3), 0, 1))
+        base = countryside(base, x, z, 118, 400)
         return base * (1 + 0.1 * fractal(x, z, 5, 87, 3))[..., None]
 
-    landscape((24.8, 18.8), 430, height, color, 150, 36, 2.1)
+    landscape((24.8, 18.8), 430, height, color, 230, 62, 1.7)
     edges.turf(78, GRASS, (0.099, 0.148, 0.0385), 1.0)
     street()
     car_park()
@@ -508,7 +509,7 @@ def surroundings():
                                                     (12, -43, 10, 12, 5.8, 9.8, (222, 196, 160), "z"), (30, -45, 13, 9, 6, 10.4, (240, 230, 206), "x"), (42, -20, 9, 12, 5.8, 9.8, (230, 212, 186), "z"),
                                                     (43, 2, 10, 11, 5.6, 9.6, (244, 236, 220), "z"), (-56, -18, 9, 13, 5.6, 9.4, (236, 220, 190), "z"), (-58, 6, 10, 10, 5.4, 9, (244, 238, 226), "z"),
                                                     (-28, 42, 12, 9, 5.2, 8.6, (232, 216, 188), "x"), (4, 45, 13, 9, 5.2, 8.8, (244, 236, 220), "x")):
-        gabled(x0, z0, x0 + w, z0 + d, 0, eaves, ridge, STUCCO, wall, along=along)
+        gabled(x0, z0, x0 + w, z0 + d, 0, eaves, ridge, STUCCO, wall, along=along, door=True)
     # Water tower
     mesh.lathe((64, 0, -88), (0, 1, 0), [(0, 5.0), (3, 4.2), (24, 3.6), (26, 7.6), (33, 8.0), (35.5, 7.6), (39, 1.2), (40.5, 0.2)], kit.BRICK, (250, 240, 230), 28)
     mesh.lathe((64, 34, -88), (0, 1, 0), [(0, 8.3), (0.5, 8.4), (6.5, 0.3)], ROOF, (240, 226, 214), 28, False)

@@ -11,6 +11,7 @@ from geometry import linear, quads, unit
 from map_kit import CONCRETE, METAL, WOOD, Face, mesh, shade
 from map_scenery import STUCCO
 from plants import far_trees, tree
+from stones import lump
 
 # Its own numbers, so that a longer fence does not turn the leaves of all trees.
 random = np.random.default_rng(404)
@@ -222,17 +223,9 @@ def ragged_wall(a, b, tops, thick, material=STUCCO, tint=(222, 184, 136), core=(
 # ---------- Rubble ----------
 
 def chunk(place, size, tint, material=CONCRETE, flat=0.6):
-    """Broken piece with six corners and sharp edges."""
-    turn = random.uniform(0, 6.28)
-    corners = np.array([(math.cos(turn + k * 2.09) * random.uniform(0.7, 1), h * flat * random.uniform(0.7, 1), math.sin(turn + k * 2.09) * random.uniform(0.7, 1)) for h in (0, 1) for k in range(3)])
-    corners[3:] *= (0.75, 1, 0.75)
-    corners = corners * size + place
-    middle = corners.mean(0)
-    for side in ([3, 4, 5], [0, 1, 4, 3], [1, 2, 5, 4], [2, 0, 3, 5]):
-        points = corners[side]
-        normal = unit(np.cross(points[1] - points[0], points[2] - points[0]))
-        normal = normal if normal @ (points.mean(0) - middle) > 0 else -normal
-        mesh.add(material, points, [normal] * len(side), [[0, 1, 2], [0, 2, 3]][:len(side) - 2], shade(tint, random.uniform(0.82, 1.05)))
+    """Broken piece with worn edges that stands on its place."""
+    whole = np.array((1.7, flat, 1.35)) * size * random.uniform(0.75, 1.0, 3)
+    lump(np.asarray(place) + (0, whole[1] * 0.42, 0), whole, material, tint, random, 3.0, tip=0.18)
 
 
 def crumbs(face, a, b, y, tints, count, largest=0.075, material=CONCRETE):
@@ -467,4 +460,4 @@ def drop_unseen(plan, others=(), room=7.0, high=41.0):
 
 def thin_far_trees(places, tints, random, conifer=0.0, sides=5):
     """Like far_trees, with even fewer triangles."""
-    far_trees(places, tints, random, conifer, sides, 6)
+    far_trees(places, tints, random, conifer, sides, 9)

@@ -25,6 +25,16 @@ def unit(vector):
     return vector / np.linalg.norm(vector)
 
 
+def round_sides(radius, sides, far=None):
+    """Sides of a round part, at least so many that nobody sees corners. far: distance of a part that is never seen from close."""
+    if sides < 5 or radius < 0.015:
+        return sides
+    if far is None:
+        sides = max(sides, 40 if radius > 0.4 else 24 if radius >= 0.1 else 16 if radius > 0.045 else 12 if radius > 0.022 else 9)
+    gap = 0.0016 if far is None else max(0.0016, 0.0011 * far)
+    return max(sides, min(72, math.ceil(math.pi / math.acos(max(1 - gap / radius, -1)))))
+
+
 def spread(low, high, step):
     count = 1 if step is None else max(1, round((high - low) / step))
     return np.linspace(low, high, count + 1)
@@ -60,6 +70,10 @@ class Mesh:
             "tint": np.tile(linear(tint), (len(positions), 1)), "uv": None if uv is None else np.asarray(uv, dtype=float),
             "alpha": np.broadcast_to(alpha, len(positions)).astype(float),
         })
+
+    def distance(self, place):
+        """How far away a part of the surroundings is for somebody at the edge of a map. None for parts one can touch."""
+        return None if self.group != "far" else max(math.hypot(place[0], place[2]) - 30, 2.0)
 
     # ---------- Shapes ----------
 
@@ -111,9 +125,12 @@ class Mesh:
             picture = np.stack([u.ravel(), v.ravel()], 1)
         self.add(material, grid.reshape(-1, 3), np.tile(np.cross(right, up), (index.size, 1)), quads(index), tint, picture, alpha)
 
-    def lathe(self, base, axis, profile, material, tint=WHITE, sides=16, caps=True, inside=False):
-        """Turned part: profile is a list of (distance along the axis, radius). Sharp corners of the profile stay sharp."""
+    def lathe(self, base, axis, profile, material, tint=WHITE, sides=16, caps=True, inside=False, exact=False):
+        """Turned part: profile is a list of (distance along the axis, radius). Sharp corners of the profile stay sharp.
+
+        More sides are used where one would see corners. exact: only as many as asked for."""
         base, axis = np.asarray(base, dtype=float), unit(axis)
+        sides = sides if exact else round_sides(max(r for _, r in profile), sides, self.distance(base))
         side = unit(np.cross(axis, (0, 0, 1) if abs(axis[2]) < 0.9 else (1, 0, 0)))
         angles = np.linspace(0, 2 * math.pi, sides + 1)
         ring = np.cos(angles)[:, None] * side + np.sin(angles)[:, None] * np.cross(axis, side)
@@ -144,6 +161,7 @@ class Mesh:
     def tube(self, points, radius, material, tint=WHITE, sides=10, bend=None, flanges=0.0):
         """Pipe along a line with round bends. flanges is the distance between two joints."""
         points = [np.asarray(p, dtype=float) for p in points]
+        sides = round_sides(radius, sides, self.distance(points[0]))
         bend = radius * 2.5 if bend is None else bend
         way = [points[0]]
         for before, here, after in zip(points, points[1:], points[2:]):
