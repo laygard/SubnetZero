@@ -166,6 +166,7 @@ jobs:
         include:
           - { folder: forward, quality: medium, roles: "switch freibad", with: "--rendering-driver vulkan --rendering-method forward_plus" }
           - { folder: forward, quality: medium, roles: "karawanserei fischerdorf", with: "--rendering-driver vulkan --rendering-method forward_plus" }
+          - { folder: forward, quality: medium, roles: "wadi", with: "--rendering-driver vulkan --rendering-method forward_plus" }
           - { folder: forward, quality: medium, roles: "power_plant arena", with: "--rendering-driver vulkan --rendering-method forward_plus" }
           - { folder: forward, quality: medium, roles: "prophunt manage", with: "--rendering-driver vulkan --rendering-method forward_plus" }
           - { folder: high, quality: high, roles: "power_plant", with: "--rendering-driver vulkan --rendering-method forward_plus" }

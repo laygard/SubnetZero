@@ -240,7 +240,7 @@ Mit `armor` schützt sie. Ohne ist es ein einfacher Gegenstand, den Skripte mit 
 
 Das Kraftwerk hat ein eigenes Skript, `tools/assets/power_plant.py`. Es zeigt, wie man ein Modell von Hand ausbaut, und prüft dabei, ob es zu den Quadern passt. Schilder und Markierungen zeichnet `tools/assets/decals.py`. `tools/assets/map_preview.py` macht Bilder einer Map ohne das Spiel.
 
-Freibad, Karawanserei, Fischerdorf, Switch und Arena entstehen ganz aus einem Skript (`tools/assets/freibad.py`, `karawanserei.py`, `fischerdorf.py`, `switch.py`, `arena.py`). Dabei beschreibt `map_plan.py` Kollision und Aussehen in einem Schritt, zum Beispiel `plan.wall(…)` mit Türen oder `plan.stairs(…)`, und berechnet Laufwege und Zeiten zu den Zielen. Mit `--plan bild.png` bekommt man in wenigen Sekunden einen Grundriss. Ränder, über die man hinwegsieht (Zäune, eingestürzte Mauern, Seile), und alles, was dahinter steht, kommen aus `map_edges.py`, Schäden wie Risse, Einschusslöcher und Rost aus `scars.py`. `edges.drop_unseen(plan)` lässt weg, was niemand sehen kann.
+Freibad, Karawanserei, Fischerdorf, Wadi, Switch und Arena entstehen ganz aus einem Skript (`tools/assets/freibad.py`, `karawanserei.py`, `fischerdorf.py`, `wadi.py` mit `wadi_parts.py`, `switch.py`, `arena.py`). Dabei beschreibt `map_plan.py` Kollision und Aussehen in einem Schritt, zum Beispiel `plan.wall(…)` mit Türen oder `plan.stairs(…)`, und berechnet Laufwege und Zeiten zu den Zielen. Mit `--plan bild.png` bekommt man in wenigen Sekunden einen Grundriss. Ränder, über die man hinwegsieht (Zäune, eingestürzte Mauern, Seile), und alles, was dahinter steht, kommen aus `map_edges.py`, Schäden wie Risse, Einschusslöcher und Rost aus `scars.py`. `edges.drop_unseen(plan)` lässt weg, was niemand sehen kann.
 
 Den letzten Schliff gibt allen großen Maps `map_finish.py`: feinere Netze, leicht unebene Linien, abgeplatzte Kanten, Schmutz, Sandwehen und Unkraut an den Wandfüßen, eine Landschaft ohne Kachelmuster und weiches Licht in den Ecken. Die Zahl hinter dem Ordner ist die Qualität dieses Lichts, mit `0` ist ein Versuch schnell fertig. Eine große Map sollte unter 450.000 Dreiecken und 18 MB bleiben. `check_backs.py` sucht Flächen, die man nur von hinten sieht: Das Spiel zeichnet sie nicht, dort wäre ein Loch.
 
@@ -292,7 +292,7 @@ Lose Dinge wie Stühle, Kisten oder Flaschen gehen durch Schüsse, Nahkampf und 
 - `position` ist die Mitte der Unterseite. Steht etwas genau auf einem anderen Teil (hier auf dem Tisch, 0,74 m hoch), geht es mit ihm kaputt.
 - Dekoration hält **niemanden auf und auch keine Kugeln**. Wäre sie fest, würde Dagegenlaufen in Prop Hunt jeden Versteckten verraten. Deckung gehört in `boxes`.
 - Höchstens 1000 Teile je Map. Über das Netz geht nur, was kaputt ist, etwa 8 Byte je Teil.
-- `tools/assets/decor.py` stellt fertige Gruppen wie Schreibtische und Lagerecken an die Wände der eigenen Maps und prüft dabei, ob alles richtig steht. Bei Freibad, Karawanserei und Fischerdorf nimmt es die geprüften Plätze aus `tools/assets/decor_places`.
+- `tools/assets/decor.py` stellt fertige Gruppen wie Schreibtische und Lagerecken an die Wände der eigenen Maps und prüft dabei, ob alles richtig steht. Bei Freibad, Karawanserei, Fischerdorf und Wadi nimmt es die geprüften Plätze aus `tools/assets/decor_places`.
 
 **In Skripten:**
 

@@ -37,6 +37,16 @@ internal sealed class Tour(Main main, bool isShort, string role)
             ("river", new(16, 1.65f, 13.6f), new(21, 0.6f, 30)),
             ("portal", new(-1.6f, 1.65f, 0.6f), new(-5.6f, 2.9f, -8)),
         ],
+        ["wadi"] =
+        [
+            ("overview", new(30, 28, 46), new(-3, 0, 0)),
+            ("street", new(-26, 1.65f, -2.5f), new(0, 1.8f, -1.5f)),
+            ("river", new(14, 0.45f, 30), new(-20, 0.7f, 26.5f)),
+            ("terrace", new(9.4f, 2.85f, 17.2f), new(15, 2.2f, 8)),
+            ("courtyard", new(20, 1.65f, -15.4f), new(10, 1.3f, -25)),
+            ("cellar", new(-22.8f, -0.15f, -23.2f), new(-12, -0.7f, -24)),
+            ("road", new(-31, 1.65f, 4), new(-42, 1, -4)),
+        ],
         ["power_plant"] =
         [
             ("overview", new(30, 26, 40), new(-3, 0, -4)),

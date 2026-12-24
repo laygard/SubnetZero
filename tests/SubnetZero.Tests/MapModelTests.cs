@@ -21,7 +21,7 @@ internal static class MapModelTests
     [Test]
     public static void ModelsOfTheMapsFitTheirCollision()
     {
-        foreach (string id in new[] { "base:arena", "base:power_plant", "base:freibad", "base:karawanserei", "base:fischerdorf", "base:switch" })
+        foreach (string id in new[] { "base:arena", "base:power_plant", "base:freibad", "base:karawanserei", "base:fischerdorf", "base:switch", "base:wadi" })
         {
             if (TestMatch.BaseContent.Maps.TryGetValue(id, out GameMap? map))
             {
