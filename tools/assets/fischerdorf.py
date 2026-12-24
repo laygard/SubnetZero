@@ -210,6 +210,8 @@ def pitched(x0, z0, x1, z1, y, tint=(255, 250, 244), wall=CREAM, over=0.32, rise
                 points.append(position + way * length * t + normal * radius * (1.0 + 0.12 * t))
                 normals.append(normal)
         mesh.add(ROOF, points, normals, quads(np.arange(10).reshape(2, 5)), tone)
+        # Mortar closes the end that one sees from the street.
+        mesh.add(ROOF, points[5:], [unit(way)] * 5, [[0, 1, 2], [0, 2, 3], [0, 3, 4]], shade(tone, 0.55))
         # Closed below, because it reaches over the edge of the roof
         mesh.add(ROOF, [points[0], points[4], points[9], points[5]], [-up] * 4, [[0, 1, 2], [0, 2, 3]], shade(tone, 0.6))
 
