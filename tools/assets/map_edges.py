@@ -433,13 +433,13 @@ def turf(radius, material, albedo, share=1.0):
     near = far < radius
     if not near.any():
         return
+    mesh.pieces.pop()
     for chosen, name in ((near, material), (~near, piece["material"])):
         used, fresh = np.unique(piece["faces"][chosen], return_inverse=True)
         part = {**piece, "material": name, "faces": fresh.reshape(-1, 3), "positions": piece["positions"][used], "normals": piece["normals"][used], "tint": piece["tint"][used], "alpha": piece["alpha"][used]}
         if name == material:
             part["tint"] = np.clip(part["tint"] / np.array(albedo) * share, 0, 1)
         mesh.pieces.append(part)
-    mesh.pieces.remove(piece)
 
 
 def patch(x0, z0, x1, z1, y, material, tint, step=6.0):
