@@ -83,7 +83,7 @@ local function flee(animal, from)
         local turn = i * math.pi / 8 + math.random() * 0.3
         local dx, dz = math.sin(turn), math.cos(turn)
         local free = way_free(place.x, animal.y, place.z, dx, dz, 5)
-        local worth = free * (1.3 + (dx * ax + dz * az) / length)
+        local worth = free * (1.1 + (dx * ax + dz * az) / length)
         if free > 0.3 and (not best or worth > best) then best, bx, bz, far = worth, dx, dz, free end
     end
     if best then go(animal, bx, bz, far, animal.kind.run * (0.85 + 0.3 * math.random())) end

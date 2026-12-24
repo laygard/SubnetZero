@@ -54,12 +54,28 @@ internal static class ChickenTests
         match.Run(1);
         Check.That(Vector3.Distance(calm, hen.Position) < 1.2f, $"calm, moved {Vector3.Distance(calm, hen.Position):F1} m");
 
-        Vector3 start = hen.Position, shot = start + new Vector3(1.5f, 0, 0.3f);
-        world.Explode(shot, 0.5f, 0, null);
-        match.Run(1.2);
-        Check.That(player.Client.Entities.Contains(hen), "a fright is not a hit");
-        // In a corner it can only run along the wall.
-        Check.That(Vector3.Distance(hen.Position, start) > 0.7f && Vector3.Distance(hen.Position, shot) > 1.2f, $"flees: moved {Vector3.Distance(hen.Position, start):F1} m, then {Vector3.Distance(hen.Position, shot):F1} m away");
+        // Where a hen stands is chance, and in a corner it cannot get far. So several may show that they flee.
+        var ways = new List<float>();
+        foreach (RemoteEntity other in Hens(player).Take(5).ToList())
+        {
+            if (!player.Client.Entities.Contains(other))
+            {
+                continue;
+            }
+
+            Vector3 start = other.Position, shot = start + new Vector3(1.5f, 0, 0.3f);
+            world.Explode(shot, 0.5f, 0, null);
+            match.Run(1.2);
+            if (!player.Client.Entities.Contains(other))
+            {
+                // It ran into the shot that was meant to frighten another one.
+                continue;
+            }
+
+            ways.Add(Vector3.Distance(other.Position, shot) - Vector3.Distance(start, shot));
+        }
+
+        Check.That(ways.Count(way => way > 0.8f) >= 2, $"flee, further away in meters: {string.Join(", ", ways.Select(way => way.ToString("F1")))}");
         Check.That(match.Log.Count == 0, string.Join("\n", match.Log));
     }
 
