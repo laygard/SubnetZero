@@ -237,7 +237,12 @@ class Mesh:
                     "COLOR_0": accessor(colors, "VEC4", 5121, normalized=True),
                 }
                 if all(p["uv"] is not None for p in parts):
-                    attributes["TEXCOORD_0"] = accessor(np.concatenate([p["uv"] for p in parts]).astype("<f4"), "VEC2", 5126)
+                    uv = np.concatenate([p["uv"] for p in parts])
+                    # Inside of a picture two bytes for each number are exact enough and take half of the room.
+                    if uv.min() >= 0 and uv.max() <= 1:
+                        attributes["TEXCOORD_0"] = accessor((uv * 65535 + 0.5).astype("<u2"), "VEC2", 5123, normalized=True)
+                    else:
+                        attributes["TEXCOORD_0"] = accessor(uv.astype("<f4"), "VEC2", 5126)
                 primitives.append({"attributes": attributes, "material": number,
                                    "indices": accessor(indices.astype("<u2" if small else "<u4"), "SCALAR", 5123 if small else 5125, 34963)})
             meshes.append({"name": group, "primitives": primitives})

@@ -96,16 +96,19 @@ def palm(x, z, y=0.0, height=6.0, tint=(104, 128, 62), fronds=15, plan=None, dat
                 p = a + (b - a) * (j + 0.5) / leaflets
                 t = np.linalg.norm(p - top) / length
                 reach = 0.62 * math.sin(math.pi * min(0.12 + 0.88 * t, 1) ** 0.75) + 0.08
+                # The two leaflets of a pair share their root.
+                across = (b - a) / np.linalg.norm(b - a) * 0.045 * 3 / leaflets
+                value, start = np.array(tint) * shadeful * random.uniform(0.8, 1.12), len(points)
+                points += [p - across, p + across]
+                normals += [unit(np.array((0, 1, 0)) + out * 0.2)] * 2
+                sway += [(phase, t * t * 0.8)] * 2
+                tints += [value * 0.8] * 2
                 for s in (-1, 1):
-                    tip = p + side * s * reach + (b - a) / np.linalg.norm(b - a) * reach * 0.6 - np.array((0, reach * 0.42, 0))
-                    start = len(points)
-                    across = (b - a) / np.linalg.norm(b - a) * 0.045 * 3 / leaflets
-                    points += [p - across, p + across, tip]
-                    normals += [unit(np.array((0, 1, 0)) + side * s * 0.4 + out * 0.2)] * 3
-                    faces.append([start, start + 1, start + 2])
-                    sway += [(phase, t * t * 0.8), (phase, t * t * 0.8), (phase, min(t * t * 0.8 + 0.2, 1))]
-                    value = np.array(tint) * shadeful * random.uniform(0.8, 1.12)
-                    tints += [value * 0.8, value * 0.8, np.minimum(value * 1.15, 255)]
+                    points.append(p + side * s * reach + (b - a) / np.linalg.norm(b - a) * reach * 0.6 - np.array((0, reach * 0.42, 0)))
+                    normals.append(unit(np.array((0, 1, 0)) + side * s * 0.4 + out * 0.2))
+                    sway.append((phase, min(t * t * 0.8 + 0.2, 1)))
+                    tints.append(np.minimum(value * random.uniform(1.0, 1.25), 255))
+                    faces.append([start, start + 1, len(points) - 1])
         colored("fronds", points, normals, faces, tints, sway)
     if dates:
         for i in range(3):

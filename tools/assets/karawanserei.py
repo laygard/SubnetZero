@@ -101,7 +101,7 @@ def house(x0, z0, x1, z1, height, tint=MUD, base=0.0, doors=(), windows=(), crow
         beams(face, base + height - 0.55)
         face.dirt(face.start, face.end, base, 0.7, 0.75)
         for _ in range(round((face.end - face.start) / 2.4)):
-            face.decal(str(random.choice(["leak_1", "leak_2"])), random.uniform(face.start + 0.4, face.end - 0.4), base + height - 0.85, random.uniform(0.6, 1.3), 1.5, alpha=random.uniform(0.25, 0.55), out=0.004)
+            face.decal(str(random.choice(["leak_1", "leak_2"])), random.uniform(face.start + 0.6, face.end - 0.6), base + height - 0.85, random.uniform(0.6, 1.3), 1.5, alpha=random.uniform(0.25, 0.55), out=0.004)
         if random.random() < 0.6:
             face.decal("crack", random.uniform(face.start + 1, face.end - 1), base + random.uniform(1.2, height - 1.4), 2, 2, alpha=0.7, out=0.005)
         # Places where the plaster is gone and the bricks show

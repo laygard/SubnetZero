@@ -194,7 +194,7 @@ def tree(x, z, y=0.0, height=6.5, radius=2.4, tint=(150, 186, 104), trunk=0.17, 
     deep = deep[pick]
     below = (offset[pick][:, 1] / reach[1]) * 0.5 + 0.5
     light = (0.42 + 0.6 * np.clip(deep, 0, 1) ** 1.7) * (0.76 + 0.26 * np.clip(below, 0, 1)) * rng.uniform(0.86, 1.12, leaves)
-    sprays(places, way, size * rng.uniform(0.95, 1.5, leaves), kind, tint, light, middle - (0, reach[1] * 0.35, 0), rng, 0.95, lowest=y + 2.55)
+    sprays(places, way, size * rng.uniform(0.95, 1.5, leaves), kind, tint, light, middle - (0, reach[1] * 0.35, 0), rng, 0.95, lowest=y + 2.9)
     if plan is not None:
         # A little wider than the trunk, so that bots do not get caught on it
         plan.hidden((x - wide, y - 0.05, z - wide), (x + wide, y + 3.2, z + wide), "round")
@@ -276,6 +276,8 @@ def far_trees(places, tints, random, conifer=0.0, sides=6, twigs=16):
         tone = np.array(tints[int(random.integers(0, len(tints)))]) * random.uniform(0.82, 1.1)
         pointed = random.random() < conifer
         profile = [(0.12, 0.05), (0.16, 0.26), (0.58, 0.1), (0.56, 0.2), (0.98, 0.06), (0.96, 0.12), (1.4, 0.01)] if pointed else [(0.0, 0.035), (0.3, 0.05), (0.44, 0.22), (0.7, 0.31), (0.94, 0.2), (1.04, 0.02)]
+        if twigs < 8 and not pointed:
+            del profile[-2]
         turn = np.linspace(0, 2 * math.pi, sides, endpoint=False) + random.uniform(0, 1)
         phase = random.uniform(0, 6.28)
         lobes = 1 + (0.06 if pointed else 0.26) * np.sin(2 * turn + phase + np.arange(len(profile))[:, None] * 1.9)
@@ -304,4 +306,4 @@ def far_trees(places, tints, random, conifer=0.0, sides=6, twigs=16):
             starts = np.array((x, y, z)) + out * (size * wide * random.uniform(0.7, 1.05, twigs))[:, None] + np.stack([np.zeros(twigs), size * level, np.zeros(twigs)], 1)
             ways, sizes = out * (1.1 - 0.9 * share)[:, None] + (0, 0.5, 0) + random.normal(0, 0.25, (twigs, 3)), size * random.uniform(0.4, 0.6, twigs)
             picture, crown = "broad", np.array((x, y + 0.6 * size, z))
-        sprays(starts, ways, sizes, picture, np.minimum(tone * (1.36, 1.24, 1.3), 255), 0.72 + 0.34 * share, crown, random, 1.25, up=0.4)
+        sprays(starts, ways, sizes * (1.3 if twigs < 8 else 1), picture, np.minimum(tone * (1.36, 1.24, 1.3), 255), 0.72 + 0.34 * share, crown, random, 1.25, up=0.4)

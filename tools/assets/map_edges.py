@@ -467,4 +467,4 @@ def drop_unseen(plan, others=(), room=7.0, high=41.0):
 
 def thin_far_trees(places, tints, random, conifer=0.0, sides=5):
     """Like far_trees, with even fewer triangles."""
-    far_trees(places, tints, random, conifer, sides, 12)
+    far_trees(places, tints, random, conifer, sides, 6)
