@@ -73,12 +73,12 @@ def unit_rows(values):
     return values / np.maximum(np.linalg.norm(values, axis=1, keepdims=True), 1e-6)
 
 
-def palm(x, z, y=0.0, height=6.0, tint=(104, 128, 62), fronds=15, plan=None, dates=True, leaflets=3):
-    """Date palm with bent feathers. leaflets: pairs on each of the seven parts of a feather."""
+def palm(x, z, y=0.0, height=6.0, tint=(104, 128, 62), fronds=15, plan=None, dates=True, leaflets=3, ring=0.28):
+    """Date palm with bent feathers. leaflets: pairs on each of the seven parts of a feather, ring: distance of the scars on the trunk."""
     lean = random.uniform(-0.35, 0.35, 2)
     profile = []
-    for i in range(int(height / 0.28)):
-        profile += [(i * 0.28, 0.17), (i * 0.28 + 0.24, 0.205)]
+    for i in range(int(height / ring)):
+        profile += [(i * ring, 0.17), (i * ring + ring * 6 / 7, 0.205)]
     top = np.array((x + lean[0], y + height, z + lean[1]))
     mesh.lathe((x, y - 0.05, z), top - (x, y, z), profile, STUCCO, (166, 132, 96), 14 if mesh.group != "far" else 9, False, exact=True)
     for i in range(fronds):
