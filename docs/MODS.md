@@ -319,7 +319,7 @@ Oberflächen für die Quader von Maps, zum Beispiel `materials/rot.json`:
 | `albedo`, `normal`, `orm` | Bilder für Farbe, Struktur und Oberfläche. `orm` enthält Schatten in Spalten (Rot), Rauheit (Grün) und Metall (Blau), wie bei glTF |
 | `roughness`, `metallic` | 0 bis 1, Standard 0.9 und 0. Zählen nur ohne `orm` |
 | `meters` | So viele Meter deckt eine Wiederholung des Bildes ab, Standard 2 |
-| `surface` | Woraus es ist: `concrete` (Standard, auch Stein und Putz), `wood`, `metal`, `sand`, `grass`, `tiles`, `water` oder `glass`. Bestimmt Schritte, Einschusslöcher, Splitter und Funken |
+| `surface` | Woraus es ist: `concrete` (Standard, auch Stein und Putz), `wood`, `metal`, `sand`, `grass`, `tiles`, `water`, `glass` oder `plastic`. Bestimmt Schritte, Einschusslöcher, Splitter und Funken |
 
 Für Schritte und Treffer zählt das Material im Modell der Map an genau dieser Stelle, erst ohne Modell das des Quaders. Von den eingebauten Materialien sind `water` Wasser, `window`, `pane`, `lamp` und `glow` Glas.
 

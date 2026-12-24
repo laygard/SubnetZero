@@ -30,6 +30,7 @@ public sealed partial class Impacts : Node3D
         [SurfaceKind.Wood] = new Color(0.52f, 0.37f, 0.21f),
         [SurfaceKind.Metal] = new Color(0.30f, 0.30f, 0.31f),
         [SurfaceKind.Tiles] = new Color(0.72f, 0.72f, 0.69f),
+        [SurfaceKind.Plastic] = new Color(0.34f, 0.36f, 0.38f),
         [SurfaceKind.Sand] = new Color(0.52f, 0.42f, 0.28f),
         [SurfaceKind.Grass] = new Color(0.20f, 0.14f, 0.08f),
     };
@@ -67,6 +68,11 @@ public sealed partial class Impacts : Node3D
         [
             new(new Color(0.84f, 0.82f, 0.78f, 0.4f), Vector3.One * 0.16f, 4, 0.6f, 0.4f, 1.4f, 32, -0.5f, Soft: true),
             new(new Color(0.88f, 0.86f, 0.82f), new Vector3(0.024f, 0.006f, 0.018f), 10, 0.9f, 1.2f, 4.2f, 52, -9),
+        ],
+        [SurfaceKind.Plastic] =
+        [
+            new(new Color(0.6f, 0.62f, 0.64f, 0.25f), Vector3.One * 0.12f, 3, 0.5f, 0.3f, 1, 32, -0.4f, Soft: true),
+            new(new Color(0.34f, 0.36f, 0.38f), new Vector3(0.022f, 0.005f, 0.014f), 11, 0.8f, 1.2f, 4.4f, 50, -9),
         ],
         [SurfaceKind.Glass] = [new(new Color(0.8f, 0.92f, 0.95f, 0.99f), new Vector3(0.024f, 0.003f, 0.018f), 14, 0.9f, 1, 3.8f, 55, -9)],
         [SurfaceKind.Water] =
@@ -251,7 +257,7 @@ public sealed partial class Impacts : Node3D
             }
 
             float size = 0.02f + (0.075f * GD.Randf() * GD.Randf() * (0.7f + reach));
-            Vector3 shape = kind == SurfaceKind.Wood ? new Vector3(size * 0.5f, size * 0.35f, size * 3.4f) : kind == SurfaceKind.Tiles ? new Vector3(size * 1.5f, size * 0.3f, size * 1.2f) : new Vector3(size * 1.3f, size, size);
+            Vector3 shape = kind == SurfaceKind.Wood ? new Vector3(size * 0.5f, size * 0.35f, size * 3.4f) : kind is SurfaceKind.Tiles or SurfaceKind.Plastic ? new Vector3(size * 1.5f, size * 0.3f, size * 1.2f) : new Vector3(size * 1.3f, size, size);
             m_Chunks.Add(start, ground, shape, color * Tone(1));
         }
     }

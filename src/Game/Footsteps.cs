@@ -54,8 +54,8 @@ public sealed class Footsteps
 
     private static string[] FilesFor(SurfaceKind kind)
     {
-        // Glass on the ground is a pane in a frame, that sounds like tiles.
-        string name = (kind == SurfaceKind.Glass ? SurfaceKind.Tiles : kind).ToString().ToLowerInvariant();
+        // Glass on the ground is a pane in a frame, that sounds like tiles, and so does hard plastic.
+        string name = (kind is SurfaceKind.Glass or SurfaceKind.Plastic ? SurfaceKind.Tiles : kind).ToString().ToLowerInvariant();
         return kind == SurfaceKind.Concrete ? m_Concrete : [.. Enumerable.Range(1, 4).Select(take => $"base:assets/sounds/step_{name}_{take}.ogg")];
     }
 }

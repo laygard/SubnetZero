@@ -124,6 +124,9 @@ public sealed partial class GameSession : Node3D
     /// <summary>Only for the pictures of the automatic tour.</summary>
     public void Demolish(Vector3 eye, Vector3 target) => m_World.Demolish(eye, target);
 
+    /// <summary>Also only for the tour: somebody steps into water.</summary>
+    public void Wade(Vector3 place) => m_World.Wade(place);
+
     public IReadOnlyList<string> FindSilentSounds() => m_Client.Weapons.All.SelectMany(weapon => weapon.Sounds.Values.SelectMany(files => files)).Concat(WorldView.Sounds)
         .Distinct().Where(file => m_Assets!.Sound(file) is not AudioStream sound || sound.GetLength() < 0.05).ToList();
 

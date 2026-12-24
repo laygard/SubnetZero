@@ -144,7 +144,7 @@ internal static class BodyTests
             ("base:freibad", [SurfaceKind.Grass, SurfaceKind.Tiles, SurfaceKind.Concrete, SurfaceKind.Water]),
             ("base:fischerdorf", [SurfaceKind.Wood, SurfaceKind.Concrete]),
             ("base:power_plant", [SurfaceKind.Concrete]),
-            ("base:switch", [SurfaceKind.Tiles, SurfaceKind.Concrete, SurfaceKind.Metal]),
+            ("base:switch", [SurfaceKind.Plastic, SurfaceKind.Concrete, SurfaceKind.Metal]),
         })
         {
             GameMap map = TestMatch.BaseContent.Maps[id];

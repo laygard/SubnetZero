@@ -41,7 +41,7 @@ public sealed partial class WorldView : Node3D
     private static readonly string[] m_ConcreteSounds =
         ["base:assets/sounds/impact_1.wav", "base:assets/sounds/impact_2.wav", "base:assets/sounds/impact_3.wav", "base:assets/sounds/impact_4.wav"];
     private static readonly string[][] m_ImpactSounds = [.. Enum.GetValues<SurfaceKind>().Select(kind => kind == SurfaceKind.Concrete ? m_ConcreteSounds
-        : [.. Enumerable.Range(1, 3).Select(take => $"base:assets/sounds/impact_{kind.ToString().ToLowerInvariant()}_{take}.ogg")])];
+        : [.. Enumerable.Range(1, 3).Select(take => $"base:assets/sounds/impact_{(kind == SurfaceKind.Plastic ? SurfaceKind.Wood : kind).ToString().ToLowerInvariant()}_{take}.ogg")])];
     private static readonly string[] m_FallSounds = ["base:assets/sounds/body_fall_1.ogg", "base:assets/sounds/body_fall_2.ogg", "base:assets/sounds/body_fall_3.ogg"];
     private static readonly string[] m_Screams = [.. Enumerable.Range(1, 6).Select(take => $"base:assets/sounds/scream_{take}.ogg")];
 
@@ -527,6 +527,14 @@ public sealed partial class WorldView : Node3D
     {
         (int amount, Vector3 shape, Color color) = DecorView.RemainsOf(piece.Type);
         m_Impacts.Litter(ToGodot(piece.Center), 0.35f + (piece.Type.Extent.X * 0.7f), amount, shape, color);
+    }
+
+    public void Wade(Vector3 place)
+    {
+        for (int i = 0; i < 3; i++)
+        {
+            m_Impacts.Wade(place + new Vector3((i * 1.1f) - 1, -0.3f, (i % 2 * 0.8f) - 0.4f), 1.5f + i, Eye);
+        }
     }
 
     /// <summary>For the pictures of the automatic tour: many shots at one place, an explosion beside it, and steps in water.</summary>

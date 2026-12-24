@@ -655,7 +655,7 @@ public sealed class ModContent
     public SurfaceKind? SurfaceOf(string material) => Materials.TryGetValue(material, out MaterialInfo? info) ? info.Kind : material switch
     {
         "water" => SurfaceKind.Water,
-        "window" or "pane" or "lamp" or "glow" => SurfaceKind.Glass,
+        "window" or "pane" or "lamp" or "glow" or "led" or "monitor" => SurfaceKind.Glass,
         _ => null,
     };
 
