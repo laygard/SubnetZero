@@ -87,6 +87,7 @@ public sealed class GameClient : IDisposable
     private Vector3 m_Correction;
     private double m_LastSend = double.NegativeInfinity;
     private double m_LastHeard;
+    private double m_LastPoll;
     private double m_TickOffset;
     private bool m_HasTickOffset;
     private uint m_Sequence;
@@ -197,6 +198,14 @@ public sealed class GameClient : IDisposable
     /// <summary>Receives packets and keeps the connection attempt going. Call every frame.</summary>
     public void Poll()
     {
+        // Who was busy with loading or drawing could not hear anything. That is not the silence of the server.
+        double pause = Now - m_LastPoll;
+        m_LastPoll = Now;
+        if (pause > 0.5)
+        {
+            m_LastHeard += pause - 0.5;
+        }
+
         int size;
         while (Status != ClientStatus.Disconnected && (size = m_Socket.Receive(m_Buffer, out IPEndPoint sender)) > 0)
         {

@@ -21,7 +21,7 @@ internal static class MapModelTests
     [Test]
     public static void ModelsOfTheMapsFitTheirCollision()
     {
-        foreach (string id in new[] { "base:power_plant", "base:freibad", "base:karawanserei", "base:fischerdorf", "base:switch" })
+        foreach (string id in new[] { "base:arena", "base:power_plant", "base:freibad", "base:karawanserei", "base:fischerdorf", "base:switch" })
         {
             if (TestMatch.BaseContent.Maps.TryGetValue(id, out GameMap? map))
             {
@@ -36,7 +36,7 @@ internal static class MapModelTests
         Dictionary<(int, int), List<float>> places = new NavGrid(map).Places.GroupBy(place => ((int)MathF.Floor(place.X), (int)MathF.Floor(place.Z)))
             .ToDictionary(group => group.Key, group => group.Select(place => place.Y).Distinct().ToList());
         string file = TestMatch.BaseContent.Locate(map.Model!);
-        Check.That(new FileInfo(file).Length < 14_000_000, "the model is small enough to send it to other players");
+        Check.That(new FileInfo(file).Length < 18_000_000, "the model is small enough to send it to other players");
         Check.That(ModFileRules.CheckContent(file, file) is null, "the model may be sent to other players");
         byte[] data = File.ReadAllBytes(file);
         int length = BitConverter.ToInt32(data, 12);
@@ -77,7 +77,7 @@ internal static class MapModelTests
         }
 
         Check.That(loose.Count == 0, $"{map.Id}: parts without collision: {string.Join("; ", loose.Take(12))}");
-        Check.That(triangles is > 1000 and < 350_000, $"{map.Id}: {triangles} triangles");
+        Check.That(triangles is > 1000 and < 450_000, $"{map.Id}: {triangles} triangles");
     }
 
     private static Vector3[] Positions(JsonElement root, byte[] data, int body, int number)

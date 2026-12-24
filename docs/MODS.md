@@ -69,7 +69,7 @@ Alle Werte stehen in den Dateien unter [`mods/base/weapons`](../mods/base/weapon
 
 **Bild im Kaufmenü:** ein weißer Umriss als `.png` mit demselben Namen neben dem Modell, Lauf nach rechts. Ohne Bild fotografiert das Spiel das Modell selbst, das dauert beim ersten Öffnen einen Moment. `tools/assets/weapon_icons.py` erzeugt die Bilder.
 
-**Scharfe Bilder für die eigene Hand:** Neben `waffe.glb` dürfen `waffe_close_albedo.jpg`, `waffe_close_normal.jpg` und `waffe_close_orm.jpg` liegen, mit derselben Aufteilung wie die Bilder im Modell, aber größer. Das Spiel lädt sie ab mittlerer Grafik im Hintergrund nach, und nur für die Waffe, die man gerade selbst hält. Alle drei müssen vorhanden sein.
+**Scharfe Bilder für die eigene Hand:** Neben `waffe.glb` dürfen `waffe_close_albedo.jpg`, `waffe_close_normal.jpg` und `waffe_close_orm.jpg` liegen, mit derselben Aufteilung wie die Bilder im Modell, aber größer. Das Spiel lädt sie ab mittlerer Grafik im Hintergrund nach, und nur für die Waffe, die man gerade selbst hält. Alle drei müssen vorhanden sein. Dasselbe gilt für die Arme einer Figur (`arme_close_albedo.jpg` und so weiter neben `arme.glb`).
 
 **Modell** (`"model"`, `.glb`): Ursprung am Griff, Lauf entlang -Z, Y nach oben, Einheit Meter. Zwei leere Objekte dienen als Ankerpunkte:
 
@@ -214,6 +214,7 @@ Mit `armor` schützt sie. Ohne ist es ein einfacher Gegenstand, den Skripte mit 
 - `"group": "attack"` bei einem Startpunkt reserviert ihn für eine Seite. Skripte wählen die Seite mit `player:set_spawn_group("attack")`.
 - **Für den Taktik-Modus** braucht eine Map Startpunkte mit den Gruppen `attack` und `defend` und die Zonen `site_a`, `site_b`, `buy_attack` und `buy_defend`.
 - `zones` lösen in Skripten `ZoneEntered` und `ZoneLeft` aus.
+- **Hühner:** In Zonen mit dem Namen `chickens` laufen Hühner herum, solange der Host Tiere erlaubt (`mods/base/scripts/animals.lua`). Es dürfen mehrere Zonen so heißen. Der Boden darin sollte möglichst eben sein.
 - Für 32 Spieler sollten es mindestens 32 Startpunkte sein.
 - Licht wird live berechnet. Vorberechnen ist nicht nötig.
 
@@ -232,18 +233,25 @@ Mit `armor` schützt sie. Ohne ist es ein einfacher Gegenstand, den Skripte mit 
 | `zenithColor`, `horizonColor` | Himmel oben und am Rand |
 | `clouds` | 0 ist klar, 1 bedeckt, ohne Angabe 0.5 |
 | `hazeColor`, `haze` | Farbe und Stärke des Dunstes, 0 bis 5, ohne Angabe 1 |
+| `wet` | Nasse Stellen und Pfützen am Boden, 0 (Standard) ist trocken, 1 nach starkem Regen |
+| `lamps` | Bis zu 64 Lampen für Innenräume: `{ "position": [4, 2.6, 7], "color": "#ffe2b8", "energy": 1, "range": 7 }`. Sie leuchten durch Wände, `range` (1 bis 20) sollte also kurz dahinter enden |
 
-`tools/assets/maps.py` baut aus den Quadern automatisch ein Modell mit Sockeln, Rahmen und Kanten. So sind die Testhalle und die Arena entstanden.
+`tools/assets/maps.py` baut aus den Quadern automatisch ein Modell mit Sockeln, Rahmen und Kanten. So ist die Testhalle entstanden.
 
 Das Kraftwerk hat ein eigenes Skript, `tools/assets/power_plant.py`. Es zeigt, wie man ein Modell von Hand ausbaut, und prüft dabei, ob es zu den Quadern passt. Schilder und Markierungen zeichnet `tools/assets/decals.py`. `tools/assets/map_preview.py` macht Bilder einer Map ohne das Spiel.
 
-Freibad, Karawanserei, Fischerdorf und Switch entstehen ganz aus einem Skript (`tools/assets/freibad.py`, `karawanserei.py`, `fischerdorf.py`, `switch.py`). Dabei beschreibt `map_plan.py` Kollision und Aussehen in einem Schritt, zum Beispiel `plan.wall(…)` mit Türen oder `plan.stairs(…)`, und berechnet Laufwege und Zeiten zu den Zielen. Mit `--plan bild.png` bekommt man in wenigen Sekunden einen Grundriss.
+Freibad, Karawanserei, Fischerdorf, Switch und Arena entstehen ganz aus einem Skript (`tools/assets/freibad.py`, `karawanserei.py`, `fischerdorf.py`, `switch.py`, `arena.py`). Dabei beschreibt `map_plan.py` Kollision und Aussehen in einem Schritt, zum Beispiel `plan.wall(…)` mit Türen oder `plan.stairs(…)`, und berechnet Laufwege und Zeiten zu den Zielen. Mit `--plan bild.png` bekommt man in wenigen Sekunden einen Grundriss. Ränder, über die man hinwegsieht (Zäune, eingestürzte Mauern, Seile), und alles, was dahinter steht, kommen aus `map_edges.py`, Schäden wie Risse, Einschusslöcher und Rost aus `scars.py`. `edges.drop_unseen(plan)` lässt weg, was niemand sehen kann.
 
-Den letzten Schliff gibt allen großen Maps `map_finish.py`: feinere Netze, leicht unebene Linien, abgeplatzte Kanten, Schmutz, Sandwehen und Unkraut an den Wandfüßen, eine Landschaft ohne Kachelmuster und weiches Licht in den Ecken. Die Zahl hinter dem Ordner ist die Qualität dieses Lichts, mit `0` ist ein Versuch schnell fertig. Eine große Map sollte unter 350.000 Dreiecken und 14 MB bleiben. `check_backs.py` sucht Flächen, die man nur von hinten sieht: Das Spiel zeichnet sie nicht, dort wäre ein Loch.
+Den letzten Schliff gibt allen großen Maps `map_finish.py`: feinere Netze, leicht unebene Linien, abgeplatzte Kanten, Schmutz, Sandwehen und Unkraut an den Wandfüßen, eine Landschaft ohne Kachelmuster und weiches Licht in den Ecken. Die Zahl hinter dem Ordner ist die Qualität dieses Lichts, mit `0` ist ein Versuch schnell fertig. Eine große Map sollte unter 450.000 Dreiecken und 18 MB bleiben. `check_backs.py` sucht Flächen, die man nur von hinten sieht: Das Spiel zeichnet sie nicht, dort wäre ein Loch.
 
+- **Pflanzen:** Bäume, Büsche und Gras baut `plants.py`, die Bilder ihrer Zweige `leaf_sheet.py`. Flächen mit dem Material `leaves` (Zweige, zwei Reihen auf dem Bild, unten der Ansatz) und `fronds` (Halme, die zweite Texturkoordinate ist 0 an der Wurzel und 1 an der Spitze) lassen im Spiel Licht durch und wiegen sich im Wind. Drähte heißen `wire`, damit sie stillstehen.
 - **Wasser:** Flächen mit dem Material `water` im Modell bewegen sich im Spiel. Sie haben keine Kollision, schwimmen kann man nicht. Becken deshalb höchstens etwa 1,20 m tief bauen, mit Treppen nach draußen.
-- **Rand:** Vier unsichtbare Quader um die ganze Fläche, deutlich höher als alles, worauf man stehen kann.
+- **Rand:** Vier unsichtbare Quader um die ganze Fläche, deutlich höher als alles, worauf man stehen kann. Statt hoher Mauern stehen direkt dahinter Bauzäune, Betonleitwände, Schranken oder Schutt aus `map_outskirts.py`, danach geht die Welt weiter. Was hinter dem Rand steht, braucht keine Kollision.
 - **Für Bots:** Stufen bis 0,30 m werden gelaufen, bis 0,95 m gesprungen. Durchgänge mindestens 1,20 m breit, dünne Pfosten besser auf ein Raster von 0,50 m setzen.
+
+### Foto für die Auswahl
+
+Liegt neben dem Modell der Map ein Bild mit demselben Namen und der Endung `.jpg`, also `assets/halle.jpg` zu `assets/halle.glb`, zeigt die Auswahl beim Hosten dieses Foto. 800 × 450 Pixel reichen.
 
 ## Zerstörbare Dekoration
 
@@ -317,9 +325,10 @@ Oberflächen für die Quader von Maps, zum Beispiel `materials/rot.json`:
 |---|---|
 | `color` | Farbe. Zusammen mit `albedo` tönt sie das Bild |
 | `albedo`, `normal`, `orm` | Bilder für Farbe, Struktur und Oberfläche. `orm` enthält Schatten in Spalten (Rot), Rauheit (Grün) und Metall (Blau), wie bei glTF |
+| `height`, `depth` | Graues Bild der Höhen (Weiß ist oben) und der Abstand zwischen Schwarz und Weiß in Metern, höchstens 0.2. Fugen haben damit bei hoher Grafik echte Tiefe |
 | `roughness`, `metallic` | 0 bis 1, Standard 0.9 und 0. Zählen nur ohne `orm` |
 | `meters` | So viele Meter deckt eine Wiederholung des Bildes ab, Standard 2 |
-| `surface` | Woraus es ist: `concrete` (Standard, auch Stein und Putz), `wood`, `metal`, `sand`, `grass`, `tiles`, `water` oder `glass`. Bestimmt Schritte, Einschusslöcher, Splitter und Funken |
+| `surface` | Woraus es ist: `concrete` (Standard, auch Stein und Putz), `wood`, `metal`, `sand`, `grass`, `tiles`, `water`, `glass` oder `plastic`. Bestimmt Schritte, Einschusslöcher, Splitter und Funken |
 
 Für Schritte und Treffer zählt das Material im Modell der Map an genau dieser Stelle, erst ohne Modell das des Quaders. Von den eingebauten Materialien sind `water` Wasser, `window`, `pane`, `lamp` und `glow` Glas.
 
@@ -425,6 +434,7 @@ end)
 | `ZoneEntered`, `ZoneLeft` | `player`, `zone` |
 | `ActionPressed`, `ActionReleased` | `player`, `action` (vollständige Id wie `meine_mod:haken`, die auch `game.action` zurückgibt) |
 | `EntityTouched` | `entity`, `player` (leer bei Boden oder Wand) |
+| `EntityAlarmed` | `entity`, `player` (leer, wenn niemand schuld war), `position` (nächster Punkt auf dem Weg der Kugel oder Mitte der Explosion), `distance`, `hit` (wahr, wenn die Kugel durch das Objekt ging oder es im Umkreis der Explosion liegt). Nur für Objekte mit `senses`. Dauerfeuer zählt höchstens viermal pro Sekunde, Treffer immer |
 | `Tick` | `time`. Läuft 64-mal pro Sekunde, meistens reicht `game.every` |
 
 Eigene Ereignisse heißen `"meine_mod:name"`. Andere Mods empfangen sie mit `game.on`. Mitgeschickte Tabellen werden kopiert. Einen Spieler schickst du deshalb als `player.id`, der Empfänger holt ihn mit `game.player(id)`. Mods in C# hören Ereignisse aus Lua nicht, umgekehrt geht es.
@@ -439,7 +449,7 @@ Eigene Ereignisse heißen `"meine_mod:name"`. Andere Mods empfangen sie mit `gam
 | `game.after(sekunden, funktion)`, `game.every(…)`, `game.cancel(id)` | Zeitgeber: einmal, immer wieder, beenden. Die ersten beiden geben die Id zurück |
 | `game.players()`, `game.player(id)` | Alle Spieler als Liste, oder einer (leer, wenn er nicht da ist) |
 | `game.raycast(von, richtung, weite, ohne_spieler)` | Gibt `position`, `distance`, `hit` (wahr, wenn etwas im Weg war), `player` (falls es ein Spieler war) |
-| `game.spawn{…}` | Objekt erzeugen: `position`, `size`, `color`, `shape` (`box` oder `sphere`), `model`, `rotation`, `velocity`, `gravity`, `bounce`, `lifetime`. Ein Modell behält seine natürliche Größe, `size` zählt für Berührungen. Ohne `lifetime` verschwindet das Objekt nach 30 s, höchstens sind 3600 möglich. Ohne `gravity` schwebt es, 1 ist normal |
+| `game.spawn{…}` | Objekt erzeugen: `position`, `size`, `color`, `shape` (`box` oder `sphere`), `model`, `rotation`, `velocity`, `gravity`, `bounce`, `lifetime`, `senses`. Ein Modell behält seine natürliche Größe, `size` zählt für Berührungen. Ohne `lifetime` verschwindet das Objekt nach 30 s, höchstens sind 3600 möglich. Ohne `gravity` schwebt es, 1 ist normal. Mit `senses = 8` meldet `EntityAlarmed` Schüsse und Explosionen im Umkreis von 8 m, höchstens 50. Objekte halten keine Kugeln auf |
 | `game.sound(datei, position, weite)` | Ton an einem Ort |
 | `game.line(von, nach, farbe, sekunden)` | Linie, zum Beispiel ein Seil |
 | `game.explode{…}` | Explosion: `position`, `radius`, `damage`, `owner` |
@@ -447,7 +457,7 @@ Eigene Ereignisse heißen `"meine_mod:name"`. Andere Mods empfangen sie mit `gam
 | `game.clear_field()` | Waffen am Boden und Rauch entfernen |
 | `game.weapon(id)` | Gibt `price`, `kill_reward`, `slot`, `class`, `name`, `banned` (gesperrt) und `party` (Spaßwaffe), oder nichts, wenn es sie nicht gibt |
 | `game.weapons()` | Liste mit den Ids aller Waffen, auch der aus anderen Mods |
-| `game.places(anzahl, abstand)` | Zufällige erreichbare Stellen am Boden, möglichst mit diesem Abstand. Gut, um Dinge auf jeder Map zu verteilen |
+| `game.places(anzahl, abstand, zone)` | Zufällige erreichbare Stellen am Boden, möglichst mit diesem Abstand. Gut, um Dinge auf jeder Map zu verteilen. Mit dem Namen einer Zone nur Stellen in allen Zonen, die so heißen, dann auch weniger als gewünscht |
 | `game.drop_weapon(id, position)` | Waffe zum Aufheben hinlegen. Gibt falsch zurück, wenn schon zu viele Objekte da sind |
 | `game.action(name, text, taste)` | Neue Taste. Spieler können sie in den Optionen ändern. Gibt die Id für `ActionPressed` zurück |
 
@@ -460,6 +470,17 @@ end)
 ```
 
 Tasten heißen wie in Godot: `"F"`, `"F5"`, `"Shift"`, Ziffern `"Key5"`. Vom Spiel belegt sind `W` `A` `S` `D` `E` `R` `Q` `G` `B` `M` `V` `F`, Ziffern, Leertaste, `Shift`, `Ctrl`, `Tab`, `Esc`, `F1` bis `F8`, vom Grundspiel als Mod `N`, `X`, `C` und `T`.
+
+**Tiere, die sich bewegen:** Hat das Modell aus `game.spawn` Objekte mit diesen Namen, bewegt das Spiel sie auf jedem Computer selbst. Das Skript gibt nur Position oder Geschwindigkeit an. Das Tier dreht sich in seine Laufrichtung, macht Schritte passend zum Tempo, flattert beim Rennen und in der Luft und pickt oder schaut sich um, wenn es steht. Alle Teile außer einem Bein sind freiwillig. Der Ursprung liegt wie bei allen Objekten in der Mitte, vorne ist -Z.
+
+| Objekt | Bewegung |
+|---|---|
+| `leg_l`, `leg_r` | Schritte. Der Ursprung sitzt an der Hüfte. Vierbeiner haben zusätzlich `leg_back_l` und `leg_back_r` |
+| `body` | Wippt und neigt sich beim Picken. Kopf und Flügel am besten als Kinder davon |
+| `head` | Ruckt beim Gehen, pickt und schaut sich um. Ursprung am Halsansatz |
+| `wing_l`, `wing_r` | Schlagen nach außen. Ursprung an der Schulter |
+
+Ein Beispiel sind die Hühner aus `tools/assets/props_animals.py` mit dem Skript `mods/base/scripts/animals.lua`.
 
 Objekte haben `id`, `position()`, `set_position(p)`, `velocity()`, `set_velocity(v)`, `exists()` und `remove()`. Positionen sind `{ x = 1, y = 2, z = 3 }` oder `{ 1, 2, 3 }`.
 
@@ -531,7 +552,7 @@ end)
 | `character` | Alle tragen diese Figur, egal was sie gewählt haben |
 | `secret` | Niemand erfährt während des Matches, wer wen getroffen hat: keine Meldungen, keine Zahlen in der Spielerliste, und auch im Netzwerk wird nichts davon verschickt |
 | `corpses` | `false`, wenn das Skript selbst Leichen hinlegt wie in TTT. Sonst bleiben Gefallene eine Weile liegen. Das ist nur Dekoration auf jedem Rechner für sich: Skripte sehen sie nicht, und sie halten niemanden auf. `game.clear_field()` räumt sie weg |
-| `settings` | Zahlen, die der Host ändern kann: `{ "id": "round_time", "nameKey": "…", "default": 105, "min": 15, "max": 3600 }`. Sie erscheinen von selbst im Menü „Regeln“. Namen der allgemeinen Regeln wie `max_health` oder `speed` sind schon vergeben. Ohne eigene Einstellungen zeigt das Menü „Kills bis zum Sieg“ und „Zeit in Minuten“ |
+| `settings` | Zahlen, die der Host ändern kann: `{ "id": "round_time", "nameKey": "…", "default": 105, "min": 15, "max": 3600 }`. Sie erscheinen von selbst im Menü „Regeln“. Die kurze Erklärung dazu steht in der Sprachdatei unter demselben Schlüssel mit `_help` am Ende. Ohne sie bleibt die Erklärung leer. Namen der allgemeinen Regeln wie `max_health` oder `speed` sind schon vergeben. Ohne eigene Einstellungen zeigt das Menü „Kills bis zum Sieg“ und „Zeit in Minuten“ |
 
 Vorlage ist [`deathmatch.lua`](../mods/base/gamemodes/deathmatch.lua), ein Modus mit eigener Waffenreihenfolge ist [`gungame.lua`](../mods/base/gamemodes/gungame.lua), geheime Rollen, Leichen und Läden zeigt [`ttt.lua`](../mods/base/gamemodes/ttt.lua), Verkleidungen [`prop_hunt.lua`](../mods/base/gamemodes/prop_hunt.lua), ein ausführliches Beispiel mit Runden und Geld ist [`tactical.lua`](../mods/base/gamemodes/tactical.lua), ein kleiner eigener Modus liegt in [`example_mode`](../mods/examples/example_mode/gamemodes/hot_crate.lua).
 
@@ -572,7 +593,7 @@ Was ein Mitspieler nicht wissen darf, sollte den Server nie verlassen. `notice`,
 ### Grenzen
 
 - Lua 5.2 mit `string`, `table`, `math` und den Grundfunktionen. Kein Zugriff auf Dateien, Netzwerk oder andere Programme, auch kein `require`, `load` und keine Koroutinen. Jede Mod hat ihre eigenen Variablen, alle Skripte derselben Mod teilen sie sich.
-- Je Aufruf höchstens 2 Millionen Schritte und 50 ms, je Mod 64 MB Speicher.
+- Je Aufruf höchstens 2 Millionen Schritte und 200 ms, je Mod 64 MB Speicher.
 - Nach 20 Fehlern wird eine Mod bis zum Ende abgeschaltet. Die Meldung steht im Protokoll des Servers.
 - Höchstens 512 Objekte (auch Waffen am Boden zählen) und 16 Tasten gleichzeitig, je Mod 1000 Zeitgeber.
 

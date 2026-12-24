@@ -47,9 +47,13 @@ public sealed partial class WorldView : Node3D
 
     private readonly Dictionary<ushort, PlayerFigure> m_Figures = [];
     private readonly Dictionary<RemoteEntity, (Node3D Node, double Born)> m_Entities = [];
+
+    /// <summary>Those of them that walk and flap by themselves.</summary>
+    private readonly Dictionary<RemoteEntity, CreatureMotion> m_Creatures = [];
     private readonly Dictionary<ushort, LastHit> m_LastHits = [];
     private readonly List<(Vector3 Position, float Radius, double Time)> m_Blasts = [];
     private readonly Impacts m_Impacts = new();
+    private readonly HashSet<ulong> m_Wet = [];
     private readonly Corpses m_Corpses = new();
     private readonly SoundPool m_Sounds = new();
     private readonly AudioStreamPlayer m_OwnSteps = new() { VolumeDb = OwnStepDecibel };
@@ -103,7 +107,11 @@ public sealed partial class WorldView : Node3D
 
     private PlayerFigure? m_Self;
     private PlayerFigure? m_OwnLegs;
+    private readonly FilmLook m_Film = new();
     private bool m_HasViewSun;
+    /// <summary>Strong sun and calm shade look more like a real day than an even light.</summary>
+    private const float SunStrength = 1.35f;
+
     private float m_SunShare = 1;
     private double m_Time;
     private double m_NextImpactSound;
@@ -155,6 +163,22 @@ public sealed partial class WorldView : Node3D
         }
 
         SetLight(map.Light);
+        foreach (MapLamp lamp in map.Light.Lamps)
+        {
+            // The same at every quality, nobody may see less in a room than others.
+            m_Map.AddChild(new OmniLight3D
+            {
+                Position = new Vector3(lamp.Position[0], lamp.Position[1], lamp.Position[2]),
+                LightColor = Color.FromHtml(lamp.Color),
+                LightEnergy = lamp.Energy,
+                LightSpecular = 0.4f,
+                LightVolumetricFogEnergy = 0.3f,
+                OmniRange = lamp.Range,
+                OmniAttenuation = 0.8f,
+                ShadowEnabled = false,
+            });
+        }
+
         foreach (MapBox box in map.Boxes)
         {
             if (!box.Visible)
@@ -168,17 +192,17 @@ public sealed partial class WorldView : Node3D
             {
                 Mesh = new BoxMesh { Size = max - min },
                 Position = (min + max) / 2f,
-                MaterialOverride = assets.Surface(box.Material),
+                MaterialOverride = assets.Wall(box.Material, map.Light.Wet),
                 GIMode = GeometryInstance3D.GIModeEnum.Static,
             });
         }
 
         // Walls have to stay exactly where the collision is, so a map gets no simpler shapes for the distance.
         Node3D? model = assets.CreateModel(map.Model, detailed: true);
-        m_Impacts.UseMap(map, assets.SurfacesOf(map, model), assets.Content);
+        m_Impacts.UseMap(map, assets.SurfacesOf(map, model), assets.Content, assets.Water);
         if (model is not null)
         {
-            assets.UseMapMaterials(model);
+            assets.UseMapMaterials(model, map.Light.Wet);
             foreach (MeshInstance3D mesh in ModAssets.FindAll<MeshInstance3D>(model))
             {
                 mesh.GIMode = GeometryInstance3D.GIModeEnum.Static;
@@ -191,6 +215,7 @@ public sealed partial class WorldView : Node3D
     /// <summary>Light that is calculated live, so maps from mods look right without any preparation in the editor.</summary>
     private void AddLight(int quality)
     {
+        AddChild(m_Film);
         m_Environment = new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Sky,
@@ -198,12 +223,16 @@ public sealed partial class WorldView : Node3D
             AmbientLightSkyContribution = 0.55f,
             ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
             TonemapMode = Godot.Environment.ToneMapper.Agx,
-            TonemapExposure = 1.15f,
+            TonemapExposure = 1.05f,
             AdjustmentEnabled = true,
-            AdjustmentContrast = 1.08f,
-            AdjustmentSaturation = 1.05f,
+            AdjustmentContrast = 1.12f,
+            AdjustmentSaturation = 1.08f,
             SsaoRadius = 1.4f,
-            SsaoIntensity = 2.4f,
+            SsaoIntensity = 2.8f,
+            SsaoLightAffect = 0.12f,
+            SsilRadius = 4,
+            SsilIntensity = 1.2f,
+            SdfgiEnergy = 1.1f,
             SdfgiUseOcclusion = true,
             GlowIntensity = 0.35f,
             GlowBloom = 0.02f,
@@ -212,8 +241,9 @@ public sealed partial class WorldView : Node3D
             FogSkyAffect = 0.15f,
             SsrMaxSteps = 48,
             SsrFadeOut = 2,
-            VolumetricFogLength = 48,
-            VolumetricFogAnisotropy = 0.45f,
+            VolumetricFogLength = 64,
+            VolumetricFogAnisotropy = 0.6f,
+            VolumetricFogGIInject = 0.6f,
             VolumetricFogSkyAffect = 0,
         };
         SetQuality(quality);
@@ -235,7 +265,7 @@ public sealed partial class WorldView : Node3D
 
         m_Sun.RotationDegrees = new Vector3(-light.SunHeight, light.SunYaw, 0);
         m_Sun.LightColor = Read(light.SunColor);
-        m_Sun.LightEnergy = light.SunEnergy;
+        m_Sun.LightEnergy = light.SunEnergy * SunStrength;
         (m_ViewSun.Rotation, m_ViewSun.LightColor) = (m_Sun.Rotation, m_Sun.LightColor);
         // A closed sky makes soft shadows.
         m_Sun.LightAngularDistance = 0.3f + (light.Clouds * 0.5f);
@@ -245,7 +275,7 @@ public sealed partial class WorldView : Node3D
         m_Environment.AmbientLightEnergy = light.Ambient;
         m_Environment.FogLightColor = haze;
         m_Environment.FogDensity = 0.0016f * light.Haze;
-        m_Environment.VolumetricFogDensity = 0.006f * light.Haze;
+        m_Environment.VolumetricFogDensity = 0.009f * light.Haze;
         m_Environment.VolumetricFogAlbedo = haze.Lerp(Colors.White, 0.5f);
     }
 
@@ -253,6 +283,12 @@ public sealed partial class WorldView : Node3D
     {
         if (m_Environment is not null)
         {
+            WorldSurface.SetQuality(quality);
+            m_Film.Visible = quality >= 1;
+            RenderingServer.DirectionalSoftShadowFilterSetQuality(quality switch
+            {
+                0 => RenderingServer.ShadowQuality.SoftVeryLow, 1 => RenderingServer.ShadowQuality.SoftMedium, _ => RenderingServer.ShadowQuality.SoftHigh,
+            });
             m_Environment.SsaoEnabled = quality >= 1;
             m_Environment.GlowEnabled = quality >= 1;
             m_Environment.SsilEnabled = quality >= 2;
@@ -262,6 +298,8 @@ public sealed partial class WorldView : Node3D
             SetShadows(quality);
             if (GetViewport() is Viewport viewport)
             {
+                viewport.ScreenSpaceAA = quality == 0 ? Viewport.ScreenSpaceAAEnum.Disabled : Viewport.ScreenSpaceAAEnum.Smaa;
+                viewport.UseDebanding = quality >= 1;
                 viewport.Msaa3D = quality switch { 0 => Viewport.Msaa.Disabled, 1 => Viewport.Msaa.Msaa2X, _ => Viewport.Msaa.Msaa4X };
             }
         }
@@ -395,9 +433,18 @@ public sealed partial class WorldView : Node3D
                 m_Entities[entity] = shown = (CreateEntity(entity.Description), m_Time);
                 AddChild(shown.Node);
                 shown.Node.Position = ToGodot(entity.Position);
+                if (CreatureMotion.Find(shown.Node) is CreatureMotion motion)
+                {
+                    m_Creatures[entity] = motion;
+                }
             }
 
             shown.Node.Position = shown.Node.Position.Lerp(ToGodot(entity.Position), 1 - Mathf.Exp(-20 * delta));
+            if (m_Creatures.TryGetValue(entity, out CreatureMotion? creature))
+            {
+                creature.Update(delta);
+            }
+
             if (scriptBodies && m_Time - shown.Born < 5 && client.Weapons.All.All(weapon => weapon.Model != entity.Description.Model))
             {
                 shown.Node.Visible = m_Time - shown.Born > 0.15 && !m_Corpses.FallsAt(ToGodot(entity.Position));
@@ -408,6 +455,7 @@ public sealed partial class WorldView : Node3D
         {
             m_Entities[gone].Node.QueueFree();
             m_Entities.Remove(gone);
+            m_Creatures.Remove(gone);
         }
     }
 
@@ -518,6 +566,56 @@ public sealed partial class WorldView : Node3D
             var dust = new SmokeCloud(size * 0.8f, 1.6f, dark: true) { Position = position };
             AddChild(dust);
             m_Dust.Add(dust);
+        }
+    }
+
+    /// <summary>Something has broken, and its parts lie around until the next round.</summary>
+    public void Litter(DecorPiece piece)
+    {
+        (int amount, Vector3 shape, Color color) = DecorView.RemainsOf(piece.Type);
+        m_Impacts.Litter(ToGodot(piece.Center), 0.35f + (piece.Type.Extent.X * 0.7f), amount, shape, color);
+    }
+
+    public void Wade(Vector3 place)
+    {
+        for (int i = 0; i < 3; i++)
+        {
+            m_Impacts.Wade(place + new Vector3((i * 1.1f) - 1, -0.3f, (i % 2 * 0.8f) - 0.4f), 1.5f + i, Eye, 0.3f + (i * 0.35f));
+        }
+    }
+
+    /// <summary>For the pictures of the automatic tour: many shots at one place, an explosion beside it, and steps in water.</summary>
+    public void Demolish(Vector3 eye, Vector3 target)
+    {
+        if (m_GameMap is null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < 150; i++)
+        {
+            Vector3 aim = target + (new Vector3(GD.Randf() + GD.Randf() - 1, (GD.Randf() + GD.Randf() - 1) * 0.7f, GD.Randf() + GD.Randf() - 1) * 1.1f);
+            Vector3 way = (aim - eye).Normalized();
+            if (m_GameMap.FirstHit(ToCore(eye), ToCore(way), 60) is (float distance, _))
+            {
+                m_Impacts.ShowBullet(eye, eye + (way * distance), eye);
+            }
+        }
+
+        Vector3 back = (eye - target).Normalized();
+        Vector3 side = back.Cross(Vector3.Up).Normalized();
+        Vector3 blast = target + (back * 0.6f) + (side * 1.9f);
+        if (m_GameMap.FirstHit(ToCore(blast), -System.Numerics.Vector3.UnitY, 10) is (float down, _))
+        {
+            m_Impacts.ShowExplosion(blast + (Vector3.Down * (down - 0.15f)), 5);
+        }
+
+        for (int i = 0; i < 4; i++)
+        {
+            if (m_GameMap.FirstHit(ToCore(target + (side * ((i * 0.9f) - 1.3f)) + Vector3.Up), -System.Numerics.Vector3.UnitY, 10) is (float ground, _))
+            {
+                m_Impacts.Wade(target + (side * ((i * 0.9f) - 1.3f)) + (Vector3.Up * (1 - ground)), i == 3 ? 2.6f : 1, eye);
+            }
         }
     }
 
@@ -690,12 +788,29 @@ public sealed partial class WorldView : Node3D
     {
         if (figure.Visible && !figure.IsDisguised)
         {
+            Splash(figure);
             PlayAny(Footsteps.FilesOf(m_Impacts.GroundAt(figure.Position)), figure.Position, Footsteps.Distance, Footsteps.NearDistance);
+        }
+    }
+
+    /// <summary>Rings and drops around feet in the water. The first step into it is the largest one.</summary>
+    private void Splash(PlayerFigure figure)
+    {
+        bool wet = m_Impacts.GroundAt(figure.Position) == SurfaceKind.Water;
+        if (wet)
+        {
+            m_Impacts.Wade(figure.Position, m_Wet.Contains(figure.GetInstanceId()) ? 1 : 2.6f, Eye);
+            m_Wet.Add(figure.GetInstanceId());
+        }
+        else
+        {
+            m_Wet.Remove(figure.GetInstanceId());
         }
     }
 
     private void PlayOwnStep(PlayerFigure figure)
     {
+        Splash(figure);
         if (m_Assets!.AnyOf(Footsteps.FilesOf(m_Impacts.GroundAt(figure.Position))) is AudioStream step)
         {
             m_OwnSteps.Stream = step;

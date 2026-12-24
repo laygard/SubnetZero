@@ -114,7 +114,7 @@ jobs:
           path: examples/example_streak/bin/example_streak
       - name: Screenshots with software rendering
         continue-on-error: true
-        timeout-minutes: 26
+        timeout-minutes: 12
         run: |
           set -uo pipefail
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri > /dev/null
@@ -129,29 +129,7 @@ jobs:
           XDG_DATA_HOME="$RUNNER_TEMP/shots-mods" timeout 200 xvfb-run -a -s "-screen 0 960x540x24" godot --path src/Game --audio-driver Dummy \
             --rendering-method gl_compatibility --windowed --resolution 960x540 \
             -- --autotest mods --code-mod "$PWD/examples/example_streak/bin/example_streak" --screenshots "$PWD/screenshots" > shots-mods.log 2>&1
-          # Two at a time, more would slow each other down.
-          for pair in "tour tactical" "gungame armory" "ttt prophunt" "fun freibad" "karawanserei fischerdorf" "switch"; do
-            for role in $pair; do
-              XDG_DATA_HOME="$RUNNER_TEMP/$role" timeout 330 xvfb-run -a -s "-screen 0 960x540x24" godot --path src/Game --audio-driver Dummy \
-                --rendering-method gl_compatibility --windowed --resolution 960x540 \
-                -- --autotest $role --screenshots "$PWD/screenshots" > shots-$role.log 2>&1 &
-            done
-            wait
-          done
           grep -hE -A2 "AUTOTEST|screenshot|layout|ERROR" shots-*.log
-      - name: Screenshots with the real renderer in software
-        continue-on-error: true
-        timeout-minutes: 16
-        run: |
-          set -uo pipefail
-          sudo apt-get install -y -qq mesa-vulkan-drivers > /dev/null
-          mkdir -p screenshots/forward
-          for role in switch prophunt freibad karawanserei fischerdorf manage; do
-            XDG_DATA_HOME="$RUNNER_TEMP/forward" timeout 200 xvfb-run -a -s "-screen 0 960x540x24" godot --path src/Game --audio-driver Dummy \
-              --rendering-driver vulkan --rendering-method forward_plus --windowed --resolution 960x540 \
-              -- --autotest $role --quality medium --screenshots "$PWD/screenshots/forward" > shots-forward-$role.log 2>&1 || tail -n 5 shots-forward-$role.log
-          done
-          grep -hE -A2 "Vulkan|AUTOTEST|screenshot|ERROR" shots-forward-*.log
       - uses: actions/upload-artifact@v7
         with:
           name: screenshots
@@ -179,10 +157,90 @@ jobs:
           path: builds/linux.tar.gz
           if-no-files-found: error
 
+  # The game as players see it, calculated without a graphics card. Several small jobs, so that nobody waits long.
+  real-pictures:
+    name: Pictures (${{ matrix.folder }}, ${{ matrix.roles }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { folder: forward, quality: medium, roles: "switch freibad", with: "--rendering-driver vulkan --rendering-method forward_plus" }
+          - { folder: forward, quality: medium, roles: "karawanserei fischerdorf", with: "--rendering-driver vulkan --rendering-method forward_plus" }
+          - { folder: forward, quality: medium, roles: "power_plant arena", with: "--rendering-driver vulkan --rendering-method forward_plus" }
+          - { folder: forward, quality: medium, roles: "prophunt manage", with: "--rendering-driver vulkan --rendering-method forward_plus" }
+          - { folder: high, quality: high, roles: "power_plant", with: "--rendering-driver vulkan --rendering-method forward_plus" }
+          - { folder: high, quality: high, roles: "fischerdorf", with: "--rendering-driver vulkan --rendering-method forward_plus" }
+          - { folder: high, quality: high, roles: "freibad", with: "--rendering-driver vulkan --rendering-method forward_plus" }
+          - { folder: high, quality: high, roles: "karawanserei", with: "--rendering-driver vulkan --rendering-method forward_plus" }
+          # The simple renderer for old computers
+          - { folder: ., quality: low, roles: "tour tactical", with: "--rendering-method gl_compatibility" }
+          - { folder: ., quality: low, roles: "gungame armory", with: "--rendering-method gl_compatibility" }
+          - { folder: ., quality: low, roles: "ttt prophunt", with: "--rendering-method gl_compatibility" }
+          - { folder: ., quality: low, roles: "fun freibad", with: "--rendering-method gl_compatibility" }
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Cache Godot
+        id: godot
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-stable-mono
+      - name: Download Godot
+        if: steps.godot.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          editor="Godot_v${GODOT_VERSION}-stable_mono_linux_x86_64.zip"
+          templates="Godot_v${GODOT_VERSION}-stable_mono_export_templates.tpz"
+          cd "$RUNNER_TEMP"
+          curl -fsSLO "$base/SHA512-SUMS.txt"
+          curl -fsSLO "$base/$editor"
+          curl -fsSLO "$base/$templates"
+          grep -E " ($editor|$templates)\$" SHA512-SUMS.txt | tee /dev/stderr | sha512sum --check --strict
+          mkdir -p ~/godot ~/.local/share/godot/export_templates
+          unzip -q "$editor" -d ~/godot
+          unzip -q "$templates" -d templates
+          mv templates/templates ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable.mono
+      - name: Prepare Godot
+        run: |
+          set -euo pipefail
+          binary=$(find ~/godot -type f -name 'Godot_v*_mono_linux*x86_64' | head -1)
+          mkdir -p ~/bin && printf '#!/bin/sh\nexec "%s" "$@"\n' "$binary" > ~/bin/godot && chmod +x ~/bin/godot
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+          "$binary" --version
+      - name: Import and build
+        run: |
+          dotnet build src/Game/SubnetZero.csproj
+          godot --headless --path src/Game --import
+      - name: Take pictures
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri mesa-vulkan-drivers > /dev/null
+          mkdir -p screenshots/${{ matrix.folder }}
+          for role in ${{ matrix.roles }}; do
+            XDG_DATA_HOME="$RUNNER_TEMP/$role" timeout 420 xvfb-run -a -s "-screen 0 960x540x24" godot --path src/Game --audio-driver Dummy \
+              ${{ matrix.with }} --windowed --resolution 960x540 \
+              -- --autotest $role --quality ${{ matrix.quality }} --screenshots "$PWD/screenshots/${{ matrix.folder }}" > shots-$role.log 2>&1 || tail -n 5 shots-$role.log
+          done
+          grep -hE -A3 "Vulkan|AUTOTEST|screenshot|ERROR" shots-*.log
+      - uses: actions/upload-artifact@v7
+        with:
+          name: screenshots-${{ strategy.job-index }}
+          path: screenshots
+          if-no-files-found: warn
+
   # Keeps only the newest pictures in a separate branch, so they can be linked and viewed without a download.
   publish-screenshots:
     name: Publish screenshots
-    needs: game
+    needs: [game, real-pictures]
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -191,7 +249,8 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
-          name: screenshots
+          pattern: screenshots*
+          merge-multiple: true
           path: screenshots
       - name: Push to branch ci-screenshots
         env:

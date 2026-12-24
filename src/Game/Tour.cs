@@ -24,6 +24,8 @@ internal sealed class Tour(Main main, bool isShort, string role)
             ("overview", new(24, 17, 24), new(-1, -2, -2)),
             ("pool", new(-11.4f, 1.65f, 8), new(5, 0.2f, -6)),
             ("kiosk", new(6.5f, 1.65f, 4.4f), new(14, 1.4f, 12)),
+            ("street", new(-15, 1.65f, -12.5f), new(-23, 1.2f, -25)),
+            ("meadow", new(2, 1.65f, 14), new(6, 1.2f, 30)),
             ("cubicles", new(-17.3f, 1.65f, 7.4f), new(-19.6f, 1.2f, -6)),
         ],
         ["karawanserei"] =
@@ -31,7 +33,21 @@ internal sealed class Tour(Main main, bool isShort, string role)
             ("overview", new(34, 30, 44), new(-4, 0, -2)),
             ("bazaar", new(26.5f, 1.65f, -1.5f), new(5, 1.8f, -1)),
             ("cistern", new(-5.2f, 1.65f, 10.8f), new(-12, 0.2f, 20)),
+            ("road", new(33, 1.65f, -1), new(44, 1.5f, -6)),
+            ("river", new(16, 1.65f, 13.6f), new(21, 0.6f, 30)),
             ("portal", new(-1.6f, 1.65f, 0.6f), new(-5.6f, 2.9f, -8)),
+        ],
+        ["power_plant"] =
+        [
+            ("overview", new(30, 26, 40), new(-3, 0, -4)),
+            ("site-a", new(17.5f, 4.4f, -4), new(27, 0.6f, -14)),
+            ("site-b", new(-17, 5, -3), new(-29, 0, -15)),
+            ("middle", new(-10.5f, 2.2f, 17), new(-3, 1, -6)),
+        ],
+        ["arena"] =
+        [
+            ("overview", new(16, 11, 22), new(-3, 0, -4)),
+            ("gate", new(0, 1.65f, 6), new(0, 2.4f, -24)),
         ],
         ["switch"] =
         [
@@ -46,7 +62,18 @@ internal sealed class Tour(Main main, bool isShort, string role)
             ("lane", new(-19, 3.25f, -1.2f), new(0, 3.4f, -3.4f)),
             ("quay", new(-3.5f, 1.65f, 9.6f), new(-16, 1.9f, 11.5f)),
             ("square", new(-3, 4.85f, -11.8f), new(8, 6.4f, -20)),
+            ("chickens", new(9.5f, 4.7f, -12), new(19, 3.1f, -14.6f)),
+            ("beach", new(25, 1.65f, 9), new(36, 1, 12.5f)),
+            ("alley", new(-23, 3.25f, -1), new(-34, 2.6f, -2.8f)),
         ],
+    };
+
+    /// <summary>Places that get shot to pieces for a picture.</summary>
+    private static readonly Dictionary<string, (string Name, Godot.Vector3 From, Godot.Vector3 To)[]> DamageViews = new()
+    {
+        ["freibad"] = [("damage-wall", new(-11.2f, 1.6f, 2), new(-14.6f, 1.3f, 2)), ("damage-water", new(-6.5f, 1.6f, 8.6f), new(-3.5f, -0.3f, 4))],
+        ["karawanserei"] = [("damage-wall", new(-1.6f, 1.6f, -3), new(-5.6f, 1.3f, -8))],
+        ["switch"] = [("damage-parts", new(-7, 1.6f, 4.6f), new(-4.4f, 1.3f, 1.2f)), ("damage-crate", new(-3, 1.5f, 16.6f), new(-6.2f, 0.7f, 14))],
     };
 
     private readonly List<Extra> m_Extras = [];
@@ -167,7 +194,10 @@ internal sealed class Tour(Main main, bool isShort, string role)
             m_MenuSteps.Enqueue((0.5, () => screenshot(name)));
         }
 
-        Show("menu-host", main.ShowHostMenu, 1);
+        Show("menu-main", main.ShowMainMenu, 2);
+        Show("menu-host", main.ShowHostMenu, 3);
+        Show("menu-rules", main.ShowFunRules, 2);
+        Show("menu-graphics", main.ShowGraphicOptions, 3);
         Show("menu-modes", main.ShowModes, 3);
         // The last ones are the large maps of the base game or those of mods.
         Show("menu-maps", main.ShowMaps, 3);
@@ -350,11 +380,31 @@ internal sealed class Tour(Main main, bool isShort, string role)
             var camera = new Godot.Camera3D { Fov = 65 };
             main.Session.AddChild(camera);
             camera.MakeCurrent();
+            if (AutoTest.Argument("--quality") == "high")
+            {
+                // Not before now, without a graphics card the start alone would take minutes.
+                main.Session.SetQuality(2);
+            }
         }));
         foreach ((string name, Godot.Vector3 from, Godot.Vector3 to) in MapViews[role])
         {
             m_Steps.Enqueue((1, () => main.GetViewport().GetCamera3D().LookAtFromPosition(from, to, Godot.Vector3.Up)));
             m_Steps.Enqueue((0.3, () => screenshot(name)));
+        }
+
+        foreach ((string name, Godot.Vector3 from, Godot.Vector3 to) in DamageViews.GetValueOrDefault(role, []))
+        {
+            m_Steps.Enqueue((1.2, () =>
+            {
+                main.GetViewport().GetCamera3D().LookAtFromPosition(from, to, Godot.Vector3.Up);
+                main.Session!.Demolish(from, to);
+            }));
+            m_Steps.Enqueue((0.3, () =>
+            {
+                // A single picture can take seconds here, rings that begin now would be gone in the next one.
+                main.Session!.Wade(to);
+                screenshot(name);
+            }));
         }
     }
 

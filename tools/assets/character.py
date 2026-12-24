@@ -49,6 +49,10 @@ for suffix, sign in (("_r", 1), ("_l", -1)):
         BONES[bone + suffix] = (parent if parent in ("chest", "hips") else parent + suffix, mirrored(start, sign), mirrored(end, sign))
 
 
+# Sizes of the pictures: body, own arms in the model, own arms in front of the eyes
+SIZE, ARMS, CLOSE = 2048, 1024, 2048
+
+
 # ---------- Shapes ----------
 
 def sweep(path, sizes, material, bones, up=(0, 1, 0), power=2.0, sides=14, smooth=1, folds=0.0, name="part"):
@@ -312,8 +316,8 @@ def merge(parts, fine):
     return body, order
 
 
-def lay_out(body):
-    """Places for all faces in the picture. Garments keep the cut of the skin they were made from, everything else is unfolded."""
+def lay_out(body, sharper=1):
+    """Places for all faces in the picture. Garments keep the cut of the skin they were made from, everything else is unfolded. sharper: how much more room the face gets."""
     layers, mesh = body.data.uv_layers, body.data
     cut = "picture" in layers
     if not cut:
@@ -338,6 +342,13 @@ def lay_out(body):
     bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.uv.select_all(action="SELECT")
     bpy.ops.uv.average_islands_scale()
+    if sharper != 1:
+        bpy.ops.object.mode_set(mode="OBJECT")
+        slots = {i for i, slot in enumerate(body.material_slots) if slot.material.name.startswith("skin")}
+        for face in body.data.polygons:
+            for index in face.loop_indices if face.material_index in slots else ():
+                layers["picture"].data[index].uv *= sharper
+        bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.uv.pack_islands(margin=0.0025, margin_method="FRACTION", rotate=True)
     bpy.ops.object.mode_set(mode="OBJECT")
     layers["picture"].active_render = True
@@ -357,9 +368,28 @@ def only(body, number):
     return copy
 
 
-def bake_figure(body, fine, name, size):
+def filled(picture):
+    """Where no ray met the fine twin, the picture is still empty. Such places take the color of the nearest one, or they would be black holes."""
+    from scipy.ndimage import distance_transform_edt
+    wide, high = picture.size
+    data = np.empty(wide * high * 4, np.float32)
+    picture.pixels.foreach_get(data)
+    data = data.reshape(high, wide, 4)
+    rows, columns = distance_transform_edt(data[..., 3] < 0.5, return_distances=False, return_indices=True)
+    data = data[rows, columns]
+    data[..., 3] = 1
+    name, space = picture.name, picture.colorspace_settings.name
+    bpy.data.images.remove(picture)
+    result = bpy.data.images.new(name, wide, high)
+    result.colorspace_settings.name = space
+    result.pixels.foreach_set(data.ravel())
+    result.pack()
+    return result
+
+
+def bake_figure(body, fine, name, size, sharper=1):
     """Three pictures for all materials. Parts with a fine twin get its folds, all others show their own surface."""
-    lay_out(body)
+    lay_out(body, sharper)
     scene = bpy.context.scene
     scene.render.bake.margin = 5
     scene.render.bake.use_clear = False
@@ -381,8 +411,8 @@ def bake_figure(body, fine, name, size):
     pictures = {}
     materials = {slot.material for item in (simple, *fine) for slot in item.material_slots}
     for kind in ("albedo", "orm", "normal"):
-        picture = bpy.data.images.new(f"{name}_{kind}", size, size)
-        picture.generated_color = (0.5, 0.5, 1, 1) if kind == "normal" else (0.1, 0.1, 0.1, 1)
+        picture = bpy.data.images.new(f"{name}_{kind}", size, size, alpha=True)
+        picture.generated_color = (0.5, 0.5, 1, 0) if kind == "normal" else (0.1, 0.1, 0.1, 0)
         if kind != "albedo":
             picture.colorspace_settings.name = "Non-Color"
         for material in materials:
@@ -408,8 +438,7 @@ def bake_figure(body, fine, name, size):
             bpy.context.view_layer.objects.active = copy
             bpy.ops.object.bake(type="NORMAL" if kind == "normal" else "EMIT", use_clear=False, use_selected_to_active=True, cage_extrusion=0.012, max_ray_distance=0.03)
             copy.hide_render = True
-        picture.pack()
-        pictures[kind] = picture
+        pictures[kind] = filled(picture)
     for copy in (simple, *copies):
         bpy.data.objects.remove(copy)
     return pictures
@@ -433,7 +462,7 @@ def show_pictures(body, pictures):
     layers = body.data.uv_layers
     for name in [layer.name for layer in layers if layer.name != "picture"]:
         layers.remove(layers[name])
-    for name in ("crease", "seam", "seam2", "seam3", "hem", "along", "part"):
+    for name in ("crease", "seam", "seam2", "seam3", "hem", "along", "part", "panel", "relief"):
         if name in body.data.attributes:
             body.data.attributes.remove(body.data.attributes[name])
 
@@ -466,7 +495,7 @@ def lower_arms(parts, fine):
         bm.free()
         if twin:
             now = sum(len(face.vertices) - 2 for face in copy.data.polygons)
-            wanted = {True: 2400, False: 2600}[whole] if "fingers" not in item.name else 1500
+            wanted = {True: 3600, False: 2800}[whole] if "fingers" not in item.name else 1500
             for other in bpy.context.selected_objects:
                 other.select_set(False)
             bpy.context.view_layer.objects.active = copy
@@ -581,13 +610,32 @@ def shape(figure):
         body, order = merge(maker.parts, maker.fine)
     print("body", triangles(body), "triangles, arms", triangles(arms))
     arms.name, body.name = "arms", "body"
-    pictures = bake_figure(arms, twins, "arms", 1024)
-    show_pictures(arms, pictures)
-    pictures = bake_figure(body, order, "character", 1024)
+    show_pictures(arms, bake_figure(arms, twins, "arms", CLOSE))
+    pictures = bake_figure(body, order, "character", SIZE, 1.8)
+    # The shade has no fine detail, and nobody sees the difference.
+    pictures["orm"].scale(SIZE // 2, SIZE // 2)
+    pictures["orm"].pack()
     for item in [item for item in bpy.data.objects if item not in (arms, body)]:
         bpy.data.objects.remove(item)
     # The names belong to the body, those of the arms are set when they are written.
     show_pictures(body, pictures)
+
+
+def save_close_up(target, arms):
+    """The large pictures of the own arms as files of their own, the model keeps small ones (see CloseUp.cs)."""
+    from PIL import Image
+    images = {node.image for slot in arms.material_slots for node in slot.material.node_tree.nodes if node.type == "TEX_IMAGE" and node.image}
+    for image in images:
+        kind = image.name.split("_")[1].split(".")[0]
+        size = image.size[0]
+        data = np.empty(size * size * 4, np.float32)
+        image.pixels.foreach_get(data)
+        picture = Image.fromarray((np.clip(data.reshape(size, size, 4)[::-1, :, :3], 0, 1) * 255 + 0.5).astype(np.uint8))
+        if kind == "orm":
+            picture = picture.resize((size // 2, size // 2), Image.LANCZOS)
+        picture.save(target.replace(".glb", f"_close_{kind}.jpg"), quality=90, subsampling=0 if kind == "normal" else 2)
+        image.scale(ARMS, ARMS)
+        image.pack()
 
 
 def lower_arms_of(body):
@@ -646,7 +694,10 @@ def main():
     recorded = {name: record(rig, body, name) for name in motion.CLIPS}
     rename(item, "_body")
     rename(arms, "")
-    for other in export_arms(target.replace(".glb", "_arms.glb"), rig, arms, body):
+    arms_target = target.replace(".glb", "_arms.glb")
+    if figure != "robot":
+        save_close_up(arms_target, arms)
+    for other in export_arms(arms_target, rig, arms, body):
         bpy.data.objects.remove(other)
     rename(arms, "_arms")
     rename(item, "")

@@ -1,0 +1,107 @@
+using System.Collections.Generic;
+using Godot;
+
+namespace SubnetZero.Game;
+
+/// <summary>
+/// Leaves and blades of grass of map models: the sun shines through them, and the wind moves them a little. That is only a
+/// picture. The collision knows nothing of it, and it moves so little that nobody becomes visible or hidden by it.
+/// </summary>
+public static class Foliage
+{
+    /// <summary>Pictures of twigs, cut out by their transparency.</summary>
+    public const string Leaves = "leaves";
+
+    /// <summary>Blades without a picture, such as grass and palms. Their second texture coordinate says how far they swing.</summary>
+    public const string Fronds = "fronds";
+
+    // {0}: more render modes, {1}: defines
+    private const string Code = """
+        shader_type spatial;
+        render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specular_schlick_ggx{0};
+
+        {1}
+        #ifdef PICTURE
+        uniform sampler2D albedo_map : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+        #endif
+        // Largest way of a tip in meters
+        uniform float swing = 0.03;
+        uniform float through = 0.42;
+
+        varying vec3 facing;
+        varying vec3 place;
+
+        void vertex() {
+            place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+            facing = mat3(MODEL_MATRIX) * NORMAL;
+        #ifdef PICTURE
+            // The sheet has two rows, and every twig grows from the lower edge of its picture upwards.
+            float loose = 1.0 - fract(UV.y * 2.0);
+            float phase = dot(place, vec3(0.9, 0.4, 0.7));
+        #else
+            float loose = clamp(UV.y, 0.0, 1.0);
+            float phase = dot(place, vec3(0.6, 0.0, 0.8)) + UV.x * 6.28;
+        #endif
+            // Gusts wander over the map, every twig answers with its own small tremble.
+            float gust = 0.55 + 0.45 * sin(TIME * 0.6 - dot(place.xz, vec2(0.11, 0.07)));
+            vec3 sway = vec3(sin(TIME * 1.3 + phase), 0.35 * sin(TIME * 1.9 + phase * 1.7), cos(TIME * 1.1 + phase * 0.8));
+            vec3 tremble = vec3(sin(TIME * 5.3 + phase * 5.0), sin(TIME * 6.1 + phase * 7.0), cos(TIME * 4.7 + phase * 6.0));
+            VERTEX += (sway * 0.7 + tremble * 0.3) * gust * swing * loose;
+        }
+
+        void fragment() {
+            vec3 color = COLOR.rgb;
+        #ifdef PICTURE
+            vec4 twig = texture(albedo_map, UV);
+            color *= twig.rgb;
+            // Smaller pictures far away lose their thin parts. More opacity gives the crown back its weight.
+            vec2 size = vec2(textureSize(albedo_map, 0));
+            vec2 dx = dFdx(UV) * size;
+            vec2 dy = dFdy(UV) * size;
+            float level = max(0.0, 0.5 * log2(max(max(dot(dx, dx), dot(dy, dy)), 0.000001)));
+            ALPHA = clamp(twig.a * (1.0 + level * 0.25), 0.0, 1.0);
+            ALPHA_SCISSOR_THRESHOLD = 0.4;
+        #ifdef SMOOTH_EDGES
+            ALPHA_ANTIALIASING_EDGE = 0.25;
+            ALPHA_TEXTURE_COORDINATE = UV * size;
+        #endif
+        #endif
+            // No two trees have quite the same green.
+            float shade = sin(place.x * 0.31 + place.z * 0.17) * sin(place.z * 0.23 - place.x * 0.11);
+            color *= vec3(1.0 + 0.07 * shade, 1.0 + 0.02 * shade, 1.0 - 0.07 * shade);
+            ALBEDO = color;
+            // Both sides use the normal of the crown. Turned around at the back, every second twig would be dark.
+            NORMAL = normalize((VIEW_MATRIX * vec4(normalize(facing), 0.0)).xyz);
+            BACKLIGHT = color * vec3(0.9, 0.94, 0.62) * through;
+            ROUGHNESS = 0.72;
+            SPECULAR = 0.25;
+        }
+        """;
+
+    private static readonly Dictionary<bool, Shader> m_Shaders = [];
+
+    public static bool Knows(string name) => name is Leaves or Fronds;
+
+    /// <param name="like">Material of the model, the picture of the leaves comes from it.</param>
+    public static ShaderMaterial Create(string name, StandardMaterial3D? like)
+    {
+        // Without a picture everything would be a white rectangle, blades are drawn as they are.
+        bool picture = name == Leaves && like?.AlbedoTexture is not null;
+        if (!m_Shaders.TryGetValue(picture, out Shader? shader))
+        {
+            // Smooth edges come from the samples of MSAA, which only the two real renderers mix by opacity.
+            bool smooth = picture && RenderingServer.GetCurrentRenderingMethod() != "gl_compatibility";
+            string defines = (picture ? "#define PICTURE\n" : "") + (smooth ? "#define SMOOTH_EDGES\n" : "");
+            m_Shaders[picture] = shader = new Shader { Code = Code.Replace("{0}", smooth ? ", alpha_to_coverage" : "").Replace("{1}", defines) };
+        }
+
+        var material = new ShaderMaterial { ResourceName = name, Shader = shader };
+        if (picture)
+        {
+            material.SetShaderParameter("albedo_map", like!.AlbedoTexture);
+        }
+
+        material.SetShaderParameter("swing", picture ? 0.03f : 0.045f);
+        return material;
+    }
+}

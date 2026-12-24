@@ -45,6 +45,7 @@ public sealed partial class GameServer
     {
         SendToAll(new ExplosionMessage(position, radius));
         TellBots(position, 40, owner);
+        AlarmEntities(owner, position, position, radius);
         Vector3 origin = position + new Vector3(0, 0.15f, 0);
         foreach (Session victim in m_Sessions.Values.Where(session => session.Alive).ToList())
         {

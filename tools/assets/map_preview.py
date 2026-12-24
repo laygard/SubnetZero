@@ -83,6 +83,30 @@ def surface(material, info, folder):
         links.new(turn.outputs[0], shader.inputs["Normal"])
 
 
+def shine_through(material):
+    """Leaves let half of the light through, like in the game."""
+    nodes, links = material.node_tree.nodes, material.node_tree.links
+    shader = next((node for node in nodes if node.type == "BSDF_PRINCIPLED"), None)
+    if shader is None:
+        return
+    targets, both, back = [link.to_socket for link in shader.outputs[0].links], nodes.new("ShaderNodeMixShader"), nodes.new("ShaderNodeBsdfTranslucent")
+    color = shader.inputs["Base Color"]
+    if color.links:
+        links.new(color.links[0].from_socket, back.inputs[0])
+    links.new(shader.outputs[0], both.inputs[1])
+    links.new(back.outputs[0], both.inputs[2])
+    if shader.inputs["Alpha"].links:
+        clear, cut = nodes.new("ShaderNodeBsdfTransparent"), nodes.new("ShaderNodeMixShader")
+        links.new(shader.inputs["Alpha"].links[0].from_socket, cut.inputs[0])
+        links.new(clear.outputs[0], cut.inputs[1])
+        links.new(both.outputs[0], cut.inputs[2])
+        for link in list(shader.inputs["Alpha"].links):
+            links.remove(link)
+        both = cut
+    for target in targets:
+        links.new(both.outputs[0], target)
+
+
 def hide_backs(material):
     """The game does not draw the back of a surface unless its material is double sided, so the pictures must not show it either."""
     if not material.use_nodes or not material.use_backface_culling:
@@ -135,7 +159,10 @@ def main():
         if material.name in known:
             surface(material, known[material.name], folder)
     for material in bpy.data.materials:
-        hide_backs(material)
+        if material.name in ("leaves", "fronds"):
+            shine_through(material)
+        else:
+            hide_backs(material)
     for item in bpy.data.objects:
         if item.type == "MESH":
             item.data.transform(item.matrix_world)

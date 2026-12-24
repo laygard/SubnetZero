@@ -16,10 +16,14 @@ public sealed partial class GameServer : IScriptWorld
     private const int MaxEntities = 512;
     private const int MaxActions = 16;
     private const int EntityPacketSize = 14;
+    private const double AlarmPauseSeconds = 0.25;
 
     private readonly Action<string> m_Log;
     private readonly Dictionary<string, double> m_ScriptSettings;
     private readonly Dictionary<ushort, Entity> m_Entities = [];
+
+    /// <summary>Those of them that notice shots.</summary>
+    private readonly List<Entity> m_Alert = [];
     private readonly List<ModAction> m_Actions = [];
     private readonly PacketWriter m_MessageWriter = new();
     private string m_PhaseName = "running";
@@ -148,6 +152,11 @@ public sealed partial class GameServer : IScriptWorld
             ExpireTick = Tick + (uint)Math.Ceiling(description.Lifetime * Settings.TickRate),
         };
         m_Entities[entity.Id] = entity;
+        if (description.Senses > 0)
+        {
+            m_Alert.Add(entity);
+        }
+
         SendToAll(entity.Describe());
         return entity;
     }
@@ -155,9 +164,14 @@ public sealed partial class GameServer : IScriptWorld
     (Vector3 Center, Vector3 Size)? IScriptWorld.FindZone(string name) => m_Map.Zones.FirstOrDefault(zone => zone.Name == name) is MapZone zone
         ? ((zone.Bounds.Min + zone.Bounds.Max) / 2, zone.Bounds.Max - zone.Bounds.Min) : null;
 
-    public IReadOnlyList<Vector3> FindPlaces(int count, float distance)
+    public IReadOnlyList<Vector3> FindPlaces(int count, float distance, string? zone = null)
     {
         m_Grid ??= new NavGrid(m_Map);
+        if (zone is not null)
+        {
+            return FindPlacesIn(zone, count, distance);
+        }
+
         var found = new List<Vector3>();
         // With too many wishes for a small map the distance shrinks.
         for (float apart = distance; found.Count < count && m_Grid.Places.Count > 0; apart = apart < 0.5f ? 0 : apart * 0.6f)
@@ -169,6 +183,29 @@ public sealed partial class GameServer : IScriptWorld
                 {
                     found.Add(place);
                 }
+            }
+        }
+
+        return found;
+    }
+
+    /// <summary>A zone is small, so every place is looked at once. There may be fewer than wanted.</summary>
+    private List<Vector3> FindPlacesIn(string name, int count, float distance)
+    {
+        List<Aabb> zones = m_Map.Zones.Where(zone => zone.Name == name).Select(zone => zone.Bounds).ToList();
+        Vector3[] places = m_Grid!.Places.Where(place => zones.Any(zone => Vector3.Clamp(place, zone.Min, zone.Max) == place)).ToArray();
+        m_Random.Shuffle(places);
+        var found = new List<Vector3>();
+        foreach (Vector3 place in places)
+        {
+            if (found.Count >= count)
+            {
+                break;
+            }
+
+            if (distance <= 0 || found.All(other => Vector3.Distance(other, place) >= distance))
+            {
+                found.Add(place);
             }
         }
 
@@ -267,7 +304,7 @@ public sealed partial class GameServer : IScriptWorld
                 continue;
             }
 
-            entity.Velocity += new Vector3(0, -Settings.Movement.Gravity * entity.Description.Gravity * m_TickSeconds, 0);
+            entity.Velocity += new Vector3(0, -Movement.Gravity * entity.Description.Gravity * m_TickSeconds, 0);
             Vector3 way = entity.Velocity * m_TickSeconds;
             float length = way.Length();
             bool blocked = false;
@@ -289,6 +326,40 @@ public sealed partial class GameServer : IScriptWorld
             }
 
             NotifyTouches(entity, blocked);
+        }
+    }
+
+    /// <summary>Tells scripts about a shot or an explosion close to objects that can notice something.</summary>
+    /// <param name="to">End of the way of a bullet, or the same place as <paramref name="from"/> for an explosion.</param>
+    /// <param name="reach">Meters around the way in which an object counts as hit, for example of an explosion.</param>
+    private void AlarmEntities(Session? cause, Vector3 from, Vector3 to, float reach = 0)
+    {
+        if (m_Alert.Count == 0 || !m_Scripts.HasHandlers("EntityAlarmed"))
+        {
+            return;
+        }
+
+        foreach (Entity entity in m_Alert.ToList())
+        {
+            Vector3 way = to - from;
+            float share = way.LengthSquared() < 1e-6f ? 0 : Math.Clamp(Vector3.Dot(entity.Position - from, way) / way.LengthSquared(), 0, 1);
+            Vector3 nearest = from + (way * share);
+            float distance = Vector3.Distance(nearest, entity.Position);
+            if (distance > Math.Max(entity.Description.Senses, reach))
+            {
+                continue;
+            }
+
+            Vector3 half = entity.Description.Size / 2;
+            bool hit = distance < reach || new Aabb(entity.Position - half, entity.Position + half).Intersect(from, way) is { Near: <= 1, Far: >= 0 };
+            // One bullet after the other is one fright, but a hit always counts.
+            if (!hit && Tick < entity.CalmTick)
+            {
+                continue;
+            }
+
+            entity.CalmTick = Tick + (uint)(AlarmPauseSeconds * Settings.TickRate);
+            m_Scripts.Raise("EntityAlarmed", ("entity", entity), ("player", cause), ("position", nearest), ("distance", distance), ("hit", hit));
         }
     }
 
@@ -487,6 +558,9 @@ public sealed partial class GameServer : IScriptWorld
         public readonly EntityDescription Description = description;
         public readonly HashSet<ushort> Touching = [];
         public uint ExpireTick;
+
+        /// <summary>Until then shots close by do not count again.</summary>
+        public uint CalmTick;
         public bool FromScript;
         public bool Moved;
         public bool Blocked;
@@ -522,6 +596,7 @@ public sealed partial class GameServer : IScriptWorld
             if (Exists)
             {
                 server.m_Entities.Remove(Id);
+                server.m_Alert.Remove(this);
                 server.SendToAll(new EntityRemovedMessage(Id));
             }
         }

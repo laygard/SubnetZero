@@ -84,6 +84,7 @@ public sealed partial class GameServer
                 HurtDecor(projectile.Owner, projectile.Weapon, projectile.Last, hit.End, inFlight: true);
             }
 
+            AlarmEntities(projectile.Owner, projectile.Last, projectile.Entity.Position);
             projectile.Last = projectile.Entity.Position;
             Session? victim = hit.PlayerId == 0 ? null : m_Sessions.Values.FirstOrDefault(session => session.PlayerId == hit.PlayerId);
             if (victim is null && !projectile.Entity.HitWall)

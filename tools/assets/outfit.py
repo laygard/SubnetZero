@@ -1,7 +1,7 @@
 """Boots, trousers and jackets that both sides of the base game use, each cut a little differently."""
 from fabric import *  # noqa: F403
 from garments import *  # noqa: F403
-from garments import apply, bell, beyond, coordinates, drape, fold, lighter, lining, mark, piece, ramp, soften
+from garments import apply, bell, beyond, coordinates, drape, fold, lighter, lining, mark, piece, ramp, soften, straight
 from human import SIDES, SOLE
 from mathutils.geometry import convex_hull_2d
 import numpy as np
@@ -129,8 +129,12 @@ def trousers(human, material, colliders, tucked=None, seed=1):
     x, y = _leg(human, p)
     behind = ramp(-y, -0.03, 0.05)
     low = tucked + 0.05 if tucked else 0.16
-    height = 0.0016 + 0.006 * bell(p[:, 2] - knee + 0.02, 0.085) * (0.35 + 0.65 * behind) + 0.0085 * bell(p[:, 2] - low, 0.075) + 0.0045 * bell(p[:, 2] - crotch, 0.045) * ramp(-np.abs(p[:, 0]), -0.14, -0.04)
-    return fold(item, height * ramp(-p[:, 2], -1.04, -0.98), np.arctan2(y, x) * 0.075, seed, 27.0)
+    height = 0.0024 + 0.0065 * bell(p[:, 2] - knee + 0.02, 0.085) * (0.35 + 0.65 * behind) + 0.0085 * bell(p[:, 2] - low, 0.075) + 0.0045 * bell(p[:, 2] - crotch, 0.045) * ramp(-np.abs(p[:, 0]), -0.14, -0.04)
+    item = fold(item, height * ramp(-p[:, 2], -1.04, -0.98), np.arctan2(y, x) * 0.075, seed, 27.0)
+    # Finer ones between them, and at the hip where the leg bends
+    p = coordinates(item)
+    fine = 0.0011 + 0.0022 * bell(p[:, 2] - knee, 0.1) + 0.002 * bell(p[:, 2] - low, 0.09) + 0.002 * bell(p[:, 2] - crotch - 0.06, 0.05) * (p[:, 1] > 0)
+    return fold(item, fine * ramp(-p[:, 2], -1.04, -0.98), np.arctan2(y, x) * 0.075, seed + 4.4, 61.0)
 
 
 def hang(points, amount):
@@ -245,12 +249,32 @@ def jacket(human, material, colliders, hem, waist=0.0, room=1.0, cuff=0.02, tuck
     crease = np.where(on_arm, 0.35 + 0.65 * np.maximum(bell(way - upper, 0.09), ramp(way, upper + lower - 0.1, upper + lower)), 0.3 + 0.6 * bell(p[:, 2] - 1.08, 0.09))
     mark(item, seam=np.where(on_arm, np.clip(back, -0.2, 0.2), 0.2), seam2=beyond(p[:, 1] + 0.02, ~on_arm & (p[:, 2] < 1.36)), seam3=beyond(way - 0.03, p[:, 2] > 1.2), along=np.where(on_arm, way, p[:, 2]), crease=crease)
     apply(item, "SUBSURF", levels=1)
+    # The seam of the sleeve goes around the shoulder in one line, its stitches are counted around it.
+    around = np.empty(len(item.data.vertices))
+    item.data.attributes["seam3"].data.foreach_get("value", around)
+    item.data.attributes["seam3"].data.foreach_set("value", straight(item, around).astype(np.float32))
     p = coordinates(item)
     way, back, down, *_ = arm_way(human, p)
     sleeve = ramp(way, 0.02, 0.07)
     inside = 0.4 + 0.6 * ramp(-back, -0.02, 0.03)
-    height = 0.0016 + sleeve * (0.0052 * bell(way - upper, 0.075) * inside + 0.006 * ramp(way, upper + lower - 0.15, upper + lower - 0.08) * ramp(-way, -(upper + lower - 0.03), -(upper + lower - 0.06))) + (1 - sleeve) * (0.0045 * bell(p[:, 2] - 1.1, 0.07) + 0.004 * bell(way + 0.03, 0.05) * ramp(-p[:, 2], -1.4, -1.3))
+    height = 0.0026 + sleeve * (0.006 * bell(way - upper, 0.075) * inside + 0.006 * ramp(way, upper + lower - 0.15, upper + lower - 0.08) * ramp(-way, -(upper + lower - 0.03), -(upper + lower - 0.06))) + (1 - sleeve) * (0.0045 * bell(p[:, 2] - 1.1, 0.07) + 0.0026 * bell(way + 0.03, 0.05) * ramp(-p[:, 2], -1.4, -1.3))
     # The zip keeps the front flat.
+    # The cuff itself is sewn double and stays smooth.
+    room = room * (1 - 0.85 * ramp(way, upper + lower - 0.05, upper + lower - 0.02))
     height = height * (1 - 0.9 * ramp(-np.abs(p[:, 0]), -0.07, -0.035) * (p[:, 1] > 0) * (1 - sleeve))
-    soften(item, np.maximum(ramp(-np.abs(p[:, 0]), -0.11, -0.05) * (p[:, 1] > 0) * (p[:, 2] < 1.46), ramp(-p[:, 2], -(hem + 0.07), -(hem + 0.03))) * (1 - sleeve), 90)
-    return fold(item, height * room, np.where(way > 0.035, np.arctan2(back, down) * 0.055, np.arctan2(p[:, 1] + 0.02, p[:, 0]) * 0.14), 3.7, 29.0)
+    # Flaps lie on the front below the chest, there the cloth is stiff.
+    flaps = np.zeros(len(p)) if tucked else bell(p[:, 2] - 1.02, 0.055) * ramp(p[:, 1], -0.03, 0.03) * (1 - sleeve)
+    height = height * (1 - 0.8 * flaps)
+    soften(item, np.maximum.reduce([ramp(-np.abs(p[:, 0]), -0.11, -0.05) * (p[:, 1] > 0) * (p[:, 2] < 1.46), ramp(-p[:, 2], -(hem + 0.07), -(hem + 0.03)), flaps]) * (1 - sleeve), 90)
+    item = fold(item, height * room, np.where(way > 0.035, np.arctan2(back, down) * 0.055, np.arctan2(p[:, 1] + 0.02, p[:, 0]) * 0.14), 3.7, 29.0)
+    p = coordinates(item)
+    # Fine folds in the elbow, above the cuff and below the armpit
+    fine = 0.0009 + sleeve * (0.0021 * bell(way - upper, 0.09) + 0.0018 * bell(way - upper - lower + 0.1, 0.06)) + (1 - sleeve) * 0.0014 * bell(way + 0.03, 0.06) * ramp(-p[:, 2], -1.42, -1.3)
+    front = ramp(-np.abs(p[:, 0]), -0.07, -0.035) * (p[:, 1] > 0) * (1 - sleeve)
+    fold(item, fine * room * (1 - 0.9 * front), np.where(way > 0.035, np.arctan2(back, down) * 0.055, np.arctan2(p[:, 1] + 0.02, p[:, 0]) * 0.14), 9.1, 63.0)
+    around, along = np.empty(len(p)), np.empty(len(p))
+    item.data.attributes["seam3"].data.foreach_get("value", around)
+    item.data.attributes["along"].data.foreach_get("value", along)
+    along = np.where(np.abs(around) < 0.03, np.arctan2(back, down) * 0.075, along)
+    item.data.attributes["along"].data.foreach_set("value", along.astype(np.float32))
+    return item

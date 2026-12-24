@@ -10,6 +10,13 @@ namespace SubnetZero.Net;
 /// <summary>Changing rules and maps while the server is running.</summary>
 public sealed partial class GameServer
 {
+    private const int NormalGravity = 3;
+
+    private static readonly (float Factor, string Text)[] m_Gravities = [(0.12f, "gravity.space"), (0.25f, "gravity.moon"), (0.5f, "gravity.mars"), (1, "gravity.earth"), (1.7f, "gravity.heavy")];
+
+    private int m_Gravity = -1;
+    private uint m_NextGravityTick;
+
     /// <summary>Speed of a landing that does no harm, about four and a half meters.</summary>
     private const float SafeFallSpeed = 11.5f;
     private const float DamagePerSpeed = 11;
@@ -80,6 +87,8 @@ public sealed partial class GameServer
         m_ScriptSettings["respawn_time"] = Settings.RespawnSeconds;
         m_ScriptSettings["max_health"] = Settings.MaxHealth;
         m_ScriptSettings["friendly_fire"] = Settings.FriendlyFire ? 1 : 0;
+        m_ScriptSettings["traps"] = Settings.Traps;
+        m_ScriptSettings["animals"] = Settings.Animals ? 1 : 0;
         foreach (SettingInfo setting in m_Mode.Settings)
         {
             double value = Settings.Rules.GetValueOrDefault(setting.Id, setting.Default);
@@ -91,7 +100,41 @@ public sealed partial class GameServer
         m_Banned = m_Weapons.All.Where(weapon => m_Mode.Bans(weapon, Settings.BannedWeapons, Settings.AllowedWeapons)).Select(weapon => m_Weapons.NumberOf(weapon.Id)).Where(number => number != always).ToHashSet();
     }
 
-    private RulesMessage DescribeRules() => new(m_Map.Id, Settings.MaxHealth, Settings.Movement, m_Banned.ToList());
+    /// <summary>With the gravity of the moment.</summary>
+    private MovementSettings Movement => m_Gravity < 0 ? Settings.Movement : Settings.Movement with { Gravity = Settings.Movement.Gravity * m_Gravities[m_Gravity].Factor };
+
+    /// <summary>From time to time another gravity, if the host wants it.</summary>
+    private void ChangeGravity()
+    {
+        if (Settings.GravityChangeSeconds <= 0 || m_Phase != MatchPhase.Running)
+        {
+            if (m_Gravity >= 0)
+            {
+                m_Gravity = -1;
+                SendToAll(DescribeRules());
+            }
+
+            m_NextGravityTick = 0;
+            return;
+        }
+
+        if (Tick < m_NextGravityTick)
+        {
+            return;
+        }
+
+        // Starts with the usual one, afterwards never the same twice.
+        m_Gravity = m_NextGravityTick == 0 ? NormalGravity : (m_Gravity + m_Random.Next(1, m_Gravities.Length)) % m_Gravities.Length;
+        bool first = m_NextGravityTick == 0;
+        m_NextGravityTick = Tick + (uint)MathF.Max(1, Settings.GravityChangeSeconds * Settings.TickRate);
+        SendToAll(DescribeRules());
+        if (!first)
+        {
+            Banner(m_Gravities[m_Gravity].Text, 2.5);
+        }
+    }
+
+    private RulesMessage DescribeRules() => new(m_Map.Id, Settings.MaxHealth, Movement, m_Banned.ToList());
 
     /// <summary>The wanted weapon, or another one for the same slot if it is not allowed.</summary>
     private byte Allowed(byte wanted, int slot)

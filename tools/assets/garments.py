@@ -2,7 +2,7 @@
 
 A garment has a fine mesh with real folds and a light one for the game. The pictures of the light one are baked from the fine one.
 Values of the points for the surface in fabric.py: "seam", "seam2" and "seam3" are the distances to seams, on both sides with different signs, "hem" the one to the border,
-"along" the way along the limb, "crease" how much the cloth is wrinkled.
+"along" the way along the limb, "crease" how much the cloth is wrinkled, "relief" whether a point is on a fold (1) or between two (-1).
 The simulation takes minutes. With the environment variable FIGURE_CACHE its results are kept in a folder.
 """
 import hashlib
@@ -164,6 +164,29 @@ def beyond(distance, valid):
     return np.where(valid, np.clip(distance, -0.2, 0.2), np.where(distance < 0, -0.2, 0.2))
 
 
+def straight(item, value):
+    """Real distance to the line where value changes its sign, with that sign. A value that jumps from point to point gives torn seams."""
+    from mathutils.kdtree import KDTree
+    pairs = np.empty(len(item.data.edges) * 2, np.int32)
+    item.data.edges.foreach_get("vertices", pairs)
+    a, b = pairs.reshape(-1, 2).T
+    # 0.2 means that there is no seam at all, see beyond.
+    over = ((value[a] < 0) != (value[b] < 0)) & (np.minimum(np.abs(value[a]), np.abs(value[b])) < 0.19)
+    a, b = a[over], b[over]
+    if not len(a):
+        return value
+    points = coordinates(item)
+    share = (value[a] / (value[a] - value[b]))[:, None]
+    line = points[a] * (1 - share) + points[b] * share
+    tree = KDTree(len(line))
+    for index, point in enumerate(line):
+        tree.insert(point, index)
+    tree.balance()
+    # The line goes from edge to edge, a few neighbors together make it smooth.
+    far = np.array([np.linalg.norm(np.mean([place_ for place_, *_ in tree.find_n(point, 5)], axis=0) - point) for point in points])
+    return np.where(value < 0, -far, far).clip(-0.2, 0.2)
+
+
 def mark(item, **values):
     """Stores values for the surface. hem is found by itself."""
     mesh = item.data
@@ -199,7 +222,14 @@ def fold(item, height, around, seed=0.0, tight=30.0):
         phase = (along * tight + around * slant + bend * 2.6 + shift) % 2 - 1
         ridge = 1 - np.abs(phase)
         result = np.maximum(result, ridge * ridge * (3 - 2 * ridge) * (1.0 if slant < 10 else 0.85))
-    place(item, points + coordinates(item, "normal") * ((result - 0.45) * np.asarray(height) * size * 1.7)[:, None])
+    # The ridges are rounded, the valleys between them narrow.
+    push = (result ** 0.8 - 0.5) * np.asarray(height) * size * 2.7
+    place(item, points + coordinates(item, "normal") * push[:, None])
+    # The surface wants to know what is a ridge and what a valley.
+    relief = np.zeros(len(points))
+    kept = item.data.attributes.get("relief") or item.data.attributes.new("relief", "FLOAT", "POINT")
+    kept.data.foreach_get("value", relief)
+    kept.data.foreach_set("value", np.clip(relief + push / 0.005, -1, 1).astype(np.float32))
     return item
 
 
@@ -244,11 +274,20 @@ def lining(item, depth=0.03, inward=0.006):
     return item
 
 
-def lighter(item, count, name):
-    """A copy with about this many triangles."""
+def lighter(item, count, name, keep=None):
+    """A copy with about this many triangles. keep: 0..1 for every point, more triangles stay where it is high."""
     copy = item.copy()
     copy.data = item.data.copy()
     copy.name = name
     bpy.context.scene.collection.objects.link(copy)
     now = sum(len(face.vertices) - 2 for face in copy.data.polygons)
-    return apply(copy, "DECIMATE", ratio=min(1.0, count / now)) if count < now else copy
+    if count >= now:
+        return copy
+    if keep is None:
+        return apply(copy, "DECIMATE", ratio=count / now)
+    group = copy.vertex_groups.new(name="keep")
+    for index, value in enumerate(keep):
+        group.add([index], float(value), "REPLACE")
+    apply(copy, "DECIMATE", ratio=count / now, vertex_group="keep", vertex_group_factor=1.0, invert_vertex_group=True)
+    copy.vertex_groups.remove(copy.vertex_groups["keep"])
+    return copy

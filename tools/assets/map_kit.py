@@ -173,8 +173,19 @@ def flood_light(face, along, y):
     face.box(along - 0.21, y + 0.015, along + 0.21, y + 0.045, 0.47, 0.87, "lamp", WHITE, 0.006)
 
 
-def window(face, along, width, y0, y1, columns=3, rows=3, lit=0.12, frame=DARK, back=0.0, sill=True):
-    """Factory window with many small panes. back is how far the wall lies behind the edge of the collision."""
+def broken_pane(face, a0, y0, a1, y1, out):
+    """Dark hole with a few sharp pieces of glass left in the frame."""
+    face.flat(a0, y0, a1, y1, out, "cloth", (13, 13, 14))
+    wide, high = a1 - a0, y1 - y0
+    for a, y, u, v in ((a0, y0, 1, 1), (a1, y0, -1, 1), (a1, y1, -1, -1), (a0, y1, 1, -1)):
+        if random.random() < 0.7:
+            p, q = random.uniform(0.25, 0.75), random.uniform(0.2, 0.7)
+            points = [face.point(a, y, out + 0.004), face.point(a + u * wide * p, y, out + 0.004), face.point(a, y + v * high * q, out + 0.004)]
+            mesh.add("window", points, np.tile(face.normal, (3, 1)), [[0, 1, 2]], shade((128, 142, 148), random.uniform(0.7, 1.4)))
+
+
+def window(face, along, width, y0, y1, columns=3, rows=3, lit=0.12, frame=DARK, back=0.0, sill=True, broken=0.0):
+    """Factory window with many small panes. back is how far the wall lies behind the edge of the collision, broken the share of missing panes."""
     base = -back
     face.box(along - width / 2 - 0.1, y1, along + width / 2 + 0.1, y1 + 0.22, base, 0.03, CONCRETE, (225, 222, 215), 0.012)
     if sill:
@@ -191,7 +202,9 @@ def window(face, along, width, y0, y1, columns=3, rows=3, lit=0.12, frame=DARK, 
             a, b = (along - width / 2 + width * k / columns for k in (i, i + 1))
             c, d = (y0 + (y1 - y0) * k / rows for k in (j, j + 1))
             kind = random.random()
-            if kind < lit:
+            if broken and random.random() < broken:
+                broken_pane(face, a, c, b, d, base + 0.008)
+            elif kind < lit:
                 face.flat(a, c, b, d, base + 0.008, "glow", WHITE)
             else:
                 value = random.uniform(0.55, 1.0) if kind < 0.93 else 1.7
@@ -286,14 +299,14 @@ def cooler(low, high, tint=GREY):
         mesh.lathe((x, high[1], (low[2] + high[2]) / 2), (0, 1, 0), [(0, 0.45), (0.16, 0.45), (0.16, 0.38), (0.02, 0.36)], METAL, DARK, 16)
 
 
-def railing(points, y):
+def railing(points, y, sides=6):
     for h in (0.55, 1.05):
-        mesh.tube([(x, y + h, z) for x, z in points], 0.022, METAL, YELLOW, sides=6, bend=0.05)
+        mesh.tube([(x, y + h, z) for x, z in points], 0.022, METAL, YELLOW, sides=sides, bend=0.05)
     for (x0, z0), (x1, z1) in zip(points, points[1:]):
         count = max(1, round(math.hypot(x1 - x0, z1 - z0) / 1.5))
         for i in range(count + 1):
             x, z = x0 + (x1 - x0) * i / count, z0 + (z1 - z0) * i / count
-            mesh.rod((x, y, z), (x, y + 1.05, z), 0.022, METAL, YELLOW, 6, False)
+            mesh.rod((x, y, z), (x, y + 1.05, z), 0.022, METAL, YELLOW, sides, False)
 
 
 def tank(a, b, radius, tint):
@@ -374,7 +387,7 @@ def soft_noise(points, size, seed):
                 result = result + weight * table[(cell[:, 0] + x) % 32, (cell[:, 1] + y) % 32, (cell[:, 2] + z) % 32]
     return result
 
-FLAT = ("decals", "markings", "wear", "pane", "lamp", "glow", "led", "monitor", "window", "water")
+FLAT = ("decals", "markings", "wear", "scars", "pane", "lamp", "glow", "led", "monitor", "window", "water")
 
 
 def shade_corners(rays=28, distance=2.2):
@@ -504,6 +517,7 @@ def materials():
         "far": {"pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": 1.0}},
         "leaves": {"pbrMetallicRoughness": {"baseColorTexture": {"index": 4}, "metallicFactor": 0, "roughnessFactor": 1.0}, "alphaMode": "MASK", "alphaCutoff": 0.35, "doubleSided": True},
         "fronds": {"pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": 1.0}, "doubleSided": True},
+        "wire": {"pbrMetallicRoughness": {"metallicFactor": 0.4, "roughnessFactor": 0.6}, "doubleSided": True},
         "cloth": {"pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": 0.95}, "doubleSided": True},
         "water": {"pbrMetallicRoughness": {"baseColorFactor": [0.10, 0.42, 0.52, 0.42], "metallicFactor": 0.1, "roughnessFactor": 0.05}, "alphaMode": "BLEND"},
         "lamp": {"pbrMetallicRoughness": {"metallicFactor": 0}, "emissiveFactor": [1.0, 0.9, 0.72], "extensions": {"KHR_materials_emissive_strength": {"emissiveStrength": 3.0}}},

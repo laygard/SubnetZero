@@ -15,6 +15,9 @@ public sealed record MenuPreview(string Key, string Title)
     /// <summary>Why the entry cannot be chosen.</summary>
     public string Warning { get; init; } = "";
 
+    /// <summary>A photo.</summary>
+    public Func<Texture2D?>? Picture { get; init; }
+
     /// <summary>A map from above.</summary>
     public GameMap? Map { get; init; }
 
@@ -74,6 +77,15 @@ public sealed partial class MenuPane : PanelContainer
         AddThemeStyleboxOverride("panel", HudTheme.Panel(HudTheme.Accent, Mathf.Max(HudTheme.Opacity, 0.82f), 24));
         AddText(preview.Title, 26, HudTheme.Accent);
         Control? picture = preview.Map is GameMap map ? new MapPlanView(map) : preview.Model is not null ? new ModelView(preview.Model) : preview.Display is not null ? new DisplaySample(preview.Display) : null;
+        if (preview.Picture?.Invoke() is Texture2D photo)
+        {
+            m_Column.AddChild(new TextureRect
+            {
+                Texture = photo, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
+                CustomMinimumSize = new Vector2(TextWidth, PictureHeight), MouseFilter = MouseFilterEnum.Ignore,
+            });
+        }
+
         if (picture is not null)
         {
             picture.CustomMinimumSize = new Vector2(TextWidth, PictureHeight);

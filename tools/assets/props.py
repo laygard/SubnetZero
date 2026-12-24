@@ -36,6 +36,16 @@ def turned(profile, material, x=0.0, y=0.0, hole=0.0, sides=48, bevel=0.0):
     return item
 
 
+def softly(points, parts=4):
+    """More points on a soft line through the given ones, so that a turned or bent part has no corners."""
+    ends = [tuple(2 * a - b for a, b in zip(points[0], points[1])), *points, tuple(2 * a - b for a, b in zip(points[-1], points[-2]))]
+    result = [tuple(points[0])]
+    for p, q, r, s in zip(ends, ends[1:], ends[2:], ends[3:]):
+        for t in (k / parts for k in range(1, parts + 1)):
+            result.append(tuple(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3) for a, b, c, d in zip(p, q, r, s)))
+    return result
+
+
 def moved(items, matrix):
     flat = []
     for item in items if isinstance(items, (list, tuple)) else [items]:
@@ -127,7 +137,7 @@ def toolbox(m):
 
 
 def gas_bottle(m):
-    parts = [turned([(0.02, 0.1), (0.035, 0.14), (0.08, 0.158), (0.46, 0.158), (0.53, 0.14), (0.57, 0.08), (0.585, 0.045)], m["red"], sides=56), turned([(0.0, 0.118), (0.05, 0.122)], m["red"], hole=0.11, sides=48),
+    parts = [turned([*softly([(0.02, 0.1), (0.035, 0.135), (0.075, 0.155), (0.12, 0.158)]), *softly([(0.42, 0.158), (0.47, 0.156), (0.52, 0.141), (0.555, 0.108), (0.575, 0.07), (0.585, 0.045)])], m["red"], sides=56), turned([(0.0, 0.118), (0.05, 0.122)], m["red"], hole=0.11, sides=48),
              turned([(0.58, 0.02), (0.64, 0.018)], m["steel"], sides=24, bevel=0.002), turned([(0.636, 0.03), (0.66, 0.03)], m["metal"], sides=20, bevel=0.004), turned([(0.24, 0.1592), (0.31, 0.1592)], m["white"], sides=56)]
     parts.append(peg((0.03, 0, 0.61), 0.01, 0.05, m["steel"], sides=16))
     for i in range(20):

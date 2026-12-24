@@ -2,6 +2,21 @@
 
 Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 
+## Phase 12
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Fallen und Geschenke | Als Skript im Grundspiel, Regel von 0 bis 40, Standard aus | Dient zugleich als Beispiel für Mods und stört niemanden, der ernst spielen will. |
+| Wechselnde Schwerkraft | Der Server wechselt sie und sagt sie allen an | Alle fallen gleich, und keiner wird überrascht. |
+| Niemand verlässt die Map | Der Rand der Map hält die Figur auf, auch hoch in der Luft | Bei wenig Schwerkraft springt man sonst über jede Mauer. |
+| Schäden an Wänden | Bleiben 15 Minuten, sind aber nur Bilder und liegende Stücke. Man kann keine Wände durchbrechen | Deckung bleibt für alle gleich, und ein Server mit 32 Spielern muss nichts davon übertragen. |
+| Wasser | Ringe und Spritzer berechnet jeder Rechner selbst | Sie haben keinen Einfluss auf das Spiel. |
+| Oberflächen | Eigener Shader für Wände und Böden: feine Körnung aus der Nähe, Fugen mit Tiefe (hohe Grafik), Pfützen. Alte Grafikkarten behalten das einfache Material | Die Texturen bleiben klein, und trotzdem wird es aus der Nähe nicht unscharf. |
+| Licht | Kräftigere Sonne, ruhiger Schatten, geglättete Kanten, etwas Schärfe | Wunsch des Besitzers: näher an großen Produktionen. Die Helligkeit in der Bildmitte bleibt, niemand sieht durch die Grafikstufe mehr oder weniger. |
+| Hühner | Laufen im Fischerdorf herum und flüchten bei Schüssen im Umkreis von 8 m. Sie halten keine Kugeln auf und sterben nicht. Der Host kann sie abschalten | Sie sollen lebendig wirken, aber keinen Kampf entscheiden. |
+| Menüs | Reiter und Regler, die Erklärung steht immer an derselben Stelle. Ziffern gehen weiter | Lesbar für Neue, schnell für Geübte. |
+| Erklärungen | Ein Test verlangt sie für jede Regel und jede Einstellung eines Modus | Sonst fehlen sie bei der nächsten neuen Regel. |
+
 ## Phase 11: Anzeige und Menüs
 
 | Thema | Entscheidung | Grund |

@@ -51,4 +51,12 @@ Stand der Liste des Besitzers. **Ursache** ist im Code geprüft.
 | Viel mehr Details an den Waffen | Gebaut: Gravuren, Griffe mit Fingermulden, Sichtfenster im Magazin, feinere Kanten, doppelte Auflösung in der eigenen Hand | Waffen |
 | Alle Waffen untereinander ausgewogen | Gemessen mit 60 Spielminuten je Waffe, 13 Waffen angepasst, siehe `docs/WAFFEN.md`. Mit Menschen zu prüfen | Waffen |
 | Map im Switch, wie auf dem Titel der Broschüre | Gebaut: „Switch“ mit zwei Zielbereichen, für alle Modi | Maps |
-| Zufällige Fallen | Später | später |
+| Zufällige Fallen | Fertig: Regel „Zufällige Fallen und Geschenke“, 0 bis 40 je Map, in jedem Modus. Mine, Sprungteller, Mausefalle, Blitz, Sirene, Geschenk | Regeln |
+| Low Gravity und zufällige Gravitation | Fertig: Voreinstellungen „Low Gravity“, „Zufalls-Gravitation“ und „Chaos“, dazu die Regeln einzeln | Regeln |
+| Map beschädigen, mehr Realismus | Gebaut: Putz, Holz, Metall, Fliesen, Kunststoff und Sand brechen verschieden auf, Trümmer bleiben liegen, Explosionen hinterlassen Brandflecken | Maps |
+| Wasser reagiert | Gebaut: Ringe und Spritzer bei Schritten, Schüssen, Granaten und Trümmern, dazu Lichtmuster am Grund | Maps |
+| Menüs modern und einfach, jede Einstellung mit Erklärung | Gebaut: Reiter, Regler, Schalter und Karten, unten steht die Erklärung. Das Kaufmenü bleibt wie es ist | Menüs |
+| Map-Grenzen ohne dicke Mauern | Gebaut: Zäune, Absperrungen und Trümmer, dahinter geht es sichtbar weiter | Maps |
+| Grafik und Details näher an großen Produktionen | Erster Schritt gebaut: Licht, Oberflächen, Pfützen, Kanten. Pflanzen und Figuren in Arbeit | Grafik |
+| Bäume und Büsche realistischer | In Arbeit | Grafik |
+| Hühner im Fischerdorf | Gebaut: laufen, picken, gackern, flüchten | Maps |

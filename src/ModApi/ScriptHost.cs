@@ -20,7 +20,7 @@ public sealed partial class ScriptHost
     private static readonly HashSet<string> m_KnownEvents =
     [
         "MatchStart", "MatchEnd", "PhaseChanged", "PhaseEnded", "PlayerJoin", "PlayerLeave", "PlayerSpawn", "PlayerDamage", "PlayerDeath",
-        "WeaponFired", "BuyRequest", "ItemBought", "WeaponPickup", "WeaponDropped", "UsePressed", "UseReleased", "ZoneEntered", "ZoneLeft", "ActionPressed", "ActionReleased", "EntityTouched",
+        "WeaponFired", "BuyRequest", "ItemBought", "WeaponPickup", "WeaponDropped", "UsePressed", "UseReleased", "ZoneEntered", "ZoneLeft", "ActionPressed", "ActionReleased", "EntityTouched", "EntityAlarmed",
         "DecorDamage", "DecorBroken", "Tick",
     ];
 
@@ -358,9 +358,10 @@ public sealed partial class ScriptHost
         {
             LuaTable list = state.NewTable();
             float distance = arguments.Length > 1 ? (float)Math.Clamp(LuaLibrary.Number(state, arguments, 1, "places"), 0, 100) : 0;
-            int count = Math.Clamp(LuaLibrary.Integer(state, arguments, 0, "places"), 0, 500);
+            int count = Math.Clamp(LuaLibrary.Integer(state, arguments, 0, "places"), 0, 2000);
+            string? zone = LuaLibrary.At(arguments, 2) is null ? null : LuaLibrary.Text(state, arguments, 2, "places");
             // The first call looks at the whole map.
-            foreach (Vector3 place in state.WithoutTimeLimit(() => m_World.FindPlaces(count, distance)))
+            foreach (Vector3 place in state.WithoutTimeLimit(() => m_World.FindPlaces(count, distance, zone)))
             {
                 list.Add(ToLua(mod, place));
             }
@@ -601,6 +602,12 @@ public sealed partial class ScriptHost
         void Method(string name, Func<IScriptEntity, object?[], object?> action) => LuaLibrary.Register(methods, name, arguments =>
         {
             double id = LuaConvert.ToNumber((LuaLibrary.At(arguments, 0) as LuaTable)?["id"]) ?? -1;
+            // An object that is long gone has been forgotten, but one may still ask for it.
+            if (name == "exists" && id >= 0 && !mod.Entities.ContainsKey(id))
+            {
+                return [false];
+            }
+
             return mod.Entities.TryGetValue(id, out IScriptEntity? entity)
                 ? [action(entity, arguments)] : throw state.Error($"'{name}' needs an entity (written as entity:{name}())");
         });
@@ -644,6 +651,7 @@ public sealed partial class ScriptHost
         {
             Rotation = Read("rotation", Vector3.Zero),
             Bounce = (float)Math.Clamp(Number("bounce", 0), 0, 1),
+            Senses = (float)Math.Clamp(Number("senses", 0), 0, 50),
         }));
         if (entity is null)
         {

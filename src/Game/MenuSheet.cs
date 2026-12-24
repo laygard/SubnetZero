@@ -1,0 +1,614 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+
+namespace SubnetZero.Game;
+
+public enum ControlKind
+{
+    /// <summary>Leads to another page, or just does something.</summary>
+    Link,
+
+    /// <summary>The most important entry of a page, such as the start.</summary>
+    Primary,
+    Toggle,
+
+    /// <summary>One of a few values, with an arrow on both sides.</summary>
+    Choice,
+    Slider,
+
+    /// <summary>A number that can also be typed.</summary>
+    Number,
+}
+
+/// <summary>What stands on the right side of an entry. The digits and Enter always do the action of the entry itself.</summary>
+/// <param name="Value">Already translated.</param>
+public sealed record MenuControl(ControlKind Kind, string Value = "")
+{
+    /// <summary>Position of a slider, 0 to 1.</summary>
+    public float Share { get; init; }
+
+    public Action<float>? Slide { get; init; }
+
+    /// <summary>One step back or forth: -1 or 1.</summary>
+    public Action<int>? Turn { get; init; }
+
+    /// <summary>Place of a choice among all of them.</summary>
+    public int Index { get; init; }
+
+    public int Count { get; init; }
+    public bool On { get; init; }
+
+    /// <summary>Not the standard value any more.</summary>
+    public bool Changed { get; init; }
+}
+
+public sealed record MenuTab(string Name, bool Selected, Action Open);
+
+/// <summary>Everything a sheet shows at one moment.</summary>
+/// <param name="Digits">Digit of each entry, or -1 for those that have none at the moment.</param>
+public sealed record SheetContent(string Title, IReadOnlyList<MenuTab> Tabs, IReadOnlyList<MenuItem> Items, IReadOnlyList<int> Digits, string Back, string Note, bool Cards, bool Bare);
+
+/// <summary>A menu page as a sheet: tabs on top, below them one line for each setting with its control on the right, or cards with pictures.</summary>
+public sealed partial class MenuSheet : PanelContainer
+{
+    public const float SheetWidth = 980;
+    private const float InnerWidth = SheetWidth - 48;
+    private const int CardColumns = 3;
+
+    private readonly VBoxContainer m_Column = new() { MouseFilter = MouseFilterEnum.Ignore };
+    private readonly HBoxContainer m_Tabs = new() { MouseFilter = MouseFilterEnum.Ignore };
+    private readonly ScrollContainer m_Scroll = new() { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, MouseFilter = MouseFilterEnum.Pass };
+    private readonly VBoxContainer m_List = new() { MouseFilter = MouseFilterEnum.Pass, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+    private readonly GridContainer m_Cards = new() { Columns = CardColumns, MouseFilter = MouseFilterEnum.Pass };
+    private readonly Label m_Title = HudTheme.CreateLabel(30);
+    private readonly Label m_Note = HudTheme.CreateLabel(18, HudTheme.Dim);
+    private readonly List<SheetEntry> m_Entries = [];
+    private SheetEntry? m_Back;
+    private string m_Shape = "";
+    private string m_TabsShown = "";
+
+    public MenuSheet()
+    {
+        // A click between the lines is not a click next to the menu.
+        MouseFilter = MouseFilterEnum.Stop;
+        m_Column.AddThemeConstantOverride("separation", 14);
+        m_Tabs.AddThemeConstantOverride("separation", 6);
+        m_List.AddThemeConstantOverride("separation", 4);
+        m_Cards.AddThemeConstantOverride("h_separation", 12);
+        m_Cards.AddThemeConstantOverride("v_separation", 12);
+        m_Note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        m_Note.CustomMinimumSize = new Vector2(InnerWidth, 0);
+        AddChild(m_Column);
+        foreach (Control part in (Control[])[m_Title, m_Tabs, m_Scroll, Slot, m_Note])
+        {
+            m_Column.AddChild(part);
+        }
+
+        var both = new VBoxContainer { MouseFilter = MouseFilterEnum.Pass, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        both.AddChild(m_List);
+        both.AddChild(m_Cards);
+        m_Scroll.AddChild(both);
+    }
+
+    /// <summary>Place for the field where texts are typed.</summary>
+    public VBoxContainer Slot { get; } = new() { MouseFilter = MouseFilterEnum.Ignore };
+
+    /// <summary>The mouse is over an entry. The way back has the number -1.</summary>
+    public event Action<int>? Pointed;
+
+    /// <summary>Runs an action of an entry, unless a text is typed at the moment.</summary>
+    public event Action<Action>? Used;
+
+    public event Action<int>? Chosen;
+
+    public void Clear()
+    {
+        Visible = false;
+        m_Shape = "";
+        m_TabsShown = "";
+        Empty();
+    }
+
+    /// <param name="marked">Number of the marked entry, -1 for the way back, or null.</param>
+    /// <param name="mostHeight">Room on the screen. Longer lists can be scrolled.</param>
+    public void Show(SheetContent content, int? marked, float mostHeight)
+    {
+        Visible = true;
+        string shape = $"{content.Title}|{content.Items.Count}|{content.Cards}|{content.Bare}|{HudTheme.Accent}|{HudTheme.Contrast}|{HudTheme.Opacity}|{string.Join(',', content.Items.Select(item => item.Control?.Kind))}";
+        if (shape != m_Shape)
+        {
+            m_Shape = shape;
+            Build(content);
+        }
+
+        for (int i = 0; i < m_Entries.Count; i++)
+        {
+            m_Entries[i].Update(content.Items[i], content.Digits[i], marked == i);
+        }
+
+        m_Back!.Update(new MenuItem(content.Back, () => { }), 0, marked == -1);
+        ShowTabs(content.Tabs);
+        m_Title.Visible = !content.Bare;
+        m_Title.Text = content.Title;
+        m_Note.Text = content.Note;
+        m_Note.Visible = content.Note.Length > 0;
+        float full = content.Cards ? m_Cards.GetCombinedMinimumSize().Y : m_List.GetCombinedMinimumSize().Y;
+        float others = 0;
+        foreach (Control part in m_Column.GetChildren().OfType<Control>().Where(part => part.Visible && part != m_Scroll))
+        {
+            others += part.GetCombinedMinimumSize().Y + 14;
+        }
+
+        m_Scroll.CustomMinimumSize = new Vector2(InnerWidth, Mathf.Clamp(full, 0, Mathf.Max(200, mostHeight - others - 56)));
+        ResetSize();
+    }
+
+    /// <summary>Brings an entry into view, for the arrow keys.</summary>
+    public void Reveal(int number)
+    {
+        if (number >= 0 && number < m_Entries.Count)
+        {
+            m_Scroll.EnsureControlVisible(m_Entries[number]);
+        }
+    }
+
+    private void Build(SheetContent content)
+    {
+        Empty();
+        AddThemeStyleboxOverride("panel", content.Bare ? new StyleBoxEmpty() : HudTheme.Panel(HudTheme.Accent, Mathf.Max(HudTheme.Opacity, 0.88f), 24));
+        m_Title.AddThemeColorOverride("font_color", HudTheme.Text);
+        m_List.Visible = !content.Cards;
+        m_Cards.Visible = content.Cards;
+        for (int i = 0; i < content.Items.Count; i++)
+        {
+            int number = i;
+            SheetEntry entry = content.Cards ? new SheetCard() : content.Bare ? new SheetTitleLine() : new SheetLine();
+            entry.MouseEntered += () => Pointed?.Invoke(number);
+            entry.Pressed += () => Chosen?.Invoke(number);
+            entry.Changed += action => Used?.Invoke(action);
+            m_Entries.Add(entry);
+            (content.Cards ? (Control)m_Cards : m_List).AddChild(entry);
+        }
+
+        m_Back = content.Bare ? new SheetTitleLine { IsSmall = true } : new SheetLine();
+        m_Back.MouseEntered += () => Pointed?.Invoke(-1);
+        m_Back.Pressed += () => Chosen?.Invoke(-1);
+        m_Column.AddChild(m_Back);
+        m_Column.MoveChild(m_Back, m_Scroll.GetIndex() + 1);
+        m_Scroll.ScrollVertical = 0;
+    }
+
+    private void ShowTabs(IReadOnlyList<MenuTab> tabs)
+    {
+        string shown = string.Join('|', tabs.Select(tab => $"{tab.Name}{tab.Selected}")) + HudTheme.Accent;
+        m_Tabs.Visible = tabs.Count > 0;
+        if (shown == m_TabsShown)
+        {
+            return;
+        }
+
+        m_TabsShown = shown;
+        foreach (Node child in m_Tabs.GetChildren())
+        {
+            m_Tabs.RemoveChild(child);
+            child.QueueFree();
+        }
+
+        foreach (MenuTab tab in tabs)
+        {
+            var button = new SheetTab(tab);
+            button.Pressed += () => Used?.Invoke(tab.Open);
+            m_Tabs.AddChild(button);
+        }
+    }
+
+    private void Empty()
+    {
+        foreach (SheetEntry entry in m_Entries)
+        {
+            entry.GetParent()?.RemoveChild(entry);
+            entry.QueueFree();
+        }
+
+        m_Entries.Clear();
+        if (m_Back is not null)
+        {
+            m_Column.RemoveChild(m_Back);
+            m_Back.QueueFree();
+            m_Back = null;
+        }
+    }
+}
+
+/// <summary>Name of a group of settings, with a line below the open one.</summary>
+public sealed partial class SheetTab : Control
+{
+    private const int FontSize = 21;
+
+    private readonly MenuTab m_Tab;
+    private bool m_Hovered;
+
+    public SheetTab(MenuTab tab)
+    {
+        m_Tab = tab;
+        CustomMinimumSize = new Vector2(HudTheme.Font.GetStringSize(tab.Name, HorizontalAlignment.Left, -1, FontSize).X + 36, 46);
+        MouseDefaultCursorShape = CursorShape.PointingHand;
+        MouseEntered += () => SetHovered(true);
+        MouseExited += () => SetHovered(false);
+    }
+
+    public event Action? Pressed;
+
+    public override void _GuiInput(InputEvent @event)
+    {
+        if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
+        {
+            AcceptEvent();
+            Pressed?.Invoke();
+        }
+    }
+
+    public override void _Draw()
+    {
+        bool open = m_Tab.Selected;
+        DrawRect(new Rect2(0, 0, Size.X, Size.Y), open ? HudTheme.Accent with { A = 0.16f } : new Color(1, 1, 1, m_Hovered ? 0.08f : 0.03f));
+        DrawRect(new Rect2(0, Size.Y - 3, Size.X, 3), open ? HudTheme.Accent : new Color(1, 1, 1, 0.10f));
+        DrawString(HudTheme.Font, new Vector2(0, 30), m_Tab.Name, HorizontalAlignment.Center, Size.X, FontSize, open || m_Hovered ? HudTheme.Text : HudTheme.Dim);
+    }
+
+    private void SetHovered(bool hovered)
+    {
+        m_Hovered = hovered;
+        QueueRedraw();
+    }
+}
+
+/// <summary>One entry of a sheet, however it looks.</summary>
+public abstract partial class SheetEntry : Control
+{
+    protected SheetEntry() => MouseFilter = MouseFilterEnum.Pass;
+
+    public event Action? Pressed;
+
+    /// <summary>The control itself was used, not the entry.</summary>
+    public event Action<Action>? Changed;
+
+    protected MenuItem Item { get; private set; } = new("", null);
+    protected int Digit { get; private set; } = -1;
+    protected bool Marked { get; private set; }
+    protected bool Enabled => Item.Action is not null;
+
+    public virtual void Update(MenuItem item, int digit, bool marked)
+    {
+        // Records compare their actions as well, and those are new each time. So only look at what is visible.
+        bool same = Item.Text == item.Text && Digit == digit && Marked == marked && Enabled == item.Action is not null && Item.Subtitle == item.Subtitle && Item.Chosen == item.Chosen
+            && Item.Control?.Value == item.Control?.Value && Item.Control?.Share == item.Control?.Share && Item.Control?.On == item.Control?.On && Item.Control?.Index == item.Control?.Index && Item.Control?.Changed == item.Control?.Changed;
+        (Item, Digit, Marked) = (item, digit, marked);
+        MouseDefaultCursorShape = Enabled ? CursorShape.PointingHand : CursorShape.Arrow;
+        if (!same)
+        {
+            QueueRedraw();
+        }
+    }
+
+    public override void _GuiInput(InputEvent @event)
+    {
+        if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
+        {
+            AcceptEvent();
+            Press();
+        }
+    }
+
+    protected void Press() => Pressed?.Invoke();
+
+    protected void Change(Action action) => Changed?.Invoke(action);
+
+    /// <summary>The key of an entry, small, because most people use the mouse.</summary>
+    protected void DrawKey(Vector2 place)
+    {
+        if (Digit < 0)
+        {
+            return;
+        }
+
+        var box = new Rect2(place, new Vector2(26, 26));
+        DrawRect(box, new Color(1, 1, 1, Marked ? 0.16f : 0.07f));
+        DrawString(HudTheme.Font, place + new Vector2(0, 19), $"{Digit}", HorizontalAlignment.Center, 26, 16, Marked ? HudTheme.Accent : HudTheme.Dim);
+    }
+}
+
+/// <summary>A line with a name on the left and a control on the right.</summary>
+public sealed partial class SheetLine : SheetEntry
+{
+    private const float Height = 52;
+    private const float ControlWidth = 380;
+    private const float ArrowWidth = 44;
+    private const float ValueWidth = 96;
+    private const int FontSize = 22;
+
+    private bool m_Dragging;
+    private int m_Arrow;
+
+    public SheetLine()
+    {
+        CustomMinimumSize = new Vector2(0, Height);
+        SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        MouseExited += () =>
+        {
+            m_Arrow = 0;
+            QueueRedraw();
+        };
+    }
+
+    private Rect2 Area => new(Size.X - ControlWidth - 14, 0, ControlWidth, Size.Y);
+    private Rect2 Track => new(Area.Position.X, 0, ControlWidth - ValueWidth, Size.Y);
+
+    public override void _GuiInput(InputEvent @event)
+    {
+        MenuControl? control = Item.Control;
+        switch (@event)
+        {
+            case InputEventMouseMotion motion:
+                if (m_Dragging)
+                {
+                    SlideTo(motion.Position.X);
+                }
+
+                int arrow = ArrowAt(motion.Position);
+                if (arrow != m_Arrow)
+                {
+                    m_Arrow = arrow;
+                    QueueRedraw();
+                }
+
+                return;
+            case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false } when m_Dragging:
+                m_Dragging = false;
+                AcceptEvent();
+                return;
+            case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } click:
+                if (control is { Kind: ControlKind.Slider, Slide: not null } && Track.Grow(8).HasPoint(click.Position))
+                {
+                    AcceptEvent();
+                    m_Dragging = true;
+                    SlideTo(click.Position.X);
+                    return;
+                }
+
+                if (control?.Turn is Action<int> turn && ArrowAt(click.Position) is int way && way != 0)
+                {
+                    AcceptEvent();
+                    Change(() => turn(way));
+                    return;
+                }
+
+                break;
+        }
+
+        base._GuiInput(@event);
+    }
+
+    public override void _Draw()
+    {
+        MenuControl? control = Item.Control;
+        bool primary = control?.Kind == ControlKind.Primary;
+        Color color = !Enabled ? new Color(1, 1, 1, HudTheme.Contrast ? 0.55f : 0.36f) : HudTheme.Text;
+        if (primary && Enabled)
+        {
+            DrawRect(new Rect2(Vector2.Zero, Size), HudTheme.Accent with { A = Marked ? 1 : 0.88f });
+            DrawString(HudTheme.Font, new Vector2(0, 35), Item.Text.ToUpper(), HorizontalAlignment.Center, Size.X, 25, new Color(0.06f, 0.07f, 0.08f));
+            return;
+        }
+
+        DrawRect(new Rect2(Vector2.Zero, Size), Marked ? HudTheme.Accent with { A = 0.15f } : new Color(1, 1, 1, 0.035f));
+        if (Marked)
+        {
+            DrawRect(new Rect2(0, 0, 3, Size.Y), HudTheme.Accent);
+        }
+
+        DrawKey(new Vector2(14, 13));
+        bool hasControl = control is not null && (control.Kind != ControlKind.Link || control.Value.Length > 0);
+        float room = Size.X - 56 - (hasControl ? ControlWidth + 26 : 40);
+        string name = control is null ? Item.Text : LabelOf(Item.Text, control);
+        MenuGrid.DrawFittedText(this, name, new Vector2(56, 34), room, FontSize, color);
+        if (control?.Changed == true)
+        {
+            DrawCircle(new Vector2(47, 26), 3.5f, HudTheme.Accent);
+        }
+
+        switch (control?.Kind)
+        {
+            case ControlKind.Toggle:
+                DrawToggle(control, color);
+                break;
+            case ControlKind.Slider:
+                DrawSlider(control, color);
+                break;
+            case ControlKind.Choice or ControlKind.Number:
+                DrawChoice(control, color);
+                break;
+            default:
+                if (Enabled && Digit != 0)
+                {
+                    DrawString(HudTheme.Font, new Vector2(Size.X - 36, 34), "›", HorizontalAlignment.Center, 20, 26, Marked ? HudTheme.Accent : HudTheme.Dim);
+                }
+
+                if (control?.Value.Length > 0)
+                {
+                    DrawString(HudTheme.Font, new Vector2(Area.Position.X, 34), control.Value, HorizontalAlignment.Right, ControlWidth - 34, 20, HudTheme.Dim, TextServer.JustificationFlag.None);
+                }
+
+                break;
+        }
+    }
+
+    /// <summary>The texts are "name: value" for the list with digits. Here the value has its own place.</summary>
+    private static string LabelOf(string text, MenuControl control)
+    {
+        if (control.Kind == ControlKind.Link && control.Value.Length == 0)
+        {
+            return text;
+        }
+
+        // "[x] name" of lists where several things can be switched on
+        int mark = text.StartsWith('[') ? text.IndexOf(']') : -1;
+        text = mark > 0 ? text[(mark + 1)..].TrimStart() : text;
+        int end = mark > 0 ? -1 : text.IndexOf(": ", StringComparison.Ordinal);
+        return end > 0 ? text[..end] : text;
+    }
+
+    private void DrawToggle(MenuControl control, Color color)
+    {
+        var pill = new Rect2(Size.X - 14 - 60, 12, 60, 28);
+        var style = new StyleBoxFlat { BgColor = control.On && Enabled ? HudTheme.Accent : new Color(1, 1, 1, 0.16f) };
+        style.SetCornerRadiusAll(14);
+        DrawStyleBox(style, pill);
+        DrawCircle(new Vector2(control.On ? pill.End.X - 14 : pill.Position.X + 14, 26), 10, control.On && Enabled ? new Color(0.07f, 0.08f, 0.09f) : new Color(1, 1, 1, 0.75f));
+        DrawString(HudTheme.Font, new Vector2(Area.Position.X, 33), control.Value, HorizontalAlignment.Right, ControlWidth - 74, 20, control.On ? color : HudTheme.Dim);
+    }
+
+    private void DrawSlider(MenuControl control, Color color)
+    {
+        Rect2 track = Track;
+        float share = Mathf.Clamp(control.Share, 0, 1);
+        DrawRect(new Rect2(track.Position.X, 23, track.Size.X, 6), new Color(1, 1, 1, 0.16f));
+        DrawRect(new Rect2(track.Position.X, 23, track.Size.X * share, 6), HudTheme.Accent);
+        DrawCircle(new Vector2(track.Position.X + (track.Size.X * share), 26), Marked || m_Dragging ? 10 : 8, HudTheme.Text);
+        DrawString(HudTheme.Font, new Vector2(track.End.X, 33), control.Value, HorizontalAlignment.Right, ValueWidth, 20, color);
+    }
+
+    private void DrawChoice(MenuControl control, Color color)
+    {
+        Rect2 area = Area;
+        DrawRect(new Rect2(area.Position.X, 7, area.Size.X, 38), new Color(1, 1, 1, 0.06f));
+        if (control.Turn is not null && Enabled)
+        {
+            for (int way = -1; way <= 1; way += 2)
+            {
+                float middle = way < 0 ? area.Position.X + (ArrowWidth / 2) : area.End.X - (ArrowWidth / 2);
+                if (m_Arrow == way)
+                {
+                    DrawRect(new Rect2(middle - (ArrowWidth / 2), 7, ArrowWidth, 38), HudTheme.Accent with { A = 0.25f });
+                }
+
+                DrawColoredPolygon([new Vector2(middle + (way * 6), 26), new Vector2(middle - (way * 4), 18), new Vector2(middle - (way * 4), 34)], m_Arrow == way ? HudTheme.Accent : HudTheme.Dim);
+            }
+        }
+
+        MenuGrid.DrawFittedText(this, control.Value, new Vector2(area.Position.X + ArrowWidth, control.Count > 1 ? 30 : 33), area.Size.X - (ArrowWidth * 2), 20, color, HorizontalAlignment.Center);
+        if (control.Count is < 2 or > 12)
+        {
+            return;
+        }
+
+        // How many there are and which one it is
+        const float dash = 14;
+        float left = area.GetCenter().X - ((control.Count * (dash + 4)) - 4) / 2;
+        for (int i = 0; i < control.Count; i++)
+        {
+            DrawRect(new Rect2(left + (i * (dash + 4)), 38, dash, 3), i == control.Index ? HudTheme.Accent : new Color(1, 1, 1, 0.22f));
+        }
+    }
+
+    private int ArrowAt(Vector2 place)
+    {
+        if (Item.Control is not { Turn: not null, Kind: ControlKind.Choice or ControlKind.Number } || !Area.HasPoint(place))
+        {
+            return 0;
+        }
+
+        return place.X < Area.Position.X + ArrowWidth ? -1 : place.X > Area.End.X - ArrowWidth ? 1 : 0;
+    }
+
+    private void SlideTo(float x)
+    {
+        if (Item.Control?.Slide is Action<float> slide)
+        {
+            float share = Mathf.Clamp((x - Track.Position.X) / Track.Size.X, 0, 1);
+            Change(() => slide(share));
+        }
+    }
+}
+
+/// <summary>Large words on the title screen.</summary>
+public sealed partial class SheetTitleLine : SheetEntry
+{
+    private float m_Shift;
+
+    public SheetTitleLine() => CustomMinimumSize = new Vector2(720, 74);
+
+    /// <summary>For the way out.</summary>
+    public bool IsSmall
+    {
+        set => CustomMinimumSize = new Vector2(720, value ? 44 : 74);
+    }
+
+    public override void _Process(double delta)
+    {
+        float target = Marked ? 1 : 0;
+        if (Mathf.Abs(m_Shift - target) > 0.002f)
+        {
+            m_Shift = Mathf.Lerp(m_Shift, target, 1 - Mathf.Exp(-16 * (float)delta));
+            QueueRedraw();
+        }
+    }
+
+    public override void _Draw()
+    {
+        bool small = Size.Y < 60;
+        float left = 8 + (m_Shift * 18);
+        int size = small ? 24 : 38;
+        DrawRect(new Rect2(0, small ? 10 : 8, 5 * m_Shift, Size.Y - (small ? 18 : 14)), HudTheme.Accent);
+        DrawStringOutline(HudTheme.Font, new Vector2(left, small ? 32 : 42), Item.Text, HorizontalAlignment.Left, -1, size, 8, new Color(0, 0, 0, 0.6f));
+        DrawString(HudTheme.Font, new Vector2(left, small ? 32 : 42), Item.Text, HorizontalAlignment.Left, -1, size, Marked ? HudTheme.Accent : small ? HudTheme.Dim : HudTheme.Text);
+        if (!small)
+        {
+            DrawStringOutline(HudTheme.Font, new Vector2(left + 2, 65), Item.Subtitle, HorizontalAlignment.Left, -1, 18, 6, new Color(0, 0, 0, 0.7f));
+            DrawString(HudTheme.Font, new Vector2(left + 2, 65), Item.Subtitle, HorizontalAlignment.Left, -1, 18, new Color(1, 1, 1, 0.72f));
+        }
+    }
+}
+
+/// <summary>A picture with a name, for maps.</summary>
+public sealed partial class SheetCard : SheetEntry
+{
+    public SheetCard()
+    {
+        CustomMinimumSize = new Vector2(300, 190);
+        ClipContents = true;
+    }
+
+    public override void _Draw()
+    {
+        var area = new Rect2(Vector2.Zero, Size);
+        DrawRect(area, new Color(0.10f, 0.12f, 0.14f));
+        if (Item.Preview?.Picture?.Invoke() is Texture2D picture)
+        {
+            // Fills the card, the rest is cut off.
+            Vector2 size = picture.GetSize();
+            Vector2 part = Size / Mathf.Max(Size.X / size.X, Size.Y / size.Y);
+            DrawTextureRectRegion(picture, area, new Rect2((size - part) / 2, part), Marked ? Colors.White : new Color(0.82f, 0.82f, 0.82f));
+        }
+        else if (Item.Preview?.Map is Core.GameMap map)
+        {
+            HudTheme.DrawFitted(this, MapPicture.Of(map).Texture, new Rect2(20, 14, Size.X - 40, Size.Y - 66), Colors.White);
+        }
+
+        DrawRect(new Rect2(0, Size.Y - 44, Size.X, 44), new Color(0.03f, 0.04f, 0.05f, 0.82f));
+        DrawString(HudTheme.Font, new Vector2(14, Size.Y - 14), Item.Preview?.Title ?? Item.Text, HorizontalAlignment.Left, Size.X - 60, 21, HudTheme.Text);
+        DrawKey(new Vector2(Size.X - 38, Size.Y - 35));
+        if (Item.Chosen)
+        {
+            DrawRect(new Rect2(0, 0, Size.X, 5), HudTheme.Accent);
+            DrawRect(new Rect2(0, Size.Y - 44, 5, 44), HudTheme.Accent);
+        }
+
+        if (Marked)
+        {
+            DrawRect(area.Grow(-1), HudTheme.Accent, false, 3);
+        }
+    }
+}

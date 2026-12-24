@@ -51,6 +51,9 @@ def grid():
     return (x + 0.5) / SIZE, (y + 0.5) / SIZE
 
 
+RELIEF = ("setts", "paving", "rubble", "slabs", "brick", "roof_tiles")
+
+
 def save(folder, name, albedo, height, roughness, metallic=0.0, depth=0.01, meters=2.0):
     """height is in 0..1, depth is its real size in meters."""
     pixels_per_meter = SIZE / meters
@@ -62,6 +65,11 @@ def save(folder, name, albedo, height, roughness, metallic=0.0, depth=0.01, mete
     # Places lower than their surroundings get less light.
     cavity = np.clip((blur(height, 14) - height) * 2.2, 0, 0.75) + np.clip((blur(height, 4) - height) * 1.2, 0, 0.3)
     orm = np.dstack([1 - np.clip(cavity, 0, 0.85), np.broadcast_to(roughness, height.shape), np.broadcast_to(metallic, height.shape)])
+    if name in RELIEF:
+        low, high = np.percentile(height, (0.5, 99.8))
+        flat = np.clip((height - low) / (high - low), 0, 1)
+        Image.fromarray((flat * 255 + 0.5).astype(np.uint8)).save(os.path.join(folder, f"{name}_height.jpg"), quality=90)
+        print(name, "depth", round(float(depth * (high - low)), 4))
     for suffix, image, quality in (("albedo", albedo, 90), ("normal", normal * 0.5 + 0.5, 93), ("orm", orm, 88)):
         data = (np.clip(image, 0, 1) * 255 + 0.5).astype(np.uint8)
         Image.fromarray(data).save(os.path.join(folder, f"{name}_{suffix}.jpg"), quality=quality, subsampling=0)

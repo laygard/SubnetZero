@@ -3,5 +3,7 @@
   "albedo": "assets/textures/paving_albedo.jpg",
   "normal": "assets/textures/paving_normal.jpg",
   "orm": "assets/textures/paving_orm.jpg",
+  "height": "assets/textures/paving_height.jpg",
+  "depth": 0.022,
   "meters": 3
 }

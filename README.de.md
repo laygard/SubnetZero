@@ -32,13 +32,15 @@ Das Spiel ist nicht signiert, deshalb warnt Windows beim ersten Start: **Weitere
 | **TTT** | Wer ist Verräter? Ab 3 Spielern, ohne Bots. |
 | **Prop Hunt** | Versteck dich als Papierkorb, Stuhl oder Topfpflanze. Ab 2 Spielern, ohne Bots. |
 
-Bis zu 32 Spieler, Bots zählen mit. In Taktik, Deathmatch und Gun Game füllen sie leere Plätze.
+Bis zu 32 Spieler, Bots zählen mit. In Taktik, Deathmatch und Gun Game füllen sie leere Plätze. Wer hostet, kann alles umstellen, vom Startgeld bis zur Schwerkraft. Dazu gibt es fertige Voreinstellungen wie „Low Gravity“ oder „Chaos“.
 
 ## Sieben Maps, alle selbst gebaut
 
-<img src="docs/bilder/maps-de.jpg" alt="Karawanserei, Fischerdorf, Freibad und Kraftwerk" width="100%">
+<img src="docs/bilder/maps-de.jpg" alt="Switch, Karawanserei, Fischerdorf, Freibad, Kraftwerk und Arena" width="100%">
 
-In **Switch** kämpfst du als Winzling in einem aufgeschraubten Netzwerk-Switch, zwischen Chips und Kondensatoren. Dazu Arena und Testhalle für schnelle Runden. Stühle, Kisten, Flaschen und Gasflaschen gehen kaputt, und in Prop Hunt ist eins davon vielleicht dein Sitznachbar.
+In **Switch** kämpfst du als Winzling in einem aufgeschraubten Netzwerk-Switch, zwischen Chips und Kondensatoren. Die kleine Testhalle ist Map Nummer sieben.
+
+Stühle, Kisten und Gasflaschen gehen kaputt, Putz bröckelt von den Wänden, und im Freibad spritzt das Wasser. In Prop Hunt ist einer der Kartons vielleicht dein Sitznachbar. Und im Fischerdorf laufen Hühner herum, die mit eurem Krieg nichts zu tun haben wollen.
 
 ## 39 Waffen und ein Huhn
 
@@ -72,7 +74,7 @@ Spielen und sagen, was hakt, hilft am meisten: einfach ein [Issue](https://githu
 
 - [Spielanleitung](docs/SPIELANLEITUNG.md), [Server](docs/SERVER.md), [Mod-Anleitung](docs/MODS.md), [Waffen](docs/WAFFEN.md)
 - [Konzept](docs/SubnetZero-Konzept.md), [Bauauftrag](docs/SubnetZero-Bauauftrag.md), [Entscheidungen](docs/ENTSCHEIDUNGEN.md)
-- Testanleitungen: [Phase 1](docs/TEST-PHASE-1.md), [Phase 2](docs/TEST-PHASE-2.md), [Phase 3](docs/TEST-PHASE-3.md), [Phase 4](docs/TEST-PHASE-4.md), [Phase 5](docs/TEST-PHASE-5.md), [Phase 6](docs/TEST-PHASE-6.md), [Phase 7](docs/TEST-PHASE-7.md), [Phase 8](docs/TEST-PHASE-8.md), [Phase 9](docs/TEST-PHASE-9.md), [Phase 11](docs/TEST-PHASE-11.md)
+- Testanleitungen: [Phase 1](docs/TEST-PHASE-1.md), [Phase 2](docs/TEST-PHASE-2.md), [Phase 3](docs/TEST-PHASE-3.md), [Phase 4](docs/TEST-PHASE-4.md), [Phase 5](docs/TEST-PHASE-5.md), [Phase 6](docs/TEST-PHASE-6.md), [Phase 7](docs/TEST-PHASE-7.md), [Phase 8](docs/TEST-PHASE-8.md), [Phase 9](docs/TEST-PHASE-9.md), [Phase 11](docs/TEST-PHASE-11.md), [Phase 12](docs/TEST-PHASE-12.md)
 
 </details>
 

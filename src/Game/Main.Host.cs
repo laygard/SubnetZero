@@ -26,34 +26,50 @@ public sealed partial class Main
             () => Loca.Text("host.title"),
             () =>
             [
-                new MenuItem(Loca.Text("host.start"), StartHosting),
+                new MenuItem(Loca.Text("host.start"), StartHosting) { Control = new MenuControl(ControlKind.Primary), Help = HelpOf("host.start") },
                 new MenuItem(Loca.Text("host.name", m_Settings.HostName), () => m_Menu.Edit(m_Settings.HostName, TextRules.MaxServerNameLength, text =>
                 {
                     string name = TextRules.Clean(text, TextRules.MaxServerNameLength);
                     m_Settings.HostName = name.Length > 0 ? name : m_Settings.HostName;
-                })),
-                new MenuItem(Loca.Text("host.mode", Loca.Text(m_Content!.Modes[m_Settings.HostMode].NameKey)), ShowModes),
-                new MenuItem(Loca.Text("host.map", Loca.Text(m_Content!.Maps[m_Settings.HostMap].NameKey)), ShowMaps),
-                !m_Content!.Modes[m_Settings.HostMode].Bots ? new MenuItem(Loca.Text("host.bots_impossible"), null)
-                    : new MenuItem(m_Settings.HostBots == 0 ? Loca.Text("host.no_bots")
-                    : Loca.Text(m_Settings.HostBotsFillUp ? "host.bots_fill" : "host.bots", m_Settings.HostBots, SkillName()), ShowBots),
-                new MenuItem(Loca.Text(ChangedRules().Count > 0 ? "host.rules_changed" : "host.rules", ChangedRules().Count), ShowRules),
+                })) { Control = new MenuControl(ControlKind.Link, m_Settings.HostName), Help = HelpOf("host.name") },
+                TextItem("host.mode", Loca.Text(m_Content!.Modes[m_Settings.HostMode].NameKey), ShowModes) with { Help = $"{HelpOf("host.mode")}\n\n{Loca.Text(m_Content.Modes[m_Settings.HostMode].NameKey)}: {ModeText.Describe(m_Content.Modes[m_Settings.HostMode])}" },
+                TextItem("host.map", Loca.Text(m_Content!.Maps[m_Settings.HostMap].NameKey), ShowMaps),
+                BotsItem(),
+                new MenuItem(Loca.Text(ChangedRules().Count > 0 ? "host.rules_changed" : "host.rules", ChangedRules().Count), ShowRules) { Help = HelpOf("host.rules") },
                 new MenuItem(Loca.Text("host.players", m_Settings.HostMaxPlayers), () => m_Menu.Edit(m_Settings.HostMaxPlayers.ToString(), 5, text =>
                 {
                     if (int.TryParse(text, out int players))
                     {
                         m_Settings.HostMaxPlayers = Math.Clamp(players, 2, ushort.MaxValue);
                     }
-                })),
+                }))
+                {
+                    Control = new MenuControl(ControlKind.Number, $"{m_Settings.HostMaxPlayers}") { Turn = way => m_Settings.HostMaxPlayers = Math.Clamp(m_Settings.HostMaxPlayers + way, 2, ushort.MaxValue), Changed = m_Settings.HostMaxPlayers != 16 },
+                    Help = HelpOf("host.players"),
+                },
                 new MenuItem(
                     Loca.Text("host.password", m_HostPassword.Length > 0 ? m_HostPassword : Loca.Text("common.empty")),
-                    () => m_Menu.Edit(m_HostPassword, 32, text => m_HostPassword = text.Trim())),
+                    () => m_Menu.Edit(m_HostPassword, 32, text => m_HostPassword = text.Trim()))
+                {
+                    Control = new MenuControl(ControlKind.Link, m_HostPassword.Length > 0 ? m_HostPassword : Loca.Text("common.empty")), Help = HelpOf("host.password"),
+                },
             ],
             ShowMainMenu,
             null,
             () => m_Notice.Length > 0 ? m_Notice
                 : m_Settings.HostMaxPlayers > GameSettings.RecommendedPlayersWithoutDedicatedServer ? Loca.Text("host.many_players") : "",
             () => PreviewOf(m_Content!.Maps[m_Settings.HostMap], m_Content.Modes[m_Settings.HostMode])));
+    }
+
+    private MenuItem BotsItem()
+    {
+        if (!m_Content!.Modes[m_Settings.HostMode].Bots)
+        {
+            return new MenuItem(Loca.Text("host.bots_impossible"), null) { Help = HelpOf("host.bots") };
+        }
+
+        string text = m_Settings.HostBots == 0 ? Loca.Text("host.no_bots") : Loca.Text(m_Settings.HostBotsFillUp ? "host.bots_fill" : "host.bots", m_Settings.HostBots, SkillName());
+        return new MenuItem(text, ShowBots) { Control = new MenuControl(ControlKind.Link, text[(text.IndexOf(": ", StringComparison.Ordinal) + 2)..]), Help = HelpOf("host.bots") };
     }
 
     /// <summary>All modes with an explanation, so nobody has to know their names.</summary>
@@ -66,7 +82,7 @@ public sealed partial class Main
                 m_Settings.HostMode = mode.Id;
                 ShowHostMenu();
             },
-            PreviewOf(mode))).ToList(),
+            PreviewOf(mode)) { Chosen = mode.Id == m_Settings.HostMode }).ToList(),
         ShowHostMenu,
         null,
         null,
@@ -82,27 +98,32 @@ public sealed partial class Main
                 m_Settings.HostMap = map.Id;
                 ShowHostMenu();
             },
-            PreviewOf(map))).ToList(),
+            PreviewOf(map)) { Chosen = map.Id == m_Settings.HostMap }).ToList(),
         ShowHostMenu,
         null,
         null,
-        () => PreviewOf(m_Content!.Maps[m_Settings.HostMap])));
+        () => PreviewOf(m_Content!.Maps[m_Settings.HostMap])) { Cards = true });
 
     private static MenuPreview PreviewOf(GameModeInfo mode) => new(mode.Id, Loca.Text(mode.NameKey)) { Text = ModeText.Describe(mode) };
 
-    private static MenuPreview PreviewOf(GameMap map)
+    /// <summary>The photo of a map lies next to its model.</summary>
+    private Func<Texture2D?>? PhotoOf(GameMap map) => map.Model is not string model || m_MenuAssets is not ModAssets assets ? null
+        : () => assets.Picture(model[..^Path.GetExtension(model).Length] + ".jpg");
+
+    private MenuPreview PreviewOf(GameMap map)
     {
         MapPicture picture = MapPicture.Of(map);
         string text = Loca.Text("maps.facts", Math.Round(picture.Plan.Width / picture.Plan.PixelsPerMeter), Math.Round(picture.Plan.Height / picture.Plan.PixelsPerMeter), map.Spawns.Count);
         return new MenuPreview(map.Id, Loca.Text(map.NameKey))
         {
             Map = map,
+            Picture = PhotoOf(map),
             Text = picture.Sites.Count == 0 ? text : $"{text}\n{Loca.Text("maps.sites", string.Join(", ", picture.Sites.Select(site => site.Letter)))}",
         };
     }
 
     /// <summary>What a match will look like: the place and what is played there.</summary>
-    private static MenuPreview PreviewOf(GameMap map, GameModeInfo mode) => new($"{map.Id} {mode.Id}", $"{Loca.Text(mode.NameKey)}: {Loca.Text(map.NameKey)}") { Map = map, Text = ModeText.Describe(mode) };
+    private MenuPreview PreviewOf(GameMap map, GameModeInfo mode) => new($"{map.Id} {mode.Id}", $"{Loca.Text(mode.NameKey)}: {Loca.Text(map.NameKey)}") { Picture = PhotoOf(map), Map = PhotoOf(map)?.Invoke() is null ? map : null, Text = ModeText.Describe(mode) };
 
     /// <summary>The match ends and the same map starts again with the rules as they are in the menu now.</summary>
     private void RestartMap()
@@ -131,17 +152,15 @@ public sealed partial class Main
         () => Loca.Text("bots.title"),
         () =>
         [
-            new MenuItem(Loca.Text("bots.more"), m_Settings.HostBots >= 64 ? null : () => ChangeBots(1)),
-            new MenuItem(Loca.Text("bots.fewer"), m_Settings.HostBots <= 0 ? null : () => ChangeBots(-1)),
             new MenuItem(Loca.Text("bots.count", m_Settings.HostBots), () => m_Menu.Edit(m_Settings.HostBots.ToString(), 3, text =>
             {
                 if (int.TryParse(text, out int bots))
                 {
-                    m_Settings.HostBots = Math.Clamp(bots, 0, 64);
+                    ChangeBots(bots - m_Settings.HostBots);
                 }
-            })),
-            new MenuItem(Loca.Text("bots.fill", Loca.Text(m_Settings.HostBotsFillUp ? "common.on" : "common.off")), () => m_Settings.HostBotsFillUp = !m_Settings.HostBotsFillUp),
-            new MenuItem(Loca.Text("bots.skill", SkillName()), () => m_Settings.HostBotSkill = (m_Settings.HostBotSkill + 1) % 4),
+            })) { Control = new MenuControl(ControlKind.Slider, $"{m_Settings.HostBots}") { Share = m_Settings.HostBots / 32f, Slide = share => ChangeBots((int)MathF.Round(share * 32) - m_Settings.HostBots), Turn = ChangeBots }, Help = HelpOf("bots.count") },
+            ToggleItem("bots.fill", m_Settings.HostBotsFillUp, value => m_Settings.HostBotsFillUp = value),
+            ChoiceItem("bots.skill", [Loca.Text("bots.easy"), Loca.Text("bots.medium"), Loca.Text("bots.hard"), Loca.Text("bots.mixed")], m_Settings.HostBotSkill, index => m_Settings.HostBotSkill = index),
         ],
         CloseHostPage,
         null,
@@ -164,63 +183,89 @@ public sealed partial class Main
         }
     }
 
-    /// <summary>All rules. Common ones and those of the mode come from the same kind of list.</summary>
-    private void ShowRules() => OpenMenu(new MenuPage(
-        () => Loca.Text("rules.title", Loca.Text(m_Content!.Modes[m_Settings.HostMode].NameKey)),
-        () =>
+    /// <summary>What belongs to the player, and what is only for fun. All other common rules are technical.</summary>
+    private static readonly string[] m_PlayerRules = ["max_health", "respawn_time", "spawn_protection", "fall_damage", "speed", "jump"];
+
+    private static readonly string[] m_FunRules = ["gravity", "gravity_change", "traps", "animals"];
+
+    /// <summary>The rules of the mode itself, and complete sets of rules.</summary>
+    private void ShowRules() => OpenRules("rules.tab_mode", () =>
+    {
+        GameModeInfo mode = m_Content!.Modes[m_Settings.HostMode];
+        HostRules rules = ChangedRules();
+        var items = new List<MenuItem>();
+        if (m_Session?.Host is not null)
         {
-            GameModeInfo mode = m_Content!.Modes[m_Settings.HostMode];
-            HostRules rules = ChangedRules();
-            var items = new List<MenuItem>();
-            if (m_Session?.Host is not null)
-            {
-                items.Add(new MenuItem(Loca.Text("rules.now"), ApplyNow));
-                items.Add(new MenuItem(Loca.Text("rules.restart"), RestartMap));
-            }
+            items.Add(new MenuItem(Loca.Text("rules.now"), ApplyNow) { Control = new MenuControl(ControlKind.Primary), Help = HelpOf("rules.now") });
+            items.Add(new MenuItem(Loca.Text("rules.restart"), RestartMap) { Help = HelpOf("rules.restart") });
+        }
 
-            items.AddRange(
-            [
-                TeamsItem(mode),
-                FriendlyFireItem(mode, rules),
-                new(Loca.Text("rules.presets"), ShowPresets),
-                new(Loca.Text("rules.banned", m_Content!.Weapons.All.Count(IsBanned)), ShowBannedClasses),
-                new(Loca.Text("rules.maps", m_Settings.HostMaps.Count == 0 ? Loca.Text("common.empty") : m_Settings.HostMaps.Count), ShowRotation),
-            ]);
-            if (mode.Settings.Count == 0)
-            {
-                items.Add(NumberItem("host.kills", m_Settings.HostKillLimit, 10000, value => m_Settings.HostKillLimit = value));
-                items.Add(NumberItem("host.time", m_Settings.HostTimeMinutes, 1440, value => m_Settings.HostTimeMinutes = value));
-            }
+        items.AddRange([new MenuItem(Loca.Text("rules.presets"), ShowPresets) { Help = HelpOf("rules.presets") }, TeamsItem(mode), FriendlyFireItem(mode, rules)]);
+        if (mode.Settings.Count == 0)
+        {
+            items.Add(NumberItem("host.kills", m_Settings.HostKillLimit, 10000, 5, value => m_Settings.HostKillLimit = value));
+            items.Add(NumberItem("host.time", m_Settings.HostTimeMinutes, 1440, 5, value => m_Settings.HostTimeMinutes = value));
+        }
 
-            items.AddRange(mode.Settings.Concat(CommonRules.All.Where(rule => rule.Id != FriendlyFire)).Select(setting => RuleItem(setting, rules.Values)));
-            items.Add(new MenuItem(Loca.Text("rules.reset"), rules.Count == 0 ? null : () => m_Settings.HostRules.Remove(m_Settings.HostMode)));
-            return items;
-        },
-        CloseHostPage,
-        null,
-        () => m_Session is null ? "" : Loca.Text("rules.next_round"),
-        () => PreviewOf(m_Content!.Modes[m_Settings.HostMode])));
+        items.AddRange(mode.Settings.Select(setting => RuleItem(setting, rules.Values)));
+        items.Add(new MenuItem(Loca.Text("rules.reset"), rules.Count == 0 ? null : () => m_Settings.HostRules.Remove(m_Settings.HostMode)) { Help = HelpOf("rules.reset") });
+        return items;
+    });
+
+    private void ShowPlayerRules() => OpenRules("rules.tab_players", () => CommonRuleItems(m_PlayerRules.Contains));
+
+    public void ShowFunRules() => OpenRules("rules.tab_fun", () => CommonRuleItems(m_FunRules.Contains));
+
+    private void ShowMoreRules() => OpenRules("rules.tab_more", () =>
+    [
+        new MenuItem(Loca.Text("rules.banned", m_Content!.Weapons.All.Count(IsBanned)), ShowBannedClasses) { Control = new MenuControl(ControlKind.Link, $"{m_Content.Weapons.All.Count(IsBanned)}"), Help = HelpOf("rules.banned") },
+        TextItem("rules.maps", m_Settings.HostMaps.Count == 0 ? Loca.Text("common.empty") : $"{m_Settings.HostMaps.Count}", ShowRotation),
+        .. CommonRuleItems(id => !m_PlayerRules.Contains(id) && !m_FunRules.Contains(id)),
+    ]);
+
+    private List<MenuItem> CommonRuleItems(Func<string, bool> wanted) =>
+        CommonRules.All.Where(rule => rule.Id != FriendlyFire && wanted(rule.Id)).Select(rule => RuleItem(rule, ChangedRules().Values)).ToList();
+
+    private void OpenRules(string tab, Func<IReadOnlyList<MenuItem>> build)
+    {
+        (string Key, Action Open)[] tabs = [("rules.tab_mode", ShowRules), ("rules.tab_players", ShowPlayerRules), ("rules.tab_fun", ShowFunRules), ("rules.tab_more", ShowMoreRules)];
+        OpenMenu(new MenuPage(
+            () => Loca.Text("rules.title", Loca.Text(m_Content!.Modes[m_Settings.HostMode].NameKey)),
+            build,
+            CloseHostPage,
+            null,
+            () => m_Session is null ? "" : Loca.Text("rules.next_round"),
+            () => PreviewOf(m_Content!.Modes[m_Settings.HostMode]))
+        {
+            Tabs = () => [.. tabs.Select(entry => new MenuTab(Loca.Text(entry.Key), entry.Key == tab, entry.Open))],
+        });
+    }
 
     /// <summary>Everybody for themselves or two teams. Modes that exist in both kinds can be switched here.</summary>
     private MenuItem TeamsItem(GameModeInfo mode)
     {
-        string text = Loca.Text("rules.teams", Loca.Text(mode.HasTeams ? "about.teams" : "about.solo"));
+        string text = Loca.Text(mode.HasTeams ? "about.teams" : "about.solo");
         int name = mode.Id.IndexOf(':') + 1;
         string other = mode.Id[name..].StartsWith(TeamPrefix, StringComparison.Ordinal) ? mode.Id.Remove(name, TeamPrefix.Length) : mode.Id.Insert(name, TeamPrefix);
         // The mode of a running match cannot be changed any more.
         bool possible = m_Session is null && m_Content!.Modes.TryGetValue(other, out GameModeInfo? twin) && twin.HasTeams != mode.HasTeams;
-        return new MenuItem(text, possible ? () => m_Settings.HostMode = other : null);
+        void Switch() => m_Settings.HostMode = other;
+        return new MenuItem(Loca.Text("rules.teams", text), possible ? Switch : null)
+        {
+            Control = new MenuControl(ControlKind.Choice, text) { Index = mode.HasTeams ? 1 : 0, Count = 2, Turn = possible ? _ => Switch() : null },
+            Help = HelpOf("rules.teams"),
+        };
     }
 
     private static MenuItem FriendlyFireItem(GameModeInfo mode, HostRules rules)
     {
         if (!mode.HasTeams)
         {
-            return new MenuItem(Loca.Text("rules.own_team", Loca.Text("rules.needs_teams")), null);
+            return new MenuItem(Loca.Text("rules.own_team", Loca.Text("rules.needs_teams")), null) { Control = new MenuControl(ControlKind.Link, Loca.Text("rules.needs_teams")), Help = HelpOf("rules.own_team") };
         }
 
         bool on = rules.Values.GetValueOrDefault(FriendlyFire) >= 0.5;
-        return new MenuItem(Loca.Text("rules.own_team", Loca.Text(on ? "rules.hurts" : "rules.is_safe")), () =>
+        return new MenuItem(Loca.Text("rules.own_team", OnOff(on)), () =>
         {
             if (on)
             {
@@ -230,7 +275,7 @@ public sealed partial class Main
             {
                 rules.Values[FriendlyFire] = 1;
             }
-        });
+        }) { Control = new MenuControl(ControlKind.Toggle, OnOff(on)) { On = on, Changed = on }, Help = HelpOf("rules.own_team") };
     }
 
     private void ShowPresets() => OpenMenu(new MenuPage(
@@ -253,7 +298,7 @@ public sealed partial class Main
                 {
                     m_Settings.HostRules[m_Settings.HostMode] = new HostRules { Values = new Dictionary<string, double>(preset.Rules), Banned = [.. preset.BannedWeapons], Allowed = [.. preset.AllowedWeapons] };
                     ShowRules();
-                })));
+                }) { Help = HelpOf(preset.NameKey) }));
             return items;
         },
         ShowRules,
@@ -267,9 +312,9 @@ public sealed partial class Main
             (string key, WeaponClass weaponClass) = entry;
             List<Weapon> weapons = m_Content!.Weapons.All.Where(weapon => IsIn(weapon, weaponClass) && weapon is not { Slot: 3, Default: true }).ToList();
             int banned = weapons.Count(IsBanned);
-            return new MenuItem(Loca.Text("rules.banned_class", Loca.Text(key), banned, weapons.Count), weapons.Count == 0 ? null : () => ShowBannedWeapons(key, weapons));
+            return new MenuItem(Loca.Text("rules.banned_class", Loca.Text(key), banned, weapons.Count), weapons.Count == 0 ? null : () => ShowBannedWeapons(key, weapons)) { Control = new MenuControl(ControlKind.Link, $"{banned} / {weapons.Count}"), Help = HelpOf("rules.banned") };
         }).ToList(),
-        ShowRules));
+        ShowMoreRules));
 
     private void ShowBannedWeapons(string titleKey, List<Weapon> weapons) => OpenMenu(new MenuPage(
         () => Loca.Text(titleKey).ToUpper(),
@@ -278,7 +323,10 @@ public sealed partial class Main
             bool allowsParty = m_Content!.Modes[m_Settings.HostMode].PartyWeapons;
             List<MenuItem> items = weapons.Select(weapon => new MenuItem(
                 Loca.Text(IsBanned(weapon) ? "rules.weapon_banned" : "rules.weapon_allowed", Loca.Text(weapon.NameKey)),
-                weapon.Party && !allowsParty ? null : () => SetBanned(weapon, !IsBanned(weapon)))).ToList();
+                weapon.Party && !allowsParty ? null : () => SetBanned(weapon, !IsBanned(weapon)), PreviewOf(weapon))
+            {
+                Control = new MenuControl(ControlKind.Toggle, Loca.Text(IsBanned(weapon) ? "rules.is_banned" : "rules.is_allowed")) { On = !IsBanned(weapon) },
+            }).ToList();
             bool all = weapons.All(IsBanned);
             items.Add(new MenuItem(Loca.Text(all ? "rules.allow_all" : "rules.ban_all"), () => weapons.ForEach(weapon => SetBanned(weapon, !all))));
             return items;
@@ -327,39 +375,61 @@ public sealed partial class Main
                     {
                         m_Settings.HostMaps.Add(map.Id);
                     }
-                }, PreviewOf(map));
+                }, PreviewOf(map)) { Control = new MenuControl(ControlKind.Toggle, place == 0 ? "" : $"{place}.") { On = place > 0 } };
             }).ToList();
-            items.Add(new MenuItem(Loca.Text("rotation.random", Loca.Text(m_Settings.HostRandomMaps ? "common.on" : "common.off")), () => m_Settings.HostRandomMaps = !m_Settings.HostRandomMaps));
+            items.Add(ToggleItem("rotation.random", m_Settings.HostRandomMaps, value => m_Settings.HostRandomMaps = value));
             return items;
         },
-        ShowRules,
+        ShowMoreRules,
         null,
         () => Loca.Text("rotation.note")));
 
     private MenuItem RuleItem(SettingInfo setting, Dictionary<string, double> changed)
     {
         double value = changed.GetValueOrDefault(setting.Id, setting.Default);
+        bool isChanged = changed.ContainsKey(setting.Id);
+        void Set(double number)
+        {
+            number = Math.Clamp(Math.Round(number, 2), setting.Min, setting.Max);
+            if (number == setting.Default)
+            {
+                changed.Remove(setting.Id);
+            }
+            else
+            {
+                changed[setting.Id] = number;
+            }
+        }
+
+        string help = HelpOf(setting.NameKey);
+        string standard = Loca.Text("rules.standard", setting is { Min: 0, Max: 1 } ? OnOff(setting.Default >= 0.5) : setting.Default.ToString("0.##"));
+        help = help.Length == 0 ? standard : $"{help}\n\n{standard}";
+        if (setting is { Min: 0, Max: 1 })
+        {
+            bool on = value >= 0.5;
+            return new MenuItem(Loca.Text("rules.entry", Loca.Text(setting.NameKey), OnOff(on)), () => Set(on ? 0 : 1)) { Control = new MenuControl(ControlKind.Toggle, OnOff(on)) { On = on, Changed = isChanged }, Help = help };
+        }
+
         string text = Loca.Text("rules.entry", Loca.Text(setting.NameKey), value.ToString("0.##"));
-        return new MenuItem(changed.ContainsKey(setting.Id) ? Loca.Text("rules.changed", text, setting.Default.ToString("0.##")) : text, () =>
+        double step = StepOf(value, setting);
+        return new MenuItem(isChanged ? Loca.Text("rules.changed", text, setting.Default.ToString("0.##")) : text, () =>
             m_Menu.Edit(value.ToString("0.##"), 8, input =>
             {
-                if (!double.TryParse(input.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double number)
-                    || !double.IsFinite(number))
+                if (double.TryParse(input.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double number) && double.IsFinite(number))
                 {
-                    return;
+                    Set(number);
                 }
-
-                number = Math.Clamp(number, setting.Min, setting.Max);
-                if (number == setting.Default)
-                {
-                    changed.Remove(setting.Id);
-                }
-                else
-                {
-                    changed[setting.Id] = number;
-                }
-            }));
+            }))
+        {
+            // Back from a round number it goes to the next smaller step, not below it.
+            Control = new MenuControl(ControlKind.Number, value.ToString("0.##")) { Turn = way => Set(way > 0 ? (Math.Floor(value / step) + 1) * step : (Math.Ceiling(value / step) - 1) * step), Changed = isChanged },
+            Help = help,
+        };
     }
+
+    /// <summary>Large numbers change in large steps.</summary>
+    private static double StepOf(double value, SettingInfo setting) => setting.Max <= 40 && setting.Min < 1 && setting.Min > 0 ? 0.5
+        : setting.Max <= 40 ? 1 : value >= 5000 ? 1000 : value >= 1000 ? 500 : value >= 200 ? 50 : value >= 60 ? 10 : value >= 15 || setting.Max >= 400 ? 5 : 1;
 
     private HostRules ChangedRules()
     {
@@ -410,13 +480,15 @@ public sealed partial class Main
 
     private GameModeInfo Mode => m_Session!.Client.Content.Modes[m_Session.Client.Session.ModeId];
 
-    private MenuItem NumberItem(string key, int value, int maximum, Action<int> set) => new(
-        Loca.Text(key, value == 0 ? Loca.Text("host.unlimited") : value),
-        () => m_Menu.Edit(value.ToString(), 5, text =>
+    private MenuItem NumberItem(string key, int value, int maximum, int step, Action<int> set)
+    {
+        string shown = value == 0 ? Loca.Text("host.unlimited") : $"{value}";
+        return new MenuItem(Loca.Text(key, shown), () => m_Menu.Edit(value.ToString(), 5, text =>
         {
             if (int.TryParse(text, out int number))
             {
                 set(Math.Clamp(number, 0, maximum));
             }
-        }));
+        })) { Control = new MenuControl(ControlKind.Number, shown) { Turn = way => set(Math.Clamp(value + (way * step), 0, maximum)) }, Help = HelpOf(key) };
+    }
 }

@@ -10,7 +10,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from modeling import *  # noqa: E402,F403
-from props import main, moved, turned  # noqa: E402
+from props import main, moved, softly, turned  # noqa: E402
 from props_more import at, bend, more_surfaces, rod  # noqa: E402
 
 
@@ -37,10 +37,11 @@ def outdoor_surfaces():
     }
 
 
-def wavy(rings, material, sides, name="wavy", close=(True, True)):
-    """Body out of rings of points. rings: list of functions angle -> (x, y, z)."""
+def wavy(rings, material, sides, name="wavy", close=(True, True), soft=1):
+    """Body out of rings of points. soft: parts between two rings, for a round shape. rings: list of functions angle -> (x, y, z)."""
     bm = bmesh.new()
-    loops = [[bm.verts.new(ring(2 * math.pi * i / sides)) for i in range(sides)] for ring in rings]
+    lines = [softly([ring(2 * math.pi * i / sides) for ring in rings], soft) if soft > 1 else [ring(2 * math.pi * i / sides) for ring in rings] for i in range(sides)]
+    loops = [[bm.verts.new(line[k]) for line in lines] for k in range(len(lines[0]))]
     for a, b in zip(loops, loops[1:]):
         for i in range(sides):
             j = (i + 1) % sides
@@ -178,19 +179,19 @@ def swim_ring(m):
 
 def jar_large(m):
     """Storage jar as high as the hip."""
-    parts = [turned([(0.0, 0.1), (0.02, 0.15), (0.12, 0.2), (0.32, 0.265), (0.5, 0.275), (0.64, 0.24), (0.73, 0.165), (0.775, 0.125), (0.82, 0.12), (0.845, 0.15), (0.87, 0.155), (0.875, 0.12), (0.84, 0.098), (0.7, 0.09)], m["terracotta"], sides=44)]
+    parts = [turned([(0.0, 0.1), *softly([(0.004, 0.145), (0.12, 0.2), (0.32, 0.265), (0.5, 0.275), (0.64, 0.24), (0.73, 0.165), (0.775, 0.128), (0.815, 0.121), (0.845, 0.148), (0.865, 0.156), (0.876, 0.142), (0.868, 0.12), (0.84, 0.1)]), (0.7, 0.09)], m["terracotta"], sides=56)]
     for z, r in ((0.56, 0.266), (0.6, 0.257)):
         parts.append(torus((0, 0, z), r, 0.008, m["pale_clay"], 44, 6))
     for s in (-1, 1):
-        parts += bend([(s * 0.13, 0, 0.8), (s * 0.2, 0, 0.82), (s * 0.262, 0, 0.76), (s * 0.25, 0, 0.64)], 0.018, m["terracotta"], 10)
+        parts += bend(softly([(s * 0.12, 0, 0.8), (s * 0.2, 0, 0.82), (s * 0.262, 0, 0.75), (s * 0.236, 0, 0.62)], 6), 0.018, m["terracotta"], 14)
     parts.append(turned([(0.7, 0.093), (0.705, 0.02), (0.706, 0.001)], m["soil"], sides=20))
     return parts
 
 
 def jar_small(m):
     """Jug with one handle."""
-    parts = [turned([(0.0, 0.07), (0.012, 0.09), (0.09, 0.14), (0.18, 0.15), (0.26, 0.12), (0.31, 0.07), (0.36, 0.055), (0.4, 0.07), (0.415, 0.074), (0.41, 0.055), (0.36, 0.043), (0.28, 0.04)], m["pale_clay"], sides=40)]
-    parts += bend([(0, -0.06, 0.385), (0, -0.12, 0.39), (0, -0.16, 0.33), (0, -0.142, 0.225)], 0.013, m["pale_clay"], 10)
+    parts = [turned([(0.0, 0.07), *softly([(0.003, 0.088), (0.09, 0.14), (0.18, 0.15), (0.26, 0.12), (0.31, 0.074), (0.36, 0.056), (0.398, 0.068), (0.414, 0.073), (0.416, 0.064), (0.4, 0.051), (0.36, 0.044)]), (0.28, 0.04)], m["pale_clay"], sides=48)]
+    parts += bend(softly([(0, -0.055, 0.385), (0, -0.12, 0.39), (0, -0.16, 0.32), (0, -0.138, 0.215)], 6), 0.013, m["pale_clay"], 14)
     for z in (0.2, 0.215):
         parts.append(torus((0, 0, z), 0.147, 0.004, m["terracotta"], 40, 6))
     parts.append(turned([(0.28, 0.042), (0.282, 0.001)], m["soil"], sides=16))
@@ -224,8 +225,8 @@ def sack(m):
     def ring(radius, z, rough=1.0):
         return lambda a: ((radius + rough * sum(h * math.sin(a * n + p + z * 6) for p, n, h in waves)) * math.cos(a), (radius + rough * sum(h * math.sin(a * n + p + z * 6) for p, n, h in waves)) * math.sin(a) * 0.94, z)
 
-    parts = [wavy([ring(0.17, 0.0, 0.6), ring(0.225, 0.03), ring(0.25, 0.12), ring(0.245, 0.24), ring(0.225, 0.36), ring(0.205, 0.44), ring(0.215, 0.475, 0.7), ring(0.235, 0.465, 0.7), ring(0.24, 0.49, 0.6), ring(0.22, 0.515, 0.5), ring(0.195, 0.505, 0.5), ring(0.185, 0.45, 0.5)], m["sacking"], 48, "sack", (True, False)),
-             wavy([ring(0.19, 0.465, 0.5), ring(0.14, 0.505, 0.3), ring(0.08, 0.54, 0.2), ring(0.02, 0.556, 0.0)], m["spice"], 48, "spice", (False, True))]
+    parts = [wavy([ring(0.17, 0.0, 0.6), ring(0.225, 0.03), ring(0.25, 0.12), ring(0.245, 0.24), ring(0.225, 0.36), ring(0.205, 0.44), ring(0.215, 0.475, 0.7), ring(0.235, 0.465, 0.7), ring(0.24, 0.49, 0.6), ring(0.22, 0.515, 0.5), ring(0.195, 0.505, 0.5), ring(0.185, 0.45, 0.5)], m["sacking"], 48, "sack", (True, False), 3),
+             wavy([ring(0.19, 0.465, 0.5), ring(0.14, 0.505, 0.3), ring(0.08, 0.54, 0.2), ring(0.02, 0.556, 0.0)], m["spice"], 48, "spice", (False, True), 2)]
     return parts
 
 
@@ -256,7 +257,9 @@ def crate_fruit(m):
                 if layer == 0 or layer == 1 and 0 < i < nx - 1 and 0 < k < ny - 1:
                     continue
                 r = rng.uniform(0.038, 0.043)
-                parts.append(turned([(z - r * 0.7, r * 0.7), (z, r), (z + r * 0.62, r * 0.78), (z + r * 0.93, r * 0.33), (z + r * 0.9, 0.003)], m["orange_fruit"], x, y, sides=8))
+                # A ball that is a little flat, with a dimple at its stalk
+                profile = [(z - r * 0.94 * math.cos(t), max(r * math.sin(t), 0.002)) for t in (0.6 + 0.37 * n for n in range(7))]
+                parts.append(turned([*profile, (z + r * 0.9, 0.003)], m["orange_fruit"], x, y, sides=13))
     parts.append(box((0, 0, 0.09), (0.52, 0.36, 0.05), m["board"], 0.002))
     return parts
 
@@ -286,7 +289,7 @@ def net_pile(m):
             return r * math.cos(a), r * 0.8 * math.sin(a), max(0.0, z + 0.03 * math.sin(5 * a + phase[3]) * min(1, z * 8))
         return point
 
-    parts = [wavy([ring(0.36, 0.0), ring(0.4, 0.04), ring(0.37, 0.12), ring(0.3, 0.2), ring(0.235, 0.27), ring(0.15, 0.33), ring(0.05, 0.36)], m["net"], 60, "heap")]
+    parts = [wavy([ring(0.36, 0.0), ring(0.4, 0.04), ring(0.37, 0.12), ring(0.3, 0.2), ring(0.235, 0.27), ring(0.15, 0.33), ring(0.05, 0.36)], m["net"], 60, "heap", soft=2)]
     # Strands over the heap
     for i in range(26):
         a, turn, points = rng.uniform(0, 6.28), rng.uniform(-1.3, 1.3), []
@@ -300,7 +303,7 @@ def net_pile(m):
     for i in range(13):
         a = i * 0.36 + 0.4
         x, y, _ = ring(0.33 - 0.008 * i, 0.12 + 0.012 * i)(a)
-        parts += moved([turned([(-0.025, 0.026), (-0.02, 0.034), (0.02, 0.034), (0.025, 0.026)], m["cork"], sides=9)], Matrix.Translation((x * 1.05, y * 1.05, 0.15 + 0.013 * i)) @ Matrix.Rotation(a, 4, "Z") @ Matrix.Rotation(math.radians(80), 4, "X"))
+        parts += moved([turned([(-0.025, 0.026), (-0.02, 0.034), (0.02, 0.034), (0.025, 0.026)], m["cork"], sides=16)], Matrix.Translation((x * 1.05, y * 1.05, 0.15 + 0.013 * i)) @ Matrix.Rotation(a, 4, "Z") @ Matrix.Rotation(math.radians(80), 4, "X"))
     for k in range(3):
         parts.append(torus((0.2, -0.17, 0.02 + 0.026 * k), 0.13 - 0.006 * k, 0.014, m["rope"], 22, 5))
     return parts
@@ -308,10 +311,10 @@ def net_pile(m):
 
 def buoy(m):
     """Round float with an eye for the rope, lying on its flat lower end."""
-    parts = [turned([(0.0, 0.05), (0.01, 0.1), (0.05, 0.165), (0.13, 0.205)], m["vinyl"], sides=40), turned([(0.13, 0.205), (0.17, 0.212), (0.25, 0.21), (0.29, 0.2)], m["white"], sides=40),
-             turned([(0.29, 0.2), (0.36, 0.165), (0.41, 0.11), (0.435, 0.06), (0.47, 0.05), (0.48, 0.03)], m["vinyl"], sides=40)]
+    parts = [turned(softly([(0.0, 0.05), (0.012, 0.1), (0.055, 0.162), (0.13, 0.205)]), m["vinyl"], sides=48), turned(softly([(0.13, 0.205), (0.17, 0.214), (0.25, 0.212), (0.29, 0.2)]), m["white"], sides=48),
+             turned([*softly([(0.29, 0.2), (0.36, 0.163), (0.41, 0.108), (0.436, 0.062), (0.462, 0.052)]), (0.476, 0.044), (0.48, 0.03)], m["vinyl"], sides=48)]
     parts += moved([torus((0, 0, 0), 0.032, 0.012, m["black"], 20, 8)], Matrix.Translation((0, 0, 0.5)) @ Matrix.Rotation(math.radians(90), 4, "X"))
-    parts += bend([(0.0, 0.0, 0.53), (0.08, 0.02, 0.5), (0.17, 0.05, 0.4), (0.22, 0.08, 0.22), (0.23, 0.1, 0.05), (0.2, 0.17, 0.012), (0.1, 0.225, 0.012)], 0.009, m["rope"], 8)
+    parts += bend(softly([(0.0, 0.0, 0.53), (0.08, 0.02, 0.5), (0.17, 0.05, 0.4), (0.22, 0.08, 0.22), (0.23, 0.1, 0.05), (0.2, 0.17, 0.014), (0.1, 0.225, 0.014)], 5), 0.009, m["rope"], 8)
     return parts
 
 

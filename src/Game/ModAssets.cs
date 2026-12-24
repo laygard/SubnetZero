@@ -21,10 +21,14 @@ public sealed class ModAssets(ModContent content) : IDisposable
     private readonly Dictionary<string, AudioStream?> m_Sounds = [];
     private readonly Dictionary<string, int> m_LastTake = [];
     private readonly Dictionary<string, StandardMaterial3D> m_Surfaces = [];
-    private ShaderMaterial? m_Water;
+    private readonly Dictionary<(string Id, float Wet), ShaderMaterial> m_Walls = [];
+
+    /// <summary>All water of the map.</summary>
+    public WaterSurface Water { get; } = new();
+
     private static readonly ImageTexture m_Stains = CreateStains();
 
-    // The ones used last are at the end. A player carries only a few weapons at a time.
+    // The ones used last are at the end. A player carries only a few weapons at a time, and there are the own arms.
     private readonly List<(string Model, CloseUp Pictures)> m_CloseUps = [];
 
     public ModContent Content => content;
@@ -32,7 +36,7 @@ public sealed class ModAssets(ModContent content) : IDisposable
     /// <summary>Larger pictures for a model right in front of the eyes, or null if the mod brings none. They load in the background.</summary>
     public CloseUp? CloseUpOf(string? model)
     {
-        const int most = 5;
+        const int most = 6;
         if (string.IsNullOrEmpty(model))
         {
             return null;
@@ -148,8 +152,27 @@ public sealed class ModAssets(ModContent content) : IDisposable
         return material;
     }
 
+    /// <summary>The material for walls and grounds of a map, with all details the renderer can show.</summary>
+    /// <param name="wet">0 to 1, see <see cref="MapLight.Wet"/>.</param>
+    public Material Wall(string id, float wet)
+    {
+        StandardMaterial3D simple = Surface(id);
+        if (!WorldSurface.IsPossible || !simple.Uv1Triplanar)
+        {
+            return simple;
+        }
+
+        if (!m_Walls.TryGetValue((id, wet), out ShaderMaterial? material))
+        {
+            MaterialInfo info = content.Materials[id];
+            m_Walls[(id, wet)] = material = WorldSurface.Create(simple, m_Stains, Texture(info.Height), info.Depth, wet);
+        }
+
+        return material;
+    }
+
     /// <summary>Gives the surfaces of a map model the materials of the mods, wherever the names match.</summary>
-    public void UseMapMaterials(Node3D model)
+    public void UseMapMaterials(Node3D model, float wet = 0)
     {
         if (RenderingServer.GetCurrentRenderingMethod() == "gl_compatibility")
         {
@@ -159,15 +182,25 @@ public sealed class ModAssets(ModContent content) : IDisposable
             }
         }
 
-        ForEachSurface(model, (mesh, index, name, _) =>
+        var foliage = new Dictionary<string, ShaderMaterial>();
+        ForEachSurface(model, (mesh, index, name, original) =>
         {
             if (content.Materials.ContainsKey(name))
             {
-                mesh.SetSurfaceOverrideMaterial(index, Surface(name));
+                mesh.SetSurfaceOverrideMaterial(index, Wall(name, wet));
             }
             else if (name == WaterSurface.Name)
             {
-                mesh.SetSurfaceOverrideMaterial(index, m_Water ??= WaterSurface.Create());
+                mesh.SetSurfaceOverrideMaterial(index, Water.Material);
+            }
+            else if (Foliage.Knows(name))
+            {
+                if (!foliage.TryGetValue(name, out ShaderMaterial? material))
+                {
+                    foliage[name] = material = Foliage.Create(name, original);
+                }
+
+                mesh.SetSurfaceOverrideMaterial(index, material);
             }
         });
     }
@@ -393,7 +426,7 @@ public sealed class ModAssets(ModContent content) : IDisposable
         return ImageTexture.CreateFromImage(image);
     }
 
-    private static float SoftNoise(float x, float y, int cells)
+    internal static float SoftNoise(float x, float y, int cells)
     {
         (int column, int row) = ((int)x, (int)y);
         (float right, float down) = (Mathf.SmoothStep(0, 1, x - column), Mathf.SmoothStep(0, 1, y - row));

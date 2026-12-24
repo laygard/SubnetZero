@@ -1,0 +1,8 @@
+{
+  "id": "base:chaos",
+  "nameKey": "preset.chaos",
+  "rules": {
+    "gravity_change": 25,
+    "traps": 20
+  }
+}

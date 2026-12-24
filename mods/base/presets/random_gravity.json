@@ -1,0 +1,7 @@
+{
+  "id": "base:random_gravity",
+  "nameKey": "preset.random_gravity",
+  "rules": {
+    "gravity_change": 20
+  }
+}

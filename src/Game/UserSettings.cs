@@ -32,6 +32,18 @@ public sealed class UserSettings
     public string Language { get; set; } = "";
     public float MouseSensitivity { get; set; } = 1f;
     public bool FullScreen { get; set; }
+
+    /// <summary>0 to 1, of everything.</summary>
+    public float Volume { get; set; } = 0.8f;
+
+    /// <summary>Degrees from top to bottom, without aiming.</summary>
+    public float FieldOfView { get; set; } = 62;
+
+    /// <summary>Pictures only when the screen is ready for them.</summary>
+    public bool VSync { get; set; } = true;
+
+    /// <summary>Most pictures per second, 0 for no limit.</summary>
+    public int MaxFps { get; set; }
     public string HostName { get; set; } = "";
     public int HostMaxPlayers { get; set; } = 16;
     public string HostMode { get; set; } = "base:deathmatch";
@@ -212,6 +224,9 @@ public sealed class UserSettings
     /// <summary>The file can be edited by hand, and nobody should end up with an invisible display.</summary>
     private void LimitDisplay()
     {
+        Volume = Limit(Volume, 0, 1, 0.8f);
+        FieldOfView = Limit(FieldOfView, 50, 85, 62);
+        MaxFps = MaxFps <= 0 ? 0 : Math.Clamp(MaxFps, 30, 1000);
         HudScale = Limit(HudScale, 0.7f, 1.4f, 1);
         HudOpacity = Limit(HudOpacity, 0.1f, 1, 0.76f);
         HudRedEdge = Limit(HudRedEdge, 0, 1.5f, 1);
@@ -292,7 +307,23 @@ public sealed class UserSettings
     public void Apply()
     {
         Loca.SetLanguage(Language);
-        if (DisplayServer.GetName() != "headless")
+        ApplySound();
+        ApplyScreen(true);
+    }
+
+    public void ApplySound() => AudioServer.SetBusVolumeDb(0, Volume <= 0.001f ? -80 : Mathf.LinearToDb(Volume * Volume));
+
+    /// <param name="window">Also the size of the window. That flickers, so only do it when it has changed.</param>
+    public void ApplyScreen(bool window)
+    {
+        Engine.MaxFps = MaxFps;
+        if (DisplayServer.GetName() == "headless")
+        {
+            return;
+        }
+
+        DisplayServer.WindowSetVsyncMode(VSync ? DisplayServer.VSyncMode.Enabled : DisplayServer.VSyncMode.Disabled);
+        if (window)
         {
             DisplayServer.WindowSetMode(FullScreen ? DisplayServer.WindowMode.Fullscreen : DisplayServer.WindowMode.Maximized);
         }

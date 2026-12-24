@@ -2,18 +2,7 @@
   "id": "base:switch",
   "nameKey": "map.switch",
   "model": "assets/maps/switch.glb",
-  "light": {
-    "sunHeight": 58,
-    "sunYaw": 32,
-    "sunColor": "#ffe9cc",
-    "sunEnergy": 1.5,
-    "ambient": 0.95,
-    "zenithColor": "#5a6274",
-    "horizonColor": "#6d7282",
-    "clouds": 0,
-    "hazeColor": "#6d7282",
-    "haze": 0.25
-  },
+  "light": {"sunHeight": 58, "sunYaw": 32, "sunColor": "#ffe9cc", "sunEnergy": 1.5, "ambient": 0.95, "zenithColor": "#5a6274", "horizonColor": "#6d7282", "clouds": 0, "hazeColor": "#6d7282", "haze": 0.25, "lamps": [{"position": [-27.12, 3.7, 19.6], "range": 7.5, "energy": 3}, {"position": [-19.38, 3.7, 19.6], "range": 7.5, "energy": 3}, {"position": [-11.62, 3.7, 19.6], "range": 7.5, "energy": 3}, {"position": [-3.88, 3.7, 19.6], "range": 7.5, "energy": 3}, {"position": [3.88, 3.7, 19.6], "range": 7.5, "energy": 3}, {"position": [11.62, 3.7, 19.6], "range": 7.5, "energy": 3}, {"position": [19.38, 3.7, 19.6], "range": 7.5, "energy": 3}, {"position": [27.12, 3.7, 19.6], "range": 7.5, "energy": 3}]},
   "boxes": [
     {"center": [0, -0.5, -23.6], "size": [64, 1, 0.8], "material": "base:concrete", "visible": false},
     {"center": [-31.5, -0.5, 0.4], "size": [1, 1, 47.2], "material": "base:concrete", "visible": false},

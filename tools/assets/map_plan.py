@@ -12,6 +12,7 @@ import re
 import numpy as np
 
 import decals
+import leaf_sheet
 import map_kit as kit
 from map_kit import mesh
 
@@ -25,6 +26,8 @@ class Plan:
         self.name, self.size, self.top = name, (half_x, half_z), top
         self.boxes, self.zones, self.spawns, self.labels, self.places = [], [], [], [], []
         self.levels = []
+        # Pictures and materials that only this map needs, see scars.py
+        self.pictures, self.materials = [], {}
 
     # ---------- Collision with a body ----------
 
@@ -198,14 +201,15 @@ class Plan:
         """folder: mods/base. Writes the map, checks the ways and builds the model. options: see map_finish.complete."""
         here = os.path.dirname(os.path.abspath(__file__))
         self.save(os.path.join(folder, "maps", f"{self.name}.json"))
-        os.makedirs(os.path.join(here, "decor_places"), exist_ok=True)
         walk = Walk(self)
         walk.report()
-        before = len(self.places)
-        self.places = [p for p in self.places if self.is_free(p)]
-        print(f"   {len(self.places)} places for decoration, {before - len(self.places)} left out because something stands there")
-        with open(os.path.join(here, "decor_places", f"{self.name}.json"), "w", encoding="utf-8") as file:
-            file.write('{\n  "map": "base:' + self.name + '",\n  "places": [\n' + ",\n".join("    " + json.dumps(p) for p in self.places) + "\n  ]\n}\n")
+        if self.places:
+            before = len(self.places)
+            self.places = [p for p in self.places if self.is_free(p)]
+            print(f"   {len(self.places)} places for decoration, {before - len(self.places)} left out because something stands there")
+            os.makedirs(os.path.join(here, "decor_places"), exist_ok=True)
+            with open(os.path.join(here, "decor_places", f"{self.name}.json"), "w", encoding="utf-8") as file:
+                file.write('{\n  "map": "base:' + self.name + '",\n  "places": [\n' + ",\n".join("    " + json.dumps(p) for p in self.places) + "\n  ]\n}\n")
         if not glb:
             return
         import bpy  # noqa: F401
@@ -216,13 +220,13 @@ class Plan:
         map_finish.complete(self.boxes, samples, **options)
         kit.split_groups(self.size)
         target = os.path.join(folder, "assets", "maps", f"{self.name}.glb")
-        mesh.write(target, kit.materials(), pictures())
+        mesh.write(target, {**kit.materials(), **self.materials}, pictures() + self.pictures)
         print(target, mesh.triangle_count(), "triangles,", round(os.path.getsize(target) / 1e6, 1), "MB,", len({p["material"] for p in mesh.pieces}), "materials,", len(self.boxes), "boxes")
 
 
 def pictures():
     """All sheets of the maps, in the order in which the materials of map_kit count them."""
-    return [*zip(decals.sheets(), ("png", "jpeg", "png", "jpeg")), (decals.twig(), "png"), *zip(decals.wear_sheet(), ("png", "jpeg"))]
+    return [*zip(decals.sheets(), ("png", "jpeg", "png", "jpeg")), (leaf_sheet.leaves(), "png"), *zip(decals.wear_sheet(), ("png", "jpeg"))]
 
 
 def check_body(solid, ground, plan):

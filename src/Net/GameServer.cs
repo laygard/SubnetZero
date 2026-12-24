@@ -16,7 +16,7 @@ namespace SubnetZero.Net;
 /// </summary>
 public sealed partial class GameServer : IDisposable
 {
-    private const double SessionTimeoutSeconds = 5;
+    private const double SessionTimeoutSeconds = 12;
     private const double HandshakeTimeoutSeconds = 10;
     private const int MaxPendingHandshakes = 256;
     private const int MaxPacketsPerTick = 20000;
@@ -122,6 +122,7 @@ public sealed partial class GameServer : IDisposable
         }
 
         UpdatePhase();
+        ChangeGravity();
         ThinkBots();
         foreach (Session session in m_Sessions.Values)
         {
@@ -395,7 +396,7 @@ public sealed partial class GameServer : IDisposable
             }
 
             float speedFactor = WeaponHandling.SpeedFactor(session.State, m_Weapons);
-            PlayerMovement.Step(ref session.State, input, m_Map, Settings.Movement, m_TickSeconds, speedFactor);
+            PlayerMovement.Step(ref session.State, input, m_Map, Movement, m_TickSeconds, speedFactor);
             if (session.State.OnGround && falling < -SafeFallSpeed && Settings.FallDamage > 0)
             {
                 Damage(session, null, (int)MathF.Ceiling((-falling - SafeFallSpeed) * DamagePerSpeed * Settings.FallDamage), byte.MaxValue, HitZone.Legs);
@@ -405,7 +406,7 @@ public sealed partial class GameServer : IDisposable
                 }
             }
 
-            if (WeaponHandling.Step(ref session.State, input, m_Weapons, Settings.Movement, Settings.TickRate) is Shot shot)
+            if (WeaponHandling.Step(ref session.State, input, m_Weapons, Movement, Settings.TickRate) is Shot shot)
             {
                 Fire(session, shot, input.ViewTick);
             }
@@ -483,6 +484,7 @@ public sealed partial class GameServer : IDisposable
         {
             TraceResult result = HitTest.Trace(m_Map, shot.Origin, direction, weapon, targets);
             HurtDecor(shooter, shot.Weapon, shot.Origin, result.End);
+            AlarmEntities(shooter, shot.Origin, result.End);
             if (result.PlayerId != 0)
             {
                 (float damage, HitZone zone) = hits.GetValueOrDefault(result.PlayerId);
@@ -849,7 +851,7 @@ public sealed partial class GameServer : IDisposable
         m_Writer.Begin(PacketType.Accepted).ULong(session.ClientId);
         MessageFormat.Write(m_Writer, new SessionInfo(
             session.Token, session.PlayerId, Settings.ServerName, m_Map.Id, Content.Hash, m_Mode.Id, (byte)m_Mode.Teams,
-            Settings.TickRate, Settings.SnapshotEveryTicks, Settings.MaxHealth, Settings.Movement));
+            Settings.TickRate, Settings.SnapshotEveryTicks, Settings.MaxHealth, Movement));
         Send(m_Writer, session.EndPoint);
     }
 

@@ -56,6 +56,21 @@ public static class PlayerMovement
         state.OnGround = false;
         MoveSideways(ref state, map, deltaSeconds, canStep);
         MoveAxis(ref state, map, 1, state.Velocity.Y * deltaSeconds);
+        StayInside(ref state, map);
+    }
+
+    /// <summary>With little gravity one could jump over everything, even over the invisible border.</summary>
+    private static void StayInside(ref PlayerState state, GameMap map)
+    {
+        for (int axis = 0; axis <= 2; axis += 2)
+        {
+            float inside = Math.Clamp(state.Position[axis], map.EdgeMin[axis] + PlayerState.HalfWidth, map.EdgeMax[axis] - PlayerState.HalfWidth);
+            if (inside != state.Position[axis])
+            {
+                state.Position[axis] = inside;
+                state.Velocity[axis] = 0;
+            }
+        }
     }
 
     private static void MoveSideways(ref PlayerState state, GameMap map, float deltaSeconds, bool canStep)

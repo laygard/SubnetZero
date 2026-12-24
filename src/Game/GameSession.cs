@@ -13,7 +13,7 @@ public sealed partial class GameSession : Node3D
 {
     private const float RadiansPerPixel = 0.0022f;
     private const int MaxTicksPerFrame = 8;
-    private const float NormalFov = 62;
+    private float NormalFov => m_Settings.FieldOfView;
     private const float ObjectCameraDistance = 2.6f;
     private const int OwnShotVoices = 12;
     private const float FarSoundFrom = 35;
@@ -46,7 +46,7 @@ public sealed partial class GameSession : Node3D
     private readonly Hud m_Hud;
     private DisguiseMessage? m_Disguise;
     private Node3D? m_OwnObject;
-    private readonly Camera3D m_Camera = new() { Fov = NormalFov, Near = 0.03f };
+    private readonly Camera3D m_Camera = new() { Fov = 62, Near = 0.03f };
     private readonly ViewModel m_ViewModel = new();
     private readonly LooseParts m_Loose;
 
@@ -121,6 +121,12 @@ public sealed partial class GameSession : Node3D
     }
 
     /// <summary>Sounds of weapons, steps and hits that cannot be played, for automatic tests of the exported game.</summary>
+    /// <summary>Only for the pictures of the automatic tour.</summary>
+    public void Demolish(Vector3 eye, Vector3 target) => m_World.Demolish(eye, target);
+
+    /// <summary>Also only for the tour: somebody steps into water.</summary>
+    public void Wade(Vector3 place) => m_World.Wade(place);
+
     public IReadOnlyList<string> FindSilentSounds() => m_Client.Weapons.All.SelectMany(weapon => weapon.Sounds.Values.SelectMany(files => files)).Concat(WorldView.Sounds)
         .Distinct().Where(file => m_Assets!.Sound(file) is not AudioStream sound || sound.GetLength() < 0.05).ToList();
 
@@ -283,6 +289,9 @@ public sealed partial class GameSession : Node3D
         return model;
     }
 
+    /// <summary>For the automatic tour, without a change of the settings.</summary>
+    public void SetQuality(int quality) => m_World.SetQuality(quality);
+
     public void ApplySettings()
     {
         m_World.SetQuality(m_Settings.Quality);
@@ -333,6 +342,7 @@ public sealed partial class GameSession : Node3D
                     break;
                 case DecorBrokenMessage broken when broken.Index < m_Client.Decor.Count:
                     DecorPiece piece = m_Client.Decor[broken.Index];
+                    m_World.Litter(piece);
                     if (m_Decor.Burst(piece, WorldView.ToGodot(broken.Direction)))
                     {
                         PlayAt(DecorView.SoundOf(piece.Type), piece.Center, DecorView.DistanceOf(piece.Type));
@@ -659,7 +669,7 @@ public sealed partial class GameSession : Node3D
             m_Spinning = false;
             m_LastSpin = 0;
             Weapon weapon = m_Client.ActiveWeapon;
-            m_ViewModel.Equip(m_Assets!, weapon, PlayerFigure.SkinFor(m_Client.Content, m_Look, weapon.Id), CreateArms(), sharp: m_Settings.Quality >= 1);
+            m_ViewModel.Equip(m_Assets!, weapon, PlayerFigure.SkinFor(m_Client.Content, m_Look, weapon.Id), CreateArms(out string? armsModel), armsModel, sharp: m_Settings.Quality >= 1);
             m_World.PrepareViewModel(m_ViewModel);
         }
 
@@ -684,11 +694,12 @@ public sealed partial class GameSession : Node3D
         m_ViewModel.Update(new ViewFrame(state, m_Client.ActiveWeapon, m_Client.Session.TickRate, alpha, turned, Hidden: !m_Client.Alive || m_Disguise is not null), delta);
     }
 
-    private Node3D? CreateArms()
+    private Node3D? CreateArms(out string? model)
     {
         IReadOnlyList<CharacterInfo> characters = m_Client.Content.Characters;
         CharacterInfo? character = m_Look.Character < characters.Count ? characters[m_Look.Character] : null;
-        if (m_Assets!.CreateModel(character?.Arms) is not Node3D arms)
+        model = character?.Arms;
+        if (m_Assets!.CreateModel(model) is not Node3D arms)
         {
             return null;
         }

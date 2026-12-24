@@ -16,6 +16,24 @@ public sealed partial class Impacts : Node3D
     private const float MarksDistance = 110;
     private const float HoleSize = 0.12f;
     private const int BurstsAtOnce = 10;
+    private const float WearCell = 0.42f;
+
+    // The round ends before these are gone. Then everything is cleared.
+    private const double MarkSeconds = 900;
+
+    /// <summary>So many hits close together, then the next larger piece breaks out.</summary>
+    private static readonly (float Wear, float Size)[] m_Steps = [(3, 0.30f), (7, 0.48f), (14, 0.72f), (26, 1.0f)];
+
+    private static readonly Dictionary<SurfaceKind, Color> m_ChunkColors = new()
+    {
+        [SurfaceKind.Concrete] = new Color(0.50f, 0.47f, 0.43f),
+        [SurfaceKind.Wood] = new Color(0.52f, 0.37f, 0.21f),
+        [SurfaceKind.Metal] = new Color(0.30f, 0.30f, 0.31f),
+        [SurfaceKind.Tiles] = new Color(0.72f, 0.72f, 0.69f),
+        [SurfaceKind.Plastic] = new Color(0.34f, 0.36f, 0.38f),
+        [SurfaceKind.Sand] = new Color(0.52f, 0.42f, 0.28f),
+        [SurfaceKind.Grass] = new Color(0.20f, 0.14f, 0.08f),
+    };
 
     private static readonly Color m_BloodColor = new(0.30f, 0.012f, 0.012f);
 
@@ -51,6 +69,11 @@ public sealed partial class Impacts : Node3D
             new(new Color(0.84f, 0.82f, 0.78f, 0.4f), Vector3.One * 0.16f, 4, 0.6f, 0.4f, 1.4f, 32, -0.5f, Soft: true),
             new(new Color(0.88f, 0.86f, 0.82f), new Vector3(0.024f, 0.006f, 0.018f), 10, 0.9f, 1.2f, 4.2f, 52, -9),
         ],
+        [SurfaceKind.Plastic] =
+        [
+            new(new Color(0.6f, 0.62f, 0.64f, 0.25f), Vector3.One * 0.12f, 3, 0.5f, 0.3f, 1, 32, -0.4f, Soft: true),
+            new(new Color(0.34f, 0.36f, 0.38f), new Vector3(0.022f, 0.005f, 0.014f), 11, 0.8f, 1.2f, 4.4f, 50, -9),
+        ],
         [SurfaceKind.Glass] = [new(new Color(0.8f, 0.92f, 0.95f, 0.99f), new Vector3(0.024f, 0.003f, 0.018f), 14, 0.9f, 1, 3.8f, 55, -9)],
         [SurfaceKind.Water] =
         [
@@ -61,7 +84,11 @@ public sealed partial class Impacts : Node3D
 
     private readonly Dictionary<SurfaceKind, BurstPool[]> m_Bursts = [];
     private readonly Dictionary<SurfaceKind, MarkLayer> m_Holes = [];
-    private readonly MarkLayer m_Soot = new(MarkPictures.Scorch, 24, 60);
+    private readonly Dictionary<SurfaceKind, MarkLayer> m_Breaks = [];
+    private readonly Dictionary<(int, int, int, int), float> m_Wear = [];
+    private readonly ChunkLayer m_Chunks = new(700);
+    private readonly MarkLayer m_Soot = new(MarkPictures.Scorch, 40, MarkSeconds);
+    private WaterSurface? m_Water;
     private readonly MarkLayer[] m_Splashes = [.. MarkPictures.Splashes.Select(picture => new MarkLayer(picture, 40, 30, 0.35f))];
     private readonly MarkLayer m_Pools = new(MarkPictures.Pool, 24, 30, 0.15f, growSeconds: 7);
     private readonly BurstPool m_Drops = new(new BurstLook(m_BloodColor with { A = 0.9f }, Vector3.One * 0.045f, 9, 0.55f, 0.8f, 3, 30, -7, Soft: true), BurstsAtOnce);
@@ -84,28 +111,60 @@ public sealed partial class Impacts : Node3D
 
             if (MarkPictures.Hole(kind) is ImageTexture hole)
             {
-                m_Holes[kind] = new MarkLayer(hole, kind == SurfaceKind.Concrete ? 160 : 80, 45, kind is SurfaceKind.Metal or SurfaceKind.Glass ? 0.35f : 1);
+                m_Holes[kind] = new MarkLayer(hole, kind == SurfaceKind.Concrete ? 500 : 250, MarkSeconds, kind is SurfaceKind.Metal or SurfaceKind.Glass ? 0.35f : 1);
                 AddChild(m_Holes[kind]);
+            }
+
+            if (BreakPictures.Of(kind) is (ImageTexture color, ImageTexture normal))
+            {
+                m_Breaks[kind] = new MarkLayer(color, 120, MarkSeconds, kind == SurfaceKind.Metal ? 0.4f : 1, normal: normal);
+                AddChild(m_Breaks[kind]);
             }
         }
 
-        foreach (Node node in (Node[])[m_Soot, .. m_Splashes, m_Pools, m_Drops, m_Mist, m_Rubble, m_Ring])
+        foreach (Node node in (Node[])[m_Chunks, m_Soot, .. m_Splashes, m_Pools, m_Drops, m_Mist, m_Rubble, m_Ring])
         {
             AddChild(node);
         }
     }
 
-    public void UseMap(GameMap map, SurfaceMap surfaces, ModContent content)
+    public void UseMap(GameMap map, SurfaceMap surfaces, ModContent content, WaterSurface water)
     {
-        (m_Map, m_Surfaces, m_Content) = (map, surfaces, content);
+        (m_Map, m_Surfaces, m_Content, m_Water) = (map, surfaces, content, water);
         Clear();
     }
 
     public void Clear()
     {
-        foreach (MarkLayer layer in (MarkLayer[])[.. m_Holes.Values, m_Soot, .. m_Splashes, m_Pools])
+        foreach (MarkLayer layer in (MarkLayer[])[.. m_Holes.Values, .. m_Breaks.Values, m_Soot, .. m_Splashes, m_Pools])
         {
             layer.Clear();
+        }
+
+        m_Chunks.Clear();
+        m_Wear.Clear();
+    }
+
+    public override void _Process(double delta) => m_Water?.Advance((float)delta);
+
+    /// <summary>Somebody walks or lands in water.</summary>
+    /// <param name="strength">1 for a step.</param>
+    public void Wade(Vector3 feet, float strength, Vector3 eye, float age = 0)
+    {
+        if (m_Surfaces?.WaterAbove(ToCore(feet) + new System.Numerics.Vector3(0, 0.06f, 0), 1.6f) is not float level)
+        {
+            return;
+        }
+
+        var place = new Vector3(feet.X, level, feet.Z);
+        m_Water!.AddRing(place, strength, age);
+        if (place.DistanceTo(eye) < PartsDistance)
+        {
+            for (int i = 0; i < (strength > 2 ? 3 : 1); i++)
+            {
+                Vector3 way = new Vector3(0.55f, 1, 0).Rotated(Vector3.Up, GD.Randf() * Mathf.Tau).Normalized();
+                m_Bursts[SurfaceKind.Water][0].Play(place + (way * 0.15f), way, 0.5f * strength);
+            }
         }
     }
 
@@ -126,6 +185,7 @@ public sealed partial class Impacts : Node3D
         if (splash is Vector3 surface)
         {
             Burst(SurfaceKind.Water, surface, Vector3.Up, eye);
+            m_Water!.AddRing(surface, 0.9f);
         }
 
         Vector3 direction = (to - from).Normalized();
@@ -146,6 +206,7 @@ public sealed partial class Impacts : Node3D
             holes.Add(point, normal, HoleSize * (0.8f + (GD.Randf() * 0.5f)) * (kind is SurfaceKind.Sand or SurfaceKind.Grass or SurfaceKind.Glass ? 1.7f : 1), Colors.White);
         }
 
+        WearOff(kind, point, normal, 1);
         if (splash is Vector3 hit)
         {
             return (SurfaceKind.Water, hit);
@@ -154,6 +215,72 @@ public sealed partial class Impacts : Node3D
         // Half away from the wall, half the way a ball would bounce.
         Burst(kind, point + (normal * 0.02f), (normal + (direction.Bounce(normal) * 0.6f)).Normalized(), eye);
         return (kind, point);
+    }
+
+    /// <summary>Many hits at one place break the surface, more and more of it.</summary>
+    private void WearOff(SurfaceKind kind, Vector3 point, Vector3 normal, float amount)
+    {
+        if (!m_Breaks.TryGetValue(kind, out MarkLayer? layer))
+        {
+            return;
+        }
+
+        int side = Mathf.Abs(normal.Y) > 0.7f ? 0 : Mathf.Abs(normal.X) > 0.7f ? 1 : 2;
+        var cell = (Mathf.FloorToInt(point.X / WearCell), Mathf.FloorToInt(point.Y / WearCell), Mathf.FloorToInt(point.Z / WearCell), side);
+        float before = m_Wear.GetValueOrDefault(cell);
+        float now = before + amount;
+        m_Wear[cell] = now;
+        (float Wear, float Size) = m_Steps.LastOrDefault(step => step.Wear <= now);
+        if (Size == 0 || before >= Wear)
+        {
+            return;
+        }
+
+        AddFitting(layer, point, normal, Size * (0.9f + (GD.Randf() * 0.25f)), Tone(1));
+        Scatter(kind, point, normal, 2 + (int)(Size * 7), Size);
+    }
+
+    /// <summary>Pieces fall down and stay there.</summary>
+    private void Scatter(SurfaceKind kind, Vector3 point, Vector3 normal, int count, float reach)
+    {
+        Color color = m_ChunkColors.GetValueOrDefault(kind, m_ChunkColors[SurfaceKind.Concrete]);
+        for (int i = 0; i < count; i++)
+        {
+            Vector3 aside = new(GD.Randf() - 0.5f, 0, GD.Randf() - 0.5f);
+            Vector3 start = point + (normal * 0.06f);
+            Vector3 way = (normal * (0.15f + (GD.Randf() * 0.7f))) + (aside * (0.6f + (reach * 1.6f)));
+            // Not through a wall
+            way *= Surface(start, way.Normalized(), way.Length()) is null ? 1 : 0;
+            if (Surface(start + way + (Vector3.Up * 0.1f), Vector3.Down, 6) is not (Vector3 ground, Vector3 up) || up.Y < 0.9f || GroundAt(ground) == SurfaceKind.Water)
+            {
+                continue;
+            }
+
+            float size = 0.02f + (0.075f * GD.Randf() * GD.Randf() * (0.7f + reach));
+            Vector3 shape = kind == SurfaceKind.Wood ? new Vector3(size * 0.5f, size * 0.35f, size * 3.4f) : kind is SurfaceKind.Tiles or SurfaceKind.Plastic ? new Vector3(size * 1.5f, size * 0.3f, size * 1.2f) : new Vector3(size * 1.3f, size, size);
+            m_Chunks.Add(start, ground, shape, color * Tone(1));
+        }
+    }
+
+    /// <summary>Parts of something that has broken fall to the ground around it.</summary>
+    /// <param name="shape">Size of the largest part.</param>
+    public void Litter(Vector3 middle, float radius, int count, Vector3 shape, Color color)
+    {
+        for (int i = 0; i < count && m_Map is not null; i++)
+        {
+            Vector3 way = new Vector3(0, 0, radius * (0.2f + (GD.Randf() * 1.3f))).Rotated(Vector3.Up, GD.Randf() * Mathf.Tau);
+            way *= Surface(middle, way.Normalized(), way.Length()) is null ? 1 : 0.1f;
+            if (Surface(middle + way, Vector3.Down, 6) is (Vector3 ground, Vector3 up) && up.Y > 0.9f && GroundAt(ground) != SurfaceKind.Water)
+            {
+                m_Chunks.Add(middle, ground, shape * (0.35f + (GD.Randf() * 0.6f)), color * Tone(1));
+            }
+        }
+    }
+
+    private static Color Tone(float alpha)
+    {
+        float tone = 0.86f + (GD.Randf() * 0.14f);
+        return new Color(tone, tone, tone, alpha);
     }
 
     /// <summary>Soot on everything close by, parts of the ground and rolling dust.</summary>
@@ -166,12 +293,30 @@ public sealed partial class Impacts : Node3D
 
         float reach = Mathf.Clamp(radius * 0.3f, 0.8f, 2.2f);
         bool onGround = false;
+        if (m_Surfaces!.WaterAbove(ToCore(position) - new System.Numerics.Vector3(0, 0.5f, 0), 1.8f) is float level)
+        {
+            var surface = new Vector3(position.X, level, position.Z);
+            m_Water!.AddRing(surface, 5);
+            for (int i = 0; i < 5; i++)
+            {
+                Vector3 way = new Vector3(0.3f, 1, 0).Rotated(Vector3.Up, i * Mathf.Tau / 5).Normalized();
+                m_Bursts[SurfaceKind.Water][i % 2].Play(surface, way, 3.5f);
+            }
+        }
+
         Vector3 middle = position + (Vector3.Up * 0.05f);
         foreach (Vector3 direction in (Vector3[])[Vector3.Down, Vector3.Left, Vector3.Right, Vector3.Forward, Vector3.Back, Vector3.Up])
         {
             if (Surface(middle, direction, reach) is not (Vector3 point, Vector3 normal))
             {
                 continue;
+            }
+
+            if (KindAt(point, normal) is SurfaceKind kind && m_Breaks.TryGetValue(kind, out MarkLayer? broken))
+            {
+                float share = 1.1f - (middle.DistanceTo(point) / reach * 0.7f);
+                AddFitting(broken, point, normal, Mathf.Clamp(reach * share, 0.35f, 1.6f), Tone(1));
+                Scatter(kind, point, normal, 5 + (int)(9 * share), reach);
             }
 
             AddFitting(m_Soot, point, normal, reach * 2 * (1.15f - (middle.DistanceTo(point) / reach * 0.6f)), Colors.White);
