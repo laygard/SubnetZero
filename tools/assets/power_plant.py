@@ -19,7 +19,7 @@ from map_kit import *  # noqa: E402,F403
 from map_kit import decals  # noqa: E402
 from map_finish import Weather, complete, far_trees, fractal, landscape, mix  # noqa: E402
 import map_outskirts as out  # noqa: E402
-from map_scenery import tree  # noqa: E402
+from plants import tree  # noqa: E402
 
 
 # ---------- Ground ----------
@@ -1232,15 +1232,17 @@ def surroundings():
     landscape((71.8, 57.8), 480, height, color, 120, 26, 1.7)
     rng, places = np.random.default_rng(97), []
     for _ in range(6000):
-        if len(places) >= 95:
+        if len(places) >= 85:
             break
         turn, far = rng.uniform(0, 2 * math.pi), rng.uniform(100, 260)
         x, z = np.array([math.cos(turn) * far]), np.array([math.sin(turn) * far])
         if fractal(x, z, 55, 95, 4)[0] > 0.1 and abs(x[0]) > 12 and (z[0] > -40 or far > 190):
             places.append((x[0], height(x, z, np.array([far]))[0], z[0], rng.uniform(6, 10)))
     far_trees(places, [(86, 100, 58), (102, 112, 66), (74, 88, 52)], rng, 0.3)
-    for x, z in ((-66, 34), (-70, 20), (-9, 66), (9, 72), (8.6, 90), (56, 52), (66, -38)):
-        tree(x, z, 0, random.uniform(7, 10), random.uniform(2.6, 3.6), (random.uniform(126, 150), random.uniform(146, 170), random.uniform(80, 100)), 0.24, 170, size=1.35)
+    for i, (x, z) in enumerate(((-66, 34), (-70, 20), (-9, 66), (9, 72), (8.6, 90), (56, 52), (66, -38))):
+        tint = (random.uniform(126, 150), random.uniform(146, 170), random.uniform(80, 100))
+        tree(x, z, 0, random.uniform(7, 10), random.uniform(2.6, 3.6), tint, 0.24, 280, size=1.1, kind=("broad", "small")[i % 2])
+    out.wild([(-40.4, 14.6, 1.3), (-41.0, 28.6, 1.6), (-40.6, -8.4, 1.1), (-51.6, 20.4, 1.8), (-37.6, 35.6, 1.5), (-22.4, 36.0, 1.2), (20.4, 35.4, 1.2), (40.4, 30.2, 1.6)], 5)
     # Power lines
     masts = [pylon(130, -60, 44, 0.2), pylon(150, 60, 44, 0.0), pylon(-120, -130, 44, 1.2)]
     for start, end in zip(masts[0], masts[1]):
@@ -1411,7 +1413,7 @@ def weather(boxes):
     core = {"building": (190, 184, 174)}
     time.edges(lambda kind: core[kind], core, 0.7)
     time.dirt((255, 255, 255), 0.7, 0.8, 0.6, wall=0.45)
-    time.weeds(0.17, (132, 142, 78), 0.2)
+    time.weeds(0.13, (132, 142, 78), 0.2)
     time.scatter("damp", 26, (1.6, 3.6), alpha=0.9)
     time.scatter("repair", 9, (1.4, 2.4), (156, 154, 148), 1)
     time.scatter("joints", 24, (0.9, 1.9), (178, 160, 128), 0.55)

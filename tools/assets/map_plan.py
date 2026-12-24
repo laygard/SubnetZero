@@ -12,6 +12,7 @@ import re
 import numpy as np
 
 import decals
+import leaf_sheet
 import map_kit as kit
 from map_kit import mesh
 
@@ -225,7 +226,7 @@ class Plan:
 
 def pictures():
     """All sheets of the maps, in the order in which the materials of map_kit count them."""
-    return [*zip(decals.sheets(), ("png", "jpeg", "png", "jpeg")), (decals.twig(), "png"), *zip(decals.wear_sheet(), ("png", "jpeg"))]
+    return [*zip(decals.sheets(), ("png", "jpeg", "png", "jpeg")), (leaf_sheet.leaves(), "png"), *zip(decals.wear_sheet(), ("png", "jpeg"))]
 
 
 def check_body(solid, ground, plan):

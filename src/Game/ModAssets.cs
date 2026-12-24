@@ -182,7 +182,8 @@ public sealed class ModAssets(ModContent content) : IDisposable
             }
         }
 
-        ForEachSurface(model, (mesh, index, name, _) =>
+        var foliage = new Dictionary<string, ShaderMaterial>();
+        ForEachSurface(model, (mesh, index, name, original) =>
         {
             if (content.Materials.ContainsKey(name))
             {
@@ -191,6 +192,15 @@ public sealed class ModAssets(ModContent content) : IDisposable
             else if (name == WaterSurface.Name)
             {
                 mesh.SetSurfaceOverrideMaterial(index, Water.Material);
+            }
+            else if (Foliage.Knows(name))
+            {
+                if (!foliage.TryGetValue(name, out ShaderMaterial? material))
+                {
+                    foliage[name] = material = Foliage.Create(name, original);
+                }
+
+                mesh.SetSurfaceOverrideMaterial(index, material);
             }
         });
     }

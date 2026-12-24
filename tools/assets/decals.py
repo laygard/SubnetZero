@@ -567,50 +567,6 @@ def posters(sheet):
         sheet.put(name, picture, 0.12, 0.85)
 
 
-def twig():
-    """Picture of a small branch with many leaves, cut out by its transparency. Almost white, the plants bring their color."""
-    size = 512
-    random = np.random.default_rng(77)
-    image = Image.new("RGBA", (size * 2, size * 2), (150, 158, 120, 0))
-    draw = ImageDraw.Draw(image)
-
-    def leaf(x, y, angle, length, tone):
-        side, points = length * 0.27, []
-        for t in np.linspace(0, 1, 9):
-            points.append((t * length, side * math.sin(math.pi * t ** 0.8)))
-        outline = points + [(a, -b) for a, b in reversed(points)]
-        c, s = math.cos(angle), math.sin(angle)
-        turn = [(x + a * c - b * s, y + a * s + b * c) for a, b in outline]
-        base = np.array((206, 226, 168)) * tone + np.array((14, 4, -10)) * random.uniform(-1, 1)
-        draw.polygon(turn, fill=(*np.clip(base, 0, 255).astype(int), 255))
-        # One half lies in the shade of the other
-        half = points + [(length, 0), (0, 0)]
-        draw.polygon([(x + a * c - b * s, y + a * s + b * c) for a, b in half], fill=(*np.clip(base * 0.86, 0, 255).astype(int), 255))
-        draw.line([(x, y), (x + length * 0.94 * c, y + length * 0.94 * s)], fill=(*np.clip(base * 1.12, 0, 255).astype(int), 255), width=3)
-
-    # A thin branch from the lower edge with side twigs. Between the leaves one looks through.
-    def stem(x, y, angle, length, width, depth, tone):
-        points = [(x, y)]
-        for _ in range(8):
-            angle += random.uniform(-0.13, 0.13)
-            x, y = x + math.cos(angle) * length / 8, y + math.sin(angle) * length / 8
-            points.append((x, y))
-        draw.line(points, fill=(118, 100, 76, 255), width=width)
-        for i, (px, py) in enumerate(points[1:], 1):
-            if depth and i in (2, 3, 4, 5, 6, 7):
-                side = 1 if i % 2 else -1
-                stem(px, py, angle + side * random.uniform(0.6, 1.0), length * random.uniform(0.42, 0.6) * (1.1 - 0.06 * i), 4, depth - 1, tone)
-            elif not depth or i > 6:
-                for s in (-1, 1):
-                    if random.random() < 0.86:
-                        leaf(px, py, angle + s * random.uniform(0.35, 1.2), random.uniform(62, 98), tone * random.uniform(0.8, 1.1))
-        leaf(x, y, angle, random.uniform(70, 100), tone)
-
-    for angle, length, tone in ((-1.95, 640, 0.66), (-1.2, 640, 0.72), (-1.57, 860, 0.98)):
-        stem(size, size * 1.93, angle, length, 9, 1, tone)
-    return image.resize((size, size), Image.LANCZOS)
-
-
 def sheets():
     """Returns color and orm of the markings, then color and orm of the decals."""
     markings = Sheet(MARKINGS, 700)

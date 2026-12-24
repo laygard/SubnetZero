@@ -9,7 +9,8 @@ import numpy as np
 import map_kit as kit
 from geometry import linear, quads, unit
 from map_kit import CONCRETE, METAL, WOOD, Face, mesh, shade
-from map_scenery import STUCCO, leaf_cloud
+from map_scenery import STUCCO
+from plants import far_trees, tree
 
 # Its own numbers, so that a longer fence does not turn the leaves of all trees.
 random = np.random.default_rng(404)
@@ -390,17 +391,8 @@ def cart(x, z, yaw, y=0.0, tint=(214, 178, 138)):
 
 
 def young_tree(x, z, y=0.0, height=6.0, radius=2.2, tint=(150, 180, 100), leaves=150, size=1.0, bark=(128, 102, 78)):
-    """Tree for the surroundings with few triangles: a trunk, some limbs and clumps of twigs around their ends."""
-    top = np.array((x + random.uniform(-0.3, 0.3), y + height - radius, z + random.uniform(-0.3, 0.3)))
-    fork = np.array((x, y, z)) * 0.35 + top * 0.65
-    mesh.rod((x, y - 0.2, z), fork, 0.15, STUCCO, bark, 6, False)
-    count = 5
-    for i in range(count):
-        t = 2 * math.pi * i / count + random.uniform(-0.4, 0.4)
-        end = top + np.array((math.cos(t) * radius * 0.55, random.uniform(-0.1, 0.5) * radius, math.sin(t) * radius * 0.55))
-        mesh.rod(fork, end, 0.06, STUCCO, bark, 4, False)
-        leaf_cloud(end, radius * random.uniform(0.5, 0.66), leaves // (count + 1), size, tint, 0.8)
-    leaf_cloud(top + (0, radius * 0.45, 0), radius * 0.62, leaves // (count + 1), size, tint, 0.8)
+    """Tree for the surroundings with few triangles."""
+    tree(x, z, y, height, radius, tint, 0.15 if height < 9 else 0.22, leaves, None, bark, size * 0.95)
 
 
 def pole(x, z, height=7.0, y=0.0, arms=(), tint=(150, 126, 102)):
@@ -458,7 +450,7 @@ def drop_unseen(plan, others=(), room=7.0, high=41.0):
     eyes += [(a * (x + room), b, c * (z + room)) for a in (-1, 1) for b in (-3.5, high) for c in (-1, 1)]
     eyes, before = np.array(eyes, dtype=float), mesh.triangle_count()
     for piece in mesh.pieces:
-        if piece["material"] in ("leaves", "fronds", "cloth"):
+        if piece["material"] in ("leaves", "fronds", "wire", "cloth"):
             continue
         corners = piece["positions"][piece["faces"]]
         normal = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
@@ -473,17 +465,6 @@ def drop_unseen(plan, others=(), room=7.0, high=41.0):
     print(f"   {before - mesh.triangle_count()} triangles that nobody can see taken away")
 
 
-def thin_far_trees(places, tints, random, conifer=0.0, sides=6):
-    """Like far_trees of map_finish, with soft crowns that share their corners."""
-    for x, y, z, size in places:
-        tone = np.array(tints[int(random.integers(0, len(tints)))]) * random.uniform(0.82, 1.1)
-        profile = [(0.0, 0.1), (0.14, 0.46), (0.55, 0.36), (1.1, 0.13), (1.5, 0.01)] if random.random() < conifer else [(0.0, 0.09), (0.3, 0.12), (0.4, 0.45), (0.72, 0.58), (1.05, 0.38), (1.2, 0.03)]
-        turn = np.linspace(0, 2 * math.pi, sides, endpoint=False) + random.uniform(0, 1)
-        bump = random.uniform(0.86, 1.14, (len(profile), sides))
-        up, wide = np.array(profile).T[:, :, None] * size
-        points = np.stack([x + np.cos(turn) * wide * bump, np.broadcast_to(y - 0.2 + up, bump.shape), z + np.sin(turn) * wide * bump], -1)
-        normal = np.stack([np.broadcast_to(np.cos(turn), bump.shape), np.broadcast_to(np.linspace(-0.4, 1.6, len(profile))[:, None], bump.shape), np.broadcast_to(np.sin(turn), bump.shape)], -1)
-        index = np.arange(points.shape[0] * sides).reshape(-1, sides)
-        mesh.add("far", points.reshape(-1, 3), normal.reshape(-1, 3), quads(np.concatenate([index, index[:, :1]], 1)))
-        high = np.clip(up / (size * 1.2), 0, 1) * np.ones(sides)
-        mesh.pieces[-1]["tint"] = linear(np.clip(tone, 0, 255)) * (0.5 + 0.55 * high.ravel())[:, None]
+def thin_far_trees(places, tints, random, conifer=0.0, sides=5):
+    """Like far_trees, with even fewer triangles."""
+    far_trees(places, tints, random, conifer, sides, 12)

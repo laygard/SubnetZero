@@ -15,7 +15,8 @@ import map_outskirts as out
 from map_finish import Weather, far_trees, fractal, landscape, mix
 from map_kit import ASPHALT, BRICK, CLADDING, CONCRETE, DARK, FLOOR, GALVANIZED, METAL, MARK_WHITE, MARK_YELLOW, PLASTER, WOOD, around, ground, hazard_ground, line, mesh, random, shade
 from map_plan import Plan
-from map_scenery import SETTS, tree
+from map_scenery import SETTS
+from plants import conifer, tree
 from power_plant import blast_wall, chimney, concrete_barrier, pylon, steel_barrier
 
 COVER, CRATE, RAMP = "base:cover", "base:crate", "base:platform"
@@ -583,8 +584,14 @@ def surroundings():
         x, z = np.array([math.cos(turn) * far]), np.array([math.sin(turn) * far])
         places.append((x[0], height(x, z, np.array([far]))[0], z[0], rng.uniform(6, 10)))
     far_trees(places, [(86, 104, 58), (104, 118, 68), (76, 92, 54)], rng, 0.2)
-    for x, z in ((-22, -42), (24, -42.4), (-8.6, 50.6), (30, 53), (-46, 40), (-56, -26), (-27, -27.4), (31, 38)):
-        tree(x, z, 0, random.uniform(6.5, 9.5), random.uniform(2.4, 3.4), (random.uniform(126, 152), random.uniform(146, 172), random.uniform(80, 100)), 0.22, 240, size=1.15)
+    for i, (x, z) in enumerate(((-22, -42), (24, -42.4), (-8.6, 50.6), (30, 53), (-46, 40), (-56, -26), (-27, -27.4), (31, 38), (-37, 33), (66, 20))):
+        tint = (random.uniform(126, 152), random.uniform(146, 172), random.uniform(80, 100))
+        tree(x, z, 0, random.uniform(6.5, 9.5), random.uniform(2.6, 3.5), tint, 0.22, 330, size=1.0, kind=("broad", "small")[i % 2])
+    for x, z, high in ((-62, 30, 11), (-66, 26, 9), (-59, 35, 10), (58, 44, 12), (63, 41, 9)):
+        conifer(x, z, 0, high, high * 0.24, leaves=230)
+    out.wild([(-29.4, -24.2, 1.7), (-27.2, -12.4, 1.3), (-29.8, 9.6, 1.8), (-36.4, 5.4, 1.2), (-28.0, 22.6, 1.6), (-26.4, 27.6, 1.1), (-44, 27, 2.0), (-36, -26.4, 1.8),
+              (28.6, 12.4, 1.5), (27.0, 23.6, 1.7), (29.4, 3.8, 1.2), (37, 9.4, 1.5), (27.2, -18.6, 1.3), (30.8, 20.2, 1.1), (44, 26, 2.1), (27.4, -8.6, 1.0),
+              (16.6, 27.4, 1.3), (23.0, 26.6, 1.6), (-8.2, 27.0, 1.2), (-2, 52.4, 1.2), (24.6, 52.6, 1.3), (-30, 50.4, 1.4)])
     masts = [pylon(-130, -110, 40, 0.9), pylon(-150, 20, 40, 1.5), pylon(-120, 130, 40, 2.1)]
     for first, second in zip(masts, masts[1:]):
         for start, end in zip(first, second):

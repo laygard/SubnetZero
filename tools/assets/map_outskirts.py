@@ -12,9 +12,10 @@ import decals
 import map_kit as kit
 from geometry import linear, quads, unit
 from map_finish import fractal
+from plants import bush, tuft
 from map_kit import ASPHALT, BRICK, CONCRETE, DARK, GALVANIZED, METAL, WOOD, Face, around, mesh, shade
 
-WIRE, CLOTH, GRAVEL = "fronds", "cloth", "base:sand"
+WIRE, CLOTH, GRAVEL = "wire", "cloth", "base:sand"
 RUST, CHALK, SOOT = (128, 78, 52), (214, 208, 196), (30, 27, 25)
 rng = np.random.default_rng(63)
 
@@ -620,6 +621,16 @@ def yard(x0, z0, x1, z1, material=ASPHALT, tint=(255, 255, 255), y=0.0, step=3.5
     for piece in mesh.pieces[start:]:
         p = piece["positions"]
         piece["tint"] = piece["tint"] * (0.94 + 0.16 * fractal(p[:, 0], p[:, 2], 14, seed, 3))[:, None]
+
+
+def wild(places, grass=6, tints=((126, 150, 84), (142, 156, 88), (112, 140, 84)), reach=1.5):
+    """What grows where nobody mows any more: (x, z, height) of bushes, with high grass around them."""
+    for i, (x, z, height) in enumerate(places):
+        tint = tints[i % len(tints)]
+        bush(x, z, 0, height * 0.78, height, tint, round(34 + 26 * height), 0.3 + 0.22 * height, ("bush", "small", "broad")[i % 3])
+        for _ in range(grass):
+            turn, far = rng.uniform(0, 2 * math.pi), rng.uniform(0.3, 1.0) * reach
+            tuft((x + math.cos(turn) * far, 0.0, z + math.sin(turn) * far), rng.uniform(0.25, 0.6), shade(tint, rng.uniform(0.85, 1.15)), rng)
 
 
 def crane(height=34.0, reach=26.0, turn=35.0, tint=(206, 160, 52)):
