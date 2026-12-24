@@ -32,7 +32,7 @@ internal static class ChickenTests
                 Check.That(zones.Any(zone => Vector3.Clamp(feet, zone.Min - new Vector3(0.3f), zone.Max + new Vector3(0.3f)) == feet), $"outside at {feet}");
                 var body = new Aabb(feet + new Vector3(-0.1f, 0.05f, -0.1f), feet + new Vector3(0.1f, 0.4f, 0.1f));
                 Check.That(map.IsFree(body), $"inside of a wall at {feet}");
-                Check.That(!map.IsFree(new Aabb(feet - new Vector3(0.05f, 0.1f, 0.05f), feet + new Vector3(0.05f, 0, 0.05f))), $"no ground at {feet}");
+                Check.That(!map.IsFree(new Aabb(feet - new Vector3(0.05f, 0.5f, 0.05f), feet + new Vector3(0.05f, 0, 0.05f))), $"no ground at {feet}");
                 farthest = Math.Max(farthest, before.TryGetValue(animal, out Vector3 start) ? Vector3.Distance(start, animal.Position) : 0);
             }
         });

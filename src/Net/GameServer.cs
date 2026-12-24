@@ -16,7 +16,7 @@ namespace SubnetZero.Net;
 /// </summary>
 public sealed partial class GameServer : IDisposable
 {
-    private const double SessionTimeoutSeconds = 5;
+    private const double SessionTimeoutSeconds = 12;
     private const double HandshakeTimeoutSeconds = 10;
     private const int MaxPendingHandshakes = 256;
     private const int MaxPacketsPerTick = 20000;
