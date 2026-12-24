@@ -50,7 +50,7 @@ public static class MarkPictures
         SurfaceKind.Plastic => Create(64, 27, (distance, angle, grain) =>
         {
             float edge = 0.52f + (0.10f * Wave(angle, 5, 6));
-            return distance < 0.27f ? new Color(0.02f, 0.02f, 0.022f) : new Color(0.80f, 0.82f, 0.84f, 0.55f * Mathf.SmoothStep(edge, 0.27f, distance));
+            return distance < 0.27f ? new Color(0.02f, 0.02f, 0.022f) : new Color(0.80f, 0.82f, 0.84f, 0.3f * Mathf.SmoothStep(edge, 0.27f, distance));
         }),
         SurfaceKind.Tiles => Create(64, 23, (distance, angle, grain) => Cracks(distance, angle, 7, 0.32f, new Color(0.86f, 0.84f, 0.8f), new Color(0.12f, 0.11f, 0.1f))),
         SurfaceKind.Glass => Create(64, 24, (distance, angle, grain) => Cracks(distance, angle, 11, 0.16f, new Color(0.92f, 0.96f, 0.98f), new Color(0.9f, 0.95f, 0.97f))),

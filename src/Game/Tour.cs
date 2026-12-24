@@ -375,8 +375,12 @@ internal sealed class Tour(Main main, bool isShort, string role)
                 main.GetViewport().GetCamera3D().LookAtFromPosition(from, to, Godot.Vector3.Up);
                 main.Session!.Demolish(from, to);
             }));
-            m_Steps.Enqueue((0.6, () => main.Session!.Wade(to)));
-            m_Steps.Enqueue((0.2, () => screenshot(name)));
+            m_Steps.Enqueue((0.3, () =>
+            {
+                // A single picture can take seconds here, rings that begin now would be gone in the next one.
+                main.Session!.Wade(to);
+                screenshot(name);
+            }));
         }
     }
 

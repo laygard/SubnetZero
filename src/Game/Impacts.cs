@@ -149,7 +149,7 @@ public sealed partial class Impacts : Node3D
 
     /// <summary>Somebody walks or lands in water.</summary>
     /// <param name="strength">1 for a step.</param>
-    public void Wade(Vector3 feet, float strength, Vector3 eye)
+    public void Wade(Vector3 feet, float strength, Vector3 eye, float age = 0)
     {
         if (m_Surfaces?.WaterAbove(ToCore(feet) + new System.Numerics.Vector3(0, 0.06f, 0), 1.6f) is not float level)
         {
@@ -157,7 +157,7 @@ public sealed partial class Impacts : Node3D
         }
 
         var place = new Vector3(feet.X, level, feet.Z);
-        m_Water!.AddRing(place, strength);
+        m_Water!.AddRing(place, strength, age);
         if (place.DistanceTo(eye) < PartsDistance)
         {
             for (int i = 0; i < (strength > 2 ? 3 : 1); i++)

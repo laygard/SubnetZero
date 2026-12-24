@@ -85,12 +85,14 @@ public sealed class WaterSurface
     public ShaderMaterial Material { get; } = new() { ResourceName = Name, Shader = new Shader { Code = Code } };
 
     /// <param name="strength">1 for a step, 5 for an explosion.</param>
-    public void AddRing(Vector3 place, float strength)
+    /// <param name="age">Seconds since it began, for pictures.</param>
+    public void AddRing(Vector3 place, float strength, float age = 0)
     {
-        m_Rings[m_Next] = new Color(place.X, place.Z, m_Clock, strength);
+        m_Rings[m_Next] = new Color(place.X, place.Z, m_Clock - age, strength);
         m_Next = (m_Next + 1) % Rings;
         m_Quiet = 0;
         Material.SetShaderParameter("rings", m_Rings);
+        Material.SetShaderParameter("clock", m_Clock);
     }
 
     public void Advance(float delta)

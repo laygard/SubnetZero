@@ -549,7 +549,7 @@ public sealed partial class WorldView : Node3D
     {
         for (int i = 0; i < 3; i++)
         {
-            m_Impacts.Wade(place + new Vector3((i * 1.1f) - 1, -0.3f, (i % 2 * 0.8f) - 0.4f), 1.5f + i, Eye);
+            m_Impacts.Wade(place + new Vector3((i * 1.1f) - 1, -0.3f, (i % 2 * 0.8f) - 0.4f), 1.5f + i, Eye, 0.3f + (i * 0.35f));
         }
     }
 

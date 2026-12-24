@@ -128,7 +128,7 @@ public static class BreakPictures
         float side = Mathf.Abs(place - Mathf.Round(place) + (0.10f * (Fractal(x * 5, y * 5, 53) - 0.5f))) * distance;
         float length = Reach((int)Mathf.Round(place)) + 0.12f + (0.30f * Random((int)Mathf.Round(place) % corners, 2, 54));
         bool crack = side < 0.012f && distance < length;
-        float pale = 0.5f * Mathf.SmoothStep(-0.10f, 0, inside);
+        float pale = 0.3f * Mathf.SmoothStep(-0.10f, 0, inside);
         return crack ? (new Color(0.05f, 0.05f, 0.055f, 0.85f), -0.3f) : (new Color(0.82f, 0.84f, 0.86f, pale), 0.12f * pale);
     }
 
