@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -6,12 +7,25 @@ using System.Text.Json;
 
 namespace SubnetZero.Core;
 
+/// <summary>A lamp that lights up a room. It shines through walls, so its range should end near them.</summary>
+public sealed record MapLamp
+{
+    /// <summary>x, y and z in metres.</summary>
+    public IReadOnlyList<float> Position { get; init; } = [];
+
+    public string Color { get; init; } = "#ffe2b8";
+    public float Energy { get; init; } = 1;
+    public float Range { get; init; } = 7;
+}
+
 /// <summary>
 /// Weather and time of day of a map. Everything is optional.
 /// The limits keep a map from becoming so dark, bright or foggy that nobody can be seen.
 /// </summary>
 public sealed record MapLight
 {
+    public const int MaxLamps = 64;
+
     private static readonly JsonSerializerOptions m_Options = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, RespectNullableAnnotations = true };
 
     /// <summary>Degrees above the horizon.</summary>
@@ -36,6 +50,8 @@ public sealed record MapLight
 
     /// <summary>1 is a normal day.</summary>
     public float Haze { get; init; } = 1;
+
+    public IReadOnlyList<MapLamp> Lamps { get; init; } = [];
 
     public static MapLight Read(string map, JsonElement element)
     {
@@ -67,6 +83,13 @@ public sealed record MapLight
             }
         }
 
-        return null;
+        return Lamps.Count > MaxLamps ? $"there are {Lamps.Count} lamps, {MaxLamps} are possible" : Lamps.Select(FindProblem).FirstOrDefault(problem => problem is not null);
     }
+
+    private static string? FindProblem(MapLamp lamp) =>
+        lamp.Position.Count != 3 || !lamp.Position.All(float.IsFinite) ? "the 'position' of a lamp needs three numbers"
+        : !(lamp.Energy is >= 0 and <= 4) ? "the 'energy' of a lamp must be between 0 and 4"
+        : !(lamp.Range is >= 1 and <= 20) ? "the 'range' of a lamp must be between 1 and 20"
+        : !IsColor(lamp.Color) ? "the 'color' of a lamp must be a color such as #ffcc88"
+        : null;
 }

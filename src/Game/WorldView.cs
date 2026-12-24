@@ -156,6 +156,22 @@ public sealed partial class WorldView : Node3D
         }
 
         SetLight(map.Light);
+        foreach (MapLamp lamp in map.Light.Lamps)
+        {
+            // The same at every quality, nobody may see less in a room than others.
+            m_Map.AddChild(new OmniLight3D
+            {
+                Position = new Vector3(lamp.Position[0], lamp.Position[1], lamp.Position[2]),
+                LightColor = Color.FromHtml(lamp.Color),
+                LightEnergy = lamp.Energy,
+                LightSpecular = 0.4f,
+                LightVolumetricFogEnergy = 0.3f,
+                OmniRange = lamp.Range,
+                OmniAttenuation = 0.8f,
+                ShadowEnabled = false,
+            });
+        }
+
         foreach (MapBox box in map.Boxes)
         {
             if (!box.Visible)
