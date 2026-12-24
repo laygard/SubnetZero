@@ -295,9 +295,18 @@ def cut(item, *cutters):
     return item
 
 
-def paint(item, material, where):
-    """Another surface for all faces whose middle and normal fit: where(point, normal)."""
+def paint(item, material, where, y=(), z=(), lines=()):
+    """Another surface for all faces whose middle and normal fit: where(point, normal).
+    The faces are cut at the given places first, so that the border is a clean line. lines are pairs of point and normal."""
     mesh = item.data
+    planes = [((0, at, 0), (0, 1, 0)) for at in y] + [((0, 0, at), (0, 0, 1)) for at in z] + list(lines)
+    if planes:
+        shape = bmesh.new()
+        shape.from_mesh(mesh)
+        for point, normal in planes:
+            bmesh.ops.bisect_plane(shape, geom=[*shape.verts, *shape.edges, *shape.faces], dist=0.00002, plane_co=point, plane_no=normal)
+        shape.to_mesh(mesh)
+        shape.free()
     mesh.materials.append(material)
     index = len(mesh.materials) - 1
     for face in mesh.polygons:
@@ -624,7 +633,7 @@ def grip(m, material="polymer", top=0.02, length=0.108, lean=17.0, width=0.0295,
         rows.append(P(middle - hollow / 2, z, d - hollow, w * 0.84, 0.0085, w * back, 0.0125, tilt))
     item = column(rows, m[material], smooth=1, steps=4, cap=0.0015)
     if texture:
-        paint(item, m[texture], lambda p, n: top - length * 0.93 < p.z < top - length * 0.25 and abs(n.z) < 0.6)
+        paint(item, m[texture], lambda p, n: top - length * 0.93 < p.z < top - length * 0.25 and abs(n.z) < 0.6, z=(top - length * 0.93, top - length * 0.25))
     parts = [item]
     if texture and "stipple" in texture:
         # Ribs across the panel, so that a wet hand does not slip

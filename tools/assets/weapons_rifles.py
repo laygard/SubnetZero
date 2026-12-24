@@ -43,7 +43,7 @@ def rifle_allround(m):
     parts.append(flash_hider(0.494, 0.545, 0.0112, axis, m, 5, 0.0032))
     # Stub in front of the hand
     parts.append(column([P(0.292, 0.036, 0.040, 0.026, 0.008), P(0.291, 0.026, 0.034, 0.025, 0.01), P(0.288, 0.004, 0.031, 0.026, 0.0115), P(0.286, -0.022, 0.033, 0.027, 0.0125), P(0.285, -0.036, 0.031, 0.025, 0.0115)], m["polymer"], 3, 5, 0.003))
-    paint(parts[-1], m["stipple"], lambda p, n: -0.032 < p.z < 0.016 and abs(n.z) < 0.5)
+    paint(parts[-1], m["stipple"], lambda p, n: -0.032 < p.z < 0.016 and abs(n.z) < 0.5, z=(-0.032, 0.016))
 
     # Stock on its tube
     parts.append(buffer_tube(-0.262, -0.1, 0.0146, axis, m))
@@ -168,7 +168,7 @@ def rifle_silenced(m):
     guard = tube_guard(0.145, 0.334, 0.0235, axis, m["tan"], 8, 0.0204, [(a, 0.168, 0.312, 7, 0.0105, 0.0105) for a in (45, 90, 135, 225, 270, 315)])
     parts += [guard, rail(-0.104, 0.332, 0.0785, m["metal"]), lathe([(0.143, 0.021), (0.15, 0.021)], axis, m["metal"], sides=24), lathe([(0.145, 0.0165), (0.34, 0.0165)], axis, m["park"], sides=28), suppressor(0.336, 0.53, 0.0192, axis, m, "park", 0.0042)]
     parts += [column([P(0.246, 0.0355, 0.046, 0.0255, 0.008), P(0.246, 0.024, 0.038, 0.025, 0.0095), P(0.248, 0.002, 0.03, 0.0265, 0.0115), P(0.249, -0.024, 0.0315, 0.0275, 0.0125), P(0.249, -0.043, 0.0305, 0.0255, 0.012)], m["polymer"], 3, 4, 0.003)]
-    paint(parts[-1], m["stipple"], lambda p, n: -0.038 < p.z < 0.016 and abs(n.z) < 0.5)
+    paint(parts[-1], m["stipple"], lambda p, n: -0.038 < p.z < 0.016 and abs(n.z) < 0.5, z=(-0.038, 0.016))
     # Short adjustable stock with a hump for the cheek
     parts.append(buffer_tube(-0.262, -0.1, 0.0146, axis, m))
     stock = body([S(-0.288, -0.05, 0.0765, 0.034, 0.009, 0.0325, 0.011), S(-0.268, -0.049, 0.0785, 0.038, 0.0115, 0.0345, 0.012), S(-0.235, -0.022, 0.079, 0.0405, 0.013, 0.0355, 0.0125), S(-0.2, 0.018, 0.0775, 0.0395, 0.0125, 0.0355, 0.0115), S(-0.158, 0.0315, 0.0745, 0.036, 0.0115, 0.0345, 0.0105)], m["polymer"], 3, 4, 0.0015)

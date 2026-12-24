@@ -50,4 +50,5 @@ Stand der Liste des Besitzers. **Ursache** ist im Code geprüft.
 | Waffennamen nicht übersetzen | Fertig: ein englischer Name für alle Sprachen | Waffen |
 | Viel mehr Details an den Waffen | Gebaut: Gravuren, Griffe mit Fingermulden, Sichtfenster im Magazin, feinere Kanten, doppelte Auflösung in der eigenen Hand | Waffen |
 | Alle Waffen untereinander ausgewogen | Gemessen mit 60 Spielminuten je Waffe, 13 Waffen angepasst, siehe `docs/WAFFEN.md`. Mit Menschen zu prüfen | Waffen |
+| Map im Switch, wie auf dem Titel der Broschüre | Gebaut: „Switch“ mit zwei Zielbereichen, für alle Modi | Maps |
 | Zufällige Fallen | Später | später |

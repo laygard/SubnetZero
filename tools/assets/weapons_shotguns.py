@@ -14,7 +14,7 @@ def wood_stock(m, material="wood", toe=-0.094, comb=0.034, end=-0.366, front=-0.
         S(front + 0.025, 0.0, top, wrist * 1.08, 0.011, wrist * 1.08, 0.0095)]
     item = body(rows, m[material], 5, 5, 0.0015)
     if checker:
-        paint(item, m[checker], lambda p, n: abs(n.x) > 0.55 and -0.102 < p.y < -0.042 and -0.047 < p.z - 0.55 * (p.y + 0.07) < 0.020)
+        paint(item, m[checker], lambda p, n: abs(n.x) > 0.55 and -0.102 < p.y < -0.042 and -0.047 < p.z - 0.55 * (p.y + 0.07) < 0.020, y=(-0.102, -0.042), lines=[((0, -0.07, at), (0, -0.55, 1)) for at in (-0.047, 0.02)])
     return item
 
 
@@ -74,10 +74,10 @@ def shotgun_sawed(m):
         parts.append(strip([Vector(p) for p in ((y + 0.002, 0.011), (y - 0.0004, 0.002), (y + 0.0002, -0.006), (y + 0.0035, -0.013), (y + 0.0062, -0.016))], 0.0066, [0.006, 0.0054, 0.0046, 0.0038, 0.003], m["steel"], 0.0013))
     # Stock sawn off behind the hand: one can see the flat cut
     grip_ = column([P(-0.034, 0.0335, 0.043, 0.0395, 0.0115, 0.0365, 0.0125, -62), P(-0.0555, 0.0185, 0.0415, 0.034, 0.0135, 0.0335, 0.0145, -50), P(-0.0735, -0.0065, 0.0375, 0.0325, 0.0145, 0.0318, 0.0145, -38), P(-0.0895, -0.0355, 0.0385, 0.0328, 0.0145, 0.0322, 0.0145, -30), P(-0.1085, -0.0715, 0.0425, 0.0335, 0.0145, 0.0332, 0.0145, -28)], m["wood"], 4, 5, 0.0006)
-    paint(grip_, m["checker"], lambda p, n: abs(n.x) > 0.5 and -0.05 < p.z < -0.002)
+    paint(grip_, m["checker"], lambda p, n: abs(n.x) > 0.5 and -0.05 < p.z < -0.002, z=(-0.05, -0.002))
     parts += [grip_, slot_screw(-0.0545, 0.0275, 0.0166, m, 0.0034), slot_screw(-0.0545, 0.0275, 0.0166, m, 0.0034, -1)]
     fore = body([S(0.0645, 0.0165, 0.0475, 0.0445, 0.003, 0.043, 0.0145), S(0.09, 0.0145, 0.0495, 0.0475, 0.003, 0.046, 0.016), S(0.15, 0.0155, 0.0505, 0.0475, 0.003, 0.046, 0.0165), S(0.205, 0.0205, 0.0505, 0.0425, 0.003, 0.0405, 0.0145), S(0.226, 0.0305, 0.0505, 0.031, 0.003, 0.0285, 0.0095)], m["wood"], 3, 5, 0.0015)
-    paint(fore, m["checker"], lambda p, n: abs(n.x) > 0.35 and n.z < 0.35 and 0.092 < p.y < 0.182 and 0.018 < p.z < 0.0465)
+    paint(fore, m["checker"], lambda p, n: abs(n.x) > 0.35 and n.z < 0.35 and 0.092 < p.y < 0.182 and 0.018 < p.z < 0.0465, y=(0.092, 0.182), z=(0.018, 0.0465))
     parts += [fore, body([S(0.12, 0.0135, 0.0175, 0.0105, 0.0016), S(0.146, 0.0135, 0.0175, 0.0105, 0.0016)], m["steel"]), slot_screw(0, 0, 0, m, 0.003), number("shotgun_sawed", 0.034, 0.0445, 0.0055, 0.02485, m)]
     move(parts[-2], Matrix.Translation((0, 0.133, 0.0138)) @ Matrix.Rotation(math.radians(90), 4, "Y"))
     return parts, (0, 0.285, axis), (0, 0.16, 0.0)

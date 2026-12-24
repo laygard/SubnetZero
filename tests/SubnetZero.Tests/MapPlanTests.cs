@@ -12,7 +12,7 @@ namespace SubnetZero.Tests;
 internal static class MapPlanTests
 {
     // These maps have an invisible border around the whole area. The older ones only have walls.
-    private static readonly string[] m_Bordered = ["base:freibad", "base:karawanserei", "base:fischerdorf"];
+    private static readonly string[] m_Bordered = ["base:freibad", "base:karawanserei", "base:fischerdorf", "base:switch"];
 
     private static IEnumerable<GameMap> Bordered => TestMatch.BaseContent.Maps.Values.Where(map => m_Bordered.Contains(map.Id));
 

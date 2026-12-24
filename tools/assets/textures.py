@@ -469,6 +469,69 @@ def roof_tiles(folder):
     save(folder, "roof_tiles", base, 0.1 + 0.55 * round_top + 0.22 * fy * lip + 0.02 * fine, 0.9, depth=0.05)
 
 
+def plastic(folder):
+    """Molded plastic, almost white: a fine grain and a few scratches. The parts of the map bring the color."""
+    fine, soft = noise(121, 0.35, 60), noise(122, 1.7)
+    worn = smoothstep(0.35, 1.0, noise(123, 1.4, 3))
+    scratch = smoothstep(2.3, 3.0, noise(124, 0.5, 8, stretch=(14, 1), turn=0.5)) + smoothstep(2.4, 3.1, noise(125, 0.5, 8, stretch=(14, 1), turn=-0.8))
+    base = color((234, 236, 235)) * (1 + 0.012 * fine + 0.012 * soft - 0.05 * worn - 0.05 * np.clip(scratch, 0, 1))[..., None]
+    save(folder, "plastic", base, 0.5 + 0.05 * fine - 0.1 * np.clip(scratch, 0, 1), 0.46 + 0.05 * soft + 0.12 * worn, depth=0.002, meters=1.6)
+
+
+def circuit(folder):
+    """Printed circuit board: green-blue varnish over copper tracks in bundles, with plated holes."""
+    from PIL import Image, ImageDraw
+    random = np.random.default_rng(111)
+    fine = 2
+    size = SIZE * fine
+    tracks, rings, holes = (Image.new("L", (size, size)) for _ in range(3))
+    draw, draw_ring, draw_hole = (ImageDraw.Draw(image) for image in (tracks, rings, holes))
+    step = size // 64
+
+    def everywhere(paint):
+        # Whatever leaves the picture on one side comes back on the other.
+        for dx in (-size, 0, size):
+            for dy in (-size, 0, size):
+                paint(dx, dy)
+
+    taken, placed = np.zeros((128, 128), dtype=bool), 0
+    for _ in range(900):
+        x, y = random.integers(0, 64, 2) * step
+        count, first, second, side = int(random.integers(2, 7)), int(random.integers(8, 22)) * step, int(random.integers(8, 24)) * step, int(random.choice((-1, 1)))
+        slope, upright = int(random.integers(3, 9)) * step, random.random() < 0.5
+        bundle = []
+        for i in range(count):
+            o = i * step * 1.5
+            points = [(x + o, y), (x + o, y + first - side * o * 0.41), (x + o + side * slope, y + first - side * o * 0.41 + slope), (x + o + side * slope, y + first + slope + second)]
+            points = [(b, a) for a, b in points] if upright else points
+            bundle.append(points)
+        # Tracks of one layer never cross. A small picture shows what is taken already.
+        trial = Image.new("L", (128, 128))
+        pen = ImageDraw.Draw(trial)
+        share = 128 / size
+        for points in bundle:
+            everywhere(lambda dx, dy: pen.line([((a + dx) * share, (b + dy) * share) for a, b in points], fill=255, width=6))
+        trial = np.asarray(trial) > 0
+        if (trial & taken).any():
+            continue
+        taken |= trial
+        placed += 1
+        for points in bundle:
+            everywhere(lambda dx, dy: draw.line([(a + dx, b + dy) for a, b in points], fill=255, width=round(step * 0.5), joint="curve"))
+            for a, b in (points[0], points[-1]):
+                everywhere(lambda dx, dy: draw_ring.ellipse((a + dx - step * 0.55, b + dy - step * 0.55, a + dx + step * 0.55, b + dy + step * 0.55), fill=255))
+                everywhere(lambda dx, dy: draw_hole.ellipse((a + dx - step * 0.25, b + dy - step * 0.25, a + dx + step * 0.25, b + dy + step * 0.25), fill=255))
+        if placed == 22:
+            break
+    track, ring, hole = (np.asarray(image.resize((SIZE, SIZE), Image.LANCZOS), dtype=float) / 255 for image in (tracks, rings, holes))
+    small, soft, dust = noise(112, 0.6, 30), noise(113, 1.6), smoothstep(0.3, 1.0, noise(114, 1.4, 3))
+    base = mix(color((26, 78, 88)), color((58, 124, 132)), track[..., None]) * (1 + 0.02 * small + 0.05 * soft)[..., None]
+    base = mix(base, color((206, 168, 84)), ring[..., None])
+    base = mix(base, color((14, 22, 24)), hole[..., None])
+    base = mix(base, color((150, 156, 150)), (0.14 * dust * (1 - ring))[..., None])
+    save(folder, "circuit", base, 0.4 + 0.25 * np.maximum(track, ring) - 0.4 * hole + 0.01 * small, 0.42 + 0.22 * dust - 0.1 * ring, ring * (1 - hole), depth=0.006, meters=5.0)
+
+
 if __name__ == "__main__":
     target = sys.argv[1]
     os.makedirs(target, exist_ok=True)
@@ -491,3 +554,5 @@ if __name__ == "__main__":
     tiles(target)
     grass(target)
     roof_tiles(target)
+    circuit(target)
+    plastic(target)

@@ -144,6 +144,7 @@ internal static class BodyTests
             ("base:freibad", [SurfaceKind.Grass, SurfaceKind.Tiles, SurfaceKind.Concrete, SurfaceKind.Water]),
             ("base:fischerdorf", [SurfaceKind.Wood, SurfaceKind.Concrete]),
             ("base:power_plant", [SurfaceKind.Concrete]),
+            ("base:switch", [SurfaceKind.Tiles, SurfaceKind.Concrete, SurfaceKind.Metal]),
         })
         {
             GameMap map = TestMatch.BaseContent.Maps[id];
@@ -167,7 +168,7 @@ internal static class BodyTests
     [Test]
     public static void WallsOfTheMapsAreKnown()
     {
-        foreach (string id in (string[])["base:karawanserei", "base:freibad", "base:fischerdorf", "base:power_plant"])
+        foreach (string id in (string[])["base:karawanserei", "base:freibad", "base:fischerdorf", "base:power_plant", "base:switch"])
         {
             GameMap map = TestMatch.BaseContent.Maps[id];
             SurfaceMap surfaces = Read(map);

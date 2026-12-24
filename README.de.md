@@ -34,11 +34,11 @@ Das Spiel ist nicht signiert, deshalb warnt Windows beim ersten Start: **Weitere
 
 Bis zu 32 Spieler, Bots zählen mit. In Taktik, Deathmatch und Gun Game füllen sie leere Plätze.
 
-## Sechs Maps, alle selbst gebaut
+## Sieben Maps, alle selbst gebaut
 
 <img src="docs/bilder/maps-de.jpg" alt="Karawanserei, Fischerdorf, Freibad und Kraftwerk" width="100%">
 
-Dazu Arena und Testhalle für schnelle Runden. Stühle, Kisten, Flaschen und Gasflaschen gehen kaputt, und in Prop Hunt ist eins davon vielleicht dein Sitznachbar.
+In **Switch** kämpfst du als Winzling in einem aufgeschraubten Netzwerk-Switch, zwischen Chips und Kondensatoren. Dazu Arena und Testhalle für schnelle Runden. Stühle, Kisten, Flaschen und Gasflaschen gehen kaputt, und in Prop Hunt ist eins davon vielleicht dein Sitznachbar.
 
 ## 39 Waffen und ein Huhn
 

@@ -11,7 +11,7 @@ from geometry import linear, quads, unit
 from map_kit import mesh
 
 PAINTED = ("decals", "markings", "wear")
-PLAIN = ("pane", "lamp", "glow", "water")
+PLAIN = ("pane", "lamp", "glow", "led", "monitor", "water")
 SOFT = ("leaves", "fronds")
 
 

@@ -34,3 +34,12 @@ Woher du das Spiel bekommst, steht in der [Anleitung zu Phase 1](TEST-PHASE-1.md
 | 1 | Einen Bot erschießen | Er fällt je nach Richtung und Stärke des Treffers und bleibt 20 Sekunden liegen |
 | 2 | Auf Holz, Metall, Fliesen und Beton schießen | Verschiedene Splitter, Löcher und Klänge |
 | 3 | Optionen → Blut, Leichen, Späße | Alles lässt sich abschalten |
+
+## Map „Switch“
+
+| Nr. | Schritt | Erwartet |
+|:---:|---|---|
+| 1 | Taktik-Modus mit Bots auf „Switch“ | Angreifer starten in den mittleren Buchsen, Verteidiger zwischen den Zielbereichen |
+| 2 | Durch alle acht Buchsen laufen | Sie sind innen verbunden, durch die leeren sieht man den Tisch |
+| 3 | Über die Keramikteile auf den großen Chip steigen | Guter Überblick, aber keine Deckung |
+| 4 | Nach oben schauen | Bildschirm, Tastatur, Tasse und Regal des LAN-Tischs |

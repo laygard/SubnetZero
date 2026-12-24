@@ -374,7 +374,7 @@ def soft_noise(points, size, seed):
                 result = result + weight * table[(cell[:, 0] + x) % 32, (cell[:, 1] + y) % 32, (cell[:, 2] + z) % 32]
     return result
 
-FLAT = ("decals", "markings", "wear", "pane", "lamp", "glow", "window", "water")
+FLAT = ("decals", "markings", "wear", "pane", "lamp", "glow", "led", "monitor", "window", "water")
 
 
 def shade_corners(rays=28, distance=2.2):
@@ -391,7 +391,7 @@ def shade_corners(rays=28, distance=2.2):
     directions = np.stack([flat * np.cos(turn), flat * np.sin(turn), height], 1)
     known = {}
     for piece in mesh.pieces:
-        if piece["material"] in ("pane", "lamp", "glow", "water"):
+        if piece["material"] in ("pane", "lamp", "glow", "led", "monitor", "water"):
             continue
         reach = distance * (3 if piece["group"] == "far" else 1)
         light = np.empty(len(piece["positions"]))
@@ -507,5 +507,7 @@ def materials():
         "cloth": {"pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": 0.95}, "doubleSided": True},
         "water": {"pbrMetallicRoughness": {"baseColorFactor": [0.10, 0.42, 0.52, 0.42], "metallicFactor": 0.1, "roughnessFactor": 0.05}, "alphaMode": "BLEND"},
         "lamp": {"pbrMetallicRoughness": {"metallicFactor": 0}, "emissiveFactor": [1.0, 0.9, 0.72], "extensions": {"KHR_materials_emissive_strength": {"emissiveStrength": 3.0}}},
+        "led": {"pbrMetallicRoughness": {"baseColorFactor": [0.2, 0.9, 0.35, 1], "metallicFactor": 0, "roughnessFactor": 0.3}, "emissiveFactor": [0.12, 1.0, 0.3], "extensions": {"KHR_materials_emissive_strength": {"emissiveStrength": 2.2}}},
+        "monitor": {"pbrMetallicRoughness": {"baseColorFactor": [0.9, 0.62, 0.02, 1], "metallicFactor": 0, "roughnessFactor": 0.4}, "emissiveFactor": [0.95, 0.6, 0.0], "extensions": {"KHR_materials_emissive_strength": {"emissiveStrength": 0.9}}},
         "glow": {"pbrMetallicRoughness": {"baseColorFactor": [0.34, 0.29, 0.22, 1], "metallicFactor": 0, "roughnessFactor": 0.3}, "emissiveFactor": [1.0, 0.72, 0.4], "extensions": {"KHR_materials_emissive_strength": {"emissiveStrength": 0.28}}},
     }
