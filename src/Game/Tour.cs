@@ -62,7 +62,7 @@ internal sealed class Tour(Main main, bool isShort, string role)
             ("lane", new(-19, 3.25f, -1.2f), new(0, 3.4f, -3.4f)),
             ("quay", new(-3.5f, 1.65f, 9.6f), new(-16, 1.9f, 11.5f)),
             ("square", new(-3, 4.85f, -11.8f), new(8, 6.4f, -20)),
-            ("chickens", new(-3, 4.85f, -11.8f), new(3, 3.4f, -17)),
+            ("chickens", new(9.5f, 4.7f, -12), new(19, 3.1f, -14.6f)),
             ("beach", new(25, 1.65f, 9), new(36, 1, 12.5f)),
             ("alley", new(-23, 3.25f, -1), new(-34, 2.6f, -2.8f)),
         ],
