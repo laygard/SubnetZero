@@ -49,5 +49,5 @@ Stand der Liste des Besitzers. **Ursache** ist im Code geprüft.
 | Spielereien mit der Waffe | Gebaut: Taste `F` | Waffen |
 | Waffennamen nicht übersetzen | Fertig: ein englischer Name für alle Sprachen | Waffen |
 | Viel mehr Details an den Waffen | Als Nächstes | Waffen |
-| Alle Waffen untereinander ausgewogen | Als Nächstes: lange Messung, dann Werte anpassen | Waffen |
+| Alle Waffen untereinander ausgewogen | Gemessen mit 60 Spielminuten je Waffe, 13 Waffen angepasst, siehe `docs/WAFFEN.md`. Mit Menschen zu prüfen | Waffen |
 | Zufällige Fallen | Später | später |

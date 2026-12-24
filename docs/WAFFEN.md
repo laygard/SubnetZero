@@ -1,52 +1,53 @@
 # Waffen im Vergleich
 
-Erzeugt mit `dotnet run -c Release --project tests/SubnetZero.Tests -- --balance 4 tabelle.md`. Die Werte helfen, Ausreißer zu finden. Echte Runden ersetzen sie nicht.
+Erzeugt mit `dotnet run -c Release --project tests/SubnetZero.Tests -- --balance 60 tabelle.md`. Die Werte helfen, Ausreißer zu finden. Echte Runden ersetzen sie nicht.
 
 - **Bis zum Kill:** gerechnet, lauter Treffer auf die Brust ohne Weste. „sofort“ heißt, ein Treffer reicht.
-- **Treffer, Kopf, Anteil:** gemessen. Je Waffe kämpfen acht mittelstarke Bots vier Spielminuten in der Arena. Die eine Hälfte hat die Waffe, die andere den Allrounder Kestrel R5. 50 % heißt gleich stark.
+- **Treffer, Kopf, Anteil:** gemessen. Je Waffe kämpfen acht mittelstarke Bots 60 Spielminuten in der Arena. Die eine Hälfte hat die Waffe, die andere den Allrounder Kestrel R5. 50 % heißt gleich stark.
 - Bots zielen ab 14 m über Kimme und Korn und gleichen den Rückstoß nur zum Teil aus.
 - Bots halten Abstand. Schrotflinten, Nahkampf und Flammenwerfer schneiden deshalb schlechter ab als bei Menschen, die sich anschleichen.
 - Armbrust und Granatwerfer benutzen Bots nicht.
-- Vier Minuten sind wenig. Unterschiede von einigen Prozentpunkten sind Zufall.
+- Unterschiede von ein bis zwei Prozentpunkten sind Zufall.
+- Ziel: In jeder Klasse bringt mehr Geld auch mehr, und niemand gewinnt nur wegen der Waffe.
 
 | Waffe | Preis | Schaden | Bis zum Kill auf 10 m | auf 30 m | Treffer der Bots | davon Kopf | Anteil der Kills gegen den Allrounder |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Finch 9 | 200 | 26 | 0.60 s | 0.60 s | 29 % | 19 % | 49 % |
-| Owlet 9 | 300 | 25 | 0.63 s | 0.79 s | 26 % | 25 % | 43 % |
-| Woodpecker 9 | 400 | 23 | 0.62 s | 0.77 s | 22 % | 23 % | 40 % |
-| Duet 9 | 500 | 27 | 0.50 s | 0.62 s | 21 % | 29 % | 50 % |
-| Hornet 9 | 700 | 22 | 0.35 s | 0.42 s | 21 % | 27 % | 35 % |
-| Mule 44 | 800 | 54 | 0.40 s | 0.80 s | 32 % | 19 % | 40 % |
-| Ferret 12 | 1000 | 12 × 16 | 3.10 s | – | 71 % | 33 % | 14 % |
-| Beaver 12 | 1200 | 9 × 17 | 0.88 s | > 10 s | 69 % | 39 % | 26 % |
-| Marten 12 | 1700 | 9 × 14 | 0.60 s | > 10 s | 67 % | 28 % | 25 % |
-| Glutton 12 | 2000 | 9 × 11 | 0.86 s | > 10 s | 55 % | 30 % | 20 % |
-| Midge 45 | 1000 | 26 | 0.41 s | 0.52 s | 27 % | 27 % | 43 % |
-| Wasp 9 | 1200 | 23 | 0.30 s | 0.45 s | 24 % | 26 % | 41 % |
-| Moth 9 | 1500 | 23 | 0.34 s | 0.51 s | 23 % | 26 % | 41 % |
-| Dragonfly 10 | 1700 | 20 | 0.29 s | 0.40 s | 27 % | 23 % | 36 % |
-| Locust 9 | 2000 | 22 | 0.40 s | 0.48 s | 24 % | 26 % | 41 % |
-| Stingray 5 | 2300 | 24 | 0.28 s | 0.35 s | 24 % | 24 % | 42 % |
-| Owl A1 | 1800 | 29 | 0.29 s | 0.29 s | 22 % | 22 % | 46 % |
-| Jackdaw B2 | 2000 | 27 | 0.25 s | 0.33 s | 22 % | 24 % | 45 % |
-| Kestrel R5 | 2700 | 31 | 0.27 s | 0.27 s | 23 % | 21 % | – |
-| Boar R7 | 2900 | 36 | 0.20 s | 0.20 s | 19 % | 20 % | 53 % |
-| Nightjar S4 | 3000 | 30 | 0.29 s | 0.29 s | 24 % | 18 % | 48 % |
-| Crane B3 | 2300 | 31 | 0.44 s | 0.44 s | 21 % | 19 % | 52 % |
-| Sparrowhawk V8 | 3300 | 32 | 0.30 s | 0.30 s | 22 % | 24 % | 49 % |
-| Heron 30 | 1700 | 76 | 1.15 s | 1.15 s | 33 % | 17 % | 28 % |
-| Ocelot 38 | 2000 | 64 | 0.63 s | 0.63 s | 31 % | 19 % | 38 % |
-| Goshawk A2 | 3500 | 68 | 0.29 s | 0.29 s | 25 % | 31 % | 55 % |
-| Buzzard D8 | 4000 | 72 | 0.32 s | 0.32 s | 28 % | 15 % | 55 % |
-| Horizon 50 | 4700 | 115 | sofort | sofort | 31 % | 15 % | 42 % |
-| Hamster L5 | 2500 | 29 | 0.24 s | 0.24 s | 25 % | 23 % | 54 % |
-| Walrus M6 | 4000 | 35 | 0.18 s | 0.27 s | 22 % | 24 % | 55 % |
-| Buffalo X9 | 5200 | 29 | 0.73 s | 0.73 s | 25 % | 26 % | 39 % |
-| Messer | 0 | 45 | – | – | 78 % | 32 % | 11 % |
-| Machete | 100 | 65 | – | – | 85 % | 39 % | 15 % |
-| Brechstange | 200 | 52 | – | – | 76 % | 32 % | 19 % |
-| Axt | 300 | 95 | – | – | 84 % | 35 % | 13 % |
-| Elektroschocker | 200 | 180 | – | – | 100 % | 29 % | 19 % |
+| Finch 9 | 200 | 26 | 0.60 s | 0.60 s | 26 % | 25 % | 44 % |
+| Owlet 9 | 300 | 25 | 0.63 s | 0.79 s | 25 % | 27 % | 40 % |
+| Woodpecker 9 | 400 | 23 | 0.62 s | 0.77 s | 22 % | 25 % | 41 % |
+| Duet 9 | 500 | 27 | 0.50 s | 0.62 s | 21 % | 27 % | 44 % |
+| Hornet 9 | 600 | 23 | 0.28 s | 0.42 s | 21 % | 30 % | 37 % |
+| Mule 44 | 700 | 54 | 0.36 s | 0.73 s | 32 % | 20 % | 39 % |
+| Ferret 12 | 1000 | 12 × 16 | 3.10 s | – | 67 % | 31 % | 12 % |
+| Beaver 12 | 1200 | 9 × 17 | 0.88 s | > 10 s | 70 % | 37 % | 26 % |
+| Marten 12 | 1700 | 9 × 14 | 0.60 s | > 10 s | 67 % | 33 % | 27 % |
+| Glutton 12 | 2000 | 9 × 12 | 0.64 s | > 10 s | 55 % | 34 % | 22 % |
+| Midge 45 | 1000 | 26 | 0.41 s | 0.52 s | 27 % | 24 % | 41 % |
+| Wasp 9 | 1200 | 23 | 0.30 s | 0.45 s | 26 % | 24 % | 43 % |
+| Moth 9 | 1500 | 23 | 0.34 s | 0.51 s | 24 % | 26 % | 42 % |
+| Dragonfly 10 | 1500 | 21 | 0.29 s | 0.40 s | 26 % | 24 % | 40 % |
+| Locust 9 | 1900 | 22 | 0.40 s | 0.48 s | 24 % | 27 % | 42 % |
+| Stingray 5 | 2200 | 25 | 0.28 s | 0.35 s | 24 % | 25 % | 44 % |
+| Owl A1 | 1800 | 29 | 0.29 s | 0.29 s | 23 % | 25 % | 50 % |
+| Jackdaw B2 | 2100 | 27 | 0.25 s | 0.33 s | 21 % | 25 % | 49 % |
+| Kestrel R5 | 2700 | 31 | 0.27 s | 0.27 s | 24 % | 23 % | – |
+| Boar R7 | 2900 | 36 | 0.20 s | 0.20 s | 21 % | 25 % | 52 % |
+| Nightjar S4 | 3000 | 30 | 0.29 s | 0.29 s | 23 % | 23 % | 47 % |
+| Crane B3 | 2500 | 31 | 0.47 s | 0.47 s | 22 % | 19 % | 52 % |
+| Sparrowhawk V8 | 3300 | 32 | 0.30 s | 0.30 s | 21 % | 24 % | 50 % |
+| Heron 30 | 1700 | 76 | 1.03 s | 1.03 s | 32 % | 18 % | 33 % |
+| Ocelot 38 | 2000 | 64 | 0.63 s | 0.63 s | 32 % | 18 % | 40 % |
+| Goshawk A2 | 3500 | 68 | 0.29 s | 0.29 s | 24 % | 26 % | 49 % |
+| Buzzard D8 | 4000 | 72 | 0.32 s | 0.32 s | 28 % | 20 % | 54 % |
+| Horizon 50 | 4700 | 115 | sofort | sofort | 34 % | 18 % | 42 % |
+| Hamster L5 | 3100 | 29 | 0.24 s | 0.24 s | 23 % | 22 % | 54 % |
+| Walrus M6 | 3900 | 35 | 0.18 s | 0.27 s | 23 % | 23 % | 53 % |
+| Buffalo X9 | 4700 | 29 | 0.53 s | 0.53 s | 26 % | 26 % | 43 % |
+| Messer | 0 | 45 | – | – | 72 % | 38 % | 14 % |
+| Machete | 100 | 65 | – | – | 82 % | 36 % | 16 % |
+| Brechstange | 200 | 52 | – | – | 72 % | 34 % | 16 % |
+| Axt | 300 | 95 | – | – | 84 % | 28 % | 15 % |
+| Elektroschocker | 200 | 180 | – | – | 94 % | 18 % | 21 % |
 | Armbrust | 1500 | 96 | 3.00 s | 3.00 s | – | – | – |
 | Granatwerfer | 3500 | 110 | sofort | sofort | – | – | – |
-| Flammenwerfer | 4000 | 3 × 6 | – | – | 72 % | 32 % | 20 % |
+| Flammenwerfer | 2800 | 3 × 6 | – | – | 73 % | 27 % | 18 % |
