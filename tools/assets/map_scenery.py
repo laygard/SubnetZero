@@ -183,8 +183,8 @@ def palm(x, z, y=0.0, height=6.0, tint=(104, 128, 62), fronds=15, plan=None, dat
         plan.hidden((x - 0.25, y - 0.05, z - 0.25), (x + 0.25, y + height, z + 0.25), "round")
 
 
-def hedge(plan, x0, z0, x1, z1, height, y=0.0, tint=(120, 156, 92), step=0.5, collide=True):
-    """Trimmed hedge: a box with an uneven surface and leaves that stand out a little."""
+def hedge(plan, x0, z0, x1, z1, height, y=0.0, tint=(120, 156, 92), step=0.5, collide=True, sides="-x+x-z+z+y"):
+    """Trimmed hedge: a box with an uneven surface and leaves that stand out a little. sides: where leaves grow."""
     start = len(mesh.pieces)
     mesh.box((x0 + 0.04, y, z0 + 0.04), (x1 - 0.04, y + height - 0.03, z1 - 0.04), GRASS, tint, 0.06, step, ("-y",))
     for piece in mesh.pieces[start:]:
@@ -195,6 +195,8 @@ def hedge(plan, x0, z0, x1, z1, height, y=0.0, tint=(120, 156, 92), step=0.5, co
     low, high = np.array((x0, y, z0)), np.array((x1, y + height, z1))
     sizes = [((x1 - x0) * height, 2, -1), ((x1 - x0) * height, 2, 1), ((z1 - z0) * height, 0, -1), ((z1 - z0) * height, 0, 1), ((x1 - x0) * (z1 - z0), 1, 1)]
     for size, axis, side in sizes:
+        if ("+" if side > 0 else "-") + "xyz"[axis] not in sides:
+            continue
         count = max(4, round(size * (56 if height < 2 else 34)))
         places = random.uniform(low + 0.1, high - 0.08, (count, 3))
         places[:, axis] = (high if side > 0 else low)[axis] - side * random.uniform(0.02, 0.1, count)
