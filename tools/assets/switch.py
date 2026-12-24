@@ -332,7 +332,7 @@ PLUGGED = {0: (226, 230, 232), 2: (216, 58, 44), 3: (62, 72, 78), 5: (46, 128, 2
 
 def sockets():
     """Eight sockets side by side. Inside they are one long room, light falls in where no cable is plugged in."""
-    shell = (196, 206, 210)
+    shell = (226, 232, 234)
     # The wall to the outside
     for i in range(8):
         x0, x1 = -SIDE + i * PITCH, -SIDE + (i + 1) * PITCH
@@ -376,11 +376,17 @@ def sockets():
         # Golden springs hang from the ceiling and end at the plug.
         for k in range(8):
             x = middle - 1.4 + k * 0.4
-            mesh.tube([(x, LID - 0.05, FRONT + 1.4), (x, LID - 0.12, FRONT + 2.4), (x, 3.45, SOUTH - 0.9), (x, 3.6, SOUTH - 0.35)], 0.06, METAL, GOLD, 6, 0.2)
+            mesh.tube([(x, LID - 0.05, FRONT + 0.5), (x, LID - 0.12, FRONT + 1.6), (x, 3.45, SOUTH - 0.9), (x, 3.6, SOUTH - 0.35)], 0.06, METAL, GOLD, 6, 0.2)
         mesh.box((middle - 0.6, LID - 0.07, FRONT + 0.7), (middle + 0.6, LID, FRONT + 0.95), METAL, DARK, 0)
         mesh.box((middle - 0.55, LID - 0.09, FRONT + 0.74), (middle + 0.55, LID - 0.06, FRONT + 0.91), "lamp")
         ground("grime", middle + random.uniform(-1, 1), FRONT + 2.8, 2.6, 2.2, random.uniform(0, 360), alpha=0.5)
-    plan.solid((-SIDE, LID, FRONT - 0.25), (SIDE, LID + 0.2, SOUTH), METAL, shell, 0.03, 1.4)
+    # The roof is open above every socket, or it would be dark in there.
+    y0, y1, z0, z1 = LID, LID + 0.2, FRONT + 0.8, SOUTH - 1.4
+    plan.solid((-SIDE, y0, FRONT - 0.25), (SIDE, y1, z0), METAL, shell, 0, 1.4)
+    plan.solid((-SIDE, y0, z1), (SIDE, y1, SOUTH), METAL, shell, 0, 1.4)
+    for i in range(9):
+        x = -SIDE + i * PITCH
+        plan.solid((max(x - 1.1, -SIDE), y0, z0), (min(x + 1.1, SIDE), y1, z1), METAL, shell, 0, 1.4)
 
 
 def plug(x, tint):
@@ -624,7 +630,7 @@ def main():
         Walk(plan).picture(sys.argv[sys.argv.index("--plan") + 1], 18)
         return
     surroundings()
-    plan.finish(folder, rays, large=1.2, narrow=3.4, amount=0.0, high=0.0)
+    plan.finish(folder, rays, large=1.2, narrow=3.4, amount=0.0, high=0.0, dark=0.6)
 
 
 if __name__ == "__main__":

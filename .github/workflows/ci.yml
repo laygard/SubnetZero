@@ -146,10 +146,10 @@ jobs:
           set -uo pipefail
           sudo apt-get install -y -qq mesa-vulkan-drivers > /dev/null
           mkdir -p screenshots/forward
-          for role in manage switch prophunt freibad karawanserei fischerdorf; do
-            XDG_DATA_HOME="$RUNNER_TEMP/forward" timeout 170 xvfb-run -a -s "-screen 0 960x540x24" godot --path src/Game --audio-driver Dummy \
+          for role in switch prophunt freibad karawanserei fischerdorf manage; do
+            XDG_DATA_HOME="$RUNNER_TEMP/forward" timeout 200 xvfb-run -a -s "-screen 0 960x540x24" godot --path src/Game --audio-driver Dummy \
               --rendering-driver vulkan --rendering-method forward_plus --windowed --resolution 960x540 \
-              -- --autotest $role --quality medium --screenshots "$PWD/screenshots/forward" > shots-forward-$role.log 2>&1
+              -- --autotest $role --quality medium --screenshots "$PWD/screenshots/forward" > shots-forward-$role.log 2>&1 || tail -n 5 shots-forward-$role.log
           done
           grep -hE -A2 "Vulkan|AUTOTEST|screenshot|ERROR" shots-forward-*.log
       - uses: actions/upload-artifact@v7

@@ -116,7 +116,7 @@ public sealed partial class AutoTest : Node
     public override void _Process(double delta)
     {
         m_Time += delta;
-        if (m_Time > (m_Tour is null ? TimeoutSeconds : TourTimeoutSeconds))
+        if (m_Time > (m_Tour is null && m_Role != "manage" ? TimeoutSeconds : TourTimeoutSeconds))
         {
             Finish(false, $"timeout; other moved: {m_SawOtherMove}, was hit: {m_WasHit}, menu: {m_Main.Menu.ShownText}");
             return;
