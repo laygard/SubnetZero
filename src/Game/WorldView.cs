@@ -522,6 +522,13 @@ public sealed partial class WorldView : Node3D
         }
     }
 
+    /// <summary>Something has broken, and its parts lie around until the next round.</summary>
+    public void Litter(DecorPiece piece)
+    {
+        (int amount, Vector3 shape, Color color) = DecorView.RemainsOf(piece.Type);
+        m_Impacts.Litter(ToGodot(piece.Center), 0.35f + (piece.Type.Extent.X * 0.7f), amount, shape, color);
+    }
+
     /// <summary>For the pictures of the automatic tour: many shots at one place, an explosion beside it, and steps in water.</summary>
     public void Demolish(Vector3 eye, Vector3 target)
     {

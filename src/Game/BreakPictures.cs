@@ -58,7 +58,7 @@ public static class BreakPictures
         float length = 0.42f + (0.62f * Fractal(x * 13, 3.3f + Mathf.Sign(y), 12));
         float across = Mathf.Abs(x) / (0.42f + (0.12f * Fractal(2.2f, y * 6, 13)));
         float along = Mathf.Abs(y) / length;
-        float inside = 1 - Mathf.Max(across, along);
+        float inside = 1 - Mathf.Sqrt((across * across) + (along * along));
         if (inside < 0)
         {
             return (new Color(0.5f, 0.35f, 0.2f, 0), 0);

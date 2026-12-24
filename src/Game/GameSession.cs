@@ -336,6 +336,7 @@ public sealed partial class GameSession : Node3D
                     break;
                 case DecorBrokenMessage broken when broken.Index < m_Client.Decor.Count:
                     DecorPiece piece = m_Client.Decor[broken.Index];
+                    m_World.Litter(piece);
                     if (m_Decor.Burst(piece, WorldView.ToGodot(broken.Direction)))
                     {
                         PlayAt(DecorView.SoundOf(piece.Type), piece.Center, DecorView.DistanceOf(piece.Type));

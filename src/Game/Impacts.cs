@@ -256,6 +256,21 @@ public sealed partial class Impacts : Node3D
         }
     }
 
+    /// <summary>Parts of something that has broken fall to the ground around it.</summary>
+    /// <param name="shape">Size of the largest part.</param>
+    public void Litter(Vector3 middle, float radius, int count, Vector3 shape, Color color)
+    {
+        for (int i = 0; i < count && m_Map is not null; i++)
+        {
+            Vector3 way = new Vector3(0, 0, radius * (0.2f + (GD.Randf() * 1.3f))).Rotated(Vector3.Up, GD.Randf() * Mathf.Tau);
+            way *= Surface(middle, way.Normalized(), way.Length()) is null ? 1 : 0.1f;
+            if (Surface(middle + way, Vector3.Down, 6) is (Vector3 ground, Vector3 up) && up.Y > 0.9f && GroundAt(ground) != SurfaceKind.Water)
+            {
+                m_Chunks.Add(middle, ground, shape * (0.35f + (GD.Randf() * 0.6f)), color * Tone(1));
+            }
+        }
+    }
+
     private static Color Tone(float alpha)
     {
         float tone = 0.86f + (GD.Randf() * 0.14f);

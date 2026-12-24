@@ -155,6 +155,13 @@ public sealed partial class DecorView : Node3D
     }
 
     /// <summary>How many parts, and their shape compared to the whole thing.</summary>
+    /// <summary>What stays on the ground: number of pieces, size of the largest and color.</summary>
+    public static (int Amount, Vector3 Shape, Color Color) RemainsOf(DecorInfo type)
+    {
+        (int amount, Vector3 shape) = PartsOf(type.Kind);
+        return (amount / 2, shape * EdgeOf(type), ColorOf(type));
+    }
+
     private static (int Amount, Vector3 Shape) PartsOf(DecorMaterial kind) => kind switch
     {
         DecorMaterial.Wood => (20, new Vector3(0.09f, 0.05f, 0.42f)),
