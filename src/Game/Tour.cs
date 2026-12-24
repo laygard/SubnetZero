@@ -24,6 +24,8 @@ internal sealed class Tour(Main main, bool isShort, string role)
             ("overview", new(24, 17, 24), new(-1, -2, -2)),
             ("pool", new(-11.4f, 1.65f, 8), new(5, 0.2f, -6)),
             ("kiosk", new(6.5f, 1.65f, 4.4f), new(14, 1.4f, 12)),
+            ("street", new(-15, 1.65f, -12.5f), new(-23, 1.2f, -25)),
+            ("meadow", new(2, 1.65f, 14), new(6, 1.2f, 30)),
             ("cubicles", new(-17.3f, 1.65f, 7.4f), new(-19.6f, 1.2f, -6)),
         ],
         ["karawanserei"] =
@@ -31,6 +33,8 @@ internal sealed class Tour(Main main, bool isShort, string role)
             ("overview", new(34, 30, 44), new(-4, 0, -2)),
             ("bazaar", new(26.5f, 1.65f, -1.5f), new(5, 1.8f, -1)),
             ("cistern", new(-5.2f, 1.65f, 10.8f), new(-12, 0.2f, 20)),
+            ("road", new(33, 1.65f, -1), new(44, 1.5f, -6)),
+            ("river", new(16, 1.65f, 13.6f), new(21, 0.6f, 30)),
             ("portal", new(-1.6f, 1.65f, 0.6f), new(-5.6f, 2.9f, -8)),
         ],
         ["power_plant"] =
@@ -58,6 +62,9 @@ internal sealed class Tour(Main main, bool isShort, string role)
             ("lane", new(-19, 3.25f, -1.2f), new(0, 3.4f, -3.4f)),
             ("quay", new(-3.5f, 1.65f, 9.6f), new(-16, 1.9f, 11.5f)),
             ("square", new(-3, 4.85f, -11.8f), new(8, 6.4f, -20)),
+            ("chickens", new(-3, 4.85f, -11.8f), new(3, 3.4f, -17)),
+            ("beach", new(25, 1.65f, 9), new(36, 1, 12.5f)),
+            ("alley", new(-23, 3.25f, -1), new(-34, 2.6f, -2.8f)),
         ],
     };
 
