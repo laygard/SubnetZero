@@ -2,7 +2,7 @@
   "id": "base:freibad",
   "nameKey": "map.freibad",
   "model": "assets/maps/freibad.glb",
-  "light": {"wet": 0.3, "sunHeight": 56, "sunYaw": -28, "sunColor": "#fff3df", "sunEnergy": 1.7, "ambient": 0.9, "zenithColor": "#1f55a8", "horizonColor": "#b3d0e6", "clouds": 0.3, "hazeColor": "#bccbd8", "haze": 0.7},
+  "light": {"wet": 0.3, "sunHeight": 56, "sunYaw": -28, "sunColor": "#fff3df", "sunEnergy": 1.7, "ambient": 0.9, "zenithColor": "#1f55a8", "horizonColor": "#b3d0e6", "clouds": 0.3, "hazeColor": "#bccbd8", "haze": 0.7, "lamps": [{"position": [-22.6, 2.17, -2.0], "range": 7}, {"position": [-22.6, 2.17, 3.0], "range": 7}, {"position": [-22.6, 2.17, -7.0], "range": 7}, {"position": [18.06, 2.77, -9.4], "range": 7}, {"position": [18.06, 2.77, -17.6], "range": 7}, {"position": [-15.6, 2.17, -2.0], "range": 7}, {"position": [-15.6, 2.17, 3.0], "range": 7}, {"position": [-15.6, 2.17, -7.0], "range": 7}]},
   "boxes": [
     {"center": [-19, -1.1, -4], "size": [12, 2.2, 30], "material": "base:concrete", "visible": false},
     {"center": [6, -1.1, -18.85], "size": [38, 2.2, 0.3], "material": "base:concrete", "visible": false},
