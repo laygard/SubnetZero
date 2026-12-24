@@ -33,6 +33,18 @@ internal sealed class Tour(Main main, bool isShort, string role)
             ("cistern", new(-5.2f, 1.65f, 10.8f), new(-12, 0.2f, 20)),
             ("portal", new(-1.6f, 1.65f, 0.6f), new(-5.6f, 2.9f, -8)),
         ],
+        ["power_plant"] =
+        [
+            ("overview", new(30, 26, 40), new(-3, 0, -4)),
+            ("site-a", new(17.5f, 4.4f, -4), new(27, 0.6f, -14)),
+            ("site-b", new(-17, 5, -3), new(-29, 0, -15)),
+            ("middle", new(-10.5f, 2.2f, 17), new(-3, 1, -6)),
+        ],
+        ["arena"] =
+        [
+            ("overview", new(16, 11, 22), new(-3, 0, -4)),
+            ("gate", new(0, 1.65f, 6), new(0, 2.4f, -24)),
+        ],
         ["switch"] =
         [
             ("overview", new(30, 30, 46), new(-2, -2, -4)),
