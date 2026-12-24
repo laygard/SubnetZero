@@ -245,6 +245,10 @@ Den letzten Schliff gibt allen großen Maps `map_finish.py`: feinere Netze, leic
 - **Rand:** Vier unsichtbare Quader um die ganze Fläche, deutlich höher als alles, worauf man stehen kann.
 - **Für Bots:** Stufen bis 0,30 m werden gelaufen, bis 0,95 m gesprungen. Durchgänge mindestens 1,20 m breit, dünne Pfosten besser auf ein Raster von 0,50 m setzen.
 
+### Foto für die Auswahl
+
+Liegt neben dem Modell der Map ein Bild mit demselben Namen und der Endung `.jpg`, also `assets/halle.jpg` zu `assets/halle.glb`, zeigt die Auswahl beim Hosten dieses Foto. 800 × 450 Pixel reichen.
+
 ## Zerstörbare Dekoration
 
 Lose Dinge wie Stühle, Kisten oder Flaschen gehen durch Schüsse, Nahkampf und Explosionen kaputt. Zu Beginn jeder Runde ist alles wieder da. In Prop Hunt sind sie die Gegenstände, zwischen denen man sich versteckt.
@@ -531,7 +535,7 @@ end)
 | `character` | Alle tragen diese Figur, egal was sie gewählt haben |
 | `secret` | Niemand erfährt während des Matches, wer wen getroffen hat: keine Meldungen, keine Zahlen in der Spielerliste, und auch im Netzwerk wird nichts davon verschickt |
 | `corpses` | `false`, wenn das Skript selbst Leichen hinlegt wie in TTT. Sonst bleiben Gefallene eine Weile liegen. Das ist nur Dekoration auf jedem Rechner für sich: Skripte sehen sie nicht, und sie halten niemanden auf. `game.clear_field()` räumt sie weg |
-| `settings` | Zahlen, die der Host ändern kann: `{ "id": "round_time", "nameKey": "…", "default": 105, "min": 15, "max": 3600 }`. Sie erscheinen von selbst im Menü „Regeln“. Namen der allgemeinen Regeln wie `max_health` oder `speed` sind schon vergeben. Ohne eigene Einstellungen zeigt das Menü „Kills bis zum Sieg“ und „Zeit in Minuten“ |
+| `settings` | Zahlen, die der Host ändern kann: `{ "id": "round_time", "nameKey": "…", "default": 105, "min": 15, "max": 3600 }`. Sie erscheinen von selbst im Menü „Regeln“. Die kurze Erklärung dazu steht in der Sprachdatei unter demselben Schlüssel mit `_help` am Ende. Ohne sie bleibt die Erklärung leer. Namen der allgemeinen Regeln wie `max_health` oder `speed` sind schon vergeben. Ohne eigene Einstellungen zeigt das Menü „Kills bis zum Sieg“ und „Zeit in Minuten“ |
 
 Vorlage ist [`deathmatch.lua`](../mods/base/gamemodes/deathmatch.lua), ein Modus mit eigener Waffenreihenfolge ist [`gungame.lua`](../mods/base/gamemodes/gungame.lua), geheime Rollen, Leichen und Läden zeigt [`ttt.lua`](../mods/base/gamemodes/ttt.lua), Verkleidungen [`prop_hunt.lua`](../mods/base/gamemodes/prop_hunt.lua), ein ausführliches Beispiel mit Runden und Geld ist [`tactical.lua`](../mods/base/gamemodes/tactical.lua), ein kleiner eigener Modus liegt in [`example_mode`](../mods/examples/example_mode/gamemodes/hot_crate.lua).
 
