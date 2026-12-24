@@ -5,12 +5,14 @@ import numpy as np
 
 import map_kit as kit
 from geometry import linear, quads, unit
+from leaf_sheet import window
 from map_kit import mesh, random
+from plants import BARK, bush, conifer, limb, tree  # noqa: F401
 
 GRASS, STUCCO, SAND, TILES, ROOF = "base:grass", "base:stucco", "base:sand", "base:tiles", "base:roof_tiles"
 # Flagstones in sand, concrete slabs, small granite setts, masonry of field stones
 PAVING, SLABS, SETTS, RUBBLE = "base:paving", "base:slabs", "base:setts", "base:rubble"
-BARK, TIMBER = (128, 102, 78), (226, 188, 150)
+TIMBER = (226, 188, 150)
 
 
 def colored(material, positions, normals, faces, tints, uv=None):
@@ -19,30 +21,34 @@ def colored(material, positions, normals, faces, tints, uv=None):
     mesh.pieces[-1]["tint"] = linear(np.asarray(tints))
 
 
-def leaf_cards(places, facing, size, tint, light, loose=0.55):
+def leaf_cards(places, facing, size, tint, light, loose=0.55, kind="bush"):
     """Small pictures of twigs that face roughly in the given directions. loose: how much they turn away from them."""
     count = len(places)
     way = facing + loose * random.normal(size=(count, 3))
     way /= np.linalg.norm(way, axis=1, keepdims=True)
-    a = np.cross(way, random.normal(size=(count, 3)))
-    a /= np.maximum(np.linalg.norm(a, axis=1, keepdims=True), 1e-6)
-    b = np.cross(way, a)
+    # Twigs grow upwards and to the outside, but every one a little differently.
+    up = np.array((0, 1.0, 0)) + random.normal(0, 0.55, (count, 3)) + way * 0.3
+    side = np.cross(up, way)
+    side /= np.maximum(np.linalg.norm(side, axis=1, keepdims=True), 1e-6)
+    up = np.cross(way, side)
     half = (size * random.uniform(0.75, 1.25, count) / 2)[:, None]
-    corners = np.stack([places - a * half - b * half, places + a * half - b * half, places + a * half + b * half, places - a * half + b * half], 1)
+    corners = np.stack([places - side * half - up * half, places + side * half - up * half, places + side * half + up * half, places - side * half + up * half], 1)
     first = np.arange(count) * 4
     faces = np.concatenate([np.stack([first, first + 1, first + 2], 1), np.stack([first, first + 2, first + 3], 1)])
-    tints = np.clip(np.array(tint) * light[:, None] + random.uniform(-7, 7, (count, 3)), 5, 255)
+    tone = np.clip(np.array(tint) * light[:, None] + random.uniform(-9, 9, (count, 1)) * (1.2, 0.4, -0.9), 5, 255)
+    tints = np.clip(np.stack([tone * 0.72, tone * 0.72, tone * 1.12, tone * 1.12], 1), 0, 255)
     normals = np.repeat(facing * 0.7 + (0, 0.6, 0), 4, axis=0)
-    colored("leaves", corners.reshape(-1, 3), normals, faces, np.repeat(tints, 4, axis=0), np.tile([(0, 0), (1, 0), (1, 1), (0, 1)], (count, 1)))
+    u0, v0, u1, v1 = window(kind)
+    colored("leaves", corners.reshape(-1, 3), normals, faces, tints.reshape(-1, 3), np.tile([(u0, v1), (u1, v1), (u1, v0), (u0, v0)], (count, 1)))
 
 
-def leaf_cloud(center, radius, count, size, tint=(150, 186, 104), flat=0.85):
+def leaf_cloud(center, radius, count, size, tint=(150, 186, 104), flat=0.85, kind="bush"):
     """Clump of twigs. The normals point away from its middle, so the light is soft."""
     way = random.normal(size=(count, 3))
     way /= np.linalg.norm(way, axis=1, keepdims=True)
     deep = random.uniform(0.62, 1.0, count)
     places = np.array(center) + way * deep[:, None] * radius * np.array((1, flat, 1))
-    leaf_cards(places, way, size, tint, (0.62 + 0.38 * (deep - 0.62) / 0.38) * (0.84 + 0.16 * way[:, 1]) * random.uniform(0.82, 1.08, count))
+    leaf_cards(places, way, size, tint, (0.62 + 0.38 * (deep - 0.62) / 0.38) * (0.84 + 0.16 * way[:, 1]) * random.uniform(0.82, 1.08, count), 0.55, kind)
 
 
 def core(center, radius, tint, flat=0.8):
@@ -62,82 +68,6 @@ def outside(plan, reach, y, material, tint, step=26):
         mesh.sheet((x0, y, z1), (1, 0, 0), (0, 0, -1), x1 - x0, z1 - z0, material, tint, step)
 
 
-def crown_shape(way, seed):
-    """Uneven outline of a crown: how far it reaches in each direction, about 0.75 to 1.2."""
-    a, b, c = way[..., 0], way[..., 1], way[..., 2]
-    return 1 + 0.12 * np.sin(3.1 * a + seed) * np.cos(2.7 * c - seed) + 0.09 * np.sin(5.3 * b + 2 * seed + 2.2 * a) + 0.06 * np.sin(8.1 * c + 7.3 * a + 3 * seed)
-
-
-def tree(x, z, y=0.0, height=6.5, radius=2.4, tint=(150, 186, 104), trunk=0.17, leaves=1100, plan=None, bark=BARK, size=0.62):
-    """Broad-leaved tree that grows: limbs, branches and twigs up to an uneven outline, with small leaves at their ends.
-
-    leaves: number of leaf pictures, size: their size in meters. With a plan the trunk stops players and shots.
-    """
-    seed = random.uniform(0, 6.28)
-    lean = random.uniform(-0.25, 0.25, 2)
-    middle = np.array((x + lean[0], y + height - radius * 0.86, z + lean[1]))
-    fork = np.array((x + lean[0] * 0.3, max(y + 3.05, middle[1] - radius * 0.85), z + lean[1] * 0.3))
-    detail = leaves >= 500
-    mesh.lathe((x, y - 0.05, z), fork - (x, y - 0.05, z), [(0, trunk * 1.45), (0.12, trunk * 1.2), (0.4, trunk * 1.03), (np.linalg.norm(fork - (x, y - 0.05, z)), trunk * 0.86)], STUCCO, bark, 10 if detail else 6, False)
-    ends = []
-
-    def grow(start, way, length, thick, depth):
-        """One branch as a bent tube, then smaller ones that leave it. Collects where leaves can sit."""
-        points, place, way = [start], start, unit(way)
-        parts = 3 if detail else 2
-        for i in range(parts):
-            way = unit(way + random.normal(0, 0.16, 3) + (0, 0.05, 0))
-            step = place + way * length / parts
-            out = step - middle
-            limit = radius * crown_shape(unit(out), seed) * np.array((1, 0.86, 1))
-            share = np.linalg.norm(out / limit)
-            if share > 0.93:
-                step = middle + out * 0.93 / share
-            # Nobody shall walk into a branch.
-            step[1] = max(step[1], y + 3.35)
-            points.append(step)
-            place = step
-        if depth > 0:
-            # The leaves hide the thinnest twigs.
-            mesh.tube(points, thick, STUCCO, bark, 6 if depth > 1 else 3)
-        for k in range(1, len(points)):
-            if depth <= 1:
-                ends.append((points[k], way))
-        if depth > 0:
-            for i in range(3 if depth > 1 else 4):
-                at = points[1 + (i % (len(points) - 1))] if i else points[-1]
-                away = unit(np.cross(way, random.normal(size=3)))
-                grow(at, way * random.uniform(0.5, 0.9) + away * random.uniform(0.5, 0.95), length * random.uniform(0.55, 0.75), thick * 0.52, depth - 1)
-
-    count = 6 if detail else 4
-    for i in range(count):
-        turn = 2 * math.pi * i / count + random.uniform(-0.4, 0.4) + seed
-        grow(fork, (math.cos(turn), random.uniform(0.35, 0.95), math.sin(turn)), radius * random.uniform(0.62, 0.82), trunk * 0.5, 2)
-    grow(fork, (lean[0], 2, lean[1]), radius * 0.95, trunk * 0.62, 2)
-    # Leaves gather around the twigs, most of them close to the outline.
-    spots, ways = np.array([e[0] for e in ends]), np.array([e[1] for e in ends])
-    out = spots - middle
-    limit = np.linalg.norm(out / (radius * np.array((1, 0.86, 1))), axis=1)
-    chance = np.clip(limit, 0.12, 1) ** 1.6
-    pick = random.choice(len(spots), leaves, p=chance / chance.sum())
-    places = spots[pick] + random.normal(0, 0.22 * radius / 2.4 + 0.1, (leaves, 3))
-    way = (places - middle) / np.maximum(np.linalg.norm(places - middle, axis=1, keepdims=True), 1e-6)
-    deep = np.linalg.norm((places - middle) / (radius * np.array((1, 0.86, 1))), axis=1) / crown_shape(way, seed)
-    # Leaves stay above the heads.
-    keep = (deep < 1.05) & (places[:, 1] > y + 2.75 + 0.85 * size)
-    places, way, deep = places[keep], way[keep], np.clip(deep[keep], 0, 1)
-    light = (0.5 + 0.42 * deep ** 1.5) * (0.88 + 0.16 * way[:, 1]) * random.uniform(0.86, 1.1, len(places))
-    leaf_cards(places, unit_rows(way * 0.7 + ways[pick][keep] * 0.5), size, tint, light, 0.9)
-    if plan is not None:
-        # A little wider than the trunk, so that bots do not get caught on it
-        wide = max(trunk, 0.25)
-        plan.hidden((x - wide, y - 0.05, z - wide), (x + wide, y + 3.2, z + wide), "round")
-
-
-def unit_rows(values):
-    return values / np.maximum(np.linalg.norm(values, axis=1, keepdims=True), 1e-6)
-
-
 def palm(x, z, y=0.0, height=6.0, tint=(104, 128, 62), fronds=15, plan=None, dates=True, leaflets=3):
     """Date palm with bent feathers. leaflets: pairs on each of the seven parts of a feather."""
     lean = random.uniform(-0.35, 0.35, 2)
@@ -154,27 +84,32 @@ def palm(x, z, y=0.0, height=6.0, tint=(104, 128, 62), fronds=15, plan=None, dat
         way = [top + out * length * t + np.array((0, length * (up * t - (0.55 + 0.4 * up) * t * t * 1.35), 0)) for t in np.linspace(0, 1, 8)]
         side = np.cross(out, (0, 1, 0))
         shadeful = 0.75 + 0.25 * min(up, 1)
-        points, normals, faces, tints = [], [], [], []
-        for a, b in zip(way, way[1:]):
-            start = len(points)
+        points, normals, faces, tints, sway, phase = [], [], [], [], [], random.uniform(0, 1)
+        for k, (a, b) in enumerate(zip(way, way[1:])):
+            start, (t0, t1) = len(points), (k / 7, (k + 1) / 7)
+            sway += [(phase, t0 * t0 * 0.8), (phase, t0 * t0 * 0.8), (phase, t1 * t1 * 0.8), (phase, t1 * t1 * 0.8)]
             points += [a - side * 0.022, a + side * 0.022, b + side * 0.018, b - side * 0.018]
             normals += [np.array((0.0, 1.0, 0.0))] * 4
             faces += [[start, start + 1, start + 2], [start, start + 2, start + 3]]
             tints += [np.array((140, 134, 80))] * 4
-            for k in range(leaflets):
-                p = a + (b - a) * (k + 0.5) / leaflets
+            for j in range(leaflets):
+                p = a + (b - a) * (j + 0.5) / leaflets
                 t = np.linalg.norm(p - top) / length
                 reach = 0.62 * math.sin(math.pi * min(0.12 + 0.88 * t, 1) ** 0.75) + 0.08
+                # The two leaflets of a pair share their root.
+                across = (b - a) / np.linalg.norm(b - a) * 0.045 * 3 / leaflets
+                value, start = np.array(tint) * shadeful * random.uniform(0.8, 1.12), len(points)
+                points += [p - across, p + across]
+                normals += [unit(np.array((0, 1, 0)) + out * 0.2)] * 2
+                sway += [(phase, t * t * 0.8)] * 2
+                tints += [value * 0.8] * 2
                 for s in (-1, 1):
-                    tip = p + side * s * reach + (b - a) / np.linalg.norm(b - a) * reach * 0.6 - np.array((0, reach * 0.42, 0))
-                    start = len(points)
-                    across = (b - a) / np.linalg.norm(b - a) * 0.045 * 3 / leaflets
-                    points += [p - across, p + across, tip]
-                    normals += [unit(np.array((0, 1, 0)) + side * s * 0.4 + out * 0.2)] * 3
-                    faces.append([start, start + 1, start + 2])
-                    value = np.array(tint) * shadeful * random.uniform(0.8, 1.12)
-                    tints += [value * 0.8, value * 0.8, np.minimum(value * 1.15, 255)]
-        colored("fronds", points, normals, faces, tints)
+                    points.append(p + side * s * reach + (b - a) / np.linalg.norm(b - a) * reach * 0.6 - np.array((0, reach * 0.42, 0)))
+                    normals.append(unit(np.array((0, 1, 0)) + side * s * 0.4 + out * 0.2))
+                    sway.append((phase, min(t * t * 0.8 + 0.2, 1)))
+                    tints.append(np.minimum(value * random.uniform(1.0, 1.25), 255))
+                    faces.append([start, start + 1, len(points) - 1])
+        colored("fronds", points, normals, faces, tints, sway)
     if dates:
         for i in range(3):
             turn = i * 2.1

@@ -9,10 +9,11 @@ import numpy as np
 import map_kit as kit
 from geometry import linear, quads, unit
 from map_kit import mesh
+from plants import far_trees, tuft  # noqa: F401
 
 PAINTED = ("decals", "markings", "wear", "scars")
 PLAIN = ("pane", "lamp", "glow", "led", "monitor", "water")
-SOFT = ("leaves", "fronds")
+SOFT = ("leaves", "fronds", "wire")
 
 
 # ---------- Finer and less straight ----------
@@ -343,26 +344,6 @@ class Weather:
             placed += 1
 
 
-def tuft(place, size, tint, random):
-    """A few blades of grass."""
-    points, normals, faces, tints = [], [], [], []
-    for i in range(int(random.integers(6, 11))):
-        turn, lean = random.uniform(0, 6.28), random.uniform(0.15, 0.75)
-        out = np.array((math.cos(turn), 0, math.sin(turn)))
-        side = np.array((-out[2], 0, out[0])) * size * 0.045
-        root = np.array(place) + out * size * 0.08
-        middle = root + out * size * lean * 0.3 + (0, size * 0.6, 0)
-        tip = root + out * size * lean * 0.7 + (0, size * (1.05 - 0.35 * lean), 0)
-        start = len(points)
-        points += [root - side, root + side, middle + side * 0.8, middle - side * 0.8, tip]
-        normals += [unit(out * 0.4 + (0, 1, 0))] * 5
-        faces += [[start, start + 1, start + 2], [start, start + 2, start + 3], [start + 3, start + 2, start + 4]]
-        tone = np.array(tint) * random.uniform(0.7, 1.1)
-        tints += [tone * 0.6, tone * 0.6, tone, tone, np.minimum(tone * 1.15, 255)]
-    mesh.add("fronds", points, normals, faces)
-    mesh.pieces[-1]["tint"] = linear(np.clip(np.array(tints), 0, 255))
-
-
 # ---------- Landscape ----------
 
 def fractal(x, z, size, seed, octaves=5, rough=0.5):
@@ -425,22 +406,6 @@ def rock_table(x, z, radius, height, seed, light=(214, 164, 122), dark=(158, 104
     count = len(top) - 1
     faces = np.stack([np.full(count, count + 1), np.arange(count), np.arange(count) + 1], 1)
     mesh.add("far", np.concatenate([top, [middle]]), np.tile((0.0, 1.0, 0.0), (count + 2, 1)), faces, kit.shade(light, 0.98))
-
-
-def far_trees(places, tints, random, conifer=0.0):
-    """Many simple trees for slopes that are far away: (x, y, z, size)."""
-    for x, y, z, size in places:
-        tone = np.array(tints[int(random.integers(0, len(tints)))]) * random.uniform(0.82, 1.1)
-        if random.random() < conifer:
-            profile = [(0, 0.12), (0.12, 0.13), (0.14, 0.5), (0.55, 0.3), (0.56, 0.38), (1.1, 0.12), (1.5, 0.01)]
-        else:
-            profile = [(0, 0.08), (0.3, 0.09), (0.32, 0.36), (0.62, 0.58), (0.95, 0.5), (1.15, 0.26), (1.22, 0.02)]
-        profile = [(a * size, max(b * size * random.uniform(0.88, 1.12), 0.01)) for a, b in profile]
-        mesh.lathe((x, y - 0.2, z), (random.uniform(-0.05, 0.05), 1, random.uniform(-0.05, 0.05)), profile, "far", tuple(np.clip(tone, 0, 255)), 7, False)
-        piece = mesh.pieces[-1]
-        # Dark below, light above
-        high = np.clip((piece["positions"][:, 1] - y) / (size * 1.2), 0, 1)
-        piece["tint"] = piece["tint"] * (0.5 + 0.55 * high)[:, None]
 
 
 # ---------- All together ----------

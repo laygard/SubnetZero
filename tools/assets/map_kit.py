@@ -517,6 +517,7 @@ def materials():
         "far": {"pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": 1.0}},
         "leaves": {"pbrMetallicRoughness": {"baseColorTexture": {"index": 4}, "metallicFactor": 0, "roughnessFactor": 1.0}, "alphaMode": "MASK", "alphaCutoff": 0.35, "doubleSided": True},
         "fronds": {"pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": 1.0}, "doubleSided": True},
+        "wire": {"pbrMetallicRoughness": {"metallicFactor": 0.4, "roughnessFactor": 0.6}, "doubleSided": True},
         "cloth": {"pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": 0.95}, "doubleSided": True},
         "water": {"pbrMetallicRoughness": {"baseColorFactor": [0.10, 0.42, 0.52, 0.42], "metallicFactor": 0.1, "roughnessFactor": 0.05}, "alphaMode": "BLEND"},
         "lamp": {"pbrMetallicRoughness": {"metallicFactor": 0}, "emissiveFactor": [1.0, 0.9, 0.72], "extensions": {"KHR_materials_emissive_strength": {"emissiveStrength": 3.0}}},
