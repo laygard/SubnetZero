@@ -98,6 +98,9 @@ public sealed record EntityDescription(
 
     /// <summary>0 stays where it lands, 1 loses nothing when it bounces.</summary>
     public float Bounce { get; init; }
+
+    /// <summary>Shots and explosions that come this close raise the event EntityAlarmed. 0 for an object that notices nothing.</summary>
+    public float Senses { get; init; }
 }
 
 public interface IScriptEntity
@@ -161,7 +164,8 @@ public interface IScriptWorld
     void ClearField();
 
     /// <summary>Random points on the ground that players can reach, at least some meters apart from each other if there is enough room.</summary>
-    IReadOnlyList<Vector3> FindPlaces(int count, float distance);
+    /// <param name="zone">Only places in the zones with this name. Null for the whole map.</param>
+    IReadOnlyList<Vector3> FindPlaces(int count, float distance, string? zone = null);
 
     /// <summary>Puts a weapon on the ground. Returns false if there is no room for more objects.</summary>
     bool DropWeapon(string weaponId, Vector3 position);

@@ -484,6 +484,7 @@ public sealed partial class GameServer : IDisposable
         {
             TraceResult result = HitTest.Trace(m_Map, shot.Origin, direction, weapon, targets);
             HurtDecor(shooter, shot.Weapon, shot.Origin, result.End);
+            AlarmEntities(shooter, shot.Origin, result.End);
             if (result.PlayerId != 0)
             {
                 (float damage, HitZone zone) = hits.GetValueOrDefault(result.PlayerId);

@@ -198,6 +198,8 @@
   "rules.spawn_protection_help": "So lange kann dich nach dem Start niemand verletzen.",
   "rules.traps": "Fallen und Geschenke",
   "rules.traps_help": "So viele Überraschungen liegen auf der Map: Minen, Mausefallen, Sprungteller, Sirenen und Geschenke. 0 schaltet sie aus.",
+  "rules.animals": "Tiere",
+  "rules.animals_help": "Auf manchen Maps laufen Hühner herum. Sie stehen niemandem im Weg, halten keine Kugeln auf und fliehen gackernd vor Schüssen.",
   "rules.fall_damage": "Fallschaden",
   "rules.fall_damage_help": "Schaden bei tiefen Stürzen. 0 schaltet ihn aus, 2 verdoppelt ihn.",
   "rules.speed": "Lauftempo (%)",

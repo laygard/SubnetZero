@@ -216,7 +216,7 @@ internal sealed class FakeWorld : IScriptWorld
     public List<string> DroppedWeapons { get; } = [];
 
     /// <summary>A long row, so that every place is different.</summary>
-    public IReadOnlyList<Vector3> FindPlaces(int count, float distance) => Enumerable.Range(0, count).Select(i => new Vector3(i * 3, 0, 40)).ToList();
+    public IReadOnlyList<Vector3> FindPlaces(int count, float distance, string? zone = null) => Enumerable.Range(0, count).Select(i => new Vector3(i * 3, 0, 40)).ToList();
 
     public bool DropWeapon(string weaponId, Vector3 position)
     {

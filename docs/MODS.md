@@ -214,6 +214,7 @@ Mit `armor` schützt sie. Ohne ist es ein einfacher Gegenstand, den Skripte mit 
 - `"group": "attack"` bei einem Startpunkt reserviert ihn für eine Seite. Skripte wählen die Seite mit `player:set_spawn_group("attack")`.
 - **Für den Taktik-Modus** braucht eine Map Startpunkte mit den Gruppen `attack` und `defend` und die Zonen `site_a`, `site_b`, `buy_attack` und `buy_defend`.
 - `zones` lösen in Skripten `ZoneEntered` und `ZoneLeft` aus.
+- **Hühner:** In Zonen mit dem Namen `chickens` laufen Hühner herum, solange der Host Tiere erlaubt (`mods/base/scripts/animals.lua`). Es dürfen mehrere Zonen so heißen. Der Boden darin sollte möglichst eben sein.
 - Für 32 Spieler sollten es mindestens 32 Startpunkte sein.
 - Licht wird live berechnet. Vorberechnen ist nicht nötig.
 
@@ -432,6 +433,7 @@ end)
 | `ZoneEntered`, `ZoneLeft` | `player`, `zone` |
 | `ActionPressed`, `ActionReleased` | `player`, `action` (vollständige Id wie `meine_mod:haken`, die auch `game.action` zurückgibt) |
 | `EntityTouched` | `entity`, `player` (leer bei Boden oder Wand) |
+| `EntityAlarmed` | `entity`, `player` (leer, wenn niemand schuld war), `position` (nächster Punkt auf dem Weg der Kugel oder Mitte der Explosion), `distance`, `hit` (wahr, wenn die Kugel durch das Objekt ging oder es im Umkreis der Explosion liegt). Nur für Objekte mit `senses`. Dauerfeuer zählt höchstens viermal pro Sekunde, Treffer immer |
 | `Tick` | `time`. Läuft 64-mal pro Sekunde, meistens reicht `game.every` |
 
 Eigene Ereignisse heißen `"meine_mod:name"`. Andere Mods empfangen sie mit `game.on`. Mitgeschickte Tabellen werden kopiert. Einen Spieler schickst du deshalb als `player.id`, der Empfänger holt ihn mit `game.player(id)`. Mods in C# hören Ereignisse aus Lua nicht, umgekehrt geht es.
@@ -446,7 +448,7 @@ Eigene Ereignisse heißen `"meine_mod:name"`. Andere Mods empfangen sie mit `gam
 | `game.after(sekunden, funktion)`, `game.every(…)`, `game.cancel(id)` | Zeitgeber: einmal, immer wieder, beenden. Die ersten beiden geben die Id zurück |
 | `game.players()`, `game.player(id)` | Alle Spieler als Liste, oder einer (leer, wenn er nicht da ist) |
 | `game.raycast(von, richtung, weite, ohne_spieler)` | Gibt `position`, `distance`, `hit` (wahr, wenn etwas im Weg war), `player` (falls es ein Spieler war) |
-| `game.spawn{…}` | Objekt erzeugen: `position`, `size`, `color`, `shape` (`box` oder `sphere`), `model`, `rotation`, `velocity`, `gravity`, `bounce`, `lifetime`. Ein Modell behält seine natürliche Größe, `size` zählt für Berührungen. Ohne `lifetime` verschwindet das Objekt nach 30 s, höchstens sind 3600 möglich. Ohne `gravity` schwebt es, 1 ist normal |
+| `game.spawn{…}` | Objekt erzeugen: `position`, `size`, `color`, `shape` (`box` oder `sphere`), `model`, `rotation`, `velocity`, `gravity`, `bounce`, `lifetime`, `senses`. Ein Modell behält seine natürliche Größe, `size` zählt für Berührungen. Ohne `lifetime` verschwindet das Objekt nach 30 s, höchstens sind 3600 möglich. Ohne `gravity` schwebt es, 1 ist normal. Mit `senses = 8` meldet `EntityAlarmed` Schüsse und Explosionen im Umkreis von 8 m, höchstens 50. Objekte halten keine Kugeln auf |
 | `game.sound(datei, position, weite)` | Ton an einem Ort |
 | `game.line(von, nach, farbe, sekunden)` | Linie, zum Beispiel ein Seil |
 | `game.explode{…}` | Explosion: `position`, `radius`, `damage`, `owner` |
@@ -454,7 +456,7 @@ Eigene Ereignisse heißen `"meine_mod:name"`. Andere Mods empfangen sie mit `gam
 | `game.clear_field()` | Waffen am Boden und Rauch entfernen |
 | `game.weapon(id)` | Gibt `price`, `kill_reward`, `slot`, `class`, `name`, `banned` (gesperrt) und `party` (Spaßwaffe), oder nichts, wenn es sie nicht gibt |
 | `game.weapons()` | Liste mit den Ids aller Waffen, auch der aus anderen Mods |
-| `game.places(anzahl, abstand)` | Zufällige erreichbare Stellen am Boden, möglichst mit diesem Abstand. Gut, um Dinge auf jeder Map zu verteilen |
+| `game.places(anzahl, abstand, zone)` | Zufällige erreichbare Stellen am Boden, möglichst mit diesem Abstand. Gut, um Dinge auf jeder Map zu verteilen. Mit dem Namen einer Zone nur Stellen in allen Zonen, die so heißen, dann auch weniger als gewünscht |
 | `game.drop_weapon(id, position)` | Waffe zum Aufheben hinlegen. Gibt falsch zurück, wenn schon zu viele Objekte da sind |
 | `game.action(name, text, taste)` | Neue Taste. Spieler können sie in den Optionen ändern. Gibt die Id für `ActionPressed` zurück |
 
@@ -467,6 +469,17 @@ end)
 ```
 
 Tasten heißen wie in Godot: `"F"`, `"F5"`, `"Shift"`, Ziffern `"Key5"`. Vom Spiel belegt sind `W` `A` `S` `D` `E` `R` `Q` `G` `B` `M` `V` `F`, Ziffern, Leertaste, `Shift`, `Ctrl`, `Tab`, `Esc`, `F1` bis `F8`, vom Grundspiel als Mod `N`, `X`, `C` und `T`.
+
+**Tiere, die sich bewegen:** Hat das Modell aus `game.spawn` Objekte mit diesen Namen, bewegt das Spiel sie auf jedem Computer selbst. Das Skript gibt nur Position oder Geschwindigkeit an. Das Tier dreht sich in seine Laufrichtung, macht Schritte passend zum Tempo, flattert beim Rennen und in der Luft und pickt oder schaut sich um, wenn es steht. Alle Teile außer einem Bein sind freiwillig. Der Ursprung liegt wie bei allen Objekten in der Mitte, vorne ist -Z.
+
+| Objekt | Bewegung |
+|---|---|
+| `leg_l`, `leg_r` | Schritte. Der Ursprung sitzt an der Hüfte. Vierbeiner haben zusätzlich `leg_back_l` und `leg_back_r` |
+| `body` | Wippt und neigt sich beim Picken. Kopf und Flügel am besten als Kinder davon |
+| `head` | Ruckt beim Gehen, pickt und schaut sich um. Ursprung am Halsansatz |
+| `wing_l`, `wing_r` | Schlagen nach außen. Ursprung an der Schulter |
+
+Ein Beispiel sind die Hühner aus `tools/assets/props_animals.py` mit dem Skript `mods/base/scripts/animals.lua`.
 
 Objekte haben `id`, `position()`, `set_position(p)`, `velocity()`, `set_velocity(v)`, `exists()` und `remove()`. Positionen sind `{ x = 1, y = 2, z = 3 }` oder `{ 1, 2, 3 }`.
 

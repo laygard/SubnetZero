@@ -47,6 +47,9 @@ public sealed partial class WorldView : Node3D
 
     private readonly Dictionary<ushort, PlayerFigure> m_Figures = [];
     private readonly Dictionary<RemoteEntity, (Node3D Node, double Born)> m_Entities = [];
+
+    /// <summary>Those of them that walk and flap by themselves.</summary>
+    private readonly Dictionary<RemoteEntity, CreatureMotion> m_Creatures = [];
     private readonly Dictionary<ushort, LastHit> m_LastHits = [];
     private readonly List<(Vector3 Position, float Radius, double Time)> m_Blasts = [];
     private readonly Impacts m_Impacts = new();
@@ -430,9 +433,18 @@ public sealed partial class WorldView : Node3D
                 m_Entities[entity] = shown = (CreateEntity(entity.Description), m_Time);
                 AddChild(shown.Node);
                 shown.Node.Position = ToGodot(entity.Position);
+                if (CreatureMotion.Find(shown.Node) is CreatureMotion motion)
+                {
+                    m_Creatures[entity] = motion;
+                }
             }
 
             shown.Node.Position = shown.Node.Position.Lerp(ToGodot(entity.Position), 1 - Mathf.Exp(-20 * delta));
+            if (m_Creatures.TryGetValue(entity, out CreatureMotion? creature))
+            {
+                creature.Update(delta);
+            }
+
             if (scriptBodies && m_Time - shown.Born < 5 && client.Weapons.All.All(weapon => weapon.Model != entity.Description.Model))
             {
                 shown.Node.Visible = m_Time - shown.Born > 0.15 && !m_Corpses.FallsAt(ToGodot(entity.Position));
@@ -443,6 +455,7 @@ public sealed partial class WorldView : Node3D
         {
             m_Entities[gone].Node.QueueFree();
             m_Entities.Remove(gone);
+            m_Creatures.Remove(gone);
         }
     }
 

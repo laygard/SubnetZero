@@ -198,6 +198,8 @@
   "rules.spawn_protection_help": "For so long nobody can hurt you after the start.",
   "rules.traps": "Traps and presents",
   "rules.traps_help": "So many surprises lie on the map: mines, mousetraps, springs, sirens and presents. 0 switches them off.",
+  "rules.animals": "Animals",
+  "rules.animals_help": "Chickens run around on some maps. They are in nobody's way, stop no bullets and flee from shots with a cackle.",
   "rules.fall_damage": "Fall damage",
   "rules.fall_damage_help": "Damage of deep falls. 0 switches it off, 2 doubles it.",
   "rules.speed": "Running speed (%)",
