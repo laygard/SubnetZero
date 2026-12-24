@@ -1,3 +1,25 @@
+## Neu / New
+
+**Deutsch**
+
+- Neue Map **Switch**: als Winzling im Netzwerk-Switch
+- Deutlich bessere Grafik: Licht, Oberflächen, Pfützen, Bäume, Felsen, Figuren
+- Die Maps enden nicht mehr an dicken Mauern, dahinter geht es sichtbar weiter
+- Wände, Böden und Kisten zeigen bleibende Schäden, Wasser spritzt und schlägt Ringe
+- Neue Menüs, jede Einstellung mit kurzer Erklärung
+- Low Gravity, wechselnde Schwerkraft, Fallen und Geschenke
+- Hühner im Fischerdorf
+
+**English**
+
+- New map **Switch**: tiny figures inside of a network switch
+- Much better graphics: light, surfaces, puddles, trees, rocks, characters
+- Maps no longer end at thick walls, the world visibly goes on behind them
+- Walls, grounds and crates keep their damage, water splashes and makes rings
+- New menus, every setting with a short explanation
+- Low gravity, changing gravity, traps and presents
+- Chickens in the fishing village
+
 ## Download
 
 | System | Datei / file |
