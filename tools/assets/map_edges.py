@@ -27,6 +27,25 @@ def card(origin, right, up, width, height, name, tint=(255, 255, 255), alpha=1.0
     mesh.sheet(origin, right, up, width, height, "scars", tint, uv=(u1, v0, u0, v1) if flip else (u0, v0, u1, v1), alpha=alpha)
 
 
+def strand(points, radius, material, tint=(255, 255, 255), sides=4):
+    """Thin line through many points: one ring at each of them, so that ropes and wires stay cheap."""
+    points = np.array(points, dtype=float)
+    closed = np.linalg.norm(points[0] - points[-1]) < 1e-6
+    ways = np.gradient(points, axis=0)
+    if closed:
+        ways[0] = ways[-1] = points[1] - points[-2]
+    side, turn = np.cross(ways[0], (0, 1, 0) if abs(unit(ways[0])[1]) < 0.9 else (1, 0, 0)), np.linspace(0, 2 * math.pi, sides, endpoint=False)
+    grid, normals = [], []
+    for point, way in zip(points, ways):
+        way = unit(way)
+        side = unit(side - way * (side @ way))
+        ring = np.cos(turn)[:, None] * side + np.sin(turn)[:, None] * np.cross(way, side)
+        grid.append(point + ring * radius)
+        normals.append(ring)
+    index = np.arange(len(points) * sides).reshape(-1, sides)
+    mesh.add(material, np.concatenate(grid), np.concatenate(normals), quads(np.concatenate([index, index[:, :1]], 1)), tint)
+
+
 # ---------- Barriers ----------
 
 def wire_fence(a, b, height=1.8, y=0.0, torn=(), post=2.4, tint=(122, 134, 122), plinth=0.0, name="wire"):
@@ -65,7 +84,7 @@ def wire_fence(a, b, height=1.8, y=0.0, torn=(), post=2.4, tint=(122, 134, 122),
         for h, sag in ((height - 0.02, 0.012), (plinth + 0.06, 0.0), ((height + plinth) / 2, 0.008)):
             if i in torn and h > height * 0.4:
                 h, sag = h, 0.14 if h > height * 0.9 else 0.3
-            mesh.tube([p + up * h, p + way * wide / 2 + up * (h - sag), p + way * wide + up * h], 0.0045, METAL, (168, 166, 156), 3, 0.4)
+            strand([p + up * h, p + way * wide / 2 + up * (h - sag), p + way * wide + up * h], 0.0045, METAL, (168, 166, 156), 3)
 
 
 def picket_fence(a, b, height=1.0, y=0.0, tint=(214, 190, 158), missing=0.08, broken=0.1, board=0.095, gap=0.075, paint=None):
@@ -130,7 +149,7 @@ def hanging(points, sag=0.12, radius=0.012, tint=(196, 176, 138), material="clot
     for p, q in zip(points, points[1:]):
         p, q = np.array(p, dtype=float), np.array(q, dtype=float)
         line += [p + (q - p) * t - (0, sag * 4 * t * (1 - t), 0) for t in np.linspace(0, 1, parts + 1)[:-1]]
-    mesh.tube(line + [np.array(points[-1], dtype=float)], radius, material, tint, 5, 0.02)
+    strand(line + [np.array(points[-1], dtype=float)], radius, material, tint)
 
 
 def chain(a, b, sag=0.2, size=0.045, tint=(112, 100, 88)):
@@ -143,7 +162,7 @@ def chain(a, b, sag=0.2, size=0.045, tint=(112, 100, 88)):
         side = unit(np.cross(along, (0, 1, 0)))
         across = side if i % 2 else np.cross(side, along)
         ring = [p + along * size * (0.8 + 0.95 * math.cos(t)) + across * size * 0.5 * math.sin(t) for t in np.linspace(0, 2 * math.pi, 7)]
-        mesh.tube(ring, size * 0.13, METAL, tint, 3, 0.001)
+        strand(ring, size * 0.13, METAL, tint, 3)
 
 
 def ragged_wall(a, b, tops, thick, material=STUCCO, tint=(222, 184, 136), core=(190, 146, 100), y=0.0, course=0.13, seed=1, rough=0.09, inside=None):
@@ -287,7 +306,8 @@ class Damage:
                 continue
             tones = tints(box[2]) if callable(tints) else tints
             crumbs(face, a, b, ground, tones, int(self.random.integers(*count)), largest, material)
-            if gravel and self.time.is_open(face, a, b, ground, 0.9):
+            middle = (a + b) / 2
+            if gravel and b - a > 0.7 and self.time.is_open(face, middle - 0.75, middle + 0.75, ground, 0.95):
                 place = face.point((a + b) / 2, 0, 0.45)
                 size = self.random.uniform(0.7, 1.15)
                 kit.ground("gravel", place[0], place[2], size * 1.3, size * 0.9, math.degrees(math.atan2(face.right[2], face.right[0])), ground, tones[0], 1, "scars")
@@ -339,6 +359,34 @@ def car(x, z, yaw, tint, y=0.0, van=False):
         mesh.beam(base + way * (back - 0.01) + side * s * 0.66 + up * 0.56, base + way * (back - 0.01) + side * s * 0.66 + up * 0.72, 0.12, 0.04, METAL, (176, 46, 38))
     for p in (1.98, -1.98) if not van else (2.16, -2.2):
         mesh.beam(base + way * p - side * 0.8 + up * 0.42, base + way * p + side * 0.8 + up * 0.42, 0.1, 0.1, METAL, (186, 186, 180))
+
+
+def cart(x, z, yaw, y=0.0, tint=(214, 178, 138)):
+    """Wooden cart with two wheels that rests on its shafts, loaded with sacks."""
+    t = math.radians(yaw)
+    way, side, up = np.array((math.cos(t), 0, math.sin(t))), np.array((-math.sin(t), 0, math.cos(t))), np.array((0.0, 1.0, 0.0))
+    base, tilt = np.array((x, y, z), dtype=float), unit(way + up * -0.16)
+    high = np.cross(side, tilt) * (1 if np.cross(side, tilt)[1] > 0 else -1)
+    middle = base + up * 0.72
+    for i in range(5):
+        edge = middle + side * (-0.52 + i * 0.26)
+        mesh.beam(edge - tilt * 1.0, edge + tilt * 1.0, 0.24, 0.04, WOOD, shade(tint, random.uniform(0.75, 1.05)))
+    for s in (-1, 1):
+        mesh.beam(middle + side * s * 0.6 - tilt * 1.05, middle + side * s * 0.45 + tilt * 2.5, 0.07, 0.08, WOOD, shade(tint, 0.8))
+        for h in (0.18, 0.4):
+            mesh.beam(middle + side * s * 0.66 - tilt * 1.0 + high * h, middle + side * s * 0.66 + tilt * 1.0 + high * h, 0.03, 0.14, WOOD, shade(tint, random.uniform(0.75, 1.0)))
+        for p in (-0.95, 0.0, 0.95):
+            mesh.beam(middle + side * s * 0.63 + tilt * p, middle + side * s * 0.63 + tilt * p + high * 0.5, 0.06, 0.05, WOOD, shade(tint, 0.7))
+        hub = base + side * s * 0.8 + up * 0.56
+        ring = [hub + way * 0.53 * math.cos(a) + up * 0.53 * math.sin(a) for a in np.linspace(0, 2 * math.pi, 15)]
+        strand(ring, 0.045, WOOD, shade(tint, 0.62))
+        for k in range(4):
+            a = k * math.pi / 4 + 0.2
+            mesh.beam(hub - way * 0.5 * math.cos(a) - up * 0.5 * math.sin(a), hub + way * 0.5 * math.cos(a) + up * 0.5 * math.sin(a), 0.05, 0.035, WOOD, shade(tint, 0.75))
+        mesh.lathe(hub - side * s * 0.1, side * s, [(0, 0.09), (0.2, 0.08), (0.24, 0.04)], WOOD, shade(tint, 0.6), 8)
+    for p, q in ((-0.6, -0.25), (0.05, 0.25), (-0.2, 0.3), (0.55, -0.2)):
+        place = middle + tilt * p + side * q + high * 0.16
+        mesh.lathe(place - tilt * 0.3, tilt + side * random.uniform(-0.3, 0.3), [(0, 0.04), (0.04, 0.13), (0.16, 0.17), (0.46, 0.17), (0.56, 0.12), (0.62, 0.05)], "cloth", shade((206, 180, 136), random.uniform(0.8, 1.05)), 8)
 
 
 def young_tree(x, z, y=0.0, height=6.0, radius=2.2, tint=(150, 180, 100), leaves=150, size=1.0, bark=(128, 102, 78)):

@@ -580,7 +580,7 @@ def bicycle(x, z, tint):
     """Bicycle in a rack, seen from some meters away."""
     for c in (z - 0.52, z + 0.52):
         ring = [(x, 0.33 + 0.33 * math.sin(t), c + 0.33 * math.cos(t)) for t in np.linspace(0, 2 * math.pi, 13)]
-        mesh.tube(ring, 0.018, METAL, (44, 44, 44), 4, 0.001)
+        edges.strand(ring, 0.018, METAL, (44, 44, 44))
         for t in (0.3, 1.35, 2.4):
             mesh.rod((x, 0.33 + 0.32 * math.sin(t), c + 0.32 * math.cos(t)), (x, 0.33 - 0.32 * math.sin(t), c - 0.32 * math.cos(t)), 0.004, METAL, (170, 172, 172), 3, False)
     for a, b in (((0.33, 0.52), (0.72, 0.12)), ((0.72, 0.12), (0.74, -0.4)), ((0.72, 0.12), (0.3, 0.02)), ((0.3, 0.02), (0.74, -0.4)), ((0.33, -0.52), (0.92, -0.42))):

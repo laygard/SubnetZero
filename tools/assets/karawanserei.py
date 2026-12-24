@@ -12,11 +12,13 @@ import sys
 
 import numpy as np
 
+import map_edges as edges
 import map_kit as kit
+import scars
 from map_kit import CONCRETE, METAL, WOOD, Face, around, ground, line, mesh, random, shade
 from map_plan import Plan
 from geometry import unit
-from map_finish import Weather, fractal, landscape, mix, rock_table
+from map_finish import Weather, fractal, landscape, mix, rock_table, tuft
 from map_scenery import PAVING, RUBBLE, SAND, STUCCO, TILES, TIMBER, arch, bench, cloth, dome, palm
 
 MUD, PALE, ROSE, OCHRE = (222, 184, 136), (238, 214, 176), (214, 160, 124), (208, 162, 104)
@@ -56,19 +58,23 @@ def beams(face, y, count=None, size=0.13, out=0.12):
     for i in range(count or max(2, round(length / 0.95))):
         a = face.start + (i + 0.5) * length / (count or max(2, round(length / 0.95))) + random.uniform(-0.05, 0.05)
         far = out if y - face.bottom < 3.1 else random.uniform(0.25, 0.42)
-        mesh.rod(face.point(a, y, -0.05), face.point(a, y + random.uniform(-0.02, 0.02), far), size / 2, WOOD, shade(BEAM, random.uniform(0.8, 1.1)), 6)
+        mesh.lathe(face.point(a, y, 0), face.normal + (0, random.uniform(-0.06, 0.06), 0), [(0, size / 2), (far, size / 2), (far + 0.004, 0.01)], WOOD, shade(BEAM, random.uniform(0.8, 1.1)), 5, False)
 
 
 def lattice(face, a, y, width=0.8, height=1.0, tint=BEAM, back=0.0):
     """Small window with a wooden grid in front of the dark."""
     face.box(a - width / 2 - 0.08, y - 0.08, a + width / 2 + 0.08, y + height + 0.08, -0.02 + back, 0.05 + back, WOOD, shade(tint, 0.85), 0)
     face.box(a - width / 2, y, a + width / 2, y + height, 0.03 + back, 0.055 + back, METAL, (24, 20, 18), 0)
+    # Without the ends, that nobody sees. In old windows some bars are broken.
+    behind, along = ("-" if face.sign > 0 else "+") + "xyz"[face.axis], "xyz"[face.along]
     for i in range(1, 5):
-        p = a - width / 2 + width * i / 5
-        face.box(p - 0.014, y, p + 0.014, y + height, 0.05 + back, 0.075 + back, WOOD, tint, 0)
+        p, luck = a - width / 2 + width * i / 5, random.random()
+        if luck > 0.08:
+            mesh.box(face.point(p - 0.014, y if luck > 0.2 else y + height * 0.5, 0.05 + back), face.point(p + 0.014, y + height, 0.075 + back), WOOD, tint, 0, None, (behind, "-y", "+y"))
     for i in range(1, 6):
-        q = y + height * i / 6
-        face.box(a - width / 2, q - 0.014, a + width / 2, q + 0.014, 0.05 + back, 0.08 + back, WOOD, tint, 0)
+        q, luck = y + height * i / 6, random.random()
+        if luck > 0.06:
+            mesh.box(face.point(a - width / 2, q - 0.014, 0.05 + back), face.point(a + width / 2 if luck > 0.16 else a + width * 0.1, q + 0.014, 0.08 + back), WOOD, tint, 0, None, (behind, "-" + along, "+" + along))
     face.decal("leak_2", a, y - 0.5, width, 0.8, alpha=0.5, out=0.005)
 
 
@@ -422,12 +428,46 @@ def cistern():
     # Wall between the court and the river bed with two openings
     plan.wall(-4.4, 11.5, -4, 25.5, y, 2.0, STUCCO, MUD, [(15.6, 18.4, 0, 3.0), (22, 24, 0, 2.5)], 0.03)
     arch(plan, 2, 22, 24, 0.7, 1.5, -4.4, -4, STUCCO, MUD)
-    # Southern edge
-    plan.solid((-24, 0, 25.5), (34, 2.6, 29.4), STUCCO, MUD, 0.04, 1.4, skip=("-y",))
-    edge = Face(np.array((-24, 0, 25.5)), np.array((34, 2.6, 29.4)), "-z")
-    beams(edge, 2.2, 30)
+    # Southern edge: houses behind the court and the workshop, further east only the bank of the river
+    plan.solid((-24, 0, 25.5), (7.4, 2.6, 29.4), STUCCO, MUD, 0.04, 1.4, skip=("-y",))
+    edge = Face(np.array((-24, 0, 25.5)), np.array((7.4, 2.6, 29.4)), "-z")
+    beams(edge, 2.2, 16)
+    river_bank()
     low = Face(np.array((-19, y, 25.5)), np.array((33, 0, 26.1)), "-z")
     low.dirt(-14, 32, y, 0.7, 0.8)
+
+
+def river_bank():
+    """Bank on the other side of the river bed: reeds, what is left of a garden wall, ropes and a cart. Nobody gets up there."""
+    plan.hidden((7.4, 0, 25.5), (34, 2.6, 29.4), "round")
+    mesh.sheet((7.4, 0, 30.2), (1, 0, 0), (0, 0, -1), 26.6, 4.7, SAND, (246, 232, 208), 1.6)
+    # Its edge has been washed out.
+    x = 7.4
+    while x < 34:
+        wide = min(random.uniform(0.7, 1.9), 34 - x)
+        mesh.box((x, -0.35, 25.44 + random.uniform(-0.05, 0.05)), (x + wide, random.uniform(-0.02, 0.09), 25.75), STUCCO, shade(MUD, random.uniform(0.78, 0.95)), 0.05, 1.4)
+        x += wide
+    edges.ragged_wall((7.6, 28.6), (17.2, 28.6), ((0, 2.3), (0.12, 2.2), (0.2, 1.3), (0.35, 0.9), (0.6, 0.75), (0.75, 1.2), (0.9, 0.55), (1, 0.4)), 0.4, STUCCO, MUD, shade(MUD, 0.86), seed=31)
+    edges.ragged_wall((29.6, 28.8), (34, 28.8), ((0, 0.3), (0.3, 0.9), (0.6, 1.8), (1, 2.5)), 0.4, STUCCO, OCHRE, shade(OCHRE, 0.86), seed=32)
+    posts = [(17.8, 27.2), (20.6, 26.7), (23.4, 26.9), (26.3, 26.6), (29.0, 27.3)]
+    for x, z in posts:
+        mesh.rod((x, -0.1, z), (x + random.uniform(-0.08, 0.08), 1.05, z + random.uniform(-0.05, 0.05)), 0.055, WOOD, shade(BEAM, random.uniform(0.7, 1)), 7)
+    for h in (0.5, 0.92):
+        edges.hanging([(x, h, z) for x, z in posts], 0.1, 0.014)
+    edges.cart(23.6, 28.4, 12, 0)
+    # Their crowns hang over the edge of the box, where nobody gets.
+    mesh.group = "far"
+    for x, z in ((12.4, 27.0), (28.0, 28.4)):
+        palm(x, z, 0, random.uniform(5.2, 6.6), fronds=12)
+    mesh.group = "map"
+    for _ in range(44):
+        x, z = random.uniform(8, 33.5), random.uniform(25.9, 28.2)
+        tuft((x, 0, z), random.uniform(0.25, 0.75), ((150, 158, 84), (176, 164, 98), (128, 146, 76))[int(random.integers(0, 3))], random)
+    for x in (10.2, 14.6, 19.4, 25.2, 31.4):
+        ground("sand_run", x, 26.6, 4.2, 1.5, 180, 0.0, (222, 188, 140), 0.8, sheet="scars")
+    bank = Face(np.array((7.4, -1, 25.5)), np.array((34, 0, 26)), "-z")
+    for a in np.arange(8.6, 33, 2.3):
+        bank.decal(str(random.choice(["split_1", "split_2"])), a, -0.55, 0.3, 0.8, alpha=0.7, out=0.012, sheet="scars")
 
 
 def river_bed():
@@ -578,25 +618,93 @@ def town():
     crate(-17.8, 9.8, 1.2)
     bench(plan, 5.6, -4.6, 0)
     bench(plan, -10.4, -4.2, 0)
-    # Border
-    for low, high in (((-40, 0, -30), (40, 3.2, -29.6)), ((-40, 0, 29.4), (40, 3.2, 30)), ((-40, 0, -29.6), (-39.6, 3.2, 29.4)), ((39.6, 0, -29.6), (40, 3.2, 29.4))):
-        plan.solid(low, high, STUCCO, shade(MUD, 0.97), 0.03, 1.0, skip=("-y",))
-    for side, face in (("n", Face(np.array((-40, 0, -30)), np.array((40, 3.2, -29.6)), "+z")), ("w", Face(np.array((-40, 0, -29.6)), np.array((-39.6, 3.2, 29.4)), "+x")), ("e", Face(np.array((39.6, 0, -29.6)), np.array((40, 3.2, 29.4)), "-x"))):
-        face.dirt(face.start, face.end, 0, 0.8, 0.8)
-        for a in np.arange(face.start + 3, face.end - 2, 4.6):
-            face.box(a - 0.3, 0, a + 0.3, 3.45, -0.1, 0.1, STUCCO, MUD, 0.05, 1.1)
-        beams(face, 2.75, round((face.end - face.start) / 2.2))
+    border()
     # Closed ground south of the river bed and beside the spawn
     house(-40 + 0.4, 14, -30, 29.4, 3.6, OCHRE, windows=(("-z", -36, 1.8),), doors=(("-z", -33, TURQUOISE),))
     house(34, 13, 39.6, 29.4, 4.0, MUD, windows=(("-z", 36.4, 1.9),), doors=(("-x", 16, CRIMSON),))
     for x, z, height in ((-34, -20, 6.5), (-36.5, -15.5, 5.6), (-26, 13, 6.2), (-22, 16, 5.4), (-27.5, 11, 5.8), (12, -26, 5.8), (-9, -27.5, 6.2), (-21.5, -27, 5.6), (24.5, -26, 5.6), (36, 7.5, 6.4), (30.5, 11.5, 5.8), (6.5, 11, 5.6), (-3, 9.5, 6), (23, 12, 5.8), (10.5, -12.5, 5.4), (-1, -11.5, 5.2)):
-        palm(x, z, 0, height, plan=plan)
+        palm(x, z, 0, height, fronds=13, plan=plan)
+
+
+def border():
+    """Walls of the town with gaps: here the wall has come down, there a street goes on behind a rope."""
+    tint = shade(MUD, 0.97)
+    broken = {
+        "a": ((0, 3.2), (0.1, 3.0), (0.2, 1.7), (0.32, 1.0), (0.55, 0.75), (0.7, 1.1), (0.82, 2.2), (0.92, 3.1), (1, 3.2)),
+        "b": ((0, 3.2), (0.14, 2.6), (0.24, 1.2), (0.5, 0.95), (0.64, 0.6), (0.8, 0.9), (0.88, 1.9), (1, 3.2)),
+        "c": ((0, 3.2), (0.08, 2.4), (0.18, 0.8), (0.4, 0.62), (0.75, 0.9), (0.85, 1.6), (0.94, 2.9), (1, 3.2)),
+    }
+    # side, from, to and what stands there
+    parts = [("n", -40, -31, "a"), ("n", -31, -13.4, "wall"), ("n", -13.4, -7.6, "rope"), ("n", -7.6, -3, "wall"), ("n", -3, 6.5, "b"), ("n", 6.5, 20.5, "wall"), ("n", 20.5, 32, "low"), ("n", 32, 40, "wall"),
+             ("w", -29.6, -23.5, "wall"), ("w", -23.5, -13, "c"), ("w", -13, -9, "wall"), ("w", -9, -2.2, "rope"), ("w", -2.2, 3.5, "wall"), ("w", 3.5, 11, "low"), ("w", 11, 29.4, "wall"),
+             ("e", -29.6, -22, "wall"), ("e", -22, -11.5, "b"), ("e", -11.5, -7.4, "wall"), ("e", -7.4, 0.6, "rope"), ("e", 0.6, 4, "wall"), ("e", 4, 13, "a"), ("e", 13, 29.4, "wall")]
+    plan.solid((-40, 0, 29.4), (7.4, 3.2, 30), STUCCO, tint, 0.03, 1.4, skip=("-y",))
+    plan.hidden((7.4, 0, 29.4), (34, 3.2, 30), "round")
+    plan.solid((34, 0, 29.4), (40, 3.2, 30), STUCCO, tint, 0.03, 1.4, skip=("-y",))
+    for number, (side, p, q, kind) in enumerate(parts):
+        plane = {"n": -29.8, "w": -39.8, "e": 39.8}[side]
+        low, high = ((p, 0, -30), (q, 3.2, -29.6)) if side == "n" else ((-40, 0, p), (-39.6, 3.2, q)) if side == "w" else ((39.6, 0, p), (40, 3.2, q))
+        face = Face(np.array(low, dtype=float), np.array(high, dtype=float), {"n": "+z", "w": "+x", "e": "-x"}[side])
+        ends = ((p, plane), (q, plane)) if side == "n" else ((plane, p), (plane, q))
+        if kind == "wall":
+            plan.solid(low, high, STUCCO, tint, 0.03, 1.0, skip=("-y",))
+            face.dirt(p, q, 0, 0.8, 0.8)
+            for a in np.arange(p + 0.35, q - 0.2, 4.4):
+                face.box(a - 0.3, 0, a + 0.3, 3.45, -0.1, 0.1, STUCCO, MUD, 0.05, 1.1)
+            if (abs(p) + abs(q)) / 2 < 30 or side == "n":
+                beams(face, 2.75, max(2, round((q - p) / 2.2)))
+            solids.append((np.array(low, dtype=float), np.array(high, dtype=float)))
+            continue
+        plan.hidden(low, high, "round")
+        if kind in broken:
+            edges.ragged_wall(*ends, broken[kind], 0.36, STUCCO, tint, shade(MUD, 0.84), seed=40 + number, rough=0.2)
+            edges.crumbs(face, p + 1, q - 1, 0, [MUD, shade(MUD, 0.8), OCHRE], round((q - p) * 5), 0.13, STUCCO)
+            for a in np.arange(p + 2, q - 1.4, 1.7):
+                place = face.point(a, 0, 0.55)
+                ground("gravel", place[0], place[2], 1.8, 1.1, 0 if side == "n" else 90, 0, (214, 172, 124), sheet="scars")
+        elif kind == "low":
+            # Wall of a garden, as high as a hip, with a rope above
+            edges.ragged_wall(*ends, ((0, 1.35), (0.05, 1.0), (0.4, 0.92), (0.45, 0.7), (0.6, 0.95), (0.95, 1.0), (1, 1.35)), 0.34, STUCCO, OCHRE, shade(OCHRE, 0.86), seed=40 + number, rough=0.05)
+            posts = [face.point(a, 0, -0.2) for a in np.linspace(p + 0.8, q - 0.8, max(3, round((q - p) / 2.6)))]
+            for place in posts:
+                mesh.rod(place + (0, 0.5, 0), place + (random.uniform(-0.05, 0.05), 1.5, random.uniform(-0.05, 0.05)), 0.04, WOOD, shade(BEAM, random.uniform(0.7, 1)), 6)
+            edges.hanging([place + (0, 1.42, 0) for place in posts], 0.16, 0.013)
+        else:
+            # A street goes on here. Ropes with rags, sacks and stones keep everybody inside.
+            for a in (p + 0.2,):
+                place = face.point(a, 0, -0.2)
+                mesh.box(place - (0.2, 0, 0.2), place + (0.2, 3.5, 0.2), STUCCO, MUD, 0.05, 1.1)
+            posts = [face.point(a, 0, -0.12) for a in np.linspace(p + 0.5, q - 0.5, 4)]
+            for place in posts[1:-1]:
+                mesh.rod(place, place + (random.uniform(-0.05, 0.05), 1.12, 0), 0.05, WOOD, shade(BEAM, 0.8), 7)
+                for k in range(4):
+                    edges.chunk(place + (random.uniform(-0.12, 0.12), 0, random.uniform(-0.12, 0.12)), 0.14, shade(STONE, random.uniform(0.7, 0.95)), STUCCO)
+            for h, tone in ((0.55, (190, 168, 128)), (0.98, (172, 96, 70))):
+                edges.hanging([place + (0, h, 0) for place in posts], 0.13, 0.015, tone)
+            for a in np.arange(p + 1.0, q - 0.8, 0.95):
+                top, right = face.point(a, 0.9, -0.12), face.right * 0.09
+                mesh.add("cloth", [top - right, top + right, top + right * 0.7 - (0, random.uniform(0.2, 0.34), 0), top - right * 0.8 - (0, random.uniform(0.22, 0.4), 0)], [face.normal] * 4, [[0, 1, 2], [0, 2, 3]], (CRIMSON, SAFFRON, (232, 220, 196))[int(random.integers(0, 3))])
+            for a in np.arange(p + 0.75, q - 0.6, 0.62):
+                if random.random() < 0.72:
+                    sack(face.point(a, 0, -0.06), face.right, random.uniform(0.8, 1.0))
+
+
+def sack(place, along, tone=1.0):
+    """Filled sack that lies on the ground."""
+    along = np.array(along) * (1 if random.random() < 0.5 else -1)
+    mesh.lathe(place - along * 0.3 + (0, 0.13, 0), along + (0, random.uniform(-0.05, 0.05), 0), [(0, 0.03), (0.03, 0.1), (0.14, 0.15), (0.44, 0.15), (0.55, 0.1), (0.6, 0.05), (0.66, 0.07)], "cloth", shade((206, 180, 136), tone), 8)
 
 
 def surroundings():
     """More houses, a caravan road, rocks and dunes. The sun comes from the south west, so tall things stand elsewhere."""
     mesh.group = "far"
-    land, rubble, path = (212, 178, 130), (186, 146, 106), (224, 194, 148)
+    land, rubble, path = (194, 165, 122), (176, 140, 102), (206, 180, 138)
+
+    def road(x, z):
+        """Two ways out of the town: 1 on the road, 0 beside it."""
+        east = np.abs(z + 3.4 - 9 * np.sin(np.clip(x - 44, 0, 400) / 34)) - 2.2 - np.clip(x - 40, 0, 200) * 0.01
+        west = np.abs(z + 5.6 + 7 * np.sin(np.clip(-x - 60, 0, 400) / 30)) - 2.4
+        return np.where(x > 0, 1 - np.clip(east / 1.6, 0, 1), 1 - np.clip(west / 1.6, 0, 1)) * (np.abs(x) > 39)
 
     def height(x, z, r):
         dunes = 1.5 * fractal(x, z * 0.45, 46, 61, 4) + 5 * np.clip(fractal(x, z, 150, 62, 3), 0, 1)
@@ -606,33 +714,82 @@ def surroundings():
     def color(x, z, y, slope):
         base = mix(land, path, 0.5 + 0.7 * fractal(x, z, 60, 64, 4))
         base = mix(base, rubble, np.clip(slope * 9, 0, 0.7) + 0.35 * np.clip(fractal(x, z, 24, 65, 4), 0, 1))
+        base = mix(base, (216, 192, 150), 0.75 * road(x, z))
         return base * (1 + 0.07 * fractal(x, z, 7, 66, 3))[..., None]
 
-    landscape((39.7, 29.7), 420, height, color, 170, 40, 2.1)
-    for x0, z0, w, d, h, tint in ((-38, -46, 12, 10, 5, MUD), (-22, -44, 9, 9, 6.2, PALE), (-8, -48, 14, 11, 5, ROSE), (10, -44, 10, 9, 5.6, MUD), (24, -47, 12, 11, 6.6, OCHRE), (40, -42, 9, 10, 5, PALE),
-                                  (45, -22, 9, 12, 5.4, MUD), (46, -4, 10, 10, 6, ROSE), (45, 12, 9, 13, 5, PALE), (-54, -24, 9, 12, 5, ROSE), (-55, -6, 10, 11, 5.6, MUD), (-54, 11, 9, 12, 4.6, PALE),
+    landscape((39.7, 29.7), 420, height, color, 190, 38, 2.1)
+    edges.turf(95, SAND, (0.5213, 0.3621, 0.1927))
+    outskirts()
+    for x0, z0, w, d, h, tint in ((-38, -46, 12, 10, 5, MUD), (-23, -42, 9, 9, 6.2, PALE), (-7.4, -48, 13, 11, 5, ROSE), (10, -44, 10, 9, 5.6, MUD), (24, -47, 12, 11, 6.6, OCHRE), (40, -42, 9, 10, 5, PALE),
+                                  (45, -22, 9, 12, 5.4, MUD), (47, 4, 10, 8, 6, ROSE), (45, 15, 9, 11, 5, PALE), (-53, -23, 10, 12, 5, ROSE), (-54, -1.5, 11, 9, 5.6, MUD), (-54, 11, 9, 12, 4.6, PALE), (-68, -20, 11, 10, 4.6, OCHRE), (-70, -1, 12, 9, 4.8, PALE), (-22, -57, 9, 11, 4.8, MUD), (-7, -62, 10, 11, 5.6, OCHRE),
                                   (-30, 36, 12, 9, 4.4, MUD), (-10, 37, 11, 9, 4.8, OCHRE), (8, 36, 13, 10, 4.4, PALE), (28, 37, 10, 9, 4.8, MUD)):
-        mesh.box((x0, 0, z0), (x0 + w, h, z0 + d), STUCCO, tint, 0, 2.5, ("-y",))
+        mesh.box((x0, 0, z0), (x0 + w, h, z0 + d), STUCCO, tint, 0, 3, ("-y",))
         mesh.box((x0 + 0.1, h, z0 + 0.1), (x0 + w - 0.1, h + 0.4, z0 + d - 0.1), STUCCO, shade(tint, 0.96), 0.05, 3)
         for face in around(np.array((x0, 0, z0)), np.array((x0 + w, h, z0 + d))):
             beams(face, h - 0.5, max(3, round((face.end - face.start) / 1.6)))
             for a in np.arange(face.start + 1.6, face.end - 1, 2.6):
                 face.box(a - 0.35, h - 2.2, a + 0.35, h - 1.2, 0, 0.03, METAL, (44, 34, 28), 0)
-    for x, z, r, y in ((-17, -40, 2.6, 6.2), (30, -41, 3.2, 6.8), (51, 2, 2.6, 6.2), (-50, 0, 2.6, 5.8)):
+                face.box(a - 0.45, h - 1.2, a + 0.45, h - 1.08, 0, 0.07, WOOD, shade(BEAM, random.uniform(0.7, 1)), 0)
+            # Marks of time on the sides that one sees over the walls
+            if max(abs(x0), abs(z0)) < 56:
+                for _ in range(3):
+                    a, wide = random.uniform(face.start + 1, face.end - 1), random.uniform(1.2, 2.2)
+                    face.decal(str(random.choice(["loss_1", "loss_2", "loss_3"])), a, random.uniform(0.8, h - 2.6), wide, wide * 0.8, (214, 166, 116), 1, 0.008, random.random() < 0.5, "wear")
+                    face.decal(str(random.choice(["streak_1", "streak_2"])), random.uniform(face.start + 1, face.end - 1), h - 1.0, 0.9, 2.0, (255, 235, 205), 0.6, 0.006, False, "wear")
+                face.decal("split_1", random.uniform(face.start + 1, face.end - 1), h / 2, 0.8, 3.0, out=0.01, sheet="scars")
+                face.dirt(face.start, face.end, -0.05, 0.8, 0.8)
+    for x, z, r, y in ((-17, -40, 2.6, 6.2), (30, -41, 3.2, 6.8), (52, 8, 2.6, 6.2), (-49, 3, 2.6, 5.8)):
         dome(x, z, y, r, STUCCO, PALE, 0.85)
-    for x, z, h in ((-29, -40, 12), (4, -52, 13), (20, -40, 11), (49, -30, 12), (-49, -16, 11)):
+    for x, z, h in ((-27, -38.6, 12), (4, -52, 13), (20, -40, 11), (49, -30, 12), (-46, -13.4, 9)):
         mesh.box((x - 1.4, 0, z - 1.4), (x + 1.4, h, z + 1.4), STUCCO, MUD, 0.05, 2)
         for face in around(np.array((x - 1.4, 0, z - 1.4)), np.array((x + 1.4, h, z + 1.4))):
             for i in range(4):
                 a = face.start + 0.4 + i * 0.67
                 face.box(a - 0.14, h - 3.4, a + 0.14, h - 0.7, 0, 0.02, METAL, (38, 30, 26), 0)
             face.box(face.start - 0.15, h - 0.3, face.end + 0.15, h, -0.2, 0.15, STUCCO, PALE, 0)
-    for x, z in ((-46, -36), (-42, 4), (43, -32), (44, 28), (-44, 26), (0, -40), (36, -36), (18, 34), (-20, 34), (60, 20), (62, -14), (-64, -10)):
-        palm(x, z, 0, random.uniform(7, 10), fronds=12, dates=False)
+    for x, z in ((-46, -36), (-43, 9), (43, -32), (44, 28), (-44, 26), (10, -36), (36, -36), (18, 33), (-20, 34), (24, 34.5), (62, -10), (-64, -9)):
+        palm(x, z, 0, random.uniform(6.5, 9.5), fronds=10, dates=False, leaflets=2)
     # Table mountains in the north and east
     for i, (x, z, r, h) in enumerate(((-120, -225, 52, 44), (40, -275, 74, 58), (205, -160, 50, 40), (255, 30, 54, 34), (140, -262, 36, 50), (-230, -140, 46, 30))):
         rock_table(x, z, r, h, 100 + 7 * i)
     mesh.group = "map"
+
+
+def outskirts():
+    """What one sees over the walls: tents at the road, carts, a garden with a ditch, poles with lines, more low walls."""
+    for x, z, yaw in ((43.2, -5.6, 100), (-43.0, -7.8, 10), (-11.8, -33.4, 60)):
+        edges.cart(x, z, yaw, -0.08)
+    # Tents of a caravan beside the eastern road
+    for x, z, wide, tint in ((60, -14, 6.4, (92, 72, 58)), (69, -17, 5.4, (150, 60, 48)), (62, 12, 6.0, (206, 188, 150))):
+        ridge = [(x - wide / 2, 2.5, z), (x + wide / 2, 2.4, z)]
+        for s in (-1, 1):
+            cloth([ridge[0], ridge[1], (x + wide * 0.62, 0.5, z + s * 2.7), (x - wide * 0.62, 0.5, z + s * 2.7)], tint, None, 0.3, 7, 4)
+        for px in (x - wide / 2, x + wide / 2):
+            mesh.rod((px, -0.1, z), (px, 2.6, z), 0.05, WOOD, BEAM, 5)
+    for i in range(6):
+        sack(np.array((58.0 + (i % 3) * 0.7, -0.05 + 0.26 * (i // 3), -9.6)), (1, 0, 0.2))
+    for points in ([(42.4, -8.6), (56, -10.5), (72, -9), (90, -3), (112, 8)], [(-42.6, -1.9), (-57, -2.6), (-74, -2.4), (-95, -4)]):
+        tops = []
+        for x, z in points:
+            tops.append(edges.pole(x, z, 6.4, 0, (90,)))
+        for a, b in zip(tops, tops[1:]):
+            for p, q in zip(a, b):
+                edges.hanging((p, q), 0.8, 0.012, (58, 52, 46), METAL, 6)
+    # Garden south of the river with beds and a ditch
+    for i in range(6):
+        edges.patch(8.5 + i * 4.2, 31.4, 11.7 + i * 4.2, 35.4, -0.05, SAND, (150, 118, 84))
+        for k in range(12):
+            tuft((8.8 + i * 4.2 + (k % 4) * 0.85, -0.05, 31.9 + (k // 4) * 1.35), random.uniform(0.35, 0.7), ((124, 146, 70), (150, 156, 80), (104, 132, 78))[i % 3], random)
+    for a, b, tops in (((-60, 9.6), (-42, 9.6), ((0, 1.4), (0.5, 1.0), (1, 1.6))), ((24, -34), (24, -42), ((0, 1.7), (0.5, 0.8), (1, 1.6))), ((43, 2.6), (57, 2.6), ((0, 1.8), (0.4, 1.2), (0.6, 0.5), (1, 1.5))), ((-41.8, -24.5), (-52, -24.5), ((0, 1.2), (1, 1.8))), ((7.6, 36.4), (34, 36.4), ((0, 0.8), (0.3, 1.1), (0.7, 0.7), (1, 1.2)))):
+        edges.ragged_wall(a, b, tops, 0.36, STUCCO, OCHRE, shade(OCHRE, 0.86), seed=int(abs(a[0])))
+    for x, z, w in ((66, -4, 1.6), (-47, -26, 1.3), (27, -37, 1.4), (30, -33.5, 0.8), (-58, 6.4, 1.2)):
+        for _ in range(4):
+            edges.chunk(np.array((x + random.uniform(-w, w), -0.15, z + random.uniform(-w, w))), w * random.uniform(0.3, 0.7), (196, 168, 132), STUCCO)
+    for _ in range(90):
+        t, far = random.uniform(0, 6.28), random.uniform(1.03, 1.6)
+        x, z = math.cos(t) * 40 * far * 1.3, math.sin(t) * 31 * far * 1.3
+        if abs(x) > 41 or abs(z) > 31:
+            tuft((x, -0.1, z), random.uniform(0.3, 0.8), (170, 160, 100), random)
 
 
 def marks():
@@ -699,7 +856,7 @@ def weather():
     time.dirt((246, 214, 164), 0.95, 0.75, 0.9, "wear", "drift", 0.5)
     time.drifts((246, 230, 202), 0.42)
     time.weeds(0.1, (176, 164, 98), 0.2)
-    time.scatter("drift", 60, (1.6, 3.4), (240, 208, 158), 0.8, where=lambda x, z, y: y < 0.5)
+    time.scatter("blotch", 60, (1.8, 3.8), (246, 214, 164), 0.7, where=lambda x, z, y: y < 0.5)
     time.scatter("crackle", 14, (1.4, 2.6), alpha=0.7, where=lambda x, z, y: y < 0.5)
     time.scatter("repair", 6, (1.3, 1.9), (238, 214, 178), 1, where=lambda x, z, y: -11 < x < 9 and -4 < z < 9 or z < -9 and -13 < x < 3)
     # Plaster that has come off the houses, close to the ground and below the roofs
@@ -712,6 +869,44 @@ def weather():
         for _ in range(round((face.end - face.start) / 3)):
             face.decal(str(random.choice(["streak_1", "streak_2"])), random.uniform(face.start + 0.5, face.end - 0.5), high[1] - 0.95, random.uniform(0.35, 0.8), 1.9, (255, 235, 205), random.uniform(0.3, 0.75), 0.005, False, "wear")
     wires()
+    damage(time)
+
+
+def damage(time):
+    """Old shots, long cracks, fallen plaster at the foot of the walls, broken jars and lost tiles."""
+    harm = edges.Damage(time)
+    faces = [face for low, high, kind in plan.boxes if kind == STUCCO and high[1] - low[1] > 1.6 and max(high[0] - low[0], high[2] - low[2]) > 1.2 for face in around(low, high)]
+    harm.walls(faces, ("loss_1", "loss_2", "loss_3"), 0.1, (0.8, 1.6), 0.8, (0.5, 2.4), (214, 166, 116), (1.0, 1.0), 0.0075, "wear")
+    harm.walls(faces, ("split_1", "split_2"), 0.12, (0.4, 0.6), 3.3, (1.1, 2.4), (255, 236, 210))
+    harm.walls(faces, "burst", 0.06, (1.0, 1.5), 0.5, (0.9, 2.0), (250, 220, 180))
+    harm.walls(faces, ("bullet", "chip"), 0.24, (0.14, 0.26), 1.0, (0.5, 2.4), (250, 220, 180))
+    harm.walls(faces, "flakes", 0.1, (1.0, 1.8), 0.9, (0.6, 2.4), (236, 204, 160))
+    harm.walls(faces, "rust_run", 0.025, (0.25, 0.4), (0.7, 1.2), (1.6, 2.4), (255, 240, 220), (0.5, 0.8))
+    harm.rubble([MUD, shade(MUD, 0.8), PALE, shade(OCHRE, 0.9)], 0.24, (4, 10), 0.1, STUCCO, (STUCCO,), True)
+    # Tiles are missing around the portal and at the gates
+    portal = Face(np.array((-8.5, 0, -9.5)), np.array((-1.5, 6.4, -4.5)), "+z")
+    for a, y, wide in ((-8.1, 1.6, 0.42), (-1.9, 3.2, 0.42), (-7.2, 5.8, 0.42), (-3.6, 5.8, 0.42), (-6.82, 1.1, 0.3)):
+        portal.decal("lost_tiles", a, y, wide, wide, (232, 204, 166), 1, 0.036, sheet="scars")
+    edges.crumbs(portal, -8.4, -6.6, 0, [TURQUOISE, INDIGO, MUD], 9, 0.05, TILES)
+    edges.crumbs(portal, -3.4, -1.6, 0, [TURQUOISE, TURQUOISE, MUD], 8, 0.05, TILES)
+    ground("lost_tiles", B[0], B[1] - 0.1, 1.5, 1.5, 0, -0.985, (226, 200, 166), sheet="scars")
+    # Broken jars, soot at the kiln, shards of the potter
+    for low, high, side, a, y in (((0, -1, 18), (7, 2, 25.5), "+x", 21.6, -1.0), ((-29, 0, 1), (-12, 4, 8.6), "+z", -21.4, 0), ((12, 0, 1), (19, 3.2, 9), "-z", 12.4, 0), ((-18, 0, -9.5), (8, 3, -5), "+z", 2.4, 0), ((14, 0, -22), (28, 4.6, -9.4), "-x", -17, 0)):
+        edges.crumbs(Face(np.array(low, dtype=float), np.array(high, dtype=float), side), a - 0.5, a + 0.5, y, [(206, 128, 84), (226, 170, 124), (178, 104, 70)], 9, 0.08, STUCCO)
+    kiln = Face(np.array((3, -1, 24.4)), np.array((5.4, -0.1, 25.5)), "-z")
+    kiln.decal("soot", 4.2, -0.52, 1.5, 0.82, out=0.014, sheet="scars")
+    ground("soot", 4.2, 23.6, 1.8, 1.4, 0, -1.0, sheet="scars")
+    ground("soot", 35.6, -22.6, 2.4, 2.4, 0, 0, sheet="scars")
+    # Sand blows in through the gaps in the walls
+    for x, z, yaw in ((-39.0, -17, 90), (-39.0, -20.5, 90), (-39.0, 7, 90), (39.0, -17, -90), (39.0, -4, -90), (39.0, 8, -90), (1.6, -29.0, 180), (-10.4, -29.0, 180), (26, -29.0, 180), (-35.4, -29.0, 180), (-39.0, -5.6, 90)):
+        for shift in (0, 0.7):
+            along = (shift * 2, shift) if yaw == 180 else (-shift * math.copysign(1, x), shift * 2)
+            ground("sand_run", x + along[0], z + along[1], 5.0, 2.0, yaw, 0, (222, 188, 140), 0.8, "scars")
+    harm.ground("gravel", 26, (0.8, 1.6), (212, 176, 132), 0.9, lambda x, z, y: y < 0.5)
+    harm.ground("rubbish", 13, (0.8, 1.3), (246, 226, 196), 1, lambda x, z, y: y < 0.5 and z < 14)
+    harm.ground("roots", 16, (1.2, 2.2), (255, 240, 210), 1, lambda x, z, y: y < 0.5)
+    for x, z, yaw, long, level in ((30.4, -12.6, 34, 1.1, 0), (30.8, -14.2, 100, 0.8, 0), (21.0, -27.4, 20, 1.2, 0), (4.4, -28.2, 60, 0.9, 0), (-19.6, -8.8, 15, 1.0, 0), (6.0, 6.4, 40, 0.8, 0), (-6.4, 21.2, 75, 0.9, -1), (18.9, 16.4, 12, 1.2, -1), (22.8, 17.6, 50, 0.9, -1), (24.9, -2.6, 8, 0.8, 0), (-23.0, -2.8, -14, 0.9, 0)):
+        edges.lying_board(x, z, yaw, level, long, 0.12, shade(BEAM, random.uniform(0.7, 1.0)))
 
 
 def wires():
@@ -734,6 +929,7 @@ def wires():
 def main():
     folder = sys.argv[1]
     rays = int(sys.argv[2]) if len(sys.argv) > 2 and sys.argv[2].isdigit() else 48
+    scars.use(plan)
     for part in (land, inn, bazaar, cistern, river_bed, town, marks, decoration):
         part()
     weather()
@@ -744,7 +940,8 @@ def main():
         Walk(plan).picture(sys.argv[sys.argv.index("--plan") + 1], 16)
         return
     surroundings()
-    plan.finish(folder, rays, large=1.02, amount=0.026, high=0.04)
+    edges.drop_unseen(plan, [(34, 30, 44)])
+    plan.finish(folder, rays, large=1.36, amount=0.026, high=0.04)
 
 
 if __name__ == "__main__":
