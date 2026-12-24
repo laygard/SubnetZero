@@ -26,7 +26,7 @@ public static class Foliage
         #endif
         // Largest way of a tip in meters
         uniform float swing = 0.03;
-        uniform float through = 0.55;
+        uniform float through = 0.42;
 
         varying vec3 facing;
         varying vec3 place;
@@ -72,7 +72,7 @@ public static class Foliage
             ALBEDO = color;
             // Both sides use the normal of the crown. Turned around at the back, every second twig would be dark.
             NORMAL = normalize((VIEW_MATRIX * vec4(normalize(facing), 0.0)).xyz);
-            BACKLIGHT = color * vec3(0.95, 1.0, 0.55) * through;
+            BACKLIGHT = color * vec3(0.9, 0.94, 0.62) * through;
             ROUGHNESS = 0.72;
             SPECULAR = 0.25;
         }
