@@ -121,6 +121,9 @@ public sealed partial class GameSession : Node3D
     }
 
     /// <summary>Sounds of weapons, steps and hits that cannot be played, for automatic tests of the exported game.</summary>
+    /// <summary>Only for the pictures of the automatic tour.</summary>
+    public void Demolish(Vector3 eye, Vector3 target) => m_World.Demolish(eye, target);
+
     public IReadOnlyList<string> FindSilentSounds() => m_Client.Weapons.All.SelectMany(weapon => weapon.Sounds.Values.SelectMany(files => files)).Concat(WorldView.Sounds)
         .Distinct().Where(file => m_Assets!.Sound(file) is not AudioStream sound || sound.GetLength() < 0.05).ToList();
 

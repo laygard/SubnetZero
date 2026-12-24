@@ -49,6 +49,15 @@ internal sealed class Tour(Main main, bool isShort, string role)
         ],
     };
 
+    /// <summary>Places that get shot to pieces for a picture.</summary>
+    private static readonly Dictionary<string, (string Name, Godot.Vector3 From, Godot.Vector3 To)[]> DamageViews = new()
+    {
+        ["freibad"] = [("damage-wall", new(-11.2f, 1.6f, 2), new(-14.6f, 1.3f, 2)), ("damage-water", new(-6.5f, 1.6f, 8.6f), new(-3.5f, -0.3f, 4))],
+        ["karawanserei"] = [("damage-wall", new(-1.6f, 1.6f, -3), new(-5.6f, 1.3f, -8))],
+        ["switch"] = [("damage-parts", new(-7, 1.6f, 4.6f), new(-4.4f, 1.3f, 1.2f)), ("damage-crate", new(-3, 1.5f, 16.6f), new(-6.2f, 0.7f, 14))],
+        ["fischerdorf"] = [("damage-wall", new(-3, 4.85f, -11.8f), new(8, 4.6f, -20))],
+    };
+
     private readonly List<Extra> m_Extras = [];
     private readonly Queue<(double Seconds, Action Action)> m_Steps = new();
     private InputButtons m_Buttons;
@@ -354,6 +363,16 @@ internal sealed class Tour(Main main, bool isShort, string role)
         foreach ((string name, Godot.Vector3 from, Godot.Vector3 to) in MapViews[role])
         {
             m_Steps.Enqueue((1, () => main.GetViewport().GetCamera3D().LookAtFromPosition(from, to, Godot.Vector3.Up)));
+            m_Steps.Enqueue((0.3, () => screenshot(name)));
+        }
+
+        foreach ((string name, Godot.Vector3 from, Godot.Vector3 to) in DamageViews.GetValueOrDefault(role, []))
+        {
+            m_Steps.Enqueue((1.2, () =>
+            {
+                main.GetViewport().GetCamera3D().LookAtFromPosition(from, to, Godot.Vector3.Up);
+                main.Session!.Demolish(from, to);
+            }));
             m_Steps.Enqueue((0.3, () => screenshot(name)));
         }
     }

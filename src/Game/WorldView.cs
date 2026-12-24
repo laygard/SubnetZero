@@ -50,6 +50,7 @@ public sealed partial class WorldView : Node3D
     private readonly Dictionary<ushort, LastHit> m_LastHits = [];
     private readonly List<(Vector3 Position, float Radius, double Time)> m_Blasts = [];
     private readonly Impacts m_Impacts = new();
+    private readonly HashSet<ulong> m_Wet = [];
     private readonly Corpses m_Corpses = new();
     private readonly SoundPool m_Sounds = new();
     private readonly AudioStreamPlayer m_OwnSteps = new() { VolumeDb = OwnStepDecibel };
@@ -175,7 +176,7 @@ public sealed partial class WorldView : Node3D
 
         // Walls have to stay exactly where the collision is, so a map gets no simpler shapes for the distance.
         Node3D? model = assets.CreateModel(map.Model, detailed: true);
-        m_Impacts.UseMap(map, assets.SurfacesOf(map, model), assets.Content);
+        m_Impacts.UseMap(map, assets.SurfacesOf(map, model), assets.Content, assets.Water);
         if (model is not null)
         {
             assets.UseMapMaterials(model);
@@ -521,6 +522,41 @@ public sealed partial class WorldView : Node3D
         }
     }
 
+    /// <summary>For the pictures of the automatic tour: many shots at one place, an explosion beside it, and steps in water.</summary>
+    public void Demolish(Vector3 eye, Vector3 target)
+    {
+        if (m_GameMap is null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < 150; i++)
+        {
+            Vector3 aim = target + (new Vector3(GD.Randf() + GD.Randf() - 1, (GD.Randf() + GD.Randf() - 1) * 0.7f, GD.Randf() + GD.Randf() - 1) * 1.1f);
+            Vector3 way = (aim - eye).Normalized();
+            if (m_GameMap.FirstHit(ToCore(eye), ToCore(way), 60) is (float distance, _))
+            {
+                m_Impacts.ShowBullet(eye, eye + (way * distance), eye);
+            }
+        }
+
+        Vector3 back = (eye - target).Normalized();
+        Vector3 side = back.Cross(Vector3.Up).Normalized();
+        Vector3 blast = target + (back * 0.6f) + (side * 1.9f);
+        if (m_GameMap.FirstHit(ToCore(blast), -System.Numerics.Vector3.UnitY, 10) is (float down, _))
+        {
+            m_Impacts.ShowExplosion(blast + (Vector3.Down * (down - 0.15f)), 5);
+        }
+
+        for (int i = 0; i < 4; i++)
+        {
+            if (m_GameMap.FirstHit(ToCore(target + (side * ((i * 0.9f) - 1.3f)) + Vector3.Up), -System.Numerics.Vector3.UnitY, 10) is (float ground, _))
+            {
+                m_Impacts.Wade(target + (side * ((i * 0.9f) - 1.3f)) + (Vector3.Up * (1 - ground)), i == 3 ? 2.6f : 1, eye);
+            }
+        }
+    }
+
     private void AddTemporary(Node3D node, double seconds)
     {
         AddChild(node);
@@ -690,12 +726,29 @@ public sealed partial class WorldView : Node3D
     {
         if (figure.Visible && !figure.IsDisguised)
         {
+            Splash(figure);
             PlayAny(Footsteps.FilesOf(m_Impacts.GroundAt(figure.Position)), figure.Position, Footsteps.Distance, Footsteps.NearDistance);
+        }
+    }
+
+    /// <summary>Rings and drops around feet in the water. The first step into it is the largest one.</summary>
+    private void Splash(PlayerFigure figure)
+    {
+        bool wet = m_Impacts.GroundAt(figure.Position) == SurfaceKind.Water;
+        if (wet)
+        {
+            m_Impacts.Wade(figure.Position, m_Wet.Contains(figure.GetInstanceId()) ? 1 : 2.6f, Eye);
+            m_Wet.Add(figure.GetInstanceId());
+        }
+        else
+        {
+            m_Wet.Remove(figure.GetInstanceId());
         }
     }
 
     private void PlayOwnStep(PlayerFigure figure)
     {
+        Splash(figure);
         if (m_Assets!.AnyOf(Footsteps.FilesOf(m_Impacts.GroundAt(figure.Position))) is AudioStream step)
         {
             m_OwnSteps.Stream = step;

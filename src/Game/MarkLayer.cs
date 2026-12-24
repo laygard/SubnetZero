@@ -22,7 +22,7 @@ public sealed partial class MarkLayer : MultiMeshInstance3D
     private int m_Next;
 
     /// <param name="growSeconds">A new mark starts small and has its full size after this time.</param>
-    public MarkLayer(Texture2D picture, int capacity, double seconds, float roughness = 1, double growSeconds = 0)
+    public MarkLayer(Texture2D picture, int capacity, double seconds, float roughness = 1, double growSeconds = 0, Texture2D? normal = null)
     {
         m_Seconds = seconds;
         m_GrowSeconds = growSeconds;
@@ -33,6 +33,9 @@ public sealed partial class MarkLayer : MultiMeshInstance3D
             VertexColorUseAsAlbedo = true,
             AlbedoTexture = picture,
             Roughness = roughness,
+            NormalEnabled = normal is not null,
+            NormalTexture = normal,
+            NormalScale = 1.6f,
             TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
         };
         // The colors have to be switched on before the number is set.

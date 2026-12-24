@@ -2,17 +2,25 @@ using Godot;
 
 namespace SubnetZero.Game;
 
-/// <summary>Moving water for surfaces of map models that are called "water". It only looks like water: what is solid is decided by the boxes of the map.</summary>
-public static class WaterSurface
+/// <summary>
+/// Moving water for surfaces of map models that are called "water". It only looks like water: what is solid is decided by the
+/// boxes of the map. Steps, bullets and explosions send rings over it.
+/// </summary>
+public sealed class WaterSurface
 {
     public const string Name = "water";
+    private const int Rings = 24;
 
     private const string Code = """
         shader_type spatial;
         render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specular_schlick_ggx;
 
+        const int RINGS = 24;
         uniform vec3 shallow : source_color = vec3(0.34, 0.68, 0.74);
         uniform vec3 deep : source_color = vec3(0.05, 0.25, 0.34);
+        uniform float clock = 0.0;
+        // x, z, start time, strength
+        uniform vec4 rings[RINGS];
 
         varying vec3 world_place;
 
@@ -24,22 +32,75 @@ public static class WaterSurface
             return direction * cos(dot(place, direction) * waves + TIME * speed) * height;
         }
 
+        // Bright lines of light on the ground, where several waves meet
+        float light_lines(vec2 place) {
+            vec2 p = place * 2.6;
+            float sum = 0.0;
+            for (int i = 1; i < 4; i++) {
+                float n = float(i);
+                p += vec2(sin(p.y * 1.3 + TIME * 0.7 + n * 1.7), cos(p.x * 1.2 - TIME * 0.6 + n * 2.3)) * 0.62;
+                sum += 1.0 - abs(sin(p.x + p.y * 0.6 + n));
+            }
+            return pow(clamp(sum / 3.0, 0.0, 1.0), 5.0);
+        }
+
         void fragment() {
             vec2 place = world_place.xz;
             vec2 sum = slope(place, vec2(0.8, 0.6), 2.3, 1.1, 0.030);
             sum += slope(place, vec2(-0.6, 0.8), 3.7, 1.5, 0.028);
             sum += slope(place, vec2(0.28, -0.96), 6.1, 2.1, 0.022);
             sum += slope(place + sum * 2.0, vec2(-0.96, -0.28), 9.7, 2.9, 0.018);
+            float foam = 0.0;
+            for (int i = 0; i < RINGS; i++) {
+                float age = clock - rings[i].z;
+                if (rings[i].w <= 0.0 || age < 0.0 || age > 4.0) {
+                    continue;
+                }
+                vec2 way = place - rings[i].xy;
+                float far = length(way);
+                float front = 0.12 + age * 1.5;
+                float gap = far - front;
+                float wide = 0.16 + age * 0.22;
+                float strength = rings[i].w * exp(-age * 1.35) * exp(-(gap * gap) / (wide * wide));
+                sum += way / max(far, 0.02) * cos(gap * 15.0) * strength * 0.42;
+                foam += smoothstep(0.45, 1.6, strength * (0.6 + 0.4 * sin(far * 31.0 + atan(way.y, way.x) * 9.0)));
+            }
             vec3 up = normalize(vec3(-sum.x, 1.0, -sum.y));
             NORMAL = normalize((VIEW_MATRIX * vec4(up, 0.0)).xyz);
             // Flat views reflect, steep ones show the ground.
             float flat_view = pow(1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 3.0);
-            ALBEDO = mix(shallow, deep, flat_view);
-            ROUGHNESS = 0.05;
+            float bright = light_lines(place + sum * 1.5) * (1.0 - flat_view);
+            ALBEDO = mix(shallow, deep, flat_view) + vec3(0.55, 0.62, 0.55) * bright + vec3(foam * 0.5);
+            ROUGHNESS = mix(0.05, 0.5, clamp(foam, 0.0, 1.0));
             SPECULAR = 0.6;
-            ALPHA = mix(0.38, 0.88, flat_view);
+            ALPHA = clamp(mix(0.38, 0.88, flat_view) + bright * 0.18 + foam * 0.35, 0.0, 0.96);
         }
         """;
 
-    public static ShaderMaterial Create() => new() { ResourceName = Name, Shader = new Shader { Code = Code } };
+    private readonly Color[] m_Rings = new Color[Rings];
+    private float m_Clock = 10;
+    private int m_Next;
+    private float m_Quiet = 10;
+
+    public ShaderMaterial Material { get; } = new() { ResourceName = Name, Shader = new Shader { Code = Code } };
+
+    /// <param name="strength">1 for a step, 5 for an explosion.</param>
+    public void AddRing(Vector3 place, float strength)
+    {
+        m_Rings[m_Next] = new Color(place.X, place.Z, m_Clock, strength);
+        m_Next = (m_Next + 1) % Rings;
+        m_Quiet = 0;
+        Material.SetShaderParameter("rings", m_Rings);
+    }
+
+    public void Advance(float delta)
+    {
+        // Without rings nothing has to be sent to the graphics card.
+        m_Clock += delta;
+        m_Quiet += delta;
+        if (m_Quiet < 5)
+        {
+            Material.SetShaderParameter("clock", m_Clock);
+        }
+    }
 }
