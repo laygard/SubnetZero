@@ -942,6 +942,9 @@ def marks():
         face.box(along - 0.42, y - 0.42, along + 0.42, y + 0.42, -0.02, 0.09, TILES, WHITEWASH, 0.01)
         face.mark(letter, along, y, 0.66, 0.66, (62, 108, 160), 0.98, 0.095)
     plan.zone("buy_attack", (26.6, 1.5, 11.5), (10.8, 3, 10.8))
+    # Chickens live on the church square and at the western end of the quay.
+    plan.zone("chickens", (21.4, UPPER + 0.6, -14.2), (18.8, 1.6, 5.6))
+    plan.zone("chickens", (-24.6, QUAY + 0.6, 11.6), (12.8, 1.6, 8.8))
     plan.zone("buy_defend", (-25.5, UPPER + 1.5, -14.5), (13, 3, 7))
     for i in range(4):
         for k in range(6):

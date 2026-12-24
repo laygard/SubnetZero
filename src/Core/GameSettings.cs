@@ -60,6 +60,9 @@ public sealed record GameSettings
     /// <summary>How many surprises lie around on the map, such as mines and presents. 0 for none.</summary>
     public int Traps { get; init; }
 
+    /// <summary>Whether animals live on maps that have a place for them. They do not get in anybody's way.</summary>
+    public bool Animals { get; init; } = true;
+
     /// <summary>Every so many seconds another gravity, from moon to heavy planet. 0 for always the same.</summary>
     public float GravityChangeSeconds { get; init; }
 

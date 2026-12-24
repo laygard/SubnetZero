@@ -201,8 +201,12 @@ class Mesh:
     def triangle_count(self):
         return sum(len(piece["faces"]) for piece in self.pieces)
 
-    def write(self, path, materials, pictures):
-        """materials: name -> glTF material without its name. pictures: list of (PIL image, "png" or "jpeg")."""
+    def write(self, path, materials, pictures, joints=None):
+        """materials: name -> glTF material without its name. pictures: list of (PIL image, "png" or "jpeg").
+
+        joints: name of a part -> (point it turns around, name of the part it hangs on or None), for models that move.
+        """
+        joints = joints or {}
         data, views, accessors = io.BytesIO(), [], []
 
         def store(blob, target=None):
@@ -224,7 +228,7 @@ class Mesh:
                 if not parts:
                     continue
                 offsets = np.cumsum([0] + [len(p["positions"]) for p in parts])
-                positions = np.concatenate([p["positions"] for p in parts]).astype("<f4")
+                positions = (np.concatenate([p["positions"] for p in parts]) - joints.get(group, ((0, 0, 0), None))[0]).astype("<f4")
                 normals = np.concatenate([p["normals"] for p in parts])
                 normals = (normals / np.linalg.norm(normals, axis=1, keepdims=True)).astype("<f4")
                 colors = np.concatenate([np.column_stack([p["tint"], p["alpha"]]) for p in parts])
@@ -241,6 +245,13 @@ class Mesh:
                 primitives.append({"attributes": attributes, "material": number,
                                    "indices": accessor(indices.astype("<u2" if small else "<u4"), "SCALAR", 5123 if small else 5125, 34963)})
             meshes.append({"name": group, "primitives": primitives})
+        nodes, top = [{"name": mesh["name"], "mesh": i} for i, mesh in enumerate(meshes)], list(range(len(meshes)))
+        order = [mesh["name"] for mesh in meshes]
+        for name, (pivot, parent) in joints.items():
+            nodes[order.index(name)]["translation"] = [float(v) for v in np.subtract(pivot, joints[parent][0] if parent else (0, 0, 0))]
+            if parent:
+                nodes[order.index(parent)].setdefault("children", []).append(order.index(name))
+                top.remove(order.index(name))
         images = []
         for picture, kind in pictures:
             blob = io.BytesIO()
@@ -250,8 +261,8 @@ class Mesh:
         body = data.getvalue()
         document = {
             "asset": {"version": "2.0", "generator": "SubnetZero tools/assets"}, "scene": 0,
-            "scenes": [{"nodes": list(range(len(meshes)))}],
-            "nodes": [{"name": mesh["name"], "mesh": i} for i, mesh in enumerate(meshes)], "meshes": meshes,
+            "scenes": [{"nodes": top}],
+            "nodes": nodes, "meshes": meshes,
             "materials": [{"name": name, **materials.get(name, {})} for name in names],
             "accessors": accessors, "bufferViews": views, "buffers": [{"byteLength": len(body)}],
             "extensionsUsed": ["KHR_materials_emissive_strength"],

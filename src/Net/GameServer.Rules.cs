@@ -88,6 +88,7 @@ public sealed partial class GameServer
         m_ScriptSettings["max_health"] = Settings.MaxHealth;
         m_ScriptSettings["friendly_fire"] = Settings.FriendlyFire ? 1 : 0;
         m_ScriptSettings["traps"] = Settings.Traps;
+        m_ScriptSettings["animals"] = Settings.Animals ? 1 : 0;
         foreach (SettingInfo setting in m_Mode.Settings)
         {
             double value = Settings.Rules.GetValueOrDefault(setting.Id, setting.Default);

@@ -337,6 +337,8 @@
     {"name": "site_a", "center": [5, 4.2, -15.5], "size": [8, 2.2, 8]},
     {"name": "site_b", "center": [-12, 1, 12], "size": [8, 2.2, 8]},
     {"name": "buy_attack", "center": [26.6, 1.5, 11.5], "size": [10.8, 3, 10.8]},
+    {"name": "chickens", "center": [21.4, 3.8, -14.2], "size": [18.8, 1.6, 5.6]},
+    {"name": "chickens", "center": [-24.6, 0.6, 11.6], "size": [12.8, 1.6, 8.8]},
     {"name": "buy_defend", "center": [-25.5, 4.7, -14.5], "size": [13, 3, 7]}
   ],
   "decor": [
