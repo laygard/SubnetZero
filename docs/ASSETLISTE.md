@@ -41,7 +41,7 @@ Eine Figur je Team (Blau und Rot), 1,80 m groß, bis 25.000 Dreiecke, dazu eine 
 
 Vorhanden: Beton, Boden, Asphalt, Ziegel, Putz, Holz, Trapezblech, lackiertes Metall (dunkel und hell zum Einfärben), heller Kalkputz zum Einfärben, Sand, Gehwegplatten aus Beton, unregelmäßige Natursteinplatten mit Sand, kleines Granitpflaster, Bruchsteinmauer, Fliesen, Rasen, Dachziegel, Wasser.
 
-Das Kraftwerk (Taktik-Map) hat seine endgültige Grafik: Hallen, Maschinen, Rohre, Schilder, Markierungen und das Werk hinter den Mauern, erzeugt mit `tools/assets/power_plant.py`. Auch Freibad, Karawanserei und Fischerdorf sind fertig gestaltet, mit eigenen Grundrissen nach dem Vorbild echter Orte. Diese vier Maps und die Arena haben zusätzlich Alterungsspuren und vorberechnetes weiches Licht in den Ecken (`tools/assets/map_finish.py`). Nur die Testhalle ist noch einfach. Lose Dinge für Schwimmbad, Markt und Hafen (Sonnenliegen, Tonkrüge, Fischernetze, Körbe und mehr) baut `tools/assets/props_outdoor.py`.
+Das Kraftwerk (Taktik-Map) hat seine endgültige Grafik: Hallen, Maschinen, Rohre, Schilder, Markierungen Absperrungen und das Werk dahinter, erzeugt mit `tools/assets/power_plant.py`. Die Arena ist der Hof einer abgerissenen Fabrik (`tools/assets/arena.py`). Auch Freibad, Karawanserei und Fischerdorf sind fertig gestaltet, mit eigenen Grundrissen nach dem Vorbild echter Orte. Diese vier Maps und die Arena haben zusätzlich Alterungsspuren und vorberechnetes weiches Licht in den Ecken (`tools/assets/map_finish.py`). Nur die Testhalle ist noch einfach. Lose Dinge für Schwimmbad, Markt und Hafen (Sonnenliegen, Tonkrüge, Fischernetze, Körbe und mehr) baut `tools/assets/props_outdoor.py`.
 
 ## Weitere Töne
 

@@ -11,8 +11,8 @@ namespace SubnetZero.Tests;
 /// <summary>What has to be true for a map before anybody plays on it: closed on all sides, no traps, fair ways, and bots get along.</summary>
 internal static class MapPlanTests
 {
-    // These maps have an invisible border around the whole area. The older ones only have walls.
-    private static readonly string[] m_Bordered = ["base:freibad", "base:karawanserei", "base:fischerdorf", "base:switch"];
+    // These maps have an invisible border around the whole area. The test hall and the range only have walls.
+    private static readonly string[] m_Bordered = ["base:freibad", "base:karawanserei", "base:fischerdorf", "base:switch", "base:arena", "base:power_plant"];
 
     private static IEnumerable<GameMap> Bordered => TestMatch.BaseContent.Maps.Values.Where(map => m_Bordered.Contains(map.Id));
 
