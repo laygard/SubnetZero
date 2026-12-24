@@ -1,4 +1,4 @@
-"""Builds the model of the map "power plant": halls, machines, pipes, signs and the plant behind the walls.
+"""Builds the model of the map "power plant": halls, machines, pipes, signs, the barriers around it and the plant behind them.
 
 Usage: python power_plant.py <mods/base/maps/power_plant.json> <output.glb> [samples]
 Needs the Python module bpy for the light in the corners. samples = 0 leaves it out, for quick tests.
@@ -18,6 +18,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from map_kit import *  # noqa: E402,F403
 from map_kit import decals  # noqa: E402
 from map_finish import Weather, complete, far_trees, fractal, landscape, mix  # noqa: E402
+import map_outskirts as out  # noqa: E402
+from map_scenery import tree  # noqa: E402
 
 
 # ---------- Ground ----------
@@ -181,6 +183,9 @@ def bridge(a, b, y, width=0.9, height=0.75, tints=(GALVANIZED, OCHRE, GALVANIZED
 
 # ---------- Buildings ----------
 
+BROKEN = 0.16  # share of the panes that are missing
+
+
 def shell(low, high, material, tint, back=0.04, plinth=0.7, plinth_tint=(214, 210, 202), step=0.95):
     """Body, plinth and roof edge."""
     (x0, _, z0), (x1, top, z1) = low, high
@@ -222,21 +227,21 @@ def machine_hall(low, high):
         for i, a in enumerate(bays(face, 4)):
             if face is south and i == 2:
                 shutter(face, a, 2.9, 3.1, "1", GREEN)
-                window(face, a, 2.4, 4.05, 5.2, 5, 2, 0.2, back=0.04)
+                window(face, a, 2.4, 4.05, 5.2, 5, 2, 0.2, back=0.04, broken=BROKEN)
             elif face is north and i == 1:
                 door(face, a, 1.5, 2.15, tint=GREEN, double=True)
-                window(face, a, 2.4, 3.7, 5.2, 5, 3, 0.2, back=0.04)
+                window(face, a, 2.4, 3.7, 5.2, 5, 3, 0.2, back=0.04, broken=BROKEN)
             elif face is west and i == 3:
                 louvre(face, a, 1.3, 2.0, 1.7)
-                window(face, a, 2.2, 3.7, 5.2, 5, 3, 0.1, back=0.04)
+                window(face, a, 2.2, 3.7, 5.2, 5, 3, 0.1, back=0.04, broken=BROKEN)
             else:
-                window(face, a, 2.4 if face is not west else 2.2, 1.45, 5.15, 5, 7, 0.07, back=0.04)
+                window(face, a, 2.4 if face is not west else 2.2, 1.45, 5.15, 5, 7, 0.07, back=0.04, broken=BROKEN)
     for i, a in enumerate(bays(east, 4)):
         if i == 0:
             door(east, a, 1.1, 2.15, tint=RED, sign="extinguisher")
             east.decal("voltage", a - 1.15, 1.7, 0.42, 0.42, out=-0.03)
         else:
-            window(east, a, 2.2, 1.45, 5.15, 5, 7, 0.07, back=0.04)
+            window(east, a, 2.2, 1.45, 5.15, 5, 7, 0.07, back=0.04, broken=BROKEN)
     for face, a in ((west, 9.0), (south, -26), (north, -18), (east, 12.5)):
         downpipe(face, a + 0.36, 0, 6.2, 0.075)
     # Signs that show the way
@@ -267,7 +272,7 @@ def boiler_house(low, high):
             face.box(a - 0.12, 1.1, a + 0.12, 6.3, -0.05, 0.04, METAL, shade(BLUE, 0.9), 0.012, 1.2)
         count = 5 if length > 14 else 4
         for i, a in enumerate(bays(face, count)):
-            window(face, a, 2.1, 4.5, 5.6, 4, 2, 0.14, back=0.04, sill=False)
+            window(face, a, 2.1, 4.5, 5.6, 4, 2, 0.14, back=0.04, sill=False, broken=BROKEN)
             if face is south and i in (1, 3):
                 shutter(face, a, 2.7, 3.0, "2" if i == 1 else "3", BLUE)
             elif face is south and i == 2:
@@ -283,7 +288,7 @@ def boiler_house(low, high):
             elif face is east and i == 2:
                 door(face, a, 1.1, 2.15, tint=RED, sign="extinguisher")
             elif face is not west or i == 0:
-                window(face, a, 2.0, 1.75, 3.35, 4, 3, 0.16, back=0.04, sill=False)
+                window(face, a, 2.0, 1.75, 3.35, 4, 3, 0.16, back=0.04, sill=False, broken=BROKEN)
         downpipe(face, face.start + 0.45, 0, 6.2, 0.075, BLUE)
     sign_board(south, 28.9, 3.05, "a", None)
     west.decal("hot", 13.9, 1.8, 0.5, 0.5, out=-0.03)
@@ -306,12 +311,12 @@ def control_building(low, high):
         face.box(face.start, 2.98, face.end, 3.16, -0.05, 0.06, CONCRETE, (232, 228, 220), 0.015, 1.2)
         width = length - 2.0
         for i in range(3):
-            window(face, face.start + 1.0 + (i + 0.5) * width / 3, width / 3 - 0.35, 3.5, 4.6, 3, 1, 0.3, back=0.04)
+            window(face, face.start + 1.0 + (i + 0.5) * width / 3, width / 3 - 0.35, 3.5, 4.6, 3, 1, 0.3, back=0.04, broken=BROKEN)
     for face, a in ((west, -1.4), (east, 6.2), (south, 0.0)):
         door(face, a, 1.1 if face is not south else 1.7, 2.15, tint=GREY if face is south else GREEN, sign="exit", double=face is south)
     for face, places in ((west, (1.4, 6.3)), (east, (-1.4,)), (north, (-3.0, 3.0)), (south, (-3.1, 3.1))):
         for a in places:
-            window(face, a, 1.7, 1.15, 2.5, 3, 2, 0.2, back=0.04)
+            window(face, a, 1.7, 1.15, 2.5, 3, 2, 0.2, back=0.04, broken=BROKEN)
     # Cabinets of the switchgear stand close to the wall.
     for face, a0, a1 in ((north, -1.6, 1.6), (east, 0.4, 3.6)):
         count = round((a1 - a0) / 0.8)
@@ -328,7 +333,7 @@ def control_building(low, high):
     north.mark("5", 4.35, 2.2, 0.35, 0.7, BLACK, out=-0.02)
     cooler((-3.5, 5.22, 3.5), (-0.4, 6.2, 5.2))
     cooler((1.4, 5.22, -1.6), (3.6, 6.1, 0.0))
-    railing([(-4.7, -2.7), (4.7, -2.7), (4.7, 7.7), (-4.7, 7.7), (-4.7, -2.7)], 5.2)
+    railing([(-4.7, -2.7), (4.7, -2.7), (4.7, 7.7), (-4.7, 7.7), (-4.7, -2.7)], 5.2, 4)
     # Mast with aerials
     mesh.rod((3.6, 5.2, 6.2), (3.6, 10.5, 6.2), 0.05, METAL, GALVANIZED, 8)
     for h, turn in ((9.9, 0.4), (9.0, 2.0), (8.1, 1.2)):
@@ -355,9 +360,9 @@ def pump_house(low, high):
             elif face in (west, east) and i in (0, 3):
                 louvre(face, a, 1.2, min(width, 2.0), 1.5)
             else:
-                window(face, a, min(width, 2.2), 1.3, 2.7, 4, 3, 0.12, back=0.04)
+                window(face, a, min(width, 2.2), 1.3, 2.7, 4, 3, 0.12, back=0.04, broken=BROKEN)
             if not (face is west and i == 1):
-                window(face, a, min(width, 2.2), 3.75, 4.85, 4, 2, 0.12, back=0.04)
+                window(face, a, min(width, 2.2), 3.75, 4.85, 4, 2, 0.12, back=0.04, broken=BROKEN)
     # Large letter towards the target area
     big_letter(west, -12.0, 4.0, 2.1, "b")
     for i, tint in enumerate((GALVANIZED, OCHRE)):
@@ -387,9 +392,9 @@ def switch_house(low, high):
             elif face in (west, east) and i in (0, 3):
                 louvre(face, a, 1.2, 2.0, 1.6, GREY)
             else:
-                window(face, a, 1.9, 1.45, 2.75, 4, 3, 0.15, back=0.04)
+                window(face, a, 1.9, 1.45, 2.75, 4, 3, 0.15, back=0.04, broken=BROKEN)
             if not (face is east and i in (1, 2)):
-                window(face, a, 1.9, 3.9, 4.9, 4, 2, 0.15, back=0.04, sill=False)
+                window(face, a, 1.9, 3.9, 4.9, 4, 2, 0.15, back=0.04, sill=False, broken=BROKEN)
     big_letter(east, -13.6, 4.35, 1.7, "a")
     cable_tray(west, -21.4, -7.6, 3.08)
     cable_tray(east, -21.4, -17.6, 3.08)
@@ -413,9 +418,9 @@ def transformer(low, high, tint=GREEN, insulators=True):
         x = (low[0] + high[0]) / 2
         for z in np.linspace(low[2] + 0.55, high[2] - 0.55, 3):
             profile = [(0, 0.12)]
-            for i in range(6):
-                profile += [(0.1 + i * 0.12, 0.07), (0.13 + i * 0.12, 0.15), (0.17 + i * 0.12, 0.15), (0.2 + i * 0.12, 0.07)]
-            mesh.lathe((x, high[1], z), (0, 1, 0), profile + [(0.95, 0.04)], METAL, (128, 70, 50), 12)
+            for i in range(5):
+                profile += [(0.1 + i * 0.15, 0.07), (0.15 + i * 0.15, 0.15), (0.2 + i * 0.15, 0.07)]
+            mesh.lathe((x, high[1], z), (0, 1, 0), profile + [(0.95, 0.04)], METAL, (128, 70, 50), 8)
 
 
 def big_letter(face, along, y, size, letter):
@@ -597,7 +602,7 @@ def freight_container(low, high, tint, number):
             count = round((face.end - face.start - 0.4) / 0.28)
             for i in range(count):
                 a = face.start + 0.2 + (i + 0.5) * (face.end - face.start - 0.4) / count
-                face.box(a - 0.075, low[1] + 0.12, a + 0.075, high[1] - 0.12, -0.05, -0.014, METAL, tint, 0.02, 0.9)
+                face.box(a - 0.075, low[1] + 0.12, a + 0.075, high[1] - 0.12, -0.05, -0.014, METAL, tint, 0.02, 1.3)
             face.mark(number, face.end - 0.75 * 1 if face.way > 0 else face.start + 0.75, high[1] - 0.65, 0.34, 0.68, MARK_WHITE, 0.9, -0.01)
             for _ in range(5):
                 face.decal(str(random.choice(["rust_1", "rust_2", "leak_2"])), random.uniform(face.start + 0.5, face.end - 0.5), high[1] - 0.13 - 0.65, random.uniform(0.5, 1.0), 1.3, alpha=random.uniform(0.35, 0.8), out=-0.011)
@@ -731,10 +736,9 @@ def light_mast(low, high):
 
 # ---------- Outer walls ----------
 
-def outer_wall(face, bay, body, body_tint, frame, frame_tint, holes=()):
-    """Inner side of a wall around the area. holes: parts (from, to) that are built separately."""
-    count = round((face.end - face.start) / bay)
-    edges = [face.start + (face.end - face.start) * i / count for i in range(count + 1)]
+def outer_wall(face, start, end, count, body, body_tint, frame, frame_tint, holes=()):
+    """Front of a hall that closes the area. holes: parts (from, to) that are built separately."""
+    edges = [start + (end - start) * i / count for i in range(count + 1)]
     free = []
     for a, b in zip(edges, edges[1:]):
         middle = (a + b) / 2
@@ -753,12 +757,10 @@ def outer_wall(face, bay, body, body_tint, frame, frame_tint, holes=()):
         if random.random() < 0.35:
             face.decal("crack", middle + random.uniform(-1, 1), 2.2, 2.0, 2.0, alpha=0.8, out=-0.024)
         # The ground next to the wall
-        place = face.point(middle, 0, 0.3)
         yaw = math.degrees(math.atan2(face.right[2], face.right[0]))
         for part in (-0.25, 0.25):
             shift = face.point(middle + part * (b - a), 0, 0.3)
             ground("dirt", shift[0], shift[2], (b - a) / 2 + 0.05, 0.6, yaw + 180, alpha=random.uniform(0.6, 0.95), flip=random.random() < 0.5)
-        del place
     for a in edges:
         if any(h0 + 0.1 < a < h1 - 0.1 for h0, h1 in holes):
             continue
@@ -767,96 +769,13 @@ def outer_wall(face, bay, body, body_tint, frame, frame_tint, holes=()):
     return free
 
 
-def west_wall(face):
-    """Old brick wall behind target B."""
-    outer_wall(face, 5.4, BRICK, (255, 246, 240), CONCRETE, (232, 228, 220))
-    wall_pipes(face, -32, 32, 5.75, (GALVANIZED, OCHRE, GREEN))
-    big_letter(face, -13.55, 4.55, 1.75, "b")
-    for z in (27.1, 5.4, -27.1):
-        door(face, z + 0.2, 1.1, 2.15, tint=GREEN)
-    for z in (21.6, 16.2, 0.0, -5.4, -21.6):
-        flood_light(face, z + 1.2, 4.75)
-        downpipe(face, z + 0.5, 0, 5.2)
-    for z, name in ((13.2, "no_fire"), (-2.7, "helmet"), (-24.6, "warning"), (24.0, "extinguisher")):
-        face.decal(name, z, 2.0, 0.55, 0.55, out=-0.02)
-    for z in (18.9, 8.1, 2.4, -18.9):
-        window(face, z, 2.4, 4.05, 5.2, 5, 2, 0.12, back=0.03)
-    cable_tray(face, 14.0, 31.5, 3.2, 0.05)
-    cabinet_wall(face, 10.6, 3)
-
-
-def cabinet_wall(face, along, count):
-    """Flat fuse boxes on a wall."""
-    for i in range(count):
-        a = along + i * 0.62
-        face.box(a - 0.27, 1.0, a + 0.27, 1.9, -0.03, 0.09, METAL, GREY, 0.012)
-        face.box(a - 0.23, 1.05, a + 0.23, 1.85, 0.08, 0.1, METAL, shade(GREY, 0.94), 0.006)
-        face.decal("voltage", a, 1.6, 0.2, 0.2, out=0.104)
-        face.decal("switches" if i % 2 else "gauge", a, 1.28, 0.3 if i % 2 else 0.22, 0.15 if i % 2 else 0.22, out=0.104)
-        face.tube([(a, 1.9, 0.045), (a, 3.5, 0.045)], 0.022, DARK, clamps=0.8, sides=6)
-
-
-def east_wall(face):
-    """Concrete wall with large pipes behind target A."""
-    outer_wall(face, 5.4, CONCRETE, (240, 236, 228), METAL, (92, 110, 128))
-    wall_pipes(face, -32, 32, 5.6, (GALVANIZED, GALVANIZED, RED), 0.12, 0.34, 0.2)
-    big_letter(face, -13.55, 4.5, 1.7, "a")
-    for z in (27.1, 0.0, -21.6):
-        door(face, z + 2.7, 1.1, 2.15, tint=BLUE, sign="exit" if z else "extinguisher")
-    for z in (21.6, 10.8, -5.4, -27.0):
-        flood_light(face, z + 1.0, 4.65)
-        for i, tint in enumerate((OCHRE, GALVANIZED)):
-            face.tube([(z + 2.0 + i * 0.22, 0.0, 0.06), (z + 2.0 + i * 0.22, 5.4, 0.06)], 0.045, tint, clamps=1.4)
-    for z, name in ((16.6, "helmet"), (5.6, "hot"), (-8.6, "voltage"), (-24.9, "no_fire")):
-        face.decal(name, z, 2.0, 0.55, 0.55, out=-0.02)
-    for z in (18.9, -29.7):
-        louvre(face, z, 1.4, 2.6, 1.7, GREY, 0.03)
-    cabinet_wall(face, 7.4, 4)
-    cable_tray(face, -8.0, 14.0, 3.2, 0.05)
-
-
-def south_wall(face):
-    """Wall with the main gate behind the attackers."""
-    outer_wall(face, 5.43, BRICK, (255, 246, 240), CONCRETE, (232, 228, 220), [(-5.4, 5.4)])
-    # Gate of two sliding wings
-    face.box(-5.43, 5.1, 5.43, 6.8, -0.4, -0.02, BRICK, (255, 246, 240), 0, 0.95)
-    face.box(-5.43, 6.75, 5.43, 7.0, -0.55, 0.09, CONCRETE, (228, 224, 216), 0.02, 1.2)
-    face.box(-5.45, 4.8, 5.45, 5.15, -0.3, 0.12, METAL, DARK, 0.02, 1.5)
-    for a in (-5.43, 5.43):
-        face.box(a - 0.35, 0, a + 0.35, 6.8, -0.1, 0.1, CONCRETE, (232, 228, 220), 0.03, 1.0)
-        for y in (0.45, 1.35, 2.25):
-            face.mark("hazard", a, y, 0.62, 0.3, WHITE, 1, 0.105)
-    for a, b in ((-5.1, -0.015), (0.015, 5.1)):
-        face.box(a, 0, b, 4.8, -0.3, -0.02, METAL, GREEN, 0.01, 0.9)
-        for i in range(5):
-            p = a + (b - a - 0.14) * i / 4
-            face.box(p, 0.04, p + 0.14, 4.8, -0.05, 0.045, METAL, shade(GREEN, 0.85), 0.012, 1.0)
-        for y in (0.04, 1.6, 3.2, 4.62):
-            face.box(a, y, b, y + 0.16, -0.05, 0.05, METAL, shade(GREEN, 0.85), 0.012, 1.2)
-        for i in range(3):
-            face.decal(str(random.choice(["rust_1", "rust_2"])), a + 0.9 + i * 1.6, 2.3, 0.9, 1.5, alpha=0.55, out=-0.014)
-        face.stripes(a, b, 0.13, 0.14, 0.055)
-        face.dirt(a, b, 0.2, 0.6, 0.9, -0.013)
-    face.mark("1", -2.55, 2.5, 0.8, 1.55, MARK_WHITE, 0.9, -0.012)
-    face.mark("2", 2.55, 2.5, 0.8, 1.55, MARK_WHITE, 0.9, -0.012)
-    for x in (-3.5, 3.5):
-        flood_light(face, x, 5.25)
-    for x in (-24.5, 23.6):
-        door(face, x, 1.5, 2.15, tint=GREEN, double=True)
-    for x in (-32.5, -13.6, 13.6, 32.5):
-        flood_light(face, x, 4.75)
-    for x in (-18.9, 18.9, 29.8, -29.8, 8.2, -8.2):
-        window(face, x, 2.6, 4.05, 5.2, 5, 2, 0.15, back=0.03)
-    cable_tray(face, -37, -6, 3.2, 0.05)
-    cable_tray(face, 6, 37, 3.2, 0.05)
-    for x, name in ((-9.3, "helmet"), (9.3, "no_entry"), (-16, "extinguisher")):
-        face.decal(name, x, 2.0, 0.6, 0.6, out=-0.02)
+HALL = 27.2  # half of the width of the turbine hall
 
 
 def north_wall(face):
     """Front of the turbine hall behind the defenders, with a large window."""
     paint, frame = (176, 192, 200), (84, 104, 124)
-    outer_wall(face, 5.43, CLADDING, paint, METAL, frame, [(-10.9, 10.9)])
+    outer_wall(face, -HALL, HALL, 10, CLADDING, paint, METAL, frame, [(-10.9, 10.9)])
     low, high, half = 0.95, 5.2, 10.86
     face.box(-half, 0, half, low, -0.45, 0.04, CONCRETE, (216, 212, 204), 0.015, 0.9)
     face.box(-half, high, half, 6.8, -0.4, -0.03, CLADDING, paint, 0, 0.95)
@@ -877,8 +796,8 @@ def north_wall(face):
     for x in (-24.4, 24.4):
         door(face, x, 1.5, 2.15, tint=BLUE, double=True)
         flood_light(face, x, 4.75)
-    for x in (-19.1, 19.1, -29.8, 29.8, -35.4, 35.4):
-        window(face, x, 2.6, 4.15, 5.4, 5, 2, 0.2, back=0.03)
+    for x in (-19.1, 19.1):
+        window(face, x, 2.6, 4.15, 5.4, 5, 2, 0.2, back=0.03, broken=BROKEN)
     for x in (-13.6, 13.6):
         louvre(face, x, 1.4, 2.6, 1.7, GREY, 0.03)
         flood_light(face, x, 4.75)
@@ -886,7 +805,136 @@ def north_wall(face):
         face.decal(name, x, 2.35 if abs(x) < 12 else 2.0, 0.55, 0.55, out=-0.02 if abs(x) > 12 else 0.05)
 
 
-# ---------- Behind the walls ----------
+# ---------- Barriers around the area ----------
+
+SIZE = (38, 32)
+
+
+def target_sign(edge, along, letter):
+    """Large board on two posts that shows a target area from far away."""
+    with edge.prop(along, 1.25):
+        for x in (-1.05, 1.05):
+            mesh.rod((x, 0, -0.1), (x, 4.9, -0.1), 0.05, METAL, GALVANIZED, 8, False)
+        mesh.box((-1.25, 3.0, -0.06), (1.25, 4.85, 0.0), METAL, DARK, 0.02)
+        out.stick("line", (0, 3.925, 0.004), (0, 0, 1), 2.4, 1.75, MARK_YELLOW, 0.95, "markings")
+        out.stick(letter, (0, 3.925, 0.009), (0, 0, 1), 1.6, 1.6, (34, 34, 34), 0.95, "markings")
+        out.stick("rust_1", (0.7, 3.9, 0.012), (0, 0, 1), 0.7, 1.5, alpha=0.6)
+
+
+def south_border(edge):
+    """The gate, where the attackers have come in, and the street behind it."""
+    with edge.prop(5.3, 0.35):
+        out.boom(5.0)
+    with edge.prop(-5.3, 0.95, 180):
+        out.boom(5.0, 7)
+    for along, far, turn in ((-3.3, 2.2, 20), (0.2, 2.7, 75), (3.6, 2.1, -15)):
+        with edge.prop(along, far, turn):
+            out.hedgehog()
+    for along, far, turn in ((-2.6, 6.2, 8), (2.4, 9.4, -6)):
+        for i in range(2):
+            with edge.prop(along + (i - 0.5) * 2, far, turn):
+                out.leitwand(2.0)
+    with edge.prop(7.4, 1.75):
+        out.booth()
+    out.barrier_row(edge, 8.8, 21.0, skip=(2,))
+    out.barrier_row(edge, -6.0, -15.8)
+    # One panel has fallen over, and a car has pushed two barriers aside.
+    with edge.prop(16.6, 1.9, 8, lean=-84, y=0.1):
+        out.site_fence(3.45, hole=True)
+    for i, along in enumerate((22.4, 24.8, 27.2)):
+        with edge.prop(along, 0.45, (4, -6, 3)[i]):
+            out.crowd_barrier()
+    with edge.prop(24.6, 2.9, 24):
+        out.car(burnt=True)
+    out.burnt_ground(24.6, 35.0, 4.6)
+    with edge.prop(31.9, 1.32):
+        out.container((166, 84, 62), number="4")
+    with edge.prop(36.9, 0.3, 4):
+        out.leitwand(2.0)
+    for i, along in enumerate((-17.2, -19.6, -22.0)):
+        with edge.prop(along, 0.5, (-3, 5, -8)[i]):
+            out.crowd_barrier()
+    for along, turn in ((-18.6, 40), (-21.4, 10)):
+        with edge.prop(along, 1.9, turn):
+            out.hedgehog()
+    # What is left of the old wall
+    with edge.prop(-32.4, 0.02):
+        out.ruined_wall(11.8, 2.7, seed=1.0)
+    x, _, z = edge.point(-26.0, 0, 1.7)
+    out.heap(x, z, 5.4, 2.8, 0.75, stones=34, bars=4)
+    x, _, z = edge.point(-33.5, 0, 2.2)
+    out.heap(x, z, 5.0, 3.0, 0.9, stones=20, bars=2)
+    x, _, z = edge.point(20.8, 0, 1.6)
+    out.heap(x, z, 2.6, 1.6, 0.45, stones=12)
+
+
+def west_border(edge):
+    """Fence along the railway. A wagon has torn it open, the gap is blocked."""
+    for along, length in (*edge.row(-19.2, 4.8, 3.0), *edge.row(12.0, 32.9, 3.0)):
+        with edge.prop(along, 0.36):
+            out.plant_fence(length, 2.3, sag=0.08)
+    for start, end in ((-19.2, -7.2), (18.0, 32.9)):
+        with edge.prop((start + end) / 2, 0.36):
+            out.razor_wire(end - start, 0.23, 2.3, -0.12)
+    for along, far, turn in ((5.9, 0.05, 4), (8.0, 0.25, -5), (10.2, 0.05, 6)):
+        with edge.prop(along, far, turn):
+            out.leitwand(2.0)
+    with edge.prop(8.6, 1.35, 12):
+        out.razor_wire(5.4, 0.42, 0.0)
+    # The torn piece lies on the ground behind it.
+    with edge.prop(8.4, 2.1, 9, lean=-80, y=0.12):
+        out.plant_fence(3.0, 2.2, curb=0, arms=False)
+    target_sign(edge, -13.55, "b")
+    with edge.prop(-26.0, 0.02):
+        out.ruined_wall(12.6, 4.2, seed=2.2, window=True)
+    for along, far, wide, high in ((-29.5, 1.7, 6.0, 0.95), (-23.4, 1.9, 4.0, 0.6), (11.4, 1.5, 2.6, 0.45)):
+        x, _, z = edge.point(along, 0, far)
+        out.heap(x, z, 2.7, wide, high, stones=26, bars=3)
+    for along in (-3.0, 21.0):
+        with edge.prop(along, 1.4, 90):
+            out.lamp_post(7.0, broken=along < 0)
+
+
+def east_border(edge):
+    """Concrete barriers in front of the pipes and tanks behind target A."""
+    out.barrier_row(edge, -32.9, -15.8, tarps=0.25, skip=(1,))
+    with edge.prop(-27.6, 2.0, 100):
+        out.hedgehog()
+    target_sign(edge, -13.55, "a")
+    for along, length in edge.row(-15.8, 6.4, 2.02):
+        with edge.prop(along, 0.0, out.rng.uniform(-1.5, 1.5)):
+            out.leitwand(length)
+    for start, end in ((-11.6, -4.0), (-3.6, 6.2)):
+        with edge.prop((start + end) / 2, 0.3):
+            out.razor_wire(end - start, 0.26, 0.82)
+    with edge.prop(10.0, 1.3):
+        out.container((86, 122, 152), number="7")
+    with edge.prop(9.7, 1.34, 1.5, y=2.6):
+        out.container((186, 168, 128), number="2")
+    for along, length in edge.row(13.4, 32.9, 3.0):
+        with edge.prop(along, 0.36):
+            out.plant_fence(length, 2.3, sag=0.1)
+    with edge.prop(23.0, 0.36):
+        out.razor_wire(12.0, 0.23, 2.3, -0.12)
+    for along, far, wide, high in ((14.0, 1.5, 3.0, 0.5), (-22.4, 1.9, 4.4, 0.6)):
+        x, _, z = edge.point(along, 0, far)
+        out.heap(x, z, 2.4, wide, high, stones=18, bars=2)
+    with edge.prop(26.0, 1.3, -90):
+        out.lamp_post(7.0)
+
+
+def north_border(edge):
+    """On both sides of the turbine hall one looks along it to the boiler house and the bunkers."""
+    for side in (-1, 1):
+        start, end = side * 27.6, side * 38.9
+        out.barrier_row(edge, start, end, tarps=0.3, skip=(1,) if side < 0 else ())
+        with edge.prop(side * 33.4, 2.6, 30):
+            out.hedgehog()
+        x, _, z = edge.point(side * 29.0, 0, 2.0)
+        out.heap(x, z, 3.0, 2.4, 0.55, stones=14)
+
+
+# ---------- Behind the barriers ----------
 
 def turbine_hall():
     """Room behind the large window in the north."""
@@ -994,19 +1042,127 @@ def pylon(x, z, height, yaw):
     return ends
 
 
+def tank_yard():
+    """Storage tanks and a pipe rack behind the eastern barriers."""
+    for x, z, r, h, tint in ((56, -20, 8.5, 15, (228, 226, 216)), (57, 4, 9.5, 13, (214, 216, 212)), (55, 27, 7, 12, (206, 190, 158))):
+        mesh.lathe((x, 0, z), (0, 1, 0), [(0, r + 0.5), (0.4, r + 0.5), (0.4, r)], CONCRETE, (206, 200, 190), 32, False)
+        mesh.lathe((x, 0, z), (0, 1, 0), [(0.3, r), (h, r), (h + 1.8, 0.4)], METAL, tint, 32, False)
+        for y in np.arange(2.5, h, 2.5):
+            mesh.lathe((x, y, z), (0, 1, 0), [(0, r + 0.1), (0.14, r + 0.1)], METAL, shade(tint, 0.82), 32, False)
+        ring = [(x + math.cos(t) * (r - 0.1), z + math.sin(t) * (r - 0.1)) for t in np.linspace(0, 2 * math.pi, 17)]
+        for h2 in (0.55, 1.1):
+            mesh.tube([(p, h + h2, q) for p, q in ring], 0.04, METAL, YELLOW, 4, 0.1)
+        for p, q in ring[:-1]:
+            mesh.rod((p, h, q), (p, h + 1.1, q), 0.04, METAL, YELLOW, 4, False)
+        # Rust that runs down on the side of the players, a stair and a pipe with a valve
+        for _ in range(9):
+            t = math.pi + out.rng.uniform(-1.2, 1.2)
+            way = np.array((math.cos(t), 0, math.sin(t)))
+            out.stick(str(out.rng.choice(["rust_1", "rust_2", "leak_1"])), np.array((x, out.rng.uniform(3, h - 2), z)) + way * (r + 0.09), way, 1.8, 3.6, alpha=0.75)
+        for i in range(22):
+            t = math.pi - 0.9 + i * 0.075
+            way = np.array((math.cos(t), 0, math.sin(t)))
+            place = np.array((x, 0.6 + i * (h - 0.6) / 22, z)) + way * (r + 0.5)
+            mesh.box(place - (0.35, 0.04, 0.35), place + (0.35, 0.04, 0.35), METAL, DARK, 0)
+        mesh.tube([(x - r, 0.9, z + 2), (x - r - 2.2, 0.9, z + 2), (x - r - 2.2, 0.9, z + 6)], 0.22, METAL, OCHRE, 10, 0.5, 1.6)
+        mesh.lathe((x - r - 1.0, 1.1, z + 2), (0, 1, 0), [(0, 0.06), (0.5, 0.06), (0.5, 0.3), (0.56, 0.3), (0.56, 0.05)], METAL, RED, 12)
+    for y, tint in ((5.6, GALVANIZED), (6.4, OCHRE), (7.2, GALVANIZED)):
+        mesh.tube([(43.0, y, -60), (43.0, y, 60)], 0.35, METAL, tint, 10, flanges=8)
+    for z in range(-54, 55, 12):
+        for x in (42.0, 44.0):
+            mesh.box((x - 0.4, 0, z - 0.4), (x + 0.4, 0.5, z + 0.4), CONCRETE, (206, 200, 190), 0)
+            mesh.beam((x, 0, z), (x, 7.9, z), 0.3, 0.3, METAL, STEEL)
+        for y in (5.1, 5.95, 7.8):
+            mesh.beam((42, y, z), (44, y, z), 0.25, 0.2, METAL, STEEL)
+
+
+def railway():
+    """Siding with coal wagons in the west, silos and a heap of coal behind it."""
+    for x, middle, length in ((-43.2, 4, 190), (-48.4, -6, 210)):
+        with out.placed(x, middle, 90):
+            out.track(length, sleepers=False)
+    for x, z0, z1 in ((-43.2, -36, 38), (-48.4, -30, 20)):
+        for z in np.arange(z0, z1, 0.75):
+            mesh.box((x - 1.25, 0.1, z - 0.12), (x + 1.25, 0.2, z + 0.12), WOOD, shade((112, 96, 84), out.rng.uniform(0.75, 1)), 0, None, ("-y",))
+    for x, z, kind, tint in ((-43.2, -30.5, "hopper", (112, 78, 62)), (-43.2, -18.6, "hopper", (92, 84, 80)), (-48.4, 16.0, "box", (136, 84, 66)), (-48.4, 28.2, "hopper", (104, 78, 64)), (-48.4, 40.4, "flat", (90, 90, 88))):
+        with out.placed(x, z, 90):
+            out.wagon(kind, tint)
+    with out.placed(-43.2, 24.5, 90):
+        # Stop at the end of the siding
+        mesh.box((-0.4, 0.3, -1.3), (0.2, 1.5, 1.3), CONCRETE, (206, 200, 190), 0.03)
+        out.stick("hazard", (0.206, 1.05, 0), (1, 0, 0), 2.5, 0.5, sheet="markings")
+    for z in (-14, -3.5, 7):
+        mesh.lathe((-58, 0, z), (0, 1, 0), [(0, 4.6), (17, 4.6), (20.5, 0.8), (20.5, 0.6), (21.3, 0.6)], CONCRETE, (236, 230, 220), 26)
+        for _ in range(4):
+            t = out.rng.uniform(-0.9, 0.9)
+            way = np.array((math.cos(t), 0, math.sin(t)))
+            out.stick(str(out.rng.choice(["loss_3", "streak_1", "streak_2"])), np.array((-58, out.rng.uniform(3, 14), z)) + way * 4.66, way, 2.6, 3.4, (150, 142, 132), 0.9, "wear")
+    mesh.box((-60, 20.8, -16), (-56, 23.4, 9), CLADDING, (186, 176, 150), 0, 5)
+    out.heap(-60, 27, 15, 22, 5.5, (44, 43, 46), 0, bars=0)
+    out.heap(-62, 46, 12, 15, 4.0, (50, 48, 50), 0, bars=0)
+
+
+def street():
+    """South of the gate: a crossing, a car park and old works. The sun comes from there, so tall things stand far back."""
+    out.yard(-70, 32, 72, 58, ASPHALT, (238, 236, 232), seed=5)
+    out.yard(-5, 58, 5, 150, ASPHALT, (238, 236, 232), 0.02, seed=6)
+    for x in np.arange(-66, 66, 5.0):
+        if abs(x) > 7:
+            line((x, 45.4), (x + 2.4, 45.4), 0.16)
+    for z in np.arange(50, 110, 5.0):
+        line((0, z), (0, z + 2.4), 0.16, y=0.02)
+    for x0, x1 in ((-66, -6), (6, 66)):
+        line((x0, 41.2), (x1, 41.2), 0.12)
+        mesh.box((x0, 0, 49.4), (x1, 0.14, 49.7), CONCRETE, (214, 208, 198), 0)
+    out.works_hall(-60, 56, -12, 76, 7.5, BRICK, (240, 226, 216), "-z+x", 5.3, "saw", 0.3, 0.2, doors=(2, 6))
+    out.works_hall(13, 60, 50, 80, 6.4, CLADDING, (186, 196, 196), "-z-x", 6.2, "flat", 0.25, 0.1, doors=(1, 3))
+    for i, (x, tint) in enumerate(((16.5, (134, 58, 50)), (19.6, (196, 198, 194)), (25.8, (70, 88, 108)), (32.0, None), (35.2, (150, 146, 128)), (44.4, (64, 70, 74)))):
+        with out.placed(x, 53.4, 90 + out.rng.uniform(-4, 4)):
+            out.car(tint or (90, 90, 90), tint is None, i == 1)
+    for x in np.arange(15, 49, 3.1):
+        line((x, 50.4), (x, 55.6), 0.12)
+    with out.placed(-23, 43.2, 176):
+        out.lorry()
+    with out.placed(-9.5, 38.0, 28):
+        out.car((116, 128, 118))
+    for x, yaw in ((-34, -90), (-8, -90), (12, -90), (38, -90)):
+        with out.placed(x, 50.4, yaw + 180):
+            out.lamp_post(8.0, 2.0, broken=x == 12)
+    out.pole_line([(-70, 40), (-46, 39.6), (-20, 40), (9.5, 40), (36, 39.6), (64, 40)])
+    for x, z, size, yaw in ((-14, 43, 3.6, 20), (9, 44, 3.0, 70), (30, 42, 3.4, 0), (1.5, 37, 2.6, 45), (-30, 38, 3.2, 90)):
+        ground("puddle", x, z, size, size * 0.8, yaw)
+    for x, z, size in ((-3, 41, 3.4), (18, 45, 3), (-26, 46, 3.4), (40, 38, 3.4), (3, 52, 3)):
+        ground("crack", x, z, size, size, out.rng.uniform(0, 360))
+        ground("patch", x + 3, z - 2, 2.6, 2.0, 0)
+    for x, z, yaw in ((-1.6, 38, 88), (2.4, 40, 95), (-14, 47, 4), (22, 46.6, 178)):
+        ground("tyres", x, z, 9, 1.9, yaw)
+
+
 def surroundings():
-    """What can be seen above the walls. The sun comes from the south west, so nothing tall stands there."""
+    """What can be seen behind the barriers. The sun comes from the south west, so nothing tall stands there."""
     mesh.group = "far"
     # Upper part of the turbine hall
-    low, high = np.array((-27.2, 6.9, -56.0)), np.array((27.2, 13.5, -32.55))
+    low, high = np.array((-HALL, 6.9, -56.0)), np.array((HALL, 13.5, -32.55))
     mesh.box(low, high, CLADDING, (176, 192, 200), 0, 3, skip=("-y",))
     front = Face(low, high, "+z")
     for y in (7.0, 9.0, 12.9):
         front.box(-27.3, y, 27.3, y + (0.6 if y > 12 else 0.18), -0.1, 0.12, METAL, (84, 104, 124), 0.02, 4)
     for i in range(10):
         a = -27.2 + 54.4 * (i + 0.5) / 10
-        window(front, a, 4.0, 9.7, 12.2, 8, 3, 0.1, back=0, sill=False)
+        window(front, a, 4.0, 9.7, 12.2, 8, 3, 0.1, back=0, sill=False, broken=0.1)
         front.box(a - 2.72 - 0.15, 7, a - 2.72 + 0.15, 13.4, -0.1, 0.14, METAL, (84, 104, 124), 0.02, 3)
+    # Its sides, seen from the corners of the area
+    for side in ("-x", "+x"):
+        face = Face(np.array((-HALL, 0.0, -56.0)), np.array((HALL, 13.5, -32.4)), side)
+        face.flat(face.start, 0, face.end, 7, 0, CLADDING, (176, 192, 200), 3)
+        face.box(face.start, 0, face.end, 1.0, 0, 0.1, CONCRETE, (206, 200, 190), 0, 6)
+        for y in (3.6, 6.9, 12.9):
+            face.box(face.start, y, face.end, y + 0.2, 0, 0.12, METAL, (84, 104, 124), 0, 6)
+        for i in range(4):
+            a = face.start + (i + 0.5) * (face.end - face.start) / 4
+            out.panes(face, a, 1.7, 3.6, 1.6, 4, 2, 0.2, (84, 104, 124))
+            out.panes(face, a, 8.6, 3.6, 2.6, 4, 2, 0.2, (84, 104, 124))
+            face.decal(str(out.rng.choice(["leak_1", "leak_2"])), a + 2.2, 5.2, 1.6, 3.0, alpha=0.7, out=0.01)
     for x in range(-22, 23, 11):
         vent(x, 13.5, -36, 1.0, 1.5)
         cooler((x + 3, 13.5, -38), (x + 7, 15.3, -34.5))
@@ -1016,10 +1172,18 @@ def surroundings():
     boiler = Face((-44, 0, -96), (-6, 46, -64), "+z")
     for x in np.arange(-44, -5.9, 6.33):
         boiler.box(x - 0.4, 0, x + 0.4, 46, 0, 0.6, METAL, (116, 88, 70), 0.05)
-    for y in (16, 24, 32, 40):
+    for y in (6, 16, 24, 32, 40):
         boiler.box(-44, y, -6, y + 0.8, 0, 0.5, METAL, (116, 88, 70), 0.05)
         for x in np.arange(-41, -8, 6.33):
-            boiler.flat(x - 1.6, y + 2.5, x + 1.9, y + 5, 0.1, "window", (120, 134, 142))
+            boiler.flat(x - 1.6, y + 2.5, x + 1.9, y + 5, 0.1, "cloth" if out.rng.random() < 0.15 else "window", (13, 13, 14) if out.rng.random() < 0.15 else (120, 134, 142))
+            if out.rng.random() < 0.6:
+                boiler.decal(str(out.rng.choice(["leak_1", "leak_2", "rust_1"])), x, y - 1.4, 3.4, 5.5, alpha=0.7, out=0.05)
+    # Fire has eaten a hole into the sheets of its front.
+    boiler.decal("blotch", -31.0, 27.5, 13, 15, out.SOOT, 1, 0.12, False, "wear")
+    for i in range(7):
+        a, y = -31 + (i % 3 - 1) * 2.0, 22.6 + (i // 3) * 2.2
+        boiler.flat(a - 0.95, y, a + 0.95, y + out.rng.uniform(1.2, 2.1), 0.13, "cloth", (16, 15, 15))
+        mesh.beam(boiler.point(a - 1, y, 0.16), boiler.point(a + 1, y + 1.4, 0.16), 0.14, 0.1, METAL, out.RUST)
     mesh.box((-4, 0, -88), (22, 26, -66), CLADDING, (172, 188, 196), 0, 6)
     mesh.tube([(-6, 34, -72), (4, 34, -72), (4, 26, -72)], 1.6, METAL, GALVANIZED, 14, 3.5)
     mesh.tube([(-6, 28, -78), (12, 28, -78), (12, 24, -78)], 1.8, METAL, GALVANIZED, 14, 3.5)
@@ -1035,28 +1199,28 @@ def surroundings():
     tower(24, -190, 92, 36)
     chimney(-62, -92, 104, 4.4)
     chimney(-2, -112, 86, 3.6)
-    # Storage tanks and a pipe rack behind the eastern wall
-    for x, z, r, h, tint in ((54, -20, 8.5, 15, (228, 226, 216)), (56, 4, 9.5, 13, (214, 216, 212)), (53, 25, 7, 12, (206, 190, 158))):
-        mesh.lathe((x, 0, z), (0, 1, 0), [(0, r), (h, r), (h + 1.8, 0.4)], METAL, tint, 40, False)
-        for y in np.arange(2.5, h, 2.5):
-            mesh.lathe((x, y, z), (0, 1, 0), [(0, r), (0, r + 0.12), (0.12, r + 0.12), (0.12, r)], METAL, shade(tint, 0.85), 40, False)
-        ring = [(x + math.cos(t) * (r - 0.1), z + math.sin(t) * (r - 0.1)) for t in np.linspace(0, 2 * math.pi, 25)]
-        for h2 in (0.55, 1.1):
-            mesh.tube([(p, h + h2, q) for p, q in ring], 0.04, METAL, YELLOW, 5, 0.1)
-        for p, q in ring[:-1]:
-            mesh.rod((p, h, q), (p, h + 1.1, q), 0.04, METAL, YELLOW, 5, False)
-    for y, tint in ((8.6, GALVANIZED), (9.5, OCHRE), (10.4, GALVANIZED)):
-        mesh.tube([(43.0, y, -60), (43.0, y, 60)], 0.35, METAL, tint, 12, flanges=8)
-    for z in range(-54, 55, 12):
-        for x in (42.0, 44.0):
-            mesh.beam((x, 0, z), (x, 11, z), 0.3, 0.3, METAL, STEEL)
-        for y in (8.1, 9.05, 11):
-            mesh.beam((42, y, z), (44, y, z), 0.25, 0.2, METAL, STEEL)
+    # Yards beside the turbine hall
+    out.yard(-72, -66, -HALL, -32, ASPHALT, (232, 230, 226), seed=7)
+    out.yard(HALL, -66, 74, -32, ASPHALT, (232, 230, 226), seed=8)
+    out.yard(-72, -32, -38, 32, out.GRAVEL, (128, 134, 142), seed=9)
+    out.yard(38, -32, 74, 32, FLOOR, OLD_SLAB, seed=10)
+    for x, z, yaw, y, tint in ((-34.6, -45.0, 90, 0, (74, 112, 138)), (-34.4, -45.2, 92, 2.6, (178, 96, 58)), (-37.6, -47.5, 88, 0, (150, 146, 134)), (33.4, -50.0, 0, 0, (96, 118, 88)), (35.0, -53.0, 5, 0, (176, 138, 62)), (34.0, -51.6, 2, 2.6, (92, 104, 116))):
+        with out.placed(x, z, yaw, y):
+            out.container(tint)
+    with out.placed(35.6, -41.0, 78):
+        out.lorry((92, 116, 140), (122, 114, 92))
+    with out.placed(-32.4, -38.4, 60):
+        out.car((150, 140, 116), van=True)
+    tank_yard()
+    railway()
+    street()
     # Ground outside, seen by those who watch from above
     gravel, soil, grass, scrub = (124, 120, 110), (132, 118, 94), (122, 128, 82), (82, 96, 58)
 
     def height(x, z, r):
-        return -0.08 + 0.4 * fractal(x, z, 26, 91, 3) * np.clip((r - 60) / 40, 0, 1) + np.clip((r - 190) / 260, 0, 1) ** 1.4 * (26 + 24 * fractal(x, z, 130, 92, 5))
+        flat = np.clip((np.abs(x) - 9) / 14, 0, 1) if np.ndim(x) else 1
+        flat = np.where(z > 0, flat, 1)
+        return -0.08 + 0.4 * fractal(x, z, 26, 91, 3) * np.clip((r - 74) / 40, 0, 1) * flat + np.clip((r - 190) / 260, 0, 1) ** 1.4 * (26 + 24 * fractal(x, z, 130, 92, 5))
 
     def color(x, z, y, slope):
         far = np.hypot(x, z)
@@ -1065,35 +1229,91 @@ def surroundings():
         base = mix(base, scrub, np.clip(1.8 * fractal(x, z, 55, 95, 4) + (far - 200) / 200, 0, 0.85) * np.clip((far - 90) / 50, 0, 1))
         return base * (1 + 0.09 * fractal(x, z, 5, 96, 3))[..., None]
 
-    landscape((37.8, 31.8), 480, height, color, 130, 32, 2.0)
+    landscape((71.8, 57.8), 480, height, color, 120, 26, 1.7)
     rng, places = np.random.default_rng(97), []
-    for _ in range(4000):
-        if len(places) >= 100:
+    for _ in range(6000):
+        if len(places) >= 95:
             break
-        turn, far = rng.uniform(0, 2 * math.pi), rng.uniform(150, 260)
+        turn, far = rng.uniform(0, 2 * math.pi), rng.uniform(100, 260)
         x, z = np.array([math.cos(turn) * far]), np.array([math.sin(turn) * far])
-        if fractal(x, z, 55, 95, 4)[0] > 0.1:
+        if fractal(x, z, 55, 95, 4)[0] > 0.1 and abs(x[0]) > 12 and (z[0] > -40 or far > 190):
             places.append((x[0], height(x, z, np.array([far]))[0], z[0], rng.uniform(6, 10)))
     far_trees(places, [(86, 100, 58), (102, 112, 66), (74, 88, 52)], rng, 0.3)
-    # Low halls and silos in the south and west: their shadows end at the walls
-    saw = (-34, 26)
-    mesh.box((saw[0], 0, 46), (saw[1], 9.5, 66), BRICK, (240, 226, 216), 0, 3, skip=("-y",))
-    for x in np.arange(saw[0], saw[1], 7.5):
-        mesh.extrude([(x, 9.5), (x + 7.5, 9.5), (x + 7.5, 14.0)], 46, 66, 2, METAL, (120, 118, 114))
-        mesh.sheet((x + 7.52, 9.9, 65), (0, 0, -1), (0, 1, 0), 18, 3.6, "window", (120, 134, 142))
-    works = Face((saw[0], 0, 46), (saw[1], 9.5, 66), "-z")
-    for i in range(12):
-        works.box(saw[0] + 5 * i + 0.6, 6.4, saw[0] + 5 * i + 4.2, 9.0, 0, 0.12, METAL, DARK, 0)
-        works.flat(saw[0] + 5 * i + 0.75, 6.55, saw[0] + 5 * i + 4.05, 8.85, 0.13, "window", (120, 134, 142))
-    for z in (-14, -3.5, 7):
-        mesh.lathe((-55, 0, z), (0, 1, 0), [(0, 4.6), (17, 4.6), (20.5, 0.8), (20.5, 0.6), (21.3, 0.6)], CONCRETE, (236, 230, 220), 28)
-    mesh.box((-57, 20.8, -16), (-53, 23.4, 9), CLADDING, (186, 176, 150), 0, 5)
+    for x, z in ((-66, 34), (-70, 20), (-9, 66), (9, 72), (8.6, 90), (56, 52), (66, -38)):
+        tree(x, z, 0, random.uniform(7, 10), random.uniform(2.6, 3.6), (random.uniform(126, 150), random.uniform(146, 170), random.uniform(80, 100)), 0.24, 170, size=1.35)
     # Power lines
     masts = [pylon(130, -60, 44, 0.2), pylon(150, 60, 44, 0.0), pylon(-120, -130, 44, 1.2)]
     for start, end in zip(masts[0], masts[1]):
         points = [start + (end - start) * t - np.array((0, 26 * t * (1 - t), 0)) for t in np.linspace(0, 1, 9)]
         mesh.tube(points, 0.07, METAL, BLACK, 4, 0.5)
     mesh.group = "map"
+
+
+# ---------- Damage ----------
+
+def damage(boxes):
+    """Traces of fights and of years without repairs."""
+    box = {(round((low[0] + high[0]) / 2, 2), round((low[2] + high[2]) / 2, 2)): (low, high) for low, high, _ in boxes}
+
+    def side(x, z, name):
+        return Face(*box[x, z], name)
+
+    middle, pumps, switches, brick, boilers = (0.0, 2.5), (-12.0, -14.0), (12.0, -14.5), (-22.0, 9.0), (22.0, 9.5)
+    # Plaster that has come off. Windows and doors keep their edges.
+    for place, name, along, y, width, high in (
+            (middle, "-x", 4.7, 1.45, 1.5, 1.7), (middle, "-x", 0.0, 2.2, 0.85, 1.2), (middle, "+z", 1.62, 1.9, 1.0, 1.5), (middle, "+z", -1.7, 1.1, 0.9, 1.0), (middle, "+x", 4.65, 1.6, 1.3, 1.9), (middle, "+x", -2.4, 3.4, 0.9, 0.7),
+            (middle, "-z", 2.0, 1.4, 0.6, 1.2), (pumps, "-x", -18.6, 3.2, 1.1, 0.9), (pumps, "-x", -9.4, 1.0, 1.4, 0.8), (pumps, "-x", -14.7, 4.8, 1.0, 1.0), (pumps, "+x", -12.6, 3.2, 1.2, 0.9), (pumps, "+x", -18.0, 1.0, 1.5, 0.8),
+            (pumps, "+z", -13.6, 3.2, 1.3, 0.9), (pumps, "+z", -10.4, 3.25, 1.3, 1.0), (pumps, "-z", -12.2, 1.1, 1.3, 0.9)):
+        out.fallen_plaster(side(*place, name), along, y, width, high, out=-0.0345)
+    # Fire behind some windows
+    for place, name, along, y, width, high in ((middle, "+z", 2.35, 4.75, 2.6, 0.9), (middle, "-x", 6.3, 2.75, 2.2, 1.1), (pumps, "+z", -10.5, 5.2, 2.4, 1.2), (switches, "-z", 13.5, 3.45, 2.6, 2.0), (switches, "+z", 10.5, 3.4, 2.6, 1.8),
+                                                (boilers, "-z", 15.6, 4.2, 2.8, 2.2), (boilers, "+x", 14.3, 3.9, 2.8, 2.4), (brick, "+x", 4.0, 3.4, 2.4, 2.2)):
+        out.scorch(side(*place, name), along, y, width, high, -0.03)
+    # Rust and long stains on the sheets
+    for place, name, spots in ((boilers, "+z", (15.0, 20.2, 24.3, 29.2)), (boilers, "-x", (4.2, 9.3, 15.2)), (boilers, "-z", (17.4, 21.5, 27.6)), (boilers, "+x", (4.4, 11.6)), (switches, "-x", (-20.8, -13.7, -8.2)), (switches, "+x", (-18.6, -10.7)), (switches, "+z", (9.6, 12.0)), (switches, "-z", (10.5, 14.4))):
+        for along in spots:
+            face = side(*place, name)
+            face.decal(str(out.rng.choice(["rust_1", "rust_2"])), along, out.rng.uniform(1.9, 2.4), out.rng.uniform(1.0, 1.5), 2.0, alpha=0.9, out=-0.0342)
+            face.decal(str(out.rng.choice(["rust_1", "rust_2", "leak_1"])), along + out.rng.uniform(-0.6, 0.6), 4.35, 1.2, 1.6, alpha=0.9, out=-0.0342)
+    # Bullet holes where people take cover
+    for place, name, along, y, count, spread in (
+            (middle, "+z", -1.7, 1.5, 9, 0.35), (middle, "-z", -4.3, 1.5, 10, 0.4), (middle, "+x", -0.1, 1.7, 7, 0.3), (middle, "-x", 3.6, 1.2, 9, 0.5), (pumps, "+x", -13.9, 1.2, 8, 0.5), (pumps, "-z", -12.0, 1.6, 9, 0.5),
+            (pumps, "-x", -10.0, 1.4, 8, 0.4), (brick, "+z", -26.0, 1.5, 9, 0.35), (brick, "+z", -18.0, 1.3, 8, 0.35), (brick, "+x", 6.0, 1.5, 8, 0.35), (brick, "-z", -26.0, 1.6, 8, 0.35), (brick, "-x", 6.0, 1.4, 7, 0.35)):
+        out.holes(side(*place, name), along, y, count, spread, 0.056 if place == brick else -0.0335)
+    for place, name, along, y, count, spread in (
+            (switches, "+x", -9.0, 1.3, 10, 0.5), (switches, "-x", -20.6, 1.4, 8, 0.4), (switches, "+z", 9.4, 1.5, 9, 0.3), (switches, "-z", 12.0, 1.5, 9, 0.5), (boilers, "+z", 15.6, 1.4, 9, 0.4), (boilers, "-x", 6.6, 1.6, 10, 0.6),
+            (boilers, "-z", 24.0, 1.5, 9, 0.5), (boilers, "+z", 28.5, 1.7, 8, 0.5), (boilers, "+x", 5.0, 1.6, 8, 0.5)):
+        out.holes(side(*place, name), along, y, count, spread, -0.034, 0.03, (22, 22, 23), (188, 190, 190))
+    for place, name, count in (((-19.5, 20.75), "+z", 14), ((-19.5, 20.75), "-z", 7), ((0.0, 17.65), "+z", 12), ((0.0, 17.65), "-z", 8), ((6.2, -11.75), "+z", 10), ((6.2, -11.75), "-z", 10), ((24.0, -3.95), "+z", 14), ((24.0, -3.95), "-z", 7)):
+        face = side(*place, name)
+        out.holes(face, (face.start + face.end) / 2, 1.35, count, 1.1, 0.0195)
+        out.fallen_plaster(face, face.start + 0.5, 2.0, 0.8, 0.9, (206, 200, 190), 0.0205, False)
+    for place, name in (((32.1, -0.15), "+z"), ((32.1, -0.15), "-z"), ((-4.25, -23.35), "+z"), ((-4.25, -23.35), "-z"), ((4.25, -23.35), "+z"), ((4.25, -23.35), "-z")):
+        face = side(*place, name)
+        a = out.rng.uniform(face.start + 1.0, face.end - 1.0)
+        out.fallen_plaster(face, a, out.rng.uniform(1.0, 1.8), 1.3, 1.4, out=-0.0225)
+        out.holes(face, a + 0.6, 1.4, 9, 0.6, -0.021)
+    for place, name, count in (((-36.35, -10.9), "+x", 12), ((-19.15, -6.5), "-x", 9), ((-19.15, -6.5), "+x", 8), ((-23.4, -21.35), "+z", 12), ((19.5, 20.75), "+z", 9), ((-32.1, -1.35), "-z", 9), ((27.0, -22.95), "+z", 9), ((-6.2, -10.75), "+z", 8)):
+        face = side(*place, name)
+        out.holes(face, (face.start + face.end) / 2, 1.4, count, 1.0, 0.02 if abs(place[1]) in (20.75, 1.35, 22.95, 10.75) else 0.007 if place == (-19.15, -6.5) else -0.013, 0.028, (20, 20, 21), (196, 198, 198))
+    # Bars stick out of the broken upper edges of the concrete.
+    for x, z, count in ((-21.6, 20.75, 3), (-17.4, 20.75, 2), (2.6, 17.65, 3), (-2.2, 17.65, 2), (3.9, -11.75, 3), (8.4, -11.75, 2), (25.6, -3.95, 3), (22.3, -3.95, 2)):
+        top = box[min(box, key=lambda key: math.hypot(key[0] - x, key[1] - z))][1][1]
+        out.rebar((x, top - 0.02, z), count, 0.09, (0, 1, 0), 0.08, 0.5)
+    # Crumbs below all of that
+    for x, z, size in ((-5.8, 4.8, 1.7), (1.7, 8.7, 1.5), (-1.7, 8.6, 1.2), (5.7, 4.6, 1.5), (-15.7, -9.4, 1.6), (-15.6, -18.4, 1.4), (-8.4, -12.6, 1.4), (-8.4, -18.0, 1.6), (-13.4, -5.3, 1.5), (-10.4, -5.2, 1.3), (-12.2, -22.7, 1.4),
+                       (-21.7, 20.1, 1.5), (-17.4, 21.4, 1.3), (2.3, 17.0, 1.4), (-2.4, 18.3, 1.2), (4.1, -11.1, 1.4), (8.5, -12.4, 1.3), (22.2, -4.6, 1.3), (25.5, -3.2, 1.4), (-29.9, 16.8, 1.5), (-13.3, 1.4, 1.5), (30.6, 16.7, 1.4), (13.3, 2.4, 1.4),
+                       (37.0, -30.8, 2.2), (-37.0, -28.0, 2.4), (-37.1, -22.0, 2.0), (-37.2, 9.0, 1.6), (-36.8, 30.6, 2.2), (-27.0, 31.2, 2.4), (21.4, 31.2, 1.8), (36.8, 13.4, 1.8), (-29.2, -31.2, 1.8), (30.4, -0.8, 1.2), (-5.6, -22.6, 1.3), (5.8, -24.1, 1.3)):
+        out.debris(x, z, size, 8 if size < 1.6 else 11)
+    for x, z, size in ((13.6, -6.0, 3.0), (10.4, -4.6, 2.2), (-24.6, 25.6, 3.4), (30.6, 2.0, 3.0), (-3.8, -20.4, 2.6), (2.6, 13.0, 2.8), (32.0, 27.6, 3.2)):
+        out.burnt_ground(x, z, size)
+    spots = [(x + out.rng.normal(0, 1.3), 0.0, z + out.rng.normal(0, 1.3)) for x, z in ((-8, 9.6), (7.6, 9.6), (-20, 18.4), (17, 18.6), (-7.6, -25.6), (6, -21), (30, -24.6), (-34, -3.4), (34.6, 5), (0, 28), (-33, 26), (20, 25)) for _ in range(6)]
+    out.papers([p for p in spots if abs(p[0]) < 37 and abs(p[2]) < 31 and not any((low[0] - 0.3 < p[0] < high[0] + 0.3) and (low[2] - 0.3 < p[2] < high[2] + 0.3) for low, high, kind in boxes if kind not in ("floor", "border"))])
+    # Cables that have come loose, all of them out of reach
+    for points in (((-14, 5.9, 4.4), (-11.6, 4.5, 4.0), (-8.2, 4.2, 3.6), (-5, 5.0, 3.4)), ((5, 5.0, 4.4), (8.4, 4.1, 4.8), (11.6, 4.5, 5.0), (14, 5.9, 5.2)), ((-9, 5.5, -9.5), (-4.4, 4.2, -9.1), (2.5, 4.0, -8.8), (9, 5.4, -8.6)),
+                   ((-9.4, 6.5, 6.6), (-9.3, 4.4, 6.5), (-9.0, 3.5, 6.7)), ((9.8, 6.0, 6.0), (9.9, 4.2, 6.1), (10.3, 3.45, 5.9)), ((0.6, 6.2, -14.6), (0.7, 4.2, -14.5), (0.4, 3.4, -14.4))):
+        points = [(x, min(y, 4.5) if len(points) == 3 and i == 0 else y, z) for i, (x, y, z) in enumerate(points)]
+        out.loose_cable(points)
 
 
 # ---------- The whole map ----------
@@ -1125,15 +1345,18 @@ def build(data):
     boxes = []
     for entry in data["boxes"]:
         center, size = np.array(entry["center"], dtype=float), np.array(entry["size"], dtype=float)
-        boxes.append((center - size / 2, center + size / 2, entry["material"].split(":")[1]))
+        kind = entry["material"].split(":")[1]
+        boxes.append((center - size / 2, center + size / 2, "border" if kind == "wall" else kind))
     floor()
     floor_details(boxes)
     platforms = []
     for (low, high, kind), entry in zip(boxes, data["boxes"]):
         center = entry["center"]
-        if kind == "wall":
-            side = ("+x" if center[0] < 0 else "-x") if abs(center[0]) > 30 else ("+z" if center[2] < 0 else "-z")
-            {"+x": west_wall, "-x": east_wall, "-z": south_wall, "+z": north_wall}[side](Face(low, high, side))
+        if kind == "border":
+            side = ("-x" if center[0] < 0 else "+x") if abs(center[0]) > 30 else ("-z" if center[2] < 0 else "+z")
+            {"-x": west_border, "+x": east_border, "+z": south_border, "-z": north_border}[side](out.Edge(side, SIZE))
+            if side == "-z":
+                north_wall(Face(low, high, "+z"))
         elif kind == "building":
             {-22: machine_hall, 22: boiler_house, 0: control_building, -12: pump_house, 12: switch_house}[round(center[0])](low, high)
         elif kind == "platform":
@@ -1169,8 +1392,12 @@ def build(data):
     bridge((-14, 6.4), (-5, 6.4), 4.45, tints=(GALVANIZED, OCHRE, RED))
     bridge((5, 6.2), (14, 6.2), 4.45, tints=(GALVANIZED, GREEN, GALVANIZED))
     bridge((-9, -14.8), (9, -14.8), 4.75, tints=(GALVANIZED, OCHRE, GALVANIZED))
-    bridge((-38, 10.8), (-30, 10.8), 4.5, tints=(GALVANIZED, GREEN))
-    bridge((30, 13.2), (38, 13.2), 4.5, tints=(GALVANIZED, RED))
+    bridge((-40.0, 10.8), (-30, 10.8), 4.5, tints=(GALVANIZED, GREEN))
+    bridge((30, 13.2), (41.8, 13.2), 4.5, tints=(GALVANIZED, RED))
+    for z in (10.3, 11.3):
+        mesh.beam((-40.0, 0, z), (-40.0, 5.4, z), 0.18, 0.18, METAL, STEEL)
+    mesh.beam((-40.0, 0.3, 10.3), (-40.0, 4.4, 11.3), 0.08, 0.08, METAL, STEEL)
+    damage(boxes)
     turbine_hall()
     surroundings()
     return boxes
@@ -1181,13 +1408,13 @@ def build(data):
 def weather(boxes):
     """Rain, oil and thirty years of work: broken concrete, weeds in the joints, dirt below everything that drips."""
     time = Weather(boxes, (38, 32))
-    core = {"wall": (190, 184, 174), "building": (190, 184, 174)}
+    core = {"building": (190, 184, 174)}
     time.edges(lambda kind: core[kind], core, 0.7)
     time.dirt((255, 255, 255), 0.7, 0.8, 0.6, wall=0.45)
-    time.weeds(0.28, (132, 142, 78), 0.2)
+    time.weeds(0.17, (132, 142, 78), 0.2)
     time.scatter("damp", 26, (1.6, 3.6), alpha=0.9)
-    time.scatter("repair", 9, (1.4, 2.4), (206, 204, 198), 1)
-    time.scatter("joints", 24, (0.9, 1.9), alpha=0.8)
+    time.scatter("repair", 9, (1.4, 2.4), (156, 154, 148), 1)
+    time.scatter("joints", 24, (0.9, 1.9), (178, 160, 128), 0.55)
     time.scatter("litter", 18, (1.0, 1.9), alpha=0.9)
     time.scatter("crackle", 16, (1.4, 2.8), alpha=0.75)
     time.scatter("dust", 14, (1.6, 3.2), (206, 196, 176), 0.6)
@@ -1208,8 +1435,8 @@ def main():
     boxes = build(data)
     weather(boxes)
     import bpy  # noqa: F401
-    check(boxes)
-    complete(boxes, samples, large=1.1, narrow=8.0, amount=0.008, high=0.012)
+    check([(low, high, "wall" if kind == "border" else kind) for low, high, kind in boxes])
+    complete(boxes, samples, large=1.36, narrow=8.0, amount=0.008, high=0.012)
     split_groups()
     from map_plan import pictures
     mesh.write(target, materials(), pictures())

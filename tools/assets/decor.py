@@ -95,16 +95,16 @@ def on_top(rng):
 
 # Scene, point at the wall as (x, z), and the direction away from the wall.
 ARENA_QUARTER = [
-    (desk_at_wall, -8.5, -24, SOUTH), (storage, -17, -24, SOUTH), (gas, 9.2, -24, SOUTH), (rest, 17.2, -24, SOUTH), (workshop, -12, -13.25, NORTH),
+    (works, -8.5, -24, SOUTH), (storage, -17, -24, SOUTH), (barrels, 9.2, -24, SOUTH), (cables, 17.2, -24, SOUTH), (workshop, -12, -13.25, NORTH),
 ]
 POWER_PLANT = [
     # Attackers' yard in the south
-    (storage, -35, 32, NORTH), (barrels, -30, 32, NORTH), (workshop, -24.5, 32, NORTH), (lockers(4), -18.5, 32, NORTH), (rest, -6.8, 32, NORTH), (desk_at_wall, 0, 32, NORTH), (green, 7, 32, NORTH), (empties, 24.5, 32, NORTH), (rubbish, 30, 32, NORTH),
-    # Along the outer walls
-    (works, -38, 24, EAST), (rubbish, -38, 16, EAST), (cables, -38, 6.6, EAST), (barrels, -38, -4, EAST), (storage, -38, -18, EAST), (green, -38, -29.5, EAST),
-    (storage, 38, 25, WEST), (lockers(3), 38, 17.5, WEST), (barrels, 38, 6.5, WEST), (rest, 38, -3.5, WEST), (empties, 38, -20, WEST), (cables, 38, -28.5, WEST),
+    (storage, -35, 32, NORTH), (barrels, -30, 32, NORTH), (workshop, -24.5, 32, NORTH), (cables, -18.5, 32, NORTH), (works, -7.2, 32, NORTH), (rubbish, 7.6, 32, NORTH), (storage, 14.5, 32, NORTH), (empties, 24.5, 32, NORTH), (rubbish, 30, 32, NORTH),
+    # Along the barriers
+    (works, -38, 24, EAST), (rubbish, -38, 16, EAST), (cables, -38, 6.6, EAST), (barrels, -38, -4, EAST), (storage, -38, -18, EAST), (works, -38, -29.5, EAST),
+    (storage, 38, 25, WEST), (gas, 38, 17.5, WEST), (barrels, 38, 6.5, WEST), (works, 38, -3.5, WEST), (empties, 38, -20, WEST), (cables, 38, -28.5, WEST),
     # Defenders' yard in the north
-    (rest, -31.5, -32, SOUTH), (desk_at_wall, -26, -32, SOUTH), (lockers(3), -20.8, -32, SOUTH), (desk_at_wall, -7, -32, SOUTH), (storage, 0, -32, SOUTH), (rubbish, 21, -32, SOUTH), (workshop, 26, -32, SOUTH), (gas, 31, -32, SOUTH),
+    (barrels, -31.5, -32, SOUTH), (desk_at_wall, -25.6, -32, SOUTH), (lockers(3), -20.8, -32, SOUTH), (desk_at_wall, -7, -32, SOUTH), (storage, 0, -32, SOUTH), (rubbish, 21, -32, SOUTH), (workshop, 26, -32, SOUTH), (gas, 31, -32, SOUTH),
     # At the buildings
     (rest, -26, 16, SOUTH), (desk_free, -19, 16, SOUTH), (gas, -28, 2, NORTH), (workshop, -21, 2, NORTH), (green, -16, 2, NORTH), (rubbish, -14, 11.5, EAST),
     (storage, 18, 16, SOUTH), (lockers(3), 25.5, 16, SOUTH), (works, 14, 9, WEST),
