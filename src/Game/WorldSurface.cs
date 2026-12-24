@@ -26,7 +26,7 @@ public static class WorldSurface
         uniform float metal = 1.0;
         // Depth of the joints in meters, 0 for flat surfaces
         uniform float depth = 0.0;
-        uniform float grain = 0.35;
+        uniform float grain = 0.2;
         // 0 to 1, how much of the ground is wet
         uniform float wet = 0.0;
         // 0 low, 1 medium, 2 high
@@ -109,15 +109,16 @@ public static class WorldSurface
                 if (quality > 1 && depth > 0.0 && far < 15.0 && share > 0.5) {
                     uv = sink(uv, view, axis, dx, dy, far, top);
                 }
+                vec3 orm = textureGrad(orm_map, uv, dx, dy).rgb;
                 vec3 n = unpack(textureGrad(normal_map, uv, dx, dy).rgb);
                 if (near > 0.0) {
                     // Fine grain, three times in every meter
                     float finer = 3.1 / scale;
                     vec3 g = unpack(textureGrad(grain_map, uv * finer, dx * finer, dy * finer).rgb);
-                    n = normalize(vec3(n.xy + g.xy * grain * near, n.z));
+                    n = normalize(vec3(n.xy + g.xy * grain * near * (1.0 - 0.8 * orm.b * metal), n.z));
                 }
                 color += textureGrad(albedo_map, uv, dx, dy).rgb * share;
-                surface += textureGrad(orm_map, uv, dx, dy).rgb * share;
+                surface += orm * share;
                 normal += to_world(n, axis, base) * share;
                 height += top * share;
             }
@@ -130,6 +131,7 @@ public static class WorldSurface
             color *= tint.rgb * COLOR.rgb * pow(stain, vec3(1.9));
             float shine = clamp(surface.g * rough * mix(0.86, 1.1, patches), 0.04, 1.0);
             float ao = surface.r;
+            float shiny = 0.5 * mix(0.35, 1.0, ao);
 
             // Wet ground: first dark, then a flat film of water in the lower places.
             float level_ground = smoothstep(0.86, 0.985, base.y);
@@ -140,7 +142,9 @@ public static class WorldSurface
                 float film = smoothstep(0.37 - wet * 0.30, 0.42 - wet * 0.30, low) * level_ground;
                 color *= mix(1.0, 0.55, damp);
                 shine = mix(shine, shine * 0.55, damp);
-                shine = mix(shine, 0.05, film);
+                shine = mix(shine, 0.07, film);
+                // Water reflects half as much as stone or glass.
+                shiny = mix(shiny, 0.24, film);
                 normal = mix(normal, base, film * 0.94);
                 ao = mix(ao, 1.0, film);
             }
@@ -149,7 +153,7 @@ public static class WorldSurface
             NORMAL = normalize((VIEW_MATRIX * vec4(normalize(normal), 0.0)).xyz);
             ROUGHNESS = shine;
             METALLIC = surface.b * metal;
-            SPECULAR = 0.5 * mix(0.35, 1.0, ao);
+            SPECULAR = shiny;
             AO = ao;
             // Joints stay dark in the sun, too.
             AO_LIGHT_AFFECT = 0.45;
@@ -209,7 +213,7 @@ public static class WorldSurface
     {
         const int size = 256;
         var heights = new float[size * size];
-        for (int cells = 16; cells <= 128; cells *= 2)
+        for (int cells = 32; cells <= 128; cells *= 2)
         {
             for (int i = 0; i < heights.Length; i++)
             {

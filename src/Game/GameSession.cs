@@ -289,6 +289,9 @@ public sealed partial class GameSession : Node3D
         return model;
     }
 
+    /// <summary>For the automatic tour, without a change of the settings.</summary>
+    public void SetQuality(int quality) => m_World.SetQuality(quality);
+
     public void ApplySettings()
     {
         m_World.SetQuality(m_Settings.Quality);

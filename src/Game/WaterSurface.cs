@@ -77,7 +77,7 @@ public sealed class WaterSurface
         }
         """;
 
-    private readonly Color[] m_Rings = new Color[Rings];
+    private readonly Vector4[] m_Rings = new Vector4[Rings];
     private float m_Clock = 10;
     private int m_Next;
     private float m_Quiet = 10;
@@ -88,7 +88,7 @@ public sealed class WaterSurface
     /// <param name="age">Seconds since it began, for pictures.</param>
     public void AddRing(Vector3 place, float strength, float age = 0)
     {
-        m_Rings[m_Next] = new Color(place.X, place.Z, m_Clock - age, strength);
+        m_Rings[m_Next] = new Vector4(place.X, place.Z, m_Clock - age, strength);
         m_Next = (m_Next + 1) % Rings;
         m_Quiet = 0;
         Material.SetShaderParameter("rings", m_Rings);

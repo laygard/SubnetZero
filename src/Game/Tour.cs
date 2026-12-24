@@ -373,6 +373,11 @@ internal sealed class Tour(Main main, bool isShort, string role)
             var camera = new Godot.Camera3D { Fov = 65 };
             main.Session.AddChild(camera);
             camera.MakeCurrent();
+            if (AutoTest.Argument("--quality") == "high")
+            {
+                // Not before now, without a graphics card the start alone would take minutes.
+                main.Session.SetQuality(2);
+            }
         }));
         foreach ((string name, Godot.Vector3 from, Godot.Vector3 to) in MapViews[role])
         {

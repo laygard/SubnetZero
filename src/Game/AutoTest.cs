@@ -57,7 +57,7 @@ public sealed partial class AutoTest : Node
         PlayerName = m_Hosting ? "Hosti" : "Gast",
         HostName = "Autotest",
         Language = "de",
-        Quality = Argument("--quality") switch { "high" => 2, "medium" => 1, _ => 0 },
+        Quality = Argument("--quality") switch { "high" or "medium" => 1, _ => 0 },
         HostMode = m_Role == "manage" ? "base:team_deathmatch" : m_Tour is null ? "base:deathmatch" : m_Role switch { "tactical" or "armory" => "base:tactical", "gungame" => "base:gungame", "ttt" => "base:ttt", "prophunt" => "base:prop_hunt", _ => "base:team_deathmatch" },
         HostMap = m_Role == "manage" ? "base:arena" : m_Tour is null ? "base:testhall" : Argument("--map") ?? (Tour.MapViews.ContainsKey(m_Role) ? $"base:{m_Role}" : m_Role is "tactical" or "armory" ? "base:power_plant" : "base:arena"),
         HostRules = m_Role switch
@@ -106,7 +106,7 @@ public sealed partial class AutoTest : Node
         return new AutoTest(main, arguments[index + 1], Argument("--screenshots"));
     }
 
-    private static string? Argument(string name)
+    internal static string? Argument(string name)
     {
         string[] arguments = OS.GetCmdlineUserArgs();
         int index = Array.IndexOf(arguments, name);
