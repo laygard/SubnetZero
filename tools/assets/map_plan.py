@@ -25,6 +25,8 @@ class Plan:
         self.name, self.size, self.top = name, (half_x, half_z), top
         self.boxes, self.zones, self.spawns, self.labels, self.places = [], [], [], [], []
         self.levels = []
+        # Pictures and materials that only this map needs, see scars.py
+        self.pictures, self.materials = [], {}
 
     # ---------- Collision with a body ----------
 
@@ -217,7 +219,7 @@ class Plan:
         map_finish.complete(self.boxes, samples, **options)
         kit.split_groups(self.size)
         target = os.path.join(folder, "assets", "maps", f"{self.name}.glb")
-        mesh.write(target, kit.materials(), pictures())
+        mesh.write(target, {**kit.materials(), **self.materials}, pictures() + self.pictures)
         print(target, mesh.triangle_count(), "triangles,", round(os.path.getsize(target) / 1e6, 1), "MB,", len({p["material"] for p in mesh.pieces}), "materials,", len(self.boxes), "boxes")
 
 

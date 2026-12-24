@@ -387,7 +387,7 @@ def soft_noise(points, size, seed):
                 result = result + weight * table[(cell[:, 0] + x) % 32, (cell[:, 1] + y) % 32, (cell[:, 2] + z) % 32]
     return result
 
-FLAT = ("decals", "markings", "wear", "pane", "lamp", "glow", "led", "monitor", "window", "water")
+FLAT = ("decals", "markings", "wear", "scars", "pane", "lamp", "glow", "led", "monitor", "window", "water")
 
 
 def shade_corners(rays=28, distance=2.2):
