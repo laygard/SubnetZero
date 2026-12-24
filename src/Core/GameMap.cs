@@ -31,6 +31,50 @@ public sealed class GameMap
         Model = model;
         NameKey = nameKey;
         Light = light;
+        (EdgeMin, EdgeMax) = FindEdge(boxes, spawns);
+    }
+
+    /// <summary>Nobody gets further than this, however high somebody jumps. Only x and z count.</summary>
+    public Vector3 EdgeMin { get; }
+
+    public Vector3 EdgeMax { get; }
+
+    /// <summary>Inside of the invisible border if there is one, otherwise the outer edge of everything.</summary>
+    private static (Vector3 Min, Vector3 Max) FindEdge(IReadOnlyList<MapBox> boxes, IReadOnlyList<SpawnPoint> spawns)
+    {
+        if (boxes.Count == 0)
+        {
+            return (new Vector3(float.MinValue), new Vector3(float.MaxValue));
+        }
+
+        Vector3 min = boxes[0].Bounds.Min, max = boxes[0].Bounds.Max;
+        float top = max.Y;
+        foreach (MapBox box in boxes)
+        {
+            (min, max, top) = (Vector3.Min(min, box.Bounds.Min), Vector3.Max(max, box.Bounds.Max), MathF.Max(top, box.Bounds.Max.Y));
+        }
+
+        Vector3 inside = spawns[0].Position, whole = max - min;
+        foreach (MapBox box in boxes)
+        {
+            Vector3 size = box.Bounds.Max - box.Bounds.Min;
+            if (box.Visible || box.Bounds.Max.Y < top || size.Y < 5 || (size.X < whole.X * 0.8f && size.Z < whole.Z * 0.8f))
+            {
+                continue;
+            }
+
+            // A long upright box on one side of the starting points
+            if (size.X > size.Z)
+            {
+                (min.Z, max.Z) = box.Bounds.Max.Z < inside.Z ? (MathF.Max(min.Z, box.Bounds.Max.Z), max.Z) : (min.Z, box.Bounds.Min.Z > inside.Z ? MathF.Min(max.Z, box.Bounds.Min.Z) : max.Z);
+            }
+            else
+            {
+                (min.X, max.X) = box.Bounds.Max.X < inside.X ? (MathF.Max(min.X, box.Bounds.Max.X), max.X) : (min.X, box.Bounds.Min.X > inside.X ? MathF.Min(max.X, box.Bounds.Min.X) : max.X);
+            }
+        }
+
+        return (min, max);
     }
 
     public string Id { get; }

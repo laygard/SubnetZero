@@ -267,7 +267,7 @@ public sealed partial class GameServer : IScriptWorld
                 continue;
             }
 
-            entity.Velocity += new Vector3(0, -Settings.Movement.Gravity * entity.Description.Gravity * m_TickSeconds, 0);
+            entity.Velocity += new Vector3(0, -Movement.Gravity * entity.Description.Gravity * m_TickSeconds, 0);
             Vector3 way = entity.Velocity * m_TickSeconds;
             float length = way.Length();
             bool blocked = false;

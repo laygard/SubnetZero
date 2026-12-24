@@ -51,4 +51,9 @@ Stand der Liste des Besitzers. **Ursache** ist im Code geprüft.
 | Viel mehr Details an den Waffen | Gebaut: Gravuren, Griffe mit Fingermulden, Sichtfenster im Magazin, feinere Kanten, doppelte Auflösung in der eigenen Hand | Waffen |
 | Alle Waffen untereinander ausgewogen | Gemessen mit 60 Spielminuten je Waffe, 13 Waffen angepasst, siehe `docs/WAFFEN.md`. Mit Menschen zu prüfen | Waffen |
 | Map im Switch, wie auf dem Titel der Broschüre | Gebaut: „Switch“ mit zwei Zielbereichen, für alle Modi | Maps |
-| Zufällige Fallen | Später | später |
+| Zufällige Fallen | Fertig: Regel „Zufällige Fallen und Geschenke“, 0 bis 40 je Map, in jedem Modus. Mine, Sprungteller, Mausefalle, Blitz, Sirene, Geschenk | Regeln |
+| Low Gravity und zufällige Gravitation | Fertig: Voreinstellungen „Low Gravity“, „Zufalls-Gravitation“ und „Chaos“, dazu die Regeln einzeln | Regeln |
+| Map beschädigen, mehr Realismus | Geplant: bleibende Schäden je Material, Brandflecken, mehr Kleinkram | Maps |
+| Wasser reagiert | Geplant: Spritzer, Ringe, Kielwasser | Maps |
+| Menüs modern und einfach, jede Einstellung mit Erklärung | Geplant, das Kaufmenü bleibt | Menüs |
+| Map-Grenzen ohne dicke Mauern | Geplant: Absperrungen mit unsichtbarer Wand, dahinter geht es sichtbar weiter | Maps |

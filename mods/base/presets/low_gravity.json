@@ -1,0 +1,7 @@
+{
+  "id": "base:low_gravity",
+  "nameKey": "preset.low_gravity",
+  "rules": {
+    "gravity": 25
+  }
+}

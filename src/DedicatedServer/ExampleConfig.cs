@@ -49,6 +49,8 @@ internal static class ExampleConfig
             (nameof(GameSettings.SpawnProtectionSeconds), ""),
             (nameof(GameSettings.FriendlyFire), "Whether players can hurt their own team."),
             (nameof(GameSettings.FallDamage), "Factor for long falls, 0 for none."),
+            (nameof(GameSettings.Traps), "How many surprises lie around, such as mines and presents. 0 for none."),
+            (nameof(GameSettings.GravityChangeSeconds), "Another gravity every so many seconds. 0 for always the same."),
             (nameof(GameSettings.BannedWeapons), "For example [\"base:sniper_heavy\"]."),
             (nameof(GameSettings.AllowedWeapons), "Weapons the mode does not allow by itself, for example [\"base:crossbow\"] in the tactical mode."),
             (nameof(GameSettings.Rules), "Rules by name, also those of the mode. For example { \"speed\": 120, \"win_rounds\": 5 }."),

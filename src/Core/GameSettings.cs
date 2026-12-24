@@ -57,6 +57,12 @@ public sealed record GameSettings
     /// <summary>Factor for the damage of long falls, 0 for none.</summary>
     public float FallDamage { get; init; } = 1;
 
+    /// <summary>How many surprises lie around on the map, such as mines and presents. 0 for none.</summary>
+    public int Traps { get; init; }
+
+    /// <summary>Every so many seconds another gravity, from moon to heavy planet. 0 for always the same.</summary>
+    public float GravityChangeSeconds { get; init; }
+
     /// <summary>Weapons nobody can get.</summary>
     public IReadOnlyList<string> BannedWeapons { get; init; } = [];
 
@@ -93,6 +99,8 @@ public sealed record GameSettings
             KillLimit = Math.Clamp(KillLimit, 0, 10000),
             TimeLimitSeconds = Math.Clamp(TimeLimitSeconds, 0, 24 * 60 * 60),
             ResultSeconds = Math.Clamp(ResultSeconds, 1f, 120f),
+            GravityChangeSeconds = Math.Clamp(GravityChangeSeconds, 0f, 600f),
+            Traps = Math.Clamp(Traps, 0, 40),
             RespawnSeconds = Math.Clamp(RespawnSeconds, 0f, 60f),
             MaxRewindSeconds = Math.Clamp(MaxRewindSeconds, 0f, 1f),
             ModMegabytesPerSecond = Math.Clamp(ModMegabytesPerSecond, 0f, 10000f),

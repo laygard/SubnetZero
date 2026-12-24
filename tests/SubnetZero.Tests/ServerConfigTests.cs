@@ -112,7 +112,7 @@ internal static class ServerConfigTests
         Check.That(reader.Problems.Count == 0 && reader.Warnings.Count == 2, string.Join("\n", reader.Problems.Concat(reader.Warnings)));
         RuleValue health = RuleBook.List(reader.Config.Game, TestMatch.BaseContent.Modes["base:deathmatch"]).Single(rule => rule.Name == "max_health");
         Check.That(health is { Value: 150, Default: 100, Min: 1 }, "the rule wins");
-        Check.That(RuleBook.RuleOfProperty.Count == 7, $"all twins are found, {string.Join(", ", RuleBook.RuleOfProperty.Keys)}");
+        Check.That(RuleBook.RuleOfProperty.Count == 9, $"all twins are found, {string.Join(", ", RuleBook.RuleOfProperty.Keys)}");
     }
 
     [Test]
