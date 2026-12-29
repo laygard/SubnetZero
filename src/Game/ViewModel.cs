@@ -27,6 +27,10 @@ public sealed partial class ViewModel : Node3D
     private static readonly Vector3 m_Hip = new(0.17f, -0.2f, -0.5f);
     private static readonly Vector3 m_HipTurn = new(0, 0.03f, 0);
 
+    // A blade stands up in front of the fist and leans to the middle of the picture.
+    private static readonly Vector3 m_Fist = new(0.18f, -0.17f, -0.42f);
+    private static readonly Vector3 m_FistTurn = new(0.84f, 0.35f, 0);
+
     private readonly MuzzleFlash m_Flash = new();
     private readonly Node3D m_Weapon = new();
     private MeshInstance3D? m_Cartridge;
@@ -38,6 +42,7 @@ public sealed partial class ViewModel : Node3D
     private CloseUp? m_CloseUp;
     private CloseUp? m_ArmsCloseUp;
     private Node3D? m_Arms;
+    private bool m_InFist;
     private Vector3 m_LeftRest;
     private Vector3 m_RightRest;
     private float m_Raise;
@@ -86,6 +91,8 @@ public sealed partial class ViewModel : Node3D
         m_CloseUp = sharp ? assets.CloseUpOf(weapon.Model) : null;
         m_ArmsCloseUp = sharp && arms is not null ? assets.CloseUpOf(armsModel) : null;
         m_Arms = arms;
+        // Arms of older mods only know the grip of a pistol. For them everything stays as it was.
+        m_InFist = weapon.Slot == 3 && arms?.HasNode("right_melee") == true;
         if (weapon.CanAim && weapon.Aim?.Dot == true)
         {
             m_Dot = new MeshInstance3D
@@ -138,7 +145,7 @@ public sealed partial class ViewModel : Node3D
             return;
         }
 
-        if (weapon.IsGrenade)
+        if (weapon.IsGrenade || weapon.IsThrown)
         {
             m_ThrowAge = 0;
             return;
@@ -179,8 +186,9 @@ public sealed partial class ViewModel : Node3D
         m_Raise = Mathf.Max(0, m_Raise - (delta / RaiseSeconds));
         float loose = 1 - (m_Aim * 0.85f);
 
-        Vector3 position = m_Hip.Lerp(AimPosition(frame.Weapon), m_Aim);
-        Vector3 turn = m_HipTurn * (1 - m_Aim);
+        bool fist = m_InFist;
+        Vector3 position = fist ? m_Fist : m_Hip.Lerp(AimPosition(frame.Weapon), m_Aim);
+        Vector3 turn = fist ? m_FistTurn : m_HipTurn * (1 - m_Aim);
         Walk(state, delta, loose, ref position, ref turn);
         Sway(frame.Look, delta, loose, ref position, ref turn);
         Kick(delta, ref position, ref turn);
@@ -291,7 +299,7 @@ public sealed partial class ViewModel : Node3D
 
     private void Blow(Weapon weapon, float delta, ref Vector3 position, ref Vector3 turn)
     {
-        if (weapon.Class != WeaponClass.Melee)
+        if (weapon.Class != WeaponClass.Melee || weapon.IsThrown)
         {
             return;
         }
@@ -304,6 +312,15 @@ public sealed partial class ViewModel : Node3D
         }
 
         bool other = m_OtherSide;
+        if (m_InFist)
+        {
+            (Vector3 way, Vector3 bend) = FistBlow(weapon.Swing, other, share);
+            position += way;
+            turn += bend;
+            Wobble(weapon, share, ref turn);
+            return;
+        }
+
         (Vector3 place, Vector3 angles) = weapon.Swing switch
         {
             SwingStyle.Stab => other
@@ -321,16 +338,44 @@ public sealed partial class ViewModel : Node3D
         };
         position += place;
         turn += angles;
+        Wobble(weapon, share, ref turn);
+    }
+
+    /// <summary>
+    /// Blows out of the fist. The blade stands up at rest, so every blow first has to lay it down towards the target. All of them come from
+    /// the right, and none turns further down, because the forearm turns along and would come out of the sky.
+    /// </summary>
+    private static (Vector3 Place, Vector3 Turn) FistBlow(SwingStyle style, bool other, float share) => style switch
+    {
+        // Straight ahead with the point first, every second time with the edge to the side.
+        SwingStyle.Stab => other
+            ? Along(share, (0.15f, new(0.07f, 0.03f, 0.1f), new(-0.15f, -0.2f, -0.35f)), (0.33f, new(-0.13f, 0.05f, -0.27f), new(-0.55f, 0.1f, -0.7f)), (0.45f, new(-0.15f, 0.04f, -0.23f), new(-0.55f, 0.2f, -0.75f)))
+            : Along(share, (0.15f, new(0.03f, 0.01f, 0.13f), new(-0.15f, -0.1f, -0.15f)), (0.33f, new(-0.1f, 0.03f, -0.32f), new(-0.52f, 0.05f, -0.5f)), (0.45f, new(-0.11f, 0.02f, -0.27f), new(-0.52f, 0.08f, -0.52f))),
+        // The edge ahead: once flat, once from above to the other side.
+        SwingStyle.Slash => other
+            ? Along(share, (0.17f, new(0.05f, 0.15f, 0.06f), new(0.35f, -0.35f, -0.3f)), (0.37f, new(-0.13f, 0.03f, -0.24f), new(-0.55f, 0.1f, -0.6f)), (0.52f, new(-0.24f, -0.14f, -0.14f), new(-0.85f, 0.55f, -0.7f)))
+            : Along(share, (0.17f, new(0.08f, 0.1f, 0.06f), new(0.1f, -0.55f, -0.7f)), (0.37f, new(-0.14f, 0.04f, -0.22f), new(-0.5f, 0.15f, -1.1f)), (0.52f, new(-0.3f, -0.06f, -0.1f), new(-0.55f, 0.9f, -1.15f))),
+        // With weight, and further through
+        SwingStyle.Swing => other
+            ? Along(share, (0.19f, new(0.1f, 0.08f, 0.08f), new(0.15f, -0.5f, -0.8f)), (0.38f, new(-0.14f, 0.03f, -0.22f), new(-0.5f, 0.1f, -1.1f)), (0.53f, new(-0.28f, -0.08f, -0.1f), new(-0.6f, 0.8f, -1.15f)))
+            : Along(share, (0.19f, new(0.06f, 0.15f, 0.08f), new(0.5f, -0.35f, -0.4f)), (0.38f, new(-0.15f, 0.04f, -0.22f), new(-0.6f, 0, -0.6f)), (0.53f, new(-0.22f, -0.14f, -0.12f), new(-0.95f, 0.45f, -0.65f))),
+        SwingStyle.Chop => Along(share, (0.2f, new(-0.03f, 0.16f, 0.06f), new(0.55f, -0.1f, 0.05f)), (0.36f, new(-0.12f, 0.03f, -0.24f), new(-0.5f, 0, -0.45f)), (0.52f, new(-0.14f, -0.14f, -0.18f), new(-0.82f, 0.15f, -0.5f))),
+        _ => Along(share, (0.16f, new(0.08f, 0.1f, 0.05f), new(0.2f, -0.5f, other ? -0.3f : -0.8f)),
+            (0.36f, new(-0.13f, 0.04f, -0.2f), new(-0.5f, 0.05f, other ? -0.6f : -1.1f)), (0.52f, new(-0.28f, other ? -0.12f : -0.05f, -0.1f), new(-0.6f, 0.8f, other ? -0.7f : -1.15f))),
+    };
+
+    /// <summary>Rubber</summary>
+    private static void Wobble(Weapon weapon, float share, ref Vector3 turn)
+    {
         if (weapon.Swing == SwingStyle.Slap)
         {
-            // Rubber
             turn += new Vector3(0, Mathf.Sin(share * 38), Mathf.Cos(share * 31)) * 0.16f * (1 - share) * Mathf.Clamp((share - 0.3f) * 6, 0, 1);
         }
     }
 
     private void Throw(in ViewFrame frame, float delta, ref Vector3 position, ref Vector3 turn)
     {
-        if (!frame.Weapon.IsGrenade)
+        if (!frame.Weapon.IsGrenade && !frame.Weapon.IsThrown)
         {
             m_Weapon.Visible = true;
             return;
@@ -343,6 +388,15 @@ public sealed partial class ViewModel : Node3D
             float share = m_ThrowAge / release;
             float back = Mathf.Sin(Mathf.Min(1, share * 2) * Mathf.Pi);
             float forward = Mathf.SmoothStep(0.35f, 1, share);
+            if (m_InFist)
+            {
+                // Over the shoulder and forward, the hand opens when the blade points at the target.
+                position += new Vector3((0.03f * back) - (0.12f * forward), (0.14f * back) + (0.08f * forward), (0.06f * back) - (0.26f * forward));
+                turn += new Vector3((0.6f * back) - (0.5f * forward), 0, -0.4f * forward);
+                m_Weapon.Visible = true;
+                return;
+            }
+
             position += new Vector3(-0.1f * forward, (0.09f * back) + (0.12f * forward), (0.08f * back) - (0.34f * forward));
             turn += new Vector3((0.5f * back) - (0.4f * forward), 0, 0);
             m_Weapon.Visible = true;
@@ -686,17 +740,18 @@ public sealed partial class ViewModel : Node3D
         bool compact = weaponModel.SupportHand is { Z: > -PlayerFigure.CompactReach } && arms.HasNode("left_compact");
         string left = weaponModel.LeftMuzzle is not null && arms.HasNode("left_dual") ? "left_dual"
             : weapon.Slot != 1 ? "left_short" : compact ? "left_compact" : "left_long";
+        string right = m_InFist ? "right_melee" : "right";
         m_LeftRest = weaponModel.SupportHand ?? Vector3.Zero;
         foreach (Node3D part in arms.GetChildren().OfType<Node3D>())
         {
-            part.Visible = part.Name == "right" || (part.Name == left && weaponModel.SupportHand is not null);
+            part.Visible = part.Name == right || (part.Name == left && weaponModel.SupportHand is not null);
             if (part.Name == left && weaponModel.SupportHand is Vector3 support)
             {
                 part.Position = support;
                 // A hand that holds the other pistol never leaves it.
                 m_Left = weaponModel.LeftMuzzle is null ? part : null;
             }
-            else if (part.Name == "right")
+            else if (part.Name == right)
             {
                 (m_Right, m_RightRest) = (part, part.Position);
             }

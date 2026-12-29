@@ -150,7 +150,7 @@ Außer dem Tempo haben alle passende Werte je Klasse und können fehlen.
 
 | Feld | Bedeutung |
 |---|---|
-| `projectile` | Geschoss mit Flugzeit statt sofortigem Treffer: `{ "speed": 30, "gravity": 1, "radius": 5, "model": "assets/geschoss.glb" }`. Mit `radius` explodiert es beim Aufprall, ohne trifft es nur eine Person und bleibt sonst in der Wand stecken |
+| `projectile` | Geschoss mit Flugzeit statt sofortigem Treffer: `{ "speed": 30, "gravity": 1, "radius": 5, "model": "assets/geschoss.glb" }`. Mit `radius` explodiert es beim Aufprall, ohne trifft es nur eine Person und bleibt sonst in der Wand stecken. Auf Platz 3 wird daraus eine Wurfwaffe: `magazine` ist die Zahl der Stücke, sie drehen sich im Flug, lassen sich wieder aufheben, und nach dem letzten ist das Messer zurück |
 | `burn` | Wer getroffen wird, brennt weiter: `{ "damagePerSecond": 12, "seconds": 3 }` |
 | `spinUpSeconds` | So lange muss der Abzug vor dem ersten Schuss gehalten werden |
 | `look` | Aussehen des Schusses: `bullet`, `hidden` (nur ein schwaches Glimmen an der Mündung, keine Spur), `flame`, `spark`, `confetti`, `paint` |
@@ -355,13 +355,14 @@ Mehr ist nicht nötig. Die Figuren des Grundspiels haben zusätzlich `spine_2` (
 | `jump`, `death` | In der Luft, Fallen |
 | `hold_long`, `hold_short` | Haltung der Arme mit langer und kurzer Waffe |
 | `hold_compact`, `hold_dual` | Mit Waffen, deren `support_hand` näher als 18 cm am Griff liegt, und mit einer Waffe in jeder Hand. Fehlen sie, gilt `hold_long` oder `hold_short` |
+| `hold_melee` | Mit allem auf Platz 3: Klinge aufrecht vor der Faust, die andere Hand als Deckung. Fehlt sie, gilt `hold_short` |
 | `death_2`, `death_3`, `death_funny` | Nach hinten fallen, nach hinten geschleudert werden, Purzelbaum. Das Spiel wählt nach der Richtung des Schusses. Was fehlt, ersetzt `death`, in dem die Figur nach vorn auf das Gesicht fällt |
 | `throw` | Wurf einer Granate mit den Armen, nach 0,42 s verlässt sie die Hand. Nicht nötig |
 
 Brust und Arme folgen `hold_…`, alles andere der Bewegung. Fehlende Animationen werden übersprungen.
 
 - `teamMaterials`: Namen der Materialien, die die Teamfarbe bekommen. Bitte gut sichtbare Flächen wählen.
-- `arms`: Modell für die eigene Sicht mit den Objekten `right`, `left_long` und `left_short`, auf Wunsch auch `left_dual` (zweite Waffe) und `left_compact` (vorderer Griff kurzer Waffen).
+- `arms`: Modell für die eigene Sicht mit den Objekten `right`, `left_long` und `left_short`, auf Wunsch auch `left_dual` (zweite Waffe) und `left_compact` (vorderer Griff kurzer Waffen). `right_melee` ist die Faust um einen Stiel, der längs der Waffe liegt (Platz 3). Ohne dieses Objekt gilt `right`.
 - `side`: `"attackers"` (Terroristen) oder `"defenders"` (Anti-Terror-Einheit). Weglassen, wenn die Figur zu beiden passt.
 
 **Wer welche Figur trägt,** entscheidet der Server:

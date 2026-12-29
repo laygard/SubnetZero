@@ -306,6 +306,38 @@ def _ground(material, back, edge, half, height):
     return item
 
 
+def butter_knife(m):
+    """Old table knife: thin blade without an edge, round tip, a short neck and a worn wooden handle with two pins."""
+    edge = [(0.1905, 0.0074), (0.1943, 0.0028), (0.1935, -0.0035), (0.1885, -0.0092), (0.1775, -0.0124), (0.155, -0.0128), (0.115, -0.0108), (0.082, -0.0082), (0.068, -0.0052)]
+    back = [(0.05, -0.0042), (0.05, 0.0042), (0.07, 0.0052), (0.115, 0.0068), (0.16, 0.0086), (0.176, 0.0093), (0.1845, 0.0091)]
+    blade = _ground(m["steel"], back, edge, 0.00085, 0.0035)
+    rows = [S(-0.0665, -0.0085, 0.0085, 0.0125, 0.0055), S(-0.0615, -0.0112, 0.0112, 0.0165, 0.0078), S(-0.042, -0.0118, 0.0112, 0.0168, 0.0082), S(-0.012, -0.0098, 0.0098, 0.0152, 0.0074), S(0.018, -0.0092, 0.0092, 0.0142, 0.0068), S(0.043, -0.0084, 0.0084, 0.0128, 0.0062), S(0.0475, -0.0078, 0.0078, 0.0118, 0.0056)]
+    neck = body([S(0.0465, -0.0082, 0.0082, 0.0122, 0.0058), S(0.0525, -0.0078, 0.0078, 0.0108, 0.005), S(0.0585, -0.0062, 0.0062, 0.0046, 0.0022), S(0.073, -0.0066, 0.0062, 0.0021, 0.001)], m["steel"], steps=4)
+    return [blade, _handle(m, rows, "wood", ((0.026, 0.0), (-0.034, 0.0)), 0.0078), neck], (0, 0.194, 0.0), None
+
+
+def throwing_knife(m):
+    """Throwing knife out of one piece of steel: point like a leaf, a hole at the end, cord around the handle."""
+    rows = []
+    for y, wide in ((0.04, 0.0072), (0.046, 0.0074), (0.056, 0.0092), (0.07, 0.0122), (0.084, 0.0144), (0.096, 0.0152), (0.108, 0.0148), (0.122, 0.0128), (0.136, 0.0094), (0.147, 0.0056), (0.155, 0.0022), (0.1585, 0.0004)):
+        # Both edges are ground, in the middle the steel keeps its full thickness.
+        flat_, thick = wide * 0.45, 0.0021 * min(1, 0.25 + wide / 0.012)
+        rows.append([(0, y, -wide), (thick, y, -flat_), (thick, y, flat_), (0, y, wide), (-thick, y, flat_), (-thick, y, -flat_)])
+    blade = loft(rows, m["steel"], "blade")
+    tang = plate([(0.046, 0.0074), (0.046, -0.0074), (-0.02, -0.0084), (-0.066, -0.0112), (-0.074, -0.0078), (-0.074, 0.0078), (-0.066, 0.0112), (-0.02, 0.0084)], 0.0042, m["steel"], 0.0014, 3)
+    cut(tang, slot(-0.0625, 0.0, 0.0085, 0.0085, depth=0.02))
+    rows = [(-0.049, 0.0074)]
+    for i in range(18):
+        y = -0.0485 + i * 0.0048
+        rows += [(y + 0.0004, 0.0078), (y + 0.0024, 0.0085), (y + 0.0044, 0.0078)]
+    cord = lathe([*rows, (0.0385, 0.0074)], 0, m["rubber"], sides=18)
+    # The cord lies around a flat piece of steel.
+    for vertex in cord.data.vertices:
+        vertex.co.x *= 0.62
+        vertex.co.z *= 1.12
+    return [blade, tang, cord], (0, 0.158, 0.0), None
+
+
 def knife(m):
     """Field knife: ground blade with a groove, small teeth at the rear of the back, rough handle."""
     edge = [(0.2365, -0.0035), (0.2255, -0.0088), (0.2075, -0.0128), (0.18, -0.0152), (0.13, -0.0162), (0.076, -0.0158)]

@@ -125,7 +125,7 @@ internal static class MessageFormat
         .Float(state.RecoilOffset.X).Float(state.RecoilOffset.Y).Float(state.RecoilGoal.X).Float(state.RecoilGoal.Y).Short(state.RecoilWait).Float(state.Heat).Float(state.AimShare)
         .Byte(state.Primary.Weapon).Short(state.Primary.Magazine).Short(state.Primary.Reserve).Byte(state.Primary.Mode)
         .Byte(state.Secondary.Weapon).Short(state.Secondary.Magazine).Short(state.Secondary.Reserve).Byte(state.Secondary.Mode)
-        .Byte(state.Melee.Weapon)
+        .Byte(state.Melee.Weapon).Byte((byte)state.Melee.Magazine)
         .Byte(state.Grenade1.Weapon).Byte((byte)state.Grenade1.Magazine).Byte(state.Grenade2.Weapon).Byte((byte)state.Grenade2.Magazine)
         .Byte(state.Grenade3.Weapon).Byte((byte)state.Grenade3.Magazine).Byte(state.Grenade4.Weapon).Byte((byte)state.Grenade4.Magazine);
 
@@ -161,7 +161,7 @@ internal static class MessageFormat
         state.AimShare = reader.Float();
         state.Primary = new WeaponSlot(reader.Byte(), reader.Short(), reader.Short(), reader.Byte());
         state.Secondary = new WeaponSlot(reader.Byte(), reader.Short(), reader.Short(), reader.Byte());
-        state.Melee = new WeaponSlot(reader.Byte(), 0, 0);
+        state.Melee = new WeaponSlot(reader.Byte(), reader.Byte(), 0);
         state.Grenade1 = new WeaponSlot(reader.Byte(), reader.Byte(), 0);
         state.Grenade2 = new WeaponSlot(reader.Byte(), reader.Byte(), 0);
         state.Grenade3 = new WeaponSlot(reader.Byte(), reader.Byte(), 0);

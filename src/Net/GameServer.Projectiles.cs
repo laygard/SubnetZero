@@ -17,6 +17,10 @@ public sealed partial class GameServer
 {
     private const float FireStepSeconds = 0.25f;
     private const double StuckBoltSeconds = 6;
+    private const double StuckKnifeSeconds = 40;
+
+    /// <summary>From the hand on the grip to the part of the blade that still looks out of the wall.</summary>
+    private const float KnifeOutside = 0.1f;
 
     private readonly List<Projectile> m_Projectiles = [];
     private readonly List<FireArea> m_Fires = [];
@@ -60,7 +64,7 @@ public sealed partial class GameServer
         });
         if (entity is not null)
         {
-            m_Projectiles.Add(new Projectile(entity, shooter, shot.Weapon, shot.Origin) { Last = shot.Origin });
+            m_Projectiles.Add(new Projectile(entity, shooter, shot.Weapon, shot.Origin, direction) { Last = shot.Origin });
         }
     }
 
@@ -113,7 +117,13 @@ public sealed partial class GameServer
             else
             {
                 projectile.Entity.Stuck = true;
-                projectile.Entity.ExpireTick = Tick + (uint)(StuckBoltSeconds * Settings.TickRate);
+                projectile.Entity.ExpireTick = Tick + (uint)((weapon.IsThrown ? StuckKnifeSeconds : StuckBoltSeconds) * Settings.TickRate);
+                if (weapon.IsThrown)
+                {
+                    // Everybody can pull it out by walking over it.
+                    projectile.Entity.SetPosition(projectile.Entity.Position - (projectile.Direction * KnifeOutside));
+                    m_Drops.Add(new GroundWeapon(projectile.Entity, new WeaponSlot(projectile.Weapon, 1, 0), projectile.Owner, Tick));
+                }
             }
         }
     }
@@ -245,7 +255,7 @@ public sealed partial class GameServer
         }
     }
 
-    private sealed record Projectile(Entity Entity, Session Owner, byte Weapon, Vector3 Start)
+    private sealed record Projectile(Entity Entity, Session Owner, byte Weapon, Vector3 Start, Vector3 Direction)
     {
         public Vector3 Last { get; set; }
     }

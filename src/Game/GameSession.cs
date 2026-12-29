@@ -832,7 +832,11 @@ public sealed partial class GameSession : Node3D
     /// <summary>The hands and the weapon of another player: bolt, blow and empty cases.</summary>
     private void ShowHandling(ushort shooterId, Weapon weapon)
     {
-        if (weapon.Class == WeaponClass.Melee)
+        if (weapon.IsThrown)
+        {
+            m_World.ShowThrow(shooterId);
+        }
+        else if (weapon.Class == WeaponClass.Melee)
         {
             m_World.ShowBlow(shooterId, weapon);
         }

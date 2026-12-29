@@ -197,7 +197,14 @@ HOLDS = {
     "hold_compact": dict(grip=(0.120, 0.350, 1.392), support=(0.0, 0.12, -0.034), mark=(0.0, 0.12, -0.03), way=(0.10, 0.95, 0.30), palm=(1, 0, 0), shape=FIST, reach=(0.074, 0.03)),
     "hold_short": dict(grip=(0.045, 0.44, 1.475), support=(-0.012, 0.012, -0.05), mark=(-0.004, 0.0, -0.045), way=(0.62, 0.74, 0.18), palm=(0.80, -0.58, 0.08), shape=AROUND, reach=(0.082, 0.040)),
     "hold_dual": dict(grip=(0.17, 0.48, 1.42), support=(-0.34, -0.006, -0.032), mark=(-0.34, 0.0, 0.0), way=(0.0, 0.95, 0.30), palm=(1, 0, 0), shape=GRIP, reach=(0.074, 0.03)),
+    # Blades and tools: the fist closes around the handle, which lies along the weapon, and the blade stands up in front. The other hand is a guard.
+    "hold_melee": dict(grip=(0.185, 0.40, 1.27), support=(-0.31, 0.03, 0.09), mark=(0.0, 0.0, 0.0), way=(0.22, 0.42, 0.88), palm=(0.78, 0.45, -0.40), shape=LOOSE, reach=(0.05, 0.0), turn=(46, 16)),
 }
+
+# The right hand at such a handle, seen from the weapon, and the forearm as the player sees it with the blade up.
+HANDLE = dict(point=(0.0, -0.006, -0.001), way=(0.0, math.cos(math.radians(68)), -math.sin(math.radians(68))), palm=(-1, 0, 0), reach=(0.072, 0.026))
+HANDLE_VIEW = turn(Z, 20) @ turn(X, 48)
+HANDLE_FOREARM = HANDLE_VIEW.T @ np.array((0.27, -0.88, -0.38))
 
 
 # The arms as the player sees them, seen from the weapon. From so close every bent wrist looks wrong, so these hands lie on the
@@ -238,6 +245,12 @@ def hold(body, turns, hips, name, breath=0.0):
         turns["shoulder" + tail] = turn(Z, forward * side) @ turn(Y, -up * side) @ turns["chest"]
     weapon = np.array(values["grip"]) + (0, 0, breath * 0.0025)
     turns["_weapon"] = (np.eye(3), weapon)
+    if name == "hold_melee":
+        turned = turn(Z, values["turn"][1]) @ turn(X, values["turn"][0])
+        turns["_weapon"] = (turned, weapon)
+        grasp(body, turns, hips, "_r", weapon + turned @ HANDLE["point"], turned @ HANDLE["way"], turned @ HANDLE["palm"], (0.55, -0.35, -0.75), FIST, HANDLE["reach"])
+        grasp(body, turns, hips, "_l", weapon + values["support"], values["way"], values["palm"], (-0.5, 0.05, -0.85), values["shape"], values["reach"])
+        return
     grasp(body, turns, hips, "_r", weapon + (0.0, -0.006, -0.032), (0, 0.95, 0.30), (-1, 0, 0), (0.30, -0.22, -0.93) if stock else (0.62, -0.25, -0.75), GRIP)
     elbow = (-0.22, 0.05, -0.97) if stock else (-0.45, 0.05, -0.9) if name != "hold_dual" else (-0.62, -0.25, -0.75)
     grasp(body, turns, hips, "_l", weapon + values["support"], values["way"], values["palm"], elbow, values["shape"], values["reach"])
@@ -346,6 +359,7 @@ CLIPS = {
     "hold_short": (3.0, "rifle-idle", True, 7, 0.4),
     "hold_dual": (3.0, "rifle-idle", True, 7, 0.4),
     "hold_compact": (3.0, "rifle-idle", True, 7, 0.4),
+    "hold_melee": (3.0, "rifle-idle", True, 7, 0.4),
 }
 
 

@@ -6,7 +6,7 @@ Erzeugt mit `dotnet run -c Release --project tests/SubnetZero.Tests -- --balance
 - **Treffer, Kopf, Anteil:** gemessen. Je Waffe kämpfen acht mittelstarke Bots 60 Spielminuten in der Arena. Die eine Hälfte hat die Waffe, die andere den Allrounder Kestrel R5. 50 % heißt gleich stark.
 - Bots zielen ab 14 m über Kimme und Korn und gleichen den Rückstoß nur zum Teil aus.
 - Bots halten Abstand. Schrotflinten, Nahkampf und Flammenwerfer schneiden deshalb schlechter ab als bei Menschen, die sich anschleichen.
-- Armbrust und Granatwerfer benutzen Bots nicht.
+- Armbrust, Granatwerfer und Wurfmesser benutzen Bots nicht.
 - Unterschiede von ein bis zwei Prozentpunkten sind Zufall.
 - Ziel: In jeder Klasse bringt mehr Geld auch mehr, und niemand gewinnt nur wegen der Waffe.
 
@@ -47,7 +47,23 @@ Erzeugt mit `dotnet run -c Release --project tests/SubnetZero.Tests -- --balance
 | Machete | 100 | 65 | – | – | 82 % | 36 % | 16 % |
 | Brechstange | 200 | 52 | – | – | 72 % | 34 % | 16 % |
 | Axt | 300 | 95 | – | – | 84 % | 28 % | 15 % |
+| Butter Knife | 50 | 20 | – | – | nicht gemessen | | |
+| Throwing Knives | 400 | 70 | 0.80 s | 0.80 s | – | – | – |
 | Elektroschocker | 200 | 180 | – | – | 94 % | 18 % | 21 % |
 | Armbrust | 1500 | 96 | 3.00 s | 3.00 s | – | – | – |
 | Granatwerfer | 3500 | 110 | sofort | sofort | – | – | – |
 | Flammenwerfer | 2800 | 3 × 6 | – | – | 73 % | 27 % | 18 % |
+
+## Tempo mit einer Klinge in der Hand
+
+`speedFactor` der Nahkampfwaffen. Zum Vergleich: Gewehre liegen bei 0,89 bis 0,95, Pistolen bei etwa 1.
+
+| Waffe | Tempo |
+|---|---:|
+| Butter Knife | 1,14 |
+| Messer, Throwing Knives | 1,12 |
+| Machete | 1,10 |
+| Brechstange | 1,08 |
+| Axt | 1,05 |
+
+Throwing Knives nehmen den Platz des Messers ein, drei Stück für 400. Ein Treffer am Kopf tötet, am Körper macht er 70 Schaden. Was in der Wand steckt, bleibt 40 Sekunden dort und kann von jedem im Vorbeigehen herausgezogen werden, der ein gewöhnliches Messer oder noch Platz hat. Ist das letzte geworfen, ist das Messer zurück.

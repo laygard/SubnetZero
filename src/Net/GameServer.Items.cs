@@ -246,7 +246,7 @@ public sealed partial class GameServer
                 Vector3 way = drop.Entity.Position - session.State.Position;
                 bool near = new Vector2(way.X, way.Z).Length() < AutomaticReachMeters && way.Y is > -0.5f and < PlayerState.StandingHeight;
                 Weapon weapon = m_Weapons[drop.Content.Weapon];
-                if (near && !justDropped && (weapon.IsGrenade || session.State.SlotAt(weapon.Slot).IsEmpty))
+                if (near && !justDropped && (weapon.IsGrenade || weapon.IsThrown || session.State.SlotAt(weapon.Slot).IsEmpty))
                 {
                     PickUp(session, drop);
                 }
@@ -398,7 +398,7 @@ public sealed partial class GameServer
         for (int slot = 1; slot <= WeaponHandling.LastSlot; slot++)
         {
             WeaponSlot content = session.State.SlotAt(slot);
-            if (content.Weapon == number && (!weapon.IsGrenade || content.Magazine >= weapon.Magazine))
+            if (content.Weapon == number && ((!weapon.IsGrenade && !weapon.IsThrown) || content.Magazine >= weapon.Magazine))
             {
                 return true;
             }

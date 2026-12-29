@@ -221,12 +221,16 @@ public sealed record Weapon
     [JsonIgnore]
     public bool IsGrenade => Grenade is not null;
 
+    /// <summary>Takes the place of the knife and flies. The magazine is the number that is carried, afterwards the usual knife is back.</summary>
+    [JsonIgnore]
+    public bool IsThrown => Slot == 3 && Projectile is not null;
+
     [JsonIgnore]
     public bool HasZoom => ZoomFov > 0;
 
     /// <summary>Aims over its sights. Weapons with a scope use <see cref="HasZoom"/>.</summary>
     [JsonIgnore]
-    public bool CanAim => !HasZoom && !IsGrenade && Class != WeaponClass.Melee && Aim?.Enabled != false;
+    public bool CanAim => !HasZoom && !IsGrenade && Slot != 3 && Aim?.Enabled != false;
 
     [JsonIgnore]
     public float AimFov => Aim?.Fov ?? WeaponDefaults.AimFov(Class);

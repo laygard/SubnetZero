@@ -50,6 +50,7 @@ public sealed partial class WorldView : Node3D
 
     /// <summary>Those of them that walk and flap by themselves.</summary>
     private readonly Dictionary<RemoteEntity, CreatureMotion> m_Creatures = [];
+    private const float KnifeTurnsPerSecond = 5;
     private readonly Dictionary<ushort, LastHit> m_LastHits = [];
     private readonly List<(Vector3 Position, float Radius, double Time)> m_Blasts = [];
     private readonly Impacts m_Impacts = new();
@@ -439,7 +440,15 @@ public sealed partial class WorldView : Node3D
                 }
             }
 
-            shown.Node.Position = shown.Node.Position.Lerp(ToGodot(entity.Position), 1 - Mathf.Exp(-20 * delta));
+            Vector3 way = ToGodot(entity.Position) - shown.Node.Position;
+            shown.Node.Position += way * (1 - Mathf.Exp(-20 * delta));
+            if (entity.Description.Shape == "sphere" && client.Weapons.All.Any(weapon => weapon.IsThrown && weapon.Projectile!.Model == entity.Description.Model))
+            {
+                // Head over heels on its way, and with the point ahead as soon as it sticks.
+                float turned = way.Length() > 0.05f ? (float)(m_Time - shown.Born) * KnifeTurnsPerSecond * Mathf.Tau : 0;
+                shown.Node.Basis = Basis.FromEuler(ToGodot(entity.Description.Rotation) * (Mathf.Pi / 180)) * new Basis(Vector3.Right, -turned);
+            }
+
             if (m_Creatures.TryGetValue(entity, out CreatureMotion? creature))
             {
                 creature.Update(delta);
