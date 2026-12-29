@@ -509,6 +509,8 @@ Schreib Tasten nie fest in Texte, denn jeder kann sie ändern. In den Dateien un
 
 **Stoff:** Flächen mit dem Material `cloth` bekommen in Objekten und auf dem Rücken die Farbe aus dem Skript (auch `team_1`, `team_2`) und wehen im Wind. Die erste Texturkoordinate ist 0 am Mast und 1 am freien Ende.
 
+**Schweben:** Ein Objekt mit dem Namen `hover` im Modell dreht sich langsam und schwebt auf und ab, wie die Power-ups aus `tools/assets/props_power.py` mit dem Skript `mods/base/scripts/power_ups.lua`.
+
 **Tiere, die sich bewegen:** Hat das Modell aus `game.spawn` Objekte mit diesen Namen, bewegt das Spiel sie auf jedem Computer selbst. Das Skript gibt nur Position oder Geschwindigkeit an. Das Tier dreht sich in seine Laufrichtung, macht Schritte passend zum Tempo, flattert beim Rennen und in der Luft und pickt oder schaut sich um, wenn es steht. Alle Teile außer einem Bein sind freiwillig. Der Ursprung liegt wie bei allen Objekten in der Mitte, vorne ist -Z.
 
 | Objekt | Bewegung |
@@ -628,7 +630,7 @@ Fertige Regelsätze liegen in `presets/`:
 { "id": "meine_mod:schnell", "nameKey": "preset.schnell", "mode": "base:tactical", "rules": { "win_rounds": 3 }, "bannedWeapons": [] }
 ```
 
-Ohne `mode` passt eine Voreinstellung zu allen Modi. `rules` nimmt die Einstellungen des Modus und die allgemeinen: `max_health`, `respawn_time`, `spawn_protection`, `friendly_fire`, `fall_damage`, `time_of_day`, `speed`, `gravity`, `jump`, `mod_speed` und `mod_wait`.
+Ohne `mode` passt eine Voreinstellung zu allen Modi. `rules` nimmt die Einstellungen des Modus und die allgemeinen: `max_health`, `respawn_time`, `spawn_protection`, `friendly_fire`, `fall_damage`, `traps`, `power_ups`, `time_of_day`, `speed`, `gravity`, `jump`, `mod_speed` und `mod_wait`.
 
 ### Geheimnisse
 

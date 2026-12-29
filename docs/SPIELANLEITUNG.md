@@ -140,6 +140,22 @@ Laufen kannst du dabei weiter. Ein Klick neben das Menü oder `Alt` gibt dir die
 | **TTT** | Unter den Unschuldigen sind Verräter. Finde heraus, wer es ist. Leichen untersuchst du mit `E`. Ab 3 Spielern, ohne Bots |
 | **Prop Hunt** | Ein Team versteckt sich als Gegenstand (mit `E` ansehen und verwandeln), das andere sucht. Ab 2 Spielern, ohne Bots |
 
+### Power-ups und Flüche
+
+Der Host kann bis zu 20 schwebende Kapseln auf der Map verteilen (**Regeln → Spaß**), in jedem Modus. Wer durch eine läuft, bekommt ihre Wirkung für kurze Zeit. Links unten steht, was gerade wirkt und wie lange noch.
+
+| Kapsel | Wirkung |
+|---|---|
+| Grün, Kreuz | 50 Leben über das Maximum, 30 s |
+| Blau, Schild | 50 Rüstung dazu, 30 s |
+| Gelb, Pfeile | 35 % schneller, 12 s |
+| Orange, Stern | 50 % mehr Schaden, 12 s |
+| Dunkel mit Dornen, Patrone | Ein Schuss je Magazin, 12 s |
+| Dunkel mit Dornen, gespreizte Pfeile | Starke Streuung, 10 s |
+| Dunkel mit Dornen, gegenläufige Pfeile | Vorwärts ist rückwärts und links ist rechts, 8 s |
+
+Ein Schuss zerstört eine Kapsel, bevor sie jemand anderes bekommt.
+
 ## Wenn etwas nicht klappt
 
 ### Ich finde den Server nicht

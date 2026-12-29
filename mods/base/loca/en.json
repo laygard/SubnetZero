@@ -81,6 +81,8 @@
   "preset.random_gravity_help": "Every 20 seconds the gravity changes.",
   "preset.night": "Night",
   "preset.night_help": "All maps with moonlight and lamps. Bots see less far.",
+  "preset.power_ups": "Power-ups and curses",
+  "preset.power_ups_help": "12 floating capsules on the map: more health, speed or damage, but curses as well. They can be shot to pieces.",
   "preset.chaos": "Chaos: traps and gravity",
   "preset.headshots": "Headshots only",
   "preset.chaos_help": "20 traps on the map, and changing gravity.",

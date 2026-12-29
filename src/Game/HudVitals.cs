@@ -35,7 +35,8 @@ public sealed partial class HudVitals : HudPart
         m_Lost = m_Lost <= m_Share ? m_Share : Approach(m_Lost, m_Share, 3.5f, delta);
         m_ArmorShare = Math.Clamp(own.Armor / (float)Core.Protection.FullArmor, 0, 1);
         m_Helmet = own.Helmet;
-        Set(m_Health, $"{Math.Max(0, own.Health)}", ColorOf(m_Share));
+        // More than usual is only lent for a while.
+        Set(m_Health, $"{Math.Max(0, own.Health)}", own.Health > maxHealth ? HudTheme.Accent : ColorOf(m_Share));
         Set(m_Armor, $"{own.Armor}", own.Armor > 0 ? HudTheme.Armor : HudTheme.Dim);
         Redraw((m_Share, m_Lost, m_ArmorShare, m_Helmet));
     }

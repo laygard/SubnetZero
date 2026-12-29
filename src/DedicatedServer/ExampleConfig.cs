@@ -50,6 +50,7 @@ internal static class ExampleConfig
             (nameof(GameSettings.FriendlyFire), "Whether players can hurt their own team."),
             (nameof(GameSettings.FallDamage), "Factor for long falls, 0 for none."),
             (nameof(GameSettings.Traps), "How many surprises lie around, such as mines and presents. 0 for none."),
+            (nameof(GameSettings.PowerUps), "How many power-ups and curses float around, up to 20. 0 for none."),
             (nameof(GameSettings.HeadshotOnly), "Bullets only hurt at the head."),
             (nameof(GameSettings.Animals), "Whether chickens and the like live on maps that have a place for them."),
             (nameof(GameSettings.GravityChangeSeconds), "Another gravity every so many seconds. 0 for always the same."),

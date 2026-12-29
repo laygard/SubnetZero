@@ -69,6 +69,7 @@ public sealed partial class AutoTest : Node
             },
             // Long enough for a picture of the free camera.
             "freibad" => new() { ["base:team_deathmatch"] = new() { Values = new() { ["respawn_time"] = 30 } } },
+            "fun" => new() { ["base:team_deathmatch"] = new() { Values = new() { ["power_ups"] = 16 } } },
             "ttt" => new() { ["base:ttt"] = new() { Values = new() { ["prepare_time"] = 12 } } },
             _ => [],
         },

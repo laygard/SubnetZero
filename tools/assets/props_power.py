@@ -33,11 +33,11 @@ def _shell(m, cursed):
     parts = []
     for z in (-0.25, 0.25):
         band = turned([(z - 0.022, 0.2), (z - 0.022, 0.235), (z - 0.01, 0.25), (z + 0.01, 0.25), (z + 0.022, 0.235), (z + 0.022, 0.2)], m["rubber" if cursed else "steel"], hole=0.19, sides=6 if cursed else 48, bevel=0.003)
-        parts += moved(band, Matrix.Rotation(math.radians(9 if cursed else 0), 4, "X"))
+        parts += moved(band, Matrix.Rotation(math.radians(4 if cursed else 0), 4, "X"))
     for i in range(3):
         turn = Matrix.Rotation(math.radians(120 * i + 30), 4, "Z")
         if cursed:
-            parts += moved(bend([(0.215, 0, -0.25), (0.27, 0.03, -0.12), (0.225, -0.02, 0.02), (0.275, 0.02, 0.14), (0.215, 0, 0.25)], 0.013, m["rubber"], 8), turn)
+            parts += moved(bend([(0.194, 0, -0.25), (0.27, 0.03, -0.12), (0.225, -0.02, 0.02), (0.275, 0.02, 0.14), (0.194, 0, 0.25)], 0.013, m["rubber"], 8), turn)
             for z, tip in ((-0.12, -0.2), (0.14, 0.24)):
                 parts += moved(moved(lathe([(0, 0.02), (0.11, 0.001)], 0, m["metal"], sides=10), Matrix.Translation((0.265, 0, z)) @ Matrix.Rotation(math.radians(-90), 4, "Z") @ Matrix.Rotation(tip, 4, "X")), turn)
         else:

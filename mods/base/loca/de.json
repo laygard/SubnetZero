@@ -81,6 +81,8 @@
   "preset.random_gravity_help": "Alle 20 Sekunden ändert sich die Schwerkraft.",
   "preset.night": "Nacht",
   "preset.night_help": "Alle Maps bei Mondlicht und Lampen. Bots sehen weniger weit.",
+  "preset.power_ups": "Power-ups und Flüche",
+  "preset.power_ups_help": "12 schwebende Kapseln auf der Map: mehr Leben, Tempo oder Schaden, aber auch Flüche. Man kann sie zerschießen.",
   "preset.chaos": "Chaos: Fallen und Gravitation",
   "preset.headshots": "Nur Kopftreffer",
   "preset.chaos_help": "20 Fallen auf der Map und dazu wechselnde Schwerkraft.",

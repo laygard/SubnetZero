@@ -527,6 +527,26 @@ internal sealed class Tour(Main main, bool isShort, string role)
         Step(0.5, () => screenshot("cannon"));
         Step(0.35, () => m_Buttons = InputButtons.Fire);
         Step(0.5, () => screenshot("confetti"));
+        Step(0.6, () =>
+        {
+            m_Buttons = InputButtons.None;
+            ushort self = main.Session!.Client.Session.PlayerId;
+            main.Session.Host!.Ask(server =>
+            {
+                IScriptPlayer player = ((IScriptWorld)server).Players.First(entry => entry.Id == self);
+                player.SetEffect(Effect.Overheal, 30);
+                player.SetEffect(Effect.Haste, 12);
+                player.SetEffect(Effect.Wild, 10);
+                return true;
+            });
+        });
+        Step(0.3, () => screenshot("effects"));
+        for (int i = 1; i <= 4; i++)
+        {
+            string name = $"power-up-{i}";
+            Step(0.6, () => LookAtObjects("power_", 1.5f, 0.35f));
+            Step(0.3, () => screenshot(name));
+        }
     }
 
     /// <summary>The secret role, the shop and what is left of somebody.</summary>
