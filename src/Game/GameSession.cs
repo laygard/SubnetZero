@@ -67,7 +67,7 @@ public sealed partial class GameSession : Node3D
     private float m_Roll;
     private float m_RollShown;
     private Vector2 m_LookBefore;
-    private (byte Weapon, FireMode Mode) m_ShownMode;
+    private (byte Weapon, FireMode Mode, string? Load) m_ShownMode;
     private byte m_Slot;
     private float m_DeadFor;
     private int m_LastMoney;
@@ -873,14 +873,16 @@ public sealed partial class GameSession : Node3D
     /// <summary>A small click when the lever moves.</summary>
     private void PlayFireMode(in PlayerState state)
     {
-        (byte Weapon, FireMode Mode) shown = (state.Active.Weapon, m_Client.ActiveFireMode);
+        (byte Weapon, FireMode Mode, string? Load) shown = (state.Active.Weapon, m_Client.ActiveFireMode, m_Client.ActiveLoad);
         if (shown != m_ShownMode && shown.Weapon == m_ShownMode.Weapon)
         {
             Play(m_Feedback, m_Assets!.SoundOf(m_Client.ActiveWeapon, "dry") ?? SoundBank.Reload);
         }
 
         m_ShownMode = shown;
-        m_Hud.FireMode = m_Client.HasFireModes
+        m_Hud.FireMode = shown.Load is string load ? Loca.Text(m_Client.Weapons[m_Client.Weapons.NumberOf(load)].NameKey)
+            : m_Client.ActiveWeapon.Projectile is { Loads.Count: > 0 } ? Loca.Text("firemode.blast")
+            : m_Client.HasFireModes
             ? Loca.Text(shown.Mode switch
             {
                 FireMode.Automatic => "firemode.automatic",

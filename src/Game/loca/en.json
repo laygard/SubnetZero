@@ -68,6 +68,7 @@
   "game.controls": "B weapons   M team   Tab score   Esc menu",
   "game.controls_solo": "B weapons   Tab score   Esc menu",
   "firemode.automatic": "Automatic",
+  "firemode.blast": "explosive",
   "firemode.burst": "Burst",
   "firemode.single": "Single shots",
   "game.next_life": "You get the {0} from your next life.",

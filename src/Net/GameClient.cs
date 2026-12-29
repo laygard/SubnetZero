@@ -166,7 +166,10 @@ public sealed class GameClient : IDisposable
     public FireMode ActiveFireMode => WeaponHandling.FireModeOf(m_State, ActiveWeapon);
 
     /// <summary>False if the weapon has only one fire mode, then there is nothing worth showing.</summary>
-    public bool HasFireModes => ActiveWeapon.Modes.Count > 1;
+    public bool HasFireModes => ActiveWeapon.ModeCount > 1;
+
+    /// <summary>Id of the grenade in a launcher, or null for its usual shot.</summary>
+    public string? ActiveLoad => WeaponHandling.LoadOf(m_State, ActiveWeapon);
 
     // Wishes, sent along with every input. The server applies them when the rules allow it.
     public byte WantedPrimary { get; set; } = byte.MaxValue;

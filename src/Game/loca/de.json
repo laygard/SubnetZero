@@ -68,6 +68,7 @@
   "game.controls": "B Waffen   M Team   Tab Punkte   Esc Menü",
   "game.controls_solo": "B Waffen   Tab Punkte   Esc Menü",
   "firemode.automatic": "Dauerfeuer",
+  "firemode.blast": "Sprengladung",
   "firemode.burst": "Feuerstoß",
   "firemode.single": "Einzelfeuer",
   "game.next_life": "{0} hast du ab dem nächsten Leben.",

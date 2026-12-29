@@ -111,6 +111,30 @@ internal static class SpecialWeaponTests
     }
 
     [Test]
+    public static void TheGrenadeLauncherCanBeLoadedWithOtherGrenades()
+    {
+        using TestMatch match = Start();
+        (TestPlayer a, TestPlayer b) = FaceToFace(match, 7);
+        Hold(match, a, "base:grenade_launcher");
+        Check.That(a.Client.ActiveLoad is null, "explosive at first");
+        for (int i = 0; i < 3; i++)
+        {
+            a.Buttons = InputButtons.FireMode;
+            match.Run(0.05);
+            a.Buttons = InputButtons.None;
+            match.Run(0.05);
+        }
+
+        Check.That(a.Client.ActiveLoad == "base:grenade_fire", $"{a.Client.ActiveLoad}");
+        a.Pitch = -0.15f;
+        a.Buttons = InputButtons.Fire;
+        match.Run(0.05);
+        a.Buttons = InputButtons.None;
+        match.Run(1.2);
+        Check.That(b.Client.Health is < 100 and > 20, $"burns slowly instead of an explosion, {b.Client.Health}");
+    }
+
+    [Test]
     public static void FlamesReachOnlyAFewMetersAndBurnOn()
     {
         using TestMatch match = Start();

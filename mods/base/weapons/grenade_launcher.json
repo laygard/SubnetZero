@@ -25,9 +25,10 @@
   "spreadInAir": 6,
   "look": "hidden",
   "projectile": {
-    "speed": 30,
-    "gravity": 1,
+    "speed": 46,
+    "gravity": 0.6,
     "radius": 5,
+    "loads": ["base:grenade_flash", "base:grenade_smoke", "base:grenade_fire"],
     "model": "assets/weapons/shell.glb"
   },
   "aim": {"eye": 0.2, "dot": true},
