@@ -22,11 +22,12 @@ def materials():
     }
 
 
-def glowing(name, color, strength=1.4):
+def glowing(name, color, strength=0.85):
     material = bpy.data.materials.new(name)
     material.use_nodes = True
     node = material.node_tree.nodes["Principled BSDF"]
-    node.inputs["Base Color"].default_value = (*(c * 0.6 for c in color), 1)
+    # Almost black below, otherwise the sun washes the color out.
+    node.inputs["Base Color"].default_value = (*(c * 0.05 for c in color), 1)
     node.inputs["Roughness"].default_value = 0.4
     node.inputs["Emission Color"].default_value = (*color, 1)
     node.inputs["Emission Strength"].default_value = strength
@@ -154,9 +155,9 @@ def spread(g):
 
 
 KINDS = {
-    "shield": (shield, good_cage, (0.05, 0.75, 1.0)), "health": (health, good_cage, (0.12, 1.0, 0.25)), "speed": (speed, good_cage, (1.0, 0.72, 0.05)),
-    "damage": (damage, good_cage, (1.0, 0.22, 0.04)), "inverted": (inverted, bad_cage, (1.0, 0.06, 0.75)), "single_shot": (single_shot, bad_cage, (1.0, 0.06, 0.75)),
-    "spread": (spread, bad_cage, (1.0, 0.06, 0.75)),
+    "shield": (shield, good_cage, (0.0, 0.5, 1.0)), "health": (health, good_cage, (0.02, 0.9, 0.08)), "speed": (speed, good_cage, (1.0, 0.55, 0.0)),
+    "damage": (damage, good_cage, (1.0, 0.07, 0.0)), "inverted": (inverted, bad_cage, (1.0, 0.0, 0.55)), "single_shot": (single_shot, bad_cage, (1.0, 0.0, 0.55)),
+    "spread": (spread, bad_cage, (1.0, 0.0, 0.55)),
 }
 
 

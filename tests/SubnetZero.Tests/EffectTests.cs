@@ -1,0 +1,340 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using System.Text.RegularExpressions;
+using SubnetZero.Core;
+using SubnetZero.ModApi;
+using SubnetZero.Net;
+
+namespace SubnetZero.Tests;
+
+/// <summary>Timed effects on players, and the two rules that use them: "power_ups" and "funny_hits".</summary>
+internal static class EffectTests
+{
+    private static readonly GameMap m_Hall = TestMatch.BaseContent.Maps["base:testhall"];
+
+    /// <summary>Nothing is in the way for a few meters.</summary>
+    private static readonly Vector3 m_Open = new NavGrid(m_Hall).Places.First(place => m_Hall.IsFree(new Aabb(place + new Vector3(-5, 0.05f, -5), place + new Vector3(5, 4, 5))));
+
+    private static EffectValues With(Func<EffectValues, EffectValues> change) => change(EffectValues.None);
+
+    private static PlayerState Walk(GameMap map, PlayerState state, InputButtons buttons, int ticks, Action<PlayerState>? each = null)
+    {
+        for (int i = 0; i < ticks; i++)
+        {
+            PlayerMovement.Step(ref state, new PlayerInput((uint)i, buttons, 0, 0, 0, 0), map, new MovementSettings(), 1 / 64f);
+            each?.Invoke(state);
+        }
+
+        return state;
+    }
+
+    private static PlayerState Standing(EffectValues effects) => Walk(m_Hall, new PlayerState { Modifiers = MovementModifiers.None, Position = m_Open, Effects = effects }, InputButtons.None, 60);
+
+    [Test]
+    public static void EffectsChangeHowSomebodyMoves()
+    {
+        static Vector3 Way(EffectValues effects, InputButtons buttons, int ticks = 32)
+        {
+            PlayerState start = Standing(effects);
+            return Walk(m_Hall, start, buttons, ticks).Position - start.Position;
+        }
+
+        Vector3 usual = Way(EffectValues.None, InputButtons.Left);
+        Check.That(usual.Length() > 1, $"the usual way is {usual}");
+        Vector3 inverted = Way(With(none => none with { Inverted = true }), InputButtons.Right);
+        Check.That(Vector3.Distance(usual, inverted) < 0.01f, $"right is left: {usual} and {inverted}");
+        Check.That(Way(With(none => none with { Speed = 0.3f }), InputButtons.Left).Length() < usual.Length() * 0.4f, "slow");
+        Check.That(Way(With(none => none with { Grip = 0.05f }), InputButtons.Left).Length() < usual.Length() * 0.7f, "ice needs time to get going");
+        PlayerState sliding = Standing(With(none => none with { Grip = 0.05f })) with { Velocity = new Vector3(5, 0, 0) };
+        Check.That(Walk(m_Hall, sliding, InputButtons.None, 32).Position.X - sliding.Position.X > 1.5f, "and slides on");
+
+        float highest = 0;
+        PlayerState hopping = Standing(With(none => none with { Hopping = true }));
+        float ground = m_Open.Y;
+        Walk(m_Hall, hopping, InputButtons.None, 120, state => highest = MathF.Max(highest, state.Position.Y - ground));
+        Check.That(highest > 0.8f, $"hops {highest} m high without a key");
+    }
+
+    [Test]
+    public static void SizeChangesTheHitBoxAndTheEyesButNotTheWay()
+    {
+        PlayerState huge = Standing(With(none => none with { Size = 2 }));
+        PlayerState tiny = Standing(With(none => none with { Size = 0.5f }));
+        PlayerState usual = Standing(EffectValues.None);
+        Check.That(huge.Bounds.Max - huge.Bounds.Min == usual.Bounds.Max - usual.Bounds.Min, "nobody gets stuck in a door");
+        Check.That(huge.EyePosition.Y > usual.EyePosition.Y + 0.5f, $"looks down: {huge.EyePosition.Y}");
+        Check.That(tiny.EyePosition.Y < usual.EyePosition.Y - 0.5f, $"looks up: {tiny.EyePosition.Y}");
+
+        // Under every roof of every map the eyes stay below it.
+        foreach (GameMap map in TestMatch.BaseContent.Maps.Values)
+        {
+            foreach (Vector3 place in new NavGrid(map).Places.Where((_, i) => i % 97 == 0))
+            {
+                PlayerState state = new() { Modifiers = MovementModifiers.None, Position = place, Effects = With(none => none with { Size = 3 }) };
+                state = Walk(map, state, InputButtons.Forward, 60);
+                Vector3 eye = state.EyePosition;
+                Check.That(map.IsFree(new Aabb(eye - new Vector3(0.05f), eye + new Vector3(0.05f))), $"{map.Id}: eyes inside of a wall at {eye}");
+            }
+        }
+
+        Weapon rifle = TestMatch.BaseContent.Weapons.All.First(weapon => weapon.Slot == 1);
+        float Hit(float height, float scale) => HitTest.Trace(
+            m_Hall, usual.Position + new Vector3(3, height, 0), -Vector3.UnitX, rifle, [new PlayerPose(7, usual.Position, false, default, scale)]).PlayerId;
+        Check.That(Hit(1.6f, 1) == 7 && Hit(1.6f, 0.5f) == 0 && Hit(0.7f, 0.5f) == 7, "a bullet goes over the head of a dwarf");
+        Check.That(Hit(2.3f, 1) == 0 && Hit(2.3f, 1.5f) == 7, "a giant is hit further up");
+    }
+
+    [Test]
+    public static void CursesChangeWeapons()
+    {
+        WeaponCatalog weapons = TestMatch.BaseContent.Weapons;
+        PlayerState state = Standing(With(none => none with { SingleShot = true }));
+        WeaponHandling.Equip(ref state, weapons, 0, 0);
+        int all = state.Primary.Magazine + state.Primary.Reserve;
+        int shots = 0;
+        void Run(int ticks, InputButtons buttons)
+        {
+            for (int i = 0; i < ticks; i++)
+            {
+                // Lets go now and then, so weapons without continuous fire shoot too.
+                InputButtons pressed = i % 3 == 0 ? InputButtons.None : buttons;
+                shots += WeaponHandling.Step(ref state, new PlayerInput((uint)i, pressed, 0, 0, 0, 0), weapons, new MovementSettings(), 64) is null ? 0 : 1;
+            }
+        }
+
+        Run(30, InputButtons.Fire);
+        Check.That(shots == 1 && state.Primary.Magazine == 0 && state.Primary.Reserve == all - 1, $"one shot, nothing is lost: {shots}, {state.Primary}");
+        Run((int)(weapons[state.Primary.Weapon].ReloadSeconds * 64) + 10, InputButtons.None);
+        Check.That(state.Primary.Magazine == 1, $"one is loaded again: {state.Primary}");
+        state.Effects = EffectValues.None;
+        Run((int)(weapons[state.Primary.Weapon].ReloadSeconds * 64) + 10, InputButtons.Reload);
+        Check.That(state.Primary.Magazine == weapons[state.Primary.Weapon].Magazine, "and afterwards all of them");
+
+        Weapon weapon = weapons[state.Primary.Weapon];
+        float before = WeaponHandling.SpreadOf(state, weapon, new MovementSettings());
+        state.Effects = With(none => none with { Spread = 10 });
+        Check.Near(WeaponHandling.SpreadOf(state, weapon, new MovementSettings()) - before, 10 * MathF.PI / 180, 0.001f, "more spread");
+    }
+
+    [Test]
+    public static void ClientsPredictEffectsAndSeeThem()
+    {
+        ModContent content = TestMods.Script("""
+            game.on("PlayerSpawn", function(event)
+                event.player:effect("one", { seconds = 2, label = "test.one", icon = "speed", color = "#ffffff", speed = 1.5, inverted = true, size = 2, grip = 0.4 })
+                event.player:effect("two", { seconds = 30, speed = 1.2, hopping = true, damage = 2, taken = 0.5 })
+            end)
+            """);
+        using var match = new TestMatch(content: content);
+        TestPlayer a = match.Join("Anna", delayMs: 40);
+        TestPlayer b = match.Join("Ben");
+        match.Run(1);
+        a.Buttons = InputButtons.Forward | InputButtons.Left;
+        match.Run(0.6);
+        Check.That(a.Client.State.Effects is { Inverted: true, Size: 2, Hopping: true } effects && MathF.Abs(effects.Speed - 1.8f) < 0.001f, $"both work together: {a.Client.State.Effects}");
+        Check.That(a.Client.LargestCorrection < 0.05f, $"predicted, correction {a.Client.LargestCorrection}");
+        Check.That(a.Client.Effects.Count == 2 && a.Client.Effects[0].Effect is { Label: "test.one", Icon: "speed" } && a.Client.Effects[0].SecondsLeft is > 0 and <= 2, "the display knows them");
+        Check.That(b.Client.GetSize(a.Client.Session.PlayerId) == 2, "others see the size");
+        TestPlayer late = match.Join("Cleo");
+        match.Run(0.3);
+        Check.That(late.Client.GetSize(b.Client.Session.PlayerId) == 2 || b.Client.State.Effects.Size == 1, "also who comes later");
+        a.Buttons = InputButtons.None;
+        match.Run(2);
+        Check.That(!a.Client.State.Effects.Inverted && a.Client.State.Effects.Hopping && a.Client.Effects.Count == 1, "the first one is over");
+        Check.That(b.Client.GetSize(a.Client.Session.PlayerId) == 1, "usual size again");
+
+        IScriptPlayer anna = ((IScriptWorld)match.Server).Players.First(player => player.Name == "Anna");
+        IScriptPlayer ben = ((IScriptWorld)match.Server).Players.First(player => player.Name == "Ben");
+        ben.Health = 100;
+        anna.SetEffect("test:two", new EffectDescription(5, EffectValues.None) { Damage = 2 });
+        ben.Hurt(20, anna);
+        Check.That(ben.Health == 80, $"twice and half are the same: {ben.Health}");
+        ben.Hurt(1000, null);
+        match.Run(0.2);
+        Check.That(b.Client.Effects.Count == 0, "nothing stays after death");
+        Check.That(match.Log.Count == 0, string.Join("\n", match.Log));
+    }
+
+    [Test]
+    public static void ALateStartOfAnEffectOnlyPushesALittle()
+    {
+        using var match = new TestMatch();
+        TestPlayer a = match.Join("Anna", delayMs: 50);
+        match.Run(1);
+        a.Buttons = InputButtons.Forward;
+        match.Run(0.2);
+        ((IScriptWorld)match.Server).Players.Single().SetEffect("x", new EffectDescription(1, EffectValues.None with { Inverted = true }));
+        match.Run(2);
+        Check.That(a.Client.LargestCorrection < 1, $"correction {a.Client.LargestCorrection} m");
+    }
+
+    [Test]
+    public static void PowerUpsOnlyFloatIfTheHostWantsThem()
+    {
+        using TestMatch without = Start(0);
+        TestPlayer a = without.Join("A");
+        without.Run(3);
+        Check.That(a.Client.Entities.Count == 0, $"{a.Client.Entities.Count} objects without the rule");
+    }
+
+    [Test]
+    public static void EveryPowerUpWorksAndIsShown()
+    {
+        var seen = new HashSet<string>();
+        for (int round = 0; round < 4 && seen.Count < 7; round++)
+        {
+            using TestMatch match = Start(16);
+            TestPlayer player = match.Join("A");
+            match.Run(4);
+            Check.That(player.Client.Entities.Count >= 12 && player.Client.Entities.All(entity => entity.Description.Hovers), $"{player.Client.Entities.Count} of 16 float");
+            IScriptPlayer body = ((IScriptWorld)match.Server).Players.Single();
+            for (int i = 0; i < 25 && player.Client.Entities.Count > 0; i++)
+            {
+                RemoteEntity entity = player.Client.Entities.First();
+                string kind = Regex.Match(entity.Description.Model, "power_([a-z_]+)\\.glb").Groups[1].Value;
+                body.Health = 40;
+                body.Position = entity.Position - new Vector3(0, 1, 0);
+                match.Run(0.3);
+                Check.That(player.Client.Effects.Any(running => running.Effect.Label == $"power.{kind}"), $"{kind} is shown");
+                EffectValues values = player.Client.State.Effects;
+                bool works = kind switch
+                {
+                    "speed" => values.Speed > 1.3f, "inverted" => values.Inverted, "single_shot" => values.SingleShot, "spread" => values.Spread > 5,
+                    "health" => WaitForHealth(match, body), _ => true,
+                };
+                Check.That(works, $"{kind} works: {values}");
+                seen.Add(kind);
+            }
+
+            Check.That(match.Log.Count == 0, string.Join("\n", match.Log));
+        }
+
+        Check.That(seen.Count == 7, string.Join(", ", seen));
+
+        static bool WaitForHealth(TestMatch match, IScriptPlayer body)
+        {
+            match.Run(1);
+            return body.Health is > 45 and <= 100;
+        }
+    }
+
+    [Test]
+    public static void ShotsAndExplosionsDestroyPowerUps()
+    {
+        using TestMatch match = Start(10);
+        TestPlayer player = match.Join("A");
+        match.Run(4);
+        IScriptPlayer body = ((IScriptWorld)match.Server).Players.Single();
+        RemoteEntity target = player.Client.Entities.First(entity => entity.Description.Hovers);
+        // From two meters away, along a free line.
+        Vector3 way = Enumerable.Range(0, 16).Select(i => new Vector3(MathF.Cos(i * MathF.Tau / 16), 0, MathF.Sin(i * MathF.Tau / 16)) * 2)
+            .First(side => TestMatch.BaseContent.Maps["base:arena"].IsFree(PlayerState.BoundsAt(target.Position + side - new Vector3(0, 1, 0), 1.8f)));
+        body.Position = target.Position + way - new Vector3(0, 1, 0);
+        match.Run(0.3);
+        Vector3 aim = Vector3.Normalize(target.Position - player.Client.State.EyePosition);
+        (player.Yaw, player.Pitch) = (MathF.Atan2(-aim.X, -aim.Z), MathF.Asin(aim.Y));
+        match.Run(0.1);
+        player.Buttons = InputButtons.Fire;
+        match.Run(0.5);
+        player.Buttons = InputButtons.None;
+        Check.That(!player.Client.Entities.Contains(target) && player.Client.Effects.Count == 0, "shot, and nobody gets anything");
+
+        RemoteEntity other = player.Client.Entities.First(entity => entity.Description.Hovers);
+        ((IScriptWorld)match.Server).Explode(other.Position + new Vector3(0, 0.5f, 0), 3, 1, null);
+        match.Run(0.2);
+        Check.That(!player.Client.Entities.Contains(other), "blown up");
+        Check.That(match.Log.Count == 0, string.Join("\n", match.Log));
+    }
+
+    [Test]
+    public static void BotsFetchPowerUps()
+    {
+        var log = new List<string>();
+        using GameServer server = BotTests.Start(new GameSettings { ModeId = "base:capture_the_flag", MapId = "base:arena", Bots = 10, PowerUps = 20 }, log);
+        IScriptWorld world = server;
+        var got = new Dictionary<string, int>();
+        for (int i = 0; i < 180; i++)
+        {
+            BotTests.Run(server, 1);
+            foreach (IScriptPlayer bot in world.Players)
+            {
+                foreach (string kind in new[] { "shield", "health", "speed", "damage", "inverted", "single_shot", "spread" }.Where(kind => bot.EffectSecondsLeft($"base:{kind}") > 0))
+                {
+                    got[kind] = got.GetValueOrDefault(kind) + 1;
+                }
+            }
+        }
+
+        int good = got.Where(entry => entry.Key is "shield" or "health" or "speed" or "damage").Sum(entry => entry.Value);
+        int bad = got.Values.Sum() - good;
+        Console.WriteLine($"        seconds with good ones {good}, with bad ones {bad}");
+        Check.That(good > 30 && good > bad * 2, $"good {good}, bad {bad}");
+        Check.That(log.Count == 0, string.Join("\n", log.Take(5)));
+    }
+
+    [Test]
+    public static void FunnyHitsHurtLittleAndDoFunnyThings()
+    {
+        var kinds = new HashSet<string>();
+        using var match = new TestMatch(TestMatch.Defaults with { ModeId = "base:deathmatch", KillLimit = 0, FunnyHits = true, FunnyHitsDamage = 10, FunnyHitsSeconds = 1 });
+        TestPlayer a = match.Join("Anna");
+        TestPlayer b = match.Join("Ben");
+        match.Run(0.5);
+        IScriptPlayer anna = ((IScriptWorld)match.Server).Players.First(player => player.Name == "Anna");
+        IScriptPlayer ben = ((IScriptWorld)match.Server).Players.First(player => player.Name == "Ben");
+        for (int i = 0; i < 120 && kinds.Count < 10; i++)
+        {
+            anna.Position = m_Hall.Spawns[0].Position;
+            ben.Position = m_Hall.Spawns[0].Position + (Vector3.Normalize(new Vector3(-m_Hall.Spawns[0].Position.X, 0, -m_Hall.Spawns[0].Position.Z)) * 2.5f);
+            anna.Refill();
+            ben.Health = 100;
+            match.Run(0.15);
+            a.AimAt(b.Client.Session.PlayerId, 0.6f);
+            a.Buttons = InputButtons.Fire;
+            match.Run(0.12);
+            a.Buttons = InputButtons.None;
+            match.Run(0.3);
+            Check.That(ben.Health > 75, $"little damage: {ben.Health}");
+            kinds.UnionWith(b.Client.Effects.Select(running => running.Effect.Label));
+            Check.That(b.Client.Effects.Count <= 3, "not too many");
+        }
+
+        Check.That(kinds.Count == 10, $"{kinds.Count}: {string.Join(", ", kinds)}");
+        Check.That(match.Log.Count == 0, string.Join("\n", match.Log));
+    }
+
+    [Test]
+    public static void BotsPlayWithFunnyHits()
+    {
+        var log = new List<string>();
+        using GameServer server = BotTests.Start(new GameSettings { ModeId = "base:team_deathmatch", MapId = "base:switch", Bots = 10, FunnyHits = true, FunnyHitsDamage = 40, KillLimit = 0 }, log);
+        BotTests.Run(server, 180);
+        int kills = ((IScriptWorld)server).Players.Sum(player => player.Kills);
+        Console.WriteLine($"        {kills} kills in 3 minutes");
+        Check.That(kills >= 10, $"{kills} kills");
+        Check.That(log.Count == 0, string.Join("\n", log.Take(5)));
+    }
+
+    [Test]
+    public static void EveryEffectHasTexts()
+    {
+        foreach (string language in new[] { "de", "en" })
+        {
+            string texts = System.IO.File.ReadAllText(System.IO.Path.Combine(TestMatch.ModsFolder, "base", "loca", $"{language}.json"));
+            foreach ((string file, string first, string second) in new[] { ("power_ups", "power.", "power.got_"), ("funny_hits", "hits.", "hits.did_") })
+            {
+                string code = System.IO.File.ReadAllText(System.IO.Path.Combine(TestMatch.ModsFolder, "base", "scripts", $"{file}.lua"));
+                List<string> names = Regex.Matches(code, "\\{ name = \"([a-z_]+)\"").Select(match => match.Groups[1].Value).ToList();
+                Check.That(names.Count >= 7, file);
+                foreach (string key in names.SelectMany(name => new[] { first + name, second + name }))
+                {
+                    Check.That(texts.Contains($"\"{key}\""), $"{language}: {key}");
+                }
+            }
+        }
+    }
+
+    private static TestMatch Start(int count) => new(TestMatch.Defaults with { ModeId = "base:deathmatch", MapId = "base:arena", PowerUps = count, KillLimit = 0 });
+}

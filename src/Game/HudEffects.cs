@@ -98,7 +98,7 @@ public sealed partial class HudEffects : HudPart
                 Stroke(-1, -8, -9, 0, -1, 8);
                 break;
             case "damage":
-                Shape(2, -11, -7, 2, -1, 2, -3, 11, 7, -3, 1, -3);
+                Shape([.. Enumerable.Range(0, 16).Select(i => Vector2.Up.Rotated(i * Mathf.Pi / 8) * (i % 2 == 0 ? 11 : 5)).SelectMany(point => new[] { point.X, point.Y })]);
                 break;
             case "inverted":
                 Arrow(-5, 0, 0, -1);

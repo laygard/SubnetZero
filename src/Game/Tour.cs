@@ -136,6 +136,7 @@ internal sealed class Tour(Main main, bool isShort, string role)
                     "prophunt" => PlanPropHunt,
                     "hill" => PlanHill,
                     "flag" => PlanFlag,
+                    "effects" => PlanEffects,
                     _ when MapViews.ContainsKey(role) => PlanMap,
                     _ => Plan,
                 };
@@ -609,7 +610,7 @@ internal sealed class Tour(Main main, bool isShort, string role)
         void Step(double seconds, Action action) => m_Steps.Enqueue((seconds, action));
         void WaitFor(Func<GameClient, bool> what) => Step(0, () => (m_WaitFor, m_Patience) = (what, 60));
 
-        static Vector3? Lying(GameClient client) => client.Markers.FirstOrDefault(marker => marker.Label.Contains("flag.name_", StringComparison.Ordinal) && marker.Radius == 0 && marker.Player == 0)?.Position;
+        static Vector3? Lying(GameClient client) => client.Markers.FirstOrDefault(marker => marker.Label.Contains("name_", StringComparison.Ordinal) && marker.Radius == 0 && marker.Player == 0)?.Position;
         static PlayerSnapshot? Carrier(GameClient client)
         {
             List<PlayerSnapshot> carriers = client.GetRemotePlayers().Where(player => player.Alive && client.GetWorn(player.PlayerId).Count > 0).ToList();
@@ -666,6 +667,69 @@ internal sealed class Tour(Main main, bool isShort, string role)
         WaitFor(client => Carrier(client) is not null);
         Step(0.6, () => { });
         Step(0.1, () => screenshot("hud"));
+    }
+
+    /// <summary>One of each power-up side by side, the display with several effects, and somebody huge next to somebody tiny.</summary>
+    private void PlanEffects(Action<string> screenshot)
+    {
+        void Step(double seconds, Action action) => m_Steps.Enqueue((seconds, action));
+
+        // A place with room around it, in front of the camera.
+        Vector3 Stage() => main.Session!.Client.Map is { } map && new NavGrid(map).Places.Where(place => place.Y < 0.3f && map.IsFree(new Aabb(place + new Vector3(-3.5f, 0.05f, -3), place + new Vector3(3.5f, 4, 5)))).ToList() is { Count: > 0 } places
+            ? places.MinBy(place => place.Length()) : default;
+
+        void OnServer(Action<IScriptWorld> action) => main.Session!.Host!.Ask(server =>
+        {
+            action(server);
+            return true;
+        });
+
+        Vector3 stage = default;
+        List<IScriptEntity> shown = [];
+        Step(2.5, () =>
+        {
+            stage = Stage();
+            string[] kinds = ["shield", "health", "speed", "damage", "inverted", "single_shot", "spread"];
+            for (int i = 0; i < kinds.Length; i++)
+            {
+                var thing = new EntityDescription("box", $"base:assets/props/power_{kinds[i]}.glb", new Vector3(0.8f), "#ffffff", stage + new Vector3((i % 4 * 1.1f) - (i < 4 ? 1.65f : 1.1f), i < 4 ? 1.9f : 0.75f, 0), default, 0, 60) { Hovers = true };
+                OnServer(world => shown.Add(world.Spawn(thing)!));
+            }
+
+            LookAtPlace(stage + new Vector3(0, 1.3f, 0), new Vector3(0, 0.3f, 4.2f));
+        });
+        Step(0.2, () => screenshot("power-ups"));
+        Step(3, () =>
+        {
+            float[] sizes = [2.1f, 1, 0.45f];
+            OnServer(world =>
+            {
+                shown.ForEach(entity => entity.Remove());
+                List<IScriptPlayer> others = world.Players.Where(player => player.IsBot).Take(3).ToList();
+                for (int i = 0; i < others.Count; i++)
+                {
+                    others[i].Position = stage + new Vector3((i - 1) * 1.7f, 0, 0);
+                    others[i].Frozen = true;
+                    others[i].SetEffect("tour", new EffectDescription(60, EffectValues.None with { Size = sizes[i] }));
+                }
+            });
+
+            LookAtPlace(stage + new Vector3(0, 1.6f, 0), new Vector3(0, 0.6f, 4.8f));
+        });
+        Step(0.2, () => screenshot("sizes"));
+        Step(1.5, () =>
+        {
+            m_ObjectCamera?.ClearCurrent();
+            main.Session!.Hud.Visible = true;
+            ushort self = main.Session.Client.Session.PlayerId;
+            void Give(string group, string name, string icon, string color, double seconds, string view = "") => OnServer(world => world.Players.First(player => player.Id == self)
+                .SetEffect(name, new EffectDescription(seconds, EffectValues.None with { Spread = 2 }) { Label = $"{group}.{name}", Icon = icon, Color = color, View = view }));
+            Give("power", "shield", "shield", "#22c8ff", 12);
+            Give("power", "speed", "speed", "#ffc61a", 9);
+            Give("hits", "drunk", "drunk", "#ff8cf0", 14, "drunk");
+            Give("power", "inverted", "inverted", "#ff3cd2", 7);
+        });
+        Step(0.2, () => screenshot("hud"));
     }
 
     /// <summary>Towards the middle of the map, where mostly nothing is in the way.</summary>

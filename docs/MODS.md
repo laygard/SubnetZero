@@ -478,7 +478,7 @@ Eigene Ereignisse heißen `"meine_mod:name"`. Andere Mods empfangen sie mit `gam
 | `game.after(sekunden, funktion)`, `game.every(…)`, `game.cancel(id)` | Zeitgeber: einmal, immer wieder, beenden. Die ersten beiden geben die Id zurück |
 | `game.players()`, `game.player(id)` | Alle Spieler als Liste, oder einer (leer, wenn er nicht da ist) |
 | `game.raycast(von, richtung, weite, ohne_spieler)` | Gibt `position`, `distance`, `hit` (wahr, wenn etwas im Weg war), `player` (falls es ein Spieler war) |
-| `game.spawn{…}` | Objekt erzeugen: `position`, `size`, `color`, `shape` (`box` oder `sphere`), `model`, `rotation`, `velocity`, `gravity`, `bounce`, `lifetime`, `senses`. Ein Modell behält seine natürliche Größe, `size` zählt für Berührungen. Hat es Materialien mit dem Namen `team` oder `cloth`, bekommen sie die Farbe `color`, auch `team_1` und `team_2`. Ohne `lifetime` verschwindet das Objekt nach 30 s, höchstens sind 3600 möglich. Ohne `gravity` schwebt es, 1 ist normal. Mit `senses = 8` meldet `EntityAlarmed` Schüsse und Explosionen im Umkreis von 8 m, höchstens 50. Objekte halten keine Kugeln auf |
+| `game.spawn{…}` | Objekt erzeugen: `position`, `size`, `color`, `shape` (`box` oder `sphere`), `model`, `rotation`, `velocity`, `gravity`, `bounce`, `lifetime`, `senses`, `hovers` (dreht sich und schwebt auf und ab, nur als Bild). Ein Modell behält seine natürliche Größe, `size` zählt für Berührungen. Hat es Materialien mit dem Namen `team` oder `cloth`, bekommen sie die Farbe `color`, auch `team_1` und `team_2`. Ohne `lifetime` verschwindet das Objekt nach 30 s, höchstens sind 3600 möglich. Ohne `gravity` schwebt es, 1 ist normal. Mit `senses = 8` meldet `EntityAlarmed` Schüsse und Explosionen im Umkreis von 8 m, höchstens 50. Objekte halten keine Kugeln auf |
 | `game.sound(datei, position, weite)` | Ton an einem Ort |
 | `game.line(von, nach, farbe, sekunden)` | Linie, zum Beispiel ein Seil |
 | `game.explode{…}` | Explosion: `position`, `radius`, `damage`, `owner` |
@@ -593,6 +593,38 @@ end)
 
 Vorlage ist [`deathmatch.lua`](../mods/base/gamemodes/deathmatch.lua), ein Modus mit eigener Waffenreihenfolge ist [`gungame.lua`](../mods/base/gamemodes/gungame.lua), geheime Rollen, Leichen und Läden zeigt [`ttt.lua`](../mods/base/gamemodes/ttt.lua), Verkleidungen [`prop_hunt.lua`](../mods/base/gamemodes/prop_hunt.lua), markierte Stellen und Bots, die sie halten, [`king_of_the_hill.lua`](../mods/base/gamemodes/king_of_the_hill.lua), Dinge zum Tragen und Bots mit verschiedenen Aufgaben [`capture_the_flag.lua`](../mods/base/gamemodes/capture_the_flag.lua), ein ausführliches Beispiel mit Runden und Geld ist [`tactical.lua`](../mods/base/gamemodes/tactical.lua), ein kleiner eigener Modus liegt in [`example_mode`](../mods/examples/example_mode/gamemodes/hot_crate.lua).
 
+### Zeitlich begrenzte Effekte
+
+`player:effect("name", { … })` verändert einen Spieler für eine Weile. Der Server rechnet damit, und der Rechner des Spielers rechnet genauso voraus, deshalb ruckelt nichts. Die Anzeige zeigt Name, Zeichen und Restzeit.
+
+```lua
+player:effect("turbo", { seconds = 8, label = "meinmod.turbo", icon = "speed", color = "#ffc61a", speed = 1.5, damage = 1.2 })
+```
+
+| Feld | Bedeutung |
+|---|---|
+| `seconds` | Dauer, 0,1 bis 600, ohne Angabe 10 |
+| `label`, `color` | Text und Farbe in der Anzeige. Ohne `label` zeigt sie nichts |
+| `icon` | `shield`, `health`, `speed`, `damage`, `inverted`, `bullet`, `spread`, `slow`, `feather`, `big`, `small`, `ice`, `hop`, `drunk` oder `voice` |
+| `speed`, `gravity`, `jump` | Faktoren für Tempo, Schwerkraft und Sprung |
+| `grip` | Halt am Boden: 1 wie immer, 0,05 wie auf Eis |
+| `inverted` | `true` vertauscht vor und zurück, links und rechts |
+| `hopping` | `true` lässt den Spieler ständig hüpfen |
+| `spread` | So viele Grad streuen alle Waffen mehr |
+| `single_shot` | `true`: nur ein Schuss je Magazin. Die übrige Munition geht nicht verloren |
+| `size` | Größe von 0,3 bis 3 für Figur, Trefferfläche und Augenhöhe. An Wände und Türen stößt der Spieler wie immer, er bleibt also nirgends stecken |
+| `damage`, `taken` | Faktoren für den Schaden, den er macht und den er bekommt |
+| `heal` | Leben je Sekunde bis zum üblichen Höchstwert |
+| `view` | `drunk`: Das Bild schwankt um das Fadenkreuz |
+
+- Mehrere Effekte wirken zusammen: Faktoren werden malgenommen, Streuung wird addiert. Höchstens 12 je Spieler.
+- Derselbe Name beginnt von vorn, `player:effect("name", nil)` beendet ihn. Mit dem Leben enden alle.
+- `player:effect_left("name")` sagt, wie viele Sekunden übrig sind, sonst 0.
+- Ein Effekt gehört zu deinem Mod. Gleiche Namen anderer Mods stören nicht.
+- `set_movement` gilt daneben weiter und hat keine Zeit.
+
+Vorlagen: [`power_ups.lua`](../mods/base/scripts/power_ups.lua) mit schwebenden Dingen zum Einsammeln und [`funny_hits.lua`](../mods/base/scripts/funny_hits.lua), wo jeder Treffer etwas auslöst.
+
 ### Bots
 
 Bots laufen auf jeder Map von selbst, das Wegenetz entsteht aus den Quadern. Ohne Anweisung suchen sie Gegner. Ein Modus kann ihnen Ziele geben:
@@ -609,6 +641,7 @@ end
 - `hold = true` heißt: dort bleiben und kämpfen, statt Gegnern nachzulaufen, die außer Sicht sind.
 - `hurry = true` zusammen mit `hold`: läuft auf jeden Fall dorthin und schießt nur im Laufen. Gut für jemanden, der etwas trägt.
 - Ein Ziel, das sich bewegt, darfst du immer wieder neu angeben. Der Bot läuft weiter, während er den neuen Weg sucht.
+- `player:detour(position, seconds)` lässt den Bot kurz etwas in der Nähe holen. Danach macht er mit dem weiter, was `go_to` zuletzt gesagt hat. So stört ein Skript den Modus nicht.
 - `player:go_to(nil)` lässt den Bot wieder selbst entscheiden.
 - `player:buy(id)` kauft für ihn ein und gibt zurück, ob es geklappt hat. Das geht auch bei echten Spielern.
 
