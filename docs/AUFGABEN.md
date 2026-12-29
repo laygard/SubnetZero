@@ -46,6 +46,7 @@ Stand der Liste des Besitzers. **Ursache** ist im Code geprüft.
 | Ausrüstungen zusammenstellen und sofort kaufen | Gebaut: fünf Plätze, `F3` bis `F7` | HUD |
 | Im laufenden Spiel verwalten | Gebaut: `F8` für den Host | HUD |
 | Natürliche Arm- und Schulterhaltung | Gebaut, für beide Figuren | Körper |
+| Alle Tasten frei belegen, einzeln oder ganz zurücksetzen | Gebaut: Optionen → Tasten, runder Pfeil an jeder geänderten Einstellung | HUD |
 | Spielereien mit der Waffe | Gebaut: Taste `F` | Waffen |
 | Waffennamen nicht übersetzen | Fertig: ein englischer Name für alle Sprachen | Waffen |
 | Viel mehr Details an den Waffen | Gebaut: Gravuren, Griffe mit Fingermulden, Sichtfenster im Magazin, feinere Kanten, doppelte Auflösung in der eigenen Hand | Waffen |

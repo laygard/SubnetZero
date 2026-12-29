@@ -19,6 +19,11 @@ public sealed record MenuItem(string Text, Action? Action, MenuPreview? Preview 
     /// <summary>One or two sentences about what the entry does, shown next to the list.</summary>
     public string Help { get; init; } = "";
 
+    /// <summary>Takes back this one setting. Null if it is the standard already.</summary>
+    public Action? Reset { get; init; }
+
+    public bool IsHeading => Control?.Kind == ControlKind.Heading;
+
     /// <summary>Small text below the name, only on the title screen.</summary>
     public string Subtitle { get; init; } = "";
 
@@ -80,7 +85,7 @@ public sealed partial class TextMenu : Control
     private IReadOnlyList<MenuItem> m_Items = [];
     private MenuPage? m_Page;
     private Action<string>? m_EditDone;
-    private Action<Key>? m_KeyDone;
+    private Action<string>? m_KeyDone;
     private string m_Shown = "";
     private double m_SinceRefresh;
     private int m_FirstItem;
@@ -101,6 +106,9 @@ public sealed partial class TextMenu : Control
     };
 
     public bool IsOpen => m_Page is not null;
+
+    /// <summary>Waits for a new key.</summary>
+    public bool IsAskingKey => m_KeyDone is not null;
 
     /// <summary>The visible text, for automatic tests.</summary>
     public string ShownText => m_Shown;
@@ -194,11 +202,13 @@ public sealed partial class TextMenu : Control
         m_Edit.CallDeferred(LineEdit.MethodName.SelectAll);
     }
 
-    /// <summary>Waits for one key. Escape keeps the old one.</summary>
-    public void AskKey(Action<Key> done)
+    /// <summary>Waits for one key, mouse button or turn of the wheel. Escape keeps the old one.</summary>
+    /// <param name="name">What the key is for, already translated.</param>
+    /// <param name="done">Gets a name as in <see cref="Core.KeyBindings"/>.</param>
+    public void AskKey(string name, Action<string> done)
     {
         m_KeyDone = done;
-        m_EditHint.Text = Loca.Text("common.key_hint");
+        m_EditHint.Text = Loca.Text("common.key_hint", name);
         m_EditHint.Visible = true;
     }
 
@@ -222,22 +232,14 @@ public sealed partial class TextMenu : Control
 
     public override void _Input(InputEvent @event)
     {
-        if (!IsOpen || @event is not InputEventKey { Pressed: true, Echo: false } key)
+        if (IsOpen && m_KeyDone is not null)
         {
+            TakeKey(@event, m_KeyDone);
             return;
         }
 
-        if (m_KeyDone is not null)
+        if (!IsOpen || @event is not InputEventKey { Pressed: true, Echo: false } key)
         {
-            Action<Key> done = m_KeyDone;
-            CloseEdit();
-            if (key.PhysicalKeycode != Key.Escape)
-            {
-                done(key.PhysicalKeycode);
-            }
-
-            GetViewport().SetInputAsHandled();
-            Refresh();
             return;
         }
 
@@ -280,7 +282,30 @@ public sealed partial class TextMenu : Control
         }
     }
 
-    /// <summary>Arrows, Enter and Tab on a sheet.</summary>
+    private void TakeKey(InputEvent input, Action<string> done)
+    {
+        if (KeyInput.NameOf(input) is not string pressed)
+        {
+            return;
+        }
+
+        GetViewport().SetInputAsHandled();
+        if (input is InputEventMouseButton { DoubleClick: true })
+        {
+            // Still belongs to the click that has asked for the key.
+            return;
+        }
+
+        CloseEdit();
+        if (pressed != Core.KeyBindings.Menu)
+        {
+            done(pressed);
+        }
+
+        Refresh();
+    }
+
+    /// <summary>Arrows, Enter, Tab and Backspace on a sheet.</summary>
     private bool UseSheetKey(Key key)
     {
         int count = m_Items.Count;
@@ -291,6 +316,11 @@ public sealed partial class TextMenu : Control
                 int step = key == Key.Up ? -1 : 1;
                 int place = m_Entry is int now ? (now < 0 ? count : now) : step > 0 ? -1 : 0;
                 int next = (place + step + count + 1) % (count + 1);
+                while (next < count && m_Items[next].IsHeading)
+                {
+                    next = (next + step + count + 1) % (count + 1);
+                }
+
                 MarkEntry(next == count ? -1 : next);
                 m_Sheet.Reveal(next);
                 return true;
@@ -299,6 +329,9 @@ public sealed partial class TextMenu : Control
                 return true;
             case Key.Enter or Key.KpEnter when m_Entry is int chosen && chosen < count:
                 WhenFree(chosen < 0 ? m_Page!.Back : m_Items[chosen].Action ?? (() => { }));
+                return true;
+            case Key.Backspace or Key.Delete when m_Entry is int changed && changed >= 0 && changed < count && m_Items[changed].Reset is Action reset:
+                WhenFree(reset);
                 return true;
             case Key.Tab when m_Page?.Tabs?.Invoke() is { Count: > 1 } tabs:
                 WhenFree(tabs[(tabs.ToList().FindIndex(tab => tab.Selected) + 1) % tabs.Count].Open);
@@ -337,7 +370,13 @@ public sealed partial class TextMenu : Control
 
         m_Panel.Visible = false;
         MoveEdit(m_Sheet.Slot);
-        var numbers = items.Select((_, i) => i >= m_FirstItem && i < m_FirstItem + digits ? i - m_FirstItem + 1 : -1).ToList();
+        var numbers = new List<int>();
+        int place = -m_FirstItem;
+        foreach (MenuItem item in items)
+        {
+            numbers.Add(!item.IsHeading && ++place >= 1 && place <= digits ? place : -1);
+        }
+
         IReadOnlyList<MenuTab> tabs = m_Page.Tabs?.Invoke() ?? [];
         float top = m_Page.Bare ? 230 : m_Corner.Y;
         m_Sheet.Show(new SheetContent(title, tabs, items, numbers, back, note, m_Page.Cards, m_Page.Bare), m_Entry, Size.Y - top - 40);
@@ -348,7 +387,8 @@ public sealed partial class TextMenu : Control
         {
             int end = marked.Text.IndexOf(": ", StringComparison.Ordinal);
             string name = end > 0 && marked.Control is not null ? marked.Text[..end] : marked.Text;
-            preview = (preview ?? new MenuPreview("", "")) with { Key = $"{preview?.Key}|{name}", Title = name, Text = marked.Help };
+            string help = marked.Reset is null ? marked.Help : $"{marked.Help}\n\n{Loca.Text("reset.hint")}";
+            preview = (preview ?? new MenuPreview("", "")) with { Key = $"{preview?.Key}|{name}", Title = name, Text = help, Warning = marked.Control?.Warning ?? "" };
         }
 
         if (preview is null)
@@ -387,7 +427,7 @@ public sealed partial class TextMenu : Control
     {
         m_Pointed = null;
         m_Marked = digit;
-        m_Entry = digit == 0 ? -1 : digit < 0 ? null : m_FirstItem + digit - 1;
+        m_Entry = digit == 0 ? -1 : digit < 0 ? null : EntryOf(m_FirstItem + digit - 1);
         if (m_Sheet.Visible)
         {
             Refresh();
@@ -402,6 +442,20 @@ public sealed partial class TextMenu : Control
         }
 
         ShowPane();
+    }
+
+    /// <summary>Headings are entries, but they do not count for the digits.</summary>
+    private int EntryOf(int place)
+    {
+        for (int i = 0; i < m_Items.Count; i++)
+        {
+            if (!m_Items[i].IsHeading && place-- == 0)
+            {
+                return i;
+            }
+        }
+
+        return place;
     }
 
     private void ShowMark()
@@ -491,7 +545,8 @@ public sealed partial class TextMenu : Control
         }
 
         m_SinceRefresh = 0;
-        IReadOnlyList<MenuItem> items = m_Page.Build();
+        IReadOnlyList<MenuItem> all = m_Page.Build();
+        IReadOnlyList<MenuItem> items = [.. all.Where(item => !item.IsHeading)];
         bool paged = items.Count > ItemsPerPage;
         int visibleCount = paged ? ItemsPerPage - 1 : ItemsPerPage;
         if (m_FirstItem >= items.Count)
@@ -517,6 +572,9 @@ public sealed partial class TextMenu : Control
             {
                 m_FirstItem += visibleCount;
                 Refresh();
+                // Wherever the digits are now has to be on the screen.
+                m_Sheet.Reveal(EntryOf(Math.Min(m_FirstItem + visibleCount, items.Count) - 1));
+                m_Sheet.Reveal(EntryOf(m_FirstItem));
             }));
         }
 
@@ -529,7 +587,7 @@ public sealed partial class TextMenu : Control
 
         // Rebuilding while the mouse button is down would swallow clicks, so only do it when something changed.
         string shown = string.Join('\n', [title, .. lines.Select(line => $"{line.Text}|{line.Action is not null}"), back, note]);
-        bool grid = ShowGrid(title, note) || ShowSheet(items, paged ? visibleCount : ItemsPerPage, title, m_Page.BackText?.Invoke() ?? Loca.Text("common.back"), note);
+        bool grid = ShowGrid(title, note) || ShowSheet(all, paged ? visibleCount : ItemsPerPage, title, m_Page.BackText?.Invoke() ?? Loca.Text("common.back"), note);
         if (shown == m_Shown)
         {
             if (!grid)

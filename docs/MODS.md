@@ -430,7 +430,7 @@ end)
 | `WeaponFired`, `WeaponDropped`, `WeaponPickup` | `player`, `weapon` |
 | `BuyRequest` | `player`, `id`, `price`. Preis ändern oder mit `event.cancel = true` ablehnen |
 | `ItemBought` | `player`, `id`, `price` |
-| `UsePressed`, `UseReleased` | `player` (Taste `E`) |
+| `UsePressed`, `UseReleased` | `player` (Taste zum Benutzen, sonst `E`) |
 | `ZoneEntered`, `ZoneLeft` | `player`, `zone` |
 | `ActionPressed`, `ActionReleased` | `player`, `action` (vollständige Id wie `meine_mod:haken`, die auch `game.action` zurückgibt) |
 | `EntityTouched` | `entity`, `player` (leer bei Boden oder Wand) |
@@ -469,7 +469,9 @@ game.on("ActionPressed", function(event)
 end)
 ```
 
-Tasten heißen wie in Godot: `"F"`, `"F5"`, `"Shift"`, Ziffern `"Key5"`. Vom Spiel belegt sind `W` `A` `S` `D` `E` `R` `Q` `G` `B` `M` `V` `F`, Ziffern, Leertaste, `Shift`, `Ctrl`, `Tab`, `Esc`, `F1` bis `F8`, vom Grundspiel als Mod `N`, `X`, `C` und `T`.
+Tasten heißen wie in Godot: `"F"`, `"F5"`, `"Shift"`, Ziffern `"Key5"`, Maus `"MouseMiddle"`, `"MouseXbutton1"`. Nach der Installation vom Spiel belegt sind `W` `A` `S` `D` `E` `R` `Q` `G` `B` `M` `V` `F`, Ziffern, Leertaste, `Shift`, `Ctrl`, `Tab`, `Alt`, `Esc`, `F1` bis `F8`, vom Grundspiel als Mod `N`, `X`, `C` und `T`.
+
+Schreib Tasten nie fest in Texte, denn jeder kann sie ändern. In den Dateien unter `loca` setzt das Spiel für `{key:use}` die Taste ein, die der Spieler wirklich hat, und für `{key:meine_mod:haken}` die einer eigenen Aktion (Id der Mod, Doppelpunkt, Name). Die wichtigsten Namen: `use`, `fire`, `aim`, `reload`, `jump`, `crouch`, `drop`, `buy`, `team`, `score`. Alle stehen in `src/Core/KeyBindings.cs`.
 
 **Tiere, die sich bewegen:** Hat das Modell aus `game.spawn` Objekte mit diesen Namen, bewegt das Spiel sie auf jedem Computer selbst. Das Skript gibt nur Position oder Geschwindigkeit an. Das Tier dreht sich in seine Laufrichtung, macht Schritte passend zum Tempo, flattert beim Rennen und in der Luft und pickt oder schaut sich um, wenn es steht. Alle Teile außer einem Bein sind freiwillig. Der Ursprung liegt wie bei allen Objekten in der Mitte, vorne ist -Z.
 

@@ -20,6 +20,12 @@ public enum ControlKind
 
     /// <summary>A number that can also be typed.</summary>
     Number,
+
+    /// <summary>A key of the keyboard or the mouse.</summary>
+    Key,
+
+    /// <summary>Name of the entries below it. Has no digit and cannot be chosen.</summary>
+    Heading,
 }
 
 /// <summary>What stands on the right side of an entry. The digits and Enter always do the action of the entry itself.</summary>
@@ -42,6 +48,9 @@ public sealed record MenuControl(ControlKind Kind, string Value = "")
 
     /// <summary>Not the standard value any more.</summary>
     public bool Changed { get; init; }
+
+    /// <summary>Warning next to the value.</summary>
+    public string Warning { get; init; } = "";
 }
 
 public sealed record MenuTab(string Name, bool Selected, Action Open);
@@ -164,6 +173,14 @@ public sealed partial class MenuSheet : PanelContainer
         for (int i = 0; i < content.Items.Count; i++)
         {
             int number = i;
+            if (content.Items[i].IsHeading)
+            {
+                var heading = new SheetHeading();
+                m_Entries.Add(heading);
+                m_List.AddChild(heading);
+                continue;
+            }
+
             SheetEntry entry = content.Cards ? new SheetCard() : content.Bare ? new SheetTitleLine() : new SheetLine();
             entry.MouseEntered += () => Pointed?.Invoke(number);
             entry.Pressed += () => Chosen?.Invoke(number);
@@ -284,7 +301,8 @@ public abstract partial class SheetEntry : Control
     {
         // Records compare their actions as well, and those are new each time. So only look at what is visible.
         bool same = Item.Text == item.Text && Digit == digit && Marked == marked && Enabled == item.Action is not null && Item.Subtitle == item.Subtitle && Item.Chosen == item.Chosen
-            && Item.Control?.Value == item.Control?.Value && Item.Control?.Share == item.Control?.Share && Item.Control?.On == item.Control?.On && Item.Control?.Index == item.Control?.Index && Item.Control?.Changed == item.Control?.Changed;
+            && Item.Control?.Value == item.Control?.Value && Item.Control?.Share == item.Control?.Share && Item.Control?.On == item.Control?.On && Item.Control?.Index == item.Control?.Index && Item.Control?.Changed == item.Control?.Changed
+            && Item.Control?.Warning == item.Control?.Warning && Item.Reset is null == item.Reset is null;
         (Item, Digit, Marked) = (item, digit, marked);
         MouseDefaultCursorShape = Enabled ? CursorShape.PointingHand : CursorShape.Arrow;
         if (!same)
@@ -320,6 +338,22 @@ public abstract partial class SheetEntry : Control
     }
 }
 
+/// <summary>Name of a group on a longer page.</summary>
+public sealed partial class SheetHeading : SheetEntry
+{
+    public SheetHeading()
+    {
+        CustomMinimumSize = new Vector2(0, 46);
+        SizeFlagsHorizontal = SizeFlags.ExpandFill;
+    }
+
+    public override void _Draw()
+    {
+        DrawString(HudTheme.Font, new Vector2(14, 34), Item.Text.ToUpper(), HorizontalAlignment.Left, Size.X - 28, 17, HudTheme.Accent);
+        DrawRect(new Rect2(0, Size.Y - 3, Size.X, 1), HudTheme.Accent with { A = 0.35f });
+    }
+}
+
 /// <summary>A line with a name on the left and a control on the right.</summary>
 public sealed partial class SheetLine : SheetEntry
 {
@@ -327,10 +361,12 @@ public sealed partial class SheetLine : SheetEntry
     private const float ControlWidth = 380;
     private const float ArrowWidth = 44;
     private const float ValueWidth = 96;
+    private const float ResetWidth = 38;
     private const int FontSize = 22;
 
     private bool m_Dragging;
     private int m_Arrow;
+    private bool m_OnReset;
 
     public SheetLine()
     {
@@ -339,11 +375,14 @@ public sealed partial class SheetLine : SheetEntry
         MouseExited += () =>
         {
             m_Arrow = 0;
+            m_OnReset = false;
             QueueRedraw();
         };
     }
 
     private Rect2 Area => new(Size.X - ControlWidth - 14, 0, ControlWidth, Size.Y);
+    /// <summary>The small arrow back to the standard, always at the same place.</summary>
+    private Rect2 ResetArea => new(Area.Position.X - ResetWidth - 12, 7, ResetWidth, ResetWidth);
     private Rect2 Track => new(Area.Position.X, 0, ControlWidth - ValueWidth, Size.Y);
 
     public override void _GuiInput(InputEvent @event)
@@ -358,9 +397,10 @@ public sealed partial class SheetLine : SheetEntry
                 }
 
                 int arrow = ArrowAt(motion.Position);
-                if (arrow != m_Arrow)
+                bool onReset = Item.Reset is not null && ResetArea.HasPoint(motion.Position);
+                if (arrow != m_Arrow || onReset != m_OnReset)
                 {
-                    m_Arrow = arrow;
+                    (m_Arrow, m_OnReset) = (arrow, onReset);
                     QueueRedraw();
                 }
 
@@ -370,6 +410,13 @@ public sealed partial class SheetLine : SheetEntry
                 AcceptEvent();
                 return;
             case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } click:
+                if (Item.Reset is Action reset && ResetArea.HasPoint(click.Position))
+                {
+                    AcceptEvent();
+                    Change(reset);
+                    return;
+                }
+
                 if (control is { Kind: ControlKind.Slider, Slide: not null } && Track.Grow(8).HasPoint(click.Position))
                 {
                     AcceptEvent();
@@ -411,7 +458,7 @@ public sealed partial class SheetLine : SheetEntry
 
         DrawKey(new Vector2(14, 13));
         bool hasControl = control is not null && (control.Kind != ControlKind.Link || control.Value.Length > 0);
-        float room = Size.X - 56 - (hasControl ? ControlWidth + 26 : 40);
+        float room = Size.X - 56 - (hasControl ? ControlWidth + 26 : 40) - (Item.Reset is null ? 0 : ResetWidth);
         string name = control is null ? Item.Text : LabelOf(Item.Text, control);
         MenuGrid.DrawFittedText(this, name, new Vector2(56, 34), room, FontSize, color);
         if (control?.Changed == true)
@@ -419,8 +466,16 @@ public sealed partial class SheetLine : SheetEntry
             DrawCircle(new Vector2(47, 26), 3.5f, HudTheme.Accent);
         }
 
+        if (Item.Reset is not null)
+        {
+            DrawReset();
+        }
+
         switch (control?.Kind)
         {
+            case ControlKind.Key:
+                DrawKeyCap(control);
+                break;
             case ControlKind.Toggle:
                 DrawToggle(control, color);
                 break;
@@ -458,6 +513,42 @@ public sealed partial class SheetLine : SheetEntry
         text = mark > 0 ? text[(mark + 1)..].TrimStart() : text;
         int end = mark > 0 ? -1 : text.IndexOf(": ", StringComparison.Ordinal);
         return end > 0 ? text[..end] : text;
+    }
+
+    /// <summary>An arrow in a circle: back to how it was.</summary>
+    private void DrawReset()
+    {
+        Rect2 area = ResetArea;
+        Color color = m_OnReset ? HudTheme.Accent : HudTheme.Dim;
+        if (m_OnReset)
+        {
+            DrawRect(area, HudTheme.Accent with { A = 0.25f });
+        }
+
+        const float radius = 8;
+        Vector2 middle = area.GetCenter();
+        DrawArc(middle, radius, Mathf.DegToRad(-150), Mathf.DegToRad(120), 20, color, 2.5f, true);
+        Vector2 end = middle + (Vector2.FromAngle(Mathf.DegToRad(-150)) * radius);
+        DrawColoredPolygon([end + new Vector2(-5, -4), end + new Vector2(5, -1), end + new Vector2(-3, 6)], color);
+    }
+
+    /// <summary>Looks like the key itself. In another color if something else has the same one.</summary>
+    private void DrawKeyCap(MenuControl control)
+    {
+        bool warning = control.Warning.Length > 0;
+        Color color = warning ? HudTheme.Low : Marked ? HudTheme.Accent : HudTheme.Text;
+        float width = Mathf.Clamp(HudTheme.Font.GetStringSize(control.Value, HorizontalAlignment.Left, -1, 20).X + 28, 46, ControlWidth);
+        var cap = new Rect2(Size.X - 14 - width, 8, width, 36);
+        var style = new StyleBoxFlat { BgColor = new Color(1, 1, 1, Marked ? 0.16f : 0.09f), BorderColor = color with { A = 0.6f } };
+        style.SetCornerRadiusAll(6);
+        style.SetBorderWidthAll(1);
+        style.BorderWidthBottom = 3;
+        DrawStyleBox(style, cap);
+        MenuGrid.DrawFittedText(this, control.Value, new Vector2(cap.Position.X + 6, 32), width - 12, 20, color, HorizontalAlignment.Center);
+        if (warning && cap.Position.X - Area.Position.X > 60)
+        {
+            MenuGrid.DrawFittedText(this, control.Warning, new Vector2(Area.Position.X, 32), cap.Position.X - Area.Position.X - 12, 16, HudTheme.Low, HorizontalAlignment.Right);
+        }
     }
 
     private void DrawToggle(MenuControl control, Color color)

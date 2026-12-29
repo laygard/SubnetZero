@@ -12,14 +12,14 @@ namespace SubnetZero.Game;
 public sealed partial class Main
 {
     /// <summary>Names of the keys in the order of the loadouts.</summary>
-    private static readonly string[] m_LoadoutKeys = ["F3", "F4", "F5", "F6", "F7"];
+    private static string[] LoadoutKeys => [.. KeyIds.Loadouts.Select(id => KeyInput.Label(KeyInput.Of(id)))];
 
     private ModContent LoadoutContent => m_Session?.Client.Content ?? m_Content!;
 
     private void ShowLoadouts(Action back) => OpenMenu(new MenuPage(
         () => Loca.Text("loadouts.title").ToUpper(),
         () => m_Settings.Loadouts.Select((loadout, i) => new MenuItem(
-            Loca.Text("loadouts.entry", m_LoadoutKeys[i], NamesOf(loadout), PriceOf(loadout)), () => EditLoadout(i, back))).ToList(),
+            Loca.Text("loadouts.entry", LoadoutKeys[i], NamesOf(loadout), PriceOf(loadout)), () => EditLoadout(i, back))).ToList(),
         () =>
         {
             m_Settings.Save();
@@ -53,7 +53,7 @@ public sealed partial class Main
         }
 
         OpenMenu(new MenuPage(
-            () => Loca.Text("loadouts.edit", m_LoadoutKeys[number], PriceOf(loadout)),
+            () => Loca.Text("loadouts.edit", LoadoutKeys[number], PriceOf(loadout)),
             () => column == 0 ? columns.Select((entry, i) => new MenuItem(Loca.Text(entry.Key), () => EditLoadout(number, back, i + 1))).ToList() : Column(columns[column - 1].Class),
             column == 0 ? () => ShowLoadouts(back) : () => EditLoadout(number, back),
             null,
@@ -76,7 +76,7 @@ public sealed partial class Main
         {
             CloseMenu();
             UseLoadout(i);
-        }, new MenuPreview($"loadout {i}", m_LoadoutKeys[i]) { Text = names.Replace(", ", "\n"), Warning = rich ? "" : Loca.Text("loadouts.part") })
+        }, new MenuPreview($"loadout {i}", LoadoutKeys[i]) { Text = names.Replace(", ", "\n"), Warning = rich ? "" : Loca.Text("loadouts.part") })
         {
             Tile = new MenuTile(names, Mode.Shop && !empty ? PriceOf(loadout) : "", empty ? TileState.Blocked : rich ? TileState.Ready : TileState.TooExpensive),
         };
@@ -100,7 +100,7 @@ public sealed partial class Main
         List<string> loadout = m_Settings.Loadouts[number];
         if (loadout.Count == 0)
         {
-            m_Session.Hud.ShowNotice(Loca.Text("loadouts.none", m_LoadoutKeys[number]));
+            m_Session.Hud.ShowNotice(Loca.Text("loadouts.none", LoadoutKeys[number]));
             return;
         }
 

@@ -46,7 +46,7 @@ Stühle, Kisten und Gasflaschen gehen kaputt, Putz bröckelt von den Wänden, un
 
 <img src="docs/bilder/waffen-de.png" alt="Alle 39 Waffen" width="100%">
 
-Echte Hersteller gibt es keine, dafür Rückstoß, Streuung und Durchschlag. Drei Tasten, ein Gewehr: <kbd>B</kbd> <kbd>4</kbd> <kbd>3</kbd> kauft den Kestrel R5. Alle Werte stehen in der [Waffenübersicht](docs/WAFFEN.md). Das Gummihuhn gehört zur Spaß-Mod und ist ab Werk aus.
+Echte Hersteller gibt es keine, dafür Rückstoß, Streuung und Durchschlag. Drei Tasten, ein Gewehr: <kbd>B</kbd> <kbd>4</kbd> <kbd>3</kbd> kauft den Kestrel R5. Jede Taste lässt sich in den Optionen ändern, auch auf Maustasten und Mausrad. Alle Werte stehen in der [Waffenübersicht](docs/WAFFEN.md). Das Gummihuhn gehört zur Spaß-Mod und ist ab Werk aus.
 
 ## Einer hat die Mod, gleich haben sie alle
 
