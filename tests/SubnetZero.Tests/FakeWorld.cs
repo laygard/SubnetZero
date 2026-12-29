@@ -355,6 +355,23 @@ internal sealed class FakeWorld : IScriptWorld
 
         public Vector3? SpawnNear { get; set; }
 
+        public Dictionary<string, EffectDescription> Effects { get; } = [];
+
+        public Vector3? DetourTo { get; private set; }
+
+        public void SetEffect(string id, EffectDescription? effect)
+        {
+            Effects.Remove(id);
+            if (effect is not null)
+            {
+                Effects[id] = effect;
+            }
+        }
+
+        public double EffectSecondsLeft(string id) => Effects.TryGetValue(id, out EffectDescription? effect) ? effect.Seconds : 0;
+
+        public void Detour(Vector3 position, double seconds) => DetourTo = position;
+
         public void Wear(string part, WornDescription? thing)
         {
             Worn.Remove(part);

@@ -68,6 +68,8 @@ public sealed class GameClient : IDisposable
     private readonly Queue<GameEvent> m_Events = new();
     private readonly Dictionary<ushort, RosterEntry[]> m_RosterParts = [];
     private readonly Dictionary<ushort, DisguiseMessage> m_Disguises = [];
+    private readonly Dictionary<ushort, float> m_Sizes = [];
+    private readonly List<RunningEffect> m_Effects = [];
     private readonly Dictionary<ushort, IReadOnlyList<WornMessage>> m_Worn = [];
     private readonly ModCache m_Cache;
     private readonly TransferOptions m_Transfer;
@@ -330,6 +332,12 @@ public sealed class GameClient : IDisposable
     public void Buy(string id) => m_Reliable.Send(m_MessageWriter.Clear().Byte((byte)ClientMessageType.Buy).Text(id));
 
     /// <summary>What a player looks like instead of a person, or null.</summary>
+    /// <summary>1 for the usual size.</summary>
+    public float GetSize(ushort playerId) => m_Sizes.GetValueOrDefault(playerId, 1);
+
+    /// <summary>Timed effects on the own player, the first one first.</summary>
+    public IReadOnlyList<RunningEffect> Effects => m_Effects;
+
     public DisguiseMessage? GetDisguise(ushort playerId) => m_Disguises.GetValueOrDefault(playerId);
 
     /// <summary>Models that a player carries on the body. A new list after each change.</summary>
@@ -357,7 +365,7 @@ public sealed class GameClient : IDisposable
 
         Weapon weapon = Weapons[shot.Weapon];
         List<PlayerPose> targets = GetRemotePlayers().Where(player => player.Alive && player.PlayerId != shooterId)
-            .Select(player => new PlayerPose(player.PlayerId, player.Position, player.Crouching, GetDisguise(player.PlayerId)?.Size ?? default)).ToList();
+            .Select(player => new PlayerPose(player.PlayerId, player.Position, player.Crouching, GetDisguise(player.PlayerId)?.Size ?? default, GetSize(player.PlayerId))).ToList();
         return shot.Directions(weapon.Pellets).Select(direction => HitTest.Trace(Map, shot.Origin, direction, weapon, targets).End).ToList();
     }
 
@@ -623,6 +631,26 @@ public sealed class GameClient : IDisposable
                 else
                 {
                     m_Disguises[disguise.PlayerId] = disguise;
+                }
+
+                break;
+            case SizeMessage size:
+                m_Sizes[size.PlayerId] = size.Size;
+                break;
+            case EffectMessage effect:
+                int place = m_Effects.FindIndex(running => running.Effect.Id == effect.Id);
+                var begun = new RunningEffect(effect, Stopwatch.GetTimestamp());
+                if (place < 0 && effect.Seconds > 0)
+                {
+                    m_Effects.Add(begun);
+                }
+                else if (place >= 0 && effect.Seconds > 0)
+                {
+                    m_Effects[place] = begun;
+                }
+                else if (place >= 0)
+                {
+                    m_Effects.RemoveAt(place);
                 }
 
                 break;

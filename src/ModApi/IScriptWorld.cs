@@ -94,6 +94,15 @@ public interface IScriptPlayer
     /// <summary>A line in the list at the edge of the screen.</summary>
     void Message(string text);
 
+    /// <summary>Begins an effect, again with the same name renews it, null ends it. A new life begins without any.</summary>
+    void SetEffect(string id, EffectDescription? effect);
+
+    /// <summary>0 if the player does not have it.</summary>
+    double EffectSecondsLeft(string id);
+
+    /// <summary>Only for bots: fetches something nearby and then does again what <c>GoTo</c> says.</summary>
+    void Detour(Vector3 position, double seconds);
+
     /// <summary>A permanent line on the screen. An empty text removes it.</summary>
     void Hud(string key, string text);
 
@@ -113,12 +122,42 @@ public sealed record EntityDescription(
 
     /// <summary>Shots and explosions that come this close raise the event EntityAlarmed. 0 for an object that notices nothing.</summary>
     public float Senses { get; init; }
+
+    /// <summary>Turns and floats up and down. Only for the picture.</summary>
+    public bool Hovers { get; init; }
 }
 
 /// <param name="Color">For the materials "team" and "cloth" of the model, or empty. "team_1" and "team_2" as for markers.</param>
 /// <param name="Bone">Bone of the figure that carries it.</param>
 /// <param name="Position">Meters from the bone: x to the right, y up, z to the back.</param>
 public sealed record WornDescription(string Model, string Color, string Bone, Vector3 Position);
+
+/// <summary>Something that happens to a player for a while. All values work together with those of other effects.</summary>
+/// <param name="Values">What changes in movement and weapons. Clients calculate with it too.</param>
+public sealed record EffectDescription(double Seconds, EffectValues Values)
+{
+    /// <summary>Name on the screen of the player.</summary>
+    public string Label { get; init; } = "";
+
+    /// <summary>One of <see cref="Icons"/>, or empty.</summary>
+    public string Icon { get; init; } = "";
+    public string Color { get; init; } = "";
+
+    /// <summary>One of <see cref="Views"/>, or empty.</summary>
+    public string View { get; init; } = "";
+
+    /// <summary>Factor for the damage this player does.</summary>
+    public float Damage { get; init; } = 1;
+
+    /// <summary>Factor for the damage this player gets.</summary>
+    public float Taken { get; init; } = 1;
+
+    /// <summary>Health per second, up to the usual maximum.</summary>
+    public float Heal { get; init; }
+
+    public static IReadOnlyList<string> Icons { get; } = ["shield", "health", "speed", "damage", "inverted", "bullet", "spread", "slow", "feather", "big", "small", "ice", "hop", "drunk", "voice"];
+    public static IReadOnlyList<string> Views { get; } = ["drunk"];
+}
 
 /// <param name="Radius">Radius of a ring on the ground, 0 for none.</param>
 /// <param name="Color">Like "#ffb43a", or "team_1" and "team_2" for the color each player has chosen for this team.</param>

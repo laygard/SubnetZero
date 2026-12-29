@@ -60,6 +60,21 @@ public sealed record GameSettings
     /// <summary>How many surprises lie around on the map, such as mines and presents. 0 for none.</summary>
     public int Traps { get; init; }
 
+    /// <summary>How many power-ups and curses float over the map. 0 for none.</summary>
+    public int PowerUps { get; init; }
+
+    /// <summary>How long what they do lasts.</summary>
+    public float PowerUpSeconds { get; init; } = 12;
+
+    /// <summary>Weapons do little damage, but every hit does something funny to the victim for a while.</summary>
+    public bool FunnyHits { get; init; }
+
+    /// <summary>Percent of the usual damage that is left with <see cref="FunnyHits"/>.</summary>
+    public float FunnyHitsDamage { get; init; } = 25;
+
+    /// <summary>How long one of these effects lasts.</summary>
+    public float FunnyHitsSeconds { get; init; } = 6;
+
     /// <summary>Whether animals live on maps that have a place for them. They do not get in anybody's way.</summary>
     public bool Animals { get; init; } = true;
 
@@ -110,6 +125,10 @@ public sealed record GameSettings
             ResultSeconds = Math.Clamp(ResultSeconds, 1f, 120f),
             GravityChangeSeconds = Math.Clamp(GravityChangeSeconds, 0f, 600f),
             Traps = Math.Clamp(Traps, 0, 40),
+            PowerUps = Math.Clamp(PowerUps, 0, 40),
+            PowerUpSeconds = Math.Clamp(PowerUpSeconds, 3f, 60f),
+            FunnyHitsDamage = Math.Clamp(FunnyHitsDamage, 1f, 100f),
+            FunnyHitsSeconds = Math.Clamp(FunnyHitsSeconds, 1f, 30f),
             TimeOfDay = Math.Clamp(TimeOfDay, 0, Core.TimeOfDay.Random),
             RespawnSeconds = Math.Clamp(RespawnSeconds, 0f, 60f),
             MaxRewindSeconds = Math.Clamp(MaxRewindSeconds, 0f, 1f),

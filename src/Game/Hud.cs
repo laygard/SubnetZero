@@ -40,6 +40,7 @@ public sealed partial class Hud : Control
     private HudMatch m_Match = null!;
     private HudFeed m_Feed = null!;
     private HudVitals m_Vitals = null!;
+    private HudEffects m_Effects = null!;
     private HudLoadout m_Loadout = null!;
     private HudGhost m_Ghost = null!;
     private Label m_Status = null!;
@@ -115,9 +116,10 @@ public sealed partial class Hud : Control
         m_Match = new HudMatch();
         m_Feed = new HudFeed(m_Icons) { Shown = true };
         m_Vitals = new HudVitals();
+        m_Effects = new HudEffects();
         m_Loadout = new HudLoadout(m_Icons) { FireMode = m_FireMode };
         m_Ghost = new HudGhost();
-        foreach (HudPart part in new HudPart[] { m_Radar, m_Match, m_Feed, m_Vitals, m_Loadout, m_Ghost })
+        foreach (HudPart part in new HudPart[] { m_Radar, m_Match, m_Feed, m_Vitals, m_Effects, m_Loadout, m_Ghost })
         {
             m_Parts.AddChild(part);
         }
@@ -187,7 +189,7 @@ public sealed partial class Hud : Control
             m_Banner.Text = m_Phase.Text = m_MarkerStatus.Text = m_SecondStatus.Text = m_Controls.Text = "";
             m_Markers.Show([], view, false);
             m_ModLines.Visible = false;
-            m_Radar.Shown = m_Vitals.Shown = m_Loadout.Shown = m_Ghost.Shown = false;
+            m_Radar.Shown = m_Effects.Shown = m_Vitals.Shown = m_Loadout.Shown = m_Ghost.Shown = false;
             m_Center.Text = LoadingText(client);
             m_Middle.Show(client, view, false);
             return;
@@ -245,6 +247,8 @@ public sealed partial class Hud : Control
         // The dead see nothing on the small map that they could tell the others.
         m_Radar.Shown = alive && !menuOpen;
         m_Vitals.Shown = alive;
+        m_Effects.Shown = alive && client.Effects.Count > 0;
+        m_Effects.Show(client.Effects);
         m_Loadout.Shown = alive && !disguised;
         m_Ghost.Shown = playing && ghost is not null && !menuOpen;
         m_Middle.Show(client, view, alive && !disguised);

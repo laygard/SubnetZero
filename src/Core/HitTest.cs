@@ -15,7 +15,8 @@ public enum HitZone : byte
 
 /// <summary>Where a player stood at a certain moment.</summary>
 /// <param name="Size">Size of a disguise that replaces the body, or zero.</param>
-public readonly record struct PlayerPose(ushort PlayerId, Vector3 Position, bool Crouching, Vector3 Size = default);
+/// <param name="Scale">1 for the usual size of a body.</param>
+public readonly record struct PlayerPose(ushort PlayerId, Vector3 Position, bool Crouching, Vector3 Size = default, float Scale = 1);
 
 /// <param name="Damage">Damage before any protection, 0 if nobody was hit.</param>
 public readonly record struct TraceResult(Vector3 End, ushort PlayerId, HitZone Zone, float Damage);
@@ -105,13 +106,13 @@ public static class HitTest
                 continue;
             }
 
-            float height = target.Crouching ? PlayerState.CrouchingHeight : PlayerState.StandingHeight;
-            float neck = height - HeadHeight;
+            float height = (target.Crouching ? PlayerState.CrouchingHeight : PlayerState.StandingHeight) * target.Scale;
+            float neck = height - (HeadHeight * target.Scale);
             // The head comes first, so it wins if a bullet enters two zones at the same distance.
-            Test(HitZone.Head, HeadHalfWidth, neck, height);
-            Test(HitZone.Chest, BodyHalfWidth, neck * StomachShare, neck);
-            Test(HitZone.Stomach, BodyHalfWidth, neck * LegsShare, neck * StomachShare);
-            Test(HitZone.Legs, BodyHalfWidth, 0, neck * LegsShare);
+            Test(HitZone.Head, HeadHalfWidth * target.Scale, neck, height);
+            Test(HitZone.Chest, BodyHalfWidth * target.Scale, neck * StomachShare, neck);
+            Test(HitZone.Stomach, BodyHalfWidth * target.Scale, neck * LegsShare, neck * StomachShare);
+            Test(HitZone.Legs, BodyHalfWidth * target.Scale, 0, neck * LegsShare);
 
             void Test(HitZone zone, float halfWidth, float bottom, float top)
             {

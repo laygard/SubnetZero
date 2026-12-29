@@ -122,7 +122,8 @@ public sealed partial class GameServer
             }
 
             List<BotEnemy> enemies = bot.Seen.Where(enemy => enemy.Alive)
-                .Select(enemy => new BotEnemy(enemy.PlayerId, enemy.State.Position, enemy.State.Crouching)).ToList();
+                .Select(enemy => new BotEnemy(enemy.PlayerId, SeenPlace(enemy.State), enemy.State.Crouching)).ToList();
+            ChooseGoal(bot);
             BotCommand command = brain.Think(new BotView(time, bot.State, enemies, time < bot.BlindUntil));
             if (brain.WantsPath && paths > 0)
             {
@@ -130,7 +131,7 @@ public sealed partial class GameServer
                 brain.SearchPath(bot.State, time);
             }
 
-            bot.Inputs.Enqueue(new PlayerInput(++bot.LastQueuedInput, command.Buttons, command.Yaw, command.Pitch, Tick, command.Slot).Normalized());
+            bot.Inputs.Enqueue(new PlayerInput(++bot.LastQueuedInput, Unconfused(bot, command.Buttons), command.Yaw, command.Pitch, Tick, command.Slot).Normalized());
         }
     }
 

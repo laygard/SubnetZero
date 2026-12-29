@@ -1,0 +1,7 @@
+{
+  "id": "base:power_ups",
+  "nameKey": "preset.power_ups",
+  "rules": {
+    "power_ups": 14
+  }
+}

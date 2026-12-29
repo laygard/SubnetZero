@@ -58,6 +58,9 @@ public sealed partial class PlayerFigure : Node3D
     private Node3D? m_Placeholder;
     private Node3D? m_Object;
     private DisguiseMessage? m_Disguise;
+    private const float GrowSpeed = 7;
+
+    private float m_Size = 1;
     private IReadOnlyList<WornMessage> m_Worn = [];
     private readonly List<Node3D> m_WornModels = [];
     private AnimationPlayer? m_Legs;
@@ -115,7 +118,7 @@ public sealed partial class PlayerFigure : Node3D
         }
     }
 
-    public void Show(in PlayerSnapshot player, WeaponCatalog weapons, Cosmetics cosmetics, DisguiseMessage? disguise, string name, bool friend, float delta)
+    public void Show(in PlayerSnapshot player, WeaponCatalog weapons, Cosmetics cosmetics, DisguiseMessage? disguise, string name, bool friend, float delta, float size = 1)
     {
         if (!player.Alive)
         {
@@ -148,6 +151,9 @@ public sealed partial class PlayerFigure : Node3D
         IsLow = player.Crouching;
         Position = position;
         Rotation = new Vector3(0, player.Yaw, 0);
+        // Growing and shrinking takes a moment. A disguise has its own size.
+        m_Size = disguise is null ? Mathf.Lerp(m_Size, size, 1 - Mathf.Exp(-GrowSpeed * delta)) : 1;
+        Scale = Vector3.One * (Mathf.Abs(m_Size - 1) < 0.005f ? 1 : m_Size);
         UpdateVelocity(position, delta);
         m_LastPosition = position;
         if (m_Weapon != player.Weapon && player.Weapon < weapons.All.Count)

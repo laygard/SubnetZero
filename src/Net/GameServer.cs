@@ -129,6 +129,7 @@ public sealed partial class GameServer : IDisposable
 
         UpdatePhase();
         ChangeGravity();
+        UpdateEffects();
         ThinkBots();
         foreach (Session session in m_Sessions.Values)
         {
@@ -541,6 +542,12 @@ public sealed partial class GameServer : IDisposable
             points = (int)Math.Clamp(Math.Round(changed.Value), 1, ushort.MaxValue);
         }
 
+        points = WithEffects(points, victim, attacker);
+        if (points <= 0)
+        {
+            return;
+        }
+
         bool armored = false;
         if (weaponId is not null)
         {
@@ -609,7 +616,7 @@ public sealed partial class GameServer : IDisposable
                 continue;
             }
 
-            var pose = new PlayerPose(session.PlayerId, session.State.Position, session.State.Crouching, session.Costume?.Size ?? default);
+            var pose = new PlayerPose(session.PlayerId, session.State.Position, session.State.Crouching, session.Costume?.Size ?? default, session.State.Effects.Size);
             // Lives differ after a respawn. Never hit somebody at the place of an earlier life.
             if (source is not null && source.Poses.TryGetValue(session.PlayerId, out HistoryPose past) && past.Life == session.Life)
             {
@@ -636,7 +643,7 @@ public sealed partial class GameServer : IDisposable
             if (session.Alive)
             {
                 poses[session.PlayerId] = new HistoryPose(
-                    new PlayerPose(session.PlayerId, session.State.Position, session.State.Crouching, session.Costume?.Size ?? default), session.Life);
+                    new PlayerPose(session.PlayerId, session.State.Position, session.State.Crouching, session.Costume?.Size ?? default, session.State.Effects.Size), session.Life);
             }
         }
 
@@ -656,6 +663,7 @@ public sealed partial class GameServer : IDisposable
         m_RosterChanged = true;
         SetDisguise(session, null, default);
         Undress(session);
+        EndEffects(session);
         bool enemy = killer is not null && killer != session && !(m_Mode.HasTeams && killer.Team == session.Team);
         if (enemy)
         {
@@ -722,6 +730,7 @@ public sealed partial class GameServer : IDisposable
         old.BurstLeft = 0;
         old.SpinTicks = 0;
         old.AirJumpsUsed = 0;
+        old.EyeLift = 0;
         session.State = old;
         session.SpawnYaw = spawn.Yaw;
         session.Health = Settings.MaxHealth;
@@ -732,6 +741,7 @@ public sealed partial class GameServer : IDisposable
         session.BurnEndTick = 0;
         SetDisguise(session, null, default);
         Undress(session);
+        EndEffects(session);
     }
 
     /// <summary>Prefers free places far away from all enemies, with some chance so that it stays unpredictable.</summary>
@@ -933,6 +943,7 @@ public sealed partial class GameServer : IDisposable
     {
         Forget(session);
         Undress(session);
+        EndEffects(session);
         if (session.Ready)
         {
             // Scripts can still use the player at this moment.
@@ -1022,6 +1033,14 @@ public sealed partial class GameServer : IDisposable
         public Cosmetics Shown = Cosmetics.Default;
         public DisguiseMessage? Costume;
         public readonly Dictionary<string, WornMessage> Worn = [];
+        public readonly Dictionary<string, TimedEffect> Effects = [];
+        public float DamageFactor = 1;
+        public float TakenFactor = 1;
+        public float Healed;
+        public uint ConfusedUntil;
+        public BotGoal? WantedGoal;
+        public BotGoal? DetourTo;
+        public uint DetourUntil;
         public System.Numerics.Vector3? SpawnNear;
         public BotBrain? Brain;
         public int BotNumber;
@@ -1194,9 +1213,15 @@ public sealed partial class GameServer : IDisposable
         {
             if (Brain is not null)
             {
-                Brain.Goal = position is System.Numerics.Vector3 place ? new BotGoal(server.m_Grid!.NearestPlace(place) ?? place, radius, use, hold, hurry) : null;
+                WantedGoal = position is System.Numerics.Vector3 place ? new BotGoal(server.m_Grid!.NearestPlace(place) ?? place, radius, use, hold, hurry) : null;
             }
         }
+
+        public void Detour(System.Numerics.Vector3 position, double seconds) => server.Detour(this, position, seconds);
+
+        public void SetEffect(string id, EffectDescription? effect) => server.SetEffect(this, TextRules.Clean(id, 60), effect);
+
+        public double EffectSecondsLeft(string id) => Effects.TryGetValue(id, out TimedEffect? running) ? Math.Max(0, (double)running.EndTick - server.Tick) * server.m_TickSeconds : 0;
 
         public bool Buy(string id) => server.Buy(this, id);
 
@@ -1217,6 +1242,7 @@ public sealed partial class GameServer : IDisposable
             Alive = false;
             Health = 0;
             server.Undress(this);
+            server.EndEffects(this);
         }
 
         public void Disguise(string? model, System.Numerics.Vector3 size)

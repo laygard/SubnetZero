@@ -51,6 +51,8 @@ public sealed partial class WorldView : Node3D
 
     /// <summary>Those of them that walk and flap by themselves.</summary>
     private readonly Dictionary<RemoteEntity, CreatureMotion> m_Creatures = [];
+    private const float HoverMeters = 0.07f;
+    private const float HoverDegrees = 55;
     private const float KnifeTurnsPerSecond = 5;
     private readonly Dictionary<ushort, LastHit> m_LastHits = [];
     private readonly List<(Vector3 Position, float Radius, double Time)> m_Blasts = [];
@@ -448,6 +450,14 @@ public sealed partial class WorldView : Node3D
 
             Vector3 way = ToGodot(entity.Position) - shown.Node.Position;
             shown.Node.Position += way * (1 - Mathf.Exp(-20 * delta));
+            if (entity.Description.Hovers)
+            {
+                // Each one a little different, so they do not dance in step.
+                float time = (float)m_Time + entity.Description.Id;
+                shown.Node.Position = ToGodot(entity.Position) + new Vector3(0, Mathf.Sin(time * 1.9f) * HoverMeters, 0);
+                shown.Node.RotationDegrees = ToGodot(entity.Description.Rotation) + new Vector3(0, time * HoverDegrees % 360, 0);
+            }
+
             if (entity.Description.Shape == "sphere" && client.Weapons.All.Any(weapon => weapon.IsThrown && weapon.Projectile!.Model == entity.Description.Model))
             {
                 // Head over heels on its way, and with the point ahead as soon as it sticks.
@@ -694,7 +704,7 @@ public sealed partial class WorldView : Node3D
 
             bool friend = client.Session.HasTeams && player.Team == client.Team;
             string name = client.Roster.FirstOrDefault(entry => entry.PlayerId == player.PlayerId).Name ?? "";
-            figure.Show(player, client.Weapons, client.GetCosmetics(player.PlayerId), client.GetDisguise(player.PlayerId), name, friend, delta);
+            figure.Show(player, client.Weapons, client.GetCosmetics(player.PlayerId), client.GetDisguise(player.PlayerId), name, friend, delta, client.GetSize(player.PlayerId));
             figure.Wear(client.GetWorn(player.PlayerId));
             figure.Visible &= player.PlayerId != hidden;
             if (!player.Alive && figure.Lives && LayDown(figure, player.PlayerId, client, own: false))
@@ -723,7 +733,7 @@ public sealed partial class WorldView : Node3D
         }
 
         Cosmetics cosmetics = client.GetCosmetics(self.PlayerId);
-        m_Self?.Show(self, client.Weapons, cosmetics, client.GetDisguise(self.PlayerId), "", friend: false, delta);
+        m_Self?.Show(self, client.Weapons, cosmetics, client.GetDisguise(self.PlayerId), "", friend: false, delta, client.GetSize(self.PlayerId));
         m_Self?.Wear(client.GetWorn(self.PlayerId));
         if (m_Self is not null)
         {
