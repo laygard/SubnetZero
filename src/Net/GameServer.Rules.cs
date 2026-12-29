@@ -200,7 +200,7 @@ public sealed partial class GameServer
         foreach (Session bot in m_Sessions.Values.Where(session => session.IsBot))
         {
             m_Grid ??= new NavGrid(map);
-            bot.Brain = new BotBrain(m_Grid, map, m_Weapons, SkillFor(bot.BotNumber), m_Random.Next(1, 10000));
+            bot.Brain = new BotBrain(m_Grid, map, m_Weapons, BotSkill.For(Settings.BotSkill, bot.BotNumber, 0), m_Random.Next(1, 10000)) { HeadsOnly = Settings.HeadshotOnly };
         }
     }
 }

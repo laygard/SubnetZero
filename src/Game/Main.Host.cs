@@ -160,13 +160,13 @@ public sealed partial class Main
                 }
             })) { Control = new MenuControl(ControlKind.Slider, $"{m_Settings.HostBots}") { Share = m_Settings.HostBots / 32f, Slide = share => ChangeBots((int)MathF.Round(share * 32) - m_Settings.HostBots), Turn = ChangeBots }, Help = HelpOf("bots.count") },
             ToggleItem("bots.fill", m_Settings.HostBotsFillUp, value => m_Settings.HostBotsFillUp = value),
-            ChoiceItem("bots.skill", [Loca.Text("bots.easy"), Loca.Text("bots.medium"), Loca.Text("bots.hard"), Loca.Text("bots.mixed")], m_Settings.HostBotSkill, index => m_Settings.HostBotSkill = index),
+            ChoiceItem("bots.skill", [Loca.Text("bots.easy"), Loca.Text("bots.medium"), Loca.Text("bots.hard"), Loca.Text("bots.mixed"), Loca.Text("bots.hardcore"), Loca.Text("bots.reversed")], m_Settings.HostBotSkill, index => m_Settings.HostBotSkill = index),
         ],
         CloseHostPage,
         null,
         () => Loca.Text("bots.note")));
 
-    private string SkillName() => Loca.Text(m_Settings.HostBotSkill switch { 0 => "bots.easy", 1 => "bots.medium", 2 => "bots.hard", _ => "bots.mixed" });
+    private string SkillName() => Loca.Text(m_Settings.HostBotSkill switch { 0 => "bots.easy", 1 => "bots.medium", 2 => "bots.hard", 3 => "bots.mixed", 4 => "bots.hardcore", _ => "bots.reversed" });
 
     /// <summary>Rules can be changed before the start and, by the host, during the game.</summary>
     private void CloseHostPage()
@@ -184,7 +184,7 @@ public sealed partial class Main
     }
 
     /// <summary>What belongs to the player, and what is only for fun. All other common rules are technical.</summary>
-    private static readonly string[] m_PlayerRules = ["max_health", "respawn_time", "spawn_protection", "fall_damage", "speed", "jump"];
+    private static readonly string[] m_PlayerRules = ["max_health", "headshot_only", "respawn_time", "spawn_protection", "fall_damage", "speed", "jump"];
 
     private static readonly string[] m_FunRules = ["gravity", "gravity_change", "traps", "animals"];
 

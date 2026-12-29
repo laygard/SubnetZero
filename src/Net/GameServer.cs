@@ -515,6 +515,11 @@ public sealed partial class GameServer : IDisposable
         }
 
         string? weaponId = weapon < m_Weapons.All.Count ? m_Weapons[weapon].Id : null;
+        if (Settings.HeadshotOnly && zone is not (HitZone.Head or HitZone.None) && weaponId is not null && m_Weapons[weapon] is { Class: not WeaponClass.Melee, Projectile: null, Grenade: null })
+        {
+            return;
+        }
+
         if (m_Scripts.HasHandlers("PlayerDamage"))
         {
             double? changed = m_Scripts.RaiseChangeable(

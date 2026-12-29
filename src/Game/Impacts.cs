@@ -342,7 +342,7 @@ public sealed partial class Impacts : Node3D
     /// <summary>A hit on a player.</summary>
     /// <param name="direction">Where the bullet goes.</param>
     /// <param name="damage">Share of the full health.</param>
-    /// <param name="level">0 = none, 1 = little, 2 = normal.</param>
+    /// <param name="level">0 = none, 1 = little, 2 = normal, 3 = much, 4 = extreme.</param>
     public void ShowBlood(Vector3 point, Vector3 direction, float damage, int level, Vector3 eye)
     {
         if (level <= 0 || m_Map is null)
@@ -358,6 +358,24 @@ public sealed partial class Impacts : Node3D
             {
                 m_Drops.Play(point, -direction, 0.6f);
                 m_Mist.Play(point, direction, power);
+            }
+
+            // Two or six more jets in all directions
+            for (int i = 0; i < (level - 2) * (level - 1); i++)
+            {
+                Vector3 aside = (direction + new Vector3(GD.Randf() - 0.5f, GD.Randf() * 0.9f, GD.Randf() - 0.5f)).Normalized();
+                m_Drops.Play(point, aside, power * (1.1f + (0.3f * i)));
+                m_Mist.Play(point, aside, power * 1.3f);
+            }
+        }
+
+        // More stains around the first one
+        for (int i = 0; i < (level - 2) * 3; i++)
+        {
+            Vector3 aside = (direction + new Vector3(GD.Randf() - 0.5f, (GD.Randf() * 0.8f) - 0.5f, GD.Randf() - 0.5f) * 1.3f).Normalized();
+            if (Surface(point, aside, 5) is (Vector3 place, Vector3 away))
+            {
+                AddFitting(m_Splashes[GD.Randi() % (uint)m_Splashes.Length], place, away, (0.3f + (0.5f * GD.Randf())) * power * (level - 1) * 0.6f, BloodTone());
             }
         }
 
@@ -376,11 +394,11 @@ public sealed partial class Impacts : Node3D
     }
 
     /// <summary>Spreads slowly below somebody who lies on the ground.</summary>
-    public void ShowPool(Vector3 position)
+    public void ShowPool(Vector3 position, float size = 1)
     {
         if (m_Map is not null && Surface(position + (Vector3.Up * 0.3f), Vector3.Down, 0.7f) is (Vector3 ground, Vector3 normal))
         {
-            AddFitting(m_Pools, ground, normal, 0.8f + (GD.Randf() * 0.35f), BloodTone());
+            AddFitting(m_Pools, ground, normal, (0.8f + (GD.Randf() * 0.35f)) * size, BloodTone());
         }
     }
 

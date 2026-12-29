@@ -78,6 +78,7 @@
   "preset.random_gravity": "Zufalls-Gravitation",
   "preset.random_gravity_help": "Alle 20 Sekunden ändert sich die Schwerkraft.",
   "preset.chaos": "Chaos: Fallen und Gravitation",
+  "preset.headshots": "Nur Kopftreffer",
   "preset.chaos_help": "20 Fallen auf der Map und dazu wechselnde Schwerkraft.",
   "phase.waiting": "Warte auf Gegner",
   "phase.starting": "Gleich geht es los",

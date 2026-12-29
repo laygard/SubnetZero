@@ -62,7 +62,7 @@ public sealed partial class Main
     /// <summary>Blood, corpses and jokes. Everybody decides for his own screen.</summary>
     public void ShowEffectOptions() => OpenOptions("options.effects", () =>
     [
-        ChoiceItem("effects.blood", [Loca.Text("effects.blood_none"), Loca.Text("effects.blood_little"), Loca.Text("effects.blood_normal")], m_Settings.Blood, index => m_Settings.Blood = index),
+        ChoiceItem("effects.blood", [Loca.Text("effects.blood_none"), Loca.Text("effects.blood_little"), Loca.Text("effects.blood_normal"), Loca.Text("effects.blood_much"), Loca.Text("effects.blood_extreme")], m_Settings.Blood, index => m_Settings.Blood = index),
         SlideItem("effects.corpse_seconds", m_Settings.CorpseSeconds, 0, 60, 5, value => $"{value:0} s", value => m_Settings.CorpseSeconds = (int)value),
         SlideItem("effects.corpses", m_Settings.MaxCorpses, 0, 32, 4, value => $"{value:0}", value => m_Settings.MaxCorpses = (int)value),
         SlideItem("effects.funny_falls", m_Settings.FunnyFallPercent, 0, 100, 5, value => $"{value:0} %", value => m_Settings.FunnyFallPercent = (int)value),

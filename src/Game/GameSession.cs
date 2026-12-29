@@ -503,6 +503,22 @@ public sealed partial class GameSession : Node3D
         m_Decor.ShowField(m_Client.Decor, m_Assets!);
     }
 
+    /// <summary>Takes a weapon into the hands, if the player has it.</summary>
+    public bool Hold(string id)
+    {
+        for (byte slot = 1; slot <= WeaponHandling.LastSlot; slot++)
+        {
+            WeaponSlot content = m_Client.State.SlotAt(slot);
+            if (!content.IsEmpty && m_Client.Weapons[content.Weapon].Id == id)
+            {
+                SelectSlot(slot);
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>Remembers the choice. The server decides whether it still counts for this life.</summary>
     public void ChooseWeapon(byte number)
     {

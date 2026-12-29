@@ -8,12 +8,34 @@ namespace SubnetZero.Core;
 /// <summary>How well a bot plays. All of them only know what a player could see and hear.</summary>
 public sealed record BotSkill(float ReactionSeconds, float AimErrorDegrees, float TurnDegreesPerSecond, float HeadShare, float ViewDegrees)
 {
+    /// <summary>Settings of the host: 0 to 2 are the usual levels, the others are special.</summary>
+    public const int Mixed = 3;
+    public const int Hardcore = 4;
+
+    /// <summary>Who scores gets weaker, who falls gets stronger.</summary>
+    public const int Reversed = 5;
+
     public static IReadOnlyList<BotSkill> Levels { get; } =
     [
         new(0.75f, 4.2f, 190, 0.05f, 95),
         new(0.42f, 2.2f, 340, 0.2f, 110),
         new(0.22f, 1.0f, 560, 0.45f, 120),
+        // Faster and more exact than most people, but nobody gets shots without any time to react.
+        new(0.11f, 0.4f, 900, 0.75f, 150) { Fearless = true },
     ];
+
+    /// <summary>Goes after everybody it has seen and does not stop to wait.</summary>
+    public bool Fearless { get; init; }
+
+    /// <param name="number">Running number of the bot.</param>
+    /// <param name="lead">Kills minus deaths.</param>
+    public static BotSkill For(int setting, int number, int lead) => setting switch
+    {
+        Mixed => Levels[number % 3],
+        Hardcore => Levels[^1],
+        Reversed => Levels[Math.Clamp(1 - (int)MathF.Round(lead / 2f), 0, Levels.Count - 1)],
+        _ => Levels[Math.Clamp(setting, 0, 2)],
+    };
 }
 
 /// <summary>An opponent the bot currently sees.</summary>
@@ -30,6 +52,12 @@ public readonly record struct BotCommand(InputButtons Buttons, float Yaw, float 
 /// <summary>Turns what a bot perceives into the same inputs a player would give. Has no other influence on the game.</summary>
 public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, BotSkill skill, int seed)
 {
+    /// <summary>May change between two lives.</summary>
+    public BotSkill Skill { get; set; } = skill;
+
+    /// <summary>Only hits at the head count.</summary>
+    public bool HeadsOnly { get; set; }
+
     /// <summary>Usual value. Bots shoot a little too high or low if the host changes it.</summary>
     private const float Gravity = 15;
     private const double LongestStandSeconds = 6;
@@ -111,7 +139,7 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
     /// <summary>Shots and explosions make bots curious.</summary>
     public void Hear(Vector3 position, double time)
     {
-        if (m_Target == 0 && (m_LastSeen is null || time - m_LastSeenAt > 2) && m_Random.Next(3) > 0)
+        if (m_Target == 0 && (m_LastSeen is null || time - m_LastSeenAt > 2) && (Skill.Fearless || m_Random.Next(3) > 0))
         {
             m_LastSeen = position;
             m_LastSeenAt = time - (ForgetSeconds / 2);
@@ -189,8 +217,8 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
                 m_Target = target.PlayerId;
                 // Quicker if something was expected there.
                 bool expected = view.Time - m_LastSeenAt < 1.5;
-                m_TargetSince = view.Time + (skill.ReactionSeconds * (expected ? 0.5f : 1) * (0.8 + (m_Random.NextDouble() * 0.5)));
-                m_AimAtHead = m_Random.NextDouble() < skill.HeadShare;
+                m_TargetSince = view.Time + (Skill.ReactionSeconds * (expected ? 0.5f : 1) * (0.8 + (m_Random.NextDouble() * 0.5)));
+                m_AimAtHead = HeadsOnly || m_Random.NextDouble() < Skill.HeadShare;
             }
 
             m_LastSeen = target.Position;
@@ -222,7 +250,7 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
 
         // The aim wanders around the target and gets steadier the longer it is in view.
         float calm = 1 / (1 + (MathF.Max(0, (float)(time - m_TargetSince)) * 0.9f));
-        float error = skill.AimErrorDegrees * (0.35f + (0.65f * calm)) * MathF.PI / 180;
+        float error = Skill.AimErrorDegrees * (0.35f + (0.65f * calm)) * MathF.PI / 180;
         float t = (float)(time % 1000);
         float yaw = MathF.Atan2(-way.X, -way.Z) + (error * ((0.7f * MathF.Sin((t * 2.3f) + seed)) + (0.3f * MathF.Sin((t * 5.9f) + (seed * 2)))));
         float pitch = MathF.Asin(Math.Clamp(way.Y / distance, -1, 1)) + (error * 0.6f * MathF.Sin((t * 3.1f) + (seed * 3)));
@@ -289,7 +317,7 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         {
             float shots = distance < 9 ? 14 : distance < 22 ? 5 : 3;
             m_BurstUntil = time + weapon.SpinUpSeconds + (shots * 60 / weapon.FireRateRpm * (0.7 + (m_Random.NextDouble() * 0.6)));
-            m_PauseUntil = m_BurstUntil + (distance < 9 ? 0.12 : 0.3 + (m_Random.NextDouble() * 0.25));
+            m_PauseUntil = m_BurstUntil + (distance < 9 || Skill.Fearless ? 0.12 : 0.3 + (m_Random.NextDouble() * 0.25));
         }
 
         return time <= m_BurstUntil ? InputButtons.Fire : InputButtons.None;
@@ -311,7 +339,7 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
 
     private void MaybeThrowGrenade(in PlayerState state, double time)
     {
-        if (m_LastSeen is not Vector3 place || m_Random.Next(3) > 0)
+        if (m_LastSeen is not Vector3 place || (!Skill.Fearless && m_Random.Next(3) > 0))
         {
             return;
         }
@@ -583,7 +611,7 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         float yawWay = MathF.IEEERemainder(yaw - m_Yaw, MathF.Tau);
         float pitchWay = pitch - m_Pitch;
         float length = MathF.Sqrt((yawWay * yawWay) + (pitchWay * pitchWay));
-        float limit = skill.TurnDegreesPerSecond * MathF.PI / 180 * hurry * delta;
+        float limit = Skill.TurnDegreesPerSecond * MathF.PI / 180 * hurry * delta;
         // Slows down shortly before the end, like a hand.
         float share = length < 1e-5f ? 1 : MathF.Min(1, MathF.Min(limit / length, 14 * delta));
         m_Yaw = MathF.IEEERemainder(m_Yaw + (yawWay * share), MathF.Tau);

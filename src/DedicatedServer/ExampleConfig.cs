@@ -37,7 +37,7 @@ internal static class ExampleConfig
         [
             (nameof(GameSettings.Bots), "Not more than maxPlayers."),
             (nameof(GameSettings.BotsFillUp), "true: \"bots\" counts players and bots together, a bot leaves for everybody who joins."),
-            (nameof(GameSettings.BotSkill), "0 easy, 1 medium, 2 hard, 3 mixed."),
+            (nameof(GameSettings.BotSkill), "0 easy, 1 medium, 2 hard, 3 mixed, 4 hardcore, 5 reversed: who scores gets weaker, who falls gets stronger."),
         ]),
         ("Match",
         [
@@ -50,6 +50,7 @@ internal static class ExampleConfig
             (nameof(GameSettings.FriendlyFire), "Whether players can hurt their own team."),
             (nameof(GameSettings.FallDamage), "Factor for long falls, 0 for none."),
             (nameof(GameSettings.Traps), "How many surprises lie around, such as mines and presents. 0 for none."),
+            (nameof(GameSettings.HeadshotOnly), "Bullets only hurt at the head."),
             (nameof(GameSettings.Animals), "Whether chickens and the like live on maps that have a place for them."),
             (nameof(GameSettings.GravityChangeSeconds), "Another gravity every so many seconds. 0 for always the same."),
             (nameof(GameSettings.BannedWeapons), "For example [\"base:sniper_heavy\"]."),

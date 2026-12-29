@@ -66,7 +66,7 @@ public sealed partial class GameServer
         var bot = new Session(this, endPoint, 0, Protocol.RandomId(), NextPlayerId(), UniqueName(name))
         {
             Team = m_Mode.HasTeams ? SmallerTeam() : (byte)0,
-            Brain = new BotBrain(m_Grid, m_Map, m_Weapons, SkillFor(number), m_Random.Next(1, 10000)),
+            Brain = new BotBrain(m_Grid, m_Map, m_Weapons, BotSkill.For(Settings.BotSkill, number, 0), m_Random.Next(1, 10000)) { HeadsOnly = Settings.HeadshotOnly },
             BotNumber = number,
         };
         m_Sessions[endPoint] = bot;
@@ -84,9 +84,6 @@ public sealed partial class GameServer
         List<Weapon> choice = m_Weapons.All.Where(weapon => weapon.Slot == slot && !(weapon.Party && !m_Mode.PartyWeapons) && !m_Banned.Contains(m_Weapons.NumberOf(weapon.Id))).ToList();
         return choice.Count == 0 ? byte.MaxValue : m_Weapons.NumberOf(choice[m_Random.Next(choice.Count)].Id);
     }
-
-    private BotSkill SkillFor(int number) =>
-        BotSkill.Levels[Settings.BotSkill < BotSkill.Levels.Count ? Settings.BotSkill : number % BotSkill.Levels.Count];
 
     private void ThinkBots()
     {
@@ -112,6 +109,8 @@ public sealed partial class GameServer
             {
                 bot.ThinkingLife = bot.Life;
                 brain.Restart();
+                brain.Skill = BotSkill.For(Settings.BotSkill, bot.BotNumber, bot.Kills - bot.Deaths);
+                brain.HeadsOnly = Settings.HeadshotOnly;
                 bot.Seen.Clear();
             }
 
@@ -139,7 +138,7 @@ public sealed partial class GameServer
         bot.Seen.Clear();
         Vector3 eye = bot.State.EyePosition;
         Vector3 view = PlayerState.DirectionFromAngles(bot.State.Yaw, bot.State.Pitch);
-        float limit = MathF.Cos(SkillFor(bot.BotNumber).ViewDegrees * MathF.PI / 360);
+        float limit = MathF.Cos(bot.Brain!.Skill.ViewDegrees * MathF.PI / 360);
         foreach (Session other in m_Sessions.Values)
         {
             if (other == bot || !other.Alive || (m_Mode.HasTeams && other.Team == bot.Team))

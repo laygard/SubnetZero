@@ -1,0 +1,7 @@
+{
+  "id": "base:headshots",
+  "nameKey": "preset.headshots",
+  "rules": {
+    "headshot_only": 1
+  }
+}

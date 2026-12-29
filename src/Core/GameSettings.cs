@@ -33,7 +33,7 @@ public sealed record GameSettings
     /// <summary>A bot leaves for everybody who joins.</summary>
     public bool BotsFillUp { get; init; } = true;
 
-    /// <summary>0 = easy, 1 = medium, 2 = hard, 3 = mixed.</summary>
+    /// <summary>0 = easy, 1 = medium, 2 = hard, 3 = mixed, 4 = hardcore, 5 = reversed.</summary>
     public int BotSkill { get; init; } = 1;
 
     public int TickRate { get; init; } = 64;
@@ -62,6 +62,9 @@ public sealed record GameSettings
 
     /// <summary>Whether animals live on maps that have a place for them. They do not get in anybody's way.</summary>
     public bool Animals { get; init; } = true;
+
+    /// <summary>Bullets only hurt at the head. Knives and explosions work as always.</summary>
+    public bool HeadshotOnly { get; init; }
 
     /// <summary>Every so many seconds another gravity, from moon to heavy planet. 0 for always the same.</summary>
     public float GravityChangeSeconds { get; init; }
@@ -94,7 +97,7 @@ public sealed record GameSettings
             ServerName = name.Length == 0 ? "SubnetZero" : name,
             MaxPlayers = Math.Clamp(MaxPlayers, 2, ushort.MaxValue),
             Bots = Math.Clamp(Bots, 0, Math.Clamp(MaxPlayers, 2, ushort.MaxValue)),
-            BotSkill = Math.Clamp(BotSkill, 0, 3),
+            BotSkill = Math.Clamp(BotSkill, 0, Core.BotSkill.Reversed),
             TickRate = Math.Clamp(TickRate, 20, 128),
             SnapshotEveryTicks = Math.Clamp(SnapshotEveryTicks, 1, 8),
             MaxHealth = Math.Clamp(MaxHealth, 1, 10000),

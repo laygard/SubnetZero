@@ -78,6 +78,7 @@
   "preset.random_gravity": "Random gravity",
   "preset.random_gravity_help": "Every 20 seconds the gravity changes.",
   "preset.chaos": "Chaos: traps and gravity",
+  "preset.headshots": "Headshots only",
   "preset.chaos_help": "20 traps on the map, and changing gravity.",
   "phase.waiting": "Waiting for opponents",
   "phase.starting": "About to start",

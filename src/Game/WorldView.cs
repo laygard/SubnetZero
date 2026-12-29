@@ -142,7 +142,7 @@ public sealed partial class WorldView : Node3D
         {
             if (Settings.Blood > 1)
             {
-                m_Impacts.ShowPool(place);
+                m_Impacts.ShowPool(place, Settings.Blood switch { 3 => 1.4f, 4 => 2, _ => 1 });
             }
         };
     }
@@ -407,9 +407,10 @@ public sealed partial class WorldView : Node3D
             point += direction * 0.45f;
         }
 
-        m_Impacts.ShowBlood(point, direction, share, Settings.Blood, Eye);
+        // A kill counts like the strongest hit if somebody wants to see it.
+        m_Impacts.ShowBlood(point, direction, hit.Killed && Settings.Blood > 2 ? 1 : share, Settings.Blood, Eye);
         // The bullet enters on the side of the shooter.
-        victim.AddStain(hit.Zone, point - (direction * 0.18f), direction, (Settings.Blood == 1 ? 0.13f : 0.2f) + (share * 0.12f), Settings.Blood == 1 ? 2 : 5);
+        victim.AddStain(hit.Zone, point - (direction * 0.18f), direction, (Settings.Blood == 1 ? 0.13f : 0.2f) + (share * 0.12f), Settings.Blood == 1 ? 2 : 5 + ((Settings.Blood - 2) * 4));
     }
 
     private PlayerFigure? FigureOf(ushort playerId, ushort own) => playerId == own ? m_Self : m_Figures.GetValueOrDefault(playerId);

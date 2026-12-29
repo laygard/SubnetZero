@@ -122,6 +122,13 @@ public sealed partial class Main
         };
         return new MenuItem(Loca.Text("shop.entry", name, Loca.Number(price)), possible ? () =>
         {
+            if (problem == "shop.owned" && m_Session!.Hold(id))
+            {
+                // It is there already, so take it into the hands.
+                CloseMenu();
+                return;
+            }
+
             Buy(id);
             CloseMenu();
         } : null, preview)
