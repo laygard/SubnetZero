@@ -61,6 +61,7 @@ class Mesh:
     def __init__(self):
         self.pieces = []
         self.group = "map"
+        self.weld = False  # makes large models smaller
 
     def add(self, material, positions, normals, faces, tint=WHITE, uv=None, alpha=1.0):
         positions, normals = np.asarray(positions, dtype=float), np.asarray(normals, dtype=float)
@@ -252,14 +253,20 @@ class Mesh:
                 colors = np.concatenate([np.column_stack([p["tint"], p["alpha"]]) for p in parts])
                 colors = (np.clip(colors, 0, 1) * 255 + 0.5).astype(np.uint8)
                 indices = np.concatenate([p["faces"] + o for p, o in zip(parts, offsets)]).reshape(-1, 1)
+                uv = np.concatenate([p["uv"] for p in parts]) if all(p["uv"] is not None for p in parts) else None
+                if self.weld:
+                    # Corners that are the same in everything are stored once.
+                    rows = np.concatenate([np.ascontiguousarray(a).view(np.uint8).reshape(len(positions), -1) for a in (positions, normals, colors) + (() if uv is None else (uv,))], 1)
+                    _, chosen, fresh = np.unique(rows, axis=0, return_index=True, return_inverse=True)
+                    positions, normals, colors, indices = positions[chosen], normals[chosen], colors[chosen], fresh.reshape(-1)[indices]
+                    uv = None if uv is None else uv[chosen]
                 small = len(positions) < 65535
                 attributes = {
                     "POSITION": accessor(positions, "VEC3", 5126, min=positions.min(0).tolist(), max=positions.max(0).tolist()),
                     "NORMAL": accessor(normals, "VEC3", 5126),
                     "COLOR_0": accessor(colors, "VEC4", 5121, normalized=True),
                 }
-                if all(p["uv"] is not None for p in parts):
-                    uv = np.concatenate([p["uv"] for p in parts])
+                if uv is not None:
                     # Inside of a picture two bytes for each number are exact enough and take half of the room.
                     if uv.min() >= 0 and uv.max() <= 1:
                         attributes["TEXCOORD_0"] = accessor((uv * 65535 + 0.5).astype("<u2"), "VEC2", 5123, normalized=True)
