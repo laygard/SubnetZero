@@ -20,7 +20,7 @@ public sealed partial class ViewModel
     /// <summary>Starts the next trick. Each time another one comes.</summary>
     public void Play()
     {
-        if (m_Model is null || m_ReloadShare >= 0 || m_Aim > 0.05f || m_Raise > 0.2f || m_Shown is null or { IsGrenade: true })
+        if (m_Model is null || m_Moves?.IsReloading == true || m_Aim > 0.05f || m_Raise > 0.2f || m_Shown is null or { IsGrenade: true })
         {
             return;
         }
@@ -36,6 +36,7 @@ public sealed partial class ViewModel
         if (m_Model is not null)
         {
             m_Model.Trick = Transform3D.Identity;
+            m_Model.PulledByHand = 0;
         }
     }
 
@@ -47,7 +48,7 @@ public sealed partial class ViewModel
         }
 
         Weapon weapon = frame.Weapon;
-        bool busy = m_ReloadShare >= 0 || m_Aim > 0.05f || frame.State.CooldownTicks > 0 || frame.State.ReloadTicks > 0 || weapon.IsGrenade;
+        bool busy = m_Moves?.IsReloading == true || m_Aim > 0.05f || frame.State.CooldownTicks > 0 || frame.State.ReloadTicks > 0 || weapon.IsGrenade;
         bool blade = weapon.Slot == 3;
         bool pistol = weapon.Slot == 2 && m_Model.LeftMuzzle is null;
         float seconds = blade ? (m_Trick == 0 ? 1.25f : m_Trick == 1 ? 1.15f : 2.4f) : pistol && m_Trick == 1 ? 1.1f : 2.9f;
@@ -70,7 +71,7 @@ public sealed partial class ViewModel
         else if (pistol && m_Trick == 1)
         {
             // The other hand lets go first.
-            MoveLeft(Track(share, (0, m_LeftRest), (0.16f, m_LeftRest + new Vector3(-0.12f, -0.3f, 0.1f)), (0.8f, m_LeftRest + new Vector3(-0.12f, -0.3f, 0.1f)), (1, m_LeftRest)));
+m_FreeHand = HandMoves.Track(share, (0, 0), (0.16f, 1), (0.8f, 1), (1, 0));
             Spin(share, 2, ref position, ref turn);
         }
         else if (!blade && m_Trick == 2)
@@ -121,13 +122,12 @@ public sealed partial class ViewModel
         position += place;
         turn += angles;
         float pull = Mathf.SmoothStep(0.3f, 0.44f, share) * (1 - Mathf.SmoothStep(0.62f, 0.68f, share)) * 0.75f;
-        m_Model!.PulledByHand = Mathf.Max(m_Model.PulledByHand, pull);
-        if (m_Model.Handle is not { } handle || weapon.Cycle is WeaponCycle.Pump or WeaponCycle.Lever)
+        m_Model!.PulledByHand = pull;
+        if (weapon.Cycle is WeaponCycle.Pump or WeaponCycle.Lever)
         {
             return;
         }
 
-        Vector3 grip = handle.Bounds.GetCenter() + new Vector3(-0.02f, 0.01f, 0);
-        MoveLeft(Track(share, (0.08f, m_LeftRest), (0.27f, grip), (0.3f, grip), (0.44f, grip + new Vector3(0, 0, 0.034f)), (0.62f, grip + new Vector3(0, 0, 0.034f)), (0.72f, grip + new Vector3(-0.04f, -0.02f, 0.02f)), (0.9f, m_LeftRest)));
+        m_Moves?.CheckChamber(share, m_Model.PulledByHand);
     }
 }

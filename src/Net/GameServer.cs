@@ -753,7 +753,7 @@ public sealed partial class GameServer : IDisposable
     {
         List<PlayerSnapshot> players = m_Sessions.Values.Select(session => new PlayerSnapshot(
             session.PlayerId, session.State.Position, session.State.Yaw, session.State.Pitch, session.State.Crouching, session.Alive,
-            session.Team, session.Alive && IsProtected(session), session.State.Active.Weapon)).ToList();
+            session.Team, session.Alive && IsProtected(session), session.State.Active.Weapon, session.Alive && session.State.ReloadTicks > 0)).ToList();
         MatchState match = DescribeMatch();
 
         foreach (Session session in m_Sessions.Values.Where(session => !session.IsBot))

@@ -18,6 +18,7 @@ public sealed class ModAssets(ModContent content) : IDisposable
     private const float StainMeters = 13;
 
     private readonly Dictionary<string, Texture2D?> m_Textures = [];
+    private readonly Dictionary<string, string?> m_Texts = [];
     private readonly Dictionary<string, AudioStream?> m_Sounds = [];
     private readonly Dictionary<string, int> m_LastTake = [];
     private readonly Dictionary<string, StandardMaterial3D> m_Surfaces = [];
@@ -577,6 +578,18 @@ public sealed class ModAssets(ModContent content) : IDisposable
                 }
             }
         });
+    }
+
+    /// <summary>The content of a small file, or null if the mod has none.</summary>
+    public string? ReadText(string reference)
+    {
+        if (!m_Texts.TryGetValue(reference, out string? text))
+        {
+            text = content.Exists(reference) && Read(reference) is byte[] data ? System.Text.Encoding.UTF8.GetString(data) : null;
+            m_Texts[reference] = text;
+        }
+
+        return text;
     }
 
     private byte[]? Read(string reference)

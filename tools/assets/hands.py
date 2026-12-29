@@ -17,7 +17,7 @@ from weapon_split import _read, _values
 
 STEP = 0.00125
 FINGERS = ("index", "middle", "ring", "pinky")
-PARTS = ("magazine", "bolt", "pump", "lever", "cylinder", "barrels", "spinning", "round")
+PARTS = ("magazine", "bolt", "pump", "lever", "cylinder", "barrels", "spinning", "round", "cover")
 
 
 # ---------- Weapons ----------
@@ -258,3 +258,38 @@ def _normals(points, faces):
         for i in range(3):
             np.add.at(result, three[:, i], normal)
     return result / np.maximum(np.linalg.norm(result, axis=1, keepdims=True), 1e-12)
+
+
+def has_joints(path):
+    return "skins" in _read(path)[0]
+
+
+def gloves(path, tail):
+    """Skin of one hand out of the arms of a figure, for Hand(skin=...): points, weights for the bones of the hand, normals. And its triangles."""
+    document, binary = _read(path)
+    skin = document["skins"][0]
+    bones = [document["nodes"][i].get("name") for i in skin["joints"]]
+    wanted = [f"hand{tail}"] + [f"hand_{finger}_{i}{tail}" for finger in ("thumb", *FINGERS) for i in (1, 2, 3)]
+    name = "right" if tail == "_r" else "left"
+    node = next(node for node in document["nodes"] if node.get("name") == name and "mesh" in node)
+    points, weights, normals, triangles, count = [], [], [], [], 0
+    for primitive in document["meshes"][node["mesh"]]["primitives"]:
+        fields = primitive["attributes"]
+        place, normal = (_values(document, binary, fields[key]).astype(float) for key in ("POSITION", "NORMAL"))
+        bone, share = _values(document, binary, fields["JOINTS_0"]).astype(int), _values(document, binary, fields["WEIGHTS_0"]).astype(float)
+        table = np.zeros((len(place), len(bones)))
+        for k in range(4):
+            np.add.at(table, (np.arange(len(place)), bone[:, k]), share[:, k])
+        points.append(place)
+        normals.append(normal)
+        weights.append(table)
+        triangles.append(_values(document, binary, primitive["indices"]).reshape(-1, 3).astype(np.int64) + count)
+        count += len(place)
+    points, normals = (np.concatenate(rows) @ np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], float) for rows in (points, normals))
+    weights, triangles = np.concatenate(weights), np.concatenate(triangles)
+    mine = np.stack([weights[:, bones.index(bone)] for bone in wanted], axis=1)
+    used = np.nonzero(mine.sum(1) > 0.5)[0]
+    number = np.full(len(points), -1)
+    number[used] = np.arange(len(used))
+    triangles = number[triangles]
+    return points[used], mine[used], normals[used], triangles[(triangles >= 0).all(1)]

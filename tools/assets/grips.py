@@ -219,7 +219,7 @@ def on_shell(right):
 def extra_grips(name, path):
     """{grip: (hand, what, what it holds)} for reloading: "magazine", "handle", "handle_right" and "shell"."""
     shapes, _ = hands.read_model(path)
-    parts = {part: points for part, (points, _) in shapes.items()}
+    parts = {part: hands.samples(points, triangles, 0.004) for part, (points, triangles) in shapes.items()}
     whole = hands.solid(path)
     result = {}
     if "magazine" in parts:
@@ -248,6 +248,10 @@ def extra_grips(name, path):
         result["handle_right" if right else "handle"] = ("_r" if right else "_l", on_knob(bolt, right), whole)
     elif name in SLAPPED:
         result["handle"] = ("_l", on_side(whole), whole)
+    if "cover" in parts:
+        lid = parts["cover"]
+        middle = lid.min(0) / 2 + lid.max(0) / 2
+        result["cover"] = ("_l", grab((-0.004, middle[1] + 0.03, np.percentile(lid[:, 2], 80)), (0.72, 0.60, -0.15), (0.35, 0, -0.95), HOOK, {**PADS, "thumb_3": 0.4, **PALM}, (-0.30, -0.05, -0.02), reach=0.03), whole)
     if name in SHELL:
         right = name == "sniper_lever"
         radius, length = {"sniper_lever": (0.0075, 0.06), "grenade_launcher": (0.02, 0.09), "crossbow": (0.005, 0.2), "pistol_revolver": (0.017, 0.034)}.get(name, (0.0105, 0.066))
@@ -356,7 +360,7 @@ def fit(hand, what, weapon, blocked=(), start=None):
             pose = found.x
         if best is None or found.cost < best[0]:
             best = (found.cost, pose)
-    return best[1], report(hand, best[1], weapon, blocked, pads)
+    return best[1], {**report(hand, best[1], weapon, blocked, pads), "point": point}
 
 
 def report(hand, pose, weapon, blocked, pads):
@@ -374,7 +378,10 @@ PAIR = 0.34
 
 def hand_of(tail):
     if tail not in HANDS:
-        HANDS[tail] = hands.Hand(tail)
+        # The gloves of both sides at once, so that neither of them goes into a weapon.
+        folder = os.path.join(BASE, "..", "characters")
+        skins = [hands.gloves(os.path.join(folder, file), tail)[:3] for file in ("raider_arms.glb", "operator_arms.glb") if hands.has_joints(os.path.join(folder, file))]
+        HANDS[tail] = hands.Hand(tail, tuple(np.concatenate(rows) for rows in zip(*skins)) if skins else None)
     return HANDS[tail]
 
 
@@ -434,15 +441,15 @@ def quaternion(turned):
 GAME = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], float)
 
 
-def written(hand, pose, start_turn):
+def written(hand, pose, start_turn, mark=None):
     hand.start_turn = start_turn
-    return {"side": "right" if hand.tail == "_r" else "left", "at": numbers(GAME @ pose[:3]), "turn": numbers(quaternion(hand.base(pose))),
+    return {"side": "right" if hand.tail == "_r" else "left", "at": numbers(GAME @ pose[:3]), "turn": numbers(quaternion(hand.base(pose))), **({} if mark is None else {"mark": numbers(GAME @ mark)}),
             "fingers": [numbers(quaternion(matrix), 3) for matrix in hand.turns(pose)[1:]]}
 
 
 def told(name):
     lines, found = [], poses_of(name)
-    rows = [f'  "{grip}": ' + json.dumps(written(hand, pose, start_turn)) for grip, (hand, pose, _, start_turn) in found.items()]
+    rows = [f'  "{grip}": ' + json.dumps(written(hand, pose, start_turn, report["point"] if grip == "support" else None)) for grip, (hand, pose, report, start_turn) in found.items()]
     if WEAPONS[name].get("support") == "mirror":
         # The other pistol is a copy to the left.
         hand, pose, _, start_turn = found["grip"]

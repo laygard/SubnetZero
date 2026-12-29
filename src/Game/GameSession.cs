@@ -733,6 +733,12 @@ public sealed partial class GameSession : Node3D
         PlayFireMode(state);
         var turned = new Vector2(Mathf.Wrap(m_Yaw - m_LookBefore.X, -Mathf.Pi, Mathf.Pi), m_Pitch - m_LookBefore.Y);
         m_LookBefore = new Vector2(m_Yaw, m_Pitch);
+        if (reloading && m_ViewModel.HandsAreQuiet && m_Handling.Playing)
+        {
+            // A round is still in the chamber, so nobody pulls a handle.
+            m_Handling.Stop();
+        }
+
         m_ViewModel.Update(new ViewFrame(state, m_Client.ActiveWeapon, m_Client.Session.TickRate, alpha, turned, Hidden: !m_Client.Alive || m_Disguise is not null), delta);
     }
 

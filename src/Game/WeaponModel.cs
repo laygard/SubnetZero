@@ -29,6 +29,7 @@ public sealed partial class WeaponModel : Node3D
     private readonly MovingPart? m_Barrels;
     private readonly MovingPart? m_Spinning;
     private readonly MovingPart? m_Round;
+    private readonly MovingPart? m_Cover;
     private float m_SinceShot = LongAgo;
     private float m_Turned;
     private float m_SpinAngle;
@@ -66,10 +67,13 @@ public sealed partial class WeaponModel : Node3D
             m_Barrels = PartOf("barrels");
             m_Spinning = PartOf("spinning");
             m_Round = PartOf("round");
+            m_Cover = PartOf("cover");
             Magazine = PartOf("magazine");
         }
 
-        float top = m_Model is null ? 0.07f : BoundsOf(m_Model).End.Y;
+        Aabb whole = m_Model is null ? new Aabb(new Vector3(0, 0, -0.5f), new Vector3(0, 0.07f, 0.55f)) : BoundsOf(m_Model);
+        Stock = whole.End.Z;
+        float top = whole.End.Y;
         Sight = weapon.Aim?.Sight is { Length: 3 } sight ? new Vector3(sight[0], sight[1], sight[2])
             : PositionOf("sight") ?? new Vector3(Muzzle.X, Mathf.Max(top, Muzzle.Y) + 0.004f, small ? 0.03f : 0.05f);
         EjectPoint = PositionOf("eject") ?? (small ? new Vector3(0.014f, 0.057f, -0.03f) : new Vector3(0.024f, 0.057f, -0.05f));
@@ -90,6 +94,9 @@ public sealed partial class WeaponModel : Node3D
     /// <summary>The eye looks through this point while aiming.</summary>
     public Vector3 Sight { get; }
 
+    /// <summary>From the grip to the end of the stock.</summary>
+    public float Stock { get; }
+
     /// <summary>Where empty cases leave the weapon.</summary>
     public Vector3 EjectPoint { get; }
 
@@ -101,6 +108,9 @@ public sealed partial class WeaponModel : Node3D
 
     /// <summary>The thing in the barrel of weapons that show it, for example the bolt of a crossbow.</summary>
     public MovingPart? Round => m_Round;
+
+    /// <summary>Lid over the belt of a machine gun.</summary>
+    public MovingPart? Cover => m_Cover;
 
     /// <summary>What the hand has to pull before the next shot.</summary>
     public MovingPart? Handle => m_Pump ?? m_Lever ?? m_Bolt;
@@ -132,6 +142,9 @@ public sealed partial class WeaponModel : Node3D
     /// <summary>0 to 1: the drum swings out or the barrels fold down.</summary>
     public float Opened { get; set; }
 
+    /// <summary>0 to 1: the lid over the belt stands up.</summary>
+    public float CoverOpened { get; set; }
+
     /// <summary>0 to 1, speed of turning barrels.</summary>
     public float Spin { get; set; }
 
@@ -148,6 +161,42 @@ public sealed partial class WeaponModel : Node3D
 
     /// <summary>Time from the shot until the empty case comes out.</summary>
     public float EjectDelay => CyclesByHand ? CycleStart + (CycleSeconds * 0.4f) : 0.012f;
+
+    /// <summary>0 to 1, how close the hand has to be to a handle that is worked between two shots. It gets there before the handle moves.</summary>
+    public float Reach
+    {
+        get
+        {
+            float lead = Mathf.Min(0.14f, CycleStart * 0.8f);
+            float end = CycleStart + CycleSeconds;
+            return m_SinceShot >= end + 0.2f ? 0 : Mathf.SmoothStep(CycleStart - lead, CycleStart, m_SinceShot) * (1 - Mathf.SmoothStep(end, end + 0.2f, m_SinceShot));
+        }
+    }
+
+    /// <summary>How the handle has moved away from its rest when it is pulled this far.</summary>
+    public Transform3D HandleOffset(float pull)
+    {
+        if (m_Weapon.Cycle == WeaponCycle.Bolt)
+        {
+            // First up, then back.
+            float up = Mathf.Clamp(pull / 0.3f, 0, 1);
+            float back = Mathf.Clamp((pull - 0.3f) / 0.7f, 0, 1);
+            return MovingPart.Turned(new Vector3(0, Muzzle.Y, 0), Vector3.Back, up, new Vector3(0, 0, back * 0.075f));
+        }
+
+        // A lever hangs at its upper front end.
+        return m_Pump is not null ? new Transform3D(Basis.Identity, new Vector3(0, 0, pull * 0.085f))
+            : m_Lever is not null ? MovingPart.Turned(new Vector3(0, m_Lever.Bounds.End.Y, m_Lever.Bounds.Position.Z), Vector3.Right, pull * 0.75f, Vector3.Zero)
+            : new Transform3D(Basis.Identity, new Vector3(0, 0, pull * (m_Weapon.Slot == 2 ? 0.03f : 0.045f)));
+    }
+
+    /// <summary>The same for barrels that fold down.</summary>
+    public Transform3D BarrelsOffset(float opened) => m_Barrels is null ? Transform3D.Identity
+        : MovingPart.Turned(new Vector3(0, m_Barrels.Bounds.Position.Y + 0.01f, m_Barrels.Bounds.End.Z - 0.035f), Vector3.Right, -0.55f * opened, Vector3.Zero);
+
+    /// <summary>The same for the lid, which has its hinge at the front.</summary>
+    public Transform3D CoverOffset(float opened) => m_Cover is null ? Transform3D.Identity
+        : MovingPart.Turned(new Vector3(0, m_Cover.Bounds.Position.Y + 0.005f, m_Cover.Bounds.Position.Z), Vector3.Right, -1.15f * opened, Vector3.Zero);
 
     /// <summary>The muzzle of the next shot.</summary>
     public Vector3 NextMuzzle()
@@ -170,25 +219,13 @@ public sealed partial class WeaponModel : Node3D
             : CyclesByHand ? BackAndForth((m_SinceShot - CycleStart) / CycleSeconds)
             : BackAndForth(m_SinceShot / Mathf.Min(SelfCycleSeconds, ShotSeconds * 0.85f));
         Pull = Mathf.Max(Mathf.Max(shot, PulledByHand), HeldOpen ? 0.9f : 0);
-        if (m_Weapon.Cycle == WeaponCycle.Bolt)
+        (m_Weapon.Cycle == WeaponCycle.Bolt ? m_Bolt : Handle)?.Place(HandleOffset(Pull));
+        if (m_Bolt is not null && Handle != m_Bolt)
         {
-            // First up, then back.
-            float up = Mathf.Clamp(Pull / 0.3f, 0, 1);
-            float back = Mathf.Clamp((Pull - 0.3f) / 0.7f, 0, 1);
-            m_Bolt?.Turn(new Vector3(0, Muzzle.Y, 0), Vector3.Back, up, new Vector3(0, 0, back * 0.075f));
-        }
-        else
-        {
-            m_Bolt?.Move(new Vector3(0, 0, Pull * (m_Weapon.Slot == 2 ? 0.03f : 0.045f)));
+            m_Bolt.Move(new Vector3(0, 0, Pull * 0.045f));
         }
 
-        m_Pump?.Move(new Vector3(0, 0, Pull * 0.085f));
-        if (m_Lever is not null)
-        {
-            // It hangs at its upper front end.
-            m_Lever.Turn(new Vector3(0, m_Lever.Bounds.End.Y, m_Lever.Bounds.Position.Z), Vector3.Right, Pull * 0.75f, Vector3.Zero);
-        }
-
+        m_Cover?.Place(CoverOffset(CoverOpened));
         if (m_Cylinder is not null)
         {
             float turn = m_Turned - (Mathf.Tau / 6 * (1 - Mathf.Clamp(m_SinceShot / 0.12f, 0, 1)));
@@ -196,11 +233,7 @@ public sealed partial class WeaponModel : Node3D
             m_Cylinder.Turn(m_Cylinder.Bounds.GetCenter(), Vector3.Back, turn, new Vector3(-side, -side * 0.3f, 0) * Opened);
         }
 
-        if (m_Barrels is not null)
-        {
-            m_Barrels.Turn(new Vector3(0, m_Barrels.Bounds.Position.Y + 0.01f, m_Barrels.Bounds.End.Z - 0.035f), Vector3.Right, -0.55f * Opened, Vector3.Zero);
-        }
-
+        m_Barrels?.Place(BarrelsOffset(Opened));
         // Nobody tells how fast the barrels of the others turn, but while they shoot they do.
         float spin = Mathf.Max(Spin, KicksItself ? Mathf.Clamp(1.2f - (m_SinceShot * 1.5f), 0, 1) : 0);
         if (m_Spinning is not null && spin > 0)
@@ -271,11 +304,19 @@ public sealed class MovingPart(Node3D node, Aabb bounds, bool isGenerated)
 
     public bool IsGenerated => isGenerated;
 
+    /// <summary>How far it is away from its rest, seen from the weapon.</summary>
+    public Transform3D Offset => node.Transform * m_Rest.AffineInverse();
+
     public void Move(Vector3 offset) => node.Transform = new Transform3D(m_Rest.Basis, m_Rest.Origin + offset);
 
-    public void Turn(Vector3 pivot, Vector3 axis, float angle, Vector3 offset)
+    /// <param name="by">Seen from the weapon.</param>
+    public void Place(Transform3D by) => node.Transform = by * m_Rest;
+
+    public void Turn(Vector3 pivot, Vector3 axis, float angle, Vector3 offset) => Place(Turned(pivot, axis, angle, offset));
+
+    public static Transform3D Turned(Vector3 pivot, Vector3 axis, float angle, Vector3 offset)
     {
         var turn = new Basis(axis, angle);
-        node.Transform = new Transform3D(turn * m_Rest.Basis, pivot + (turn * (m_Rest.Origin - pivot)) + offset);
+        return new Transform3D(turn, pivot - (turn * pivot) + offset);
     }
 }
