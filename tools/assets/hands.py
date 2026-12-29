@@ -39,7 +39,11 @@ def read_model(path):
                 triangles.append(_values(document, binary, primitive["indices"]).reshape(-1, 3).astype(np.int64) + count)
                 count += len(corners)
             points = np.concatenate(points) @ here[:3, :3].T + here[:3, 3]
-            shapes[name if name in PARTS else "body"] = (np.stack([points[:, 0], -points[:, 2], points[:, 1]], axis=1), np.concatenate(triangles))
+            points, triangles = np.stack([points[:, 0], -points[:, 2], points[:, 1]], axis=1), np.concatenate(triangles)
+            key = name if name in PARTS else "body"
+            if key in shapes:
+                triangles, points = np.concatenate([shapes[key][1], triangles + len(shapes[key][0])]), np.concatenate([shapes[key][0], points])
+            shapes[key] = (points, triangles)
         else:
             marks[name] = np.array([here[0, 3], -here[2, 3], here[1, 3]])
         for child in node.get("children", []):

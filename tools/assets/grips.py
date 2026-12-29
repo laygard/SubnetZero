@@ -1,0 +1,470 @@
+"""Finds how both hands hold every weapon, and writes it next to the models as <weapon>.grips.json.
+
+Usage: python3.13 grips.py [weapon ...]
+For every grip the wrist and all finger joints are moved until the skin lies on the surface without going into it. What a hand should do,
+for example "from below the guard, 26 cm in front of the grip", stands in SPECS. The game reads the files in HandPoses.cs.
+"""
+import json
+import math
+import multiprocessing
+import os
+import sys
+
+import numpy as np
+from scipy.optimize import least_squares
+from scipy.spatial import cKDTree
+
+import hands
+from motion import turn, unit
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+BASE = os.path.join(HERE, "..", "..", "mods", "base", "assets", "weapons")
+FUN = os.path.join(HERE, "..", "..", "mods", "fun", "assets")
+
+# Fingers: (knuckle, to the side, second, last) for index to pinky, then the thumb.
+AROUND_GRIP = [40, 0, 62, 40] * 4 + [15, 0, 20, 20]
+HOOK = [30, 0, 52, 32] * 4 + [0, 0, 15, 15]
+FIST = [58, 0, 76, 40] * 4 + [25, 0, 30, 30]
+FLAT = [16, 0, 26, 16] * 4 + [0, 0, 10, 10]
+PINCH = [52, 0, 40, 22] * 2 + [58, 0, 50, 30] * 2 + [30, 0, 22, 18]
+PADS = {name: 1.0 for name in ("index_2", "index_3", "middle_2", "middle_3", "ring_2", "ring_3", "pinky_2", "pinky_3", "thumb_3")}
+FIRST = {"middle_1": 0.4, "ring_1": 0.4, "pinky_1": 0.4}
+PALM = {"palm_front": 0.8, "palm_thumb": 0.8, "palm_heel": 0.6}
+
+
+def grab(point, along, palm, fingers, pads, elbow, **more):
+    """One grip: the point in the middle of the hand, the direction of the hand and of the palm, first idea for the fingers and which parts should touch."""
+    return dict(point=point, along=along, palm=palm, fingers=fingers, pads=pads, elbow=elbow, **more)
+
+
+RIGHT_ELBOW, LEFT_ELBOW = (0.15, -0.26, -0.20), (-0.22, 0.0, -0.20)
+
+
+def pistol_grip(trigger=(0.0418, -0.004), y=0.002, z=-0.033, lean=17.0, elbow=RIGHT_ELBOW, **more):
+    """Firing hand: as high as possible, three fingers around the grip, the first one on the trigger."""
+    a = math.radians(lean)
+    pads = {**{k: v for k, v in PADS.items() if not k.startswith("index")}, **FIRST, **PALM}
+    return grab((0, y, z), (0.05, math.cos(a), math.sin(a)), (-1, 0.05, 0), AROUND_GRIP, pads, elbow, trigger=trigger, pull=(0, 0.25, 1), **more)
+
+
+def stock_wrist(trigger, y=-0.02, z=0.02, down=38.0, elbow=(0.24, -0.22, -0.10), **more):
+    """Firing hand on the neck of a wooden stock, the thumb goes over it."""
+    a = math.radians(down)
+    pads = {**{k: v for k, v in PADS.items() if not k.startswith("index")}, **FIRST, "palm_front": 0.8, "palm_thumb": 1.0, "palm_heel": 0.5}
+    return grab((0, y, z), (-0.12, math.cos(a), -math.sin(a)), (-0.93, 0.05, -0.30), HOOK, pads, elbow, trigger=trigger, **more)
+
+
+def below(y, z=None, elbow=LEFT_ELBOW, roll=0.0, **more):
+    """Second hand under a guard or a wooden stock: palm up, fingers on the right side, thumb on the left."""
+    r = math.radians(roll)
+    pads = {**PADS, "index_1": 0.4, **FIRST, **PALM}
+    return grab((0, y, z), (0.66, 0.72, 0.12), (0.30 + math.sin(r), -0.22, 0.92), HOOK, pads, elbow, under=True, **more)
+
+
+def front_grip(y, z=-0.03, elbow=LEFT_ELBOW, lean=6.0, **more):
+    """Second hand around an upright handle."""
+    a = math.radians(lean)
+    pads = {**PADS, "index_1": 0.4, **FIRST, **PALM}
+    return grab((0, y, z), (0.12, math.cos(a), math.sin(a)), (1, -0.08, 0), FIST, pads, elbow, pull=(0, 0, 1), **more)
+
+
+def two_hands(elbow=(-0.26, -0.22, -0.20), z=-0.05, **more):
+    """Second hand at a pistol: fills the free side of the grip, the fingers lie on those of the firing hand, both thumbs show forward."""
+    pads = {**PADS, "index_1": 0.4, **FIRST, "palm_front": 0.4, "palm_thumb": 1.0, "palm_heel": 1.0}
+    return grab((-0.004, 0.018, z), (0.52, 0.84, 0.05), (0.86, -0.50, 0.05), HOOK, pads, elbow, with_other=True, thumb_forward=True, **more)
+
+
+def handle_fist(y=-0.006, z=-0.001, **more):
+    """Fist around the handle of a blade or a tool, which lies along the weapon."""
+    a = math.radians(68)
+    pads = {**PADS, "index_1": 0.4, **FIRST, **PALM}
+    return grab((0, y, z), (0, math.cos(a), -math.sin(a)), (-1, 0, 0), FIST, pads, None, **more)
+
+
+TWO, BLADE = {"grip": pistol_grip(), "support": two_hands()}, {"grip": handle_fist()}
+WEAPONS = {
+    "pistol_standard": TWO, "pistol_burst": TWO, "pistol_silenced": TWO,
+    "pistol_revolver": {"grip": pistol_grip(trigger=(0.0305, -0.004), y=-0.012, z=-0.02, lean=20), "support": two_hands(z=-0.04)},
+    "pistol_auto": {"grip": pistol_grip(), "support": front_grip(0.101, -0.022)},
+    "pistol_dual": {"grip": pistol_grip(), "support": "mirror"},
+    "taser": {"grip": pistol_grip(trigger=(0.047, 0.0), z=-0.028, lean=12), "support": two_hands(z=-0.042)},
+    "shotgun_pump": {"grip": stock_wrist((0.0188, -0.012), y=-0.04, z=0.008), "support": below(0.29)},
+    "shotgun_sawed": {"grip": pistol_grip(trigger=(0.032, -0.012), y=-0.02, z=-0.012, lean=30), "support": below(0.15)},
+    "shotgun_semi": {"grip": pistol_grip(trigger=(0.0418, -0.012)), "support": below(0.265)},
+    "shotgun_auto": {"grip": pistol_grip(), "support": below(0.285)},
+    "smg_compact": {"grip": pistol_grip(), "support": below(0.205)},
+    "smg_cheap": {"grip": pistol_grip(), "support": front_grip(0.112, -0.055, lean=2)},
+    "smg_fast": {"grip": pistol_grip(trigger=(0.0418, 0.003)), "support": front_grip(0.105, -0.022)},
+    "smg_silenced": {"grip": pistol_grip(), "support": below(0.2)},
+    "smg_large": {"grip": pistol_grip(), "support": below(0.22)},
+    "smg_piercing": {"grip": pistol_grip(), "support": front_grip(0.17, -0.028)},
+    "rifle_allround": {"grip": pistol_grip(), "support": front_grip(0.289, -0.005)},
+    "rifle_heavy": {"grip": pistol_grip(trigger=(0.0418, -0.006)), "support": below(0.29)},
+    "rifle_budget": {"grip": pistol_grip(), "support": below(0.275)},
+    "rifle_budget_b": {"grip": pistol_grip(), "support": below(0.2)},
+    "rifle_burst": {"grip": pistol_grip(), "support": below(0.285)},
+    "rifle_silenced": {"grip": pistol_grip(), "support": front_grip(0.249, -0.01)},
+    "rifle_scoped": {"grip": pistol_grip(), "support": below(0.29)},
+    "sniper_light": {"grip": stock_wrist((0.0188, -0.014), y=-0.055, z=0.0), "support": below(0.265)},
+    "sniper_heavy": {"grip": pistol_grip(trigger=(0.0418, -0.01)), "support": below(0.26)},
+    "sniper_auto": {"grip": pistol_grip(), "support": below(0.285)},
+    "sniper_auto_b": {"grip": pistol_grip(), "support": below(0.285)},
+    "sniper_lever": {"grip": stock_wrist((0.0188, -0.012), y=-0.05, z=0.0, down=32), "support": below(0.24)},
+    "mg_light": {"grip": pistol_grip(), "support": below(0.265)},
+    "mg_medium": {"grip": pistol_grip(trigger=(0.041, -0.018)), "support": front_grip(0.254, -0.036)},
+    "mg_heavy": {"grip": pistol_grip(trigger=(0.041, -0.02), elbow=(0.12, -0.24, 0.0)), "support": "carry"},
+    "crossbow": {"grip": pistol_grip(trigger=(0.0418, -0.006)), "support": below(0.21)},
+    "grenade_launcher": {"grip": pistol_grip(trigger=(0.0418, -0.006)), "support": front_grip(0.288, -0.028)},
+    "flamethrower": {"grip": pistol_grip(trigger=(0.0418, -0.005)), "support": front_grip(0.2405, -0.018)},
+    "knife": BLADE, "machete": BLADE, "crowbar": BLADE, "axe": BLADE, "butter_knife": BLADE, "throwing_knife": BLADE,
+}
+# Grenades lie in the hand with the lever below the thumb.
+BALL = {"grip": grab((0, 0, -0.012), (-0.10, 0.96, 0.25), (-1, 0.05, 0), HOOK, {**PADS, "index_1": 0.4, **FIRST, **PALM}, None)}
+WEAPONS.update({f"grenade_{kind}": BALL for kind in ("frag", "flash", "smoke", "fire", "sticky", "decoy")})
+FUNNY = {
+    "paint_gun": {"grip": pistol_grip(), "support": front_grip(0.105, -0.03)}, "confetti_cannon": {"grip": pistol_grip(), "support": front_grip(0.19, -0.03)},
+    "potato_launcher": {"grip": pistol_grip(), "support": front_grip(0.26, -0.03)}, "rubber_chicken": BLADE,
+}
+WEAPONS.update(FUNNY)
+
+
+def folder_of(name):
+    return FUN if name in FUNNY else BASE
+
+
+# What the hands do while reloading. Everything else follows from the parts of the model, see extra_grips.
+BOXES = ("mg_medium", "mg_heavy", "flamethrower")
+DRUMS = ("mg_light", "shotgun_auto")
+SLAPPED = ("rifle_budget_b", "rifle_burst", "rifle_silenced", "smg_fast", "smg_piercing")
+SHELL = {"shotgun_pump", "shotgun_semi", "shotgun_sawed", "sniper_lever", "grenade_launcher", "crossbow", "pistol_revolver"}
+
+
+def on_magazine(points, elbow=(-0.24, -0.12, -0.36)):
+    """Second hand around a box magazine: the palm on the left, the fingers around the front edge."""
+    low = points[:, 2].min()
+    height = low + min(0.05, (points[:, 2].max() - low) * 0.42)
+    ring = points[np.abs(points[:, 2] - height) < 0.03]
+    above = points[np.abs(points[:, 2] - height - 0.05) < 0.02]
+    slope = (above[:, 1].mean() - ring[:, 1].mean()) / 0.05 if len(above) else 0
+    a = math.atan(slope)
+    pads = {**{k: v for k, v in PADS.items() if k != "thumb_3"}, "thumb_3": 0.7, **FIRST, "palm_front": 1.0, "palm_thumb": 0.8, "palm_heel": 0.4}
+    short = points[:, 2].max() - low < 0.05
+    if short:
+        height, a = low + 0.002, 0
+    return grab((ring[:, 0].mean(), (ring[:, 1].min() + ring[:, 1].max()) / 2, height), (0.30, math.cos(a), -math.sin(a) + 0.12), (0.95, -0.30, 0), FIST if short else HOOK, pads, elbow, reach=0.03, stiff=4 if short else 1)
+
+
+def on_drum(points, elbow=(-0.26, -0.06, -0.38)):
+    """Across the narrow side of a drum from below on the left, the fingers on the front plate."""
+    middle, low = (points.min(0) + points.max(0)) / 2, points[:, 2].min()
+    radius = np.ptp(points[:, 0]) / 2
+    center = np.array([middle[0], middle[1], low + radius])
+    way = unit(np.array([-0.60, 0, -0.80]))
+    pads = {**PADS, "index_1": 0.4, **FIRST, "palm_front": 1.0, "palm_thumb": 0.6, "palm_heel": 0.6}
+    return grab(center + way * (radius - 0.004) + (0, 0.012, 0), (0.14, 0.98, 0.04), -way, HOOK, pads, elbow, reach=0.024)
+
+
+def on_box(points, elbow=(-0.24, -0.10, -0.42)):
+    """Flat hand under a heavy box."""
+    low, high = points.min(0), points.max(0)
+    pads = {**PADS, "thumb_3": 0.4, "index_1": 0.5, **FIRST, **PALM}
+    return grab(((low[0] + high[0]) / 2 - 0.012, (low[1] + high[1]) / 2, low[2] + 0.004), (0.70, 0.66, 0.05), (0.05, 0, 1), FLAT, pads, elbow, reach=0.026)
+
+
+def on_foot(points):
+    """Magazine of a pistol: its foot lies in the palm, the first finger along the front."""
+    low, high = points.min(0), points.max(0)
+    pads = {"index_2": 0.6, "middle_2": 1.0, "middle_3": 0.8, "ring_2": 0.8, "ring_3": 0.6, "pinky_2": 0.4, "thumb_3": 0.8, "palm_front": 1.0, "palm_heel": 0.5}
+    return grab(((low[0] + high[0]) / 2, (low[1] + high[1]) / 2, low[2] + 0.004), (0.42, 0.80, 0.42), (0.30, -0.30, 0.90), HOOK, pads, (-0.20, -0.16, -0.36), reach=0.024)
+
+
+def on_knob(points, right):
+    """Two fingers hook in front of a charging handle and pull it back."""
+    low, high = points.min(0), points.max(0)
+    side = 1 if right else -1
+    outer = high[0] if right else low[0]
+    pads = {"index_2": 1.0, "index_3": 0.6, "middle_2": 0.4, "thumb_3": 0.2}
+    return grab((outer - side * 0.010, high[1] + 0.004, (low[2] + high[2]) / 2 - 0.008), (-side * 0.36, 0.76, 0.54), (-side * 0.80, -0.55, 0.24), [44, 0, 72, 30, 52, 0, 80, 36, 60, 0, 84, 40, 66, 0, 84, 40, 20, 0, 25, 25], pads,
+                (side * 0.22, -0.26, -0.14), reach=0.020, ahead=0.092, stiff=4)
+
+
+def on_bolt(points):
+    """Right hand at the handle of a bolt-action rifle: the ball lies between the first two fingers and the thumb."""
+    ball = points[points[:, 0] > points[:, 0].max() - 0.016].mean(0)
+    pads = {"index_2": 0.9, "index_3": 0.6, "middle_2": 0.9, "middle_3": 0.5, "palm_front": 0.4, "thumb_3": 0.8}
+    return grab(ball, (-0.35, 0.90, 0.25), (-0.72, -0.15, 0.67), [42, 0, 64, 30, 46, 0, 68, 32, 54, 0, 72, 34, 60, 0, 74, 36, 15, 0, 20, 15], pads, (0.24, -0.26, -0.12), reach=0.022, ahead=0.086, stiff=4)
+
+
+def on_slide(points):
+    """Over the back of the slide of a pistol: palm on top, fingers on the right, thumb behind."""
+    top, back = points[:, 2].max(), points[:, 1].min()
+    pads = {"index_2": 0.8, "index_3": 1.0, "middle_2": 0.8, "middle_3": 1.0, "ring_2": 0.6, "ring_3": 0.6, "palm_front": 1.0, "thumb_3": 0.7}
+    return grab((0, back + 0.032, top - 0.010), (0.88, 0.36, -0.10), (0.05, 0.05, -1), HOOK, pads, (-0.30, -0.10, 0.02), reach=0.026)
+
+
+def on_side(weapon):
+    """The flat hand hits the catch of the bolt on the left side of the receiver."""
+    hit = weapon.along((-0.2, 0.055, 0.03), (1, 0, 0))
+    pads = {"palm_front": 1.0, "palm_thumb": 0.7, "palm_heel": 0.5, "middle_1": 0.4, "index_1": 0.4}
+    return grab(hit + (0.002, 0, 0), (0.25, 0.75, 0.60), (1, -0.1, 0), FLAT, pads, (-0.26, -0.12, -0.18), reach=0.026)
+
+
+def on_shell(right):
+    """A cartridge that lies along the barrel, the middle of it at zero: on the first two fingers, the thumb pushes from behind."""
+    side = 1 if right else -1
+    pads = {"index_3": 1.0, "middle_3": 1.0, "middle_2": 0.4, "thumb_3": 1.0}
+    return grab((0, -0.004, 0), (-side * 0.45, 0.62, 0.64), (-side * 0.35, 0.25, 0.90) if not right else (-0.90, 0.25, 0.35), PINCH, pads, (side * 0.18, -0.24, -0.24), reach=0.036, ahead=0.115)
+
+
+def extra_grips(name, path):
+    """{grip: (hand, what, what it holds)} for reloading: "magazine", "handle", "handle_right" and "shell"."""
+    shapes, _ = hands.read_model(path)
+    parts = {part: points for part, (points, _) in shapes.items()}
+    whole = hands.solid(path)
+    result = {}
+    if "magazine" in parts:
+        points = parts["magazine"]
+        alone = hands.solid(path, "magazine")
+        if name == "taser":
+            result["magazine"] = ("_l", {**on_slide(points), "point": (0, points[:, 1].mean(), points[:, 2].max() - 0.012), "along": (0.75, -0.30, -0.1), "elbow": (-0.30, -0.05, -0.10)}, alone)
+        elif name.startswith("pistol"):
+            points = points[points[:, 0] > -0.1]
+            result["magazine"] = ("_l", on_foot(points), whole)
+        elif name in DRUMS:
+            result["magazine"] = ("_l", on_drum(points), whole)
+        elif name in BOXES:
+            result["magazine"] = ("_l", on_box(points), whole)
+        elif name == "smg_large":
+            result["magazine"] = ("_l", below(0.24, elbow=(-0.24, 0.02, -0.34)), alone)
+        else:
+            result["magazine"] = ("_l", on_magazine(points), whole)
+    bolt = parts.get("bolt")
+    if name.startswith("pistol") and bolt is not None and name != "pistol_dual":
+        result["handle"] = ("_l", on_slide(bolt), whole)
+    elif name in ("sniper_light", "sniper_heavy"):
+        result["handle_right"] = ("_r", on_bolt(bolt), whole)
+    elif bolt is not None:
+        right = bolt[:, 0].mean() > 0
+        result["handle_right" if right else "handle"] = ("_r" if right else "_l", on_knob(bolt, right), whole)
+    elif name in SLAPPED:
+        result["handle"] = ("_l", on_side(whole), whole)
+    if name in SHELL:
+        right = name == "sniper_lever"
+        radius, length = {"sniper_lever": (0.0075, 0.06), "grenade_launcher": (0.02, 0.09), "crossbow": (0.005, 0.2), "pistol_revolver": (0.017, 0.034)}.get(name, (0.0105, 0.066))
+        result["shell"] = ("_r" if right else "_l", on_shell(right), Rod(radius, length))
+    return result
+
+
+class Rod:
+    """A round thing along the barrel, with its middle at zero."""
+
+    def __init__(self, radius, length):
+        self.radius, self.length = radius, length
+
+    def __call__(self, points):
+        aside = np.hypot(points[:, 0], points[:, 2]) - self.radius
+        ahead = np.abs(points[:, 1]) - self.length / 2
+        return np.where((aside > 0) & (ahead > 0), np.hypot(aside, ahead), np.maximum(aside, ahead))
+
+
+class Skins:
+    """The posed other hand as something that is in the way: the side of the nearest skin says what is inside."""
+
+    def __init__(self, hand, pose):
+        self.points = hand.skin(pose)
+        turns, base = hand.turns(pose), hand.base(pose)
+        self.normals = np.stack([base @ turns[owner] @ normal for owner, normal in zip(hand.owner, hand.normals)])
+        self.tree = cKDTree(self.points)
+
+    def __call__(self, points):
+        far, near = self.tree.query(points, k=3)
+        way = points[:, None] - self.points[near]
+        beside = np.einsum("ijk,ijk->ij", way, self.normals[near]).mean(1)
+        return np.where(far[:, 0] > 0.02, far[:, 0], np.where(beside > 0, np.minimum(far[:, 0], np.maximum(beside, 0)), np.maximum(beside, -0.02)))
+
+
+def fit(hand, what, weapon, blocked=(), start=None):
+    """Moves one hand into its grip. weapon: what it holds, blocked: what is only in the way."""
+    along, palm = unit(np.array(what["along"], float)), np.array(what["palm"], float)
+    palm = unit(palm - along * (palm @ along))
+    point = np.array([0 if v is None else v for v in what["point"]], float)
+    across = np.cross(along, palm) * hand.side
+    if what.get("under"):
+        # Under the guard: from the lowest place in the middle, the hand comes from below.
+        hit = weapon.along((point[0], point[1], -0.25), (0, 0, 1), 0.5)
+        point[2] = hit[2] + 0.012
+    hand.start_turn = hand.aim(along, palm)
+    pose = np.zeros(hand.SIZE)
+    pose[:3] = point - along * what.get("ahead", 0.076) - palm * what.get("reach", 0.034)
+    pose[6:] = what["fingers"]
+    if start is not None:
+        pose = start.copy()
+    trigger = what.get("trigger")
+    if trigger is not None:
+        pose[6:10] = [24, 0, 34, 20]
+    if what.get("thumb_forward"):
+        pose[-4:] = [-15, -10, 5, 5]
+    first = pose.copy()
+    pads = [(hand.pads[name], weight, name) for name, weight in what["pads"].items() if len(hand.pads[name])]
+    tip = hand.pads["index_tip"]
+    elbow = None if what["elbow"] is None else np.array(what["elbow"], float)
+    pull = None if what.get("pull") is None else unit(np.array(what["pull"], float))
+    index = [i for i, name in enumerate(hand.names) if "index" in name]
+    free = ~np.isin(hand.owner, index)
+    stiff = np.r_[np.full(3, 60.0), np.full(3, 2.2), np.tile([0.022, 0.09, 0.022, 0.03], 4), [0.03, 0.04, 0.03, 0.03]]
+    stiff[6:22] *= what.get("stiff", 1)
+    if trigger is not None:
+        stiff[6:10] = 0.012
+
+    def rest(values, sharp):
+        skin = hand.skin(values)
+        deep = weapon(skin)
+        for other in blocked:
+            deep = np.minimum(deep, other(skin))
+        result = [np.maximum(0, -deep - 0.0004) * 1000 * sharp]
+        for rows, weight, name in pads:
+            far = np.sort(deep[rows])[:max(3, len(rows) // 3)]
+            result.append([weight * 16 * math.log1p(max(far.mean(), 0) * 50)])
+        if trigger is not None:
+            middle = skin[tip].mean(0)
+            goal = np.array([0.0015 * hand.side, trigger[0] + 0.006, trigger[1]])
+            result.append((middle - goal) * 1000 * 0.35)
+        if pull is not None:
+            result.append([((point - values[:3]) @ pull * 1000 + 40) * 0.05])
+        base = hand.base(values)
+        if elbow is not None:
+            way = base.T @ unit(elbow - values[:3])
+            back = -(way @ hand.along)
+            bend, aside = math.degrees(math.atan2(way @ hand.palm, back)), math.degrees(math.atan2(way @ hand.across, back))
+            result.append([max(0, abs(bend) - 35) * 0.12, max(0, aside - 14) * 0.15, max(0, -aside - 28) * 0.15])
+        result.append((values - first) * stiff)
+        return np.concatenate(result)
+
+    low, high = hand.LOW.copy(), hand.HIGH.copy()
+    scale = np.r_[np.full(3, 0.01), np.full(3, 0.15), np.full(20, 12.0)]
+    best = None
+    # From several places, because a finger that starts inside of the weapon may come out on the wrong side.
+    for back, out, thumb, open_ in ((0, 0, 0, 1), (0.018, 0.008, 0, 0.6), (0.008, 0.022, -25, 0.45), (0.02, 0.0, 25, 0.8)) if start is None else ((0, 0, 0, 1),):
+        pose = first.copy()
+        pose[:3] -= along * back + palm * out
+        pose[6:22] *= open_
+        pose[22] += thumb
+        for sharp in (0.25, 0.7, 1.6):
+            # First loosely, so that the hand can slip into place, then without going into the weapon.
+            pose = np.clip(pose, low + 1e-6, high - 1e-6)
+            found = least_squares(rest, pose, bounds=(low, high), args=(sharp,), x_scale=scale, diff_step=np.where(scale < 1, 1e-4, 2e-3), max_nfev=22)
+            pose = found.x
+        if best is None or found.cost < best[0]:
+            best = (found.cost, pose)
+    return best[1], report(hand, best[1], weapon, blocked, pads)
+
+
+def report(hand, pose, weapon, blocked, pads):
+    skin = hand.skin(pose)
+    deep = weapon(skin)
+    for other in blocked:
+        deep = np.minimum(deep, other(skin))
+    gaps = {name: float(np.sort(deep[rows])[:3].mean() * 1000) for rows, _, name in pads}
+    return dict(deep=float(max(0, -deep.min()) * 1000), who=hand.names[hand.owner[deep.argmin()]], gaps=gaps, touching=sum(gap < 2.5 for gap in gaps.values()) / len(gaps))
+
+
+HANDS = {}
+PAIR = 0.34
+
+
+def hand_of(tail):
+    if tail not in HANDS:
+        HANDS[tail] = hands.Hand(tail)
+    return HANDS[tail]
+
+
+def carry_handle(path):
+    """Heavy machine gun: over the handle on top, from the left and above."""
+    pads = {**PADS, "index_1": 0.4, **FIRST, **PALM}
+    return grab((0, 0.105, 0.124), (0.80, 0.25, -0.35), (0.35, -0.05, -0.93), FIST, pads, (-0.26, -0.12, 0.22))
+
+
+def poses_of(name, only=None):
+    """{grip: (hand, pose, report)} of one weapon."""
+    path = os.path.join(folder_of(name), name + ".glb")
+    weapon = hands.solid(path)
+    result = {}
+    for grip, what in WEAPONS[name].items():
+        if only and grip not in only:
+            continue
+        hand = hand_of("_r" if grip == "grip" else "_l")
+        blocked = []
+        if what == "mirror":
+            continue
+        if what == "carry":
+            what = carry_handle(path)
+        if what.get("with_other"):
+            other = hand_of("_r")
+            other.start_turn = result["grip"][3]
+            blocked = [Skins(other, result["grip"][1])]
+        pose, told = fit(hand, what, weapon, blocked)
+        result[grip] = (hand, pose, told, hand.start_turn)
+    for grip, (tail, what, held) in extra_grips(name, path).items():
+        if only and grip not in only:
+            continue
+        hand = hand_of(tail)
+        pose, told = fit(hand, what, held)
+        result[grip] = (hand, pose, told, hand.start_turn)
+    return result
+
+
+def numbers(values, digits=4):
+    return [round(float(v), digits) for v in values]
+
+
+def quaternion(turned):
+    """(x, y, z, w) in the directions of the game: right, up, backwards."""
+    m = GAME @ turned @ GAME.T
+    w = math.sqrt(max(0, 1 + np.trace(m))) / 2
+    if w > 0.1:
+        return np.array([m[2, 1] - m[1, 2], m[0, 2] - m[2, 0], m[1, 0] - m[0, 1], 4 * w * w]) / (4 * w)
+    values, vectors = np.linalg.eigh(m + m.T)
+    axis = vectors[:, -1]
+    angle = math.acos(max(-1, min(1, (np.trace(m) - 1) / 2)))
+    if axis @ np.array([m[2, 1] - m[1, 2], m[0, 2] - m[2, 0], m[1, 0] - m[0, 1]]) < 0:
+        axis = -axis
+    return np.r_[axis * math.sin(angle / 2), math.cos(angle / 2)]
+
+
+GAME = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], float)
+
+
+def written(hand, pose, start_turn):
+    hand.start_turn = start_turn
+    return {"side": "right" if hand.tail == "_r" else "left", "at": numbers(GAME @ pose[:3]), "turn": numbers(quaternion(hand.base(pose))),
+            "fingers": [numbers(quaternion(matrix), 3) for matrix in hand.turns(pose)[1:]]}
+
+
+def told(name):
+    lines, found = [], poses_of(name)
+    rows = [f'  "{grip}": ' + json.dumps(written(hand, pose, start_turn)) for grip, (hand, pose, _, start_turn) in found.items()]
+    if WEAPONS[name].get("support") == "mirror":
+        # The other pistol is a copy to the left.
+        hand, pose, _, start_turn = found["grip"]
+        what = written(hand, pose, start_turn)
+        what.update(side="left", at=[round(-what["at"][0] - PAIR, 4), *what["at"][1:]])
+        for turned in (what["turn"], *what["fingers"]):
+            turned[1], turned[2] = -turned[1], -turned[2]
+        rows.append('  "support": ' + json.dumps(what))
+    with open(os.path.join(folder_of(name), name + ".grips.json"), "w", encoding="utf-8") as file:
+        file.write("{\n" + ",\n".join(rows) + "\n}\n")
+    for grip, (_, _, what, _) in found.items():
+        worst = sorted(what["gaps"].items(), key=lambda entry: -entry[1])[:4]
+        lines.append(f"{name:18s}{grip:10s} deep {what['deep']:4.1f} mm ({what['who'][5:]}), touching {what['touching']:.0%}, gaps " + ", ".join(f"{k} {v:.1f}" for k, v in worst))
+    return "\n".join(lines)
+
+
+def main():
+    names = [name for name in sys.argv[1:] if not name.startswith("--")] or list(WEAPONS)
+    with multiprocessing.Pool(3) as pool:
+        for lines in pool.imap(told, names):
+            print(lines, flush=True)
+
+
+if __name__ == "__main__":
+    main()
