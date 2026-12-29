@@ -2,6 +2,17 @@
 
 Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 
+## Phase 13: Version 0.12.0
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Stärke der Bots | Wirkt sofort und nicht erst in der nächsten Runde | Vorher behielten Bots im laufenden Spiel ihre alte Stärke. |
+| Hardcore-Bots | Eigene Stufe, nicht Teil von „gemischt“ | Sie zielen meist auf den Kopf. Das soll niemand zufällig bekommen. |
+| Nur Kopftreffer | Gilt nur für Kugeln | Messer, Granaten und Geschosse bleiben sinnvoll. |
+| Granatwerfer | Verschießt auch Blend-, Rauch- und Brandgranaten, Wechsel mit der Feuermodus-Taste | Braucht keine neue Taste und keine eigenen Waffen. |
+| Waffenwerte | Öffentliche Tabellen eines bekannten Shooters dienen nur als Orientierung für Verhältnisse | Alle Zahlen sind eigene und werden mit Bots gemessen. |
+| Hülsen | Bleiben 60 Sekunden liegen, höchstens 400 | Jeder stellt es für seinen Bildschirm ein. |
+
 ## Phase 12
 
 | Thema | Entscheidung | Grund |

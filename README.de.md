@@ -12,7 +12,7 @@
 
 Terroristen gegen Anti-Terror-Einheit: Jede Runde kaufst du Waffen, planst mit deinem Team und stürmst los. Und wenn keiner mehr planen will, gibt es die Party-Modi. Alles im eigenen Netz, ohne Konto und ohne Internet.
 
-> **Früher Prototyp.** Du kannst hosten, dich im LAN finden und alle sieben Modi spielen. Maps, Figuren und Waffen werden gerade noch verfeinert.
+> **Früher Prototyp.** Du kannst hosten, dich im LAN finden und alle acht Modi spielen. Maps, Figuren und Waffen werden gerade noch verfeinert.
 
 ## In drei Schritten im Spiel
 
@@ -22,7 +22,7 @@ Terroristen gegen Anti-Terror-Einheit: Jede Runde kaufst du Waffen, planst mit d
 
 Das Spiel ist nicht signiert, deshalb warnt Windows beim ersten Start: **Weitere Informationen**, dann **Trotzdem ausführen**. Kein Server in der Liste? Alle ins selbe Netz, kein Gäste-WLAN. Mehr steht in der [Spielanleitung](docs/SPIELANLEITUNG.md).
 
-## Sieben Modi
+## Acht Modi
 
 | | |
 |---|---|
@@ -33,13 +33,13 @@ Das Spiel ist nicht signiert, deshalb warnt Windows beim ersten Start: **Weitere
 | **TTT** | Wer ist Verräter? Ab 3 Spielern, ohne Bots. |
 | **Prop Hunt** | Versteck dich als Papierkorb, Stuhl oder Topfpflanze. Ab 2 Spielern, ohne Bots. |
 
-Bis zu 32 Spieler, Bots zählen mit. In Taktik, Deathmatch, Gun Game und King of the Hill füllen sie leere Plätze. Wer hostet, kann alles umstellen, vom Startgeld bis zur Schwerkraft. Dazu gibt es fertige Voreinstellungen wie „Low Gravity“ oder „Chaos“.
+Bis zu 32 Spieler, Bots zählen mit. In Taktik, Deathmatch, Gun Game und King of the Hill füllen sie leere Plätze. Wer hostet, kann alles umstellen, vom Startgeld bis zur Schwerkraft. Dazu gibt es fertige Voreinstellungen wie „Low Gravity“, „Nacht“ oder „Nur Kopftreffer“.
 
-## Sieben Maps, alle selbst gebaut
+## Acht Maps, alle selbst gebaut
 
 <img src="docs/bilder/maps-de.jpg" alt="Switch, Karawanserei, Fischerdorf, Freibad, Kraftwerk und Arena" width="100%">
 
-In **Switch** kämpfst du als Winzling in einem aufgeschraubten Netzwerk-Switch, zwischen Chips und Kondensatoren. Die kleine Testhalle ist Map Nummer sieben.
+In **Switch** kämpfst du als Winzling in einem aufgeschraubten Netzwerk-Switch, zwischen Chips und Kondensatoren. **Wadi** ist neu: eine weiße Wüstenstadt an einem ausgetrockneten Fluss, mit zwei Zielen für den Taktik-Modus. Jede Map gibt es auch bei Nacht. Die kleine Testhalle ist Map Nummer acht.
 
 Stühle, Kisten und Gasflaschen gehen kaputt, Putz bröckelt von den Wänden, und im Freibad spritzt das Wasser. In Prop Hunt ist einer der Kartons vielleicht dein Sitznachbar. Und im Fischerdorf laufen Hühner herum, die mit eurem Krieg nichts zu tun haben wollen.
 
