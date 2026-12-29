@@ -67,6 +67,8 @@ Links am Bildschirm steht deine Adresse, falls jemand sie braucht. Später zeigt
 
 ## Tasten
 
+So liegen die Tasten nach der Installation:
+
 | Taste | Aktion |
 |---|---|
 | `W` `A` `S` `D` | Laufen |
@@ -89,12 +91,20 @@ Links am Bildschirm steht deine Adresse, falls jemand sie braucht. Später zeigt
 | `F` | Spielerei mit der Waffe, jedes Mal eine andere |
 | `M` | Team wechseln |
 | `Tab` | Punkte |
-| `Esc` | Menü |
+| `Alt` | Neben einem offenen Menü: Mauszeiger oder Umsehen |
+| `Esc` | Menü (lässt sich nicht ändern) |
 | `N` | Abstimmung: nächste Map, Neustart, jemanden ausschließen |
 | `X`, `C` | Funk ans Team: Befehle, Meldungen |
 | `T` | TTT: Rolle anzeigen, Prop Hunt: Geräusch machen |
 
-`N`, `X`, `C`, `T` und alle Tasten von Mods lassen sich im Spiel unter **Esc → Optionen → Tasten der Mods** ändern.
+Alles außer `Esc` lässt sich unter **Optionen → Tasten** ändern: Eintrag anklicken, dann eine Taste oder Maustaste drücken oder das Mausrad drehen.
+
+- Ist die Taste schon vergeben, tauschen beide Aktionen. Liegt trotzdem etwas doppelt, ist es farbig markiert.
+- Was gehalten wird, zum Beispiel Laufen oder Zielen, geht nicht mit dem Mausrad.
+- Die Tasten bleiben auf jeder Tastatur an derselben Stelle. Das Spiel zeigt, was bei dir darauf steht, auch in allen Hinweisen.
+- `N`, `X`, `C`, `T` und die Tasten anderer Mods stehen auf derselben Seite, aber erst im laufenden Spiel.
+
+**Zurücksetzen:** Neben jeder geänderten Einstellung und Taste steht ein runder Pfeil, die Rücktaste macht dasselbe. Am Ende jeder Seite steht **Diese Seite zurücksetzen**, unter **Allgemein** auch **Alle Einstellungen zurücksetzen**. Name, Ausrüstungen, Aussehen, Mods und gespeicherte Regeln bleiben erhalten.
 
 ## Anzeige
 

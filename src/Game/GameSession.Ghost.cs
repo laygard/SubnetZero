@@ -27,34 +27,37 @@ public sealed partial class GameSession
 
     private byte OwnTeam => m_Client.Session.HasTeams ? m_Client.Team : (byte)0;
 
-    /// <summary>Left and right mouse button go through the players, the space bar lets the camera fly.</summary>
+    /// <summary>Two keys go through the players, a third one lets the camera fly.</summary>
     /// <returns>Whether the input is used up.</returns>
     private bool HandleGhostInput(InputEvent input)
     {
-        if (!m_IsGhost)
+        if (!m_IsGhost || KeyInput.NameOf(input) is not string pressed)
         {
             return false;
         }
 
-        switch (input)
+        bool next = KeyBindings.IsSame(KeyInput.Of(KeyIds.GhostNext), pressed);
+        if (next || KeyBindings.IsSame(KeyInput.Of(KeyIds.GhostPrevious), pressed))
         {
-            case InputEventMouseButton { ButtonIndex: MouseButton.Left or MouseButton.Right, Pressed: true } button:
-                Watch(m_Flying ? 0 : button.ButtonIndex == MouseButton.Left ? 1 : -1);
-                return true;
-            case InputEventKey { PhysicalKeycode: Key.Space, Pressed: true, Echo: false }:
-                if (m_Flying)
-                {
-                    Watch(0);
-                }
-                else if (MayFly(m_Client.GetRemotePlayers()))
-                {
-                    StartFlying();
-                }
-
-                return true;
-            default:
-                return false;
+            Watch(m_Flying ? 0 : next ? 1 : -1);
+            return true;
         }
+
+        if (!KeyBindings.IsSame(KeyInput.Of(KeyIds.GhostFly), pressed))
+        {
+            return false;
+        }
+
+        if (m_Flying)
+        {
+            Watch(0);
+        }
+        else if (MayFly(m_Client.GetRemotePlayers()))
+        {
+            StartFlying();
+        }
+
+        return true;
     }
 
     private bool MayFly(IReadOnlyList<PlayerSnapshot> players) => SpectatorRules.MayFly(players, OwnTeam, Mode.Respawn, Mode.Secret);
@@ -139,9 +142,9 @@ public sealed partial class GameSession
         m_Camera.Fov = NormalFov;
         if (HasControl && InputOverride is null)
         {
-            float Held(Key forward, Key back) => (Input.IsPhysicalKeyPressed(forward) ? 1 : 0) - (Input.IsPhysicalKeyPressed(back) ? 1 : 0);
-            Vector3 way = (m_Camera.Basis.X * Held(Key.D, Key.A)) - (m_Camera.Basis.Z * Held(Key.W, Key.S));
-            m_GhostPosition += way.LimitLength(1) * (Input.IsPhysicalKeyPressed(Key.Shift) ? GhostSlowSpeed : GhostSpeed) * delta;
+            float Held(string forward, string back) => (KeyInput.IsHeld(forward) ? 1 : 0) - (KeyInput.IsHeld(back) ? 1 : 0);
+            Vector3 way = (m_Camera.Basis.X * Held(KeyIds.Right, KeyIds.Left)) - (m_Camera.Basis.Z * Held(KeyIds.Forward, KeyIds.Back));
+            m_GhostPosition += way.LimitLength(1) * (KeyInput.IsHeld(KeyIds.Walk) ? GhostSlowSpeed : GhostSpeed) * delta;
         }
 
         MapPlan plan = MapPicture.Of(m_Client.Map).Plan;
@@ -171,7 +174,7 @@ public sealed partial class GameSession
     /// <summary>A click that has closed a menu or given the mouse back must not fire. The buttons count again after they were released.</summary>
     private bool MouseBelongsToGame()
     {
-        bool pressed = Input.IsMouseButtonPressed(MouseButton.Left) || Input.IsMouseButtonPressed(MouseButton.Right);
+        bool pressed = Input.GetMouseButtonMask() != 0;
         m_MouseBlocked = Input.MouseMode != Input.MouseModeEnum.Captured || (m_MouseBlocked && pressed);
         return !m_MouseBlocked;
     }

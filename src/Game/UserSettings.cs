@@ -110,7 +110,7 @@ public sealed class UserSettings
     /// <summary>Chosen skin for each weapon or character.</summary>
     public Dictionary<string, string> Skins { get; set; } = [];
 
-    /// <summary>Own keys for actions of mods.</summary>
+    /// <summary>Changed keys by the id of the action, see <see cref="KeyBindings"/>. Actions of mods have the name of the mod in front.</summary>
     public Dictionary<string, string> ActionKeys { get; set; } = [];
 
     // ---------- Display ----------
@@ -142,6 +142,8 @@ public sealed class UserSettings
     public bool CrosshairOutline { get; set; } = true;
     public bool CrosshairDot { get; set; }
 
+    private static string SystemLanguage => OS.GetLocaleLanguage() == "de" ? "de" : "en";
+
     public static UserSettings Load()
     {
         UserSettings settings = new();
@@ -172,7 +174,7 @@ public sealed class UserSettings
 
         if (string.IsNullOrEmpty(settings.Language))
         {
-            settings.Language = OS.GetLocaleLanguage() == "de" ? "de" : "en";
+            settings.Language = SystemLanguage;
         }
 
         settings.MouseSensitivity = Math.Clamp(settings.MouseSensitivity, 0.1f, 10f);
@@ -192,7 +194,8 @@ public sealed class UserSettings
         settings.HostBots = Math.Clamp(settings.HostBots, 0, 64);
         settings.HostBotSkill = Math.Clamp(settings.HostBotSkill, 0, BotSkill.Reversed);
         settings.PlayerKey = settings.PlayerKey == 0 ? (ulong)Random.Shared.NextInt64(1, long.MaxValue) : settings.PlayerKey;
-        settings.ActionKeys ??= [];
+        // Whatever is not a key would leave an action without one.
+        settings.ActionKeys = (settings.ActionKeys ?? []).Where(entry => entry.Value is not null && KeyInput.Exists(entry.Value)).ToDictionary();
         settings.FixLoadouts();
         settings.LimitDisplay();
         settings.HostKillLimit = Math.Clamp(settings.HostKillLimit, 0, 10000);
@@ -239,13 +242,7 @@ public sealed class UserSettings
     }
 
     /// <summary>Everything as it was after the installation.</summary>
-    public void ResetDisplay()
-    {
-        var standard = new UserSettings();
-        (HudScale, HudOpacity, HudAccent, HudPalette, HudContrast, HudRedEdge) = (standard.HudScale, standard.HudOpacity, standard.HudAccent, standard.HudPalette, standard.HudContrast, standard.HudRedEdge);
-        (CrosshairColor, CrosshairThickness, CrosshairLength, CrosshairGap) = (standard.CrosshairColor, standard.CrosshairThickness, standard.CrosshairLength, standard.CrosshairGap);
-        (CrosshairOutline, CrosshairDot) = (standard.CrosshairOutline, standard.CrosshairDot);
-    }
+    public static UserSettings Standard() => new() { Language = SystemLanguage };
 
     private static float Limit(float value, float min, float max, float standard) => float.IsFinite(value) ? Math.Clamp(value, min, max) : standard;
 

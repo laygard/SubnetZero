@@ -43,7 +43,7 @@ public sealed partial class Main
             columns.Add(new MenuColumn(Loca.Text("shop.equipment"), BuildEquipment()));
         }
 
-        return new MenuGridContent(columns, selected, Loca.Text("loadouts.title"), BuildLoadoutTiles(), m_LoadoutKeys);
+        return new MenuGridContent(columns, selected, Loca.Text("loadouts.title"), BuildLoadoutTiles(), LoadoutKeys);
     }
 
     public void ShowWeaponClass(string titleKey, WeaponClass weaponClass)

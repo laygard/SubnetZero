@@ -23,18 +23,20 @@ public sealed partial class GameSession : Node3D
     private static readonly string[] m_ExplosionSounds = ["base:assets/sounds/explosion.wav", "base:assets/sounds/explosion_2.wav", "base:assets/sounds/explosion_3.wav"];
     private static readonly string[] m_FlashSounds = ["base:assets/sounds/flash.wav"];
 
-    private static readonly (Key Key, InputButtons Button)[] m_Keys =
+    private static readonly (string Id, InputButtons Button)[] m_Keys =
     [
-        (Key.W, InputButtons.Forward),
-        (Key.S, InputButtons.Back),
-        (Key.A, InputButtons.Left),
-        (Key.D, InputButtons.Right),
-        (Key.Space, InputButtons.Jump),
-        (Key.Ctrl, InputButtons.Crouch),
-        (Key.Shift, InputButtons.Walk),
-        (Key.R, InputButtons.Reload),
-        (Key.E, InputButtons.Use),
-        (Key.V, InputButtons.FireMode),
+        (KeyIds.Forward, InputButtons.Forward),
+        (KeyIds.Back, InputButtons.Back),
+        (KeyIds.Left, InputButtons.Left),
+        (KeyIds.Right, InputButtons.Right),
+        (KeyIds.Jump, InputButtons.Jump),
+        (KeyIds.Crouch, InputButtons.Crouch),
+        (KeyIds.Walk, InputButtons.Walk),
+        (KeyIds.Fire, InputButtons.Fire),
+        (KeyIds.Aim, InputButtons.Zoom),
+        (KeyIds.Reload, InputButtons.Reload),
+        (KeyIds.Use, InputButtons.Use),
+        (KeyIds.FireMode, InputButtons.FireMode),
     ];
 
     private readonly GameClient m_Client;
@@ -86,6 +88,9 @@ public sealed partial class GameSession : Node3D
     private GameMap? m_ShownMap;
     private Cosmetics m_Look = Cosmetics.Default;
     private ushort m_ActionsHeld;
+
+    // Keys of mods on the mouse wheel, which cannot be held.
+    private ushort m_ActionsTapped;
 
     public GameSession(GameClient client, ServerHost? host, UserSettings settings)
     {
@@ -184,43 +189,65 @@ public sealed partial class GameSession : Node3D
             return;
         }
 
-        switch (@event)
+        if (@event is InputEventMouseMotion motion)
         {
-            case InputEventMouseMotion motion when Input.MouseMode == Input.MouseModeEnum.Captured:
+            if (Input.MouseMode == Input.MouseModeEnum.Captured)
+            {
                 float scale = RadiansPerPixel * m_Settings.MouseSensitivity * m_Camera.Fov / NormalFov;
                 m_Yaw = Mathf.Wrap(m_Yaw - (motion.ScreenRelative.X * scale), -Mathf.Pi, Mathf.Pi);
                 m_Pitch = Mathf.Clamp(m_Pitch - (motion.ScreenRelative.Y * scale), -PlayerInput.MaxPitch, PlayerInput.MaxPitch);
-                break;
-            // Remember short presses, so nothing is lost between two ticks.
-            case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }:
-                m_Tapped |= InputButtons.Fire;
-                break;
-            case InputEventKey { PhysicalKeycode: Key.Space, Pressed: true, Echo: false }:
-                m_Tapped |= InputButtons.Jump;
-                break;
-            case InputEventKey { PhysicalKeycode: Key.V, Pressed: true, Echo: false }:
-                m_Tapped |= InputButtons.FireMode;
-                break;
-            case InputEventKey { PhysicalKeycode: Key.F, Pressed: true, Echo: false }:
+            }
+
+            return;
+        }
+
+        if (KeyInput.NameOf(@event) is not string pressed)
+        {
+            return;
+        }
+
+        bool wheel = KeyBindings.IsWheel(pressed);
+        foreach (GameKey key in KeyBindings.All.Where(key => KeyBindings.IsSame(KeyInput.Of(key.Id), pressed)))
+        {
+            UseKey(key.Id, wheel);
+        }
+
+        for (int i = 0; wheel && i < m_Client.Actions.Count; i++)
+        {
+            m_ActionsTapped |= (ushort)(KeyBindings.IsSame(KeyInput.Of(m_Client.Actions[i]), pressed) ? 1 << i : 0);
+        }
+    }
+
+    /// <summary>What happens at the moment a key goes down. Everything that is held is read in <see cref="ReadButtons"/>.</summary>
+    private void UseKey(string id, bool wheel)
+    {
+        switch (id)
+        {
+            case KeyIds.Inspect:
                 m_ViewModel.Play();
                 break;
-            case InputEventMouseButton { ButtonIndex: MouseButton.WheelUp, Pressed: true }:
+            case KeyIds.PreviousWeapon:
                 SelectNextSlot(-1);
                 break;
-            case InputEventMouseButton { ButtonIndex: MouseButton.WheelDown, Pressed: true }:
+            case KeyIds.NextWeapon:
                 SelectNextSlot(1);
                 break;
-            case InputEventKey { PhysicalKeycode: >= Key.Key1 and <= Key.Key3, Pressed: true, Echo: false } key:
-                SelectSlot((byte)(key.PhysicalKeycode - Key.Key0));
+            case KeyIds.Primary or KeyIds.Secondary or KeyIds.Melee:
+                SelectSlot((byte)(Array.IndexOf(KeyIds.Slots, id) + 1));
                 break;
-            case InputEventKey { PhysicalKeycode: Key.Key4, Pressed: true, Echo: false }:
+            case KeyIds.Grenades:
                 SelectGrenade();
                 break;
-            case InputEventKey { PhysicalKeycode: Key.G, Pressed: true, Echo: false }:
+            case KeyIds.Drop:
                 m_Client.DropWeapon();
                 break;
-            case InputEventKey { PhysicalKeycode: Key.Q, Pressed: true, Echo: false }:
+            case KeyIds.LastWeapon:
                 SelectSlot(m_PreviousSlot);
+                break;
+            // Remember short presses, so nothing is lost between two ticks. The wheel only knows short ones.
+            case KeyIds.Fire or KeyIds.Jump or KeyIds.FireMode:
+            case not null when wheel:
+                m_Tapped |= m_Keys.FirstOrDefault(entry => entry.Id == id).Button;
                 break;
         }
     }
@@ -233,7 +260,7 @@ public sealed partial class GameSession : Node3D
             UpdateGame(delta);
         }
 
-        m_Hud.ShowState(m_Client, m_HostInfo, ShowScore || (HasControl && Input.IsPhysicalKeyPressed(Key.Tab)), CurrentView(), MenuOpen, MenuOpen && !HasControl, DescribeGhost());
+        m_Hud.ShowState(m_Client, m_HostInfo, ShowScore || (HasControl && KeyInput.IsHeld(KeyIds.Score)), CurrentView(), MenuOpen, MenuOpen && !HasControl, DescribeGhost());
     }
 
     /// <summary>Everything that needs the content of the server's mods.</summary>
@@ -386,11 +413,10 @@ public sealed partial class GameSession : Node3D
         int held = 0;
         for (int i = 0; i < m_Client.Actions.Count; i++)
         {
-            Key key = KeyOf(m_Settings, m_Client.Actions[i]);
-            held |= key != Key.None && Input.IsPhysicalKeyPressed(key) ? 1 << i : 0;
+            held |= KeyInput.IsPressed(KeyInput.Of(m_Client.Actions[i])) ? 1 << i : 0;
         }
 
-        return (ushort)held;
+        return (ushort)(held | m_ActionsTapped);
     }
 
     /// <summary>Presses keys of mod actions in automatic tests.</summary>
@@ -402,10 +428,6 @@ public sealed partial class GameSession : Node3D
             m_ActionsHeld = (ushort)(held ? m_ActionsHeld | (1 << index) : m_ActionsHeld & ~(1 << index));
         }
     }
-
-    /// <summary>The key chosen by the player, or the one proposed by the mod.</summary>
-    public static Key KeyOf(UserSettings settings, ModAction action) =>
-        Enum.TryParse(settings.ActionKeys.GetValueOrDefault(action.Id, action.DefaultKey), ignoreCase: true, out Key key) ? key : Key.None;
 
     private void UpdateGame(double delta)
     {
@@ -454,6 +476,7 @@ public sealed partial class GameSession : Node3D
             m_TickTime -= tickSeconds;
             PlayerState before = m_Client.State;
             m_RecoilBefore = before.RecoilOffset;
+            m_ActionsTapped = 0;
             InputButtons buttons = ReadButtons();
             CheckEmpty(before, buttons);
             if (m_Client.Tick(buttons, m_Yaw, m_Pitch, m_Slot) is Shot predicted)
@@ -747,17 +770,16 @@ public sealed partial class GameSession : Node3D
             return InputButtons.None;
         }
 
-        foreach ((Key key, InputButtons button) in m_Keys)
+        foreach ((string id, InputButtons button) in m_Keys)
         {
-            // Physical keys: the positions stay the same on every keyboard layout.
-            if (Input.IsPhysicalKeyPressed(key))
+            string input = KeyInput.Of(id);
+            if ((mouse || !KeyInput.IsMouse(input)) && KeyInput.IsPressed(input))
             {
                 result |= button;
             }
         }
 
-        result |= mouse && Input.IsMouseButtonPressed(MouseButton.Left) ? InputButtons.Fire : InputButtons.None;
-        return mouse && Input.IsMouseButtonPressed(MouseButton.Right) ? result | InputButtons.Zoom : result;
+        return result;
     }
 
     private void OnEvent(in GameEvent item)

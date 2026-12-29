@@ -75,6 +75,8 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Schalldämpfer | Jetzt mit schwachem Glimmen an der Mündung | Ganz ohne wirkte der Schuss wie ein Fehler. |
 | Zielen ohne Zielfernrohr | Alle Schusswaffen außer Doppelpistolen und Buffalo X9 | Die beiden hält niemand vor das Auge. |
 | Feuermodus | Gehört zur Waffe und bleibt beim Fallenlassen erhalten, Taste `V` | `X` gehört schon dem Funk. |
+| Tasten | Gespeichert werden nur geänderte, doppelte tauschen den Platz, `Esc` bleibt immer das Menü | Nichts geht verloren, und neue Voreinstellungen erreichen alle anderen. |
+| Zurücksetzen | Geht über dieselben Einträge, die auf den Seiten stehen | Was keinen Eintrag mit Voreinstellung hat, etwa Name, Ausrüstungen oder erlaubte Mods, kann nie verloren gehen. |
 | Installer | Nur für Windows und nur für den angemeldeten Benutzer | Kommt ohne Administratorrechte aus. |
 | Server-Paket | Eine einzelne Datei ohne .NET-Installation, `mods` liegt daneben | Kopieren und starten. |
 | Linux | `.tar.gz` statt Zip | Zip verliert oft das Recht zum Ausführen. |
