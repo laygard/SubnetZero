@@ -4,7 +4,7 @@
   "model": "assets/potato_launcher.glb",
   "class": "special",
   "slot": 1,
-  "menuPosition": 10,
+  "menuPosition": 11,
   "price": 0,
   "armorPenetration": 0.8,
   "damage": 85,

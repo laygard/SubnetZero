@@ -4,7 +4,7 @@
   "model": "assets/rubber_chicken.glb",
   "class": "melee",
   "slot": 3,
-  "menuPosition": 9,
+  "menuPosition": 10,
   "price": 0,
   "armorPenetration": 1,
   "damage": 55,
