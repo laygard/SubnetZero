@@ -142,6 +142,8 @@ public sealed partial class GameServer : IDisposable
         RemoveKicked();
         UpdateFigures();
         RecordHistory();
+        RecordReplay();
+        SendKillClips();
         DropSilentSessions();
         if (Tick % (uint)Settings.SnapshotEveryTicks == 0)
         {
@@ -420,7 +422,7 @@ public sealed partial class GameServer : IDisposable
             Kill(session, null, null, HitZone.None);
         }
 
-        if (!session.Alive && session.Ready && m_Mode.Respawn && m_Phase == MatchPhase.Running && Tick >= session.RespawnTick)
+        if (!session.Alive && session.Ready && m_Mode.Respawn && m_Phase == MatchPhase.Running && Tick >= RespawnTickOf(session))
         {
             Spawn(session);
         }
@@ -510,7 +512,7 @@ public sealed partial class GameServer : IDisposable
     /// <param name="source">Place the damage comes from, or null if there is none, for example after a fall.</param>
     private void Damage(Session victim, Session? attacker, int points, byte weapon, HitZone zone, System.Numerics.Vector3? source = null)
     {
-        if (!victim.Alive || m_Phase == MatchPhase.Result)
+        if (!victim.Alive || m_Phase == MatchPhase.Result || ShowsLastKill)
         {
             return;
         }
@@ -570,7 +572,11 @@ public sealed partial class GameServer : IDisposable
     private bool IsProtected(Session session) =>
         !session.HasFired && Tick - session.SpawnTick < Settings.SpawnProtectionSeconds * Settings.TickRate;
 
-    private void AddEvent(in GameEvent item) => m_Events.Add((item, EventRepeats));
+    private void AddEvent(in GameEvent item)
+    {
+        m_Events.Add((item, EventRepeats));
+        m_ReplayEvents.Enqueue((Tick, item));
+    }
 
     /// <summary>
     /// Lag compensation: puts the other players back to where the shooter saw them.
@@ -644,6 +650,7 @@ public sealed partial class GameServer : IDisposable
 
     private void Kill(Session session, Session? killer, string? weaponId, HitZone zone)
     {
+        PrepareKillCam(session, killer, weaponId, zone);
         session.Alive = false;
         session.Health = 0;
         session.Deaths = Increment(session.Deaths);
@@ -819,7 +826,7 @@ public sealed partial class GameServer : IDisposable
                 : item.VictimId == session.PlayerId ? item : item with { From = null }).ToList();
 
     private float SecondsUntilRespawn(Session session) =>
-        session.Alive || !m_Mode.Respawn || m_Phase != MatchPhase.Running || session.RespawnTick <= Tick ? 0 : (session.RespawnTick - Tick) * m_TickSeconds;
+        session.Alive || !m_Mode.Respawn || m_Phase != MatchPhase.Running || RespawnTickOf(session) <= Tick ? 0 : (RespawnTickOf(session) - Tick) * m_TickSeconds;
 
     private void SetDisguise(Session session, string? model, System.Numerics.Vector3 size)
     {
@@ -965,6 +972,10 @@ public sealed partial class GameServer : IDisposable
         public uint Life;
         public float SpawnYaw;
         public uint RespawnTick;
+
+        /// <summary>The replay of the last death is over then. 0 if there is none.</summary>
+        public uint KillCamUntil;
+        public KillCamWish KillCam;
         public uint SpawnTick;
         public bool HasFired;
         public byte Team;

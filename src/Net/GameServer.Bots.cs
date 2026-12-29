@@ -100,7 +100,7 @@ public sealed partial class GameServer
         {
             // Every tick another one begins, so that all get their turn.
             Session bot = bots[(i + (int)(Tick % (uint)bots.Count)) % bots.Count];
-            if (!bot.Alive || m_Phase == MatchPhase.Result)
+            if (!bot.Alive || m_Phase == MatchPhase.Result || ShowsLastKill)
             {
                 continue;
             }

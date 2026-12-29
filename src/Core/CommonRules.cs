@@ -35,6 +35,8 @@ public static class CommonRules
         Rule("gravity", 100, 10, 400, (settings, value) => settings with { Movement = settings.Movement with { Gravity = m_Default.Movement.Gravity * (float)value / 100 } }),
         Rule("gravity_change", m_Default.GravityChangeSeconds, 0, 600, (settings, value) => settings with { GravityChangeSeconds = (float)value }),
         Rule("time_of_day", m_Default.TimeOfDay, 0, TimeOfDay.Random, (settings, value) => settings with { TimeOfDay = (int)value }, "rules.time_map", "rules.time_day", "rules.time_night", "rules.time_random"),
+        Rule("kill_cam", m_Default.KillCam, 0, 2, (settings, value) => settings with { KillCam = (int)value }, "rules.kill_cam_off", "rules.kill_cam_mode", "rules.kill_cam_always"),
+        Rule("kill_cam_time", m_Default.KillCamSeconds, 1, 8, (settings, value) => settings with { KillCamSeconds = (float)value }),
         Rule("mod_speed", m_Default.ModMegabytesPerSecond, 0, 10000, (settings, value) => settings with { ModMegabytesPerSecond = (float)value }),
         Rule("mod_wait", m_Default.ModWaitSeconds, 0, 600, (settings, value) => settings with { ModWaitSeconds = (float)value }),
         Rule("jump", 100, 0, 300, (settings, value) => settings with { Movement = settings.Movement with { JumpSpeed = m_Default.Movement.JumpSpeed * (float)value / 100 } }),

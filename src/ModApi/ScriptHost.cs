@@ -473,6 +473,11 @@ public sealed partial class ScriptHost
             m_World.Finish((ushort)Math.Clamp(LuaLibrary.At(arguments, 0) is null ? 0 : LuaLibrary.Number(state, arguments, 0, "finish"), 0, ushort.MaxValue));
             return null;
         });
+        Match("show_last_kill", _ =>
+        {
+            m_World.ShowLastKill();
+            return null;
+        });
         Match("goal", arguments =>
         {
             m_World.SetGoal(Math.Clamp(LuaLibrary.Integer(state, arguments, 0, "goal"), 0, ushort.MaxValue));

@@ -70,6 +70,7 @@ public sealed partial class GameServer : IScriptWorld
         m_Winner = winner;
         BeginPhase("result", Settings.ResultSeconds);
         m_Scripts.Raise("MatchEnd", ("winner", winner));
+        ShowLastKill();
     }
 
     public void Restart()
@@ -81,6 +82,7 @@ public sealed partial class GameServer : IScriptWorld
             return;
         }
 
+        ForgetKills();
         m_Phase = MatchPhase.Running;
         m_Winner = 0;
         m_PhaseEndTick = 0;
@@ -515,6 +517,12 @@ public sealed partial class GameServer : IScriptWorld
                 case ClientMessageType.Drop when session.Ready && session.Alive && m_Mode.Drops && !session.State.Frozen:
                     Drop(session, session.State.ActiveSlot, thrown: true);
                     break;
+                case ClientMessageType.KillCam:
+                    session.KillCam = (KillCamWish)Math.Min(message.Byte(), (byte)KillCamWish.Full);
+                    break;
+                case ClientMessageType.KillCamSkipped:
+                    SkipKillCam(session);
+                    break;
                 case ClientMessageType.MenuSelected:
                     int menu = message.Int();
                     int item = message.Byte();
@@ -608,6 +616,11 @@ public sealed partial class GameServer : IScriptWorld
 
     private void SendToAll(ServerMessage message)
     {
+        if (message is ExplosionMessage blast)
+        {
+            m_ReplayBlasts.Enqueue(new KillClipBlast(Tick, blast.Position, blast.Radius));
+        }
+
         foreach (Session session in m_Sessions.Values.Where(session => session.Ready))
         {
             SendTo(session, message);

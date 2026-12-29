@@ -29,6 +29,8 @@ public sealed partial class GameServer
             entity.Remove();
         }
 
+        // A new round. What was seen in the old one must not come back.
+        ForgetKills();
         m_Drops.Clear();
         m_Grenades.Clear();
         m_Smokes.Clear();
