@@ -61,7 +61,8 @@ def body_side(b, m):
     b.strip(pick(a, lamp_[0] + 2, lamp_[1] + 1), pick(c, lamp_[0] + 2, lamp_[1] + 1), m["red"], 5)
     b.strip(pick(a, lamp_[1], None), pick(c, lamp_[1], None), m["paint"], 5)
     b.hem(pick(c, 0, lamp_[0] + 1), m["paint"])
-    b.strip(a, c, m["dark"], 4, shift=(-0.02, 0.022, -0.022), both=True)
+    b.strip(pick(a, 0, 17), pick(c, 0, 17), m["dark"], 4, shift=(-0.022, -0.035, -0.022), both=True)
+    b.strip(pick(a, 16, None), pick(c, 16, None), m["dark"], 4, shift=(-0.02, 0.022, -0.022), both=True)
 
     axle = RADIUS
     start = math.degrees(math.asin((LOW - axle) / ARCH))
@@ -185,13 +186,13 @@ def middle(b, m):
         window(b, m, TAIL, pane, f"glass_back_{'r' if s > 0 else 'l'}", 0.018)
         b.panel(TAIL, shrink(wing, 0.012), m["dark"], [shrink(pane, 0.002)], depth=0.024, lip=0, gap=0, both=True, fine=0, grid=0.5)
         # Lamps next to the doors
-        for z0, z1, colour in ((0.72, 0.80, "white"), (0.80, 0.91, "red"), (0.91, 1.095, "amber")):
+        for z0, z1, colour in ((0.72, 0.91, "red"), (0.91, 1.095, "amber")):
             b.panel(TAIL, rounded(mir([(0.697, z0), (0.697, z1), (0.781 if z1 < 1.0 else 0.770, z1), (0.785, z0)]), 0.004, 0.08), m[colour], depth=-0.003, gap=0.002, lip=0.02)
         b.panel(TAIL, np.array(mir([(0.69, 0.42), (0.69, 1.11), (0.765, 1.11), (0.79, 0.42)])), m["dark"], depth=0.02, lip=0, gap=0)
         b.panel(TAIL, rounded(mir([(0.697, 0.46), (0.697, 0.718), (0.789, 0.718), (0.791, 0.46)]), 0.003, 0.1), m["paint"], gap=0.002)
         corner = rounded(mir([(0.679, 1.915, 0), (0.6935, 1.905, 0), (0.7055, 1.72, 0), (0.770, 1.10, 0.0), (0.758, 1.10, 0.0), (0.7575, 1.15, 0)]), 0, 0.12)
         b.panel(TAIL, corner, m["paint"], gap=0.001, lip=0.012, round_=0.001)
-        for z in (0.80, 1.45, 1.78):
+        for z in (0.61, 1.30, 1.80):
             b.turned((s * (0.694 if z < 1.1 else 0.737 - (z - 1.15) * 0.09), float(TAIL.points([(0.7, z)])[0, 1]) - 0.004, z), [(-0.035, 0.010), (0.035, 0.010)], m["paint"], "z", 8)
     b.block((0.055, -2.365, 1.03), (0.03, 0.03, 0.15), m["plastic"], 0.008)
     b.block((-0.35, -2.362, 0.985), (0.56, 0.03, 0.03), m["plastic"], 0.006)
