@@ -313,6 +313,14 @@ internal sealed class Tour(Main main, bool isShort, string role)
                 screenshot(name);
             });
         }
+
+        // Somebody in the dark at the lowest quality.
+        Step(1.5, MakeNight);
+        Step(0.4, () =>
+        {
+            ShowFigure();
+            screenshot("night-figure");
+        });
     }
 
     /// <summary>One round of the tactical mode: shop, smoke, target areas and an armed charge.</summary>
@@ -417,7 +425,23 @@ internal sealed class Tour(Main main, bool isShort, string role)
                 screenshot(name);
             }));
         }
+
+        // The same match at night, last of all, so that a slow computer has all other pictures by then.
+        m_Steps.Enqueue((1.5, MakeNight));
+        foreach ((string name, Godot.Vector3 from, Godot.Vector3 to) in MapViews[role].Take(2))
+        {
+            m_Steps.Enqueue((1, () => main.GetViewport().GetCamera3D().LookAtFromPosition(from, to, Godot.Vector3.Up)));
+            m_Steps.Enqueue((0.3, () => screenshot($"night-{name}")));
+        }
     }
+
+    /// <summary>By the same way as a host who changes the rules during the game.</summary>
+    private void MakeNight() => main.Session!.Host!.Ask(server =>
+    {
+        server.ChangeSettings(server.Settings with { TimeOfDay = TimeOfDay.Night });
+        server.ApplySettings();
+        return true;
+    });
 
     /// <summary>Bots play for a while, then the own view and the scores are shown.</summary>
     private void PlanGunGame(Action<string> screenshot)

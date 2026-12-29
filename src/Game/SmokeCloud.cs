@@ -32,7 +32,7 @@ public sealed partial class SmokeCloud : Node3D
     private readonly float m_Opacity;
     private float m_Age;
 
-    public SmokeCloud(float radius, float seconds, bool dark = false)
+    public SmokeCloud(float radius, float seconds, bool dark = false, float light = 1)
     {
         m_Radius = radius;
         m_Seconds = seconds;
@@ -40,7 +40,7 @@ public sealed partial class SmokeCloud : Node3D
         m_Materials = new StandardMaterial3D[4];
         for (int i = 0; i < m_Materials.Length; i++)
         {
-            float tone = dark ? 0.2f + (i * 0.05f) : 0.6f + (i * 0.045f);
+            float tone = (dark ? 0.2f + (i * 0.05f) : 0.6f + (i * 0.045f)) * light;
             m_Materials[i] = new StandardMaterial3D
             {
                 ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,

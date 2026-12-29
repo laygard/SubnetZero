@@ -36,15 +36,15 @@ internal static class BotSkillTests
     [Test]
     public static void ANewLevelCountsForBotsThatAreAlreadyThere()
     {
-        double easy = Accuracy(0, 0);
-        double hard = Accuracy(2, 2);
-        double changed = Accuracy(0, 2);
-        double hardcore = Accuracy(BotSkill.Hardcore, BotSkill.Hardcore);
-        Console.WriteLine($"        hits: easy {easy:P0}, hard {hard:P0}, changed from easy to hard {changed:P0}, hardcore {hardcore:P0}");
+        double easy = DamagePerShot(0, 0);
+        double hard = DamagePerShot(2, 2);
+        double changed = DamagePerShot(0, 2);
+        double hardcore = DamagePerShot(BotSkill.Hardcore, BotSkill.Hardcore);
+        Console.WriteLine($"        damage per shot: easy {easy:F1}, hard {hard:F1}, changed from easy to hard {changed:F1}, hardcore {hardcore:F1}");
         Check.That(easy < hard && changed > (easy + hard) / 2 && hardcore > hard, $"{easy} {hard} {changed} {hardcore}");
     }
 
-    private static double Accuracy(int before, int after)
+    private static double DamagePerShot(int before, int after)
     {
         var settings = new GameSettings { ModeId = "base:deathmatch", MapId = "base:arena", Bots = 10, BotSkill = before, KillLimit = 0, TimeLimitSeconds = 0, BannedWeapons = [.. TestMatch.BaseContent.Weapons.All.Where(weapon => weapon.Slot == 1 && weapon.Id != "base:rifle_allround").Select(weapon => weapon.Id)] };
         using GameServer server = BotTests.Start(settings);
@@ -53,7 +53,7 @@ internal static class BotSkillTests
         BotTests.Run(server, 180);
         // Shotguns and flames would say little about aiming.
         var rifles = server.GetStatistics().Where(entry => entry.Id.Contains("rifle") || entry.Id.Contains("smg")).ToList();
-        return rifles.Sum(entry => entry.Hits) / (double)Math.Max(1, rifles.Sum(entry => entry.Shots));
+        return rifles.Sum(entry => entry.Damage) / (double)Math.Max(1, rifles.Sum(entry => entry.Shots));
     }
 
     [Test]

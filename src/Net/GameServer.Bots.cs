@@ -150,7 +150,7 @@ public sealed partial class GameServer
 
             Vector3 way = other.State.Position + new Vector3(0, other.State.Height * 0.6f, 0) - eye;
             float distance = way.Length();
-            bool inView = distance < FeelMeters || (distance < ViewMeters && Vector3.Dot(view, way / distance) > limit);
+            bool inView = distance < FeelMeters || (distance < BotSight && Vector3.Dot(view, way / distance) > limit);
             if (inView && (IsVisible(eye, other, 0.6f) || IsVisible(eye, other, 0.92f)))
             {
                 bot.Seen.Add(other);

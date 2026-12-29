@@ -69,6 +69,9 @@ public sealed record GameSettings
     /// <summary>Every so many seconds another gravity, from moon to heavy planet. 0 for always the same.</summary>
     public float GravityChangeSeconds { get; init; }
 
+    /// <summary>0 = as the map is, 1 = day, 2 = night, 3 = random for each match. The server decides, so that everybody sees the same.</summary>
+    public int TimeOfDay { get; init; }
+
     /// <summary>Weapons nobody can get.</summary>
     public IReadOnlyList<string> BannedWeapons { get; init; } = [];
 
@@ -107,6 +110,7 @@ public sealed record GameSettings
             ResultSeconds = Math.Clamp(ResultSeconds, 1f, 120f),
             GravityChangeSeconds = Math.Clamp(GravityChangeSeconds, 0f, 600f),
             Traps = Math.Clamp(Traps, 0, 40),
+            TimeOfDay = Math.Clamp(TimeOfDay, 0, Core.TimeOfDay.Random),
             RespawnSeconds = Math.Clamp(RespawnSeconds, 0f, 60f),
             MaxRewindSeconds = Math.Clamp(MaxRewindSeconds, 0f, 1f),
             ModMegabytesPerSecond = Math.Clamp(ModMegabytesPerSecond, 0f, 10000f),

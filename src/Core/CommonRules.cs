@@ -11,6 +11,9 @@ public sealed record SettingInfo
     public required double Default { get; init; }
     public required double Min { get; init; }
     public required double Max { get; init; }
+
+    /// <summary>Loca keys if each number is a choice with a name, beginning with 0. Empty for a normal number.</summary>
+    public IReadOnlyList<string> Choices { get; init; } = [];
 }
 
 /// <summary>Rules that exist in every mode. Each one is defined exactly once, menu and files are made from this list.</summary>
@@ -31,6 +34,7 @@ public static class CommonRules
         Rule("speed", 100, 20, 400, (settings, value) => settings with { Movement = Faster(settings.Movement, (float)value / 100) }),
         Rule("gravity", 100, 10, 400, (settings, value) => settings with { Movement = settings.Movement with { Gravity = m_Default.Movement.Gravity * (float)value / 100 } }),
         Rule("gravity_change", m_Default.GravityChangeSeconds, 0, 600, (settings, value) => settings with { GravityChangeSeconds = (float)value }),
+        Rule("time_of_day", m_Default.TimeOfDay, 0, TimeOfDay.Random, (settings, value) => settings with { TimeOfDay = (int)value }, "rules.time_map", "rules.time_day", "rules.time_night", "rules.time_random"),
         Rule("mod_speed", m_Default.ModMegabytesPerSecond, 0, 10000, (settings, value) => settings with { ModMegabytesPerSecond = (float)value }),
         Rule("mod_wait", m_Default.ModWaitSeconds, 0, 600, (settings, value) => settings with { ModWaitSeconds = (float)value }),
         Rule("jump", 100, 0, 300, (settings, value) => settings with { Movement = settings.Movement with { JumpSpeed = m_Default.Movement.JumpSpeed * (float)value / 100 } }),
@@ -60,6 +64,6 @@ public static class CommonRules
     };
 
     private static (SettingInfo, Func<GameSettings, double, GameSettings>) Rule(
-        string id, double standard, double min, double max, Func<GameSettings, double, GameSettings> apply) =>
-        (new SettingInfo { Id = id, NameKey = $"rules.{id}", Default = standard, Min = min, Max = max }, apply);
+        string id, double standard, double min, double max, Func<GameSettings, double, GameSettings> apply, params string[] choices) =>
+        (new SettingInfo { Id = id, NameKey = $"rules.{id}", Default = standard, Min = min, Max = max, Choices = choices }, apply);
 }
