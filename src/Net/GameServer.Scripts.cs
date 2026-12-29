@@ -68,6 +68,7 @@ public sealed partial class GameServer : IScriptWorld
 
         m_Phase = MatchPhase.Result;
         m_Winner = winner;
+        ShowFinalKill();
         BeginPhase("result", Settings.ResultSeconds);
         m_Scripts.Raise("MatchEnd", ("winner", winner));
     }

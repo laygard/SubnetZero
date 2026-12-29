@@ -385,6 +385,7 @@ public sealed partial class GameServer : IDisposable
             float falling = session.State.Velocity.Y;
             NotifyActions(session, input.Actions);
             NotifyUse(session, input.Buttons.HasFlag(InputButtons.Use));
+            session.Watching = input.Buttons.HasFlag(InputButtons.Watch);
             session.ThrowsShort = input.Buttons.HasFlag(InputButtons.Zoom);
             if (!session.Alive)
             {
@@ -420,7 +421,7 @@ public sealed partial class GameServer : IDisposable
             Kill(session, null, null, HitZone.None);
         }
 
-        if (!session.Alive && session.Ready && m_Mode.Respawn && m_Phase == MatchPhase.Running && Tick >= session.RespawnTick)
+        if (!session.Alive && session.Ready && m_Mode.Respawn && m_Phase == MatchPhase.Running && Tick >= session.RespawnTick && !IsWatching(session))
         {
             Spawn(session);
         }
@@ -661,6 +662,7 @@ public sealed partial class GameServer : IDisposable
             DropOnDeath(session);
         }
 
+        TellKill(session, killer, weaponId);
         m_Scripts.Raise("PlayerDeath", ("victim", session), ("killer", killer), ("weapon", weaponId), ("headshot", zone == HitZone.Head));
     }
 
@@ -753,7 +755,7 @@ public sealed partial class GameServer : IDisposable
     {
         List<PlayerSnapshot> players = m_Sessions.Values.Select(session => new PlayerSnapshot(
             session.PlayerId, session.State.Position, session.State.Yaw, session.State.Pitch, session.State.Crouching, session.Alive,
-            session.Team, session.Alive && IsProtected(session), session.State.Active.Weapon)).ToList();
+            session.Team, session.Alive && IsProtected(session), session.State.Active.Weapon, GameClient.IsAiming(session.State))).ToList();
         MatchState match = DescribeMatch();
 
         foreach (Session session in m_Sessions.Values.Where(session => !session.IsBot))
@@ -965,6 +967,8 @@ public sealed partial class GameServer : IDisposable
         public uint Life;
         public float SpawnYaw;
         public uint RespawnTick;
+        public uint WatchEndTick;
+        public bool Watching;
         public uint SpawnTick;
         public bool HasFired;
         public byte Team;

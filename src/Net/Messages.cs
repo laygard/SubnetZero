@@ -6,7 +6,19 @@ namespace SubnetZero.Net;
 
 /// <summary>Another player as seen in one snapshot.</summary>
 public readonly record struct PlayerSnapshot(
-    ushort PlayerId, Vector3 Position, float Yaw, float Pitch, bool Crouching, bool Alive, byte Team, bool Protected, byte Weapon);
+    ushort PlayerId, Vector3 Position, float Yaw, float Pitch, bool Crouching, bool Alive, byte Team, bool Protected, byte Weapon, bool Aiming = false)
+{
+    private const float TeleportDistance = 3f;
+
+    /// <summary>A moment between this snapshot and a later one of the same player.</summary>
+    public PlayerSnapshot Towards(in PlayerSnapshot later, float share) =>
+        Alive != later.Alive || Vector3.Distance(Position, later.Position) > TeleportDistance ? this : this with
+        {
+            Position = Vector3.Lerp(Position, later.Position, share),
+            Yaw = Yaw + (MathF.IEEERemainder(later.Yaw - Yaw, MathF.Tau) * share),
+            Pitch = Pitch + ((later.Pitch - Pitch) * share),
+        };
+}
 
 public enum MatchPhase : byte
 {
@@ -56,7 +68,7 @@ internal static class MessageFormat
     public static void Write(PacketWriter writer, in PlayerSnapshot player) => writer
         .UShort(player.PlayerId).Vector(player.Position)
         .Short(PackAngle(player.Yaw)).Short(PackAngle(player.Pitch))
-        .Byte((byte)((player.Crouching ? 1 : 0) | (player.Alive ? 2 : 0) | (player.Protected ? 4 : 0) | (player.Team << 3)))
+        .Byte((byte)((player.Crouching ? 1 : 0) | (player.Alive ? 2 : 0) | (player.Protected ? 4 : 0) | ((player.Team & 3) << 3) | (player.Aiming ? 32 : 0)))
         .Byte(player.Weapon);
 
     public static PlayerSnapshot ReadPlayer(ref PacketReader reader)
@@ -66,7 +78,7 @@ internal static class MessageFormat
         float yaw = reader.Short() / AngleScale;
         float pitch = reader.Short() / AngleScale;
         byte flags = reader.Byte();
-        return new PlayerSnapshot(id, position, yaw, pitch, (flags & 1) != 0, (flags & 2) != 0, (byte)(flags >> 3), (flags & 4) != 0, reader.Byte());
+        return new PlayerSnapshot(id, position, yaw, pitch, (flags & 1) != 0, (flags & 2) != 0, (byte)((flags >> 3) & 3), (flags & 4) != 0, reader.Byte(), (flags & 32) != 0);
     }
 
     public static void Write(PacketWriter writer, in GameEvent item)

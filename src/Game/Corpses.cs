@@ -26,6 +26,9 @@ public sealed partial class Corpses : Node3D
     public event Action<Vector3>? Landed;
     public event Action<Vector3>? Rested;
 
+    /// <summary>Hides the bodies while something else is shown at the same places.</summary>
+    public void SetVisible(bool visible) => m_Bodies.ForEach(body => body.Figure.Visible = visible);
+
     /// <summary>From now on the figure is moved and removed here. It stays in its place in the tree, so its skeleton does not have to be set up again.</summary>
     /// <param name="seconds">How long the body stays, 0 to vanish as soon as it lies.</param>
     /// <param name="own">The own body, which could not be seen until now.</param>

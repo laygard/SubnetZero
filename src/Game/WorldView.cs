@@ -419,7 +419,7 @@ public sealed partial class WorldView : Node3D
         victim.AddStain(hit.Zone, point - (direction * 0.18f), direction, (Settings.Blood == 1 ? 0.13f : 0.2f) + (share * 0.12f), Settings.Blood == 1 ? 2 : 5 + ((Settings.Blood - 2) * 4));
     }
 
-    private PlayerFigure? FigureOf(ushort playerId, ushort own) => playerId == own ? m_Self : m_Figures.GetValueOrDefault(playerId);
+    private PlayerFigure? FigureOf(ushort playerId, ushort own) => IsReplaying ? m_ReplayFigures.GetValueOrDefault(playerId) : playerId == own ? m_Self : m_Figures.GetValueOrDefault(playerId);
 
     public void ShowThrow(ushort playerId)
     {

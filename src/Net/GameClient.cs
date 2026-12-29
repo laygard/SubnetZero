@@ -74,6 +74,7 @@ public sealed class GameClient : IDisposable
     private readonly PacketWriter m_MessageWriter = new();
     private readonly Queue<ServerMessage> m_Messages = new();
     private double m_Joined;
+    private ReplayRecorder? m_Recorder;
     private readonly Dictionary<ushort, RemoteEntity> m_Entities = [];
     private readonly Dictionary<string, MarkerMessage> m_Markers = [];
     private GameModeInfo? m_Mode;
@@ -119,6 +120,9 @@ public sealed class GameClient : IDisposable
     /// <summary>The loose decoration and what is left of it.</summary>
     public DecorField Decor => m_Decor ?? throw new InvalidOperationException("Not connected yet.");
     public OwnStatus Own { get; private set; }
+
+    /// <summary>The last seconds, for the replay of a kill.</summary>
+    public ReplayRecorder Recorder => m_Recorder ??= new ReplayRecorder(Session.TickRate);
     public int Health => Own.Health;
 
     /// <summary>Which side the player is on, null if both sides can buy the same.</summary>
@@ -337,7 +341,8 @@ public sealed class GameClient : IDisposable
     public bool TryGetEvent(out GameEvent item) => m_Events.TryDequeue(out item);
 
     /// <summary>Where the pellets of a shot end on this computer's screen. Only for drawing.</summary>
-    public IReadOnlyList<Vector3> TraceForDisplay(Shot shot, ushort shooterId)
+    /// <param name="players">Where the others are, or null for the present.</param>
+    public IReadOnlyList<Vector3> TraceForDisplay(Shot shot, ushort shooterId, IReadOnlyList<PlayerSnapshot>? players = null)
     {
         if (shot.Weapon >= Weapons.All.Count)
         {
@@ -345,7 +350,7 @@ public sealed class GameClient : IDisposable
         }
 
         Weapon weapon = Weapons[shot.Weapon];
-        List<PlayerPose> targets = GetRemotePlayers().Where(player => player.Alive && player.PlayerId != shooterId)
+        List<PlayerPose> targets = (players ?? GetRemotePlayers()).Where(player => player.Alive && player.PlayerId != shooterId)
             .Select(player => new PlayerPose(player.PlayerId, player.Position, player.Crouching, GetDisguise(player.PlayerId)?.Size ?? default)).ToList();
         return shot.Directions(weapon.Pellets).Select(direction => HitTest.Trace(Map, shot.Origin, direction, weapon, targets).End).ToList();
     }
@@ -376,6 +381,8 @@ public sealed class GameClient : IDisposable
         PlayerMovement.Step(ref m_State, input, Map, Session.Movement, TickSeconds, WeaponHandling.SpeedFactor(m_State, Weapons));
         return WeaponHandling.Step(ref m_State, input, Weapons, Session.Movement, Session.TickRate);
     }
+
+    internal static bool IsAiming(in PlayerState state) => state.Zoomed || state.AimShare > 0.5f;
 
     private double ViewTick() => Math.Max(0, (Now * Session.TickRate) + m_TickOffset - InterpolationTicks);
 
@@ -583,6 +590,7 @@ public sealed class GameClient : IDisposable
                     m_Map = map;
                     m_Decor = new DecorField(map, Content.Decor);
                     m_Remotes.Clear();
+                    Recorder.Clear();
                 }
 
                 break;
@@ -637,6 +645,10 @@ public sealed class GameClient : IDisposable
                 Decor.Reset();
                 m_Messages.Enqueue(message);
                 break;
+            case ExplosionMessage explosion:
+                Recorder.Add(new RecordedEvent(m_NewestSnapshot, null, explosion));
+                m_Messages.Enqueue(message);
+                break;
             case CosmeticsMessage cosmetics:
                 m_Cosmetics[cosmetics.PlayerId] = cosmetics.Cosmetics;
                 break;
@@ -685,6 +697,10 @@ public sealed class GameClient : IDisposable
         }
 
         UpdateClock(tick, echoedTime, heldMilliseconds);
+        var everybody = new List<PlayerSnapshot>(playerCount + 1)
+        {
+            new(Session.PlayerId, serverState.Position, serverState.Yaw, serverState.Pitch, serverState.Crouching, alive, team, isProtected, serverState.Active.Weapon, IsAiming(serverState)),
+        };
         for (int i = 0; i < playerCount; i++)
         {
             PlayerSnapshot player = MessageFormat.ReadPlayer(ref reader);
@@ -699,7 +715,10 @@ public sealed class GameClient : IDisposable
             }
 
             remote.Add(tick, player);
+            everybody.Add(player);
         }
+
+        Recorder.Add(tick, everybody);
 
         for (int i = 0; i < eventCount; i++)
         {
@@ -709,6 +728,7 @@ public sealed class GameClient : IDisposable
             {
                 m_NewestEventId = Math.Max(m_NewestEventId, item.EventId);
                 m_Events.Enqueue(item);
+                Recorder.Add(new RecordedEvent(tick, item, null));
             }
         }
 
@@ -827,7 +847,6 @@ public sealed class GameClient : IDisposable
     private sealed class RemotePlayer
     {
         private const int Capacity = 32;
-        private const float TeleportDistance = 3f;
 
         private readonly List<(uint Tick, PlayerSnapshot Snapshot)> m_Snapshots = [];
 
@@ -869,18 +888,7 @@ public sealed class GameClient : IDisposable
                 }
 
                 (uint nextTick, PlayerSnapshot later) = m_Snapshots[i + 1];
-                if (earlier.Alive != later.Alive || Vector3.Distance(earlier.Position, later.Position) > TeleportDistance)
-                {
-                    return earlier;
-                }
-
-                float blend = (float)((viewTick - tick) / (nextTick - tick));
-                return earlier with
-                {
-                    Position = Vector3.Lerp(earlier.Position, later.Position, blend),
-                    Yaw = earlier.Yaw + (MathF.IEEERemainder(later.Yaw - earlier.Yaw, MathF.Tau) * blend),
-                    Pitch = earlier.Pitch + ((later.Pitch - earlier.Pitch) * blend),
-                };
+                return earlier.Towards(later, (float)((viewTick - tick) / (nextTick - tick)));
             }
 
             return m_Snapshots[0].Snapshot;

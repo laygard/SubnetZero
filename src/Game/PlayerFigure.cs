@@ -84,6 +84,9 @@ public sealed partial class PlayerFigure : Node3D
     /// <summary>A foot touches the ground.</summary>
     public event Action<PlayerFigure>? Stepped;
 
+    /// <summary>1 is the usual speed of all clips, less for slow motion.</summary>
+    public float Pace { get; set; } = 1;
+
     /// <summary>True as long as the player is alive.</summary>
     public bool Lives { get; private set; }
 
@@ -351,7 +354,7 @@ public sealed partial class PlayerFigure : Node3D
         }
 
         float rate = m_ClipSpeeds.TryGetValue(clip, out float natural) ? Mathf.Clamp(speed / natural, 0.5f, 2.2f) * direction : 1;
-        Play(m_Legs, clip, 0.16, rate);
+        Play(m_Legs, clip, 0.16, rate * Pace);
         if (m_ThrowFor > 0)
         {
             return;
@@ -422,8 +425,8 @@ public sealed partial class PlayerFigure : Node3D
             return 0;
         }
 
-        Play(m_Legs, clip, 0.1, speed);
-        Play(m_Upper, clip, 0.1, speed);
+        Play(m_Legs, clip, 0.1, speed * Pace);
+        Play(m_Upper, clip, 0.1, speed * Pace);
         return (float)m_Legs.GetAnimation(clip).Length / speed;
     }
 

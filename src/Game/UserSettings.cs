@@ -93,6 +93,9 @@ public sealed class UserSettings
     /// <summary>Legs below the camera when looking down. Off, because raised knees still look like cut pipes.</summary>
     public bool ShowOwnLegs { get; set; }
 
+    /// <summary>The own death once more from the view of the killer, where the host allows it.</summary>
+    public bool KillCam { get; set; } = true;
+
     /// <summary>Ids of the switched on mods, without the base game.</summary>
     public List<string> Mods { get; set; } = [];
 

@@ -337,6 +337,11 @@ public sealed partial class ScriptHost
                 (int)Math.Clamp(LuaConvert.ToNumber(values["damage"]) ?? 100, 0, 100000), FindPlayer(mod, values["owner"]));
             return null;
         });
+        Game("final_kill", _ =>
+        {
+            m_World.ShowFinalKill();
+            return null;
+        });
         Game("clear_field", _ =>
         {
             m_World.ClearField();

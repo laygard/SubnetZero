@@ -56,6 +56,7 @@ public sealed partial class AutoTest : Node
     {
         PlayerName = m_Hosting ? "Hosti" : "Gast",
         HostName = "Autotest",
+        KillCam = false,
         Language = "de",
         Quality = Argument("--quality") switch { "high" or "medium" => 1, _ => 0 },
         HostMode = m_Role == "manage" ? "base:team_deathmatch" : m_Tour is null ? "base:deathmatch" : m_Role switch { "tactical" or "armory" => "base:tactical", "gungame" => "base:gungame", "ttt" => "base:ttt", "prophunt" => "base:prop_hunt", "hill" => "base:king_of_the_hill", _ => "base:team_deathmatch" },

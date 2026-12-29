@@ -18,6 +18,9 @@ public enum InputButtons : ushort
     Zoom = 512,
     Use = 1024,
     FireMode = 2048,
+
+    /// <summary>Dead and still busy with the replay of it. The next life can wait.</summary>
+    Watch = 4096,
 }
 
 /// <summary>

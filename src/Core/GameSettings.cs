@@ -72,6 +72,9 @@ public sealed record GameSettings
     /// <summary>0 = as the map is, 1 = day, 2 = night, 3 = random for each match. The server decides, so that everybody sees the same.</summary>
     public int TimeOfDay { get; init; }
 
+    /// <summary>Whether the dead see a replay: 0 = never, 1 = only if it helps nobody who is still alive, 2 = always.</summary>
+    public int KillCam { get; init; } = 1;
+
     /// <summary>Weapons nobody can get.</summary>
     public IReadOnlyList<string> BannedWeapons { get; init; } = [];
 
@@ -111,6 +114,7 @@ public sealed record GameSettings
             GravityChangeSeconds = Math.Clamp(GravityChangeSeconds, 0f, 600f),
             Traps = Math.Clamp(Traps, 0, 40),
             TimeOfDay = Math.Clamp(TimeOfDay, 0, Core.TimeOfDay.Random),
+            KillCam = Math.Clamp(KillCam, 0, 2),
             RespawnSeconds = Math.Clamp(RespawnSeconds, 0f, 60f),
             MaxRewindSeconds = Math.Clamp(MaxRewindSeconds, 0f, 1f),
             ModMegabytesPerSecond = Math.Clamp(ModMegabytesPerSecond, 0f, 10000f),

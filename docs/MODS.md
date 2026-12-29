@@ -482,6 +482,7 @@ Eigene Ereignisse heißen `"meine_mod:name"`. Andere Mods empfangen sie mit `gam
 | `game.line(von, nach, farbe, sekunden)` | Linie, zum Beispiel ein Seil |
 | `game.explode{…}` | Explosion: `position`, `radius`, `damage`, `owner` |
 | `game.banner(text, sekunden)` | Großer Text für alle, ohne Angabe 4 s |
+| `game.final_kill()` | Alle sehen den letzten Kill noch einmal, wenn er höchstens 3 s her ist und der Host es erlaubt. Am Ende eines Matches geschieht das von selbst, das hier ist für das Ende einer Runde |
 | `game.clear_field()` | Waffen am Boden und Rauch entfernen |
 | `game.weapon(id)` | Gibt `price`, `kill_reward`, `slot`, `class`, `name`, `banned` (gesperrt) und `party` (Spaßwaffe), oder nichts, wenn es sie nicht gibt |
 | `game.weapons()` | Liste mit den Ids aller Waffen, auch der aus anderen Mods |
@@ -618,7 +619,7 @@ Fertige Regelsätze liegen in `presets/`:
 { "id": "meine_mod:schnell", "nameKey": "preset.schnell", "mode": "base:tactical", "rules": { "win_rounds": 3 }, "bannedWeapons": [] }
 ```
 
-Ohne `mode` passt eine Voreinstellung zu allen Modi. `rules` nimmt die Einstellungen des Modus und die allgemeinen: `max_health`, `respawn_time`, `spawn_protection`, `friendly_fire`, `fall_damage`, `time_of_day`, `speed`, `gravity`, `jump`, `mod_speed` und `mod_wait`.
+Ohne `mode` passt eine Voreinstellung zu allen Modi. `rules` nimmt die Einstellungen des Modus und die allgemeinen: `max_health`, `respawn_time`, `spawn_protection`, `friendly_fire`, `fall_damage`, `time_of_day`, `kill_cam` (0 aus, 1 fair, 2 immer), `speed`, `gravity`, `jump`, `mod_speed` und `mod_wait`.
 
 ### Geheimnisse
 

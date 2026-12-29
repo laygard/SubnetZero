@@ -13,6 +13,10 @@ namespace SubnetZero.Game;
 /// <param name="Name">Whoever is watched, empty for the free camera or if there is nobody.</param>
 public readonly record struct GhostState(string Name, bool CanSwitch, bool CanFly, bool Flying);
 
+/// <summary>What stands next to the replay of a kill.</summary>
+/// <param name="Weapon">Null if it was no weapon.</param>
+public sealed record ReplayState(string Killer, byte Team, Weapon? Weapon, int Health, float Distance, bool Final);
+
 /// <summary>Everything in front of the world. The groups are in files of their own, this one decides when each of them is shown.</summary>
 public sealed partial class Hud : Control
 {
@@ -41,6 +45,7 @@ public sealed partial class Hud : Control
     private HudVitals m_Vitals = null!;
     private HudLoadout m_Loadout = null!;
     private HudGhost m_Ghost = null!;
+    private HudReplay m_Replay = null!;
     private Label m_Status = null!;
     private Label m_Host = null!;
     private Label m_Phase = null!;
@@ -113,7 +118,8 @@ public sealed partial class Hud : Control
         m_Vitals = new HudVitals();
         m_Loadout = new HudLoadout(m_Icons) { FireMode = m_FireMode };
         m_Ghost = new HudGhost();
-        foreach (HudPart part in new HudPart[] { m_Radar, m_Match, m_Feed, m_Vitals, m_Loadout, m_Ghost })
+        m_Replay = new HudReplay(m_Icons);
+        foreach (HudPart part in new HudPart[] { m_Radar, m_Match, m_Feed, m_Vitals, m_Loadout, m_Ghost, m_Replay })
         {
             m_Parts.AddChild(part);
         }
@@ -165,18 +171,19 @@ public sealed partial class Hud : Control
 
     /// <param name="ghost">Null while the player is alive or has just died.</param>
     /// <param name="fullMenu">A menu for which the game stops, so nothing else has to be seen.</param>
-    public void ShowState(GameClient client, string hostInfo, bool showScore, in HudView view, bool menuOpen, bool fullMenu, GhostState? ghost)
+    public void ShowState(GameClient client, string hostInfo, bool showScore, in HudView view, bool menuOpen, bool fullMenu, GhostState? ghost, ReplayState? replay)
     {
         bool connected = client.Status == ClientStatus.Connected;
-        bool playing = connected && client.Match.Phase == MatchPhase.Running;
+        bool playing = connected && client.Match.Phase == MatchPhase.Running && replay is null;
         m_Parts.Visible = !fullMenu;
         m_Status.Text = Loca.Text("game.status", Engine.GetFramesPerSecond(), Math.Round(client.PingMilliseconds));
         // Only as long as somebody may still be waiting for the address. Later it is shown with the score.
         m_Host.Text = !menuOpen && (client.Roster.Count < 2 || showScore) ? hostInfo : "";
         m_Status.Visible = !menuOpen;
-        bool table = connected && (showScore || !playing) && !menuOpen;
+        bool table = connected && (showScore || (!playing && replay is null)) && !menuOpen;
         m_Score.Visible = table;
-        m_Match.Shown = connected;
+        m_Match.Shown = connected && replay is null;
+        m_Replay.Show(menuOpen ? null : replay);
         if (!connected)
         {
             m_Banner.Text = m_Phase.Text = m_MarkerStatus.Text = m_Controls.Text = "";
@@ -214,7 +221,7 @@ public sealed partial class Hud : Control
         m_MarkerStatus.Text = marker is null ? "" : Loca.Message(marker.Status);
         m_MarkerStatus.SelfModulate = marker is null ? Colors.White : HudTheme.MarkerColor(marker.Color);
         m_Markers.Show(client.Markers, view, playing && !table && !menuOpen);
-        m_Banner.Text = !playing ? FormatResult(client) : m_BannerLeft > 0 ? m_BannerText : "";
+        m_Banner.Text = replay is not null ? "" : !playing ? FormatResult(client) : m_BannerLeft > 0 ? m_BannerText : "";
         m_Center.Text = playing && !table && !menuOpen ? CenterText(client, ghost is not null) : "";
     }
 

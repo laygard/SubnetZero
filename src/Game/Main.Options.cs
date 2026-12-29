@@ -90,6 +90,7 @@ public sealed partial class Main
         SlideItem("effects.corpses", m_Settings.MaxCorpses, 0, 32, 4, value => $"{value:0}", value => m_Settings.MaxCorpses = (int)value),
         SlideItem("effects.funny_falls", m_Settings.FunnyFallPercent, 0, 100, 5, value => $"{value:0} %", value => m_Settings.FunnyFallPercent = (int)value),
         SlideItem("effects.screams", m_Settings.ScreamPercent, 0, 100, 5, value => $"{value:0} %", value => m_Settings.ScreamPercent = (int)value),
+        ToggleItem("effects.kill_cam", m_Settings.KillCam, value => m_Settings.KillCam = value),
         ToggleItem("effects.legs", m_Settings.ShowOwnLegs, value => m_Settings.ShowOwnLegs = value),
     ];
 

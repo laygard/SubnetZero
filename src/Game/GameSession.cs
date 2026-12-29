@@ -184,14 +184,14 @@ public sealed partial class GameSession : Node3D
     public override void _UnhandledInput(InputEvent @event)
     {
         // With a visible mouse the buttons belong to a menu.
-        if (!HasControl || (@event is InputEventMouseButton && Input.MouseMode != Input.MouseModeEnum.Captured) || HandleGhostInput(@event))
+        if (!HasControl || (@event is InputEventMouseButton && Input.MouseMode != Input.MouseModeEnum.Captured) || HandleReplayInput(@event) || HandleGhostInput(@event))
         {
             return;
         }
 
         if (@event is InputEventMouseMotion motion)
         {
-            if (Input.MouseMode == Input.MouseModeEnum.Captured)
+            if (Input.MouseMode == Input.MouseModeEnum.Captured && m_Replay is null)
             {
                 float scale = RadiansPerPixel * m_Settings.MouseSensitivity * m_Camera.Fov / NormalFov;
                 m_Yaw = Mathf.Wrap(m_Yaw - (motion.ScreenRelative.X * scale), -Mathf.Pi, Mathf.Pi);
@@ -260,7 +260,7 @@ public sealed partial class GameSession : Node3D
             UpdateGame(delta);
         }
 
-        m_Hud.ShowState(m_Client, m_HostInfo, ShowScore || (HasControl && KeyInput.IsHeld(KeyIds.Score)), CurrentView(), MenuOpen, MenuOpen && !HasControl, DescribeGhost());
+        m_Hud.ShowState(m_Client, m_HostInfo, ShowScore || (HasControl && KeyInput.IsHeld(KeyIds.Score)), CurrentView(), MenuOpen, MenuOpen && !HasControl, DescribeGhost(), DescribeReplay());
     }
 
     /// <summary>Everything that needs the content of the server's mods.</summary>
@@ -380,6 +380,9 @@ public sealed partial class GameSession : Node3D
                 case FieldClearedMessage:
                     m_World.ClearField();
                     break;
+                case KillCamMessage kill:
+                    PlanReplay(kill);
+                    break;
                 case MenuMessage menu:
                     MenuRequested?.Invoke(menu);
                     break;
@@ -456,6 +459,7 @@ public sealed partial class GameSession : Node3D
             m_StepOffset = 0;
             m_LastHealth = m_Client.Health;
             m_Hud.ForgetDamage();
+            EndReplay();
             EndGhost();
         }
 
@@ -510,10 +514,18 @@ public sealed partial class GameSession : Node3D
 
         CheckWeaponChoice(delta);
         m_Client.SmoothCorrection((float)delta);
+        m_DeadFor = m_Client.Alive ? 0 : m_DeadFor + (float)delta;
+        if (ShowReplay((float)delta))
+        {
+            m_World.ShowEntities(m_Client.Entities, m_Client, (float)delta);
+            m_World.ShowMarkers(m_Client.Markers, (float)delta);
+            m_Decor.ShowField(m_Client.Decor, m_Assets!);
+            return;
+        }
+
         UpdateCamera((float)delta, (float)(m_TickTime / tickSeconds));
         UpdateViewModel((float)delta, (float)(m_TickTime / tickSeconds));
         IReadOnlyList<PlayerSnapshot> players = m_Client.GetRemotePlayers();
-        m_DeadFor = m_Client.Alive ? 0 : m_DeadFor + (float)delta;
         ushort watched = UpdateGhost(players, (float)delta);
         m_Hud.ShowSmoke(m_World.SmokeAt(m_Camera.Position));
         if (m_Client.Own.Money < m_LastMoney && m_Client.Own.ShopOpen && m_Assets!.Sound("base:assets/sounds/buy.wav") is AudioStream bought)
@@ -711,7 +723,7 @@ public sealed partial class GameSession : Node3D
             m_Spinning = false;
             m_LastSpin = 0;
             Weapon weapon = m_Client.ActiveWeapon;
-            m_ViewModel.Equip(m_Assets!, weapon, PlayerFigure.SkinFor(m_Client.Content, m_Look, weapon.Id), CreateArms(out string? armsModel), armsModel, sharp: m_Settings.Quality >= 1);
+            m_ViewModel.Equip(m_Assets!, weapon, PlayerFigure.SkinFor(m_Client.Content, m_Look, weapon.Id), CreateArms(m_Look, m_Client.Team, out string? armsModel), armsModel, sharp: m_Settings.Quality >= 1);
             m_World.PrepareViewModel(m_ViewModel);
         }
 
@@ -736,20 +748,20 @@ public sealed partial class GameSession : Node3D
         m_ViewModel.Update(new ViewFrame(state, m_Client.ActiveWeapon, m_Client.Session.TickRate, alpha, turned, Hidden: !m_Client.Alive || m_Disguise is not null), delta);
     }
 
-    private Node3D? CreateArms(out string? model)
+    private Node3D? CreateArms(Cosmetics look, byte team, out string? model)
     {
         IReadOnlyList<CharacterInfo> characters = m_Client.Content.Characters;
-        CharacterInfo? character = m_Look.Character < characters.Count ? characters[m_Look.Character] : null;
+        CharacterInfo? character = look.Character < characters.Count ? characters[look.Character] : null;
         model = character?.Arms;
         if (m_Assets!.CreateModel(model) is not Node3D arms)
         {
             return null;
         }
 
-        m_Assets.ApplySkin(arms, PlayerFigure.SkinFor(m_Client.Content, m_Look, character!.Id));
+        m_Assets.ApplySkin(arms, PlayerFigure.SkinFor(m_Client.Content, look, character!.Id));
         foreach (StandardMaterial3D material in ModAssets.OwnMaterials(arms, character.TeamMaterials))
         {
-            material.AlbedoColor = m_Client.Team != 0 ? WorldView.TeamColor(m_Client.Team).Darkened(0.35f) : new Color(0.42f, 0.44f, 0.4f);
+            material.AlbedoColor = team != 0 ? WorldView.TeamColor(team).Darkened(0.35f) : new Color(0.42f, 0.44f, 0.4f);
         }
 
         return arms;
@@ -768,6 +780,11 @@ public sealed partial class GameSession : Node3D
         InputButtons result = m_Tapped;
         m_Tapped = InputButtons.None;
         bool mouse = MouseBelongsToGame();
+        if (m_Replay is not null || (m_PlannedReplay is not null && !m_Client.Alive))
+        {
+            return InputButtons.Watch;
+        }
+
         if (!HasControl)
         {
             return InputButtons.None;
@@ -788,6 +805,13 @@ public sealed partial class GameSession : Node3D
     private void OnEvent(in GameEvent item)
     {
         bool own = item.ShooterId == m_Client.Session.PlayerId;
+        if (m_Replay is not null)
+        {
+            // The present goes on, but nobody could tell it from the past.
+            TellKill(item, own);
+            return;
+        }
+
         if (!item.IsHit)
         {
             // The own shot was already shown at the moment of the click.
@@ -826,6 +850,11 @@ public sealed partial class GameSession : Node3D
             m_Hud.ShowDamageFrom(bearing, item.Damage / (float)Math.Max(1, m_Client.Session.MaxHealth));
         }
 
+        TellKill(item, own);
+    }
+
+    private void TellKill(in GameEvent item, bool own)
+    {
         if (item.Killed && item.Shot.Weapon >= m_Client.Weapons.All.Count)
         {
             // Not with a weapon, but by the script of a mod.

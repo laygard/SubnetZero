@@ -181,6 +181,9 @@ public interface IScriptWorld
     /// <summary>Weapons lying around and smoke disappear, and the decoration is complete again.</summary>
     void ClearField();
 
+    /// <summary>Everybody sees the last kill once more, if it was a moment ago and the host allows it.</summary>
+    void ShowFinalKill();
+
     /// <summary>Random points on the ground that players can reach, at least some meters apart from each other if there is enough room.</summary>
     /// <param name="zone">Only places in the zones with this name. Null for the whole map.</param>
     IReadOnlyList<Vector3> FindPlaces(int count, float distance, string? zone = null);

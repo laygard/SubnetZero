@@ -31,6 +31,7 @@ public static class CommonRules
         Rule("fall_damage", m_Default.FallDamage, 0, 10, (settings, value) => settings with { FallDamage = (float)value }),
         Rule("traps", m_Default.Traps, 0, 40, (settings, value) => settings with { Traps = (int)value }),
         Rule("animals", 1, 0, 1, (settings, value) => settings with { Animals = value >= 0.5 }),
+        Rule("kill_cam", m_Default.KillCam, 0, 2, (settings, value) => settings with { KillCam = (int)value }, "rules.kill_cam_off", "rules.kill_cam_fair", "rules.kill_cam_always"),
         Rule("speed", 100, 20, 400, (settings, value) => settings with { Movement = Faster(settings.Movement, (float)value / 100) }),
         Rule("gravity", 100, 10, 400, (settings, value) => settings with { Movement = settings.Movement with { Gravity = m_Default.Movement.Gravity * (float)value / 100 } }),
         Rule("gravity_change", m_Default.GravityChangeSeconds, 0, 600, (settings, value) => settings with { GravityChangeSeconds = (float)value }),

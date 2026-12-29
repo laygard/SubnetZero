@@ -70,5 +70,6 @@ Stand der Liste des Besitzers. **Ursache** ist im Code geprüft.
 | Granatwerfer flacher und mit mehreren Granaten | Gebaut | Waffen |
 | Blut bis extrem | Gebaut | Grafik |
 | Hülsen bleiben liegen | Gebaut, Dauer einstellbar | Grafik |
-| Capture the Flag, Power-ups, Kill-Cam, Nachladeanimationen, Schild | Offen, für 0.13.0 | – |
+| Kill-Kamera, auch für den letzten Kill | Gebaut: Option und Regel, `F` überspringt | HUD |
+| Capture the Flag, Power-ups, Nachladeanimationen, Schild | Offen, für 0.13.0 | – |
 | Steigendes Wasser, zerstörbare Wände, Fahrzeuge | Offen, später | – |

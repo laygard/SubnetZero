@@ -57,6 +57,12 @@ public sealed record ChatMessage(string Text) : ServerMessage;
 /// <param name="Shop">Whether weapons are bought. Only counts in modes that leave it to the host.</param>
 public sealed record RulesMessage(string MapId, int MaxHealth, MovementSettings Movement, IReadOnlyList<byte> Banned, bool Night, bool Shop) : ServerMessage;
 
+/// <summary>Somebody was killed, and this player may see it again from the view of the killer.</summary>
+/// <param name="Weapon">255 if it was no weapon.</param>
+/// <param name="Health">What the killer had left.</param>
+/// <param name="Final">The last kill of a round or match, for everybody.</param>
+public sealed record KillCamMessage(uint Tick, ushort KillerId, ushort VictimId, byte Weapon, ushort Health, float Distance, bool Final) : ServerMessage;
+
 public sealed record PhaseMessage(string Name) : ServerMessage;
 
 public sealed record BannerMessage(string Text, float Seconds) : ServerMessage;
@@ -197,6 +203,9 @@ internal static class ModMessageFormat
             case MarkerRemovedMessage removed:
                 writer.Byte(27).Text(removed.Id);
                 break;
+            case KillCamMessage kill:
+                writer.Byte(28).UInt(kill.Tick).UShort(kill.KillerId).UShort(kill.VictimId).Byte(kill.Weapon).UShort(kill.Health).Float(kill.Distance).Bool(kill.Final);
+                break;
             case ChatMessage chat:
                 writer.Byte(17).Text(Short(chat.Text));
                 break;
@@ -307,6 +316,9 @@ internal static class ModMessageFormat
                 break;
             case 27:
                 message = new MarkerRemovedMessage(reader.Text());
+                break;
+            case 28:
+                message = new KillCamMessage(reader.UInt(), reader.UShort(), reader.UShort(), reader.Byte(), reader.UShort(), reader.Float(), reader.Bool());
                 break;
         }
 

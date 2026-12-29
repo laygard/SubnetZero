@@ -88,7 +88,7 @@ So liegen die Tasten nach der Installation:
 | `F1`, `F2` | Dasselbe wie zuletzt kaufen, Weste und Helm kaufen (Taktik) |
 | `F3` bis `F7` | Eine Ausrüstung kaufen, zusammengestellt unter „Ausrüstungen“ im Hauptmenü |
 | `F8` | Nur Host: Spiel verwalten (Map, Modus, Spieler, Bots, Regeln, Nachricht) |
-| `F` | Spielerei mit der Waffe, jedes Mal eine andere |
+| `F` | Spielerei mit der Waffe, jedes Mal eine andere, nach dem Tod: Kill-Kamera überspringen |
 | `M` | Team wechseln |
 | `Tab` | Punkte |
 | `Alt` | Neben einem offenen Menü: Mauszeiger oder Umsehen |
@@ -118,6 +118,7 @@ Alles außer `Esc` lässt sich unter **Optionen → Tasten** ändern: Eintrag an
 
 - **Du wirst getroffen:** Ein roter Bogen zeigt, woher. Oben heißt von vorn, unten von hinten. Der Rand wird kurz rot.
 - **Du triffst:** Vier weiße Striche. Mit Kreis war es der Kopf, mit Raute hat eine Weste etwas abgefangen, große rote Striche sind ein Kill.
+- **Kill-Kamera:** Nach dem Tod siehst du die letzten Sekunden aus der Sicht des Gegners, mit Name, Waffe, Entfernung und seinem restlichen Leben. Solange du zusiehst, wartet dein nächster Start, `F` überspringt. In Modi mit Runden kommt sie erst, wenn von deinem Team niemand mehr lebt, in TTT nie. Der letzte Kill einer Taktik-Runde und jedes Matches wird allen gezeigt. Du schaltest sie unter **Optionen → Effekte** ab, der Host unter **Regeln**.
 - **Nach dem Tod** schaust du anderen zu, solange dein Team noch lebt nur den eigenen Leuten. Die Maustasten wechseln den Spieler. Die freie Kamera gibt es, wenn sie niemandem etwas verrät: in Modi mit schnellem Neustart, oder sobald vom eigenen Team niemand mehr lebt. In TTT gibt es sie nie.
 
 Unter **Optionen → Anzeige und Farben** stellst du Größe, Deckkraft, Akzentfarbe, Kontrast, den roten Rand und das Fadenkreuz ein. Dort gibt es auch Farbschemas für Rot-Grün- und Blau-Gelb-Schwäche. Die Vorschau daneben ändert sich sofort.

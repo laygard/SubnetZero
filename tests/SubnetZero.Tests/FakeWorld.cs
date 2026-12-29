@@ -202,6 +202,10 @@ internal sealed class FakeWorld : IScriptWorld
     {
     }
 
+    public void ShowFinalKill()
+    {
+    }
+
     public void ClearField()
     {
         DroppedWeapons.Clear();
