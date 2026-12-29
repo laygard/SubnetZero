@@ -201,6 +201,7 @@
   "firemode.single": "Single shots",
   "game.next_life": "You get the {0} from your next life.",
   "game.shield_one_hand": "The shield leaves only one hand free.",
+  "facts.shield": "Stops every bullet from the front. Legs, sides and back stay open. {key:shield} raises and lowers it. Pistol, knife and grenades fit beside it.",
   "game.protected": "Briefly protected",
   "game.goal": "Goal {0}",
   "score.header_secret": "PLAYER                                     PING",

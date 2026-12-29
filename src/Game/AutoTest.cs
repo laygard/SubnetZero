@@ -70,7 +70,7 @@ public sealed partial class AutoTest : Node
             // Long enough for a picture of the free camera.
             "freibad" => new() { ["base:team_deathmatch"] = new() { Values = new() { ["respawn_time"] = 30 } } },
             // Without a graphics card there are only a few pictures per second.
-            "killcam" => new() { ["base:deathmatch"] = new() { Values = new() { ["kill_cam_time"] = 8 } } },
+            "killcam" => new() { ["base:deathmatch"] = new() { Values = new() { ["kill_cam_time"] = 6, ["respawn_time"] = 16 } } },
             "shield" => new() { ["base:deathmatch"] = new() { Values = new() { ["max_health"] = 500 } } },
             "ttt" => new() { ["base:ttt"] = new() { Values = new() { ["prepare_time"] = 12 } } },
             _ => [],

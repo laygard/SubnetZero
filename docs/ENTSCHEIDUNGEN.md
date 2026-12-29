@@ -11,6 +11,10 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Kill-Cam: TTT und Prop Hunt | Nur am Ende der Runde, in TTT auch auf Wunsch des Hosts nicht früher | Sie würde Mörder und Verstecke zeigen. |
 | Kill-Cam: Zeit | Volle Länge verschiebt den eigenen Neustart, die Überspringen-Taste holt ihn sofort zurück. „Kurz“ passt in die normale Wartezeit | 1,5 s reichen kaum für ein Bild, aber niemand soll warten müssen. |
 | Letzter Abschuss | Bis er vorbei ist, kann niemand verletzt werden | Niemand soll sterben, während alle zuschauen. |
+| Schild: Platz | Er liegt auf dem Platz der Hauptwaffe | So passt von selbst keine große Waffe dazu, und Kaufen, Fallenlassen und Ausrüstungen gehen wie bei jeder Waffe. |
+| Schild: Treffer | Der Server prüft die gedrehte Fläche. Figur, eigene Sicht und Treffer benutzen dieselbe Rechnung | Eine Kugel bleibt genau dort stecken, wo man den Schild sieht. |
+| Schild: Fenster | Bekommt Risse, bricht aber nie heraus | Schlechtere Sicht ist Nachteil genug, und niemand stirbt durch ein Loch, das er nicht sieht. |
+| Schild: Menü | Bei den Maschinengewehren | Die Seite für Nahkampf hat schon alle neun Ziffern. |
 
 ## Phase 13: Version 0.12.0
 

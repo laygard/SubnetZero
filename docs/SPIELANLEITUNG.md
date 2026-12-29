@@ -81,6 +81,8 @@ So liegen die Tasten nach der Installation:
 | `V` | Feuermodus: Dauerfeuer, Feuerstoß, Einzelfeuer (je nach Waffe) |
 | `1` `2` `3` | Hauptwaffe, Pistole, Messer |
 | `4` | Granaten, noch einmal drücken wechselt |
+| `H` | Schild heben oder senken. Mit dem Schild in der Hand (`1`) stößt die linke Maustaste Gegner weg. Er hält von vorne alle Kugeln auf, Beine, Seiten und Rücken bleiben offen |
+| Leertaste während der Kill-Cam | Überspringen und sofort weiterspielen |
 | Mausrad, `Q` | Nächste Waffe, vorherige Waffe |
 | `E` | Benutzen, Waffe aufheben |
 | `G` | Waffe fallen lassen (Taktik und TTT) |

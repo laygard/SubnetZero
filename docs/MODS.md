@@ -151,11 +151,33 @@ Außer dem Tempo haben alle passende Werte je Klasse und können fehlen.
 | Feld | Bedeutung |
 |---|---|
 | `projectile` | Geschoss mit Flugzeit statt sofortigem Treffer: `{ "speed": 30, "gravity": 1, "radius": 5, "model": "assets/geschoss.glb" }`. Mit `radius` explodiert es beim Aufprall, ohne trifft es nur eine Person und bleibt sonst in der Wand stecken. `loads` nennt Granaten, die stattdessen verschossen werden können, zum Beispiel `["base:grenade_smoke"]`. Gewechselt wird mit der Taste für den Feuermodus, die Granate wirkt beim Aufprall Auf Platz 3 wird daraus eine Wurfwaffe: `magazine` ist die Zahl der Stücke, sie drehen sich im Flug, lassen sich wieder aufheben, und nach dem letzten ist das Messer zurück |
+| `twoHanded` | `true` für Waffen auf Platz 2 und 3, die beide Hände brauchen. Sie lassen sich nicht neben einem Schild benutzen |
+| `shield` | Macht daraus einen Schild, siehe unten. Nur auf Platz 1, ohne Magazin |
 | `burn` | Wer getroffen wird, brennt weiter: `{ "damagePerSecond": 12, "seconds": 3 }` |
 | `spinUpSeconds` | So lange muss der Abzug vor dem ersten Schuss gehalten werden |
 | `look` | Aussehen des Schusses: `bullet`, `hidden` (nur ein schwaches Glimmen an der Mündung, keine Spur), `flame`, `spark`, `confetti`, `paint` |
 | `loudness` | 0 bis 1, wie weit man den Schuss hört. Auch Bots richten sich danach |
 | `party` | Spaßwaffe. Es gibt sie nur in Modi, die solche Waffen erlauben |
+
+**Schilde** sind Waffen auf Platz 1 mit einem Block `shield`. Die Waffenwerte selbst (`damage`, `range`, `fireRateRpm`) gelten für den Stoß damit. Alle Längen in Metern, alles ist freiwillig:
+
+```json
+"shield": { "width": 0.6, "height": 1.2, "windowWidth": 0.36, "windowHeight": 0.18, "windowBelowTop": 0.2, "windowHealth": 260, "raisedSpeed": 0.72, "blastShare": 0.35, "push": 6 }
+```
+
+| Wert | Bedeutung |
+|---|---|
+| `width`, `height`, `thickness` | So groß ist die Fläche, die Kugeln aufhält. Das Modell muss dazu passen: Mitte im Ursprung, Vorderseite nach -Z |
+| `windowWidth`, `windowHeight`, `windowBelowTop` | Fenster, gemessen von der Oberkante bis zu seiner Mitte |
+| `windowHealth`, `cracks` | Schaden, bis das Glas voller Risse ist (durchlässig wird es nie), und Bilder dafür. Sie liegen auf dem Teil `glass` des Modells |
+| `distance`, `left` | Abstand vor den Augen und Versatz nach links, wenn er oben ist |
+| `loweredLeft`, `loweredAbove`, `loweredTurn` | Wo er gesenkt hängt: Abstand zur Körpermitte, Höhe über dem Boden, Drehung in Grad |
+| `raiseSeconds` | Zeit zum Heben und Senken |
+| `raisedSpeed`, `loweredSpeed`, `raisedSpread` | Faktoren für Tempo und Streuung |
+| `blastShare` | Anteil einer Explosion, der von vorne noch durchkommt |
+| `push` | Wie schnell ein Stoß jemanden wegschiebt, in Metern pro Sekunde |
+
+Leere Objekte im Modell zeigen, wo die Hände hingehören: `grip_left` am Griff, `grip_right` am Rand. Das Modell des Grundspiels kommt aus `tools/assets/shield.py`.
 
 Die Klasse `special` erscheint im Menü zusammen mit den Nahkampfwaffen. Beispiele sind Armbrust, Granatwerfer und Flammenwerfer im Grundspiel und die mitgelieferte Mod [`mods/fun`](../mods/fun).
 

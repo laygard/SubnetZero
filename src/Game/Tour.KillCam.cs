@@ -8,7 +8,7 @@ namespace SubnetZero.Game;
 /// <summary>Replays of real deaths: bots shoot the player, who then sees it through their eyes.</summary>
 internal sealed partial class Tour
 {
-    private const int KillCamDeaths = 3;
+    private const int KillCamDeaths = 2;
 
     private Func<bool>? m_WaitUntil;
 
@@ -25,7 +25,7 @@ internal sealed partial class Tour
         for (int i = 1; i <= KillCamDeaths; i++)
         {
             // Without a graphics card a picture takes long, and the replay goes on meanwhile.
-            Step(0, () => m_WaitUntil = () => main.Session!.KillCam is { Clip.Final: false });
+            Step(0, () => m_WaitUntil = () => main.Session!.KillCam is { Clip: { Final: false, Seconds: > 4 }, Progress: < 0.4f });
             Shoot($"death-{i}-before", 0.4f);
             Shoot($"death-{i}-hit", 0.87f);
             Step(0.2, () => m_WaitUntil = () => main.Session!.Client.Alive);

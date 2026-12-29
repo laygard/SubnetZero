@@ -10,7 +10,7 @@ namespace SubnetZero.Game;
 public sealed partial class OwnShield : Node3D
 {
     /// <summary>The pistol looks past the right edge.</summary>
-    public static readonly Vector3 WeaponAside = new(0.12f, 0, 0.02f);
+    public static readonly Vector3 WeaponAside = new(0.125f, 0.085f, 0.03f);
 
     private ShieldModel? m_Model;
     private Weapon? m_Shown;

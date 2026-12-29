@@ -84,7 +84,7 @@ internal sealed partial class Tour
         Shoot("own-lowered", 1, () => m_Buttons = InputButtons.None);
         Step(0.4, () => m_Buttons = InputButtons.Shield);
         Step(1, () => m_Buttons = InputButtons.None);
-        Step(1.6, () => (m_Poser!.Buttons, m_Poser.Pitch) = (InputButtons.Fire, 0.02f));
+        Step(1.6, () => (m_Poser!.Buttons, m_Poser.Pitch) = (InputButtons.Fire, -0.03f));
         Shoot("own-cracked", 0.5, () => m_Poser!.Buttons = InputButtons.None);
         Step(0.8, () => m_Slot = 1);
         Step(0.12, () => m_Buttons = InputButtons.Fire);
