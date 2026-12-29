@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Numerics;
+using System.Threading;
 using SubnetZero.Core;
 
 namespace SubnetZero.Net;
@@ -105,8 +106,8 @@ public sealed partial class GameServer
             }
 
             BotBrain brain = bot.Brain!;
-            // The host may have changed them in the meantime.
-            brain.Skill = BotSkill.For(Settings.BotSkill, bot.BotNumber);
+            // The host may have changed it in the meantime. That should not wait for the next round like other rules.
+            brain.Skill = BotSkill.For((Volatile.Read(ref m_NewSettings) ?? Settings).BotSkill, bot.BotNumber);
             brain.HeadsOnly = Settings.HeadshotOnly;
             if (bot.ThinkingLife != bot.Life)
             {

@@ -15,14 +15,17 @@ public sealed record BotSkill(float ReactionSeconds, float AimErrorDegrees, floa
     public static IReadOnlyList<BotSkill> Levels { get; } =
     [
         new(0.75f, 4.2f, 190, 0.05f, 95),
-        new(0.42f, 2.2f, 340, 0.2f, 110),
-        new(0.22f, 1.0f, 560, 0.45f, 120),
+        new(0.42f, 2.2f, 340, 0.2f, 110) { Lead = 0.4f },
+        new(0.22f, 1.0f, 560, 0.45f, 120) { Lead = 0.85f },
         // Faster and more exact than most people, but nobody gets shots without any time to react.
-        new(0.11f, 0.4f, 900, 0.75f, 150) { Fearless = true },
+        new(0.11f, 0.4f, 900, 0.75f, 150) { Fearless = true, Lead = 1 },
     ];
 
     /// <summary>Goes after everybody it has seen and does not stop to wait.</summary>
     public bool Fearless { get; init; }
+
+    /// <summary>How much of the movement of a target is taken into account, 0 to 1.</summary>
+    public float Lead { get; init; }
 
     /// <param name="number">Running number of the bot.</param>
     public static BotSkill For(int setting, int number) => setting switch
@@ -47,7 +50,7 @@ public readonly record struct BotCommand(InputButtons Buttons, float Yaw, float 
 /// <summary>Turns what a bot perceives into the same inputs a player would give. Has no other influence on the game.</summary>
 public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, BotSkill skill, int seed)
 {
-    /// <summary>May change between two lives.</summary>
+    /// <summary>The host can change it at any time.</summary>
     public BotSkill Skill { get; set; } = skill;
 
     /// <summary>Only hits at the head count.</summary>
@@ -55,6 +58,8 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
 
     /// <summary>Usual value. Bots shoot a little too high or low if the host changes it.</summary>
     private const float Gravity = 15;
+    /// <summary>Share of the missing way a hand makes in a second.</summary>
+    private const float HandSpeed = 14;
     private const double LongestStandSeconds = 6;
     private const float ForgetSeconds = 6;
     private const float StuckSeconds = 0.7f;
@@ -85,6 +90,11 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
     private double m_FreeUntil;
     private float m_FreeYaw;
     private double m_StoodSince;
+
+    // Where the target would be hit exactly, and how fast this direction turns.
+    private Vector2 m_ExactAim;
+    private Vector2 m_AimSpeed;
+    private ushort m_AimedAt;
     private double m_DetourUntil;
     private double m_CenterUntil;
     private Vector3 m_Center;
@@ -247,8 +257,14 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         float calm = 1 / (1 + (MathF.Max(0, (float)(time - m_TargetSince)) * 0.9f));
         float error = Skill.AimErrorDegrees * (0.35f + (0.65f * calm)) * MathF.PI / 180;
         float t = (float)(time % 1000);
-        float yaw = MathF.Atan2(-way.X, -way.Z) + (error * ((0.7f * MathF.Sin((t * 2.3f) + seed)) + (0.3f * MathF.Sin((t * 5.9f) + (seed * 2)))));
-        float pitch = MathF.Asin(Math.Clamp(way.Y / distance, -1, 1)) + (error * 0.6f * MathF.Sin((t * 3.1f) + (seed * 3)));
+        // Following a moving target the hand is always a little late. The better a bot is, the more it aims ahead.
+        var exact = new Vector2(MathF.Atan2(-way.X, -way.Z), MathF.Asin(Math.Clamp(way.Y / distance, -1, 1)));
+        var moved = new Vector2(MathF.IEEERemainder(exact.X - m_ExactAim.X, MathF.Tau), exact.Y - m_ExactAim.Y);
+        m_AimSpeed = m_AimedAt == enemy.PlayerId && moved.Length() < 0.2f ? Vector2.Lerp(m_AimSpeed, moved / delta, 0.2f) : Vector2.Zero;
+        (m_ExactAim, m_AimedAt) = (exact, enemy.PlayerId);
+        exact += m_AimSpeed * ((1 / HandSpeed) + delta) * Skill.Lead;
+        float yaw = exact.X + (error * ((0.7f * MathF.Sin((t * 2.3f) + seed)) + (0.3f * MathF.Sin((t * 5.9f) + (seed * 2)))));
+        float pitch = exact.Y + (error * 0.6f * MathF.Sin((t * 3.1f) + (seed * 3)));
         Vector2 recoil = state.RecoilOffset * 0.7f;
         float off = TurnTowards(yaw - recoil.X, pitch - recoil.Y, delta, 1);
 
@@ -312,7 +328,7 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         {
             float shots = distance < 9 ? 14 : distance < 22 ? 5 : 3;
             m_BurstUntil = time + weapon.SpinUpSeconds + (shots * 60 / weapon.FireRateRpm * (0.7 + (m_Random.NextDouble() * 0.6)));
-            m_PauseUntil = m_BurstUntil + (distance < 9 || Skill.Fearless ? 0.12 : 0.3 + (m_Random.NextDouble() * 0.25));
+            m_PauseUntil = m_BurstUntil + (distance < 9 ? 0.12 : 0.3 + (m_Random.NextDouble() * 0.25));
         }
 
         return time <= m_BurstUntil ? InputButtons.Fire : InputButtons.None;
@@ -608,7 +624,7 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         float length = MathF.Sqrt((yawWay * yawWay) + (pitchWay * pitchWay));
         float limit = Skill.TurnDegreesPerSecond * MathF.PI / 180 * hurry * delta;
         // Slows down shortly before the end, like a hand.
-        float share = length < 1e-5f ? 1 : MathF.Min(1, MathF.Min(limit / length, 14 * delta));
+        float share = length < 1e-5f ? 1 : MathF.Min(1, MathF.Min(limit / length, HandSpeed * delta));
         m_Yaw = MathF.IEEERemainder(m_Yaw + (yawWay * share), MathF.Tau);
         m_Pitch = Math.Clamp(m_Pitch + (pitchWay * share), -PlayerInput.MaxPitch, PlayerInput.MaxPitch);
         return length * (1 - share);

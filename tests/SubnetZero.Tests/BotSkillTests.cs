@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using SubnetZero.Core;
 using SubnetZero.ModApi;
@@ -12,12 +13,23 @@ internal static class BotSkillTests
     [Test]
     public static void StrongerBotsWinMoreOften()
     {
-        // Bots 0, 3, 6 are easy, 1, 4, 7 medium and 2, 5, 8 hard.
-        using GameServer server = BotTests.Start(new GameSettings { ModeId = "base:deathmatch", MapId = "base:arena", Bots = 12, BotSkill = BotSkill.Mixed, KillLimit = 0, TimeLimitSeconds = 0 });
-        BotTests.Run(server, 420);
-        IScriptPlayer[] bots = [.. ((IScriptWorld)server).Players.OrderBy(bot => bot.Id)];
-        int[] kills = [.. Enumerable.Range(0, 3).Select(level => bots.Where((_, i) => i % 3 == level).Sum(bot => bot.Kills))];
-        Console.WriteLine($"        kills: easy {kills[0]}, medium {kills[1]}, hard {kills[2]}");
+        // Bots are counted from 1, so the first one is medium, the second hard and the third easy. All have the same rifle, so that only the skill counts.
+        List<string> others = [.. TestMatch.BaseContent.Weapons.All.Where(weapon => weapon.Slot == 1 && weapon.Id != "base:rifle_allround").Select(weapon => weapon.Id)];
+        var kills = new int[3];
+        foreach (string map in new[] { "base:arena", "base:fischerdorf" })
+        {
+            using GameServer server = BotTests.Start(new GameSettings { ModeId = "base:deathmatch", MapId = map, Bots = 12, BotSkill = BotSkill.Mixed, KillLimit = 0, TimeLimitSeconds = 0, BannedWeapons = others });
+            BotTests.Run(server, 300);
+            IScriptPlayer[] bots = [.. ((IScriptWorld)server).Players.OrderBy(bot => bot.Id)];
+            int[] here = [.. Enumerable.Range(0, 3).Select(level => bots.Where((_, i) => (i + 1) % 3 == level).Sum(bot => bot.Kills))];
+            int[] deaths = [.. Enumerable.Range(0, 3).Select(level => bots.Where((_, i) => (i + 1) % 3 == level).Sum(bot => bot.Deaths))];
+            Console.WriteLine($"        {map}: kills {string.Join("/", here)}, deaths {string.Join("/", deaths)} (easy/medium/hard)");
+            for (int level = 0; level < 3; level++)
+            {
+                kills[level] += here[level];
+            }
+        }
+
         Check.That(kills[0] < kills[1] && kills[1] < kills[2], string.Join(" < ", kills));
     }
 
@@ -29,16 +41,15 @@ internal static class BotSkillTests
         double changed = Accuracy(0, 2);
         double hardcore = Accuracy(BotSkill.Hardcore, BotSkill.Hardcore);
         Console.WriteLine($"        hits: easy {easy:P0}, hard {hard:P0}, changed from easy to hard {changed:P0}, hardcore {hardcore:P0}");
-        Check.That(easy < hard && changed > (easy + hard) / 2 && hardcore > easy, $"{easy} {hard} {changed} {hardcore}");
+        Check.That(easy < hard && changed > (easy + hard) / 2 && hardcore > hard, $"{easy} {hard} {changed} {hardcore}");
     }
 
     private static double Accuracy(int before, int after)
     {
-        var settings = new GameSettings { ModeId = "base:deathmatch", MapId = "base:arena", Bots = 10, BotSkill = before, KillLimit = 0, TimeLimitSeconds = 0 };
+        var settings = new GameSettings { ModeId = "base:deathmatch", MapId = "base:arena", Bots = 10, BotSkill = before, KillLimit = 0, TimeLimitSeconds = 0, BannedWeapons = [.. TestMatch.BaseContent.Weapons.All.Where(weapon => weapon.Slot == 1 && weapon.Id != "base:rifle_allround").Select(weapon => weapon.Id)] };
         using GameServer server = BotTests.Start(settings);
         BotTests.Run(server, 3);
         server.ChangeSettings(server.Settings with { BotSkill = after });
-        server.ApplySettings();
         BotTests.Run(server, 180);
         // Shotguns and flames would say little about aiming.
         var rifles = server.GetStatistics().Where(entry => entry.Id.Contains("rifle") || entry.Id.Contains("smg")).ToList();
