@@ -184,7 +184,7 @@ public sealed partial class GameSession : Node3D
     public override void _UnhandledInput(InputEvent @event)
     {
         // With a visible mouse the buttons belong to a menu.
-        if (!HasControl || (@event is InputEventMouseButton && Input.MouseMode != Input.MouseModeEnum.Captured) || HandleGhostInput(@event))
+        if (!HasControl || (@event is InputEventMouseButton && Input.MouseMode != Input.MouseModeEnum.Captured) || HandleKillCamInput(@event) || HandleGhostInput(@event))
         {
             return;
         }
@@ -260,7 +260,7 @@ public sealed partial class GameSession : Node3D
             UpdateGame(delta);
         }
 
-        m_Hud.ShowState(m_Client, m_HostInfo, ShowScore || (HasControl && KeyInput.IsHeld(KeyIds.Score)), CurrentView(), MenuOpen, MenuOpen && !HasControl, DescribeGhost());
+        m_Hud.ShowState(m_Client, m_HostInfo, ShowScore || (HasControl && KeyInput.IsHeld(KeyIds.Score)), CurrentView(), MenuOpen, MenuOpen && !HasControl, DescribeGhost(), DescribeKillCam());
     }
 
     /// <summary>Everything that needs the content of the server's mods.</summary>
@@ -291,6 +291,7 @@ public sealed partial class GameSession : Node3D
         }
 
         UpdateLook();
+        SendKillCamWish();
     }
 
     /// <summary>Tells everybody which character and skins this player has chosen.</summary>
@@ -324,6 +325,10 @@ public sealed partial class GameSession : Node3D
         m_World.SetQuality(m_Settings.Quality);
         m_Hud.ApplySettings();
         m_Loose.CaseSeconds = m_Settings.CaseSeconds;
+        if (m_Assets is not null)
+        {
+            SendKillCamWish();
+        }
     }
 
     private void ShowMessages()
@@ -361,10 +366,9 @@ public sealed partial class GameSession : Node3D
                     PlayShotAt(WorldView.ToGodot(decoy.Position), m_Client.Weapons[decoy.Weapon]);
                     break;
                 case ExplosionMessage explosion:
-                    m_World.ShowExplosion(WorldView.ToGodot(explosion.Position), explosion.Radius);
-                    if (m_Assets!.AnyOf(explosion.Radius > 0 ? m_ExplosionSounds : m_FlashSounds) is AudioStream bang)
+                    if (m_KillCam is null)
                     {
-                        m_World.PlayAt(WorldView.ToGodot(explosion.Position), bang, 120);
+                        ShowExplosion(explosion.Position, explosion.Radius);
                     }
 
                     break;
@@ -393,6 +397,15 @@ public sealed partial class GameSession : Node3D
                     m_World.ShowLine(WorldView.ToGodot(line.From), WorldView.ToGodot(line.To), Color.FromString(line.Color, Colors.White), line.Seconds);
                     break;
             }
+        }
+    }
+
+    private void ShowExplosion(System.Numerics.Vector3 position, float radius)
+    {
+        m_World.ShowExplosion(WorldView.ToGodot(position), radius);
+        if (m_Assets!.AnyOf(radius > 0 ? m_ExplosionSounds : m_FlashSounds) is AudioStream bang)
+        {
+            m_World.PlayAt(WorldView.ToGodot(position), bang, 120);
         }
     }
 
@@ -511,9 +524,15 @@ public sealed partial class GameSession : Node3D
         CheckWeaponChoice(delta);
         m_Client.SmoothCorrection((float)delta);
         UpdateCamera((float)delta, (float)(m_TickTime / tickSeconds));
+        m_DeadFor = m_Client.Alive ? 0 : m_DeadFor + (float)delta;
+        if (UpdateKillCam((float)delta))
+        {
+            m_Decor.ShowField(m_Client.Decor, m_Assets!);
+            return;
+        }
+
         UpdateViewModel((float)delta, (float)(m_TickTime / tickSeconds));
         IReadOnlyList<PlayerSnapshot> players = m_Client.GetRemotePlayers();
-        m_DeadFor = m_Client.Alive ? 0 : m_DeadFor + (float)delta;
         ushort watched = UpdateGhost(players, (float)delta);
         m_Hud.ShowSmoke(m_World.SmokeAt(m_Camera.Position));
         if (m_Client.Own.Money < m_LastMoney && m_Client.Own.ShopOpen && m_Assets!.Sound("base:assets/sounds/buy.wav") is AudioStream bought)
@@ -652,12 +671,12 @@ public sealed partial class GameSession : Node3D
     }
 
     /// <summary>The same as everybody else sees, for the shadow and the legs.</summary>
-    private void ShowOwnBody(float delta, float alpha)
+    private void ShowOwnBody(float delta, float alpha, bool hidden = false)
     {
         PlayerState state = m_Client.State;
         var self = new PlayerSnapshot(
             m_Client.Session.PlayerId, m_Client.GetRenderPosition(alpha), m_Yaw, m_Pitch, state.Crouching, m_Client.Alive, m_Client.Team, m_Client.Protected, state.Active.Weapon);
-        m_World.ShowSelf(self, m_Client, m_Disguise is null, delta);
+        m_World.ShowSelf(self, m_Client, m_Disguise is null && !hidden, delta);
     }
 
     /// <summary>Whoever looks like an object sees it from behind instead of the own hands.</summary>
@@ -711,7 +730,7 @@ public sealed partial class GameSession : Node3D
             m_Spinning = false;
             m_LastSpin = 0;
             Weapon weapon = m_Client.ActiveWeapon;
-            m_ViewModel.Equip(m_Assets!, weapon, PlayerFigure.SkinFor(m_Client.Content, m_Look, weapon.Id), CreateArms(out string? armsModel), armsModel, sharp: m_Settings.Quality >= 1);
+            m_ViewModel.Equip(m_Assets!, weapon, PlayerFigure.SkinFor(m_Client.Content, m_Look, weapon.Id), CreateArms(m_Look, m_Client.Team, out string? armsModel), armsModel, sharp: m_Settings.Quality >= 1);
             m_World.PrepareViewModel(m_ViewModel);
         }
 
@@ -736,20 +755,20 @@ public sealed partial class GameSession : Node3D
         m_ViewModel.Update(new ViewFrame(state, m_Client.ActiveWeapon, m_Client.Session.TickRate, alpha, turned, Hidden: !m_Client.Alive || m_Disguise is not null), delta);
     }
 
-    private Node3D? CreateArms(out string? model)
+    private Node3D? CreateArms(Cosmetics look, byte team, out string? model)
     {
         IReadOnlyList<CharacterInfo> characters = m_Client.Content.Characters;
-        CharacterInfo? character = m_Look.Character < characters.Count ? characters[m_Look.Character] : null;
+        CharacterInfo? character = look.Character < characters.Count ? characters[look.Character] : null;
         model = character?.Arms;
         if (m_Assets!.CreateModel(model) is not Node3D arms)
         {
             return null;
         }
 
-        m_Assets.ApplySkin(arms, PlayerFigure.SkinFor(m_Client.Content, m_Look, character!.Id));
+        m_Assets.ApplySkin(arms, PlayerFigure.SkinFor(m_Client.Content, look, character!.Id));
         foreach (StandardMaterial3D material in ModAssets.OwnMaterials(arms, character.TeamMaterials))
         {
-            material.AlbedoColor = m_Client.Team != 0 ? WorldView.TeamColor(m_Client.Team).Darkened(0.35f) : new Color(0.42f, 0.44f, 0.4f);
+            material.AlbedoColor = team != 0 ? WorldView.TeamColor(team).Darkened(0.35f) : new Color(0.42f, 0.44f, 0.4f);
         }
 
         return arms;
@@ -762,13 +781,13 @@ public sealed partial class GameSession : Node3D
         if (InputOverride is not null)
         {
             (InputButtons buttons, m_Yaw, m_Pitch, m_Slot) = InputOverride(m_Client);
-            return buttons;
+            return m_KillCam is null ? buttons : InputButtons.None;
         }
 
         InputButtons result = m_Tapped;
         m_Tapped = InputButtons.None;
         bool mouse = MouseBelongsToGame();
-        if (!HasControl)
+        if (!HasControl || m_KillCam is not null)
         {
             return InputButtons.None;
         }
@@ -790,32 +809,22 @@ public sealed partial class GameSession : Node3D
         bool own = item.ShooterId == m_Client.Session.PlayerId;
         if (!item.IsHit)
         {
-            // The own shot was already shown at the moment of the click.
-            if (!own && item.Shot.Weapon < m_Client.Weapons.All.Count)
+            // The own shot was already shown at the moment of the click. A replay has shots of its own.
+            if (!own && m_KillCam is null && item.Shot.Weapon < m_Client.Weapons.All.Count)
             {
-                Weapon weapon = m_Client.Weapons[item.Shot.Weapon];
-                ShowHandling(item.ShooterId, weapon);
-                Vector3 muzzle = m_World.MuzzleOf(item.ShooterId) ?? (WorldView.ToGodot(item.Shot.Origin) + new Vector3(0, -0.15f, 0));
-                m_World.ShowMuzzle(muzzle, weapon);
-                if (weapon.IsGrenade)
-                {
-                    m_World.ShowThrow(item.ShooterId);
-                }
-                else
-                {
-                    IReadOnlyList<System.Numerics.Vector3> ends = m_Client.TraceForDisplay(item.Shot, item.ShooterId);
-                    m_World.ShowShot(muzzle, ends, weapon, item.Shot.Seed);
-                }
-
-                PlayShotAt(muzzle, weapon);
+                ShowShotOf(item);
             }
 
             return;
         }
 
         ReceivedHits.Add(item);
-        m_World.ShowHit(item, m_Client.Weapons, m_Client.Session.PlayerId, m_Client.Session.MaxHealth);
-        if (own)
+        if (m_KillCam is null)
+        {
+            m_World.ShowHit(item, m_Client.Weapons, m_Client.Session.PlayerId, m_Client.Session.MaxHealth);
+        }
+
+        if (own && m_KillCam is null)
         {
             m_Hud.ShowHitMarker(item.Killed ? HitKind.Kill : item.Zone == HitZone.Head ? HitKind.Head : item.Armored ? HitKind.Armor : HitKind.Body);
             Play(m_Feedback, item.Killed ? SoundBank.Kill : SoundBank.Hit);
@@ -837,6 +846,25 @@ public sealed partial class GameSession : Node3D
                 item.ShooterId == 0 ? "" : NameOf(item.ShooterId), TeamOf(item.ShooterId), m_Client.Weapons[item.Shot.Weapon], item.Zone == HitZone.Head,
                 NameOf(item.VictimId), TeamOf(item.VictimId), own || item.VictimId == m_Client.Session.PlayerId));
         }
+    }
+
+    /// <param name="players">Where everybody is, if it is not what happens right now.</param>
+    private void ShowShotOf(in GameEvent item, IReadOnlyList<PlayerSnapshot>? players = null)
+    {
+        Weapon weapon = m_Client.Weapons[item.Shot.Weapon];
+        ShowHandling(item.ShooterId, weapon);
+        Vector3 muzzle = m_World.MuzzleOf(item.ShooterId) ?? (WorldView.ToGodot(item.Shot.Origin) + new Vector3(0, -0.15f, 0));
+        m_World.ShowMuzzle(muzzle, weapon);
+        if (weapon.IsGrenade)
+        {
+            m_World.ShowThrow(item.ShooterId);
+        }
+        else
+        {
+            m_World.ShowShot(muzzle, m_Client.TraceForDisplay(item.Shot, item.ShooterId, players), weapon, item.Shot.Seed);
+        }
+
+        PlayShotAt(muzzle, weapon);
     }
 
     private void ShowOwnShot(in Shot shot)

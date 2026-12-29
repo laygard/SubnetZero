@@ -12,7 +12,7 @@ using Vector3 = System.Numerics.Vector3;
 namespace SubnetZero.Game;
 
 /// <summary>Hosts a match in the arena, fills it with simulated players and shows weapons and menus one after the other.</summary>
-internal sealed class Tour(Main main, bool isShort, string role)
+internal sealed partial class Tour(Main main, bool isShort, string role)
 {
     private const int Extras = 9;
 
@@ -132,6 +132,7 @@ internal sealed class Tour(Main main, bool isShort, string role)
                     "ttt" => PlanTtt,
                     "prophunt" => PlanPropHunt,
                     "hill" => PlanHill,
+                    "killcam" => PlanKillCam,
                     _ when MapViews.ContainsKey(role) => PlanMap,
                     _ => Plan,
                 };
@@ -163,6 +164,12 @@ internal sealed class Tour(Main main, bool isShort, string role)
         }
 
         m_WaitForPhase = "";
+        if (m_WaitUntil?.Invoke() == false)
+        {
+            return false;
+        }
+
+        m_WaitUntil = null;
         if (!m_Steps.TryDequeue(out var step))
         {
             m_Stop = true;

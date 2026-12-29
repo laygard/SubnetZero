@@ -41,6 +41,7 @@ public sealed partial class Hud : Control
     private HudVitals m_Vitals = null!;
     private HudLoadout m_Loadout = null!;
     private HudGhost m_Ghost = null!;
+    private HudKillCam m_KillCam = null!;
     private Label m_Status = null!;
     private Label m_Host = null!;
     private Label m_Phase = null!;
@@ -113,7 +114,8 @@ public sealed partial class Hud : Control
         m_Vitals = new HudVitals();
         m_Loadout = new HudLoadout(m_Icons) { FireMode = m_FireMode };
         m_Ghost = new HudGhost();
-        foreach (HudPart part in new HudPart[] { m_Radar, m_Match, m_Feed, m_Vitals, m_Loadout, m_Ghost })
+        m_KillCam = new HudKillCam(m_Icons);
+        foreach (HudPart part in new HudPart[] { m_Radar, m_Match, m_Feed, m_Vitals, m_Loadout, m_Ghost, m_KillCam })
         {
             m_Parts.AddChild(part);
         }
@@ -165,7 +167,7 @@ public sealed partial class Hud : Control
 
     /// <param name="ghost">Null while the player is alive or has just died.</param>
     /// <param name="fullMenu">A menu for which the game stops, so nothing else has to be seen.</param>
-    public void ShowState(GameClient client, string hostInfo, bool showScore, in HudView view, bool menuOpen, bool fullMenu, GhostState? ghost)
+    public void ShowState(GameClient client, string hostInfo, bool showScore, in HudView view, bool menuOpen, bool fullMenu, GhostState? ghost, KillCamState? killCam = null)
     {
         bool connected = client.Status == ClientStatus.Connected;
         bool playing = connected && client.Match.Phase == MatchPhase.Running;
@@ -174,15 +176,16 @@ public sealed partial class Hud : Control
         // Only as long as somebody may still be waiting for the address. Later it is shown with the score.
         m_Host.Text = !menuOpen && (client.Roster.Count < 2 || showScore) ? hostInfo : "";
         m_Status.Visible = !menuOpen;
-        bool table = connected && (showScore || !playing) && !menuOpen;
+        bool table = connected && (showScore || !playing) && !menuOpen && killCam is null;
         m_Score.Visible = table;
-        m_Match.Shown = connected;
+        m_Match.Shown = connected && killCam is null;
+        m_KillCam.Shown = connected && killCam is not null && !menuOpen;
         if (!connected)
         {
             m_Banner.Text = m_Phase.Text = m_MarkerStatus.Text = m_Controls.Text = "";
             m_Markers.Show([], view, false);
             m_ModLines.Visible = false;
-            m_Radar.Shown = m_Vitals.Shown = m_Loadout.Shown = m_Ghost.Shown = false;
+            m_Radar.Shown = m_Vitals.Shown = m_Loadout.Shown = m_Ghost.Shown = m_KillCam.Shown = false;
             m_Center.Text = LoadingText(client);
             m_Middle.Show(client, view, false);
             return;
@@ -203,7 +206,19 @@ public sealed partial class Hud : Control
         m_ModLines.Visible = m_ModLines.Text.Length > 0;
         m_Controls.Text = m_ControlsLeft > 0 && playing && client.Alive && !menuOpen ? Loca.Text(ControlsKey(client)) : "";
         m_Match.Show(client);
-        ShowOwn(client, view, playing, menuOpen, ghost);
+        ShowOwn(client, view, playing && killCam is null, menuOpen, ghost);
+
+        if (killCam is KillCamState replay)
+        {
+            m_KillCam.Show(replay);
+            m_Middle.ShowReplay(replay);
+            m_Markers.Show([], view, false);
+            m_Phase.Text = m_MarkerStatus.Text = m_Controls.Text = m_Center.Text = "";
+            m_ModLines.Visible = false;
+            // The result stands below the bar.
+            m_Banner.Text = !playing ? FormatResult(client) : m_BannerLeft > 0 ? m_BannerText : "";
+            return;
+        }
 
         string phase = Loca.Text($"phase.{client.Phase}");
         // A menu covers the middle of the screen, so its messages move up.
