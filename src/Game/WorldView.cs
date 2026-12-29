@@ -600,6 +600,9 @@ public sealed partial class WorldView : Node3D
         m_Impacts.Litter(ToGodot(piece.Center), 0.35f + (piece.Type.Extent.X * 0.7f), amount, shape, color);
     }
 
+    /// <summary>Pieces of something small that a script has broken.</summary>
+    public void ShowDebris(Vector3 position, Color color) => m_Impacts.Litter(position, 0.9f, 12, new Vector3(0.1f, 0.025f, 0.08f), color);
+
     public void Wade(Vector3 place)
     {
         for (int i = 0; i < 3; i++)
@@ -669,6 +672,7 @@ public sealed partial class WorldView : Node3D
         {
             // Scripts give the size for touching, the model has its natural size.
             model.RotationDegrees = ToGodot(description.Rotation);
+            FlagCloth.Dress(model, HudTheme.MarkerColor(description.Color));
             return model;
         }
 
@@ -695,6 +699,7 @@ public sealed partial class WorldView : Node3D
             string name = client.Roster.FirstOrDefault(entry => entry.PlayerId == player.PlayerId).Name ?? "";
             figure.Show(player, client.Weapons, client.GetCosmetics(player.PlayerId), client.GetDisguise(player.PlayerId), name, friend, delta);
             figure.Visible &= player.PlayerId != hidden;
+            figure.ShowCarried(client.GetCarried(player.PlayerId));
             if (!player.Alive && figure.Lives && LayDown(figure, player.PlayerId, client, own: false))
             {
                 // The next life gets a figure of its own.

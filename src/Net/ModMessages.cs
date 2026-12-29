@@ -38,8 +38,14 @@ public sealed record EntityMessage(ushort Id, string Shape, string Model, Vector
 
 public sealed record EntityRemovedMessage(ushort Id) : ServerMessage;
 
+/// <summary>Everybody sees this on the back of a player. An empty model takes it away.</summary>
+public sealed record CarryMessage(ushort PlayerId, string Model, string Color) : ServerMessage;
+
+/// <summary>Pieces of something that a script has broken.</summary>
+public sealed record DebrisMessage(Vector3 Position, string Color) : ServerMessage;
+
 /// <summary>A marked place, see <see cref="ModApi.MarkerDescription"/>.</summary>
-public sealed record MarkerMessage(string Id, Vector3 Position, float Radius, string Color, string Label, string Status) : ServerMessage;
+public sealed record MarkerMessage(string Id, Vector3 Position, float Radius, string Color, string Label, string Status, ushort Follows = 0) : ServerMessage;
 
 public sealed record MarkerRemovedMessage(string Id) : ServerMessage;
 
@@ -192,10 +198,16 @@ internal static class ModMessageFormat
                 writer.Byte(25).Byte((byte)state.Gone.Length).Bytes(state.Gone);
                 break;
             case MarkerMessage marker:
-                writer.Byte(26).Text(marker.Id).Vector(marker.Position).Float(marker.Radius).Text(marker.Color).Text(Short(marker.Label)).Text(Short(marker.Status));
+                writer.Byte(26).Text(marker.Id).Vector(marker.Position).Float(marker.Radius).Text(marker.Color).Text(Short(marker.Label)).Text(Short(marker.Status)).UShort(marker.Follows);
                 break;
             case MarkerRemovedMessage removed:
                 writer.Byte(27).Text(removed.Id);
+                break;
+            case CarryMessage carry:
+                writer.Byte(28).UShort(carry.PlayerId).Text(carry.Model).Text(carry.Color);
+                break;
+            case DebrisMessage debris:
+                writer.Byte(29).Vector(debris.Position).Text(debris.Color);
                 break;
             case ChatMessage chat:
                 writer.Byte(17).Text(Short(chat.Text));
@@ -303,10 +315,16 @@ internal static class ModMessageFormat
                 break;
             case 26:
                 message = new MarkerMessage(
-                    reader.Text(), reader.Vector(), reader.Float(), TextRules.Clean(reader.Text(), 9), TextRules.Clean(reader.Text(), MaxText), TextRules.Clean(reader.Text(), MaxText));
+                    reader.Text(), reader.Vector(), reader.Float(), TextRules.Clean(reader.Text(), 9), TextRules.Clean(reader.Text(), MaxText), TextRules.Clean(reader.Text(), MaxText), reader.UShort());
                 break;
             case 27:
                 message = new MarkerRemovedMessage(reader.Text());
+                break;
+            case 28:
+                message = new CarryMessage(reader.UShort(), reader.Text(), TextRules.Clean(reader.Text(), 9));
+                break;
+            case 29:
+                message = new DebrisMessage(reader.Vector(), TextRules.Clean(reader.Text(), 9));
                 break;
         }
 

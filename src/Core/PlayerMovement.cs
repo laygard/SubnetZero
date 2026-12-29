@@ -13,16 +13,17 @@ public static class PlayerMovement
 
     public static void Step(ref PlayerState state, in PlayerInput input, GameMap map, MovementSettings settings, float deltaSeconds, float speedFactor = 1)
     {
+        state.Effects.Step();
         state.Yaw = input.Yaw;
         state.Pitch = input.Pitch;
         UpdateCrouch(ref state, input, map);
 
-        Vector3 wish = state.Frozen ? Vector3.Zero : WishDirection(input);
+        Vector3 wish = state.Frozen ? Vector3.Zero : WishDirection(input) * (state.Effects.Has(Effect.Inverted) ? -1 : 1);
         // Pulling the legs up in a jump does not slow down.
         float speed = state.Crouching && state.OnGround ? settings.CrouchSpeed
             : input.Buttons.HasFlag(InputButtons.Walk) ? settings.WalkSpeed
             : settings.RunSpeed;
-        speed *= speedFactor * state.Modifiers.Speed;
+        speed *= speedFactor * state.Modifiers.Speed * (state.Effects.Has(Effect.Haste) ? EffectTimers.HasteFactor : 1);
         float maxChange = (state.OnGround ? settings.GroundAcceleration : settings.AirAcceleration) * deltaSeconds;
         var horizontal = new Vector3(state.Velocity.X, 0f, state.Velocity.Z);
         // In the air, no input means keeping momentum instead of braking.

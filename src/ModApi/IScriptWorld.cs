@@ -52,7 +52,23 @@ public interface IScriptPlayer
 
     /// <summary>Order for a bot. Null lets it decide itself. Does nothing for real players.</summary>
     /// <param name="hold">Stay there instead of going after opponents who get out of sight.</param>
-    void GoTo(Vector3? position, float radius, bool use, bool hold = false);
+    /// <param name="run">Get there quickly and only fight with somebody who is right in the way.</param>
+    void GoTo(Vector3? position, float radius, bool use, bool hold = false, bool run = false);
+
+    /// <summary>Lets a bot fetch something close by before it goes on. Does nothing for real players.</summary>
+    void GoBy(Vector3 position);
+
+    /// <summary>Starts near this place from now on. Null for anywhere.</summary>
+    Vector3? SpawnNear { get; set; }
+
+    /// <summary>Seconds that are left of an effect.</summary>
+    double EffectLeft(Effect effect);
+
+    /// <summary>Starts an effect, or ends it with 0 seconds. All of them end with a life.</summary>
+    void SetEffect(Effect effect, double seconds);
+
+    /// <summary>Everybody sees this model on the back of the player until the end of this life. Null takes it away.</summary>
+    void Carry(string? model, string color);
 
     /// <summary>Buys something as if the player had chosen it in the menu.</summary>
     bool Buy(string id);
@@ -108,7 +124,8 @@ public sealed record EntityDescription(
 /// <param name="Color">Like "#ffb43a", or "team_1" and "team_2" for the color each player has chosen for this team.</param>
 /// <param name="Label">Short text at the place itself.</param>
 /// <param name="Status">Text at the top of the screen.</param>
-public sealed record MarkerDescription(Vector3 Position, float Radius, string Color, string Label, string Status);
+/// <param name="Follows">Id of a player who takes the marker along, 0 for none. The position is only used as long as nobody knows where the player is.</param>
+public sealed record MarkerDescription(Vector3 Position, float Radius, string Color, string Label, string Status, ushort Follows = 0);
 
 public interface IScriptEntity
 {
@@ -162,6 +179,12 @@ public interface IScriptWorld
 
     /// <summary>Open places that are about equally far from the starting points of both sides, the best one first. Always the same ones on the same map.</summary>
     IReadOnlyList<Vector3> FindFairPlaces(int count, float distance, float radius);
+
+    /// <summary>Two open places far away from each other, each on its own side of the map. The first one belongs to the side "defend" if the map has sides. Fewer than two if there is no room.</summary>
+    IReadOnlyList<Vector3> FindBases(float radius);
+
+    /// <summary>Pieces fly around. Only a picture.</summary>
+    void ShowDebris(Vector3 position, string color);
 
     /// <summary>Marks a place for everybody: in the world, on the small map and with its distance on the screen. The same id changes it. Returns false if there are too many.</summary>
     bool SetMarker(string id, MarkerDescription marker);

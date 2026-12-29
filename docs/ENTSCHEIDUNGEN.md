@@ -17,6 +17,9 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 
 | Thema | Entscheidung | Grund |
 |---|---|---|
+| Capture the Flag: Plätze | Zonen `flag_a` und `flag_b`, sonst sucht das Spiel je eine offene Stelle etwa 14 m vor den Startpunkten | Direkt am Startpunkt wäre jeder Neustarter ein Wächter, und niemand käme an die Flagge. |
+| Capture the Flag: Neustart | Standard 6 s statt 1,5 s, als `rules` in der Datei des Modus | Ein Durchbruch muss sich lohnen. Der Host kann es ändern. |
+| Capture the Flag: Bots | Ein Teil rennt nur, statt zu kämpfen. Fällt lange kein Punkt, bleibt niemand mehr zu Hause | Sonst stehen sich gleich starke Bots bis zum Schluss gegenüber. |
 | King of the Hill: Stellen | Zonen `hill` der Map, sonst sucht das Spiel offene Stellen mit ähnlich langem Weg für beide Seiten. Jede kommt einmal, bevor sich eine wiederholt | Läuft auf jeder Map, auch auf denen aus Mods. |
 | King of the Hill: Neustart | Die allgemeine Regel „Zeit bis zum Neustart“ gilt, keine eigene Einstellung | Zwei Regler für dasselbe würden sich widersprechen. |
 | Laden oder freie Waffen | Einstellung `shop` eines Modus, der Server sagt den Spielern, was gilt | Ein Modus statt zwei fast gleicher im Menü. |

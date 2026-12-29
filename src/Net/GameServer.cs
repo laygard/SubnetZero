@@ -54,13 +54,13 @@ public sealed partial class GameServer : IDisposable
         System.Collections.Concurrent.ConcurrentDictionary<ulong, bool>? tokens = null, IEnumerable<(string Id, IServerMod Mod)>? code = null)
     {
         Tokens = tokens ?? new();
-        Settings = CommonRules.Apply(settings, settings.Rules).Sanitized();
         Content = content;
         m_Socket = socket;
         m_Guard = guard ?? new LanGuard();
         m_Log = log ?? (_ => { });
+        m_Mode = content.Modes.GetValueOrDefault(settings.ModeId) ?? throw new ModException($"The game mode '{settings.ModeId}' does not exist.");
+        Settings = CommonRules.Apply(settings, settings.Rules, m_Mode.Rules).Sanitized();
         m_Map = content.Maps.GetValueOrDefault(Settings.MapId) ?? throw new ModException($"The map '{Settings.MapId}' does not exist.");
-        m_Mode = content.Modes.GetValueOrDefault(Settings.ModeId) ?? throw new ModException($"The game mode '{Settings.ModeId}' does not exist.");
         m_Weapons = content.Weapons;
         m_AdvertisedMods = content.TransferableFiles().GroupBy(entry => entry.Mod, entry => entry.File)
             .Select(mod => (TransferMod.ShortHash(mod.Key, mod), (int)(mod.Sum(file => file.Size) >> 10))).ToList();
@@ -413,6 +413,7 @@ public sealed partial class GameServer : IDisposable
             }
         }
 
+        EndEffects(session);
         ApplyWishes(session);
 
         if (session.Alive && session.State.Position.Y < KillHeight)
@@ -536,6 +537,11 @@ public sealed partial class GameServer : IDisposable
             points = (int)Math.Clamp(Math.Round(changed.Value), 1, ushort.MaxValue);
         }
 
+        if (attacker is not null && attacker != victim && weaponId is not null && attacker.State.Effects.Has(Effect.Strength))
+        {
+            points = (int)MathF.Round(points * EffectTimers.StrengthFactor);
+        }
+
         bool armored = false;
         if (weaponId is not null)
         {
@@ -650,6 +656,8 @@ public sealed partial class GameServer : IDisposable
         session.RespawnTick = Tick + (uint)(Settings.RespawnSeconds * Settings.TickRate);
         m_RosterChanged = true;
         SetDisguise(session, null, default);
+        SetCarried(session, null, "");
+        ClearEffects(session);
         bool enemy = killer is not null && killer != session && !(m_Mode.HasTeams && killer.Team == session.Team);
         if (enemy)
         {
@@ -701,6 +709,8 @@ public sealed partial class GameServer : IDisposable
     private void Place(Session session)
     {
         SpawnPoint spawn = FindSpawn(session);
+        ClearEffects(session);
+        SetCarried(session, null, "");
         PlayerState old = session.State;
         old.Position = spawn.Position;
         old.Yaw = spawn.Yaw;
@@ -734,6 +744,12 @@ public sealed partial class GameServer : IDisposable
         List<Session> enemies = others.Where(other => !m_Mode.HasTeams || other.Team != newcomer.Team).ToList();
         List<SpawnPoint> allowed = m_Map.Spawns.Where(spawn => spawn.Group == newcomer.SpawnGroup).ToList();
         IReadOnlyList<SpawnPoint> spawns = allowed.Count > 0 ? allowed : m_Map.Spawns;
+        if (newcomer.SpawnNear is System.Numerics.Vector3 home)
+        {
+            // Enough of them for a whole team, and still clearly on this side of the map.
+            spawns = spawns.OrderBy(spawn => System.Numerics.Vector3.DistanceSquared(spawn.Position, home)).Take(Math.Max(8, spawns.Count / 4)).ToList();
+        }
+
         // Teams that start together do not need to keep a distance from each other.
         int choices = allowed.Count > 0 && newcomer.SpawnGroup.Length > 0 ? int.MaxValue : SpawnChoices;
         SpawnPoint[] best = spawns
@@ -830,6 +846,18 @@ public sealed partial class GameServer : IDisposable
 
         var message = new DisguiseMessage(session.PlayerId, model ?? "", size);
         session.Costume = model is null ? null : message;
+        SendToAll(message);
+    }
+
+    private void SetCarried(Session session, string? model, string color)
+    {
+        if (model is null && session.Carried is null)
+        {
+            return;
+        }
+
+        var message = new CarryMessage(session.PlayerId, model ?? "", TextRules.Clean(color, 9));
+        session.Carried = model is null ? null : message;
         SendToAll(message);
     }
 
@@ -981,6 +1009,12 @@ public sealed partial class GameServer : IDisposable
         /// <summary>What everybody sees.</summary>
         public Cosmetics Shown = Cosmetics.Default;
         public DisguiseMessage? Costume;
+        public CarryMessage? Carried;
+        public System.Numerics.Vector3? SpawnNear;
+        public bool Overhealed;
+
+        /// <summary>Armor without the temporary part, null without one.</summary>
+        public int? LastingArmor;
         public BotBrain? Brain;
         public int BotNumber;
         public uint ThinkingLife;
@@ -1142,13 +1176,25 @@ public sealed partial class GameServer : IDisposable
 
         public bool IsBot => Brain is not null;
 
-        public void GoTo(System.Numerics.Vector3? position, float radius, bool use, bool hold)
+        public void GoTo(System.Numerics.Vector3? position, float radius, bool use, bool hold, bool run)
         {
             if (Brain is not null)
             {
-                Brain.Goal = position is System.Numerics.Vector3 place ? new BotGoal(server.m_Grid!.NearestPlace(place) ?? place, radius, use, hold) : null;
+                Brain.Goal = position is System.Numerics.Vector3 place ? new BotGoal(server.m_Grid!.NearestPlace(place) ?? place, radius, use, hold, run) : null;
             }
         }
+
+        public void GoBy(System.Numerics.Vector3 position) => Brain?.GoBy(server.m_Grid!.NearestPlace(position) ?? position);
+
+        System.Numerics.Vector3? IScriptPlayer.SpawnNear
+        {
+            get => SpawnNear;
+            set => SpawnNear = value;
+        }
+
+        public double EffectLeft(Effect effect) => State.Effects[(int)effect] * (double)server.m_TickSeconds;
+
+        public void SetEffect(Effect effect, double seconds) => server.StartEffect(this, effect, seconds);
 
         public bool Buy(string id) => server.Buy(this, id);
 
@@ -1175,6 +1221,14 @@ public sealed partial class GameServer : IDisposable
             if (Alive || model is null)
             {
                 server.SetDisguise(this, model, size);
+            }
+        }
+
+        public void Carry(string? model, string color)
+        {
+            if (Alive || model is null)
+            {
+                server.SetCarried(this, model, color);
             }
         }
 

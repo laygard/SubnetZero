@@ -227,7 +227,7 @@ public sealed partial class Main
     ]);
 
     private List<MenuItem> CommonRuleItems(Func<string, bool> wanted) =>
-        CommonRules.All.Where(rule => rule.Id != FriendlyFire && wanted(rule.Id)).Select(rule => RuleItem(rule, ChangedRules().Values)).ToList();
+        m_Content!.Modes[m_Settings.HostMode].CommonRules.Where(rule => rule.Id != FriendlyFire && wanted(rule.Id)).Select(rule => RuleItem(rule, ChangedRules().Values)).ToList();
 
     private void OpenRules(string tab, Func<IReadOnlyList<MenuItem>> build)
     {

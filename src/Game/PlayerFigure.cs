@@ -58,6 +58,8 @@ public sealed partial class PlayerFigure : Node3D
     private Node3D? m_Placeholder;
     private Node3D? m_Object;
     private DisguiseMessage? m_Disguise;
+    private Node3D? m_Back;
+    private CarryMessage? m_Carried;
     private AnimationPlayer? m_Legs;
     private AnimationPlayer? m_Upper;
     private AimModifier? m_Aim;
@@ -174,6 +176,50 @@ public sealed partial class PlayerFigure : Node3D
         m_Name.Text = name;
         // Enemy names would give away hiding places.
         m_Name.Visible = friend && m_Role == FigureRole.Other;
+    }
+
+    /// <summary>Something that a script has put on the back, such as a flag.</summary>
+    public void ShowCarried(CarryMessage? carried)
+    {
+        // A new body has lost it together with the old skeleton.
+        if (carried == m_Carried && (carried is null || (m_Back is not null && IsInstanceValid(m_Back) && !m_Back.IsQueuedForDeletion())))
+        {
+            return;
+        }
+
+        if (m_Back is not null && IsInstanceValid(m_Back))
+        {
+            m_Back.QueueFree();
+        }
+
+        (m_Carried, m_Back) = (carried, null);
+        if (carried is null || m_Assets.CreateModel(carried.Model) is not Node3D model)
+        {
+            return;
+        }
+
+        FlagCloth.Dress(model, HudTheme.MarkerColor(carried.Color));
+        // Behind the right shoulder and leaning back a little, so that it stands out above the head.
+        Transform3D place = new(new Basis(Vector3.Right, 0.22f) * new Basis(Vector3.Up, Mathf.Pi).Scaled(Vector3.One * 0.8f), new Vector3(0.12f, 1.75f, 0.42f));
+        Skeleton3D? skeleton = m_Model is null ? null : ModAssets.FindAll<Skeleton3D>(m_Model).FirstOrDefault();
+        int bone = skeleton?.FindBone("chest") ?? -1;
+        if (skeleton is null || bone < 0)
+        {
+            model.Transform = place;
+            AddChild(model);
+            m_Back = model;
+        }
+        else
+        {
+            var attachment = new BoneAttachment3D { BoneName = "chest" };
+            skeleton.AddChild(attachment);
+            // The place is given for the resting figure, from there it follows the bone.
+            model.Transform = skeleton.GetBoneGlobalRest(bone).AffineInverse() * place;
+            attachment.AddChild(model);
+            m_Back = attachment;
+        }
+
+        ApplyRole();
     }
 
     /// <summary>An object takes the place of the body and turns with the player.</summary>

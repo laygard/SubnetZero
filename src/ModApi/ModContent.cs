@@ -108,6 +108,13 @@ public sealed record GameModeInfo
 
     public IReadOnlyList<SettingInfo> Settings { get; init; } = [];
 
+    /// <summary>Other standards for the common rules, for example a longer time until the next life.</summary>
+    public IReadOnlyDictionary<string, double> Rules { get; init; } = new Dictionary<string, double>();
+
+    /// <summary>The common rules with the standards of this mode.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<SettingInfo> CommonRules => Core.CommonRules.All.Select(rule => Rules.TryGetValue(rule.Id, out double value) ? rule with { Default = Math.Clamp(value, rule.Min, rule.Max) } : rule).ToList();
+
     public required string Script { get; init; }
 
     /// <summary>A mode with this setting has both: weapons are chosen freely, or bought if it is not 0.</summary>
@@ -613,6 +620,11 @@ public sealed class ModContent
             if (mode.Character is not null && Characters.All(character => character.Id != mode.Character))
             {
                 throw new ModException($"{mode.Id}: the character '{mode.Character}' does not exist");
+            }
+
+            if (mode.Rules.Keys.FirstOrDefault(id => CommonRules.All.All(rule => rule.Id != id)) is string unknown)
+            {
+                throw new ModException($"{mode.Id}: the rule '{unknown}' does not exist");
             }
 
             string? twice = mode.Settings.Select(setting => setting.Id).FirstOrDefault(id => CommonRules.All.Any(rule => rule.Id == id));

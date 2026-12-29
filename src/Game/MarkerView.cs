@@ -37,8 +37,10 @@ public sealed partial class MarkerView : Node3D
         {
             Color color = HudTheme.MarkerColor(marker.Color);
             bool known = m_Shown.TryGetValue(marker.Id, out var shown);
-            if (known && shown.Marker.Position == marker.Position && shown.Marker.Radius == marker.Radius)
+            // Only a ring depends on the ground around it. Without one the marker may follow a player.
+            if (known && shown.Marker.Radius == marker.Radius && (marker.Radius == 0 || shown.Marker.Position == marker.Position))
             {
+                shown.Node.Position = WorldView.ToGodot(marker.Position);
                 // A change of the owner fades over instead of flashing.
                 shown.Material.AlbedoColor = shown.Material.AlbedoColor.Lerp(color, 1 - Mathf.Exp(-ColorSpeed * delta));
                 continue;

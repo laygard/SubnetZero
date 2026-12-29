@@ -65,10 +65,10 @@ internal static class RuleBook
     public static IReadOnlyList<RuleValue> List(GameSettings settings, GameModeInfo mode)
     {
         var result = new List<RuleValue>();
-        foreach (SettingInfo rule in CommonRules.All.Concat(mode.Settings))
+        foreach (SettingInfo rule in mode.CommonRules.Concat(mode.Settings))
         {
-            PropertyInfo? twin = GameProperties.FirstOrDefault(property => RuleOfProperty.GetValueOrDefault(property.Name) == rule);
-            double standard = twin is null ? rule.Default : Number(twin, settings);
+            PropertyInfo? twin = GameProperties.FirstOrDefault(property => RuleOfProperty.GetValueOrDefault(property.Name)?.Id == rule.Id);
+            double standard = twin is null || Number(twin, settings) == Number(twin, m_Default) ? rule.Default : Number(twin, settings);
             result.Add(new RuleValue(rule.Id, settings.Rules.GetValueOrDefault(rule.Id, standard), rule.Default, rule.Min, rule.Max));
         }
 

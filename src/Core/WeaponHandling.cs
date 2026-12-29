@@ -218,6 +218,13 @@ public static class WeaponHandling
 
         ref WeaponSlot slot = ref SlotOf(ref state, state.ActiveSlot);
         Weapon weapon = weapons[slot.Weapon];
+        if (slot.Magazine > CapacityOf(state, weapon))
+        {
+            // Nothing gets lost, it only has to be loaded again.
+            slot.Reserve += (short)(slot.Magazine - CapacityOf(state, weapon));
+            slot.Magazine = (short)CapacityOf(state, weapon);
+        }
+
         UpdateReload(ref state, ref slot, weapon, input, tickRate);
         UpdateAim(ref state, weapon, input, tickRate);
         Recoil.Step(ref state, weapon, tickRate);
@@ -280,6 +287,10 @@ public static class WeaponHandling
     /// <summary>What the next pull of the trigger does.</summary>
     public static FireMode FireModeOf(in PlayerState state, Weapon weapon) => weapon.Modes[Math.Min(state.Active.Mode, weapon.Modes.Count - 1)];
 
+    /// <summary>Rounds that fit into the magazine at the moment.</summary>
+    public static int CapacityOf(in PlayerState state, Weapon weapon) =>
+        state.Effects.Has(Effect.OneShot) && !weapon.IsGrenade && !weapon.IsThrown ? Math.Min(1, weapon.Magazine) : weapon.Magazine;
+
     /// <summary>Current inaccuracy in radians. Also used for the size of the crosshair.</summary>
     public static float SpreadOf(in PlayerState state, Weapon weapon, MovementSettings movement)
     {
@@ -303,6 +314,7 @@ public static class WeaponHandling
             }
         }
 
+        degrees += state.Effects.Has(Effect.Wild) ? EffectTimers.WildDegrees : 0;
         return MathF.Max(0, degrees) * MathF.PI / 180f;
     }
 
@@ -327,7 +339,7 @@ public static class WeaponHandling
         {
             if (--state.ReloadTicks == 0)
             {
-                short amount = (short)Math.Min(weapon.Magazine - slot.Magazine, slot.Reserve);
+                short amount = (short)Math.Clamp(CapacityOf(state, weapon) - slot.Magazine, 0, slot.Reserve);
                 slot.Magazine += amount;
                 slot.Reserve -= amount;
             }
@@ -336,7 +348,7 @@ public static class WeaponHandling
         }
 
         bool wanted = input.Buttons.HasFlag(InputButtons.Reload) || slot.Magazine == 0;
-        if (wanted && state.CooldownTicks == 0 && slot.Magazine < weapon.Magazine && slot.Reserve > 0)
+        if (wanted && state.CooldownTicks == 0 && slot.Magazine < CapacityOf(state, weapon) && slot.Reserve > 0)
         {
             state.ReloadTicks = (ushort)MathF.Ceiling(weapon.ReloadSeconds * tickRate);
         }

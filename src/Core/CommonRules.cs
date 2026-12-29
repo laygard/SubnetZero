@@ -56,6 +56,22 @@ public static class CommonRules
         return settings;
     }
 
+    /// <summary>Other standards of a mode. They only count where the host has changed nothing.</summary>
+    public static GameSettings Apply(GameSettings settings, IReadOnlyDictionary<string, double> changed, IReadOnlyDictionary<string, double> standards)
+    {
+        var open = new Dictionary<string, double>();
+        foreach ((SettingInfo info, Func<GameSettings, double, GameSettings> apply) in m_Rules)
+        {
+            // Some rules can also be set as a value of their own, without the list of changed rules.
+            if (standards.TryGetValue(info.Id, out double value) && !changed.ContainsKey(info.Id) && apply(settings, info.Default) == settings)
+            {
+                open[info.Id] = value;
+            }
+        }
+
+        return Apply(Apply(settings, open), changed);
+    }
+
     private static MovementSettings Faster(MovementSettings movement, float factor) => movement with
     {
         RunSpeed = m_Default.Movement.RunSpeed * factor,

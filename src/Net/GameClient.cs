@@ -76,6 +76,7 @@ public sealed class GameClient : IDisposable
     private double m_Joined;
     private readonly Dictionary<ushort, RemoteEntity> m_Entities = [];
     private readonly Dictionary<string, MarkerMessage> m_Markers = [];
+    private readonly Dictionary<ushort, CarryMessage> m_Carried = [];
     private GameModeInfo? m_Mode;
     private bool m_Shop;
     private readonly Dictionary<ushort, Cosmetics> m_Cosmetics = [];
@@ -150,6 +151,25 @@ public sealed class GameClient : IDisposable
 
     /// <summary>Places that the mode has marked.</summary>
     public IReadOnlyCollection<MarkerMessage> Markers => m_Markers.Values;
+
+    /// <summary>The same as they are to be drawn: at the place where a player who takes one along is now. Nobody needs to see a marker on the own back.</summary>
+    public IReadOnlyCollection<MarkerMessage> VisibleMarkers
+    {
+        get
+        {
+            if (m_Markers.Values.All(marker => marker.Follows == 0))
+            {
+                return m_Markers.Values;
+            }
+
+            IReadOnlyList<PlayerSnapshot> players = GetRemotePlayers();
+            return m_Markers.Values.Where(marker => marker.Follows == 0 || marker.Follows != Session.PlayerId)
+                .Select(marker => players.FirstOrDefault(player => player.PlayerId == marker.Follows) is { PlayerId: not 0 } carrier ? marker with { Position = carrier.Position } : marker).ToList();
+        }
+    }
+
+    /// <summary>What a player carries on the back, or null.</summary>
+    public CarryMessage? GetCarried(ushort playerId) => m_Carried.GetValueOrDefault(playerId);
 
     /// <summary>The mode of this server, with what the host has chosen.</summary>
     public GameModeInfo Mode
@@ -603,6 +623,12 @@ public sealed class GameClient : IDisposable
                 break;
             case MarkerRemovedMessage removed:
                 m_Markers.Remove(removed.Id);
+                break;
+            case CarryMessage carry when carry.Model.Length == 0:
+                m_Carried.Remove(carry.PlayerId);
+                break;
+            case CarryMessage carry:
+                m_Carried[carry.PlayerId] = carry;
                 break;
             case DisguiseMessage disguise:
                 if (disguise.Model.Length == 0)

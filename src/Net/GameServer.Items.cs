@@ -386,6 +386,7 @@ public sealed partial class GameServer
         else if (item!.Armor > 0)
         {
             session.Armor = Math.Max(session.Armor, item.Armor);
+            session.LastingArmor = session.LastingArmor is int lasting ? Math.Max(lasting, item.Armor) : null;
             session.Helmet |= item.Helmet;
         }
         else

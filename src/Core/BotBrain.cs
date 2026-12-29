@@ -41,7 +41,8 @@ public readonly record struct BotEnemy(ushort PlayerId, Vector3 Position, bool C
 
 /// <param name="Use">Stand still there and hold the key for using things.</param>
 /// <param name="Hold">Stay there and fight, without going after anybody who gets out of sight.</param>
-public sealed record BotGoal(Vector3 Position, float Radius, bool Use, bool Hold = false);
+/// <param name="Run">Get there as fast as possible and only fight with somebody who is right in the way.</param>
+public sealed record BotGoal(Vector3 Position, float Radius, bool Use, bool Hold = false, bool Run = false);
 
 /// <summary>Everything a bot knows in one moment.</summary>
 public readonly record struct BotView(double Time, PlayerState State, IReadOnlyList<BotEnemy> Enemies, bool Blind);
@@ -66,6 +67,8 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
     private const float StuckSeconds = 0.7f;
     private const float LongestIdleSeconds = 6;
     private const float CornerReached = 0.45f;
+    private const float RunnerFightMeters = 5;
+    private const double LongestDetourSeconds = 6;
 
     private readonly Random m_Random = new(seed);
     private List<Vector3>? m_Path;
@@ -111,6 +114,8 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
     private float m_Yaw;
     private float m_Pitch;
     private bool m_Started;
+    private Vector3? m_ByTheWay;
+    private double m_ByTheWayUntil;
 
     /// <summary>Order of the mode. Without one the bot walks around looking for opponents.</summary>
     public BotGoal? Goal
@@ -127,6 +132,16 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         }
     }
 
+    /// <summary>Something useful close by. The bot goes there first if nobody disturbs it, and then on with what it was doing.</summary>
+    public void GoBy(Vector3 place)
+    {
+        if (m_Goal is not { Use: true })
+        {
+            (m_ByTheWay, m_ByTheWayUntil) = (place, m_LastTime + LongestDetourSeconds);
+            (m_Destination, m_Path, m_NextPath) = (null, null, m_LastTime);
+        }
+    }
+
     /// <summary>True if the bot needs a new way. Searching is expensive, so the server spreads it over several ticks.</summary>
     public bool WantsPath { get; private set; }
 
@@ -138,6 +153,7 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         m_LastSeen = null;
         m_Target = 0;
         m_Started = false;
+        m_ByTheWay = null;
         m_GrenadeUntil = 0;
         m_StuckCount = 0;
     }
@@ -188,7 +204,10 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
             (m_StoodSince, m_Path, m_Destination, m_NextPath) = (time, null, enemy.Value.Position, time);
         }
 
-        enemy = time < m_DetourUntil ? null : enemy;
+        // Whoever runs for something has no time for those far away. Once there, everybody fights.
+        bool runs = m_Goal is { Run: true } run && enemy is not null && Vector3.Distance(run.Position, state.Position) > run.Radius
+            && Vector3.Distance(enemy.Value.Position, state.Position) > RunnerFightMeters;
+        enemy = time < m_DetourUntil || runs ? null : enemy;
         BotCommand command = m_GrenadeUntil > time ? ThrowGrenade(state, time, delta)
             : enemy is BotEnemy target ? Fight(state, weapon, target, time, delta)
             : Travel(state, weapon, time, delta);
@@ -311,7 +330,9 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
             // Whoever has a place to take goes on while shooting, only now and then with a step aside.
             if (m_Strafe >= 0 && NextStepToGoal(state) is Vector3 step)
             {
-                (m_CrouchUntil, buttons) = (0, buttons | Towards(state, step));
+                m_CrouchUntil = 0;
+                // Taking aim costs half of the speed. Close enough it works without.
+                buttons = (distance < 25 && !weapon.HasZoom ? buttons & ~InputButtons.Zoom : buttons) | Towards(state, step);
             }
             else
             {
@@ -328,8 +349,14 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
     /// <summary>Next corner on the way to a place that has to be held, or null if the bot is there already or knows no way.</summary>
     private Vector3? NextStepToGoal(in PlayerState state)
     {
-        if (m_Goal is not { Hold: true } goal || m_Path is null || Vector3.Distance(goal.Position, state.Position) <= goal.Radius)
+        if (m_Goal is not { Hold: true } goal || Vector3.Distance(goal.Position, state.Position) <= goal.Radius)
         {
+            return null;
+        }
+
+        if (m_Path is null)
+        {
+            WantsPath = m_LastTime >= m_NextPath;
             return null;
         }
 
@@ -413,8 +440,13 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
 
     private Vector3 ChooseDestination(in PlayerState state, double time)
     {
+        if (m_ByTheWay is Vector3 close)
+        {
+            return close;
+        }
+
         bool remembers = m_LastSeen is not null && time - m_LastSeenAt < ForgetSeconds;
-        if (m_Goal is BotGoal goal && (goal.Use || goal.Hold || !remembers))
+        if (m_Goal is BotGoal goal && (goal.Use || goal.Hold || goal.Run || !remembers))
         {
             return goal.Position;
         }
@@ -449,7 +481,12 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         }
 
         byte slot = BestSlot(state, 100);
-        if (m_Goal is BotGoal goal && Vector3.Distance(goal.Position with { Y = state.Position.Y }, state.Position) <= goal.Radius
+        if (m_ByTheWay is Vector3 close && (time > m_ByTheWayUntil || Vector3.Distance(close with { Y = state.Position.Y }, state.Position) < 0.5f))
+        {
+            (m_ByTheWay, m_Destination, m_Path, m_NextPath) = (null, null, null, time);
+        }
+
+        if (m_ByTheWay is null && m_Goal is BotGoal goal && Vector3.Distance(goal.Position with { Y = state.Position.Y }, state.Position) <= goal.Radius
             && MathF.Abs(goal.Position.Y - state.Position.Y) < 1.5f && (goal.Use || goal.Hold || time - m_LastSeenAt > 2))
         {
             if (goal.Hold && m_LastSeen is Vector3 lost && time - m_LastSeenAt < 2)

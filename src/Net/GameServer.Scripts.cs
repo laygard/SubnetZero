@@ -189,13 +189,27 @@ public sealed partial class GameServer : IScriptWorld
         return places;
     }
 
+    public IReadOnlyList<Vector3> FindBases(float radius)
+    {
+        // Another kind of search with the same memory.
+        if (!m_FairPlaces.TryGetValue((-1, 0, radius), out IReadOnlyList<Vector3>? places))
+        {
+            m_Grid ??= new NavGrid(m_Map);
+            m_FairPlaces[(-1, 0, radius)] = places = FairPlaces.FindBases(m_Map, m_Grid, radius);
+        }
+
+        return places;
+    }
+
+    public void ShowDebris(Vector3 position, string color) => SendToAll(new DebrisMessage(position, TextRules.Clean(color, 9)));
+
     /// <summary>What is marked at the moment.</summary>
     public IReadOnlyCollection<MarkerMessage> Markers => m_Markers.Values;
 
     public bool SetMarker(string id, MarkerDescription marker)
     {
         var message = new MarkerMessage(
-            TextRules.Clean(id, 60), marker.Position, marker.Radius, TextRules.Clean(marker.Color, 9), marker.Label, marker.Status);
+            TextRules.Clean(id, 60), marker.Position, marker.Radius, TextRules.Clean(marker.Color, 9), marker.Label, marker.Status, marker.Follows);
         if (!m_Markers.TryGetValue(message.Id, out MarkerMessage? old) && m_Markers.Count >= MaxMarkers)
         {
             return false;
@@ -577,6 +591,11 @@ public sealed partial class GameServer : IScriptWorld
             if (other.Costume is DisguiseMessage disguise)
             {
                 SendTo(session, disguise);
+            }
+
+            if (other.Carried is CarryMessage carried)
+            {
+                SendTo(session, carried);
             }
         }
 

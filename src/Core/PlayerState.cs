@@ -69,6 +69,9 @@ public struct PlayerState
     /// <summary>Changes made by mods. Part of the state, so clients predict them correctly.</summary>
     public MovementModifiers Modifiers;
 
+    /// <summary>What power-ups do at the moment.</summary>
+    public EffectTimers Effects;
+
     public byte AirJumpsUsed;
     public bool JumpHeld;
 

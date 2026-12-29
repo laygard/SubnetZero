@@ -47,7 +47,7 @@ public sealed partial class GameServer
         }
 
         // Mode, map, port and tick rate stay. Everything else may change.
-        Settings = CommonRules.Apply(settings, settings.Rules).Sanitized() with
+        Settings = CommonRules.Apply(settings, settings.Rules, m_Mode.Rules).Sanitized() with
         {
             ModeId = Settings.ModeId,
             MapId = Settings.MapId,

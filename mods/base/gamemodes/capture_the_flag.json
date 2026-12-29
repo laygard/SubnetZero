@@ -1,0 +1,17 @@
+{
+  "id": "base:capture_the_flag",
+  "nameKey": "mode.capture_the_flag",
+  "descriptionKey": "mode.capture_the_flag.description",
+  "teams": 2,
+  "rules": { "respawn_time": 6 },
+  "script": "gamemodes/capture_the_flag.lua",
+  "settings": [
+    { "id": "flag_points", "nameKey": "setting.flag_points", "default": 3, "min": 1, "max": 100 },
+    { "id": "flag_minutes", "nameKey": "setting.hill_minutes", "default": 15, "min": 0, "max": 240 },
+    { "id": "flag_return", "nameKey": "setting.flag_return", "default": 20, "min": 0, "max": 600 },
+    { "id": "flag_touch", "nameKey": "setting.flag_touch", "default": 1, "min": 0, "max": 1 },
+    { "id": "flag_home", "nameKey": "setting.flag_home", "default": 1, "min": 0, "max": 1 },
+    { "id": "flag_speed", "nameKey": "setting.flag_speed", "default": 90, "min": 30, "max": 150 },
+    { "id": "flag_markers", "nameKey": "setting.flag_markers", "default": 1, "min": 0, "max": 1 }
+  ]
+}
