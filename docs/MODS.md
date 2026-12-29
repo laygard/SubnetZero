@@ -255,8 +255,8 @@ Mit `night` innerhalb von `light` passt man das an. Alle Angaben sind freiwillig
 | Feld | Bedeutung |
 |---|---|
 | `moonHeight`, `moonYaw` | Stand des Mondes, 20 bis 90 Grad, ohne Angabe 48. Ohne `moonYaw` scheint er aus der Richtung der Sonne |
-| `moonColor`, `moonEnergy` | Farbe und Stärke (0 bis 1, ohne Angabe 0.22) |
-| `ambient` | Helligkeit im Schatten, 0.3 bis 1, ohne Angabe 0.4. Dunkler geht nicht, damit man Spieler überall sieht |
+| `moonColor`, `moonEnergy` | Farbe und Stärke (0 bis 1, ohne Angabe 0.34) |
+| `ambient` | Helligkeit im Schatten, 0.3 bis 1, ohne Angabe 0.6. Dunkler geht nicht, damit man Spieler überall sieht |
 | `zenithColor`, `horizonColor`, `clouds`, `hazeColor`, `haze` | Wie am Tag, `haze` hier höchstens 2 |
 | `stars` | 0 ohne Sterne und Mond, etwa in einem Raum, 1 (Standard) klare Nacht |
 | `windows` | Anteil der Fenster mit Licht, 0 bis 1, ohne Angabe 0.3 |

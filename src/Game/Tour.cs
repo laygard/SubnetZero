@@ -574,22 +574,20 @@ internal sealed class Tour(Main main, bool isShort, string role)
         Step(20, () => screenshot("way"));
         Step(0.8, () =>
         {
-            ushort self = main.Session!.Client.Session.PlayerId;
-            GameMap map = main.Session.Client.Map;
-            main.Session.Host!.Ask(server =>
+            // From a camera of its own, because the player may have fallen or stand behind a wall.
+            GameClient client = main.Session!.Client;
+            if (client.Markers.FirstOrDefault(marker => marker.Radius > 0) is not MarkerMessage hill)
             {
-                if (server.Markers.FirstOrDefault(marker => marker.Radius > 0) is MarkerMessage hill)
-                {
-                    // Far enough away for the whole ring, and with a free view of it.
-                    var above = new Vector3(0, 1.6f, 0);
-                    List<Vector3> places = server.FindPlaces(1500, 0).Where(place => map.IsFreeLine(place + above, hill.Position - place)).ToList();
-                    IScriptPlayer player = ((IScriptWorld)server).Players.First(entry => entry.Id == self);
-                    player.Respawn();
-                    player.Position = places.Count == 0 ? player.Position : places.MinBy(place => MathF.Abs(Vector3.Distance(place, hill.Position) - 9));
-                }
+                return;
+            }
 
-                return true;
-            });
+            float Free(Vector3 way) => client.Map.FirstHit(hill.Position + new Vector3(0, 1, 0), Vector3.Normalize(way), way.Length()) is (float distance, _) ? distance : way.Length();
+            Vector3 best = Enumerable.Range(0, 16).Select(i => new Vector3(MathF.Cos(i * MathF.Tau / 16) * 11, 5, MathF.Sin(i * MathF.Tau / 16) * 11)).MaxBy(Free);
+            var camera = new Godot.Camera3D { Fov = 62 };
+            main.Session.Hud.Visible = false;
+            main.Session.AddChild(camera);
+            camera.MakeCurrent();
+            camera.LookAtFromPosition(WorldView.ToGodot(hill.Position + new Vector3(0, 1, 0) + (Vector3.Normalize(best) * (Free(best) - 0.3f))), WorldView.ToGodot(hill.Position), Godot.Vector3.Up);
         });
         Step(0.5, () => screenshot("ring"));
     }

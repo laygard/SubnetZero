@@ -25,10 +25,10 @@ public sealed record NightLight
     public float? MoonYaw { get; init; }
 
     public string MoonColor { get; init; } = "#b8ccff";
-    public float MoonEnergy { get; init; } = 0.22f;
+    public float MoonEnergy { get; init; } = 0.34f;
 
     /// <summary>Brightness of the shade.</summary>
-    public float Ambient { get; init; } = 0.4f;
+    public float Ambient { get; init; } = 0.6f;
 
     public string ZenithColor { get; init; } = "#081024";
     public string HorizonColor { get; init; } = "#1d2c4d";
