@@ -705,12 +705,12 @@ internal sealed class Tour(Main main, bool isShort, string role)
             OnServer(world =>
             {
                 shown.ForEach(entity => entity.Remove());
-                List<IScriptPlayer> others = world.Players.Where(player => player.IsBot).Take(3).ToList();
+                List<IScriptPlayer> others = world.Players.Where(player => player.IsBot && player.Alive).Take(3).ToList();
                 for (int i = 0; i < others.Count; i++)
                 {
                     others[i].Position = stage + new Vector3((i - 1) * 1.7f, 0, 0);
                     others[i].Frozen = true;
-                    others[i].SetEffect("tour", new EffectDescription(60, EffectValues.None with { Size = sizes[i] }));
+                    others[i].SetEffect("tour", new EffectDescription(60, EffectValues.None with { Size = sizes[i] }) { Taken = 0 });
                 }
             });
 
