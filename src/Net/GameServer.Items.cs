@@ -110,31 +110,37 @@ public sealed partial class GameServer
 
             m_Grenades.Remove(grenade);
             grenade.Entity.Remove();
-            GrenadeInfo info = weapon.Grenade!;
-            Vector3 position = grenade.Entity.Position;
-            switch (info.Effect)
-            {
-                case GrenadeEffect.Explosion:
-                    // Whoever has left cannot get any points for it.
-                    Explode(position, info.Radius, weapon.Damage, m_Sessions.ContainsValue(grenade.Owner) ? grenade.Owner : null, grenade.Weapon);
-                    break;
-                case GrenadeEffect.Flash:
-                    Blind(position, info);
-                    break;
-                case GrenadeEffect.Smoke:
-                    var smoke = new Smoke(position, info.Radius, Tick + (uint)(info.DurationSeconds * Settings.TickRate));
-                    m_Smokes.RemoveAll(old => old.EndTick <= Tick);
-                    m_Smokes.Add(smoke);
-                    SendToAll(new SmokeMessage(position, info.Radius, info.DurationSeconds));
-                    ExtinguishFires(position, info.Radius);
-                    break;
-                case GrenadeEffect.Fire:
-                    StartFire(grenade, position, info);
-                    break;
-                case GrenadeEffect.Decoy:
-                    SendToAll(new ExplosionMessage(position, 0));
-                    break;
-            }
+            Detonate(grenade, grenade.Entity.Position);
+        }
+    }
+
+    /// <summary>Also for what a launcher has fired.</summary>
+    private void Detonate(Grenade grenade, Vector3 position)
+    {
+        Weapon weapon = m_Weapons[grenade.Weapon];
+        GrenadeInfo info = weapon.Grenade!;
+        switch (info.Effect)
+        {
+            case GrenadeEffect.Explosion:
+                // Whoever has left cannot get any points for it.
+                Explode(position, info.Radius, weapon.Damage, m_Sessions.ContainsValue(grenade.Owner) ? grenade.Owner : null, grenade.Weapon);
+                break;
+            case GrenadeEffect.Flash:
+                Blind(position, info);
+                break;
+            case GrenadeEffect.Smoke:
+                var smoke = new Smoke(position, info.Radius, Tick + (uint)(info.DurationSeconds * Settings.TickRate));
+                m_Smokes.RemoveAll(old => old.EndTick <= Tick);
+                m_Smokes.Add(smoke);
+                SendToAll(new SmokeMessage(position, info.Radius, info.DurationSeconds));
+                ExtinguishFires(position, info.Radius);
+                break;
+            case GrenadeEffect.Fire:
+                StartFire(grenade, position, info);
+                break;
+            case GrenadeEffect.Decoy:
+                SendToAll(new ExplosionMessage(position, 0));
+                break;
         }
     }
 

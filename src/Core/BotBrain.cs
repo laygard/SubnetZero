@@ -8,19 +8,40 @@ namespace SubnetZero.Core;
 /// <summary>How well a bot plays. All of them only know what a player could see and hear.</summary>
 public sealed record BotSkill(float ReactionSeconds, float AimErrorDegrees, float TurnDegreesPerSecond, float HeadShare, float ViewDegrees)
 {
+    /// <summary>Settings of the host: 0 to 2 are the usual levels, the others are special.</summary>
+    public const int Mixed = 3;
+    public const int Hardcore = 4;
+
     public static IReadOnlyList<BotSkill> Levels { get; } =
     [
         new(0.75f, 4.2f, 190, 0.05f, 95),
-        new(0.42f, 2.2f, 340, 0.2f, 110),
-        new(0.22f, 1.0f, 560, 0.45f, 120),
+        new(0.42f, 2.2f, 340, 0.2f, 110) { Lead = 0.4f },
+        new(0.22f, 1.0f, 560, 0.45f, 120) { Lead = 0.85f },
+        // Faster and more exact than most people, but nobody gets shots without any time to react.
+        new(0.11f, 0.4f, 900, 0.75f, 150) { Fearless = true, Lead = 1 },
     ];
+
+    /// <summary>Goes after everybody it has seen and does not stop to wait.</summary>
+    public bool Fearless { get; init; }
+
+    /// <summary>How much of the movement of a target is taken into account, 0 to 1.</summary>
+    public float Lead { get; init; }
+
+    /// <param name="number">Running number of the bot.</param>
+    public static BotSkill For(int setting, int number) => setting switch
+    {
+        Mixed => Levels[number % 3],
+        Hardcore => Levels[^1],
+        _ => Levels[Math.Clamp(setting, 0, 2)],
+    };
 }
 
 /// <summary>An opponent the bot currently sees.</summary>
 public readonly record struct BotEnemy(ushort PlayerId, Vector3 Position, bool Crouching);
 
 /// <param name="Use">Stand still there and hold the key for using things.</param>
-public sealed record BotGoal(Vector3 Position, float Radius, bool Use);
+/// <param name="Hold">Stay there and fight, without going after anybody who gets out of sight.</param>
+public sealed record BotGoal(Vector3 Position, float Radius, bool Use, bool Hold = false);
 
 /// <summary>Everything a bot knows in one moment.</summary>
 public readonly record struct BotView(double Time, PlayerState State, IReadOnlyList<BotEnemy> Enemies, bool Blind);
@@ -30,8 +51,16 @@ public readonly record struct BotCommand(InputButtons Buttons, float Yaw, float 
 /// <summary>Turns what a bot perceives into the same inputs a player would give. Has no other influence on the game.</summary>
 public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, BotSkill skill, int seed)
 {
+    /// <summary>The host can change it at any time.</summary>
+    public BotSkill Skill { get; set; } = skill;
+
+    /// <summary>Only hits at the head count.</summary>
+    public bool HeadsOnly { get; set; }
+
     /// <summary>Usual value. Bots shoot a little too high or low if the host changes it.</summary>
     private const float Gravity = 15;
+    /// <summary>Share of the missing way a hand makes in a second.</summary>
+    private const float HandSpeed = 14;
     private const double LongestStandSeconds = 6;
     private const float ForgetSeconds = 6;
     private const float StuckSeconds = 0.7f;
@@ -62,6 +91,11 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
     private double m_FreeUntil;
     private float m_FreeYaw;
     private double m_StoodSince;
+
+    // Where the target would be hit exactly, and how fast this direction turns.
+    private Vector2 m_ExactAim;
+    private Vector2 m_AimSpeed;
+    private ushort m_AimedAt;
     private double m_DetourUntil;
     private double m_CenterUntil;
     private Vector3 m_Center;
@@ -111,7 +145,7 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
     /// <summary>Shots and explosions make bots curious.</summary>
     public void Hear(Vector3 position, double time)
     {
-        if (m_Target == 0 && (m_LastSeen is null || time - m_LastSeenAt > 2) && m_Random.Next(3) > 0)
+        if (m_Target == 0 && (m_LastSeen is null || time - m_LastSeenAt > 2) && (Skill.Fearless || m_Random.Next(3) > 0))
         {
             m_LastSeen = position;
             m_LastSeenAt = time - (ForgetSeconds / 2);
@@ -189,8 +223,8 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
                 m_Target = target.PlayerId;
                 // Quicker if something was expected there.
                 bool expected = view.Time - m_LastSeenAt < 1.5;
-                m_TargetSince = view.Time + (skill.ReactionSeconds * (expected ? 0.5f : 1) * (0.8 + (m_Random.NextDouble() * 0.5)));
-                m_AimAtHead = m_Random.NextDouble() < skill.HeadShare;
+                m_TargetSince = view.Time + (Skill.ReactionSeconds * (expected ? 0.5f : 1) * (0.8 + (m_Random.NextDouble() * 0.5)));
+                m_AimAtHead = HeadsOnly || m_Random.NextDouble() < Skill.HeadShare;
             }
 
             m_LastSeen = target.Position;
@@ -222,10 +256,16 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
 
         // The aim wanders around the target and gets steadier the longer it is in view.
         float calm = 1 / (1 + (MathF.Max(0, (float)(time - m_TargetSince)) * 0.9f));
-        float error = skill.AimErrorDegrees * (0.35f + (0.65f * calm)) * MathF.PI / 180;
+        float error = Skill.AimErrorDegrees * (0.35f + (0.65f * calm)) * MathF.PI / 180;
         float t = (float)(time % 1000);
-        float yaw = MathF.Atan2(-way.X, -way.Z) + (error * ((0.7f * MathF.Sin((t * 2.3f) + seed)) + (0.3f * MathF.Sin((t * 5.9f) + (seed * 2)))));
-        float pitch = MathF.Asin(Math.Clamp(way.Y / distance, -1, 1)) + (error * 0.6f * MathF.Sin((t * 3.1f) + (seed * 3)));
+        // Following a moving target the hand is always a little late. The better a bot is, the more it aims ahead.
+        var exact = new Vector2(MathF.Atan2(-way.X, -way.Z), MathF.Asin(Math.Clamp(way.Y / distance, -1, 1)));
+        var moved = new Vector2(MathF.IEEERemainder(exact.X - m_ExactAim.X, MathF.Tau), exact.Y - m_ExactAim.Y);
+        m_AimSpeed = m_AimedAt == enemy.PlayerId && moved.Length() < 0.2f ? Vector2.Lerp(m_AimSpeed, moved / delta, 0.2f) : Vector2.Zero;
+        (m_ExactAim, m_AimedAt) = (exact, enemy.PlayerId);
+        exact += m_AimSpeed * ((1 / HandSpeed) + delta) * Skill.Lead;
+        float yaw = exact.X + (error * ((0.7f * MathF.Sin((t * 2.3f) + seed)) + (0.3f * MathF.Sin((t * 5.9f) + (seed * 2)))));
+        float pitch = exact.Y + (error * 0.6f * MathF.Sin((t * 3.1f) + (seed * 3)));
         Vector2 recoil = state.RecoilOffset * 0.7f;
         float off = TurnTowards(yaw - recoil.X, pitch - recoil.Y, delta, 1);
 
@@ -268,12 +308,37 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
                 m_CrouchUntil = distance > 12 && m_Random.Next(4) == 0 ? m_StrafeUntil : 0;
             }
 
-            buttons |= m_Strafe < 0 ? InputButtons.Left : m_Strafe > 0 ? InputButtons.Right : InputButtons.None;
+            // Whoever has a place to take goes on while shooting, only now and then with a step aside.
+            if (m_Strafe >= 0 && NextStepToGoal(state) is Vector3 step)
+            {
+                (m_CrouchUntil, buttons) = (0, buttons | Towards(state, step));
+            }
+            else
+            {
+                buttons |= m_Strafe < 0 ? InputButtons.Left : m_Strafe > 0 ? InputButtons.Right : InputButtons.None;
+            }
+
             buttons |= time < m_CrouchUntil ? InputButtons.Crouch : InputButtons.None;
         }
 
         (m_ProgressAt, m_ProgressPosition) = (time, state.Position);
         return new BotCommand(buttons, m_Yaw, m_Pitch, slot);
+    }
+
+    /// <summary>Next corner on the way to a place that has to be held, or null if the bot is there already or knows no way.</summary>
+    private Vector3? NextStepToGoal(in PlayerState state)
+    {
+        if (m_Goal is not { Hold: true } goal || m_Path is null || Vector3.Distance(goal.Position, state.Position) <= goal.Radius)
+        {
+            return null;
+        }
+
+        while (m_Corner < m_Path.Count && Vector3.Distance(m_Path[m_Corner] with { Y = state.Position.Y }, state.Position) < CornerReached)
+        {
+            m_Corner++;
+        }
+
+        return m_Corner < m_Path.Count ? m_Path[m_Corner] : null;
     }
 
     private InputButtons PullTrigger(Weapon weapon, FireMode mode, float distance, double time)
@@ -311,7 +376,7 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
 
     private void MaybeThrowGrenade(in PlayerState state, double time)
     {
-        if (m_LastSeen is not Vector3 place || m_Random.Next(3) > 0)
+        if (m_LastSeen is not Vector3 place || (!Skill.Fearless && m_Random.Next(3) > 0))
         {
             return;
         }
@@ -349,7 +414,7 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
     private Vector3 ChooseDestination(in PlayerState state, double time)
     {
         bool remembers = m_LastSeen is not null && time - m_LastSeenAt < ForgetSeconds;
-        if (m_Goal is BotGoal goal && (goal.Use || !remembers))
+        if (m_Goal is BotGoal goal && (goal.Use || goal.Hold || !remembers))
         {
             return goal.Position;
         }
@@ -385,8 +450,14 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
 
         byte slot = BestSlot(state, 100);
         if (m_Goal is BotGoal goal && Vector3.Distance(goal.Position with { Y = state.Position.Y }, state.Position) <= goal.Radius
-            && MathF.Abs(goal.Position.Y - state.Position.Y) < 1.5f && (goal.Use || time - m_LastSeenAt > 2))
+            && MathF.Abs(goal.Position.Y - state.Position.Y) < 1.5f && (goal.Use || goal.Hold || time - m_LastSeenAt > 2))
         {
+            if (goal.Hold && m_LastSeen is Vector3 lost && time - m_LastSeenAt < 2)
+            {
+                // Whoever got out of sight will most likely come back there.
+                (m_WatchYaw, m_WatchUntil) = (MathF.Atan2(state.Position.X - lost.X, state.Position.Z - lost.Z), time + 1.5);
+            }
+
             m_Path = null;
             m_Destination = null;
             (m_ProgressAt, m_ProgressPosition) = (time, state.Position);
@@ -583,9 +654,9 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         float yawWay = MathF.IEEERemainder(yaw - m_Yaw, MathF.Tau);
         float pitchWay = pitch - m_Pitch;
         float length = MathF.Sqrt((yawWay * yawWay) + (pitchWay * pitchWay));
-        float limit = skill.TurnDegreesPerSecond * MathF.PI / 180 * hurry * delta;
+        float limit = Skill.TurnDegreesPerSecond * MathF.PI / 180 * hurry * delta;
         // Slows down shortly before the end, like a hand.
-        float share = length < 1e-5f ? 1 : MathF.Min(1, MathF.Min(limit / length, 14 * delta));
+        float share = length < 1e-5f ? 1 : MathF.Min(1, MathF.Min(limit / length, HandSpeed * delta));
         m_Yaw = MathF.IEEERemainder(m_Yaw + (yawWay * share), MathF.Tau);
         m_Pitch = Math.Clamp(m_Pitch + (pitchWay * share), -PlayerInput.MaxPitch, PlayerInput.MaxPitch);
         return length * (1 - share);

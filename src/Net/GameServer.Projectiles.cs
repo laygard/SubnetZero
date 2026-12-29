@@ -64,7 +64,7 @@ public sealed partial class GameServer
         });
         if (entity is not null)
         {
-            m_Projectiles.Add(new Projectile(entity, shooter, shot.Weapon, shot.Origin, direction) { Last = shot.Origin });
+            m_Projectiles.Add(new Projectile(entity, shooter, shot.Weapon, shot.Origin, direction) { Last = shot.Origin, Load = WeaponHandling.LoadOf(shooter.State, weapon) });
         }
     }
 
@@ -99,7 +99,12 @@ public sealed partial class GameServer
             m_Projectiles.Remove(projectile);
             // Whoever has left cannot get any points for it.
             Session? owner = m_Sessions.ContainsValue(projectile.Owner) ? projectile.Owner : null;
-            if (weapon.Projectile!.Radius > 0)
+            if (projectile.Load is string load)
+            {
+                projectile.Entity.Remove();
+                Detonate(new Grenade(projectile.Entity, projectile.Owner, m_Weapons.NumberOf(load), Tick), victim is null ? projectile.Last : hit.End);
+            }
+            else if (weapon.Projectile!.Radius > 0)
             {
                 projectile.Entity.Remove();
                 Explode(victim is null ? projectile.Last : hit.End, weapon.Projectile.Radius, weapon.Damage, owner, projectile.Weapon);
@@ -258,6 +263,9 @@ public sealed partial class GameServer
     private sealed record Projectile(Entity Entity, Session Owner, byte Weapon, Vector3 Start, Vector3 Direction)
     {
         public Vector3 Last { get; set; }
+
+        /// <summary>Id of a grenade, if it is not the usual shot.</summary>
+        public string? Load { get; init; }
     }
 
     private sealed record FireArea(Vector3 Position, float Radius, uint EndTick, Session Owner, byte Weapon);

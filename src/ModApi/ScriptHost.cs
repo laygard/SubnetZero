@@ -354,6 +354,49 @@ public sealed partial class ScriptHost
             result["size"] = ToLua(mod, size);
             return result;
         });
+        Game("zones", arguments =>
+        {
+            LuaTable list = state.NewTable();
+            foreach ((Vector3 center, Vector3 size) in m_World.FindZones(LuaLibrary.Text(state, arguments, 0, "zones")))
+            {
+                LuaTable zone = state.NewTable();
+                zone["position"] = ToLua(mod, center);
+                zone["size"] = ToLua(mod, size);
+                list.Add(zone);
+            }
+
+            return list;
+        });
+        Game("fair_places", arguments =>
+        {
+            LuaTable list = state.NewTable();
+            int count = Math.Clamp(LuaLibrary.Integer(state, arguments, 0, "fair_places"), 0, 50);
+            float distance = (float)Math.Clamp(LuaLibrary.Number(state, arguments, 1, "fair_places"), 0, 1000);
+            float radius = (float)Math.Clamp(LuaLibrary.Number(state, arguments, 2, "fair_places"), 1, 50);
+            // Looks at the whole map.
+            foreach (Vector3 place in state.WithoutTimeLimit(() => m_World.FindFairPlaces(count, distance, radius)))
+            {
+                list.Add(ToLua(mod, place));
+            }
+
+            return list;
+        });
+        Game("marker", arguments =>
+        {
+            string id = $"{mod.Id}:{LuaLibrary.Text(state, arguments, 0, "marker")}";
+            if (LuaLibrary.At(arguments, 1) is null)
+            {
+                m_World.RemoveMarker(id);
+                return null;
+            }
+
+            LuaTable values = LuaLibrary.Table(state, arguments, 1, "marker");
+            string Words(string name) => values[name] is object text ? Trim(state.ToText(text)) : "";
+            var marker = new MarkerDescription(
+                Vector(state, [values["position"]], 0, "marker"), (float)Math.Clamp(LuaConvert.ToNumber(values["radius"]) ?? 0, 0, 100),
+                values["color"] as string ?? "#ffffff", Words("label"), Words("status"));
+            return m_World.SetMarker(id, marker) ? null : throw state.Error("too many markers");
+        });
         Game("places", arguments =>
         {
             LuaTable list = state.NewTable();
@@ -537,7 +580,7 @@ public sealed partial class ScriptHost
             LuaTable? options = LuaLibrary.At(arguments, 2) as LuaTable;
             player.GoTo(
                 LuaLibrary.At(arguments, 1) is null ? null : Vector(state, arguments, 1, "go_to"),
-                (float)Math.Clamp(LuaConvert.ToNumber(options?["radius"]) ?? 1, 0.3, 50), LuaConvert.IsTrue(options?["use"]));
+                (float)Math.Clamp(LuaConvert.ToNumber(options?["radius"]) ?? 1, 0.3, 50), LuaConvert.IsTrue(options?["use"]), LuaConvert.IsTrue(options?["hold"]));
         });
         Method("buy", (player, arguments) => player.Buy(LuaLibrary.Text(state, arguments, 1, "buy")));
         Command("reset_inventory", (player, _) => player.ResetInventory());

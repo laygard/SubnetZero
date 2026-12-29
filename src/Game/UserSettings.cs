@@ -53,7 +53,7 @@ public sealed class UserSettings
     public int HostBots { get; set; } = 8;
     public bool HostBotsFillUp { get; set; } = true;
 
-    /// <summary>0 = easy, 1 = medium, 2 = hard, 3 = mixed.</summary>
+    /// <summary>0 = easy, 1 = medium, 2 = hard, 3 = mixed, 4 = hardcore.</summary>
     public int HostBotSkill { get; set; } = 1;
 
     /// <summary>Maps that follow one after the other, in this order.</summary>
@@ -76,12 +76,15 @@ public sealed class UserSettings
     /// <summary>0 = low, 1 = medium, 2 = high.</summary>
     public int Quality { get; set; } = 1;
 
-    /// <summary>0 = none, 1 = little, 2 = normal.</summary>
+    /// <summary>0 = none, 1 = little, 2 = normal, 3 = much, 4 = extreme.</summary>
     public int Blood { get; set; } = 1;
 
     /// <summary>How long the fallen stay on the ground. 0 lets them vanish at once.</summary>
     public int CorpseSeconds { get; set; } = 20;
     public int MaxCorpses { get; set; } = 16;
+
+    /// <summary>How long empty cases stay on the ground. 0 lets them vanish soon after they have landed.</summary>
+    public int CaseSeconds { get; set; } = 60;
 
     /// <summary>How many of 100 deaths look or sound less serious.</summary>
     public int FunnyFallPercent { get; set; } = 15;
@@ -110,7 +113,7 @@ public sealed class UserSettings
     /// <summary>Chosen skin for each weapon or character.</summary>
     public Dictionary<string, string> Skins { get; set; } = [];
 
-    /// <summary>Own keys for actions of mods.</summary>
+    /// <summary>Changed keys by the id of the action, see <see cref="KeyBindings"/>. Actions of mods have the name of the mod in front.</summary>
     public Dictionary<string, string> ActionKeys { get; set; } = [];
 
     // ---------- Display ----------
@@ -142,6 +145,8 @@ public sealed class UserSettings
     public bool CrosshairOutline { get; set; } = true;
     public bool CrosshairDot { get; set; }
 
+    private static string SystemLanguage => OS.GetLocaleLanguage() == "de" ? "de" : "en";
+
     public static UserSettings Load()
     {
         UserSettings settings = new();
@@ -172,13 +177,14 @@ public sealed class UserSettings
 
         if (string.IsNullOrEmpty(settings.Language))
         {
-            settings.Language = OS.GetLocaleLanguage() == "de" ? "de" : "en";
+            settings.Language = SystemLanguage;
         }
 
         settings.MouseSensitivity = Math.Clamp(settings.MouseSensitivity, 0.1f, 10f);
         settings.Quality = Math.Clamp(settings.Quality, 0, 2);
-        settings.Blood = Math.Clamp(settings.Blood, 0, 2);
+        settings.Blood = Math.Clamp(settings.Blood, 0, 4);
         settings.CorpseSeconds = Math.Clamp(settings.CorpseSeconds, 0, 300);
+        settings.CaseSeconds = Math.Clamp(settings.CaseSeconds, 0, 300);
         settings.MaxCorpses = Math.Clamp(settings.MaxCorpses, 0, 64);
         settings.FunnyFallPercent = Math.Clamp(settings.FunnyFallPercent, 0, 100);
         settings.ScreamPercent = Math.Clamp(settings.ScreamPercent, 0, 100);
@@ -190,9 +196,10 @@ public sealed class UserSettings
         settings.HostRules ??= [];
         settings.HostMaps ??= [];
         settings.HostBots = Math.Clamp(settings.HostBots, 0, 64);
-        settings.HostBotSkill = Math.Clamp(settings.HostBotSkill, 0, 3);
+        settings.HostBotSkill = Math.Clamp(settings.HostBotSkill, 0, BotSkill.Hardcore);
         settings.PlayerKey = settings.PlayerKey == 0 ? (ulong)Random.Shared.NextInt64(1, long.MaxValue) : settings.PlayerKey;
-        settings.ActionKeys ??= [];
+        // Whatever is not a key would leave an action without one.
+        settings.ActionKeys = (settings.ActionKeys ?? []).Where(entry => entry.Value is not null && KeyInput.Exists(entry.Value)).ToDictionary();
         settings.FixLoadouts();
         settings.LimitDisplay();
         settings.HostKillLimit = Math.Clamp(settings.HostKillLimit, 0, 10000);
@@ -239,13 +246,7 @@ public sealed class UserSettings
     }
 
     /// <summary>Everything as it was after the installation.</summary>
-    public void ResetDisplay()
-    {
-        var standard = new UserSettings();
-        (HudScale, HudOpacity, HudAccent, HudPalette, HudContrast, HudRedEdge) = (standard.HudScale, standard.HudOpacity, standard.HudAccent, standard.HudPalette, standard.HudContrast, standard.HudRedEdge);
-        (CrosshairColor, CrosshairThickness, CrosshairLength, CrosshairGap) = (standard.CrosshairColor, standard.CrosshairThickness, standard.CrosshairLength, standard.CrosshairGap);
-        (CrosshairOutline, CrosshairDot) = (standard.CrosshairOutline, standard.CrosshairDot);
-    }
+    public static UserSettings Standard() => new() { Language = SystemLanguage };
 
     private static float Limit(float value, float min, float max, float standard) => float.IsFinite(value) ? Math.Clamp(value, min, max) : standard;
 

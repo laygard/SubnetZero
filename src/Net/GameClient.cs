@@ -75,6 +75,9 @@ public sealed class GameClient : IDisposable
     private readonly Queue<ServerMessage> m_Messages = new();
     private double m_Joined;
     private readonly Dictionary<ushort, RemoteEntity> m_Entities = [];
+    private readonly Dictionary<string, MarkerMessage> m_Markers = [];
+    private GameModeInfo? m_Mode;
+    private bool m_Shop;
     private readonly Dictionary<ushort, Cosmetics> m_Cosmetics = [];
     private ModDownload? m_Download;
     private ModContent? m_Content;
@@ -124,6 +127,9 @@ public sealed class GameClient : IDisposable
     /// <summary>Numbers of weapons that are not allowed on this server.</summary>
     public IReadOnlyList<byte> BannedWeapons { get; private set; } = [];
 
+    /// <summary>Decided by the server, so that nobody sees more than others.</summary>
+    public bool IsNight { get; private set; }
+
     /// <summary>Name of the current phase, given by the mode.</summary>
     public string Phase { get; private set; } = "";
 
@@ -141,6 +147,25 @@ public sealed class GameClient : IDisposable
     public WeaponCatalog Weapons => Content.Weapons;
     public IReadOnlyList<ModAction> Actions { get; private set; } = [];
     public IReadOnlyCollection<RemoteEntity> Entities => m_Entities.Values;
+
+    /// <summary>Places that the mode has marked.</summary>
+    public IReadOnlyCollection<MarkerMessage> Markers => m_Markers.Values;
+
+    /// <summary>The mode of this server, with what the host has chosen.</summary>
+    public GameModeInfo Mode
+    {
+        get
+        {
+            GameModeInfo mode = Content.Modes[Session.ModeId];
+            if (!mode.LetsHostChooseShop)
+            {
+                return mode;
+            }
+
+            // Asked for several times in every picture.
+            return m_Mode?.Shop == m_Shop ? m_Mode : m_Mode = mode.WithShop(m_Shop);
+        }
+    }
 
     /// <summary>Details about a refused mod, in English.</summary>
     public string ReasonDetails { get; private set; } = "";
@@ -166,7 +191,10 @@ public sealed class GameClient : IDisposable
     public FireMode ActiveFireMode => WeaponHandling.FireModeOf(m_State, ActiveWeapon);
 
     /// <summary>False if the weapon has only one fire mode, then there is nothing worth showing.</summary>
-    public bool HasFireModes => ActiveWeapon.Modes.Count > 1;
+    public bool HasFireModes => ActiveWeapon.ModeCount > 1;
+
+    /// <summary>Id of the grenade in a launcher, or null for its usual shot.</summary>
+    public string? ActiveLoad => WeaponHandling.LoadOf(m_State, ActiveWeapon);
 
     // Wishes, sent along with every input. The server applies them when the rules allow it.
     public byte WantedPrimary { get; set; } = byte.MaxValue;
@@ -547,6 +575,8 @@ public sealed class GameClient : IDisposable
             case RulesMessage rules:
                 m_Session = Session with { MapId = rules.MapId, MaxHealth = rules.MaxHealth, Movement = rules.Movement };
                 BannedWeapons = rules.Banned;
+                IsNight = rules.Night;
+                m_Shop = rules.Shop;
                 if (Map.Id != rules.MapId && Content.Maps.TryGetValue(rules.MapId, out GameMap? map))
                 {
                     // Whoever draws the world notices the change by comparing the map.
@@ -567,6 +597,12 @@ public sealed class GameClient : IDisposable
                 break;
             case EntityRemovedMessage removed:
                 m_Entities.Remove(removed.Id);
+                break;
+            case MarkerMessage marker:
+                m_Markers[marker.Id] = marker;
+                break;
+            case MarkerRemovedMessage removed:
+                m_Markers.Remove(removed.Id);
                 break;
             case DisguiseMessage disguise:
                 if (disguise.Model.Length == 0)

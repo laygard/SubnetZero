@@ -1,0 +1,7 @@
+{
+  "id": "base:rock",
+  "albedo": "assets/textures/rock_albedo.jpg",
+  "normal": "assets/textures/rock_normal.jpg",
+  "orm": "assets/textures/rock_orm.jpg",
+  "meters": 3
+}

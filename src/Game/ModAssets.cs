@@ -316,25 +316,47 @@ public sealed class ModAssets(ModContent content) : IDisposable
                 return;
             }
 
-            Transform3D place = mesh.Transform;
-            for (Node? parent = mesh == model ? null : mesh.GetParent(); parent is Node3D node; parent = node == model ? null : node.GetParent())
-            {
-                place = node.Transform * place;
-            }
-
-            System.Numerics.Vector3[] points = Array.ConvertAll(arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array(), point =>
-            {
-                Vector3 moved = place * point;
-                return new System.Numerics.Vector3(moved.X, moved.Y, moved.Z);
-            });
-            Variant list = arrays[(int)Mesh.ArrayType.Index];
-            int[] order = list.VariantType == Variant.Type.PackedInt32Array ? list.AsInt32Array() : [.. Enumerable.Range(0, points.Length)];
+            (System.Numerics.Vector3[] points, int[] order) = TrianglesOf(arrays, mesh, model);
             for (int i = 0; i + 2 < order.Length; i += 3)
             {
                 result.Add(points[order[i]], points[order[i + 1]], points[order[i + 2]], kind);
             }
         });
         return result;
+    }
+
+    /// <summary>Each separate part of all surfaces with this material, for example every single window.</summary>
+    public static List<Core.Aabb> PartsOf(Node3D model, string material)
+    {
+        var result = new List<Core.Aabb>();
+        ForEachSurface(model, (mesh, index, name, _) =>
+        {
+            if (name == material && mesh.Mesh is ArrayMesh shape && shape.SurfaceGetPrimitiveType(index) == Mesh.PrimitiveType.Triangles
+                && shape.SurfaceGetArrays(index) is { Count: > 0 } arrays)
+            {
+                (System.Numerics.Vector3[] points, int[] order) = TrianglesOf(arrays, mesh, model);
+                result.AddRange(NightLamps.Islands(points, order));
+            }
+        });
+        return result;
+    }
+
+    /// <summary>Points of a surface where they are on the map, and which three of them belong together.</summary>
+    private static (System.Numerics.Vector3[] Points, int[] Order) TrianglesOf(Godot.Collections.Array arrays, MeshInstance3D mesh, Node3D model)
+    {
+        Transform3D place = mesh.Transform;
+        for (Node? parent = mesh == model ? null : mesh.GetParent(); parent is Node3D node; parent = node == model ? null : node.GetParent())
+        {
+            place = node.Transform * place;
+        }
+
+        System.Numerics.Vector3[] points = Array.ConvertAll(arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array(), point =>
+        {
+            Vector3 moved = place * point;
+            return new System.Numerics.Vector3(moved.X, moved.Y, moved.Z);
+        });
+        Variant list = arrays[(int)Mesh.ArrayType.Index];
+        return (points, list.VariantType == Variant.Type.PackedInt32Array ? list.AsInt32Array() : [.. Enumerable.Range(0, points.Length)]);
     }
 
     public static IEnumerable<T> FindAll<T>(Node root)

@@ -224,7 +224,7 @@ public static class WeaponHandling
         bool changesMode = input.Buttons.HasFlag(InputButtons.FireMode);
         if (changesMode && !state.FireModeHeld && state.BurstLeft == 0)
         {
-            slot.Mode = (byte)((slot.Mode + 1) % weapon.Modes.Count);
+            slot.Mode = (byte)((slot.Mode + 1) % weapon.ModeCount);
         }
 
         state.FireModeHeld = changesMode;
@@ -272,6 +272,10 @@ public static class WeaponHandling
 
         return shot;
     }
+
+    /// <summary>Id of the grenade the next shot fires, or null for the usual shot.</summary>
+    public static string? LoadOf(in PlayerState state, Weapon weapon) =>
+        weapon.Projectile is { } launcher && state.Active.Mode > 0 && state.Active.Mode <= launcher.Loads.Count ? launcher.Loads[state.Active.Mode - 1] : null;
 
     /// <summary>What the next pull of the trigger does.</summary>
     public static FireMode FireModeOf(in PlayerState state, Weapon weapon) => weapon.Modes[Math.Min(state.Active.Mode, weapon.Modes.Count - 1)];

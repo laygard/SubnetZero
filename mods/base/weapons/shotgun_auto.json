@@ -8,7 +8,7 @@
   "price": 2000,
   "killReward": 600,
   "armorPenetration": 0.45,
-  "damage": 12,
+  "damage": 13,
   "headMultiplier": 1.5,
   "pellets": 9,
   "fireRateRpm": 280,

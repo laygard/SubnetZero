@@ -2,23 +2,27 @@
 
 **Deutsch**
 
-- Neue Map **Switch**: als Winzling im Netzwerk-Switch
-- Deutlich bessere Grafik: Licht, Oberflächen, Pfützen, Bäume, Felsen, Figuren
-- Die Maps enden nicht mehr an dicken Mauern, dahinter geht es sichtbar weiter
-- Wände, Böden und Kisten zeigen bleibende Schäden, Wasser spritzt und schlägt Ringe
-- Neue Menüs, jede Einstellung mit kurzer Erklärung
-- Low Gravity, wechselnde Schwerkraft, Fallen und Geschenke
-- Hühner im Fischerdorf
+- Neue Map **Wadi**: weiße Wüstenstadt am trockenen Fluss
+- Neuer Modus **King of the Hill**, mit festem oder wanderndem Hügel
+- **Nacht** auf jeder Map
+- Alle Tasten frei belegbar, Einstellungen einzeln oder ganz zurücksetzen
+- Messer: richtige Haltung, schnelleres Laufen, Buttermesser und Wurfmesser
+- Granatwerfer fliegt flacher und verschießt auch Blend-, Rauch- und Brandgranaten
+- Nur Kopftreffer, Hardcore-Bots, Blut bis „extrem“, Hülsen bleiben liegen
+- Die Stärke der Bots wirkt sofort, auch im laufenden Spiel
+- Waffen neu ausbalanciert
 
 **English**
 
-- New map **Switch**: tiny figures inside of a network switch
-- Much better graphics: light, surfaces, puddles, trees, rocks, characters
-- Maps no longer end at thick walls, the world visibly goes on behind them
-- Walls, grounds and crates keep their damage, water splashes and makes rings
-- New menus, every setting with a short explanation
-- Low gravity, changing gravity, traps and presents
-- Chickens in the fishing village
+- New map **Wadi**: a white desert town at a dry river
+- New mode **King of the Hill**, with a fixed or a moving hill
+- **Night** on every map
+- Every key can be changed, settings can be reset one by one or all at once
+- Knives: proper hold, faster running, butter knife and throwing knives
+- The grenade launcher shoots flatter and also fires flash, smoke and fire grenades
+- Headshots only, hardcore bots, blood up to "extreme", cases stay on the ground
+- The skill of bots counts at once, also during a game
+- New weapon balance
 
 ## Download
 

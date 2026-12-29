@@ -12,7 +12,7 @@
 
 Terrorists against a counter-terror unit: every round you buy weapons, make a plan with your team and go in. And when nobody wants to plan any more, there are the party modes. All on your own network, without an account and without the internet.
 
-> **Early prototype.** You can host, find each other on the LAN and play all seven modes. Maps, characters and weapons are still being refined.
+> **Early prototype.** You can host, find each other on the LAN and play all eight modes. Maps, characters and weapons are still being refined.
 
 ## Playing in three steps
 
@@ -22,23 +22,24 @@ Terrorists against a counter-terror unit: every round you buy weapons, make a pl
 
 The game is not signed, so Windows warns at the first start: **More info**, then **Run anyway**. No server in the list? Everybody has to be in the same network, not in a guest Wi-Fi. More in the [player guide](docs/SPIELANLEITUNG.md) (German).
 
-## Seven modes
+## Eight modes
 
 | | |
 |---|---|
 | **Tactical** | Two teams, two sites, little money. The first team with nine rounds wins. |
 | **Deathmatch** | Pick a weapon and go, alone or in teams. |
 | **Gun Game** | Every kill brings the next weapon, the last one takes the knife. Alone or in teams. |
+| **King of the Hill** | Hold the hill before it moves on. With bots. |
 | **TTT** | Who is the traitor? From 3 players, without bots. |
 | **Prop Hunt** | Hide as a waste bin, a chair or a potted plant. From 2 players, without bots. |
 
-Up to 32 players, including bots. They fill empty places in tactical, deathmatch and gun game. The host can change everything, from the starting money to gravity, or pick a preset such as "Low Gravity" or "Chaos".
+Up to 32 players, including bots. They fill empty places in tactical, deathmatch, gun game and king of the hill. The host can change everything, from the starting money to gravity, or pick a preset such as "Low Gravity", "Night" or "Headshots only".
 
-## Seven maps, all our own
+## Eight maps, all our own
 
 <img src="docs/bilder/maps-en.jpg" alt="Switch, Caravanserai, Fishing village, Lido, Power plant and Arena" width="100%">
 
-In **Switch** you fight as a tiny figure inside of an open network switch, between chips and capacitors. The small test hall is map number seven.
+In **Switch** you fight as a tiny figure inside of an open network switch, between chips and capacitors. **Wadi** is new: a white desert town at a dry river, with two sites for tactical. Every map also exists at night. The small test hall is map number eight.
 
 Chairs, crates and gas bottles break, plaster crumbles off the walls, and the pool splashes. In prop hunt one of the boxes may be the person next to you. And the fishing village has chickens that want nothing to do with your war.
 
@@ -46,7 +47,7 @@ Chairs, crates and gas bottles break, plaster crumbles off the walls, and the po
 
 <img src="docs/bilder/waffen-en.png" alt="All 39 weapons" width="100%">
 
-No real manufacturers, but recoil, spread and penetration. Three keys, one rifle: <kbd>B</kbd> <kbd>4</kbd> <kbd>3</kbd> buys the Kestrel R5. All values are in the [weapon overview](docs/WAFFEN.md) (German). The rubber chicken belongs to the fun mod, which is off by default.
+No real manufacturers, but recoil, spread and penetration. Three keys, one rifle: <kbd>B</kbd> <kbd>4</kbd> <kbd>3</kbd> buys the Kestrel R5. Every key can be changed in the options, mouse buttons and wheel included. All values are in the [weapon overview](docs/WAFFEN.md) (German). The rubber chicken belongs to the fun mod, which is off by default.
 
 ## One has the mod, soon everybody has
 

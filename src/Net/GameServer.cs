@@ -35,7 +35,7 @@ public sealed partial class GameServer : IDisposable
     private readonly Queue<HistoryFrame> m_History = new();
     private readonly List<(GameEvent Event, int SendsLeft)> m_Events = [];
     private readonly WeaponCatalog m_Weapons;
-    private readonly GameModeInfo m_Mode;
+    private GameModeInfo m_Mode;
     private readonly ScriptHost m_Scripts;
     private readonly Random m_Random = new();
     private readonly int[] m_TeamKills = new int[3];
@@ -68,6 +68,7 @@ public sealed partial class GameServer : IDisposable
         m_HistoryTicks = (int)MathF.Ceiling(Settings.MaxRewindSeconds * Settings.TickRate) + 2;
         m_ScriptSettings = [];
         ApplyRules();
+        ThrowTimeOfDay();
         PrepareGrid();
         m_Decor = new DecorField(m_Map, content.Decor);
         m_Scripts = new ScriptHost(this, [content.ReadModeScript(m_Mode), .. content.Scripts]);
@@ -515,6 +516,11 @@ public sealed partial class GameServer : IDisposable
         }
 
         string? weaponId = weapon < m_Weapons.All.Count ? m_Weapons[weapon].Id : null;
+        if (Settings.HeadshotOnly && zone is not (HitZone.Head or HitZone.None) && weaponId is not null && m_Weapons[weapon] is { Class: not WeaponClass.Melee, Projectile: null, Grenade: null })
+        {
+            return;
+        }
+
         if (m_Scripts.HasHandlers("PlayerDamage"))
         {
             double? changed = m_Scripts.RaiseChangeable(
@@ -1136,11 +1142,11 @@ public sealed partial class GameServer : IDisposable
 
         public bool IsBot => Brain is not null;
 
-        public void GoTo(System.Numerics.Vector3? position, float radius, bool use)
+        public void GoTo(System.Numerics.Vector3? position, float radius, bool use, bool hold)
         {
             if (Brain is not null)
             {
-                Brain.Goal = position is System.Numerics.Vector3 place ? new BotGoal(server.m_Grid!.NearestPlace(place) ?? place, radius, use) : null;
+                Brain.Goal = position is System.Numerics.Vector3 place ? new BotGoal(server.m_Grid!.NearestPlace(place) ?? place, radius, use, hold) : null;
             }
         }
 

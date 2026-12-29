@@ -1,0 +1,157 @@
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using SubnetZero.Core;
+
+namespace SubnetZero.Game;
+
+/// <summary>
+/// Moon, stars, lamps and lit windows. Every quality level gets the same moon, the same light in the shade and the same lamps,
+/// because nobody may see more in the dark than others.
+/// </summary>
+public sealed partial class WorldView
+{
+    private const float DaySkyShare = 0.55f;
+    private const float DayCorners = 2.8f;
+    private const float NightFlashRange = 9;
+
+    /// <summary>The model of the map, for its lamps and windows.</summary>
+    private Node3D? m_MapModel;
+    private Node3D? m_NightThings;
+    private bool m_IsNight;
+    private int m_Quality;
+
+    /// <summary>Smoke has no shade of its own, by moonlight it would shine.</summary>
+    private float SmokeLight => m_IsNight ? 0.32f : 1;
+
+    /// <summary>Can change at any time. Nothing happens if it is already like that.</summary>
+    public void SetNight(bool night)
+    {
+        if (m_IsNight == night)
+        {
+            return;
+        }
+
+        m_IsNight = night;
+        MuzzleFlash.Range = night ? NightFlashRange : MuzzleFlash.DayRange;
+        if (m_GameMap is not null)
+        {
+            SetLight(m_GameMap.Light);
+            SetBouncedLight();
+            ShowNightThings();
+        }
+    }
+
+    /// <summary>Bounced light replaces the even light of the shade and would leave rooms black at night, but only for those with high quality.</summary>
+    private void SetBouncedLight() => m_Environment!.SdfgiEnabled = m_Quality >= 2 && !m_IsNight;
+
+    /// <summary>The sun becomes the moon, so shadows stay as soft and reach as far as by day.</summary>
+    private void SetNightLight(MapLight light)
+    {
+        NightLight night = light.Night ?? new NightLight();
+        m_Sun.RotationDegrees = new Vector3(-night.MoonHeight, night.MoonYaw ?? light.SunYaw, 0);
+        m_Sun.LightColor = Color.FromHtml(night.MoonColor);
+        m_Sun.LightEnergy = night.MoonEnergy * SunStrength;
+        m_Sun.LightAngularDistance = 0.9f;
+        (m_ViewSun.Rotation, m_ViewSun.LightColor) = (m_Sun.Rotation, m_Sun.LightColor);
+        Color haze = Color.FromHtml(night.HazeColor);
+        m_Environment!.Sky = CloudySky.Create(Color.FromHtml(night.ZenithColor), Color.FromHtml(night.HorizonColor), night.Clouds, night: true, night.Stars);
+        // Nearly all of it comes from one color. The dark sky alone would leave the shade black.
+        m_Environment.AmbientLightSkyContribution = 0.1f;
+        m_Environment.AmbientLightColor = new Color(0.56f, 0.65f, 0.85f);
+        m_Environment.AmbientLightEnergy = night.Ambient;
+        m_Environment.SsaoIntensity = 1.4f;
+        m_Environment.FogLightColor = haze;
+        m_Environment.FogDensity = 0.0016f * night.Haze;
+        // Only high quality has it. It must not swallow anybody in the distance.
+        m_Environment.VolumetricFogDensity = 0.003f * night.Haze;
+        m_Environment.VolumetricFogAlbedo = haze.Lerp(Colors.White, 0.5f);
+    }
+
+    private static OmniLight3D CreateLamp(Vector3 position, string color, float energy, float range) => new()
+    {
+        Position = position,
+        LightColor = Color.FromHtml(color),
+        LightEnergy = energy,
+        LightSpecular = 0.4f,
+        LightVolumetricFogEnergy = 0.3f,
+        OmniRange = range,
+        OmniAttenuation = 0.8f,
+        ShadowEnabled = false,
+    };
+
+    /// <summary>Lamps and lit windows. They are created when they are needed for the first time.</summary>
+    private void ShowNightThings()
+    {
+        if (m_IsNight && m_NightThings is null && m_GameMap is not null)
+        {
+            m_NightThings = new Node3D();
+            m_Map.AddChild(m_NightThings);
+            IReadOnlyList<NightLamp> lamps = NightLamps.Create(m_GameMap, m_MapModel is null ? [] : ModAssets.PartsOf(m_MapModel, "lamp"));
+            foreach (NightLamp lamp in lamps)
+            {
+                m_NightThings.AddChild(CreateLamp(ToGodot(lamp.Position), lamp.Color, lamp.Energy, lamp.Range));
+            }
+
+            AddLanterns(m_NightThings, lamps.Where(lamp => lamp.Wall is not null).ToList());
+            if (m_MapModel is not null)
+            {
+                float share = (m_GameMap.Light.Night ?? new NightLight()).Windows;
+                AddWindows(m_NightThings, ModAssets.PartsOf(m_MapModel, "window").Where(window => NightLamps.IsLit(window, share)).ToList());
+            }
+        }
+
+        if (m_NightThings is not null)
+        {
+            m_NightThings.Visible = m_IsNight;
+        }
+    }
+
+    /// <summary>A small box of glass below a dark cap, for lamps that the model of the map does not have.</summary>
+    private static void AddLanterns(Node3D parent, List<NightLamp> lamps)
+    {
+        var glass = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, VertexColorUseAsAlbedo = true };
+        var iron = new StandardMaterial3D { AlbedoColor = new Color(0.1f, 0.1f, 0.11f), Roughness = 0.6f, Metallic = 0.5f };
+        var light = new Color(1, 0.86f, 0.62f);
+        // The light is 20 cm in front of the wall and the lamp hangs around it. One on the ground stands below its light.
+        static Vector3 Middle(NightLamp lamp) => ToGodot(lamp.Position) - new Vector3(0, lamp.Wall!.Value.Y * 0.33f, 0);
+        AddBoxes(parent, glass, lamps.Select(lamp => (Middle(lamp), new Vector3(0.13f, 0.2f, 0.13f), light)).ToList());
+        AddBoxes(parent, iron, lamps.SelectMany(lamp => new[]
+        {
+            (Middle(lamp) + new Vector3(0, 0.12f, 0), new Vector3(0.19f, 0.04f, 0.19f), Colors.White),
+            (Middle(lamp) + new Vector3(0, -0.11f, 0), new Vector3(0.16f, 0.02f, 0.16f), Colors.White),
+            // Its arm, or its handle.
+            (Middle(lamp) - (ToGodot(lamp.Wall!.Value) * 0.1f * (1 - lamp.Wall.Value.Y)) + new Vector3(0, 0.16f, 0), new Vector3(0.05f, 0.05f, 0.05f) + (ToGodot(lamp.Wall.Value).Abs() * 0.17f * (1 - lamp.Wall.Value.Y)), Colors.White),
+        }).ToList());
+    }
+
+    /// <summary>Thin plates right in front of the glass, in slightly different colors.</summary>
+    private static void AddWindows(Node3D parent, List<Core.Aabb> windows)
+    {
+        var material = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, VertexColorUseAsAlbedo = true };
+        AddBoxes(parent, material, windows.Select(window =>
+        {
+            Vector3 middle = ToGodot((window.Min + window.Max) / 2);
+            float tone = Mathf.PosMod(middle.X * 3.7f + (middle.Z * 2.3f) + middle.Y, 1);
+            return (middle, ToGodot(window.Max - window.Min) + (Vector3.One * 0.03f), new Color(0.86f, 0.56f + (tone * 0.14f), 0.26f + (tone * 0.22f)));
+        }).ToList());
+    }
+
+    /// <summary>All of them in one step for the graphics card.</summary>
+    private static void AddBoxes(Node3D parent, Material material, List<(Vector3 Middle, Vector3 Size, Color Color)> boxes)
+    {
+        if (boxes.Count == 0)
+        {
+            return;
+        }
+
+        var all = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = new BoxMesh { Size = Vector3.One }, InstanceCount = boxes.Count };
+        for (int i = 0; i < boxes.Count; i++)
+        {
+            all.SetInstanceTransform(i, new Transform3D(Basis.FromScale(boxes[i].Size), boxes[i].Middle));
+            all.SetInstanceColor(i, boxes[i].Color);
+        }
+
+        parent.AddChild(new MultiMeshInstance3D { Multimesh = all, MaterialOverride = material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+    }
+}

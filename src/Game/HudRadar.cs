@@ -29,6 +29,7 @@ public sealed partial class HudRadar : HudPart
     private IReadOnlyList<RadarDot> m_Dots = [];
     private GameMap? m_Map;
     private HudView m_View;
+    private IReadOnlyCollection<MarkerMessage> m_Markers = [];
     private byte m_Team;
     private double m_LookedAt;
     private double m_Time;
@@ -47,6 +48,7 @@ public sealed partial class HudRadar : HudPart
     {
         m_Time += delta;
         m_View = view;
+        m_Markers = client.Markers;
         m_Team = client.Session.HasTeams ? client.Team : (byte)0;
         if (m_Map != client.Map)
         {
@@ -125,6 +127,15 @@ public sealed partial class HudRadar : HudPart
         {
             Vector2 place = OnMap(position, 14);
             m_Picture.DrawString(HudTheme.Font, place + new Vector2(-20, 8), letter, HorizontalAlignment.Center, 40, 22, HudTheme.Accent);
+        }
+
+        foreach (MarkerMessage marker in m_Markers)
+        {
+            Vector2 place = OnMap(marker.Position, 10);
+            Color color = HudTheme.MarkerColor(marker.Color);
+            float radius = Mathf.Max(marker.Radius * PixelsPerMeter, 6);
+            m_Picture.DrawCircle(place, radius, color with { A = 0.2f });
+            m_Picture.DrawArc(place, radius, 0, Mathf.Tau, 40, color, 2.5f, true);
         }
 
         foreach (RadarDot dot in m_Dots)

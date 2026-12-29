@@ -51,7 +51,8 @@ public interface IScriptPlayer
     bool IsBot { get; }
 
     /// <summary>Order for a bot. Null lets it decide itself. Does nothing for real players.</summary>
-    void GoTo(Vector3? position, float radius, bool use);
+    /// <param name="hold">Stay there instead of going after opponents who get out of sight.</param>
+    void GoTo(Vector3? position, float radius, bool use, bool hold = false);
 
     /// <summary>Buys something as if the player had chosen it in the menu.</summary>
     bool Buy(string id);
@@ -103,6 +104,12 @@ public sealed record EntityDescription(
     public float Senses { get; init; }
 }
 
+/// <param name="Radius">Radius of a ring on the ground, 0 for none.</param>
+/// <param name="Color">Like "#ffb43a", or "team_1" and "team_2" for the color each player has chosen for this team.</param>
+/// <param name="Label">Short text at the place itself.</param>
+/// <param name="Status">Text at the top of the screen.</param>
+public sealed record MarkerDescription(Vector3 Position, float Radius, string Color, string Label, string Status);
+
 public interface IScriptEntity
 {
     ushort Id { get; }
@@ -149,6 +156,17 @@ public interface IScriptWorld
     IScriptEntity? Spawn(EntityDescription description);
 
     (Vector3 Center, Vector3 Size)? FindZone(string name);
+
+    /// <summary>All zones with this name.</summary>
+    IReadOnlyList<(Vector3 Center, Vector3 Size)> FindZones(string name);
+
+    /// <summary>Open places that are about equally far from the starting points of both sides, the best one first. Always the same ones on the same map.</summary>
+    IReadOnlyList<Vector3> FindFairPlaces(int count, float distance, float radius);
+
+    /// <summary>Marks a place for everybody: in the world, on the small map and with its distance on the screen. The same id changes it. Returns false if there are too many.</summary>
+    bool SetMarker(string id, MarkerDescription marker);
+
+    void RemoveMarker(string id);
 
     void PlaySoundAt(string file, Vector3 position, float distance);
 

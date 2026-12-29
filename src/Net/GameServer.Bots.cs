@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Numerics;
+using System.Threading;
 using SubnetZero.Core;
 
 namespace SubnetZero.Net;
@@ -66,7 +67,7 @@ public sealed partial class GameServer
         var bot = new Session(this, endPoint, 0, Protocol.RandomId(), NextPlayerId(), UniqueName(name))
         {
             Team = m_Mode.HasTeams ? SmallerTeam() : (byte)0,
-            Brain = new BotBrain(m_Grid, m_Map, m_Weapons, SkillFor(number), m_Random.Next(1, 10000)),
+            Brain = new BotBrain(m_Grid, m_Map, m_Weapons, BotSkill.For(Settings.BotSkill, number), m_Random.Next(1, 10000)) { HeadsOnly = Settings.HeadshotOnly },
             BotNumber = number,
         };
         m_Sessions[endPoint] = bot;
@@ -84,9 +85,6 @@ public sealed partial class GameServer
         List<Weapon> choice = m_Weapons.All.Where(weapon => weapon.Slot == slot && !weapon.IsThrown && !(weapon.Party && !m_Mode.PartyWeapons) && !m_Banned.Contains(m_Weapons.NumberOf(weapon.Id))).ToList();
         return choice.Count == 0 ? byte.MaxValue : m_Weapons.NumberOf(choice[m_Random.Next(choice.Count)].Id);
     }
-
-    private BotSkill SkillFor(int number) =>
-        BotSkill.Levels[Settings.BotSkill < BotSkill.Levels.Count ? Settings.BotSkill : number % BotSkill.Levels.Count];
 
     private void ThinkBots()
     {
@@ -108,6 +106,9 @@ public sealed partial class GameServer
             }
 
             BotBrain brain = bot.Brain!;
+            // The host may have changed it in the meantime. That should not wait for the next round like other rules.
+            brain.Skill = BotSkill.For((Volatile.Read(ref m_NewSettings) ?? Settings).BotSkill, bot.BotNumber);
+            brain.HeadsOnly = Settings.HeadshotOnly;
             if (bot.ThinkingLife != bot.Life)
             {
                 bot.ThinkingLife = bot.Life;
@@ -139,7 +140,7 @@ public sealed partial class GameServer
         bot.Seen.Clear();
         Vector3 eye = bot.State.EyePosition;
         Vector3 view = PlayerState.DirectionFromAngles(bot.State.Yaw, bot.State.Pitch);
-        float limit = MathF.Cos(SkillFor(bot.BotNumber).ViewDegrees * MathF.PI / 360);
+        float limit = MathF.Cos(bot.Brain!.Skill.ViewDegrees * MathF.PI / 360);
         foreach (Session other in m_Sessions.Values)
         {
             if (other == bot || !other.Alive || (m_Mode.HasTeams && other.Team == bot.Team))
@@ -149,7 +150,7 @@ public sealed partial class GameServer
 
             Vector3 way = other.State.Position + new Vector3(0, other.State.Height * 0.6f, 0) - eye;
             float distance = way.Length();
-            bool inView = distance < FeelMeters || (distance < ViewMeters && Vector3.Dot(view, way / distance) > limit);
+            bool inView = distance < FeelMeters || (distance < BotSight && Vector3.Dot(view, way / distance) > limit);
             if (inView && (IsVisible(eye, other, 0.6f) || IsVisible(eye, other, 0.92f)))
             {
                 bot.Seen.Add(other);

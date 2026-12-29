@@ -47,7 +47,9 @@ public sealed partial class Main : Node
     private string m_Notice = "";
     private double m_SearchSeconds;
     private bool m_IsSideMenu;
-    private Key m_OpenedBy = Key.None;
+
+    // The key that has opened the menu closes it as well.
+    private string m_OpenedBy = KeyBindings.None;
     private readonly List<string> m_Bought = [];
     private uint m_BoughtInLife;
     private string[] m_ModRoots = [];
@@ -85,6 +87,8 @@ public sealed partial class Main : Node
             AddChild(test);
         }
 
+        KeyInput.Use(m_Settings, () => m_Session?.Client.Actions ?? []);
+        Loca.KeyName = KeyInput.LabelOf;
         HudTheme.Apply(m_Settings);
         LoadInstalledMods();
     }
@@ -146,52 +150,66 @@ public sealed partial class Main : Node
             return;
         }
 
-        if (m_Session is null || m_Menu.IsOpen || @event is not InputEventKey { Pressed: true, Echo: false } key)
+        if (m_Session is null || m_Menu.IsOpen || KeyInput.NameOf(@event) is not string pressed || (KeyInput.IsMouse(pressed) && Input.MouseMode != Input.MouseModeEnum.Captured))
         {
             return;
         }
 
-        Action? open = key.PhysicalKeycode switch
-        {
-            Key.Escape => ShowGameMenu,
-            Key.F8 when m_Session.Host is not null && m_Session.Client.Status == ClientStatus.Connected => ShowManage,
-            Key.B when m_Session.Client.Status == ClientStatus.Connected && (Mode.FreeWeapons || Mode.Shop) => ShowWeaponMenu,
-            Key.F1 when m_Session.Client.Status == ClientStatus.Connected && Mode.Shop => BuyAgain,
-            Key.F2 when m_Session.Client.Status == ClientStatus.Connected && Mode.Shop => BuyProtection,
-            >= Key.F3 and <= Key.F7 when m_Session.Client.Status == ClientStatus.Connected && (Mode.Shop || Mode.FreeWeapons) => () => UseLoadout((int)(key.PhysicalKeycode - Key.F3)),
-            Key.M when m_Session.Client.Status == ClientStatus.Connected && m_Session.Client.Session.HasTeams => ShowTeamMenu,
-            _ => null,
-        };
+        Action? open = pressed == KeyBindings.Menu ? ShowGameMenu : m_Session.Client.Status != ClientStatus.Connected ? null
+            : KeyBindings.All.Where(key => KeyBindings.IsSame(KeyInput.Of(key.Id), pressed)).Select(key => OpenedWith(key.Id)).FirstOrDefault(action => action is not null);
         if (open is not null)
         {
             GetViewport().SetInputAsHandled();
             open();
-            m_OpenedBy = m_Menu.IsOpen ? key.PhysicalKeycode : Key.None;
+            m_OpenedBy = m_Menu.IsOpen ? pressed : KeyBindings.None;
         }
     }
+
+    /// <summary>What a key opens or buys in this mode, or null.</summary>
+    private Action? OpenedWith(string id) => id switch
+    {
+        KeyIds.Manage when m_Session!.Host is not null => ShowManage,
+        KeyIds.Buy when HasWeaponMenu => ShowWeaponMenu,
+        KeyIds.BuyAgain when Mode.Shop => BuyAgain,
+        KeyIds.BuyVest when Mode.Shop => BuyProtection,
+        KeyIds.Team when m_Session!.Client.Session.HasTeams => ShowTeamMenu,
+        _ when HasWeaponMenu && Array.IndexOf(KeyIds.Loadouts, id) is int number and >= 0 => () => UseLoadout(number),
+        _ => null,
+    };
+
+    private bool HasWeaponMenu => Mode.Shop || Mode.FreeWeapons;
 
     /// <summary>The game goes on behind these menus, so the mouse can change between the menu and the view of the player.</summary>
     private void HandleSideMenu(InputEvent @event)
     {
-        bool visible = Input.MouseMode == Input.MouseModeEnum.Visible;
-        switch (@event)
+        if (KeyInput.NameOf(@event) is not string pressed)
         {
-            case InputEventMouseButton { Pressed: true } when visible:
-                // Next to the menu. The digits still belong to it.
-                Input.MouseMode = Input.MouseModeEnum.Captured;
-                break;
-            case InputEventKey { PhysicalKeycode: Key.Alt, Pressed: true, Echo: false }:
-                Input.MouseMode = visible ? Input.MouseModeEnum.Captured : Input.MouseModeEnum.Visible;
-                break;
-            case InputEventKey { Pressed: true, Echo: false } key when key.PhysicalKeycode == m_OpenedBy:
-                CloseMenu();
-                break;
-            case InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: >= Key.F3 and <= Key.F7 } key when Mode.Shop || Mode.FreeWeapons:
-                CloseMenu();
-                UseLoadout((int)(key.PhysicalKeycode - Key.F3));
-                break;
-            default:
-                return;
+            return;
+        }
+
+        bool visible = Input.MouseMode == Input.MouseModeEnum.Visible;
+        int loadout = HasWeaponMenu ? Array.FindIndex(KeyIds.Loadouts, id => KeyBindings.IsSame(KeyInput.Of(id), pressed)) : -1;
+        if (visible && KeyInput.IsMouse(pressed) && pressed != m_OpenedBy)
+        {
+            // Next to the menu. The digits still belong to it.
+            Input.MouseMode = Input.MouseModeEnum.Captured;
+        }
+        else if (KeyBindings.IsSame(KeyInput.Of(KeyIds.MenuMouse), pressed))
+        {
+            Input.MouseMode = visible ? Input.MouseModeEnum.Captured : Input.MouseModeEnum.Visible;
+        }
+        else if (pressed == m_OpenedBy)
+        {
+            CloseMenu();
+        }
+        else if (loadout >= 0)
+        {
+            CloseMenu();
+            UseLoadout(loadout);
+        }
+        else
+        {
+            return;
         }
 
         GetViewport().SetInputAsHandled();
@@ -684,7 +702,7 @@ public sealed partial class Main : Node
     private void CloseMenu()
     {
         m_Menu.Close();
-        m_OpenedBy = Key.None;
+        m_OpenedBy = KeyBindings.None;
         Input.MouseMode = Input.MouseModeEnum.Captured;
         if (m_Session is not null)
         {

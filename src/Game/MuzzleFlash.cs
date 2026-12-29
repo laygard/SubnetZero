@@ -6,6 +6,7 @@ namespace SubnetZero.Game;
 /// <summary>Fire at the own muzzle. It hangs on the weapon, so it stays there while the view moves.</summary>
 public sealed partial class MuzzleFlash : Node3D
 {
+    public const float DayRange = 5;
     private const float Seconds = 0.05f;
 
     private static readonly StandardMaterial3D m_Fire = new()
@@ -25,9 +26,12 @@ public sealed partial class MuzzleFlash : Node3D
     };
 
     private readonly MeshInstance3D[] m_Tongues = new MeshInstance3D[3];
-    private readonly OmniLight3D m_Light = new() { LightColor = new Color(1, 0.75f, 0.4f), OmniRange = 5, ShadowEnabled = false };
+    private readonly OmniLight3D m_Light = new() { LightColor = new Color(1, 0.75f, 0.4f), OmniRange = DayRange, ShadowEnabled = false };
     private float m_Left;
     private float m_Size;
+
+    /// <summary>How far the fire lights up the surroundings, further at night.</summary>
+    public static float Range { get; set; } = DayRange;
 
     public MuzzleFlash()
     {
@@ -55,6 +59,7 @@ public sealed partial class MuzzleFlash : Node3D
         }
 
         m_Left = Seconds;
+        m_Light.OmniRange = Range;
         m_Size = size;
         Visible = true;
         Position = muzzle;

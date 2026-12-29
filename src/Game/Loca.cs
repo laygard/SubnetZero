@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using Godot;
+using SubnetZero.Core;
 using SubnetZero.ModApi;
 
 namespace SubnetZero.Game;
@@ -17,6 +18,9 @@ public static class Loca
     /// <summary>Texts of the active mods. The own texts of the game come first.</summary>
     public static ModContent? Mods { get; set; }
 
+    /// <summary>Finds the name of the key of an action, for texts with {key:name}.</summary>
+    public static System.Func<string, string?> KeyName { get; set; } = _ => null;
+
     public static string Language { get; private set; } = "en";
 
     public static void SetLanguage(string language)
@@ -28,9 +32,13 @@ public static class Loca
 
     public static string Text(string key, params object[] values)
     {
-        string text = m_Texts.GetValueOrDefault(key) ?? m_Fallback.GetValueOrDefault(key) ?? Mods?.Text(Language, key) ?? key;
+        string text = Find(key, values.Length > 0);
         return values.Length == 0 ? text : string.Format(text, values);
     }
+
+    /// <param name="pattern">Whether values are put into the text afterwards.</param>
+    private static string Find(string key, bool pattern) =>
+        KeyBindings.FillIn(m_Texts.GetValueOrDefault(key) ?? m_Fallback.GetValueOrDefault(key) ?? Mods?.Text(Language, key) ?? key, KeyName, pattern);
 
     /// <summary>With the separators of the chosen language, not those of the operating system.</summary>
     public static string Number(int value) => value.ToString("N0", new System.Globalization.NumberFormatInfo { NumberGroupSeparator = Text("common.thousands") });
@@ -39,7 +47,7 @@ public static class Loca
     public static string Message(string message)
     {
         string[] parts = message.Split('|');
-        string text = Text(parts[0]);
+        string text = Find(parts[0], parts.Length > 1);
         if (parts.Length == 1)
         {
             return text;

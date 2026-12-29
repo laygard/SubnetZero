@@ -93,6 +93,7 @@ internal sealed class Tour(Main main, bool isShort, string role)
     private float? m_Look;
     private double m_Wait = 1;
     private bool m_AimAtOthers;
+    private bool m_LookAtHill;
     private int m_Figure;
     private Godot.Camera3D? m_ObjectCamera;
     private string m_WaitForPhase = "";
@@ -130,6 +131,7 @@ internal sealed class Tour(Main main, bool isShort, string role)
                     "fun" => PlanFun,
                     "ttt" => PlanTtt,
                     "prophunt" => PlanPropHunt,
+                    "hill" => PlanHill,
                     _ when MapViews.ContainsKey(role) => PlanMap,
                     _ => Plan,
                 };
@@ -208,6 +210,7 @@ internal sealed class Tour(Main main, bool isShort, string role)
         Show("menu-host", main.ShowHostMenu, 3);
         Show("menu-rules", main.ShowFunRules, 2);
         Show("menu-graphics", main.ShowGraphicOptions, 3);
+        Show("menu-keys", main.ShowKeyOptions, 1);
         Show("menu-modes", main.ShowModes, 3);
         // The last ones are the large maps of the base game or those of mods.
         Show("menu-maps", main.ShowMaps, 3);
@@ -312,6 +315,14 @@ internal sealed class Tour(Main main, bool isShort, string role)
                 screenshot(name);
             });
         }
+
+        // Somebody in the dark at the lowest quality.
+        Step(1.5, MakeNight);
+        Step(0.4, () =>
+        {
+            ShowFigure();
+            screenshot("night-figure");
+        });
     }
 
     /// <summary>One round of the tactical mode: shop, smoke, target areas and an armed charge.</summary>
@@ -416,7 +427,23 @@ internal sealed class Tour(Main main, bool isShort, string role)
                 screenshot(name);
             }));
         }
+
+        // The same match at night, last of all, so that a slow computer has all other pictures by then.
+        m_Steps.Enqueue((1.5, MakeNight));
+        foreach ((string name, Godot.Vector3 from, Godot.Vector3 to) in MapViews[role].Take(2))
+        {
+            m_Steps.Enqueue((1, () => main.GetViewport().GetCamera3D().LookAtFromPosition(from, to, Godot.Vector3.Up)));
+            m_Steps.Enqueue((0.3, () => screenshot($"night-{name}")));
+        }
     }
+
+    /// <summary>By the same way as a host who changes the rules during the game.</summary>
+    private void MakeNight() => main.Session!.Host!.Ask(server =>
+    {
+        server.ChangeSettings(server.Settings with { TimeOfDay = TimeOfDay.Night });
+        server.ApplySettings();
+        return true;
+    });
 
     /// <summary>Bots play for a while, then the own view and the scores are shown.</summary>
     private void PlanGunGame(Action<string> screenshot)
@@ -538,6 +565,33 @@ internal sealed class Tour(Main main, bool isShort, string role)
         Step(0.5, () => screenshot("objects-3"));
     }
 
+    /// <summary>The way to the hill from the starting point, and the ring from close by while bots fight for it.</summary>
+    private void PlanHill(Action<string> screenshot)
+    {
+        void Step(double seconds, Action action) => m_Steps.Enqueue((seconds, action));
+
+        Step(3, () => (m_Slot, m_LookAtHill) = (1, true));
+        Step(20, () => screenshot("way"));
+        Step(0.8, () =>
+        {
+            // From a camera of its own, because the player may have fallen or stand behind a wall.
+            GameClient client = main.Session!.Client;
+            if (client.Markers.FirstOrDefault(marker => marker.Radius > 0) is not MarkerMessage hill)
+            {
+                return;
+            }
+
+            float Free(Vector3 way) => client.Map.FirstHit(hill.Position + new Vector3(0, 1, 0), Vector3.Normalize(way), way.Length()) is (float distance, _) ? distance : way.Length();
+            Vector3 best = Enumerable.Range(0, 16).Select(i => new Vector3(MathF.Cos(i * MathF.Tau / 16) * 11, 5, MathF.Sin(i * MathF.Tau / 16) * 11)).MaxBy(Free);
+            var camera = new Godot.Camera3D { Fov = 62 };
+            main.Session.Hud.Visible = false;
+            main.Session.AddChild(camera);
+            camera.MakeCurrent();
+            camera.LookAtFromPosition(WorldView.ToGodot(hill.Position + new Vector3(0, 1, 0) + (Vector3.Normalize(best) * (Free(best) - 0.3f))), WorldView.ToGodot(hill.Position), Godot.Vector3.Up);
+        });
+        Step(0.5, () => screenshot("ring"));
+    }
+
     /// <summary>A camera of its own next to one of the objects whose model has a certain name.</summary>
     private void LookAtObjects(string model, float distance, float height)
     {
@@ -600,6 +654,12 @@ internal sealed class Tour(Main main, bool isShort, string role)
         {
             Vector3 aim = Vector3.Normalize(target.Position + new Vector3(0, 1.2f, 0) - state.EyePosition);
             (yaw, pitch) = (MathF.Atan2(-aim.X, -aim.Z), MathF.Asin(aim.Y));
+        }
+
+        if (m_LookAtHill && client.Markers.FirstOrDefault(marker => marker.Radius > 0) is MarkerMessage hill)
+        {
+            Vector3 way = hill.Position + new Vector3(0, 0.8f, 0) - state.EyePosition;
+            (yaw, pitch) = (MathF.Atan2(-way.X, -way.Z), MathF.Asin(way.Y / MathF.Max(way.Length(), 0.1f)));
         }
 
         return (m_Buttons, yaw, m_Look ?? pitch, m_Slot);

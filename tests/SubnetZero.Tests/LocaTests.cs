@@ -24,11 +24,11 @@ public static class LocaTests
         // The server sends keys as well, for example why something cannot be bought.
         string code = string.Join('\n', Directory.GetFiles(game, "*.cs").Concat(Directory.GetFiles(Path.Combine(game, "..", "Net"), "*.cs")).Select(File.ReadAllText));
         HashSet<string> used = Regex.Matches(code, "\"([a-z]+\\.[a-z_]+)\"").Select(match => match.Groups[1].Value)
-            .Concat(Core.CommonRules.All.Select(rule => rule.NameKey)).ToHashSet();
+            .Concat(Core.CommonRules.All.SelectMany(rule => rule.Choices.Prepend(rule.NameKey))).Concat(Core.KeyBindings.All.Select(key => key.NameKey)).ToHashSet();
         // Explanations are looked up by the key of the entry they belong to.
         used.UnionWith(english.Keys.Where(key => key.EndsWith("_help", StringComparison.Ordinal) && used.Contains(key[..^5])));
-        string[] unexplained = [.. Core.CommonRules.All.Select(rule => rule.NameKey).Where(key => !english.ContainsKey($"{key}_help"))];
-        Check.That(unexplained.Length == 0, $"rules without an explanation: {string.Join(", ", unexplained)}");
+        string[] unexplained = [.. Core.CommonRules.All.Select(rule => rule.NameKey).Concat(Core.KeyBindings.All.Select(key => key.NameKey)).Where(key => !english.ContainsKey($"{key}_help"))];
+        Check.That(unexplained.Length == 0, $"rules or keys without an explanation: {string.Join(", ", unexplained)}");
         Check.That(used.All(english.ContainsKey), $"missing texts: {string.Join(", ", used.Where(key => !english.ContainsKey(key)))}");
         Check.That(english.Keys.All(used.Contains), $"unused texts: {string.Join(", ", english.Keys.Where(key => !used.Contains(key)))}");
     }
@@ -55,7 +55,7 @@ public static class LocaTests
         ModApi.ModContent content = TestMatch.BaseContent;
         foreach (string file in Directory.GetFiles(Path.Combine(TestMatch.ModsFolder, "base"), "*.lua", SearchOption.AllDirectories))
         {
-            foreach (Match match in Regex.Matches(File.ReadAllText(file), "\"((?:tactical|radio|shop|vote)\\.[a-z_]*[a-z])\""))
+            foreach (Match match in Regex.Matches(File.ReadAllText(file), "\"((?:tactical|radio|shop|vote|hill)\\.[a-z_]*[a-z])\""))
             {
                 Check.That(content.HasText("de", match.Groups[1].Value) && content.HasText("en", match.Groups[1].Value), $"{Path.GetFileName(file)}: {match.Value}");
             }

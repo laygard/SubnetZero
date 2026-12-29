@@ -11,9 +11,9 @@ namespace SubnetZero.Game;
 /// </summary>
 public sealed partial class LooseParts : Node3D
 {
-    private const int MostCases = 60;
+    private const int MostCases = 400;
     private const int MostMagazines = 6;
-    private const float CaseSeconds = 9;
+    private const float ShortestSeconds = 4;
     private const float MagazineSeconds = 14;
     private const float Gravity = 9.8f;
     private const float SoundDistance = 9;
@@ -38,6 +38,9 @@ public sealed partial class LooseParts : Node3D
 
     private readonly Action<Vector3, IReadOnlyList<string>, float> m_Play;
     private readonly List<Loose> m_Cases = [];
+
+    /// <summary>How long cases stay, chosen by the player.</summary>
+    public float CaseSeconds { get; set; } = 60;
     private readonly List<Loose> m_Magazines = [];
     private readonly List<(WeaponModel Model, Loose Case, Vector3 Carried, float Left)> m_Waiting = [];
     private int m_NextCase;
@@ -188,7 +191,7 @@ public sealed partial class LooseParts : Node3D
         m_Waiting.RemoveAll(waiting => waiting.Case == item);
         Dress((MeshInstance3D)item.Node, kind);
         item.HalfHeight = kind == CaseKind.Shell ? 0.011f : 0.006f;
-        item.Seconds = CaseSeconds;
+        item.Seconds = ShortestSeconds + CaseSeconds;
         item.Sounds = kind == CaseKind.Shell ? m_ShellSounds : m_CaseSounds;
         item.Volume = SoundDistance;
         item.IsMoving = false;

@@ -46,6 +46,7 @@ Stand der Liste des Besitzers. **Ursache** ist im Code geprüft.
 | Ausrüstungen zusammenstellen und sofort kaufen | Gebaut: fünf Plätze, `F3` bis `F7` | HUD |
 | Im laufenden Spiel verwalten | Gebaut: `F8` für den Host | HUD |
 | Natürliche Arm- und Schulterhaltung | Gebaut, für beide Figuren | Körper |
+| Alle Tasten frei belegen, einzeln oder ganz zurücksetzen | Gebaut: Optionen → Tasten, runder Pfeil an jeder geänderten Einstellung | HUD |
 | Spielereien mit der Waffe | Gebaut: Taste `F` | Waffen |
 | Waffennamen nicht übersetzen | Fertig: ein englischer Name für alle Sprachen | Waffen |
 | Viel mehr Details an den Waffen | Gebaut: Gravuren, Griffe mit Fingermulden, Sichtfenster im Magazin, feinere Kanten, doppelte Auflösung in der eigenen Hand | Waffen |
@@ -57,6 +58,17 @@ Stand der Liste des Besitzers. **Ursache** ist im Code geprüft.
 | Wasser reagiert | Gebaut: Ringe und Spritzer bei Schritten, Schüssen, Granaten und Trümmern, dazu Lichtmuster am Grund | Maps |
 | Menüs modern und einfach, jede Einstellung mit Erklärung | Gebaut: Reiter, Regler, Schalter und Karten, unten steht die Erklärung. Das Kaufmenü bleibt wie es ist | Menüs |
 | Map-Grenzen ohne dicke Mauern | Gebaut: Zäune, Absperrungen und Trümmer, dahinter geht es sichtbar weiter | Maps |
-| Grafik und Details näher an großen Produktionen | Erster Schritt gebaut: Licht, Oberflächen, Pfützen, Kanten. Pflanzen und Figuren in Arbeit | Grafik |
-| Bäume und Büsche realistischer | In Arbeit | Grafik |
+| Grafik und Details näher an großen Produktionen | Erster Schritt gebaut: Licht, Oberflächen, Pfützen, Kanten. Pflanzen und Figuren sind nachgezogen | Grafik |
+| Bäume und Büsche realistischer | Gebaut | Grafik |
 | Hühner im Fischerdorf | Gebaut: laufen, picken, gackern, flüchten | Maps |
+| Neue Map im Stil der Klassiker | Gebaut: Wadi. Borgo und Güterhof warten auf das Ok zum Grundriss | Maps |
+| Stärke der Bots wirkte verdreht | Behoben: gilt jetzt sofort, auch für Bots im laufenden Spiel | Bots |
+| Bots Hardcore | Gebaut | Bots |
+| Nur Kopftreffer | Gebaut: Regel und Voreinstellung | Regeln |
+| Nacht für jede Map | Gebaut: Regel „Tageszeit“ und Voreinstellung | Regeln |
+| King of the Hill, fest und wandernd | Gebaut | Regeln |
+| Granatwerfer flacher und mit mehreren Granaten | Gebaut | Waffen |
+| Blut bis extrem | Gebaut | Grafik |
+| Hülsen bleiben liegen | Gebaut, Dauer einstellbar | Grafik |
+| Capture the Flag, Power-ups, Kill-Cam, Nachladeanimationen, Schild | Offen, für 0.13.0 | – |
+| Steigendes Wasser, zerstörbare Wände, Fahrzeuge | Offen, später | – |
