@@ -63,6 +63,9 @@ public static class HudTheme
 
     public static Color TeamColor(byte team) => team switch { 1 => m_Palettes[m_Palette][0], 2 => m_Palettes[m_Palette][1], _ => Text };
 
+    /// <summary>Color from a script. "team_1" and "team_2" follow the choice of the player.</summary>
+    public static Color MarkerColor(string color) => color switch { "team_1" => TeamColor(1), "team_2" => TeamColor(2), _ => Color.FromString(color, Colors.White) };
+
     public static void Apply(UserSettings settings)
     {
         m_Accent = Math.Clamp(settings.HudAccent, 0, Accents.Length);

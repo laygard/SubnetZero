@@ -35,7 +35,7 @@ public sealed partial class GameServer : IDisposable
     private readonly Queue<HistoryFrame> m_History = new();
     private readonly List<(GameEvent Event, int SendsLeft)> m_Events = [];
     private readonly WeaponCatalog m_Weapons;
-    private readonly GameModeInfo m_Mode;
+    private GameModeInfo m_Mode;
     private readonly ScriptHost m_Scripts;
     private readonly Random m_Random = new();
     private readonly int[] m_TeamKills = new int[3];
@@ -1141,11 +1141,11 @@ public sealed partial class GameServer : IDisposable
 
         public bool IsBot => Brain is not null;
 
-        public void GoTo(System.Numerics.Vector3? position, float radius, bool use)
+        public void GoTo(System.Numerics.Vector3? position, float radius, bool use, bool hold)
         {
             if (Brain is not null)
             {
-                Brain.Goal = position is System.Numerics.Vector3 place ? new BotGoal(server.m_Grid!.NearestPlace(place) ?? place, radius, use) : null;
+                Brain.Goal = position is System.Numerics.Vector3 place ? new BotGoal(server.m_Grid!.NearestPlace(place) ?? place, radius, use, hold) : null;
             }
         }
 

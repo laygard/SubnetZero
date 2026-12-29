@@ -6,6 +6,9 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 
 | Thema | Entscheidung | Grund |
 |---|---|---|
+| King of the Hill: Stellen | Zonen `hill` der Map, sonst sucht das Spiel offene Stellen mit ähnlich langem Weg für beide Seiten. Jede kommt einmal, bevor sich eine wiederholt | Läuft auf jeder Map, auch auf denen aus Mods. |
+| King of the Hill: Neustart | Die allgemeine Regel „Zeit bis zum Neustart“ gilt, keine eigene Einstellung | Zwei Regler für dasselbe würden sich widersprechen. |
+| Laden oder freie Waffen | Einstellung `shop` eines Modus, der Server sagt den Spielern, was gilt | Ein Modus statt zwei fast gleicher im Menü. |
 | Fallen und Geschenke | Als Skript im Grundspiel, Regel von 0 bis 40, Standard aus | Dient zugleich als Beispiel für Mods und stört niemanden, der ernst spielen will. |
 | Wechselnde Schwerkraft | Der Server wechselt sie und sagt sie allen an | Alle fallen gleich, und keiner wird überrascht. |
 | Niemand verlässt die Map | Der Rand der Map hält die Figur auf, auch hoch in der Luft | Bei wenig Schwerkraft springt man sonst über jede Mauer. |

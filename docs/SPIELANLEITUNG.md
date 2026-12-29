@@ -125,6 +125,7 @@ Laufen kannst du dabei weiter. Ein Klick neben das Menü oder `Alt` gibt dir die
 | **Deathmatch**, **Team-Deathmatch** | Wer zuerst genug Kills hat, gewinnt. Waffen frei wählbar mit `B` |
 | **Gun Game**, **Team-Gun-Game** | Jeder Kill gibt die nächste Waffe. Der letzte gelingt nur mit dem Messer |
 | **Taktik** | Zwei Teams, viele Runden, Geld für Waffen. Angreifer platzieren die Ladung an A oder B, Verteidiger verhindern oder entschärfen sie. Beides mit `E` halten |
+| **King of the Hill** | Zwei Teams, ein markierter Kreis. Wer allein darin steht, sammelt Punkte. Stehen beide darin, bekommt niemand etwas. Der Hügel wandert, wohin zeigt das Spiel vorher an |
 | **TTT** | Unter den Unschuldigen sind Verräter. Finde heraus, wer es ist. Leichen untersuchst du mit `E`. Ab 3 Spielern, ohne Bots |
 | **Prop Hunt** | Ein Team versteckt sich als Gegenstand (mit `E` ansehen und verwandeln), das andere sucht. Ab 2 Spielern, ohne Bots |
 

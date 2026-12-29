@@ -42,7 +42,8 @@ public sealed record BotSkill(float ReactionSeconds, float AimErrorDegrees, floa
 public readonly record struct BotEnemy(ushort PlayerId, Vector3 Position, bool Crouching);
 
 /// <param name="Use">Stand still there and hold the key for using things.</param>
-public sealed record BotGoal(Vector3 Position, float Radius, bool Use);
+/// <param name="Hold">Stay there and fight, without going after anybody who gets out of sight.</param>
+public sealed record BotGoal(Vector3 Position, float Radius, bool Use, bool Hold = false);
 
 /// <summary>Everything a bot knows in one moment.</summary>
 public readonly record struct BotView(double Time, PlayerState State, IReadOnlyList<BotEnemy> Enemies, bool Blind);
@@ -296,12 +297,37 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
                 m_CrouchUntil = distance > 12 && m_Random.Next(4) == 0 ? m_StrafeUntil : 0;
             }
 
-            buttons |= m_Strafe < 0 ? InputButtons.Left : m_Strafe > 0 ? InputButtons.Right : InputButtons.None;
+            // Whoever has a place to take goes on while shooting, only now and then with a step aside.
+            if (m_Strafe >= 0 && NextStepToGoal(state) is Vector3 step)
+            {
+                (m_CrouchUntil, buttons) = (0, buttons | Towards(state, step));
+            }
+            else
+            {
+                buttons |= m_Strafe < 0 ? InputButtons.Left : m_Strafe > 0 ? InputButtons.Right : InputButtons.None;
+            }
+
             buttons |= time < m_CrouchUntil ? InputButtons.Crouch : InputButtons.None;
         }
 
         (m_ProgressAt, m_ProgressPosition) = (time, state.Position);
         return new BotCommand(buttons, m_Yaw, m_Pitch, slot);
+    }
+
+    /// <summary>Next corner on the way to a place that has to be held, or null if the bot is there already or knows no way.</summary>
+    private Vector3? NextStepToGoal(in PlayerState state)
+    {
+        if (m_Goal is not { Hold: true } goal || m_Path is null || Vector3.Distance(goal.Position, state.Position) <= goal.Radius)
+        {
+            return null;
+        }
+
+        while (m_Corner < m_Path.Count && Vector3.Distance(m_Path[m_Corner] with { Y = state.Position.Y }, state.Position) < CornerReached)
+        {
+            m_Corner++;
+        }
+
+        return m_Corner < m_Path.Count ? m_Path[m_Corner] : null;
     }
 
     private InputButtons PullTrigger(Weapon weapon, FireMode mode, float distance, double time)
@@ -377,7 +403,7 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
     private Vector3 ChooseDestination(in PlayerState state, double time)
     {
         bool remembers = m_LastSeen is not null && time - m_LastSeenAt < ForgetSeconds;
-        if (m_Goal is BotGoal goal && (goal.Use || !remembers))
+        if (m_Goal is BotGoal goal && (goal.Use || goal.Hold || !remembers))
         {
             return goal.Position;
         }
@@ -413,8 +439,14 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
 
         byte slot = BestSlot(state, 100);
         if (m_Goal is BotGoal goal && Vector3.Distance(goal.Position with { Y = state.Position.Y }, state.Position) <= goal.Radius
-            && MathF.Abs(goal.Position.Y - state.Position.Y) < 1.5f && (goal.Use || time - m_LastSeenAt > 2))
+            && MathF.Abs(goal.Position.Y - state.Position.Y) < 1.5f && (goal.Use || goal.Hold || time - m_LastSeenAt > 2))
         {
+            if (goal.Hold && m_LastSeen is Vector3 lost && time - m_LastSeenAt < 2)
+            {
+                // Whoever got out of sight will most likely come back there.
+                (m_WatchYaw, m_WatchUntil) = (MathF.Atan2(state.Position.X - lost.X, state.Position.Z - lost.Z), time + 1.5);
+            }
+
             m_Path = null;
             m_Destination = null;
             (m_ProgressAt, m_ProgressPosition) = (time, state.Position);

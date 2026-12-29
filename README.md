@@ -29,10 +29,11 @@ The game is not signed, so Windows warns at the first start: **More info**, then
 | **Tactical** | Two teams, two sites, little money. The first team with nine rounds wins. |
 | **Deathmatch** | Pick a weapon and go, alone or in teams. |
 | **Gun Game** | Every kill brings the next weapon, the last one takes the knife. Alone or in teams. |
+| **King of the Hill** | Hold the hill before it moves on. With bots. |
 | **TTT** | Who is the traitor? From 3 players, without bots. |
 | **Prop Hunt** | Hide as a waste bin, a chair or a potted plant. From 2 players, without bots. |
 
-Up to 32 players, including bots. They fill empty places in tactical, deathmatch and gun game. The host can change everything, from the starting money to gravity, or pick a preset such as "Low Gravity" or "Chaos".
+Up to 32 players, including bots. They fill empty places in tactical, deathmatch, gun game and king of the hill. The host can change everything, from the starting money to gravity, or pick a preset such as "Low Gravity" or "Chaos".
 
 ## Seven maps, all our own
 

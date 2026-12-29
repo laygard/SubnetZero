@@ -41,7 +41,7 @@ public sealed partial class HudMatch : HudPart
     public void Show(GameClient client)
     {
         MatchState match = client.Match;
-        GameModeInfo mode = client.Content.Modes[client.Session.ModeId];
+        GameModeInfo mode = client.Mode;
         m_Teams = client.Session.HasTeams;
         bool result = match.Phase == MatchPhase.Result;
         // Even a number that never changes would make players think about it.

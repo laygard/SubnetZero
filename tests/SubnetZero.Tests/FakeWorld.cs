@@ -171,6 +171,23 @@ internal sealed class FakeWorld : IScriptWorld
 
     public (Vector3 Center, Vector3 Size)? FindZone(string name) => (Vector3.Zero, Vector3.One);
 
+    /// <summary>Places for a hill. Empty for a map without any.</summary>
+    public List<Vector3> HillZones { get; } = [];
+
+    public IReadOnlyList<(Vector3 Center, Vector3 Size)> FindZones(string name) => HillZones.Select(place => (place, Vector3.One)).ToList();
+
+    public IReadOnlyList<Vector3> FindFairPlaces(int count, float distance, float radius) => Enumerable.Range(0, count).Select(i => new Vector3(i * 30, 0, 0)).ToList();
+
+    public Dictionary<string, MarkerDescription> Markers { get; } = [];
+
+    public bool SetMarker(string id, MarkerDescription marker)
+    {
+        Markers[id] = marker;
+        return true;
+    }
+
+    public void RemoveMarker(string id) => Markers.Remove(id);
+
     public List<string> Sounds { get; } = [];
 
     public void PlaySoundAt(string file, Vector3 position, float distance) => Sounds.Add(Content.Locate(file));
@@ -279,7 +296,7 @@ internal sealed class FakeWorld : IScriptWorld
 
         public bool IsBot { get; set; }
 
-        public void GoTo(Vector3? position, float radius, bool use)
+        public void GoTo(Vector3? position, float radius, bool use, bool hold)
         {
         }
 

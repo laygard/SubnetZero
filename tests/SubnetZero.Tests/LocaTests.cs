@@ -55,7 +55,7 @@ public static class LocaTests
         ModApi.ModContent content = TestMatch.BaseContent;
         foreach (string file in Directory.GetFiles(Path.Combine(TestMatch.ModsFolder, "base"), "*.lua", SearchOption.AllDirectories))
         {
-            foreach (Match match in Regex.Matches(File.ReadAllText(file), "\"((?:tactical|radio|shop|vote)\\.[a-z_]*[a-z])\""))
+            foreach (Match match in Regex.Matches(File.ReadAllText(file), "\"((?:tactical|radio|shop|vote|hill)\\.[a-z_]*[a-z])\""))
             {
                 Check.That(content.HasText("de", match.Groups[1].Value) && content.HasText("en", match.Groups[1].Value), $"{Path.GetFileName(file)}: {match.Value}");
             }

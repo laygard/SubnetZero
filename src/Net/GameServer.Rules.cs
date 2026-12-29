@@ -95,6 +95,11 @@ public sealed partial class GameServer
             m_ScriptSettings[setting.Id] = double.IsFinite(value) ? Math.Clamp(value, setting.Min, setting.Max) : setting.Default;
         }
 
+        if (m_Mode.LetsHostChooseShop)
+        {
+            m_Mode = Content.Modes[m_Mode.Id].WithShop(m_ScriptSettings[GameModeInfo.ShopSetting] >= 0.5);
+        }
+
         // Everybody always has something for close combat.
         byte always = m_Weapons.Fitting(byte.MaxValue, 3);
         m_Banned = m_Weapons.All.Where(weapon => m_Mode.Bans(weapon, Settings.BannedWeapons, Settings.AllowedWeapons)).Select(weapon => m_Weapons.NumberOf(weapon.Id)).Where(number => number != always).ToHashSet();
@@ -134,7 +139,7 @@ public sealed partial class GameServer
         }
     }
 
-    private RulesMessage DescribeRules() => new(m_Map.Id, Settings.MaxHealth, Movement, m_Banned.ToList());
+    private RulesMessage DescribeRules() => new(m_Map.Id, Settings.MaxHealth, Movement, m_Banned.ToList(), m_Mode.Shop);
 
     /// <summary>The wanted weapon, or another one for the same slot if it is not allowed.</summary>
     private byte Allowed(byte wanted, int slot)
@@ -182,6 +187,7 @@ public sealed partial class GameServer
         m_Map = map;
         m_History.Clear();
         PrepareGrid();
+        m_FairPlaces.Clear();
         m_Decor = new DecorField(map, Content.Decor);
         m_Blasts.Clear();
         foreach (Entity entity in m_Entities.Values.ToList())

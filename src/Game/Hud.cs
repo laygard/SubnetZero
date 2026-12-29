@@ -31,6 +31,7 @@ public sealed partial class Hud : Control
     private readonly ColorRect m_Cover = new() { Color = Colors.Black, Visible = false, MouseFilter = MouseFilterEnum.Ignore };
     private readonly HudEdge m_Edge;
     private readonly HudCenter m_Middle;
+    private readonly HudMarkers m_Markers;
 
     // Made again when the look changes, so every part only has to know the colors at its beginning.
     private Control m_Parts = new();
@@ -43,6 +44,7 @@ public sealed partial class Hud : Control
     private Label m_Status = null!;
     private Label m_Host = null!;
     private Label m_Phase = null!;
+    private Label m_MarkerStatus = null!;
     private Label m_Banner = null!;
     private Label m_Center = null!;
     private Label m_Controls = null!;
@@ -63,6 +65,7 @@ public sealed partial class Hud : Control
         m_Settings = settings;
         m_Edge = new HudEdge(settings);
         m_Middle = new HudCenter(settings);
+        m_Markers = new HudMarkers(settings);
     }
 
     /// <summary>Silhouettes of weapons, also for the menus.</summary>
@@ -81,7 +84,7 @@ public sealed partial class Hud : Control
         MouseFilter = MouseFilterEnum.Ignore;
         AddChild(m_Icons);
         // Smoke, flash and the red edge are below everything else, so health and time stay readable.
-        foreach (Control layer in new Control[] { m_Smoke, m_Cover, m_Flash, m_Edge, m_Middle })
+        foreach (Control layer in new Control[] { m_Smoke, m_Cover, m_Flash, m_Edge, m_Markers, m_Middle })
         {
             AddChild(layer);
             layer.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -118,6 +121,7 @@ public sealed partial class Hud : Control
         m_Status = Place(15, LayoutPreset.TopLeft, new Vector2(30, 318), color: HudTheme.Dim);
         m_Host = Place(20, LayoutPreset.TopLeft, new Vector2(30, 344));
         m_Phase = Place(22, LayoutPreset.CenterTop, new Vector2(0, 134), HorizontalAlignment.Center, HudTheme.Accent);
+        m_MarkerStatus = Place(22, LayoutPreset.CenterTop, new Vector2(0, 134), HorizontalAlignment.Center, Colors.White);
         m_Banner = Place(38, LayoutPreset.CenterTop, new Vector2(0, 162), HorizontalAlignment.Center);
         m_Center = Place(26, LayoutPreset.Center, new Vector2(0, 120), HorizontalAlignment.Center);
         m_Controls = Place(17, LayoutPreset.CenterBottom, new Vector2(0, -212), HorizontalAlignment.Center);
@@ -175,7 +179,8 @@ public sealed partial class Hud : Control
         m_Match.Shown = connected;
         if (!connected)
         {
-            m_Banner.Text = m_Phase.Text = m_Controls.Text = "";
+            m_Banner.Text = m_Phase.Text = m_MarkerStatus.Text = m_Controls.Text = "";
+            m_Markers.Show([], view, false);
             m_ModLines.Visible = false;
             m_Radar.Shown = m_Vitals.Shown = m_Loadout.Shown = m_Ghost.Shown = false;
             m_Center.Text = LoadingText(client);
@@ -204,6 +209,11 @@ public sealed partial class Hud : Control
         // A menu covers the middle of the screen, so its messages move up.
         m_Phase.Text = playing && menuOpen && m_NoticeLeft > 0 ? m_Notice
             : !playing || m_BannerLeft > 0 || phase.StartsWith("phase.", StringComparison.Ordinal) ? "" : phase;
+        // What the mode says about a place stands where its phase would be.
+        MarkerMessage? marker = playing && !menuOpen && m_Phase.Text.Length == 0 ? client.Markers.FirstOrDefault(entry => entry.Status.Length > 0) : null;
+        m_MarkerStatus.Text = marker is null ? "" : Loca.Message(marker.Status);
+        m_MarkerStatus.SelfModulate = marker is null ? Colors.White : HudTheme.MarkerColor(marker.Color);
+        m_Markers.Show(client.Markers, view, playing && !table && !menuOpen);
         m_Banner.Text = !playing ? FormatResult(client) : m_BannerLeft > 0 ? m_BannerText : "";
         m_Center.Text = playing && !table && !menuOpen ? CenterText(client, ghost is not null) : "";
     }
@@ -212,7 +222,7 @@ public sealed partial class Hud : Control
     {
         bool alive = playing && client.Alive;
         bool disguised = client.GetDisguise(client.Session.PlayerId) is not null;
-        GameModeInfo mode = client.Content.Modes[client.Session.ModeId];
+        GameModeInfo mode = client.Mode;
         // The dead see nothing on the small map that they could tell the others.
         m_Radar.Shown = alive && !menuOpen;
         m_Vitals.Shown = alive;
@@ -305,8 +315,8 @@ public sealed partial class Hud : Control
         m_Flash.Color = m_Flash.Color with { A = Mathf.Clamp(m_FlashLeft / 1.6f, 0, 1) };
     }
 
-    private static string ControlsKey(GameClient client) => client.Content.Modes[client.Session.ModeId].Shop ? "game.controls_shop"
-        : !client.Content.Modes[client.Session.ModeId].FreeWeapons ? client.Session.HasTeams ? "game.controls_fixed_teams" : "game.controls_fixed"
+    private static string ControlsKey(GameClient client) => client.Mode.Shop ? "game.controls_shop"
+        : !client.Mode.FreeWeapons ? client.Session.HasTeams ? "game.controls_fixed_teams" : "game.controls_fixed"
         : client.Session.HasTeams ? "game.controls" : "game.controls_solo";
 
     private static string LoadingText(GameClient client)
@@ -328,7 +338,7 @@ public sealed partial class Hud : Control
     {
         if (!client.Alive && client.Life != 0 && !ghost)
         {
-            return client.Content.Modes[client.Session.ModeId].Respawn ? Loca.Text("game.dead") : "";
+            return client.Mode.Respawn ? Loca.Text("game.dead") : "";
         }
 
         return m_NoticeLeft > 0 ? m_Notice : client.Alive && client.Protected ? Loca.Text("game.protected") : "";
@@ -351,7 +361,7 @@ public sealed partial class Hud : Control
     {
         const int MaxRows = 20;
         // Everybody would ask why all numbers are zero.
-        bool secret = client.Content.Modes[client.Session.ModeId].Secret && client.Match.Phase == MatchPhase.Running;
+        bool secret = client.Mode.Secret && client.Match.Phase == MatchPhase.Running;
         var text = new StringBuilder(Loca.Text(secret ? "score.header_secret" : "score.header"));
         IEnumerable<RosterEntry> sorted = client.Roster.OrderByDescending(entry => entry.Kills).ThenBy(entry => entry.Deaths);
         foreach (IGrouping<byte, RosterEntry> team in sorted.GroupBy(entry => entry.Team).OrderBy(group => group.Key))
