@@ -2,7 +2,7 @@
   "id": "base:pistols",
   "nameKey": "preset.pistols",
   "bannedWeapons": [
-    "base:crossbow",
+    "base:shield", "base:crossbow",
     "base:flamethrower",
     "base:grenade_launcher",
     "base:mg_heavy",

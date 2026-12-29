@@ -49,6 +49,7 @@ internal static class ExampleConfig
             (nameof(GameSettings.SpawnProtectionSeconds), ""),
             (nameof(GameSettings.FriendlyFire), "Whether players can hurt their own team."),
             (nameof(GameSettings.FallDamage), "Factor for long falls, 0 for none."),
+            (nameof(GameSettings.KillCam), "The own death once more from the view of the killer. 0 never, 1 only when nobody of the own team can profit, 2 always."),
             (nameof(GameSettings.Traps), "How many surprises lie around, such as mines and presents. 0 for none."),
             (nameof(GameSettings.PowerUps), "How many power-ups and curses float around, up to 20. 0 for none."),
             (nameof(GameSettings.HeadshotOnly), "Bullets only hurt at the head."),
