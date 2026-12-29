@@ -180,6 +180,7 @@ public sealed partial class Hud : Control
         m_Score.Visible = table;
         m_Match.Shown = connected && killCam is null;
         m_KillCam.Shown = connected && killCam is not null && !menuOpen;
+        m_Feed.Shown = killCam is null;
         if (!connected)
         {
             m_Banner.Text = m_Phase.Text = m_MarkerStatus.Text = m_Controls.Text = "";

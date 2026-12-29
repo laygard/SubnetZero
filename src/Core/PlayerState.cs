@@ -66,6 +66,13 @@ public struct PlayerState
     public bool TriggerHeld;
     public bool FireModeHeld;
 
+    /// <summary>0 with the shield at the side, 1 in front of the body. Always 0 without one.</summary>
+    public float ShieldRaised;
+
+    /// <summary>The player wants it at the side.</summary>
+    public bool ShieldLowered;
+    public bool ShieldKeyHeld;
+
     /// <summary>Changes made by mods. Part of the state, so clients predict them correctly.</summary>
     public MovementModifiers Modifiers;
 
