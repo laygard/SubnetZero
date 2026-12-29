@@ -14,6 +14,12 @@ public sealed record MovementSettings
     public float JumpSpeed { get; init; } = 5.6f;
     public float Gravity { get; init; } = 15f;
     public float MaxFallSpeed { get; init; } = 40f;
+
+    /// <summary>
+    /// 0 without the rule <see cref="GameSettings.TacticalReload"/>, otherwise <see cref="GameSettings.EmptyReloadExtra"/>. Not a movement, but
+    /// both sides have to calculate with it in the same way. The server fills it in.
+    /// </summary>
+    public float TacticalReload { get; init; }
 }
 
 /// <summary>All rules of a match. 32 players is a default, not a technical limit.</summary>
@@ -65,6 +71,12 @@ public sealed record GameSettings
 
     /// <summary>Bullets only hurt at the head. Knives and explosions work as always.</summary>
     public bool HeadshotOnly { get; init; }
+
+    /// <summary>The rounds left in a dropped magazine are lost, and an empty weapon takes longer to reload than one with a round in the chamber.</summary>
+    public bool TacticalReload { get; init; }
+
+    /// <summary>With <see cref="TacticalReload"/>: how much longer an empty weapon takes, as a share of the usual time.</summary>
+    public float EmptyReloadExtra { get; init; } = 0.12f;
 
     /// <summary>Every so many seconds another gravity, from moon to heavy planet. 0 for always the same.</summary>
     public float GravityChangeSeconds { get; init; }

@@ -7,11 +7,11 @@ from weapon_parts import *  # noqa: F403
 from weapons_heavy import drum_window
 
 
-def wood_stock(m, material="wood", toe=-0.094, comb=0.034, end=-0.366, front=-0.045, width=0.041, wrist=0.031, knob=-0.056, checker="checker", top=0.046):
+def wood_stock(m, material="wood", toe=-0.094, comb=0.034, end=-0.366, front=-0.045, width=0.041, wrist=0.031, knob=-0.049, checker="checker", top=0.046):
     """Stock with a half pistol grip: slim neck for the hand, full cheek, drop at the heel."""
     rows = [
         S(end, toe, comb, width * 0.80, 0.014, width * 0.84, 0.016), S(end + 0.03, toe + 0.007, comb + 0.001, width * 0.84, 0.0145, width * 0.94, 0.0175), S(end * 0.66, toe * 0.72, comb + 0.001, width * 0.74, 0.014, width, 0.019), S(end * 0.42, -0.05, comb - 0.002, width * 0.68, 0.0135, width * 0.92, 0.018),
-        S(-0.108, -0.049, 0.0265, wrist * 0.98, 0.0145, wrist * 1.05, 0.0155), S(-0.085, knob, 0.0255, wrist * 0.97, 0.0148, wrist * 1.0, 0.015), S(-0.066, knob, 0.0285, wrist * 0.97, 0.0148, wrist * 0.98, 0.0145), S(-0.052, knob * 0.68, 0.034, wrist * 0.98, 0.0145, wrist, 0.0145), S(-0.038, -0.018, 0.0405, wrist, 0.0135, wrist * 1.02, 0.0135),
+        S(-0.108, -0.044, 0.0205, wrist * 0.98, 0.0145, wrist * 1.05, 0.0155), S(-0.085, knob, 0.0165, wrist * 0.97, 0.0148, wrist * 1.0, 0.015), S(-0.066, knob * 0.92, 0.0195, wrist * 0.97, 0.0148, wrist * 0.98, 0.0145), S(-0.052, knob * 0.68, 0.0275, wrist * 0.98, 0.0145, wrist, 0.0145), S(-0.038, -0.018, 0.0405, wrist, 0.0135, wrist * 1.02, 0.0135),
         S(front + 0.025, 0.0, top, wrist * 1.08, 0.011, wrist * 1.08, 0.0095)]
     item = body(rows, m[material], 5, 5, 0.0015)
     if checker:

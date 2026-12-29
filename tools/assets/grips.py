@@ -115,7 +115,7 @@ WEAPONS = {
     "mg_heavy": {"grip": pistol_grip(trigger=(0.041, -0.02), elbow=(0.12, -0.24, 0.0)), "support": "carry"},
     "crossbow": {"grip": pistol_grip(trigger=(0.0418, -0.006)), "support": below(0.21)},
     "grenade_launcher": {"grip": pistol_grip(trigger=(0.0418, -0.006)), "support": front_grip(0.288, -0.028)},
-    "flamethrower": {"grip": pistol_grip(trigger=(0.0418, -0.005)), "support": front_grip(0.2405, -0.018)},
+    "flamethrower": {"grip": pistol_grip(trigger=(0.0418, -0.005)), "support": front_grip(0.3455, -0.018)},
     "knife": BLADE, "machete": BLADE, "crowbar": BLADE, "axe": BLADE, "butter_knife": BLADE, "throwing_knife": BLADE,
 }
 # Grenades lie in the hand with the lever below the thumb.
@@ -353,7 +353,7 @@ def fit(hand, what, weapon, blocked=(), start=None):
         pose[:3] -= along * back + palm * out
         pose[6:22] *= open_
         pose[22] += thumb
-        for sharp in (0.25, 0.7, 1.6):
+        for sharp in (0.25, 0.7, 1.6, 3.2):
             # First loosely, so that the hand can slip into place, then without going into the weapon.
             pose = np.clip(pose, low + 1e-6, high - 1e-6)
             found = least_squares(rest, pose, bounds=(low, high), args=(sharp,), x_scale=scale, diff_step=np.where(scale < 1, 1e-4, 2e-3), max_nfev=22)

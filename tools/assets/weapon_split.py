@@ -33,7 +33,7 @@ def _slide(y0, y1, low=0.0318, axis=0.0475):
 
 
 def _foot(drop=0.0, extra=0.0):
-    return {"box": (-0.0185, 0.0185, -0.075 - extra, 0.012, -0.2, -0.0745), "below": -0.079, "without": []}
+    return {"box": (-0.0185, 0.0185, -0.075 - extra, 0.012, -0.2, -0.0745), "below": -0.079, "without": [], "also": (-0.0115, 0.0115, -0.075, 0.0165, -0.2, 0.0195)}
 
 
 # name: ({part: what}, eye point (y, z) of the sights or None)
@@ -71,7 +71,7 @@ MODELS = {
     "mg_heavy": ({"magazine": {"box": (-0.142, -0.022, -0.17, 0.045, -0.145, 0.043), "without": [(-0.05, -0.02, -0.16, 0.03, -0.008, 0.0125)]}, "spinning": {"box": (-0.046, 0.046, 0.0995, 0.67, -0.0115, 0.0815)}}, None),
     "crossbow": ({"round": {"box": (-0.013, 0.013, -0.02, 0.4, 0.0505, 0.075), "without": [(-0.013, 0.013, -0.025, 0.035, 0.0625, 0.076)]}}, (-0.142, 0.1155)),
     "grenade_launcher": ({"cylinder": {"box": (-0.0535, 0.0535, 0.04, 0.195, -0.03, 0.078)}}, (0.082, 0.1228)),
-    "flamethrower": ({"magazine": {"box": (-0.07, 0.07, -0.15, 0.176, -0.083, -0.0118), "without": [(-0.03, 0.03, -0.1, 0.07, -0.06, 0.02)]}}, (-0.085, 0.086)),
+    "flamethrower": ({"magazine": {"box": (-0.07, 0.07, 0.07, 0.2525, -0.083, -0.0118)}}, (-0.085, 0.086)),
     "taser": ({"magazine": {"box": (-0.0205, 0.0205, 0.082, 0.127, 0.024, 0.061)}}, (-0.0315, 0.0741)),
     "confetti_cannon": ({}, (-0.02, 0.118)),
     "paint_gun": ({}, (0.0, 0.176)),
@@ -179,7 +179,7 @@ def _split_mesh(document, binary, body, parts, name, report):
             low, high = low + (0.34, 0, 0), high + (0.34, 0, 0)
         for index, part in enumerate(names):
             what = parts[part]
-            if _inside(low, high, what["box"]) and (low[2] + high[2]) / 2 < what.get("below", 9) and not any(_inside(low, high, box) for box in what.get("without", [])):
+            if "also" in what and _inside(low, high, what["also"]) or _inside(low, high, what["box"]) and (low[2] + high[2]) / 2 < what.get("below", 9) and not any(_inside(low, high, box) for box in what.get("without", [])):
                 owner[mine] = index
                 break
     first = np.concatenate([[0], np.cumsum(sizes)])

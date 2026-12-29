@@ -323,6 +323,8 @@
   "rules.animals_help": "Auf manchen Maps laufen Hühner herum. Sie stehen niemandem im Weg, halten keine Kugeln auf und fliehen gackernd vor Schüssen.",
   "rules.headshot_only": "Nur Kopftreffer",
   "rules.headshot_only_help": "Kugeln schaden nur am Kopf. Messer, Granaten und Geschosse wirken wie immer.",
+  "rules.tactical_reload": "Taktisches Nachladen",
+  "rules.tactical_reload_help": "Wer ein angebrochenes Magazin wegwirft, verliert die Patronen darin. Eine leere Waffe lädt etwas langsamer als eine mit einer Patrone im Lauf. Waffen, die man Patrone für Patrone lädt, bleiben wie sie sind.",
   "rules.fall_damage": "Fallschaden",
   "rules.fall_damage_help": "Schaden bei tiefen Stürzen. 0 schaltet ihn aus, 2 verdoppelt ihn.",
   "rules.speed": "Lauftempo (%)",

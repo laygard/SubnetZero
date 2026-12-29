@@ -57,6 +57,9 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
     /// <summary>Only hits at the head count.</summary>
     public bool HeadsOnly { get; set; }
 
+    /// <summary>Dropped magazines are lost with their rounds, so nobody reloads that early.</summary>
+    public bool SavesRounds { get; set; }
+
     /// <summary>Usual value. Bots shoot a little too high or low if the host changes it.</summary>
     private const float Gravity = 15;
     /// <summary>Share of the missing way a hand makes in a second.</summary>
@@ -443,7 +446,7 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         m_FirePressed = false;
         InputButtons buttons = InputButtons.None;
         WeaponSlot active = state.Active;
-        if (weapon.Magazine > 0 && !weapon.IsGrenade && active.Magazine < weapon.Magazine * 0.45f && active.Reserve > 0 && time - m_LastSeenAt > 1.2)
+        if (weapon.Magazine > 0 && !weapon.IsGrenade && active.Magazine < weapon.Magazine * (SavesRounds ? 0.2f : 0.45f) && active.Reserve > 0 && time - m_LastSeenAt > 1.2)
         {
             buttons |= InputButtons.Reload;
         }

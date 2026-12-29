@@ -726,6 +726,8 @@ public sealed partial class GameSession : Node3D
             else if (reloading)
             {
                 Play(m_Handling, steps);
+                // The steps of the hands and the sounds take longer together.
+                m_Handling.PitchScale = m_Client.ActiveWeapon.ReloadSeconds * m_Client.Session.TickRate / Math.Max((ushort)1, state.ReloadTicks);
             }
         }
 
@@ -739,7 +741,7 @@ public sealed partial class GameSession : Node3D
             m_Handling.Stop();
         }
 
-        m_ViewModel.Update(new ViewFrame(state, m_Client.ActiveWeapon, m_Client.Session.TickRate, alpha, turned, Hidden: !m_Client.Alive || m_Disguise is not null), delta);
+        m_ViewModel.Update(new ViewFrame(state, m_Client.ActiveWeapon, m_Client.Session.TickRate, alpha, turned, Hidden: !m_Client.Alive || m_Disguise is not null, m_Client.Session.Movement.TacticalReload), delta);
     }
 
     private Node3D? CreateArms(out string? model)
@@ -983,6 +985,7 @@ public sealed partial class GameSession : Node3D
         m_Spinning = spinning;
         if (state.ReloadTicks == 0 && m_Assets!.SoundOf(m_Client.ActiveWeapon, spinning ? "spin_up" : "spin_down") is AudioStream motor)
         {
+            m_Handling.PitchScale = 1;
             Play(m_Handling, motor);
         }
     }

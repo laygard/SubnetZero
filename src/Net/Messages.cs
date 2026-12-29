@@ -186,7 +186,7 @@ internal static class MessageFormat
     public static void Write(PacketWriter writer, MovementSettings movement) => writer
         .Float(movement.RunSpeed).Float(movement.WalkSpeed).Float(movement.CrouchSpeed)
         .Float(movement.GroundAcceleration).Float(movement.AirAcceleration)
-        .Float(movement.JumpSpeed).Float(movement.Gravity).Float(movement.MaxFallSpeed);
+        .Float(movement.JumpSpeed).Float(movement.Gravity).Float(movement.MaxFallSpeed).Float(movement.TacticalReload);
 
     public static SessionInfo ReadSession(ref PacketReader reader) => new(
         reader.ULong(), reader.UShort(), TextRules.Clean(reader.Text(), TextRules.MaxServerNameLength), reader.Text(), reader.Text(), reader.Text(), reader.Byte(),
@@ -203,6 +203,7 @@ internal static class MessageFormat
         JumpSpeed = reader.Float(),
         Gravity = reader.Float(),
         MaxFallSpeed = reader.Float(),
+        TacticalReload = reader.Float(),
     };
 
     private static short PackAngle(float angle) => (short)MathF.Round(Math.Clamp(angle, -MathF.PI, MathF.PI) * AngleScale);

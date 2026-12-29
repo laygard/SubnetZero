@@ -135,8 +135,17 @@ public sealed partial class GameServer
         }
     }
 
-    /// <summary>With the gravity of the moment.</summary>
-    private MovementSettings Movement => m_Gravity < 0 ? Settings.Movement : Settings.Movement with { Gravity = Settings.Movement.Gravity * m_Gravities[m_Gravity].Factor };
+    /// <summary>With the gravity of the moment and what clients have to know for reloading.</summary>
+    private MovementSettings Movement
+    {
+        get
+        {
+            float tactical = Settings.TacticalReload ? Math.Max(Settings.EmptyReloadExtra, 0.001f) : 0;
+            MovementSettings usual = Settings.Movement;
+            return m_Gravity < 0 && usual.TacticalReload == tactical ? usual
+                : usual with { Gravity = usual.Gravity * (m_Gravity < 0 ? 1 : m_Gravities[m_Gravity].Factor), TacticalReload = tactical };
+        }
+    }
 
     /// <summary>From time to time another gravity, if the host wants it.</summary>
     private void ChangeGravity()
@@ -240,7 +249,7 @@ public sealed partial class GameServer
         foreach (Session bot in m_Sessions.Values.Where(session => session.IsBot))
         {
             m_Grid ??= new NavGrid(map);
-            bot.Brain = new BotBrain(m_Grid, map, m_Weapons, BotSkill.For(Settings.BotSkill, bot.BotNumber), m_Random.Next(1, 10000)) { HeadsOnly = Settings.HeadshotOnly };
+            bot.Brain = new BotBrain(m_Grid, map, m_Weapons, BotSkill.For(Settings.BotSkill, bot.BotNumber), m_Random.Next(1, 10000)) { HeadsOnly = Settings.HeadshotOnly, SavesRounds = Settings.TacticalReload };
         }
     }
 }

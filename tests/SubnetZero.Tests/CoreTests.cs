@@ -249,12 +249,55 @@ public static class CoreTests
         return state;
     }
 
-    private static System.Collections.Generic.List<Shot> Fire(ref PlayerState state, InputButtons buttons, int ticks, byte slot = 0)
+    [Test]
+    public static void TacticalReloadLosesTheRestAndTakesLongerWhenEmpty()
+    {
+        var tactical = new MovementSettings { TacticalReload = 0.12f };
+        int Reload(ref PlayerState state, MovementSettings rules)
+        {
+            Fire(ref state, InputButtons.None, 32, movement: rules);
+            Fire(ref state, InputButtons.Reload, 1, movement: rules);
+            int ticks = 0;
+            for (; state.ReloadTicks > 0; ticks++)
+            {
+                Fire(ref state, InputButtons.None, 1, movement: rules);
+            }
+
+            return ticks;
+        }
+
+        PlayerState Left(string id, short magazine, short reserve)
+        {
+            PlayerState state = Armed(id);
+            state.Primary = state.Primary with { Magazine = magazine, Reserve = reserve };
+            return state;
+        }
+
+        PlayerState usual = Left("base:rifle_allround", 12, 90);
+        int normal = Reload(ref usual, m_Movement);
+        Check.That(usual.Primary is { Magazine: 30, Reserve: 72 }, $"without the rule nothing is lost, got {usual.Primary}");
+        PlayerState used = Left("base:rifle_allround", 12, 90);
+        Check.That(Reload(ref used, tactical) == normal && used.Primary is { Magazine: 30, Reserve: 60 }, $"the 12 rounds are lost, got {used.Primary}");
+        PlayerState empty = Left("base:rifle_allround", 0, 90);
+        // Holding an empty weapon reloads by itself, so the whole time is what counts.
+        int longer = WeaponHandling.ReloadTicksOf(Rifle, 0, tactical.TacticalReload, 64);
+        Fire(ref empty, InputButtons.None, 1, movement: tactical);
+        Check.That(empty.ReloadTicks == longer && longer > normal && longer < normal * 1.2f, $"empty takes a little longer: {longer} and {normal}");
+        PlayerState last = Left("base:rifle_allround", 12, 10);
+        Check.That(Reload(ref last, tactical) == 0 && last.Primary is { Magazine: 12, Reserve: 10 }, $"nobody swaps for fewer rounds, got {last.Primary}");
+        PlayerState shells = Left("base:shotgun_pump", 3, 20);
+        int total = shells.Primary.Magazine + shells.Primary.Reserve;
+        Reload(ref shells, tactical);
+        Check.That(shells.Primary.Magazine + shells.Primary.Reserve == total && shells.Primary.Magazine > 3, $"single shells are never lost, got {shells.Primary}");
+        Check.That(!new GameSettings().TacticalReload && CommonRules.Apply(new GameSettings(), new System.Collections.Generic.Dictionary<string, double> { ["tactical_reload"] = 1 }).TacticalReload, "a rule that is off at first");
+    }
+
+    private static System.Collections.Generic.List<Shot> Fire(ref PlayerState state, InputButtons buttons, int ticks, byte slot = 0, MovementSettings? movement = null)
     {
         var shots = new System.Collections.Generic.List<Shot>();
         for (int i = 0; i < ticks; i++)
         {
-            if (WeaponHandling.Step(ref state, new PlayerInput((uint)i, buttons, 0, 0, 0, slot), m_Weapons, m_Movement, 64) is Shot shot)
+            if (WeaponHandling.Step(ref state, new PlayerInput((uint)i, buttons, 0, 0, 0, slot), m_Weapons, movement ?? m_Movement, 64) is Shot shot)
             {
                 shots.Add(shot);
             }
