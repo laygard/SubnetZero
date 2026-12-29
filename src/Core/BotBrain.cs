@@ -41,7 +41,8 @@ public readonly record struct BotEnemy(ushort PlayerId, Vector3 Position, bool C
 
 /// <param name="Use">Stand still there and hold the key for using things.</param>
 /// <param name="Hold">Stay there and fight, without going after anybody who gets out of sight.</param>
-public sealed record BotGoal(Vector3 Position, float Radius, bool Use, bool Hold = false);
+/// <param name="Hurry">Runs there whatever happens and only shoots on the way. Without <paramref name="Hold"/> it means nothing.</param>
+public sealed record BotGoal(Vector3 Position, float Radius, bool Use, bool Hold = false, bool Hurry = false);
 
 /// <summary>Everything a bot knows in one moment.</summary>
 public readonly record struct BotView(double Time, PlayerState State, IReadOnlyList<BotEnemy> Enemies, bool Blind);
@@ -129,6 +130,7 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
                 m_Goal = value;
                 m_Destination = null;
                 m_Path = m_Replan ? m_Path : null;
+                m_NextPath = m_Replan ? m_NextPath : 0;
             }
         }
     }
@@ -299,9 +301,18 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
             (m_StoodSince, m_StoodPosition) = (time, state.Position);
         }
 
+        // Whoever has to be somewhere needs to know the way, also while shooting.
+        WantsPath |= m_Goal is { Hold: true } place && (m_Path is null || m_Replan) && time >= m_NextPath && Vector3.Distance(place.Position, state.Position) > place.Radius;
+        Vector3? hurry = m_Goal is { Hurry: true } ? NextStepToGoal(state) : null;
+
         // Two who cannot hit each other from where they are would otherwise stand there forever.
         bool stands = time - m_StoodSince > LongestStandSeconds;
-        if (melee || stands || distance > 45 || distance > weapon.Range * 0.8f)
+        if (hurry is Vector3 ahead)
+        {
+            m_CrouchUntil = 0;
+            buttons |= Towards(state, ahead) | CheckProgress(state, ahead, time);
+        }
+        else if (melee || stands || distance > 45 || distance > weapon.Range * 0.8f)
         {
             buttons |= Towards(state, enemy.Position);
         }
@@ -328,7 +339,11 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
             buttons |= time < m_CrouchUntil ? InputButtons.Crouch : InputButtons.None;
         }
 
-        (m_ProgressAt, m_ProgressPosition) = (time, state.Position);
+        if (hurry is null)
+        {
+            (m_ProgressAt, m_ProgressPosition) = (time, state.Position);
+        }
+
         return new BotCommand(buttons, m_Yaw, m_Pitch, slot);
     }
 

@@ -58,13 +58,14 @@ public sealed partial class GameServer : IDisposable
         System.Collections.Concurrent.ConcurrentDictionary<ulong, bool>? tokens = null, IEnumerable<(string Id, IServerMod Mod)>? code = null)
     {
         Tokens = tokens ?? new();
-        Settings = CommonRules.Apply(settings, settings.Rules).Sanitized();
         Content = content;
+        m_Mode = content.Modes.GetValueOrDefault(settings.ModeId) ?? throw new ModException($"The game mode '{settings.ModeId}' does not exist.");
+        settings = m_Mode.Complete(settings);
+        Settings = CommonRules.Apply(settings, settings.Rules).Sanitized();
         m_Socket = socket;
         m_Guard = guard ?? new LanGuard();
         m_Log = log ?? (_ => { });
         m_Map = content.Maps.GetValueOrDefault(Settings.MapId) ?? throw new ModException($"The map '{Settings.MapId}' does not exist.");
-        m_Mode = content.Modes.GetValueOrDefault(Settings.ModeId) ?? throw new ModException($"The game mode '{Settings.ModeId}' does not exist.");
         m_Weapons = content.Weapons;
         m_AdvertisedMods = content.TransferableFiles().GroupBy(entry => entry.Mod, entry => entry.File)
             .Select(mod => (TransferMod.ShortHash(mod.Key, mod), (int)(mod.Sum(file => file.Size) >> 10))).ToList();
@@ -1189,11 +1190,11 @@ public sealed partial class GameServer : IDisposable
 
         public bool IsBot => Brain is not null;
 
-        public void GoTo(System.Numerics.Vector3? position, float radius, bool use, bool hold)
+        public void GoTo(System.Numerics.Vector3? position, float radius, bool use, bool hold, bool hurry)
         {
             if (Brain is not null)
             {
-                Brain.Goal = position is System.Numerics.Vector3 place ? new BotGoal(server.m_Grid!.NearestPlace(place) ?? place, radius, use, hold) : null;
+                Brain.Goal = position is System.Numerics.Vector3 place ? new BotGoal(server.m_Grid!.NearestPlace(place) ?? place, radius, use, hold, hurry) : null;
             }
         }
 

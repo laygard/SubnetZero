@@ -301,7 +301,7 @@ internal sealed class FakeWorld : IScriptWorld
 
         public bool IsBot { get; set; }
 
-        public void GoTo(Vector3? position, float radius, bool use, bool hold)
+        public void GoTo(Vector3? position, float radius, bool use, bool hold, bool hurry)
         {
         }
 

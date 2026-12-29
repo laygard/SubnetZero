@@ -592,7 +592,7 @@ public sealed partial class ScriptHost
             LuaTable? options = LuaLibrary.At(arguments, 2) as LuaTable;
             player.GoTo(
                 LuaLibrary.At(arguments, 1) is null ? null : Vector(state, arguments, 1, "go_to"),
-                (float)Math.Clamp(LuaConvert.ToNumber(options?["radius"]) ?? 1, 0.3, 50), LuaConvert.IsTrue(options?["use"]), LuaConvert.IsTrue(options?["hold"]));
+                (float)Math.Clamp(LuaConvert.ToNumber(options?["radius"]) ?? 1, 0.3, 50), LuaConvert.IsTrue(options?["use"]), LuaConvert.IsTrue(options?["hold"]), LuaConvert.IsTrue(options?["hurry"]));
         });
         Method("buy", (player, arguments) => player.Buy(LuaLibrary.Text(state, arguments, 1, "buy")));
         Command("reset_inventory", (player, _) => player.ResetInventory());

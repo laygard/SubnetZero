@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace SubnetZero.Core;
 
@@ -55,6 +56,10 @@ public static class CommonRules
 
         return settings;
     }
+
+    /// <summary>Whether the host has left this rule alone, under both of its names.</summary>
+    public static bool IsStandard(GameSettings settings, string id) => !settings.Rules.ContainsKey(id)
+        && m_Rules.Any(rule => rule.Info.Id == id && rule.Apply(settings, rule.Info.Default) == settings);
 
     private static MovementSettings Faster(MovementSettings movement, float factor) => movement with
     {

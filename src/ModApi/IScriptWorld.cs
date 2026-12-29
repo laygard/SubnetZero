@@ -50,9 +50,13 @@ public interface IScriptPlayer
 
     bool IsBot { get; }
 
+    /// <summary>Like the other one, for mods that were built before bots could hurry.</summary>
+    void GoTo(Vector3? position, float radius, bool use, bool hold = false) => GoTo(position, radius, use, hold, false);
+
     /// <summary>Order for a bot. Null lets it decide itself. Does nothing for real players.</summary>
     /// <param name="hold">Stay there instead of going after opponents who get out of sight.</param>
-    void GoTo(Vector3? position, float radius, bool use, bool hold = false);
+    /// <param name="hurry">Together with hold: runs there whatever happens and only shoots on the way.</param>
+    void GoTo(Vector3? position, float radius, bool use, bool hold, bool hurry);
 
     /// <summary>Buys something as if the player had chosen it in the menu.</summary>
     bool Buy(string id);
