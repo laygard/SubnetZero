@@ -80,6 +80,9 @@ public sealed record ProjectileInfo
 
     /// <summary>Reference to a model file.</summary>
     public string? Model { get; init; }
+
+    /// <summary>Ids of grenades that can be fired instead of the usual shot. The key for the fire mode changes between them.</summary>
+    public IReadOnlyList<string> Loads { get; init; } = [];
 }
 
 /// <summary>Whoever is hit goes on burning for a moment.</summary>
@@ -221,12 +224,16 @@ public sealed record Weapon
     [JsonIgnore]
     public bool IsGrenade => Grenade is not null;
 
+    /// <summary>Takes the place of the knife and flies. The magazine is the number that is carried, afterwards the usual knife is back.</summary>
+    [JsonIgnore]
+    public bool IsThrown => Slot == 3 && Projectile is not null;
+
     [JsonIgnore]
     public bool HasZoom => ZoomFov > 0;
 
     /// <summary>Aims over its sights. Weapons with a scope use <see cref="HasZoom"/>.</summary>
     [JsonIgnore]
-    public bool CanAim => !HasZoom && !IsGrenade && Class != WeaponClass.Melee && Aim?.Enabled != false;
+    public bool CanAim => !HasZoom && !IsGrenade && Slot != 3 && Aim?.Enabled != false;
 
     [JsonIgnore]
     public float AimFov => Aim?.Fov ?? WeaponDefaults.AimFov(Class);
@@ -242,6 +249,9 @@ public sealed record Weapon
 
     /// <summary>What the player can choose from, never empty.</summary>
     [JsonIgnore]
+    /// <summary>How many positions the lever has, for fire modes or for kinds of ammunition.</summary>
+    public int ModeCount => Projectile is { Loads.Count: > 0 } launcher ? launcher.Loads.Count + 1 : Modes.Count;
+
     public IReadOnlyList<FireMode> Modes => FireModes is { Count: > 0 } ? FireModes : WeaponDefaults.FireModes(this);
 
     [JsonIgnore]
@@ -403,6 +413,15 @@ public sealed class WeaponCatalog
         if (weapons.Count is 0 or > byte.MaxValue || weapons.Select(weapon => weapon.Id).Distinct().Count() != weapons.Count)
         {
             throw new InvalidDataException("The weapon list is empty, too long or contains an id twice.");
+        }
+
+        foreach (Weapon launcher in weapons.Where(weapon => weapon.Projectile is not null))
+        {
+            string? unfit = launcher.Projectile!.Loads.FirstOrDefault(id => weapons.FirstOrDefault(weapon => weapon.Id == id)?.Grenade is null or { Effect: GrenadeEffect.Decoy });
+            if (unfit is not null || launcher.Projectile.Loads.Count > 8)
+            {
+                throw new InvalidDataException($"Weapon '{launcher.Id}' cannot be loaded with '{unfit}'.");
+            }
         }
 
         for (int slot = 1; slot <= 3; slot++)

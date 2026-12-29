@@ -110,6 +110,15 @@ public sealed record GameModeInfo
 
     public required string Script { get; init; }
 
+    /// <summary>A mode with this setting has both: weapons are chosen freely, or bought if it is not 0.</summary>
+    public const string ShopSetting = "shop";
+
+    [JsonIgnore]
+    public bool LetsHostChooseShop => Settings.Any(setting => setting.Id == ShopSetting);
+
+    /// <summary>The mode as it is played with the choice of the host.</summary>
+    public GameModeInfo WithShop(bool shop) => this with { Shop = shop, FreeWeapons = !shop, Drops = shop && Drops };
+
     [JsonIgnore]
     public bool HasTeams => Teams == 2;
 

@@ -755,6 +755,9 @@ def weapon_sounds(name, seconds):
     else:
         create, level = {
             "knife": (lambda take: swing(take, "knife", 0.17, 3400, 1.5, 0.05, 4200), 0.46),
+            # Nothing to be afraid of: a soft puff and a little ringing of cutlery
+            "butter_knife": (lambda take: swing(take, "butter_knife", 0.13, 1900, 1.9, 0.02, 2600), 0.27),
+            "throwing_knife": (lambda take: swing(take, "throwing_knife", 0.2, 2700, 1.35, 0.06, 5200), 0.44),
             "machete": (lambda take: swing(take, "machete", 0.25, 2300, 1.6, 0.10, 3000), 0.50),
             "crowbar": (lambda take: swing(take, "crowbar", 0.22, 950, 1.35, 0.35), 0.52),
             "axe": (lambda take: swing(take, "axe", 0.36, 700, 1.8, 0.7), 0.60),

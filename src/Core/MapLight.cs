@@ -56,13 +56,19 @@ public sealed record MapLight
 
     public IReadOnlyList<MapLamp> Lamps { get; init; } = [];
 
+    /// <summary>True for a map that takes place at night unless the host wants something else.</summary>
+    public bool IsNight { get; init; }
+
+    /// <summary>How it looks at night, or null for the usual night.</summary>
+    public NightLight? Night { get; init; }
+
     public static MapLight Read(string map, JsonElement element)
     {
         MapLight light = element.Deserialize<MapLight>(m_Options) ?? new MapLight();
         return light.FindProblem() is string problem ? throw new InvalidDataException($"The light of map '{map}': {problem}.") : light;
     }
 
-    private static bool IsColor(string color) => color.Length == 7 && color[0] == '#' && color.Skip(1).All(char.IsAsciiHexDigit);
+    internal static bool IsColor(string color) => color.Length == 7 && color[0] == '#' && color.Skip(1).All(char.IsAsciiHexDigit);
 
     private string? FindProblem()
     {
@@ -86,8 +92,11 @@ public sealed record MapLight
             }
         }
 
-        return Lamps.Count > MaxLamps ? $"there are {Lamps.Count} lamps, {MaxLamps} are possible" : Lamps.Select(FindProblem).FirstOrDefault(problem => problem is not null);
+        return FindProblem(Lamps) ?? (Night?.FindProblem() is string problem ? $"night: {problem}" : null);
     }
+
+    internal static string? FindProblem(IReadOnlyList<MapLamp> lamps) =>
+        lamps.Count > MaxLamps ? $"there are {lamps.Count} lamps, {MaxLamps} are possible" : lamps.Select(FindProblem).FirstOrDefault(problem => problem is not null);
 
     private static string? FindProblem(MapLamp lamp) =>
         lamp.Position.Count != 3 || !lamp.Position.All(float.IsFinite) ? "the 'position' of a lamp needs three numbers"

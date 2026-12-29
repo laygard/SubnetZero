@@ -17,7 +17,7 @@ internal static class SpecialWeaponTests
     public static void AllWeaponsOfTheListExist()
     {
         List<Weapon> all = TestMatch.BaseContent.Weapons.All.ToList();
-        Check.That(all.Count(weapon => !weapon.IsGrenade) == 39, $"{all.Count(weapon => !weapon.IsGrenade)} weapons");
+        Check.That(all.Count(weapon => !weapon.IsGrenade) == 41, $"{all.Count(weapon => !weapon.IsGrenade)} weapons");
         Check.That(all.Count(weapon => weapon.IsGrenade) == 6, "six grenades");
         foreach (IGrouping<string, Weapon> menu in all.GroupBy(weapon => weapon.Class is WeaponClass.Special ? "Melee" : weapon.Class.ToString()))
         {
@@ -96,6 +96,59 @@ internal static class SpecialWeaponTests
     }
 
     [Test]
+    public static void ThrownKnivesFlyStickAndCanBeTakenBack()
+    {
+        using TestMatch match = Start();
+        (TestPlayer a, TestPlayer b) = FaceToFace(match, 7);
+        IScriptWorld world = match.Server;
+        Hold(match, a, "base:throwing_knife");
+        byte knives = a.Client.Weapons.NumberOf("base:throwing_knife");
+        Check.That(a.Client.State.Melee is { Magazine: 3 } full && full.Weapon == knives, "three to begin with");
+        Throw();
+        match.RunUntil(() => b.Client.Health < 100, 1, "arrives");
+        Check.That(a.Client.State.Melee.Magazine == 2, "one less, the client knows it too");
+
+        // Nobody in the way: the other two end up in the wall.
+        world.Players[1].Position = new Vector3(-10, 0.001f, 6);
+        match.Run(1);
+        Throw();
+        match.Run(1);
+        Vector3 stuck = a.Client.Entities.Single().Position;
+        Throw();
+        match.Run(1);
+        Check.That(a.Client.ActiveWeapon.Id == "base:knife", "afterwards the usual knife is back");
+        Check.That(a.Client.Entities.Count == 2 && Vector3.Distance(stuck, a.Client.Entities.First().Position) < 0.01f, "both stick in the wall");
+
+        world.Players[0].Position = new Vector3(stuck.X, 0.001f, stuck.Z + 0.5f);
+        match.Run(1);
+        Check.That(a.Client.State.Melee.Weapon == knives && a.Client.State.Melee.Magazine >= 1 && a.Client.Entities.Count < 2, "pulled out of the wall");
+        Check.That(a.Client.LargestCorrection < 0.001f || a.Client.State.Melee.Magazine <= 2, "client and server agree");
+
+        // A weapon that was chosen is not replaced.
+        WeaponCatalog weapons = a.Client.Weapons;
+        PlayerState other = a.Client.State;
+        WeaponHandling.Give(ref other, weapons, weapons.NumberOf("base:machete"));
+        Check.That(WeaponHandling.Give(ref other, weapons, knives, new WeaponSlot(knives, 1, 0)) is null && weapons[other.Melee.Weapon].Id == "base:machete", "keeps the machete");
+
+        void Throw()
+        {
+            a.Buttons = InputButtons.Fire;
+            match.Run(0.1);
+            a.Buttons = InputButtons.None;
+        }
+    }
+
+    [Test]
+    public static void ABladeIsFasterThanARifle()
+    {
+        List<Weapon> all = TestMatch.BaseContent.Weapons.All.ToList();
+        float knife = all.Single(weapon => weapon.Id == "base:knife").SpeedFactor;
+        float rifle = all.Where(weapon => weapon.Class == WeaponClass.Rifle).Average(weapon => weapon.SpeedFactor);
+        Check.That(knife / rifle is > 1.12f and < 1.28f, $"{knife / rifle}");
+        Check.That(all.Where(weapon => weapon.Slot == 3).Min(weapon => weapon.SpeedFactor) > all.Where(weapon => weapon.Slot != 3 && !weapon.IsGrenade).Max(weapon => weapon.SpeedFactor), "every blade is faster than every firearm");
+    }
+
+    [Test]
     public static void TheGrenadeLauncherAlsoHurtsNextToTheImpact()
     {
         using TestMatch match = Start();
@@ -108,6 +161,30 @@ internal static class SpecialWeaponTests
         a.Buttons = InputButtons.None;
         match.RunUntil(() => b.Client.Health < 100, 2, "hurt without a direct hit");
         Check.That(a.Client.Health == 100, "far enough away");
+    }
+
+    [Test]
+    public static void TheGrenadeLauncherCanBeLoadedWithOtherGrenades()
+    {
+        using TestMatch match = Start();
+        (TestPlayer a, TestPlayer b) = FaceToFace(match, 7);
+        Hold(match, a, "base:grenade_launcher");
+        Check.That(a.Client.ActiveLoad is null, "explosive at first");
+        for (int i = 0; i < 3; i++)
+        {
+            a.Buttons = InputButtons.FireMode;
+            match.Run(0.05);
+            a.Buttons = InputButtons.None;
+            match.Run(0.05);
+        }
+
+        Check.That(a.Client.ActiveLoad == "base:grenade_fire", $"{a.Client.ActiveLoad}");
+        a.Pitch = -0.15f;
+        a.Buttons = InputButtons.Fire;
+        match.Run(0.05);
+        a.Buttons = InputButtons.None;
+        match.Run(1.2);
+        Check.That(b.Client.Health is < 100 and > 20, $"burns slowly instead of an explosion, {b.Client.Health}");
     }
 
     [Test]

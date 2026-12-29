@@ -7,7 +7,7 @@
   "side": "attackers",
   "menuPosition": 1,
   "price": 1000,
-  "killReward": 600,
+  "killReward": 900,
   "armorPenetration": 0.45,
   "damage": 16,
   "headMultiplier": 1.5,

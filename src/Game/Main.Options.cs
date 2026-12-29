@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using Godot;
 using SubnetZero.Core;
 
@@ -9,9 +10,24 @@ namespace SubnetZero.Game;
 /// <summary>Personal settings. Every page is a tab, every entry explains itself, and everything changes at once.</summary>
 public sealed partial class Main
 {
+    /// <param name="Key">Name of the tab.</param>
+    private sealed record OptionPage(string Key, Action Open, Func<List<MenuItem>> Items)
+    {
+        public Func<string>? Note { get; init; }
+        public Func<MenuPreview>? Preview { get; init; }
+    }
+
+    /// <summary>How everything was after the installation. Only for comparing.</summary>
+    private readonly UserSettings m_Standard = UserSettings.Standard();
+
+    // Several settings change at once.
+    private bool m_IsChanging;
+
     private static readonly int[] m_FrameLimits = [0, 60, 90, 120, 144, 165, 240, 360];
 
-    private void ShowOptions() => OpenOptions("options.general", () =>
+    private void ShowOptions() => OpenOptions("options.general");
+
+    private List<MenuItem> GeneralItems() =>
     [
         TextItem("options.name", m_Settings.PlayerName, () => m_Menu.Edit(m_Settings.PlayerName, TextRules.MaxPlayerNameLength, text =>
         {
@@ -25,20 +41,23 @@ public sealed partial class Main
         }),
         SlideItem("options.volume", m_Settings.Volume, 0, 1, 0.05f, Percent, value => m_Settings.Volume = value),
         SlideItem("options.sensitivity", m_Settings.MouseSensitivity, 0.1f, 5, 0.05f, value => value.ToString("0.0#"), value => m_Settings.MouseSensitivity = value),
-        TextItem("options.mod_keys", "", m_Session?.Client.Actions.Count > 0 ? ShowModKeys : null),
-    ]);
+    ];
 
-    public void ShowGraphicOptions() => OpenOptions("options.graphics", () =>
+    public void ShowGraphicOptions() => OpenOptions("options.graphics");
+
+    private List<MenuItem> GraphicItems() =>
     [
         ChoiceItem("options.quality", [Loca.Text("options.low"), Loca.Text("options.medium"), Loca.Text("options.high")], m_Settings.Quality, index => m_Settings.Quality = index),
         ToggleItem("options.fullscreen", m_Settings.FullScreen, value => m_Settings.FullScreen = value),
         SlideItem("options.fov", m_Settings.FieldOfView, 50, 85, 1, value => $"{value:0}°", value => m_Settings.FieldOfView = value),
         ToggleItem("options.vsync", m_Settings.VSync, value => m_Settings.VSync = value),
         ChoiceItem("options.max_fps", [.. m_FrameLimits.Select(limit => limit == 0 ? Loca.Text("common.unlimited") : $"{limit}")], Math.Max(0, Array.IndexOf(m_FrameLimits, m_Settings.MaxFps)), index => m_Settings.MaxFps = m_FrameLimits[index]),
-    ]);
+    ];
 
     /// <summary>Size, colors and contrast of everything on the screen. The picture next to the list changes at once.</summary>
-    public void ShowDisplayOptions() => OpenOptions("options.display", () =>
+    public void ShowDisplayOptions() => OpenOptions("options.display");
+
+    private List<MenuItem> DisplayItems() =>
     [
         SlideItem("display.scale", m_Settings.HudScale, 0.7f, 1.4f, 0.05f, Percent, value => m_Settings.HudScale = value),
         SlideItem("display.opacity", m_Settings.HudOpacity, 0.2f, 1, 0.05f, Percent, value => m_Settings.HudOpacity = value),
@@ -46,10 +65,11 @@ public sealed partial class Main
         ChoiceItem("display.palette", [.. HudTheme.Palettes.Select(palette => Loca.Text(palette))], m_Settings.HudPalette, index => m_Settings.HudPalette = index),
         ToggleItem("display.contrast", m_Settings.HudContrast, value => m_Settings.HudContrast = value),
         SlideItem("display.red_edge", m_Settings.HudRedEdge, 0, 1.5f, 0.05f, Percent, value => m_Settings.HudRedEdge = value),
-        new MenuItem(Loca.Text("display.reset"), () => ChangeSettings(m_Settings.ResetDisplay)) { Help = HelpOf("display.reset") },
-    ], () => new MenuPreview("display", Loca.Text("options.preview")) { Display = m_Settings });
+    ];
 
-    public void ShowCrosshairOptions() => OpenOptions("options.crosshair", () =>
+    public void ShowCrosshairOptions() => OpenOptions("options.crosshair");
+
+    private List<MenuItem> CrosshairItems() =>
     [
         ChoiceItem("crosshair.color", [.. HudTheme.CrosshairColors.Select(color => Loca.Text(color.Key))], m_Settings.CrosshairColor, index => m_Settings.CrosshairColor = index),
         SlideItem("crosshair.thickness", m_Settings.CrosshairThickness, 1, 6, 0.5f, value => $"{value:0.#}", value => m_Settings.CrosshairThickness = value),
@@ -57,36 +77,50 @@ public sealed partial class Main
         SlideItem("crosshair.gap", m_Settings.CrosshairGap, 0, 20, 1, value => $"{value:0.#}", value => m_Settings.CrosshairGap = value),
         ToggleItem("crosshair.outline", m_Settings.CrosshairOutline, value => m_Settings.CrosshairOutline = value),
         ToggleItem("crosshair.dot", m_Settings.CrosshairDot, value => m_Settings.CrosshairDot = value),
-    ], () => new MenuPreview("crosshair", Loca.Text("options.preview")) { Display = m_Settings });
+    ];
 
     /// <summary>Blood, corpses and jokes. Everybody decides for his own screen.</summary>
-    public void ShowEffectOptions() => OpenOptions("options.effects", () =>
+    public void ShowEffectOptions() => OpenOptions("options.effects");
+
+    private List<MenuItem> EffectItems() =>
     [
-        ChoiceItem("effects.blood", [Loca.Text("effects.blood_none"), Loca.Text("effects.blood_little"), Loca.Text("effects.blood_normal")], m_Settings.Blood, index => m_Settings.Blood = index),
+        ChoiceItem("effects.blood", [Loca.Text("effects.blood_none"), Loca.Text("effects.blood_little"), Loca.Text("effects.blood_normal"), Loca.Text("effects.blood_much"), Loca.Text("effects.blood_extreme")], m_Settings.Blood, index => m_Settings.Blood = index),
         SlideItem("effects.corpse_seconds", m_Settings.CorpseSeconds, 0, 60, 5, value => $"{value:0} s", value => m_Settings.CorpseSeconds = (int)value),
+        SlideItem("effects.cases", m_Settings.CaseSeconds, 0, 300, 10, value => $"{value:0} s", value => m_Settings.CaseSeconds = (int)value),
         SlideItem("effects.corpses", m_Settings.MaxCorpses, 0, 32, 4, value => $"{value:0}", value => m_Settings.MaxCorpses = (int)value),
         SlideItem("effects.funny_falls", m_Settings.FunnyFallPercent, 0, 100, 5, value => $"{value:0} %", value => m_Settings.FunnyFallPercent = (int)value),
         SlideItem("effects.screams", m_Settings.ScreamPercent, 0, 100, 5, value => $"{value:0} %", value => m_Settings.ScreamPercent = (int)value),
         ToggleItem("effects.legs", m_Settings.ShowOwnLegs, value => m_Settings.ShowOwnLegs = value),
-    ]);
+    ];
 
-    private void ShowModOptions() => OpenOptions("options.mods", () =>
+    private void ShowModOptions() => OpenOptions("options.mods");
+
+    private List<MenuItem> ModItems() =>
     [
         ToggleItem("options.share_mods", m_Settings.ShareMods, value => m_Settings.ShareMods = value),
         MegabytesItem("options.mod_cache", m_Settings.ModCacheMegabytes, value => m_Settings.ModCacheMegabytes = m_Cache.MaxMegabytes = value),
         MegabytesItem("options.mod_download", m_Settings.ModDownloadMegabytes, value => m_Settings.ModDownloadMegabytes = m_Cache.MaxDownloadMegabytes = value),
-    ], null, () => Loca.Text("options.mods_note", m_Cache.SizeInBytes >> 20));
+    ];
 
-    private void OpenOptions(string tab, Func<IReadOnlyList<MenuItem>> build, Func<MenuPreview>? preview = null, Func<string>? note = null)
+    /// <summary>All pages in the order of their tabs. Taking back everything goes through the same entries that are shown.</summary>
+    private OptionPage[] OptionPages() =>
+    [
+        new("options.general", ShowOptions, GeneralItems),
+        new("options.keys", ShowKeyOptions, KeyItems) { Note = KeyNote },
+        new("options.graphics", ShowGraphicOptions, GraphicItems),
+        new("options.display", ShowDisplayOptions, DisplayItems) { Preview = () => new MenuPreview("display", Loca.Text("options.preview")) { Display = m_Settings } },
+        new("options.crosshair", ShowCrosshairOptions, CrosshairItems) { Preview = () => new MenuPreview("crosshair", Loca.Text("options.preview")) { Display = m_Settings } },
+        new("options.effects", ShowEffectOptions, EffectItems),
+        new("options.mods", ShowModOptions, ModItems) { Note = () => Loca.Text("options.mods_note", m_Cache.SizeInBytes >> 20) },
+    ];
+
+    private void OpenOptions(string tab)
     {
-        (string Key, Action Open)[] tabs =
-        [
-            ("options.general", ShowOptions), ("options.graphics", ShowGraphicOptions), ("options.display", ShowDisplayOptions),
-            ("options.crosshair", ShowCrosshairOptions), ("options.effects", ShowEffectOptions), ("options.mods", ShowModOptions),
-        ];
-        OpenMenu(new MenuPage(() => Loca.Text("options.title"), build, CloseOptions, null, note, preview)
+        OptionPage[] pages = OptionPages();
+        OptionPage page = pages.First(entry => entry.Key == tab);
+        OpenMenu(new MenuPage(() => Loca.Text("options.title"), () => [.. page.Items(), .. ResetItems(page)], CloseOptions, null, page.Note, page.Preview)
         {
-            Tabs = () => [.. tabs.Select(entry => new MenuTab(Loca.Text(entry.Key), entry.Key == tab, entry.Open))],
+            Tabs = () => [.. pages.Select(entry => new MenuTab(Loca.Text(entry.Key), entry == page, entry.Open))],
         });
     }
 
@@ -104,6 +138,72 @@ public sealed partial class Main
         }
     }
 
+    // ---------- Back to the standard ----------
+
+    /// <summary>The last entries of each page. Grey as long as there is nothing to take back.</summary>
+    private IEnumerable<MenuItem> ResetItems(OptionPage page)
+    {
+        yield return ResetItem("reset.page", page, [page]);
+        if (page.Key == "options.general")
+        {
+            yield return ResetItem("reset.all", page, OptionPages());
+        }
+    }
+
+    private MenuItem ResetItem(string key, OptionPage back, IReadOnlyList<OptionPage> pages)
+    {
+        bool changed = pages.Any(page => page.Items().Any(item => item.Reset is not null)) || (pages.Any(IsKeyPage) && m_Settings.ActionKeys.Count > 0);
+        return new MenuItem(Loca.Text(key), changed ? () => AskForReset(key, back, pages) : null) { Help = HelpOf(key) };
+    }
+
+    /// <summary>No is the first entry. Everything without an entry of its own, such as names, loadouts and presets, is not touched.</summary>
+    private void AskForReset(string key, OptionPage back, IReadOnlyList<OptionPage> pages) => OpenMenu(new MenuPage(
+        () => Loca.Text(key).ToUpper(),
+        () =>
+        [
+            new MenuItem(Loca.Text("reset.no"), back.Open),
+            new MenuItem(Loca.Text("reset.yes"), () =>
+            {
+                ResetPages(pages);
+                back.Open();
+            }),
+        ],
+        back.Open,
+        null,
+        () => HelpOf(key)));
+
+    private void ResetPages(IReadOnlyList<OptionPage> pages) => ChangeSettings(() =>
+    {
+        foreach (OptionPage page in pages)
+        {
+            if (IsKeyPage(page))
+            {
+                // Also those of mods that are not here at the moment.
+                m_Settings.ActionKeys.Clear();
+                continue;
+            }
+
+            foreach (MenuItem item in page.Items())
+            {
+                item.Reset?.Invoke();
+            }
+        }
+    });
+
+    private static bool IsKeyPage(OptionPage page) => page.Key == "options.keys";
+
+    /// <summary>Takes back the setting an entry reads its value from, or null if it has the standard value.</summary>
+    /// <param name="source">The code behind the value, filled in by the compiler. So no entry can forget it.</param>
+    private Action? ResetOf(string source)
+    {
+        if (StandardValues.NameIn(source, nameof(m_Settings)) is not string name || StandardValues.IsStandard(m_Settings, m_Standard, name))
+        {
+            return null;
+        }
+
+        return () => ChangeSettings(() => StandardValues.Reset(m_Settings, m_Standard, name));
+    }
+
     // ---------- Entries ----------
 
     /// <summary>Explanation of a setting, or nothing if a mod brings none.</summary>
@@ -119,38 +219,56 @@ public sealed partial class Main
         Help = HelpOf(key),
     };
 
-    private MenuItem ToggleItem(string key, bool on, Action<bool> set) => new(Loca.Text(key, OnOff(on)), () => ChangeSettings(() => set(!on)))
+    private MenuItem ToggleItem(string key, bool on, Action<bool> set, [CallerArgumentExpression(nameof(on))] string source = "") => new(Loca.Text(key, OnOff(on)), () => ChangeSettings(() => set(!on)))
     {
-        Control = new MenuControl(ControlKind.Toggle, OnOff(on)) { On = on },
+        Control = new MenuControl(ControlKind.Toggle, OnOff(on)) { On = on, Changed = ResetOf(source) is not null },
+        Reset = ResetOf(source),
         Help = HelpOf(key),
     };
 
-    private MenuItem ChoiceItem(string key, IReadOnlyList<string> names, int index, Action<int> set)
+    private MenuItem ChoiceItem(string key, IReadOnlyList<string> names, int index, Action<int> set, [CallerArgumentExpression(nameof(index))] string source = "")
     {
         int now = Math.Clamp(index, 0, names.Count - 1);
         void Turn(int way) => ChangeSettings(() => set((now + way + names.Count) % names.Count));
         return new MenuItem(Loca.Text(key, names[now]), () => Turn(1))
         {
-            Control = new MenuControl(ControlKind.Choice, names[now]) { Index = now, Count = names.Count, Turn = Turn },
+            Control = new MenuControl(ControlKind.Choice, names[now]) { Index = now, Count = names.Count, Turn = Turn, Changed = ResetOf(source) is not null },
+            Reset = ResetOf(source),
             Help = HelpOf(key),
         };
     }
 
     /// <summary>With the digits it goes one tenth further each time, and after the end it starts again.</summary>
-    private MenuItem SlideItem(string key, float value, float min, float max, float step, Func<float, string> format, Action<float> set)
+    private MenuItem SlideItem(string key, float value, float min, float max, float step, Func<float, string> format, Action<float> set, [CallerArgumentExpression(nameof(value))] string source = "")
     {
         void Set(float wanted) => ChangeSettings(() => set(Math.Clamp(MathF.Round(MathF.Round(wanted / step) * step, 3), min, max)));
         return new MenuItem(Loca.Text(key, format(value)), () => Set(value >= max - (step / 2) ? min : value + MathF.Max(step, (max - min) / 10)))
         {
-            Control = new MenuControl(ControlKind.Slider, format(value)) { Share = (value - min) / (max - min), Slide = share => Set(min + (share * (max - min))), Turn = way => Set(value + (way * step)) },
+            Control = new MenuControl(ControlKind.Slider, format(value)) { Share = (value - min) / (max - min), Slide = share => Set(min + (share * (max - min))), Turn = way => Set(value + (way * step)), Changed = ResetOf(source) is not null },
+            Reset = ResetOf(source),
             Help = HelpOf(key),
         };
     }
 
     private void ChangeSettings(Action change)
     {
+        if (m_IsChanging)
+        {
+            // Part of a larger change, which applies everything at its end.
+            change();
+            return;
+        }
+
         bool full = m_Settings.FullScreen;
+        m_IsChanging = true;
         change();
+        m_IsChanging = false;
+        if (Loca.Language != m_Settings.Language)
+        {
+            Loca.SetLanguage(m_Settings.Language);
+        }
+
+        (m_Cache.MaxMegabytes, m_Cache.MaxDownloadMegabytes) = (m_Settings.ModCacheMegabytes, m_Settings.ModDownloadMegabytes);
         m_Settings.ApplySound();
         m_Settings.ApplyScreen(full != m_Settings.FullScreen);
         HudTheme.Apply(m_Settings);
@@ -162,7 +280,7 @@ public sealed partial class Main
 
     private static string OnOff(bool value) => Loca.Text(value ? "common.on" : "common.off");
 
-    private MenuItem MegabytesItem(string key, int value, Action<int> change) => new(
+    private MenuItem MegabytesItem(string key, int value, Action<int> change, [CallerArgumentExpression(nameof(value))] string source = "") => new(
         Loca.Text(key, value == 0 ? Loca.Text("common.unlimited") : Loca.Text("common.megabytes", value)),
         () => m_Menu.Edit(value.ToString(), 7, text =>
         {
@@ -172,14 +290,8 @@ public sealed partial class Main
             }
         }))
     {
-        Control = new MenuControl(ControlKind.Link, value == 0 ? Loca.Text("common.unlimited") : Loca.Text("common.megabytes", value)),
+        Control = new MenuControl(ControlKind.Link, value == 0 ? Loca.Text("common.unlimited") : Loca.Text("common.megabytes", value)) { Changed = ResetOf(source) is not null },
+        Reset = ResetOf(source),
         Help = HelpOf(key),
     };
-
-    private void ShowModKeys() => OpenMenu(new MenuPage(
-        () => Loca.Text("options.mod_keys").ToUpper(),
-        () => m_Session!.Client.Actions.Select(action => new MenuItem(
-            Loca.Text("options.mod_key", Loca.Text(action.NameKey), GameSession.KeyOf(m_Settings, action)),
-            () => m_Menu.AskKey(key => m_Settings.ActionKeys[action.Id] = key.ToString()))).ToList(),
-        ShowOptions));
 }

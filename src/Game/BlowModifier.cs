@@ -35,14 +35,23 @@ public sealed partial class BlowModifier : SkeletonModifier3D
         Skeleton3D skeleton = GetSkeleton();
         (float twist, float lift, float reach) = m_Style switch
         {
-            SwingStyle.Stab => (0.55f, 0.1f, 0.75f),
+            SwingStyle.Stab => (0.6f, 0.15f, 0.95f),
             SwingStyle.Chop => (0.25f, 1.5f, 0.4f),
             SwingStyle.Swing => (0.6f, 1.1f, 0.4f),
             _ => (0.75f * side, 0.4f, 0.35f),
         };
+        // The weapon hangs on the chest, so that long ones stay level. During a blow it goes where the hand goes.
+        int hand = skeleton.FindBone("hand_r"), weapon = skeleton.FindBone("weapon");
+        Transform3D held = hand < 0 || weapon < 0 ? Transform3D.Identity : skeleton.GetBoneGlobalPose(hand).AffineInverse() * skeleton.GetBoneGlobalPose(weapon);
         Turn(skeleton, "chest", new Basis(Vector3.Up, (through - (back * 0.7f)) * twist) * new Basis(Vector3.Right, -through * 0.12f));
         Turn(skeleton, "upper_arm_r", new Basis(Vector3.Right, (back * lift) + (through * reach) - (through * lift * 0.35f)));
         Turn(skeleton, "lower_arm_r", new Basis(Vector3.Right, (back * 0.4f) - (through * reach * 0.6f)));
+        // The blade stands up at rest and points at the target in the middle of the blow.
+        Turn(skeleton, "hand_r", new Basis(Vector3.Right, (back * 0.35f) - (through * (m_Style == SwingStyle.Stab ? 0.75f : 0.95f))));
+        if (hand >= 0 && weapon >= 0)
+        {
+            skeleton.SetBoneGlobalPose(weapon, skeleton.GetBoneGlobalPose(hand) * held);
+        }
     }
 
     private static float Bump(float share, float from, float top, float to) =>

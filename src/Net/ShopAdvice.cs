@@ -46,7 +46,7 @@ public static class ShopAdvice
         for (int slot = 1; slot <= WeaponHandling.LastSlot; slot++)
         {
             WeaponSlot content = state.SlotAt(slot);
-            if (content.Weapon == number && (!weapon.IsGrenade || content.Magazine >= weapon.Magazine))
+            if (content.Weapon == number && ((!weapon.IsGrenade && !weapon.IsThrown) || content.Magazine >= weapon.Magazine))
             {
                 return true;
             }

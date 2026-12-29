@@ -38,6 +38,11 @@ public sealed record EntityMessage(ushort Id, string Shape, string Model, Vector
 
 public sealed record EntityRemovedMessage(ushort Id) : ServerMessage;
 
+/// <summary>A marked place, see <see cref="ModApi.MarkerDescription"/>.</summary>
+public sealed record MarkerMessage(string Id, Vector3 Position, float Radius, string Color, string Label, string Status) : ServerMessage;
+
+public sealed record MarkerRemovedMessage(string Id) : ServerMessage;
+
 public sealed record CosmeticsMessage(ushort PlayerId, Cosmetics Cosmetics) : ServerMessage;
 
 /// <summary>A player looks like an object. An empty model ends it.</summary>
@@ -48,7 +53,9 @@ public sealed record CoverMessage(string Color, float Seconds) : ServerMessage;
 public sealed record ChatMessage(string Text) : ServerMessage;
 
 /// <param name="Banned">Numbers of weapons that nobody can get.</param>
-public sealed record RulesMessage(string MapId, int MaxHealth, MovementSettings Movement, IReadOnlyList<byte> Banned) : ServerMessage;
+/// <param name="Night">Whether it is night. Everybody has to see the same.</param>
+/// <param name="Shop">Whether weapons are bought. Only counts in modes that leave it to the host.</param>
+public sealed record RulesMessage(string MapId, int MaxHealth, MovementSettings Movement, IReadOnlyList<byte> Banned, bool Night, bool Shop) : ServerMessage;
 
 public sealed record PhaseMessage(string Name) : ServerMessage;
 
@@ -161,7 +168,7 @@ internal static class ModMessageFormat
                 break;
             case RulesMessage rules:
                 MessageFormat.Write(writer.Byte(18).Text(rules.MapId).Int(rules.MaxHealth), rules.Movement);
-                writer.Byte((byte)rules.Banned.Count).Bytes(rules.Banned.ToArray());
+                writer.Byte((byte)rules.Banned.Count).Bytes(rules.Banned.ToArray()).Bool(rules.Night).Bool(rules.Shop);
                 break;
             case DisguiseMessage disguise:
                 writer.Byte(19).UShort(disguise.PlayerId).Text(disguise.Model).Vector(disguise.Size);
@@ -183,6 +190,12 @@ internal static class ModMessageFormat
                 break;
             case DecorStateMessage state:
                 writer.Byte(25).Byte((byte)state.Gone.Length).Bytes(state.Gone);
+                break;
+            case MarkerMessage marker:
+                writer.Byte(26).Text(marker.Id).Vector(marker.Position).Float(marker.Radius).Text(marker.Color).Text(Short(marker.Label)).Text(Short(marker.Status));
+                break;
+            case MarkerRemovedMessage removed:
+                writer.Byte(27).Text(removed.Id);
                 break;
             case ChatMessage chat:
                 writer.Byte(17).Text(Short(chat.Text));
@@ -265,7 +278,7 @@ internal static class ModMessageFormat
                 message = new ChatMessage(TextRules.Clean(reader.Text(), MaxText));
                 break;
             case 18:
-                message = new RulesMessage(reader.Text(), reader.Int(), MessageFormat.ReadMovement(ref reader), reader.Bytes(reader.Byte()));
+                message = new RulesMessage(reader.Text(), reader.Int(), MessageFormat.ReadMovement(ref reader), reader.Bytes(reader.Byte()), reader.Bool(), reader.Bool());
                 break;
             case 19:
                 message = new DisguiseMessage(reader.UShort(), reader.Text(), reader.Vector());
@@ -287,6 +300,13 @@ internal static class ModMessageFormat
                 break;
             case 25:
                 message = new DecorStateMessage(reader.Bytes(reader.Byte()));
+                break;
+            case 26:
+                message = new MarkerMessage(
+                    reader.Text(), reader.Vector(), reader.Float(), TextRules.Clean(reader.Text(), 9), TextRules.Clean(reader.Text(), MaxText), TextRules.Clean(reader.Text(), MaxText));
+                break;
+            case 27:
+                message = new MarkerRemovedMessage(reader.Text());
                 break;
         }
 

@@ -2,13 +2,29 @@
 
 Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 
+## Phase 13: Version 0.12.0
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Stärke der Bots | Wirkt sofort und nicht erst in der nächsten Runde | Vorher behielten Bots im laufenden Spiel ihre alte Stärke. |
+| Hardcore-Bots | Eigene Stufe, nicht Teil von „gemischt“ | Sie zielen meist auf den Kopf. Das soll niemand zufällig bekommen. |
+| Nur Kopftreffer | Gilt nur für Kugeln | Messer, Granaten und Geschosse bleiben sinnvoll. |
+| Granatwerfer | Verschießt auch Blend-, Rauch- und Brandgranaten, Wechsel mit der Feuermodus-Taste | Braucht keine neue Taste und keine eigenen Waffen. |
+| Waffenwerte | Öffentliche Tabellen eines bekannten Shooters dienen nur als Orientierung für Verhältnisse | Alle Zahlen sind eigene und werden mit Bots gemessen. |
+| Hülsen | Bleiben 60 Sekunden liegen, höchstens 400 | Jeder stellt es für seinen Bildschirm ein. |
+
 ## Phase 12
 
 | Thema | Entscheidung | Grund |
 |---|---|---|
+| King of the Hill: Stellen | Zonen `hill` der Map, sonst sucht das Spiel offene Stellen mit ähnlich langem Weg für beide Seiten. Jede kommt einmal, bevor sich eine wiederholt | Läuft auf jeder Map, auch auf denen aus Mods. |
+| King of the Hill: Neustart | Die allgemeine Regel „Zeit bis zum Neustart“ gilt, keine eigene Einstellung | Zwei Regler für dasselbe würden sich widersprechen. |
+| Laden oder freie Waffen | Einstellung `shop` eines Modus, der Server sagt den Spielern, was gilt | Ein Modus statt zwei fast gleicher im Menü. |
 | Fallen und Geschenke | Als Skript im Grundspiel, Regel von 0 bis 40, Standard aus | Dient zugleich als Beispiel für Mods und stört niemanden, der ernst spielen will. |
 | Wechselnde Schwerkraft | Der Server wechselt sie und sagt sie allen an | Alle fallen gleich, und keiner wird überrascht. |
 | Niemand verlässt die Map | Der Rand der Map hält die Figur auf, auch hoch in der Luft | Bei wenig Schwerkraft springt man sonst über jede Mauer. |
+| Nacht | Der Server entscheidet und sagt es allen. Mond, Helligkeit im Schatten und Lampen sind auf jeder Grafikstufe gleich, das indirekte Licht der hohen Stufe ist nachts aus | Es würde Räume nur bei hoher Grafik schwarz machen. Niemand soll im Dunkeln mehr sehen als andere. |
+| Lampen bei Nacht | Aus dem Modell und der Dekoration berechnet, nicht je Map von Hand | Geht mit jeder Map aus Mods, und alle sehen dieselben, ohne dass etwas übertragen wird. |
 | Schäden an Wänden | Bleiben 15 Minuten, sind aber nur Bilder und liegende Stücke. Man kann keine Wände durchbrechen | Deckung bleibt für alle gleich, und ein Server mit 32 Spielern muss nichts davon übertragen. |
 | Wasser | Ringe und Spritzer berechnet jeder Rechner selbst | Sie haben keinen Einfluss auf das Spiel. |
 | Oberflächen | Eigener Shader für Wände und Böden: feine Körnung aus der Nähe, Fugen mit Tiefe (hohe Grafik), Pfützen. Alte Grafikkarten behalten das einfache Material | Die Texturen bleiben klein, und trotzdem wird es aus der Nähe nicht unscharf. |
@@ -75,6 +91,8 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Schalldämpfer | Jetzt mit schwachem Glimmen an der Mündung | Ganz ohne wirkte der Schuss wie ein Fehler. |
 | Zielen ohne Zielfernrohr | Alle Schusswaffen außer Doppelpistolen und Buffalo X9 | Die beiden hält niemand vor das Auge. |
 | Feuermodus | Gehört zur Waffe und bleibt beim Fallenlassen erhalten, Taste `V` | `X` gehört schon dem Funk. |
+| Tasten | Gespeichert werden nur geänderte, doppelte tauschen den Platz, `Esc` bleibt immer das Menü | Nichts geht verloren, und neue Voreinstellungen erreichen alle anderen. |
+| Zurücksetzen | Geht über dieselben Einträge, die auf den Seiten stehen | Was keinen Eintrag mit Voreinstellung hat, etwa Name, Ausrüstungen oder erlaubte Mods, kann nie verloren gehen. |
 | Installer | Nur für Windows und nur für den angemeldeten Benutzer | Kommt ohne Administratorrechte aus. |
 | Server-Paket | Eine einzelne Datei ohne .NET-Installation, `mods` liegt daneben | Kopieren und starten. |
 | Linux | `.tar.gz` statt Zip | Zip verliert oft das Recht zum Ausführen. |

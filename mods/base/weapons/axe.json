@@ -19,7 +19,7 @@
   "range": 2.2,
   "damageKeptPer25m": 1,
   "penetrationMeters": 0,
-  "speedFactor": 0.98,
+  "speedFactor": 1.05,
   "loudness": 0.3,
   "spreadStanding": 0,
   "spreadRunning": 0,

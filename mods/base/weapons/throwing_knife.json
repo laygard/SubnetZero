@@ -1,0 +1,39 @@
+{
+  "id": "base:throwing_knife",
+  "nameKey": "weapon.throwing_knife",
+  "model": "assets/weapons/throwing_knife.glb",
+  "class": "grenade",
+  "slot": 3,
+  "menuPosition": 7,
+  "price": 400,
+  "killReward": 600,
+  "armorPenetration": 0.9,
+  "damage": 70,
+  "headMultiplier": 2.5,
+  "pellets": 1,
+  "fireRateRpm": 75,
+  "automatic": false,
+  "magazine": 3,
+  "reserve": 0,
+  "reloadSeconds": 0,
+  "range": 60,
+  "damageKeptPer25m": 1,
+  "penetrationMeters": 0,
+  "speedFactor": 1.12,
+  "loudness": 0.1,
+  "spreadStanding": 0.2,
+  "spreadRunning": 1.6,
+  "spreadInAir": 3,
+  "projectile": {
+    "speed": 27,
+    "gravity": 0.55,
+    "model": "assets/weapons/throwing_knife.glb"
+  },
+  "recoilRecoveryPerSecond": 10,
+  "recoil": [
+    [0, 0]
+  ],
+  "sounds": {
+    "shot": ["assets/sounds/weapons/throwing_knife_shot_1.ogg", "assets/sounds/weapons/throwing_knife_shot_2.ogg", "assets/sounds/weapons/throwing_knife_shot_3.ogg"]
+  }
+}

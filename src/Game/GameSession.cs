@@ -23,18 +23,20 @@ public sealed partial class GameSession : Node3D
     private static readonly string[] m_ExplosionSounds = ["base:assets/sounds/explosion.wav", "base:assets/sounds/explosion_2.wav", "base:assets/sounds/explosion_3.wav"];
     private static readonly string[] m_FlashSounds = ["base:assets/sounds/flash.wav"];
 
-    private static readonly (Key Key, InputButtons Button)[] m_Keys =
+    private static readonly (string Id, InputButtons Button)[] m_Keys =
     [
-        (Key.W, InputButtons.Forward),
-        (Key.S, InputButtons.Back),
-        (Key.A, InputButtons.Left),
-        (Key.D, InputButtons.Right),
-        (Key.Space, InputButtons.Jump),
-        (Key.Ctrl, InputButtons.Crouch),
-        (Key.Shift, InputButtons.Walk),
-        (Key.R, InputButtons.Reload),
-        (Key.E, InputButtons.Use),
-        (Key.V, InputButtons.FireMode),
+        (KeyIds.Forward, InputButtons.Forward),
+        (KeyIds.Back, InputButtons.Back),
+        (KeyIds.Left, InputButtons.Left),
+        (KeyIds.Right, InputButtons.Right),
+        (KeyIds.Jump, InputButtons.Jump),
+        (KeyIds.Crouch, InputButtons.Crouch),
+        (KeyIds.Walk, InputButtons.Walk),
+        (KeyIds.Fire, InputButtons.Fire),
+        (KeyIds.Aim, InputButtons.Zoom),
+        (KeyIds.Reload, InputButtons.Reload),
+        (KeyIds.Use, InputButtons.Use),
+        (KeyIds.FireMode, InputButtons.FireMode),
     ];
 
     private readonly GameClient m_Client;
@@ -67,7 +69,7 @@ public sealed partial class GameSession : Node3D
     private float m_Roll;
     private float m_RollShown;
     private Vector2 m_LookBefore;
-    private (byte Weapon, FireMode Mode) m_ShownMode;
+    private (byte Weapon, FireMode Mode, string? Load) m_ShownMode;
     private byte m_Slot;
     private float m_DeadFor;
     private int m_LastMoney;
@@ -87,12 +89,15 @@ public sealed partial class GameSession : Node3D
     private Cosmetics m_Look = Cosmetics.Default;
     private ushort m_ActionsHeld;
 
+    // Keys of mods on the mouse wheel, which cannot be held.
+    private ushort m_ActionsTapped;
+
     public GameSession(GameClient client, ServerHost? host, UserSettings settings)
     {
         m_Client = client;
         m_Host = host;
         m_Settings = settings;
-        m_Loose = new LooseParts(PlayLoose);
+        m_Loose = new LooseParts(PlayLoose) { CaseSeconds = settings.CaseSeconds };
         m_ViewModel.MagazineFell += (part, place, center, height) => m_Loose.Drop(part, place, center, height, OwnVelocity + new Vector3(0, -0.6f, 0));
         m_ViewModel.CasesPoured += (kind, count, from, direction) => m_Loose.Pour(kind, count, from, direction + OwnVelocity);
         m_Hud = new Hud(settings);
@@ -184,43 +189,65 @@ public sealed partial class GameSession : Node3D
             return;
         }
 
-        switch (@event)
+        if (@event is InputEventMouseMotion motion)
         {
-            case InputEventMouseMotion motion when Input.MouseMode == Input.MouseModeEnum.Captured:
+            if (Input.MouseMode == Input.MouseModeEnum.Captured)
+            {
                 float scale = RadiansPerPixel * m_Settings.MouseSensitivity * m_Camera.Fov / NormalFov;
                 m_Yaw = Mathf.Wrap(m_Yaw - (motion.ScreenRelative.X * scale), -Mathf.Pi, Mathf.Pi);
                 m_Pitch = Mathf.Clamp(m_Pitch - (motion.ScreenRelative.Y * scale), -PlayerInput.MaxPitch, PlayerInput.MaxPitch);
-                break;
-            // Remember short presses, so nothing is lost between two ticks.
-            case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }:
-                m_Tapped |= InputButtons.Fire;
-                break;
-            case InputEventKey { PhysicalKeycode: Key.Space, Pressed: true, Echo: false }:
-                m_Tapped |= InputButtons.Jump;
-                break;
-            case InputEventKey { PhysicalKeycode: Key.V, Pressed: true, Echo: false }:
-                m_Tapped |= InputButtons.FireMode;
-                break;
-            case InputEventKey { PhysicalKeycode: Key.F, Pressed: true, Echo: false }:
+            }
+
+            return;
+        }
+
+        if (KeyInput.NameOf(@event) is not string pressed)
+        {
+            return;
+        }
+
+        bool wheel = KeyBindings.IsWheel(pressed);
+        foreach (GameKey key in KeyBindings.All.Where(key => KeyBindings.IsSame(KeyInput.Of(key.Id), pressed)))
+        {
+            UseKey(key.Id, wheel);
+        }
+
+        for (int i = 0; wheel && i < m_Client.Actions.Count; i++)
+        {
+            m_ActionsTapped |= (ushort)(KeyBindings.IsSame(KeyInput.Of(m_Client.Actions[i]), pressed) ? 1 << i : 0);
+        }
+    }
+
+    /// <summary>What happens at the moment a key goes down. Everything that is held is read in <see cref="ReadButtons"/>.</summary>
+    private void UseKey(string id, bool wheel)
+    {
+        switch (id)
+        {
+            case KeyIds.Inspect:
                 m_ViewModel.Play();
                 break;
-            case InputEventMouseButton { ButtonIndex: MouseButton.WheelUp, Pressed: true }:
+            case KeyIds.PreviousWeapon:
                 SelectNextSlot(-1);
                 break;
-            case InputEventMouseButton { ButtonIndex: MouseButton.WheelDown, Pressed: true }:
+            case KeyIds.NextWeapon:
                 SelectNextSlot(1);
                 break;
-            case InputEventKey { PhysicalKeycode: >= Key.Key1 and <= Key.Key3, Pressed: true, Echo: false } key:
-                SelectSlot((byte)(key.PhysicalKeycode - Key.Key0));
+            case KeyIds.Primary or KeyIds.Secondary or KeyIds.Melee:
+                SelectSlot((byte)(Array.IndexOf(KeyIds.Slots, id) + 1));
                 break;
-            case InputEventKey { PhysicalKeycode: Key.Key4, Pressed: true, Echo: false }:
+            case KeyIds.Grenades:
                 SelectGrenade();
                 break;
-            case InputEventKey { PhysicalKeycode: Key.G, Pressed: true, Echo: false }:
+            case KeyIds.Drop:
                 m_Client.DropWeapon();
                 break;
-            case InputEventKey { PhysicalKeycode: Key.Q, Pressed: true, Echo: false }:
+            case KeyIds.LastWeapon:
                 SelectSlot(m_PreviousSlot);
+                break;
+            // Remember short presses, so nothing is lost between two ticks. The wheel only knows short ones.
+            case KeyIds.Fire or KeyIds.Jump or KeyIds.FireMode:
+            case not null when wheel:
+                m_Tapped |= m_Keys.FirstOrDefault(entry => entry.Id == id).Button;
                 break;
         }
     }
@@ -233,7 +260,7 @@ public sealed partial class GameSession : Node3D
             UpdateGame(delta);
         }
 
-        m_Hud.ShowState(m_Client, m_HostInfo, ShowScore || (HasControl && Input.IsPhysicalKeyPressed(Key.Tab)), CurrentView(), MenuOpen, MenuOpen && !HasControl, DescribeGhost());
+        m_Hud.ShowState(m_Client, m_HostInfo, ShowScore || (HasControl && KeyInput.IsHeld(KeyIds.Score)), CurrentView(), MenuOpen, MenuOpen && !HasControl, DescribeGhost());
     }
 
     /// <summary>Everything that needs the content of the server's mods.</summary>
@@ -296,6 +323,7 @@ public sealed partial class GameSession : Node3D
     {
         m_World.SetQuality(m_Settings.Quality);
         m_Hud.ApplySettings();
+        m_Loose.CaseSeconds = m_Settings.CaseSeconds;
     }
 
     private void ShowMessages()
@@ -386,11 +414,10 @@ public sealed partial class GameSession : Node3D
         int held = 0;
         for (int i = 0; i < m_Client.Actions.Count; i++)
         {
-            Key key = KeyOf(m_Settings, m_Client.Actions[i]);
-            held |= key != Key.None && Input.IsPhysicalKeyPressed(key) ? 1 << i : 0;
+            held |= KeyInput.IsPressed(KeyInput.Of(m_Client.Actions[i])) ? 1 << i : 0;
         }
 
-        return (ushort)held;
+        return (ushort)(held | m_ActionsTapped);
     }
 
     /// <summary>Presses keys of mod actions in automatic tests.</summary>
@@ -402,10 +429,6 @@ public sealed partial class GameSession : Node3D
             m_ActionsHeld = (ushort)(held ? m_ActionsHeld | (1 << index) : m_ActionsHeld & ~(1 << index));
         }
     }
-
-    /// <summary>The key chosen by the player, or the one proposed by the mod.</summary>
-    public static Key KeyOf(UserSettings settings, ModAction action) =>
-        Enum.TryParse(settings.ActionKeys.GetValueOrDefault(action.Id, action.DefaultKey), ignoreCase: true, out Key key) ? key : Key.None;
 
     private void UpdateGame(double delta)
     {
@@ -421,6 +444,7 @@ public sealed partial class GameSession : Node3D
             m_Loose.Clear();
         }
 
+        m_World.SetNight(m_Client.IsNight);
         if (m_ShownLife != m_Client.Life)
         {
             m_ShownLife = m_Client.Life;
@@ -454,6 +478,7 @@ public sealed partial class GameSession : Node3D
             m_TickTime -= tickSeconds;
             PlayerState before = m_Client.State;
             m_RecoilBefore = before.RecoilOffset;
+            m_ActionsTapped = 0;
             InputButtons buttons = ReadButtons();
             CheckEmpty(before, buttons);
             if (m_Client.Tick(buttons, m_Yaw, m_Pitch, m_Slot) is Shot predicted)
@@ -500,7 +525,24 @@ public sealed partial class GameSession : Node3D
         m_World.ShowPlayers(players, m_Client, (float)delta, hidden: watched);
         ShowOwnBody((float)delta, (float)(m_TickTime / tickSeconds));
         m_World.ShowEntities(m_Client.Entities, m_Client, (float)delta);
+        m_World.ShowMarkers(m_Client.Markers, (float)delta);
         m_Decor.ShowField(m_Client.Decor, m_Assets!);
+    }
+
+    /// <summary>Takes a weapon into the hands, if the player has it.</summary>
+    public bool Hold(string id)
+    {
+        for (byte slot = 1; slot <= WeaponHandling.LastSlot; slot++)
+        {
+            WeaponSlot content = m_Client.State.SlotAt(slot);
+            if (!content.IsEmpty && m_Client.Weapons[content.Weapon].Id == id)
+            {
+                SelectSlot(slot);
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Remembers the choice. The server decides whether it still counts for this life.</summary>
@@ -587,7 +629,7 @@ public sealed partial class GameSession : Node3D
         }
     }
 
-    private GameModeInfo Mode => m_Client.Content.Modes[m_Client.Session.ModeId];
+    private GameModeInfo Mode => m_Client.Mode;
 
     private void UpdateCamera(float delta, float alpha)
     {
@@ -731,17 +773,16 @@ public sealed partial class GameSession : Node3D
             return InputButtons.None;
         }
 
-        foreach ((Key key, InputButtons button) in m_Keys)
+        foreach ((string id, InputButtons button) in m_Keys)
         {
-            // Physical keys: the positions stay the same on every keyboard layout.
-            if (Input.IsPhysicalKeyPressed(key))
+            string input = KeyInput.Of(id);
+            if ((mouse || !KeyInput.IsMouse(input)) && KeyInput.IsPressed(input))
             {
                 result |= button;
             }
         }
 
-        result |= mouse && Input.IsMouseButtonPressed(MouseButton.Left) ? InputButtons.Fire : InputButtons.None;
-        return mouse && Input.IsMouseButtonPressed(MouseButton.Right) ? result | InputButtons.Zoom : result;
+        return result;
     }
 
     private void OnEvent(in GameEvent item)
@@ -832,7 +873,11 @@ public sealed partial class GameSession : Node3D
     /// <summary>The hands and the weapon of another player: bolt, blow and empty cases.</summary>
     private void ShowHandling(ushort shooterId, Weapon weapon)
     {
-        if (weapon.Class == WeaponClass.Melee)
+        if (weapon.IsThrown)
+        {
+            m_World.ShowThrow(shooterId);
+        }
+        else if (weapon.Class == WeaponClass.Melee)
         {
             m_World.ShowBlow(shooterId, weapon);
         }
@@ -857,14 +902,16 @@ public sealed partial class GameSession : Node3D
     /// <summary>A small click when the lever moves.</summary>
     private void PlayFireMode(in PlayerState state)
     {
-        (byte Weapon, FireMode Mode) shown = (state.Active.Weapon, m_Client.ActiveFireMode);
+        (byte Weapon, FireMode Mode, string? Load) shown = (state.Active.Weapon, m_Client.ActiveFireMode, m_Client.ActiveLoad);
         if (shown != m_ShownMode && shown.Weapon == m_ShownMode.Weapon)
         {
             Play(m_Feedback, m_Assets!.SoundOf(m_Client.ActiveWeapon, "dry") ?? SoundBank.Reload);
         }
 
         m_ShownMode = shown;
-        m_Hud.FireMode = m_Client.HasFireModes
+        m_Hud.FireMode = shown.Load is string load ? Loca.Text(m_Client.Weapons[m_Client.Weapons.NumberOf(load)].NameKey)
+            : m_Client.ActiveWeapon.Projectile is { Loads.Count: > 0 } ? Loca.Text("firemode.blast")
+            : m_Client.HasFireModes
             ? Loca.Text(shown.Mode switch
             {
                 FireMode.Automatic => "firemode.automatic",

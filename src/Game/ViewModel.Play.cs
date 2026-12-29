@@ -48,7 +48,7 @@ public sealed partial class ViewModel
 
         Weapon weapon = frame.Weapon;
         bool busy = m_ReloadShare >= 0 || m_Aim > 0.05f || frame.State.CooldownTicks > 0 || frame.State.ReloadTicks > 0 || weapon.IsGrenade;
-        bool blade = weapon.Class == WeaponClass.Melee;
+        bool blade = weapon.Slot == 3;
         bool pistol = weapon.Slot == 2 && m_Model.LeftMuzzle is null;
         float seconds = blade ? (m_Trick == 0 ? 1.25f : m_Trick == 1 ? 1.15f : 2.4f) : pistol && m_Trick == 1 ? 1.1f : 2.9f;
         m_PlayAge += delta;

@@ -47,9 +47,11 @@ public sealed partial class WorldView : Node3D
 
     private readonly Dictionary<ushort, PlayerFigure> m_Figures = [];
     private readonly Dictionary<RemoteEntity, (Node3D Node, double Born)> m_Entities = [];
+    private readonly MarkerView m_Markers = new();
 
     /// <summary>Those of them that walk and flap by themselves.</summary>
     private readonly Dictionary<RemoteEntity, CreatureMotion> m_Creatures = [];
+    private const float KnifeTurnsPerSecond = 5;
     private readonly Dictionary<ushort, LastHit> m_LastHits = [];
     private readonly List<(Vector3 Position, float Radius, double Time)> m_Blasts = [];
     private readonly Impacts m_Impacts = new();
@@ -132,7 +134,7 @@ public sealed partial class WorldView : Node3D
     public override void _Ready()
     {
         SoundBank.PrepareOutput();
-        foreach (Node node in (Node[])[m_Impacts, m_Corpses, m_Sounds, m_OwnSteps])
+        foreach (Node node in (Node[])[m_Impacts, m_Corpses, m_Sounds, m_OwnSteps, m_Markers])
         {
             AddChild(node);
         }
@@ -142,7 +144,7 @@ public sealed partial class WorldView : Node3D
         {
             if (Settings.Blood > 1)
             {
-                m_Impacts.ShowPool(place);
+                m_Impacts.ShowPool(place, Settings.Blood switch { 3 => 1.4f, 4 => 2, _ => 1 });
             }
         };
     }
@@ -156,6 +158,7 @@ public sealed partial class WorldView : Node3D
         ClearField();
         m_Map.QueueFree();
         m_Map = new Node3D();
+        (m_MapModel, m_NightThings) = (null, null);
         AddChild(m_Map);
         if (m_Environment is null)
         {
@@ -166,17 +169,7 @@ public sealed partial class WorldView : Node3D
         foreach (MapLamp lamp in map.Light.Lamps)
         {
             // The same at every quality, nobody may see less in a room than others.
-            m_Map.AddChild(new OmniLight3D
-            {
-                Position = new Vector3(lamp.Position[0], lamp.Position[1], lamp.Position[2]),
-                LightColor = Color.FromHtml(lamp.Color),
-                LightEnergy = lamp.Energy,
-                LightSpecular = 0.4f,
-                LightVolumetricFogEnergy = 0.3f,
-                OmniRange = lamp.Range,
-                OmniAttenuation = 0.8f,
-                ShadowEnabled = false,
-            });
+            m_Map.AddChild(CreateLamp(new Vector3(lamp.Position[0], lamp.Position[1], lamp.Position[2]), lamp.Color, lamp.Energy, lamp.Range));
         }
 
         foreach (MapBox box in map.Boxes)
@@ -209,7 +202,10 @@ public sealed partial class WorldView : Node3D
             }
 
             m_Map.AddChild(model);
+            m_MapModel = model;
         }
+
+        ShowNightThings();
     }
 
     /// <summary>Light that is calculated live, so maps from mods look right without any preparation in the editor.</summary>
@@ -220,15 +216,15 @@ public sealed partial class WorldView : Node3D
         {
             BackgroundMode = Godot.Environment.BGMode.Sky,
             AmbientLightSource = Godot.Environment.AmbientSource.Sky,
-            AmbientLightSkyContribution = 0.55f,
+            AmbientLightSkyContribution = DaySkyShare,
             ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
             TonemapMode = Godot.Environment.ToneMapper.Agx,
             TonemapExposure = 1.05f,
             AdjustmentEnabled = true,
-            AdjustmentContrast = 1.12f,
+            AdjustmentContrast = DayContrast,
             AdjustmentSaturation = 1.08f,
             SsaoRadius = 1.4f,
-            SsaoIntensity = 2.8f,
+            SsaoIntensity = DayCorners,
             SsaoLightAffect = 0.12f,
             SsilRadius = 4,
             SsilIntensity = 1.2f,
@@ -263,6 +259,15 @@ public sealed partial class WorldView : Node3D
     {
         static Color Read(string color) => Color.FromHtml(color);
 
+        if (m_IsNight)
+        {
+            SetNightLight(light);
+            return;
+        }
+
+        m_Environment!.AmbientLightSkyContribution = DaySkyShare;
+        m_Environment.AdjustmentContrast = DayContrast;
+        m_Environment.SsaoIntensity = DayCorners;
         m_Sun.RotationDegrees = new Vector3(-light.SunHeight, light.SunYaw, 0);
         m_Sun.LightColor = Read(light.SunColor);
         m_Sun.LightEnergy = light.SunEnergy * SunStrength;
@@ -270,7 +275,7 @@ public sealed partial class WorldView : Node3D
         // A closed sky makes soft shadows.
         m_Sun.LightAngularDistance = 0.3f + (light.Clouds * 0.5f);
         Color haze = Read(light.HazeColor);
-        m_Environment!.Sky = CloudySky.Create(Read(light.ZenithColor), Read(light.HorizonColor), light.Clouds);
+        m_Environment.Sky = CloudySky.Create(Read(light.ZenithColor), Read(light.HorizonColor), light.Clouds);
         m_Environment.AmbientLightColor = new Color(0.72f, 0.7f, 0.66f).Lerp(Read(light.HorizonColor), 0.25f);
         m_Environment.AmbientLightEnergy = light.Ambient;
         m_Environment.FogLightColor = haze;
@@ -292,7 +297,8 @@ public sealed partial class WorldView : Node3D
             m_Environment.SsaoEnabled = quality >= 1;
             m_Environment.GlowEnabled = quality >= 1;
             m_Environment.SsilEnabled = quality >= 2;
-            m_Environment.SdfgiEnabled = quality >= 2;
+            m_Quality = quality;
+            SetBouncedLight();
             m_Environment.SsrEnabled = quality >= 2;
             m_Environment.VolumetricFogEnabled = quality >= 2;
             SetShadows(quality);
@@ -407,9 +413,10 @@ public sealed partial class WorldView : Node3D
             point += direction * 0.45f;
         }
 
-        m_Impacts.ShowBlood(point, direction, share, Settings.Blood, Eye);
+        // A kill counts like the strongest hit if somebody wants to see it.
+        m_Impacts.ShowBlood(point, direction, hit.Killed && Settings.Blood > 2 ? 1 : share, Settings.Blood, Eye);
         // The bullet enters on the side of the shooter.
-        victim.AddStain(hit.Zone, point - (direction * 0.18f), direction, (Settings.Blood == 1 ? 0.13f : 0.2f) + (share * 0.12f), Settings.Blood == 1 ? 2 : 5);
+        victim.AddStain(hit.Zone, point - (direction * 0.18f), direction, (Settings.Blood == 1 ? 0.13f : 0.2f) + (share * 0.12f), Settings.Blood == 1 ? 2 : 5 + ((Settings.Blood - 2) * 4));
     }
 
     private PlayerFigure? FigureOf(ushort playerId, ushort own) => playerId == own ? m_Self : m_Figures.GetValueOrDefault(playerId);
@@ -439,7 +446,15 @@ public sealed partial class WorldView : Node3D
                 }
             }
 
-            shown.Node.Position = shown.Node.Position.Lerp(ToGodot(entity.Position), 1 - Mathf.Exp(-20 * delta));
+            Vector3 way = ToGodot(entity.Position) - shown.Node.Position;
+            shown.Node.Position += way * (1 - Mathf.Exp(-20 * delta));
+            if (entity.Description.Shape == "sphere" && client.Weapons.All.Any(weapon => weapon.IsThrown && weapon.Projectile!.Model == entity.Description.Model))
+            {
+                // Head over heels on its way, and with the point ahead as soon as it sticks.
+                float turned = way.Length() > 0.05f ? (float)(m_Time - shown.Born) * KnifeTurnsPerSecond * Mathf.Tau : 0;
+                shown.Node.Basis = Basis.FromEuler(ToGodot(entity.Description.Rotation) * (Mathf.Pi / 180)) * new Basis(Vector3.Right, -turned);
+            }
+
             if (m_Creatures.TryGetValue(entity, out CreatureMotion? creature))
             {
                 creature.Update(delta);
@@ -459,6 +474,15 @@ public sealed partial class WorldView : Node3D
         }
     }
 
+    /// <summary>Places that the mode has marked.</summary>
+    public void ShowMarkers(IReadOnlyCollection<MarkerMessage> markers, float delta)
+    {
+        if (m_GameMap is not null)
+        {
+            m_Markers.Show(markers, m_GameMap, delta);
+        }
+    }
+
     public void ShowLine(Vector3 from, Vector3 to, Color color, float seconds)
     {
         if (from.DistanceTo(to) > 0.05f)
@@ -471,7 +495,7 @@ public sealed partial class WorldView : Node3D
     /// <param name="onlyLight">For the own weapon while it is not in the picture.</param>
     public void ShowFlash(Vector3 position, float size = 1, bool onlyLight = false)
     {
-        AddTemporary(new OmniLight3D { Position = position, LightColor = new Color(1, 0.75f, 0.4f), LightEnergy = 2.2f * size, OmniRange = 5, ShadowEnabled = false }, FlashSeconds);
+        AddTemporary(new OmniLight3D { Position = position, LightColor = new Color(1, 0.75f, 0.4f), LightEnergy = 2.2f * size, OmniRange = m_IsNight ? NightFlashRange : 5, ShadowEnabled = false }, FlashSeconds);
         if (onlyLight)
         {
             return;
@@ -488,7 +512,7 @@ public sealed partial class WorldView : Node3D
 
     public void ShowSmoke(Vector3 position, float radius, float seconds)
     {
-        var cloud = new SmokeCloud(radius, seconds) { Position = position };
+        var cloud = new SmokeCloud(radius, seconds, light: SmokeLight) { Position = position };
         AddChild(cloud);
         m_Clouds.Add(cloud);
     }
@@ -537,8 +561,8 @@ public sealed partial class WorldView : Node3D
             Position = position + new Vector3(0, 0.6f, 0),
             LightColor = radius > 0 ? new Color(1, 0.62f, 0.28f) : Colors.White,
             LightEnergy = radius > 0 ? 9 : 14,
-            OmniRange = radius > 0 ? radius * 2.2f : 14,
-        }, 0.12);
+            OmniRange = (radius > 0 ? radius * 2.2f : 14) * (m_IsNight ? 1.6f : 1),
+        }, m_IsNight ? 0.22 : 0.12);
         if (radius <= 0)
         {
             return;
@@ -563,7 +587,7 @@ public sealed partial class WorldView : Node3D
         m_Dust.RemoveAll(old => old.IsOver);
         if (m_Dust.Count < 5)
         {
-            var dust = new SmokeCloud(size * 0.8f, 1.6f, dark: true) { Position = position };
+            var dust = new SmokeCloud(size * 0.8f, 1.6f, dark: true, light: SmokeLight) { Position = position };
             AddChild(dust);
             m_Dust.Add(dust);
         }
@@ -730,7 +754,7 @@ public sealed partial class WorldView : Node3D
         m_OwnLegs.ProcessMode = legs ? ProcessModeEnum.Inherit : ProcessModeEnum.Disabled;
     }
 
-    private static GameModeInfo ModeOf(GameClient client) => client.Content.Modes[client.Session.ModeId];
+    private static GameModeInfo ModeOf(GameClient client) => client.Mode;
 
     /// <summary>Turns the figure of somebody who has died into a body. Returns false as long as it is not known what has happened.</summary>
     private bool LayDown(PlayerFigure figure, ushort playerId, GameClient client, bool own)

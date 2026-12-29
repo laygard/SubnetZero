@@ -20,7 +20,7 @@ from weapons_rifles import rifle_allround, rifle_budget, rifle_budget_b, rifle_b
 from weapons_shotguns import shotgun_auto, shotgun_pump, shotgun_sawed, shotgun_semi  # noqa: E402
 from weapons_smgs import smg_cheap, smg_compact, smg_fast, smg_large, smg_piercing, smg_silenced  # noqa: E402
 from weapons_snipers import sniper_auto, sniper_auto_b, sniper_heavy, sniper_lever, sniper_light  # noqa: E402
-from weapons_special import axe, crossbow, crowbar, flamethrower, grenade_launcher, knife, machete, taser  # noqa: E402
+from weapons_special import axe, butter_knife, crossbow, crowbar, flamethrower, grenade_launcher, knife, machete, taser, throwing_knife  # noqa: E402
 
 
 def surfaces():
@@ -128,9 +128,9 @@ def charge(m):
 
 BUILDERS = [pistol_standard, pistol_revolver, pistol_burst, pistol_dual, pistol_silenced, pistol_auto, shotgun_pump, shotgun_sawed, shotgun_semi, shotgun_auto,
             smg_compact, smg_cheap, smg_fast, smg_silenced, smg_large, smg_piercing, rifle_allround, rifle_heavy, rifle_budget, rifle_budget_b, rifle_burst, rifle_silenced, rifle_scoped,
-            sniper_light, sniper_heavy, sniper_auto, sniper_auto_b, sniper_lever, mg_light, mg_medium, mg_heavy, crossbow, grenade_launcher, flamethrower, taser, knife, machete, crowbar, axe,
+            sniper_light, sniper_heavy, sniper_auto, sniper_auto_b, sniper_lever, mg_light, mg_medium, mg_heavy, crossbow, grenade_launcher, flamethrower, taser, knife, machete, crowbar, axe, butter_knife, throwing_knife,
             grenade_frag, grenade_flash, grenade_smoke, *more.GRENADES, charge, *more.OBJECTS, *fun.WEAPONS, *fun.OBJECTS]
-WITHOUT_LEFT_HAND = [knife, machete, crowbar, axe, grenade_frag, grenade_flash, grenade_smoke, *more.GRENADES, charge, *more.OBJECTS, *fun.WITHOUT_LEFT_HAND, *fun.OBJECTS]
+WITHOUT_LEFT_HAND = [knife, machete, crowbar, axe, butter_knife, throwing_knife, grenade_frag, grenade_flash, grenade_smoke, *more.GRENADES, charge, *more.OBJECTS, *fun.WITHOUT_LEFT_HAND, *fun.OBJECTS]
 
 
 def close_pictures(target, name):
@@ -169,7 +169,7 @@ def main():
         item.name = name
         if not shapes:
             # What the player holds close to the eyes gets the large pictures.
-            close = builder not in WITHOUT_LEFT_HAND or builder in (knife, machete, crowbar, axe, charge)
+            close = builder not in WITHOUT_LEFT_HAND or builder in (knife, machete, crowbar, axe, butter_knife, throwing_knife, charge)
             # The surfaces take several samples of their own, so few are enough here.
             bpy.context.scene.cycles.samples = 6
             bake(item, name, 2048 if close else 512)

@@ -21,6 +21,13 @@ public sealed partial class GameServer
     private const float SafeFallSpeed = 11.5f;
     private const float DamagePerSpeed = 11;
 
+    /// <summary>At night bots see less far than by day, like people.</summary>
+    private const float NightSight = 0.65f;
+
+    /// <summary>For the rule that lets chance decide, thrown again for each match.</summary>
+    private bool m_RandomNight;
+    private bool m_ToldNight;
+
     private GameSettings? m_NewSettings;
     private string? m_NextMap;
     private readonly List<Session> m_Kicked = [];
@@ -95,9 +102,37 @@ public sealed partial class GameServer
             m_ScriptSettings[setting.Id] = double.IsFinite(value) ? Math.Clamp(value, setting.Min, setting.Max) : setting.Default;
         }
 
+        if (m_Mode.LetsHostChooseShop)
+        {
+            m_Mode = Content.Modes[m_Mode.Id].WithShop(m_ScriptSettings[GameModeInfo.ShopSetting] >= 0.5);
+        }
+
         // Everybody always has something for close combat.
         byte always = m_Weapons.Fitting(byte.MaxValue, 3);
         m_Banned = m_Weapons.All.Where(weapon => m_Mode.Bans(weapon, Settings.BannedWeapons, Settings.AllowedWeapons)).Select(weapon => m_Weapons.NumberOf(weapon.Id)).Where(number => number != always).ToHashSet();
+    }
+
+    /// <summary>The same for everybody. Clients only draw what the server says.</summary>
+    public bool IsNight => Settings.TimeOfDay switch
+    {
+        TimeOfDay.Day => false,
+        TimeOfDay.Night => true,
+        TimeOfDay.Random => m_RandomNight,
+        _ => m_Map.Light.IsNight,
+    };
+
+    /// <summary>How far bots see.</summary>
+    public float BotSight => IsNight ? ViewMeters * NightSight : ViewMeters;
+
+    private void ThrowTimeOfDay() => m_RandomNight = m_Random.Next(2) == 0;
+
+    /// <summary>After everything that can change it.</summary>
+    private void TellTimeOfDay()
+    {
+        if (m_ToldNight != IsNight)
+        {
+            SendToAll(DescribeRules());
+        }
     }
 
     /// <summary>With the gravity of the moment.</summary>
@@ -134,7 +169,11 @@ public sealed partial class GameServer
         }
     }
 
-    private RulesMessage DescribeRules() => new(m_Map.Id, Settings.MaxHealth, Movement, m_Banned.ToList());
+    private RulesMessage DescribeRules()
+    {
+        m_ToldNight = IsNight;
+        return new(m_Map.Id, Settings.MaxHealth, Movement, m_Banned.ToList(), m_ToldNight, m_Mode.Shop);
+    }
 
     /// <summary>The wanted weapon, or another one for the same slot if it is not allowed.</summary>
     private byte Allowed(byte wanted, int slot)
@@ -182,6 +221,7 @@ public sealed partial class GameServer
         m_Map = map;
         m_History.Clear();
         PrepareGrid();
+        m_FairPlaces.Clear();
         m_Decor = new DecorField(map, Content.Decor);
         m_Blasts.Clear();
         foreach (Entity entity in m_Entities.Values.ToList())
@@ -200,7 +240,7 @@ public sealed partial class GameServer
         foreach (Session bot in m_Sessions.Values.Where(session => session.IsBot))
         {
             m_Grid ??= new NavGrid(map);
-            bot.Brain = new BotBrain(m_Grid, map, m_Weapons, SkillFor(bot.BotNumber), m_Random.Next(1, 10000));
+            bot.Brain = new BotBrain(m_Grid, map, m_Weapons, BotSkill.For(Settings.BotSkill, bot.BotNumber), m_Random.Next(1, 10000)) { HeadsOnly = Settings.HeadshotOnly };
         }
     }
 }

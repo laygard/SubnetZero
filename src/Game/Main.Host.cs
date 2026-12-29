@@ -160,13 +160,16 @@ public sealed partial class Main
                 }
             })) { Control = new MenuControl(ControlKind.Slider, $"{m_Settings.HostBots}") { Share = m_Settings.HostBots / 32f, Slide = share => ChangeBots((int)MathF.Round(share * 32) - m_Settings.HostBots), Turn = ChangeBots }, Help = HelpOf("bots.count") },
             ToggleItem("bots.fill", m_Settings.HostBotsFillUp, value => m_Settings.HostBotsFillUp = value),
-            ChoiceItem("bots.skill", [Loca.Text("bots.easy"), Loca.Text("bots.medium"), Loca.Text("bots.hard"), Loca.Text("bots.mixed")], m_Settings.HostBotSkill, index => m_Settings.HostBotSkill = index),
+            ChoiceItem("bots.skill", m_Skills.Select(skill => Loca.Text(skill.Key)).ToList(), Array.FindIndex(m_Skills, skill => skill.Level == m_Settings.HostBotSkill), index => m_Settings.HostBotSkill = m_Skills[index].Level),
         ],
         CloseHostPage,
         null,
         () => Loca.Text("bots.note")));
 
-    private string SkillName() => Loca.Text(m_Settings.HostBotSkill switch { 0 => "bots.easy", 1 => "bots.medium", 2 => "bots.hard", _ => "bots.mixed" });
+    /// <summary>From weak to strong, and a mixture at the end.</summary>
+    private static readonly (int Level, string Key)[] m_Skills = [(0, "bots.easy"), (1, "bots.medium"), (2, "bots.hard"), (BotSkill.Hardcore, "bots.hardcore"), (BotSkill.Mixed, "bots.mixed")];
+
+    private string SkillName() => Loca.Text(m_Skills.First(skill => skill.Level == m_Settings.HostBotSkill).Key);
 
     /// <summary>Rules can be changed before the start and, by the host, during the game.</summary>
     private void CloseHostPage()
@@ -184,9 +187,9 @@ public sealed partial class Main
     }
 
     /// <summary>What belongs to the player, and what is only for fun. All other common rules are technical.</summary>
-    private static readonly string[] m_PlayerRules = ["max_health", "respawn_time", "spawn_protection", "fall_damage", "speed", "jump"];
+    private static readonly string[] m_PlayerRules = ["max_health", "headshot_only", "respawn_time", "spawn_protection", "fall_damage", "speed", "jump"];
 
-    private static readonly string[] m_FunRules = ["gravity", "gravity_change", "traps", "animals"];
+    private static readonly string[] m_FunRules = ["time_of_day", "gravity", "gravity_change", "traps", "animals"];
 
     /// <summary>The rules of the mode itself, and complete sets of rules.</summary>
     private void ShowRules() => OpenRules("rules.tab_mode", () =>
@@ -402,6 +405,19 @@ public sealed partial class Main
         }
 
         string help = HelpOf(setting.NameKey);
+        if (setting.Choices.Count > 0)
+        {
+            IReadOnlyList<string> choices = setting.Choices;
+            int now = Math.Clamp((int)value, 0, choices.Count - 1);
+            string name = Loca.Text(choices[now]);
+            void Turn(int way) => Set((now + way + choices.Count) % choices.Count);
+            return new MenuItem(Loca.Text("rules.entry", Loca.Text(setting.NameKey), name), () => Turn(1))
+            {
+                Control = new MenuControl(ControlKind.Choice, name) { Index = now, Count = choices.Count, Turn = Turn, Changed = isChanged },
+                Help = $"{help}\n\n{Loca.Text("rules.standard", Loca.Text(choices[(int)setting.Default]))}",
+            };
+        }
+
         string standard = Loca.Text("rules.standard", setting is { Min: 0, Max: 1 } ? OnOff(setting.Default >= 0.5) : setting.Default.ToString("0.##"));
         help = help.Length == 0 ? standard : $"{help}\n\n{standard}";
         if (setting is { Min: 0, Max: 1 })
@@ -478,7 +494,7 @@ public sealed partial class Main
         }
     }
 
-    private GameModeInfo Mode => m_Session!.Client.Content.Modes[m_Session.Client.Session.ModeId];
+    private GameModeInfo Mode => m_Session!.Client.Mode;
 
     private MenuItem NumberItem(string key, int value, int maximum, int step, Action<int> set)
     {

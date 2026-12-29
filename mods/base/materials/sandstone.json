@@ -1,0 +1,9 @@
+{
+  "id": "base:sandstone",
+  "albedo": "assets/textures/sandstone_albedo.jpg",
+  "normal": "assets/textures/sandstone_normal.jpg",
+  "orm": "assets/textures/sandstone_orm.jpg",
+  "height": "assets/textures/sandstone_height.jpg",
+  "depth": 0.02,
+  "meters": 4
+}

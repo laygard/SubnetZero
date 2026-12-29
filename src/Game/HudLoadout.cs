@@ -159,7 +159,7 @@ public sealed partial class HudLoadout : HudPart
                 DrawRect(new Rect2(plate.Position, new Vector2(3, 26)), HudTheme.Accent);
             }
 
-            DrawString(HudTheme.Font, new Vector2(plate.Position.X + 10, plate.End.Y - 8), $"{place + 1}", HorizontalAlignment.Left, -1, 14, grown > 0.5f ? HudTheme.Accent : HudTheme.Dim);
+            DrawString(HudTheme.Font, new Vector2(plate.Position.X + 10, plate.End.Y - 8), KeyInput.Label(KeyInput.Of(KeyIds.Slots[place])), HorizontalAlignment.Left, width - 14, 14, grown > 0.5f ? HudTheme.Accent : HudTheme.Dim);
             float cell = (width - (grenades ? 20 : 28)) / content.Count;
             for (int i = 0; i < content.Count; i++)
             {

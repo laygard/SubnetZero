@@ -144,6 +144,17 @@ def furnish(folder, name):
             bpy.context.scene.collection.objects.link(copy)
 
 
+def lamps(folder, name):
+    """The lamps in rooms, which belong to the light of the map and not to its model."""
+    with open(os.path.join(folder, "maps", f"{name}.json"), encoding="utf-8") as file:
+        places = json.load(file).get("light", {}).get("lamps", [])
+    for number, lamp in enumerate(places):
+        x, y, z = lamp["position"]
+        light = bpy.data.objects.new(f"lamp {number}", bpy.data.lights.new(f"lamp {number}", "POINT"))
+        light.location, light.data.energy, light.data.color, light.data.shadow_soft_size = (x, -z, y), 60, (1, 0.82, 0.58), 0.12
+        bpy.context.scene.collection.objects.link(light)
+
+
 def main():
     folder, model, target = sys.argv[1:4]
     samples = int(sys.argv[4]) if sys.argv[4].isdigit() else 24
@@ -171,6 +182,7 @@ def main():
 
     if "decor" in sys.argv[4:]:
         furnish(folder, os.path.splitext(os.path.basename(model))[0])
+        lamps(folder, os.path.splitext(os.path.basename(model))[0])
     scene = bpy.context.scene
     scene.render.engine, scene.cycles.device, scene.cycles.samples = "CYCLES", "CPU", samples
     scene.cycles.use_denoising, scene.cycles.max_bounces, scene.cycles.transparent_max_bounces = True, 3, 12

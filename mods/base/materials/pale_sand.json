@@ -1,0 +1,8 @@
+{
+  "id": "base:pale_sand",
+  "surface": "sand",
+  "albedo": "assets/textures/pale_sand_albedo.jpg",
+  "normal": "assets/textures/sand_normal.jpg",
+  "orm": "assets/textures/sand_orm.jpg",
+  "meters": 5
+}

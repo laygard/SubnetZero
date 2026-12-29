@@ -1,6 +1,7 @@
 """Places the loose decoration on the maps of the base game and writes it into their files.
 
-Usage: python decor.py <folder mods/base>
+Usage: python decor.py <folder mods/base> [map ...]
+Without names it does all maps.
 Scenes such as a desk or a storage corner are described once and set up at a wall. Every piece is checked: it has to
 stand on something and must not touch walls, other pieces, starting points or the middle of a target area.
 The result is the same every time.
@@ -168,6 +169,11 @@ AREAS = {
         ((-40, -30, 40, 30, 0.5, 2), SMALL), ((-17.8, -24, 8, -19.5, 2, 4), [TEA, POTS, JARS]), ((11.5, 1, 19, 9, -1, 0.1), [TEA, TEA, POTS]), ((0, 17, 7, 25.5, -2, -0.5), [POTTERY]), ((-19, 11, 33, 26, -2, -0.5), [JARS, STORE, barrels]),
         ((-30, -5, 30, 1, -1, 0.1), [SPICES, MARKET, JARS, MARKET, SPICES, STORE]), ((3.6, -21, 14, -8.6, -1, 0.1), [STABLE, STORE]), ((-14.4, -19.5, 3.4, -8.6, -1, 0.1), [POTS, TEA, JARS]), ((28, -30, 40, 13, -1, 0.1), [storage, STORE, barrels, empties]),
         ((-40, -30, 40, 30, -1, 0.1), [STORE, JARS, POTS, SPICES, STABLE]),
+    ],
+    "wadi": [
+        ((-28, -27.4, 1, -18, -3, -1.5), [JARS, STORE, barrels, SPICES]), ((1, -26, 6.5, -19, -1, 0.1), [SPICES, STORE, JARS]), ((7, -28, 21, -13, 2, 3), [TEA, POTS]), ((7, -28, 21, -13, -1, 0.1), [POTS, TEA, JARS, POTS_CHAIR]),
+        ((-29, -6.5, 29, 5.5, -1, 0.1), [MARKET, SPICES, JARS, POTS_CHAIR, STORE, MARKET]), ((-38, 20, 27, 32, -2, -0.5), [barrels, NETS, STORE, POTTERY]), ((6, 5, 24, 19, 0.5, 4), [POTS, TEA, POTTERY]),
+        ((1, 5, 29, 20, -1, 0.1), [POTTERY, MARKET, barrels, POTS]), ((-38, -34, -28, 20, -1, 0.1), [storage, empties, STORE, barrels, gas]), ((28, -34, 38, 20, -1, 0.1), [storage, STABLE, barrels, empties, STORE]), ((-38, -34, 38, 34, -3, 5), [POTS, STORE, JARS, STABLE]),
     ],
     "fischerdorf": [
         ((6.4, 9.9, 14.6, 15.1, -1, 0.1), [SHED, FLOATS]), ((-17, 9, -7, 15, -1, 0.1), [CATCH]), ((-32, 6, 32, 9, -1, 0.1), [HARBOUR, CATCH, POTS, NETS]), ((-32, 9, 32, 17, -1, 0.1), [NETS, FLOATS, HARBOUR, CATCH]),
@@ -361,7 +367,10 @@ def main():
         "power_plant": (POWER_PLANT, 0.45),
         "testhall": (TEST_HALL, 0),
     }
+    wanted = sys.argv[2:]
     for name, (scenes, share) in plans.items():
+        if wanted and name not in wanted:
+            continue
         path = os.path.join(folder, "maps", f"{name}.json")
         with open(path, encoding="utf-8") as file:
             placer = Placer(json.load(file), kinds, name)
@@ -373,6 +382,8 @@ def main():
         for problem in placer.problems:
             print("  left out:", problem)
     for name in AREAS:
+        if wanted and name not in wanted:
+            continue
         path, placer = outside(folder, name, kinds)
         write(path, placer.pieces)
         print(f"{name}: {len(placer.pieces)} pieces of {len({kind for kind, _, _ in placer.pieces})} kinds")

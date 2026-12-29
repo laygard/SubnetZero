@@ -81,6 +81,11 @@ public static class WeaponHandling
     public static WeaponSlot? Give(ref PlayerState state, WeaponCatalog weapons, byte number, WeaponSlot? content = null)
     {
         Weapon weapon = weapons[number];
+        if (weapon.IsThrown && content is WeaponSlot found)
+        {
+            return TakeBack(ref state, weapons, weapon, found);
+        }
+
         if (!weapon.IsGrenade)
         {
             WeaponSlot before = state.SlotAt(weapon.Slot);
@@ -113,6 +118,24 @@ public static class WeaponHandling
         }
 
         SlotOf(ref state, free) = new WeaponSlot(number, 1, 0);
+        return WeaponSlot.None;
+    }
+
+    /// <summary>Knives that were lying around go to those already carried or replace the usual knife, but nothing the player has chosen.</summary>
+    private static WeaponSlot? TakeBack(ref PlayerState state, WeaponCatalog weapons, Weapon weapon, WeaponSlot found)
+    {
+        bool more = state.Melee.Weapon == found.Weapon;
+        if (more ? state.Melee.Magazine >= weapon.Magazine : !state.Melee.IsEmpty && !weapons[state.Melee.Weapon].Default)
+        {
+            return null;
+        }
+
+        state.Melee = found with { Magazine = (short)Math.Min(weapon.Magazine, found.Magazine + (more ? state.Melee.Magazine : 0)), Reserve = 0 };
+        if (!more && state.ActiveSlot == 3)
+        {
+            Hold(ref state, 3);
+        }
+
         return WeaponSlot.None;
     }
 
@@ -172,6 +195,16 @@ public static class WeaponHandling
             HoldBest(ref state);
         }
 
+        if (state.CooldownTicks == 0 && !state.Melee.IsEmpty && state.Melee.Magazine == 0 && weapons[state.Melee.Weapon].IsThrown)
+        {
+            // All are thrown. Nobody stands there without a blade.
+            state.Melee = Full(weapons, weapons.Fitting(byte.MaxValue, 3));
+            if (state.ActiveSlot == 3)
+            {
+                Hold(ref state, 3);
+            }
+        }
+
         if (input.Slot is >= 1 and <= LastSlot && input.Slot != state.ActiveSlot && !state.SlotAt(input.Slot).IsEmpty)
         {
             state.ActiveSlot = input.Slot;
@@ -191,7 +224,7 @@ public static class WeaponHandling
         bool changesMode = input.Buttons.HasFlag(InputButtons.FireMode);
         if (changesMode && !state.FireModeHeld && state.BurstLeft == 0)
         {
-            slot.Mode = (byte)((slot.Mode + 1) % weapon.Modes.Count);
+            slot.Mode = (byte)((slot.Mode + 1) % weapon.ModeCount);
         }
 
         state.FireModeHeld = changesMode;
@@ -239,6 +272,10 @@ public static class WeaponHandling
 
         return shot;
     }
+
+    /// <summary>Id of the grenade the next shot fires, or null for the usual shot.</summary>
+    public static string? LoadOf(in PlayerState state, Weapon weapon) =>
+        weapon.Projectile is { } launcher && state.Active.Mode > 0 && state.Active.Mode <= launcher.Loads.Count ? launcher.Loads[state.Active.Mode - 1] : null;
 
     /// <summary>What the next pull of the trigger does.</summary>
     public static FireMode FireModeOf(in PlayerState state, Weapon weapon) => weapon.Modes[Math.Min(state.Active.Mode, weapon.Modes.Count - 1)];

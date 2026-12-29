@@ -43,7 +43,7 @@ public sealed partial class Main
             columns.Add(new MenuColumn(Loca.Text("shop.equipment"), BuildEquipment()));
         }
 
-        return new MenuGridContent(columns, selected, Loca.Text("loadouts.title"), BuildLoadoutTiles(), m_LoadoutKeys);
+        return new MenuGridContent(columns, selected, Loca.Text("loadouts.title"), BuildLoadoutTiles(), LoadoutKeys);
     }
 
     public void ShowWeaponClass(string titleKey, WeaponClass weaponClass)
@@ -122,6 +122,13 @@ public sealed partial class Main
         };
         return new MenuItem(Loca.Text("shop.entry", name, Loca.Number(price)), possible ? () =>
         {
+            if (problem == "shop.owned" && m_Session!.Hold(id))
+            {
+                // It is there already, so take it into the hands.
+                CloseMenu();
+                return;
+            }
+
             Buy(id);
             CloseMenu();
         } : null, preview)

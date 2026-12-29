@@ -517,11 +517,11 @@ FOREARMS = {"_r": (0.30, -0.80, -0.52), "_l": (-0.5, -0.5, -0.7)}
 def export_arms(target, rig, arms, body):
     """Hands and forearms as the player sees them. The right one is relative to the grip, the left ones to the support point."""
     created = []
-    for name, clip, tail in (("right", "hold_long", "_r"), ("left_long", "hold_long", "_l"), ("left_compact", "hold_compact", "_l"), ("left_short", "hold_short", "_l"), ("left_dual", "hold_dual", "_l")):
+    for name, clip, tail in (("right", "hold_long", "_r"), ("right_melee", "hold_melee", "_r"), ("left_long", "hold_long", "_l"), ("left_compact", "hold_compact", "_l"), ("left_short", "hold_short", "_l"), ("left_dual", "hold_dual", "_l")):
         solved = motion.pose(body, clip, 0.0)
         turned, grip = solved["weapon"]
         support = np.array(motion.HOLDS[clip]["mark"]) if tail == "_l" else np.zeros(3)
-        forearm = np.array(FOREARMS[tail])
+        forearm = np.array(FOREARMS[tail]) if name != "right_melee" else motion.HANDLE_FOREARM
         if tail == "_l" and clip in motion.VIEWS:
             left, forearm = motion.view_hand(body, clip)
             solved = {**solved, **left}

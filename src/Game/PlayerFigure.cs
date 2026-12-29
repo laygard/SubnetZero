@@ -28,6 +28,7 @@ public sealed partial class PlayerFigure : Node3D
 
     /// <summary>If the second hand is closer to the first one than this, the weapon counts as compact.</summary>
     public const float CompactReach = 0.18f;
+    private const int BladeSlot = 3;
     private const float LeanBack = 0.09f;
 
     private const float RunFrom = 2.6f;
@@ -159,7 +160,7 @@ public sealed partial class PlayerFigure : Node3D
             ApplyRole();
         }
 
-        Animate(player, m_Weapon >= 0 && weapons[(byte)m_Weapon].Slot == 1, delta);
+        Animate(player, m_Weapon >= 0 ? weapons[(byte)m_Weapon].Slot : 0, delta);
 
         // Golden ratio steps give well distinguishable colors for any number of players.
         Color color = player.Team != 0 ? WorldView.TeamColor(player.Team) : Color.FromHsv(player.PlayerId * 0.618f % 1f, 0.55f, 0.8f);
@@ -303,8 +304,9 @@ public sealed partial class PlayerFigure : Node3D
         return copy;
     }
 
-    private void Animate(in PlayerSnapshot player, bool longWeapon, float delta)
+    private void Animate(in PlayerSnapshot player, int slot, float delta)
     {
+        bool longWeapon = slot == 1;
         if (m_Placeholder is not null)
         {
             float height = player.Crouching ? PlayerState.CrouchingHeight : PlayerState.StandingHeight;
@@ -355,8 +357,8 @@ public sealed partial class PlayerFigure : Node3D
             return;
         }
 
-        // Characters of older mods do not have the poses for pairs and compact weapons.
-        string hold = HeldWeapon?.LeftMuzzle is not null ? "hold_dual" : !longWeapon ? "hold_short" : HeldWeapon?.SupportHand is { Z: > -CompactReach } ? "hold_compact" : "hold_long";
+        // Characters of older mods do not have the poses for pairs, compact weapons and blades.
+        string hold = slot == BladeSlot ? "hold_melee" : HeldWeapon?.LeftMuzzle is not null ? "hold_dual" : !longWeapon ? "hold_short" : HeldWeapon?.SupportHand is { Z: > -CompactReach } ? "hold_compact" : "hold_long";
         Play(m_Upper, m_Upper?.HasAnimation(hold) == true ? hold : longWeapon ? "hold_long" : "hold_short", 0.2, 1);
     }
 
