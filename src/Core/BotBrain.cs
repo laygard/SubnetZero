@@ -12,9 +12,6 @@ public sealed record BotSkill(float ReactionSeconds, float AimErrorDegrees, floa
     public const int Mixed = 3;
     public const int Hardcore = 4;
 
-    /// <summary>Who scores gets weaker, who falls gets stronger.</summary>
-    public const int Reversed = 5;
-
     public static IReadOnlyList<BotSkill> Levels { get; } =
     [
         new(0.75f, 4.2f, 190, 0.05f, 95),
@@ -28,12 +25,10 @@ public sealed record BotSkill(float ReactionSeconds, float AimErrorDegrees, floa
     public bool Fearless { get; init; }
 
     /// <param name="number">Running number of the bot.</param>
-    /// <param name="lead">Kills minus deaths.</param>
-    public static BotSkill For(int setting, int number, int lead) => setting switch
+    public static BotSkill For(int setting, int number) => setting switch
     {
         Mixed => Levels[number % 3],
         Hardcore => Levels[^1],
-        Reversed => Levels[Math.Clamp(1 - (int)MathF.Round(lead / 2f), 0, Levels.Count - 1)],
         _ => Levels[Math.Clamp(setting, 0, 2)],
     };
 }

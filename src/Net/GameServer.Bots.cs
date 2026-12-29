@@ -66,7 +66,7 @@ public sealed partial class GameServer
         var bot = new Session(this, endPoint, 0, Protocol.RandomId(), NextPlayerId(), UniqueName(name))
         {
             Team = m_Mode.HasTeams ? SmallerTeam() : (byte)0,
-            Brain = new BotBrain(m_Grid, m_Map, m_Weapons, BotSkill.For(Settings.BotSkill, number, 0), m_Random.Next(1, 10000)) { HeadsOnly = Settings.HeadshotOnly },
+            Brain = new BotBrain(m_Grid, m_Map, m_Weapons, BotSkill.For(Settings.BotSkill, number), m_Random.Next(1, 10000)) { HeadsOnly = Settings.HeadshotOnly },
             BotNumber = number,
         };
         m_Sessions[endPoint] = bot;
@@ -105,12 +105,13 @@ public sealed partial class GameServer
             }
 
             BotBrain brain = bot.Brain!;
+            // The host may have changed them in the meantime.
+            brain.Skill = BotSkill.For(Settings.BotSkill, bot.BotNumber);
+            brain.HeadsOnly = Settings.HeadshotOnly;
             if (bot.ThinkingLife != bot.Life)
             {
                 bot.ThinkingLife = bot.Life;
                 brain.Restart();
-                brain.Skill = BotSkill.For(Settings.BotSkill, bot.BotNumber, bot.Kills - bot.Deaths);
-                brain.HeadsOnly = Settings.HeadshotOnly;
                 bot.Seen.Clear();
             }
 

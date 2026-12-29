@@ -53,7 +53,7 @@ public sealed class UserSettings
     public int HostBots { get; set; } = 8;
     public bool HostBotsFillUp { get; set; } = true;
 
-    /// <summary>0 = easy, 1 = medium, 2 = hard, 3 = mixed, 4 = hardcore, 5 = reversed.</summary>
+    /// <summary>0 = easy, 1 = medium, 2 = hard, 3 = mixed, 4 = hardcore.</summary>
     public int HostBotSkill { get; set; } = 1;
 
     /// <summary>Maps that follow one after the other, in this order.</summary>
@@ -82,6 +82,9 @@ public sealed class UserSettings
     /// <summary>How long the fallen stay on the ground. 0 lets them vanish at once.</summary>
     public int CorpseSeconds { get; set; } = 20;
     public int MaxCorpses { get; set; } = 16;
+
+    /// <summary>How long empty cases stay on the ground. 0 lets them vanish soon after they have landed.</summary>
+    public int CaseSeconds { get; set; } = 60;
 
     /// <summary>How many of 100 deaths look or sound less serious.</summary>
     public int FunnyFallPercent { get; set; } = 15;
@@ -179,6 +182,7 @@ public sealed class UserSettings
         settings.Quality = Math.Clamp(settings.Quality, 0, 2);
         settings.Blood = Math.Clamp(settings.Blood, 0, 4);
         settings.CorpseSeconds = Math.Clamp(settings.CorpseSeconds, 0, 300);
+        settings.CaseSeconds = Math.Clamp(settings.CaseSeconds, 0, 300);
         settings.MaxCorpses = Math.Clamp(settings.MaxCorpses, 0, 64);
         settings.FunnyFallPercent = Math.Clamp(settings.FunnyFallPercent, 0, 100);
         settings.ScreamPercent = Math.Clamp(settings.ScreamPercent, 0, 100);
@@ -190,7 +194,7 @@ public sealed class UserSettings
         settings.HostRules ??= [];
         settings.HostMaps ??= [];
         settings.HostBots = Math.Clamp(settings.HostBots, 0, 64);
-        settings.HostBotSkill = Math.Clamp(settings.HostBotSkill, 0, BotSkill.Reversed);
+        settings.HostBotSkill = Math.Clamp(settings.HostBotSkill, 0, BotSkill.Hardcore);
         settings.PlayerKey = settings.PlayerKey == 0 ? (ulong)Random.Shared.NextInt64(1, long.MaxValue) : settings.PlayerKey;
         settings.ActionKeys ??= [];
         settings.FixLoadouts();

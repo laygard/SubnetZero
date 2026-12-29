@@ -160,13 +160,16 @@ public sealed partial class Main
                 }
             })) { Control = new MenuControl(ControlKind.Slider, $"{m_Settings.HostBots}") { Share = m_Settings.HostBots / 32f, Slide = share => ChangeBots((int)MathF.Round(share * 32) - m_Settings.HostBots), Turn = ChangeBots }, Help = HelpOf("bots.count") },
             ToggleItem("bots.fill", m_Settings.HostBotsFillUp, value => m_Settings.HostBotsFillUp = value),
-            ChoiceItem("bots.skill", [Loca.Text("bots.easy"), Loca.Text("bots.medium"), Loca.Text("bots.hard"), Loca.Text("bots.mixed"), Loca.Text("bots.hardcore"), Loca.Text("bots.reversed")], m_Settings.HostBotSkill, index => m_Settings.HostBotSkill = index),
+            ChoiceItem("bots.skill", m_Skills.Select(skill => Loca.Text(skill.Key)).ToList(), Array.FindIndex(m_Skills, skill => skill.Level == m_Settings.HostBotSkill), index => m_Settings.HostBotSkill = m_Skills[index].Level),
         ],
         CloseHostPage,
         null,
         () => Loca.Text("bots.note")));
 
-    private string SkillName() => Loca.Text(m_Settings.HostBotSkill switch { 0 => "bots.easy", 1 => "bots.medium", 2 => "bots.hard", 3 => "bots.mixed", 4 => "bots.hardcore", _ => "bots.reversed" });
+    /// <summary>From weak to strong, and a mixture at the end.</summary>
+    private static readonly (int Level, string Key)[] m_Skills = [(0, "bots.easy"), (1, "bots.medium"), (2, "bots.hard"), (BotSkill.Hardcore, "bots.hardcore"), (BotSkill.Mixed, "bots.mixed")];
+
+    private string SkillName() => Loca.Text(m_Skills.First(skill => skill.Level == m_Settings.HostBotSkill).Key);
 
     /// <summary>Rules can be changed before the start and, by the host, during the game.</summary>
     private void CloseHostPage()

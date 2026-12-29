@@ -92,7 +92,7 @@ public sealed partial class GameSession : Node3D
         m_Client = client;
         m_Host = host;
         m_Settings = settings;
-        m_Loose = new LooseParts(PlayLoose);
+        m_Loose = new LooseParts(PlayLoose) { CaseSeconds = settings.CaseSeconds };
         m_ViewModel.MagazineFell += (part, place, center, height) => m_Loose.Drop(part, place, center, height, OwnVelocity + new Vector3(0, -0.6f, 0));
         m_ViewModel.CasesPoured += (kind, count, from, direction) => m_Loose.Pour(kind, count, from, direction + OwnVelocity);
         m_Hud = new Hud(settings);
@@ -296,6 +296,7 @@ public sealed partial class GameSession : Node3D
     {
         m_World.SetQuality(m_Settings.Quality);
         m_Hud.ApplySettings();
+        m_Loose.CaseSeconds = m_Settings.CaseSeconds;
     }
 
     private void ShowMessages()

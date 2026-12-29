@@ -37,7 +37,7 @@ internal static class ExampleConfig
         [
             (nameof(GameSettings.Bots), "Not more than maxPlayers."),
             (nameof(GameSettings.BotsFillUp), "true: \"bots\" counts players and bots together, a bot leaves for everybody who joins."),
-            (nameof(GameSettings.BotSkill), "0 easy, 1 medium, 2 hard, 3 mixed, 4 hardcore, 5 reversed: who scores gets weaker, who falls gets stronger."),
+            (nameof(GameSettings.BotSkill), "0 easy, 1 medium, 2 hard, 3 mixed, 4 hardcore."),
         ]),
         ("Match",
         [
