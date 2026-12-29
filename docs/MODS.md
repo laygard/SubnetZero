@@ -523,6 +523,7 @@ Objekte haben `id`, `position()`, `set_position(p)`, `velocity()`, `set_velocity
 
 - `match.teams()` ist 0 oder 2. Die Teams haben die Nummern 1 (Blau) und 2 (Rot).
 - `match.finish(sieger)` nimmt die Id eines Spielers, bei zwei Teams die Nummer des Teams, 0 heißt unentschieden.
+- `match.show_last_kill()` zeigt allen den letzten Abschuss aus der Sicht des Schützen. Ruf es auf, wenn eine Runde entschieden ist, direkt nach dem Beginn der nächsten Phase. Die Wiederholung passt sich an die Länge dieser Phase an, bis zum Ende kann niemand verletzt werden. Bei `match.finish` passiert es von selbst.
 - `match.phase(name, 0)` hat kein Ende. Gibt es einen Text `phase.<name>`, steht er oben am Bildschirm.
 
 ### Spieler
@@ -584,6 +585,7 @@ end)
 | `bots` | `false`, wenn Bots den Modus nicht spielen können. Der Host kann dann keine hinzufügen |
 | `character` | Alle tragen diese Figur, egal was sie gewählt haben |
 | `secret` | Niemand erfährt während des Matches, wer wen getroffen hat: keine Meldungen, keine Zahlen in der Spielerliste, und auch im Netzwerk wird nichts davon verschickt |
+| `killCam` | `"death"`: Wer stirbt, sieht den Tod aus der Sicht des Schützen. `"roundEnd"`: nur der letzte Abschuss für alle, wenn alles entschieden ist. `"off"`: nie. Ohne Angabe gilt `death` in Modi mit `respawn` und sonst `roundEnd`. Mit `secret` gibt es während der Runde nie eine Wiederholung, auch wenn der Host sie einschaltet |
 | `corpses` | `false`, wenn das Skript selbst Leichen hinlegt wie in TTT. Sonst bleiben Gefallene eine Weile liegen. Das ist nur Dekoration auf jedem Rechner für sich: Skripte sehen sie nicht, und sie halten niemanden auf. `game.clear_field()` räumt sie weg |
 | `settings` | Zahlen, die der Host ändern kann: `{ "id": "round_time", "nameKey": "…", "default": 105, "min": 15, "max": 3600 }`. Sie erscheinen von selbst im Menü „Regeln“. Die kurze Erklärung dazu steht in der Sprachdatei unter demselben Schlüssel mit `_help` am Ende. Ohne sie bleibt die Erklärung leer. Namen der allgemeinen Regeln wie `max_health` oder `speed` sind schon vergeben. Eine Einstellung mit der Id `shop` (0 oder 1) lässt den Host wählen: Bei 1 gibt es Geld und Laden, bei 0 freie Waffenwahl. `shop`, `freeWeapons` und `drops` richten sich dann danach. Ohne eigene Einstellungen zeigt das Menü „Kills bis zum Sieg“ und „Zeit in Minuten“ |
 
@@ -618,7 +620,7 @@ Fertige Regelsätze liegen in `presets/`:
 { "id": "meine_mod:schnell", "nameKey": "preset.schnell", "mode": "base:tactical", "rules": { "win_rounds": 3 }, "bannedWeapons": [] }
 ```
 
-Ohne `mode` passt eine Voreinstellung zu allen Modi. `rules` nimmt die Einstellungen des Modus und die allgemeinen: `max_health`, `respawn_time`, `spawn_protection`, `friendly_fire`, `fall_damage`, `time_of_day`, `speed`, `gravity`, `jump`, `mod_speed` und `mod_wait`.
+Ohne `mode` passt eine Voreinstellung zu allen Modi. `rules` nimmt die Einstellungen des Modus und die allgemeinen: `max_health`, `respawn_time`, `spawn_protection`, `friendly_fire`, `fall_damage`, `time_of_day`, `speed`, `gravity`, `jump`, `kill_cam` (0 aus, 1 wie der Modus es will, 2 immer), `kill_cam_time`, `mod_speed` und `mod_wait`.
 
 ### Geheimnisse
 

@@ -2,6 +2,16 @@
 
 Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 
+## Phase 15: Version 0.13.0
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Kill-Cam: Wer schneidet | Der Server nimmt auf, schneidet und schickt sie nur dem, der sie sehen darf. Darin steht nur, wen der Schütze ohne Wand dazwischen sehen konnte | Ein veränderter Client kann nichts herausholen, was nicht verschickt wurde. |
+| Kill-Cam: Taktik-Modus | Nach dem eigenen Tod aus, am Ende der Runde der letzte Abschuss für alle. Der Host kann sie einschalten | Wer tot ist, sitzt neben Lebenden und könnte die Stellung des Schützen verraten. |
+| Kill-Cam: TTT und Prop Hunt | Nur am Ende der Runde, in TTT auch auf Wunsch des Hosts nicht früher | Sie würde Mörder und Verstecke zeigen. |
+| Kill-Cam: Zeit | Volle Länge verschiebt den eigenen Neustart, die Überspringen-Taste holt ihn sofort zurück. „Kurz“ passt in die normale Wartezeit | 1,5 s reichen kaum für ein Bild, aber niemand soll warten müssen. |
+| Letzter Abschuss | Bis er vorbei ist, kann niemand verletzt werden | Niemand soll sterben, während alle zuschauen. |
+
 ## Phase 13: Version 0.12.0
 
 | Thema | Entscheidung | Grund |
