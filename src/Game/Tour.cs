@@ -99,6 +99,7 @@ internal sealed class Tour(Main main, bool isShort, string role)
     private string m_WaitForPhase = "";
     private Func<GameClient, bool>? m_WaitFor;
     private double m_Patience;
+    private Action? m_Always;
     private readonly Queue<(double Seconds, Action Action)> m_MenuSteps = new();
     private bool m_MenusPlanned;
     private Thread? m_Thread;
@@ -160,6 +161,7 @@ internal sealed class Tour(Main main, bool isShort, string role)
             m_Thread.Start();
         }
 
+        m_Always?.Invoke();
         if ((m_Wait -= delta) > 0 || (m_WaitForPhase.Length > 0 && session.Client.Phase != m_WaitForPhase))
         {
             return false;
@@ -607,31 +609,32 @@ internal sealed class Tour(Main main, bool isShort, string role)
         void Step(double seconds, Action action) => m_Steps.Enqueue((seconds, action));
         void WaitFor(Func<GameClient, bool> what) => Step(0, () => (m_WaitFor, m_Patience) = (what, 60));
 
-        static Vector3? Lying(GameClient client) => client.Markers.FirstOrDefault(marker => marker.Id.StartsWith("flag_", StringComparison.Ordinal) && marker.Radius == 0 && marker.Player == 0)?.Position;
+        static Vector3? Lying(GameClient client) => client.Markers.FirstOrDefault(marker => marker.Label.Contains("flag.name_", StringComparison.Ordinal) && marker.Radius == 0 && marker.Player == 0)?.Position;
         static PlayerSnapshot? Carrier(GameClient client)
         {
             List<PlayerSnapshot> carriers = client.GetRemotePlayers().Where(player => player.Alive && client.GetWorn(player.PlayerId).Count > 0).ToList();
             return carriers.Count > 0 ? carriers[0] : null;
         }
 
-        void Follow(float turn, float distance, float height)
+        // In every picture anew, somebody who carries a flag is in a hurry.
+        void Follow(float turn, float distance, float height) => m_Always = () =>
         {
             if (Carrier(main.Session!.Client) is PlayerSnapshot carrier)
             {
                 float yaw = carrier.Yaw + turn;
                 LookAtPlace(carrier.Position + new Vector3(0, 1.3f, 0), new Vector3(MathF.Sin(yaw) * distance, height, MathF.Cos(yaw) * distance));
             }
-        }
+        };
 
         WaitFor(client => client.Markers.Count > 0);
         Step(1.5, () => (m_Slot, m_LookAtHill) = (1, true));
         Step(0.2, () => screenshot("start"));
         for (int team = 1; team <= 2; team++)
         {
-            string id = $"flag_{team}";
+            string id = $"name_{team}";
             Step(0.6, () =>
             {
-                if (main.Session!.Client.Markers.FirstOrDefault(marker => marker.Id == id) is MarkerMessage flag)
+                if (main.Session!.Client.Markers.FirstOrDefault(marker => marker.Label.EndsWith(id, StringComparison.Ordinal)) is MarkerMessage flag)
                 {
                     LookAtPlace(flag.Position + new Vector3(0, 1.2f, 0), Inwards(flag.Position) * 4.5f + new Vector3(0, 0.8f, 0));
                 }
@@ -641,7 +644,6 @@ internal sealed class Tour(Main main, bool isShort, string role)
 
         WaitFor(client => Carrier(client) is not null);
         Step(0.3, () => Follow(0.25f, 3.2f, 0.7f));
-        Step(0, () => Follow(0.25f, 3.2f, 0.7f));
         Step(0.1, () => screenshot("carrier"));
         WaitFor(client => Carrier(client) is not null);
         Step(0.05, () => Follow(1.5f, 3.4f, 0.4f));
@@ -649,6 +651,7 @@ internal sealed class Tour(Main main, bool isShort, string role)
         WaitFor(client => Lying(client) is not null);
         Step(0.4, () =>
         {
+            m_Always = null;
             if (Lying(main.Session!.Client) is Vector3 place)
             {
                 LookAtPlace(place + new Vector3(0, 1, 0), Inwards(place) * 4.5f + new Vector3(0, 1.2f, 0));

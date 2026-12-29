@@ -2,6 +2,14 @@
 
 Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 
+## Phase 15: Capture the Flag, Effekte
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Capture the Flag: Stellen | Zonen `flag_1` und `flag_2`, sonst die Seiten der Teams, sonst die beiden Enden der Map | Läuft auf jeder Map, auch auf denen aus Mods. |
+| Capture the Flag: Träger | Alle sehen, wo er ist | Sonst versteckt er sich, und die anderen suchen nur noch. |
+| Capture the Flag: Neustart | 5 Sekunden als Standard dieses Modus | Sofort neue Verteidiger lassen niemanden durch. Der Host kann es ändern. |
+
 ## Phase 13: Version 0.12.0
 
 | Thema | Entscheidung | Grund |
