@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from modeling import *  # noqa: E402,F403
 from modeling import bake  # noqa: E402
 
-GAP = 0.0045  # between two panels
+GAP = 0.006  # between two panels
 
 
 # ---------- Curves ----------
@@ -177,6 +177,7 @@ class Body:
         """The same part on both sides. build works on the side with x > 0. A part name with {} becomes _r and _l."""
         for side in (1, -1):
             other = Body()
+            other.side = side
             build(other, *args, **options)
             for name, items in other.parts.items():
                 for points, faces, corner, material, flat in items:
@@ -202,10 +203,10 @@ class Body:
 
     # ----- Sheet metal -----
 
-    def panel(self, face, outline, material, holes=(), depth=0.0, lip=0.014, gap=GAP, round_=0.0025, part="body", grid=0.16, both=False, fine=7.0, joined=None):
+    def panel(self, face, outline, material, holes=(), depth=0.0, lip=0.014, gap=GAP, round_=0.0025, part="body", grid=0.16, both=False, fine=9.0, joined=None, creases=None):
         """Sheet with rounded edges that turn inwards. The outline is the middle of the gap around it.
 
-        joined are points of the outline where another sheet goes on without a gap.
+        joined are points of the outline where another sheet goes on without a gap. creases are points along folds of the surface.
         """
         outline = np.asarray(outline, float)
         loops = [shrink(outline, gap / 2)] + [shrink(hole, -gap / 2 if gap else 0) for hole in holes]
@@ -215,7 +216,7 @@ class Body:
             joined = np.asarray(joined, float)
             plain = np.array([np.min(((joined - p) ** 2).sum(1)) < 1e-10 for p in outline])
             loops[0][plain], inner[0][plain] = outline[plain], outline[plain]
-        flat, faces = fill(face, inner, grid, fine)
+        flat, faces = fill(face, inner, grid, fine, creases)
         self.add(face.points(flat, depth), faces, material, face.normals(flat), flat, part, both)
         if lip <= 0:
             return
@@ -238,7 +239,7 @@ class Body:
                     faces += [(a, b, c), (a, c, d)]
             self.add(points, faces, material, normals, uv, part)
 
-    def strip(self, a, b, material, steps=6, pull=1.0, part="body", ends=0.0, offset=0.0, both=False, s0=0.0, s1=1.0):
+    def strip(self, a, b, material, steps=6, pull=1.0, part="body", ends=0.0, offset=0.0, both=False, s0=0.0, s1=1.0, shift=(0, 0, 0)):
         """Rounded sheet between the edges of two surfaces. a and b are (points, directions away from their sheet, normals)."""
         (pa, ta, na), (pb, tb, nb) = a, b
         wide = np.linalg.norm(pb - pa, axis=1, keepdims=True) * pull
@@ -257,7 +258,7 @@ class Body:
                 n = na
             elif t > 1 - 1e-6:
                 n = nb
-            rows.append((p - n * offset, n))
+            rows.append((p - n * offset + shift, n))
         points, normals = np.concatenate([r[0] for r in rows]), np.concatenate([r[1] for r in rows])
         length = np.concatenate(([0], np.cumsum(np.linalg.norm(np.diff(pa, axis=0), axis=1))))
         uv = np.concatenate([np.stack((length, np.full(count, t * float(wide.mean()))), 1) for t in ts])
@@ -341,8 +342,8 @@ class Body:
             faces += [(0, k + 1, k) for k in range(1, sides - 1)] + [((count - 1) * sides, (count - 1) * sides + k, (count - 1) * sides + k + 1) for k in range(1, sides - 1)]
         self.add(np.array(rings).reshape(-1, 3), faces, material, part=part, crease=50)
 
-    def turned(self, center, profile, material, axis="x", sides=40, part="body", crease=32, closed=False, start=0.0, sweep=360.0):
-        """Turned part. profile is a list of (along the axis, radius)."""
+    def turned(self, center, profile, material, axis="x", sides=40, part="body", crease=32, closed=False, start=0.0, sweep=360.0, bowl=False):
+        """Turned part. profile is a list of (along the axis, radius). A bowl is seen from inside."""
         full = sweep >= 360
         columns = sides if full else sides + 1
         angles = np.radians(start + sweep * np.arange(columns) / sides)
@@ -363,6 +364,9 @@ class Body:
                     faces.append((a, b, c) if profile[n][1] > 1e-6 else (a, b, c))
                 if profile[n][1] > 1e-6:
                     faces.append((a, c, d))
+        faces = np.array(faces)
+        if (volume(points - np.asarray(center, float), faces) < 0) != bowl:
+            faces = faces[:, ::-1]
         self.add(points, faces, material, part=part, crease=crease)
 
     # ----- Result -----
@@ -469,7 +473,7 @@ def smooth_normals(points, faces, angle):
     return result
 
 
-def fill(face, loops, grid, fine):
+def fill(face, loops, grid, fine, creases=None):
     """Triangles inside of outlines, more of them where the surface bends."""
     outline = np.concatenate(loops)
     edges, start = [], 0
@@ -493,6 +497,14 @@ def fill(face, loops, grid, fine):
     extra = extra[valid(extra)] if len(extra) else extra
     if len(extra):
         extra = extra[clear(extra, outline, grid * 0.35)]
+    lines_ = []
+    if creases is not None and fine > 0:
+        lines_ = np.asarray(creases, float)
+        lines_ = lines_[valid(lines_)]
+        lines_ = lines_[clear(lines_, outline, 0.008)] if len(lines_) else lines_
+        if len(lines_) and len(extra):
+            extra = extra[clear(extra, lines_, grid * 0.3)]
+        extra = np.concatenate((extra, lines_)) if len(extra) else lines_
     for turn in range(5):
         points = np.concatenate((outline, extra)) if len(extra) else outline
         found, _, faces, sources, _, _ = delaunay_2d_cdt([Vector(p) for p in points], edges, [], 0, 1e-7, True)
@@ -513,6 +525,9 @@ def fill(face, loops, grid, fine):
             new = new[valid(new)]
         if len(new):
             new = new[clear(new, points, 0.006)]
+        if len(new) and creases is not None and len(lines_):
+            # The rows along a fold are enough, more points would only disturb them.
+            new = new[clear(new, lines_, 0.058)]
         if not len(new):
             break
         extra = np.concatenate((extra, new)) if len(extra) else new
@@ -715,7 +730,7 @@ def materials(paint, **options):
 
 # ---------- Parts that every vehicle needs ----------
 
-def wheel(body, m, center, radius, width, rim, part="body", style="holes", side=1, sides=44, flat=0.0, lugs=False, hub="steel", bolts=4, rim_material="steel"):
+def wheel(body, m, center, radius, width, rim, part="body", style="holes", side=1, sides=34, flat=0.0, lugs=False, hub="steel", bolts=4, rim_material="steel"):
     """Wheel that looks towards +X. rim is the radius of the steel. side -1 turns it around."""
     b = Body()
     w = width / 2
@@ -725,9 +740,9 @@ def wheel(body, m, center, radius, width, rim, part="body", style="holes", side=
     if lugs:
         tread = [(w * 0.4, radius * 0.985), (0, radius * 0.985), (-w * 0.4, radius * 0.985)]
     else:
-        for k in (0.52, 0.18, -0.18, -0.52):
+        for k in (0.42, 0.0, -0.42):
             groove = 0.035
-            tread += [(w * (k + groove), radius), (w * (k + groove * 0.7), radius - 0.007), (w * (k - groove * 0.7), radius - 0.007), (w * (k - groove), radius)]
+            tread += [(w * (k + groove), radius), (w * k, radius - 0.008), (w * (k - groove), radius)]
     b.turned((0, 0, 0), wall + tread + [(-a, r) for a, r in reversed(wall)], m["tyre"], sides=sides, crease=38)
     if lugs:
         count = 18
@@ -741,7 +756,7 @@ def wheel(body, m, center, radius, width, rim, part="body", style="holes", side=
     lip = w * 0.86
     steel = m[rim_material]
     b.turned((0, 0, 0), [(lip - 0.012, rim * 0.93), (lip - 0.002, rim * 0.945), (lip + 0.004, rim * 0.985), (lip - 0.001, rim * 1.01), (lip - 0.008, rim * 1.012)], steel, sides=sides, crease=60)
-    b.turned((0, 0, 0), [(-lip, rim * 0.96), (-w * 0.2, rim * 0.86), (lip - 0.03, rim * 0.875), (lip - 0.012, rim * 0.93)], steel, sides=sides, crease=60)
+    b.turned((0, 0, 0), [(-lip, rim * 0.96), (-w * 0.2, rim * 0.86), (lip - 0.03, rim * 0.875), (lip - 0.012, rim * 0.93)], steel, sides=sides, crease=60, bowl=True)
     deep = lip - 0.012
     profile = soft([(0, -0.012), (rim * 0.30, -0.012), (rim * 0.36, -0.030), (rim * 0.50, -0.034), (rim * 0.72, -0.004), (rim * 0.83, -0.014), (rim * 0.93, -0.055)], rim * 0.045)
     disc = Face("x", lambda y, z: deep + profile(np.hypot(y, z)))
@@ -756,7 +771,7 @@ def wheel(body, m, center, radius, width, rim, part="body", style="holes", side=
         for k in range(10):
             a = 2 * math.pi * (k + 0.5) / 10
             holes.append(np.array([(rim * r * math.cos(a + t / r), rim * r * math.sin(a + t / r)) for r, t in ((0.70, -0.07), (0.70, 0.07), (0.76, 0.1), (0.82, 0.08), (0.82, -0.08), (0.76, -0.1))]))
-    b.panel(disc, round_, steel, holes, gap=0, lip=0.012 if holes else 0, round_=0.002, grid=rim * 0.3, fine=14)
+    b.panel(disc, round_, steel, holes, gap=0, lip=0.012 if holes else 0, round_=0.002, grid=rim * 0.4, fine=24)
     b.turned((deep - 0.055, 0, 0), [(0, rim * 0.88), (0.001, 0.0)], m["dark"], sides=24)
     for k in range(bolts):
         a = 2 * math.pi * (k + 0.25) / bolts
@@ -776,6 +791,100 @@ def wheel(body, m, center, radius, width, rim, part="body", style="holes", side=
             points[:, 2] -= flat
             corner = smooth_normals(points, faces, 38)
         body.parts.setdefault(part, []).append((points + np.asarray(center, float), faces, corner, material, uv))
+
+
+
+def flip(b):
+    """The last part that was added is seen from its other side."""
+    points, faces, corner, material, uv = b.parts["body"][-1]
+    b.parts["body"][-1] = (points, faces[:, ::-1], -corner[:, ::-1], material, uv)
+
+
+
+def clean(points):
+    """Without points that lie on each other."""
+    kept = []
+    for p in np.asarray(points, float):
+        if not kept or np.linalg.norm(p - kept[-1]) > 0.0008:
+            kept.append(p)
+    if np.linalg.norm(kept[0] - kept[-1]) < 0.0008:
+        kept.pop()
+    return np.array(kept)
+
+
+
+def mirrored(points):
+    """Closed outline from its right half, which begins and ends near the middle."""
+    points = np.asarray(points, float)
+    return np.concatenate((points, points[::-1] * (-1, 1)))
+
+
+
+def flip_if(b, eye):
+    """A bowl is seen from its open side."""
+    points, faces, corner, material, uv = b.parts["body"][-1]
+    middle_ = points[faces].mean(1)
+    if ((np.asarray(eye) - middle_) * corner.mean(1)).sum(1).mean() < 0:
+        flip(b)
+
+
+def wheel_arch(b, m, side, y, axle, radius, low, inner=0.46, material="paint", lip=0.0065):
+    """Folded edge around a wheel and the dark house behind it."""
+    start = math.degrees(math.asin((low - axle) / radius))
+    spot = side.points(np.array(arc((y, axle), radius - 0.001, start, 180 - start, 26)))
+    out = np.repeat([[1.0, 0, 0]], len(spot), 0)
+    b.sweep(spot, [(-0.03, -0.001), (lip - 0.001, -0.001), (lip + 0.001, 0.004), (lip, 0.013), (0.000, 0.021), (-0.03, 0.021)], m[material], outward=out, up=(0, 0, 1), caps=False)
+    outer = float(spot[:, 0].min()) - 0.03
+    b.turned((0, y, axle), [(outer, radius + 0.004), (inner, radius + 0.015), (inner - 0.001, 0.0)], m["dark"], sides=20, start=-10, sweep=200, bowl=True)
+
+
+def handle(b, m, side, y, z, wide=0.17):
+    """Shell in the door and the flap in it."""
+    x = float(side.points([(y, z)])[0, 0])
+    w = wide / 2
+    b.panel(side, rounded([(y - w, z - 0.022), (y - w, z + 0.022), (y + w, z + 0.022), (y + w, z - 0.022)], 0.012, 0.08), m["plastic"], depth=-0.004, gap=0, lip=0.006)
+    b.block((x + 0.011, y, z + 0.005), (0.016, wide - 0.028, 0.021), m["plastic"], 0.006)
+
+
+def wiper(b, m, face, root, tip, blade, axis="z"):
+    """Arm from the root to the middle of the blade, all as places on the glass."""
+    def on(p, up):
+        return Vector(face.points([p])[0] + face.normals([p])[0] * up)
+    b.turned(on(root, 0.010), [(-0.02, 0.014), (0.006, 0.014), (0.012, 0.009), (0.012, 0)], m["plastic"], axis, 12)
+    mid = np.asarray(blade[len(blade) // 2], float)
+    root = np.asarray(root, float)
+    b.pipe([on(root, 0.018), on(root * 0.7 + mid * 0.3, 0.022), on(mid, 0.013)], 0.0055, m["plastic"], 6)
+    b.pipe([on(p, 0.008) for p in blade], 0.0045, m["rubber"], 6)
+
+
+def pick(edge, i, j):
+    return tuple(v[i:j] for v in edge)
+
+
+def round_lamp(b, m, face, place, radius, part, ring_="chrome", deep=0.6, lens="lens"):
+    """Round headlight with a ring, on the nose."""
+    x, z = place
+    y = float(face.points([place])[0, 1])
+    b.turned((x, y - 0.006, z), [(0.0, radius * 0.93), (-radius * deep * 0.3, radius * 0.86), (-radius * deep * 0.75, radius * 0.6), (-radius * deep, radius * 0.25), (-radius * deep, 0)], m["reflector"], "y", 24)
+    flip_if(b, (x, y + 0.5, z))
+    b.turned((x, y - radius * deep, z), [(-0.004, radius * 0.18), (radius * 0.3, radius * 0.18), (radius * 0.38, radius * 0.1), (radius * 0.38, 0)], m["chrome"], "y", 10)
+    b.turned((x, y, z), [(-0.03, radius * 1.1), (0.004, radius * 1.1), (0.011, radius * 1.05), (0.010, radius * 0.97), (-0.012, radius * 0.93)], m[ring_], "y", 28)
+    b.turned((x, y - 0.002, z), [(0.0, radius * 0.96), (radius * 0.10, radius * 0.7), (radius * 0.16, radius * 0.35), (radius * 0.175, 0)], m[lens], "y", 24, part=part)
+
+
+def window(b, m, face, hole, part, seal=0.014, grid=0.16, proud=-0.001, frame="rubber"):
+    """Glass with a rubber seal in a hole of a panel."""
+    inner = shrink(hole, seal)
+    b.panel(face, shrink(hole, -0.003), m[frame], [inner], depth=proud, gap=0, lip=0.009, round_=0.0015)
+    b.panel(face, shrink(inner, -0.004), m["glass"], depth=proud + 0.006, lip=0, gap=0, part=part, grid=grid)
+
+
+def bumper(b, m, half, section, material, front=True, crease=28, part="body"):
+    """Along the plan of one half (x, y), from the side to the middle."""
+    half = np.asarray(half, float)
+    path = np.concatenate((half, half[-2::-1] * (-1, 1)))
+    path = path if front else path[::-1]
+    b.sweep(np.column_stack((path, np.zeros(len(path)))), section, m[material], crease=crease, part=part)
 
 
 def letters(body, text, place, size, material, turn=0.0, tilt=0.0, part="body"):
