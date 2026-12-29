@@ -4,6 +4,7 @@ import math
 from mathutils import Matrix, Vector
 
 from weapon_parts import *  # noqa: F403
+from weapons_heavy import drum_window
 
 
 def wood_stock(m, material="wood", toe=-0.094, comb=0.034, end=-0.366, front=-0.045, width=0.041, wrist=0.031, knob=-0.056, checker="checker", top=0.046):
@@ -125,18 +126,19 @@ def shotgun_auto(m):
     lower = body([S(-0.136, 0.0245, 0.0345, 0.038, 0.002, 0.034, 0.006), S(-0.1, 0.0155, 0.0345, 0.0395, 0.002, 0.0355, 0.006), S(-0.03, 0.0118, 0.0345, 0.0395, 0.002, 0.0355, 0.006), S(0.069, 0.0118, 0.0345, 0.0395, 0.002, 0.0355, 0.006), S(0.076, -0.004, 0.0345, 0.0425, 0.002, 0.041, 0.006), S(0.152, -0.006, 0.0345, 0.0425, 0.002, 0.041, 0.006), S(0.172, 0.009, 0.0345, 0.0415, 0.002, 0.0375, 0.006)], m["polymer"], steps=3)
     parts += [lower, joint(-0.136, 0.0348, 0.172, 0.0348, 0.0222, m), pin(0.162, 0.0275, 0.0205, m, 0.0036), pin(-0.118, 0.0282, 0.0194, m, 0.0036), pin(0.02, 0.023, 0.0193, m, 0.0026), selector(-0.018, 0.0235, 0.0192, m, -70, 0.021), button(0.0665, 0.0205, 0.0192, m, 1, 0.01, 0.009)]
     parts += [grip(m, "polymer", 0.0178, 0.106, 16, 0.0305, 0.0435, "stipple"), trigger_set(0.0175, 0.0118, m, "polymer", reach=0.0605, thick=0.0042, guard_width=0.0155)]
-    # Drum: ribbed shell, cover plate with rivets and a winding key
-    cy, cz, r = 0.1135, -0.071, 0.0655
-    shell_ = lathe([(-0.0275, r - 0.006), (-0.0265, r - 0.003), (-0.0235, r - 0.0004), (-0.0215, r), (0.0215, r), (0.0235, r - 0.0004), (0.0265, r - 0.003), (0.0275, r - 0.006)], 0, m["polymer"], sides=40)
-    cut(shell_, *[move(box((0, 0, r), (0.0095, 0.034, 0.0036), None, 0.0), Matrix.Rotation(math.radians(20 * i), 4, "Y")) for i in range(18) if i not in (0, 1, 17)])
-    parts.append(move(shell_, Matrix.Translation((0, cy, cz)) @ Matrix.Rotation(math.radians(-90), 4, "Z")))
-    for side in (-1, 1):
-        cover = lathe([(0.026, r - 0.0085), (0.0282, r - 0.009), (0.0287, r - 0.0098), (0.0287, 0.0355), (0.0276, 0.0345), (0.0276, 0.0205), (0.0295, 0.0195), (0.0305, 0.0175), (0.0305, 0.004), (0.029, 0.0035)], 0, m["park"], sides=36)
-        parts.append(move(cover, Matrix.Translation((0, cy, cz)) @ Matrix.Rotation(math.radians(-90 * side), 4, "Z")))
+    # Drum: the shells lie along the barrel, so it is round from the front and narrow from the side. Ribbed shell, cover plates with rivets and a winding key
+    cy, cz, r = 0.1135, -0.0825, 0.0655
+    shell_ = lathe([(-0.0315, r - 0.006), (-0.0305, r - 0.003), (-0.0275, r - 0.0004), (-0.0255, r), (0.0255, r), (0.0275, r - 0.0004), (0.0305, r - 0.003), (0.0315, r - 0.006)], 0, m["polymer"], sides=48)
+    cut(shell_, *[move(box((0, 0, r), (0.0095, 0.04, 0.0036), None, 0.0), Matrix.Rotation(math.radians(20 * i), 4, "Y")) for i in range(18) if i not in (0, 1, 17, 11, 12, 13, 14)])
+    parts += [move(shell_, Matrix.Translation((0, cy, cz))), *drum_window(m, cy, cz, r, 0.0245, 3, 0.0095, "red", 8)]
+    for end in (-1, 1):
+        turn = Matrix.Translation((0, cy, cz)) @ Matrix.Rotation(math.radians(0 if end > 0 else 180), 4, "Z")
+        cover = lathe([(0.03, r - 0.0085), (0.0322, r - 0.009), (0.0327, r - 0.0098), (0.0327, 0.0355), (0.0316, 0.0345), (0.0316, 0.0205), (0.0335, 0.0195), (0.0345, 0.0175), (0.0345, 0.004), (0.033, 0.0035)], 0, m["park"], sides=40)
+        parts.append(move(cover, turn))
         for i in range(8):
-            a = math.radians(45 * i + 22)
-            parts.append(sideways_peg(side, cy + 0.0462 * math.cos(a), cz + 0.0462 * math.sin(a), 0.0286, 0.0026, m["steel"], 10, 0.0011))
-    parts += [box((0.0325, cy, cz), (0.0062, 0.034, 0.0085), m["park"], 0.0016), body([S(cy - 0.0325, -0.034, 0.008, 0.0345, 0.004), S(cy + 0.0325, -0.034, 0.008, 0.0345, 0.004)], m["polymer"], cap=0.002)]
+            rivet = lathe([(0.031, 0.0026), (0.0334, 0.0026), (0.0338, 0.0021)], 0.0462, m["steel"], sides=10)
+            parts.append(move(rivet, turn @ Matrix.Rotation(math.radians(45 * i + 22), 4, "Y")))
+    parts += [box((0, cy + 0.0362, cz), (0.034, 0.0052, 0.0085), m["park"], 0.0016), body([S(cy - 0.0305, -0.034, 0.008, 0.0345, 0.004), S(cy + 0.0305, -0.034, 0.008, 0.0345, 0.004)], m["polymer"], cap=0.002)]
     # Stock with a bent spine
     stock = body([S(-0.332, -0.053, 0.0745, 0.0335, 0.0115, 0.034, 0.0125), S(-0.31, -0.0505, 0.077, 0.036, 0.012, 0.037, 0.0145), S(-0.255, -0.0215, 0.0785, 0.0365, 0.0125, 0.038, 0.0145), S(-0.205, 0.0135, 0.0785, 0.0375, 0.0115, 0.038, 0.0115), S(-0.16, 0.0225, 0.078, 0.039, 0.0095, 0.0395, 0.0085), S(-0.138, 0.0235, 0.0775, 0.0395, 0.0085, 0.0405, 0.0065)], m["polymer"], 3, 4, 0.0015)
     cut(stock, prism([(-0.291, 0.034), (-0.29, -0.0075), (-0.275, -0.0135), (-0.219, 0.0225), (-0.222, 0.037), (-0.283, 0.041)], 0.1, m["polymer"]))
