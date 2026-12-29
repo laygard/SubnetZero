@@ -158,7 +158,7 @@ game.every(0.5, function()
                 end
             end
             -- Only what it can see.
-            if best and not game.raycast({ from.x, from.y + 1.2, from.z }, { best.place.x - from.x, best.place.y - from.y, best.place.z - from.z }, nearest - 0.3).hit then
+            if best and not game.raycast({ from.x, from.y + 1.2, from.z }, { best.place.x - from.x, best.place.y - from.y, best.place.z - from.z }, math.max(nearest - 0.3, 0.1), bot).hit then
                 bot:detour(best.place, 4)
                 next_detour[bot.id] = game.time() + 8
             end

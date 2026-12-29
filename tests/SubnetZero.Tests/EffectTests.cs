@@ -251,27 +251,30 @@ internal static class EffectTests
     [Test]
     public static void BotsFetchPowerUps()
     {
-        var log = new List<string>();
-        using GameServer server = BotTests.Start(new GameSettings { ModeId = "base:capture_the_flag", MapId = "base:arena", Bots = 10, PowerUps = 20 }, log);
-        IScriptWorld world = server;
-        var got = new Dictionary<string, int>();
-        for (int i = 0; i < 180; i++)
+        string[] helpful = ["shield", "health", "speed", "damage"];
+        string[] harmful = ["inverted", "single_shot", "spread"];
+        (int good, int bad) = (0, 0);
+        foreach ((string mode, string map) in new[] { ("base:capture_the_flag", "base:arena"), ("base:team_deathmatch", "base:switch"), ("base:deathmatch", "base:power_plant") })
         {
-            BotTests.Run(server, 1);
-            foreach (IScriptPlayer bot in world.Players)
+            var log = new List<string>();
+            using GameServer server = BotTests.Start(new GameSettings { ModeId = mode, MapId = map, Bots = 10, PowerUps = 20, KillLimit = 0 }, log);
+            IScriptWorld world = server;
+            var had = new HashSet<(ushort, string)>();
+            for (int i = 0; i < 480; i++)
             {
-                foreach (string kind in new[] { "shield", "health", "speed", "damage", "inverted", "single_shot", "spread" }.Where(kind => bot.EffectSecondsLeft($"base:{kind}") > 0))
-                {
-                    got[kind] = got.GetValueOrDefault(kind) + 1;
-                }
+                BotTests.Run(server, 0.25);
+                HashSet<(ushort Player, string Kind)> have = world.Players.SelectMany(bot => helpful.Concat(harmful).Where(kind => bot.EffectSecondsLeft($"base:{kind}") > 0).Select(kind => (bot.Id, kind))).ToHashSet();
+                good += have.Count(entry => !had.Contains(entry) && helpful.Contains(entry.Kind));
+                bad += have.Count(entry => !had.Contains(entry) && harmful.Contains(entry.Kind));
+                had = have;
             }
+
+            Check.That(log.Count == 0, string.Join("\n", log.Take(5)));
         }
 
-        int good = got.Where(entry => entry.Key is "shield" or "health" or "speed" or "damage").Sum(entry => entry.Value);
-        int bad = got.Values.Sum() - good;
-        Console.WriteLine($"        seconds with good ones {good}, with bad ones {bad}");
-        Check.That(good > 30 && good > bad * 2, $"good {good}, bad {bad}");
-        Check.That(log.Count == 0, string.Join("\n", log.Take(5)));
+        Console.WriteLine($"        {good} good ones, {bad} bad ones");
+        // Without looking for them it is about 25 good ones, with it about 65. Bad ones they only run into, about 20.
+        Check.That(good > 40 && good > bad * 1.6, $"good {good}, bad {bad}");
     }
 
     [Test]
