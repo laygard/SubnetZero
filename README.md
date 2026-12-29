@@ -37,15 +37,15 @@ Up to 32 players, including bots. They fill empty places in tactical, deathmatch
 
 ## Eight maps, all our own
 
-<img src="docs/bilder/maps-en.jpg" alt="Switch, Caravanserai, Fishing village, Lido, Power plant and Arena" width="100%">
+<img src="docs/bilder/maps-en.jpg" alt="Wadi, fishing village at night, Switch, Caravanserai, Lido, Power plant and Arena" width="100%">
 
 In **Switch** you fight as a tiny figure inside of an open network switch, between chips and capacitors. **Wadi** is new: a white desert town at a dry river, with two sites for tactical. Every map also exists at night. The small test hall is map number eight.
 
 Chairs, crates and gas bottles break, plaster crumbles off the walls, and the pool splashes. In prop hunt one of the boxes may be the person next to you. And the fishing village has chickens that want nothing to do with your war.
 
-## 39 weapons and a chicken
+## 41 weapons and a chicken
 
-<img src="docs/bilder/waffen-en.png" alt="All 39 weapons" width="100%">
+<img src="docs/bilder/waffen-en.png" alt="All 41 weapons" width="100%">
 
 No real manufacturers, but recoil, spread and penetration. Three keys, one rifle: <kbd>B</kbd> <kbd>4</kbd> <kbd>3</kbd> buys the Kestrel R5. Every key can be changed in the options, mouse buttons and wheel included. All values are in the [weapon overview](docs/WAFFEN.md) (German). The rubber chicken belongs to the fun mod, which is off by default.
 

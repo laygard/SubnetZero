@@ -221,7 +221,7 @@ public sealed partial class WorldView : Node3D
             TonemapMode = Godot.Environment.ToneMapper.Agx,
             TonemapExposure = 1.05f,
             AdjustmentEnabled = true,
-            AdjustmentContrast = 1.12f,
+            AdjustmentContrast = DayContrast,
             AdjustmentSaturation = 1.08f,
             SsaoRadius = 1.4f,
             SsaoIntensity = DayCorners,
@@ -266,6 +266,7 @@ public sealed partial class WorldView : Node3D
         }
 
         m_Environment!.AmbientLightSkyContribution = DaySkyShare;
+        m_Environment.AdjustmentContrast = DayContrast;
         m_Environment.SsaoIntensity = DayCorners;
         m_Sun.RotationDegrees = new Vector3(-light.SunHeight, light.SunYaw, 0);
         m_Sun.LightColor = Read(light.SunColor);

@@ -37,15 +37,15 @@ Bis zu 32 Spieler, Bots zählen mit. In Taktik, Deathmatch, Gun Game und King of
 
 ## Acht Maps, alle selbst gebaut
 
-<img src="docs/bilder/maps-de.jpg" alt="Switch, Karawanserei, Fischerdorf, Freibad, Kraftwerk und Arena" width="100%">
+<img src="docs/bilder/maps-de.jpg" alt="Wadi, Fischerdorf bei Nacht, Switch, Karawanserei, Freibad, Kraftwerk und Arena" width="100%">
 
 In **Switch** kämpfst du als Winzling in einem aufgeschraubten Netzwerk-Switch, zwischen Chips und Kondensatoren. **Wadi** ist neu: eine weiße Wüstenstadt an einem ausgetrockneten Fluss, mit zwei Zielen für den Taktik-Modus. Jede Map gibt es auch bei Nacht. Die kleine Testhalle ist Map Nummer acht.
 
 Stühle, Kisten und Gasflaschen gehen kaputt, Putz bröckelt von den Wänden, und im Freibad spritzt das Wasser. In Prop Hunt ist einer der Kartons vielleicht dein Sitznachbar. Und im Fischerdorf laufen Hühner herum, die mit eurem Krieg nichts zu tun haben wollen.
 
-## 39 Waffen und ein Huhn
+## 41 Waffen und ein Huhn
 
-<img src="docs/bilder/waffen-de.png" alt="Alle 39 Waffen" width="100%">
+<img src="docs/bilder/waffen-de.png" alt="Alle 41 Waffen" width="100%">
 
 Echte Hersteller gibt es keine, dafür Rückstoß, Streuung und Durchschlag. Drei Tasten, ein Gewehr: <kbd>B</kbd> <kbd>4</kbd> <kbd>3</kbd> kauft den Kestrel R5. Jede Taste lässt sich in den Optionen ändern, auch auf Maustasten und Mausrad. Alle Werte stehen in der [Waffenübersicht](docs/WAFFEN.md). Das Gummihuhn gehört zur Spaß-Mod und ist ab Werk aus.
 

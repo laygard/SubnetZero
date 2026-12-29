@@ -12,6 +12,7 @@ namespace SubnetZero.Game;
 public sealed partial class WorldView
 {
     private const float DaySkyShare = 0.55f;
+    private const float DayContrast = 1.12f;
     private const float DayCorners = 2.8f;
     private const float NightFlashRange = 9;
 
@@ -59,7 +60,9 @@ public sealed partial class WorldView
         // Nearly all of it comes from one color. The dark sky alone would leave the shade black.
         m_Environment.AmbientLightSkyContribution = 0.1f;
         m_Environment.AmbientLightColor = new Color(0.56f, 0.65f, 0.85f);
-        m_Environment.AmbientLightEnergy = night.Ambient;
+        // The colors of the maps are darker in even light than in the sun. Less contrast keeps players visible in the shade.
+        m_Environment.AmbientLightEnergy = night.Ambient * 1.8f;
+        m_Environment.AdjustmentContrast = 1;
         m_Environment.SsaoIntensity = 1.4f;
         m_Environment.FogLightColor = haze;
         m_Environment.FogDensity = 0.0016f * night.Haze;
