@@ -25,6 +25,7 @@ public sealed partial class GameServer : IScriptWorld
 
     private readonly Dictionary<string, MarkerMessage> m_Markers = [];
     private readonly Dictionary<(int, float, float), IReadOnlyList<Vector3>> m_FairPlaces = [];
+    private (float Radius, IReadOnlyList<Vector3> Places)? m_TeamPlaces;
 
     /// <summary>Those of them that notice shots.</summary>
     private readonly List<Entity> m_Alert = [];
@@ -189,13 +190,33 @@ public sealed partial class GameServer : IScriptWorld
         return places;
     }
 
+    public IReadOnlyList<Vector3> FindTeamPlaces(float radius)
+    {
+        if (m_TeamPlaces is not { } known || known.Radius != radius)
+        {
+            m_Grid ??= new NavGrid(m_Map);
+            m_TeamPlaces = known = (radius, TeamPlaces.Find(m_Map, m_Grid, radius));
+        }
+
+        return known.Places;
+    }
+
     /// <summary>What is marked at the moment.</summary>
     public IReadOnlyCollection<MarkerMessage> Markers => m_Markers.Values;
 
     public bool SetMarker(string id, MarkerDescription marker)
     {
         var message = new MarkerMessage(
-            TextRules.Clean(id, 60), marker.Position, marker.Radius, TextRules.Clean(marker.Color, 9), marker.Label, marker.Status);
+            TextRules.Clean(id, 60), marker.Position, marker.Radius, TextRules.Clean(marker.Color, 9), marker.Label, marker.Status)
+        {
+            Player = marker.Player,
+        };
+        if (marker.Player != 0)
+        {
+            // Every computer knows where the player is. The place of the first moment is only for guests who do not see anybody yet.
+            message = message with { Position = m_Markers.GetValueOrDefault(message.Id) is { } same && same.Player == marker.Player ? same.Position : marker.Position };
+        }
+
         if (!m_Markers.TryGetValue(message.Id, out MarkerMessage? old) && m_Markers.Count >= MaxMarkers)
         {
             return false;
@@ -577,6 +598,11 @@ public sealed partial class GameServer : IScriptWorld
             if (other.Costume is DisguiseMessage disguise)
             {
                 SendTo(session, disguise);
+            }
+
+            foreach (WornMessage worn in other.Worn.Values)
+            {
+                SendTo(session, worn);
             }
         }
 

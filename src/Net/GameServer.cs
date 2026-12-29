@@ -23,6 +23,10 @@ public sealed partial class GameServer : IDisposable
     private const int EventRepeats = 3;
     private const double LoadoutChangeSeconds = 8;
     private const int SpawnChoices = 3;
+
+    /// <summary>Starting points around the place of a team, at least.</summary>
+    private const int HomeSpawns = 8;
+    private const int MaxWorn = 8;
     private const float KillHeight = -20f;
 
     private readonly IDatagramSocket m_Socket;
@@ -650,6 +654,7 @@ public sealed partial class GameServer : IDisposable
         session.RespawnTick = Tick + (uint)(Settings.RespawnSeconds * Settings.TickRate);
         m_RosterChanged = true;
         SetDisguise(session, null, default);
+        Undress(session);
         bool enemy = killer is not null && killer != session && !(m_Mode.HasTeams && killer.Team == session.Team);
         if (enemy)
         {
@@ -725,6 +730,7 @@ public sealed partial class GameServer : IDisposable
         session.Life++;
         session.BurnEndTick = 0;
         SetDisguise(session, null, default);
+        Undress(session);
     }
 
     /// <summary>Prefers free places far away from all enemies, with some chance so that it stays unpredictable.</summary>
@@ -734,8 +740,16 @@ public sealed partial class GameServer : IDisposable
         List<Session> enemies = others.Where(other => !m_Mode.HasTeams || other.Team != newcomer.Team).ToList();
         List<SpawnPoint> allowed = m_Map.Spawns.Where(spawn => spawn.Group == newcomer.SpawnGroup).ToList();
         IReadOnlyList<SpawnPoint> spawns = allowed.Count > 0 ? allowed : m_Map.Spawns;
+        bool atHome = newcomer.SpawnNear is not null && (allowed.Count == 0 || newcomer.SpawnGroup.Length == 0);
+        if (atHome)
+        {
+            // Enough of them that a whole team can start at once.
+            spawns = [.. spawns.OrderBy(spawn => System.Numerics.Vector3.DistanceSquared(spawn.Position, newcomer.SpawnNear!.Value))
+                .Take(Math.Max(Math.Max(HomeSpawns, spawns.Count / 4), TeamSize(newcomer.Team)))];
+        }
+
         // Teams that start together do not need to keep a distance from each other.
-        int choices = allowed.Count > 0 && newcomer.SpawnGroup.Length > 0 ? int.MaxValue : SpawnChoices;
+        int choices = atHome || (allowed.Count > 0 && newcomer.SpawnGroup.Length > 0) ? int.MaxValue : SpawnChoices;
         SpawnPoint[] best = spawns
             .Where(spawn =>
             {
@@ -833,6 +847,30 @@ public sealed partial class GameServer : IDisposable
         SendToAll(message);
     }
 
+    private void Wear(Session session, WornMessage thing)
+    {
+        if (thing.Model.Length == 0)
+        {
+            if (session.Worn.Remove(thing.Part))
+            {
+                SendToAll(thing);
+            }
+        }
+        else if (session.Alive && session.Worn.GetValueOrDefault(thing.Part) != thing && (session.Worn.ContainsKey(thing.Part) || session.Worn.Count < MaxWorn))
+        {
+            session.Worn[thing.Part] = thing;
+            SendToAll(thing);
+        }
+    }
+
+    private void Undress(Session session)
+    {
+        foreach (WornMessage thing in session.Worn.Values.ToList())
+        {
+            Wear(session, thing with { Model = "" });
+        }
+    }
+
     private void SendRoster()
     {
         const int EntriesPerPacket = 12;
@@ -893,6 +931,7 @@ public sealed partial class GameServer : IDisposable
     private void Remove(Session session)
     {
         Forget(session);
+        Undress(session);
         if (session.Ready)
         {
             // Scripts can still use the player at this moment.
@@ -981,6 +1020,8 @@ public sealed partial class GameServer : IDisposable
         /// <summary>What everybody sees.</summary>
         public Cosmetics Shown = Cosmetics.Default;
         public DisguiseMessage? Costume;
+        public readonly Dictionary<string, WornMessage> Worn = [];
+        public System.Numerics.Vector3? SpawnNear;
         public BotBrain? Brain;
         public int BotNumber;
         public uint ThinkingLife;
@@ -1132,6 +1173,12 @@ public sealed partial class GameServer : IDisposable
             set => SpawnGroup = value;
         }
 
+        System.Numerics.Vector3? IScriptPlayer.SpawnNear
+        {
+            get => SpawnNear;
+            set => SpawnNear = value;
+        }
+
         ISet<string> IScriptPlayer.Items => Items;
 
         public bool Give(string weaponId)
@@ -1168,6 +1215,7 @@ public sealed partial class GameServer : IDisposable
         {
             Alive = false;
             Health = 0;
+            server.Undress(this);
         }
 
         public void Disguise(string? model, System.Numerics.Vector3 size)
@@ -1177,6 +1225,9 @@ public sealed partial class GameServer : IDisposable
                 server.SetDisguise(this, model, size);
             }
         }
+
+        public void Wear(string part, WornDescription? thing) => server.Wear(this, new WornMessage(
+            PlayerId, TextRules.Clean(part, 60), thing?.Model ?? "", TextRules.Clean(thing?.Color ?? "", 9), TextRules.Clean(thing?.Bone ?? "", 40), thing?.Position ?? default));
 
         public void CoverScreen(string color, double seconds) => server.SendTo(this, new CoverMessage(TextRules.Clean(color, 9), (float)seconds));
 

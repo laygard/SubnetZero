@@ -381,6 +381,17 @@ public sealed partial class ScriptHost
 
             return list;
         });
+        Game("team_places", arguments =>
+        {
+            LuaTable list = state.NewTable();
+            float radius = arguments.Length > 0 ? (float)Math.Clamp(LuaLibrary.Number(state, arguments, 0, "team_places"), 1, 50) : 3;
+            foreach (Vector3 place in state.WithoutTimeLimit(() => m_World.FindTeamPlaces(radius)))
+            {
+                list.Add(ToLua(mod, place));
+            }
+
+            return list;
+        });
         Game("marker", arguments =>
         {
             string id = $"{mod.Id}:{LuaLibrary.Text(state, arguments, 0, "marker")}";
@@ -392,9 +403,10 @@ public sealed partial class ScriptHost
 
             LuaTable values = LuaLibrary.Table(state, arguments, 1, "marker");
             string Words(string name) => values[name] is object text ? Trim(state.ToText(text)) : "";
+            IScriptPlayer? carrier = FindPlayer(mod, values["player"]);
             var marker = new MarkerDescription(
-                Vector(state, [values["position"]], 0, "marker"), (float)Math.Clamp(LuaConvert.ToNumber(values["radius"]) ?? 0, 0, 100),
-                values["color"] as string ?? "#ffffff", Words("label"), Words("status"));
+                carrier?.Position ?? Vector(state, [values["position"]], 0, "marker"), (float)Math.Clamp(LuaConvert.ToNumber(values["radius"]) ?? 0, 0, 100),
+                values["color"] as string ?? "#ffffff", Words("label"), Words("status")) { Player = carrier?.Id ?? 0 };
             return m_World.SetMarker(id, marker) ? null : throw state.Error("too many markers");
         });
         Game("places", arguments =>
@@ -618,6 +630,23 @@ public sealed partial class ScriptHost
             string model = values["model"] as string ?? throw state.Error("'disguise' needs a model");
             player.Disguise(FileReference(mod, model), Vector3.Clamp(Vector(state, [values["size"]], 0, "disguise"), new Vector3(0.1f), new Vector3(5)));
         });
+        Command("wear", (player, arguments) =>
+        {
+            string part = LuaLibrary.Text(state, arguments, 1, "wear");
+            if (LuaLibrary.At(arguments, 2) is null)
+            {
+                player.Wear($"{mod.Id}:{part}", null);
+                return;
+            }
+
+            LuaTable values = LuaLibrary.Table(state, arguments, 2, "wear");
+            string model = values["model"] as string ?? throw state.Error("'wear' needs a model");
+            player.Wear($"{mod.Id}:{part}", new WornDescription(
+                FileReference(mod, model), values["color"] as string ?? "", values["bone"] as string ?? "chest",
+                values["position"] is null ? Vector3.Zero : Limit(Vector(state, [values["position"]], 0, "wear"), 5)));
+        });
+        Command("set_spawn_near", (player, arguments) =>
+            player.SpawnNear = LuaLibrary.At(arguments, 1) is null ? null : Vector(state, arguments, 1, "set_spawn_near"));
         Command("cover", (player, arguments) => player.CoverScreen(
             LuaLibrary.Text(state, arguments, 1, "cover"), Math.Clamp(LuaLibrary.Number(state, arguments, 2, "cover"), 0, 600)));
         Command("message", (player, arguments) => player.Message(Short(state, arguments, 1, "message")));

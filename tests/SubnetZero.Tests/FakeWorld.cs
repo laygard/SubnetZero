@@ -174,9 +174,14 @@ internal sealed class FakeWorld : IScriptWorld
     /// <summary>Places for a hill. Empty for a map without any.</summary>
     public List<Vector3> HillZones { get; } = [];
 
-    public IReadOnlyList<(Vector3 Center, Vector3 Size)> FindZones(string name) => HillZones.Select(place => (place, Vector3.One)).ToList();
+    public IReadOnlyList<(Vector3 Center, Vector3 Size)> FindZones(string name) => name != "hill" ? [] : HillZones.Select(place => (place, Vector3.One)).ToList();
 
     public IReadOnlyList<Vector3> FindFairPlaces(int count, float distance, float radius) => Enumerable.Range(0, count).Select(i => new Vector3(i * 30, 0, 0)).ToList();
+
+    /// <summary>Where the teams are at home.</summary>
+    public static readonly Vector3[] Homes = [new(-30, 0, 0), new(30, 0, 0)];
+
+    public IReadOnlyList<Vector3> FindTeamPlaces(float radius) => Homes;
 
     public Dictionary<string, MarkerDescription> Markers { get; } = [];
 
@@ -345,6 +350,19 @@ internal sealed class FakeWorld : IScriptWorld
         public bool Covered { get; private set; }
 
         public void Disguise(string? model, Vector3 size) => Costume = model;
+
+        public Dictionary<string, WornDescription> Worn { get; } = [];
+
+        public Vector3? SpawnNear { get; set; }
+
+        public void Wear(string part, WornDescription? thing)
+        {
+            Worn.Remove(part);
+            if (thing is not null)
+            {
+                Worn[part] = thing;
+            }
+        }
 
         public void CoverScreen(string color, double seconds) => Covered = seconds > 0;
 

@@ -68,6 +68,7 @@ public sealed class GameClient : IDisposable
     private readonly Queue<GameEvent> m_Events = new();
     private readonly Dictionary<ushort, RosterEntry[]> m_RosterParts = [];
     private readonly Dictionary<ushort, DisguiseMessage> m_Disguises = [];
+    private readonly Dictionary<ushort, IReadOnlyList<WornMessage>> m_Worn = [];
     private readonly ModCache m_Cache;
     private readonly TransferOptions m_Transfer;
     private readonly ReliableStream m_Reliable = new();
@@ -149,7 +150,10 @@ public sealed class GameClient : IDisposable
     public IReadOnlyCollection<RemoteEntity> Entities => m_Entities.Values;
 
     /// <summary>Places that the mode has marked.</summary>
-    public IReadOnlyCollection<MarkerMessage> Markers => m_Markers.Values;
+    public IReadOnlyCollection<MarkerMessage> Markers => m_Markers.Values.Any(marker => marker.Player != 0) ? m_Markers.Values.Select(AtPlayer).ToList() : m_Markers.Values;
+
+    /// <summary>The same without those that the player carries around.</summary>
+    public IReadOnlyCollection<MarkerMessage> OtherMarkers => Markers.Where(marker => marker.Player != Session.PlayerId).ToList();
 
     /// <summary>The mode of this server, with what the host has chosen.</summary>
     public GameModeInfo Mode
@@ -327,6 +331,13 @@ public sealed class GameClient : IDisposable
 
     /// <summary>What a player looks like instead of a person, or null.</summary>
     public DisguiseMessage? GetDisguise(ushort playerId) => m_Disguises.GetValueOrDefault(playerId);
+
+    /// <summary>Models that a player carries on the body. A new list after each change.</summary>
+    public IReadOnlyList<WornMessage> GetWorn(ushort playerId) => m_Worn.GetValueOrDefault(playerId) ?? [];
+
+    private MarkerMessage AtPlayer(MarkerMessage marker) => marker.Player == 0 ? marker
+        : marker.Player == Session.PlayerId ? marker with { Position = m_State.Position }
+        : m_Remotes.TryGetValue(marker.Player, out RemotePlayer? player) ? marker with { Position = player.At(ViewTick()).Position } : marker;
 
     /// <summary>Drops the weapon in the hands.</summary>
     public void DropWeapon() => m_Reliable.Send(m_MessageWriter.Clear().Byte((byte)ClientMessageType.Drop));
@@ -612,6 +623,18 @@ public sealed class GameClient : IDisposable
                 else
                 {
                     m_Disguises[disguise.PlayerId] = disguise;
+                }
+
+                break;
+            case WornMessage worn:
+                WornMessage[] things = [.. GetWorn(worn.PlayerId).Where(thing => thing.Part != worn.Part), .. worn.Model.Length > 0 ? new[] { worn } : []];
+                if (things.Length == 0)
+                {
+                    m_Worn.Remove(worn.PlayerId);
+                }
+                else
+                {
+                    m_Worn[worn.PlayerId] = things;
                 }
 
                 break;

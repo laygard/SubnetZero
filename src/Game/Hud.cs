@@ -20,6 +20,7 @@ public sealed partial class Hud : Control
     private const double ControlsSeconds = 15;
     private const float BlindSeconds = 0.4f;
     private const float FullArcShare = 0.4f;
+    private const float StatusGap = 16;
 
     private readonly UserSettings m_Settings;
     private readonly WeaponIcons m_Icons = new();
@@ -45,6 +46,9 @@ public sealed partial class Hud : Control
     private Label m_Host = null!;
     private Label m_Phase = null!;
     private Label m_MarkerStatus = null!;
+
+    /// <summary>For a second place that has something to say, for example the other flag.</summary>
+    private Label m_SecondStatus = null!;
     private Label m_Banner = null!;
     private Label m_Center = null!;
     private Label m_Controls = null!;
@@ -122,6 +126,7 @@ public sealed partial class Hud : Control
         m_Host = Place(20, LayoutPreset.TopLeft, new Vector2(30, 344));
         m_Phase = Place(22, LayoutPreset.CenterTop, new Vector2(0, 134), HorizontalAlignment.Center, HudTheme.Accent);
         m_MarkerStatus = Place(22, LayoutPreset.CenterTop, new Vector2(0, 134), HorizontalAlignment.Center, Colors.White);
+        m_SecondStatus = Place(22, LayoutPreset.CenterTop, new Vector2(StatusGap, 134), color: Colors.White);
         m_Banner = Place(38, LayoutPreset.CenterTop, new Vector2(0, 162), HorizontalAlignment.Center);
         m_Center = Place(26, LayoutPreset.Center, new Vector2(0, 120), HorizontalAlignment.Center);
         m_Controls = Place(17, LayoutPreset.CenterBottom, new Vector2(0, -212), HorizontalAlignment.Center);
@@ -179,7 +184,7 @@ public sealed partial class Hud : Control
         m_Match.Shown = connected;
         if (!connected)
         {
-            m_Banner.Text = m_Phase.Text = m_MarkerStatus.Text = m_Controls.Text = "";
+            m_Banner.Text = m_Phase.Text = m_MarkerStatus.Text = m_SecondStatus.Text = m_Controls.Text = "";
             m_Markers.Show([], view, false);
             m_ModLines.Visible = false;
             m_Radar.Shown = m_Vitals.Shown = m_Loadout.Shown = m_Ghost.Shown = false;
@@ -210,12 +215,26 @@ public sealed partial class Hud : Control
         m_Phase.Text = playing && menuOpen && m_NoticeLeft > 0 ? m_Notice
             : !playing || m_BannerLeft > 0 || phase.StartsWith("phase.", StringComparison.Ordinal) ? "" : phase;
         // What the mode says about a place stands where its phase would be.
-        MarkerMessage? marker = playing && !menuOpen && m_Phase.Text.Length == 0 ? client.Markers.FirstOrDefault(entry => entry.Status.Length > 0) : null;
-        m_MarkerStatus.Text = marker is null ? "" : Loca.Message(marker.Status);
-        m_MarkerStatus.SelfModulate = marker is null ? Colors.White : HudTheme.MarkerColor(marker.Color);
-        m_Markers.Show(client.Markers, view, playing && !table && !menuOpen);
+        ShowStatus(playing && !menuOpen && m_Phase.Text.Length == 0 ? [.. client.Markers.Where(entry => entry.Status.Length > 0).OrderBy(entry => entry.Id, StringComparer.Ordinal).Take(2)] : []);
+        m_Markers.Show(client.OtherMarkers, view, playing && !table && !menuOpen);
         m_Banner.Text = !playing ? FormatResult(client) : m_BannerLeft > 0 ? m_BannerText : "";
         m_Center.Text = playing && !table && !menuOpen ? CenterText(client, ghost is not null) : "";
+    }
+
+    /// <summary>One text stands in the middle, two stand side by side.</summary>
+    private void ShowStatus(MarkerMessage[] markers)
+    {
+        void Fill(Label label, MarkerMessage? marker)
+        {
+            label.Text = marker is null ? "" : Loca.Message(marker.Status);
+            label.SelfModulate = marker is null ? Colors.White : HudTheme.MarkerColor(marker.Color);
+        }
+
+        bool two = markers.Length > 1;
+        m_MarkerStatus.GrowHorizontal = two ? GrowDirection.Begin : GrowDirection.Both;
+        m_MarkerStatus.OffsetLeft = m_MarkerStatus.OffsetRight = two ? -StatusGap : 0;
+        Fill(m_MarkerStatus, markers.FirstOrDefault());
+        Fill(m_SecondStatus, two ? markers[1] : null);
     }
 
     private void ShowOwn(GameClient client, in HudView view, bool playing, bool menuOpen, GhostState? ghost)

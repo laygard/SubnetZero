@@ -67,9 +67,13 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
     private const float LongestIdleSeconds = 6;
     private const float CornerReached = 0.45f;
 
+    /// <summary>A place that moves less than this is still roughly in the same direction.</summary>
+    private const float NearbyMeters = 12;
+
     private readonly Random m_Random = new(seed);
     private List<Vector3>? m_Path;
     private int m_Corner;
+    private bool m_Replan;
     private Vector3? m_Destination;
     private BotGoal? m_Goal;
     private Vector3? m_LastSeen;
@@ -120,9 +124,11 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         {
             if (value != m_Goal)
             {
+                // Somebody who follows another one walks on until the new way is known, instead of standing still each time.
+                m_Replan = value is not null && m_Goal is not null && Vector3.Distance(value.Position, m_Goal.Position) < NearbyMeters;
                 m_Goal = value;
                 m_Destination = null;
-                m_Path = null;
+                m_Path = m_Replan ? m_Path : null;
             }
         }
     }
@@ -155,6 +161,7 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
     public void SearchPath(in PlayerState state, double time)
     {
         WantsPath = false;
+        m_Replan = false;
         m_NextPath = time + 0.6 + (m_Random.NextDouble() * 0.6);
         Vector3 destination = m_Destination ?? ChooseDestination(state, time);
         m_Destination = destination;
@@ -495,6 +502,7 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
             return KeepWatch(state, buttons, slot, time, delta);
         }
 
+        WantsPath |= m_Replan && time >= m_NextPath;
         Vector3 corner = m_Path[m_Corner];
         var way = new Vector2(corner.X - state.Position.X, corner.Z - state.Position.Z);
         // Somebody who turns too early misses the lower end of a stair, or stays on the edge from which the way leads down.

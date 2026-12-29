@@ -222,6 +222,7 @@ public sealed partial class GameServer
         m_History.Clear();
         PrepareGrid();
         m_FairPlaces.Clear();
+        m_TeamPlaces = null;
         m_Decor = new DecorField(map, Content.Decor);
         m_Blasts.Clear();
         foreach (Entity entity in m_Entities.Values.ToList())

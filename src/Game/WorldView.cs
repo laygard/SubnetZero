@@ -669,6 +669,7 @@ public sealed partial class WorldView : Node3D
         {
             // Scripts give the size for touching, the model has its natural size.
             model.RotationDegrees = ToGodot(description.Rotation);
+            FlagCloth.Dress(model, description.Color);
             return model;
         }
 
@@ -694,6 +695,7 @@ public sealed partial class WorldView : Node3D
             bool friend = client.Session.HasTeams && player.Team == client.Team;
             string name = client.Roster.FirstOrDefault(entry => entry.PlayerId == player.PlayerId).Name ?? "";
             figure.Show(player, client.Weapons, client.GetCosmetics(player.PlayerId), client.GetDisguise(player.PlayerId), name, friend, delta);
+            figure.Wear(client.GetWorn(player.PlayerId));
             figure.Visible &= player.PlayerId != hidden;
             if (!player.Alive && figure.Lives && LayDown(figure, player.PlayerId, client, own: false))
             {
@@ -722,6 +724,7 @@ public sealed partial class WorldView : Node3D
 
         Cosmetics cosmetics = client.GetCosmetics(self.PlayerId);
         m_Self?.Show(self, client.Weapons, cosmetics, client.GetDisguise(self.PlayerId), "", friend: false, delta);
+        m_Self?.Wear(client.GetWorn(self.PlayerId));
         if (m_Self is not null)
         {
             m_Self.Visible &= shown;

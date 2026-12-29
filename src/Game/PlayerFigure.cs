@@ -58,6 +58,8 @@ public sealed partial class PlayerFigure : Node3D
     private Node3D? m_Placeholder;
     private Node3D? m_Object;
     private DisguiseMessage? m_Disguise;
+    private IReadOnlyList<WornMessage> m_Worn = [];
+    private readonly List<Node3D> m_WornModels = [];
     private AnimationPlayer? m_Legs;
     private AnimationPlayer? m_Upper;
     private AimModifier? m_Aim;
@@ -131,6 +133,7 @@ public sealed partial class PlayerFigure : Node3D
             m_Weapon = -1;
             BuildModel(cosmetics);
             ApplyRole();
+            PutOn();
         }
 
         ShowDisguise(disguise);
@@ -174,6 +177,57 @@ public sealed partial class PlayerFigure : Node3D
         m_Name.Text = name;
         // Enemy names would give away hiding places.
         m_Name.Visible = friend && m_Role == FigureRole.Other;
+    }
+
+    /// <summary>Things that scripts put on the body. Without a figure below it they would float in the air, so a disguise hides them.</summary>
+    /// <param name="things">A new list after each change.</param>
+    public void Wear(IReadOnlyList<WornMessage> things)
+    {
+        if (!ReferenceEquals(things, m_Worn) && !(things.Count == 0 && m_Worn.Count == 0))
+        {
+            m_Worn = things;
+            PutOn();
+        }
+
+        m_WornModels.ForEach(model => model.Visible = !IsDisguised);
+    }
+
+    private void PutOn()
+    {
+        m_WornModels.ForEach(model => model.QueueFree());
+        m_WornModels.Clear();
+        Skeleton3D? skeleton = m_Model is null ? null : ModAssets.FindAll<Skeleton3D>(m_Model).FirstOrDefault();
+        foreach (WornMessage thing in m_Worn)
+        {
+            if (m_Assets.CreateModel(thing.Model) is not Node3D model)
+            {
+                continue;
+            }
+
+            FlagCloth.Dress(model, thing.Color);
+            Vector3 offset = WorldView.ToGodot(thing.Position);
+            int bone = skeleton?.FindBone(thing.Bone) ?? -1;
+            if (skeleton is null || bone < 0)
+            {
+                model.Position = offset + new Vector3(0, PlayerState.StandingHeight * 0.7f, 0);
+                AddChild(model);
+                m_WornModels.Add(model);
+                continue;
+            }
+
+            var attachment = new BoneAttachment3D { BoneName = thing.Bone };
+            skeleton.AddChild(attachment);
+            // As for the weapon: seen from the bone the model stands upright and looks forward.
+            Basis upright = skeleton.GetBoneGlobalRest(bone).Basis.Orthonormalized().Inverse();
+            model.Transform = new Transform3D(upright, upright * offset);
+            attachment.AddChild(model);
+            m_WornModels.Add(attachment);
+        }
+
+        if (m_WornModels.Count > 0)
+        {
+            ApplyRole();
+        }
     }
 
     /// <summary>An object takes the place of the body and turns with the player.</summary>
@@ -407,6 +461,7 @@ public sealed partial class PlayerFigure : Node3D
     {
         Lives = false;
         ShowDisguise(null);
+        Wear([]);
         Visible = true;
         m_Name.Visible = false;
         m_Hand.Visible = keepsWeapon;

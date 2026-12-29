@@ -75,6 +75,13 @@ public interface IScriptPlayer
     /// <summary>Everybody sees this model instead of the player, and hits count for its size. Null ends it. It also ends with every new start.</summary>
     void Disguise(string? model, Vector3 size);
 
+    /// <summary>Everybody sees a model on the body of this player, for example a flag on the back. Null takes it away. It also ends with the life.</summary>
+    /// <param name="part">Own name for it, so that one player can wear several things.</param>
+    void Wear(string part, WornDescription? thing);
+
+    /// <summary>The next lives begin close to this place, on maps where the group of starting points does not exist. Null for anywhere.</summary>
+    Vector3? SpawnNear { get; set; }
+
     /// <summary>Covers the whole screen of this player with one color. 0 seconds takes it away.</summary>
     void CoverScreen(string color, double seconds);
 
@@ -104,11 +111,20 @@ public sealed record EntityDescription(
     public float Senses { get; init; }
 }
 
+/// <param name="Color">For the materials "team" and "cloth" of the model, or empty. "team_1" and "team_2" as for markers.</param>
+/// <param name="Bone">Bone of the figure that carries it.</param>
+/// <param name="Position">Meters from the bone: x to the right, y up, z to the back.</param>
+public sealed record WornDescription(string Model, string Color, string Bone, Vector3 Position);
+
 /// <param name="Radius">Radius of a ring on the ground, 0 for none.</param>
 /// <param name="Color">Like "#ffb43a", or "team_1" and "team_2" for the color each player has chosen for this team.</param>
 /// <param name="Label">Short text at the place itself.</param>
 /// <param name="Status">Text at the top of the screen.</param>
-public sealed record MarkerDescription(Vector3 Position, float Radius, string Color, string Label, string Status);
+public sealed record MarkerDescription(Vector3 Position, float Radius, string Color, string Label, string Status)
+{
+    /// <summary>The mark moves along with this player. 0 for a fixed place.</summary>
+    public ushort Player { get; init; }
+}
 
 public interface IScriptEntity
 {
@@ -162,6 +178,10 @@ public interface IScriptWorld
 
     /// <summary>Open places that are about equally far from the starting points of both sides, the best one first. Always the same ones on the same map.</summary>
     IReadOnlyList<Vector3> FindFairPlaces(int count, float distance, float radius);
+
+    /// <summary>One open place at home for each team, the first team first. Always the same ones on the same map. Empty if there is none.</summary>
+    /// <param name="radius">Meters around the place that should be open.</param>
+    IReadOnlyList<Vector3> FindTeamPlaces(float radius);
 
     /// <summary>Marks a place for everybody: in the world, on the small map and with its distance on the screen. The same id changes it. Returns false if there are too many.</summary>
     bool SetMarker(string id, MarkerDescription marker);

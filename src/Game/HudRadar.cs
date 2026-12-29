@@ -48,7 +48,7 @@ public sealed partial class HudRadar : HudPart
     {
         m_Time += delta;
         m_View = view;
-        m_Markers = client.Markers;
+        m_Markers = client.OtherMarkers;
         m_Team = client.Session.HasTeams ? client.Team : (byte)0;
         if (m_Map != client.Map)
         {
