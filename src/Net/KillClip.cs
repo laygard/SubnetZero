@@ -11,7 +11,10 @@ namespace SubnetZero.Net;
 /// <param name="Yaw">With the recoil, so exactly where the weapon pointed.</param>
 /// <param name="Spin">0 to 1, for weapons that have to get up to speed.</param>
 public readonly record struct KillClipView(
-    Vector3 Position, float Yaw, float Pitch, bool Crouching, bool OnGround, bool Zoomed, byte Weapon, float AimShare, ushort ReloadTicks, float Spin, byte Magazine);
+    Vector3 Position, float Yaw, float Pitch, bool Crouching, bool OnGround, bool Zoomed, byte Weapon, float AimShare, ushort ReloadTicks, float Spin, byte Magazine)
+{
+    public ShieldLook Shield { get; init; } = ShieldLook.None;
+}
 
 /// <summary>Somebody the killer could see.</summary>
 /// <param name="Moments">One for every frame, null while there was a wall in between.</param>
@@ -92,6 +95,7 @@ public sealed record KillClip
             writer.Write(view.ReloadTicks);
             writer.Write(PackShare(view.Spin));
             writer.Write(view.Magazine);
+            WriteShield(writer, view.Shield);
         }
 
         writer.Write((byte)Players.Count);
@@ -111,6 +115,7 @@ public sealed record KillClip
                 writer.Write(PackAngle(moment.Pitch));
                 writer.Write((byte)((moment.Crouching ? 1 : 0) | (moment.Alive ? 2 : 0) | (moment.Protected ? 4 : 0) | (moment.Team << 3)));
                 writer.Write(moment.Weapon);
+                WriteShield(writer, moment.Shield);
             });
         }
 
@@ -171,7 +176,10 @@ public sealed record KillClip
             (float yaw, float pitch) = (reader.Short() / AngleScale, reader.Short() / AngleScale);
             byte state = reader.Byte();
             views[i] = new KillClipView(
-                position, yaw, pitch, (state & 1) != 0, (state & 2) != 0, (state & 4) != 0, reader.Byte(), reader.Byte() / 255f, reader.UShort(), reader.Byte() / 255f, reader.Byte());
+                position, yaw, pitch, (state & 1) != 0, (state & 2) != 0, (state & 4) != 0, reader.Byte(), reader.Byte() / 255f, reader.UShort(), reader.Byte() / 255f, reader.Byte())
+            {
+                Shield = ReadShield(ref reader),
+            };
         }
 
         var players = new List<KillClipPlayer>();
@@ -186,7 +194,7 @@ public sealed record KillClip
                 Vector3 place = ReadPlace(ref reader);
                 (float yaw, float pitch) = (reader.Short() / AngleScale, reader.Short() / AngleScale);
                 byte state = reader.Byte();
-                moments[i] = new PlayerSnapshot(id, place, yaw, pitch, (state & 1) != 0, (state & 2) != 0, (byte)(state >> 3), (state & 4) != 0, reader.Byte());
+                moments[i] = new PlayerSnapshot(id, place, yaw, pitch, (state & 1) != 0, (state & 2) != 0, (byte)(state >> 3), (state & 4) != 0, reader.Byte()) { Shield = ReadShield(ref reader) };
             }
 
             players.Add(new KillClipPlayer(id, disguise, moments));
@@ -276,6 +284,22 @@ public sealed record KillClip
         }
 
         return places;
+    }
+
+    private static void WriteShield(BinaryWriter writer, in ShieldLook shield)
+    {
+        writer.Write(shield.Weapon);
+        if (shield.Exists)
+        {
+            writer.Write(PackShare(shield.Raised));
+            writer.Write(shield.Cracks);
+        }
+    }
+
+    private static ShieldLook ReadShield(ref PacketReader reader)
+    {
+        byte weapon = reader.Byte();
+        return weapon == WeaponSlot.NoWeapon ? ShieldLook.None : new ShieldLook(weapon, reader.Byte() / 255f, reader.Byte());
     }
 
     private static void WriteText(BinaryWriter writer, string text)

@@ -140,7 +140,7 @@ public sealed partial class GameServer : IScriptWorld
     {
         (float distance, ushort player) = HitTest.Raycast(m_Map, origin, direction, range, m_Sessions.Values
             .Where(session => session.Alive && session != ignore)
-            .Select(session => new PlayerPose(session.PlayerId, session.State.Position, session.State.Crouching, session.Costume?.Size ?? default)).ToList());
+            .Select(session => PoseOf(session)).ToList());
         return new ScriptHit(origin + (direction * distance), distance, m_Sessions.Values.FirstOrDefault(session => session.PlayerId == player));
     }
 

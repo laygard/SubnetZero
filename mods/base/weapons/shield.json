@@ -1,0 +1,51 @@
+{
+  "id": "base:shield",
+  "nameKey": "weapon.shield",
+  "model": "assets/weapons/shield.glb",
+  "class": "melee",
+  "slot": 1,
+  "menuPosition": 4,
+  "price": 1100,
+  "killReward": 900,
+  "armorPenetration": 0.6,
+  "damage": 45,
+  "headMultiplier": 1.3,
+  "pellets": 1,
+  "fireRateRpm": 60,
+  "automatic": false,
+  "magazine": 0,
+  "reserve": 0,
+  "reloadSeconds": 0,
+  "range": 1.7,
+  "damageKeptPer25m": 1,
+  "penetrationMeters": 0,
+  "speedFactor": 0.97,
+  "loudness": 0.3,
+  "swing": "slap",
+  "recoil": [
+    [0, 0]
+  ],
+  "shield": {
+    "width": 0.6,
+    "height": 1.2,
+    "thickness": 0.04,
+    "windowWidth": 0.36,
+    "windowHeight": 0.18,
+    "windowBelowTop": 0.2,
+    "windowHealth": 260,
+    "distance": 0.42,
+    "left": 0.1,
+    "loweredLeft": 0.42,
+    "loweredAbove": 0.12,
+    "loweredTurn": 70,
+    "raiseSeconds": 0.35,
+    "raisedSpeed": 0.72,
+    "loweredSpeed": 0.9,
+    "raisedSpread": 1.4,
+    "blastShare": 0.35,
+    "push": 6
+  },
+  "sounds": {
+    "shot": ["assets/sounds/weapons/crowbar_shot_1.ogg", "assets/sounds/weapons/crowbar_shot_2.ogg", "assets/sounds/weapons/crowbar_shot_3.ogg"]
+  }
+}

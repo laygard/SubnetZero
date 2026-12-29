@@ -488,6 +488,11 @@ public sealed partial class GameServer : IDisposable
             TraceResult result = HitTest.Trace(m_Map, shot.Origin, direction, weapon, targets);
             HurtDecor(shooter, shot.Weapon, shot.Origin, result.End);
             AlarmEntities(shooter, shot.Origin, result.End);
+            if (result.ShieldOf != 0)
+            {
+                HitShield(shooter, result, weapon, direction);
+            }
+
             if (result.PlayerId != 0)
             {
                 (float damage, HitZone zone) = hits.GetValueOrDefault(result.PlayerId);
@@ -506,6 +511,10 @@ public sealed partial class GameServer : IDisposable
 
             Damage(victim, shooter, Math.Clamp((int)MathF.Round(damage), 1, ushort.MaxValue), shot.Weapon, zone, shot.Origin);
             Ignite(victim, shooter, shot.Weapon);
+            if (weapon.Shield is ShieldInfo own)
+            {
+                Push(victim, shot.Directions(1).First(), own.Push);
+            }
         }
     }
 
@@ -610,7 +619,7 @@ public sealed partial class GameServer : IDisposable
                 continue;
             }
 
-            var pose = new PlayerPose(session.PlayerId, session.State.Position, session.State.Crouching, session.Costume?.Size ?? default);
+            var pose = PoseOf(session);
             // Lives differ after a respawn. Never hit somebody at the place of an earlier life.
             if (source is not null && source.Poses.TryGetValue(session.PlayerId, out HistoryPose past) && past.Life == session.Life)
             {
@@ -619,7 +628,17 @@ public sealed partial class GameServer : IDisposable
                     && after.Poses.TryGetValue(session.PlayerId, out HistoryPose next) && next.Life == session.Life)
                 {
                     float blend = (float)((wanted - before.Tick) / (after.Tick - before.Tick));
-                    pose = pose with { Position = System.Numerics.Vector3.Lerp(pose.Position, next.Pose.Position, blend) };
+                    ShieldPose turned = next.Pose.Shield;
+                    pose = pose with
+                    {
+                        Position = System.Numerics.Vector3.Lerp(pose.Position, next.Pose.Position, blend),
+                        Shield = pose.Shield.Info is null || turned.Info is null ? pose.Shield : pose.Shield with
+                        {
+                            Yaw = pose.Shield.Yaw + (MathF.IEEERemainder(turned.Yaw - pose.Shield.Yaw, MathF.Tau) * blend),
+                            Pitch = pose.Shield.Pitch + ((turned.Pitch - pose.Shield.Pitch) * blend),
+                            Raised = pose.Shield.Raised + ((turned.Raised - pose.Shield.Raised) * blend),
+                        },
+                    };
                 }
             }
 
@@ -629,6 +648,9 @@ public sealed partial class GameServer : IDisposable
         return targets;
     }
 
+    private PlayerPose PoseOf(Session session) =>
+        new(session.PlayerId, session.State.Position, session.State.Crouching, session.Costume?.Size ?? default, ShieldHandling.PoseOf(session.State, m_Weapons));
+
     private void RecordHistory()
     {
         var poses = new Dictionary<ushort, HistoryPose>(m_Sessions.Count);
@@ -637,7 +659,7 @@ public sealed partial class GameServer : IDisposable
             if (session.Alive)
             {
                 poses[session.PlayerId] = new HistoryPose(
-                    new PlayerPose(session.PlayerId, session.State.Position, session.State.Crouching, session.Costume?.Size ?? default), session.Life);
+                    PoseOf(session), session.Life);
             }
         }
 
@@ -760,7 +782,7 @@ public sealed partial class GameServer : IDisposable
     {
         List<PlayerSnapshot> players = m_Sessions.Values.Select(session => new PlayerSnapshot(
             session.PlayerId, session.State.Position, session.State.Yaw, session.State.Pitch, session.State.Crouching, session.Alive,
-            session.Team, session.Alive && IsProtected(session), session.State.Active.Weapon)).ToList();
+            session.Team, session.Alive && IsProtected(session), session.State.Active.Weapon) { Shield = ShieldLook.Of(session.State, m_Weapons) }).ToList();
         MatchState match = DescribeMatch();
 
         foreach (Session session in m_Sessions.Values.Where(session => !session.IsBot))

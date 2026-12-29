@@ -309,7 +309,7 @@ public sealed partial class GameServer
             {
                 PlayerState state = pose.State;
                 disguise = pose.Costume ?? disguise;
-                moments[i] = new PlayerSnapshot(id, state.Position, state.Yaw, state.Pitch, state.Crouching, pose.Alive, pose.Team, pose.Protected, state.Active.Weapon);
+                moments[i] = new PlayerSnapshot(id, state.Position, state.Yaw, state.Pitch, state.Crouching, pose.Alive, pose.Team, pose.Protected, state.Active.Weapon) { Shield = ShieldLook.Of(state, m_Weapons) };
             }
         }
 

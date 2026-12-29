@@ -42,6 +42,7 @@ public static class KeyIds
     public const string Reload = "reload";
     public const string FireMode = "fire_mode";
     public const string Inspect = "inspect";
+    public const string Shield = "shield";
     public const string Primary = "primary";
     public const string Secondary = "secondary";
     public const string Melee = "melee";
@@ -111,6 +112,7 @@ public static partial class KeyBindings
         Create(KeyIds.LastWeapon, KeyGroup.Weapons, "Q", KeyTimes.Alive),
         Create(KeyIds.Drop, KeyGroup.Weapons, "G", KeyTimes.Alive),
         Create(KeyIds.Inspect, KeyGroup.Weapons, "F", KeyTimes.Alive),
+        Create(KeyIds.Shield, KeyGroup.Weapons, "C", KeyTimes.Alive, true),
 
         Create(KeyIds.Use, KeyGroup.Game, "E", KeyTimes.Alive, true),
         Create(KeyIds.Score, KeyGroup.Game, "Tab", KeyTimes.Always, true),

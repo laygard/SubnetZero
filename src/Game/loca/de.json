@@ -116,6 +116,8 @@
   "key.reload_help": "Füllt das Magazin aus dem Vorrat.",
   "key.fire_mode": "Feuermodus",
   "key.fire_mode_help": "Dauerfeuer, Feuerstoß oder Einzelfeuer, je nach Waffe.",
+  "key.shield": "Schild heben und senken",
+  "key.shield_help": "Nur mit einem Schild. Gesenkt läufst du schneller, bist aber von vorne offen. Mit dem Schild in der Hand (Taste der Hauptwaffe) stößt Feuern den Gegner weg.",
   "key.primary": "Hauptwaffe",
   "key.primary_help": "Nimmt die Hauptwaffe in die Hand.",
   "key.secondary": "Pistole",

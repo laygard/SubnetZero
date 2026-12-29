@@ -6,7 +6,27 @@ namespace SubnetZero.Net;
 
 /// <summary>Another player as seen in one snapshot.</summary>
 public readonly record struct PlayerSnapshot(
-    ushort PlayerId, Vector3 Position, float Yaw, float Pitch, bool Crouching, bool Alive, byte Team, bool Protected, byte Weapon);
+    ushort PlayerId, Vector3 Position, float Yaw, float Pitch, bool Crouching, bool Alive, byte Team, bool Protected, byte Weapon)
+{
+    /// <summary>What the others see of a shield.</summary>
+    public ShieldLook Shield { get; init; } = ShieldLook.None;
+}
+
+/// <param name="Weapon">Number of the shield, or <see cref="WeaponSlot.NoWeapon"/>.</param>
+/// <param name="Raised">0 at the side, 1 in front of the body.</param>
+/// <param name="Cracks">In the glass, up to <see cref="ShieldHandling.MostCracks"/>.</param>
+public readonly record struct ShieldLook(byte Weapon, float Raised, byte Cracks)
+{
+    public static ShieldLook None => new(WeaponSlot.NoWeapon, 0, 0);
+
+    public bool Exists => Weapon != WeaponSlot.NoWeapon;
+
+    public static ShieldLook Of(in PlayerState state, WeaponCatalog weapons) => ShieldHandling.Of(state, weapons) is ShieldInfo info
+        ? new ShieldLook(state.Primary.Weapon, state.ShieldRaised, ShieldHandling.CracksOf(info, state.Primary.Reserve)) : None;
+
+    public ShieldPose PoseOf(WeaponCatalog weapons, float yaw, float pitch) =>
+        Weapon < weapons.All.Count && weapons[Weapon].Shield is ShieldInfo info ? new ShieldPose(info, yaw, pitch, Raised) : default;
+}
 
 public enum MatchPhase : byte
 {
@@ -50,14 +70,14 @@ internal static class MessageFormat
     private const float AngleScale = short.MaxValue / MathF.PI;
 
     /// <summary>Upper bound of one serialized player, used to split large matches over several packets.</summary>
-    public const int PlayerSize = 20;
+    public const int PlayerSize = 23;
     public const int EventSize = 37;
 
     public static void Write(PacketWriter writer, in PlayerSnapshot player) => writer
         .UShort(player.PlayerId).Vector(player.Position)
         .Short(PackAngle(player.Yaw)).Short(PackAngle(player.Pitch))
         .Byte((byte)((player.Crouching ? 1 : 0) | (player.Alive ? 2 : 0) | (player.Protected ? 4 : 0) | (player.Team << 3)))
-        .Byte(player.Weapon);
+        .Byte(player.Weapon).Byte(player.Shield.Weapon).Byte((byte)MathF.Round(player.Shield.Raised * 255)).Byte(player.Shield.Cracks);
 
     public static PlayerSnapshot ReadPlayer(ref PacketReader reader)
     {
@@ -66,7 +86,10 @@ internal static class MessageFormat
         float yaw = reader.Short() / AngleScale;
         float pitch = reader.Short() / AngleScale;
         byte flags = reader.Byte();
-        return new PlayerSnapshot(id, position, yaw, pitch, (flags & 1) != 0, (flags & 2) != 0, (byte)(flags >> 3), (flags & 4) != 0, reader.Byte());
+        return new PlayerSnapshot(id, position, yaw, pitch, (flags & 1) != 0, (flags & 2) != 0, (byte)(flags >> 3), (flags & 4) != 0, reader.Byte())
+        {
+            Shield = new ShieldLook(reader.Byte(), reader.Byte() / 255f, reader.Byte()),
+        };
     }
 
     public static void Write(PacketWriter writer, in GameEvent item)
@@ -123,6 +146,7 @@ internal static class MessageFormat
         .Float(state.Modifiers.Speed).Float(state.Modifiers.Gravity).Float(state.Modifiers.Jump).Byte(state.Modifiers.AirJumps).Byte(state.AirJumpsUsed)
         .Byte(state.ActiveSlot).UShort(state.CooldownTicks).UShort(state.ReloadTicks).Float(state.RecoilShots).Byte(state.BurstLeft).UShort(state.SpinTicks)
         .Float(state.RecoilOffset.X).Float(state.RecoilOffset.Y).Float(state.RecoilGoal.X).Float(state.RecoilGoal.Y).Short(state.RecoilWait).Float(state.Heat).Float(state.AimShare)
+        .Float(state.ShieldRaised).Byte((byte)((state.ShieldLowered ? 1 : 0) | (state.ShieldKeyHeld ? 2 : 0)))
         .Byte(state.Primary.Weapon).Short(state.Primary.Magazine).Short(state.Primary.Reserve).Byte(state.Primary.Mode)
         .Byte(state.Secondary.Weapon).Short(state.Secondary.Magazine).Short(state.Secondary.Reserve).Byte(state.Secondary.Mode)
         .Byte(state.Melee.Weapon).Byte((byte)state.Melee.Magazine)
@@ -159,6 +183,9 @@ internal static class MessageFormat
         state.RecoilWait = reader.Short();
         state.Heat = reader.Float();
         state.AimShare = reader.Float();
+        state.ShieldRaised = reader.Float();
+        byte shield = reader.Byte();
+        (state.ShieldLowered, state.ShieldKeyHeld) = ((shield & 1) != 0, (shield & 2) != 0);
         state.Primary = new WeaponSlot(reader.Byte(), reader.Short(), reader.Short(), reader.Byte());
         state.Secondary = new WeaponSlot(reader.Byte(), reader.Short(), reader.Short(), reader.Byte());
         state.Melee = new WeaponSlot(reader.Byte(), reader.Byte(), 0);

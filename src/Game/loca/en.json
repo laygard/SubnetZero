@@ -116,6 +116,8 @@
   "key.reload_help": "Fills the magazine from the reserve.",
   "key.fire_mode": "Fire mode",
   "key.fire_mode_help": "Automatic, burst or single shots, depending on the weapon.",
+  "key.shield": "Raise and lower shield",
+  "key.shield_help": "Only with a shield. Lowered you walk faster, but you are open from the front. With the shield in your hands (key of the primary weapon) firing pushes the opponent away.",
   "key.primary": "Primary weapon",
   "key.primary_help": "Takes the primary weapon into your hands.",
   "key.secondary": "Pistol",

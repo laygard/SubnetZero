@@ -351,7 +351,9 @@ public sealed partial class Main
     }
 
     /// <summary>Close combat and special weapons share one digit of the menu.</summary>
-    private static bool IsIn(Weapon weapon, WeaponClass weaponClass) => weapon.Class == weaponClass || (weaponClass == WeaponClass.Melee && weapon.Class == WeaponClass.Special);
+    private static bool IsIn(Weapon weapon, WeaponClass weaponClass) =>
+        // The menu for close combat is full, and a shield takes the place of a large weapon.
+        weapon.Shield is not null ? weaponClass == WeaponClass.MachineGun : weapon.Class == weaponClass || (weaponClass == WeaponClass.Melee && weapon.Class == WeaponClass.Special);
 
     /// <summary>Which weapons are used and how well they hit. Only for the host.</summary>
     private void ShowStatistics() => OpenMenu(new MenuPage(

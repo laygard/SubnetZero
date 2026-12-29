@@ -37,7 +37,8 @@ public sealed record BotSkill(float ReactionSeconds, float AimErrorDegrees, floa
 }
 
 /// <summary>An opponent the bot currently sees.</summary>
-public readonly record struct BotEnemy(ushort PlayerId, Vector3 Position, bool Crouching);
+/// <param name="Shielded">A shield is between the bot and the body of the opponent.</param>
+public readonly record struct BotEnemy(ushort PlayerId, Vector3 Position, bool Crouching, bool Shielded = false);
 
 /// <param name="Use">Stand still there and hold the key for using things.</param>
 /// <param name="Hold">Stay there and fight, without going after anybody who gets out of sight.</param>
@@ -62,6 +63,12 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
     /// <summary>Share of the missing way a hand makes in a second.</summary>
     private const float HandSpeed = 14;
     private const double LongestStandSeconds = 6;
+    private const double ShieldNoticeSeconds = 0.6;
+    private const double ShieldRaisedSeconds = 4;
+    private const float ShinHeight = 0.32f;
+
+    /// <summary>With a shield a bot goes up to this distance, because its pistol is weak further away.</summary>
+    private const float ShieldApproach = 7;
     private const float ForgetSeconds = 6;
     private const float StuckSeconds = 0.7f;
     private const float LongestIdleSeconds = 6;
@@ -197,6 +204,13 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
             command = command with { Buttons = command.Buttons & InputButtons.Reload };
         }
 
+        if (ShieldHandling.Of(state, weapons) is not null && !state.ShieldKeyHeld)
+        {
+            // Lowered it is quicker to walk with.
+            bool danger = enemy is not null || view.Blind || time - m_LastSeenAt < ShieldRaisedSeconds;
+            command = command with { Buttons = command.Buttons | (danger == state.ShieldLowered ? InputButtons.Shield : InputButtons.None) };
+        }
+
         return view.Blind ? command with { Buttons = command.Buttons & ~InputButtons.Fire } : command;
     }
 
@@ -242,7 +256,10 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
     private BotCommand Fight(in PlayerState state, Weapon weapon, in BotEnemy enemy, double time, float delta)
     {
         float height = enemy.Crouching ? PlayerState.CrouchingHeight : PlayerState.StandingHeight;
-        Vector3 point = enemy.Position + new Vector3(0, m_AimAtHead ? height - 0.17f : height * 0.68f, 0);
+        // Bullets do not get through a shield, but most of the legs are below it. It takes a moment to notice that.
+        bool shielded = enemy.Shielded && time - m_TargetSince > ShieldNoticeSeconds;
+        float aimHeight = shielded && !enemy.Crouching && !HeadsOnly ? ShinHeight : m_AimAtHead ? height - 0.17f : height * 0.68f;
+        Vector3 point = enemy.Position + new Vector3(0, aimHeight, 0);
         Vector3 way = point - state.EyePosition;
         float distance = MathF.Max(way.Length(), 0.1f);
         if (weapon.Projectile is ProjectileInfo thrown)
@@ -298,8 +315,19 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         {
             buttons |= Towards(state, enemy.Position);
         }
+        else if (ShieldHandling.Of(state, weapons) is not null && distance > ShieldApproach)
+        {
+            buttons |= Towards(state, enemy.Position);
+        }
         else
         {
+            if (shielded && enemy.Crouching)
+            {
+                // Nothing is open from the front, so around it, always in the same direction.
+                (m_Strafe, m_StrafeUntil, m_CrouchUntil) = (seed % 2 == 0 ? 1 : -1, time + 0.5, 0);
+                buttons |= distance > 5 ? InputButtons.Forward : InputButtons.None;
+            }
+
             if (time > m_StrafeUntil)
             {
                 m_StrafeUntil = time + 0.35 + (m_Random.NextDouble() * 0.8);
@@ -364,6 +392,12 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
     private byte BestSlot(in PlayerState state, float distance)
     {
         WeaponSlot primary = state.Primary;
+        if (ShieldHandling.Of(state, weapons) is not null)
+        {
+            bool canShoot = WeaponHandling.CanHold(state, weapons, 2) && state.Secondary.Magazine + state.Secondary.Reserve > 0;
+            return canShoot && distance > weapons[primary.Weapon].Range * 0.9f ? (byte)2 : (byte)1;
+        }
+
         // Not with something that explodes when somebody is right in front.
         bool tooClose = !primary.IsEmpty && weapons[primary.Weapon].Projectile is { Radius: > 0 } blast && distance < blast.Radius + 1.5f;
         if (!primary.IsEmpty && !tooClose && (primary.Magazine > 0 || (primary.Reserve > 0 && distance > 12)))

@@ -190,7 +190,7 @@ public sealed partial class GameServer
         {
             if (m_Banned.Contains(session.State.SlotAt(slot).Weapon))
             {
-                WeaponHandling.Take(ref session.State, slot);
+                WeaponHandling.Take(ref session.State, m_Weapons, slot);
             }
         }
     }

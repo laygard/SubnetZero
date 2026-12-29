@@ -338,7 +338,7 @@ public sealed partial class GameClient : IDisposable
 
     /// <summary>Where the pellets of a shot end on this computer's screen. Only for drawing.</summary>
     /// <param name="players">Where everybody is, if it is not what happens right now.</param>
-    public IReadOnlyList<Vector3> TraceForDisplay(Shot shot, ushort shooterId, IReadOnlyList<PlayerSnapshot>? players = null)
+    public IReadOnlyList<TraceResult> TraceForDisplay(Shot shot, ushort shooterId, IReadOnlyList<PlayerSnapshot>? players = null)
     {
         if (shot.Weapon >= Weapons.All.Count)
         {
@@ -347,8 +347,8 @@ public sealed partial class GameClient : IDisposable
 
         Weapon weapon = Weapons[shot.Weapon];
         List<PlayerPose> targets = (players ?? GetRemotePlayers()).Where(player => player.Alive && player.PlayerId != shooterId)
-            .Select(player => new PlayerPose(player.PlayerId, player.Position, player.Crouching, GetDisguise(player.PlayerId)?.Size ?? default)).ToList();
-        return shot.Directions(weapon.Pellets).Select(direction => HitTest.Trace(Map, shot.Origin, direction, weapon, targets).End).ToList();
+            .Select(player => new PlayerPose(player.PlayerId, player.Position, player.Crouching, GetDisguise(player.PlayerId)?.Size ?? default, player.Shield.PoseOf(Weapons, player.Yaw, player.Pitch))).ToList();
+        return shot.Directions(weapon.Pellets).Select(direction => HitTest.Trace(Map, shot.Origin, direction, weapon, targets)).ToList();
     }
 
     public void Dispose()

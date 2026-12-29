@@ -78,6 +78,12 @@ public sealed class KillClipPlayback
                 ActiveSlot = (byte)Math.Clamp(m_Weapons[weapon].Slot, 1, 3),
                 Modifiers = MovementModifiers.None,
             };
+            if (from.Shield.Exists && from.Shield.Weapon < m_Weapons.All.Count && m_Weapons[from.Shield.Weapon].Shield is ShieldInfo shield)
+            {
+                state.Primary = new WeaponSlot(from.Shield.Weapon, 0, (short)(shield.WindowHealth * (1 - (from.Shield.Cracks / (float)ShieldHandling.MostCracks))));
+                state.ShieldRaised = from.Shield.Raised + ((to.Shield.Raised - from.Shield.Raised) * blend);
+            }
+
             return state;
         }
     }
@@ -107,6 +113,7 @@ public sealed class KillClipPlayback
                     Position = Vector3.Lerp(earlier.Position, later.Position, blend),
                     Yaw = earlier.Yaw + (MathF.IEEERemainder(later.Yaw - earlier.Yaw, MathF.Tau) * blend),
                     Pitch = earlier.Pitch + ((later.Pitch - earlier.Pitch) * blend),
+                    Shield = earlier.Shield with { Raised = earlier.Shield.Raised + ((later.Shield.Raised - earlier.Shield.Raised) * blend) },
                 });
             }
 

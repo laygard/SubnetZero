@@ -60,7 +60,9 @@ public sealed partial class GameServer
             }
 
             float share = 1 - (distance / radius);
-            int points = (int)MathF.Round(damage * MathF.Min(1, share * 1.25f));
+            // The shield only helps against what comes from its side.
+            float shielded = ShieldHandling.Of(victim.State, m_Weapons) is ShieldInfo shield && HitTest.IsBehindShield(PoseOf(victim), origin) ? shield.BlastShare : 1;
+            int points = (int)MathF.Round(damage * MathF.Min(1, share * 1.25f) * shielded);
             if (points > 0)
             {
                 Damage(victim, owner, points, weapon, HitZone.Chest, position);
@@ -180,7 +182,7 @@ public sealed partial class GameServer
         if (weapon.IsGrenade)
         {
             // Only one at a time.
-            WeaponHandling.Take(ref session.State, slot);
+            WeaponHandling.Take(ref session.State, m_Weapons, slot);
             for (int i = 1; i < content.Magazine; i++)
             {
                 WeaponHandling.Give(ref session.State, m_Weapons, content.Weapon);
@@ -190,7 +192,7 @@ public sealed partial class GameServer
         }
         else
         {
-            WeaponHandling.Take(ref session.State, slot);
+            WeaponHandling.Take(ref session.State, m_Weapons, slot);
         }
 
         Vector3 forward = PlayerState.DirectionFromAngles(session.State.Yaw, thrown ? Math.Clamp(session.State.Pitch, -0.6f, 0.6f) : 0);
@@ -218,15 +220,19 @@ public sealed partial class GameServer
         }
 
         Weapon weapon = m_Weapons[number];
-        var content = new WeaponSlot(number, (short)(weapon.IsGrenade ? 1 : weapon.Magazine), (short)weapon.Reserve);
+        return DropWeapon(weapon, new WeaponSlot(number, (short)(weapon.IsGrenade ? 1 : weapon.Magazine), weapon.FullReserve), position + new Vector3(0, 0.3f, 0), null);
+    }
+
+    private bool DropWeapon(Weapon weapon, WeaponSlot content, Vector3 position, Session? owner)
+    {
         Entity? entity = CreateEntity(new EntityDescription(
-            "box", weapon.Model, new Vector3(0.22f, 0.12f, 0.22f), "#3a3a3c", position + new Vector3(0, 0.3f, 0), Vector3.Zero, 1, 86400)
+            "box", weapon.Model, new Vector3(0.22f, 0.12f, 0.22f), "#3a3a3c", position, Vector3.Zero, 1, 86400)
         {
             Rotation = new Vector3(0, m_Random.Next(360), weapon.IsGrenade ? 0 : 88),
         });
         if (entity is not null)
         {
-            m_Drops.Add(new GroundWeapon(entity, content, null, Tick));
+            m_Drops.Add(new GroundWeapon(entity, content, owner, Tick));
         }
 
         return entity is not null;

@@ -186,7 +186,7 @@ internal static class WeaponDefaults
         _ => CaseKind.None,
     };
 
-    public static float Flash(Weapon weapon) => weapon.IsGrenade || weapon.Slot == 3 ? 0 : (weapon.Look, weapon.Class) switch
+    public static float Flash(Weapon weapon) => weapon.IsGrenade || weapon.Shield is not null || weapon.Slot == 3 ? 0 : (weapon.Look, weapon.Class) switch
     {
         (ShotLook.Hidden, _) => 0.25f,
         (ShotLook.Bullet, WeaponClass.Shotgun or WeaponClass.Sniper) => 1.4f,
