@@ -97,6 +97,8 @@ internal sealed class Tour(Main main, bool isShort, string role)
     private int m_Figure;
     private Godot.Camera3D? m_ObjectCamera;
     private string m_WaitForPhase = "";
+    private Func<GameClient, bool>? m_WaitFor;
+    private double m_Patience;
     private readonly Queue<(double Seconds, Action Action)> m_MenuSteps = new();
     private bool m_MenusPlanned;
     private Thread? m_Thread;
@@ -132,6 +134,7 @@ internal sealed class Tour(Main main, bool isShort, string role)
                     "ttt" => PlanTtt,
                     "prophunt" => PlanPropHunt,
                     "hill" => PlanHill,
+                    "flag" => PlanFlag,
                     _ when MapViews.ContainsKey(role) => PlanMap,
                     _ => Plan,
                 };
@@ -162,6 +165,12 @@ internal sealed class Tour(Main main, bool isShort, string role)
             return false;
         }
 
+        if (m_WaitFor is not null && !m_WaitFor(session.Client) && (m_Patience -= delta) > 0)
+        {
+            return false;
+        }
+
+        m_WaitFor = null;
         m_WaitForPhase = "";
         if (!m_Steps.TryDequeue(out var step))
         {
@@ -590,6 +599,88 @@ internal sealed class Tour(Main main, bool isShort, string role)
             camera.LookAtFromPosition(WorldView.ToGodot(hill.Position + new Vector3(0, 1, 0) + (Vector3.Normalize(best) * (Free(best) - 0.3f))), WorldView.ToGodot(hill.Position), Godot.Vector3.Up);
         });
         Step(0.5, () => screenshot("ring"));
+    }
+
+    /// <summary>The own flag at home, somebody who carries one from behind and from the side, and one that lies on the ground.</summary>
+    private void PlanFlag(Action<string> screenshot)
+    {
+        void Step(double seconds, Action action) => m_Steps.Enqueue((seconds, action));
+        void WaitFor(Func<GameClient, bool> what) => Step(0, () => (m_WaitFor, m_Patience) = (what, 60));
+
+        static Vector3? Lying(GameClient client) => client.Markers.FirstOrDefault(marker => marker.Id.StartsWith("flag_", StringComparison.Ordinal) && marker.Radius == 0 && marker.Player == 0)?.Position;
+        static PlayerSnapshot? Carrier(GameClient client)
+        {
+            List<PlayerSnapshot> carriers = client.GetRemotePlayers().Where(player => player.Alive && client.GetWorn(player.PlayerId).Count > 0).ToList();
+            return carriers.Count > 0 ? carriers[0] : null;
+        }
+
+        void Follow(float turn, float distance, float height)
+        {
+            if (Carrier(main.Session!.Client) is PlayerSnapshot carrier)
+            {
+                float yaw = carrier.Yaw + turn;
+                LookAtPlace(carrier.Position + new Vector3(0, 1.3f, 0), new Vector3(MathF.Sin(yaw) * distance, height, MathF.Cos(yaw) * distance));
+            }
+        }
+
+        WaitFor(client => client.Markers.Count > 0);
+        Step(1.5, () => (m_Slot, m_LookAtHill) = (1, true));
+        Step(0.2, () => screenshot("start"));
+        for (int team = 1; team <= 2; team++)
+        {
+            string id = $"flag_{team}";
+            Step(0.6, () =>
+            {
+                if (main.Session!.Client.Markers.FirstOrDefault(marker => marker.Id == id) is MarkerMessage flag)
+                {
+                    LookAtPlace(flag.Position + new Vector3(0, 1.2f, 0), Inwards(flag.Position) * 4.5f + new Vector3(0, 0.8f, 0));
+                }
+            });
+            Step(0.2, () => screenshot(id));
+        }
+
+        WaitFor(client => Carrier(client) is not null);
+        Step(0.3, () => Follow(0.25f, 3.2f, 0.7f));
+        Step(0, () => Follow(0.25f, 3.2f, 0.7f));
+        Step(0.1, () => screenshot("carrier"));
+        WaitFor(client => Carrier(client) is not null);
+        Step(0.05, () => Follow(1.5f, 3.4f, 0.4f));
+        Step(0.1, () => screenshot("carrier-side"));
+        WaitFor(client => Lying(client) is not null);
+        Step(0.4, () =>
+        {
+            if (Lying(main.Session!.Client) is Vector3 place)
+            {
+                LookAtPlace(place + new Vector3(0, 1, 0), Inwards(place) * 4.5f + new Vector3(0, 1.2f, 0));
+            }
+        });
+        Step(0.1, () => screenshot("dropped"));
+        Step(0.5, () =>
+        {
+            m_ObjectCamera?.ClearCurrent();
+            main.Session!.Hud.Visible = true;
+        });
+        WaitFor(client => Carrier(client) is not null);
+        Step(0.6, () => { });
+        Step(0.1, () => screenshot("hud"));
+    }
+
+    /// <summary>Towards the middle of the map, where mostly nothing is in the way.</summary>
+    private static Vector3 Inwards(Vector3 place) => new Vector3(place.X, 0, place.Z).Length() < 1 ? Vector3.UnitX : Vector3.Normalize(new(-place.X, 0, -place.Z));
+
+    /// <summary>A camera of its own that stands away from a place, closer if there is a wall between.</summary>
+    private void LookAtPlace(Vector3 place, Vector3 away)
+    {
+        if (m_ObjectCamera is null)
+        {
+            m_ObjectCamera = new Godot.Camera3D { Fov = 60 };
+            main.Session!.AddChild(m_ObjectCamera);
+            m_ObjectCamera.MakeCurrent();
+        }
+
+        main.Session!.Hud.Visible = false;
+        float free = main.Session.Client.Map.FirstHit(place, Vector3.Normalize(away), away.Length()) is (float distance, _) ? MathF.Max(distance - 0.3f, 0.5f) : away.Length();
+        m_ObjectCamera.LookAtFromPosition(WorldView.ToGodot(place + (Vector3.Normalize(away) * free)), WorldView.ToGodot(place), Godot.Vector3.Up);
     }
 
     /// <summary>A camera of its own next to one of the objects whose model has a certain name.</summary>
