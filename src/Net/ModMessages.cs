@@ -48,7 +48,8 @@ public sealed record CoverMessage(string Color, float Seconds) : ServerMessage;
 public sealed record ChatMessage(string Text) : ServerMessage;
 
 /// <param name="Banned">Numbers of weapons that nobody can get.</param>
-public sealed record RulesMessage(string MapId, int MaxHealth, MovementSettings Movement, IReadOnlyList<byte> Banned) : ServerMessage;
+/// <param name="Night">Whether it is night. Everybody has to see the same.</param>
+public sealed record RulesMessage(string MapId, int MaxHealth, MovementSettings Movement, IReadOnlyList<byte> Banned, bool Night) : ServerMessage;
 
 public sealed record PhaseMessage(string Name) : ServerMessage;
 
@@ -161,7 +162,7 @@ internal static class ModMessageFormat
                 break;
             case RulesMessage rules:
                 MessageFormat.Write(writer.Byte(18).Text(rules.MapId).Int(rules.MaxHealth), rules.Movement);
-                writer.Byte((byte)rules.Banned.Count).Bytes(rules.Banned.ToArray());
+                writer.Byte((byte)rules.Banned.Count).Bytes(rules.Banned.ToArray()).Byte(rules.Night ? (byte)1 : (byte)0);
                 break;
             case DisguiseMessage disguise:
                 writer.Byte(19).UShort(disguise.PlayerId).Text(disguise.Model).Vector(disguise.Size);
@@ -265,7 +266,7 @@ internal static class ModMessageFormat
                 message = new ChatMessage(TextRules.Clean(reader.Text(), MaxText));
                 break;
             case 18:
-                message = new RulesMessage(reader.Text(), reader.Int(), MessageFormat.ReadMovement(ref reader), reader.Bytes(reader.Byte()));
+                message = new RulesMessage(reader.Text(), reader.Int(), MessageFormat.ReadMovement(ref reader), reader.Bytes(reader.Byte()), reader.Byte() != 0);
                 break;
             case 19:
                 message = new DisguiseMessage(reader.UShort(), reader.Text(), reader.Vector());

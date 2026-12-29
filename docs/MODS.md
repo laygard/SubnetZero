@@ -235,6 +235,32 @@ Mit `armor` schützt sie. Ohne ist es ein einfacher Gegenstand, den Skripte mit 
 | `hazeColor`, `haze` | Farbe und Stärke des Dunstes, 0 bis 5, ohne Angabe 1 |
 | `wet` | Nasse Stellen und Pfützen am Boden, 0 (Standard) ist trocken, 1 nach starkem Regen |
 | `lamps` | Bis zu 64 Lampen für Innenräume: `{ "position": [4, 2.6, 7], "color": "#ffe2b8", "energy": 1, "range": 7 }`. Sie leuchten durch Wände, `range` (1 bis 20) sollte also kurz dahinter enden |
+| `isNight` | `true` für eine Map, die von sich aus bei Nacht spielt |
+| `night` | Aussehen bei Nacht, siehe unten |
+
+**Nacht:** Der Host wählt mit der Regel `time_of_day`: 0 wie die Map, 1 Tag, 2 Nacht, 3 Zufall je Match. Jede Map funktioniert ohne eigene Angaben:
+
+- Flächen mit dem Material `lamp` im Modell leuchten und bekommen ein Licht. Liegen sie näher als 5 m zusammen, teilen sie sich eins.
+- Wo etwas steht und im Umkreis von 11 m keine Lampe ist, hängt das Spiel selbst eine Laterne an die nächste Wand. Ist keine Wand in der Nähe, steht sie am Boden.
+- Hinter einem Teil der aufrechten Flächen mit dem Material `window` brennt Licht. Jedes Fenster muss dafür eine eigene Fläche sein, mindestens 0,5 × 0,5 m.
+- Alle Lampen zusammen sind höchstens 64, die aus `lamps` und `night.lamps` zuerst.
+
+Mit `night` innerhalb von `light` passt man das an. Alle Angaben sind freiwillig:
+
+```json
+"night": { "moonHeight": 35, "ambient": 0.45, "autoLamps": false, "lamps": [{ "position": [4, 2.6, 7], "range": 9 }] }
+```
+
+| Feld | Bedeutung |
+|---|---|
+| `moonHeight`, `moonYaw` | Stand des Mondes, 20 bis 90 Grad, ohne Angabe 48. Ohne `moonYaw` scheint er aus der Richtung der Sonne |
+| `moonColor`, `moonEnergy` | Farbe und Stärke (0 bis 1, ohne Angabe 0.22) |
+| `ambient` | Helligkeit im Schatten, 0.3 bis 1, ohne Angabe 0.4. Dunkler geht nicht, damit man Spieler überall sieht |
+| `zenithColor`, `horizonColor`, `clouds`, `hazeColor`, `haze` | Wie am Tag, `haze` hier höchstens 2 |
+| `stars` | 0 ohne Sterne und Mond, etwa in einem Raum, 1 (Standard) klare Nacht |
+| `windows` | Anteil der Fenster mit Licht, 0 bis 1, ohne Angabe 0.3 |
+| `autoLamps` | `false` schaltet die Laternen des Spiels ab |
+| `lamps` | Lampen, die nur nachts brennen, Felder wie bei `lamps` am Tag |
 
 `tools/assets/maps.py` baut aus den Quadern automatisch ein Modell mit Sockeln, Rahmen und Kanten. So ist die Testhalle entstanden.
 
@@ -584,7 +610,7 @@ Fertige Regelsätze liegen in `presets/`:
 { "id": "meine_mod:schnell", "nameKey": "preset.schnell", "mode": "base:tactical", "rules": { "win_rounds": 3 }, "bannedWeapons": [] }
 ```
 
-Ohne `mode` passt eine Voreinstellung zu allen Modi. `rules` nimmt die Einstellungen des Modus und die allgemeinen: `max_health`, `respawn_time`, `spawn_protection`, `friendly_fire`, `fall_damage`, `speed`, `gravity`, `jump`, `mod_speed` und `mod_wait`.
+Ohne `mode` passt eine Voreinstellung zu allen Modi. `rules` nimmt die Einstellungen des Modus und die allgemeinen: `max_health`, `respawn_time`, `spawn_protection`, `friendly_fire`, `fall_damage`, `time_of_day`, `speed`, `gravity`, `jump`, `mod_speed` und `mod_wait`.
 
 ### Geheimnisse
 

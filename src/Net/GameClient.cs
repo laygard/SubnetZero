@@ -124,6 +124,9 @@ public sealed class GameClient : IDisposable
     /// <summary>Numbers of weapons that are not allowed on this server.</summary>
     public IReadOnlyList<byte> BannedWeapons { get; private set; } = [];
 
+    /// <summary>Decided by the server, so that nobody sees more than others.</summary>
+    public bool IsNight { get; private set; }
+
     /// <summary>Name of the current phase, given by the mode.</summary>
     public string Phase { get; private set; } = "";
 
@@ -547,6 +550,7 @@ public sealed class GameClient : IDisposable
             case RulesMessage rules:
                 m_Session = Session with { MapId = rules.MapId, MaxHealth = rules.MaxHealth, Movement = rules.Movement };
                 BannedWeapons = rules.Banned;
+                IsNight = rules.Night;
                 if (Map.Id != rules.MapId && Content.Maps.TryGetValue(rules.MapId, out GameMap? map))
                 {
                     // Whoever draws the world notices the change by comparing the map.

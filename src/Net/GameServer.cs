@@ -68,6 +68,7 @@ public sealed partial class GameServer : IDisposable
         m_HistoryTicks = (int)MathF.Ceiling(Settings.MaxRewindSeconds * Settings.TickRate) + 2;
         m_ScriptSettings = [];
         ApplyRules();
+        ThrowTimeOfDay();
         PrepareGrid();
         m_Decor = new DecorField(m_Map, content.Decor);
         m_Scripts = new ScriptHost(this, [content.ReadModeScript(m_Mode), .. content.Scripts]);

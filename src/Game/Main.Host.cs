@@ -186,7 +186,7 @@ public sealed partial class Main
     /// <summary>What belongs to the player, and what is only for fun. All other common rules are technical.</summary>
     private static readonly string[] m_PlayerRules = ["max_health", "headshot_only", "respawn_time", "spawn_protection", "fall_damage", "speed", "jump"];
 
-    private static readonly string[] m_FunRules = ["gravity", "gravity_change", "traps", "animals"];
+    private static readonly string[] m_FunRules = ["time_of_day", "gravity", "gravity_change", "traps", "animals"];
 
     /// <summary>The rules of the mode itself, and complete sets of rules.</summary>
     private void ShowRules() => OpenRules("rules.tab_mode", () =>
@@ -402,6 +402,19 @@ public sealed partial class Main
         }
 
         string help = HelpOf(setting.NameKey);
+        if (setting.Choices.Count > 0)
+        {
+            IReadOnlyList<string> choices = setting.Choices;
+            int now = Math.Clamp((int)value, 0, choices.Count - 1);
+            string name = Loca.Text(choices[now]);
+            void Turn(int way) => Set((now + way + choices.Count) % choices.Count);
+            return new MenuItem(Loca.Text("rules.entry", Loca.Text(setting.NameKey), name), () => Turn(1))
+            {
+                Control = new MenuControl(ControlKind.Choice, name) { Index = now, Count = choices.Count, Turn = Turn, Changed = isChanged },
+                Help = $"{help}\n\n{Loca.Text("rules.standard", Loca.Text(choices[(int)setting.Default]))}",
+            };
+        }
+
         string standard = Loca.Text("rules.standard", setting is { Min: 0, Max: 1 } ? OnOff(setting.Default >= 0.5) : setting.Default.ToString("0.##"));
         help = help.Length == 0 ? standard : $"{help}\n\n{standard}";
         if (setting is { Min: 0, Max: 1 })

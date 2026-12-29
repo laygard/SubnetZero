@@ -9,6 +9,8 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Fallen und Geschenke | Als Skript im Grundspiel, Regel von 0 bis 40, Standard aus | Dient zugleich als Beispiel für Mods und stört niemanden, der ernst spielen will. |
 | Wechselnde Schwerkraft | Der Server wechselt sie und sagt sie allen an | Alle fallen gleich, und keiner wird überrascht. |
 | Niemand verlässt die Map | Der Rand der Map hält die Figur auf, auch hoch in der Luft | Bei wenig Schwerkraft springt man sonst über jede Mauer. |
+| Nacht | Der Server entscheidet und sagt es allen. Mond, Helligkeit im Schatten und Lampen sind auf jeder Grafikstufe gleich, das indirekte Licht der hohen Stufe ist nachts aus | Es würde Räume nur bei hoher Grafik schwarz machen. Niemand soll im Dunkeln mehr sehen als andere. |
+| Lampen bei Nacht | Aus dem Modell und der Dekoration berechnet, nicht je Map von Hand | Geht mit jeder Map aus Mods, und alle sehen dieselben, ohne dass etwas übertragen wird. |
 | Schäden an Wänden | Bleiben 15 Minuten, sind aber nur Bilder und liegende Stücke. Man kann keine Wände durchbrechen | Deckung bleibt für alle gleich, und ein Server mit 32 Spielern muss nichts davon übertragen. |
 | Wasser | Ringe und Spritzer berechnet jeder Rechner selbst | Sie haben keinen Einfluss auf das Spiel. |
 | Oberflächen | Eigener Shader für Wände und Böden: feine Körnung aus der Nähe, Fugen mit Tiefe (hohe Grafik), Pfützen. Alte Grafikkarten behalten das einfache Material | Die Texturen bleiben klein, und trotzdem wird es aus der Nähe nicht unscharf. |

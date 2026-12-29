@@ -156,6 +156,7 @@ public sealed partial class WorldView : Node3D
         ClearField();
         m_Map.QueueFree();
         m_Map = new Node3D();
+        (m_MapModel, m_NightThings) = (null, null);
         AddChild(m_Map);
         if (m_Environment is null)
         {
@@ -166,17 +167,7 @@ public sealed partial class WorldView : Node3D
         foreach (MapLamp lamp in map.Light.Lamps)
         {
             // The same at every quality, nobody may see less in a room than others.
-            m_Map.AddChild(new OmniLight3D
-            {
-                Position = new Vector3(lamp.Position[0], lamp.Position[1], lamp.Position[2]),
-                LightColor = Color.FromHtml(lamp.Color),
-                LightEnergy = lamp.Energy,
-                LightSpecular = 0.4f,
-                LightVolumetricFogEnergy = 0.3f,
-                OmniRange = lamp.Range,
-                OmniAttenuation = 0.8f,
-                ShadowEnabled = false,
-            });
+            m_Map.AddChild(CreateLamp(new Vector3(lamp.Position[0], lamp.Position[1], lamp.Position[2]), lamp.Color, lamp.Energy, lamp.Range));
         }
 
         foreach (MapBox box in map.Boxes)
@@ -209,7 +200,10 @@ public sealed partial class WorldView : Node3D
             }
 
             m_Map.AddChild(model);
+            m_MapModel = model;
         }
+
+        ShowNightThings();
     }
 
     /// <summary>Light that is calculated live, so maps from mods look right without any preparation in the editor.</summary>
@@ -220,7 +214,7 @@ public sealed partial class WorldView : Node3D
         {
             BackgroundMode = Godot.Environment.BGMode.Sky,
             AmbientLightSource = Godot.Environment.AmbientSource.Sky,
-            AmbientLightSkyContribution = 0.55f,
+            AmbientLightSkyContribution = DaySkyShare,
             ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
             TonemapMode = Godot.Environment.ToneMapper.Agx,
             TonemapExposure = 1.05f,
@@ -228,7 +222,7 @@ public sealed partial class WorldView : Node3D
             AdjustmentContrast = 1.12f,
             AdjustmentSaturation = 1.08f,
             SsaoRadius = 1.4f,
-            SsaoIntensity = 2.8f,
+            SsaoIntensity = DayCorners,
             SsaoLightAffect = 0.12f,
             SsilRadius = 4,
             SsilIntensity = 1.2f,
@@ -263,6 +257,14 @@ public sealed partial class WorldView : Node3D
     {
         static Color Read(string color) => Color.FromHtml(color);
 
+        if (m_IsNight)
+        {
+            SetNightLight(light);
+            return;
+        }
+
+        m_Environment!.AmbientLightSkyContribution = DaySkyShare;
+        m_Environment.SsaoIntensity = DayCorners;
         m_Sun.RotationDegrees = new Vector3(-light.SunHeight, light.SunYaw, 0);
         m_Sun.LightColor = Read(light.SunColor);
         m_Sun.LightEnergy = light.SunEnergy * SunStrength;
@@ -270,7 +272,7 @@ public sealed partial class WorldView : Node3D
         // A closed sky makes soft shadows.
         m_Sun.LightAngularDistance = 0.3f + (light.Clouds * 0.5f);
         Color haze = Read(light.HazeColor);
-        m_Environment!.Sky = CloudySky.Create(Read(light.ZenithColor), Read(light.HorizonColor), light.Clouds);
+        m_Environment.Sky = CloudySky.Create(Read(light.ZenithColor), Read(light.HorizonColor), light.Clouds);
         m_Environment.AmbientLightColor = new Color(0.72f, 0.7f, 0.66f).Lerp(Read(light.HorizonColor), 0.25f);
         m_Environment.AmbientLightEnergy = light.Ambient;
         m_Environment.FogLightColor = haze;
@@ -292,7 +294,8 @@ public sealed partial class WorldView : Node3D
             m_Environment.SsaoEnabled = quality >= 1;
             m_Environment.GlowEnabled = quality >= 1;
             m_Environment.SsilEnabled = quality >= 2;
-            m_Environment.SdfgiEnabled = quality >= 2;
+            m_Quality = quality;
+            SetBouncedLight();
             m_Environment.SsrEnabled = quality >= 2;
             m_Environment.VolumetricFogEnabled = quality >= 2;
             SetShadows(quality);
@@ -472,7 +475,7 @@ public sealed partial class WorldView : Node3D
     /// <param name="onlyLight">For the own weapon while it is not in the picture.</param>
     public void ShowFlash(Vector3 position, float size = 1, bool onlyLight = false)
     {
-        AddTemporary(new OmniLight3D { Position = position, LightColor = new Color(1, 0.75f, 0.4f), LightEnergy = 2.2f * size, OmniRange = 5, ShadowEnabled = false }, FlashSeconds);
+        AddTemporary(new OmniLight3D { Position = position, LightColor = new Color(1, 0.75f, 0.4f), LightEnergy = 2.2f * size, OmniRange = m_IsNight ? NightFlashRange : 5, ShadowEnabled = false }, FlashSeconds);
         if (onlyLight)
         {
             return;
@@ -489,7 +492,7 @@ public sealed partial class WorldView : Node3D
 
     public void ShowSmoke(Vector3 position, float radius, float seconds)
     {
-        var cloud = new SmokeCloud(radius, seconds) { Position = position };
+        var cloud = new SmokeCloud(radius, seconds, light: SmokeLight) { Position = position };
         AddChild(cloud);
         m_Clouds.Add(cloud);
     }
@@ -538,8 +541,8 @@ public sealed partial class WorldView : Node3D
             Position = position + new Vector3(0, 0.6f, 0),
             LightColor = radius > 0 ? new Color(1, 0.62f, 0.28f) : Colors.White,
             LightEnergy = radius > 0 ? 9 : 14,
-            OmniRange = radius > 0 ? radius * 2.2f : 14,
-        }, 0.12);
+            OmniRange = (radius > 0 ? radius * 2.2f : 14) * (m_IsNight ? 1.6f : 1),
+        }, m_IsNight ? 0.22 : 0.12);
         if (radius <= 0)
         {
             return;
@@ -564,7 +567,7 @@ public sealed partial class WorldView : Node3D
         m_Dust.RemoveAll(old => old.IsOver);
         if (m_Dust.Count < 5)
         {
-            var dust = new SmokeCloud(size * 0.8f, 1.6f, dark: true) { Position = position };
+            var dust = new SmokeCloud(size * 0.8f, 1.6f, dark: true, light: SmokeLight) { Position = position };
             AddChild(dust);
             m_Dust.Add(dust);
         }

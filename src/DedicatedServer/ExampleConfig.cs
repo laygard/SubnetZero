@@ -53,6 +53,7 @@ internal static class ExampleConfig
             (nameof(GameSettings.HeadshotOnly), "Bullets only hurt at the head."),
             (nameof(GameSettings.Animals), "Whether chickens and the like live on maps that have a place for them."),
             (nameof(GameSettings.GravityChangeSeconds), "Another gravity every so many seconds. 0 for always the same."),
+            (nameof(GameSettings.TimeOfDay), "0 as the map is, 1 day, 2 night, 3 random for each match."),
             (nameof(GameSettings.BannedWeapons), "For example [\"base:sniper_heavy\"]."),
             (nameof(GameSettings.AllowedWeapons), "Weapons the mode does not allow by itself, for example [\"base:crossbow\"] in the tactical mode."),
             (nameof(GameSettings.Rules), "Rules by name, also those of the mode. For example { \"speed\": 120, \"win_rounds\": 5 }."),

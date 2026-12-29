@@ -13,6 +13,8 @@ public static class CloudySky
         uniform vec3 ground : source_color = vec3(0.36, 0.34, 0.31);
         uniform float cover = 0.5;
         uniform float energy = 1.0;
+        uniform float night = 0.0;
+        uniform float stars = 0.0;
 
         float random(vec2 p) {
             p = fract(p * vec2(123.34, 345.45));
@@ -40,13 +42,29 @@ public static class CloudySky
             return sum;
         }
 
+        // One star at a random place in some of the fields. Rows of equal height with as many fields as fit into them.
+        float star(vec3 way) {
+            float rows = 90.0;
+            float row = floor(asin(clamp(way.y, 0.0, 1.0)) * rows);
+            float middle = (row + 0.5) / rows;
+            float columns = floor(6.28318 * rows * cos(middle)) + 1.0;
+            float turn = (atan(way.x, way.z) / 6.28318 + 0.5) * columns;
+            vec2 cell = vec2(floor(turn), row);
+            float chance = random(cell + 0.5);
+            vec2 place = 0.25 + 0.5 * vec2(random(cell + 7.3), random(cell + 13.1));
+            float away = length(vec2(fract(turn), fract(asin(clamp(way.y, 0.0, 1.0)) * rows)) - place);
+            float size = 0.08 + 0.1 * random(cell + 3.7);
+            return step(0.86, chance) * smoothstep(size, 0.0, away) * (0.25 + 0.75 * pow(random(cell + 21.9), 3.0));
+        }
+
         void sky() {
             float up = max(EYEDIR.y, 0.0);
             vec3 color = mix(horizon, zenith, pow(up, 0.5));
             vec3 to_sun = LIGHT0_ENABLED ? normalize(LIGHT0_DIRECTION) : vec3(0.0, 1.0, 0.0);
             vec3 sun_color = LIGHT0_ENABLED ? LIGHT0_COLOR : vec3(0.0);
+            float day = 1.0 - night;
             float near_sun = max(dot(EYEDIR, to_sun), 0.0);
-            color += sun_color * (pow(near_sun, 10.0) * 0.16 + pow(near_sun, 180.0) * 0.35);
+            color += sun_color * (pow(near_sun, 10.0) * 0.16 + pow(near_sun, 180.0) * 0.35) * mix(0.12, 1.0, day);
 
             float clouds = 0.0;
             if (EYEDIR.y > 0.01) {
@@ -57,22 +75,34 @@ public static class CloudySky
                 float towards_sun = layers(place + to_sun.xz * 0.16);
                 float bright = clamp(0.62 + (thickness - towards_sun) * 2.2, 0.35, 1.0);
                 vec3 cloud = mix(vec3(0.5, 0.54, 0.6), vec3(1.0, 0.98, 0.94), bright) + sun_color * pow(near_sun, 24.0) * 0.25;
-                color = mix(color, cloud, clouds * 0.9);
+                color = mix(color, cloud * mix(0.05, 1.0, day), clouds * 0.9);
             }
 
-            color += sun_color * smoothstep(0.99985, 0.99995, near_sun) * 12.0 * (1.0 - clouds);
-            color = mix(color, mix(horizon * 0.75, ground, 0.6), 1.0 - smoothstep(-0.12, 0.0, EYEDIR.y));
+            color += sun_color * smoothstep(0.99985, 0.99995, near_sun) * 12.0 * (1.0 - clouds) * day;
+            // Not in the picture for reflections, there they would only flicker.
+            if (night > 0.0 && !AT_CUBEMAP_PASS) {
+                float moon = smoothstep(0.99955, 0.99962, near_sun) * step(0.001, stars);
+                float spots = layers((EYEDIR.xy - to_sun.xy) * 70.0 + vec2(5.2, 8.4));
+                color += vec3(0.8, 0.88, 1.0) * star(EYEDIR) * stars * smoothstep(0.02, 0.25, EYEDIR.y) * (1.0 - clouds) * (1.0 - moon);
+                color = mix(color, sun_color * mix(1.5, 0.7, smoothstep(0.42, 0.6, spots)), moon * (1.0 - clouds * 0.8));
+            }
+
+            color = mix(color, mix(horizon * 0.75, ground * mix(0.05, 1.0, day), 0.6), 1.0 - smoothstep(-0.12, 0.0, EYEDIR.y));
             COLOR = color * energy;
         }
         """;
 
     /// <param name="clouds">0 is a clear sky, 1 a closed one.</param>
-    public static Sky Create(Color zenith, Color horizon, float clouds)
+    /// <param name="night">With a moon instead of the sun.</param>
+    /// <param name="stars">0 for none and no moon either, 1 for a clear night.</param>
+    public static Sky Create(Color zenith, Color horizon, float clouds, bool night = false, float stars = 0)
     {
         var material = new ShaderMaterial { Shader = new Shader { Code = Code } };
         material.SetShaderParameter("zenith", zenith);
         material.SetShaderParameter("horizon", horizon);
         material.SetShaderParameter("cover", clouds);
+        material.SetShaderParameter("night", night ? 1f : 0f);
+        material.SetShaderParameter("stars", stars);
         return new Sky { SkyMaterial = material, RadianceSize = Sky.RadianceSizeEnum.Size256, ProcessMode = Sky.ProcessModeEnum.Quality };
     }
 }

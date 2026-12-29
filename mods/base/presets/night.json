@@ -1,0 +1,7 @@
+{
+  "id": "base:night",
+  "nameKey": "preset.night",
+  "rules": {
+    "time_of_day": 2
+  }
+}

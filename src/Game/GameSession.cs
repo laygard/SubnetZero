@@ -421,6 +421,7 @@ public sealed partial class GameSession : Node3D
             m_Loose.Clear();
         }
 
+        m_World.SetNight(m_Client.IsNight);
         if (m_ShownLife != m_Client.Life)
         {
             m_ShownLife = m_Client.Life;
