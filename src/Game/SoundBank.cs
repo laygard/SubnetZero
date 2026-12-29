@@ -32,7 +32,7 @@ public static class SoundBank
 
             m_Shots[weapon.Id] = sound = weapon.Class switch
             {
-                WeaponClass.Melee => Noise(0.14f, 22, 0.25f, 0.35f, 0, 0, seed),
+                WeaponClass.Melee or WeaponClass.Shield => Noise(0.14f, 22, 0.25f, 0.35f, 0, 0, seed),
                 WeaponClass.Pistol => Noise(0.28f, 24, 0.55f, 0.8f, 170 - weapon.Damage, 0.6f, seed),
                 WeaponClass.Shotgun => Noise(0.5f, 11, 0.35f, 1f, 75, 0.9f, seed),
                 WeaponClass.Sniper => Noise(0.8f, 7, 0.45f, 1f, 65, 0.9f, seed),

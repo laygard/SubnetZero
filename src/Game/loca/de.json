@@ -180,6 +180,8 @@
   "replay.distance": "{0} m entfernt",
   "replay.health": "{0} Leben übrig",
   "replay.skip": "{key:skip_replay}: überspringen",
+  "facts.shield": "Haltbarkeit",
+  "shield.broken": "Dein Schild ist zerbrochen",
   "options.title": "OPTIONEN",
   "options.name": "Spielername: {0}",
   "options.name_help": "So sehen dich die anderen. Bis zu 24 Zeichen.",

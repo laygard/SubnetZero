@@ -17,7 +17,7 @@ internal static class SpecialWeaponTests
     public static void AllWeaponsOfTheListExist()
     {
         List<Weapon> all = TestMatch.BaseContent.Weapons.All.ToList();
-        Check.That(all.Count(weapon => !weapon.IsGrenade) == 41, $"{all.Count(weapon => !weapon.IsGrenade)} weapons");
+        Check.That(all.Count(weapon => !weapon.IsGrenade) == 42, $"{all.Count(weapon => !weapon.IsGrenade)} weapons");
         Check.That(all.Count(weapon => weapon.IsGrenade) == 6, "six grenades");
         foreach (IGrouping<string, Weapon> menu in all.GroupBy(weapon => weapon.Class is WeaponClass.Special ? "Melee" : weapon.Class.ToString()))
         {

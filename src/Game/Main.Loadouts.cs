@@ -11,6 +11,9 @@ namespace SubnetZero.Game;
 /// <summary>Sets of weapons and equipment: put together in peace, bought with one key.</summary>
 public sealed partial class Main
 {
+    /// <summary>Shields are listed behind vests and tools.</summary>
+    private const int AfterItems = 1000;
+
     /// <summary>Names of the keys in the order of the loadouts.</summary>
     private static string[] LoadoutKeys => [.. KeyIds.Loadouts.Select(id => KeyInput.Label(KeyInput.Of(id)))];
 
@@ -41,6 +44,12 @@ public sealed partial class Main
             IEnumerable<(string Id, string Name, int Price, MenuPreview Preview, int Position)> all = weaponClass is WeaponClass wanted
                 ? content.Weapons.All.Where(weapon => IsIn(weapon, wanted) && weapon is { Party: false, Price: > 0 }).Select(weapon => (weapon.Id, Loca.Text(weapon.NameKey), weapon.Price, PreviewOf(weapon), weapon.MenuPosition))
                 : content.Items.Where(item => item.MenuPosition > 0).Select(item => (item.Id, Loca.Text(item.NameKey), item.Price, PreviewOf(item), item.MenuPosition));
+            if (weaponClass is null)
+            {
+                all = all.Concat(content.Weapons.All.Where(weapon => weapon is { Class: WeaponClass.Shield, Price: > 0, Party: false })
+                    .Select(weapon => (weapon.Id, Loca.Text(weapon.NameKey), weapon.Price, PreviewOf(weapon), AfterItems + weapon.MenuPosition)));
+            }
+
             return all.OrderBy(entry => entry.Position).Select(entry =>
             {
                 bool chosen = loadout.Contains(entry.Id);

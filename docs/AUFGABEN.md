@@ -71,5 +71,6 @@ Stand der Liste des Besitzers. **Ursache** ist im Code geprüft.
 | Blut bis extrem | Gebaut | Grafik |
 | Hülsen bleiben liegen | Gebaut, Dauer einstellbar | Grafik |
 | Kill-Kamera, auch für den letzten Kill | Gebaut: Option und Regel, `F` überspringt | HUD |
-| Capture the Flag, Power-ups, Nachladeanimationen, Schild | Offen, für 0.13.0 | – |
+| Schild | Gebaut: kaufbar, mit Fenster, geht kaputt, Bots kennen ihn | Waffen |
+| Capture the Flag, Power-ups, Nachladeanimationen | Offen, für 0.13.0 | – |
 | Steigendes Wasser, zerstörbare Wände, Fahrzeuge | Offen, später | – |

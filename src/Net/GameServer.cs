@@ -482,16 +482,26 @@ public sealed partial class GameServer : IDisposable
         List<PlayerPose> targets = TargetsAt(viewTick, shooter.PlayerId);
         // Several pellets on the same player count as one hit.
         var hits = new Dictionary<ushort, (float Damage, HitZone Zone)>();
+        var stopped = new Dictionary<ushort, float>();
         foreach (System.Numerics.Vector3 direction in shot.Directions(weapon.Pellets))
         {
             TraceResult result = HitTest.Trace(m_Map, shot.Origin, direction, weapon, targets);
             HurtDecor(shooter, shot.Weapon, shot.Origin, result.End);
             AlarmEntities(shooter, shot.Origin, result.End);
-            if (result.PlayerId != 0)
+            if (result.Zone == HitZone.Shield)
+            {
+                stopped[result.PlayerId] = stopped.GetValueOrDefault(result.PlayerId) + result.Damage;
+            }
+            else if (result.PlayerId != 0)
             {
                 (float damage, HitZone zone) = hits.GetValueOrDefault(result.PlayerId);
                 hits[result.PlayerId] = (damage + result.Damage, (HitZone)Math.Max((byte)zone, (byte)result.Zone));
             }
+        }
+
+        foreach ((ushort holder, float damage) in stopped)
+        {
+            HitShield(m_Sessions.Values.First(session => session.PlayerId == holder), shooter, damage, shot.Weapon, shot.Origin);
         }
 
         foreach ((ushort victimId, (float damage, HitZone zone)) in hits)
@@ -517,7 +527,7 @@ public sealed partial class GameServer : IDisposable
         }
 
         string? weaponId = weapon < m_Weapons.All.Count ? m_Weapons[weapon].Id : null;
-        if (Settings.HeadshotOnly && zone is not (HitZone.Head or HitZone.None) && weaponId is not null && m_Weapons[weapon] is { Class: not WeaponClass.Melee, Projectile: null, Grenade: null })
+        if (Settings.HeadshotOnly && zone is not (HitZone.Head or HitZone.None) && weaponId is not null && m_Weapons[weapon] is { Strikes: false, Projectile: null, Grenade: null })
         {
             return;
         }
@@ -605,7 +615,7 @@ public sealed partial class GameServer : IDisposable
                 continue;
             }
 
-            var pose = new PlayerPose(session.PlayerId, session.State.Position, session.State.Crouching, session.Costume?.Size ?? default);
+            PlayerPose pose = PoseOf(session);
             // Lives differ after a respawn. Never hit somebody at the place of an earlier life.
             if (source is not null && source.Poses.TryGetValue(session.PlayerId, out HistoryPose past) && past.Life == session.Life)
             {
@@ -631,8 +641,7 @@ public sealed partial class GameServer : IDisposable
         {
             if (session.Alive)
             {
-                poses[session.PlayerId] = new HistoryPose(
-                    new PlayerPose(session.PlayerId, session.State.Position, session.State.Crouching, session.Costume?.Size ?? default), session.Life);
+                poses[session.PlayerId] = new HistoryPose(PoseOf(session), session.Life);
             }
         }
 
@@ -755,7 +764,7 @@ public sealed partial class GameServer : IDisposable
     {
         List<PlayerSnapshot> players = m_Sessions.Values.Select(session => new PlayerSnapshot(
             session.PlayerId, session.State.Position, session.State.Yaw, session.State.Pitch, session.State.Crouching, session.Alive,
-            session.Team, session.Alive && IsProtected(session), session.State.Active.Weapon, GameClient.IsAiming(session.State))).ToList();
+            session.Team, session.Alive && IsProtected(session), session.State.Active.Weapon, GameClient.IsAiming(session.State), CarriedShield.Of(session.State, m_Weapons))).ToList();
         MatchState match = DescribeMatch();
 
         foreach (Session session in m_Sessions.Values.Where(session => !session.IsBot))

@@ -167,6 +167,24 @@ public static class WeaponHandling
         state.ReloadTicks = 0;
     }
 
+    /// <summary>What a shield can still take is stored as its reserve. Returns whether it has just broken.</summary>
+    public static bool WearShield(ref PlayerState state, WeaponCatalog weapons, int damage)
+    {
+        if (state.Primary.IsEmpty || weapons[state.Primary.Weapon].Shield is null)
+        {
+            return false;
+        }
+
+        state.Primary.Reserve = (short)Math.Max(0, state.Primary.Reserve - damage);
+        if (state.Primary.Reserve > 0)
+        {
+            return false;
+        }
+
+        Take(ref state, 1);
+        return true;
+    }
+
     private static void HoldBest(ref PlayerState state) => Hold(ref state, (byte)(!state.Primary.IsEmpty ? 1 : !state.Secondary.IsEmpty ? 2 : 3));
 
     private static void Hold(ref PlayerState state, byte slot)
@@ -309,7 +327,8 @@ public static class WeaponHandling
     public static float SpeedFactor(in PlayerState state, WeaponCatalog weapons)
     {
         Weapon weapon = weapons[state.Active.Weapon];
-        return weapon.SpeedFactor * (state.Zoomed ? weapon.ZoomSpeedFactor : weapon.CanAim ? 1 - (state.AimShare * (1 - weapon.AimSpeedFactor)) : 1);
+        float carried = state.ActiveSlot != 1 && !state.Primary.IsEmpty && weapons[state.Primary.Weapon].Shield is ShieldInfo shield ? shield.CarriedSpeed : 1;
+        return carried * weapon.SpeedFactor * (state.Zoomed ? weapon.ZoomSpeedFactor : weapon.CanAim ? 1 - (state.AimShare * (1 - weapon.AimSpeedFactor)) : 1);
     }
 
     /// <summary>Raises the weapon to the eye and lowers it again. A scope can only be used when it is there.</summary>
@@ -364,5 +383,5 @@ public static class WeaponHandling
     }
 
     private static WeaponSlot Full(WeaponCatalog weapons, byte number) =>
-        new(number, (short)weapons[number].Magazine, (short)weapons[number].Reserve);
+        new(number, (short)weapons[number].Magazine, (short)(weapons[number].Shield?.Health ?? weapons[number].Reserve));
 }

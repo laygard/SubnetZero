@@ -98,6 +98,7 @@ public sealed class ModAssets(ModContent content) : IDisposable
                     AddDistantShapes(model);
                 }
 
+                ShieldView.ShowDamage(model, 0);
                 prepare?.Invoke(model);
             }
 

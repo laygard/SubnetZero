@@ -11,11 +11,15 @@ public enum HitZone : byte
     Stomach = 2,
     Chest = 3,
     Head = 4,
+
+    /// <summary>Stopped by a shield. Nobody is hurt.</summary>
+    Shield = 5,
 }
 
 /// <summary>Where a player stood at a certain moment.</summary>
 /// <param name="Size">Size of a disguise that replaces the body, or zero.</param>
-public readonly record struct PlayerPose(ushort PlayerId, Vector3 Position, bool Crouching, Vector3 Size = default);
+/// <param name="Yaw">Only needed for the shield.</param>
+public readonly record struct PlayerPose(ushort PlayerId, Vector3 Position, bool Crouching, Vector3 Size = default, float Yaw = 0, ShieldCover Shield = default);
 
 /// <param name="Damage">Damage before any protection, 0 if nobody was hit.</param>
 public readonly record struct TraceResult(Vector3 End, ushort PlayerId, HitZone Zone, float Damage);
@@ -98,6 +102,12 @@ public static class HitTest
         (PlayerPose, HitZone, float)? result = null;
         foreach (PlayerPose target in targets)
         {
+            if (target.Shield.Intersect(target.Position, target.Yaw, origin, direction) is float plate && plate >= from && plate < to)
+            {
+                to = plate;
+                result = (target, HitZone.Shield, to);
+            }
+
             if (target.Size != Vector3.Zero)
             {
                 // An object has no head. It may be turned, so its longer side counts for both directions.

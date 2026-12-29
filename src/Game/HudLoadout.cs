@@ -23,6 +23,7 @@ public sealed partial class HudLoadout : HudPart
     private const float GrenadeWidth = 48;
     private const float LowAmmoShare = 0.25f;
     private const int MostBlocks = 30;
+    private const int ShieldBlocks = 20;
     private const float SwitchSpeed = 16;
 
     private readonly WeaponIcons m_Icons;
@@ -85,6 +86,16 @@ public sealed partial class HudLoadout : HudPart
         Set(m_Mode, reloading ? Loca.Text("game.reloading") : FireMode ?? ModeOf(weapon), reloading ? HudTheme.Accent : HudTheme.Dim);
         Set(m_Magazine, shoots ? $"{left}" : "", m_AmmoColor);
         m_Reserve.Text = shoots ? $"/ {state.Active.Reserve}" : "";
+        if (weapon.Shield is ShieldInfo shield)
+        {
+            // What it can still take, like ammunition that others use up.
+            m_MagazineShare = state.Active.Reserve / (float)shield.Health;
+            m_MagazineBlocks = ShieldBlocks;
+            m_AmmoColor = m_MagazineShare <= LowAmmoShare ? HudTheme.Critical : HudTheme.Text;
+            Set(m_Magazine, $"{Mathf.CeilToInt(m_MagazineShare * 100)}", m_AmmoColor);
+            m_Reserve.Text = "%";
+        }
+
         m_Money.Text = shop ? Loca.Text("game.money", Loca.Number(client.Own.Money)) : "";
         // Silhouettes arrive one after the other during the first seconds.
         int icons = m_Places.Sum(place => place.Count(entry => m_Icons.Of(entry.Weapon) is not null));
@@ -96,7 +107,7 @@ public sealed partial class HudLoadout : HudPart
         Redraw((m_MagazineShare, m_ReloadShare, m_AmmoColor, shop, icons));
     }
 
-    public static string ModeOf(Weapon weapon) => weapon.Class is WeaponClass.Melee or WeaponClass.Grenade ? ""
+    public static string ModeOf(Weapon weapon) => weapon.Strikes || weapon.Class == WeaponClass.Grenade ? ""
         : weapon.Burst > 1 ? Loca.Text("hud.mode_burst", weapon.Burst) : Loca.Text(weapon.Automatic ? "hud.mode_auto" : "hud.mode_single");
 
     private static List<(Weapon Weapon, bool Active, int Count)> ReadPlace(GameClient client, int place)

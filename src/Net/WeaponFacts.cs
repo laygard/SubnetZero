@@ -18,6 +18,7 @@ public static class WeaponFacts
     private const float WorstSpread = 5;
     private const float BestMagazine = 100;
     private const float BestRadius = 10;
+    private const float BestShield = 1500;
     private const float BestSeconds = 20;
     private const float MeleeReach = 2.5f;
 
@@ -43,11 +44,16 @@ public static class WeaponFacts
             return facts;
         }
 
+        if (weapon.Shield is ShieldInfo shield)
+        {
+            facts.Add(Fact("facts.shield", shield.Health / BestShield, $"{shield.Health}"));
+        }
+
         facts.Add(Fact("facts.damage", weapon.Damage * weapon.Pellets / BestDamage, weapon.Pellets > 1 ? $"{weapon.Pellets} x {weapon.Damage}" : Number(weapon.Damage)));
         // A burst counts with all its shots.
         float rate = weapon.Burst > 1 ? 60 * weapon.Burst / ((60 / weapon.FireRateRpm) + ((weapon.Burst - 1) * 60 / weapon.BurstRpm)) : weapon.FireRateRpm;
         facts.Add(Fact("facts.rate", rate / BestRate, $"{Math.Round(rate / 10) * 10:0}"));
-        if (weapon.Class == WeaponClass.Melee)
+        if (weapon.Strikes)
         {
             facts.Add(Fact("facts.range", weapon.Range / MeleeReach, $"{Number(weapon.Range)} m"));
         }

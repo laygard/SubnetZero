@@ -666,10 +666,15 @@ public sealed partial class GameSession : Node3D
     /// <summary>The same as everybody else sees, for the shadow and the legs.</summary>
     private void ShowOwnBody(float delta, float alpha)
     {
+        m_World.ShowSelf(SelfSnapshot(alpha), m_Client, m_Disguise is null, delta);
+    }
+
+    private PlayerSnapshot SelfSnapshot(float alpha)
+    {
         PlayerState state = m_Client.State;
-        var self = new PlayerSnapshot(
-            m_Client.Session.PlayerId, m_Client.GetRenderPosition(alpha), m_Yaw, m_Pitch, state.Crouching, m_Client.Alive, m_Client.Team, m_Client.Protected, state.Active.Weapon);
-        m_World.ShowSelf(self, m_Client, m_Disguise is null, delta);
+        return new PlayerSnapshot(
+            m_Client.Session.PlayerId, m_Client.GetRenderPosition(alpha), m_Yaw, m_Pitch, state.Crouching, m_Client.Alive, m_Client.Team, m_Client.Protected, state.Active.Weapon,
+            Shield: CarriedShield.Of(state, m_Client.Weapons));
     }
 
     /// <summary>Whoever looks like an object sees it from behind instead of the own hands.</summary>
@@ -741,6 +746,7 @@ public sealed partial class GameSession : Node3D
             }
         }
 
+        m_ViewModel.ShieldDamage = m_Client.ActiveWeapon.Shield is null ? 0 : CarriedShield.Of(state, m_Client.Weapons)?.Damage ?? 0;
         PlayMotor(state);
         PlayFireMode(state);
         var turned = new Vector2(Mathf.Wrap(m_Yaw - m_LookBefore.X, -Mathf.Pi, Mathf.Pi), m_Pitch - m_LookBefore.Y);
@@ -837,6 +843,12 @@ public sealed partial class GameSession : Node3D
             return;
         }
 
+        if (item.Zone == HitZone.Shield)
+        {
+            ShowBlock(item, own);
+            return;
+        }
+
         ReceivedHits.Add(item);
         m_World.ShowHit(item, m_Client.Weapons, m_Client.Session.PlayerId, m_Client.Session.MaxHealth);
         if (own)
@@ -851,6 +863,23 @@ public sealed partial class GameSession : Node3D
         }
 
         TellKill(item, own);
+    }
+
+    /// <summary>A shield has stopped it. The shooter hears that at once, the holder feels it.</summary>
+    private void ShowBlock(in GameEvent item, bool own)
+    {
+        ushort holder = item.VictimId;
+        bool self = holder == m_Client.Session.PlayerId;
+        m_World.ShowBlock(item, m_Client.Weapons, self ? SelfSnapshot(1) : m_Client.GetRemotePlayers().Where(player => player.PlayerId == holder).Cast<PlayerSnapshot?>().FirstOrDefault(), m_Client.Session.PlayerId);
+        if (own)
+        {
+            m_Hud.ShowHitMarker(HitKind.Armor);
+        }
+
+        if (self)
+        {
+            m_ViewModel.Shake(m_Client.ActiveWeapon.Shield is null ? 0.2f : 0.8f);
+        }
     }
 
     private void TellKill(in GameEvent item, bool own)
@@ -906,7 +935,7 @@ public sealed partial class GameSession : Node3D
         {
             m_World.ShowThrow(shooterId);
         }
-        else if (weapon.Class == WeaponClass.Melee)
+        else if (weapon.Strikes)
         {
             m_World.ShowBlow(shooterId, weapon);
         }

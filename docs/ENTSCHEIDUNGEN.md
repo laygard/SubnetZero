@@ -93,6 +93,9 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Feuermodus | Gehört zur Waffe und bleibt beim Fallenlassen erhalten, Taste `V` | `X` gehört schon dem Funk. |
 | Tasten | Gespeichert werden nur geänderte, doppelte tauschen den Platz, `Esc` bleibt immer das Menü | Nichts geht verloren, und neue Voreinstellungen erreichen alle anderen. |
 | Zurücksetzen | Geht über dieselben Einträge, die auf den Seiten stehen | Was keinen Eintrag mit Voreinstellung hat, etwa Name, Ausrüstungen oder erlaubte Mods, kann nie verloren gehen. |
+| Kill-Kamera | Zeigt, was der Client ohnehin empfangen hat. Der Server entscheidet, wer sie sehen darf, und schickt erst nach dem Tod Name, Leben und Entfernung | Kein zusätzlicher Verkehr, und niemand erfährt etwas, das Lebenden hilft. |
+| Start nach der Kill-Kamera | Wartet höchstens 8 s, solange der Spieler zusieht | Sonst würde ein Start nach 1,5 s sie immer abschneiden. |
+| Schild | Platz der Hauptwaffe, eigene Klasse bei der Ausrüstung | Die Seite der Nahkampfwaffen ist mit neun Einträgen voll, und die Ziffern sollen bleiben. |
 | Installer | Nur für Windows und nur für den angemeldeten Benutzer | Kommt ohne Administratorrechte aus. |
 | Server-Paket | Eine einzelne Datei ohne .NET-Installation, `mods` liegt daneben | Kopieren und starten. |
 | Linux | `.tar.gz` statt Zip | Zip verliert oft das Recht zum Ausführen. |

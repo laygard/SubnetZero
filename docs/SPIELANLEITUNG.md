@@ -77,6 +77,7 @@ So liegen die Tasten nach der Installation:
 | `Umschalt` | Leise gehen |
 | Linke Maustaste | Schießen, nach dem Tod: nächster Spieler |
 | Rechte Maustaste | Zielen über Kimme und Korn oder durch das Zielfernrohr, mit Granate: kurz werfen, nach dem Tod: voriger Spieler |
+| Rechte Maustaste mit Schild | Schild hochnehmen, durch das Fenster schauen |
 | `R` | Nachladen |
 | `V` | Feuermodus: Dauerfeuer, Feuerstoß, Einzelfeuer (je nach Waffe) |
 | `1` `2` `3` | Hauptwaffe, Pistole, Messer |
@@ -118,6 +119,7 @@ Alles außer `Esc` lässt sich unter **Optionen → Tasten** ändern: Eintrag an
 
 - **Du wirst getroffen:** Ein roter Bogen zeigt, woher. Oben heißt von vorn, unten von hinten. Der Rand wird kurz rot.
 - **Du triffst:** Vier weiße Striche. Mit Kreis war es der Kopf, mit Raute hat eine Weste etwas abgefangen, große rote Striche sind ein Kill.
+- **Schild:** Liegt auf dem Platz der Hauptwaffe (2200, bei der Ausrüstung), dazu trägst du Pistole und Messer. In der Hand stoppt er Kugeln, Bolzen und Klingen von vorn, auf dem Rücken von hinten. Hochgenommen deckt er auch den Kopf, dafür siehst du nur durch das Fenster und gehst langsamer. Beine und Explosionen bleiben gefährlich. Unten rechts steht, wie viel er noch aushält. Danach zerbricht er, im Laden gibt es einen neuen. Mit der Schusstaste stößt du zu.
 - **Kill-Kamera:** Nach dem Tod siehst du die letzten Sekunden aus der Sicht des Gegners, mit Name, Waffe, Entfernung und seinem restlichen Leben. Solange du zusiehst, wartet dein nächster Start, `F` überspringt. In Modi mit Runden kommt sie erst, wenn von deinem Team niemand mehr lebt, in TTT nie. Der letzte Kill einer Taktik-Runde und jedes Matches wird allen gezeigt. Du schaltest sie unter **Optionen → Effekte** ab, der Host unter **Regeln**.
 - **Nach dem Tod** schaust du anderen zu, solange dein Team noch lebt nur den eigenen Leuten. Die Maustasten wechseln den Spieler. Die freie Kamera gibt es, wenn sie niemandem etwas verrät: in Modi mit schnellem Neustart, oder sobald vom eigenen Team niemand mehr lebt. In TTT gibt es sie nie.
 

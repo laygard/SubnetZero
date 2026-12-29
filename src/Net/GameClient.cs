@@ -340,6 +340,14 @@ public sealed class GameClient : IDisposable
 
     public bool TryGetEvent(out GameEvent item) => m_Events.TryDequeue(out item);
 
+    /// <summary>The same as the server calculates with, as far as this computer knows it.</summary>
+    private PlayerPose PoseOf(PlayerSnapshot player)
+    {
+        DisguiseMessage? disguise = GetDisguise(player.PlayerId);
+        ShieldCover cover = disguise is null ? player.Shield?.CoverOf(Weapons, player.Weapon, player.Crouching) ?? default : default;
+        return new PlayerPose(player.PlayerId, player.Position, player.Crouching, disguise?.Size ?? default, player.Yaw, cover);
+    }
+
     /// <summary>Where the pellets of a shot end on this computer's screen. Only for drawing.</summary>
     /// <param name="players">Where the others are, or null for the present.</param>
     public IReadOnlyList<Vector3> TraceForDisplay(Shot shot, ushort shooterId, IReadOnlyList<PlayerSnapshot>? players = null)
@@ -351,7 +359,7 @@ public sealed class GameClient : IDisposable
 
         Weapon weapon = Weapons[shot.Weapon];
         List<PlayerPose> targets = (players ?? GetRemotePlayers()).Where(player => player.Alive && player.PlayerId != shooterId)
-            .Select(player => new PlayerPose(player.PlayerId, player.Position, player.Crouching, GetDisguise(player.PlayerId)?.Size ?? default)).ToList();
+            .Select(PoseOf).ToList();
         return shot.Directions(weapon.Pellets).Select(direction => HitTest.Trace(Map, shot.Origin, direction, weapon, targets).End).ToList();
     }
 
@@ -699,7 +707,7 @@ public sealed class GameClient : IDisposable
         UpdateClock(tick, echoedTime, heldMilliseconds);
         var everybody = new List<PlayerSnapshot>(playerCount + 1)
         {
-            new(Session.PlayerId, serverState.Position, serverState.Yaw, serverState.Pitch, serverState.Crouching, alive, team, isProtected, serverState.Active.Weapon, IsAiming(serverState)),
+            new(Session.PlayerId, serverState.Position, serverState.Yaw, serverState.Pitch, serverState.Crouching, alive, team, isProtected, serverState.Active.Weapon, IsAiming(serverState), CarriedShield.Of(serverState, Weapons)),
         };
         for (int i = 0; i < playerCount; i++)
         {

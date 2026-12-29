@@ -57,6 +57,8 @@ public sealed partial class PlayerFigure : Node3D
     private Node3D? m_Model;
     private Node3D? m_Placeholder;
     private Node3D? m_Object;
+    private ShieldView? m_Shield;
+    private int m_ShieldWeapon = -1;
     private DisguiseMessage? m_Disguise;
     private AnimationPlayer? m_Legs;
     private AnimationPlayer? m_Upper;
@@ -159,11 +161,18 @@ public sealed partial class PlayerFigure : Node3D
             }
 
             Weapon weapon = weapons[player.Weapon];
-            m_Hand.AddChild(new WeaponModel(m_Assets, weapon, SkinFor(m_Assets.Content, cosmetics, weapon.Id)));
+            if (weapon.Shield is null)
+            {
+                m_Hand.AddChild(new WeaponModel(m_Assets, weapon, SkinFor(m_Assets.Content, cosmetics, weapon.Id)));
+            }
+
             ApplyRole();
         }
 
-        Animate(player, m_Weapon >= 0 ? weapons[(byte)m_Weapon].Slot : 0, delta);
+        ShowShield(player, weapons, cosmetics, delta);
+
+        // A shield is held at one grip like a pistol.
+        Animate(player, m_Weapon < 0 ? 0 : weapons[(byte)m_Weapon].Shield is not null ? 2 : weapons[(byte)m_Weapon].Slot, delta);
 
         // Golden ratio steps give well distinguishable colors for any number of players.
         Color color = player.Team != 0 ? WorldView.TeamColor(player.Team) : Color.FromHsv(player.PlayerId * 0.618f % 1f, 0.55f, 0.8f);
@@ -177,6 +186,30 @@ public sealed partial class PlayerFigure : Node3D
         m_Name.Text = name;
         // Enemy names would give away hiding places.
         m_Name.Visible = friend && m_Role == FigureRole.Other;
+    }
+
+    private void ShowShield(in PlayerSnapshot player, WeaponCatalog weapons, Cosmetics cosmetics, float delta)
+    {
+        int wanted = player.Shield is CarriedShield carried && carried.Weapon < weapons.All.Count && weapons[carried.Weapon].Shield is not null ? carried.Weapon : -1;
+        if (m_ShieldWeapon != wanted)
+        {
+            m_ShieldWeapon = wanted;
+            m_Shield?.QueueFree();
+            m_Shield = null;
+            if (wanted >= 0 && m_Role != FigureRole.Legs)
+            {
+                Weapon weapon = weapons[(byte)wanted];
+                m_Shield = new ShieldView(m_Assets, weapon, SkinFor(m_Assets.Content, cosmetics, weapon.Id));
+                AddChild(m_Shield);
+                ApplyRole();
+            }
+        }
+
+        if (m_Shield is not null)
+        {
+            m_Shield.Visible = m_Object is null;
+            m_Shield.Show(player.Shield!.Value, player.Weapon == wanted, player.Crouching, delta);
+        }
     }
 
     /// <summary>An object takes the place of the body and turns with the player.</summary>
@@ -413,6 +446,11 @@ public sealed partial class PlayerFigure : Node3D
         Visible = true;
         m_Name.Visible = false;
         m_Hand.Visible = keepsWeapon;
+        if (m_Shield is not null)
+        {
+            m_Shield.Visible = false;
+        }
+
         if (m_Aim is not null)
         {
             m_Aim.Active = false;

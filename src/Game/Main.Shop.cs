@@ -24,6 +24,12 @@ public sealed partial class Main
                     items.Add(new MenuItem(Loca.Text("shop.grenades"), HasMenuEntries(WeaponClass.Grenade) ? () => ShowWeaponClass("shop.grenades", WeaponClass.Grenade) : null));
                     items.Add(new MenuItem(Loca.Text("shop.equipment"), ShowEquipment));
                 }
+                else if (HasMenuEntries(WeaponClass.Shield))
+                {
+                    // The digit of the grenades stays free, so that everything has the same one with and without money.
+                    items.Add(new MenuItem(Loca.Text("shop.grenades"), null));
+                    items.Add(new MenuItem(Loca.Text("shop.equipment"), ShowEquipment));
+                }
 
                 return items;
             },
@@ -40,6 +46,11 @@ public sealed partial class Main
         if (Mode.Shop)
         {
             columns.Add(new MenuColumn(Loca.Text("shop.grenades"), BuildClass(WeaponClass.Grenade)));
+            columns.Add(new MenuColumn(Loca.Text("shop.equipment"), BuildEquipment()));
+        }
+        else if (HasMenuEntries(WeaponClass.Shield))
+        {
+            columns.Add(new MenuColumn(Loca.Text("shop.grenades"), []));
             columns.Add(new MenuColumn(Loca.Text("shop.equipment"), BuildEquipment()));
         }
 
@@ -81,7 +92,10 @@ public sealed partial class Main
         return places.Concat(all.Except(places)).Select(WeaponItem).ToList();
     }
 
-    private List<MenuItem> BuildEquipment() => m_Session!.Client.Content.Items.Where(item => item.MenuPosition > 0).OrderBy(item => item.MenuPosition)
+    /// <summary>Vests and tools where they are sold, and shields everywhere.</summary>
+    private List<MenuItem> BuildEquipment() => [.. Mode.Shop ? BuildItems() : [], .. BuildClass(WeaponClass.Shield)];
+
+    private List<MenuItem> BuildItems() => m_Session!.Client.Content.Items.Where(item => item.MenuPosition > 0).OrderBy(item => item.MenuPosition)
         .Select(item => PricedItem(item.Id, Loca.Text(item.NameKey), item.Price, ShopAdvice.Problem(item, m_Session.Client.Own), PreviewOf(item))).ToList();
 
     private static MenuPreview PreviewOf(ItemInfo item) => new(item.Id, Loca.Text(item.NameKey))
@@ -91,7 +105,7 @@ public sealed partial class Main
 
     private void ShowEquipment() => OpenMenu(
         new MenuPage(
-            () => Loca.Text("shop.class_title", Loca.Text("shop.equipment").ToUpper(), Loca.Number(m_Session!.Client.Own.Money)),
+            () => Mode.Shop ? Loca.Text("shop.class_title", Loca.Text("shop.equipment").ToUpper(), Loca.Number(m_Session!.Client.Own.Money)) : Loca.Text("shop.equipment").ToUpper(),
             BuildEquipment,
             ShowWeaponMenu,
             Note: () => Loca.Text("shop.grid_note")) { Grid = () => BuildShopGrid(m_WeaponClasses.Length + 2) },

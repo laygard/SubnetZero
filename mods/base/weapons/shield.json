@@ -1,0 +1,54 @@
+{
+  "id": "base:shield",
+  "nameKey": "weapon.shield",
+  "model": "assets/weapons/shield.glb",
+  "class": "shield",
+  "slot": 1,
+  "menuPosition": 1,
+  "price": 2200,
+  "killReward": 600,
+  "armorPenetration": 0.6,
+  "damage": 34,
+  "headMultiplier": 1.2,
+  "pellets": 1,
+  "fireRateRpm": 60,
+  "automatic": false,
+  "magazine": 0,
+  "reserve": 0,
+  "reloadSeconds": 0,
+  "range": 1.7,
+  "damageKeptPer25m": 1,
+  "penetrationMeters": 0,
+  "speedFactor": 0.86,
+  "loudness": 0.3,
+  "spreadStanding": 0,
+  "spreadRunning": 0,
+  "spreadInAir": 0,
+  "swing": "stab",
+  "shield": {
+    "health": 900,
+    "width": 0.56,
+    "height": 1.05,
+    "raisedTop": 1.82,
+    "loweredTop": 1.32,
+    "distance": 0.45,
+    "coversBack": true,
+    "carriedSpeed": 0.94,
+    "explosionWear": 0.5
+  },
+  "aim": {
+    "fov": 62,
+    "speedFactor": 0.6,
+    "seconds": 0.28,
+    "eye": 0.32
+  },
+  "recoilRecoveryPerSecond": 10,
+  "recoil": [
+    [0, 0]
+  ],
+  "sounds": {
+    "shot": ["assets/sounds/weapons/shield_shot_1.ogg", "assets/sounds/weapons/shield_shot_2.ogg", "assets/sounds/weapons/shield_shot_3.ogg"],
+    "block": ["assets/sounds/weapons/shield_block_1.ogg", "assets/sounds/weapons/shield_block_2.ogg", "assets/sounds/weapons/shield_block_3.ogg"],
+    "break": "assets/sounds/weapons/shield_break.ogg"
+  }
+}

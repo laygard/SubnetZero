@@ -29,6 +29,8 @@ public sealed partial class ViewModel : Node3D
 
     // A blade stands up in front of the fist and leans to the middle of the picture.
     private static readonly Vector3 m_Fist = new(0.18f, -0.17f, -0.42f);
+    // The upper edge of a lowered shield is at the bottom of the picture.
+    private static readonly Vector3 m_LoweredShield = new(0.12f, -0.62f, -0.5f);
     private static readonly Vector3 m_FistTurn = new(0.84f, 0.35f, 0);
 
     private readonly MuzzleFlash m_Flash = new();
@@ -43,6 +45,7 @@ public sealed partial class ViewModel : Node3D
     private CloseUp? m_ArmsCloseUp;
     private Node3D? m_Arms;
     private bool m_InFist;
+    private int m_ShieldDamage;
     private Vector3 m_LeftRest;
     private Vector3 m_RightRest;
     private float m_Raise;
@@ -69,6 +72,22 @@ public sealed partial class ViewModel : Node3D
     public event Action<CaseKind, int, Vector3, Vector3>? CasesPoured;
 
     public WeaponModel? Model => m_Model;
+
+    /// <summary>A bullet has hit the own shield.</summary>
+    public void Shake(float strength) => (m_Kick, m_KickSide) = (Mathf.Min(m_Kick + strength, 1.6f), (GD.Randf() * 2) - 1);
+
+    /// <summary>Dents and cracks of the own shield.</summary>
+    public int ShieldDamage
+    {
+        set
+        {
+            if (m_Model?.Body is Node3D body && value != m_ShieldDamage)
+            {
+                m_ShieldDamage = value;
+                ShieldView.ShowDamage(body, value);
+            }
+        }
+    }
 
     public override void _Ready()
     {
@@ -114,6 +133,7 @@ public sealed partial class ViewModel : Node3D
         ShowCloseUp();
 
         m_PlayAge = NoTrick;
+        m_ShieldDamage = 0;
         m_Raise = 1;
         (m_Kick, m_KickShown, m_Aim, m_Bump) = (0, 0, 0, 0);
         (m_ReloadShare, m_BlowAge, m_ThrowAge) = (-1, 10, 10);
@@ -138,7 +158,7 @@ public sealed partial class ViewModel : Node3D
     public void Shoot(Weapon weapon)
     {
         StopPlaying();
-        if (weapon.Class == WeaponClass.Melee)
+        if (weapon.Strikes)
         {
             m_BlowAge = 0;
             m_OtherSide = !m_OtherSide;
@@ -187,7 +207,8 @@ public sealed partial class ViewModel : Node3D
         float loose = 1 - (m_Aim * 0.85f);
 
         bool fist = m_InFist;
-        Vector3 position = fist ? m_Fist : m_Hip.Lerp(AimPosition(frame.Weapon), m_Aim);
+        Vector3 rest = frame.Weapon.Shield is null ? m_Hip : m_LoweredShield;
+        Vector3 position = fist ? m_Fist : rest.Lerp(AimPosition(frame.Weapon), m_Aim);
         Vector3 turn = fist ? m_FistTurn : m_HipTurn * (1 - m_Aim);
         Walk(state, delta, loose, ref position, ref turn);
         Sway(frame.Look, delta, loose, ref position, ref turn);
@@ -299,7 +320,7 @@ public sealed partial class ViewModel : Node3D
 
     private void Blow(Weapon weapon, float delta, ref Vector3 position, ref Vector3 turn)
     {
-        if (weapon.Class != WeaponClass.Melee || weapon.IsThrown)
+        if (!weapon.Strikes || weapon.IsThrown)
         {
             return;
         }
@@ -308,6 +329,15 @@ public sealed partial class ViewModel : Node3D
         float share = m_BlowAge / Mathf.Min(weapon.Swing == SwingStyle.Chop ? 0.85f : 0.55f, 60 / weapon.FireRateRpm * 0.95f);
         if (share >= 1)
         {
+            return;
+        }
+
+        if (weapon.Shield is not null)
+        {
+            // The whole plate goes forward.
+            float push = Mathf.Sin(Mathf.Min(1, share * 1.4f) * Mathf.Pi);
+            position += new Vector3(0, 0.06f * (1 - m_Aim), -0.24f) * push;
+            turn += new Vector3(-0.12f * push, 0, 0);
             return;
         }
 

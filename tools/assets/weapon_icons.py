@@ -15,13 +15,17 @@ from mathutils import Matrix, Vector
 WIDTH, HEIGHT = 384, 144
 # From the side nobody would recognize it.
 FROM_ABOVE = ("crossbow",)
+FROM_FRONT = ("shield",)
 
 
 def photograph(model, target):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=model)
     scene = bpy.context.scene
-    meshes = [item for item in scene.objects if item.type == "MESH"]
+    # What one looks through is a hole in the silhouette, and nothing is damaged.
+    meshes = [item for item in scene.objects if item.type == "MESH" and item.name != "window" and not item.name.startswith("damage_")]
+    for item in [item for item in scene.objects if item.type == "MESH" and item not in meshes]:
+        bpy.data.objects.remove(item)
     points = np.array([item.matrix_world @ Vector(corner) for item in meshes for corner in item.bound_box])
     low, high = points.min(axis=0), points.max(axis=0)
     white = bpy.data.materials.new("white")
@@ -45,6 +49,10 @@ def photograph(model, target):
         camera.data.ortho_scale = max(high[1] - low[1], (high[0] - low[0]) * WIDTH / HEIGHT) * 1.03
         camera.location = (middle[0], middle[1], high[2] + 5)
         camera.rotation_euler = (0, 0, math.radians(90))
+    if os.path.basename(model).startswith(FROM_FRONT):
+        camera.data.ortho_scale = max(high[0] - low[0], (high[2] - low[2]) * WIDTH / HEIGHT) * 1.03
+        camera.location = (middle[0], high[1] + 5, middle[2])
+        camera.rotation_euler = (math.radians(90), 0, math.radians(180))
     scene.render.engine = "CYCLES"
     scene.cycles.samples = 24
     scene.cycles.use_denoising = False

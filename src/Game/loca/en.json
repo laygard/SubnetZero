@@ -180,6 +180,8 @@
   "replay.distance": "{0} m away",
   "replay.health": "{0} health left",
   "replay.skip": "{key:skip_replay}: skip",
+  "facts.shield": "Durability",
+  "shield.broken": "Your shield is broken",
   "options.title": "OPTIONS",
   "options.name": "Player name: {0}",
   "options.name_help": "How the others see you. Up to 24 characters.",

@@ -6,7 +6,8 @@ namespace SubnetZero.Net;
 
 /// <summary>Another player as seen in one snapshot.</summary>
 public readonly record struct PlayerSnapshot(
-    ushort PlayerId, Vector3 Position, float Yaw, float Pitch, bool Crouching, bool Alive, byte Team, bool Protected, byte Weapon, bool Aiming = false)
+    ushort PlayerId, Vector3 Position, float Yaw, float Pitch, bool Crouching, bool Alive, byte Team, bool Protected, byte Weapon, bool Aiming = false,
+    CarriedShield? Shield = null)
 {
     private const float TeleportDistance = 3f;
 
@@ -62,14 +63,21 @@ internal static class MessageFormat
     private const float AngleScale = short.MaxValue / MathF.PI;
 
     /// <summary>Upper bound of one serialized player, used to split large matches over several packets.</summary>
-    public const int PlayerSize = 20;
+    public const int PlayerSize = 22;
     public const int EventSize = 37;
 
-    public static void Write(PacketWriter writer, in PlayerSnapshot player) => writer
+    public static void Write(PacketWriter writer, in PlayerSnapshot player)
+    {
+        writer
         .UShort(player.PlayerId).Vector(player.Position)
         .Short(PackAngle(player.Yaw)).Short(PackAngle(player.Pitch))
-        .Byte((byte)((player.Crouching ? 1 : 0) | (player.Alive ? 2 : 0) | (player.Protected ? 4 : 0) | ((player.Team & 3) << 3) | (player.Aiming ? 32 : 0)))
+        .Byte((byte)((player.Crouching ? 1 : 0) | (player.Alive ? 2 : 0) | (player.Protected ? 4 : 0) | ((player.Team & 3) << 3) | (player.Aiming ? 32 : 0) | (player.Shield is null ? 0 : 64)))
         .Byte(player.Weapon);
+        if (player.Shield is CarriedShield shield)
+        {
+            writer.Byte(shield.Weapon).Byte(shield.Packed);
+        }
+    }
 
     public static PlayerSnapshot ReadPlayer(ref PacketReader reader)
     {
@@ -78,7 +86,8 @@ internal static class MessageFormat
         float yaw = reader.Short() / AngleScale;
         float pitch = reader.Short() / AngleScale;
         byte flags = reader.Byte();
-        return new PlayerSnapshot(id, position, yaw, pitch, (flags & 1) != 0, (flags & 2) != 0, (byte)((flags >> 3) & 3), (flags & 4) != 0, reader.Byte(), (flags & 32) != 0);
+        return new PlayerSnapshot(id, position, yaw, pitch, (flags & 1) != 0, (flags & 2) != 0, (byte)((flags >> 3) & 3), (flags & 4) != 0, reader.Byte(), (flags & 32) != 0,
+            (flags & 64) != 0 ? CarriedShield.Unpack(reader.Byte(), reader.Byte()) : null);
     }
 
     public static void Write(PacketWriter writer, in GameEvent item)

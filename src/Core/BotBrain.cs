@@ -37,7 +37,8 @@ public sealed record BotSkill(float ReactionSeconds, float AimErrorDegrees, floa
 }
 
 /// <summary>An opponent the bot currently sees.</summary>
-public readonly record struct BotEnemy(ushort PlayerId, Vector3 Position, bool Crouching);
+/// <param name="Shielded">Holds a shield between them that covers body and head.</param>
+public readonly record struct BotEnemy(ushort PlayerId, Vector3 Position, bool Crouching, bool Shielded = false);
 
 /// <param name="Use">Stand still there and hold the key for using things.</param>
 /// <param name="Hold">Stay there and fight, without going after anybody who gets out of sight.</param>
@@ -66,6 +67,8 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
     private const float StuckSeconds = 0.7f;
     private const float LongestIdleSeconds = 6;
     private const float CornerReached = 0.45f;
+    private const float ShieldUntil = 14;
+    private const float ShieldFrom = 20;
 
     private readonly Random m_Random = new(seed);
     private List<Vector3>? m_Path;
@@ -80,6 +83,8 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
     private double m_StrafeUntil;
     private int m_Strafe;
     private double m_BurstUntil;
+    private double m_AroundUntil;
+    private bool m_AroundLeft;
     private double m_PauseUntil;
     private double m_NextPath;
     private double m_ProgressAt;
@@ -243,6 +248,8 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
     {
         float height = enemy.Crouching ? PlayerState.CrouchingHeight : PlayerState.StandingHeight;
         Vector3 point = enemy.Position + new Vector3(0, m_AimAtHead ? height - 0.17f : height * 0.68f, 0);
+        // Shooting at the plate is useless. The legs are free as long as nobody crouches behind it.
+        point = enemy.Shielded ? enemy.Position + new Vector3(0, enemy.Crouching ? 0.1f : 0.32f, 0) : point;
         Vector3 way = point - state.EyePosition;
         float distance = MathF.Max(way.Length(), 0.1f);
         if (weapon.Projectile is ProjectileInfo thrown)
@@ -271,14 +278,20 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
 
         InputButtons buttons = InputButtons.None;
         byte slot = BestSlot(state, distance);
-        bool melee = weapon.Class == WeaponClass.Melee;
+        bool melee = weapon.Strikes;
         if (((weapon.HasZoom && distance > 7) || (weapon.CanAim && distance > 14)) && state.ReloadTicks == 0)
         {
             buttons |= InputButtons.Zoom;
         }
 
+        buttons |= weapon.Shield is null ? InputButtons.None : InputButtons.Zoom;
+        bool useless = enemy.Shielded && (melee || HeadsOnly || enemy.Crouching) && weapon.Projectile is not { Radius: > 0 };
         bool ready = time >= m_TargetSince && off < MathF.Atan(0.42f / distance) + 0.01f && (!weapon.HasZoom || state.Zoomed || distance <= 7);
-        if (melee ? distance < weapon.Range + 0.3f : ready && !weapon.IsGrenade && distance < weapon.Range)
+        if (useless)
+        {
+            m_FirePressed = false;
+        }
+        else if (melee ? distance < weapon.Range + 0.3f : ready && !weapon.IsGrenade && distance < weapon.Range)
         {
             buttons |= PullTrigger(weapon, WeaponHandling.FireModeOf(state, weapon), distance, time);
         }
@@ -294,7 +307,11 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
 
         // Two who cannot hit each other from where they are would otherwise stand there forever.
         bool stands = time - m_StoodSince > LongestStandSeconds;
-        if (melee || stands || distance > 45 || distance > weapon.Range * 0.8f)
+        if (enemy.Shielded)
+        {
+            buttons |= GoAround(state, enemy, distance, time);
+        }
+        else if (melee || stands || distance > 45 || distance > weapon.Range * 0.8f)
         {
             buttons |= Towards(state, enemy.Position);
         }
@@ -323,6 +340,19 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
 
         (m_ProgressAt, m_ProgressPosition) = (time, state.Position);
         return new BotCommand(buttons, m_Yaw, m_Pitch, slot);
+    }
+
+    /// <summary>To the side of a shield, always in the same direction for a while. From a distance a grenade does it as well.</summary>
+    private InputButtons GoAround(in PlayerState state, in BotEnemy enemy, float distance, double time)
+    {
+        if (time > m_AroundUntil)
+        {
+            m_AroundUntil = time + 2.5 + (m_Random.NextDouble() * 2);
+            m_AroundLeft = m_Random.Next(2) == 0;
+            MaybeThrowGrenade(state, time);
+        }
+
+        return (m_AroundLeft ? InputButtons.Left : InputButtons.Right) | (distance > 4 ? Towards(state, enemy.Position) & InputButtons.Forward : InputButtons.None);
     }
 
     /// <summary>Next corner on the way to a place that has to be held, or null if the bot is there already or knows no way.</summary>
@@ -364,6 +394,13 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
     private byte BestSlot(in PlayerState state, float distance)
     {
         WeaponSlot primary = state.Primary;
+        if (!primary.IsEmpty && weapons[primary.Weapon].Shield is not null)
+        {
+            // Behind the shield as long as it is far, then something that shoots. The two distances keep the hands calm.
+            bool armed = !state.Secondary.IsEmpty && state.Secondary.Magazine + state.Secondary.Reserve > 0;
+            return armed && distance < (state.ActiveSlot == 1 ? ShieldUntil : ShieldFrom) ? (byte)2 : (byte)1;
+        }
+
         // Not with something that explodes when somebody is right in front.
         bool tooClose = !primary.IsEmpty && weapons[primary.Weapon].Projectile is { Radius: > 0 } blast && distance < blast.Radius + 1.5f;
         if (!primary.IsEmpty && !tooClose && (primary.Magazine > 0 || (primary.Reserve > 0 && distance > 12)))

@@ -152,10 +152,25 @@ Außer dem Tempo haben alle passende Werte je Klasse und können fehlen.
 |---|---|
 | `projectile` | Geschoss mit Flugzeit statt sofortigem Treffer: `{ "speed": 30, "gravity": 1, "radius": 5, "model": "assets/geschoss.glb" }`. Mit `radius` explodiert es beim Aufprall, ohne trifft es nur eine Person und bleibt sonst in der Wand stecken. `loads` nennt Granaten, die stattdessen verschossen werden können, zum Beispiel `["base:grenade_smoke"]`. Gewechselt wird mit der Taste für den Feuermodus, die Granate wirkt beim Aufprall Auf Platz 3 wird daraus eine Wurfwaffe: `magazine` ist die Zahl der Stücke, sie drehen sich im Flug, lassen sich wieder aufheben, und nach dem letzten ist das Messer zurück |
 | `burn` | Wer getroffen wird, brennt weiter: `{ "damagePerSecond": 12, "seconds": 3 }` |
+| `shield` | Macht aus einer Waffe auf Platz 1 einen Schild, siehe unten |
 | `spinUpSeconds` | So lange muss der Abzug vor dem ersten Schuss gehalten werden |
 | `look` | Aussehen des Schusses: `bullet`, `hidden` (nur ein schwaches Glimmen an der Mündung, keine Spur), `flame`, `spark`, `confetti`, `paint` |
 | `loudness` | 0 bis 1, wie weit man den Schuss hört. Auch Bots richten sich danach |
 | `party` | Spaßwaffe. Es gibt sie nur in Modi, die solche Waffen erlauben |
+
+**Schild:** Mit `"class": "shield"`, `"slot": 1` und dem Block `shield` hält man die Waffe als Platte vor den Körper. `magazine` muss 0 sein. Die Taste zum Zielen nimmt sie hoch, wie schnell und mit welchem Tempo steht wie immer in `aim` (`seconds`, `speedFactor`). Der Server und alle Spieler rechnen mit denselben Maßen:
+
+| Feld | Bedeutung |
+|---|---|
+| `health` | So viel Schaden hält er aus, dann zerbricht er. Ein beschädigter bleibt beim Fallenlassen beschädigt |
+| `width`, `height` | Größe der Platte in Metern, ohne Angabe 0.56 und 1.05 |
+| `raisedTop`, `loweredTop` | Höhe der oberen Kante über dem Boden im Stehen, oben und unten gehalten, ohne Angabe 1.82 und 1.32. Die untersten 20 cm sind immer frei |
+| `distance` | Abstand vom Körper, ohne Angabe 0.45 |
+| `coversBack` | Schützt auch auf dem Rücken, ohne Angabe ja |
+| `carriedSpeed` | Faktor für das Tempo, solange er auf dem Rücken hängt, ohne Angabe 0.94 |
+| `explosionWear` | Anteil einer Explosion vor ihm, der ihn abnutzt, ohne Angabe 0.5. Der Spieler wird trotzdem verletzt |
+
+Das Modell hat seinen Ursprung am Griff. Der leere Knoten `sight` liegt in der Mitte des Fensters, `damage_1` bis `damage_3` sind Beulen und Risse, die nacheinander erscheinen. Beispiel: `mods/base/weapons/shield.json`, gebaut von `tools/assets/shield.py`.
 
 Die Klasse `special` erscheint im Menü zusammen mit den Nahkampfwaffen. Beispiele sind Armbrust, Granatwerfer und Flammenwerfer im Grundspiel und die mitgelieferte Mod [`mods/fun`](../mods/fun).
 
@@ -167,6 +182,7 @@ Die Klasse `special` erscheint im Menü zusammen mit den Nahkampfwaffen. Beispie
 | `shot_far` | Schuss aus der Ferne, wird ab 35 m eingeblendet und ersetzt `shot` ab 75 m. Darf fehlen |
 | `reload` | Nachladen, ein Ton über die ganze `reloadSeconds` |
 | `dry` | Abzug ohne Munition. Darf fehlen |
+| `block`, `break` | Nur mit `shield`: Etwas wird gestoppt, der Schild zerbricht |
 | `spin_up`, `spin_down` | Nur mit `spinUpSeconds`: Motor vom Anlaufen bis zum Ende des Feuers, danach das Auslaufen |
 
 **Eigene Aufnahmen einsetzen:** Nur Aufnahmen verwenden, die du selbst gemacht hast oder deren Lizenz die Weitergabe erlaubt. Mono, 44,1 kHz, der Knall beginnt sofort (höchstens 1 ms Stille davor), Spitze bei etwa -1 dB, am Ende ausgeblendet. Bei automatischen Waffen sollte der Ton nach einem Schussabstand schon um etwa 15 dB gefallen sein, sonst verschwimmt das Dauerfeuer. Dann eine Mod mit den Dateien anlegen:

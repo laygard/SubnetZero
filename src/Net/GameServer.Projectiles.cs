@@ -112,6 +112,12 @@ public sealed partial class GameServer
             else if (victim is not null)
             {
                 projectile.Entity.Remove();
+                if (hit.Zone == HitZone.Shield)
+                {
+                    HitShield(victim, owner, hit.Damage, projectile.Weapon, projectile.Start);
+                    continue;
+                }
+
                 bool sameTeam = m_Mode.HasTeams && owner is not null && victim.Team == owner.Team;
                 if ((!sameTeam || Settings.FriendlyFire) && !IsProtected(victim))
                 {

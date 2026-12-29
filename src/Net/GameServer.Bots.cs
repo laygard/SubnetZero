@@ -122,7 +122,7 @@ public sealed partial class GameServer
             }
 
             List<BotEnemy> enemies = bot.Seen.Where(enemy => enemy.Alive)
-                .Select(enemy => new BotEnemy(enemy.PlayerId, enemy.State.Position, enemy.State.Crouching)).ToList();
+                .Select(enemy => new BotEnemy(enemy.PlayerId, enemy.State.Position, enemy.State.Crouching, IsShielded(enemy, bot.State.EyePosition))).ToList();
             BotCommand command = brain.Think(new BotView(time, bot.State, enemies, time < bot.BlindUntil));
             if (brain.WantsPath && paths > 0)
             {
@@ -156,6 +156,17 @@ public sealed partial class GameServer
                 bot.Seen.Add(other);
             }
         }
+    }
+
+    /// <summary>Whether neither body nor head can be hit from here.</summary>
+    private bool IsShielded(Session target, Vector3 eye)
+    {
+        PlayerPose pose = PoseOf(target);
+        return pose.Shield.Exists && new[] { 0.62f, 0.9f }.All(height =>
+        {
+            Vector3 way = Vector3.Normalize(target.State.Position + new Vector3(0, target.State.Height * height, 0) - eye);
+            return pose.Shield.Intersect(pose.Position, pose.Yaw, eye, way) is not null;
+        });
     }
 
     private bool IsVisible(Vector3 eye, Session target, float height)

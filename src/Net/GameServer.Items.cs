@@ -61,6 +61,7 @@ public sealed partial class GameServer
             int points = (int)MathF.Round(damage * MathF.Min(1, share * 1.25f));
             if (points > 0)
             {
+                BlastShield(victim, origin, points);
                 Damage(victim, owner, points, weapon, HitZone.Chest, position);
             }
         }
@@ -404,7 +405,8 @@ public sealed partial class GameServer
         for (int slot = 1; slot <= WeaponHandling.LastSlot; slot++)
         {
             WeaponSlot content = session.State.SlotAt(slot);
-            if (content.Weapon == number && ((!weapon.IsGrenade && !weapon.IsThrown) || content.Magazine >= weapon.Magazine))
+            // A damaged shield can be replaced by a new one.
+            if (content.Weapon == number && ((!weapon.IsGrenade && !weapon.IsThrown) || content.Magazine >= weapon.Magazine) && content.Reserve >= (weapon.Shield?.Health ?? 0))
             {
                 return true;
             }

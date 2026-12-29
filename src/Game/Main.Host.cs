@@ -310,7 +310,7 @@ public sealed partial class Main
 
     private void ShowBannedClasses() => OpenMenu(new MenuPage(
         () => Loca.Text("rules.banned_title"),
-        () => m_WeaponClasses.Append(("shop.grenades", WeaponClass.Grenade)).Select(entry =>
+        () => m_WeaponClasses.Append(("shop.grenades", WeaponClass.Grenade)).Append(("shop.equipment", WeaponClass.Shield)).Select(entry =>
         {
             (string key, WeaponClass weaponClass) = entry;
             List<Weapon> weapons = m_Content!.Weapons.All.Where(weapon => IsIn(weapon, weaponClass) && weapon is not { Slot: 3, Default: true }).ToList();

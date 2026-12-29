@@ -419,6 +419,34 @@ public sealed partial class WorldView : Node3D
         victim.AddStain(hit.Zone, point - (direction * 0.18f), direction, (Settings.Blood == 1 ? 0.13f : 0.2f) + (share * 0.12f), Settings.Blood == 1 ? 2 : 5 + ((Settings.Blood - 2) * 4));
     }
 
+    /// <summary>A shield has stopped something: sparks on the plate and its sound.</summary>
+    public void ShowBlock(in GameEvent hit, WeaponCatalog weapons, PlayerSnapshot? holder, ushort own)
+    {
+        if (holder is not PlayerSnapshot player || player.Shield is not CarriedShield carried || carried.Weapon >= weapons.All.Count
+            || carried.CoverOf(weapons, player.Weapon, player.Crouching) is not { Exists: true } cover)
+        {
+            return;
+        }
+
+        Vector3 ahead = ToGodot(PlayerState.DirectionFromAngles(player.Yaw, 0)) * (cover.OnBack ? -1 : 1);
+        Vector3 side = ahead.Cross(Vector3.Up);
+        Vector3 place = ToGodot(player.Position) + (ahead * (cover.Distance + 0.03f)) + new Vector3(0, Mathf.Lerp(cover.Bottom, cover.Top, 0.45f + (GD.Randf() * 0.35f)), 0) + (side * ((GD.Randf() - 0.5f) * cover.Width * 0.7f));
+        if (hit.VictimId != own || cover.OnBack)
+        {
+            AddTemporary(new OmniLight3D { Position = place, LightColor = new Color(1, 0.8f, 0.5f), LightEnergy = 1.2f, OmniRange = 2 }, FlashSeconds);
+            for (int i = 0; i < 5; i++)
+            {
+                Vector3 way = (ahead + (side * (GD.Randf() - 0.5f) * 1.8f) + (Vector3.Up * (GD.Randf() - 0.35f) * 1.6f)).Normalized();
+                AddBeam(place + (way * 0.02f), place + (way * (0.12f + (GD.Randf() * 0.22f))), 0.005f, m_TracerMaterial, 0.05 + (GD.Randf() * 0.06));
+            }
+        }
+
+        if (m_Assets!.SoundOf(weapons[carried.Weapon], "block") is AudioStream sound)
+        {
+            m_Sounds.Play(place, sound, 45, 0.95f + (GD.Randf() * 0.1f));
+        }
+    }
+
     private PlayerFigure? FigureOf(ushort playerId, ushort own) => IsReplaying ? m_ReplayFigures.GetValueOrDefault(playerId) : playerId == own ? m_Self : m_Figures.GetValueOrDefault(playerId);
 
     public void ShowThrow(ushort playerId)
@@ -905,7 +933,7 @@ public sealed partial class WorldView : Node3D
         {
             Vector3 to = ToGodot(end);
             float length = from.DistanceTo(to);
-            if (weapon.Class == WeaponClass.Melee || length < 0.5f)
+            if (weapon.Strikes || length < 0.5f)
             {
                 continue;
             }

@@ -20,6 +20,9 @@ public enum WeaponClass
     Melee,
     Grenade,
     Special,
+
+    /// <summary>In the menu it is part of the equipment, because it protects.</summary>
+    Shield,
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<GrenadeEffect>))]
@@ -126,6 +129,9 @@ public sealed record Weapon
 
     public BurnInfo? Burn { get; init; }
 
+    /// <summary>Only for shields. They are raised with the key for aiming.</summary>
+    public ShieldInfo? Shield { get; init; }
+
     /// <summary>The trigger has to be held this long before the first shot.</summary>
     public float SpinUpSeconds { get; init; }
 
@@ -220,6 +226,10 @@ public sealed record Weapon
     /// </summary>
     [JsonConverter(typeof(SoundFilesConverter))]
     public IReadOnlyDictionary<string, IReadOnlyList<string>> Sounds { get; init; } = new Dictionary<string, IReadOnlyList<string>>();
+
+    /// <summary>Hurts with the hand that holds it, without any shot.</summary>
+    [JsonIgnore]
+    public bool Strikes => Class is WeaponClass.Melee or WeaponClass.Shield;
 
     [JsonIgnore]
     public bool IsGrenade => Grenade is not null;
@@ -400,6 +410,7 @@ public sealed class WeaponCatalog
                 && weapon is { SpinUpSeconds: >= 0 and <= 10 } && weapon.Projectile is null or { Speed: > 0 and <= 200, Radius: >= 0 and <= 50 } && weapon.Burn is null or { DamagePerSecond: >= 0, Seconds: >= 0 and <= 60 }
                 && weapon.Grenade is null or { Radius: >= 0 and <= 100, FuseSeconds: >= 0, DurationSeconds: >= 0 and <= 300 }
                 && weapon.Side is null or "attackers" or "defenders"
+                && (weapon.Shield is null || (weapon is { Slot: 1, Magazine: 0, Projectile: null } && weapon.Shield.IsValid))
                 && weapon is { RecoilRecoveryPerSecond: > 0 and <= 100, RecoilHoldSeconds: null or (>= 0 and <= 5), RecoilRandom: null or (>= 0 and <= 2), BloomPerShot: null or (>= 0 and <= 10), BloomMax: null or (>= 0 and <= 20), Flash: null or (>= 0 and <= 5) }
                 && weapon.Aim is null or { Fov: null or (>= 10 and <= 90), SpreadFactor: null or (>= 0 and <= 1), SpeedFactor: null or (> 0 and <= 1), Seconds: null or (>= 0 and <= 2), Sight: null or { Length: 3 }, Eye: null or (>= 0.03f and <= 1) }
                 && (weapon.FireModes is null || (weapon.FireModes.Count > 0 && weapon.FireModes.Distinct().Count() == weapon.FireModes.Count && (weapon.Burst > 1 || !weapon.FireModes.Contains(FireMode.Burst))))

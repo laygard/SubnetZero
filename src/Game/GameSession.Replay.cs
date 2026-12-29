@@ -112,6 +112,8 @@ public sealed partial class GameSession
             m_World.PrepareViewModel(m_ViewModel);
         }
 
+        m_ViewModel.ShieldDamage = weapon.Shield is null ? 0 : killer.Shield?.Damage ?? 0;
+
         float eye = (killer.Crouching ? PlayerState.CrouchingHeight : PlayerState.StandingHeight) - PlayerState.EyeBelowTop;
         bool first = m_ReplayEye == 0;
         m_ReplayEye = first ? eye : Mathf.Lerp(m_ReplayEye, eye, Approach(18, delta));
@@ -164,6 +166,13 @@ public sealed partial class GameSession
         }
 
         bool own = item.ShooterId == killer;
+        if (item.Zone == HitZone.Shield)
+        {
+            ushort holder = item.VictimId;
+            m_World.ShowBlock(item, m_Client.Weapons, players.Where(player => player.PlayerId == holder).Cast<PlayerSnapshot?>().FirstOrDefault(), killer);
+            return;
+        }
+
         if (item.IsHit)
         {
             m_World.ShowHit(item, m_Client.Weapons, own: 0, m_Client.Session.MaxHealth);
