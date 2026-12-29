@@ -121,6 +121,7 @@ local function shop_for(bot)
     end
     if bot:money() >= 650 then bot:buy("base:vest") end
     if bot:money() >= 300 then bot:buy("base:grenade_frag") end
+    if bot:money() >= 200 and math.random(2) == 1 then bot:buy("base:grenade_flash") end
 end
 
 -- A place of its own for every bot, the same one as long as the hill does not move.

@@ -162,7 +162,8 @@ public static class NightLamps
 
             Vector3 point = place + up + (side * distance);
             if (map.BoxAt(point) is MapBox { Bounds: Aabb wall } && wall.Max.Y > point.Y + 0.25f && wall.Min.Y < point.Y - 0.6f
-                && (side.X != 0 ? wall.Max.Z - wall.Min.Z : wall.Max.X - wall.Min.X) > 0.9f && IsInside(map, point, 0.6f))
+                && (side.X != 0 ? wall.Max.Z - wall.Min.Z : wall.Max.X - wall.Min.X) > 0.9f && IsInside(map, point, 0.6f)
+                && map.IsFree(new Aabb(point + (normal * 0.2f) - new Vector3(0.1f), point + (normal * 0.2f) + new Vector3(0.1f))))
             {
                 (best, nearest) = (new NightLamp(point + (normal * 0.2f), Warm, 1.3f, UsualRange, normal), distance);
             }
