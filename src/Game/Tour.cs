@@ -132,6 +132,7 @@ internal sealed class Tour(Main main, bool isShort, string role)
                     "ttt" => PlanTtt,
                     "prophunt" => PlanPropHunt,
                     "hill" => PlanHill,
+                    "flag" => PlanFlag,
                     _ when MapViews.ContainsKey(role) => PlanMap,
                     _ => Plan,
                 };
@@ -526,6 +527,26 @@ internal sealed class Tour(Main main, bool isShort, string role)
         Step(0.5, () => screenshot("cannon"));
         Step(0.35, () => m_Buttons = InputButtons.Fire);
         Step(0.5, () => screenshot("confetti"));
+        Step(0.6, () =>
+        {
+            m_Buttons = InputButtons.None;
+            ushort self = main.Session!.Client.Session.PlayerId;
+            main.Session.Host!.Ask(server =>
+            {
+                IScriptPlayer player = ((IScriptWorld)server).Players.First(entry => entry.Id == self);
+                player.SetEffect(Effect.Overheal, 30);
+                player.SetEffect(Effect.Haste, 12);
+                player.SetEffect(Effect.Wild, 10);
+                return true;
+            });
+        });
+        Step(0.3, () => screenshot("effects"));
+        for (int i = 1; i <= 4; i++)
+        {
+            string name = $"power-up-{i}";
+            Step(0.6, () => LookAtObjects("power_", 1.5f, 0.35f));
+            Step(0.3, () => screenshot(name));
+        }
     }
 
     /// <summary>The secret role, the shop and what is left of somebody.</summary>
@@ -590,6 +611,53 @@ internal sealed class Tour(Main main, bool isShort, string role)
             camera.LookAtFromPosition(WorldView.ToGodot(hill.Position + new Vector3(0, 1, 0) + (Vector3.Normalize(best) * (Free(best) - 0.3f))), WorldView.ToGodot(hill.Position), Godot.Vector3.Up);
         });
         Step(0.5, () => screenshot("ring"));
+    }
+
+    /// <summary>A flag at its base, and one on the back of a bot.</summary>
+    private void PlanFlag(Action<string> screenshot)
+    {
+        void Step(double seconds, Action action) => m_Steps.Enqueue((seconds, action));
+        void Look(Vector3 place, Vector3 way)
+        {
+            GameMap map = main.Session!.Client.Map;
+            float Free(Vector3 direction) => map.FirstHit(place, Vector3.Normalize(direction), direction.Length()) is (float distance, _) ? distance : direction.Length();
+            Vector3 best = Enumerable.Range(0, 16).Select(i => Vector3.Transform(way, System.Numerics.Quaternion.CreateFromAxisAngle(Vector3.UnitY, i * MathF.Tau / 16))).MaxBy(Free);
+            main.GetViewport().GetCamera3D().LookAtFromPosition(WorldView.ToGodot(place + (Vector3.Normalize(best) * (Free(best) - 0.3f))), WorldView.ToGodot(place), Godot.Vector3.Up);
+        }
+
+        Step(2, () => { });
+        Step(1, () => screenshot("start"));
+        Step(1, () =>
+        {
+            main.Session!.Hud.Visible = false;
+            var camera = new Godot.Camera3D { Fov = 60 };
+            main.Session.AddChild(camera);
+            camera.MakeCurrent();
+            if (main.Session.Client.Markers.FirstOrDefault(marker => marker.Radius > 0) is MarkerMessage home)
+            {
+                Look(home.Position + new Vector3(0, 1.2f, 0), new Vector3(4.5f, 1.2f, 0));
+            }
+        });
+        Step(0.5, () => screenshot("base"));
+        Step(0.2, () =>
+        {
+            ushort self = main.Session!.Client.Session.PlayerId;
+            main.Session.Host!.Ask(server =>
+            {
+                ((IScriptWorld)server).Players.First(player => player.Id != self && player.Alive).Carry("base:assets/props/flag.glb", "team_2");
+                return true;
+            });
+        });
+        Step(0.2, () =>
+        {
+            GameClient client = main.Session!.Client;
+            if (client.GetRemotePlayers().FirstOrDefault(player => client.GetCarried(player.PlayerId) is not null) is { PlayerId: not 0 } carrier)
+            {
+                Look(carrier.Position + new Vector3(0, 1.3f, 0), new Vector3(3.6f, 0.7f, 0));
+            }
+
+            screenshot("carrier");
+        });
     }
 
     /// <summary>A camera of its own next to one of the objects whose model has a certain name.</summary>

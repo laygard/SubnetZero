@@ -47,7 +47,7 @@ public sealed partial class GameServer
         }
 
         // Mode, map, port and tick rate stay. Everything else may change.
-        Settings = CommonRules.Apply(settings, settings.Rules).Sanitized() with
+        Settings = CommonRules.Apply(settings, settings.Rules, m_Mode.Rules).Sanitized() with
         {
             ModeId = Settings.ModeId,
             MapId = Settings.MapId,
@@ -95,6 +95,7 @@ public sealed partial class GameServer
         m_ScriptSettings["max_health"] = Settings.MaxHealth;
         m_ScriptSettings["friendly_fire"] = Settings.FriendlyFire ? 1 : 0;
         m_ScriptSettings["traps"] = Settings.Traps;
+        m_ScriptSettings["power_ups"] = Settings.PowerUps;
         m_ScriptSettings["animals"] = Settings.Animals ? 1 : 0;
         foreach (SettingInfo setting in m_Mode.Settings)
         {

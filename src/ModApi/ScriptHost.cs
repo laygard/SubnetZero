@@ -386,6 +386,22 @@ public sealed partial class ScriptHost
 
             return list;
         });
+        Game("bases", arguments =>
+        {
+            LuaTable list = state.NewTable();
+            float radius = (float)Math.Clamp(LuaLibrary.Number(state, arguments, 0, "bases"), 1, 50);
+            foreach (Vector3 place in state.WithoutTimeLimit(() => m_World.FindBases(radius)))
+            {
+                list.Add(ToLua(mod, place));
+            }
+
+            return list;
+        });
+        Game("debris", arguments =>
+        {
+            m_World.ShowDebris(Vector(state, arguments, 0, "debris"), arguments.Length > 1 ? LuaLibrary.Text(state, arguments, 1, "debris") : "#cccccc");
+            return null;
+        });
         Game("marker", arguments =>
         {
             string id = $"{mod.Id}:{LuaLibrary.Text(state, arguments, 0, "marker")}";
@@ -399,7 +415,7 @@ public sealed partial class ScriptHost
             string Words(string name) => values[name] is object text ? Trim(state.ToText(text)) : "";
             var marker = new MarkerDescription(
                 Vector(state, [values["position"]], 0, "marker"), (float)Math.Clamp(LuaConvert.ToNumber(values["radius"]) ?? 0, 0, 100),
-                values["color"] as string ?? "#ffffff", Words("label"), Words("status"));
+                values["color"] as string ?? "#ffffff", Words("label"), Words("status"), FindPlayer(mod, values["player"])?.Id ?? 0);
             return m_World.SetMarker(id, marker) ? null : throw state.Error("too many markers");
         });
         Game("places", arguments =>
@@ -585,8 +601,16 @@ public sealed partial class ScriptHost
             LuaTable? options = LuaLibrary.At(arguments, 2) as LuaTable;
             player.GoTo(
                 LuaLibrary.At(arguments, 1) is null ? null : Vector(state, arguments, 1, "go_to"),
-                (float)Math.Clamp(LuaConvert.ToNumber(options?["radius"]) ?? 1, 0.3, 50), LuaConvert.IsTrue(options?["use"]), LuaConvert.IsTrue(options?["hold"]));
+                (float)Math.Clamp(LuaConvert.ToNumber(options?["radius"]) ?? 1, 0.3, 50), LuaConvert.IsTrue(options?["use"]), LuaConvert.IsTrue(options?["hold"]), LuaConvert.IsTrue(options?["run"]));
         });
+        Command("go_by", (player, arguments) => player.GoBy(Vector(state, arguments, 1, "go_by")));
+        Command("set_spawn_near", (player, arguments) => player.SpawnNear = LuaLibrary.At(arguments, 1) is null ? null : Vector(state, arguments, 1, "set_spawn_near"));
+        Command("effect", (player, arguments) => player.SetEffect(
+            EffectOf(state, arguments, "effect"), Math.Clamp(LuaLibrary.Number(state, arguments, 2, "effect"), 0, 600)));
+        Method("effect_left", (player, arguments) => player.EffectLeft(EffectOf(state, arguments, "effect_left")));
+        Command("carry", (player, arguments) => player.Carry(
+            LuaLibrary.At(arguments, 1) is null ? null : FileReference(mod, LuaLibrary.Text(state, arguments, 1, "carry")),
+            arguments.Length > 2 ? LuaLibrary.Text(state, arguments, 2, "carry") : "#ffffff"));
         Method("buy", (player, arguments) => player.Buy(LuaLibrary.Text(state, arguments, 1, "buy")));
         Command("reset_inventory", (player, _) => player.ResetInventory());
         Command("refill", (player, _) => player.Refill());
@@ -825,6 +849,12 @@ public sealed partial class ScriptHost
         ?? throw state.Error($"bad argument #{index + 1} to '{name}' (function expected)");
 
     private static string Short(LuaState state, object?[] arguments, int index, string name) => Trim(LuaLibrary.Text(state, arguments, index, name));
+
+    private static Effect EffectOf(LuaState state, object?[] arguments, string name)
+    {
+        string wanted = LuaLibrary.Text(state, arguments, 1, name);
+        return EffectTimers.Find(wanted) ?? throw state.Error($"unknown effect '{wanted}'");
+    }
 
     private static string Trim(string text) => TextRules.Clean(text, 100);
 

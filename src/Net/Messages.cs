@@ -142,6 +142,7 @@ internal static class MessageFormat
         .Vector(state.Position).Vector(state.Velocity).Float(state.Yaw).Float(state.Pitch)
         .Byte((byte)((state.OnGround ? 1 : 0) | (state.Crouching ? 2 : 0) | (state.TriggerHeld ? 4 : 0) | (state.Zoomed ? 8 : 0) | (state.JumpHeld ? 16 : 0) | (state.Frozen ? 32 : 0) | (state.FireModeHeld ? 64 : 0)))
         .Float(state.Modifiers.Speed).Float(state.Modifiers.Gravity).Float(state.Modifiers.Jump).Byte(state.Modifiers.AirJumps).Byte(state.AirJumpsUsed)
+        .Effects(state.Effects)
         .Byte(state.ActiveSlot).UShort(state.CooldownTicks).UShort(state.ReloadTicks).Float(state.RecoilShots).Byte(state.BurstLeft).UShort(state.SpinTicks)
         .Float(state.RecoilOffset.X).Float(state.RecoilOffset.Y).Float(state.RecoilGoal.X).Float(state.RecoilGoal.Y).Short(state.RecoilWait).Float(state.Heat).Float(state.AimShare)
         .Byte(state.Primary.Weapon).Short(state.Primary.Magazine).Short(state.Primary.Reserve).Byte(state.Primary.Mode)
@@ -169,6 +170,7 @@ internal static class MessageFormat
         state.FireModeHeld = (flags & 64) != 0;
         state.Modifiers = new MovementModifiers(reader.Float(), reader.Float(), reader.Float(), reader.Byte());
         state.AirJumpsUsed = reader.Byte();
+        state.Effects = ReadEffects(ref reader);
         state.ActiveSlot = reader.Byte();
         state.CooldownTicks = reader.UShort();
         state.ReloadTicks = reader.UShort();
@@ -188,6 +190,39 @@ internal static class MessageFormat
         state.Grenade3 = new WeaponSlot(reader.Byte(), reader.Byte(), 0);
         state.Grenade4 = new WeaponSlot(reader.Byte(), reader.Byte(), 0);
         return state;
+    }
+
+    /// <summary>Hardly ever is more than one of them active, so only those need room.</summary>
+    private static PacketWriter Effects(this PacketWriter writer, EffectTimers effects)
+    {
+        int active = 0;
+        for (int i = 0; i < EffectTimers.Count; i++)
+        {
+            active |= effects[i] > 0 ? 1 << i : 0;
+        }
+
+        writer.Byte((byte)active);
+        for (int i = 0; i < EffectTimers.Count; i++)
+        {
+            if (effects[i] > 0)
+            {
+                writer.UShort(effects[i]);
+            }
+        }
+
+        return writer;
+    }
+
+    private static EffectTimers ReadEffects(ref PacketReader reader)
+    {
+        var effects = default(EffectTimers);
+        int active = reader.Byte();
+        for (int i = 0; i < EffectTimers.Count; i++)
+        {
+            effects[i] = (active & (1 << i)) != 0 ? reader.UShort() : (ushort)0;
+        }
+
+        return effects;
     }
 
     public static void Write(PacketWriter writer, in PlayerInput input) => writer

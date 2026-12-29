@@ -30,10 +30,11 @@ Das Spiel ist nicht signiert, deshalb warnt Windows beim ersten Start: **Weitere
 | **Deathmatch** | Waffe aussuchen und los, allein oder im Team. |
 | **Gun Game** | Jeder Kill bringt die nächste Waffe, der letzte muss mit dem Messer sitzen. Allein oder im Team. |
 | **King of the Hill** | Haltet den Hügel, bevor er weiterwandert. Mit Bots. |
+| **Capture the Flag** | Klaut die Flagge und bringt sie heil nach Hause. Mit Bots. |
 | **TTT** | Wer ist Verräter? Ab 3 Spielern, ohne Bots. |
 | **Prop Hunt** | Versteck dich als Papierkorb, Stuhl oder Topfpflanze. Ab 2 Spielern, ohne Bots. |
 
-Bis zu 32 Spieler, Bots zählen mit. In Taktik, Deathmatch, Gun Game und King of the Hill füllen sie leere Plätze. Wer hostet, kann alles umstellen, vom Startgeld bis zur Schwerkraft. Dazu gibt es fertige Voreinstellungen wie „Low Gravity“, „Nacht“ oder „Nur Kopftreffer“.
+Bis zu 32 Spieler, Bots zählen mit. In Taktik, Deathmatch, Gun Game, King of the Hill und Capture the Flag füllen sie leere Plätze. Wer hostet, kann alles umstellen, vom Startgeld bis zur Schwerkraft. Dazu gibt es fertige Voreinstellungen wie „Low Gravity“, „Nacht“ oder „Nur Kopftreffer“.
 
 ## Acht Maps, alle selbst gebaut
 

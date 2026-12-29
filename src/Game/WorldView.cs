@@ -11,6 +11,9 @@ namespace SubnetZero.Game;
 /// <summary>Draws the map, the light, the other players, objects of mods and shots.</summary>
 public sealed partial class WorldView : Node3D
 {
+    /// <summary>Part of a model that turns and floats up and down.</summary>
+    private const string HoverName = "hover";
+
     private const double TracerSeconds = 0.07;
     private const int MaxTemporary = 200;
     private const double FlashSeconds = 0.045;
@@ -48,6 +51,7 @@ public sealed partial class WorldView : Node3D
     private readonly Dictionary<ushort, PlayerFigure> m_Figures = [];
     private readonly Dictionary<RemoteEntity, (Node3D Node, double Born)> m_Entities = [];
     private readonly MarkerView m_Markers = new();
+    private readonly Dictionary<RemoteEntity, Node3D> m_Hovering = [];
 
     /// <summary>Those of them that walk and flap by themselves.</summary>
     private readonly Dictionary<RemoteEntity, CreatureMotion> m_Creatures = [];
@@ -472,6 +476,11 @@ public sealed partial class WorldView : Node3D
                 {
                     m_Creatures[entity] = motion;
                 }
+
+                if (shown.Node.FindChild(HoverName, true, false) is Node3D hovering)
+                {
+                    m_Hovering[entity] = hovering;
+                }
             }
 
             Vector3 way = ToGodot(entity.Position) - shown.Node.Position;
@@ -481,6 +490,13 @@ public sealed partial class WorldView : Node3D
                 // Head over heels on its way, and with the point ahead as soon as it sticks.
                 float turned = way.Length() > 0.05f ? (float)(m_Time - shown.Born) * KnifeTurnsPerSecond * Mathf.Tau : 0;
                 shown.Node.Basis = Basis.FromEuler(ToGodot(entity.Description.Rotation) * (Mathf.Pi / 180)) * new Basis(Vector3.Right, -turned);
+            }
+
+            if (m_Hovering.TryGetValue(entity, out Node3D? floating))
+            {
+                // Not all in the same step.
+                float time = (float)m_Time + (entity.Description.Id * 0.7f);
+                (floating.Position, floating.Rotation) = (new Vector3(0, Mathf.Sin(time * 2.1f) * 0.06f, 0), new Vector3(0, time * 1.5f % Mathf.Tau, 0));
             }
 
             if (m_Creatures.TryGetValue(entity, out CreatureMotion? creature))
@@ -499,6 +515,7 @@ public sealed partial class WorldView : Node3D
             m_Entities[gone].Node.QueueFree();
             m_Entities.Remove(gone);
             m_Creatures.Remove(gone);
+            m_Hovering.Remove(gone);
         }
     }
 
@@ -628,6 +645,9 @@ public sealed partial class WorldView : Node3D
         m_Impacts.Litter(ToGodot(piece.Center), 0.35f + (piece.Type.Extent.X * 0.7f), amount, shape, color);
     }
 
+    /// <summary>Pieces of something small that a script has broken.</summary>
+    public void ShowDebris(Vector3 position, Color color) => m_Impacts.Litter(position, 0.9f, 12, new Vector3(0.1f, 0.025f, 0.08f), color);
+
     public void Wade(Vector3 place)
     {
         for (int i = 0; i < 3; i++)
@@ -697,6 +717,7 @@ public sealed partial class WorldView : Node3D
         {
             // Scripts give the size for touching, the model has its natural size.
             model.RotationDegrees = ToGodot(description.Rotation);
+            FlagCloth.Dress(model, HudTheme.MarkerColor(description.Color));
             return model;
         }
 
@@ -723,6 +744,7 @@ public sealed partial class WorldView : Node3D
             string name = client.Roster.FirstOrDefault(entry => entry.PlayerId == player.PlayerId).Name ?? "";
             figure.Show(player, client.Weapons, client.GetCosmetics(player.PlayerId), client.GetDisguise(player.PlayerId), name, friend, delta);
             figure.Visible &= player.PlayerId != hidden;
+            figure.ShowCarried(client.GetCarried(player.PlayerId));
             if (!player.Alive && figure.Lives && LayDown(figure, player.PlayerId, client, own: false))
             {
                 // The next life gets a figure of its own.

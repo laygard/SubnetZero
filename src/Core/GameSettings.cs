@@ -60,6 +60,9 @@ public sealed record GameSettings
     /// <summary>How many surprises lie around on the map, such as mines and presents. 0 for none.</summary>
     public int Traps { get; init; }
 
+    /// <summary>How many power-ups and curses float around on the map. 0 for none.</summary>
+    public int PowerUps { get; init; }
+
     /// <summary>Whether animals live on maps that have a place for them. They do not get in anybody's way.</summary>
     public bool Animals { get; init; } = true;
 
@@ -113,6 +116,7 @@ public sealed record GameSettings
             ResultSeconds = Math.Clamp(ResultSeconds, 1f, 120f),
             GravityChangeSeconds = Math.Clamp(GravityChangeSeconds, 0f, 600f),
             Traps = Math.Clamp(Traps, 0, 40),
+            PowerUps = Math.Clamp(PowerUps, 0, 20),
             TimeOfDay = Math.Clamp(TimeOfDay, 0, Core.TimeOfDay.Random),
             KillCam = Math.Clamp(KillCam, 0, 2),
             RespawnSeconds = Math.Clamp(RespawnSeconds, 0f, 60f),

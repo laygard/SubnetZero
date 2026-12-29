@@ -169,7 +169,7 @@ internal sealed class FakeWorld : IScriptWorld
     {
     }
 
-    public (Vector3 Center, Vector3 Size)? FindZone(string name) => (Vector3.Zero, Vector3.One);
+    public (Vector3 Center, Vector3 Size)? FindZone(string name) => name.StartsWith("flag_", StringComparison.Ordinal) ? null : (Vector3.Zero, Vector3.One);
 
     /// <summary>Places for a hill. Empty for a map without any.</summary>
     public List<Vector3> HillZones { get; } = [];
@@ -177,6 +177,12 @@ internal sealed class FakeWorld : IScriptWorld
     public IReadOnlyList<(Vector3 Center, Vector3 Size)> FindZones(string name) => HillZones.Select(place => (place, Vector3.One)).ToList();
 
     public IReadOnlyList<Vector3> FindFairPlaces(int count, float distance, float radius) => Enumerable.Range(0, count).Select(i => new Vector3(i * 30, 0, 0)).ToList();
+
+    public IReadOnlyList<Vector3> FindBases(float radius) => [new Vector3(-30, 0, 0), new Vector3(30, 0, 0)];
+
+    public void ShowDebris(Vector3 position, string color)
+    {
+    }
 
     public Dictionary<string, MarkerDescription> Markers { get; } = [];
 
@@ -300,9 +306,25 @@ internal sealed class FakeWorld : IScriptWorld
 
         public bool IsBot { get; set; }
 
-        public void GoTo(Vector3? position, float radius, bool use, bool hold)
+        public void GoTo(Vector3? position, float radius, bool use, bool hold, bool run)
         {
         }
+
+        public void GoBy(Vector3 position)
+        {
+        }
+
+        public Vector3? SpawnNear { get; set; }
+
+        public double EffectLeft(Effect effect) => 0;
+
+        public void SetEffect(Effect effect, double seconds)
+        {
+        }
+
+        public string? Carried { get; private set; }
+
+        public void Carry(string? model, string color) => Carried = model is null ? null : color;
 
         public bool Buy(string id) => world.MayBuy(this, id);
 

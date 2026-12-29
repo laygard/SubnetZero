@@ -43,6 +43,7 @@ public sealed partial class Hud : Control
     private HudMatch m_Match = null!;
     private HudFeed m_Feed = null!;
     private HudVitals m_Vitals = null!;
+    private HudEffects m_Effects = null!;
     private HudLoadout m_Loadout = null!;
     private HudGhost m_Ghost = null!;
     private HudReplay m_Replay = null!;
@@ -116,10 +117,11 @@ public sealed partial class Hud : Control
         m_Match = new HudMatch();
         m_Feed = new HudFeed(m_Icons) { Shown = true };
         m_Vitals = new HudVitals();
+        m_Effects = new HudEffects();
         m_Loadout = new HudLoadout(m_Icons) { FireMode = m_FireMode };
         m_Ghost = new HudGhost();
         m_Replay = new HudReplay(m_Icons);
-        foreach (HudPart part in new HudPart[] { m_Radar, m_Match, m_Feed, m_Vitals, m_Loadout, m_Ghost, m_Replay })
+        foreach (HudPart part in new HudPart[] { m_Radar, m_Match, m_Feed, m_Vitals, m_Effects, m_Loadout, m_Ghost, m_Replay })
         {
             m_Parts.AddChild(part);
         }
@@ -189,7 +191,7 @@ public sealed partial class Hud : Control
             m_Banner.Text = m_Phase.Text = m_MarkerStatus.Text = m_Controls.Text = "";
             m_Markers.Show([], view, false);
             m_ModLines.Visible = false;
-            m_Radar.Shown = m_Vitals.Shown = m_Loadout.Shown = m_Ghost.Shown = false;
+            m_Radar.Shown = m_Vitals.Shown = m_Effects.Shown = m_Loadout.Shown = m_Ghost.Shown = false;
             m_Center.Text = LoadingText(client);
             m_Middle.Show(client, view, false);
             return;
@@ -217,10 +219,10 @@ public sealed partial class Hud : Control
         m_Phase.Text = playing && menuOpen && m_NoticeLeft > 0 ? m_Notice
             : !playing || m_BannerLeft > 0 || phase.StartsWith("phase.", StringComparison.Ordinal) ? "" : phase;
         // What the mode says about a place stands where its phase would be.
-        MarkerMessage? marker = playing && !menuOpen && m_Phase.Text.Length == 0 ? client.Markers.FirstOrDefault(entry => entry.Status.Length > 0) : null;
-        m_MarkerStatus.Text = marker is null ? "" : Loca.Message(marker.Status);
-        m_MarkerStatus.SelfModulate = marker is null ? Colors.White : HudTheme.MarkerColor(marker.Color);
-        m_Markers.Show(client.Markers, view, playing && !table && !menuOpen);
+        List<MarkerMessage> marked = playing && !menuOpen && m_Phase.Text.Length == 0 ? client.Markers.Where(entry => entry.Status.Length > 0).ToList() : [];
+        m_MarkerStatus.Text = string.Join("   |   ", marked.Select(entry => Loca.Message(entry.Status)));
+        m_MarkerStatus.SelfModulate = marked.Count == 1 ? HudTheme.MarkerColor(marked[0].Color) : Colors.White;
+        m_Markers.Show(client.VisibleMarkers, view, playing && !table && !menuOpen);
         m_Banner.Text = replay is not null ? "" : !playing ? FormatResult(client) : m_BannerLeft > 0 ? m_BannerText : "";
         m_Center.Text = playing && !table && !menuOpen ? CenterText(client, ghost is not null) : "";
     }
@@ -232,7 +234,7 @@ public sealed partial class Hud : Control
         GameModeInfo mode = client.Mode;
         // The dead see nothing on the small map that they could tell the others.
         m_Radar.Shown = alive && !menuOpen;
-        m_Vitals.Shown = alive;
+        m_Vitals.Shown = m_Effects.Shown = alive;
         m_Loadout.Shown = alive && !disguised;
         m_Ghost.Shown = playing && ghost is not null && !menuOpen;
         m_Middle.Show(client, view, alive && !disguised);
@@ -240,6 +242,7 @@ public sealed partial class Hud : Control
         if (alive)
         {
             m_Radar.Show(client, view, m_FlashLeft > BlindSeconds || m_Smoke.Color.A > 0.5f || m_Cover.Visible, m_Delta);
+            m_Effects.Show(client);
             m_Vitals.Show(client.Own, client.Session.MaxHealth, m_Delta);
             m_Loadout.Show(client, mode.Shop, m_Delta);
         }

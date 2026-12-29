@@ -17,6 +17,10 @@ public static class FairPlaces
     /// <summary>A side should not be able to defend a place from its starting points.</summary>
     private const float HomeMeters = 15;
 
+    /// <summary>Wished and longest way from the starting points to the home of a team.</summary>
+    private const float BaseMeters = 14;
+    private const float MostBaseMeters = 22;
+
     /// <summary>Difference of both ways as a share of their sum. With 0.2 one way may be half as long again as the other one.</summary>
     private const float MostLead = 0.2f;
     private const float UnfairWeight = 4;
@@ -53,6 +57,62 @@ public static class FairPlaces
         }
 
         return found.Select(candidate => candidate.Place).ToList();
+    }
+
+    /// <summary>A home for each of two teams: open, close to the starting points of this side and far away from the other one.</summary>
+    public static IReadOnlyList<Vector3> FindBases(GameMap map, NavGrid grid, float radius)
+    {
+        (List<Vector3> first, List<Vector3> second) = Sides(map, grid);
+        IReadOnlyList<float> fromFirst = grid.WalkingDistances(first), fromSecond = grid.WalkingDistances(second);
+        var result = new List<Vector3>();
+        foreach ((List<Vector3> starts, IReadOnlyList<float> own, IReadOnlyList<float> other) in new[] { (first, fromFirst, fromSecond), (second, fromSecond, fromFirst) })
+        {
+            (Vector3 Place, float Cost)? best = null;
+            for (int i = 0; i < grid.Places.Count; i++)
+            {
+                Vector3 place = grid.Places[i];
+                // Whoever starts should not stand on it, and not have to look for it either.
+                if (own[i] is < 3 or > MostBaseMeters || !float.IsFinite(other[i]) || (starts.Count > 1 && starts.Any(start => Vector3.Distance(start, place) < 1.5f))
+                    || (int)MathF.Round(place.X / NavGrid.CellSize) % 2 != 0 || (int)MathF.Round(place.Z / NavGrid.CellSize) % 2 != 0)
+                {
+                    continue;
+                }
+
+                float share = grid.FreeShare(place, radius);
+                // Right next to the starting points nobody could ever steal anything, everybody who starts would be a guard.
+                float cost = MathF.Abs(own[i] - BaseMeters) - (other[i] * 0.4f) + ((1 - share) * 25);
+                if (share > 0.4f && (best is null || cost < best.Value.Cost))
+                {
+                    best = (place, cost);
+                }
+            }
+
+            result.Add(best?.Place ?? grid.NearestPlace(starts[0]) ?? starts[0]);
+        }
+
+        return result;
+    }
+
+    /// <summary>Starting points of both sides. Without sides those around the two that are farthest apart.</summary>
+    private static (List<Vector3> First, List<Vector3> Second) Sides(GameMap map, NavGrid grid)
+    {
+        List<List<Vector3>> groups = map.Spawns.Where(spawn => spawn.Group.Length > 0).GroupBy(spawn => spawn.Group)
+            .OrderBy(group => group.Key == "defend" ? 0 : 1).Select(group => group.Select(spawn => spawn.Position).ToList()).Take(2).ToList();
+        if (groups.Count == 2)
+        {
+            return (groups[0], groups[1]);
+        }
+
+        List<Vector3> starts = map.Spawns.Select(spawn => spawn.Position).ToList();
+        Vector3 Farthest(Vector3 from)
+        {
+            IReadOnlyList<float> ways = grid.WalkingDistances([from]);
+            Dictionary<Vector3, float> places = grid.Places.Select((place, i) => (place, ways[i])).ToDictionary(entry => entry.place, entry => entry.Item2);
+            return starts.MaxBy(start => grid.NearestPlace(start) is Vector3 place && float.IsFinite(places[place]) ? places[place] : -1);
+        }
+
+        Vector3 one = Farthest(starts[0]);
+        return ([one], [Farthest(one)]);
     }
 
     private static List<Candidate> Rate(GameMap map, NavGrid grid, float radius)
