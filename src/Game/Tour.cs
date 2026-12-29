@@ -93,6 +93,7 @@ internal sealed class Tour(Main main, bool isShort, string role)
     private float? m_Look;
     private double m_Wait = 1;
     private bool m_AimAtOthers;
+    private bool m_LookAtHill;
     private int m_Figure;
     private Godot.Camera3D? m_ObjectCamera;
     private string m_WaitForPhase = "";
@@ -130,6 +131,7 @@ internal sealed class Tour(Main main, bool isShort, string role)
                     "fun" => PlanFun,
                     "ttt" => PlanTtt,
                     "prophunt" => PlanPropHunt,
+                    "hill" => PlanHill,
                     _ when MapViews.ContainsKey(role) => PlanMap,
                     _ => Plan,
                 };
@@ -563,6 +565,35 @@ internal sealed class Tour(Main main, bool isShort, string role)
         Step(0.5, () => screenshot("objects-3"));
     }
 
+    /// <summary>The way to the hill from the starting point, and the ring from close by while bots fight for it.</summary>
+    private void PlanHill(Action<string> screenshot)
+    {
+        void Step(double seconds, Action action) => m_Steps.Enqueue((seconds, action));
+
+        Step(3, () => (m_Slot, m_LookAtHill) = (1, true));
+        Step(20, () => screenshot("way"));
+        Step(0.8, () =>
+        {
+            ushort self = main.Session!.Client.Session.PlayerId;
+            GameMap map = main.Session.Client.Map;
+            main.Session.Host!.Ask(server =>
+            {
+                if (server.Markers.FirstOrDefault(marker => marker.Radius > 0) is MarkerMessage hill)
+                {
+                    // Far enough away for the whole ring, and with a free view of it.
+                    var above = new Vector3(0, 1.6f, 0);
+                    List<Vector3> places = server.FindPlaces(1500, 0).Where(place => map.IsFreeLine(place + above, hill.Position - place)).ToList();
+                    IScriptPlayer player = ((IScriptWorld)server).Players.First(entry => entry.Id == self);
+                    player.Respawn();
+                    player.Position = places.Count == 0 ? player.Position : places.MinBy(place => MathF.Abs(Vector3.Distance(place, hill.Position) - 9));
+                }
+
+                return true;
+            });
+        });
+        Step(0.5, () => screenshot("ring"));
+    }
+
     /// <summary>A camera of its own next to one of the objects whose model has a certain name.</summary>
     private void LookAtObjects(string model, float distance, float height)
     {
@@ -625,6 +656,12 @@ internal sealed class Tour(Main main, bool isShort, string role)
         {
             Vector3 aim = Vector3.Normalize(target.Position + new Vector3(0, 1.2f, 0) - state.EyePosition);
             (yaw, pitch) = (MathF.Atan2(-aim.X, -aim.Z), MathF.Asin(aim.Y));
+        }
+
+        if (m_LookAtHill && client.Markers.FirstOrDefault(marker => marker.Radius > 0) is MarkerMessage hill)
+        {
+            Vector3 way = hill.Position + new Vector3(0, 0.8f, 0) - state.EyePosition;
+            (yaw, pitch) = (MathF.Atan2(-way.X, -way.Z), MathF.Asin(way.Y / MathF.Max(way.Length(), 0.1f)));
         }
 
         return (m_Buttons, yaw, m_Look ?? pitch, m_Slot);

@@ -525,6 +525,7 @@ public sealed partial class GameSession : Node3D
         m_World.ShowPlayers(players, m_Client, (float)delta, hidden: watched);
         ShowOwnBody((float)delta, (float)(m_TickTime / tickSeconds));
         m_World.ShowEntities(m_Client.Entities, m_Client, (float)delta);
+        m_World.ShowMarkers(m_Client.Markers, (float)delta);
         m_Decor.ShowField(m_Client.Decor, m_Assets!);
     }
 
@@ -628,7 +629,7 @@ public sealed partial class GameSession : Node3D
         }
     }
 
-    private GameModeInfo Mode => m_Client.Content.Modes[m_Client.Session.ModeId];
+    private GameModeInfo Mode => m_Client.Mode;
 
     private void UpdateCamera(float delta, float alpha)
     {

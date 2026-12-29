@@ -494,7 +494,7 @@ public sealed partial class Main
         }
     }
 
-    private GameModeInfo Mode => m_Session!.Client.Content.Modes[m_Session.Client.Session.ModeId];
+    private GameModeInfo Mode => m_Session!.Client.Mode;
 
     private MenuItem NumberItem(string key, int value, int maximum, int step, Action<int> set)
     {

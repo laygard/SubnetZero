@@ -47,6 +47,7 @@ public sealed partial class WorldView : Node3D
 
     private readonly Dictionary<ushort, PlayerFigure> m_Figures = [];
     private readonly Dictionary<RemoteEntity, (Node3D Node, double Born)> m_Entities = [];
+    private readonly MarkerView m_Markers = new();
 
     /// <summary>Those of them that walk and flap by themselves.</summary>
     private readonly Dictionary<RemoteEntity, CreatureMotion> m_Creatures = [];
@@ -132,7 +133,7 @@ public sealed partial class WorldView : Node3D
     public override void _Ready()
     {
         SoundBank.PrepareOutput();
-        foreach (Node node in (Node[])[m_Impacts, m_Corpses, m_Sounds, m_OwnSteps])
+        foreach (Node node in (Node[])[m_Impacts, m_Corpses, m_Sounds, m_OwnSteps, m_Markers])
         {
             AddChild(node);
         }
@@ -463,6 +464,15 @@ public sealed partial class WorldView : Node3D
         }
     }
 
+    /// <summary>Places that the mode has marked.</summary>
+    public void ShowMarkers(IReadOnlyCollection<MarkerMessage> markers, float delta)
+    {
+        if (m_GameMap is not null)
+        {
+            m_Markers.Show(markers, m_GameMap, delta);
+        }
+    }
+
     public void ShowLine(Vector3 from, Vector3 to, Color color, float seconds)
     {
         if (from.DistanceTo(to) > 0.05f)
@@ -734,7 +744,7 @@ public sealed partial class WorldView : Node3D
         m_OwnLegs.ProcessMode = legs ? ProcessModeEnum.Inherit : ProcessModeEnum.Disabled;
     }
 
-    private static GameModeInfo ModeOf(GameClient client) => client.Content.Modes[client.Session.ModeId];
+    private static GameModeInfo ModeOf(GameClient client) => client.Mode;
 
     /// <summary>Turns the figure of somebody who has died into a body. Returns false as long as it is not known what has happened.</summary>
     private bool LayDown(PlayerFigure figure, ushort playerId, GameClient client, bool own)

@@ -96,6 +96,72 @@ public sealed class NavGrid
         return null;
     }
 
+    /// <summary>Length of the shortest way from any of some points to each of the <see cref="Places"/>, in the same order.</summary>
+    public IReadOnlyList<float> WalkingDistances(IEnumerable<Vector3> from)
+    {
+        m_Search++;
+        m_Open.Clear();
+        foreach (int start in from.Select(Nearest).Where(node => node >= 0).Distinct())
+        {
+            m_Costs[start] = 0;
+            m_Visited[start] = m_Search;
+            m_Open.Enqueue(start, 0);
+        }
+
+        while (m_Open.TryDequeue(out int node, out float distance))
+        {
+            if (distance > m_Costs[node])
+            {
+                continue;
+            }
+
+            foreach ((int next, float cost) in m_Links[node])
+            {
+                float total = distance + cost;
+                if (m_Visited[next] != m_Search || total < m_Costs[next])
+                {
+                    m_Visited[next] = m_Search;
+                    m_Costs[next] = total;
+                    m_Open.Enqueue(next, total);
+                }
+            }
+        }
+
+        return Enumerable.Range(0, m_Nodes.Count).Where(i => m_Reachable[i])
+            .Select(i => m_Visited[i] == m_Search ? m_Costs[i] : float.PositiveInfinity).ToList();
+    }
+
+    /// <summary>Share of a circle on the ground where somebody can stand at about the same height, 0 to 1.</summary>
+    public float FreeShare(Vector3 center, float radius)
+    {
+        (int x, int z) = CellOf(center);
+        int cells = (int)(radius / CellSize);
+        int all = 0;
+        int free = 0;
+        for (int dx = -cells; dx <= cells; dx++)
+        {
+            for (int dz = -cells; dz <= cells; dz++)
+            {
+                if ((dx * dx) + (dz * dz) > cells * cells)
+                {
+                    continue;
+                }
+
+                all++;
+                foreach (int node in m_Cells.GetValueOrDefault((x + dx, z + dz)) ?? [])
+                {
+                    if (m_Reachable[node] && MathF.Abs(m_Nodes[node].Y - center.Y) < 0.7f)
+                    {
+                        free++;
+                        break;
+                    }
+                }
+            }
+        }
+
+        return (float)free / all;
+    }
+
     /// <summary>The standing place closest to a point.</summary>
     public Vector3? NearestPlace(Vector3 position) => Nearest(position) is int node and >= 0 ? m_Nodes[node] : null;
 

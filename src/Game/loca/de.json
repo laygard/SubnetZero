@@ -400,6 +400,7 @@
   "palette.red_green": "Rot-Grün-Schwäche",
   "palette.blue_yellow": "Blau-Gelb-Schwäche",
   "hud.winds": "N NO O SO S SW W NW",
+  "hud.meters": "{0} m",
   "hud.you": "Du",
   "hud.best": "Bester",
   "hud.mode_auto": "Automatik",

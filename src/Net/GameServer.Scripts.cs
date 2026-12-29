@@ -15,12 +15,16 @@ public sealed partial class GameServer : IScriptWorld
 
     private const int MaxEntities = 512;
     private const int MaxActions = 16;
+    private const int MaxMarkers = 32;
     private const int EntityPacketSize = 14;
     private const double AlarmPauseSeconds = 0.25;
 
     private readonly Action<string> m_Log;
     private readonly Dictionary<string, double> m_ScriptSettings;
     private readonly Dictionary<ushort, Entity> m_Entities = [];
+
+    private readonly Dictionary<string, MarkerMessage> m_Markers = [];
+    private readonly Dictionary<(int, float, float), IReadOnlyList<Vector3>> m_FairPlaces = [];
 
     /// <summary>Those of them that notice shots.</summary>
     private readonly List<Entity> m_Alert = [];
@@ -98,6 +102,11 @@ public sealed partial class GameServer : IScriptWorld
             entity.Remove();
         }
 
+        foreach (string marker in m_Markers.Keys.ToList())
+        {
+            RemoveMarker(marker);
+        }
+
         foreach (Session session in m_Sessions.Values)
         {
             session.Kills = 0;
@@ -165,6 +174,51 @@ public sealed partial class GameServer : IScriptWorld
 
     (Vector3 Center, Vector3 Size)? IScriptWorld.FindZone(string name) => m_Map.Zones.FirstOrDefault(zone => zone.Name == name) is MapZone zone
         ? ((zone.Bounds.Min + zone.Bounds.Max) / 2, zone.Bounds.Max - zone.Bounds.Min) : null;
+
+    IReadOnlyList<(Vector3 Center, Vector3 Size)> IScriptWorld.FindZones(string name) => m_Map.Zones.Where(zone => zone.Name == name)
+        .Select(zone => ((zone.Bounds.Min + zone.Bounds.Max) / 2, zone.Bounds.Max - zone.Bounds.Min)).ToList();
+
+    public IReadOnlyList<Vector3> FindFairPlaces(int count, float distance, float radius)
+    {
+        if (!m_FairPlaces.TryGetValue((count, distance, radius), out IReadOnlyList<Vector3>? places))
+        {
+            m_Grid ??= new NavGrid(m_Map);
+            m_FairPlaces[(count, distance, radius)] = places = FairPlaces.Find(m_Map, m_Grid, count, distance, radius);
+        }
+
+        return places;
+    }
+
+    /// <summary>What is marked at the moment.</summary>
+    public IReadOnlyCollection<MarkerMessage> Markers => m_Markers.Values;
+
+    public bool SetMarker(string id, MarkerDescription marker)
+    {
+        var message = new MarkerMessage(
+            TextRules.Clean(id, 60), marker.Position, marker.Radius, TextRules.Clean(marker.Color, 9), marker.Label, marker.Status);
+        if (!m_Markers.TryGetValue(message.Id, out MarkerMessage? old) && m_Markers.Count >= MaxMarkers)
+        {
+            return false;
+        }
+
+        // Scripts may call it all the time, only changes are worth a message.
+        if (message != old)
+        {
+            m_Markers[message.Id] = message;
+            SendToAll(message);
+        }
+
+        return true;
+    }
+
+    public void RemoveMarker(string id)
+    {
+        id = TextRules.Clean(id, 60);
+        if (m_Markers.Remove(id))
+        {
+            SendToAll(new MarkerRemovedMessage(id));
+        }
+    }
 
     public IReadOnlyList<Vector3> FindPlaces(int count, float distance, string? zone = null)
     {
@@ -506,6 +560,11 @@ public sealed partial class GameServer : IScriptWorld
         foreach (Entity entity in m_Entities.Values)
         {
             SendTo(session, entity.Describe());
+        }
+
+        foreach (MarkerMessage marker in m_Markers.Values)
+        {
+            SendTo(session, marker);
         }
 
         foreach (Session other in m_Sessions.Values.Where(other => other.Shown != Cosmetics.Default))

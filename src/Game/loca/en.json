@@ -400,6 +400,7 @@
   "palette.red_green": "Weak red and green",
   "palette.blue_yellow": "Weak blue and yellow",
   "hud.winds": "N NE E SE S SW W NW",
+  "hud.meters": "{0} m",
   "hud.you": "You",
   "hud.best": "Best",
   "hud.mode_auto": "Automatic",

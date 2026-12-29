@@ -1,0 +1,122 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using SubnetZero.Core;
+using SubnetZero.Net;
+
+namespace SubnetZero.Game;
+
+/// <summary>The marked places in the world: a ring that follows the ground, a low wall of light on it and a thin beam to be seen from far away.</summary>
+public sealed partial class MarkerView : Node3D
+{
+    private const int Segments = 72;
+    private const float RingWidth = 0.22f;
+    private const float WallHeight = 1.1f;
+    private const float WallOpacity = 0.42f;
+    private const float BeamWidth = 0.35f;
+    private const float BeamFrom = 2.6f;
+    private const float BeamTo = 26;
+    private const float BeamOpacity = 0.34f;
+    private const float AboveGround = 0.04f;
+    private const float HighestStep = 1.6f;
+    private const float DeepestStep = 3;
+    private const float ColorSpeed = 8;
+
+    private readonly Dictionary<string, (MeshInstance3D Node, StandardMaterial3D Material, MarkerMessage Marker)> m_Shown = [];
+
+    public void Show(IReadOnlyCollection<MarkerMessage> markers, GameMap map, float delta)
+    {
+        foreach (string gone in m_Shown.Keys.Where(id => markers.All(marker => marker.Id != id)).ToList())
+        {
+            m_Shown[gone].Node.QueueFree();
+            m_Shown.Remove(gone);
+        }
+
+        foreach (MarkerMessage marker in markers)
+        {
+            Color color = HudTheme.MarkerColor(marker.Color);
+            bool known = m_Shown.TryGetValue(marker.Id, out var shown);
+            if (known && shown.Marker.Position == marker.Position && shown.Marker.Radius == marker.Radius)
+            {
+                // A change of the owner fades over instead of flashing.
+                shown.Material.AlbedoColor = shown.Material.AlbedoColor.Lerp(color, 1 - Mathf.Exp(-ColorSpeed * delta));
+                continue;
+            }
+
+            if (known)
+            {
+                shown.Node.QueueFree();
+            }
+
+            var material = new StandardMaterial3D
+            {
+                AlbedoColor = color,
+                VertexColorUseAsAlbedo = true,
+                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+            };
+            var node = new MeshInstance3D
+            {
+                Position = WorldView.ToGodot(marker.Position),
+                Mesh = Build(marker, map),
+                MaterialOverride = material,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            };
+            AddChild(node);
+            m_Shown[marker.Id] = (node, material, marker);
+        }
+    }
+
+    private static ArrayMesh Build(MarkerMessage marker, GameMap map)
+    {
+        var points = new List<Vector3>();
+        var colors = new List<Color>();
+        void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, float lower, float upper)
+        {
+            // Two triangles, c and d are the upper ones.
+            points.AddRange([a, b, c, a, c, d]);
+            Color low = new(1, 1, 1, lower), high = new(1, 1, 1, upper);
+            colors.AddRange([low, low, high, low, high, high]);
+        }
+
+        if (marker.Radius > 0)
+        {
+            Vector3 On(int i, float radius)
+            {
+                (float sin, float cos) = MathF.SinCos(i % Segments * MathF.Tau / Segments);
+                return new Vector3(sin * radius, GroundAt(map, marker.Position, sin * marker.Radius, cos * marker.Radius) + AboveGround, cos * radius);
+            }
+
+            Vector3 wall = Vector3.Up * WallHeight;
+            for (int i = 0; i < Segments; i++)
+            {
+                Quad(On(i, marker.Radius - RingWidth), On(i + 1, marker.Radius - RingWidth), On(i + 1, marker.Radius), On(i, marker.Radius), 0.95f, 0.95f);
+                Quad(On(i, marker.Radius), On(i + 1, marker.Radius), On(i + 1, marker.Radius) + wall, On(i, marker.Radius) + wall, WallOpacity, 0);
+            }
+        }
+
+        // Crossed stripes look the same from everywhere. They begin above the heads, so nobody can hide behind them.
+        foreach (Vector3 side in new[] { Vector3.Right, Vector3.Back })
+        {
+            Vector3 half = side * BeamWidth / 2;
+            Quad(-half + (Vector3.Up * BeamFrom), half + (Vector3.Up * BeamFrom), half + (Vector3.Up * BeamTo), -half + (Vector3.Up * BeamTo), BeamOpacity, 0);
+        }
+
+        var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = points.ToArray();
+        arrays[(int)Mesh.ArrayType.Color] = colors.ToArray();
+        var mesh = new ArrayMesh();
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        return mesh;
+    }
+
+    /// <summary>Height of the ground beside the middle, compared with it. Next to a wall or a deep hole the ring stays level.</summary>
+    private static float GroundAt(GameMap map, System.Numerics.Vector3 middle, float x, float z)
+    {
+        System.Numerics.Vector3 from = middle + new System.Numerics.Vector3(x, HighestStep, z);
+        return map.FirstHit(from, -System.Numerics.Vector3.UnitY, HighestStep + DeepestStep) is (float distance, _) && distance > 0.05f ? HighestStep - distance : 0;
+    }
+}
