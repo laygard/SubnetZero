@@ -112,7 +112,7 @@ public static partial class KeyBindings
         Create(KeyIds.LastWeapon, KeyGroup.Weapons, "Q", KeyTimes.Alive),
         Create(KeyIds.Drop, KeyGroup.Weapons, "G", KeyTimes.Alive),
         Create(KeyIds.Inspect, KeyGroup.Weapons, "F", KeyTimes.Alive),
-        Create(KeyIds.Shield, KeyGroup.Weapons, "C", KeyTimes.Alive, true),
+        Create(KeyIds.Shield, KeyGroup.Weapons, "T", KeyTimes.Alive),
 
         Create(KeyIds.Use, KeyGroup.Game, "E", KeyTimes.Alive, true),
         Create(KeyIds.Score, KeyGroup.Game, "Tab", KeyTimes.Always, true),

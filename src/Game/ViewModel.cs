@@ -70,6 +70,9 @@ public sealed partial class ViewModel : Node3D
 
     public WeaponModel? Model => m_Model;
 
+    /// <summary>For a shield on the other arm: the weapon moves to the side by this, and the left hand is not on it.</summary>
+    public Vector3? Beside { get; set; }
+
     public override void _Ready()
     {
         AddChild(m_Weapon);
@@ -174,7 +177,7 @@ public sealed partial class ViewModel : Node3D
     {
         PlayerState state = frame.State;
         // Looking through a scope hides the weapon. Until then it moves to the eye.
-        Visible = !frame.Hidden && !state.Zoomed;
+        Visible = !frame.Hidden && !state.Zoomed && frame.Weapon.Shield is null;
         if (m_Model is null || m_Shown != frame.Weapon || delta <= 0)
         {
             return;
@@ -192,6 +195,12 @@ public sealed partial class ViewModel : Node3D
         Walk(state, delta, loose, ref position, ref turn);
         Sway(frame.Look, delta, loose, ref position, ref turn);
         Kick(delta, ref position, ref turn);
+        position += Beside ?? Vector3.Zero;
+        if (m_Left is not null)
+        {
+            m_Left.Visible = Beside is null;
+        }
+
         float raise = m_Raise * m_Raise;
         position.Y -= raise * 0.3f;
         turn.X -= raise * 0.9f;

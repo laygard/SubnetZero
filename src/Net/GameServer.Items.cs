@@ -202,7 +202,7 @@ public sealed partial class GameServer
             thrown ? (forward * 6) + new Vector3(0, 1.5f, 0) + (session.State.Velocity * 0.5f) : new Vector3(0, 0.5f, 0), 1, 3600)
         {
             Bounce = 0.2f,
-            Rotation = new Vector3(0, session.State.Yaw * 180 / MathF.PI, weapon.IsGrenade ? 0 : 88),
+            Rotation = LyingTurn(weapon, session.State.Yaw * 180 / MathF.PI),
         });
         if (entity is not null)
         {
@@ -228,7 +228,7 @@ public sealed partial class GameServer
         Entity? entity = CreateEntity(new EntityDescription(
             "box", weapon.Model, new Vector3(0.22f, 0.12f, 0.22f), "#3a3a3c", position, Vector3.Zero, 1, 86400)
         {
-            Rotation = new Vector3(0, m_Random.Next(360), weapon.IsGrenade ? 0 : 88),
+            Rotation = LyingTurn(weapon, m_Random.Next(360)),
         });
         if (entity is not null)
         {
@@ -237,6 +237,9 @@ public sealed partial class GameServer
 
         return entity is not null;
     }
+
+    /// <summary>In degrees. Weapons lie on their side, a shield on its back.</summary>
+    private static Vector3 LyingTurn(Weapon weapon, float yaw) => weapon.Shield is not null ? new Vector3(90, yaw, 0) : new Vector3(0, yaw, weapon.IsGrenade ? 0 : 88);
 
     private void DropOnDeath(Session session)
     {

@@ -187,6 +187,7 @@ public sealed partial class GameSession
         m_KillCamReloads = reloads;
         var turned = new Vector2(Mathf.Wrap(state.Yaw - m_KillCamLook.X, -Mathf.Pi, Mathf.Pi), state.Pitch - m_KillCamLook.Y);
         m_KillCamLook = new Vector2(state.Yaw, state.Pitch);
+        ShowOwnShield(state, hidden: false, delta);
         m_ViewModel.Update(new ViewFrame(state, weapon, m_Client.Session.TickRate, 0, turned, Hidden: false), delta);
     }
 
@@ -218,6 +219,7 @@ public sealed partial class GameSession
 
         Weapon weapon = m_Client.Weapons[item.Shot.Weapon];
         m_ViewModel.Shoot(weapon);
+        m_OwnShield.Strike(weapon);
         Play(m_OwnShots[m_NextOwnShot], SoundOf(weapon));
         m_NextOwnShot = (m_NextOwnShot + 1) % m_OwnShots.Length;
         if (weapon.IsGrenade)

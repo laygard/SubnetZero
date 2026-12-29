@@ -37,6 +37,7 @@ public sealed partial class GameSession : Node3D
         (KeyIds.Reload, InputButtons.Reload),
         (KeyIds.Use, InputButtons.Use),
         (KeyIds.FireMode, InputButtons.FireMode),
+        (KeyIds.Shield, InputButtons.Shield),
     ];
 
     private readonly GameClient m_Client;
@@ -161,6 +162,8 @@ public sealed partial class GameSession : Node3D
         AddChild(m_Loose);
         AddChild(m_Camera);
         m_Camera.AddChild(m_ViewModel);
+        m_Camera.AddChild(m_OwnShield);
+        m_World.ShieldStruck += OnShieldStruck;
         foreach (AudioStreamPlayer player in m_OwnShots)
         {
             AddChild(player);
@@ -245,7 +248,7 @@ public sealed partial class GameSession : Node3D
                 SelectSlot(m_PreviousSlot);
                 break;
             // Remember short presses, so nothing is lost between two ticks. The wheel only knows short ones.
-            case KeyIds.Fire or KeyIds.Jump or KeyIds.FireMode:
+            case KeyIds.Fire or KeyIds.Jump or KeyIds.FireMode or KeyIds.Shield:
             case not null when wheel:
                 m_Tapped |= m_Keys.FirstOrDefault(entry => entry.Id == id).Button;
                 break;
@@ -584,7 +587,7 @@ public sealed partial class GameSession : Node3D
             m_Settings.Melee = weapon.Id;
         }
 
-        SelectSlot((byte)weapon.Slot);
+        SelectSlot(weapon.Shield is null ? (byte)weapon.Slot : (byte)2);
         m_ChosenWeapon = number;
         m_ChoiceCheckLeft = 0.5;
     }
@@ -614,7 +617,11 @@ public sealed partial class GameSession : Node3D
 
     private void SelectSlot(byte slot)
     {
-        if (slot != ActiveSlot && !m_Client.State.SlotAt(slot).IsEmpty)
+        if (slot != ActiveSlot && !m_Client.State.SlotAt(slot).IsEmpty && !WeaponHandling.CanHold(m_Client.State, m_Client.Weapons, slot))
+        {
+            m_Hud.ShowNotice(Loca.Text("game.shield_one_hand"));
+        }
+        else if (slot != ActiveSlot && !m_Client.State.SlotAt(slot).IsEmpty)
         {
             m_PreviousSlot = ActiveSlot;
             m_Slot = slot;
@@ -628,7 +635,7 @@ public sealed partial class GameSession : Node3D
         {
             slot = Mathf.PosMod(slot - 1 + step, WeaponHandling.LastSlot) + 1;
         }
-        while (m_Client.State.SlotAt(slot).IsEmpty);
+        while (!WeaponHandling.CanHold(m_Client.State, m_Client.Weapons, slot));
         SelectSlot((byte)slot);
     }
 
@@ -675,7 +682,10 @@ public sealed partial class GameSession : Node3D
     {
         PlayerState state = m_Client.State;
         var self = new PlayerSnapshot(
-            m_Client.Session.PlayerId, m_Client.GetRenderPosition(alpha), m_Yaw, m_Pitch, state.Crouching, m_Client.Alive, m_Client.Team, m_Client.Protected, state.Active.Weapon);
+            m_Client.Session.PlayerId, m_Client.GetRenderPosition(alpha), m_Yaw, m_Pitch, state.Crouching, m_Client.Alive, m_Client.Team, m_Client.Protected, state.Active.Weapon)
+        {
+            Shield = ShieldLook.Of(state, m_Client.Weapons),
+        };
         m_World.ShowSelf(self, m_Client, m_Disguise is null && !hidden, delta);
     }
 
@@ -752,7 +762,9 @@ public sealed partial class GameSession : Node3D
         PlayFireMode(state);
         var turned = new Vector2(Mathf.Wrap(m_Yaw - m_LookBefore.X, -Mathf.Pi, Mathf.Pi), m_Pitch - m_LookBefore.Y);
         m_LookBefore = new Vector2(m_Yaw, m_Pitch);
-        m_ViewModel.Update(new ViewFrame(state, m_Client.ActiveWeapon, m_Client.Session.TickRate, alpha, turned, Hidden: !m_Client.Alive || m_Disguise is not null), delta);
+        bool hidden = !m_Client.Alive || m_Disguise is not null;
+        ShowOwnShield(state, hidden, delta);
+        m_ViewModel.Update(new ViewFrame(state, m_Client.ActiveWeapon, m_Client.Session.TickRate, alpha, turned, hidden), delta);
     }
 
     private Node3D? CreateArms(Cosmetics look, byte team, out string? model)
@@ -871,6 +883,7 @@ public sealed partial class GameSession : Node3D
     {
         Weapon weapon = m_Client.Weapons[shot.Weapon];
         m_ViewModel.Shoot(weapon);
+        m_OwnShield.Strike(weapon);
         m_Roll = Mathf.Clamp(m_Roll + (((GD.Randf() * 2) - 1) * weapon.RecoilAt(1).Length() * 0.22f), -0.025f, 0.025f);
         Play(m_OwnShots[m_NextOwnShot], SoundOf(weapon));
         m_NextOwnShot = (m_NextOwnShot + 1) % m_OwnShots.Length;
@@ -892,7 +905,7 @@ public sealed partial class GameSession : Node3D
             m_Loose.Eject(model, weapon.CaseKind, OwnVelocity);
         }
 
-        IReadOnlyList<System.Numerics.Vector3> ends = m_Client.TraceForDisplay(shot, m_Client.Session.PlayerId);
+        IReadOnlyList<TraceResult> ends = m_Client.TraceForDisplay(shot, m_Client.Session.PlayerId);
         m_World.ShowShot(muzzle, ends, weapon, shot.Seed);
     }
 

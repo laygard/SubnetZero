@@ -33,10 +33,11 @@
     "windowHeight": 0.18,
     "windowBelowTop": 0.2,
     "windowHealth": 260,
+    "cracks": ["assets/weapons/shield_cracks_1.png", "assets/weapons/shield_cracks_2.png", "assets/weapons/shield_cracks_3.png"],
     "distance": 0.42,
-    "left": 0.1,
+    "left": 0.06,
     "loweredLeft": 0.42,
-    "loweredAbove": 0.12,
+    "loweredAbove": 0.25,
     "loweredTurn": 70,
     "raiseSeconds": 0.35,
     "raisedSpeed": 0.72,
@@ -46,6 +47,6 @@
     "push": 6
   },
   "sounds": {
-    "shot": ["assets/sounds/weapons/crowbar_shot_1.ogg", "assets/sounds/weapons/crowbar_shot_2.ogg", "assets/sounds/weapons/crowbar_shot_3.ogg"]
+    "shot": ["assets/sounds/weapons/shield_shot_1.wav", "assets/sounds/weapons/shield_shot_2.wav", "assets/sounds/weapons/shield_shot_3.wav"]
   }
 }

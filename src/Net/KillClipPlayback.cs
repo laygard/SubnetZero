@@ -80,7 +80,7 @@ public sealed class KillClipPlayback
             };
             if (from.Shield.Exists && from.Shield.Weapon < m_Weapons.All.Count && m_Weapons[from.Shield.Weapon].Shield is ShieldInfo shield)
             {
-                state.Primary = new WeaponSlot(from.Shield.Weapon, 0, (short)(shield.WindowHealth * (1 - (from.Shield.Cracks / (float)ShieldHandling.MostCracks))));
+                state.Primary = new WeaponSlot(from.Shield.Weapon, 0, (short)MathF.Ceiling(shield.WindowHealth * (1 - (from.Shield.Cracks / (float)ShieldHandling.MostCracks))));
                 state.ShieldRaised = from.Shield.Raised + ((to.Shield.Raised - from.Shield.Raised) * blend);
             }
 

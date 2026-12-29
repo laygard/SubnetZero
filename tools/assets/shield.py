@@ -126,7 +126,7 @@ def paint_cracks(level):
     alpha = np.maximum(np.asarray(picture.resize((w, h), Image.LANCZOS)) / 255.0 * 0.85, np.asarray(haze.filter(ImageFilter.GaussianBlur(16)).resize((w, h))) / 255.0 * 0.8)
     alpha = np.clip(alpha + [0, 0, 0.03, 0.16][level], 0, 0.95)
     rgba = np.dstack([np.full_like(alpha, 0.86), np.full_like(alpha, 0.91), np.full_like(alpha, 0.92), alpha])
-    return save(f"shield_cracks_{level}.png", rgba)
+    Image.fromarray(np.clip(rgba * 255, 0, 255).astype("uint8")).save(os.path.join(TARGET, f"shield_cracks_{level}.png"), optimize=True)
 
 
 # ---------- Materials ----------
@@ -358,7 +358,7 @@ def build():
     frame_places += [(s * (WINDOW_W / 2 + 0.014), WINDOW_Z) for s in (-1, 1)]
     rivets = [(x, z) for x in (-0.255, -0.085, 0.085, 0.255) for z in (0.165, -0.545)]
     parts.append(bolts("bolts", frame_places + rivets, 0.0065, 0.005, steel))
-    parts.append(bolts("bolts", frame_places + [(0.03 + s * 0.0, z) for s in (0,) for z in (0.185, 0.015)], 0.0065, 0.005, steel, back=True))
+    parts.append(bolts("bolts", frame_places + [(0.03, z) for z in (0.185, 0.015)], 0.0065, 0.005, steel, back=True))
 
     # The hand holds the upright grip, the forearm lies on the pad below.
     gx = 0.03
@@ -378,9 +378,10 @@ def build():
             vert.co.y = arc[i][1] + (vert.co.y - arc[i][1]) * 0.12
         parts.append(mesh_part)
     body = join("shield", parts)
+    # The game puts the pictures of the cracks on a copy of the glass.
     pane("glass", 0.004, glass)
     for level in (1, 2, 3):
-        pane(f"cracks_{level}", 0.008, material(f"cracks_{level}", rough=0.5, albedo=paint_cracks(level), blend=True))
+        paint_cracks(level)
     for name, place in (("grip_left", (gx, base - 0.062, 0.1)), ("elbow_left", (gx, base - 0.05, -0.17)), ("grip_right", (WIDTH / 2, 0, 0.0))):
         point = bpy.data.objects.new(name, None)
         point.location = place
@@ -430,8 +431,6 @@ def preview(folder):
     camera.data.lens = 50
     scene.collection.objects.link(camera)
     scene.camera = camera
-    for level in (1, 3):
-        bpy.data.objects[f"cracks_{level}"].hide_render = True
     for name, place in (("front", (0.7, 2.4, 0.35)), ("back", (0.6, -2.4, 0.3))):
         camera.location = place
         camera.rotation_euler = (Vector((0, 0, 0)) - Vector(place)).to_track_quat("-Z", "Y").to_euler()

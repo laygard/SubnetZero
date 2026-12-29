@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 
 namespace SubnetZero.Core;
@@ -21,6 +22,9 @@ public sealed record ShieldInfo
 
     /// <summary>Damage until the glass is so full of cracks that hardly anything can be seen through it. It never breaks out.</summary>
     public int WindowHealth { get; init; } = 260;
+
+    /// <summary>References to pictures of the cracked glass, from few to many cracks. They are put on the part "glass" of the model.</summary>
+    public IReadOnlyList<string> Cracks { get; init; } = [];
 
     /// <summary>From the eyes to the shield while it is raised.</summary>
     public float Distance { get; init; } = 0.42f;

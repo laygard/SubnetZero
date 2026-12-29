@@ -348,6 +348,12 @@ public sealed partial class GameClient : IDisposable
         Weapon weapon = Weapons[shot.Weapon];
         List<PlayerPose> targets = (players ?? GetRemotePlayers()).Where(player => player.Alive && player.PlayerId != shooterId)
             .Select(player => new PlayerPose(player.PlayerId, player.Position, player.Crouching, GetDisguise(player.PlayerId)?.Size ?? default, player.Shield.PoseOf(Weapons, player.Yaw, player.Pitch))).ToList();
+        if (players is null && Alive && shooterId != Session.PlayerId && ShieldHandling.Of(m_State, Weapons) is not null)
+        {
+            // So one can see what hits the own shield.
+            targets.Add(new PlayerPose(Session.PlayerId, m_State.Position, m_State.Crouching, default, ShieldHandling.PoseOf(m_State, Weapons)));
+        }
+
         return shot.Directions(weapon.Pellets).Select(direction => HitTest.Trace(Map, shot.Origin, direction, weapon, targets)).ToList();
     }
 

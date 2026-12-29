@@ -14,7 +14,7 @@ namespace SubnetZero.Game;
 /// "tour" shows the arena with several simulated players and takes pictures, "tactical" a round of the tactical mode,
 /// "gungame" bots in that mode and "armory" the newer weapons, "fun" those of the mod, "ttt", "prophunt" and "hill" those modes.
 /// "mods" agrees to the mod in C# from --code-mod and changes to it while a match is running.
-/// Start with: godot -- --autotest host|join|tour|tactical|gungame|armory|fun|ttt|prophunt|hill|killcam|mods|freibad|karawanserei|fischerdorf|switch|wadi|manage [--screenshots folder]
+/// Start with: godot -- --autotest host|join|tour|tactical|gungame|armory|fun|ttt|prophunt|hill|killcam|shield|mods|freibad|karawanserei|fischerdorf|switch|wadi|manage [--screenshots folder]
 /// </summary>
 public sealed partial class AutoTest : Node
 {
@@ -46,7 +46,7 @@ public sealed partial class AutoTest : Node
     private AutoTest(Main main, string role, string? screenshotFolder)
     {
         m_Role = role;
-        m_Tour = role is "tour" or "tactical" or "gungame" or "armory" or "fun" or "ttt" or "prophunt" or "hill" or "killcam" || Tour.MapViews.ContainsKey(role) ? new Tour(main, isShort: Argument("--short") is not null, role) : null;
+        m_Tour = role is "tour" or "tactical" or "gungame" or "armory" or "fun" or "ttt" or "prophunt" or "hill" or "killcam" or "shield" || Tour.MapViews.ContainsKey(role) ? new Tour(main, isShort: Argument("--short") is not null, role) : null;
         m_Main = main;
         m_Hosting = role == "host";
         m_ScreenshotFolder = screenshotFolder;
@@ -58,7 +58,7 @@ public sealed partial class AutoTest : Node
         HostName = "Autotest",
         Language = "de",
         Quality = Argument("--quality") switch { "high" or "medium" => 1, _ => 0 },
-        HostMode = m_Role == "manage" ? "base:team_deathmatch" : m_Tour is null ? "base:deathmatch" : m_Role switch { "tactical" or "armory" => "base:tactical", "gungame" => "base:gungame", "ttt" => "base:ttt", "prophunt" => "base:prop_hunt", "hill" => "base:king_of_the_hill", "killcam" => "base:deathmatch", _ => "base:team_deathmatch" },
+        HostMode = m_Role == "manage" ? "base:team_deathmatch" : m_Tour is null ? "base:deathmatch" : m_Role switch { "tactical" or "armory" => "base:tactical", "gungame" => "base:gungame", "ttt" => "base:ttt", "prophunt" => "base:prop_hunt", "hill" => "base:king_of_the_hill", "killcam" or "shield" => "base:deathmatch", _ => "base:team_deathmatch" },
         HostMap = m_Role == "manage" ? "base:arena" : m_Tour is null ? "base:testhall" : Argument("--map") ?? (Tour.MapViews.ContainsKey(m_Role) ? $"base:{m_Role}" : m_Role is "tactical" or "armory" ? "base:power_plant" : "base:arena"),
         HostRules = m_Role switch
         {
@@ -71,6 +71,7 @@ public sealed partial class AutoTest : Node
             "freibad" => new() { ["base:team_deathmatch"] = new() { Values = new() { ["respawn_time"] = 30 } } },
             // Without a graphics card there are only a few pictures per second.
             "killcam" => new() { ["base:deathmatch"] = new() { Values = new() { ["kill_cam_time"] = 8 } } },
+            "shield" => new() { ["base:deathmatch"] = new() { Values = new() { ["max_health"] = 500 } } },
             "ttt" => new() { ["base:ttt"] = new() { Values = new() { ["prepare_time"] = 12 } } },
             _ => [],
         },

@@ -133,6 +133,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
                     "prophunt" => PlanPropHunt,
                     "hill" => PlanHill,
                     "killcam" => PlanKillCam,
+                    "shield" => PlanShield,
                     _ when MapViews.ContainsKey(role) => PlanMap,
                     _ => Plan,
                 };
@@ -148,6 +149,8 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
         {
             return false;
         }
+
+        m_Poser?.Update(delta);
 
         // In the other modes real bots play.
         if (m_Extras.Count == 0 && (role is "tour" or "ttt" or "prophunt"))

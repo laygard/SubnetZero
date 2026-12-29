@@ -874,14 +874,14 @@ public sealed partial class WorldView : Node3D
         }
     }
 
-    public void ShowShot(Vector3 from, IReadOnlyList<System.Numerics.Vector3> ends, Weapon weapon, uint seed)
+    public void ShowShot(Vector3 from, IReadOnlyList<TraceResult> ends, Weapon weapon, uint seed)
     {
         if (weapon.Projectile is not null || ends.Count == 0)
         {
             return;
         }
 
-        Vector3 first = ToGodot(ends[0]);
+        Vector3 first = ToGodot(ends[0].End);
         switch (weapon.Look)
         {
             case ShotLook.Flame:
@@ -901,10 +901,16 @@ public sealed partial class WorldView : Node3D
                 return;
         }
 
-        foreach (System.Numerics.Vector3 end in ends)
+        foreach (TraceResult end in ends)
         {
-            Vector3 to = ToGodot(end);
+            Vector3 to = ToGodot(end.End);
             float length = from.DistanceTo(to);
+            if (end.ShieldOf != 0)
+            {
+                StrikeShield(end, from, to, weapon);
+                continue;
+            }
+
             if (weapon.Class == WeaponClass.Melee || length < 0.5f)
             {
                 continue;

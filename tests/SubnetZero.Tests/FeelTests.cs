@@ -18,7 +18,7 @@ internal static class FeelTests
     public static void EveryFirearmKicksHoldsAndReturnsSmoothly()
     {
         ModContent content = ModContent.LoadFolders([TestMatch.ModsFolder], ["fun"]);
-        foreach (Weapon weapon in content.Weapons.All.Where(weapon => !weapon.IsGrenade && weapon.Slot != 3))
+        foreach (Weapon weapon in content.Weapons.All.Where(weapon => !weapon.IsGrenade && weapon.Shield is null && weapon.Slot != 3))
         {
             PlayerState state = Armed(weapon, content.Weapons);
             // The trigger is released at once, a burst runs on by itself.
@@ -137,7 +137,7 @@ internal static class FeelTests
         Run(ref state, InputButtons.None, 60, slot: 1);
         Check.That(WeaponHandling.FireModeOf(state, weapon) == FireMode.Single, "every weapon remembers its own");
         WeaponHandling.Refill(ref state, m_Weapons);
-        WeaponSlot dropped = WeaponHandling.Take(ref state, 1);
+        WeaponSlot dropped = WeaponHandling.Take(ref state, m_Weapons, 1);
         PlayerState other = Armed("base:rifle_heavy");
         WeaponHandling.Give(ref other, m_Weapons, dropped.Weapon, dropped);
         Check.That(WeaponHandling.FireModeOf(other, weapon) == FireMode.Single, "also in other hands");
