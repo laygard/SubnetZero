@@ -604,7 +604,7 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
         return texture;
     }
 
-    /// <summary>0 = a quarter of the width and height, 1 = half, 2 = everything. Only for the surfaces of the world, not for skies and menus.</summary>
+    /// <summary>0 = a quarter of the width and height, 1 = half, 2 = everything. For surfaces and models, not for skies and menus.</summary>
     public int TextureLevel { get; init; } = 2;
 
     /// <summary>Does not need the large steps of a compressed picture at all. They stay in the file, and the memory of the graphics card stays free.</summary>
@@ -614,8 +614,8 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
         for (int step = halvings; step > 0; step--)
         {
             (int width, int height) = (image.GetWidth() >> step, image.GetHeight() >> step);
-            // Compressed pictures consist of blocks with 4 pixels.
-            if (width < 4 || height < 4 || width % 4 != 0 || height % 4 != 0)
+            // Compressed pictures consist of blocks with 4 pixels. Small ones stay as they are, they would hardly save anything.
+            if (width < 64 || height < 64 || width % 4 != 0 || height % 4 != 0)
             {
                 continue;
             }
@@ -792,7 +792,7 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
     /// The engine only creates them for imported files, not for those loaded while the game is running. The pictures are read from the
     /// file once more, because fetching them back from the graphics card would make it wait, and the screen with it.
     /// </summary>
-    private static void AddMipmaps(GltfState state)
+    private void AddMipmaps(GltfState state)
     {
         Godot.Collections.Array<Texture2D> textures = state.GetImages();
         for (int i = 0; i < textures.Count; i++)
@@ -804,7 +804,7 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
                     image.GenerateMipmaps();
                 }
 
-                picture.SetImage(image);
+                picture.SetImage(TextureLevel < 2 ? WithoutLargeSteps(image, 2 - TextureLevel) : image);
             }
         }
     }

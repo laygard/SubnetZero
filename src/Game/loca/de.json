@@ -658,7 +658,7 @@
   "graphics.glow": "Leuchten: {0}",
   "graphics.glow_help": "Sehr helle Stellen wie Lampen und Mündungsfeuer strahlen etwas aus.",
   "graphics.textures": "Texturen: {0}",
-  "graphics.textures_help": "Auflösung der Bilder auf Wänden und Böden. Weniger hilft, wenn der Grafikkarte der Speicher ausgeht. Gilt ab dem nächsten Beitreten.",
+  "graphics.textures_help": "Auflösung der Bilder auf Wänden, Böden und Gegenständen. Weniger hilft, wenn der Grafikkarte der Speicher ausgeht. Gilt ab dem nächsten Beitreten.",
   "graphics.filter": "Texturfilter: {0}",
   "graphics.filter_help": "Hält Böden und Wände auch bei flachem Blick scharf. Kostet fast nichts.",
   "graphics.surfaces": "Oberflächen: {0}",
