@@ -217,8 +217,8 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
     /// <summary>Gives the surfaces of a map model the materials of the mods, wherever the names match.</summary>
     public IEnumerable<LoadStep> UseMapMaterials(Node3D model, GameMap map)
     {
-        var foliage = new Dictionary<string, ShaderMaterial>();
-        ShaderMaterial? worn = null, cloth = null, land = null, windows = null;
+        Dictionary<string, ShaderMaterial> foliage = [], painted = [];
+        ShaderMaterial? cloth = null, land = null, windows = null;
         foreach ((MeshInstance3D mesh, int index, string name, StandardMaterial3D? original) in SurfacesIn(model))
         {
             string look = map.LookOf(name);
@@ -233,11 +233,16 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
 
                 mesh.SetSurfaceOverrideMaterial(index, material);
             }
-            else if (name == PaintedSurface.Name && original is not null)
+            else if (PaintedSurface.Knows(name) && original is not null && (WorldSurface.IsPossible || name == PaintedSurface.Name))
             {
-                // The Compatibility renderer keeps the picture from the model.
-                MaterialInfo? painted = WorldSurface.IsPossible ? content.Materials.GetValueOrDefault(look) : null;
-                mesh.SetSurfaceOverrideMaterial(index, worn ??= PaintedSurface.Create(Texture(painted?.Albedo) ?? original.AlbedoTexture, Texture(painted?.Normal), Texture(painted?.Orm) ?? original.RoughnessTexture, Surface(map.LookOf(Bricks)), m_Stains));
+                if (!painted.TryGetValue(name, out ShaderMaterial? sheet))
+                {
+                    // The Compatibility renderer keeps the picture from the model.
+                    MaterialInfo? other = WorldSurface.IsPossible && content.Materials.GetValueOrDefault(look) is { Sheet: true } photo ? photo : null;
+                    painted[name] = sheet = PaintedSurface.Create(name, Texture(other?.Albedo) ?? original.AlbedoTexture, Texture(other?.Normal), Texture(other?.Orm) ?? original.RoughnessTexture, other is null ? original : null, Surface(map.LookOf(Bricks)), m_Stains);
+                }
+
+                mesh.SetSurfaceOverrideMaterial(index, sheet);
             }
             else if (name == LandscapeSurface.Name && WorldSurface.IsPossible && content.Materials.GetValueOrDefault(look) is MaterialInfo ground)
             {

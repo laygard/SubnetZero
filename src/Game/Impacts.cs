@@ -88,7 +88,7 @@ public sealed partial class Impacts : Node3D
     private readonly Dictionary<SurfaceKind, MarkLayer> m_Breaks = [];
     private readonly Dictionary<(int, int, int, int), float> m_Wear = [];
     private readonly ChunkLayer m_Chunks = new(700);
-    private readonly MarkLayer m_Soot = new(MarkPictures.Scorch, 40, MarkSeconds);
+    private readonly MarkLayer m_Soot = new(MarkPictures.Scorch, 40, MarkSeconds, stain: true);
     private WaterSurface? m_Water;
     private readonly MarkLayer[] m_Splashes = [.. MarkPictures.Splashes.Select(picture => new MarkLayer(picture, 40, 30, 0.35f))];
     private readonly MarkLayer m_Pools = new(MarkPictures.Pool, 24, 30, 0.15f, growSeconds: 7);
