@@ -144,6 +144,33 @@ public sealed class GameMap
     /// <summary>Where walls and ceilings can be blown open, in the order of the file.</summary>
     public IReadOnlyList<Breach> Breaches { get; private init; } = [];
 
+    /// <summary>Glass in the model that can break. Found when somebody asks for it the first time.</summary>
+    public IReadOnlyList<MapPane> Panes => m_Panes.Value;
+
+    private Lazy<IReadOnlyList<MapPane>> m_Panes = new([]);
+
+    /// <param name="find">Finds the glass in the model. Only called for maps that are played.</param>
+    public GameMap WithPanes(Func<IReadOnlyList<MapPane>> find)
+    {
+        m_Panes = new(() => [.. find().Where(CanBreak)]);
+        return this;
+    }
+
+    /// <summary>Only glass that a bullet can reach. What falls together with a wall belongs to the wall.</summary>
+    private bool CanBreak(MapPane pane)
+    {
+        foreach (float side in pane.IsClear ? new[] { 1f, -1f } : [1f])
+        {
+            Vector3 front = pane.Center + (pane.Normal * side * (MapPane.Depth + 0.02f));
+            if (front.X > EdgeMin.X && front.X < EdgeMax.X && front.Z > EdgeMin.Z && front.Z < EdgeMax.Z && IsFree(new Aabb(front, front)))
+            {
+                return !Breaches.Any(breach => breach.Bounds.Overlaps(new Aabb(pane.Bounds.Min - new Vector3(0.1f), pane.Bounds.Max + new Vector3(0.1f))));
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>One for each of <see cref="Breaches"/>, or empty if everything is whole.</summary>
     public IReadOnlyList<byte> Stages { get; private init; } = [];
 
@@ -400,7 +427,7 @@ public sealed class GameMap
         (EdgeMin, EdgeMax, Fixtures, Breaches) = (original.EdgeMin, original.EdgeMax, original.Fixtures, original.Breaches);
         (Water, Floors) = (original.Water, original.Floors);
         (Looks, Overlays, Details) = (original.Looks, original.Overlays, original.Details);
-        (m_Original, Stages) = (original, stages);
+        (m_Original, Stages, m_Panes) = (original, stages, original.m_Panes);
     }
 
     /// <summary>Tells the collision what its materials are made of. Server and clients read the same files, so nothing has to be sent.</summary>

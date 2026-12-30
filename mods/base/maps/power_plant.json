@@ -2,7 +2,12 @@
   "id": "base:power_plant",
   "nameKey": "map.power_plant",
   "model": "assets/maps/power_plant.glb",
-  "light": {"wet": 0.55, "sunHeight": 43, "sunYaw": -37, "sunColor": "#ffedd1", "clouds": 0.55},
+  "light": {"wet": 0.55, "sky": "assets/textures/sky_clouds.ktx2", "skyLight": 0.59, "sunHeight": 43, "sunYaw": -37, "sunColor": "#ffedd1", "clouds": 0.55},
+  "looks": {
+    "base:asphalt": "base:asphalt_photo", "base:floor": "base:floor_photo", "base:brick": "base:brick_photo", "base:concrete": "base:concrete_photo",
+    "base:plaster": "base:plaster_photo", "base:stucco": "base:stucco_photo", "base:sand": "base:sand_photo", "base:metal": "base:metal_photo",
+    "base:cladding": "base:cladding_photo", "base:crate": "base:planks_photo", "wear": "base:wear_photo"
+  },
   "boxes": [
     {"center": [0.0, -0.5, 0.0], "size": [76, 1, 64], "material": "base:floor", "visible": false},
     {"center": [-38.5, 5.5, 0], "size": [1, 17, 66], "material": "base:wall", "visible": false},

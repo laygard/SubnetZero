@@ -1,0 +1,9 @@
+{
+  "id": "base:grass_photo",
+  "surface": "grass",
+  "albedo": "assets/textures/grass_photo_albedo.ktx2",
+  "normal": "assets/textures/grass_photo_normal.ktx2",
+  "orm": "assets/textures/grass_photo_orm.ktx2",
+  "scatter": true,
+  "meters": 3
+}

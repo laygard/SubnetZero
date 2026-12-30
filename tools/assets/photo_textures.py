@@ -30,6 +30,14 @@ SURFACES = {
     "metal_photo": ("blue_metal_plate", "metal_light", 0.0, 0.6, 0.45, 0),
     "cladding_photo": ("factory_wall", "cladding", 0.0, 0.7, 0.6, 0),
     "setts_photo": ("square_cobblestone", "setts", 0.7, 0.6, 1.0, 0),
+    "roof_tiles_photo": ("clay_roof_tiles", "roof_tiles", 0.7, 0.5, 0.8, 0),
+    "rock_photo": ("cliff_side", "rock", 0.35, 0.6, 0.9, 0),
+    "rubble_photo": ("rustic_stone_wall", "rubble", 0.8, 0.6, 1.0, 0),
+    "sandstone_photo": ("medieval_blocks_03", "sandstone", 0.7, 0.6, 0.9, 0),
+    "paving_photo": ("stone_pathway", "paving", 0.7, 0.6, 0.9, 0),
+    "slabs_photo": ("concrete_tiles", "slabs", 0.6, 0.6, 1.1, 0),
+    "grass_photo": ("grass_ground", "grass", 0.7, 0.5, 1.0, 0),
+    "pale_sand_photo": ("dense_sand", "pale_sand", 0.7, 0.6, 1.1, 0),
     # These show through in places
     "asphalt_old_photo": ("asphalt_01", "asphalt", 0.25, 0.9, 1.3, 0),
     "floor_old_photo": ("damaged_concrete_floor", "floor", 0.3, 0.9, 1.0, 0),
@@ -38,7 +46,7 @@ SURFACES = {
 }
 # Light stones in the dark would glitter while walking: how much of what is brighter than the average stays, and how much of the relief
 CALM = {"asphalt_photo": (0.35, 0.65), "asphalt_old_photo": (0.6, 0.8)}
-RELIEF = ("brick_photo", "setts_photo")
+RELIEF = ("brick_photo", "setts_photo", "roof_tiles_photo", "rubble_photo", "sandstone_photo", "paving_photo")
 
 
 def to_linear(image):

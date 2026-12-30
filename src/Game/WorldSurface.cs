@@ -185,6 +185,7 @@ public static class WorldSurface
                 height += top * share;
             }
 
+            float open = 0.0;
             // Where the upper layer is gone. Its edge follows the bright and dark spots of the picture, so it looks broken off.
             if (worn_share > 0.0 && quality > 0) {
                 vec3 p = place / 7.3 + 0.19;
@@ -194,6 +195,7 @@ public static class WorldSurface
                 float gone = large * 0.65 + small * 0.35 + (dot(color, vec3(0.333)) - 0.25) * 0.25;
                 float line = mix(0.62, 1.0, worn_share);
                 float edge = smoothstep(line, line - 0.035, gone);
+                open = edge;
                 if (edge > 0.0) {
                     vec3 below = vec3(0.0);
                     vec3 below_surface = vec3(0.0);
@@ -222,8 +224,9 @@ public static class WorldSurface
             vec3 soil = stains(wide, weight, place_x / 13.0, place_y / 13.0);
             vec3 broad = place / 4.7;
             float patches = stains(broad + 0.37, weight, place_x / 4.7, place_y / 4.7).r;
+            // The paint of a wall is only on the upper layer.
             vec3 corner = tint.rgb * COLOR.rgb;
-            corner = mix(vec3(dot(corner, vec3(0.2126, 0.7152, 0.0722))), corner, stain);
+            corner = mix(vec3(dot(corner, vec3(0.2126, 0.7152, 0.0722))), corner, stain * (1.0 - 0.7 * open));
             color *= corner * pow(soil, vec3(1.9));
             float shine = clamp(surface.g * rough * mix(0.86, 1.1, patches), 0.04, 1.0);
             float ao = surface.r;
