@@ -11,10 +11,10 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Neue Qualität gewählt | Einzelne Änderungen fallen weg, Hochskalierung und ihre Auflösung bleiben | „Hoch“ soll wirklich Hoch sein. FSR hängt am Geschmack und an der Grafikkarte. |
 | Hochskalierung | FSR 1 und FSR 2.2, wie sie in Godot eingebaut sind | Läuft auf allen Karten, unter Windows und Linux, ohne Erweiterung. FSR 4 geht nur auf neuen Karten von AMD unter Windows. |
 | FSR ab Werk | „Hoch“ und „Ultra“ mit FSR 2.2 in voller Auflösung, „Mittel“ und „Niedrig“ ohne. Wer selbst gewählt hat, behält seine Wahl | Auf einer RTX 3080 im Match gleich schnell wie ohne (66 fps), aber mit dem besseren Bild. 67 % bringt 92 fps bei leichten Treppen an Kanten, deshalb nicht ab Werk. |
-| Feine Drähte | Eigene Einstellung (MSAA unter FSR 2.2), am Anfang aus, nur in voller Auflösung | Ferne Zäune werden damit vollständiger. Bei 67 % hilft es nicht, das wurde an einem Zaun ausprobiert. |
+| Feine Drähte | Eigene Einstellung (MSAA unter FSR 2.2), nur bei „Ultra“ von selbst an (2x), nur in voller Auflösung | Ferne Zäune werden damit vollständiger, das kostet auf einer RTX 3080 gut 1 ms je Bild. Bei 67 % hilft es nicht, das wurde an einem Zaun ausprobiert. |
 | FSR 2.2 und Kantenglättung | Mit FSR 2.2 sind SMAA und das normale MSAA aus | FSR 2.2 glättet selbst, doppelt kostet nur und macht das Bild weich. |
 | Keine Schatten | Gibt es nicht, nur „Niedrig“ und „Nah“ | Niemand soll durch eine Einstellung jemanden sehen, den andere nicht sehen. |
-| Kontaktschatten | Die von Godot 4.8 für die Sonne, mittlere Länge, bei „Hoch“ und „Ultra“ an | Füllt die Lücke zwischen Gegenstand und Schatten. Längere und dickere Schatten verschluckten feine Kanten wieder. |
+| Kontaktschatten | Die von Godot 4.8 für die Sonne, kurz, dünn (0,004) und ohne Unschärfe, vorerst auf jeder Stufe aus und nur von Hand an | Sie füllen die Lücke zwischen Gegenstand und Schatten. Mit Godots Standard (0,01) verschmieren sie aber Blattschatten zu Streifen, noch dünner (0,002) bleiben nur Umrisse, und die Unschärfe macht die Kanten körnig. Pflanzen lassen sich nicht ausnehmen. Angesehen ist das bisher nur an einer Stelle der Arena. |
 | Kleinere Texturen | Die großen Stufen werden gar nicht erst geladen, bei Oberflächen und Modellen. Gilt ab dem nächsten Beitreten | Spart wirklich Speicher der Grafikkarte: in der Arena 603 statt 2232 MB auf der kleinsten Stufe. |
 
 ## Phase 17: Spiel erstellen

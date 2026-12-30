@@ -48,7 +48,7 @@ public static class GraphicsParts
     public static readonly GraphicsPart Sharpness = new("sharpness", [1, 1, 1, 1], ["graphics.soft", Normal, "graphics.sharp"]) { IsFree = true };
 
     /// <summary>Several samples of each edge below FSR 2, for things thinner than a pixel such as the wires of a fence. With fewer pixels than the screen it does not help.</summary>
-    public static readonly GraphicsPart Wires = new("wires", [0, 0, 0, 0], [Off, "graphics.only_msaa_2", "graphics.only_msaa_4"]) { IsFree = true };
+    public static readonly GraphicsPart Wires = new("wires", [0, 0, 0, 1], [Off, "graphics.only_msaa_2", "graphics.only_msaa_4"]) { IsFree = true };
 
     public static readonly GraphicsPart Edges = new("edges", [0, 2, 3, 3], [Off, "graphics.smaa", "graphics.msaa_2", "graphics.msaa_4", "graphics.msaa_8"]);
 
@@ -57,8 +57,8 @@ public static class GraphicsParts
     public static readonly GraphicsPart Shadows = new("shadows", [0, 1, 2, 3], [Low, Medium, High, Ultra]);
     public static readonly GraphicsPart ShadowReach = new("shadow_reach", [0, 1, 2, 2], ["graphics.near", Medium, "graphics.far"]);
 
-    /// <summary>Short shadows where things touch the ground, too fine for the shadows of the sun.</summary>
-    public static readonly GraphicsPart ContactShadows = new("contact_shadows", [0, 0, 1, 1], [Off, "common.on"]) { IsDemanding = true };
+    /// <summary>Short shadows where things touch the ground, too fine for the shadows of the sun. Off at every quality until they have been seen on all maps.</summary>
+    public static readonly GraphicsPart ContactShadows = new("contact_shadows", [0, 0, 0, 0], [Off, "common.on"]) { IsDemanding = true };
 
     public static readonly GraphicsPart Corners = new("corners", [0, 1, 1, 2], [Off, Normal, Fine]);
     public static readonly GraphicsPart NearLight = new("near_light", [0, 0, 1, 2], [Off, Normal, Fine]) { IsDemanding = true };
