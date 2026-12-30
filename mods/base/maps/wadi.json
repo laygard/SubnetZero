@@ -6,7 +6,7 @@
   "looks": {
     "base:concrete": "base:concrete_photo", "base:stucco": "base:stucco_clay_photo", "base:metal": "base:metal_photo", "base:rock": "base:rock_photo",
     "base:rubble": "base:rubble_photo", "base:sandstone": "base:sandstone_photo", "base:paving": "base:paving_photo", "base:pale_sand": "base:pale_sand_photo",
-    "base:crate": "base:planks_photo", "wear": "base:wear_photo"
+    "base:crate": "base:planks_photo", "leaves": "base:leaves_photo", "wear": "base:wear_photo"
   },
   "details": [
     {"model": "assets/rooms/fabrics.glb", "part": "line_1", "position": [-10.55, 4.22, 8.0], "yaw": 1.5, "scale": 0.96},

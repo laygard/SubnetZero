@@ -11,6 +11,9 @@ internal sealed partial class HoleBuilder
 {
     private static readonly Color m_Mortar = new(0.36f, 0.34f, 0.3f);
 
+    /// <summary>The broken edge of plaster.</summary>
+    public static readonly Color BarePlaster = new(0.32f, 0.3f, 0.265f);
+
     /// <summary>One piece that flies out of the wall and then stays where it fell.</summary>
     /// <param name="Middle">Where it lies in the end.</param>
     /// <param name="From">Where it was in the wall.</param>
@@ -158,7 +161,7 @@ internal sealed partial class HoleBuilder
                 case BreachKind.Brick when share < 0.62f:
                     // Most lie flat, some lean on others
                     turn *= new Basis(new Vector3(1, 0, Loose(1.5f)).Normalized(), Loose(heap && far < 0.8f ? 1.1f : 0.25f) + (m_Random.NextSingle() < 0.2f ? 1.57f : 0));
-                    body = BrokenBrick(new Vector3(0.24f, 0.071f, 0.115f), 0.62f, m_Random.Next(1, 4));
+                    body = BrokenBrick(new Vector3(Brick, Course, 0.11f), 0.62f, m_Random.Next(1, 4));
                     look = BrickLook(0.45f);
                     break;
                 case BreachKind.Concrete or BreachKind.Brick:
@@ -356,7 +359,7 @@ internal sealed partial class HoleBuilder
     private void AddScrap(Vector3 middle, Basis turn, float size)
     {
         const int parts = 5;
-        float long1 = 0.8f + (m_Random.NextSingle() * 0.8f), curl = 0.15f + (m_Random.NextSingle() * 0.5f), lean = Loose(0.8f);
+        float long1 = 0.8f + (m_Random.NextSingle() * 0.8f), curl = 0.15f + (m_Random.NextSingle() * 0.5f), lean = Loose(1.6f), fold = Loose(0.9f);
         var seed = new Vector3(m_Random.NextSingle(), m_Random.NextSingle(), m_Random.NextSingle()) * 70;
         var places = new Vector3[parts + 1, parts + 1];
         for (int x = 0; x <= parts; x++)
@@ -365,7 +368,8 @@ internal sealed partial class HoleBuilder
             {
                 float u = (x * 2f / parts) - 1, v = (z * 2f / parts) - 1;
                 float edge = 1 + (0.45f * Fracture.Noise((new Vector3(u, 0, v) * 1.6f) + seed));
-                float bump = (curl * ((u * u) + (lean * u * v))) + (0.16f * Fracture.Noise((new Vector3(u, 3, v) * 2.2f) + seed));
+                // One or two straight folds
+                float bump = (curl * 1.3f * Mathf.Abs(u + (lean * v) - fold)) + (0.35f * curl * Mathf.Max(0, v - 0.2f)) + (0.05f * Fracture.Noise((new Vector3(u, 3, v) * 1.6f) + seed));
                 places[x, z] = middle + (turn * (new Vector3(u * long1 * edge, Mathf.Max(bump, -0.1f), v * 0.6f * edge) * size));
             }
         }
@@ -380,8 +384,8 @@ internal sealed partial class HoleBuilder
                 {
                     Material material = side > 0 && painted ? m_Skin!.Material : m_Bare;
                     Color color = side > 0 ? tone : Grey(0.26f, -0.01f);
-                    AddSmooth(material, Corner(x, z), Corner(x + 1, z), Corner(x + 1, z + 1), color, color, color);
-                    AddSmooth(material, Corner(x, z), Corner(x + 1, z + 1), Corner(x, z + 1), color, color, color);
+                    AddStiff(material, Corner(x, z), Corner(x + 1, z), Corner(x + 1, z + 1), color, color, color);
+                    AddStiff(material, Corner(x, z), Corner(x + 1, z + 1), Corner(x, z + 1), color, color, color);
                 }
             }
 
