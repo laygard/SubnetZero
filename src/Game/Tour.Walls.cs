@@ -1,0 +1,73 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using SubnetZero.Core;
+
+namespace SubnetZero.Game;
+
+/// <summary>Walls that explosions open: whole, cracked and open, one or more of every kind on the map.</summary>
+internal sealed partial class Tour
+{
+    private void PlanWalls(Action<string> screenshot)
+    {
+        // The walls are known as soon as the map is there.
+        m_Steps.Enqueue((0.1, () => PlanWalls(screenshot, main.Session!.Client.Map.Original)));
+    }
+
+    private void PlanWalls(Action<string> screenshot, GameMap map)
+    {
+        void Step(double seconds, Action action) => m_Steps.Enqueue((seconds, action));
+        int most = int.Parse(AutoTest.Argument("--walls") ?? "2", System.Globalization.CultureInfo.InvariantCulture);
+        Step(3, () =>
+        {
+            main.Session!.Hud.Visible = false;
+            var camera = new Godot.Camera3D { Fov = 65 };
+            main.Session.AddChild(camera);
+            camera.MakeCurrent();
+            if (AutoTest.Argument("--quality") == "high")
+            {
+                main.Session.SetQuality(2);
+            }
+        });
+        List<int> chosen = [.. Enumerable.Range(0, map.Breaches.Count).GroupBy(index => (map.Breaches[index].Kind, map.Breaches[index].IsCeiling)).SelectMany(group => group.Take(most))];
+        foreach (int index in chosen)
+        {
+            Breach breach = map.Breaches[index];
+            string name = $"{map.Id.Split(':')[^1]}-{index}-{breach.Kind.ToString().ToLowerInvariant()}{(breach.IsCeiling ? "-ceiling" : "")}";
+            // From the side with more room
+            float room = Free(1), other = Free(-1);
+            float side = other > room ? -1 : 1, meters = Math.Clamp(MathF.Max(room, other) - 0.4f, 1.6f, 3.6f);
+            Step(1, () => Look(side));
+            Step(0.2, () => screenshot($"{name}-whole"));
+            Step(1, () => Blow(breach.Health * 0.6f));
+            Step(3, () => Look(side));
+            Step(0.2, () => screenshot($"{name}-cracked"));
+            Step(0.15, () => Blow(breach.Health * 0.6f));
+            Step(0.2, () => screenshot($"{name}-blast"));
+            Step(4, () => Look(side));
+            Step(0.2, () => screenshot($"{name}-open"));
+            Step(0.5, () => Look(-side));
+            Step(0.2, () => screenshot($"{name}-back"));
+
+            float Free(float way)
+            {
+                System.Numerics.Vector3 start = breach.ToMap(default, way * (breach.HalfDepth + 0.05f));
+                return map.FirstHit(start, System.Numerics.Vector3.Normalize(breach.ToMap(default, way) - breach.Center), 8)?.Distance ?? 8;
+            }
+
+            void Look(float from)
+            {
+                float far = Math.Clamp(Free(from) - 0.3f, 0.8f, meters);
+                Godot.Vector3 middle = WorldView.ToGodot(breach.ToMap(new System.Numerics.Vector2(0, breach.IsCeiling ? 0 : -0.15f), 0));
+                Godot.Vector3 eye = WorldView.ToGodot(breach.ToMap(new System.Numerics.Vector2(breach.IsCeiling ? 1.4f : far * 0.38f, breach.IsCeiling ? 0.6f : 0.35f), from * (breach.HalfDepth + far)));
+                main.GetViewport().GetCamera3D().LookAtFromPosition(eye, middle, Godot.Vector3.Up);
+            }
+
+            void Blow(float points) => main.Session!.Host!.Ask(server =>
+            {
+                server.Explode(breach.ToMap(new System.Numerics.Vector2(0, breach.IsCeiling ? 0 : -0.7f), side * (breach.HalfDepth + 0.35f)), 3, (int)MathF.Ceiling(points), null);
+                return true;
+            });
+        }
+    }
+}

@@ -136,6 +136,40 @@ public sealed partial class Impacts : Node3D
         Clear();
     }
 
+    /// <summary>The same map with other holes in its walls.</summary>
+    public void UseState(GameMap map) => m_Map = map;
+
+    /// <summary>Takes away everything on a wall that is gone now.</summary>
+    public void Forget(Godot.Aabb place)
+    {
+        foreach (MarkLayer layer in (MarkLayer[])[.. m_Holes.Values, .. m_Breaks.Values, m_Soot, .. m_Splashes])
+        {
+            layer.Remove(place);
+        }
+    }
+
+    /// <summary>A part of a wall falls: dust that rolls to both sides and pieces that fly.</summary>
+    public void ShowBreak(Vector3 middle, Vector3 direction, float reach, SurfaceKind kind, Color color, bool open)
+    {
+        Vector3 across = Mathf.Abs(direction.Y) > 0.7f ? Vector3.Right : direction.Cross(Vector3.Up).Normalized();
+        BurstPool[] pools = m_Bursts[kind];
+        for (int i = 0; i < (open ? 7 : 3); i++)
+        {
+            Vector3 place = middle + (across * reach * (GD.Randf() - 0.5f) * 2) + (Vector3.Up * reach * (GD.Randf() - 0.5f) * 1.4f);
+            Vector3 way = (direction * (i % 3 == 2 ? -1 : 1)) + new Vector3(GD.Randf() - 0.5f, GD.Randf() * 0.5f, GD.Randf() - 0.5f);
+            pools[i % pools.Length].Play(place, way.Normalized(), open ? 2.6f : 1.5f);
+        }
+
+        m_Rubble.Play(middle, direction);
+        if (open)
+        {
+            m_Ring.Play(middle, direction);
+            m_Ring.Play(middle + (Vector3.Down * 0.5f), -direction);
+        }
+
+        Litter(middle + (direction * 0.5f), 1.4f, open ? 14 : 5, kind == SurfaceKind.Wood ? new Vector3(0.03f, 0.02f, 0.2f) : Vector3.One * 0.07f, color);
+    }
+
     public void Clear()
     {
         foreach (MarkLayer layer in (MarkLayer[])[.. m_Holes.Values, .. m_Breaks.Values, m_Soot, .. m_Splashes, m_Pools])

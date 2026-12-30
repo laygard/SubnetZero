@@ -166,6 +166,7 @@ public sealed partial class WorldView : Node3D
     {
         m_Assets = assets;
         m_GameMap = map;
+        m_Breaks = null;
         ClearField();
         m_Map.QueueFree();
         m_Map = new Node3D();
@@ -222,6 +223,9 @@ public sealed partial class WorldView : Node3D
             yield return LoadStep.Next;
             m_Map.AddChild(root);
         }
+
+        m_Breaks = new WallBreaks(map, model.Root, model.Surfaces, id => assets.Wall(id, map.Light.Wet));
+        m_Map.AddChild(m_Breaks);
 
         job.Finish(WeightOfModel);
         yield return LoadStep.Next;

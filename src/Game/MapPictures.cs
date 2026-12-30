@@ -28,7 +28,7 @@ public sealed class MapPicture
     /// <summary>Places that matter for the mode, with the letter painted on them in the map.</summary>
     public IReadOnlyList<(string Letter, System.Numerics.Vector3 Position)> Sites { get; }
 
-    public static MapPicture Of(GameMap map) => m_All.GetValue(map, key => new MapPicture(key));
+    public static MapPicture Of(GameMap map) => m_All.GetValue(map.Original, key => new MapPicture(key));
 }
 
 /// <summary>A whole map with its starting points, for the selection in the menus.</summary>

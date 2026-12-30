@@ -366,6 +366,9 @@ public sealed partial class GameSession : Node3D
                     }
 
                     break;
+                case BreachMessage breach:
+                    m_World.BreakWall(m_Client.Map, breach.Index, breach.Stage == (byte)BreachStage.Open, WorldView.ToGodot(breach.Direction));
+                    break;
                 case FieldClearedMessage:
                     m_World.ClearField();
                     break;
@@ -455,6 +458,7 @@ public sealed partial class GameSession : Node3D
         m_LastHealth = m_Client.Health;
 
         ShowMessages();
+        m_World.ShowWalls(m_Client.Map);
         m_ClientMods?.Update(delta);
         m_Client.HeldActions = ReadActions();
         double tickSeconds = m_Client.TickSeconds;

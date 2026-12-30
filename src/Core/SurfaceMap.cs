@@ -120,6 +120,40 @@ public sealed class SurfaceMap
         return result;
     }
 
+    /// <summary>Distance to the first triangle on a short way, or null if there is none.</summary>
+    /// <param name="direction">With a length of 1.</param>
+    public float? Hit(Vector3 from, Vector3 direction, float range)
+    {
+        float? result = null;
+        HashSet<List<int>> seen = [];
+        for (float way = 0; way < range + CellSize; way += CellSize / 2)
+        {
+            List<int> cell = Around(from + (direction * MathF.Min(way, range)));
+            if (cell.Count == 0 || !seen.Add(cell))
+            {
+                continue;
+            }
+
+            foreach (int number in cell)
+            {
+                (Vector3 a, Vector3 b, Vector3 c, Vector3 side, SurfaceKind kind) = m_Triangles[number];
+                float slope = Vector3.Dot(direction, side);
+                if (kind == SurfaceKind.Water || MathF.Abs(slope) < 0.05f)
+                {
+                    continue;
+                }
+
+                float distance = Vector3.Dot(a - from, side) / slope;
+                if (distance >= 0 && distance <= range && !(distance >= result) && Covers(a, b, c, side, from + (direction * distance)))
+                {
+                    result = distance;
+                }
+            }
+        }
+
+        return result;
+    }
+
     /// <summary>Height of the water above a point, or null if the point is dry.</summary>
     /// <param name="depth">Water that is higher than this above the point does not count.</param>
     public float? WaterAbove(Vector3 point, float depth)
