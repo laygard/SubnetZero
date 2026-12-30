@@ -115,6 +115,9 @@ jobs:
       - name: Screenshots with software rendering
         continue-on-error: true
         timeout-minutes: 12
+        env:
+          # Without a graphics card every look at a BC7 picture is calculated, one frame takes minutes. Without the extension Godot unpacks them first.
+          MESA_EXTENSION_OVERRIDE: "-GL_ARB_texture_compression_bptc -GL_EXT_texture_compression_bptc"
         run: |
           set -uo pipefail
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri > /dev/null
@@ -223,6 +226,9 @@ jobs:
           godot --headless --path src/Game --import
       - name: Take pictures
         continue-on-error: true
+        env:
+          # Without a graphics card every look at a BC7 picture is calculated, one frame takes minutes. Without the extension Godot unpacks them first.
+          MESA_EXTENSION_OVERRIDE: "-GL_ARB_texture_compression_bptc -GL_EXT_texture_compression_bptc"
         run: |
           set -uo pipefail
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri mesa-vulkan-drivers > /dev/null
