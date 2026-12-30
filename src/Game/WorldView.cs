@@ -923,7 +923,7 @@ public sealed partial class WorldView : Node3D
     }
 
     /// <summary>A jump from the spot is about one meter high.</summary>
-    private static float LevelOfLanding(float fall) => Mathf.Clamp(0.35f + (fall * 0.3f), 0.45f, 1);
+    private static float LevelOfLanding(float fall) => Mathf.Clamp(0.65f + (fall * 0.25f), 0.75f, 1);
 
     /// <summary>The deeper the fall, the heavier it sounds.</summary>
     private static float PitchOfLanding(float fall) => Mathf.Clamp(1.06f - (fall * 0.04f), 0.86f, 1.04f) * (0.97f + (GD.Randf() * 0.06f));

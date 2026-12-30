@@ -16,11 +16,12 @@ import sys
 import numpy as np
 from scipy import signal
 
-from weapon_sounds import RATE, Writer, add, band, bell, high, low, random, silence, strike, surroundings
+from weapon_sounds import RATE, Writer, add, band, bell, high, low, random, saturate, silence, strike, surroundings
 from world_sounds import bubble, even, grains, modes
 
 STEPS, LANDINGS = 6, 3
-STEP_LOUDNESS, LAND_LOUDNESS = -21.0, -16.5
+# A landing has to stand out clearly from the steps before it.
+STEP_LOUDNESS, LAND_LOUDNESS = -21.0, -11.5
 # Quiet hiss of the recordings must not become louder than this below the peak.
 FLOOR = 0.004
 
@@ -130,6 +131,8 @@ def land(ground, take):
         t = np.arange(len(result)) / RATE
         result += 0.22 * spray * np.minimum(1, t / 0.03) * np.exp(-t / 0.13)
         result += 0.5 * grains(rng, seconds, 40, 0.25, 1500, 6000, 0.006, 0.1)
+    # The first contact is one short peak. Flattened, the whole landing can be louder.
+    result = saturate(result / np.abs(result).max(), 3.5)
     return even(result, LAND_LOUDNESS, 0.08)
 
 
