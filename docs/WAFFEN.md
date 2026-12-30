@@ -48,8 +48,8 @@ Erzeugt mit `dotnet run -c Release --project tests/SubnetZero.Tests -- --balance
 | Machete | 100 | 65 | – | – | 86 % | 39 % | 14 % |
 | Brechstange | 200 | 52 | – | – | 72 % | 35 % | 15 % |
 | Axt | 300 | 95 | – | – | 84 % | 31 % | 15 % |
-| Butter Knife | 50 | 20 | – | – | nicht gemessen | | |
-| Throwing Knives | 400 | 70 | 0.80 s | 0.80 s | – | – | – |
+| Buttermesser | 50 | 20 | – | – | nicht gemessen | | |
+| Wurfmesser | 400 | 70 | 0.80 s | 0.80 s | – | – | – |
 | Elektroschocker | 200 | 180 | – | – | 96 % | 22 % | 19 % |
 | Armbrust | 1500 | 96 | 3.00 s | 3.00 s | – | – | – |
 | Granatwerfer | 3500 | 110 | sofort | sofort | – | – | – |
@@ -61,10 +61,10 @@ Erzeugt mit `dotnet run -c Release --project tests/SubnetZero.Tests -- --balance
 
 | Waffe | Tempo |
 |---|---:|
-| Butter Knife | 1,14 |
-| Messer, Throwing Knives | 1,12 |
+| Buttermesser | 1,14 |
+| Messer, Wurfmesser | 1,12 |
 | Machete | 1,10 |
 | Brechstange | 1,08 |
 | Axt | 1,05 |
 
-Throwing Knives nehmen den Platz des Messers ein, drei Stück für 400. Ein Treffer am Kopf tötet, am Körper macht er 70 Schaden. Was in der Wand steckt, bleibt 40 Sekunden dort und kann von jedem im Vorbeigehen herausgezogen werden, der ein gewöhnliches Messer oder noch Platz hat. Ist das letzte geworfen, ist das Messer zurück.
+Wurfmesser nehmen den Platz des Messers ein, drei Stück für 400. Ein Treffer am Kopf tötet, am Körper macht er 70 Schaden. Was in der Wand steckt, bleibt 40 Sekunden dort und kann von jedem im Vorbeigehen herausgezogen werden, der ein gewöhnliches Messer oder noch Platz hat. Ist das letzte geworfen, ist das Messer zurück.
