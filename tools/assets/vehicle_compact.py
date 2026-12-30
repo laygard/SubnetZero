@@ -322,8 +322,8 @@ def inside_(b, m):
 PAINT = {"color": (0.026, 0.085, 0.150), "roughness": 0.34, "dirt": 1.0, "fade": 0.30, "rust": 0.42, "low": 0.14, "high": 0.80}
 
 
-def compact(paint=None):
-    m = materials(paint or PAINT)
+def compact(paint=None, m=None):
+    m = m or materials(paint or PAINT)
     b = Body()
     b.mirror(body_side, m)
     middle(b, m)

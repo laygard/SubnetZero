@@ -33,6 +33,11 @@ public sealed partial class MapFixtures : Node3D
             var place = new Transform3D(new Basis(Vector3.Up, fixture.Yaw), WorldView.ToGodot(fixture.Position));
             Vector3 size = WorldView.ToGodot(fixture.Type.Extent);
             model.Transform = place;
+            if (fixture.Paint is string paint && fixture.Type.Paint is string before)
+            {
+                VehiclePaint.Apply(model, Color.FromHtml(before), Color.FromHtml(paint));
+            }
+
             AddChild(model);
             foreach ((Transform3D inside, TriangleMesh mesh, (int End, SurfaceKind Kind)[] kinds) in parts)
             {
