@@ -116,6 +116,11 @@ public sealed partial class Main : Node
         {
             AddChild(stage);
         }
+
+        if (FireStage.FromCommandLine(mods => ModContent.LoadFolders(m_ModRoots, mods, m_CodeRoots)) is FireStage fire)
+        {
+            AddChild(fire);
+        }
     }
 
     public override void _ExitTree()

@@ -11,8 +11,8 @@ public sealed partial class MarkLayer : MultiMeshInstance3D
 {
     private const double FadeSeconds = 4;
 
-    /// <summary>Different for neighbours, so that marks on top of each other do not flicker.</summary>
-    private const float Lift = 0.004f;
+    /// <summary>Above what is painted on the maps, which lies up to 8 mm in front of its wall. Different for neighbours, so that marks on top of each other do not flicker.</summary>
+    private const float Lift = 0.0085f;
     private const int Lifts = 24;
 
     private readonly double m_Seconds;
