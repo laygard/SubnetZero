@@ -116,6 +116,9 @@ public sealed partial class TextMenu : Control
     /// <summary>The visible text, for automatic tests.</summary>
     public string ShownText => m_Shown;
 
+    /// <summary>What stands next to the list, for automatic tests.</summary>
+    public string PreviewText => m_Pane.Visible ? m_Pane.ShownText : "";
+
     /// <summary>The player has chosen something.</summary>
     public event Action? Used;
 

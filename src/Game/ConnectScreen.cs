@@ -31,6 +31,9 @@ public sealed record ConnectView
     public GameMap? Map { get; init; }
     public GameModeInfo? Mode { get; init; }
 
+    /// <summary>What the host has set.</summary>
+    public IReadOnlyList<MatchFact> Rules { get; init; } = [];
+
     /// <summary>Where the picture of the map comes from.</summary>
     public ModContent? Content { get; init; }
 
@@ -72,6 +75,12 @@ public sealed partial class ConnectScreen : Control
     private const float MostZoom = 0.05f;
     private const double TipSeconds = 7;
     private const float BlockGap = 6;
+    private const float PlanHeight = 430;
+    private const float PlanFromBelow = 642;
+    private const float RulesTop = 156;
+    private const float RuleHeight = 28;
+    private const int RulesPerColumn = 8;
+    private const int MostRules = 2 * RulesPerColumn;
 
     private static readonly Font m_Large = ResourceLoader.Exists("res://anton.ttf") ? GD.Load<Font>("res://anton.ttf") : HudTheme.Font;
     private static readonly GradientTexture2D m_FromBelow = Shade(new Vector2(0, 1), new Vector2(0, 0), (0, 0.9f), (0.32f, 0.62f), (0.75f, 0.1f), (1, 0.28f));
@@ -107,7 +116,9 @@ public sealed partial class ConnectScreen : Control
     public bool HasProblem => m_Problem is not null && Visible;
 
     /// <summary>The most important texts, for automatic tests.</summary>
-    public string ShownText => !Visible ? "" : m_Problem is not null ? $"{m_Problem.Title}\n{m_Problem.Text}" : $"{Heading}\n{m_View.StageText} {m_View.StageDetails}";
+    public string ShownText => !Visible ? "" : m_Problem is not null ? $"{m_Problem.Title}\n{m_Problem.Text}" : $"{Heading}\n{m_View.StageText} {m_View.StageDetails}\n{string.Join('\n', m_View.Rules.Select(rule => $"{rule.Name}: {rule.Value}"))}";
+
+    public IReadOnlyList<MatchFact> ShownRules => Visible ? m_View.Rules : [];
 
     private string Heading => m_View.MapId is null ? m_View.Address : m_View.Map is null ? m_View.MapId : Loca.Text(m_View.Map.NameKey);
 
@@ -244,6 +255,11 @@ public sealed partial class ConnectScreen : Control
             Write(new Vector2(plate.Position.X + 25, 118), m_View.Details, 21, HudTheme.Dim, PlateWidth - 45);
         }
 
+        if (m_Problem is null or { Password: not null } && !m_View.HasBegun)
+        {
+            DrawRules();
+        }
+
         float bottom = Size.Y - 200;
         if (m_Problem is not null)
         {
@@ -251,7 +267,7 @@ public sealed partial class ConnectScreen : Control
         }
         else
         {
-            string text = m_View.MapId is null ? Loca.Text("connect.waiting") : m_View.Mode?.DescriptionKey is string key ? Loca.Text(key) : "";
+            string text = m_View.MapId is null ? Loca.Text("connect.waiting") : string.Join("\n\n", new[] { m_View.Mode?.DescriptionKey is string key ? Loca.Text(key) : "", m_View.Map is GameMap map ? ModeText.Describe(map) : "" }.Where(part => part.Length > 0));
             string above = m_View.MapId is null ? Loca.Text("connect.to") : m_View.Mode is null ? "" : Loca.Text(m_View.Mode.NameKey);
             DrawTexts(above, Heading.ToUpperInvariant(), text, bottom, 200);
             DrawTip();
@@ -327,8 +343,8 @@ public sealed partial class ConnectScreen : Control
         }
 
         m_Plan.Visible = m_Plan.Map is not null && m_Problem is null;
-        m_Plan.Position = new Vector2(Size.X - Border - PlateWidth, Size.Y - 642);
-        m_Plan.Size = new Vector2(PlateWidth, 430);
+        m_Plan.Position = new Vector2(Size.X - Border - PlateWidth, Size.Y - PlanFromBelow);
+        m_Plan.Size = new Vector2(PlateWidth, PlanHeight);
         m_Choices.Position = new Vector2(Border, Size.Y - 236);
     }
 
@@ -413,6 +429,32 @@ public sealed partial class ConnectScreen : Control
         DrawString(m_Large, new Vector2(Border - 3, line), heading, HorizontalAlignment.Left, -1, size, HudTheme.Text);
         float capitals = size * 0.86f;
         Write(new Vector2(Border, line - capitals - 26), above, aboveSize, HudTheme.Accent, space);
+    }
+
+    /// <summary>What the host has set, between the server and the plan. A second column grows to the left.</summary>
+    private void DrawRules()
+    {
+        IReadOnlyList<MatchFact> rules = MatchFacts.Shorten(m_View.Rules, MostRules);
+        if (rules.Count == 0)
+        {
+            return;
+        }
+
+        const int size = 21;
+        const float side = 25;
+        int columns = (rules.Count + RulesPerColumn - 1) / RulesPerColumn;
+        int lines = (rules.Count + columns - 1) / columns;
+        var plate = new Rect2(Size.X - Border - (PlateWidth * columns), RulesTop, PlateWidth * columns, (lines * RuleHeight) + 28);
+        DrawStyleBox(HudTheme.Panel(HudTheme.Accent), plate);
+        for (int i = 0; i < rules.Count; i++)
+        {
+            MatchFact rule = rules[i];
+            float left = plate.Position.X + side + (i / lines * PlateWidth);
+            float y = RulesTop + 14 + ((i % lines) * RuleHeight) + 21;
+            float value = WidthOf(rule.Value, size);
+            Write(new Vector2(left, y), rule.Name, size, HudTheme.Dim, PlateWidth - (2 * side) - value - 12);
+            Write(new Vector2(left + PlateWidth - (2 * side) - value, y), rule.Value, size, rule.Changed ? HudTheme.Accent : HudTheme.Text);
+        }
     }
 
     private void DrawProblem(ConnectProblem problem, float bottom) =>

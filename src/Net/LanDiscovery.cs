@@ -17,6 +17,9 @@ public sealed record ServerAdvertisement(
 
     /// <summary>Active mods, each as a short checksum and its size. Players see before joining what they would have to load.</summary>
     public IReadOnlyList<(ulong Hash, int Kilobytes)> Mods { get; init; } = [];
+
+    /// <summary>What the host has set. Null if the server does not tell it.</summary>
+    public MatchInfo? Match { get; init; }
 }
 
 public sealed record FoundServer(IPEndPoint EndPoint, ServerAdvertisement Info, double PingMilliseconds)
@@ -87,6 +90,8 @@ public sealed class LanDiscoveryResponder : IDisposable
             {
                 m_Writer.ULong(hash).Int(kilobytes);
             }
+
+            info.Match?.Write(m_Writer);
 
             m_Socket.Send(m_Writer.Data, sender);
         }
@@ -225,7 +230,7 @@ public sealed class LanDiscoveryScanner : IDisposable
                 mods[i] = (reader.ULong(), Math.Max(0, reader.Int()));
             }
 
-            info = info with { Mods = mods };
+            info = info with { Mods = mods, Match = MatchInfo.Read(ref reader) };
         }
         else
         {

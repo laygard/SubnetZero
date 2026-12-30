@@ -46,8 +46,9 @@ cd SubnetZero-*-linux
 Jedes Menü bedienst du mit den Zifferntasten oder der Maus, `0` geht zurück. Pfeiltasten und `Enter` gehen auch.
 
 1. `1` **Spiel suchen (LAN)**. Server erscheinen nach höchstens zwei Sekunden.
-2. Die Ziffer vor dem Server drücken, beim ersten ist das `2`.
-3. Fehlende Mods lädt das Spiel automatisch vom Host. Danach bist du drin.
+2. Einen Server mit der Maus oder den Pfeilen auswählen. Rechts steht, was dich dort erwartet: Map, Modus, Bots, Power-ups und die anderen Einstellungen. Was der Host geändert hat, ist farbig. Dasselbe siehst du noch einmal, während die Map lädt.
+3. `Enter` oder die Ziffer vor dem Server drücken, beim ersten ist das `2`.
+4. Fehlende Mods lädt das Spiel automatisch vom Host. Danach bist du drin.
 
 Deinen Namen änderst du unter **Optionen**.
 

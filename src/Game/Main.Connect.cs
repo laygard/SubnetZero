@@ -26,10 +26,10 @@ public sealed partial class Main
     private bool m_LostFocus;
 
     /// <param name="Players">Null if nobody has counted them.</param>
-    private sealed record Destination(string Address, string Name = "", string? MapId = null, string? ModeId = null, int? Players = null, int MaxPlayers = 0, double? Ping = null, bool IsOwn = false)
+    private sealed record Destination(string Address, string Name = "", string? MapId = null, string? ModeId = null, int? Players = null, int MaxPlayers = 0, double? Ping = null, bool IsOwn = false, MatchInfo? Match = null)
     {
         public static Destination Of(FoundServer server) => new(
-            AddressOf(server.EndPoint), server.Info.Name, server.Info.MapId, server.Info.ModeId, server.Info.Players, server.Info.MaxPlayers, server.PingMilliseconds);
+            AddressOf(server.EndPoint), server.Info.Name, server.Info.MapId, server.Info.ModeId, server.Info.Players, server.Info.MaxPlayers, server.PingMilliseconds, Match: server.Info.Match);
 
         public static string AddressOf(IPEndPoint server) => server.Port == Protocol.DefaultGamePort ? server.Address.ToString() : server.ToString();
     }
@@ -103,7 +103,7 @@ public sealed partial class Main
         ServerHost? host = m_Session!.ReleaseHost();
         RemoveSession();
         // The map and the mode may be others now. The server says so in a moment.
-        m_Destination = m_Destination with { MapId = null, ModeId = null, Players = null };
+        m_Destination = m_Destination with { MapId = null, ModeId = null, Players = null, Match = null };
         Open(new Opening(m_LastServer, m_LastPassword, null, host));
     }
 
@@ -192,13 +192,17 @@ public sealed partial class Main
         // A map or mode of a mod that is not here yet has no picture and no explanation.
         GameModeInfo? mode = modeId is null ? null : content.Modes.GetValueOrDefault(modeId);
         bool changesMap = m_Session?.IsChangingMap == true;
+        GameMap? map = mapId is null ? null : content.Maps.GetValueOrDefault(mapId);
+        MatchInfo? match = known is null ? m_Destination.Match : known.Match;
+        string NameOf(string id) => content.Maps.TryGetValue(id, out GameMap? other) ? Loca.Text(other.NameKey) : id;
         var view = new ConnectView
         {
             Address = m_Destination.Address.Length > 0 ? m_Destination.Address : m_Destination.Name,
             Server = known?.ServerName ?? m_Destination.Name,
             Details = DescribePlayers(changesMap ? client : null),
             MapId = mapId,
-            Map = mapId is null ? null : content.Maps.GetValueOrDefault(mapId),
+            Map = map,
+            Rules = match is null ? [] : MatchFacts.Of(match, mode, map, NameOf),
             Mode = mode,
             Content = content,
             OnlyMap = changesMap,

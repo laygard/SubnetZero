@@ -14,6 +14,8 @@ namespace SubnetZero.Game;
 /// <summary>Entry point: menus, starting and ending games.</summary>
 public sealed partial class Main : Node
 {
+    /// <summary>More would not fit below the picture.</summary>
+    private const int MostRulesInList = 13;
     private const double NoServerHintSeconds = 4;
     private const string UserModsFolder = "user://mods";
     public const string UserCodeFolder = "user://csharp_mods";
@@ -54,6 +56,8 @@ public sealed partial class Main : Node
     private uint m_BoughtInLife;
     private string[] m_ModRoots = [];
     private ModContent? m_Content;
+
+    public ModContent Content => m_Content!;
     private ModAssets? m_MenuAssets;
     private readonly AudioStreamPlayer m_MenuClick = new() { VolumeDb = -4 };
     private ModCache m_Cache = null!;
@@ -541,8 +545,11 @@ public sealed partial class Main : Node
         GameModeInfo? mode = m_Content.Modes.GetValueOrDefault(server.Info.ModeId);
         MenuPreview preview = new($"{server.Info.InstanceId}", server.Info.Name)
         {
-            Map = map,
-            Text = $"{(mode is null ? server.Info.ModeId : Loca.Text(mode.NameKey))}, {NameOfMap(server.Info.MapId)}\n{(mode is null ? "" : ModeText.Describe(mode))}",
+            Picture = map is null ? null : PhotoOf(map),
+            Map = map is null || PhotoOf(map)?.Invoke() is not null ? null : map,
+            Subtitle = Loca.Text("create.playing", mode is null ? server.Info.ModeId : Loca.Text(mode.NameKey), NameOfMap(server.Info.MapId)),
+            Text = string.Join("\n", new[] { mode?.DescriptionKey is string key ? Loca.Text(key) : "", map is null ? "" : ModeText.Describe(map) }.Where(text => text.Length > 0)),
+            Rules = server.Info.Match is MatchInfo match ? MatchFacts.Shorten(MatchFacts.Of(match, mode, map, NameOfMap), MostRulesInList) : [],
         };
         if (!server.IsCompatible)
         {

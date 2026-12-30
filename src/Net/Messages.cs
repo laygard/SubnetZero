@@ -72,6 +72,9 @@ public sealed record SessionInfo(
     int TickRate, int SnapshotEveryTicks, int MaxHealth, MovementSettings Movement)
 {
     public bool HasTeams => Teams == 2;
+
+    /// <summary>What the host has set. Null if the server does not tell it.</summary>
+    public MatchInfo? Match { get; init; }
 }
 
 internal static class MessageFormat
@@ -249,6 +252,7 @@ internal static class MessageFormat
         writer.ULong(info.Token).UShort(info.PlayerId).Text(info.ServerName).Text(info.MapId).Text(info.ContentHash).Text(info.ModeId).Byte(info.Teams)
             .UShort((ushort)info.TickRate).Byte((byte)info.SnapshotEveryTicks).Int(info.MaxHealth);
         Write(writer, info.Movement);
+        info.Match?.Write(writer);
     }
 
     public static void Write(PacketWriter writer, MovementSettings movement) => writer
@@ -259,7 +263,7 @@ internal static class MessageFormat
     public static SessionInfo ReadSession(ref PacketReader reader) => new(
         reader.ULong(), reader.UShort(), TextRules.Clean(reader.Text(), TextRules.MaxServerNameLength), reader.Text(), reader.Text(), reader.Text(), reader.Byte(),
         reader.UShort(), reader.Byte(), reader.Int(),
-        ReadMovement(ref reader));
+        ReadMovement(ref reader)) { Match = MatchInfo.Read(ref reader) };
 
     public static MovementSettings ReadMovement(ref PacketReader reader) => new MovementSettings
     {

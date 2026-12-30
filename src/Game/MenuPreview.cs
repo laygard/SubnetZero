@@ -12,6 +12,12 @@ public sealed record MenuPreview(string Key, string Title)
 {
     public string Text { get; init; } = "";
 
+    /// <summary>Below the title, for example what is played where.</summary>
+    public string Subtitle { get; init; } = "";
+
+    /// <summary>What the host of this match has set.</summary>
+    public IReadOnlyList<MatchFact> Rules { get; init; } = [];
+
     /// <summary>Why the entry cannot be chosen.</summary>
     public string Warning { get; init; } = "";
 
@@ -37,6 +43,9 @@ public sealed record MenuPreview(string Key, string Title)
 public sealed partial class MenuPane : PanelContainer
 {
     private const float PictureHeight = 270;
+
+    /// <summary>With many lines below it.</summary>
+    private const float LowPictureHeight = 200;
 
     private readonly VBoxContainer m_Column = new() { MouseFilter = MouseFilterEnum.Ignore };
     private string m_Shown = "";
@@ -69,7 +78,7 @@ public sealed partial class MenuPane : PanelContainer
     {
         Visible = true;
         // Prices, reasons and settings can change while the same entry is shown.
-        string shown = $"{preview.Key}|{preview.Title}|{preview.Text}|{preview.Warning}|{(preview.Display is null ? "" : DisplaySample.Describe(preview.Display))}";
+        string shown = $"{preview.Key}|{preview.Title}|{preview.Text}|{preview.Warning}|{preview.Subtitle}|{string.Join(';', preview.Rules)}|{(preview.Display is null ? "" : DisplaySample.Describe(preview.Display))}";
         if (shown == m_Shown)
         {
             return;
@@ -79,19 +88,21 @@ public sealed partial class MenuPane : PanelContainer
         Empty();
         AddThemeStyleboxOverride("panel", HudTheme.Panel(HudTheme.Accent, Mathf.Max(HudTheme.Opacity, 0.82f), 24));
         AddText(preview.Title, 26, HudTheme.Accent);
+        AddText(preview.Subtitle, 22, HudTheme.Text);
         Control? picture = preview.Map is GameMap map ? new MapPlanView(map) : preview.Model is not null ? new ModelView(preview.Model) : preview.Display is not null ? new DisplaySample(preview.Display) : null;
+        float height = preview.Rules.Count > 0 ? LowPictureHeight : PictureHeight;
         if (preview.Picture?.Invoke() is Texture2D photo)
         {
             m_Column.AddChild(new TextureRect
             {
                 Texture = photo, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
-                CustomMinimumSize = new Vector2(TextWidth, PictureHeight), MouseFilter = MouseFilterEnum.Ignore,
+                CustomMinimumSize = new Vector2(TextWidth, height), MouseFilter = MouseFilterEnum.Ignore,
             });
         }
 
         if (picture is not null)
         {
-            picture.CustomMinimumSize = new Vector2(TextWidth, PictureHeight);
+            picture.CustomMinimumSize = new Vector2(TextWidth, height);
             m_Column.AddChild(picture);
         }
 
@@ -101,6 +112,7 @@ public sealed partial class MenuPane : PanelContainer
         }
 
         AddText(preview.Text, 19, HudTheme.Text);
+        AddRules(preview.Rules);
         AddText(preview.Warning, 21, HudTheme.Critical);
         ResetSize();
     }
@@ -126,6 +138,31 @@ public sealed partial class MenuPane : PanelContainer
         label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         label.CustomMinimumSize = new Vector2(TextWidth, 0);
         m_Column.AddChild(label);
+    }
+
+    private void AddRules(IReadOnlyList<MatchFact> rules)
+    {
+        if (rules.Count == 0)
+        {
+            return;
+        }
+
+        var lines = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        lines.AddThemeConstantOverride("separation", 1);
+        foreach (MatchFact rule in rules)
+        {
+            var line = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+            Label name = HudTheme.CreateLabel(18, HudTheme.Dim);
+            name.Text = rule.Name;
+            name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            Label value = HudTheme.CreateLabel(18, rule.Changed ? HudTheme.Accent : HudTheme.Text);
+            value.Text = rule.Value;
+            line.AddChild(name);
+            line.AddChild(value);
+            lines.AddChild(line);
+        }
+
+        m_Column.AddChild(lines);
     }
 
     private void AddFact(WeaponFact fact)

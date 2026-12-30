@@ -188,8 +188,10 @@ public sealed partial class GameServer
     private RulesMessage DescribeRules()
     {
         m_ToldNight = IsNight;
-        return new(m_Map.Id, Settings.MaxHealth, Movement, m_Banned.ToList(), m_ToldNight, m_Mode.Shop, (byte)StartGrenades);
+        return new(m_Map.Id, Settings.MaxHealth, Movement, m_Banned.ToList(), m_ToldNight, m_Mode.Shop, (byte)StartGrenades) { Match = OwnMatchInfo };
     }
+
+    private MatchInfo OwnMatchInfo => MatchInfo.Of(Settings, m_Mode, IsNight);
 
     /// <summary>How many grenades everybody has at the start of a life.</summary>
     private int StartGrenades => m_Mode.StartsWithGrenades ? Settings.Grenades : 0;

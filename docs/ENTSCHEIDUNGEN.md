@@ -25,6 +25,14 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Passt nicht zusammen | Grau mit Grund, am Ende der Liste | Verschwundene Maps sucht man. Taktik ohne Ziele hat noch nie funktioniert. |
 | Einstellungen | Drei bis vier wichtige je Modus (`"main"` in seiner Datei), der Rest unter „Alle Regeln“ | Taktik hat zwanzig Zahlen, die meisten ändert niemand. |
 
+## Phase 17: Infos beim Beitreten
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Wo | In der Serverliste neben dem gewählten Spiel und noch einmal auf dem Ladebildschirm | Vor dem Beitreten hilft es bei der Wahl, beim Laden hat man Zeit zum Lesen. |
+| Was | Nur, was im Modus auf dieser Map zählt. Power-ups und Fallen stehen immer da, auch wenn sie aus sind, alles Übrige nur, wenn der Host es geändert hat | Alle Regeln wären über vierzig Zeilen. |
+| Im Netz | Nur die Abweichungen vom Standard, am Ende der vorhandenen Pakete. Die Protokollversion bleibt | Wer den Teil nicht kennt, hört vorher auf zu lesen. Wer ihn vermisst, zeigt nur Map und Modus. |
+
 ## Phase 17: Waffen je Seite
 
 | Thema | Entscheidung | Grund |

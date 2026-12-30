@@ -37,7 +37,7 @@ public sealed partial class Main
         {
             Map = map,
             Picture = PhotoOf(map),
-            Text = picture.Sites.Count == 0 ? text : $"{text}\n{Loca.Text("maps.sites", string.Join(", ", picture.Sites.Select(site => site.Letter)))}",
+            Text = (ModeText.Describe(map) is { Length: > 0 } about ? $"{about}\n\n" : "") + (picture.Sites.Count == 0 ? text : $"{text}\n{Loca.Text("maps.sites", string.Join(", ", picture.Sites.Select(site => site.Letter)))}"),
         };
     }
 
@@ -80,7 +80,9 @@ public sealed partial class Main
     /// <summary>From weak to strong, and a mixture at the end.</summary>
     private static readonly (int Level, string Key)[] m_Skills = [(BotSkill.Beginner, "bots.beginner"), (0, "bots.easy"), (1, "bots.medium"), (2, "bots.hard"), (BotSkill.Hardcore, "bots.hardcore"), (BotSkill.Mixed, "bots.mixed")];
 
-    private string SkillName() => Loca.Text(m_Skills.First(skill => skill.Level == m_Settings.HostBotSkill).Key);
+    private string SkillName() => Loca.Text(KeyOfSkill(m_Settings.HostBotSkill));
+
+    public static string KeyOfSkill(int level) => m_Skills.First(skill => skill.Level == level).Key;
 
     /// <summary>Rules can be changed before the start and, by the host, during the game.</summary>
     private void CloseHostPage()

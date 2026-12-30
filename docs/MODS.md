@@ -229,6 +229,7 @@ Mit `armor` schützt sie. Ohne ist es ein einfacher Gegenstand, den Skripte mit 
 }
 ```
 
+- **Beschreibung:** Ein Text mit dem Schlüssel des Namens und `.description` am Ende (hier `map.hof.description`) steht im Menü, in der Serverliste und auf dem Ladebildschirm. Ohne ihn bleibt die Stelle leer.
 - **Kollision kommt immer aus `boxes`**, auch wenn es ein Modell gibt. Server und Spieler rechnen damit exakt gleich.
 - `"visible": false` macht einen Quader unsichtbar, wenn ihn das Modell zeichnet.
 - Heißt ein Material im Modell wie ein Material aus den Mods (`base:brick`), wird es dadurch ersetzt. Das Modell braucht dann keine eigenen Bilder.

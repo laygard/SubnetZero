@@ -103,6 +103,7 @@ public sealed partial class GameServer : IDisposable
         Settings.ModeId, m_Map.Id, PlayerCount, Settings.MaxPlayers, Settings.Password.Length > 0)
     {
         Mods = m_AdvertisedMods,
+        Match = OwnMatchInfo,
     };
 
     public void Step()
@@ -966,7 +967,7 @@ public sealed partial class GameServer : IDisposable
         m_Writer.Begin(PacketType.Accepted).ULong(session.ClientId);
         MessageFormat.Write(m_Writer, new SessionInfo(
             session.Token, session.PlayerId, Settings.ServerName, m_Map.Id, Content.Hash, m_Mode.Id, (byte)m_Mode.Teams,
-            Settings.TickRate, Settings.SnapshotEveryTicks, Settings.MaxHealth, Movement));
+            Settings.TickRate, Settings.SnapshotEveryTicks, Settings.MaxHealth, Movement) { Match = OwnMatchInfo });
         Send(m_Writer, session.EndPoint);
     }
 
