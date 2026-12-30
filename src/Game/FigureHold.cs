@@ -91,6 +91,8 @@ public sealed partial class FigureHold : SkeletonModifier3D
 
         m_Right ??= Limb.Find(skeleton, "_r");
         m_Left ??= Limb.Find(skeleton, "_l");
+        // The body leans, but the weapon still shows where the player looks.
+        Basis looks = skeleton.GetBoneGlobalPose(weapon).Basis;
         if (m_Style.Lean != 0 && skeleton.FindBone("chest") is int chest and >= 0)
         {
             Transform3D pose = skeleton.GetBoneGlobalPose(chest);
@@ -101,7 +103,7 @@ public sealed partial class FigureHold : SkeletonModifier3D
         // The bone points somewhere else than the weapon, which hangs on it without its direction.
         m_Axes = skeleton.GetBoneGlobalRest(weapon).Basis.GetRotationQuaternion();
         Transform3D bone = skeleton.GetBoneGlobalPose(weapon);
-        var turned = new Basis((bone.Basis.GetRotationQuaternion() * m_Axes.Inverse()).Normalized());
+        var turned = new Basis((looks.GetRotationQuaternion() * m_Axes.Inverse()).Normalized());
         var held = new Transform3D(turned, bone.Origin + (turned * m_Shift));
         held *= new Transform3D(Basis.FromEuler(m_Moves.Turn * 0.6f), m_Moves.Place * 0.6f);
         skeleton.SetBoneGlobalPose(weapon, new Transform3D(held.Basis * new Basis(m_Axes), held.Origin));

@@ -121,6 +121,8 @@ public sealed partial class HandStage(ModContent content, string folder, IReadOn
                 }
 
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                // Parts of the weapon move once in every frame, the hands follow them.
+                view.Update(new ViewFrame(state, weapon, TickRate, 0, Vector2.Zero, false), 1f / TickRate);
             }
 
             if (pictures)

@@ -91,7 +91,7 @@ WEAPONS = {
     "shotgun_pump": {"grip": stock_wrist((0.0188, -0.012), y=-0.04, z=0.008), "support": below(0.29)},
     "shotgun_sawed": {"grip": pistol_grip(trigger=(0.032, -0.012), y=-0.02, z=-0.012, lean=30), "support": below(0.15)},
     "shotgun_semi": {"grip": pistol_grip(trigger=(0.0418, -0.012)), "support": below(0.265)},
-    "shotgun_auto": {"grip": pistol_grip(), "support": below(0.285)},
+    "shotgun_auto": {"grip": pistol_grip(y=-0.003), "support": below(0.285)},
     "smg_compact": {"grip": pistol_grip(), "support": below(0.205)},
     "smg_cheap": {"grip": pistol_grip(), "support": front_grip(0.112, -0.055, lean=2)},
     "smg_fast": {"grip": pistol_grip(trigger=(0.0418, 0.003)), "support": front_grip(0.105, -0.022)},
@@ -105,10 +105,10 @@ WEAPONS = {
     "rifle_burst": {"grip": pistol_grip(), "support": below(0.285)},
     "rifle_silenced": {"grip": pistol_grip(), "support": front_grip(0.249, -0.01)},
     "rifle_scoped": {"grip": pistol_grip(), "support": below(0.29)},
-    "sniper_light": {"grip": stock_wrist((0.0188, -0.014), y=-0.055, z=0.0), "support": below(0.265)},
-    "sniper_heavy": {"grip": pistol_grip(trigger=(0.0418, -0.01)), "support": below(0.26)},
+    "sniper_light": {"grip": stock_wrist((0.0188, -0.014), y=-0.065, z=0.0), "support": below(0.265)},
+    "sniper_heavy": {"grip": pistol_grip(trigger=(0.0418, -0.01)), "support": below(0.295)},
     "sniper_auto": {"grip": pistol_grip(), "support": below(0.285)},
-    "sniper_auto_b": {"grip": pistol_grip(), "support": below(0.285)},
+    "sniper_auto_b": {"grip": pistol_grip(), "support": below(0.31, thumb_forward=True)},
     "sniper_lever": {"grip": stock_wrist((0.0188, -0.012), y=-0.05, z=0.0, down=32), "support": below(0.24)},
     "mg_light": {"grip": pistol_grip(), "support": below(0.265)},
     "mg_medium": {"grip": pistol_grip(trigger=(0.041, -0.018)), "support": front_grip(0.254, -0.036)},
@@ -240,22 +240,56 @@ def extra_grips(name, path):
             result["magazine"] = ("_l", on_magazine(points), whole)
     bolt = parts.get("bolt")
     if name.startswith("pistol") and bolt is not None and name != "pistol_dual":
-        result["handle"] = ("_l", on_slide(bolt), whole)
+        result["handle"] = ("_l", on_slide(bolt), whole, ways_of_handle(name, path, bolt))
     elif name in ("sniper_light", "sniper_heavy"):
-        result["handle_right"] = ("_r", on_bolt(bolt), whole)
+        result["handle_right"] = ("_r", on_bolt(bolt), whole, ways_of_handle(name, path, bolt))
     elif bolt is not None:
         right = bolt[:, 0].mean() > 0
-        result["handle_right" if right else "handle"] = ("_r" if right else "_l", on_knob(bolt, right), whole)
+        result["handle_right" if right else "handle"] = ("_r" if right else "_l", on_knob(bolt, right), whole, ways_of_handle(name, path, bolt))
     elif name in SLAPPED:
         result["handle"] = ("_l", on_side(whole), whole)
     if "cover" in parts:
         lid = parts["cover"]
         middle = lid.min(0) / 2 + lid.max(0) / 2
         result["cover"] = ("_l", grab((-0.004, middle[1] + 0.03, np.percentile(lid[:, 2], 80)), (0.72, 0.60, -0.15), (0.35, 0, -0.95), HOOK, {**PADS, "thumb_3": 0.4, **PALM}, (-0.30, -0.05, -0.02), reach=0.03), whole)
+    if name == "crossbow":
+        # The fingers reach over the rail in front of the string and take it back to where it is hooked in, below the scope.
+        cord = parts["round"]
+        pads = {"index_2": 0.8, "index_3": 0.6, "middle_2": 0.8, "middle_3": 0.6, "ring_3": 0.4}
+        body = hands.solid(path, without=("round",))
+        result["cover"] = ("_l", grab((-0.008, 0.047, cord[:, 2].min() + 0.006), (0.93, 0.22, -0.28), (-0.10, -0.93, -0.35), HOOK, pads, (-0.30, -0.12, -0.10), reach=0.03, ahead=0.105), whole,
+                           [Pulled(body, np.eye(3), (0, ahead, 0)) for ahead in (0.03, 0.09, 0.15)])
     if name in SHELL:
         right = name == "sniper_lever"
         radius, length = {"sniper_lever": (0.0075, 0.06), "grenade_launcher": (0.02, 0.09), "crossbow": (0.005, 0.2), "pistol_revolver": (0.017, 0.034)}.get(name, (0.0105, 0.066))
         result["shell"] = ("_r" if right else "_l", on_shell(right), Rod(radius, length))
+    return result
+
+
+class Pulled:
+    """The weapon as the hand finds it after a handle has moved: whatever is there may not be in its way either."""
+
+    def __init__(self, weapon, turned, away):
+        self.weapon, self.turned, self.away = weapon, turned, np.asarray(away, float)
+
+    def __call__(self, points):
+        return self.weapon(points @ self.turned.T + self.away)
+
+
+def ways_of_handle(name, path, bolt):
+    """The weapon without its handle, seen from a hand at several places of the way. The same as HandleOffset and AtBolt in the game."""
+    body = hands.solid(path, without=("bolt",))
+    if name not in ("sniper_light", "sniper_heavy"):
+        travel = 0.03 if name.startswith("pistol") else 0.045
+        return [Pulled(body, np.eye(3), (0, -travel * share, 0)) for share in (0.5, 1)]
+    _, marks = hands.read_model(path)
+    middle = np.array([0, 0, marks["muzzle"][2]])
+    ball = np.array([bolt[:, 0].max() - 0.008, 0, bolt[:, 2].min() + 0.008])
+    result = []
+    for up, back in ((0.5, 0), (1, 0), (1, 0.0375), (1, 0.075)):
+        # Up to the left around the barrel, the hand turns with a third of it.
+        whole, part = (turn(np.array([0, -1.0, 0]), math.degrees(up * share)) for share in (1, 0.35))
+        result.append(Pulled(body, part, middle + whole @ (ball - middle) + (0, -back, 0) - part @ ball))
     return result
 
 
@@ -422,11 +456,11 @@ def poses_of(name, only=None):
             blocked = [Skins(other, result["grip"][1])]
         pose, told = fit(hand, what, weapon, blocked)
         result[grip] = (hand, pose, told, hand.start_turn)
-    for grip, (tail, what, held) in extra_grips(name, path).items():
+    for grip, (tail, what, held, *ways) in extra_grips(name, path).items():
         if only and grip not in only:
             continue
         hand = hand_of(tail)
-        pose, told = fit(hand, what, held)
+        pose, told = fit(hand, what, held, *ways)
         result[grip] = (hand, pose, told, hand.start_turn)
     return result
 

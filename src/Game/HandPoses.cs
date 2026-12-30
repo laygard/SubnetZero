@@ -17,6 +17,13 @@ public sealed record HandPose(Transform3D Place, Quaternion[] Fingers)
 
     private static readonly Quaternion[] m_Open = Enumerable.Repeat(Quaternion.Identity, FingerBones).ToArray();
 
+    private static readonly Vector3 m_RightPalm = new(-0.749f, -0.663f, 0), m_LeftPalm = new(0.749f, -0.663f, 0);
+
+    /// <summary>Where the palm looks in the rest pose of the body.</summary>
+    public Vector3 Palm { get; init; } = m_LeftPalm;
+
+    public static HandPose Of(Transform3D place, Quaternion[] fingers, bool right) => new(place, fingers) { Palm = right ? m_RightPalm : m_LeftPalm };
+
     /// <summary>The hand goes along with something that moves.</summary>
     public HandPose Moved(Transform3D by) => this with { Place = by * Place };
 
@@ -25,8 +32,10 @@ public sealed record HandPose(Transform3D Place, Quaternion[] Fingers)
     /// <summary>0 keeps the fingers, 1 lets them hang loosely.</summary>
     public HandPose Opened(float share) => share <= 0.001f ? this : this with { Fingers = Mixed(Fingers, m_Open, share) };
 
+    public HandPose ThumbOpened(float share) => this with { Fingers = [.. Fingers.Select((turn, i) => i < 3 ? turn.Slerp(m_Open[i], share) : turn)] };
+
     public static HandPose Between(HandPose a, HandPose b, float share) => share <= 0 ? a : share >= 1 ? b
-        : new HandPose(a.Place.InterpolateWith(b.Place, share), Mixed(a.Fingers, b.Fingers, share));
+        : new HandPose(a.Place.InterpolateWith(b.Place, share), Mixed(a.Fingers, b.Fingers, share)) { Palm = a.Palm };
 
     private static Quaternion[] Mixed(Quaternion[] a, Quaternion[] b, float share)
     {
@@ -111,7 +120,8 @@ public sealed class WeaponHands
                     return null;
                 }
 
-                grips[grip.Name] = (new HandPose(new Transform3D(new Basis(Turn(grip.Value.GetProperty("turn"))), Place(grip.Value.GetProperty("at"))), fingers), grip.Value.GetProperty("side").GetString() == "right");
+                bool right = grip.Value.GetProperty("side").GetString() == "right";
+                grips[grip.Name] = (HandPose.Of(new Transform3D(new Basis(Turn(grip.Value.GetProperty("turn"))), Place(grip.Value.GetProperty("at"))), fingers, right), right);
                 if (grip.Name == "support" && grip.Value.TryGetProperty("mark", out JsonElement point))
                 {
                     mark = Place(point);

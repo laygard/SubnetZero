@@ -97,11 +97,11 @@ public sealed class HandMoves
                 break;
             case WeaponCycle.Bolt when !IsReloading && m_Hands.Handle is { } bolt:
                 Turn += new Vector3(0.03f, 0.02f, 0.13f) * pull * gentle;
-                Right = Between(m_Hands.Grip, bolt.Pose.Moved(m_Model.HandleOffset(pull)), m_Model.Reach, m_RightAround);
+                Right = Between(m_Hands.Grip, AtBolt(bolt.Pose, pull), m_Model.Reach, m_RightAround);
                 break;
             case WeaponCycle.Lever:
                 Turn += new Vector3(0.09f, 0, -0.04f) * pull * gentle;
-                Right = IsReloading && pull <= 0 ? Right : m_Hands.Grip.Moved(m_Model.HandleOffset(pull));
+                Right = IsReloading && pull <= 0 ? Right : AtLever(pull);
                 break;
         }
     }
@@ -115,7 +115,7 @@ public sealed class HandMoves
         }
 
         HandPose rest = handle.Right ? m_Hands.Grip : m_Support;
-        HandPose at = handle.Pose.Moved(m_Model.HandleOffset(pull));
+        HandPose at = m_Weapon.Cycle == WeaponCycle.Bolt && m_Model.Handle is not null ? AtBolt(handle.Pose, pull) : handle.Pose.Moved(m_Model.HandleOffset(pull));
         HandPose hand = Follow(share, handle.Right ? m_RightAround : m_LeftAround, (0.08f, rest), (0.27f, at), (0.7f, at), (0.9f, rest));
         (Right, Left) = handle.Right ? (hand, Left) : (Right, hand);
     }
@@ -293,6 +293,9 @@ public sealed class HandMoves
         {
             HandPose first = covered && m_Hands.Cover is HandPose lid
                 ? Follow(now, m_LeftAround, (0, m_Support), (0.07f, lid), (0.14f, lid.Moved(m_Model.CoverOffset(1))), (moments.Catch, grip))
+                // Out of a handle on top the hand goes upwards first.
+                : m_Support.Place.Origin.Y > grip.Place.Origin.Y + 0.15f
+                ? Follow(now, m_LeftAround, (0, m_Support), (0.045f, m_Support.Shifted(new Vector3(-0.07f, 0.06f, 0)).Opened(0.8f)), (moments.Catch - 0.015f, grip))
                 : Follow(now, m_LeftAround, (0, m_Support), (moments.Catch - 0.015f, grip));
             return first;
         }
@@ -305,7 +308,7 @@ public sealed class HandMoves
         if (belt && m_Weapon.Class == WeaponClass.Special)
         {
             // The tank is screwed tight.
-            float twist = Mathf.Sin(Mathf.Clamp((now - 0.6f) / 0.2f, 0, 1) * Mathf.Tau * 4) * 0.2f;
+            float twist = Mathf.Sin(Mathf.Clamp((now - 0.6f) / 0.2f, 0, 1) * Mathf.Tau * 4) * 0.07f;
             return Follow(now, m_LeftAround, (moments.Ready, grip.Moved(Around(box.GetCenter(), Vector3.Back, twist, Vector3.Zero))), (moments.PullFrom + 0.05f, m_Support));
         }
 
@@ -313,8 +316,8 @@ public sealed class HandMoves
         {
             // The belt goes in, then the lid is slammed.
             HandPose open = cover.Moved(m_Model.CoverOffset(1));
-            HandPose feeding = cover.Shifted(new Vector3(-0.045f, 0.012f, 0.0f));
-            return now < 0.675f ? Follow(now, m_LeftAround, (moments.In, grip), (0.53f, feeding), (0.6f, feeding.Shifted(new Vector3(0.012f, 0, 0))), (0.645f, feeding.Shifted(new Vector3(0.006f, -0.006f, 0))), (0.675f, open))
+            HandPose feeding = cover.Shifted(new Vector3(-0.065f, 0.018f, 0.04f));
+            return now < 0.675f ? Follow(now, m_LeftAround, (moments.In, grip), (0.53f, feeding), (0.6f, feeding.Shifted(new Vector3(0.012f, 0, 0))), (0.63f, feeding.Shifted(new Vector3(0.006f, -0.006f, 0))), (0.65f, open.Shifted(new Vector3(-0.04f, 0.02f, -0.05f))), (0.675f, open))
                 : now < 0.725f ? cover.Moved(m_Model.CoverOffset(m_Model.CoverOpened)) : Follow(now, m_LeftAround, (0.735f, cover), (0.8f, m_Support));
         }
 
@@ -339,7 +342,7 @@ public sealed class HandMoves
         {
             // Open during the whole time, the hand is needed below.
             m_Model.PulledByHand = Track(now, (0.022f, 0), (0.05f, 0.3f), (0.09f, 1), (moments.PullFrom, 1), (moments.Pulled, 0.3f), (moments.Home, 0));
-            HandPose held = bolt.Pose.Moved(m_Model.HandleOffset(m_Model.PulledByHand));
+            HandPose held = AtBolt(bolt.Pose, m_Model.PulledByHand);
             Right = Follow(now, m_RightAround, (0, m_Hands.Grip), (0.022f, held), (0.1f, held), (0.19f, m_Hands.Grip), (0.66f, m_Hands.Grip), (moments.PullFrom - 0.02f, held), (moments.Home + 0.005f, held), (0.99f, m_Hands.Grip));
             Left = now < done ? last : Follow(now, m_LeftAround, (done, last), (0.76f, m_Support));
             Turn += new Vector3(0.02f, 0.03f, 0.16f) * (Track(now, (0, 0), (0.05f, 1), (0.12f, 0)) + Track(now, (0.74f, 0), (0.82f, 1), (0.96f, 0)));
@@ -392,6 +395,23 @@ public sealed class HandMoves
         Bump(passed(moments.Home), 0.8f);
     }
 
+    /// <summary>The fingers go down with a lever, the thumb leaves the stock for it and the palm slides to the side.</summary>
+    private HandPose AtLever(float pull)
+    {
+        float open = Mathf.Sqrt(pull);
+        return m_Hands.Grip.Moved(m_Model.HandleOffset(pull)).Shifted(new Vector3(0.05f * open, 0, 0)).ThumbOpened(open);
+    }
+
+    /// <summary>The handle of a bolt goes up and back. The hand follows the ball at its end and turns only a little with it.</summary>
+    private HandPose AtBolt(HandPose pose, float pull)
+    {
+        Transform3D moved = m_Model.HandleOffset(pull);
+        Aabb box = m_Model.Handle!.Bounds;
+        var ball = new Vector3(box.End.X - 0.008f, box.Position.Y + 0.008f, box.GetCenter().Z);
+        var turn = new Basis(Quaternion.Identity.Slerp(moved.Basis.GetRotationQuaternion(), 0.35f));
+        return pose.Moved(new Transform3D(turn, (moved * ball) - (turn * ball)));
+    }
+
     /// <summary>Two pistols: both magazines fall, then both weapons go down to the belt, one after the other.</summary>
     private void Pair(float now, Func<float, bool> passed)
     {
@@ -432,16 +452,18 @@ public sealed class HandMoves
         m_Model.Opened = drum ? Track(now, (0.02f, 0), (0.08f, 1), (0.82f, 1), (0.87f, 0)) : 0;
 
         Vector3 gate = drum ? m_Model.Cylinder!.Bounds.GetCenter() + new Vector3(-m_Model.Cylinder.Bounds.Size.X * 0.85f, 0.03f, (m_Model.Cylinder.Bounds.Size.Z / 2) + 0.055f)
-            : lever ? new Vector3(0.03f, 0.026f, -0.02f) : new Vector3(0, -0.03f, -0.035f);
-        Vector3 inside = new(lever ? -0.012f : 0, drum || lever ? 0 : 0.038f, -0.055f);
+            : lever ? new Vector3(0.052f, 0.026f, -0.02f) : new Vector3(0, -0.03f, -0.035f);
+        Vector3 inside = new(lever ? -0.034f : 0, drum || lever ? 0 : 0.038f, -0.055f);
         // -0.5 to 0.5 around the moment in which one cartridge reaches the weapon.
         float place = (now - first) / gap;
         float share = place - Mathf.Round(Mathf.Clamp(place, 0, count - 1));
-        Vector3 start = pouch.Lerp(gate, 0.25f);
+        bool right = m_Hands.Shell?.Right ?? false;
+        // The right hand has its cartridges at the right side of the belt.
+        Vector3 start = right ? gate + new Vector3(0.1f, -0.13f, 0.09f) : pouch.Lerp(gate, 0.25f);
         Vector3 round = Track(share, (-0.5f, start), (-0.06f, gate), (0.06f, gate), (0.24f, gate + inside), (0.5f, gate + inside));
         // The hand only pushes from behind and does not go in.
         Vector3 fingers = Track(share, (-0.5f, start), (-0.06f, gate), (0.06f, gate), (0.24f, gate + new Vector3(0, 0, inside.Z * 0.3f)), (0.5f, start));
-        (HandPose shell, bool right) = m_Hands.Shell ?? (Loose(), false);
+        HandPose shell = m_Hands.Shell?.Pose ?? Loose();
         HandPose rest = right ? m_Hands.Grip : m_Support;
         Vector3 around = right ? m_RightAround : m_LeftAround;
         HandPose busy = shell.Shifted(fingers).Opened(Track(share, (0.16f, 0), (0.3f, 0.5f), (0.46f, 0)));
@@ -454,12 +476,14 @@ public sealed class HandMoves
 
         float end = last + (gap * 0.3f);
         float begin = Mathf.Max(0.005f, first - (gap * 0.45f));
-        HandPose hand = now < begin ? Follow(now, around, (0, rest), (begin, busy)) : busy;
+        HandPose hand = now < begin ? right ? Follow(now, around, (0, rest), (begin * 0.5f, rest.Shifted(new Vector3(0.06f, -0.03f, 0)).Opened(0.6f)), (begin, busy)) : Follow(now, around, (0, rest), (begin, busy)) : busy;
         bool finish = NeedsHandle && !drum;
         bool elsewhere = m_Weapon.Cycle == WeaponCycle.Self && m_Hands.Handle is not null;
         if (now > end)
         {
-            hand = Follow(now, around, (end, shell.Shifted(gate).Opened(0.5f)), (0.855f, rest));
+            // A hand that has to go around the stock takes the way through a point beside it.
+            hand = right ? Follow(now, around, (end, shell.Shifted(gate).Opened(0.5f)), (0.81f, rest.Shifted(new Vector3(0.06f, -0.03f, 0)).Opened(0.6f)), (0.855f, rest))
+                : Follow(now, around, (end, shell.Shifted(gate).Opened(0.5f)), (0.855f, rest));
         }
 
         float pull = !finish ? 0 : lever ? Track(now, (0.82f, 0), (0.875f, 1), (0.89f, 1), (0.935f, 0)) : m_Weapon.Cycle == WeaponCycle.Pump ? Track(now, (0.86f, 0), (0.895f, 1), (0.915f, 1), (0.95f, 0))
@@ -467,7 +491,7 @@ public sealed class HandMoves
         m_Model.PulledByHand = pull;
         if (right)
         {
-            Right = pull > 0 ? m_Hands.Grip.Moved(m_Model.HandleOffset(pull)) : hand;
+            Right = pull > 0 ? AtLever(pull) : hand;
         }
         else
         {
@@ -585,7 +609,7 @@ public sealed class HandMoves
             Vector3 way = Track(now, (0.7f, pouch - center), (0.82f, new Vector3(0, 0.035f, -0.03f)), (0.86f, Vector3.Zero));
             round.Move(now < 0.7f ? Vector3.Zero : way);
             round.Node.Visible = now > 0.7f;
-            HandPose hook = hold.Shifted(cord + new Vector3(0, 0.004f, 0));
+            HandPose hook = m_Hands.Cover ?? hold.Shifted(cord + new Vector3(0, 0.017f, 0));
             Left = now < 0.13f ? Follow(now, m_LeftAround, (0, m_Support), (0.12f, hook.Shifted(new Vector3(0, 0, -0.18f))))
                 : now < 0.55f ? hook.Shifted(new Vector3(0, 0, -0.18f * (1 - drawn)))
                 : now < 0.7f ? Follow(now, m_LeftAround, (0.55f, hook), (0.7f, hold.Shifted(pouch)))
@@ -673,16 +697,18 @@ public sealed class HandMoves
 
     private static HandPose Between(HandPose a, HandPose b, float share, Vector3 around)
     {
-        HandPose result = HandPose.Between(a, b, share);
+        // The fingers let go before the hand moves, and close after it has come.
+        HandPose result = HandPose.Between(a, b, share is > 0 and < 1 && a.Fingers != b.Fingers ? Mathf.SmoothStep(0.1f, 0.9f, share) : share);
         if (share is <= 0 or >= 1 || a.Fingers == b.Fingers)
         {
             return result;
         }
 
-        // On its way to something else the hand opens and makes a small detour.
+        // On its way to something else the hand opens, lifts its palm off at once and makes a small detour.
         float way = a.Place.Origin.DistanceTo(b.Place.Origin);
-        float middle = Mathf.Sin(share * Mathf.Pi);
-        return result.Shifted(around * Mathf.Min(0.055f, way * 0.3f) * middle).Opened(middle * Mathf.Min(0.75f, way * 6));
+        float middle = Mathf.Sin(share * Mathf.Pi), early = Mathf.Sqrt(middle);
+        Vector3 palm = (a.Place.Basis * a.Palm).Lerp(b.Place.Basis * b.Palm, share);
+        return result.Shifted((around * Mathf.Clamp((way * 0.6f) - 0.05f, Mathf.Min(0.055f, way * 0.3f), 0.18f) * middle) - (palm * Mathf.Min(0.045f, way * 0.4f) * early)).Opened(early * Mathf.Min(0.75f, way * 6));
     }
 
     private static HandPose Follow(float now, Vector3 around, params ReadOnlySpan<(float Time, HandPose Pose)> points)

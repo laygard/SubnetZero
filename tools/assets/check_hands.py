@@ -15,6 +15,7 @@ import os
 import sys
 
 import numpy as np
+from scipy.spatial import cKDTree
 
 import grips
 import hands
@@ -41,6 +42,7 @@ def skin_of(hand, seen):
 
 
 def measure(entry, gloves):
+    skins = {side: skin_of(gloves["_r" if side == "right" else "_l"], seen) for side, seen in entry["hands"].items()}
     path = os.path.join(grips.folder_of(os.path.splitext(os.path.basename(entry["model"]))[0]), os.path.basename(entry["model"]))
     shapes, _ = hands.read_model(path)
     names = [part["name"] for part in entry["parts"] if part["name"] in shapes]
@@ -48,7 +50,7 @@ def measure(entry, gloves):
     result = {}
     for side, seen in entry["hands"].items():
         hand = gloves["_r" if side == "right" else "_l"]
-        skin = skin_of(hand, seen)
+        skin = skins[side]
         deep, where = body(skin), np.zeros(len(skin), int)
         for number, part in enumerate(entry["parts"], 1):
             if part["name"] not in shapes or not part["shown"]:
@@ -57,10 +59,13 @@ def measure(entry, gloves):
             other = hands.solid(path, part["name"])((skin - away) @ turned)
             where, deep = np.where(other < deep, number, where), np.minimum(deep, other)
         groups = [[row for name, rows in hand.pads.items() if name.startswith(finger + "_") and name != "index_tip" for row in rows] for finger in ("thumb", "index", "middle", "ring", "pinky", "palm")]
+        # The second hand at a pistol lies on the fingers of the first one.
+        others = [cKDTree(points).query(skin)[0] - 0.002 for name, points in skins.items() if name != side]
+        near = np.minimum.reduce([deep, *others])
         worst = deep.argmin()
         result[side] = dict(
             deep=max(0.0, -deep[worst]) * 1000, gap=max(0.0, deep[worst]) * 1000, bone=hand.names[hand.owner[worst]].replace("hand_", ""),
-            part=["body", *[part["name"] for part in entry["parts"]]][where[worst]], touch=sum(np.sort(deep[rows])[:3].mean() < NEAR for rows in groups), away=deep[worst] > AWAY)
+            part=["body", *[part["name"] for part in entry["parts"]]][where[worst]], touch=sum(np.sort(near[rows])[:3].mean() < NEAR for rows in groups), away=deep[worst] > AWAY)
     return result
 
 
@@ -77,6 +82,9 @@ def main():
     print(f"{'weapon':22}{'who':8}{'moment':8}{'hand':7}{'deep':>5}{'touch':>6}  at")
     for entry in json.load(open(os.path.join(options.folder, "hands.json"))):
         for side, found in measure(entry, gloves).items():
+            if side == "left" and "support" not in grips.WEAPONS[os.path.splitext(os.path.basename(entry["model"]))[0]]:
+                # Blades and grenades need one hand, the other one of a figure is free.
+                continue
             count += 1
             loose = entry["share"] < 0 and found["touch"] < 4
             wrong = found["deep"] > options.limit or loose
