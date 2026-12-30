@@ -12,7 +12,7 @@ namespace SubnetZero.Game;
 /// <summary>
 /// Shows muzzle flashes, explosions and burning ground on a map, moment by moment, without a match. Start with:
 /// godot --fixed-fps 60 -- --fire folder --place map,x,y,z,yaw [--weapons id,id] [--blasts 8.5,5,0] [--burning 3.4] [--quality 0-3] [--size 960,540] [--parts glow=0]
-/// [--calm 3] [--moments 9,36] [--views "from x,y,z,to x,y,z,explosion x,y,z,radius,frames…;…"]
+/// [--calm 3] [--moments 9,36] [--views "from x,y,z,to x,y,z,explosion x,y,z,radius,frames…;…"], a single number instead of an explosion: so many bullet holes
 /// [--hits upscaling=0/glow=0,reflections=0]: bullets, once for each group of changed parts
 /// </summary>
 public sealed partial class FireStage(ModContent content, string folder) : Node
@@ -97,7 +97,12 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
             string name = $"view-{n[0]:0}-{n[2]:0}";
             m_World.ClearField();
             m_Camera.LookAtFromPosition(new Vector3(n[0], n[1], n[2]), new Vector3(n[3], n[4], n[5]));
-            await Frames(2);
+            for (int i = 0; n.Length == 7 && i < n[6]; i++)
+            {
+                Shoot(((i % 4) - 1.5f) * 0.2f, ((i / 4) - 0.5f) * 0.24f);
+            }
+
+            await Frames(n.Length == 7 ? 150 : 2);
             await Draw($"{name}-000");
             if (n.Length > 9)
             {

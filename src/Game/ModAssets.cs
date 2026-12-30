@@ -758,6 +758,18 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
         List<WallCutter.Piece> pieces = [];
         List<(Breach Breach, WallLine[] Lines, Godot.Aabb Bounds)> lines = map is null ? [] : WallCutter.LinesOf(map);
         Godot.Collections.Array<GltfNode> nodes = state.GetNodes();
+        List<OldShot> shots = [];
+        foreach (IGrouping<int, GltfNode> users in map is null ? [] : nodes.Where(node => node.Mesh >= 0).GroupBy(node => node.Mesh).Where(users => users.Count() == 1))
+        {
+            GltfMesh mesh = state.GetMeshes()[users.Key];
+            if (mesh.Mesh is ImporterMesh shot && OldShots.TakeOut(shot, PlaceOf(users.First()), shots) is ImporterMesh clean)
+            {
+                mesh.Mesh = clean;
+                shapes.Remove(shot);
+                shapes.Add(clean);
+            }
+        }
+
         foreach (IGrouping<int, GltfNode> users in lines.Count == 0 ? [] : nodes.Where(node => node.Mesh >= 0).GroupBy(node => node.Mesh))
         {
             // A shape that is there several times would be open everywhere, so it stays whole.
@@ -819,7 +831,7 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
 
         SharePictures(state);
         AddMipmaps(state);
-        return new ReadModelResult(model, detailed ? shapes.DistinctBy(shape => shape.GetMesh().GetInstanceId()).ToDictionary(shape => shape.GetMesh().GetInstanceId(), shape => uncut.GetValueOrDefault(shape, shape)) : [], pieces, paints, holes, casters);
+        return new ReadModelResult(model, detailed ? shapes.DistinctBy(shape => shape.GetMesh().GetInstanceId()).ToDictionary(shape => shape.GetMesh().GetInstanceId(), shape => uncut.GetValueOrDefault(shape, shape)) : [], pieces, paints, holes, casters, shots);
 
         Transform3D PlaceOf(GltfNode node)
         {
@@ -854,7 +866,7 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
     /// <param name="Pieces">What was cut out of them.</param>
     /// <param name="Glass">Colors of the glass that can break.</param>
     /// <param name="Casters">Only for the shadows of lamps in rooms.</param>
-    private sealed record ReadModelResult(Node3D Root, Dictionary<ulong, ImporterMesh> Shapes, List<WallCutter.Piece> Pieces, GlassCutter.Paint[] Glass, List<MapPane> Holes, List<ArrayMesh> Casters)
+    private sealed record ReadModelResult(Node3D Root, Dictionary<ulong, ImporterMesh> Shapes, List<WallCutter.Piece> Pieces, GlassCutter.Paint[] Glass, List<MapPane> Holes, List<ArrayMesh> Casters, List<OldShot> Shots)
     {
         public Godot.Collections.Array ArraysOf(ArrayMesh shape, int index) =>
             Shapes.TryGetValue(shape.GetInstanceId(), out ImporterMesh? source) ? source.GetSurfaceArrays(index) : shape.SurfaceGetArrays(index);
