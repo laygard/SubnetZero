@@ -33,6 +33,17 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Was | Nur, was im Modus auf dieser Map zählt. Power-ups und Fallen stehen immer da, auch wenn sie aus sind, alles Übrige nur, wenn der Host es geändert hat | Alle Regeln wären über vierzig Zeilen. |
 | Im Netz | Nur die Abweichungen vom Standard, am Ende der vorhandenen Pakete. Die Protokollversion bleibt | Wer den Teil nicht kennt, hört vorher auf zu lesen. Wer ihn vermisst, zeigt nur Map und Modus. |
 
+## Phase 17: Teams ausgleichen
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Ab wann | Erst bei zwei Unterschied | Bei ungerader Zahl ist einer mehr nicht zu vermeiden. |
+| Wer wechselt | Zuerst ein Bot, sonst wer zuletzt kam. Stirbt der 20 Sekunden lang nicht, der Nächste, der stirbt | Wer schon lange im Team spielt, soll bleiben. Aber niemand soll den Ausgleich aufhalten, nur weil er gut ist. |
+| Wann | Nach dem Tod, in Modi mit Runden dazwischen. Spieler frühestens nach drei Sekunden | Niemand wird aus einem Kampf gerissen, und in der Zeit kann ein Bot die Lücke füllen. |
+| Ein Team ist ganz weg | In Taktik und Prop Hunt wird sofort ausgeglichen | Sonst begänne nie wieder eine Runde. |
+| Host verschiebt jemanden | Der bleibt dort bis zum Ende des Matches | Der Host weiß, warum. |
+| Regel aus | Jeder darf in jedes Team | Dann können Freunde zusammen gegen Bots spielen. |
+
 ## Phase 17: Waffen je Seite
 
 | Thema | Entscheidung | Grund |

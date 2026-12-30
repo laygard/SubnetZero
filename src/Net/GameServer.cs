@@ -135,6 +135,7 @@ public sealed partial class GameServer : IDisposable
         UpdateEffects();
         UpdateWater();
         ThinkBots();
+        WatchTeams();
         foreach (Session session in m_Sessions.Values)
         {
             Simulate(session);
@@ -143,6 +144,7 @@ public sealed partial class GameServer : IDisposable
         RunThroughPanes();
 
         m_Scripts.Tick();
+        TellMoved();
         MoveEntities();
         UpdateGrenades();
         UpdateProjectiles();
@@ -438,6 +440,7 @@ public sealed partial class GameServer : IDisposable
 
         if (!session.Alive && session.Ready && m_Mode.Respawn && m_Phase == MatchPhase.Running && Tick >= RespawnTickOf(session))
         {
+            BalanceBeforeLife(session);
             Spawn(session);
         }
     }
@@ -445,11 +448,9 @@ public sealed partial class GameServer : IDisposable
     /// <summary>Carries out team changes, and weapon changes shortly after a start. Later ones wait for the next life.</summary>
     private void ApplyWishes(Session session)
     {
-        if (m_Mode.HasTeams && !session.MovedByHost && session.WantedTeam is 1 or 2 && session.WantedTeam != session.Team
-            && TeamSize(session.WantedTeam) < TeamSize(session.Team))
+        if (m_Mode.HasTeams && !session.MovedByHost && MayChangeTo(session.WantedTeam, session))
         {
-            session.Team = session.WantedTeam;
-            m_RosterChanged = true;
+            ChangeTeam(session, session.WantedTeam);
             if (m_Mode.Respawn)
             {
                 Spawn(session);
@@ -600,10 +601,6 @@ public sealed partial class GameServer : IDisposable
             m_Phase, (ushort)Math.Clamp(Math.Ceiling(left), 0, ushort.MaxValue), m_Winner,
             (ushort)Math.Clamp(m_TeamKills[1], 0, ushort.MaxValue), (ushort)Math.Clamp(m_TeamKills[2], 0, ushort.MaxValue), m_Goal);
     }
-
-    private int TeamSize(byte team) => m_Sessions.Values.Count(session => session.Team == team);
-
-    private byte SmallerTeam() => TeamSize(1) <= TeamSize(2) ? (byte)1 : (byte)2;
 
     private bool IsProtected(Session session) =>
         !session.HasFired && Tick - session.SpawnTick < Settings.SpawnProtectionSeconds * Settings.TickRate;

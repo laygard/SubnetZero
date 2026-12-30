@@ -48,6 +48,7 @@ internal static class ExampleConfig
             (nameof(GameSettings.RespawnSeconds), ""),
             (nameof(GameSettings.SpawnProtectionSeconds), ""),
             (nameof(GameSettings.FriendlyFire), "Whether players can hurt their own team."),
+            (nameof(GameSettings.BalanceTeams), "Whether teams that differ by two or more are made equal again: bots change first, then whoever came last."),
             (nameof(GameSettings.Grenades), "How many everybody has at the start of a life where weapons are free. 0 for none at all, also not in shops."),
             (nameof(GameSettings.FallDamage), "Factor for long falls, 0 for none."),
             (nameof(GameSettings.Traps), "How many surprises lie around, such as mines and presents. 0 for none."),

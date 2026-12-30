@@ -81,6 +81,7 @@ Stand der Liste des Besitzers. **Ursache** ist im Code geprüft.
 | Nachladeanimationen, Haltung, taktisches Nachladen | Gebaut | Waffen |
 | Fahrzeuge als Deckung, Verbindungsbildschirm, Granate mit einer Taste, Bots „Pillermann“ | Gebaut | – |
 | Zerstörbare Wände | Gebaut: Regel „Zerstörbare Wände“ | Regeln |
+| Autobalance der Teams | Gebaut: Regel „Teams ausgleichen“ | Regeln |
 | Glas splittert in Fenstern und Autos | Gebaut | – |
 | Begehbare Gebäude: Kraftwerk 3, Fischerdorf 2, Karawanserei 2, Wadi 1 | Gebaut, Grundrisse von Domi freigegeben | Maps |
 | Grafik mit Fotos auf allen Maps, eingerichtete Räume, Klänge aus Aufnahmen | Gebaut | Grafik |

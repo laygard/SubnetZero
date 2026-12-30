@@ -293,7 +293,7 @@ public interface IScriptWorld
     /// <summary>Returns false if the map does not exist. It is used from the next match on.</summary>
     bool SetNextMap(string id);
 
-    /// <summary>Uses rules the host has changed in the meantime. Modes call it between two rounds.</summary>
+    /// <summary>Uses rules the host has changed in the meantime and makes the teams equal again. Modes call it between two rounds.</summary>
     void ApplySettings();
 
     void Kick(IScriptPlayer player);

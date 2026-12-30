@@ -99,6 +99,8 @@ public sealed partial class GameServer : IScriptWorld
             session.MovedByHost = false;
         }
 
+        BalanceBetweenRounds();
+
         m_RosterChanged = true;
         foreach (Entity entity in m_Entities.Values.ToList())
         {

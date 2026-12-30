@@ -31,6 +31,7 @@ public static class CommonRules
         Rule("respawn_time", m_Default.RespawnSeconds, 0, 60, settings => settings.RespawnSeconds, (settings, value) => settings with { RespawnSeconds = (float)value }),
         Rule("spawn_protection", m_Default.SpawnProtectionSeconds, 0, 60, settings => settings.SpawnProtectionSeconds, (settings, value) => settings with { SpawnProtectionSeconds = (float)value }),
         Rule("friendly_fire", 0, 0, 1, settings => settings.FriendlyFire ? 1 : 0, (settings, value) => settings with { FriendlyFire = value >= 0.5 }),
+        Rule("balance_teams", 1, 0, 1, settings => settings.BalanceTeams ? 1 : 0, (settings, value) => settings with { BalanceTeams = value >= 0.5 }),
         Rule("headshot_only", 0, 0, 1, settings => settings.HeadshotOnly ? 1 : 0, (settings, value) => settings with { HeadshotOnly = value >= 0.5 }),
         Rule("tactical_reload", 0, 0, 1, settings => settings.TacticalReload ? 1 : 0, (settings, value) => settings with { TacticalReload = value >= 0.5 }),
         Rule("grenades", m_Default.Grenades, 0, 8, settings => settings.Grenades, (settings, value) => settings with { Grenades = (int)value }),

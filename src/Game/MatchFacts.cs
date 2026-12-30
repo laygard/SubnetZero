@@ -15,7 +15,7 @@ public sealed record MatchFact(string Name, string Value, bool Changed);
 public static class MatchFacts
 {
     /// <summary>Worth a line even if nobody has touched them, in this order.</summary>
-    private static readonly string[] m_Always = ["power_ups", "traps", "friendly_fire", "grenades"];
+    private static readonly string[] m_Always = ["power_ups", "traps", "friendly_fire", "balance_teams", "grenades"];
 
     /// <summary>These mean nothing while the other rule is off.</summary>
     private static readonly Dictionary<string, string> m_Needs = new()
@@ -73,7 +73,7 @@ public static class MatchFacts
 
         double ValueOf(string id) => changed.TryGetValue(id, out double value) ? value : common.FirstOrDefault(rule => rule.Id == id)?.Default ?? 0;
 
-        bool Matters(string id) => (id != "friendly_fire" || mode?.HasTeams != false)
+        bool Matters(string id) => (id is not ("friendly_fire" or "balance_teams") || mode?.HasTeams != false)
             && (id != "grenades" || mode is null || (mode.StartsWithGrenades && ValueOf("shop") < 0.5) || (mode.HasGrenades && ValueOf("grenades") == 0))
             && (id != "respawn_time" || mode?.Respawn != false)
             && (id is not ("water_speed" or "air_time") || map?.Water is not null)

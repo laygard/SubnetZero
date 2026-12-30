@@ -64,6 +64,7 @@ Links am Bildschirm steht deine Adresse, falls jemand sie braucht. Später zeigt
 - Im Spiel ändert der Host mit `Esc` Regeln, Bots und Mods. Neue Regeln gelten ab der nächsten Runde.
 - **Map mit diesen Regeln neu starten** beendet das Match und beginnt auf derselben Map sofort neu.
 - Ganz oben unter **Regeln** steht, ob jeder gegen jeden oder in Teams gespielt wird und ob Eigenbeschuss an ist.
+- **Teams ausgleichen** ist normal an: Hat ein Team mindestens zwei mehr, wechselt zuerst ein Bot, sonst wer zuletzt kam. Das passiert nur nach dem Tod oder zwischen zwei Runden, und wer wechselt, sieht es groß auf dem Bildschirm. Ausgeschaltet darf jeder in jedes Team.
 - Beendet der Host das Spiel, ist es für alle vorbei.
 - Für mehr als 32 Spieler oder einen Rechner, der nur hostet, gibt es den [dedizierten Server](SERVER.md).
 

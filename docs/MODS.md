@@ -586,6 +586,7 @@ end)
 | `PhaseChanged`, `PhaseEnded` | `phase`, `seconds` (nur bei Changed) |
 | `PlayerJoin` | `player`, `returned` (wahr nach einem Verbindungsabbruch, Geld und Punkte sind dann schon wieder da) |
 | `PlayerLeave`, `PlayerSpawn` | `player` |
+| `TeamChanged` (vor dem nächsten Start, nicht nach `set_team`) | `player` |
 | `PlayerDamage` | `victim`, `attacker`, `damage`, `weapon`, `headshot`. `event.damage = 10` ändert, `event.cancel = true` verhindert. `attacker` und `weapon` können leer sein |
 | `PlayerDeath` | `victim`, `killer`, `weapon`, `headshot`. `killer` und `weapon` sind leer, wenn niemand schuld war, zum Beispiel nach einem Sturz. Wer sich selbst trifft, ist beides: `victim` und `killer` |
 | `WeaponFired`, `WeaponDropped`, `WeaponPickup` | `player`, `weapon` |
@@ -787,7 +788,7 @@ end
 
 ### Maps, Regeln und Spieler
 
-`game.zone(name)` gibt `position` und `size` einer Zone. `match.maps()` nennt alle Maps als Liste mit `id` und `name`, `match.next_map(id)` legt die nächste fest. `match.apply_settings()` übernimmt geänderte Regeln des Hosts, am besten zwischen zwei Runden. `player:kick()` schließt jemanden aus.
+`game.zone(name)` gibt `position` und `size` einer Zone. `match.maps()` nennt alle Maps als Liste mit `id` und `name`, `match.next_map(id)` legt die nächste fest. `match.apply_settings()` übernimmt geänderte Regeln des Hosts und gleicht die Teams aus, am besten zwischen zwei Runden und bevor alle neu starten. `player:kick()` schließt jemanden aus.
 
 ### Voreinstellungen
 
@@ -797,7 +798,7 @@ Fertige Regelsätze liegen in `presets/`:
 { "id": "meine_mod:schnell", "nameKey": "preset.schnell", "mode": "base:tactical", "rules": { "win_rounds": 3 }, "bannedWeapons": [] }
 ```
 
-Ohne `mode` passt eine Voreinstellung zu allen Modi. `rules` nimmt die Einstellungen des Modus und die allgemeinen: `max_health`, `respawn_time`, `spawn_protection`, `friendly_fire`, `fall_damage`, `time_of_day`, `speed`, `gravity`, `jump`, `kill_cam` (0 aus, 1 wie der Modus es will, 2 immer), `kill_cam_time`, `mod_speed` und `mod_wait`.
+Ohne `mode` passt eine Voreinstellung zu allen Modi. `rules` nimmt die Einstellungen des Modus und die allgemeinen: `max_health`, `respawn_time`, `spawn_protection`, `friendly_fire`, `balance_teams`, `fall_damage`, `time_of_day`, `speed`, `gravity`, `jump`, `kill_cam` (0 aus, 1 wie der Modus es will, 2 immer), `kill_cam_time`, `mod_speed` und `mod_wait`.
 
 ### Geheimnisse
 
