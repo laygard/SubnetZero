@@ -21,6 +21,10 @@ public sealed partial class WorldView
 
     private static readonly Color m_WaterHaze = new(0.11f, 0.31f, 0.3f);
 
+    /// <summary>The haze alone leaves the own hands and near walls as they are in dry air.</summary>
+    private static readonly Color m_TintBelow = new(0.62f, 1, 0.95f);
+
+    private readonly CanvasLayer m_WaterTint = CreateTint();
     private MeshInstance3D? m_Flood;
     private readonly List<(OmniLight3D Light, StandardMaterial3D Glass)> m_Alarms = [];
     private (Color Color, float Density, float Scatter, float Sky)? m_DryAir;
@@ -92,6 +96,7 @@ public sealed partial class WorldView
             return;
         }
 
+        m_WaterTint.Visible = under;
         if (under)
         {
             m_DryAir = (m_Environment.FogLightColor, m_Environment.FogDensity, m_Environment.FogSunScatter, m_Environment.FogSkyAffect);
@@ -102,6 +107,16 @@ public sealed partial class WorldView
             (m_Environment.FogLightColor, m_Environment.FogDensity, m_Environment.FogSunScatter, m_Environment.FogSkyAffect) = m_DryAir!.Value;
             m_DryAir = null;
         }
+    }
+
+    private static CanvasLayer CreateTint()
+    {
+        // Below the display, and before the picture gets its last touch.
+        var layer = new CanvasLayer { Layer = -2, Visible = false };
+        var area = new ColorRect { Color = m_TintBelow, MouseFilter = Control.MouseFilterEnum.Ignore, Material = new CanvasItemMaterial { BlendMode = CanvasItemMaterial.BlendModeEnum.Mul, LightMode = CanvasItemMaterial.LightModeEnum.Unshaded } };
+        area.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        layer.AddChild(area);
+        return layer;
     }
 
     private void ShowAlarm(bool on, float level, float delta)

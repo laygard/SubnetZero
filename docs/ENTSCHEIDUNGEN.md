@@ -13,6 +13,7 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Modi mit neuem Leben | Nach der höchsten Stufe läuft das Wasser ab und steigt neu | Die unteren Stockwerke kommen so wieder dran. |
 | Kugeln im Wasser | Verlieren schnell an Kraft, Feuer geht aus | Wasser ist eine Deckung mit Preis: die Luft. |
 | Radar in hohen Maps | Zeigt das Stockwerk, auf dem man steht (`floors`) | Mit dem tiefsten Boden für alle wäre das Bild in den oberen Stockwerken falsch. |
+| Licht in Gebäude-Maps | Die Map sagt `indoors`, dann rechnet auch hohe Grafik kein zurückgeworfenes Sonnenlicht | Die Kranhalle war sonst nur bei hoher Grafik fast schwarz. Niemand soll wegen seiner Einstellung weniger sehen. |
 | Pegelturm: Schutzwände unten | Zwei Trennwände und kurze Wände zwischen den Startplätzen | Bots trafen sich schon nach 2 Sekunden am Start. |
 | Wege der Bots zwischen Stockwerken | Kein Weg führt durch eine Decke, und neben tiefen Schächten wird keine Ecke abgekürzt | Sie liefen sonst unter ihrem Ziel im Kreis oder stürzten ab. |
 | Zerstörbare Wände: Stellen | Feste Stellen je Map statt überall | Jeder neue Weg ist geprüft: Boden auf beiden Seiten, Platz zum Durchgehen und kein Blick unter die Map. |
