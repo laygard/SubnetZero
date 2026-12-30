@@ -227,7 +227,15 @@
     {"model": "assets/details/weed_shrub.glb", "part": "weed_shrub_2", "position": [8.12, 0.0, 28.84], "yaw": 202, "scale": 0.96},
     {"model": "assets/details/covered_car.glb", "position": [21.6, 0, -47.3], "yaw": 181},
     {"model": "assets/details/dumpster.glb", "position": [-15.5, 0, 35.2], "yaw": 176},
-    {"model": "assets/details/pallet_truck.glb", "position": [-5.5, 0, 36.2], "yaw": 140}
+    {"model": "assets/details/pallet_truck.glb", "position": [-5.5, 0, 36.2], "yaw": 140},
+    {"model": "assets/details/site_fence.glb", "part": "foot", "position": [31.35, 0.0, 32.4], "yaw": 180.0},
+    {"model": "assets/details/site_fence.glb", "part": "foot", "position": [27.85, 0.0, 32.4], "yaw": 180.0},
+    {"model": "assets/details/site_fence.glb", "part": "clamp", "position": [27.85, 0.0, 32.4], "yaw": 180.0},
+    {"model": "assets/details/site_fence.glb", "part": "panel", "position": [29.6, 0.0, 32.4], "yaw": 180.0},
+    {"model": "assets/details/site_fence.glb", "part": "foot", "position": [37.75, 0.0, 32.4], "yaw": 180.0},
+    {"model": "assets/details/site_fence.glb", "part": "foot", "position": [34.25, 0.0, 32.4], "yaw": 180.0},
+    {"model": "assets/details/site_fence.glb", "part": "clamp", "position": [34.25, 0.0, 32.4], "yaw": 180.0},
+    {"model": "assets/details/site_fence.glb", "part": "panel", "position": [36.0, 0.0, 32.4], "yaw": 180.0}
   ],
   "boxes": [
     {"center": [0, -0.5, -28], "size": [76, 1, 8], "material": "base:concrete", "visible": false},
@@ -595,6 +603,16 @@
     {"center": [0, 6, -32.5], "size": [76, 18, 1], "material": "base:wall", "visible": false},
     {"center": [0, 6, 32.5], "size": [76, 18, 1], "material": "base:wall", "visible": false}
   ],
+  "breaches": [
+    { "kind": "brick", "center": [10.75, 1.2, 20.8], "size": [2.4, 2.4, 0.4] },
+    { "kind": "brick", "center": [-15.25, 1.2, 20.8], "size": [2.4, 2.4, 0.4] },
+    { "kind": "brick", "center": [-29.9, 1.2, 3.2], "size": [2, 2.4, 0.4] },
+    { "kind": "brick", "center": [-22.85, 1.2, -1.2], "size": [2, 2.4, 0.4] },
+    { "kind": "brick", "center": [-14.8, 1.2, -4.8], "size": [0.4, 2.4, 2.4] },
+    { "kind": "brick", "center": [12.2, 1.2, -11.85], "size": [0.4, 2.4, 2.4] },
+    { "kind": "brick", "center": [18.8, 1.2, -3.5], "size": [0.4, 2.4, 2.4] },
+    { "kind": "brick", "center": [16.75, 1.2, -20.2], "size": [2.4, 2.4, 0.4] }
+  ],
   "scenery": [
     {"type": "base:lorry", "position": [-14.5, 0.0, -46.5], "yaw": -86, "paint": "#364e6e"},
     {"type": "base:lorry", "position": [-34.0, 0.0, -36.5], "yaw": 93, "paint": "#8a3226"},
@@ -606,16 +624,6 @@
     {"type": "base:compact", "position": [-50.6, 0.0, -12.4], "yaw": 1, "paint": "#6b2e28"},
     {"type": "base:van", "position": [-50.6, 0.0, 13.6], "yaw": 178, "paint": "#9d9e9b"},
     {"type": "base:compact", "position": [-50.6, 0.0, 26.0], "yaw": -0, "paint": "#4d584e"}
-  ],
-  "breaches": [
-    { "kind": "brick", "center": [10.75, 1.2, 20.8], "size": [2.4, 2.4, 0.4] },
-    { "kind": "brick", "center": [-15.25, 1.2, 20.8], "size": [2.4, 2.4, 0.4] },
-    { "kind": "brick", "center": [-29.9, 1.2, 3.2], "size": [2, 2.4, 0.4] },
-    { "kind": "brick", "center": [-22.85, 1.2, -1.2], "size": [2, 2.4, 0.4] },
-    { "kind": "brick", "center": [-14.8, 1.2, -4.8], "size": [0.4, 2.4, 2.4] },
-    { "kind": "brick", "center": [12.2, 1.2, -11.85], "size": [0.4, 2.4, 2.4] },
-    { "kind": "brick", "center": [18.8, 1.2, -3.5], "size": [0.4, 2.4, 2.4] },
-    { "kind": "brick", "center": [16.75, 1.2, -20.2], "size": [2.4, 2.4, 0.4] }
   ],
   "spawns": [
     {"position": [-5, 0, 25.6], "yaw": 0, "group": "attack"},

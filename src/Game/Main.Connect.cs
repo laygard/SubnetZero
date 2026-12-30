@@ -209,7 +209,7 @@ public sealed partial class Main
             long loaded = client!.Progress.Total;
             return view with
             {
-                Stage = ConnectStage.Map, Share = share, StageText = Loca.Text("connect.building"), StageDetails = Loca.Text("connect.percent", (int)(share * 100)),
+                Stage = ConnectStage.Map, Share = share, StageText = Loca.Text(m_Session.IsPreparingGraphics ? "connect.preparing" : "connect.building"), StageDetails = Loca.Text("connect.percent", (int)(share * 100)),
                 ModsResult = loaded == 0 ? Loca.Text("connect.mods_here") : Loca.Text("connect.mods_loaded", Megabytes(loaded)),
             };
         }
