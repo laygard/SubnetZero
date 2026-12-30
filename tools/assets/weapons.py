@@ -38,7 +38,7 @@ def surfaces():
         "shell": surface("polymer", (0.036, 0.040, 0.036), 0.6, 0.0, 0.5, (0.11, 0.115, 0.105), bump=0.0001, bump_scale=1200, rounding=0.0008, touch=0.7),
         "bottle": surface("glass", (0.055, 0.022, 0.006), 0.08, 0.0, 0.2, (0.12, 0.06, 0.03)),
         "fuel": surface("glass", (0.022, 0.009, 0.003), 0.1, 0.0),
-        "cloth": surface("cloth", (0.42, 0.38, 0.30), 0.95, 0.0, 0.5, (0.2, 0.16, 0.11), bump=0.0005, bump_scale=700, rounding=0.0006, touch=0.3),
+        "cloth": surface("cloth", (0.24, 0.205, 0.15), 0.95, 0.0, 0.5, (0.11, 0.085, 0.055), bump=0.0005, bump_scale=700, rounding=0.0006, touch=0.3),
         "tape": surface("tape", (0.13, 0.135, 0.14), 0.45, 0.0, 0.5, (0.25, 0.25, 0.25), bump=0.0001, bump_scale=500),
         "smoke": surface("glass", (0.05, 0.042, 0.03), 0.22, 0.0, 0.4, (0.12, 0.11, 0.09), rounding=0.0006, touch=0.5),
         "blued": surface("metal", (0.026, 0.029, 0.037), 0.29, 0.85, 0.7, (0.42, 0.42, 0.43), bump=0.00002, pattern="brushed", rounding=0.0006, touch=0.3),

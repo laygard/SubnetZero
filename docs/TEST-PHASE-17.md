@@ -15,4 +15,4 @@ Woher du das Spiel bekommst, steht in der [Anleitung zu Phase 1](TEST-PHASE-1.md
 | 9 | Eine Sprengladung neben einem Haus zünden | Auch Fenster um die Ecke bekommen Risse |
 | 10 | Im Pegelturm ins Wasser schauen | Streifen, Schmutz und Einschläge liegen unter der Wasserfläche |
 | 11 | Fässer, Tanks und Rohre im Güterhof und in Borgo ansehen | Sie sind rund |
-| 12 | Im Taktik-Modus einmal als Angreifer und einmal als Verteidiger den Kaufladen öffnen | Angreifer bekommen Boar R7 und Lynx R8, Verteidiger Kestrel R5 und Sparrowhawk V8 |
+| 12 | Im Taktik-Modus einmal als Angreifer und einmal als Verteidiger den Kaufladen öffnen | Angreifer: Finch 9 zum Start, Midge 45, Owl A1, Boar R7, Lynx R8, Goshawk A2, Brandflasche. Verteidiger: Owlet 9 zum Start, Moth 9, Jackdaw B2, Kestrel R5, Nightjar S4, Sparrowhawk V8, Buzzard D8, Brandgranate. F3 bis F7 zeigen auf jeder Seite deren eigene Waffen und Preise |

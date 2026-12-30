@@ -3,7 +3,7 @@
 **Deutsch**
 
 - **Neue Figuren**: fünf Verteidiger mit eigener Ausrüstung und vier maskierte Angreifer, in jedem Team sieht jeder anders aus
-- **Eigene Waffen je Seite**: Die Boar R7 im AK-Stil ist neu gebaut, und die Angreifer haben ein eigenes Gewehr mit Zielfernrohr, die Lynx R8
+- **Eigene Waffen je Seite**: Angreifer und Verteidiger haben eigene Startpistolen, Maschinenpistolen, Gewehre und Scharfschützengewehre, zwölf davon neu gebaut nach bekannten Vorbildern. Neu sind die Lynx R8 mit Zielfernrohr und die Brandflasche. Fertige Ausrüstungen nehmen immer die Waffen der eigenen Seite
 - **Grafikmenü**: Jeder Teil des Bildes lässt sich einzeln einstellen, die Qualität stellt weiter alles auf einmal ein
 - **Mehr Bilder pro Sekunde mit FSR 2.2 und FSR 1**, auf Grafikkarten aller Hersteller
 - **Weniger Grafikspeicher**: Kleinere Texturen gelten jetzt auch für Gegenstände und Figuren
@@ -16,7 +16,7 @@
 **English**
 
 - **New characters**: five defenders with gear of their own and four masked attackers, everybody in a team looks different
-- **Weapons for each side**: the AK-style Boar R7 is built again, and the attackers have a scoped rifle of their own, the Lynx R8
+- **Weapons for each side**: attackers and defenders have their own start pistols, submachine guns, rifles and sniper rifles, twelve of them built again after well-known models. New are the scoped Lynx R8 and the fire bottle. Loadouts always take the weapons of your own side
 - **Graphics menu**: every part of the picture has its own setting, the quality still sets everything at once
 - **More frames per second with FSR 2.2 and FSR 1**, on graphics cards of all makers
 - **Less graphics memory**: smaller textures now also apply to objects and characters
