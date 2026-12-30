@@ -4,5 +4,7 @@
   "model": "assets/props/vase_blue.glb",
   "size": [0.255, 0.439, 0.255],
   "health": 15,
-  "material": "ceramic"
+  "material": "ceramic",
+  "kilos": 2.5,
+  "round": "y"
 }

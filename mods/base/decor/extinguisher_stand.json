@@ -4,5 +4,6 @@
   "model": "assets/props/extinguisher_stand.glb",
   "size": [0.28, 0.659, 0.367],
   "health": 40,
-  "material": "metal"
+  "material": "metal",
+  "kilos": 9
 }

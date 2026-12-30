@@ -5,5 +5,6 @@
   "size": [0.35, 0.32, 0.28],
   "health": 20,
   "material": "cardboard",
-  "color": "#33506e"
+  "color": "#33506e",
+  "kilos": 4
 }

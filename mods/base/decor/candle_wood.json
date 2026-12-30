@@ -4,5 +4,7 @@
   "model": "assets/props/candle_wood.glb",
   "size": [0.097, 0.22, 0.099],
   "health": 12,
-  "material": "wood"
+  "material": "wood",
+  "kilos": 0.3,
+  "round": "y"
 }

@@ -4,5 +4,7 @@
   "model": "assets/props/oil_lamp.glb",
   "size": [0.176, 0.414, 0.176],
   "health": 15,
-  "material": "ceramic"
+  "material": "ceramic",
+  "kilos": 1,
+  "round": "y"
 }

@@ -4,5 +4,6 @@
   "model": "assets/props/vice.glb",
   "size": [0.2, 0.285, 0.396],
   "health": 60,
-  "material": "metal"
+  "material": "metal",
+  "kilos": 12
 }

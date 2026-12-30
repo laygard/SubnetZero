@@ -4,5 +4,6 @@
   "model": "assets/props/hand_truck.glb",
   "size": [0.593, 1.402, 0.693],
   "health": 60,
-  "material": "metal"
+  "material": "metal",
+  "kilos": 11
 }

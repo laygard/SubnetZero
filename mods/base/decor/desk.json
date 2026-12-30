@@ -4,5 +4,6 @@
   "model": "assets/props/desk.glb",
   "size": [1.4, 0.74, 0.7],
   "health": 90,
-  "material": "metal"
+  "material": "metal",
+  "kilos": 38
 }

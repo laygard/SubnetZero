@@ -121,6 +121,55 @@ public sealed record DecorInfo
     [JsonIgnore]
     public bool LiesInWater => !FloatsUpright && Size[1] > MathF.Min(Size[0], Size[2]) * 1.3f;
 
+    /// <summary>What it weighs. Without it the game takes what is usual for the material and the size.</summary>
+    public float? Kilos { get; init; }
+
+    /// <summary>The axis it is round about, so that it rolls: "x", "y" or "z". "y" for a barrel that stands upright.</summary>
+    public string? Round { get; init; }
+
+    /// <summary>True for something that is fastened: it breaks at its place, but no shot and no explosion moves it.</summary>
+    public bool Fastened { get; init; }
+
+    /// <summary>Whether a push can move it.</summary>
+    [JsonIgnore]
+    public bool CanMove => IsLoose && !Fastened;
+
+    /// <summary>Metal does not fall to pieces. It stays, bent and full of holes.</summary>
+    [JsonIgnore]
+    public bool StaysAsWreck => CanMove && Kind == DecorMaterial.Metal && Explosive is null;
+
+    /// <summary>Meters per second at which it breaks when it hits the ground, or infinity.</summary>
+    [JsonIgnore]
+    public float BreaksAtSpeed => !CanMove || Explosive is not null ? float.PositiveInfinity : Kind switch
+    {
+        DecorMaterial.Glass => 2.2f,
+        DecorMaterial.Ceramic => 2.8f,
+        _ => float.PositiveInfinity,
+    };
+
+    [JsonIgnore]
+    public TumbleShape TumbleShape => m_Shape ??= new TumbleShape(Extent, Round switch { "x" => 0, "y" => 1, "z" => 2, _ => -1 }, Kilos ?? UsualKilos, Kind switch
+    {
+        DecorMaterial.Plastic => 0.35f,
+        DecorMaterial.Metal => 0.25f,
+        DecorMaterial.Wood => 0.2f,
+        DecorMaterial.Cardboard or DecorMaterial.Plant => 0.05f,
+        _ => 0.12f,
+    });
+
+    private TumbleShape? m_Shape;
+
+    /// <summary>Most things are hollow or have legs, so they weigh far less than a block of their size.</summary>
+    private float UsualKilos => Math.Clamp(Extent.X * Extent.Y * Extent.Z * Kind switch
+    {
+        DecorMaterial.Metal => 90,
+        DecorMaterial.Glass => 350,
+        DecorMaterial.Ceramic => 250,
+        DecorMaterial.Wood => 60,
+        DecorMaterial.Plastic => 30,
+        _ => 40,
+    }, 0.1f, 80);
+
     /// <summary>What players and bullets collide with. Only for things that stand on a map, scripts cannot add them.</summary>
     public IReadOnlyList<SolidInfo>? Solids { get; init; }
 
@@ -191,6 +240,16 @@ public sealed record DecorInfo
         if (Health is < 1 or > 100_000)
         {
             return "'health' must be between 1 and 100000";
+        }
+
+        if (Kilos is not null && !(Kilos is >= 0.05f and <= 2000))
+        {
+            return "'kilos' must be between 0.05 and 2000";
+        }
+
+        if (Round is not (null or "x" or "y" or "z"))
+        {
+            return "'round' must be 'x', 'y' or 'z'";
         }
 
         if (!(Floats is >= 0 and <= 1) || (Floats > 0 && IsSolid))

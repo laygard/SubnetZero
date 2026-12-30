@@ -4,5 +4,7 @@
   "model": "assets/props/jar_small.glb",
   "size": [0.31, 0.42, 0.34],
   "health": 20,
-  "material": "ceramic"
+  "material": "ceramic",
+  "kilos": 3,
+  "round": "y"
 }
