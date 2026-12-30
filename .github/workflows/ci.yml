@@ -152,6 +152,12 @@ jobs:
             --rendering-method gl_compatibility --windowed --resolution 960x540 \
             -- --autotest mods --code-mod "$PWD/examples/example_streak/bin/example_streak" --screenshots "$PWD/screenshots" > shots-mods.log 2>&1
           grep -hE -A2 "AUTOTEST|screenshot|layout|ERROR" shots-*.log
+      # A shader with a mistake is drawn in white and nothing else fails.
+      - name: Every shader can be translated
+        run: |
+          set -euo pipefail
+          ls shots-*.log
+          ! grep -h -B 2 -A 3 "SHADER ERROR" shots-*.log
       - uses: actions/upload-artifact@v7
         with:
           name: screenshots
@@ -264,6 +270,12 @@ jobs:
               -- --autotest $role --quality ${{ matrix.quality }} --screenshots "$PWD/screenshots/${{ matrix.folder }}" > shots-$role.log 2>&1 || tail -n 5 shots-$role.log
           done
           grep -hE -A3 "Vulkan|AUTOTEST|screenshot|ERROR" shots-*.log
+      # A shader with a mistake is drawn in white and nothing else fails.
+      - name: Every shader can be translated
+        run: |
+          set -euo pipefail
+          ls shots-*.log
+          ! grep -h -B 2 -A 3 "SHADER ERROR" shots-*.log
       - uses: actions/upload-artifact@v7
         with:
           name: screenshots-${{ strategy.job-index }}

@@ -218,7 +218,7 @@ public sealed partial class GrassField : Node3D
         var material = new ShaderMaterial
         {
             ResourceName = "grass",
-            Shader = new Shader { Code = Code.Replace("{0}", smooth ? ", alpha_to_coverage" : "").Replace("{1}", smooth ? "#define SMOOTH_EDGES" : "") },
+            Shader = new Shader { Code = Code.Replace("{0}", smooth ? ", alpha_to_coverage" : "").Replace("{1}", smooth ? "#define SMOOTH_EDGES\n" : "") },
         };
         material.SetShaderParameter("albedo_map", blades!);
         material.SetShaderParameter("reach", Reach);
