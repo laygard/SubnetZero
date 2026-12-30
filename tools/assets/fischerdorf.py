@@ -22,7 +22,7 @@ from map_plan import Plan
 from map_finish import canopy, countryside, drop_empty, Weather, fractal, landscape, mix, tuft
 from fischerdorf_rooms import ROOMS, STAIRCASE, inside
 from geometry import quads, unit
-from map_scenery import (ROOF, RUBBLE, SAND, SETTS, STUCCO, TILES, arch, bench, cloth, dome, gabled, leaf_cards, tree, water)
+from map_scenery import (ROOF, RUBBLE, SAND, SETTS, STUCCO, TILES, arch, bench, cloth, cypress, dome, gabled, leaf_cards, tree, water)
 
 surroundings.CHIMNEY = STUCCO
 
@@ -788,7 +788,7 @@ def ends():
         else:
             chains(*across(-17.5, -11.4), UPPER)
             low_end(*across(-11.4, -6.3), UPPER, 52)
-            edges.picket_fence(*across(-5.9, 1), 1.1, LANE, tint=(200, 206, 210), missing=0.12, broken=0.16, paint=(120, 160, 176))
+            edges.picket_fence(*across(-5.9, 1), 1.1, LANE, tint=(176, 168, 156), missing=0.12, broken=0.16, paint=(128, 176, 196), wood=kit.BOARDS)
             net_fence(*across(6, 12.2), QUAY)
             edges.rails(*across(12.2, 16.9), 1.05, QUAY, (92, 100, 104), (0.5, 0.96), broken=(2,), radius=0.026, post=1.2, material=METAL)
         mesh.group = "far"
@@ -974,7 +974,8 @@ def surroundings():
     for i in range(16):
         x, z = random.uniform(-64, 64), random.choice([-46, -59, -72])
         y = {-46: 5, -59: 9.5, -72: 14.5}[int(z)]
-        mesh.lathe((x, y, z), (0, 1, 0), [(0, 0.2), (1.0, 0.2), (1.0, 0.75), (3.5, 0.95), (7.5, 0.45), (9.2, 0.03)], "base:grass", (110, 128, 88), 7)
+        # The green of the hills behind the twigs saves a material.
+        cypress(x, z, y, random.uniform(7.5, 10), core="far", dense=12)
     # Lighthouse at the end of a mole in the east
     mesh.box((60, -4, 28), (92, 1.6, 34), RUBBLE, shade(STONE, 0.85), 0.2, 4)
     mesh.lathe((86, 1.6, 31), (0, 1, 0), [(0, 2.5), (1, 2.5), (1, 2.1), (14, 1.5), (14, 2.1), (14.5, 2.1), (14.5, 1.1), (16.6, 1.1), (16.6, 1.4), (17.8, 0.1)], STUCCO, WHITEWASH, 22)

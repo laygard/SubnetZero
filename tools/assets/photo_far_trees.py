@@ -113,13 +113,17 @@ def sheet(folder, target, *names):
             views.append((to_linear(color[..., :3]), color[..., 3], shade[..., 0], normal[..., :3] * 2 - 1))
         # The map brings the color of the leaves, the picture says how single ones differ from it. Wood stays brown.
         paints = []
-        green = [np.clip((c[..., 1] / np.maximum(c[..., 2], 1e-4) - 1.6) / 1.2, 0, 1) * (c[..., 1] > c[..., 0] * 0.95) for c, *_ in views]
+        # Needles are closer to the brown of wood than leaves.
+        needles = name.startswith("pine")
+        soft, least = (0.4, 0.8) if needles else (1.2, 0.95)
+        green = [np.clip((c[..., 1] / np.maximum(c[..., 2], 1e-4) - 1.6) / soft, 0, 1) * (c[..., 1] > c[..., 0] * least) for c, *_ in views]
+        usual = np.array((1.0, 0.96, 0.44) if needles else (1.0, 1.18, 0.22))
+        usual /= usual @ LUMA
         light = [c @ LUMA for c, *_ in views]
         leaf, wood = (sum((bright * share * (alpha > 0.9)).sum() for bright, share, (_, alpha, *_) in zip(light, shares, views)) / sum((share * (alpha > 0.9)).sum() for share, (_, alpha, *_) in zip(shares, views))
                       for shares in (green, [1 - g for g in green]))
         for bright, share, (color, *_) in zip(light, green, views):
             hue = color / np.maximum(bright, 1e-4)[..., None]
-            usual = np.array((1.0, 1.18, 0.22)) / (np.array((1.0, 1.18, 0.22)) @ LUMA)
             leaves = np.clip(bright / leaf, 0.3, 1.9)[..., None] * np.clip(1 + 0.3 * (hue / usual - 1), 0.7, 1.4)
             paints.append(leaves * share[..., None] + np.clip(bright / wood, 0.3, 2.0)[..., None] * WOOD / TINT * (1 - share[..., None]))
         print(name, "leaves", round(leaf, 3), "wood", round(wood, 3))

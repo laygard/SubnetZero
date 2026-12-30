@@ -20,8 +20,8 @@ from map_kit import mesh
 
 CELL, HALF, TALL = 0.5, 0.4, 1.8
 RUN = 5.5  # meters per second
-# Rows of the pictures of far trees: first those with leaves, then one with needles
-LEAFY, CONIFERS = 2, 0
+# Rows of the pictures of far trees: first those with leaves, then those with needles
+LEAFY, CONIFERS = 2, 2
 
 
 def forest(trees):
@@ -30,11 +30,24 @@ def forest(trees):
     rows = []
     for x, y, z, size, conifer, tint in trees:
         own = plants.own_numbers(x, z, 10)
-        kind = CONIFERS if conifer else int(own.integers(0, LEAFY))
+        # Pines are slender and grow far above the trees with leaves.
+        size *= 1.6 if conifer else 1
+        kind = LEAFY + int(own.integers(0, CONIFERS)) if conifer else int(own.integers(0, LEAFY))
         rows.append(json.dumps([round(float(x), 1), round(float(y), 1), round(float(z), 1), round(float(size), 1), kind, int(own.integers(0, 360)), tints.index(tint)]))
     lines = ",\n".join("    " + ", ".join(rows[i:i + 6]) for i in range(0, len(rows), 6))
     names = json.dumps(["#%02x%02x%02x" % tint for tint in tints])
     return f'  "forest": {{"look": "base:far_trees", "tints": {names}, "trees": [\n{lines}\n  ]}}'
+
+
+def put_forest(path):
+    """For maps whose file is written by hand: puts the trees into it, in place of the old ones."""
+    with open(path, encoding="utf-8") as file:
+        text = file.read()
+    text = re.sub(r'^  "forest": \{.*?^  \]\},\n', "", text, flags=re.MULTILINE | re.DOTALL)
+    text = text.replace('  "boxes": [', forest(plants.FOREST) + ',\n  "boxes": [', 1)
+    json.loads(text)
+    with open(path, "w", encoding="utf-8", newline="\n") as file:
+        file.write(text)
 
 
 class Plan:
