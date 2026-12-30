@@ -185,7 +185,7 @@ public sealed partial class GameServer : IScriptWorld
     {
         if (!m_FairPlaces.TryGetValue((count, distance, radius), out IReadOnlyList<Vector3>? places))
         {
-            m_Grid ??= new NavGrid(m_Map);
+            PrepareWays();
             m_FairPlaces[(count, distance, radius)] = places = FairPlaces.Find(m_Map, m_Grid, count, distance, radius);
         }
 
@@ -196,7 +196,7 @@ public sealed partial class GameServer : IScriptWorld
     {
         if (m_TeamPlaces is not { } known || known.Radius != radius)
         {
-            m_Grid ??= new NavGrid(m_Map);
+            PrepareWays();
             m_TeamPlaces = known = (radius, TeamPlaces.Find(m_Map, m_Grid, radius));
         }
 
@@ -245,19 +245,26 @@ public sealed partial class GameServer : IScriptWorld
 
     public IReadOnlyList<Vector3> FindPlaces(int count, float distance, string? zone = null)
     {
-        m_Grid ??= new NavGrid(m_Map);
+        PrepareWays();
         if (zone is not null)
         {
             return FindPlacesIn(zone, count, distance);
         }
 
+        IReadOnlyList<Vector3> places = m_Grid.Places;
+        if (Plan is not null)
+        {
+            float water = WaterWithin(SpawnAheadSeconds) - DampMeters;
+            places = places.Where(place => place.Y > water).ToList();
+        }
+
         var found = new List<Vector3>();
         // With too many wishes for a small map the distance shrinks.
-        for (float apart = distance; found.Count < count && m_Grid.Places.Count > 0; apart = apart < 0.5f ? 0 : apart * 0.6f)
+        for (float apart = distance; found.Count < count && places.Count > 0; apart = apart < 0.5f ? 0 : apart * 0.6f)
         {
             for (int i = 0; i < count * 12 && found.Count < count; i++)
             {
-                Vector3 place = m_Grid.Places[m_Random.Next(m_Grid.Places.Count)];
+                Vector3 place = places[m_Random.Next(places.Count)];
                 if (found.All(other => Vector3.Distance(other, place) >= apart))
                 {
                     found.Add(place);
@@ -578,6 +585,7 @@ public sealed partial class GameServer : IScriptWorld
         session.Ready = true;
         SendTo(session, DescribeRules());
         SendTo(session, new PhaseMessage(m_PhaseName));
+        TellWater(session);
         foreach (Smoke smoke in m_Smokes.Where(smoke => smoke.EndTick > Tick))
         {
             SendTo(session, new SmokeMessage(smoke.Position, smoke.Radius, (smoke.EndTick - Tick) * m_TickSeconds));
@@ -589,6 +597,8 @@ public sealed partial class GameServer : IScriptWorld
         }
 
         SendDecor(session);
+        SendBreaches(session);
+        SendPanes(session);
         if (m_Actions.Count > 0)
         {
             SendTo(session, new ActionsMessage(m_Actions.ToList()));

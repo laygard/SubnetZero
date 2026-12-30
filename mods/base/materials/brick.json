@@ -1,5 +1,6 @@
 {
   "id": "base:brick",
+  "steps": "stone",
   "albedo": "assets/textures/brick_albedo.jpg",
   "normal": "assets/textures/brick_normal.jpg",
   "orm": "assets/textures/brick_orm.jpg",

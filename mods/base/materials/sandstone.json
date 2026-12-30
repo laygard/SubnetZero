@@ -1,5 +1,6 @@
 {
   "id": "base:sandstone",
+  "steps": "stone",
   "albedo": "assets/textures/sandstone_albedo.jpg",
   "normal": "assets/textures/sandstone_normal.jpg",
   "orm": "assets/textures/sandstone_orm.jpg",

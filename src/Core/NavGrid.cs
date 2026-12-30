@@ -29,6 +29,9 @@ public sealed class NavGrid
 
     // Places without a finger's breadth between body and wall. One can stand there, but only just get in.
     private readonly List<bool> m_Tight = [];
+
+    // Places right beside a drop that nobody climbs back from, such as a shaft. No way may cut the corner there.
+    private readonly bool[] m_Edge;
     private readonly List<(int Node, float Cost)[]> m_Links = [];
     private readonly bool[] m_Reachable;
 
@@ -42,9 +45,10 @@ public sealed class NavGrid
     public NavGrid(GameMap map)
     {
         FindPlaces(map);
+        m_Edge = Enumerable.Range(0, m_Nodes.Count).Select(node => IsBesideDrop(map, m_Nodes[node])).ToArray();
         for (int i = 0; i < m_Nodes.Count; i++)
         {
-            m_Links.Add(FindLinks(i).ToArray());
+            m_Links.Add(FindLinks(map, i).ToArray());
         }
 
         m_Costs = new float[m_Nodes.Count];
@@ -178,7 +182,7 @@ public sealed class NavGrid
             foreach (int node in At(point))
             {
                 float difference = m_Nodes[node].Y - height;
-                if (!m_Tight[node] && difference is < 0.3f and > -0.6f && (next is null || m_Nodes[node].Y > next))
+                if (!m_Tight[node] && !m_Edge[node] && difference is < 0.3f and > -0.6f && (next is null || m_Nodes[node].Y > next))
                 {
                     next = m_Nodes[node].Y;
                 }
@@ -211,7 +215,8 @@ public sealed class NavGrid
     {
         foreach (int node in m_Cells.GetValueOrDefault((x, z)) ?? [])
         {
-            if (m_Nodes[node].Y - height < 0.3f)
+            // A floor further down belongs to another storey and says nothing about a wall up here.
+            if (m_Nodes[node].Y - height is < 0.3f and > -MaxDrop - 0.1f)
             {
                 return true;
             }
@@ -272,7 +277,7 @@ public sealed class NavGrid
         }
     }
 
-    private IEnumerable<(int Node, float Cost)> FindLinks(int node)
+    private IEnumerable<(int Node, float Cost)> FindLinks(GameMap map, int node)
     {
         Vector3 here = m_Nodes[node];
         (int x, int z) = CellOf(here);
@@ -294,10 +299,30 @@ public sealed class NavGrid
                     continue;
                 }
 
+                // The ceiling of the storey below lies in between, or the one above is too low to jump.
+                if (MathF.Abs(climb) > MaxClimb && !IsOpen(map, climb < 0 ? m_Nodes[next] : here, MathF.Max(here.Y, m_Nodes[next].Y)))
+                {
+                    continue;
+                }
+
                 float length = CellSize * (diagonal ? 1.4142f : 1);
-                yield return (next, (length * (1 + narrow)) + (climb > MaxClimb ? JumpCost : MathF.Abs(climb)) + (m_Tight[next] ? TightCost : 0));
+                yield return (next, (length * (1 + narrow)) + (climb > MaxClimb ? JumpCost : MathF.Abs(climb)) + (m_Tight[next] || m_Edge[next] ? TightCost : 0));
             }
         }
+    }
+
+    private bool IsBesideDrop(GameMap map, Vector3 place)
+    {
+        (int x, int z) = CellOf(place);
+        return m_Directions.Any(way => !(m_Cells.GetValueOrDefault((x + way.X, z + way.Z)) ?? []).Any(node => m_Nodes[node].Y - place.Y is < MaxJump and > -MaxDrop - 0.1f)
+            && map.IsFree(PlayerState.BoundsAt(place + new Vector3(way.X * CellSize, Skin, way.Z * CellSize), PlayerState.CrouchingHeight)));
+    }
+
+    /// <summary>Whether a body fits everywhere between a place and a height above it.</summary>
+    private static bool IsOpen(GameMap map, Vector3 place, float top)
+    {
+        Aabb body = PlayerState.BoundsAt(place + new Vector3(0, Skin, 0), PlayerState.CrouchingHeight);
+        return map.IsFree(new Aabb(body.Min, body.Max with { Y = top + Skin + PlayerState.CrouchingHeight }));
     }
 
     /// <summary>Node of a cell at about the same height, or -1.</summary>

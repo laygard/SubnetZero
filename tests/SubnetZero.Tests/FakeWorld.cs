@@ -208,6 +208,10 @@ internal sealed class FakeWorld : IScriptWorld
     {
     }
 
+    public float Water { get; set; } = float.NegativeInfinity;
+
+    public float WaterWithin(float seconds) => Water;
+
     public void ClearField()
     {
         DroppedWeapons.Clear();

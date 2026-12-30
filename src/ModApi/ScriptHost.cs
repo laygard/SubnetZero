@@ -21,7 +21,7 @@ public sealed partial class ScriptHost
     [
         "MatchStart", "MatchEnd", "PhaseChanged", "PhaseEnded", "PlayerJoin", "PlayerLeave", "PlayerSpawn", "PlayerDamage", "PlayerDeath",
         "WeaponFired", "BuyRequest", "ItemBought", "WeaponPickup", "WeaponDropped", "UsePressed", "UseReleased", "ZoneEntered", "ZoneLeft", "ActionPressed", "ActionReleased", "EntityTouched", "EntityAlarmed",
-        "DecorDamage", "DecorBroken", "Tick",
+        "DecorDamage", "DecorBroken", "WallBroken", "Tick",
     ];
 
     private readonly IScriptWorld m_World;
@@ -366,6 +366,11 @@ public sealed partial class ScriptHost
             }
 
             return list;
+        });
+        Game("water_level", arguments =>
+        {
+            float level = m_World.WaterWithin((float)Math.Clamp(arguments.Length > 0 ? LuaLibrary.Number(state, arguments, 0, "water_level") : 0, 0, 3600));
+            return float.IsFinite(level) ? (double)level : null;
         });
         Game("fair_places", arguments =>
         {

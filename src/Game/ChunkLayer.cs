@@ -40,6 +40,28 @@ public sealed partial class ChunkLayer : MultiMeshInstance3D
         m_Busy = true;
     }
 
+    /// <summary>What lies in this place falls again, because the ground below it may be gone.</summary>
+    /// <param name="ground">Finds the ground below a point. Without any the piece disappears.</param>
+    public void Drop(Aabb place, Func<Vector3, Vector3?> ground)
+    {
+        for (int i = 0; i < Multimesh.VisibleInstanceCount; i++)
+        {
+            (_, Vector3 to, Basis turn, _) = m_Falling[i];
+            if (!place.HasPoint(to))
+            {
+                continue;
+            }
+
+            float height = turn.Scale.Y * 0.32f;
+            Vector3 low = ground(to) ?? (to + (Vector3.Down * 100));
+            if (to.Y - height - low.Y > 0.03f)
+            {
+                m_Falling[i] = (to, low + (Vector3.Up * height), turn, m_Now);
+                m_Busy = true;
+            }
+        }
+    }
+
     public void Clear()
     {
         Multimesh.VisibleInstanceCount = 0;
@@ -101,7 +123,7 @@ public sealed partial class ChunkLayer : MultiMeshInstance3D
         }
 
         ArrayMesh mesh = tool.Commit();
-        mesh.SurfaceSetMaterial(0, new StandardMaterial3D { VertexColorUseAsAlbedo = true, Roughness = 0.95f });
+        mesh.SurfaceSetMaterial(0, new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 0.95f });
         return mesh;
     }
 }

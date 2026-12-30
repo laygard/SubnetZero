@@ -11,6 +11,9 @@ public enum HitZone : byte
     Stomach = 2,
     Chest = 3,
     Head = 4,
+
+    /// <summary>No part of the body: the air ran out below the surface.</summary>
+    Drowned = 5,
 }
 
 /// <summary>Where a player stood at a certain moment.</summary>
@@ -36,18 +39,41 @@ public static class HitTest
     /// <summary>Loss when the full penetration of a weapon is used up.</summary>
     private const float WorstPenetrationLoss = 0.7f;
 
-    /// <summary>Follows one bullet or pellet through thin cover until it hits a player or stops.</summary>
-    public static TraceResult Trace(GameMap map, Vector3 origin, Vector3 direction, Weapon weapon, IReadOnlyList<PlayerPose> targets)
+    /// <summary>Share of the damage that is left after one meter of water.</summary>
+    private const float KeptPerMeterOfWater = 0.55f;
+
+    /// <summary>A bullet stops after so many meters of water.</summary>
+    private const float WaterReach = 6;
+
+    /// <summary>Meters of the first part of a way that lie below the surface.</summary>
+    private static float MetersInWater(Vector3 origin, Vector3 direction, float distance, float water)
     {
+        float end = origin.Y + (direction.Y * distance);
+        float low = MathF.Min(origin.Y, end), high = MathF.Max(origin.Y, end);
+        return low >= water ? 0 : high <= water ? distance : distance * (water - low) / (high - low);
+    }
+
+    /// <summary>Follows one bullet or pellet through thin cover until it hits a player or stops.</summary>
+    public static TraceResult Trace(GameMap map, Vector3 origin, Vector3 direction, Weapon weapon, IReadOnlyList<PlayerPose> targets, float water = float.NegativeInfinity)
+    {
+        float wet = MetersInWater(origin, direction, weapon.Range, water);
+        if (wet > WaterReach)
+        {
+            float dry = origin.Y > water ? (origin.Y - water) / -direction.Y : 0;
+            // From below it leaves the water again and could fly on, but not after such a long way.
+            weapon = weapon with { Range = dry + WaterReach };
+        }
+
+        float Kept(float distance) => wet > 0 ? MathF.Pow(KeptPerMeterOfWater, MetersInWater(origin, direction, distance, water)) : 1;
         float penetrationLeft = weapon.PenetrationMeters;
         float start = 0;
         while (true)
         {
-            (float wall, float thickness) = NextWall(map, origin, direction, start, weapon.Range);
+            (float wall, float thickness, float density) = NextWall(map, origin, direction, start, weapon.Range);
             if (FindShield(origin, direction, start, wall, targets) is (PlayerPose carrier, float plate, Vector2 point)
                 && FindPlayer(origin, direction, start, plate, targets) is null)
             {
-                float left = weapon.Damage * MathF.Pow(weapon.DamageKeptPer25m, plate / 25f);
+                float left = weapon.Damage * MathF.Pow(weapon.DamageKeptPer25m, plate / 25f) * Kept(plate);
                 return new TraceResult(origin + (direction * plate), 0, HitZone.None, left, carrier.PlayerId, point);
             }
 
@@ -55,16 +81,16 @@ public static class HitTest
             {
                 float used = weapon.PenetrationMeters > 0 ? 1 - (penetrationLeft / weapon.PenetrationMeters) : 0;
                 float damage = weapon.Damage * MathF.Pow(weapon.DamageKeptPer25m, distance / 25f)
-                    * (1 - (used * WorstPenetrationLoss)) * Multiplier(zone, weapon);
+                    * (1 - (used * WorstPenetrationLoss)) * Multiplier(zone, weapon) * Kept(distance);
                 return new TraceResult(origin + (direction * distance), player.PlayerId, zone, damage);
             }
 
-            if (wall >= weapon.Range || thickness > penetrationLeft)
+            if (wall >= weapon.Range || thickness * density > penetrationLeft)
             {
                 return new TraceResult(origin + (direction * MathF.Min(wall, weapon.Range)), 0, HitZone.None, 0);
             }
 
-            penetrationLeft -= thickness;
+            penetrationLeft -= thickness * density;
             start = wall + thickness + 0.001f;
         }
     }
@@ -73,7 +99,7 @@ public static class HitTest
     public static (float Distance, ushort PlayerId) Raycast(
         GameMap map, Vector3 origin, Vector3 direction, float range, IReadOnlyList<PlayerPose> targets)
     {
-        (float wall, _) = NextWall(map, origin, direction, 0, range);
+        (float wall, _, _) = NextWall(map, origin, direction, 0, range);
         wall = FindShield(origin, direction, 0, wall, targets) is (_, float plate, _) ? plate : wall;
         return FindPlayer(origin, direction, 0, wall, targets) is (PlayerPose player, _, float distance)
             ? (distance, player.PlayerId) : (MathF.Min(wall, range), (ushort)0);
@@ -114,10 +140,11 @@ public static class HitTest
         _ => 1,
     };
 
-    private static (float Distance, float Thickness) NextWall(GameMap map, Vector3 origin, Vector3 direction, float from, float range)
+    private static (float Distance, float Thickness, float Density) NextWall(GameMap map, Vector3 origin, Vector3 direction, float from, float range)
     {
         float nearest = range;
         float thickness = float.MaxValue;
+        float density = 1;
         foreach (MapBox box in map.Boxes)
         {
             if (box.Bounds.Intersect(origin, direction) is not (float near, float far) || far <= from)
@@ -136,10 +163,11 @@ public static class HitTest
             {
                 nearest = MathF.Max(near, from);
                 thickness = box.Build == BoxBuild.Block ? float.MaxValue : far - nearest;
+                density = box.Density;
             }
         }
 
-        return (nearest, thickness);
+        return (nearest, thickness, density);
     }
 
     private static (PlayerPose Player, HitZone Zone, float Distance)? FindPlayer(
