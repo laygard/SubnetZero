@@ -31,7 +31,10 @@ public static class PaintedSurface
             float scale = longest > 0.0 ? inversesqrt(longest) : 0.0;
             // y goes up in the picture, the texture coordinate goes down
             NORMAL = normalize(base * sqrt(max(0.05, 1.0 - dot(slope, slope))) + (right * slope.x - down * slope.y) * scale);
-            ALBEDO = paint.rgb * COLOR.rgb;
+            // What has a color of its own, such as bricks, keeps it, and the map only makes it brighter or darker.
+            float most = max(paint.r, max(paint.g, paint.b));
+            float own = smoothstep(0.25, 0.5, (most - min(paint.r, min(paint.g, paint.b))) / max(most, 0.001));
+            ALBEDO = paint.rgb * mix(COLOR.rgb, vec3(dot(COLOR.rgb, vec3(0.2126, 0.7152, 0.0722))), own);
             ALPHA = paint.a * COLOR.a;
             ROUGHNESS = orm.g;
             METALLIC = orm.b;

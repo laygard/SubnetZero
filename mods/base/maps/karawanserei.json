@@ -2,7 +2,11 @@
   "id": "base:karawanserei",
   "nameKey": "map.karawanserei",
   "model": "assets/maps/karawanserei.glb",
-  "light": {"sunHeight": 38, "sunYaw": -52, "sunColor": "#ffdcae", "sunEnergy": 1.75, "ambient": 1.1, "zenithColor": "#3a6aa6", "horizonColor": "#dccfb4", "clouds": 0.12, "hazeColor": "#d3c3a4", "haze": 1.8, "lamps": [{"position": [-5.0, 2.41, -7.0], "range": 7}]},
+  "light": {"sky": "assets/textures/sky_clouds.ktx2", "skyLight": 0.35, "sunHeight": 38, "sunYaw": -52, "sunColor": "#ffdcae", "sunEnergy": 1.75, "ambient": 1.1, "zenithColor": "#3a6aa6", "horizonColor": "#dccfb4", "clouds": 0.12, "hazeColor": "#d3c3a4", "haze": 1.8, "lamps": [{"position": [-5.0, 2.41, -7.0], "range": 7}]},
+  "looks": {
+    "base:concrete": "base:concrete_photo", "base:stucco": "base:stucco_clay_photo", "base:sand": "base:sand_photo", "base:metal": "base:metal_photo",
+    "base:rubble": "base:rubble_photo", "base:paving": "base:paving_photo", "base:crate": "base:planks_photo", "wear": "base:wear_photo"
+  },
   "boxes": [
     {"center": [0, -1, -24.75], "size": [80, 2, 10.5], "material": "base:concrete", "visible": false},
     {"center": [-26.75, -1, -16.25], "size": [26.5, 2, 6.5], "material": "base:concrete", "visible": false},

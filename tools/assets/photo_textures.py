@@ -8,6 +8,7 @@ The corners of the map models carry colors that are multiplied with these pictur
 calculated one it replaces. Nobody sees more or less on a map because of it, only the structure is a real one.
 """
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -46,7 +47,7 @@ SURFACES = {
 }
 # Light stones in the dark would glitter while walking: how much of what is brighter than the average stays, and how much of the relief
 CALM = {"asphalt_photo": (0.35, 0.65), "asphalt_old_photo": (0.6, 0.8)}
-RELIEF = ("brick_photo", "setts_photo", "roof_tiles_photo", "rubble_photo", "sandstone_photo", "paving_photo")
+RELIEF = ("brick_photo", "setts_photo", "roof_tiles_photo", "rubble_photo", "paving_photo")
 
 
 def to_linear(image):
@@ -114,6 +115,10 @@ def encode(picture, path, color, folder):
                     "--uastc-rdo", "--uastc-rdo-l", "3" if color else "2", "--zstd", "19", source, path], check=True)
     if color:
         hide_curve(path)
+    # Already in the format of the graphics cards, so that nothing has to be converted while a map loads. That takes a tenth of the time.
+    finished = os.path.join(folder, "finished.ktx2")
+    subprocess.run(["ktx", "transcode", "--target", "bc7", "--zstd", "19", path, finished], check=True)
+    shutil.move(finished, path)
 
 
 def main():

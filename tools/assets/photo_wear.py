@@ -1,8 +1,9 @@
 """Makes the sheet with traces of time (see wear_sheet() in decals.py) again from photographs, in twice the size and with relief.
 
-Usage: python photo_wear.py <folder with the pictures of photo_textures.py> <output folder> <unpacked AsphaltDamageSet001> [preview.png]
+Usage: python photo_wear.py <folder with the pictures of photo_textures.py> <output folder> [preview.png]
 The places on the sheet stay the same, so every map can use it with "looks": { "wear": "base:wear_photo" } without a new model.
-All tones stay light and grey, because the maps give them the color of their stone.
+All tones stay light and grey, because the maps give them the color of their stone. Only bricks have their own color, the one of
+base:brick_photo. PaintedSurface.cs takes just the brightness from the map for them.
 """
 import os
 import sys
@@ -14,7 +15,7 @@ from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import decals  # noqa: E402
 import textures  # noqa: E402
-from photo_textures import blur, encode, read, to_linear, to_srgb  # noqa: E402
+from photo_textures import OLD, SURFACES, blur, encode, read, recolor, to_linear, to_srgb  # noqa: E402
 
 CELL = 256
 
@@ -25,14 +26,21 @@ def stretch(name):
 
 
 class Photo:
-    """A cut out of a photographed surface in grey."""
+    """A cut out of a photographed surface, in grey or in the colors of a finished one of photo_textures.py."""
 
-    def __init__(self, folder, name, meters, tone, contrast=1.0):
+    def __init__(self, folder, name, meters, tone, contrast=1.0, surface=None):
         path = os.path.join(folder, f"polyhaven-{name}-")
         grey = to_linear(read(path + "diffuse.jpg")) @ (0.2126, 0.7152, 0.0722)
         grey = (grey / grey.mean()) ** contrast
         goal = to_linear(np.array(tone / 255.0))
         self.tone = to_srgb(grey / grey.mean() * goal)
+        if surface:
+            _, old, own_color, stains, contrast, _ = SURFACES[surface]
+            goal = to_linear(read(os.path.join(OLD, f"{old}_albedo.jpg"))).mean((0, 1))
+            # The corners of the maps darken it to about half.
+            self.tone = to_srgb(2 * to_linear(recolor(read(path + "diffuse.jpg"), goal, own_color, stains, contrast)))
+        else:
+            self.tone = np.repeat(self.tone[..., None], 3, 2) * (1, 0.975, 0.94)
         self.normal = read(path + "nor_gl.jpg") * 2 - 1
         self.rough = read(path + "arm.jpg")[..., 1]
         self.meters = meters
@@ -76,7 +84,7 @@ def main():
     sheet, orm = grow(old, "RGBA").copy(), grow(old_orm, "RGB").copy()
     normal = np.zeros((size, size, 3))
     normal[..., 2] = 1
-    brick, mixed = Photo(source, "red_brick", 1.4, 158, 0.9), Photo(source, "mixed_brick_wall", 1.7, 158, 0.9)
+    brick = Photo(source, "red_brick", 1.4, 158, surface="brick_photo")
     gravel, stones = Photo(source, "granular_concrete", 2.4, 176, 1.2), Photo(source, "square_cobblestone", 2.0, 128, 1.0)
 
     def put(name, photo, meters, inside, depth, left=0.1, top=0.1, relief=6.0):
@@ -90,8 +98,8 @@ def main():
         above = np.roll(soft, 7, 0)
         shade = 1 - 0.5 * np.clip(inside - above, 0, 1) - 0.22 * (1 - depth)
         rim = np.clip(np.roll(inside, -3, 0) - inside, 0, 1)
-        tone = np.clip(tone * shade, 0, 1)
-        sheet[rows, columns, :3] = (tone[..., None] * (1, 0.975, 0.94)) * (1 - rim[..., None]) + rim[..., None] * 0.82
+        tone = np.clip(tone * shade[..., None], 0, 1)
+        sheet[rows, columns, :3] = tone * (1 - rim[..., None]) + rim[..., None] * 0.82
         sheet[rows, columns, 3] = np.clip(inside, 0, 1)
         dx, dy = (np.roll(soft, -1, 1) - np.roll(soft, 1, 1)) * relief, (np.roll(soft, -1, 0) - np.roll(soft, 1, 0)) * relief
         merged = np.dstack([bumps[..., 0] + dx * 0.5, bumps[..., 1] - dy * 0.5, np.maximum(bumps[..., 2], 0.2)])
@@ -105,31 +113,21 @@ def main():
         return rows.stop - rows.start, columns.stop - columns.start
 
     put("loss_1", brick, 1.0, *hollow(shape_of("loss_1"), 1201), left=0.12, top=0.3)
-    put("loss_2", mixed, 1.0, *hollow(shape_of("loss_2"), 1211, 0.66), left=0.5, top=0.1)
+    put("loss_2", brick, 1.0, *hollow(shape_of("loss_2"), 1211, 0.66), left=0.5, top=0.1)
     put("loss_3", gravel, 0.9, *hollow(shape_of("loss_3"), 1224, 0.5, 0.75), left=0.3, top=0.6)
     rows, columns = stretch("repair")
     put("repair", stones, 1.6, sheet[rows, columns, 3].copy(), np.ones(shape_of("repair")), left=0.05, top=0.02, relief=2.0)
     for name, left in (("edge_1", 0.2), ("edge_2", 0.7)):
         rows, columns = stretch(name)
         put(name, gravel, 1.2, np.clip(sheet[rows, columns, 3] / 0.97, 0, 1), np.ones(shape_of(name)), left=left, relief=5.0)
-    # Cracks from a photographed road, twice and turned
-    def damage(kind, mode):
-        picture = Image.open(os.path.join(sys.argv[3], f"AsphaltDamageSet001_2K-JPG_{kind}.jpg")).convert(mode).crop((1169, 1096, 1841, 1448))
-        return np.asarray(picture.resize((500, 262), Image.LANCZOS), dtype=float) / 255
-    rows, columns = stretch("crackle")
-    cracks = np.zeros(shape_of("crackle"))
-    cracks[4:266, 6:506] = damage("Opacity", "L")
-    cracks[246:508, 6:506] = np.maximum(cracks[246:508, 6:506], damage("Opacity", "L")[::-1, ::-1])
-    sheet[rows, columns, :3] = (0.2, 0.18, 0.16)
-    sheet[rows, columns, 3] = cracks * 0.7
     os.makedirs(target, exist_ok=True)
     with tempfile.TemporaryDirectory() as folder:
         encode(sheet, os.path.join(target, "wear_photo_albedo.ktx2"), True, folder)
         encode(normal * 0.5 + 0.5, os.path.join(target, "wear_photo_normal.ktx2"), False, folder)
         encode(orm, os.path.join(target, "wear_photo_orm.ktx2"), False, folder)
-    if len(sys.argv) > 4:
+    if len(sys.argv) > 3:
         back = np.array((0.36, 0.44, 0.36))
-        Image.fromarray(((sheet[..., :3] * sheet[..., 3:] + back * (1 - sheet[..., 3:])).clip(0, 1) * 255).astype(np.uint8)).save(sys.argv[4])
+        Image.fromarray(((sheet[..., :3] * sheet[..., 3:] + back * (1 - sheet[..., 3:])).clip(0, 1) * 255).astype(np.uint8)).save(sys.argv[3])
 
 
 if __name__ == "__main__":
