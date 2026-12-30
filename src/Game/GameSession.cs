@@ -74,6 +74,9 @@ public sealed partial class GameSession : Node3D
 
     // Its own player, so that the next hit does not cut off the joke.
     private readonly AudioStreamPlayer m_Headshot = new() { MaxPolyphony = 2, VolumeDb = -8 };
+
+    // Several seconds long, and shots go on meanwhile.
+    private readonly AudioStreamPlayer m_Fanfare = new() { VolumeDb = -8 };
     private readonly string m_HostInfo = "";
     private InputButtons m_Tapped;
     private double m_TickTime;
@@ -160,7 +163,7 @@ public sealed partial class GameSession : Node3D
     public void Wade(Vector3 place) => m_World.Wade(place);
 
     public IReadOnlyList<string> FindSilentSounds() => m_Client.Weapons.All.SelectMany(weapon => weapon.Sounds.Values.SelectMany(files => files)).Concat(WorldView.Sounds)
-        .Concat([.. m_HitSounds, .. m_KillSounds, .. HeadshotSounds.AllFiles, .. m_HurtSounds, "base:assets/sounds/fire_start.ogg", "base:assets/sounds/menu.ogg"])
+        .Concat([.. m_HitSounds, .. m_KillSounds, .. HeadshotSounds.AllFiles, .. FanfareSounds.AllFiles, .. m_HurtSounds, "base:assets/sounds/fire_start.ogg", "base:assets/sounds/menu.ogg"])
         .Distinct().Where(file => m_Assets!.Sound(file) is not AudioStream sound || sound.GetLength() < 0.05).ToList();
 
     /// <summary>A menu of a mod wants to be shown.</summary>
@@ -203,6 +206,7 @@ public sealed partial class GameSession : Node3D
         AddChild(m_Handling);
         AddChild(m_Feedback);
         AddChild(m_Headshot);
+        AddChild(m_Fanfare);
         var layer = new CanvasLayer();
         AddChild(layer);
         layer.AddChild(m_Hud);
@@ -420,6 +424,13 @@ public sealed partial class GameSession : Node3D
                     break;
                 case MenuMessage menu:
                     MenuRequested?.Invoke(menu);
+                    break;
+                case SoundMessage sound when FanfareSounds.IsFanfare(sound.File):
+                    if (m_Assets!.AnyOf(FanfareSounds.FilesOf(m_Settings.FanfareSound)) is AudioStream fanfare)
+                    {
+                        Play(m_Fanfare, fanfare);
+                    }
+
                     break;
                 case SoundMessage sound when m_Assets!.Sound(sound.File) is AudioStream stream:
                     Play(m_Feedback, stream);

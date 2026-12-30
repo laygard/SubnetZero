@@ -4,6 +4,7 @@
 
 - **Neuer Modus Infektion**: Zuerst jagen nur wenige Zombies. Wen sie treffen, der steht als Zombie wieder auf, und wer zuletzt übrig bleibt, gewinnt die Runde. Dazu gehören vier Zombie-Figuren
 - **Lustige Kopftreffer-Klänge**, wählbar unter Optionen, Allgemein
+- **Fanfare** für das Team, das eine Flagge erobert: sieben zur Wahl unter Optionen, Allgemein
 - **Alles bewegt sich**: Sonnenschirme, Markisen, Planen, Wäsche, Kabel, Zäune und Pflanzen schwingen im Wind, Explosionen drücken sie kurz weg. Bilder und Uhren hängen danach schief. Unter „Grafik“ lässt es sich einstellen
 - **Sachen schwimmen**: Im Pegelturm steigen Kisten und Möbel mit dem Wasser, im Freibad und im Hafen treiben Schwimmringe und Bojen
 - **Kill-Cam**: Eine farbige Linie zeigt den Weg der tödlichen Kugel, daneben steht der Schusswinkel
@@ -22,6 +23,7 @@
 
 - **New mode Infection**: only a few zombies hunt at first. Whoever they hit gets up again as a zombie, and the last survivor wins the round. It comes with four zombie figures
 - **Funny headshot sounds**, to choose under Options, General
+- **A fanfare** for the team that captures a flag: seven to choose from under Options, General
 - **Everything moves**: parasols, awnings, tarps, laundry, cables, fences and plants swing in the wind, and explosions push them away for a moment. Pictures and clocks hang askew afterwards. There is a setting for it under "Graphics"
 - **Things float**: crates and furniture rise with the water in the tower, rings and buoys drift in the pool and the harbour
 - **Kill cam**: a coloured line shows the way of the deadly bullet, with the angle of the shot next to it

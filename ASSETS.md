@@ -56,6 +56,10 @@ Shots, empty clicks and the moving parts while reloading of pistols, submachine 
 
 Pitch, strength and echo are changed, and some weapons are mixed from two recordings. The weapons of the game are invented and do not represent the recorded ones.
 
+## Fanfares
+
+`mods/base/assets/sounds/fanfare_*.ogg` are played by `tools/assets/fanfares.py` on single notes of trumpet, horn, trombone, timpani, snare and cymbals from the [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) by Versilian Studios, commit `52ceb8232052f43e60090dbdccc6eff7d0252ac2`, released as CC0 1.0 (`LICENSE` in that repository). `fanfare_stadium` also has "Crowd Cheer II" by FoolBoyMedia (https://freesound.org/s/397435/, CC0 1.0, copy in RezAIT00/rezsfx). `fanfare_retro` is calculated. The tunes are written for the game, except `fanfare_tell`: the overture to "Guillaume Tell" by Gioachino Rossini, 1829, public domain.
+
 ## Steps and landings
 
 `mods/base/assets/sounds/step_*.ogg` and `land_*.ogg` are mixed by `tools/assets/step_sounds.py` from recordings by Nox_Sound on Freesound (https://freesound.org/people/Nox_Sound/), released as CC0 1.0: numbers 490951 (hard dirty ground, wading), 530384 (gritty stones), 543685 (wood), 548384 (mud), 556002 (gravel), 556042 (grass), 558472 (rock), 564893 (wet sand) and 496420 (leaves), each at `https://freesound.org/s/<number>/`. Used were the single footfalls cut from them in https://github.com/hoffspot/conquest, commit `2d73b28ff1641c5fe14bc90f699077dbe5b1b79a`, folder `client/sounds`. The ringing of metal, the hollow sound of boards and plastic and the click of tiles are calculated and lie on top of a recording.

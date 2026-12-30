@@ -418,8 +418,8 @@ internal sealed class FakeWorld : IScriptWorld
             Texts.AddRange(items);
         }
 
-        public void PlaySound(string file, float volume)
-        {
-        }
+        public List<string> Sounds { get; } = [];
+
+        public void PlaySound(string file, float volume) => Sounds.Add(file);
     }
 }

@@ -36,6 +36,7 @@ internal static class FlagTests
         world.Run(0.3);
         Check.That(world.GetTeamScore(1) == 1 && blue.Worn.Count == 0 && world.Markers[RedFlag] is { Player: 0, Status: "" } && world.Markers[RedFlag].Position == m_Red, "one point, and the flag is home again");
         Check.That(world.Banners.Contains("flag.captured_1|A") && !world.Markers.ContainsKey("base:home_2") && blue.HudLines["base:flag"].Length == 0, "announced and tidied up");
+        Check.That(blue.Sounds.Contains("base:assets/sounds/fanfare_royal.ogg") && !red.Sounds.Contains("base:assets/sounds/fanfare_royal.ogg"), "a fanfare for the team that has the point");
         Done(world);
     }
 
