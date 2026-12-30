@@ -907,7 +907,7 @@ public sealed partial class WorldView : Node3D
 
             bool friend = client.Session.HasTeams && player.Team == client.Team;
             string name = client.Roster.FirstOrDefault(entry => entry.PlayerId == player.PlayerId).Name ?? "";
-            figure.Show(player, client.Weapons, client.GetCosmetics(player.PlayerId), disguiseOf is null ? client.GetDisguise(player.PlayerId) : disguiseOf(player.PlayerId), name, friend, delta, disguiseOf is null ? client.GetSize(player.PlayerId) : player.Size);
+            figure.Show(player, client.Weapons, client.GetCosmetics(player.PlayerId), disguiseOf is null ? client.GetDisguise(player.PlayerId) : disguiseOf(player.PlayerId), name, friend, delta, disguiseOf is null ? client.GetSize(player.PlayerId) : player.Size, client.Session.Movement.ReloadTime);
             figure.Wear(disguiseOf is null ? client.GetWorn(player.PlayerId) : player.Worn);
             figure.Visible &= player.PlayerId != hidden;
             if (!player.Alive && figure.Lives && LayDown(figure, player.PlayerId, client, own: false))
@@ -938,7 +938,7 @@ public sealed partial class WorldView : Node3D
         }
 
         Cosmetics cosmetics = client.GetCosmetics(self.PlayerId);
-        m_Self?.Show(self, client.Weapons, cosmetics, client.GetDisguise(self.PlayerId), "", friend: false, delta, client.GetSize(self.PlayerId));
+        m_Self?.Show(self, client.Weapons, cosmetics, client.GetDisguise(self.PlayerId), "", friend: false, delta, client.GetSize(self.PlayerId), client.Session.Movement.ReloadTime);
         m_Self?.Wear(client.GetWorn(self.PlayerId));
         if (m_Self is not null)
         {

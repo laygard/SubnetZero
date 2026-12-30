@@ -18,7 +18,7 @@ public sealed partial class AutoTest
         new()
         {
             ServerName = "Feierabend", ModeId = "base:capture_the_flag", MapId = "base:borgo", Bots = 8, PowerUps = 6, Traps = 4, MapRotation = ["base:borgo", "base:wadi", "base:switch"],
-            Rules = new Dictionary<string, double> { ["flag_captures"] = 5, ["speed"] = 120, ["gravity"] = 60, ["headshot_only"] = 1, ["time_of_day"] = TimeOfDay.Night },
+            Rules = new Dictionary<string, double> { ["flag_captures"] = 5, ["speed"] = 120, ["gravity"] = 60, ["headshot_only"] = 1, ["reload_time"] = 70, ["time_of_day"] = TimeOfDay.Night },
         },
         new() { ServerName = "Nur Taktik", ModeId = "base:tactical", MapId = "base:wadi", Password = "geheim", Bots = 10, BotsFillUp = false, BotSkill = 2, Rules = new Dictionary<string, double> { ["start_money"] = 5000 } },
         new()
@@ -28,7 +28,7 @@ public sealed partial class AutoTest
             Rules = new Dictionary<string, double>
             {
                 ["flag_captures"] = 5, ["speed"] = 120, ["gravity"] = 60, ["jump"] = 150, ["headshot_only"] = 1, ["time_of_day"] = TimeOfDay.Night, ["max_health"] = 250, ["respawn_time"] = 9,
-                ["spawn_protection"] = 7, ["friendly_fire"] = 1, ["balance_teams"] = 0, ["tactical_reload"] = 1, ["fall_damage"] = 3, ["breakable_walls"] = 0, ["power_up_time"] = 25, ["funny_hits"] = 1,
+                ["spawn_protection"] = 7, ["friendly_fire"] = 1, ["balance_teams"] = 0, ["tactical_reload"] = 1, ["reload_time"] = 70, ["fall_damage"] = 3, ["breakable_walls"] = 0, ["power_up_time"] = 25, ["funny_hits"] = 1,
                 ["animals"] = 0, ["water_speed"] = 200, ["air_time"] = 30, ["kill_cam"] = 2, ["kill_cam_time"] = 6,
             },
         },
@@ -57,7 +57,7 @@ public sealed partial class AutoTest
             (() => SelectLine("Nur Taktik"), () => m_Main.Connecting.HasProblem && m_Main.Connecting.ShownRules.Any(rule => rule.Name == Loca.Text(Setting("start_money"))), "password"),
             (() => Press(Godot.Key.Escape), () => m_Main.Menu.IsOpen, "back"),
             (m_Main.ShowFindMenu, () => m_Main.Menu.ShownText.Contains("Feierabend"), "list-again"),
-            (() => SelectLine("Feierabend"), () => m_Main.Session?.Client.KnownSession is not null && screen().Contains(Shown("rules.power_ups", "6")) && screen().Contains(Shown("rules.speed", "120")), "loading"),
+            (() => SelectLine("Feierabend"), () => m_Main.Session?.Client.KnownSession is not null && screen().Contains(Shown("rules.power_ups", "6")) && screen().Contains(Shown("rules.speed", "120")) && screen().Contains(Shown("rules.reload_time", "70")), "loading"),
             // Stays there until the player has read it. The server does not let anybody shoot at them so long.
             (() => { }, () => screen().Contains($"[{Loca.Text("connect.ok")}]") && m_Main.Session?.WaitsForPlayer == true, "rules"),
             (() => m_NextModStep = m_Time + 3, () => screen().Contains($"[{Loca.Text("connect.ok")}]") && m_Main.Session!.Client.Life == 0, "rules-stay"),

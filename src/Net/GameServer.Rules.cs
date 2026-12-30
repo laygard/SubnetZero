@@ -155,9 +155,10 @@ public sealed partial class GameServer
         get
         {
             float tactical = Settings.TacticalReload ? Math.Max(Settings.EmptyReloadExtra, 0.001f) : 0;
+            float time = Settings.ReloadTime / 100;
             MovementSettings usual = Settings.Movement;
-            return m_Gravity < 0 && usual.TacticalReload == tactical ? usual
-                : usual with { Gravity = usual.Gravity * (m_Gravity < 0 ? 1 : m_Gravities[m_Gravity].Factor), TacticalReload = tactical };
+            return m_Gravity < 0 && usual.TacticalReload == tactical && usual.ReloadTime == time ? usual
+                : usual with { Gravity = usual.Gravity * (m_Gravity < 0 ? 1 : m_Gravities[m_Gravity].Factor), TacticalReload = tactical, ReloadTime = time };
         }
     }
 

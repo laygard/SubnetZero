@@ -80,7 +80,7 @@ public sealed partial class HudLoadout : HudPart
         m_AmmoColor = left == 0 ? HudTheme.Critical : left <= few && weapon.Magazine > 2 ? HudTheme.Low : HudTheme.Text;
         m_MagazineShare = shoots ? left / (float)weapon.Magazine : 0;
         m_MagazineBlocks = shoots ? Math.Min(MostBlocks, weapon.Magazine) : 0;
-        m_ReloadShare = reloading && weapon.ReloadSeconds > 0 ? Math.Clamp(1 - (state.ReloadTicks / (float)WeaponHandling.ReloadTicksOf(weapon, state.Active.Magazine, client.Session.Movement.TacticalReload, client.Session.TickRate)), 0, 1) : 0;
+        m_ReloadShare = reloading && weapon.ReloadSeconds > 0 ? Math.Clamp(1 - (state.ReloadTicks / (float)WeaponHandling.ReloadTicksOf(weapon, state.Active.Magazine, client.Session.Movement, client.Session.TickRate)), 0, 1) : 0;
         Set(m_Name, Loca.Text(weapon.NameKey), HudTheme.Text);
         Set(m_Mode, reloading ? Loca.Text("game.reloading") : FireMode ?? ModeOf(weapon), reloading ? HudTheme.Accent : HudTheme.Dim);
         Set(m_Magazine, shoots ? $"{left}" : "", m_AmmoColor);

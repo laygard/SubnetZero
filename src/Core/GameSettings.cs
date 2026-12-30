@@ -20,6 +20,9 @@ public sealed record MovementSettings
     /// both sides have to calculate with it in the same way. The server fills it in.
     /// </summary>
     public float TacticalReload { get; init; }
+
+    /// <summary>Factor for the time every reload takes. The server fills it in from <see cref="GameSettings.ReloadTime"/>, for the same reason.</summary>
+    public float ReloadTime { get; init; } = 1;
 }
 
 /// <summary>All rules of a match. 32 players is a default, not a technical limit.</summary>
@@ -105,6 +108,9 @@ public sealed record GameSettings
     /// <summary>Bullets only hurt at the head. Knives and explosions work as always.</summary>
     public bool HeadshotOnly { get; init; }
 
+    /// <summary>Percent of the time that the weapons themselves name for reloading. Hands and sounds follow it.</summary>
+    public float ReloadTime { get; init; } = 90;
+
     /// <summary>The rounds left in a dropped magazine are lost, and an empty weapon takes longer to reload than one with a round in the chamber.</summary>
     public bool TacticalReload { get; init; }
 
@@ -169,6 +175,7 @@ public sealed record GameSettings
             PowerUpSeconds = Math.Clamp(PowerUpSeconds, 3f, 60f),
             FunnyHitsDamage = Math.Clamp(FunnyHitsDamage, 1f, 100f),
             FunnyHitsSeconds = Math.Clamp(FunnyHitsSeconds, 1f, 30f),
+            ReloadTime = Math.Clamp(ReloadTime, 50f, 200f),
             WaterSpeed = Math.Clamp(WaterSpeed, 25f, 400f),
             AirSeconds = Math.Clamp(AirSeconds, 3f, 60f),
             DrownSeconds = Math.Clamp(DrownSeconds, 1f, 60f),

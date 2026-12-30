@@ -28,3 +28,12 @@ Woher du das Spiel bekommst, steht in der [Anleitung zu Phase 1](TEST-PHASE-1.md
 | 6 | Einem laufenden Spiel an einem zweiten Rechner beitreten | Nach „OK“ fragt das Spiel nicht nach einem Team. Du steigst als Zombie ein |
 | 7 | Zu zweit ohne Bots spielen | Es geht: einer jagt, der andere überlebt. In der nächsten Runde ist der andere der Zombie |
 | 8 | Mit möglichst vielen Leuten und Bots spielen | Sind die Runden zu kurz oder zu lang? „Spieler je erstem Zombie“, „Rundenzeit“ und „Treffer bis zur Infektion“ stehen gleich vor dem Start |
+
+## Klang, Kill-Cam, Regeln
+
+| Nr. | Schritt | Erwartet |
+|:---:|---|---|
+| 1 | Unter Optionen, Allgemein den „Kopftreffer-Klang“ durchgehen | Jeder Klang ist sofort zu hören. Im Spiel kommt er nur beim eigenen Kopftreffer |
+| 2 | Sich von einem Bot erschießen lassen und die Kill-Cam ansehen | Eine farbige Linie zeigt den Weg der Kugel, neben der Namenstafel steht der Schusswinkel. Bei Messer, Klauen und Granaten gibt es keine Linie |
+| 3 | In „Alle Regeln“ die Nachladezeit auf 50 und auf 200 Prozent stellen | Hände, Klang und Anzeige passen zur neuen Dauer |
+| 4 | Ein Spiel mit Power-ups auf zwei Maps ansehen | Sie erscheinen verteilt an wechselnden Stellen, die zu Fuß zu erreichen sind |

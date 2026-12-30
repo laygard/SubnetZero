@@ -40,7 +40,7 @@ public sealed partial class Main
             Loca.SetLanguage(m_Settings.Language);
         }),
         SlideItem("options.volume", m_Settings.Volume, 0, 1, 0.05f, Percent, value => m_Settings.Volume = value),
-        ChoiceItem("options.headshot", [.. HeadshotSounds.Choices.Select(choice => Loca.Text($"headshot.{choice}"))], HeadshotSounds.IndexOf(m_Settings.HeadshotSound), index =>
+        ChoiceItem("options.headshot", [.. HeadshotSounds.NameKeys.Select(key => Loca.Text(key))], HeadshotSounds.IndexOf(m_Settings.HeadshotSound), index =>
         {
             m_Settings.HeadshotSound = HeadshotSounds.Choices[index];
             PlayHeadshotSample();

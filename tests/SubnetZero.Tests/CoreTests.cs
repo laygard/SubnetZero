@@ -280,7 +280,7 @@ public static class CoreTests
         Check.That(Reload(ref used, tactical) == normal && used.Primary is { Magazine: 30, Reserve: 60 }, $"the 12 rounds are lost, got {used.Primary}");
         PlayerState empty = Left("base:rifle_allround", 0, 90);
         // Holding an empty weapon reloads by itself, so the whole time is what counts.
-        int longer = WeaponHandling.ReloadTicksOf(Rifle, 0, tactical.TacticalReload, 64);
+        int longer = WeaponHandling.ReloadTicksOf(Rifle, 0, tactical, 64);
         Fire(ref empty, InputButtons.None, 1, movement: tactical);
         Check.That(empty.ReloadTicks == longer && longer > normal && longer < normal * 1.2f, $"empty takes a little longer: {longer} and {normal}");
         PlayerState last = Left("base:rifle_allround", 12, 10);

@@ -364,6 +364,8 @@
   "rules.animals_help": "Chickens run around on some maps. They are in nobody's way, stop no bullets and flee from shots with a cackle.",
   "rules.headshot_only": "Headshots only",
   "rules.headshot_only_help": "Bullets only hurt at the head. Knives, grenades and projectiles work as always.",
+  "rules.reload_time": "Reload time (%)",
+  "rules.reload_time_help": "Counts for all weapons and all players. 90 is normal, 50 reloads fastest, 200 slowest.",
   "rules.tactical_reload": "Tactical reloading",
   "rules.tactical_reload_help": "Whoever drops a magazine that is not empty loses the rounds in it. An empty weapon takes a little longer to reload than one with a round in the chamber. Weapons loaded round by round stay as they are.",
   "rules.fall_damage": "Fall damage",
