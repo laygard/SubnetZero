@@ -6,7 +6,7 @@
   "looks": {
     "base:concrete": "base:concrete_photo", "base:stucco": "base:stucco_clay_photo", "base:metal": "base:metal_photo", "base:rock": "base:rock_photo",
     "base:rubble": "base:rubble_photo", "base:sandstone": "base:sandstone_photo", "base:paving": "base:paving_photo", "base:pale_sand": "base:pale_sand_photo",
-    "base:crate": "base:planks_photo", "wear": "base:wear_photo"
+    "base:crate": "base:planks_photo", "leaves": "base:leaves_photo", "wear": "base:wear_photo"
   },
   "boxes": [
     {"center": [0, -1.4, -31], "size": [76, 2.8, 6], "material": "base:concrete", "visible": false},
@@ -522,6 +522,9 @@
     {"kind": "brick", "center": [26.45, 1.15, 16.45], "size": [0.5, 2.3, 2.0]},
     {"kind": "brick", "center": [-29.25, 1.2, -5.25], "size": [0.5, 2.4, 2.4]},
     {"kind": "wood", "center": [13.0, 2.65, -26.5], "size": [1.7, 0.3, 1.7]}
+  ],
+  "scenery": [
+    {"type": "base:van", "position": [47.5, 0.0, -1.2], "yaw": -98, "paint": "#788385"}
   ],
   "spawns": [
     {"position": [-36.6, 0, -9.4], "yaw": 270, "group": "attack"},

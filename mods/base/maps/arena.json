@@ -185,7 +185,8 @@
     {"model": "assets/details/road_barrier.glb", "position": [7.86, 0, -27.55], "yaw": -2},
     {"model": "assets/details/road_barrier.glb", "position": [-26.6, 0, 12.0], "yaw": 90},
     {"model": "assets/details/road_barrier.glb", "position": [-26.56, 0, 13.62], "yaw": 93},
-    {"model": "assets/details/road_barrier.glb", "position": [-26.6, 0, 15.24], "yaw": 90}
+    {"model": "assets/details/road_barrier.glb", "position": [-26.6, 0, 15.24], "yaw": 90},
+    {"model": "assets/details/covered_car.glb", "position": [-6.2, 0, -37.1], "yaw": 91}
   ],
   "boxes": [
     {"center": [-23.5, -0.5, 0], "size": [1, 1, 48], "material": "base:concrete", "visible": false},
@@ -281,6 +282,21 @@
     {"kind": "brick", "center": [-13, 1.25, 14.65], "size": [0.5, 2.5, 2.4]},
     {"kind": "brick", "center": [-11.2, 1.25, 16.25], "size": [2.3, 2.5, 0.5]},
     {"kind": "concrete", "center": [-8, 1.12, 12.3], "size": [0.5, 2.24, 2.4]}
+  ],
+  "scenery": [
+    {"type": "base:wreck", "position": [10.4, 0.0, -27.0], "yaw": -118},
+    {"type": "base:compact", "position": [-12.5, 0.0, -37.0], "yaw": -88, "paint": "#783028"},
+    {"type": "base:compact", "position": [16.5, 0.0, -36.8], "yaw": 90, "paint": "#989b9a"},
+    {"type": "base:van", "position": [24.0, 0.0, -37.0], "yaw": -90, "paint": "#3d4a5a"},
+    {"type": "base:compact", "position": [-34.0, 0.0, -30.2], "yaw": -87, "paint": "#6b6e5e"},
+    {"type": "base:lorry", "position": [37.0, 0.0, -30.6], "yaw": -86, "paint": "#4a5d70"},
+    {"type": "base:lorry", "position": [32.5, 0.0, -3.5], "yaw": -8, "paint": "#a5802a"},
+    {"type": "base:compact", "position": [-16.0, 0.0, 45.4], "yaw": -0, "paint": "#3a4a5d"},
+    {"type": "base:compact", "position": [-12.8, 0.0, 45.2], "yaw": 2, "paint": "#868276"},
+    {"type": "base:wreck", "position": [-6.0, 0.0, 45.4], "yaw": -2},
+    {"type": "base:compact", "position": [4.4, 0.0, 45.2], "yaw": 1, "paint": "#6a322a"},
+    {"type": "base:compact", "position": [12.0, 0.0, 33.0], "yaw": -76, "paint": "#465243"},
+    {"type": "base:wreck", "position": [-22.4, 0.0, 33.6], "yaw": 70}
   ],
   "spawns": [
     {"position": [-14, 0.02, -15], "yaw": 255},

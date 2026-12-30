@@ -216,7 +216,7 @@ public sealed partial class WorldView : Node3D
             yield return LoadStep.Next;
         }
 
-        var fixtures = new MapFixtures(map, assets);
+        var fixtures = new MapFixtures(map, assets, assets.Content.Decor);
         m_Map.AddChild(fixtures);
         m_Impacts.UseMap(map, model.Surfaces, assets.Content, assets.Water, fixtures);
         BuildFlood(map, assets, model.Surfaces);
@@ -262,7 +262,7 @@ public sealed partial class WorldView : Node3D
             yield return LoadStep.Next;
         }
 
-        m_Breaks = new WallBreaks(map, model.Walls, model.Surfaces, id => assets.Wall(map.LookOf(id), map.Light.Wet));
+        m_Breaks = new WallBreaks(map, model.Walls, model.Surfaces, id => assets.Wall(map.LookOf(id), map.Light.Wet), assets.BrickTones(map));
         m_Map.AddChild(m_Breaks);
         AddGlass(map, model);
         job.Finish(WeightOfModel);

@@ -245,7 +245,7 @@ Mit `armor` schützt sie. Ohne ist es ein einfacher Gegenstand, den Skripte mit 
 - Für 32 Spieler sollten es mindestens 32 Startpunkte sein.
 - Licht wird live berechnet. Vorberechnen ist nicht nötig.
 
-**Andere Oberflächen ohne neues Modell:** `"looks": { "base:brick": "base:brick_photo" }` in einer Map zeichnet jede Fläche `base:brick` mit einem anderen Material. Schritte, Einschüsse und Durchschlag richten sich weiter nach dem ursprünglichen. Die Materialien mit `_photo` sind aus Fotos entstanden. Auch bemalte Teile wie `wear` lassen sich so tauschen, dafür braucht das Material `"sheet": true` und ein Bild mit derselben Aufteilung.
+**Andere Oberflächen ohne neues Modell:** `"looks": { "base:brick": "base:brick_photo" }` in einer Map zeichnet jede Fläche `base:brick` mit einem anderen Material. Schritte, Einschüsse und Durchschlag richten sich weiter nach dem ursprünglichen. Die Materialien mit `_photo` sind aus Fotos entstanden. Bei den bemalten Teilen geht das nur für `wear` (Spuren der Zeit) und `leaves` (Laub). Dafür braucht das neue Material `"sheet": true` und ein Bild mit derselben Aufteilung.
 
 **Bilder auf dem Boden**, etwa Schlaglöcher, stehen in `overlays` (höchstens 64): `{ "look": "base:road_hole_1", "position": [5.5, 0, 9.5], "size": [3.4, 0.85], "yaw": 20 }`. `look` ist ein Material mit `"sheet": true`, `size` Breite und Länge in Metern. Sie ändern nur das Aussehen.
 
@@ -277,6 +277,8 @@ Die Zeit beginnt mit jeder Runde neu, also mit `game.clear_field()`, und steht s
   { "kind": "brick", "center": [12.2, 1.2, 2.75], "size": [0.4, 2.4, 2.4] }
 ]
 ```
+
+Ziegel (`brick`) brechen entlang der Fugen: eine Reihe ist 7 cm hoch, ein Ziegel 23,3 cm lang, gezählt vom Nullpunkt der Map. Ein eigenes Bild für `base:brick` passt am Lochrand genau, wenn es dieses Raster hat (wie `base:brick_photo`: 1,4 m mit 20 Reihen und 6 Ziegeln). Abgeplatzter Putz aus dem Bogen `wear` (`loss_1`, `loss_2`) gibt nur die Form vor und zeigt dieselbe Mauer. Lose Ziegel nehmen ihre Farben aus dem Bild.
 
 | Feld | Bedeutung |
 |---|---|
@@ -442,6 +444,8 @@ Mit `solids` wird aus der Dekoration etwas Festes, zum Beispiel ein Auto: Es ste
 | `game.restore_decor(id)` | Stellt ein Teil wieder hin, ohne Nummer alle |
 
 `game.clear_field()` stellt die ganze Dekoration wieder her und entfernt, was Skripte dazugestellt haben.
+
+**Hinter der Grenze**, wo niemand hinkommt, stehen Fahrzeuge in der Liste `scenery` der Map, mit denselben Feldern wie in `decor`. Sie sind nur Bild: ohne Kollision, ihre Scheiben bleiben ganz, und `yaw` darf jeder Winkel sein.
 
 ## Materialien
 

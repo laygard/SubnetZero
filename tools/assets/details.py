@@ -1,6 +1,6 @@
 """Puts small things for the eyes on a map: weeds where walls meet the ground, scanned things behind the border.
 
-Usage: python details.py [map ...]
+Usage: python details.py [map ...], with a Python that has bpy or mathutils
 Writes the list "details" of the map and nothing else. The same map always gets the same places.
 Weeds stay below knee height and close to a wall, so that nobody can hide in them.
 """
@@ -10,6 +10,10 @@ import os
 import random
 import re
 import sys
+
+import numpy as np
+
+from check_backs import triangles
 
 MAPS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "mods", "base", "maps")
 HIGHEST = 0.34
@@ -24,12 +28,12 @@ ROOF = 14
 PLANS = {
     "arena": (46, [("utility_box", -25.6, -13.0, 90), ("utility_box", 26.0, 13.4, -90),
                    *(("road_barrier", 3.0 + 1.62 * i, -27.6 + 0.05 * (i % 2), 2 * (i % 3) - 2) for i in range(4)),
-                   *(("road_barrier", -26.6 + 0.04 * (i % 2), 12.0 + 1.62 * i, 90 + 3 * (i % 2)) for i in range(3))]),
-    "power_plant": (80, []),
+                   *(("road_barrier", -26.6 + 0.04 * (i % 2), 12.0 + 1.62 * i, 90 + 3 * (i % 2)) for i in range(3)), ("covered_car", -6.2, -37.1, 91)]),
+    "power_plant": (80, [("covered_car", 22.7, 53.5, 2), ("covered_car", 38.4, 53.3, 178)]),
     "fischerdorf": (75, []),
     "borgo": (75, []),
     "freibad": (55, []),
-    "freight_yard": (75, []),
+    "freight_yard": (75, [("covered_car", 21.6, -47.3, 181)]),
 }
 
 
@@ -37,7 +41,25 @@ def bounds(box):
     return [(c - s / 2, c + s / 2) for c, s in zip(box["center"], box["size"])]
 
 
-def places(boxes, count, rng):
+def roofs(model):
+    """Asks the model whether something hangs above a place. The collision has no roof where nobody gets to it."""
+    corners = np.concatenate([part for _, _, part in triangles(os.path.join(MAPS, "..", model))])
+    low, high = corners.min(1), corners.max(1)
+
+    def covered(x, y, z):
+        near = corners[(low[:, 0] < x) & (high[:, 0] > x) & (low[:, 2] < z) & (high[:, 2] > z) & (high[:, 1] > y + 1) & (low[:, 1] < y + ROOF)]
+        a, b, c = near[:, 0], near[:, 1], near[:, 2]
+        whole = (b[:, 0] - a[:, 0]) * (c[:, 2] - a[:, 2]) - (c[:, 0] - a[:, 0]) * (b[:, 2] - a[:, 2])
+        whole = np.where(abs(whole) < 1e-9, np.inf, whole)
+        v = ((x - a[:, 0]) * (c[:, 2] - a[:, 2]) - (c[:, 0] - a[:, 0]) * (z - a[:, 2])) / whole
+        w = ((b[:, 0] - a[:, 0]) * (z - a[:, 2]) - (x - a[:, 0]) * (b[:, 2] - a[:, 2])) / whole
+        height = a[:, 1] + v * (b[:, 1] - a[:, 1]) + w * (c[:, 1] - a[:, 1])
+        return bool(((v >= 0) & (w >= 0) & (v + w <= 1) & (abs(whole) < np.inf) & (height > y + 1) & (height < y + ROOF)).any())
+
+    return covered
+
+
+def places(boxes, count, rng, covered):
     """Clusters along the lower edges of everything that stands on the ground."""
     solid = [bounds(box) for box in boxes]
     grounds = [b for box, b in zip(boxes, solid) if box["material"].split(":")[1] in GROUNDS and min(b[0][1] - b[0][0], b[2][1] - b[2][0]) > 1]
@@ -71,7 +93,7 @@ def places(boxes, count, rng):
             away = 0.05 + abs(rng.gauss(0, 0.07))
             x, z = a[0] + (b[0] - a[0]) * along + out[0] * away, a[1] + (b[1] - a[1]) * along + out[1] * away
             y = ground(x, z, owners[number])
-            if y is not None:
+            if y is not None and not covered(x, y, z):
                 cluster.append((x, y, z))
         made += bool(cluster)
         yield from cluster
@@ -80,7 +102,7 @@ def places(boxes, count, rng):
 def details(name, data):
     count, things = PLANS[name]
     rng = random.Random(name)
-    for x, y, z in places(data["boxes"], count, rng):
+    for x, y, z in places(data["boxes"], count, rng, roofs(data["model"])):
         model, part, height, _ = rng.choices(WEEDS, [weed[3] for weed in WEEDS])[0]
         scale = min(HIGHEST / height, rng.uniform(0.8, 1.35) * (1.4 if height < 0.23 else 1))
         yield {"model": f"assets/details/{model}.glb", "part": f"{model}_{part}", "position": [round(x, 2), round(y, 2), round(z, 2)], "yaw": rng.randrange(360), "scale": round(scale, 2)}
@@ -93,7 +115,9 @@ def main():
         path = os.path.join(MAPS, f"{name}.json")
         with open(path, encoding="utf-8") as file:
             old = file.read()
-        made = list(details(name, json.loads(old)))
+        data = json.loads(old)
+        # What furnish.py put into the rooms stays.
+        made = list(details(name, data)) + [thing for thing in data.get("details", []) if not thing["model"].startswith("assets/details/")]
         text = re.sub(r'^  "details": \[\n.*?^  \],\n', "", old, flags=re.MULTILINE | re.DOTALL)
         lines = ",\n".join("    " + json.dumps(thing) for thing in made)
         text = text.replace('  "boxes": [', f'  "details": [\n{lines}\n  ],\n  "boxes": [', 1)

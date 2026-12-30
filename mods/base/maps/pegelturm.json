@@ -7,7 +7,8 @@
   "water": {"start": -0.4, "steps": [4.6, 9.6, 14.6, 19.6, 24.6], "last": 26.4},
   "looks": {
     "base:floor": "base:floor_photo", "base:brick": "base:brick_photo", "base:concrete": "base:concrete_photo", "base:stucco": "base:stucco_photo",
-    "base:metal": "base:metal_photo", "base:slabs": "base:slabs_photo", "base:crate": "base:planks_photo", "wear": "base:wear_photo"
+    "base:metal": "base:metal_photo", "base:slabs": "base:slabs_photo", "base:crate": "base:planks_photo", "leaves": "base:leaves_photo",
+    "wear": "base:wear_photo"
   },
   "boxes": [
     {"center": [0, -0.5, 0], "size": [36, 1, 36], "material": "base:concrete", "visible": false},
@@ -776,6 +777,18 @@
     {"center": [18.5, 18.5, 0], "size": [1, 43, 38], "material": "base:wall", "visible": false},
     {"center": [0, 18.5, -18.5], "size": [36, 43, 1], "material": "base:wall", "visible": false},
     {"center": [0, 18.5, 18.5], "size": [36, 43, 1], "material": "base:wall", "visible": false}
+  ],
+  "breaches": [
+    { "kind": "concrete", "center": [0, 1.2, -6.8], "size": [0.5, 2.4, 2.4] },
+    { "kind": "concrete", "center": [0, 1.2, 6.8], "size": [0.5, 2.4, 2.4] },
+    { "kind": "concrete", "center": [10.8, 1.15, 0], "size": [0.5, 2.3, 2.4] },
+    { "kind": "concrete", "center": [-10.8, 1.15, 0], "size": [0.5, 2.3, 2.4] },
+    { "kind": "brick", "center": [8.35, 6.2, -13.1], "size": [0.3, 2.4, 2.4] },
+    { "kind": "brick", "center": [-8.35, 6.2, 13.1], "size": [0.3, 2.4, 2.4] },
+    { "kind": "brick", "center": [-8.35, 11.2, -11.5], "size": [0.3, 2.4, 2.4] },
+    { "kind": "brick", "center": [8.35, 11.2, 11.5], "size": [0.3, 2.4, 2.4] },
+    { "kind": "brick", "center": [-8.35, 21.2, -13.3], "size": [0.3, 2.4, 2.4] },
+    { "kind": "brick", "center": [8.35, 21.2, 9.7], "size": [0.3, 2.4, 2] }
   ],
   "spawns": [
     {"position": [-16.6, 0, -3.3], "yaw": 270, "group": "attack"},

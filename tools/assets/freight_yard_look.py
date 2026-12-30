@@ -201,9 +201,9 @@ def surroundings():
     out.works_hall(-2, -84, 34, -58, 7, CLADDING, (190, 186, 172), "+z-x+x", 6, "gable", 0.05, 0.02, (0, 2, 4))
     water_tower(27, -47)
     with out.placed(-14.5, -46.5, 4):
-        out.lorry((68, 98, 138), (196, 190, 172))
+        out.lorry((68, 98, 138))
     with out.placed(-34, -36.5, 183):
-        out.lorry((172, 62, 48), (92, 104, 110))
+        out.lorry((172, 62, 48))
     for x, z, yaw, tint in ((12.4, -47.4, 90, (70, 88, 108)), (15.4, -47.2, 92, (190, 190, 186)), (18.4, -47.6, 89, (134, 58, 50))):
         with out.placed(x, z, yaw):
             out.car(tint)
@@ -212,7 +212,7 @@ def surroundings():
     out.works_hall(-58, 52, -14, 74, 8, BRICK, RED_BRICK, "-z+x", 5.5, "saw", 0.15, 0.05, (1, 4, 6))
     out.works_hall(-8, 56, 22, 78, 6.5, BRICK, shade(RED_BRICK, 0.92), "-z-x+x", 5, "gable", 0.15, 0.05, (0, 3, 5))
     with out.placed(2, 44, 178):
-        out.lorry((206, 158, 60), (126, 130, 122))
+        out.lorry((206, 158, 60))
     for x, z, yaw, y, tint in ((-9, 38.4, 2, 0, (164, 74, 54)), (-9.2, 38.4, 0, 2.6, (150, 148, 140)), (-16, 38.6, -1, 0, (74, 108, 138)), (18, 37.4, 90, 0, (106, 128, 92)), (21.4, 37.8, 91, 0, (178, 132, 66))):
         with out.placed(x, z, yaw, y):
             out.container(tint)
