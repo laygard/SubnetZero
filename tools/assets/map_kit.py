@@ -95,6 +95,15 @@ def shade(tint, factor):
     return tuple(min(255, v * factor) for v in tint)
 
 
+def keep(first=-1, hidden=False):
+    """The pieces from this number on stay whole, although parts of them lie inside of a body: they close gaps one can look into.
+
+    hidden: seen only through such a gap, so they need no fine net for light and stains.
+    """
+    for piece in mesh.pieces[first:]:
+        piece["keep"], piece["coarse"] = True, hidden
+
+
 def around(low, high):
     return [Face(low, high, side) for side in ("-x", "+x", "-z", "+z")]
 

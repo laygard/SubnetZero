@@ -615,6 +615,12 @@ def yard(x0, z0, x1, z1, material=ASPHALT, tint=(255, 255, 255), y=0.0, step=3.5
         piece["tint"] = piece["tint"] * (0.94 + 0.16 * fractal(p[:, 0], p[:, 2], 14, seed, 3))[:, None]
 
 
+def seam(x, z, y=-0.02, wide=4.0, material=ASPHALT, tint=(150, 148, 144)):
+    """Lies below the line where the ground of a map ends and that of its surroundings begins. x, z: half the size of the map."""
+    for x0, z0, x1, z1 in ((-x - wide, -z - wide, x + wide, -z + wide), (-x - wide, z - wide, x + wide, z + wide), (-x - wide, -z + wide, -x + wide, z - wide), (x - wide, -z + wide, x + wide, z - wide)):
+        mesh.sheet((x0, y, z1), (1, 0, 0), (0, 0, -1), x1 - x0, z1 - z0, material, tint)
+
+
 def wild(places, grass=6, tints=((126, 150, 84), (142, 156, 88), (112, 140, 84)), reach=1.5):
     """What grows where nobody mows any more: (x, z, height) of bushes, with high grass around them."""
     for i, (x, z, height) in enumerate(places):
