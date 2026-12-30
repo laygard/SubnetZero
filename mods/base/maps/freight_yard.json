@@ -3,6 +3,12 @@
   "nameKey": "map.freight_yard",
   "model": "assets/maps/freight_yard.glb",
   "light": {"sky": "assets/textures/sky_clouds.ktx2", "skyLight": 0.42, "wet": 0.3, "sunHeight": 33, "sunYaw": -48, "sunColor": "#ffe3bd", "sunEnergy": 1.7, "ambient": 1.05, "clouds": 0.5, "hazeColor": "#ccd2d6", "haze": 0.9, "lamps": [{"position": [24.2, 3.94, -17.4], "range": 7}, {"position": [31.8, 3.94, -17.4], "range": 7}, {"position": [-31.4, 4.54, -19.6], "range": 7}, {"position": [-31.4, 4.54, -11.7], "range": 7}, {"position": [-25.0, 4.54, -19.6], "range": 7}, {"position": [-25.0, 4.54, -11.7], "range": 7}, {"position": [-18.6, 4.54, -19.6], "range": 7}, {"position": [-18.6, 4.54, -11.7], "range": 7}, {"position": [-27.3, 4.44, 18.9], "range": 7}, {"position": [-20.9, 4.44, 18.9], "range": 7}, {"position": [-31.4, 4.54, -3.8], "range": 7}, {"position": [-25.0, 4.54, -3.8], "range": 7}, {"position": [-18.6, 4.54, -3.8], "range": 7}, {"position": [-33.7, 4.44, 18.9], "range": 7}, {"position": [-27.3, 4.44, 5.6], "range": 7}, {"position": [-20.9, 4.44, 5.6], "range": 7}, {"position": [-33.7, 4.44, 5.6], "range": 7}, {"position": [24.2, 3.94, -11.4], "range": 7}, {"position": [31.8, 3.94, -11.4], "range": 7}, {"position": [-27.3, 4.44, 10.2], "range": 7}, {"position": [-20.9, 4.44, 10.2], "range": 7}, {"position": [-27.3, 4.44, 14.6], "range": 7}, {"position": [-20.9, 4.44, 14.6], "range": 7}, {"position": [-33.7, 4.44, 10.2], "range": 7}, {"position": [-33.7, 4.44, 14.6], "range": 7}, {"position": [15.5, 2.79, -12.6], "range": 7}, {"position": [15.5, 2.79, -5.0], "range": 7}, {"position": [15.5, 2.79, -17.2], "range": 7}, {"position": [-2.0, 5.02, 2.6], "range": 7}, {"position": [-2.0, 5.02, -0.6], "range": 7}]},
+  "looks": {
+    "base:ballast": "base:ballast_photo", "base:asphalt": "base:asphalt_photo", "base:floor": "base:floor_photo", "base:brick": "base:brick_photo",
+    "base:concrete": "base:concrete_photo", "base:stucco": "base:stucco_photo", "base:metal": "base:metal_photo", "base:cladding": "base:cladding_photo",
+    "base:setts": "base:setts_photo", "base:roof_tiles": "base:roof_tiles_photo", "base:crate": "base:planks_photo", "leaves": "base:leaves_photo",
+    "far": "base:hills_photo", "cloth": "base:cloth_photo", "wear": "base:wear_photo"
+  },
   "details": [
     {"model": "assets/details/weed_dandelion.glb", "part": "weed_dandelion_3", "position": [-15.82, 0.0, -28.23], "yaw": 134, "scale": 1.19},
     {"model": "assets/details/weed_shrub.glb", "part": "weed_shrub_2", "position": [-30.19, 0.0, -25.38], "yaw": 153, "scale": 0.97},
@@ -219,14 +225,10 @@
     {"model": "assets/details/weed_dandelion.glb", "part": "weed_dandelion_1", "position": [8.07, 0.0, 29.35], "yaw": 212, "scale": 1.67},
     {"model": "assets/details/weed_dandelion.glb", "part": "weed_dandelion_1", "position": [8.13, 0.0, 29.06], "yaw": 155, "scale": 1.53},
     {"model": "assets/details/weed_shrub.glb", "part": "weed_shrub_2", "position": [8.12, 0.0, 28.84], "yaw": 202, "scale": 0.96},
-    {"model": "assets/details/covered_car.glb", "position": [21.6, 0, -47.3], "yaw": 181}
+    {"model": "assets/details/covered_car.glb", "position": [21.6, 0, -47.3], "yaw": 181},
+    {"model": "assets/details/dumpster.glb", "position": [-15.5, 0, 35.2], "yaw": 176},
+    {"model": "assets/details/pallet_truck.glb", "position": [-5.5, 0, 36.2], "yaw": 140}
   ],
-  "looks": {
-    "base:ballast": "base:ballast_photo", "base:asphalt": "base:asphalt_photo", "base:floor": "base:floor_photo", "base:brick": "base:brick_photo",
-    "base:concrete": "base:concrete_photo", "base:stucco": "base:stucco_photo", "base:metal": "base:metal_photo", "base:cladding": "base:cladding_photo",
-    "base:setts": "base:setts_photo", "base:roof_tiles": "base:roof_tiles_photo", "base:crate": "base:planks_photo", "leaves": "base:leaves_photo",
-    "far": "base:hills_photo", "cloth": "base:cloth_photo", "wear": "base:wear_photo"
-  },
   "boxes": [
     {"center": [0, -0.5, -28], "size": [76, 1, 8], "material": "base:concrete", "visible": false},
     {"center": [-1.7, -0.5, -23], "size": [72.6, 1, 2], "material": "base:concrete", "visible": false},

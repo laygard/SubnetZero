@@ -118,6 +118,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("hall-door", new(-8, 1.65f, 5.6f), new(-15, 1.7f, 3.6f)),
             ("street", new(-14, 5.5f, 29), new(-20, 2.5f, 48)),
             ("car-park", new(20, 5.5f, 31), new(25, 0.8f, 53)),
+            ("container", new(35.5f, 1.9f, 23.5f), new(40.5f, 0.8f, 25.4f)),
         ],
         ["arena"] =
         [
@@ -130,6 +131,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("rails", new(14, 1.65f, 14), new(-6, 0.6f, 20)),
             ("weeds", new(4.6f, 0.8f, 6.7f), new(3.1f, 0.1f, 5.1f)),
             ("street", new(6, 1.65f, -21), new(5.5f, 0.4f, -28)),
+            ("container", new(23, 1.9f, 19), new(29.5f, 0.8f, 21.5f)),
         ],
         ["switch"] =
         [
@@ -519,8 +521,13 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
 
     private void PlanMap(Action<string> screenshot)
     {
-        if (AutoTest.Argument("--views") is not null)
+        if (AutoTest.Argument("--views") is string some)
         {
+            if (some.Split(',').Contains("own-below"))
+            {
+                PlanOwnWater(screenshot);
+            }
+
             PlanViews(screenshot);
             return;
         }
@@ -539,26 +546,32 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             m_Steps.Enqueue((0.5, () => screenshot("ghost-free")));
         }
 
-        if (WaterViews.ContainsKey(role))
+        PlanOwnWater(screenshot);
+        PlanViews(screenshot);
+    }
+
+    /// <summary>The own view: the warning first, then up to the neck and below the surface. "--views own-below" takes only these.</summary>
+    private void PlanOwnWater(Action<string> screenshot)
+    {
+        if (!WaterViews.ContainsKey(role))
         {
-            // The own view: the warning first, then up to the neck and below the surface.
-            m_Steps.Enqueue((3, () =>
-            {
-                m_Look = 0;
-                Flood(-3);
-            }));
-            m_Steps.Enqueue((0.5, () => screenshot("own-warning")));
-            m_Steps.Enqueue((2, () =>
-            {
-                m_Buttons = InputButtons.Crouch;
-                Flood(2.8f);
-            }));
-            m_Steps.Enqueue((0.5, () => screenshot("own-below")));
-            m_Steps.Enqueue((0.1, () => (m_Look, m_Buttons) = (null, InputButtons.None)));
-            m_Steps.Enqueue((1, () => m_WaterClock = 0));
+            return;
         }
 
-        PlanViews(screenshot);
+        m_Steps.Enqueue((3, () =>
+        {
+            m_Look = 0;
+            Flood(-3);
+        }));
+        m_Steps.Enqueue((0.5, () => screenshot("own-warning")));
+        m_Steps.Enqueue((2, () =>
+        {
+            m_Buttons = InputButtons.Crouch;
+            Flood(2.8f);
+        }));
+        m_Steps.Enqueue((0.5, () => screenshot("own-below")));
+        m_Steps.Enqueue((0.1, () => (m_Look, m_Buttons) = (null, InputButtons.None)));
+        m_Steps.Enqueue((1, () => m_WaterClock = 0));
     }
 
     /// <summary>Only these with "--views all", or some of them with their names and commas.</summary>

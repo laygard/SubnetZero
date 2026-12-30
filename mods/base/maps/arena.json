@@ -186,7 +186,10 @@
     {"model": "assets/details/road_barrier.glb", "position": [-26.6, 0, 12.0], "yaw": 90},
     {"model": "assets/details/road_barrier.glb", "position": [-26.56, 0, 13.62], "yaw": 93},
     {"model": "assets/details/road_barrier.glb", "position": [-26.6, 0, 15.24], "yaw": 90},
-    {"model": "assets/details/covered_car.glb", "position": [-6.2, 0, -37.1], "yaw": 91}
+    {"model": "assets/details/covered_car.glb", "position": [-6.2, 0, -37.1], "yaw": 91},
+    {"model": "assets/details/dumpster.glb", "position": [29.5, 0, 21.5], "yaw": -70},
+    {"model": "assets/details/cement_mixer.glb", "position": [-27.5, 0, -17.5], "yaw": 60},
+    {"model": "assets/details/pallet_truck.glb", "position": [11.5, 0, -26.5], "yaw": 25}
   ],
   "boxes": [
     {"center": [-23.5, -0.5, 0], "size": [1, 1, 48], "material": "base:concrete", "visible": false},
