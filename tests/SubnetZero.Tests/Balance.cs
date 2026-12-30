@@ -61,7 +61,7 @@ internal static class Balance
         // At a distance most of the pellets miss.
         double spread = Math.Tan(weapon.SpreadStanding * Math.PI / 180) * meters;
         double share = weapon.Pellets == 1 ? 1 : Math.Min(1, 0.6 * 1.1 / Math.Max(0.01, Math.PI * spread * spread));
-        double each = weapon.Damage * weapon.Pellets * share * Math.Pow(weapon.DamageKeptPer25m, meters / 25);
+        double each = weapon.Damage * weapon.Pellets * share * weapon.DamageShareAt(meters);
         int shots = (int)Math.Ceiling(100 / Math.Max(0.1, each));
         int reloads = weapon.Magazine > 0 ? (shots - 1) / weapon.Magazine : 0;
         double pause = weapon.Modes[0] == FireMode.Burst ? (((weapon.Burst - 1) * 60 / weapon.BurstRpm) + (60 / weapon.FireRateRpm)) / weapon.Burst : 60 / weapon.FireRateRpm;

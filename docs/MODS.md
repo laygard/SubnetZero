@@ -135,6 +135,8 @@ Außer dem Tempo haben alle passende Werte je Klasse und können fehlen.
 
 **Kaufen:** `price` ist der Preis, `killReward` das Geld für einen Kill (ohne Angabe gilt die Regel des Modus), `armorPenetration` der Anteil des Schadens, der durch eine Weste geht.
 
+**Schaden nach Entfernung:** `damage` ist der Schaden aus der Nähe, bei mehreren Kugeln je Kugel. `"damageFalloff": [[5, 1], [12, 0.45], [20, 0.2]]` nennt Paare aus Metern und dem Anteil, der dort übrig ist: bis 5 m alles, auf 12 m 45 %, ab 20 m 20 %, dazwischen gleichmäßig. Die Meter müssen steigen, der Anteil darf nur sinken (über 0, höchstens 1), höchstens 16 Paare. Einfacher geht es mit `"damageKeptPer25m": 0.8`: Je 25 m bleiben 80 % übrig. Steht beides da, gilt `damageFalloff`. Ändert eine Mod bei einer vorhandenen Waffe nur `damageKeptPer25m`, fällt deren Kurve weg.
+
 **Granaten** sind Waffen mit `"class": "grenade"`, `"slot": 4` und einem Block `grenade`:
 
 ```json

@@ -24,6 +24,9 @@ public static class WeaponFacts
     /// <summary>The share of the damage that is left here says how well a weapon works from far away.</summary>
     private const float FarMeters = 50;
 
+    /// <summary>The same for weapons that do not reach that far, for example shotguns.</summary>
+    private const float MiddleMeters = 15;
+
     public static IReadOnlyList<WeaponFact> Of(Weapon weapon)
     {
         var facts = new List<WeaponFact>();
@@ -56,8 +59,9 @@ public static class WeaponFacts
             float spread = weapon.HasZoom ? Math.Min(weapon.ZoomSpread, weapon.SpreadStanding) : weapon.SpreadStanding;
             float accuracy = 1 - MathF.Sqrt(Math.Clamp(spread / WorstSpread, 0, 1));
             facts.Add(Fact("facts.accuracy", accuracy, $"{MathF.Round(accuracy * 100)} %"));
-            float kept = MathF.Pow(weapon.DamageKeptPer25m, FarMeters / 25);
-            facts.Add(weapon.Range < FarMeters ? Fact("facts.range", weapon.Range / FarMeters * weapon.DamageKeptPer25m, $"{Number(weapon.Range)} m")
+            float kept = weapon.DamageShareAt(FarMeters), middle = weapon.DamageShareAt(MiddleMeters);
+            facts.Add(weapon.Range < FarMeters && weapon.DamageFalloff is not null ? Fact("facts.middle", middle, $"{MathF.Round(middle * 100)} %")
+                : weapon.Range < FarMeters ? Fact("facts.range", weapon.Range / FarMeters * weapon.DamageKeptPer25m, $"{Number(weapon.Range)} m")
                 : Fact("facts.far", kept, $"{MathF.Round(kept * 100)} %"));
         }
 

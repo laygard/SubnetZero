@@ -10,7 +10,7 @@ namespace SubnetZero.Tests;
 /// <summary>Walls that can be blown open, and bullets through wood.</summary>
 internal static class BreachTests
 {
-    private static Weapon Of(string id) => TestMatch.BaseContent.Weapons.All.First(weapon => weapon.Id == id) with { DamageKeptPer25m = 1, Range = 100 };
+    private static Weapon Of(string id) => TestMatch.BaseContent.Weapons.All.First(weapon => weapon.Id == id) with { DamageKeptPer25m = 1, DamageFalloff = null, Range = 100 };
 
     /// <summary>A wall in the middle, the only way from one side to the other.</summary>
     private static string Hall(string kind, string material = "base:wall") => $$"""

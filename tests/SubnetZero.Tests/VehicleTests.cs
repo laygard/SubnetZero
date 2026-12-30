@@ -17,7 +17,7 @@ internal static class VehicleTests
         "spawns": [ { "position": [0, 0.01, 0], "yaw": 0 }, { "position": [15, 0.01, 15], "yaw": 0 }, { "position": [-15, 0.01, 15], "yaw": 0 } ]
         """;
 
-    private static Weapon Rifle => TestMatch.BaseContent.Weapons.All.First(weapon => weapon.Id == "base:rifle_allround") with { DamageKeptPer25m = 1, Range = 100 };
+    private static Weapon Rifle => TestMatch.BaseContent.Weapons.All.First(weapon => weapon.Id == "base:rifle_allround") with { DamageKeptPer25m = 1, DamageFalloff = null, Range = 100 };
 
     [Test]
     public static void BulletsPassSheetMetalWithLossButNotTheEngineAndTheWheels()

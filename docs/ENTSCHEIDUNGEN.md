@@ -7,6 +7,10 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Thema | Entscheidung | Grund |
 |---|---|---|
 | Kopfschüsse der Bots | Wer auf die Brust zielt, lässt die Waffe nicht mehr zum Kopf hochwandern, und absichtlich auf den Kopf zielen Bots viel seltener | Bei mittleren Bots war fast jeder zweite Kill ein Kopfschuss, meist aus Versehen. Jetzt sind es bei leichten etwa 11 %, mittleren 18 %, schweren 25 % und Hardcore 45 %. Sie treffen dafür öfter den Körper und bleiben gleich stark. Messen: `--headshots 6` in den Tests. |
+| Schaden nach Entfernung | Eine Kurve je Waffe (`damageFalloff`) statt eines festen Anteils je 25 m: bis zu einer Entfernung voller Schaden, danach fällt er | Vorher ging schon ab dem ersten Meter ein wenig verloren und nirgends deutlich. Man merkte den Unterschied nicht. |
+| Schrotflinten | Nah 144 bis 264 statt 117 bis 192 Schaden, wenn alles trifft, auf 14 m höchstens die Hälfte, ab 22 m ein Fünftel. Bots gehen damit näher heran und nehmen von weitem die Pistole | Sie sollen ihre Entfernung haben und dort gefährlich sein, auch gegen Westen. |
+| Andere Schusswaffen | Pistolen und Maschinenpistolen voll bis 10 m, Gewehre und Maschinengewehre bis 20 m, Präzisionsgewehre immer. Auf 50 m bleiben Gewehre fast wie vorher | Im Duell der Bots verschiebt sich dadurch kaum etwas, auch nicht zwischen den Waffen beider Seiten. |
+| Nahkampf | Messer, Machete und Brechstange schneller und stärker, ein Schlag mit der Axt reicht auch durch die Weste | Wer so nah herankommt, soll etwas davon haben. |
 | Grafikmenü | „Qualität“ bleibt und stellt alles ein. Darunter lässt sich jeder Teil einzeln ändern, gespeichert wird nur die Abweichung | Wer nichts Einzelnes will, merkt nichts davon, und alte Einstellungen gelten weiter. |
 | Neue Qualität gewählt | Einzelne Änderungen fallen weg, Hochskalierung und ihre Auflösung bleiben | „Hoch“ soll wirklich Hoch sein. FSR hängt am Geschmack und an der Grafikkarte. |
 | Hochskalierung | FSR 1 und FSR 2.2, wie sie in Godot eingebaut sind | Läuft auf allen Karten, unter Windows und Linux, ohne Erweiterung. FSR 4 geht nur auf neuen Karten von AMD unter Windows. |

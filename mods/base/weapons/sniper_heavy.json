@@ -17,7 +17,7 @@
   "reserve": 10,
   "reloadSeconds": 3.6,
   "range": 300,
-  "damageKeptPer25m": 0.99,
+  "damageKeptPer25m": 1,
   "penetrationMeters": 0.7,
   "speedFactor": 0.82,
   "loudness": 1,

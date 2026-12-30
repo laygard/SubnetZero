@@ -37,7 +37,7 @@ public sealed partial class GameServer
         {
             if (m_Panes[i] != PaneStage.Broken && !m_Map.IsOutside(m_Panes.Panes[i].Center) && m_Panes.Panes[i].Hit(from, direction, length) is (float distance, Vector2 place) && (!inFlight || distance <= length))
             {
-                HurtPane(i, weapon.Damage * MathF.Pow(weapon.DamageKeptPer25m, distance / 25), place, direction);
+                HurtPane(i, weapon.Damage * weapon.DamageShareAt(distance), place, direction);
             }
         }
 
@@ -64,7 +64,7 @@ public sealed partial class GameServer
             float border = MathF.Max(0, m_Map.ToBorder(from, direction) - 0.1f);
             if (m_Map.Outskirts.FirstHit(from + (direction * border), direction, nearest - border - 0.12f) is null)
             {
-                HurtPane(index, weapon.Damage * MathF.Pow(weapon.DamageKeptPer25m, nearest / 25), spot, direction);
+                HurtPane(index, weapon.Damage * weapon.DamageShareAt(nearest), spot, direction);
             }
         }
     }
