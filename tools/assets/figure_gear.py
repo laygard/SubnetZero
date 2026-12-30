@@ -58,16 +58,60 @@ def color_of(ramp, lum):
     return np.stack([np.interp(lum * 1.25, [k for k, _ in ramp], [c[i] / 255 for _, c in ramp]) for i in range(3)], -1)
 
 
+def vest_depth(points):
+    """How far inside the outline of the vest a place is: plates with cut out armholes and two straps over the shoulders."""
+    x, z = np.abs(points[..., 0]), points[..., 2]
+    side = np.interp(z, (1.0, 1.27, 1.33, 1.38, 1.43, 1.47), (0.30, 0.262, 0.187, 0.158, 0.146, 0.142))
+    inner = np.interp(z, (1.39, 1.43, 1.47), (0.070, 0.078, 0.086))
+    a, b, corner = x - inner, 1.395 - z, 0.03
+    neck = np.maximum(a, b) + np.maximum(corner - np.abs(a - b), 0) ** 2 / (4 * corner)
+    return np.minimum(side - x, neck)
+
+
+def outlines(points, triangles, value):
+    """The lines on the surface where value changes its sign, longest first."""
+    crossing = {}
+    for corners in triangles[(np.sign(value[triangles]).max(1) > 0) & (np.sign(value[triangles]).min(1) <= 0)].tolist():
+        cut = [tuple(sorted((a, b))) for a, b in zip(corners, corners[1:] + corners[:1]) if (value[a] > 0) != (value[b] > 0)]
+        if len(cut) == 2:
+            crossing.setdefault(cut[0], []).append(cut[1])
+            crossing.setdefault(cut[1], []).append(cut[0])
+    lines = []
+    while crossing:
+        start = next((edge for edge, others in crossing.items() if len(others) == 1), next(iter(crossing)))
+        line, now = [start], start
+        while now in crossing:
+            following = [edge for edge in crossing.pop(now) if edge in crossing]
+            if not following:
+                break
+            now = following[0]
+            line.append(now)
+        a, b = np.array(line).T
+        share = (value[a] / (value[a] - value[b]))[:, None]
+        lines.append(points[a] * (1 - share) + points[b] * share)
+    return sorted(lines, key=lambda line: -np.linalg.norm(np.diff(line, axis=0), axis=1).sum())
+
+
+def even(line, step, turns, closed=False):
+    """The same line with equal steps and without small wiggles."""
+    way = np.r_[0, np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))]
+    at = np.linspace(0, way[-1], max(int(way[-1] / step), 4), endpoint=not closed)
+    line = np.stack([np.interp(at, way, line[:, i]) for i in range(3)], 1)
+    for _ in range(turns):
+        soft = (np.roll(line, 1, 0) + 2 * line + np.roll(line, -1, 0)) / 4
+        if not closed:
+            soft[[0, -1]] = line[[0, -1]]
+        line = soft
+    return line
+
+
 def dress(kit, new, lum, at, places, arm, head):
     """Gives the uniform its colors. new: picture, at: texels, places: where they are, arm and head: how much they belong to those."""
     x, y, z = places.T
     size = lum.shape
-    torso = (arm < 0.45) & (head < 0.5)
-    # Plates with cut out armholes and two straps over the shoulders
-    side = np.interp(z, (1.0, 1.27, 1.33, 1.38, 1.43), (0.26, 0.26, 0.185, 0.155, 0.142))
-    vest = (arm < 0.8) & (head < 0.5) & (z > 1.0) & (np.abs(x) < side) & ((z < 1.395 + 0.02 * np.clip(np.abs(x) / 0.07, 0, 1) ** 4) | (np.abs(x) > 0.07)) & (z < 1.5)
+    vest = (arm < 0.8) & (head < 0.5) & (z > 1.0) & (vest_depth(places) > 0)
     legs = (z < 1.0) & (z > 0.225) & (arm < 0.5)
-    top = ~vest & ~legs & (z > 1.0) & (head < 0.5) | (arm >= 0.5)
+    top = ~vest & ~legs & (z > 1.0) & ((head < 0.5) | (z < 1.555)) | (arm >= 0.5)
     for region, color in zip((top, legs, vest, head >= 0.5), kit["colors"]):
         if color is None:
             continue
@@ -189,6 +233,16 @@ class Gear:
             bpy.ops.object.modifier_apply(modifier=modifier.name)
         self.made.append(item)
         return item
+
+    def trim(self, points, triangles, arm, head, material):
+        """A sewn border along the vest, it also hides where the two colors meet."""
+        depth = vest_depth(points)
+        good = (arm < 0.8) & (head < 0.5) & (points[:, 2] > 1.15)
+        for line in outlines(points, triangles[good[triangles].all(1)], depth):
+            if np.linalg.norm(np.diff(line, axis=0), axis=1).sum() < 0.12:
+                break
+            closed = np.linalg.norm(line[0] - line[-1]) < 0.02
+            self.tube("trim", even(line, 0.006, 10, closed), 0.0062, material, closed)
 
     def tube(self, name, points, radius, material, closed=False):
         points = np.asarray(points, float)

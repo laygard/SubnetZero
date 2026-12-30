@@ -4,16 +4,30 @@
   "target": "base:operator",
   "materials": {
     "clothes": {
-      "color": "#c9ccca",
+      "color": "#b4b8b8",
+      "roughness": 0.9,
+      "pattern": 0.6
+    },
+    "vest": {
+      "color": "#5a5a58",
+      "roughness": 0.9,
+      "pattern": 0.6
+    },
+    "cap": {
+      "color": "#a4a8a8",
       "roughness": 0.9
     },
-    "shell": {
-      "color": "#8b9194",
+    "scarf": {
+      "color": "#a4a8a8",
+      "roughness": 0.95
+    },
+    "web": {
+      "color": "#5a5a58",
       "roughness": 0.8
     },
-    "gear": {
+    "shell": {
       "color": "#5a5a58",
-      "roughness": 0.7
+      "roughness": 0.8
     }
   }
 }

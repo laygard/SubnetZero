@@ -544,9 +544,9 @@ Am schnellsten geht es mit `tools/assets/character.py`: Das Skript erzeugt Skele
 }
 ```
 
-`materials` nennt die Materialnamen im Modell. Die Farbe ersetzt das alte Bild, die feinen Strukturen bleiben erhalten. Mit `albedo` (und auf Wunsch `normal` und `orm`) kannst du eigene Bilder angeben. Sie werden von außen aufgelegt, du brauchst also keine UV-Karte.
+`materials` nennt die Materialnamen im Modell. Die Farbe ersetzt das alte Bild, die feinen Strukturen bleiben erhalten. `"pattern"` von 0 bis 1 lässt dabei auch Nähte und Muster des alten Bildes durchscheinen, gut für Stoff (Beispiel `operator_winter`). Mit `albedo` (und auf Wunsch `normal` und `orm`) kannst du eigene Bilder angeben. Sie werden von außen aufgelegt, du brauchst also keine UV-Karte.
 
-Materialien der Waffen: `metal`, `steel`, `polymer`, `wood`, `glass`. Farbige Markierungen `mark` oder `stripe`. Welche ein Modell hat, zeigt Blender oder ein glTF-Betrachter. Unbekannte Namen bleiben ohne Wirkung. Materialien der beiden Figuren `base:operator` und `base:raider`: `team` (Armbinden), `clothes` (alle Kleidung samt Schuhen), `skin` (Gesicht und nackte Arme), `glove` und `gear` (Handschuhe), je nach Person auch `mask`, `knit`, `scarf`, `cap`, `shell` (Helm und Geräte), `lens`, `web` (Gurte) und `vest`.
+Materialien der Waffen: `metal`, `steel`, `polymer`, `wood`, `glass`. Farbige Markierungen `mark` oder `stripe`. Welche ein Modell hat, zeigt Blender oder ein glTF-Betrachter. Unbekannte Namen bleiben ohne Wirkung. Materialien der beiden Figuren `base:operator` und `base:raider`: `team` (Armbinden), `clothes` (Kleidung samt Schuhen), `skin` (Gesicht und nackte Arme), `glove` und `gear` (Handschuhe), je nach Person auch `mask`, `knit`, `scarf`, `cap`, `shell` (Helm und Geräte), `lens`, `web` (Gurte) und `vest` (Weste).
 
 Ausgewählt werden Figuren und Skins im Spiel über **Esc → Aussehen**.
 

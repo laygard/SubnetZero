@@ -8,7 +8,8 @@ import bpy,bmesh,sys,math,os,tempfile
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
-sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); import headcloth as hc
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); from scipy.spatial import cKDTree
+import headcloth as hc
 import figure_gear as gear
 src,out,team,look=sys.argv[-4:]
 LOOK=dict(goggles=None,hell=((208,160,136),(92,112,128),0),mediterran=((176,126,94),(84,58,34),0),ostasiatisch=((206,164,130),(46,30,20),1),suedasiatisch=((138,92,62),(44,28,18),0),schwarz=((84,54,38),(32,20,14),2))[look]
@@ -205,6 +206,7 @@ if KIT['plates']<1:   # flatter pouches in front
 if KIT.get('pack'):
     f_=(aw<.3)&(np.abs(p[:,0])<.2)&(p[:,2]>1.02)&(p[:,2]<1.47)&(p[:,1]>.115); p[f_,1]=.115+(p[f_,1]-.115)*.35
 me.vertices.foreach_set('co',p.astype('f').ravel()); me.update(); tree=BVHTree.FromPolygons([tuple(q_) for q_ in p],[tuple(map(int,t)) for t in TV])
+G.trim(p.astype(float),TV,aw,hw,web)
 if KIT['head']!='helmet':
     okv=mask|opening; face_=BVHTree.FromPolygons([tuple(q_) for q_ in p],[tuple(map(int,t)) for t in TV if okv[t].all()]); nk=(p[:,2]<1.60)&(np.hypot(p[:,0],p[:,1]-J['neck'][1])<.105)&(p[:,2]>1.45); neck_=BVHTree.FromPolygons([tuple(q_) for q_ in p],[tuple(map(int,t)) for t in TV if nk[t].all()])
     for o in [o for o in objs if o.name.startswith(('mask','hem'))]: objs.remove(o); bpy.data.objects.remove(o)
@@ -235,7 +237,13 @@ d=body.modifiers.new('d','DECIMATE'); d.vertex_group='free'; d.ratio=44000/len(m
 bpy.context.view_layer.objects.active=body; body.select_set(True)
 if gone.any():
     bm=bmesh.new(); bm.from_mesh(me); bm.verts.ensure_lookup_table(); bmesh.ops.delete(bm,geom=[bm.verts[int(i)] for i in np.nonzero(gone)[0]],context='VERTS'); bm.to_mesh(me); bm.free()
-bpy.ops.object.modifier_apply(modifier='d'); print('triangles',len(body.data.polygons)+sum(len(f.vertices)-2 for o in objs for f in o.data.polygons))
+bpy.ops.object.modifier_apply(modifier='d')
+# A skin can color vest and bare arms on their own, all of them share the pictures.
+first_=len(me.materials); mine_=np.empty(len(me.polygons),'i'); me.polygons.foreach_get('material_index',mine_); print('slots',[m_.name for m_ in me.materials],np.bincount(mine_))
+for name in('vest','bare'): m_=me.materials[0].copy(); m_.name=name; me.materials.append(m_)
+q_=np.empty(len(me.vertices)*3,'f'); me.vertices.foreach_get('co',q_); q_=q_.reshape(-1,3).astype(float); from_=cKDTree(p).query(q_)[1]
+part=np.where((bare[from_]>.98),2,np.where((aw[from_]<.8)&(hw[from_]<.5)&(q_[:,2]>1.0)&(gear.vest_depth(q_)>0),1,0)); me.polygons.foreach_set('material_index',(lambda k_: np.where(k_>0,first_+k_-1,mine_).astype('i'))(np.array([np.bincount(part[list(f.vertices)],minlength=3).argmax() for f in me.polygons]))); me.update()
+print('triangles',len(body.data.polygons)+sum(len(f.vertices)-2 for o in objs for f in o.data.polygons))
 bpy.data.objects.remove(rig)
 body.data.polygons.foreach_set('use_smooth',[True]*len(body.data.polygons))
 bpy.ops.wm.save_as_mainfile(filepath=out)
