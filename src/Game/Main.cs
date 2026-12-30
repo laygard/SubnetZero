@@ -131,6 +131,7 @@ public sealed partial class Main : Node
         m_Scanner?.Dispose();
         m_Opening?.Cancel().Wait();
         BackgroundWork.StopAll();
+        ExitGuard.Start();
     }
 
     public override void _Process(double delta)

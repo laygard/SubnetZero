@@ -498,6 +498,7 @@ public sealed partial class AutoTest : Node
     {
         GD.Print($"AUTOTEST {m_Role} {(passed ? "PASSED" : "FAILED")}: {message}");
         SetProcess(false);
-        GetTree().Quit(passed ? 0 : 1);
+        ExitGuard.Code = passed ? 0 : 1;
+        GetTree().Quit(ExitGuard.Code);
     }
 }
