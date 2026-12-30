@@ -24,7 +24,7 @@ def triangles(path, names=("lamp", "glow")):
     def read(index):
         accessor = root["accessors"][index]
         view = root["bufferViews"][accessor["bufferView"]]
-        kind = {5121: "u1", 5123: "<u2", 5125: "<u4", 5126: "<f4"}[accessor["componentType"]]
+        kind = {5121: "u1", 5122: "<i2", 5123: "<u2", 5125: "<u4", 5126: "<f4"}[accessor["componentType"]]
         width = {"SCALAR": 1, "VEC3": 3}[accessor["type"]]
         start, step = view.get("byteOffset", 0) + accessor.get("byteOffset", 0), view.get("byteStride", 0) or np.dtype(kind).itemsize * width
         return np.ndarray((accessor["count"], width), kind, binary, start, (step, np.dtype(kind).itemsize))

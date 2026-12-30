@@ -271,6 +271,8 @@ class Plan:
         kit.split_groups(self.size)
         target = os.path.join(folder, "assets", "maps", f"{self.name}.glb")
         mesh.write(target, {**kit.materials(), **self.materials}, pictures() + self.pictures)
+        import rounder
+        rounder.finish_map(target)
         print(target, mesh.triangle_count(), "triangles,", round(os.path.getsize(target) / 1e6, 1), "MB,", len({p["material"] for p in mesh.pieces}), "materials,", len(self.boxes), "boxes")
 
 
