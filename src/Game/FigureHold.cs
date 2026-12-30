@@ -33,6 +33,17 @@ public sealed partial class FigureHold : SkeletonModifier3D
     /// <summary>Behind the shield the other hand can reach the weapon.</summary>
     private static readonly Vector3 m_BehindShield = new(-0.02f, -0.1f, 0.17f);
 
+    /// <summary>How the clip for blades turns the weapon, see hold_melee in motion.py.</summary>
+    private static readonly Basis m_ClipTurn = new Basis(Vector3.Up, Mathf.DegToRad(16)) * new Basis(Vector3.Right, Mathf.DegToRad(46));
+
+    /// <summary>The eyes, seen from the joint of the right shoulder.</summary>
+    private static readonly Vector3 m_EyesFromShoulder = new(-0.19f, 0.2f, 0.02f);
+
+    /// <summary>The player holds a blade high to see it. From outside it is carried in front of the chest, and blows go out from there.</summary>
+    private static readonly Vector3 m_Lower = new(0.02f, -0.12f, 0.06f);
+
+    private const float MostReach = 0.97f;
+
     private static readonly Vector3 m_ShieldElbow = new(-0.75f, -0.6f, 0.2f), m_EdgeElbow = new(0.7f, -0.7f, 0.2f);
 
     private Node3D? m_Figure;
@@ -47,6 +58,9 @@ public sealed partial class FigureHold : SkeletonModifier3D
     public bool Reloading { get; set; }
 
     public HandMoves? Moves => m_Moves;
+
+    /// <summary>What the right arm strikes with a blade or a tool.</summary>
+    public BlowModifier? Blow { get; init; }
 
     /// <summary>Only for the check of the grips: this share of a reload, whatever the time says.</summary>
     public float? FixedReload { get; set; }
@@ -73,6 +87,11 @@ public sealed partial class FigureHold : SkeletonModifier3D
     public void Equip(ModAssets assets, Weapon? weapon, WeaponModel? model)
     {
         (m_Hands, m_Moves, m_Weapon, m_Model, m_ReloadAge) = (null, null, weapon, model, -1);
+        if (Blow is not null)
+        {
+            Blow.OnlyBody = false;
+        }
+
         if (weapon is null || model is null || WeaponHands.Load(assets, weapon, model) is not WeaponHands hands)
         {
             return;
@@ -82,6 +101,11 @@ public sealed partial class FigureHold : SkeletonModifier3D
         m_Moves = new HandMoves(model, weapon, hands) { Layers = WorldView.WorldLayer | WorldView.FigureLayer };
         m_Style = Style.Of(weapon, model);
         m_Shift = m_Style.Shift;
+        if (Blow is not null)
+        {
+            Blow.OnlyBody = LeadsBlade;
+        }
+
         if (weapon.Slot == 1 && m_Style != Style.Hip && model.Stock > ShortestStock)
         {
             m_Shift += new Vector3(0, Mathf.Clamp(UsualSights - model.Sight.Y, -0.045f, 0.03f), UsualStock - model.Stock);
@@ -151,8 +175,14 @@ public sealed partial class FigureHold : SkeletonModifier3D
         Vector3 beside = atShield is null ? Vector3.Zero : m_BesideShield.Lerp(m_PastShield, m_Raised).Lerp(m_BehindShield, free);
         var held = new Transform3D(turned, bone.Origin + (turned * (m_Shift + beside)));
         held *= new Transform3D(Basis.FromEuler(m_Moves.Turn * 0.6f), m_Moves.Place * 0.6f);
+        Vector3 pole = m_Style.ElbowRight;
+        if (LeadsBlade && m_Right is not null)
+        {
+            held = HoldBlade(skeleton, m_Right, turned * m_ClipTurn.Transposed(), beside, out pole);
+        }
+
         skeleton.SetBoneGlobalPose(weapon, new Transform3D(held.Basis * new Basis(m_Axes), held.Origin));
-        Bend(skeleton, m_Right, held, m_Moves.Right, m_Style.ElbowRight);
+        Bend(skeleton, m_Right, held, m_Moves.Right, pole);
         HandPose? left = atShield is null ? m_Moves.Left : HandPose.At(atShield.Moved(held.AffineInverse()), m_Moves.Left, free);
         if (left is not null)
         {
@@ -160,6 +190,21 @@ public sealed partial class FigureHold : SkeletonModifier3D
         }
 
         return true;
+    }
+
+    /// <summary>Blades and tools do not hang on the chest: the arm leads them, in the same way as before the eyes of the player.</summary>
+    private bool LeadsBlade => m_Hands is not null && m_Weapon?.Slot == 3;
+
+    /// <param name="view">Where the player looks.</param>
+    private Transform3D HoldBlade(Skeleton3D skeleton, Limb limb, Basis view, Vector3 beside, out Vector3 pole)
+    {
+        ArmPose arm = Blow?.Arm ?? BladeMoves.Rest(m_Weapon!);
+        Vector3 shoulder = skeleton.GetBoneGlobalPose(limb.Upper).Origin;
+        Vector3 way = view * (m_EyesFromShoulder + m_Lower + beside + arm.Wrist);
+        Vector3 wrist = shoulder + way.LimitLength((limb.UpperWay.Length() + limb.LowerWay.Length()) * MostReach);
+        pole = wrist - (view * arm.Forearm * limb.LowerWay.Length()) - shoulder;
+        Transform3D weapon = arm.Weapon(m_Moves!.Right);
+        return new Transform3D(view * weapon.Basis, wrist + (view * (weapon.Origin - arm.Wrist)));
     }
 
     private void Reload(float delta)

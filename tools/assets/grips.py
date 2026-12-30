@@ -25,6 +25,7 @@ FUN = os.path.join(HERE, "..", "..", "mods", "fun", "assets")
 AROUND_GRIP = [40, 0, 62, 40] * 4 + [15, 0, 20, 20]
 HOOK = [30, 0, 52, 32] * 4 + [0, 0, 15, 15]
 FIST = [58, 0, 76, 40] * 4 + [25, 0, 30, 30]
+CLOSED = [70, 0, 84, 46] * 4 + [30, 10, 30, 25]
 FLAT = [16, 0, 26, 16] * 4 + [0, 0, 10, 10]
 PINCH = [52, 0, 40, 22] * 2 + [58, 0, 50, 30] * 2 + [30, 0, 22, 18]
 PADS = {name: 1.0 for name in ("index_2", "index_3", "middle_2", "middle_3", "ring_2", "ring_3", "pinky_2", "pinky_3", "thumb_3")}
@@ -74,14 +75,18 @@ def two_hands(elbow=(-0.26, -0.22, -0.20), z=-0.05, **more):
     return grab((-0.004, 0.018, z), (0.52, 0.84, 0.05), (0.86, -0.50, 0.05), HOOK, pads, elbow, with_other=True, thumb_forward=True, **more)
 
 
-def handle_fist(y=-0.006, z=-0.001, **more):
-    """Fist around the handle of a blade or a tool, which lies along the weapon."""
-    a = math.radians(68)
-    pads = {**PADS, "index_1": 0.4, **FIRST, **PALM}
-    return grab((0, y, z), (0, math.cos(a), -math.sin(a)), (-1, 0, 0), FIST, pads, None, **more)
+def handle_fist(y=0.0, angle=66.0, z=-0.001, thumb=(0.036, 0.35), **more):
+    """Closed fist around the handle of a blade or a tool, which lies along the weapon. The handle lies slanted in the hand: a knife that is pushed
+    ahead almost along the forearm, a tool for blows more across. thumb: where its tip lies, ahead of the hand and up from the middle of the handle, None leaves the
+    fingers to what they touch."""
+    a = math.radians(angle)
+    pads = {**PADS, "index_1": 0.6, "middle_1": 0.6, "ring_1": 0.6, "pinky_1": 0.5, "palm_front": 1.0, "palm_thumb": 0.8, "palm_heel": 0.6}
+    return grab((0, y, z), (0, math.cos(a), -math.sin(a)), (-1, 0, 0), CLOSED, pads, None, **({} if thumb is None else {"fold": thumb}), **more)
 
 
-TWO, BLADE = {"grip": pistol_grip(), "support": two_hands()}, {"grip": handle_fist()}
+TWO = {"grip": pistol_grip(), "support": two_hands()}
+# Long things are held close to the end of the handle, the pommel in the ball of the hand.
+KNIFE, MACHETE, TOOL = {"grip": handle_fist(angle=52, thumb=(0.045, 0.75))}, {"grip": handle_fist(-0.02, 60)}, {"grip": handle_fist(-0.045, 68)}
 WEAPONS = {
     "pistol_standard": TWO, "pistol_burst": TWO, "pistol_silenced": TWO,
     "pistol_revolver": {"grip": pistol_grip(trigger=(0.0305, -0.004), y=-0.012, z=-0.02, lean=20), "support": two_hands(z=-0.04)},
@@ -116,7 +121,7 @@ WEAPONS = {
     "crossbow": {"grip": pistol_grip(trigger=(0.0418, -0.006)), "support": below(0.21)},
     "grenade_launcher": {"grip": pistol_grip(trigger=(0.0418, -0.006)), "support": front_grip(0.288, -0.028)},
     "flamethrower": {"grip": pistol_grip(trigger=(0.0418, -0.005)), "support": front_grip(0.3455, -0.018)},
-    "knife": BLADE, "machete": BLADE, "crowbar": BLADE, "axe": BLADE, "butter_knife": BLADE, "throwing_knife": BLADE,
+    "knife": KNIFE, "machete": MACHETE, "crowbar": TOOL, "axe": TOOL, "butter_knife": KNIFE, "throwing_knife": KNIFE,
 }
 # The shield: a fist around the upright handle on its back, and the other hand pushes at its edge.
 WEAPONS["shield"] = {
@@ -128,7 +133,7 @@ BALL = {"grip": grab((0, 0, -0.012), (-0.10, 0.96, 0.25), (-1, 0.05, 0), HOOK, {
 WEAPONS.update({f"grenade_{kind}": BALL for kind in ("frag", "flash", "smoke", "fire", "sticky", "decoy")})
 FUNNY = {
     "paint_gun": {"grip": pistol_grip(), "support": front_grip(0.105, -0.03)}, "confetti_cannon": {"grip": pistol_grip(), "support": front_grip(0.19, -0.03)},
-    "potato_launcher": {"grip": pistol_grip(), "support": front_grip(0.26, -0.03)}, "rubber_chicken": BLADE,
+    "potato_launcher": {"grip": pistol_grip(), "support": front_grip(0.26, -0.03)}, "rubber_chicken": {"grip": handle_fist(-0.006, 68, thumb=None)},
 }
 WEAPONS.update(FUNNY)
 
@@ -360,6 +365,17 @@ def fit(hand, what, weapon, blocked=(), start=None):
     free = ~np.isin(hand.owner, index)
     stiff = np.r_[np.full(3, 60.0), np.full(3, 2.2), np.tile([0.022, 0.09, 0.022, 0.03], 4), [0.03, 0.04, 0.03, 0.03]]
     stiff[6:22] *= what.get("stiff", 1)
+    goals = []
+    if "fold" in what:
+        # The ends of the fingers come around to the other side of the handle, the thumb closes the fist above them.
+        stiff[3:6] = 14
+        side, top, low = (weapon.along(point - np.array(way) * 0.1, way) for way in ((hand.side, 0, 0), (0, 0, -1), (0, 0, 1)))
+        if side is None or top is None or low is None:
+            raise ValueError("no handle at this place")
+        half = (top[2] - low[2]) / 2
+        goals = [(rows, np.array([side[0] - 0.003 * hand.side, 0, low[2] + half * 0.7]), np.array([1.0, 0, 0.6])) for rows, _, name in few if name in ("index_3", "middle_3", "ring_3", "pinky_3")]
+        ahead, up = what["fold"]
+        goals += [(rows, np.array([side[0] - 0.002 * hand.side, point[1] + ahead, low[2] + half * (1 + up)]), np.array([1.0, 0.5, 1.0])) for rows, _, name in few if name == "thumb_3"]
     if trigger is not None:
         stiff[6:10] = 0.012
 
@@ -375,6 +391,7 @@ def fit(hand, what, weapon, blocked=(), start=None):
         if what.get("wrap"):
             # The tips have to come out on the other side and not lie flat on a magazine in front of the grip.
             result.append([max(0, skin[rows].mean(0)[0] * hand.side + 0.006) * 1000 * 0.8 for rows in tips])
+        result += [(skin[rows].mean(0) - goal) * weights * 1000 * 0.3 for rows, goal, weights in goals]
         if trigger is not None:
             middle = skin[tip].mean(0)
             goal = np.array([0.0015 * hand.side, trigger[0] + 0.006, trigger[1]])

@@ -36,13 +36,13 @@ Das Spiel ist nicht signiert, deshalb warnt Windows beim ersten Start: **Weitere
 
 Bis zu 32 Spieler, Bots zählen mit. In Taktik, Deathmatch, Gun Game, King of the Hill und Capture the Flag füllen sie leere Plätze. Wer hostet, kann alles umstellen, vom Startgeld bis zur Schwerkraft. Dazu gibt es fertige Voreinstellungen wie „Low Gravity“, „Nacht“ oder „Verrückte Treffer“, wo jeder Treffer etwas auslöst: Das Opfer wird riesig, rutscht wie auf Eis oder spricht mit Hühnerstimme. Nach einem Tod zeigt die Kill-Cam, wie es passiert ist.
 
-## Acht Maps, alle selbst gebaut
+## Elf Maps, alle selbst gebaut
 
 <img src="docs/bilder/maps-de.jpg" alt="Wadi, Fischerdorf bei Nacht, Switch, Karawanserei, Freibad, Kraftwerk und Arena" width="100%">
 
-In **Switch** kämpfst du als Winzling in einem aufgeschraubten Netzwerk-Switch, zwischen Chips und Kondensatoren. **Wadi** ist eine weiße Wüstenstadt an einem ausgetrockneten Fluss, mit zwei Zielen für den Taktik-Modus. **Borgo** ist eine italienische Stadt am Hang mit Kirchplatz, Keller und Palasthof, **Güterhof** ein Umschlagplatz zwischen Gleisen mit Stellwerk und Laderampe. Jede Map gibt es auch bei Nacht. Dazu kommt die kleine Testhalle.
+In **Switch** kämpfst du als Winzling in einem aufgeschraubten Netzwerk-Switch, zwischen Chips und Kondensatoren. **Wadi** ist eine weiße Wüstenstadt an einem ausgetrockneten Fluss, mit zwei Zielen für den Taktik-Modus. **Borgo** ist eine italienische Stadt am Hang mit Kirchplatz, Keller und Palasthof, **Güterhof** ein Umschlagplatz zwischen Gleisen mit Stellwerk und Laderampe. Im **Pegelturm** steigt das Wasser: Wer unten bleibt, muss tauchen. Jede Map gibt es auch bei Nacht. Die kleine Testhalle ist Map Nummer elf.
 
-Stühle, Kisten und Gasflaschen gehen kaputt, Putz bröckelt von den Wänden, und im Freibad spritzt das Wasser. In Prop Hunt ist einer der Kartons vielleicht dein Sitznachbar. Geparkte Autos geben Deckung, aber nur hinter Motor und Rädern: Das Blech hält nichts auf. Und im Fischerdorf laufen Hühner herum, die mit eurem Krieg nichts zu tun haben wollen.
+Stühle, Kisten und Gasflaschen gehen kaputt, Scheiben splittern, und im Freibad spritzt das Wasser. Wem der Weg durch die Tür zu lang ist, der sprengt sich an vielen Stellen durch die Wand. In Prop Hunt ist einer der Kartons vielleicht dein Sitznachbar. Geparkte Autos geben Deckung, aber nur hinter Motor und Rädern: Das Blech hält nichts auf. Und im Fischerdorf laufen Hühner herum, die mit eurem Krieg nichts zu tun haben wollen.
 
 ## 41 Waffen, ein Schild und ein Huhn
 
@@ -76,7 +76,7 @@ Spielen und sagen, was hakt, hilft am meisten: einfach ein [Issue](https://githu
 
 - [Spielanleitung](docs/SPIELANLEITUNG.md), [Server](docs/SERVER.md), [Mod-Anleitung](docs/MODS.md), [Waffen](docs/WAFFEN.md)
 - [Konzept](docs/SubnetZero-Konzept.md), [Bauauftrag](docs/SubnetZero-Bauauftrag.md), [Entscheidungen](docs/ENTSCHEIDUNGEN.md)
-- Testanleitungen: [Phase 1](docs/TEST-PHASE-1.md), [Phase 2](docs/TEST-PHASE-2.md), [Phase 3](docs/TEST-PHASE-3.md), [Phase 4](docs/TEST-PHASE-4.md), [Phase 5](docs/TEST-PHASE-5.md), [Phase 6](docs/TEST-PHASE-6.md), [Phase 7](docs/TEST-PHASE-7.md), [Phase 8](docs/TEST-PHASE-8.md), [Phase 9](docs/TEST-PHASE-9.md), [Phase 11](docs/TEST-PHASE-11.md), [Phase 12](docs/TEST-PHASE-12.md), [Phase 13](docs/TEST-PHASE-13.md), [Phase 15](docs/TEST-PHASE-15.md)
+- Testanleitungen: [Phase 1](docs/TEST-PHASE-1.md), [Phase 2](docs/TEST-PHASE-2.md), [Phase 3](docs/TEST-PHASE-3.md), [Phase 4](docs/TEST-PHASE-4.md), [Phase 5](docs/TEST-PHASE-5.md), [Phase 6](docs/TEST-PHASE-6.md), [Phase 7](docs/TEST-PHASE-7.md), [Phase 8](docs/TEST-PHASE-8.md), [Phase 9](docs/TEST-PHASE-9.md), [Phase 11](docs/TEST-PHASE-11.md), [Phase 12](docs/TEST-PHASE-12.md), [Phase 13](docs/TEST-PHASE-13.md), [Phase 15](docs/TEST-PHASE-15.md), [Phase 16](docs/TEST-PHASE-16.md)
 
 </details>
 

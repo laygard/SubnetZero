@@ -36,13 +36,13 @@ The game is not signed, so Windows warns at the first start: **More info**, then
 
 Up to 32 players, including bots. They fill empty places in tactical, deathmatch, gun game, king of the hill and capture the flag. The host can change everything, from the starting money to gravity, or pick a preset such as "Low Gravity", "Night" or "Funny hits", where every hit does something: the victim grows huge, slides as if on ice or talks like a chicken. After a death the kill cam shows how it happened.
 
-## Eight maps, all our own
+## Eleven maps, all our own
 
 <img src="docs/bilder/maps-en.jpg" alt="Wadi, fishing village at night, Switch, Caravanserai, Lido, Power plant and Arena" width="100%">
 
-In **Switch** you fight as a tiny figure inside of an open network switch, between chips and capacitors. **Wadi** is a white desert town at a dry river, with two sites for tactical. **Borgo** is an Italian hill town with a church square, a cellar and a palace yard, **Freight yard** a depot between railway tracks with a signal box and a loading platform. Every map also exists at night. The small test hall is one more map.
+In **Switch** you fight as a tiny figure inside of an open network switch, between chips and capacitors. **Wadi** is a white desert town at a dry river, with two sites for tactical. **Borgo** is an Italian hill town with a church square, a cellar and a palace yard, **Freight yard** a depot between railway tracks with a signal box and a loading platform. In the **Water Tower** the water rises: stay below and you have to dive. Every map also exists at night. The small test hall is map number eleven.
 
-Chairs, crates and gas bottles break, plaster crumbles off the walls, and the pool splashes. In prop hunt one of the boxes may be the person next to you. Parked cars give cover, but only behind the engine and the wheels: sheet metal stops nothing. And the fishing village has chickens that want nothing to do with your war.
+Chairs, crates and gas bottles break, windows shatter, and the pool splashes. If the way through the door is too long, blast a way through the wall in many places. In prop hunt one of the boxes may be the person next to you. Parked cars give cover, but only behind the engine and the wheels: sheet metal stops nothing. And the fishing village has chickens that want nothing to do with your war.
 
 ## 41 weapons, a shield and a chicken
 
@@ -76,7 +76,7 @@ Playing and telling us what is wrong helps most: just open an [issue](https://gi
 
 - [Player guide](docs/SPIELANLEITUNG.md), [Server](docs/SERVER.md), [Guide for mods](docs/MODS.md), [Weapons](docs/WAFFEN.md)
 - [Concept](docs/SubnetZero-Konzept.md), [Build specification](docs/SubnetZero-Bauauftrag.md), [Decisions](docs/ENTSCHEIDUNGEN.md)
-- Test guides: [phase 1](docs/TEST-PHASE-1.md), [phase 2](docs/TEST-PHASE-2.md), [phase 3](docs/TEST-PHASE-3.md), [phase 4](docs/TEST-PHASE-4.md), [phase 5](docs/TEST-PHASE-5.md), [phase 6](docs/TEST-PHASE-6.md), [phase 7](docs/TEST-PHASE-7.md), [phase 8](docs/TEST-PHASE-8.md), [phase 9](docs/TEST-PHASE-9.md), [phase 11](docs/TEST-PHASE-11.md), [phase 12](docs/TEST-PHASE-12.md), [phase 13](docs/TEST-PHASE-13.md), [phase 15](docs/TEST-PHASE-15.md)
+- Test guides: [phase 1](docs/TEST-PHASE-1.md), [phase 2](docs/TEST-PHASE-2.md), [phase 3](docs/TEST-PHASE-3.md), [phase 4](docs/TEST-PHASE-4.md), [phase 5](docs/TEST-PHASE-5.md), [phase 6](docs/TEST-PHASE-6.md), [phase 7](docs/TEST-PHASE-7.md), [phase 8](docs/TEST-PHASE-8.md), [phase 9](docs/TEST-PHASE-9.md), [phase 11](docs/TEST-PHASE-11.md), [phase 12](docs/TEST-PHASE-12.md), [phase 13](docs/TEST-PHASE-13.md), [phase 15](docs/TEST-PHASE-15.md), [phase 16](docs/TEST-PHASE-16.md)
 
 </details>
 
