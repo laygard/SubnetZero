@@ -20,14 +20,14 @@ public sealed partial class GameServer
     private DecorField m_Decor;
     private bool m_DecorChanged;
 
-    public IReadOnlyList<DecorInfo> DecorTypes => Content.Decor;
+    public IReadOnlyList<DecorInfo> DecorTypes => Content.Decor.Where(type => type.IsLoose).ToList();
 
-    IReadOnlyList<ScriptDecor> IScriptWorld.Decor => Enumerable.Range(0, m_Decor.Count).Select(DescribeDecor).ToList();
+    IReadOnlyList<ScriptDecor> IScriptWorld.Decor => Enumerable.Range(0, m_Decor.Count).Where(id => m_Decor[id].Type.IsLoose).Select(DescribeDecor).ToList();
 
     public ScriptDecor? FindDecor(Vector3 origin, Vector3 direction, float range, float margin)
     {
         float room = m_Map.FirstHit(origin, direction, range)?.Distance ?? range;
-        List<(float Distance, int Index)> found = m_Decor.FindAlong(origin, direction, room, margin);
+        List<(float Distance, int Index)> found = m_Decor.FindAlong(origin, direction, room, margin).FindAll(hit => m_Decor[hit.Index].Type.IsLoose);
         return found.Count > 0 ? DescribeDecor(found[0].Index) : null;
     }
 
@@ -35,7 +35,7 @@ public sealed partial class GameServer
     {
         int number = Content.Decor.ToList().FindIndex(entry => entry.Id == type);
         float radians = yaw * MathF.PI / 180;
-        if (number < 0 || m_Decor.Add(Content.Decor[number], position, radians) is not int id)
+        if (number < 0 || !Content.Decor[number].IsLoose || m_Decor.Add(Content.Decor[number], position, radians) is not int id)
         {
             return null;
         }
@@ -75,6 +75,9 @@ public sealed partial class GameServer
 
     private bool Exists(int id) => id >= 0 && id < m_Decor.Count && !m_Decor[id].Gone;
 
+    /// <summary>Whether scripts hear about a piece. The windows of vehicles are nobody's hiding place.</summary>
+    private bool IsLoose(int id) => m_Decor[id].Type.IsLoose;
+
     /// <summary>A bullet damages everything on its way, up to where it has really ended.</summary>
     /// <param name="inFlight">Part of a longer way. A piece only counts where it is entered.</param>
     private void HurtDecor(Session shooter, byte weapon, Vector3 from, Vector3 to, bool inFlight = false)
@@ -89,8 +92,14 @@ public sealed partial class GameServer
         Weapon info = m_Weapons[weapon];
         Vector3 direction = way / length;
         float force = info.Damage;
-        foreach ((float distance, int index) in m_Decor.FindAlong(from, direction, length))
+        foreach ((float distance, int index) in m_Decor.FindAlong(from, direction, length + DecorPiece.PaneDepth))
         {
+            // A weak bullet ends at the collision of a car, right in front of the window.
+            if (distance > length && IsLoose(index))
+            {
+                continue;
+            }
+
             if (!inFlight || distance > 0)
             {
                 DamageDecor(index, shooter, info.Id, force * MathF.Pow(info.DamageKeptPer25m, distance / 25), direction);
@@ -105,7 +114,7 @@ public sealed partial class GameServer
         // Scripts may change the list while hearing about it.
         for (int i = 0; i < m_Decor.Count; i++)
         {
-            Vector3 way = m_Decor[i].Center - origin;
+            Vector3 way = m_Decor[i].SeenAt - origin;
             float distance = way.Length();
             if (distance < radius && !m_Decor[i].Gone && m_Map.IsFreeLine(origin, way))
             {
@@ -121,7 +130,7 @@ public sealed partial class GameServer
             return;
         }
 
-        if (m_Scripts.HasHandlers("DecorDamage"))
+        if (IsLoose(index) && m_Scripts.HasHandlers("DecorDamage"))
         {
             DecorPiece piece = m_Decor[index];
             double? changed = m_Scripts.RaiseChangeable(
@@ -157,7 +166,7 @@ public sealed partial class GameServer
         // Last, because a script may do anything now, even start a new match.
         if (m_Scripts.HasHandlers("DecorBroken"))
         {
-            foreach ((int id, DecorPiece piece) in broken)
+            foreach ((int id, DecorPiece piece) in broken.Where(entry => entry.Piece.Type.IsLoose))
             {
                 m_Scripts.Raise("DecorBroken", ("player", attacker), ("id", id), ("type", piece.Type.Id), ("position", piece.Position));
             }

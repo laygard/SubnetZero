@@ -349,6 +349,32 @@ Lose Dinge wie Stühle, Kisten oder Flaschen gehen durch Schüsse, Nahkampf und 
 - Höchstens 1000 Teile je Map. Über das Netz geht nur, was kaputt ist, etwa 8 Byte je Teil.
 - `tools/assets/decor.py` stellt fertige Gruppen wie Schreibtische und Lagerecken an die Wände der eigenen Maps und prüft dabei, ob alles richtig steht. Bei Freibad, Karawanserei, Fischerdorf und Wadi nimmt es die geprüften Plätze aus `tools/assets/decor_places`.
 
+### Fahrzeuge und andere feste Dinge
+
+Mit `solids` wird aus der Dekoration etwas Festes, zum Beispiel ein Auto: Es steht das ganze Match da, hält Spieler auf und gibt Deckung. Nur seine Scheiben (`panes`) gehen kaputt. Vorlage: `mods/base/decor/compact.json`, geschrieben von `tools/assets/vehicles.py`.
+
+```json
+"solids": [
+  { "kind": "sheet", "center": [0, 0.56, 0.5], "size": [1.64, 0.73, 2.9] },
+  { "kind": "glass", "center": [0, 1.15, 0.7], "size": [1.34, 0.45, 2.1] },
+  { "kind": "block", "center": [0, 0.5, -1.36], "size": [0.72, 0.48, 0.72] }
+],
+"panes": [
+  { "id": "windscreen", "model": "assets/auto_scheibe.glb", "position": [0, 0.9, -0.48], "size": [1.36, 0.44, 0.79], "out": [0, 0.87, -0.49] }
+]
+```
+
+| `kind` | Für Kugeln |
+|---|---|
+| `sheet` | Hohl mit Blech außen. Jede Seite kostet so viel Durchschlag wie 3,5 cm Wand |
+| `glass` | Hohl mit Scheiben außen, jede Seite wie 1,2 cm Wand. Das gilt auch, wenn die Scheibe schon fehlt |
+| `block` | Hier kommt nichts durch, zum Beispiel Motor und Räder |
+
+- Auf der Map steht es wie alles andere in `decor`. `yaw` muss ein **Vielfaches von 90** sein, weil die Kollision aus geraden Quadern besteht.
+- Eine Scheibe hat ihren Ursprung unten in der Mitte. `position` zählt ab dem Ursprung des Fahrzeugs, `out` zeigt nach außen, `health` ist ohne Angabe 8.
+- Die Oberfläche des Modells entscheidet über Einschusslöcher: Materialien namens `plastic`, `rubber`, `wood` und `lens` verhalten sich so, alles andere ist Blech.
+- Skripte sehen feste Dinge und ihre Scheiben nicht (`game.decor()`, `DecorDamage` usw.) und können sie nicht hinzufügen. So wird in Prop Hunt niemand zur Windschutzscheibe.
+
 **In Skripten:**
 
 | Ereignis | Felder |
