@@ -114,12 +114,15 @@ public sealed partial class PlayerFigure : Node3D
 
     public Vector3 NextMuzzle() => HeldWeapon is { } weapon && weapon.IsInsideTree() ? weapon.ToGlobal(weapon.NextMuzzle()) : GlobalPosition + new Vector3(0, 1.4f, 0);
 
+    /// <summary>Only for pictures: this share of a blow, whatever the time says.</summary>
+    public float? FixedBlow { set => m_Blow?.Fix(value); }
+
     /// <summary>A stab or a blow with the weapon in the hand.</summary>
     public void ShowBlow(Weapon weapon)
     {
         if (weapon.Shield is null)
         {
-            m_Blow?.Start(weapon.Swing, 60 / weapon.FireRateRpm);
+            m_Blow?.Start(weapon);
         }
         else
         {
@@ -349,7 +352,7 @@ public sealed partial class PlayerFigure : Node3D
         m_Blow = new BlowModifier();
         skeleton.AddChild(m_Blow);
         // Last, because the hands have to find the weapon wherever the others have moved it.
-        m_Hold = new FigureHold();
+        m_Hold = new FigureHold { Blow = m_Blow };
         skeleton.AddChild(m_Hold);
         int bone = skeleton.FindBone("weapon");
         if (bone < 0)

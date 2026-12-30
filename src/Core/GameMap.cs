@@ -468,7 +468,8 @@ public sealed class GameMap
             foreach (JsonElement thing in things.EnumerateArray())
             {
                 float degrees = thing.TryGetProperty("yaw", out JsonElement yaw) ? yaw.GetSingle() : 0;
-                result.Add(new MapDecor(thing.GetProperty("type").GetString() ?? "", ReadVector(thing.GetProperty("position")), degrees * MathF.PI / 180f, thing.TryGetProperty("paint", out JsonElement paint) ? paint.GetString() : null));
+                result.Add(new MapDecor(thing.GetProperty("type").GetString() ?? "", ReadVector(thing.GetProperty("position")), degrees * MathF.PI / 180f, thing.TryGetProperty("paint", out JsonElement paint) ? paint.GetString() : null,
+                    thing.TryGetProperty("sink", out JsonElement sink) ? sink.GetSingle() : 0));
             }
         }
 

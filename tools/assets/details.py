@@ -106,14 +106,14 @@ def places(boxes, count, rng, covered):
 
 
 def bowls(name):
-    """Bowls of fruit along both long sides of every table, see photo_fruit.py."""
+    """Bowls of fruit along both long sides of every table, see photo_fruit.py. They sink a little into the folds of the cloth."""
     rng = random.Random(f"{name} fruit")
     for x0, z0, x1, z1, ground, fruit in STALLS.get(name, []):
         count = round((x1 - x0) / 0.5)
         for i in range(count):
             for back, z in enumerate((z0 + 0.3, z1 - 0.3)):
                 x = x0 + (i + 0.5) * (x1 - x0) / count + rng.uniform(-0.02, 0.02)
-                yield {"model": "assets/details/fruit_bowls.glb", "part": f"bowl_{fruit[(i + back) % len(fruit)]}", "position": [round(x, 2), ground + 1.0, round(z + rng.uniform(-0.03, 0.03), 2)], "yaw": rng.randrange(360)}
+                yield {"model": "assets/details/fruit_bowls.glb", "part": f"bowl_{fruit[(i + back) % len(fruit)]}", "position": [round(x, 2), round(ground + 0.992, 3), round(z + rng.uniform(-0.03, 0.03), 2)], "yaw": rng.randrange(360)}
 
 
 def details(name, data):

@@ -16,8 +16,11 @@ public sealed class OwnArms
     private const string UpperArm = "upper_arm";
     private const float EndRadius = 0.065f;
 
-    /// <summary>How far a shoulder comes forward for a hand that is far away.</summary>
-    private const float MostLean = 0.05f;
+    /// <summary>From the shoulder to the wrist with an elbow that is still a little bent.</summary>
+    private const float Reach = 0.535f;
+
+    /// <summary>A shoulder comes ahead for a hand that is far away, but never so far that it could be seen, not even with the widest field of view.</summary>
+    private const float FurthestShoulder = -0.17f;
 
     /// <summary>Shoulders seen from the eyes, and where the elbows point to.</summary>
     private static readonly Vector3 m_RightShoulder = new(0.2f, -0.27f, 0.12f);
@@ -122,6 +125,9 @@ public sealed class OwnArms
     /// <summary>False for arms of mods that hold a knife like a pistol.</summary>
     public bool KnowsBlades { get; } = true;
 
+    /// <summary>The longer arm from the shoulder over the elbow to the wrist, in meters.</summary>
+    public float Longest => new[] { m_RightLimb, m_LeftLimb }.Max(limb => limb is null || !limb.Skin.Visible ? 0 : limb.Shoulder.DistanceTo(limb.Elbow) + limb.Forearm.Length());
+
     /// <summary>How deep the upper end of an arm reaches into the picture, in shares of its half height. 0 if it is outside, which it should always be.</summary>
     public float EndShown(Camera3D camera, float fov, float aspect)
     {
@@ -155,12 +161,13 @@ public sealed class OwnArms
 
     /// <summary>Puts both hands to their places, seen from the weapon. An arm without a place is hidden.</summary>
     /// <param name="eyes">The camera, seen from the weapon.</param>
-    public void Show(HandPose? right, HandPose? left, Transform3D eyes)
+    /// <param name="forearm">From the right elbow to the wrist, seen from the eyes, if it is known. Otherwise it follows from the shoulder.</param>
+    public void Show(HandPose? right, HandPose? left, Transform3D eyes, Vector3? forearm = null)
     {
         if (m_Skeleton is not null)
         {
-            Bend(m_RightLimb, right, eyes * m_RightShoulder, eyes.Basis * m_RightPole);
-            Bend(m_LeftLimb, left, eyes * m_LeftShoulder, eyes.Basis * m_LeftPole);
+            Bend(m_RightLimb, right, eyes, m_RightShoulder, eyes.Basis * m_RightPole, forearm is Vector3 way ? eyes.Basis * way : null);
+            Bend(m_LeftLimb, left, eyes, m_LeftShoulder, eyes.Basis * m_LeftPole);
             return;
         }
 
@@ -181,7 +188,7 @@ public sealed class OwnArms
         }
     }
 
-    private void Bend(Limb? limb, HandPose? pose, Vector3 shoulder, Vector3 pole)
+    private void Bend(Limb? limb, HandPose? pose, Transform3D eyes, Vector3 rest, Vector3 pole, Vector3? forearm = null)
     {
         if (limb is null)
         {
@@ -198,12 +205,22 @@ public sealed class OwnArms
         Vector3 wrist = pose.Place.Origin;
         Quaternion hand = pose.Place.Basis.GetRotationQuaternion();
         float length = limb.Forearm.Length();
-        // Weapons are held further away than a real arm reaches. The shoulder has to stay behind the eyes, or everybody would see where the arm ends,
-        // so it only comes a little closer, and the rest is a longer upper arm.
-        Vector3 reach = wrist - shoulder;
-        shoulder += reach.Normalized() * Mathf.Clamp(reach.Length() - ((UpperLength + length) * ArmBend.Straight), 0, MostLean);
-        float upper = Mathf.Max(UpperLength, (wrist.DistanceTo(shoulder) / ArmBend.Straight) - length + 0.001f);
-        Vector3 elbow = ArmBend.Elbow(ref shoulder, wrist, upper, length, pole);
+        float upper;
+        Vector3 elbow, shoulder;
+        if (forearm is Vector3 known)
+        {
+            elbow = wrist - (known * length);
+            shoulder = Lean(eyes, rest, elbow, UpperLength);
+            upper = elbow.DistanceTo(shoulder);
+        }
+        else
+        {
+            // Some weapons are held further away than a real arm reaches. What is missing makes the upper arm longer, most of it is out of the picture.
+            shoulder = Lean(eyes, rest, wrist, (UpperLength + length) * ArmBend.Straight);
+            upper = Mathf.Max(UpperLength, (wrist.DistanceTo(shoulder) / ArmBend.Straight) - length + 0.001f);
+            elbow = ArmBend.Elbow(ref shoulder, wrist, upper, length, pole);
+        }
+
         (limb.Shoulder, limb.Elbow) = (shoulder, elbow);
         // The forearm bends away at the wrist without turning, so that the sleeve stays smooth.
         Quaternion lower = ArmBend.Arc(hand * limb.Forearm, elbow - wrist) * hand;
@@ -228,6 +245,29 @@ public sealed class OwnArms
             Vector3 way = (shoulder - elbow).Normalized();
             limb.Upper.Transform = new Transform3D(new Basis(ArmBend.Arc(Vector3.Up, way)) * Basis.FromScale(new Vector3(1, stretched, 1)), elbow + (way * upper / 2));
         }
+    }
+
+    /// <summary>How far a weapon has to come back so that the left hand reaches it with a real arm.</summary>
+    /// <param name="wrist">Of the left hand, seen from the eyes.</param>
+    public static float TooFar(Vector3 wrist)
+    {
+        Vector3 way = wrist - new Vector3(m_LeftShoulder.X, m_LeftShoulder.Y, FurthestShoulder);
+        float beside = (way.X * way.X) + (way.Y * way.Y);
+        return Mathf.Max(0, -way.Z - Mathf.Sqrt(Mathf.Max(0, (Reach * Reach) - beside)));
+    }
+
+    /// <summary>The upper body turns behind the hand: the shoulder comes ahead until the arm is long enough.</summary>
+    private static Vector3 Lean(in Transform3D eyes, Vector3 shoulder, Vector3 goal, float reach)
+    {
+        Vector3 way = (eyes.AffineInverse() * goal) - shoulder;
+        float beside = (way.X * way.X) + (way.Y * way.Y);
+        if (beside + (way.Z * way.Z) > reach * reach && way.Z < 0)
+        {
+            float ahead = shoulder.Z + way.Z + Mathf.Sqrt(Mathf.Max(0, (reach * reach) - beside));
+            shoulder.Z = Mathf.Clamp(ahead, FurthestShoulder, shoulder.Z);
+        }
+
+        return eyes * shoulder;
     }
 
     internal static void Put(Skeleton3D skeleton, int bone, Quaternion turned, Vector3 place)

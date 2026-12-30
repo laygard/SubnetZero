@@ -108,51 +108,6 @@ def dark_glass(bottle):
             shader.inputs["Roughness"].default_value = 0.12
 
 
-def fruit(source, out):
-    """Real apples in place of the smooth balls in the crate of props_outdoor.py, at the same places."""
-    fresh()
-    file = os.path.join(out, "crate_fruit.glb")
-    bpy.ops.import_scene.gltf(filepath=file)
-    crate = join([found for found in bpy.data.objects if found.type == "MESH"])
-    bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.mesh.remove_doubles(threshold=0.00005)
-    bpy.ops.mesh.separate(type="LOOSE")
-    bpy.ops.object.mode_set(mode="OBJECT")
-    boards, places = [], []
-    for part in [found for found in bpy.data.objects if found.type == "MESH"]:
-        corners = numpy.array([vertex.co for vertex in part.data.vertices])
-        size = corners.max(0) - corners.min(0)
-        if size.max() < 0.1 and size.min() > 0.06:
-            places.append((corners.max(0) + corners.min(0)) / 2)
-            bpy.data.objects.remove(part)
-        else:
-            boards.append(part)
-    if not places:
-        sys.exit("crate_fruit: no fruit found in the crate")
-    crate = join(boards)
-    bpy.ops.import_scene.gltf(filepath=os.path.join(source, "food_apple_01", "food_apple_01_1k.gltf"))
-    apple = join([found for found in bpy.data.objects if found.type == "MESH" and found is not crate])
-    bpy.data.images["food_apple_01_diff_1k"].scale(512, 512) if "food_apple_01_diff_1k" in bpy.data.images else None
-    fewer = apple.modifiers.new("fewer", "DECIMATE")
-    fewer.ratio = 170 / sum(len(face.vertices) - 2 for face in apple.data.polygons)
-    bpy.ops.object.modifier_apply(modifier="fewer")
-    corners = numpy.array([vertex.co for vertex in apple.data.vertices])
-    apple.data.transform(Matrix.Translation(-Vector((corners.max(0) + corners.min(0)) / 2)))
-    rng, all_parts = numpy.random.default_rng(3), [crate]
-    for place in places:
-        copy = apple.copy()
-        copy.data = apple.data.copy()
-        bpy.context.collection.objects.link(copy)
-        lean = Matrix.Rotation(rng.uniform(0, 1.1), 4, Vector((*rng.normal(size=2), 0)).normalized())
-        copy.data.transform(Matrix.Translation(Vector(place)) @ lean @ Matrix.Rotation(rng.uniform(0, 6.28), 4, "Z") @ Matrix.Scale(0.081 * rng.uniform(0.96, 1.05) / max(corners.max(0) - corners.min(0)), 4))
-        all_parts.append(copy)
-    bpy.data.objects.remove(apple)
-    whole = join(all_parts)
-    print("crate_fruit", len(places), "apples", sum(len(face.vertices) - 2 for face in whole.data.polygons), whole.dimensions)
-    export(whole, "crate_fruit", out)
-
-
 def pachira(source, out, name, kind, box, pot_high, pot_wide):
     """A money tree in the clay pot, in the box of the prop. The leaves are real faces, so they stay as they are."""
     fresh()
@@ -283,8 +238,6 @@ def main():
     for name, values in TREES.items():
         if not wanted or name in wanted:
             pachira(source, out, name, *values)
-    if not wanted or "crate_fruit" in wanted:
-        fruit(source, out)
     if not wanted or set(wanted) & set(JARS):
         pictures = clay(source)
         for name, values in JARS.items():

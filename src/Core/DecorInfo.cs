@@ -200,4 +200,5 @@ public sealed record DecorInfo
 /// <param name="Position">Middle of the lower side.</param>
 /// <param name="Yaw">Direction of the front in radians, 0 looks towards -Z.</param>
 /// <param name="Paint">Another color for the paint of a vehicle, or null. See <see cref="DecorInfo.Paint"/>.</param>
-public sealed record MapDecor(string Type, Vector3 Position, float Yaw, string? Paint = null);
+/// <param name="Sink">Meters by which it is drawn lower, because what it stands on looks lower than its collision.</param>
+public sealed record MapDecor(string Type, Vector3 Position, float Yaw, string? Paint = null, float Sink = 0);

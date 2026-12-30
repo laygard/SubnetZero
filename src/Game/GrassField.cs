@@ -12,13 +12,17 @@ namespace SubnetZero.Game;
 public sealed partial class GrassField : Node3D
 {
     private const int CardsPerClump = 5;
+    private const int NumbersPerClump = 20;
     private const float ChunkSize = 8;
 
     // Close to the players there are many clumps, beyond the border fewer.
-    private const float Spacing = 0.17f;
+    private const float Spacing = 0.19f;
     private const float FarSpacing = 0.3f;
-    private const float ShrinkFrom = 21;
-    private const float ShrinkTo = 25;
+    // The last clumps are gone at this distance, the first ones this much closer to the eye.
+    private const float Reach = 20;
+    private const float Thinning = 14;
+    // One clump sinks into the ground on its way over this distance.
+    private const float Sinking = 3;
 
     // {0}: more render modes, {1}: defines
     private const string Code = """
@@ -27,8 +31,9 @@ public sealed partial class GrassField : Node3D
 
         {1}
         uniform sampler2D albedo_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-        uniform float shrink_from = 21.0;
-        uniform float shrink_to = 25.0;
+        uniform float reach = 20.0;
+        uniform float thinning = 14.0;
+        uniform float sinking = 3.0;
 
         varying float level;
         varying vec3 tone;
@@ -37,10 +42,10 @@ public sealed partial class GrassField : Node3D
             vec3 root = MODEL_MATRIX[3].xyz;
             float far = distance(root, CAMERA_POSITION_WORLD);
             // One after the other, so there are fewer the further away they are, and no edge wanders along with the eye.
-            float own = fract(root.x * 7.31 + root.z * 3.17) * 14.0;
-            float grown = 1.0 - smoothstep(shrink_from - own, shrink_to - own, far);
+            float end = reach - INSTANCE_CUSTOM.z * thinning;
+            float grown = 1.0 - smoothstep(end - sinking, end, far);
             // Those that are left are broader, that covers as much and flickers less.
-            float broad = 1.0 + 0.7 * smoothstep(4.0, 16.0, far);
+            float broad = 1.1 + 0.8 * smoothstep(4.0, 15.0, far);
             level = 1.0 - UV.y;
             float phase = dot(root.xz, vec2(1.9, 1.3));
             float gust = 0.55 + 0.45 * sin(TIME * 0.6 - dot(root.xz, vec2(0.11, 0.07)));
@@ -65,8 +70,8 @@ public sealed partial class GrassField : Node3D
             ALPHA_ANTIALIASING_EDGE = 0.25;
             ALPHA_TEXTURE_COORDINATE = UV * size;
         #endif
-            // Little light gets down to the roots.
-            vec3 color = blade.rgb * tone * mix(0.4, 1.12, smoothstep(0.0, 0.8, level)) * vec3(0.93, 1.0, 0.95);
+            // Little light gets down to the roots. A few steps away only the green of the ground is left, otherwise one sees dark spots.
+            vec3 color = blade.rgb * tone * mix(mix(0.55, 1.25, smoothstep(0.0, 0.8, level)), 1.25, smoothstep(1.5, 5.0, length(VERTEX))) * vec3(0.93, 1.0, 0.95);
             ALBEDO = color;
             // Lit like the ground, single blades would flicker between light and dark.
             vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
@@ -79,17 +84,39 @@ public sealed partial class GrassField : Node3D
 
     private readonly List<MultiMeshInstance3D> m_Chunks = [];
 
+    private Vector3 m_Eye = Vector3.Inf;
+    private float m_Share = 1;
+
     private GrassField() => Name = "Grass";
 
     /// <summary>Only the two real renderers have the strength for it.</summary>
     public static bool IsPossible => WorldSurface.IsPossible;
 
-    /// <summary>Half as many blades at low quality. They stay as high, so that nobody sees more or less of others.</summary>
+    /// <summary>None at low quality, fewer at medium. They are too short to hide anybody.</summary>
     public void SetQuality(int quality)
     {
+        m_Share = quality switch { 0 => 0, 1 => 0.7f, _ => 1 };
+        m_Eye = Vector3.Inf;
+    }
+
+    public override void _Process(double delta)
+    {
+        if (GetViewport().GetCamera3D() is not Camera3D camera || camera.GlobalPosition.DistanceSquaredTo(m_Eye) < 0.25f)
+        {
+            return;
+        }
+
+        m_Eye = camera.GlobalPosition;
         foreach (MultiMeshInstance3D chunk in m_Chunks)
         {
-            chunk.Multimesh.VisibleInstanceCount = quality > 0 ? -1 : chunk.Multimesh.InstanceCount / 2;
+            // Up to half a meter of the way is not looked at again.
+            Vector3 low = chunk.GlobalPosition;
+            float x = MathF.Max(0, MathF.Max(low.X - m_Eye.X, m_Eye.X - low.X - ChunkSize));
+            float z = MathF.Max(0, MathF.Max(low.Z - m_Eye.Z, m_Eye.Z - low.Z - ChunkSize));
+            float standing = Mathf.Clamp((Reach + 0.5f - MathF.Sqrt((x * x) + (z * z))) / Thinning, 0, 1);
+            int count = (int)MathF.Ceiling(chunk.Multimesh.InstanceCount * MathF.Min(standing, m_Share));
+            chunk.Visible = count > 0;
+            chunk.Multimesh.VisibleInstanceCount = count;
         }
     }
 
@@ -168,6 +195,13 @@ public sealed partial class GrassField : Node3D
         var result = new List<(Vector2I, float[])>();
         foreach ((Vector2I chunk, List<float> clumps) in chunks)
         {
+            // Its place in the row, so that those at the end sink first and need not be drawn any more.
+            int count = clumps.Count / NumbersPerClump;
+            for (int i = 0; i < count; i++)
+            {
+                clumps[(i * NumbersPerClump) + 18] = i / (float)count;
+            }
+
             result.Add((chunk, [.. clumps]));
         }
 
@@ -176,7 +210,6 @@ public sealed partial class GrassField : Node3D
 
     public static GrassField Create(List<(Vector2I Chunk, float[] Clumps)> sown, Texture2D? blades)
     {
-        const int numbersPerClump = 20;
         var field = new GrassField();
         bool smooth = RenderingServer.GetCurrentRenderingMethod() != "gl_compatibility";
         var material = new ShaderMaterial
@@ -185,13 +218,14 @@ public sealed partial class GrassField : Node3D
             Shader = new Shader { Code = Code.Replace("{0}", smooth ? ", alpha_to_coverage" : "").Replace("{1}", smooth ? "#define SMOOTH_EDGES" : "") },
         };
         material.SetShaderParameter("albedo_map", blades!);
-        material.SetShaderParameter("shrink_from", ShrinkFrom);
-        material.SetShaderParameter("shrink_to", ShrinkTo);
+        material.SetShaderParameter("reach", Reach);
+        material.SetShaderParameter("thinning", Thinning);
+        material.SetShaderParameter("sinking", Sinking);
         ArrayMesh clump = CreateClump();
         clump.SurfaceSetMaterial(0, material);
         foreach ((Vector2I chunk, float[] clumps) in sown)
         {
-            var mesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, UseCustomData = true, Mesh = clump, InstanceCount = clumps.Length / numbersPerClump };
+            var mesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, UseCustomData = true, Mesh = clump, InstanceCount = clumps.Length / NumbersPerClump };
             mesh.Buffer = clumps;
             var instance = new MultiMeshInstance3D
             {
@@ -199,7 +233,7 @@ public sealed partial class GrassField : Node3D
                 Position = new Vector3(chunk.X * ChunkSize, 0, chunk.Y * ChunkSize),
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
                 GIMode = GeometryInstance3D.GIModeEnum.Disabled,
-                VisibilityRangeEnd = ShrinkTo + ChunkSize,
+                VisibilityRangeEnd = Reach + ChunkSize,
             };
             field.m_Chunks.Add(instance);
             field.AddChild(instance);

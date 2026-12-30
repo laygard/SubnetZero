@@ -13,7 +13,7 @@ from PIL import Image
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 
-TYPES = {5126: "<f4", 5123: "<u2", 5121: "u1", 5125: "<u4"}
+TYPES = {5126: "<f4", 5122: "<i2", 5123: "<u2", 5121: "u1", 5125: "<u4"}
 COUNTS = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
 DARK = 60
 SMALLEST = 40e-4

@@ -37,6 +37,27 @@ internal static class BotTests
     }
 
     [Test]
+    public static void SortedBoxesAnswerLikeTheMap()
+    {
+        foreach (GameMap map in TestMatch.BaseContent.Maps.Values)
+        {
+            var boxes = new BoxFinder(map);
+            var random = new Random(7);
+            int free = 0;
+            for (int i = 0; i < 2000; i++)
+            {
+                Vector3 place = map.Spawns[random.Next(map.Spawns.Count)].Position + new Vector3((random.NextSingle() * 60) - 30, (random.NextSingle() * 10) - 4, (random.NextSingle() * 60) - 30);
+                var body = new Aabb(place, place + new Vector3(0.1f + (random.NextSingle() * 3), 0.1f + (random.NextSingle() * 2), 0.1f + (random.NextSingle() * 3)));
+                bool wanted = map.IsFree(body);
+                Check.That(boxes.IsFree(body) == wanted, $"{map.Id}: {body} should be {(wanted ? "free" : "taken")}");
+                free += wanted ? 1 : 0;
+            }
+
+            Check.That(free is > 50 and < 1950, $"{map.Id}: {free} of 2000 were free, that proves nothing");
+        }
+    }
+
+    [Test]
     public static void NobodyFallsThroughAFloor()
     {
         // A cellar in Borgo lies less than three meters below a parlour: barrels stand under its floor.

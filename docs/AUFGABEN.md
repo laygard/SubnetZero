@@ -83,6 +83,6 @@ Stand der Liste des Besitzers. **Ursache** ist im Code geprüft.
 | Zerstörbare Wände | Gebaut: Regel „Zerstörbare Wände“ | Regeln |
 | Glas splittert in Fenstern und Autos | Gebaut | – |
 | Begehbare Gebäude: Kraftwerk 3, Fischerdorf 2, Karawanserei 2, Wadi 1 | Gebaut, Grundrisse von Domi freigegeben | Maps |
-| Borgo, Güterhof, Grafik, weitere Klänge aus Aufnahmen | In Arbeit für 0.14.0 | – |
+| Grafik mit Fotos auf allen Maps, eingerichtete Räume, Klänge aus Aufnahmen | Gebaut | Grafik |
 | Steigendes Wasser und Ertrinken, Map Pegelturm | Gebaut: Regeln „Steigendes Wasser“, „Tempo des Wassers“ und „Luft unter Wasser“ | Regeln, Maps |
 | Schritte und Landungen je nach Boden | Gebaut, von Domi angehört | – |
