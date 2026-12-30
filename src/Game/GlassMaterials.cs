@@ -179,6 +179,12 @@ public static class GlassMaterials
         shader_type spatial;
 
         """ + RoomPart + SheetPart + """
+        // With bounced light the renderer would mirror the coarse blocks that it keeps of the houses, as colored bands. Then the glass
+        // brings its own reflection: the houses across the street as a dark strip, haze above their roofs and the sky.
+        uniform bool own_sky = false;
+        uniform vec3 haze : source_color = vec3(0.7);
+        uniform vec3 zenith : source_color = vec3(0.17, 0.33, 0.6);
+        uniform float clouds = 0.5;
         varying float grime;
 
         float soft(vec2 p) {
@@ -215,6 +221,18 @@ public static class GlassMaterials
             vec3 normal = normalize(NORMAL);
             vec3 right = normalize((VIEW_MATRIX * vec4(MODEL_MATRIX[0].xyz, 0.0)).xyz), up = normalize((VIEW_MATRIX * vec4(MODEL_MATRIX[1].xyz, 0.0)).xyz);
             NORMAL = normalize(normal + right * (lean.x * 0.03 + wave.x * 0.022) + up * (lean.y * 0.03 + wave.y * 0.022));
+            if (own_sky) {
+                vec3 way = normalize((INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz);
+                vec2 high = way.xz / (max(way.y, 0.0) + 0.25) * 2.2;
+                float cloud = smoothstep(0.75 - clouds * 0.6, 1.0 - clouds * 0.3, soft(high) * 0.65 + soft(high * 2.7 + 9.0) * 0.35);
+                vec3 sky = mix(haze * 0.8, zenith, smoothstep(0.05, 0.75, way.y));
+                sky = mix(sky, vec3(0.85), cloud * 0.7 * smoothstep(0.1, 0.4, way.y));
+                sky = mix(haze * 0.16, sky, smoothstep(0.1, 0.3, way.y));
+                float grazing = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+                EMISSION += sky * (0.09 + 0.91 * pow(grazing, 5.0)) * (1.0 - grime);
+                SPECULAR = 0.15;
+                ROUGHNESS = max(ROUGHNESS, 0.5);
+            }
         }
 
         void light() {
@@ -270,10 +288,36 @@ public static class GlassMaterials
             code = WithRoom(code);
             result = new ShaderMaterial { Shader = new Shader { Code = cracked ? code.Replace("shader_type spatial;", "shader_type spatial;\n#define CRACKED") : code } };
             result.SetShaderParameter("lamp", name == Core.PaneFinder.Lit ? 1 : 0);
+            Reflect(name, result);
             m_Sheets[(name, cracked)] = result;
         }
 
         return result;
+    }
+
+    private static (bool IsOwn, Color Haze, Color Zenith, float Clouds) m_Reflection = (false, new Color(0.7f, 0.7f, 0.7f), new Color(0.17f, 0.33f, 0.6f), 0.5f);
+
+    /// <summary>What windows mirror while there is bounced light. Without it they mirror the real sky.</summary>
+    public static void SetReflection(bool own, Color haze, Color zenith, float clouds)
+    {
+        m_Reflection = (own, haze, zenith, clouds);
+        foreach (((string name, _), ShaderMaterial material) in m_Sheets)
+        {
+            Reflect(name, material);
+        }
+    }
+
+    private static void Reflect(string name, ShaderMaterial material)
+    {
+        if (name == Core.PaneFinder.Daylight)
+        {
+            return;
+        }
+
+        material.SetShaderParameter("own_sky", m_Reflection.IsOwn);
+        material.SetShaderParameter("haze", m_Reflection.Haze);
+        material.SetShaderParameter("zenith", m_Reflection.Zenith);
+        material.SetShaderParameter("clouds", m_Reflection.Clouds);
     }
 
     private static string WithRoom(string code) => code.Replace("ROOM_WIDTH", GlassPanes.RoomWidth.ToString("0.0##", System.Globalization.CultureInfo.InvariantCulture)).Replace("ROOM_HEIGHT", GlassPanes.RoomHeight.ToString("0.0##", System.Globalization.CultureInfo.InvariantCulture));
