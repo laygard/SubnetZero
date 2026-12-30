@@ -37,3 +37,4 @@ Woher du das Spiel bekommst, steht in der [Anleitung zu Phase 1](TEST-PHASE-1.md
 | 2 | Sich von einem Bot erschießen lassen und die Kill-Cam ansehen | Eine farbige Linie zeigt den Weg der Kugel, neben der Namenstafel steht der Schusswinkel. Bei Messer, Klauen und Granaten gibt es keine Linie |
 | 3 | In „Alle Regeln“ die Nachladezeit auf 50 und auf 200 Prozent stellen | Hände, Klang und Anzeige passen zur neuen Dauer |
 | 4 | Ein Spiel mit Power-ups auf zwei Maps ansehen | Sie erscheinen verteilt an wechselnden Stellen, die zu Fuß zu erreichen sind |
+| 5 | In „Alle Regeln“ den Explosionsradius auf 50 und auf 200 Prozent stellen und Splittergranaten werfen | Explosion und Schaden reichen halb oder doppelt so weit. Das Waffenmenü nennt den neuen Radius, die Spielinfos beim Beitreten auch |
