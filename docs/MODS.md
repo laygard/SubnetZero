@@ -257,7 +257,7 @@ Mit `armor` schützt sie. Ohne ist es ein einfacher Gegenstand, den Skripte mit 
 |---|---|
 | `kind` | `concrete` (Beton mit Eisen), `brick` (Ziegel mit Putz), `sheet` (Blech) oder `wood` (Holz). Bestimmt das Aussehen und wie viel die Wand aushält: Beton am meisten, Holz am wenigsten. Holz lässt sich auch zerschießen |
 | `center`, `size` | Mitte und Größe des Stücks. Die kürzeste Seite geht durch die Wand und ist so dick wie sie. Erlaubt sind 1,4 bis 6 m Breite, 2,1 bis 6 m Höhe (in Decken ab 1,4 m) und höchstens 1,2 m Dicke |
-| `variant` | Form des Lochs. Ohne Angabe bekommt jede Stelle eine andere |
+| `variant` | Form des Lochs, eine von dreien. Ohne Angabe wechseln sie sich von Stelle zu Stelle ab |
 
 - Das Loch wird beim Laden aus dem Modell geschnitten, das Modell braucht dafür nichts Besonderes. Die Bruchstücke baut das Spiel.
 - Auf beiden Seiten muss Boden und Platz zum Durchgehen sein. Bots finden den neuen Weg von selbst.
