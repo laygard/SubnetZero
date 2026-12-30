@@ -182,6 +182,28 @@ if base=='man' and headgear=='mask':   # the mask ends in a wide knitted bib tha
     Z+=.0016*np.sin(az*5+1)*np.sin(u*math.pi)+.0012*np.sin(az*9)*np.sin(u*math.pi)
     v=np.stack([np.sin(az)*r,cy-np.cos(az)*r,Z],2).reshape(-1,3); hc.obj('bib',v,hc.quads_(N2),mt,[(j/A*3.2,1+i/N2*.7) for i in range(N2) for j in range(A)],.0022); hc.tube('bibhem',v[-A:]+[0,0,.0005],.0026,mt)
 # ---- vest of the soldier
+def hem(ob,body):
+    """The vest is cut out of a whole soldier. Its torn edge is evened out and folded in onto the shirt."""
+    bm=bmesh.new(); bm.from_mesh(ob.data); bmesh.ops.remove_doubles(bm,verts=bm.verts,dist=1e-5)
+    for _ in range(6):   # single triangles that stick out
+        out_=[f_ for f_ in bm.faces if sum(e_.is_boundary for e_ in f_.edges)>=2]
+        if not out_: break
+        bmesh.ops.delete(bm,geom=out_,context='FACES')
+    bmesh.ops.delete(bm,geom=[v_ for v_ in bm.verts if not v_.link_faces],context='VERTS')
+    bmesh.ops.holes_fill(bm,edges=[e_ for e_ in bm.edges if e_.is_boundary],sides=24)
+    rim={v_:[e_.other_vert(v_) for e_ in v_.link_edges if e_.is_boundary] for v_ in bm.verts if v_.is_boundary}
+    for _ in range(30):
+        new={v_:v_.co*.5+(n_[0].co+n_[1].co)*.25 for v_,n_ in rim.items() if len(n_)==2}
+        for v_,c_ in new.items(): v_.co=c_
+    near=[v_ for v_ in bm.verts if v_ not in rim and any(e_.other_vert(v_) in rim for e_ in v_.link_edges)]
+    for _ in range(4): bmesh.ops.smooth_vert(bm,verts=near,factor=.5,use_axis_x=True,use_axis_y=True,use_axis_z=True)
+    for part in(.5,1.0):   # two steps, so that the fold is round
+        made=bmesh.ops.extrude_edge_only(bm,edges=[e_ for e_ in bm.edges if e_.is_boundary])['geom']
+        for v_ in made:
+            if isinstance(v_,bmesh.types.BMVert):
+                l_,n_,_,_=body.find_nearest(v_.co)
+                if l_ is not None: v_.co=v_.co.lerp(l_-n_*.004,part)
+    bmesh.ops.triangulate(bm,faces=[f_ for f_ in bm.faces if len(f_.verts)>3]); bmesh.ops.recalc_face_normals(bm,faces=bm.faces); bm.to_mesh(ob.data); bm.free(); ob.data.update()
 if vest!='-':
     sb,SJ=load('sol/s.glb'); sm=sb.data; aw=weights(sb,{'LeftArm','RightArm','LeftForeArm','RightForeArm','Head','neck','LeftUpLeg','RightUpLeg','LeftHand','RightHand'}); p=arr(sm,'co',len(sm.vertices))
     keep=(p[:,2]>1.02)&(p[:,2]<1.285)&(np.abs(p[:,0])<.235)&(aw<.45)
@@ -204,7 +226,7 @@ if vest!='-':
                 if w_ not in seen: seen.add(w_); st.append(w_)
         if len(isl)<1500: drop+=isl
     bmesh.ops.delete(bm,geom=drop,context='VERTS'); bm.to_mesh(sm); bm.free()
-    decimate(sb,14000); im2=img(sb,'basecolor'); q_=pixels(im2); l_=q_[...,:3]@np.array([.3,.59,.11]); k=np.clip(l_/.22,.2,2.2)**.75; q_[...,:3]=np.clip(np.array(COL[vest])/255*k[...,None],0,1); put(im2,q_); sb.data.polygons.foreach_set('use_smooth',[True]*len(sb.data.polygons)); sb.name='vest'
+    decimate(sb,13000); hem(sb,tb); im2=img(sb,'basecolor'); q_=pixels(im2); l_=q_[...,:3]@np.array([.3,.59,.11]); k=np.clip(l_/.22,.2,2.2)**.75; q_[...,:3]=np.clip(np.array(COL[vest])/255*k[...,None],0,1); put(im2,q_); sb.data.polygons.foreach_set('use_smooth',[True]*len(sb.data.polygons)); sb.name='vest'
 # ---- belt and straps
 if vest!='-':
     tb=BVHTree.FromPolygons([tuple(q_) for q_ in co],[tuple(map(int,t)) for t in T]); web=mat('web',tuple(int(k*.62) for k in COL[vest]),.9); zc=J['Spine01'][2]-.02
