@@ -13,7 +13,7 @@ public sealed partial class WorldView
     {
         if (weapon.Class == WeaponClass.Melee)
         {
-            PlayImpact(SurfaceKind.Metal, to);
+            PlayShield(to);
             return;
         }
 
@@ -29,6 +29,16 @@ public sealed partial class WorldView
 
         ShieldStruck?.Invoke(hit.ShieldOf, hit.ShieldPoint);
         AddTemporary(new OmniLight3D { Position = to + ((from - to).Normalized() * 0.1f), LightColor = new Color(1, 0.78f, 0.45f), LightEnergy = 1.2f, OmniRange = 1.6f }, 0.05);
-        PlayImpact(SurfaceKind.Metal, to);
+        PlayShield(to);
+    }
+
+    /// <summary>Like every hit, not more often than somebody can tell apart.</summary>
+    private void PlayShield(Vector3 place)
+    {
+        if (m_Time >= m_NextImpactSound && place.DistanceTo(Eye) < ImpactDistance)
+        {
+            m_NextImpactSound = m_Time + ImpactPause;
+            PlayAny(m_ShieldSounds, place, ImpactDistance);
+        }
     }
 }

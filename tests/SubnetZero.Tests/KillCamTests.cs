@@ -52,6 +52,8 @@ internal static class KillCamTests
         Check.That(clip.Seconds is > 1 and < 3.7f, $"{clip.Seconds} s");
         Check.That(clip.Events.Any(entry => !entry.Event.IsHit && entry.Event.ShooterId == clip.Killer) && clip.Events.Count(entry => entry.Event.Killed) == 1, "the shots and the kill");
         Check.That(clip.Events.All(entry => entry.Event.From is null), "no direction");
+        IScriptPlayer killer = ((IScriptWorld)match.Server).Players.First(player => player.Id == clip.Killer);
+        Check.That(clip.KillerHealth == killer.Health && Math.Abs(clip.Distance - Vector3.Distance(a.Client.State.Position, clip.Players.Single(player => player.Id == victim).Moments.Last(moment => moment is not null)!.Value.Position)) < 0.3f, $"{clip.KillerHealth} health, {clip.Distance} m");
         Check.That(a.Client.NextKillClip is null, "nobody else gets it");
 
         var play = new KillClipPlayback(clip, b.Client.Weapons);
