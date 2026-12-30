@@ -8,10 +8,12 @@
 - **Sachen schwimmen**: Im Pegelturm steigen Kisten und Möbel mit dem Wasser, im Freibad und im Hafen treiben Schwimmringe und Bojen
 - **Kill-Cam**: Eine farbige Linie zeigt den Weg der tödlichen Kugel, daneben steht der Schusswinkel
 - **Nachladen** geht etwas schneller. In den Regeln stellt der Host die Zeit von 50 bis 200 Prozent ein, normal sind 90
-- **Power-ups** erscheinen über die ganze Map verteilt, jedes Mal an anderen Stellen
+- **Power-ups** verteilen sich über die ganze Map und wechseln den Platz, wenn niemand sie nimmt
 - In Prop Hunt bleibt Schwimmendes und Schwingendes still, sonst wüsste jeder, wer echt ist
 - **Explosionen**: Fontänen aus echten Tropfen, und der Rauch an Land wird schneller dünn
 - **Hände**: Beim Nachladen des Granatwerfers ist die Trommel offen und zeigt die Granaten, im Trommelmagazin der Schrotflinte liegen Patronen. Pumpflinte und Messer liegen besser in der Hand
+- **Kaufmenü**: neue, größere und glattere Bilder der Waffen
+- **Borgo**: Geländer reichen bis an die Hauswand, keine Nähte mehr in den Wänden, eine Brüstung hat jetzt eine Öffnung
 - Wer das Spiel schließt, während eine Map lädt, bekommt keinen Absturz mehr
 
 **English**
@@ -22,10 +24,12 @@
 - **Things float**: crates and furniture rise with the water in the tower, rings and buoys drift in the pool and the harbour
 - **Kill cam**: a coloured line shows the way of the deadly bullet, with the angle of the shot next to it
 - **Reloading** is a little faster. The host sets the time from 50 to 200 percent in the rules, 90 is normal
-- **Power-ups** appear all over the map, at other places each time
+- **Power-ups** spread over the whole map and move on when nobody takes them
 - Floating and swinging things stay still in Prop Hunt, otherwise everybody would know who is real
 - **Explosions**: fountains of real drops, and smoke on land gets thin sooner
 - **Hands**: the drum of the grenade launcher is open while reloading and shows its grenades, and there are shells in the drum magazine of the shotgun. The pump gun and the knives lie better in the hand
+- **Buy menu**: new, larger and smoother pictures of the weapons
+- **Borgo**: railings reach the walls, no more seams in the walls, one parapet has an opening now
 - Closing the game while a map loads no longer crashes it
 
 ## Download
