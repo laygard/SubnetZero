@@ -639,9 +639,10 @@ Schreib Tasten nie fest in Texte, denn jeder kann sie ändern. In den Dateien un
 | `leg_l`, `leg_r` | Schritte. Der Ursprung sitzt an der Hüfte. Vierbeiner haben zusätzlich `leg_back_l` und `leg_back_r` |
 | `body` | Wippt und neigt sich beim Picken. Kopf und Flügel am besten als Kinder davon |
 | `head` | Ruckt beim Gehen, pickt und schaut sich um. Ursprung am Halsansatz |
+| `neck` | Neigt sich beim Picken halb so weit und nimmt den Kopf mit. Liegt neben `head`, nicht darüber. Ursprung am unteren Ende des Halses |
 | `wing_l`, `wing_r` | Schlagen nach außen. Ursprung an der Schulter |
 
-Ein Beispiel sind die Hühner aus `tools/assets/props_animals.py` mit dem Skript `mods/base/scripts/animals.lua`.
+Ein Beispiel sind die Hühner aus `tools/assets/photo_hen.py` mit dem Skript `mods/base/scripts/animals.lua`.
 
 Objekte haben `id`, `position()`, `set_position(p)`, `velocity()`, `set_velocity(v)`, `exists()` und `remove()`. Positionen sind `{ x = 1, y = 2, z = 3 }` oder `{ 1, 2, 3 }`.
 

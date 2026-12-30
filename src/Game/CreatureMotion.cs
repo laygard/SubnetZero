@@ -20,6 +20,7 @@ public sealed class CreatureMotion
     private readonly List<(Node3D Node, Transform3D Home, float Phase)> m_Legs = [];
     private readonly (Node3D Node, Transform3D Home)? m_Body;
     private readonly (Node3D Node, Transform3D Home)? m_Head;
+    private readonly (Node3D Node, Transform3D Home)? m_Neck;
     private readonly List<(Node3D Node, Transform3D Home, float Side)> m_Wings = [];
     private readonly float m_LegLength;
     private Vector3 m_Last;
@@ -48,6 +49,7 @@ public sealed class CreatureMotion
 
         m_Body = parts.TryGetValue("body", out Node3D? body) ? (body, body.Transform) : null;
         m_Head = parts.TryGetValue("head", out Node3D? head) ? (head, head.Transform) : null;
+        m_Neck = parts.TryGetValue("neck", out Node3D? neck) ? (neck, neck.Transform) : null;
         foreach ((string name, float side) in new[] { ("wing_l", 1f), ("wing_r", -1f) })
         {
             if (parts.TryGetValue(name, out Node3D? wing))
@@ -113,7 +115,15 @@ public sealed class CreatureMotion
             // The head stays behind and jumps forward with every step.
             float thrust = Mathf.Sin(m_Step * 2) * Mathf.Min(1, pace * 0.3f) * m_LegLength * 0.09f;
             Transform3D pose = Turned(headRest, Vector3.Right, m_Bend * -1.25f);
-            head.Transform = new Transform3D(pose.Basis * new Basis(Vector3.Up, m_Look), pose.Origin + new Vector3(0, 0, thrust));
+            Vector3 place = pose.Origin;
+            if (m_Neck is (Node3D neck, Transform3D neckRest))
+            {
+                // The neck bends about half as far and takes the head along.
+                neck.Transform = Turned(neckRest, Vector3.Right, m_Bend * -0.7f).Translated(new Vector3(0, 0, thrust * 0.5f));
+                place = neckRest.Origin + (new Basis(Vector3.Right, m_Bend * -0.7f) * (headRest.Origin - neckRest.Origin));
+            }
+
+            head.Transform = new Transform3D(pose.Basis * new Basis(Vector3.Up, m_Look), place + new Vector3(0, 0, thrust));
         }
 
         foreach ((Node3D wing, Transform3D rest, float side) in m_Wings)
