@@ -17,7 +17,7 @@ from scipy import ndimage
 
 MAPS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "mods", "base", "maps")
 # How far the grass goes from the middle of the map in meters, length of mown grass and at the edges as part of the longest one
-PLANS = {"freibad": (42, 0.36, 0.8)}
+PLANS = {"freibad": (42, 0.5, 0.8)}
 FLAT = ("decals", "markings", "wear", "scars", "leaves", "fronds", "weeds", "wire", "far", "cloth")
 CELL = 0.2
 

@@ -1,0 +1,8 @@
+{
+  "id": "base:boards",
+  "surface": "wood",
+  "albedo": "assets/textures/boards_albedo.ktx2",
+  "normal": "assets/textures/boards_normal.ktx2",
+  "orm": "assets/textures/boards_orm.ktx2",
+  "meters": 1.15
+}

@@ -21,7 +21,7 @@ public static class Foliage
     // {0}: more render modes, {1}: defines
     private const string Code = """
         shader_type spatial;
-        render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specular_schlick_ggx{0};
+        render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_lambert, specular_schlick_ggx{0};
 
         {1}
         #ifdef PICTURE
@@ -108,10 +108,11 @@ public static class Foliage
             NORMAL = normalize(crown + VIEW * max(0.0, 0.3 - dot(crown, VIEW)));
             BACKLIGHT = color * vec3(0.9, 0.94, 0.62) * through;
             ROUGHNESS = 0.72;
-            SPECULAR = 0.12;
+            SPECULAR = 0.05;
         #ifdef RELIEF
             ROUGHNESS = 0.6;
-            SPECULAR = 0.2;
+            // Only from the front. At a flat angle every leaf would mirror the sun and the crown would be white.
+            SPECULAR = 0.25 * smoothstep(0.35, 0.8, dot(NORMAL, VIEW));
         #endif
         }
         """;

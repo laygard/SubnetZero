@@ -15,7 +15,7 @@ public sealed partial class GrassField : Node3D
     private const float ChunkSize = 8;
 
     // Close to the players there are many clumps, beyond the border fewer.
-    private const float Spacing = 0.2f;
+    private const float Spacing = 0.17f;
     private const float FarSpacing = 0.3f;
     private const float ShrinkFrom = 16;
     private const float ShrinkTo = 30;
@@ -23,7 +23,7 @@ public sealed partial class GrassField : Node3D
     // {0}: more render modes, {1}: defines
     private const string Code = """
         shader_type spatial;
-        render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specular_schlick_ggx{0};
+        render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_lambert, specular_schlick_ggx{0};
 
         {1}
         uniform sampler2D albedo_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -56,21 +56,23 @@ public sealed partial class GrassField : Node3D
             vec2 dx = dFdx(UV) * size;
             vec2 dy = dFdy(UV) * size;
             float mip = max(0.0, 0.5 * log2(max(max(dot(dx, dx), dot(dy, dy)), 0.000001)));
-            ALPHA = clamp(blade.a * (1.0 + mip * 0.2), 0.0, 1.0);
+            // Blades are thinner than a pixel after a few steps, a sharper picture and more opacity keep them.
+            float outline = texture(albedo_map, UV, -1.5).a;
+            ALPHA = clamp(outline * (1.0 + max(mip - 1.5, 0.0) * 0.45), 0.0, 1.0);
             ALPHA_SCISSOR_THRESHOLD = 0.45;
         #ifdef SMOOTH_EDGES
             ALPHA_ANTIALIASING_EDGE = 0.25;
             ALPHA_TEXTURE_COORDINATE = UV * size;
         #endif
             // Little light gets down to the roots.
-            vec3 color = blade.rgb * tone * mix(0.5, 1.25, smoothstep(0.0, 0.7, level));
+            vec3 color = blade.rgb * tone * mix(0.4, 1.6, smoothstep(0.0, 0.8, level));
             ALBEDO = color;
             // Lit like the ground, single blades would flicker between light and dark.
             vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
             NORMAL = normalize(up + 0.35 * (FRONT_FACING ? NORMAL : -NORMAL));
             BACKLIGHT = color * vec3(0.9, 0.95, 0.5) * 0.45 * level;
             ROUGHNESS = 0.7;
-            SPECULAR = 0.2;
+            SPECULAR = 0.1;
         }
         """;
 
