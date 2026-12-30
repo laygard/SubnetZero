@@ -181,6 +181,14 @@ AREAS = {
         ((-29, -6.5, 29, 5.5, -1, 0.1), [MARKET, SPICES, JARS, POTS_CHAIR, STORE, MARKET]), ((-38, 20, 27, 32, -2, -0.5), [barrels, NETS, STORE, POTTERY]), ((6, 5, 24, 19, 0.5, 4), [POTS, TEA, POTTERY]),
         ((1, 5, 29, 20, -1, 0.1), [POTTERY, MARKET, barrels, POTS]), ((-38, -34, -28, 20, -1, 0.1), [storage, empties, STORE, barrels, gas]), ((28, -34, 38, 20, -1, 0.1), [storage, STABLE, barrels, empties, STORE]), ((-38, -34, 38, 34, -3, 5), [POTS, STORE, JARS, STABLE]),
     ],
+    # One row for every floor, the rooms first
+    "pegelturm": [
+        ((-18, -18, 18, 18, -1, 0.1), [barrels, storage, cables, works, empties]),
+        ((8.5, -18, 18, -8.5, 4.9, 5.1), [storage, STORE, gas]), ((-18, 8.5, -8.5, 18, 4.9, 5.1), [storage, STORE, gas]), ((-18, -18, 18, 18, 4.9, 5.1), [workshop, barrels, gas, works]),
+        ((-18, -18, -8.5, -8.5, 9.9, 10.1), [desk_at_wall, lockers(3), rest]), ((8.5, 8.5, 18, 18, 9.9, 10.1), [desk_at_wall, lockers(3), rest]), ((-18, -18, 18, 18, 9.9, 10.1), [barrels, RUBBISH, SHED, works]),
+        ((8.5, -18, 18, -8.5, 14.9, 15.1), [desk_at_wall, desk_free, green]), ((-18, 8.5, -8.5, 18, 14.9, 15.1), [desk_at_wall, desk_free, green]), ((-18, -18, 18, 18, 14.9, 15.1), [cables, rest, lockers(2), storage]),
+        ((-18, -18, 18, 18, 19.9, 20.1), [workshop, cables, gas, storage]), ((-18, -18, 18, 18, 24.9, 25.1), [works, empties, cables, RUBBISH]),
+    ],
     "fischerdorf": [
         ((6.4, 9.9, 14.6, 15.1, -1, 0.1), [SHED, FLOATS]), ((-17, 9, -7, 15, -1, 0.1), [CATCH]), ((-32, 6, 32, 9, -1, 0.1), [HARBOUR, CATCH, POTS, NETS]), ((-32, 9, 32, 17, -1, 0.1), [NETS, FLOATS, HARBOUR, CATCH]),
         ((-17, 1, -8, 6, 1.4, 1.8), [TAVERN]), ((-32, -6, 32, 6, 2, 2.9), SMALL), ((-32, -6, 32, 6, 1.4, 1.8), [POTS, POTS_CHAIR, POTS, MARKET]), ((-13, -25, -5, -17.8, 3, 3.4), [KIOSK, STORE]), ((-32, -26, 32, -6, 3, 3.4), [POTS, TAVERN, POTS_CHAIR, JARS, MARKET]),
@@ -224,10 +232,10 @@ class Placer:
         for other, place, other_turn in self.pieces:
             if touches(*self.bounds(other, place, other_turn, -0.02)):
                 return f"touches {other}"
-        if any(abs(position[0] - s[0]) < 0.75 + (high[0] - low[0]) / 2 and abs(position[2] - s[2]) < 0.75 + (high[2] - low[2]) / 2 and position[1] < s[1] + 1.8 for s in self.spawns):
+        if any(abs(position[0] - s[0]) < 0.75 + (high[0] - low[0]) / 2 and abs(position[2] - s[2]) < 0.75 + (high[2] - low[2]) / 2 and s[1] - 1.8 < position[1] < s[1] + 1.8 for s in self.spawns):
             return "too close to a starting point"
         for zone in self.sites:
-            if all(abs(position[i] - zone["center"][i]) < zone["size"][i] * 0.33 for i in (0, 2)):
+            if abs(position[1] - zone["center"][1]) < 2.5 and all(abs(position[i] - zone["center"][i]) < zone["size"][i] * 0.33 for i in (0, 2)):
                 return "in the way of the charge"
         if position[1] < 0.01 and self.room(position, low, high) < 1.7:
             return "in a narrow way"

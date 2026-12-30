@@ -378,7 +378,7 @@ def steel_crate(low, high, tint=BLUE):
         if face.axis == 2:
             for a in (face.start + size[0] * 0.3, face.start + size[0] * 0.7):
                 face.box(a - 0.04, high[1] - 0.26, a + 0.04, high[1] - 0.06, -0.01, 0.012, METAL, GALVANIZED, 0.004)
-        face.decal("rust_2", (face.start + face.end) / 2 + random.uniform(-0.2, 0.2), high[1] - 0.14 - size[1] * 0.3, size[0] * 0.7, size[1] * 0.6, alpha=0.5, out=-0.003)
+        face.decal("rust_2", (face.start + face.end) / 2 + random.uniform(-0.2, 0.2), high[1] - 0.14 - size[1] * 0.3, (face.end - face.start) * 0.7, size[1] * 0.6, alpha=0.5, out=-0.003)
 
 
 def soft_noise(points, size, seed):

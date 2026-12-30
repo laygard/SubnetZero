@@ -11,11 +11,13 @@ import sys
 
 import numpy as np
 
+import map_edges as edges
 import map_kit as kit
 from geometry import quads
-from map_finish import fractal, landscape, mix
-from map_kit import BLACK, BLUE, CONCRETE, CREAM, DARK, FLOOR, GALVANIZED, GREEN, GREY, METAL, OCHRE, PLASTER, RED, STEEL, WHITE, YELLOW, Face, around, ground, mesh, random, shade
+from map_finish import Weather, fractal, landscape, mix
+from map_kit import BLACK, CONCRETE, DARK, FLOOR, GALVANIZED, GREEN, GREY, METAL, OCHRE, RED, STEEL, WHITE, YELLOW, Face, around, ground, mesh, random, shade
 from map_plan import Plan
+from map_scenery import STUCCO, water
 
 STOREY, SLAB, WALL, IN = 5.0, 0.4, 0.4, 17.6  # IN: inner side of the outer walls
 SHAFT, CORE, BRIDGE = 7.0, 7.6, 1.25
@@ -23,8 +25,9 @@ FLIGHT, WIDE = 3.75, 2.3  # half the length of a flight, and its width
 ROOF, PLATFORM, LAKE = 25.0, 28.0, 19.4
 TILES, SLABS, STEELPLATE = "base:tiles", "base:slabs", "base:platform"
 PUMP, PIPE, TEAL = (74, 112, 98), (96, 128, 150), (120, 158, 150)
-RAW, WORN = (206, 204, 196), (184, 182, 174)
-SINGLE = [(CONCRETE, RAW), (TILES, (214, 208, 190)), (TILES, (198, 212, 208)), (FLOOR, (196, 190, 178)), (CONCRETE, (190, 192, 190)), (SLABS, (206, 204, 198))]
+RAW, WORN = (252, 250, 242), (232, 230, 220)
+PAINT = (244, 240, 226)  # whitewashed walls and ceilings
+SINGLE = [(CONCRETE, RAW), (TILES, (236, 228, 206)), (TILES, (214, 230, 226)), (FLOOR, (240, 234, 220)), (CONCRETE, (244, 246, 242)), (SLABS, (226, 224, 216))]
 plan = Plan("pegelturm", 18, 18, 40)
 
 
@@ -71,7 +74,7 @@ def floor(level):
             j1 += 1
         free -= {(a, b) for a in range(i, i1 + 1) for b in range(j, j1 + 1)}
         low, high = plan.hidden((xs[i], y - SLAB, zs[j]), (xs[i1 + 1], y, zs[j1 + 1]), material)
-        mesh.box(low, high, CONCRETE, RAW, 0, 0.95, ("+y",))
+        mesh.box(low, high, STUCCO, PAINT, 0, 1.6, ("+y",))
         mesh.sheet((low[0], y, high[2]), (1, 0, 0), (0, 0, -1), high[0] - low[0], high[2] - low[2], material, tint, 0.95)
     if not open_shaft:
         return
@@ -87,7 +90,7 @@ def floor(level):
     around_it = np.linspace(0, 2 * math.pi, 97)
     circle = np.stack([np.cos(around_it), np.sin(around_it)], 1)
     square = circle * (CORE / np.abs(circle).max(1))[:, None]
-    for height, up, kind, tone in ((y, 1, material, tint), (y - SLAB, -1, CONCRETE, RAW)):
+    for height, up, kind, tone in ((y, 1, material, tint), (y - SLAB, -1, STUCCO, PAINT)):
         rows = [np.stack([p[:, 0], np.full(97, height), p[:, 1]], 1) for p in (circle * SHAFT, (circle * SHAFT + square) / 2, square)]
         mesh.add(kind, np.concatenate(rows), np.tile((0, up, 0), (97 * 3, 1)), quads(np.arange(97 * 3).reshape(3, 97)), tone)
     mesh.lathe((0, y - SLAB, 0), (0, 1, 0), [(0, SHAFT), (SLAB, SHAFT)], CONCRETE, WORN, 96, False, True)
@@ -172,8 +175,8 @@ def inside(side):
 def shell():
     top = ROOF + 1.5
     for low, high in (((-18, 0, -18), (18, top, -IN)), ((-18, 0, IN), (18, top, 18)), ((-18, 0, -IN), (-IN, top, IN)), ((IN, 0, -IN), (18, top, IN))):
-        plan.solid(low, high, CONCRETE, (210, 208, 200), 0.03, 0.95)
-    paint = [(CONCRETE, None), (TILES, (186, 204, 192)), (TILES, (206, 214, 214)), (PLASTER, (150, 172, 162)), (PLASTER, (196, 178, 128))]
+        plan.solid(low, high, CONCRETE, RAW, 0.03, 0.95)
+    paint = [(CONCRETE, None), (TILES, (186, 204, 192)), (TILES, (206, 214, 214)), (STUCCO, (150, 178, 166)), (STUCCO, (214, 190, 130))]
     for number, side in enumerate(("-x", "+x", "-z", "+z")):
         face = inside(side)
         for level in range(5):
@@ -183,6 +186,7 @@ def shell():
                 for a0, a1 in ((-IN, -FLIGHT), (-FLIGHT, FLIGHT), (FLIGHT, IN)):
                     face.flat(a0, y, a1, y + 2.1, 0.012, kind, tint, 0.95)
                     face.box(a0, y + 2.1, a1, y + 2.16, 0, 0.03, METAL, shade(tint, 0.55), 0)
+                    face.flat(a0, y + 2.16, a1, y + STOREY - SLAB, 0.012, STUCCO, PAINT, 1.2)
             for a in (-12.4, -6.2, 6.2, 12.4):
                 windows(face, a, y + 2.9, 3.0, 1.35)
             if not crossing:
@@ -194,13 +198,13 @@ def shell():
 
 def windows(face, along, y, wide, tall):
     """Glass bricks: daylight comes in, but nobody can look out."""
-    face.box(along - wide / 2 - 0.08, y - 0.08, along + wide / 2 + 0.08, y + tall + 0.08, 0, 0.05, METAL, (92, 108, 104), 0.01)
+    face.box(along - wide / 2 - 0.08, y - 0.08, along + wide / 2 + 0.08, y + tall + 0.08, 0, 0.05, METAL, (150, 162, 156), 0.01)
     columns, rows = 10, 4
     for i in range(columns):
         for j in range(rows):
             a, b = along - wide / 2 + wide * i / columns, y + tall * j / rows
-            tone = random.uniform(0.82, 1.0)
-            face.flat(a + 0.02, b + 0.02, a + wide / columns - 0.02, b + tall / rows - 0.02, 0.056, "daylight", (255 * tone, 255 * tone, 255 * tone))
+            tone = random.uniform(0.7, 1.0) * (0.8 + 0.2 * j / rows)
+            face.flat(a + 0.012, b + 0.012, a + wide / columns - 0.012, b + tall / rows - 0.012, 0.056, "daylight", (255 * tone, 255 * tone, 255 * tone))
 
 
 def gauge(face, along):
@@ -218,7 +222,7 @@ def gauge(face, along):
 
 def rooms():
     """Two rooms in opposite corners of every floor in between, each with two doors."""
-    looks = {1: (PLASTER, (206, 198, 174)), 2: (TILES, (222, 226, 222)), 3: (PLASTER, (142, 164, 152)), 4: ("base:brick", (206, 178, 160))}
+    looks = {1: (STUCCO, (226, 216, 188)), 2: (TILES, (222, 226, 222)), 3: (STUCCO, (160, 184, 172)), 4: ("base:brick", (206, 178, 160))}
     for level, (kind, tint) in looks.items():
         y, side = level * STOREY, 1 if level % 2 else -1
         for turn in (1, -1):
@@ -260,11 +264,16 @@ def wheel(center, axis, radius, tint=RED):
     center, axis = np.array(center, dtype=float), np.array(axis, dtype=float)
     side = np.cross(axis, (0, 0, 1) if abs(axis[2]) < 0.9 else (1, 0, 0))
     other = np.cross(axis, side)
-    ring = [center + (side * math.cos(a) + other * math.sin(a)) * radius for a in np.linspace(0, 2 * math.pi, 17)]
-    mesh.tube(ring, 0.028, METAL, tint, 8)
+    points, normals = [], []
+    for a in np.linspace(0, 2 * math.pi, 17):
+        out = side * math.cos(a) + other * math.sin(a)
+        for b in np.linspace(0, 2 * math.pi, 6):
+            normals.append(out * math.cos(b) + axis * math.sin(b))
+            points.append(center + out * radius + normals[-1] * 0.028)
+    mesh.add(METAL, points, normals, quads(np.arange(17 * 6).reshape(17, 6)), tint)
     for a in (0, math.pi / 2):
         d = (side * math.cos(a) + other * math.sin(a)) * radius
-        mesh.rod(center - d, center + d, 0.018, METAL, tint, 6)
+        mesh.rod(center - d, center + d, 0.018, METAL, tint, 5, False)
     mesh.rod(center - axis * 0.16, center + axis * 0.05, 0.035, METAL, STEEL, 8)
 
 
@@ -398,6 +407,9 @@ def furnish():
     for low, high in body(-8, -9.6, 1.6, 3.0, 0, 2.4) + body(5.6, -10.1, 3.0, 1.6, 0, 2.4):
         valve(low, high)
     for low, high in pair((-11.05, 0, -4), (-10.55, 2.4, 4)):
+        screen(low, high)
+    # Without these both teams would shoot into the other start from the first second.
+    for low, high in pair((-0.25, 0, -10.4), (0.25, 2.6, -3.2)) + pair((-11.05, 0, -8.4), (-10.55, 2.4, -5.8)) + pair((-11.05, 0, 5.8), (-10.55, 2.4, 8.4)):
         screen(low, high)
     drain()
     # Pump hall
@@ -537,8 +549,10 @@ def ceilings():
             for low, high in (((a - 0.15, y - 0.17, -IN), (a + 0.15, y, IN)),):
                 if level % 2:
                     low, high = np.array(low)[[2, 1, 0]], np.array(high)[[2, 1, 0]]
-                mesh.box(low, high, CONCRETE, (192, 190, 182), 0.015, 1.4)
-        for x, z in ((-11, -9.6), (11, 9.6), (11, -9.6), (-11, 9.6), (0, -13.8), (0, 13.8), (-14.4, 0), (14.4, 0)):
+                mesh.box(low, high, STUCCO, shade(PAINT, 0.94), 0, 1.6)
+        # Not above the pumps, one can climb those.
+        corners = ((-8.2, -8.8), (8.2, 8.8), (11.5, -11.5), (-11.5, 11.5)) if level == 1 else ((-11, -9.6), (11, 9.6), (11, -9.6), (-11, 9.6))
+        for x, z in (*corners, (0, -13.8), (0, 13.8), (-13.6, 0), (13.6, 0)):
             long = np.array((0.75, 0, 0.09)) if level % 2 == 0 else np.array((0.09, 0, 0.75))
             c = np.array((x, y - 0.75, z), dtype=float)
             mesh.box(c - long - (0.03, 0, 0.03), c + long + (0.03, 0.1, 0.03), METAL, (210, 210, 204), 0.01)
@@ -547,7 +561,103 @@ def ceilings():
                 mesh.rod(c + long * s + (0, 0.1, 0), c + long * s + (0, 0.75, 0), 0.01, METAL, DARK, 5, False)
         for side in ("-x", "+x", "-z", "+z"):
             face = inside(side)
-            kit.wall_pipes(face, -IN + 0.3, IN - 0.3, y - 0.3, [(PIPE, GREEN, OCHRE, STEEL, RED)[level]], 0.11, 0.3, 0.2, 4.0)
+            # They end where a flight leads up along the wall.
+            busy = (level % 2 == 0) == (side[1] == "z")
+            for a0, a1 in ((-IN + 0.3, -FLIGHT - 0.5), (FLIGHT + 0.5, IN - 0.3)) if busy else ((-IN + 0.3, IN - 0.3),):
+                kit.wall_pipes(face, a0, a1, y - 0.3, [(PIPE, GREEN, OCHRE, STEEL, RED)[level]], 0.11, 0.3, 0.2, 4.0)
+
+
+def risers():
+    """Mains that run through all floors: three in every corner and two free ones in the shaft."""
+    for x in (-1, 1):
+        for z in (-1, 1):
+            plan.hidden((x * IN, 0, z * IN), (x * (IN - 0.95), ROOF - SLAB, z * (IN - 0.36)), "round")
+            for i, tint in enumerate((PIPE, GREEN, OCHRE)):
+                place = (x * (IN - 0.2 - i * 0.3), z * (IN - 0.19))
+                mesh.rod((place[0], 0, place[1]), (place[0], ROOF - SLAB, place[1]), 0.12, METAL, tint, 12, False)
+                for level in range(5):
+                    for y in (0.0, 1.5, 4.45):
+                        mesh.lathe((place[0], level * STOREY + y, place[1]), (0, 1, 0), [(0, 0.15), (0.08, 0.15)], METAL, shade(tint, 0.7), 12)
+    for s in (1, -1):
+        x, z = 4.55 * s, 4.55 * s
+        plan.hidden((x - 0.3, 0, z - 0.3), (x + 0.3, ROOF - SLAB, z + 0.3), "round")
+        mesh.rod((x, 0, z), (x, ROOF - SLAB, z), 0.33, METAL, PIPE, 20, False)
+        for y in np.arange(0, ROOF - 1, 2.5):
+            mesh.lathe((x, y, z), (0, 1, 0), [(0, 0.41), (0.12, 0.41)], METAL, shade(PIPE, 0.7), 20)
+        for level in range(1, 5):
+            y = level * STOREY - 0.2
+            mesh.beam((x, y, z), (5.0 * s, y, 5.0 * s), 0.12, 0.12, METAL, DARK)
+
+
+def fittings():
+    """Flat things on the walls and paint on the floors."""
+    signs = ["extinguisher", "panel", "helmet", "no_fire", "voltage", "switches", "warning", "no_entry", "gauge", "keypad"]
+    for side in ("-x", "+x", "-z", "+z"):
+        face = inside(side)
+        for level in range(5):
+            y = level * STOREY
+            busy = (level % 2 == 0) == (side[1] == "z")
+            for a in (-14.3, -11.4, -7.4, 7.4, 11.4, 14.3) + (() if busy else (-1.8, 1.8)):
+                name = str(random.choice(signs))
+                big = 0.62 if name == "panel" else 0.34
+                if random.random() < 0.7:
+                    face.box(a - big / 2 - 0.03, y + 1.62 - big / 2 - 0.03, a + big / 2 + 0.03, y + 1.62 + big / 2 + 0.03, 0, 0.03, METAL, (226, 226, 218), 0.004)
+                    face.decal(name, a, y + 1.62, big, big, out=0.034)
+            for a in (-8.2, 8.2):
+                face.box(a - 0.24, y + 0.95, a + 0.24, y + 1.65, 0, 0.13, METAL, (158, 168, 162), 0.012)
+                face.box(a - 0.2, y + 1.0, a + 0.2, y + 1.6, 0.12, 0.14, METAL, (176, 184, 178), 0.006)
+                face.tube([(a, y + 1.65, 0.06), (a, y + 4.05, 0.06)], 0.018, DARK, sides=5)
+            for a0, a1 in ((-IN + 1, -FLIGHT - 0.5), (FLIGHT + 0.5, IN - 1)) if busy else ((-IN + 1, IN - 1),):
+                kit.cable_tray(face, a0, a1, y + 4.02, 0.02, 3)
+            for a0, a1 in ((-IN, -FLIGHT - 0.3), (FLIGHT + 0.3, IN)):
+                face.dirt(a0, a1, y, 0.5, 0.5, 0.016)
+            for a in np.arange(-15.5, 16, 3.1):
+                if random.random() < 0.45:
+                    face.decal(str(random.choice(["leak_1", "leak_2", "rust_1"])), a + random.uniform(-0.8, 0.8), y + 3.35, 0.7, 1.7, alpha=random.uniform(0.35, 0.7), out=0.016)
+    # Paint comes off where it got wet.
+    for side in ("-x", "+x", "-z", "+z"):
+        for level in range(5):
+            for _ in range(4):
+                inside(side).decal(str(random.choice(["loss_1", "loss_2", "loss_3", "streak_1", "streak_2"])), random.uniform(-15, 15), level * STOREY + random.uniform(2.6, 3.9), 1.1, 0.9, (226, 220, 204), 0.8, 0.015, sheet="wear")
+    for level in range(5):
+        y = level * STOREY
+        # Way around the shaft
+        for r in (8.05,):
+            around_it = np.linspace(0, 2 * math.pi, 73)
+            rows = [np.stack([np.cos(around_it) * d, np.full(73, y + 0.006), np.sin(around_it) * d], 1) for d in (r, r + 0.12)]
+            mesh.add(METAL, np.concatenate(rows), np.tile((0, 1, 0), (146, 1)), quads(np.arange(146).reshape(2, 73)), (206, 164, 48))
+    for s, letter in ((-1, "a"), (1, "b")):
+        kit.frame_lines(min(s * 11.5, s * 17.3), -4.2, max(s * 11.5, s * 17.3), 4.2, 0.12, (216, 90, 60) if s < 0 else (80, 130, 200), 0)
+
+
+def wear():
+    time = Weather(plan.boxes, plan.size)
+    time.dirt((228, 226, 214), 0.5, 0.6, 0.5)
+    time.scatter("blotch", 40, (1.6, 3.4), (206, 206, 192), 0.55)
+    time.scatter("crackle", 16, (1.2, 2.4), alpha=0.5)
+    time.scatter("damp", 26, (1.4, 3.0), alpha=0.6)
+    time.scatter("litter", 10, (0.9, 1.5), alpha=0.8)
+    for level in range(5):
+        for _ in range(9):
+            x, z = random.uniform(-16, 16), random.uniform(-16, 16)
+            if math.hypot(x, z) > 9 and not any(low[0] - 1 < x < high[0] + 1 and low[2] - 1 < z < high[2] + 1 and low[1] < level * STOREY + 0.5 < high[1] + 0.4 for low, high, _ in plan.boxes):
+                ground(str(random.choice(["oil", "grime", "puddle", "scuffs", "crack"])), x, z, 1.6, 1.6, random.uniform(0, 360), level * STOREY, alpha=0.6)
+
+
+def places():
+    """Where the loose decoration may stand. decor.py chooses what fits."""
+    spots = {
+        0: [(-17.3, -9), (-17.3, -13), (-9, -17.3), (-14, -17.3), (8, -17.3), (13, -17.3), (17.3, -8), (-1, -9.6), (-14.5, 7.6), (4.9, -13.4)],
+        1: [(-17.3, -9), (-13.5, -17.3), (-8.4, -17.3), (17.3, -12.5), (12, -17.3), (17.3, -9.4), (9, -10), (-13.2, -6.2), (12.6, -7.9), (6.4, -17.3), (10.4, -8.8)],
+        2: [(-17.3, -11), (-12, -17.3), (-9.5, -17.3), (-17.3, -14), (-9, -11.4), (-11.5, -9), (8, -17.3), (17.3, -7), (-17.3, -7), (6.6, -13), (-7.7, -12)],
+        3: [(17.3, -11), (12, -17.3), (15, -17.3), (17.3, -14), (9, -11.5), (11, -9), (-6, -17.3), (-17.3, -8), (17.3, -7), (6, -17.3), (7.6, -13)],
+        4: [(-17.3, -11), (-12, -17.3), (-9.5, -17.3), (-17.3, -14), (-9, -11.4), (-11.5, -9), (8, -17.3), (17.3, -8), (-17.3, -7), (6.6, -17.3), (-7.7, -12)],
+        5: [(-17.3, -9), (-14, -17.3), (-7, -17.3), (8, -17.3), (14, -17.3), (17.3, -8), (-9.4, -14), (9.2, -11), (4, -8.6)],
+    }
+    for level, row in spots.items():
+        for x, z in row:
+            for s in (1, -1):
+                plan.decor(x * s, level * STOREY, z * s, 0, "group")
 
 
 def marks():
@@ -565,8 +675,8 @@ def marks():
             plan.spawn(x * s, z * s, round(math.degrees(math.atan2(x * s, z * s))) % 360, "later", ROOF)
     for s in (1, -1):
         plan.spawn(-3 * s, 3 * s, 315 if s > 0 else 135, "later", PLATFORM)
-    plan.zone("site_a", (-12.5, STOREY + 1, 12.5), (7, 2.2, 7))
-    plan.zone("site_b", (12.5, STOREY + 1, 5.6), (6, 2.2, 5))
+    plan.zone("site_a", (-12.8, STOREY + 1, 3.4), (5, 2.2, 6))
+    plan.zone("site_b", (12.8, STOREY + 1, 5.4), (5, 2.2, 5))
     plan.zone("buy_attack", (-14.4, 1.5, 0), (6.4, 3, 9))
     plan.zone("buy_defend", (14.4, 1.5, 0), (6.4, 3, 9))
     for x, y, z in ((0, STOREY, 0), (0, 2 * STOREY, 0), (0, 3 * STOREY, 0), (0, 4 * STOREY, 0), (0, PLATFORM, 2.5)):
@@ -576,7 +686,10 @@ def marks():
 def surroundings():
     """A lake between wooded slopes, and the dam that holds it."""
     mesh.group = "far"
-    mesh.sheet((-420, LAKE, 420), (1, 0, 0), (0, 0, -1), 840, 840, "far", (58, 92, 96), 60)
+    # The tower itself stays dry inside, so the lake is laid around it.
+    for x0, z0, x1, z1 in ((-420, -420, 420, -17.9), (-420, 17.9, 420, 420), (-420, -17.9, -17.9, 17.9), (17.9, -17.9, 420, 17.9)):
+        water(x0, z0, x1, z1, LAKE, 60)
+        mesh.sheet((x0, LAKE - 3, z1), (1, 0, 0), (0, 0, -1), x1 - x0, z1 - z0, "far", (38, 72, 74), 120)
     meadow, wood, rock = (118, 128, 78), (62, 82, 54), (150, 146, 134)
 
     def height(x, z, r):
@@ -589,7 +702,15 @@ def surroundings():
         base = mix(base, (168, 158, 134), np.clip(1.5 - np.abs(y - LAKE - 0.6) * 0.8, 0, 1))
         return base * (1 + 0.1 * fractal(x, z, 7, 84, 3))[..., None]
 
-    landscape((70, 70), 520, height, color, 170, 40, 1.4)
+    landscape((70, 70), 520, height, color, 170, 44, 1.4)
+    trees = []
+    for _ in range(9000):
+        turn, far = random.uniform(0, 2 * math.pi), random.uniform(95, 330)
+        x, z = np.array([math.cos(turn) * far]), np.array([math.sin(turn) * far])
+        y = height(x, z, np.array([far]))[0]
+        if len(trees) < 420 and y > LAKE + 1.5 and fractal(x, z, 40, 83, 4)[0] > -0.35:
+            trees.append((x[0], y - 0.3, z[0], random.uniform(6, 13)))
+    edges.thin_far_trees(trees, [(58, 80, 50), (74, 94, 56), (50, 72, 48), (88, 100, 58)], random, 0.7)
     # The dam in the south, with its road and a footbridge to the tower
     mesh.box((-190, LAKE - 6, 76), (190, ROOF - 0.6, 84), CONCRETE, (196, 194, 186), 0, 12)
     for z in (76.2, 83.6):
@@ -621,7 +742,11 @@ def main():
     rooms()
     furnish()
     ceilings()
+    risers()
     marks()
+    fittings()
+    places()
+    wear()
     plan.joints()
     plan.border()
     if "--plan" in sys.argv:
@@ -630,7 +755,7 @@ def main():
         Walk(plan).picture(sys.argv[sys.argv.index("--plan") + 1], 18)
         return
     surroundings()
-    plan.finish(folder, rays, large=1.3, narrow=5.0, amount=0.0, high=0.0, dark=0.5)
+    plan.finish(folder, rays, large=1.5, narrow=5.0, amount=0.0, high=0.0, dark=0.62)
 
 
 if __name__ == "__main__":

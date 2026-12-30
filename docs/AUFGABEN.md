@@ -79,4 +79,5 @@ Stand der Liste des Besitzers. **Ursache** ist im Code geprüft.
 | Verrückte Treffer: wenig Schaden, lustige Effekte | Gebaut: Regel und Voreinstellung | Regeln |
 | Kill-Cam und Schild | Gebaut | Regeln |
 | Nachladeanimationen, Haltung, taktisches Nachladen | Gebaut | Waffen |
-| Steigendes Wasser, zerstörbare Wände, Fahrzeuge | Offen, später | – |
+| Steigendes Wasser und Ertrinken, Map Pegelturm | Gebaut: Regeln „Steigendes Wasser“, „Tempo des Wassers“ und „Luft unter Wasser“ | Regeln, Maps |
+| Zerstörbare Wände, Fahrzeuge | Offen, später | – |

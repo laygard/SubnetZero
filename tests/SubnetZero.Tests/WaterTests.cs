@@ -242,6 +242,47 @@ internal static class WaterTests
         Check.That(drowned < 64 * 5, $"nearly nobody stays down there, {drowned / 64f} s below the surface");
     }
 
+    /// <summary>The whole plan of the real map: up to the roof, and down again when the water drains.</summary>
+    [Test]
+    public static void BotsPlayInTheTowerWhileTheWaterRises()
+    {
+        foreach (string mode in new[] { "base:team_deathmatch", "base:king_of_the_hill" })
+        {
+            var log = new List<string>();
+            using GameServer server = BotTests.Start(new GameSettings { MapId = "base:pegelturm", ModeId = mode, Bots = 10, KillLimit = 0, TimeLimitSeconds = 0 }, log);
+            IScriptWorld world = server;
+            int under = 0, high = 0, kills = 0, before = 0;
+            var still = new Dictionary<string, (Vector3 Position, double Since)>();
+            (double Seconds, Vector3 Where, float Level) longest = default;
+            for (int second = 0; second < 590; second++)
+            {
+                BotTests.Run(server, 1);
+                int now = world.Players.Sum(bot => bot.Kills);
+                kills += Math.Max(0, now - before);
+                before = now;
+                foreach (IScriptPlayer bot in world.Players.Where(bot => bot.Alive))
+                {
+                    under += bot.Position.Y + 1.5f < server.WaterLevel ? 1 : 0;
+                    high += bot.Position.Y > 24 ? 1 : 0;
+                    if (!still.TryGetValue(bot.Name, out var last) || Vector3.Distance(last.Position, bot.Position) > 1)
+                    {
+                        still[bot.Name] = (bot.Position, world.Time);
+                    }
+                    else if (world.Time - last.Since > longest.Seconds)
+                    {
+                        longest = (world.Time - last.Since, bot.Position, server.WaterLevel);
+                    }
+                }
+            }
+
+            Console.WriteLine($"        {mode}: {kills} kills, {under} s below the surface, {high} s on the roof, longest stand {longest}");
+            Check.That(log.Count == 0, string.Join("\n", log.Take(5)));
+            Check.That(kills > 60, $"{mode}: {kills} kills");
+            Check.That(high > 300, $"{mode}: they get to the roof");
+            Check.That(under < 200, $"{mode}: {under} of 5900 seconds below the surface");
+        }
+    }
+
     private static PlayerState Swimmer(Vector3 position, float water)
     {
         var state = new PlayerState { Position = position, OnGround = true, Modifiers = MovementModifiers.None, WaterLevel = water };

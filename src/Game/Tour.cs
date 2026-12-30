@@ -103,7 +103,8 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("water-stairs", 78, new(7.6f, 6.65f, -13.2f), new(-2, 3.4f, -16.6f)),
             ("water-shaft", 226, new(9, 14.4f, 6.4f), new(-3, 11, -4)),
             ("water-below", 226, new(-9, 11.2f, 6), new(2, 11.4f, -4)),
-            ("water-crane", 385, new(-9, 24, 5), new(3, 22, -3)),
+            ("water-crane", 366, new(-9, 22.4f, 5.4f), new(3, 21, -3)),
+            ("water-roof", 440, new(15.4f, 27.4f, 14), new(-3, 26.4f, -3)),
         ],
     };
 
@@ -130,6 +131,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
     private Func<GameClient, bool>? m_WaitFor;
     private double m_Patience;
     private Action? m_Always;
+    private double? m_WaterClock;
     private readonly Queue<(double Seconds, Action Action)> m_MenuSteps = new();
     private bool m_MenusPlanned;
     private Thread? m_Thread;
@@ -203,6 +205,16 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
         }
 
         m_Always?.Invoke();
+        if (m_WaterClock is double clock)
+        {
+            // Without a graphics card one picture takes seconds. The water has to wait for it.
+            main.Session!.Host!.Ask(server =>
+            {
+                server.SetWaterClock(clock);
+                return true;
+            });
+        }
+
         if ((m_Wait -= delta) > 0 || (m_WaitForPhase.Length > 0 && session.Client.Phase != m_WaitForPhase))
         {
             return false;
@@ -456,11 +468,20 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
         if (WaterViews.ContainsKey(role))
         {
             // The own view: the warning first, then up to the neck and below the surface.
-            m_Steps.Enqueue((3, () => SetWaterClock(47)));
+            m_Steps.Enqueue((3, () =>
+            {
+                m_Look = 0;
+                Flood(-3);
+            }));
             m_Steps.Enqueue((0.5, () => screenshot("own-warning")));
-            m_Steps.Enqueue((3, () => SetWaterClock(90)));
+            m_Steps.Enqueue((2, () =>
+            {
+                m_Buttons = InputButtons.Crouch;
+                Flood(2.8f);
+            }));
             m_Steps.Enqueue((0.5, () => screenshot("own-below")));
-            m_Steps.Enqueue((1, () => SetWaterClock(0)));
+            m_Steps.Enqueue((0.1, () => (m_Look, m_Buttons) = (null, InputButtons.None)));
+            m_Steps.Enqueue((1, () => m_WaterClock = 0));
         }
 
         m_Steps.Enqueue((3, () =>
@@ -475,7 +496,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
                 main.Session.SetQuality(2);
             }
         }));
-        foreach ((string name, Godot.Vector3 from, Godot.Vector3 to) in MapViews[role])
+        foreach ((string name, Godot.Vector3 from, Godot.Vector3 to) in MapViews[role].Where(view => AutoTest.Argument("--views") is not string only || only.Split(',').Contains(view.Name)))
         {
             m_Steps.Enqueue((1, () => main.GetViewport().GetCamera3D().LookAtFromPosition(from, to, Godot.Vector3.Up)));
             m_Steps.Enqueue((0.3, () => screenshot(name)));
@@ -485,7 +506,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
         {
             m_Steps.Enqueue((1.5, () =>
             {
-                SetWaterClock(clock);
+                m_WaterClock = clock;
                 main.GetViewport().GetCamera3D().LookAtFromPosition(from, to, Godot.Vector3.Up);
             }));
             m_Steps.Enqueue((0.3, () => screenshot(name)));
@@ -520,11 +541,25 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
         }
     }
 
-    private void SetWaterClock(double seconds) => main.Session!.Host!.Ask(server =>
+    /// <summary>Lets the water rise until it stands this high above the own feet, on a floor in the lower half.</summary>
+    private void Flood(float above)
     {
-        server.SetWaterClock(seconds);
-        return true;
-    });
+        ushort self = main.Session!.Client.Session.PlayerId;
+        WaterPlan plan = main.Session.Client.Map.Water!;
+        float feet = 0;
+        main.Session.Host!.Ask(server =>
+        {
+            IScriptPlayer player = ((IScriptWorld)server).Players.First(player => player.Id == self);
+            for (int i = 0; i < 60 && player.Position.Y > 12; i++)
+            {
+                player.Relocate();
+            }
+
+            feet = player.Position.Y;
+            return true;
+        });
+        m_WaterClock = Enumerable.Range(0, 480).First(second => plan.At(second, toTheEnd: false).Level >= feet + above || second == 479);
+    }
 
     /// <summary>By the same way as a host who changes the rules during the game.</summary>
     private void MakeNight() => main.Session!.Host!.Ask(server =>

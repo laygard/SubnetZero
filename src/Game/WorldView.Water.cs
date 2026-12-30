@@ -16,9 +16,10 @@ public sealed partial class WorldView
     private const float AlarmBelow = 1.5f;
     private const float AlarmAbove = 9.5f;
     private const float AlarmTurnsPerSecond = 0.9f;
-    private const float WaterFog = 0.16f;
+    private const float EyeGap = 0.07f;
+    private const float WaterFog = 0.1f;
 
-    private static readonly Color m_WaterHaze = new(0.055f, 0.17f, 0.17f);
+    private static readonly Color m_WaterHaze = new(0.11f, 0.31f, 0.3f);
 
     private MeshInstance3D? m_Flood;
     private readonly List<(OmniLight3D Light, StandardMaterial3D Glass)> m_Alarms = [];
@@ -73,7 +74,10 @@ public sealed partial class WorldView
         if (m_Flood is not null)
         {
             m_Flood.Visible = exists;
-            m_Flood.Position = m_Flood.Position with { Y = exists ? level : m_Flood.Position.Y };
+            // Right at the eye the camera would cut the surface open. It jumps over that small gap.
+            float gap = eye.Y - level;
+            float shown = MathF.Abs(gap) < EyeGap ? eye.Y - (gap < 0 ? -EyeGap : EyeGap) : level;
+            m_Flood.Position = m_Flood.Position with { Y = exists ? shown : m_Flood.Position.Y };
         }
 
         ShowAir(exists && eye.Y < level);

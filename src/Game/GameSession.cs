@@ -527,7 +527,7 @@ public sealed partial class GameSession : Node3D
     private void ShowWater(float delta)
     {
         PlayerState state = m_Client.State;
-        m_World.ShowFlood(state.WaterLevel, m_Client.Water, m_Camera.GlobalPosition, delta);
+        m_World.ShowFlood(state.WaterLevel, m_Client.Water, (GetViewport().GetCamera3D() ?? m_Camera).GlobalPosition, delta);
         m_WaterSounds.Update(m_Assets!, state, m_Client.Alive, m_World.IsUnderWater, m_Client.Own.Air, m_Client.Water, delta);
     }
 
