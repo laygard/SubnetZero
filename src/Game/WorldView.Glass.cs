@@ -24,7 +24,7 @@ public sealed partial class WorldView
 
     private void AddGlass(GameMap map, ModAssets.MapModel model)
     {
-        m_Impacts.Glass = m_Glass = new GlassPanes(model.Glass.Length == map.Panes.Count ? map.Panes : [], model.Glass, m_Impacts.RestOf);
+        m_Impacts.Glass = m_Glass = new GlassPanes(model.Glass.Length == map.Panes.Count ? map.Panes : [], model.Glass, model.Holes, m_Impacts.RestOf);
         m_Map.AddChild(m_Glass);
     }
 

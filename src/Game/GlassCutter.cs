@@ -30,9 +30,10 @@ public static class GlassCutter
 
     /// <summary>A copy of a shape without the glass, or null if there is none. Does not touch the shape and may run in the background.</summary>
     /// <param name="paints">One for each sheet. It stays empty if the sheet is not in this shape.</param>
-    internal static ImporterMesh? Cut(ImporterMesh shape, Transform3D place, IReadOnlyList<MapPane> panes, Paint[] paints)
+    /// <param name="holes">Gets the black panes between the others, where the glass was gone from the start.</param>
+    internal static ImporterMesh? Cut(ImporterMesh shape, Transform3D place, IReadOnlyList<MapPane> panes, Paint[] paints, List<MapPane> holes)
     {
-        if (panes.Count == 0 || !Enumerable.Range(0, shape.GetSurfaceCount()).Any(index => IsGlass(shape.GetSurfaceMaterial(index)) || IsMark(shape.GetSurfaceMaterial(index))))
+        if (panes.Count == 0 || !Enumerable.Range(0, shape.GetSurfaceCount()).Any(index => IsGlass(shape.GetSurfaceMaterial(index)) || IsMark(shape.GetSurfaceMaterial(index)) || IsDark(shape.GetSurfaceMaterial(index))))
         {
             return null;
         }
@@ -47,7 +48,7 @@ public static class GlassCutter
             Godot.Collections.Array arrays = shape.GetSurfaceArrays(surface).Duplicate();
             Mesh.PrimitiveType kind = shape.GetSurfacePrimitiveType(surface);
             changed |= kind == Mesh.PrimitiveType.Triangles
-                && ((IsGlass(material) && CutSurface(arrays, place, panes, cells, material!, paints)) || (IsMark(material) && CutMarks(arrays, place, panes, cells)));
+                && ((IsGlass(material) && CutSurface(arrays, place, panes, cells, material!, paints)) || (IsMark(material) && CutMarks(arrays, place, panes, cells)) || (IsDark(material) && CutHoles(arrays, place, panes, cells, holes)));
             result.AddSurface(kind, arrays, null, null, material, shape.GetSurfaceName(surface), shape.GetSurfaceFormat(surface));
         }
 
@@ -58,6 +59,70 @@ public static class GlassCutter
 
     /// <summary>Bullet holes and dirt that are painted on a window would hang in the air as soon as it falls, so they end at its edge.</summary>
     private static bool IsMark(Material? material) => material?.ResourceName is "decals" or "scars" or "wear" or "markings";
+
+    /// <summary>The maps have these materials, too, where a pane is missing.</summary>
+    private static bool IsDark(Material? material) => material?.ResourceName is "cloth" or "far";
+
+    /// <summary>Takes out black rectangles that lie between the panes of a window.</summary>
+    private static bool CutHoles(Godot.Collections.Array arrays, Transform3D place, IReadOnlyList<MapPane> panes, Dictionary<Vector3I, List<int>> cells, List<MapPane> holes)
+    {
+        // The simple renderer already got brighter numbers, see ModAssets.WithSrgbCorners.
+        const float dark = 2.5f / 255;
+        float black = RenderingServer.GetCurrentRenderingMethod() == "gl_compatibility" ? new Color(dark, dark, dark).LinearToSrgb().R : dark;
+        Variant list = arrays[(int)Mesh.ArrayType.Index];
+        Color[] colors = arrays[(int)Mesh.ArrayType.Color].AsColorArray();
+        if (list.VariantType != Variant.Type.PackedInt32Array || colors.Length == 0)
+        {
+            return false;
+        }
+
+        int[] order = list.AsInt32Array();
+        System.Numerics.Vector3[] points = Array.ConvertAll(arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array(), point => WorldView.ToCore(place * point));
+        List<int> kept = new(order.Length);
+        for (int i = 0; i + 2 < order.Length; i += 3)
+        {
+            if (i + 5 < order.Length && Enumerable.Range(i, 6).All(IsBlack) && SheetAt(i) is MapPane hole
+                && MathF.Min(hole.HalfSize.X, hole.HalfSize.Y) > 0.17f && MathF.Max(hole.HalfSize.X, hole.HalfSize.Y) < 1.3f && IsBesideGlass(hole))
+            {
+                holes.Add(hole);
+                i += 3;
+            }
+            else
+            {
+                kept.AddRange([order[i], order[i + 1], order[i + 2]]);
+            }
+        }
+
+        if (kept.Count == order.Length)
+        {
+            return false;
+        }
+
+        arrays[(int)Mesh.ArrayType.Index] = kept.Count > 0 ? kept.ToArray() : new[] { order[0], order[0], order[0] };
+        return true;
+
+        bool IsBlack(int corner)
+        {
+            Color color = colors[order[corner]];
+            return MathF.Max(color.R, MathF.Max(color.G, color.B)) < black;
+        }
+
+        // Two triangles in a row. The renderer turns them the other way round than the file.
+        MapPane? SheetAt(int first)
+        {
+            int[] corners = [order[first], order[first + 2], order[first + 1], order[first + 3], order[first + 5], order[first + 4]], own = [.. corners.Distinct()];
+            return own.Length != 4 ? null : PaneFinder.Sheets(Array.ConvertAll(own, corner => points[corner]), Array.ConvertAll(corners, corner => Array.IndexOf(own, corner)), false).FirstOrDefault();
+        }
+
+        bool IsBesideGlass(MapPane hole)
+        {
+            Vector3 room = Vector3.One * 1.5f;
+            (Vector3I low, Vector3I high) = (CellOf(WorldView.ToGodot(hole.Bounds.Min) - room), CellOf(WorldView.ToGodot(hole.Bounds.Max) + room));
+            return (from x in Enumerable.Range(low.X, high.X - low.X + 1) from y in Enumerable.Range(low.Y, high.Y - low.Y + 1) from z in Enumerable.Range(low.Z, high.Z - low.Z + 1) select new Vector3I(x, y, z))
+                .Any(cell => cells.TryGetValue(cell, out List<int>? near) && near.Exists(k => !panes[k].IsClear && System.Numerics.Vector3.Dot(panes[k].Normal, hole.Normal) > 0.99f
+                    && MathF.Abs(System.Numerics.Vector3.Dot(panes[k].Center - hole.Center, hole.Normal)) < 0.05f));
+        }
+    }
 
     private static bool CutSurface(Godot.Collections.Array arrays, Transform3D place, IReadOnlyList<MapPane> panes, Dictionary<Vector3I, List<int>> cells, Material material, Paint[] paints)
     {

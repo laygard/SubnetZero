@@ -15,6 +15,9 @@ public sealed partial class GameServer
     /// <summary>The blast goes around a corner close by. There it is just strong enough for cracks.</summary>
     private const float GlassCornerReach = 0.4f;
 
+    /// <summary>In meters. Charges are strong but do not reach far.</summary>
+    private const float MinGlassCornerReach = 3.5f;
+
     private const float SpeedThroughGlass = 0.5f;
 
     private PaneField m_Panes;
@@ -68,7 +71,7 @@ public sealed partial class GameServer
 
     private void BlastPanes(Vector3 origin, float radius, int damage)
     {
-        float reach = radius * GlassBlastReach;
+        float reach = radius * GlassBlastReach, corner = MathF.Max(MinGlassCornerReach, radius * GlassCornerReach);
         for (int i = 0; damage > 0 && i < m_Panes.Panes.Count; i++)
         {
             MapPane pane = m_Panes.Panes[i];
@@ -82,7 +85,7 @@ public sealed partial class GameServer
             // The wall of the window would stand in the way right in front of the glass.
             Vector3 front = pane.Center + (pane.Normal * (side > 0 ? -0.35f : 0.35f)) - origin;
             bool sees = (pane.IsClear || side <= 0) && (m_Map.IsOutside(pane.Center) ? m_Map.SeesOutside(origin, pane, pane.Center) : m_Map.IsFreeLine(origin, front));
-            if (sees || (m_Panes[i] == PaneStage.Whole && distance < radius * GlassCornerReach))
+            if (sees || (m_Panes[i] == PaneStage.Whole && distance < corner))
             {
                 Vector2 place = Vector2.Clamp(pane.ToPane(origin), new Vector2(-0.8f), new Vector2(0.8f));
                 float points = damage * MathF.Min(1, (1 - (distance / reach)) * 1.25f);
