@@ -428,6 +428,25 @@ public sealed class ModContent
         return sorted;
     }
 
+    /// <summary>Things with solid parts become a piece of the maps they stand on, and their panes things of their own.</summary>
+    private void AddFixtures()
+    {
+        foreach (DecorInfo decor in Decor)
+        {
+            if (decor.FindProblem() is string problem)
+            {
+                throw new ModException($"{decor.Id}: {problem}");
+            }
+        }
+
+        foreach (string id in m_Maps.Keys.ToList())
+        {
+            m_Maps[id] = Guard(id, () => m_Maps[id].WithFixtures(Decor));
+        }
+
+        Decor = [.. Decor, .. Decor.SelectMany(decor => decor.PaneTypes())];
+    }
+
     private void Merge()
     {
         var conflicts = new List<string>();
@@ -446,6 +465,7 @@ public sealed class ModContent
         Items = MergeTyped<ItemInfo>("items", conflicts);
         Presets = MergeTyped<PresetInfo>("presets", conflicts);
         Decor = MergeTyped<DecorInfo>("decor", conflicts);
+        AddFixtures();
         Conflicts = conflicts;
         CheckReferences();
 
@@ -664,10 +684,6 @@ public sealed class ModContent
         foreach (DecorInfo decor in Decor)
         {
             Check(decor.Id, decor.Model);
-            if (decor.FindProblem() is string problem)
-            {
-                throw new ModException($"{decor.Id}: {problem}");
-            }
         }
 
         HashSet<string> decorKinds = Decor.Select(decor => decor.Id).ToHashSet();
@@ -679,7 +695,7 @@ public sealed class ModContent
             }
 
             Check(map.Id, map.Model);
-            string? missing = map.Boxes.Select(box => box.Material).FirstOrDefault(name => !Materials.ContainsKey(name));
+            string? missing = map.Boxes.Where(box => box.Build == BoxBuild.Wall).Select(box => box.Material).FirstOrDefault(name => !Materials.ContainsKey(name));
             if (missing is not null)
             {
                 throw new ModException($"{map.Id}: the material '{missing}' does not exist");

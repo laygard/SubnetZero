@@ -42,6 +42,7 @@ public sealed partial class WorldView : Node3D
         ["base:assets/sounds/impact_1.wav", "base:assets/sounds/impact_2.wav", "base:assets/sounds/impact_3.wav", "base:assets/sounds/impact_4.wav"];
     private static readonly string[][] m_ImpactSounds = [.. Enum.GetValues<SurfaceKind>().Select(kind => kind == SurfaceKind.Concrete ? m_ConcreteSounds
         : [.. Enumerable.Range(1, 3).Select(take => $"base:assets/sounds/impact_{kind.ToString().ToLowerInvariant()}_{take}.ogg")])];
+    private static readonly string[] m_SheetSounds = [.. Enumerable.Range(1, 3).Select(take => $"base:assets/sounds/impact_sheet_{take}.ogg")];
     private static readonly string[] m_FallSounds = ["base:assets/sounds/body_fall_1.ogg", "base:assets/sounds/body_fall_2.ogg", "base:assets/sounds/body_fall_3.ogg"];
     private static readonly string[] m_Screams = [.. Enumerable.Range(1, 6).Select(take => $"base:assets/sounds/scream_{take}.ogg")];
 
@@ -121,7 +122,7 @@ public sealed partial class WorldView : Node3D
     private double m_NextImpactSound;
 
     /// <summary>Every file that is played here, for automatic tests.</summary>
-    public static IEnumerable<string> Sounds => m_ImpactSounds.Concat(Enum.GetValues<SurfaceKind>().Select(Footsteps.FilesOf)).Append(m_FallSounds).Append(m_Screams).SelectMany(files => files);
+    public static IEnumerable<string> Sounds => m_ImpactSounds.Concat(Enum.GetValues<SurfaceKind>().Select(Footsteps.FilesOf)).Append(m_SheetSounds).Append(m_FallSounds).Append(m_Screams).SelectMany(files => files);
 
     /// <summary>Read all the time, so changes in the menu are seen at once.</summary>
     public UserSettings Settings { get; set; } = new();
@@ -194,7 +195,9 @@ public sealed partial class WorldView : Node3D
 
         // Walls have to stay exactly where the collision is, so a map gets no simpler shapes for the distance.
         Node3D? model = assets.CreateModel(map.Model, detailed: true);
-        m_Impacts.UseMap(map, assets.SurfacesOf(map, model), assets.Content, assets.Water);
+        var fixtures = new MapFixtures(map, assets);
+        m_Map.AddChild(fixtures);
+        m_Impacts.UseMap(map, assets.SurfacesOf(map, model), assets.Content, assets.Water, fixtures);
         if (model is not null)
         {
             assets.UseMapMaterials(model, map.Light.Wet);
@@ -632,6 +635,7 @@ public sealed partial class WorldView : Node3D
             Vector3 way = (aim - eye).Normalized();
             if (m_GameMap.FirstHit(ToCore(eye), ToCore(way), 60) is (float distance, _))
             {
+                m_Impacts.ShowPassed(eye, eye + (way * distance), eye);
                 m_Impacts.ShowBullet(eye, eye + (way * distance), eye);
             }
         }
@@ -934,6 +938,11 @@ public sealed partial class WorldView : Node3D
                 AddBeam(from, to, 0.012f, m_TracerMaterial, TracerSeconds);
             }
 
+            if (m_Impacts.ShowPassed(from, to, Eye) is (SurfaceKind skin, Vector3 hole) && weapon.Look == ShotLook.Bullet)
+            {
+                PlayImpact(skin, hole, thin: true);
+            }
+
             if (length < weapon.Range - 1 && m_Impacts.ShowBullet(from, to, Eye) is (SurfaceKind kind, Vector3 place) && weapon.Look == ShotLook.Bullet)
             {
                 PlayImpact(kind, place);
@@ -942,12 +951,13 @@ public sealed partial class WorldView : Node3D
     }
 
     /// <summary>Not more than a few in a row, they would only cover each other.</summary>
-    private void PlayImpact(SurfaceKind kind, Vector3 place)
+    /// <param name="thin">Sheet metal with nothing behind it.</param>
+    private void PlayImpact(SurfaceKind kind, Vector3 place, bool thin = false)
     {
         if (m_Time >= m_NextImpactSound && place.DistanceTo(Eye) < ImpactDistance)
         {
             m_NextImpactSound = m_Time + ImpactPause;
-            PlayAny(m_ImpactSounds[(int)kind], place, ImpactDistance);
+            PlayAny(thin && kind == SurfaceKind.Metal ? m_SheetSounds : m_ImpactSounds[(int)kind], place, ImpactDistance);
         }
     }
 

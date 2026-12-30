@@ -117,14 +117,16 @@ def body_side(b, m):
                               rounded([(-0.88, 1.2875), (split, 1.293, 0), (0.05, 1.291, 0.10), (*line(0.170, 0.045), 0.05), (0.745, pillar(0.745) - 0.045)], 0.02, 0.09, False)))
     flap = rounded([(-1.52, 0.70), (-1.52, 0.83), (-1.37, 0.83), (-1.37, 0.70)], 0.02, 0.06)
     shell = np.concatenate((r_side, resample([(-1.790, 0.40), (-1.790, 0.30), (-1.74, 0.235), (-1.62, low)], 0.1, False), arch_rear[::-1], resample([(-0.90, low), (0.745, low)], 0.14, False), opening, [(0.745, 0.925), (0.80, 0.9165)]))
-    b.panel(SIDE, clean(shell), m["paint"], [flap], creases=CREASE, joined=r_side)
+    # Small fixed window behind the rear door
+    w3 = rounded([(-1.262, 0.985, 0.025), (-1.180, 1.244, 0.03), (-1.432, 1.232, 0.05), (-1.575, 0.992, 0.035)], 0.03, 0.07)
+    b.panel(SIDE, clean(shell), m["paint"], [flap, w3], creases=CREASE, joined=r_side)
     b.panel(SIDE, flap, m["paint"], lip=0.008)
     # Windows
     w1 = rounded([(*line(0.625, 0.088), 0.012), (*line(0.195, 0.088), 0.05), (0.06, 1.250, 0.10), (split + 0.048, 1.252, 0.02), (split + 0.048, 0.972, 0.012), (0.625, 0.968, 0.012)], 0.02, 0.09)
     w2 = rounded([(split - 0.048, 0.972, 0.012), (split - 0.048, 1.252, 0.02), (-1.055, 1.246, 0.04), (-1.140, 0.974, 0.025)], 0.02, 0.09)
     b.panel(SIDE, front_door, m["paint"], [w1], creases=CREASE)
     b.panel(SIDE, rear_door, m["paint"], [w2], creases=CREASE)
-    for name, hole in (("glass_front_{}", w1), ("glass_rear_{}", w2)):
+    for name, hole in (("glass_front_{}", w1), ("glass_rear_{}", w2), ("glass_corner_{}", w3)):
         seal = shrink(hole, 0.014)
         b.panel(SIDE, shrink(hole, -0.003), m["rubber"], [seal], depth=0.003, gap=0, lip=0.007, round_=0.0015)
         b.panel(SIDE, shrink(seal, -0.004), m["glass"], depth=0.008, lip=0, gap=0, part=name)
@@ -132,7 +134,7 @@ def body_side(b, m):
     b.panel(SIDE, rounded([(-0.935, 0.978), (-0.915, 1.247), (-0.936, 1.247), (-0.956, 0.978)], 0.002), m["rubber"], depth=0.001, gap=0, lip=0.01, round_=0.002)
     b.panel(SIDE, rounded([(0.632, 0.972), (*line(0.62, 0.092),), (*line(0.505, 0.092),), (0.505, 0.972)], 0.008), m["plastic"], depth=-0.003, gap=0, lip=0.014)
     # Behind the gaps everything is dark, and from inside this is the lining.
-    windows = [shrink(w1, 0.004), shrink(w2, 0.004)]
+    windows = [shrink(w1, 0.004), shrink(w2, 0.004), shrink(w3, 0.004)]
     b.panel(SIDE, shrink(clean(np.concatenate((r_side, [(-1.79, 0.3), (-1.60, 0.3)], arc((REAR, axle), ARCH, 0, 180, 16)[::-1], [(0.80, 0.225), (0.80, 0.93)]))), 0.022), m["dark"], windows, depth=0.02, lip=0, gap=0, both=True, fine=0, grid=0.3)
     b.panel(SIDE, shrink(clean(np.concatenate((f_side, [(0.72, 0.9), (0.72, 0.225)], arc((FRONT, axle), ARCH, 0, 180, 16)[::-1], [(1.78, 0.3)]))), 0.018), m["dark"], depth=0.02, lip=0, gap=0, both=True, fine=0, grid=0.3)
 
@@ -201,10 +203,13 @@ def middle(b, m):
         ring_ = np.column_stack((path, np.zeros(len(path))))
         high = [(-0.05, 0.400), (0.004, 0.400), (0.014, 0.408), (0.020, 0.425), (0.022, 0.470), (0.027, 0.476), (0.027, 0.500), (0.022, 0.506), (0.016, 0.545), (0.008, 0.556), (-0.05, 0.560)]
         b.sweep(ring_, high, m["plastic"], crease=28)
-        low_ = np.concatenate((half[3:], half[-2:2:-1] * (-1, 1)))
+        # The skirt comes out of the fender, so it has no visible end.
+        low_ = [(0.755, 1.72), (0.768, 1.84), (0.748, 1.905, 0.08), (0.640, 1.955, 0.12), (0.38, 1.982, 0.3), (0.0, 1.992)] if way > 0 else [(0.750, -1.70), (0.758, -1.83), (0.735, -1.885, 0.08), (0.630, -1.935, 0.12), (0.38, -1.958, 0.3), (0.0, -1.968)]
+        low_ = rounded(low_, 0.05, 0.07, False, 12)
+        low_ = np.concatenate((low_, low_[-2::-1] * (-1, 1)))
         low_ = low_ if way > 0 else low_[::-1]
         ring_ = np.column_stack((low_, np.zeros(len(low_))))
-        b.sweep(ring_, [(-0.09, 0.215), (-0.062, 0.205), (-0.045, 0.215), (-0.028, 0.29), (-0.022, 0.41), (-0.09, 0.41)], m["paint"], crease=40)
+        b.sweep(ring_, [(-0.07, 0.222), (-0.050, 0.212), (-0.034, 0.220), (-0.012, 0.290), (-0.004, 0.41), (-0.07, 0.41)], m["paint"], crease=40)
         if way > 0:
             b.block((0, end - 0.036, 0.305), (0.62, 0.05, 0.060), m["dark"], 0.012)
             for k in range(3):
@@ -314,7 +319,7 @@ def inside_(b, m):
     b.pipe([mirror_ + Vector((0, 0, -0.01)), mirror_ + Vector((0, -0.065, -0.07))], 0.008, m["plastic"], 6)
 
 
-PAINT = {"color": (0.060, 0.19, 0.30), "roughness": 0.30, "dirt": 0.85, "fade": 0.35, "rust": 0.12, "low": 0.16, "high": 0.50}
+PAINT = {"color": (0.060, 0.19, 0.30), "roughness": 0.30, "dirt": 1.0, "fade": 0.5, "rust": 0.24, "low": 0.14, "high": 0.62}
 
 
 def compact(paint=None):

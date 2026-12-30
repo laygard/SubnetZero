@@ -120,13 +120,14 @@ def body_side(b, m):
     # Round rail on top
     b.sweep([(0.800, GATE + 0.012, top), (0.800, -1.2, top), (0.800, -0.455, top)], [(-0.050, -0.012), (-0.050, 0.010), (-0.042, 0.020), (0.004, 0.020), (0.012, 0.010), (0.012, -0.010), (0.004, -0.018), (-0.02, -0.018)], m["paint"], crease=50)
     for y in np.arange(-2.05, -0.5, 0.31):
-        b.block((0.767, y, 0.78), (0.024, 0.045, 0.40), m["paint"], 0.004)
+        low = 0.80 if abs(y - REAR) < 0.46 else 0.60
+        b.block((0.767, y, (low + 0.98) / 2), (0.024, 0.045, 0.98 - low), m["paint"], 0.004)
     # Hooks for a rope
     for y in (-1.95, -1.24, -0.62):
         x = float(BED.points([(y, 0.865)])[0, 0])
         b.pipe([(x - 0.004, y - 0.035, 0.875), (x + 0.02, y - 0.03, 0.862), (x + 0.02, y + 0.03, 0.862), (x - 0.004, y + 0.035, 0.875)], 0.005, m["steel"], 6)
     # House of the wheel inside of the bed
-    b.block((0.66, REAR, 0.70), (0.24, 0.80, 0.20), m["paint"], 0.05, segments=3)
+    b.block((0.655, REAR, 0.68), (0.21, 0.86, 0.26), m["paint"], 0.05, segments=3)
     b.block((0.738, GATE + 0.035, 0.72), (0.112, 0.07, 0.53), m["paint"], 0.008)
     # Lamps at the end of the walls
     b.block((0.752, GATE - 0.008, 0.70), (0.072, 0.034, 0.17), m["chrome"], 0.012)
@@ -170,7 +171,6 @@ def middle(b, m):
     for s in (1, -1):
         b.block((s * 0.32, 2.315, 0.487), (0.045, 0.045, 0.17), m["chrome"], 0.014)
         b.block((s * 0.36, 2.21, 0.47), (0.06, 0.18, 0.05), m["under"], 0.006)
-        b.block((s * 0.36, -2.26, 0.49), (0.06, 0.12, 0.05), m["under"], 0.006)
     number_plate(b, m, "FD 53 OS", (0, 2.323, 0.470), True)
     # Roof
     right = [(0.1, 0.395), *[(x, 0.396 - curve(x) * 1.33) for x in (0.3, 0.48, 0.56)], (0.5915, 0.33), *[(0.586, y) for y in (0.20, 0.0, -0.19)], (0.590, -0.29), (0.594, -0.325), *[(x, -0.352) for x in (0.5, 0.3, 0.1)]]
@@ -196,27 +196,25 @@ def middle(b, m):
     b.panel(BACK, shrink(wall, 0.01), m["dark"], [shrink(pane, 0.002)], depth=0.022, lip=0, gap=0, both=True, fine=0, grid=0.5)
     window(b, m, BACK, pane, "glass_back", 0.016)
     # ----- Bed -----
-    b.block((0, (GATE - 0.47) / 2, 0.61), (1.56, -GATE - 0.46, 0.03), m["planks"], 0.004)
-    for k in range(-4, 5):
-        b.block((k * 0.145, (GATE - 0.47) / 2, 0.628), (0.045, -GATE - 0.50, 0.012), m["paint"], 0.003)
+    near, far = -0.480, GATE + 0.045
+    b.block((0, (near + far) / 2, 0.61), (1.20, near - far, 0.03), m["planks"], 0.004)
+    for s in (1, -1):
+        # Next to the wheels there is no floor, but their houses.
+        for y0, y1 in ((near, REAR + 0.41), (REAR - 0.41, far)):
+            b.block((s * 0.677, (y0 + y1) / 2, 0.61), (0.154, y0 - y1, 0.03), m["planks"], 0.004)
+    for k in range(-3, 4):
+        b.block((k * 0.150, (near + far) / 2, 0.628), (0.045, near - far, 0.012), m["paint"], 0.003)
     front = Face("y", lambda x, z: np.full_like(x, -0.452))
     plain = rounded([(-0.78, 0.44), (-0.78, 1.0), (0.78, 1.0), (0.78, 0.44)], 0.01, 0.2)
     b.panel(front, plain, m["paint"], gap=0, lip=0.02)
     b.panel(Face("y", lambda x, z: np.full_like(x, -0.474), -1), plain, m["paint"], gap=0, lip=0.02)
     b.sweep([(0.76, -0.463, 1.0), (0, -0.463, 1.0), (-0.76, -0.463, 1.0)], [(-0.022, -0.015), (-0.022, 0.012), (0.022, 0.012), (0.022, -0.015)], m["paint"], crease=50)
-    # Tailgate with a pressed field
-    field = soft([(-1, 0.0), (0.0, 0.0), (0.020, -0.012), (1, -0.012)], 0.012)
-
-    def gate(x, z):
-        edge_ = np.minimum(np.minimum(0.655 - np.abs(x), 0.930 - z), z - 0.535)
-        return GATE - 0.004 - field(edge_ - 0.02)
-    face = Face("y", gate, -1)
+    # Tailgate with a pressed frame
+    face = Face("y", lambda x, z: np.full_like(x, GATE - 0.004), -1)
     outline = rounded([(-0.690, 0.485), (-0.690, 0.980), (0.690, 0.980), (0.690, 0.485)], 0.012, 0.1)
-    rows = []
-    for t in (0.0, 0.008, 0.020, 0.036, 0.055):
-        w, a_, c_ = 0.655 - t, 0.535 + t, 0.930 - t
-        rows += [(x, z) for x in np.arange(-w, w + 0.01, 0.12) for z in (a_, c_)] + [(s * w, z) for s in (1, -1) for z in np.arange(a_ + 0.1, c_ - 0.05, 0.1)] + [(s * w, z) for s in (1, -1) for z in (a_, c_)]
-    b.panel(face, outline, m["paint"], creases=np.array(rows), lip=0.03)
+    b.panel(face, outline, m["paint"], lip=0.03)
+    ring_ = rounded([(-0.630, 0.560), (-0.630, 0.905), (0.630, 0.905), (0.630, 0.560)], 0.05, 0.12)
+    b.sweep(face.points(ring_), [(-0.004, -0.016), (0.006, -0.007), (0.006, 0.007), (-0.004, 0.016)], m["paint"], closed=True, crease=60, outward=face.normals(ring_), up=(0, 0, 1))
     b.panel(Face("y", lambda x, z: np.full_like(x, GATE + 0.032)), outline, m["paint"], gap=0, lip=0.03)
     b.sweep([(0.688, GATE + 0.014, 0.98), (0, GATE + 0.014, 0.98), (-0.688, GATE + 0.014, 0.98)], [(-0.020, -0.012), (-0.022, 0.008), (-0.012, 0.018), (0.012, 0.018), (0.022, 0.008), (0.020, -0.012)], m["paint"], crease=50)
     for s in (1, -1):
