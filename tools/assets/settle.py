@@ -18,8 +18,10 @@ import rounder
 
 BASE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../mods/base")
 LEAST, MOST = 0.004, 0.06
+# On another thing the gap grows by as much as that one was lowered, and by the ones below it.
+STACKED = 0.16
 # These have their own place in the air or in the ground.
-KEPT = ("weed", "site_fence", "lamp", "chandelier", "towel", "coat", "painting", "clock", "garlic", "wall", "fruit_bowls")
+KEPT = ("weed", "site_fence", "lamp", "chandelier", "coat", "painting", "clock", "garlic", "wall", "fruit_bowls")
 
 
 def turned(node):
@@ -53,15 +55,15 @@ def triangles(path, wanted=""):
 
 
 def highest(faces, x, z, below):
-    """The highest surface at a place that is not above a height."""
+    """The highest surface at a place that is not above a height, and the number of its triangle."""
     a, b, c = faces[:, 0], faces[:, 1], faces[:, 2]
     area = (b[:, 0] - a[:, 0]) * (c[:, 2] - a[:, 2]) - (c[:, 0] - a[:, 0]) * (b[:, 2] - a[:, 2])
     with numpy.errstate(divide="ignore", invalid="ignore"):
         s = ((x - a[:, 0]) * (c[:, 2] - a[:, 2]) - (c[:, 0] - a[:, 0]) * (z - a[:, 2])) / area
         t = ((b[:, 0] - a[:, 0]) * (z - a[:, 2]) - (x - a[:, 0]) * (b[:, 2] - a[:, 2])) / area
-        height = (a[:, 1] + s * (b[:, 1] - a[:, 1]) + t * (c[:, 1] - a[:, 1]))[(numpy.abs(area) > 1e-9) & (s >= 0) & (t >= 0) & (s + t <= 1)]
-    height = height[height < below]
-    return height.max() if len(height) else -numpy.inf
+        height = (a[:, 1] + s * (b[:, 1] - a[:, 1]) + t * (c[:, 1] - a[:, 1]))
+        height[~((numpy.abs(area) > 1e-9) & (s >= 0) & (t >= 0) & (s + t <= 1) & (height < below))] = -numpy.inf
+    return (height.max(), int(height.argmax())) if len(height) else (-numpy.inf, 0)
 
 
 def settle(name):
@@ -91,26 +93,35 @@ def settle(name):
     owner = numpy.concatenate([numpy.full(len(ground), -1), *(numpy.full(len(thing[3]), index) for index, thing in enumerate(things))])
     every = numpy.concatenate([ground, *(thing[3] for thing in things)])
     low, high = every.min(1), every.max(1)
-    rng, sunk = numpy.random.default_rng(1), {}
+    rng, sunk, left = numpy.random.default_rng(1), {}, []
     for index, (kind, number, key, faces, kept) in enumerate(things):
         if kept:
             continue
         corners = faces.reshape(-1, 3)
         foot = corners[:, 1].min()
         points = corners[corners[:, 1] < foot + 0.012]
+        if key[1] == "towel":
+            # It hangs over the edge of a table and lies on it with its upper part.
+            points = corners[corners[:, 1] > corners[:, 1].max() - 0.012]
+            foot = points[:, 1].min()
         # Between the corners of the lower side as well
         mix = rng.dirichlet((1, 1, 1), 40)
         points = numpy.concatenate([points[rng.integers(0, len(points), 40)], (points[rng.integers(0, len(points), (40, 3))] * mix[:, :, None]).sum(1)])
-        near = (owner != index) & (low[:, 1] < foot + 0.01) & (high[:, 1] > foot - 0.2) & (low[:, [0, 2]] <= points[:, [0, 2]].max(0)).all(1) & (high[:, [0, 2]] >= points[:, [0, 2]].min(0)).all(1)
+        # Only what begins lower can carry it, and that has its final height by now.
+        near = (owner < index) & (low[:, 1] < foot + 0.01) & (high[:, 1] > foot - 0.2) & (low[:, [0, 2]] <= points[:, [0, 2]].max(0)).all(1) & (high[:, [0, 2]] >= points[:, [0, 2]].min(0)).all(1)
         below = every[near]
-        gap = foot - max((highest(below, x, z, foot + 0.01) for x, _, z in points), default=-numpy.inf)
-        if LEAST < gap < MOST:
+        top, number_below = max((highest(below, x, z, foot + 0.01) for x, _, z in points))
+        gap = foot - top
+        on_thing = len(below) and owner[near][number_below] >= 0
+        if LEAST < gap < (STACKED if on_thing else MOST):
             gap = round(float(gap), 3)
             sunk[kind, number] = gap
             mine = owner == index
             every[mine, :, 1] -= gap
             low[mine, 1] -= gap
             high[mine, 1] -= gap
+        elif LEAST < gap < 0.6:
+            left.append(((*key, data[kind][number]["position"]), round(float(gap), 3)))
     for kind in ("details", "decor"):
         start = text.find(f'"{kind}": [')
         if start < 0:
@@ -131,6 +142,8 @@ def settle(name):
     json.loads(text)
     with open(path, "w", encoding="utf-8", newline="\n") as file:
         file.write(text)
+    for thing, gap in left:
+        print("  still above what is below it:", name, *thing, gap)
     print(name, "lowered", len(sunk), "of", len(things), "most", max(sunk.values(), default=0))
 
 
