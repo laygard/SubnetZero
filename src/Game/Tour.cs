@@ -378,16 +378,16 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
         }
 
         Show("menu-main", main.ShowMainMenu, 2);
-        Show("menu-host", main.ShowHostMenu, 3);
+        Show("menu-create", main.ShowHostMenu, 1);
+        Show("menu-create-modes", main.ShowModes, 3);
+        Show("menu-create-maps", main.ShowMaps, 4);
+        Show("menu-create-settings", main.ShowHostSettings, 1);
         Show("menu-rules", main.ShowFunRules, 2);
         Show("menu-graphics", main.ShowGraphicOptions, 6);
         // Further down on the same page
         Show("menu-graphics-light", main.ShowGraphicOptions, 14);
         Show("menu-graphics-details", main.ShowGraphicOptions, 23);
         Show("menu-keys", main.ShowKeyOptions, 1);
-        Show("menu-modes", main.ShowModes, 3);
-        // The last ones are the large maps of the base game or those of mods.
-        Show("menu-maps", main.ShowMaps, 3);
         Show("menu-loadout", main.EditFirstLoadout, 0);
         Show("menu-display", main.ShowDisplayOptions, 1);
         Show("menu-crosshair", main.ShowCrosshairOptions, 1);

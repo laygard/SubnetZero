@@ -17,7 +17,7 @@ Terroristen gegen Anti-Terror-Einheit: Jede Runde kaufst du Waffen, planst mit d
 ## In drei Schritten im Spiel
 
 1. **Holen.** Unter [Releases](https://github.com/laygard/SubnetZero/releases) das Paket für dein System laden. Für Windows gibt es einen Installer und eine Version zum Entpacken, für Linux ein Archiv. Alle brauchen dieselbe Version.
-2. **Einer hostet.** <kbd>2</kbd> Spiel erstellen, dann <kbd>1</kbd> Starten. Die Firewall für private Netzwerke erlauben.
+2. **Einer hostet.** <kbd>2</kbd> Spiel erstellen, Modus und Map wählen, dann <kbd>1</kbd> Starten. Die Firewall für private Netzwerke erlauben.
 3. **Der Rest tritt bei.** <kbd>1</kbd> Spiel suchen, Ziffer drücken, drin. Fehlende Mods kommen von selbst.
 
 Das Spiel ist nicht signiert, deshalb warnt Windows beim ersten Start: **Weitere Informationen**, dann **Trotzdem ausführen**. Kein Server in der Liste? Alle ins selbe Netz, kein Gäste-WLAN. Mehr steht in der [Spielanleitung](docs/SPIELANLEITUNG.md).

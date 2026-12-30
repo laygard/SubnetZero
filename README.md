@@ -17,7 +17,7 @@ Terrorists against a counter-terror unit: every round you buy weapons, make a pl
 ## Playing in three steps
 
 1. **Get it.** Load the package for your system from [Releases](https://github.com/laygard/SubnetZero/releases). For Windows there is an installer and a version to unpack, for Linux an archive. Everybody needs the same version.
-2. **One hosts.** <kbd>2</kbd> Create game, then <kbd>1</kbd> Start. Allow the firewall for private networks.
+2. **One hosts.** <kbd>2</kbd> Create game, choose mode and map, then <kbd>1</kbd> Start. Allow the firewall for private networks.
 3. **The others join.** <kbd>1</kbd> Find game, press a digit, done. Missing mods come by themselves.
 
 The game is not signed, so Windows warns at the first start: **More info**, then **Run anyway**. No server in the list? Everybody has to be in the same network, not in a guest Wi-Fi. More in the [player guide](docs/SPIELANLEITUNG.md) (German).

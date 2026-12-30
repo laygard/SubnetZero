@@ -156,6 +156,12 @@ public sealed partial class AutoTest : Node
             return;
         }
 
+        if (m_Role == "menus")
+        {
+            DriveCreate();
+            return;
+        }
+
         if (m_Role == "loading")
         {
             DriveLoading();
@@ -295,7 +301,8 @@ public sealed partial class AutoTest : Node
             }
             else if (m_Time > 3)
             {
-                m_Main.Menu.Select(1);
+                // The same match as last time, and then its start.
+                m_Main.Menu.Select(m_Main.Menu.ShownText.Contains(Loca.Text("create.settings_title")) ? 1 : 3);
             }
 
             return;

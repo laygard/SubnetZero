@@ -47,6 +47,9 @@ public sealed record MenuPage(
     /// <summary>Pictures next to each other instead of lines.</summary>
     public bool Cards { get; init; }
 
+    /// <summary>The current choice, or the first entry, is marked from the beginning. So Enter alone is enough.</summary>
+    public bool StartsMarked { get; init; }
+
     /// <summary>Pages that belong together. The key Tab goes to the next one.</summary>
     public Func<IReadOnlyList<MenuTab>>? Tabs { get; init; }
 }
@@ -177,6 +180,11 @@ public sealed partial class TextMenu : Control
 
         Visible = true;
         Refresh();
+        if (page.StartsMarked && m_Sheet.Visible && m_Items.Count > 0)
+        {
+            MarkEntry(Math.Max(0, m_Items.ToList().FindIndex(item => item is { Chosen: true, Action: not null })));
+            m_Sheet.Reveal(m_Entry ?? 0);
+        }
     }
 
     public void Close()
@@ -315,6 +323,11 @@ public sealed partial class TextMenu : Control
         int count = m_Items.Count;
         switch (key)
         {
+            case Key.Up or Key.Down or Key.Left or Key.Right when m_Page!.Cards:
+                int card = NextCard(key, m_Entry, count);
+                MarkEntry(card);
+                m_Sheet.Reveal(card);
+                return true;
             case Key.Up or Key.Down:
                 // The way back is after the last entry.
                 int step = key == Key.Up ? -1 : 1;
@@ -337,12 +350,31 @@ public sealed partial class TextMenu : Control
             case Key.Backspace or Key.Delete when m_Entry is int changed && changed >= 0 && changed < count && m_Items[changed].Reset is Action reset:
                 WhenFree(reset);
                 return true;
-            case Key.Tab when m_Page?.Tabs?.Invoke() is { Count: > 1 } tabs:
-                WhenFree(tabs[(tabs.ToList().FindIndex(tab => tab.Selected) + 1) % tabs.Count].Open);
+            case Key.Tab when m_Page?.Tabs?.Invoke().Where(tab => tab.Enabled || tab.Selected).ToList() is { Count: > 1 } tabs:
+                WhenFree(tabs[(tabs.FindIndex(tab => tab.Selected) + 1) % tabs.Count].Open);
                 return true;
             default:
                 return false;
         }
+    }
+
+    /// <summary>Cards lie in rows, so the arrows go where they point. The way back (-1) is below the last row.</summary>
+    private static int NextCard(Key key, int? marked, int count)
+    {
+        if (marked is not int now)
+        {
+            return 0;
+        }
+
+        if (now < 0)
+        {
+            return key is Key.Up or Key.Left ? count - 1 : 0;
+        }
+
+        int next = now + key switch { Key.Up => -MenuSheet.CardColumns, Key.Down => MenuSheet.CardColumns, Key.Left => -1, _ => 1 };
+        // From a full row above a shorter last one, down leads to its last card.
+        bool isLastRow = now / MenuSheet.CardColumns == (count - 1) / MenuSheet.CardColumns;
+        return next < 0 ? -1 : next < count ? next : key == Key.Down && !isLastRow ? count - 1 : -1;
     }
 
     private void MarkEntry(int number)

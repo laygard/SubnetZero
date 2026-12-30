@@ -110,6 +110,11 @@ jobs:
           set -uo pipefail
           XDG_DATA_HOME="$RUNNER_TEMP/manage" timeout 150 godot --headless --path src/Game -- --autotest manage 2>&1 | tee manage.log
           grep -q "AUTOTEST manage PASSED" manage.log && ! grep -E "SCRIPT ERROR|Unhandled|Exception" manage.log
+      - name: The way to an own match, from the mode and from the map
+        run: |
+          set -uo pipefail
+          XDG_DATA_HOME="$RUNNER_TEMP/menus" timeout 150 godot --headless --path src/Game -- --autotest menus 2>&1 | tee menus.log
+          grep -q "AUTOTEST menus PASSED" menus.log && ! grep -E "SCRIPT ERROR|Unhandled|Exception" menus.log
       - uses: actions/upload-artifact@v7
         with:
           name: example_streak
