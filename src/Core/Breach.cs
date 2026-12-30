@@ -267,7 +267,7 @@ public sealed record Breach(BreachKind Kind, Aabb Bounds, int Variant)
             return [.. result];
 
             Vector2 Place(float along, float side) => bricks ? new Vector2(middle.X + side, along) : new Vector2(along, middle.Y + side);
-            float Round(float value) => bricks ? MathF.Max(HalfBrick, MathF.Round(value / HalfBrick) * HalfBrick) : MathF.Max(0.06f, value);
+            float Round(float value) => bricks ? MathF.Max(HalfBrick, MathF.Min(MathF.Round(value / HalfBrick), MathF.Floor((width + 0.001f) / HalfBrick)) * HalfBrick) : MathF.Max(0.06f, value);
         }
     }
 
