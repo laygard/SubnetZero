@@ -184,7 +184,7 @@ def houses(rows, tints):
     from borgo_parts import far_home
     rng = own_numbers(5, 5, 5)
     for i, (x, z, w, d, h) in enumerate(rows):
-        far_home(x, z, w, d, 0, h, tints[i % len(tints)], (92, 74, 60), rng)
+        far_home(x, z, w, d, 0, h, tints[i % len(tints)], ((92, 74, 60), (74, 96, 84), (96, 104, 112))[i % 3], rng, street=True)
 
 
 def surroundings():

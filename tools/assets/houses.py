@@ -15,14 +15,17 @@ PICTURES = ("clear", "clear", "curtains", "blind", "lace", "drawn", "ajar")
 
 
 def glass_window(face, along, y, width, height, rng, near=True, distant=False, frame=(226, 222, 212), surround=STONE, shutters=None):
-    """Window as one sees it from the street. Further away it is a picture, see window_sheet.py."""
+    """Window as one sees it from the street. Far away it is a picture, see window_sheet.py. The glass of all others can break."""
     a, b, top = along - width / 2, along + width / 2, y + height
-    if near:
-        # Four stones around it stand out, so the glass really lies deeper.
-        for box in ((a - 0.11, y, a, top), (b, y, b + 0.11, top), (a - 0.11, top, b + 0.11, top + 0.13)):
-            face.box(*box, 0, 0.075, STUCCO, surround, 0)
-        face.box(a - 0.17, y - 0.1, b + 0.17, y, 0, 0.15, CONCRETE, shade(surround, 0.94), 0)
-        out, luck = 0.012, rng.random()
+    if not distant:
+        if near:
+            # Four stones around it stand out, so the glass really lies deeper.
+            for box in ((a - 0.11, y, a, top), (b, y, b + 0.11, top), (a - 0.11, top, b + 0.11, top + 0.13)):
+                face.box(*box, 0, 0.075, STUCCO, surround, 0)
+            face.box(a - 0.17, y - 0.1, b + 0.17, y, 0, 0.15, CONCRETE, shade(surround, 0.94), 0)
+        else:
+            face.box(a - 0.1, y - 0.1, b + 0.1, top + 0.1, 0, 0.03, STUCCO, surround, 0)
+        out, luck = 0.012 if near else 0.034, rng.random()
         face.flat(a, y, b, top, out, "window", shade(GLASS, rng.uniform(0.55, 1.35)))
         if luck < 0.3:
             # Curtains, pushed to both sides
@@ -35,7 +38,10 @@ def glass_window(face, along, y, width, height, rng, near=True, distant=False, f
         # Shadow of the lintel
         face.flat(a, top - 0.13, b, top, out + 0.005, "cloth", NIGHT)
         for box in ((a, y, a + 0.055, top), (b - 0.055, y, b, top), (along - 0.03, y, along + 0.03, top), (a, y, b, y + 0.06), (a, y + height * 0.64, b, y + height * 0.64 + 0.04)):
-            face.box(*box, out, out + 0.03, WOOD, frame, 0)
+            if near:
+                face.box(*box, out, out + 0.03, WOOD, frame, 0)
+            else:
+                face.flat(*box, out + 0.008, WOOD, frame)
     else:
         face.picture(str(rng.choice(PICTURES)), along, y, width, height, shade(WHITE, rng.uniform(0.8, 1.02)), 0.03, rng.random() < 0.5)
     for side in (-1, 1) if shutters else ():

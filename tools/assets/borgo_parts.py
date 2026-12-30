@@ -9,7 +9,7 @@ import stones
 import wadi
 import wadi_parts as parts
 from geometry import quads as kit_quads
-from houses import PICTURES
+from houses import PICTURES, glass_window
 from map_kit import CONCRETE, METAL, WOOD, around, mesh, random, shade
 from map_scenery import ROOF, RUBBLE, STUCCO, arch, gabled, hedge, leaf_cards
 from plants import own_numbers
@@ -82,24 +82,42 @@ def thin(first, share, grow=1.0):
         piece["faces"] = np.concatenate([np.stack([start, start + 1, start + 2], 1), np.stack([start, start + 2, start + 3], 1)])
 
 
-def far_home(x, z, w, d, y, h, tint, shutters, rng, foot=3.0):
-    """House of the surroundings with as few triangles as possible."""
-    along = "x" if w > d else "z"
+def far_home(x, z, w, d, y, h, tint, shutters, rng, foot=3.0, street=False):
+    """House of the surroundings with as few triangles as possible. street: with a door, a plinth and a pipe for the rain."""
+    # Where bullets reach the windows, their glass has to break.
+    along, close = "x" if w > d else "z", math.hypot(x + w / 2, z + d / 2) < 52
     gabled(x, z, x + w, z + d, y - foot, y + h, y + h + min(w, d) * 0.2, STUCCO, tint, along=along, windows=False, step=4.0)
     for face in around(np.array((x, y, z)), np.array((x + w, y + h, z + d))):
         middle = face.point((face.start + face.end) / 2, 0)
         if middle @ face.normal > 0:
             continue  # looks away from the town
         count = max(1, round((face.end - face.start) / 2.8))
+        entry = int(rng.integers(0, count))
+        if street:
+            face.flat(face.start, y, face.end, y + 0.5, 0.02, CONCRETE, shade(STONE, 0.66), 5)
+            face.dirt(face.start, face.end, y + 0.5, 0.8, 0.8, 0.007)
+            face.box(face.end - 0.22, y, face.end - 0.13, y + h, 0.01, 0.1, METAL, (150, 146, 138), 0)
+            for _ in range(2):
+                face.decal(str(rng.choice(["leak_1", "leak_2"])), rng.uniform(face.start + 1, face.end - 1), y + h - 0.95, rng.uniform(1.0, 2.0), 1.9, alpha=rng.uniform(0.35, 0.7), out=0.005)
         for level in np.arange(y + 1.0, y + h - 1.5, 2.8):
             for i in range(count):
                 a = face.start + (i + 0.5) * (face.end - face.start) / count
+                if street and i == entry and level < y + 2:
+                    face.picture(str(rng.choice(("door", "door_glass"))), a, y + 0.1, 1.24, 2.35, shade(shutters, rng.uniform(0.9, 1.7)), 0.035)
+                    face.box(a - 0.75, y - 0.02, a + 0.75, y + 0.12, 0, 0.45, CONCRETE, shade(STONE, 0.8), 0)
+                    continue
                 if rng.random() < 0.12:
+                    continue
+                if close:
+                    glass_window(face, a, level, 0.9, 1.35, rng, False, shutters=shutters)
                     continue
                 if rng.random() < 0.25:
                     face.picture("closed", a, level, 0.9, 1.35, shade(shutters, rng.uniform(0.85, 1.1)))
                     continue
-                face.picture(str(rng.choice(PICTURES)), a, level, 0.9, 1.35, shade(STONE, rng.uniform(1.05, 1.3)), 0.03, rng.random() < 0.5)
+                look, flip = str(rng.choice(PICTURES if not street else ("clear", "clear", "blind", "lace", "ajar"))), rng.random() < 0.5
+                face.picture(look, a, level, 0.9, 1.35, shade(STONE, rng.uniform(1.05, 1.3)), 0.03, flip)
+                if street:
+                    face.picture_glass(look, a, level, 0.9, 1.35, (40, 46, 50), flip=flip)
                 for s in (-1, 1):
                     face.picture("shutter", a + s * 0.79, level, 0.46, 1.35, shade(shutters, rng.uniform(0.85, 1.1)), 0.04, s > 0)
 

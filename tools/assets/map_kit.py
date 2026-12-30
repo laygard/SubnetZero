@@ -82,6 +82,13 @@ class Face:
         light = 0 if name in ("shutter", "closed", "door", "door_glass") else 0.1 + 0.3 * float(np.modf(abs(math.sin(along * 12.9 + y * 78.2 + self.plane * 37.7)) * 43758.5)[0])
         mesh.sheet(self.point(a0 if self.way > 0 else a1, y - height * below, out), self.right, (0, 1, 0), a1 - a0, height * (1 + below + above), "window", tint, uv=window_sheet.place(name, flip), alpha=light)
 
+    def picture_glass(self, name, along, y, width, height, tint, out=0.036, flip=False):
+        """Real glass in front of the dark panes of a picture, so that they break like all others."""
+        low, high = {"clear": (0.065, 0.955), "blind": (0.065, 0.4), "lace": (0.6, 0.955), "ajar": (0.065, 0.955)}[name]
+        for side in (-1, 1) if name != "ajar" else (-1 if (self.way < 0) != flip else 1,):
+            a, b = sorted((along + side * width * 0.05, along + side * width * 0.438))
+            self.flat(a, y + height * low, b, y + height * high, out, "window", shade(tint, random.uniform(0.7, 1.3)))
+
     def mark(self, name, along, y, width, height, tint=MARK_WHITE, alpha=0.95, out=0.007, flip=False):
         self.decal(name, along, y, width, height, tint, alpha, out, flip, "markings")
 
