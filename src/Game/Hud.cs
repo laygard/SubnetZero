@@ -20,6 +20,7 @@ public sealed partial class Hud : Control
     private const double ControlsSeconds = 15;
     private const float BlindSeconds = 0.4f;
     private const float FullArcShare = 0.4f;
+    private const float StatusGap = 16;
 
     private readonly UserSettings m_Settings;
     private readonly WeaponIcons m_Icons = new();
@@ -39,12 +40,17 @@ public sealed partial class Hud : Control
     private HudMatch m_Match = null!;
     private HudFeed m_Feed = null!;
     private HudVitals m_Vitals = null!;
+    private HudEffects m_Effects = null!;
     private HudLoadout m_Loadout = null!;
     private HudGhost m_Ghost = null!;
+    private HudKillCam m_KillCam = null!;
     private Label m_Status = null!;
     private Label m_Host = null!;
     private Label m_Phase = null!;
     private Label m_MarkerStatus = null!;
+
+    /// <summary>For a second place that has something to say, for example the other flag.</summary>
+    private Label m_SecondStatus = null!;
     private Label m_Banner = null!;
     private Label m_Center = null!;
     private Label m_Controls = null!;
@@ -111,9 +117,11 @@ public sealed partial class Hud : Control
         m_Match = new HudMatch();
         m_Feed = new HudFeed(m_Icons) { Shown = true };
         m_Vitals = new HudVitals();
+        m_Effects = new HudEffects();
         m_Loadout = new HudLoadout(m_Icons) { FireMode = m_FireMode };
         m_Ghost = new HudGhost();
-        foreach (HudPart part in new HudPart[] { m_Radar, m_Match, m_Feed, m_Vitals, m_Loadout, m_Ghost })
+        m_KillCam = new HudKillCam(m_Icons);
+        foreach (HudPart part in new HudPart[] { m_Radar, m_Match, m_Feed, m_Vitals, m_Effects, m_Loadout, m_Ghost, m_KillCam })
         {
             m_Parts.AddChild(part);
         }
@@ -122,6 +130,7 @@ public sealed partial class Hud : Control
         m_Host = Place(20, LayoutPreset.TopLeft, new Vector2(30, 344));
         m_Phase = Place(22, LayoutPreset.CenterTop, new Vector2(0, 134), HorizontalAlignment.Center, HudTheme.Accent);
         m_MarkerStatus = Place(22, LayoutPreset.CenterTop, new Vector2(0, 134), HorizontalAlignment.Center, Colors.White);
+        m_SecondStatus = Place(22, LayoutPreset.CenterTop, new Vector2(StatusGap, 134), color: Colors.White);
         m_Banner = Place(38, LayoutPreset.CenterTop, new Vector2(0, 162), HorizontalAlignment.Center);
         m_Center = Place(26, LayoutPreset.Center, new Vector2(0, 120), HorizontalAlignment.Center);
         m_Controls = Place(17, LayoutPreset.CenterBottom, new Vector2(0, -212), HorizontalAlignment.Center);
@@ -165,7 +174,7 @@ public sealed partial class Hud : Control
 
     /// <param name="ghost">Null while the player is alive or has just died.</param>
     /// <param name="fullMenu">A menu for which the game stops, so nothing else has to be seen.</param>
-    public void ShowState(GameClient client, string hostInfo, bool showScore, in HudView view, bool menuOpen, bool fullMenu, GhostState? ghost)
+    public void ShowState(GameClient client, string hostInfo, bool showScore, in HudView view, bool menuOpen, bool fullMenu, GhostState? ghost, KillCamState? killCam = null)
     {
         bool connected = client.Status == ClientStatus.Connected;
         bool playing = connected && client.Match.Phase == MatchPhase.Running;
@@ -174,16 +183,17 @@ public sealed partial class Hud : Control
         // Only as long as somebody may still be waiting for the address. Later it is shown with the score.
         m_Host.Text = !menuOpen && (client.Roster.Count < 2 || showScore) ? hostInfo : "";
         m_Status.Visible = !menuOpen;
-        bool table = connected && (showScore || !playing) && !menuOpen;
+        bool table = connected && (showScore || !playing) && !menuOpen && killCam is null;
         m_Score.Visible = table;
-        m_Match.Shown = connected;
+        m_Match.Shown = connected && killCam is null;
+        m_KillCam.Shown = connected && killCam is not null && !menuOpen;
+        m_Feed.Shown = killCam is null;
         if (!connected)
         {
-            m_Banner.Text = m_Phase.Text = m_MarkerStatus.Text = m_Controls.Text = "";
+            m_Center.Text = m_Banner.Text = m_Phase.Text = m_MarkerStatus.Text = m_SecondStatus.Text = m_Controls.Text = "";
             m_Markers.Show([], view, false);
             m_ModLines.Visible = false;
-            m_Radar.Shown = m_Vitals.Shown = m_Loadout.Shown = m_Ghost.Shown = false;
-            m_Center.Text = LoadingText(client);
+            m_Radar.Shown = m_Effects.Shown = m_Vitals.Shown = m_Loadout.Shown = m_Ghost.Shown = m_KillCam.Shown = false;
             m_Middle.Show(client, view, false);
             return;
         }
@@ -203,19 +213,45 @@ public sealed partial class Hud : Control
         m_ModLines.Visible = m_ModLines.Text.Length > 0;
         m_Controls.Text = m_ControlsLeft > 0 && playing && client.Alive && !menuOpen ? Loca.Text(ControlsKey(client)) : "";
         m_Match.Show(client);
-        ShowOwn(client, view, playing, menuOpen, ghost);
+        ShowOwn(client, view, playing && killCam is null, menuOpen, ghost);
+
+        if (killCam is KillCamState replay)
+        {
+            m_KillCam.Show(replay);
+            m_Middle.ShowReplay(replay);
+            m_Markers.Show([], view, false);
+            m_Phase.Text = m_MarkerStatus.Text = m_Controls.Text = m_Center.Text = "";
+            m_ModLines.Visible = false;
+            // The result stands below the bar.
+            m_Banner.Text = !playing ? FormatResult(client) : m_BannerLeft > 0 ? m_BannerText : "";
+            return;
+        }
 
         string phase = Loca.Text($"phase.{client.Phase}");
         // A menu covers the middle of the screen, so its messages move up.
         m_Phase.Text = playing && menuOpen && m_NoticeLeft > 0 ? m_Notice
             : !playing || m_BannerLeft > 0 || phase.StartsWith("phase.", StringComparison.Ordinal) ? "" : phase;
         // What the mode says about a place stands where its phase would be.
-        MarkerMessage? marker = playing && !menuOpen && m_Phase.Text.Length == 0 ? client.Markers.FirstOrDefault(entry => entry.Status.Length > 0) : null;
-        m_MarkerStatus.Text = marker is null ? "" : Loca.Message(marker.Status);
-        m_MarkerStatus.SelfModulate = marker is null ? Colors.White : HudTheme.MarkerColor(marker.Color);
-        m_Markers.Show(client.Markers, view, playing && !table && !menuOpen);
+        ShowStatus(playing && !menuOpen && m_Phase.Text.Length == 0 ? [.. client.Markers.Where(entry => entry.Status.Length > 0).OrderBy(entry => entry.Id, StringComparer.Ordinal).Take(2)] : []);
+        m_Markers.Show(client.OtherMarkers, view, playing && !table && !menuOpen);
         m_Banner.Text = !playing ? FormatResult(client) : m_BannerLeft > 0 ? m_BannerText : "";
         m_Center.Text = playing && !table && !menuOpen ? CenterText(client, ghost is not null) : "";
+    }
+
+    /// <summary>One text stands in the middle, two stand side by side.</summary>
+    private void ShowStatus(MarkerMessage[] markers)
+    {
+        void Fill(Label label, MarkerMessage? marker)
+        {
+            label.Text = marker is null ? "" : Loca.Message(marker.Status);
+            label.SelfModulate = marker is null ? Colors.White : HudTheme.MarkerColor(marker.Color);
+        }
+
+        bool two = markers.Length > 1;
+        m_MarkerStatus.GrowHorizontal = two ? GrowDirection.Begin : GrowDirection.Both;
+        m_MarkerStatus.OffsetLeft = m_MarkerStatus.OffsetRight = two ? -StatusGap : 0;
+        Fill(m_MarkerStatus, markers.FirstOrDefault());
+        Fill(m_SecondStatus, two ? markers[1] : null);
     }
 
     private void ShowOwn(GameClient client, in HudView view, bool playing, bool menuOpen, GhostState? ghost)
@@ -226,6 +262,8 @@ public sealed partial class Hud : Control
         // The dead see nothing on the small map that they could tell the others.
         m_Radar.Shown = alive && !menuOpen;
         m_Vitals.Shown = alive;
+        m_Effects.Shown = alive && client.Effects.Count > 0;
+        m_Effects.Show(client.Effects);
         m_Loadout.Shown = alive && !disguised;
         m_Ghost.Shown = playing && ghost is not null && !menuOpen;
         m_Middle.Show(client, view, alive && !disguised);
@@ -318,21 +356,6 @@ public sealed partial class Hud : Control
     private static string ControlsKey(GameClient client) => client.Mode.Shop ? "game.controls_shop"
         : !client.Mode.FreeWeapons ? client.Session.HasTeams ? "game.controls_fixed_teams" : "game.controls_fixed"
         : client.Session.HasTeams ? "game.controls" : "game.controls_solo";
-
-    private static string LoadingText(GameClient client)
-    {
-        if (client.Status != ClientStatus.Loading)
-        {
-            return Loca.Text("game.connecting");
-        }
-
-        (string mod, long received, long total) = client.Progress;
-        const double megabyte = 1024 * 1024;
-        return total == 0 ? Loca.Text("game.loading")
-            : Loca.Text(
-                "game.loading_mods", mod, (received / megabyte).ToString("0.0"), (total / megabyte).ToString("0.0"), received * 100 / total,
-                client.LoadingSecondsLeft is double left ? Math.Ceiling(left) : "?");
-    }
 
     private string CenterText(GameClient client, bool ghost)
     {

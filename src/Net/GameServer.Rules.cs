@@ -46,6 +46,7 @@ public sealed partial class GameServer
             return;
         }
 
+        settings = m_Mode.Complete(settings);
         // Mode, map, port and tick rate stay. Everything else may change.
         Settings = CommonRules.Apply(settings, settings.Rules).Sanitized() with
         {
@@ -94,7 +95,13 @@ public sealed partial class GameServer
         m_ScriptSettings["respawn_time"] = Settings.RespawnSeconds;
         m_ScriptSettings["max_health"] = Settings.MaxHealth;
         m_ScriptSettings["friendly_fire"] = Settings.FriendlyFire ? 1 : 0;
+        m_ScriptSettings["grenades"] = Settings.Grenades;
         m_ScriptSettings["traps"] = Settings.Traps;
+        m_ScriptSettings["power_ups"] = Settings.PowerUps;
+        m_ScriptSettings["power_up_time"] = Settings.PowerUpSeconds;
+        m_ScriptSettings["funny_hits"] = Settings.FunnyHits ? 1 : 0;
+        m_ScriptSettings["funny_hits_damage"] = Settings.FunnyHitsDamage;
+        m_ScriptSettings["funny_hits_time"] = Settings.FunnyHitsSeconds;
         m_ScriptSettings["animals"] = Settings.Animals ? 1 : 0;
         foreach (SettingInfo setting in m_Mode.Settings)
         {
@@ -109,7 +116,7 @@ public sealed partial class GameServer
 
         // Everybody always has something for close combat.
         byte always = m_Weapons.Fitting(byte.MaxValue, 3);
-        m_Banned = m_Weapons.All.Where(weapon => m_Mode.Bans(weapon, Settings.BannedWeapons, Settings.AllowedWeapons)).Select(weapon => m_Weapons.NumberOf(weapon.Id)).Where(number => number != always).ToHashSet();
+        m_Banned = m_Weapons.All.Where(weapon => m_Mode.Bans(weapon, Settings.BannedWeapons, Settings.AllowedWeapons) || (weapon.IsGrenade && Settings.Grenades == 0)).Select(weapon => m_Weapons.NumberOf(weapon.Id)).Where(number => number != always).ToHashSet();
     }
 
     /// <summary>The same for everybody. Clients only draw what the server says.</summary>
@@ -135,8 +142,17 @@ public sealed partial class GameServer
         }
     }
 
-    /// <summary>With the gravity of the moment.</summary>
-    private MovementSettings Movement => m_Gravity < 0 ? Settings.Movement : Settings.Movement with { Gravity = Settings.Movement.Gravity * m_Gravities[m_Gravity].Factor };
+    /// <summary>With the gravity of the moment and what clients have to know for reloading.</summary>
+    private MovementSettings Movement
+    {
+        get
+        {
+            float tactical = Settings.TacticalReload ? Math.Max(Settings.EmptyReloadExtra, 0.001f) : 0;
+            MovementSettings usual = Settings.Movement;
+            return m_Gravity < 0 && usual.TacticalReload == tactical ? usual
+                : usual with { Gravity = usual.Gravity * (m_Gravity < 0 ? 1 : m_Gravities[m_Gravity].Factor), TacticalReload = tactical };
+        }
+    }
 
     /// <summary>From time to time another gravity, if the host wants it.</summary>
     private void ChangeGravity()
@@ -172,15 +188,18 @@ public sealed partial class GameServer
     private RulesMessage DescribeRules()
     {
         m_ToldNight = IsNight;
-        return new(m_Map.Id, Settings.MaxHealth, Movement, m_Banned.ToList(), m_ToldNight, m_Mode.Shop);
+        return new(m_Map.Id, Settings.MaxHealth, Movement, m_Banned.ToList(), m_ToldNight, m_Mode.Shop, (byte)StartGrenades);
     }
+
+    /// <summary>How many grenades everybody has at the start of a life.</summary>
+    private int StartGrenades => m_Mode.StartsWithGrenades ? Settings.Grenades : 0;
 
     /// <summary>The wanted weapon, or another one for the same slot if it is not allowed.</summary>
     private byte Allowed(byte wanted, int slot)
     {
         byte weapon = m_Weapons.Fitting(wanted, slot);
         return !m_Banned.Contains(weapon) ? weapon
-            : (byte)Math.Max(0, Enumerable.Range(0, m_Weapons.All.Count).FirstOrDefault(i => m_Weapons[i].Slot == slot && !m_Banned.Contains((byte)i), weapon));
+            : (byte)Math.Max(0, Enumerable.Range(0, m_Weapons.All.Count).FirstOrDefault(i => m_Weapons[i].Slot == slot && m_Weapons[i].Shield is null && !m_Banned.Contains((byte)i), weapon));
     }
 
     /// <summary>If a whole kind of weapon is not allowed, its slot stays empty.</summary>
@@ -190,7 +209,7 @@ public sealed partial class GameServer
         {
             if (m_Banned.Contains(session.State.SlotAt(slot).Weapon))
             {
-                WeaponHandling.Take(ref session.State, slot);
+                WeaponHandling.Take(ref session.State, m_Weapons, slot);
             }
         }
     }
@@ -222,6 +241,7 @@ public sealed partial class GameServer
         m_History.Clear();
         PrepareGrid();
         m_FairPlaces.Clear();
+        m_TeamPlaces = null;
         m_Decor = new DecorField(map, Content.Decor);
         m_Blasts.Clear();
         foreach (Entity entity in m_Entities.Values.ToList())
@@ -240,7 +260,7 @@ public sealed partial class GameServer
         foreach (Session bot in m_Sessions.Values.Where(session => session.IsBot))
         {
             m_Grid ??= new NavGrid(map);
-            bot.Brain = new BotBrain(m_Grid, map, m_Weapons, BotSkill.For(Settings.BotSkill, bot.BotNumber), m_Random.Next(1, 10000)) { HeadsOnly = Settings.HeadshotOnly };
+            bot.Brain = new BotBrain(m_Grid, map, m_Weapons, BotSkill.For(Settings.BotSkill, bot.BotNumber), m_Random.Next(1, 10000)) { HeadsOnly = Settings.HeadshotOnly, SavesRounds = Settings.TacticalReload };
         }
     }
 }

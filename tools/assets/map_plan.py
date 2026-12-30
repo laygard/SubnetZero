@@ -25,7 +25,7 @@ class Plan:
         """The area goes from -half to +half. top: height of the invisible border, out of reach from every roof."""
         self.name, self.size, self.top = name, (half_x, half_z), top
         self.boxes, self.zones, self.spawns, self.labels, self.places = [], [], [], [], []
-        self.levels = []
+        self.levels, self.bodies = [], []
         # Pictures and materials that only this map needs, see scars.py
         self.pictures, self.materials = [], {}
 
@@ -40,7 +40,27 @@ class Plan:
     def solid(self, low, high, material, tint=(255, 255, 255), bevel=0.012, step=0.95, kind=None, skip=()):
         low, high = self.hidden(low, high, kind or material)
         mesh.box(low, high, material, tint, bevel, step, skip)
+        self.bodies.append((low, high, material, tint))
         return low, high
+
+    def joints(self, inset=0.1):
+        """Closes the joints between bodies that touch. Their rounded edges leave a groove there, and the uneven surfaces that
+        map_finish.py makes can turn it into a slit to the sky. A small box deep inside reaches from one body into the other."""
+        count = 0
+        for i, (low, high, material, tint) in enumerate(self.bodies):
+            for other_low, other_high, _, _ in self.bodies[i + 1:]:
+                a, b = np.maximum(low, other_low), np.minimum(high, other_high)
+                touching = np.flatnonzero(np.abs(b - a) < 0.02)
+                if len(touching) != 1:
+                    continue
+                axis = touching[0]
+                a, b = a + inset, b - inset
+                a[axis], b[axis] = a[axis] - 2 * inset, b[axis] + 2 * inset
+                if (b - a > 0.02).all():
+                    mesh.box(a, b, material, tint, 0, None, (f"-{'xyz'[axis]}", f"+{'xyz'[axis]}"))
+                    kit.keep(hidden=True)
+                    count += 1
+        print(f"   {count} joints between bodies closed")
 
     def border(self):
         """Invisible walls around everything, up to the top."""
@@ -80,6 +100,14 @@ class Plan:
             y = regions[number][4]
             lowest = min(r[4] for r in regions)
             self.boxes.append((np.array((x0, lowest - thick, z0)), np.array((x1, y, z1)), "ground"))
+            # Seen through the hairlines between the pieces above it, where the sky would shine through otherwise.
+            # It reaches a little below its neighbours, but not out of the upright side above a lower one.
+            def more(cells):
+                return 0.08 if all(cell in owner and regions[owner[cell]][4] > y - 0.001 for cell in cells) else 0.0
+            a, b = x0 - more([(i - 1, k) for k in range(j, j1 + 1)]), x1 + more([(i1 + 1, k) for k in range(j, j1 + 1)])
+            c, d = z0 - more([(k, j - 1) for k in range(i, i1 + 1)]), z1 + more([(k, j1 + 1) for k in range(i, i1 + 1)])
+            mesh.sheet((a, y - 0.04, d), (1, 0, 0), (0, 0, -1), b - a, d - c, regions[number][5], regions[number][6])
+            kit.keep(hidden=True)
         for (i, j), number in owner.items():
             r = regions[number]
             x0, x1, z0, z1, y = xs[i], xs[i + 1], zs[j], zs[j + 1], r[4]

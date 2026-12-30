@@ -211,10 +211,10 @@ def ragged_wall(a, b, tops, thick, material=STUCCO, tint=(222, 184, 136), core=(
             inner = half * sign * 0.93
             side([left + inner + (0, h - 0.14, 0), right + inner + (0, h - 0.14, 0), right + inner + (0, h, 0), left + inner + (0, h, 0)], out * sign, inside or material, shade(core, noise.uniform(0.8, 1.0)))
         tilt = noise.uniform(-0.02, 0.02)
-        side([left + half * 0.93 + (0, h, 0), right + half * 0.93 + (0, h, 0), right - half * 0.93 + (0, h + tilt, 0), left - half * 0.93 + (0, h + tilt, 0)], (0, 1, 0), inside or material, shade(core, noise.uniform(0.85, 1.05)))
+        side([left + half + (0, h, 0), right + half + (0, h, 0), right - half + (0, h + tilt, 0), left - half + (0, h + tilt, 0)], (0, 1, 0), inside or material, shade(core, noise.uniform(0.85, 1.05)))
         # Upright side of the step
         if abs(h - before) > 1e-6:
-            side([left + half * 0.96 + (0, before, 0), left - half * 0.96 + (0, before, 0), left - half * 0.96 + (0, h, 0), left + half * 0.96 + (0, h, 0)], along * (-1 if h > before else 1), inside or material, shade(core, noise.uniform(0.75, 0.95)))
+            side([left + half + (0, before, 0), left - half + (0, before, 0), left - half + (0, h, 0), left + half + (0, h, 0)], along * (-1 if h > before else 1), inside or material, shade(core, noise.uniform(0.75, 0.95)))
         before = h
     end = origin + along * length
     side([end + half, end - half, end - half + (0, before, 0), end + half + (0, before, 0)], along, inside or material, core)

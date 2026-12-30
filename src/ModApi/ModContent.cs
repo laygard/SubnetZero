@@ -91,8 +91,21 @@ public sealed record GameModeInfo
     /// <summary>Whether kills stay a secret while the match runs: no messages, no numbers in the list of players.</summary>
     public bool Secret { get; init; }
 
+    /// <summary>Where the replay of a death may be shown. Null if it follows from the other rules, and the host may allow more.</summary>
+    public KillCamUse? KillCam { get; init; }
+
     /// <summary>False if the script lays down bodies of its own. Otherwise fallen players stay on the ground for a while, only as decoration.</summary>
     public bool Corpses { get; init; } = true;
+
+    /// <summary>Whether there are grenades. Without an answer they exist where weapons are bought or chosen freely.</summary>
+    public bool? Grenades { get; init; }
+
+    [JsonIgnore]
+    public bool HasGrenades => Grenades ?? (Shop || FreeWeapons || LetsHostChooseShop);
+
+    /// <summary>Whether everybody has some at the start of a life, as many as the rule "grenades" says.</summary>
+    [JsonIgnore]
+    public bool StartsWithGrenades => FreeWeapons && !Shop && HasGrenades;
 
     /// <summary>Weapons everybody starts with, if they are not chosen freely.</summary>
     public IReadOnlyList<string> StartWeapons { get; init; } = [];
@@ -107,6 +120,21 @@ public sealed record GameModeInfo
     public bool PartyWeapons { get; init; } = true;
 
     public IReadOnlyList<SettingInfo> Settings { get; init; } = [];
+
+    /// <summary>Common rules that have another standard in this mode. The host can still change them.</summary>
+    public IReadOnlyDictionary<string, double> Rules { get; init; } = new Dictionary<string, double>();
+
+    /// <summary>The rules that exist in every mode, with the standards of this one.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<SettingInfo> CommonSettings =>
+        [.. CommonRules.All.Select(rule => Rules.TryGetValue(rule.Id, out double standard) ? rule with { Default = standard } : rule)];
+
+    /// <summary>The settings of the host, completed with the standards of this mode.</summary>
+    public GameSettings Complete(GameSettings settings)
+    {
+        Dictionary<string, double> own = Rules.Where(rule => CommonRules.IsStandard(settings, rule.Key)).ToDictionary();
+        return own.Count == 0 ? settings : CommonRules.Apply(settings, own);
+    }
 
     public required string Script { get; init; }
 
@@ -410,6 +438,25 @@ public sealed class ModContent
         return sorted;
     }
 
+    /// <summary>Things with solid parts become a piece of the maps they stand on, and their panes things of their own.</summary>
+    private void AddFixtures()
+    {
+        foreach (DecorInfo decor in Decor)
+        {
+            if (decor.FindProblem() is string problem)
+            {
+                throw new ModException($"{decor.Id}: {problem}");
+            }
+        }
+
+        foreach (string id in m_Maps.Keys.ToList())
+        {
+            m_Maps[id] = Guard(id, () => m_Maps[id].WithFixtures(Decor));
+        }
+
+        Decor = [.. Decor, .. Decor.SelectMany(decor => decor.PaneTypes())];
+    }
+
     private void Merge()
     {
         var conflicts = new List<string>();
@@ -428,6 +475,7 @@ public sealed class ModContent
         Items = MergeTyped<ItemInfo>("items", conflicts);
         Presets = MergeTyped<PresetInfo>("presets", conflicts);
         Decor = MergeTyped<DecorInfo>("decor", conflicts);
+        AddFixtures();
         Conflicts = conflicts;
         CheckReferences();
 
@@ -621,7 +669,12 @@ public sealed class ModContent
                 throw new ModException($"{mode.Id}: the name '{twice}' already belongs to a rule of the game");
             }
 
-            SettingInfo? wrong = mode.Settings.FirstOrDefault(setting => !(setting.Min <= setting.Default && setting.Default <= setting.Max));
+            if (mode.Rules.Keys.FirstOrDefault(id => CommonRules.All.All(rule => rule.Id != id)) is string unknown)
+            {
+                throw new ModException($"{mode.Id}: the rule '{unknown}' does not exist");
+            }
+
+            SettingInfo? wrong = mode.Settings.Concat(mode.CommonSettings).FirstOrDefault(setting => !(setting.Min <= setting.Default && setting.Default <= setting.Max));
             if (wrong is not null)
             {
                 throw new ModException($"{mode.Id}: the default of '{wrong.Id}' is outside of its limits");
@@ -641,10 +694,6 @@ public sealed class ModContent
         foreach (DecorInfo decor in Decor)
         {
             Check(decor.Id, decor.Model);
-            if (decor.FindProblem() is string problem)
-            {
-                throw new ModException($"{decor.Id}: {problem}");
-            }
         }
 
         HashSet<string> decorKinds = Decor.Select(decor => decor.Id).ToHashSet();
@@ -656,7 +705,7 @@ public sealed class ModContent
             }
 
             Check(map.Id, map.Model);
-            string? missing = map.Boxes.Select(box => box.Material).FirstOrDefault(name => !Materials.ContainsKey(name));
+            string? missing = map.Boxes.Where(box => box.Build == BoxBuild.Wall).Select(box => box.Material).FirstOrDefault(name => !Materials.ContainsKey(name));
             if (missing is not null)
             {
                 throw new ModException($"{map.Id}: the material '{missing}' does not exist");

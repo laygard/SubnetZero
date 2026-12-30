@@ -31,7 +31,7 @@ internal static class KeyTests
         var chosen = new Dictionary<string, string>();
         IReadOnlyList<GameKey> moved = KeyBindings.Assign(chosen, KeyBindings.All, Key(KeyIds.Drop), "q");
         Check.That(moved.Select(key => key.Id).SequenceEqual([KeyIds.LastWeapon]), "the other action is not reported");
-        Check.That(Of(chosen, KeyIds.Drop) == "q" && Of(chosen, KeyIds.LastWeapon) == "G", "not swapped");
+        Check.That(Of(chosen, KeyIds.Drop) == "q" && Of(chosen, KeyIds.LastWeapon) == "J", "not swapped");
 
         // Back to the standard in one step, because the other one is not at home either.
         KeyBindings.Reset(chosen, KeyBindings.All, Key(KeyIds.Drop));

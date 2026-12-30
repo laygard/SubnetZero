@@ -64,11 +64,20 @@ Stand der Liste des Besitzers. **Ursache** ist im Code geprüft.
 | Neue Map im Stil der Klassiker | Gebaut: Wadi. Borgo und Güterhof warten auf das Ok zum Grundriss | Maps |
 | Stärke der Bots wirkte verdreht | Behoben: gilt jetzt sofort, auch für Bots im laufenden Spiel | Bots |
 | Bots Hardcore | Gebaut | Bots |
+| Bots „Pillermann“, schwächer als leicht | Gebaut | Bots |
+| Granaten in allen Modi außer Prop Hunt und Gun Game | Gebaut: Seite im Waffenmenü und Regel | Regeln |
+| Granate sofort werfen mit `G` | Gebaut, Fallenlassen liegt jetzt auf `J` | Waffen |
 | Nur Kopftreffer | Gebaut: Regel und Voreinstellung | Regeln |
+| Taktisches Nachladen | Gebaut: Regel, normal aus | Regeln |
 | Nacht für jede Map | Gebaut: Regel „Tageszeit“ und Voreinstellung | Regeln |
 | King of the Hill, fest und wandernd | Gebaut | Regeln |
 | Granatwerfer flacher und mit mehreren Granaten | Gebaut | Waffen |
 | Blut bis extrem | Gebaut | Grafik |
 | Hülsen bleiben liegen | Gebaut, Dauer einstellbar | Grafik |
-| Capture the Flag, Power-ups, Kill-Cam, Nachladeanimationen, Schild | Offen, für 0.13.0 | – |
-| Steigendes Wasser, zerstörbare Wände, Fahrzeuge | Offen, später | – |
+| Capture the Flag | Gebaut | Regeln |
+| Power-ups und Flüche | Gebaut: Regel „Power-ups und Flüche“ und Voreinstellung | Regeln |
+| Verrückte Treffer: wenig Schaden, lustige Effekte | Gebaut: Regel und Voreinstellung | Regeln |
+| Kill-Cam und Schild | Gebaut | Regeln |
+| Nachladeanimationen, Haltung, taktisches Nachladen | Gebaut | Waffen |
+| Fahrzeuge als Deckung, Verbindungsbildschirm, Granate mit einer Taste, Bots „Pillermann“ | Gebaut | – |
+| Steigendes Wasser, zerstörbare Wände, Borgo, Güterhof | In Arbeit für 0.14.0 | – |

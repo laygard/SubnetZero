@@ -30,6 +30,7 @@ internal sealed class FakeWorld : IScriptWorld
         Teams = mode.Teams;
         Settings = mode.Settings.ToDictionary(setting => setting.Id, setting => settings?.GetValueOrDefault(setting.Id, setting.Default) ?? setting.Default);
         Settings["max_health"] = 100;
+        Settings["grenades"] = mode.CommonSettings.Single(rule => rule.Id == "grenades").Default;
         m_Scripts = new ScriptHost(this, [Content.ReadModeScript(mode)]);
         Raise("MatchStart");
     }
@@ -174,9 +175,14 @@ internal sealed class FakeWorld : IScriptWorld
     /// <summary>Places for a hill. Empty for a map without any.</summary>
     public List<Vector3> HillZones { get; } = [];
 
-    public IReadOnlyList<(Vector3 Center, Vector3 Size)> FindZones(string name) => HillZones.Select(place => (place, Vector3.One)).ToList();
+    public IReadOnlyList<(Vector3 Center, Vector3 Size)> FindZones(string name) => name != "hill" ? [] : HillZones.Select(place => (place, Vector3.One)).ToList();
 
     public IReadOnlyList<Vector3> FindFairPlaces(int count, float distance, float radius) => Enumerable.Range(0, count).Select(i => new Vector3(i * 30, 0, 0)).ToList();
+
+    /// <summary>Where the teams are at home.</summary>
+    public static readonly Vector3[] Homes = [new(-30, 0, 0), new(30, 0, 0)];
+
+    public IReadOnlyList<Vector3> FindTeamPlaces(float radius) => Homes;
 
     public Dictionary<string, MarkerDescription> Markers { get; } = [];
 
@@ -296,7 +302,7 @@ internal sealed class FakeWorld : IScriptWorld
 
         public bool IsBot { get; set; }
 
-        public void GoTo(Vector3? position, float radius, bool use, bool hold)
+        public void GoTo(Vector3? position, float radius, bool use, bool hold, bool hurry)
         {
         }
 
@@ -345,6 +351,36 @@ internal sealed class FakeWorld : IScriptWorld
         public bool Covered { get; private set; }
 
         public void Disguise(string? model, Vector3 size) => Costume = model;
+
+        public Dictionary<string, WornDescription> Worn { get; } = [];
+
+        public Vector3? SpawnNear { get; set; }
+
+        public Dictionary<string, EffectDescription> Effects { get; } = [];
+
+        public Vector3? DetourTo { get; private set; }
+
+        public void SetEffect(string id, EffectDescription? effect)
+        {
+            Effects.Remove(id);
+            if (effect is not null)
+            {
+                Effects[id] = effect;
+            }
+        }
+
+        public double EffectSecondsLeft(string id) => Effects.TryGetValue(id, out EffectDescription? effect) ? effect.Seconds : 0;
+
+        public void Detour(Vector3 position, double seconds) => DetourTo = position;
+
+        public void Wear(string part, WornDescription? thing)
+        {
+            Worn.Remove(part);
+            if (thing is not null)
+            {
+                Worn[part] = thing;
+            }
+        }
 
         public void CoverScreen(string color, double seconds) => Covered = seconds > 0;
 

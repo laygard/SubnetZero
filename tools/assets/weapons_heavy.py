@@ -24,6 +24,28 @@ def cone_hider(m, y0, y1, r0, r1, axis, bore_radius, slots=5):
     return [tip, lathe([(y0 + 0.012, bore_radius * 1.4), (y0 + 0.0215, bore_radius * 1.4), (y0 + 0.0215, bore_radius), (y0 + 0.01, bore_radius)], axis, m["dark"], sides=18)]
 
 
+def drum_window(m, cy, cz, r, length, count, radius, material, side):
+    """Small window on the left side of a drum that follows its curve, behind it the last cartridges. side: degrees below the middle."""
+    step = 2.25 * radius / r
+    parts = []
+
+    def at(angle, item):
+        parts.append(move(item, Matrix.Translation((0, cy, cz)) @ Matrix.Rotation(math.radians(180 - side) + angle, 4, "Y")))
+
+    fine = max(1, round(step * r / 0.007))
+    for i in range(count * fine):
+        # The floor and the short sides of the frame are made of small pieces, so that they lie flat on the round shell.
+        angle, wide = ((i + 0.5) / fine - count / 2) * step, step * r / fine * 1.06
+        at(angle, box((r - 0.0025, 0, 0), (0.0062, length * 2, wide), m["dark"], 0.0))
+        for end in (-1, 1):
+            at(angle, box((r - 0.0008, end * (length + 0.0011), 0), (0.0048, 0.0024, wide), m["steel"], 0.0))
+    for end in (-1, 1):
+        at(end * (count / 2 * step + 0.0011 / r), box((r - 0.0008, 0, 0), (0.0048, length * 2 + 0.0046, 0.0024), m["steel"], 0.0004))
+    for i in range(count):
+        at((i - (count - 1) / 2) * step, lathe([(-length + 0.0015, radius * 0.94), (-length + 0.003, radius), (length - 0.0015, radius)], 0, m[material], r - radius + 0.0022, sides=14))
+    return parts
+
+
 def mg_light(m):
     """Rifle-like machine gun with a big drum below, thick barrel and bipod."""
     axis = 0.0575
@@ -34,17 +56,18 @@ def mg_light(m):
     lower = body([S(-0.124, 0.0205, 0.0305, 0.0345, 0.0015, 0.0305, 0.005), S(-0.07, 0.0128, 0.0305, 0.0365, 0.0015, 0.0325, 0.006), S(-0.02, 0.0112, 0.0305, 0.0365, 0.0015, 0.0325, 0.005), S(0.15, 0.0112, 0.0305, 0.0365, 0.0015, 0.0325, 0.005)], m["park"], steps=2)
     parts += [lower, joint(-0.122, 0.0302, 0.15, 0.0302, 0.0203, m), selector(-0.016, 0.0225, 0.0174, m, -90, 0.022), pin(0.013, 0.021, 0.0174, m, 0.0026), pin(0.046, 0.021, 0.0174, m, 0.0026), pin(-0.1, 0.0245, 0.017, m, 0.0038), pin(0.138, 0.0225, 0.0174, m, 0.0038), button(0.0715, 0.0195, 0.0172, m, 1, 0.009, 0.0085)]
     parts += [grip(m, "olive", 0.0175, 0.107, 17, 0.0305, 0.0435, "olive_stipple"), trigger_set(0.0178, 0.0112, m, "park", 0.0072, 0.0335, 0.0605, 0.003, 0.0145, "steel")]
-    # Drum: two pressed halves with ribs like a star, a neck above
-    cy, cz, r = 0.1115, -0.0815, 0.0665
-    parts += [body([S(cy - 0.0295, -0.034, 0.014, 0.0315, 0.004), S(cy + 0.0295, -0.034, 0.014, 0.0315, 0.004)], m["park"], cap=0.002), lever([(cy - 0.036, 0.0115), (cy - 0.0305, 0.0115), (cy - 0.0315, -0.0125), (cy - 0.0365, -0.0175)], 0.0, m, 1, 0.0145, "steel")]
-    for side in (-1, 1):
-        half = lathe([(0.0008, r + 0.002), (0.0032, r + 0.002), (0.0036, r), (0.0265, r - 0.0008), (0.0305, r - 0.0045), (0.0318, r - 0.0095), (0.0318, 0.049), (0.0296, 0.0465), (0.0296, 0.0255), (0.0325, 0.0235), (0.0335, 0.0215), (0.0335, 0.009), (0.0322, 0.0085)], 0, m["park"], sides=40)
-        turn = Matrix.Translation((0, cy, cz)) @ Matrix.Rotation(math.radians(-90 * side), 4, "Z")
+    # Drum: the cartridges lie along the barrel, so it is round from the front and narrow from the side. Two pressed halves with ribs like a star, a neck above
+    cy, cz, r = 0.1115, -0.0945, 0.0665
+    neck = body([S(cy - 0.0272, -0.0405, 0.014, 0.0315, 0.004), S(cy + 0.0272, -0.0405, 0.014, 0.0315, 0.004)], m["park"], cap=0.002)
+    parts += [neck, lever([(cy - 0.034, 0.0115), (cy - 0.0285, 0.0115), (cy - 0.0295, -0.0125), (cy - 0.0345, -0.0175)], 0.0, m, 1, 0.0145, "steel"), *drum_window(m, cy, cz, r, 0.021, 5, 0.0046, "brass", 28)]
+    for end in (-1, 1):
+        half = lathe([(0.0008, r + 0.0018), (0.0028, r + 0.0018), (0.0032, r), (0.0235, r - 0.0008), (0.0272, r - 0.0042), (0.0285, r - 0.0095), (0.0285, 0.049), (0.0264, 0.0465), (0.0264, 0.0255), (0.0292, 0.0235), (0.0302, 0.0215), (0.0302, 0.009), (0.029, 0.0085)], 0, m["park"], sides=48)
+        turn = Matrix.Translation((0, cy, cz)) @ Matrix.Rotation(math.radians(0 if end > 0 else 180), 4, "Z")
         parts.append(move(half, turn))
         for i in range(8):
-            rib = body([S(0.0285, -0.0033, 0.0033, 0.0032, 0.0015), S(0.0475, -0.0033, 0.0033, 0.0032, 0.0015)], m["park"], cap=0.0015, steps=2)
-            parts.append(move(rib, Matrix.Translation((side * 0.0301, cy, cz)) @ Matrix.Rotation(math.radians(45 * i + 22), 4, "X")))
-        parts.append(sideways_peg(side, cy, cz, 0.0325, 0.0058, m["steel"], 16, 0.0016))
+            rib = box((0, 0.0274, 0.038), (0.0064, 0.0036, 0.019), m["park"], 0.0014)
+            parts.append(move(rib, turn @ Matrix.Rotation(math.radians(45 * i + 22), 4, "Y")))
+        parts.append(move(lathe([(0.028, 0.0058), (0.0314, 0.0058), (0.032, 0.0048)], 0, m["steel"], sides=16), turn))
     # Stock and guard of olive plastic
     stock = body([S(-0.346, -0.0755, 0.0615, 0.0355, 0.0125, 0.0365, 0.0145), S(-0.32, -0.0715, 0.0635, 0.0385, 0.0135, 0.0405, 0.0165), S(-0.255, -0.0395, 0.0665, 0.0385, 0.0135, 0.0405, 0.0165), S(-0.205, 0.0005, 0.0685, 0.0375, 0.0125, 0.0395, 0.0135), S(-0.165, 0.0165, 0.0705, 0.0375, 0.0115, 0.0385, 0.0105), S(-0.126, 0.0225, 0.0735, 0.0385, 0.0105, 0.0385, 0.0085)], m["olive"], 4, 4, 0.0015)
     cut(stock, *[slot(-0.268, 0.0135, 0.078, 0.0215, x=side * 0.0225, depth=0.0095, r=0.008) for side in (-1, 1)])
@@ -93,7 +116,8 @@ def mg_medium(m):
     # Box with the belt at the left
     box_ = body([S(0.0285, -0.128, -0.0085, 0.082, 0.006, 0.082, 0.008), S(0.149, -0.128, -0.0085, 0.082, 0.006, 0.082, 0.008)], m["olive"], steps=3, cap=0.0025, x=-0.0205)
     cut(box_, *[body([S(0.046, z - 0.005, z + 0.005, 0.0042, 0.0018), S(0.132, z - 0.005, z + 0.005, 0.0042, 0.0018)], m["olive"], x=x, steps=2) for x in (-0.0622, 0.0212) for z in (-0.045, -0.0685, -0.092)])
-    parts += [box_, body([S(0.0265, -0.0145, -0.004, 0.0855, 0.004), S(0.151, -0.0145, -0.004, 0.0855, 0.004)], m["olive"], x=-0.0205), body([S(0.1495, -0.052, -0.0205, 0.0185, 0.002), S(0.1545, -0.052, -0.0205, 0.0185, 0.002)], m["steel"], x=-0.0205), wire(rounded3_box(-0.0205, 0.158, -0.0165), 0.0016, m["steel"], 8)]
+    # It hangs so far in front that the fingers of the firing hand have room.
+    parts += [shift(item, y=0.037) for item in [box_, body([S(0.0265, -0.0145, -0.004, 0.0855, 0.004), S(0.151, -0.0145, -0.004, 0.0855, 0.004)], m["olive"], x=-0.0205), body([S(0.1495, -0.052, -0.0205, 0.0185, 0.002), S(0.1545, -0.052, -0.0205, 0.0185, 0.002)], m["steel"], x=-0.0205), wire(rounded3_box(-0.0205, 0.158, -0.0165), 0.0016, m["steel"], 8)]]
     parts += [plate([(0.054, -0.006), (0.112, -0.006), (0.112, 0.056), (0.106, 0.0635), (0.06, 0.0635), (0.054, 0.056)], 0.0026, m["park"], 0.0008, 1, x=-0.0545)]
     for i in range(9):
         # Cartridges on their way from the box into the gun, joined by steel links

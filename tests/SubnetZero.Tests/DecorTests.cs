@@ -301,10 +301,12 @@ internal static class DecorTests
                      ("base:freibad", 130, 220), ("base:karawanserei", 130, 220), ("base:fischerdorf", 130, 220), ("base:switch", 130, 220), ("base:wadi", 130, 220)])
         {
             GameMap map = content.Maps[id];
-            Check.That(map.Decor.Count >= least && map.Decor.Count <= most, $"{id}: {map.Decor.Count} pieces");
+            int loose = map.LooseDecor.Count();
+            Check.That(loose >= least && loose <= most, $"{id}: {loose} pieces");
             var pieces = new DecorField(map, content.Decor);
             Aabb[] bounds = Enumerable.Range(0, pieces.Count).Select(i => BoundsOf(pieces[i])).ToArray();
-            for (int i = 0; i < pieces.Count; i++)
+            // The windows of vehicles are inside of their collision on purpose.
+            for (int i = 0; i < loose; i++)
             {
                 DecorPiece piece = pieces[i];
                 string name = $"{id}: {piece.Type.Id} at {piece.Position}";

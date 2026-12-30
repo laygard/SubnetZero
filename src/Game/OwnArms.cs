@@ -1,0 +1,214 @@
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using SubnetZero.Core;
+using Aabb = Godot.Aabb;
+
+namespace SubnetZero.Game;
+
+/// <summary>
+/// The arms of the player in front of the eyes. Arms with joints are bent for every weapon and every movement: the hands get their places,
+/// the elbows follow from the shoulders. Arms of older mods are stiff models, one for each kind of weapon, and can only be moved.
+/// </summary>
+public sealed class OwnArms
+{
+    private const float UpperLength = 0.285f;
+
+    /// <summary>Shoulders seen from the eyes, and where the elbows point to.</summary>
+    private static readonly Vector3 m_RightShoulder = new(0.2f, -0.27f, 0.12f);
+    private static readonly Vector3 m_LeftShoulder = new(-0.21f, -0.29f, 0.06f);
+    private static readonly Vector3 m_RightPole = new(0.62f, -0.76f, 0.1f);
+    private static readonly Vector3 m_LeftPole = new(-0.55f, -0.82f, 0.05f);
+
+    private static readonly string[] m_Fingers = ["thumb", "index", "middle", "ring", "pinky"];
+
+    private readonly Skeleton3D? m_Skeleton;
+    private readonly Limb? m_RightLimb;
+    private readonly Limb? m_LeftLimb;
+    private readonly (Node3D Node, Vector3 Start)? m_StiffRight;
+    private readonly (Node3D Node, Vector3 Start)? m_StiffLeft;
+    private readonly HandPose? m_Grip;
+    private readonly HandPose? m_Support;
+
+    public OwnArms(WeaponModel model, Weapon weapon, WeaponHands? hands, Node3D arms)
+    {
+        model.AddChild(arms);
+        (m_Grip, m_Support) = (hands?.Grip, hands?.Support);
+        m_Skeleton = ModAssets.FindAll<Skeleton3D>(arms).FirstOrDefault();
+        if (m_Skeleton is not null)
+        {
+            m_RightLimb = CreateLimb(m_Skeleton, arms, "right", "_r");
+            m_LeftLimb = CreateLimb(m_Skeleton, arms, "left", "_l");
+            return;
+        }
+
+        // Arms of older mods only know the grip of a pistol. For them everything stays as it was.
+        IsStiff = true;
+        bool fist = weapon.Slot == 3 && arms.HasNode("right_melee");
+        bool compact = model.SupportHand is { Z: > -PlayerFigure.CompactReach } && arms.HasNode("left_compact");
+        string left = model.LeftMuzzle is not null && arms.HasNode("left_dual") ? "left_dual" : weapon.Slot != 1 ? "left_short" : compact ? "left_compact" : "left_long";
+        string right = fist ? "right_melee" : "right";
+        KnowsBlades = weapon.Slot != 3 || fist;
+        foreach (Node3D part in arms.GetChildren().OfType<Node3D>())
+        {
+            part.Visible = part.Name == right || (part.Name == left && model.SupportHand is not null);
+            if (part.Name == left && model.SupportHand is Vector3 support)
+            {
+                part.Position = support;
+                // A hand that holds the other pistol never leaves it.
+                m_StiffLeft = model.LeftMuzzle is null ? (part, support) : null;
+            }
+            else if (part.Name == right)
+            {
+                m_StiffRight = (part, part.Position);
+            }
+
+            if (part.Visible)
+            {
+                ArmSleeve.Extend(part);
+            }
+        }
+    }
+
+    /// <summary>Arms with joints that hold a shield instead of a weapon.</summary>
+    public OwnArms(ShieldModel shield, Node3D arms)
+    {
+        shield.AddChild(arms);
+        m_Skeleton = ModAssets.FindAll<Skeleton3D>(arms).FirstOrDefault();
+        if (m_Skeleton is not null)
+        {
+            m_RightLimb = CreateLimb(m_Skeleton, arms, "right", "_r");
+            m_LeftLimb = CreateLimb(m_Skeleton, arms, "left", "_l");
+            return;
+        }
+
+        IsStiff = true;
+        foreach (Node3D part in arms.GetChildren().OfType<Node3D>())
+        {
+            part.Visible = part.Name == "left_short";
+            if (part.Visible)
+            {
+                part.Position = shield.Grip;
+                ArmSleeve.Extend(part);
+            }
+        }
+    }
+
+    public bool IsStiff { get; }
+
+    /// <summary>False for arms of mods that hold a knife like a pistol.</summary>
+    public bool KnowsBlades { get; } = true;
+
+    /// <summary>Puts both hands to their places, seen from the weapon. An arm without a place is hidden.</summary>
+    /// <param name="eyes">The camera, seen from the weapon.</param>
+    public void Show(HandPose? right, HandPose? left, Transform3D eyes)
+    {
+        if (m_Skeleton is not null)
+        {
+            Bend(m_RightLimb, right, eyes * m_RightShoulder, eyes.Basis * m_RightPole);
+            Bend(m_LeftLimb, left, eyes * m_LeftShoulder, eyes.Basis * m_LeftPole);
+            return;
+        }
+
+        if (m_StiffRight is { } firing && m_Grip is not null && right is not null)
+        {
+            firing.Node.Position = firing.Start + right.Place.Origin - m_Grip.Place.Origin;
+        }
+
+        if (m_StiffLeft is { } other && m_Support is not null)
+        {
+            other.Node.Visible = left is not null;
+            if (left is null)
+            {
+                return;
+            }
+
+            other.Node.Position = other.Start + left.Place.Origin - m_Support.Place.Origin;
+        }
+    }
+
+    private void Bend(Limb? limb, HandPose? pose, Vector3 shoulder, Vector3 pole)
+    {
+        if (limb is null)
+        {
+            return;
+        }
+
+        limb.Skin.Visible = pose is not null;
+        if (pose is null)
+        {
+            return;
+        }
+
+        Skeleton3D skeleton = m_Skeleton!;
+        Vector3 wrist = pose.Place.Origin;
+        Quaternion hand = pose.Place.Basis.GetRotationQuaternion();
+        Vector3 elbow = ArmBend.Elbow(ref shoulder, wrist, UpperLength, limb.Forearm.Length(), pole);
+        // The forearm bends away at the wrist without turning, so that the sleeve stays smooth.
+        Quaternion lower = ArmBend.Arc(hand * limb.Forearm, elbow - wrist) * hand;
+        Put(skeleton, limb.Hand, hand, wrist);
+        Put(skeleton, limb.Lower, lower, wrist + (lower * limb.Forearm));
+        if (limb.Twist >= 0)
+        {
+            Quaternion half = lower.Slerp(hand, 0.4f);
+            Put(skeleton, limb.Twist, half, wrist + (half * (skeleton.GetBoneGlobalRest(limb.Twist).Origin - limb.Wrist)));
+        }
+
+        limb.BendFingers(skeleton, hand, wrist, pose.Fingers);
+        if (limb.Upper is not null)
+        {
+            Vector3 way = (shoulder - elbow).Normalized();
+            limb.Upper.Transform = new Transform3D(new Basis(ArmBend.Arc(Vector3.Up, way)), elbow + (way * UpperLength / 2));
+        }
+    }
+
+    internal static void Put(Skeleton3D skeleton, int bone, Quaternion turned, Vector3 place)
+    {
+        skeleton.SetBonePoseRotation(bone, (turned * skeleton.GetBoneGlobalRest(bone).Basis.GetRotationQuaternion()).Normalized());
+        skeleton.SetBonePosePosition(bone, place);
+    }
+
+    private static Limb? CreateLimb(Skeleton3D skeleton, Node3D arms, string name, string tail)
+    {
+        int hand = skeleton.FindBone("hand" + tail), lower = skeleton.FindBone("lower_arm" + tail);
+        if (hand < 0 || lower < 0 || ModAssets.FindAll<MeshInstance3D>(arms).FirstOrDefault(mesh => mesh.Name == name) is not MeshInstance3D skin)
+        {
+            return null;
+        }
+
+        // The box around the rest pose is somewhere else.
+        skin.CustomAabb = new Aabb(new Vector3(-2, -2, -2), new Vector3(4, 4, 4));
+        Vector3 wrist = skeleton.GetBoneGlobalRest(hand).Origin, elbow = skeleton.GetBoneGlobalRest(lower).Origin;
+        return new Limb(skin, hand, lower, skeleton.FindBone("lower_arm_twist" + tail), wrist, elbow - wrist, FingersOf(skeleton, tail), ArmSleeve.UpperArm(skin, wrist, elbow, UpperLength));
+    }
+
+    /// <summary>The bones of the fingers in the order of <see cref="HandPose.Fingers"/>, -1 for missing ones.</summary>
+    internal static int[] FingersOf(Skeleton3D skeleton, string tail) => [.. m_Fingers.SelectMany(finger => Enumerable.Range(1, 3).Select(i => skeleton.FindBone($"hand_{finger}_{i}{tail}")))];
+
+    private sealed record Limb(MeshInstance3D Skin, int Hand, int Lower, int Twist, Vector3 Wrist, Vector3 Forearm, int[] Fingers, MeshInstance3D? Upper)
+    {
+        public void BendFingers(Skeleton3D skeleton, Quaternion hand, Vector3 wrist, IReadOnlyList<Quaternion> turns)
+        {
+            Vector3 place = wrist, start = Wrist;
+            Quaternion above = hand;
+            for (int i = 0; i < Fingers.Length; i++)
+            {
+                if (Fingers[i] < 0)
+                {
+                    continue;
+                }
+
+                if (i % 3 == 0)
+                {
+                    (place, start, above) = (wrist, Wrist, hand);
+                }
+
+                Vector3 rest = skeleton.GetBoneGlobalRest(Fingers[i]).Origin;
+                place += above * (rest - start);
+                above = hand * turns[i];
+                start = rest;
+                Put(skeleton, Fingers[i], above, place);
+            }
+        }
+    }
+}

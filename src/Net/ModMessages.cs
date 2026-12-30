@@ -34,12 +34,20 @@ public sealed record SoundAtMessage(string File, Vector3 Position, float Distanc
 public sealed record LineMessage(Vector3 From, Vector3 To, string Color, float Seconds) : ServerMessage;
 
 /// <param name="Rotation">Degrees around x, y and z.</param>
-public sealed record EntityMessage(ushort Id, string Shape, string Model, Vector3 Size, string Color, Vector3 Position, Vector3 Rotation) : ServerMessage;
+public sealed record EntityMessage(ushort Id, string Shape, string Model, Vector3 Size, string Color, Vector3 Position, Vector3 Rotation) : ServerMessage
+{
+    /// <summary>Turns and floats up and down. Only for the picture.</summary>
+    public bool Hovers { get; init; }
+}
 
 public sealed record EntityRemovedMessage(ushort Id) : ServerMessage;
 
 /// <summary>A marked place, see <see cref="ModApi.MarkerDescription"/>.</summary>
-public sealed record MarkerMessage(string Id, Vector3 Position, float Radius, string Color, string Label, string Status) : ServerMessage;
+public sealed record MarkerMessage(string Id, Vector3 Position, float Radius, string Color, string Label, string Status) : ServerMessage
+{
+    /// <summary>The player it moves along with, 0 for a fixed place.</summary>
+    public ushort Player { get; init; }
+}
 
 public sealed record MarkerRemovedMessage(string Id) : ServerMessage;
 
@@ -48,6 +56,15 @@ public sealed record CosmeticsMessage(ushort PlayerId, Cosmetics Cosmetics) : Se
 /// <summary>A player looks like an object. An empty model ends it.</summary>
 public sealed record DisguiseMessage(ushort PlayerId, string Model, Vector3 Size) : ServerMessage;
 
+/// <summary>A model on the body of a player, see <see cref="ModApi.WornDescription"/>. An empty model takes it away.</summary>
+public sealed record WornMessage(ushort PlayerId, string Part, string Model, string Color, string Bone, Vector3 Position) : ServerMessage;
+
+/// <summary>A timed effect on the player who gets this message, see <see cref="ModApi.EffectDescription"/>. 0 seconds end it.</summary>
+public sealed record EffectMessage(string Id, string Label, string Icon, string Color, string View, float Seconds) : ServerMessage;
+
+/// <summary>How large a player is, for the figure and for what can be hit. 1 is the usual size.</summary>
+public sealed record SizeMessage(ushort PlayerId, float Size) : ServerMessage;
+
 public sealed record CoverMessage(string Color, float Seconds) : ServerMessage;
 
 public sealed record ChatMessage(string Text) : ServerMessage;
@@ -55,7 +72,7 @@ public sealed record ChatMessage(string Text) : ServerMessage;
 /// <param name="Banned">Numbers of weapons that nobody can get.</param>
 /// <param name="Night">Whether it is night. Everybody has to see the same.</param>
 /// <param name="Shop">Whether weapons are bought. Only counts in modes that leave it to the host.</param>
-public sealed record RulesMessage(string MapId, int MaxHealth, MovementSettings Movement, IReadOnlyList<byte> Banned, bool Night, bool Shop) : ServerMessage;
+public sealed record RulesMessage(string MapId, int MaxHealth, MovementSettings Movement, IReadOnlyList<byte> Banned, bool Night, bool Shop, byte Grenades = 0) : ServerMessage;
 
 public sealed record PhaseMessage(string Name) : ServerMessage;
 
@@ -89,6 +106,12 @@ public sealed record DecorStateMessage(byte[] Gone) : ServerMessage;
 /// <summary>All smoke and fire disappears, and the decoration is complete again.</summary>
 public sealed record FieldClearedMessage : ServerMessage;
 
+/// <summary>One piece of a <see cref="KillClip"/>, which is too large for a single message.</summary>
+public sealed record KillClipPart(ushort Clip, ushort Part, ushort Parts, byte[] Data) : ServerMessage
+{
+    public const int Size = 900;
+}
+
 internal enum ClientMessageType : byte
 {
     /// <summary>Everything is loaded, the player can start.</summary>
@@ -97,6 +120,13 @@ internal enum ClientMessageType : byte
     MenuSelected = 3,
     Buy = 4,
     Drop = 5,
+
+    /// <summary>Which grenades this player would like to start with, see <see cref="GrenadeSet"/>.</summary>
+    Grenades = 6,
+
+    /// <summary>How long this player wants to see the own death again, see <see cref="KillCamWish"/>.</summary>
+    KillCam = 40,
+    KillCamSkipped = 41,
 }
 
 internal static class ModMessageFormat
@@ -140,7 +170,7 @@ internal static class ModMessageFormat
                 writer.Byte(7).Vector(line.From).Vector(line.To).Text(line.Color).Float(line.Seconds);
                 break;
             case EntityMessage entity:
-                writer.Byte(8).UShort(entity.Id).Text(entity.Shape).Text(entity.Model).Vector(entity.Size).Text(entity.Color).Vector(entity.Position).Vector(entity.Rotation);
+                writer.Byte(8).UShort(entity.Id).Text(entity.Shape).Text(entity.Model).Vector(entity.Size).Text(entity.Color).Vector(entity.Position).Vector(entity.Rotation).Bool(entity.Hovers);
                 break;
             case EntityRemovedMessage removed:
                 writer.Byte(9).UShort(removed.Id);
@@ -168,7 +198,7 @@ internal static class ModMessageFormat
                 break;
             case RulesMessage rules:
                 MessageFormat.Write(writer.Byte(18).Text(rules.MapId).Int(rules.MaxHealth), rules.Movement);
-                writer.Byte((byte)rules.Banned.Count).Bytes(rules.Banned.ToArray()).Bool(rules.Night).Bool(rules.Shop);
+                writer.Byte((byte)rules.Banned.Count).Bytes(rules.Banned.ToArray()).Bool(rules.Night).Bool(rules.Shop).Byte(rules.Grenades);
                 break;
             case DisguiseMessage disguise:
                 writer.Byte(19).UShort(disguise.PlayerId).Text(disguise.Model).Vector(disguise.Size);
@@ -192,10 +222,22 @@ internal static class ModMessageFormat
                 writer.Byte(25).Byte((byte)state.Gone.Length).Bytes(state.Gone);
                 break;
             case MarkerMessage marker:
-                writer.Byte(26).Text(marker.Id).Vector(marker.Position).Float(marker.Radius).Text(marker.Color).Text(Short(marker.Label)).Text(Short(marker.Status));
+                writer.Byte(26).Text(marker.Id).Vector(marker.Position).Float(marker.Radius).Text(marker.Color).Text(Short(marker.Label)).Text(Short(marker.Status)).UShort(marker.Player);
                 break;
             case MarkerRemovedMessage removed:
                 writer.Byte(27).Text(removed.Id);
+                break;
+            case WornMessage worn:
+                writer.Byte(40).UShort(worn.PlayerId).Text(worn.Part).Text(worn.Model).Text(worn.Color).Text(worn.Bone).Vector(worn.Position);
+                break;
+            case EffectMessage effect:
+                writer.Byte(41).Text(effect.Id).Text(Short(effect.Label)).Text(effect.Icon).Text(effect.Color).Text(effect.View).Float(effect.Seconds);
+                break;
+            case SizeMessage size:
+                writer.Byte(42).UShort(size.PlayerId).Float(size.Size);
+                break;
+            case KillClipPart clip:
+                writer.Byte(43).UShort(clip.Clip).UShort(clip.Part).UShort(clip.Parts).UShort((ushort)clip.Data.Length).Bytes(clip.Data);
                 break;
             case ChatMessage chat:
                 writer.Byte(17).Text(Short(chat.Text));
@@ -248,7 +290,7 @@ internal static class ModMessageFormat
                 message = new LineMessage(reader.Vector(), reader.Vector(), reader.Text(), reader.Float());
                 break;
             case 8:
-                message = new EntityMessage(reader.UShort(), reader.Text(), reader.Text(), reader.Vector(), reader.Text(), reader.Vector(), reader.Vector());
+                message = new EntityMessage(reader.UShort(), reader.Text(), reader.Text(), reader.Vector(), reader.Text(), reader.Vector(), reader.Vector()) { Hovers = reader.Bool() };
                 break;
             case 9:
                 message = new EntityRemovedMessage(reader.UShort());
@@ -278,7 +320,7 @@ internal static class ModMessageFormat
                 message = new ChatMessage(TextRules.Clean(reader.Text(), MaxText));
                 break;
             case 18:
-                message = new RulesMessage(reader.Text(), reader.Int(), MessageFormat.ReadMovement(ref reader), reader.Bytes(reader.Byte()), reader.Bool(), reader.Bool());
+                message = new RulesMessage(reader.Text(), reader.Int(), MessageFormat.ReadMovement(ref reader), reader.Bytes(reader.Byte()), reader.Bool(), reader.Bool(), reader.Byte());
                 break;
             case 19:
                 message = new DisguiseMessage(reader.UShort(), reader.Text(), reader.Vector());
@@ -303,10 +345,23 @@ internal static class ModMessageFormat
                 break;
             case 26:
                 message = new MarkerMessage(
-                    reader.Text(), reader.Vector(), reader.Float(), TextRules.Clean(reader.Text(), 9), TextRules.Clean(reader.Text(), MaxText), TextRules.Clean(reader.Text(), MaxText));
+                    reader.Text(), reader.Vector(), reader.Float(), TextRules.Clean(reader.Text(), 9), TextRules.Clean(reader.Text(), MaxText), TextRules.Clean(reader.Text(), MaxText)) { Player = reader.UShort() };
                 break;
             case 27:
                 message = new MarkerRemovedMessage(reader.Text());
+                break;
+            case 41:
+                message = new EffectMessage(
+                    reader.Text(), TextRules.Clean(reader.Text(), MaxText), reader.Text(), TextRules.Clean(reader.Text(), 9), reader.Text(), reader.Float());
+                break;
+            case 42:
+                message = new SizeMessage(reader.UShort(), Math.Clamp(reader.Float(), EffectValues.MinSize, EffectValues.MaxSize));
+                break;
+            case 40:
+                message = new WornMessage(reader.UShort(), reader.Text(), reader.Text(), TextRules.Clean(reader.Text(), 9), reader.Text(), reader.Vector());
+                break;
+            case 43:
+                message = new KillClipPart(reader.UShort(), reader.UShort(), reader.UShort(), reader.Bytes(reader.UShort()));
                 break;
         }
 

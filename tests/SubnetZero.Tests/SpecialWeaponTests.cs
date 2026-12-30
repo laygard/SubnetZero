@@ -17,9 +17,9 @@ internal static class SpecialWeaponTests
     public static void AllWeaponsOfTheListExist()
     {
         List<Weapon> all = TestMatch.BaseContent.Weapons.All.ToList();
-        Check.That(all.Count(weapon => !weapon.IsGrenade) == 41, $"{all.Count(weapon => !weapon.IsGrenade)} weapons");
+        Check.That(all.Count(weapon => !weapon.IsGrenade) == 42, $"{all.Count(weapon => !weapon.IsGrenade)} weapons");
         Check.That(all.Count(weapon => weapon.IsGrenade) == 6, "six grenades");
-        foreach (IGrouping<string, Weapon> menu in all.GroupBy(weapon => weapon.Class is WeaponClass.Special ? "Melee" : weapon.Class.ToString()))
+        foreach (IGrouping<string, Weapon> menu in all.GroupBy(weapon => weapon.Shield is not null ? "MachineGun" : weapon.Class is WeaponClass.Special ? "Melee" : weapon.Class.ToString()))
         {
             Check.That(menu.Select(weapon => weapon.MenuPosition).Order().SequenceEqual(Enumerable.Range(1, menu.Count())), $"{menu.Key}: digits without gaps");
             Check.That(menu.Count() <= 9, $"{menu.Key}: fits on one page");
@@ -332,8 +332,11 @@ internal static class SpecialWeaponTests
 
     private static void Throw(TestMatch match, TestPlayer player, string id, float pitch, double release = 0.1)
     {
-        Check.That(((IScriptWorld)match.Server).Players[0].Give(id), $"got {id}");
-        player.Slot = 4;
+        // Nothing happens if this kind belongs to the start of a life anyway.
+        ((IScriptWorld)match.Server).Players[0].Give(id);
+        match.Run(0.2);
+        // Some others are in the pockets from the start.
+        player.Slot = (byte)Enumerable.Range(WeaponHandling.FirstGrenadeSlot, 4).First(slot => player.Client.State.SlotAt(slot).Weapon == player.Client.Weapons.NumberOf(id));
         match.Run(0.6);
         player.Slot = 0;
         player.Pitch = pitch;

@@ -71,10 +71,12 @@ public static class Foliage
             color *= vec3(1.0 + 0.07 * shade, 1.0 + 0.02 * shade, 1.0 - 0.07 * shade);
             ALBEDO = color;
             // Both sides use the normal of the crown. Turned around at the back, every second twig would be dark.
-            NORMAL = normalize((VIEW_MATRIX * vec4(normalize(facing), 0.0)).xyz);
+            vec3 crown = normalize((VIEW_MATRIX * vec4(normalize(facing), 0.0)).xyz);
+            // Leaves behind the crown face away from the eye. The sun would shine on them as flat as on a mirror, they would be white.
+            NORMAL = normalize(crown + VIEW * max(0.0, 0.3 - dot(crown, VIEW)));
             BACKLIGHT = color * vec3(0.9, 0.94, 0.62) * through;
             ROUGHNESS = 0.72;
-            SPECULAR = 0.25;
+            SPECULAR = 0.12;
         }
         """;
 

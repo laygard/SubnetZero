@@ -80,10 +80,13 @@ So liegen die Tasten nach der Installation:
 | `R` | Nachladen |
 | `V` | Feuermodus: Dauerfeuer, Feuerstoß, Einzelfeuer (je nach Waffe) |
 | `1` `2` `3` | Hauptwaffe, Pistole, Messer |
-| `4` | Granaten, noch einmal drücken wechselt |
+| `4` | Zuletzt gewählte Granate in die Hand nehmen, noch einmal drücken wechselt |
+| `G` | Zuletzt gewählte Granate sofort werfen, egal was in der Hand ist. Danach kommt die Waffe zurück. Mit rechter Maustaste: kurz werfen |
+| `H` | Schild heben oder senken. Mit dem Schild in der Hand (`1`) stößt die linke Maustaste Gegner weg. Er hält von vorne alle Kugeln auf, Beine, Seiten und Rücken bleiben offen |
+| Leertaste während der Kill-Cam | Überspringen und sofort weiterspielen |
 | Mausrad, `Q` | Nächste Waffe, vorherige Waffe |
 | `E` | Benutzen, Waffe aufheben |
-| `G` | Waffe fallen lassen (Taktik und TTT) |
+| `J` | Waffe fallen lassen (Taktik und TTT, Hügel und Flagge mit Shop) |
 | `B` | Waffen wählen oder kaufen, in TTT der Laden für Verräter und Detektiv |
 | `F1`, `F2` | Dasselbe wie zuletzt kaufen, Weste und Helm kaufen (Taktik) |
 | `F3` bis `F7` | Eine Ausrüstung kaufen, zusammengestellt unter „Ausrüstungen“ im Hauptmenü |
@@ -102,6 +105,7 @@ Alles außer `Esc` lässt sich unter **Optionen → Tasten** ändern: Eintrag an
 - Ist die Taste schon vergeben, tauschen beide Aktionen. Liegt trotzdem etwas doppelt, ist es farbig markiert.
 - Was gehalten wird, zum Beispiel Laufen oder Zielen, geht nicht mit dem Mausrad.
 - Die Tasten bleiben auf jeder Tastatur an derselben Stelle. Das Spiel zeigt, was bei dir darauf steht, auch in allen Hinweisen.
+- Hattest du vor Version 0.13 schon Tasten geändert, bleiben sie so. Lag etwas auf `G` oder `J`, bekommt die neue Aktion eine freie Taste.
 - `N`, `X`, `C`, `T` und die Tasten anderer Mods stehen auf derselben Seite, aber erst im laufenden Spiel.
 
 **Zurücksetzen:** Neben jeder geänderten Einstellung und Taste steht ein runder Pfeil, die Rücktaste macht dasselbe. Am Ende jeder Seite steht **Diese Seite zurücksetzen**, unter **Allgemein** auch **Alle Einstellungen zurücksetzen**. Name, Ausrüstungen, Aussehen, Mods und gespeicherte Regeln bleiben erhalten.
@@ -114,7 +118,7 @@ Alles außer `Esc` lässt sich unter **Optionen → Tasten** ändern: Eintrag an
 | Oben Mitte | Punkte und Zeit, in Modi mit Runden ein Licht je lebendem Spieler |
 | Oben rechts | Wer wen womit ausgeschaltet hat |
 | Unten links | Leben, Weste und Helm |
-| Unten rechts | Waffen und Granaten mit ihrer Taste, Munition, Geld |
+| Unten rechts | Waffen und Granaten mit ihrer Taste (das kleine `G` steht an der Granate, die sofort geworfen wird), Munition, Geld |
 
 - **Du wirst getroffen:** Ein roter Bogen zeigt, woher. Oben heißt von vorn, unten von hinten. Der Rand wird kurz rot.
 - **Du triffst:** Vier weiße Striche. Mit Kreis war es der Kopf, mit Raute hat eine Weste etwas abgefangen, große rote Striche sind ein Kill.
@@ -136,8 +140,24 @@ Laufen kannst du dabei weiter. Ein Klick neben das Menü oder `Alt` gibt dir die
 | **Gun Game**, **Team-Gun-Game** | Jeder Kill gibt die nächste Waffe. Der letzte gelingt nur mit dem Messer |
 | **Taktik** | Zwei Teams, viele Runden, Geld für Waffen. Angreifer platzieren die Ladung an A oder B, Verteidiger verhindern oder entschärfen sie. Beides mit `E` halten |
 | **King of the Hill** | Zwei Teams, ein markierter Kreis. Wer allein darin steht, sammelt Punkte. Stehen beide darin, bekommt niemand etwas. Der Hügel wandert, wohin zeigt das Spiel vorher an |
+| **Capture the Flag** | Zwei Teams, jedes hat eine Flagge. Lauf in die gegnerische Flagge und bring sie zu deiner eigenen. Der Träger ist für alle zu sehen und verliert sie beim Tod. Die eigene Flagge kommt durch Berühren oder nach einer Zeit zurück. Einen Punkt gibt es nur, wenn die eigene zu Hause steht (abschaltbar) |
 | **TTT** | Unter den Unschuldigen sind Verräter. Finde heraus, wer es ist. Leichen untersuchst du mit `E`. Ab 3 Spielern, ohne Bots |
 | **Prop Hunt** | Ein Team versteckt sich als Gegenstand (mit `E` ansehen und verwandeln), das andere sucht. Ab 2 Spielern, ohne Bots |
+
+### Granaten
+
+Granaten gibt es überall außer in Prop Hunt und Gun Game.
+
+- **Waffen frei wählbar:** Jedes Leben beginnt mit drei Granaten, normalerweise Splitter, Blend und Rauch. Andere wählst du mit `B` unter „Granaten“. Ein Klick nimmt eine dazu, die älteste Wahl fällt dafür weg.
+- **Mit Shop** (Taktik, auf Wunsch auch Hügel und Flagge): Du kaufst sie mit `B`.
+- **TTT:** Rauch-, Blend- und Täuschgranaten liegen herum, je Spieler eine. Splittergranaten haben nur Verräter aus ihrem Laden.
+- **Schießstand:** Sie kommen von selbst nach.
+
+Der Host stellt die Zahl unter **Regeln → Spieler** ein. Bei 0 gibt es nirgends welche. Gesperrte Granaten bleiben gesperrt.
+
+### Stärke der Bots
+
+Pillermann, leicht, mittel, schwer, Hardcore oder gemischt. „Pillermann“ reagiert sehr langsam, schießt selten und trifft fast nie. In „gemischt“ kommen Pillermann und Hardcore nicht vor.
 
 ## Wenn etwas nicht klappt
 

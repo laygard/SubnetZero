@@ -1,0 +1,35 @@
+{
+  "id": "base:pickup",
+  "nameKey": "vehicle.pickup",
+  "model": "assets/vehicles/pickup.glb",
+  "size": [
+    1.61,
+    1.55,
+    4.62
+  ],
+  "material": "metal",
+  "color": "#46695c",
+  "paint": "#577c71",
+  "solids": [
+    {"kind": "sheet", "center": [0.0, 0.675, -1.595], "size": [1.58, 0.69, 1.39]},
+    {"kind": "sheet", "center": [0.0, 0.69, -0.24], "size": [1.58, 0.72, 1.32]},
+    {"kind": "glass", "center": [0.0, 1.3, -0.03], "size": [1.4, 0.5, 0.86]},
+    {"kind": "glass", "center": [0.0, 1.165, -0.63], "size": [1.44, 0.23, 0.34]},
+    {"kind": "sheet", "center": [0.0, 0.512, 1.34], "size": [1.58, 0.225, 1.8]},
+    {"kind": "sheet", "center": [0.775, 0.812, 1.34], "size": [0.06, 0.375, 1.8]},
+    {"kind": "sheet", "center": [-0.775, 0.812, 1.34], "size": [0.06, 0.375, 1.8]},
+    {"kind": "sheet", "center": [0.0, 0.812, 2.22], "size": [1.49, 0.375, 0.06]},
+    {"kind": "sheet", "center": [0.0, 0.812, 0.46], "size": [1.49, 0.375, 0.04]},
+    {"kind": "block", "center": [0.0, 0.595, -1.49], "size": [0.64, 0.57, 0.78]},
+    {"kind": "block", "center": [0.705, 0.322, -1.53], "size": [0.17, 0.644, 0.592]},
+    {"kind": "block", "center": [-0.705, 0.322, -1.53], "size": [0.17, 0.644, 0.592]},
+    {"kind": "block", "center": [0.705, 0.322, 1.24], "size": [0.17, 0.644, 0.592]},
+    {"kind": "block", "center": [-0.705, 0.322, 1.24], "size": [0.17, 0.644, 0.592]}
+  ],
+  "panes": [
+    {"id": "front_r", "model": "assets/vehicles/pickup_front_r.glb", "position": [0.731, 1.06, -0.236], "size": [0.092, 0.335, 0.992], "out": [0.964, 0.266, -0.0]},
+    {"id": "front_l", "model": "assets/vehicles/pickup_front_l.glb", "position": [-0.731, 1.06, -0.236], "size": [0.092, 0.335, 0.992], "out": [-0.964, 0.266, -0.0]},
+    {"id": "windscreen", "model": "assets/vehicles/pickup_windscreen.glb", "position": [0.0, 1.101, -0.672], "size": [1.259, 0.391, 0.458], "out": [0.0, 0.766, -0.643]},
+    {"id": "back", "model": "assets/vehicles/pickup_back.glb", "position": [0.0, 1.121, 0.382], "size": [1.045, 0.271, 0.049], "out": [-0.0, 0.148, 0.989]}
+  ]
+}

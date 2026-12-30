@@ -511,6 +511,13 @@ def _seen_from_outside(mesh_data, rays=72):
     return seen
 
 
+def keep(item):
+    """For parts that are hidden until something moves: join does not remove their faces."""
+    mark = item.data.attributes.new("kept", "INT", "FACE")
+    mark.data.foreach_set("value", [1] * len(item.data.polygons))
+    return item
+
+
 def join(parts, weighted=False, clean=False):
     """One object of all parts. weighted keeps large flat faces flat next to small rounded edges.
 
@@ -532,7 +539,8 @@ def join(parts, weighted=False, clean=False):
     if clean:
         split_faces(bm)
         bm.normal_update()
-        bmesh.ops.delete(bm, geom=[face for face, seen in _seen_from_outside(bm).items() if not seen], context="FACES")
+        kept = bm.faces.layers.int.get("kept")
+        bmesh.ops.delete(bm, geom=[face for face, seen in _seen_from_outside(bm).items() if not seen and not (kept and face[kept])], context="FACES")
     else:
         bmesh.ops.triangulate(bm, faces=bm.faces)
     bm.to_mesh(mesh)
@@ -546,15 +554,18 @@ def join(parts, weighted=False, clean=False):
     return result
 
 
-def bake(item, name, size):
-    """Turns the procedural surfaces into three pictures shared by all materials of the object."""
+def bake(item, name, size, unfold=True):
+    """Turns the procedural surfaces into three pictures shared by all materials of the object. Without unfold it keeps the shapes of its texture coordinates."""
     bpy.ops.object.select_all(action="DESELECT")
     item.select_set(True)
     bpy.context.view_layer.objects.active = item
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=0.003, margin_method="FRACTION")
-    bpy.ops.uv.pack_islands(margin=0.004, margin_method="FRACTION", rotate=True)
+    if unfold:
+        bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=0.003, margin_method="FRACTION")
+    else:
+        bpy.ops.uv.select_all(action="SELECT")
+    bpy.ops.uv.pack_islands(margin=0.004 if unfold else 0.0012, margin_method="FRACTION", rotate=True)
     bpy.ops.object.mode_set(mode="OBJECT")
     scene = bpy.context.scene
     scene.render.bake.margin = 6

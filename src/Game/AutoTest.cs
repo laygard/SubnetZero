@@ -12,9 +12,9 @@ namespace SubnetZero.Game;
 /// Plays the acceptance test of phase 1 with two real game instances:
 /// one hosts, the other finds it by LAN search, joins, walks and shoots.
 /// "tour" shows the arena with several simulated players and takes pictures, "tactical" a round of the tactical mode,
-/// "gungame" bots in that mode and "armory" the newer weapons, "fun" those of the mod, "ttt", "prophunt" and "hill" those modes.
+/// "gungame" bots in that mode and "armory" the newer weapons, "fun" those of the mod, "ttt", "prophunt", "hill" and "flag" those modes, "effects" the power-ups and what they do.
 /// "mods" agrees to the mod in C# from --code-mod and changes to it while a match is running.
-/// Start with: godot -- --autotest host|join|tour|tactical|gungame|armory|fun|ttt|prophunt|hill|mods|freibad|karawanserei|fischerdorf|switch|wadi|manage [--screenshots folder]
+/// Start with: godot -- --autotest host|join|tour|tactical|gungame|armory|fun|ttt|prophunt|hill|flag|effects|killcam|shield|mods|freibad|karawanserei|fischerdorf|switch|wadi|manage|loading [--screenshots folder]
 /// </summary>
 public sealed partial class AutoTest : Node
 {
@@ -46,7 +46,7 @@ public sealed partial class AutoTest : Node
     private AutoTest(Main main, string role, string? screenshotFolder)
     {
         m_Role = role;
-        m_Tour = role is "tour" or "tactical" or "gungame" or "armory" or "fun" or "ttt" or "prophunt" or "hill" || Tour.MapViews.ContainsKey(role) ? new Tour(main, isShort: Argument("--short") is not null, role) : null;
+        m_Tour = role is "tour" or "tactical" or "gungame" or "armory" or "fun" or "ttt" or "prophunt" or "hill" or "flag" or "effects" or "killcam" or "shield" or "grenades" || Tour.MapViews.ContainsKey(role) ? new Tour(main, isShort: Argument("--short") is not null, role) : null;
         m_Main = main;
         m_Hosting = role == "host";
         m_ScreenshotFolder = screenshotFolder;
@@ -58,8 +58,8 @@ public sealed partial class AutoTest : Node
         HostName = "Autotest",
         Language = "de",
         Quality = Argument("--quality") switch { "high" or "medium" => 1, _ => 0 },
-        HostMode = m_Role == "manage" ? "base:team_deathmatch" : m_Tour is null ? "base:deathmatch" : m_Role switch { "tactical" or "armory" => "base:tactical", "gungame" => "base:gungame", "ttt" => "base:ttt", "prophunt" => "base:prop_hunt", "hill" => "base:king_of_the_hill", _ => "base:team_deathmatch" },
-        HostMap = m_Role == "manage" ? "base:arena" : m_Tour is null ? "base:testhall" : Argument("--map") ?? (Tour.MapViews.ContainsKey(m_Role) ? $"base:{m_Role}" : m_Role is "tactical" or "armory" ? "base:power_plant" : "base:arena"),
+        HostMode = m_Role == "manage" ? "base:team_deathmatch" : m_Tour is null ? "base:deathmatch" : m_Role switch { "tactical" or "armory" => "base:tactical", "gungame" => "base:gungame", "ttt" => "base:ttt", "prophunt" => "base:prop_hunt", "hill" => "base:king_of_the_hill", "flag" => "base:capture_the_flag", "killcam" or "shield" or "grenades" => "base:deathmatch", _ => "base:team_deathmatch" },
+        HostMap = m_Role == "manage" ? "base:arena" : m_Role == "loading" ? LoadingMap : m_Tour is null ? "base:testhall" : Argument("--map") ?? (Tour.MapViews.ContainsKey(m_Role) ? $"base:{m_Role}" : m_Role is "tactical" or "armory" ? "base:power_plant" : "base:arena"),
         HostRules = m_Role switch
         {
             "tactical" => new() { ["base:tactical"] = new() { Values = new() { ["start_money"] = 9000, ["buy_time"] = 16 } } },
@@ -69,11 +69,14 @@ public sealed partial class AutoTest : Node
             },
             // Long enough for a picture of the free camera.
             "freibad" => new() { ["base:team_deathmatch"] = new() { Values = new() { ["respawn_time"] = 30 } } },
+            // Without a graphics card there are only a few pictures per second.
+            "killcam" => new() { ["base:deathmatch"] = new() { Values = new() { ["kill_cam_time"] = 6, ["respawn_time"] = 16 } } },
+            "shield" => new() { ["base:deathmatch"] = new() { Values = new() { ["max_health"] = 500 } } },
             "ttt" => new() { ["base:ttt"] = new() { Values = new() { ["prepare_time"] = 12 } } },
             _ => [],
         },
-        HostBots = m_Role switch { "tactical" => 10, "gungame" => 7, "hill" => 9, "mods" => 3, "manage" => 4, _ => 0 },
-        HostKillLimit = m_Tour is null && m_Role is not ("mods" or "manage") ? 1 : 30,
+        HostBots = m_Role switch { "tactical" => 10, "gungame" => 7, "hill" or "flag" => 9, "effects" => 6, "killcam" => 7, "loading" => 7, "mods" => 3, "manage" => 4, _ => 0 },
+        HostKillLimit = m_Tour is null && m_Role is not ("mods" or "manage" or "loading") ? 1 : 30,
         // Only the host switches these on. The guest has to get everything from the host.
         Mods = m_Role == "fun" ? ["fun"] : m_Hosting || m_Tour is not null ? ["example_weapon", "example_skin", "example_character", "example_double_jump", "example_map"] : [],
         Primary = m_Role switch { "fun" => "fun:confetti_cannon", "manage" => "base:rifle_allround", _ => "" },
@@ -116,9 +119,9 @@ public sealed partial class AutoTest : Node
     public override void _Process(double delta)
     {
         m_Time += delta;
-        if (m_Time > (m_Tour is null && m_Role != "manage" ? TimeoutSeconds : TourTimeoutSeconds))
+        if (m_Time > (m_Tour is null && m_Role is not ("manage" or "loading") ? TimeoutSeconds : TourTimeoutSeconds))
         {
-            Finish(false, $"timeout; other moved: {m_SawOtherMove}, was hit: {m_WasHit}, menu: {m_Main.Menu.ShownText}");
+            Finish(false, $"timeout; other moved: {m_SawOtherMove}, was hit: {m_WasHit}, menu: {m_Main.Menu.ShownText}, connecting: {m_Main.Connecting.ShownText}");
             return;
         }
 
@@ -141,6 +144,12 @@ public sealed partial class AutoTest : Node
         if (m_Role == "manage")
         {
             DriveManage();
+            return;
+        }
+
+        if (m_Role == "loading")
+        {
+            DriveLoading();
             return;
         }
 
@@ -177,10 +186,17 @@ public sealed partial class AutoTest : Node
 
         m_NextModStep = m_Time + 1;
         GameClient? client = m_Main.Session?.Client;
-        bool playing = client is { Status: ClientStatus.Connected, Alive: true };
+        bool playing = m_Main.IsPlaying && client!.Alive;
         switch (m_ModStep)
         {
             case 0:
+                if (!Directory.Exists(Path.Combine(ProjectSettings.GlobalizePath(Main.UserCodeFolder), CodeMod)))
+                {
+                    // Without it the test would look for its entry in the menu until the time is over.
+                    Finish(false, "start it with --code-mod examples/example_streak/bin/example_streak");
+                    return;
+                }
+
                 m_Main.ShowModsMenu();
                 break;
             case 1:
@@ -243,12 +259,13 @@ public sealed partial class AutoTest : Node
 
     private void DriveMenus()
     {
-        if (m_Started && m_Main.Menu.ShownText.Contains(Loca.Text("leave.title")))
+        if (m_Started && m_Main.Connecting.HasProblem)
         {
-            Finish(false, $"disconnected: {m_Main.Menu.ShownText}");
+            Finish(false, $"disconnected: {m_Main.Connecting.ShownText}");
+            return;
         }
 
-        if (m_Time < 1)
+        if (m_Time < 1 || m_Main.Connecting.Visible)
         {
             return;
         }
@@ -294,7 +311,7 @@ public sealed partial class AutoTest : Node
     private void Observe(GameSession session)
     {
         GameClient client = session.Client;
-        if (client.Status != ClientStatus.Connected)
+        if (!m_Main.IsPlaying)
         {
             return;
         }

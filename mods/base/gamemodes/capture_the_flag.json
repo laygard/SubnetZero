@@ -1,0 +1,27 @@
+{
+  "id": "base:capture_the_flag",
+  "nameKey": "mode.capture_the_flag",
+  "descriptionKey": "mode.capture_the_flag.description",
+  "teams": 2,
+  "drops": true,
+  "startWeapons": [
+    "base:pistol_standard"
+  ],
+  "rules": { "respawn_time": 7 },
+  "script": "gamemodes/capture_the_flag.lua",
+  "settings": [
+    { "id": "flag_captures", "nameKey": "setting.flag_captures", "default": 3, "min": 1, "max": 100 },
+    { "id": "flag_minutes", "nameKey": "setting.flag_minutes", "default": 10, "min": 0, "max": 240 },
+    { "id": "flag_return", "nameKey": "setting.flag_return", "default": 20, "min": 3, "max": 300 },
+    { "id": "flag_home", "nameKey": "setting.flag_home", "default": 1, "min": 0, "max": 1 },
+    { "id": "flag_touch", "nameKey": "setting.flag_touch", "default": 1, "min": 0, "max": 1 },
+    { "id": "flag_speed", "nameKey": "setting.flag_speed", "default": 100, "min": 30, "max": 150 },
+    { "id": "flag_markers", "nameKey": "setting.flag_markers", "default": 1, "min": 0, "max": 1 },
+    { "id": "shop", "nameKey": "setting.shop", "default": 0, "min": 0, "max": 1 },
+    { "id": "shop_time", "nameKey": "setting.shop_time", "default": 20, "min": 3, "max": 600 },
+    { "id": "life_money", "nameKey": "setting.life_money", "default": 2000, "min": 0, "max": 100000 },
+    { "id": "kill_money", "nameKey": "setting.kill_money", "default": 300, "min": 0, "max": 100000 },
+    { "id": "flag_money", "nameKey": "setting.flag_money", "default": 1500, "min": 0, "max": 100000 },
+    { "id": "max_money", "nameKey": "setting.max_money", "default": 12000, "min": 0, "max": 1000000 }
+  ]
+}

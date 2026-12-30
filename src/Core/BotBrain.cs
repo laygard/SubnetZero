@@ -12,6 +12,11 @@ public sealed record BotSkill(float ReactionSeconds, float AimErrorDegrees, floa
     public const int Mixed = 3;
     public const int Hardcore = 4;
 
+    /// <summary>Below easy. It came later, so it has the highest number: those in settings and server files keep their meaning.</summary>
+    public const int Beginner = 5;
+
+    private static readonly BotSkill m_Beginner = new(2.5f, 26, 75, 0, 70) { Clumsy = true };
+
     public static IReadOnlyList<BotSkill> Levels { get; } =
     [
         new(0.75f, 4.2f, 190, 0.05f, 95),
@@ -24,6 +29,9 @@ public sealed record BotSkill(float ReactionSeconds, float AimErrorDegrees, floa
     /// <summary>Goes after everybody it has seen and does not stop to wait.</summary>
     public bool Fearless { get; init; }
 
+    /// <summary>Walks around without a plan, rarely pulls the trigger and does not look for anybody who got out of sight.</summary>
+    public bool Clumsy { get; init; }
+
     /// <summary>How much of the movement of a target is taken into account, 0 to 1.</summary>
     public float Lead { get; init; }
 
@@ -32,16 +40,19 @@ public sealed record BotSkill(float ReactionSeconds, float AimErrorDegrees, floa
     {
         Mixed => Levels[number % 3],
         Hardcore => Levels[^1],
+        Beginner => m_Beginner,
         _ => Levels[Math.Clamp(setting, 0, 2)],
     };
 }
 
 /// <summary>An opponent the bot currently sees.</summary>
-public readonly record struct BotEnemy(ushort PlayerId, Vector3 Position, bool Crouching);
+/// <param name="Shielded">A shield is between the bot and the body of the opponent.</param>
+public readonly record struct BotEnemy(ushort PlayerId, Vector3 Position, bool Crouching, bool Shielded = false);
 
 /// <param name="Use">Stand still there and hold the key for using things.</param>
 /// <param name="Hold">Stay there and fight, without going after anybody who gets out of sight.</param>
-public sealed record BotGoal(Vector3 Position, float Radius, bool Use, bool Hold = false);
+/// <param name="Hurry">Runs there whatever happens and only shoots on the way. Without <paramref name="Hold"/> it means nothing.</param>
+public sealed record BotGoal(Vector3 Position, float Radius, bool Use, bool Hold = false, bool Hurry = false);
 
 /// <summary>Everything a bot knows in one moment.</summary>
 public readonly record struct BotView(double Time, PlayerState State, IReadOnlyList<BotEnemy> Enemies, bool Blind);
@@ -57,19 +68,32 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
     /// <summary>Only hits at the head count.</summary>
     public bool HeadsOnly { get; set; }
 
+    /// <summary>Dropped magazines are lost with their rounds, so nobody reloads that early.</summary>
+    public bool SavesRounds { get; set; }
+
     /// <summary>Usual value. Bots shoot a little too high or low if the host changes it.</summary>
     private const float Gravity = 15;
     /// <summary>Share of the missing way a hand makes in a second.</summary>
     private const float HandSpeed = 14;
     private const double LongestStandSeconds = 6;
+    private const double ShieldNoticeSeconds = 0.6;
+    private const double ShieldRaisedSeconds = 4;
+    private const float ShinHeight = 0.32f;
+
+    /// <summary>With a shield a bot goes up to this distance, because its pistol is weak further away.</summary>
+    private const float ShieldApproach = 7;
     private const float ForgetSeconds = 6;
     private const float StuckSeconds = 0.7f;
     private const float LongestIdleSeconds = 6;
     private const float CornerReached = 0.45f;
 
+    /// <summary>A place that moves less than this is still roughly in the same direction.</summary>
+    private const float NearbyMeters = 12;
+
     private readonly Random m_Random = new(seed);
     private List<Vector3>? m_Path;
     private int m_Corner;
+    private bool m_Replan;
     private Vector3? m_Destination;
     private BotGoal? m_Goal;
     private Vector3? m_LastSeen;
@@ -120,9 +144,12 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         {
             if (value != m_Goal)
             {
+                // Somebody who follows another one walks on until the new way is known, instead of standing still each time.
+                m_Replan = value is not null && m_Goal is not null && Vector3.Distance(value.Position, m_Goal.Position) < NearbyMeters;
                 m_Goal = value;
                 m_Destination = null;
-                m_Path = null;
+                m_Path = m_Replan ? m_Path : null;
+                m_NextPath = m_Replan ? m_NextPath : 0;
             }
         }
     }
@@ -145,7 +172,7 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
     /// <summary>Shots and explosions make bots curious.</summary>
     public void Hear(Vector3 position, double time)
     {
-        if (m_Target == 0 && (m_LastSeen is null || time - m_LastSeenAt > 2) && (Skill.Fearless || m_Random.Next(3) > 0))
+        if (!Skill.Clumsy && m_Target == 0 && (m_LastSeen is null || time - m_LastSeenAt > 2) && (Skill.Fearless || m_Random.Next(3) > 0))
         {
             m_LastSeen = position;
             m_LastSeenAt = time - (ForgetSeconds / 2);
@@ -155,6 +182,7 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
     public void SearchPath(in PlayerState state, double time)
     {
         WantsPath = false;
+        m_Replan = false;
         m_NextPath = time + 0.6 + (m_Random.NextDouble() * 0.6);
         Vector3 destination = m_Destination ?? ChooseDestination(state, time);
         m_Destination = destination;
@@ -197,6 +225,13 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
             command = command with { Buttons = command.Buttons & InputButtons.Reload };
         }
 
+        if (ShieldHandling.Of(state, weapons) is not null && !state.ShieldKeyHeld)
+        {
+            // Lowered it is quicker to walk with.
+            bool danger = enemy is not null || view.Blind || time - m_LastSeenAt < ShieldRaisedSeconds;
+            command = command with { Buttons = command.Buttons | (danger == state.ShieldLowered ? InputButtons.Shield : InputButtons.None) };
+        }
+
         return view.Blind ? command with { Buttons = command.Buttons & ~InputButtons.Fire } : command;
     }
 
@@ -234,6 +269,7 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         {
             m_Target = 0;
             MaybeThrowGrenade(state, view.Time);
+            m_LastSeen = Skill.Clumsy && m_GrenadeUntil <= view.Time ? null : m_LastSeen;
         }
 
         return best;
@@ -242,7 +278,10 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
     private BotCommand Fight(in PlayerState state, Weapon weapon, in BotEnemy enemy, double time, float delta)
     {
         float height = enemy.Crouching ? PlayerState.CrouchingHeight : PlayerState.StandingHeight;
-        Vector3 point = enemy.Position + new Vector3(0, m_AimAtHead ? height - 0.17f : height * 0.68f, 0);
+        // Bullets do not get through a shield, but most of the legs are below it. It takes a moment to notice that.
+        bool shielded = enemy.Shielded && time - m_TargetSince > ShieldNoticeSeconds;
+        float aimHeight = shielded && !enemy.Crouching && !HeadsOnly ? ShinHeight : m_AimAtHead ? height - 0.17f : height * 0.68f;
+        Vector3 point = enemy.Position + new Vector3(0, aimHeight, 0);
         Vector3 way = point - state.EyePosition;
         float distance = MathF.Max(way.Length(), 0.1f);
         if (weapon.Projectile is ProjectileInfo thrown)
@@ -255,7 +294,7 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         }
 
         // The aim wanders around the target and gets steadier the longer it is in view.
-        float calm = 1 / (1 + (MathF.Max(0, (float)(time - m_TargetSince)) * 0.9f));
+        float calm = Skill.Clumsy ? 1 : 1 / (1 + (MathF.Max(0, (float)(time - m_TargetSince)) * 0.9f));
         float error = Skill.AimErrorDegrees * (0.35f + (0.65f * calm)) * MathF.PI / 180;
         float t = (float)(time % 1000);
         // Following a moving target the hand is always a little late. The better a bot is, the more it aims ahead.
@@ -292,20 +331,40 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
             (m_StoodSince, m_StoodPosition) = (time, state.Position);
         }
 
+        // Whoever has to be somewhere needs to know the way, also while shooting.
+        WantsPath |= m_Goal is { Hold: true } place && (m_Path is null || m_Replan) && time >= m_NextPath && Vector3.Distance(place.Position, state.Position) > place.Radius;
+        Vector3? hurry = m_Goal is { Hurry: true } ? NextStepToGoal(state) : null;
+
         // Two who cannot hit each other from where they are would otherwise stand there forever.
         bool stands = time - m_StoodSince > LongestStandSeconds;
-        if (melee || stands || distance > 45 || distance > weapon.Range * 0.8f)
+        if (hurry is Vector3 ahead)
+        {
+            m_CrouchUntil = 0;
+            buttons |= Towards(state, ahead) | CheckProgress(state, ahead, time);
+        }
+        else if (melee || stands || distance > 45 || distance > weapon.Range * 0.8f)
+        {
+            buttons |= Towards(state, enemy.Position);
+        }
+        else if (ShieldHandling.Of(state, weapons) is not null && distance > ShieldApproach)
         {
             buttons |= Towards(state, enemy.Position);
         }
         else
         {
+            if (shielded && enemy.Crouching)
+            {
+                // Nothing is open from the front, so around it, always in the same direction.
+                (m_Strafe, m_StrafeUntil, m_CrouchUntil) = (seed % 2 == 0 ? 1 : -1, time + 0.5, 0);
+                buttons |= distance > 5 ? InputButtons.Forward : InputButtons.None;
+            }
+
             if (time > m_StrafeUntil)
             {
                 m_StrafeUntil = time + 0.35 + (m_Random.NextDouble() * 0.8);
                 // Accurate shots at a distance need a stand, close ones a moving target.
-                m_Strafe = distance > 14 && m_Random.Next(3) > 0 ? 0 : m_Random.Next(3) - 1;
-                m_CrouchUntil = distance > 12 && m_Random.Next(4) == 0 ? m_StrafeUntil : 0;
+                m_Strafe = Skill.Clumsy || (distance > 14 && m_Random.Next(3) > 0) ? 0 : m_Random.Next(3) - 1;
+                m_CrouchUntil = !Skill.Clumsy && distance > 12 && m_Random.Next(4) == 0 ? m_StrafeUntil : 0;
             }
 
             // Whoever has a place to take goes on while shooting, only now and then with a step aside.
@@ -321,7 +380,11 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
             buttons |= time < m_CrouchUntil ? InputButtons.Crouch : InputButtons.None;
         }
 
-        (m_ProgressAt, m_ProgressPosition) = (time, state.Position);
+        if (hurry is null)
+        {
+            (m_ProgressAt, m_ProgressPosition) = (time, state.Position);
+        }
+
         return new BotCommand(buttons, m_Yaw, m_Pitch, slot);
     }
 
@@ -343,6 +406,22 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
 
     private InputButtons PullTrigger(Weapon weapon, FireMode mode, float distance, double time)
     {
+        if (Skill.Clumsy)
+        {
+            // One or two shots, then a long look at what happened.
+            if (time >= m_PauseUntil)
+            {
+                m_BurstUntil = time + weapon.SpinUpSeconds + 0.15;
+                m_PauseUntil = m_BurstUntil + 2 + (m_Random.NextDouble() * 3);
+            }
+
+            if (time > m_BurstUntil)
+            {
+                m_FirePressed = false;
+                return InputButtons.None;
+            }
+        }
+
         if (mode != FireMode.Automatic)
         {
             // Released for one tick between two shots.
@@ -350,7 +429,7 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
             return m_FirePressed ? InputButtons.Fire : InputButtons.None;
         }
 
-        if (time > m_BurstUntil && time > m_PauseUntil)
+        if (!Skill.Clumsy && time > m_BurstUntil && time > m_PauseUntil)
         {
             float shots = distance < 9 ? 14 : distance < 22 ? 5 : 3;
             m_BurstUntil = time + weapon.SpinUpSeconds + (shots * 60 / weapon.FireRateRpm * (0.7 + (m_Random.NextDouble() * 0.6)));
@@ -364,6 +443,12 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
     private byte BestSlot(in PlayerState state, float distance)
     {
         WeaponSlot primary = state.Primary;
+        if (ShieldHandling.Of(state, weapons) is not null)
+        {
+            bool canShoot = WeaponHandling.CanHold(state, weapons, 2) && state.Secondary.Magazine + state.Secondary.Reserve > 0;
+            return canShoot && distance > weapons[primary.Weapon].Range * 0.9f ? (byte)2 : (byte)1;
+        }
+
         // Not with something that explodes when somebody is right in front.
         bool tooClose = !primary.IsEmpty && weapons[primary.Weapon].Projectile is { Radius: > 0 } blast && distance < blast.Radius + 1.5f;
         if (!primary.IsEmpty && !tooClose && (primary.Magazine > 0 || (primary.Reserve > 0 && distance > 12)))
@@ -376,7 +461,7 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
 
     private void MaybeThrowGrenade(in PlayerState state, double time)
     {
-        if (m_LastSeen is not Vector3 place || (!Skill.Fearless && m_Random.Next(3) > 0))
+        if (m_LastSeen is not Vector3 place || (!Skill.Fearless && m_Random.Next(Skill.Clumsy ? 12 : 3) > 0))
         {
             return;
         }
@@ -398,7 +483,8 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
     {
         Vector3 way = (m_LastSeen ?? state.Position + new Vector3(0, 0, 1)) - state.EyePosition;
         float distance = new Vector2(way.X, way.Z).Length();
-        float off = TurnTowards(MathF.Atan2(-way.X, -way.Z), Math.Clamp(distance * 0.014f, 0.05f, 0.5f), delta, 1);
+        float miss = Skill.Clumsy ? Skill.AimErrorDegrees * MathF.PI / 180 * (seed % 2 == 0 ? 1 : -1) : 0;
+        float off = TurnTowards(MathF.Atan2(-way.X, -way.Z) + miss, Math.Clamp(distance * 0.014f, 0.05f, 0.5f), delta, 1);
         bool holds = state.ActiveSlot == m_GrenadeSlot;
         bool fire = holds && state.CooldownTicks == 0 && off < 0.08f;
         if (fire || state.SlotAt(m_GrenadeSlot).IsEmpty)
@@ -443,7 +529,7 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         m_FirePressed = false;
         InputButtons buttons = InputButtons.None;
         WeaponSlot active = state.Active;
-        if (weapon.Magazine > 0 && !weapon.IsGrenade && active.Magazine < weapon.Magazine * 0.45f && active.Reserve > 0 && time - m_LastSeenAt > 1.2)
+        if (weapon.Magazine > 0 && !weapon.IsGrenade && active.Magazine < weapon.Magazine * (SavesRounds ? 0.2f : 0.45f) && active.Reserve > 0 && time - m_LastSeenAt > 1.2)
         {
             buttons |= InputButtons.Reload;
         }
@@ -495,6 +581,7 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
             return KeepWatch(state, buttons, slot, time, delta);
         }
 
+        WantsPath |= m_Replan && time >= m_NextPath;
         Vector3 corner = m_Path[m_Corner];
         var way = new Vector2(corner.X - state.Position.X, corner.Z - state.Position.Z);
         // Somebody who turns too early misses the lower end of a stair, or stays on the edge from which the way leads down.

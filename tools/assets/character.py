@@ -1,6 +1,6 @@
 """Builds the player character of the base game with skeleton and animations.
 
-Usage: python character.py <output file> --figure raider|operator|robot [--body file] [--work folder]
+Usage: python character.py <output file> --figure raider|operator|robot [--body file] [--work folder] [--arms-only]
 With --body a second file shows the figure lying on the ground. In the work folder finished steps are kept (shape, pictures),
 a second run continues from there.
 The shapes of the two sides are in figures.py, those of the robot for the example mod are here, the movement is in motion.py.
@@ -563,6 +563,51 @@ def export_arms(target, rig, arms, body):
     return created
 
 
+def export_jointed_arms(target, rig, arms):
+    """Hands and forearms with all joints in the rest pose of the body. The game bends them for every weapon, see grips.py and OwnArms.cs."""
+    data = bpy.data.armatures.new("arms_skeleton")
+    skeleton = bpy.data.objects.new("arms_skeleton", data)
+    bpy.context.scene.collection.objects.link(skeleton)
+    wanted = [bone for bone in rig.data.bones if bone.name.startswith(("hand", "lower_arm"))]
+    bpy.context.view_layer.objects.active = skeleton
+    bpy.ops.object.mode_set(mode="EDIT")
+    for bone in wanted:
+        # Without parents: every bone gets its place from outside.
+        copy = data.edit_bones.new(bone.name)
+        copy.head, copy.tail = bone.head_local, bone.tail_local
+        copy.align_roll(bone.matrix_local.to_3x3().col[2])
+    bpy.ops.object.mode_set(mode="OBJECT")
+    names = [group.name for group in arms.vertex_groups]
+    created = [skeleton]
+    for name, side in (("right", 1), ("left", -1)):
+        copy = arms.copy()
+        copy.data = arms.data.copy()
+        copy.name = name
+        copy.modifiers.clear()
+        bpy.context.scene.collection.objects.link(copy)
+        tail = "_r" if side > 0 else "_l"
+        bm = bmesh.new()
+        bm.from_mesh(copy.data)
+        layer = bm.verts.layers.deform.verify()
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.x * side < 0], context="VERTS")
+        limb = names.index("lower_arm" + tail)
+        for vertex in bm.verts:
+            # What belongs to the upper arm moves with the forearm, the game shows nothing else there.
+            for group in [g for g in vertex[layer].keys() if not (names[g].startswith(("hand", "lower_arm")) and names[g].endswith(tail))]:
+                vertex[layer][limb] = vertex[layer].get(limb, 0) + vertex[layer][group]
+                del vertex[layer][group]
+        bm.to_mesh(copy.data)
+        bm.free()
+        copy.parent = skeleton
+        copy.modifiers.new("skeleton", "ARMATURE").object = skeleton
+        created.append(copy)
+    bpy.ops.object.select_all(action="DESELECT")
+    for item in created:
+        item.select_set(True)
+    export(target, use_selection=True, export_animations=False, export_def_bones=False)
+    return created
+
+
 def export_fallen(target, rig, body, pose):
     """Somebody lying on the ground, as an object without a skeleton."""
     copy = body.copy()
@@ -691,14 +736,17 @@ def main():
     tidy(item)
     body = motion.Body(RobotBones if figure == "robot" else Human())
     rig = create_skeleton(body.bones)
-    recorded = {name: record(rig, body, name) for name in motion.CLIPS}
+    recorded = {} if "--arms-only" in sys.argv else {name: record(rig, body, name) for name in motion.CLIPS}
     rename(item, "_body")
     rename(arms, "")
     arms_target = target.replace(".glb", "_arms.glb")
     if figure != "robot":
         save_close_up(arms_target, arms)
-    for other in export_arms(arms_target, rig, arms, body):
+    # The robot has no fingers, its arms are still in the poses of the clips.
+    for other in export_arms(arms_target, rig, arms, body) if figure == "robot" else export_jointed_arms(arms_target, rig, arms):
         bpy.data.objects.remove(other)
+    if "--arms-only" in sys.argv:
+        return
     rename(arms, "_arms")
     rename(item, "")
     item.parent = rig

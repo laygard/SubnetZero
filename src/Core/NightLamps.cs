@@ -49,7 +49,7 @@ public static class NightLamps
         if (night.AutoLamps)
         {
             // Wherever something stands, somebody walks around. First walls, then lanterns on the ground where no wall is close.
-            foreach (Vector3 place in map.Decor.Select(piece => piece.Position).Concat(map.Spawns.Select(spawn => spawn.Position)))
+            foreach (Vector3 place in map.LooseDecor.Select(piece => piece.Position).Concat(map.Spawns.Select(spawn => spawn.Position)))
             {
                 if (!lamps.Any(lamp => IsNear(lamp.Position, place, AutomaticApart)) && OnWall(map, place) is NightLamp lamp)
                 {
@@ -57,7 +57,7 @@ public static class NightLamps
                 }
             }
 
-            foreach (MapDecor piece in map.Decor)
+            foreach (MapDecor piece in map.LooseDecor)
             {
                 if (!lamps.Any(lamp => IsNear(lamp.Position, piece.Position, AutomaticApart)) && OnGround(map, piece) is NightLamp lamp)
                 {
@@ -161,7 +161,7 @@ public static class NightLamps
             }
 
             Vector3 point = place + up + (side * distance);
-            if (map.BoxAt(point) is MapBox { Bounds: Aabb wall } && wall.Max.Y > point.Y + 0.25f && wall.Min.Y < point.Y - 0.6f
+            if (map.BoxAt(point) is MapBox { Bounds: Aabb wall, Build: BoxBuild.Wall } && wall.Max.Y > point.Y + 0.25f && wall.Min.Y < point.Y - 0.6f
                 && (side.X != 0 ? wall.Max.Z - wall.Min.Z : wall.Max.X - wall.Min.X) > 0.9f && IsInside(map, point, 0.6f)
                 && map.IsFree(new Aabb(point + (normal * 0.2f) - new Vector3(0.1f), point + (normal * 0.2f) + new Vector3(0.1f))))
             {

@@ -21,6 +21,9 @@ public enum KeyTimes
 {
     Alive = 1,
     Dead = 2,
+
+    /// <summary>During the replay of a death.</summary>
+    Replay = 4,
     Always = Alive | Dead,
 }
 
@@ -39,6 +42,7 @@ public static class KeyIds
     public const string Reload = "reload";
     public const string FireMode = "fire_mode";
     public const string Inspect = "inspect";
+    public const string Shield = "shield";
     public const string Primary = "primary";
     public const string Secondary = "secondary";
     public const string Melee = "melee";
@@ -46,6 +50,7 @@ public static class KeyIds
     public const string NextWeapon = "next_weapon";
     public const string PreviousWeapon = "previous_weapon";
     public const string LastWeapon = "last_weapon";
+    public const string ThrowGrenade = "throw_grenade";
     public const string Drop = "drop";
     public const string Use = "use";
     public const string Score = "score";
@@ -58,6 +63,7 @@ public static class KeyIds
     public const string GhostNext = "ghost_next";
     public const string GhostPrevious = "ghost_previous";
     public const string GhostFly = "ghost_fly";
+    public const string KillCamSkip = "kill_cam_skip";
 
     /// <summary>In the order of the places on the screen.</summary>
     public static readonly string[] Slots = [Primary, Secondary, Melee, Grenades];
@@ -102,11 +108,13 @@ public static partial class KeyBindings
         Create(KeyIds.Secondary, KeyGroup.Weapons, "Key2", KeyTimes.Alive),
         Create(KeyIds.Melee, KeyGroup.Weapons, "Key3", KeyTimes.Alive),
         Create(KeyIds.Grenades, KeyGroup.Weapons, "Key4", KeyTimes.Alive),
+        Create(KeyIds.ThrowGrenade, KeyGroup.Weapons, "G", KeyTimes.Alive),
         Create(KeyIds.NextWeapon, KeyGroup.Weapons, "MouseWheelDown", KeyTimes.Alive),
         Create(KeyIds.PreviousWeapon, KeyGroup.Weapons, "MouseWheelUp", KeyTimes.Alive),
         Create(KeyIds.LastWeapon, KeyGroup.Weapons, "Q", KeyTimes.Alive),
-        Create(KeyIds.Drop, KeyGroup.Weapons, "G", KeyTimes.Alive),
+        Create(KeyIds.Drop, KeyGroup.Weapons, "J", KeyTimes.Alive),
         Create(KeyIds.Inspect, KeyGroup.Weapons, "F", KeyTimes.Alive),
+        Create(KeyIds.Shield, KeyGroup.Weapons, "H", KeyTimes.Alive),
 
         Create(KeyIds.Use, KeyGroup.Game, "E", KeyTimes.Alive, true),
         Create(KeyIds.Score, KeyGroup.Game, "Tab", KeyTimes.Always, true),
@@ -121,7 +129,11 @@ public static partial class KeyBindings
         Create(KeyIds.GhostNext, KeyGroup.Ghost, "MouseLeft", KeyTimes.Dead),
         Create(KeyIds.GhostPrevious, KeyGroup.Ghost, "MouseRight", KeyTimes.Dead),
         Create(KeyIds.GhostFly, KeyGroup.Ghost, "Space", KeyTimes.Dead),
+        Create(KeyIds.KillCamSkip, KeyGroup.Ghost, "Space", KeyTimes.Replay),
     ];
+
+    /// <summary>Neither used by the game nor by the scripts of the base mod.</summary>
+    private static readonly string[] m_SpareKeys = ["G", "J", "K", "L", "U", "I", "O", "P", "MouseMiddle"];
 
     private static readonly Dictionary<string, GameKey> m_ById = All.ToDictionary(key => key.Id);
 
@@ -153,6 +165,22 @@ public static partial class KeyBindings
     /// <returns>The other actions that have a new key now.</returns>
     public static IReadOnlyList<GameKey> Reset(Dictionary<string, string> chosen, IReadOnlyList<GameKey> keys, GameKey key) =>
         Exchange(chosen, key, key.Standard, [.. Rivals(chosen, keys, key, key.Standard).Where(other => !IsStandard(chosen, other))]);
+
+    /// <summary>
+    /// For settings from before the quick throw: the standard keys G and J mean something else now. Whatever the player has put there stays,
+    /// and the new action moves to a free key instead of doing two things at once.
+    /// </summary>
+    public static void KeepChosen(Dictionary<string, string> chosen)
+    {
+        foreach (GameKey key in new[] { Find(KeyIds.ThrowGrenade)!, Find(KeyIds.Drop)! }.Where(key => !chosen.ContainsKey(key.Id) && Rivals(chosen, All, key).Count > 0))
+        {
+            // Other actions may be on their standard keys, so all of them are checked.
+            if (m_SpareKeys.FirstOrDefault(input => Rivals(chosen, All, key, input).Count == 0) is string free)
+            {
+                Store(chosen, key, free);
+            }
+        }
+    }
 
     /// <summary>Puts the names of keys into a text. An action that does not exist becomes a dash.</summary>
     /// <param name="escape">Whether the text is a pattern for <see cref="string.Format(string, object[])"/> afterwards. There are keys with a brace on them.</param>

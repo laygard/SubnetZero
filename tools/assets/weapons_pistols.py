@@ -71,7 +71,9 @@ def automatic(m, name, y0=-0.058, y1=0.128, low=0.0322, high=0.0612, width=0.026
     slope = math.tan(math.radians(lean))
     fy = -0.0105 - 0.0755 * slope - foot_drop * slope
     fz = -0.0895 - foot_drop
-    parts.append(column([P(-0.0105 - 0.066 * slope, -0.08, 0.038, 0.0222, 0.003, turn=-lean), P(fy, fz - 0.002, 0.038, 0.0222, 0.003, turn=-lean)], m["park"]))
+    # The upper part is hidden in the grip until the magazine comes out.
+    parts.append(keep(column([P(-0.0105 + 0.018 * slope, 0.004, 0.0335, 0.0165, 0.003, turn=-lean), P(-0.0105 - 0.008 * slope, -0.022, 0.0345, 0.0195, 0.003, turn=-lean), P(-0.0105 - 0.066 * slope, -0.08, 0.038, 0.0222, 0.003, turn=-lean), P(fy, fz - 0.002, 0.038, 0.0222, 0.003, turn=-lean)], m["park"])))
+    parts.append(keep(lathe([(-0.0215, 0.0048), (-0.0025, 0.0048), (-0.002, 0.0044), (0.003, 0.0036), (0.0065, 0.0016)], 0.0075, m["brass"], sides=14)))
     parts.append(move(body([S(-0.0255, -0.0085, 0, wide - 0.0017, 0.0024, wide - 0.0027, 0.003), S(0.0205, -0.0085, 0, wide - 0.0017, 0.0024, wide - 0.0027, 0.003), S(0.0265, -0.0068, -0.0008, wide - 0.006, 0.0024, wide - 0.0075, 0.003)], m[foot], steps=3), Matrix.Translation((0, fy + 0.0005, fz)) @ Matrix.Rotation(math.radians(-lean + 2), 4, "X")))
     side_ = w / 2
     parts += [button(0.0095, 0.0035, wide / 2 - 0.0012, m, -1, 0.0085, 0.0085, 0.0018), lever([(0.002, 0.0265), (0.032, 0.0272), (0.034, 0.0305), (0.004, 0.0318), (-0.002, 0.0318)], side_ + 0.0008, m, -1, 0.0022), box((-side_ - 0.0019, 0.006, 0.0296), (0.0018, 0.012, 0.0036), m["park"], 0.0006)]

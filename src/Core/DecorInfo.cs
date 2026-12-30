@@ -28,7 +28,44 @@ public sealed record BlastInfo
     public required int Damage { get; init; }
 }
 
-/// <summary>A kind of loose decoration, such as a chair. Nobody can stand on it or gets stopped by it, but it breaks.</summary>
+/// <summary>One solid part of a vehicle or something like it.</summary>
+public sealed record SolidInfo
+{
+    /// <summary>"sheet", "glass" or "block", see <see cref="BoxBuild"/>.</summary>
+    public required string Kind { get; init; }
+
+    /// <summary>In meters, seen from the origin of the model.</summary>
+    public required IReadOnlyList<float> Center { get; init; }
+
+    /// <summary>Wide, high and deep in meters.</summary>
+    public required IReadOnlyList<float> Size { get; init; }
+
+    [JsonIgnore]
+    public BoxBuild Build => Enum.Parse<BoxBuild>(Kind, ignoreCase: true);
+}
+
+/// <summary>A window that breaks on its own.</summary>
+public sealed record PaneInfo
+{
+    public required string Id { get; init; }
+    public required string Model { get; init; }
+
+    /// <summary>Middle of the lower edge, seen from the origin of the whole thing.</summary>
+    public required IReadOnlyList<float> Position { get; init; }
+
+    /// <summary>Wide, high and deep in meters.</summary>
+    public required IReadOnlyList<float> Size { get; init; }
+
+    /// <summary>Direction away from the vehicle.</summary>
+    public required IReadOnlyList<float> Out { get; init; }
+
+    public int Health { get; init; } = 8;
+}
+
+/// <summary>
+/// A kind of loose decoration, such as a chair. Nobody can stand on it or gets stopped by it, but it breaks.
+/// With <see cref="Solids"/> it is the other way round: it stands there for the whole match, and only its panes break.
+/// </summary>
 public sealed record DecorInfo
 {
     public required string Id { get; init; }
@@ -49,6 +86,50 @@ public sealed record DecorInfo
 
     public BlastInfo? Explosive { get; init; }
 
+    /// <summary>What players and bullets collide with. Only for things that stand on a map, scripts cannot add them.</summary>
+    public IReadOnlyList<SolidInfo>? Solids { get; init; }
+
+    /// <summary>Only together with <see cref="Solids"/>.</summary>
+    public IReadOnlyList<PaneInfo>? Panes { get; init; }
+
+    /// <summary>
+    /// For something solid whose model has a surface named "paint": the color this surface was painted with, such as "#2d5f7a".
+    /// Then a map can choose another one, and dirt and rust stay what they are.
+    /// </summary>
+    public string? Paint { get; init; }
+
+    /// <summary>For a pane of something solid: where its outside is. Scripts do not see panes, they are neither loose nor a hiding place.</summary>
+    [JsonIgnore]
+    public Vector3? Outside { get; init; }
+
+    [JsonIgnore]
+    public bool IsSolid => Solids is { Count: > 0 };
+
+    /// <summary>Whether scripts may use it.</summary>
+    [JsonIgnore]
+    public bool IsLoose => !IsSolid && Outside is null;
+
+    public string PaneId(PaneInfo pane) => $"{Id}/{pane.Id}";
+
+    /// <summary>The panes as things of their own, for the list of everything that can break.</summary>
+    public IEnumerable<DecorInfo> PaneTypes() => (Panes ?? []).Select(pane => new DecorInfo
+    {
+        Id = PaneId(pane),
+        NameKey = NameKey,
+        Model = pane.Model,
+        Size = pane.Size,
+        Health = pane.Health,
+        Material = "glass",
+        Outside = new Vector3(pane.Out[0], pane.Out[1], pane.Out[2]),
+    });
+
+    /// <summary>From the directions of a model to those of the map.</summary>
+    public static Vector3 Turn(Vector3 way, float yaw)
+    {
+        (float sine, float cosine) = MathF.SinCos(yaw);
+        return new Vector3((way.X * cosine) + (way.Z * sine), way.Y, (way.Z * cosine) - (way.X * sine));
+    }
+
     [JsonIgnore]
     public Vector3 Extent => new(Size[0], Size[1], Size[2]);
 
@@ -58,9 +139,9 @@ public sealed record DecorInfo
     /// <summary>Explains to the author of a mod what is wrong, or returns null.</summary>
     public string? FindProblem()
     {
-        if (Size is not { Count: 3 } || Size.Any(side => !float.IsFinite(side) || side is < 0.02f or > 5))
+        if (Size is not { Count: 3 } || Size.Any(side => !float.IsFinite(side) || side < 0.02f || side > (IsSolid ? 10 : 5)))
         {
-            return "'size' needs three numbers between 0.02 and 5: wide, high and deep in meters";
+            return $"'size' needs three numbers between 0.02 and {(IsSolid ? 10 : 5)}: wide, high and deep in meters";
         }
 
         string[] kinds = Enum.GetNames<DecorMaterial>().Select(name => name.ToLowerInvariant()).ToArray();
@@ -74,8 +155,43 @@ public sealed record DecorInfo
             return "'health' must be between 1 and 100000";
         }
 
+        if (FindSolidProblem() is string wrong)
+        {
+            return wrong;
+        }
+
         return Explosive is null || (Explosive.Radius is >= 0.5f and <= 50 && Explosive.Damage is >= 0 and <= 10_000) ? null
             : "'explosive' needs a 'radius' between 0.5 and 50 and a 'damage' between 0 and 10000";
+    }
+
+    private string? FindSolidProblem()
+    {
+        if (!IsSolid)
+        {
+            return Panes is { Count: > 0 } ? "'panes' only work together with 'solids'" : Paint is not null ? "'paint' only works together with 'solids'" : null;
+        }
+
+        if (Paint is not null && !MapLight.IsColor(Paint))
+        {
+            return "'paint' needs a color such as '#2d5f7a'";
+        }
+
+        if (Explosive is not null)
+        {
+            return "something with 'solids' never breaks, so it cannot be 'explosive'";
+        }
+
+        if (Solids!.Count > 40 || Solids.Any(part => part.Kind is not ("sheet" or "glass" or "block") || !IsPlace(part.Center) || !IsSize(part.Size)))
+        {
+            return "'solids' needs up to 40 parts with a 'kind' (sheet, glass or block), a 'center' and a 'size' in meters";
+        }
+
+        return Panes is null || (Panes.Count <= 16 && Panes.DistinctBy(pane => pane.Id).Count() == Panes.Count
+            && Panes.All(pane => IsPlace(pane.Position) && IsSize(pane.Size) && IsPlace(pane.Out) && pane.Health is >= 1 and <= 100_000)) ? null
+            : "'panes' needs up to 16 parts with different ids, each with a 'position', a 'size' and a direction 'out'";
+
+        static bool IsPlace(IReadOnlyList<float>? values) => values is { Count: 3 } && values.All(value => MathF.Abs(value) <= 10);
+        static bool IsSize(IReadOnlyList<float>? values) => values is { Count: 3 } && values.All(value => value is >= 0.02f and <= 10);
     }
 }
 
@@ -83,4 +199,5 @@ public sealed record DecorInfo
 /// <param name="Type">Id of a <see cref="DecorInfo"/>.</param>
 /// <param name="Position">Middle of the lower side.</param>
 /// <param name="Yaw">Direction of the front in radians, 0 looks towards -Z.</param>
-public sealed record MapDecor(string Type, Vector3 Position, float Yaw);
+/// <param name="Paint">Another color for the paint of a vehicle, or null. See <see cref="DecorInfo.Paint"/>.</param>
+public sealed record MapDecor(string Type, Vector3 Position, float Yaw, string? Paint = null);

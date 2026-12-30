@@ -407,6 +407,42 @@ public static class NetTests
         Check.That(client.Reason == DisconnectReason.ServerClosed, $"reason {client.Reason}");
     }
 
+    [Test]
+    public static void WhoeverBuildsTheWorldEntersTheMatchAfterwards()
+    {
+        using var match = new TestMatch();
+        TestPlayer first = match.Join("A");
+        using var guest = new GameClient(match.EndPoint, "B", "", match.Cache) { BuildsWorld = true };
+        match.RunUntil(() => Poll(guest).CanBuildWorld, 3, "content");
+        // As long as the connection would survive without any sign of life, and a little more.
+        match.Run(6, () => guest.Poll());
+        Check.That(guest.Status == ClientStatus.Loading, $"still building, not {guest.Status} {guest.Reason}");
+        Check.That(guest.KnownSession?.MapId == guest.Map.Id, "the map is known");
+        Check.That(((IScriptWorld)match.Server).Players.Count == 1 && first.Client.GetRemotePlayers().All(player => !player.Alive), "nobody may meet a player who still loads");
+        guest.EnterWorld();
+        Check.That(guest.Status == ClientStatus.Connected, "entered");
+        match.RunUntil(() => Poll(guest).Alive, 3, "start");
+        guest.EnterWorld();
+        Check.That(((IScriptWorld)match.Server).Players.Count == 2, "both play");
+    }
+
+    [Test]
+    public static void CancellingWhileBuildingFreesThePlace()
+    {
+        using var match = new TestMatch();
+        var guest = new GameClient(match.EndPoint, "B", "", match.Cache) { BuildsWorld = true };
+        match.RunUntil(() => Poll(guest).CanBuildWorld, 3, "content");
+        Check.That(match.Server.PlayerCount == 1, "has a place");
+        guest.Dispose();
+        match.RunUntil(() => match.Server.PlayerCount == 0, 1, "leaving frees the slot");
+    }
+
+    private static GameClient Poll(GameClient client)
+    {
+        client.Poll();
+        return client;
+    }
+
     /// <summary>Puts both players on the free lane along x = +/-10 of the test hall, facing each other.</summary>
     private static void MoveToOpenArea(TestMatch match, TestPlayer a, TestPlayer b)
     {

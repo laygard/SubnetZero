@@ -117,6 +117,11 @@ local WISHES = {
 function bots.shop(player)
     local function try(id) return player:buy(id) end
     local money = player:money()
+    -- Now and then somebody goes first with a shield and a good pistol.
+    if money >= 2400 and math.random() < 0.08 and try("base:shield") then
+        try("base:pistol_revolver")
+        money = 0
+    end
     for _, wish in ipairs(WISHES) do
         if money >= wish.money and math.random() < wish.chance then
             -- Some weapons belong to the other side, then the next one has to do.
@@ -281,6 +286,7 @@ local function end_round(winner, reason)
     game.banner("tactical.win_" .. (winner == attackers and "attack" or "defend") .. "|tactical." .. reason, setting("end_time"))
     game.sound(winner == attackers and "assets/sounds/round_attack.wav" or "assets/sounds/round_defend.wav", { 0, 0, 0 }, 300)
     match.phase("round_end", setting("end_time"))
+    match.show_last_kill()
 end
 
 local function check()

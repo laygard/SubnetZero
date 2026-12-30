@@ -115,7 +115,7 @@ def house(x0, z0, x1, z1, height, tint=MUD, base=0.0, doors=(), windows=(), crow
                     face.box(p - 0.16, y + row * 0.13, p + 0.16, y + row * 0.13 + 0.11, -0.01, 0.012, STUCCO, shade(tint, random.uniform(0.66, 0.8)), 0)
         if crown:
             # Low parapet with small steps at the corners
-            face.box(face.start + 0.02, base + height - 0.02, face.end - 0.02, base + height + 0.35, -0.3, -0.02, STUCCO, shade(tint, 0.97), 0.04, 1.5)
+            face.box(face.start + 0.02, base + height - 0.1, face.end - 0.02, base + height + 0.35, -0.3, -0.02, STUCCO, shade(tint, 0.97), 0.04, 1.5)
             for a in (face.start + 0.3, face.end - 0.3):
                 face.box(a - 0.26, base + height + 0.3, a + 0.26, base + height + 0.75, -0.3, -0.03, STUCCO, shade(tint, 0.98), 0.05)
         for side, along, color in doors:
@@ -125,6 +125,12 @@ def house(x0, z0, x1, z1, height, tint=MUD, base=0.0, doors=(), windows=(), crow
             if side == name:
                 lattice(face, along, base + y)
     solids.append((low, high))
+
+
+def on_roof(low, high, tint, bevel=0.05, step=None):
+    """Wall on a flat roof. The edge of the roof is rounded, so the wall begins a little below it and stands out by a hair."""
+    plan.bodies.append((*plan.hidden(low, high, STUCCO), STUCCO, tint))
+    mesh.box((low[0] - 0.003, low[1] - 0.06, low[2] - 0.003), (high[0] + 0.003, high[1], high[2] + 0.003), STUCCO, tint, bevel, step)
 
 
 def wind_tower(x, z, width, height, base, tint=MUD):
@@ -199,16 +205,16 @@ def inn():
     ground("grime", -6, -21.6, 4, 3, 0, h, alpha=0.6)
     parapets = [((-13.5, cz0 - 0.3), (-10, cz0)), ((-8, cz0 - 0.3), (-3.4, cz0)), ((-2, cz0 - 0.3), (0.4, cz0)), ((x0, z0), (x1, z0 + 0.3)), ((x1 - 0.3, z0 + 0.3), (x1, cz0)), ]
     for (a, b), (c, d) in parapets:
-        plan.solid((a, h, b), (c, h + 0.95, d), STUCCO, shade(wall, 0.98), 0.05, 1.0, skip=("-y",))
-    plan.solid((3.5, h, cz0 - 0.3), (x1 - 0.3, wing, cz0), STUCCO, shade(wall, 0.98), 0.05, 1.0, skip=("-y",))
+        on_roof((a, h, b), (c, h + 0.95, d), shade(wall, 0.98), 0.05, 1.0)
+    on_roof((3.5, h, cz0 - 0.3), (x1 - 0.3, wing, cz0), shade(wall, 0.98), 0.05, 1.0)
     # Stairs from the courtyard and from the western lane
     plan.stairs(-3.4, cz0, 1.7, cz0 + 1.5, 0, h, "+x", PAVING, STONE)
     plan.solid((1.7, 0, cz0), (cx1, h, cz0 + 1.5), STUCCO, wall, 0.03, skip=("-y",))
-    plan.solid((3.2, h, cz0), (cx1, wing, cz0 + 1.5), STUCCO, wall, 0.05, skip=("-y",))
-    plan.solid((1.7, h, cz0 + 1.2), (3.2, h + 0.95, cz0 + 1.5), STUCCO, wall, 0.05, skip=("-y",))
+    on_roof((3.2, h, cz0), (cx1, wing, cz0 + 1.5), wall, 0.05, 0.95)
+    on_roof((1.7, h, cz0 + 1.2), (3.2, h + 0.95, cz0 + 1.5), wall, 0.05, 0.95)
     plan.stairs(-19.6, -22.4, x0, -17, 0, h, "-z", PAVING, STONE)
     plan.solid((-19.6, 0, z0), (x0, h, -22.4), STUCCO, wall, 0.03, skip=("-y",))
-    plan.solid((-19.6, h, z0), (x0, h + 0.95, z0 + 0.3), STUCCO, wall, 0.05, skip=("-y",))
+    on_roof((-19.6, h, z0), (x0, h + 0.95, z0 + 0.3), wall, 0.05, 0.95)
     plan.solid((-19.9, 0, z0), (-19.6, h + 0.95, -21), STUCCO, wall, 0.05, skip=("-y",))
     # Stables in the east wing
     plan.wall(x1 - 0.4, cz0, x1, cz1 + 1.4, 0, h, STUCCO, wall, [(-18, -16, 0, 2.4), (-13.6, -12.6, 1.5, 2.3)], 0.02)
@@ -295,6 +301,7 @@ def portal():
     for x in (-8.2, -1.8):
         mesh.box((x - 0.35, 6.4, -9.4), (x + 0.35, 7.0, -4.6), STUCCO, PALE, 0.08, 1.2)
         dome(x, -5.2, 7.0, 0.42, TILES, TURQUOISE, 1.1)
+        mesh.lathe((x, 7.0, -5.2), (0, -1, 0), [(-0.002, 0.42), (0.0, 0.02)], TILES, TURQUOISE, 24, False)
     mesh.box((-8.5, 6.38, -5.0), (-1.5, 6.75, -4.55), STUCCO, PALE, 0.05, 1.2)
     # Wings of the wooden gate stand open against the walls of the passage.
     for x, s in ((-6.49, 1), (-3.51, -1)):
@@ -409,7 +416,9 @@ def cistern():
     plan.solid((-19, y, 19.5), (-14.6, 2.2, 25.5), STUCCO, PALE, 0.05, skip=("-y",))
     dome(-16.8, 22.5, 2.15, 2.2, STUCCO, PALE, 0.85)
     for i in range(5):
-        mesh.lathe((-16.8, 2.2 + i * 0.36, 22.5), (0, 1, 0), [(0, 2.2 * math.cos(i * 0.2) + 0.04), (0.08, 2.2 * math.cos(i * 0.2 + 0.04) + 0.04)], STUCCO, shade(PALE, 0.94), 24, False)
+        # Each ring lies on the dome, whose height is 0.85 of its radius.
+        low, high = (2.15 * math.sqrt(1 - ((i * 0.36 + rise) / (2.15 * 0.85)) ** 2) for rise in (0, 0.08))
+        mesh.lathe((-16.8, 2.2 + i * 0.36, 22.5), (0, 1, 0), [(-0.02, low - 0.05), (0, low + 0.04), (0.08, high + 0.04), (0.1, high - 0.05)], STUCCO, shade(PALE, 0.94), 24, False)
     front = Face(np.array((-19, y, 19.5)), np.array((-14.6, 2.2, 25.5)), "+x")
     closed_door(front, 22.5, 1.3, 2.2, TURQUOISE, y)
     front.box(21.4, y + 2.5, 23.6, y + 2.9, -0.01, 0.03, TILES, INDIGO, 0)
@@ -916,6 +925,7 @@ def main():
     scars.use(plan)
     for part in (land, inn, bazaar, cistern, river_bed, town, marks, decoration):
         part()
+    plan.joints()
     weather()
     plan.border()
     if "--plan" in sys.argv:

@@ -50,9 +50,13 @@ public interface IScriptPlayer
 
     bool IsBot { get; }
 
+    /// <summary>Like the other one, for mods that were built before bots could hurry.</summary>
+    void GoTo(Vector3? position, float radius, bool use, bool hold = false) => GoTo(position, radius, use, hold, false);
+
     /// <summary>Order for a bot. Null lets it decide itself. Does nothing for real players.</summary>
     /// <param name="hold">Stay there instead of going after opponents who get out of sight.</param>
-    void GoTo(Vector3? position, float radius, bool use, bool hold = false);
+    /// <param name="hurry">Together with hold: runs there whatever happens and only shoots on the way.</param>
+    void GoTo(Vector3? position, float radius, bool use, bool hold, bool hurry);
 
     /// <summary>Buys something as if the player had chosen it in the menu.</summary>
     bool Buy(string id);
@@ -75,6 +79,13 @@ public interface IScriptPlayer
     /// <summary>Everybody sees this model instead of the player, and hits count for its size. Null ends it. It also ends with every new start.</summary>
     void Disguise(string? model, Vector3 size);
 
+    /// <summary>Everybody sees a model on the body of this player, for example a flag on the back. Null takes it away. It also ends with the life.</summary>
+    /// <param name="part">Own name for it, so that one player can wear several things.</param>
+    void Wear(string part, WornDescription? thing);
+
+    /// <summary>The next lives begin close to this place, on maps where the group of starting points does not exist. Null for anywhere.</summary>
+    Vector3? SpawnNear { get; set; }
+
     /// <summary>Covers the whole screen of this player with one color. 0 seconds takes it away.</summary>
     void CoverScreen(string color, double seconds);
 
@@ -82,6 +93,15 @@ public interface IScriptPlayer
 
     /// <summary>A line in the list at the edge of the screen.</summary>
     void Message(string text);
+
+    /// <summary>Begins an effect, again with the same name renews it, null ends it. A new life begins without any.</summary>
+    void SetEffect(string id, EffectDescription? effect);
+
+    /// <summary>0 if the player does not have it.</summary>
+    double EffectSecondsLeft(string id);
+
+    /// <summary>Only for bots: fetches something nearby and then does again what <c>GoTo</c> says.</summary>
+    void Detour(Vector3 position, double seconds);
 
     /// <summary>A permanent line on the screen. An empty text removes it.</summary>
     void Hud(string key, string text);
@@ -102,13 +122,52 @@ public sealed record EntityDescription(
 
     /// <summary>Shots and explosions that come this close raise the event EntityAlarmed. 0 for an object that notices nothing.</summary>
     public float Senses { get; init; }
+
+    /// <summary>Turns and floats up and down. Only for the picture.</summary>
+    public bool Hovers { get; init; }
+}
+
+/// <param name="Color">For the materials "team" and "cloth" of the model, or empty. "team_1" and "team_2" as for markers.</param>
+/// <param name="Bone">Bone of the figure that carries it.</param>
+/// <param name="Position">Meters from the bone: x to the right, y up, z to the back.</param>
+public sealed record WornDescription(string Model, string Color, string Bone, Vector3 Position);
+
+/// <summary>Something that happens to a player for a while. All values work together with those of other effects.</summary>
+/// <param name="Values">What changes in movement and weapons. Clients calculate with it too.</param>
+public sealed record EffectDescription(double Seconds, EffectValues Values)
+{
+    /// <summary>Name on the screen of the player.</summary>
+    public string Label { get; init; } = "";
+
+    /// <summary>One of <see cref="Icons"/>, or empty.</summary>
+    public string Icon { get; init; } = "";
+    public string Color { get; init; } = "";
+
+    /// <summary>One of <see cref="Views"/>, or empty.</summary>
+    public string View { get; init; } = "";
+
+    /// <summary>Factor for the damage this player does.</summary>
+    public float Damage { get; init; } = 1;
+
+    /// <summary>Factor for the damage this player gets.</summary>
+    public float Taken { get; init; } = 1;
+
+    /// <summary>Health per second, up to the usual maximum.</summary>
+    public float Heal { get; init; }
+
+    public static IReadOnlyList<string> Icons { get; } = ["shield", "health", "speed", "damage", "inverted", "bullet", "spread", "slow", "feather", "big", "small", "ice", "hop", "drunk", "voice"];
+    public static IReadOnlyList<string> Views { get; } = ["drunk"];
 }
 
 /// <param name="Radius">Radius of a ring on the ground, 0 for none.</param>
 /// <param name="Color">Like "#ffb43a", or "team_1" and "team_2" for the color each player has chosen for this team.</param>
 /// <param name="Label">Short text at the place itself.</param>
 /// <param name="Status">Text at the top of the screen.</param>
-public sealed record MarkerDescription(Vector3 Position, float Radius, string Color, string Label, string Status);
+public sealed record MarkerDescription(Vector3 Position, float Radius, string Color, string Label, string Status)
+{
+    /// <summary>The mark moves along with this player. 0 for a fixed place.</summary>
+    public ushort Player { get; init; }
+}
 
 public interface IScriptEntity
 {
@@ -144,6 +203,11 @@ public interface IScriptWorld
 
     void Restart();
 
+    /// <summary>The round is decided: everybody sees its last kill again. Does nothing if there was none or the host does not want it.</summary>
+    void ShowLastKill()
+    {
+    }
+
     int GetTeamScore(int team);
 
     void AddTeamScore(int team, int points);
@@ -162,6 +226,10 @@ public interface IScriptWorld
 
     /// <summary>Open places that are about equally far from the starting points of both sides, the best one first. Always the same ones on the same map.</summary>
     IReadOnlyList<Vector3> FindFairPlaces(int count, float distance, float radius);
+
+    /// <summary>One open place at home for each team, the first team first. Always the same ones on the same map. Empty if there is none.</summary>
+    /// <param name="radius">Meters around the place that should be open.</param>
+    IReadOnlyList<Vector3> FindTeamPlaces(float radius);
 
     /// <summary>Marks a place for everybody: in the world, on the small map and with its distance on the screen. The same id changes it. Returns false if there are too many.</summary>
     bool SetMarker(string id, MarkerDescription marker);

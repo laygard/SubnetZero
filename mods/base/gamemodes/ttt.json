@@ -5,10 +5,13 @@
   "teams": 0,
   "respawn": false,
   "freeWeapons": false,
+  "grenades": true,
+  "rules": { "grenades": 1 },
   "character": "base:raider",
   "drops": true,
   "bots": false,
   "secret": true,
+  "killCam": "roundEnd",
   "corpses": false,
   "script": "gamemodes/ttt.lua",
   "settings": [

@@ -10,6 +10,10 @@ namespace SubnetZero.Core;
 public static class PlayerMovement
 {
     private const float Skin = 0.001f;
+    private const float EyeLiftPerSecond = 5;
+
+    /// <summary>Meters between the lifted eyes and a wall.</summary>
+    private const float EyeRoom = 0.15f;
 
     public static void Step(ref PlayerState state, in PlayerInput input, GameMap map, MovementSettings settings, float deltaSeconds, float speedFactor = 1)
     {
@@ -17,13 +21,14 @@ public static class PlayerMovement
         state.Pitch = input.Pitch;
         UpdateCrouch(ref state, input, map);
 
-        Vector3 wish = state.Frozen ? Vector3.Zero : WishDirection(input);
+        EffectValues effects = state.Effects;
+        Vector3 wish = state.Frozen ? Vector3.Zero : effects.Inverted ? -WishDirection(input) : WishDirection(input);
         // Pulling the legs up in a jump does not slow down.
         float speed = state.Crouching && state.OnGround ? settings.CrouchSpeed
             : input.Buttons.HasFlag(InputButtons.Walk) ? settings.WalkSpeed
             : settings.RunSpeed;
-        speed *= speedFactor * state.Modifiers.Speed;
-        float maxChange = (state.OnGround ? settings.GroundAcceleration : settings.AirAcceleration) * deltaSeconds;
+        speed *= speedFactor * state.Modifiers.Speed * effects.Speed;
+        float maxChange = (state.OnGround ? settings.GroundAcceleration * effects.Grip : settings.AirAcceleration) * deltaSeconds;
         var horizontal = new Vector3(state.Velocity.X, 0f, state.Velocity.Z);
         // In the air, no input means keeping momentum instead of braking.
         if (state.OnGround || wish != Vector3.Zero)
@@ -38,25 +43,53 @@ public static class PlayerMovement
             state.AirJumpsUsed = 0;
         }
 
-        if (jump && state.OnGround)
+        if (state.OnGround && (jump || (effects.Hopping && !state.Frozen)))
         {
-            vertical = settings.JumpSpeed * state.Modifiers.Jump;
+            vertical = settings.JumpSpeed * state.Modifiers.Jump * effects.Jump;
         }
         else if (jump && !state.JumpHeld && state.AirJumpsUsed < state.Modifiers.AirJumps)
         {
             // In the air every jump needs its own key press.
             state.AirJumpsUsed++;
-            vertical = settings.JumpSpeed * state.Modifiers.Jump;
+            vertical = settings.JumpSpeed * state.Modifiers.Jump * effects.Jump;
         }
 
         state.JumpHeld = jump;
-        vertical = MathF.Max(vertical - (settings.Gravity * state.Modifiers.Gravity * deltaSeconds), -settings.MaxFallSpeed);
+        vertical = MathF.Max(vertical - (settings.Gravity * state.Modifiers.Gravity * effects.Gravity * deltaSeconds), -settings.MaxFallSpeed);
         state.Velocity = new Vector3(horizontal.X, vertical, horizontal.Z);
         bool canStep = state.OnGround && vertical <= 0;
         state.OnGround = false;
         MoveSideways(ref state, map, deltaSeconds, canStep);
         MoveAxis(ref state, map, 1, state.Velocity.Y * deltaSeconds);
         StayInside(ref state, map);
+        LiftEyes(ref state, map, effects.Size, deltaSeconds);
+    }
+
+    /// <summary>Whoever is huge looks down on the others, but never through a ceiling.</summary>
+    private static void LiftEyes(ref PlayerState state, GameMap map, float size, float deltaSeconds)
+    {
+        if (size == 1 && state.EyeLift == 0)
+        {
+            return;
+        }
+
+        float usual = state.Height - PlayerState.EyeBelowTop;
+        float wanted = MathF.Max(usual * (size - 1), 0.25f - usual);
+        float lift = state.EyeLift + Math.Clamp(wanted - state.EyeLift, -EyeLiftPerSecond * deltaSeconds, EyeLiftPerSecond * deltaSeconds);
+        if (lift > 0)
+        {
+            Vector3 eye = state.Position + new Vector3(0, usual, 0);
+            var way = new Aabb(eye - new Vector3(EyeRoom, 0, EyeRoom), eye + new Vector3(EyeRoom, lift + EyeRoom, EyeRoom));
+            foreach (MapBox box in map.Boxes)
+            {
+                if (box.Bounds.Overlaps(way))
+                {
+                    lift = Math.Clamp(box.Bounds.Min.Y - EyeRoom - eye.Y, 0, lift);
+                }
+            }
+        }
+
+        state.EyeLift = lift;
     }
 
     /// <summary>With little gravity one could jump over everything, even over the invisible border.</summary>

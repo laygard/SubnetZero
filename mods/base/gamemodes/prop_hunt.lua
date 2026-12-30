@@ -148,6 +148,7 @@ local function end_round(winner)
     game.banner(winner == hiding_team() and "hunt.hiders_win" or "hunt.seekers_win", setting("end_time"))
     each(function(player) player:cover("#000000", 0) end)
     match.phase("round_end", setting("end_time"))
+    match.show_last_kill()
 end
 
 local function check_end()

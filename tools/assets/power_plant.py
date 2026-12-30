@@ -585,7 +585,7 @@ def liquid_tank(low, high):
 def freight_container(low, high, tint, number):
     """Freight container with ribbed walls and doors at one end."""
     x = 0 if high[0] - low[0] > high[2] - low[2] else 2
-    height = high[1] - low[1]
+    height, first = high[1] - low[1], len(mesh.pieces)
     inner = np.array((0.05, 0.05, 0.05))
     mesh.box(low + inner, high - inner, METAL, tint, 0.01, 0.9)
     dark = shade(tint, 0.9)
@@ -597,6 +597,7 @@ def freight_container(low, high, tint, number):
             mesh.box((cx, low[1], cz), (cx + 0.15, high[1], cz + 0.15), METAL, dark, 0.012, 0.9)
             for y in (low[1], high[1] - 0.13):
                 mesh.box((cx - 0.006, y, cz - 0.006), (cx + 0.156, y + 0.13, cz + 0.156), METAL, DARK, 0.01)
+    keep(first)
     for face in around(low, high):
         if face.axis != x:
             count = round((face.end - face.start - 0.4) / 0.28)
@@ -630,7 +631,7 @@ def generator_set(low, high, tint=YELLOW):
     """Emergency generator in its housing: louvres, a control panel, doors and an exhaust on the roof."""
     x = 0 if high[0] - low[0] > high[2] - low[2] else 2
     mesh.box(low, (high[0], 0.22, high[2]), METAL, BLACK, 0.02, 1.2, skip=("-y",))
-    mesh.box((low[0] + 0.03, 0.2, low[2] + 0.03), (high[0] - 0.03, high[1] - 0.12, high[2] - 0.03), METAL, tint, 0.03, 0.9)
+    mesh.box((low[0] + 0.03, 0.15, low[2] + 0.03), (high[0] - 0.03, high[1] - 0.06, high[2] - 0.03), METAL, tint, 0.03, 0.9)
     mesh.box((low[0], high[1] - 0.14, low[2]), high, METAL, shade(tint, 0.82), 0.03, 0.9)
     for face in around(low, high):
         length = face.end - face.start
@@ -664,13 +665,14 @@ def generator_set(low, high, tint=YELLOW):
 def oil_transformer(low, high):
     """Large transformer that fills its box: fins on the long sides, a control box at the front."""
     x = 0 if high[0] - low[0] > high[2] - low[2] else 2
-    tint = (128, 148, 138)
+    tint, first = (128, 148, 138), len(mesh.pieces)
     mesh.box(low, (high[0], 0.2, high[2]), CONCRETE, (210, 206, 198), 0.02, 1.0, skip=("-y",))
     inner = np.full(3, 0.14)
     inner[1] = 0
     inner[x] = 0.06
     mesh.box(low + inner + (0, 0.18, 0), high - inner - (0, 0.05, 0), METAL, tint, 0.02, 0.8)
     mesh.box((low[0], high[1] - 0.16, low[2]), high, METAL, shade(tint, 0.9), 0.03, 0.8)
+    keep(first)
     for face in around(low, high):
         if face.axis != x:
             groups = 4
@@ -1141,6 +1143,7 @@ def street():
 def surroundings():
     """What can be seen behind the barriers. The sun comes from the south west, so nothing tall stands there."""
     mesh.group = "far"
+    out.seam(*SIZE)
     # Upper part of the turbine hall
     low, high = np.array((-HALL, 6.9, -56.0)), np.array((HALL, 13.5, -32.55))
     mesh.box(low, high, CLADDING, (176, 192, 200), 0, 3, skip=("-y",))
@@ -1155,6 +1158,8 @@ def surroundings():
     for side in ("-x", "+x"):
         face = Face(np.array((-HALL, 0.0, -56.0)), np.array((HALL, 13.5, -32.4)), side)
         face.flat(face.start, 0, face.end, 7, 0, CLADDING, (176, 192, 200), 3)
+        # Behind the joint between this side and the end of the front, which is not quite straight
+        face.flat(-32.9, 0, -32.1, 7, -0.03, CLADDING, (140, 152, 160))
         face.box(face.start, 0, face.end, 1.0, 0, 0.1, CONCRETE, (206, 200, 190), 0, 6)
         for y in (3.6, 6.9, 12.9):
             face.box(face.start, y, face.end, y + 0.2, 0, 0.12, METAL, (84, 104, 124), 0, 6)

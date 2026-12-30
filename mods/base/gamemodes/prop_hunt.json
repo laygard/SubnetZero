@@ -5,8 +5,10 @@
   "teams": 2,
   "respawn": false,
   "freeWeapons": false,
+  "grenades": false,
   "character": "base:raider",
   "bots": false,
+  "killCam": "roundEnd",
   "script": "gamemodes/prop_hunt.lua",
   "settings": [
     { "id": "rounds", "nameKey": "setting.rounds", "default": 6, "min": 1, "max": 100 },
