@@ -43,6 +43,8 @@ internal static class EffectMaterials
         uniform vec2 cells = vec2(5.0, 5.0);
         uniform float softness = 0.5;
         uniform float upright = 0.0;
+        // Share of the height over which something upright grows out of the ground.
+        uniform float root = 0.36;
         // Burnt-out fire turns from black to this gray.
         uniform float ash = 0.0;
         uniform vec2 ash_moments = vec2(0.55, 0.85);
@@ -79,7 +81,7 @@ internal static class EffectMaterials
             vec4 color = mix(vec4(now.rgb * now.a, now.a), vec4(next.rgb * next.a, next.a), number - first);
             float shown = state.z * beside_middle(SCREEN_UV, VIEWPORT_SIZE) * clamp(room_behind(SCREEN_UV, own, INV_PROJECTION_MATRIX) / softness, 0.0, 1.0) * smoothstep(0.1, 0.6, -own);
             if (upright > 0.5) {
-                shown *= smoothstep(0.02, 0.36, 1.0 - UV.y);
+                shown *= smoothstep(0.02, root, 1.0 - UV.y);
             }
             float heat = smoothstep(0.35, 1.0, max(color.r, color.g));
             color.rgb = mix(color.rgb, max(color.rgb, vec3(ash * color.a)), smoothstep(ash_moments.x, ash_moments.y, state.x));
@@ -127,6 +129,7 @@ internal static class EffectMaterials
     private static ShaderMaterial? m_Explosion;
     private static ShaderMaterial? m_Smoke;
     private static ShaderMaterial? m_Spray;
+    private static ShaderMaterial? m_Fountain;
     private static ShaderMaterial? m_OwnSmoke;
     private static ShaderMaterial? m_Flames;
     private static ShaderMaterial? m_Flash;
@@ -139,6 +142,9 @@ internal static class EffectMaterials
 
     /// <summary>Water in the air: white all through, without the dark folds of smoke.</summary>
     public static ShaderMaterial Spray => m_Spray ??= CreateSpray();
+
+    /// <summary>Water shoots up in strands and falls back, stands on the water.</summary>
+    public static ShaderMaterial Fountain => m_Fountain ??= CreateFountain();
 
     /// <summary>Of the own barrel: never where the player aims.</summary>
     public static ShaderMaterial OwnSmoke => m_OwnSmoke ??= Puffs("smoke", 8, 8, 0.1f, clear: true);
@@ -177,6 +183,13 @@ internal static class EffectMaterials
         var material = new ShaderMaterial { Shader = m_FlashShader ??= new Shader { Code = FlashCode } };
         material.SetShaderParameter("picture", Picture("muzzle"));
         material.SetShaderParameter("clear_middle", clear ? 1f : 0f);
+        return material;
+    }
+
+    private static ShaderMaterial CreateFountain()
+    {
+        ShaderMaterial material = Puffs("fountain", 8, 4, 0.15f, upright: true);
+        material.SetShaderParameter("root", 0.05f);
         return material;
     }
 
