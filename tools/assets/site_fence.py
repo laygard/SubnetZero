@@ -311,7 +311,7 @@ def steel_pictures(folder):
 def foot_pictures(folder):
     size = (512, 512)
     colour = photo(folder, "granular_concrete", size, 0.5)
-    colour = colour * (0.46 / colour.mean()) * np.array((1.0, 0.985, 0.95)) * (1 + 0.1 * noise(size, 30, 8)[..., None])
+    colour = colour * (0.33 / colour.mean()) * np.array((1.0, 0.985, 0.95)) * (1 + 0.1 * noise(size, 30, 8)[..., None])
     stain = np.clip(noise(size, 14, 9) - 0.6, 0, 1)[..., None] * 0.4
     colour = colour * (1 - stain * 0.6)
     grain = np.asarray(Image.open(os.path.join(folder, "polyhaven-granular_concrete-nor_gl.jpg")).convert("RGB"), float) / 255
@@ -345,7 +345,7 @@ def tarp_pictures(folder, colour, seed=3):
     seam = np.exp(-((hem - 33) / 1.6) ** 2) * (np.sin((x + y) * mm * 2 * math.pi / 9) > -0.3)
     height -= seam * 1.6
     base = np.array(colour, float) / 255
-    fade = 1 + 0.10 * noise(size, 120, seed + 40) + 0.05 * noise(size, 26, seed + 41)
+    fade = 1 + 0.06 * noise(size, 120, seed + 40) + 0.05 * noise(size, 26, seed + 41)
     picture = base * (fade * (1 + 0.55 * (linen - 1)))[..., None]
     picture *= (1 - 0.13 * band + 0.10 * seam)[..., None]
     # Sun bleaches the top, wear lies on the creases
