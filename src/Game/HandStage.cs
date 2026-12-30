@@ -72,8 +72,13 @@ public sealed partial class HandStage(ModContent content, string folder, IReadOn
         {
             m_Head.Fov = Setting("--fov", 85);
             m_Views[0].Size = new Vector2I((int)Setting("--width", 1260), (int)Setting("--height", 540));
-            m_Views.Skip(1).ToList().ForEach(view => view.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled);
+            m_Views.Skip(OS.GetCmdlineUserArgs().Contains("--figure") ? 3 : 1).ToList().ForEach(view => view.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled);
             m_At = Setting("--at", -1);
+            if (Array.IndexOf(OS.GetCmdlineUserArgs(), "--map") is >= 0 and int at)
+            {
+                OpenMap(OS.GetCmdlineUserArgs()[at + 1]);
+            }
+
             RunMoves();
             return;
         }
