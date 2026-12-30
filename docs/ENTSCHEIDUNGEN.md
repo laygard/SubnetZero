@@ -23,6 +23,11 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Schild: Treffer | Der Server prüft die gedrehte Fläche. Figur, eigene Sicht und Treffer benutzen dieselbe Rechnung | Eine Kugel bleibt genau dort stecken, wo man den Schild sieht. |
 | Schild: Fenster | Bekommt Risse, bricht aber nie heraus | Schlechtere Sicht ist Nachteil genug, und niemand stirbt durch ein Loch, das er nicht sieht. |
 | Schild: Menü | Bei den Maschinengewehren | Die Seite für Nahkampf hat schon alle neun Ziffern. |
+| Laden: Aufteilung | Dateien werden im Hintergrund gelesen, der Rest läuft in kleinen Schritten von höchstens etwa 7 ms je Bild | Vorher entstand alles in einem Bild, und der Bildschirm stand dabei mehrere Sekunden still. |
+| Laden: Prozent | Zählt nur fertige Dateien, Kästen und Gegenstände. Beim Verbinden läuft statt Prozent ein Licht | Niemand weiß, wann ein Server antwortet. |
+| Laden: Bereit | Der Server erfährt erst nach dem Aufbau der Map, dass jemand bereit ist | Niemand steht herum und wird abgeschossen, während er noch lädt. |
+| Laden: Map-Modelle | Bleiben nach einem Mapwechsel nicht im Speicher | Jedes braucht samt Bildern viel Grafikspeicher. Beim nächsten Mal liest das Spiel sie im Hintergrund neu. |
+| Laden: Esc | Bricht beim Beitreten ab. Beim Mapwechsel öffnet es das Menü | Der Host würde sonst mit einer Taste das Spiel aller beenden. |
 
 ## Phase 13: Version 0.12.0
 

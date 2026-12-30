@@ -38,6 +38,11 @@ public sealed partial class AutoTest
         GameClient? client = m_Main.Session?.Client;
         string wanted = m_LoadingStep == 2 ? LoadingNextMap : LoadingMap;
         bool playing = m_Main.IsPlaying && client!.Life != 0 && client.Map.Id == wanted;
+        if (m_Main.Session?.LoadingProgress > 0.6f && m_LoadingStep is 1 or 2)
+        {
+            Screenshot(m_LoadingStep == 1 ? "map" : "change");
+        }
+
         switch (m_LoadingStep)
         {
             case 0 when m_Time > 1.5:
@@ -109,7 +114,7 @@ public sealed partial class AutoTest
         ("behind the first picture", main => main.Session is { IsLoading: true, Client.Status: ClientStatus.Connected }),
     ];
 
-    private bool IsBackInMenu() => m_Main.Session is null && !m_Main.Connecting.Visible && m_Main.Menu.IsOpen;
+    private bool IsBackInMenu() => m_Main.Session is null && !m_Main.Connecting.Visible && m_Main.Menu.IsOpen && !GetViewport().Disable3D;
 
     private void BeginLoadingStep()
     {

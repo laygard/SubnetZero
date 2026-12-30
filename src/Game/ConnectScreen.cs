@@ -92,6 +92,7 @@ public sealed partial class ConnectScreen : Control
     private Task<MapPicture>? m_Drawing;
     private string? m_PictureOf;
     private GameMap? m_PlanOf;
+    private (GameMap? Map, string? Mode, ModContent? Content) m_Asked;
     private float m_PictureAge = PictureSeconds;
     private float m_Time;
     private float m_FadeLeft;
@@ -284,6 +285,12 @@ public sealed partial class ConnectScreen : Control
     /// <summary>Starts reading the picture and the plan of another map.</summary>
     private void Ask()
     {
+        if (m_Asked == (m_View.Map, m_View.Mode?.Id, m_View.Content))
+        {
+            return;
+        }
+
+        m_Asked = (m_View.Map, m_View.Mode?.Id, m_View.Content);
         string? file = m_View.Map is GameMap map && m_View.Content is ModContent content ? FindPicture(map, content) : null;
         if (file != m_PictureOf)
         {
@@ -295,15 +302,10 @@ public sealed partial class ConnectScreen : Control
         {
             m_PlanOf = m_View.Map;
             m_Plan.Map = null;
-            m_Drawing = m_View.Map is null ? null : Task.Run(() => MapPicture.Of(m_View.Map));
+            m_Drawing = m_PlanOf is GameMap plan ? Task.Run(() => MapPicture.Of(plan)) : null;
         }
 
-        bool sites = m_View.Mode is not null && m_View.Content is not null && UsesSites(m_View.Mode, m_View.Content);
-        if (m_Plan.ShowsSites != sites)
-        {
-            m_Plan.ShowsSites = sites;
-            m_Plan.QueueRedraw();
-        }
+        m_Plan.ShowsSites = m_View.Mode is not null && m_View.Content is not null && UsesSites(m_View.Mode, m_View.Content);
     }
 
     private void TakePictures()
