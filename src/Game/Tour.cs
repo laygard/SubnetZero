@@ -97,6 +97,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("tracks", new(32.7f, 1.65f, 28), new(30.4f, 2, 0)),
             ("yard", new(9.8f, 1.65f, 17.6f), new(-6, 2.2f, -4)),
             ("hatch", new(-10.6f, 1.65f, -6.4f), new(-15, 1.9f, -6.7f)),
+            ("panes", new(20.6f, 3.3f, 16.9f), new(19, 2.9f, 18.3f)),
             ("store", new(-17.6f, 1.65f, -18.4f), new(-33, 2, -7)),
             ("packing", new(-34.4f, 1.65f, 19), new(-20, 2.2f, 14)),
             ("signalbox", new(0.8f, 4.45f, 4), new(-7, 3.8f, -9)),
