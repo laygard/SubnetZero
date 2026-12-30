@@ -40,6 +40,9 @@ public sealed class KillClipPlayback
     /// <summary>Whether the victim has already been hit.</summary>
     public bool IsAfterKill => TickNow >= m_Clip.KillTick;
 
+    /// <summary>Negative before it.</summary>
+    public float SecondsAfterKill => (float)((TickNow - m_Clip.KillTick) / m_Clip.TickRate);
+
     private double Frame => Seconds * (double)m_Clip.TickRate / m_Clip.Step;
 
     private double TickNow => m_Clip.FirstTick + (Frame * m_Clip.Step);
