@@ -155,6 +155,12 @@ Granaten gibt es überall außer in Prop Hunt und Gun Game.
 
 Der Host stellt die Zahl unter **Regeln → Spieler** ein. Bei 0 gibt es nirgends welche. Gesperrte Granaten bleiben gesperrt.
 
+### Wände sprengen und durch Holz schießen
+
+- An vielen Stellen brechen Wände und manche Decken durch Explosionen auf: erst Risse und ein Guckloch, dann ein Durchgang. Blech und Holz halten weniger aus als Beton. In der nächsten Runde ist alles wieder ganz.
+- Kugeln gehen durch Holzkisten und verlieren dabei Schaden. Schwache Waffen bleiben stecken.
+- Der Host schaltet das Sprengen unter **Regeln** mit „Zerstörbare Wände“ ab.
+
 ### Stärke der Bots
 
 Pillermann, leicht, mittel, schwer, Hardcore oder gemischt. „Pillermann“ reagiert sehr langsam, schießt selten und trifft fast nie. In „gemischt“ kommen Pillermann und Hardcore nicht vor.

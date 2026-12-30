@@ -2,6 +2,17 @@
 
 Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 
+## Phase 16: Version 0.14.0
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Zerstörbare Wände: Stellen | Feste Stellen je Map statt überall | Jeder neue Weg ist geprüft: Boden auf beiden Seiten, Platz zum Durchgehen und kein Blick unter die Map. |
+| Zerstörbare Wände: Netz | Der Server schickt nur die Stufe jeder Stelle. Die Form folgt aus Ort und Variante | Alle sehen dasselbe Loch, und es kostet fast keine Daten. |
+| Zerstörbare Wände: Zwei Stufen | Erst Risse und Guckloch, dann der Durchgang | Wer dahinter steht, ist gewarnt. |
+| Zerstörbare Wände: Kollision | Das Loch zum Durchgehen ist nie größer als das sichtbare | Niemand läuft durch etwas, das wie Wand aussieht. |
+| Zerstörbare Wände: Schutt | Nur zum Ansehen, höchstens knöchelhoch im Durchgang | Niemand bleibt hängen, und Bots brauchen keinen Umweg. |
+| Durch Holz schießen | Kisten sind hohl, die Kugel verliert Schaden an zwei Brettern | Eine Kiste ist Sichtschutz, aber keine sichere Deckung. |
+
 ## Phase 15: Version 0.13.0
 
 | Thema | Entscheidung | Grund |
