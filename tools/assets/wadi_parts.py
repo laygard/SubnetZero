@@ -661,7 +661,7 @@ def sacks(low, high, rng):
     layers = max(2, round(size[1] / 0.27))
     tall = size[1] / layers
     mesh.box(low + 0.1, high - 0.1, "cloth", (92, 80, 62), 0, None, ("-y",))
-    turn, along = np.meshgrid(np.linspace(0, 2 * math.pi, 11), np.linspace(-1, 1, 7), indexing="ij")
+    turn, along = np.meshgrid(np.linspace(0, 2 * math.pi, 10), np.linspace(-1, 1, 6), indexing="ij")
     for k in range(layers):
         axis = 0 if k % 2 else 2
         across, number = 2 - axis, max(1, round(size[axis] / 0.62))

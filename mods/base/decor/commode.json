@@ -1,0 +1,8 @@
+{
+  "id": "base:commode",
+  "nameKey": "prop.commode",
+  "model": "assets/props/commode.glb",
+  "size": [1.023, 1.03, 0.494],
+  "health": 110,
+  "material": "wood"
+}

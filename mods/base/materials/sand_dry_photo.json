@@ -1,0 +1,11 @@
+{
+  "id": "base:sand_dry_photo",
+  "surface": "sand",
+  "albedo": "assets/textures/sand_photo_albedo.ktx2",
+  "normal": "assets/textures/sand_photo_normal.ktx2",
+  "orm": "assets/textures/sand_photo_orm.ktx2",
+  "scatter": true,
+  "meters": 2.1,
+  "worn": "base:dry_ground_photo",
+  "wornShare": 0.45
+}

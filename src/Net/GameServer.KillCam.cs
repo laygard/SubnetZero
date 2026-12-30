@@ -122,7 +122,8 @@ public sealed partial class GameServer
 
         var kill = new KillRecord(
             Tick, killer.PlayerId, killer.Name, killer.Team, victim.PlayerId, victim.Name, victim.Team,
-            weaponId is null ? byte.MaxValue : m_Weapons.NumberOf(weaponId), zone == HitZone.Head, killer.Alive ? killer.Life : null);
+            weaponId is null ? byte.MaxValue : m_Weapons.NumberOf(weaponId), zone == HitZone.Head, killer.Alive ? killer.Life : null,
+            (ushort)(killer.Alive ? Math.Clamp(killer.Health, 0, ushort.MaxValue) : 0), Vector3.Distance(killer.State.Position, victim.State.Position));
         if (KillCamRules.AtTheEnd(m_Mode, Settings.KillCam))
         {
             m_LastKill = kill;
@@ -270,7 +271,7 @@ public sealed partial class GameServer
         {
             Killer = kill.Killer, KillerName = kill.KillerName, KillerTeam = kill.KillerTeam,
             Victim = kill.Victim, VictimName = kill.VictimName, VictimTeam = kill.VictimTeam,
-            Weapon = kill.Weapon, Headshot = kill.Headshot, Final = final,
+            Weapon = kill.Weapon, Headshot = kill.Headshot, KillerHealth = kill.KillerHealth, Distance = kill.Distance, Final = final,
             TickRate = Settings.TickRate, Step = Settings.SnapshotEveryTicks, FirstTick = frames[0].Tick, KillTick = kill.Tick,
             Views = views, Players = players,
             Things = frames.SelectMany(frame => frame.Things).DistinctBy(thing => thing.Entity).Take(byte.MaxValue)
@@ -365,7 +366,7 @@ public sealed partial class GameServer
 
     /// <param name="KillerLife">Null if the killer was already dead.</param>
     private sealed record KillRecord(
-        uint Tick, ushort Killer, string KillerName, byte KillerTeam, ushort Victim, string VictimName, byte VictimTeam, byte Weapon, bool Headshot, uint? KillerLife)
+        uint Tick, ushort Killer, string KillerName, byte KillerTeam, ushort Victim, string VictimName, byte VictimTeam, byte Weapon, bool Headshot, uint? KillerLife, ushort KillerHealth, float Distance)
     {
         public IReadOnlyList<ReplayFrame>? Frames { get; set; }
         public IReadOnlyList<(uint Tick, GameEvent Event)>? Events { get; set; }

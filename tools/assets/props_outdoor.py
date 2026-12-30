@@ -8,6 +8,8 @@ import os
 import random
 import sys
 
+import numpy as np
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from modeling import *  # noqa: E402,F403
 from props import main, moved, softly, turned  # noqa: E402
@@ -153,16 +155,60 @@ def beach_chair(m):
     return parts
 
 
+def terry(path, thick, half, material, band, rng, soft=0.004):
+    """Thick soft cloth: a line of points (y, z) seen from the side, half as wide to the left as to the right. band: material of the woven stripes."""
+    line = np.array(path, dtype=float)
+    way = np.gradient(line, axis=0)
+    way /= np.linalg.norm(way, axis=1)[:, None]
+    out = np.stack([-way[:, 1], way[:, 0]], 1) * thick / 2
+    # The ends of the cloth are round, too.
+    outline = np.concatenate([line + out, [line[-1] + way[-1] * thick * 0.3], (line - out)[::-1], [line[0] - way[0] * thick * 0.3]])
+    middle, count = np.concatenate([line, line[-1:], line[::-1], line[:1]]), len(outline)
+    bm = bmesh.new()
+    loops = []
+    places = [-1.0, -0.985, -0.84, -0.72, -0.3, 0.3, 0.72, 0.84, 0.985, 1.0]
+    for x in places:
+        thin = 0.45 if abs(x) == 1 else 0.86 if 0.72 <= abs(x) <= 0.84 else 1.0
+        ring = middle + (outline - middle) * thin + (rng.uniform(-soft, soft), 0)
+        loops.append([bm.verts.new((x * half, y, z)) for y, z in ring])
+    for k, (a, b) in enumerate(zip(loops, loops[1:])):
+        for i in range(count):
+            j = (i + 1) % count
+            bm.faces.new((a[i], a[j], b[j], b[i])).material_index = 1 if k in (2, 6) else 0
+    bm.faces.new(loops[0])
+    bm.faces.new(loops[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    mesh = bpy.data.meshes.new("terry")
+    bm.to_mesh(mesh)
+    bm.free()
+    for face in mesh.polygons:
+        face.use_smooth = len(face.vertices) == 4
+    mesh.materials.append(material)
+    mesh.materials.append(band)
+    item = bpy.data.objects.new("terry", mesh)
+    bpy.context.scene.collection.objects.link(item)
+    return [item]
+
+
 def towels(m):
-    """Folded towels on top of each other, the uppermost one rolled up."""
+    """Folded towels on top of each other, the uppermost one rolled up. The folds look to the front."""
     parts, z = [], 0.0
     rng = random.Random(3)
+    layer = 0.0212
     for i, name in enumerate(("towel_b", "towel_a", "towel_c", "towel_b", "towel_a")):
+        deep, path = 0.139 - 0.004 * i, []
+        # Three layers of one piece, it turns around at the front and at the back.
         for k in range(3):
-            w, d = 0.44 - 0.012 * i - 0.006 * k, 0.3 - 0.008 * i
-            parts += at([box((0, rng.uniform(-0.004, 0.004), z + 0.0115), (w, d, 0.022), m[name], 0.009, 0, 2)], turn=rng.uniform(-3, 3) + (i % 2) * 4)
-            z += 0.0212
-    parts += moved([turned([(-0.17, 0.02), (-0.168, 0.05), (0.168, 0.05), (0.17, 0.02)], m["towel_c"], sides=24)], Matrix.Translation((0, 0, z + 0.048)) @ Matrix.Rotation(math.radians(90), 4, "Y"))
+            s, high = 1 if k % 2 == 0 else -1, z + layer * (k + 0.5)
+            path += [(-s * (deep - 0.012), high), (0, high - 0.0012), (s * (deep - 0.012), high)]
+            if k < 2:
+                path += [(s * (deep - 0.012 + 0.0106 * math.sin(a)), high + layer / 2 * (1 - math.cos(a))) for a in (math.pi * j / 5 for j in range(1, 5))]
+        parts += at(terry(path, layer * 0.96, 0.22 - 0.006 * i, m[name], m["towel_b" if name != "towel_b" else "towel_a"], rng), turn=rng.uniform(-3, 3) + (i % 2) * 4)
+        z += layer * 3
+    # Rolled up: one can see its windings from the side.
+    turns = 3.2
+    coil = [(math.cos(a) * r, z + 0.049 - math.sin(a) * r) for a, r in ((2 * math.pi * turns * t, 0.006 + 0.036 * t) for t in (k / 38 for k in range(39)))]
+    parts += terry(coil, 0.0118, 0.17, m["towel_c"], m["towel_b"], rng, 0.001)
     return parts
 
 
@@ -267,7 +313,7 @@ def crate_fruit(m):
 def crate_fish(m):
     """Fish on ice."""
     parts, rng = _open_crate(m, 0.6, 0.4, 0.18), random.Random(12)
-    parts.append(wavy([lambda a: (0.27 * math.copysign(abs(math.cos(a)) ** 0.3, math.cos(a)), 0.175 * math.copysign(abs(math.sin(a)) ** 0.3, math.sin(a)), 0.1), lambda a: (0.2 * math.cos(a), 0.13 * math.sin(a), 0.128), lambda a: (0.03 * math.cos(a), 0.03 * math.sin(a), 0.135)], m["vinyl_light"], 28, "ice"))
+    parts.append(wavy([lambda a: (0.286 * math.copysign(abs(math.cos(a)) ** 0.3, math.cos(a)), 0.188 * math.copysign(abs(math.sin(a)) ** 0.3, math.sin(a)), 0.1), lambda a: (0.2 * math.cos(a), 0.13 * math.sin(a), 0.128), lambda a: (0.03 * math.cos(a), 0.03 * math.sin(a), 0.135)], m["vinyl_light"], 28, "ice"))
     for i in range(7):
         length, x = rng.uniform(0.27, 0.32), (i - 3) * 0.075
         body = [wavy([(lambda a, y=y, w=w, h=h: (w * math.cos(a), y * length, h * math.sin(a))) for y, w, h in ((-0.5, 0.004, 0.006), (-0.44, 0.016, 0.022), (-0.3, 0.024, 0.036), (-0.05, 0.026, 0.04), (0.2, 0.017, 0.026), (0.36, 0.007, 0.012), (0.4, 0.005, 0.014), (0.5, 0.003, 0.04))], m["fish"], 14, "fish")]

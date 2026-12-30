@@ -1,0 +1,10 @@
+{
+  "id": "base:paving_photo",
+  "steps": "stone",
+  "albedo": "assets/textures/paving_photo_albedo.ktx2",
+  "normal": "assets/textures/paving_photo_normal.ktx2",
+  "orm": "assets/textures/paving_photo_orm.ktx2",
+  "height": "assets/textures/paving_photo_height.jpg",
+  "depth": 0.02,
+  "meters": 2.8
+}

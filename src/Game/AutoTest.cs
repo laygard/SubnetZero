@@ -14,7 +14,7 @@ namespace SubnetZero.Game;
 /// "tour" shows the arena with several simulated players and takes pictures, "tactical" a round of the tactical mode,
 /// "gungame" bots in that mode and "armory" the newer weapons, "fun" those of the mod, "ttt", "prophunt", "hill" and "flag" those modes, "effects" the power-ups and what they do.
 /// "mods" agrees to the mod in C# from --code-mod and changes to it while a match is running.
-/// Start with: godot -- --autotest host|join|tour|tactical|gungame|armory|fun|ttt|prophunt|hill|flag|effects|killcam|shield|mods|freibad|karawanserei|fischerdorf|switch|wadi|manage|loading [--screenshots folder]
+/// Start with: godot -- --autotest host|join|tour|tactical|gungame|armory|fun|ttt|prophunt|hill|flag|effects|killcam|shield|mods|freibad|karawanserei|fischerdorf|switch|wadi|pegelturm|borgo|freight_yard|manage|loading [--screenshots folder]
 /// </summary>
 public sealed partial class AutoTest : Node
 {
@@ -46,7 +46,9 @@ public sealed partial class AutoTest : Node
     private AutoTest(Main main, string role, string? screenshotFolder)
     {
         m_Role = role;
-        m_Tour = role is "tour" or "tactical" or "gungame" or "armory" or "fun" or "ttt" or "prophunt" or "hill" or "flag" or "effects" or "killcam" or "shield" or "grenades" || Tour.MapViews.ContainsKey(role) ? new Tour(main, isShort: Argument("--short") is not null, role) : null;
+        // It only measures. Without a graphics card drawing would hide everything else.
+        RenderingServer.RenderLoopEnabled = role != "blast" || RenderingServer.GetCurrentRenderingMethod() != "gl_compatibility";
+        m_Tour = role is "tour" or "tactical" or "gungame" or "armory" or "fun" or "ttt" or "prophunt" or "hill" or "flag" or "effects" or "killcam" or "shield" or "grenades" or "walls" or "leftovers" or "glass" or "blast" || Tour.MapViews.ContainsKey(role) ? new Tour(main, isShort: Argument("--short") is not null, role) : null;
         m_Main = main;
         m_Hosting = role == "host";
         m_ScreenshotFolder = screenshotFolder;
@@ -57,7 +59,7 @@ public sealed partial class AutoTest : Node
         PlayerName = m_Hosting ? "Hosti" : "Gast",
         HostName = "Autotest",
         Language = "de",
-        Quality = Argument("--quality") switch { "high" or "medium" => 1, _ => 0 },
+        Quality = Argument("--quality") switch { "ultra" or "high" or "medium" => 1, _ => 0 },
         HostMode = m_Role == "manage" ? "base:team_deathmatch" : m_Tour is null ? "base:deathmatch" : m_Role switch { "tactical" or "armory" => "base:tactical", "gungame" => "base:gungame", "ttt" => "base:ttt", "prophunt" => "base:prop_hunt", "hill" => "base:king_of_the_hill", "flag" => "base:capture_the_flag", "killcam" or "shield" or "grenades" => "base:deathmatch", _ => "base:team_deathmatch" },
         HostMap = m_Role == "manage" ? "base:arena" : m_Role == "loading" ? LoadingMap : m_Tour is null ? "base:testhall" : Argument("--map") ?? (Tour.MapViews.ContainsKey(m_Role) ? $"base:{m_Role}" : m_Role is "tactical" or "armory" ? "base:power_plant" : "base:arena"),
         HostRules = m_Role switch
@@ -75,7 +77,7 @@ public sealed partial class AutoTest : Node
             "ttt" => new() { ["base:ttt"] = new() { Values = new() { ["prepare_time"] = 12 } } },
             _ => [],
         },
-        HostBots = m_Role switch { "tactical" => 10, "gungame" => 7, "hill" or "flag" => 9, "effects" => 6, "killcam" => 7, "loading" => 7, "mods" => 3, "manage" => 4, _ => 0 },
+        HostBots = m_Role switch { "blast" => 15, "tactical" => 10, "gungame" => 7, "hill" or "flag" => 9, "effects" => 6, "killcam" => 7, "loading" => 7, "mods" => 3, "manage" => 4, _ => 0 },
         HostKillLimit = m_Tour is null && m_Role is not ("mods" or "manage" or "loading") ? 1 : 30,
         // Only the host switches these on. The guest has to get everything from the host.
         Mods = m_Role == "fun" ? ["fun"] : m_Hosting || m_Tour is not null ? ["example_weapon", "example_skin", "example_character", "example_double_jump", "example_map"] : [],
@@ -108,6 +110,9 @@ public sealed partial class AutoTest : Node
 
         return new AutoTest(main, arguments[index + 1], Argument("--screenshots"));
     }
+
+    /// <summary>Leaves something out to measure what it costs. Only in tests, a player without hedges would see everybody.</summary>
+    internal static bool Switch(string name) => OS.GetCmdlineUserArgs() is string[] arguments && arguments.Contains("--autotest") && arguments.Contains(name);
 
     internal static string? Argument(string name)
     {

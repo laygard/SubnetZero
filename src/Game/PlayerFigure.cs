@@ -46,11 +46,13 @@ public sealed partial class PlayerFigure : Node3D
     private static readonly Dictionary<string, float> m_ClipSpeeds = new() { ["walk"] = 1.42f, ["run"] = 3.71f, ["crouch_walk"] = 1.28f };
 
     /// <summary>These bones follow the weapon, all others follow the movement.</summary>
+    private static readonly Dictionary<string, StringName> m_ClipNames = [];
+
     private static readonly string[] m_UpperBones = ["chest", "shoulder", "upper_arm", "lower_arm", "hand", "weapon"];
 
     private readonly ModAssets m_Assets;
     private readonly Label3D m_Name = new() { Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FontSize = 40, PixelSize = 0.0028f };
-    private readonly Footsteps m_Steps = new();
+    private readonly StepCounter m_Steps = new();
     private readonly FigureRole m_Role;
     private readonly Node3D m_Hand = new();
     private readonly List<Decal> m_Stains = [];
@@ -93,6 +95,12 @@ public sealed partial class PlayerFigure : Node3D
     /// <summary>A foot touches the ground.</summary>
     public event Action<PlayerFigure>? Stepped;
 
+    /// <summary>After a jump or a fall, with its height in meters.</summary>
+    public event Action<PlayerFigure, float>? Landed;
+
+    /// <summary>Says what is below the feet. Without it nothing is heard of the figure.</summary>
+    public Func<Vector3, Footing>? Ground { get; set; }
+
     /// <summary>True as long as the player is alive.</summary>
     public bool Lives { get; private set; }
 
@@ -106,12 +114,15 @@ public sealed partial class PlayerFigure : Node3D
 
     public Vector3 NextMuzzle() => HeldWeapon is { } weapon && weapon.IsInsideTree() ? weapon.ToGlobal(weapon.NextMuzzle()) : GlobalPosition + new Vector3(0, 1.4f, 0);
 
+    /// <summary>Only for pictures: this share of a blow, whatever the time says.</summary>
+    public float? FixedBlow { set => m_Blow?.Fix(value); }
+
     /// <summary>A stab or a blow with the weapon in the hand.</summary>
     public void ShowBlow(Weapon weapon)
     {
         if (weapon.Shield is null)
         {
-            m_Blow?.Start(weapon.Swing, 60 / weapon.FireRateRpm);
+            m_Blow?.Start(weapon);
         }
         else
         {
@@ -155,9 +166,21 @@ public sealed partial class PlayerFigure : Node3D
 
         ShowDisguise(disguise);
         Vector3 position = WorldView.ToGodot(player.Position);
-        if (Lives && m_Steps.Move(m_LastPosition, position, player.Crouching, delta))
+        if (Lives && Ground is not null)
         {
-            Stepped?.Invoke(this);
+            (bool step, float fall) = m_Steps.Move(WorldView.ToCore(m_LastPosition), WorldView.ToCore(position), player.Crouching, delta, Ground(position));
+            if (step)
+            {
+                Stepped?.Invoke(this);
+            }
+            else if (fall > 0)
+            {
+                Landed?.Invoke(this, fall);
+            }
+        }
+        else
+        {
+            m_Steps.Reset();
         }
 
         m_LastPosition = Lives ? m_LastPosition : position;
@@ -329,7 +352,7 @@ public sealed partial class PlayerFigure : Node3D
         m_Blow = new BlowModifier();
         skeleton.AddChild(m_Blow);
         // Last, because the hands have to find the weapon wherever the others have moved it.
-        m_Hold = new FigureHold();
+        m_Hold = new FigureHold { Blow = m_Blow };
         skeleton.AddChild(m_Hold);
         int bone = skeleton.FindBone("weapon");
         if (bone < 0)
@@ -456,19 +479,25 @@ public sealed partial class PlayerFigure : Node3D
 
         // Characters of older mods do not have the poses for pairs, compact weapons and blades.
         string hold = slot == BladeSlot ? "hold_melee" : HeldWeapon?.LeftMuzzle is not null ? "hold_dual" : !longWeapon ? "hold_short" : HeldWeapon?.SupportHand is { Z: > -CompactReach } ? "hold_compact" : "hold_long";
-        Play(m_Upper, m_Upper?.HasAnimation(hold) == true ? hold : longWeapon ? "hold_long" : "hold_short", 0.2, 1);
+        Play(m_Upper, m_Upper?.HasAnimation(NameOf(hold)) == true ? hold : longWeapon ? "hold_long" : "hold_short", 0.2, 1);
     }
+
+    /// <summary>
+    /// The engine would make a name out of every text again. For all figures in every picture these are thousands in a second, and
+    /// cleaning them up stops the game for a moment.
+    /// </summary>
+    private static StringName NameOf(string clip) => m_ClipNames.TryGetValue(clip, out StringName? name) ? name : m_ClipNames[clip] = clip;
 
     private static void Play(AnimationPlayer? player, string clip, double blend, float speed)
     {
-        if (player is null || !player.HasAnimation(clip))
+        if (player is null || !player.HasAnimation(NameOf(clip)))
         {
             return;
         }
 
         if (player.AssignedAnimation != clip)
         {
-            player.Play(clip, blend);
+            player.Play(NameOf(clip), blend);
         }
 
         player.SpeedScale = speed;

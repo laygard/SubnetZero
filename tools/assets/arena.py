@@ -229,9 +229,9 @@ def sandbags(low, high):
                 p[1], q[1] = h0 - 0.012, h1 + (0.008 if row < rows - 1 else -random.uniform(0, 0.03))
                 edge = (low if side < 0 else high)[y] - side * random.uniform(0.0, 0.035)
                 p[y], q[y] = min(edge, middle), max(edge, middle)
-                mesh.box(p, q, out.GRAVEL, shade(tone, random.uniform(0.74, 1.0)), 0.065, None, ("-y", ("+" if side < 0 else "-") + "xyz"[y]))
+                mesh.box(p, q, "cloth", shade(tone, random.uniform(0.74, 1.0)), 0.065, None, ("-y", ("+" if side < 0 else "-") + "xyz"[y]))
                 # From below one looks between two bags into the upper one.
-                mesh.add(out.GRAVEL, [(p[0], p[1], p[2]), (q[0], p[1], p[2]), (q[0], p[1], q[2]), (p[0], p[1], q[2])], [(0, -1, 0)] * 4, [[0, 1, 2], [0, 2, 3]], shade(tone, 0.45))
+                mesh.add("cloth", [(p[0], p[1], p[2]), (q[0], p[1], p[2]), (q[0], p[1], q[2]), (p[0], p[1], q[2])], [(0, -1, 0)] * 4, [[0, 1, 2], [0, 2, 3]], shade(tone, 0.45))
                 kit.keep()
     for face in sides(low, high):
         face.dirt(face.start, face.end, low[1], 0.3, 0.9, 0.004)
@@ -440,7 +440,7 @@ def street():
         with out.placed(x, z, yaw):
             out.car(tint, van=x == 24.0)
     with out.placed(37, -30.6, 4):
-        out.lorry((92, 116, 140), (128, 118, 92))
+        out.lorry((92, 116, 140))
     out.pole_line([(-66, -39.6), (-40, -39.4), (-14, -39.6), (12, -39.4), (38, -39.6), (64, -39.4)])
     for x in (-25, 2, 29):
         with out.placed(x, -28.2, 90):
@@ -467,7 +467,7 @@ def building_site():
         with out.placed(x, z, yaw, y):
             out.container(tint)
     with out.placed(32.5, -3.5, 82):
-        out.lorry((206, 160, 52), (112, 104, 92))
+        out.lorry((206, 160, 52))
     # Stacks of blocks, bars and pipes
     for x, z in ((31.0, 7.6), (32.6, 7.8), (31.2, 9.8)):
         mesh.box((x - 0.6, 0, z - 0.6), (x + 0.6, 0.12, z + 0.6), WOOD, (196, 170, 136), 0)

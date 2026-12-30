@@ -10,6 +10,8 @@ import struct
 
 import numpy as np
 
+import wood_grain
+
 SIDES = {"-x": (0, -1), "+x": (0, 1), "-y": (1, -1), "+y": (1, 1), "-z": (2, -1), "+z": (2, 1)}
 WHITE = (255, 255, 255)
 
@@ -251,11 +253,16 @@ class Mesh:
                 normals = np.concatenate([p["normals"] for p in parts])
                 normals = (normals / np.linalg.norm(normals, axis=1, keepdims=True)).astype("<f4")
                 colors = np.concatenate([np.column_stack([p["tint"], p["alpha"]]) for p in parts])
+                if name == wood_grain.WOOD:
+                    colors[:, 3] = wood_grain.grain(positions, np.concatenate([p["faces"] + o for p, o in zip(parts, offsets)]))
                 colors = (np.clip(colors, 0, 1) * 255 + 0.5).astype(np.uint8)
                 indices = np.concatenate([p["faces"] + o for p, o in zip(parts, offsets)]).reshape(-1, 1)
                 uv = np.concatenate([p["uv"] for p in parts]) if all(p["uv"] is not None for p in parts) else None
                 if self.weld:
-                    # Corners that are the same in everything are stored once.
+                    # Corners that are the same in everything are stored once. Differences below a tenth of a millimeter or half a degree cannot be seen.
+                    positions = (np.round(positions, 4) + 0.0).astype("<f4")
+                    normals = (np.round(normals, 2) + 0.0).astype("<f4")
+                    normals /= np.linalg.norm(normals, axis=1, keepdims=True)
                     rows = np.concatenate([np.ascontiguousarray(a).view(np.uint8).reshape(len(positions), -1) for a in (positions, normals, colors) + (() if uv is None else (uv,))], 1)
                     _, chosen, fresh = np.unique(rows, axis=0, return_index=True, return_inverse=True)
                     positions, normals, colors, indices = positions[chosen], normals[chosen], colors[chosen], fresh.reshape(-1)[indices]

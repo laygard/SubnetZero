@@ -55,6 +55,7 @@ public sealed partial class Main : Node
     private string[] m_ModRoots = [];
     private ModContent? m_Content;
     private ModAssets? m_MenuAssets;
+    private readonly AudioStreamPlayer m_MenuClick = new() { VolumeDb = -4 };
     private ModCache m_Cache = null!;
 
     public TextMenu Menu => m_Menu;
@@ -74,6 +75,15 @@ public sealed partial class Main : Node
         layer.AddChild(m_Connect);
         layer.AddChild(m_Menu);
         m_Connect.Cancelled += CancelConnection;
+        AddChild(m_MenuClick);
+        m_Menu.Used += () =>
+        {
+            if (m_MenuAssets?.Sound("base:assets/sounds/menu.ogg") is AudioStream click)
+            {
+                m_MenuClick.Stream = click;
+                m_MenuClick.Play();
+            }
+        };
         SharedPictures.Prepare();
         AddChild(m_Icons);
 

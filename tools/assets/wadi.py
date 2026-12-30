@@ -14,14 +14,16 @@ import numpy as np
 import fischerdorf as harbour
 import map_edges as edges
 import map_kit as kit
+import rooms
 import scars
 import stones
 from geometry import linear, quads, unit
-from map_finish import Weather, fractal, landscape, mix, tuft
+from map_finish import Weather, drop_empty, fractal, landscape, mix, tuft
 from map_kit import keep, METAL, WOOD, around, ground, mesh, random, shade
 from map_plan import Plan
 from map_scenery import PAVING, RUBBLE, STUCCO, cloth, palm
 from plants import bush, own_numbers
+from wadi_rooms import ROOMS, inside
 from wadi_parts import (BEAM, BLUE, BLUES, DEEP, FADED, FLAGS, IRON, LINEN, OCHRE, ROCK, SAND, SANDY, SKY, STONE, STRIPES, WHITE, Fronts, arch_ring, awning, bay, ceiling_lamp, cone_of_spice, curved, door, far_house, fruit, goods, lantern, lay_face, layered_rock,
                         niche_window, opening, panel, roof, spout, tile_band, vault, window)
 
@@ -363,18 +365,14 @@ def water_tower():
         curved((x, z), 3.285, turn, 1.0, 0.7, 1.5, "rust_run", sheet="scars", out=0.01)
 
 
-def stall(x0, z0, x1, z1, wares, stripes, height=2.55):
-    """Table of a trader with a striped roof on four posts."""
+def stall(x0, z0, x1, z1, wares, stripes, height=2.55, folds=2, filled=True):
+    """Table of a trader with a striped roof on four posts. filled: with bowls, otherwise details.py puts scanned fruit on it."""
     rng = own_numbers(x0, z0, 4)
     plan.solid((x0, 0.9, z0), (x1, 1.0, z1), WOOD, (206, 176, 142), 0.012, 1.0)
     plan.hidden((x0, 0, z0), (x1, 0.9, z1), WOOD)
     mesh.box((x0 + 0.05, 0, z0 + 0.05), (x1 - 0.05, 0.9, z1 - 0.05), WOOD, (120, 96, 74), 0, 1.0, ("-y", "+y"))
     for face in around(np.array((x0, 0, z0)), np.array((x1, 0.9, z1))):
-        count = max(2, round((face.end - face.start) / 0.32))
-        for i in range(count):
-            a, b = face.start + (face.end - face.start) * i / count, face.start + (face.end - face.start) * (i + 1) / count
-            points = [face.point(a, 0.93, 0.012), face.point((a + b) / 2, 0.93, 0.03), face.point(b, 0.93, 0.012), face.point(b, 0.12, 0.02), face.point((a + b) / 2, 0.09, 0.055), face.point(a, 0.12, 0.02)]
-            mesh.add("cloth", points, [face.normal - face.right * 0.3 * face.way, face.normal, face.normal + face.right * 0.3 * face.way] * 2, [[0, 1, 4], [0, 4, 5], [1, 2, 3], [1, 3, 4]], shade(stripes[i % 2], rng.uniform(0.86, 0.98)))
+        kit.skirt(face, 0.93, 0.12, stripes, rng, folds)
     for x in (x0 + 0.05, x1 - 0.05):
         for z in (z0 + 0.05, z1 - 0.05):
             plan.hidden((x - 0.05, 1.0, z - 0.05), (x + 0.05, height, z + 0.05), "round")
@@ -384,7 +382,7 @@ def stall(x0, z0, x1, z1, wares, stripes, height=2.55):
     middle = (z0 + z1) / 2
     for s in (-1, 1):
         cloth([(x0 - 0.12, height + 0.06, middle), (x1 + 0.12, height + 0.06, middle), (x1 + 0.12, height - 0.12, middle + s * (z1 - z0 + 0.3) / 2), (x0 - 0.12, height - 0.12, middle + s * (z1 - z0 + 0.3) / 2)], stripes[0], stripes[1], 0.05, 9, 4, max(4, round((x1 - x0) * 2)))
-    count = round((x1 - x0) / 0.5)
+    count = round((x1 - x0) / 0.5) if filled else 0
     for i in range(count):
         x = x0 + (i + 0.5) * (x1 - x0) / count
         for z in (z0 + 0.3, z1 - 0.3):
@@ -398,12 +396,12 @@ def stall(x0, z0, x1, z1, wares, stripes, height=2.55):
 def street():
     """Market street. The water tower stands in the middle, one passes it on both sides."""
     water_tower()
-    # The gates of both yards do not lie on one line.
-    plan.wall(-29.5, -6.5, -29, 5.5, 0, 4.0, STUCCO, OCHRE, [(-3.6, -0.6, 0, 3.0)], 0.04)
-    plan.wall(29, -6.5, 29.5, 5.5, 0, 4.0, STUCCO, OCHRE, [(2.8, 5.3, 0, 3.0)], 0.04)
+    # The gates of both yards do not lie on one line. The walls reach a bit past the corners of the houses, otherwise one looks through between them.
+    plan.wall(-29.5, -6.65, -29, 5.65, 0, 4.0, STUCCO, OCHRE, [(-3.6, -0.6, 0, 3.0)], 0.04)
+    plan.wall(29, -6.65, 29.5, 5.5, 0, 4.0, STUCCO, OCHRE, [(2.8, 5.3, 0, 3.0)], 0.04)
     for x, p, q in ((-29.5, -3.6, -0.6), (29, 2.8, 5.3)):
         opening(plan, 2, p, q, 0, 3.0, x, x + 0.5, OCHRE)
-        mesh.box((x - 0.06, 4.0, -6.5), (x + 0.56, 4.1, 5.5), STUCCO, WHITE, 0.04, 1.2)
+        mesh.box((x - 0.06, 4.0, -6.65), (x + 0.56, 4.1, 5.65 if x < 0 else 5.5), STUCCO, WHITE, 0.04, 1.2)
         for z in np.arange(-6.2, 5.4, 1.45):
             # Merlons with round heads
             mesh.box((x + 0.03, 4.08, z), (x + 0.47, 4.42, z + 0.7), STUCCO, OCHRE, 0.04)
@@ -688,6 +686,9 @@ def dress():
     fronts = Fronts(plan)
     signs = (((-29.5, 0, -6.5), (-29, 4, 5.5), "+x", 0.6, "b"), ((-20.5, 0, -19), (-12, 5.9, -6.5), "+z", -13.0, "b"), ((-3.2, 0, -19), (3, 4.4, -6.5), "+z", 2.2, "b"), ((4.6, 0, 5.5), (22.6, 5.6, 5.9), "-z", 5.6, "a"), ((-5.6, -1.2, 5.5), (1, 5.9, 20), "-z", 0.2, "a"),
              ((21.5, 0, -34), (29.6, 4.6, -20.6), "+z", 22.6, "b"), ((29, 0, 9), (29.5, 3, 14.8), "+x", 14.0, "a"), ((-22.4, -1.2, 5.5), (-15, 4.4, 20), "+z", -16.0, "a"), ((22.6, 0, 5.5), (29, 3.8, 9), "+z", 28.0, "a"))
+    for room in ROOMS:
+        for side, start, end, bottom, top, _ in room.openings:
+            fronts.take(room.wall(side), (start + end) / 2, bottom, end - start + 0.5, top - bottom + 0.2)
     for low, high, side, a, letter in signs:
         face = lay_face(low, high, side)
         y = 2.0 if fronts.floor(face, a) > -0.5 else 1.1
@@ -768,7 +769,7 @@ def foot(fronts, face, band):
 def flowers(fronts):
     """Climbing plants, the only strong color beside the blue."""
     pink, orange = (222, 74, 140), (236, 150, 70)
-    for low, high, side, a, y, w, h, tint in (((4.6, 0, 5.5), (22.6, 5.6, 5.9), "-z", 13.4, 0, 2.2, 5.0, pink), ((7, 0, -13.5), (21.5, 4, -13), "-z", 19.6, 0, 1.9, 3.8, pink), ((-12.4, -1.2, 5.5), (-5.6, 4.8, 20), "-z", -11.6, 0, 1.5, 4.4, orange),
+    for low, high, side, a, y, w, h, tint in (((4.6, 0, 5.5), (22.6, 5.6, 5.9), "-z", 13.4, 0, 2.2, 5.0, pink), ((7, 0, -13.5), (21.5, 4, -13), "-z", 19.6, 0, 1.9, 3.8, pink), ((-12.4, -1.2, 5.5), (-5.6, 4.8, 20), "-z", -9.1, 0, 1.4, 4.4, orange),
                                               ((-29, 0, -19), (-20.5, 4.8, -6.5), "-x", -9.0, 0, 1.8, 4.4, pink), ((21, 0, -28), (21.5, 4, -13.5), "+x", -19.2, 0, 1.6, 3.6, orange), ((29, 0, 17.8), (29.5, 3, 20), "+x", 18.9, 0, 1.6, 2.8, pink), ((-5.6, -1.2, 5.5), (1, 5.9, 20), "+x", 17.8, 0, 1.7, 4.8, pink)):
         face = lay_face(low, high, side)
         harbour.flowers(face, a, y, w, h, tint)
@@ -1029,7 +1030,7 @@ def wires():
         for shift in (0, 0.1):
             edges.hanging(points, 0.3 + shift, 0.011, (52, 48, 46), METAL, 8)
     fronts = Fronts(plan)
-    for low, high, side, a, y in (((-29, 0, -19), (-20.5, 4.8, -6.5), "+z", -20.9, 1.6), ((-9, 0, -19), (-3.2, 5.6, -6.5), "+z", -8.6, 1.6), ((-12.4, -1.2, 5.5), (-5.6, 4.8, 20), "-z", -6.0, 1.6), ((17.4, 0, -10), (29, 5.2, -6.5), "+z", 28.4, 1.6), ((-22.4, -1.2, 5.5), (-15, 4.4, 20), "+x", 12.5, 1.6)):
+    for low, high, side, a, y in (((-29, 0, -19), (-20.5, 4.8, -6.5), "+z", -20.9, 1.6), ((-9, 0, -19), (-3.2, 5.6, -6.5), "+z", -8.6, 1.6), ((-12.4, -1.2, 5.5), (-5.6, 4.8, 20), "-z", -5.8, 1.6), ((17.4, 0, -10), (29, 5.2, -6.5), "+z", 28.4, 1.6), ((-22.4, -1.2, 5.5), (-15, 4.4, 20), "+x", 12.5, 1.6)):
         face = lay_face(low, high, side)
         if fronts.free(face, a, y - 0.2, 0.36, 0.42):
             face.box(a - 0.17, y - 0.2, a + 0.17, y + 0.2, -0.01, 0.1, METAL, (196, 196, 188), 0.012)
@@ -1042,10 +1043,12 @@ def main():
     rays = int(sys.argv[2]) if len(sys.argv) > 2 and sys.argv[2].isdigit() else 48
     scars.use(plan)
     mesh.weld = True
+    stones.SAVING = True
     for part in (land, cellar, courtyard, northern_houses, street, southern_houses, terrace, river, yards, pavement, marks, dress, ends):
         part()
     plan.joints()
     weather()
+    rooms.open_boxes(plan, ROOMS)
     plan.border()
     if "--plan" in sys.argv:
         from map_plan import Walk
@@ -1053,8 +1056,11 @@ def main():
         Walk(plan).picture(sys.argv[sys.argv.index("--plan") + 1], 14)
         return
     surroundings()
+    inside()
+    drop_empty()
     edges.drop_unseen(plan, [(30, 28, 46), (12, 3, 9)])
-    plan.finish(folder, rays, large=2.4, narrow=5.0, amount=0.018, high=0.03)
+    plan.finish(folder, rays, large=4.5, narrow=5.0, amount=0.018, high=0.03)
+    rooms.save_lamps(f"{folder}/maps/wadi.json", ROOMS)
 
 
 if __name__ == "__main__":

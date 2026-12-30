@@ -1,0 +1,7 @@
+{
+  "id": "base:road_hole_2",
+  "sheet": true,
+  "albedo": "assets/textures/road_hole_2_albedo.ktx2",
+  "normal": "assets/textures/road_hole_2_normal.ktx2",
+  "orm": "assets/textures/road_hole_2_orm.ktx2"
+}

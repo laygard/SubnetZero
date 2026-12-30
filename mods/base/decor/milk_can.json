@@ -1,0 +1,8 @@
+{
+  "id": "base:milk_can",
+  "nameKey": "prop.milk_can",
+  "model": "assets/props/milk_can.glb",
+  "size": [0.315, 0.46, 0.313],
+  "health": 40,
+  "material": "metal"
+}

@@ -142,6 +142,9 @@ internal static class BodyTests
         {
             ("base:karawanserei", new[] { SurfaceKind.Sand, SurfaceKind.Concrete }),
             ("base:wadi", [SurfaceKind.Sand, SurfaceKind.Concrete]),
+            ("base:pegelturm", [SurfaceKind.Concrete, SurfaceKind.Tiles, SurfaceKind.Metal]),
+            ("base:borgo", [SurfaceKind.Wood, SurfaceKind.Concrete]),
+            ("base:freight_yard", [SurfaceKind.Concrete]),
             ("base:freibad", [SurfaceKind.Grass, SurfaceKind.Tiles, SurfaceKind.Concrete, SurfaceKind.Water]),
             ("base:fischerdorf", [SurfaceKind.Wood, SurfaceKind.Concrete]),
             ("base:power_plant", [SurfaceKind.Concrete]),
@@ -167,9 +170,94 @@ internal static class BodyTests
     }
 
     [Test]
+    public static void StepsTellTheGroundsApart()
+    {
+        foreach ((string id, StepKind[] expected) in new[]
+        {
+            ("base:karawanserei", new[] { StepKind.Sand, StepKind.Stone }),
+            ("base:wadi", [StepKind.Sand, StepKind.Stone]),
+            ("base:freibad", [StepKind.Grass, StepKind.Tiles, StepKind.Stone]),
+            ("base:fischerdorf", [StepKind.Wood, StepKind.Stone]),
+            ("base:power_plant", [StepKind.Concrete, StepKind.Asphalt]),
+            ("base:switch", [StepKind.Plastic]),
+        })
+        {
+            GameMap map = TestMatch.BaseContent.Maps[id];
+            SurfaceMap surfaces = Read(map);
+            IReadOnlyList<Vector3> places = new NavGrid(map).Places.ToList();
+            var found = places.GroupBy(place => surfaces.StepsAt(place) ?? StepKind.Concrete).ToDictionary(group => group.Key, group => group.Count() * 100f / places.Count);
+            string summary = $"{id}: {string.Join(", ", found.Select(pair => $"{pair.Key} {pair.Value:0.0} %"))}";
+            Console.WriteLine(summary);
+            Check.That(expected.All(kind => found.GetValueOrDefault(kind) >= 1), summary);
+        }
+    }
+
+    [Test]
+    public static void AJumpEndsWithOneLandingAtEveryFrameRate()
+    {
+        foreach (int rate in (int[])[30, 60, 144, 300])
+        {
+            // Runs 1 s, jumps while running, runs on.
+            var counter = new StepCounter();
+            const float jump = 2 * 5.6f / 15;
+            (int before, int inAir, int after, int landings, float fall) = (0, 0, 0, 0, 0);
+            Vector3 last = Place(0);
+            for (int i = 1; i <= rate * 3; i++)
+            {
+                float time = i / (float)rate;
+                Vector3 now = Place(time);
+                (bool step, float height) = counter.Move(last, now, false, 1f / rate, now.Y > 0.12f ? Footing.Air : Footing.Ground);
+                bool air = time is > 1.12f and < 1 + jump - 0.05f;
+                (before, inAir, after) = (before + (step && time < 1 ? 1 : 0), inAir + (step && air ? 1 : 0), after + (step && time > 1 + jump ? 1 : 0));
+                (landings, fall) = height > 0 ? (landings + 1, height) : (landings, fall);
+                last = now;
+            }
+
+            Check.That(before >= 2 && inAir == 0 && after >= 2, $"{rate} Hz: {before} steps, {inAir} in the air, {after}");
+            Check.That(landings == 1 && fall is > 0.8f and < 1.1f, $"{rate} Hz: {landings} landings from {fall} m");
+
+            static Vector3 Place(float time)
+            {
+                float air = Math.Clamp(time - 1, 0, jump);
+                return new Vector3(time * 5, (5.6f * air) - (7.5f * air * air), 0);
+            }
+        }
+    }
+
+    [Test]
+    public static void OnlyQuickStepsAreHeardExceptInDeepWater()
+    {
+        Check.That(Walk(5, false, Footing.Ground) >= 4, "running");
+        Check.That(Walk(2.4f, false, Footing.Ground) == 0, "walking is silent");
+        Check.That(Walk(5, true, Footing.Ground) == 0, "crouching is silent");
+        Check.That(Walk(2.4f, false, Footing.Deep) >= 2, "wading is heard");
+        // Into deep water from above: one splash, and none when the feet touch the ground later.
+        var diver = new StepCounter();
+        Check.That(diver.Move(new Vector3(0, 3, 0), new Vector3(0, 1.5f, 0), false, 0.3f, Footing.Air).Fall == 0, "still falling");
+        Check.That(diver.Move(new Vector3(0, 1.5f, 0), Vector3.Zero, false, 0.3f, Footing.Swims).Fall >= 1.5f, "splash");
+        Check.That(diver.Move(Vector3.Zero, new Vector3(0.1f, -1, 0), false, 0.3f, Footing.Swims) == (false, 0), "swimming is no walking");
+        Check.That(diver.Move(new Vector3(0.1f, -1, 0), new Vector3(0.1f, -1, 0), false, 0.3f, Footing.Deep).Fall == 0, "gets out of the water");
+        // Down a stair: short moments without ground, no landing.
+        var counter = new StepCounter();
+        Vector3 last = Vector3.Zero;
+        for (int i = 1; i < 120; i++)
+        {
+            var now = new Vector3(i * 0.08f, -0.2f * (i / 4), 0);
+            Check.That(counter.Move(last, now, false, 1 / 60f, i % 4 == 0 ? Footing.Air : Footing.Ground).Fall == 0, "a stair is no fall");
+            last = now;
+        }
+
+        static int Walk(float speed, bool crouching, Footing footing)
+        {
+            var counter = new StepCounter();
+            return Enumerable.Range(0, 120).Count(i => counter.Move(new Vector3(i * speed / 60, 0, 0), new Vector3((i + 1) * speed / 60, 0, 0), crouching, 1 / 60f, footing).Step);
+        }
+    }
+
+    [Test]
     public static void WallsOfTheMapsAreKnown()
     {
-        foreach (string id in (string[])["base:karawanserei", "base:freibad", "base:fischerdorf", "base:power_plant", "base:switch", "base:wadi"])
+        foreach (string id in (string[])["base:karawanserei", "base:freibad", "base:fischerdorf", "base:power_plant", "base:switch", "base:wadi", "base:pegelturm", "base:borgo", "base:freight_yard"])
         {
             GameMap map = TestMatch.BaseContent.Maps[id];
             SurfaceMap surfaces = Read(map);
@@ -233,10 +321,12 @@ internal static class BodyTests
                 Check.That(Exists($"impact_{name}_1.ogg") && Exists($"impact_{name}_3.ogg"), $"bullets on {name}");
             }
 
-            if (kind is not (SurfaceKind.Concrete or SurfaceKind.Glass))
-            {
-                Check.That(Exists($"step_{name}_1.ogg") && Exists($"step_{name}_4.ogg"), $"steps on {name}");
-            }
+        }
+
+        foreach (string name in Enum.GetNames<StepKind>().Select(name => name.ToLowerInvariant()))
+        {
+            Check.That(Enumerable.Range(1, 6).All(take => Exists($"step_{name}_{take}.ogg")), $"steps on {name}");
+            Check.That(Enumerable.Range(1, 3).All(take => Exists($"land_{name}_{take}.ogg")), $"landing on {name}");
         }
 
         static bool Exists(string file) => File.Exists(Path.Combine(TestMatch.ModsFolder, "base", "assets", "sounds", file));
@@ -252,7 +342,8 @@ internal static class BodyTests
         var result = new SurfaceMap(SurfaceMap.AreaOf(map));
         foreach (JsonElement part in root.GetProperty("meshes").EnumerateArray().SelectMany(mesh => mesh.GetProperty("primitives").EnumerateArray()))
         {
-            if (TestMatch.BaseContent.SurfaceOf(materials[part.GetProperty("material").GetInt32()]) is not SurfaceKind kind)
+            string material = materials[part.GetProperty("material").GetInt32()];
+            if (TestMatch.BaseContent.SurfaceOf(material) is not SurfaceKind kind)
             {
                 continue;
             }
@@ -262,7 +353,7 @@ internal static class BodyTests
             int count = raw.Length / (type == 5125 ? 4 : 2);
             for (int i = 0; i + 2 < count; i += 3)
             {
-                result.Add(points[Index(raw, type, i)], points[Index(raw, type, i + 1)], points[Index(raw, type, i + 2)], kind);
+                result.Add(points[Index(raw, type, i)], points[Index(raw, type, i + 1)], points[Index(raw, type, i + 2)], kind, TestMatch.BaseContent.StepsOf(material));
             }
         }
 

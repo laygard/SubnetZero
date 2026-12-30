@@ -31,6 +31,9 @@ public sealed partial class WorldView : Node3D
     public const uint ViewLayer = 4;
     private const uint AllLayers = 0xFFFFF;
 
+    /// <summary>What pictures on the ground may color: all but the own hands and weapon.</summary>
+    public const uint OverlayLayers = AllLayers & ~ViewLayer;
+
     /// <summary>The message about a death can come a moment later than the picture of it.</summary>
     private const float DeathPatience = 0.25f;
     private const double HitMemory = 0.6;
@@ -43,11 +46,17 @@ public sealed partial class WorldView : Node3D
     /// <summary>Quieter than those of others: they would cover what matters.</summary>
     private const float OwnStepDecibel = -13;
 
+    /// <summary>Where the ground is looked for: the middle first, then the corners of the body.</summary>
+    private static readonly (float X, float Z)[] m_Soles = [(0, 0), (0.28f, 0.28f), (-0.28f, 0.28f), (0.28f, -0.28f), (-0.28f, -0.28f)];
+
     private static readonly string[] m_ConcreteSounds =
         ["base:assets/sounds/impact_1.wav", "base:assets/sounds/impact_2.wav", "base:assets/sounds/impact_3.wav", "base:assets/sounds/impact_4.wav"];
     private static readonly string[][] m_ImpactSounds = [.. Enum.GetValues<SurfaceKind>().Select(kind => kind == SurfaceKind.Concrete ? m_ConcreteSounds
         : [.. Enumerable.Range(1, 3).Select(take => $"base:assets/sounds/impact_{kind.ToString().ToLowerInvariant()}_{take}.ogg")])];
     private static readonly string[] m_SheetSounds = [.. Enumerable.Range(1, 3).Select(take => $"base:assets/sounds/impact_sheet_{take}.ogg")];
+
+    /// <summary>A plate that somebody holds against the shots: heavier than sheet metal, and it hardly rings.</summary>
+    private static readonly string[] m_ShieldSounds = [.. Enumerable.Range(1, 4).Select(take => $"base:assets/sounds/impact_shield_{take}.ogg")];
     private static readonly string[] m_FallSounds = ["base:assets/sounds/body_fall_1.ogg", "base:assets/sounds/body_fall_2.ogg", "base:assets/sounds/body_fall_3.ogg"];
     private static readonly string[] m_Screams = [.. Enumerable.Range(1, 6).Select(take => $"base:assets/sounds/scream_{take}.ogg")];
 
@@ -127,7 +136,8 @@ public sealed partial class WorldView : Node3D
     private double m_NextImpactSound;
 
     /// <summary>Every file that is played here, for automatic tests.</summary>
-    public static IEnumerable<string> Sounds => m_ImpactSounds.Concat(Enum.GetValues<SurfaceKind>().Select(Footsteps.FilesOf)).Append(m_SheetSounds).Append(m_FallSounds).Append(m_Screams).SelectMany(files => files);
+    public static IEnumerable<string> Sounds => m_ImpactSounds.Concat(Enum.GetValues<StepKind>().SelectMany(kind => new[] { Footsteps.FilesOf(kind), Footsteps.LandingsOf(kind) })).Append(m_SheetSounds).Append(m_ShieldSounds).Append(m_FallSounds).Append(m_Screams).Concat([m_GlassCrackSounds, m_GlassBreakSounds, m_CarGlassSounds, m_GlassStepSounds]).SelectMany(files => files).Concat(WaterSounds.Files)
+        .Concat(m_BreakLooks.Values.SelectMany(look => BreakSounds(look.Sound)));
 
     /// <summary>Read all the time, so changes in the menu are seen at once.</summary>
     public UserSettings Settings { get; set; } = new();
@@ -138,6 +148,11 @@ public sealed partial class WorldView : Node3D
     public static Color TeamColor(byte team) => team == 1 ? new Color(0.24f, 0.4f, 0.72f) : new Color(0.72f, 0.24f, 0.19f);
 
     public static Vector3 ToGodot(System.Numerics.Vector3 value) => new(value.X, value.Y, value.Z);
+
+    /// <summary>Blades of grass for the map that is built next.</summary>
+    public List<(Vector2I Chunk, float[] Clumps)> Sown { get; set; } = [];
+
+    private GrassField? m_Grass;
 
     public override void _Ready()
     {
@@ -161,11 +176,13 @@ public sealed partial class WorldView : Node3D
     public static double WeightOf(GameMap map) => (map.Boxes.Count(box => box.Visible) * WeightPerBox) + WeightOfModel;
 
     /// <summary>Replaces the old map, one step after the other.</summary>
-    /// <param name="quality">0 = low, 1 = medium, 2 = high. Only changes effects, never what can be seen.</param>
+    /// <param name="quality">0 = low, 1 = medium, 2 = high, 3 = ultra. Only changes effects, never what can be seen.</param>
     public IEnumerable<LoadStep> Build(GameMap map, ModAssets assets, ModAssets.MapModel model, int quality, LoadingJob job)
     {
         m_Assets = assets;
         m_GameMap = map;
+        m_Breaks = null;
+        m_Glass = null;
         ClearField();
         m_Map.QueueFree();
         m_Map = new Node3D();
@@ -197,19 +214,20 @@ public sealed partial class WorldView : Node3D
             {
                 Mesh = new BoxMesh { Size = max - min },
                 Position = (min + max) / 2f,
-                MaterialOverride = assets.Wall(box.Material, map.Light.Wet),
+                MaterialOverride = assets.Wall(map.LookOf(box.Material), map.Light.Wet),
                 GIMode = GeometryInstance3D.GIModeEnum.Static,
             });
             job.Finish(WeightPerBox);
             yield return LoadStep.Next;
         }
 
-        var fixtures = new MapFixtures(map, assets);
+        var fixtures = new MapFixtures(map, assets, assets.Content.Decor);
         m_Map.AddChild(fixtures);
         m_Impacts.UseMap(map, model.Surfaces, assets.Content, assets.Water, fixtures);
+        BuildFlood(map, assets, model.Surfaces);
         if (model.Root is Node3D root)
         {
-            foreach (LoadStep step in assets.UseMapMaterials(root, map.Light.Wet))
+            foreach (LoadStep step in assets.UseMapMaterials(root, map))
             {
                 yield return step;
             }
@@ -223,6 +241,44 @@ public sealed partial class WorldView : Node3D
             m_Map.AddChild(root);
         }
 
+        foreach (MapOverlay overlay in WorldSurface.IsPossible ? map.Overlays : [])
+        {
+            m_Map.AddChild(assets.Overlay(overlay));
+        }
+
+        m_Grass = null;
+        if (map.Lawn is MapLawn lawn && Sown.Count > 0 && !AutoTest.Switch("--no-grass"))
+        {
+            m_Map.AddChild(m_Grass = assets.Grass(lawn, Sown));
+            m_Grass.SetQuality(quality);
+            Sown = [];
+            yield return LoadStep.Next;
+        }
+
+        const int detailsPerStep = 40;
+        for (int i = 0; i < map.Details.Count; i++)
+        {
+            // The same at every quality, a plant must not hide anybody for some players only.
+            if (assets.Detail(map.Details[i]) is Node3D detail)
+            {
+                m_Map.AddChild(detail);
+            }
+
+            if (i % detailsPerStep == detailsPerStep - 1)
+            {
+                yield return LoadStep.Next;
+            }
+        }
+
+        foreach (string sound in m_BreakLooks.Values.SelectMany(look => BreakSounds(look.Sound)))
+        {
+            assets.Sound(sound);
+            yield return LoadStep.Next;
+        }
+
+        m_Breaks = new WallBreaks(map, model.Walls, model.Surfaces, id => assets.Wall(map.LookOf(id), map.Light.Wet), assets.BrickTones(map));
+        m_Map.AddChild(m_Breaks);
+        AddGlass(map, model);
         job.Finish(WeightOfModel);
         yield return LoadStep.Next;
         ShowNightThings();
@@ -239,6 +295,23 @@ public sealed partial class WorldView : Node3D
             .GroupBy(mesh => (mesh.MaterialOverride ?? mesh.GetActiveMaterial(0))?.GetInstanceId() ?? 0).Select(group => group.ToList<GeometryInstance3D>())];
         groups.ForEach(group => group.ForEach(mesh => mesh.Visible = false));
         bool isSlow = false;
+        // Small samples of what only appears later, right in front of the camera
+        Transform3D eye = GetViewport().GetCamera3D()?.GlobalTransform ?? Transform3D.Identity;
+        MeshInstance3D? samples = m_Breaks?.CreateSamples();
+        if (samples is not null)
+        {
+            m_Map.AddChild(samples);
+            samples.GlobalTransform = eye.TranslatedLocal(new Vector3(0, 0, -1));
+        }
+
+        Node3D? glass = m_Glass?.CreateSamples();
+        if (glass is not null)
+        {
+            m_Map.AddChild(glass);
+            glass.GlobalPosition = eye * new Vector3(0, 0, -1);
+        }
+
+        m_Impacts.ShowSamples(eye * new Vector3(0, 0, -1));
         for (int i = 0, shown = 0; i < pictures; i++)
         {
             // The first one only has sky and light. Without a real graphics card every picture takes long, then two have to be enough.
@@ -252,12 +325,18 @@ public sealed partial class WorldView : Node3D
             yield return LoadStep.Wait;
             isSlow = Time.GetTicksMsec() - start > SlowPicture * 1000;
         }
+
+        samples?.QueueFree();
+        glass?.QueueFree();
+        m_Impacts.HideSamples();
     }
 
     /// <summary>Light that is calculated live, so maps from mods look right without any preparation in the editor.</summary>
     private void AddLight(int quality)
     {
         AddChild(m_Film);
+        AddChild(m_WaterTint);
+        AddChild(m_HandLight);
         m_Environment = new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Sky,
@@ -293,10 +372,11 @@ public sealed partial class WorldView : Node3D
         AddChild(m_Fill);
         // The Compatibility renderer would let both suns shine on everything.
         m_HasViewSun = RenderingServer.GetCurrentRenderingMethod() != "gl_compatibility";
+        m_ViewSun.Visible = m_HasViewSun;
+        AddChild(m_ViewSun);
         if (m_HasViewSun)
         {
             m_Sun.LightCullMask = AllLayers & ~ViewLayer;
-            AddChild(m_ViewSun);
         }
     }
 
@@ -305,6 +385,7 @@ public sealed partial class WorldView : Node3D
     {
         static Color Read(string color) => Color.FromHtml(color);
 
+        ShowAir(under: false);
         if (m_IsNight)
         {
             SetNightLight(light);
@@ -320,12 +401,14 @@ public sealed partial class WorldView : Node3D
         // A closed sky makes soft shadows.
         m_Sun.LightAngularDistance = 0.3f + (light.Clouds * 0.5f);
         Color haze = Read(light.HazeColor);
-        m_Environment.Sky = CloudySky.Create(Read(light.ZenithColor), Read(light.HorizonColor), light.Clouds);
+        Texture2D? photo = light.Sky is null ? null : m_Assets!.Picture(light.Sky);
+        m_Environment.Sky = photo is null ? CloudySky.Create(Read(light.ZenithColor), Read(light.HorizonColor), light.Clouds) : PhotoSky.Create(photo, light.SunYaw, light.SunHeight, haze, light.SkyLight);
         m_Environment.AmbientLightColor = new Color(0.72f, 0.7f, 0.66f).Lerp(Read(light.HorizonColor), 0.25f);
         m_Environment.AmbientLightEnergy = light.Ambient;
         m_Environment.FogLightColor = haze;
         m_Environment.FogDensity = 0.0016f * light.Haze;
-        m_Environment.VolumetricFogDensity = 0.009f * light.Haze;
+        // Only the higher levels have it. With more of it shadows would turn grey there, and one would see less than on the lower ones.
+        m_Environment.VolumetricFogDensity = 0.003f * light.Haze;
         m_Environment.VolumetricFogAlbedo = haze.Lerp(Colors.White, 0.5f);
         SetBouncedLight();
     }
@@ -335,10 +418,11 @@ public sealed partial class WorldView : Node3D
         if (m_Environment is not null)
         {
             WorldSurface.SetQuality(quality);
+            m_Grass?.SetQuality(quality);
             m_Film.Visible = quality >= 1;
             RenderingServer.DirectionalSoftShadowFilterSetQuality(quality switch
             {
-                0 => RenderingServer.ShadowQuality.SoftVeryLow, 1 => RenderingServer.ShadowQuality.SoftMedium, _ => RenderingServer.ShadowQuality.SoftHigh,
+                0 => RenderingServer.ShadowQuality.SoftVeryLow, 1 => RenderingServer.ShadowQuality.SoftMedium, 2 => RenderingServer.ShadowQuality.SoftHigh, _ => RenderingServer.ShadowQuality.SoftUltra,
             });
             m_Environment.SsaoEnabled = quality >= 1;
             m_Environment.GlowEnabled = quality >= 1;
@@ -348,13 +432,30 @@ public sealed partial class WorldView : Node3D
             m_Environment.SsrEnabled = quality >= 2;
             m_Environment.VolumetricFogEnabled = quality >= 2;
             SetShadows(quality);
+            SetFineness(quality >= 3);
             if (GetViewport() is Viewport viewport)
             {
                 viewport.ScreenSpaceAA = quality == 0 ? Viewport.ScreenSpaceAAEnum.Disabled : Viewport.ScreenSpaceAAEnum.Smaa;
+                viewport.AnisotropicFilteringLevel = quality >= 3 ? Viewport.AnisotropicFiltering.Anisotropy16X : Viewport.AnisotropicFiltering.Anisotropy4X;
                 viewport.UseDebanding = quality >= 1;
                 viewport.Msaa3D = quality switch { 0 => Viewport.Msaa.Disabled, 1 => Viewport.Msaa.Msaa2X, _ => Viewport.Msaa.Msaa4X };
             }
         }
+    }
+
+    /// <summary>
+    /// What only the highest level has: reflections, corners and bounced light in full resolution and with more rays. The same light as
+    /// on the level below, only cleaner, so nobody sees more with it. The other values are the usual ones of Godot.
+    /// </summary>
+    private void SetFineness(bool ultra)
+    {
+        RenderingServer.EnvironmentSetSsrHalfSize(!ultra);
+        m_Environment!.SsrMaxSteps = ultra ? 128 : 48;
+        RenderingServer.EnvironmentSetSsaoQuality(ultra ? RenderingServer.EnvironmentSsaoQuality.High : RenderingServer.EnvironmentSsaoQuality.Medium, !ultra, 0.5f, 2, 50, 300);
+        RenderingServer.EnvironmentSetSsilQuality(ultra ? RenderingServer.EnvironmentSsilQuality.High : RenderingServer.EnvironmentSsilQuality.Medium, !ultra, 0.5f, 4, 50, 300);
+        RenderingServer.EnvironmentSetSdfgiRayCount(ultra ? RenderingServer.EnvironmentSdfgiRayCount.Count64 : RenderingServer.EnvironmentSdfgiRayCount.Count16);
+        // Finer pictures of the fog between the camera and the end of it
+        RenderingServer.EnvironmentSetVolumetricFogVolumeSize(ultra ? 128 : 64, ultra ? 96 : 64);
     }
 
     /// <summary>
@@ -583,9 +684,10 @@ public sealed partial class WorldView : Node3D
         m_Corpses.Clear();
         m_Impacts.Clear();
         m_LastHits.Clear();
-        m_Clouds.ForEach(cloud => cloud.QueueFree());
+        // Some of them are gone by themselves already.
+        m_Clouds.Where(IsInstanceValid).ToList().ForEach(cloud => cloud.QueueFree());
         m_Clouds.Clear();
-        m_Fires.ForEach(fire => fire.QueueFree());
+        m_Fires.Where(IsInstanceValid).ToList().ForEach(fire => fire.QueueFree());
         m_Fires.Clear();
     }
 
@@ -665,6 +767,27 @@ public sealed partial class WorldView : Node3D
         for (int i = 0; i < 3; i++)
         {
             m_Impacts.Wade(place + new Vector3((i * 1.1f) - 1, -0.3f, (i % 2 * 0.8f) - 0.4f), 1.5f + i, Eye, 0.3f + (i * 0.35f));
+        }
+    }
+
+    /// <summary>For the pictures of the automatic tour.</summary>
+    public void Bleed(Vector3 place, Vector3 direction)
+    {
+        for (int i = 0; i < 3; i++)
+        {
+            m_Impacts.ShowBlood(place, direction, 1, 3, Eye);
+        }
+
+        m_Impacts.ShowPool(place - (direction * 0.4f) + (Vector3.Down * 1.2f));
+    }
+
+    /// <summary>For the pictures of the automatic tour: bullets that go through wood and end behind it.</summary>
+    public void Pierce(Vector3 eye, Vector3 target, float behind)
+    {
+        for (int i = 0; i < 9; i++)
+        {
+            Vector3 aim = target + (new Vector3(GD.Randf() - 0.5f, GD.Randf() - 0.5f, GD.Randf() - 0.5f) * 0.7f);
+            m_Impacts.ShowPassed(eye, aim + ((aim - eye).Normalized() * behind), eye);
         }
     }
 
@@ -760,6 +883,8 @@ public sealed partial class WorldView : Node3D
                 created = true;
                 m_Figures[player.PlayerId] = figure = new PlayerFigure(m_Assets!);
                 figure.Stepped += PlayStep;
+                figure.Landed += PlayLanding;
+                figure.Ground = FootingAt;
                 AddChild(figure);
             }
 
@@ -790,6 +915,8 @@ public sealed partial class WorldView : Node3D
         {
             m_Self = new PlayerFigure(m_Assets!, FigureRole.Shadow);
             m_Self.Stepped += PlayOwnStep;
+            m_Self.Landed += PlayOwnLanding;
+            m_Self.Ground = FootingAt;
             AddChild(m_Self);
         }
 
@@ -887,8 +1014,76 @@ public sealed partial class WorldView : Node3D
         if (figure.Visible && !figure.IsDisguised)
         {
             Splash(figure);
-            PlayAny(Footsteps.FilesOf(m_Impacts.GroundAt(figure.Position)), figure.Position, Footsteps.Distance, Footsteps.NearDistance);
+            StepOnGlass(figure);
+            if (m_Impacts.StepsAt(figure.Position) is StepKind kind)
+            {
+                PlayAny(Footsteps.FilesOf(kind), figure.Position, Footsteps.Distance, Footsteps.NearDistance);
+            }
         }
+    }
+
+    private void PlayLanding(PlayerFigure figure, float fall)
+    {
+        if (figure.Visible && !figure.IsDisguised)
+        {
+            Splash(figure);
+            StepOnGlass(figure);
+            if (figure.Position.DistanceTo(Eye) < Footsteps.Distance && m_Assets!.AnyOf(Footsteps.LandingsOf(m_Impacts.StepsAt(figure.Position) ?? StepKind.Deep)) is AudioStream sound)
+            {
+                m_Sounds.Play(figure.Position, sound, Footsteps.Distance, PitchOfLanding(fall), LevelOfLanding(fall), Footsteps.NearDistance);
+            }
+        }
+    }
+
+    private void PlayOwnLanding(PlayerFigure figure, float fall)
+    {
+        Splash(figure);
+        StepOnGlass(figure);
+        if (m_Assets!.AnyOf(Footsteps.LandingsOf(m_Impacts.StepsAt(figure.Position) ?? StepKind.Deep)) is AudioStream sound)
+        {
+            PlayOwn(sound, PitchOfLanding(fall), LevelOfLanding(fall));
+        }
+    }
+
+    /// <summary>A jump from the spot is about one meter high.</summary>
+    private static float LevelOfLanding(float fall) => Mathf.Clamp(0.65f + (fall * 0.25f), 0.75f, 1);
+
+    /// <summary>The deeper the fall, the heavier it sounds.</summary>
+    private static float PitchOfLanding(float fall) => Mathf.Clamp(1.06f - (fall * 0.04f), 0.86f, 1.04f) * (0.97f + (GD.Randf() * 0.06f));
+
+    private void PlayOwn(AudioStream sound, float pitch, float volume = 1)
+    {
+        m_OwnSteps.Stream = sound;
+        m_OwnSteps.PitchScale = pitch;
+        m_OwnSteps.VolumeDb = OwnStepDecibel + Mathf.LinearToDb(volume);
+        m_OwnSteps.Play();
+    }
+
+    /// <summary>What is right below the feet. At an edge the middle of the body may already be over the hole.</summary>
+    private Footing FootingAt(Vector3 feet)
+    {
+        const float above = 0.3f;
+        const float below = 0.12f;
+        if (m_GameMap is null)
+        {
+            return Footing.Air;
+        }
+
+        StepKind? kind = m_Impacts.StepsAt(feet);
+        if (kind is null)
+        {
+            return Footing.Swims;
+        }
+
+        foreach ((float x, float z) in m_Soles)
+        {
+            if (m_GameMap.FirstHit(ToCore(feet) + new System.Numerics.Vector3(x, above, z), -System.Numerics.Vector3.UnitY, above + below) is not null)
+            {
+                return kind == StepKind.Deep ? Footing.Deep : Footing.Ground;
+            }
+        }
+
+        return Footing.Air;
     }
 
     /// <summary>Rings and drops around feet in the water. The first step into it is the largest one.</summary>
@@ -909,11 +1104,10 @@ public sealed partial class WorldView : Node3D
     private void PlayOwnStep(PlayerFigure figure)
     {
         Splash(figure);
-        if (m_Assets!.AnyOf(Footsteps.FilesOf(m_Impacts.GroundAt(figure.Position))) is AudioStream step)
+        StepOnGlass(figure);
+        if (m_Impacts.StepsAt(figure.Position) is StepKind kind && m_Assets!.AnyOf(Footsteps.FilesOf(kind)) is AudioStream step)
         {
-            m_OwnSteps.Stream = step;
-            m_OwnSteps.PitchScale = 0.94f + (GD.Randf() * 0.12f);
-            m_OwnSteps.Play();
+            PlayOwn(step, 0.94f + (GD.Randf() * 0.12f));
         }
     }
 
@@ -1014,7 +1208,7 @@ public sealed partial class WorldView : Node3D
         if (m_Time >= m_NextImpactSound && place.DistanceTo(Eye) < ImpactDistance)
         {
             m_NextImpactSound = m_Time + ImpactPause;
-            PlayAny(thin && kind == SurfaceKind.Metal ? m_SheetSounds : m_ImpactSounds[(int)kind], place, ImpactDistance);
+            PlayAny(thin && kind == SurfaceKind.Metal ? m_SheetSounds : kind == SurfaceKind.Glass ? m_GlassCrackSounds : m_ImpactSounds[(int)kind], place, ImpactDistance);
         }
     }
 
@@ -1049,6 +1243,7 @@ public sealed partial class WorldView : Node3D
     {
         m_Time += delta;
         UpdateViewLight((float)delta);
+        KeepLeftovers();
         for (int i = m_Temporary.Count - 1; i >= 0; i--)
         {
             (Node3D node, double left) = m_Temporary[i];
@@ -1064,7 +1259,22 @@ public sealed partial class WorldView : Node3D
         }
     }
 
-    private static System.Numerics.Vector3 ToCore(Vector3 value) => new(value.X, value.Y, value.Z);
+    /// <summary>What may lie around on this screen. Also for the map that was built a moment ago.</summary>
+    private void KeepLeftovers()
+    {
+        m_Impacts.Keep(Settings.DebrisStays, Settings.MarksStay, Settings.BloodStays);
+        if (m_Breaks is not null)
+        {
+            m_Breaks.Stays = Settings.DebrisStays;
+        }
+
+        if (m_Glass is not null)
+        {
+            m_Glass.Stays = Settings.ShardsStay;
+        }
+    }
+
+    internal static System.Numerics.Vector3 ToCore(Vector3 value) => new(value.X, value.Y, value.Z);
 
     /// <param name="Direction">Of the bullet or the blast, zero if nobody knows it.</param>
     private readonly record struct LastHit(Vector3 Direction, float Strength, double Time);

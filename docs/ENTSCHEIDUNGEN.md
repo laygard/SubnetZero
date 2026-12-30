@@ -2,6 +2,36 @@
 
 Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 
+## Phase 16: Version 0.14.0
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Steigendes Wasser: Höhe | Eine Fläche über die ganze Map, die Höhe folgt allein aus der Uhr der Runde | Der Server muss nur die Uhr schicken, und alle sehen dasselbe. |
+| Steigendes Wasser: Stufen | Es steigt um ein Stockwerk und bleibt dann stehen, 15 Sekunden vorher heult die Sirene, und rote Lampen zeigen die Treppen | Niemand ertrinkt überrascht, und jedes Stockwerk wird eine Weile bespielt. |
+| Ertrinken | 12 Sekunden Luft, danach verliert man schrittweise Leben. Der Abschuss zählt für den, der kurz vorher getroffen hat | Zeit genug für den Weg nach oben, und wer jemanden ins Wasser treibt, geht nicht leer aus. |
+| Modi ohne neues Leben | Auch das Dach läuft voll, nur das Windenhaus bleibt trocken | Sonst könnten sich zwei Teams dort ohne Ende belauern. |
+| Modi mit neuem Leben | Nach der höchsten Stufe läuft das Wasser ab und steigt neu | Die unteren Stockwerke kommen so wieder dran. |
+| Kugeln im Wasser | Verlieren schnell an Kraft, Feuer geht aus | Wasser ist eine Deckung mit Preis: die Luft. |
+| Radar in hohen Maps | Zeigt das Stockwerk, auf dem man steht (`floors`) | Mit dem tiefsten Boden für alle wäre das Bild in den oberen Stockwerken falsch. |
+| Licht in Gebäude-Maps | Die Map sagt `indoors`, dann rechnet auch hohe Grafik kein zurückgeworfenes Sonnenlicht | Die Kranhalle war sonst nur bei hoher Grafik fast schwarz. Niemand soll wegen seiner Einstellung weniger sehen. |
+| Pegelturm: Schutzwände unten | Zwei Trennwände und kurze Wände zwischen den Startplätzen | Bots trafen sich schon nach 2 Sekunden am Start. |
+| Wege der Bots zwischen Stockwerken | Kein Weg führt durch eine Decke, und neben tiefen Schächten wird keine Ecke abgekürzt | Sie liefen sonst unter ihrem Ziel im Kreis oder stürzten ab. |
+| Zerstörbare Wände: Stellen | Feste Stellen je Map statt überall | Jeder neue Weg ist geprüft: Boden auf beiden Seiten, Platz zum Durchgehen und kein Blick unter die Map. |
+| Zerstörbare Wände: Netz | Der Server schickt nur die Stufe jeder Stelle. Die Form folgt aus Ort und Variante | Alle sehen dasselbe Loch, und es kostet fast keine Daten. |
+| Zerstörbare Wände: Zwei Stufen | Erst Risse und Guckloch, dann der Durchgang | Wer dahinter steht, ist gewarnt. |
+| Zerstörbare Wände: Kollision | Das Loch zum Durchgehen ist nie größer als das sichtbare | Niemand läuft durch etwas, das wie Wand aussieht. |
+| Zerstörbare Wände: Schutt | Nur zum Ansehen, höchstens knöchelhoch im Durchgang | Niemand bleibt hängen, und Bots brauchen keinen Umweg. |
+| Zerstörbare Wände: Aussehen | Bruchkanten, Steine und Schutt werden für jedes Loch berechnet, die Oberflächen darauf sind Scans. Keine fertigen Modelle kaputter Wände | Ein Loch passt so in jede Wand, auch in Maps aus Mods, und im Netz steht weiter nur eine Zahl je Wand. |
+| Begehbare Gebäude: Bau | Das Haus wird wie bisher geschlossen gebaut, danach schneiden `tools/assets/rooms.py` und `*_rooms.py` Türen und Raum heraus | Außen bleibt alles, wie es war, und ein neuer Raum braucht nur eine kurze Beschreibung. |
+| Begehbare Gebäude: Eingänge | Jeder Raum hat zwei Türen, meist auch ein Fenster | Niemand sitzt fest, und kein Raum ist eine sichere Festung. |
+| Begehbare Gebäude: Licht | Lampen stehen in der Map und leuchten am Tag auf jeder Grafikstufe gleich | Niemand soll wegen seiner Einstellung drinnen weniger sehen. |
+| Liegenbleibende Effekte | Hülsen, Trümmer, Scherben, Einschusslöcher und Blutflecken lassen sich einzeln abschalten, dann sind sie nur einige Sekunden zu sehen. Löcher in Wänden und Risse im Glas bleiben | Jeder stellt es für seinen Bildschirm ein. Was das Spiel verändert, muss für alle gleich sein. |
+| Durch Holz schießen | Kisten sind hohl, die Kugel verliert Schaden an zwei Brettern | Eine Kiste ist Sichtschutz, aber keine sichere Deckung. |
+| Schritte | Aufnahmen echter Stiefel, je Boden eigene, unabhängig von den Einschüssen (`steps` neben `surface`) | Pflaster, Asphalt und Kies brechen gleich, klingen aber verschieden. |
+| Kill-Cam: Entfernung und Restleben | Beides steht im Ausschnitt vom Server und gilt für den Moment des Schusses | Man sieht, wie knapp es war, und erfährt nichts über das Leben danach. |
+| Flagge: langer Gleichstand | Fällt 150 Sekunden kein Punkt, verteidigt kein Bot mehr, bis der nächste fällt | Seltener Unentschieden: in je 44 Bot-Spielen 5 statt 13. Mehr Punkte je Spiel fallen dadurch nicht. |
+| Schild: Klang | Vier Aufnahmen von schwerem Metall, tiefer gespielt als Blech | Man hört, dass der Schild gehalten hat, und verwechselt es nicht mit einem Treffer. |
+
 ## Phase 15: Version 0.13.0
 
 | Thema | Entscheidung | Grund |
@@ -61,6 +91,8 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Schäden an Wänden | Bleiben 15 Minuten, sind aber nur Bilder und liegende Stücke. Man kann keine Wände durchbrechen | Deckung bleibt für alle gleich, und ein Server mit 32 Spielern muss nichts davon übertragen. |
 | Wasser | Ringe und Spritzer berechnet jeder Rechner selbst | Sie haben keinen Einfluss auf das Spiel. |
 | Oberflächen | Eigener Shader für Wände und Böden: feine Körnung aus der Nähe, Fugen mit Tiefe (hohe Grafik), Pfützen. Alte Grafikkarten behalten das einfache Material | Die Texturen bleiben klein, und trotzdem wird es aus der Nähe nicht unscharf. |
+| Oberflächen aus Fotos | Fotos von Poly Haven (CC0) in 2048 Pixeln als KTX2, auf die Durchschnittsfarbe der berechneten gebracht. Eine Map wählt sie mit `looks`, zuerst die Arena | Wunsch des Besitzers: realistischer. Die Map-Modelle bleiben unverändert und klein, und niemand sieht durch andere Farben mehr oder weniger. Komprimiert brauchen sie im Grafikspeicher nicht mehr als die halb so großen JPG. |
+| Fahrzeuge hinter der Grenze | Liste `scenery` in der Map-Datei mit den Modellen aus `vehicles.py`, ohne Kollision | Dieselben Modelle wie auf dem Spielfeld statt einfacher Kästen, und die Map-Dateien bleiben unter 18 MB. Die Scheiben dort bleiben ganz |
 | Licht | Kräftigere Sonne, ruhiger Schatten, geglättete Kanten, etwas Schärfe | Wunsch des Besitzers: näher an großen Produktionen. Die Helligkeit in der Bildmitte bleibt, niemand sieht durch die Grafikstufe mehr oder weniger. |
 | Hühner | Laufen im Fischerdorf herum und flüchten bei Schüssen im Umkreis von 8 m. Sie halten keine Kugeln auf und sterben nicht. Der Host kann sie abschalten | Sie sollen lebendig wirken, aber keinen Kampf entscheiden. |
 | Menüs | Reiter und Regler, die Erklärung steht immer an derselben Stelle. Ziffern gehen weiter | Lesbar für Neue, schnell für Geübte. |

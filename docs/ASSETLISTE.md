@@ -41,8 +41,23 @@ Eine Figur je Team (Blau und Rot), 1,80 m groß, bis 25.000 Dreiecke, dazu eine 
 
 Vorhanden: Beton, Boden, Asphalt, Ziegel, Putz, Holz, Trapezblech, lackiertes Metall (dunkel und hell zum Einfärben), heller Kalkputz zum Einfärben, Sand, Gehwegplatten aus Beton, unregelmäßige Natursteinplatten mit Sand, kleines Granitpflaster, Bruchsteinmauer, Fliesen, Rasen, Dachziegel, Wasser.
 
-Das Kraftwerk (Taktik-Map) hat seine endgültige Grafik: Hallen, Maschinen, Rohre, Schilder, Markierungen Absperrungen und das Werk dahinter, erzeugt mit `tools/assets/power_plant.py`. Die Arena ist der Hof einer abgerissenen Fabrik (`tools/assets/arena.py`). Auch Freibad, Karawanserei und Fischerdorf sind fertig gestaltet, mit eigenen Grundrissen nach dem Vorbild echter Orte. Wadi ist eine weiß gekalkte Wüstenstadt an einem trockenen Flussbett (`tools/assets/wadi.py`, Häuserteile in `wadi_parts.py`). Diese Maps und die Arena haben zusätzlich Alterungsspuren und vorberechnetes weiches Licht in den Ecken (`tools/assets/map_finish.py`). Nur die Testhalle ist noch einfach. Lose Dinge für Schwimmbad, Markt und Hafen (Sonnenliegen, Tonkrüge, Fischernetze, Körbe und mehr) baut `tools/assets/props_outdoor.py`.
+Das Kraftwerk (Taktik-Map) hat seine endgültige Grafik: Hallen, Maschinen, Rohre, Schilder, Markierungen Absperrungen und das Werk dahinter, erzeugt mit `tools/assets/power_plant.py`. Die Arena ist der Hof einer abgerissenen Fabrik (`tools/assets/arena.py`). Auch Freibad, Karawanserei und Fischerdorf sind fertig gestaltet, mit eigenen Grundrissen nach dem Vorbild echter Orte. Wadi ist eine weiß gekalkte Wüstenstadt an einem trockenen Flussbett (`tools/assets/wadi.py`, Häuserteile in `wadi_parts.py`). Der Pegelturm ist der Entnahmeturm eines Stausees mit sechs Ebenen um einen runden Schacht (`tools/assets/pegelturm.py`). Borgo ist eine italienische Stadt am Hang (`borgo.py`), Güterhof ein Umschlagplatz zwischen Gleisen (`freight_yard.py`). Diese Maps und die Arena haben zusätzlich Alterungsspuren und vorberechnetes weiches Licht in den Ecken (`tools/assets/map_finish.py`). Nur die Testhalle ist noch einfach. Lose Dinge für Schwimmbad, Markt und Hafen (Sonnenliegen, Tonkrüge, Fischernetze, Körbe und mehr) baut `tools/assets/props_outdoor.py`.
 
 ## Weitere Töne
 
 Schritte auf Beton (mindestens 4 Varianten), Einschlag in Beton, Holz und Metall, Treffer.
+
+## Herkunft fremder Oberflächen
+
+Alle von [Poly Haven](https://polyhaven.com/license), CC0. Umgerechnet mit `tools/assets/broken_surfaces.py`.
+
+| Oberfläche im Spiel | Vorlage | Urheber |
+|---|---|---|
+| `broken_concrete` (Bruchflächen im Beton) | [concrete_debris](https://polyhaven.com/a/concrete_debris) | Amal Kumar |
+| `broken_grain` (Körnung für Ziegel, Mörtel, Splitter) | [granular_concrete](https://polyhaven.com/a/granular_concrete) | Dario Barresi, Michael Jenkins |
+| `brick_rubble` (Schutt unter Ziegelwänden) | [brick_gravel](https://polyhaven.com/a/brick_gravel) und `concrete_debris` | Dimitrios Savva, Amal Kumar |
+| `mud_brick`, `mud_rubble` (Lehmziegel und ihr Schutt im Wadi und in der Karawanserei) | [red_brick](https://polyhaven.com/a/red_brick) und `brick_rubble`, in Lehmfarbe | siehe `ASSETS.md` |
+
+**Rund und nichts schwebt:** `tools/assets/rounder.py` rundet Fässer, Reifen, Krüge, Waffen und Fahrzeuge nach, deren Umriss Ecken zeigt (Gegenstände 0,6 mm, Waffen 0,25 mm, Fahrzeuge ohne ihre Scheiben 1,2 mm erlaubte Abweichung). `tools/assets/settle.py` senkt alles ab, was auf den Maps über seiner Unterlage schwebt. Wer ein Modell oder eine Map neu baut, lässt beide danach noch einmal laufen.
+
+**Kulisse:** Das Auto unter der Plane (`assets/details/covered_car.glb`) ist [covered_car](https://polyhaven.com/a/covered_car) von Poly Haven, CC0, umgerechnet mit `tools/assets/photo_objects.py`. Der Bauzaun (`assets/details/site_fence.glb`) mit Drahtgitter, Betonfüßen, Schellen und Planen kommt aus `tools/assets/site_fence.py`: Maße echter Zäune, die Falten der Planen sind als Stoff berechnet. `scenery.py` setzt ihn beim Bau einer Map. Alle anderen Fahrzeuge, auch der alte Haubenlaster `lorry`, kommen aus `tools/assets/vehicles.py`.

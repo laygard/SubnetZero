@@ -1,0 +1,10 @@
+{
+  "id": "base:ballast_photo",
+  "steps": "gravel",
+  "albedo": "assets/textures/ballast_photo_albedo.ktx2",
+  "normal": "assets/textures/ballast_photo_normal.ktx2",
+  "orm": "assets/textures/ballast_photo_orm.ktx2",
+  "height": "assets/textures/ballast_photo_height.jpg",
+  "depth": 0.03,
+  "meters": 3
+}

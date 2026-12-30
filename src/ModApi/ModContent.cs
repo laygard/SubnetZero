@@ -172,6 +172,24 @@ public sealed record MaterialInfo
     /// <summary>Meters between black and white in <see cref="Height"/>.</summary>
     public float Depth { get; init; } = 0.02f;
 
+    /// <summary>
+    /// A sheet with pictures for painted parts of a map model, such as "wear". The model says with its texture coordinates which part of it is shown,
+    /// and transparent places stay free.
+    /// </summary>
+    public bool Sheet { get; init; }
+
+    /// <summary>For surfaces without a pattern: the picture is mixed with itself at other places, so nobody sees where it repeats.</summary>
+    public bool Scatter { get; init; }
+
+    /// <summary>Another material that shows through in places, such as bricks below plaster. From medium quality on.</summary>
+    public string? Worn { get; init; }
+
+    /// <summary>How much of the surface is like that, 0 to 1.</summary>
+    public float WornShare { get; init; } = 0.3f;
+
+    /// <summary>How much the colors of a map model turn the color of the picture, 0 to 1. They always change its brightness.</summary>
+    public float Stain { get; init; } = 1;
+
     public float Roughness { get; init; } = 0.9f;
     public float Metallic { get; init; }
 
@@ -181,8 +199,23 @@ public sealed record MaterialInfo
     /// <summary>One of <see cref="SurfaceKind"/> in lower case, for steps and the marks of bullets.</summary>
     public string Surface { get; init; } = "concrete";
 
+    /// <summary>One of <see cref="StepKind"/> in lower case, or null if steps sound as usual for the surface.</summary>
+    public string? Steps { get; init; }
+
+    /// <summary>
+    /// Thickness of the boards in meters if walls of this material are hollow, such as crates. A bullet then has to get
+    /// through two boards instead of the whole thing. 0 for solid walls.
+    /// </summary>
+    public float Boards { get; init; }
+
+    /// <summary>How much harder than an ordinary wall it is for a bullet, meter by meter. Below 1 for wood and plaster.</summary>
+    public float Density { get; init; } = 1;
+
     [JsonIgnore]
     public SurfaceKind Kind => Enum.Parse<SurfaceKind>(Surface, ignoreCase: true);
+
+    [JsonIgnore]
+    public StepKind StepKind => Steps is null ? StepKinds.Of(Kind) : Enum.Parse<StepKind>(Steps, ignoreCase: true);
 }
 
 public sealed record CharacterInfo
@@ -451,7 +484,11 @@ public sealed class ModContent
 
         foreach (string id in m_Maps.Keys.ToList())
         {
-            m_Maps[id] = Guard(id, () => m_Maps[id].WithFixtures(Decor));
+            m_Maps[id] = Guard(id, () => m_Maps[id].WithFixtures(Decor).WithMaterials(
+                name => Materials.TryGetValue(name, out MaterialInfo? material) ? (Math.Clamp(material.Boards, 0, 1), Math.Clamp(material.Density, 0.05f, 100)) : (0, 1)));
+            string? model = m_Maps[id].Model;
+            m_Maps[id].WithPanes(() => string.IsNullOrEmpty(model) || !Exists(model) ? [] : PaneFinder.Read(Locate(model)),
+                map => string.IsNullOrEmpty(model) || !Exists(model) ? new Outskirts() : PaneFinder.ReadOutskirts(Locate(model), map.EdgeMin, map.EdgeMax, GameMap.OutskirtsReach + 5));
         }
 
         Decor = [.. Decor, .. Decor.SelectMany(decor => decor.PaneTypes())];
@@ -638,6 +675,11 @@ public sealed class ModContent
             Check(material.Id, material.Normal);
             Check(material.Id, material.Orm);
             Check(material.Id, material.Height);
+            if (material.Worn is string worn && !Materials.ContainsKey(worn))
+            {
+                throw new ModException($"{material.Id}: the material '{worn}' does not exist");
+            }
+
             if (!(material.Depth is >= 0 and <= 0.2f))
             {
                 throw new ModException($"{material.Id}: 'depth' must be between 0 and 0.2");
@@ -647,6 +689,27 @@ public sealed class ModContent
             if (!kinds.Contains(material.Surface))
             {
                 throw new ModException($"{material.Id}: the surface '{material.Surface}' does not exist. Possible: {string.Join(", ", kinds)}");
+            }
+
+            string[] steps = Enum.GetNames<StepKind>().Select(name => name.ToLowerInvariant()).ToArray();
+            if (material.Steps is not null && !steps.Contains(material.Steps))
+            {
+                throw new ModException($"{material.Id}: the steps '{material.Steps}' do not exist. Possible: {string.Join(", ", steps)}");
+            }
+        }
+
+        foreach (GameMap map in m_Maps.Values)
+        {
+            Check(map.Id, map.Light.Sky);
+            Check(map.Id, map.Lawn?.Picture);
+            foreach (string model in map.Details.Select(detail => detail.Model).Distinct())
+            {
+                Check(map.Id, model);
+            }
+
+            if (map.Looks.Values.Concat(map.Overlays.Select(overlay => overlay.Look)).Concat(map.Lawn is null ? [] : [map.Lawn.Look]).FirstOrDefault(id => !Materials.ContainsKey(id)) is string look)
+            {
+                throw new ModException($"{map.Id}: the material '{look}' does not exist");
             }
         }
 
@@ -699,7 +762,7 @@ public sealed class ModContent
         HashSet<string> decorKinds = Decor.Select(decor => decor.Id).ToHashSet();
         foreach (GameMap map in Maps.Values)
         {
-            if (map.Decor.FirstOrDefault(thing => !decorKinds.Contains(thing.Type)) is MapDecor unknown)
+            if (map.Decor.Concat(map.Scenery).FirstOrDefault(thing => !decorKinds.Contains(thing.Type)) is MapDecor unknown)
             {
                 throw new ModException($"{map.Id}: the decoration '{unknown.Type}' does not exist");
             }
@@ -728,6 +791,9 @@ public sealed class ModContent
         "window" or "pane" or "lamp" or "glow" or "led" or "monitor" => SurfaceKind.Glass,
         _ => null,
     };
+
+    /// <summary>How steps sound on a part of a map model, by the name of its material. Null if it is nothing special.</summary>
+    public StepKind? StepsOf(string material) => Materials.TryGetValue(material, out MaterialInfo? info) ? info.StepKind : null;
 
     /// <summary>Source of a mode script. Only available where the mod is really installed.</summary>
     public ScriptFile ReadModeScript(GameModeInfo mode)

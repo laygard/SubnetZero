@@ -1,0 +1,8 @@
+{
+  "id": "base:wine_white",
+  "nameKey": "prop.wine_white",
+  "model": "assets/props/wine_white.glb",
+  "size": [0.072, 0.332, 0.072],
+  "health": 8,
+  "material": "glass"
+}

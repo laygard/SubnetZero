@@ -1,0 +1,8 @@
+{
+  "id": "base:cladding_photo",
+  "surface": "metal",
+  "albedo": "assets/textures/cladding_photo_albedo.ktx2",
+  "normal": "assets/textures/cladding_photo_normal.ktx2",
+  "orm": "assets/textures/cladding_photo_orm.ktx2",
+  "meters": 3.0
+}

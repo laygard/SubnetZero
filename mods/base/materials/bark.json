@@ -1,0 +1,8 @@
+{
+  "id": "base:bark",
+  "surface": "wood",
+  "albedo": "assets/textures/bark_photo_albedo.ktx2",
+  "normal": "assets/textures/bark_photo_normal.ktx2",
+  "orm": "assets/textures/bark_photo_orm.ktx2",
+  "meters": 0.9
+}

@@ -63,7 +63,7 @@ def refine(large=0.7, narrow=2.2, groups=("map",), skip=PLAIN + SOFT):
 
 def cull(boxes, groups=("map",)):
     """Takes away what lies inside of walls and below houses. Nobody will ever see it."""
-    solid = [b for b in boxes if b[2] not in ("border", "canopy", "bench", "round")]
+    solid = [b for b in boxes if b[2] not in ("border", "canopy", "bench", "round", "rim")]
     lows, highs = np.array([b[0] for b in solid]), np.array([b[1] for b in solid])
     # Two bodies that touch hide each other's sides, and nobody sees what is deep inside. In between lie parts that stand back a
     # little behind their box, such as boards of a fence, and those can be seen.
@@ -100,6 +100,16 @@ def cull(boxes, groups=("map",)):
                     piece[key] = piece[key][used]
     mesh.pieces = [p for p in mesh.pieces if len(p["faces"])]
     print(f"   {before - mesh.triangle_count()} hidden triangles taken away")
+
+
+def drop_empty():
+    """Takes away triangles without any area. Round bodies have them at their poles, and nobody ever sees them."""
+    before = mesh.triangle_count()
+    for piece in mesh.pieces:
+        corners = piece["positions"][piece["faces"]]
+        piece["faces"] = piece["faces"][np.linalg.norm(np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0]), axis=1) > 1e-9]
+    mesh.pieces = [p for p in mesh.pieces if len(p["faces"])]
+    print(f"   {before - mesh.triangle_count()} empty triangles taken away")
 
 
 def warp(amount=0.02, size=4.5, high=0.03, groups=("map",), skip=PLAIN):

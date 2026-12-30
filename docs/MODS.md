@@ -245,6 +245,55 @@ Mit `armor` schützt sie. Ohne ist es ein einfacher Gegenstand, den Skripte mit 
 - Für 32 Spieler sollten es mindestens 32 Startpunkte sein.
 - Licht wird live berechnet. Vorberechnen ist nicht nötig.
 
+**Andere Oberflächen ohne neues Modell:** `"looks": { "base:brick": "base:brick_photo" }` in einer Map zeichnet jede Fläche `base:brick` mit einem anderen Material. Schritte, Einschüsse und Durchschlag richten sich weiter nach dem ursprünglichen. Die Materialien mit `_photo` sind aus Fotos entstanden. Bei den bemalten Teilen geht das nur für `wear` (Spuren der Zeit) und `leaves` (Laub). Dafür braucht das neue Material `"sheet": true` und ein Bild mit derselben Aufteilung.
+
+**Bilder auf dem Boden**, etwa Schlaglöcher, stehen in `overlays` (höchstens 64): `{ "look": "base:road_hole_1", "position": [5.5, 0, 9.5], "size": [3.4, 0.85], "yaw": 20 }`. `look` ist ein Material mit `"sheet": true`, `size` Breite und Länge in Metern. Sie ändern nur das Aussehen.
+
+**Kleine Dinge fürs Auge**, etwa Unkraut an einer Wand, stehen in `details` (höchstens 600): `{ "model": "assets/details/weed_shrub.glb", "part": "weed_shrub_1", "position": [3.1, 0, 5.2], "yaw": 40, "scale": 0.9 }`. `part` ist ein einzelner Teil des Modells, ohne Angabe erscheint das ganze. `lean` kippt es um so viele Grad nach vorn, `stretch` macht es entlang seiner Breite länger (1 ist normal, 0,1 bis 10), so stehen die Bauzäune aus `site_fence.glb` in Reihen. Sie halten niemanden auf, gehen nicht kaputt und sind auf jeder Grafikstufe zu sehen. Heißt das Material eines Modells `weeds`, bewegt es sich leicht im Wind. `tools/assets/details.py` verteilt sie auf den eigenen Maps. Auch Möbel, die nur zu sehen sind, stehen dort. In den Maps des Spiels setzt `tools/assets/furnish.py` die Einrichtung aller Räume aus `room_furniture.py`.
+
+**Rasen aus Halmen:** `"lawn": { "picture": "assets/maps/my_lawn.png", "look": "base:lawn", "reach": 42 }` lässt auf einer Map Gras wachsen. `reach` ist die halbe Breite der Fläche in Metern, von der Mitte der Map aus. `picture` ist doppelt so breit wie hoch: Links steht für jede Stelle die Länge der Halme im Rot (255 sind 16 cm, 0 kein Gras) und die Höhe des Bodens in Grün und Blau, rechts die Farbe des Bodens. `look` ist ein Material mit `"sheet": true`, oben kurzes und unten langes Gras. Für eigene Maps schreibt `tools/assets/lawn.py` beides aus dem fertigen Modell. Das Gras ist nur ein Bild, es hält niemanden auf und ist zu kurz, um sich darin zu verstecken. Im Kompatibilitäts-Renderer fehlt es und auf niedriger Grafikstufe auch. Auf mittlerer wächst etwas weniger.
+
+**Mehrere Stockwerke:** Das Radar zeigt sonst überall den tiefsten Boden. Liegen ganze Stockwerke übereinander, stehen ihre Höhen in `floors`, zum Beispiel `"floors": [0, 5, 10]`. Dann zeigt es immer das Stockwerk, auf dem man gerade ist.
+
+**Steigendes Wasser** steht in `water`. Es bedeckt immer die ganze Map, es zählt also nur die Höhe:
+
+```json
+"water": { "start": -0.4, "steps": [4.6, 9.6, 14.6], "last": 16.4 }
+```
+
+| Feld | Bedeutung |
+|---|---|
+| `start` | Höhe am Anfang, meistens knapp unter dem tiefsten Boden |
+| `steps` | Höhen, auf denen es stehen bleibt, von unten nach oben |
+| `last` | Eine weitere Stufe für Modi, in denen niemand während der Runde zurückkommt. Danach sollte noch ein kleiner Platz trocken sein |
+| `dry`, `rise`, `wait` | Sekunden bis zur ersten Stufe, für jede Stufe und dazwischen, ohne Angabe 60, 40 und 35 |
+| `warn` | So lange vor jeder Stufe heult die Sirene, ohne Angabe 15 |
+| `stay`, `drain` | In Modi mit neuem Leben: Sekunden auf der höchsten Stufe und zum Abfließen, ohne Angabe 80 und 60. Danach beginnt alles von vorn |
+
+Die Zeit beginnt mit jeder Runde neu, also mit `game.clear_field()`, und steht still, solange die Phase `waiting` läuft. Startpunkte unter Wasser benutzt das Spiel nicht. Deshalb braucht jede Ebene eigene, auch die höchste.
+
+**Zerstörbare Wände** stehen in `breaches`. An diesen Stellen öffnen Explosionen die Wand in zwei Stufen: erst Risse und ein Guckloch, dann ein Durchgang.
+
+```json
+"breaches": [
+  { "kind": "brick", "center": [12.2, 1.2, 2.75], "size": [0.4, 2.4, 2.4] }
+]
+```
+
+Ziegel (`brick`) brechen entlang der Fugen: eine Reihe ist 7 cm hoch, ein Ziegel 23,3 cm lang, gezählt vom Nullpunkt der Map. Ein eigenes Bild für `base:brick` passt am Lochrand genau, wenn es dieses Raster hat (wie `base:brick_photo`: 1,4 m mit 20 Reihen und 6 Ziegeln). Abgeplatzter Putz aus dem Bogen `wear` (`loss_1`, `loss_2`) gibt nur die Form vor und zeigt dieselbe Mauer. Lose Ziegel nehmen ihre Farben aus dem Bild. `base:mud_brick` ist dieselbe Mauer aus Lehmziegeln, dazu passt `"base:brick_rubble": "base:mud_rubble"`. Dinge, die direkt neben einer aufbrechenden Wand stehen, bekommen 60 Schaden, außer sie können explodieren.
+
+| Feld | Bedeutung |
+|---|---|
+| `kind` | `concrete` (Beton mit Eisen), `brick` (Ziegel mit Putz), `sheet` (Blech) oder `wood` (Holz). Bestimmt das Aussehen und wie viel die Wand aushält: Beton am meisten, Holz am wenigsten. Holz lässt sich auch zerschießen |
+| `center`, `size` | Mitte und Größe des Stücks. Die kürzeste Seite geht durch die Wand und ist so dick wie sie. Erlaubt sind 1,4 bis 6 m Breite, 2,1 bis 6 m Höhe (in Decken ab 1,4 m) und höchstens 1,2 m Dicke |
+| `variant` | Form des Lochs, eine von dreien. Ohne Angabe wechseln sie sich von Stelle zu Stelle ab |
+
+- Das Loch wird beim Laden aus dem Modell geschnitten, das Modell braucht dafür nichts Besonderes. Nur ein Netz, das mehrmals auf der Map steht, bleibt ganz. Ohne Modell sieht man kein Loch. Die Bruchstücke baut das Spiel.
+- Auf beiden Seiten muss Boden und Platz zum Durchgehen sein. Bots finden den neuen Weg von selbst.
+- Was am Modell der Wand hängt, etwa ein Regal, bleibt in der Luft stehen. Solche Stellen besser auslassen, ebenso die Wände am Rand der Map.
+- Höchstens 200 Stellen je Map. Wände, die der Host nicht sprengen lassen will, schaltet er mit der Regel `breakable_walls` ab.
+- `--autotest walls --map meine_mod:hof --screenshots ordner` sprengt je zwei Wände jeder Art und macht Bilder davon.
+
 **Wetter und Tageszeit** stehen in `light`. Alle Angaben sind freiwillig:
 
 ```json
@@ -259,9 +308,12 @@ Mit `armor` schützt sie. Ohne ist es ein einfacher Gegenstand, den Skripte mit 
 | `ambient` | Helligkeit im Schatten, 0.4 bis 2, ohne Angabe 0.8 |
 | `zenithColor`, `horizonColor` | Himmel oben und am Rand |
 | `clouds` | 0 ist klar, 1 bedeckt, ohne Angabe 0.5 |
+| `sky` | Fotografierter Himmel für den Tag statt des berechneten, zum Beispiel `base:assets/textures/sky_clouds.ktx2`. Dazu passt `sunHeight` 47, die Richtung stellt sich nach `sunYaw`. Eigene Bilder macht `tools/assets/photo_sky.py` aus einer `.hdr`-Datei |
+| `skyLight` | Wie stark der fotografierte Himmel die Map beleuchtet, ohne Angabe 1. Darunter werden die Schatten dunkler, der sichtbare Himmel bleibt gleich |
 | `hazeColor`, `haze` | Farbe und Stärke des Dunstes, 0 bis 5, ohne Angabe 1 |
 | `wet` | Nasse Stellen und Pfützen am Boden, 0 (Standard) ist trocken, 1 nach starkem Regen |
 | `lamps` | Bis zu 64 Lampen für Innenräume: `{ "position": [4, 2.6, 7], "color": "#ffe2b8", "energy": 1, "range": 7 }`. Sie leuchten durch Wände, `range` (1 bis 20) sollte also kurz dahinter enden |
+| `indoors` | `true` für eine Map, die fast ganz in einem Gebäude liegt. Dann gibt es auch bei hoher Grafik kein zurückgeworfenes Sonnenlicht, das drinnen nur dunkler macht, und alle sehen gleich viel |
 | `isNight` | `true` für eine Map, die von sich aus bei Nacht spielt |
 | `night` | Aussehen bei Nacht, siehe unten |
 
@@ -293,7 +345,7 @@ Mit `night` innerhalb von `light` passt man das an. Alle Angaben sind freiwillig
 
 Das Kraftwerk hat ein eigenes Skript, `tools/assets/power_plant.py`. Es zeigt, wie man ein Modell von Hand ausbaut, und prüft dabei, ob es zu den Quadern passt. Schilder und Markierungen zeichnet `tools/assets/decals.py`. `tools/assets/map_preview.py` macht Bilder einer Map ohne das Spiel.
 
-Freibad, Karawanserei, Fischerdorf, Wadi, Switch und Arena entstehen ganz aus einem Skript (`tools/assets/freibad.py`, `karawanserei.py`, `fischerdorf.py`, `wadi.py` mit `wadi_parts.py`, `switch.py`, `arena.py`). Dabei beschreibt `map_plan.py` Kollision und Aussehen in einem Schritt, zum Beispiel `plan.wall(…)` mit Türen oder `plan.stairs(…)`, und berechnet Laufwege und Zeiten zu den Zielen. Mit `--plan bild.png` bekommt man in wenigen Sekunden einen Grundriss. Ränder, über die man hinwegsieht (Zäune, eingestürzte Mauern, Seile), und alles, was dahinter steht, kommen aus `map_edges.py`, Schäden wie Risse, Einschusslöcher und Rost aus `scars.py`. `edges.drop_unseen(plan)` lässt weg, was niemand sehen kann.
+Freibad, Karawanserei, Fischerdorf, Wadi, Pegelturm, Borgo, Güterhof, Switch und Arena entstehen ganz aus einem Skript (`tools/assets/freibad.py`, `karawanserei.py`, `fischerdorf.py`, `wadi.py` mit `wadi_parts.py`, `pegelturm.py`, `borgo.py` und `freight_yard.py` mit ihren Dateien `_parts.py` und `_look.py`, `switch.py`, `arena.py`). Dabei beschreibt `map_plan.py` Kollision und Aussehen in einem Schritt, zum Beispiel `plan.wall(…)` mit Türen oder `plan.stairs(…)`, und berechnet Laufwege und Zeiten zu den Zielen. Mit `--plan bild.png` bekommt man in wenigen Sekunden einen Grundriss. Ränder, über die man hinwegsieht (Zäune, eingestürzte Mauern, Seile), und alles, was dahinter steht, kommen aus `map_edges.py`, Schäden wie Risse, Einschusslöcher und Rost aus `scars.py`. `edges.drop_unseen(plan)` lässt weg, was niemand sehen kann.
 
 Den letzten Schliff gibt allen großen Maps `map_finish.py`: feinere Netze, leicht unebene Linien, abgeplatzte Kanten, Schmutz, Sandwehen und Unkraut an den Wandfüßen, eine Landschaft ohne Kachelmuster und weiches Licht in den Ecken. Die Zahl hinter dem Ordner ist die Qualität dieses Lichts, mit `0` ist ein Versuch schnell fertig. Eine große Map sollte unter 450.000 Dreiecken und 18 MB bleiben. `check_backs.py` sucht Flächen, die man nur von hinten sieht: Das Spiel zeichnet sie nicht, dort wäre ein Loch. `check_slits.py` sucht schmale Spalte zwischen zwei Teilen, durch die der Himmel scheint. Bei offenen Fensterläden meldet es auch die Lücken zwischen den Lamellen, die sind gewollt.
 
@@ -345,9 +397,10 @@ Lose Dinge wie Stühle, Kisten oder Flaschen gehen durch Schüsse, Nahkampf und 
 ```
 
 - `position` ist die Mitte der Unterseite. Steht etwas genau auf einem anderen Teil (hier auf dem Tisch, 0,74 m hoch), geht es mit ihm kaputt.
+- `sink` (optional) zeichnet ein Teil um so viele Meter tiefer, falls die Unterlage niedriger aussieht als ihre Kollision, etwa eine Kiste mit vertieftem Deckel. `python tools/assets/settle.py <Map>` misst das nach und trägt es ein.
 - Dekoration hält **niemanden auf und auch keine Kugeln**. Wäre sie fest, würde Dagegenlaufen in Prop Hunt jeden Versteckten verraten. Deckung gehört in `boxes`.
 - Höchstens 1000 Teile je Map. Über das Netz geht nur, was kaputt ist, etwa 8 Byte je Teil.
-- `tools/assets/decor.py` stellt fertige Gruppen wie Schreibtische und Lagerecken an die Wände der eigenen Maps und prüft dabei, ob alles richtig steht. Bei Freibad, Karawanserei, Fischerdorf und Wadi nimmt es die geprüften Plätze aus `tools/assets/decor_places`.
+- `tools/assets/decor.py` stellt fertige Gruppen wie Schreibtische und Lagerecken an die Wände der eigenen Maps und prüft dabei, ob alles richtig steht. Bei Freibad, Karawanserei, Fischerdorf, Wadi, Borgo und Güterhof nimmt es die geprüften Plätze aus `tools/assets/decor_places`.
 
 ### Fahrzeuge und andere feste Dinge
 
@@ -395,6 +448,8 @@ Mit `solids` wird aus der Dekoration etwas Festes, zum Beispiel ein Auto: Es ste
 
 `game.clear_field()` stellt die ganze Dekoration wieder her und entfernt, was Skripte dazugestellt haben.
 
+**Hinter der Grenze**, wo niemand hinkommt, stehen Fahrzeuge in der Liste `scenery` der Map, mit denselben Feldern wie in `decor`. Sie sind nur Bild: ohne Kollision, ihre Scheiben bleiben ganz, und `yaw` darf jeder Winkel sein.
+
 ## Materialien
 
 Oberflächen für die Quader von Maps, zum Beispiel `materials/rot.json`:
@@ -410,9 +465,25 @@ Oberflächen für die Quader von Maps, zum Beispiel `materials/rot.json`:
 | `height`, `depth` | Graues Bild der Höhen (Weiß ist oben) und der Abstand zwischen Schwarz und Weiß in Metern, höchstens 0.2. Fugen haben damit bei hoher Grafik echte Tiefe |
 | `roughness`, `metallic` | 0 bis 1, Standard 0.9 und 0. Zählen nur ohne `orm` |
 | `meters` | So viele Meter deckt eine Wiederholung des Bildes ab, Standard 2 |
-| `surface` | Woraus es ist: `concrete` (Standard, auch Stein und Putz), `wood`, `metal`, `sand`, `grass`, `tiles`, `water`, `glass` oder `plastic`. Bestimmt Schritte, Einschusslöcher, Splitter und Funken |
+| `scatter` | `true` mischt das Bild mit sich selbst an anderen Stellen, damit man die Wiederholung nicht sieht. Nur für Oberflächen ohne Muster, also nicht für Ziegel |
+| `sheet` | `true` für ein Bild mit Transparenz, das nach den Texturkoordinaten eines Map-Modells oder mit `overlays` auf den Boden gelegt wird |
+| `worn`, `wornShare` | Name eines zweiten Materials, das stellenweise durchkommt, etwa Ziegel unter Putz, und sein Anteil (0 bis 1, ohne Angabe 0.3). Ab mittlerer Grafik |
+| `stain` | Wie stark die Farben eines Map-Modells den Farbton des Bildes ändern, 0 bis 1, ohne Angabe 1. Die Helligkeit ändern sie immer |
+| `surface` | Woraus es ist: `concrete` (Standard, auch Stein und Putz), `wood`, `metal`, `sand`, `grass`, `tiles`, `water`, `glass` oder `plastic`. Bestimmt Einschusslöcher, Splitter und Funken |
+| `steps` | Wie Schritte und Landungen klingen, wenn es genauer sein soll als `surface`: `concrete`, `asphalt`, `stone` (Pflaster, Fels), `gravel` (Kies, Schotter), `earth`, `mud`, `leaves`, `sand`, `grass`, `wood`, `metal`, `tiles` oder `plastic`. Ohne Angabe gilt `surface`. Wasser erkennt das Spiel selbst, ab 50 cm Tiefe klingt es nach Waten |
+| `boards` | Dicke der Bretter in Metern, wenn Quader aus diesem Material hohl sind, wie Holzkisten. Kugeln gehen dann durch zwei Bretter statt durch den ganzen Quader. Standard 0: massiv |
+| `density` | Wie schwer Kugeln hindurchkommen, je Meter und verglichen mit einer normalen Wand. Standard 1 |
 
 Für Schritte und Treffer zählt das Material im Modell der Map an genau dieser Stelle, erst ohne Modell das des Quaders. Von den eingebauten Materialien sind `water` Wasser, `window`, `pane`, `lamp` und `glow` Glas.
+
+Fenster gehen von allein kaputt. Das Spiel sucht im Modell der Map (glTF) flache, senkrechte Rechtecke von 18 cm bis 6 m, jede Scheibe mit eigenen Eckpunkten:
+
+- Material `window`: Fenster vor einer geschlossenen Wand. Ist es zerbrochen, sieht man einen gezeichneten dunklen Raum dahinter.
+- Material `glow`: dasselbe mit Licht im Raum. Material `daylight`: Glasbausteine, hinter denen der Himmel liegt.
+- Fenster in Häusern hinter der unsichtbaren Grenze der Map zerbrechen auch, bis 45 m weit und nur, wenn nichts davor steht.
+- Material `pane`: durchsichtiges Glas in einer echten Öffnung. Dort darf kein Quader der Kollision stehen. Schüsse gehen hindurch, und wer dagegen rennt oder springt, zerbricht die Scheibe.
+
+Jeder Treffer macht Risse, danach fällt die Scheibe heraus. Große Scheiben halten mehr aus. In der nächsten Runde ist alles wieder heil. Glas im Bereich einer sprengbaren Wand (`breaches`) fällt mit der Wand. Höchstens 6000 Scheiben je Map.
 
 Die Bilder werden von außen aufgelegt, UV-Karten sind nicht nötig. In einer Map heißt das Material dann `"material": "meine_mod:rot"`.
 
@@ -513,6 +584,7 @@ end)
 | `WeaponFired`, `WeaponDropped`, `WeaponPickup` | `player`, `weapon` |
 | `BuyRequest` | `player`, `id`, `price`. Preis ändern oder mit `event.cancel = true` ablehnen |
 | `ItemBought` | `player`, `id`, `price` |
+| `WallBroken` | `player` (leer, wenn niemand schuld war), `id`, `kind`, `position`, `open` (falsch bei Rissen, wahr beim Durchgang) |
 | `UsePressed`, `UseReleased` | `player` (Taste zum Benutzen, sonst `E`) |
 | `ZoneEntered`, `ZoneLeft` | `player`, `zone` |
 | `ActionPressed`, `ActionReleased` | `player`, `action` (vollständige Id wie `meine_mod:haken`, die auch `game.action` zurückgibt) |
@@ -542,6 +614,7 @@ Eigene Ereignisse heißen `"meine_mod:name"`. Andere Mods empfangen sie mit `gam
 | `game.weapons()` | Liste mit den Ids aller Waffen, auch der aus anderen Mods |
 | `game.places(anzahl, abstand, zone)` | Zufällige erreichbare Stellen am Boden, möglichst mit diesem Abstand. Gut, um Dinge auf jeder Map zu verteilen. Mit dem Namen einer Zone nur Stellen in allen Zonen, die so heißen, dann auch weniger als gewünscht |
 | `game.zones(name)` | Alle Zonen mit diesem Namen als Liste, jede mit `position` und `size` |
+| `game.water_level(sekunden)` | Höchster Stand des steigenden Wassers ab jetzt bis in so vielen Sekunden, ohne Angabe jetzt. `nil` auf Maps ohne Wasser |
 | `game.fair_places(anzahl, abstand, radius)` | Offene Stellen, die für beide Seiten etwa gleich weit sind, die beste zuerst. `abstand` in Metern zwischen zwei Stellen, `radius` ist der Platz darum herum. Kleine Maps haben auch weniger. Auf derselben Map immer dieselben Stellen |
 | `game.team_places(radius)` | Für jedes Team eine offene Stelle auf seiner Seite, zuerst Team 1. Hat die Map keine festen Seiten, liegen sie an ihren beiden Enden. `radius` ist der Platz darum herum, ohne Angabe 3. Auf derselben Map immer dieselben Stellen |
 | `game.marker(name, {…})` | Markiert eine Stelle für alle: in der Welt, auf der kleinen Karte und mit Entfernung am Bildschirm. `position`, `radius` (Ring am Boden, ohne Angabe keiner), `color`, `label` (Text an der Stelle), `status` (Text oben am Bildschirm). `color` kann auch `team_1` oder `team_2` sein, dann passt sie zu den Farben, die jeder eingestellt hat. Mit `player` statt `position` wandert sie mit diesem Spieler mit. Zwei Texte aus `status` stehen nebeneinander, geordnet nach dem Namen. Derselbe Name ändert die Markierung, `game.marker(name, nil)` entfernt sie. Höchstens 32 |
@@ -567,9 +640,10 @@ Schreib Tasten nie fest in Texte, denn jeder kann sie ändern. In den Dateien un
 | `leg_l`, `leg_r` | Schritte. Der Ursprung sitzt an der Hüfte. Vierbeiner haben zusätzlich `leg_back_l` und `leg_back_r` |
 | `body` | Wippt und neigt sich beim Picken. Kopf und Flügel am besten als Kinder davon |
 | `head` | Ruckt beim Gehen, pickt und schaut sich um. Ursprung am Halsansatz |
+| `neck` | Neigt sich beim Picken halb so weit und nimmt den Kopf mit. Liegt neben `head`, nicht darüber. Ursprung am unteren Ende des Halses |
 | `wing_l`, `wing_r` | Schlagen nach außen. Ursprung an der Schulter |
 
-Ein Beispiel sind die Hühner aus `tools/assets/props_animals.py` mit dem Skript `mods/base/scripts/animals.lua`.
+Ein Beispiel sind die Hühner aus `tools/assets/photo_hen.py` mit dem Skript `mods/base/scripts/animals.lua`.
 
 Objekte haben `id`, `position()`, `set_position(p)`, `velocity()`, `set_velocity(v)`, `exists()` und `remove()`. Positionen sind `{ x = 1, y = 2, z = 3 }` oder `{ 1, 2, 3 }`.
 

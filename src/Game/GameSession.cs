@@ -50,6 +50,7 @@ public sealed partial class GameSession : Node3D
     private readonly Hud m_Hud;
     private DisguiseMessage? m_Disguise;
     private Node3D? m_OwnObject;
+    private readonly WaterSounds m_WaterSounds = new();
     private readonly Camera3D m_Camera = new() { Fov = 62, Near = 0.03f };
     private readonly ViewModel m_ViewModel = new();
     private readonly LooseParts m_Loose;
@@ -59,6 +60,10 @@ public sealed partial class GameSession : Node3D
 
     // Reloading and the motor of heavy weapons. These sounds are long and end when the weapon does something else.
     private readonly AudioStreamPlayer m_Handling = new() { VolumeDb = -4 };
+    private static readonly string[] m_HitSounds = ["base:assets/sounds/hit.ogg"];
+    private static readonly string[] m_KillSounds = ["base:assets/sounds/kill.ogg"];
+    private static readonly string[] m_HurtSounds = ["base:assets/sounds/hurt_1.ogg", "base:assets/sounds/hurt_2.ogg", "base:assets/sounds/hurt_3.ogg"];
+
     private readonly AudioStreamPlayer m_Feedback = new() { MaxPolyphony = 4, VolumeDb = -8 };
     private readonly string m_HostInfo = "";
     private InputButtons m_Tapped;
@@ -131,18 +136,31 @@ public sealed partial class GameSession : Node3D
 
     /// <summary>Sounds of weapons, steps and hits that cannot be played, for automatic tests of the exported game.</summary>
     /// <summary>Only for the pictures of the automatic tour.</summary>
+    public void Pierce(Vector3 eye, Vector3 target, float behind) => m_World.Pierce(eye, target, behind);
+
     public void Demolish(Vector3 eye, Vector3 target) => m_World.Demolish(eye, target);
+
+    /// <summary>Also only for the tour: much blood on a wall and a magazine full of cases in front of it.</summary>
+    public void Bleed(Vector3 place, Vector3 direction)
+    {
+        m_World.Bleed(place, direction);
+        m_Loose.Pour(CaseKind.Rifle, 30, place - (direction * 0.6f), -direction);
+    }
 
     /// <summary>Also only for the tour: somebody steps into water.</summary>
     public void Wade(Vector3 place) => m_World.Wade(place);
 
     public IReadOnlyList<string> FindSilentSounds() => m_Client.Weapons.All.SelectMany(weapon => weapon.Sounds.Values.SelectMany(files => files)).Concat(WorldView.Sounds)
+        .Concat([.. m_HitSounds, .. m_KillSounds, .. m_HurtSounds, "base:assets/sounds/fire_start.ogg", "base:assets/sounds/menu.ogg"])
         .Distinct().Where(file => m_Assets!.Sound(file) is not AudioStream sound || sound.GetLength() < 0.05).ToList();
 
     /// <summary>A menu of a mod wants to be shown.</summary>
     public event Action<MenuMessage>? MenuRequested;
 
     public bool MenuOpen { get; set; }
+
+    /// <summary>For pictures from another camera, in which the weapon and arms of the own view would hang in the air.</summary>
+    public bool HidesHands { get; set; }
 
     /// <summary>A trick with the weapon is going on.</summary>
     public bool IsPlayingWithWeapon => m_ViewModel.IsPlaying;
@@ -164,6 +182,7 @@ public sealed partial class GameSession : Node3D
         AddChild(m_Decor);
         AddChild(m_Loose);
         AddChild(m_Camera);
+        AddChild(m_WaterSounds);
         m_Camera.AddChild(m_ViewModel);
         m_Camera.AddChild(m_OwnShield);
         m_World.ShieldStruck += OnShieldStruck;
@@ -346,6 +365,11 @@ public sealed partial class GameSession : Node3D
                     break;
                 case FireMessage fire:
                     m_World.ShowFire(WorldView.ToGodot(fire.Position), fire.Radius, fire.Seconds, m_Assets!.Sound("base:assets/sounds/fire.wav"));
+                    if (fire.Seconds > 0)
+                    {
+                        PlayAt("base:assets/sounds/fire_start.ogg", fire.Position, 35);
+                    }
+
                     break;
                 case DecoyMessage decoy when decoy.Weapon < m_Client.Weapons.All.Count:
                     PlayShotAt(WorldView.ToGodot(decoy.Position), m_Client.Weapons[decoy.Weapon]);
@@ -359,12 +383,24 @@ public sealed partial class GameSession : Node3D
                     break;
                 case DecorBrokenMessage broken when broken.Index < m_Client.Decor.Count:
                     DecorPiece piece = m_Client.Decor[broken.Index];
+                    if (piece.Type.Outside is not null)
+                    {
+                        m_World.BreakCarWindow(piece, WorldView.ToGodot(broken.Direction));
+                        break;
+                    }
+
                     m_World.Litter(piece);
                     if (m_Decor.Burst(piece, WorldView.ToGodot(broken.Direction)))
                     {
                         PlayAt(DecorView.SoundOf(piece.Type), piece.Center, DecorView.DistanceOf(piece.Type));
                     }
 
+                    break;
+                case BreachMessage breach:
+                    m_World.BreakWall(m_Client.Map, breach.Index, breach.Stage == (byte)BreachStage.Open, WorldView.ToGodot(breach.Direction));
+                    break;
+                case PaneMessage pane:
+                    m_World.HitGlass(pane.Index, pane.Stage, pane.Place, WorldView.ToGodot(pane.Direction));
                     break;
                 case FieldClearedMessage:
                     m_World.ClearField();
@@ -449,12 +485,14 @@ public sealed partial class GameSession : Node3D
         {
             float whole = Math.Max(1, m_Client.Session.MaxHealth);
             m_Hud.ShowPain((m_LastHealth - m_Client.Health) / whole, m_Client.Health / whole);
-            Play(m_Feedback, SoundBank.Hurt);
+            PlayFeedback(m_HurtSounds);
         }
 
         m_LastHealth = m_Client.Health;
 
         ShowMessages();
+        m_World.ShowWalls(m_Client.Map);
+        m_World.ShowGlass(m_Client.Panes);
         m_ClientMods?.Update(delta);
         m_Client.HeldActions = ReadActions();
         double tickSeconds = m_Client.TickSeconds;
@@ -497,6 +535,7 @@ public sealed partial class GameSession : Node3D
         CheckWeaponChoice(delta);
         m_Client.SmoothCorrection((float)delta);
         UpdateCamera((float)delta, (float)(m_TickTime / tickSeconds));
+        ShowWater((float)delta);
         m_DeadFor = m_Client.Alive ? 0 : m_DeadFor + (float)delta;
         if (UpdateKillCam((float)delta))
         {
@@ -519,6 +558,13 @@ public sealed partial class GameSession : Node3D
         m_World.ShowEntities(m_Client.Entities, m_Client, (float)delta);
         m_World.ShowMarkers(m_Client.OtherMarkers, (float)delta);
         m_Decor.ShowField(m_Client.Decor, m_Assets!);
+    }
+
+    private void ShowWater(float delta)
+    {
+        PlayerState state = m_Client.State;
+        m_World.ShowFlood(state.WaterLevel, m_Client.Water, (GetViewport().GetCamera3D() ?? m_Camera).GlobalPosition, delta);
+        m_WaterSounds.Update(m_Assets!, state, m_Client.Alive, m_World.IsUnderWater, m_Client.Own.Air, m_Client.Water, delta);
     }
 
     /// <summary>Takes a weapon into the hands, if the player has it.</summary>
@@ -768,7 +814,7 @@ public sealed partial class GameSession : Node3D
             m_Handling.Stop();
         }
 
-        bool hidden = !m_Client.Alive || m_Disguise is not null;
+        bool hidden = !m_Client.Alive || m_Disguise is not null || HidesHands;
         ShowOwnShield(state, hidden, delta);
         m_ViewModel.Update(new ViewFrame(state, m_Client.ActiveWeapon, m_Client.Session.TickRate, alpha, turned, hidden, m_Client.Session.Movement.TacticalReload), delta);
     }
@@ -778,7 +824,7 @@ public sealed partial class GameSession : Node3D
         IReadOnlyList<CharacterInfo> characters = m_Client.Content.Characters;
         CharacterInfo? character = look.Character < characters.Count ? characters[look.Character] : null;
         model = character?.Arms;
-        if (m_Assets!.CreateModel(model) is not Node3D arms)
+        if (m_Assets!.CreateModel(model, OwnArms.Prepare) is not Node3D arms)
         {
             return null;
         }
@@ -845,7 +891,7 @@ public sealed partial class GameSession : Node3D
         if (own && m_KillCam is null)
         {
             m_Hud.ShowHitMarker(item.Killed ? HitKind.Kill : item.Zone == HitZone.Head ? HitKind.Head : item.Armored ? HitKind.Armor : HitKind.Body);
-            Play(m_Feedback, item.Killed ? SoundBank.Kill : SoundBank.Hit);
+            PlayFeedback(item.Killed ? m_KillSounds : m_HitSounds);
         }
 
         if (item.VictimId == m_Client.Session.PlayerId && item.From is float bearing)
@@ -853,7 +899,13 @@ public sealed partial class GameSession : Node3D
             m_Hud.ShowDamageFrom(bearing, item.Damage / (float)Math.Max(1, m_Client.Session.MaxHealth));
         }
 
-        if (item.Killed && item.Shot.Weapon >= m_Client.Weapons.All.Count)
+        if (item is { Killed: true, Zone: HitZone.Drowned })
+        {
+            m_Hud.AddKill(new KillEntry(
+                item.ShooterId == 0 ? "" : NameOf(item.ShooterId), TeamOf(item.ShooterId), null, false,
+                NameOf(item.VictimId), TeamOf(item.VictimId), own || item.VictimId == m_Client.Session.PlayerId));
+        }
+        else if (item.Killed && item.Shot.Weapon >= m_Client.Weapons.All.Count)
         {
             // Not with a weapon, but by the script of a mod.
             m_Hud.AddMessage(item.ShooterId == 0 ? Loca.Text("game.died", NameOf(item.VictimId)) : Loca.Text("game.killed", NameOf(item.ShooterId), NameOf(item.VictimId)));
@@ -1026,6 +1078,14 @@ public sealed partial class GameSession : Node3D
         {
             m_Handling.PitchScale = 1;
             Play(m_Handling, motor);
+        }
+    }
+
+    private void PlayFeedback(string[] files)
+    {
+        if (m_Assets!.AnyOf(files) is AudioStream sound)
+        {
+            Play(m_Feedback, sound);
         }
     }
 

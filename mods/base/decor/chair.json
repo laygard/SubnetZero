@@ -4,5 +4,5 @@
   "model": "assets/props/chair.glb",
   "size": [0.46, 0.86, 0.5],
   "health": 40,
-  "material": "wood"
+  "material": "plastic"
 }

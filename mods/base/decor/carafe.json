@@ -1,0 +1,8 @@
+{
+  "id": "base:carafe",
+  "nameKey": "prop.carafe",
+  "model": "assets/props/carafe.glb",
+  "size": [0.152, 0.301, 0.152],
+  "health": 12,
+  "material": "ceramic"
+}

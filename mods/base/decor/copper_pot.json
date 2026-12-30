@@ -1,0 +1,8 @@
+{
+  "id": "base:copper_pot",
+  "nameKey": "prop.copper_pot",
+  "model": "assets/props/copper_pot.glb",
+  "size": [0.256, 0.247, 0.256],
+  "health": 25,
+  "material": "metal"
+}

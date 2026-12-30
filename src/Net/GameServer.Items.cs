@@ -31,12 +31,15 @@ public sealed partial class GameServer
 
         // A new round. What was seen in the old one must not come back.
         ForgetKills();
+        ResetWater();
         m_Drops.Clear();
         m_Grenades.Clear();
         m_Smokes.Clear();
         m_Projectiles.Clear();
         m_Fires.Clear();
         ResetDecor();
+        ResetBreaches();
+        m_Panes.Reset();
         SendToAll(new FieldClearedMessage());
     }
 
@@ -70,6 +73,9 @@ public sealed partial class GameServer
         }
 
         BlastDecor(origin, radius, damage, owner, weapon);
+        // Before the walls, so that a new hole does not let the same explosion through.
+        BlastPanes(origin, radius, damage);
+        BlastBreaches(origin, radius, damage, owner);
     }
 
     /// <summary>Whether head, body or feet can be seen from a point.</summary>

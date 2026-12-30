@@ -1,0 +1,10 @@
+{
+  "id": "base:stucco_stone_photo",
+  "albedo": "assets/textures/stucco_photo_albedo.ktx2",
+  "normal": "assets/textures/stucco_photo_normal.ktx2",
+  "orm": "assets/textures/stucco_photo_orm.ktx2",
+  "scatter": true,
+  "meters": 2.0,
+  "worn": "base:rubble_photo",
+  "wornShare": 0.25
+}

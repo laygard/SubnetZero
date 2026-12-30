@@ -1,0 +1,8 @@
+{
+  "id": "base:fire_alarm",
+  "nameKey": "prop.fire_alarm",
+  "model": "assets/props/fire_alarm.glb",
+  "size": [0.099, 0.143, 0.026],
+  "health": 15,
+  "material": "plastic"
+}

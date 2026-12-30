@@ -1,0 +1,10 @@
+{
+  "id": "base:roof_tiles_photo",
+  "surface": "tiles",
+  "albedo": "assets/textures/roof_tiles_photo_albedo.ktx2",
+  "normal": "assets/textures/roof_tiles_photo_normal.ktx2",
+  "orm": "assets/textures/roof_tiles_photo_orm.ktx2",
+  "height": "assets/textures/roof_tiles_photo_height.jpg",
+  "depth": 0.04,
+  "meters": 5
+}

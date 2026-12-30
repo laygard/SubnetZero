@@ -8,11 +8,16 @@ from geometry import linear, quads, unit
 from map_kit import CONCRETE, mesh
 
 
+SAVING = False  # small pieces with fewer sides, for maps that are close to their limit
+
+
 def lump(place, size, material=CONCRETE, tint=(214, 208, 196), rng=None, square=3.0, turn=None, tip=0.3, uneven=0.13):
     """Broken piece with worn edges. place: its middle, square: 2 for a pebble, 6 for a brick."""
     rng, size = rng or kit.random, np.broadcast_to(np.asarray(size, dtype=float), 3)
     large = size.max()
     sides, rows = (6, 4) if large < 0.11 else (8, 5) if large < 0.2 else (11, 7) if large < 0.4 else (16, 10) if large < 0.9 else (24, 14)
+    if SAVING and large < 0.4:
+        sides, rows = (5, 4) if large < 0.11 else (6, 4) if large < 0.2 else (8, 6)
     a, b = np.meshgrid(np.linspace(0, 2 * math.pi, sides + 1), np.linspace(-math.pi / 2, math.pi / 2, rows), indexing="ij")
     way = np.stack([np.cos(b) * np.cos(a), np.sin(b), np.cos(b) * np.sin(a)], -1)
     bulge = (np.abs(way) ** square).sum(-1) ** (-1 / square)

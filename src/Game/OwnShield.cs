@@ -19,6 +19,9 @@ public sealed partial class OwnShield : Node3D
 
     public ShieldModel? Model => m_Model;
 
+    /// <summary>For the check of the arms.</summary>
+    public OwnArms? Arms => m_Arms;
+
     /// <summary>Returns true if there is a new model.</summary>
     /// <param name="createArms">The hands of the own figure.</param>
     public bool Show(ModAssets assets, Weapon? weapon, Func<Node3D?> createArms)

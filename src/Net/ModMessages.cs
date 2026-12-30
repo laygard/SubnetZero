@@ -103,8 +103,26 @@ public sealed record DecorAddedMessage(ushort Type, Vector3 Position, float Yaw)
 /// <param name="Gone">One bit for each piece.</param>
 public sealed record DecorStateMessage(byte[] Gone) : ServerMessage;
 
+/// <summary>A wall gets cracks or falls.</summary>
+/// <param name="Direction">Where the parts fly.</param>
+public sealed record BreachMessage(byte Index, byte Stage, Vector3 Direction) : ServerMessage;
+
+/// <summary>How every breakable wall looks, for guests who come late.</summary>
+public sealed record BreachStateMessage(byte[] Stages) : ServerMessage;
+
+/// <summary>Glass gets another crack or falls out of its frame.</summary>
+/// <param name="Place">Where it was hit, -1 to 1 from the middle to the edges.</param>
+public sealed record PaneMessage(ushort Index, PaneStage Stage, System.Numerics.Vector2 Place, Vector3 Direction) : ServerMessage;
+
+/// <summary>All glass that is damaged, for guests who come late. See <see cref="PaneField.Describe"/>.</summary>
+public sealed record PaneStateMessage(byte[] Stages) : ServerMessage;
+
 /// <summary>All smoke and fire disappears, and the decoration is complete again.</summary>
 public sealed record FieldClearedMessage : ServerMessage;
+
+/// <summary>What the water of the map does now. How high it is stands in every snapshot.</summary>
+/// <param name="Seconds">Until the next phase, 0 if none follows.</param>
+public sealed record WaterMessage(WaterPhase Phase, float Seconds) : ServerMessage;
 
 /// <summary>One piece of a <see cref="KillClip"/>, which is too large for a single message.</summary>
 public sealed record KillClipPart(ushort Clip, ushort Part, ushort Parts, byte[] Data) : ServerMessage
@@ -221,6 +239,18 @@ internal static class ModMessageFormat
             case DecorStateMessage state:
                 writer.Byte(25).Byte((byte)state.Gone.Length).Bytes(state.Gone);
                 break;
+            case BreachMessage breach:
+                writer.Byte(60).Byte(breach.Index).Byte(breach.Stage).Bytes(PackDirection(breach.Direction));
+                break;
+            case BreachStateMessage breaches:
+                writer.Byte(61).Byte((byte)breaches.Stages.Length).Bytes(breaches.Stages);
+                break;
+            case PaneMessage pane:
+                writer.Byte(64).UShort(pane.Index).Byte((byte)pane.Stage).Byte(PackShare(pane.Place.X)).Byte(PackShare(pane.Place.Y)).Bytes(PackDirection(pane.Direction));
+                break;
+            case PaneStateMessage panes:
+                writer.Byte(65).UShort((ushort)panes.Stages.Length).Bytes(panes.Stages);
+                break;
             case MarkerMessage marker:
                 writer.Byte(26).Text(marker.Id).Vector(marker.Position).Float(marker.Radius).Text(marker.Color).Text(Short(marker.Label)).Text(Short(marker.Status)).UShort(marker.Player);
                 break;
@@ -238,6 +268,9 @@ internal static class ModMessageFormat
                 break;
             case KillClipPart clip:
                 writer.Byte(43).UShort(clip.Clip).UShort(clip.Part).UShort(clip.Parts).UShort((ushort)clip.Data.Length).Bytes(clip.Data);
+                break;
+            case WaterMessage water:
+                writer.Byte(44).Byte((byte)water.Phase).Float(water.Seconds);
                 break;
             case ChatMessage chat:
                 writer.Byte(17).Text(Short(chat.Text));
@@ -343,6 +376,18 @@ internal static class ModMessageFormat
             case 25:
                 message = new DecorStateMessage(reader.Bytes(reader.Byte()));
                 break;
+            case 60:
+                message = new BreachMessage(reader.Byte(), reader.Byte(), UnpackDirection(reader.Bytes(3)));
+                break;
+            case 61:
+                message = new BreachStateMessage(reader.Bytes(reader.Byte()));
+                break;
+            case 64:
+                message = new PaneMessage(reader.UShort(), (PaneStage)Math.Min(reader.Byte(), (byte)PaneStage.Broken), new(UnpackShare(reader.Byte()), UnpackShare(reader.Byte())), UnpackDirection(reader.Bytes(3)));
+                break;
+            case 65:
+                message = new PaneStateMessage(reader.Bytes(reader.UShort()));
+                break;
             case 26:
                 message = new MarkerMessage(
                     reader.Text(), reader.Vector(), reader.Float(), TextRules.Clean(reader.Text(), 9), TextRules.Clean(reader.Text(), MaxText), TextRules.Clean(reader.Text(), MaxText)) { Player = reader.UShort() };
@@ -362,6 +407,9 @@ internal static class ModMessageFormat
                 break;
             case 43:
                 message = new KillClipPart(reader.UShort(), reader.UShort(), reader.UShort(), reader.Bytes(reader.UShort()));
+                break;
+            case 44:
+                message = new WaterMessage((WaterPhase)reader.Byte(), reader.Float());
                 break;
         }
 
@@ -386,6 +434,10 @@ internal static class ModMessageFormat
     }
 
     /// <summary>Only for the picture, so one byte for each axis is enough.</summary>
+    private static byte PackShare(float value) => (byte)Math.Clamp((int)MathF.Round((value + 1) * 127.5f), 0, 255);
+
+    private static float UnpackShare(byte value) => (value / 127.5f) - 1;
+
     private static byte[] PackDirection(Vector3 direction) => [Pack(direction.X), Pack(direction.Y), Pack(direction.Z)];
 
     private static byte Pack(float value) => (byte)(sbyte)Math.Clamp(value * sbyte.MaxValue, -sbyte.MaxValue, sbyte.MaxValue);

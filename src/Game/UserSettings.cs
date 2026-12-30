@@ -86,6 +86,23 @@ public sealed class UserSettings
     /// <summary>How long empty cases stay on the ground. 0 lets them vanish soon after they have landed.</summary>
     public int CaseSeconds { get; set; } = 60;
 
+    // What does not stay is still seen for a few seconds.
+
+    /// <summary>Pieces of walls and of things that have broken.</summary>
+    public bool DebrisStays { get; set; } = true;
+    public bool ShardsStay { get; set; } = true;
+
+    /// <summary>Bullet holes, broken surfaces and soot.</summary>
+    public bool MarksStay { get; set; } = true;
+
+    /// <summary>Stains on walls and on the ground.</summary>
+    public bool BloodStays { get; set; } = true;
+
+    /// <summary>Whether nothing but the fallen stays. Those have a setting of their own.</summary>
+    public bool IsTidy() => CaseSeconds == 0 && !DebrisStays && !ShardsStay && !MarksStay && !BloodStays;
+
+    public void Tidy() => (CaseSeconds, DebrisStays, ShardsStay, MarksStay, BloodStays) = (0, false, false, false, false);
+
     /// <summary>How much of the own death is shown again: 0 = nothing, 1 = what fits before the next life, 2 = all of it.</summary>
     public int KillCam { get; set; } = 2;
 
@@ -190,7 +207,7 @@ public sealed class UserSettings
         }
 
         settings.MouseSensitivity = Math.Clamp(settings.MouseSensitivity, 0.1f, 10f);
-        settings.Quality = Math.Clamp(settings.Quality, 0, 2);
+        settings.Quality = Math.Clamp(settings.Quality, 0, 3);
         settings.KillCam = Math.Clamp(settings.KillCam, 0, 2);
         settings.Blood = Math.Clamp(settings.Blood, 0, 4);
         settings.CorpseSeconds = Math.Clamp(settings.CorpseSeconds, 0, 300);

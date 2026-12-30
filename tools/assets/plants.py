@@ -16,7 +16,7 @@ from leaf_sheet import window
 from map_kit import mesh
 
 BARK = (128, 102, 78)
-BARE = "base:stucco"
+BARE = "base:bark"
 PALE = 0.24  # how far the green of the maps is moved towards grey
 WILD = 0.3  # how uneven the outline of a crown is
 
@@ -201,7 +201,7 @@ def tree(x, z, y=0.0, height=6.5, radius=2.4, tint=(150, 186, 104), trunk=0.17, 
     hole = kit.soft_noise(starts + seed, radius * 0.42, 62)
     chance = (0.05 + np.clip(deep, 0, 1) ** 3.2) * (0.5 + 0.5 * inside) * np.where(hole < -0.26, 0.02, 1)
     pick = rng.choice(len(starts), leaves, p=chance / chance.sum())
-    spread = 0.13 * radius / 2.4 if detail else 0.12 * radius
+    spread = 0.13 * radius / 2.4 if detail else 0.07 * radius
     places = starts[pick] + rng.normal(0, spread, (leaves, 3))
     way = ways[pick] + rng.normal(0, 0.34, (leaves, 3)) + rows(offset[pick]) * 0.55
     deep = deep[pick]
@@ -283,14 +283,16 @@ def tuft(place, size, tint, random):
 
 # ---------- Far away ----------
 
-def far_trees(places, tints, random, conifer=0.0, sides=6, twigs=16):
-    """Many simple trees for slopes that are far away: (x, y, z, size). A rough dark body, and twigs that break up its outline."""
+def far_trees(places, tints, random, conifer=0.0, sides=6, twigs=16, airy=False):
+    """airy: only a trunk and twigs, no body. Many simple trees for slopes that are far away: (x, y, z, size). A rough dark body, and twigs that break up its outline."""
     for x, y, z, size in places:
         tone = np.array(tints[int(random.integers(0, len(tints)))]) * random.uniform(0.82, 1.1)
         pointed = random.random() < conifer
         profile = [(0.12, 0.05), (0.16, 0.26), (0.58, 0.1), (0.56, 0.2), (0.98, 0.06), (0.96, 0.12), (1.4, 0.01)] if pointed else [(0.0, 0.035), (0.3, 0.05), (0.44, 0.22), (0.7, 0.31), (0.94, 0.2), (1.04, 0.02)]
         if twigs < 10 and not pointed:
             del profile[-2]
+        if airy:
+            profile = [(0.0, 0.035), (0.42, 0.026), (0.85, 0.006)]
         turn = np.linspace(0, 2 * math.pi, sides, endpoint=False) + random.uniform(0, 1)
         phase = random.uniform(0, 6.28)
         lobes = 1 + (0.06 if pointed else 0.26) * np.sin(2 * turn + phase + np.arange(len(profile))[:, None] * 1.9)
@@ -302,8 +304,8 @@ def far_trees(places, tints, random, conifer=0.0, sides=6, twigs=16):
         index = np.arange(points.shape[0] * sides).reshape(-1, sides)
         high = np.clip(up / (size * 1.2), 0, 1) * np.ones(sides)
         colors = tone * (0.38 + 0.26 * high.ravel())[:, None]
-        if not pointed:
-            colors[:2 * sides] = np.array((92, 80, 66)) * 0.8
+        if airy or not pointed:
+            colors[:(3 if airy else 2) * sides] = np.array((92, 80, 66)) * 0.8
         colored("far", points.reshape(-1, 3), rows(normal.reshape(-1, 3)), quads(np.concatenate([index, index[:, :1]], 1)), colors)
         if not twigs:
             continue
@@ -319,4 +321,14 @@ def far_trees(places, tints, random, conifer=0.0, sides=6, twigs=16):
             starts = np.array((x, y, z)) + out * (size * wide * random.uniform(0.7, 1.05, twigs))[:, None] + np.stack([np.zeros(twigs), size * level, np.zeros(twigs)], 1)
             ways, sizes = out * (1.1 - 0.9 * share)[:, None] + (0, 0.5, 0) + random.normal(0, 0.25, (twigs, 3)), size * random.uniform(0.34, 0.5, twigs)
             picture, crown = "broad", np.array((x, y + 0.6 * size, z))
+        if airy:
+            # The inner twigs are large and dark, they close the crown where the body was.
+            deep = np.arange(twigs) % 3 == 0
+            middle = np.array((x, y, z)) + (0, size * (0.75 if pointed else 0.66), 0)
+            if not pointed:
+                starts[deep] = middle + (starts[deep] - middle) * 0.35 - (0, 0.16 * size, 0)
+                sizes = np.where(deep, size * 0.56, sizes)
+            light = (0.72 + 0.34 * share) * np.where(deep, 0.6, 1.0)
+            sprays(starts, ways, sizes, picture, np.minimum(tone * (1.36, 1.24, 1.3), 255), light, crown, random, 1.25, up=0.4)
+            continue
         sprays(starts, ways, sizes * (1.15 if twigs < 10 else 1), picture, np.minimum(tone * (1.36, 1.24, 1.3), 255), 0.72 + 0.34 * share, crown, random, 1.25, up=0.4)

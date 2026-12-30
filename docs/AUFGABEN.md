@@ -61,7 +61,7 @@ Stand der Liste des Besitzers. **Ursache** ist im Code geprüft.
 | Grafik und Details näher an großen Produktionen | Erster Schritt gebaut: Licht, Oberflächen, Pfützen, Kanten. Pflanzen und Figuren sind nachgezogen | Grafik |
 | Bäume und Büsche realistischer | Gebaut | Grafik |
 | Hühner im Fischerdorf | Gebaut: laufen, picken, gackern, flüchten | Maps |
-| Neue Map im Stil der Klassiker | Gebaut: Wadi. Borgo und Güterhof warten auf das Ok zum Grundriss | Maps |
+| Neue Map im Stil der Klassiker | Gebaut: Wadi, Borgo und Güterhof | Maps |
 | Stärke der Bots wirkte verdreht | Behoben: gilt jetzt sofort, auch für Bots im laufenden Spiel | Bots |
 | Bots Hardcore | Gebaut | Bots |
 | Bots „Pillermann“, schwächer als leicht | Gebaut | Bots |
@@ -80,4 +80,9 @@ Stand der Liste des Besitzers. **Ursache** ist im Code geprüft.
 | Kill-Cam und Schild | Gebaut | Regeln |
 | Nachladeanimationen, Haltung, taktisches Nachladen | Gebaut | Waffen |
 | Fahrzeuge als Deckung, Verbindungsbildschirm, Granate mit einer Taste, Bots „Pillermann“ | Gebaut | – |
-| Steigendes Wasser, zerstörbare Wände, Borgo, Güterhof | In Arbeit für 0.14.0 | – |
+| Zerstörbare Wände | Gebaut: Regel „Zerstörbare Wände“ | Regeln |
+| Glas splittert in Fenstern und Autos | Gebaut | – |
+| Begehbare Gebäude: Kraftwerk 3, Fischerdorf 2, Karawanserei 2, Wadi 1 | Gebaut, Grundrisse von Domi freigegeben | Maps |
+| Grafik mit Fotos auf allen Maps, eingerichtete Räume, Klänge aus Aufnahmen | Gebaut | Grafik |
+| Steigendes Wasser und Ertrinken, Map Pegelturm | Gebaut: Regeln „Steigendes Wasser“, „Tempo des Wassers“ und „Luft unter Wasser“ | Regeln, Maps |
+| Schritte und Landungen je nach Boden | Gebaut, von Domi angehört | – |

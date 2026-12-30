@@ -14,13 +14,15 @@ import numpy as np
 
 import map_edges as edges
 import map_kit as kit
+import rooms
 import scars
 import stones
 from map_kit import CONCRETE, METAL, WOOD, Face, around, ground, line, mesh, random, shade
 from map_plan import Plan
 from geometry import unit
+from karawanserei_rooms import ROOMS, inside
 from plants import own_numbers
-from map_finish import Weather, fractal, landscape, mix, rock_table, tuft
+from map_finish import Weather, drop_empty, fractal, landscape, mix, rock_table, tuft
 from map_scenery import PAVING, RUBBLE, SAND, STUCCO, TILES, TIMBER, arch, bench, cloth, dome, palm
 
 MUD, PALE, ROSE, OCHRE = (222, 184, 136), (238, 214, 176), (214, 160, 124), (208, 162, 104)
@@ -329,6 +331,7 @@ def well():
 
 def stall(x0, z0, x1, z1, wares, tint, second, front="+z", height=2.5):
     """Table of a trader with a cloth roof on four posts."""
+    rng = np.random.default_rng([int(abs(x0) * 10), int(abs(z0) * 10)])
     plan.solid((x0, 0, z0), (x1, 0.9, z1), WOOD, (206, 176, 142), 0.012, 1.0)
     for x in (x0 + 0.05, x1 - 0.05):
         for z in (z0 + 0.05, z1 - 0.05):
@@ -338,9 +341,7 @@ def stall(x0, z0, x1, z1, wares, tint, second, front="+z", height=2.5):
     low, high = np.array((x0, 0, z0)), np.array((x1, 0.9, z1))
     for face in around(low, high):
         if face.end - face.start > 1.2:
-            for i in range(round((face.end - face.start) / 0.3)):
-                a = face.start + 0.15 + i * 0.3
-                face.box(a - 0.14, 0.06, a + 0.14, 0.84, 0, 0.012, "cloth", shade(tint if i % 2 else second, 0.92), 0)
+            kit.skirt(face, 0.89, 0.09, (second, tint), rng, 4)
     # Goods in flat baskets, fixed to the table
     count = max(2, round((x1 - x0) / 0.62)) if x1 - x0 > z1 - z0 else max(2, round((z1 - z0) / 0.62))
     for i in range(count):
@@ -407,7 +408,7 @@ def bazaar():
         beams(face, 2.85)
         face.dirt(12, 12.7, 0, 0.6, 0.7)
     house(19, 1, 28, 9, 4.2, MUD, doors=(("-z", 21.4, CRIMSON), ("+z", 24, TURQUOISE)), windows=(("-z", 24, 1.9), ("-z", 26.4, 1.9), ("+z", 21, 1.8), ("+z", 26.4, 1.8), ("+x", 3.4, 1.9), ("+x", 6.6, 1.9)))
-    house(-29, 1, -12, 8.6, 4.0, OCHRE, doors=(("-z", -18, INDIGO), ("+z", -24, TURQUOISE), ("+x", 5, CRIMSON)), windows=(("-z", -27, 1.9), ("-z", -21, 1.9), ("-z", -15.6, 1.9), ("+z", -27, 1.8), ("+z", -20, 1.8), ("+z", -15, 1.8), ("-x", 3.4, 1.9), ("-x", 6.4, 1.9)))
+    house(-29, 1, -12, 8.6, 4.0, OCHRE, doors=(("-z", -18, INDIGO), ("+z", -24, TURQUOISE), ("+x", 7.2, CRIMSON)), windows=(("-z", -27, 1.9), ("-z", -21, 1.9), ("-z", -15.6, 1.9), ("+z", -27, 1.8), ("+z", -16.4, 1.8), ("-x", 3.4, 1.9), ("-x", 6.4, 1.9)))
 
 
 def cistern():
@@ -533,45 +534,11 @@ def boulder(x, z, w, d, h, y=0.0):
 
 # ---------- Surroundings of the play area ----------
 
-def lorry(x, z):
-    """Old lorry without a maker, its load covered by a cloth. It fills its box."""
-    body, rust = (112, 142, 134), (150, 96, 62)
-    plan.hidden((x - 1.1, 0, z - 3.3), (x + 1.1, 2.5, z + 3.3), "round")
-    mesh.box((x - 1.0, 0.55, z - 3.3), (x + 1.0, 0.75, z + 3.2), METAL, (58, 54, 50), 0.02, 1.2)
-    # Cab and bonnet at the southern end
-    mesh.box((x - 1.0, 0.7, z + 1.2), (x + 1.0, 1.5, z + 3.1), METAL, body, 0.1, 0.6)
-    mesh.box((x - 0.96, 1.45, z + 1.1), (x + 0.96, 2.4, z + 2.3), METAL, body, 0.14, 0.6)
-    for s in (-1, 1):
-        side = Face(np.array((x - 0.96, 1.45, z + 1.1)), np.array((x + 0.96, 2.4, z + 2.3)), "+x" if s > 0 else "-x")
-        side.flat(z + 1.3, 1.62, z + 2.1, 2.22, 0.008, "window", (110, 126, 130))
-        mesh.box((x + s * 1.0 - 0.02, 0.85, z + 2.9), (x + s * 0.7, 1.15, z + 3.16), METAL, (206, 204, 190), 0.04)
-    front = Face(np.array((x - 0.96, 1.45, z + 1.1)), np.array((x + 0.96, 2.4, z + 2.3)), "+z")
-    front.flat(x - 0.8, 1.66, x + 0.8, 2.24, 0.008, "window", (110, 126, 130))
-    grill = Face(np.array((x - 1.0, 0.7, z + 1.2)), np.array((x + 1.0, 1.5, z + 3.1)), "+z")
-    grill.decal("louvre", x, 1.12, 1.0, 0.55, out=0.012)
-    grill.box(x - 1.08, 0.5, x + 1.08, 0.68, -0.05, 0.16, METAL, (120, 112, 100), 0.02)
-    # Wooden sides and the covered load
-    mesh.box((x - 1.08, 0.78, z - 3.3), (x + 1.08, 0.86, z + 1.0), WOOD, BEAM, 0, 1)
-    for s in (-1, 1):
-        for i in range(3):
-            mesh.box((x + s * 1.04 - 0.03, 0.9 + i * 0.22, z - 3.3), (x + s * 1.04 + 0.03, 1.08 + i * 0.22, z + 1.0), WOOD, shade((176, 134, 96), random.uniform(0.85, 1.05)), 0, 1.4)
-    mesh.box((x - 0.98, 0.86, z - 3.22), (x + 0.98, 2.3, z + 0.94), "cloth", (178, 168, 128), 0.22, 0.5)
-    for i in range(3):
-        p = z - 2.6 + i * 1.4
-        mesh.tube([(x - 1.0, 1.5, p), (x - 0.99, 2.2, p), (x - 0.75, 2.34, p), (x + 0.75, 2.34, p), (x + 0.99, 2.2, p), (x + 1.0, 1.5, p)], 0.016, METAL, (120, 100, 70), 5, 0.1)
-    for s in (-1, 1):
-        for p in (z + 2.35, z - 1.4, z - 2.4):
-            mesh.lathe((x + s * 0.76, 0.46, p), (s, 0, 0), [(0, 0.3), (0.0, 0.46), (0.05, 0.47), (0.27, 0.47), (0.31, 0.42), (0.31, 0.25), (0.26, 0.22), (0.26, 0.04)], METAL, (44, 42, 40), 20, False)
-            mesh.lathe((x + s * 0.98, 0.46, p), (s, 0, 0), [(0, 0.24), (0.05, 0.2), (0.07, 0.05)], METAL, rust, 12)
-    side = Face(np.array((x - 1.0, 0.7, z + 1.2)), np.array((x + 1.0, 1.5, z + 3.1)), "+x")
-    side.decal("rust_1", z + 2.4, 1.15, 0.7, 0.6, alpha=0.9, out=0.01)
-
-
 def town():
     """Houses that shape the ways, and walls along the border."""
     # East: between the lorry yard and the inn
     house(14, -22, 28, -9.4, 4.6, MUD, doors=(("+z", 20, TURQUOISE), ("-x", -15, INDIGO), ("+x", -13, CRIMSON)),
-          windows=(("+z", 16.4, 2.0), ("+z", 24.4, 2.0), ("-x", -19, 2.0), ("-x", -11.4, 2.0), ("-z", 17, 2.0), ("-z", 21, 2.0), ("-z", 25, 2.0), ("+x", -19, 2.0), ("+x", -16, 2.0)))
+          windows=(("+z", 17.6, 2.0), ("+z", 24.4, 2.0), ("-x", -20.3, 2.0), ("-x", -11.4, 2.0), ("-z", 17, 2.0), ("-z", 21, 2.0), ("-z", 25, 2.0), ("+x", -19, 2.0), ("+x", -16, 2.0)))
     house(17, -18.5, 23, -12.5, 3.0, PALE, 4.6, sides="-x+z+x")
     house(9, -9.4 + 0.0, 14, -5, 3.4, ROSE, doors=(("+z", 11.4, SAFFRON),), windows=(("-z", 11.6, 1.7), ("-x", -7.2, 1.7)))
     house(20, -9.4, 28, -5, 3.8, PALE, doors=(("+z", 26, INDIGO),), windows=(("+z", 21.6, 1.9), ("+z", 23.8, 1.9), ("-x", -7.4, 1.8), ("+x", -7.4, 1.8)))
@@ -580,7 +547,6 @@ def town():
         plan.solid((28, 0, z0), (28.5, 2.6, z1), STUCCO, MUD, 0.05, skip=("-y",))
     for face, a, b in ((Face(np.array((28, 0, -24)), np.array((28.5, 2.6, 9)), "+x"), -24.6, -9.4), (Face(np.array((28, 0, -24)), np.array((28.5, 2.6, 9)), "+x"), 1.2, 9)):
         face.dirt(a, b, 0, 0.7, 0.8)
-    lorry(37.4, -17)
     crate(29.4, -13.4, 1.2)
     crate(29.3, -12.2, 0.9)
     low_wall(31, 9.5, 35, 10, 1.1)
@@ -811,7 +777,7 @@ def decoration():
         # lorry yard
         (0, 180, ("crate", "barrel", "pallet", "canister", "tires"), [(29.4, -22), (29.4, -18), (29.4, -15.4), (33, -28.8), (36.6, -28.8), (38.8, -10), (38.8, -4), (38.8, 2), (32, 8.6), (36.6, 11.8), (30, 7)]),
         # north lane
-        (0, 0, ("carton_stack", "crate_small", "bucket", "barrel", "plant_tall"), [(27, -23), (18, -23), (15, -29), (7.4, -29), (5, -25), (0, -25), (-6.4, -29), (-11.4, -25), (-16.6, -29), (-16, -25), (-27, -29), (-22, -25)]),
+        (0, 0, ("carton_stack", "crate_small", "bucket", "barrel", "plant_tall"), [(27, -23), (16.4, -23), (15, -29), (7.4, -29), (5, -25), (0, -25), (-6.4, -29), (-11.4, -25), (-16.6, -29), (-16, -25), (-27, -29), (-22, -25)]),
         # square of the stables
         (0, 90, ("bucket", "crate_small", "canister", "stool"), [(13.2, -20.6), (13.2, -17.4), (8.8, -19.4), (8.8, -14.4), (8.8, -11), (13.3, -10.4)]),
         # stables and arcades
@@ -923,10 +889,13 @@ def main():
     folder = sys.argv[1]
     rays = int(sys.argv[2]) if len(sys.argv) > 2 and sys.argv[2].isdigit() else 48
     scars.use(plan)
+    mesh.weld = True
+    stones.SAVING = True
     for part in (land, inn, bazaar, cistern, river_bed, town, marks, decoration):
         part()
     plan.joints()
     weather()
+    rooms.open_boxes(plan, ROOMS)
     plan.border()
     if "--plan" in sys.argv:
         from map_plan import Walk
@@ -934,8 +903,11 @@ def main():
         Walk(plan).picture(sys.argv[sys.argv.index("--plan") + 1], 16)
         return
     surroundings()
+    inside()
+    drop_empty()
     edges.drop_unseen(plan, [(34, 30, 44)])
-    plan.finish(folder, rays, large=1.36, amount=0.026, high=0.04)
+    plan.finish(folder, rays, large=1.75, amount=0.026, high=0.04)
+    rooms.save_lamps(f"{folder}/maps/karawanserei.json", ROOMS)
 
 
 if __name__ == "__main__":

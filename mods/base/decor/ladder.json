@@ -1,0 +1,8 @@
+{
+  "id": "base:ladder",
+  "nameKey": "prop.ladder",
+  "model": "assets/props/ladder.glb",
+  "size": [0.959, 1.334, 0.5],
+  "health": 50,
+  "material": "wood"
+}

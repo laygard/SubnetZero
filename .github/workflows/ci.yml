@@ -23,12 +23,14 @@ env:
 
 jobs:
   tests:
-    name: Tests (${{ matrix.os }})
+    name: Tests (${{ matrix.os }}, ${{ matrix.part }})
     strategy:
       fail-fast: false
       matrix:
         # macOS is paused for now. The game still has everything for it, see the export preset.
         os: [ubuntu-latest, windows-latest]
+        # Every machine does a third of the tests, all of them together need more than 20 minutes.
+        part: ["1/3", "2/3", "3/3"]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -37,9 +39,9 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: dotnet build tests/SubnetZero.Tests -c Release
-      - run: dotnet run --no-build -c Release --project tests/SubnetZero.Tests
+      - run: dotnet run --no-build -c Release --project tests/SubnetZero.Tests -- --part ${{ matrix.part }}
       - name: Load test with 32 simulated clients
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && matrix.part == '1/3'
         run: dotnet run --no-build -c Release --project tests/SubnetZero.Tests -- --load 32 30
 
   game:
@@ -115,6 +117,9 @@ jobs:
       - name: Screenshots with software rendering
         continue-on-error: true
         timeout-minutes: 12
+        env:
+          # Without a graphics card every look at a BC7 picture is calculated, one frame takes minutes. Without the extension Godot unpacks them first.
+          MESA_EXTENSION_OVERRIDE: "-GL_ARB_texture_compression_bptc -GL_EXT_texture_compression_bptc"
         run: |
           set -uo pipefail
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri > /dev/null
@@ -166,9 +171,11 @@ jobs:
         include:
           - { folder: forward, quality: medium, roles: "switch freibad", with: "--rendering-driver vulkan --rendering-method forward_plus" }
           - { folder: forward, quality: medium, roles: "karawanserei fischerdorf", with: "--rendering-driver vulkan --rendering-method forward_plus" }
-          - { folder: forward, quality: medium, roles: "wadi", with: "--rendering-driver vulkan --rendering-method forward_plus" }
+          - { folder: forward, quality: medium, roles: "wadi pegelturm", with: "--rendering-driver vulkan --rendering-method forward_plus" }
+          - { folder: forward, quality: medium, roles: "borgo freight_yard", with: "--rendering-driver vulkan --rendering-method forward_plus" }
           - { folder: forward, quality: medium, roles: "power_plant arena", with: "--rendering-driver vulkan --rendering-method forward_plus" }
-          - { folder: forward, quality: medium, roles: "prophunt hill manage", with: "--rendering-driver vulkan --rendering-method forward_plus" }
+          - { folder: forward, quality: medium, roles: "prophunt hill", with: "--rendering-driver vulkan --rendering-method forward_plus" }
+          - { folder: forward, quality: medium, roles: "manage", with: "--rendering-driver vulkan --rendering-method forward_plus" }
           - { folder: forward, quality: medium, roles: "flag effects", with: "--rendering-driver vulkan --rendering-method forward_plus" }
           - { folder: high, quality: high, roles: "power_plant", with: "--rendering-driver vulkan --rendering-method forward_plus" }
           - { folder: high, quality: high, roles: "fischerdorf", with: "--rendering-driver vulkan --rendering-method forward_plus" }
@@ -223,6 +230,9 @@ jobs:
           godot --headless --path src/Game --import
       - name: Take pictures
         continue-on-error: true
+        env:
+          # Without a graphics card every look at a BC7 picture is calculated, one frame takes minutes. Without the extension Godot unpacks them first.
+          MESA_EXTENSION_OVERRIDE: "-GL_ARB_texture_compression_bptc -GL_EXT_texture_compression_bptc"
         run: |
           set -uo pipefail
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri mesa-vulkan-drivers > /dev/null

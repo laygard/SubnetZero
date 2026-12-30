@@ -1,0 +1,10 @@
+{
+  "id": "base:stucco_clay_photo",
+  "albedo": "assets/textures/clay_photo_albedo.ktx2",
+  "normal": "assets/textures/clay_photo_normal.ktx2",
+  "orm": "assets/textures/clay_photo_orm.ktx2",
+  "scatter": true,
+  "meters": 2.0,
+  "worn": "base:clay_bricks_photo",
+  "wornShare": 0.32
+}

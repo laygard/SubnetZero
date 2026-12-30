@@ -26,7 +26,8 @@ VEHICLES = {
                     ("truck", (22.4, 0, 1.6), 90), ("forklift", (-8.25, 0, -14.1), 0), ("wreck", (-33.4, 0, 13.2), 0)],
     "fischerdorf": [("pickup", (-30.9, 0, 9.2), 0, "#a08a55"), ("compact", (-30.9, 0, 14.0), 180, "#b9b39c"), ("van", (-3.4, 0, 7.25), -90, "#7f9aa6"), ("moped", (11.4, 1.6, 0.58), 90)],
     "wadi": [("wreck", (-33.0, 0, -23.6), 90), ("moped", (-6.6, 0, 5.08), -90, "#1f4a60")],
-    "karawanserei": [("tractor", (-26.9, 0, -28.3), -90)],
+    "karawanserei": [("tractor", (-26.9, 0, -28.3), -90), ("lorry", (37.4, 0, -17), 180)],
+    "freight_yard": [("truck", (-9.3, 0, -26.4), 0), ("van", (22.2, 0, -30.6), 90, "#7f9aa6"), ("pickup", (-33.4, 0, -30.2), 90), ("compact", (-33.4, 0, 30.6), 90, "#6e1a12"), ("forklift", (-15.6, 0, 5.8), 0)],
 }
 
 
@@ -119,7 +120,7 @@ POWER_PLANT = [
     # At the buildings
     (rest, -26, 16, SOUTH), (desk_free, -19, 16, SOUTH), (gas, -28, 2, NORTH), (workshop, -21, 2, NORTH), (green, -16, 2, NORTH), (rubbish, -14, 11.5, EAST),
     (storage, 18, 16, SOUTH), (lockers(3), 25.5, 16, SOUTH), (works, 14, 9, WEST),
-    (cables, 2, 8, SOUTH), (green, -2.6, 8, SOUTH), (gas, 2.5, -3, NORTH),
+    (cables, 2, 8, SOUTH), (green, -2.6, 8, SOUTH), (gas, 0.4, -3, NORTH),
     (rubbish, -15, -16.5, WEST), (barrels, -9, -18.5, EAST), (empties, 9, -18.5, WEST),
 ]
 TEST_HALL = [(storage, -16.8, -15, SOUTH), (barrels, 16.8, 15, NORTH), (lockers(2), 16.8, -15, SOUTH), (green, -16.8, 15, NORTH), (works, 0, -15, SOUTH), (works, 0, 15, NORTH)]
@@ -159,6 +160,11 @@ FLOATS = group(("buoy", -0.3, 0.32, 0, 0), ("buoy", 0.25, 0.34, 0, 80), ("buoy",
 HARBOUR = group(("barrel", -0.35, 0.36, 0, 0), ("crate_small", 0.35, 0.34, 0, 5), ("net_pile", 1.15, 0.5, 0, 0), ("oil_can", 0.35, 0.34, 0.45, 40))
 SHED = group(("toolbox", 0, 0.25, 0, 0), ("canister", 0.5, 0.25, 0, 15), ("buoy", -0.55, 0.35, 0, 0), ("wood_stool", 0.1, 0.8, 0, 30))
 TAVERN = group(("low_table", 0, 0.7, 0, 0), ("wood_stool", -0.68, 0.7, 0, 90), ("wood_stool", 0.7, 0.72, 0, 90), ("bottle", 0.12, 0.7, 0.4, 0), ("mug", -0.18, 0.62, 0.4, 0))
+STACK = group(("carton_stack", 0, 0.4, 0, 0), ("carton", 0.72, 0.35, 0, 20), ("carton", 0.7, 0.36, 0.33, -12))
+EMPTY = group(("pallet", 0, 0.65, 0, 0), ("crate", -0.02, 0.62, 0.15, 6))
+DRUM = group(("cable_drum", 0, 0.6, 0, 0), ("canister", 0.85, 0.3, 0, 15))
+TOOLS = group(("toolbox", 0, 0.25, 0, 5), ("oil_can", 0.42, 0.22, 0, 40), ("bucket", -0.5, 0.3, 0, 0))
+CONES = group(("cone", 0, 0.35, 0, 0), ("cone", 0.7, 0.4, 0, 30))
 SMALL = [group(("mug", 0, 0, 0, 0), ("bottle", 0.22, 0.03, 0, 0)), group(("jar_small", 0, 0, 0, 0)), group(("bottle", 0, 0, 0, 0), ("bottle", 0.12, 0.05, 0, 0))]
 RUBBISH = group(("trash_bin", 0, 0.38, 0, 0), ("carton", 0.65, 0.3, 0, -15), ("bottle", 0.45, 0.72, 0, 0))
 
@@ -184,6 +190,25 @@ AREAS = {
         ((-28, -27.4, 1, -18, -3, -1.5), [JARS, STORE, barrels, SPICES]), ((1, -26, 6.5, -19, -1, 0.1), [SPICES, STORE, JARS]), ((7, -28, 21, -13, 2, 3), [TEA, POTS]), ((7, -28, 21, -13, -1, 0.1), [POTS, TEA, JARS, POTS_CHAIR]),
         ((-29, -6.5, 29, 5.5, -1, 0.1), [MARKET, SPICES, JARS, POTS_CHAIR, STORE, MARKET]), ((-38, 20, 27, 32, -2, -0.5), [barrels, NETS, STORE, POTTERY]), ((6, 5, 24, 19, 0.5, 4), [POTS, TEA, POTTERY]),
         ((1, 5, 29, 20, -1, 0.1), [POTTERY, MARKET, barrels, POTS]), ((-38, -34, -28, 20, -1, 0.1), [storage, empties, STORE, barrels, gas]), ((28, -34, 38, 20, -1, 0.1), [storage, STABLE, barrels, empties, STORE]), ((-38, -34, 38, 34, -3, 5), [POTS, STORE, JARS, STABLE]),
+    ],
+    # One row for every floor, the rooms first
+    "pegelturm": [
+        ((-18, -18, 18, 18, -1, 0.1), [barrels, storage, cables, works, empties]),
+        ((8.5, -18, 18, -8.5, 4.9, 5.1), [storage, STORE, gas]), ((-18, 8.5, -8.5, 18, 4.9, 5.1), [storage, STORE, gas]), ((-18, -18, 18, 18, 4.9, 5.1), [workshop, barrels, gas, works]),
+        ((-18, -18, -8.5, -8.5, 9.9, 10.1), [desk_at_wall, lockers(3), rest]), ((8.5, 8.5, 18, 18, 9.9, 10.1), [desk_at_wall, lockers(3), rest]), ((-18, -18, 18, 18, 9.9, 10.1), [barrels, RUBBISH, SHED, works]),
+        ((8.5, -18, 18, -8.5, 14.9, 15.1), [desk_at_wall, desk_free, green]), ((-18, 8.5, -8.5, 18, 14.9, 15.1), [desk_at_wall, desk_free, green]), ((-18, -18, 18, 18, 14.9, 15.1), [cables, rest, lockers(2), storage]),
+        ((-18, -18, 18, 18, 19.9, 20.1), [workshop, cables, gas, storage]), ((-18, -18, 18, 18, 24.9, 25.1), [works, empties, cables, RUBBISH]),
+    ],
+    "borgo": [
+        ((16.4, 2.4, 33.3, 13.6, -1, 2), [barrels, STORE, empties, barrels]), ((16.4, 2.4, 33.3, 13.6, 4, 5), [TAVERN, POTS_CHAIR, STORE]), ((-36, 9, -25, 22, -1, 2), [MARKET, STORE, MARKET, POTS]),
+        ((-26, -2, -19, 13, 1, 2), [MARKET, POTS, STORE]), ((14, -21, 34, 2, 1, 6), [POTS, TAVERN, JARS, POTS_CHAIR]), ((-36, -32, -10, -4, 3, 7), [POTS, POTS_CHAIR, TAVERN, JARS]),
+        ((-36, 21, 36, 32, -1, 0.1), [barrels, POTS, TAVERN, STORE, MARKET]), ((-36, -32, 36, 32, -1, 7), [POTS, TAVERN, POTS_CHAIR, JARS, STORE]),
+    ],
+    "freight_yard": [
+        ((12.4, -20, 18.6, 0.6, -1, 0.1), [desk_at_wall, lockers(3), group(("water_cooler", 0, 0.25, 0, 0), ("waste_bin", 0.5, 0.25, 0, 0)), desk_at_wall, STACK]), ((-6, -3, 2, 5, 2, 3), [group(("stool", 0, 0.4, 0, 0), ("mug", 0, 0.4, 0.6, 0)), STACK]),
+        ((-38, 3.4, -17, 20.6, -1, 0.1), [STACK, EMPTY, group(("trolley", 0, 0.5, 0, 0)), STACK, RUBBISH]), ((-38, -22, -15, -1.4, -1, 3), [storage, EMPTY, STACK, group(("trolley", 0, 0.5, 0, 0), ("carton", 0.8, 0.3, 0, 10)), barrels]),
+        ((21, -20, 35, -7, 0.5, 2), [STACK, EMPTY, storage]), ((19, -32, 38, 32, -1, 0.1), [DRUM, barrels, EMPTY, gas, TOOLS, RUBBISH]), ((-16.6, -20, 12, 20.6, -1, 0.1), [EMPTY, barrels, RUBBISH, DRUM, TOOLS, CONES, empties]),
+        ((-38, -32, 38, 32, -1, 0.1), [barrels, EMPTY, RUBBISH, workshop, CONES, storage, gas, DRUM]),
     ],
     "fischerdorf": [
         ((6.4, 9.9, 14.6, 15.1, -1, 0.1), [SHED, FLOATS]), ((-17, 9, -7, 15, -1, 0.1), [CATCH]), ((-32, 6, 32, 9, -1, 0.1), [HARBOUR, CATCH, POTS, NETS]), ((-32, 9, 32, 17, -1, 0.1), [NETS, FLOATS, HARBOUR, CATCH]),
@@ -228,10 +253,10 @@ class Placer:
         for other, place, other_turn in self.pieces:
             if touches(*self.bounds(other, place, other_turn, -0.02)):
                 return f"touches {other}"
-        if any(abs(position[0] - s[0]) < 0.75 + (high[0] - low[0]) / 2 and abs(position[2] - s[2]) < 0.75 + (high[2] - low[2]) / 2 and position[1] < s[1] + 1.8 for s in self.spawns):
+        if any(abs(position[0] - s[0]) < 0.75 + (high[0] - low[0]) / 2 and abs(position[2] - s[2]) < 0.75 + (high[2] - low[2]) / 2 and s[1] - 1.8 < position[1] < s[1] + 1.8 for s in self.spawns):
             return "too close to a starting point"
         for zone in self.sites:
-            if all(abs(position[i] - zone["center"][i]) < zone["size"][i] * 0.33 for i in (0, 2)):
+            if abs(position[1] - zone["center"][1]) < 2.5 and all(abs(position[i] - zone["center"][i]) < zone["size"][i] * 0.33 for i in (0, 2)):
                 return "in the way of the charge"
         if position[1] < 0.01 and self.room(position, low, high) < 1.7:
             return "in a narrow way"

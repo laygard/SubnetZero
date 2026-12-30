@@ -23,13 +23,10 @@ public sealed partial class ViewModel : Node3D
     private const float RaiseSeconds = 0.32f;
     private const float StepMeters = 2.1f;
     private const float NormalRunSpeed = 5.5f;
+    private const float FurthestBack = 0.17f;
 
     private static readonly Vector3 m_Hip = new(0.17f, -0.2f, -0.5f);
     private static readonly Vector3 m_HipTurn = new(0, 0.03f, 0);
-
-    // A blade stands up in front of the fist and leans to the middle of the picture.
-    private static readonly Vector3 m_Fist = new(0.18f, -0.17f, -0.42f);
-    private static readonly Vector3 m_FistTurn = new(0.84f, 0.35f, 0);
 
     private readonly MuzzleFlash m_Flash = new();
     private readonly Node3D m_Weapon = new();
@@ -42,6 +39,9 @@ public sealed partial class ViewModel : Node3D
     private CloseUp? m_ArmsCloseUp;
     private Node3D? m_Arms;
     private bool m_InFist;
+    private Vector3 m_Held = m_Hip;
+    private ArmPose m_Arm;
+    private Vector3? m_Forearm;
     private float m_Raise;
     private float m_Aim;
     private float m_Kick;
@@ -72,6 +72,9 @@ public sealed partial class ViewModel : Node3D
 
     /// <summary>Where the hands are, for the check of the grips.</summary>
     public HandMoves? Moves => m_Moves;
+
+    /// <summary>For the check of the arms.</summary>
+    public OwnArms? Arms => m_Bent;
 
     /// <summary>For a shield on the other arm: the weapon moves to the side by this, and the left hand is not on it.</summary>
     public Vector3? Beside { get; set; }
@@ -124,6 +127,8 @@ public sealed partial class ViewModel : Node3D
         m_Bent = arms is null ? null : new OwnArms(m_Model, weapon, hands, arms);
         // Arms of older mods only know the grip of a pistol. For them everything stays as it was.
         m_InFist = weapon.Slot == 3 && m_Bent?.KnowsBlades == true;
+        // The stock of a long weapon lies at the shoulder, so the hand in front is never further away than an arm is long.
+        m_Held = m_Hip + new Vector3(0, 0, m_Bent is null || hands?.Support is not HandPose support ? 0 : Mathf.Min(FurthestBack, OwnArms.TooFar(m_Hip + support.Place.Origin)));
 
         ShowCloseUp();
 
@@ -202,8 +207,8 @@ public sealed partial class ViewModel : Node3D
         float loose = 1 - (m_Aim * 0.85f);
 
         bool fist = m_InFist;
-        Vector3 position = fist ? m_Fist : m_Hip.Lerp(AimPosition(frame.Weapon), m_Aim);
-        Vector3 turn = fist ? m_FistTurn : m_HipTurn * (1 - m_Aim);
+        Vector3 position = fist ? Vector3.Zero : m_Held.Lerp(AimPosition(frame.Weapon), m_Aim);
+        Vector3 turn = fist ? Vector3.Zero : m_HipTurn * (1 - m_Aim);
         Walk(state, delta, loose, ref position, ref turn);
         Sway(frame.Look, delta, loose, ref position, ref turn);
         Kick(delta, ref position, ref turn);
@@ -221,11 +226,25 @@ public sealed partial class ViewModel : Node3D
         m_Moves?.Work(1 - (m_Aim * 0.5f));
         position += m_Moves?.Place ?? Vector3.Zero;
         turn += m_Moves?.Turn ?? Vector3.Zero;
+        m_Arm = BladeMoves.Rest(frame.Weapon);
         Blow(frame.Weapon, delta, ref position, ref turn);
         Throw(frame, delta, ref position, ref turn);
         Fidget(frame, delta, ref position, ref turn);
-        m_Weapon.Position = position;
-        m_Weapon.Rotation = turn;
+        if (fist && m_Moves is not null)
+        {
+            // The arm leads and the weapon follows. Everything else moves both of them together.
+            Transform3D held = m_Arm.Weapon(m_Moves.Right);
+            var more = Basis.FromEuler(turn);
+            m_Weapon.Transform = new Transform3D(more * held.Basis, held.Origin + position);
+            m_Forearm = more * m_Arm.Forearm;
+        }
+        else
+        {
+            m_Weapon.Position = position;
+            m_Weapon.Rotation = turn;
+            m_Forearm = null;
+        }
+
         ShowHands();
         if (m_Dot is not null)
         {
@@ -296,7 +315,7 @@ public sealed partial class ViewModel : Node3D
         }
 
         m_BlowAge += delta;
-        float share = m_BlowAge / Mathf.Min(weapon.Swing == SwingStyle.Chop ? 0.85f : 0.55f, 60 / weapon.FireRateRpm * 0.95f);
+        float share = m_BlowAge / BladeMoves.SecondsOf(weapon);
         if (share >= 1)
         {
             return;
@@ -305,9 +324,7 @@ public sealed partial class ViewModel : Node3D
         bool other = m_OtherSide;
         if (m_InFist)
         {
-            (Vector3 way, Vector3 bend) = FistBlow(weapon.Swing, other, share);
-            position += way;
-            turn += bend;
+            m_Arm = BladeMoves.Blow(weapon, other, share);
             Wobble(weapon, share, ref turn);
             return;
         }
@@ -331,29 +348,6 @@ public sealed partial class ViewModel : Node3D
         turn += angles;
         Wobble(weapon, share, ref turn);
     }
-
-    /// <summary>
-    /// Blows out of the fist. The blade stands up at rest, so every blow first has to lay it down towards the target. All of them come from
-    /// the right, and none turns further down, because the forearm turns along and would come out of the sky.
-    /// </summary>
-    private static (Vector3 Place, Vector3 Turn) FistBlow(SwingStyle style, bool other, float share) => style switch
-    {
-        // Straight ahead with the point first, every second time with the edge to the side.
-        SwingStyle.Stab => other
-            ? Along(share, (0.15f, new(0.07f, 0.03f, 0.1f), new(-0.15f, -0.2f, -0.35f)), (0.33f, new(-0.13f, 0.05f, -0.27f), new(-0.55f, 0.1f, -0.7f)), (0.45f, new(-0.15f, 0.04f, -0.23f), new(-0.55f, 0.2f, -0.75f)))
-            : Along(share, (0.15f, new(0.03f, 0.01f, 0.13f), new(-0.15f, -0.1f, -0.15f)), (0.33f, new(-0.1f, 0.03f, -0.32f), new(-0.52f, 0.05f, -0.5f)), (0.45f, new(-0.11f, 0.02f, -0.27f), new(-0.52f, 0.08f, -0.52f))),
-        // The edge ahead: once flat, once from above to the other side.
-        SwingStyle.Slash => other
-            ? Along(share, (0.17f, new(0.05f, 0.15f, 0.06f), new(0.35f, -0.35f, -0.3f)), (0.37f, new(-0.13f, 0.03f, -0.24f), new(-0.55f, 0.1f, -0.6f)), (0.52f, new(-0.24f, -0.14f, -0.14f), new(-0.85f, 0.55f, -0.7f)))
-            : Along(share, (0.17f, new(0.08f, 0.1f, 0.06f), new(0.1f, -0.55f, -0.7f)), (0.37f, new(-0.14f, 0.04f, -0.22f), new(-0.5f, 0.15f, -1.1f)), (0.52f, new(-0.3f, -0.06f, -0.1f), new(-0.55f, 0.9f, -1.15f))),
-        // With weight, and further through
-        SwingStyle.Swing => other
-            ? Along(share, (0.19f, new(0.1f, 0.08f, 0.08f), new(0.15f, -0.5f, -0.8f)), (0.38f, new(-0.14f, 0.03f, -0.22f), new(-0.5f, 0.1f, -1.1f)), (0.53f, new(-0.28f, -0.08f, -0.1f), new(-0.6f, 0.8f, -1.15f)))
-            : Along(share, (0.19f, new(0.06f, 0.15f, 0.08f), new(0.5f, -0.35f, -0.4f)), (0.38f, new(-0.15f, 0.04f, -0.22f), new(-0.6f, 0, -0.6f)), (0.53f, new(-0.22f, -0.14f, -0.12f), new(-0.95f, 0.45f, -0.65f))),
-        SwingStyle.Chop => Along(share, (0.2f, new(-0.03f, 0.16f, 0.06f), new(0.55f, -0.1f, 0.05f)), (0.36f, new(-0.12f, 0.03f, -0.24f), new(-0.5f, 0, -0.45f)), (0.52f, new(-0.14f, -0.14f, -0.18f), new(-0.82f, 0.15f, -0.5f))),
-        _ => Along(share, (0.16f, new(0.08f, 0.1f, 0.05f), new(0.2f, -0.5f, other ? -0.3f : -0.8f)),
-            (0.36f, new(-0.13f, 0.04f, -0.2f), new(-0.5f, 0.05f, other ? -0.6f : -1.1f)), (0.52f, new(-0.28f, other ? -0.12f : -0.05f, -0.1f), new(-0.6f, 0.8f, other ? -0.7f : -1.15f))),
-    };
 
     /// <summary>Rubber</summary>
     private static void Wobble(Weapon weapon, float share, ref Vector3 turn)
@@ -381,14 +375,12 @@ public sealed partial class ViewModel : Node3D
             float forward = Mathf.SmoothStep(0.35f, 1, share);
             if (m_InFist)
             {
-                // Over the shoulder and forward, the hand opens when the blade points at the target.
-                position += new Vector3((0.03f * back) - (0.12f * forward), (0.14f * back) + (0.08f * forward), (0.06f * back) - (0.26f * forward));
-                turn += new Vector3((0.6f * back) - (0.5f * forward), 0, -0.4f * forward);
+                m_Arm = BladeMoves.Throw(weapon: frame.Weapon, share);
                 m_Weapon.Visible = true;
                 return;
             }
 
-            position += new Vector3(-0.1f * forward, (0.09f * back) + (0.12f * forward), (0.08f * back) - (0.34f * forward));
+            position += new Vector3(-0.1f * forward, (0.09f * back) + (0.12f * forward), (0.08f * back) - (0.2f * forward));
             turn += new Vector3((0.5f * back) - (0.4f * forward), 0, 0);
             m_Weapon.Visible = true;
             return;
@@ -492,7 +484,7 @@ public sealed partial class ViewModel : Node3D
             left = HandPose.Between(left, new HandPose(new Transform3D(left.Place.Basis, eyes * new Vector3(-0.2f, -0.55f, -0.3f)), left.Fingers), Mathf.SmoothStep(0, 1, m_FreeHand)).Opened(m_FreeHand * 0.6f);
         }
 
-        m_Bent.Show(m_Moves.Right, left, Eyes);
+        m_Bent.Show(m_Moves.Right, left, Eyes, m_Forearm);
         m_FreeHand = 0;
     }
 

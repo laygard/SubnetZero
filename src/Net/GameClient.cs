@@ -87,6 +87,7 @@ public sealed partial class GameClient : IDisposable
     private SessionInfo? m_Session;
     private GameMap? m_Map;
     private DecorField? m_Decor;
+    private PaneField? m_Panes;
     private byte[]? m_Nonce;
     private PlayerState m_State;
     private Vector3 m_PreviousPosition;
@@ -119,6 +120,9 @@ public sealed partial class GameClient : IDisposable
     public GameMap Map => m_Map ?? throw new InvalidOperationException("Not connected yet.");
     public PlayerState State => m_State;
 
+    /// <summary>The windows of the map and what is left of them.</summary>
+    public PaneField Panes => m_Panes ?? throw new InvalidOperationException("Not connected yet.");
+
     /// <summary>The loose decoration and what is left of it.</summary>
     public DecorField Decor => m_Decor ?? throw new InvalidOperationException("Not connected yet.");
     public OwnStatus Own { get; private set; }
@@ -135,6 +139,15 @@ public sealed partial class GameClient : IDisposable
 
     /// <summary>Decided by the server, so that nobody sees more than others.</summary>
     public bool IsNight { get; private set; }
+
+    /// <summary>What the water of the map does. How high it is stands in <see cref="State"/>.</summary>
+    public WaterPhase Water { get; private set; }
+
+    /// <summary>Until the water does something else, 0 if it stays like this.</summary>
+    public float WaterSecondsLeft => m_WaterSeconds <= 0 ? 0 : MathF.Max(0, m_WaterSeconds - (float)Stopwatch.GetElapsedTime(m_WaterTold).TotalSeconds);
+
+    private float m_WaterSeconds;
+    private long m_WaterTold;
 
     /// <summary>Name of the current phase, given by the mode.</summary>
     public string Phase { get; private set; } = "";
@@ -238,6 +251,9 @@ public sealed partial class GameClient : IDisposable
 
     /// <summary>Largest correction the server ever made to the predicted position, in meters. For tests and diagnostics.</summary>
     public float LargestCorrection { get; private set; }
+
+    /// <summary>For tests that move somebody by hand first.</summary>
+    internal void ResetCorrection() => LargestCorrection = 0;
 
     /// <summary>How far other players are shown in the past, so that there are always two snapshots to blend.</summary>
     private double InterpolationTicks => Session.SnapshotEveryTicks + 1.0;
@@ -393,7 +409,7 @@ public sealed partial class GameClient : IDisposable
             targets.Add(new PlayerPose(Session.PlayerId, m_State.Position, m_State.Crouching, default, GetSize(Session.PlayerId), ShieldHandling.PoseOf(m_State, Weapons)));
         }
 
-        return shot.Directions(weapon.Pellets).Select(direction => HitTest.Trace(Map, shot.Origin, direction, weapon, targets)).ToList();
+        return shot.Directions(weapon.Pellets).Select(direction => HitTest.Trace(Map, shot.Origin, direction, weapon, targets, m_State.WaterLevel)).ToList();
     }
 
     public void Dispose()
@@ -605,6 +621,7 @@ public sealed partial class GameClient : IDisposable
 
         m_Content = content;
         m_Decor = new DecorField(m_Map, content.Decor);
+        m_Panes = new PaneField(m_Map);
         m_State.Modifiers = MovementModifiers.None;
         if (!BuildsWorld)
         {
@@ -644,9 +661,13 @@ public sealed partial class GameClient : IDisposable
                     // Whoever draws the world notices the change by comparing the map.
                     m_Map = map;
                     m_Decor = new DecorField(map, Content.Decor);
+                    m_Panes = new PaneField(map);
                     m_Remotes.Clear();
                 }
 
+                break;
+            case WaterMessage water:
+                (Water, m_WaterSeconds, m_WaterTold) = (water.Phase, water.Seconds, Stopwatch.GetTimestamp());
                 break;
             case PhaseMessage phase:
                 Phase = phase.Name;
@@ -727,7 +748,32 @@ public sealed partial class GameClient : IDisposable
             case DecorStateMessage state:
                 Decor.ApplyGone(state.Gone);
                 break;
+            case BreachMessage breach:
+                if (breach.Index < Map.Breaches.Count)
+                {
+                    byte[] stages = [.. Map.Breaches.Select((_, index) => index == breach.Index ? breach.Stage : index < Map.Stages.Count ? Map.Stages[index] : (byte)0)];
+                    m_Map = Map.WithStages(stages);
+                    m_Messages.Enqueue(message);
+                }
+
+                break;
+            case BreachStateMessage breaches:
+                m_Map = Map.WithStages(breaches.Stages);
+                break;
+            case PaneMessage pane:
+                if (pane.Index < Panes.Panes.Count)
+                {
+                    Panes.Mark(pane.Index, pane.Stage);
+                    m_Messages.Enqueue(message);
+                }
+
+                break;
+            case PaneStateMessage panes:
+                Panes.Apply(panes.Stages);
+                break;
             case FieldClearedMessage:
+                Panes.Reset();
+                m_Map = Map.Original;
                 Decor.Reset();
                 m_Messages.Enqueue(message);
                 break;

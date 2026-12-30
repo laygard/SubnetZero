@@ -46,7 +46,7 @@ def _bolt(m, y0, y1, z):
 # ---------- Grenades ----------
 
 def fuse(m, z):
-    ring_ = ring((0.024, -0.012, z + 0.006), 0.012, 0.0098, 0.0018, m["steel"], 24)
+    ring_ = ring((0.0282, -0.001, z + 0.0043), 0.012, 0.0098, 0.0018, m["steel"], 24)
     return [
         upright(lathe([(z - 0.008, 0.013), (z, 0.013), (z + 0.004, 0.0095), (z + 0.017, 0.0095), (z + 0.019, 0.008)], 0, m["metal"], sides=24)),
         plate([(-0.006, z + 0.022), (0.016, z + 0.022), (0.03, z + 0.008), (0.031, z - 0.052), (0.027, z - 0.052), (0.026, z + 0.006), (0.014, z + 0.018), (-0.006, z + 0.018)], 0.011, m["metal"], 0.0012),
@@ -83,7 +83,7 @@ def grenade_sticky(m):
         turn = Matrix.Rotation(a, 4, "Z")
         parts.append(move(box((0, 0.04, -0.002), (0.02, 0.008, 0.024), m["polymer"], 0.0025), turn))
         parts.append(move(peg((0, 0.022, -0.019), 0.0085, 0.005, m["yellow"], axis="Z", sides=20), turn))
-    parts.append(ring((0, -0.052, 0.0), 0.012, 0.0095, 0.0022, m["steel"], 24))
+    parts.append(ring((0, -0.0451, 0.0), 0.012, 0.0095, 0.0022, m["steel"], 24))
     return parts, (0, 0.03, 0), None
 
 

@@ -1,0 +1,8 @@
+{
+  "id": "base:office_desk_metal",
+  "nameKey": "prop.office_desk_metal",
+  "model": "assets/props/office_desk_metal.glb",
+  "size": [1.88, 0.74, 0.89],
+  "health": 110,
+  "material": "metal"
+}

@@ -1,0 +1,5 @@
+{
+  "id": "base:lawn",
+  "sheet": true,
+  "albedo": "assets/textures/lawn_albedo.ktx2"
+}

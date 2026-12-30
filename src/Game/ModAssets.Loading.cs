@@ -17,7 +17,9 @@ public sealed partial class ModAssets
 
     /// <summary>The model of a map with everything that is calculated from it. There is only one, it is not copied.</summary>
     /// <param name="Lamps">Parts that shine at night, and windows that may.</param>
-    public sealed record MapModel(Node3D? Root, SurfaceMap Surfaces, IReadOnlyList<Core.Aabb> Lamps, IReadOnlyList<Core.Aabb> Windows);
+    /// <param name="Walls">The parts of the model that can break.</param>
+    /// <param name="Glass">One for each of <see cref="GameMap.Panes"/>, or none without a model.</param>
+    public sealed record MapModel(Node3D? Root, SurfaceMap Surfaces, IReadOnlyList<Core.Aabb> Lamps, IReadOnlyList<Core.Aabb> Windows, WallCutter.Parts Walls, GlassCutter.Paint[] Glass);
 
     /// <summary>All models that are not there yet.</summary>
     /// <param name="prepare">As in <see cref="CreateModel"/>, but it runs in the background.</param>
@@ -44,18 +46,37 @@ public sealed partial class ModAssets
     /// <summary>The model of a map. Its shapes stay exactly as they are, because walls have to stay where the collision is.</summary>
     public LoadWork MapWork(GameMap map, Action<MapModel> done) => new(map.Model is null ? WeightPerFile : WeightOf(map.Model), () =>
     {
-        ReadModelResult? read = string.IsNullOrEmpty(map.Model) ? null : ReadModel(map.Model, detailed: true);
-        var model = new MapModel(read?.Root, SurfacesOf(map, read), read is null ? [] : PartsOf(read, "lamp"), read is null ? [] : PartsOf(read, "window"));
+        ReadModelResult? read = string.IsNullOrEmpty(map.Model) ? null : ReadModel(map.Model, detailed: true, map);
+        var model = new MapModel(read?.Root, SurfacesOf(map, read), read is null ? [] : PartsOf(read, "lamp"), read is null ? [] : PartsOf(read, "window"),
+            WallCutter.Parts.None, read?.Glass ?? []);
+        // Only now, everything before looks at the whole walls.
+        model = read is null || map.Breaches.Count == 0 ? model : model with { Walls = WallCutter.AddRings(read.Root, map, read.Pieces, content.Materials.ContainsKey) };
         return new LoadResult(() => done(model), () => Throw(model.Root));
     });
+
+    /// <summary>Places all blades of grass of a map, or does nothing.</summary>
+    public IEnumerable<LoadWork> LawnWork(GameMap map, Action<List<(Vector2I Chunk, float[] Clumps)>> done) => map.Lawn is not MapLawn lawn || !GrassField.IsPossible ? [] :
+    [
+        new LoadWork(WeightOf(lawn.Picture), () =>
+        {
+            Image? plan = ReadImage(lawn.Picture);
+            List<(Vector2I, float[])> sown = plan is null || plan.GetWidth() != plan.GetHeight() * 2 ? [] : GrassField.Sow(lawn, plan, new Vector2(map.EdgeMax.X + 2, map.EdgeMax.Z + 2));
+            return new LoadResult(() => done(sown));
+        }),
+    ];
+
+    public GrassField Grass(MapLawn lawn, List<(Vector2I Chunk, float[] Clumps)> sown) => GrassField.Create(sown, Texture(content.Materials[lawn.Look].Albedo));
 
     /// <summary>All pictures for the walls and grounds of a map.</summary>
     public IEnumerable<LoadWork> TextureWork(GameMap map)
     {
-        IEnumerable<string> names = map.Boxes.Where(box => box.Visible).Select(box => box.Material).Concat(MaterialNamesOf(map.Model)).Distinct();
+        IEnumerable<string> names = map.Boxes.Where(box => box.Visible).Select(box => box.Material).Concat(MaterialNamesOf(map.Model))
+            .Concat(map.Breaches.Count == 0 ? [] : WallBreaks.MaterialNames).SelectMany(name => name == PaintedSurface.Name ? [name, Bricks] : (string[])[name])
+            .Select(map.LookOf).Concat(map.Overlays.Select(overlay => overlay.Look)).Concat(GrassField.IsPossible && map.Lawn is MapLawn lawn ? [lawn.Look] : []).Distinct();
+        names = names.Concat(names.Select(name => content.Materials.GetValueOrDefault(name)?.Worn).OfType<string>()).Distinct();
         IEnumerable<string?> pictures = names.Select(name => content.Materials.GetValueOrDefault(name)).OfType<MaterialInfo>()
             .SelectMany(info => new[] { info.Albedo, info.Normal, info.Orm, WorldSurface.IsPossible ? info.Height : null });
-        return pictures.OfType<string>().Distinct().Where(reference => !m_Textures.ContainsKey(reference)).Select(reference => new LoadWork(WeightOf(reference), () =>
+        return pictures.Append(map.Light.Sky).OfType<string>().Distinct().Where(reference => !m_Textures.ContainsKey(reference)).Select(reference => new LoadWork(WeightOf(reference), () =>
         {
             Texture2D? texture = ReadTexture(reference);
             return new LoadResult(() => m_Textures.TryAdd(reference, texture));

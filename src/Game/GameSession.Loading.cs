@@ -40,22 +40,26 @@ public sealed partial class GameSession
     /// <summary>Finished share of the work for the map, 0 to 1.</summary>
     public float LoadingProgress => m_Job?.Progress ?? (m_Entered ? 1 : 0);
 
+    /// <summary>The world stands, the graphics card draws it for the first time. At the very first start that takes several seconds without a new picture.</summary>
+    public bool IsPreparingGraphics { get; private set; }
+
     /// <summary>Returns true while there is nothing to play yet.</summary>
     private bool UpdateLoading(double delta)
     {
         bool connected = m_Client.Status == ClientStatus.Connected;
-        if (m_Job is not null && m_ShownMap != m_Client.Map)
+        if (m_Job is not null && m_ShownMap != m_Client.Map.Original)
         {
             // Changed again before it was finished.
             StopLoading();
         }
 
-        if (m_Job is null && (m_Client.CanBuildWorld || (connected && m_ShownMap != m_Client.Map)))
+        if (m_Job is null && (m_Client.CanBuildWorld || (connected && m_ShownMap != m_Client.Map.Original)))
         {
             IsLoading = true;
             IsChangingMap = connected;
             m_Entered = false;
-            m_ShownMap = m_Client.Map;
+            IsPreparingGraphics = false;
+            m_ShownMap = m_Client.Map.Original;
             m_Hud.Visible = false;
             // Nobody sees the half finished world, so it does not have to be drawn.
             GetViewport().Disable3D = true;
@@ -174,15 +178,15 @@ public sealed partial class GameSession
         bool first = !m_IsPrepared;
         ModAssets assets = m_Assets ??= new ModAssets(m_Client.Content);
         ModContent content = m_Client.Content;
-        GameMap map = m_Client.Map;
+        GameMap map = m_Client.Map.Original;
         Loca.Mods = content;
 
-        List<LoadWork> files = [assets.MapWork(map, model => m_NewModel = model), .. assets.TextureWork(map), .. assets.ModelWork(Enumerable.Range(0, m_Client.Decor.Count).Select(index => m_Client.Decor[index].Type.Model))];
+        List<LoadWork> files = [assets.MapWork(map, model => m_NewModel = model), .. assets.LawnWork(map, sown => m_World.Sown = sown), .. assets.TextureWork(map), .. assets.ModelWork(map.Details.Select(detail => detail.Model), ModAssets.PrepareDetail), .. assets.ModelWork(Enumerable.Range(0, m_Client.Decor.Count).Select(index => m_Client.Decor[index].Type.Model).Concat(ParkedModels(map, content)))];
         if (first)
         {
             // Loaded now, so that the picture does not stop when a weapon or a player appears for the first time.
             files.AddRange(assets.ModelWork(content.Characters.Select(character => character.Model), PlayerFigure.SplitAnimations));
-            files.AddRange(assets.ModelWork(content.Characters.Select(character => character.Arms)));
+            files.AddRange(assets.ModelWork(content.Characters.Select(character => character.Arms), OwnArms.Prepare));
             files.AddRange(assets.ModelWork(content.Weapons.All.SelectMany(weapon => new[] { weapon.Model, weapon.Projectile?.Model })));
         }
 
@@ -233,7 +237,12 @@ public sealed partial class GameSession
         }
 
         job.Finish(WeightOfRest);
+        IsPreparingGraphics = true;
         yield return LoadStep.Wait;
+        // What stays for the whole map moves to where it is left alone. Otherwise the first cleaning in the middle of a fight has to look at all of it.
+        GC.Collect();
+        GC.Collect();
+        yield return LoadStep.Next;
 
         // Before the server lets the player in: nobody should be shot while the graphics card is still busy.
         LookAcross(map);
@@ -243,6 +252,14 @@ public sealed partial class GameSession
             job.Finish(WeightPerPicture);
             yield return step;
         }
+    }
+
+    /// <summary>Vehicles that stand on the map or behind its border, and their windows. They are the largest models after the map itself.</summary>
+    private static IEnumerable<string?> ParkedModels(GameMap map, ModContent content)
+    {
+        HashSet<string> scenery = [.. map.Scenery.Select(thing => thing.Type)];
+        return map.Fixtures.Select(fixture => fixture.Type).Concat(content.Decor.Where(type => scenery.Contains(type.Id)))
+            .SelectMany(type => (type.Panes ?? []).Select(pane => (string?)pane.Model).Append(type.Model));
     }
 
     /// <summary>From a starting point to the middle, where the first real picture will come from as well.</summary>

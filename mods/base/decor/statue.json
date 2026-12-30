@@ -1,0 +1,8 @@
+{
+  "id": "base:statue",
+  "nameKey": "prop.statue",
+  "model": "assets/props/statue.glb",
+  "size": [0.811, 0.957, 0.862],
+  "health": 120,
+  "material": "metal"
+}

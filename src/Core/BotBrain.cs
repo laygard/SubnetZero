@@ -62,6 +62,15 @@ public readonly record struct BotCommand(InputButtons Buttons, float Yaw, float 
 /// <summary>Turns what a bot perceives into the same inputs a player would give. Has no other influence on the game.</summary>
 public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, BotSkill skill, int seed)
 {
+    private NavGrid m_Grid = grid;
+    private GameMap m_Map = map;
+
+    /// <summary>A wall was blown open, or stands again. The way is searched again.</summary>
+    public void UseMap(NavGrid ways, GameMap changed)
+    {
+        (m_Grid, m_Map, m_Replan) = (ways, changed, true);
+    }
+
     /// <summary>The host can change it at any time.</summary>
     public BotSkill Skill { get; set; } = skill;
 
@@ -70,6 +79,12 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
 
     /// <summary>Dropped magazines are lost with their rounds, so nobody reloads that early.</summary>
     public bool SavesRounds { get; set; }
+
+    /// <summary>What lies lower is under water or soon will be. Nobody goes there on purpose.</summary>
+    public float DryFrom { get; set; } = float.NegativeInfinity;
+
+    /// <summary>A swimmer has to dive for a way that is so far below the surface, for example through a door.</summary>
+    private const float DiveMeters = 2.2f;
 
     /// <summary>Usual value. Bots shoot a little too high or low if the host changes it.</summary>
     private const float Gravity = 15;
@@ -186,7 +201,7 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         m_NextPath = time + 0.6 + (m_Random.NextDouble() * 0.6);
         Vector3 destination = m_Destination ?? ChooseDestination(state, time);
         m_Destination = destination;
-        m_Path = grid.FindPath(state.Position, destination);
+        m_Path = m_Grid.FindPath(state.Position, destination);
         m_Corner = 1;
         if (m_Path is null)
         {
@@ -230,6 +245,11 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
             // Lowered it is quicker to walk with.
             bool danger = enemy is not null || view.Blind || time - m_LastSeenAt < ShieldRaisedSeconds;
             command = command with { Buttons = command.Buttons | (danger == state.ShieldLowered ? InputButtons.Shield : InputButtons.None) };
+        }
+
+        if (state.Swims)
+        {
+            command = command with { Buttons = Swim(state, command.Buttons) };
         }
 
         return view.Blind ? command with { Buttons = command.Buttons & ~InputButtons.Fire } : command;
@@ -497,9 +517,19 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
 
     // ---------- Moving ----------
 
+    /// <summary>At the surface, unless the way leads through something below it.</summary>
+    private InputButtons Swim(in PlayerState state, InputButtons buttons)
+    {
+        buttons &= ~(InputButtons.Crouch | InputButtons.Jump | InputButtons.Walk);
+        bool dives = m_Path is not null && m_Corner < m_Path.Count && state.WaterLevel - m_Path[m_Corner].Y > DiveMeters
+            && !m_Map.IsFreeLine(state.EyePosition, m_Path[m_Corner] with { Y = state.EyePosition.Y } - state.EyePosition);
+        float height = dives ? state.Position.Y - m_Path![m_Corner].Y : 0;
+        return !dives || height < 0.2f ? buttons | InputButtons.Jump : height > 0.6f ? buttons | InputButtons.Crouch : buttons;
+    }
+
     private Vector3 ChooseDestination(in PlayerState state, double time)
     {
-        bool remembers = m_LastSeen is not null && time - m_LastSeenAt < ForgetSeconds;
+        bool remembers = m_LastSeen is not null && time - m_LastSeenAt < ForgetSeconds && m_LastSeen.Value.Y > DryFrom;
         if (m_Goal is BotGoal goal && (goal.Use || goal.Hold || !remembers))
         {
             return goal.Position;
@@ -514,8 +544,8 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         Vector3 best = state.Position;
         for (int i = 0; i < 4; i++)
         {
-            Vector3 candidate = grid.Places[m_Random.Next(grid.Places.Count)];
-            if (Vector3.DistanceSquared(candidate, state.Position) > Vector3.DistanceSquared(best, state.Position))
+            Vector3 candidate = m_Grid.Places[m_Random.Next(m_Grid.Places.Count)];
+            if (candidate.Y > DryFrom && Vector3.DistanceSquared(candidate, state.Position) > Vector3.DistanceSquared(best, state.Position))
             {
                 best = candidate;
             }
@@ -590,7 +620,7 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         bool last = m_Corner + 1 >= m_Path.Count;
         if (way.Length() < (drops ? 0.08f : climbs ? 0.2f : CornerReached))
         {
-            if (drops || last || way.Length() < 0.08f || grid.CanWalkStraight(state.Position, m_Path[m_Corner + 1]))
+            if (drops || last || way.Length() < 0.08f || m_Grid.CanWalkStraight(state.Position, m_Path[m_Corner + 1]))
             {
                 m_Corner++;
                 return new BotCommand(buttons | InputButtons.Forward, m_Yaw, m_Pitch, slot);
@@ -653,7 +683,7 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
             m_ProgressAt = time;
             m_JumpUntil = time + 0.15;
             // Caught on an edge: back to the middle of the nearest free place, and plan again from there.
-            m_Center = grid.NearestPlace(state.Position) ?? state.Position;
+            m_Center = m_Grid.NearestPlace(state.Position) ?? state.Position;
             m_CenterUntil = time + 0.6;
             if (++m_StuckCount >= 2)
             {
@@ -678,8 +708,8 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         }
 
         Vector3 next = state.Position + (Vector3.Normalize(way) * 0.3f);
-        return !map.IsFree(PlayerState.BoundsAt(next + new Vector3(0, PlayerState.StepHeight + 0.02f, 0), PlayerState.CrouchingHeight))
-            && map.IsFree(PlayerState.BoundsAt(next + new Vector3(0, 0.98f, 0), PlayerState.StandingHeight));
+        return !m_Map.IsFree(PlayerState.BoundsAt(next + new Vector3(0, PlayerState.StepHeight + 0.02f, 0), PlayerState.CrouchingHeight))
+            && m_Map.IsFree(PlayerState.BoundsAt(next + new Vector3(0, 0.98f, 0), PlayerState.StandingHeight));
     }
 
     private BotCommand UseSomething(in PlayerState state, BotGoal goal, InputButtons buttons, byte slot, float delta)
@@ -703,7 +733,7 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
             for (int i = 0; i < 6; i++)
             {
                 float yaw = m_Random.NextSingle() * MathF.Tau;
-                float free = map.FirstHit(state.EyePosition, PlayerState.DirectionFromAngles(yaw, 0), 60)?.Distance ?? 60;
+                float free = m_Map.FirstHit(state.EyePosition, PlayerState.DirectionFromAngles(yaw, 0), 60)?.Distance ?? 60;
                 if (free > farthest)
                 {
                     (farthest, m_WatchYaw) = (free, yaw);

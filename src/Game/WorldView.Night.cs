@@ -49,6 +49,7 @@ public sealed partial class WorldView
         {
             SetLight(m_GameMap.Light);
             SetBouncedLight();
+            ShowRoom(m_GameMap);
             ShowNightThings();
         }
     }
@@ -56,7 +57,7 @@ public sealed partial class WorldView
     /// <summary>Bounced light replaces the even light of the shade and would leave rooms black at night, but only for those with high quality.</summary>
     private void SetBouncedLight()
     {
-        bool bounced = m_Quality >= 2 && !m_IsNight;
+        bool bounced = m_Quality >= 2 && !m_IsNight && m_GameMap?.Light.Indoors != true;
         m_Environment!.SdfgiEnabled = bounced;
         // Little of it gets into narrow lanes. Without help nobody could be seen in their shade, while others with a lower quality see everything.
         m_Environment.SdfgiEnergy = BouncedEnergy;

@@ -15,14 +15,20 @@ public static class Foliage
     /// <summary>Blades without a picture, such as grass and palms. Their second texture coordinate says how far they swing.</summary>
     public const string Fronds = "fronds";
 
+    /// <summary>Whole small plants with a picture, such as weeds. The higher a leaf, the further it swings.</summary>
+    public const string Weeds = "weeds";
+
     // {0}: more render modes, {1}: defines
     private const string Code = """
         shader_type spatial;
-        render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specular_schlick_ggx{0};
+        render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_lambert, specular_schlick_ggx{0};
 
         {1}
         #ifdef PICTURE
         uniform sampler2D albedo_map : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+        #endif
+        #ifdef RELIEF
+        uniform sampler2D normal_map : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
         #endif
         // Largest way of a tip in meters
         uniform float swing = 0.03;
@@ -34,7 +40,12 @@ public static class Foliage
         void vertex() {
             place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
             facing = mat3(MODEL_MATRIX) * NORMAL;
-        #ifdef PICTURE
+        #ifdef WEEDS
+            // Lit mostly from above like the ground around them, single leaves would flicker between light and dark.
+            facing = normalize(facing) + vec3(0.0, 1.2, 0.0);
+            float loose = clamp(VERTEX.y * 3.0, 0.0, 1.0);
+            float phase = dot(place, vec3(2.9, 1.4, 2.3));
+        #elif defined(PICTURE)
             // The sheet has two rows, and every twig grows from the lower edge of its picture upwards.
             float loose = 1.0 - fract(UV.y * 2.0);
             float phase = dot(place, vec3(0.9, 0.4, 0.7));
@@ -46,20 +57,34 @@ public static class Foliage
             float gust = 0.55 + 0.45 * sin(TIME * 0.6 - dot(place.xz, vec2(0.11, 0.07)));
             vec3 sway = vec3(sin(TIME * 1.3 + phase), 0.35 * sin(TIME * 1.9 + phase * 1.7), cos(TIME * 1.1 + phase * 0.8));
             vec3 tremble = vec3(sin(TIME * 5.3 + phase * 5.0), sin(TIME * 6.1 + phase * 7.0), cos(TIME * 4.7 + phase * 6.0));
+        #ifdef HIDDEN
+            POSITION = vec4(2.0, 2.0, 2.0, 1.0);
+        #endif
             VERTEX += (sway * 0.7 + tremble * 0.3) * gust * swing * loose;
         }
 
         void fragment() {
             vec3 color = COLOR.rgb;
         #ifdef PICTURE
+        #ifdef RELIEF
+            // A sharper picture for the outline, otherwise the sky between the leaves closes from afar and every twig becomes one lump.
+            vec4 twig = texture(albedo_map, UV, -1.0);
+        #else
             vec4 twig = texture(albedo_map, UV);
+        #endif
             color *= twig.rgb;
             // Smaller pictures far away lose their thin parts. More opacity gives the crown back its weight.
             vec2 size = vec2(textureSize(albedo_map, 0));
             vec2 dx = dFdx(UV) * size;
             vec2 dy = dFdy(UV) * size;
             float level = max(0.0, 0.5 * log2(max(max(dot(dx, dx), dot(dy, dy)), 0.000001)));
+        #ifdef RELIEF
+            // Seen from the side a picture is only a long dark spike, so it disappears before.
+            float open = abs(dot(normalize(cross(dFdx(VERTEX), dFdy(VERTEX))), VIEW));
+            ALPHA = clamp(twig.a * (1.0 + max(level - 1.0, 0.0) * 0.12), 0.0, 1.0) * smoothstep(0.05, 0.2, open);
+        #else
             ALPHA = clamp(twig.a * (1.0 + level * 0.25), 0.0, 1.0);
+        #endif
             ALPHA_SCISSOR_THRESHOLD = 0.4;
         #ifdef SMOOTH_EDGES
             ALPHA_ANTIALIASING_EDGE = 0.25;
@@ -72,38 +97,83 @@ public static class Foliage
             ALBEDO = color;
             // Both sides use the normal of the crown. Turned around at the back, every second twig would be dark.
             vec3 crown = normalize((VIEW_MATRIX * vec4(normalize(facing), 0.0)).xyz);
+        #ifdef RELIEF
+            // Every leaf of the picture is turned its own way and catches the light alone. Models have no tangents, so they come
+            // from how the picture lies on the screen.
+            vec3 along_x = dFdx(VERTEX);
+            vec3 along_y = dFdy(VERTEX);
+            vec2 uv_x = dFdx(UV);
+            vec2 uv_y = dFdy(UV);
+            // From further away nobody sees it, and the crown looks calmer.
+            float near = 1.0 - smoothstep(8.0, 14.0, length(VERTEX));
+            if (near > 0.0) {
+                vec2 lean = textureGrad(normal_map, UV, uv_x, uv_y).xy * 2.0 - 1.0;
+                float turned = sign(uv_x.x * uv_y.y - uv_x.y * uv_y.x);
+                vec3 right = (along_x * uv_y.y - along_y * uv_x.y) * turned;
+                vec3 down = (along_y * uv_x.x - along_x * uv_y.x) * turned;
+                right /= max(length(right), 0.0000001);
+                down /= max(length(down), 0.0000001);
+                crown = normalize(crown + (right * lean.x - down * lean.y) * 0.75 * near);
+            }
+        #endif
             // Leaves behind the crown face away from the eye. The sun would shine on them as flat as on a mirror, they would be white.
             NORMAL = normalize(crown + VIEW * max(0.0, 0.3 - dot(crown, VIEW)));
             BACKLIGHT = color * vec3(0.9, 0.94, 0.62) * through;
             ROUGHNESS = 0.72;
-            SPECULAR = 0.12;
+            SPECULAR = 0.05;
+        #ifdef RELIEF
+            ROUGHNESS = 0.6;
+            // Only from the front. At a flat angle every leaf would mirror the sun and the crown would be white.
+            SPECULAR = 0.25 * smoothstep(0.35, 0.8, dot(NORMAL, VIEW));
+        #endif
         }
         """;
 
-    private static readonly Dictionary<bool, Shader> m_Shaders = [];
+    /// <summary>Models are prepared by several threads at once while a map loads, so nobody touches this without the lock.</summary>
+    private static readonly Dictionary<(bool Picture, bool Weeds, bool Relief), Shader> m_Shaders = [];
+    private static readonly System.Threading.Lock m_ShadersLock = new();
 
-    public static bool Knows(string name) => name is Leaves or Fronds;
+    public static bool Knows(string name) => name is Leaves or Fronds or Weeds;
 
-    /// <param name="like">Material of the model, the picture of the leaves comes from it.</param>
-    public static ShaderMaterial Create(string name, StandardMaterial3D? like)
+    /// <param name="twigs">Picture of the leaves.</param>
+    /// <param name="relief">Normals of the single leaves on it, or null.</param>
+    public static ShaderMaterial Create(string name, Texture2D? twigs, Texture2D? relief = null)
     {
-        // Without a picture everything would be a white rectangle, blades are drawn as they are.
-        bool picture = name == Leaves && like?.AlbedoTexture is not null;
-        if (!m_Shaders.TryGetValue(picture, out Shader? shader))
+        if (AutoTest.Switch("--plain-leaves"))
         {
-            // Smooth edges come from the samples of MSAA, which only the two real renderers mix by opacity.
-            bool smooth = picture && RenderingServer.GetCurrentRenderingMethod() != "gl_compatibility";
-            string defines = (picture ? "#define PICTURE\n" : "") + (smooth ? "#define SMOOTH_EDGES\n" : "");
-            m_Shaders[picture] = shader = new Shader { Code = Code.Replace("{0}", smooth ? ", alpha_to_coverage" : "").Replace("{1}", defines) };
+            relief = null;
         }
 
-        var material = new ShaderMaterial { ResourceName = name, Shader = shader };
+        // Without a picture everything would be a white rectangle, blades are drawn as they are.
+        bool weeds = name == Weeds;
+        bool picture = name != Fronds && twigs is not null;
+        var material = new ShaderMaterial { ResourceName = name, Shader = ShaderFor(picture, weeds, picture && relief is not null) };
         if (picture)
         {
-            material.SetShaderParameter("albedo_map", like!.AlbedoTexture);
+            material.SetShaderParameter("albedo_map", twigs!);
+            if (relief is not null)
+            {
+                material.SetShaderParameter("normal_map", relief);
+            }
         }
 
-        material.SetShaderParameter("swing", picture ? 0.03f : 0.045f);
+        material.SetShaderParameter("swing", weeds ? 0.012f : picture ? 0.03f : 0.045f);
         return material;
+    }
+
+    private static Shader ShaderFor(bool picture, bool weeds, bool relief)
+    {
+        lock (m_ShadersLock)
+        {
+            if (!m_Shaders.TryGetValue((picture, weeds, relief), out Shader? shader))
+            {
+                // Smooth edges come from the samples of MSAA, which only the two real renderers mix by opacity.
+                bool smooth = picture && RenderingServer.GetCurrentRenderingMethod() != "gl_compatibility";
+                string defines = (picture ? "#define PICTURE\n" : "") + (weeds ? "#define WEEDS\n" : "") + (relief ? "#define RELIEF\n" : "") + (AutoTest.Switch("--no-leaves") ? "#define HIDDEN\n" : "") + (smooth ? "#define SMOOTH_EDGES\n" : "");
+                m_Shaders[(picture, weeds, relief)] = shader = new Shader { Code = Code.Replace("{0}", smooth ? ", alpha_to_coverage" : "").Replace("{1}", defines) };
+            }
+
+            return shader;
+        }
     }
 }

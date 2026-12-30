@@ -18,7 +18,7 @@ HIGH = 3.1  # above this height parts may stand out, if there is nothing nearby 
 
 BRICK, CONCRETE, PLASTER, CLADDING, METAL = "base:brick", "base:concrete", "base:plaster", "base:cladding", "base:metal"
 
-FLOOR, ASPHALT, WOOD = "base:floor", "base:asphalt", "base:crate"
+FLOOR, ASPHALT, WOOD, BOARDS = "base:floor", "base:asphalt", "base:crate", "base:boards"
 
 STEEL, DARK, BLACK, GALVANIZED = (120, 124, 128), (70, 74, 78), (38, 40, 42), (176, 180, 182)
 
@@ -90,6 +90,9 @@ class Face:
             for h in np.arange(min(y, z) + clamps / 2, max(y, z), clamps) if abs(a - b) < 1e-6 else ():
                 self.box(a - radius * 1.7, h, a + radius * 1.7, h + 0.045, 0, out + radius * 1.15, METAL, DARK, 0.004)
 
+# Boxes that are not part of the model of the map: (low, high)
+FURNISHED = []
+
 
 def shade(tint, factor):
     return tuple(min(255, v * factor) for v in tint)
@@ -102,6 +105,22 @@ def keep(first=-1, hidden=False):
     """
     for piece in mesh.pieces[first:]:
         piece["keep"], piece["coarse"] = True, hidden
+
+
+def skirt(face, top, bottom, tints, random, steps=2):
+    """Striped cloth in soft folds in front of a table, from its edge down to the ground."""
+    count = max(2, round((face.end - face.start) / 0.32))
+    for i in range(count):
+        points, normals = [], []
+        for j in range(steps + 1):
+            share = j / steps
+            a = face.start + (face.end - face.start) * (i + share) / count
+            swing, slope = math.sin(math.pi * share), math.cos(math.pi * share) * 0.3
+            for y, out in ((top, 0.012 + 0.018 * swing), (bottom - 0.03 * swing, 0.02 + 0.035 * swing)):
+                points.append(face.point(a, y, out))
+                normals.append(face.normal - face.right * slope * face.way)
+        faces = [corner for j in range(0, 2 * steps, 2) for corner in ([j, j + 2, j + 3], [j, j + 3, j + 1])]
+        mesh.add("cloth", points, normals, faces, shade(tints[i % 2], random.uniform(0.86, 0.98)))
 
 
 def around(low, high):
@@ -378,7 +397,7 @@ def steel_crate(low, high, tint=BLUE):
         if face.axis == 2:
             for a in (face.start + size[0] * 0.3, face.start + size[0] * 0.7):
                 face.box(a - 0.04, high[1] - 0.26, a + 0.04, high[1] - 0.06, -0.01, 0.012, METAL, GALVANIZED, 0.004)
-        face.decal("rust_2", (face.start + face.end) / 2 + random.uniform(-0.2, 0.2), high[1] - 0.14 - size[1] * 0.3, size[0] * 0.7, size[1] * 0.6, alpha=0.5, out=-0.003)
+        face.decal("rust_2", (face.start + face.end) / 2 + random.uniform(-0.2, 0.2), high[1] - 0.14 - size[1] * 0.3, (face.end - face.start) * 0.7, size[1] * 0.6, alpha=0.5, out=-0.003)
 
 
 def soft_noise(points, size, seed):
@@ -461,8 +480,8 @@ def check(boxes, size=(38, 32), ground=None):
     for piece in mesh.pieces:
         if piece["group"] == "hall" and piece["positions"][:, 2].max() > -32.4:
             problems.append(f"{piece['material']} of the turbine hall stands outside at {np.round(piece['positions'][piece['positions'][:, 2].argmax()], 2)}")
-        if piece["group"] in ("far", "hall"):
-            continue
+        if piece["group"] in ("far", "hall") or piece["material"] == "pane":
+            continue  # nobody gets there, or one can break it and climb through
         # Only the triangles near the ground, with a few points on each.
         corners = piece["positions"][piece["faces"]]
         weights = np.array([(1, 0, 0), (0, 1, 0), (0, 0, 1), (0.5, 0.5, 0), (0, 0.5, 0.5), (0.5, 0, 0.5), (1 / 3, 1 / 3, 1 / 3)])
@@ -484,8 +503,10 @@ def check(boxes, size=(38, 32), ground=None):
     tree = BVHTree.FromPolygons(np.concatenate([p["positions"] for p in solid]).tolist(), np.concatenate([p["faces"] + o for p, o in zip(solid, offsets)]).tolist())
     deepest = 0.0
     for low, high, kind in boxes:
-        if kind in ("bench", "canopy", "round"):
+        if kind in ("bench", "canopy", "round", "rim"):
             continue  # open below, thinner than they feel, or without corners
+        if any(np.allclose(low, a) and np.allclose(high, b) for a, b in FURNISHED):
+            continue  # furnish.py puts an own model there
         for name, (axis, sign) in {"-x": (0, -1), "+x": (0, 1), "+y": (1, 1), "-z": (2, -1), "+z": (2, 1)}.items():
             a, b = (axis + 1) % 3, (axis + 2) % 3
             # Edges may be cut or rounded.

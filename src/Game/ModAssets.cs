@@ -136,6 +136,52 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
     /// <summary>A sound of a weapon such as "reload", or null if it has none.</summary>
     public AudioStream? SoundOf(Weapon weapon, string name) => AnyOf(weapon.Sounds.GetValueOrDefault(name));
 
+    /// <summary>The bricks inside of every wall, whether a hole or missing plaster shows them.</summary>
+    private const string Bricks = "base:brick";
+
+    /// <summary>Colors of single bricks of the wall, so that loose ones look as if they came out of it. The first one who asks reads the picture, better not the main thread.</summary>
+    public Lazy<Color[]> BrickTones(GameMap map)
+    {
+        string look = map.LookOf(Bricks);
+        if (!m_BrickTones.TryGetValue(look, out Lazy<Color[]>? tones))
+        {
+            m_BrickTones[look] = tones = new(() => ReadBrickTones(content.Materials.GetValueOrDefault(look) ?? new MaterialInfo()));
+        }
+
+        return tones;
+    }
+
+    private readonly Dictionary<string, Lazy<Color[]>> m_BrickTones = [];
+
+    private Color[] ReadBrickTones(MaterialInfo info)
+    {
+        if (info.Albedo is null || ReadImage(info.Albedo) is not Image image || (image.IsCompressed() && image.Decompress() != Error.Ok))
+        {
+            return [Color.FromString(info.Color ?? "#79493a", Colors.Gray).SrgbToLinear()];
+        }
+
+        const int count = 7;
+        List<Color> result = [];
+        for (int row = 0; row < count; row++)
+        {
+            for (int column = 0; column < count; column++)
+            {
+                // The middle of a brick, every second layer is moved by half of one.
+                Vector2 middle = new(((column * 2) + 1 + (row % 2)) * Breach.HalfBrick, (row + 0.5f) * Breach.CourseHeight);
+                Color sum = new(0, 0, 0, 0);
+                for (int i = 0; i < 25; i++)
+                {
+                    Vector2 place = (middle + new Vector2(((i % 5) - 2) * 0.03f, ((i / 5) - 2) * 0.008f)) / Mathf.Max(info.Meters, 0.01f);
+                    sum += image.GetPixel((int)(Mathf.PosMod(place.X, 1) * (image.GetWidth() - 1)), (int)(Mathf.PosMod(place.Y, 1) * (image.GetHeight() - 1))).SrgbToLinear();
+                }
+
+                result.Add((sum / 25) with { A = 1 });
+            }
+        }
+
+        return [.. result];
+    }
+
     /// <summary>Material for surfaces of the map. The texture is projected from outside, so boxes need no texture coordinates.</summary>
     public StandardMaterial3D Surface(string id)
     {
@@ -160,37 +206,114 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
         if (!m_Walls.TryGetValue((id, wet), out ShaderMaterial? material))
         {
             MaterialInfo info = content.Materials[id];
-            m_Walls[(id, wet)] = material = WorldSurface.Create(simple, m_Stains, Texture(info.Height), info.Depth, wet);
+            m_Walls[(id, wet)] = material = WorldSurface.Create(simple, m_Stains, Texture(info.Height), info, wet, info.Worn is null ? null : Surface(info.Worn));
         }
 
         return material;
     }
 
     /// <summary>Gives the surfaces of a map model the materials of the mods, wherever the names match.</summary>
-    public IEnumerable<LoadStep> UseMapMaterials(Node3D model, float wet)
+    public IEnumerable<LoadStep> UseMapMaterials(Node3D model, GameMap map)
     {
         var foliage = new Dictionary<string, ShaderMaterial>();
+        ShaderMaterial? worn = null, cloth = null, land = null;
         foreach ((MeshInstance3D mesh, int index, string name, StandardMaterial3D? original) in SurfacesIn(model))
         {
-            if (content.Materials.ContainsKey(name))
+            string look = map.LookOf(name);
+            if (Foliage.Knows(name))
             {
-                mesh.SetSurfaceOverrideMaterial(index, Wall(name, wet));
+                if (!foliage.TryGetValue(name, out ShaderMaterial? material))
+                {
+                    // Another picture of the twigs, laid out as the one in the model.
+                    MaterialInfo? other = name == Foliage.Leaves && content.Materials.GetValueOrDefault(look) is { Sheet: true } sheet ? sheet : null;
+                    foliage[name] = material = Foliage.Create(name, Texture(other?.Albedo) ?? original?.AlbedoTexture, Texture(other?.Normal));
+                }
+
+                mesh.SetSurfaceOverrideMaterial(index, material);
+            }
+            else if (name == PaintedSurface.Name && original is not null)
+            {
+                // The Compatibility renderer keeps the picture from the model.
+                MaterialInfo? painted = WorldSurface.IsPossible ? content.Materials.GetValueOrDefault(look) : null;
+                mesh.SetSurfaceOverrideMaterial(index, worn ??= PaintedSurface.Create(Texture(painted?.Albedo) ?? original.AlbedoTexture, Texture(painted?.Normal), Texture(painted?.Orm) ?? original.RoughnessTexture, Surface(map.LookOf(Bricks)), m_Stains));
+            }
+            else if (name == LandscapeSurface.Name && WorldSurface.IsPossible && content.Materials.GetValueOrDefault(look) is MaterialInfo ground)
+            {
+                MaterialInfo rock = content.Materials.GetValueOrDefault(ground.Worn ?? "") ?? ground;
+                mesh.SetSurfaceOverrideMaterial(index, land ??= LandscapeSurface.Create((Texture(ground.Albedo), Texture(ground.Normal), ground), (Texture(rock.Albedo), Texture(rock.Normal), rock), m_Stains));
+            }
+            else if (name == ClothSurface.Name && WorldSurface.IsPossible && content.Materials.GetValueOrDefault(look) is MaterialInfo weave)
+            {
+                mesh.SetSurfaceOverrideMaterial(index, cloth ??= ClothSurface.Create(Texture(weave.Albedo), Texture(weave.Normal), Texture(weave.Orm), m_Stains, weave));
+            }
+            else if (content.Materials.ContainsKey(look))
+            {
+                mesh.SetSurfaceOverrideMaterial(index, Wall(look, map.Light.Wet));
             }
             else if (name == WaterSurface.Name)
             {
                 mesh.SetSurfaceOverrideMaterial(index, Water.Material);
             }
-            else if (Foliage.Knows(name))
+
+            yield return LoadStep.Next;
+        }
+    }
+
+    /// <summary>A picture that lies on the ground of a map.</summary>
+    public Decal Overlay(MapOverlay overlay)
+    {
+        MaterialInfo info = content.Materials[overlay.Look];
+        // Flat, so that it colors at most the soles of the players.
+        return new Decal
+        {
+            TextureAlbedo = Texture(info.Albedo),
+            TextureNormal = Texture(info.Normal),
+            TextureOrm = Texture(info.Orm),
+            Size = new Vector3(overlay.Size.X, 0.16f, overlay.Size.Y),
+            Position = WorldView.ToGodot(overlay.Position),
+            Rotation = new Vector3(0, overlay.Yaw, 0),
+            NormalFade = 0.5f,
+            CullMask = WorldView.OverlayLayers,
+        };
+    }
+
+    /// <summary>A small thing for the eyes, or null if the model or its part does not exist.</summary>
+    public Node3D? Detail(MapDetail detail)
+    {
+        if (CreateModel(detail.Model, PrepareDetail) is not Node3D model)
+        {
+            return null;
+        }
+
+        if (detail.Part.Length > 0)
+        {
+            foreach (MeshInstance3D other in FindAll<MeshInstance3D>(model).Where(mesh => mesh.Name != detail.Part).ToList())
             {
-                if (!foliage.TryGetValue(name, out ShaderMaterial? material))
+                other.Free();
+            }
+        }
+
+        model.Transform = new Transform3D(new Basis(Vector3.Up, detail.Yaw) * new Basis(Vector3.Right, detail.Lean) * Basis.FromScale(new Vector3(detail.Stretch, 1, 1) * detail.Scale), WorldView.ToGodot(detail.Position));
+        return model;
+    }
+
+    /// <summary>All copies of a model share the material it gets here.</summary>
+    public static void PrepareDetail(Node3D model)
+    {
+        var plants = new Dictionary<string, ShaderMaterial>();
+        foreach ((MeshInstance3D mesh, int index, string name, StandardMaterial3D? original) in SurfacesIn(model))
+        {
+            // Too small for bounced light, and plants move.
+            mesh.GIMode = GeometryInstance3D.GIModeEnum.Disabled;
+            if (Foliage.Knows(name))
+            {
+                if (!plants.TryGetValue(name, out ShaderMaterial? material))
                 {
-                    foliage[name] = material = Foliage.Create(name, original);
+                    plants[name] = material = Foliage.Create(name, original?.AlbedoTexture);
                 }
 
                 mesh.SetSurfaceOverrideMaterial(index, material);
             }
-
-            yield return LoadStep.Next;
         }
     }
 
@@ -301,9 +424,10 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
             }
 
             (System.Numerics.Vector3[] points, int[] order) = TrianglesOf(arrays, mesh, model);
+            StepKind? steps = content.StepsOf(name);
             for (int i = 0; i + 2 < order.Length; i += 3)
             {
-                result.Add(points[order[i]], points[order[i + 1]], points[order[i + 2]], kind);
+                result.Add(points[order[i]], points[order[i + 1]], points[order[i + 2]], kind, steps);
             }
         });
         return result;
@@ -482,6 +606,21 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
 
     private Texture2D? ReadTexture(string reference)
     {
+        if (ReadImage(reference) is not Image image)
+        {
+            return null;
+        }
+
+        if (!image.IsCompressed() && !image.HasMipmaps())
+        {
+            image.GenerateMipmaps();
+        }
+
+        return ImageTexture.CreateFromImage(image);
+    }
+
+    private Image? ReadImage(string reference)
+    {
         var image = new Image();
         Error error = Read(reference) is not byte[] data ? Error.FileCantRead : Path.GetExtension(reference) switch
         {
@@ -496,16 +635,12 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
             return null;
         }
 
-        if (!image.IsCompressed() && !image.HasMipmaps())
-        {
-            image.GenerateMipmaps();
-        }
-
-        return ImageTexture.CreateFromImage(image);
+        return image;
     }
 
     /// <summary>Touches nothing that is shared, so it may run in the background.</summary>
-    private ReadModelResult? ReadModel(string reference, bool detailed)
+    /// <param name="map">Cuts its breakable walls out of the model.</param>
+    private ReadModelResult? ReadModel(string reference, bool detailed, GameMap? map = null)
     {
         if (Read(reference) is not byte[] data)
         {
@@ -543,6 +678,39 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
             shapes.Add(mesh.Mesh);
         }
 
+        // Surfaces are still looked up in the shapes as they were, with all walls.
+        Dictionary<ImporterMesh, ImporterMesh> uncut = [];
+        List<WallCutter.Piece> pieces = [];
+        List<(Breach Breach, WallLine[] Lines, Godot.Aabb Bounds)> lines = map is null ? [] : WallCutter.LinesOf(map);
+        Godot.Collections.Array<GltfNode> nodes = state.GetNodes();
+        foreach (IGrouping<int, GltfNode> users in lines.Count == 0 ? [] : nodes.Where(node => node.Mesh >= 0).GroupBy(node => node.Mesh))
+        {
+            // A shape that is there several times would be open everywhere, so it stays whole.
+            GltfMesh mesh = state.GetMeshes()[users.Key];
+            if (users.Count() == 1 && mesh.Mesh is ImporterMesh whole && WallCutter.Cut(whole, PlaceOf(users.First()), lines, pieces) is ImporterMesh cut)
+            {
+                uncut[cut] = whole;
+                mesh.Mesh = cut;
+                shapes.Remove(whole);
+                shapes.Add(cut);
+            }
+        }
+
+        // Glass that can break is drawn by itself.
+        IReadOnlyList<MapPane> panes = map?.Panes ?? [];
+        GlassCutter.Paint[] paints = [.. panes.Select(_ => new GlassCutter.Paint())];
+        foreach (IGrouping<int, GltfNode> users in panes.Count == 0 ? [] : nodes.Where(node => node.Mesh >= 0).GroupBy(node => node.Mesh))
+        {
+            GltfMesh mesh = state.GetMeshes()[users.Key];
+            if (users.Count() == 1 && mesh.Mesh is ImporterMesh before && GlassCutter.Cut(before, PlaceOf(users.First()), panes, paints) is ImporterMesh open)
+            {
+                uncut[open] = uncut.GetValueOrDefault(before, before);
+                mesh.Mesh = open;
+                shapes.Remove(before);
+                shapes.Add(open);
+            }
+        }
+
         if (document.GenerateScene(state) is not Node3D model)
         {
             GD.PushWarning($"{reference}: {error}");
@@ -550,7 +718,18 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
         }
 
         AddMipmaps(state);
-        return new ReadModelResult(model, detailed ? shapes.DistinctBy(shape => shape.GetMesh().GetInstanceId()).ToDictionary(shape => shape.GetMesh().GetInstanceId()) : []);
+        return new ReadModelResult(model, detailed ? shapes.DistinctBy(shape => shape.GetMesh().GetInstanceId()).ToDictionary(shape => shape.GetMesh().GetInstanceId(), shape => uncut.GetValueOrDefault(shape, shape)) : [], pieces, paints);
+
+        Transform3D PlaceOf(GltfNode node)
+        {
+            Transform3D place = node.Xform;
+            for (int parent = node.Parent; parent >= 0; parent = nodes[parent].Parent)
+            {
+                place = nodes[parent].Xform * place;
+            }
+
+            return place;
+        }
     }
 
     /// <summary>
@@ -571,7 +750,9 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
         ? arrays[(int)Mesh.ArrayType.Index].AsInt32Array().Length : 0;
 
     /// <param name="Shapes">Only for maps: the shapes as they were read, by the instance id of the finished one.</param>
-    private sealed record ReadModelResult(Node3D Root, Dictionary<ulong, ImporterMesh> Shapes)
+    /// <param name="Pieces">What was cut out of them.</param>
+    /// <param name="Glass">Colors of the glass that can break.</param>
+    private sealed record ReadModelResult(Node3D Root, Dictionary<ulong, ImporterMesh> Shapes, List<WallCutter.Piece> Pieces, GlassCutter.Paint[] Glass)
     {
         public Godot.Collections.Array ArraysOf(ArrayMesh shape, int index) =>
             Shapes.TryGetValue(shape.GetInstanceId(), out ImporterMesh? source) ? source.GetSurfaceArrays(index) : shape.SurfaceGetArrays(index);

@@ -1,0 +1,8 @@
+{
+  "id": "base:goblet",
+  "nameKey": "prop.goblet",
+  "model": "assets/props/goblet.glb",
+  "size": [0.113, 0.204, 0.113],
+  "health": 15,
+  "material": "metal"
+}

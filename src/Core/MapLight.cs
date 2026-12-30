@@ -43,6 +43,12 @@ public sealed record MapLight
     public string ZenithColor { get; init; } = "#2b5499";
     public string HorizonColor { get; init; } = "#b5c4d4";
 
+    /// <summary>A photographed sky for the day instead of the calculated one, or null. See docs/MODS.md for its form.</summary>
+    public string? Sky { get; init; }
+
+    /// <summary>How strongly the photographed sky lights the map, 1 is as bright as it looks. Below 1 the shade gets darker.</summary>
+    public float SkyLight { get; init; } = 1;
+
     /// <summary>0 is a clear sky, 1 a closed one.</summary>
     public float Clouds { get; init; } = 0.5f;
 
@@ -55,6 +61,12 @@ public sealed record MapLight
     public float Wet { get; init; }
 
     public IReadOnlyList<MapLamp> Lamps { get; init; } = [];
+
+    /// <summary>
+    /// True for a map that lies almost completely inside of a building. Bounced light is then left out at every quality:
+    /// hardly any of the sun gets in, so it would only make the rooms darker for those with high quality.
+    /// </summary>
+    public bool Indoors { get; init; }
 
     /// <summary>True for a map that takes place at night unless the host wants something else.</summary>
     public bool IsNight { get; init; }
@@ -74,7 +86,7 @@ public sealed record MapLight
     {
         foreach ((string name, float value, float min, float max) in new[]
         {
-            ("sunHeight", SunHeight, 8f, 90f), ("sunYaw", SunYaw, -360f, 360f), ("sunEnergy", SunEnergy, 0f, 3f),
+            ("sunHeight", SunHeight, 8f, 90f), ("sunYaw", SunYaw, -360f, 360f), ("sunEnergy", SunEnergy, 0f, 3f), ("skyLight", SkyLight, 0f, 4f),
             ("ambient", Ambient, 0.4f, 2f), ("clouds", Clouds, 0f, 1f), ("haze", Haze, 0f, 5f), ("wet", Wet, 0f, 1f),
         })
         {
