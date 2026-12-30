@@ -139,7 +139,9 @@ public sealed partial class Hud : Control
         m_Banner = Place(38, LayoutPreset.CenterTop, new Vector2(0, 162), HorizontalAlignment.Center);
         m_Center = Place(26, LayoutPreset.Center, new Vector2(0, 120), HorizontalAlignment.Center);
         m_Controls = Place(17, LayoutPreset.CenterBottom, new Vector2(0, -212), HorizontalAlignment.Center);
-        m_ModLines = Place(20, LayoutPreset.CenterLeft, new Vector2(28, 60));
+        // Ends above the messages in the middle and grows upwards, so that both can be as wide as they like.
+        m_ModLines = Place(20, LayoutPreset.CenterLeft, new Vector2(28, 106));
+        m_ModLines.GrowVertical = GrowDirection.Begin;
         m_Score = Place(22, LayoutPreset.Center, new Vector2(0, -330), HorizontalAlignment.Center);
         // The columns of the table need letters of the same width.
         m_Score.AddThemeFontOverride("font", TextMenu.MenuFont);
@@ -364,6 +366,8 @@ public sealed partial class Hud : Control
     }
 
     private static string ControlsKey(GameClient client) => client.Mode.Shop ? "game.controls_shop"
+        // Claws and the like come from the script, there is nothing to choose or to throw.
+        : client.State.Melee.Weapon < client.Weapons.All.Count && client.Weapons[client.State.Melee.Weapon].Reserved ? "game.controls_fixed"
         : !client.Mode.FreeWeapons ? client.Mode.ChoosesTeams ? "game.controls_fixed_teams" : "game.controls_fixed"
         : client.Mode.ChoosesTeams ? "game.controls" : "game.controls_solo";
 
