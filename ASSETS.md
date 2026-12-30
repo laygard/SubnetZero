@@ -13,7 +13,7 @@ Source and license of every file that is not code.
 | `mods/fun/assets/**` | SubnetZero | made for this project with `tools/assets` | CC0 |
 | `mods/examples/*/assets/**`, `mods/examples/example_map/maps/*.json` | SubnetZero | made for this project with `tools/assets` | CC0 |
 
-Models, textures and animations come from the scripts in `tools/assets` (Blender and Python), no external sources were used, except for the photographed surfaces, the sky and the small scanned things from Poly Haven, the bodies and the movement of the figures, the shots of the firearms, the steps, the breaking glass and most other sounds, see below. This includes the maps `power_plant.glb`, `freibad.glb`, `karawanserei.glb`, `fischerdorf.glb`, `wadi.glb`, `pegelturm.glb`, `borgo.glb` and `freight_yard.glb` with their signs, markings and leaves (scripts of the same names, `decals.py`, `scars.py`): the layouts are own designs, all symbols are generic and drawn by the script, no font is used. The two patches on the clothes of the figures (a fox and a tower) are own inventions as well, drawn by `emblems.py`. The chickens come from `props_animals.py`. Special weapons, what falls out of weapons and the sounds of the mod "fun" are calculated, by `tools/assets/weapon_sounds.py` and `sounds.py`. These contain no recordings. Fonts of the menus come from the operating system.
+Models, textures and animations come from the scripts in `tools/assets` (Blender and Python), no external sources were used, except for the photographed surfaces, the sky and the small scanned things from Poly Haven, the bodies and the movement of the figures, the shots of the firearms, the steps, the breaking glass and most other sounds, see below. This includes the maps `power_plant.glb`, `freibad.glb`, `karawanserei.glb`, `fischerdorf.glb`, `wadi.glb`, `pegelturm.glb`, `borgo.glb` and `freight_yard.glb` with their signs, markings and leaves (scripts of the same names, `decals.py`, `scars.py`): the layouts are own designs, all symbols are generic and drawn by the script, no font is used. The two patches on the clothes of the figures (a fox and a tower) are own inventions as well, drawn by `emblems.py`. The chick and the feather come from `props_animals.py`, the three hens from an AI-made model, see "Models made by AI". Special weapons, what falls out of weapons and the sounds of the mod "fun" are calculated, by `tools/assets/weapon_sounds.py` and `sounds.py`. These contain no recordings. Fonts of the menus come from the operating system.
 
 ## Photographed surfaces, plants and things
 
@@ -155,3 +155,11 @@ The program code of MakeHuman and MPFB (GPL and AGPL) is not used and not part o
 ## Pictures of the front page
 
 `docs/bilder/` is our own work under CC0: drawn with HTML and SVG, with screenshots of the game and views of our own models. The lettering uses the font Sofia Sans (SIL Open Font License 1.1). `src/Game/icon.png` and `packaging/icon.ico` are our own work under CC0, too.
+
+## Models made by AI
+
+These models were made with an AI and are published as CC0 1.0 by the site named here. `photo_hen.py` makes them small, colors them and cuts them into the parts that move.
+
+| File | Model | Source | License |
+|---|---|---|---|
+| `chicken_brown.glb`, `chicken_white.glb`, `chicken_black.glb` | Chicken (light version), AI-made | https://grab3d.com/models/animals/chicken/ | CC0 1.0 |

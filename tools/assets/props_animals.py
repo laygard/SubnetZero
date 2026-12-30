@@ -1,6 +1,7 @@
-"""Builds the chickens and a chick, and a feather that flies when one of them had a fright.
+"""Builds a chick and a feather that flies when a chicken had a fright. The hens of the game come from photo_hen.py.
 
-Usage: python props_animals.py <mods/base/assets/props>
+Usage: python props_animals.py <mods/base/assets/props> [--hens]
+With --hens it also builds the older, drawn hens and overwrites those of photo_hen.py.
 The parts have the names that the game moves by itself (see docs/MODS.md): body, head, wing_l, wing_r, leg_l and leg_r.
 All coordinates are those of the game: meters, y up, the beak points to -z. The origin lies in the middle.
 """
@@ -367,8 +368,10 @@ def feather(folder):
 
 def main():
     folder = sys.argv[1]
-    for i, (name, kind) in enumerate(KINDS.items()):
-        chicken(name, kind, folder, 80 + i)
+    if "--hens" in sys.argv:
+        for i, (name, kind) in enumerate(KINDS.items()):
+            chicken(name, kind, folder, 80 + i)
+
     chick(folder)
     feather(folder)
 
