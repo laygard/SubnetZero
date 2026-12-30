@@ -70,7 +70,13 @@ public static class Foliage
             vec2 dx = dFdx(UV) * size;
             vec2 dy = dFdy(UV) * size;
             float level = max(0.0, 0.5 * log2(max(max(dot(dx, dx), dot(dy, dy)), 0.000001)));
+        #ifdef RELIEF
+            // A sharper picture for the outline, otherwise the sky between the leaves closes from afar and every twig becomes one lump.
+            float outline = texture(albedo_map, UV, -1.5).a;
+            ALPHA = clamp(outline * (1.0 + max(level - 1.5, 0.0) * 0.12), 0.0, 1.0);
+        #else
             ALPHA = clamp(twig.a * (1.0 + level * 0.25), 0.0, 1.0);
+        #endif
             ALPHA_SCISSOR_THRESHOLD = 0.4;
         #ifdef SMOOTH_EDGES
             ALPHA_ANTIALIASING_EDGE = 0.25;
@@ -83,11 +89,6 @@ public static class Foliage
             ALBEDO = color;
             // Both sides use the normal of the crown. Turned around at the back, every second twig would be dark.
             vec3 crown = normalize((VIEW_MATRIX * vec4(normalize(facing), 0.0)).xyz);
-            // Leaves behind the crown face away from the eye. The sun would shine on them as flat as on a mirror, they would be white.
-            NORMAL = normalize(crown + VIEW * max(0.0, 0.3 - dot(crown, VIEW)));
-            BACKLIGHT = color * vec3(0.9, 0.94, 0.62) * through;
-            ROUGHNESS = 0.72;
-            SPECULAR = 0.12;
         #ifdef RELIEF
             // Every leaf of the picture is turned its own way and catches the light alone. Models have no tangents, so they come
             // from how the picture lies on the screen.
@@ -101,9 +102,16 @@ public static class Foliage
             vec3 down = (along_y * uv_x.x - along_x * uv_y.x) * turned;
             right /= max(length(right), 0.0000001);
             down /= max(length(down), 0.0000001);
-            NORMAL = normalize(NORMAL + (right * lean.x - down * lean.y) * 0.75);
-            ROUGHNESS = 0.55;
-            SPECULAR = 0.3;
+            crown = normalize(crown + (right * lean.x - down * lean.y) * 0.75);
+        #endif
+            // Leaves behind the crown face away from the eye. The sun would shine on them as flat as on a mirror, they would be white.
+            NORMAL = normalize(crown + VIEW * max(0.0, 0.3 - dot(crown, VIEW)));
+            BACKLIGHT = color * vec3(0.9, 0.94, 0.62) * through;
+            ROUGHNESS = 0.72;
+            SPECULAR = 0.12;
+        #ifdef RELIEF
+            ROUGHNESS = 0.6;
+            SPECULAR = 0.2;
         #endif
         }
         """;

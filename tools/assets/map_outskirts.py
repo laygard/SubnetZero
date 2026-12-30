@@ -350,22 +350,64 @@ def pole_line(points, height=7.5, sag=0.7, wires=(-0.55, 0.0, 0.55)):
             mesh.tube([p + (q - p) * k - np.array((0, 4 * sag * k * (1 - k), 0)) for k in np.linspace(0, 1, 8)], 0.014, METAL, (34, 34, 36), 3, 0.3)
 
 
+def stepped_wall(lines, columns, thick, material, tint):
+    """Wall in one piece from columns side by side, each with its spans of height. Its front is at z = 0.
+
+    Single boxes side by side would hide each other's corners by a hair, and every column would get another light.
+    """
+    levels = np.arange(0, max(b for spans in columns for _, b in spans) + 1, 0.75)
+    ends = [sorted({y for spans in columns[max(0, i - 1):i + 1] for span in spans for y in span}) for i in range(len(lines))]
+    heights = [sorted({*line, *(y for y in levels if min(abs(y - e) for e in line) > 0.2)}) for line in ends]
+    for z, side in ((0.0, 1), (-thick, -1)):
+        number, faces = {}, []
+        for i, spans in enumerate(columns):
+            for a, b in spans:
+                left, right = ([number.setdefault((k, y), len(number)) for y in heights[k] if a <= y <= b] for k in (i, i + 1))
+                high = [[y for y in heights[k] if a <= y <= b] for k in (i, i + 1)]
+                p = q = 0
+                while p + 1 < len(left) or q + 1 < len(right):
+                    if q + 1 == len(right) or (p + 1 < len(left) and high[0][p + 1] <= high[1][q + 1]):
+                        faces.append((left[p], right[q], left[p + 1]))
+                        p += 1
+                    else:
+                        faces.append((left[p], right[q], right[q + 1]))
+                        q += 1
+        mesh.add(material, [(lines[k], y, z) for k, y in number], [(0, 0, side)] * len(number), faces, tint)
+    for i, spans in enumerate(columns):
+        for a, b in spans:
+            for y, up in ((a, -1), (b, 1)):
+                if y > 0:
+                    mesh.add(material, [(lines[i], y, 0), (lines[i + 1], y, 0), (lines[i + 1], y, -thick), (lines[i], y, -thick)], [(0, up, 0)] * 4, [(0, 1, 2), (0, 2, 3)], tint)
+    # Upright sides, only where the neighbour has no wall
+    for i in range(len(lines)):
+        for own, other, side in ((i - 1, i, 1), (i, i - 1, -1)):
+            for a, b in columns[own] if 0 <= own < len(columns) else ():
+                parts = [(a, b)]
+                for low, high in columns[other] if 0 <= other < len(columns) else ():
+                    parts = [(p, q) for c, d in parts for p, q in ((c, min(d, low)), (max(c, high), d)) if q - p > 1e-6]
+                for p, q in parts:
+                    mesh.add(material, [(lines[i], p, 0), (lines[i], q, 0), (lines[i], q, -thick), (lines[i], p, -thick)], [(side, 0, 0)] * 4, [(0, 1, 2), (0, 2, 3)], tint)
+
+
 def ruined_wall(length, height, material=BRICK, tint=(255, 246, 240), thick=0.36, seed=0.0, low=0.4, window=False):
     """Rest of a wall with a ragged top. Its front is at z = 0. Lower towards +x."""
     course, wide = 0.25, 0.38
     count = max(2, round(length / wide))
+    columns, tints = [], []
     for i in range(count):
-        x0, x1 = -length / 2 + length * i / count, -length / 2 + length * (i + 1) / count
+        x0 = -length / 2 + length * i / count
         share = (i + 0.5) / count
         top = height - (height - low) * max(0, share - 0.35) / 0.65 * (0.75 + 0.25 * math.sin(share * 9 + seed)) + 0.22 * math.sin(share * 31 + seed) + rng.uniform(-0.2, 0.2)
         top = max(course, round(top / course) * course)
         spans = [(0, top)]
         if window and 0.12 < share % 0.42 < 0.3 and top > 2.6:
             spans = [(0, 1.0), (2.2, top)]
+        columns.append(spans)
         for a, b in spans:
-            mesh.box((x0 - 0.002, a, -thick), (x1 + 0.002, b, 0), material, shade(tint, rng.uniform(0.97, 1)), 0.0 if b - a > 0.3 else 0.01, None, ("-y",) if a == 0 else ())
+            tints.append(rng.uniform(0.97, 1))
             if rng.random() < 0.5:
                 chunk((x0 + 0.12, b + 0.03, -thick / 2), (0.24, 0.09, 0.14), material, tint)
+    stepped_wall(np.linspace(-length / 2, length / 2, count + 1), columns, thick, material, shade(tint, np.mean(tints)))
     # Rests of plaster
     for _ in range(round(length / 2.2)):
         x = rng.uniform(-0.45, 0.3) * length
