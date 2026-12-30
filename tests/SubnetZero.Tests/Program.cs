@@ -25,7 +25,7 @@ internal static class Check
         That(MathF.Abs(actual - expected) <= tolerance, $"{what}: expected {expected} +/- {tolerance}, got {actual}");
 }
 
-/// <summary>Small test runner without external packages. Usage: [filter] or --load players seconds [port of a running server], or --swarm players megabytes, or --balance minutes [file], or --camps map-file number, or --scan.</summary>
+/// <summary>Small test runner without external packages. Usage: [--part 1/3] [filter] or --load players seconds [port of a running server], or --swarm players megabytes, or --balance minutes [file], or --camps map-file number, or --scan.</summary>
 internal static class Program
 {
     private static int Main(string[] args)
@@ -62,12 +62,20 @@ internal static class Program
             return Scan() ? 0 : 1;
         }
 
+        (int part, int parts) = (1, 1);
+        if (args is ["--part", string share, .. string[] rest])
+        {
+            // Several machines share the work: every part gets each n-th test, so long classes are spread over all of them.
+            (part, parts, args) = (int.Parse(share.Split('/')[0]), int.Parse(share.Split('/')[1]), rest);
+        }
+
         string filter = args.FirstOrDefault() ?? "";
         List<MethodInfo> tests = Assembly.GetExecutingAssembly().GetTypes()
             .SelectMany(type => type.GetMethods(BindingFlags.Static | BindingFlags.Public))
             .Where(method => method.GetCustomAttribute<TestAttribute>() is not null)
             .Where(method => $"{method.DeclaringType!.Name}.{method.Name}".Contains(filter, StringComparison.OrdinalIgnoreCase))
-            .OrderBy(method => method.DeclaringType!.Name).ThenBy(method => method.Name).ToList();
+            .OrderBy(method => method.DeclaringType!.Name).ThenBy(method => method.Name)
+            .Where((_, index) => index % parts == part - 1).ToList();
         int failed = 0;
         foreach (MethodInfo test in tests)
         {
