@@ -135,16 +135,8 @@ public sealed partial class Main
 
         m_Settings.Save();
         host.ChangeSettings(HostSettings());
-        try
-        {
-            // By name: without it the next map of a rotation would follow.
-            host.Ask(server => server.StartMap(server.MapId));
-        }
-        catch (ObjectDisposedException)
-        {
-            // The server has just stopped. The reason is shown in a moment.
-        }
-
+        // By name: without it the next map of a rotation would follow.
+        StartMap(server => server.StartMap(server.MapId));
         CloseMenu();
     }
 

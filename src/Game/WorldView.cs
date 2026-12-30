@@ -443,6 +443,12 @@ public sealed partial class WorldView : Node3D
         }
     }
 
+    /// <summary>A new figure takes a while. Behind the loading screen they come one after the other, so that the screen goes on.</summary>
+    public bool OneFigurePerPicture { get; set; }
+
+    /// <summary>Not everybody has a figure yet.</summary>
+    public bool MissesFigures { get; private set; }
+
     /// <param name="client">Its mode may lay down bodies by script. They appear when the figure has finished falling.</param>
     public void ShowEntities(IReadOnlyCollection<RemoteEntity> entities, GameClient client, float delta)
     {
@@ -705,10 +711,19 @@ public sealed partial class WorldView : Node3D
 
     public void ShowPlayers(IReadOnlyList<PlayerSnapshot> players, GameClient client, float delta, ushort hidden = 0, Func<ushort, DisguiseMessage?>? disguiseOf = null)
     {
+        MissesFigures = false;
+        bool created = false;
         foreach (PlayerSnapshot player in players)
         {
             if (!m_Figures.TryGetValue(player.PlayerId, out PlayerFigure? figure))
             {
+                if (created && OneFigurePerPicture)
+                {
+                    MissesFigures = true;
+                    continue;
+                }
+
+                created = true;
                 m_Figures[player.PlayerId] = figure = new PlayerFigure(m_Assets!);
                 figure.Stepped += PlayStep;
                 AddChild(figure);

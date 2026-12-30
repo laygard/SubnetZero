@@ -257,6 +257,9 @@ public sealed partial class Main
         EndSession("");
     }
 
+    /// <summary>Leaves the game, for automatic tests.</summary>
+    public void CloseGame() => EndSession("");
+
     private void RemoveSession()
     {
         m_Session?.QueueFree();

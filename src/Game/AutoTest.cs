@@ -190,6 +190,13 @@ public sealed partial class AutoTest : Node
         switch (m_ModStep)
         {
             case 0:
+                if (!Directory.Exists(Path.Combine(ProjectSettings.GlobalizePath(Main.UserCodeFolder), CodeMod)))
+                {
+                    // Without it the test would look for its entry in the menu until the time is over.
+                    Finish(false, "start it with --code-mod examples/example_streak/bin/example_streak");
+                    return;
+                }
+
                 m_Main.ShowModsMenu();
                 break;
             case 1:

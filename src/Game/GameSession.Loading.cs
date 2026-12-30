@@ -79,6 +79,7 @@ public sealed partial class GameSession
             m_Client.EnterWorld();
             GetViewport().Disable3D = false;
             m_PicturesLeft = HiddenPictures;
+            m_World.OneFigurePerPicture = true;
             m_EnteredFor = 0;
         }
 
@@ -103,7 +104,7 @@ public sealed partial class GameSession
     private bool FinishLoading(double delta)
     {
         m_EnteredFor += delta;
-        if (m_Client.Life != 0 || m_EnteredFor > PatienceForStart)
+        if ((m_Client.Life != 0 && !m_World.MissesFigures) || m_EnteredFor > PatienceForStart)
         {
             m_PicturesLeft--;
         }
@@ -115,6 +116,7 @@ public sealed partial class GameSession
 
         IsLoading = false;
         IsChangingMap = false;
+        m_World.OneFigurePerPicture = false;
         m_Hud.Visible = true;
         return true;
     }

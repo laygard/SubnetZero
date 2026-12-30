@@ -24,7 +24,7 @@ public sealed class LoadingJob : IDisposable
 
     private readonly IEnumerator<LoadStep> m_Steps;
     private double m_Planned;
-    private double m_Done; private int m_N;
+    private double m_Done;
 
     public LoadingJob(Func<LoadingJob, IEnumerable<LoadStep>> steps) => m_Steps = steps(this).GetEnumerator();
 
@@ -44,10 +44,8 @@ public sealed class LoadingJob : IDisposable
     public bool Advance()
     {
         long start = Stopwatch.GetTimestamp();
-        long t0 = start;
         while (m_Steps.MoveNext())
         {
-            double ms = Stopwatch.GetElapsedTime(t0).TotalMilliseconds; if (ms > 12) Godot.GD.Print($"SLOW {m_N} {ms:0} at {Progress:0.000}"); m_N++; t0 = Stopwatch.GetTimestamp();
             if (m_Steps.Current == LoadStep.Wait || Stopwatch.GetElapsedTime(start).TotalMilliseconds >= MillisecondsPerFrame)
             {
                 return false;

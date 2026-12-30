@@ -6,7 +6,7 @@ using SubnetZero.Net;
 
 namespace SubnetZero.Game;
 
-/// <summary>"loading": measures how long the picture stands still while a match starts and while the map changes.</summary>
+/// <summary>"loading": measures how long the picture stands still while a match starts and while the map changes, then cancels at every stage.</summary>
 public sealed partial class AutoTest
 {
     private const double WatchedAfterwards = 3;
@@ -17,6 +17,7 @@ public sealed partial class AutoTest
     private double m_PhaseStart;
     private double m_PlayingSince = double.MaxValue;
     private int m_LoadingStep;
+    private int m_CancelRound;
 
     private string LoadingMap => Argument("--map") ?? "base:wadi";
     private static string LoadingNextMap => Argument("--next-map") ?? "base:freibad";
@@ -51,10 +52,64 @@ public sealed partial class AutoTest
             case 2 when playing && HasBeenPlaying(now):
                 ReportGaps("change of the map");
                 m_LoadingStep++;
-                Finish(true, "start and change of the map measured");
+                m_Main.Session!.Host!.Ask(server => server.StartMap(LoadingMap));
+                break;
+            // Escape while the map changes must not end the match of everybody.
+            case 3 when m_Main.Session!.IsChangingMap:
+                Press(Key.Escape);
+                m_LoadingStep++;
+                break;
+            case 4 when m_Main.Menu.IsOpen:
+                m_Main.CloseGame();
+                m_LoadingStep++;
+                break;
+            case 5 when IsBackInMenu():
+                // Each round is cancelled later than the one before.
+                if (m_CancelRound == m_CancelPoints.Length)
+                {
+                    m_Main.Join(new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, 9), "");
+                    m_PhaseStart = m_Time;
+                    m_LoadingStep = 7;
+                    break;
+                }
+
+                m_Main.StartHosting();
+                m_LoadingStep++;
+                break;
+            case 6 when m_CancelPoints[m_CancelRound].Reached(m_Main):
+                Press(Key.Escape);
+                GD.Print($"LOADING cancelled: {m_CancelPoints[m_CancelRound].Name}");
+                m_CancelRound++;
+                m_LoadingStep = 5;
+                break;
+            case 7 when m_Main.Connecting.HasProblem:
+                Screenshot("problem");
+                GD.Print($"LOADING no answer after {m_Time - m_PhaseStart:0.0} s: {m_Main.Connecting.ShownText}");
+                m_NextModStep = m_Time + 1;
+                m_LoadingStep++;
+                break;
+            case 8 when m_Time > m_NextModStep:
+                Press(Key.Escape);
+                m_LoadingStep++;
+                break;
+            case 9 when IsBackInMenu():
+                Finish(true, "start and change of the map measured, cancelled at every stage");
+                m_LoadingStep++;
                 break;
         }
     }
+
+    private static readonly (string Name, Func<Main, bool> Reached)[] m_CancelPoints =
+    [
+        ("while the server starts", main => main.Connecting.Visible && main.Session is null),
+        ("while connecting", main => main.Session is { Client.Status: ClientStatus.Connecting }),
+        ("at the beginning of the files", main => main.Session is { Client.CanBuildWorld: true }),
+        ("in the middle of the files", main => main.Session is { LoadingProgress: > 0.4f }),
+        ("at the end", main => main.Session is { LoadingProgress: > 0.95f }),
+        ("behind the first picture", main => main.Session is { IsLoading: true, Client.Status: ClientStatus.Connected }),
+    ];
+
+    private bool IsBackInMenu() => m_Main.Session is null && !m_Main.Connecting.Visible && m_Main.Menu.IsOpen;
 
     private void BeginLoadingStep()
     {
