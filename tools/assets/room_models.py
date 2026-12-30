@@ -511,6 +511,31 @@ def fabrics(folder):
         # Twisted end
         skeins.lathe((x, 0.655 - drop - 0.05, -0.085), [(0, 0.004), (0.02, 0.018), (0.06, 0.024)], f"yarn_{names[(0, 2, 5, 3, 1, 4)[color]]}", 7)
     skeins.object("skeins", [made])
+    # Coats on a hook, 0.8 m long, and a hat of straw. The origin is the hook at the wall
+    for color in ("indigo", "olive"):
+        coat = Shape(cells)
+        rows, columns = 14, 25
+        points, uvs = np.empty((rows, columns, 3)), np.empty((rows, columns, 2))
+        for r, v in enumerate(np.linspace(0, 1, rows)):
+            wide = np.interp(v, (0, 0.04, 0.14, 0.3, 1), (0.02, 0.07, 0.19, 0.2, 0.27))
+            deep = np.interp(v, (0, 0.06, 0.2, 1), (0.015, 0.05, 0.075, 0.1))
+            for c, a in enumerate(np.linspace(0, 2 * math.pi, columns)):
+                fold = 1 + 0.16 * v * math.sin(a * 7 + 1.3) + 0.07 * v * math.sin(a * 13)
+                points[r, c] = (math.cos(a) * wide * fold, -0.8 * v - 0.01 * math.sin(a * 3) * v, -deep - math.sin(a) * deep * fold * 0.95)
+                uvs[r, c] = coat.uv(f"cloth_{color}", c / columns * 2, v * 1.3)
+        coat.grid(points[::-1], uvs[::-1])
+        for side in (-1, 1):
+            path = np.array([(side * 0.12, -0.13, -0.08), (side * 0.21, -0.2, -0.085), (side * 0.255, -0.36, -0.1), (side * 0.262, -0.5, -0.12), (side * 0.255, -0.66, -0.125)])
+            tube(coat, path, 0.058, f"cloth_{color}", 9)
+        # Collar, buttons
+        tube(coat, np.array([(-0.075, -0.06, -0.06), (-0.05, -0.1, -0.125), (0, -0.16, -0.15), (0.05, -0.1, -0.125), (0.075, -0.06, -0.06)]), 0.018, f"cloth_{color}", 6)
+        for i in range(4):
+            coat.lathe((0.02, -0.26 - i * 0.12, -0.178 - 0.012 * i), [(0, 0.001), (0, 0.011), (0.012, 0.011)], "oak", 8, axis=2)
+        coat.object(f"coat_{color}", [made])
+    hat = Shape(cells)
+    hat.lathe((0, 0, 0), [(0.006, 0.19), (0.0, 0.17), (0.004, 0.105), (0.02, 0.1), (0.09, 0.09), (0.115, 0.07), (0.12, 0.001)], "yarn_saffron", 20, meters=0.2)
+    hat.lathe((0, 0, 0), [(0.012, 0.1015), (0.045, 0.099)], "cloth_madder", 20)
+    hat.object("hat", [made])
     # Cones of yarn in a row, 1.3 m
     cones = Shape(cells)
     for i in range(8):
@@ -587,6 +612,86 @@ def loom(folder):
         shape.lathe((x - 0.05, 0.965, z), [(0, 0.004), (0.01, 0.018), (0.09, 0.018), (0.1, 0.004)], color, 8, axis=0, meters=0.1)
     shape.object("loom", [made, carpet])
     yield "loom"
+
+
+def kitchen(folder):
+    """Bread of a bakery: a row of loaves, a heap of rolls, a tray, plates and a string of garlic."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+
+    def crust(size):
+        y, x = np.mgrid[0:size, 0:size]
+        spots = noise((size, size), 26, 0.5) + noise((size, size), 9, 0.25)
+        color = np.array((176, 104, 44)) + np.clip(spots, -1, 1)[..., None] * np.array((34, 34, 24))
+        flour = np.clip(noise((size, size), 14, 0.6) + rng.normal(0, 0.25, (size, size)) - 0.25, 0, 0.75)[..., None]
+        return color * (1 - flour) + np.array((236, 222, 196)) * flour, noise((size, size), 5, 0.8), 0.8, 0
+
+    def cut(size):
+        return np.array((226, 188, 132)) * (1 + noise((size, size), 6, 0.07))[..., None], noise((size, size), 4, 1.0), 0.9, 0
+
+    cells = {"crust": crust, "cut": cut, "old": OLD, "oak": OAK, "linen": linen((232, 226, 210), 3), "plate": plain((236, 234, 226), 0.2), "rim": plain((52, 84, 140), 0.2), "garlic": plain((232, 220, 206), 0.6), "straw": yarn_cell((190, 160, 100)), "iron": IRON}
+    made = sheet_material("kitchen", cells, folder, 512)
+
+    def loaf(shape, x, y, z, long, wide, high, turn, cuts=3):
+        rows, columns = 11, 13
+        points, uvs = np.empty((rows, columns, 3)), np.empty((rows, columns, 2))
+        s, c = math.sin(turn), math.cos(turn)
+        for r, t in enumerate(np.linspace(0, math.pi, rows)):
+            for k, a in enumerate(np.linspace(0, 2 * math.pi, columns)):
+                size = math.sin(t) ** 0.6
+                p, up, q = -math.cos(t) * long / 2, math.sin(a) * size * high / 2, math.cos(a) * size * wide / 2
+                up = max(up, -high * 0.36) + high * 0.36
+                points[r, k] = (x + p * c + q * s, y + up, z - p * s + q * c)
+                uvs[r, k] = shape.uv("crust", r / rows * 1.5 + x, k / columns * 1.5)
+        shape.grid(points, uvs)
+        for i in range(cuts):
+            p = (i - (cuts - 1) / 2) * long / (cuts + 1.2)
+            corners = []
+            for dp, q, up in ((-0.03, -wide * 0.26, 0.76), (0.0, 0.0, 0.885), (0.03, wide * 0.26, 0.76), (0.018 + 0.012, 0.0, 0.885)):
+                corners.append((x + (p + dp) * c + q * s, y + high * up, z - (p + dp) * s + q * c))
+            uv = [shape.uv("cut", *t) for t in ((0, 0), (0.3, 0), (0.3, 0.3), (0, 0.3))]
+            normal = np.cross(np.subtract(corners[1], corners[0]), np.subtract(corners[2], corners[0]))
+            shape.face(corners if normal[1] > 0 else corners[::-1], uv)
+
+    row = Shape(cells)
+    for i in range(6):
+        loaf(row, -0.5 + i * 0.2, 0, 0.01 * (i % 2), 0.36, 0.15, 0.13, math.pi / 2 + 0.1 * math.sin(i * 5))
+    row.object("loaves", [made])
+    heap = Shape(cells)
+    for i in range(14):
+        layer = 0 if i < 8 else 1 if i < 13 else 2
+        a, far = i * 2.4, (0.15 if i < 6 else 0.05) if layer == 0 else 0.075 if layer == 1 else 0
+        loaf(heap, math.cos(a) * far * 1.3, layer * 0.058, math.sin(a) * far, 0.115, 0.085, 0.07, a * 1.7, 1)
+    heap.object("rolls", [made])
+    tray = Shape(cells)
+    tray.box((-0.45, 0, -0.27), (0.45, 0.018, 0.27), "old", meters=1.0)
+    for z in (-0.27, 0.25):
+        tray.box((-0.45, 0.018, z), (0.45, 0.05, z + 0.02), "old", bevel=0.003)
+    for i in range(3):
+        for k in range(2):
+            loaf(tray, -0.29 + i * 0.29, 0.018, -0.12 + k * 0.24, 0.24, 0.2, 0.13, 0.4 * i + k, 2)
+    tray.object("tray", [made])
+    plates = Shape(cells)
+    for i in range(6):
+        y = i * 0.013
+        plates.lathe((0.004 * (i % 3), y, 0.003 * (i % 2)), [(0, 0.001), (0, 0.07), (0.016, 0.125), (0.02, 0.126), (0.008, 0.072), (0.006, 0.001)], "plate", 18)
+        plates.lathe((0.004 * (i % 3), y, 0.003 * (i % 2)), [(0.0165, 0.1235), (0.0205, 0.1268)], "rim", 18)
+    plates.object("plates", [made])
+    garlic = Shape(cells)
+    tube(garlic, np.array([(0, 0, -0.02), (0.01, -0.2, -0.03), (0, -0.55, -0.03)]), 0.012, "straw", 6)
+    for i in range(12):
+        a, y = i * 1.9, -0.1 - i * 0.038
+        garlic.lathe((math.cos(a) * 0.035, y, -0.045 - abs(math.sin(a)) * 0.025), [(-0.022, 0.001), (-0.018, 0.018), (0, 0.027), (0.016, 0.018), (0.034, 0.003)], "garlic", 8, meters=0.1)
+    garlic.object("garlic", [made])
+    # Cloth over the edge of a table, 0.9 x 0.7 m
+    towel = Shape(cells)
+    v, u = np.mgrid[0:1:15j, 0:1:11j]
+    way = v * 0.62
+    over = np.clip(way - 0.3, 0, None)
+    points = np.dstack([(u - 0.5) * 0.42, np.where(over > 0, -over + 0.006, 0.006 + 0.004 * np.sin(u * 9 + v * 8)), np.where(over > 0, -0.012 - 0.02 * np.sin(u * 14 + 1) * over / 0.32 - 0.015, 0.3 - way - 0.012)])
+    uvs = np.array([[towel.uv("linen", a * 0.8, b) for a, b in zip(p, q)] for p, q in zip(u, v)])
+    towel.grid(points, uvs)
+    towel.object("towel", [made])
+    yield "kitchen"
 
 
 def church(folder):
@@ -751,7 +856,7 @@ def main():
     SOURCE, OUT = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
     target = os.path.join(OUT, "assets", "rooms")
     os.makedirs(target, exist_ok=True)
-    for builder in (carpets, fabrics, loom, church):
+    for builder in (carpets, fabrics, loom, kitchen, church):
         if len(sys.argv) > 3 and builder.__name__ not in sys.argv[3:]:
             continue
         with tempfile.TemporaryDirectory() as folder:

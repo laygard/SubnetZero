@@ -7,7 +7,7 @@ import numpy as np
 import map_kit as kit
 import rooms
 from map_kit import CONCRETE, METAL, WOOD, Face, mesh, random, shade
-from map_scenery import STUCCO, cloth
+from map_scenery import STUCCO
 from rooms import DOOR, WINDOW, Room
 
 CREAM, LEMON, WHITEWASH, STONE, BEAM = (250, 238, 212), (248, 220, 150), (252, 250, 244), (244, 236, 220), (232, 200, 168)
@@ -54,20 +54,6 @@ def beams(room, along, spacing, deep=0.16, wide=0.14):
         mesh.box(low, high, WOOD, shade(BEAM, random.uniform(0.62, 0.8)), 0.01, 1.2)
 
 
-def bulb(x, y, z, drop):
-    """Simple lamp on its cable: enamel shade and a bulb."""
-    mesh.rod((x, y, z), (x, y - drop, z), 0.008, METAL, (40, 38, 36), 5, False)
-    mesh.lathe((x, y - drop, z), (0, -1, 0), [(-0.02, 0.03), (0.05, 0.05), (0.16, 0.2), (0.17, 0.2), (0.16, 0.17), (0.06, 0.04)], METAL, (92, 138, 120), 16)
-    mesh.lathe((x, y - drop - 0.08, z), (0, -1, 0), [(0, 0.03), (0.05, 0.055), (0.09, 0.04), (0.105, 0.005)], "lamp", (255, 255, 255), 10)
-
-
-def picture(face, a, y, wide, high, tint, second):
-    """Framed picture of the sea."""
-    face.box(a - wide / 2, y - high / 2, a + wide / 2, y + high / 2, -0.01, 0.03, WOOD, (150, 104, 68), 0.004)
-    face.flat(a - wide / 2 + 0.05, y - high / 2 + 0.05, a + wide / 2 - 0.05, y, 0.032, "cloth", second)
-    face.flat(a - wide / 2 + 0.05, y, a + wide / 2 - 0.05, y + high / 2 - 0.05, 0.032, "cloth", tint)
-
-
 def staircase_inside(room):
     first = rooms.lining(room, STUCCO, CREAM, (150, 186, 168), high=1.15, ceiling=STUCCO, ceiling_tint=(236, 226, 206))
     rooms.used_walls(room, random)
@@ -93,14 +79,10 @@ def staircase_inside(room):
     north.box(-3.4, UPPER + 1.5, -2.95, UPPER + 2.1, -0.01, 0.12, METAL, (196, 196, 188), 0.012)
     north.decal("meter", -3.175, UPPER + 1.8, 0.4, 0.5, out=0.124, sheet="wear")
     north.tube([(-3.175, UPPER + 2.1, 0.03), (-3.175, 6.95, 0.03)], 0.012, (58, 56, 54), sides=5)
-    picture(west, -9.4, UPPER + 1.75, 0.8, 0.6, (156, 196, 220), (62, 112, 150))
-    picture(west, -7.7, UPPER + 1.7, 0.5, 0.65, (230, 190, 150), (88, 120, 126))
-    # Hooks with a coat and a hat of straw
+    # Hooks, the coats come from furnish.py
     south.box(-6.1, UPPER + 1.72, -5.0, UPPER + 1.82, -0.01, 0.03, WOOD, (150, 104, 68), 0.004)
     for i in range(5):
         south.box(-6.0 + i * 0.22, UPPER + 1.7, -5.98 + i * 0.22, UPPER + 1.76, 0.02, 0.09, METAL, BRASS, 0)
-    for a, tint in ((-5.99, (86, 106, 128)), (-5.33, (212, 176, 72))):
-        cloth([south.point(a + s * w, UPPER + y, d) for s, w, y, d in ((-1, 0.09, 1.72, 0.05), (1, 0.09, 1.72, 0.05), (1, 0.21, 0.85, 0.1), (-1, 0.21, 0.85, 0.1))], tint, None, 0.03, 7, 5)
     low, high = room.chest
     mesh.box(low, high, WOOD, (196, 150, 110), 0.015, 0.8, ("-y",))
     front = Face(low, high, "+z")
@@ -108,8 +90,6 @@ def staircase_inside(room):
         a = low[0] + (i + 0.5) * (high[0] - low[0]) / 3
         front.box(a - 0.17, LANE + 0.1, a + 0.17, LANE + 0.64, -0.01, 0.014, WOOD, (176, 130, 92), 0.004)
         front.box(a + 0.1, LANE + 0.36, a + 0.13, LANE + 0.42, 0.01, 0.035, METAL, BRASS, 0)
-    for x, _, z, _, _ in room.lamps:
-        bulb(x, room.ceiling, z, 0.3 if x < -4 else 1.4)
 
 
 def church_inside(room):

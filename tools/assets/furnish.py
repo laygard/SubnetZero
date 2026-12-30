@@ -25,6 +25,14 @@ def inside(area, position):
     return all(a - 0.01 <= p <= b + 0.01 for a, p, b in zip(low, position, high))
 
 
+def clear_of(breach):
+    """Room in front of and behind a wall that can be blown up."""
+    size = breach["size"]
+    thin = size.index(min(size))
+    reach = [1.3 if axis == thin else 0.3 for axis in range(3)]
+    return [c - s / 2 - r for c, s, r in zip(breach["center"], size, reach)], [c + s / 2 + r for c, s, r in zip(breach["center"], size, reach)]
+
+
 def furnish(folder, name, kinds):
     path = os.path.join(folder, "maps", f"{name}.json")
     with open(path, encoding="utf-8") as file:
@@ -35,7 +43,13 @@ def furnish(folder, name, kinds):
     placer = Placer(data, kinds, name)
     placer.pieces = [(thing["type"].removeprefix("base:"), tuple(thing["position"]), thing.get("yaw", 0)) for thing in old]
     wrong = []
+    free = [clear_of(breach) for breach in data.get("breaches", [])]
+    lamps = [lamp for lamp in data["light"].get("lamps", []) if not any(room.lamps and inside(room.area, lamp["position"]) for room in ROOMS[name])]
     for room in ROOMS[name]:
+        lamps += [{"position": [round(p, 2) for p in position], "color": color, "range": reach, "energy": energy} for position, reach, energy, color in room.lamps]
+        for what, position in [(model, position) for model, _, position, _, _ in room.fixed] + [(kind, position) for kind, position, _ in room.loose]:
+            if any(inside(area, position) for area in free):
+                wrong.append(f"{room.name}: {what} {position} would hang in the air after the wall has been blown up")
         for model, part, position, yaw, scale in room.fixed:
             if not os.path.exists(os.path.join(folder, model)):
                 wrong.append(f"{model} is missing")
@@ -62,7 +76,10 @@ def furnish(folder, name, kinds):
         text = file.read()
     text = re.sub(r'^  "details": \[\n.*?^  \],\n', "", text, flags=re.MULTILINE | re.DOTALL)
     text = text.replace('  "boxes": [', f'  "details": [\n{rows(details)}\n  ],\n  "boxes": [', 1)
-    json.loads(text)
+    if any(room.lamps for room in ROOMS[name]):
+        text = re.sub(r'"lamps": \[.*?\](?=\s*\})', lambda _: '"lamps": ' + json.dumps(lamps), text, count=1, flags=re.DOTALL)
+    if json.loads(text)["light"].get("lamps", []) != lamps and any(room.lamps for room in ROOMS[name]):
+        raise SystemExit(f"{name}: the lamps have not been written")
     with open(path, "w", encoding="utf-8", newline="\n") as file:
         file.write(text)
     print(f"{name}: {len(details)} details, {len(placer.pieces)} loose, {len(placer.pieces) - count} of them in rooms")

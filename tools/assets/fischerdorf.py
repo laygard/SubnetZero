@@ -553,16 +553,13 @@ def tavern():
     x0, x1, z0, z1 = -17, -8, 0.5, 6
     room(x0, z0, x1, z1, LANE, 3.2, OCHRE, {"-z": [(-15, -13.2, 0, 2.3), (-11.6, -10, 1.0, 2.1)], "+z": [(-15.8, -13.8, 0.95, 2.2), (-12.8, -10.8, 0.95, 2.2)], "-x": [(2.2, 3.8, 0, 2.3)]}, BLUE, (-14.6, 2.2, -10, 4.4))
     plan.solid((-9.6, LANE, 1.4), (-8.9, LANE + 1.0, 4.6), WOOD, (240, 206, 168), 0.015, 0.8)
-    mesh.box((-9.68, LANE + 1.0, 1.34), (-8.85, LANE + 1.05, 4.66), CONCRETE, STONE, 0.01)
+    mesh.box((-9.68, LANE + 0.95, 1.34), (-8.85, LANE + 1.003, 4.66), CONCRETE, STONE, 0.01)
     shelf = Face(np.array((-9, LANE, 0.8)), np.array((-8.3, LANE + 3, 5.7)), "-x")
     shelf.plane = -8.3
     for k in range(3):
         shelf.box(1.4, LANE + 1.35 + k * 0.45, 4.6, LANE + 1.39 + k * 0.45, 0, 0.14, WOOD, BEAM, 0)
-        for i in range(14):
-            c = shelf.point(1.56 + i * 0.22, LANE + 1.39 + k * 0.45, 0.07)
-            mesh.lathe(c, (0, 1, 0), [(0, 0.035), (0.14, 0.035), (0.19, 0.014), (0.26, 0.014)], "window", [(70, 110, 70), (130, 80, 50), (150, 170, 160)][(i + k) % 3], 8)
     for x, z in ((-15.6, 4.8), (-12, 4.9)):
-        plan.solid((x - 0.55, LANE, z - 0.4), (x + 0.55, LANE + 0.74, z + 0.4), WOOD, (240, 206, 168), 0.02)
+        kit.FURNISHED.append(plan.hidden((x - 0.55, LANE, z - 0.4), (x + 0.55, LANE + 0.74, z + 0.4), WOOD))
 
 
 def bakery():
@@ -574,9 +571,6 @@ def bakery():
     oven.box(-11.7, UPPER + 0.85, -10.6, UPPER + 1.45, -0.02, 0.012, METAL, (34, 28, 24), 0)
     oven.box(-11.85, UPPER + 0.75, -10.45, UPPER + 0.85, -0.02, 0.1, CONCRETE, STONE, 0)
     plan.solid((-9.2, UPPER, -19.0), (-6.4, UPPER + 0.95, -18.4), WOOD, (240, 206, 168), 0.015)
-    for i in range(9):
-        c = np.array((-9.0 + i * 0.3, UPPER + 0.98, -18.7))
-        mesh.lathe(c - (0.11, 0, 0), (1, 0, 0), [(0, 0.02), (0.04, 0.06), (0.18, 0.06), (0.22, 0.02)], SAND, (236, 178, 112), 9)
 
 
 def upper_row():
