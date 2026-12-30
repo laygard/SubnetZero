@@ -22,18 +22,23 @@ CELL, HALF, TALL = 0.5, 0.4, 1.8
 RUN = 5.5  # meters per second
 # Rows of the pictures of far trees: first those with leaves, then those with needles
 LEAFY, CONIFERS = 2, 2
+OLIVE = 0.78
 
 
 def forest(trees):
     """Trees far away as rows of numbers: x, y, z, size, kind, yaw, number of the tint. Kinds are the rows of the sheet of photo_far_trees.py."""
-    tints = sorted({tint for *_, tint in trees})
-    rows = []
+    chosen, rows = [], []
     for x, y, z, size, conifer, tint in trees:
         own = plants.own_numbers(x, z, 10)
         # Pines are slender and grow far above the trees with leaves.
         size *= 1.6 if conifer else 1
         kind = LEAFY + int(own.integers(0, CONIFERS)) if conifer else int(own.integers(0, LEAFY))
-        rows.append(json.dumps([round(float(x), 1), round(float(y), 1), round(float(z), 1), round(float(size), 1), kind, int(own.integers(0, 360)), tints.index(tint)]))
+        # Olives have silver leaves. As bright as the others they would be as pale as the hill behind them.
+        tint = tuple(round(v * (OLIVE if kind == 1 else 1)) for v in tint)
+        chosen.append(tint)
+        rows.append([round(float(x), 1), round(float(y), 1), round(float(z), 1), round(float(size), 1), kind, int(own.integers(0, 360))])
+    tints = sorted(set(chosen))
+    rows = [json.dumps([*row, tints.index(tint)]) for row, tint in zip(rows, chosen)]
     lines = ",\n".join("    " + ", ".join(rows[i:i + 6]) for i in range(0, len(rows), 6))
     names = json.dumps(["#%02x%02x%02x" % tint for tint in tints])
     return f'  "forest": {{"look": "base:far_trees", "tints": {names}, "trees": [\n{lines}\n  ]}}'
