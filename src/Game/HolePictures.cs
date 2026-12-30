@@ -16,7 +16,6 @@ public sealed record HolePicture(ImageTexture Surface, ImageTexture? Bare, int C
 public static class HolePictures
 {
     private const int Cells = 2;
-    private const int CellSize = 160;
 
     /// <summary>How a place from -1 to 1 looks.</summary>
     /// <param name="Tone">Brightness against the wall around it.</param>
@@ -71,17 +70,56 @@ public static class HolePictures
         return new Spot((1 + dust) * (1 - (0.55f * crack)), -0.08f * crack);
     }
 
+    /// <summary>Stone or metal after many hits in one place, much larger than a single hole.</summary>
+    internal static HolePicture CreateBroken(SurfaceKind kind) => kind == SurfaceKind.Metal ? Create(Battered, 801, hasMetal: true, cellSize: 256) : Create(Crushed, 701, cellSize: 256);
+
+    /// <summary>A shallow bowl of broken stone. Its ground is rough and a little darker, because less light gets there.</summary>
+    private static Spot Crushed(float x, float y, int seed)
+    {
+        float far = Mathf.Sqrt((x * x) + (y * y));
+        float rough = BreakPictures.Fractal(x * 8, y * 8, seed + 1) - 0.5f;
+        float inside = 0.60f + (0.95f * (BreakPictures.Fractal(x * 1.7f, y * 1.7f, seed) - 0.5f)) + (0.24f * rough) - far;
+        if (inside > 0)
+        {
+            float grain = BreakPictures.Fractal(x * 26, y * 26, seed + 2), stones = Mathf.SmoothStep(0.52f, 0.60f, BreakPictures.Fractal(x * 9, y * 9, seed + 3));
+            float bowl = Mathf.SmoothStep(0, 0.45f, inside);
+            return new Spot(1.14f - (0.34f * bowl) + (0.55f * (grain - 0.5f)) + (0.14f * stones), (-0.12f * Mathf.SmoothStep(0, 0.03f, inside)) - (0.6f * bowl) + (0.13f * stones) + (0.10f * grain) + (0.3f * rough * bowl));
+        }
+
+        float crack = Crack(x, y, far, 6, seed + 4, 0.008f, 0.95f);
+        return new Spot(1 - (0.6f * crack), -0.06f * crack);
+    }
+
+    /// <summary>Several dents in each other. The paint has come off in the deepest ones.</summary>
+    private static Spot Battered(float x, float y, int seed)
+    {
+        float rough = BreakPictures.Fractal(x * 9, y * 9, seed) - 0.5f, large = BreakPictures.Fractal(x * 3, y * 3, seed + 1) - 0.5f;
+        float depth = 0, nearest = 9;
+        for (int i = 0; i < 7; i++)
+        {
+            (float turn, float away) = (Mathf.Tau * BreakPictures.Random(i, 1, seed), i == 0 ? 0 : 0.2f + (0.35f * BreakPictures.Random(i, 2, seed)));
+            float far = Mathf.Sqrt(Mathf.Pow(x - (away * Mathf.Cos(turn)), 2) + Mathf.Pow(y - (away * Mathf.Sin(turn)), 2)) / (0.6f + (0.6f * BreakPictures.Random(i, 3, seed)));
+            depth += Mathf.Pow(Mathf.SmoothStep(0.42f, 0.02f, far), 2) * 0.45f;
+            nearest = Mathf.Min(nearest, far);
+        }
+
+        float metal = Mathf.SmoothStep(0.012f, -0.012f, nearest - 0.10f - (0.28f * large) - (0.20f * rough));
+        float rim = Mathf.SmoothStep(0.10f, 0, nearest - 0.10f - (0.28f * large) - (0.20f * rough)) * (1 - metal);
+        float scratch = BreakPictures.Fractal((x * 6) + (y * 60), (y * 9) - (x * 5), seed + 2);
+        return new Spot(1 - (0.12f * Mathf.Min(depth, 1)) - (0.30f * rim), -depth - (0.03f * metal), metal, 0.22f + (0.34f * scratch));
+    }
+
     /// <summary>Torn fibers along the grain, which runs across the picture.</summary>
     private static Spot Wood(float x, float y, int seed)
     {
         float fiber = BreakPictures.Fractal(x * 2.2f, y * 34, seed);
         float far = Mathf.Sqrt((x * x) + (y * y));
         float reach = 0.24f + (0.62f * BreakPictures.Fractal(3.7f + Mathf.Sign(x), y * 15, seed + 1));
-        float torn = 1 - Mathf.Sqrt(Mathf.Pow(x / reach, 2) + Mathf.Pow(y / (0.24f + (0.10f * (BreakPictures.Fractal(x * 4, 1.5f, seed + 2) - 0.5f))), 2));
+        float torn = 1 - Mathf.Sqrt(Mathf.Pow(x / reach, 2) + Mathf.Pow(y / (0.24f + (0.10f * (BreakPictures.Fractal(x * 4, 1.5f, seed + 2) - 0.5f))), 2)) + (0.9f * (fiber - 0.5f) * Mathf.SmoothStep(1.5f, 0.9f, far / 0.6f));
         float hole = Mathf.SmoothStep(0.19f, 0.14f, far + (0.16f * (fiber - 0.5f)));
         float split = Mathf.Abs(y - (0.05f * (BreakPictures.Fractal(x * 3, 0.5f, seed + 3) - 0.5f))) < 0.012f && Mathf.Abs(x) < 0.45f + (0.45f * BreakPictures.Fractal(Mathf.Sign(x) * 4.4f, 2.1f, seed + 4)) ? 1 : 0;
         float fresh = Mathf.SmoothStep(0, 0.12f, torn);
-        float tone = Mathf.Lerp(1, 1.25f + (0.9f * (fiber - 0.5f)), fresh) * (1 - (0.65f * split * (1 - hole)));
+        float tone = Mathf.Lerp(1, 1.6f + (1.0f * (fiber - 0.5f)), fresh) * (1 - (0.65f * split * (1 - hole)));
         return new Spot(Mathf.Lerp(tone, 0.05f, hole), (-0.22f * fresh) + (0.35f * fresh * (fiber - 0.5f)) - (0.7f * hole) - (0.15f * split));
     }
 
@@ -161,31 +199,31 @@ public static class HolePictures
         return result;
     }
 
-    private static HolePicture Create(Func<float, float, int, Spot> paint, int seed, bool hasMetal = false)
+    private static HolePicture Create(Func<float, float, int, Spot> paint, int seed, bool hasMetal = false, int cellSize = 160)
     {
-        const int size = CellSize * Cells;
+        int size = cellSize * Cells;
         byte[] surface = new byte[size * size * 4], metal = new byte[size * size * 4];
         Parallel.For(0, Cells * Cells, cell =>
         {
-            var spots = new Spot[CellSize * CellSize];
+            var spots = new Spot[cellSize * cellSize];
             for (int i = 0; i < spots.Length; i++)
             {
-                (float x, float y) = (((i % CellSize) + 0.5f) / CellSize * 2 - 1, ((i / CellSize) + 0.5f) / CellSize * 2 - 1);
+                (float x, float y) = (((i % cellSize) + 0.5f) / cellSize * 2 - 1, ((i / cellSize) + 0.5f) / cellSize * 2 - 1);
                 Spot spot = paint(x, y, seed + (cell * 17));
                 // Nothing may touch the edge of the picture, there it would be cut off.
                 float free = Mathf.SmoothStep(0.97f, 0.86f, Mathf.Sqrt((x * x) + (y * y)));
                 spots[i] = spot with { Tone = Mathf.Lerp(1, spot.Tone, free), Height = spot.Height * free, Metal = spot.Metal * free };
             }
 
-            float At(int column, int row) => spots[(Math.Clamp(row, 0, CellSize - 1) * CellSize) + Math.Clamp(column, 0, CellSize - 1)].Height;
+            float At(int column, int row) => spots[(Math.Clamp(row, 0, cellSize - 1) * cellSize) + Math.Clamp(column, 0, cellSize - 1)].Height;
             for (int i = 0; i < spots.Length; i++)
             {
-                (int column, int row) = (i % CellSize, i / CellSize);
+                (int column, int row) = (i % cellSize, i / cellSize);
                 // A height of 1 is a fifth of the picture.
-                const float steep = CellSize * 0.2f / 2;
+                float steep = cellSize * 0.2f / 2;
                 Vector3 normal = new Vector3((At(column - 1, row) - At(column + 1, row)) * steep, (At(column, row + 1) - At(column, row - 1)) * steep, 1).Normalized();
-                int at = ((((cell / Cells * CellSize) + row) * size) + (cell % Cells * CellSize) + column) * 4;
-                (surface[at], surface[at + 1], surface[at + 2], surface[at + 3]) = (ToByte((normal.X * 0.5f) + 0.5f), ToByte((normal.Y * 0.5f) + 0.5f), ToByte(spots[i].Tone * 0.5f), 255);
+                int at = ((((cell / Cells * cellSize) + row) * size) + (cell % Cells * cellSize) + column) * 4;
+                (surface[at], surface[at + 1], surface[at + 2], surface[at + 3]) = Pack(normal, spots[i].Tone);
                 (metal[at], metal[at + 1], metal[at + 2], metal[at + 3]) = (ToByte(spots[i].Shine), 0, 0, ToByte(spots[i].Metal));
             }
         });
@@ -198,6 +236,9 @@ public static class HolePictures
         image.GenerateMipmaps();
         return ImageTexture.CreateFromImage(image);
     }
+
+    /// <summary>As <see cref="HoleSurface"/> reads it.</summary>
+    internal static (byte, byte, byte, byte) Pack(Vector3 normal, float tone) => ((byte)Mathf.RoundToInt(128 + (normal.X * 127)), (byte)Mathf.RoundToInt(128 + (normal.Y * 127)), (byte)Math.Clamp(Mathf.RoundToInt(tone * 128), 0, 255), 255);
 
     internal static byte ToByte(float value) => (byte)Math.Clamp((int)MathF.Round(value * 255), 0, 255);
 }

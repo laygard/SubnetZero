@@ -39,12 +39,16 @@ public static class HoleSurface
 
         void fragment() {
             vec4 paint = texture(picture, (UV + cell) / float(cells));
-            vec2 lean = (paint.rg * 2.0 - 1.0) * relief;
+            // 128 is flat and as bright as the wall. Exactly the middle does not exist in a byte.
+            vec2 lean = (paint.rg * 255.0 - 128.0) / 127.0 * relief;
             vec3 normal = normalize(right * lean.x + up * lean.y + out_side);
-            float lit = clamp(max(dot(normal, light), 0.0) / max(dot(out_side, light), 0.3), 0.3, 1.6);
+            float lit = clamp(max(dot(normal, light), 0.0) / max(dot(out_side, light), 0.05), 0.3, 1.6);
             // Far away there is haze in front of the wall, and it stays bright.
             float clear = exp(-max(0.0, length(VERTEX) - 20.0) / 160.0);
-            float tone = mix(1.0, paint.b * 2.0 * COLOR.g * lit, clamp(paint.a * COLOR.a, 0.0, 1.0) * clear);
+            float bright = paint.b * (255.0 / 128.0);
+            // Soot darkens only what is broken, not the whole square.
+            float burnt = mix(1.0, COLOR.g, smoothstep(0.02, 0.2, abs(bright - 1.0) + length(lean)));
+            float tone = mix(1.0, bright * burnt * lit, clamp(paint.a * COLOR.a, 0.0, 1.0) * clear);
             #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
             tone = pow(max(tone, 0.0), 1.0 / 2.2);
             #endif
@@ -70,7 +74,7 @@ public static class HoleSurface
         void fragment() {
             vec2 place = (UV + cell) / float(cells);
             vec4 metal = texture(bare, place);
-            vec2 lean = texture(picture, place).rg * 2.0 - 1.0;
+            vec2 lean = (texture(picture, place).rg * 255.0 - 128.0) / 127.0;
             NORMAL = normalize(NORMAL + TANGENT * lean.x + BINORMAL * lean.y);
             ALBEDO = vec3(metal.r) * COLOR.rgb;
             METALLIC = 0.5;

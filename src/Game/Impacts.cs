@@ -124,8 +124,8 @@ public sealed partial class Impacts : Node3D
             }
 
             MarkLayer? holes = kind == SurfaceKind.Glass ? new MarkLayer(MarkPictures.GlassHole, 250, MarkSeconds, 0.35f, isOnGlass: true)
-                : HolePictures.Of(kind) is HolePicture hole ? new MarkLayer(hole, kind == SurfaceKind.Concrete ? 500 : 250, MarkSeconds, hasGrain: kind == SurfaceKind.Wood) : null;
-            MarkLayer? breaks = BreakPictures.SurfaceOf(kind) is HolePicture broken ? new MarkLayer(broken, 120, MarkSeconds)
+                : HolePictures.Of(kind) is HolePicture hole ? new MarkLayer(hole, kind == SurfaceKind.Concrete ? 500 : 250, MarkSeconds, hasGrain: kind == SurfaceKind.Wood, spacing: 0.3f) : null;
+            MarkLayer? breaks = BreakPictures.SurfaceOf(kind) is HolePicture broken ? new MarkLayer(broken, 120, MarkSeconds, hasGrain: kind == SurfaceKind.Wood, spacing: 0.45f)
                 : BreakPictures.Of(kind) is (ImageTexture color, ImageTexture normal) ? new MarkLayer(color, 120, MarkSeconds, normal: normal) : null;
             foreach ((MarkLayer? layer, Dictionary<SurfaceKind, MarkLayer> layers) in new[] { (holes, m_Holes), (breaks, m_Breaks) })
             {
@@ -520,13 +520,13 @@ public sealed partial class Impacts : Node3D
             return splash is Vector3 other ? (SurfaceKind.Water, other) : null;
         }
 
+        WearOff(kind, point, normal, 1);
         // Glass that can break gets real cracks instead.
         if (point.DistanceTo(eye) < MarksDistance && glass is null && m_Holes.TryGetValue(kind, out MarkLayer? holes))
         {
             holes.Add(point, normal, HoleSize * (0.8f + (GD.Randf() * 0.5f)) * HolePictures.SizeOf(kind), Colors.White);
         }
 
-        WearOff(kind, point, normal, 1);
         if (splash is Vector3 hit)
         {
             return (SurfaceKind.Water, hit);
@@ -554,6 +554,12 @@ public sealed partial class Impacts : Node3D
         if (Size == 0 || before >= Wear)
         {
             return;
+        }
+
+        if (m_Holes.TryGetValue(kind, out MarkLayer? holes))
+        {
+            // The broken place is where they were.
+            holes.RemoveAround(point, Size * 0.3f);
         }
 
         AddFitting(layer, point, normal, Size * (0.9f + (GD.Randf() * 0.25f)), Tone(1));

@@ -99,7 +99,7 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
             m_Camera.LookAtFromPosition(new Vector3(n[0], n[1], n[2]), new Vector3(n[3], n[4], n[5]));
             for (int i = 0; n.Length == 7 && i < n[6]; i++)
             {
-                Shoot(((i % 4) - 1.5f) * 0.2f, ((i / 4) - 0.5f) * 0.24f);
+                Shoot(((i % 4) - 1.5f) * 0.2f, (((i / 4) % 2) - 0.5f) * 0.24f);
             }
 
             await Frames(n.Length == 7 ? 150 : 2);

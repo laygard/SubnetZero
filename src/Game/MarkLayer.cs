@@ -18,6 +18,7 @@ public sealed partial class MarkLayer : MultiMeshInstance3D
     private readonly double m_Seconds;
     private readonly double m_GrowSeconds;
     private readonly bool m_HasGrain;
+    private readonly float m_Spacing;
     /// <summary>
     /// What is painted on a solid thing comes before everything else that is transparent. The engine sorts by the middle of
     /// each part, and a stripe on the ground of a lake would often be drawn on top of the water.
@@ -53,10 +54,12 @@ public sealed partial class MarkLayer : MultiMeshInstance3D
 
     /// <summary>Holes and broken places that take the color and the light of what they are in.</summary>
     /// <param name="hasGrain">On walls the picture lies as it is, such as torn fibers. All others are turned by chance.</param>
-    public MarkLayer(HolePicture picture, int capacity, double seconds, bool hasGrain = false)
+    /// <param name="spacing">Share of its size. A new mark replaces those that are closer, because each one would make the wall brighter and darker once more.</param>
+    public MarkLayer(HolePicture picture, int capacity, double seconds, bool hasGrain = false, float spacing = 0)
         : this(HoleSurface.Create(picture.Surface, picture.Cells), capacity, seconds, 0)
     {
         m_HasGrain = hasGrain;
+        m_Spacing = spacing;
         if (picture.Bare is not null)
         {
             // The same marks once more
@@ -107,6 +110,11 @@ public sealed partial class MarkLayer : MultiMeshInstance3D
     /// <param name="normal">Direction the surface faces.</param>
     public void Add(Vector3 position, Vector3 normal, float size, Color color)
     {
+        if (m_Spacing > 0)
+        {
+            RemoveAround(position, size * m_Spacing);
+        }
+
         int index = m_Next;
         m_Next = (m_Next + 1) % m_Marks.Length;
         // A quad looks along its positive Z axis.
@@ -126,10 +134,26 @@ public sealed partial class MarkLayer : MultiMeshInstance3D
             Mark mark = m_Marks[i];
             if (mark.Size > 0 && place.Grow(mark.Size * 0.35f).HasPoint(mark.Place.Origin))
             {
-                m_Marks[i] = mark with { Size = 0, End = double.MinValue };
-                Multimesh.SetInstanceTransform(i, new Transform3D(Basis.FromScale(Vector3.One * 0.0001f), mark.Place.Origin));
+                Hide(i);
             }
         }
+    }
+
+    public void RemoveAround(Vector3 place, float distance)
+    {
+        for (int i = 0; i < Multimesh.VisibleInstanceCount; i++)
+        {
+            if (m_Marks[i].Size > 0 && m_Marks[i].Place.Origin.DistanceSquaredTo(place) < distance * distance)
+            {
+                Hide(i);
+            }
+        }
+    }
+
+    private void Hide(int index)
+    {
+        m_Marks[index] = m_Marks[index] with { Size = 0, End = double.MinValue };
+        Multimesh.SetInstanceTransform(index, new Transform3D(Basis.FromScale(Vector3.One * 0.0001f), m_Marks[index].Place.Origin));
     }
 
     public void Clear()
