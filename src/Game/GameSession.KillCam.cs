@@ -21,6 +21,8 @@ public sealed partial class GameSession
     /// <summary>A replay of a death that comes later than this belongs to something that is long over.</summary>
     private const float KillCamPatience = 3;
 
+    private const float KillCamAim = 0.4f, KillCamFlash = 0.4f;
+
     private KillClipPlayback? m_KillCam;
     private Cosmetics m_KillerLook = Cosmetics.Default;
     private int m_KillCamWeapon = -1;
@@ -80,7 +82,8 @@ public sealed partial class GameSession
             return false;
         }
 
-        m_KillCam.Advance(delta);
+        // The time of the game stands still during a stutter, the one of the server does not.
+        m_KillCam.Follow(Time.GetTicksUsec() / 1e6);
         // A new life or the next round is more important.
         if (m_KillCam.IsOver || m_KillCamLife != m_Client.Life)
         {
@@ -99,7 +102,7 @@ public sealed partial class GameSession
             m_World.BeginReplay(clip.Seconds);
         }
 
-        m_KillCam = new KillClipPlayback(clip, m_Client.Weapons);
+        m_KillCam = new KillClipPlayback(clip, m_Client.Weapons) { Patience = !clip.Final && m_Settings.KillCam == (int)KillCamWish.Full ? 0.85 : 0.35 };
         m_KillerLook = m_Client.GetCosmetics(clip.Killer);
         m_KillCamWeapon = -1;
         m_KillCamLife = m_Client.Life;
@@ -188,7 +191,9 @@ public sealed partial class GameSession
         var turned = new Vector2(Mathf.Wrap(state.Yaw - m_KillCamLook.X, -Mathf.Pi, Mathf.Pi), state.Pitch - m_KillCamLook.Y);
         m_KillCamLook = new Vector2(state.Yaw, state.Pitch);
         ShowOwnShield(state, hidden: false, delta);
-        m_ViewModel.Update(new ViewFrame(state, weapon, m_Client.Session.TickRate, 0, turned, Hidden: false), delta);
+        // Sights in front of the eye would hide the victim, which is what this is about. The weapon only comes halfway up.
+        PlayerState shown = state with { AimShare = state.AimShare * KillCamAim };
+        m_ViewModel.Update(new ViewFrame(shown, weapon, m_Client.Session.TickRate, 0, turned, Hidden: false), delta);
     }
 
     private void ShowReplayed(KillClipPlayback clip, in GameEvent item, IReadOnlyList<PlayerSnapshot> players)
@@ -228,7 +233,7 @@ public sealed partial class GameSession
         }
 
         bool zoomed = clip.View.Zoomed;
-        Vector3 muzzle = zoomed || m_ViewModel.Model is null ? m_Camera.ToGlobal(new Vector3(0, -0.1f, -0.3f)) : m_ViewModel.Flash(weapon.FlashSize);
+        Vector3 muzzle = zoomed || m_ViewModel.Model is null ? m_Camera.ToGlobal(new Vector3(0, -0.1f, -0.3f)) : m_ViewModel.Flash(weapon.FlashSize * Mathf.Lerp(1, KillCamFlash, clip.View.AimShare));
         if (zoomed)
         {
             m_World.ShowMuzzle(muzzle, weapon, onlyLight: true);
@@ -239,7 +244,7 @@ public sealed partial class GameSession
             m_Loose.Eject(model, weapon.CaseKind, WorldView.ToGodot(clip.View.Velocity));
         }
 
-        m_World.ShowShot(muzzle, m_Client.TraceForDisplay(item.Shot, item.ShooterId, players), weapon, item.Shot.Seed);
+        m_World.ShowShot(muzzle, m_Client.TraceForDisplay(item.Shot, item.ShooterId, players, clip.DisguiseOf), weapon, item.Shot.Seed);
     }
 
     private KillCamState? DescribeKillCam()
@@ -253,6 +258,6 @@ public sealed partial class GameSession
         PlayerState view = clip.View;
         return new KillCamState(
             kill.Final, kill.KillerName, kill.KillerTeam, kill.VictimName, kill.VictimTeam, kill.Weapon < m_Client.Weapons.All.Count ? m_Client.Weapons[kill.Weapon] : null,
-            kill.Headshot, clip.Progress, view.Zoomed, view.AimShare < 0.5f);
+            kill.Headshot, clip.Progress, view.Zoomed, Crosshair: true);
     }
 }

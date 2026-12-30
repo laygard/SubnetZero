@@ -23,6 +23,12 @@ public sealed partial class GameServer
     /// <summary>For the way to the player and the change of the picture.</summary>
     private const float ClipSlackSeconds = 0.15f;
 
+    /// <summary>
+    /// If the computer of the player falters, the replay falls behind and still has to reach the shot. Usually nobody waits for this: the player's
+    /// game says at once when the replay is over. The short one must not take much longer than the normal wait.
+    /// </summary>
+    private const float ClipGraceSeconds = 1, ShortClipGraceSeconds = 0.4f;
+
     /// <summary>Whether somebody can be seen is looked up this often. In between it counts for the whole time.</summary>
     private const float SightSeconds = 0.25f;
 
@@ -30,6 +36,7 @@ public sealed partial class GameServer
     private readonly Queue<(uint Tick, GameEvent Event)> m_ReplayEvents = new();
     private readonly Queue<KillClipBlast> m_ReplayBlasts = new();
     private readonly List<(Session Watcher, uint Life, KillRecord Kill, uint SendTick, float Seconds, float After)> m_PendingClips = [];
+    private ReplayFrame? m_LastFrame;
     private KillRecord? m_LastKill;
     private KillRecord? m_FinalKill;
     private uint m_FinalSendTick;
@@ -62,11 +69,15 @@ public sealed partial class GameServer
 
         if (Tick % (uint)Settings.SnapshotEveryTicks == 0)
         {
-            m_Replay.Enqueue(new ReplayFrame(
+            m_Replay.Enqueue(m_LastFrame = new ReplayFrame(
                 Tick,
-                m_Sessions.Values.Where(session => session.Ready).ToDictionary(session => session.PlayerId, session => new ReplayPose(session.State, session.Life, session.Alive, session.Team, session.Costume, session.Alive && IsProtected(session))),
+                m_Sessions.Values.Where(session => session.Ready).ToDictionary(session => session.PlayerId, session => new ReplayPose(session.State, session.Life, session.Alive, session.Team, session.Costume, session.Alive && IsProtected(session), session.Worn.Count == 0 ? [] : SameAsBefore(session))),
                 [.. m_Grenades.Where(grenade => grenade.Entity.Exists).Select(grenade => (grenade.Entity, grenade.Weapon)), .. m_Projectiles.Where(projectile => projectile.Entity.Exists).Select(projectile => (projectile.Entity, projectile.Weapon))]));
         }
+
+        // Nothing new is made as long as nothing changes, and the clip only has to say it once.
+        IReadOnlyList<WornMessage> SameAsBefore(Session session) =>
+            m_Replay.Count > 0 && m_LastFrame?.Poses.GetValueOrDefault(session.PlayerId).Worn is { } before && before.SequenceEqual(session.Worn.Values) ? before : [.. session.Worn.Values];
 
         uint memory = TicksOf(Settings.KillCamSeconds + AfterKillSeconds + 0.5);
         while (m_Replay.TryPeek(out ReplayFrame? frame) && frame.Tick + memory < Tick)
@@ -132,7 +143,7 @@ public sealed partial class GameServer
 
         uint sendTick = Tick + TicksOf(after);
         m_PendingClips.Add((victim, victim.Life, kill, sendTick, seconds, after));
-        victim.KillCamUntil = sendTick + TicksOf(seconds + after + ClipSlackSeconds);
+        victim.KillCamUntil = sendTick + TicksOf(seconds + after + ClipSlackSeconds + (isShort ? ShortClipGraceSeconds : ClipGraceSeconds));
     }
 
     /// <summary>With the time for the replay, unless the player skips it.</summary>
@@ -201,7 +212,7 @@ public sealed partial class GameServer
         }
 
         // Only as much as fits before the next round begins.
-        float room = m_PhaseEndTick == 0 ? float.MaxValue : (((float)m_PhaseEndTick - Tick) * m_TickSeconds) - AfterKillSeconds - (ClipSlackSeconds * 2);
+        float room = m_PhaseEndTick == 0 ? float.MaxValue : (((float)m_PhaseEndTick - Tick) * m_TickSeconds) - AfterKillSeconds - (ClipSlackSeconds * 2) - ShortClipGraceSeconds;
         float seconds = MathF.Min(Settings.KillCamSeconds, room);
         List<Session> watchers = m_Sessions.Values.Where(session => session is { Ready: true, IsBot: false } && session.KillCam != KillCamWish.Off).ToList();
         if (seconds < ShortestClipSeconds || watchers.Count == 0 || Cut(last, seconds, AfterKillSeconds, final: true) is not KillClip final)
@@ -210,7 +221,7 @@ public sealed partial class GameServer
             return;
         }
 
-        m_FinalUntil = Tick + TicksOf(final.Seconds + ClipSlackSeconds);
+        m_FinalUntil = Tick + TicksOf(final.Seconds + ClipSlackSeconds + ShortClipGraceSeconds);
         SendClip(final, watchers);
     }
 
@@ -285,7 +296,7 @@ public sealed partial class GameServer
     private KillClipView ViewOf(in PlayerState state) => new(
         state.Position, state.Yaw + state.RecoilOffset.X, state.Pitch + state.RecoilOffset.Y, state.Crouching, state.OnGround, state.Zoomed, state.Active.Weapon, state.AimShare,
         state.ReloadTicks, m_Weapons[state.Active.Weapon] is { SpinUpSeconds: > 0 } heavy ? state.SpinTicks / (float)heavy.SpinUpTicks(Settings.TickRate) : 0,
-        (byte)Math.Clamp((int)state.Active.Magazine, 0, byte.MaxValue));
+        (byte)Math.Clamp((int)state.Active.Magazine, 0, byte.MaxValue)) { Shield = ShieldLook.Of(state, m_Weapons) };
 
     /// <param name="always">The victim is part of the story, even behind a wall.</param>
     private KillClipPlayer Watch(ushort id, List<ReplayFrame> frames, KillClipView[] views, bool always)
@@ -309,7 +320,10 @@ public sealed partial class GameServer
             {
                 PlayerState state = pose.State;
                 disguise = pose.Costume ?? disguise;
-                moments[i] = new PlayerSnapshot(id, state.Position, state.Yaw, state.Pitch, state.Crouching, pose.Alive, pose.Team, pose.Protected, state.Active.Weapon) { Shield = ShieldLook.Of(state, m_Weapons) };
+                moments[i] = new PlayerSnapshot(id, state.Position, state.Yaw, state.Pitch, state.Crouching, pose.Alive, pose.Team, pose.Protected, state.Active.Weapon, pose.Alive && state.ReloadTicks > 0)
+                {
+                    Shield = ShieldLook.Of(state, m_Weapons), Size = state.Effects.Size, Worn = pose.Worn,
+                };
             }
         }
 
@@ -330,7 +344,7 @@ public sealed partial class GameServer
         return false;
     }
 
-    private readonly record struct ReplayPose(PlayerState State, uint Life, bool Alive, byte Team, DisguiseMessage? Costume, bool Protected);
+    private readonly record struct ReplayPose(PlayerState State, uint Life, bool Alive, byte Team, DisguiseMessage? Costume, bool Protected, IReadOnlyList<WornMessage> Worn);
 
     private sealed class ReplayFrame
     {

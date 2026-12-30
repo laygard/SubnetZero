@@ -357,7 +357,8 @@ public sealed partial class GameClient : IDisposable
 
     /// <summary>Where the pellets of a shot end on this computer's screen. Only for drawing.</summary>
     /// <param name="players">Where everybody is, if it is not what happens right now.</param>
-    public IReadOnlyList<TraceResult> TraceForDisplay(Shot shot, ushort shooterId, IReadOnlyList<PlayerSnapshot>? players = null)
+    /// <param name="disguiseOf">Belongs to the players of another time.</param>
+    public IReadOnlyList<TraceResult> TraceForDisplay(Shot shot, ushort shooterId, IReadOnlyList<PlayerSnapshot>? players = null, Func<ushort, DisguiseMessage?>? disguiseOf = null)
     {
         if (shot.Weapon >= Weapons.All.Count)
         {
@@ -366,7 +367,7 @@ public sealed partial class GameClient : IDisposable
 
         Weapon weapon = Weapons[shot.Weapon];
         List<PlayerPose> targets = (players ?? GetRemotePlayers()).Where(player => player.Alive && player.PlayerId != shooterId)
-            .Select(player => new PlayerPose(player.PlayerId, player.Position, player.Crouching, GetDisguise(player.PlayerId)?.Size ?? default, GetSize(player.PlayerId), player.Shield.PoseOf(Weapons, player.Yaw, player.Pitch))).ToList();
+            .Select(player => new PlayerPose(player.PlayerId, player.Position, player.Crouching, (disguiseOf ?? GetDisguise)(player.PlayerId)?.Size ?? default, disguiseOf is null ? GetSize(player.PlayerId) : player.Size, player.Shield.PoseOf(Weapons, player.Yaw, player.Pitch))).ToList();
         if (players is null && Alive && shooterId != Session.PlayerId && ShieldHandling.Of(m_State, Weapons) is not null)
         {
             // So one can see what hits the own shield.

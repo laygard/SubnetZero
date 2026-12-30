@@ -892,7 +892,7 @@ public sealed partial class GameSession : Node3D
         }
         else
         {
-            m_World.ShowShot(muzzle, m_Client.TraceForDisplay(item.Shot, item.ShooterId, players), weapon, item.Shot.Seed);
+            m_World.ShowShot(muzzle, m_Client.TraceForDisplay(item.Shot, item.ShooterId, players, m_KillCam is null ? null : m_KillCam.DisguiseOf), weapon, item.Shot.Seed);
         }
 
         PlayShotAt(muzzle, weapon);

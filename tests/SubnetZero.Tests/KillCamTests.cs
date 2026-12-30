@@ -100,8 +100,56 @@ internal static class KillCamTests
         double full = Dead(KillCamWish.Full, false);
         double skipped = Dead(KillCamWish.Full, true);
         Check.That(none < 0.75, $"without: {none:F2} s");
-        Check.That(full is > 2 and < 2.6, $"with: {full:F2} s");
+        Check.That(full is > 2 and < 3.6, $"with: {full:F2} s");
         Check.That(skipped < 1, $"skipped: {skipped:F2} s");
+    }
+
+    [Test]
+    public static void AStutterDoesNotSkipTheShot()
+    {
+        var clip = new KillClip
+        {
+            Killer = 1, Victim = 2, KillerName = "A", VictimName = "B", Weapon = 0, TickRate = 64, Step = 2, FirstTick = 0, KillTick = 96,
+            Views = [.. Enumerable.Repeat(new KillClipView(default, 0, 0, false, true, false, 0, 0, 0, 0, 3), 65)],
+        };
+        var play = new KillClipPlayback(clip, TestMatch.BaseContent.Weapons) { Patience = 0.85 };
+        double now = 100;
+        for (; play.Seconds < 1.2; now += 0.016)
+        {
+            play.Follow(now);
+        }
+
+        // Half a second without a picture, right before the kill after 1.5 seconds.
+        now += 0.5;
+        play.Follow(now);
+        Check.That(!play.IsAfterKill && play.Seconds < 1.35, $"goes on where it was, {play.Seconds:F2} s");
+        while (!play.IsOver)
+        {
+            now += 0.016;
+            play.Follow(now);
+        }
+
+        Check.That(now - 100 is > 2 and < 2.5, $"and catches up, {now - 100:F2} s instead of 2");
+        play = new KillClipPlayback(clip, TestMatch.BaseContent.Weapons);
+        play.Follow(0);
+        play.Follow(1.5);
+        Check.That(play.Seconds is > 1.1f and < 1.2f, $"but never far behind, {play.Seconds:F2} s");
+    }
+
+    [Test]
+    public static void TheReplayRemembersSizesFlagsAndReloading()
+    {
+        WornMessage[] flag = [new WornMessage(2, "base:flag", "base:assets/props/flag_carried.glb", "team_1", "chest", new Vector3(0, 0.1f, 0.2f))];
+        PlayerSnapshot At(float size, bool carries) => new(2, default, 0, 0, false, true, 2, false, 0, Reloading: carries) { Size = size, Worn = carries ? flag : [] };
+        var clip = new KillClip
+        {
+            Killer = 1, Victim = 2, KillerName = "A", VictimName = "B", Weapon = 0, TickRate = 64, Step = 2, FirstTick = 0, KillTick = 4,
+            Views = [.. Enumerable.Repeat(new KillClipView(default, 0, 0, false, true, false, 0, 0, 0, 0, 3), 3)],
+            Players = [new KillClipPlayer(2, null, [At(2, true), At(2, true), At(0.45f, false)])],
+        };
+        IReadOnlyList<PlayerSnapshot?> read = KillClip.Read(clip.Write())!.Players.Single().Moments;
+        Check.That(read[0] is { Size: 2, Team: 2, Reloading: true } first && first.Worn.SequenceEqual(flag) && ReferenceEquals(first.Worn, read[1]!.Value.Worn), "with everything that was on the body");
+        Check.That(read[2] is { Team: 2, Reloading: false, Worn.Count: 0 } last && Math.Abs(last.Size - 0.45f) < 0.01f, "and without it later");
     }
 
     [Test]
@@ -123,7 +171,8 @@ internal static class KillCamTests
             return clip is not null && b.Client.Alive;
         }, 4, "replay and next life");
         double waited = (match.Server.Tick - started) / 64.0;
-        Check.That(waited < 1.75, $"{waited:F2} s");
+        // Up to 0.4 seconds more for a game that falters. All others say earlier that the replay is over.
+        Check.That(waited < 2.15, $"{waited:F2} s");
         Check.That(clip!.Seconds is > 0.7f and < 1.2f && ((arrived - started) / 64.0) + clip.Seconds < 1.6, $"{clip.Seconds:F2} s");
     }
 

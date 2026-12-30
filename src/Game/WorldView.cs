@@ -691,6 +691,7 @@ public sealed partial class WorldView : Node3D
         };
     }
 
+    /// <param name="disguiseOf">Only for a replay. Then size and worn things come from the players as well, and not from what is true right now.</param>
     public void ShowPlayers(IReadOnlyList<PlayerSnapshot> players, GameClient client, float delta, ushort hidden = 0, Func<ushort, DisguiseMessage?>? disguiseOf = null)
     {
         foreach (PlayerSnapshot player in players)
@@ -704,8 +705,8 @@ public sealed partial class WorldView : Node3D
 
             bool friend = client.Session.HasTeams && player.Team == client.Team;
             string name = client.Roster.FirstOrDefault(entry => entry.PlayerId == player.PlayerId).Name ?? "";
-            figure.Show(player, client.Weapons, client.GetCosmetics(player.PlayerId), disguiseOf is null ? client.GetDisguise(player.PlayerId) : disguiseOf(player.PlayerId), name, friend, delta, client.GetSize(player.PlayerId));
-            figure.Wear(client.GetWorn(player.PlayerId));
+            figure.Show(player, client.Weapons, client.GetCosmetics(player.PlayerId), disguiseOf is null ? client.GetDisguise(player.PlayerId) : disguiseOf(player.PlayerId), name, friend, delta, disguiseOf is null ? client.GetSize(player.PlayerId) : player.Size);
+            figure.Wear(disguiseOf is null ? client.GetWorn(player.PlayerId) : player.Worn);
             figure.Visible &= player.PlayerId != hidden;
             if (!player.Alive && figure.Lives && LayDown(figure, player.PlayerId, client, own: false))
             {

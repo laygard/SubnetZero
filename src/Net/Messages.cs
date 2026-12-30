@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 using SubnetZero.Core;
 
@@ -11,6 +12,12 @@ public readonly record struct PlayerSnapshot(
 {
     /// <summary>What the others see of a shield.</summary>
     public ShieldLook Shield { get; init; } = ShieldLook.None;
+
+    /// <summary>Of the figure. Only in replays, otherwise messages of their own tell it.</summary>
+    public float Size { get; init; } = 1;
+
+    /// <summary>What was worn, for example a flag. Only in replays as well.</summary>
+    public IReadOnlyList<WornMessage> Worn { get; init; } = [];
 }
 
 /// <param name="Weapon">Number of the shield, or <see cref="WeaponSlot.NoWeapon"/>.</param>

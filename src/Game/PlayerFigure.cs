@@ -161,6 +161,7 @@ public sealed partial class PlayerFigure : Node3D
         }
 
         m_LastPosition = Lives ? m_LastPosition : position;
+        m_Size = Lives ? m_Size : size;
         Lives = true;
         IsLow = player.Crouching;
         Position = position;
