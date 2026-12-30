@@ -44,7 +44,7 @@ def pistol_grip(trigger=(0.0418, -0.004), y=0.002, z=-0.033, lean=17.0, elbow=RI
     """Firing hand: as high as possible, three fingers around the grip, the first one on the trigger."""
     a = math.radians(lean)
     pads = {**{k: v for k, v in PADS.items() if not k.startswith("index")}, **FIRST, **PALM}
-    return grab((0, y, z), (0.05, math.cos(a), math.sin(a)), (-1, 0.05, 0), AROUND_GRIP, pads, elbow, trigger=trigger, pull=(0, 0.25, 1), **more)
+    return grab((0, y, z), (0.05, math.cos(a), math.sin(a)), (-1, 0.05, 0), AROUND_GRIP, pads, elbow, trigger=trigger, pull=(0, 0.25, 1), wrap=True, **more)
 
 
 def stock_wrist(trigger, y=-0.02, z=0.02, down=38.0, elbow=(0.24, -0.22, -0.10), **more):
@@ -65,7 +65,7 @@ def front_grip(y, z=-0.03, elbow=LEFT_ELBOW, lean=6.0, **more):
     """Second hand around an upright handle."""
     a = math.radians(lean)
     pads = {**PADS, "index_1": 0.4, **FIRST, **PALM}
-    return grab((0, y, z), (0.12, math.cos(a), math.sin(a)), (1, -0.08, 0), FIST, pads, elbow, pull=(0, 0, 1), **more)
+    return grab((0, y, z), (0.12, math.cos(a), math.sin(a)), (1, -0.08, 0), FIST, pads, elbow, pull=(0, 0, 1), wrap=True, **more)
 
 
 def two_hands(elbow=(-0.26, -0.22, -0.20), z=-0.05, **more):
@@ -347,6 +347,7 @@ def fit(hand, what, weapon, blocked=(), start=None):
     # Every third point of the skin is enough to find the place, the report looks at all of them.
     used = np.unique(np.concatenate([np.arange(0, len(hand.points), 3), hand.pads["index_tip"], *[rows for rows, _, _ in pads]]))
     few, many = [(np.searchsorted(used, rows), weight, name) for rows, weight, name in pads], math.sqrt(len(hand.points) / len(used))
+    tips = [rows for rows, _, name in few if name in ("middle_3", "ring_3", "pinky_3")]
     tip = np.searchsorted(used, hand.pads["index_tip"])
     elbow = None if what["elbow"] is None else np.array(what["elbow"], float)
     pull = None if what.get("pull") is None else unit(np.array(what["pull"], float))
@@ -366,6 +367,9 @@ def fit(hand, what, weapon, blocked=(), start=None):
         for rows, weight, name in few:
             far = np.sort(deep[rows])[:max(3, len(rows) // 3)]
             result.append([weight * 16 * math.log1p(max(far.mean(), 0) * 50)])
+        if what.get("wrap"):
+            # The tips have to come out on the other side and not lie flat on a magazine in front of the grip.
+            result.append([max(0, skin[rows].mean(0)[0] * hand.side + 0.006) * 1000 * 0.8 for rows in tips])
         if trigger is not None:
             middle = skin[tip].mean(0)
             goal = np.array([0.0015 * hand.side, trigger[0] + 0.006, trigger[1]])

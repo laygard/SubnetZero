@@ -45,7 +45,7 @@ public sealed partial class HandStage(ModContent content, string folder, IReadOn
         Directory.CreateDirectory(folder);
         for (int i = 0; i < m_Eyes.Length; i++)
         {
-            var view = new SubViewport { Size = new Vector2I(480, 300), OwnWorld3D = i < 2, RenderTargetUpdateMode = pictures ? SubViewport.UpdateMode.Always : SubViewport.UpdateMode.Disabled };
+            var view = new SubViewport { Size = OS.GetCmdlineUserArgs().Contains("--large") ? new Vector2I(1440, 900) : new Vector2I(480, 300), OwnWorld3D = i < 2, RenderTargetUpdateMode = pictures ? SubViewport.UpdateMode.Always : SubViewport.UpdateMode.Disabled };
             AddChild(view);
             m_Views.Add(view);
             if (i > 1)
