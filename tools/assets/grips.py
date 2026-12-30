@@ -92,7 +92,7 @@ def handle_fist(y=0.0, angle=66.0, z=-0.001, thumb=(0.036, 0.35), **more):
 
 TWO = {"grip": pistol_grip(), "support": two_hands()}
 # Long things are held close to the end of the handle, the pommel in the ball of the hand.
-KNIFE, MACHETE, TOOL = {"grip": handle_fist(angle=52, thumb=(0.045, 0.75))}, {"grip": handle_fist(-0.02, 60)}, {"grip": handle_fist(-0.045, 68)}
+KNIFE, MACHETE, TOOL = {"grip": handle_fist(-0.012, 58, thumb=(0.045, 0.75))}, {"grip": handle_fist(-0.02, 60)}, {"grip": handle_fist(-0.045, 68)}
 WEAPONS = {
     "pistol_standard": TWO, "pistol_burst": TWO, "pistol_silenced": TWO,
     "pistol_revolver": {"grip": pistol_grip(trigger=(0.0305, -0.004), y=-0.012, z=-0.02, lean=20), "support": two_hands(z=-0.04)},
@@ -128,7 +128,7 @@ WEAPONS = {
     "crossbow": {"grip": pistol_grip(trigger=(0.0418, -0.006)), "support": below(0.21)},
     "grenade_launcher": {"grip": pistol_grip(trigger=(0.0418, -0.006)), "support": front_grip(0.288, -0.028)},
     "flamethrower": {"grip": pistol_grip(trigger=(0.0418, -0.005)), "support": front_grip(0.3455, -0.018)},
-    "knife": KNIFE, "machete": MACHETE, "crowbar": TOOL, "axe": TOOL, "butter_knife": KNIFE, "throwing_knife": KNIFE,
+    "knife": KNIFE, "machete": MACHETE, "crowbar": {"grip": handle_fist(-0.05, 60)}, "axe": TOOL, "butter_knife": KNIFE, "throwing_knife": KNIFE,
 }
 # The shield: a fist around the upright handle on its back, and the other hand pushes at its edge.
 WEAPONS["shield"] = {
@@ -138,6 +138,8 @@ WEAPONS["shield"] = {
 # Grenades lie in the hand with the lever below the thumb.
 BALL = {"grip": grab((0, 0, -0.012), (-0.10, 0.96, 0.25), (-1, 0.05, 0), HOOK, {**PADS, "index_1": 0.4, **FIRST, **PALM}, None)}
 WEAPONS.update({f"grenade_{kind}": BALL for kind in ("frag", "flash", "smoke", "fire", "sticky", "decoy", "molotov")})
+# A flat box: the hand goes around its side, below the button.
+WEAPONS["grenade_sticky"] = {"grip": grab((0, 0, -0.032), (-0.10, 0.99, 0.02), (-1, 0.05, 0), HOOK, {**PADS, "index_1": 0.4, **FIRST, **PALM}, None)}
 FUNNY = {
     "paint_gun": {"grip": pistol_grip(), "support": front_grip(0.105, -0.03)}, "confetti_cannon": {"grip": pistol_grip(), "support": front_grip(0.19, -0.03)},
     "potato_launcher": {"grip": pistol_grip(), "support": front_grip(0.26, -0.03)}, "rubber_chicken": {"grip": handle_fist(-0.006, 68, thumb=None)},
@@ -393,6 +395,7 @@ def fit(hand, what, weapon, blocked=(), start=None):
         half = (top[2] - low[2]) / 2
         goals = [(rows, np.array([side[0] - 0.003 * hand.side, 0, low[2] + half * 0.7]), np.array([1.0, 0, 0.6])) for rows, _, name in few if name in ("index_3", "middle_3", "ring_3", "pinky_3")]
         ahead, up = what["fold"]
+        what = {**what, "thumb_at": np.array([side[0] - 0.004 * hand.side, point[1] + ahead, low[2] + half * (1 + up)]), "beyond": abs(side[0]) * 1000}
         goals += [(rows, np.array([side[0] - 0.002 * hand.side, point[1] + ahead, low[2] + half * (1 + up)]), np.array([1.0, 0.5, 1.0])) for rows, _, name in few if name == "thumb_3"]
     if trigger is not None:
         stiff[6:10] = 0.012
@@ -466,7 +469,7 @@ GIVES = 0.0012
 
 def seat(hand, pose, first, what, point, solids):
     """Looks for the place of the hand at which most of it lies on after the fingers have closed: first the palm, then the fingers."""
-    pads = {**what["pads"], **({"fork": 1.4} if what.get("trigger") is not None else {})}
+    pads = {**what["pads"], **({"fork": 1.4} if what.get("trigger") is not None else {"fork": 0.5} if "fold" in what else {})}
     pull = None if what.get("pull") is None else unit(np.array(what["pull"], float))
     elbow = None if what["elbow"] is None else np.array(what["elbow"], float)
     trigger = what.get("trigger")
@@ -495,6 +498,9 @@ def seat(hand, pose, first, what, point, solids):
         side = solids[0].along(point + (-0.12 * hand.side, 0, 0.012), (hand.side, 0, 0))
         beyond = 24.0 if side is None else abs(side[0]) * 1000 + 3
         ends_of = ("index_3", *ends_of)
+    elif "fold" in what:
+        # A fist: the ends of all fingers come around to the side of the thumb.
+        beyond, ends_of = what["beyond"], ("index_3", *ends_of)
     elif what.get("with_other"):
         beyond, ends_of = 8.0, ("index_3", *ends_of)
     loose = 10 if len(ends_of) > 3 else 0
@@ -516,11 +522,13 @@ def seat(hand, pose, first, what, point, solids):
                 weight = 0.25
             rows = place[name]
             gap = max(0, np.sort(far[rows])[:max(3, len(rows) // (2 if name.startswith("palm") else 4))].mean() * 1000 - 0.5)
-            total += weight * ((2.6 if trigger is not None else 1.5) if name.startswith(("palm", "fork")) else 1.0) * gap / (1 + gap / 25) * 0.30
+            total += weight * ((2.6 if trigger is not None else 4.0 if "fold" in what else 1.5) if name.startswith(("palm", "fork")) else 1.0) * gap / (1 + gap / 25) * 0.30
         if what.get("wrap") or trigger is not None or len(ends_of) > 3:
             # The ends of the fingers come out on the other side. A finger that hangs on the trigger guard does not.
             for finger in ends_of:
                 total += min(max(0, skin[place[finger]].mean(0)[0] * hand.side * 1000 + beyond), 40) * (0.3 if len(ends_of) < 4 else 0.45)
+        if "fold" in what:
+            total += abs(skin[place["palm_front"]].mean(0)[1] - point[1] - 0.008) * 1000 * 0.12
         # What the fingers look like: all four alike, none stretched away.
         bent = values[6:22].reshape(4, 4)[1 if trigger is not None else 0:]
         total += 0.020 * np.abs(np.diff(bent[:, 0] + bent[:, 2])).sum() + 0.04 * np.maximum(0, 50 - bent[:, 0] - bent[:, 2]).sum()
@@ -668,6 +676,25 @@ def settle(hand, pose, what, solids, quick=False):
                 break
     if quick:
         return pose
+    # One that is still stretched away looks for a bent way past what stopped it.
+    for number, near in ((1, 2), (2, 1), (0, 1), (3, 2)):
+        if number not in mine or near not in mine:
+            continue
+        own, other = pose[6 + number * 4:10 + number * 4], pose[6 + near * 4:10 + near * 4]
+        if other[0] + other[2] - own[0] - own[2] < 30:
+            continue
+        place, best = mine.index(number), None
+        for first in range(-6, 67, 8):
+            for aside in (-8, 0, 8):
+                for second in range(20, 105, 12):
+                    values = pose.copy()
+                    values[6 + number * 4:10 + number * 4] = first, aside, second, 0.6 * second
+                    inside = max(0, -lowest(values, 0)[place] - GIVES) * 1000
+                    cost = 6 * inside + 0.12 * abs(other[0] + other[2] - first - second) + 0.05 * abs(other[0] - first) + 0.15 * abs(aside)
+                    if inside < 3 and (best is None or cost < best[0]):
+                        best = (cost, values)
+        if best is not None:
+            pose = best[1]
     if trigger is not None:
         pose = on_trigger(hand, pose, trigger, deep)
     return thumb_down(hand, pose, what, deep)
@@ -717,6 +744,8 @@ def thumb_down(hand, pose, what, deep):
         if what.get("trigger") is not None and what.get("pull") is not None:
             # The thumb of the firing hand ends on the other side of the grip.
             across = max(0, 0.006 + hand.skin(whole, pad)[:, 0].mean() * hand.side) * 1000 * 0.5
+        if "thumb_at" in what:
+            return np.concatenate([(hand.skin(whole, pad).mean(0) - what["thumb_at"]) * (1.0, 0.4, 0.8) * 1000 * 0.35, np.maximum(0, -weapon - 0.0006) * 900, inside * 700, (values - before) * 0.02, [(values[3] - 0.8 * values[2]) * 0.03]])
         return np.concatenate([[across], np.maximum(0, -weapon - 0.0006) * 900, inside * 700, [max(0, gap) * 1000 * 0.5 * what["pads"].get("thumb_3", 0.4)], (values - before) * 0.035, [(values[3] - 0.8 * values[2]) * 0.03]])
 
     starts = [before, before + (0, 0, -12, -8), before + (-15, 0, 0, 0), before + (15, 0, 0, 0), before + (0, 15, 0, 0), before + (0, -15, 0, 0)]
