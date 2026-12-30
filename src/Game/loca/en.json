@@ -642,7 +642,7 @@
   "graphics.edges": "Anti-aliasing: {0}",
   "graphics.edges_help": "Against steps along sloping edges. SMAA costs little, MSAA is cleaner and needs more power.",
   "graphics.shadows": "Shadows: {0}",
-  "graphics.shadows_help": "How sharp and clean the shadows of the sun are. They cannot be switched off, so that everybody sees the same.",
+  "graphics.shadows_help": "How sharp and clean the shadows of the sun are. From \"High\" on, the lamps in rooms throw shadows too. They cannot be switched off, so that everybody sees the same.",
   "graphics.shadow_reach": "Distance of shadows: {0}",
   "graphics.shadow_reach_help": "How far there are shadows: 70, 120 or 160 metres.",
   "graphics.corners": "Shadows in corners: {0}",
