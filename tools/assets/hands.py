@@ -93,11 +93,24 @@ class Solid:
         shell = np.zeros(size, bool)
         shell[tuple(np.round((cloud - self.low) / step).astype(int).T)] = True
         outside, _ = ndimage.label(~shell)
-        outside = outside == outside[0, 0, 0]
+        outside = self._closed(outside == outside[0, 0, 0])
         far = ndimage.distance_transform_edt(outside).astype(np.float32)
         deep = ndimage.distance_transform_edt(~outside).astype(np.float32)
         self.field = np.where(outside, far - 0.5, 0.5 - deep) * step
         self.field = self.field.astype(np.float32)
+
+    def _closed(self, outside, ball=0.0045):
+        """A receiver that is open at the back is a body too: what only a slit of less than 9 mm leads to does not count as outside."""
+        free, _ = ndimage.label(ndimage.distance_transform_edt(outside) * self.step > ball)
+        away = ndimage.distance_transform_edt(free != free[0, 0, 0]) * self.step
+        hidden = outside & (away > ball + self.step)
+        parts, count = ndimage.label(hidden)
+        if count == 0:
+            return outside
+        # The small rests are only corners which the ball does not fill.
+        numbers = np.arange(1, count + 1)
+        real = (ndimage.maximum(away, parts, numbers) > ball + 0.006) & (ndimage.sum(hidden, parts, numbers) * self.step ** 3 > 1e-6)
+        return outside & ~np.r_[False, real][parts]
 
     def __call__(self, points):
         place = (np.asarray(points) - self.low) / self.step
@@ -122,7 +135,7 @@ class Solid:
 
 def solid(path, *names, without=()):
     """The whole weapon or only the named parts of it, remembered between two runs."""
-    folder = os.path.join(tempfile.gettempdir(), "subnetzero-solids")
+    folder = os.path.join(tempfile.gettempdir(), "subnetzero-solids-closed")
     os.makedirs(folder, exist_ok=True)
     key = os.path.splitext(os.path.basename(path))[0] + "-" + "-".join(names or ("all",)) + "".join("-no-" + name for name in without)
     kept = os.path.join(folder, f"{key}-{os.stat(path).st_mtime_ns}.npz")

@@ -54,6 +54,13 @@ def pistol_grip(trigger=(0.0418, -0.004), y=0.002, z=-0.033, lean=17.0, elbow=RI
                 **{"ahead": 0.095, "reach": 0.038, **more})
 
 
+def under_drum(lean=17.0):
+    """Firing hand of the grenade launcher: the plate of the drum sits right in front of the grip, there is no room for a finger, so all four go around the grip."""
+    a = math.radians(lean)
+    pads = {**PADS, "index_1": 0.4, **FIRST, **PALM}
+    return grab((0, -0.006, -0.062), (0.05, math.cos(a), math.sin(a)), (-1, 0.05, 0), FIST, pads, RIGHT_ELBOW, pull=(0, 0.25, 1), wrap=True, beneath=(0.03, -0.05))
+
+
 def stock_wrist(trigger, y=-0.02, z=0.02, down=38.0, elbow=(0.24, -0.22, -0.10), **more):
     """Firing hand on the neck of a wooden stock, the thumb goes over it."""
     a = math.radians(down)
@@ -99,7 +106,7 @@ WEAPONS = {
     "pistol_auto": {"grip": pistol_grip(), "support": front_grip(0.101, -0.022)},
     "pistol_dual": {"grip": pistol_grip(), "support": "mirror"},
     "taser": {"grip": pistol_grip(trigger=(0.047, 0.0), z=-0.028, lean=12), "support": two_hands(z=-0.042)},
-    "shotgun_pump": {"grip": stock_wrist((0.0188, -0.012), y=-0.04, z=0.008), "support": below(0.29)},
+    "shotgun_pump": {"grip": stock_wrist((0.0188, -0.012), y=-0.078, z=-0.01, down=22), "support": below(0.29)},
     "shotgun_sawed": {"grip": pistol_grip(trigger=(0.006, -0.012), y=-0.085, z=-0.04, lean=22, span=None, beneath=None), "support": below(0.15)},
     "shotgun_semi": {"grip": pistol_grip(trigger=(0.0418, -0.012)), "support": below(0.265)},
     "shotgun_auto": {"grip": pistol_grip(y=-0.003), "support": below(0.285)},
@@ -126,7 +133,7 @@ WEAPONS = {
     "mg_medium": {"grip": pistol_grip(trigger=(0.041, -0.018)), "support": front_grip(0.254, -0.036)},
     "mg_heavy": {"grip": pistol_grip(trigger=(0.041, -0.02), elbow=(0.12, -0.24, 0.0)), "support": "carry"},
     "crossbow": {"grip": pistol_grip(trigger=(0.0418, -0.006)), "support": below(0.21)},
-    "grenade_launcher": {"grip": pistol_grip(trigger=(0.0418, -0.006)), "support": front_grip(0.288, -0.028)},
+    "grenade_launcher": {"grip": under_drum(), "support": front_grip(0.288, -0.028)},
     "flamethrower": {"grip": pistol_grip(trigger=(0.0418, -0.005)), "support": front_grip(0.3455, -0.018)},
     "knife": KNIFE, "machete": MACHETE, "crowbar": {"grip": handle_fist(-0.05, 60)}, "axe": TOOL, "butter_knife": KNIFE, "throwing_knife": KNIFE,
 }
@@ -142,7 +149,7 @@ WEAPONS.update({f"grenade_{kind}": BALL for kind in ("frag", "flash", "smoke", "
 WEAPONS["grenade_sticky"] = {"grip": grab((0, 0, -0.032), (-0.10, 0.99, 0.02), (-1, 0.05, 0), HOOK, {**PADS, "index_1": 0.4, **FIRST, **PALM}, None)}
 FUNNY = {
     "paint_gun": {"grip": pistol_grip(), "support": front_grip(0.105, -0.03)}, "confetti_cannon": {"grip": pistol_grip(), "support": front_grip(0.19, -0.03)},
-    "potato_launcher": {"grip": pistol_grip(), "support": front_grip(0.26, -0.03)}, "rubber_chicken": {"grip": handle_fist(-0.006, 68, thumb=None)},
+    "potato_launcher": {"grip": pistol_grip(), "support": front_grip(0.26, -0.03)}, "rubber_chicken": {"grip": handle_fist(-0.03, 68, thumb=None)},
 }
 WEAPONS.update(FUNNY)
 
