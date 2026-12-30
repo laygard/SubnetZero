@@ -228,6 +228,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
     private InputButtons m_Buttons;
     private byte m_Slot = 1;
     private float? m_Look;
+    private float? m_Turn;
     private double m_Wait = 1;
     private bool m_AimAtOthers;
     private bool m_LookAtHill;
@@ -962,9 +963,32 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
 
         Step(0.1, () => Godot.RenderingServer.RenderLoopEnabled = !saves);
 
+        Vector3 stage = default;
+
         // A place with room around it, in front of the camera.
         Vector3 Stage() => main.Session!.Client.Map is { } map && new NavGrid(map).Places.Where(place => place.Y < 0.3f && map.IsFree(new Aabb(place + new Vector3(-3.5f, 0.05f, -3), place + new Vector3(3.5f, 4, 5)))).ToList() is { Count: > 0 } places
             ? places.MinBy(place => place.Length()) : default;
+
+        // One metre in front of a high wall, with the back to it and a free view ahead.
+        (Vector3 Place, float Yaw) BeforeWall()
+        {
+            GameMap map = main.Session!.Client.Map;
+            foreach (Vector3 place in new NavGrid(map).Places.Where(place => place.Y < 0.3f).OrderBy(place => place.Length()))
+            {
+                for (int side = 0; side < 4; side++)
+                {
+                    float yaw = side * MathF.PI / 2;
+                    Vector3 back = new(MathF.Sin(yaw), 0, MathF.Cos(yaw));
+                    if (new[] { 0.3f, 1.5f, 3 }.All(height => map.FirstHit(place + new Vector3(0, height, 0), back, 1.3f) is (> 0.6f, _))
+                        && new[] { 0.3f, 1.5f }.All(height => map.FirstHit(place + new Vector3(0, height, 0), -back, 10) is null))
+                    {
+                        return (place, yaw);
+                    }
+                }
+            }
+
+            return (stage, 0);
+        }
 
         void OnServer(Action<IScriptWorld> action) => main.Session!.Host!.Ask(server =>
         {
@@ -972,7 +996,6 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             return true;
         });
 
-        Vector3 stage = default;
         List<IScriptEntity> shown = [];
         Step(2.5, () =>
         {
@@ -1034,6 +1057,16 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
                 Self(Hen(scale, scale > 2 ? "white" : "brown"));
             });
             Picture(name);
+
+            // The same with a wall in the back, where the camera has no room behind the animal.
+            Step(1.5, () =>
+            {
+                (Vector3 place, float yaw) = BeforeWall();
+                m_Turn = yaw;
+                OnServer(world => world.Players.First(player => player.Id == main.Session!.Client.Session.PlayerId).Position = place);
+            });
+            Picture($"{name}-wall");
+            Step(0.1, () => m_Turn = null);
         }
 
         Step(0.5, () => Self(null));
@@ -1141,7 +1174,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             (yaw, pitch) = (MathF.Atan2(-way.X, -way.Z), MathF.Asin(way.Y / MathF.Max(way.Length(), 0.1f)));
         }
 
-        return (m_Buttons, yaw, m_Look ?? pitch, m_Slot);
+        return (m_Buttons, m_Turn ?? yaw, m_Look ?? pitch, m_Slot);
     }
 
     /// <summary>A simulated player that walks around and shoots now and then. Not a real bot: it shows that several clients work at the same time.</summary>

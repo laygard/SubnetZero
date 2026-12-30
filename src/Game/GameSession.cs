@@ -52,6 +52,7 @@ public sealed partial class GameSession : Node3D
     private DisguiseMessage? m_Disguise;
     private Node3D? m_OwnObject;
     private CreatureMotion? m_OwnCreature;
+    private float m_AnimalLift;
     private readonly WaterSounds m_WaterSounds = new();
     private readonly Camera3D m_Camera = new() { Fov = 62, Near = 0.03f };
     private readonly ViewModel m_ViewModel = new();
@@ -748,6 +749,7 @@ public sealed partial class GameSession : Node3D
             m_OwnObject?.QueueFree();
             m_OwnObject = disguise is null ? null : m_Assets!.CreateModel(disguise.Model);
             m_OwnCreature = null;
+            m_AnimalLift = 0;
             if (m_OwnObject is not null)
             {
                 m_OwnObject.Scale = Vector3.One * disguise!.Scale;
@@ -789,9 +791,43 @@ public sealed partial class GameSession : Node3D
         }
 
         Vector3 back = m_Camera.Basis.Z;
-        float room = m_Client.Map.FirstHit(
-            new System.Numerics.Vector3(middle.X, middle.Y, middle.Z), new System.Numerics.Vector3(back.X, back.Y, back.Z), distance + 0.2f)?.Distance ?? distance + 0.2f;
-        m_Camera.Position = middle + (back * Mathf.Max(0.1f, room - 0.2f));
+        (float Distance, System.Numerics.Vector3 Normal)? hit = m_Client.Map.FirstHit(
+            new System.Numerics.Vector3(middle.X, middle.Y, middle.Z), new System.Numerics.Vector3(back.X, back.Y, back.Z), distance + 0.2f);
+        float room = Mathf.Max(0.1f, (hit?.Distance ?? distance + 0.2f) - 0.2f);
+        m_Camera.Position = middle + (back * room);
+        if (m_OwnCreature is not null)
+        {
+            RiseAtWall(middle, feet + new Vector3(0, disguise.Size.Y / 2, 0), back, distance, room, hit?.Normal, delta);
+        }
+    }
+
+    /// <summary>
+    /// A wall in the back of an animal takes away the distance, so the camera also goes up and looks down on it.
+    /// The ground does not count, then somebody looks up.
+    /// </summary>
+    private void RiseAtWall(Vector3 middle, Vector3 body, Vector3 back, float distance, float room, System.Numerics.Vector3? normal, float delta)
+    {
+        // A low wall lets the camera pass above it, but hides the animal.
+        Vector3 way = middle + (back * room) - body;
+        if (m_Client.Map.FirstHit(
+            new System.Numerics.Vector3(body.X, body.Y, body.Z), System.Numerics.Vector3.Normalize(new System.Numerics.Vector3(way.X, way.Y, way.Z)), way.Length()) is { } low)
+        {
+            room = Mathf.Max(0.1f, (room * low.Distance / way.Length()) - 0.2f);
+            normal = low.Normal;
+        }
+
+        float missing = normal is { } wall && MathF.Abs(wall.Y) < 0.5f ? distance - room : 0;
+        m_AnimalLift = Mathf.Lerp(m_AnimalLift, missing * 0.35f, Approach(9, delta));
+        Vector3 from = middle + (back * room);
+        float free = m_Client.Map.FirstHit(new System.Numerics.Vector3(from.X, from.Y, from.Z), System.Numerics.Vector3.UnitY, m_AnimalLift + 0.2f)?.Distance ?? m_AnimalLift + 0.2f;
+        float lift = Mathf.Max(0, free - 0.2f);
+        m_Camera.Position = from + new Vector3(0, lift, 0);
+
+        // Down just far enough that the animal stays in the lower part of the picture.
+        Vector3 view = body - m_Camera.Position;
+        float pitch = Mathf.Atan2(view.Y, new Vector2(view.X, view.Z).Length()) + 0.42f;
+        float usual = m_Camera.Rotation.X;
+        m_Camera.Rotation = m_Camera.Rotation with { X = Mathf.Clamp(Mathf.Lerp(usual, Mathf.Min(usual, pitch), Mathf.Min(1, m_AnimalLift / 0.2f)), -1.5f, 1.5f) };
     }
 
     private void UpdateViewModel(float delta, float alpha)
