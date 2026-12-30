@@ -1,0 +1,8 @@
+{
+  "id": "base:crate_plastic",
+  "nameKey": "prop.crate_plastic",
+  "model": "assets/props/crate_plastic.glb",
+  "size": [0.506, 0.254, 0.405],
+  "health": 35,
+  "material": "plastic"
+}

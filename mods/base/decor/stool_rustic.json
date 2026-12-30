@@ -1,0 +1,8 @@
+{
+  "id": "base:stool_rustic",
+  "nameKey": "prop.stool_rustic",
+  "model": "assets/props/stool_rustic.glb",
+  "size": [0.426, 0.438, 0.441],
+  "health": 40,
+  "material": "wood"
+}

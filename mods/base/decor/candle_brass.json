@@ -1,0 +1,8 @@
+{
+  "id": "base:candle_brass",
+  "nameKey": "prop.candle_brass",
+  "model": "assets/props/candle_brass.glb",
+  "size": [0.097, 0.362, 0.097],
+  "health": 12,
+  "material": "metal"
+}

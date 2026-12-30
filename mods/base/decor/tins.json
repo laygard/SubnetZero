@@ -1,0 +1,8 @@
+{
+  "id": "base:tins",
+  "nameKey": "prop.tins",
+  "model": "assets/props/tins.glb",
+  "size": [0.332, 0.148, 0.245],
+  "health": 20,
+  "material": "metal"
+}

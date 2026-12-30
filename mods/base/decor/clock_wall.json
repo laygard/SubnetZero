@@ -1,0 +1,8 @@
+{
+  "id": "base:clock_wall",
+  "nameKey": "prop.clock_wall",
+  "model": "assets/props/clock_wall.glb",
+  "size": [0.321, 0.321, 0.035],
+  "health": 15,
+  "material": "plastic"
+}

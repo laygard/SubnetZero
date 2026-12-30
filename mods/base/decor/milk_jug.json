@@ -1,0 +1,8 @@
+{
+  "id": "base:milk_jug",
+  "nameKey": "prop.milk_jug",
+  "model": "assets/props/milk_jug.glb",
+  "size": [0.276, 0.211, 0.168],
+  "health": 12,
+  "material": "ceramic"
+}

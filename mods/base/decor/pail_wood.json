@@ -1,0 +1,8 @@
+{
+  "id": "base:pail_wood",
+  "nameKey": "prop.pail_wood",
+  "model": "assets/props/pail_wood.glb",
+  "size": [0.367, 0.549, 0.341],
+  "health": 30,
+  "material": "wood"
+}

@@ -7,9 +7,9 @@ import math
 import numpy as np
 
 import rooms
-from karawanserei_rooms import carpet_on_ground, inner_wall, jars, shelf
+from karawanserei_rooms import inner_wall, jars, shelf
 from map_kit import METAL, WOOD, Face, around, mesh, random, shade
-from map_scenery import PAVING, RUBBLE, STUCCO, cloth
+from map_scenery import PAVING, RUBBLE, STUCCO
 from rooms import DOOR, WINDOW, Room
 
 WHITE, STONE, BEAM, SKY = (252, 250, 244), (255, 238, 208), (236, 200, 164), (150, 190, 222)
@@ -53,25 +53,9 @@ def dyer_inside(room):
         for a in np.linspace(face.start + 0.3, face.end - 0.3, 3):
             face.decal("streak_1", a, 0.75, 0.3, 0.7, (70, 92, 190), 0.9, 0.012, sheet="wear")
     mesh.rod((low[0] + 0.02, 1.12, low[2] + 0.5), (high[0] - 0.02, 1.12, low[2] + 0.62), 0.022, WOOD, shade(BEAM, 0.8), 6)
-    # Dyed cloths dry below the ceiling, out of reach
-    for z, tints in ((8.0, (INDIGO, SAFFRON, CRIMSON)), (10.4, (WOOL, INDIGO, SKY)), (14.2, (CRIMSON, INDIGO, SAFFRON)), (18.4, (SKY, DEEP, WOOL))):
-        mesh.rod((x0, 4.25, z), (x1, 4.25, z), 0.012, METAL, (200, 190, 170), 4, False)
-        for i, tint in enumerate(tints):
-            a, wide = x0 + 0.5 + i * 2.0, random.uniform(1.2, 1.6)
-            long = random.uniform(0.85, 1.1)
-            cloth([(a, 4.25, z), (a + wide, 4.25, z), (a + wide, 4.25 - long, z + random.uniform(-0.1, 0.1)), (a, 4.25 - long, z + random.uniform(-0.1, 0.1))], shade(tint, 0.95), None, 0.03, 4, 3)
     shelf(east, 7.4, 9.6, (1.35, 1.8), jars)
     shelf(west, 8.2, 11.0, (1.4, 1.85), pigments)
     shelf(east, 17.9, 19.2, (1.35,), pigments)
-    # Samples of colors on the partition
-    front, back = Face(*room.partition, "-z"), Face(*room.partition, "+z")
-    colors = (INDIGO, BLUE, SKY, SAFFRON, (222, 140, 70), CRIMSON, (150, 60, 90), (120, 150, 90))
-    for face in (front, back):
-        mesh.rod(face.point(-9.6, 2.1, 0.04), face.point(-6.3, 2.1, 0.04), 0.015, WOOD, shade(BEAM, 0.8), 6)
-        for i, tint in enumerate(colors):
-            a = -9.4 + i * 0.41
-            face.flat(a - 0.15, 1.25 - 0.1 * (i % 3), a + 0.15, 2.1, 0.045, "cloth", tint if face is front else colors[-1 - i])
-    carpet_on_ground(-9.2, 8.6, 1.8, 2.8, (DEEP, WOOL, SAFFRON))
     # Spilled dye on the ground
     for x, z, size, tint in ((-9.0, 16.9, 0.5, (90, 110, 190)), (-7.4, 15.5, 0.36, (90, 110, 190)), (-10.2, 14.0, 0.42, (190, 96, 90)), (-7.0, 18.6, 0.4, (220, 176, 96))):
         points = [(x + math.cos(t) * size * random.uniform(0.6, 1), 0.0135, z + math.sin(t) * size * random.uniform(0.6, 1)) for t in np.linspace(0, 2 * math.pi, 14)[:-1]]

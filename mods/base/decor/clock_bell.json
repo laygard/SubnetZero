@@ -1,0 +1,8 @@
+{
+  "id": "base:clock_bell",
+  "nameKey": "prop.clock_bell",
+  "model": "assets/props/clock_bell.glb",
+  "size": [0.342, 0.5, 0.193],
+  "health": 25,
+  "material": "metal"
+}

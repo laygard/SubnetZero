@@ -1,0 +1,8 @@
+{
+  "id": "base:crate_army",
+  "nameKey": "prop.crate_army",
+  "model": "assets/props/crate_army.glb",
+  "size": [0.816, 0.3, 0.538],
+  "health": 60,
+  "material": "wood"
+}
