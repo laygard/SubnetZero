@@ -57,8 +57,8 @@ def finishes(black):
         m["magazine"] = surface("polymer", (0.026, 0.022, 0.020), 0.55, 0.0, 0.5, (0.09, 0.08, 0.075), bump=0.00009, bump_scale=1200, rounding=0.0006, touch=0.6)
     else:
         # Laminated birch below thick reddish varnish
-        m["wood"] = surface("wood", (0.205, 0.052, 0.014), 0.30, 0.0, 0.45, (0.40, 0.20, 0.09), (dark_oak, 42.0, 0.09), bump=0.00010, pattern="rings", **oil)
-        m["grip"] = surface("wood", (0.18, 0.044, 0.012), 0.32, 0.0, 0.45, (0.38, 0.18, 0.08), (dark_oak, 46.0, 0.10), bump=0.00010, pattern="rings", **oil)
+        m["wood"] = surface("wood", (0.125, 0.043, 0.017), 0.34, 0.0, 0.45, (0.24, 0.125, 0.062), (dark_oak, 42.0, 0.09), bump=0.00010, pattern="rings", **oil)
+        m["grip"] = surface("wood", (0.110, 0.037, 0.015), 0.36, 0.0, 0.45, (0.22, 0.11, 0.055), (dark_oak, 46.0, 0.10), bump=0.00010, pattern="rings", **oil)
     return m
 
 
@@ -107,6 +107,12 @@ def common(parts, m, black):
         keep(parts[part])
     # The stamps in the floor of the magazine stand out too far in the source and look like teeth from the side.
     shift(parts["Cube.006"], 0, -0.0019, 0.0012)
+    # In the source the front sight ends 5 mm below the rear one: seen along the barrel the notch would be empty.
+    for part in ("Circle.017", "Circle.018", "Circle.019"):
+        for vertex in parts[part].data.vertices:
+            vertex.co.z += 0.0051 * min(1.0, max(0.0, (vertex.co.z - 0.068) / 0.0145))
+            if part == "Circle.019":
+                vertex.co.x *= 0.62
     # Steel plate at the end of the stock, black rubber at the plastic one
     paint(parts["Plane.010"], m["rubber" if black else "receiver"], lambda p, n: p.y < -0.2 and n.y < -0.85)
     # Bore, seen from the front

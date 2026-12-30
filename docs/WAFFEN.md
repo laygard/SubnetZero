@@ -30,8 +30,8 @@ Erzeugt mit `dotnet run -c Release --project tests/SubnetZero.Tests -- --balance
 | Stingray 5 | 2200 | 26 | 0.28 s | 0.35 s | 25 % | 24 % | 45 % |
 | Owl A1 | 1800 | 29 | 0.29 s | 0.29 s | 23 % | 24 % | 50 % |
 | Jackdaw B2 | 2100 | 27 | 0.25 s | 0.33 s | 23 % | 23 % | 50 % |
-| Kestrel R5 | 2700 | 31 | 0.27 s | 0.27 s | 24 % | 22 % | – |
-| Boar R7 | 2900 | 36 | 0.20 s | 0.20 s | 21 % | 26 % | 51 % |
+| Kestrel R5 | 2900 | 31 | 0.27 s | 0.27 s | 24 % | 22 % | – |
+| Boar R7 | 2700 | 36 | 0.20 s | 0.20 s | 21 % | 26 % | 51 % |
 | Nightjar S4 | 3000 | 30 | 0.29 s | 0.29 s | 24 % | 23 % | 46 % |
 | Crane B3 | 2500 | 31 | 0.47 s | 0.47 s | 22 % | 20 % | 50 % |
 | Sparrowhawk V8 | 3300 | 32 | 0.30 s | 0.30 s | 22 % | 24 % | 50 % |

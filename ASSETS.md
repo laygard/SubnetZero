@@ -140,6 +140,10 @@ Commits of the copies: https://github.com/AnthonE/Gates `907e281edcfcb2e96b323cd
 | [Glass Break](https://freesound.org/people/unfa/sounds/221528/) | unfa | https://github.com/Leonxlnx/issen, commit `20b3fdd4a235d4bf1df8492d7f7a745d119418c3`, `audio/CREDITS.md` |
 | [Glass Shattering and Falling](https://freesound.org/people/221Beimesche/sounds/336425/) | 221Beimesche | the same |
 
+## Rifles after a high-poly model
+
+`rifle_heavy*` and `rifle_heavy_scoped*` in `mods/base/assets/weapons` start from the shapes of [High-poly AK-47](https://opengameart.org/content/high-poly-ak-47) by Lamoot, released as CC0 1.0 (file `highpoly_ak47.blend`, seen 2026-12-30). `tools/assets/weapons_wood_rifles.py` reduces them, turns faces around that look inwards, moves the front sight up to the line of the rear one and adds finishes, engraving, muzzles, scope mount and bore. The source has no textures, and no maker, name or marking of a real product is part of our models. The sounds of `rifle_heavy_scoped` are made from those of `rifle_heavy` by `weapon_sound_variants.py`. All other firearms are own drawings.
+
 ## Body of the figures
 
 `tools/assets/human_prepare.py` makes `human.npz` from the free base mesh of MakeHuman. Only data that the project releases as CC0 1.0 is read (`LICENSE.md`, part C, and `LICENSE.ASSETS.md` there), all from the folder `src/mpfb/data`:

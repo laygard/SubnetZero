@@ -46,10 +46,20 @@ internal static class ItemNetTests
         TestPlayer b = match.Join("B");
         match.Run(0.5);
         Check.That(a.Client.IsAttacker == true && b.Client.IsAttacker == false, $"sides {a.Client.IsAttacker}, {b.Client.IsAttacker}");
+        foreach ((string attackers, string defenders) in new[] { ("base:rifle_heavy", "base:rifle_allround"), ("base:rifle_heavy_scoped", "base:rifle_scoped") })
+        {
+            Check.That(sided.Any(weapon => weapon.Id == attackers && weapon.Side == "attackers") && sided.Any(weapon => weapon.Id == defenders && weapon.Side == "defenders"), $"{attackers} against {defenders}");
+        }
+
         a.Client.Buy("base:rifle_allround");
-        b.Client.Buy("base:rifle_allround");
+        b.Client.Buy("base:rifle_heavy");
         match.Run(0.3);
         Check.That(a.Client.State.Primary.IsEmpty && Notices(a).Contains("shop.other_side"), "only for defenders");
+        Check.That(b.Client.State.Primary.IsEmpty && Notices(b).Contains("shop.other_side"), "only for attackers");
+        a.Client.Buy("base:rifle_heavy");
+        b.Client.Buy("base:rifle_allround");
+        match.Run(0.3);
+        Check.That(Holds(a) == "base:rifle_heavy", Holds(a));
         Check.That(Holds(b) == "base:rifle_allround", Holds(b));
     }
 
