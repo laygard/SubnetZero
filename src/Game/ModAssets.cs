@@ -803,6 +803,7 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
 
     /// <summary>Pictures that several models have in common, such as those of the gloves. Models are read by several threads.</summary>
     private readonly ConcurrentDictionary<string, Lazy<Texture2D?>> m_Shared = [];
+    private readonly ThreadShared m_SharedHeld = new();
 
     /// <summary>
     /// A picture in a model whose name is a file of a mod, such as "base:assets/characters/gloves_albedo.ktx2", only stands for that file.
@@ -816,7 +817,7 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
         for (int i = 0; i < Math.Min(images.Count, textures.Count); i++)
         {
             string name = images[i].AsGodotDictionary().TryGetValue("name", out Variant text) ? text.AsString() : "";
-            if (content.Exists(name) && m_Shared.GetOrAdd(name, file => new Lazy<Texture2D?>(() => ReadTexture(file))).Value is Texture2D picture)
+            if (content.Exists(name) && m_Shared.GetOrAdd(name, file => new Lazy<Texture2D?>(() => ReadTexture(file) is Texture2D read ? m_SharedHeld.Hold(read) : null)).Value is Texture2D picture)
             {
                 large[textures[i]] = picture;
             }

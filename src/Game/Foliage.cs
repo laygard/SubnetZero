@@ -148,6 +148,7 @@ public static class Foliage
     /// <summary>Models are prepared by several threads at once while a map loads, so nobody touches this without the lock.</summary>
     private static readonly Dictionary<(bool Picture, bool Weeds, bool Relief), Shader> m_Shaders = [];
     private static readonly System.Threading.Lock m_ShadersLock = new();
+    private static readonly ThreadShared m_ShadersHeld = new();
 
     public static bool Knows(string name) => name is Leaves or Fronds or Weeds;
 
@@ -186,7 +187,7 @@ public static class Foliage
                 // Smooth edges come from the samples of MSAA, which only the two real renderers mix by opacity.
                 bool smooth = picture && RenderingServer.GetCurrentRenderingMethod() != "gl_compatibility";
                 string defines = (picture ? "#define PICTURE\n" : "") + (weeds ? "#define WEEDS\n" : "") + (relief ? $"#define RELIEF\n#define SHADOW_SPARE {(AutoTest.Switch("--no-leaf-shadows") ? "1.0" : "0.5")}\n" : "") + (AutoTest.Switch("--no-leaves") ? "#define HIDDEN\n" : "") + (smooth ? "#define SMOOTH_EDGES\n" : "");
-                m_Shaders[(picture, weeds, relief)] = shader = new Shader { Code = Code.Replace("{0}", smooth ? ", alpha_to_coverage" : "").Replace("{1}", defines) };
+                m_Shaders[(picture, weeds, relief)] = shader = m_ShadersHeld.Hold(new Shader { Code = Code.Replace("{0}", smooth ? ", alpha_to_coverage" : "").Replace("{1}", defines) });
             }
 
             return shader;

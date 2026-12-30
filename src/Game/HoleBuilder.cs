@@ -41,14 +41,15 @@ internal sealed partial class HoleBuilder
     /// <summary>Corners of the edge from one tear in sheet metal to the next.</summary>
     private const int PetalPoints = 4;
 
-    private static readonly StandardMaterial3D m_Solid = new() { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 0.95f, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
-    private static readonly StandardMaterial3D m_Steel = new() { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 0.42f, Metallic = 0.75f, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
-    private static readonly StandardMaterial3D m_Bare = new() { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 0.5f, Metallic = 0.6f };
-    private static readonly StandardMaterial3D m_Stain = new()
+    private static readonly ThreadShared m_Held = new();
+    private static readonly StandardMaterial3D m_Solid = m_Held.Hold(new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 0.95f, CullMode = BaseMaterial3D.CullModeEnum.Disabled });
+    private static readonly StandardMaterial3D m_Steel = m_Held.Hold(new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 0.42f, Metallic = 0.75f, CullMode = BaseMaterial3D.CullModeEnum.Disabled });
+    private static readonly StandardMaterial3D m_Bare = m_Held.Hold(new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 0.5f, Metallic = 0.6f });
+    private static readonly StandardMaterial3D m_Stain = m_Held.Hold(new StandardMaterial3D
     {
         VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 1, SpecularMode = BaseMaterial3D.SpecularModeEnum.Disabled,
         Transparency = BaseMaterial3D.TransparencyEnum.Alpha, CullMode = BaseMaterial3D.CullModeEnum.Disabled, RenderPriority = MarkLayer.PaintedOrder,
-    };
+    });
 
     private readonly Breach m_Breach;
     private readonly BreachStage m_Stage;
