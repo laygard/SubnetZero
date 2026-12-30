@@ -482,7 +482,7 @@ public static class WeaponHandling
             return;
         }
 
-        bool wanted = input.Buttons.HasFlag(InputButtons.Reload) || slot.Magazine == 0;
+        bool wanted = input.Buttons.HasFlag(InputButtons.Reload) || (slot.Magazine == 0 && !state.ReloadWaits);
         if (wanted && state.CooldownTicks == 0 && slot.Magazine < size && slot.Reserve > (loses ? slot.Magazine : 0))
         {
             // A last magazine with fewer rounds than the one in the weapon stays in the pouch.

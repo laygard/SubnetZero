@@ -159,7 +159,7 @@ internal static class MessageFormat
         .Float(state.Modifiers.Speed).Float(state.Modifiers.Gravity).Float(state.Modifiers.Jump).Byte(state.Modifiers.AirJumps).Byte(state.AirJumpsUsed)
         .Byte(state.ActiveSlot).UShort(state.CooldownTicks).UShort(state.ReloadTicks).Float(state.RecoilShots).Byte(state.BurstLeft).UShort(state.SpinTicks)
         .Float(state.RecoilOffset.X).Float(state.RecoilOffset.Y).Float(state.RecoilGoal.X).Float(state.RecoilGoal.Y).Short(state.RecoilWait).Float(state.Heat).Float(state.AimShare)
-        .Float(state.ShieldRaised).Byte((byte)((state.ShieldLowered ? 1 : 0) | (state.ShieldKeyHeld ? 2 : 0) | (water ? 4 : 0)))
+        .Float(state.ShieldRaised).Byte((byte)((state.ShieldLowered ? 1 : 0) | (state.ShieldKeyHeld ? 2 : 0) | (water ? 4 : 0) | (state.ReloadWaits ? 8 : 0)))
         .Byte(state.Primary.Weapon).Short(state.Primary.Magazine).Short(state.Primary.Reserve).Byte(state.Primary.Mode)
         .Byte(state.Secondary.Weapon).Short(state.Secondary.Magazine).Short(state.Secondary.Reserve).Byte(state.Secondary.Mode)
         .Byte(state.Melee.Weapon).Byte((byte)state.Melee.Magazine)
@@ -211,7 +211,7 @@ internal static class MessageFormat
         state.AimShare = reader.Float();
         state.ShieldRaised = reader.Float();
         byte shield = reader.Byte();
-        (state.ShieldLowered, state.ShieldKeyHeld) = ((shield & 1) != 0, (shield & 2) != 0);
+        (state.ShieldLowered, state.ShieldKeyHeld, state.ReloadWaits) = ((shield & 1) != 0, (shield & 2) != 0, (shield & 8) != 0);
         state.Primary = new WeaponSlot(reader.Byte(), reader.Short(), reader.Short(), reader.Byte());
         state.Secondary = new WeaponSlot(reader.Byte(), reader.Short(), reader.Short(), reader.Byte());
         state.Melee = new WeaponSlot(reader.Byte(), reader.Byte(), 0);

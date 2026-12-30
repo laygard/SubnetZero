@@ -212,9 +212,9 @@ public sealed partial class ViewModel : Node3D
         Walk(state, delta, loose, ref position, ref turn);
         Sway(frame.Look, delta, loose, ref position, ref turn);
         Kick(delta, ref position, ref turn);
-        // With a shield the weapon is reloaded behind it, where the other hand can reach it.
+        // Until the shield is at the side the weapon goes behind it, where the other hand can reach it.
         float cover = Beside is null ? 0 : LeavesShield(state, frame);
-        position += (Beside ?? Vector3.Zero) + (new Vector3(-0.17f, -0.02f, 0.14f) * cover);
+        position += (Beside ?? Vector3.Zero) + (new Vector3(-0.17f, -0.02f, 0.14f) * (cover * state.ShieldRaised));
         m_AtWeapon = cover;
         float raise = m_Raise * m_Raise;
         position.Y -= raise * 0.3f;

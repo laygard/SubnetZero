@@ -97,6 +97,9 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
 
     /// <summary>With a shield a bot goes up to this distance, because its pistol is weak further away.</summary>
     private const float ShieldApproach = 7;
+
+    /// <summary>Further than this nobody gets while reloading beside a shield.</summary>
+    private const float CoverMeters = 6;
     private const float ForgetSeconds = 6;
     private const float StuckSeconds = 0.7f;
     private const float LongestIdleSeconds = 6;
@@ -140,6 +143,10 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
     private Vector3 m_Center;
     private Vector3 m_StoodPosition;
     private double m_JumpUntil;
+
+    /// <summary>Where the opponent cannot see a bot whose shield is down for reloading, or null if there is nothing like that nearby.</summary>
+    private Vector3? m_Cover;
+    private bool m_CoverSearched;
     private double m_WatchUntil;
     private float m_WatchYaw;
     private double m_CrouchUntil;
@@ -182,6 +189,7 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         m_Started = false;
         m_GrenadeUntil = 0;
         m_StuckCount = 0;
+        (m_Cover, m_CoverSearched) = (null, false);
     }
 
     /// <summary>Shots and explosions make bots curious.</summary>
@@ -223,6 +231,11 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         }
 
         Weapon weapon = weapons[state.Active.Weapon];
+        if (m_CoverSearched && !ReloadsBesideShield(state))
+        {
+            LeaveCover(time);
+        }
+
         BotEnemy? enemy = view.Blind ? null : ChooseTarget(view, state);
         if (enemy is not null && time - m_StoodSince > LongestStandSeconds * 1.5 && Vector3.Distance(state.Position, m_StoodPosition) <= 1)
         {
@@ -244,7 +257,9 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         {
             // Lowered it is quicker to walk with.
             bool danger = enemy is not null || view.Blind || time - m_LastSeenAt < ShieldRaisedSeconds;
-            command = command with { Buttons = command.Buttons | (danger == state.ShieldLowered ? InputButtons.Shield : InputButtons.None) };
+            // During a reload the key breaks it off. That is only worth it with rounds left to shoot with.
+            bool changes = danger == state.ShieldLowered && (state.ReloadTicks == 0 || (danger && state.Active.Magazine > 0));
+            command = command with { Buttons = command.Buttons | (changes ? InputButtons.Shield : InputButtons.None) };
         }
 
         if (state.Swims)
@@ -366,7 +381,12 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         {
             buttons |= Towards(state, enemy.Position);
         }
-        else if (ShieldHandling.Of(state, weapons) is not null && distance > ShieldApproach)
+        else if (ReloadsBesideShield(state) && StepToCover(state, enemy, time) is Vector3 cover)
+        {
+            m_CrouchUntil = 0;
+            buttons |= Towards(state, cover);
+        }
+        else if (ShieldHandling.Of(state, weapons) is not null && distance > ShieldApproach && state.ReloadTicks == 0)
         {
             buttons |= Towards(state, enemy.Position);
         }
@@ -406,6 +426,74 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         }
 
         return new BotCommand(buttons, m_Yaw, m_Pitch, slot);
+    }
+
+    private bool ReloadsBesideShield(in PlayerState state) => state.ReloadTicks > 0 && ShieldHandling.Of(state, weapons) is not null;
+
+    /// <summary>Next corner on the way out of sight while the shield is down, or null if nothing is near enough.</summary>
+    private Vector3? StepToCover(in PlayerState state, in BotEnemy enemy, double time)
+    {
+        // Arrived and still in sight: the opponent has moved, so another place is needed.
+        bool arrived = m_Cover is not null && m_Path is not null && m_Corner >= m_Path.Count && time >= m_NextPath;
+        if (!m_CoverSearched || arrived)
+        {
+            m_CoverSearched = true;
+            m_Cover = FindCover(state, enemy);
+            if (m_Cover is not null)
+            {
+                (m_Destination, m_Path, m_NextPath) = (m_Cover, null, time);
+            }
+        }
+
+        if (m_Cover is null || (m_Path is null && m_Destination != m_Cover))
+        {
+            return null;
+        }
+
+        WantsPath |= m_Path is null && time >= m_NextPath;
+        // The last step is what counts here, half a meter earlier the bot is still in sight.
+        while (m_Path is not null && m_Corner < m_Path.Count
+            && Vector3.Distance(m_Path[m_Corner] with { Y = state.Position.Y }, state.Position) < (m_Corner + 1 < m_Path.Count ? CornerReached : 0.12f))
+        {
+            m_Corner++;
+        }
+
+        return m_Path is not null && m_Corner < m_Path.Count ? m_Path[m_Corner] : null;
+    }
+
+    private Vector3? FindCover(in PlayerState state, in BotEnemy enemy)
+    {
+        Vector3 from = state.Position;
+        Vector3 eye = enemy.Position + new Vector3(0, PlayerState.StandingHeight - PlayerState.EyeBelowTop, 0);
+        var chest = new Vector3(0, PlayerState.StandingHeight * 0.6f, 0);
+        var head = new Vector3(0, PlayerState.StandingHeight * 0.92f, 0);
+        // With a little room, because neither of the two stands still.
+        Vector3 way = from - enemy.Position;
+        Vector3 aside = new Vector3(way.Z, 0, -way.X) * (0.5f / MathF.Max(0.1f, new Vector2(way.X, way.Z).Length()));
+        foreach (Vector3 place in m_Grid.Places
+            .Where(place => place.Y > DryFrom && MathF.Abs(place.Y - from.Y) < 1.5f && Vector3.DistanceSquared(place, from) < CoverMeters * CoverMeters)
+            .OrderBy(place => Vector3.DistanceSquared(place, from)))
+        {
+            if (IsHidden(eye - aside, place) && IsHidden(eye + aside, place))
+            {
+                return place;
+            }
+        }
+
+        return null;
+
+        bool IsHidden(Vector3 viewer, Vector3 place) => !m_Map.IsFreeLine(viewer, place + chest - viewer) && !m_Map.IsFreeLine(viewer, place + head - viewer);
+    }
+
+    /// <summary>The weapon is loaded, so the usual plans count again.</summary>
+    private void LeaveCover(double time)
+    {
+        if (m_Cover is not null)
+        {
+            (m_Path, m_Destination, m_NextPath) = (null, null, time);
+        }
+
+        (m_Cover, m_CoverSearched) = (null, false);
     }
 
     /// <summary>Next corner on the way to a place that has to be held, or null if the bot is there already or knows no way.</summary>
@@ -595,6 +683,13 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
             }
 
             (m_CenterUntil, m_Path, m_NextPath) = (0, null, time);
+        }
+
+        if (m_Cover is not null && m_Path is not null && m_Corner >= m_Path.Count)
+        {
+            // Out of sight, and the shield is still down.
+            (m_PlaceSince, m_ProgressAt, m_ProgressPosition) = (time, time, state.Position);
+            return KeepWatch(state, buttons, slot, time, delta);
         }
 
         if (m_Path is null || m_Corner >= m_Path.Count)

@@ -42,6 +42,7 @@
     "raiseSeconds": 0.35,
     "raisedSpeed": 0.72,
     "loweredSpeed": 0.9,
+    "reloadSpeed": 0.55,
     "raisedSpread": 1.4,
     "blastShare": 0.35,
     "push": 6

@@ -110,6 +110,115 @@ public static class ShieldTests
     }
 
     [Test]
+    public static void ReloadingTakesTheShieldDown()
+    {
+        using TestMatch match = new(TestMatch.Defaults);
+        (TestPlayer a, TestPlayer b, IScriptPlayer shooter, IScriptPlayer carrier) = FaceToFace(match, 5);
+        shooter.Give(Rifle);
+        carrier.Give(Id);
+        match.Run(0.8);
+        void Press(InputButtons buttons)
+        {
+            // Into the air, the other one is still needed.
+            (b.Buttons, b.Pitch) = (buttons, 1.2f);
+            match.Run(0.1);
+            (b.Buttons, b.Pitch) = (InputButtons.None, 0);
+        }
+
+        float raised = WeaponHandling.SpeedFactor(b.Client.State, m_Weapons);
+        Press(InputButtons.Fire);
+        match.Run(0.3);
+        int left = b.Client.State.Secondary.Magazine;
+        Press(InputButtons.Reload);
+        match.Run(0.5);
+        Check.That(b.Client.State is { ReloadTicks: > 0, ShieldRaised: 0, ShieldLowered: false }, "down while reloading");
+        Check.That(a.Client.GetRemotePlayers().Single().Shield.Raised < 0.01f, "others see that");
+        Check.That(WeaponHandling.SpeedFactor(b.Client.State, m_Weapons) < raised * 0.85f, "and slower than behind the shield");
+
+        Press(InputButtons.Shield);
+        match.Run(0.5);
+        Check.That(b.Client.State is { ReloadTicks: 0, ShieldRaised: 1 } && b.Client.State.Secondary.Magazine == left, "its key breaks the reload off and raises it");
+
+        Press(InputButtons.Reload);
+        match.RunUntil(() => b.Client.State.ReloadTicks == 0, 5, "the reload ends");
+        match.Run(0.6);
+        Check.That(b.Client.State.ShieldRaised == 1 && b.Client.State.Secondary.Magazine > left, "it comes back by itself");
+        Check.That(b.Client.Health == 100, "nobody has shot yet");
+
+        Press(InputButtons.Fire);
+        match.Run(0.3);
+        Press(InputButtons.Reload);
+        match.Run(0.4);
+        a.Buttons = InputButtons.Fire;
+        match.Run(0.3);
+        a.Buttons = InputButtons.None;
+        match.Run(0.1);
+        Check.That(b.Client.Health < 100, $"bullets hurt meanwhile, {b.Client.Health}");
+        Check.That(b.Client.LargestCorrection < 0.001f, $"client and server agree, {b.Client.LargestCorrection}");
+    }
+
+    [Test]
+    public static void AnEmptyPistolWaitsAfterTheShieldWasWanted()
+    {
+        var movement = new MovementSettings();
+        PlayerState state = default;
+        WeaponHandling.Equip(ref state, m_Weapons, m_Weapons.NumberOf(Id), byte.MaxValue);
+        uint sequence = 0;
+        void Run(double seconds, InputButtons buttons = InputButtons.None)
+        {
+            for (int i = 0; i < seconds * 64; i++)
+            {
+                WeaponHandling.Step(ref state, new PlayerInput(++sequence, buttons, 0, 0, sequence, 0), m_Weapons, movement, 64);
+            }
+        }
+
+        state.Secondary = state.Secondary with { Magazine = 0 };
+        Run(0.5);
+        Check.That(state is { ReloadTicks: > 0, ShieldRaised: 0 }, "reloads by itself");
+        Run(0.05, InputButtons.Shield);
+        Run(1);
+        Check.That(state is { ReloadTicks: 0, ShieldRaised: 1 }, "stays behind the shield");
+        Run(0.05, InputButtons.Fire);
+        Check.That(state.ReloadTicks > 0, "the trigger asks for rounds again");
+    }
+
+    [Test]
+    public static void BotsReloadBehindCover()
+    {
+        // A wall two meters beside the bot.
+        GameMap map = GameMap.Parse("cover", """{ "boxes": [ { "center": [0, -0.5, 0], "size": [40, 1, 40], "material": "floor" }, { "center": [4, 1.5, -2], "size": [4, 3, 0.4], "material": "concrete" } ], "spawns": [ { "position": [0, 0, 0], "yaw": 0 } ] }""");
+        var movement = new MovementSettings();
+        var enemy = new BotEnemy(7, new Vector3(0, 0, -10), false);
+        for (int seed = 1; seed <= 6; seed++)
+        {
+            var brain = new BotBrain(new NavGrid(map), map, m_Weapons, BotSkill.Levels[1], seed);
+            PlayerState state = new() { Modifiers = MovementModifiers.None };
+            WeaponHandling.Equip(ref state, m_Weapons, m_Weapons.NumberOf(Id), byte.MaxValue);
+            state.Position = new Vector3(1, 0.001f, 0);
+            state.Secondary = state.Secondary with { Magazine = 0 };
+            bool hidden = false, broke = false;
+            uint tick = 0;
+            for (double time = 1; time < 6 && !(tick > 10 && state.ReloadTicks == 0); time += 1 / 64.0)
+            {
+                bool seen = map.IsFreeLine(enemy.Position + new Vector3(0, 1.65f, 0), state.EyePosition - enemy.Position - new Vector3(0, 1.65f, 0));
+                hidden |= !seen;
+                BotCommand command = brain.Think(new BotView(time, state, seen ? [enemy] : [], false));
+                if (brain.WantsPath)
+                {
+                    brain.SearchPath(state, time);
+                }
+
+                var input = new PlayerInput(++tick, command.Buttons, command.Yaw, command.Pitch, tick, command.Slot);
+                PlayerMovement.Step(ref state, input, map, movement, 1 / 64f, WeaponHandling.SpeedFactor(state, m_Weapons));
+                broke |= state.ReloadTicks > 0 && command.Buttons.HasFlag(InputButtons.Shield);
+                WeaponHandling.Step(ref state, input, m_Weapons, movement, 64);
+            }
+
+            Check.That(hidden && !broke && state.Secondary.Magazine > 0, $"out of sight and loaded, seed {seed}: {state.Position}, hidden {hidden}, broken off {broke}");
+        }
+    }
+
+    [Test]
     public static void ABlowPushesAway()
     {
         using TestMatch match = new(TestMatch.Defaults);

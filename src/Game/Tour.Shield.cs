@@ -65,6 +65,12 @@ internal sealed partial class Tour
         Step(0.4, () => m_Poser!.Buttons = InputButtons.None);
         Around("reload", 150, 1.5f, 2);
         Step(2.5, () => { });
+        Step(0.3, () => m_Poser!.Buttons = InputButtons.Fire);
+        Step(0.2, () => m_Poser!.Buttons = InputButtons.None);
+        Step(0.3, () => m_Poser!.Buttons = InputButtons.Reload);
+        Step(0.1, () => m_Poser!.Buttons = InputButtons.None);
+        Around("reload-front", 25);
+        Step(2.5, () => { });
 
         // Shield and hits belong together at every size.
         foreach ((string name, float size) in new[] { ("giant", 2f), ("dwarf", 0.45f) })
