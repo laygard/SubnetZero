@@ -18,7 +18,7 @@ internal sealed partial class Tour
         void WaitFor(Func<GameClient, bool> what) => Step(0, () => (m_WaitFor, m_Patience) = (what, 90));
 
         static List<PlayerSnapshot> Coming(GameClient client) => [.. client.GetRemotePlayers().Where(player => player.Alive && player.Team == Attackers).OrderBy(player => player.PlayerId)];
-        static MarkerMessage? Leader(GameClient client) => client.Markers.FirstOrDefault(marker => marker.Label.EndsWith("waves.boss", StringComparison.Ordinal));
+        static MarkerMessage? Leader(GameClient client) => client.Markers.FirstOrDefault(marker => marker.Label.EndsWith(".boss", StringComparison.Ordinal));
 
         // In every picture anew, they never stand still.
         void Follow(Func<GameClient, PlayerSnapshot?> who, float distance, float height) => m_Always = () =>

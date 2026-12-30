@@ -13,7 +13,7 @@
   "settings": [
     { "id": "waves", "main": true, "nameKey": "setting.waves", "default": 10, "min": 0, "max": 100 },
     { "id": "waves_enemies", "main": true, "nameKey": "setting.waves_enemies", "default": 4, "min": 1, "max": 50 },
-    { "id": "waves_growth", "main": true, "nameKey": "setting.waves_growth", "default": 20, "min": 0, "max": 200 },
+    { "id": "waves_growth", "nameKey": "setting.waves_growth", "default": 20, "min": 0, "max": 200 },
     { "id": "waves_tries", "main": true, "nameKey": "setting.waves_tries", "default": 3, "min": 1, "max": 20 },
     { "id": "waves_helpers", "main": true, "nameKey": "setting.waves_helpers", "default": 0, "min": 0, "max": 15 },
     { "id": "waves_at_once", "nameKey": "setting.waves_at_once", "default": 12, "min": 1, "max": 31 },
