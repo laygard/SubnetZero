@@ -57,6 +57,9 @@ public sealed partial class FigureHold : SkeletonModifier3D
     /// <summary>The player reloads at the moment.</summary>
     public bool Reloading { get; set; }
 
+    /// <summary>Factor for the time of a reload, see <see cref="Core.MovementSettings.ReloadTime"/>.</summary>
+    public float ReloadTime { get; set; } = 1;
+
     public HandMoves? Moves => m_Moves;
 
     /// <summary>What the right arm strikes with a blade or a tool.</summary>
@@ -222,7 +225,7 @@ public sealed partial class FigureHold : SkeletonModifier3D
         else
         {
             m_ReloadAge = m_ReloadAge < 0 ? 0 : m_ReloadAge + delta;
-            m_Share = FixedReload ?? Mathf.Min(1, m_ReloadAge / m_Weapon.ReloadSeconds);
+            m_Share = FixedReload ?? Mathf.Min(1, m_ReloadAge / (m_Weapon.ReloadSeconds * ReloadTime));
             // Nobody tells whether the weapon was empty, so the whole movement is shown.
             m_Moves.Reload(m_Share, true, new Vector3(-0.2f, -0.3f, 0.12f));
         }

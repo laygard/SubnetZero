@@ -12,7 +12,11 @@ namespace SubnetZero.Game;
 /// <param name="Alpha">Share of the current tick that has already passed.</param>
 /// <param name="Look">How far the view has turned since the last frame (yaw, pitch), without the recoil.</param>
 /// <param name="Hidden">Nothing is held, for example after death or as an object.</param>
-public readonly record struct ViewFrame(PlayerState State, Weapon Weapon, int TickRate, float Alpha, Vector2 Look, bool Hidden, float Tactical = 0);
+public readonly record struct ViewFrame(PlayerState State, Weapon Weapon, int TickRate, float Alpha, Vector2 Look, bool Hidden, MovementSettings? Rules = null)
+{
+    /// <summary>How long the reload takes that is going on.</summary>
+    public float ReloadTicks => Mathf.Max(1, WeaponHandling.ReloadTicksOf(Weapon, State.Active.Magazine, Rules ?? new MovementSettings(), TickRate));
+}
 
 /// <summary>
 /// The own weapon with both arms. All movement is calculated here from the state of the player, there are no clips.
@@ -444,7 +448,7 @@ public sealed partial class ViewModel : Node3D
             return;
         }
 
-        float total = Mathf.Max(1, WeaponHandling.ReloadTicksOf(weapon, state.Active.Magazine, frame.Tactical, frame.TickRate));
+        float total = frame.ReloadTicks;
         float now = Mathf.Clamp(1 - ((state.ReloadTicks - frame.Alpha) / total), 0, 1);
         // The pouches are below the picture, whatever the weapon does.
         m_Moves.Reload(now, empty, Eyes * (weapon.Slot == 2 ? new Vector3(-0.12f, -0.52f, -0.2f) : new Vector3(-0.16f, -0.62f, -0.26f)));
@@ -474,7 +478,7 @@ public sealed partial class ViewModel : Node3D
             return 0;
         }
 
-        float total = Mathf.Max(1, WeaponHandling.ReloadTicksOf(frame.Weapon, state.Active.Magazine, frame.Tactical, frame.TickRate));
+        float total = frame.ReloadTicks;
         return FromShield(Mathf.Clamp(1 - ((state.ReloadTicks - frame.Alpha) / total), 0, 1));
     }
 

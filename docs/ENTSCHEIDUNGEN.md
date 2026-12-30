@@ -2,6 +2,12 @@
 
 Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 
+## Phase 18: Version 0.16.0
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Nachladezeit | Regel in Prozent, 50 bis 200, normal 90. Die Werte der Waffen bleiben, wie sie sind. Hände, Klang und Anzeige richten sich danach | Wunsch des Besitzers: etwas kürzer und einstellbar. Als Regel des Hosts gilt sie für alle gleich, und das Verhältnis der Waffen zueinander bleibt. |
+
 ## Phase 17: Version 0.15.0
 
 | Thema | Entscheidung | Grund |

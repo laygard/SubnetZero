@@ -58,6 +58,7 @@ internal static class ExampleConfig
             (nameof(GameSettings.FunnyHitsDamage), "Percent of the usual damage that is left with it."),
             (nameof(GameSettings.FunnyHitsSeconds), "How long one of these effects lasts."),
             (nameof(GameSettings.HeadshotOnly), "Bullets only hurt at the head."),
+            (nameof(GameSettings.ReloadTime), "Percent of the time that each weapon names for reloading, 50 to 200."),
             (nameof(GameSettings.TacticalReload), "Rounds left in a dropped magazine are lost, and an empty weapon takes a little longer to reload."),
             (nameof(GameSettings.EmptyReloadExtra), "With tacticalReload: how much longer an empty weapon takes, 0.12 is 12 percent."),
             (nameof(GameSettings.BreakableWalls), "Whether explosions open the walls that the map has marked for it."),

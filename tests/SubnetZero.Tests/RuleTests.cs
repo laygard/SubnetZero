@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -114,6 +115,32 @@ internal static class RuleTests
         match.Run(0.6);
         Check.That(a.Client.LargestCorrection < 0.1f, $"and predicts the higher speed correctly, {a.Client.LargestCorrection}");
         Check.That(b.Client.Status == ClientStatus.Connected, "nobody has to join again");
+    }
+
+    [Test]
+    public static void TheHostDecidesHowLongReloadingTakes()
+    {
+        Check.That(new GameSettings().ReloadTime == 90 && CommonRules.All.First(rule => rule.Id == "reload_time").Default == 90, "a little shorter than the weapons say");
+        foreach (int percent in new[] { 90, 50, 200 })
+        {
+            using var match = new TestMatch(TestMatch.Defaults with { Rules = new Dictionary<string, double> { ["reload_time"] = percent } });
+            TestPlayer a = match.Join("A");
+            match.RunUntil(() => a.Client.Alive, 3, "alive");
+            Check.That(a.Client.Session.Movement.ReloadTime == percent / 100f, $"the client knows it, got {a.Client.Session.Movement.ReloadTime}");
+            Check.That(match.Server.Describe().Match!.Changed.Any(entry => entry.Id == "reload_time") == (percent != 90), "whoever joins is told if it differs");
+            a.Buttons = InputButtons.Fire;
+            match.RunUntil(() => a.Client.State.Active.Magazine < a.Client.ActiveWeapon.Magazine, 2, "a shot");
+            a.Buttons = InputButtons.None;
+            match.Run(1);
+            int whole = a.Client.ActiveWeapon.Magazine;
+            a.Buttons = InputButtons.Reload;
+            match.RunUntil(() => a.Client.State.ReloadTicks > 0, 1, "reloading");
+            a.Buttons = InputButtons.None;
+            int expected = (int)MathF.Ceiling(a.Client.ActiveWeapon.ReloadSeconds * (percent / 100f) * a.Client.Session.TickRate);
+            Check.That(Math.Abs(a.Client.State.ReloadTicks - expected) <= 2, $"{percent} %: {a.Client.State.ReloadTicks} of {expected} ticks");
+            match.Run((expected / (double)a.Client.Session.TickRate) + 0.3);
+            Check.That(a.Client.State.Active.Magazine == whole && a.Client.State.ReloadTicks == 0, $"{percent} %: full again on both sides, {a.Client.State.Active}");
+        }
     }
 
     [Test]

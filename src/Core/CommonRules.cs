@@ -33,6 +33,7 @@ public static class CommonRules
         Rule("friendly_fire", 0, 0, 1, settings => settings.FriendlyFire ? 1 : 0, (settings, value) => settings with { FriendlyFire = value >= 0.5 }),
         Rule("balance_teams", 1, 0, 1, settings => settings.BalanceTeams ? 1 : 0, (settings, value) => settings with { BalanceTeams = value >= 0.5 }),
         Rule("headshot_only", 0, 0, 1, settings => settings.HeadshotOnly ? 1 : 0, (settings, value) => settings with { HeadshotOnly = value >= 0.5 }),
+        Rule("reload_time", m_Default.ReloadTime, 50, 200, settings => settings.ReloadTime, (settings, value) => settings with { ReloadTime = (float)value }),
         Rule("tactical_reload", 0, 0, 1, settings => settings.TacticalReload ? 1 : 0, (settings, value) => settings with { TacticalReload = value >= 0.5 }),
         Rule("grenades", m_Default.Grenades, 0, 8, settings => settings.Grenades, (settings, value) => settings with { Grenades = (int)value }),
         Rule("fall_damage", m_Default.FallDamage, 0, 10, settings => settings.FallDamage, (settings, value) => settings with { FallDamage = (float)value }),

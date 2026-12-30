@@ -890,7 +890,7 @@ public sealed partial class GameSession : Node3D
 
         bool hidden = !m_Client.Alive || m_Disguise is not null || HidesHands;
         ShowOwnShield(state, hidden, delta);
-        m_ViewModel.Update(new ViewFrame(state, m_Client.ActiveWeapon, m_Client.Session.TickRate, alpha, turned, hidden, m_Client.Session.Movement.TacticalReload), delta);
+        m_ViewModel.Update(new ViewFrame(state, m_Client.ActiveWeapon, m_Client.Session.TickRate, alpha, turned, hidden, m_Client.Session.Movement), delta);
         m_World.ShowBarrel(m_ViewModel.Muzzle, m_ViewModel.Heat, delta);
     }
 

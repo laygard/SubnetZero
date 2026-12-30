@@ -346,7 +346,7 @@ public static class WeaponHandling
             slot.Magazine = 1;
         }
 
-        UpdateReload(ref state, ref slot, weapon, input, tickRate, movement.TacticalReload);
+        UpdateReload(ref state, ref slot, weapon, input, tickRate, movement);
         UpdateAim(ref state, weapon, input, tickRate);
         Recoil.Step(ref state, weapon, tickRate);
         bool changesMode = input.Buttons.HasFlag(InputButtons.FireMode);
@@ -466,19 +466,19 @@ public static class WeaponHandling
         state.Zoomed = weapon.HasZoom && wanted && state.AimShare >= 1;
     }
 
-    /// <summary>How long a weapon with these rounds left takes. <paramref name="tactical"/>: <see cref="MovementSettings.TacticalReload"/>.</summary>
-    public static int ReloadTicksOf(Weapon weapon, int left, float tactical, int tickRate) =>
-        (int)MathF.Ceiling(weapon.ReloadSeconds * (tactical > 0 && left == 0 && DropsMagazine(weapon) ? 1 + tactical : 1) * tickRate);
+    /// <summary>How long a weapon with these rounds left takes under the rules of the match.</summary>
+    public static int ReloadTicksOf(Weapon weapon, int left, MovementSettings rules, int tickRate) =>
+        (int)MathF.Ceiling(weapon.ReloadSeconds * rules.ReloadTime * (rules.TacticalReload > 0 && left == 0 && DropsMagazine(weapon) ? 1 + rules.TacticalReload : 1) * tickRate);
 
     /// <summary>Whatever takes single rounds keeps those that are still inside.</summary>
     private static bool DropsMagazine(Weapon weapon) => weapon.ReloadStyle is ReloadStyle.Magazine or ReloadStyle.Belt;
 
     private static bool HasMagazine(Weapon weapon) => weapon.Magazine > 1 && !weapon.IsThrown && !weapon.IsGrenade;
 
-    private static void UpdateReload(ref PlayerState state, ref WeaponSlot slot, Weapon weapon, in PlayerInput input, int tickRate, float tactical)
+    private static void UpdateReload(ref PlayerState state, ref WeaponSlot slot, Weapon weapon, in PlayerInput input, int tickRate, MovementSettings rules)
     {
         int size = state.Effects.SingleShot && HasMagazine(weapon) ? 1 : weapon.Magazine;
-        bool loses = tactical > 0 && DropsMagazine(weapon);
+        bool loses = rules.TacticalReload > 0 && DropsMagazine(weapon);
         if (state.ReloadTicks > 0)
         {
             if (--state.ReloadTicks == 0)
@@ -500,7 +500,7 @@ public static class WeaponHandling
         if (wanted && state.CooldownTicks == 0 && slot.Magazine < size && slot.Reserve > (loses ? slot.Magazine : 0))
         {
             // A last magazine with fewer rounds than the one in the weapon stays in the pouch.
-            state.ReloadTicks = (ushort)ReloadTicksOf(weapon, slot.Magazine, tactical, tickRate);
+            state.ReloadTicks = (ushort)ReloadTicksOf(weapon, slot.Magazine, rules, tickRate);
         }
     }
 

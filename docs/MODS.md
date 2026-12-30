@@ -103,7 +103,7 @@ Bei den mitgelieferten Modellen trennt `tools/assets/weapon_split.py` diese Teil
 | Feld | Bedeutung |
 |---|---|
 | `cycle` | `self` (Standard), `pump`, `bolt`, `lever` oder `none`. Bei den drei mittleren kommt die Hülse erst beim Durchladen heraus |
-| `reloadStyle` | Ablauf des Nachladens: `magazine` (Standard), `shells` (Patrone für Patrone), `cylinder`, `break`, `belt`, `front`. Die Dauer bleibt immer `reloadSeconds` |
+| `reloadStyle` | Ablauf des Nachladens: `magazine` (Standard), `shells` (Patrone für Patrone), `cylinder`, `break`, `belt`, `front`. Die Dauer kommt immer aus `reloadSeconds`, mal der Regel „Nachladezeit“ (normal 90 %) |
 | `cases` | Hülsen: `none`, `pistol`, `rifle`, `large`, `shell`. Ohne Angabe nach der Klasse |
 | `flash` | Größe des Mündungsfeuers, 1 wie bei einem Gewehr, 0 für keines |
 | `swing` | Nahkampf: `stab`, `slash`, `swing`, `chop`, `slap` |
@@ -194,7 +194,7 @@ Die Klasse `special` erscheint im Menü zusammen mit den Nahkampfwaffen. Beispie
 |---|---|
 | `shot` | Schuss, Schlag oder Wurf |
 | `shot_far` | Schuss aus der Ferne, wird ab 35 m eingeblendet und ersetzt `shot` ab 75 m. Darf fehlen |
-| `reload` | Nachladen, ein Ton über die ganze `reloadSeconds` |
+| `reload` | Nachladen, ein Ton über die ganze `reloadSeconds`. Das Spiel passt sein Tempo an die Regel „Nachladezeit“ an |
 | `dry` | Abzug ohne Munition. Darf fehlen |
 | `spin_up`, `spin_down` | Nur mit `spinUpSeconds`: Motor vom Anlaufen bis zum Ende des Feuers, danach das Auslaufen |
 

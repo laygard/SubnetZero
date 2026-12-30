@@ -184,7 +184,9 @@ public sealed partial class GameSession
         {
             // Often it was already going on when the replay begins.
             m_Handling.Stream = steps;
-            m_Handling.Play(Math.Max(0, weapon.ReloadSeconds - ((float)state.ReloadTicks / m_Client.Session.TickRate)));
+            float whole = WeaponHandling.ReloadTicksOf(weapon, state.Active.Magazine, m_Client.Session.Movement, m_Client.Session.TickRate);
+            m_Handling.PitchScale = weapon.ReloadSeconds * m_Client.Session.TickRate / Math.Max(1, whole);
+            m_Handling.Play(weapon.ReloadSeconds * Math.Max(0, 1 - (state.ReloadTicks / Math.Max(1, whole))));
         }
 
         m_KillCamReloads = reloads;
@@ -193,7 +195,7 @@ public sealed partial class GameSession
         ShowOwnShield(state, hidden: false, delta);
         // Sights in front of the eye would hide the victim, which is what this is about. The weapon only comes halfway up.
         PlayerState shown = state with { AimShare = state.AimShare * KillCamAim };
-        m_ViewModel.Update(new ViewFrame(shown, weapon, m_Client.Session.TickRate, 0, turned, Hidden: false), delta);
+        m_ViewModel.Update(new ViewFrame(shown, weapon, m_Client.Session.TickRate, 0, turned, Hidden: false, m_Client.Session.Movement), delta);
     }
 
     private void ShowReplayed(KillClipPlayback clip, in GameEvent item, IReadOnlyList<PlayerSnapshot> players)
