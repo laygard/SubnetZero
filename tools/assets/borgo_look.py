@@ -241,7 +241,9 @@ def gate(side):
 def parapet():
     """Balustrade on the edge of the hill, with the view over the valley."""
     z = 32.16
-    posts = [x for x in np.arange(-35.9, 36.2, 3.12) if not -14.3 < x < -8.7]
+    # It ends at both walls of the house that stands on the edge.
+    raster = np.arange(-35.9, 36.2, 3.12)
+    posts = [*(x for x in raster if x < -14.5), -14.2, -8.8, *(x for x in raster if x > -8.5)]
     turned = stones.moulded([(0, 0.09), (0.06, 0.06), (0.2, 0.115), (0.32, 0.1), (0.5, 0.05), (0.56, 0.085)], 1)
     for x in posts:
         mesh.box((x - 0.2, -0.05, z - 0.02), (x + 0.2, 1.02, z + 0.38), STUCCO, shade(STONE, random.uniform(0.9, 1.0)), 0.02, 0.7)
@@ -254,8 +256,9 @@ def parapet():
         if i % 3 == 1:
             mesh.box((p + 0.2, 0.15, z + 0.06), (q - 0.2, 0.8, z + 0.3), STUCCO, CREAM, 0, 0.9, ("-y", "+y"))
             continue
-        for k in range(7):
-            x = p + 0.2 + (q - p - 0.4) * (k + 0.5) / 7
+        count = max(1, round((q - p - 0.4) / 0.39))
+        for k in range(count):
+            x = p + 0.2 + (q - p - 0.4) * (k + 0.5) / count
             if random.random() < 0.02:
                 continue
             mesh.lathe((x, 0.2, z + 0.18), (0, 1, 0), turned, STUCCO, shade(STONE, random.uniform(0.88, 1.02)), 8, False, exact=True)
