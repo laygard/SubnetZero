@@ -37,7 +37,7 @@ def church():
         room.add((x, UPPER, -24.9), (x + 0.1, UPPER + 0.9, -22.9), "base:crate")
         room.add((x + 0.1, UPPER, -24.9), (x + 0.5, UPPER + 0.46, -22.9), "base:crate")
     room.altar = room.add((6.4, UPPER, -24.8), (7.6, UPPER + 1.1, -23.6), STUCCO)
-    room.lamps += [(2.6, 6.6, -23.5, 8, 2), (7.2, 6.6, -23.5, 8, 2)]
+    room.lamps += [(2.6, 7.1, -23.5, 8, 2.2), (7.2, 7.1, -23.5, 8, 2.2)]
     return room
 
 
@@ -173,7 +173,7 @@ def church_inside(room):
     # Bowl for water beside the door
     south.box(3.62, UPPER + 0.9, 3.78, UPPER + 0.98, -0.02, 0.135, CONCRETE, STONE, 0.01)
     for x, _, z, _, _ in room.lamps:
-        chandelier(x, room.ceiling - 0.2, z, 2.4)
+        chandelier(x, room.ceiling - 0.2, z, 1.75)
 
 
 def candle(x, y, z, high):

@@ -112,7 +112,6 @@
     {"position": [15.8, 3.2, -21], "yaw": 0, "fits": ["plant_tall", "bucket", "carton_stack", "pallet"]},
     {"position": [1, 3.2, -20.4], "yaw": 270, "fits": ["plant_tall", "bucket", "carton_stack", "pallet"]},
     {"position": [9.2, 3.2, -20.4], "yaw": 90, "fits": ["plant_tall", "bucket", "carton_stack", "pallet"]},
-    {"position": [3.6, 3.2, -20.4], "yaw": 180, "fits": ["plant_tall", "bucket", "carton_stack", "pallet"]},
     {"position": [6.4, 3.2, -20.4], "yaw": 270, "fits": ["plant_tall", "bucket", "carton_stack", "pallet"]},
     {"position": [-12.3, 3.2, -18.3], "yaw": 270, "fits": ["carton_stack", "bucket", "crate_small", "stool"]},
     {"position": [-12.3, 3.2, -20.6], "yaw": 270, "fits": ["carton_stack", "bucket", "crate_small", "stool"]},
