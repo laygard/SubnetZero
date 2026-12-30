@@ -7,6 +7,7 @@ namespace SubnetZero.Game;
 /// <summary>What lies around after a fight, first with the standard settings and then with everything switched off.</summary>
 internal sealed partial class Tour
 {
+    // --blood yes shows stains and cases, --short leaves out the second wall and the menu.
     private void PlanLeftovers(Action<string> screenshot) => m_Steps.Enqueue((0.1, () => PlanLeftovers(screenshot, main.Session!.Client.Map.Original)));
 
     private void PlanLeftovers(Action<string> screenshot, GameMap map)
@@ -32,6 +33,25 @@ internal sealed partial class Tour
             main.Session.AddChild(camera);
             camera.MakeCurrent();
         });
+
+        if (AutoTest.Argument("--blood") is not null)
+        {
+            // Beside the wall that breaks in the other pictures
+            Breach whole = map.Breaches[walls[0]];
+            Godot.Vector3 way = WorldView.ToGodot(whole.ToMap(default, -Side(whole)) - whole.Center).Normalized();
+            Godot.Vector3 place = WorldView.ToGodot(whole.ToMap(new System.Numerics.Vector2(0, 1.2f - whole.HalfSize.Y), Side(whole) * (whole.HalfDepth + 0.5f)));
+            Step(1, () => main.GetViewport().GetCamera3D().LookAtFromPosition(place - (way * 1.7f) + (way.Cross(Godot.Vector3.Up) * 0.6f) + (Godot.Vector3.Up * 0.3f), place - (Godot.Vector3.Up * 0.9f), Godot.Vector3.Up));
+            Step(0.2, () => main.Session!.Bleed(place, way));
+            Picture(9, "8-blood-and-cases-stay");
+            Step(0.1, () =>
+            {
+                main.Settings.Tidy();
+                main.Session!.ApplySettings();
+            });
+            Picture(9, "9-blood-and-cases-gone");
+            Step(0.1, () => Godot.RenderingServer.RenderLoopEnabled = true);
+            return;
+        }
 
         Step(0.5, () => Look(walls[0]));
         Step(0.5, () => Blow(walls[0]));
@@ -73,6 +93,8 @@ internal sealed partial class Tour
         Step(0.2, () => Shoot(walls[^1]));
         Picture(2.5, "5-other-wall-fresh");
         Picture(10, "6-other-wall-gone");
+        Step(0.3, () => LookAtFloor(walls[^1]));
+        Picture(0.2, "6-other-wall-floor");
         Step(0.3, main.ShowEffectOptions);
         Picture(0.5, "7-options");
         Step(0.1, () => Godot.RenderingServer.RenderLoopEnabled = true);
@@ -93,6 +115,12 @@ internal sealed partial class Tour
         }
 
         void Look(int index) => main.GetViewport().GetCamera3D().LookAtFromPosition(WorldView.ToGodot(EyeOf(map.Breaches[index])), WorldView.ToGodot(map.Breaches[index].ToMap(new System.Numerics.Vector2(0, -0.6f), 0)), Godot.Vector3.Up);
+
+        void LookAtFloor(int index)
+        {
+            Breach breach = map.Breaches[index];
+            main.GetViewport().GetCamera3D().LookAtFromPosition(WorldView.ToGodot(breach.ToMap(new System.Numerics.Vector2(0.5f, 0.3f), Side(breach) * (breach.HalfDepth + 1.5f))), WorldView.ToGodot(breach.ToMap(new System.Numerics.Vector2(0, -breach.HalfSize.Y), 0)), Godot.Vector3.Up);
+        }
 
         void Blow(int index) => main.Session!.Host!.Ask(server =>
         {

@@ -708,6 +708,17 @@ public sealed partial class WorldView : Node3D
         }
     }
 
+    /// <summary>For the pictures of the automatic tour.</summary>
+    public void Bleed(Vector3 place, Vector3 direction)
+    {
+        for (int i = 0; i < 3; i++)
+        {
+            m_Impacts.ShowBlood(place, direction, 1, 3, Eye);
+        }
+
+        m_Impacts.ShowPool(place - (direction * 0.4f) + (Vector3.Down * 1.2f));
+    }
+
     /// <summary>For the pictures of the automatic tour: bullets that go through wood and end behind it.</summary>
     public void Pierce(Vector3 eye, Vector3 target, float behind)
     {
