@@ -12,6 +12,9 @@ public sealed partial class HudVitals : HudPart
     /// <summary>From here on the display warns.</summary>
     public const float CriticalShare = 0.25f;
 
+    /// <summary>From the lower border of the picture up to this height nothing else may be drawn on the left side.</summary>
+    public const float Reserved = 28 + 104 + 12;
+
     private const int Blocks = 20;
     private static readonly Vector2 m_PartSize = new(372, 104);
 

@@ -30,6 +30,7 @@ internal sealed class FakeWorld : IScriptWorld
         Teams = mode.Teams;
         Settings = mode.Settings.ToDictionary(setting => setting.Id, setting => settings?.GetValueOrDefault(setting.Id, setting.Default) ?? setting.Default);
         Settings["max_health"] = 100;
+        Settings["grenades"] = mode.CommonSettings.Single(rule => rule.Id == "grenades").Default;
         m_Scripts = new ScriptHost(this, [Content.ReadModeScript(mode)]);
         Raise("MatchStart");
     }

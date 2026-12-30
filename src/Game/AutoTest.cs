@@ -46,7 +46,7 @@ public sealed partial class AutoTest : Node
     private AutoTest(Main main, string role, string? screenshotFolder)
     {
         m_Role = role;
-        m_Tour = role is "tour" or "tactical" or "gungame" or "armory" or "fun" or "ttt" or "prophunt" or "hill" or "flag" or "effects" or "killcam" or "shield" || Tour.MapViews.ContainsKey(role) ? new Tour(main, isShort: Argument("--short") is not null, role) : null;
+        m_Tour = role is "tour" or "tactical" or "gungame" or "armory" or "fun" or "ttt" or "prophunt" or "hill" or "flag" or "effects" or "killcam" or "shield" or "grenades" || Tour.MapViews.ContainsKey(role) ? new Tour(main, isShort: Argument("--short") is not null, role) : null;
         m_Main = main;
         m_Hosting = role == "host";
         m_ScreenshotFolder = screenshotFolder;
@@ -58,7 +58,7 @@ public sealed partial class AutoTest : Node
         HostName = "Autotest",
         Language = "de",
         Quality = Argument("--quality") switch { "high" or "medium" => 1, _ => 0 },
-        HostMode = m_Role == "manage" ? "base:team_deathmatch" : m_Tour is null ? "base:deathmatch" : m_Role switch { "tactical" or "armory" => "base:tactical", "gungame" => "base:gungame", "ttt" => "base:ttt", "prophunt" => "base:prop_hunt", "hill" => "base:king_of_the_hill", "flag" => "base:capture_the_flag", "killcam" or "shield" => "base:deathmatch", _ => "base:team_deathmatch" },
+        HostMode = m_Role == "manage" ? "base:team_deathmatch" : m_Tour is null ? "base:deathmatch" : m_Role switch { "tactical" or "armory" => "base:tactical", "gungame" => "base:gungame", "ttt" => "base:ttt", "prophunt" => "base:prop_hunt", "hill" => "base:king_of_the_hill", "flag" => "base:capture_the_flag", "killcam" or "shield" or "grenades" => "base:deathmatch", _ => "base:team_deathmatch" },
         HostMap = m_Role == "manage" ? "base:arena" : m_Tour is null ? "base:testhall" : Argument("--map") ?? (Tour.MapViews.ContainsKey(m_Role) ? $"base:{m_Role}" : m_Role is "tactical" or "armory" ? "base:power_plant" : "base:arena"),
         HostRules = m_Role switch
         {

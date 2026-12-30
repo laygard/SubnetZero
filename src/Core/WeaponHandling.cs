@@ -15,6 +15,18 @@ public record struct WeaponSlot(byte Weapon, short Magazine, short Reserve, byte
     public readonly bool IsEmpty => Weapon == NoWeapon;
 }
 
+/// <summary>A throw with one key: draw, throw, back to the weapon.</summary>
+public enum QuickThrow : byte
+{
+    None,
+
+    /// <summary>The grenade comes into the hand and flies as soon as it is there.</summary>
+    Drawing,
+
+    /// <summary>It is gone, the weapon comes back as soon as the arm is free.</summary>
+    Thrown,
+}
+
 /// <summary>Everything needed to reproduce a shot on every computer.</summary>
 /// <param name="Yaw">Center of the shot including recoil.</param>
 /// <param name="Spread">Radius of the cone in radians.</param>
@@ -46,6 +58,8 @@ public readonly record struct Shot(byte Weapon, Vector3 Origin, float Yaw, float
 public static class WeaponHandling
 {
     private const float SwitchSeconds = 0.35f;
+    /// <summary>After a quick throw, until the weapon is taken up again.</summary>
+    private const float QuickReturnSeconds = 0.3f;
     private const float CrouchSpreadFactor = 0.7f;
 
     public const int FirstGrenadeSlot = 4;
@@ -72,6 +86,7 @@ public static class WeaponHandling
 
         state.Melee = Full(weapons, weapons.Fitting(byte.MaxValue, 3));
         Hold(ref state, 3);
+        state.HandSlot = 3;
         (state.Zoomed, state.AimShare) = (false, 0);
         (state.ShieldRaised, state.ShieldLowered) = (0, false);
     }
@@ -198,6 +213,71 @@ public static class WeaponHandling
         Recoil.ChangeWeapon(ref state);
         state.BurstLeft = 0;
         state.SpinTicks = 0;
+        state.QuickThrow = QuickThrow.None;
+    }
+
+    /// <summary>Changes with the usual time. The empty pocket of a kind that was used up does not stay behind.</summary>
+    private static void SwitchTo(ref PlayerState state, byte slot, int tickRate)
+    {
+        if (state.ActiveSlot >= FirstGrenadeSlot && state.Active.Magazine == 0)
+        {
+            SlotOf(ref state, state.ActiveSlot) = WeaponSlot.None;
+        }
+
+        state.ActiveSlot = slot;
+        state.CooldownTicks = (ushort)MathF.Ceiling(SwitchSeconds * tickRate);
+        state.ReloadTicks = 0;
+        state.AimShare = 0;
+        Recoil.ChangeWeapon(ref state);
+        state.BurstLeft = 0;
+        state.SpinTicks = 0;
+    }
+
+    /// <summary>Slot of the grenade the quick throw takes: the kind chosen last, or the first one if there is none of it. 0 without any.</summary>
+    public static int GrenadeToThrow(in PlayerState state)
+    {
+        int first = 0;
+        for (int slot = LastSlot; slot >= FirstGrenadeSlot; slot--)
+        {
+            WeaponSlot content = state.SlotAt(slot);
+            if (content.IsEmpty || content.Magazine <= 0)
+            {
+                continue;
+            }
+
+            if (content.Weapon == state.ChosenGrenade)
+            {
+                return slot;
+            }
+
+            first = slot;
+        }
+
+        return first;
+    }
+
+    private static void StepQuickThrow(ref PlayerState state, in PlayerInput input, WeaponCatalog weapons, int tickRate)
+    {
+        bool pressed = input.Buttons.HasFlag(InputButtons.ThrowGrenade);
+        bool starts = pressed && !state.ThrowKeyHeld && !state.Frozen && state.QuickThrow != QuickThrow.Drawing;
+        state.ThrowKeyHeld = pressed;
+        if (starts && GrenadeToThrow(state) is > 0 and int slot && CanHold(state, weapons, slot))
+        {
+            state.QuickThrow = QuickThrow.Drawing;
+            state.HandSlot = state.ActiveSlot < FirstGrenadeSlot ? state.ActiveSlot : state.HandSlot;
+            if (slot != state.ActiveSlot)
+            {
+                SwitchTo(ref state, (byte)slot, tickRate);
+            }
+        }
+        else if (state.QuickThrow == QuickThrow.Thrown && state.CooldownTicks == 0)
+        {
+            state.QuickThrow = QuickThrow.None;
+            if (CanHold(state, weapons, state.HandSlot))
+            {
+                SwitchTo(ref state, state.HandSlot, tickRate);
+            }
+        }
     }
 
     /// <summary>Call once per input, after the movement. Returns the shot fired in this tick, if any.</summary>
@@ -208,6 +288,7 @@ public static class WeaponHandling
             state.CooldownTicks--;
         }
 
+        StepQuickThrow(ref state, input, weapons, tickRate);
         if (state.CooldownTicks == 0 && state.ActiveSlot >= FirstGrenadeSlot && state.Active.Magazine == 0)
         {
             // The last grenade of this kind is gone.
@@ -227,13 +308,18 @@ public static class WeaponHandling
 
         if (input.Slot is >= 1 and <= LastSlot && input.Slot != state.ActiveSlot && CanHold(state, weapons, input.Slot))
         {
-            state.ActiveSlot = input.Slot;
-            state.CooldownTicks = (ushort)MathF.Ceiling(SwitchSeconds * tickRate);
-            state.ReloadTicks = 0;
-            state.AimShare = 0;
-            Recoil.ChangeWeapon(ref state);
-            state.BurstLeft = 0;
-            state.SpinTicks = 0;
+            // Whoever takes something else into the hands does not want to throw any more.
+            state.QuickThrow = QuickThrow.None;
+            SwitchTo(ref state, input.Slot, tickRate);
+        }
+
+        if (state.ActiveSlot < FirstGrenadeSlot)
+        {
+            state.HandSlot = state.ActiveSlot;
+        }
+        else if (state.QuickThrow == QuickThrow.None)
+        {
+            state.ChosenGrenade = state.Active.Weapon;
         }
 
         ShieldHandling.Step(ref state, input, weapons, tickRate);
@@ -260,6 +346,12 @@ public static class WeaponHandling
         bool trigger = input.Buttons.HasFlag(InputButtons.Fire) && !state.Frozen;
         bool pulled = trigger && (mode == FireMode.Automatic || !state.TriggerHeld);
         state.TriggerHeld = trigger;
+        if (state.QuickThrow != QuickThrow.None)
+        {
+            // The key for firing belongs to the weapon again as soon as it is back.
+            pulled = state.QuickThrow == QuickThrow.Drawing && !state.Frozen && state.CooldownTicks == 0;
+        }
+
         if (state.Frozen || state.ReloadTicks > 0 || slot.Magazine == 0)
         {
             state.BurstLeft = 0;
@@ -296,6 +388,12 @@ public static class WeaponHandling
         if (weapon.Magazine > 0)
         {
             slot.Magazine--;
+        }
+
+        if (state.QuickThrow == QuickThrow.Drawing)
+        {
+            state.QuickThrow = QuickThrow.Thrown;
+            state.CooldownTicks = (ushort)MathF.Ceiling(QuickReturnSeconds * tickRate);
         }
 
         return shot;

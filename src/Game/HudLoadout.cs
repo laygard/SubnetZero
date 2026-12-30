@@ -34,7 +34,7 @@ public sealed partial class HudLoadout : HudPart
 
     // 0 to 1, how far each of the four places has grown because it is in the hands.
     private readonly float[] m_Grown = new float[4];
-    private readonly List<(Weapon Weapon, bool Active, int Count)>[] m_Places = [[], [], [], []];
+    private readonly List<(Weapon Weapon, bool Active, int Count, bool Next)>[] m_Places = [[], [], [], []];
     private float m_MagazineShare;
     private float m_ReloadShare;
     private int m_MagazineBlocks;
@@ -64,7 +64,7 @@ public sealed partial class HudLoadout : HudPart
         bool changed = false;
         for (int place = 0; place < m_Places.Length; place++)
         {
-            List<(Weapon, bool, int)> content = ReadPlace(client, place);
+            List<(Weapon, bool, int, bool)> content = ReadPlace(client, place);
             changed |= !content.SequenceEqual(m_Places[place]);
             m_Places[place] = content;
             float grown = Approach(m_Grown[place], content.Any(entry => entry.Item2) ? 1 : 0, SwitchSpeed, delta);
@@ -99,9 +99,11 @@ public sealed partial class HudLoadout : HudPart
     public static string ModeOf(Weapon weapon) => weapon.Class is WeaponClass.Melee or WeaponClass.Grenade ? ""
         : weapon.Burst > 1 ? Loca.Text("hud.mode_burst", weapon.Burst) : Loca.Text(weapon.Automatic ? "hud.mode_auto" : "hud.mode_single");
 
-    private static List<(Weapon Weapon, bool Active, int Count)> ReadPlace(GameClient client, int place)
+    /// <summary>The last value marks the grenade the key for a quick throw takes.</summary>
+    private static List<(Weapon Weapon, bool Active, int Count, bool Next)> ReadPlace(GameClient client, int place)
     {
-        var content = new List<(Weapon, bool, int)>();
+        var content = new List<(Weapon, bool, int, bool)>();
+        int next = WeaponHandling.GrenadeToThrow(client.State);
         int first = place + 1;
         int last = first == WeaponHandling.FirstGrenadeSlot ? WeaponHandling.LastSlot : first;
         for (int slot = first; slot <= last; slot++)
@@ -109,7 +111,7 @@ public sealed partial class HudLoadout : HudPart
             WeaponSlot entry = client.State.SlotAt(slot);
             if (!entry.IsEmpty && (first < WeaponHandling.FirstGrenadeSlot || entry.Magazine > 0))
             {
-                content.Add((client.Weapons[entry.Weapon], client.State.ActiveSlot == slot, entry.Magazine));
+                content.Add((client.Weapons[entry.Weapon], client.State.ActiveSlot == slot, entry.Magazine, slot == next));
             }
         }
 
@@ -142,7 +144,7 @@ public sealed partial class HudLoadout : HudPart
         right -= AmmoWidth + Gap;
         for (int place = m_Places.Length - 1; place >= 0; place--)
         {
-            List<(Weapon Weapon, bool Active, int Count)> content = m_Places[place];
+            List<(Weapon Weapon, bool Active, int Count, bool Next)> content = m_Places[place];
             if (content.Count == 0)
             {
                 continue;
@@ -163,11 +165,16 @@ public sealed partial class HudLoadout : HudPart
             float cell = (width - (grenades ? 20 : 28)) / content.Count;
             for (int i = 0; i < content.Count; i++)
             {
-                (Weapon weapon, bool active, int count) = content[i];
+                (Weapon weapon, bool active, int count, bool next) = content[i];
                 var area = new Rect2(plate.Position.X + (grenades ? 10 : 14) + (i * cell), plate.Position.Y + 9, cell, height - 34);
                 if (m_Icons.Of(weapon) is Texture2D icon)
                 {
                     HudTheme.DrawFitted(this, icon, area.GrowIndividual(-3, 0, -3, 0), HudTheme.Text with { A = active ? 1 : 0.7f });
+                }
+
+                if (next)
+                {
+                    DrawString(HudTheme.Font, area.Position + new Vector2(0, 7), KeyInput.Label(KeyInput.Of(KeyIds.ThrowGrenade)), HorizontalAlignment.Right, cell - 2, 13, HudTheme.Accent);
                 }
 
                 if (grenades && count > 1)

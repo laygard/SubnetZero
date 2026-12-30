@@ -130,6 +130,9 @@ public sealed partial class GameClient : IDisposable
     /// <summary>Numbers of weapons that are not allowed on this server.</summary>
     public IReadOnlyList<byte> BannedWeapons { get; private set; } = [];
 
+    /// <summary>How many grenades a life begins with. 0 in modes where they are bought or do not exist.</summary>
+    public int StartGrenades { get; private set; }
+
     /// <summary>Decided by the server, so that nobody sees more than others.</summary>
     public bool IsNight { get; private set; }
 
@@ -346,6 +349,10 @@ public sealed partial class GameClient : IDisposable
     private MarkerMessage AtPlayer(MarkerMessage marker) => marker.Player == 0 ? marker
         : marker.Player == Session.PlayerId ? marker with { Position = m_State.Position }
         : m_Remotes.TryGetValue(marker.Player, out RemotePlayer? player) ? marker with { Position = player.At(ViewTick()).Position } : marker;
+
+    /// <summary>The most important first, see <see cref="GrenadeSet"/>. The server decides whether it still counts for this life.</summary>
+    public void WishGrenades(IReadOnlyCollection<byte> numbers) =>
+        m_Reliable.Send(m_MessageWriter.Clear().Byte((byte)ClientMessageType.Grenades).Byte((byte)Math.Min(numbers.Count, GrenadeSet.Most)).Bytes([.. numbers.Take(GrenadeSet.Most)]));
 
     /// <summary>Drops the weapon in the hands.</summary>
     public void DropWeapon() => m_Reliable.Send(m_MessageWriter.Clear().Byte((byte)ClientMessageType.Drop));
@@ -603,6 +610,7 @@ public sealed partial class GameClient : IDisposable
                 BannedWeapons = rules.Banned;
                 IsNight = rules.Night;
                 m_Shop = rules.Shop;
+                StartGrenades = rules.Grenades;
                 if (Map.Id != rules.MapId && Content.Maps.TryGetValue(rules.MapId, out GameMap? map))
                 {
                     // Whoever draws the world notices the change by comparing the map.

@@ -5,6 +5,7 @@
   "teams": 2,
   "respawn": false,
   "freeWeapons": false,
+  "grenades": false,
   "character": "base:raider",
   "bots": false,
   "killCam": "roundEnd",
