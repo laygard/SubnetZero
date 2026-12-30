@@ -329,8 +329,6 @@ public sealed partial class PlayerFigure : Node3D
         // Last, because the hands have to find the weapon wherever the others have moved it.
         m_Hold = new FigureHold();
         skeleton.AddChild(m_Hold);
-        m_ShieldArms = new ShieldModifier { Figure = this };
-        skeleton.AddChild(m_ShieldArms);
         int bone = skeleton.FindBone("weapon");
         if (bone < 0)
         {
@@ -414,7 +412,8 @@ public sealed partial class PlayerFigure : Node3D
         if (m_Hold is not null)
         {
             m_Hold.Reloading = player.Reloading;
-            m_Hold.Active = m_ThrowFor <= 0 && m_Role != FigureRole.Legs;
+            m_Hold.Strength = m_ThrowFor <= 0 ? 1 : 0;
+            m_Hold.Active = m_Role != FigureRole.Legs;
         }
 
         m_Flinch = Mathf.Max(0, m_Flinch - (delta / FlinchSeconds));

@@ -32,6 +32,7 @@ public sealed partial class ShieldModel : Node3D
         Info = weapon.Shield!;
         m_Body = assets.CreateModel(weapon.Model) ?? new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(Info.Width, Info.Height, Info.Thickness) } };
         AddChild(m_Body);
+        Hands = WeaponHands.LoadShield(assets, weapon, this);
         m_CrackPictures = [.. Info.Cracks.Select(assets.Picture)];
         foreach (MeshInstance3D part in ModAssets.FindAll<MeshInstance3D>(m_Body))
         {
@@ -49,6 +50,8 @@ public sealed partial class ShieldModel : Node3D
     }
 
     public ShieldInfo Info { get; }
+
+    public WeaponHands? Hands { get; }
 
     /// <summary>Where the hand holds it, in the space of this node.</summary>
     public Vector3 Grip => PointOf("grip_left") ?? new Vector3(0, 0.1f, 0.07f);

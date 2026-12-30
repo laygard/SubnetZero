@@ -70,14 +70,38 @@ public sealed class OwnArms
         }
     }
 
+    /// <summary>Arms with joints that hold a shield instead of a weapon.</summary>
+    public OwnArms(ShieldModel shield, Node3D arms)
+    {
+        shield.AddChild(arms);
+        m_Skeleton = ModAssets.FindAll<Skeleton3D>(arms).FirstOrDefault();
+        if (m_Skeleton is not null)
+        {
+            m_RightLimb = CreateLimb(m_Skeleton, arms, "right", "_r");
+            m_LeftLimb = CreateLimb(m_Skeleton, arms, "left", "_l");
+            return;
+        }
+
+        IsStiff = true;
+        foreach (Node3D part in arms.GetChildren().OfType<Node3D>())
+        {
+            part.Visible = part.Name == "left_short";
+            if (part.Visible)
+            {
+                part.Position = shield.Grip;
+                ArmSleeve.Extend(part);
+            }
+        }
+    }
+
     public bool IsStiff { get; }
 
     /// <summary>False for arms of mods that hold a knife like a pistol.</summary>
     public bool KnowsBlades { get; } = true;
 
-    /// <summary>Puts both hands to their places, seen from the weapon. Without a left one this arm is hidden.</summary>
+    /// <summary>Puts both hands to their places, seen from the weapon. An arm without a place is hidden.</summary>
     /// <param name="eyes">The camera, seen from the weapon.</param>
-    public void Show(HandPose right, HandPose? left, Transform3D eyes)
+    public void Show(HandPose? right, HandPose? left, Transform3D eyes)
     {
         if (m_Skeleton is not null)
         {
@@ -86,13 +110,19 @@ public sealed class OwnArms
             return;
         }
 
-        if (m_StiffRight is { } firing && m_Grip is not null)
+        if (m_StiffRight is { } firing && m_Grip is not null && right is not null)
         {
             firing.Node.Position = firing.Start + right.Place.Origin - m_Grip.Place.Origin;
         }
 
-        if (m_StiffLeft is { } other && m_Support is not null && left is not null)
+        if (m_StiffLeft is { } other && m_Support is not null)
         {
+            other.Node.Visible = left is not null;
+            if (left is null)
+            {
+                return;
+            }
+
             other.Node.Position = other.Start + left.Place.Origin - m_Support.Place.Origin;
         }
     }

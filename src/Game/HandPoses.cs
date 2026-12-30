@@ -37,6 +37,9 @@ public sealed record HandPose(Transform3D Place, Quaternion[] Fingers)
     public static HandPose Between(HandPose a, HandPose b, float share) => share <= 0 ? a : share >= 1 ? b
         : new HandPose(a.Place.InterpolateWith(b.Place, share), Mixed(a.Fingers, b.Fingers, share)) { Palm = a.Palm };
 
+    /// <summary>On the way between two places, one of which may be missing.</summary>
+    public static HandPose? At(HandPose? a, HandPose? b, float share) => a is null || b is null ? (a ?? (share > 0 ? b : null)) : Between(a, b, share);
+
     private static Quaternion[] Mixed(Quaternion[] a, Quaternion[] b, float share)
     {
         var result = new Quaternion[FingerBones];
@@ -101,6 +104,26 @@ public sealed class WeaponHands
         }
 
         return new WeaponHands(grips);
+    }
+
+    /// <summary>Both hands at a shield, in its space: the left one at the handle, the right one pushes at the edge.</summary>
+    public static WeaponHands? LoadShield(ModAssets assets, Weapon weapon, ShieldModel model)
+    {
+        if (!string.IsNullOrEmpty(weapon.Model) && assets.ReadText(FileOf(weapon.Model)) is string own && Read(own, out _) is WeaponHands hands)
+        {
+            return hands;
+        }
+
+        if (assets.ReadText("base:assets/weapons/shield.grips.json") is not string text || Read(text, out Vector3 mark) is not WeaponHands borrowed || borrowed.Support is not HandPose left)
+        {
+            return null;
+        }
+
+        return new WeaponHands(new()
+        {
+            ["grip"] = (borrowed.Grip.Shifted(model.Edge - new Vector3(new ShieldInfo().Width / 2, 0, 0)), true),
+            ["support"] = (left.Shifted(model.Grip - mark), false),
+        });
     }
 
     private static string FileOf(string model) => model[..^System.IO.Path.GetExtension(model).Length] + ".grips.json";

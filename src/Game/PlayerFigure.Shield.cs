@@ -6,11 +6,7 @@ namespace SubnetZero.Game;
 
 public sealed partial class PlayerFigure
 {
-    /// <summary>The weapon has to get past the edge of the raised shield.</summary>
-    private const float AsideMeters = 0.2f;
-
     private ShieldModel? m_Shield;
-    private ShieldModifier? m_ShieldArms;
     private int m_ShieldWeapon = WeaponSlot.NoWeapon;
 
     public ShieldModel? Shield => m_Shield;
@@ -31,36 +27,20 @@ public sealed partial class PlayerFigure
             }
         }
 
+        m_Hold?.Carry(this, m_Shield, player.Shield.Raised, player.Weapon == player.Shield.Weapon);
         if (m_Shield is null)
         {
-            if (m_ShieldArms is not null)
-            {
-                m_ShieldArms.Shield = null;
-            }
-
             return;
         }
 
         m_Shield.Place(ShieldPlace.Of(m_Shield.Info, default, player.Crouching, 0, player.Pitch, player.Shield.Raised), Vector3.Zero, Basis.Identity, delta);
         m_Shield.ShowCracks(player.Shield.Cracks);
         m_Shield.Visible = m_Role != FigureRole.Legs;
-        if (m_ShieldArms is not null)
-        {
-            m_ShieldArms.Shield = m_Role == FigureRole.Legs ? null : m_Shield.Transform;
-            m_ShieldArms.Grip = m_Shield.Grip;
-            m_ShieldArms.Edge = player.Weapon == player.Shield.Weapon ? m_Shield.Edge : null;
-            m_ShieldArms.Aside = AsideMeters * player.Shield.Raised;
-        }
     }
 
     /// <summary>It falls down beside the body, unless it lies on the ground by itself already.</summary>
     private void LayShieldDown(bool keepsWeapon)
     {
-        if (m_ShieldArms is not null)
-        {
-            m_ShieldArms.Shield = null;
-        }
-
         if (m_Shield is null)
         {
             return;
