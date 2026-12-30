@@ -247,7 +247,7 @@ public sealed partial class WorldView : Node3D
         }
 
         m_Grass = null;
-        if (map.Lawn is MapLawn lawn && Sown.Count > 0)
+        if (map.Lawn is MapLawn lawn && Sown.Count > 0 && !AutoTest.Switch("--no-grass"))
         {
             m_Map.AddChild(m_Grass = assets.Grass(lawn, Sown));
             m_Grass.SetQuality(quality);

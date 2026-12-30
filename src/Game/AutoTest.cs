@@ -111,6 +111,9 @@ public sealed partial class AutoTest : Node
         return new AutoTest(main, arguments[index + 1], Argument("--screenshots"));
     }
 
+    /// <summary>Leaves something out to measure what it costs. Only in tests, a player without hedges would see everybody.</summary>
+    internal static bool Switch(string name) => OS.GetCmdlineUserArgs() is string[] arguments && arguments.Contains("--autotest") && arguments.Contains(name);
+
     internal static string? Argument(string name)
     {
         string[] arguments = OS.GetCmdlineUserArgs();
