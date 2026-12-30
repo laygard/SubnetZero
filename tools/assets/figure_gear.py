@@ -156,10 +156,11 @@ def bare_forearms(points, arm, joints, man, man_joints):
             out = there[1] * way[0] + there[2] * way[1]
             hit = tree.ray_cast(Vector(core + out * 0.09), Vector(-out), 0.09)[0]
             wide = np.linalg.norm(np.array(hit) - core) if hit else 0.036
-            ease = np.clip((rest[i, 0] - 0.055) / 0.014, 0, 1)
+            ease = np.clip((rest[i, 0] - 0.053) / 0.012, 0, 1)
             old = np.linalg.norm(rest[i, 1:])
             result[i] = a + frame[0] * rest[i, 0] + (frame[1] * way[0] + frame[2] * way[1]) * (old + (min(wide, 0.052) - old) * ease)
-            bare[i] = ease
+            # The skin begins further down than the arm gets thin, below the last roll of the sleeve.
+            bare[i] = np.clip((rest[i, 0] - 0.067) / 0.010, 0, 1)
     # Single points that lie deep in the bare skin belong to it as well.
     close = cKDTree(result).query(result, 12)[1]
     return result, np.maximum(bare, np.where(arm > 0.3, np.median(bare[close], axis=1), 0))
@@ -219,6 +220,7 @@ class Gear:
     def __init__(self, cloth, spot, middle, eyes):
         self.cloth, self.spot, self.half, self.metres = cloth, *spot
         self.cy, self.ez = middle, eyes
+        self.waist = 0.0
         self.made = []
 
     def add(self, name, points, faces, material, uv=None, thick=0, scale=1.0):
@@ -243,6 +245,22 @@ class Gear:
                 break
             closed = np.linalg.norm(line[0] - line[-1]) < 0.02
             self.tube("trim", even(line, 0.006, 10, closed), 0.0062, material, closed)
+
+    def belt(self, tree, height, material):
+        """A belt over the place where the colors of vest and trousers meet."""
+        count, half, thick = 96, 0.024, 0.0045
+        ways = [np.array((math.sin(a), -math.cos(a), 0)) for a in np.arange(count) * 2 * math.pi / count]
+        far = np.zeros(count)
+        for i, way in enumerate(ways):
+            hits = [tree.ray_cast(Vector(way * 0.235 + (0, self.waist, height + up)), Vector(-way), 0.2) for up in (-half, 0, half)]
+            far[i] = max((0.235 - hit[3] for hit in hits if hit[0]), default=0)
+        for _ in range(6):
+            soft = (np.roll(far, 1) + far + np.roll(far, -1)) / 3
+            far = np.maximum(far, soft) * 0.5 + soft * 0.5
+        rim = [(0, -half), (thick, -half + 0.002), (thick, half - 0.002), (0, half)]
+        v = [way * (far[i] + 0.002 + out) + (0, self.waist, height + up) for i, way in enumerate(ways) for out, up in rim]
+        self.add("trim_belt", v, [(4 * i + k, 4 * i + (k + 1) % 4, 4 * ((i + 1) % count) + (k + 1) % 4, 4 * ((i + 1) % count) + k) for i in range(count) for k in range(4)], material)
+        self.pillow("trim_buckle", (0, self.waist - far[0] - 0.007, height), (0.027, 0.006, 0.027), material, 0.25, around=24, up=12)
 
     def tube(self, name, points, radius, material, closed=False):
         points = np.asarray(points, float)

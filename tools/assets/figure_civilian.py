@@ -224,10 +224,12 @@ if vest!='-':
     keep=(p[:,2]>1.02)&(p[:,2]<1.285-.045*np.clip((np.abs(p[:,0])-.15)/.04,0,1))&(np.abs(p[:,0])<.235)&(aw<.45)
     bm=bmesh.new(); bm.from_mesh(sm); bm.verts.ensure_lookup_table(); bmesh.ops.delete(bm,geom=[bm.verts[i] for i in np.nonzero(~keep)[0]],context='VERTS'); bm.to_mesh(sm); bm.free()
     p=arr(sm,'co',len(sm.vertices)); S=J['Spine01']-SJ['Spine01']; p=(p-SJ['Spine01'])*[1.03,1.05,1.0]+J['Spine01']+[0,-.004,(J['LeftArm'][2]-SJ['LeftArm'][2])-S[2]]
-    tb=BVHTree.FromPolygons([tuple(q_) for q_ in co],[tuple(map(int,t)) for t in T]); off=np.empty(len(p))
-    for i,q_ in enumerate(p): l,nn,_,dd=tb.find_nearest(Vector(q_)); off[i]=dd*(1 if (Vector(q_)-l).dot(nn)>0 else -1)
+    tb=BVHTree.FromPolygons([tuple(q_) for q_ in co],[tuple(map(int,t)) for t in T]); off=np.empty(len(p)); out_=np.empty_like(p)
+    for i,q_ in enumerate(p): l,nn,_,dd=tb.find_nearest(Vector(q_)); out_[i]=nn; off[i]=dd*(1 if (Vector(q_)-l).dot(nn)>0 else -1)
     ed=arr(sm,'vertices',len(sm.edges),'i',2,sm.edges); deg=np.maximum(1,np.bincount(ed.ravel(),minlength=len(p)))
     for _ in range(14): a_=np.zeros(len(p)); np.add.at(a_,ed[:,0],off[ed[:,1]]); np.add.at(a_,ed[:,1],off[ed[:,0]]); off=.5*off+.5*a_/deg
+    # behind, the upper edge leans against the back
+    w_=np.clip((p[:,2]-1.20)/.07,0,1)*np.clip((p[:,1]-J['Spine01'][1]-.05)/.04,0,1); w_=w_*w_*(3-2*w_)*.6; p=p-out_*(np.maximum(off-.012,0)*w_)[:,None]; off=np.where(off>.012,off-(off-.012)*w_,off)
     sm.vertices.foreach_set('co',p.astype('f').ravel()); sm.update(); print('vest offs',np.percentile(off,[5,25,50,75,95]).round(3))
     bm=bmesh.new(); bm.from_mesh(sm); bm.verts.ensure_lookup_table(); bmesh.ops.delete(bm,geom=[bm.verts[i] for i in np.nonzero(off<.004)[0]],context='VERTS')
     seen=set(); drop=[]
