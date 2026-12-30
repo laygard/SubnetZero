@@ -256,7 +256,7 @@ internal static class FlagTests
             Check.That(stolen >= 4, $"{map}: bots play for the flags");
         }
 
-        Check.That(captures >= 4, $"only {captures} captures on all maps");
+        Check.That(captures >= 7, $"only {captures} captures on all maps");
     }
 
     private static (FakeWorld World, FakeWorld.FakePlayer Blue, FakeWorld.FakePlayer Red) Start(Dictionary<string, double> settings)

@@ -8,7 +8,8 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 |---|---|---|
 | Capture the Flag: Stellen | Zonen `flag_1` und `flag_2`, sonst die Seiten der Teams, sonst die beiden Enden der Map | Läuft auf jeder Map, auch auf denen aus Mods. |
 | Capture the Flag: Träger | Alle sehen, wo er ist | Sonst versteckt er sich, und die anderen suchen nur noch. |
-| Capture the Flag: Neustart | 5 Sekunden als Standard dieses Modus | Sofort neue Verteidiger lassen niemanden durch. Der Host kann es ändern. |
+| Capture the Flag: Neustart | 7 Sekunden als Standard dieses Modus | Sofort neue Verteidiger lassen niemanden durch. Mit 5 Sekunden endete jedes dritte Spiel von Bots 0:0, mit 7 eins von zwanzig. Der Host kann es ändern. |
+| Capture the Flag: Bots | Sie sammeln sich und greifen als Gruppe an, zwei holen die Flagge | Einzeln kamen sie nacheinander an und starben nacheinander. |
 | Effekte auf Spieler | Die Werte gehören zum Zustand, den der Server in jedem Bild schickt | Der Client rechnet Tempo, vertauschte Tasten und Streuung genauso voraus, auch bei schlechter Verbindung. |
 | Größe von Spielern | Ändert Figur, Trefferfläche und Augenhöhe, nicht den Platz an Wänden. Augen gehen nie durch eine Decke | Riesen passen durch jede Tür, und niemand steckt nach dem Ende fest. |
 | Schwindel | Das Bild dreht sich nur um das Fadenkreuz | Der Schuss geht immer dorthin, wohin man zielt. |
