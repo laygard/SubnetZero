@@ -82,11 +82,13 @@ internal static class VehicleTests
     public static void EveryVehicleHasFittingPartsAndStandsFree()
     {
         ModContent content = TestMatch.BaseContent;
-        string[] kinds = ["base:compact", "base:van", "base:pickup"];
-        foreach (DecorInfo type in kinds.Select(id => content.Decor.First(entry => entry.Id == id)))
+        string[] kinds = [.. content.Decor.Where(type => type.IsSolid).Select(type => type.Id)];
+        string[] withWindows = ["base:compact", "base:van", "base:pickup", "base:truck"];
+        Check.That(withWindows.All(id => content.Decor.First(type => type.Id == id).Panes!.Any(pane => pane.Id == "windscreen")), "cars have windows");
+        foreach (DecorInfo type in content.Decor.Where(type => type.IsSolid))
         {
-            Check.That(type.IsSolid && type.Solids!.Count(part => part.Kind == "block") == 5, $"{type.Id}: an engine and four wheels");
-            Check.That(type.Panes!.Any(pane => pane.Id == "windscreen") && content.HasText("de", type.NameKey) && content.HasText("en", type.NameKey), $"{type.Id}: windows and a name");
+            Check.That(type.FindProblem() is null && type.Solids!.Any(part => part.Kind == "block"), $"{type.Id}: something that stops bullets");
+            Check.That(content.HasText("de", type.NameKey) && content.HasText("en", type.NameKey), $"{type.Id}: a name");
         }
 
         GameMap[] maps = [.. content.Maps.Values.Where(map => map.Fixtures.Count > 0)];
@@ -115,6 +117,10 @@ internal static class VehicleTests
         Check.That(type.FindProblem() is null, "the car itself is right");
         Check.That((type with { Solids = [] }).FindProblem()?.Contains("'panes' only work", StringComparison.Ordinal) == true, "windows without a car");
         Check.That((type with { Solids = [type.Solids![0] with { Kind = "wood" }] }).FindProblem()?.Contains("'solids' needs", StringComparison.Ordinal) == true, "an unknown kind");
+        Check.That((type with { Paint = "blue" }).FindProblem()?.Contains("'paint' needs", StringComparison.Ordinal) == true, "a word instead of a color");
+        Expect(() => Content(90, "base:compact", "red"), "needs a color");
+        Expect(() => Content(90, "base:wreck", "#8c3327"), "only works for kinds");
+        Check.That(Content(90, "base:compact", "#8c3327").Maps["test:hall"].Fixtures[0].Paint == "#8c3327", "another color");
         Check.That((type with { Explosive = new BlastInfo { Radius = 3, Damage = 3 } }).FindProblem()?.Contains("never breaks", StringComparison.Ordinal) == true, "an explosive car");
 
         static void Expect(Action action, string text)
@@ -133,9 +139,9 @@ internal static class VehicleTests
         }
     }
 
-    private static ModContent Content(int yaw)
+    private static ModContent Content(int yaw, string type = "base:compact", string? paint = null)
     {
         using var mods = new TestMods();
-        return mods.Add("test", ("maps/hall.json", $$"""{ "id": "test:hall", {{Hall}}, "decor": [{ "type": "base:compact", "position": [0, 0, -3], "yaw": {{yaw}} }] }""")).Load("test");
+        return mods.Add("test", ("maps/hall.json", $$"""{ "id": "test:hall", {{Hall}}, "decor": [{ "type": "{{type}}", "position": [0, 0, -3], "yaw": {{yaw}}{{(paint is null ? "" : $", \"paint\": \"{paint}\"")}} }] }""")).Load("test");
     }
 }

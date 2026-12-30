@@ -2,27 +2,31 @@
 
 **Deutsch**
 
-- Neue Map **Wadi**: weiße Wüstenstadt am trockenen Fluss
-- Neuer Modus **King of the Hill**, mit festem oder wanderndem Hügel
-- **Nacht** auf jeder Map
-- Alle Tasten frei belegbar, Einstellungen einzeln oder ganz zurücksetzen
-- Messer: richtige Haltung, schnelleres Laufen, Buttermesser und Wurfmesser
-- Granatwerfer fliegt flacher und verschießt auch Blend-, Rauch- und Brandgranaten
-- Nur Kopftreffer, Hardcore-Bots, Blut bis „extrem“, Hülsen bleiben liegen
-- Die Stärke der Bots wirkt sofort, auch im laufenden Spiel
-- Waffen neu ausbalanciert
+- Neuer Modus **Capture the Flag**, auf jeder Map und mit Bots
+- **Kill-Cam**: Du siehst deinen Tod und den letzten Abschuss durch die Augen des Schützen
+- **Verrückte Treffer**: wenig Schaden, dafür wird das Opfer riesig, winzig, schwerelos oder rutscht wie auf Eis
+- **Power-ups und Flüche** zum Einsammeln
+- **Schild** gegen Kugeln, mit Pistole oder Messer. `H` hebt und senkt ihn
+- **Granaten** in fast jedem Modus, `G` wirft sofort. **Waffe fallen lassen liegt jetzt auf `J`**
+- **Fahrzeuge** als Deckung: Autos, Lkw, Gabelstapler, Traktor und Moped. Scheiben brechen, der Motor hält Kugeln auf
+- Waffen: Hände liegen richtig an, jede Waffenart lädt anders nach, taktisches Nachladen als Regel
+- Bots „Pillermann“ für alle, die nur gewinnen wollen
+- Neuer Verbindungsbildschirm. Beim Laden steht das Bild kaum noch still
+- Lücken in den Maps geschlossen, Schatten heller, Himmel ohne Kanten
 
 **English**
 
-- New map **Wadi**: a white desert town at a dry river
-- New mode **King of the Hill**, with a fixed or a moving hill
-- **Night** on every map
-- Every key can be changed, settings can be reset one by one or all at once
-- Knives: proper hold, faster running, butter knife and throwing knives
-- The grenade launcher shoots flatter and also fires flash, smoke and fire grenades
-- Headshots only, hardcore bots, blood up to "extreme", cases stay on the ground
-- The skill of bots counts at once, also during a game
-- New weapon balance
+- New mode **Capture the Flag**, on every map and with bots
+- **Kill cam**: see your death and the last kill through the eyes of the shooter
+- **Funny hits**: little damage, but the victim grows huge or tiny, floats or slides as if on ice
+- **Power-ups and curses** to pick up
+- A **shield** against bullets, with a pistol or a knife. `H` raises and lowers it
+- **Grenades** in nearly every mode, `G` throws at once. **Dropping the weapon is on `J` now**
+- **Vehicles** as cover: cars, a truck, a forklift, a tractor and a moped. Windows break, the engine stops bullets
+- Weapons: hands hold them properly, every kind reloads in its own way, tactical reload as a rule
+- "Pillermann" bots for everybody who just wants to win
+- New connection screen. The picture hardly stands still while loading
+- Gaps in the maps closed, brighter shade, a sky without edges
 
 ## Download
 

@@ -1158,6 +1158,8 @@ def surroundings():
     for side in ("-x", "+x"):
         face = Face(np.array((-HALL, 0.0, -56.0)), np.array((HALL, 13.5, -32.4)), side)
         face.flat(face.start, 0, face.end, 7, 0, CLADDING, (176, 192, 200), 3)
+        # Behind the joint between this side and the end of the front, which is not quite straight
+        face.flat(-32.9, 0, -32.1, 7, -0.03, CLADDING, (140, 152, 160))
         face.box(face.start, 0, face.end, 1.0, 0, 0.1, CONCRETE, (206, 200, 190), 0, 6)
         for y in (3.6, 6.9, 12.9):
             face.box(face.start, y, face.end, y + 0.2, 0, 0.12, METAL, (84, 104, 124), 0, 6)

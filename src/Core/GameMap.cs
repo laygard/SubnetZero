@@ -39,7 +39,8 @@ public sealed record MapBox(Aabb Bounds, string Material, bool Visible, BoxBuild
 /// <summary>Something large that stands on the map for the whole match and never disappears, such as a car.</summary>
 /// <param name="Type">Has at least one part in <see cref="DecorInfo.Solids"/>.</param>
 /// <param name="Yaw">Always a multiple of 90 degrees, in radians.</param>
-public sealed record MapFixture(DecorInfo Type, Vector3 Position, float Yaw);
+/// <param name="Paint">Another color than the one of the model, or null.</param>
+public sealed record MapFixture(DecorInfo Type, Vector3 Position, float Yaw, string? Paint = null);
 
 /// <summary>An area that scripts are told about when somebody enters or leaves it.</summary>
 public sealed record MapZone(string Name, Aabb Bounds);
@@ -202,7 +203,7 @@ public sealed class GameMap
             foreach (JsonElement thing in things.EnumerateArray())
             {
                 float degrees = thing.TryGetProperty("yaw", out JsonElement yaw) ? yaw.GetSingle() : 0;
-                decor.Add(new MapDecor(thing.GetProperty("type").GetString() ?? "", ReadVector(thing.GetProperty("position")), degrees * MathF.PI / 180f));
+                decor.Add(new MapDecor(thing.GetProperty("type").GetString() ?? "", ReadVector(thing.GetProperty("position")), degrees * MathF.PI / 180f, thing.TryGetProperty("paint", out JsonElement paint) ? paint.GetString() : null));
             }
         }
 
@@ -250,7 +251,12 @@ public sealed class GameMap
                 throw new InvalidDataException($"Map '{Id}': '{entry.Type}' is solid, so its 'yaw' has to be a multiple of 90.");
             }
 
-            fixtures.Add(new MapFixture(type, entry.Position, entry.Yaw));
+            if (entry.Paint is not null && (type.Paint is null || !MapLight.IsColor(entry.Paint)))
+            {
+                throw new InvalidDataException($"Map '{Id}': the 'paint' of '{entry.Type}' needs a color such as '#8c2f22', and only works for kinds that have a 'paint' themselves.");
+            }
+
+            fixtures.Add(new MapFixture(type, entry.Position, entry.Yaw, entry.Paint));
             foreach (SolidInfo part in type.Solids!)
             {
                 Vector3 middle = entry.Position + DecorInfo.Turn(new Vector3(part.Center[0], part.Center[1], part.Center[2]), entry.Yaw);
