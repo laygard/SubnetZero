@@ -24,6 +24,19 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Kontaktschatten | Die von Godot 4.8 für die Sonne, kurz, dünn (0,004) und ohne Unschärfe, vorerst auf jeder Stufe aus und nur von Hand an | Sie füllen die Lücke zwischen Gegenstand und Schatten. Mit Godots Standard (0,01) verschmieren sie aber Blattschatten zu Streifen, noch dünner (0,002) bleiben nur Umrisse, und die Unschärfe macht die Kanten körnig. Pflanzen lassen sich nicht ausnehmen. Angesehen ist das bisher nur an einer Stelle der Arena. |
 | Kleinere Texturen | Die großen Stufen werden gar nicht erst geladen, bei Oberflächen und Modellen. Gilt ab dem nächsten Beitreten | Spart wirklich Speicher der Grafikkarte: in der Arena 603 statt 2232 MB auf der kleinsten Stufe. |
 
+## Phase 17: Mündungsfeuer und Explosionen
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Flammen und Rauch | Bewegte Bilder echter Simulationen (Unity Labs, CC0) statt runder Lichtflecken, Mündungsflammen nach Bildern von Kenney (CC0) | Eine Simulation im Spiel wäre zu teuer, die Bilder kosten fast nichts. |
+| Grafikstufen | Feuer, Rauch und Flimmern sind auf jeder Stufe gleich | Sonst sähe jemand mit niedriger Stufe durch eine Explosion hindurch. |
+| Eigenes Mündungsfeuer | Die Bildmitte bleibt frei, beim Zielen mehr als aus der Hüfte | Der Gegner, auf den man zielt, darf nie dahinter verschwinden. |
+| Schalldämpfer | Schwaches Glimmen, keine Flamme und keine Funken. Den Rauch sieht nur der Schütze selbst | Er soll verborgen bleiben. |
+| Dauer | Rauch einer Explosion ist nach 1,7 Sekunden weg | Fast wie bisher (1,6 Sekunden), er ersetzt keine Rauchgranate. |
+| Hitzeflimmern und Druckwelle | Verzerren das fertige Bild um wenige Pixel | Ein Verzerren in der Szene würde Glas und Rauchwolken dahinter verschwinden lassen. |
+| Boden | Sand und Gras werfen Erde hoch, alles Gebaute grauen Staub und Brocken. Unter Wasser gibt es nur Licht und eine Fontäne | So passt die Explosion zum Ort. |
+| Liegenbleibendes | Ruß, Löcher und Brocken folgen weiter den Schaltern dafür. Feuer, Rauch und Funken bleiben nie liegen | Es gibt nichts Neues auszuschalten. |
+
 ## Phase 17: Spiel erstellen
 
 | Thema | Entscheidung | Grund |
