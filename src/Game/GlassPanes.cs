@@ -68,7 +68,8 @@ public sealed partial class GlassPanes : Node3D
     /// <summary>Whether shards stay on the ground. Otherwise they sink into it soon, also those that lie there already.</summary>
     public bool Stays { get; set; } = true;
 
-    public GlassPanes(IReadOnlyList<MapPane> panes, GlassCutter.Paint[] paints, Ground ground)
+    /// <param name="holes">Windows that never had glass in this match. Nothing happens to them.</param>
+    public GlassPanes(IReadOnlyList<MapPane> panes, GlassCutter.Paint[] paints, IReadOnlyList<MapPane> holes, Ground ground)
     {
         (m_Panes, m_Paints, m_Ground) = (panes, paints, ground);
         m_Whole = new (MultiMesh, int)[panes.Count];
@@ -90,6 +91,17 @@ public sealed partial class GlassPanes : Node3D
                 m_Whole[index] = (mesh, number);
                 mesh.SetInstanceTransform(number, WholeAt(panes[index]));
                 mesh.SetInstanceColor(number++, paints[index].Tint);
+            }
+
+            AddChild(new MultiMeshInstance3D { Multimesh = mesh, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        }
+
+        if (holes.Count > 0)
+        {
+            var mesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = new QuadMesh { Size = Vector2.One * 2, Material = GlassMaterials.Hole }, InstanceCount = holes.Count };
+            for (int i = 0; i < holes.Count; i++)
+            {
+                mesh.SetInstanceTransform(i, WholeAt(holes[i]));
             }
 
             AddChild(new MultiMeshInstance3D { Multimesh = mesh, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
