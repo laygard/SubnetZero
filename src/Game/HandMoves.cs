@@ -454,9 +454,11 @@ public sealed class HandMoves
         Place += (lever ? new Vector3(-0.08f, 0.05f, 0.02f) : new Vector3(-0.05f, 0.07f, 0.03f)) * tilt;
         m_Model.Opened = drum ? Track(now, (0.02f, 0), (0.08f, 1), (0.82f, 1), (0.87f, 0)) : 0;
 
-        Vector3 gate = drum ? m_Model.Cylinder!.Bounds.GetCenter() + new Vector3(-m_Model.Cylinder.Bounds.Size.X * 0.85f, 0.03f, (m_Model.Cylinder.Bounds.Size.Z / 2) + 0.055f)
+        // Behind the chamber at the top of the drum that has swung out, see WeaponModel.
+        Vector3 size = m_Model.Cylinder?.Bounds.Size ?? Vector3.Zero;
+        Vector3 gate = drum ? m_Model.Cylinder!.Bounds.GetCenter() + new Vector3(-size.X * 0.85f, WeaponModel.ChamberDistance - (size.X * 0.255f), (size.Z / 2) + (LooseParts.GrenadeLength / 2) + 0.012f)
             : lever ? new Vector3(0.052f, 0.026f, -0.02f) : new Vector3(0, -0.03f, -0.035f);
-        Vector3 inside = new(lever ? -0.034f : 0, drum || lever ? 0 : 0.038f, -0.055f);
+        Vector3 inside = new(lever ? -0.034f : 0, drum || lever ? 0 : 0.038f, drum ? -LooseParts.GrenadeLength - 0.012f : -0.055f);
         // -0.5 to 0.5 around the moment in which one cartridge reaches the weapon.
         float place = (now - first) / gap;
         float share = place - Mathf.Round(Mathf.Clamp(place, 0, count - 1));
@@ -473,6 +475,13 @@ public sealed class HandMoves
         Node3D cartridge = Cartridge();
         cartridge.Visible = share is > -0.5f and < 0.23f && place > -0.5f && place < count - 0.5f;
         cartridge.Position = round;
+        if (drum && now > 0.02f)
+        {
+            int loaded = Math.Clamp(Mathf.FloorToInt(place + 0.77f), 0, count);
+            // It turns on after a grenade has gone in.
+            m_Model.ShowChambers(loaded, loaded == 0 ? 0 : Mathf.Clamp((place + 0.77f - loaded) / 0.2f, 0, 1) - 1);
+        }
+
         // Every shell gives the weapon a small push.
         float push = Track(share, (0, 0), (0.12f, 1), (0.4f, 0));
         Turn += new Vector3(0.02f, 0, 0.03f) * push * tilt;
@@ -663,10 +672,9 @@ public sealed class HandMoves
             }
             else
             {
-                MeshInstance3D one = LooseParts.CreateCartridge(m_Weapon.Class == WeaponClass.Sniper ? CaseKind.Large : CaseKind.Shell);
+                Node3D one = m_Model.Cylinder is not null ? LooseParts.CreateGrenade() : LooseParts.CreateCartridge(m_Weapon.Class == WeaponClass.Sniper ? CaseKind.Large : CaseKind.Shell);
                 // The tip shows to the muzzle.
                 one.Rotation = new Vector3(-Mathf.Pi / 2, 0, 0);
-                one.Scale = Vector3.One * (m_Model.Cylinder is not null ? 1.75f : 1);
                 m_Cartridge.AddChild(one);
             }
 
