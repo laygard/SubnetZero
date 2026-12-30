@@ -410,7 +410,7 @@ def surroundings():
     for x, z, high in ((-31, 38.5, 9.5), (-27.6, 39.6, 11), (-23.6, 38.8, 8.8), (5.5, 40, 10.4), (8.6, 38.6, 9.2), (27.8, 39, 10.8), (31.0, 40.2, 9.4), (-52, 35.5, 9), (47, 36, 10), (-40.2, 34.6, 10.5), (41.4, 34.8, 9.8)):
         cypress(x, z, level(x, z) - 0.2, high)
     for x, z in ((-14, 41), (-3, 44), (16, 42), (21.5, 45), (-19, 47), (36, 44), (-38, 45), (12, 50)):
-        tree(x, z, level(x, z) - 0.1, rng.uniform(4.4, 5.6), 2.2, (150, 164, 118), 0.2, 170, None)
+        tree(x, z, level(x, z) - 0.1, rng.uniform(4.4, 5.6), 2.2, (150, 164, 118), 0.2, 140, None)
     for i in range(34):
         x = -95 + i * 5.8
         z = 92 + 24 * math.sin(x / 38) + 0.12 * x
@@ -461,7 +461,7 @@ def weather(plan):
     core = {STUCCO: (214, 180, 144), RUBBLE: (236, 222, 200)}
     time.edges(lambda kind: core.get(kind, (214, 180, 144)), (STUCCO,), 0.6)
     time.dirt((250, 242, 228), 0.65, 0.8, 0.5, wall=0.4)
-    time.weeds(0.13, (134, 148, 82), 0.2)
+    time.weeds(0.1, (134, 148, 82), 0.2)
     time.scatter("joints", 44, (0.8, 1.7), alpha=0.9)
     time.scatter("blotch", 26, (1.6, 3.2), (236, 222, 196), 0.5)
     time.scatter("litter", 14, (1.0, 1.8), alpha=0.9)
