@@ -19,7 +19,7 @@ public sealed partial class ScriptHost
 
     private static readonly HashSet<string> m_KnownEvents =
     [
-        "MatchStart", "MatchEnd", "PhaseChanged", "PhaseEnded", "PlayerJoin", "PlayerLeave", "PlayerSpawn", "PlayerDamage", "PlayerDeath",
+        "MatchStart", "MatchEnd", "PhaseChanged", "PhaseEnded", "PlayerJoin", "PlayerLeave", "TeamChanged", "PlayerSpawn", "PlayerDamage", "PlayerDeath",
         "WeaponFired", "BuyRequest", "ItemBought", "WeaponPickup", "WeaponDropped", "UsePressed", "UseReleased", "ZoneEntered", "ZoneLeft", "ActionPressed", "ActionReleased", "EntityTouched", "EntityAlarmed",
         "DecorDamage", "DecorBroken", "WallBroken", "Tick",
     ];

@@ -38,7 +38,7 @@ public sealed partial class GameServer
     /// <summary>New rules from the host. Can be called from any thread, they count from the next round on.</summary>
     public void ChangeSettings(GameSettings settings) => Interlocked.Exchange(ref m_NewSettings, settings);
 
-    /// <summary>Called by modes between two rounds, and always between two matches.</summary>
+    /// <summary>Always happens between two matches and, if the mode asks for it, between two rounds.</summary>
     public void ApplySettings()
     {
         if (Interlocked.Exchange(ref m_NewSettings, null) is not GameSettings settings)
@@ -58,6 +58,13 @@ public sealed partial class GameServer
         };
         ApplyRules();
         SendToAll(DescribeRules());
+    }
+
+    /// <summary>Called by modes between two rounds. The host can also apply rules in the middle of one, then nobody changes the team.</summary>
+    void IScriptWorld.ApplySettings()
+    {
+        ApplySettings();
+        BalanceBetweenRounds();
     }
 
     public bool SetNextMap(string id)

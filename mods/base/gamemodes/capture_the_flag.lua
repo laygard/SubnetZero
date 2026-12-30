@@ -448,6 +448,11 @@ game.on("PlayerLeave", function(event) let_go(event.player) end)
 
 game.on("PlayerJoin", function(event) set_side(event.player) end)
 
+game.on("TeamChanged", function(event)
+    let_go(event.player)
+    set_side(event.player)
+end)
+
 game.on("PlayerSpawn", function(event)
     local player = event.player
     let_go(player)

@@ -15,6 +15,7 @@ namespace SubnetZero.Game;
 public sealed partial class Main
 {
     private const string FriendlyFire = "friendly_fire";
+    private const string BalanceTeams = "balance_teams";
 
     /// <summary>Beginning of the names of modes that exist with and without teams.</summary>
     private const string TeamPrefix = "team_";
@@ -115,6 +116,7 @@ public sealed partial class Main
         }
 
         items.AddRange([new MenuItem(Loca.Text("rules.presets"), ShowPresets) { Help = HelpOf("rules.presets") }, TeamsItem(mode), FriendlyFireItem(mode, rules)]);
+        items.AddRange(BalanceItems(mode));
         if (mode.Settings.Count == 0)
         {
             items.Add(NumberItem("host.kills", m_Settings.HostKillLimit, 10000, 5, value => m_Settings.HostKillLimit = value));
@@ -138,7 +140,7 @@ public sealed partial class Main
     ]);
 
     private List<MenuItem> CommonRuleItems(Func<string, bool> wanted) =>
-        m_Content!.Modes[m_Settings.HostMode].CommonSettings.Where(rule => rule.Id != FriendlyFire && (rule.Id != "grenades" || m_Content.Modes[m_Settings.HostMode].HasGrenades) && wanted(rule.Id)).Select(rule => RuleItem(rule, ChangedRules().Values)).ToList();
+        m_Content!.Modes[m_Settings.HostMode].CommonSettings.Where(rule => rule.Id is not (FriendlyFire or BalanceTeams) && (rule.Id != "grenades" || m_Content.Modes[m_Settings.HostMode].HasGrenades) && wanted(rule.Id)).Select(rule => RuleItem(rule, ChangedRules().Values)).ToList();
 
     private void OpenRules(string tab, Func<IReadOnlyList<MenuItem>> build)
     {
@@ -191,6 +193,9 @@ public sealed partial class Main
             }
         }) { Control = new MenuControl(ControlKind.Toggle, OnOff(on)) { On = on, Changed = on }, Help = HelpOf("rules.own_team") };
     }
+
+    /// <summary>Nothing in modes without teams.</summary>
+    private IEnumerable<MenuItem> BalanceItems(GameModeInfo mode) => mode.HasTeams ? mode.CommonSettings.Where(rule => rule.Id == BalanceTeams).Select(rule => RuleItem(rule, ChangedRules().Values)) : [];
 
     private void ShowPresets() => OpenMenu(new MenuPage(
         () => Loca.Text("rules.presets").ToUpper(),

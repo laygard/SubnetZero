@@ -150,6 +150,7 @@ public sealed partial class Main
         if (mode.HasTeams)
         {
             items.Add(FriendlyFireItem(mode, rules));
+            items.AddRange(BalanceItems(mode));
         }
 
         items.Add(new MenuItem(Loca.Text(rules.Count > 0 ? "host.rules_changed" : "host.rules", rules.Count), ShowRules) { Help = HelpOf("host.rules") });

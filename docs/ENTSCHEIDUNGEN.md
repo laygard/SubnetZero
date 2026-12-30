@@ -24,6 +24,17 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Passt nicht zusammen | Grau mit Grund, am Ende der Liste | Verschwundene Maps sucht man. Taktik ohne Ziele hat noch nie funktioniert. |
 | Einstellungen | Drei bis vier wichtige je Modus (`"main"` in seiner Datei), der Rest unter „Alle Regeln“ | Taktik hat zwanzig Zahlen, die meisten ändert niemand. |
 
+## Phase 17: Teams ausgleichen
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Ab wann | Erst bei zwei Unterschied | Bei ungerader Zahl ist einer mehr nicht zu vermeiden. |
+| Wer wechselt | Zuerst ein Bot, sonst wer zuletzt kam. Stirbt der 20 Sekunden lang nicht, der Nächste, der stirbt | Wer schon lange im Team spielt, soll bleiben. Aber niemand soll den Ausgleich aufhalten, nur weil er gut ist. |
+| Wann | Nach dem Tod, in Modi mit Runden dazwischen. Spieler frühestens nach drei Sekunden | Niemand wird aus einem Kampf gerissen, und in der Zeit kann ein Bot die Lücke füllen. |
+| Ein Team ist ganz weg | In Taktik und Prop Hunt wird sofort ausgeglichen | Sonst begänne nie wieder eine Runde. |
+| Host verschiebt jemanden | Der bleibt dort bis zum Ende des Matches | Der Host weiß, warum. |
+| Regel aus | Jeder darf in jedes Team | Dann können Freunde zusammen gegen Bots spielen. |
+
 ## Phase 17: Waffen je Seite
 
 | Thema | Entscheidung | Grund |

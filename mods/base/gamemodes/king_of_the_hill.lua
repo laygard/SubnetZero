@@ -267,6 +267,7 @@ local function add_money(player, amount)
 end
 
 game.on("PlayerJoin", function(event) set_side(event.player) end)
+game.on("TeamChanged", function(event) set_side(event.player) end)
 
 game.on("PlayerSpawn", function(event)
     if setting("shop") == 0 then return end
