@@ -127,7 +127,7 @@ internal sealed partial class Tour
         }));
         Step(0.35, () => screenshot("damage-blast-2-flies"));
         Step(0.5, () => screenshot("damage-blast-3-flies"));
-        Step(5, () => screenshot("damage-blast-4-after"));
+        Step(8, () => screenshot("damage-blast-4-after"));
         Step(0.3, () => Look(Pit + new Vector3(1.4f, 1.5f, 3.8f), Pit + new Vector3(-0.8f, 0.2f, -1)));
         Step(1, () => screenshot("damage-blast-5-near"));
 

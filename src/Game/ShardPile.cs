@@ -86,7 +86,7 @@ public sealed partial class ShardPile : Node3D
                 float speed = 0.5f + (1.3f * Next()) + (strength * (1.5f + (2.5f * Next())));
                 System.Numerics.Vector3 flies = velocity + (away * speed) + (way * ((0.4f + (3.2f * strength)) * (0.5f + Next()))) + new System.Numerics.Vector3(0, 0.3f + (strength * 1.6f * Next()), 0);
                 System.Numerics.Vector3 spin = new System.Numerics.Vector3(Next() - 0.5f, Next() - 0.5f, Next() - 0.5f) * (7 + (18 * strength));
-                var shape = new TumbleShape(System.Numerics.Vector3.Max(WorldView.ToCore(shard.Size), new System.Numerics.Vector3(0.015f)), -1, MathF.Max(0.02f, kilos * shard.Share), type.TumbleShape.Bounce);
+                var shape = new TumbleShape(System.Numerics.Vector3.Max(WorldView.ToCore(shard.Size), new System.Numerics.Vector3(0.03f)), -1, MathF.Max(0.02f, kilos * shard.Share), type.TumbleShape.Bounce);
                 TumblePath path = Tumble.Run(shape, place, turn, flies, spin, solid);
                 Quaternion lies = ToGodot(path.End.Turn);
                 float gap = shape.ReachOf(path.End.Turn, System.Numerics.Vector3.UnitY) + shard.Tips.Min(tip => (lies * tip).Y);
