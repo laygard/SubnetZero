@@ -16,7 +16,7 @@ namespace SubnetZero.Game;
 public sealed partial class Main : Node
 {
     /// <summary>More would not fit below the picture.</summary>
-    private const int MostRulesInList = 14;
+    private const int MostRulesInList = 20;
     private const double NoServerHintSeconds = 4;
     private const string UserModsFolder = "user://mods";
     public const string UserCodeFolder = "user://csharp_mods";

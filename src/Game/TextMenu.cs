@@ -119,6 +119,9 @@ public sealed partial class TextMenu : Control
     /// <summary>What stands next to the list, for automatic tests.</summary>
     public string PreviewText => m_Pane.Visible ? m_Pane.ShownText : "";
 
+    /// <summary>Nothing of it is cut off at the edge of the screen.</summary>
+    public bool PreviewFits => m_Pane.Position.X + m_Pane.Size.X <= Size.X && m_Pane.Position.Y + m_Pane.Size.Y <= Size.Y;
+
     /// <summary>The player has chosen something.</summary>
     public event Action? Used;
 
@@ -437,8 +440,9 @@ public sealed partial class TextMenu : Control
             return true;
         }
 
-        m_Pane.Position = new Vector2(m_Corner.X + MenuSheet.SheetWidth + PaneGap, m_Corner.Y);
-        m_Pane.Show(preview);
+        float start = m_Corner.X + MenuSheet.SheetWidth + PaneGap;
+        m_Pane.Position = new Vector2(start, m_Corner.Y);
+        m_Pane.Show(preview, Size.X - start - PaneGap);
         return true;
     }
 
@@ -559,14 +563,15 @@ public sealed partial class TextMenu : Control
         preview ??= m_Page?.Preview?.Invoke() ?? m_Previews.FirstOrDefault(entry => entry is not null);
         float left = m_Corner.X + m_Panel.GetCombinedMinimumSize().X + PaneGap;
         // Very long lists of servers need the whole width.
-        if (preview is null || left + m_Pane.PaneWidth + (m_Corner.X / 2) > Size.X)
+        float room = Size.X - left - (m_Corner.X / 2);
+        if (preview is null || m_Pane.WidthFor(preview, room) > room)
         {
             m_Pane.Clear();
             return;
         }
 
         m_Pane.Position = new Vector2(left, m_Corner.Y);
-        m_Pane.Show(preview);
+        m_Pane.Show(preview, room);
     }
 
     public void Select(int digit)
