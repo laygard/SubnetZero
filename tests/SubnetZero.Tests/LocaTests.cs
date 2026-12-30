@@ -24,11 +24,12 @@ public static class LocaTests
         // The server sends keys as well, for example why something cannot be bought.
         string code = string.Join('\n', Directory.GetFiles(game, "*.cs").Concat(Directory.GetFiles(Path.Combine(game, "..", "Net"), "*.cs")).Select(File.ReadAllText));
         HashSet<string> used = Regex.Matches(code, "\"([a-z]+\\.[a-z_]+)\"").Select(match => match.Groups[1].Value)
-            .Concat(Core.CommonRules.All.SelectMany(rule => rule.Choices.Prepend(rule.NameKey))).Concat(Core.KeyBindings.All.Select(key => key.NameKey)).ToHashSet();
+            .Concat(Core.CommonRules.All.SelectMany(rule => rule.Choices.Prepend(rule.NameKey))).Concat(Core.KeyBindings.All.Select(key => key.NameKey))
+            .Concat(Core.GraphicsParts.Groups.Select(group => group.NameKey)).Concat(Core.GraphicsParts.All.SelectMany(part => part.Names.Prepend(part.NameKey))).ToHashSet();
         // Explanations are looked up by the key of the entry they belong to.
         used.UnionWith(english.Keys.Where(key => key.EndsWith("_help", StringComparison.Ordinal) && used.Contains(key[..^5])));
-        string[] unexplained = [.. Core.CommonRules.All.Select(rule => rule.NameKey).Concat(Core.KeyBindings.All.Select(key => key.NameKey)).Where(key => !english.ContainsKey($"{key}_help"))];
-        Check.That(unexplained.Length == 0, $"rules or keys without an explanation: {string.Join(", ", unexplained)}");
+        string[] unexplained = [.. Core.CommonRules.All.Select(rule => rule.NameKey).Concat(Core.KeyBindings.All.Select(key => key.NameKey)).Concat(Core.GraphicsParts.All.Select(part => part.NameKey)).Where(key => !english.ContainsKey($"{key}_help"))];
+        Check.That(unexplained.Length == 0, $"rules, keys or settings without an explanation: {string.Join(", ", unexplained)}");
         Check.That(used.All(english.ContainsKey), $"missing texts: {string.Join(", ", used.Where(key => !english.ContainsKey(key)))}");
         Check.That(english.Keys.All(used.Contains), $"unused texts: {string.Join(", ", english.Keys.Where(key => !used.Contains(key)))}");
     }

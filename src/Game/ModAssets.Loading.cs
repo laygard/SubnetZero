@@ -19,7 +19,7 @@ public sealed partial class ModAssets
     /// <param name="Lamps">Parts that shine at night, and windows that may.</param>
     /// <param name="Walls">The parts of the model that can break.</param>
     /// <param name="Glass">One for each of <see cref="GameMap.Panes"/>, or none without a model.</param>
-    public sealed record MapModel(Node3D? Root, SurfaceMap Surfaces, IReadOnlyList<Core.Aabb> Lamps, IReadOnlyList<Core.Aabb> Windows, WallCutter.Parts Walls, GlassCutter.Paint[] Glass);
+    public sealed record MapModel(Node3D? Root, SurfaceMap Surfaces, IReadOnlyList<Core.Aabb> Lamps, IReadOnlyList<Core.Aabb> Windows, WallCutter.Parts Walls, GlassCutter.Paint[] Glass, IReadOnlyList<MapPane> Holes);
 
     /// <summary>All models that are not there yet.</summary>
     /// <param name="prepare">As in <see cref="CreateModel"/>, but it runs in the background.</param>
@@ -48,7 +48,7 @@ public sealed partial class ModAssets
     {
         ReadModelResult? read = string.IsNullOrEmpty(map.Model) ? null : ReadModel(map.Model, detailed: true, map);
         var model = new MapModel(read?.Root, SurfacesOf(map, read), read is null ? [] : PartsOf(read, "lamp"), read is null ? [] : PartsOf(read, "window"),
-            WallCutter.Parts.None, read?.Glass ?? []);
+            WallCutter.Parts.None, read?.Glass ?? [], read?.Holes ?? []);
         // Only now, everything before looks at the whole walls.
         model = read is null || map.Breaches.Count == 0 ? model : model with { Walls = WallCutter.AddRings(read.Root, map, read.Pieces, content.Materials.ContainsKey) };
         return new LoadResult(() => done(model), () => Throw(model.Root));
@@ -80,7 +80,7 @@ public sealed partial class ModAssets
             .SelectMany(info => new[] { info.Albedo, info.Normal, info.Orm, WorldSurface.IsPossible ? info.Height : null });
         return pictures.Append(map.Light.Sky).OfType<string>().Distinct().Where(reference => !m_Textures.ContainsKey(reference)).Select(reference => new LoadWork(WeightOf(reference), () =>
         {
-            Texture2D? texture = ReadTexture(reference);
+            Texture2D? texture = ReadTexture(reference, whole: reference == map.Light.Sky);
             return new LoadResult(() => m_Textures.TryAdd(reference, texture));
         }));
     }

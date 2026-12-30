@@ -609,7 +609,32 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
         return texture;
     }
 
-    private Texture2D? ReadTexture(string reference)
+    /// <summary>0 = a quarter of the width and height, 1 = half, 2 = everything. Only for the surfaces of the world, not for skies and menus.</summary>
+    public int TextureLevel { get; init; } = 2;
+
+    /// <summary>Does not need the large steps of a compressed picture at all. They stay in the file, and the memory of the graphics card stays free.</summary>
+    /// <param name="halvings">How often width and height are halved.</param>
+    private static Image WithoutLargeSteps(Image image, int halvings)
+    {
+        for (int step = halvings; step > 0; step--)
+        {
+            (int width, int height) = (image.GetWidth() >> step, image.GetHeight() >> step);
+            // Compressed pictures consist of blocks with 4 pixels.
+            if (width < 4 || height < 4 || width % 4 != 0 || height % 4 != 0)
+            {
+                continue;
+            }
+
+            byte[] rest = image.GetData()[(int)image.GetMipmapOffset(step)..];
+            Image smaller = Image.CreateFromData(width, height, true, image.GetFormat(), rest);
+            return smaller is null || smaller.IsEmpty() ? image : smaller;
+        }
+
+        return image;
+    }
+
+    /// <param name="whole">Even if the player wants smaller ones.</param>
+    private Texture2D? ReadTexture(string reference, bool whole = false)
     {
         if (ReadImage(reference) is not Image image)
         {
@@ -619,6 +644,11 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
         if (!image.IsCompressed() && !image.HasMipmaps())
         {
             image.GenerateMipmaps();
+        }
+
+        if (!whole && TextureLevel < 2 && image.IsCompressed() && image.HasMipmaps())
+        {
+            image = WithoutLargeSteps(image, 2 - TextureLevel);
         }
 
         return ImageTexture.CreateFromImage(image);
@@ -704,10 +734,11 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
         // Glass that can break is drawn by itself.
         IReadOnlyList<MapPane> panes = map?.Panes ?? [];
         GlassCutter.Paint[] paints = [.. panes.Select(_ => new GlassCutter.Paint())];
+        List<MapPane> holes = [];
         foreach (IGrouping<int, GltfNode> users in panes.Count == 0 ? [] : nodes.Where(node => node.Mesh >= 0).GroupBy(node => node.Mesh))
         {
             GltfMesh mesh = state.GetMeshes()[users.Key];
-            if (users.Count() == 1 && mesh.Mesh is ImporterMesh before && GlassCutter.Cut(before, PlaceOf(users.First()), panes, paints) is ImporterMesh open)
+            if (users.Count() == 1 && mesh.Mesh is ImporterMesh before && GlassCutter.Cut(before, PlaceOf(users.First()), panes, paints, holes) is ImporterMesh open)
             {
                 uncut[open] = uncut.GetValueOrDefault(before, before);
                 mesh.Mesh = open;
@@ -723,7 +754,7 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
         }
 
         AddMipmaps(state);
-        return new ReadModelResult(model, detailed ? shapes.DistinctBy(shape => shape.GetMesh().GetInstanceId()).ToDictionary(shape => shape.GetMesh().GetInstanceId(), shape => uncut.GetValueOrDefault(shape, shape)) : [], pieces, paints);
+        return new ReadModelResult(model, detailed ? shapes.DistinctBy(shape => shape.GetMesh().GetInstanceId()).ToDictionary(shape => shape.GetMesh().GetInstanceId(), shape => uncut.GetValueOrDefault(shape, shape)) : [], pieces, paints, holes);
 
         Transform3D PlaceOf(GltfNode node)
         {
@@ -757,7 +788,7 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
     /// <param name="Shapes">Only for maps: the shapes as they were read, by the instance id of the finished one.</param>
     /// <param name="Pieces">What was cut out of them.</param>
     /// <param name="Glass">Colors of the glass that can break.</param>
-    private sealed record ReadModelResult(Node3D Root, Dictionary<ulong, ImporterMesh> Shapes, List<WallCutter.Piece> Pieces, GlassCutter.Paint[] Glass)
+    private sealed record ReadModelResult(Node3D Root, Dictionary<ulong, ImporterMesh> Shapes, List<WallCutter.Piece> Pieces, GlassCutter.Paint[] Glass, List<MapPane> Holes)
     {
         public Godot.Collections.Array ArraysOf(ArrayMesh shape, int index) =>
             Shapes.TryGetValue(shape.GetInstanceId(), out ImporterMesh? source) ? source.GetSurfaceArrays(index) : shape.SurfaceGetArrays(index);
