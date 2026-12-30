@@ -35,9 +35,12 @@ public sealed record Breach(BreachKind Kind, Aabb Bounds, int Variant)
 {
     public const int Variants = 3;
 
-    /// <summary>Height of one layer of bricks with its joint, and half the length of a brick.</summary>
-    public const float CourseHeight = 0.0833f;
-    public const float HalfBrick = 0.125f;
+    /// <summary>
+    /// Height of one layer of bricks with its joint, and half the length of a brick. The joints of every brick wall lie at
+    /// multiples of them, counted from the origin of the map, and so do those in the picture of base:brick_photo.
+    /// </summary>
+    public const float CourseHeight = 0.07f;
+    public const float HalfBrick = 1.4f / 12;
 
     /// <summary>Width of a plank.</summary>
     public const float PlankWidth = 0.14f;
@@ -206,22 +209,22 @@ public sealed record Breach(BreachKind Kind, Aabb Bounds, int Variant)
             bool bricks = Kind == BreachKind.Brick;
             // In layers from bottom to top
             float from = open && !IsCeiling ? floor : middle.Y - up, to = middle.Y + up;
-            int count = Math.Max(3, (int)MathF.Round((to - from) / (bricks ? CourseHeight : PlankWidth)));
-            float layer = (to - from) / count;
+            List<float> levels = bricks ? Courses(from, to) : [.. Enumerable.Range(0, Math.Max(3, (int)MathF.Round((to - from) / PlankWidth)) + 1).Select(i => from + ((to - from) * i / Math.Max(3, (int)MathF.Round((to - from) / PlankWidth))))];
+            int count = levels.Count - 1;
             var low = new float[count];
             var high = new float[count];
             for (int i = 0; i < count; i++)
             {
-                float off = MathF.Abs(from + (layer * (i + 0.5f)) - middle.Y) / up;
+                float off = MathF.Abs(((levels[i] + levels[i + 1]) / 2) - middle.Y) / up;
                 float share = MathF.Pow(MathF.Max(0.02f, 1 - MathF.Pow(MathF.Min(off, 1), power)), 1 / power);
                 // Boards end wherever they were weak.
                 float least = bricks ? 0.9f : 0.78f;
-                low[i] = Round(width * share * (least + ((float)random.NextDouble() * (1 - least))));
-                high[i] = Round(width * share * (least + ((float)random.NextDouble() * (1 - least))));
+                low[i] = Round(-1, width * share * (least + ((float)random.NextDouble() * (1 - least))));
+                high[i] = Round(1, width * share * (least + ((float)random.NextDouble() * (1 - least))));
             }
 
             // A standing hole stays wide down to the ground.
-            int widest = Math.Clamp((int)((middle.Y - from) / layer), 0, count - 1);
+            int widest = Math.Clamp(levels.FindLastIndex(level => level <= middle.Y), 0, count - 1);
             for (int i = widest + 1; i < count; i++)
             {
                 (low[i], high[i]) = (MathF.Min(low[i], low[i - 1]), MathF.Min(high[i], high[i - 1]));
@@ -235,14 +238,14 @@ public sealed record Breach(BreachKind Kind, Aabb Bounds, int Variant)
             List<Vector2> steps = [];
             for (int i = 0; i < count; i++)
             {
-                steps.Add(Place(from + (layer * i), high[i]));
-                steps.Add(Place(from + (layer * (i + 1)), high[i]));
+                steps.Add(Place(levels[i], high[i]));
+                steps.Add(Place(levels[i + 1], high[i]));
             }
 
             for (int i = count - 1; i >= 0; i--)
             {
-                steps.Add(Place(from + (layer * (i + 1)), -low[i]));
-                steps.Add(Place(from + (layer * i), -low[i]));
+                steps.Add(Place(levels[i + 1], -low[i]));
+                steps.Add(Place(levels[i], -low[i]));
             }
 
             List<Vector2> result = [];
@@ -257,7 +260,37 @@ public sealed record Breach(BreachKind Kind, Aabb Bounds, int Variant)
             return [.. result];
 
             Vector2 Place(float height, float side) => new(middle.X + side, height);
-            float Round(float value) => bricks ? MathF.Max(HalfBrick, MathF.Min(MathF.Round(value / HalfBrick), MathF.Floor((width + 0.001f) / HalfBrick)) * HalfBrick) : MathF.Max(0.06f, value);
+
+            // To the next joint of the wall
+            float Round(int side, float value)
+            {
+                if (!bricks)
+                {
+                    return MathF.Max(0.06f, value);
+                }
+
+                float start = Center[Along] + middle.X;
+                float result = ((MathF.Round((start + (side * value)) / HalfBrick) * HalfBrick) - start) * side;
+                return result > width + 0.001f ? result - HalfBrick : result < HalfBrick / 2 ? result + HalfBrick : result;
+            }
+
+            List<float> Courses(float low, float high)
+            {
+                float start = Center[Across];
+                List<float> lines = [];
+                for (float number = MathF.Ceiling((start + low - 0.001f) / CourseHeight); (number * CourseHeight) - start < high + 0.001f; number++)
+                {
+                    lines.Add((number * CourseHeight) - start);
+                }
+
+                // The lowest layer goes down to the ground.
+                if (open && !IsCeiling && lines[0] > low + 0.001f)
+                {
+                    lines.Insert(0, low);
+                }
+
+                return lines;
+            }
         }
     }
 

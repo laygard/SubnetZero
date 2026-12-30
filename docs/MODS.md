@@ -278,6 +278,8 @@ Die Zeit beginnt mit jeder Runde neu, also mit `game.clear_field()`, und steht s
 ]
 ```
 
+Ziegel (`brick`) brechen entlang der Fugen: eine Reihe ist 7 cm hoch, ein Ziegel 23,3 cm lang, gezählt vom Nullpunkt der Map. Ein eigenes Bild für `base:brick` passt am Lochrand genau, wenn es dieses Raster hat (wie `base:brick_photo`: 1,4 m mit 20 Reihen und 6 Ziegeln). Abgeplatzter Putz aus dem Bogen `wear` (`loss_1`, `loss_2`) gibt nur die Form vor und zeigt dieselbe Mauer. Lose Ziegel nehmen ihre Farben aus dem Bild.
+
 | Feld | Bedeutung |
 |---|---|
 | `kind` | `concrete` (Beton mit Eisen), `brick` (Ziegel mit Putz), `sheet` (Blech) oder `wood` (Holz). Bestimmt das Aussehen und wie viel die Wand aushält: Beton am meisten, Holz am wenigsten. Holz lässt sich auch zerschießen |

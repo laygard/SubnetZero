@@ -33,17 +33,17 @@ public sealed partial class WallBreaks : Node3D
 
     /// <param name="map">Without any holes.</param>
     /// <param name="walls">Parts of the model, already with their materials.</param>
-    public WallBreaks(GameMap map, WallCutter.Parts walls, SurfaceMap surfaces, Func<string, Material> wall)
+    public WallBreaks(GameMap map, WallCutter.Parts walls, SurfaceMap surfaces, Func<string, Material> wall, Lazy<Color[]> bricks)
     {
         (m_Map, m_Walls) = (map, walls);
         int count = map.Breaches.Count;
         m_Remains = new Remains?[count];
         (m_Holes, m_Shown, m_Away, m_Pushed) = (new MeshInstance3D?[count], new byte[count], new float[count], new bool[count]);
-        m_Materials = new HoleBuilder.Materials(wall(MaterialNames[0]), wall(MaterialNames[1]), wall(MaterialNames[2]), wall(MaterialNames[3]), wall(MaterialNames[4]));
+        m_Materials = new HoleBuilder.Materials(wall(MaterialNames[0]), wall(MaterialNames[1]), wall(MaterialNames[2]), wall(MaterialNames[3]), wall(MaterialNames[4]), bricks);
         for (int i = 0; i < count; i++)
         {
             WallCutter.Skin? skin = i < walls.Skins.Length ? walls.Skins[i] : null;
-            HoleBuilder.Paint? paint = skin is null ? null : new(wall(skin.Name), skin.Tint);
+            HoleBuilder.Paint? paint = skin is null ? null : new(wall(skin.Name), WorldSurface.IsPossible ? skin.Tint : skin.Tint.SrgbToLinear());
             foreach (byte stage in new byte[] { 1, 2 })
             {
                 foreach (bool forward in new[] { true, false })
