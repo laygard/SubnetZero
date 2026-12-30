@@ -6,6 +6,7 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 
 | Thema | Entscheidung | Grund |
 |---|---|---|
+| Kopfschüsse der Bots | Wer auf die Brust zielt, lässt die Waffe nicht mehr zum Kopf hochwandern, und absichtlich auf den Kopf zielen Bots viel seltener | Bei mittleren Bots war fast jeder zweite Kill ein Kopfschuss, meist aus Versehen. Jetzt sind es bei leichten etwa 11 %, mittleren 18 %, schweren 25 % und Hardcore 45 %. Sie treffen dafür öfter den Körper und bleiben gleich stark. Messen: `--headshots 6` in den Tests. |
 | Grafikmenü | „Qualität“ bleibt und stellt alles ein. Darunter lässt sich jeder Teil einzeln ändern, gespeichert wird nur die Abweichung | Wer nichts Einzelnes will, merkt nichts davon, und alte Einstellungen gelten weiter. |
 | Neue Qualität gewählt | Einzelne Änderungen fallen weg, Hochskalierung und ihre Auflösung bleiben | „Hoch“ soll wirklich Hoch sein. FSR hängt am Geschmack und an der Grafikkarte. |
 | Hochskalierung | FSR 1 und FSR 2.2, wie sie in Godot eingebaut sind | Läuft auf allen Karten, unter Windows und Linux, ohne Erweiterung. FSR 4 geht nur auf neuen Karten von AMD unter Windows. |
@@ -105,7 +106,7 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Thema | Entscheidung | Grund |
 |---|---|---|
 | Stärke der Bots | Wirkt sofort und nicht erst in der nächsten Runde | Vorher behielten Bots im laufenden Spiel ihre alte Stärke. |
-| Hardcore-Bots | Eigene Stufe, nicht Teil von „gemischt“ | Sie zielen meist auf den Kopf. Das soll niemand zufällig bekommen. |
+| Hardcore-Bots | Eigene Stufe, nicht Teil von „gemischt“ | Sie zielen oft auf den Kopf. Das soll niemand zufällig bekommen. |
 | Nur Kopftreffer | Gilt nur für Kugeln | Messer, Granaten und Geschosse bleiben sinnvoll. |
 | Taktisches Nachladen | Regel, normal aus. Patronen im weggeworfenen Magazin sind weg, leer dauert das Laden 12 % länger | Gilt nur für Magazine und Gurte. Ein letztes Magazin mit weniger Patronen als in der Waffe bleibt in der Tasche. |
 | Granatwerfer | Verschießt auch Blend-, Rauch- und Brandgranaten, Wechsel mit der Feuermodus-Taste | Braucht keine neue Taste und keine eigenen Waffen. |

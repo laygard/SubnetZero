@@ -6,6 +6,7 @@ using System.Numerics;
 namespace SubnetZero.Core;
 
 /// <summary>How well a bot plays. All of them only know what a player could see and hear.</summary>
+/// <param name="HeadShare">How often it goes for the head of an opponent instead of the chest, 0 to 1. More kills than that are headshots, because one hit there is enough.</param>
 public sealed record BotSkill(float ReactionSeconds, float AimErrorDegrees, float TurnDegreesPerSecond, float HeadShare, float ViewDegrees)
 {
     /// <summary>Settings of the host: 0 to 2 are the usual levels, the others are special.</summary>
@@ -19,11 +20,11 @@ public sealed record BotSkill(float ReactionSeconds, float AimErrorDegrees, floa
 
     public static IReadOnlyList<BotSkill> Levels { get; } =
     [
-        new(0.75f, 4.2f, 190, 0.05f, 95),
-        new(0.42f, 2.2f, 340, 0.2f, 110) { Lead = 0.4f },
-        new(0.22f, 1.0f, 560, 0.45f, 120) { Lead = 0.85f },
+        new(0.75f, 4.2f, 190, 0, 95),
+        new(0.42f, 2.2f, 340, 0.05f, 110) { Lead = 0.4f },
+        new(0.22f, 1.0f, 560, 0.12f, 120) { Lead = 0.85f },
         // Faster and more exact than most people, but nobody gets shots without any time to react.
-        new(0.11f, 0.4f, 900, 0.75f, 150) { Fearless = true, Lead = 1 },
+        new(0.11f, 0.4f, 900, 0.3f, 150) { Fearless = true, Lead = 1 },
     ];
 
     /// <summary>Goes after everybody it has seen and does not stop to wait.</summary>
@@ -101,6 +102,10 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
     private const float StuckSeconds = 0.7f;
     private const float LongestIdleSeconds = 6;
     private const float CornerReached = 0.45f;
+
+    // Parts of the height of a target: where the chest is, and how far above it the aim may wander.
+    private const float ChestShare = 0.62f;
+    private const float AboveChestShare = 0.08f;
 
     /// <summary>A place that moves less than this is still roughly in the same direction.</summary>
     private const float NearbyMeters = 12;
@@ -300,7 +305,7 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         float height = enemy.Crouching ? PlayerState.CrouchingHeight : PlayerState.StandingHeight;
         // Bullets do not get through a shield, but most of the legs are below it. It takes a moment to notice that.
         bool shielded = enemy.Shielded && time - m_TargetSince > ShieldNoticeSeconds;
-        float aimHeight = shielded && !enemy.Crouching && !HeadsOnly ? ShinHeight : m_AimAtHead ? height - 0.17f : height * 0.68f;
+        float aimHeight = shielded && !enemy.Crouching && !HeadsOnly ? ShinHeight : m_AimAtHead ? height - 0.17f : height * ChestShare;
         Vector3 point = enemy.Position + new Vector3(0, aimHeight, 0);
         Vector3 way = point - state.EyePosition;
         float distance = MathF.Max(way.Length(), 0.1f);
@@ -326,6 +331,13 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         float yaw = exact.X + (error * ((0.7f * MathF.Sin((t * 2.3f) + seed)) + (0.3f * MathF.Sin((t * 5.9f) + (seed * 2)))));
         float pitch = exact.Y + (error * 0.6f * MathF.Sin((t * 3.1f) + (seed * 3)));
         Vector2 recoil = state.RecoilOffset * 0.7f;
+        if (!m_AimAtHead && !HeadsOnly)
+        {
+            // Whoever goes for the chest does not let the weapon climb to the head: most headshots of bots were such accidents.
+            pitch = MathF.Min(pitch, exact.Y + (height * AboveChestShare / distance));
+            recoil.Y = state.RecoilOffset.Y;
+        }
+
         float off = TurnTowards(yaw - recoil.X, pitch - recoil.Y, delta, 1);
 
         InputButtons buttons = InputButtons.None;
