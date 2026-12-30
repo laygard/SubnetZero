@@ -160,6 +160,7 @@ public sealed partial class DecorView : Node3D
             }
         }
 
+        LampCasters.Prepare(node);
         node.Position = WorldView.ToGodot(piece.Position) - new Vector3(0, piece.Sink, 0);
         node.Rotation = new Vector3(0, piece.Yaw, 0);
         return node;

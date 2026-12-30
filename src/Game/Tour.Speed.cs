@@ -9,7 +9,7 @@ namespace SubnetZero.Game;
 
 /// <summary>
 /// Measures what every graphics setting costs. "--map base:freibad" chooses the place, "--views 2" how many views of it or "--views fence,road" which ones, "--parts"
-/// also takes each setting by itself. Only useful with a real graphics card.
+/// also takes each setting by itself, "--only high" measures only that level, and "--lamp-shadows 0" goes without the shadows of lamps in rooms. Only useful with a real graphics card.
 /// </summary>
 internal sealed partial class Tour
 {
@@ -22,8 +22,15 @@ internal sealed partial class Tour
         string wanted = AutoTest.Argument("--views") ?? "3";
         (string Name, Godot.Vector3 From, Godot.Vector3 To)[] views = int.TryParse(wanted, CultureInfo.InvariantCulture, out int most) ? [.. MapViews[map].Take(most)] : [.. MapViews[map].Where(view => wanted.Split(',').Contains(view.Name))];
         List<(string Name, GraphicsChoice Graphics)> choices = SpeedChoices(AutoTest.Switch("--parts"));
+        if (AutoTest.Argument("--only") is string only)
+        {
+            choices = [.. choices.Where(choice => only.Split(',').Contains(choice.Name))];
+        }
+
         List<double> times = [];
         List<double> cardTimes = [];
+        // What is drawn only for shadows, in millions of triangles
+        List<double> shadows = [];
         long last = 0;
         Godot.Rid viewport = default;
         void Note()
@@ -31,6 +38,7 @@ internal sealed partial class Tour
             long now = Stopwatch.GetTimestamp();
             times.Add(Stopwatch.GetElapsedTime(last, now).TotalMilliseconds);
             cardTimes.Add(Godot.RenderingServer.ViewportGetMeasuredRenderTimeGpu(viewport));
+            shadows.Add(main.GetViewport().GetRenderInfo(Godot.Viewport.RenderInfoType.Shadow, Godot.Viewport.RenderInfo.PrimitivesInFrame) / 1e6);
             last = now;
         }
 
@@ -58,13 +66,14 @@ internal sealed partial class Tour
                 {
                     times.Clear();
                     cardTimes.Clear();
+                    shadows.Clear();
                     last = Stopwatch.GetTimestamp();
                     main.GetTree().ProcessFrame += Note;
                 }));
                 m_Steps.Enqueue((0.2, () =>
                 {
                     main.GetTree().ProcessFrame -= Note;
-                    results.Add(times.Count == 0 ? $"{view}: nothing" : string.Create(CultureInfo.InvariantCulture, $"{view}: {1000 / times.Average():0} fps, card {cardTimes.Average():0.00} ms, slowest {times.Max():0.0} ms"));
+                    results.Add(times.Count == 0 ? $"{view}: nothing" : string.Create(CultureInfo.InvariantCulture, $"{view}: {1000 / times.Average():0} fps, card {cardTimes.Average():0.00} ms, slowest {times.Max():0.0} ms, shadows {shadows.Average():0.00} to {shadows.Max():0.00} M triangles"));
                     screenshot($"{name}-{view}");
                 }));
             }

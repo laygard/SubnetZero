@@ -771,15 +771,21 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
             }
         }
 
+        List<ArrayMesh> casters = map is null ? [] : LampCasters.Create(nodes.Where(node => node.Mesh >= 0 && state.GetMeshes()[node.Mesh].Mesh is not null).Select(node => (state.GetMeshes()[node.Mesh].Mesh, PlaceOf(node))), map.Light.Lamps);
         if (document.GenerateScene(state) is not Node3D model)
         {
             GD.PushWarning($"{reference}: {error}");
             return null;
         }
 
+        foreach (MeshInstance3D large in map is null ? [] : FindAll<MeshInstance3D>(model))
+        {
+            large.Layers = WorldView.MovingLayer;
+        }
+
         SharePictures(state);
         AddMipmaps(state);
-        return new ReadModelResult(model, detailed ? shapes.DistinctBy(shape => shape.GetMesh().GetInstanceId()).ToDictionary(shape => shape.GetMesh().GetInstanceId(), shape => uncut.GetValueOrDefault(shape, shape)) : [], pieces, paints, holes);
+        return new ReadModelResult(model, detailed ? shapes.DistinctBy(shape => shape.GetMesh().GetInstanceId()).ToDictionary(shape => shape.GetMesh().GetInstanceId(), shape => uncut.GetValueOrDefault(shape, shape)) : [], pieces, paints, holes, casters);
 
         Transform3D PlaceOf(GltfNode node)
         {
@@ -813,7 +819,8 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
     /// <param name="Shapes">Only for maps: the shapes as they were read, by the instance id of the finished one.</param>
     /// <param name="Pieces">What was cut out of them.</param>
     /// <param name="Glass">Colors of the glass that can break.</param>
-    private sealed record ReadModelResult(Node3D Root, Dictionary<ulong, ImporterMesh> Shapes, List<WallCutter.Piece> Pieces, GlassCutter.Paint[] Glass, List<MapPane> Holes)
+    /// <param name="Casters">Only for the shadows of lamps in rooms.</param>
+    private sealed record ReadModelResult(Node3D Root, Dictionary<ulong, ImporterMesh> Shapes, List<WallCutter.Piece> Pieces, GlassCutter.Paint[] Glass, List<MapPane> Holes, List<ArrayMesh> Casters)
     {
         public Godot.Collections.Array ArraysOf(ArrayMesh shape, int index) =>
             Shapes.TryGetValue(shape.GetInstanceId(), out ImporterMesh? source) ? source.GetSurfaceArrays(index) : shape.SurfaceGetArrays(index);
