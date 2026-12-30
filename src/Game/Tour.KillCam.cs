@@ -25,14 +25,18 @@ internal sealed partial class Tour
         }
 
         Step(0.1, () => m_Slot = 0);
+        Step(0, () => m_WaitUntil = () => main.Session!.Client.Alive && main.Session.Client.GetRemotePlayers().Count >= 3);
+        // Nobody may die meanwhile, a new life ends every replay.
+        Step(1, () => Ask(players => players.ToList().ForEach(player => player.Frozen = true)));
         foreach (string weapon in new[] { "base:rifle_scoped", "base:pistol_standard", "base:mg_light" })
         {
             Step(0, () => main.Session!.Client.NextKillClip = Aimed(weapon));
-            Step(0, () => m_WaitUntil = () => main.Session!.KillCam is { Progress: > 0.3f });
+            Step(0, () => m_WaitUntil = () => main.Session!.KillCam is { Progress: > 0.15f, Clip.KillerName: "A" });
             Step(0, () => screenshot($"aimed-{weapon[5..]}"));
         }
 
         Step(0.5, () => main.Session!.Client.NextKillClip = Aimed("base:pistol_standard") with { Views = [Aimed("base:pistol_standard").Views[0]] });
+        Step(0.5, () => Ask(players => players.ToList().ForEach(player => player.Frozen = false)));
         for (int i = 1; i <= KillCamDeaths; i++)
         {
             // Without a graphics card a picture takes long, and the replay goes on meanwhile.

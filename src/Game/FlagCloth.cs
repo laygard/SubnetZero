@@ -58,8 +58,8 @@ public static class FlagCloth
     {
         color.ToHsv(out float hue, out float saturation, out float value);
         float red = Mathf.Wrap(hue, -0.5f, 0.5f);
-        hue = Mathf.Abs(red) < 0.05f ? Mathf.PosMod(red * 0.15f, 1) : hue;
-        return Color.FromHsv(hue, Mathf.Min(0.92f, saturation * 1.35f), value * 0.72f);
+        bool isRed = Mathf.Abs(red) < 0.05f;
+        return Color.FromHsv(isRed ? 0.985f : hue, Mathf.Min(0.95f, saturation * (isRed ? 1.45f : 1.35f)), value * (isRed ? 0.6f : 0.72f));
     }
 
     /// <summary>Paints a copy of a model. Nothing happens to models without these materials.</summary>

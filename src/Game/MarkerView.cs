@@ -36,7 +36,7 @@ public sealed partial class MarkerView : Node3D
 
         void fragment() {
             ALBEDO = tint;
-            ALPHA = COLOR.a * smoothstep(0.2, 0.36, SCREEN_UV.y) * smoothstep(5.0, 11.0, far);
+            ALPHA = COLOR.a * smoothstep(0.17, 0.26, SCREEN_UV.y) * smoothstep(5.0, 11.0, far);
         }
         """;
 
