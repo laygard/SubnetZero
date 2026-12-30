@@ -188,9 +188,8 @@ def inn():
     # South wing with the great portal
     plan.solid((x0, 0, cz1 + 1.4), (-8.5, wing, z1), STUCCO, wall, 0.04, skip=("-y",))
     plan.solid((-1.5, 0, cz1 + 1.4), (x1, wing, z1), STUCCO, wall, 0.04, skip=("-y",))
-    for p, q in ((-8.5, -6.5), (-3.5, -1.5)):
-        plan.solid((p, 0, cz1), (q, 6.4, z1 + 0.5), STUCCO, shade(wall, 0.98), 0.04, skip=("-y",))
-    plan.solid((-6.5, 3.4, cz1), (-3.5, 6.4, z1 + 0.5), STUCCO, shade(wall, 0.98), 0.02)
+    # One wall with an opening: between pillars and a lintel of their own one would see dark joints.
+    plan.wall(-8.5, cz1, -1.5, z1 + 0.5, 0, 6.4, STUCCO, shade(wall, 0.98), [(-6.5, -3.5, 0, 3.4)])
     for d0, d1 in ((cz1, cz1 + 0.6), (z1 - 0.1, z1 + 0.5)):
         arch(plan, 0, -6.5, -3.5, 2.1, 3.4, d0, d1, STUCCO, shade(wall, 0.98))
     # Arcades: niches between pillars on the south and west side of the courtyard
@@ -261,19 +260,15 @@ def arcade(span, edge, depth, height, side, wall, gaps):
         count = max(1, round((b - a - pier) / 2.9))
         pitch = (b - a - pier) / count
 
-        def put(low_a, low_y, low_d, high_a, high_y, high_d, tint=wall, bevel=0.03):
-            low, high = ((low_a, low_y, low_d), (high_a, high_y, high_d)) if axis == 0 else ((low_d, low_y, low_a), (high_d, high_y, high_a))
-            plan.solid(low, high, STUCCO, tint, bevel, 0.9)
-
-        for i in range(count + 1):
-            put(a + i * pitch, 0, front[0], a + i * pitch + pier, height, front[1])
-        for i in range(count):
-            m, n = a + i * pitch + pier, a + (i + 1) * pitch
-            put(m, 2.7, front[0], n, height, front[1], bevel=0)
+        bays = [(a + i * pitch + pier, a + (i + 1) * pitch) for i in range(count)]
+        ends = (a, front[0], b, front[1]) if axis == 0 else (front[0], a, front[1], b)
+        plan.wall(*ends, 0, height, STUCCO, wall, [(m, n, 0, 2.7) for m, n in bays], step=0.9)
+        for m, n in bays:
             arch(kit_plan(), axis, m, n, 1.75, 2.7, front[0], front[1], STUCCO, wall)
         # Ceiling of the niches
         inner = (front[1], q) if side == "south" else (p, front[0])
-        put(a, 2.7, inner[0], b, height, inner[1], shade(wall, 0.92), 0)
+        low, high = ((a, 2.7, inner[0]), (b, height, inner[1])) if axis == 0 else ((inner[0], 2.7, a), (inner[1], height, b))
+        plan.solid(low, high, STUCCO, shade(wall, 0.92), 0, 0.9)
 
 
 def kit_plan():
