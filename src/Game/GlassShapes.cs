@@ -172,17 +172,15 @@ internal static class GlassShapes
         return mesh;
     }
 
-    /// <summary>All flying shards of one sheet, in the space of the map.</summary>
+    /// <summary>All flying shards of one sheet, in the space of the map. Runs in any thread, the result makes a mesh of it in the main one.</summary>
     /// <param name="turn">From the sheet to the map.</param>
-    public static ArrayMesh Flying(IEnumerable<Flight> shards, Basis turn, Material material, Color? tint = null)
+    public static Func<Material, ArrayMesh> Flying(IEnumerable<Flight> shards, Basis turn)
     {
-        var mesh = new ArrayMesh();
         Builder all = new();
-        Color face = tint is Color own ? own with { A = m_Face.A } : m_Face;
         foreach (Flight shard in shards)
         {
             int before = all.Points.Count;
-            Prism(all, shard.Points, -Thickness / 2, face, m_Edge);
+            Prism(all, shard.Points, -Thickness / 2, m_Face, m_Edge);
             for (int i = before; i < all.Points.Count; i++)
             {
                 all.Points[i] = turn * all.Points[i];
@@ -193,8 +191,12 @@ internal static class GlassShapes
             }
         }
 
-        all.AddTo(mesh, material);
-        return mesh;
+        return material =>
+        {
+            var mesh = new ArrayMesh();
+            all.AddTo(mesh, material);
+            return mesh;
+        };
     }
 
     private static void Fan(Builder builder, Flat[] polygon, float depth, Vector3 normal, Color color)
