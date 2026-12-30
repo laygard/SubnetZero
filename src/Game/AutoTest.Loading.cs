@@ -45,6 +45,10 @@ public sealed partial class AutoTest
 
         switch (m_LoadingStep)
         {
+            case 0 when m_Time > 1.5 && Argument("--join") is not null:
+                // Only this one connection.
+                (m_LoadingStep, m_CancelRound) = (5, m_CancelPoints.Length);
+                break;
             case 0 when m_Time > 1.5:
                 BeginLoadingStep();
                 m_Main.StartHosting();
@@ -110,6 +114,9 @@ public sealed partial class AutoTest
             case 10 when m_Main.Connecting.HasProblem && m_Time > m_NextModStep + 1:
                 Finish(false, m_Main.Connecting.ShownText);
                 m_LoadingStep++;
+                break;
+            case 10 when m_Main.Session?.LoadingProgress is > 0.6f and < 1:
+                Screenshot("joined");
                 break;
             case 10 when m_Main.IsPlaying:
                 Finish(true, "joined with the password");

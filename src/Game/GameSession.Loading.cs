@@ -109,6 +109,13 @@ public sealed partial class GameSession
     private bool FinishLoading(double delta)
     {
         m_EnteredFor += delta;
+        if (delta > WorldView.SlowPicture)
+        {
+            // Smooth is impossible here, so at least it should be over soon.
+            m_World.OneFigurePerPicture = false;
+            m_PicturesLeft = Math.Min(m_PicturesLeft, 1);
+        }
+
         if ((m_Client.Life != 0 && !m_World.MissesFigures) || m_EnteredFor > PatienceForStart)
         {
             m_PicturesLeft--;

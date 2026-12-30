@@ -16,6 +16,9 @@ public sealed partial class WorldView : Node3D
     private const double FlashSeconds = 0.045;
     private const double PaintSeconds = 9;
     private const double WeightPerBox = 8_000;
+
+    /// <summary>Seconds. Only a computer without a graphics card needs so long.</summary>
+    public const double SlowPicture = 0.4;
     private const double WeightOfModel = 1_500_000;
 
     /// <summary>What everybody sees.</summary>
@@ -232,15 +235,19 @@ public sealed partial class WorldView : Node3D
         List<List<GeometryInstance3D>> groups = [.. ModAssets.FindAll<MeshInstance3D>(m_Map).Where(mesh => mesh.Visible && mesh.Mesh is not null)
             .GroupBy(mesh => (mesh.MaterialOverride ?? mesh.GetActiveMaterial(0))?.GetInstanceId() ?? 0).Select(group => group.ToList<GeometryInstance3D>())];
         groups.ForEach(group => group.ForEach(mesh => mesh.Visible = false));
+        bool isSlow = false;
         for (int i = 0, shown = 0; i < pictures; i++)
         {
-            // The first one only has sky and light.
+            // The first one only has sky and light. Without a real graphics card every picture takes long, then two have to be enough.
+            i = isSlow ? pictures - 1 : i;
             for (int end = groups.Count * i / (pictures - 1); shown < end; shown++)
             {
                 groups[shown].ForEach(mesh => mesh.Visible = true);
             }
 
+            ulong start = Time.GetTicksMsec();
             yield return LoadStep.Wait;
+            isSlow = Time.GetTicksMsec() - start > SlowPicture * 1000;
         }
     }
 
