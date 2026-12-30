@@ -14,7 +14,11 @@ public sealed partial class GameSession
     private const double WeightOfRest = 400_000;
 
     /// <summary>The first pictures of a new world take longer than the others. Nobody has to see that.</summary>
-    private const int HiddenPictures = 4;
+    private const int HiddenPictures = 3;
+
+    /// <summary>Before those the map appears in so many parts.</summary>
+    private const int RevealingPictures = 10;
+    private const double WeightPerPicture = 500_000;
 
     /// <summary>A player who may only watch gets no place on the map.</summary>
     private const double PatienceForStart = 2;
@@ -22,6 +26,7 @@ public sealed partial class GameSession
     private LoadingJob? m_Job;
     private BackgroundWork? m_Files;
     private ModAssets.MapModel? m_NewModel;
+    private bool m_Entered;
     private int m_PicturesLeft;
     private double m_EnteredFor;
     private bool m_IsPrepared;
@@ -33,7 +38,7 @@ public sealed partial class GameSession
     public bool IsChangingMap { get; private set; }
 
     /// <summary>Finished share of the work for the map, 0 to 1.</summary>
-    public float LoadingProgress => m_PicturesLeft > 0 ? 1 : m_Job?.Progress ?? 0;
+    public float LoadingProgress => m_Job?.Progress ?? (m_Entered ? 1 : 0);
 
     /// <summary>Returns true while there is nothing to play yet.</summary>
     private bool UpdateLoading(double delta)
@@ -49,7 +54,7 @@ public sealed partial class GameSession
         {
             IsLoading = true;
             IsChangingMap = connected;
-            m_PicturesLeft = 0;
+            m_Entered = false;
             m_ShownMap = m_Client.Map;
             m_Hud.Visible = false;
             // Nobody sees the half finished world, so it does not have to be drawn.
@@ -65,7 +70,7 @@ public sealed partial class GameSession
         if (m_Job is null)
         {
             // First its picture behind the loading screen.
-            return m_PicturesLeft == 0 || !FinishLoading(delta);
+            return !m_Entered || !FinishLoading(delta);
         }
 
         if (connected)
@@ -77,7 +82,7 @@ public sealed partial class GameSession
         {
             StopLoading();
             m_Client.EnterWorld();
-            GetViewport().Disable3D = false;
+            m_Entered = true;
             m_PicturesLeft = HiddenPictures;
             m_World.OneFigurePerPicture = true;
             m_EnteredFor = 0;
@@ -114,6 +119,7 @@ public sealed partial class GameSession
             return true;
         }
 
+        m_Entered = false;
         IsLoading = false;
         IsChangingMap = false;
         m_World.OneFigurePerPicture = false;
@@ -174,7 +180,7 @@ public sealed partial class GameSession
         }
 
         double field = m_Client.Decor.Count * DecorView.WeightPerPiece;
-        job.Plan(files.Sum(file => file.Weight) + WorldView.WeightOf(map) + field + WeightOfRest);
+        job.Plan(files.Sum(file => file.Weight) + WorldView.WeightOf(map) + field + WeightOfRest + (RevealingPictures * WeightPerPicture));
         yield return LoadStep.Next;
 
         m_Files = new BackgroundWork(files);
@@ -219,6 +225,32 @@ public sealed partial class GameSession
         }
 
         job.Finish(WeightOfRest);
+        yield return LoadStep.Wait;
+
+        // Before the server lets the player in: nobody should be shot while the graphics card is still busy.
+        LookAcross(map);
+        GetViewport().Disable3D = false;
+        foreach (LoadStep step in m_World.Reveal(RevealingPictures))
+        {
+            job.Finish(WeightPerPicture);
+            yield return step;
+        }
+    }
+
+    /// <summary>From a starting point to the middle, where the first real picture will come from as well.</summary>
+    private void LookAcross(GameMap map)
+    {
+        if (map.Spawns.Count == 0)
+        {
+            return;
+        }
+
+        m_Camera.Position = WorldView.ToGodot(map.Spawns[0].Position) + new Vector3(0, PlayerState.StandingHeight - PlayerState.EyeBelowTop, 0);
+        var middle = new Vector3(0, m_Camera.Position.Y, 0);
+        if (m_Camera.Position.DistanceTo(middle) > 1)
+        {
+            m_Camera.LookAt(middle);
+        }
     }
 
     /// <summary>The weapons that the player has chosen before, if this server has them.</summary>

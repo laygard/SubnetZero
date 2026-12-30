@@ -222,6 +222,28 @@ public sealed partial class WorldView : Node3D
         ShowNightThings();
     }
 
+    /// <summary>
+    /// The graphics card prepares every material when it is drawn for the first time. All of them in one picture would stop everything
+    /// once more, so the new map shows itself material by material, still behind the loading screen.
+    /// </summary>
+    /// <param name="pictures">How many pictures it takes.</param>
+    public IEnumerable<LoadStep> Reveal(int pictures)
+    {
+        List<List<GeometryInstance3D>> groups = [.. ModAssets.FindAll<MeshInstance3D>(m_Map).Where(mesh => mesh.Visible && mesh.Mesh is not null)
+            .GroupBy(mesh => (mesh.MaterialOverride ?? mesh.GetActiveMaterial(0))?.GetInstanceId() ?? 0).Select(group => group.ToList<GeometryInstance3D>())];
+        groups.ForEach(group => group.ForEach(mesh => mesh.Visible = false));
+        for (int i = 0, shown = 0; i < pictures; i++)
+        {
+            // The first one only has sky and light.
+            for (int end = groups.Count * i / (pictures - 1); shown < end; shown++)
+            {
+                groups[shown].ForEach(mesh => mesh.Visible = true);
+            }
+
+            yield return LoadStep.Wait;
+        }
+    }
+
     /// <summary>Light that is calculated live, so maps from mods look right without any preparation in the editor.</summary>
     private void AddLight(int quality)
     {
