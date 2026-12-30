@@ -55,7 +55,7 @@ public sealed partial class GameServer
 
     private void AddBot()
     {
-        m_Grid ??= new NavGrid(m_Map);
+        PrepareWays();
         if (m_Grid.Places.Count == 0)
         {
             return;

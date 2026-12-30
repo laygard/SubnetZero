@@ -25,14 +25,16 @@ public enum BoxBuild : byte
 
 /// <param name="Visible">False for collision that is drawn by the model of the map.</param>
 /// <param name="Build">Anything but <see cref="BoxBuild.Wall"/> belongs to a vehicle or something like it.</param>
-public sealed record MapBox(Aabb Bounds, string Material, bool Visible, BoxBuild Build = BoxBuild.Wall)
+/// <param name="Boards">Thickness of the boards around a hollow wall, such as a wooden crate, or 0 if it is solid.</param>
+/// <param name="Density">Meters of an ordinary wall that one meter of it counts for.</param>
+public sealed record MapBox(Aabb Bounds, string Material, bool Visible, BoxBuild Build = BoxBuild.Wall, float Boards = 0, float Density = 1)
 {
     /// <summary>Meters of a wall that one side of a hollow part counts for, or 0.</summary>
     public float Shell => Build switch
     {
         BoxBuild.Sheet => 0.035f,
         BoxBuild.Glass => 0.012f,
-        _ => 0,
+        _ => Boards,
     };
 }
 
@@ -121,6 +123,17 @@ public sealed class GameMap
     /// <summary>Cars and the like. Their collision is part of <see cref="Boxes"/>, their windows are the last entries of <see cref="Decor"/>.</summary>
     public IReadOnlyList<MapFixture> Fixtures { get; private init; } = [];
 
+    /// <summary>Where walls and ceilings can be blown open, in the order of the file.</summary>
+    public IReadOnlyList<Breach> Breaches { get; private init; } = [];
+
+    /// <summary>One for each of <see cref="Breaches"/>, or empty if everything is whole.</summary>
+    public IReadOnlyList<byte> Stages { get; private init; } = [];
+
+    /// <summary>The same map before anything was blown open. Two states of a match have the same one.</summary>
+    public GameMap Original => m_Original ?? this;
+
+    private readonly GameMap? m_Original;
+
     /// <summary>Without the windows of the fixtures.</summary>
     public IEnumerable<MapDecor> LooseDecor => Decor.Take(Decor.Count - Fixtures.Sum(fixture => fixture.Type.Panes?.Count ?? 0));
 
@@ -191,8 +204,99 @@ public sealed class GameMap
         string? model = document.RootElement.TryGetProperty("model", out JsonElement file) ? file.GetString() : null;
         string nameKey = document.RootElement.TryGetProperty("nameKey", out JsonElement key) ? key.GetString() ?? id : id;
         MapLight light = document.RootElement.TryGetProperty("light", out JsonElement weather) ? MapLight.Read(id, weather) : new MapLight();
-        return new GameMap(id, boxes, spawns, zones, decor, model, nameKey, light);
+        return new GameMap(id, boxes, spawns, zones, decor, model, nameKey, light) { Breaches = ReadBreaches(id, document.RootElement) };
     }
+
+    private static List<Breach> ReadBreaches(string id, JsonElement root)
+    {
+        List<Breach> breaches = [];
+        if (!root.TryGetProperty("breaches", out JsonElement list))
+        {
+            return breaches;
+        }
+
+        foreach (JsonElement entry in list.EnumerateArray())
+        {
+            if (!Enum.TryParse(entry.GetProperty("kind").GetString(), ignoreCase: true, out BreachKind kind) || !Enum.IsDefined(kind))
+            {
+                throw new InvalidDataException($"Map '{id}': a breakable wall needs a 'kind': concrete, brick, sheet or wood.");
+            }
+
+            Vector3 center = ReadVector(entry.GetProperty("center"));
+            Vector3 half = ReadVector(entry.GetProperty("size")) / 2f;
+            int variant = entry.TryGetProperty("variant", out JsonElement number) ? number.GetInt32() : breaches.Count % Breach.Variants;
+            var breach = new Breach(kind, new Aabb(center - half, center + half), variant);
+            Vector2 size = breach.HalfSize * 2;
+            if (half.X <= 0 || half.Y <= 0 || half.Z <= 0 || size.X is < 1.4f or > 6 || size.Y < (breach.IsCeiling ? 1.4f : 2.1f) || size.Y > 6 || breach.HalfDepth > 0.6f)
+            {
+                throw new InvalidDataException($"Map '{id}': a breakable wall has to be 1.4 to 6 m wide, 2.1 to 6 m high and at most 1.2 m thick.");
+            }
+
+            breaches.Add(breach);
+        }
+
+        return breaches.Count <= MaxBreaches ? breaches : throw new InvalidDataException($"Map '{id}' has {breaches.Count} breakable walls. {MaxBreaches} are possible.");
+    }
+
+    public const int MaxBreaches = 200;
+
+    /// <summary>
+    /// The map with holes in some of its walls. A map never changes, so everybody who still uses the old one is safe,
+    /// also in another thread.
+    /// </summary>
+    /// <param name="stages">One for each of <see cref="Breaches"/>. Missing ones are whole.</param>
+    public GameMap WithStages(IReadOnlyList<byte> stages)
+    {
+        GameMap original = Original;
+        List<Breach> broken = [.. original.Breaches.Where((_, index) => index < stages.Count && stages[index] != 0)];
+        if (broken.Count == 0)
+        {
+            return original;
+        }
+
+        List<Aabb> holes = [.. original.Breaches.SelectMany((breach, index) => index < stages.Count ? breach.Openings((BreachStage)Math.Min(stages[index], (byte)BreachStage.Open)) : [])];
+        List<MapBox> boxes = [];
+        List<Aabb> rest = [], next = [];
+        foreach (MapBox box in original.Boxes)
+        {
+            // Nearly all of them stay as they are.
+            if (box.Build != BoxBuild.Wall || !broken.Exists(breach => breach.Bounds.Overlaps(box.Bounds)))
+            {
+                boxes.Add(box);
+                continue;
+            }
+
+            rest.Clear();
+            rest.Add(box.Bounds);
+            foreach (Aabb hole in holes)
+            {
+                next.Clear();
+                foreach (Aabb part in rest)
+                {
+                    part.Without(hole, next);
+                }
+
+                (rest, next) = (next, rest);
+            }
+
+            boxes.AddRange(rest.Select(part => box with { Bounds = part }));
+        }
+
+        return new GameMap(original, boxes, [.. original.Breaches.Select((_, index) => index < stages.Count ? stages[index] : (byte)0)]);
+    }
+
+    private GameMap(GameMap original, IReadOnlyList<MapBox> boxes, IReadOnlyList<byte> stages)
+    {
+        (Id, Boxes, Spawns, Zones, Decor, Model, NameKey, Light) = (original.Id, boxes, original.Spawns, original.Zones, original.Decor, original.Model, original.NameKey, original.Light);
+        (EdgeMin, EdgeMax, Fixtures, Breaches) = (original.EdgeMin, original.EdgeMax, original.Fixtures, original.Breaches);
+        (m_Original, Stages) = (original, stages);
+    }
+
+    /// <summary>Tells the collision what its materials are made of. Server and clients read the same files, so nothing has to be sent.</summary>
+    /// <param name="find">Boards and density of a material.</param>
+    public GameMap WithMaterials(Func<string, (float Boards, float Density)> find) =>
+        new(Id, [.. Boxes.Select(box => box.Build == BoxBuild.Wall && find(box.Material) is (float boards, float density) ? box with { Boards = boards, Density = density } : box)],
+            Spawns, Zones, Decor, Model, NameKey, Light) { Fixtures = Fixtures, Breaches = Breaches };
 
     /// <summary>
     /// Decoration with solid parts becomes a piece of the map: it moves to the fixtures, its parts to the boxes and its panes
@@ -239,7 +343,7 @@ public sealed class GameMap
             throw new InvalidDataException($"Map '{Id}' has too much decoration together with the windows of its vehicles. {DecorField.MaxPieces} pieces are possible.");
         }
 
-        return new GameMap(Id, boxes, Spawns, Zones, [.. decor, .. panes], Model, NameKey, Light) { Fixtures = fixtures };
+        return new GameMap(Id, boxes, Spawns, Zones, [.. decor, .. panes], Model, NameKey, Light) { Fixtures = fixtures, Breaches = Breaches };
     }
 
     public bool IsFree(in Aabb bounds)

@@ -21,7 +21,7 @@ public sealed partial class ScriptHost
     [
         "MatchStart", "MatchEnd", "PhaseChanged", "PhaseEnded", "PlayerJoin", "PlayerLeave", "PlayerSpawn", "PlayerDamage", "PlayerDeath",
         "WeaponFired", "BuyRequest", "ItemBought", "WeaponPickup", "WeaponDropped", "UsePressed", "UseReleased", "ZoneEntered", "ZoneLeft", "ActionPressed", "ActionReleased", "EntityTouched", "EntityAlarmed",
-        "DecorDamage", "DecorBroken", "Tick",
+        "DecorDamage", "DecorBroken", "WallBroken", "Tick",
     ];
 
     private readonly IScriptWorld m_World;

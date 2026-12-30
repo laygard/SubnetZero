@@ -185,7 +185,7 @@ public sealed partial class GameServer : IScriptWorld
     {
         if (!m_FairPlaces.TryGetValue((count, distance, radius), out IReadOnlyList<Vector3>? places))
         {
-            m_Grid ??= new NavGrid(m_Map);
+            PrepareWays();
             m_FairPlaces[(count, distance, radius)] = places = FairPlaces.Find(m_Map, m_Grid, count, distance, radius);
         }
 
@@ -196,7 +196,7 @@ public sealed partial class GameServer : IScriptWorld
     {
         if (m_TeamPlaces is not { } known || known.Radius != radius)
         {
-            m_Grid ??= new NavGrid(m_Map);
+            PrepareWays();
             m_TeamPlaces = known = (radius, TeamPlaces.Find(m_Map, m_Grid, radius));
         }
 
@@ -245,7 +245,7 @@ public sealed partial class GameServer : IScriptWorld
 
     public IReadOnlyList<Vector3> FindPlaces(int count, float distance, string? zone = null)
     {
-        m_Grid ??= new NavGrid(m_Map);
+        PrepareWays();
         if (zone is not null)
         {
             return FindPlacesIn(zone, count, distance);
@@ -581,6 +581,7 @@ public sealed partial class GameServer : IScriptWorld
         }
 
         SendDecor(session);
+        SendBreaches(session);
         if (m_Actions.Count > 0)
         {
             SendTo(session, new ActionsMessage(m_Actions.ToList()));

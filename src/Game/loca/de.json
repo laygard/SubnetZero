@@ -328,6 +328,8 @@
   "rules.respawn_time_help": "Wie lange man nach dem Tod warten muss.",
   "rules.spawn_protection": "Schutz nach dem Start (s)",
   "rules.spawn_protection_help": "So lange kann dich nach dem Start niemand verletzen.",
+  "rules.breakable_walls": "Zerstörbare Wände",
+  "rules.breakable_walls_help": "Explosionen sprengen an vielen Stellen Löcher in Wände, zuerst Risse, dann einen Durchgang. In der nächsten Runde ist alles wieder ganz.",
   "rules.traps": "Fallen und Geschenke",
   "rules.traps_help": "So viele Überraschungen liegen auf der Map: Minen, Mausefallen, Sprungteller, Sirenen und Geschenke. 0 schaltet sie aus.",
   "rules.power_ups": "Power-ups und Flüche",

@@ -691,7 +691,20 @@ public sealed partial class GameClient : IDisposable
             case DecorStateMessage state:
                 Decor.ApplyGone(state.Gone);
                 break;
+            case BreachMessage breach:
+                if (breach.Index < Map.Breaches.Count)
+                {
+                    byte[] stages = [.. Map.Breaches.Select((_, index) => index == breach.Index ? breach.Stage : index < Map.Stages.Count ? Map.Stages[index] : (byte)0)];
+                    m_Map = Map.WithStages(stages);
+                    m_Messages.Enqueue(message);
+                }
+
+                break;
+            case BreachStateMessage breaches:
+                m_Map = Map.WithStages(breaches.Stages);
+                break;
             case FieldClearedMessage:
+                m_Map = Map.Original;
                 Decor.Reset();
                 m_Messages.Enqueue(message);
                 break;
