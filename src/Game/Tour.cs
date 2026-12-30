@@ -63,6 +63,12 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("forklift", new(-4.9f, 1.7f, -16.9f), new(-8.2f, 0.95f, -14.2f)),
             ("wreck", new(-36.6f, 1.75f, 9.9f), new(-33.4f, 0.6f, 13.2f)),
             ("compact-red", new(-9.6f, 1.6f, -3.0f), new(-6.2f, 0.7f, 0.4f)),
+            ("hall", new(-15.2f, 1.65f, 15), new(-27, 2.2f, 5)),
+            ("gallery", new(-26.6f, 4.4f, 7.4f), new(-28.2f, 3.9f, 0)),
+            ("boilers", new(28.8f, 1.65f, 14.6f), new(17, 2.2f, 6)),
+            ("control-below", new(3.9f, 1.65f, 7.2f), new(-2, 1.2f, -2.4f)),
+            ("control-above", new(-2.4f, 4.25f, 7.2f), new(4, 3.7f, -2)),
+            ("hall-door", new(-8, 1.65f, 5.6f), new(-15, 1.7f, 3.6f)),
         ],
         ["arena"] =
         [
@@ -449,10 +455,17 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
                 main.Session.SetQuality(2);
             }
         }));
-        foreach ((string name, Godot.Vector3 from, Godot.Vector3 to) in MapViews[role])
+        // --views hall,gallery: only these places, for a quick look at a part of a map
+        string[]? wanted = AutoTest.Argument("--views")?.Split(',');
+        foreach ((string name, Godot.Vector3 from, Godot.Vector3 to) in MapViews[role].Where(view => wanted?.Contains(view.Name) ?? true))
         {
             m_Steps.Enqueue((1, () => main.GetViewport().GetCamera3D().LookAtFromPosition(from, to, Godot.Vector3.Up)));
             m_Steps.Enqueue((0.3, () => screenshot(name)));
+        }
+
+        if (wanted is not null)
+        {
+            return;
         }
 
         foreach ((string name, Godot.Vector3 from, Godot.Vector3 to) in DamageViews.GetValueOrDefault(role, []))
