@@ -146,7 +146,7 @@ Außer dem Tempo haben alle passende Werte je Klasse und können fehlen.
 
 | `effect` | Wirkung |
 |---|---|
-| `explosion` | Schaden im Umkreis. Mit `"sticky": true` bleibt sie an der ersten Wand oder dem ersten Mitspieler hängen |
+| `explosion` | Schaden im Umkreis von `radius`, mal der Regel „Explosionsradius“ (normal 100 %). Mit `"sticky": true` bleibt sie an der ersten Wand oder dem ersten Mitspieler hängen |
 | `flash`, `smoke` | Blendet, nimmt die Sicht |
 | `fire` | Brennt `durationSeconds` lang am Boden. `damage` gilt hier je Sekunde. Rauch löscht das Feuer |
 | `decoy` | Klingt wie die Waffe des Werfers |

@@ -398,6 +398,8 @@
   "rules.air_time_help": "So lange kann man unter Wasser bleiben. Danach ist das Leben in wenigen Sekunden zu Ende.",
   "rules.gravity_change": "Zufällige Schwerkraft alle (s)",
   "rules.gravity_change_help": "Alle paar Sekunden gilt eine andere Schwerkraft, von fast schwerelos bis sehr schwer. 0 schaltet das aus.",
+  "rules.explosion_radius": "Explosionsradius (%)",
+  "rules.explosion_radius_help": "So weit reichen Splittergranate, Haftgranate und Granatwerfer. 100 ist normal, 50 halb so weit, 200 doppelt so weit. Der Schaden in der Mitte bleibt gleich. Rauch, Feuer und Blendgranaten ändern sich nicht.",
   "rules.grenades": "Granaten je Leben",
   "rules.grenades_help": "So viele Granaten hat jeder am Anfang eines Lebens. Welche, wählt man im Waffenmenü. In Modi mit Shop werden sie weiter gekauft, bei TTT liegen so viele je Spieler herum. 0 = nirgends Granaten.",
   "rules.kill_cam": "Kill-Cam",

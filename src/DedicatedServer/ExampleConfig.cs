@@ -57,6 +57,7 @@ internal static class ExampleConfig
             (nameof(GameSettings.FunnyHits), "Weapons do little damage, but every hit does something funny to the victim for a while."),
             (nameof(GameSettings.FunnyHitsDamage), "Percent of the usual damage that is left with it."),
             (nameof(GameSettings.FunnyHitsSeconds), "How long one of these effects lasts."),
+            (nameof(GameSettings.ExplosionRadius), "Percent of the radius that each exploding grenade or projectile names, 50 to 200."),
             (nameof(GameSettings.HeadshotOnly), "Bullets only hurt at the head."),
             (nameof(GameSettings.ReloadTime), "Percent of the time that each weapon names for reloading, 50 to 200."),
             (nameof(GameSettings.TacticalReload), "Rounds left in a dropped magazine are lost, and an empty weapon takes a little longer to reload."),

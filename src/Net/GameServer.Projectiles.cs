@@ -114,7 +114,7 @@ public sealed partial class GameServer
             else if (weapon.Projectile!.Radius > 0)
             {
                 projectile.Entity.Remove();
-                Explode(victim is null && !stopped ? projectile.Last : hit.End, weapon.Projectile.Radius, weapon.Damage, owner, projectile.Weapon);
+                Explode(victim is null && !stopped ? projectile.Last : hit.End, weapon.Projectile.Radius * BlastFactor, weapon.Damage, owner, projectile.Weapon);
             }
             else if (victim is not null)
             {

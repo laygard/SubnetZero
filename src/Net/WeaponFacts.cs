@@ -27,7 +27,8 @@ public static class WeaponFacts
     /// <summary>The same for weapons that do not reach that far, for example shotguns.</summary>
     private const float MiddleMeters = 15;
 
-    public static IReadOnlyList<WeaponFact> Of(Weapon weapon)
+    /// <param name="blast">Factor for the radius of explosions in this match.</param>
+    public static IReadOnlyList<WeaponFact> Of(Weapon weapon, float blast = 1)
     {
         var facts = new List<WeaponFact>();
         if (weapon.Grenade is GrenadeInfo grenade)
@@ -37,7 +38,8 @@ public static class WeaponFacts
                 facts.Add(Fact("facts.damage", weapon.Damage / BestDamage, Number(weapon.Damage)));
             }
 
-            facts.Add(Fact("facts.radius", grenade.Radius / BestRadius, $"{Number(grenade.Radius)} m"));
+            float radius = grenade.Radius * (grenade.Effect == GrenadeEffect.Explosion ? blast : 1);
+            facts.Add(Fact("facts.radius", radius / BestRadius, $"{Number(radius)} m"));
             if (grenade.DurationSeconds > 0)
             {
                 facts.Add(Fact("facts.duration", grenade.DurationSeconds / BestSeconds, $"{Number(grenade.DurationSeconds)} s"));

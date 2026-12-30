@@ -9,6 +9,7 @@
 - **Sachen schwimmen**: Im Pegelturm steigen Kisten und Möbel mit dem Wasser, im Freibad und im Hafen treiben Schwimmringe und Bojen
 - **Kill-Cam**: Eine farbige Linie zeigt den Weg der tödlichen Kugel, daneben steht der Schusswinkel
 - **Nachladen** geht etwas schneller. In den Regeln stellt der Host die Zeit von 50 bis 200 Prozent ein, normal sind 90
+- **Explosionsradius**: Der Host stellt in den Regeln ein, wie weit Granaten Schaden machen, von 50 bis 200 Prozent
 - **Power-ups** verteilen sich über die ganze Map und wechseln den Platz, wenn niemand sie nimmt
 - In Prop Hunt bleibt Schwimmendes und Schwingendes still, sonst wüsste jeder, wer echt ist
 - **Explosionen**: Fontänen aus echten Tropfen, und der Rauch an Land wird schneller dünn
@@ -26,6 +27,7 @@
 - **Things float**: crates and furniture rise with the water in the tower, rings and buoys drift in the pool and the harbour
 - **Kill cam**: a coloured line shows the way of the deadly bullet, with the angle of the shot next to it
 - **Reloading** is a little faster. The host sets the time from 50 to 200 percent in the rules, 90 is normal
+- **Radius of explosions**: the host sets in the rules how far grenades do damage, from 50 to 200 percent
 - **Power-ups** spread over the whole map and move on when nobody takes them
 - Floating and swinging things stay still in Prop Hunt, otherwise everybody would know who is real
 - **Explosions**: fountains of real drops, and smoke on land gets thin sooner
