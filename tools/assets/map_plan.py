@@ -57,7 +57,7 @@ class Plan:
                 a, b = a + inset, b - inset
                 a[axis], b[axis] = a[axis] - 2 * inset, b[axis] + 2 * inset
                 if (b - a > 0.02).all():
-                    mesh.box(a, b, material, tint, 0)
+                    mesh.box(a, b, material, tint, 0, None, (f"-{'xyz'[axis]}", f"+{'xyz'[axis]}"))
                     kit.keep(hidden=True)
                     count += 1
         print(f"   {count} joints between bodies closed")

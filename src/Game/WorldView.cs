@@ -230,7 +230,6 @@ public sealed partial class WorldView : Node3D
             SsaoLightAffect = 0.12f,
             SsilRadius = 4,
             SsilIntensity = 1.2f,
-            SdfgiEnergy = 1.1f,
             SdfgiUseOcclusion = true,
             GlowIntensity = 0.35f,
             GlowBloom = 0.02f,
@@ -247,6 +246,7 @@ public sealed partial class WorldView : Node3D
         SetQuality(quality);
         AddChild(new WorldEnvironment { Environment = m_Environment });
         AddChild(m_Sun);
+        AddChild(m_Fill);
         // The Compatibility renderer would let both suns shine on everything.
         m_HasViewSun = RenderingServer.GetCurrentRenderingMethod() != "gl_compatibility";
         if (m_HasViewSun)
@@ -269,7 +269,6 @@ public sealed partial class WorldView : Node3D
 
         m_Environment!.AmbientLightSkyContribution = DaySkyShare;
         m_Environment.AdjustmentContrast = DayContrast;
-        m_Environment.SsaoIntensity = DayCorners;
         m_Sun.RotationDegrees = new Vector3(-light.SunHeight, light.SunYaw, 0);
         m_Sun.LightColor = Read(light.SunColor);
         m_Sun.LightEnergy = light.SunEnergy * SunStrength;
@@ -284,6 +283,7 @@ public sealed partial class WorldView : Node3D
         m_Environment.FogDensity = 0.0016f * light.Haze;
         m_Environment.VolumetricFogDensity = 0.009f * light.Haze;
         m_Environment.VolumetricFogAlbedo = haze.Lerp(Colors.White, 0.5f);
+        SetBouncedLight();
     }
 
     public void SetQuality(int quality)
