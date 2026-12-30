@@ -65,6 +65,7 @@ Stand der Liste des Besitzers. **Ursache** ist im Code geprüft.
 | Stärke der Bots wirkte verdreht | Behoben: gilt jetzt sofort, auch für Bots im laufenden Spiel | Bots |
 | Bots Hardcore | Gebaut | Bots |
 | Nur Kopftreffer | Gebaut: Regel und Voreinstellung | Regeln |
+| Taktisches Nachladen | Gebaut: Regel, normal aus | Regeln |
 | Nacht für jede Map | Gebaut: Regel „Tageszeit“ und Voreinstellung | Regeln |
 | King of the Hill, fest und wandernd | Gebaut | Regeln |
 | Granatwerfer flacher und mit mehreren Granaten | Gebaut | Waffen |

@@ -81,6 +81,8 @@ Alle Werte stehen in den Dateien unter [`mods/base/weapons`](../mods/base/weapon
 | `eject` | Hier fliegen die Hülsen heraus. Fehlt der Punkt, passt meist die rechte Seite über dem Griff |
 | `muzzle_left` | Nur für Waffen in beiden Händen: Mündung der linken. Das Modell enthält beide im Abstand von 34 cm, `support_hand` liegt dann am linken Griff |
 
+**Hände:** Neben dem Modell darf eine Datei mit demselben Namen und der Endung `.grips.json` liegen, zum Beispiel `gewehr.glb` und `gewehr.grips.json`. Darin steht, wo beide Hände liegen und wie jeder Finger gebeugt ist: `grip`, `support` und fürs Nachladen `magazine`, `handle` oder `handle_right`, `shell` und `cover`. Ohne die Datei nimmt das Spiel die Hände einer ähnlichen Waffe. Erzeugen: Waffe in `WEAPONS` von `tools/assets/grips.py` eintragen und `python3.13 tools/assets/grips.py gewehr` starten. Nachmessen in eigener Sicht und an der Figur: `tools/assets/check_hands.py`, die Anleitung steht am Anfang der Datei.
+
 **Bewegliche Teile:** Eigene Objekte im Modell mit diesen Namen bewegen sich von selbst. Alle sind freiwillig, ohne sie bewegt sich die ganze Waffe.
 
 | Name | Bewegung |
@@ -88,6 +90,7 @@ Alle Werte stehen in den Dateien unter [`mods/base/weapons`](../mods/base/weapon
 | `bolt` | Verschluss, Schlitten oder Kammergriff |
 | `pump`, `lever` | Vorderschaft oder Unterhebel, mit passendem `cycle` |
 | `cylinder`, `barrels` | Trommel eines Revolvers oder Werfers, abklappende Läufe |
+| `cover` | Deckel über dem Gurt, vorn aufgehängt. Klappt beim Nachladen mit `"reloadStyle": "belt"` auf |
 | `magazine` | Wird beim Nachladen herausgenommen und fällt zu Boden. Fehlt es, nimmt das Spiel ein einfaches Magazin |
 | `round` | Sichtbares Geschoss, zum Beispiel der Bolzen einer Armbrust. Verschwindet mit dem Schuss |
 | `spinning` | Läufe, die sich mit `spinUpSeconds` drehen |
@@ -389,7 +392,7 @@ Mehr ist nicht nötig. Die Figuren des Grundspiels haben zusätzlich `spine_2` (
 Brust und Arme folgen `hold_…`, alles andere der Bewegung. Fehlende Animationen werden übersprungen.
 
 - `teamMaterials`: Namen der Materialien, die die Teamfarbe bekommen. Bitte gut sichtbare Flächen wählen.
-- `arms`: Modell für die eigene Sicht mit den Objekten `right`, `left_long` und `left_short`, auf Wunsch auch `left_dual` (zweite Waffe) und `left_compact` (vorderer Griff kurzer Waffen). `right_melee` ist die Faust um einen Stiel, der längs der Waffe liegt (Platz 3). Ohne dieses Objekt gilt `right`.
+- `arms`: Modell für die eigene Sicht mit den Objekten `right`, `left_long` und `left_short`, auf Wunsch auch `left_dual` (zweite Waffe) und `left_compact` (vorderer Griff kurzer Waffen). `right_melee` ist die Faust um einen Stiel, der längs der Waffe liegt (Platz 3). Ohne dieses Objekt gilt `right`. Schöner sind Arme mit Gelenken: ein Skelett mit den Knochen `forearm_r`, `hand_r`, `hand_thumb_1_r` und so weiter und zwei Oberflächen `right` und `left`. Dann greifen die Finger jede Waffe richtig. `character.py --arms-only` erzeugt sie.
 - `side`: `"attackers"` (Terroristen) oder `"defenders"` (Anti-Terror-Einheit). Weglassen, wenn die Figur zu beiden passt.
 
 **Wer welche Figur trägt,** entscheidet der Server:
