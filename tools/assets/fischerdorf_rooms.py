@@ -33,8 +33,8 @@ def church():
         room.furniture((x, UPPER, -24.9), (x + 0.1, UPPER + 0.9, -22.9))
         room.furniture((x + 0.1, UPPER, -24.9), (x + 0.5, UPPER + 0.46, -22.9))
     room.furniture((6.4, UPPER, -24.8), (7.6, UPPER + 1.1, -23.6), STUCCO)
-    # Plinth of the statue
-    room.furniture((8.85, UPPER, -25.65), (9.65, UPPER + 0.8, -24.85), STUCCO)
+    # Plinth and feet of the statue, so high that nobody gets from there onto the altar
+    room.furniture((8.85, UPPER, -25.65), (9.65, UPPER + 1.3, -24.85), STUCCO)
     room.lamps += [(2.6, 7.1, -23.5, 8, 2.2), (7.2, 7.1, -23.5, 8, 2.2)]
     return room
 
