@@ -180,9 +180,9 @@ public static class PaintedSurface
             }
             // Something weak covers less instead of being half there.
             ALPHA = paint.a * mix(0.55, 1.0, COLOR.a);
+            // No smooth edges from MSAA here: with them the engine draws it like glass, and that misses most of the bounced light. In the shade
+            // it would be nearly black next to its wall.
             ALPHA_SCISSOR_THRESHOLD = 0.5;
-            ALPHA_ANTIALIASING_EDGE = 0.3;
-            ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(albedo_map, 0));
             #else
             if (way_of(UV) != 2) {
                 discard;
@@ -300,8 +300,7 @@ public static class PaintedSurface
         {
             if (!m_Shaders.TryGetValue((way, bricks), out Shader? shader))
             {
-                // Smooth edges come from the samples of MSAA, see Foliage.
-                string modes = way == Mixed ? ", cull_disabled" : WorldSurface.IsPossible ? ", alpha_to_coverage" : "";
+                string modes = way == Mixed ? ", cull_disabled" : "";
                 string defines = "shader_type spatial;\n" + (way == Solid ? "#define SOLID\n" : "") + (bricks ? "#define BRICKS\n" : "");
                 m_Shaders[(way, bricks)] = shader = m_ShadersHeld.Hold(new Shader
                 {
