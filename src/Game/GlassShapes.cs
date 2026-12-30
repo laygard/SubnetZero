@@ -10,10 +10,10 @@ namespace SubnetZero.Game;
 /// <summary>Meshes of glass in all states. Everything is seen from the sheet: x to the right, y up, z out of the wall.</summary>
 internal static class GlassShapes
 {
-    private const float Thickness = 0.005f;
+    private const float Thickness = 0.006f;
 
-    private static readonly Color m_Face = new(0.74f, 0.86f, 0.84f, 0.2f);
-    private static readonly Color m_Edge = new(0.62f, 0.88f, 0.8f, 0.78f);
+    private static readonly Color m_Face = new(0.66f, 0.84f, 0.79f, 0.11f);
+    private static readonly Color m_Edge = new(0.13f, 0.34f, 0.27f, 0.72f);
     private static readonly Color m_Crack = new(0.88f, 0.95f, 0.96f);
 
     /// <summary>One shard on its way, in the space of the map.</summary>
@@ -77,8 +77,11 @@ internal static class GlassShapes
     /// <summary>Glass with cracks that is still in its frame. Every piece between the cracks reflects a little differently.</summary>
     /// <param name="glass">Of the whole sheet.</param>
     /// <param name="tint">Color of the corners of the whole sheet.</param>
-    public static ArrayMesh Cracked(IReadOnlyList<GlassFracture> hits, Material? glass, Color tint)
+    /// <param name="room">What one sees through it.</param>
+    public static ArrayMesh Cracked(MapPane pane, IReadOnlyList<GlassFracture> hits, Material? glass, Color tint, (Vector4 Walls, Vector4 Look) room)
     {
+        // White lines would be lost in front of the bright sky.
+        Color crack = glass?.ResourceName == Core.PaneFinder.Daylight ? new Color(0.09f, 0.13f, 0.16f) : m_Crack;
         var mesh = new ArrayMesh();
         Builder sheet = new(), lines = new();
         var random = new Random(hits[0].Rays);
@@ -90,15 +93,22 @@ internal static class GlassShapes
         }
 
         Fan(sheet, [.. hits[0].Hole], 0, Vector3.Back, tint);
-        sheet.AddTo(mesh, glass ?? GlassMaterials.Teeth);
+        for (int i = 0; i < sheet.Points.Count; i++)
+        {
+            sheet.First.AddRange([room.Walls.X, room.Walls.Y, room.Walls.Z, room.Walls.W]);
+            sheet.Second.AddRange([room.Look.X, room.Look.Y, room.Look.Z, room.Look.W]);
+            sheet.Third.AddRange([pane.HalfSize.X, pane.HalfSize.Y, 0, 0]);
+        }
+
+        sheet.AddTo(mesh, GlassMaterials.SheetOf(glass?.ResourceName, true) ?? glass ?? GlassMaterials.Teeth);
         for (int i = 0; i < hits.Count; i++)
         {
             foreach ((Flat from, Flat to, float strength) in hits[i].Cracks())
             {
-                Line(lines, from, to, 0.0009f + (0.0016f * strength), 0.0075f + (i * 0.0003f), m_Crack with { A = 0.25f + (0.6f * strength) });
+                Line(lines, from, to, 0.0009f + (0.0016f * strength), 0.0075f + (i * 0.0003f), crack with { A = 0.25f + (0.6f * strength) });
             }
 
-            Crush(lines, hits[i], 0.0085f + (i * 0.0003f), random);
+            Crush(lines, hits[i], 0.0085f + (i * 0.0003f), random, crack);
         }
 
         lines.AddTo(mesh, GlassMaterials.Cracks);
@@ -106,7 +116,7 @@ internal static class GlassShapes
     }
 
     /// <summary>A dark hole and white powder around it.</summary>
-    private static void Crush(Builder lines, GlassFracture hit, float depth, Random random)
+    private static void Crush(Builder lines, GlassFracture hit, float depth, Random random, Color crack)
     {
         Flat[] hole = [.. hit.Hole];
         Flat middle = hit.Hit;
@@ -114,7 +124,7 @@ internal static class GlassShapes
         {
             Flat a = hole[i], b = hole[(i + 1) % hole.Length];
             float outside = 1.5f + (random.NextSingle() * 1.2f);
-            Color white = m_Crack with { A = 0.75f }, clear = m_Crack with { A = 0 };
+            Color white = crack with { A = 0.75f }, clear = crack with { A = 0 };
             Flat c = middle + ((b - middle) * outside), d = middle + ((a - middle) * outside), inner = middle + ((a - middle) * 0.45f), other = middle + ((b - middle) * 0.45f);
             Strip(inner, other, b, a, white, white);
             Strip(a, b, c, d, white, clear);
@@ -155,7 +165,7 @@ internal static class GlassShapes
         Builder teeth = new();
         foreach (Flat[] tooth in hit.Teeth())
         {
-            Prism(teeth, tooth, 0.008f, m_Face with { A = 0.34f }, m_Edge);
+            Prism(teeth, tooth, 0.008f, m_Face with { A = 0.14f }, m_Edge);
         }
 
         teeth.AddTo(mesh, GlassMaterials.Teeth);
