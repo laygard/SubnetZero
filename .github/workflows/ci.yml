@@ -166,9 +166,10 @@ jobs:
         include:
           - { folder: forward, quality: medium, roles: "switch freibad", with: "--rendering-driver vulkan --rendering-method forward_plus" }
           - { folder: forward, quality: medium, roles: "karawanserei fischerdorf", with: "--rendering-driver vulkan --rendering-method forward_plus" }
-          - { folder: forward, quality: medium, roles: "wadi pegelturm", with: "--rendering-driver vulkan --rendering-method forward_plus" }
+          - { folder: forward, quality: medium, roles: "wadi pegelturm borgo", with: "--rendering-driver vulkan --rendering-method forward_plus" }
           - { folder: forward, quality: medium, roles: "power_plant arena", with: "--rendering-driver vulkan --rendering-method forward_plus" }
-          - { folder: forward, quality: medium, roles: "prophunt hill flag effects manage", with: "--rendering-driver vulkan --rendering-method forward_plus" }
+          - { folder: forward, quality: medium, roles: "prophunt hill manage", with: "--rendering-driver vulkan --rendering-method forward_plus" }
+          - { folder: forward, quality: medium, roles: "flag effects", with: "--rendering-driver vulkan --rendering-method forward_plus" }
           - { folder: high, quality: high, roles: "power_plant", with: "--rendering-driver vulkan --rendering-method forward_plus" }
           - { folder: high, quality: high, roles: "fischerdorf", with: "--rendering-driver vulkan --rendering-method forward_plus" }
           - { folder: high, quality: high, roles: "freibad", with: "--rendering-driver vulkan --rendering-method forward_plus" }

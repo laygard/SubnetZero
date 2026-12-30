@@ -264,6 +264,26 @@ Mit `armor` schützt sie. Ohne ist es ein einfacher Gegenstand, den Skripte mit 
 
 Die Zeit beginnt mit jeder Runde neu, also mit `game.clear_field()`, und steht still, solange die Phase `waiting` läuft. Startpunkte unter Wasser benutzt das Spiel nicht. Deshalb braucht jede Ebene eigene, auch die höchste.
 
+**Zerstörbare Wände** stehen in `breaches`. An diesen Stellen öffnen Explosionen die Wand in zwei Stufen: erst Risse und ein Guckloch, dann ein Durchgang.
+
+```json
+"breaches": [
+  { "kind": "brick", "center": [12.2, 1.2, 2.75], "size": [0.4, 2.4, 2.4] }
+]
+```
+
+| Feld | Bedeutung |
+|---|---|
+| `kind` | `concrete` (Beton mit Eisen), `brick` (Ziegel mit Putz), `sheet` (Blech) oder `wood` (Holz). Bestimmt das Aussehen und wie viel die Wand aushält: Beton am meisten, Holz am wenigsten. Holz lässt sich auch zerschießen |
+| `center`, `size` | Mitte und Größe des Stücks. Die kürzeste Seite geht durch die Wand und ist so dick wie sie. Erlaubt sind 1,4 bis 6 m Breite, 2,1 bis 6 m Höhe (in Decken ab 1,4 m) und höchstens 1,2 m Dicke |
+| `variant` | Form des Lochs, eine von dreien. Ohne Angabe wechseln sie sich von Stelle zu Stelle ab |
+
+- Das Loch wird beim Laden aus dem Modell geschnitten, das Modell braucht dafür nichts Besonderes. Nur ein Netz, das mehrmals auf der Map steht, bleibt ganz. Ohne Modell sieht man kein Loch. Die Bruchstücke baut das Spiel.
+- Auf beiden Seiten muss Boden und Platz zum Durchgehen sein. Bots finden den neuen Weg von selbst.
+- Was am Modell der Wand hängt, etwa ein Regal, bleibt in der Luft stehen. Solche Stellen besser auslassen, ebenso die Wände am Rand der Map.
+- Höchstens 200 Stellen je Map. Wände, die der Host nicht sprengen lassen will, schaltet er mit der Regel `breakable_walls` ab.
+- `--autotest walls --map meine_mod:hof --screenshots ordner` sprengt je zwei Wände jeder Art und macht Bilder davon.
+
 **Wetter und Tageszeit** stehen in `light`. Alle Angaben sind freiwillig:
 
 ```json
@@ -430,9 +450,19 @@ Oberflächen für die Quader von Maps, zum Beispiel `materials/rot.json`:
 | `height`, `depth` | Graues Bild der Höhen (Weiß ist oben) und der Abstand zwischen Schwarz und Weiß in Metern, höchstens 0.2. Fugen haben damit bei hoher Grafik echte Tiefe |
 | `roughness`, `metallic` | 0 bis 1, Standard 0.9 und 0. Zählen nur ohne `orm` |
 | `meters` | So viele Meter deckt eine Wiederholung des Bildes ab, Standard 2 |
-| `surface` | Woraus es ist: `concrete` (Standard, auch Stein und Putz), `wood`, `metal`, `sand`, `grass`, `tiles`, `water`, `glass` oder `plastic`. Bestimmt Schritte, Einschusslöcher, Splitter und Funken |
+| `surface` | Woraus es ist: `concrete` (Standard, auch Stein und Putz), `wood`, `metal`, `sand`, `grass`, `tiles`, `water`, `glass` oder `plastic`. Bestimmt Einschusslöcher, Splitter und Funken |
+| `steps` | Wie Schritte und Landungen klingen, wenn es genauer sein soll als `surface`: `concrete`, `asphalt`, `stone` (Pflaster, Fels), `gravel` (Kies, Schotter), `earth`, `mud`, `leaves`, `sand`, `grass`, `wood`, `metal`, `tiles` oder `plastic`. Ohne Angabe gilt `surface`. Wasser erkennt das Spiel selbst, ab 50 cm Tiefe klingt es nach Waten |
+| `boards` | Dicke der Bretter in Metern, wenn Quader aus diesem Material hohl sind, wie Holzkisten. Kugeln gehen dann durch zwei Bretter statt durch den ganzen Quader. Standard 0: massiv |
+| `density` | Wie schwer Kugeln hindurchkommen, je Meter und verglichen mit einer normalen Wand. Standard 1 |
 
 Für Schritte und Treffer zählt das Material im Modell der Map an genau dieser Stelle, erst ohne Modell das des Quaders. Von den eingebauten Materialien sind `water` Wasser, `window`, `pane`, `lamp` und `glow` Glas.
+
+Fenster gehen von allein kaputt. Das Spiel sucht im Modell der Map (glTF) flache, senkrechte Rechtecke von 18 cm bis 6 m, jede Scheibe mit eigenen Eckpunkten:
+
+- Material `window`: Fenster vor einer geschlossenen Wand. Ist es zerbrochen, sieht man einen gezeichneten dunklen Raum dahinter.
+- Material `pane`: durchsichtiges Glas in einer echten Öffnung. Dort darf kein Quader der Kollision stehen. Schüsse gehen hindurch, und wer dagegen rennt oder springt, zerbricht die Scheibe.
+
+Jeder Treffer macht Risse, danach fällt die Scheibe heraus. Große Scheiben halten mehr aus. In der nächsten Runde ist alles wieder heil. Glas im Bereich einer sprengbaren Wand (`breaches`) fällt mit der Wand. Höchstens 3000 Scheiben je Map.
 
 Die Bilder werden von außen aufgelegt, UV-Karten sind nicht nötig. In einer Map heißt das Material dann `"material": "meine_mod:rot"`.
 
@@ -533,6 +563,7 @@ end)
 | `WeaponFired`, `WeaponDropped`, `WeaponPickup` | `player`, `weapon` |
 | `BuyRequest` | `player`, `id`, `price`. Preis ändern oder mit `event.cancel = true` ablehnen |
 | `ItemBought` | `player`, `id`, `price` |
+| `WallBroken` | `player` (leer, wenn niemand schuld war), `id`, `kind`, `position`, `open` (falsch bei Rissen, wahr beim Durchgang) |
 | `UsePressed`, `UseReleased` | `player` (Taste zum Benutzen, sonst `E`) |
 | `ZoneEntered`, `ZoneLeft` | `player`, `zone` |
 | `ActionPressed`, `ActionReleased` | `player`, `action` (vollständige Id wie `meine_mod:haken`, die auch `game.action` zurückgibt) |

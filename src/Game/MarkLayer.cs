@@ -66,6 +66,20 @@ public sealed partial class MarkLayer : MultiMeshInstance3D
         Multimesh.SetInstanceColor(index, color);
     }
 
+    /// <summary>All marks that reach into a place.</summary>
+    public void Remove(Aabb place)
+    {
+        for (int i = 0; i < Multimesh.VisibleInstanceCount; i++)
+        {
+            Mark mark = m_Marks[i];
+            if (mark.Size > 0 && place.Grow(mark.Size * 0.35f).HasPoint(mark.Place.Origin))
+            {
+                m_Marks[i] = mark with { Size = 0, End = double.MinValue };
+                Multimesh.SetInstanceTransform(i, new Transform3D(Basis.FromScale(Vector3.One * 0.0001f), mark.Place.Origin));
+            }
+        }
+    }
+
     public void Clear()
     {
         Multimesh.VisibleInstanceCount = 0;

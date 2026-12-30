@@ -80,5 +80,8 @@ Stand der Liste des Besitzers. **Ursache** ist im Code geprüft.
 | Kill-Cam und Schild | Gebaut | Regeln |
 | Nachladeanimationen, Haltung, taktisches Nachladen | Gebaut | Waffen |
 | Fahrzeuge als Deckung, Verbindungsbildschirm, Granate mit einer Taste, Bots „Pillermann“ | Gebaut | – |
+| Zerstörbare Wände | Gebaut: Regel „Zerstörbare Wände“ | Regeln |
+| Glas splittert in Fenstern und Autos | Gebaut | – |
+| Borgo, Güterhof, begehbare Gebäude, Grafik, weitere Klänge aus Aufnahmen | In Arbeit für 0.14.0 | – |
 | Steigendes Wasser und Ertrinken, Map Pegelturm | Gebaut: Regeln „Steigendes Wasser“, „Tempo des Wassers“ und „Luft unter Wasser“ | Regeln, Maps |
-| Zerstörbare Wände, Borgo, Güterhof | In Arbeit für 0.14.0 | – |
+| Schritte und Landungen je nach Boden | Gebaut, von Domi angehört | – |

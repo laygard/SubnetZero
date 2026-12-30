@@ -38,6 +38,8 @@ public sealed partial class GameServer
         m_Projectiles.Clear();
         m_Fires.Clear();
         ResetDecor();
+        ResetBreaches();
+        m_Panes.Reset();
         SendToAll(new FieldClearedMessage());
     }
 
@@ -71,6 +73,9 @@ public sealed partial class GameServer
         }
 
         BlastDecor(origin, radius, damage, owner, weapon);
+        // Before the walls, so that a new hole does not let the same explosion through.
+        BlastPanes(origin, radius, damage);
+        BlastBreaches(origin, radius, damage, owner);
     }
 
     /// <summary>Whether head, body or feet can be seen from a point.</summary>

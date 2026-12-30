@@ -50,7 +50,7 @@ public sealed partial class PlayerFigure : Node3D
 
     private readonly ModAssets m_Assets;
     private readonly Label3D m_Name = new() { Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FontSize = 40, PixelSize = 0.0028f };
-    private readonly Footsteps m_Steps = new();
+    private readonly StepCounter m_Steps = new();
     private readonly FigureRole m_Role;
     private readonly Node3D m_Hand = new();
     private readonly List<Decal> m_Stains = [];
@@ -92,6 +92,12 @@ public sealed partial class PlayerFigure : Node3D
 
     /// <summary>A foot touches the ground.</summary>
     public event Action<PlayerFigure>? Stepped;
+
+    /// <summary>After a jump or a fall, with its height in meters.</summary>
+    public event Action<PlayerFigure, float>? Landed;
+
+    /// <summary>Says what is below the feet. Without it nothing is heard of the figure.</summary>
+    public Func<Vector3, Footing>? Ground { get; set; }
 
     /// <summary>True as long as the player is alive.</summary>
     public bool Lives { get; private set; }
@@ -155,9 +161,21 @@ public sealed partial class PlayerFigure : Node3D
 
         ShowDisguise(disguise);
         Vector3 position = WorldView.ToGodot(player.Position);
-        if (Lives && m_Steps.Move(m_LastPosition, position, player.Crouching, delta))
+        if (Lives && Ground is not null)
         {
-            Stepped?.Invoke(this);
+            (bool step, float fall) = m_Steps.Move(WorldView.ToCore(m_LastPosition), WorldView.ToCore(position), player.Crouching, delta, Ground(position));
+            if (step)
+            {
+                Stepped?.Invoke(this);
+            }
+            else if (fall > 0)
+            {
+                Landed?.Invoke(this, fall);
+            }
+        }
+        else
+        {
+            m_Steps.Reset();
         }
 
         m_LastPosition = Lives ? m_LastPosition : position;

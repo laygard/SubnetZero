@@ -30,7 +30,7 @@ public sealed class MapPicture
     /// <summary>Places that matter for the mode, with the letter painted on them in the map.</summary>
     public IReadOnlyList<(string Letter, System.Numerics.Vector3 Position)> Sites { get; }
 
-    public static MapPicture Of(GameMap map) => m_All.GetValue(map, key => new MapPicture(key, null));
+    public static MapPicture Of(GameMap map) => m_All.GetValue(map.Original, key => new MapPicture(key, null));
 
     /// <summary>The plan of the storey somebody at this height is on.</summary>
     public static MapPicture Of(GameMap map, float height)
@@ -43,7 +43,7 @@ public sealed class MapPicture
 
         if (!picture.m_Storeys.TryGetValue(floor, out MapPicture? storey))
         {
-            picture.m_Storeys[floor] = storey = new MapPicture(map, floor);
+            picture.m_Storeys[floor] = storey = new MapPicture(map.Original, floor);
         }
 
         return storey;

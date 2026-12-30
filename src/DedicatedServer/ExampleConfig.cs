@@ -59,6 +59,7 @@ internal static class ExampleConfig
             (nameof(GameSettings.HeadshotOnly), "Bullets only hurt at the head."),
             (nameof(GameSettings.TacticalReload), "Rounds left in a dropped magazine are lost, and an empty weapon takes a little longer to reload."),
             (nameof(GameSettings.EmptyReloadExtra), "With tacticalReload: how much longer an empty weapon takes, 0.12 is 12 percent."),
+            (nameof(GameSettings.BreakableWalls), "Whether explosions open the walls that the map has marked for it."),
             (nameof(GameSettings.Animals), "Whether chickens and the like live on maps that have a place for them."),
             (nameof(GameSettings.Water), "Whether the water rises on maps that have some."),
             (nameof(GameSettings.WaterSpeed), "Percent of its usual speed."),

@@ -165,6 +165,12 @@ Auf der Map **Pegelturm** läuft der Turm eines Stausees voll. Eine Minute lang 
 - Kugeln verlieren unter Wasser schnell ihre Kraft, und Feuer geht aus. Wer in den Schacht fällt, landet im Wasser weich.
 - Der Host kann das Wasser abschalten, sein Tempo ändern und die Luft kürzer oder länger machen.
 
+### Wände sprengen und durch Holz schießen
+
+- An vielen Stellen brechen Wände und manche Decken durch Explosionen auf: erst Risse und ein Guckloch, dann ein Durchgang. Blech und Holz halten weniger aus als Beton. In der nächsten Runde ist alles wieder ganz.
+- Kugeln gehen durch Holzkisten und verlieren dabei Schaden. Schwache Waffen bleiben stecken.
+- Der Host schaltet das Sprengen unter **Regeln** mit „Zerstörbare Wände“ ab.
+
 ### Stärke der Bots
 
 Pillermann, leicht, mittel, schwer, Hardcore oder gemischt. „Pillermann“ reagiert sehr langsam, schießt selten und trifft fast nie. In „gemischt“ kommen Pillermann und Hardcore nicht vor.

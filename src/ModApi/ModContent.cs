@@ -181,8 +181,23 @@ public sealed record MaterialInfo
     /// <summary>One of <see cref="SurfaceKind"/> in lower case, for steps and the marks of bullets.</summary>
     public string Surface { get; init; } = "concrete";
 
+    /// <summary>One of <see cref="StepKind"/> in lower case, or null if steps sound as usual for the surface.</summary>
+    public string? Steps { get; init; }
+
+    /// <summary>
+    /// Thickness of the boards in meters if walls of this material are hollow, such as crates. A bullet then has to get
+    /// through two boards instead of the whole thing. 0 for solid walls.
+    /// </summary>
+    public float Boards { get; init; }
+
+    /// <summary>How much harder than an ordinary wall it is for a bullet, meter by meter. Below 1 for wood and plaster.</summary>
+    public float Density { get; init; } = 1;
+
     [JsonIgnore]
     public SurfaceKind Kind => Enum.Parse<SurfaceKind>(Surface, ignoreCase: true);
+
+    [JsonIgnore]
+    public StepKind StepKind => Steps is null ? StepKinds.Of(Kind) : Enum.Parse<StepKind>(Steps, ignoreCase: true);
 }
 
 public sealed record CharacterInfo
@@ -451,7 +466,10 @@ public sealed class ModContent
 
         foreach (string id in m_Maps.Keys.ToList())
         {
-            m_Maps[id] = Guard(id, () => m_Maps[id].WithFixtures(Decor));
+            m_Maps[id] = Guard(id, () => m_Maps[id].WithFixtures(Decor).WithMaterials(
+                name => Materials.TryGetValue(name, out MaterialInfo? material) ? (Math.Clamp(material.Boards, 0, 1), Math.Clamp(material.Density, 0.05f, 100)) : (0, 1)));
+            string? model = m_Maps[id].Model;
+            m_Maps[id].WithPanes(() => string.IsNullOrEmpty(model) || !Exists(model) ? [] : PaneFinder.Read(Locate(model)));
         }
 
         Decor = [.. Decor, .. Decor.SelectMany(decor => decor.PaneTypes())];
@@ -648,6 +666,12 @@ public sealed class ModContent
             {
                 throw new ModException($"{material.Id}: the surface '{material.Surface}' does not exist. Possible: {string.Join(", ", kinds)}");
             }
+
+            string[] steps = Enum.GetNames<StepKind>().Select(name => name.ToLowerInvariant()).ToArray();
+            if (material.Steps is not null && !steps.Contains(material.Steps))
+            {
+                throw new ModException($"{material.Id}: the steps '{material.Steps}' do not exist. Possible: {string.Join(", ", steps)}");
+            }
         }
 
         foreach (GameModeInfo mode in Modes.Values)
@@ -728,6 +752,9 @@ public sealed class ModContent
         "window" or "pane" or "lamp" or "glow" or "led" or "monitor" => SurfaceKind.Glass,
         _ => null,
     };
+
+    /// <summary>How steps sound on a part of a map model, by the name of its material. Null if it is nothing special.</summary>
+    public StepKind? StepsOf(string material) => Materials.TryGetValue(material, out MaterialInfo? info) ? info.StepKind : null;
 
     /// <summary>Source of a mode script. Only available where the mod is really installed.</summary>
     public ScriptFile ReadModeScript(GameModeInfo mode)

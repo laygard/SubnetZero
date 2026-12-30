@@ -84,6 +84,20 @@
     {"center": [0, 4.5, -24.5], "size": [48, 15, 1], "material": "base:wall", "visible": false},
     {"center": [0, 4.5, 24.5], "size": [48, 15, 1], "material": "base:wall", "visible": false}
   ],
+  "breaches": [
+    {"kind": "brick", "center": [-11.35, 1.25, -13], "size": [2.4, 2.5, 0.5]},
+    {"kind": "brick", "center": [-16.25, 1.25, -11.2], "size": [0.5, 2.5, 2.3]},
+    {"kind": "sheet", "center": [-10.8, 1.15, -8], "size": [2.0, 2.25, 0.5]},
+    {"kind": "brick", "center": [14.65, 1.25, 13], "size": [2.4, 2.5, 0.5]},
+    {"kind": "brick", "center": [16.25, 1.25, 8.3], "size": [0.5, 2.5, 2.3]},
+    {"kind": "sheet", "center": [13.2, 1.15, 8], "size": [2.0, 2.25, 0.5]},
+    {"kind": "brick", "center": [13, 1.25, -11.35], "size": [0.5, 2.5, 2.4]},
+    {"kind": "brick", "center": [8.3, 1.25, -16.25], "size": [2.3, 2.5, 0.5]},
+    {"kind": "concrete", "center": [8, 1.12, -11.7], "size": [0.5, 2.24, 2.4]},
+    {"kind": "brick", "center": [-13, 1.25, 14.65], "size": [0.5, 2.5, 2.4]},
+    {"kind": "brick", "center": [-11.2, 1.25, 16.25], "size": [2.3, 2.5, 0.5]},
+    {"kind": "concrete", "center": [-8, 1.12, 12.3], "size": [0.5, 2.24, 2.4]}
+  ],
   "spawns": [
     {"position": [-14, 0.02, -15], "yaw": 255},
     {"position": [-15.5, 0.02, -15], "yaw": 255},

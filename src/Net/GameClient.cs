@@ -87,6 +87,7 @@ public sealed partial class GameClient : IDisposable
     private SessionInfo? m_Session;
     private GameMap? m_Map;
     private DecorField? m_Decor;
+    private PaneField? m_Panes;
     private byte[]? m_Nonce;
     private PlayerState m_State;
     private Vector3 m_PreviousPosition;
@@ -118,6 +119,9 @@ public sealed partial class GameClient : IDisposable
     public SessionInfo Session => m_Session ?? throw new InvalidOperationException("Not connected yet.");
     public GameMap Map => m_Map ?? throw new InvalidOperationException("Not connected yet.");
     public PlayerState State => m_State;
+
+    /// <summary>The windows of the map and what is left of them.</summary>
+    public PaneField Panes => m_Panes ?? throw new InvalidOperationException("Not connected yet.");
 
     /// <summary>The loose decoration and what is left of it.</summary>
     public DecorField Decor => m_Decor ?? throw new InvalidOperationException("Not connected yet.");
@@ -617,6 +621,7 @@ public sealed partial class GameClient : IDisposable
 
         m_Content = content;
         m_Decor = new DecorField(m_Map, content.Decor);
+        m_Panes = new PaneField(m_Map);
         m_State.Modifiers = MovementModifiers.None;
         if (!BuildsWorld)
         {
@@ -656,6 +661,7 @@ public sealed partial class GameClient : IDisposable
                     // Whoever draws the world notices the change by comparing the map.
                     m_Map = map;
                     m_Decor = new DecorField(map, Content.Decor);
+                    m_Panes = new PaneField(map);
                     m_Remotes.Clear();
                 }
 
@@ -742,7 +748,32 @@ public sealed partial class GameClient : IDisposable
             case DecorStateMessage state:
                 Decor.ApplyGone(state.Gone);
                 break;
+            case BreachMessage breach:
+                if (breach.Index < Map.Breaches.Count)
+                {
+                    byte[] stages = [.. Map.Breaches.Select((_, index) => index == breach.Index ? breach.Stage : index < Map.Stages.Count ? Map.Stages[index] : (byte)0)];
+                    m_Map = Map.WithStages(stages);
+                    m_Messages.Enqueue(message);
+                }
+
+                break;
+            case BreachStateMessage breaches:
+                m_Map = Map.WithStages(breaches.Stages);
+                break;
+            case PaneMessage pane:
+                if (pane.Index < Panes.Panes.Count)
+                {
+                    Panes.Mark(pane.Index, pane.Stage);
+                    m_Messages.Enqueue(message);
+                }
+
+                break;
+            case PaneStateMessage panes:
+                Panes.Apply(panes.Stages);
+                break;
             case FieldClearedMessage:
+                Panes.Reset();
+                m_Map = Map.Original;
                 Decor.Reset();
                 m_Messages.Enqueue(message);
                 break;

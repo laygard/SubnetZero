@@ -105,12 +105,7 @@ class Plan:
             lowest = min(r[4] for r in regions)
             self.boxes.append((np.array((x0, lowest - thick, z0)), np.array((x1, y, z1)), "ground"))
             # Seen through the hairlines between the pieces above it, where the sky would shine through otherwise.
-            # It reaches a little below its neighbours, but not out of the upright side above a lower one.
-            def more(cells):
-                return 0.08 if all(cell in owner and regions[owner[cell]][4] > y - 0.001 for cell in cells) else 0.0
-            a, b = x0 - more([(i - 1, k) for k in range(j, j1 + 1)]), x1 + more([(i1 + 1, k) for k in range(j, j1 + 1)])
-            c, d = z0 - more([(k, j - 1) for k in range(i, i1 + 1)]), z1 + more([(k, j1 + 1) for k in range(i, i1 + 1)])
-            mesh.sheet((a, y - 0.04, d), (1, 0, 0), (0, 0, -1), b - a, d - c, regions[number][5], regions[number][6])
+            mesh.sheet((x0, y - 0.04, z1), (1, 0, 0), (0, 0, -1), x1 - x0, z1 - z0, regions[number][5], regions[number][6])
             kit.keep(hidden=True)
         for (i, j), number in owner.items():
             r = regions[number]
@@ -216,17 +211,20 @@ class Plan:
         return "{\n" + ",\n".join(parts) + "\n}\n"
 
     def save(self, path):
-        """Writes the map file. The light and the decoration belong to others and stay as they are."""
+        """Writes the map file. The light, the breakable walls and the decoration belong to others and stay as they are."""
         kept = {}
         if os.path.exists(path):
             with open(path, encoding="utf-8") as file:
                 old = file.read()
             light = re.search(r'^  "light": \{.*?\},?$', old, re.MULTILINE | re.DOTALL)
             decor = re.search(r'^  "decor": \[\n.*?^  \]', old, re.MULTILINE | re.DOTALL)
-            kept = {"light": light and light.group(0).rstrip(","), "decor": decor and decor.group(0)}
+            breaches = re.search(r'^  "breaches": \[\n.*?^  \],?$', old, re.MULTILINE | re.DOTALL)
+            kept = {"breaches": breaches and breaches.group(0).rstrip(","), "light": light and light.group(0).rstrip(","), "decor": decor and decor.group(0)}
         text = self.text()
         if kept.get("light"):
             text = text.replace(f'"assets/maps/{self.name}.glb",\n', f'"assets/maps/{self.name}.glb",\n{kept["light"]},\n')
+        if kept.get("breaches"):
+            text = text.replace('\n  "spawns": [', f'\n{kept["breaches"]},\n  "spawns": [', 1)
         if kept.get("decor"):
             text = text.removesuffix("\n}\n") + ",\n" + kept["decor"] + "\n}\n"
         json.loads(text)
