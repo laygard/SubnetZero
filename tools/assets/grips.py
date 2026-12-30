@@ -10,7 +10,9 @@ import multiprocessing
 import os
 import sys
 
-import numpy as np
+# One weapon runs on each core, more threads inside of numpy only get in the way of each other.
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+import numpy as np  # noqa: E402
 from scipy.optimize import least_squares, minimize
 from scipy.stats import qmc
 from scipy.spatial import cKDTree
@@ -63,20 +65,20 @@ def below(y, z=None, elbow=LEFT_ELBOW, roll=0.0, **more):
     """Second hand under a guard or a wooden stock: palm up, fingers on the right side, thumb on the left."""
     r = math.radians(roll)
     pads = {**PADS, "index_1": 0.4, **FIRST, **PALM}
-    return grab((0, y, z), (0.78, 0.60, 0.12), (0.30 + math.sin(r), -0.22, 0.92), HOOK, pads, elbow, under=True, **more)
+    return grab((0, y, z), (0.86, 0.48, 0.12), (0.30 + math.sin(r), -0.22, 0.92), HOOK, pads, elbow, under=True, **more)
 
 
 def front_grip(y, z=-0.03, elbow=LEFT_ELBOW, lean=6.0, **more):
     """Second hand around an upright handle."""
     a = math.radians(lean)
     pads = {**PADS, "index_1": 0.4, **FIRST, **PALM}
-    return grab((0, y, z), (0.12, math.cos(a), math.sin(a)), (1, -0.08, 0), FIST, pads, elbow, pull=(0, 0, 1), wrap=True, **more)
+    return grab((0, y, z), (0.12, math.cos(a), math.sin(a)), (1, -0.08, 0), FIST, pads, elbow, pull=(0, 0, 1), wrap=True, beneath=(y + 0.024, z), **more)
 
 
 def two_hands(elbow=(-0.26, -0.22, -0.20), z=-0.05, **more):
     """Second hand at a pistol: fills the free side of the grip, the fingers lie on those of the firing hand, both thumbs show forward."""
     pads = {**PADS, "index_1": 0.4, **FIRST, "palm_front": 0.4, "palm_thumb": 1.0, "palm_heel": 1.0}
-    return grab((-0.004, 0.018, z), (0.52, 0.84, 0.05), (0.86, -0.50, 0.05), HOOK, pads, elbow, with_other=True, thumb_forward=True, **more)
+    return grab((-0.004, 0.018, z), (0.60, 0.79, 0.02), (0.80, -0.60, 0.05), HOOK, pads, elbow, with_other=True, thumb_forward=True, **more)
 
 
 def handle_fist(y=0.0, angle=66.0, z=-0.001, thumb=(0.036, 0.35), **more):
@@ -98,7 +100,7 @@ WEAPONS = {
     "pistol_dual": {"grip": pistol_grip(), "support": "mirror"},
     "taser": {"grip": pistol_grip(trigger=(0.047, 0.0), z=-0.028, lean=12), "support": two_hands(z=-0.042)},
     "shotgun_pump": {"grip": stock_wrist((0.0188, -0.012), y=-0.04, z=0.008), "support": below(0.29)},
-    "shotgun_sawed": {"grip": pistol_grip(trigger=(0.032, -0.012), y=-0.02, z=-0.012, lean=30), "support": below(0.15)},
+    "shotgun_sawed": {"grip": pistol_grip(trigger=(0.006, -0.012), y=-0.085, z=-0.04, lean=22, span=None, beneath=None), "support": below(0.15)},
     "shotgun_semi": {"grip": pistol_grip(trigger=(0.0418, -0.012)), "support": below(0.265)},
     "shotgun_auto": {"grip": pistol_grip(y=-0.003), "support": below(0.285)},
     "smg_compact": {"grip": pistol_grip(), "support": below(0.205)},
@@ -115,7 +117,7 @@ WEAPONS = {
     "rifle_burst": {"grip": pistol_grip(), "support": below(0.285)},
     "rifle_silenced": {"grip": pistol_grip(), "support": below(0.262)},
     "rifle_scoped": {"grip": pistol_grip(), "support": below(0.29)},
-    "sniper_light": {"grip": stock_wrist((0.0188, -0.014), y=-0.065, z=0.0), "support": below(0.265)},
+    "sniper_light": {"grip": stock_wrist((0.0188, -0.014), y=-0.078, z=-0.006, down=30), "support": below(0.265)},
     "sniper_heavy": {"grip": pistol_grip(trigger=(0.0418, -0.01)), "support": below(0.295)},
     "sniper_auto": {"grip": pistol_grip(), "support": below(0.285)},
     "sniper_auto_b": {"grip": pistol_grip(), "support": below(0.31, thumb_forward=True)},
@@ -166,7 +168,7 @@ def on_magazine(points, elbow=(-0.24, -0.12, -0.36)):
     short = points[:, 2].max() - low < 0.05
     if short:
         height, a = low + 0.002, 0
-    return grab((ring[:, 0].mean(), (ring[:, 1].min() + ring[:, 1].max()) / 2, height), (0.30, math.cos(a), -math.sin(a) + 0.12), (0.95, -0.30, 0), FIST if short else HOOK, pads, elbow, reach=0.03, stiff=4 if short else 1)
+    return grab((ring[:, 0].mean(), (ring[:, 1].min() + ring[:, 1].max()) / 2, height), (0.30, math.cos(a), -math.sin(a) + 0.12), (0.95, -0.30, 0), FIST if short else HOOK, pads, elbow, reach=0.03)
 
 
 def on_drum(points, elbow=(-0.26, -0.06, -0.38)):
@@ -189,8 +191,9 @@ def on_box(points, elbow=(-0.24, -0.10, -0.42)):
 def on_foot(points):
     """Magazine of a pistol: its foot lies in the palm, the first finger along the front."""
     low, high = points.min(0), points.max(0)
-    pads = {"index_2": 0.6, "middle_2": 1.0, "middle_3": 0.8, "ring_2": 0.8, "ring_3": 0.6, "pinky_2": 0.4, "thumb_3": 0.8, "palm_front": 1.0, "palm_heel": 0.5}
-    return grab(((low[0] + high[0]) / 2, (low[1] + high[1]) / 2, low[2] + 0.004), (0.42, 0.80, 0.42), (0.30, -0.30, 0.90), HOOK, pads, (-0.20, -0.16, -0.36), reach=0.024)
+    pads = {"index_1": 0.4, "index_2": 0.8, "index_3": 1.0, "middle_3": 0.8, "ring_3": 0.6, "thumb_3": 0.9, "palm_front": 0.6, "palm_thumb": 0.5, "palm_heel": 0.6}
+    return grab(((low[0] + high[0]) / 2, (low[1] + high[1]) / 2 + 0.006, low[2]), (0.18, 0.62, 0.76), (0.12, -0.70, 0.70), [22, 0, 18, 10, 46, 0, 52, 30, 54, 0, 58, 34, 58, 0, 62, 36, -20, 0, 20, 15], pads,
+                (-0.20, -0.16, -0.36), reach=0.028, ahead=0.066)
 
 
 def on_knob(points, right):
@@ -443,7 +446,7 @@ def fit(hand, what, weapon, blocked=(), start=None):
         pose[22] += thumb
         tries.append(climb(pose, 0.25))
     # The two most promising ones go on.
-    closes = (what["fingers"][:16] == AROUND_GRIP[:16] or what["fingers"] in (HOOK, FIST, CLOSED)) and "stiff" not in what
+    closes = (what["fingers"][:16] == AROUND_GRIP[:16] or what["fingers"] in (HOOK, FIST, CLOSED)) and what.get("stiff", 1) == 1
     tries = sorted(tries, key=lambda found: found.cost)[:1 if closes else 2]
     ends = []
     for found in tries:
@@ -476,9 +479,14 @@ def seat(hand, pose, first, what, point, solids):
     # The ball of the hand gives way more than the fingers.
     soft = np.where(np.isin(hand.owner[used[fixed]], [0, 1]), 0.003, 0.0012)
     guard = None
-    beneath = trigger if pull is not None else what.get("beneath")
+    beneath = what["beneath"] if "beneath" in what else trigger if pull is not None else None
     if beneath is not None:
-        guard = max((hit[2] for hit in (solids[0].along((0, beneath[0] + ahead, -0.12), (0, 0, 1), 0.13) for ahead in (0.004, 0.010, 0.016)) if hit is not None), default=None)
+        guard = (min if trigger is None and not what.get("with_other") else max)((hit[2] for hit in (solids[0].along((0, beneath[0] + ahead, -0.12), (0, 0, 1), 0.18) for ahead in (0.004, 0.010, 0.016)) if hit is not None), default=None)
+    roof = None
+    if trigger is not None and pull is not None:
+        back = solids[0].along((0, trigger[0] - 0.16, trigger[1] - 0.025), (0, 1, 0), 0.16)
+        hit = None if back is None else solids[0].along(back - (0, 0.008, 0), (0, 0, 1), 0.07)
+        roof = None if hit is None else hit[2]
     nearest = 9 if trigger is not None else 11
     second = hand.names.index(f"hand_{'middle' if trigger is not None else 'index'}_2{hand.tail}")
     # How far the ends of the fingers come out on the other side.
@@ -489,6 +497,7 @@ def seat(hand, pose, first, what, point, solids):
         ends_of = ("index_3", *ends_of)
     elif what.get("with_other"):
         beyond, ends_of = 8.0, ("index_3", *ends_of)
+    loose = 10 if len(ends_of) > 3 else 0
     root = hand.names.index("hand_index_1" + hand.tail)
 
     def score(change):
@@ -511,7 +520,7 @@ def seat(hand, pose, first, what, point, solids):
         if what.get("wrap") or trigger is not None or len(ends_of) > 3:
             # The ends of the fingers come out on the other side. A finger that hangs on the trigger guard does not.
             for finger in ends_of:
-                total += min(max(0, skin[place[finger]].mean(0)[0] * hand.side * 1000 + beyond), 40) * 0.3
+                total += min(max(0, skin[place[finger]].mean(0)[0] * hand.side * 1000 + beyond), 40) * (0.3 if len(ends_of) < 4 else 0.45)
         # What the fingers look like: all four alike, none stretched away.
         bent = values[6:22].reshape(4, 4)[1 if trigger is not None else 0:]
         total += 0.020 * np.abs(np.diff(bent[:, 0] + bent[:, 2])).sum() + 0.04 * np.maximum(0, 50 - bent[:, 0] - bent[:, 2]).sum()
@@ -520,12 +529,16 @@ def seat(hand, pose, first, what, point, solids):
         if trigger is not None:
             # The first finger reaches the trigger with a small bend.
             knuckle = values[:3] + base @ hand.starts[root]
-            reach = np.linalg.norm(knuckle - (0, trigger[0] + 0.0065, trigger[1]))
-            total += max(0, abs(reach - (0.064 if pull is None else 0.056)) * 1000 - (4 if pull is None else 10)) * 0.25 + max(0, (knuckle[2] - trigger[1]) * 1000 + 4, (trigger[1] - knuckle[2]) * 1000 - 24) * 0.3
+            if what.get("span", 1) is not None:
+                reach = np.linalg.norm(knuckle - (0, trigger[0] + 0.0065, trigger[1]))
+                total += max(0, abs(reach - (0.064 if pull is None else what.get("span", 0.056))) * 1000 - (4 if pull is None else 10)) * 0.25 + max(0, (knuckle[2] - trigger[1]) * 1000 + 4, (trigger[1] - knuckle[2]) * 1000 - 24) * 0.3
             total += max(0, 0.010 - min(solid(knuckle[None])[0] for solid in solids)) * 1000 * 0.4
             if pull is not None:
                 # The grip stands in the fork between thumb and first finger.
                 total += max(0, abs(skin[place["fork"]].mean(0)[0]) * 1000 - 4) * 0.35
+                # As high at the back as the frame allows.
+                if roof is not None:
+                    total += max(0, (roof - skin[place["fork"]][:, 2].max()) * 1000 - 3) * 0.22
         if guard is not None:
             # As high as possible, but the second finger still goes under the trigger guard.
             under = (guard - (values[:3] + base @ hand.places(hand.turns(values))[second])[2]) * 1000
@@ -536,7 +549,7 @@ def seat(hand, pose, first, what, point, solids):
             way = base.T @ unit(elbow - values[:3])
             back = -(way @ hand.along)
             bend, aside = math.degrees(math.atan2(way @ hand.palm, back)), math.degrees(math.atan2(way @ hand.across, back))
-            total += max(0, abs(bend) - 35) * 0.12 + max(0, aside - 14) * 0.15 + max(0, -aside - 28) * 0.15
+            total += max(0, abs(bend) - 35) * 0.12 + max(0, aside - 14 - loose) * 0.15 + max(0, -aside - 28 - loose) * 0.15
         return total
 
     if trigger is not None and pull is not None:
@@ -588,53 +601,69 @@ def settle(hand, pose, what, solids, quick=False):
     def lowest(values, place):
         return np.minimum.reduceat(deep(values, rows[place]), starts[place])
 
-    # Every finger begins open, at the first angle at which it is free.
-    values, free = pose.copy(), np.zeros(len(mine), bool)
-    values[at + 1] = np.clip(values[at + 1], -4, 4)
-    values[at], values[at + 2], values[at + 3] = -4, 6, 3
-    for start in range(-4, 60, 6 if quick else 3):
-        values[at[~free]] = start
-        free |= lowest(values, 0) > -GIVES * 1.6
-        if free.all():
-            break
     faster = 2.4 if quick else 1.0
-    going, touched = free.copy(), np.zeros(len(mine), bool)
-    while going.any():
-        moved = np.zeros(len(mine), bool)
-        for place, joint, step, limit in ((0, 0, 2.0, 86), (1, 2, 2.4, 104), (2, 3, 1.4, 66)):
-            able = going & (values[at + joint] + step * faster <= limit)
-            if joint == 3:
-                able &= values[at + 3] <= FOLLOWS * values[at + 2] + 14
-            if not able.any():
-                continue
-            after = values.copy()
-            after[at[able] + joint] += step * faster
-            fits = lowest(after, place) >= -GIVES
-            touched |= able & ~fits
-            take = able & fits
-            values[at[take] + joint] = after[at[take] + joint]
-            moved |= take
-        going &= moved
-    closed = [number for number, good in zip(mine, touched & free) if good]
+
+    def close(second, last, which):
+        # Every finger begins open, at the first angle at which it is free.
+        values, free = pose.copy(), ~which
+        values[at + 1] = np.clip(values[at + 1], -4, 4)
+        values[at], values[at + 2], values[at + 3] = -4, second, last
+        for start in range(-4, 60, 6 if quick else 3):
+            values[at[~free]] = start
+            free |= lowest(values, 0) > -GIVES * 1.6
+            if free.all():
+                break
+        going, touched = free & which, np.zeros(len(mine), bool)
+        while going.any():
+            moved = np.zeros(len(mine), bool)
+            for place, joint, step, limit in ((0, 0, 2.0, 86), (1, 2, 2.4, 104), (2, 3, 1.4, 66)):
+                able = going & (values[at + joint] + step * faster <= limit)
+                if joint == 3:
+                    able &= values[at + 3] <= FOLLOWS * values[at + 2] + 14
+                if not able.any():
+                    continue
+                after = values.copy()
+                after[at[able] + joint] += step * faster
+                fits = lowest(after, place) >= -GIVES
+                touched |= able & ~fits
+                take = able & fits
+                values[at[take] + joint] = after[at[take] + joint]
+                moved |= take
+            going &= moved
+        return values, touched & free
+
+    values, touched = close(6, 3, np.ones(len(mine), bool))
+    # A straight finger may hit something far ahead of the hand. Those try again already bent.
+    bent = values[at] + values[at + 2]
+    straight = bent < bent.max() - 36
+    if straight.any():
+        again, good = close(48, 28, straight)
+        for i in np.nonzero(good & straight)[0]:
+            values[at[i]:at[i] + 4], touched[i] = again[at[i]:at[i] + 4], True
+    closed = [number for number, good in zip(mine, touched) if good]
     for number in closed:
         pose[6 + number * 4:10 + number * 4] = values[6 + number * 4:10 + number * 4]
     # A finger that found nothing bends like the one next to it.
     for number in range(4):
         if closed and number not in closed and not (number == 0 and trigger is not None):
             near = min(closed, key=lambda other: abs(other - number))
-            pose[6 + number * 4:10 + number * 4] = pose[6 + near * 4:10 + near * 4]
+            for share in (1.0, 0.85, 0.7, 0.5, 0.3):
+                pose[6 + number * 4:10 + number * 4] = pose[6 + near * 4:10 + near * 4] * share
+                if lowest(pose, 0)[mine.index(number)] > -0.003:
+                    break
     # A finger that was stopped on its way, by a trigger guard or an edge, lies next to its neighbour if there is room.
     for number, near in ((2, 1), (1, 2), (0, 1), (3, 2)):
         if number not in mine or near not in mine or not mine:
             continue
         own, other = pose[6 + number * 4:10 + number * 4], pose[6 + near * 4:10 + near * 4]
-        if other[0] + other[2] - own[0] - own[2] < 32:
+        if other[0] + other[2] - own[0] - own[2] < (20 if what.get("with_other") else 32):
             continue
         place = mine.index(number)
-        for share in (1.0, 0.9, 0.78):
+        for share, aside in ((1.0, 0), (0.9, 0), (1.0, -7), (1.0, 7), (0.9, -7), (0.9, 7), (0.78, 0)):
             values = pose.copy()
             values[6 + number * 4:10 + number * 4] = other * share
-            if lowest(values, 0)[place] > -0.003:
+            values[7 + number * 4] += aside
+            if lowest(values, 0)[place] > (-0.006 if what.get("with_other") else -0.003):
                 pose = values
                 break
     if quick:
@@ -683,7 +712,12 @@ def thumb_down(hand, pose, what, deep):
         beside = np.einsum("ij,ij->i", points - bones[near], normals[near])
         inside = np.where(far < 0.012, np.maximum(0, -beside - 0.0005), 0)
         gap = np.sort(np.minimum(deep(whole, pad), skin.query(hand.skin(whole, pad))[0]))[:6].mean()
-        return np.concatenate([np.maximum(0, -weapon - 0.0006) * 900, inside * 700, [max(0, gap) * 1000 * 0.5 * what["pads"].get("thumb_3", 0.4)], (values - before) * 0.035, [(values[3] - 0.8 * values[2]) * 0.03]])
+        # Beside a pistol the thumb stays on its own side and does not reach through the trigger guard.
+        across = max(0, 0.017 - hand.skin(whole, pad)[:, 0].mean() * hand.side) * 1000 * 0.5 if what.get("with_other") else 0
+        if what.get("trigger") is not None and what.get("pull") is not None:
+            # The thumb of the firing hand ends on the other side of the grip.
+            across = max(0, 0.006 + hand.skin(whole, pad)[:, 0].mean() * hand.side) * 1000 * 0.5
+        return np.concatenate([[across], np.maximum(0, -weapon - 0.0006) * 900, inside * 700, [max(0, gap) * 1000 * 0.5 * what["pads"].get("thumb_3", 0.4)], (values - before) * 0.035, [(values[3] - 0.8 * values[2]) * 0.03]])
 
     starts = [before, before + (0, 0, -12, -8), before + (-15, 0, 0, 0), before + (15, 0, 0, 0), before + (0, 15, 0, 0), before + (0, -15, 0, 0)]
     found = [least_squares(rest, np.clip(start, hand.LOW[-4:] + 0.01, hand.HIGH[-4:] - 0.01), bounds=(hand.LOW[-4:], hand.HIGH[-4:]), x_scale=10, diff_step=2e-3, max_nfev=25) for start in starts]

@@ -3,6 +3,7 @@
 Usage: python -I figure_pictures.py <folder with the figures of figure_fit.py> <mods/base/assets/characters>
 Needs the program ktx, see photo_textures.py. The five defenders share folds and shine, all nine the gloves. The models only keep tiny
 pictures with the names of the files, ModAssets.SharePictures puts the real ones in their place.
+Run gloves.py afterwards, it replaces the gloves and their pictures.
 """
 import glob
 import hashlib
