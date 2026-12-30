@@ -61,6 +61,16 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("crane", new(-8.8f, 21.65f, 5.2f), new(3, 21.6f, -3)),
             ("roof", new(15.4f, 26.65f, 14), new(-3, 27, -3)),
         ],
+        ["freight_yard"] =
+        [
+            ("overview", new(33, 28, 46), new(-3, 0, -2)),
+            ("ramp", new(20.4f, 1.65f, 4.4f), new(29, 2, -14)),
+            ("tracks", new(32.7f, 1.65f, 28), new(30.4f, 2, 0)),
+            ("yard", new(9.8f, 1.65f, 17.6f), new(-6, 2.2f, -4)),
+            ("store", new(-17.6f, 1.65f, -18.4f), new(-33, 2, -7)),
+            ("packing", new(-34.4f, 1.65f, 19), new(-20, 2.2f, 14)),
+            ("signalbox", new(0.8f, 4.45f, 4), new(-7, 3.8f, -9)),
+        ],
         ["borgo"] =
         [
             ("overview", new(30, 28, 46), new(-3, 0, -2)),

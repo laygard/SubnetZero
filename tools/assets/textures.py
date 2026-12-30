@@ -51,7 +51,7 @@ def grid():
     return (x + 0.5) / SIZE, (y + 0.5) / SIZE
 
 
-RELIEF = ("setts", "paving", "rubble", "slabs", "brick", "roof_tiles")
+RELIEF = ("setts", "paving", "rubble", "slabs", "brick", "roof_tiles", "ballast")
 
 
 def save(folder, name, albedo, height, roughness, metallic=0.0, depth=0.01, meters=2.0):
@@ -407,6 +407,42 @@ def setts(folder):
     save(folder, "setts", base, height, 0.9 - 0.26 * stone * smoothstep(0.5, 1.0, head), depth=0.02, meters=2.0)
 
 
+def ballast(folder):
+    """Two meters of crushed stone between the tracks of a railway: angular pieces of three to seven centimeters that lie on each other."""
+    random = np.random.default_rng(221)
+    height, owner = np.full((SIZE, SIZE), -1.0), np.zeros((SIZE, SIZE), int)
+    facet = np.zeros((SIZE, SIZE))
+    count, scale = 5600, SIZE / 2.0
+    for i in range(count):
+        radius = random.uniform(0.016, 0.036) * (1.15 if i % 5 == 0 else 1)
+        reach = int(radius * 1.5 * scale) + 2
+        cx, cy = random.integers(0, SIZE, 2)
+        offsets = np.arange(-reach, reach + 1)
+        px, py = np.meshgrid(offsets / scale, offsets / scale)
+        # The stone is what lies below all of its faces: a few steep ones around it and three on top.
+        turns = np.sort(random.uniform(0, 2 * np.pi, 7))
+        planes = [((radius * random.uniform(0.72, 1.05) - px * np.cos(t) - py * np.sin(t)) * random.uniform(1.6, 3.0)) for t in turns]
+        planes += [radius * random.uniform(0.5, 0.75) + px * random.normal(0, 0.3) + py * random.normal(0, 0.3) for _ in range(3)]
+        planes = np.array(planes)
+        body = planes.min(0)
+        top = body + random.uniform(0.0, 0.03)
+        rows, columns = (cy + offsets) % SIZE, (cx + offsets) % SIZE
+        patch = np.ix_(rows, columns)
+        higher = (body > 0) & (top > height[patch])
+        height[patch] = np.where(higher, top, height[patch])
+        owner[patch] = np.where(higher, i + 1, owner[patch])
+        facet[patch] = np.where(higher, planes.argmin(0) % 5, facet[patch])
+    height = np.clip(height, 0, None) / 0.06
+    tone, warm, rust = (random.random(count + 1)[owner] for _ in range(3))
+    fine, soft, speckle = noise(222, 0.5, 60), noise(223, 1.6, 2), noise(224, 0.1, 140, 460)
+    base = mix(color((150, 146, 140)), color((92, 90, 90)), tone[..., None])
+    base = mix(base, color((150, 128, 108)), (0.7 * warm ** 2)[..., None])
+    base = mix(base, color((118, 78, 56)), (0.55 * smoothstep(0.78, 1.0, rust))[..., None])
+    base = base * (1 + 0.06 * fine + 0.09 * speckle + 0.05 * soft + 0.03 * (facet - 2))[..., None]
+    base = base * (0.36 + 0.64 * smoothstep(0.05, 0.62, height))[..., None]
+    save(folder, "ballast", base, height + 0.012 * fine, 0.93 - 0.05 * tone, depth=0.055, meters=2.0)
+
+
 def rubble(folder):
     """Masonry of field stones in rough layers with light, partly washed out mortar. Two and a half meters."""
     random = np.random.default_rng(201)
@@ -558,6 +594,7 @@ if __name__ == "__main__":
     paving(target)
     slabs(target)
     setts(target)
+    ballast(target)
     rubble(target)
     tiles(target)
     grass(target)
