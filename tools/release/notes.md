@@ -2,6 +2,8 @@
 
 **Deutsch**
 
+- **Neuer Modus Infektion**: Zuerst jagen nur wenige Zombies. Wen sie treffen, der steht als Zombie wieder auf, und wer zuletzt übrig bleibt, gewinnt die Runde. Dazu gehören vier Zombie-Figuren
+- **Lustige Kopftreffer-Klänge**, wählbar unter Optionen, Allgemein
 - **Alles bewegt sich**: Sonnenschirme, Markisen, Planen, Wäsche, Kabel, Zäune und Pflanzen schwingen im Wind, Explosionen drücken sie kurz weg. Bilder und Uhren hängen danach schief. Unter „Grafik“ lässt es sich einstellen
 - **Sachen schwimmen**: Im Pegelturm steigen Kisten und Möbel mit dem Wasser, im Freibad und im Hafen treiben Schwimmringe und Bojen
 - In Prop Hunt bleibt beides still, sonst wüsste jeder, wer echt ist
@@ -11,6 +13,8 @@
 
 **English**
 
+- **New mode Infection**: only a few zombies hunt at first. Whoever they hit gets up again as a zombie, and the last survivor wins the round. It comes with four zombie figures
+- **Funny headshot sounds**, to choose under Options, General
 - **Everything moves**: parasols, awnings, tarps, laundry, cables, fences and plants swing in the wind, and explosions push them away for a moment. Pictures and clocks hang askew afterwards. There is a setting for it under "Graphics"
 - **Things float**: crates and furniture rise with the water in the tower, rings and buoys drift in the pool and the harbour
 - Both stay still in Prop Hunt, otherwise everybody would know who is real
