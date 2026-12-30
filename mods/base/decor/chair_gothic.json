@@ -4,5 +4,6 @@
   "model": "assets/props/chair_gothic.glb",
   "size": [0.55, 1.815, 0.53],
   "health": 70,
-  "material": "wood"
+  "material": "wood",
+  "floats": 0.55
 }

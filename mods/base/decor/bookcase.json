@@ -4,5 +4,6 @@
   "model": "assets/props/bookcase.glb",
   "size": [1.237, 1.857, 0.523],
   "health": 100,
-  "material": "wood"
+  "material": "wood",
+  "floats": 0.5
 }

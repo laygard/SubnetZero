@@ -279,6 +279,8 @@ Mit `armor` schützt sie. Ohne ist es ein einfacher Gegenstand, den Skripte mit 
 
 Die Zeit beginnt mit jeder Runde neu, also mit `game.clear_field()`, und steht still, solange die Phase `waiting` läuft. Startpunkte unter Wasser benutzt das Spiel nicht. Deshalb braucht jede Ebene eigene, auch die höchste.
 
+**Becken und Meer** stehen in `pools`: `"pools": [{ "center": [0, -0.73, -2], "size": [18, 1.14, 8] }]`. Die Oberseite ist die Wasserfläche, die Unterseite liegt knapp unter dem Grund. Das Wasser selbst zeichnet das Modell der Map. In einem Becken schwimmen nur lose Sachen, Spieler nicht. Was treiben soll, steht in `decor` auf dem Grund des Beckens, das Spiel hebt es an die Oberfläche.
+
 **Zerstörbare Wände** stehen in `breaches`. An diesen Stellen öffnen Explosionen die Wand in zwei Stufen: erst Risse und ein Guckloch, dann ein Durchgang.
 
 ```json
@@ -392,6 +394,7 @@ Lose Dinge wie Stühle, Kisten oder Flaschen gehen durch Schüsse, Nahkampf und 
 | `health` | So viel Schaden hält es aus (gleiche Skala wie bei Spielern), ohne Angabe 40 |
 | `material` | `wood`, `metal`, `glass`, `plastic`, `ceramic`, `cardboard` oder `plant`. Bestimmt Geräusch und Splitter |
 | `color` | Farbe der Splitter, freiwillig |
+| `floats` | Es schwimmt: Anteil der Höhe, der dabei unter Wasser liegt, 0 bis 1. Ohne Angabe geht es unter. Was mehr als 1,3-mal so hoch wie breit ist, legt sich im Wasser hin, mit `"floatsUpright": true` nicht |
 | `explosive` | Nur für Dinge, die beim Zerbrechen explodieren, zum Beispiel Gasflaschen |
 
 **Auf der Map** stehen sie in der Liste `decor`:
@@ -733,6 +736,7 @@ end)
 | `secret` | Niemand erfährt während des Matches, wer wen getroffen hat: keine Meldungen, keine Zahlen in der Spielerliste, und auch im Netzwerk wird nichts davon verschickt |
 | `killCam` | `"death"`: Wer stirbt, sieht den Tod aus der Sicht des Schützen. `"roundEnd"`: nur der letzte Abschuss für alle, wenn alles entschieden ist. `"off"`: nie. Ohne Angabe gilt `death` in Modi mit `respawn` und sonst `roundEnd`. Mit `secret` gibt es während der Runde nie eine Wiederholung, auch wenn der Host sie einschaltet |
 | `corpses` | `false`, wenn das Skript selbst Leichen hinlegt wie in TTT. Sonst bleiben Gefallene eine Weile liegen. Das ist nur Dekoration auf jedem Rechner für sich: Skripte sehen sie nicht, und sie halten niemanden auf. `game.clear_field()` räumt sie weg |
+| `stillDecor` | `true`, wenn nichts auf dem Wasser treiben darf, wie in Prop Hunt. Sachen in Becken liegen dann unbewegt an der Oberfläche |
 | `rules` | Allgemeine Regeln, die in diesem Modus einen anderen Standard haben: `{ "respawn_time": 5 }`. Der Host kann sie weiter ändern |
 | `settings` | Zahlen, die der Host ändern kann: `{ "id": "round_time", "nameKey": "…", "default": 105, "min": 15, "max": 3600 }`. Sie erscheinen von selbst im Menü „Alle Regeln“. Die wichtigsten bekommen `"main": true` und stehen dann schon auf der letzten Seite vor dem Start, ohne diese Angabe sind es die ersten vier. Die kurze Erklärung dazu steht in der Sprachdatei unter demselben Schlüssel mit `_help` am Ende. Ohne sie bleibt die Erklärung leer. Namen der allgemeinen Regeln wie `max_health` oder `speed` sind schon vergeben. Eine Einstellung mit der Id `shop` (0 oder 1) lässt den Host wählen: Bei 1 gibt es Geld und Laden, bei 0 freie Waffenwahl. `shop`, `freeWeapons` und `drops` richten sich dann danach. Ohne eigene Einstellungen zeigt das Menü „Kills bis zum Sieg“ und „Zeit in Minuten“ |
 

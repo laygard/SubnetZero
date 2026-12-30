@@ -4,5 +4,6 @@
   "model": "assets/props/crate_small.glb",
   "size": [0.5, 0.45, 0.5],
   "health": 50,
-  "material": "wood"
+  "material": "wood",
+  "floats": 0.4
 }

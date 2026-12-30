@@ -5,5 +5,6 @@
   "size": [0.28, 0.61, 0.3],
   "health": 20,
   "material": "plastic",
-  "color": "#d9a319"
+  "color": "#d9a319",
+  "floats": 0.4
 }

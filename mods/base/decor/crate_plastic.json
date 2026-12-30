@@ -4,5 +4,6 @@
   "model": "assets/props/crate_plastic.glb",
   "size": [0.506, 0.254, 0.405],
   "health": 35,
-  "material": "plastic"
+  "material": "plastic",
+  "floats": 0.3
 }

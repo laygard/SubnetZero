@@ -547,7 +547,7 @@ public sealed partial class GameSession : Node3D
         m_DeadFor = m_Client.Alive ? 0 : m_DeadFor + (float)delta;
         if (UpdateKillCam((float)delta))
         {
-            m_Decor.ShowField(m_Client.Decor, m_Assets!);
+            ShowDecor();
             return;
         }
 
@@ -565,7 +565,14 @@ public sealed partial class GameSession : Node3D
         ShowOwnBody((float)delta, (float)(m_TickTime / tickSeconds));
         m_World.ShowEntities(m_Client.Entities, m_Client, (float)delta);
         m_World.ShowMarkers(m_Client.OtherMarkers, (float)delta);
+        ShowDecor();
+    }
+
+    private void ShowDecor()
+    {
+        m_Client.FloatDecor();
         m_Decor.ShowField(m_Client.Decor, m_Assets!);
+        m_Decor.ShowFloating();
     }
 
     private void ShowWater(float delta)

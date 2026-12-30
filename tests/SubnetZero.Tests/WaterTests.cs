@@ -38,13 +38,14 @@ internal static class WaterTests
     {
         GameMap map = GameMap.Parse("test:both", """
             { "boxes": [ { "center": [0, -0.5, 0], "size": [20, 1, 20], "material": "base:floor" }, { "center": [0, 1.5, 0], "size": [20, 3, 0.4], "material": "base:brick" } ],
-              "spawns": [ { "position": [5, 0, 5], "yaw": 0 } ], "floors": [0, 5], "water": { "start": -0.4, "steps": [2], "last": 3 },
+              "spawns": [ { "position": [5, 0, 5], "yaw": 0 } ], "floors": [0, 5], "water": { "start": -0.4, "steps": [2], "last": 3 }, "pools": [ { "center": [5, 0, 5], "size": [2, 1, 2] } ],
               "breaches": [ { "kind": "brick", "center": [0, 1.2, 0], "size": [2, 2.4, 0.4] } ] }
             """).WithMaterials(_ => (0, 1));
         GameMap broken = map.WithStages([2]);
         Check.That(broken.Boxes.Count > map.Boxes.Count, "there is a hole");
         Check.That(map.Water is not null && broken.Water == map.Water, "the water still rises");
         Check.That(map.Floors.Count == 2 && broken.Floors.Count == 2, "the storeys are still known");
+        Check.That(map.Pools.Count == 1 && broken.Pools.Count == 1, "the pool is still there");
     }
 
     [Test]

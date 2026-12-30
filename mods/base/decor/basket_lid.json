@@ -4,5 +4,6 @@
   "model": "assets/props/basket_lid.glb",
   "size": [0.52, 0.3, 0.38],
   "health": 20,
-  "material": "wood"
+  "material": "wood",
+  "floats": 0.35
 }

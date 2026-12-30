@@ -166,6 +166,7 @@ Auf der Map **Pegelturm** läuft der Turm eines Stausees voll. Eine Minute lang 
 - Bis zum Knie bist du etwas langsamer, bis zur Brust nur noch halb so schnell. In tiefem Wasser schwimmst du: `Leertaste` bringt dich nach oben, `Strg` nach unten.
 - Unter Wasser reicht die Luft für 12 Sekunden, ein Balken zeigt sie an. An der Oberfläche füllt sie sich schnell wieder. Ohne Luft verlierst du Leben und ertrinkst nach wenigen Sekunden.
 - Wer kurz nach einem Treffer ertrinkt, zählt als Abschuss des Schützen.
+- Kisten, Paletten, Stühle und andere leichte Sachen schwimmen und treiben mit dem Wasser nach oben. Was auf einem Tisch steht, fährt mit. Metall, Ton und Säcke bleiben am Boden. Schwimmringe und Bojen findest du auch im Freibad und im Hafen vom Fischerdorf. In Prop Hunt treibt nichts, sonst wüsste jeder, wer echt ist.
 - Kugeln verlieren unter Wasser schnell ihre Kraft, und Feuer geht aus. Wer in den Schacht fällt, landet im Wasser weich.
 - Der Host kann das Wasser abschalten, sein Tempo ändern und die Luft kürzer oder länger machen.
 

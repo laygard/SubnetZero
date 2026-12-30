@@ -134,6 +134,7 @@ public sealed partial class GameServer : IDisposable
         ChangeGravity();
         UpdateEffects();
         UpdateWater();
+        m_Decor.Float(WaterLevel, Tick * (double)m_TickSeconds, m_Mode.StillDecor);
         ThinkBots();
         WatchTeams();
         foreach (Session session in m_Sessions.Values)

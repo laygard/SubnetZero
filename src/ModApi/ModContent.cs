@@ -97,6 +97,9 @@ public sealed record GameModeInfo
     /// <summary>False if the script lays down bodies of its own. Otherwise fallen players stay on the ground for a while, only as decoration.</summary>
     public bool Corpses { get; init; } = true;
 
+    /// <summary>True if loose things never drift on water, because a moving one would give away who is real.</summary>
+    public bool StillDecor { get; init; }
+
     /// <summary>Whether there are grenades. Without an answer they exist where weapons are bought or chosen freely.</summary>
     public bool? Grenades { get; init; }
 
