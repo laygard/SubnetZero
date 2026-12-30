@@ -45,14 +45,26 @@ public static class WorldSurface
 
         varying vec3 place;
         varying vec3 facing;
+        // Which way the boards run: 1 as in the picture, 0.75 along z, 0.5 upright. tools/assets/wood_grain.py writes it.
+        varying flat float direction;
 
         void vertex() {
+            direction = COLOR.a;
             place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
             facing = normalize(mat3(MODEL_MATRIX) * NORMAL);
         }
 
         vec2 flat_place(vec3 p, int axis) {
             return axis == 0 ? vec2(-p.z, -p.y) : axis == 1 ? vec2(p.x, p.z) : vec2(p.x, -p.y);
+        }
+
+        bool is_turned(float way, int axis) {
+            return axis == 1 ? way > 0.6 && way < 0.9 : way < 0.6;
+        }
+
+        // The picture a quarter further
+        vec2 turn(vec2 uv, bool turned) {
+            return turned ? vec2(uv.y, -uv.x) : uv;
         }
 
         // Turns a normal of a picture into the world. x runs along the picture, y up in it.
@@ -72,8 +84,8 @@ public static class WorldSurface
         }
 
         // Walks along the view into the relief until it is below the surface.
-        vec2 sink(vec2 uv, vec3 view, int axis, vec2 dx, vec2 dy, float far, out float shade) {
-            vec2 along = flat_place(view, axis);
+        vec2 sink(vec2 uv, vec3 view, int axis, bool turned, vec2 dx, vec2 dy, float far, out float shade) {
+            vec2 along = turn(flat_place(view, axis), turned);
             float into = max(abs(view[axis]), 0.18);
             float strength = depth * (1.0 - smoothstep(9.0, 15.0, far));
             float steps = mix(20.0, 8.0, clamp(far / 12.0, 0.0, 1.0));
@@ -138,12 +150,13 @@ public static class WorldSurface
                 if (share < 0.02) {
                     continue;
                 }
-                vec2 uv = flat_place(place, axis) * scale;
-                vec2 dx = flat_place(place_x, axis) * scale;
-                vec2 dy = flat_place(place_y, axis) * scale;
+                bool turned = is_turned(direction, axis);
+                vec2 uv = turn(flat_place(place, axis), turned) * scale;
+                vec2 dx = turn(flat_place(place_x, axis), turned) * scale;
+                vec2 dy = turn(flat_place(place_y, axis), turned) * scale;
                 float top = 1.0;
                 if (quality > 1 && depth > 0.0 && far < 15.0 && share > 0.5) {
-                    uv = sink(uv, view, axis, dx, dy, far, top);
+                    uv = sink(uv, view, axis, turned, dx, dy, far, top);
                 }
                 vec3 paint;
                 vec3 orm;
@@ -179,6 +192,7 @@ public static class WorldSurface
                     vec3 g = unpack(textureGrad(grain_map, uv * finer, dx * finer, dy * finer).rgb);
                     n = normalize(vec3(n.xy + g.xy * grain * near * (1.0 - 0.8 * orm.b * metal), n.z));
                 }
+                n = turned ? vec3(n.y, -n.x, n.z) : n;
                 color += paint * share;
                 surface += orm * share;
                 normal += to_world(n, axis, base) * share;

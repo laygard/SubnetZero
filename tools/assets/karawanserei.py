@@ -331,6 +331,7 @@ def well():
 
 def stall(x0, z0, x1, z1, wares, tint, second, front="+z", height=2.5):
     """Table of a trader with a cloth roof on four posts."""
+    rng = np.random.default_rng([int(abs(x0) * 10), int(abs(z0) * 10)])
     plan.solid((x0, 0, z0), (x1, 0.9, z1), WOOD, (206, 176, 142), 0.012, 1.0)
     for x in (x0 + 0.05, x1 - 0.05):
         for z in (z0 + 0.05, z1 - 0.05):
@@ -340,9 +341,7 @@ def stall(x0, z0, x1, z1, wares, tint, second, front="+z", height=2.5):
     low, high = np.array((x0, 0, z0)), np.array((x1, 0.9, z1))
     for face in around(low, high):
         if face.end - face.start > 1.2:
-            for i in range(round((face.end - face.start) / 0.3)):
-                a = face.start + 0.15 + i * 0.3
-                face.box(a - 0.14, 0.06, a + 0.14, 0.84, 0, 0.012, "cloth", shade(tint if i % 2 else second, 0.92), 0)
+            kit.skirt(face, 0.89, 0.09, (second, tint), rng, 4)
     # Goods in flat baskets, fixed to the table
     count = max(2, round((x1 - x0) / 0.62)) if x1 - x0 > z1 - z0 else max(2, round((z1 - z0) / 0.62))
     for i in range(count):
