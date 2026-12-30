@@ -92,10 +92,10 @@ public sealed partial class GrassField : Node3D
     /// <summary>Only the two real renderers have the strength for it.</summary>
     public static bool IsPossible => WorldSurface.IsPossible;
 
-    /// <summary>None at low quality, half as many at medium. They are too short to hide anybody.</summary>
+    /// <summary>None at low quality, fewer at medium. They are too short to hide anybody.</summary>
     public void SetQuality(int quality)
     {
-        m_Share = quality switch { 0 => 0, 1 => 0.5f, _ => 1 };
+        m_Share = quality switch { 0 => 0, 1 => 0.7f, _ => 1 };
         m_Eye = Vector3.Inf;
     }
 
