@@ -7,7 +7,8 @@
   "water": {"start": -0.4, "steps": [4.6, 9.6, 14.6, 19.6, 24.6], "last": 26.4},
   "looks": {
     "base:floor": "base:floor_photo", "base:brick": "base:brick_photo", "base:concrete": "base:concrete_photo", "base:stucco": "base:stucco_photo",
-    "base:metal": "base:metal_photo", "base:slabs": "base:slabs_photo", "base:crate": "base:planks_photo", "wear": "base:wear_photo"
+    "base:metal": "base:metal_photo", "base:slabs": "base:slabs_photo", "base:crate": "base:planks_photo", "leaves": "base:leaves_photo",
+    "wear": "base:wear_photo"
   },
   "boxes": [
     {"center": [0, -0.5, 0], "size": [36, 1, 36], "material": "base:concrete", "visible": false},

@@ -1,17 +1,22 @@
 """Turns scanned plants and things from Poly Haven (CC0) into small models for the game.
 
-Usage: python -I photo_objects.py <folder with the unpacked models> <output folder>
+Usage: python -I photo_objects.py <folder with the unpacked models> <mods/base/assets> [names in the game ...]
+
+OBJECTS are only for the eyes and go to "details". PROPS replace the models of props.py and props_more.py in "props": they fill
+exactly the box that the prop has for bullets and players, so nothing changes but the look.
 
 Every model of Poly Haven lies in a folder of its own name, as glTF with pictures of 1k. The scans have far more triangles than
 a small thing on the ground may cost, so they are reduced. The pictures of plants get the transparency that comes as a file of
 its own. The result has one node per variant, with the origin on the ground in the middle.
 """
+import math
 import os
 import sys
 import tempfile
 
 import bpy
 import numpy
+from mathutils import Matrix
 from PIL import Image
 
 # Name: (name in the game, triangles per variant, size of the pictures, plant, variants, tint)
@@ -21,6 +26,14 @@ OBJECTS = {
     "nettle_plant": ("weed_nettle", 500, 512, True, ("medium_a", "medium_b", "tall_a", "tall_b"), (1.05, 1.1, 1)),
     "utility_box_01": ("utility_box", 2200, 1024, False, None, None),
     "concrete_road_barrier": ("road_barrier", 1800, 1024, False, None, None),
+}
+
+# Name in the game: (model, parts or None for all, triangles, size of the pictures, width, height and depth of the prop, axis of a quarter turn, how many on top of each other)
+PROPS = {
+    "barrel": ("barrel_03", None, 1500, 1024, (0.6, 0.9, 0.6), None, 1),
+    "carton": ("cardboard_box_01", None, 2600, 1024, (0.48, 0.34, 0.36), "Z", 1),
+    "basket": ("wicker_basket_02", ("wicker_basket_02_base",), 3000, 1024, (0.5, 0.42, 0.5), None, 1),
+    "tires": ("old_tyre", None, 1100, 1024, (0.68, 0.66, 0.68), "X", 4),
 }
 
 
@@ -109,11 +122,60 @@ def convert(source, out, name, triangles, size, plant, variants, tint):
         bpy.ops.export_scene.gltf(filepath=os.path.join(out, f"{name}.glb"), export_format="GLB", export_yup=True, export_tangents=not plant, export_animations=False)
 
 
+def convert_prop(source, out, name, original, parts, triangles, size, box, turn, count):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    source = os.path.join(source, original)
+    bpy.ops.import_scene.gltf(filepath=os.path.join(source, f"{original}_1k.gltf"))
+    with tempfile.TemporaryDirectory() as folder:
+        made = material(source, name, size, False, None, folder)
+        meshes = [thing for thing in bpy.data.objects if thing.type == "MESH" and (parts is None or thing.name in parts)]
+        bpy.ops.object.select_all(action="DESELECT")
+        for mesh in meshes:
+            mesh.select_set(True)
+        bpy.context.view_layer.objects.active = whole = meshes[0]
+        if len(meshes) > 1:
+            bpy.ops.object.join()
+        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+        whole.data.materials.clear()
+        whole.data.materials.append(made)
+        before = sum(len(face.vertices) - 2 for face in whole.data.polygons)
+        if before > triangles:
+            fewer = whole.modifiers.new("fewer", "DECIMATE")
+            fewer.ratio = triangles / before
+            fewer.use_collapse_triangulate = True
+            bpy.ops.object.modifier_apply(modifier="fewer")
+        if turn is not None:
+            whole.data.transform(Matrix.Rotation(math.pi / 2, 4, turn))
+        corners = numpy.array([vertex.co for vertex in whole.data.vertices])
+        low, high = corners.min(0), corners.max(0)
+        # Blender counts the height as the third number, the game as the second.
+        room = numpy.array((box[0], box[2], box[1] / count))
+        scale = room / (high - low)
+        print(name, original, before, sum(len(face.vertices) - 2 for face in whole.data.polygons), "stretched", (scale / scale.mean()).round(2))
+        fit = Matrix.Diagonal((*scale, 1)) @ Matrix.Translation((-(low[0] + high[0]) / 2, -(low[1] + high[1]) / 2, -low[2]))
+        whole.data.transform(fit)
+        rng = numpy.random.default_rng(len(name))
+        for index in range(1, count):
+            other = whole.copy()
+            other.data = whole.data.copy()
+            bpy.context.collection.objects.link(other)
+            other.data.transform(Matrix.Translation((*rng.uniform(-0.012, 0.012, 2), index * room[2])) @ Matrix.Rotation(rng.uniform(0, 6.28), 4, "Z"))
+            other.select_set(True)
+        if count > 1:
+            bpy.ops.object.join()
+        whole.name = whole.data.name = name
+        bpy.ops.export_scene.gltf(filepath=os.path.join(out, f"{name}.glb"), export_format="GLB", export_yup=True, export_tangents=True, export_animations=False, use_selection=True)
+
+
 def main():
-    source, out = sys.argv[1:3]
-    os.makedirs(out, exist_ok=True)
+    source, out = os.path.abspath(sys.argv[1]), sys.argv[2]
+    wanted = sys.argv[3:]
     for original, values in OBJECTS.items():
-        convert(os.path.join(os.path.abspath(source), original), out, *values)
+        if not wanted or values[0] in wanted:
+            convert(os.path.join(source, original), os.path.join(out, "details"), *values)
+    for name, values in PROPS.items():
+        if not wanted or name in wanted:
+            convert_prop(source, os.path.join(out, "props"), name, *values)
 
 
 main()
