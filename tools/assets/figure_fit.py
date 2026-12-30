@@ -316,12 +316,24 @@ def fit(source, hands):
         hold = human.points[human.weights[:, human.names.index("lower_arm" + tail)] + human.weights[:, human.names.index("lower_arm_twist" + tail)] > 0.3]
         around = np.linalg.norm(hold - start - np.outer((hold - start) @ (end - start) / long, (end - start) / long), axis=1)
         bare = "--bare-arms" in sys.argv
-        reach = np.percentile(around[((hold - start) @ (end - start) / long) > long - 0.03], 80) + (-0.0015 if bare else 0.0075)
+        reach = np.percentile(around[((hold - start) @ (end - start) / long) > long - 0.03], 80) + 0.0075
         near = (t > long - 0.07) & (t < long + 0.02) & (weights[:, names.index(side + "ForeArm")] + weights[:, names.index(side + "Hand")] > 0.5)
         core = start + np.outer(t, (end - start) / long)
         out = points - core
         size = np.linalg.norm(out, axis=1)
-        wanted = np.minimum(size, reach) if bare else np.maximum(size, reach)
+        wanted = np.maximum(size, reach)
+        if bare:
+            # The glove was made around this skin, so a bare arm takes its shape before it goes into the glove.
+            along = (end - start) / long
+            side_, up = np.cross(along, (0, 0, 1)), np.cross(along, np.cross(along, (0, 0, 1)))
+
+            def unrolled(p):
+                rest = p - start
+                angle = np.arctan2(rest @ up, rest @ side_)
+                return np.c_[np.cos(angle) * 0.03, np.sin(angle) * 0.03, rest @ along]
+            far, close = cKDTree(unrolled(hold)).query(unrolled(points), 6)
+            share_ = 1 / (far + 0.002)
+            wanted = (around[close] * share_).sum(1) / share_.sum(1) - 0.0004
         ease = smooth(t, long - 0.07, long - 0.03)
         points = np.where(near[:, None], core + out * ((size + (wanted - size) * ease) / np.maximum(size, 1e-6))[:, None], points)
     body.data.vertices.foreach_set("co", points.astype("f").ravel())
@@ -332,8 +344,9 @@ def fit(source, hands):
         if item.name.startswith("band"):
             # A band stays round, no matter how the armpit folds.
             tail = "_r" if array(item.data.vertices, "co")[:, 0].mean() > 0 else "_l"
-            found = np.zeros_like(found)
-            found[:, [human.names.index("upper_arm" + tail), human.names.index("upper_arm_twist" + tail)]] = 0.5
+            limb = [human.names.index(bone + tail) for bone in ("upper_arm", "upper_arm_twist")]
+            found[:, [i for i in range(len(human.names)) if i not in limb]] = 0
+            found[:, limb[0]] += 1e-3
         set_weights(item, human.names, found)
     drop(body, away)
     face = face[~away]
@@ -352,6 +365,8 @@ def fit(source, hands):
         name = item.name.split(".")[0]
         if name in SOFT and item is not body:
             lighten(item, SOFT[name])
+        if name in ("band_Left", "band_Right"):
+            puff(item, 0.003)
         if name in ("scarf", "strap", "belt", "bib"):
             puff(item, 0.004)
         for group in [group for group in item.vertex_groups if group.name == "free"]:

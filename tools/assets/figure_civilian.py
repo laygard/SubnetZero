@@ -237,7 +237,7 @@ if vest!='-':
 tb=BVHTree.FromPolygons([tuple(q_) for q_ in co],[tuple(map(int,t)) for t in T]); band=mat('team',(226,98,34),.8)
 for sd in('Left','Right'):
     A0,B0=J[sd+'Arm'],J[sd+'ForeArm']; ax=(B0-A0)/np.linalg.norm(B0-A0); u=np.cross(ax,[0,1,0]); u/=np.linalg.norm(u); w_=np.cross(ax,u); K=48; rr=[]
-    ts=np.linspace(.32,.56,6) if base=='man' else np.linspace(.5,.72,6)
+    ts=np.linspace(.32,.54,6)
     for t in ts:
         c0=A0+(B0-A0)*t; row=[]
         for i in range(K):

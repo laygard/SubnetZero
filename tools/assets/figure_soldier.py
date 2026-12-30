@@ -149,7 +149,7 @@ if not LOOK: obj('goggle_strap',pts,[(4*i+k,4*i+(k+1)%4,4*i+4+(k+1)%4,4*i+4+k) f
 # band in the colour of the team on both upper arms
 for sd in('Left','Right'):
     A,B=J[sd+'Arm'],J[sd+'ForeArm']; ax=(B-A)/np.linalg.norm(B-A); u=np.cross(ax,[0,1,0]); u/=np.linalg.norm(u); w_=np.cross(ax,u); K=48; rows=[]
-    for t in np.linspace(.50,.72,6):
+    for t in np.linspace(.34,.56,6):
         c=A+(B-A)*t; row=[]
         for i in range(K):
             d=u*math.cos(2*math.pi*i/K)+w_*math.sin(2*math.pi*i/K); h=tree.ray_cast(Vector(c),Vector(d),.12)
