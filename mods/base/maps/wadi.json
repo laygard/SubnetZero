@@ -710,7 +710,7 @@
     {"type": "base:jar_large", "position": [-3.24, 0.0, -6.06], "yaw": -180},
     {"type": "base:barrel", "position": [-30.0, 0.0, 10.91], "yaw": -17, "sink": 0.038},
     {"type": "base:barrel", "position": [-30.69, 0.0, 10.93], "yaw": 89, "sink": 0.037},
-    {"type": "base:oil_can", "position": [-30.05, 0.9, 10.91], "yaw": -110},
+    {"type": "base:oil_can", "position": [-30.05, 0.9, 10.91], "yaw": -110, "sink": 0.069},
     {"type": "base:barrel", "position": [-30.4, 0.0, 11.56], "yaw": 102, "sink": 0.037},
     {"type": "base:bucket", "position": [-31.19, 0.0, 10.93], "yaw": 178, "sink": 0.036},
     {"type": "base:jar_small", "position": [24.14, 0.0, 9.36], "yaw": -178},

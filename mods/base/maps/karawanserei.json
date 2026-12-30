@@ -612,7 +612,7 @@
     {"type": "base:flower_pot", "position": [-29.12, 0, 13.77], "yaw": 178},
     {"type": "base:jar_small", "position": [-29.16, 0, 13.32], "yaw": -64, "sink": 0.025},
     {"type": "base:crate_fruit", "position": [27.17, 0, -4.62], "yaw": -173, "sink": 0.039},
-    {"type": "base:crate_fruit", "position": [27.13, 0.27, -4.62], "yaw": -169},
+    {"type": "base:crate_fruit", "position": [27.13, 0.27, -4.62], "yaw": -169, "sink": 0.067},
     {"type": "base:crate_fruit", "position": [26.51, 0, -4.6], "yaw": 169},
     {"type": "base:basket", "position": [25.87, 0, -4.56], "yaw": -179},
     {"type": "base:wood_stool", "position": [26.6, 0, -4.07], "yaw": -167, "sink": 0.038},
