@@ -196,15 +196,19 @@ public static class GlassMaterials
             vec3 tint = clamp(COLOR.rgb / max(bright, 0.02), 0.6, 1.5) * clamp(bright * 4.0, 0.15, 1.0);
             vec2 edge = size - abs(place.xy);
             vec2 spot = place.xy + number * 7.0;
-            float corner = exp(-min(edge.x, edge.y) * 26.0) + exp(-length(max(edge, 0.0)) * 9.0) * 0.8;
+            // Somebody cleaned one window last week and the next one years ago. Small panes have a narrow rim.
+            float care = noise(number * 33.0);
+            float narrow = 1.0 / clamp(min(size.x, size.y) * 2.5, 0.35, 1.0);
+            float corner = (exp(-min(edge.x, edge.y) * 26.0 * narrow) + exp(-length(max(edge, 0.0)) * 9.0 * narrow) * 0.8) * mix(0.15, 1.0, care * care);
             float rain = smoothstep(0.55, 0.95, soft(vec2(spot.x * 34.0, spot.y * 1.6))) * smoothstep(0.25, 0.8, soft(spot * 2.3));
-            grime = clamp(corner * (0.35 + 0.65 * soft(spot * 19.0)) * 0.7 + rain * 0.16 + soft(spot * 3.1) * soft(spot * 47.0) * 0.09 + 0.015, 0.0, 0.85);
+            grime = clamp(corner * (0.35 + 0.65 * soft(spot * 19.0)) * 0.7 + rain * mix(0.05, 0.22, noise(number * 71.0)) + soft(spot * 3.1) * soft(spot * 47.0) * 0.09 + 0.015, 0.0, 0.85);
             ALBEDO = mix(albedo * tint * vec3(0.86, 0.95, 0.92), vec3(0.3, 0.285, 0.25), grime);
             EMISSION = shine * tint * (1.0 - grime);
             AO = mix(0.5, 1.0, grime);
             METALLIC = 0.0;
             SPECULAR = 1.0;
-            ROUGHNESS = mix(0.035, 0.6, clamp(grime * 1.6, 0.0, 1.0));
+            // Quite smooth where it is clean. A little rougher, and the bounced light would mirror the wall around the window in it.
+            ROUGHNESS = mix(0.0, 0.6, smoothstep(0.08, 0.6, grime));
             // Old glass is wavy, and every pane sits a little differently in its frame.
             vec2 lean = vec2(noise(number * 91.0), noise(number * 57.0)) - 0.5;
             vec2 wave = vec2(soft(spot * 2.7), soft(spot * 2.7 + 40.0)) - 0.5;
