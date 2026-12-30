@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Sockets;
+using System.Reflection;
 using Godot;
 using SubnetZero.Core;
 using SubnetZero.ModApi;
@@ -70,6 +71,9 @@ public sealed partial class Main : Node
     public override void _Ready()
     {
         m_Settings = UserSettings.Load();
+        // Packages always have the repair. Whoever starts from the repository has to repair their Godot once.
+        if (!typeof(Node).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Any(mark => mark.Key == "SubnetZero.GodotFix"))
+            GD.Print("Godot's C# library is not repaired and can crash the game, see tools/godot-fix/README.md");
         var layer = new CanvasLayer { Layer = 10 };
         AddChild(layer);
         layer.AddChild(m_Background);

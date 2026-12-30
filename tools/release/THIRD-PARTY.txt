@@ -8,6 +8,10 @@ https://godotengine.org/license
 Copyright (c) 2014-present Godot Engine contributors (see AUTHORS.md).
 Copyright (c) 2007-2014 Juan Linietsky, Ariel Manzur.
 
+SubnetZero changes one file of it, GodotSharp.dll. What is changed and how:
+SubnetZero ändert davon eine Datei, GodotSharp.dll. Was und wie:
+https://github.com/laygard/SubnetZero/tree/main/tools/godot-fix
+
 Godot itself contains further free libraries. Their licences:
 https://github.com/godotengine/godot/blob/master/COPYRIGHT.txt
 

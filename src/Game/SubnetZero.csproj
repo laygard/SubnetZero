@@ -8,4 +8,8 @@
   <ItemGroup>
     <ProjectReference Include="../Net/SubnetZero.Net.csproj" />
   </ItemGroup>
+  <!-- Every package gets Godot's C# library with the repair, see tools/godot-fix/README.md. A library that is not known stops the export. -->
+  <Target Name="RepairGodotSharp" AfterTargets="Publish">
+    <Exec Command="dotnet run --project &quot;$(MSBuildProjectDirectory)/../../tools/godot-fix/GodotFix.csproj&quot; -- &quot;$([System.IO.Path]::GetFullPath('$(PublishDir)GodotSharp.dll', '$(MSBuildProjectDirectory)'))&quot;" />
+  </Target>
 </Project>

@@ -84,6 +84,9 @@ jobs:
           mkdir -p ~/bin && printf '#!/bin/sh\nexec "%s" "$@"\n' "$binary" > ~/bin/godot && chmod +x ~/bin/godot
           echo "$HOME/bin" >> "$GITHUB_PATH"
           "$binary" --version
+      # The same repair that the packages get, so that the tests run what the players run.
+      - name: Repair Godot's C# library
+        run: dotnet run --project tools/godot-fix -- ~/godot
       - name: Import and build
         run: |
           dotnet build src/Game/SubnetZero.csproj
@@ -156,6 +159,7 @@ jobs:
           mkdir -p builds/windows builds/linux
           godot --headless --path src/Game --export-release Windows ../../builds/windows/SubnetZero.exe
           godot --headless --path src/Game --export-release Linux ../../builds/linux/SubnetZero.x86_64
+          for system in windows linux; do dotnet run --project tools/godot-fix -- --check "$(find "builds/$system" -name GodotSharp.dll)"; done
           # The base game is a mod like all others: its files lie next to the program.
           cp -r mods builds/windows/ && cp -r mods builds/linux/
           for system in windows linux; do cp LICENSE "builds/$system/"; du -sh "builds/$system"; find "builds/$system" -maxdepth 2 | head; done
@@ -234,6 +238,9 @@ jobs:
           mkdir -p ~/bin && printf '#!/bin/sh\nexec "%s" "$@"\n' "$binary" > ~/bin/godot && chmod +x ~/bin/godot
           echo "$HOME/bin" >> "$GITHUB_PATH"
           "$binary" --version
+      # The same repair that the packages get, so that the tests run what the players run.
+      - name: Repair Godot's C# library
+        run: dotnet run --project tools/godot-fix -- ~/godot
       - name: Import and build
         run: |
           dotnet build src/Game/SubnetZero.csproj
