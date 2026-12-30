@@ -172,7 +172,10 @@ class Plan:
             if q - p < 0.01 or high - low < 0.01:
                 return
             corners = ((p, low, z0), (q, high, z1)) if axis == 0 else ((x0, low, p), (x1, high, q))
-            self.solid(*corners, material, tint, bevel, step)
+            if not openings:
+                self.solid(*corners, material, tint, bevel, step)
+                return
+            self.bodies.append((*self.hidden(*corners, material), material, tint))
 
         # Cut at the sides of all openings, so that above and below each piece there is the same everywhere.
         cuts = sorted({a0, a1, *(min(max(v, a0), a1) for o in openings for v in o[:2])})
@@ -189,9 +192,32 @@ class Plan:
             part(start, end, level, y1)
             place = end
         part(place, a1, y0, y1)
+        if openings:
+            self.wall_body(axis, cuts, (z0, z1) if axis == 0 else (x0, x1), y0, y1, material, tint, openings, step)
         for start, end, bottom, top in openings:
             low, high = (y0 + bottom, y0 + top)
             self.openings.append((((start, low, z0), (end, high, z1)) if axis == 0 else ((x0, low, start), (x1, high, end))))
+
+    def wall_body(self, axis, cuts, across, y0, y1, material, tint, openings, step):
+        """What one sees of a wall with openings. It is cut at the height of every opening from one end to the other, so that neighbours
+        share all their corners. Otherwise warp() moves them apart and a thin dark line runs over the wall."""
+        rows = sorted({y0, y1, *(min(max(y0 + v, y0), y1) for o in openings for v in o[2:4])})
+        cuts, rows = [v for i, v in enumerate(cuts) if i == 0 or v - cuts[i - 1] > 1e-6], [v for i, v in enumerate(rows) if i == 0 or v - rows[i - 1] > 1e-6]
+
+        def full(i, k):
+            if not (0 <= i < len(cuts) - 1 and 0 <= k < len(rows) - 1):
+                return False
+            a, y = (cuts[i] + cuts[i + 1]) / 2, (rows[k] + rows[k + 1]) / 2 - y0
+            return not any(p < a < q and bottom < y < top for p, q, bottom, top in openings)
+
+        name = "xyz"[axis]
+        for i in range(len(cuts) - 1):
+            for k in range(len(rows) - 1):
+                if full(i, k):
+                    skip = [side for side, there in ((f"-{name}", full(i - 1, k)), (f"+{name}", full(i + 1, k)), ("-y", full(i, k - 1)), ("+y", full(i, k + 1))) if there]
+                    low, high = ((cuts[i], rows[k], across[0]), (cuts[i + 1], rows[k + 1], across[1])) if axis == 0 else ((across[0], rows[k], cuts[i]), (across[1], rows[k + 1], cuts[i + 1]))
+                    mesh.box(low, high, material, tint, 0, step, skip)
+                    mesh.pieces[-1]["fine"] = True
 
     def check_openings(self):
         """Stops the build if a wall stands in a doorway."""

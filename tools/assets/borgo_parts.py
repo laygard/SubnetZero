@@ -159,18 +159,23 @@ class Town:
 
     def balustrade(self, x0, z0, x1, z1, y, high=0.95):
         """Parapet of plaster with posts and a coping of stone. It is closed, because it also stops shots."""
-        low, up = self.plan.hidden((x0, y, z0), (x1, y + high, z1), RUBBLE)
-        mesh.box((x0 + 0.03, y, z0 + 0.03), (x1 - 0.03, y + high - 0.09, z1 - 0.03), STUCCO, CREAM, 0, 1.0, ("-y",))
+        self.plan.hidden((x0, y, z0), (x1, y + high, z1), RUBBLE)
+        along, deep = (0, 2) if x1 - x0 > z1 - z0 else (2, 0)
+        low, up = np.array((x0, y, z0), dtype=float), np.array((x1, y + high, z1), dtype=float)
+        inner_low, inner_up = low.copy(), up - (0, 0.09, 0)
+        inner_low[deep], inner_up[deep] = low[deep] + 0.012, up[deep] - 0.012
+        inner_low[along], inner_up[along] = low[along] + 0.05, up[along] - 0.05
+        mesh.box(inner_low, inner_up, STUCCO, CREAM, 0, 1.0, ("-y",))
         mesh.box((x0 - 0.02, y + high - 0.1, z0 - 0.02), (x1 + 0.02, y + high, z1 + 0.02), STUCCO, STONE, 0.02, 1.0)
-        for face in around(low, up):
-            length = face.end - face.start
-            if length < 0.6:
-                continue
-            face.box(face.start, y, face.end, y + 0.12, -0.04, 0.0, STUCCO, shade(STONE, 0.94), 0, 1.0)
-            count = max(1, round(length / 1.7))
-            for i in range(count + 1):
-                a = face.start + 0.1 + (length - 0.2) * i / count
-                face.box(a - 0.1, y + 0.12, a + 0.1, y + high - 0.1, -0.04, 0.0, STUCCO, shade(STONE, random.uniform(0.9, 1.0)), 0)
+        # Foot and posts go through the whole thickness, so that no thin edges stand at the open ends.
+        mesh.box(low, (x1, y + 0.12, z1), STUCCO, shade(STONE, 0.94), 0, 1.0, ("-y",))
+        length = up[along] - low[along]
+        count = max(1, round(length / 1.7))
+        for i in range(count + 1):
+            a = low[along] + 0.1 + (length - 0.2) * i / count
+            post_low, post_up = low + (0, 0.12, 0), up - (0, 0.1, 0)
+            post_low[along], post_up[along] = a - 0.1, a + 0.1
+            mesh.box(post_low, post_up, STUCCO, shade(STONE, random.uniform(0.9, 1.0)), 0, None, ("-y", "+y"))
 
     def arcade(self, axis, a0, a1, slab, d0, d1):
         """Flat arch between two columns, below the beam of the floor above."""

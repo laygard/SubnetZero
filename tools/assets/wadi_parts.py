@@ -18,6 +18,8 @@ BLUE, SKY, DEEP, FADED = (52, 104, 168), (112, 160, 204), (38, 74, 132), (138, 1
 BEAM, IRON, LINEN = (206, 172, 134), (52, 50, 50), (238, 228, 206)
 BLUES = (BLUE, SKY, DEEP, BLUE, FADED)
 FLAGS, ROCK, SAND = "base:sandstone", "base:rock", "base:pale_sand"  # see wadi_textures.py
+# Window sills, a map can choose another one
+SILL = ROCK
 PAINT = STUCCO  # The wood of the game is so dark that no paint would show on it.
 STRIPES = ((BLUE, LINEN), ((196, 84, 58), LINEN), ((222, 164, 74), LINEN), ((84, 134, 128), LINEN))
 
@@ -152,7 +154,7 @@ def window(face, a, y, width=0.85, height=1.15, tint=BLUE, near=True, state=None
     out, half = 0.09, width / 2
     for p, q, r, t in ((a - half - 0.12, y - 0.02, a - half, y + height + 0.13), (a + half, y - 0.02, a + half + 0.12, y + height + 0.13), (a - half, y + height, a + half, y + height + 0.13)):
         face.box(p, q, r, t, -0.02, out, STUCCO, WHITE, 0.014 if near else 0)
-    face.box(a - half - 0.18, y - 0.1, a + half + 0.18, y, -0.02, 0.13, ROCK, STONE, 0.02 if near else 0)
+    face.box(a - half - 0.18, y - 0.1, a + half + 0.18, y, -0.02, 0.13, SILL, STONE, 0.02 if near else 0)
     tint = shade(tint, random.uniform(0.85, 1.08))
     if state == "shut":
         for s in (-1, 1):

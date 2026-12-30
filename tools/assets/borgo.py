@@ -239,7 +239,8 @@ def church_square():
         column(plan, -17.6, z, floor + 0.95, 9.0, 0.13)
     for z0, z1 in zip(places, places[1:]):
         town.arcade(2, z0, z1, slab, -17.7, -17.3)
-    for z0, z1 in ((-22, -12.4), (-11.0, -4.5)):
+    # The gap for the jump down lies between two columns.
+    for z0, z1 in ((-22, -13.95), (-12.55, -4.5)):
         town.balustrade(-17.75, z0, -17.45, z1, floor)
     town.balustrade(-17.45, -22, -15.95, -21.78, floor)
     plan.solid((-17.9, 9.0, -22), (-14, 9.3, -4.5), WOOD, (214, 184, 150), 0, 1.0)
