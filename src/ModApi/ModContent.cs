@@ -91,6 +91,9 @@ public sealed record GameModeInfo
     /// <summary>Whether kills stay a secret while the match runs: no messages, no numbers in the list of players.</summary>
     public bool Secret { get; init; }
 
+    /// <summary>Where the replay of a death may be shown. Null if it follows from the other rules, and the host may allow more.</summary>
+    public KillCamUse? KillCam { get; init; }
+
     /// <summary>False if the script lays down bodies of its own. Otherwise fallen players stay on the ground for a while, only as decoration.</summary>
     public bool Corpses { get; init; } = true;
 

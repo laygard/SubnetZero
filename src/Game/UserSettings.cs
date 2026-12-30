@@ -86,6 +86,9 @@ public sealed class UserSettings
     /// <summary>How long empty cases stay on the ground. 0 lets them vanish soon after they have landed.</summary>
     public int CaseSeconds { get; set; } = 60;
 
+    /// <summary>How much of the own death is shown again: 0 = nothing, 1 = what fits before the next life, 2 = all of it.</summary>
+    public int KillCam { get; set; } = 2;
+
     /// <summary>How many of 100 deaths look or sound less serious.</summary>
     public int FunnyFallPercent { get; set; } = 15;
     public int ScreamPercent { get; set; } = 15;
@@ -182,6 +185,7 @@ public sealed class UserSettings
 
         settings.MouseSensitivity = Math.Clamp(settings.MouseSensitivity, 0.1f, 10f);
         settings.Quality = Math.Clamp(settings.Quality, 0, 2);
+        settings.KillCam = Math.Clamp(settings.KillCam, 0, 2);
         settings.Blood = Math.Clamp(settings.Blood, 0, 4);
         settings.CorpseSeconds = Math.Clamp(settings.CorpseSeconds, 0, 300);
         settings.CaseSeconds = Math.Clamp(settings.CaseSeconds, 0, 300);

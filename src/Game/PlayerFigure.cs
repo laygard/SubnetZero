@@ -107,7 +107,17 @@ public sealed partial class PlayerFigure : Node3D
     public Vector3 NextMuzzle() => HeldWeapon is { } weapon && weapon.IsInsideTree() ? weapon.ToGlobal(weapon.NextMuzzle()) : GlobalPosition + new Vector3(0, 1.4f, 0);
 
     /// <summary>A stab or a blow with the weapon in the hand.</summary>
-    public void ShowBlow(Weapon weapon) => m_Blow?.Start(weapon.Swing, 60 / weapon.FireRateRpm);
+    public void ShowBlow(Weapon weapon)
+    {
+        if (weapon.Shield is null)
+        {
+            m_Blow?.Start(weapon.Swing, 60 / weapon.FireRateRpm);
+        }
+        else
+        {
+            m_Shield?.Strike();
+        }
+    }
 
     /// <summary>The body jerks for a moment.</summary>
     public void ShowHurt() => m_Flinch = 1;
@@ -169,12 +179,21 @@ public sealed partial class PlayerFigure : Node3D
             }
 
             Weapon weapon = weapons[player.Weapon];
-            var held = new WeaponModel(m_Assets, weapon, SkinFor(m_Assets.Content, cosmetics, weapon.Id));
-            m_Hand.AddChild(held);
-            m_Hold?.Equip(m_Assets, weapon, held);
+            if (weapon.Shield is null)
+            {
+                var held = new WeaponModel(m_Assets, weapon, SkinFor(m_Assets.Content, cosmetics, weapon.Id));
+                m_Hand.AddChild(held);
+                m_Hold?.Equip(m_Assets, weapon, held);
+            }
+            else
+            {
+                m_Hold?.Equip(m_Assets, weapon, null);
+            }
+
             ApplyRole();
         }
 
+        ShowShield(player, weapons, delta);
         Animate(player, m_Weapon >= 0 ? weapons[(byte)m_Weapon].Slot : 0, delta);
 
         // Golden ratio steps give well distinguishable colors for any number of players.
@@ -310,6 +329,8 @@ public sealed partial class PlayerFigure : Node3D
         // Last, because the hands have to find the weapon wherever the others have moved it.
         m_Hold = new FigureHold();
         skeleton.AddChild(m_Hold);
+        m_ShieldArms = new ShieldModifier { Figure = this };
+        skeleton.AddChild(m_ShieldArms);
         int bone = skeleton.FindBone("weapon");
         if (bone < 0)
         {
@@ -375,7 +396,7 @@ public sealed partial class PlayerFigure : Node3D
 
     private void Animate(in PlayerSnapshot player, int slot, float delta)
     {
-        bool longWeapon = slot == 1;
+        bool longWeapon = slot == 1 && m_Shield is null;
         if (m_Placeholder is not null)
         {
             float height = player.Crouching ? PlayerState.CrouchingHeight : PlayerState.StandingHeight;
@@ -486,6 +507,7 @@ public sealed partial class PlayerFigure : Node3D
         Visible = true;
         m_Name.Visible = false;
         m_Hand.Visible = keepsWeapon;
+        LayShieldDown(keepsWeapon);
         if (m_Aim is not null)
         {
             m_Aim.Active = false;
@@ -588,6 +610,7 @@ public sealed partial class PlayerFigure : Node3D
         else
         {
             m_Hand.Visible = false;
+            m_Shield?.Hide();
             if (m_Aim is not null)
             {
                 m_Aim.OnlyLegs = true;

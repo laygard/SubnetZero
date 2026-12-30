@@ -9,6 +9,7 @@
   "drops": true,
   "bots": false,
   "secret": true,
+  "killCam": "roundEnd",
   "corpses": false,
   "script": "gamemodes/ttt.lua",
   "settings": [

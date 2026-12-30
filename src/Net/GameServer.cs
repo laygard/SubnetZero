@@ -148,6 +148,8 @@ public sealed partial class GameServer : IDisposable
         RemoveKicked();
         UpdateFigures();
         RecordHistory();
+        RecordReplay();
+        SendKillClips();
         DropSilentSessions();
         if (Tick % (uint)Settings.SnapshotEveryTicks == 0)
         {
@@ -426,7 +428,7 @@ public sealed partial class GameServer : IDisposable
             Kill(session, null, null, HitZone.None);
         }
 
-        if (!session.Alive && session.Ready && m_Mode.Respawn && m_Phase == MatchPhase.Running && Tick >= session.RespawnTick)
+        if (!session.Alive && session.Ready && m_Mode.Respawn && m_Phase == MatchPhase.Running && Tick >= RespawnTickOf(session))
         {
             Spawn(session);
         }
@@ -492,6 +494,11 @@ public sealed partial class GameServer : IDisposable
             TraceResult result = HitTest.Trace(m_Map, shot.Origin, direction, weapon, targets);
             HurtDecor(shooter, shot.Weapon, shot.Origin, result.End);
             AlarmEntities(shooter, shot.Origin, result.End);
+            if (result.ShieldOf != 0)
+            {
+                HitShield(shooter, result, weapon, direction);
+            }
+
             if (result.PlayerId != 0)
             {
                 (float damage, HitZone zone) = hits.GetValueOrDefault(result.PlayerId);
@@ -510,13 +517,17 @@ public sealed partial class GameServer : IDisposable
 
             Damage(victim, shooter, Math.Clamp((int)MathF.Round(damage), 1, ushort.MaxValue), shot.Weapon, zone, shot.Origin);
             Ignite(victim, shooter, shot.Weapon);
+            if (weapon.Shield is ShieldInfo own)
+            {
+                Push(victim, shot.Directions(1).First(), own.Push);
+            }
         }
     }
 
     /// <param name="source">Place the damage comes from, or null if there is none, for example after a fall.</param>
     private void Damage(Session victim, Session? attacker, int points, byte weapon, HitZone zone, System.Numerics.Vector3? source = null)
     {
-        if (!victim.Alive || m_Phase == MatchPhase.Result)
+        if (!victim.Alive || m_Phase == MatchPhase.Result || ShowsLastKill)
         {
             return;
         }
@@ -582,7 +593,11 @@ public sealed partial class GameServer : IDisposable
     private bool IsProtected(Session session) =>
         !session.HasFired && Tick - session.SpawnTick < Settings.SpawnProtectionSeconds * Settings.TickRate;
 
-    private void AddEvent(in GameEvent item) => m_Events.Add((item, EventRepeats));
+    private void AddEvent(in GameEvent item)
+    {
+        m_Events.Add((item, EventRepeats));
+        m_ReplayEvents.Enqueue((Tick, item));
+    }
 
     /// <summary>
     /// Lag compensation: puts the other players back to where the shooter saw them.
@@ -616,7 +631,7 @@ public sealed partial class GameServer : IDisposable
                 continue;
             }
 
-            var pose = new PlayerPose(session.PlayerId, session.State.Position, session.State.Crouching, session.Costume?.Size ?? default, session.State.Effects.Size);
+            var pose = PoseOf(session);
             // Lives differ after a respawn. Never hit somebody at the place of an earlier life.
             if (source is not null && source.Poses.TryGetValue(session.PlayerId, out HistoryPose past) && past.Life == session.Life)
             {
@@ -625,7 +640,17 @@ public sealed partial class GameServer : IDisposable
                     && after.Poses.TryGetValue(session.PlayerId, out HistoryPose next) && next.Life == session.Life)
                 {
                     float blend = (float)((wanted - before.Tick) / (after.Tick - before.Tick));
-                    pose = pose with { Position = System.Numerics.Vector3.Lerp(pose.Position, next.Pose.Position, blend) };
+                    ShieldPose turned = next.Pose.Shield;
+                    pose = pose with
+                    {
+                        Position = System.Numerics.Vector3.Lerp(pose.Position, next.Pose.Position, blend),
+                        Shield = pose.Shield.Info is null || turned.Info is null ? pose.Shield : pose.Shield with
+                        {
+                            Yaw = pose.Shield.Yaw + (MathF.IEEERemainder(turned.Yaw - pose.Shield.Yaw, MathF.Tau) * blend),
+                            Pitch = pose.Shield.Pitch + ((turned.Pitch - pose.Shield.Pitch) * blend),
+                            Raised = pose.Shield.Raised + ((turned.Raised - pose.Shield.Raised) * blend),
+                        },
+                    };
                 }
             }
 
@@ -635,6 +660,9 @@ public sealed partial class GameServer : IDisposable
         return targets;
     }
 
+    private PlayerPose PoseOf(Session session) =>
+        new(session.PlayerId, session.State.Position, session.State.Crouching, session.Costume?.Size ?? default, session.State.Effects.Size, ShieldHandling.PoseOf(session.State, m_Weapons));
+
     private void RecordHistory()
     {
         var poses = new Dictionary<ushort, HistoryPose>(m_Sessions.Count);
@@ -643,7 +671,7 @@ public sealed partial class GameServer : IDisposable
             if (session.Alive)
             {
                 poses[session.PlayerId] = new HistoryPose(
-                    new PlayerPose(session.PlayerId, session.State.Position, session.State.Crouching, session.Costume?.Size ?? default, session.State.Effects.Size), session.Life);
+                    PoseOf(session), session.Life);
             }
         }
 
@@ -656,6 +684,7 @@ public sealed partial class GameServer : IDisposable
 
     private void Kill(Session session, Session? killer, string? weaponId, HitZone zone)
     {
+        PrepareKillCam(session, killer, weaponId, zone);
         session.Alive = false;
         session.Health = 0;
         session.Deaths = Increment(session.Deaths);
@@ -778,7 +807,7 @@ public sealed partial class GameServer : IDisposable
     {
         List<PlayerSnapshot> players = m_Sessions.Values.Select(session => new PlayerSnapshot(
             session.PlayerId, session.State.Position, session.State.Yaw, session.State.Pitch, session.State.Crouching, session.Alive,
-            session.Team, session.Alive && IsProtected(session), session.State.Active.Weapon, session.Alive && session.State.ReloadTicks > 0)).ToList();
+            session.Team, session.Alive && IsProtected(session), session.State.Active.Weapon, session.Alive && session.State.ReloadTicks > 0) { Shield = ShieldLook.Of(session.State, m_Weapons) }).ToList();
         MatchState match = DescribeMatch();
 
         foreach (Session session in m_Sessions.Values.Where(session => !session.IsBot))
@@ -844,7 +873,7 @@ public sealed partial class GameServer : IDisposable
                 : item.VictimId == session.PlayerId ? item : item with { From = null }).ToList();
 
     private float SecondsUntilRespawn(Session session) =>
-        session.Alive || !m_Mode.Respawn || m_Phase != MatchPhase.Running || session.RespawnTick <= Tick ? 0 : (session.RespawnTick - Tick) * m_TickSeconds;
+        session.Alive || !m_Mode.Respawn || m_Phase != MatchPhase.Running || RespawnTickOf(session) <= Tick ? 0 : (RespawnTickOf(session) - Tick) * m_TickSeconds;
 
     private void SetDisguise(Session session, string? model, System.Numerics.Vector3 size)
     {
@@ -1016,6 +1045,10 @@ public sealed partial class GameServer : IDisposable
         public uint Life;
         public float SpawnYaw;
         public uint RespawnTick;
+
+        /// <summary>The replay of the last death is over then. 0 if there is none.</summary>
+        public uint KillCamUntil;
+        public KillCamWish KillCam;
         public uint SpawnTick;
         public bool HasFired;
         public byte Team;

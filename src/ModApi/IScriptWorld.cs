@@ -203,6 +203,11 @@ public interface IScriptWorld
 
     void Restart();
 
+    /// <summary>The round is decided: everybody sees its last kill again. Does nothing if there was none or the host does not want it.</summary>
+    void ShowLastKill()
+    {
+    }
+
     int GetTeamScore(int team);
 
     void AddTeamScore(int team, int points);

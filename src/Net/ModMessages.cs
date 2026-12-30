@@ -106,6 +106,12 @@ public sealed record DecorStateMessage(byte[] Gone) : ServerMessage;
 /// <summary>All smoke and fire disappears, and the decoration is complete again.</summary>
 public sealed record FieldClearedMessage : ServerMessage;
 
+/// <summary>One piece of a <see cref="KillClip"/>, which is too large for a single message.</summary>
+public sealed record KillClipPart(ushort Clip, ushort Part, ushort Parts, byte[] Data) : ServerMessage
+{
+    public const int Size = 900;
+}
+
 internal enum ClientMessageType : byte
 {
     /// <summary>Everything is loaded, the player can start.</summary>
@@ -114,6 +120,10 @@ internal enum ClientMessageType : byte
     MenuSelected = 3,
     Buy = 4,
     Drop = 5,
+
+    /// <summary>How long this player wants to see the own death again, see <see cref="KillCamWish"/>.</summary>
+    KillCam = 40,
+    KillCamSkipped = 41,
 }
 
 internal static class ModMessageFormat
@@ -222,6 +232,9 @@ internal static class ModMessageFormat
                 break;
             case SizeMessage size:
                 writer.Byte(42).UShort(size.PlayerId).Float(size.Size);
+                break;
+            case KillClipPart clip:
+                writer.Byte(43).UShort(clip.Clip).UShort(clip.Part).UShort(clip.Parts).UShort((ushort)clip.Data.Length).Bytes(clip.Data);
                 break;
             case ChatMessage chat:
                 writer.Byte(17).Text(Short(chat.Text));
@@ -343,6 +356,9 @@ internal static class ModMessageFormat
                 break;
             case 40:
                 message = new WornMessage(reader.UShort(), reader.Text(), reader.Text(), TextRules.Clean(reader.Text(), 9), reader.Text(), reader.Vector());
+                break;
+            case 43:
+                message = new KillClipPart(reader.UShort(), reader.UShort(), reader.UShort(), reader.Bytes(reader.UShort()));
                 break;
         }
 

@@ -41,6 +41,7 @@ public sealed partial class Main
         }),
         SlideItem("options.volume", m_Settings.Volume, 0, 1, 0.05f, Percent, value => m_Settings.Volume = value),
         SlideItem("options.sensitivity", m_Settings.MouseSensitivity, 0.1f, 5, 0.05f, value => value.ToString("0.0#"), value => m_Settings.MouseSensitivity = value),
+        ChoiceItem("options.kill_cam", [Loca.Text("options.kill_cam_off"), Loca.Text("options.kill_cam_short"), Loca.Text("options.kill_cam_full")], m_Settings.KillCam, index => m_Settings.KillCam = index),
     ];
 
     public void ShowGraphicOptions() => OpenOptions("options.graphics");

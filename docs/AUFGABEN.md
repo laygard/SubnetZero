@@ -74,5 +74,6 @@ Stand der Liste des Besitzers. **Ursache** ist im Code geprüft.
 | Capture the Flag | Gebaut | Regeln |
 | Power-ups und Flüche | Gebaut: Regel „Power-ups und Flüche“ und Voreinstellung | Regeln |
 | Verrückte Treffer: wenig Schaden, lustige Effekte | Gebaut: Regel und Voreinstellung | Regeln |
-| Kill-Cam, Nachladeanimationen, Schild | Offen, für 0.13.0 | – |
+| Kill-Cam und Schild | Gebaut | Regeln |
+| Nachladeanimationen, Haltung, taktisches Nachladen | Gebaut | Waffen |
 | Steigendes Wasser, zerstörbare Wände, Fahrzeuge | Offen, später | – |

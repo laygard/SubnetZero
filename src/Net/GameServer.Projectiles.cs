@@ -91,7 +91,13 @@ public sealed partial class GameServer
             AlarmEntities(projectile.Owner, projectile.Last, projectile.Entity.Position);
             projectile.Last = projectile.Entity.Position;
             Session? victim = hit.PlayerId == 0 ? null : m_Sessions.Values.FirstOrDefault(session => session.PlayerId == hit.PlayerId);
-            if (victim is null && !projectile.Entity.HitWall)
+            bool stopped = hit.ShieldOf != 0;
+            if (stopped)
+            {
+                HitShield(projectile.Owner, hit, weapon, projectile.Direction);
+            }
+
+            if (victim is null && !stopped && !projectile.Entity.HitWall)
             {
                 continue;
             }
@@ -102,12 +108,12 @@ public sealed partial class GameServer
             if (projectile.Load is string load)
             {
                 projectile.Entity.Remove();
-                Detonate(new Grenade(projectile.Entity, projectile.Owner, m_Weapons.NumberOf(load), Tick), victim is null ? projectile.Last : hit.End);
+                Detonate(new Grenade(projectile.Entity, projectile.Owner, m_Weapons.NumberOf(load), Tick), victim is null && !stopped ? projectile.Last : hit.End);
             }
             else if (weapon.Projectile!.Radius > 0)
             {
                 projectile.Entity.Remove();
-                Explode(victim is null ? projectile.Last : hit.End, weapon.Projectile.Radius, weapon.Damage, owner, projectile.Weapon);
+                Explode(victim is null && !stopped ? projectile.Last : hit.End, weapon.Projectile.Radius, weapon.Damage, owner, projectile.Weapon);
             }
             else if (victim is not null)
             {
@@ -117,6 +123,15 @@ public sealed partial class GameServer
                 {
                     Damage(victim, owner, Math.Clamp((int)MathF.Round(hit.Damage), 1, ushort.MaxValue), projectile.Weapon, hit.Zone, projectile.Start);
                     Ignite(victim, owner, projectile.Weapon);
+                }
+            }
+            else if (stopped)
+            {
+                // Bolts break, knives fall down in front of the shield.
+                projectile.Entity.Remove();
+                if (weapon.IsThrown)
+                {
+                    DropWeapon(weapon, new WeaponSlot(projectile.Weapon, 1, 0), hit.End - (projectile.Direction * 0.15f), projectile.Owner);
                 }
             }
             else

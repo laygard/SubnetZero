@@ -60,6 +60,8 @@ internal static class ExampleConfig
             (nameof(GameSettings.EmptyReloadExtra), "With tacticalReload: how much longer an empty weapon takes, 0.12 is 12 percent."),
             (nameof(GameSettings.Animals), "Whether chickens and the like live on maps that have a place for them."),
             (nameof(GameSettings.GravityChangeSeconds), "Another gravity every so many seconds. 0 for always the same."),
+            (nameof(GameSettings.KillCam), "0 off, 1 as the mode wants it, 2 always. Modes with secret roles never show it while a round is running."),
+            (nameof(GameSettings.KillCamSeconds), "How long a replay is, before the shot."),
             (nameof(GameSettings.TimeOfDay), "0 as the map is, 1 day, 2 night, 3 random for each match."),
             (nameof(GameSettings.BannedWeapons), "For example [\"base:sniper_heavy\"]."),
             (nameof(GameSettings.AllowedWeapons), "Weapons the mode does not allow by itself, for example [\"base:crossbow\"] in the tactical mode."),

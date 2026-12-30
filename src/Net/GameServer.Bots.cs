@@ -15,6 +15,7 @@ public sealed partial class GameServer
     private const int PathsPerTick = 2;
     private const float ViewMeters = 90;
     private const float FeelMeters = 2.5f;
+    private const double BotShieldShare = 0.08;
 
     private static readonly string[] m_BotNames =
     [
@@ -83,6 +84,9 @@ public sealed partial class GameServer
     private byte RandomWeapon(int slot)
     {
         List<Weapon> choice = m_Weapons.All.Where(weapon => weapon.Slot == slot && !weapon.IsThrown && !(weapon.Party && !m_Mode.PartyWeapons) && !m_Banned.Contains(m_Weapons.NumberOf(weapon.Id))).ToList();
+        List<Weapon> shields = choice.Where(weapon => weapon.Shield is not null).ToList();
+        // Always there, but never a whole team with shields.
+        choice = shields.Count == choice.Count || (shields.Count > 0 && m_Random.NextDouble() < BotShieldShare) ? shields : choice.Except(shields).ToList();
         return choice.Count == 0 ? byte.MaxValue : m_Weapons.NumberOf(choice[m_Random.Next(choice.Count)].Id);
     }
 
@@ -100,7 +104,7 @@ public sealed partial class GameServer
         {
             // Every tick another one begins, so that all get their turn.
             Session bot = bots[(i + (int)(Tick % (uint)bots.Count)) % bots.Count];
-            if (!bot.Alive || m_Phase == MatchPhase.Result)
+            if (!bot.Alive || m_Phase == MatchPhase.Result || ShowsLastKill)
             {
                 continue;
             }
@@ -123,7 +127,7 @@ public sealed partial class GameServer
             }
 
             List<BotEnemy> enemies = bot.Seen.Where(enemy => enemy.Alive)
-                .Select(enemy => new BotEnemy(enemy.PlayerId, SeenPlace(enemy.State), enemy.State.Crouching)).ToList();
+                .Select(enemy => new BotEnemy(enemy.PlayerId, SeenPlace(enemy.State), enemy.State.Crouching, HitTest.IsBehindShield(PoseOf(enemy), bot.State.EyePosition))).ToList();
             ChooseGoal(bot);
             BotCommand command = brain.Think(new BotView(time, bot.State, enemies, time < bot.BlindUntil));
             if (brain.WantsPath && paths > 0)

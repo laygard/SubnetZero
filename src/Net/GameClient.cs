@@ -44,7 +44,7 @@ public enum DisconnectReason
 /// The player's side of the connection: sends inputs, predicts the own movement,
 /// corrects it when the server disagrees and smooths the movement of others.
 /// </summary>
-public sealed class GameClient : IDisposable
+public sealed partial class GameClient : IDisposable
 {
     private const double RetrySeconds = 0.25;
     private const double ConnectTimeoutSeconds = 5;
@@ -356,7 +356,8 @@ public sealed class GameClient : IDisposable
     public bool TryGetEvent(out GameEvent item) => m_Events.TryDequeue(out item);
 
     /// <summary>Where the pellets of a shot end on this computer's screen. Only for drawing.</summary>
-    public IReadOnlyList<Vector3> TraceForDisplay(Shot shot, ushort shooterId)
+    /// <param name="players">Where everybody is, if it is not what happens right now.</param>
+    public IReadOnlyList<TraceResult> TraceForDisplay(Shot shot, ushort shooterId, IReadOnlyList<PlayerSnapshot>? players = null)
     {
         if (shot.Weapon >= Weapons.All.Count)
         {
@@ -364,9 +365,15 @@ public sealed class GameClient : IDisposable
         }
 
         Weapon weapon = Weapons[shot.Weapon];
-        List<PlayerPose> targets = GetRemotePlayers().Where(player => player.Alive && player.PlayerId != shooterId)
-            .Select(player => new PlayerPose(player.PlayerId, player.Position, player.Crouching, GetDisguise(player.PlayerId)?.Size ?? default, GetSize(player.PlayerId))).ToList();
-        return shot.Directions(weapon.Pellets).Select(direction => HitTest.Trace(Map, shot.Origin, direction, weapon, targets).End).ToList();
+        List<PlayerPose> targets = (players ?? GetRemotePlayers()).Where(player => player.Alive && player.PlayerId != shooterId)
+            .Select(player => new PlayerPose(player.PlayerId, player.Position, player.Crouching, GetDisguise(player.PlayerId)?.Size ?? default, GetSize(player.PlayerId), player.Shield.PoseOf(Weapons, player.Yaw, player.Pitch))).ToList();
+        if (players is null && Alive && shooterId != Session.PlayerId && ShieldHandling.Of(m_State, Weapons) is not null)
+        {
+            // So one can see what hits the own shield.
+            targets.Add(new PlayerPose(Session.PlayerId, m_State.Position, m_State.Crouching, default, GetSize(Session.PlayerId), ShieldHandling.PoseOf(m_State, Weapons)));
+        }
+
+        return shot.Directions(weapon.Pellets).Select(direction => HitTest.Trace(Map, shot.Origin, direction, weapon, targets)).ToList();
     }
 
     public void Dispose()
@@ -612,7 +619,7 @@ public sealed class GameClient : IDisposable
                 Actions = actions.Actions;
                 break;
             case EntityMessage entity:
-                m_Entities[entity.Id] = new RemoteEntity(entity);
+                m_Entities[entity.Id] = new RemoteEntity(entity) { BornTick = m_NewestSnapshot };
                 break;
             case EntityRemovedMessage removed:
                 m_Entities.Remove(removed.Id);
@@ -687,6 +694,9 @@ public sealed class GameClient : IDisposable
             case FieldClearedMessage:
                 Decor.Reset();
                 m_Messages.Enqueue(message);
+                break;
+            case KillClipPart part:
+                Collect(part);
                 break;
             case CosmeticsMessage cosmetics:
                 m_Cosmetics[cosmetics.PlayerId] = cosmetics.Cosmetics;
@@ -942,12 +952,17 @@ public sealed class GameClient : IDisposable
 /// <summary>An object created by a mod, as shown on this computer.</summary>
 public sealed class RemoteEntity(EntityMessage description)
 {
+    /// <summary>When it came into the world, in ticks of the server. 0 if it was there before this player.</summary>
+    public uint BornTick { get; init; }
+
     private uint m_Tick;
 
     public EntityMessage Description { get; } = description;
 
     /// <summary>Last known position. The display glides there.</summary>
     public Vector3 Position { get; private set; } = description.Position;
+
+    internal void Place(Vector3 position) => Position = position;
 
     internal void MoveTo(uint tick, Vector3 position)
     {

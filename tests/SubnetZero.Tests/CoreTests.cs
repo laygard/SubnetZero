@@ -345,8 +345,8 @@ public static class CoreTests
     public static void AllWeaponsAreCompleteAndHaveTheirOwnDigit()
     {
         List<Weapon> weapons = m_Weapons.All.Where(weapon => !weapon.IsGrenade && weapon.Id.StartsWith("base:", StringComparison.Ordinal)).ToList();
-        Check.That(weapons.Count == 41, $"{weapons.Count} weapons");
-        Check.That(weapons.GroupBy(weapon => (weapon.Class, weapon.MenuPosition)).All(group => group.Count() == 1), "every digit is used once");
+        Check.That(weapons.Count == 42, $"{weapons.Count} weapons");
+        Check.That(weapons.GroupBy(weapon => (weapon.Shield is null ? weapon.Class : WeaponClass.MachineGun, weapon.MenuPosition)).All(group => group.Count() == 1), "every digit is used once");
         Check.That(weapons.Count(weapon => weapon is { Slot: 3, Default: true }) == 1, "one weapon for close combat is always there");
         foreach (Weapon weapon in weapons)
         {

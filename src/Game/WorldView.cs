@@ -45,7 +45,7 @@ public sealed partial class WorldView : Node3D
     private static readonly string[] m_FallSounds = ["base:assets/sounds/body_fall_1.ogg", "base:assets/sounds/body_fall_2.ogg", "base:assets/sounds/body_fall_3.ogg"];
     private static readonly string[] m_Screams = [.. Enumerable.Range(1, 6).Select(take => $"base:assets/sounds/scream_{take}.ogg")];
 
-    private readonly Dictionary<ushort, PlayerFigure> m_Figures = [];
+    private Dictionary<ushort, PlayerFigure> m_Figures = [];
     private readonly Dictionary<RemoteEntity, (Node3D Node, double Born)> m_Entities = [];
     private readonly MarkerView m_Markers = new();
 
@@ -691,7 +691,7 @@ public sealed partial class WorldView : Node3D
         };
     }
 
-    public void ShowPlayers(IReadOnlyList<PlayerSnapshot> players, GameClient client, float delta, ushort hidden = 0)
+    public void ShowPlayers(IReadOnlyList<PlayerSnapshot> players, GameClient client, float delta, ushort hidden = 0, Func<ushort, DisguiseMessage?>? disguiseOf = null)
     {
         foreach (PlayerSnapshot player in players)
         {
@@ -704,7 +704,7 @@ public sealed partial class WorldView : Node3D
 
             bool friend = client.Session.HasTeams && player.Team == client.Team;
             string name = client.Roster.FirstOrDefault(entry => entry.PlayerId == player.PlayerId).Name ?? "";
-            figure.Show(player, client.Weapons, client.GetCosmetics(player.PlayerId), client.GetDisguise(player.PlayerId), name, friend, delta, client.GetSize(player.PlayerId));
+            figure.Show(player, client.Weapons, client.GetCosmetics(player.PlayerId), disguiseOf is null ? client.GetDisguise(player.PlayerId) : disguiseOf(player.PlayerId), name, friend, delta, client.GetSize(player.PlayerId));
             figure.Wear(client.GetWorn(player.PlayerId));
             figure.Visible &= player.PlayerId != hidden;
             if (!player.Alive && figure.Lives && LayDown(figure, player.PlayerId, client, own: false))
@@ -887,14 +887,14 @@ public sealed partial class WorldView : Node3D
         }
     }
 
-    public void ShowShot(Vector3 from, IReadOnlyList<System.Numerics.Vector3> ends, Weapon weapon, uint seed)
+    public void ShowShot(Vector3 from, IReadOnlyList<TraceResult> ends, Weapon weapon, uint seed)
     {
         if (weapon.Projectile is not null || ends.Count == 0)
         {
             return;
         }
 
-        Vector3 first = ToGodot(ends[0]);
+        Vector3 first = ToGodot(ends[0].End);
         switch (weapon.Look)
         {
             case ShotLook.Flame:
@@ -914,10 +914,16 @@ public sealed partial class WorldView : Node3D
                 return;
         }
 
-        foreach (System.Numerics.Vector3 end in ends)
+        foreach (TraceResult end in ends)
         {
-            Vector3 to = ToGodot(end);
+            Vector3 to = ToGodot(end.End);
             float length = from.DistanceTo(to);
+            if (end.ShieldOf != 0)
+            {
+                StrikeShield(end, from, to, weapon);
+                continue;
+            }
+
             if (weapon.Class == WeaponClass.Melee || length < 0.5f)
             {
                 continue;

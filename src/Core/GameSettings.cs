@@ -99,6 +99,12 @@ public sealed record GameSettings
     /// <summary>0 = as the map is, 1 = day, 2 = night, 3 = random for each match. The server decides, so that everybody sees the same.</summary>
     public int TimeOfDay { get; init; }
 
+    /// <summary>0 = never, 1 = where the mode allows it, 2 = also for the dead while a round goes on.</summary>
+    public int KillCam { get; init; } = 1;
+
+    /// <summary>How much of the time before a death is shown again.</summary>
+    public float KillCamSeconds { get; init; } = 3;
+
     /// <summary>Weapons nobody can get.</summary>
     public IReadOnlyList<string> BannedWeapons { get; init; } = [];
 
@@ -142,6 +148,8 @@ public sealed record GameSettings
             FunnyHitsDamage = Math.Clamp(FunnyHitsDamage, 1f, 100f),
             FunnyHitsSeconds = Math.Clamp(FunnyHitsSeconds, 1f, 30f),
             TimeOfDay = Math.Clamp(TimeOfDay, 0, Core.TimeOfDay.Random),
+            KillCam = Math.Clamp(KillCam, 0, 2),
+            KillCamSeconds = Math.Clamp(KillCamSeconds, 1f, 8f),
             RespawnSeconds = Math.Clamp(RespawnSeconds, 0f, 60f),
             MaxRewindSeconds = Math.Clamp(MaxRewindSeconds, 0f, 1f),
             ModMegabytesPerSecond = Math.Clamp(ModMegabytesPerSecond, 0f, 10000f),

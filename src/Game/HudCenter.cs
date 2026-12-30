@@ -70,6 +70,9 @@ public sealed partial class HudCenter : Control
         m_Reload = state.ReloadTicks > 0 && weapon.ReloadSeconds > 0 ? Math.Clamp(1 - (state.ReloadTicks / (float)WeaponHandling.ReloadTicksOf(weapon, state.Active.Magazine, client.Session.Movement.TacticalReload, client.Session.TickRate)), 0.02f, 1) : 0;
     }
 
+    /// <summary>Where the killer has aimed.</summary>
+    public void ShowReplay(in KillCamState replay) => (m_Scope, m_Crosshair, m_Spread, m_Reload) = (replay.ScopeView, replay.Crosshair && !replay.ScopeView, 8, 0);
+
     public void Mark(HitKind kind)
     {
         // One shot can hit several players. The most important result stays.

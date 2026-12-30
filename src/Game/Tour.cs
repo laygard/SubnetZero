@@ -12,7 +12,7 @@ using Vector3 = System.Numerics.Vector3;
 namespace SubnetZero.Game;
 
 /// <summary>Hosts a match in the arena, fills it with simulated players and shows weapons and menus one after the other.</summary>
-internal sealed class Tour(Main main, bool isShort, string role)
+internal sealed partial class Tour(Main main, bool isShort, string role)
 {
     private const int Extras = 9;
 
@@ -137,6 +137,8 @@ internal sealed class Tour(Main main, bool isShort, string role)
                     "hill" => PlanHill,
                     "flag" => PlanFlag,
                     "effects" => PlanEffects,
+                    "killcam" => PlanKillCam,
+                    "shield" => PlanShield,
                     _ when MapViews.ContainsKey(role) => PlanMap,
                     _ => Plan,
                 };
@@ -152,6 +154,8 @@ internal sealed class Tour(Main main, bool isShort, string role)
         {
             return false;
         }
+
+        m_Poser?.Update(delta);
 
         // In the other modes real bots play.
         if (m_Extras.Count == 0 && (role is "tour" or "ttt" or "prophunt"))
@@ -175,6 +179,12 @@ internal sealed class Tour(Main main, bool isShort, string role)
 
         m_WaitFor = null;
         m_WaitForPhase = "";
+        if (m_WaitUntil?.Invoke() == false)
+        {
+            return false;
+        }
+
+        m_WaitUntil = null;
         if (!m_Steps.TryDequeue(out var step))
         {
             m_Stop = true;

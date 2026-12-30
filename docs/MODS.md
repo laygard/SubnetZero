@@ -154,11 +154,33 @@ Außer dem Tempo haben alle passende Werte je Klasse und können fehlen.
 | Feld | Bedeutung |
 |---|---|
 | `projectile` | Geschoss mit Flugzeit statt sofortigem Treffer: `{ "speed": 30, "gravity": 1, "radius": 5, "model": "assets/geschoss.glb" }`. Mit `radius` explodiert es beim Aufprall, ohne trifft es nur eine Person und bleibt sonst in der Wand stecken. `loads` nennt Granaten, die stattdessen verschossen werden können, zum Beispiel `["base:grenade_smoke"]`. Gewechselt wird mit der Taste für den Feuermodus, die Granate wirkt beim Aufprall Auf Platz 3 wird daraus eine Wurfwaffe: `magazine` ist die Zahl der Stücke, sie drehen sich im Flug, lassen sich wieder aufheben, und nach dem letzten ist das Messer zurück |
+| `twoHanded` | `true` für Waffen auf Platz 2 und 3, die beide Hände brauchen. Sie lassen sich nicht neben einem Schild benutzen |
+| `shield` | Macht daraus einen Schild, siehe unten. Nur auf Platz 1, ohne Magazin |
 | `burn` | Wer getroffen wird, brennt weiter: `{ "damagePerSecond": 12, "seconds": 3 }` |
 | `spinUpSeconds` | So lange muss der Abzug vor dem ersten Schuss gehalten werden |
 | `look` | Aussehen des Schusses: `bullet`, `hidden` (nur ein schwaches Glimmen an der Mündung, keine Spur), `flame`, `spark`, `confetti`, `paint` |
 | `loudness` | 0 bis 1, wie weit man den Schuss hört. Auch Bots richten sich danach |
 | `party` | Spaßwaffe. Es gibt sie nur in Modi, die solche Waffen erlauben |
+
+**Schilde** sind Waffen auf Platz 1 mit einem Block `shield`. Die Waffenwerte selbst (`damage`, `range`, `fireRateRpm`) gelten für den Stoß damit. Alle Längen in Metern, alles ist freiwillig:
+
+```json
+"shield": { "width": 0.6, "height": 1.2, "windowWidth": 0.36, "windowHeight": 0.18, "windowBelowTop": 0.2, "windowHealth": 260, "raisedSpeed": 0.72, "blastShare": 0.35, "push": 6 }
+```
+
+| Wert | Bedeutung |
+|---|---|
+| `width`, `height`, `thickness` | So groß ist die Fläche, die Kugeln aufhält. Das Modell muss dazu passen: Mitte im Ursprung, Vorderseite nach -Z |
+| `windowWidth`, `windowHeight`, `windowBelowTop` | Fenster, gemessen von der Oberkante bis zu seiner Mitte |
+| `windowHealth`, `cracks` | Schaden, bis das Glas voller Risse ist (durchlässig wird es nie), und Bilder dafür. Sie liegen auf dem Teil `glass` des Modells |
+| `distance`, `left` | Abstand vor den Augen und Versatz nach links, wenn er oben ist |
+| `loweredLeft`, `loweredAbove`, `loweredTurn` | Wo er gesenkt hängt: Abstand zur Körpermitte, Höhe über dem Boden, Drehung in Grad |
+| `raiseSeconds` | Zeit zum Heben und Senken |
+| `raisedSpeed`, `loweredSpeed`, `raisedSpread` | Faktoren für Tempo und Streuung |
+| `blastShare` | Anteil einer Explosion, der von vorne noch durchkommt |
+| `push` | Wie schnell ein Stoß jemanden wegschiebt, in Metern pro Sekunde |
+
+Leere Objekte im Modell zeigen, wo die Hände hingehören: `grip_left` am Griff, `grip_right` am Rand. Das Modell des Grundspiels kommt aus `tools/assets/shield.py`.
 
 Die Klasse `special` erscheint im Menü zusammen mit den Nahkampfwaffen. Beispiele sind Armbrust, Granatwerfer und Flammenwerfer im Grundspiel und die mitgelieferte Mod [`mods/fun`](../mods/fun).
 
@@ -528,6 +550,7 @@ Objekte haben `id`, `position()`, `set_position(p)`, `velocity()`, `set_velocity
 
 - `match.teams()` ist 0 oder 2. Die Teams haben die Nummern 1 (Blau) und 2 (Rot).
 - `match.finish(sieger)` nimmt die Id eines Spielers, bei zwei Teams die Nummer des Teams, 0 heißt unentschieden.
+- `match.show_last_kill()` zeigt allen den letzten Abschuss aus der Sicht des Schützen. Ruf es auf, wenn eine Runde entschieden ist, direkt nach dem Beginn der nächsten Phase. Die Wiederholung passt sich an die Länge dieser Phase an, bis zum Ende kann niemand verletzt werden. Bei `match.finish` passiert es von selbst.
 - `match.phase(name, 0)` hat kein Ende. Gibt es einen Text `phase.<name>`, steht er oben am Bildschirm.
 
 ### Spieler
@@ -590,6 +613,7 @@ end)
 | `bots` | `false`, wenn Bots den Modus nicht spielen können. Der Host kann dann keine hinzufügen |
 | `character` | Alle tragen diese Figur, egal was sie gewählt haben |
 | `secret` | Niemand erfährt während des Matches, wer wen getroffen hat: keine Meldungen, keine Zahlen in der Spielerliste, und auch im Netzwerk wird nichts davon verschickt |
+| `killCam` | `"death"`: Wer stirbt, sieht den Tod aus der Sicht des Schützen. `"roundEnd"`: nur der letzte Abschuss für alle, wenn alles entschieden ist. `"off"`: nie. Ohne Angabe gilt `death` in Modi mit `respawn` und sonst `roundEnd`. Mit `secret` gibt es während der Runde nie eine Wiederholung, auch wenn der Host sie einschaltet |
 | `corpses` | `false`, wenn das Skript selbst Leichen hinlegt wie in TTT. Sonst bleiben Gefallene eine Weile liegen. Das ist nur Dekoration auf jedem Rechner für sich: Skripte sehen sie nicht, und sie halten niemanden auf. `game.clear_field()` räumt sie weg |
 | `rules` | Allgemeine Regeln, die in diesem Modus einen anderen Standard haben: `{ "respawn_time": 5 }`. Der Host kann sie weiter ändern |
 | `settings` | Zahlen, die der Host ändern kann: `{ "id": "round_time", "nameKey": "…", "default": 105, "min": 15, "max": 3600 }`. Sie erscheinen von selbst im Menü „Regeln“. Die kurze Erklärung dazu steht in der Sprachdatei unter demselben Schlüssel mit `_help` am Ende. Ohne sie bleibt die Erklärung leer. Namen der allgemeinen Regeln wie `max_health` oder `speed` sind schon vergeben. Eine Einstellung mit der Id `shop` (0 oder 1) lässt den Host wählen: Bei 1 gibt es Geld und Laden, bei 0 freie Waffenwahl. `shop`, `freeWeapons` und `drops` richten sich dann danach. Ohne eigene Einstellungen zeigt das Menü „Kills bis zum Sieg“ und „Zeit in Minuten“ |
@@ -660,7 +684,7 @@ Fertige Regelsätze liegen in `presets/`:
 { "id": "meine_mod:schnell", "nameKey": "preset.schnell", "mode": "base:tactical", "rules": { "win_rounds": 3 }, "bannedWeapons": [] }
 ```
 
-Ohne `mode` passt eine Voreinstellung zu allen Modi. `rules` nimmt die Einstellungen des Modus und die allgemeinen: `max_health`, `respawn_time`, `spawn_protection`, `friendly_fire`, `fall_damage`, `time_of_day`, `speed`, `gravity`, `jump`, `mod_speed` und `mod_wait`.
+Ohne `mode` passt eine Voreinstellung zu allen Modi. `rules` nimmt die Einstellungen des Modus und die allgemeinen: `max_health`, `respawn_time`, `spawn_protection`, `friendly_fire`, `fall_damage`, `time_of_day`, `speed`, `gravity`, `jump`, `kill_cam` (0 aus, 1 wie der Modus es will, 2 immer), `kill_cam_time`, `mod_speed` und `mod_wait`.
 
 ### Geheimnisse
 

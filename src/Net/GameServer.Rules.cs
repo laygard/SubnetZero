@@ -195,7 +195,7 @@ public sealed partial class GameServer
     {
         byte weapon = m_Weapons.Fitting(wanted, slot);
         return !m_Banned.Contains(weapon) ? weapon
-            : (byte)Math.Max(0, Enumerable.Range(0, m_Weapons.All.Count).FirstOrDefault(i => m_Weapons[i].Slot == slot && !m_Banned.Contains((byte)i), weapon));
+            : (byte)Math.Max(0, Enumerable.Range(0, m_Weapons.All.Count).FirstOrDefault(i => m_Weapons[i].Slot == slot && m_Weapons[i].Shield is null && !m_Banned.Contains((byte)i), weapon));
     }
 
     /// <summary>If a whole kind of weapon is not allowed, its slot stays empty.</summary>
@@ -205,7 +205,7 @@ public sealed partial class GameServer
         {
             if (m_Banned.Contains(session.State.SlotAt(slot).Weapon))
             {
-                WeaponHandling.Take(ref session.State, slot);
+                WeaponHandling.Take(ref session.State, m_Weapons, slot);
             }
         }
     }
