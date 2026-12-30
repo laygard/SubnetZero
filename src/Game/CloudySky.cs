@@ -16,18 +16,23 @@ public static class CloudySky
         uniform float night = 0.0;
         uniform float stars = 0.0;
 
-        float random(vec2 p) {
-            p = fract(p * vec2(123.34, 345.45));
-            p += dot(p, p + 34.345);
-            return fract(p.x * p.y);
+        // With whole numbers on purpose. The usual one with fract() multiplies rounding errors by thousands, and a graphics
+        // card may round differently for each corner of a cell. Clouds then break off at straight lines.
+        float random(ivec2 cell, uint kind) {
+            uint value = uint(cell.x) * 1597334677u ^ uint(cell.y) * 3812015801u ^ kind * 2654435769u;
+            value = (value ^ (value >> 16u)) * 2246822519u;
+            value = (value ^ (value >> 13u)) * 3266489917u;
+            value ^= value >> 16u;
+            return float(value >> 8u) / 16777216.0;
         }
 
         float noise(vec2 p) {
-            vec2 cell = floor(p);
-            vec2 part = fract(p);
-            part = part * part * (3.0 - 2.0 * part);
-            float low = mix(random(cell), random(cell + vec2(1.0, 0.0)), part.x);
-            float high = mix(random(cell + vec2(0.0, 1.0)), random(cell + vec2(1.0, 1.0)), part.x);
+            vec2 low_corner = floor(p);
+            ivec2 cell = ivec2(low_corner);
+            vec2 part = p - low_corner;
+            part = part * part * part * (part * (part * 6.0 - 15.0) + 10.0);
+            float low = mix(random(cell, 0u), random(cell + ivec2(1, 0), 0u), part.x);
+            float high = mix(random(cell + ivec2(0, 1), 0u), random(cell + ivec2(1, 1), 0u), part.x);
             return mix(low, high, part.y);
         }
 
@@ -36,7 +41,8 @@ public static class CloudySky
             float strength = 0.5;
             for (int i = 0; i < 6; i++) {
                 sum += strength * noise(p);
-                p = p * 2.03 + vec2(17.1, 9.2);
+                // Each layer is turned a little, otherwise the edges of all cells lie on the same lines.
+                p = vec2(p.x * 1.624 - p.y * 1.218, p.x * 1.218 + p.y * 1.624) + vec2(17.1, 9.2);
                 strength *= 0.5;
             }
             return sum;
@@ -49,12 +55,12 @@ public static class CloudySky
             float middle = (row + 0.5) / rows;
             float columns = floor(6.28318 * rows * cos(middle)) + 1.0;
             float turn = (atan(way.x, way.z) / 6.28318 + 0.5) * columns;
-            vec2 cell = vec2(floor(turn), row);
-            float chance = random(cell + 0.5);
-            vec2 place = 0.25 + 0.5 * vec2(random(cell + 7.3), random(cell + 13.1));
+            ivec2 cell = ivec2(int(floor(turn)), int(row));
+            float chance = random(cell, 1u);
+            vec2 place = 0.25 + 0.5 * vec2(random(cell, 2u), random(cell, 3u));
             float away = length(vec2(fract(turn), fract(asin(clamp(way.y, 0.0, 1.0)) * rows)) - place);
-            float size = 0.08 + 0.1 * random(cell + 3.7);
-            return step(0.86, chance) * smoothstep(size, 0.0, away) * (0.25 + 0.75 * pow(random(cell + 21.9), 3.0));
+            float size = 0.08 + 0.1 * random(cell, 4u);
+            return step(0.86, chance) * smoothstep(size, 0.0, away) * (0.25 + 0.75 * pow(random(cell, 5u), 3.0));
         }
 
         void sky() {

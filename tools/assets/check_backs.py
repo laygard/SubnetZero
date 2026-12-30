@@ -10,6 +10,7 @@ import os
 import struct
 import sys
 
+import bpy  # noqa: F401  mathutils is a part of it
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
@@ -50,11 +51,11 @@ def eyes(data):
     boxes = [(np.array(b["center"]) - np.array(b["size"]) / 2, np.array(b["center"]) + np.array(b["size"]) / 2) for b in data["boxes"]]
     lows, highs = np.array([b[0] for b in boxes]), np.array([b[1] for b in boxes])
     spawns = np.array([s["position"] for s in data["spawns"]])
-    edge = np.ceil(np.abs(spawns).max(0) + 3)
+    edge = np.ceil(np.maximum(np.abs(lows).max(0), np.abs(highs).max(0)))
     free = {}
     for x in np.arange(-edge[0], edge[0], STEP / 2):
         for z in np.arange(-edge[2], edge[2], STEP / 2):
-            for y in set(np.round(highs[(lows[:, 0] < x) & (highs[:, 0] > x) & (lows[:, 2] < z) & (highs[:, 2] > z), 1], 2)):
+            for y in set(np.round(highs[(lows[:, 0] <= x) & (highs[:, 0] >= x) & (lows[:, 2] <= z) & (highs[:, 2] >= z), 1], 2)):
                 low, high = np.array((x - HALF, y + 0.35, z - HALF)), np.array((x + HALF, y + 1.8, z + HALF))
                 if not ((lows < high) & (highs > low)).all(1).any():
                     free.setdefault((round(x * 2 / STEP), round(z * 2 / STEP)), []).append(float(y))
