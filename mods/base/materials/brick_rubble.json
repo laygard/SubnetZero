@@ -1,0 +1,9 @@
+{
+  "id": "base:brick_rubble",
+  "albedo": "assets/textures/brick_rubble_albedo.jpg",
+  "normal": "assets/textures/brick_rubble_normal.jpg",
+  "orm": "assets/textures/brick_rubble_orm.jpg",
+  "height": "assets/textures/brick_rubble_height.jpg",
+  "depth": 0.02,
+  "meters": 1.8
+}

@@ -62,7 +62,10 @@ public sealed partial class WorldView
                 }
 
                 var whole = new Godot.Aabb(ToGodot(breach.Bounds.Min), ToGodot(breach.Bounds.Max - breach.Bounds.Min));
-                m_Impacts.Forget(bounds.Grow(WallCutter.Margin), whole.Grow(WallCutter.Margin));
+                Vector3 middle = WallCutter.ToMap(breach, Vector2.Zero, 0), right = WallCutter.ToMap(breach, Vector2.Right, 0) - middle, up = WallCutter.ToMap(breach, Vector2.Down, 0) - middle;
+                m_Impacts.Forget(bounds.Grow(WallCutter.Margin), whole.Grow(WallCutter.Margin), place =>
+                    // The collision still reaches a little into the hole that everybody sees. Nothing may lie on that.
+                    Geometry2D.IsPointInPolygon(new Vector2((place - middle).Dot(right), (place - middle).Dot(up)), edge.Points) ? place with { Y = bounds.Position.Y + (breach.IsCeiling ? -0.02f : 0.05f) } : place + (Vector3.Up * 0.05f));
             }
         }
     }

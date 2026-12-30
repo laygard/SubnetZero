@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
@@ -95,6 +96,8 @@ public sealed partial class Impacts : Node3D
     private readonly BurstPool m_Mist = new(new BurstLook(m_BloodColor with { A = 0.35f }, Vector3.One * 0.24f, 4, 0.4f, 0.4f, 1.6f, 35, -1, Soft: true), BurstsAtOnce);
     private readonly BurstPool m_Rubble = new(new BurstLook(new Color(0.16f, 0.15f, 0.14f), new Vector3(0.05f, 0.035f, 0.06f), 22, 1.7f, 4, 11, 65, -11), 4);
     private readonly BurstPool m_Ring = new(new BurstLook(new Color(0.5f, 0.47f, 0.43f, 0.3f), Vector3.One * 1.3f, 14, 1.8f, 2.5f, 6, 85, 0.1f, Soft: true), 4);
+    /// <summary>Dust of broken stone that stays in the air for a while.</summary>
+    private readonly BurstPool m_Cloud = new(new BurstLook(new Color(0.6f, 0.56f, 0.5f, 0.34f), Vector3.One * 1.5f, 20, 3.4f, 0.4f, 2.8f, 75, -0.12f, Soft: true), 6);
     private GameMap? m_Map;
     private SurfaceMap? m_Surfaces;
     private ModContent? m_Content;
@@ -123,7 +126,7 @@ public sealed partial class Impacts : Node3D
             }
         }
 
-        foreach (Node node in (Node[])[m_Chunks, m_Soot, .. m_Splashes, m_Pools, m_Drops, m_Mist, m_Rubble, m_Ring])
+        foreach (Node node in (Node[])[m_Chunks, m_Soot, .. m_Splashes, m_Pools, m_Drops, m_Mist, m_Rubble, m_Ring, m_Cloud])
         {
             AddChild(node);
         }
@@ -142,7 +145,8 @@ public sealed partial class Impacts : Node3D
     /// <summary>Takes away everything on a wall that is gone now.</summary>
     /// <param name="place">The hole.</param>
     /// <param name="wall">The whole part that can break. The hole has soot and broken edges of its own, those of the explosion would only cover them.</param>
-    public void Forget(Godot.Aabb place, Godot.Aabb wall)
+    /// <param name="below">Where to begin to look for the ground below a piece.</param>
+    public void Forget(Godot.Aabb place, Godot.Aabb wall, Func<Vector3, Vector3> below)
     {
         foreach (MarkLayer layer in (MarkLayer[])[.. m_Holes.Values, .. m_Splashes])
         {
@@ -155,7 +159,7 @@ public sealed partial class Impacts : Node3D
         }
 
         // Splinters that lay on the wall or in the small hole fall down.
-        m_Chunks.Drop(wall.Grow(0.15f), from => Surface(from + (Vector3.Up * 0.05f), Vector3.Down, 9)?.Point);
+        m_Chunks.Drop(wall.Grow(0.15f), from => Surface(below(from), Vector3.Down, 9)?.Point);
     }
 
     /// <summary>Everything once, tiny and in one place, so that the graphics card knows it before the first shot.</summary>
@@ -196,7 +200,21 @@ public sealed partial class Impacts : Node3D
             pools[i % pools.Length].Play(place, way.Normalized(), open ? 2.6f : 1.5f);
         }
 
-        m_Rubble.Play(middle, direction);
+        // Bricks and lumps of concrete fly as what they are.
+        if (kind is SurfaceKind.Metal or SurfaceKind.Wood)
+        {
+            m_Rubble.Play(middle, direction);
+        }
+        else
+        {
+            m_Cloud.Play(middle, direction, open ? 1 : 0.4f);
+        }
+
+        if (open && kind == SurfaceKind.Concrete)
+        {
+            m_Cloud.Play(middle + (Vector3.Down * reach * 0.8f), Vector3.Up, 0.7f);
+        }
+
         if (open)
         {
             m_Ring.Play(middle, direction);

@@ -11,6 +11,7 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Zerstörbare Wände: Zwei Stufen | Erst Risse und Guckloch, dann der Durchgang | Wer dahinter steht, ist gewarnt. |
 | Zerstörbare Wände: Kollision | Das Loch zum Durchgehen ist nie größer als das sichtbare | Niemand läuft durch etwas, das wie Wand aussieht. |
 | Zerstörbare Wände: Schutt | Nur zum Ansehen, höchstens knöchelhoch im Durchgang | Niemand bleibt hängen, und Bots brauchen keinen Umweg. |
+| Zerstörbare Wände: Aussehen | Bruchkanten, Steine und Schutt werden für jedes Loch berechnet, die Oberflächen darauf sind Scans. Keine fertigen Modelle kaputter Wände | Ein Loch passt so in jede Wand, auch in Maps aus Mods, und im Netz steht weiter nur eine Zahl je Wand. |
 | Durch Holz schießen | Kisten sind hohl, die Kugel verliert Schaden an zwei Brettern | Eine Kiste ist Sichtschutz, aber keine sichere Deckung. |
 
 ## Phase 15: Version 0.13.0
