@@ -16,5 +16,8 @@
     {"kind": "block", "center": [0.0, 0.32, -0.01], "size": [0.22, 0.26, 0.42]},
     {"kind": "sheet", "center": [0.0, 0.635, 0.49], "size": [0.18, 0.37, 0.74]},
     {"kind": "sheet", "center": [0.0, 0.77, -0.375], "size": [0.16, 0.38, 0.21]}
+  ],
+  "plates": [
+    {"kind": "bike", "position": [0.0, 0.43, 0.905], "rear": true, "tilt": 10}
   ]
 }

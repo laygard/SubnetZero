@@ -81,6 +81,13 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
         m_Models.Clear();
     }
 
+    /// <summary>What number plates are made of, or null if the pictures are missing.</summary>
+    internal NumberPlates? NumberPlates => (m_NumberPlates ??= new Lazy<NumberPlates?>(() => NumberPlates.Create(
+        Read("base:assets/vehicles/plates.json") is byte[] places ? System.Text.Encoding.UTF8.GetString(places) : null,
+        Texture("base:assets/vehicles/plates_albedo.ktx2"), Texture("base:assets/vehicles/plates_normal.ktx2"), m_Stains))).Value;
+
+    private Lazy<NumberPlates?>? m_NumberPlates;
+
     /// <summary>A new copy of a model, or null if there is none or it cannot be read.</summary>
     /// <param name="prepare">Called once for the original, before the first copy.</param>
     public Node3D? CreateModel(string? reference, Action<Node3D>? prepare = null)

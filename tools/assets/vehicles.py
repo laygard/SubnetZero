@@ -77,6 +77,25 @@ VEHICLES = {
         ("sheet", -0.24, 0.24, -0.93, -0.52, 0.90, 1.30), ("sheet", 0.44, 0.79, -1.52, -0.13, 1.24, 1.36), ("sheet", -0.79, -0.44, -1.52, -0.13, 1.24, 1.36),
         *wheels(1.0, 1.0, 0.36, 0.70, 0.17)[:2], *wheels(-0.82, -0.82, 0.62, 0.78, 0.30)[:2], ("block", -0.50, 0.50, 0.93, 1.07, 0.43, 0.56)]),
 }
+# Number plates, in the directions of the game: they hide the ones of the model. See NumberPlates.cs and number_plates.py.
+PLATES = {
+    "compact": [{"kind": "long", "position": [0.0, 0.48, -2.038]},
+                {"kind": "long", "position": [0.0, 0.68, 1.922], "rear": True, "tilt": 3}],
+    "van": [{"kind": "long", "position": [0.0, 0.462, -2.4245]},
+            {"kind": "long", "position": [-0.35, 0.9, 2.368], "rear": True}],
+    "lorry": [{"kind": "long", "position": [0.0, 0.57, -3.282]},
+              {"kind": "long", "position": [0.0, 0.9, 3.239], "rear": True}],
+    "truck": [{"kind": "long", "position": [0.0, 0.555, -3.168]},
+              {"kind": "long", "position": [0.0, 0.8, 3.105], "rear": True}],
+    "pickup": [{"kind": "long", "position": [0.0, 0.47, -2.333]},
+               {"kind": "long", "position": [-0.36, 0.425, 2.29], "rear": True}],
+    "moped": [{"kind": "bike", "position": [0.0, 0.43, 0.905], "rear": True, "tilt": 10}],
+    "tractor": [{"kind": "small", "position": [0.0, 0.665, -1.44]},
+                {"kind": "small", "position": [-0.59, 1.1, 1.4], "rear": True, "tilt": 30}],
+    "forklift": [{"kind": "small", "position": [-0.3, 0.5, 1.785], "rear": True}],
+    "wreck": [{"kind": "long", "position": [0.0, 0.36, -1.932], "roll": -4, "burnt": True},
+              {"kind": "long", "position": [0.0, 0.6, 1.908], "rear": True, "tilt": 6, "roll": 5, "burnt": True}],
+}
 SMALL = {"moped"}  # half as sharp pictures are enough
 
 
@@ -156,10 +175,10 @@ def produce(name, folder):
         panes.append({"id": part, "model": f"assets/vehicles/{name}_{part}.glb", "position": turned_(origin), "size": [round(float(size[k]), 3) for k in (0, 2, 1)], "out": turned_(normal)})
     size = points.max(0) - points.min(0)
     info = {"id": f"base:{name}", "nameKey": key, "model": f"assets/vehicles/{name}.glb", "size": [round(float(max(b[2] for b in boxes)) * 2, 2), round(max(b[6] for b in boxes), 2), round(float(size[1]), 2)],
-            "material": "metal", "color": color, "paint": paint_of(build), "solids": solids, "panes": panes}
+            "material": "metal", "color": color, "paint": paint_of(build), "solids": solids, "panes": panes, "plates": PLATES[name]}
     with open(os.path.join(folder, "decor", f"{name}.json"), "w", newline="\n") as file:
-        lines_ = json.dumps({k: v for k, v in info.items() if k not in ("solids", "panes") and v is not None}, indent=2)[:-2]
-        rows_ = [f'  "{k}": [\n' + ",\n".join("    " + json.dumps(v) for v in info[k]) + "\n  ]" for k in ("solids", "panes") if info[k]]
+        lines_ = json.dumps({k: v for k, v in info.items() if k not in ("solids", "panes", "plates") and v is not None}, indent=2)[:-2]
+        rows_ = [f'  "{k}": [\n' + ",\n".join("    " + json.dumps(v) for v in info[k]) + "\n  ]" for k in ("solids", "panes", "plates") if info[k]]
         file.write(lines_ + ",\n" + ",\n".join(rows_) + "\n}\n")
 
 
