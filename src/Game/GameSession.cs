@@ -845,6 +845,7 @@ public sealed partial class GameSession : Node3D
         bool hidden = !m_Client.Alive || m_Disguise is not null || HidesHands;
         ShowOwnShield(state, hidden, delta);
         m_ViewModel.Update(new ViewFrame(state, m_Client.ActiveWeapon, m_Client.Session.TickRate, alpha, turned, hidden, m_Client.Session.Movement.TacticalReload), delta);
+        m_World.ShowBarrel(m_ViewModel.Muzzle, m_ViewModel.Heat, delta);
     }
 
     private Node3D? CreateArms(Cosmetics look, ushort playerId, byte team, out string? model)
@@ -953,7 +954,7 @@ public sealed partial class GameSession : Node3D
         Weapon weapon = m_Client.Weapons[item.Shot.Weapon];
         ShowHandling(item.ShooterId, weapon);
         Vector3 muzzle = m_World.MuzzleOf(item.ShooterId) ?? (WorldView.ToGodot(item.Shot.Origin) + new Vector3(0, -0.15f, 0));
-        m_World.ShowMuzzle(muzzle, weapon);
+        m_World.ShowMuzzle(muzzle, WorldView.ToGodot(PlayerState.DirectionFromAngles(item.Shot.Yaw, item.Shot.Pitch)), weapon);
         if (weapon.IsGrenade)
         {
             m_World.ShowThrow(item.ShooterId);
@@ -975,7 +976,7 @@ public sealed partial class GameSession : Node3D
         Play(m_OwnShots[m_NextOwnShot], SoundOf(weapon));
         m_NextOwnShot = (m_NextOwnShot + 1) % m_OwnShots.Length;
         bool zoomed = m_Client.State.Zoomed;
-        Vector3 muzzle = zoomed || m_ViewModel.Model is null ? m_Camera.ToGlobal(new Vector3(0, -0.1f, -0.3f)) : m_ViewModel.Flash(weapon.FlashSize);
+        (Vector3 muzzle, Vector3 forward) = zoomed || m_ViewModel.Model is null ? (m_Camera.ToGlobal(new Vector3(0, -0.1f, -0.3f)), -m_Camera.GlobalBasis.Z) : m_ViewModel.Flash(weapon);
         if (weapon.IsGrenade)
         {
             return;
@@ -984,7 +985,11 @@ public sealed partial class GameSession : Node3D
         if (zoomed)
         {
             // The weapon is not in the picture, but it still lights up the surroundings.
-            m_World.ShowMuzzle(muzzle, weapon, onlyLight: true);
+            m_World.ShowMuzzle(muzzle, forward, weapon, onlyLight: true);
+        }
+        else
+        {
+            m_World.ShowOwnMuzzle(muzzle, forward, weapon);
         }
 
         if (m_ViewModel.Model is WeaponModel model)
