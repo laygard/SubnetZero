@@ -15,7 +15,7 @@ import map_edges as edges
 import map_kit as kit
 import scars
 import wadi
-from borgo_parts import (BEAM, BROWN, CREAM, GREEN, HONEY, OCHRE, OLIVE, PALE, ROSE, STONE, TERRACOTTA, Town, barrels, column, pitched, trough)
+from borgo_parts import (BEAM, BROWN, CREAM, GREEN, HONEY, OCHRE, OLIVE, PALE, ROSE, STONE, TERRACOTTA, Town, barrels, clear_view, column, pitched, trough)
 from map_kit import WOOD, ground, mesh, random, shade
 from map_plan import Plan
 from map_scenery import PAVING, RUBBLE, SETTS, STUCCO, arch
@@ -283,10 +283,10 @@ def marks():
     for x in (-5.0, -3.0, -1.0, 0.8, 4.4, 6.4, 8.4, 10.4):
         for z in (-26.2, -28.2, -30.4):
             plan.spawn(x, z, 180, "defend")
-    for x, z, yaw in ((-33.6, 24.5, 90), (-26, 24.5, 0), (-34, 30.4, 45), (15.4, 30.4, 0), (33.6, 24.4, 270), (33.4, 30.4, 270), (-29.6, 17.4, 0), (-22.4, 10.6, 90), (-22.4, 3.8, 0), (-16.8, 9.8, 270),
-                      (4.4, 9.8, 90), (-2.4, 17.6, 0), (6.4, 2.4, 45), (-3.4, -2.6, 270), (29.6, 17.8, 0), (24.6, 10.4, 90), (30.6, 4.9, 180), (28.6, -1.4, 0), (17.4, -8.4, 270), (27.8, -14.8, 90),
-                      (-29.4, -20.2, 180), (-25.4, -7.2, 0), (-19.4, -20.4, 90), (-19.4, -30.6, 180), (28.8, -27.8, 180), (18.4, -28.2, 180), (-2.2, -20.4, 180), (1.8, -11.8, 0), (-12.4, 0.4, 0)):
-        plan.spawn(x, z, yaw)
+    for x, z in ((-33.6, 24.5), (-26, 24.5), (-34, 30.4), (15.4, 30.4), (33.6, 24.4), (33.4, 30.4), (-29.6, 17.4), (-22.4, 10.6), (-22.4, 3.8), (-16.8, 9.8), (4.4, 9.8), (-2.4, 17.6), (6.4, 2.4), (-3.4,
+              -2.6), (29.6, 17.8), (24.6, 10.4), (30.6, 4.9), (28.6, -1.4), (17.4, -8.4), (27.8, -14.8), (-29.4, -20.2), (-25.4, -7.2), (-19.4, -20.4), (-19.4, -30.6), (28.8, -27.8), (18.4, -28.2), (-2.2,
+              -20.4), (1.8, -11.8), (-12.4, 0.4)):
+        plan.spawn(x, z, clear_view(plan, x, z))
 
 
 def main():

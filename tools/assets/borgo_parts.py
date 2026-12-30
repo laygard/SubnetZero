@@ -34,7 +34,7 @@ def pitched(x0, z0, x1, z1, y, tint, wall, rise=0.36, over=0.32):
 
     across, up = at(1, 0, -middle) - at(0, 0, -middle), kit.unit(np.array((0, 1.0, 0)))
     turns = np.linspace(0, math.pi, 4)
-    count = round((end - start + 2 * over) / 0.4)
+    count = round((end - start + 2 * over) / 0.45)
     for side in (-1, 1):
         for i in range(count):
             if random.random() < 0.04:
@@ -45,12 +45,15 @@ def pitched(x0, z0, x1, z1, y, tint, wall, rise=0.36, over=0.32):
             way = kit.unit(at(0, -rise, side * 1.0) - at(0, 0, 0))
             ring = [across * math.cos(t) + up * math.sin(t) for t in turns]
             tone = shade(tint, random.uniform(0.72, 1.0))
-            points = [foot + n * 0.165 for n in ring] + [foot + way * long + n * 0.18 for n in ring]
+            points = [foot + n * 0.185 for n in ring] + [foot + way * long + n * 0.2 for n in ring]
             mesh.add(ROOF, points, ring * 2, kit_quads(np.arange(8).reshape(2, 4)), tone)
             mesh.add(ROOF, points[4:], [way] * 4, [[0, 1, 2], [0, 2, 3]], shade(tone, 0.55))
-    for i in range(round((end - start + 2 * over) / 0.62)):
+            # Closed below, because it reaches over the edge of the roof
+            mesh.add(ROOF, [points[0], points[3], points[7], points[4]], [-up] * 4, [[0, 1, 2], [0, 2, 3]], shade(tone, 0.6))
+    count = round((end - start + 2 * over) / 0.62)
+    for i in range(count):
         a, b = (at(start - over + i * 0.62 + d, y + half * rise + 0.1 + random.uniform(-0.01, 0.02), 0) for d in (0, 0.65))
-        mesh.lathe(a, b - a, [(0, 0.12), (np.linalg.norm(b - a), 0.135)], ROOF, shade(tint, random.uniform(0.75, 1.0)), 7, False, exact=True)
+        mesh.lathe(a, b - a, [(0, 0.12), (np.linalg.norm(b - a), 0.135)], ROOF, shade(tint, random.uniform(0.75, 1.0)), 7, i in (0, count - 1), exact=True)
     if half > 1.8 and random.random() < 0.6:
         place = at(random.uniform(start + 1, end - 1), 0, random.uniform(-0.8, 0.8))
         top = y + half * rise + 0.8
@@ -159,6 +162,7 @@ class Town:
         if high > 1.6:
             # Tall piles: large crates below, smaller goods on top
             cut = y + high * 0.55
+            mesh.box((x0 + 0.09, y, z0 + 0.09), (x1 - 0.09, y + high - 0.09, z1 - 0.09), WOOD, (60, 48, 38), 0, None, ("-y",))
             parts.box_of_boards(low, np.array((x1, cut, z1)), (232, 206, 172), rng)
             parts.box_of_boards(np.array((x0 + 0.05, cut, z0 + 0.04)), np.array((x1 - 0.04, y + high, z1 - 0.06)), (214, 190, 160), rng)
         else:
@@ -375,7 +379,7 @@ def trough(plan, x0, z0, x1, z1, y):
     inner = (x0 + 0.12, z0 + 0.12, x1 - 0.12, z1 - 0.12)
     first = len(mesh.pieces)
     hedge(plan, *inner, 0.46, y + stone - 0.06, (112, 142, 84), 0.4)
-    thin(first, 0.45)
+    thin(first, 0.4)
     count = round((x1 - x0) * (z1 - z0) * 26)
     places = np.stack([random.uniform(inner[0], inner[2], count), np.full(count, y + stone + 0.41), random.uniform(inner[1], inner[3], count)], 1)
     tints = ((214, 58, 52), (226, 96, 120))[int(own_numbers(x0, z0, 3).integers(0, 2))]
@@ -384,3 +388,21 @@ def trough(plan, x0, z0, x1, z1, y):
     np.clip(spots, low - 0.05, (high[0] + 0.05, y + stone + 0.52, high[2] + 0.05), out=spots)
     for face in around(low, high):
         face.dirt(face.start, face.end, y, 0.35, 0.6)
+
+
+def clear_view(plan, x, z):
+    """Direction with the longest view from a starting point, among those that lead towards the middle of the map."""
+    y = float(plan.height(np.array(x), np.array(z))) + 1.6
+    boxes = [(low, high) for low, high, kind in plan.boxes if kind != "border" and low[1] < y < high[1]]
+    lows, highs = np.array([b[0] for b in boxes])[:, [0, 2]], np.array([b[1] for b in boxes])[:, [0, 2]]
+    best, chosen = 0.0, 0
+    for yaw in range(0, 360, 15):
+        way = np.array((-math.sin(math.radians(yaw)), -math.cos(math.radians(yaw))))
+        if way @ (-x, -z) < 0.1 * math.hypot(x, z):
+            continue
+        points = np.array((x, z)) + way * np.arange(0.3, 40, 0.2)[:, None]
+        hit = ((points[:, None] > lows) & (points[:, None] < highs)).all(2).any(1)
+        far = float(np.argmax(hit)) if hit.any() else 200.0
+        if far > best:
+            best, chosen = far, yaw
+    return chosen
