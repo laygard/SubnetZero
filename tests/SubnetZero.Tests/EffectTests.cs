@@ -180,6 +180,40 @@ internal static class EffectTests
     }
 
     [Test]
+    public static void PowerUpsMoveOnAndComeUpEverywhere()
+    {
+        foreach (GameMap map in TestMatch.BaseContent.Maps.Values.Where(map => map.Id is not ("base:testhall" or "base:range")))
+        {
+            var log = new List<string>();
+            using GameServer server = BotTests.Start(new GameSettings { ModeId = "base:team_deathmatch", MapId = map.Id, Bots = 6, PowerUps = 14, KillLimit = 0 }, log);
+            var places = new HashSet<Vector3>();
+            var since = new Dictionary<Vector3, int>();
+            int oldest = 0;
+            for (int i = 0; i < 300; i++)
+            {
+                BotTests.Run(server, 1);
+                IReadOnlyList<Vector3> now = server.HoveringPlaces;
+                Check.That(now.Count <= 14, $"{map.Id}: {now.Count} of 14 float");
+                Check.That(now.All(one => now.All(other => other == one || Vector3.Distance(one, other) >= 3.9f)), $"{map.Id}: two in one place");
+                since = now.ToDictionary(place => place, place => since.GetValueOrDefault(place, i));
+                oldest = Math.Max(oldest, since.Values.Select(start => i - start).DefaultIfEmpty().Max());
+                places.UnionWith(now);
+            }
+
+            // 45 seconds, and a little longer while somebody is close.
+            Check.That(oldest is > 20 and < 90, $"{map.Id}: one floated in the same place for {oldest} s");
+
+            // Areas of 12 meters with room to stand, without looking at storeys.
+            static (int, int) Area(Vector3 place) => ((int)MathF.Floor(place.X / 12), (int)MathF.Floor(place.Z / 12));
+            List<(int, int)> areas = [.. new NavGrid(map).Places.GroupBy(Area).Where(area => area.Count() > 100).Select(area => area.Key)];
+            int reached = areas.Intersect(places.Select(Area)).Count();
+            Console.WriteLine($"        {map.Id}: {places.Count} places in 5 minutes, {reached} of {areas.Count} areas, at most {oldest} s");
+            Check.That(reached >= areas.Count * 0.85f, $"{map.Id}: only {reached} of {areas.Count} areas had one");
+            Check.That(log.Count == 0, string.Join("\n", log.Take(5)));
+        }
+    }
+
+    [Test]
     public static void EveryPowerUpWorksAndIsShown()
     {
         var seen = new HashSet<string>();

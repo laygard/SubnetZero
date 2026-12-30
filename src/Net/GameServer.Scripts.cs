@@ -245,6 +245,9 @@ public sealed partial class GameServer : IScriptWorld
         }
     }
 
+    /// <summary>Where things float at the moment, for tests that run faster than a client.</summary>
+    internal IReadOnlyList<Vector3> HoveringPlaces => m_Entities.Values.Where(entity => entity.Description.Hovers).Select(entity => entity.Position).ToList();
+
     public IReadOnlyList<Vector3> FindPlaces(int count, float distance, string? zone = null)
     {
         PrepareWays();

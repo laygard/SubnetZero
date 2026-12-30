@@ -1,10 +1,16 @@
 -- Power-ups and curses that float over the ground in every mode. The host sets how many with the rule "power_ups", 0 means none.
 -- Good ones sit in a round cage of bright metal, bad ones in a black one with thorns. About half of them show a question mark
 -- instead: what is inside is drawn by lot when somebody takes it. The funny curses only come out of those, because nobody would
--- take them otherwise. A shot or an explosion destroys all of them.
-local COMES_BACK = 10   -- seconds
+-- take them otherwise. A shot or an explosion destroys all of them. Whatever nobody takes moves on after a while, otherwise those in
+-- quiet corners would pile up and float at the same places for the whole match.
+local COMES_BACK = { 5, 15 }  -- seconds, by lot
+local STAYS = { 20, 45 }      -- seconds in one place, by lot
+local NOT_FROM = 8      -- meters: never vanishes right in front of somebody
+local CHOICES = 4       -- so many places are drawn for each one, the most remote from the others wins
+local REMEMBERED = 20   -- so many earlier places count as well
+local STOREY = 3        -- a meter up or down counts as much as so many on the ground
 local FROM_STARTS = 4   -- meters to somebody who has just started
-local APART = 8         -- meters between two of them
+local APART = 4         -- meters between two of them, at least
 local HIGH = 1.05       -- meters from the ground to the middle
 local SIZE = 0.8
 local BAD_SHARE = 0.4
@@ -15,6 +21,7 @@ local QUIET = { result = true, round_end = true, waiting = true }
 
 local items = {}
 local coming_back = 0
+local earlier = {}      -- the last places, the newest at the end
 local round = 0
 local next_detour = {}  -- by player id: when a bot may think of the next one
 
@@ -122,19 +129,46 @@ local function clear()
     items = {}
 end
 
+local function is_somebody_near(place, meters)
+    for _, player in ipairs(game.players()) do
+        if player:alive() and distance(player:position(), place) < meters then return true end
+    end
+    return false
+end
+
 local function is_free(place)
     for _, item in ipairs(items) do
-        if distance(item.place, place) < APART * 0.5 then return false end
+        if distance(item.place, place) < APART then return false end
     end
-    for _, player in ipairs(game.players()) do
-        if player:alive() and distance(player:position(), place) < FROM_STARTS then return false end
+    return not is_somebody_near(place, FROM_STARTS)
+end
+
+--- Meters to the closest one, or to where one was a short time ago. Those count half.
+local function remoteness(place)
+    local nearest = 1000
+    local function compare(other, factor)
+        local x, y, z = other.x - place.x, (other.y - place.y) * STOREY, other.z - place.z
+        nearest = math.min(nearest, math.sqrt(x * x + y * y + z * z) * factor)
     end
-    return true
+    for _, item in ipairs(items) do compare(item.place, 1) end
+    for _, other in ipairs(earlier) do compare(other, 2) end
+    return nearest
+end
+
+--- By lot, but rather where there is nothing yet.
+local function draw_place()
+    local best, most = nil, -1
+    for _, place in ipairs(game.places(CHOICES, 0)) do
+        local far = is_free(place) and remoteness(place) or -1
+        if far > most then best, most = place, far end
+    end
+    return best
 end
 
 local function lay(count)
-    for _, place in ipairs(game.places(count * 2, APART)) do
-        if count > 0 and is_free(place) then
+    for _ = 1, count do
+        local place = draw_place()
+        if place then
             local list = math.random() < BAD_SHARE and BAD or GOOD
             local kind = math.random() < RANDOM_SHARE and RANDOM or list[math.random(#list)]
             local entity = game.spawn {
@@ -142,8 +176,9 @@ local function lay(count)
                 color = kind.color, hovers = true, senses = 0.1, lifetime = 3600,
             }
             if not entity then return end
-            items[#items + 1] = { entity = entity, kind = kind, place = place }
-            count = count - 1
+            items[#items + 1] = { entity = entity, kind = kind, place = place, leaves = game.time() + math.random(STAYS[1], STAYS[2]) }
+            earlier[#earlier + 1] = place
+            if #earlier > REMEMBERED then table.remove(earlier, 1) end
         end
     end
 end
@@ -153,7 +188,7 @@ local function take_away(index)
     item.entity:remove()
     coming_back = coming_back + 1
     local current = round
-    game.after(COMES_BACK, function()
+    game.after(math.random(COMES_BACK[1], COMES_BACK[2]), function()
         if round == current then coming_back = coming_back - 1 end
     end)
     return item
@@ -161,7 +196,13 @@ end
 
 game.every(1, function()
     for i = #items, 1, -1 do
-        if not items[i].entity:exists() then table.remove(items, i) end
+        local item = items[i]
+        if not item.entity:exists() then
+            table.remove(items, i)
+        elseif game.time() >= item.leaves and not is_somebody_near(item.place, NOT_FROM) then
+            item.entity:remove()
+            table.remove(items, i)
+        end
     end
     local missing = wanted() - #items - coming_back
     if wanted() == 0 then
@@ -176,6 +217,7 @@ game.on("PhaseChanged", function(event)
         clear()
         coming_back = 0
         round = round + 1
+        earlier = {}
         next_detour = {}
     end
 end)
