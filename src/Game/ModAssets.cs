@@ -88,9 +88,19 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
 
     private Lazy<NumberPlates?>? m_NumberPlates;
 
+    private sealed record ModelPart(ShardCutter.Source Source, Material? Look);
+
+    private readonly Dictionary<string, List<ModelPart>> m_Parts = [];
+
+    /// <summary>The shapes of a loose thing as they were read. Fetching them back from the graphics card would stop the picture. Null if nobody kept them.</summary>
+    public IReadOnlyList<ShardCutter.Source>? SourcesOf(string model) => m_Parts.TryGetValue(model, out List<ModelPart>? parts) && parts.Count > 0 ? parts.ConvertAll(part => part.Source) : null;
+
+    public Material? MaterialOf(string model, int part) => m_Parts.TryGetValue(model, out List<ModelPart>? parts) && part < parts.Count ? parts[part].Look : null;
+
     /// <summary>A new copy of a model, or null if there is none or it cannot be read.</summary>
     /// <param name="prepare">Called once for the original, before the first copy.</param>
-    public Node3D? CreateModel(string? reference, Action<Node3D>? prepare = null)
+    /// <param name="keepsShapes">For things that break into parts later, see <see cref="SourcesOf"/>.</param>
+    public Node3D? CreateModel(string? reference, Action<Node3D>? prepare = null, bool keepsShapes = false)
     {
         if (string.IsNullOrEmpty(reference))
         {
@@ -99,7 +109,13 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
 
         if (!m_Models.TryGetValue(reference, out Node3D? model))
         {
-            model = ReadModel(reference, detailed: false)?.Root;
+            ReadModelResult? read = ReadModel(reference, detailed: false, keepsShapes: keepsShapes);
+            model = read?.Root;
+            if (keepsShapes && read is not null)
+            {
+                m_Parts[reference] = read.Parts;
+            }
+
             if (model is not null)
             {
                 prepare?.Invoke(model);
@@ -715,7 +731,8 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
 
     /// <summary>Touches nothing that is shared, so it may run in the background.</summary>
     /// <param name="map">Cuts its breakable walls out of the model.</param>
-    private ReadModelResult? ReadModel(string reference, bool detailed, GameMap? map = null)
+    /// <param name="keepsShapes">For things that break into parts later.</param>
+    private ReadModelResult? ReadModel(string reference, bool detailed, GameMap? map = null, bool keepsShapes = false)
     {
         if (Read(reference) is not byte[] data)
         {
@@ -819,7 +836,17 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
 
         SharePictures(state);
         AddMipmaps(state);
-        return new ReadModelResult(model, detailed ? shapes.DistinctBy(shape => shape.GetMesh().GetInstanceId()).ToDictionary(shape => shape.GetMesh().GetInstanceId(), shape => uncut.GetValueOrDefault(shape, shape)) : [], pieces, paints, holes, casters);
+        List<ModelPart> parts = [];
+        foreach (GltfNode node in keepsShapes ? nodes.Where(node => node.Mesh >= 0) : [])
+        {
+            if (state.GetMeshes()[node.Mesh].Mesh is ImporterMesh shape)
+            {
+                parts.AddRange(Enumerable.Range(0, shape.GetSurfaceCount()).Where(index => shape.GetSurfacePrimitiveType(index) == Mesh.PrimitiveType.Triangles)
+                    .Select(index => new ModelPart(new ShardCutter.Source(shape.GetSurfaceArrays(index), PlaceOf(node)), shape.GetSurfaceMaterial(index))));
+            }
+        }
+
+        return new ReadModelResult(model, detailed ? shapes.DistinctBy(shape => shape.GetMesh().GetInstanceId()).ToDictionary(shape => shape.GetMesh().GetInstanceId(), shape => uncut.GetValueOrDefault(shape, shape)) : [], pieces, paints, holes, casters, parts);
 
         Transform3D PlaceOf(GltfNode node)
         {
@@ -854,7 +881,8 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
     /// <param name="Pieces">What was cut out of them.</param>
     /// <param name="Glass">Colors of the glass that can break.</param>
     /// <param name="Casters">Only for the shadows of lamps in rooms.</param>
-    private sealed record ReadModelResult(Node3D Root, Dictionary<ulong, ImporterMesh> Shapes, List<WallCutter.Piece> Pieces, GlassCutter.Paint[] Glass, List<MapPane> Holes, List<ArrayMesh> Casters)
+    /// <param name="Parts">Only if somebody has asked for them.</param>
+    private sealed record ReadModelResult(Node3D Root, Dictionary<ulong, ImporterMesh> Shapes, List<WallCutter.Piece> Pieces, GlassCutter.Paint[] Glass, List<MapPane> Holes, List<ArrayMesh> Casters, List<ModelPart> Parts)
     {
         public Godot.Collections.Array ArraysOf(ArrayMesh shape, int index) =>
             Shapes.TryGetValue(shape.GetInstanceId(), out ImporterMesh? source) ? source.GetSurfaceArrays(index) : shape.SurfaceGetArrays(index);

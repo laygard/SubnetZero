@@ -205,7 +205,7 @@ public sealed partial class GameSession
         GameMap map = m_Client.Map.Original;
         Loca.Mods = content;
 
-        List<LoadWork> files = [assets.MapWork(map, model => m_NewModel = model), .. assets.LawnWork(map, sown => m_World.Sown = sown), .. assets.TextureWork(map), .. assets.ModelWork(map.Details.Select(detail => detail.Model), ModAssets.PrepareDetail), .. assets.ModelWork(Enumerable.Range(0, m_Client.Decor.Count).Select(index => m_Client.Decor[index].Type.Model).Concat(ParkedModels(map, content)))];
+        List<LoadWork> files = [assets.MapWork(map, model => m_NewModel = model), .. assets.LawnWork(map, sown => m_World.Sown = sown), .. assets.TextureWork(map), .. assets.ModelWork(map.Details.Select(detail => detail.Model), ModAssets.PrepareDetail), .. assets.ModelWork(Enumerable.Range(0, m_Client.Decor.Count).Select(index => m_Client.Decor[index].Type).Where(type => type.IsLoose).Select(type => type.Model), keepsShapes: true), .. assets.ModelWork(Enumerable.Range(0, m_Client.Decor.Count).Select(index => m_Client.Decor[index].Type).Where(type => !type.IsLoose).Select(type => type.Model).Concat(ParkedModels(map, content)))];
         if (first)
         {
             // Loaded now, so that the picture does not stop when a weapon or a player appears for the first time.
@@ -243,6 +243,8 @@ public sealed partial class GameSession
         m_Loose.Map = map;
         m_Loose.Clear();
         yield return LoadStep.Next;
+        m_Shards.Clear();
+        m_Decor.IsStill = m_Client.DecorStaysStill;
         foreach (LoadStep step in m_Decor.Build(m_Client.Decor, assets, job))
         {
             yield return step;

@@ -51,6 +51,11 @@ public sealed partial class GameServer
     /// <summary>For tests: the loose things as the server knows them.</summary>
     public DecorField DecorPieces => m_Decor;
 
+    /// <summary>For pictures and tests: one hit on one thing, without a weapon.</summary>
+    /// <param name="pushes">Otherwise it stays where it is.</param>
+    public void HitDecor(int index, float points, Vector3 place, Vector3 way, DecorHitKind kind = DecorHitKind.Bullet, bool pushes = true) =>
+        DamageDecor(index, null, null, points, way, new Strike(kind, place, way * (pushes ? points * PushPerPoint : 0.002f), MathF.Min(1, points / 60)));
+
     private static Strike BlastOn(DecorPiece piece, Vector3 direction, float share, int damage)
     {
         Vector3 size = piece.Type.Extent, local = Vector3.Abs(piece.WayToModel(direction));

@@ -85,6 +85,11 @@ public sealed partial class DecorPiece
 
     public Vector3 WayToModel(Vector3 way) => ToLocal(way);
 
+    /// <summary>From a place on the model to one on the map.</summary>
+    public Vector3 ToMap(Vector3 place) => Position + Vector3.Transform(place, Rotation);
+
+    public Vector3 WayToMap(Vector3 way) => Vector3.Transform(way, Rotation);
+
     private void CenterOffset(Quaternion turn, out Vector3 offset)
     {
         offset = Vector3.Transform(new Vector3(0, m_Shape.Max.Y / 2, 0), turn);
