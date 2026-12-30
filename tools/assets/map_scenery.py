@@ -8,7 +8,7 @@ from geometry import linear, quads, unit
 from houses import gabled  # noqa: F401
 from leaf_sheet import window
 from map_kit import mesh, random
-from plants import BARK, bush, conifer, limb, tree  # noqa: F401
+from plants import BARE, BARK, bush, conifer, limb, tree  # noqa: F401
 
 GRASS, STUCCO, SAND, TILES, ROOF = "base:grass", "base:stucco", "base:sand", "base:tiles", "base:roof_tiles"
 # Flagstones in sand, concrete slabs, small granite setts, masonry of field stones
@@ -80,7 +80,7 @@ def palm(x, z, y=0.0, height=6.0, tint=(104, 128, 62), fronds=15, plan=None, dat
     for i in range(int(height / ring)):
         profile += [(i * ring, 0.17), (i * ring + ring * 6 / 7, 0.205)]
     top = np.array((x + lean[0], y + height, z + lean[1]))
-    mesh.lathe((x, y - 0.05, z), top - (x, y, z), profile, STUCCO, (166, 132, 96), 14 if mesh.group != "far" else 9, False, exact=True)
+    mesh.lathe((x, y - 0.05, z), top - (x, y, z), profile, BARE, (166, 132, 96), 14 if mesh.group != "far" else 9, False, exact=True)
     for i in range(fronds):
         turn = 2 * math.pi * i / fronds + random.uniform(-0.15, 0.15)
         up = random.uniform(0.15, 1.15)

@@ -16,7 +16,7 @@ from leaf_sheet import window
 from map_kit import mesh
 
 BARK = (128, 102, 78)
-BARE = "base:stucco"
+BARE = "base:bark"
 PALE = 0.24  # how far the green of the maps is moved towards grey
 WILD = 0.3  # how uneven the outline of a crown is
 
