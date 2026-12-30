@@ -293,6 +293,9 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Infektion: Verwandlung | Der Getroffene steht nach 3 s dort auf, wo er fiel | Die Gefahr kommt aus der eigenen Gruppe. |
 | Infektion: Beitritt in der Runde | Als Zombie | Niemand muss warten, und keiner überlebt nur, weil er spät kam. |
 | Infektion: Granaten | Überlebende wie sonst drei, Zombies keine | Wunsch „Granaten überall“, aber Zombies sollen nahe heran müssen. |
+| Gemeinsam gegen Bots: Zahl der Bots | Bestimmt der Modus („Höchstens gleichzeitig“ und „Bots auf eurer Seite“), nicht das Bot-Menü. Der Host wählt nur, wie gut sie spielen | Die Größe der Welle folgt aus der Zahl der Spieler. Zwei Stellen für dieselbe Zahl würden sich widersprechen. |
+| Gemeinsam gegen Bots: Härte | Je Welle 20 % mehr Gegner, dazu mehr Leben, mehr Schaden, bessere Waffen und besseres Können. In den ersten Wellen eine Stufe unter der Wahl des Hosts, am Ende bei einigen eine darüber | Ausprobiert mit Bots auf beiden Seiten auf allen Maps: Mittlere Bots schaffen von selbst zwei bis drei Wellen. |
+| Gemeinsam gegen Bots: Tod | Nach 15 s zurück, solange jemand steht. Verlorene Wellen kommen noch einmal, dreimal insgesamt | Zu zweit soll niemand lange zuschauen, und ein Fehler beendet nicht den Abend. |
 | Statistik | Zählt der Server, sichtbar für den Host unter `Esc` → „Waffenstatistik“. Werte aus Bot-Duellen stehen in [WAFFEN.md](WAFFEN.md) | Grundlage, um Preise und Schaden nach echten Runden anzupassen. |
 
 ## Phase 8

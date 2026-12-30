@@ -30,6 +30,7 @@ internal sealed class FakeWorld : IScriptWorld
         Teams = mode.Teams;
         Settings = mode.Settings.ToDictionary(setting => setting.Id, setting => settings?.GetValueOrDefault(setting.Id, setting.Default) ?? setting.Default);
         Settings["max_health"] = 100;
+        Settings["bot_skill"] = 1;
         Settings["grenades"] = mode.CommonSettings.Single(rule => rule.Id == "grenades").Default;
         m_Scripts = new ScriptHost(this, [Content.ReadModeScript(mode)]);
         Raise("MatchStart");
@@ -54,6 +55,14 @@ internal sealed class FakeWorld : IScriptWorld
         var player = new FakePlayer(this, (ushort)(m_Players.Select(other => (int)other.Id).DefaultIfEmpty().Max() + 1), name) { Team = team };
         m_Players.Add(player);
         Raise("PlayerJoin", ("player", player), ("returned", returned));
+        return player;
+    }
+
+    public FakePlayer JoinBot(string name)
+    {
+        var player = new FakePlayer(this, (ushort)(m_Players.Select(other => (int)other.Id).DefaultIfEmpty().Max() + 1), name) { Team = 1, IsBot = true };
+        m_Players.Add(player);
+        Raise("PlayerJoin", ("player", player), ("returned", false));
         return player;
     }
 
@@ -306,9 +315,14 @@ internal sealed class FakeWorld : IScriptWorld
 
         public bool IsBot { get; set; }
 
-        public void GoTo(Vector3? position, float radius, bool use, bool hold, bool hurry)
-        {
-        }
+        public Vector3? Goal { get; private set; }
+
+        public void GoTo(Vector3? position, float radius, bool use, bool hold, bool hurry) => Goal = position;
+
+        /// <summary>What a script has decided for this bot, or null.</summary>
+        public int? Skill { get; private set; }
+
+        public void SetSkill(int? level) => Skill = level;
 
         public bool Buy(string id) => world.MayBuy(this, id);
 
@@ -350,6 +364,7 @@ internal sealed class FakeWorld : IScriptWorld
         {
             Alive = true;
             Costume = null;
+            Effects.Clear();
             Frozen = false;
             FreshStarts++;
             Items.Clear();

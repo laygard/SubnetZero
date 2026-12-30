@@ -39,7 +39,7 @@ public sealed partial class GameServer
     {
         int players = PlayerCount;
         int wanted = players == 0 && !BotsWithoutPlayers ? 0
-            : Settings.BotsFillUp ? Math.Max(0, Settings.Bots - players) : Settings.Bots;
+            : m_Mode.OwnBots(setting => m_ScriptSettings[setting.Id]) ?? (Settings.BotsFillUp ? Math.Max(0, Settings.Bots - players) : Settings.Bots);
         wanted = m_Mode.Bots ? Math.Min(wanted, Settings.MaxPlayers - players) : 0;
         int bots = BotCount;
         if (bots < wanted)
@@ -115,7 +115,7 @@ public sealed partial class GameServer
 
             BotBrain brain = bot.Brain!;
             // The host may have changed it in the meantime. That should not wait for the next round like other rules.
-            brain.Skill = BotSkill.For((Volatile.Read(ref m_NewSettings) ?? Settings).BotSkill, bot.BotNumber);
+            brain.Skill = BotSkill.For(bot.WantedSkill ?? (Volatile.Read(ref m_NewSettings) ?? Settings).BotSkill, bot.BotNumber);
             brain.HeadsOnly = Settings.HeadshotOnly;
             brain.SavesRounds = Settings.TacticalReload;
             brain.BlastFactor = BlastFactor;

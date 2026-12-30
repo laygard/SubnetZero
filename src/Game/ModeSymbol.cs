@@ -108,6 +108,17 @@ public static class ModeSymbol
                 Ring(0, 0.12f, 0.42f);
                 Dot(0, 0.12f, 0.12f);
                 break;
+            case "base:waves":
+                // A shield, and what comes towards it from both sides
+                Line((0, -0.9f), (0.55f, -0.65f), (0.55f, 0.1f), (0.35f, 0.55f), (0, 0.9f), (-0.35f, 0.55f), (-0.55f, 0.1f), (-0.55f, -0.65f), (0, -0.9f));
+                Fill((0, -0.6f), (0.3f, -0.45f), (0.3f, 0.08f), (0.18f, 0.36f), (0, 0.55f), (-0.18f, 0.36f), (-0.3f, 0.08f), (-0.3f, -0.45f));
+                foreach (int side in new[] { -1, 1 })
+                {
+                    Line((side * 1.0f, -0.35f), (side * 0.75f, 0), (side * 1.0f, 0.35f));
+                    Line((side * 1.35f, -0.35f), (side * 1.1f, 0), (side * 1.35f, 0.35f));
+                }
+
+                break;
             case "base:range":
                 Ring(0, 0, 0.95f);
                 Ring(0, 0, 0.58f);

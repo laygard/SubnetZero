@@ -50,10 +50,11 @@ public sealed record MatchInfo
         IEnumerable<(SettingInfo Rule, double Value)> own = mode.Settings.OrderByDescending(rule => mode.MainSettings.Contains(rule))
             .Select(rule => (rule, Math.Clamp(settings.Rules.GetValueOrDefault(rule.Id, rule.Default), rule.Min, rule.Max)));
         IEnumerable<(SettingInfo Rule, double Value)> common = mode.CommonSettings.Where(rule => !m_Technical.Contains(rule.Id)).Select(rule => (rule, CommonRules.ValueOf(settings, rule.Id)));
+        int? ownBots = mode.OwnBots(rule => settings.Rules.GetValueOrDefault(rule.Id, rule.Default));
         return new MatchInfo
         {
-            Bots = mode.Bots ? settings.Bots : 0,
-            BotsFillUp = settings.BotsFillUp,
+            Bots = !mode.Bots ? 0 : ownBots ?? settings.Bots,
+            BotsFillUp = settings.BotsFillUp && ownBots is null,
             BotSkill = settings.BotSkill,
             KillLimit = settings.KillLimit,
             TimeLimitSeconds = settings.TimeLimitSeconds,
