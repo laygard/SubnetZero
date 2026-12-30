@@ -31,12 +31,12 @@ public sealed class GlassFracture
         float turn = Next() * MathF.Tau;
         for (int k = 0; k < Rays; k++)
         {
-            float angle = turn + ((k + ((Next() - 0.5f) * 0.62f)) * MathF.Tau / Rays);
+            float angle = turn + ((k + ((Next() - 0.5f) * 0.8f)) * MathF.Tau / Rays);
             for (int j = 0; j < m_RingCount; j++)
             {
                 // Rays are nearly straight, rings are not.
-                float drift = (Next() - 0.5f) * 0.07f;
-                float radius = m_Rings[j] * (j == m_RingCount - 1 ? 1.1f : 0.8f + (Next() * 0.4f));
+                float drift = (Next() - 0.5f) * 0.1f;
+                float radius = m_Rings[j] * (j == m_RingCount - 1 ? 1.1f : 0.72f + (Next() * 0.56f));
                 m_Net[k, j] = m_Hit + (new Vector2(MathF.Cos(angle + drift), MathF.Sin(angle + drift)) * radius);
             }
         }
@@ -86,7 +86,7 @@ public sealed class GlassFracture
                     Add(m_Net[k, j], m_Net[k, j + 1], strength);
                 }
 
-                if (Next() < (j < 3 ? 0.9f : 0.75f - (j * 0.09f)))
+                if (Next() < (j < 2 ? 0.85f : j == 2 ? 0.6f : 0.4f - (j * 0.045f)))
                 {
                     Add(m_Net[k, j], m_Net[(k + 1) % Rays, j], strength * 0.8f);
                 }
@@ -113,7 +113,7 @@ public sealed class GlassFracture
             for (int i = 0; i < shard.Length; i++)
             {
                 Vector2 a = shard[i], b = shard[(i + 1) % shard.Length];
-                if (SideOf(a, b) is not Vector2 side || (b - a).Length() < 0.012f || Next() > (side.Y < 0 ? 0.85f : side.Y > 0 ? 0.5f : 0.66f))
+                if (SideOf(a, b) is not Vector2 side || (b - a).Length() < 0.012f || Next() > (side.Y < 0 ? 0.92f : side.Y > 0 ? 0.62f : 0.78f))
                 {
                     continue;
                 }
@@ -121,7 +121,7 @@ public sealed class GlassFracture
                 // The tip is where the cracks met, or a bit closer if the piece broke once more.
                 Vector2 foot = (a + b) / 2;
                 Vector2 far = shard.MaxBy(point => -Vector2.Dot(point - foot, side));
-                float height = Math.Min(-Vector2.Dot(far - foot, side), 0.05f + ((b - a).Length() * 1.7f)) * (0.35f + (Next() * 0.65f));
+                float height = Math.Min(-Vector2.Dot(far - foot, side), 0.05f + ((b - a).Length() * 1.7f)) * (0.5f + (Next() * 0.5f));
                 Vector2 tip = foot + ((far - foot) * Math.Clamp(height / Math.Max(0.001f, -Vector2.Dot(far - foot, side)), 0, 1));
                 if (height > 0.008f)
                 {

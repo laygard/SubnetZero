@@ -167,6 +167,7 @@ public sealed partial class WorldView : Node3D
         m_Assets = assets;
         m_GameMap = map;
         m_Breaks = null;
+        m_Glass = null;
         ClearField();
         m_Map.QueueFree();
         m_Map = new Node3D();
@@ -232,6 +233,7 @@ public sealed partial class WorldView : Node3D
 
         m_Breaks = new WallBreaks(map, model.Walls, model.Surfaces, id => assets.Wall(id, map.Light.Wet));
         m_Map.AddChild(m_Breaks);
+        AddGlass(map, model);
         job.Finish(WeightOfModel);
         yield return LoadStep.Next;
         ShowNightThings();
@@ -257,6 +259,13 @@ public sealed partial class WorldView : Node3D
             samples.GlobalTransform = eye.TranslatedLocal(new Vector3(0, 0, -1));
         }
 
+        Node3D? glass = m_Glass?.CreateSamples();
+        if (glass is not null)
+        {
+            m_Map.AddChild(glass);
+            glass.GlobalPosition = eye * new Vector3(0, 0, -1);
+        }
+
         m_Impacts.ShowSamples(eye * new Vector3(0, 0, -1));
         for (int i = 0, shown = 0; i < pictures; i++)
         {
@@ -273,6 +282,7 @@ public sealed partial class WorldView : Node3D
         }
 
         samples?.QueueFree();
+        glass?.QueueFree();
         m_Impacts.HideSamples();
     }
 

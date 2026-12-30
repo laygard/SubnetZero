@@ -59,7 +59,8 @@ public sealed partial class GameServer
         }
     }
 
-    private void HurtPane(int index, float points, Vector2 place, Vector3 direction)
+    /// <param name="place">-1 to 1 from the middle to the edges.</param>
+    public void HurtPane(int index, float points, Vector2 place, Vector3 direction)
     {
         if (m_Panes.Hurt(index, points))
         {
