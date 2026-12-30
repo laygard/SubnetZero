@@ -1,0 +1,9 @@
+{
+  "id": "base:hills_photo",
+  "surface": "grass",
+  "albedo": "assets/textures/hills_photo_albedo.ktx2",
+  "normal": "assets/textures/hills_photo_normal.ktx2",
+  "orm": "assets/textures/hills_photo_orm.ktx2",
+  "meters": 90,
+  "worn": "base:hills_rock_photo"
+}

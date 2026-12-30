@@ -6,7 +6,7 @@
   "looks": {
     "base:asphalt": "base:asphalt_photo", "base:floor": "base:floor_photo", "base:brick": "base:brick_photo", "base:concrete": "base:concrete_photo",
     "base:plaster": "base:plaster_photo", "base:stucco": "base:stucco_photo", "base:sand": "base:sand_photo", "base:metal": "base:metal_photo",
-    "base:cladding": "base:cladding_photo", "base:setts": "base:setts_photo", "base:crate": "base:planks_photo", "wear": "base:wear_photo"
+    "base:cladding": "base:cladding_photo", "base:setts": "base:setts_photo", "base:crate": "base:planks_photo", "leaves": "base:leaves_photo", "cloth": "base:cloth_photo", "wear": "base:wear_photo"
   },
   "overlays": [
     {"look": "base:road_hole_1", "position": [5.5, 0, 9.5], "size": [3.4, 0.85], "yaw": 20},
@@ -186,7 +186,10 @@
     {"model": "assets/details/road_barrier.glb", "position": [-26.6, 0, 12.0], "yaw": 90},
     {"model": "assets/details/road_barrier.glb", "position": [-26.56, 0, 13.62], "yaw": 93},
     {"model": "assets/details/road_barrier.glb", "position": [-26.6, 0, 15.24], "yaw": 90},
-    {"model": "assets/details/covered_car.glb", "position": [-6.2, 0, -37.1], "yaw": 91}
+    {"model": "assets/details/covered_car.glb", "position": [-6.2, 0, -37.1], "yaw": 91},
+    {"model": "assets/details/dumpster.glb", "position": [29.5, 0, 21.5], "yaw": -70},
+    {"model": "assets/details/cement_mixer.glb", "position": [-27.5, 0, -17.5], "yaw": 60},
+    {"model": "assets/details/pallet_truck.glb", "position": [11.5, 0, -26.5], "yaw": 25}
   ],
   "boxes": [
     {"center": [-23.5, -0.5, 0], "size": [1, 1, 48], "material": "base:concrete", "visible": false},

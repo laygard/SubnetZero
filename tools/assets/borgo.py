@@ -11,6 +11,7 @@ import sys
 import numpy as np
 
 import fischerdorf as harbour
+import houses as surroundings
 import map_edges as edges
 import map_kit as kit
 import scars
@@ -20,6 +21,8 @@ from map_kit import WOOD, ground, mesh, random, shade
 from map_plan import Plan
 from map_scenery import PAVING, RUBBLE, SETTS, STUCCO, arch
 from wadi_parts import lay_face
+
+surroundings.CHIMNEY = STUCCO
 
 LOW, MIDDLE, HIGH = 0.0, 1.6, 3.2
 GALLERY, LOGGIA = 4.8, 6.4

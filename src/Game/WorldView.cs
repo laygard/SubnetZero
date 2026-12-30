@@ -322,6 +322,7 @@ public sealed partial class WorldView : Node3D
     {
         AddChild(m_Film);
         AddChild(m_WaterTint);
+        AddChild(m_HandLight);
         m_Environment = new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Sky,
@@ -392,7 +393,8 @@ public sealed partial class WorldView : Node3D
         m_Environment.AmbientLightEnergy = light.Ambient;
         m_Environment.FogLightColor = haze;
         m_Environment.FogDensity = 0.0016f * light.Haze;
-        m_Environment.VolumetricFogDensity = 0.009f * light.Haze;
+        // Only the higher levels have it. With more of it shadows would turn grey there, and one would see less than on the lower ones.
+        m_Environment.VolumetricFogDensity = 0.0045f * light.Haze;
         m_Environment.VolumetricFogAlbedo = haze.Lerp(Colors.White, 0.5f);
         SetBouncedLight();
     }

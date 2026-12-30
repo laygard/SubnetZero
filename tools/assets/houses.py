@@ -66,9 +66,13 @@ def glass_window(face, along, y, width, height, rng, near=True, distant=False, f
             face.decal(str(rng.choice(["streak_1", "streak_2"])), along + side * width * 0.46, y - 0.62, 0.4, 1.1, (206, 198, 184), rng.uniform(0.45, 0.85), 0.006, rng.random() < 0.5, "wear")
 
 
+# What chimneys are built of. Villages with plastered houses change it, that saves them a material.
+CHIMNEY = "base:brick"
+
+
 def chimney(x, z, foot, top, rng, tint=(255, 236, 222)):
-    """Brick chimney with a cap, two pots and soot."""
-    mesh.box((x - 0.32, foot, z - 0.26), (x + 0.32, top, z + 0.26), "base:brick", tint, 0, None, ("-y",))
+    """Chimney with a cap, two pots and soot."""
+    mesh.box((x - 0.32, foot, z - 0.26), (x + 0.32, top, z + 0.26), CHIMNEY, tint, 0, None, ("-y",))
     mesh.box((x - 0.4, top, z - 0.34), (x + 0.4, top + 0.1, z + 0.34), CONCRETE, (160, 154, 146), 0)
     for s in (-0.16, 0.16):
         mesh.lathe((x + s, top + 0.1, z), (0, 1, 0), [(0, 0.1), (rng.uniform(0.2, 0.42), 0.085)], ROOF, (190, 150, 130), 7)
