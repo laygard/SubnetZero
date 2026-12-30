@@ -701,12 +701,13 @@ public sealed class ModContent
         foreach (GameMap map in m_Maps.Values)
         {
             Check(map.Id, map.Light.Sky);
+            Check(map.Id, map.Lawn?.Picture);
             foreach (string model in map.Details.Select(detail => detail.Model).Distinct())
             {
                 Check(map.Id, model);
             }
 
-            if (map.Looks.Values.Concat(map.Overlays.Select(overlay => overlay.Look)).FirstOrDefault(id => !Materials.ContainsKey(id)) is string look)
+            if (map.Looks.Values.Concat(map.Overlays.Select(overlay => overlay.Look)).Concat(map.Lawn is null ? [] : [map.Lawn.Look]).FirstOrDefault(id => !Materials.ContainsKey(id)) is string look)
             {
                 throw new ModException($"{map.Id}: the material '{look}' does not exist");
             }

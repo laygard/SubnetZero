@@ -149,6 +149,11 @@ public sealed partial class WorldView : Node3D
 
     public static Vector3 ToGodot(System.Numerics.Vector3 value) => new(value.X, value.Y, value.Z);
 
+    /// <summary>Blades of grass for the map that is built next.</summary>
+    public List<(Vector2I Chunk, float[] Clumps)> Sown { get; set; } = [];
+
+    private GrassField? m_Grass;
+
     public override void _Ready()
     {
         SoundBank.PrepareOutput();
@@ -239,6 +244,15 @@ public sealed partial class WorldView : Node3D
         foreach (MapOverlay overlay in WorldSurface.IsPossible ? map.Overlays : [])
         {
             m_Map.AddChild(assets.Overlay(overlay));
+        }
+
+        m_Grass = null;
+        if (map.Lawn is MapLawn lawn && Sown.Count > 0)
+        {
+            m_Map.AddChild(m_Grass = assets.Grass(lawn, Sown));
+            m_Grass.SetQuality(quality);
+            Sown = [];
+            yield return LoadStep.Next;
         }
 
         const int detailsPerStep = 40;
@@ -402,6 +416,7 @@ public sealed partial class WorldView : Node3D
         if (m_Environment is not null)
         {
             WorldSurface.SetQuality(quality);
+            m_Grass?.SetQuality(quality);
             m_Film.Visible = quality >= 1;
             RenderingServer.DirectionalSoftShadowFilterSetQuality(quality switch
             {

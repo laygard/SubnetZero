@@ -177,7 +177,7 @@ public sealed partial class GameSession
         GameMap map = m_Client.Map.Original;
         Loca.Mods = content;
 
-        List<LoadWork> files = [assets.MapWork(map, model => m_NewModel = model), .. assets.TextureWork(map), .. assets.ModelWork(map.Details.Select(detail => detail.Model), ModAssets.PrepareDetail), .. assets.ModelWork(Enumerable.Range(0, m_Client.Decor.Count).Select(index => m_Client.Decor[index].Type.Model))];
+        List<LoadWork> files = [assets.MapWork(map, model => m_NewModel = model), .. assets.LawnWork(map, sown => m_World.Sown = sown), .. assets.TextureWork(map), .. assets.ModelWork(map.Details.Select(detail => detail.Model), ModAssets.PrepareDetail), .. assets.ModelWork(Enumerable.Range(0, m_Client.Decor.Count).Select(index => m_Client.Decor[index].Type.Model))];
         if (first)
         {
             // Loaded now, so that the picture does not stop when a weapon or a player appears for the first time.

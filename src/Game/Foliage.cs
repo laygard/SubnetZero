@@ -27,6 +27,9 @@ public static class Foliage
         #ifdef PICTURE
         uniform sampler2D albedo_map : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
         #endif
+        #ifdef RELIEF
+        uniform sampler2D normal_map : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
+        #endif
         // Largest way of a tip in meters
         uniform float swing = 0.03;
         uniform float through = 0.42;
@@ -85,41 +88,63 @@ public static class Foliage
             BACKLIGHT = color * vec3(0.9, 0.94, 0.62) * through;
             ROUGHNESS = 0.72;
             SPECULAR = 0.12;
+        #ifdef RELIEF
+            // Every leaf of the picture is turned its own way and catches the light alone. Models have no tangents, so they come
+            // from how the picture lies on the screen.
+            vec2 lean = texture(normal_map, UV).xy * 2.0 - 1.0;
+            vec3 along_x = dFdx(VERTEX);
+            vec3 along_y = dFdy(VERTEX);
+            vec2 uv_x = dFdx(UV);
+            vec2 uv_y = dFdy(UV);
+            float turned = sign(uv_x.x * uv_y.y - uv_x.y * uv_y.x);
+            vec3 right = (along_x * uv_y.y - along_y * uv_x.y) * turned;
+            vec3 down = (along_y * uv_x.x - along_x * uv_y.x) * turned;
+            right /= max(length(right), 0.0000001);
+            down /= max(length(down), 0.0000001);
+            NORMAL = normalize(NORMAL + (right * lean.x - down * lean.y) * 0.75);
+            ROUGHNESS = 0.55;
+            SPECULAR = 0.3;
+        #endif
         }
         """;
 
     /// <summary>Models are prepared by several threads at once while a map loads, so nobody touches this without the lock.</summary>
-    private static readonly Dictionary<(bool Picture, bool Weeds), Shader> m_Shaders = [];
+    private static readonly Dictionary<(bool Picture, bool Weeds, bool Relief), Shader> m_Shaders = [];
     private static readonly System.Threading.Lock m_ShadersLock = new();
 
     public static bool Knows(string name) => name is Leaves or Fronds or Weeds;
 
     /// <param name="twigs">Picture of the leaves.</param>
-    public static ShaderMaterial Create(string name, Texture2D? twigs)
+    /// <param name="relief">Normals of the single leaves on it, or null.</param>
+    public static ShaderMaterial Create(string name, Texture2D? twigs, Texture2D? relief = null)
     {
         // Without a picture everything would be a white rectangle, blades are drawn as they are.
         bool weeds = name == Weeds;
         bool picture = name != Fronds && twigs is not null;
-        var material = new ShaderMaterial { ResourceName = name, Shader = ShaderFor(picture, weeds) };
+        var material = new ShaderMaterial { ResourceName = name, Shader = ShaderFor(picture, weeds, picture && relief is not null) };
         if (picture)
         {
             material.SetShaderParameter("albedo_map", twigs!);
+            if (relief is not null)
+            {
+                material.SetShaderParameter("normal_map", relief);
+            }
         }
 
         material.SetShaderParameter("swing", weeds ? 0.012f : picture ? 0.03f : 0.045f);
         return material;
     }
 
-    private static Shader ShaderFor(bool picture, bool weeds)
+    private static Shader ShaderFor(bool picture, bool weeds, bool relief)
     {
         lock (m_ShadersLock)
         {
-            if (!m_Shaders.TryGetValue((picture, weeds), out Shader? shader))
+            if (!m_Shaders.TryGetValue((picture, weeds, relief), out Shader? shader))
             {
                 // Smooth edges come from the samples of MSAA, which only the two real renderers mix by opacity.
                 bool smooth = picture && RenderingServer.GetCurrentRenderingMethod() != "gl_compatibility";
-                string defines = (picture ? "#define PICTURE\n" : "") + (weeds ? "#define WEEDS\n" : "") + (smooth ? "#define SMOOTH_EDGES\n" : "");
-                m_Shaders[(picture, weeds)] = shader = new Shader { Code = Code.Replace("{0}", smooth ? ", alpha_to_coverage" : "").Replace("{1}", defines) };
+                string defines = (picture ? "#define PICTURE\n" : "") + (weeds ? "#define WEEDS\n" : "") + (relief ? "#define RELIEF\n" : "") + (smooth ? "#define SMOOTH_EDGES\n" : "");
+                m_Shaders[(picture, weeds, relief)] = shader = new Shader { Code = Code.Replace("{0}", smooth ? ", alpha_to_coverage" : "").Replace("{1}", defines) };
             }
 
             return shader;

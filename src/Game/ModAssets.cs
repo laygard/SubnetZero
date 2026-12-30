@@ -225,8 +225,8 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
                 if (!foliage.TryGetValue(name, out ShaderMaterial? material))
                 {
                     // Another picture of the twigs, laid out as the one in the model.
-                    Texture2D? twigs = name == Foliage.Leaves && content.Materials.GetValueOrDefault(look) is { Sheet: true } other ? Texture(other.Albedo) : null;
-                    foliage[name] = material = Foliage.Create(name, twigs ?? original?.AlbedoTexture);
+                    MaterialInfo? other = name == Foliage.Leaves && content.Materials.GetValueOrDefault(look) is { Sheet: true } sheet ? sheet : null;
+                    foliage[name] = material = Foliage.Create(name, Texture(other?.Albedo) ?? original?.AlbedoTexture, Texture(other?.Normal));
                 }
 
                 mesh.SetSurfaceOverrideMaterial(index, material);
@@ -234,8 +234,8 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
             else if (name == PaintedSurface.Name && original is not null)
             {
                 // The Compatibility renderer keeps the picture from the model.
-                MaterialInfo? sheet = WorldSurface.IsPossible ? content.Materials.GetValueOrDefault(look) : null;
-                mesh.SetSurfaceOverrideMaterial(index, worn ??= PaintedSurface.Create(Texture(sheet?.Albedo) ?? original.AlbedoTexture, Texture(sheet?.Normal), Texture(sheet?.Orm) ?? original.RoughnessTexture, Surface(map.LookOf(Bricks)), m_Stains));
+                MaterialInfo? painted = WorldSurface.IsPossible ? content.Materials.GetValueOrDefault(look) : null;
+                mesh.SetSurfaceOverrideMaterial(index, worn ??= PaintedSurface.Create(Texture(painted?.Albedo) ?? original.AlbedoTexture, Texture(painted?.Normal), Texture(painted?.Orm) ?? original.RoughnessTexture, Surface(map.LookOf(Bricks)), m_Stains));
             }
             else if (content.Materials.ContainsKey(look))
             {
