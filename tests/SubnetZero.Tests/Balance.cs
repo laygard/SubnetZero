@@ -17,7 +17,7 @@ internal static class Balance
     private const string Reference = "base:rifle_allround";
     private const int Bots = 8;
 
-    public static void Run(double minutes, string? file)
+    public static void Run(double minutes, string? file, string? only = null)
     {
         ModContent content = TestMatch.BaseContent;
         var lines = new List<string>
@@ -25,7 +25,7 @@ internal static class Balance
             "| Waffe | Preis | Schaden | Bis zum Kill auf 10 m | auf 30 m | Treffer der Bots | davon Kopf | Anteil der Kills gegen den Allrounder |",
             "|---|---:|---:|---:|---:|---:|---:|---:|",
         };
-        foreach (Weapon weapon in content.Weapons.All.Where(weapon => !weapon.IsGrenade).OrderBy(weapon => weapon.Class).ThenBy(weapon => weapon.MenuPosition))
+        foreach (Weapon weapon in content.Weapons.All.Where(weapon => !weapon.IsGrenade && (only is null || weapon.Id == only)).OrderBy(weapon => weapon.Class).ThenBy(weapon => weapon.MenuPosition))
         {
             string damage = weapon.Pellets > 1 ? $"{weapon.Pellets} × {weapon.Damage}" : $"{weapon.Damage}";
             string line = $"| {content.Text("de", weapon.NameKey)} | {weapon.Price} | {damage} | {Time(weapon, 10)} | {Time(weapon, 30)} |";
@@ -61,7 +61,7 @@ internal static class Balance
         // At a distance most of the pellets miss.
         double spread = Math.Tan(weapon.SpreadStanding * Math.PI / 180) * meters;
         double share = weapon.Pellets == 1 ? 1 : Math.Min(1, 0.6 * 1.1 / Math.Max(0.01, Math.PI * spread * spread));
-        double each = weapon.Damage * weapon.Pellets * share * Math.Pow(weapon.DamageKeptPer25m, meters / 25);
+        double each = weapon.Damage * weapon.Pellets * share * weapon.DamageShareAt(meters);
         int shots = (int)Math.Ceiling(100 / Math.Max(0.1, each));
         int reloads = weapon.Magazine > 0 ? (shots - 1) / weapon.Magazine : 0;
         double pause = weapon.Modes[0] == FireMode.Burst ? (((weapon.Burst - 1) * 60 / weapon.BurstRpm) + (60 / weapon.FireRateRpm)) / weapon.Burst : 60 / weapon.FireRateRpm;

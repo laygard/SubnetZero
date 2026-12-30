@@ -22,5 +22,9 @@
     {"kind": "block", "center": [0.63, 0.62, 0.82], "size": [0.3, 1.24, 1.141]},
     {"kind": "block", "center": [-0.63, 0.62, 0.82], "size": [0.3, 1.24, 1.141]},
     {"kind": "block", "center": [0.0, 0.495, -1.0], "size": [1.0, 0.13, 0.14]}
+  ],
+  "plates": [
+    {"kind": "small", "position": [0.0, 0.665, -1.44]},
+    {"kind": "small", "position": [-0.59, 1.1, 1.4], "rear": true, "tilt": 30}
   ]
 }

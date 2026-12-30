@@ -20,18 +20,21 @@ def slide(m, y0, y1, low, high, width, material, shoulder=0.004, rear=(-0.049, -
     return cut(item, *cutters)
 
 
-def pistol_grip(m, material, texture, top=0.0325, bottom=-0.088, lean=14.0, width=0.0302, depth=0.0465, y=-0.0105, neck=0.0246, tail=0.074, swell=0.0014, low_texture=0.0):
+def pistol_grip(m, material, texture, top=0.0325, bottom=-0.088, lean=14.0, width=0.0302, depth=0.0465, y=-0.0105, neck=0.0246, tail=0.074, swell=0.0014, low_texture=0.0, fingers=0.0):
     """Grip and rear end of the frame in one piece: it starts wide below the slide, runs in a curve around the web of the hand and is rough on all sides."""
     slope = math.tan(math.radians(lean))
     rows = [P(-0.0165, top, tail, neck, 0.0015, neck * 0.82, 0.004), P(-0.0158, top - 0.0075, tail - 0.0025, neck, 0.002, neck * 0.82, 0.0052), P(-0.0125, top - 0.0165, tail * 0.83, neck * 1.02, 0.003, neck * 0.82, 0.0085, -lean * 0.2), P(y - 0.0005, top - 0.029, depth * 1.075, neck * 1.08, 0.005, neck * 0.88, 0.0115, -lean * 0.55)]
     first = top - 0.045
-    for i in range(6):
-        t = i / 5
+    steps = 24 if fingers else 5
+    for i in range(steps + 1):
+        t = i / steps
         z = first + (bottom - first) * t
         full = width + swell * math.sin(math.pi * t)
         # The back is arched against the ball of the hand.
         arch = 0.0022 * math.sin(math.pi * min(1, t * 1.15))
-        rows.append(P(y - (first - z) * slope - arch / 2, z, depth + arch + 0.0012 * (t > 0.99), full * 0.86, 0.0062, full * 0.84, 0.0115, -lean))
+        # Hollows for three fingers with low ridges between them
+        hollow = fingers * (1 - math.cos(2 * math.pi * min(1.0, t / 0.93) * 3)) / 2
+        rows.append(P(y - (first - z) * slope - arch / 2 - hollow / 2, z, depth + arch - hollow + 0.0012 * (t > 0.99), full * 0.86, 0.0062, full * 0.84, 0.0115, -lean))
     item = column(rows, m[material], smooth=3, steps=4, cap=0.0006)
     if texture:
         paint(item, m[texture], lambda p, n: bottom + 0.009 < p.z < first + 0.004 - low_texture and abs(n.z) < 0.7, z=(bottom + 0.009, first + 0.004 - low_texture))
@@ -66,7 +69,7 @@ def automatic(m, name, y0=-0.058, y1=0.128, low=0.0322, high=0.0612, width=0.026
     body_ = body([S(-0.045, 0.024, 0.0328, w, 0.0015, w - 0.0008, 0.003), S(0.03, 0.0135, 0.0328, w, 0.0012, w - 0.001, 0.003), S(0.062, 0.0145, 0.0328, w, 0.0012, w - 0.001, 0.0025), S(0.068, 0.0175, 0.0328, w, 0.0012, w - 0.001, 0.0025), S(dust - 0.0055, 0.0185, 0.0328, w, 0.0012, w - 0.0016, 0.0025), S(dust, 0.0215, 0.0322, w - 0.002, 0.0012, w - 0.0055, 0.0025)], m[frame], steps=3)
     if slots:
         cut(body_, *[box((side * w / 2 * 1.04, 0.07 + (dust - 0.0545 - 0.07 + 0.056) / 2 + 0.0005, 0.0232), (0.0044, dust - 0.0665, 0.0034), None, 0.0) for side in (-1, 1)], *[box((0, y, 0.0178), (0.04, 0.0052, 0.0044), None, 0.0) for y in slots])
-    parts += [body_, tail(m, frame), pistol_grip(m, frame, texture, neck=w, **hand), trigger_set(0.0225, 0.0155, m, guard or frame, reach=0.0545, depth=0.0315, guard_width=0.0135, thick=0.0034, blade=blade)]
+    parts += [body_, tail(m, frame), pistol_grip(m, frame, texture, neck=w, **hand), trigger_set(0.0225, 0.0155, m, guard or frame, reach=0.0545, depth=0.0315, guard_width=0.0135, thick=0.0034, blade=blade, back=0.013)]
     # Magazine with its foot
     slope = math.tan(math.radians(lean))
     fy = -0.0105 - 0.0755 * slope - foot_drop * slope
@@ -92,8 +95,15 @@ def hammer(m, y=-0.052, z=0.04, material="park"):
 
 
 def pistol_standard(m):
-    """Service pistol with a steel slide on a polymer frame."""
-    return automatic(m, "pistol_standard") + [box((-0.0122, 0.08, 0.0277), (0.0008, 0.018, 0.0042), m["steel"], 0.0002)], (0, 0.1315, 0.0475), (-0.004, 0.0, -0.045)
+    """Start pistol of the attackers: square steel slide on a polymer frame, upright cuts for the fingers and hollows in front of the grip."""
+    parts = automatic(m, "pistol_standard", shoulder=0.0024, rear=(-0.0535, -0.0255), front=None, angle=0.0, count=9, slots=(0.104,), hand=dict(width=0.0302, depth=0.0478, lean=17.0, fingers=0.0021), sights=0.0058, chamber="blued")
+    # Blade in the trigger that must be pressed as well, plate in front of the dust cover, levers for taking it apart
+    parts += [plate([(0.0392, 0.0065), (0.0412, 0.0065), (0.0408, -0.0065), (0.0388, -0.0085), (0.0376, -0.004)], 0.0024, m["park"], 0.0005, 1), box((0, 0.1005, 0.0179), (0.0105, 0.024, 0.0006), m["steel"], 0.0002)]
+    for side in (-1, 1):
+        parts += [box((side * 0.0124, 0.0515, 0.0268), (0.0022, 0.0072, 0.0032), m["park"], 0.0005), body([S(-0.049, 0.0318, 0.0334, 0.0012, 0.0004), S(0.112, 0.0318, 0.0334, 0.0012, 0.0004)], m["dark"], cap=0.0003, x=side * 0.0122)]
+    # White frame around the notch of the rear sight
+    parts += [box((x, -0.0414, z), (w, 0.0007, h), m["white"], 0.0) for x, z, w, h in ((-0.0031, 0.0644, 0.0008, 0.0036), (0.0031, 0.0644, 0.0008, 0.0036), (0, 0.0624, 0.007, 0.0008))]
+    return parts, (0, 0.1315, 0.0475), (-0.004, 0.0, -0.045)
 
 
 def pistol_burst(m):
@@ -128,11 +138,20 @@ def pistol_dual(m, distance=0.34):
 
 
 def pistol_silenced(m):
-    """Grey slide, long sound tube and sights that look over it."""
-    axis = 0.0475
-    parts = automatic(m, "pistol_silenced", -0.056, 0.112, 0.0322, 0.0606, 0.0256, steel="grey", shoulder=0.0056, rear=(-0.048, -0.02), front=(0.08, 0.099), angle=14, count=8, port=(0.008, 0.044), dust=0.109, slots=(0.09, 0.1), barrel_to=0.126, bore_radius=0.0042, sights=0.0112, hand=dict(width=0.0298))
-    parts += [lathe([(0.112, 0.0071), (0.113, 0.0082), (0.119, 0.0082), (0.12, 0.0074)], axis, m["park"], sides=20), suppressor(0.119, 0.292, 0.0158, axis, m, "park", 0.0048)]
-    return parts, (0, 0.294, axis), (-0.004, 0.0, -0.045)
+    """Start pistol of the defenders: slide with wide slanted shoulders, outside hammer, lever on the left and a long plain sound tube."""
+    axis, y0, y1, low = 0.0475, -0.056, 0.112, 0.0322
+    parts = automatic(m, "pistol_silenced", y0, y1, low, 0.0612, 0.0272, steel="metal", texture="checker_dark", shoulder=0.0078, rear=(-0.048, -0.022), front=None, angle=16, count=8, port=(0.008, 0.045), dust=0.109, slots=(0.099,), barrel_to=0.126, bore_radius=0.0042, sights=0.0112, hand=dict(width=0.0306, depth=0.0482))
+    # Step along the slide: the lower half is thicker
+    for side in (-1, 1):
+        parts.append(body([S(-0.018, low + 0.0004, low + 0.0125, 0.0018, 0.0006), S(y1 - 0.004, low + 0.0004, low + 0.0125, 0.0018, 0.0006)], m["metal"], cap=0.0008, x=side * 0.0137))
+        parts.append(body([S(0.071, 0.0185, 0.0215, 0.0016, 0.0006), S(0.105, 0.0195, 0.0215, 0.0016, 0.0006)], m["polymer"], cap=0.0006, x=side * 0.0126))
+    parts += [hammer(m, -0.0535, 0.041), selector(-0.0335, 0.0255, 0.0132, m, 8, 0.0165)]
+    # Squared front of the trigger guard with ribs for the other hand
+    parts += [body([S(0.0705, -0.0125, 0.0165, 0.0132, 0.0022), S(0.0752, -0.0118, 0.0165, 0.0132, 0.0022)], m["polymer"], cap=0.001)] + [box((0, 0.0755, -0.0085 + i * 0.0036), (0.0112, 0.0012, 0.0016), m["polymer"], 0.0004, 0, 1) for i in range(6)]
+    # Thread with a protecting ring, then the tube: plain, two fine grooves, rough band at the back
+    tube_ = lathe([(0.1185, 0.0118), (0.1195, 0.0138), (0.1315, 0.0138), (0.1325, 0.0152), (0.1335, 0.0158), (0.1555, 0.0158), (0.156, 0.0151), (0.1575, 0.0151), (0.158, 0.0158), (0.284, 0.0158), (0.2845, 0.0151), (0.286, 0.0151), (0.2865, 0.0158), (0.2985, 0.0158), (0.301, 0.0138), (0.301, 0.0088), (0.2985, 0.0078), (0.2985, 0.0048), (0.27, 0.0048)], axis, m["park"], sides=56)
+    parts += [lathe([(0.112, 0.0071), (0.113, 0.0079), (0.1185, 0.0079), (0.119, 0.0072)], axis, m["steel"], sides=28), knurled([(0.1196, 0.0137), (0.1204, 0.0146), (0.1306, 0.0146), (0.1314, 0.0137)], axis, m["park"], teeth=40, depth=0.0006), tube_, number("pistol_silenced", 0.21, axis + 0.0001, 0.0046, 0.01585, m)]
+    return parts, (0, 0.3025, axis), (-0.004, 0.0, -0.045)
 
 
 def pistol_auto(m):

@@ -38,10 +38,13 @@ internal sealed partial class Tour
             self.Give("base:rifle_allround");
             model.Give("base:shield");
             self.Position = OpenPlace(self.Position);
-            main.Session!.Hud.Visible = false;
             model.Position = self.Position + (PlayerState.DirectionFromAngles(main.Session!.Client.SpawnYaw, 0) * ModelMeters);
         }));
-        Step(1, () => m_Poser!.Yaw = main.Session!.Client.SpawnYaw + MathF.PI);
+        Step(1, () =>
+        {
+            main.Session!.Hud.Visible = false;
+            m_Poser!.Yaw = main.Session.Client.SpawnYaw + MathF.PI;
+        });
         Around("front", 25);
         Around("side-left", 90);
         Around("side-right", -80);
@@ -64,6 +67,12 @@ internal sealed partial class Tour
         Step(0.3, () => m_Poser!.Buttons = InputButtons.Reload);
         Step(0.4, () => m_Poser!.Buttons = InputButtons.None);
         Around("reload", 150, 1.5f, 2);
+        Step(2.5, () => { });
+        Step(0.3, () => m_Poser!.Buttons = InputButtons.Fire);
+        Step(0.2, () => m_Poser!.Buttons = InputButtons.None);
+        Step(0.3, () => m_Poser!.Buttons = InputButtons.Reload);
+        Step(0.1, () => m_Poser!.Buttons = InputButtons.None);
+        Around("reload-front", 25);
         Step(2.5, () => { });
 
         // Shield and hits belong together at every size.

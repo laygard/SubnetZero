@@ -115,6 +115,7 @@ public sealed record KillClip
             if (player.Disguise is DisguiseMessage disguise)
             {
                 WriteVector(writer, disguise.Size);
+                writer.Write(disguise.Scale);
             }
 
             // The things stay the same most of the time, so every moment only says which of the sets it was.
@@ -216,7 +217,7 @@ public sealed record KillClip
         {
             ushort id = reader.UShort();
             string model = reader.Text();
-            DisguiseMessage? disguise = model.Length == 0 ? null : new DisguiseMessage(id, model, reader.Vector());
+            DisguiseMessage? disguise = model.Length == 0 ? null : new DisguiseMessage(id, model, reader.Vector(), reader.Float());
             var worn = new List<IReadOnlyList<WornMessage>> { Array.Empty<WornMessage>() };
             for (int sets = reader.Byte(); sets > 0 && !reader.Failed; sets--)
             {

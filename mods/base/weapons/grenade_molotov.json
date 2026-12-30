@@ -1,0 +1,28 @@
+{
+  "id": "base:grenade_molotov",
+  "nameKey": "weapon.grenade_molotov",
+  "class": "grenade",
+  "slot": 4,
+  "side": "attackers",
+  "counterpart": "base:grenade_fire",
+  "menuPosition": 8,
+  "price": 400,
+  "model": "assets/weapons/grenade_molotov.glb",
+  "damage": 28,
+  "armorPenetration": 1,
+  "fireRateRpm": 75,
+  "magazine": 1,
+  "range": 1,
+  "speedFactor": 1.0,
+  "loudness": 0.1,
+  "grenade": {
+    "effect": "fire",
+    "fuseSeconds": 1.5,
+    "throwSpeed": 16,
+    "radius": 3.4,
+    "durationSeconds": 7
+  },
+  "sounds": {
+    "shot": ["assets/sounds/weapons/grenade_molotov_shot_1.ogg", "assets/sounds/weapons/grenade_molotov_shot_2.ogg", "assets/sounds/weapons/grenade_molotov_shot_3.ogg"]
+  }
+}

@@ -216,7 +216,7 @@ public sealed partial class Hud : Control
 
         m_ModLines.Text = menuOpen || !playing ? "" : string.Join('\n', m_ModTexts.Values);
         m_ModLines.Visible = m_ModLines.Text.Length > 0;
-        m_Controls.Text = m_ControlsLeft > 0 && playing && client.Alive && !menuOpen ? Loca.Text(ControlsKey(client)) : "";
+        m_Controls.Text = m_ControlsLeft > 0 && playing && client.Alive && !client.State.Effects.Unarmed && !menuOpen ? Loca.Text(ControlsKey(client)) : "";
         m_Match.Show(client);
         ShowOwn(client, view, playing && killCam is null, menuOpen, ghost);
 

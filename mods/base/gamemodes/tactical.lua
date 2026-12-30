@@ -107,10 +107,10 @@ local bots = {}
 -- What bots buy: the first line for which there is enough money and which is lucky enough.
 local WISHES = {
     { money = 5700, chance = 0.2, "base:sniper_heavy", "base:sniper_auto", "base:sniper_auto_b", "base:mg_medium", "base:mg_heavy" },
-    { money = 3350, chance = 1, "base:rifle_heavy", "base:rifle_allround", "base:rifle_allround", "base:rifle_burst", "base:rifle_silenced", "base:rifle_scoped", "base:mg_light" },
+    { money = 3350, chance = 1, "base:rifle_heavy", "base:rifle_allround", "base:rifle_allround", "base:rifle_burst", "base:rifle_silenced", "base:rifle_scoped", "base:rifle_heavy_scoped", "base:mg_light" },
     { money = 2700, chance = 0.6, "base:rifle_budget", "base:rifle_budget_b", "base:rifle_burst", "base:sniper_light", "base:sniper_lever" },
     { money = 1900, chance = 0.65, "base:smg_compact", "base:smg_compact", "base:smg_cheap", "base:shotgun_pump", "base:shotgun_sawed", "base:shotgun_semi", "base:shotgun_auto", "base:smg_fast", "base:smg_silenced", "base:smg_large", "base:smg_piercing" },
-    { money = 1000, chance = 0.3, "base:pistol_revolver", "base:pistol_burst", "base:pistol_dual", "base:pistol_auto", "base:pistol_silenced" },
+    { money = 1000, chance = 0.3, "base:pistol_revolver", "base:pistol_burst", "base:pistol_dual", "base:pistol_auto" },
 }
 
 -- Rich teams buy rifles and armor, poor ones save or take something small.
@@ -134,7 +134,12 @@ function bots.shop(player)
     end
     if player:money() >= 1000 then try("base:vest_helmet") elseif player:money() >= 650 and money > 1500 then try("base:vest") end
     if player:team() ~= attackers and player:money() >= 400 and math.random(2) == 1 then try(KIT) end
-    if player:money() >= 300 and math.random(2) == 1 then try("base:grenade_frag") end
+    -- Fire instead of an explosion, not on top of it. It comes from a bottle on one side and from a grenade on the other.
+    if player:money() >= 600 and math.random(10) <= 3 then
+        if not try("base:grenade_molotov") then try("base:grenade_fire") end
+    elseif player:money() >= 300 and math.random(2) == 1 then
+        try("base:grenade_frag")
+    end
     if player:money() >= 200 and math.random(2) == 1 then try("base:grenade_flash") end
 end
 
@@ -254,6 +259,8 @@ local function start_half()
 end
 
 local function wait_for_players()
+    -- Also makes the teams equal, otherwise nobody would ever begin after a whole team has left.
+    match.apply_settings()
     reset_work()
     remove_charge()
     round = 0

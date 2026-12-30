@@ -249,6 +249,12 @@ public sealed partial class GameClient : IDisposable
     public float TickSeconds => 1f / Session.TickRate;
     public IReadOnlyList<RosterEntry> Roster { get; private set; } = [];
 
+    /// <summary>The team that attacks at the moment, 0 before the first list of players.</summary>
+    public byte AttackingTeam { get; private set; }
+
+    /// <summary>Whether this player may begin in a team. See <see cref="EnterWorld"/>.</summary>
+    public bool CanStartIn(byte team) => FirstTeam.IsOpen(Roster, Session.PlayerId, team, Session.Match?.Changed.Any(rule => rule.Id == "balance_teams" && rule.Value < 0.5) != true);
+
     /// <summary>Largest correction the server ever made to the predicted position, in meters. For tests and diagnostics.</summary>
     public float LargestCorrection { get; private set; }
 
@@ -630,7 +636,8 @@ public sealed partial class GameClient : IDisposable
     }
 
     /// <summary>The world is ready, the server may let this player in.</summary>
-    public void EnterWorld()
+    /// <param name="team">Where to begin, or 0 if the server should decide. If the team is closed by then, the server decides as well.</param>
+    public void EnterWorld(byte team = 0)
     {
         if (!CanBuildWorld)
         {
@@ -643,7 +650,7 @@ public sealed partial class GameClient : IDisposable
             m_Download.Playing = true;
         }
 
-        m_Reliable.Send(m_MessageWriter.Clear().Byte((byte)ClientMessageType.Ready));
+        m_Reliable.Send(m_MessageWriter.Clear().Byte((byte)ClientMessageType.Ready).Byte(team));
     }
 
     private void OnMessage(ServerMessage message)
@@ -651,7 +658,7 @@ public sealed partial class GameClient : IDisposable
         switch (message)
         {
             case RulesMessage rules:
-                m_Session = Session with { MapId = rules.MapId, MaxHealth = rules.MaxHealth, Movement = rules.Movement };
+                m_Session = Session with { MapId = rules.MapId, MaxHealth = rules.MaxHealth, Movement = rules.Movement, Match = rules.Match };
                 BannedWeapons = rules.Banned;
                 IsNight = rules.Night;
                 m_Shop = rules.Shop;
@@ -941,6 +948,7 @@ public sealed partial class GameClient : IDisposable
                 reader.UShort(), TextRules.Clean(reader.Text(), TextRules.MaxPlayerNameLength + 8), reader.Byte(), reader.UShort(), reader.UShort(), reader.UShort(), reader.Bool());
         }
 
+        byte attackers = reader.Byte();
         if (reader.Failed || tick < m_RosterTick)
         {
             return;
@@ -953,6 +961,7 @@ public sealed partial class GameClient : IDisposable
         }
 
         m_RosterParts[part] = entries;
+        AttackingTeam = attackers;
         if (m_RosterParts.Count == parts)
         {
             Roster = m_RosterParts.OrderBy(pair => pair.Key).SelectMany(pair => pair.Value).ToList();

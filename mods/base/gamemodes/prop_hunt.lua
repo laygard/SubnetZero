@@ -131,6 +131,8 @@ local function begin_round()
 end
 
 local function wait_for_players()
+    -- Also makes the teams equal, otherwise nobody would ever begin after a whole team has left.
+    match.apply_settings()
     if count(function(player) return player:team() == 1 end) > 0 and count(function(player) return player:team() == 2 end) > 0 then
         begin_round()
     elseif phase() ~= "waiting" then

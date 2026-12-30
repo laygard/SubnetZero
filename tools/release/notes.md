@@ -2,35 +2,55 @@
 
 **Deutsch**
 
-- Drei neue Maps: **Borgo**, eine italienische Stadt am Hang, **Güterhof** zwischen den Gleisen und **Pegelturm**
-- **Steigendes Wasser** im Pegelturm: Schwimmen, tauchen oder schnell die Treppe hoch, die Sirene warnt vorher
-- **Wände sprengen**: An festen Stellen reißen Explosionen erst ein Guckloch und dann einen Durchgang auf
-- **Glas splittert** in Fenstern und Autos, Kugeln gehen durch Holzkisten
-- **Acht neue Gebäude zum Hineingehen** in Kraftwerk, Fischerdorf, Karawanserei und Wadi. Räume sind eingerichtet und beleuchtet
-- **Neue Grafik auf allen Maps**: fotografierte Oberflächen, echter Stoff, dichtere Bäume und im Freibad Rasen aus einzelnen Halmen
-- **Neue Klänge** aus echten Aufnahmen: Schritte je nach Boden, Landungen, Glas, Schild und Einschläge
-- Kill-Cam zeigt Entfernung und Restleben des Schützen
-- Realistischere Fahrzeuge, Nahkampfwaffen, Gegenstände und Hühner
-- Hülsen, Trümmer, Scherben, Einschusslöcher und Blutflecken lassen sich einzeln abschalten
-- Flaggen-Bots greifen alle an, wenn lange kein Punkt fällt
-
-Das Spiel ist jetzt rund 700 MB groß, weil die Oberflächen viel feiner sind. Beim allerersten Start kann das Laden etwas dauern, weil die Grafik einmal vorbereitet wird. Danach geht es schneller.
+- **Neue Figuren**: fünf Verteidiger mit eigener Ausrüstung und vier maskierte Angreifer, in jedem Team sieht jeder anders aus
+- **Eigene Waffen je Seite**: Angreifer und Verteidiger haben eigene Startpistolen, Maschinenpistolen, Gewehre und Scharfschützengewehre, zwölf davon neu gebaut nach bekannten Vorbildern. Neu sind die Lynx R8 mit Zielfernrohr und die Brandflasche. Fertige Ausrüstungen nehmen immer die Waffen der eigenen Seite
+- **Schaden nach Entfernung**: Schrotflinten und Nahkampfwaffen sind aus der Nähe stärker, Pistolen und Maschinenpistolen lassen in der Ferne deutlich nach
+- **Spiel erstellen in drei Schritten**: erst Modus und Map in beliebiger Reihenfolge, dann nur die Einstellungen, die dazu passen
+- **Spiel suchen**: Neben der Liste stehen Bild der Map, Modus, Bots und die geänderten Regeln, beim Laden noch einmal
+- **Beim Beitreten** bleiben die Infos stehen, bis du OK drückst, danach wählst du Terror, Anti-Terror oder Automatisch
+- **Teams gleichen sich aus**, wenn jemand geht. Das lässt sich in den Regeln abschalten
+- **Power-ups mit Fragezeichen und neue Flüche**: Huhn, Riesenhuhn, Turbo, Glatteis, Hüpfzwang und Zielscheibe
+- **Bots**: weniger Kopfschüsse, weniger und ungenauere Granaten, leichte und mittlere reagieren später
+- **Grafikmenü**: Jeder Teil des Bildes lässt sich einzeln einstellen, die Qualität stellt weiter alles auf einmal ein. Neu sind auch Kontaktschatten, ab Werk aus
+- **Mehr Bilder pro Sekunde mit FSR 2.2 und FSR 1**, auf Grafikkarten aller Hersteller
+- **Weniger Grafikspeicher**: Kleinere Texturen gelten jetzt auch für Gegenstände und Figuren
+- **Echtere Maps**: Bäume und Häuser in der Ferne, verwitterte Holzzäune, wärmere Farben im Wadi, runde Fässer, Tanks und Rohre
+- **Fahrzeuge** haben deutsche Kennzeichen aus Hannover und Umgebung, jedes ein anderes
+- **Räume**: Lampen werfen ab „Hoch“ Schatten, mehr Einrichtung in Büro und Pausenraum
+- **Hände**: neue Handschuhe, und die Finger schließen sich bei jeder Waffe um Griff, Vorderschaft und Magazin
+- **Mündungsfeuer und Explosionen**: jede Waffenart blitzt anders, Läufe rauchen nach langem Feuer, Explosionen haben Feuerball, Rauch und Staub je nach Boden
+- **Gesprengte Wände**: Blech reißt und biegt sich, Bretter brechen an verschiedenen Stellen
+- **Schild**: Beim Nachladen geht er zur Seite und schützt nicht, und du läufst langsamer. `H` bricht ab und hebt ihn wieder
+- Explosionen lassen auch Fenster um die Ecke reißen
+- Ein seltener Absturz in Godot selbst, der jede ältere Version treffen konnte, ist behoben
+- Wer beim Beitreten Mods vom Host lädt, sieht auf dem Ladebildschirm wieder den Fortschritt
+- Streifen, Schmutz und Einschläge liegen richtig unter Wasser
 
 **English**
 
-- Three new maps: **Borgo**, an Italian hill town, **Freight yard** between the railway tracks, and the **Water Tower**
-- **Rising water** in the Water Tower: swim, dive or run up the stairs, a siren warns you first
-- **Blast through walls**: at fixed places explosions first open a peephole and then a way through
-- **Glass shatters** in windows and cars, bullets go through wooden crates
-- **Eight new buildings to enter** in the power plant, fishing village, caravanserai and Wadi. Rooms have furniture and lamps
-- **New graphics on every map**: photographed surfaces, real cloth, denser trees, and a pool lawn made of single blades
-- **New sounds** from real recordings: steps for every ground, landings, glass, shield and impacts
-- The kill cam shows the distance and the health the shooter had left
-- More realistic vehicles, melee weapons, objects and chickens
-- Cases, debris, shards, bullet holes and blood stains can be turned off one by one
-- All flag bots attack when nobody has scored for a long time
-
-The game now takes about 700 MB because the surfaces are much finer. Loading can take a while at the very first start, because the graphics are prepared once. After that it is faster.
+- **New characters**: five defenders with gear of their own and four masked attackers, everybody in a team looks different
+- **Weapons for each side**: attackers and defenders have their own start pistols, submachine guns, rifles and sniper rifles, twelve of them built again after well-known models. New are the scoped Lynx R8 and the fire bottle. Loadouts always take the weapons of your own side
+- **Damage by distance**: shotguns and melee weapons are stronger up close, pistols and submachine guns fade clearly far away
+- **Create a game in three steps**: mode and map in any order, then only the settings that belong to them
+- **Find a game**: next to the list you see the picture of the map, mode, bots and the changed rules, and again while loading
+- **While joining** the information stays until you press OK, then you choose terror, counter-terror or automatic
+- **Teams even out** when somebody leaves. The rules can turn that off
+- **Power-ups with a question mark and new curses**: chicken, giant chicken, turbo, black ice, forced hopping and target
+- **Bots**: fewer headshots, fewer and less exact grenades, easy and medium ones react later
+- **Graphics menu**: every part of the picture has its own setting, the quality still sets everything at once. Contact shadows are new as well, off at first
+- **More frames per second with FSR 2.2 and FSR 1**, on graphics cards of all makers
+- **Less graphics memory**: smaller textures now also apply to objects and characters
+- **More realistic maps**: trees and houses far away, weathered wooden fences, warmer colours in the Wadi, round barrels, tanks and pipes
+- **Vehicles** carry German number plates from Hanover and around it, each a different one
+- **Rooms**: lamps throw shadows from "High" on, more furniture in the office and the break room
+- **Hands**: new gloves, and the fingers close around grip, fore-end and magazine of every weapon
+- **Muzzle flashes and explosions**: every kind of weapon flashes differently, barrels smoke after long fire, explosions have a fireball, smoke and dust that fit the ground
+- **Blasted walls**: sheet metal tears and bends, boards break at different places
+- **Shield**: while reloading it goes to the side and covers nothing, and you walk slower. `H` breaks off and raises it again
+- Explosions also crack windows around the corner
+- A rare crash in Godot itself, which could hit every older version, is fixed
+- Whoever loads mods from the host while joining sees the progress again on the loading screen
+- Stripes, dirt and bullet marks lie correctly below the water
 
 ## Download
 

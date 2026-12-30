@@ -72,6 +72,9 @@ public sealed record SessionInfo(
     int TickRate, int SnapshotEveryTicks, int MaxHealth, MovementSettings Movement)
 {
     public bool HasTeams => Teams == 2;
+
+    /// <summary>What the host has set. Null if the server does not tell it.</summary>
+    public MatchInfo? Match { get; init; }
 }
 
 internal static class MessageFormat
@@ -159,7 +162,7 @@ internal static class MessageFormat
         .Float(state.Modifiers.Speed).Float(state.Modifiers.Gravity).Float(state.Modifiers.Jump).Byte(state.Modifiers.AirJumps).Byte(state.AirJumpsUsed)
         .Byte(state.ActiveSlot).UShort(state.CooldownTicks).UShort(state.ReloadTicks).Float(state.RecoilShots).Byte(state.BurstLeft).UShort(state.SpinTicks)
         .Float(state.RecoilOffset.X).Float(state.RecoilOffset.Y).Float(state.RecoilGoal.X).Float(state.RecoilGoal.Y).Short(state.RecoilWait).Float(state.Heat).Float(state.AimShare)
-        .Float(state.ShieldRaised).Byte((byte)((state.ShieldLowered ? 1 : 0) | (state.ShieldKeyHeld ? 2 : 0) | (water ? 4 : 0)))
+        .Float(state.ShieldRaised).Byte((byte)((state.ShieldLowered ? 1 : 0) | (state.ShieldKeyHeld ? 2 : 0) | (water ? 4 : 0) | (state.ReloadWaits ? 8 : 0)))
         .Byte(state.Primary.Weapon).Short(state.Primary.Magazine).Short(state.Primary.Reserve).Byte(state.Primary.Mode)
         .Byte(state.Secondary.Weapon).Short(state.Secondary.Magazine).Short(state.Secondary.Reserve).Byte(state.Secondary.Mode)
         .Byte(state.Melee.Weapon).Byte((byte)state.Melee.Magazine)
@@ -175,7 +178,7 @@ internal static class MessageFormat
         {
             EffectValues values = state.Effects;
             writer.Float(values.Speed).Float(values.Gravity).Float(values.Jump).Float(values.Grip).Float(values.Spread).Float(values.Size)
-                .Byte((byte)((values.Inverted ? 1 : 0) | (values.Hopping ? 2 : 0) | (values.SingleShot ? 4 : 0))).Float(state.EyeLift);
+                .Byte((byte)((values.Inverted ? 1 : 0) | (values.Hopping ? 2 : 0) | (values.SingleShot ? 4 : 0) | (values.Unarmed ? 8 : 0))).Float(state.EyeLift);
         }
     }
 
@@ -211,7 +214,7 @@ internal static class MessageFormat
         state.AimShare = reader.Float();
         state.ShieldRaised = reader.Float();
         byte shield = reader.Byte();
-        (state.ShieldLowered, state.ShieldKeyHeld) = ((shield & 1) != 0, (shield & 2) != 0);
+        (state.ShieldLowered, state.ShieldKeyHeld, state.ReloadWaits) = ((shield & 1) != 0, (shield & 2) != 0, (shield & 8) != 0);
         state.Primary = new WeaponSlot(reader.Byte(), reader.Short(), reader.Short(), reader.Byte());
         state.Secondary = new WeaponSlot(reader.Byte(), reader.Short(), reader.Short(), reader.Byte());
         state.Melee = new WeaponSlot(reader.Byte(), reader.Byte(), 0);
@@ -231,7 +234,7 @@ internal static class MessageFormat
         {
             (float speed, float gravity, float jump, float grip, float spread, float size) = (reader.Float(), reader.Float(), reader.Float(), reader.Float(), reader.Float(), reader.Float());
             byte what = reader.Byte();
-            state.Effects = new EffectValues(speed, gravity, jump, grip, spread, size, (what & 1) != 0, (what & 2) != 0, (what & 4) != 0);
+            state.Effects = new EffectValues(speed, gravity, jump, grip, spread, size, (what & 1) != 0, (what & 2) != 0, (what & 4) != 0, (what & 8) != 0);
             state.EyeLift = reader.Float();
         }
 
@@ -249,6 +252,7 @@ internal static class MessageFormat
         writer.ULong(info.Token).UShort(info.PlayerId).Text(info.ServerName).Text(info.MapId).Text(info.ContentHash).Text(info.ModeId).Byte(info.Teams)
             .UShort((ushort)info.TickRate).Byte((byte)info.SnapshotEveryTicks).Int(info.MaxHealth);
         Write(writer, info.Movement);
+        info.Match?.Write(writer);
     }
 
     public static void Write(PacketWriter writer, MovementSettings movement) => writer
@@ -259,7 +263,7 @@ internal static class MessageFormat
     public static SessionInfo ReadSession(ref PacketReader reader) => new(
         reader.ULong(), reader.UShort(), TextRules.Clean(reader.Text(), TextRules.MaxServerNameLength), reader.Text(), reader.Text(), reader.Text(), reader.Byte(),
         reader.UShort(), reader.Byte(), reader.Int(),
-        ReadMovement(ref reader));
+        ReadMovement(ref reader)) { Match = MatchInfo.Read(ref reader) };
 
     public static MovementSettings ReadMovement(ref PacketReader reader) => new MovementSettings
     {

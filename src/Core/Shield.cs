@@ -43,6 +43,9 @@ public sealed record ShieldInfo
     public float RaisedSpeed { get; init; } = 0.72f;
     public float LoweredSpeed { get; init; } = 0.9f;
 
+    /// <summary>While the weapon beside it is reloaded. The shield hangs at the side meanwhile, because that needs both hands.</summary>
+    public float ReloadSpeed { get; init; } = 0.55f;
+
     /// <summary>Shooting with one hand past a shield is less accurate.</summary>
     public float RaisedSpread { get; init; } = 1.4f;
 
@@ -56,7 +59,7 @@ public sealed record ShieldInfo
     {
         Width: > 0.05f and <= 3, Height: > 0.05f and <= 3, Thickness: > 0 and <= 0.5f, WindowWidth: >= 0, WindowHeight: >= 0, WindowBelowTop: >= 0,
         WindowHealth: >= 1 and <= short.MaxValue, Distance: >= 0.1f and <= 2, Left: >= -1 and <= 1, LoweredLeft: >= -2 and <= 2, LoweredAbove: >= 0 and <= 2,
-        LoweredTurn: >= -180 and <= 180, RaiseSeconds: >= 0 and <= 5, RaisedSpeed: > 0 and <= 2, LoweredSpeed: > 0 and <= 2, RaisedSpread: >= 1 and <= 10,
+        LoweredTurn: >= -180 and <= 180, RaiseSeconds: >= 0 and <= 5, RaisedSpeed: > 0 and <= 2, LoweredSpeed: > 0 and <= 2, ReloadSpeed: > 0 and <= 2, RaisedSpread: >= 1 and <= 10,
         BlastShare: >= 0 and <= 1, Push: >= 0 and <= 30,
     };
 
@@ -161,22 +164,37 @@ public static class ShieldHandling
         bool held = input.Buttons.HasFlag(InputButtons.Shield);
         if (Of(state, weapons) is not ShieldInfo info)
         {
-            (state.ShieldRaised, state.ShieldLowered, state.ShieldKeyHeld) = (0, false, held);
+            (state.ShieldRaised, state.ShieldLowered, state.ShieldKeyHeld, state.ReloadWaits) = (0, false, held, false);
             return;
         }
 
         if (held && !state.ShieldKeyHeld)
         {
-            state.ShieldLowered = !state.ShieldLowered;
+            if (IsReloading(state))
+            {
+                // Whoever wants the shield now gives up the reload for it, and does not start again before asking for it.
+                (state.ReloadTicks, state.ShieldLowered, state.ReloadWaits) = (0, false, true);
+            }
+            else
+            {
+                state.ShieldLowered = !state.ShieldLowered;
+            }
+        }
+        else if ((input.Buttons & (InputButtons.Reload | InputButtons.Fire)) != 0 || state.ShieldLowered || state.Active.Magazine > 0)
+        {
+            state.ReloadWaits = false;
         }
 
         state.ShieldKeyHeld = held;
         float step = 1 / MathF.Max(1, info.RaiseSeconds * tickRate);
-        state.ShieldRaised = Math.Clamp(state.ShieldRaised + (state.ShieldLowered ? -step : step), 0, 1);
+        state.ShieldRaised = Math.Clamp(state.ShieldRaised + (state.ShieldLowered || IsReloading(state) ? -step : step), 0, 1);
     }
 
-    internal static float SpeedFactor(in PlayerState state, WeaponCatalog weapons) =>
-        Of(state, weapons) is ShieldInfo info ? info.LoweredSpeed + ((info.RaisedSpeed - info.LoweredSpeed) * state.ShieldRaised) : 1;
+    /// <summary>Both hands are at the weapon, so the shield covers nothing.</summary>
+    private static bool IsReloading(in PlayerState state) => state.ReloadTicks > 0;
+
+    internal static float SpeedFactor(in PlayerState state, WeaponCatalog weapons) => Of(state, weapons) is not ShieldInfo info ? 1
+        : IsReloading(state) ? info.ReloadSpeed : info.LoweredSpeed + ((info.RaisedSpeed - info.LoweredSpeed) * state.ShieldRaised);
 
     internal static float SpreadFactor(in PlayerState state, WeaponCatalog weapons) =>
         Of(state, weapons) is ShieldInfo info ? 1 + ((info.RaisedSpread - 1) * state.ShieldRaised) : 1;

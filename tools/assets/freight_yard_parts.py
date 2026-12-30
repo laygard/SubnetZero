@@ -25,7 +25,7 @@ def cuts(a0, a1, y0, y1, holes):
             continue
         middle, y = (a + b) / 2, y0
         for _, _, low, high in sorted((h for h in holes if h[0] < middle < h[1]), key=lambda h: h[2]):
-            if low - y > 0.02:
+            if min(low, y1) - y > 0.02:
                 yield a, b, y, min(low, y1)
             y = max(y, high)
         if y1 - y > 0.02:
@@ -176,9 +176,9 @@ def carton(low, high, tint):
 
 
 def shelf(plan, x0, z0, x1, z1, high=2.8):
-    """Rack for pallets, full of goods on both sides. A dark core closes it."""
+    """Rack for pallets, full of goods on both sides. A core of sheet metal closes it."""
     plan.hidden((x0, 0, z0), (x1, high, z1), "base:cover")
-    mesh.box((x0 + 0.05, 0, z0 + 0.13), (x1 - 0.05, high - 0.1, z1 - 0.13), METAL, (46, 44, 42), 0, 2.4)
+    mesh.box((x0 + 0.05, 0, z0 + 0.13), (x1 - 0.05, high - 0.1, z1 - 0.13), METAL, (92, 92, 88), 0, 2.4)
     count = max(1, round((x1 - x0) / 2.75))
     levels = (0.12, 1.02, 1.95)
     for i in range(count + 1):
@@ -195,21 +195,25 @@ def shelf(plan, x0, z0, x1, z1, high=2.8):
         for level, y in enumerate(levels):
             room, x, luck = (0.76, 0.8, 0.8)[level], a, random.random()
             while x < b - 0.3:
-                wide = min(random.uniform(0.42, 0.95), b - 0.1 - x)
+                wide = min(random.uniform(0.42, 0.95 if luck < 0.66 else 0.72), b - 0.1 - x)
                 if wide < 0.28:
                     break
-                deep, tall = random.uniform(0.02, 0.1), room * random.uniform(0.55, 1.0)
-                low, top = np.array((x, y, z0 + deep)), np.array((x + wide - 0.02, y + tall, z1 - random.uniform(0.02, 0.1)))
+                deep, tall = random.uniform(0.01, 0.06), room * random.uniform(0.55, 1.0)
+                low, top = np.array((x, y, z0 + deep)), np.array((x + wide - 0.02, y + tall, z1 - random.uniform(0.01, 0.06)))
                 if luck < 0.66:
                     carton(low, top, shade(CARD[int(random.integers(0, 4))], random.uniform(0.85, 1.05)))
                 elif luck < 0.86:
                     wadi_parts.box_of_boards(low, top, shade(WOODS[int(random.integers(0, 4))], random.uniform(0.8, 1)), random)
                 else:
-                    r = min(0.29, wide / 2 - 0.02)
-                    for z in (z0 + r + 0.03, z1 - r - 0.03):
-                        tint = ((58, 92, 128), (170, 62, 48), (88, 110, 84))[int(random.integers(0, 3))]
-                        mesh.lathe((x + r, y, z), (0, 1, 0), [(0, r), (0.03, r), (0.04, r * 0.96), (room * 0.5, r * 0.96), (room * 0.52, r), (room * 0.55, r * 0.96), (room * 0.94, r * 0.96), (room * 0.98, r)], METAL, tint, 14, exact=True)
-                x += wide + random.uniform(0, 0.05)
+                    # Steel boxes with a lid. Whole drums would need more depth than a rack that stops shots at its front may have
+                    tint = shade(((58, 92, 128), (150, 66, 50), (88, 110, 84), (126, 128, 124))[int(random.integers(0, 4))], random.uniform(0.85, 1.1))
+                    lid = np.array((low[0], top[1] - 0.05, low[2]))
+                    mesh.box(low + (0.012, 0, 0.012), top - (0.012, 0.05, 0.012), METAL, tint, 0.012, 0.8)
+                    mesh.box(lid, top, METAL, shade(tint, 0.82), 0.008, 0.8)
+                    for z, out in ((low[2], -1), (top[2], 1)):
+                        middle = (low[0] + top[0]) / 2
+                        mesh.box((middle - 0.05, top[1] - 0.09, z - 0.008), (middle + 0.05, top[1] - 0.02, z + 0.008), METAL, (150, 152, 150), 0)
+                x += wide + random.uniform(0.01, 0.07)
 
 
 def pallet(x0, z0, x1, z1, y=0.0):

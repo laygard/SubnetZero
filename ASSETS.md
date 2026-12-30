@@ -9,11 +9,13 @@ Source and license of every file that is not code.
 | `tools/assets/motion.npz` | Mesh2Motion | https://github.com/Mesh2Motion/mesh2motion-app, commit `342da14956893dab0d2a4687588c2ce09f423e01`, details below | CC0 |
 | `mods/base/maps/*.json`, `mods/base/decor/*.json` | SubnetZero | made for this project | CC0 |
 | `src/Game/title.jpg`, `src/Game/logo.png` | SubnetZero | made for this project, rendered from our own models. The letters of the logo are drawn with the font Anton (OFL) | CC0 |
+| `src/Game/effects/*.png` | Unity Technologies, Kenney, adapted by SubnetZero | see "Fire and smoke" | CC0 |
 | `src/Game/anton.ttf` | The Anton Project Authors | https://github.com/google/fonts/tree/main/ofl/anton, license in `src/Game/anton-OFL.txt` | SIL Open Font License 1.1 |
+| `mods/base/assets/vehicles/plates_*.ktx2`, `plates.json` | SubnetZero, letters and digits: Gutenberg Labo | drawn by `tools/assets/number_plates.py`. The signs come from the fonts GL-Nummernschild-Mtl and GL-Nummernschild-Eng, https://github.com/Gutenberg-Labo/GL-Nummernschild. The seal is an own drawing without a real coat of arms, all numbers are invented | Fonts: "Unlimited permission is granted to use, copy, and distribute it, with or without modification, either commercially and noncommercially." Rest: CC0 |
 | `mods/fun/assets/**` | SubnetZero | made for this project with `tools/assets` | CC0 |
 | `mods/examples/*/assets/**`, `mods/examples/example_map/maps/*.json` | SubnetZero | made for this project with `tools/assets` | CC0 |
 
-Models, textures and animations come from the scripts in `tools/assets` (Blender and Python), no external sources were used, except for the photographed surfaces, the sky and the small scanned things from Poly Haven, the bodies and the movement of the figures, the shots of the firearms, the steps, the breaking glass and most other sounds, see below. This includes the maps `power_plant.glb`, `freibad.glb`, `karawanserei.glb`, `fischerdorf.glb`, `wadi.glb`, `pegelturm.glb`, `borgo.glb` and `freight_yard.glb` with their signs, markings and leaves (scripts of the same names, `decals.py`, `scars.py`): the layouts are own designs, all symbols are generic and drawn by the script, no font is used. The two patches on the clothes of the figures (a fox and a tower) are own inventions as well, drawn by `emblems.py`. The chick and the feather come from `props_animals.py`, the three hens from an AI-made model, see "Models made by AI". Special weapons, what falls out of weapons and the sounds of the mod "fun" are calculated, by `tools/assets/weapon_sounds.py` and `sounds.py`. These contain no recordings. Fonts of the menus come from the operating system.
+Models, textures and animations come from the scripts in `tools/assets` (Blender and Python), no external sources were used, except for the pictures of fire and smoke, the photographed surfaces, the sky and the small scanned things from Poly Haven, the bodies and the movement of the figures, the shots of the firearms, the steps, the breaking glass and most other sounds, see below. This includes the maps `power_plant.glb`, `freibad.glb`, `karawanserei.glb`, `fischerdorf.glb`, `wadi.glb`, `pegelturm.glb`, `borgo.glb` and `freight_yard.glb` with their signs, markings and leaves (scripts of the same names, `decals.py`, `scars.py`): the layouts are own designs, all symbols are generic and drawn by the script, no font is used. (The number plates of the vehicles are not part of the maps, see above.) The two patches on the clothes of the figures (a fox and a tower) are own inventions as well, drawn by `emblems.py`. The chick and the feather come from `props_animals.py`, the three hens from an AI-made model, see "Models made by AI". `gloves.py` calculates the gloves completely, shape and pictures: they contain no photo and no other model. Special weapons, what falls out of weapons and the sounds of the mod "fun" are calculated, by `tools/assets/weapon_sounds.py` and `sounds.py`. These contain no recordings. Fonts of the menus come from the operating system.
 
 ## Photographed surfaces, plants and things
 
@@ -26,6 +28,7 @@ All from [Poly Haven](https://polyhaven.com), CC0 ([license](https://polyhaven.c
 | `mods/base/assets/textures/road_*` | [AsphaltDamageSet001](https://ambientcg.com/a/AsphaltDamageSet001) from ambientCG, CC0 ([license](https://docs.ambientcg.com/license/)) | `photo_overlays.py` |
 | `mods/base/assets/textures/sky_clouds.ktx2` | [kloofendal_48d_partly_cloudy_puresky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) | `photo_sky.py` |
 | `mods/base/assets/textures/leaves_fine_*.ktx2` | [shrub_01](https://polyhaven.com/a/shrub_01), [shrub_03](https://polyhaven.com/a/shrub_03), [shrub_04](https://polyhaven.com/a/shrub_04), [jacaranda_tree](https://polyhaven.com/a/jacaranda_tree) | `photo_twigs.py` |
+| `mods/base/assets/textures/far_trees_*.ktx2` | [island_tree_01](https://polyhaven.com/a/island_tree_01), [island_tree_02](https://polyhaven.com/a/island_tree_02), [pine_tree_01](https://polyhaven.com/a/pine_tree_01), rendered from eight sides | `photo_far_trees.py` |
 | `mods/base/assets/textures/lawn_albedo.ktx2` | [grass_bermuda_01](https://polyhaven.com/a/grass_bermuda_01), [grass_medium_02](https://polyhaven.com/a/grass_medium_02) | `photo_lawn.py` |
 | `mods/base/assets/textures/boards_*.ktx2` | [brown_planks_09](https://polyhaven.com/a/brown_planks_09), the paint on them is calculated | `photo_boards.py` |
 | `mods/base/assets/details/*.glb` | [shrub_03](https://polyhaven.com/a/shrub_03), [dandelion_01](https://polyhaven.com/a/dandelion_01), [nettle_plant](https://polyhaven.com/a/nettle_plant), [utility_box_01](https://polyhaven.com/a/utility_box_01), [concrete_road_barrier](https://polyhaven.com/a/concrete_road_barrier) | `photo_objects.py` |
@@ -140,6 +143,19 @@ Commits of the copies: https://github.com/AnthonE/Gates `907e281edcfcb2e96b323cd
 | [Glass Break](https://freesound.org/people/unfa/sounds/221528/) | unfa | https://github.com/Leonxlnx/issen, commit `20b3fdd4a235d4bf1df8492d7f7a745d119418c3`, `audio/CREDITS.md` |
 | [Glass Shattering and Falling](https://freesound.org/people/221Beimesche/sounds/336425/) | 221Beimesche | the same |
 
+## Fire and smoke
+
+`tools/assets/effect_pictures.py` makes `src/Game/effects` from these files. Cells are cut out, resized and freed of dark edges. `muzzle.png` is composed from several of them.
+
+| Files | Source | Loaded from |
+|---|---|---|
+| `explosion.png`, `smoke.png`, `flames.png`, `fireball.png`, gas in `muzzle.png` | Explosion02HD, WispySmoke01, Flame02, FireBall01 and FireBall04 from [Free VFX image sequences and flipbooks](https://unity.com/blog/engine-platform/free-vfx-image-sequences-flipbooks) by Unity Technologies (Unity Labs Paris), released there under CC0 (seen 2026-12-30) | https://github.com/g0ddest/renethack, commit `9bde1b91693183640c6c5fecf904df451240a2c8`, `client/godot/art/cc0/unity-labs` |
+| tongues in `muzzle.png` | muzzle_01, 03, 04 and 05 from [Particle Pack](https://kenney.nl/assets/particle-pack) by Kenney, CC0 | https://github.com/Calinou/kenney-particle-pack, commit `ab7086639ee73be31abd87feb21bf1402d4e8144` |
+
+## Rifles after a high-poly model
+
+`rifle_heavy*`, `rifle_heavy_scoped*` and `rifle_budget*` in `mods/base/assets/weapons` start from the shapes of [High-poly AK-47](https://opengameart.org/content/high-poly-ak-47) by Lamoot, released as CC0 1.0 (file `highpoly_ak47.blend`, seen 2026-12-30). `tools/assets/weapons_wood_rifles.py` reduces them, turns faces around that look inwards, moves the front sight up to the line of the rear one and adds finishes, engraving, muzzles, scope mount and bore. Stock, handguard and magazine of `rifle_budget` are own parts. The source has no textures, and no maker, name or marking of a real product is part of our models. The sounds of `rifle_heavy_scoped` are made from those of `rifle_heavy` by `weapon_sound_variants.py`. All other firearms are own drawings.
+
 ## Body of the figures
 
 `tools/assets/human_prepare.py` makes `human.npz` from the free base mesh of MakeHuman. Only data that the project releases as CC0 1.0 is read (`LICENSE.md`, part C, and `LICENSE.ASSETS.md` there), all from the folder `src/mpfb/data`:
@@ -148,7 +164,7 @@ Commits of the copies: https://github.com/AnthonE/Gates `907e281edcfcb2e96b323cd
 - `targets/macrodetails/`: the shapes named in the script for sex, age, muscles and proportions.
 - `rigs/standard/rig.game_engine.json` and `weights.game_engine.json`: places of the bones and weights.
 
-The program code of MakeHuman and MPFB (GPL and AGPL) is not used and not part of this repository. Clothes and equipment of the figures are made for this project.
+The program code of MakeHuman and MPFB (GPL and AGPL) is not used and not part of this repository. It gives the figures their skeleton and the gloves their shape. The people themselves come from the models below, see "Models made by AI".
 
 ## Movement of the figures
 
@@ -164,8 +180,11 @@ The program code of MakeHuman and MPFB (GPL and AGPL) is not used and not part o
 
 ## Models made by AI
 
-These models were made with an AI and are published as CC0 1.0 by the site named here. `photo_hen.py` makes them small, colors them and cuts them into the parts that move.
+These models were made with an AI and are published as CC0 1.0 by the site named here. `photo_hen.py` makes the chickens small, colors them and cuts them into the parts that move. `figure_soldier.py` and `figure_civilian.py` give the people masks, other faces and colors, `figure_gear.py` adds the hats, goggles, night vision, headset and backpack of the defenders, which are our own, `figure_fit.py` puts everything onto our skeleton, `figure_pictures.py` stores the pictures once for all. Their gloves are our own, from `figures.py`.
 
 | File | Model | Source | License |
 |---|---|---|---|
 | `chicken_brown.glb`, `chicken_white.glb`, `chicken_black.glb` | Chicken (light version), AI-made | https://grab3d.com/models/animals/chicken/ | CC0 1.0 |
+| `characters/operator*.glb` and `operator*.ktx2`, vest in `raider.glb` and `raider_3.glb` (`raider*_vest_*.ktx2`) | Soldier (rigged), AI-made (Meshy) | https://grab3d.com/models/characters/soldier/ | CC0 1.0 |
+| `characters/raider.glb`, `raider_arms.glb`, `raider_3*.glb` with their `.ktx2`, bare arms in `operator_5*` | Man in T-Shirt and Jeans (rigged), AI-made (Meshy) | https://grab3d.com/models/characters/man-in-t-shirt/ | CC0 1.0 |
+| `characters/raider_2*.glb`, `raider_4*.glb` with their `.ktx2` | Hiker (rigged), AI-made (Meshy) | https://grab3d.com/models/characters/hiker/ | CC0 1.0 |

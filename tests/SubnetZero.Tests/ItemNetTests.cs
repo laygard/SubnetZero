@@ -26,7 +26,7 @@ internal static class ItemNetTests
         a.Client.Buy("base:knife");
         a.Client.Buy("nonsense");
         match.Run(0.3);
-        Check.That(a.Client.Own is { Money: 1300, Armor: 100, Helmet: true } && Holds(a) == "base:rifle_allround", $"{a.Client.Own}, {Holds(a)}");
+        Check.That(a.Client.Own is { Money: 1100, Armor: 100, Helmet: true } && Holds(a) == "base:rifle_allround", $"{a.Client.Own}, {Holds(a)}");
         List<string> notices = Notices(a);
         Check.That(notices.SequenceEqual(["shop.owned", "shop.no_money"]), string.Join(", ", notices));
         Check.That(match.Log.Count == 0, string.Join("\n", match.Log));
@@ -46,10 +46,22 @@ internal static class ItemNetTests
         TestPlayer b = match.Join("B");
         match.Run(0.5);
         Check.That(a.Client.IsAttacker == true && b.Client.IsAttacker == false, $"sides {a.Client.IsAttacker}, {b.Client.IsAttacker}");
+        foreach ((string attackers, string defenders) in new[] { ("base:rifle_heavy", "base:rifle_allround"), ("base:rifle_heavy_scoped", "base:rifle_scoped"), ("base:rifle_budget", "base:rifle_budget_b"), ("base:pistol_standard", "base:pistol_silenced"), ("base:smg_cheap", "base:smg_silenced"), ("base:shotgun_sawed", "base:shotgun_semi"), ("base:sniper_auto", "base:sniper_auto_b"), ("base:mg_light", "base:mg_medium"), ("base:grenade_molotov", "base:grenade_fire") })
+        {
+            Check.That(sided.Any(weapon => weapon.Id == attackers && weapon.Side == "attackers") && sided.Any(weapon => weapon.Id == defenders && weapon.Side == "defenders"), $"{attackers} against {defenders}");
+        }
+
+        string Pistol(TestPlayer player) => player.Client.Weapons.All[player.Client.State.Secondary.Weapon].Id;
+        Check.That(Pistol(a) == "base:pistol_standard" && Pistol(b) == "base:pistol_silenced", $"everybody starts with the own pistol: {Pistol(a)}, {Pistol(b)}");
         a.Client.Buy("base:rifle_allround");
-        b.Client.Buy("base:rifle_allround");
+        b.Client.Buy("base:rifle_heavy");
         match.Run(0.3);
         Check.That(a.Client.State.Primary.IsEmpty && Notices(a).Contains("shop.other_side"), "only for defenders");
+        Check.That(b.Client.State.Primary.IsEmpty && Notices(b).Contains("shop.other_side"), "only for attackers");
+        a.Client.Buy("base:rifle_heavy");
+        b.Client.Buy("base:rifle_allround");
+        match.Run(0.3);
+        Check.That(Holds(a) == "base:rifle_heavy", Holds(a));
         Check.That(Holds(b) == "base:rifle_allround", Holds(b));
     }
 

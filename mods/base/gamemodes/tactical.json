@@ -10,21 +10,23 @@
   "partyWeapons": false,
   "bannedWeapons": ["base:crossbow", "base:grenade_launcher", "base:flamethrower"],
   "startWeapons": [
-    "base:pistol_standard"
+    "base:pistol_standard",
+    "base:pistol_silenced"
   ],
+  "needsZones": ["site_a", "site_b"],
   "script": "gamemodes/tactical.lua",
   "settings": [
-    { "id": "win_rounds", "nameKey": "setting.win_rounds", "default": 9, "min": 1, "max": 100 },
+    { "id": "win_rounds", "main": true, "nameKey": "setting.win_rounds", "default": 9, "min": 1, "max": 100 },
     { "id": "half_rounds", "nameKey": "setting.half_rounds", "default": 8, "min": 1, "max": 100 },
     { "id": "buy_time", "nameKey": "setting.buy_time", "default": 15, "min": 1, "max": 120 },
     { "id": "buy_after", "nameKey": "setting.buy_after", "default": 20, "min": 0, "max": 600 },
-    { "id": "round_time", "nameKey": "setting.round_time", "default": 105, "min": 15, "max": 3600 },
+    { "id": "round_time", "main": true, "nameKey": "setting.round_time", "default": 105, "min": 15, "max": 3600 },
     { "id": "explode_time", "nameKey": "setting.explode_time", "default": 40, "min": 5, "max": 600 },
     { "id": "plant_time", "nameKey": "setting.plant_time", "default": 3, "min": 0.5, "max": 30 },
     { "id": "defuse_time", "nameKey": "setting.defuse_time", "default": 10, "min": 1, "max": 60 },
     { "id": "defuse_time_kit", "nameKey": "setting.defuse_time_kit", "default": 5, "min": 0.5, "max": 60 },
     { "id": "end_time", "nameKey": "setting.end_time", "default": 5, "min": 1, "max": 60 },
-    { "id": "start_money", "nameKey": "setting.start_money", "default": 800, "min": 0, "max": 100000 },
+    { "id": "start_money", "main": true, "nameKey": "setting.start_money", "default": 800, "min": 0, "max": 100000 },
     { "id": "max_money", "nameKey": "setting.max_money", "default": 12000, "min": 0, "max": 1000000 },
     { "id": "side_weapons", "nameKey": "setting.side_weapons", "default": 1, "min": 0, "max": 1 },
     { "id": "unlimited_money", "nameKey": "setting.unlimited_money", "default": 0, "min": 0, "max": 1 },

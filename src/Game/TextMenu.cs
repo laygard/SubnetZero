@@ -47,6 +47,9 @@ public sealed record MenuPage(
     /// <summary>Pictures next to each other instead of lines.</summary>
     public bool Cards { get; init; }
 
+    /// <summary>The current choice, or the first entry, is marked from the beginning. So Enter alone is enough.</summary>
+    public bool StartsMarked { get; init; }
+
     /// <summary>Pages that belong together. The key Tab goes to the next one.</summary>
     public Func<IReadOnlyList<MenuTab>>? Tabs { get; init; }
 }
@@ -113,6 +116,12 @@ public sealed partial class TextMenu : Control
     /// <summary>The visible text, for automatic tests.</summary>
     public string ShownText => m_Shown;
 
+    /// <summary>What stands next to the list, for automatic tests.</summary>
+    public string PreviewText => m_Pane.Visible ? m_Pane.ShownText : "";
+
+    /// <summary>Nothing of it is cut off at the edge of the screen.</summary>
+    public bool PreviewFits => m_Pane.Position.X + m_Pane.Size.X <= Size.X && m_Pane.Position.Y + m_Pane.Size.Y <= Size.Y;
+
     /// <summary>The player has chosen something.</summary>
     public event Action? Used;
 
@@ -177,6 +186,11 @@ public sealed partial class TextMenu : Control
 
         Visible = true;
         Refresh();
+        if (page.StartsMarked && m_Sheet.Visible && m_Items.Count > 0)
+        {
+            MarkEntry(Math.Max(0, m_Items.ToList().FindIndex(item => item is { Chosen: true, Action: not null })));
+            m_Sheet.Reveal(m_Entry ?? 0);
+        }
     }
 
     public void Close()
@@ -315,6 +329,11 @@ public sealed partial class TextMenu : Control
         int count = m_Items.Count;
         switch (key)
         {
+            case Key.Up or Key.Down or Key.Left or Key.Right when m_Page!.Cards:
+                int card = NextCard(key, m_Entry, count);
+                MarkEntry(card);
+                m_Sheet.Reveal(card);
+                return true;
             case Key.Up or Key.Down:
                 // The way back is after the last entry.
                 int step = key == Key.Up ? -1 : 1;
@@ -337,12 +356,31 @@ public sealed partial class TextMenu : Control
             case Key.Backspace or Key.Delete when m_Entry is int changed && changed >= 0 && changed < count && m_Items[changed].Reset is Action reset:
                 WhenFree(reset);
                 return true;
-            case Key.Tab when m_Page?.Tabs?.Invoke() is { Count: > 1 } tabs:
-                WhenFree(tabs[(tabs.ToList().FindIndex(tab => tab.Selected) + 1) % tabs.Count].Open);
+            case Key.Tab when m_Page?.Tabs?.Invoke().Where(tab => tab.Enabled || tab.Selected).ToList() is { Count: > 1 } tabs:
+                WhenFree(tabs[(tabs.FindIndex(tab => tab.Selected) + 1) % tabs.Count].Open);
                 return true;
             default:
                 return false;
         }
+    }
+
+    /// <summary>Cards lie in rows, so the arrows go where they point. The way back (-1) is below the last row.</summary>
+    private static int NextCard(Key key, int? marked, int count)
+    {
+        if (marked is not int now)
+        {
+            return 0;
+        }
+
+        if (now < 0)
+        {
+            return key is Key.Up or Key.Left ? count - 1 : 0;
+        }
+
+        int next = now + key switch { Key.Up => -MenuSheet.CardColumns, Key.Down => MenuSheet.CardColumns, Key.Left => -1, _ => 1 };
+        // From a full row above a shorter last one, down leads to its last card.
+        bool isLastRow = now / MenuSheet.CardColumns == (count - 1) / MenuSheet.CardColumns;
+        return next < 0 ? -1 : next < count ? next : key == Key.Down && !isLastRow ? count - 1 : -1;
     }
 
     private void MarkEntry(int number)
@@ -402,8 +440,9 @@ public sealed partial class TextMenu : Control
             return true;
         }
 
-        m_Pane.Position = new Vector2(m_Corner.X + MenuSheet.SheetWidth + PaneGap, m_Corner.Y);
-        m_Pane.Show(preview);
+        float start = m_Corner.X + MenuSheet.SheetWidth + PaneGap;
+        m_Pane.Position = new Vector2(start, m_Corner.Y);
+        m_Pane.Show(preview, Size.X - start - PaneGap);
         return true;
     }
 
@@ -436,6 +475,7 @@ public sealed partial class TextMenu : Control
         if (m_Sheet.Visible)
         {
             Refresh();
+            m_Sheet.Reveal(m_Entry ?? -1);
             return;
         }
 
@@ -523,14 +563,15 @@ public sealed partial class TextMenu : Control
         preview ??= m_Page?.Preview?.Invoke() ?? m_Previews.FirstOrDefault(entry => entry is not null);
         float left = m_Corner.X + m_Panel.GetCombinedMinimumSize().X + PaneGap;
         // Very long lists of servers need the whole width.
-        if (preview is null || left + m_Pane.PaneWidth + (m_Corner.X / 2) > Size.X)
+        float room = Size.X - left - (m_Corner.X / 2);
+        if (preview is null || m_Pane.WidthFor(preview, room) > room)
         {
             m_Pane.Clear();
             return;
         }
 
         m_Pane.Position = new Vector2(left, m_Corner.Y);
-        m_Pane.Show(preview);
+        m_Pane.Show(preview, room);
     }
 
     public void Select(int digit)

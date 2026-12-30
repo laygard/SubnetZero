@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using SubnetZero.Core;
+using SubnetZero.ModApi;
 using SubnetZero.Net;
 
 namespace SubnetZero.Game;
@@ -95,33 +96,53 @@ public sealed partial class Main
 
     private void ShowMapChange() => OpenMenu(new MenuPage(
         () => Loca.Text("manage.map").ToUpper(),
-        () => m_Session!.Client.Content.Maps.Values.Select(map => new MenuItem(
-            map.Id == m_Session.Client.Map.Id ? Loca.Text("weapons.chosen", Loca.Text(map.NameKey)) : Loca.Text(map.NameKey),
-            () =>
-            {
-                m_Settings.HostMap = map.Id;
-                m_Settings.Save();
-                m_Session.Host?.ChangeSettings(HostSettings());
-                StartMap(server => server.StartMap(map.Id));
-                CloseMenu();
-            },
-            PreviewOf(map))).ToList(),
-        ShowManage));
+        () => MapCards(m_Session!.Client.Mode, m_Session.Client.Map.Id, map =>
+        {
+            m_Settings.HostMap = map.Id;
+            m_Settings.Save();
+            m_Session.Host?.ChangeSettings(HostSettings());
+            StartMap(server => server.StartMap(map.Id));
+            CloseMenu();
+        }),
+        ShowManage) { Cards = true });
 
+    /// <summary>If the new mode cannot be played on this map, the question for another one follows.</summary>
     private void ShowModeChange() => OpenMenu(new MenuPage(
         () => Loca.Text("manage.mode").ToUpper(),
-        () => m_Content!.Modes.Values.Select(mode => new MenuItem(
-            mode.Id == m_Session!.Client.Session.ModeId ? Loca.Text("weapons.chosen", Loca.Text(mode.NameKey)) : Loca.Text(mode.NameKey),
-            mode.Id == m_Session.Client.Session.ModeId ? null : () =>
+        () => ModeCards(null, m_Session!.Client.Session.ModeId, mode =>
+        {
+            if (mode.Id == m_Session.Client.Session.ModeId)
             {
-                m_Settings.HostMode = mode.Id;
-                // Everybody joins again by himself, the same way as after a change of the mods.
-                ChangeModsOfServer(now: true);
-            },
-            PreviewOf(mode))).ToList(),
+                return;
+            }
+
+            if (mode.IsPlayableOn(m_Session.Client.Map))
+            {
+                ChangeMode(mode, m_Session.Client.Map);
+            }
+            else
+            {
+                ShowMapForMode(mode);
+            }
+        }),
         ShowManage,
         null,
-        () => Loca.Text("manage.mode_note")));
+        () => Loca.Text("manage.mode_note")) { Cards = true });
+
+    private void ShowMapForMode(GameModeInfo mode) => OpenMenu(new MenuPage(
+        () => Loca.Text("maps.title"),
+        () => MapCards(mode, m_Settings.HostMap, map => ChangeMode(mode, map)),
+        ShowModeChange,
+        null,
+        () => Loca.Text("manage.mode_note")) { Cards = true });
+
+    private void ChangeMode(GameModeInfo mode, GameMap map)
+    {
+        m_Settings.HostMode = mode.Id;
+        m_Settings.HostMap = map.Id;
+        // Everybody joins again by himself, the same way as after a change of the mods.
+        ChangeModsOfServer(now: true);
+    }
 
     private void ShowPlayers() => OpenMenu(new MenuPage(
         () => Loca.Text("manage.players").ToUpper(),

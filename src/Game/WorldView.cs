@@ -13,7 +13,6 @@ public sealed partial class WorldView : Node3D
 {
     private const double TracerSeconds = 0.07;
     private const int MaxTemporary = 200;
-    private const double FlashSeconds = 0.045;
     private const double PaintSeconds = 9;
     private const double WeightPerBox = 8_000;
 
@@ -29,6 +28,12 @@ public sealed partial class WorldView : Node3D
 
     /// <summary>The own hands, weapon and legs. The shadow of the own body must not fall on them, because both are at the same place.</summary>
     public const uint ViewLayer = 4;
+
+    /// <summary>What has leaves or water in it. Lamps in rooms must not draw it for their shadows, see <see cref="LampCasters"/>.</summary>
+    public const uint MovingLayer = 8;
+
+    /// <summary>What only throws shadows of lamps in rooms.</summary>
+    public const uint LampLayer = 16;
     private const uint AllLayers = 0xFFFFF;
 
     /// <summary>What pictures on the ground may color: all but the own hands and weapon.</summary>
@@ -77,7 +82,6 @@ public sealed partial class WorldView : Node3D
     private readonly SoundPool m_Sounds = new();
     private readonly AudioStreamPlayer m_OwnSteps = new() { VolumeDb = OwnStepDecibel };
     private readonly List<SmokeCloud> m_Clouds = [];
-    private readonly List<SmokeCloud> m_Dust = [];
     private readonly List<FirePatch> m_Fires = [];
     private readonly List<(Node3D Node, double Left)> m_Temporary = [];
     private readonly StandardMaterial3D m_TracerMaterial = new()
@@ -88,21 +92,6 @@ public sealed partial class WorldView : Node3D
     };
 
     private readonly StandardMaterial3D m_SparkMaterial = new() { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(0.65f, 0.85f, 1) };
-    private readonly StandardMaterial3D m_FlashMaterial = new()
-    {
-        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-        Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-        BlendMode = BaseMaterial3D.BlendModeEnum.Add,
-        BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled,
-        AlbedoTexture = new GradientTexture2D
-        {
-            Gradient = new Gradient { Colors = [new Color(1, 0.95f, 0.8f), new Color(1, 0.6f, 0.2f, 0.6f), new Color(1, 0.4f, 0.1f, 0)], Offsets = [0, 0.3f, 1] },
-            Fill = GradientTexture2D.FillEnum.Radial,
-            FillFrom = new Vector2(0.5f, 0.5f),
-            FillTo = new Vector2(1, 0.5f),
-        },
-    };
-
     private ModAssets? m_Assets;
     private GameMap? m_GameMap;
     private Node3D m_Map = new();
@@ -110,6 +99,7 @@ public sealed partial class WorldView : Node3D
     private readonly DirectionalLight3D m_Sun = new()
     {
         ShadowEnabled = true,
+        ShadowCasterMask = AllLayers & ~LampLayer,
         LightAngularDistance = 0.5f,
         ShadowBlur = 1.2f,
     };
@@ -162,6 +152,7 @@ public sealed partial class WorldView : Node3D
             AddChild(node);
         }
 
+        AddFire();
         m_Corpses.Landed += place => PlayAny(m_FallSounds, place, 30);
         m_Corpses.Rested += place =>
         {
@@ -176,8 +167,8 @@ public sealed partial class WorldView : Node3D
     public static double WeightOf(GameMap map) => (map.Boxes.Count(box => box.Visible) * WeightPerBox) + WeightOfModel;
 
     /// <summary>Replaces the old map, one step after the other.</summary>
-    /// <param name="quality">0 = low, 1 = medium, 2 = high, 3 = ultra. Only changes effects, never what can be seen.</param>
-    public IEnumerable<LoadStep> Build(GameMap map, ModAssets assets, ModAssets.MapModel model, int quality, LoadingJob job)
+    /// <param name="graphics">Only changes effects, never what can be seen.</param>
+    public IEnumerable<LoadStep> Build(GameMap map, ModAssets assets, ModAssets.MapModel model, GraphicsChoice graphics, LoadingJob job)
     {
         m_Assets = assets;
         m_GameMap = map;
@@ -190,15 +181,24 @@ public sealed partial class WorldView : Node3D
         AddChild(m_Map);
         if (m_Environment is null)
         {
-            AddLight(quality);
+            AddLight(graphics);
         }
 
         SetLight(map.Light);
+        m_RoomLamps.Clear();
+        m_RoomLampPlaces.Clear();
+        m_ShadowLamps = [];
+        m_LampsSince.Clear();
         foreach (MapLamp lamp in map.Light.Lamps)
         {
             // The same at every quality, nobody may see less in a room than others.
-            m_Map.AddChild(CreateLamp(new Vector3(lamp.Position[0], lamp.Position[1], lamp.Position[2]), lamp.Color, lamp.Energy, lamp.Range));
+            OmniLight3D light = CreateLamp(new Vector3(lamp.Position[0], lamp.Position[1], lamp.Position[2]), lamp.Color, lamp.Energy, lamp.Range);
+            m_Map.AddChild(light);
+            m_RoomLamps.Add(light);
+            m_RoomLampPlaces.Add(new System.Numerics.Vector3(lamp.Position[0], lamp.Position[1], lamp.Position[2]));
         }
+
+        SetLampShadows(m_Graphics[GraphicsParts.Shadows]);
 
         yield return LoadStep.Next;
         foreach (MapBox box in map.Boxes)
@@ -237,8 +237,14 @@ public sealed partial class WorldView : Node3D
                 mesh.GIMode = GeometryInstance3D.GIModeEnum.Static;
             }
 
+            WallBreaks.PrepareLight(map, model.Walls);
             yield return LoadStep.Next;
             m_Map.AddChild(root);
+            LampCasters.PrepareWalls(root);
+            foreach (ArrayMesh piece in model.Casters)
+            {
+                m_Map.AddChild(LampCasters.CreateNode(piece));
+            }
         }
 
         foreach (MapOverlay overlay in WorldSurface.IsPossible ? map.Overlays : [])
@@ -250,9 +256,14 @@ public sealed partial class WorldView : Node3D
         if (map.Lawn is MapLawn lawn && Sown.Count > 0 && !AutoTest.Switch("--no-grass"))
         {
             m_Map.AddChild(m_Grass = assets.Grass(lawn, Sown));
-            m_Grass.SetQuality(quality);
+            m_Grass.SetLevel(graphics[GraphicsParts.Grass]);
             Sown = [];
             yield return LoadStep.Next;
+        }
+
+        if (map.Forest is MapForest forest)
+        {
+            m_Map.AddChild(assets.Forest(forest));
         }
 
         const int detailsPerStep = 40;
@@ -262,6 +273,11 @@ public sealed partial class WorldView : Node3D
             if (assets.Detail(map.Details[i]) is Node3D detail)
             {
                 m_Map.AddChild(detail);
+                LetLightOut(detail);
+                if (m_RoomLamps.Any(lamp => lamp.Position.DistanceTo(detail.Position) < lamp.OmniRange + 2))
+                {
+                    LampCasters.Prepare(detail);
+                }
             }
 
             if (i % detailsPerStep == detailsPerStep - 1)
@@ -312,6 +328,7 @@ public sealed partial class WorldView : Node3D
         }
 
         m_Impacts.ShowSamples(eye * new Vector3(0, 0, -1));
+        ShowFireSamples(eye * new Vector3(0, 0, -1));
         for (int i = 0, shown = 0; i < pictures; i++)
         {
             // The first one only has sky and light. Without a real graphics card every picture takes long, then two have to be enough.
@@ -329,10 +346,11 @@ public sealed partial class WorldView : Node3D
         samples?.QueueFree();
         glass?.QueueFree();
         m_Impacts.HideSamples();
+        HideFireSamples();
     }
 
     /// <summary>Light that is calculated live, so maps from mods look right without any preparation in the editor.</summary>
-    private void AddLight(int quality)
+    private void AddLight(GraphicsChoice graphics)
     {
         AddChild(m_Film);
         AddChild(m_WaterTint);
@@ -366,7 +384,7 @@ public sealed partial class WorldView : Node3D
             VolumetricFogGIInject = 0.6f,
             VolumetricFogSkyAffect = 0,
         };
-        SetQuality(quality);
+        SetGraphics(graphics);
         AddChild(new WorldEnvironment { Environment = m_Environment });
         AddChild(m_Sun);
         AddChild(m_Fill);
@@ -413,65 +431,101 @@ public sealed partial class WorldView : Node3D
         SetBouncedLight();
     }
 
-    public void SetQuality(int quality)
+    public void SetGraphics(GraphicsChoice graphics)
     {
-        if (m_Environment is not null)
+        if (m_Environment is null)
         {
-            WorldSurface.SetQuality(quality);
-            m_Grass?.SetQuality(quality);
-            m_Film.Visible = quality >= 1;
-            RenderingServer.DirectionalSoftShadowFilterSetQuality(quality switch
+            return;
+        }
+
+        m_Graphics = graphics;
+        WorldSurface.SetQuality(graphics[GraphicsParts.Surfaces]);
+        m_Grass?.SetLevel(graphics[GraphicsParts.Grass]);
+        m_Film.Visible = graphics[GraphicsParts.Film] > 0;
+        m_Environment.SsaoEnabled = graphics[GraphicsParts.Corners] > 0;
+        m_Environment.GlowEnabled = graphics[GraphicsParts.Glow] > 0;
+        m_Environment.SsilEnabled = graphics[GraphicsParts.NearLight] > 0;
+        SetBouncedLight();
+        m_Environment.SsrEnabled = graphics[GraphicsParts.Reflections] > 0;
+        m_Environment.VolumetricFogEnabled = graphics[GraphicsParts.Haze] > 0;
+        SetShadows(graphics[GraphicsParts.Shadows], graphics[GraphicsParts.ShadowReach]);
+        SetLampShadows(graphics[GraphicsParts.Shadows]);
+        m_Sun.ShadowContactShadowsAllow = graphics[GraphicsParts.ContactShadows] > 0;
+        // The blur is noise, which stays visible as a pattern of dots.
+        m_Sun.ShadowContactShadowsBlur = 0;
+        SetFineness(graphics);
+        if (GetViewport() is Viewport viewport)
+        {
+            SetResolution(viewport, graphics);
+            viewport.AnisotropicFilteringLevel = graphics[GraphicsParts.Filter] switch
             {
-                0 => RenderingServer.ShadowQuality.SoftVeryLow, 1 => RenderingServer.ShadowQuality.SoftMedium, 2 => RenderingServer.ShadowQuality.SoftHigh, _ => RenderingServer.ShadowQuality.SoftUltra,
-            });
-            m_Environment.SsaoEnabled = quality >= 1;
-            m_Environment.GlowEnabled = quality >= 1;
-            m_Environment.SsilEnabled = quality >= 2;
-            m_Quality = quality;
-            SetBouncedLight();
-            m_Environment.SsrEnabled = quality >= 2;
-            m_Environment.VolumetricFogEnabled = quality >= 2;
-            SetShadows(quality);
-            SetFineness(quality >= 3);
-            if (GetViewport() is Viewport viewport)
-            {
-                viewport.ScreenSpaceAA = quality == 0 ? Viewport.ScreenSpaceAAEnum.Disabled : Viewport.ScreenSpaceAAEnum.Smaa;
-                viewport.AnisotropicFilteringLevel = quality >= 3 ? Viewport.AnisotropicFiltering.Anisotropy16X : Viewport.AnisotropicFiltering.Anisotropy4X;
-                viewport.UseDebanding = quality >= 1;
-                viewport.Msaa3D = quality switch { 0 => Viewport.Msaa.Disabled, 1 => Viewport.Msaa.Msaa2X, _ => Viewport.Msaa.Msaa4X };
-            }
+                0 => Viewport.AnisotropicFiltering.Anisotropy2X, 1 => Viewport.AnisotropicFiltering.Anisotropy4X, 2 => Viewport.AnisotropicFiltering.Anisotropy8X, _ => Viewport.AnisotropicFiltering.Anisotropy16X,
+            };
+            viewport.UseDebanding = graphics[GraphicsParts.Film] > 0;
+            // Size in pixels of the mistake a simpler shape may make. 1 is what the engine does by itself.
+            viewport.MeshLodThreshold = graphics[GraphicsParts.Shapes] switch { 0 => 4, 1 => 2, _ => 1 };
         }
     }
 
+    /// <summary>Whether everything runs here. The simpler renderers of the engine have neither FSR nor reflections nor bounced light.</summary>
+    public static bool HasEverything => RenderingServer.GetCurrentRenderingMethod() == "forward_plus";
+
     /// <summary>
-    /// What only the highest level has: reflections, corners and bounced light in full resolution and with more rays. The same light as
+    /// How many pixels are calculated and what makes a full picture out of them. FSR 1 only looks at the picture as it is, FSR 2 at the
+    /// ones before as well. Menus and the display always have the full resolution.
+    /// </summary>
+    private static void SetResolution(Viewport viewport, GraphicsChoice graphics)
+    {
+        int upscaling = HasEverything ? graphics[GraphicsParts.Upscaling] : 0;
+        bool smoothsItself = HasEverything && graphics.SmoothsItself;
+        viewport.Scaling3DMode = upscaling switch { 0 => Viewport.Scaling3DModeEnum.Bilinear, 1 => Viewport.Scaling3DModeEnum.Fsr, _ => Viewport.Scaling3DModeEnum.Fsr2 };
+        viewport.Scaling3DScale = upscaling == 0 ? 1 : GraphicsParts.ScaleOf(graphics[GraphicsParts.Scale]);
+        // 0 is the sharpest, and every whole number halves it.
+        viewport.FsrSharpness = graphics[GraphicsParts.Sharpness] switch { 0 => 1.6f, 1 => 0.8f, _ => 0.2f };
+        int edges = smoothsItself ? 0 : graphics[GraphicsParts.Edges];
+        viewport.ScreenSpaceAA = edges == 0 ? Viewport.ScreenSpaceAAEnum.Disabled : Viewport.ScreenSpaceAAEnum.Smaa;
+        // FSR 2 only needs help with what is thinner than a pixel.
+        int samples = smoothsItself && graphics.CanSampleWires && graphics[GraphicsParts.Wires] > 0 ? graphics[GraphicsParts.Wires] + 1 : edges;
+        viewport.Msaa3D = samples switch { 2 => Viewport.Msaa.Msaa2X, 3 => Viewport.Msaa.Msaa4X, 4 => Viewport.Msaa.Msaa8X, _ => Viewport.Msaa.Disabled };
+    }
+
+    /// <summary>
+    /// The finest levels: reflections, corners and bounced light in full resolution and with more rays. The same light as
     /// on the level below, only cleaner, so nobody sees more with it. The other values are the usual ones of Godot.
     /// </summary>
-    private void SetFineness(bool ultra)
+    private void SetFineness(GraphicsChoice graphics)
     {
-        RenderingServer.EnvironmentSetSsrHalfSize(!ultra);
-        m_Environment!.SsrMaxSteps = ultra ? 128 : 48;
-        RenderingServer.EnvironmentSetSsaoQuality(ultra ? RenderingServer.EnvironmentSsaoQuality.High : RenderingServer.EnvironmentSsaoQuality.Medium, !ultra, 0.5f, 2, 50, 300);
-        RenderingServer.EnvironmentSetSsilQuality(ultra ? RenderingServer.EnvironmentSsilQuality.High : RenderingServer.EnvironmentSsilQuality.Medium, !ultra, 0.5f, 4, 50, 300);
-        RenderingServer.EnvironmentSetSdfgiRayCount(ultra ? RenderingServer.EnvironmentSdfgiRayCount.Count64 : RenderingServer.EnvironmentSdfgiRayCount.Count16);
+        bool reflections = graphics[GraphicsParts.Reflections] >= 2;
+        RenderingServer.EnvironmentSetSsrHalfSize(!reflections);
+        m_Environment!.SsrMaxSteps = reflections ? 128 : 48;
+        bool corners = graphics[GraphicsParts.Corners] >= 2;
+        RenderingServer.EnvironmentSetSsaoQuality(corners ? RenderingServer.EnvironmentSsaoQuality.High : RenderingServer.EnvironmentSsaoQuality.Medium, !corners, 0.5f, 2, 50, 300);
+        bool nearLight = graphics[GraphicsParts.NearLight] >= 2;
+        RenderingServer.EnvironmentSetSsilQuality(nearLight ? RenderingServer.EnvironmentSsilQuality.High : RenderingServer.EnvironmentSsilQuality.Medium, !nearLight, 0.5f, 4, 50, 300);
+        RenderingServer.EnvironmentSetSdfgiRayCount(graphics[GraphicsParts.BouncedLight] >= 2 ? RenderingServer.EnvironmentSdfgiRayCount.Count64 : RenderingServer.EnvironmentSdfgiRayCount.Count16);
         // Finer pictures of the fog between the camera and the end of it
-        RenderingServer.EnvironmentSetVolumetricFogVolumeSize(ultra ? 128 : 64, ultra ? 96 : 64);
+        bool haze = graphics[GraphicsParts.Haze] >= 2;
+        RenderingServer.EnvironmentSetVolumetricFogVolumeSize(haze ? 128 : 64, haze ? 96 : 64);
     }
 
     /// <summary>
     /// No visible changes while walking: the shadows reach over the whole map, each stage fades into the next one,
     /// and what is left at the end fades away slowly.
     /// </summary>
-    private void SetShadows(int quality)
+    private void SetShadows(int sharpness, int reach)
     {
-        m_Sun.DirectionalShadowMaxDistance = quality switch { 0 => 70, 1 => 120, _ => 160 };
-        m_Sun.DirectionalShadowMode = quality == 0 ? DirectionalLight3D.ShadowMode.Parallel2Splits : DirectionalLight3D.ShadowMode.Parallel4Splits;
-        // The first stages end at about 9, 24 and 58 m, so that near shadows are as sharp as before.
+        RenderingServer.DirectionalSoftShadowFilterSetQuality(sharpness switch
+        {
+            0 => RenderingServer.ShadowQuality.SoftVeryLow, 1 => RenderingServer.ShadowQuality.SoftMedium, 2 => RenderingServer.ShadowQuality.SoftHigh, _ => RenderingServer.ShadowQuality.SoftUltra,
+        });
+        m_Sun.DirectionalShadowMaxDistance = reach switch { 0 => 70, 1 => 120, _ => 160 };
+        m_Sun.DirectionalShadowMode = sharpness == 0 ? DirectionalLight3D.ShadowMode.Parallel2Splits : DirectionalLight3D.ShadowMode.Parallel4Splits;
+        // The first stages end at about 9, 24 and 58 m, so that near shadows are as sharp as before. With only two stages the first one takes more.
         (m_Sun.DirectionalShadowSplit1, m_Sun.DirectionalShadowSplit2, m_Sun.DirectionalShadowSplit3) =
-            quality switch { 0 => (0.22f, 0.5f, 0.8f), 1 => (0.075f, 0.2f, 0.48f), _ => (0.06f, 0.16f, 0.4f) };
+            sharpness == 0 ? (0.22f, 0.5f, 0.8f) : reach switch { 0 => (0.13f, 0.34f, 0.7f), 1 => (0.075f, 0.2f, 0.48f), _ => (0.06f, 0.16f, 0.4f) };
         m_Sun.DirectionalShadowBlendSplits = true;
         m_Sun.DirectionalShadowFadeStart = 0.6f;
-        RenderingServer.DirectionalShadowAtlasSetSize(quality switch { 0 => 2048, 1 => 4096, _ => 8192 }, false);
+        RenderingServer.DirectionalShadowAtlasSetSize(sharpness switch { 0 => 2048, 1 => 4096, _ => 8192 }, false);
         if (m_Environment is not null)
         {
             // Bounced light is calculated in boxes around the camera that jump along with it. More and larger boxes move the
@@ -652,25 +706,6 @@ public sealed partial class WorldView : Node3D
         }
     }
 
-    /// <param name="size">1 for a rifle, less for small or silenced weapons.</param>
-    /// <param name="onlyLight">For the own weapon while it is not in the picture.</param>
-    public void ShowFlash(Vector3 position, float size = 1, bool onlyLight = false)
-    {
-        AddTemporary(new OmniLight3D { Position = position, LightColor = new Color(1, 0.75f, 0.4f), LightEnergy = 2.2f * size, OmniRange = m_IsNight ? NightFlashRange : 5, ShadowEnabled = false }, FlashSeconds);
-        if (onlyLight)
-        {
-            return;
-        }
-
-        AddTemporary(new MeshInstance3D
-        {
-            Position = position,
-            Mesh = new QuadMesh { Size = Vector2.One * size * (0.22f + (GD.Randf() * 0.1f)) },
-            MaterialOverride = m_FlashMaterial,
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-        }, FlashSeconds);
-    }
-
     public void ShowSmoke(Vector3 position, float radius, float seconds)
     {
         var cloud = new SmokeCloud(radius, seconds, light: SmokeLight) { Position = position };
@@ -689,6 +724,7 @@ public sealed partial class WorldView : Node3D
         m_Clouds.Clear();
         m_Fires.Where(IsInstanceValid).ToList().ForEach(fire => fire.QueueFree());
         m_Fires.Clear();
+        ClearFire();
     }
 
     /// <param name="seconds">0 if the fire at this place goes out.</param>
@@ -713,46 +749,6 @@ public sealed partial class WorldView : Node3D
     {
         m_Clouds.RemoveAll(cloud => cloud.IsOver);
         return m_Clouds.Select(cloud => cloud.DensityAt(position)).DefaultIfEmpty().Max();
-    }
-
-    /// <param name="radius">0 for a bang without destruction.</param>
-    public void ShowExplosion(Vector3 position, float radius)
-    {
-        AddTemporary(new OmniLight3D
-        {
-            Position = position + new Vector3(0, 0.6f, 0),
-            LightColor = radius > 0 ? new Color(1, 0.62f, 0.28f) : Colors.White,
-            LightEnergy = radius > 0 ? 9 : 14,
-            OmniRange = (radius > 0 ? radius * 2.2f : 14) * (m_IsNight ? 1.6f : 1),
-        }, m_IsNight ? 0.22 : 0.12);
-        if (radius <= 0)
-        {
-            return;
-        }
-
-        m_Blasts.RemoveAll(blast => m_Time - blast.Time > HitMemory);
-        m_Blasts.Add((position, radius, m_Time));
-        m_Impacts.ShowExplosion(position, radius);
-        float size = Mathf.Min(radius * 0.32f, 6);
-        for (int i = 0; i < 14; i++)
-        {
-            var direction = new Vector3(GD.Randf() - 0.5f, GD.Randf() * 0.7f, GD.Randf() - 0.5f);
-            AddTemporary(new MeshInstance3D
-            {
-                Position = position + (direction * size * 1.3f),
-                Mesh = new QuadMesh { Size = Vector2.One * size * (0.6f + (GD.Randf() * 0.7f)) },
-                MaterialOverride = m_FlashMaterial,
-                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            }, 0.1 + (GD.Randf() * 0.22));
-        }
-
-        m_Dust.RemoveAll(old => old.IsOver);
-        if (m_Dust.Count < 5)
-        {
-            var dust = new SmokeCloud(size * 0.8f, 1.6f, dark: true, light: SmokeLight) { Position = position };
-            AddChild(dust);
-            m_Dust.Add(dust);
-        }
     }
 
     /// <summary>Something has broken, and its parts lie around until the next round.</summary>
@@ -1133,15 +1129,6 @@ public sealed partial class WorldView : Node3D
         m_ViewSun.Visible = m_SunShare > 0.01f;
     }
 
-    /// <summary>Light and fire at the muzzle, for weapons that have it.</summary>
-    public void ShowMuzzle(Vector3 position, Weapon weapon, bool onlyLight = false)
-    {
-        if (weapon.FlashSize > 0)
-        {
-            ShowFlash(position, weapon.FlashSize, onlyLight);
-        }
-    }
-
     public void ShowShot(Vector3 from, IReadOnlyList<TraceResult> ends, Weapon weapon, uint seed)
     {
         if (weapon.Projectile is not null || ends.Count == 0)
@@ -1243,6 +1230,8 @@ public sealed partial class WorldView : Node3D
     {
         m_Time += delta;
         UpdateViewLight((float)delta);
+        UpdateLampShadows((float)delta);
+        UpdateFire((float)delta);
         KeepLeftovers();
         for (int i = m_Temporary.Count - 1; i >= 0; i--)
         {

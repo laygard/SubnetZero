@@ -2,9 +2,10 @@
 import math
 
 import bpy
-from mathutils import Matrix
+from mathutils import Matrix, Vector
 
 from modeling import *  # noqa: F403
+from weapon_parts import wire
 
 
 def upright(item):
@@ -62,6 +63,19 @@ def grenade_fire(m):
     return parts, (0, 0.03, 0), None
 
 
+def grenade_molotov(m):
+    """Bottle of brown glass, half full, with a rag that is tied around its neck and hangs out."""
+    glass = upright(lathe([(-0.082, 0.0215), (-0.0795, 0.0285), (-0.072, 0.0305), (0.006, 0.0305), (0.0185, 0.0285), (0.0305, 0.0205), (0.0395, 0.0145), (0.0485, 0.0128), (0.0785, 0.0122), (0.0795, 0.0142), (0.0855, 0.0142), (0.087, 0.0125)], 0, m["bottle"], sides=44))
+    parts = [glass, upright(lathe([(-0.0705, 0.03065), (-0.012, 0.03065)], 0, m["fuel"], sides=44))]
+    # Two strips of tape, a label that nobody can read any more
+    parts += [upright(lathe([(z, 0.0304), (z + 0.0006, 0.0312), (z + 0.0125, 0.0312), (z + 0.0131, 0.0304)], 0, m["tape"], sides=44)) for z in (-0.0655, -0.0085)]
+    # Rag: a wet knot around the neck, a twisted end that hangs over the edge
+    parts.append(upright(lathe([(0.0515, 0.0125), (0.0535, 0.0158), (0.0575, 0.0172), (0.0615, 0.0162), (0.0645, 0.0168), (0.0685, 0.0152), (0.0705, 0.0125)], 0, m["cloth"], sides=26)))
+    parts.append(wire([Vector(p) for p in ((0, 0, 0.0785), (0.001, 0.002, 0.0935), (0.004, 0.0065, 0.1055), (0.0095, 0.0125, 0.1105), (0.0165, 0.0185, 0.1055), (0.0205, 0.0225, 0.0925), (0.0215, 0.0245, 0.0765), (0.0235, 0.0245, 0.0625))], [0.0098, 0.0102, 0.0095, 0.0088, 0.0082, 0.0085, 0.0092, 0.0062], m["cloth"], 14))
+    parts.append(wire([Vector(p) for p in ((-0.002, -0.002, 0.0785), (-0.006, -0.0045, 0.0985), (-0.0125, -0.0085, 0.1045), (-0.0175, -0.0125, 0.0955), (-0.0195, -0.0135, 0.0825))], [0.0072, 0.0068, 0.0062, 0.0065, 0.0045], m["cloth"], 12))
+    return parts, (0, 0.03, 0), None
+
+
 def grenade_decoy(m):
     """Small box with a loudspeaker."""
     parts = [box((0, 0, -0.008), (0.044, 0.044, 0.084), m["polymer"], 0.008, 0, 4)] + fuse(m, 0.04)
@@ -97,5 +111,5 @@ def shell(m):
     return [lathe([(-0.04, 0.0185), (-0.004, 0.0185), (-0.002, 0.02), (0.014, 0.02), (0.034, 0.0135), (0.042, 0.005)], 0, m["olive"], sides=32), lathe([(-0.043, 0.0195), (-0.036, 0.0195)], 0, m["brass"], sides=32, bevel=0.0008), lathe([(0.0, 0.0204), (0.006, 0.0204)], 0, m["yellow"], sides=32)], (0, 0.04, 0), None
 
 
-GRENADES = [grenade_fire, grenade_decoy, grenade_sticky]
+GRENADES = [grenade_fire, grenade_molotov, grenade_decoy, grenade_sticky]
 OBJECTS = [bolt, shell]

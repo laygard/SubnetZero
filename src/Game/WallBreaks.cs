@@ -31,6 +31,9 @@ public sealed partial class WallBreaks : Node3D
     public bool Stays { get; set; } = true;
     private volatile bool m_Closed;
 
+    /// <summary>The thread in the background gives the holes the same materials as the walls around them.</summary>
+    private readonly ThreadShared m_Held = new();
+
     /// <param name="map">Without any holes.</param>
     /// <param name="walls">Parts of the model, already with their materials.</param>
     public WallBreaks(GameMap map, WallCutter.Parts walls, SurfaceMap surfaces, Func<string, Material> wall, Lazy<Color[]> bricks)
@@ -39,11 +42,11 @@ public sealed partial class WallBreaks : Node3D
         int count = map.Breaches.Count;
         m_Remains = new Remains?[count];
         (m_Holes, m_Shown, m_Away, m_Pushed) = (new MeshInstance3D?[count], new byte[count], new float[count], new bool[count]);
-        m_Materials = new HoleBuilder.Materials(wall(MaterialNames[0]), wall(MaterialNames[1]), wall(MaterialNames[2]), wall(MaterialNames[3]), wall(MaterialNames[4]), bricks);
+        m_Materials = new HoleBuilder.Materials(Held(MaterialNames[0]), Held(MaterialNames[1]), Held(MaterialNames[2]), Held(MaterialNames[3]), Held(MaterialNames[4]), bricks);
         for (int i = 0; i < count; i++)
         {
             WallCutter.Skin? skin = i < walls.Skins.Length ? walls.Skins[i] : null;
-            HoleBuilder.Paint? paint = skin is null ? null : new(wall(skin.Name), WorldSurface.IsPossible ? skin.Tint : skin.Tint.SrgbToLinear());
+            HoleBuilder.Paint? paint = skin is null ? null : new(Held(skin.Name), WorldSurface.IsPossible ? skin.Tint : skin.Tint.SrgbToLinear());
             foreach (byte stage in new byte[] { 1, 2 })
             {
                 foreach (bool forward in new[] { true, false })
@@ -52,6 +55,25 @@ public sealed partial class WallBreaks : Node3D
                     m_Shapes[(i, stage, forward)] = new(() => HoleBuilder.Create(map.Breaches[index], (BreachStage)stage, map, surfaces, m_Materials, paint, forward ? 1 : -1, index));
                 }
             }
+        }
+
+        Material Held(string name) => m_Held.Hold(wall(name));
+    }
+
+    /// <summary>
+    /// The bounced light keeps every fixed part of the map until the camera moves far away. Torn sheets hang where the wall was, so for it
+    /// they would be inside of the wall and black in the shade. That is why sheet walls only take this light. Thick walls stay part of it,
+    /// otherwise light would come through them into rooms.
+    /// </summary>
+    private static GeometryInstance3D.GIModeEnum LightOf(Breach breach) =>
+        breach.Kind == BreachKind.Sheet ? GeometryInstance3D.GIModeEnum.Dynamic : GeometryInstance3D.GIModeEnum.Static;
+
+    /// <summary>To be called before the model is shown for the first time.</summary>
+    public static void PrepareLight(GameMap map, WallCutter.Parts walls)
+    {
+        for (int i = 0; i < walls.Rings.GetLength(0); i++)
+        {
+            walls.Rings[i, 0].GIMode = walls.Rings[i, 1].GIMode = LightOf(map.Breaches[i]);
         }
     }
 
@@ -121,7 +143,7 @@ public sealed partial class WallBreaks : Node3D
             if (stage != 0)
             {
                 HoleBuilder.Shape shape = m_Shapes[(i, stage, m_Away[i] >= 0)].Value;
-                AddChild(m_Holes[i] = new MeshInstance3D { Mesh = HoleBuilder.ToMesh(shape.Parts), GIMode = GeometryInstance3D.GIModeEnum.Static });
+                AddChild(m_Holes[i] = new MeshInstance3D { Mesh = HoleBuilder.ToMesh(shape.Parts), GIMode = LightOf(m_Map.Breaches[i]) });
                 var loose = new MeshInstance3D { Mesh = HoleBuilder.ToMesh(shape.Loose), GIMode = GeometryInstance3D.GIModeEnum.Static };
                 var ground = new Node3D();
                 ground.AddChild(loose);

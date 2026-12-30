@@ -14,11 +14,45 @@ import numpy as np
 import decals
 import leaf_sheet
 import map_kit as kit
+import plants
 import scenery
 from map_kit import mesh
 
 CELL, HALF, TALL = 0.5, 0.4, 1.8
 RUN = 5.5  # meters per second
+# Rows of the pictures of far trees: first those with leaves, then those with needles
+LEAFY, CONIFERS = 2, 2
+OLIVE = 0.78
+
+
+def forest(trees):
+    """Trees far away as rows of numbers: x, y, z, size, kind, yaw, number of the tint. Kinds are the rows of the sheet of photo_far_trees.py."""
+    chosen, rows = [], []
+    for x, y, z, size, conifer, tint in trees:
+        own = plants.own_numbers(x, z, 10)
+        # Pines are slender and grow far above the trees with leaves.
+        size *= 1.6 if conifer else 1
+        kind = LEAFY + int(own.integers(0, CONIFERS)) if conifer else int(own.integers(0, LEAFY))
+        # Olives have silver leaves. As bright as the others they would be as pale as the hill behind them.
+        tint = tuple(round(v * (OLIVE if kind == 1 else 1)) for v in tint)
+        chosen.append(tint)
+        rows.append([round(float(x), 1), round(float(y), 1), round(float(z), 1), round(float(size), 1), kind, int(own.integers(0, 360))])
+    tints = sorted(set(chosen))
+    rows = [json.dumps([*row, tints.index(tint)]) for row, tint in zip(rows, chosen)]
+    lines = ",\n".join("    " + ", ".join(rows[i:i + 6]) for i in range(0, len(rows), 6))
+    names = json.dumps(["#%02x%02x%02x" % tint for tint in tints])
+    return f'  "forest": {{"look": "base:far_trees", "tints": {names}, "trees": [\n{lines}\n  ]}}'
+
+
+def put_forest(path):
+    """For maps whose file is written by hand: puts the trees into it, in place of the old ones."""
+    with open(path, encoding="utf-8") as file:
+        text = file.read()
+    text = re.sub(r'^  "forest": \{.*?^  \]\},\n', "", text, flags=re.MULTILINE | re.DOTALL)
+    text = text.replace('  "boxes": [', forest(plants.FOREST) + ',\n  "boxes": [', 1)
+    json.loads(text)
+    with open(path, "w", encoding="utf-8", newline="\n") as file:
+        file.write(text)
 
 
 class Plan:
@@ -27,6 +61,7 @@ class Plan:
         self.name, self.size, self.top = name, (half_x, half_z), top
         self.boxes, self.zones, self.spawns, self.labels, self.places = [], [], [], [], []
         self.levels, self.bodies = [], []
+        self.openings = []
         # Pictures and materials that only this map needs, see scars.py
         self.pictures, self.materials = [], {}
         # Heights of the storeys, for a radar that shows one at a time
@@ -126,7 +161,8 @@ class Plan:
         return result
 
     def wall(self, x0, z0, x1, z1, y0, y1, material, tint=(255, 255, 255), openings=(), bevel=0.012, step=0.95):
-        """Wall between two corners of its footprint. openings: (from, to, bottom, top) along its longer side, heights from y0."""
+        """Wall between two corners of its footprint. openings: (from, to, bottom, top) along its longer side, heights from y0.
+        They may stand above each other, such as a window above a door."""
         axis = 0 if x1 - x0 > z1 - z0 else 2
         a0, a1 = (x0, x1) if axis == 0 else (z0, z1)
         # Cut edges would show as grooves between the parts.
@@ -138,13 +174,38 @@ class Plan:
             corners = ((p, low, z0), (q, high, z1)) if axis == 0 else ((x0, low, p), (x1, high, q))
             self.solid(*corners, material, tint, bevel, step)
 
+        # Cut at the sides of all openings, so that above and below each piece there is the same everywhere.
+        cuts = sorted({a0, a1, *(min(max(v, a0), a1) for o in openings for v in o[:2])})
         place = a0
-        for start, end, bottom, top in sorted(openings):
+        for start, end in zip(cuts, cuts[1:]):
+            free = sorted((bottom, top) for p, q, bottom, top in openings if p < end - 1e-6 and q > start + 1e-6)
+            if not free:
+                continue
             part(place, start, y0, y1)
-            part(start, end, y0, y0 + bottom)
-            part(start, end, y0 + top, y1)
+            level = y0
+            for bottom, top in free:
+                part(start, end, level, y0 + bottom)
+                level = max(level, y0 + top)
+            part(start, end, level, y1)
             place = end
         part(place, a1, y0, y1)
+        for start, end, bottom, top in openings:
+            low, high = (y0 + bottom, y0 + top)
+            self.openings.append((((start, low, z0), (end, high, z1)) if axis == 0 else ((x0, low, start), (x1, high, end))))
+
+    def check_openings(self):
+        """Stops the build if a wall stands in a doorway."""
+        for low, high in self.openings:
+            low, high = np.array(low, dtype=float), np.array(high, dtype=float)
+            along = 0 if high[0] - low[0] > high[2] - low[2] else 2
+            if high[1] - low[1] < 1.8 or high[along] - low[along] < 0.7:
+                continue
+            low[along], high[along] = low[along] + 0.25, high[along] - 0.25
+            low[1], high[1] = low[1] + 0.75, low[1] + 1.6
+            for box_low, box_high, kind in self.boxes:
+                tall = box_high[1] - box_low[1] > 1.5 and kind not in ("border", "ground", "stairs", "canopy")
+                if tall and (box_low < high - 0.02).all() and (box_high > low + 0.02).all():
+                    raise ValueError(f"{self.name}: {kind} from {box_low.round(2)} to {box_high.round(2)} stands in the doorway at {low.round(2)}")
 
     def stairs(self, x0, z0, x1, z1, bottom, top, towards, material, tint=(255, 255, 255), nose=None, rise=0.2):
         """Flight of steps that goes up towards "+x", "-x", "+z" or "-z". The last step is level with the top."""
@@ -226,6 +287,8 @@ class Plan:
             scene = re.search(r'^  "scenery": \[\n.*?^  \],$', old, re.MULTILINE | re.DOTALL)
             kept = {"scenery": scene and scene.group(0), "breaches": breaches and breaches.group(0).rstrip(","), "light": light and light.group(0).rstrip(","), "looks": looks and looks.group(0).rstrip(","), "overlays": overlays and overlays.group(0), "details": details and details.group(0), "decor": decor and decor.group(0)}
         text = self.text()
+        if plants.FOREST:
+            text = text.replace('  "boxes": [', forest(plants.FOREST) + ',\n  "boxes": [', 1)
         # The one that is put in last stands first.
         if kept.get("details"):
             text = text.replace('  "boxes": [', kept["details"] + ',\n  "boxes": [', 1)
@@ -249,6 +312,7 @@ class Plan:
         """folder: mods/base. Writes the map, checks the ways and builds the model. options: see map_finish.complete."""
         here = os.path.dirname(os.path.abspath(__file__))
         path = os.path.join(folder, "maps", f"{self.name}.json")
+        self.check_openings()
         self.save(path)
         walk = Walk(self)
         walk.report()
@@ -271,6 +335,8 @@ class Plan:
         kit.split_groups(self.size)
         target = os.path.join(folder, "assets", "maps", f"{self.name}.glb")
         mesh.write(target, {**kit.materials(), **self.materials}, pictures() + self.pictures)
+        import rounder
+        rounder.finish_map(target)
         print(target, mesh.triangle_count(), "triangles,", round(os.path.getsize(target) / 1e6, 1), "MB,", len({p["material"] for p in mesh.pieces}), "materials,", len(self.boxes), "boxes")
 
 

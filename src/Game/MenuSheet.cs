@@ -53,7 +53,17 @@ public sealed record MenuControl(ControlKind Kind, string Value = "")
     public string Warning { get; init; } = "";
 }
 
-public sealed record MenuTab(string Name, bool Selected, Action Open);
+public sealed record MenuTab(string Name, bool Selected, Action Open)
+{
+    /// <summary>Number of a step that is done one after the other, 0 for ordinary tabs.</summary>
+    public int Step { get; init; }
+
+    /// <summary>This step has its answer already.</summary>
+    public bool Done { get; init; }
+
+    /// <summary>Later steps cannot be opened yet.</summary>
+    public bool Enabled { get; init; } = true;
+}
 
 /// <summary>Everything a sheet shows at one moment.</summary>
 /// <param name="Digits">Digit of each entry, or -1 for those that have none at the moment.</param>
@@ -64,7 +74,11 @@ public sealed partial class MenuSheet : PanelContainer
 {
     public const float SheetWidth = 980;
     private const float InnerWidth = SheetWidth - 48;
-    private const int CardColumns = 3;
+    public const int CardColumns = 3;
+
+    /// <summary>With these heights three or four rows of cards fit without scrolling.</summary>
+    private const float CardHeight = 178;
+    private const float LowCardHeight = 130;
 
     private readonly VBoxContainer m_Column = new() { MouseFilter = MouseFilterEnum.Ignore };
     private readonly HBoxContainer m_Tabs = new() { MouseFilter = MouseFilterEnum.Ignore };
@@ -181,7 +195,7 @@ public sealed partial class MenuSheet : PanelContainer
                 continue;
             }
 
-            SheetEntry entry = content.Cards ? new SheetCard() : content.Bare ? new SheetTitleLine() : new SheetLine();
+            SheetEntry entry = content.Cards ? new SheetCard { Height = content.Items.Count > CardColumns * 3 ? LowCardHeight : CardHeight } : content.Bare ? new SheetTitleLine() : new SheetLine();
             entry.MouseEntered += () => Pointed?.Invoke(number);
             entry.Pressed += () => Chosen?.Invoke(number);
             entry.Changed += action => Used?.Invoke(action);
@@ -199,7 +213,7 @@ public sealed partial class MenuSheet : PanelContainer
 
     private void ShowTabs(IReadOnlyList<MenuTab> tabs)
     {
-        string shown = string.Join('|', tabs.Select(tab => $"{tab.Name}{tab.Selected}")) + HudTheme.Accent;
+        string shown = string.Join('|', tabs.Select(tab => $"{tab.Name}{tab.Selected}{tab.Step}{tab.Done}{tab.Enabled}")) + HudTheme.Accent;
         m_Tabs.Visible = tabs.Count > 0;
         if (shown == m_TabsShown)
         {
@@ -250,34 +264,66 @@ public sealed partial class SheetTab : Control
     public SheetTab(MenuTab tab)
     {
         m_Tab = tab;
-        CustomMinimumSize = new Vector2(HudTheme.Font.GetStringSize(tab.Name, HorizontalAlignment.Left, -1, FontSize).X + 36, 46);
-        MouseDefaultCursorShape = CursorShape.PointingHand;
+        CustomMinimumSize = new Vector2(HudTheme.Font.GetStringSize(tab.Name, HorizontalAlignment.Left, -1, FontSize).X + 36 + Left, 46);
+        MouseDefaultCursorShape = tab.Enabled ? CursorShape.PointingHand : CursorShape.Arrow;
         MouseEntered += () => SetHovered(true);
         MouseExited += () => SetHovered(false);
     }
 
     public event Action? Pressed;
 
+    /// <summary>Room for the circle with the number.</summary>
+    private float Left => m_Tab.Step > 0 ? 40 : 0;
+
     public override void _GuiInput(InputEvent @event)
     {
         if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
         {
             AcceptEvent();
-            Pressed?.Invoke();
+            if (m_Tab.Enabled)
+            {
+                Pressed?.Invoke();
+            }
         }
     }
 
     public override void _Draw()
     {
         bool open = m_Tab.Selected;
-        DrawRect(new Rect2(0, 0, Size.X, Size.Y), open ? HudTheme.Accent with { A = 0.16f } : new Color(1, 1, 1, m_Hovered ? 0.08f : 0.03f));
-        DrawRect(new Rect2(0, Size.Y - 3, Size.X, 3), open ? HudTheme.Accent : new Color(1, 1, 1, 0.10f));
-        DrawString(HudTheme.Font, new Vector2(0, 30), m_Tab.Name, HorizontalAlignment.Center, Size.X, FontSize, open || m_Hovered ? HudTheme.Text : HudTheme.Dim);
+        // A step with an answer is in color, one that waits for its turn is white, one that cannot be opened yet is dark.
+        bool done = m_Tab.Done && !open;
+        bool waits = m_Tab is { Step: > 0, Enabled: true, Done: false } && !open;
+        DrawRect(new Rect2(0, 0, Size.X, Size.Y), open ? HudTheme.Accent with { A = 0.16f } : new Color(1, 1, 1, m_Hovered ? 0.12f : waits ? 0.07f : 0.03f));
+        DrawRect(new Rect2(0, Size.Y - 3, Size.X, 3), open ? HudTheme.Accent : done ? HudTheme.Accent with { A = 0.45f } : new Color(1, 1, 1, waits ? 0.45f : 0.10f));
+        Color name = !m_Tab.Enabled ? HudTheme.Dim with { A = 0.4f } : open || m_Hovered || waits ? HudTheme.Text : done ? HudTheme.Accent : HudTheme.Dim;
+        DrawString(HudTheme.Font, new Vector2(Left, 30), m_Tab.Name, HorizontalAlignment.Center, Size.X - Left, FontSize, name);
+        if (m_Tab.Step == 0)
+        {
+            return;
+        }
+
+        var middle = new Vector2(30, 22);
+        var dark = new Color(0.06f, 0.07f, 0.08f);
+        bool filled = open || done;
+        DrawCircle(middle, 13, filled ? HudTheme.Accent : new Color(1, 1, 1, waits ? 0.06f : 0.08f));
+        if (waits)
+        {
+            DrawArc(middle, 12, 0, Mathf.Tau, 32, HudTheme.Text, 2, true);
+        }
+
+        if (done)
+        {
+            DrawPolyline([middle + new Vector2(-6, 0), middle + new Vector2(-2, 5), middle + new Vector2(6, -5)], dark, 3, true);
+        }
+        else
+        {
+            DrawString(HudTheme.Font, middle + new Vector2(-13, 6), $"{m_Tab.Step}", HorizontalAlignment.Center, 26, 17, filled ? dark : name);
+        }
     }
 
     private void SetHovered(bool hovered)
     {
-        m_Hovered = hovered;
+        m_Hovered = hovered && m_Tab.Enabled;
         QueueRedraw();
     }
 }
@@ -663,20 +709,26 @@ public sealed partial class SheetTitleLine : SheetEntry
     }
 }
 
-/// <summary>A picture with a name, for maps.</summary>
+/// <summary>A picture or a symbol with a name, for maps and modes.</summary>
 public sealed partial class SheetCard : SheetEntry
 {
-    public SheetCard()
+    public SheetCard() => ClipContents = true;
+
+    public float Height
     {
-        CustomMinimumSize = new Vector2(300, 190);
-        ClipContents = true;
+        init => CustomMinimumSize = new Vector2(300, value);
     }
 
     public override void _Draw()
     {
         var area = new Rect2(Vector2.Zero, Size);
         DrawRect(area, new Color(0.10f, 0.12f, 0.14f));
-        if (Item.Preview?.Picture?.Invoke() is Texture2D picture)
+        if (Item.Preview?.Symbol is string symbol)
+        {
+            DrawRect(area, HudTheme.Accent with { A = Marked ? 0.16f : 0.06f });
+            ModeSymbol.Draw(this, symbol, new Vector2(Size.X / 2, (Size.Y - 44 + (Item.Subtitle.Length > 0 ? 22 : 0)) / 2), Size.Y - (Item.Subtitle.Length > 0 ? 82 : 66), Marked ? HudTheme.Accent : HudTheme.Text);
+        }
+        else if (Item.Preview?.Picture?.Invoke() is Texture2D picture)
         {
             // Fills the card, the rest is cut off.
             Vector2 size = picture.GetSize();
@@ -688,10 +740,21 @@ public sealed partial class SheetCard : SheetEntry
             HudTheme.DrawFitted(this, MapPicture.Of(map).Texture, new Rect2(20, 14, Size.X - 40, Size.Y - 66), Colors.White);
         }
 
+        if (!Enabled)
+        {
+            DrawRect(area, new Color(0.05f, 0.06f, 0.07f, 0.72f));
+        }
+
+        if (Item.Subtitle.Length > 0)
+        {
+            DrawRect(new Rect2(0, 0, Size.X, 26), new Color(0.03f, 0.04f, 0.05f, 0.6f));
+            MenuGrid.DrawFittedText(this, Item.Subtitle, new Vector2(14, 19), Size.X - 28, 15, Enabled ? HudTheme.Dim : HudTheme.Low);
+        }
+
         DrawRect(new Rect2(0, Size.Y - 44, Size.X, 44), new Color(0.03f, 0.04f, 0.05f, 0.82f));
-        DrawString(HudTheme.Font, new Vector2(14, Size.Y - 14), Item.Preview?.Title ?? Item.Text, HorizontalAlignment.Left, Size.X - 60, 21, HudTheme.Text);
+        MenuGrid.DrawFittedText(this, Item.Preview?.Title ?? Item.Text, new Vector2(14, Size.Y - 14), Size.X - 60, 21, Enabled ? HudTheme.Text : HudTheme.Dim);
         DrawKey(new Vector2(Size.X - 38, Size.Y - 35));
-        if (Item.Chosen)
+        if (Item.Chosen && Enabled)
         {
             DrawRect(new Rect2(0, 0, Size.X, 5), HudTheme.Accent);
             DrawRect(new Rect2(0, Size.Y - 44, 5, 44), HudTheme.Accent);

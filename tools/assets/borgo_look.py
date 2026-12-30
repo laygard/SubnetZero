@@ -13,7 +13,7 @@ from borgo_parts import BEAM, BROWN, CREAM, GREEN, HONEY, IRON, OCHRE, OLIVE, PA
 from map_finish import Weather, countryside, fractal, landscape, mix, tuft
 from map_plan import Walk
 from map_kit import CONCRETE, METAL, WOOD, around, ground, mesh, random, shade
-from map_scenery import GRASS, ROOF, RUBBLE, SETTS, STUCCO, cloth, gabled, leaf_cards, tree
+from map_scenery import GRASS, ROOF, RUBBLE, SETTS, STUCCO, cloth, cypress, gabled, leaf_cards, tree
 from plants import own_numbers
 from wadi_parts import Fronts, arch_ring, awning, door, lantern, lay_face, panel
 
@@ -177,7 +177,7 @@ def marks_of_life(plan, free):
         thin(first, 0.5)
         for s in (-0.12, 0.0, 0.14):
             edges.strand([face.point(a + s * (1 - t) + s * 4 * t * wide * 0.35, y + high * 0.8 * t, 0.03 + 0.02 * math.sin(t * 9 + s * 20)) for t in np.linspace(0, 1, 9)], 0.012, WOOD, (112, 92, 72), 5)
-    for a, b in (((-4.4, 5.6, 19.4), (-0.6, 5.4, 19.4)), ((-4.4, 5.4, 16.6), (-0.6, 5.7, 16.6)), ((-32.9, 5.8, 15.0), (-26.1, 5.5, 15.0)), ((0.1, 7.7, -14.6), (3.9, 7.6, -14.6)), ((-3.9, 7.4, -18.4), (-0.1, 7.2, -18.4)), ((27.1, 5.4, 18.4), (31.9, 5.3, 18.4)), ((-25.9, 6.2, 3.4), (-19.1, 6.0, 3.4))):
+    for a, b in (((-4.4, 5.6, 19.4), (-0.6, 5.4, 19.4)), ((-4.4, 5.4, 16.6), (-0.6, 5.7, 16.6)), ((-32.9, 5.8, 15.0), (-26.1, 5.5, 15.0)), ((0.1, 7.7, -14.6), (3.9, 7.6, -14.6)), ((-3.9, 7.6, -18.4), (-0.1, 7.4, -18.4)), ((27.1, 5.4, 18.4), (31.9, 5.3, 18.4)), ((-25.9, 6.2, 3.4), (-19.1, 6.0, 3.4))):
         laundry(np.array(a), np.array(b))
     for a, b in (((-26, 6.4, 13.4), (-33, 6.0, 12)), ((-4.6, 6.2, 21.4), (-0.4, 6.4, 21.0)), ((-5, 6.6, -2), (3, 6.2, 4.2)), ((9.2, 6.8, -3.2), (10, 6.9, 1.2)), ((-17, 5.2, 24), (-14, 5.0, 26.4)), ((4, 7.6, -23.9), (6, 7.0, -32)), ((27, 6.2, 21.5), (32, 6.0, 21.5))):
         for shift in (0, 0.09):
@@ -333,24 +333,6 @@ def level(x, z):
     return float(height_outside(np.array([x]), np.array([z]), np.array([math.hypot(x, z)]))[0])
 
 
-def cypress(x, z, y, high, near=True):
-    """Slim dark tree of the hills."""
-    rng = own_numbers(x, z, 8)
-    radius = high * rng.uniform(0.085, 0.11)
-    line = [(0, 0.1), (0.06, 0.55), (0.2, 0.95), (0.4, 1.0), (0.65, 0.78), (0.85, 0.42), (1.0, 0.03)]
-    mesh.lathe((x, y, z), (0, 1, 0), [(0, 0.12), (high * 0.06, 0.1)], WOOD, (120, 100, 84), 6, False, exact=True)
-    dark = (74, 96, 58) if near else (84, 104, 66)
-    mesh.lathe((x, y + high * 0.05, z), (rng.uniform(-0.02, 0.02), 1, 0), [(t * high * 0.95, r * radius * (0.86 if near else 1)) for t, r in line], GRASS, dark, 9 if near else 5, False, exact=True)
-    if not near:
-        return
-    count = round(high * 18)
-    share, turn = rng.random(count) ** 0.85, rng.uniform(0, 2 * math.pi, count)
-    around_ = np.interp(share, [t for t, _ in line], [r for _, r in line]) * radius * rng.uniform(0.85, 1.12, count)
-    way = np.stack([np.cos(turn), np.full(count, 0.5), np.sin(turn)], 1)
-    places = np.array((x, y + high * 0.05, z)) + np.stack([np.cos(turn) * around_, share * high * 0.95, np.sin(turn) * around_], 1)
-    leaf_cards(places, way * 1.6, 0.52, (92, 118, 68), rng.uniform(0.6, 1.05, count), 0.4)
-
-
 def surroundings():
     """Tuscan hills: fields, vines, olives, rows of cypresses, farms and a second town far away."""
     mesh.group = "far"
@@ -459,7 +441,7 @@ def surroundings():
 def weather(plan):
     time = Weather(plan.boxes, plan.size)
     core = {STUCCO: (214, 180, 144), RUBBLE: (236, 222, 200)}
-    time.edges(lambda kind: core.get(kind, (214, 180, 144)), (STUCCO,), 0.6)
+    time.edges(lambda kind: core.get(kind, (214, 180, 144)), (STUCCO,), 0.6, whole=lambda x, z: 8 <= z <= 11.5 and (-13.7 < x < -6.9 or 10.5 < x < 16.3))
     time.dirt((250, 242, 228), 0.65, 0.8, 0.5, wall=0.4)
     time.weeds(0.1, (134, 148, 82), 0.2)
     time.scatter("joints", 44, (0.8, 1.7), alpha=0.9)

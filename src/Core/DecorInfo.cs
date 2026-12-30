@@ -62,6 +62,31 @@ public sealed record PaneInfo
     public int Health { get; init; } = 8;
 }
 
+/// <summary>Where a vehicle carries a number plate. The game writes another number on every vehicle, see <see cref="LicensePlate"/>.</summary>
+public sealed record PlateInfo
+{
+    /// <summary>"long" (52 x 11 cm), "small" (25.5 x 13 cm, two lines) or "bike" (18 x 20 cm, two lines).</summary>
+    public required string Kind { get; init; }
+
+    /// <summary>Middle of its front side in meters, seen from the origin of the model.</summary>
+    public required IReadOnlyList<float> Position { get; init; }
+
+    /// <summary>At the rear of the vehicle: it looks backwards and carries the sticker of the inspection.</summary>
+    public bool Rear { get; init; }
+
+    /// <summary>Degrees by which it looks upwards.</summary>
+    public float Tilt { get; init; }
+
+    /// <summary>Degrees by which it hangs askew, clockwise for somebody who reads it.</summary>
+    public float Roll { get; init; }
+
+    /// <summary>Black from a fire.</summary>
+    public bool Burnt { get; init; }
+
+    [JsonIgnore]
+    public PlateKind Form => Enum.Parse<PlateKind>(Kind, ignoreCase: true);
+}
+
 /// <summary>
 /// A kind of loose decoration, such as a chair. Nobody can stand on it or gets stopped by it, but it breaks.
 /// With <see cref="Solids"/> it is the other way round: it stands there for the whole match, and only its panes break.
@@ -97,6 +122,9 @@ public sealed record DecorInfo
     /// Then a map can choose another one, and dirt and rust stay what they are.
     /// </summary>
     public string? Paint { get; init; }
+
+    /// <summary>Number plates of a vehicle, only together with <see cref="Solids"/>. They all show the same number.</summary>
+    public IReadOnlyList<PlateInfo>? Plates { get; init; }
 
     /// <summary>For a pane of something solid: where its outside is. Scripts do not see panes, they are neither loose nor a hiding place.</summary>
     [JsonIgnore]
@@ -168,7 +196,8 @@ public sealed record DecorInfo
     {
         if (!IsSolid)
         {
-            return Panes is { Count: > 0 } ? "'panes' only work together with 'solids'" : Paint is not null ? "'paint' only works together with 'solids'" : null;
+            return Panes is { Count: > 0 } ? "'panes' only work together with 'solids'" : Paint is not null ? "'paint' only works together with 'solids'"
+                : Plates is { Count: > 0 } ? "'plates' only work together with 'solids'" : null;
         }
 
         if (Paint is not null && !MapLight.IsColor(Paint))
@@ -184,6 +213,12 @@ public sealed record DecorInfo
         if (Solids!.Count > 40 || Solids.Any(part => part.Kind is not ("sheet" or "glass" or "block") || !IsPlace(part.Center) || !IsSize(part.Size)))
         {
             return "'solids' needs up to 40 parts with a 'kind' (sheet, glass or block), a 'center' and a 'size' in meters";
+        }
+
+        if (Plates is not null && (Plates.Count > 4 || Plates.Any(plate => plate.Kind is not ("long" or "small" or "bike") || !IsPlace(plate.Position)
+            || !(MathF.Abs(plate.Tilt) <= 90) || !(MathF.Abs(plate.Roll) <= 180))))
+        {
+            return "'plates' needs up to 4 parts with a 'kind' (long, small or bike) and a 'position' in meters";
         }
 
         return Panes is null || (Panes.Count <= 16 && Panes.DistinctBy(pane => pane.Id).Count() == Panes.Count

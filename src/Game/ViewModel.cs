@@ -28,7 +28,7 @@ public sealed partial class ViewModel : Node3D
     private static readonly Vector3 m_Hip = new(0.17f, -0.2f, -0.5f);
     private static readonly Vector3 m_HipTurn = new(0, 0.03f, 0);
 
-    private readonly MuzzleFlash m_Flash = new();
+    private readonly MuzzleFlash m_Flash = new(isOwn: true);
     private readonly Node3D m_Weapon = new();
     private WeaponModel? m_Model;
     private HandMoves? m_Moves;
@@ -97,6 +97,7 @@ public sealed partial class ViewModel : Node3D
         m_Model?.QueueFree();
         (m_Bent, m_Moves, m_Dot) = (null, null, null);
         m_Shown = weapon;
+        Heat = 0;
         m_Model = new WeaponModel(assets, weapon, skin) { KicksItself = false };
         m_Weapon.AddChild(m_Model);
         m_CloseUp = sharp ? assets.CloseUpOf(weapon.Model) : null;
@@ -177,17 +178,32 @@ public sealed partial class ViewModel : Node3D
         m_KickSide = (GD.Randf() * 2) - 1;
     }
 
-    /// <summary>Fire at the muzzle of the next shot. Returns its place in the world.</summary>
-    public Vector3 Flash(float size)
+    /// <summary>0 to 1. A long burst makes the barrel hot, then it smokes for a while.</summary>
+    public float Heat { get; private set; }
+
+    /// <summary>Where the barrel ends, if it can be seen.</summary>
+    public Vector3? Muzzle => m_Model is not null && Visible && m_Model.IsVisibleInTree() ? m_Model.ToGlobal(m_Model.Muzzle) : null;
+
+    /// <summary>Fire at the muzzle of the next shot. Returns its place in the world and where it points.</summary>
+    /// <param name="share">Of its usual size.</param>
+    public (Vector3 Place, Vector3 Forward) Flash(Weapon weapon, float share = 1)
     {
         if (m_Model is null)
         {
-            return GlobalPosition;
+            return (GlobalPosition, -GlobalBasis.Z);
         }
 
         Vector3 muzzle = m_Model.NextMuzzle();
-        m_Flash.Fire(m_Model.Transform * muzzle, size);
-        return m_Model.ToGlobal(muzzle);
+        // The fire hangs on the same part as the weapon and moves with it.
+        Transform3D place = m_Model.Transform;
+        EffectMaterials.ClearMiddle(m_Aim);
+        m_Flash.Fire(place * muzzle, (place.Basis * Vector3.Forward).Normalized(), weapon.FlashSize * share * (weapon.Look == ShotLook.Hidden ? 1 : 1.2f - (m_Aim * 0.2f)), MuzzleLook.Of(weapon));
+        if (weapon.FlashSize > 0)
+        {
+            Heat = Mathf.Min(1, Heat + (weapon.Class is WeaponClass.Shotgun or WeaponClass.Sniper ? 0.22f : 0.055f));
+        }
+
+        return (m_Model.ToGlobal(muzzle), (m_Model.GlobalBasis * Vector3.Forward).Normalized());
     }
 
     public void Update(in ViewFrame frame, float delta)
@@ -202,6 +218,7 @@ public sealed partial class ViewModel : Node3D
 
         ShowCloseUp();
         m_Time += delta;
+        Heat = Mathf.Max(0, Heat - (delta * 0.3f));
         m_Aim = Mathf.Lerp(m_Aim, Mathf.SmoothStep(0, 1, state.AimShare), Approach(45, delta));
         m_Raise = Mathf.Max(0, m_Raise - (delta / RaiseSeconds));
         float loose = 1 - (m_Aim * 0.85f);
@@ -212,9 +229,9 @@ public sealed partial class ViewModel : Node3D
         Walk(state, delta, loose, ref position, ref turn);
         Sway(frame.Look, delta, loose, ref position, ref turn);
         Kick(delta, ref position, ref turn);
-        // With a shield the weapon is reloaded behind it, where the other hand can reach it.
+        // Until the shield is at the side the weapon goes behind it, where the other hand can reach it.
         float cover = Beside is null ? 0 : LeavesShield(state, frame);
-        position += (Beside ?? Vector3.Zero) + (new Vector3(-0.17f, -0.02f, 0.14f) * cover);
+        position += (Beside ?? Vector3.Zero) + (new Vector3(-0.17f, -0.02f, 0.14f) * (cover * state.ShieldRaised));
         m_AtWeapon = cover;
         float raise = m_Raise * m_Raise;
         position.Y -= raise * 0.3f;

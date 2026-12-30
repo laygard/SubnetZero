@@ -60,6 +60,7 @@ public sealed partial class PlayerFigure : Node3D
     private Node3D? m_Placeholder;
     private Node3D? m_Object;
     private DisguiseMessage? m_Disguise;
+    private CreatureMotion? m_Creature;
     private const float GrowSpeed = 7;
 
     private float m_Size = 1;
@@ -159,7 +160,7 @@ public sealed partial class PlayerFigure : Node3D
         {
             m_Cosmetics = cosmetics;
             m_Weapon = -1;
-            BuildModel(cosmetics);
+            BuildModel(cosmetics, player.PlayerId);
             ApplyRole();
             PutOn();
         }
@@ -192,6 +193,13 @@ public sealed partial class PlayerFigure : Node3D
         // Growing and shrinking takes a moment. A disguise has its own size.
         m_Size = disguise is null ? Mathf.Lerp(m_Size, size, 1 - Mathf.Exp(-GrowSpeed * delta)) : 1;
         Scale = Vector3.One * (Mathf.Abs(m_Size - 1) < 0.005f ? 1 : m_Size);
+        if (m_Creature is not null)
+        {
+            // The origin of animals lies in the middle, that of everything else on the ground.
+            m_Object!.Position = position + new Vector3(0, disguise!.Size.Y / 2, 0);
+            m_Creature.Update(delta);
+        }
+
         UpdateVelocity(position, delta);
         m_LastPosition = position;
         if (m_Weapon != player.Weapon && player.Weapon < weapons.All.Count)
@@ -293,7 +301,7 @@ public sealed partial class PlayerFigure : Node3D
         {
             m_Disguise = disguise;
             m_Object?.QueueFree();
-            m_Object = null;
+            (m_Object, m_Creature) = (null, null);
             if (disguise is not null)
             {
                 m_Object = m_Assets.CreateModel(disguise.Model) ?? new MeshInstance3D
@@ -301,7 +309,17 @@ public sealed partial class PlayerFigure : Node3D
                     Mesh = new BoxMesh { Size = WorldView.ToGodot(disguise.Size) },
                     Position = new Vector3(0, disguise.Size.Y / 2, 0),
                 };
+                m_Object.Scale = Vector3.One * disguise.Scale;
+                if (CreatureMotion.IsAnimal(m_Object))
+                {
+                    // An animal looks where it goes, not where the player looks. It is not as large as the figure was a moment ago either.
+                    m_Object.TopLevel = true;
+                    m_Object.Rotation = Rotation;
+                    m_Creature = CreatureMotion.Find(m_Object);
+                }
+
                 AddChild(m_Object);
+                LampCasters.Prepare(m_Object);
             }
         }
 
@@ -324,7 +342,7 @@ public sealed partial class PlayerFigure : Node3D
     public static SkinInfo? SkinFor(ModContent content, Cosmetics cosmetics, string target) => cosmetics.Skins
         .Where(number => number < content.Skins.Count).Select(number => content.Skins[number]).FirstOrDefault(skin => skin.Target == target);
 
-    private void BuildModel(Cosmetics cosmetics)
+    private void BuildModel(Cosmetics cosmetics, ushort playerId)
     {
         m_Hand.GetParent()?.RemoveChild(m_Hand);
         m_Model?.QueueFree();
@@ -333,7 +351,7 @@ public sealed partial class PlayerFigure : Node3D
         (m_Model, m_Placeholder, m_Legs, m_Upper, m_Aim, m_Blow, m_Hold) = (null, null, null, null, null, null, null);
         IReadOnlyList<CharacterInfo> characters = m_Assets.Content.Characters;
         CharacterInfo? character = cosmetics.Character < characters.Count ? characters[cosmetics.Character] : characters.FirstOrDefault();
-        m_Model = m_Assets.CreateModel(character?.Model, SplitAnimations);
+        m_Model = m_Assets.CreateModel(character?.LookOf(playerId).Model, SplitAnimations);
         if (m_Model is null || ModAssets.FindAll<Skeleton3D>(m_Model).FirstOrDefault() is not Skeleton3D skeleton)
         {
             BuildPlaceholder();
@@ -576,7 +594,7 @@ public sealed partial class PlayerFigure : Node3D
     public void Reveal() => ForEachPart(part =>
     {
         part.CastShadow = GeometryInstance3D.ShadowCastingSetting.On;
-        part.Layers = WorldView.WorldLayer | WorldView.FigureLayer;
+        part.Layers = LayersOf(part);
     });
 
     /// <summary>Blood on the clothes where a bullet has hit. It moves with the body.</summary>
@@ -631,7 +649,7 @@ public sealed partial class PlayerFigure : Node3D
     {
         if (m_Role == FigureRole.Other)
         {
-            ForEachPart(part => part.Layers = WorldView.WorldLayer | WorldView.FigureLayer);
+            ForEachPart(part => part.Layers = LayersOf(part));
         }
         else if (m_Role == FigureRole.Shadow)
         {
@@ -654,9 +672,12 @@ public sealed partial class PlayerFigure : Node3D
         }
     }
 
+    /// <summary>What lamps leave out for their shadows stays left out.</summary>
+    private static uint LayersOf(GeometryInstance3D part) => (part.Layers == WorldView.MovingLayer ? WorldView.MovingLayer : WorldView.WorldLayer) | WorldView.FigureLayer;
+
     private void ForEachPart(Action<GeometryInstance3D> change)
     {
-        foreach (MeshInstance3D part in ModAssets.FindAll<MeshInstance3D>(this))
+        foreach (MeshInstance3D part in ModAssets.FindAll<MeshInstance3D>(this).Where(part => part.Layers != WorldView.LampLayer))
         {
             change(part);
         }

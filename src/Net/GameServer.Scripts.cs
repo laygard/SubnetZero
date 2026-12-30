@@ -99,6 +99,8 @@ public sealed partial class GameServer : IScriptWorld
             session.MovedByHost = false;
         }
 
+        BalanceBetweenRounds();
+
         m_RosterChanged = true;
         foreach (Entity entity in m_Entities.Values.ToList())
         {
@@ -524,6 +526,7 @@ public sealed partial class GameServer : IScriptWorld
             switch ((ClientMessageType)message.Byte())
             {
                 case ClientMessageType.Ready when !session.Ready:
+                    ChooseFirstTeam(session, message.Byte());
                     Welcome(session);
                     break;
                 case ClientMessageType.Cosmetics:

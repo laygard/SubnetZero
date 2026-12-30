@@ -55,6 +55,7 @@ Fehler zeigt das Mod-Menü mit Datei und Grund an.
 
 - Dateinamen nur mit `a-z`, `0-9`, `-`, `_` und `.`, alles klein geschrieben. So funktionieren sie unter Windows, Linux und macOS.
 - Erlaubt sind `.json`, `.glb`, `.png`, `.jpg`, `.ktx2`, `.ogg`, `.wav`, `.txt`, `.md` und `.lua`.
+- Teilen sich mehrere Modelle ein Bild, muss es nicht in jeder `.glb` stecken: Ein kleines Ersatzbild mit dem Namen der Datei, zum Beispiel `meine_mod:assets/stoff.ktx2`, wird beim Laden durch diese Datei ersetzt. Das spart Grafikspeicher. So machen es die Figuren des Grundspiels mit `tools/assets/figure_pictures.py`.
 - Die Id einer Mod hat 2 bis 40 Zeichen aus `a-z`, `0-9`, `-` und `_` und beginnt mit einem Buchstaben.
 - Neue Inhalte brauchen eine Id mit dem Namen der Mod: `"id": "meine_mod:falke"`.
 - `"change": "andere_mod:id"` ändert nur die genannten Werte. Dieselbe `"id"` wie ein vorhandener Inhalt ersetzt ihn ganz.
@@ -65,7 +66,7 @@ Fehler zeigt das Mod-Menü mit Datei und Grund an.
 
 ## Waffen
 
-Alle Werte stehen in den Dateien unter [`mods/base/weapons`](../mods/base/weapons). Am einfachsten kopierst du eine davon. `menuPosition` ist die Ziffer im Waffenmenü.
+Alle Werte stehen in den Dateien unter [`mods/base/weapons`](../mods/base/weapons). Am einfachsten kopierst du eine davon. `menuPosition` ist die Ziffer im Waffenmenü. `side` (`"attackers"` oder `"defenders"`) gibt die Waffe im Kaufmenü nur einer Seite, `counterpart` nennt dazu die Waffe, die die andere Seite beim Kauf einer Ausrüstung stattdessen bekommt.
 
 **Bild im Kaufmenü:** ein weißer Umriss als `.png` mit demselben Namen neben dem Modell, Lauf nach rechts. Ohne Bild fotografiert das Spiel das Modell selbst, das dauert beim ersten Öffnen einen Moment. `tools/assets/weapon_icons.py` erzeugt die Bilder.
 
@@ -134,6 +135,8 @@ Außer dem Tempo haben alle passende Werte je Klasse und können fehlen.
 
 **Kaufen:** `price` ist der Preis, `killReward` das Geld für einen Kill (ohne Angabe gilt die Regel des Modus), `armorPenetration` der Anteil des Schadens, der durch eine Weste geht.
 
+**Schaden nach Entfernung:** `damage` ist der Schaden aus der Nähe, bei mehreren Kugeln je Kugel. `"damageFalloff": [[5, 1], [12, 0.45], [20, 0.2]]` nennt Paare aus Metern und dem Anteil, der dort übrig ist: bis 5 m alles, auf 12 m 45 %, ab 20 m 20 %, dazwischen gleichmäßig. Die Meter müssen steigen, der Anteil darf nur sinken (über 0, höchstens 1), höchstens 16 Paare. Einfacher geht es mit `"damageKeptPer25m": 0.8`: Je 25 m bleiben 80 % übrig. Steht beides da, gilt `damageFalloff`. Ändert eine Mod bei einer vorhandenen Waffe nur `damageKeptPer25m`, fällt deren Kurve weg.
+
 **Granaten** sind Waffen mit `"class": "grenade"`, `"slot": 4` und einem Block `grenade`:
 
 ```json
@@ -177,6 +180,7 @@ Außer dem Tempo haben alle passende Werte je Klasse und können fehlen.
 | `loweredLeft`, `loweredAbove`, `loweredTurn` | Wo er gesenkt hängt: Abstand zur Körpermitte, Höhe über dem Boden, Drehung in Grad |
 | `raiseSeconds` | Zeit zum Heben und Senken |
 | `raisedSpeed`, `loweredSpeed`, `raisedSpread` | Faktoren für Tempo und Streuung |
+| `reloadSpeed` | Faktor für das Tempo, solange die Waffe daneben nachgeladen wird. Der Schild hängt dann immer an der Seite |
 | `blastShare` | Anteil einer Explosion, der von vorne noch durchkommt |
 | `push` | Wie schnell ein Stoß jemanden wegschiebt, in Metern pro Sekunde |
 
@@ -228,6 +232,7 @@ Mit `armor` schützt sie. Ohne ist es ein einfacher Gegenstand, den Skripte mit 
 }
 ```
 
+- **Beschreibung:** Ein Text mit dem Schlüssel des Namens und `.description` am Ende (hier `map.hof.description`) steht im Menü, in der Serverliste und auf dem Ladebildschirm. Ohne ihn bleibt die Stelle leer.
 - **Kollision kommt immer aus `boxes`**, auch wenn es ein Modell gibt. Server und Spieler rechnen damit exakt gleich.
 - `"visible": false` macht einen Quader unsichtbar, wenn ihn das Modell zeichnet.
 - Heißt ein Material im Modell wie ein Material aus den Mods (`base:brick`), wird es dadurch ersetzt. Das Modell braucht dann keine eigenen Bilder.
@@ -252,6 +257,8 @@ Mit `armor` schützt sie. Ohne ist es ein einfacher Gegenstand, den Skripte mit 
 **Kleine Dinge fürs Auge**, etwa Unkraut an einer Wand, stehen in `details` (höchstens 600): `{ "model": "assets/details/weed_shrub.glb", "part": "weed_shrub_1", "position": [3.1, 0, 5.2], "yaw": 40, "scale": 0.9 }`. `part` ist ein einzelner Teil des Modells, ohne Angabe erscheint das ganze. `lean` kippt es um so viele Grad nach vorn, `stretch` macht es entlang seiner Breite länger (1 ist normal, 0,1 bis 10), so stehen die Bauzäune aus `site_fence.glb` in Reihen. Sie halten niemanden auf, gehen nicht kaputt und sind auf jeder Grafikstufe zu sehen. Heißt das Material eines Modells `weeds`, bewegt es sich leicht im Wind. `tools/assets/details.py` verteilt sie auf den eigenen Maps. Auch Möbel, die nur zu sehen sind, stehen dort. In den Maps des Spiels setzt `tools/assets/furnish.py` die Einrichtung aller Räume aus `room_furniture.py`.
 
 **Rasen aus Halmen:** `"lawn": { "picture": "assets/maps/my_lawn.png", "look": "base:lawn", "reach": 42 }` lässt auf einer Map Gras wachsen. `reach` ist die halbe Breite der Fläche in Metern, von der Mitte der Map aus. `picture` ist doppelt so breit wie hoch: Links steht für jede Stelle die Länge der Halme im Rot (255 sind 16 cm, 0 kein Gras) und die Höhe des Bodens in Grün und Blau, rechts die Farbe des Bodens. `look` ist ein Material mit `"sheet": true`, oben kurzes und unten langes Gras. Für eigene Maps schreibt `tools/assets/lawn.py` beides aus dem fertigen Modell. Das Gras ist nur ein Bild, es hält niemanden auf und ist zu kurz, um sich darin zu verstecken. Im Kompatibilitäts-Renderer fehlt es und auf niedriger Grafikstufe auch. Auf mittlerer wächst etwas weniger.
+
+**Bäume in der Ferne:** `"forest": { "look": "base:far_trees", "tints": ["#5c6e3e"], "trees": [[64.9, 13.2, -80.3, 8.4, 0, 89, 0]] }` stellt Bäume auf die Hügel weit hinter der Grenze einer Map (höchstens 2000). Jede Zeile besteht aus x, y, z, Größe in Metern (0,5 bis 60), Art (Zeile im Bild, ab 0), Drehung in Grad und Nummer der Farbe in `tints`. Es sind Bilder, die sich zum Auge drehen, deshalb gehören sie mindestens 50 m weit weg. `look` ist ein Material mit `"sheet": true`: Jede Zeile zeigt einen Baum aus acht Richtungen, `normal` enthält die Richtung der Blätter in Rot und Grün und in Blau, wie offen eine Stelle liegt. Das Bild des Spiels stammt aus `tools/assets/photo_far_trees.py`.
 
 **Mehrere Stockwerke:** Das Radar zeigt sonst überall den tiefsten Boden. Liegen ganze Stockwerke übereinander, stehen ihre Höhen in `floors`, zum Beispiel `"floors": [0, 5, 10]`. Dann zeigt es immer das Stockwerk, auf dem man gerade ist.
 
@@ -427,6 +434,7 @@ Mit `solids` wird aus der Dekoration etwas Festes, zum Beispiel ein Auto: Es ste
 - Eine Scheibe hat ihren Ursprung unten in der Mitte. `position` zählt ab dem Ursprung des Fahrzeugs, `out` zeigt nach außen, `health` ist ohne Angabe 8.
 - Die Oberfläche des Modells entscheidet über Einschusslöcher: Materialien namens `plastic`, `rubber`, `wood` und `lens` verhalten sich so, alles andere ist Blech.
 - **Andere Lackfarbe:** Heißt eine Oberfläche des Modells `paint` und steht in der Datei der Art `"paint": "#2e5269"` (die Farbe im Modell), dann kann die Map mit `"paint": "#8c2f22"` eine andere wählen. Schmutz und Rost bleiben, und das Modell wird nur einmal geladen.
+- **Kennzeichen:** `plates` sagt, wo Kennzeichen sitzen. Das Spiel schreibt beim Laden auf jedes Fahrzeug ein anderes, erfundenes aus Hannover und den Kreisen darum herum, auf allen Rechnern dasselbe. Beispiel: `"plates": [ { "kind": "long", "position": [0, 0.68, 1.922], "rear": true, "tilt": 3 } ]`. `kind` ist `long` (52 × 11 cm), `small` (25,5 × 13 cm, zweizeilig) oder `bike` (18 × 20 cm), `position` die Mitte der Vorderseite. `rear` heißt hinten, mit Prüfplakette. Freiwillig: `tilt` (Grad nach oben), `roll` (Grad schief) und `burnt` (verkohlt). Höchstens 4 je Fahrzeug.
 - Skripte sehen feste Dinge und ihre Scheiben nicht (`game.decor()`, `DecorDamage` usw.) und können sie nicht hinzufügen. So wird in Prop Hunt niemand zur Windschutzscheibe.
 
 **In Skripten:**
@@ -479,6 +487,7 @@ Für Schritte und Treffer zählt das Material im Modell der Map an genau dieser 
 Fenster gehen von allein kaputt. Das Spiel sucht im Modell der Map (glTF) flache, senkrechte Rechtecke von 18 cm bis 6 m, jede Scheibe mit eigenen Eckpunkten:
 
 - Material `window`: Fenster vor einer geschlossenen Wand. Ist es zerbrochen, sieht man einen gezeichneten dunklen Raum dahinter.
+- Ganze Fenster mit Rahmen, Vorhang und Läden dürfen als Bild auf einem Rechteck liegen, für Häuser weit hinter der Grenze. Dafür braucht die Map `"looks": { "window": "base:windows" }`, das Rechteck Texturkoordinaten auf dem Bild (Plätze in `tools/assets/window_sheet.py`) und Eckfarben mit einer Deckkraft unter 0,5. Solche Fenster zerbrechen nicht. Eine Deckkraft von 0,1 bis 0,4 legt fest, welche nachts zuerst leuchten, bei 0 bleiben sie dunkel. Mit eigenem Bild muss die Ecke oben links weiß bleiben, sie gehört dem einfachen Glas.
 - Material `glow`: dasselbe mit Licht im Raum. Material `daylight`: Glasbausteine, hinter denen der Himmel liegt.
 - Fenster in Häusern hinter der unsichtbaren Grenze der Map zerbrechen auch, bis 45 m weit und nur, wenn nichts davor steht.
 - Material `pane`: durchsichtiges Glas in einer echten Öffnung. Dort darf kein Quader der Kollision stehen. Schüsse gehen hindurch, und wer dagegen rennt oder springt, zerbricht die Scheibe.
@@ -493,7 +502,7 @@ Die Bilder werden von außen aufgelegt, UV-Karten sind nicht nötig. In einer Ma
 { "id": "meine_mod:roboter", "nameKey": "character.roboter", "model": "assets/roboter.glb", "arms": "assets/roboter_arme.glb", "teamMaterials": ["team"] }
 ```
 
-Nur `arms` und `teamMaterials` dürfen fehlen. Die Größe der Trefferzonen legt das Spiel fest, nicht das Modell: 1,80 m stehend, 1,30 m geduckt. Die Figur schaut nach -Z und steht auf dem Boden bei Y = 0.
+Nur `arms`, `gloves`, `looks` und `teamMaterials` dürfen fehlen. Die Größe der Trefferzonen legt das Spiel fest, nicht das Modell: 1,80 m stehend, 1,30 m geduckt. Die Figur schaut nach -Z und steht auf dem Boden bei Y = 0.
 
 **Skelett:** `root`, `hips`, `spine`, `chest`, `neck`, `head`, `weapon` sowie für beide Seiten mit `_l` und `_r`: `shoulder`, `upper_arm`, `lower_arm`, `hand`, `upper_leg`, `lower_leg`, `foot`. An `weapon` hängt die Waffe, der Knochen gehört zu `chest`.
 
@@ -516,6 +525,8 @@ Brust und Arme folgen `hold_…`, alles andere der Bewegung. Fehlende Animatione
 
 - `teamMaterials`: Namen der Materialien, die die Teamfarbe bekommen. Bitte gut sichtbare Flächen wählen.
 - `arms`: Modell für die eigene Sicht mit den Objekten `right`, `left_long` und `left_short`, auf Wunsch auch `left_dual` (zweite Waffe) und `left_compact` (vorderer Griff kurzer Waffen). `right_melee` ist die Faust um einen Stiel, der längs der Waffe liegt (Platz 3). Ohne dieses Objekt gilt `right`. Schöner sind Arme mit Gelenken: ein Skelett mit den Knochen `lower_arm_r`, `hand_r`, `hand_thumb_1_r` und so weiter und zwei Oberflächen `right` und `left`. Dann greifen die Finger jede Waffe richtig. `character.py --arms-only` erzeugt sie.
+- `looks`: weitere Personen derselben Figur, zum Beispiel `[{ "model": "assets/roboter_2.glb", "arms": "assets/roboter_2_arme.glb" }]`. Welche ein Spieler bekommt, richtet sich nach seiner Nummer und ist bei allen gleich. So besteht ein Team nicht aus Zwillingen. Skelett und Animationen braucht jede Datei selbst.
+- `gloves`: andere Arme mit denselben Handschuhen, deren große Bilder (`…_close_albedo.jpg` und so weiter) diese Arme mitbenutzen. Geht auch in `looks`.
 - `side`: `"attackers"` (Terroristen) oder `"defenders"` (Anti-Terror-Einheit). Weglassen, wenn die Figur zu beiden passt.
 
 **Wer welche Figur trägt,** entscheidet der Server:
@@ -526,7 +537,7 @@ Brust und Arme folgen `hold_…`, alles andere der Bewegung. Fehlende Animatione
 | mit zwei Teams | die gewählte, wenn sie zur Seite passt oder keine `side` hat, sonst die erste Figur der Seite. Rot greift an, solange das Skript nichts anderes sagt: `match.attackers(1)` |
 | mit `"character": "base:raider"` in der Datei des Modus | alle dieselbe, damit sie nichts verrät. So machen es TTT und Prop Hunt |
 
-Am schnellsten geht es mit `tools/assets/character.py`: Das Skript erzeugt Skelett und Animationen, du tauschst nur die Form aus. Die beiden Figuren des Grundspiels stehen in `figures.py` und tragen Kleidung (`outfit.py`) über einem menschlichen Körper (`human.py`), die Bewegungen stehen in `motion.py`, der Roboter der Beispiele in `character.py`.
+Am schnellsten geht es mit `tools/assets/character.py`: Das Skript erzeugt Skelett und Animationen, du tauschst nur die Form aus. Ein fertiges Modell mit eigenem Skelett bringt `figure_fit.py` auf unser Skelett, so sind die neun Personen des Grundspiels entstanden. `figures.py` baut zwei weitere Figuren mit Kleidung (`outfit.py`) über einem menschlichen Körper (`human.py`), die Bewegungen stehen in `motion.py`, der Roboter der Beispiele in `character.py`.
 
 ## Skins
 
@@ -541,9 +552,9 @@ Am schnellsten geht es mit `tools/assets/character.py`: Das Skript erzeugt Skele
 }
 ```
 
-`materials` nennt die Materialnamen im Modell. Die Farbe ersetzt das alte Bild, die feinen Strukturen bleiben erhalten. Mit `albedo` (und auf Wunsch `normal` und `orm`) kannst du eigene Bilder angeben. Sie werden von außen aufgelegt, du brauchst also keine UV-Karte.
+`materials` nennt die Materialnamen im Modell. Die Farbe ersetzt das alte Bild, die feinen Strukturen bleiben erhalten. `"pattern"` von 0 bis 1 lässt dabei auch Nähte und Muster des alten Bildes durchscheinen, gut für Stoff (Beispiel `operator_winter`). Mit `albedo` (und auf Wunsch `normal` und `orm`) kannst du eigene Bilder angeben. Sie werden von außen aufgelegt, du brauchst also keine UV-Karte.
 
-Materialien der Waffen: `metal`, `steel`, `polymer`, `wood`, `glass`. Farbige Markierungen `mark` oder `stripe`. Welche ein Modell hat, zeigt Blender oder ein glTF-Betrachter. Unbekannte Namen bleiben ohne Wirkung. Materialien der beiden Figuren `base:operator` und `base:raider`: `team`, `jacket`, `trousers`, `vest`, `gear`, `glove` (auch die Sturmhaube), `boots`, `sole`, `skin`, bei `base:operator` zusätzlich `helmet` und `lens`.
+Materialien der Waffen: `metal`, `steel`, `polymer`, `wood`, `glass`. Farbige Markierungen `mark` oder `stripe`. Welche ein Modell hat, zeigt Blender oder ein glTF-Betrachter. Unbekannte Namen bleiben ohne Wirkung. Materialien der beiden Figuren `base:operator` und `base:raider`: `team` (Armbinden), `clothes` (Kleidung samt Schuhen), `skin` (Gesicht und nackte Arme), `glove` und `gear` (Handschuhe), je nach Person auch `mask`, `knit`, `scarf`, `cap`, `shell` (Helm und Geräte), `lens`, `web` (Gurte) und `vest` (Weste).
 
 Ausgewählt werden Figuren und Skins im Spiel über **Esc → Aussehen**.
 
@@ -579,6 +590,7 @@ end)
 | `PhaseChanged`, `PhaseEnded` | `phase`, `seconds` (nur bei Changed) |
 | `PlayerJoin` | `player`, `returned` (wahr nach einem Verbindungsabbruch, Geld und Punkte sind dann schon wieder da) |
 | `PlayerLeave`, `PlayerSpawn` | `player` |
+| `TeamChanged` (vor dem nächsten Start, nicht nach `set_team`) | `player` |
 | `PlayerDamage` | `victim`, `attacker`, `damage`, `weapon`, `headshot`. `event.damage = 10` ändert, `event.cancel = true` verhindert. `attacker` und `weapon` können leer sein |
 | `PlayerDeath` | `victim`, `killer`, `weapon`, `headshot`. `killer` und `weapon` sind leer, wenn niemand schuld war, zum Beispiel nach einem Sturz. Wer sich selbst trifft, ist beides: `victim` und `killer` |
 | `WeaponFired`, `WeaponDropped`, `WeaponPickup` | `player`, `weapon` |
@@ -663,7 +675,7 @@ Objekte haben `id`, `position()`, `set_position(p)`, `velocity()`, `set_velocity
 - **Ausrüstung und Geld:** `money()`, `set_money(n)`, `armor()`, `set_armor(n)`, `helmet()`, `set_helmet(b)`, `has_item(id)`, `give_item(id)`, `take_item(id)`, `set_shop(offen)`, `refill()` (Munition auffüllen, bei freier Waffenwahl auch die Granaten vom Start), `reset_inventory()`
 - **Runden:** `set_frozen(b)`, `set_spawn_group(name)`, `set_spawn_near(position)` (startet auf Maps ohne diese Gruppe in der Nähe, `nil` überall), `relocate()` (neuer Startpunkt, Ausrüstung bleibt), `bench()` (setzt aus), `using()` (hält `E`)
 - **Bewegung:** `set_movement{ speed = 1.2, gravity = 0.5, jump = 1.5, air_jumps = 1 }`. Gilt bis zum nächsten Leben.
-- **Verkleiden:** `disguise{ model = "assets/props/kiste.glb", size = { 0.9, 0.9, 0.9 } }`. Alle sehen das Modell statt der Figur, Treffer zählen nach der Größe, der Spieler selbst sieht sich von hinten. `disguise(nil)` beendet es, ein neuer Start auch. Der Ursprung des Modells liegt am Boden.
+- **Verkleiden:** `disguised()` sagt, ob jemand gerade anders aussieht. `disguise{ model = "assets/props/kiste.glb", size = { 0.9, 0.9, 0.9 } }`. Alle sehen das Modell statt der Figur, Treffer zählen nach der Größe, der Spieler selbst sieht sich von hinten. `disguise(nil)` beendet es, ein neuer Start auch. Der Ursprung des Modells liegt am Boden.
 - **Am Körper tragen:** `wear("name", { model = "assets/props/fahne.glb", color = "team_1", bone = "chest", position = { 0, 0, 0 } })`. Alle sehen das Modell an diesem Knochen, bis `wear("name", nil)` oder bis zum Ende des Lebens. Der Ursprung des Modells liegt am Knochen, vorne ist -Z. Nur `model` ist nötig, höchstens 8 Dinge je Spieler. Flächen mit dem Material `cloth` wehen im Wind: Die erste Texturkoordinate ist 0 an der Stange und 1 am losen Ende, weiße Teile des Bildes bleiben weiß.
 - **Anzeigen:** `cover("#000000", sekunden)` (Bildschirm verdecken, 0 beendet es), `notice(text)`, `message(text)` (Zeile oben rechts), `hud(name, text)` (leerer Text löscht die Zeile), `menu(titel, { "A", "B" }, funktion(nummer))`, `sound(datei, lautstärke)`
 - Texte dürfen höchstens 100 Zeichen haben, ein Menü höchstens 9 Einträge. Hat der Spieler schon ein Menü offen, erscheint das neue nicht.
@@ -711,16 +723,18 @@ end)
 | `drops` | Waffen fallen zu Boden und lassen sich aufheben |
 | `bannedWeapons` | Waffen, die es nur gibt, wenn der Host sie freigibt |
 | `descriptionKey` | Text, der den Modus im Menü in ein bis zwei Sätzen erklärt |
+| `needsZones` | Zonen, ohne die der Modus nicht geht: `["site_a", "site_b"]`. Maps ohne sie sind im Menü grau |
+| `bestMap` | Id der Map, für die der Modus gemacht ist. Sie steht im Menü vorn |
 | `partyWeapons` | `false`, wenn Spaßwaffen nicht passen. Auch der Host kann sie dann nicht freigeben |
 | `grenades` | `false`: keine Granaten zu Beginn und keine Regel dafür im Menü. Ohne Angabe gibt es sie, wo Waffen frei wählbar oder käuflich sind. `true`: Das Skript verteilt sie selbst, die Zahl steht in `match.setting("grenades")` |
-| `startWeapons` | Waffen zu Beginn, wenn `freeWeapons` aus ist |
+| `startWeapons` | Waffen zu Beginn, wenn `freeWeapons` aus ist. Stehen für einen Platz zwei Waffen mit verschiedener `side` darin, bekommt jeder die seiner Seite |
 | `bots` | `false`, wenn Bots den Modus nicht spielen können. Der Host kann dann keine hinzufügen |
 | `character` | Alle tragen diese Figur, egal was sie gewählt haben |
 | `secret` | Niemand erfährt während des Matches, wer wen getroffen hat: keine Meldungen, keine Zahlen in der Spielerliste, und auch im Netzwerk wird nichts davon verschickt |
 | `killCam` | `"death"`: Wer stirbt, sieht den Tod aus der Sicht des Schützen. `"roundEnd"`: nur der letzte Abschuss für alle, wenn alles entschieden ist. `"off"`: nie. Ohne Angabe gilt `death` in Modi mit `respawn` und sonst `roundEnd`. Mit `secret` gibt es während der Runde nie eine Wiederholung, auch wenn der Host sie einschaltet |
 | `corpses` | `false`, wenn das Skript selbst Leichen hinlegt wie in TTT. Sonst bleiben Gefallene eine Weile liegen. Das ist nur Dekoration auf jedem Rechner für sich: Skripte sehen sie nicht, und sie halten niemanden auf. `game.clear_field()` räumt sie weg |
 | `rules` | Allgemeine Regeln, die in diesem Modus einen anderen Standard haben: `{ "respawn_time": 5 }`. Der Host kann sie weiter ändern |
-| `settings` | Zahlen, die der Host ändern kann: `{ "id": "round_time", "nameKey": "…", "default": 105, "min": 15, "max": 3600 }`. Sie erscheinen von selbst im Menü „Regeln“. Die kurze Erklärung dazu steht in der Sprachdatei unter demselben Schlüssel mit `_help` am Ende. Ohne sie bleibt die Erklärung leer. Namen der allgemeinen Regeln wie `max_health` oder `speed` sind schon vergeben. Eine Einstellung mit der Id `shop` (0 oder 1) lässt den Host wählen: Bei 1 gibt es Geld und Laden, bei 0 freie Waffenwahl. `shop`, `freeWeapons` und `drops` richten sich dann danach. Ohne eigene Einstellungen zeigt das Menü „Kills bis zum Sieg“ und „Zeit in Minuten“ |
+| `settings` | Zahlen, die der Host ändern kann: `{ "id": "round_time", "nameKey": "…", "default": 105, "min": 15, "max": 3600 }`. Sie erscheinen von selbst im Menü „Alle Regeln“. Die wichtigsten bekommen `"main": true` und stehen dann schon auf der letzten Seite vor dem Start, ohne diese Angabe sind es die ersten vier. Die kurze Erklärung dazu steht in der Sprachdatei unter demselben Schlüssel mit `_help` am Ende. Ohne sie bleibt die Erklärung leer. Namen der allgemeinen Regeln wie `max_health` oder `speed` sind schon vergeben. Eine Einstellung mit der Id `shop` (0 oder 1) lässt den Host wählen: Bei 1 gibt es Geld und Laden, bei 0 freie Waffenwahl. `shop`, `freeWeapons` und `drops` richten sich dann danach. Ohne eigene Einstellungen zeigt das Menü „Kills bis zum Sieg“ und „Zeit in Minuten“ |
 
 Vorlage ist [`deathmatch.lua`](../mods/base/gamemodes/deathmatch.lua), ein Modus mit eigener Waffenreihenfolge ist [`gungame.lua`](../mods/base/gamemodes/gungame.lua), geheime Rollen, Leichen und Läden zeigt [`ttt.lua`](../mods/base/gamemodes/ttt.lua), Verkleidungen [`prop_hunt.lua`](../mods/base/gamemodes/prop_hunt.lua), markierte Stellen und Bots, die sie halten, [`king_of_the_hill.lua`](../mods/base/gamemodes/king_of_the_hill.lua), Dinge zum Tragen und Bots mit verschiedenen Aufgaben [`capture_the_flag.lua`](../mods/base/gamemodes/capture_the_flag.lua), ein ausführliches Beispiel mit Runden und Geld ist [`tactical.lua`](../mods/base/gamemodes/tactical.lua), ein kleiner eigener Modus liegt in [`example_mode`](../mods/examples/example_mode/gamemodes/hot_crate.lua).
 
@@ -736,13 +750,15 @@ player:effect("turbo", { seconds = 8, label = "meinmod.turbo", icon = "speed", c
 |---|---|
 | `seconds` | Dauer, 0,1 bis 600, ohne Angabe 10 |
 | `label`, `color` | Text und Farbe in der Anzeige. Ohne `label` zeigt sie nichts |
-| `icon` | `shield`, `health`, `speed`, `damage`, `inverted`, `bullet`, `spread`, `slow`, `feather`, `big`, `small`, `ice`, `hop`, `drunk` oder `voice` |
+| `icon` | `shield`, `health`, `speed`, `damage`, `inverted`, `bullet`, `spread`, `slow`, `feather`, `big`, `small`, `ice`, `hop`, `drunk`, `voice`, `chicken` oder `target` |
 | `speed`, `gravity`, `jump` | Faktoren für Tempo, Schwerkraft und Sprung |
 | `grip` | Halt am Boden: 1 wie immer, 0,05 wie auf Eis |
 | `inverted` | `true` vertauscht vor und zurück, links und rechts |
 | `hopping` | `true` lässt den Spieler ständig hüpfen |
 | `spread` | So viele Grad streuen alle Waffen mehr |
 | `single_shot` | `true`: nur ein Schuss je Magazin. Die übrige Munition geht nicht verloren |
+| `unarmed` | `true`: Der Spieler kann keine Waffe benutzen |
+| `form` | Alle sehen ein Modell statt der Figur, der Spieler sieht sich von hinten: `{ model = "assets/props/huhn.glb", size = { 0.4, 0.6, 0.4 }, scale = 1.3 }`. `size` zählt für Treffer, `scale` vergrößert das Modell. Heißen seine Teile wie bei Tieren (siehe oben), läuft und flattert es, und der Ursprung liegt wie bei ihnen in der Mitte. An Wände stößt der Spieler wie immer. Wer schon verkleidet ist, bleibt es |
 | `size` | Größe von 0,3 bis 3 für Figur, Trefferfläche und Augenhöhe. An Wände und Türen stößt der Spieler wie immer, er bleibt also nirgends stecken |
 | `damage`, `taken` | Faktoren für den Schaden, den er macht und den er bekommt |
 | `heal` | Leben je Sekunde bis zum üblichen Höchstwert |
@@ -778,7 +794,7 @@ end
 
 ### Maps, Regeln und Spieler
 
-`game.zone(name)` gibt `position` und `size` einer Zone. `match.maps()` nennt alle Maps als Liste mit `id` und `name`, `match.next_map(id)` legt die nächste fest. `match.apply_settings()` übernimmt geänderte Regeln des Hosts, am besten zwischen zwei Runden. `player:kick()` schließt jemanden aus.
+`game.zone(name)` gibt `position` und `size` einer Zone. `match.maps()` nennt alle Maps als Liste mit `id` und `name`, `match.next_map(id)` legt die nächste fest. `match.apply_settings()` übernimmt geänderte Regeln des Hosts und gleicht die Teams aus, am besten zwischen zwei Runden und bevor alle neu starten. `player:kick()` schließt jemanden aus.
 
 ### Voreinstellungen
 
@@ -788,7 +804,7 @@ Fertige Regelsätze liegen in `presets/`:
 { "id": "meine_mod:schnell", "nameKey": "preset.schnell", "mode": "base:tactical", "rules": { "win_rounds": 3 }, "bannedWeapons": [] }
 ```
 
-Ohne `mode` passt eine Voreinstellung zu allen Modi. `rules` nimmt die Einstellungen des Modus und die allgemeinen: `max_health`, `respawn_time`, `spawn_protection`, `friendly_fire`, `fall_damage`, `time_of_day`, `speed`, `gravity`, `jump`, `kill_cam` (0 aus, 1 wie der Modus es will, 2 immer), `kill_cam_time`, `mod_speed` und `mod_wait`.
+Ohne `mode` passt eine Voreinstellung zu allen Modi. `rules` nimmt die Einstellungen des Modus und die allgemeinen: `max_health`, `respawn_time`, `spawn_protection`, `friendly_fire`, `balance_teams`, `fall_damage`, `time_of_day`, `speed`, `gravity`, `jump`, `kill_cam` (0 aus, 1 wie der Modus es will, 2 immer), `kill_cam_time`, `mod_speed` und `mod_wait`.
 
 ### Geheimnisse
 

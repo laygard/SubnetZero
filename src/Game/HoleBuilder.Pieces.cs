@@ -344,6 +344,12 @@ internal sealed partial class HoleBuilder
         }
 
         Color tone = m_Breach.Kind == BreachKind.Brick ? new Color(0.5f, 0.43f, 0.37f) : new Color(0.52f, 0.5f, 0.47f);
+        if (WorldSurface.IsPossible)
+        {
+            // Stains are measured against a wall of middle brightness, and dust is brighter.
+            tone *= 1.4f;
+        }
+
         for (int i = 0; i < corners; i++)
         {
             for (int ring = 0; ring < rings; ring++)

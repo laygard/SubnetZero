@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
@@ -24,8 +25,31 @@ public sealed partial class WorldView
 
     private void AddGlass(GameMap map, ModAssets.MapModel model)
     {
-        m_Impacts.Glass = m_Glass = new GlassPanes(model.Glass.Length == map.Panes.Count ? map.Panes : [], model.Glass, m_Impacts.RestOf);
+        IReadOnlyList<MapPane> panes = model.Glass.Length == map.Panes.Count ? map.Panes : [];
+        for (int i = 0; i < panes.Count; i++)
+        {
+            model.Glass[i].Sky = panes[i].IsClear ? null : SkyAt(map, panes[i]);
+        }
+
+        m_Impacts.Glass = m_Glass = new GlassPanes(panes, model.Glass, model.Holes, m_Impacts.RestOf);
         m_Map.AddChild(m_Glass);
+    }
+
+    /// <summary>How much of the sky a window can mirror, 0 below a roof and 1 in the open. Its material reads it from the alpha of its color.</summary>
+    private static float SkyAt(GameMap map, MapPane pane)
+    {
+        const float reach = 40;
+        System.Numerics.Vector3 from = pane.Center + (pane.Normal * (MapPane.Depth + 0.1f)), side = System.Numerics.Vector3.Normalize(pane.Right) * 0.5f;
+        int free = 0, all = 0;
+        foreach (float up in (ReadOnlySpan<float>)[0.7f, 1.4f, 3])
+        {
+            for (int i = -1; i <= 1; i++, all++)
+            {
+                free += map.IsFreeLine(from, (pane.Normal + (side * i) + (System.Numerics.Vector3.UnitY * up)) * reach) ? 1 : 0;
+            }
+        }
+
+        return (float)free / all;
     }
 
     /// <summary>Follows what the client knows. Does nothing as long as nothing changes.</summary>

@@ -142,6 +142,20 @@ public sealed partial class HudEffects : HudPart
                 Shape(-9, -4, -4, -4, 1, -9, 1, 9, -4, 4, -9, 4);
                 DrawArc(middle + new Vector2(2, 0), 7, -0.9f, 0.9f, 8, color, 3, true);
                 break;
+            case "chicken":
+                Shape(-11, -5, -6, 1, 2, 0, 4, -9, 8, -9, 9, -5, 8, 3, 3, 8, -5, 7, -10, 2);
+                Shape(9, -8, 13, -5, 9, -4);
+                Stroke(-2, 7, -2, 12);
+                Stroke(3, 7, 3, 12);
+                break;
+            case "target":
+                DrawArc(middle, 8, 0, Mathf.Tau, 24, color, 2.5f, true);
+                DrawCircle(middle, 2.5f, color);
+                Stroke(-11, 0, -5, 0);
+                Stroke(11, 0, 5, 0);
+                Stroke(0, -11, 0, -5);
+                Stroke(0, 11, 0, 5);
+                break;
             default:
                 Shape(0, -8, 8, 0, 0, 8, -8, 0);
                 break;

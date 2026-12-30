@@ -4,7 +4,7 @@ config_version=5
 [application]
 
 config/name="SubnetZero"
-config/version="0.14.0"
+config/version="0.15.0"
 run/main_scene="res://Main.tscn"
 config/icon="res://icon.png"
 config/features=PackedStringArray("4.8", "C#", "Forward Plus")
@@ -30,3 +30,6 @@ limits/opengl/max_lights_per_object=32
 anti_aliasing/quality/msaa_3d=2
 textures/vram_compression/import_etc2_astc=true
 lights_and_shadows/multi_bounce_occlusion/enabled=true
+lights_and_shadows/contact_shadow/enabled=true
+lights_and_shadows/contact_shadow/shadow_length=0
+lights_and_shadows/contact_shadow/surface_thickness=0.004

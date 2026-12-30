@@ -19,8 +19,14 @@ public sealed partial class MapFixtures : Node3D
     public MapFixtures(GameMap map, ModAssets assets, IReadOnlyList<DecorInfo> types)
     {
         var known = new Dictionary<string, List<(Transform3D Place, TriangleMesh Mesh, (int End, SurfaceKind Kind)[] Kinds)>>();
+        // In a fixed order, so that every computer writes the same numbers.
+        DecorInfo?[] behind = [.. map.Scenery.Select(thing => types.FirstOrDefault(type => type.Id == thing.Type))];
+        IReadOnlyList<LicensePlate> numbers = LicensePlate.Assign(map.Id, map.Fixtures.Select(fixture => (DecorInfo?)fixture.Type).Concat(behind)
+            .Select(type => (IReadOnlyCollection<PlateKind>)[.. (type?.Plates ?? []).Select(plate => plate.Form)]));
+        int turn = -1;
         foreach (MapFixture fixture in map.Fixtures)
         {
+            turn++;
             if (assets.CreateModel(fixture.Type.Model) is not Node3D model)
             {
                 continue;
@@ -38,16 +44,24 @@ public sealed partial class MapFixtures : Node3D
                 Transform3D whole = place * inside;
                 m_Shapes.Add(new Shape(whole, whole.AffineInverse(), place.Origin + (Vector3.Up * (size.Y / 2)), (size.Length() / 2) + 0.3f, mesh, kinds));
             }
+
+            // Bullets leave their holes on the plate, not behind it.
+            if (AddPlates(model, fixture.Type, assets, numbers[turn])?.GenerateTriangleMesh() is TriangleMesh sheet)
+            {
+                m_Shapes.Add(new Shape(place, place.AffineInverse(), place.Origin + (Vector3.Up * (size.Y / 2)), (size.Length() / 2) + 0.3f, sheet, []));
+            }
         }
 
-        foreach (MapDecor thing in map.Scenery)
+        foreach ((MapDecor thing, DecorInfo? kind) in map.Scenery.Zip(behind))
         {
-            if (types.FirstOrDefault(type => type.Id == thing.Type) is not DecorInfo type || assets.CreateModel(type.Model) is not Node3D model)
+            turn++;
+            if (kind is not DecorInfo type || assets.CreateModel(type.Model) is not Node3D model)
             {
                 continue;
             }
 
             Show(model, type, thing.Position, thing.Yaw, thing.Paint);
+            AddPlates(model, type, assets, numbers[turn]);
             foreach (PaneInfo pane in type.Panes ?? [])
             {
                 if (assets.CreateModel(pane.Model) is Node3D glass)
@@ -57,6 +71,17 @@ public sealed partial class MapFixtures : Node3D
                 }
             }
         }
+    }
+
+    private static Mesh? AddPlates(Node3D model, DecorInfo type, ModAssets assets, LicensePlate number)
+    {
+        if (type.Plates is not { Count: > 0 } plates || assets.NumberPlates?.Build(plates, number) is not MeshInstance3D sheet)
+        {
+            return null;
+        }
+
+        model.AddChild(sheet);
+        return sheet.Mesh;
     }
 
     private Transform3D Show(Node3D model, DecorInfo type, System.Numerics.Vector3 position, float yaw, string? paint)

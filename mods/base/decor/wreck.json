@@ -18,5 +18,9 @@
     {"kind": "block", "center": [-0.72, 0.19, -1.21], "size": [0.16, 0.38, 0.35]},
     {"kind": "block", "center": [0.72, 0.19, 1.265], "size": [0.16, 0.38, 0.35]},
     {"kind": "block", "center": [-0.72, 0.19, 1.265], "size": [0.16, 0.38, 0.35]}
+  ],
+  "plates": [
+    {"kind": "long", "position": [0.0, 0.36, -1.932], "roll": -4, "burnt": true},
+    {"kind": "long", "position": [0.0, 0.6, 1.908], "rear": true, "tilt": 6, "roll": 5, "burnt": true}
   ]
 }

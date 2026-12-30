@@ -31,6 +31,9 @@ public sealed record ConnectView
     public GameMap? Map { get; init; }
     public GameModeInfo? Mode { get; init; }
 
+    /// <summary>What the host has set.</summary>
+    public IReadOnlyList<MatchFact> Rules { get; init; } = [];
+
     /// <summary>Where the picture of the map comes from.</summary>
     public ModContent? Content { get; init; }
 
@@ -45,12 +48,21 @@ public sealed record ConnectView
     /// <summary>What became of the mods, once that is over.</summary>
     public string ModsResult { get; init; } = "";
 
+    /// <summary>What the player has to answer before it goes on.</summary>
+    public ConnectQuestion? Question { get; init; }
+
     /// <summary>The connection stays, only the map is new.</summary>
     public bool OnlyMap { get; init; }
 
     /// <summary>The match had already begun. There are no steps to show for it.</summary>
     public bool HasBegun { get; init; }
 }
+
+/// <param name="Title">Stands in place of the map. Empty if there is nothing to ask, only to confirm.</param>
+public sealed record ConnectQuestion(string Title, string Text, IReadOnlyList<ConnectChoice> Choices);
+
+/// <param name="Use">Null if it cannot be chosen at the moment.</param>
+public sealed record ConnectChoice(string Text, string Details, Action? Use);
 
 /// <param name="Password">Asks for a password. The action gets what was typed.</param>
 public sealed record ConnectProblem(string Title, string Text, Action? Retry = null, Action<string>? Password = null);
@@ -66,12 +78,23 @@ public sealed partial class ConnectScreen : Control
     private const float StepGap = 40;
     private const float PlateWidth = 478;
     private const float TextWidth = 860;
+
+    /// <summary>What the buttons above the tip need.</summary>
+    private const float ChoicesHeight = 72;
+    private const float TallChoicesHeight = 112;
+    private const int MostAnswers = 3;
     private const float FadeSeconds = 0.3f;
     private const float PictureSeconds = 0.5f;
     private const float ZoomSeconds = 48;
     private const float MostZoom = 0.05f;
     private const double TipSeconds = 7;
     private const float BlockGap = 6;
+    private const float PlanHeight = 430;
+    private const float PlanFromBelow = 642;
+    private const float RulesTop = 156;
+    private const float RuleHeight = 28;
+    private const int RulesPerColumn = 8;
+    private const int MostRules = 2 * RulesPerColumn;
 
     private static readonly Font m_Large = ResourceLoader.Exists("res://anton.ttf") ? GD.Load<Font>("res://anton.ttf") : HudTheme.Font;
     private static readonly GradientTexture2D m_FromBelow = Shade(new Vector2(0, 1), new Vector2(0, 0), (0, 0.9f), (0.32f, 0.62f), (0.75f, 0.1f), (1, 0.28f));
@@ -81,6 +104,8 @@ public sealed partial class ConnectScreen : Control
     private readonly Texture2D? m_Logo = GD.Load<Texture2D>("res://logo.png");
     private readonly HBoxContainer m_Choices = new();
     private readonly LineEdit m_Edit = new() { Secret = true, MaxLength = 32, CustomMinimumSize = new Vector2(320, 56) };
+    private readonly HBoxContainer m_Answers = new() { Visible = false };
+    private readonly Button[] m_AnswerButtons = [.. Enumerable.Range(0, MostAnswers).Select(_ => new Button())];
     private readonly Button m_First = new();
     private readonly Button m_Back = new();
     private readonly PlanView m_Plan = new();
@@ -107,7 +132,12 @@ public sealed partial class ConnectScreen : Control
     public bool HasProblem => m_Problem is not null && Visible;
 
     /// <summary>The most important texts, for automatic tests.</summary>
-    public string ShownText => !Visible ? "" : m_Problem is not null ? $"{m_Problem.Title}\n{m_Problem.Text}" : $"{Heading}\n{m_View.StageText} {m_View.StageDetails}";
+    public string ShownText => !Visible ? "" : m_Problem is not null ? $"{m_Problem.Title}\n{m_Problem.Text}" : $"{Heading}\n{(m_View.Question is ConnectQuestion question ? $"{question.Title}: {string.Join(", ", question.Choices.Select(choice => $"[{choice.Text}] {choice.Details}{(choice.Use is null ? " -" : "")}"))}\n" : "")}{m_View.StageText} {m_View.StageDetails}\n{string.Join('\n', m_View.Rules.Select(rule => $"{rule.Name}: {rule.Value}"))}";
+
+    /// <summary>The buttons leave the line with the tip free, for automatic tests.</summary>
+    public bool AnswersFit => !m_Answers.Visible || m_Answers.Position.Y + m_Answers.Size.Y <= Size.Y - 160;
+
+    public IReadOnlyList<MatchFact> ShownRules => Visible ? m_View.Rules : [];
 
     private string Heading => m_View.MapId is null ? m_View.Address : m_View.Map is null ? m_View.MapId : Loca.Text(m_View.Map.NameKey);
 
@@ -124,6 +154,18 @@ public sealed partial class ConnectScreen : Control
             choice.AddThemeFontOverride("font", HudTheme.Font);
             choice.AddThemeFontSizeOverride("font_size", 26);
             m_Choices.AddChild(choice);
+        }
+
+        AddChild(m_Answers);
+        m_Answers.AddThemeConstantOverride("separation", 14);
+        for (int i = 0; i < m_AnswerButtons.Length; i++)
+        {
+            int number = i;
+            Button button = m_AnswerButtons[i];
+            button.AddThemeFontOverride("font", HudTheme.Font);
+            button.AddThemeFontSizeOverride("font_size", 26);
+            button.Pressed += () => Answer(number);
+            m_Answers.AddChild(button);
         }
 
         m_First.Pressed += UseFirst;
@@ -145,9 +187,52 @@ public sealed partial class ConnectScreen : Control
             m_Tips = tips;
         }
 
+        // Asked anew. What only changes its numbers keeps its buttons and the marked one.
+        bool asks = view.Question is not null && (begins || m_View.Question?.Title != view.Question.Title);
         m_View = view;
         m_Problem = null;
         Begin();
+        ShowAnswers(asks);
+    }
+
+    /// <summary>Chooses an answer, 0 is the first one.</summary>
+    public void Answer(int number)
+    {
+        if (Visible && !m_Leaving && m_Problem is null && m_View.Question?.Choices.ElementAtOrDefault(number)?.Use is Action use)
+        {
+            use();
+        }
+    }
+
+    private void ShowAnswers(bool asks)
+    {
+        IReadOnlyList<ConnectChoice> choices = m_View.Question?.Choices ?? [];
+        for (int i = 0; i < m_AnswerButtons.Length; i++)
+        {
+            Button button = m_AnswerButtons[i];
+            button.Visible = i < choices.Count;
+            if (!button.Visible)
+            {
+                continue;
+            }
+
+            (string text, string details, Action? use) = choices[i];
+            button.Text = details.Length == 0 ? text : $"{text}\n{details}";
+            button.Disabled = use is null;
+            button.CustomMinimumSize = new Vector2(choices.Count == 1 ? 220 : 0, 0);
+            if (asks)
+            {
+                Paint(button, filled: choices.Count == 1);
+            }
+        }
+
+        // A row never gets smaller by itself, and the question before may have had higher buttons.
+        m_Answers.ResetSize();
+        if (asks)
+        {
+            // Deferred: the key that led here must not press the button as well.
+            m_AnswerButtons.FirstOrDefault(button => button is { Visible: true, Disabled: false })?.CallDeferred(Control.MethodName.GrabFocus);
+        }
     }
 
     /// <summary>Something went wrong, or the player has to do something first. The picture and the server stay.</summary>
@@ -177,6 +262,7 @@ public sealed partial class ConnectScreen : Control
             m_Leaving = true;
             m_FadeLeft = FadeSeconds;
             m_Choices.Visible = false;
+            m_Answers.Visible = false;
         }
     }
 
@@ -244,6 +330,11 @@ public sealed partial class ConnectScreen : Control
             Write(new Vector2(plate.Position.X + 25, 118), m_View.Details, 21, HudTheme.Dim, PlateWidth - 45);
         }
 
+        if (m_Problem is null or { Password: not null } && !m_View.HasBegun)
+        {
+            DrawRules();
+        }
+
         float bottom = Size.Y - 200;
         if (m_Problem is not null)
         {
@@ -251,7 +342,16 @@ public sealed partial class ConnectScreen : Control
         }
         else
         {
-            string text = m_View.MapId is null ? Loca.Text("connect.waiting") : m_View.Mode?.DescriptionKey is string key ? Loca.Text(key) : "";
+            string text = m_View.MapId is null ? Loca.Text("connect.waiting") : string.Join("\n\n", new[] { m_View.Mode?.DescriptionKey is string key ? Loca.Text(key) : "", m_View.Map is GameMap map ? ModeText.Describe(map) : "" }.Where(part => part.Length > 0));
+            if (m_View.Question is ConnectQuestion { Title.Length: > 0 } question)
+            {
+                DrawTexts(Heading, question.Title, question.Text, bottom - TallChoicesHeight, 150);
+                DrawTip();
+                DrawSteps();
+                return;
+            }
+
+            bottom -= m_View.Question is null ? 0 : ChoicesHeight;
             string above = m_View.MapId is null ? Loca.Text("connect.to") : m_View.Mode is null ? "" : Loca.Text(m_View.Mode.NameKey);
             DrawTexts(above, Heading.ToUpperInvariant(), text, bottom, 200);
             DrawTip();
@@ -269,6 +369,7 @@ public sealed partial class ConnectScreen : Control
         Modulate = Colors.White;
         m_Leaving = false;
         m_Choices.Visible = m_Problem is not null;
+        m_Answers.Visible = m_Problem is null && m_View.Question is not null;
         Ask();
     }
 
@@ -327,9 +428,10 @@ public sealed partial class ConnectScreen : Control
         }
 
         m_Plan.Visible = m_Plan.Map is not null && m_Problem is null;
-        m_Plan.Position = new Vector2(Size.X - Border - PlateWidth, Size.Y - 642);
-        m_Plan.Size = new Vector2(PlateWidth, 430);
+        m_Plan.Position = new Vector2(Size.X - Border - PlateWidth, Size.Y - PlanFromBelow);
+        m_Plan.Size = new Vector2(PlateWidth, PlanHeight);
         m_Choices.Position = new Vector2(Border, Size.Y - 236);
+        m_Answers.Position = new Vector2(Border, Size.Y - 164 - (m_View.Question?.Title.Length > 0 ? TallChoicesHeight : ChoicesHeight));
     }
 
     /// <summary>The wide picture is made for this screen. Maps that have none show the one from the menu.</summary>
@@ -413,6 +515,32 @@ public sealed partial class ConnectScreen : Control
         DrawString(m_Large, new Vector2(Border - 3, line), heading, HorizontalAlignment.Left, -1, size, HudTheme.Text);
         float capitals = size * 0.86f;
         Write(new Vector2(Border, line - capitals - 26), above, aboveSize, HudTheme.Accent, space);
+    }
+
+    /// <summary>What the host has set, between the server and the plan. A second column grows to the left.</summary>
+    private void DrawRules()
+    {
+        IReadOnlyList<MatchFact> rules = MatchFacts.Shorten(m_View.Rules, MostRules);
+        if (rules.Count == 0)
+        {
+            return;
+        }
+
+        const int size = 21;
+        const float side = 25;
+        int columns = (rules.Count + RulesPerColumn - 1) / RulesPerColumn;
+        int lines = (rules.Count + columns - 1) / columns;
+        var plate = new Rect2(Size.X - Border - (PlateWidth * columns), RulesTop, PlateWidth * columns, (lines * RuleHeight) + 28);
+        DrawStyleBox(HudTheme.Panel(HudTheme.Accent), plate);
+        for (int i = 0; i < rules.Count; i++)
+        {
+            MatchFact rule = rules[i];
+            float left = plate.Position.X + side + (i / lines * PlateWidth);
+            float y = RulesTop + 14 + ((i % lines) * RuleHeight) + 21;
+            float value = WidthOf(rule.Value, size);
+            Write(new Vector2(left, y), rule.Name, size, HudTheme.Dim, PlateWidth - (2 * side) - value - 12);
+            Write(new Vector2(left + PlateWidth - (2 * side) - value, y), rule.Value, size, rule.Changed ? HudTheme.Accent : HudTheme.Text);
+        }
     }
 
     private void DrawProblem(ConnectProblem problem, float bottom) =>
@@ -533,6 +661,8 @@ public sealed partial class ConnectScreen : Control
         StyleBoxFlat bright = filled ? Box(HudTheme.Accent.Lightened(0.25f), HudTheme.Accent) : Box(dark.Lightened(0.15f), HudTheme.Text);
         StyleBoxFlat focus = Box(new Color(0, 0, 0, 0), Colors.White);
         focus.SetBorderWidthAll(3);
+        button.AddThemeStyleboxOverride("disabled", Box(dark, HudTheme.Text with { A = 0.25f }));
+        button.AddThemeColorOverride("font_disabled_color", HudTheme.Dim with { A = 0.6f });
         foreach ((string name, StyleBoxFlat style) in new[] { ("normal", normal), ("hover", bright), ("pressed", bright), ("focus", focus) })
         {
             button.AddThemeStyleboxOverride(name, style);

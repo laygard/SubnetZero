@@ -143,7 +143,7 @@ public static class CoreTests
     public static void HitZonesHaveDifferentDamage()
     {
         GameMap map = Room(""", { "center": [0, 2, -20], "size": [10, 4, 1], "material": "wall" }""");
-        Weapon weapon = Rifle with { DamageKeptPer25m = 1, PenetrationMeters = 0 };
+        Weapon weapon = Rifle with { DamageKeptPer25m = 1, DamageFalloff = null, PenetrationMeters = 0 };
         PlayerPose[] target = [new PlayerPose(7, new Vector3(0, 0, -10), false)];
         TraceResult Shoot(float height, float x = 0) => HitTest.Trace(map, new Vector3(x, height, 0), -Vector3.UnitZ, weapon, target);
         Check.That(Shoot(1.65f) is { Zone: HitZone.Head, PlayerId: 7, Damage: 124 }, $"head {Shoot(1.65f)}");
@@ -345,7 +345,7 @@ public static class CoreTests
     public static void AllWeaponsAreCompleteAndHaveTheirOwnDigit()
     {
         List<Weapon> weapons = m_Weapons.All.Where(weapon => !weapon.IsGrenade && weapon.Id.StartsWith("base:", StringComparison.Ordinal)).ToList();
-        Check.That(weapons.Count == 42, $"{weapons.Count} weapons");
+        Check.That(weapons.Count == 43, $"{weapons.Count} weapons");
         Check.That(weapons.GroupBy(weapon => (weapon.Shield is null ? weapon.Class : WeaponClass.MachineGun, weapon.MenuPosition)).All(group => group.Count() == 1), "every digit is used once");
         Check.That(weapons.Count(weapon => weapon is { Slot: 3, Default: true }) == 1, "one weapon for close combat is always there");
         foreach (Weapon weapon in weapons)

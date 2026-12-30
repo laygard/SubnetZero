@@ -681,14 +681,24 @@ def surroundings():
     outskirts()
     for x0, z0, w, d, h, tint in ((-38, -46, 12, 10, 5, MUD), (-23, -42, 9, 9, 6.2, PALE), (-7.4, -48, 13, 11, 5, ROSE), (10, -44, 10, 9, 5.6, MUD), (24, -47, 12, 11, 6.6, OCHRE), (40, -42, 9, 10, 5, PALE),
                                   (45, -22, 9, 12, 5.4, MUD), (47, 4, 10, 8, 6, ROSE), (45, 15, 9, 11, 5, PALE), (-53, -23, 10, 12, 5, ROSE), (-54, -1.5, 11, 9, 5.6, MUD), (-54, 11, 9, 12, 4.6, PALE), (-68, -20, 11, 10, 4.6, OCHRE), (-70, -1, 12, 9, 4.8, PALE), (-22, -57, 9, 11, 4.8, MUD), (-7, -62, 10, 11, 5.6, OCHRE),
-                                  (-30, 36, 12, 9, 4.4, MUD), (-10, 37, 11, 9, 4.8, OCHRE), (8, 36, 13, 10, 4.4, PALE), (28, 37, 10, 9, 4.8, MUD)):
+                                  (-30, 36, 12, 9, 4.4, MUD), (-10, 37, 11, 9, 4.8, OCHRE), (8, 36, 13, 10, 4.4, PALE), (28, 37, 10, 9, 4.8, MUD),
+                                  # A small village further out on both roads
+                                  (92, -26, 11, 9, 4.6, MUD), (106, -32, 9, 11, 5.8, OCHRE), (97, 8, 12, 9, 4.4, PALE), (112, 14, 10, 10, 6.4, ROSE), (124, -24, 11, 10, 4.8, MUD),
+                                  (-98, -28, 11, 10, 5.0, PALE), (-112, -22, 9, 9, 6.2, MUD), (-104, 9, 12, 10, 4.6, ROSE), (-120, 14, 10, 9, 5.2, OCHRE), (34, -84, 12, 10, 5.0, OCHRE), (52, -92, 10, 10, 6.0, MUD), (-44, -88, 11, 9, 4.8, PALE)):
+        luck = np.random.default_rng(int(abs(x0) * 31 + abs(z0) * 7))
         mesh.box((x0, 0, z0), (x0 + w, h, z0 + d), STUCCO, tint, 0, 3, ("-y",))
         mesh.box((x0 + 0.1, h, z0 + 0.1), (x0 + w - 0.1, h + 0.4, z0 + d - 0.1), STUCCO, shade(tint, 0.96), 0.05, 3)
+        if w > 9 and luck.random() < 0.5:
+            # A room on the roof
+            wide, start = w * luck.uniform(0.35, 0.5), x0 + 0.4 if luck.random() < 0.5 else x0 + w * 0.48
+            low, high = np.array((start, h, z0 + 0.6)), np.array((start + wide, h + 2.7, z0 + d * 0.7))
+            mesh.box(low, high, STUCCO, shade(tint, 1.03), 0, 3, ("-y",))
+            mesh.box(low + (-0.08, 2.7, -0.08), high + (0.08, 0.14, 0.08), STUCCO, shade(tint, 0.94), 0, 3)
+            for face in around(low, high):
+                openings(face, h + 2.6, luck, door=0.5, base=h)
         for face in around(np.array((x0, 0, z0)), np.array((x0 + w, h, z0 + d))):
             beams(face, h - 0.5, max(3, round((face.end - face.start) / 1.6)))
-            for a in np.arange(face.start + 1.6, face.end - 1, 2.6):
-                face.box(a - 0.35, h - 2.2, a + 0.35, h - 1.2, 0, 0.03, METAL, (44, 34, 28), 0)
-                face.box(a - 0.45, h - 1.2, a + 0.45, h - 1.08, 0, 0.07, WOOD, shade(BEAM, random.uniform(0.7, 1)), 0)
+            openings(face, h, luck)
             # Marks of time on the sides that one sees over the walls
             if max(abs(x0), abs(z0)) < 56:
                 for _ in range(3):
@@ -712,6 +722,28 @@ def surroundings():
     for i, (x, z, r, h) in enumerate(((-120, -225, 52, 44), (40, -275, 74, 58), (205, -160, 50, 40), (255, 30, 54, 34), (140, -262, 36, 50), (-230, -140, 46, 30))):
         rock_table(x, z, r, h, 100 + 7 * i)
     mesh.group = "map"
+
+
+def openings(face, top, luck, door=0.6, base=-0.05):
+    """Windows and a door of a house in the distance, only on the sides that look to the area."""
+    middle = face.point((face.start + face.end) / 2, 0)
+    if middle[0] * face.normal[0] + middle[2] * face.normal[2] > 0 and abs(middle[face.axis]) > 8:
+        return
+    count = max(1, round((face.end - face.start) / 2.9))
+    gate = int(luck.integers(0, count)) if luck.random() < door else -1
+    paint = shade((TURQUOISE, INDIGO, CRIMSON, (176, 128, 88), (150, 112, 80))[int(luck.integers(0, 5))], 0.72)
+    for i in range(count):
+        a = face.start + (i + 0.5) * (face.end - face.start) / count
+        if i == gate:
+            face.picture("door", a, base, 1.15, 2.05, shade(paint, luck.uniform(1.0, 1.25)), 0.04)
+            face.box(a - 0.8, base + 2.05, a + 0.8, base + 2.2, 0, 0.09, WOOD, shade(BEAM, luck.uniform(0.7, 1)), 0)
+            continue
+        if luck.random() < 0.15:
+            continue
+        y = top - 2.25
+        name, tint = ("closed", shade(paint, luck.uniform(0.95, 1.25))) if luck.random() < 0.6 else (str(luck.choice(("clear", "blind", "ajar"))), shade((236, 206, 166), luck.uniform(0.8, 1)))
+        face.picture(name, a, y, 0.8, 1.05, tint, 0.03)
+        face.box(a - 0.52, y + 1.18, a + 0.52, y + 1.3, 0, 0.07, WOOD, shade(BEAM, luck.uniform(0.7, 1)), 0)
 
 
 def outskirts():

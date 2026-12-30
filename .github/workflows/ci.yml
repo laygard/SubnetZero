@@ -48,6 +48,10 @@ jobs:
     name: Build game
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      # As in the packages, which know no cultures. Started from the repository Godot would know them all and hide mistakes.
+      DOTNET_SYSTEM_GLOBALIZATION_INVARIANT: "1"
+      DOTNET_SYSTEM_GLOBALIZATION_PREDEFINED_CULTURES_ONLY: "1"
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
@@ -84,6 +88,9 @@ jobs:
           mkdir -p ~/bin && printf '#!/bin/sh\nexec "%s" "$@"\n' "$binary" > ~/bin/godot && chmod +x ~/bin/godot
           echo "$HOME/bin" >> "$GITHUB_PATH"
           "$binary" --version
+      # The same repair that the packages get, so that the tests run what the players run.
+      - name: Repair Godot's C# library
+        run: dotnet run --project tools/godot-fix -- ~/godot
       - name: Import and build
         run: |
           dotnet build src/Game/SubnetZero.csproj
@@ -110,6 +117,16 @@ jobs:
           set -uo pipefail
           XDG_DATA_HOME="$RUNNER_TEMP/manage" timeout 150 godot --headless --path src/Game -- --autotest manage 2>&1 | tee manage.log
           grep -q "AUTOTEST manage PASSED" manage.log && ! grep -E "SCRIPT ERROR|Unhandled|Exception" manage.log
+      - name: The way to an own match, from the mode and from the map
+        run: |
+          set -uo pipefail
+          XDG_DATA_HOME="$RUNNER_TEMP/menus" timeout 150 godot --headless --path src/Game -- --autotest menus 2>&1 | tee menus.log
+          grep -q "AUTOTEST menus PASSED" menus.log && ! grep -E "SCRIPT ERROR|Unhandled|Exception" menus.log
+      - name: What the hosts have set, in the list of servers and while loading
+        run: |
+          set -uo pipefail
+          XDG_DATA_HOME="$RUNNER_TEMP/infos" timeout 150 godot --headless --path src/Game -- --autotest infos 2>&1 | tee infos.log
+          grep -q "AUTOTEST infos PASSED" infos.log && ! grep -E "SCRIPT ERROR|Unhandled|Exception" infos.log
       - uses: actions/upload-artifact@v7
         with:
           name: example_streak
@@ -146,6 +163,7 @@ jobs:
           mkdir -p builds/windows builds/linux
           godot --headless --path src/Game --export-release Windows ../../builds/windows/SubnetZero.exe
           godot --headless --path src/Game --export-release Linux ../../builds/linux/SubnetZero.x86_64
+          for system in windows linux; do dotnet run --project tools/godot-fix -- --check "$(find "builds/$system" -name GodotSharp.dll)"; done
           # The base game is a mod like all others: its files lie next to the program.
           cp -r mods builds/windows/ && cp -r mods builds/linux/
           for system in windows linux; do cp LICENSE "builds/$system/"; du -sh "builds/$system"; find "builds/$system" -maxdepth 2 | head; done
@@ -224,6 +242,9 @@ jobs:
           mkdir -p ~/bin && printf '#!/bin/sh\nexec "%s" "$@"\n' "$binary" > ~/bin/godot && chmod +x ~/bin/godot
           echo "$HOME/bin" >> "$GITHUB_PATH"
           "$binary" --version
+      # The same repair that the packages get, so that the tests run what the players run.
+      - name: Repair Godot's C# library
+        run: dotnet run --project tools/godot-fix -- ~/godot
       - name: Import and build
         run: |
           dotnet build src/Game/SubnetZero.csproj

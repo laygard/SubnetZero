@@ -36,6 +36,9 @@ public static class Loca
         return values.Length == 0 ? text : string.Format(text, values);
     }
 
+    /// <summary>Empty if there is none, for texts that a mod may leave out.</summary>
+    public static string Optional(string key) => Text(key) is string text && text != key ? text : "";
+
     /// <summary>A text in parts, so that the names of keys can be drawn like keys.</summary>
     public static IReadOnlyList<(string Text, bool IsKey)> Parts(string key)
     {
@@ -44,8 +47,13 @@ public static class Loca
         return [.. text.Split(mark).Select((part, index) => (part, index % 2 == 1)).Where(part => part.part.Length > 0)];
     }
 
+    /// <summary>How numbers are written. The finished game knows no cultures of the system (InvariantGlobalization), asking for one by its name fails there.</summary>
+    public static System.Globalization.NumberFormatInfo Numbers => Language == "de" ? m_GermanNumbers : System.Globalization.NumberFormatInfo.InvariantInfo;
+
+    private static readonly System.Globalization.NumberFormatInfo m_GermanNumbers = new() { NumberDecimalSeparator = ",", NumberGroupSeparator = "." };
+
     /// <summary>With one digit behind the comma.</summary>
-    public static string Decimal(double value) => value.ToString("0.0", System.Globalization.CultureInfo.GetCultureInfo(Language));
+    public static string Decimal(double value) => value.ToString("0.0", Numbers);
 
     /// <param name="pattern">Whether values are put into the text afterwards.</param>
     private static string Find(string key, bool pattern) =>

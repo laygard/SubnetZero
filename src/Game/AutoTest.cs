@@ -14,13 +14,14 @@ namespace SubnetZero.Game;
 /// "tour" shows the arena with several simulated players and takes pictures, "tactical" a round of the tactical mode,
 /// "gungame" bots in that mode and "armory" the newer weapons, "fun" those of the mod, "ttt", "prophunt", "hill" and "flag" those modes, "effects" the power-ups and what they do.
 /// "mods" agrees to the mod in C# from --code-mod and changes to it while a match is running.
-/// Start with: godot -- --autotest host|join|tour|tactical|gungame|armory|fun|ttt|prophunt|hill|flag|effects|killcam|shield|mods|freibad|karawanserei|fischerdorf|switch|wadi|pegelturm|borgo|freight_yard|manage|loading [--screenshots folder]
+/// Start with: godot -- --autotest host|join|tour|tactical|gungame|armory|fun|ttt|prophunt|hill|flag|effects|killcam|shield|mods|freibad|karawanserei|fischerdorf|switch|wadi|pegelturm|borgo|freight_yard|manage|menus|infos|loading|speed [--screenshots folder]
 /// </summary>
 public sealed partial class AutoTest : Node
 {
     private const string CodeMod = "example_streak";
     private const double TimeoutSeconds = 90;
     private const double TourTimeoutSeconds = 300;
+    private const double SpeedTimeoutSeconds = 900;
 
     /// <summary>A guest who came late may need another match to see the host walk.</summary>
     private const double HostWaitSeconds = 35;
@@ -48,7 +49,7 @@ public sealed partial class AutoTest : Node
         m_Role = role;
         // It only measures. Without a graphics card drawing would hide everything else.
         RenderingServer.RenderLoopEnabled = role != "blast" || RenderingServer.GetCurrentRenderingMethod() != "gl_compatibility";
-        m_Tour = role is "tour" or "tactical" or "gungame" or "armory" or "fun" or "ttt" or "prophunt" or "hill" or "flag" or "effects" or "killcam" or "shield" or "grenades" or "walls" or "leftovers" or "glass" or "blast" || Tour.MapViews.ContainsKey(role) ? new Tour(main, isShort: Argument("--short") is not null, role) : null;
+        m_Tour = role is "tour" or "tactical" or "gungame" or "armory" or "fun" or "ttt" or "prophunt" or "hill" or "flag" or "effects" or "killcam" or "shield" or "grenades" or "walls" or "leftovers" or "glass" or "blast" or "speed" or "plates" || Tour.MapViews.ContainsKey(role) ? new Tour(main, isShort: Argument("--short") is not null, role) : null;
         m_Main = main;
         m_Hosting = role == "host";
         m_ScreenshotFolder = screenshotFolder;
@@ -58,8 +59,11 @@ public sealed partial class AutoTest : Node
     {
         PlayerName = m_Hosting ? "Hosti" : "Gast",
         HostName = "Autotest",
-        Language = "de",
+        Language = Argument("--language") ?? "de",
         Quality = Argument("--quality") switch { "ultra" or "high" or "medium" => 1, _ => 0 },
+        // For example "--graphics upscaling=2,grass=0", on top of the quality.
+        GraphicsChanges = (Argument("--graphics") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(change => change.Split('=')).ToDictionary(change => change[0], change => int.Parse(change[1], System.Globalization.CultureInfo.InvariantCulture)),
+        VSync = m_Role != "speed",
         HostMode = m_Role == "manage" ? "base:team_deathmatch" : m_Tour is null ? "base:deathmatch" : m_Role switch { "tactical" or "armory" => "base:tactical", "gungame" => "base:gungame", "ttt" => "base:ttt", "prophunt" => "base:prop_hunt", "hill" => "base:king_of_the_hill", "flag" => "base:capture_the_flag", "killcam" or "shield" or "grenades" => "base:deathmatch", _ => "base:team_deathmatch" },
         HostMap = m_Role == "manage" ? "base:arena" : m_Role == "loading" ? LoadingMap : m_Tour is null ? "base:testhall" : Argument("--map") ?? (Tour.MapViews.ContainsKey(m_Role) ? $"base:{m_Role}" : m_Role is "tactical" or "armory" ? "base:power_plant" : "base:arena"),
         HostRules = m_Role switch
@@ -86,6 +90,9 @@ public sealed partial class AutoTest : Node
         Character = m_Hosting ? "example_character:robot" : "",
         Skins = m_Tour is null ? [] : new() { ["base:pistol_revolver"] = "example_skin:revolver_gold" },
     };
+
+    /// <summary>Only one test looks at the rules before the first match. The others play at once.</summary>
+    public bool AnswersQuestions => m_Role == "infos";
 
     public static AutoTest? FromCommandLine(Main main)
     {
@@ -124,7 +131,7 @@ public sealed partial class AutoTest : Node
     public override void _Process(double delta)
     {
         m_Time += delta;
-        if (m_Time > (m_Tour is null && m_Role is not ("manage" or "loading") ? TimeoutSeconds : TourTimeoutSeconds))
+        if (m_Time > (m_Tour is null && m_Role is not ("manage" or "loading" or "infos") ? TimeoutSeconds : m_Role == "speed" ? SpeedTimeoutSeconds : TourTimeoutSeconds))
         {
             Finish(false, $"timeout; other moved: {m_SawOtherMove}, was hit: {m_WasHit}, menu: {m_Main.Menu.ShownText}, connecting: {m_Main.Connecting.ShownText}");
             return;
@@ -149,6 +156,18 @@ public sealed partial class AutoTest : Node
         if (m_Role == "manage")
         {
             DriveManage();
+            return;
+        }
+
+        if (m_Role == "menus")
+        {
+            DriveCreate();
+            return;
+        }
+
+        if (m_Role == "infos")
+        {
+            DriveInfos();
             return;
         }
 
@@ -291,7 +310,8 @@ public sealed partial class AutoTest : Node
             }
             else if (m_Time > 3)
             {
-                m_Main.Menu.Select(1);
+                // The same match as last time, and then its start.
+                m_Main.Menu.Select(m_Main.Menu.ShownText.Contains(Loca.Text("create.settings_title")) ? 1 : 3);
             }
 
             return;

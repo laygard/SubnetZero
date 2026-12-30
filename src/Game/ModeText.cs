@@ -26,6 +26,9 @@ public static class ModeText
         return mode.DescriptionKey is string key ? $"{Loca.Text(key)}\n\n{facts}" : facts;
     }
 
+    /// <summary>What a map is like, in one or two sentences. Maps of mods can leave it out.</summary>
+    public static string Describe(GameMap map) => Loca.Optional($"{map.NameKey}.description");
+
     /// <summary>Whether a weapon belongs to the opponents of this player.</summary>
     public static bool IsOfOtherSide(Weapon weapon, GameClient client) =>
         weapon.Side is string side && client.IsAttacker is bool attacks && attacks != (side == CharacterInfo.Attackers);

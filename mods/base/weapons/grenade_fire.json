@@ -3,6 +3,8 @@
   "nameKey": "weapon.grenade_fire",
   "class": "grenade",
   "slot": 4,
+  "side": "defenders",
+  "counterpart": "base:grenade_molotov",
   "menuPosition": 4,
   "price": 500,
   "model": "assets/weapons/grenade_fire.glb",

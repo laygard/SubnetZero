@@ -13,6 +13,9 @@ dotnet run -c Release --project tests/SubnetZero.Tests
 # 32 simulated clients for 30 seconds
 dotnet run -c Release --project tests/SubnetZero.Tests -- --load 32 30
 
+# Once per Godot folder: repairs a fault in Godot's C# library that rarely crashes the game, see tools/godot-fix
+dotnet run --project tools/godot-fix -- path/to/the/folder/of/Godot
+
 # Search the real network for a server and join it
 dotnet run -c Release --project tests/SubnetZero.Tests -- --scan
 

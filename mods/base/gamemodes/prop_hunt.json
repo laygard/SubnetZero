@@ -11,9 +11,9 @@
   "killCam": "roundEnd",
   "script": "gamemodes/prop_hunt.lua",
   "settings": [
-    { "id": "rounds", "nameKey": "setting.rounds", "default": 6, "min": 1, "max": 100 },
-    { "id": "hide_time", "nameKey": "setting.hide_time", "default": 30, "min": 3, "max": 300 },
-    { "id": "search_time", "nameKey": "setting.search_time", "default": 180, "min": 20, "max": 3600 },
+    { "id": "rounds", "main": true, "nameKey": "setting.rounds", "default": 6, "min": 1, "max": 100 },
+    { "id": "hide_time", "main": true, "nameKey": "setting.hide_time", "default": 30, "min": 3, "max": 300 },
+    { "id": "search_time", "main": true, "nameKey": "setting.search_time", "default": 180, "min": 20, "max": 3600 },
     { "id": "end_time", "nameKey": "setting.end_time", "default": 7, "min": 1, "max": 60 },
     { "id": "props", "nameKey": "setting.props", "default": 90, "min": 10, "max": 300 },
     { "id": "moved_props", "nameKey": "setting.moved_props", "default": 20, "min": 0, "max": 100 },

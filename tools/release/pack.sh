@@ -27,6 +27,11 @@ fi
 
 # Without the base game nothing starts. Better no package than one like that.
 test -s "$mods/base/mod.json" || { echo "the mods are missing in $source" >&2; exit 1; }
+# The game needs Godot's C# library with the repair from tools/godot-fix, otherwise it can crash. The mark stands in the file as text.
+if [ "$kind" = game ]; then
+  library=$(find "$work/$name" -name GodotSharp.dll)
+  { [ -n "$library" ] && grep -q "SubnetZero.GodotFix" "$library"; } || { echo "GodotSharp.dll in $source is not repaired, see tools/godot-fix" >&2; exit 1; }
+fi
 # With an ending, so that a double click opens it on Windows.
 if [ -e "$work/$name/LICENSE" ]; then mv "$work/$name/LICENSE" "$work/$name/LICENSE.txt"; fi
 cp "$texts/../../LICENSE" "$work/$name/LICENSE.txt"

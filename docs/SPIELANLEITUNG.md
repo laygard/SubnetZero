@@ -46,15 +46,18 @@ cd SubnetZero-*-linux
 Jedes Menü bedienst du mit den Zifferntasten oder der Maus, `0` geht zurück. Pfeiltasten und `Enter` gehen auch.
 
 1. `1` **Spiel suchen (LAN)**. Server erscheinen nach höchstens zwei Sekunden.
-2. Die Ziffer vor dem Server drücken, beim ersten ist das `2`.
-3. Fehlende Mods lädt das Spiel automatisch vom Host. Danach bist du drin.
+2. Einen Server mit der Maus oder den Pfeilen auswählen. Rechts steht, was dich dort erwartet: Map, Modus, Bots, Power-ups und die anderen Einstellungen. Was der Host geändert hat, ist farbig. Dasselbe siehst du noch einmal, während die Map lädt.
+3. `Enter` oder die Ziffer vor dem Server drücken, beim ersten ist das `2`.
+4. Fehlende Mods lädt das Spiel automatisch vom Host. Ist alles geladen, bleiben die Infos stehen, bis du **OK** drückst.
+5. In Modi mit Teams wählst du danach **Terror**, **Anti-Terror** oder **Automatisch**. Ein Team mit mehr Spielern ist gesperrt, solange die Teams ausgeglichen werden und dort kein Bot Platz machen kann. Bis zur Wahl kann dich niemand treffen, das Spiel der anderen läuft weiter.
 
 Deinen Namen änderst du unter **Optionen**.
 
 ## 4. Hosten
 
 1. `2` **Spiel erstellen**.
-2. Wenn du willst, Modus, Map, Bots, Regeln oder Passwort ändern. Zu jedem Modus steht eine Erklärung daneben, zu jeder Map ein Bild von oben. Ohne Änderung startet ein Deathmatch, in dem Bots die freien Plätze bis acht Spieler füllen.
+2. Aussuchen, womit du anfängst: **Zuerst den Modus**, **Zuerst die Map** oder **Wie zuletzt**. Oben siehst du die drei Schritte Modus, Map und Einstellungen, fertige kannst du wieder anklicken. Was nicht zusammenpasst, ist grau: Taktik geht nur auf Maps mit den Zielen A und B. Beim ersten Mal ist „Wie zuletzt“ ein Deathmatch, in dem Bots die freien Plätze bis acht Spieler füllen.
+   Zum Schluss stehen dort nur die Einstellungen, die zum Modus gehören, dazu Bots und Passwort. Alles andere liegt unter **Alle Regeln**. Mit der Tastatur wählen die Pfeile, `Enter` geht weiter und `Esc` einen Schritt zurück.
 3. `1` **Starten**, bei Bedarf die Firewall für private Netzwerke erlauben.
 
 Links am Bildschirm steht deine Adresse, falls jemand sie braucht. Später zeigt `Tab` sie wieder.
@@ -62,6 +65,7 @@ Links am Bildschirm steht deine Adresse, falls jemand sie braucht. Später zeigt
 - Im Spiel ändert der Host mit `Esc` Regeln, Bots und Mods. Neue Regeln gelten ab der nächsten Runde.
 - **Map mit diesen Regeln neu starten** beendet das Match und beginnt auf derselben Map sofort neu.
 - Ganz oben unter **Regeln** steht, ob jeder gegen jeden oder in Teams gespielt wird und ob Eigenbeschuss an ist.
+- **Teams ausgleichen** ist normal an: Hat ein Team mindestens zwei mehr, wechselt zuerst ein Bot, sonst wer zuletzt kam. Das passiert nur nach dem Tod oder zwischen zwei Runden, und wer wechselt, sieht es groß auf dem Bildschirm. Ausgeschaltet darf jeder in jedes Team.
 - Beendet der Host das Spiel, ist es für alle vorbei.
 - Für mehr als 32 Spieler oder einen Rechner, der nur hostet, gibt es den [dedizierten Server](SERVER.md).
 
@@ -82,7 +86,7 @@ So liegen die Tasten nach der Installation:
 | `1` `2` `3` | Hauptwaffe, Pistole, Messer |
 | `4` | Zuletzt gewählte Granate in die Hand nehmen, noch einmal drücken wechselt |
 | `G` | Zuletzt gewählte Granate sofort werfen, egal was in der Hand ist. Danach kommt die Waffe zurück. Mit rechter Maustaste: kurz werfen |
-| `H` | Schild heben oder senken. Mit dem Schild in der Hand (`1`) stößt die linke Maustaste Gegner weg. Er hält von vorne alle Kugeln auf, Beine, Seiten und Rücken bleiben offen |
+| `H` | Schild heben oder senken. Mit dem Schild in der Hand (`1`) stößt die linke Maustaste Gegner weg. Er hält von vorne alle Kugeln auf, Beine, Seiten und Rücken bleiben offen. Beim Nachladen hängt er an der Seite und du läufst langsamer, `H` bricht das Nachladen ab und hebt ihn wieder |
 | Leertaste während der Kill-Cam | Überspringen und sofort weiterspielen |
 | Mausrad, `Q` | Nächste Waffe, vorherige Waffe |
 | `E` | Benutzen, Waffe aufheben |
@@ -216,7 +220,12 @@ Nein. Der Server nimmt nur Verbindungen aus dem eigenen Netz an. Eine Portfreiga
 
 ### Es ruckelt
 
-Unter Optionen → Grafik „Niedrig“ wählen und den Treiber der Grafikkarte aktualisieren.
+1. Unter **Optionen → Grafik** die **Hochskalierung** auf „FSR 2.2“ und die Auflösung für FSR auf „Qualität“ stellen. Das Spiel berechnet das Bild dann kleiner und rechnet es wieder hoch. Das läuft auf Karten von AMD, NVIDIA und Intel. Bei „Hoch“ sind es etwa anderthalbmal so viele Bilder pro Sekunde. „Leistung“ ist noch schneller, hat aber sichtbar gröbere Kanten und ist nur für schwache Karten gedacht.
+2. Die **Qualität** eine Stufe niedriger wählen. Sie stellt alles darunter auf einmal ein.
+3. Oder nur einzelne Dinge abschalten. Am meisten kosten Schatten, indirektes Licht und Kantenglättung, Gras und Oberflächen dagegen fast nichts. Neben jeder Einstellung steht, was sie tut, und der runde Pfeil nimmt sie zurück.
+4. Den Treiber der Grafikkarte aktualisieren.
+
+Links im Bild stehen die Bilder pro Sekunde (fps), daran siehst du sofort, was es bringt.
 
 ## Firewall und Ports
 

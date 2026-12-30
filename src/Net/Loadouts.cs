@@ -45,6 +45,11 @@ public static class Loadouts
         loadout.Add(id);
     }
 
+    /// <summary>The loadout as one side can buy it: weapons of the opponents give way to their counterparts.</summary>
+    /// <param name="otherSide">Tells whether a weapon belongs to the opponents.</param>
+    public static List<string> ForSide(IEnumerable<string> loadout, WeaponCatalog weapons, Func<Weapon, bool> otherSide) =>
+        loadout.Select(id => Find(weapons, id) is { Counterpart: string counterpart } weapon && otherSide(weapon) ? counterpart : id).Distinct().ToList();
+
     public static int PriceOf(IEnumerable<string> loadout, WeaponCatalog weapons, IReadOnlyList<ItemInfo> items) =>
         loadout.Sum(id => Find(weapons, id)?.Price ?? items.FirstOrDefault(item => item.Id == id)?.Price ?? 0);
 

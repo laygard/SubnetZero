@@ -3,17 +3,31 @@
   "nameKey": "skin.example_winter",
   "target": "base:operator",
   "materials": {
-    "trousers": {
-      "color": "#c9ccca",
-      "roughness": 0.9
+    "clothes": {
+      "color": "#b4b8b8",
+      "roughness": 0.9,
+      "pattern": 0.6
     },
     "vest": {
-      "color": "#8b9194",
+      "color": "#5a5a58",
+      "roughness": 0.9,
+      "pattern": 0.6
+    },
+    "cap": {
+      "color": "#a4a8a8",
       "roughness": 0.9
     },
-    "boots": {
+    "scarf": {
+      "color": "#a4a8a8",
+      "roughness": 0.95
+    },
+    "web": {
       "color": "#5a5a58",
-      "roughness": 0.7
+      "roughness": 0.8
+    },
+    "shell": {
+      "color": "#5a5a58",
+      "roughness": 0.8
     }
   }
 }

@@ -100,18 +100,8 @@ public static class GlassMaterials
 
         """;
 
-    private const string RoomCode = """
-        shader_type spatial;
-        render_mode specular_disabled;
-
-        """ + RoomPart + """
-        void vertex() {
-            place = VERTEX;
-            eye = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
-            walls = CUSTOM0;
-            look = CUSTOM1;
-        }
-
+    /// <summary>What one sees through a hole.</summary>
+    private const string RoomLook = """
         void fragment() {
             vec3 albedo;
             vec3 shine;
@@ -129,24 +119,11 @@ public static class GlassMaterials
         }
         """;
 
-    /// <summary>
-    /// A window as one sees it from the street: the sky and the houses in the glass, more of them from the side, the dark room
-    /// behind it, dirt in the corners and streaks of rain. No pane is quite flat, so the reflection bends a little.
-    /// </summary>
-    private const string WindowCode = """
-        shader_type spatial;
-
-        """ + RoomPart + """
+    /// <summary>Size and room of a sheet, from the place where it is drawn.</summary>
+    private const string SheetPart = """
         uniform float lamp = 0.0;
         varying flat vec2 size;
         varying flat vec2 number;
-        varying float grime;
-
-        float soft(vec2 p) {
-            vec2 f = fract(p);
-            f = f * f * (3.0 - 2.0 * f);
-            return mix(mix(noise(p), noise(p + vec2(1.0, 0.0)), f.x), mix(noise(p + vec2(0.0, 1.0)), noise(p + vec2(1.0, 1.0)), f.x), f.y);
-        }
 
         void vertex() {
             vec3 right = normalize(MODEL_MATRIX[0].xyz), up = normalize(MODEL_MATRIX[1].xyz), front = normalize(MODEL_MATRIX[2].xyz);
@@ -171,30 +148,95 @@ public static class GlassMaterials
         #endif
         }
 
+        """;
+
+    /// <summary>A window that is gone from the start.</summary>
+    private const string HoleCode = """
+        shader_type spatial;
+        render_mode specular_disabled;
+
+        """ + RoomPart + SheetPart + RoomLook;
+
+    private const string RoomCode = """
+        shader_type spatial;
+        render_mode specular_disabled;
+
+        """ + RoomPart + """
+        void vertex() {
+            place = VERTEX;
+            eye = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
+            walls = CUSTOM0;
+            look = CUSTOM1;
+        }
+
+        """ + RoomLook;
+
+    /// <summary>
+    /// A window as one sees it from the street: the sky and the houses in the glass, more of them from the side, the dark room
+    /// behind it, dirt in the corners and streaks of rain. No pane is quite flat, so the reflection bends a little.
+    /// </summary>
+    private const string WindowCode = """
+        shader_type spatial;
+
+        """ + RoomPart + SheetPart + """
+        // With bounced light the renderer would mirror the coarse blocks that it keeps of the houses, as colored bands. Then the glass
+        // brings its own reflection: the houses across the street as a dark strip, haze above their roofs and the sky.
+        uniform bool own_sky = false;
+        uniform vec3 haze : source_color = vec3(0.7);
+        uniform vec3 zenith : source_color = vec3(0.17, 0.33, 0.6);
+        uniform float clouds = 0.5;
+        varying float grime;
+
+        float soft(vec2 p) {
+            vec2 f = fract(p);
+            f = f * f * (3.0 - 2.0 * f);
+            return mix(mix(noise(p), noise(p + vec2(1.0, 0.0)), f.x), mix(noise(p + vec2(0.0, 1.0)), noise(p + vec2(1.0, 1.0)), f.x), f.y);
+        }
+
         void fragment() {
             vec3 albedo;
             vec3 shine;
             room(albedo, shine);
-            // The color of the map says how clean and how dark the window is.
+            // The color of the map says how clean and how dark the window is, and its alpha how much of the sky is above it.
             float bright = dot(COLOR.rgb, vec3(0.3, 0.5, 0.2));
             vec3 tint = clamp(COLOR.rgb / max(bright, 0.02), 0.6, 1.5) * clamp(bright * 4.0, 0.15, 1.0);
             vec2 edge = size - abs(place.xy);
             vec2 spot = place.xy + number * 7.0;
-            float corner = exp(-min(edge.x, edge.y) * 26.0) + exp(-length(max(edge, 0.0)) * 9.0) * 0.8;
+            // Somebody cleaned one window last week and the next one years ago. Small panes have a narrow rim.
+            float care = noise(number * 33.0);
+            float narrow = 1.0 / clamp(min(size.x, size.y) * 2.5, 0.35, 1.0);
+            float corner = (exp(-min(edge.x, edge.y) * 26.0 * narrow) + exp(-length(max(edge, 0.0)) * 9.0 * narrow) * 0.8) * mix(0.15, 1.0, care * care);
             float rain = smoothstep(0.55, 0.95, soft(vec2(spot.x * 34.0, spot.y * 1.6))) * smoothstep(0.25, 0.8, soft(spot * 2.3));
-            grime = clamp(corner * (0.35 + 0.65 * soft(spot * 19.0)) * 0.7 + rain * 0.16 + soft(spot * 3.1) * soft(spot * 47.0) * 0.09 + 0.015, 0.0, 0.85);
+            grime = clamp(corner * (0.35 + 0.65 * soft(spot * 19.0)) * 0.7 + rain * mix(0.05, 0.22, noise(number * 71.0)) + soft(spot * 3.1) * soft(spot * 47.0) * 0.09 + 0.015, 0.0, 0.85);
             ALBEDO = mix(albedo * tint * vec3(0.86, 0.95, 0.92), vec3(0.3, 0.285, 0.25), grime);
             EMISSION = shine * tint * (1.0 - grime);
             AO = mix(0.5, 1.0, grime);
             METALLIC = 0.0;
             SPECULAR = 1.0;
-            ROUGHNESS = mix(0.035, 0.6, clamp(grime * 1.6, 0.0, 1.0));
+            // Quite smooth where it is clean. A little rougher, and the bounced light would mirror the wall around the window in it.
+            ROUGHNESS = mix(0.0, 0.6, smoothstep(0.08, 0.6, grime));
             // Old glass is wavy, and every pane sits a little differently in its frame.
             vec2 lean = vec2(noise(number * 91.0), noise(number * 57.0)) - 0.5;
             vec2 wave = vec2(soft(spot * 2.7), soft(spot * 2.7 + 40.0)) - 0.5;
             vec3 normal = normalize(NORMAL);
             vec3 right = normalize((VIEW_MATRIX * vec4(MODEL_MATRIX[0].xyz, 0.0)).xyz), up = normalize((VIEW_MATRIX * vec4(MODEL_MATRIX[1].xyz, 0.0)).xyz);
             NORMAL = normalize(normal + right * (lean.x * 0.03 + wave.x * 0.022) + up * (lean.y * 0.03 + wave.y * 0.022));
+            if (own_sky) {
+                // It is smooth, so the panes may sit more crooked in it than in the real one: some catch the sky and their neighbors the street.
+                vec3 tilted = normalize(NORMAL + right * lean.x * 0.08 + up * (lean.y * 0.14 + 0.03));
+                vec3 way = normalize((INV_VIEW_MATRIX * vec4(reflect(-VIEW, tilted), 0.0)).xyz);
+                vec2 high = way.xz / (max(way.y, 0.0) + 0.25) * 2.2;
+                float cloud = smoothstep(0.75 - clouds * 0.6, 1.0 - clouds * 0.3, soft(high) * 0.65 + soft(high * 2.7 + 9.0) * 0.35);
+                vec3 sky = mix(haze, mix(zenith, haze, 0.25), smoothstep(0.05, 0.75, way.y));
+                sky = mix(sky, vec3(1.0), cloud * 0.7 * smoothstep(0.05, 0.3, way.y));
+                float roofs = 0.02 + 0.13 * soft(vec2(atan(way.x, way.z) * 9.0, number.x));
+                vec3 street = haze * mix(0.52, 0.35, smoothstep(-0.25, 0.05, way.y));
+                sky = mix(street, sky, smoothstep(roofs - 0.03, roofs + 0.05, way.y));
+                float grazing = 1.0 - clamp(dot(tilted, VIEW), 0.0, 1.0);
+                EMISSION += sky * (0.21 + 0.79 * pow(grazing, 3.5)) * (1.0 - grime) * mix(0.15, 1.0, COLOR.a);
+                SPECULAR = 0.15;
+                ROUGHNESS = max(ROUGHNESS, 0.5);
+            }
         }
 
         void light() {
@@ -247,17 +289,46 @@ public static class GlassMaterials
         if (!m_Sheets.TryGetValue((name, cracked), out ShaderMaterial? result))
         {
             string code = name == Core.PaneFinder.Daylight ? BrickCode : WindowCode;
-            code = code.Replace("ROOM_WIDTH", GlassPanes.RoomWidth.ToString("0.0##", System.Globalization.CultureInfo.InvariantCulture)).Replace("ROOM_HEIGHT", GlassPanes.RoomHeight.ToString("0.0##", System.Globalization.CultureInfo.InvariantCulture));
+            code = WithRoom(code);
             result = new ShaderMaterial { Shader = new Shader { Code = cracked ? code.Replace("shader_type spatial;", "shader_type spatial;\n#define CRACKED") : code } };
             result.SetShaderParameter("lamp", name == Core.PaneFinder.Lit ? 1 : 0);
+            Reflect(name, result);
             m_Sheets[(name, cracked)] = result;
         }
 
         return result;
     }
 
+    private static (bool IsOwn, Color Haze, Color Zenith, float Clouds) m_Reflection = (false, new Color(0.7f, 0.7f, 0.7f), new Color(0.17f, 0.33f, 0.6f), 0.5f);
+
+    /// <summary>What windows mirror while there is bounced light. Without it they mirror the real sky.</summary>
+    public static void SetReflection(bool own, Color haze, Color zenith, float clouds)
+    {
+        m_Reflection = (own, haze, zenith, clouds);
+        foreach (((string name, _), ShaderMaterial material) in m_Sheets)
+        {
+            Reflect(name, material);
+        }
+    }
+
+    private static void Reflect(string name, ShaderMaterial material)
+    {
+        if (name == Core.PaneFinder.Daylight)
+        {
+            return;
+        }
+
+        material.SetShaderParameter("own_sky", m_Reflection.IsOwn);
+        material.SetShaderParameter("haze", m_Reflection.Haze);
+        material.SetShaderParameter("zenith", m_Reflection.Zenith);
+        material.SetShaderParameter("clouds", m_Reflection.Clouds);
+    }
+
+    private static string WithRoom(string code) => code.Replace("ROOM_WIDTH", GlassPanes.RoomWidth.ToString("0.0##", System.Globalization.CultureInfo.InvariantCulture)).Replace("ROOM_HEIGHT", GlassPanes.RoomHeight.ToString("0.0##", System.Globalization.CultureInfo.InvariantCulture));
+
     private static Shader? m_ShardShader;
     private static ShaderMaterial? m_Room;
+    private static ShaderMaterial? m_Hole;
     private static StandardMaterial3D? m_Cracks;
     private static ShaderMaterial? m_Teeth;
 
@@ -265,6 +336,9 @@ public static class GlassMaterials
     public static ShaderMaterial CreateShards() => new() { Shader = m_ShardShader ??= new Shader { Code = ShardCode } };
 
     public static ShaderMaterial Room => m_Room ??= new ShaderMaterial { Shader = new Shader { Code = RoomCode } };
+
+    /// <summary>The same room for a sheet that brings only its place and size with it.</summary>
+    public static ShaderMaterial Hole => m_Hole ??= new ShaderMaterial { Shader = new Shader { Code = WithRoom(HoleCode) } };
 
     /// <summary>White lines and crushed glass. The strength is the alpha of the corners.</summary>
     public static StandardMaterial3D Cracks => m_Cracks ??= new StandardMaterial3D

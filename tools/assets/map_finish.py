@@ -320,12 +320,14 @@ class Weather:
                 place = face.point(a + (b - a) * self.random.uniform(0.15, 0.85), ground, self.random.uniform(0.005, 0.03))
                 tuft(place, min(size * self.random.uniform(0.5, 1.1), 0.2), tint, self.random)
 
-    def edges(self, core, kinds, share=0.8):
-        """Broken corners. core: color of what lies below the paint, or a function of the kind."""
+    def edges(self, core, kinds, share=0.8, whole=None):
+        """Broken corners. core: color of what lies below the paint, or a function of the kind. whole: function (x, z), these corners stay
+        whole. In deep shade the broken plaster looks like soot."""
         for x, z, sx, sz, ground, top, kind in self.corners():
             if kind not in kinds or self.random.random() > share:
                 continue
             tint = core(kind) if callable(core) else core
+            broken = whole is None or not whole(x, z)
             for name_x, axis in ((sx, 0), (sz, 2)):
                 side = ("+" if name_x > 0 else "-") + "xz"[axis // 2]
                 face = kit.Face(np.array((x, ground, z)), np.array((x, top, z)), side)
@@ -337,7 +339,10 @@ class Weather:
                     inward = -(sz if axis == 0 else sx)
                     flip = inward * face.way < 0
                     if self.random.random() < 0.75:
-                        face.decal(str(self.random.choice(["edge_1", "edge_2"])), (z if axis == 0 else x) + inward * wide / 2, y + length / 2, wide, length, kit.shade(tint, self.random.uniform(0.88, 1.0)), 1, 0.0075, flip, "wear")
+                        # The numbers are drawn for whole corners too, so that all other places stay the same.
+                        name, tone = str(self.random.choice(["edge_1", "edge_2"])), self.random.uniform(0.88, 1.0)
+                        if broken:
+                            face.decal(name, (z if axis == 0 else x) + inward * wide / 2, y + length / 2, wide, length, kit.shade(tint, tone), 1, 0.0075, flip, "wear")
                     y += length * self.random.uniform(0.8, 1.3)
 
     def scatter(self, name, count, sizes, tint=(255, 255, 255), alpha=0.8, sheet="wear", where=None):

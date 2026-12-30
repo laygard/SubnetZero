@@ -68,7 +68,7 @@ public sealed partial class HandStage
         foreach (Weapon weapon in content.Weapons.All.Where(weapon => wanted.Count == 0 || wanted.Contains(weapon.Id)))
         {
             await Move(weapon, weapon.Shield is null ? null : weapon);
-            if (weapon.Slot == 2 && shield is not null)
+            if (weapon.Slot == 2 && shield is not null && ShieldHandling.FitsBeside(weapon))
             {
                 await Move(weapon, shield);
             }
@@ -81,7 +81,7 @@ public sealed partial class HandStage
     private async System.Threading.Tasks.Task Move(Weapon weapon, Weapon? shield)
     {
         byte number = (byte)content.Weapons.All.ToList().FindIndex(other => other.Id == weapon.Id);
-        CharacterInfo look = content.Characters[character];
+        CharacterLook look = content.Characters[character].LookOf(m_Person);
         string[] arguments = OS.GetCmdlineUserArgs();
         string[] only = Array.IndexOf(arguments, "--motions") is >= 0 and int at ? arguments[at + 1].Split(',') : [];
         foreach (Motion motion in MotionsOf(weapon).Where(motion => only.Length == 0 || only.Contains(motion.Name)))
@@ -139,7 +139,7 @@ public sealed partial class HandStage
 
         var world = new WorldView();
         m_Views[0].AddChild(world);
-        foreach (LoadStep _ in world.Build(map, m_Assets, model!, 0, new LoadingJob(_ => [])))
+        foreach (LoadStep _ in world.Build(map, m_Assets, model!, new GraphicsChoice(0), new LoadingJob(_ => [])))
         {
         }
 
@@ -154,7 +154,7 @@ public sealed partial class HandStage
         var figure = new PlayerFigure(m_Assets);
         m_Views[1].AddChild(figure);
         var cosmetics = new Cosmetics(character, []);
-        void Show(float delta) => figure.Show(new PlayerSnapshot(1, System.Numerics.Vector3.Zero, 0, 0, false, true, 0, false, number, false), content.Weapons, cosmetics, null, "", false, delta);
+        void Show(float delta) => figure.Show(new PlayerSnapshot(m_Person, System.Numerics.Vector3.Zero, 0, 0, false, true, 0, false, number, false), content.Weapons, cosmetics, null, "", false, delta);
         for (int i = 0; i < 10; i++)
         {
             Show(1f / TickRate);
@@ -192,11 +192,11 @@ public sealed partial class HandStage
         figure.QueueFree();
     }
 
-    private (ViewModel View, OwnShield? Shield) Create(Weapon weapon, Weapon? shield, CharacterInfo look)
+    private (ViewModel View, OwnShield? Shield) Create(Weapon weapon, Weapon? shield, CharacterLook look)
     {
         var view = new ViewModel();
         m_Head.AddChild(view);
-        view.Equip(m_Assets, weapon, null, m_Assets.CreateModel(look.Arms, OwnArms.Prepare), look.Arms, sharp: pictures);
+        view.Equip(m_Assets, weapon, null, m_Assets.CreateModel(look.Arms, OwnArms.Prepare), look.Gloves ?? look.Arms, sharp: pictures);
         view.MagazineFell += (copy, _, _, _) => copy.QueueFree();
         if (shield is null)
         {
@@ -213,12 +213,16 @@ public sealed partial class HandStage
     {
         const float delta = 1f / TickRate;
         var rest = new PlayerState { OnGround = true, ActiveSlot = 1, Primary = new WeaponSlot(number, (short)weapon.Magazine, 100) };
+        float raised = 1;
         void Update(PlayerState state, Vector2 look)
         {
             if (own is not null)
             {
-                own.Update(state, new ShieldLook { Raised = 1 }, 0, alone: shield == weapon, delta);
-                (view.Beside, view.Shield) = (OwnShield.WeaponAside, own.Model);
+                // Like in the game it hangs at the side during a reload.
+                float step = delta / (shield?.Shield?.RaiseSeconds ?? 1);
+                state.ShieldRaised = raised = Mathf.Clamp(raised + (state.ReloadTicks > 0 ? -step : step), 0, 1);
+                own.Update(state, new ShieldLook { Raised = raised }, 0, alone: shield == weapon, delta);
+                (view.Beside, view.Shield) = (OwnShield.WeaponAside * raised, own.Model);
             }
 
             view.Update(new ViewFrame(state, weapon, TickRate, 0, look, false), delta);
@@ -257,7 +261,7 @@ public sealed partial class HandStage
 
         for (int i = 1; i <= frames; i++)
         {
-            Update(motion.At(i / (float)frames, rest), motion.Look);
+            Update(motion.At(Mathf.Min(1, i / (motion.Seconds * TickRate)), rest), motion.Look);
             seen(i);
         }
 
@@ -297,6 +301,37 @@ public sealed partial class HandStage
                 }
 
                 m_Views[0].GetTexture().GetImage().SaveJpg($"{file}-side{i}.jpg", 0.92f);
+            }
+
+            m_Head.Current = true;
+            camera.QueueFree();
+        }
+
+        if (m_Head.GetChildOrNull<ViewModel>(-1) is { Model: WeaponModel held, Moves: HandMoves moves } && OS.GetCmdlineUserArgs().Contains("--close"))
+        {
+            // Each hand from outside, from the inner side, from ahead and from behind, large enough to judge every finger.
+            var camera = new Camera3D { Fov = 24, Near = 0.02f };
+            m_Views[0].AddChild(camera);
+            foreach ((string name, HandPose? pose, int side) in new[] { ("right", moves.Right, 1), ("left", moves.Left, -1) })
+            {
+                if (pose is null)
+                {
+                    continue;
+                }
+
+                Vector3 middle = held.ToGlobal(pose.Place.Origin + (pose.Place.Basis.Orthonormalized() * new Vector3(0.525f * side, -0.594f, -0.609f).Normalized() * 0.085f));
+                Vector3[] ways = [new(side, 0.15f, -0.25f), new(-side, 0.2f, -0.1f), new(side * 0.35f, 0.15f, -1), new(-0.35f, 0.7f, 0.8f)];
+                for (int i = 0; i < ways.Length; i++)
+                {
+                    camera.Current = true;
+                    camera.LookAtFromPosition(middle + (held.GlobalBasis.Orthonormalized() * ways[i].Normalized() * 0.5f), middle, held.GlobalBasis * Vector3.Up);
+                    for (int k = 0; k < 2; k++)
+                    {
+                        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                    }
+
+                    m_Views[0].GetTexture().GetImage().SaveJpg($"{file}-{name}{i}.jpg", 0.92f);
+                }
             }
 
             m_Head.Current = true;

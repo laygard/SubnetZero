@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using SubnetZero.Core;
 using SubnetZero.Net;
@@ -12,11 +13,20 @@ public sealed record MenuPreview(string Key, string Title)
 {
     public string Text { get; init; } = "";
 
+    /// <summary>Below the title, for example what is played where.</summary>
+    public string Subtitle { get; init; } = "";
+
+    /// <summary>What the host of this match has set.</summary>
+    public IReadOnlyList<MatchFact> Rules { get; init; } = [];
+
     /// <summary>Why the entry cannot be chosen.</summary>
     public string Warning { get; init; } = "";
 
     /// <summary>A photo.</summary>
     public Func<Texture2D?>? Picture { get; init; }
+
+    /// <summary>What a card shows instead of a picture, see <see cref="ModeSymbol"/>.</summary>
+    public string? Symbol { get; init; }
 
     /// <summary>A map from above.</summary>
     public GameMap? Map { get; init; }
@@ -35,12 +45,24 @@ public sealed partial class MenuPane : PanelContainer
 {
     private const float PictureHeight = 270;
 
+    /// <summary>With many lines below it.</summary>
+    private const float LowPictureHeight = 200;
+
+    /// <summary>With two columns of rules.</summary>
+    private const float WideWidth = 800;
+
+    /// <summary>More than these get a second column.</summary>
+    private const int RulesInOneColumn = 7;
+
+    private const int ColumnGap = 28;
+
     private readonly VBoxContainer m_Column = new() { MouseFilter = MouseFilterEnum.Ignore };
+    private readonly float m_NormalWidth;
     private string m_Shown = "";
 
     public MenuPane(float width = 620)
     {
-        PaneWidth = width;
+        m_NormalWidth = PaneWidth = width;
         // A click on it is not a click next to the menu.
         MouseFilter = MouseFilterEnum.Stop;
         CustomMinimumSize = new Vector2(PaneWidth, 0);
@@ -48,7 +70,7 @@ public sealed partial class MenuPane : PanelContainer
         AddChild(m_Column);
     }
 
-    public float PaneWidth { get; }
+    public float PaneWidth { get; private set; }
 
     private float TextWidth => PaneWidth - 48;
 
@@ -62,11 +84,15 @@ public sealed partial class MenuPane : PanelContainer
         Empty();
     }
 
-    public void Show(MenuPreview preview)
+    /// <summary>How wide it gets for this preview. It stays narrow where there is no room for more.</summary>
+    public float WidthFor(MenuPreview preview, float room) => preview.Rules.Count > RulesInOneColumn && room >= WideWidth ? Mathf.Max(WideWidth, m_NormalWidth) : m_NormalWidth;
+
+    public void Show(MenuPreview preview, float room = 0)
     {
+        float width = WidthFor(preview, room);
         Visible = true;
         // Prices, reasons and settings can change while the same entry is shown.
-        string shown = $"{preview.Key}|{preview.Title}|{preview.Text}|{preview.Warning}|{(preview.Display is null ? "" : DisplaySample.Describe(preview.Display))}";
+        string shown = $"{width}|{preview.Key}|{preview.Title}|{preview.Text}|{preview.Warning}|{preview.Subtitle}|{string.Join(';', preview.Rules)}|{(preview.Display is null ? "" : DisplaySample.Describe(preview.Display))}";
         if (shown == m_Shown)
         {
             return;
@@ -74,21 +100,25 @@ public sealed partial class MenuPane : PanelContainer
 
         m_Shown = shown;
         Empty();
+        PaneWidth = width;
+        CustomMinimumSize = new Vector2(width, 0);
         AddThemeStyleboxOverride("panel", HudTheme.Panel(HudTheme.Accent, Mathf.Max(HudTheme.Opacity, 0.82f), 24));
         AddText(preview.Title, 26, HudTheme.Accent);
+        AddText(preview.Subtitle, 22, HudTheme.Text);
         Control? picture = preview.Map is GameMap map ? new MapPlanView(map) : preview.Model is not null ? new ModelView(preview.Model) : preview.Display is not null ? new DisplaySample(preview.Display) : null;
+        float height = preview.Rules.Count > 0 ? LowPictureHeight : PictureHeight;
         if (preview.Picture?.Invoke() is Texture2D photo)
         {
             m_Column.AddChild(new TextureRect
             {
                 Texture = photo, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
-                CustomMinimumSize = new Vector2(TextWidth, PictureHeight), MouseFilter = MouseFilterEnum.Ignore,
+                CustomMinimumSize = new Vector2(TextWidth, height), MouseFilter = MouseFilterEnum.Ignore,
             });
         }
 
         if (picture is not null)
         {
-            picture.CustomMinimumSize = new Vector2(TextWidth, PictureHeight);
+            picture.CustomMinimumSize = new Vector2(TextWidth, height);
             m_Column.AddChild(picture);
         }
 
@@ -98,6 +128,7 @@ public sealed partial class MenuPane : PanelContainer
         }
 
         AddText(preview.Text, 19, HudTheme.Text);
+        AddRules(preview.Rules);
         AddText(preview.Warning, 21, HudTheme.Critical);
         ResetSize();
     }
@@ -123,6 +154,44 @@ public sealed partial class MenuPane : PanelContainer
         label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         label.CustomMinimumSize = new Vector2(TextWidth, 0);
         m_Column.AddChild(label);
+    }
+
+    private void AddRules(IReadOnlyList<MatchFact> rules)
+    {
+        if (rules.Count == 0)
+        {
+            return;
+        }
+
+        int columns = PaneWidth >= WideWidth && rules.Count > RulesInOneColumn ? 2 : 1;
+        var sides = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        sides.AddThemeConstantOverride("separation", ColumnGap);
+        foreach (MatchFact[] part in rules.Chunk((rules.Count + columns - 1) / columns))
+        {
+            var lines = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2((TextWidth - (ColumnGap * (columns - 1))) / columns, 0) };
+            lines.AddThemeConstantOverride("separation", 1);
+            foreach (MatchFact rule in part)
+            {
+                lines.AddChild(CreateRule(rule));
+            }
+
+            sides.AddChild(lines);
+        }
+
+        m_Column.AddChild(sides);
+    }
+
+    private static HBoxContainer CreateRule(MatchFact rule)
+    {
+        var line = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        Label name = HudTheme.CreateLabel(18, HudTheme.Dim);
+        name.Text = rule.Name;
+        name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        Label value = HudTheme.CreateLabel(18, rule.Changed ? HudTheme.Accent : HudTheme.Text);
+        value.Text = rule.Value;
+        line.AddChild(name);
+        line.AddChild(value);
+        return line;
     }
 
     private void AddFact(WeaponFact fact)

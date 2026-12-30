@@ -17,7 +17,7 @@ Terrorists against a counter-terror unit: every round you buy weapons, make a pl
 ## Playing in three steps
 
 1. **Get it.** Load the package for your system from [Releases](https://github.com/laygard/SubnetZero/releases). For Windows there is an installer and a version to unpack, for Linux an archive. Everybody needs the same version.
-2. **One hosts.** <kbd>2</kbd> Create game, then <kbd>1</kbd> Start. Allow the firewall for private networks.
+2. **One hosts.** <kbd>2</kbd> Create game, choose mode and map, then <kbd>1</kbd> Start. Allow the firewall for private networks.
 3. **The others join.** <kbd>1</kbd> Find game, press a digit, done. Missing mods come by themselves.
 
 The game is not signed, so Windows warns at the first start: **More info**, then **Run anyway**. No server in the list? Everybody has to be in the same network, not in a guest Wi-Fi. More in the [player guide](docs/SPIELANLEITUNG.md) (German).
@@ -76,7 +76,7 @@ Playing and telling us what is wrong helps most: just open an [issue](https://gi
 
 - [Player guide](docs/SPIELANLEITUNG.md), [Server](docs/SERVER.md), [Guide for mods](docs/MODS.md), [Weapons](docs/WAFFEN.md)
 - [Concept](docs/SubnetZero-Konzept.md), [Build specification](docs/SubnetZero-Bauauftrag.md), [Decisions](docs/ENTSCHEIDUNGEN.md)
-- Test guides: [phase 1](docs/TEST-PHASE-1.md), [phase 2](docs/TEST-PHASE-2.md), [phase 3](docs/TEST-PHASE-3.md), [phase 4](docs/TEST-PHASE-4.md), [phase 5](docs/TEST-PHASE-5.md), [phase 6](docs/TEST-PHASE-6.md), [phase 7](docs/TEST-PHASE-7.md), [phase 8](docs/TEST-PHASE-8.md), [phase 9](docs/TEST-PHASE-9.md), [phase 11](docs/TEST-PHASE-11.md), [phase 12](docs/TEST-PHASE-12.md), [phase 13](docs/TEST-PHASE-13.md), [phase 15](docs/TEST-PHASE-15.md), [phase 16](docs/TEST-PHASE-16.md)
+- Test guides: [phase 1](docs/TEST-PHASE-1.md), [phase 2](docs/TEST-PHASE-2.md), [phase 3](docs/TEST-PHASE-3.md), [phase 4](docs/TEST-PHASE-4.md), [phase 5](docs/TEST-PHASE-5.md), [phase 6](docs/TEST-PHASE-6.md), [phase 7](docs/TEST-PHASE-7.md), [phase 8](docs/TEST-PHASE-8.md), [phase 9](docs/TEST-PHASE-9.md), [phase 11](docs/TEST-PHASE-11.md), [phase 12](docs/TEST-PHASE-12.md), [phase 13](docs/TEST-PHASE-13.md), [phase 15](docs/TEST-PHASE-15.md), [phase 16](docs/TEST-PHASE-16.md), [phase 17](docs/TEST-PHASE-17.md)
 
 </details>
 

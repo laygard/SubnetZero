@@ -1,5 +1,8 @@
+using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Text.Json;
 using SubnetZero.Core;
 using SubnetZero.ModApi;
 using SubnetZero.Net;
@@ -108,6 +111,39 @@ internal static class FigureTests
         world.RunUntilPhase("round_end");
         world.RunUntilPhase("buy");
         Check.That(world.Attackers == 2, "after half time the other team attacks");
+    }
+
+    [Test]
+    public static void ATeamConsistsOfDifferentPeople()
+    {
+        foreach ((string id, int people) in ((string, int)[])[(Operator, 5), (Raider, 4)])
+        {
+            CharacterInfo character = TestMatch.BaseContent.Characters.Single(entry => entry.Id == id);
+            CharacterLook[] looks = [.. Enumerable.Range(7, people).Select(number => character.LookOf((ushort)number))];
+            Check.That(looks.Select(look => look.Model).Distinct().Count() == people, $"{id}: {people} people in a row are all different");
+            Check.That(looks.All(look => look.Arms is not null), $"{id}: everybody has arms");
+            Check.That(character.LookOf(7).Model == character.LookOf((ushort)(7 + people)).Model, $"{id}: the number alone decides");
+        }
+    }
+
+    /// <summary>A missing file would only be noticed as a gray figure.</summary>
+    [Test]
+    public static void ThePicturesTheModelsShareExist()
+    {
+        ModContent content = TestMatch.BaseContent;
+        int found = 0;
+        foreach (string model in content.Characters.SelectMany(character => character.Looks.Select(look => look.Model).Append(character.Model)).Distinct())
+        {
+            byte[] data = File.ReadAllBytes(content.Locate(model));
+            using JsonDocument scene = JsonDocument.Parse(data.AsMemory(20, BitConverter.ToInt32(data, 12)));
+            foreach (string name in scene.RootElement.GetProperty("images").EnumerateArray().Select(image => image.GetProperty("name").GetString()!).Where(name => name.Contains(':')))
+            {
+                Check.That(content.Exists(name), $"{model}: {name}");
+                found++;
+            }
+        }
+
+        Check.That(found > 0, "the figures share pictures");
     }
 
     private static Cosmetics Wish(TestMatch match, string id) => new((byte)match.Server.Content.Characters.ToList().FindIndex(character => character.Id == id), []);

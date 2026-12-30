@@ -16,14 +16,22 @@ internal static class GravityTests
         TestPlayer a = match.Join("A");
         TestPlayer b = match.Join("B");
         var seen = new System.Collections.Generic.List<float>();
-        match.Run(9, () =>
+        void Look()
         {
             float now = a.Client.Session.Movement.Gravity;
             if (seen.Count == 0 || seen[^1] != now)
             {
                 seen.Add(now);
             }
-        });
+        }
+
+        match.Run(9, Look);
+        // Chance may change between the same two for a while.
+        for (int more = 0; more < 10 && seen.Distinct().Count() < 3; more++)
+        {
+            match.Run(1.5, Look);
+        }
+
         match.Run(0.2);
         Check.That(seen.Count >= 5 && seen.Distinct().Count() >= 3, string.Join(", ", seen));
         Check.That(a.Client.Session.Movement == b.Client.Session.Movement, "the same for both");

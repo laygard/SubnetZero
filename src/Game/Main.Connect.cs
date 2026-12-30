@@ -25,11 +25,17 @@ public sealed partial class Main
     private Opening? m_Opening;
     private bool m_LostFocus;
 
+    /// <summary>The rules are read, now the player chooses a team.</summary>
+    private bool m_ChoosesTeam;
+
+    /// <summary>Begins without waiting for anybody to read, for automatic tests.</summary>
+    public bool SkipsQuestions { get; set; }
+
     /// <param name="Players">Null if nobody has counted them.</param>
-    private sealed record Destination(string Address, string Name = "", string? MapId = null, string? ModeId = null, int? Players = null, int MaxPlayers = 0, double? Ping = null, bool IsOwn = false)
+    private sealed record Destination(string Address, string Name = "", string? MapId = null, string? ModeId = null, int? Players = null, int MaxPlayers = 0, double? Ping = null, bool IsOwn = false, MatchInfo? Match = null)
     {
         public static Destination Of(FoundServer server) => new(
-            AddressOf(server.EndPoint), server.Info.Name, server.Info.MapId, server.Info.ModeId, server.Info.Players, server.Info.MaxPlayers, server.PingMilliseconds);
+            AddressOf(server.EndPoint), server.Info.Name, server.Info.MapId, server.Info.ModeId, server.Info.Players, server.Info.MaxPlayers, server.PingMilliseconds, Match: server.Info.Match);
 
         public static string AddressOf(IPEndPoint server) => server.Port == Protocol.DefaultGamePort ? server.Address.ToString() : server.ToString();
     }
@@ -43,6 +49,9 @@ public sealed partial class Main
         public ServerHost? Running => running;
         public Task Pictures { get; } = SharedPictures.Prepare();
         public int Shown { get; set; }
+
+        /// <summary>The player has already been in this game. Everybody waits for everybody then, so there are no questions.</summary>
+        public bool IsAgain { get; init; }
 
         /// <summary>Nobody wants it any more. A server that is still starting stops as soon as it runs.</summary>
         public Task Cancel()
@@ -103,8 +112,8 @@ public sealed partial class Main
         ServerHost? host = m_Session!.ReleaseHost();
         RemoveSession();
         // The map and the mode may be others now. The server says so in a moment.
-        m_Destination = m_Destination with { MapId = null, ModeId = null, Players = null };
-        Open(new Opening(m_LastServer, m_LastPassword, null, host));
+        m_Destination = m_Destination with { MapId = null, ModeId = null, Players = null, Match = null };
+        Open(new Opening(m_LastServer, m_LastPassword, null, host) { IsAgain = true });
     }
 
     private void Open(Opening opening)
@@ -173,7 +182,8 @@ public sealed partial class Main
         (m_LastServer, m_LastPassword) = (server!, opening.Password);
         // The computer of the host sends anyway. There is no use in doing it twice.
         var transfer = new TransferOptions(m_Settings.ShareMods && host is null);
-        m_Session = new GameSession(new GameClient(server!, m_Settings.PlayerName, opening.Password, m_Cache, transfer: transfer) { PlayerKey = m_Settings.PlayerKey, BuildsWorld = true }, host, m_Settings);
+        m_Session = new GameSession(new GameClient(server!, m_Settings.PlayerName, opening.Password, m_Cache, transfer: transfer) { PlayerKey = m_Settings.PlayerKey, BuildsWorld = true }, host, m_Settings) { AsksFirst = !opening.IsAgain && !SkipsQuestions };
+        m_ChoosesTeam = false;
         m_Session.MenuRequested += ShowScriptMenu;
         AddChild(m_Session);
         m_Background.Visible = false;
@@ -192,13 +202,17 @@ public sealed partial class Main
         // A map or mode of a mod that is not here yet has no picture and no explanation.
         GameModeInfo? mode = modeId is null ? null : content.Modes.GetValueOrDefault(modeId);
         bool changesMap = m_Session?.IsChangingMap == true;
+        GameMap? map = mapId is null ? null : content.Maps.GetValueOrDefault(mapId);
+        MatchInfo? match = known is null ? m_Destination.Match : known.Match;
+        string NameOf(string id) => content.Maps.TryGetValue(id, out GameMap? other) ? Loca.Text(other.NameKey) : id;
         var view = new ConnectView
         {
             Address = m_Destination.Address.Length > 0 ? m_Destination.Address : m_Destination.Name,
             Server = known?.ServerName ?? m_Destination.Name,
             Details = DescribePlayers(changesMap ? client : null),
             MapId = mapId,
-            Map = mapId is null ? null : content.Maps.GetValueOrDefault(mapId),
+            Map = map,
+            Rules = match is null ? [] : MatchFacts.Of(match, mode, map, NameOf),
             Mode = mode,
             Content = content,
             OnlyMap = changesMap,
@@ -207,9 +221,14 @@ public sealed partial class Main
         {
             float share = m_Session!.LoadingProgress;
             long loaded = client!.Progress.Total;
+            if (m_Session.WaitsForPlayer)
+            {
+                view = view with { Question = m_ChoosesTeam ? AskForTeam(client) : new ConnectQuestion("", "", [new(Loca.Text("connect.ok"), "", () => LeaveRules(client))]) };
+            }
+
             return view with
             {
-                Stage = ConnectStage.Map, Share = share, StageText = Loca.Text(m_Session.IsPreparingGraphics ? "connect.preparing" : "connect.building"), StageDetails = Loca.Text("connect.percent", (int)(share * 100)),
+                Stage = ConnectStage.Map, Share = share, StageText = Loca.Text(m_Session.WaitsForPlayer ? "connect.ready" : m_Session.IsPreparingGraphics ? "connect.preparing" : "connect.building"), StageDetails = Loca.Text("connect.percent", (int)(share * 100)),
                 ModsResult = loaded == 0 ? Loca.Text("connect.mods_here") : Loca.Text("connect.mods_loaded", Megabytes(loaded)),
             };
         }
@@ -226,6 +245,38 @@ public sealed partial class Main
                 Stage = ConnectStage.Mods, Share = (float)received / total, StageText = Loca.Text("connect.loading_mod", mod),
                 StageDetails = client.LoadingSecondsLeft is double left ? Loca.Text("connect.megabytes_left", Megabytes(received), Megabytes(total), Math.Ceiling(left)) : Loca.Text("connect.megabytes", Megabytes(received), Megabytes(total)),
             };
+    }
+
+    private void LeaveRules(GameClient client)
+    {
+        if (client.Session.HasTeams)
+        {
+            m_ChoosesTeam = true;
+        }
+        else
+        {
+            m_Session!.Enter();
+        }
+    }
+
+    private ConnectQuestion AskForTeam(GameClient client)
+    {
+        // Where everybody looks the same, only the colors tell the teams apart.
+        bool hasSides = client.AttackingTeam != 0 && client.Mode.Character is null && client.Content.Characters.Any(character => character.Side is not null);
+        byte first = client.AttackingTeam is 1 or 2 ? client.AttackingTeam : (byte)1;
+        ConnectChoice ChoiceOf(byte team)
+        {
+            List<RosterEntry> others = [.. client.Roster.Where(entry => entry.Team == team && entry.PlayerId != client.Session.PlayerId)];
+            int bots = others.Count(entry => entry.IsBot);
+            bool open = client.CanStartIn(team);
+            string color = Loca.Text(team == 1 ? "connect.team_blue" : "connect.team_red");
+            string count = !open ? Loca.Text("connect.team_full") : bots == 0 ? Loca.Text("connect.team_players", others.Count) : Loca.Text("connect.team_bots", others.Count - bots, bots);
+            return hasSides ? new(Loca.Text(team == client.AttackingTeam ? "connect.attackers" : "connect.defenders"), $"{color}: {count}", open ? () => m_Session!.Enter(team) : null)
+                : new(color, count, open ? () => m_Session!.Enter(team) : null);
+        }
+
+        return new ConnectQuestion(Loca.Text("team.title"), Loca.Text("connect.team_text"),
+            [ChoiceOf(first), ChoiceOf((byte)(3 - first)), new(Loca.Text("team.auto"), Loca.Text("connect.team_auto"), () => m_Session!.Enter())]);
     }
 
     private static string Megabytes(long bytes) => Loca.Decimal(bytes / (1024.0 * 1024));

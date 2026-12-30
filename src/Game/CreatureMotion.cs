@@ -16,6 +16,9 @@ public sealed class CreatureMotion
 
     private const float FlyingSpeed = 0.5f;
 
+    /// <summary>Radians per second. With more of them the legs of a small animal would seem to stand still.</summary>
+    private const float MostSteps = 60;
+
     private readonly Node3D m_Root;
     private readonly List<(Node3D Node, Transform3D Home, float Phase)> m_Legs = [];
     private readonly (Node3D Node, Transform3D Home)? m_Body;
@@ -23,6 +26,9 @@ public sealed class CreatureMotion
     private readonly (Node3D Node, Transform3D Home)? m_Neck;
     private readonly List<(Node3D Node, Transform3D Home, float Side)> m_Wings = [];
     private readonly float m_LegLength;
+
+    /// <summary>The same in the world, for a model that was made larger.</summary>
+    private readonly float m_LegInWorld;
     private Vector3 m_Last;
     private Vector3 m_Speed;
     private float m_Yaw;
@@ -60,6 +66,7 @@ public sealed class CreatureMotion
 
         // From the hip down to the lowest point of the foot
         m_LegLength = Math.Max(0.02f, m_Legs.Max(leg => leg.Node is MeshInstance3D { Mesh: Mesh mesh } ? -mesh.GetAabb().Position.Y : 0.1f));
+        m_LegInWorld = m_LegLength * root.Scale.Y;
     }
 
     /// <summary>The movement for a model, or null if it is not an animal.</summary>
@@ -67,8 +74,17 @@ public sealed class CreatureMotion
     {
         var parts = new Dictionary<string, Node3D>();
         Collect(root, parts);
-        return parts.Keys.Any(name => name.StartsWith("leg_", StringComparison.Ordinal)) ? new CreatureMotion(root, parts) : null;
+        return HasLegs(parts) ? new CreatureMotion(root, parts) : null;
     }
+
+    public static bool IsAnimal(Node3D root)
+    {
+        var parts = new Dictionary<string, Node3D>();
+        Collect(root, parts);
+        return HasLegs(parts);
+    }
+
+    private static bool HasLegs(Dictionary<string, Node3D> parts) => parts.Keys.Any(name => name is "leg_l" or "leg_r" or "leg_back_l" or "leg_back_r");
 
     /// <summary>To be called after the model has been moved.</summary>
     public void Update(float delta)
@@ -79,11 +95,13 @@ public sealed class CreatureMotion
         }
 
         m_Time += delta;
+        // Larger jumps are a new start and not a movement.
         Vector3 moved = m_Root.Position - m_Last;
+        moved = moved.Length() > 2 ? Vector3.Zero : moved;
         m_Last = m_Root.Position;
         m_Speed = m_Speed.Lerp(moved / delta, 1 - Mathf.Exp(-14 * delta));
         var way = new Vector2(m_Speed.X, m_Speed.Z);
-        float speed = way.Length(), pace = speed / m_LegLength;
+        float speed = way.Length(), pace = speed / m_LegInWorld;
         bool flying = Mathf.Abs(m_Speed.Y) > FlyingSpeed;
         if (speed > 0.06f)
         {
@@ -92,7 +110,7 @@ public sealed class CreatureMotion
 
         // A step is as long as the legs allow, so the feet hardly slide.
         float swing = flying ? 0.35f : Mathf.Clamp(pace * 0.16f, 0, 0.8f);
-        m_Step += flying ? 22 * delta : speed * delta / (m_LegLength * Mathf.Max(0.35f, Mathf.Sin(swing) * 2)) * Mathf.Pi;
+        m_Step += delta * (flying ? 22 : Mathf.Min(MostSteps, speed / (m_LegInWorld * Mathf.Max(0.35f, Mathf.Sin(swing) * 2)) * Mathf.Pi));
         foreach ((Node3D leg, Transform3D rest, float phase) in m_Legs)
         {
             leg.Transform = Turned(rest, Vector3.Right, (Mathf.Sin(m_Step + phase) * swing) - (flying ? 0.5f : 0));

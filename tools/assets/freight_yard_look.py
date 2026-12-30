@@ -184,7 +184,7 @@ def houses(rows, tints):
     from borgo_parts import far_home
     rng = own_numbers(5, 5, 5)
     for i, (x, z, w, d, h) in enumerate(rows):
-        far_home(x, z, w, d, 0, h, tints[i % len(tints)], (92, 74, 60), rng)
+        far_home(x, z, w, d, 0, h, tints[i % len(tints)], ((92, 74, 60), (74, 96, 84), (96, 104, 112))[i % 3], rng, street=True)
 
 
 def surroundings():
@@ -249,9 +249,7 @@ def far_flats(x0, z0, x1, z1, floors, tint, sides):
             face.flat(face.start, y - 0.95, face.end, y - 0.8, 0.03, CONCRETE, shade(tint, 0.78))
             for i in range(count):
                 a = face.start + (face.end - face.start) * (i + 0.5) / count
-                face.flat(a - 0.85, y - 0.1, a + 0.85, y + 1.45, 0.03, CONCRETE, (226, 224, 216))
-                for s in (-0.39, 0.39):
-                    face.flat(a + s - 0.35, y, a + s + 0.35, y + 1.35, 0.06, "window", shade((62, 72, 80), random.uniform(0.6, 1.5)))
+                face.picture(str(random.choice(("flat", "flat_open", "flat_curtains", "flat_curtains"))), a, y, 1.6, 1.4, shade((255, 255, 255), random.uniform(0.8, 1.05)), 0.03, random.random() < 0.5)
                 if i % 3 == 1 and level:
                     face.box(a - 1.5, y - 0.95, a + 1.5, y + 0.15, 0, 1.0, CONCRETE, shade((172, 184, 186), random.uniform(0.85, 1.05)), 0)
 

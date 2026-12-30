@@ -54,7 +54,7 @@ public sealed record MarkerRemovedMessage(string Id) : ServerMessage;
 public sealed record CosmeticsMessage(ushort PlayerId, Cosmetics Cosmetics) : ServerMessage;
 
 /// <summary>A player looks like an object. An empty model ends it.</summary>
-public sealed record DisguiseMessage(ushort PlayerId, string Model, Vector3 Size) : ServerMessage;
+public sealed record DisguiseMessage(ushort PlayerId, string Model, Vector3 Size, float Scale = 1) : ServerMessage;
 
 /// <summary>A model on the body of a player, see <see cref="ModApi.WornDescription"/>. An empty model takes it away.</summary>
 public sealed record WornMessage(ushort PlayerId, string Part, string Model, string Color, string Bone, Vector3 Position) : ServerMessage;
@@ -72,7 +72,10 @@ public sealed record ChatMessage(string Text) : ServerMessage;
 /// <param name="Banned">Numbers of weapons that nobody can get.</param>
 /// <param name="Night">Whether it is night. Everybody has to see the same.</param>
 /// <param name="Shop">Whether weapons are bought. Only counts in modes that leave it to the host.</param>
-public sealed record RulesMessage(string MapId, int MaxHealth, MovementSettings Movement, IReadOnlyList<byte> Banned, bool Night, bool Shop, byte Grenades = 0) : ServerMessage;
+public sealed record RulesMessage(string MapId, int MaxHealth, MovementSettings Movement, IReadOnlyList<byte> Banned, bool Night, bool Shop, byte Grenades = 0) : ServerMessage
+{
+    public MatchInfo? Match { get; init; }
+}
 
 public sealed record PhaseMessage(string Name) : ServerMessage;
 
@@ -217,9 +220,10 @@ internal static class ModMessageFormat
             case RulesMessage rules:
                 MessageFormat.Write(writer.Byte(18).Text(rules.MapId).Int(rules.MaxHealth), rules.Movement);
                 writer.Byte((byte)rules.Banned.Count).Bytes(rules.Banned.ToArray()).Bool(rules.Night).Bool(rules.Shop).Byte(rules.Grenades);
+                rules.Match?.Write(writer, ReliableStream.MaxMessageSize);
                 break;
             case DisguiseMessage disguise:
-                writer.Byte(19).UShort(disguise.PlayerId).Text(disguise.Model).Vector(disguise.Size);
+                writer.Byte(19).UShort(disguise.PlayerId).Text(disguise.Model).Vector(disguise.Size).Float(disguise.Scale);
                 break;
             case CoverMessage cover:
                 writer.Byte(20).Text(cover.Color).Float(cover.Seconds);
@@ -353,10 +357,10 @@ internal static class ModMessageFormat
                 message = new ChatMessage(TextRules.Clean(reader.Text(), MaxText));
                 break;
             case 18:
-                message = new RulesMessage(reader.Text(), reader.Int(), MessageFormat.ReadMovement(ref reader), reader.Bytes(reader.Byte()), reader.Bool(), reader.Bool(), reader.Byte());
+                message = new RulesMessage(reader.Text(), reader.Int(), MessageFormat.ReadMovement(ref reader), reader.Bytes(reader.Byte()), reader.Bool(), reader.Bool(), reader.Byte()) { Match = MatchInfo.Read(ref reader) };
                 break;
             case 19:
-                message = new DisguiseMessage(reader.UShort(), reader.Text(), reader.Vector());
+                message = new DisguiseMessage(reader.UShort(), reader.Text(), reader.Vector(), Math.Clamp(reader.Float(), ModApi.FormDescription.MinScale, ModApi.FormDescription.MaxScale));
                 break;
             case 20:
                 message = new CoverMessage(TextRules.Clean(reader.Text(), 9), reader.Float());

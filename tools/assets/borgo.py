@@ -106,12 +106,19 @@ def houses():
     h(33.6, -6, 36, 14, LOW, 8.4, CREAM, BROWN)
 
 
-def bridge(x0, x1, tint, shutters, top=7.4):
-    """House over the vaulted passage. Two arches carry it, between them one walks below its beams."""
+def bridge(x0, x1, tint, shutters, top=7.4, closed=False):
+    """House over the vaulted passage. Two arches carry it, between them one walks below its beams.
+
+    closed: the eastern end touches a wall that has its own door, so there is no arch."""
     under = MIDDLE + 3.0
     town.solid(x0, under, 7.98, x1, top, 11.52, STUCCO, tint)
-    for d0, d1 in ((x0, x0 + 0.5), (x1 - 0.5, x1)):
-        arch(plan, 2, 8, 11.5, MIDDLE + 2.1, under, d0, d1, STUCCO, tint)
+    for d0, d1 in ((x0, x0 + 0.5), (x1 - 0.5, x1))[:1 if closed else 2]:
+        # It stands on a pillar at each side, with a stone below its foot and one on the ground.
+        for z0, z1 in ((8, 8.25), (11.25, 11.5)):
+            plan.solid((d0, MIDDLE, z0), (d1, under, z1), STUCCO, tint, 0, 1.0, skip=("-y", "+y"))
+            for y, high in ((MIDDLE, 0.4), (MIDDLE + 1.94, 0.16)):
+                mesh.box((d0 - 0.05, y, z0 - 0.05), (d1 + 0.05, y + high, z1 + 0.05), STUCCO, shade(STONE, 0.98), 0.02, 1.0)
+        arch(plan, 2, 8.25, 11.25, MIDDLE + 2.1, under, d0, d1, STUCCO, tint)
     for x in np.arange(x0 + 0.9, x1 - 0.6, 0.75):
         mesh.rod((x, under - 0.05, 8), (x, under - 0.05, 11.5), 0.08, WOOD, shade(BEAM, random.uniform(0.7, 0.95)), 10, False)
     pitched(x0, 7.8, x1, 11.7, top, (250, 240, 228), tint)
@@ -120,9 +127,12 @@ def bridge(x0, x1, tint, shutters, top=7.4):
 
 def passage():
     for x0, z0, x1, z1 in ((-13, 8, -11.5, 9.7), (-9, 9.75, -7.5, 11.5), (11.5, 9.75, 13, 11.5)):
+        # Thick pillars carry the house above, that is why they have a foot and a head of smooth stone. They break the view through the passage.
         plan.solid((x0, MIDDLE, z0), (x1, MIDDLE + 3.0, z1), RUBBLE, shade(STONE, 0.96), 0.03, skip=("-y",))
+        for y, high, out in ((MIDDLE, 0.32, 0.06), (MIDDLE + 2.62, 0.14, 0.05), (MIDDLE + 2.76, 0.24, 0.1)):
+            mesh.box((x0 - out, y, z0 - out), (x1 + out, y + high, z1 + out), STUCCO, shade(STONE, 0.98), 0.02, 1.0)
     bridge(-13.6, -7.0, HONEY, GREEN)
-    bridge(10.6, 16.2, PALE, BROWN, 7.0)
+    bridge(10.6, 16.2, PALE, BROWN, 7.0, True)
 
 
 def cellar():
@@ -147,7 +157,7 @@ def cellar():
         mesh.box((x - 0.07, top - 0.34, 2.4), (x + 0.07, top - 0.2, 13.6), WOOD, shade(BEAM, random.uniform(0.75, 0.95)), 0)
     plan.solid((20, LOW, 11.7), (22.4, MIDDLE, 13.6), RUBBLE, shade(STONE, 0.9), 0, skip=("-y",))
     for low, high in (((17.6, GALLERY, 11.5), (22.4, GALLERY + 0.95, 11.7)), ((17.4, GALLERY, 11.5), (17.6, GALLERY + 0.95, 13.6))):
-        plan.solid(low, high, WOOD, shade(BEAM, 0.9), 0.015)
+        plan.solid(low, high, WOOD, shade(BEAM, 1.25), 0.015)
     # A low wall secures the edge of the upper part of the cellar
     plan.solid((19.7, MIDDLE, 5.4), (20, MIDDLE + 0.9, 11.7), RUBBLE, STONE, 0.03, skip=("-y",))
     for x in (24.4, 28.6):

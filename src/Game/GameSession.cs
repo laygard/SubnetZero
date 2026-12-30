@@ -15,6 +15,7 @@ public sealed partial class GameSession : Node3D
     private const int MaxTicksPerFrame = 8;
     private float NormalFov => m_Settings.FieldOfView;
     private const float ObjectCameraDistance = 2.6f;
+    private const float AnimalCameraTilt = 0.35f;
     private const int OwnShotVoices = 12;
     private const float FarSoundFrom = 35;
     private const float OnlyFarSoundFrom = 75;
@@ -50,6 +51,10 @@ public sealed partial class GameSession : Node3D
     private readonly Hud m_Hud;
     private DisguiseMessage? m_Disguise;
     private Node3D? m_OwnObject;
+    private CreatureMotion? m_OwnCreature;
+    private float m_AnimalLift;
+    private float m_AnimalRoom;
+    private float m_AnimalTilt;
     private readonly WaterSounds m_WaterSounds = new();
     private readonly Camera3D m_Camera = new() { Fov = 62, Near = 0.03f };
     private readonly ViewModel m_ViewModel = new();
@@ -322,11 +327,14 @@ public sealed partial class GameSession : Node3D
     }
 
     /// <summary>For the automatic tour, without a change of the settings.</summary>
-    public void SetQuality(int quality) => m_World.SetQuality(quality);
+    public void SetQuality(int quality) => m_World.SetGraphics(m_Settings.Graphics with { Quality = quality });
+
+    /// <summary>For measuring, without a change of the settings.</summary>
+    public void SetGraphics(GraphicsChoice graphics) => m_World.SetGraphics(graphics);
 
     public void ApplySettings()
     {
-        m_World.SetQuality(m_Settings.Quality);
+        m_World.SetGraphics(m_Settings.Graphics);
         m_Hud.ApplySettings();
         m_Loose.CaseSeconds = m_Settings.CaseSeconds;
         if (m_Assets is not null)
@@ -718,7 +726,7 @@ public sealed partial class GameSession : Node3D
         }
 
         m_Camera.Fov = Mathf.Lerp(m_Camera.Fov, fov, Approach(28, delta));
-        ShowOwnDisguise(WorldView.ToGodot(m_Client.GetRenderPosition(alpha)));
+        ShowOwnDisguise(WorldView.ToGodot(m_Client.GetRenderPosition(alpha)), delta);
     }
 
     /// <summary>The same as everybody else sees, for the shadow and the legs.</summary>
@@ -734,7 +742,7 @@ public sealed partial class GameSession : Node3D
     }
 
     /// <summary>Whoever looks like an object sees it from behind instead of the own hands.</summary>
-    private void ShowOwnDisguise(Vector3 feet)
+    private void ShowOwnDisguise(Vector3 feet, float delta)
     {
         DisguiseMessage? disguise = m_Client.Alive ? m_Client.GetDisguise(m_Client.Session.PlayerId) : null;
         if (disguise != m_Disguise)
@@ -742,9 +750,17 @@ public sealed partial class GameSession : Node3D
             m_Disguise = disguise;
             m_OwnObject?.QueueFree();
             m_OwnObject = disguise is null ? null : m_Assets!.CreateModel(disguise.Model);
+            m_OwnCreature = null;
+            m_AnimalLift = 0;
+            m_AnimalRoom = float.PositiveInfinity;
+            m_AnimalTilt = 0;
             if (m_OwnObject is not null)
             {
+                m_OwnObject.Scale = Vector3.One * disguise!.Scale;
+                m_OwnObject.Position = feet;
+                m_OwnObject.Rotation = new Vector3(0, m_Yaw, 0);
                 AddChild(m_OwnObject);
+                m_OwnCreature = CreatureMotion.Find(m_OwnObject);
             }
         }
 
@@ -755,15 +771,73 @@ public sealed partial class GameSession : Node3D
 
         if (m_OwnObject is not null)
         {
-            m_OwnObject.Position = feet;
-            m_OwnObject.Rotation = new Vector3(0, m_Yaw, 0);
+            m_OwnObject.Position = feet + new Vector3(0, m_OwnCreature is null ? 0 : disguise.Size.Y / 2, 0);
+            if (m_OwnCreature is null)
+            {
+                m_OwnObject.Rotation = new Vector3(0, m_Yaw, 0);
+            }
+            else
+            {
+                m_OwnCreature.Update(delta);
+            }
         }
 
-        Vector3 middle = feet + new Vector3(0, disguise.Size.Y + 0.35f, 0);
+        // From above the head, but not from above the ceiling. Something large needs more distance.
+        float knee = Mathf.Min(1, disguise.Size.Y), above = disguise.Size.Y + 0.35f - knee;
+        above = Mathf.Min(above, (m_Client.Map.FirstHit(new System.Numerics.Vector3(feet.X, feet.Y + knee, feet.Z), System.Numerics.Vector3.UnitY, above + 0.2f)?.Distance ?? above + 0.2f) - 0.2f);
+        Vector3 middle = feet + new Vector3(0, knee + Mathf.Max(0, above), 0);
+        float distance = Mathf.Max(ObjectCameraDistance, disguise.Size.Y * 1.9f);
+        if (m_OwnCreature is not null)
+        {
+            // Looks down on the back of an animal instead of at its tail. It cannot aim, so nothing has to be in the middle.
+            m_Camera.Rotation = m_Camera.Rotation with { X = Mathf.Max(m_Camera.Rotation.X - AnimalCameraTilt, -1.5f) };
+            distance = Mathf.Max(ObjectCameraDistance, disguise.Size.Y * 2.6f);
+        }
+
         Vector3 back = m_Camera.Basis.Z;
-        float room = m_Client.Map.FirstHit(
-            new System.Numerics.Vector3(middle.X, middle.Y, middle.Z), new System.Numerics.Vector3(back.X, back.Y, back.Z), ObjectCameraDistance + 0.2f)?.Distance ?? ObjectCameraDistance + 0.2f;
-        m_Camera.Position = middle + (back * Mathf.Max(0.1f, room - 0.2f));
+        (float Distance, System.Numerics.Vector3 Normal)? hit = m_Client.Map.FirstHit(
+            new System.Numerics.Vector3(middle.X, middle.Y, middle.Z), new System.Numerics.Vector3(back.X, back.Y, back.Z), distance + 0.2f);
+        float room = Mathf.Max(0.1f, (hit?.Distance ?? distance + 0.2f) - 0.2f);
+        m_Camera.Position = middle + (back * room);
+        if (m_OwnCreature is not null)
+        {
+            RiseAtWall(middle, feet + new Vector3(0, disguise.Size.Y / 2, 0), back, distance, room, hit?.Normal, delta);
+        }
+    }
+
+    /// <summary>
+    /// A wall in the back of an animal takes away the distance, so the camera also goes up and looks down on it.
+    /// The ground does not count, then somebody looks up.
+    /// </summary>
+    private void RiseAtWall(Vector3 middle, Vector3 body, Vector3 back, float distance, float room, System.Numerics.Vector3? normal, float delta)
+    {
+        // A low wall lets the camera pass above it, but hides the animal.
+        float open = room;
+        Vector3 way = middle + (back * room) - body;
+        if (m_Client.Map.FirstHit(
+            new System.Numerics.Vector3(body.X, body.Y, body.Z), System.Numerics.Vector3.Normalize(new System.Numerics.Vector3(way.X, way.Y, way.Z)), way.Length()) is { } low)
+        {
+            room = Mathf.Max(0.1f, (room * low.Distance / way.Length()) - 0.2f);
+            normal = low.Normal;
+        }
+
+        float missing = normal is { } wall && MathF.Abs(wall.Y) < 0.5f ? distance - room : 0;
+        m_AnimalLift = Mathf.Lerp(m_AnimalLift, missing * 0.35f, Approach(9, delta));
+
+        // Glides where a wall ends or a low one begins. Only what is really in the way moves the camera at once.
+        m_AnimalRoom = float.IsFinite(m_AnimalRoom) ? Mathf.Min(open, Mathf.Lerp(m_AnimalRoom, room, Approach(9, delta))) : room;
+        Vector3 from = middle + (back * m_AnimalRoom);
+        float free = m_Client.Map.FirstHit(new System.Numerics.Vector3(from.X, from.Y, from.Z), System.Numerics.Vector3.UnitY, m_AnimalLift + 0.2f)?.Distance ?? m_AnimalLift + 0.2f;
+        float lift = Mathf.Max(0, free - 0.2f);
+        m_Camera.Position = from + new Vector3(0, lift, 0);
+
+        // Down just far enough that the animal stays in the lower part of the picture.
+        Vector3 view = body - m_Camera.Position;
+        float pitch = Mathf.Atan2(view.Y, new Vector2(view.X, view.Z).Length()) + 0.42f;
+        float usual = m_Camera.Rotation.X;
+        float tilt = Mathf.Min(0, pitch - usual) * Mathf.Min(1, m_AnimalLift / 0.2f);
+        m_AnimalTilt = Mathf.Min(tilt, Mathf.Lerp(m_AnimalTilt, tilt, Approach(12, delta)));
+        m_Camera.Rotation = m_Camera.Rotation with { X = Mathf.Clamp(usual + m_AnimalTilt, -1.5f, 1.5f) };
     }
 
     private void UpdateViewModel(float delta, float alpha)
@@ -784,7 +858,7 @@ public sealed partial class GameSession : Node3D
             m_Spinning = false;
             m_LastSpin = 0;
             Weapon weapon = m_Client.ActiveWeapon;
-            m_ViewModel.Equip(m_Assets!, weapon, PlayerFigure.SkinFor(m_Client.Content, m_Look, weapon.Id), CreateArms(m_Look, m_Client.Team, out string? armsModel), armsModel, sharp: m_Settings.Quality >= 1);
+            m_ViewModel.Equip(m_Assets!, weapon, PlayerFigure.SkinFor(m_Client.Content, m_Look, weapon.Id), CreateArms(m_Look, m_Client.Session.PlayerId, m_Client.Team, out string? armsModel), armsModel, sharp: m_Settings.Quality >= 1);
             m_World.PrepareViewModel(m_ViewModel);
         }
 
@@ -817,14 +891,16 @@ public sealed partial class GameSession : Node3D
         bool hidden = !m_Client.Alive || m_Disguise is not null || HidesHands;
         ShowOwnShield(state, hidden, delta);
         m_ViewModel.Update(new ViewFrame(state, m_Client.ActiveWeapon, m_Client.Session.TickRate, alpha, turned, hidden, m_Client.Session.Movement.TacticalReload), delta);
+        m_World.ShowBarrel(m_ViewModel.Muzzle, m_ViewModel.Heat, delta);
     }
 
-    private Node3D? CreateArms(Cosmetics look, byte team, out string? model)
+    private Node3D? CreateArms(Cosmetics look, ushort playerId, byte team, out string? model)
     {
         IReadOnlyList<CharacterInfo> characters = m_Client.Content.Characters;
         CharacterInfo? character = look.Character < characters.Count ? characters[look.Character] : null;
-        model = character?.Arms;
-        if (m_Assets!.CreateModel(model, OwnArms.Prepare) is not Node3D arms)
+        CharacterLook? person = character?.LookOf(playerId);
+        model = person?.Gloves ?? person?.Arms;
+        if (m_Assets!.CreateModel(person?.Arms, OwnArms.Prepare) is not Node3D arms)
         {
             return null;
         }
@@ -924,7 +1000,7 @@ public sealed partial class GameSession : Node3D
         Weapon weapon = m_Client.Weapons[item.Shot.Weapon];
         ShowHandling(item.ShooterId, weapon);
         Vector3 muzzle = m_World.MuzzleOf(item.ShooterId) ?? (WorldView.ToGodot(item.Shot.Origin) + new Vector3(0, -0.15f, 0));
-        m_World.ShowMuzzle(muzzle, weapon);
+        m_World.ShowMuzzle(muzzle, WorldView.ToGodot(PlayerState.DirectionFromAngles(item.Shot.Yaw, item.Shot.Pitch)), weapon);
         if (weapon.IsGrenade)
         {
             m_World.ShowThrow(item.ShooterId);
@@ -946,7 +1022,7 @@ public sealed partial class GameSession : Node3D
         Play(m_OwnShots[m_NextOwnShot], SoundOf(weapon));
         m_NextOwnShot = (m_NextOwnShot + 1) % m_OwnShots.Length;
         bool zoomed = m_Client.State.Zoomed;
-        Vector3 muzzle = zoomed || m_ViewModel.Model is null ? m_Camera.ToGlobal(new Vector3(0, -0.1f, -0.3f)) : m_ViewModel.Flash(weapon.FlashSize);
+        (Vector3 muzzle, Vector3 forward) = zoomed || m_ViewModel.Model is null ? (m_Camera.ToGlobal(new Vector3(0, -0.1f, -0.3f)), -m_Camera.GlobalBasis.Z) : m_ViewModel.Flash(weapon);
         if (weapon.IsGrenade)
         {
             return;
@@ -955,7 +1031,11 @@ public sealed partial class GameSession : Node3D
         if (zoomed)
         {
             // The weapon is not in the picture, but it still lights up the surroundings.
-            m_World.ShowMuzzle(muzzle, weapon, onlyLight: true);
+            m_World.ShowMuzzle(muzzle, forward, weapon, onlyLight: true);
+        }
+        else
+        {
+            m_World.ShowOwnMuzzle(muzzle, forward, weapon);
         }
 
         if (m_ViewModel.Model is WeaponModel model)

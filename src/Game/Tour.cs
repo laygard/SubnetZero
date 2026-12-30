@@ -62,6 +62,8 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("cellar", new(-22.8f, -0.15f, -23.2f), new(-12, -0.7f, -24)),
             ("cellar-shelf", new(-17.2f, -0.15f, -22.2f), new(-13.4f, -1.2f, -26.4f)),
             ("road", new(-31, 1.65f, 4), new(-42, 1, -4)),
+            ("houses", new(-20, 7, -26), new(-14, 4, -48)),
+            ("fence", new(-34.6f, 1.6f, -15.4f), new(-38.2f, 0.7f, -17.6f)),
             ("wreck", new(-36.6f, 1.75f, -20.6f), new(-33, 0.6f, -23.6f)),
             ("moped", new(-8.4f, 1.45f, 3.2f), new(-6.6f, 0.5f, 5.1f)),
             ("dyer", new(-6.3f, 1.65f, 6.6f), new(-10.5f, 1.1f, 12)),
@@ -84,18 +86,25 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("office", new(9.1f, 16.65f, -9.4f), new(15.2f, 15.7f, -16)),
             ("quarters", new(-9.3f, 21.65f, -13), new(-15.4f, 20.7f, -15)),
         ],
+        ["testhall"] =
+        [
+            ("lockers", new(5.5f, 1.65f, -5.5f), new(0, 1.4f, -12)),
+        ],
         ["freight_yard"] =
         [
             ("overview", new(33, 28, 46), new(-3, 0, -2)),
             ("ramp", new(23.4f, 1.65f, 0.6f), new(28.6f, 2.2f, -14)),
             ("tracks", new(32.7f, 1.65f, 28), new(30.4f, 2, 0)),
             ("yard", new(9.8f, 1.65f, 17.6f), new(-6, 2.2f, -4)),
+            ("hatch", new(-10.6f, 1.65f, -6.4f), new(-15, 1.9f, -6.7f)),
+            ("panes", new(20.6f, 3.3f, 16.9f), new(19, 2.9f, 18.3f)),
             ("store", new(-17.6f, 1.65f, -18.4f), new(-33, 2, -7)),
             ("packing", new(-34.4f, 1.65f, 19), new(-20, 2.2f, 14)),
             ("signalbox", new(0.8f, 4.45f, 4), new(-7, 3.8f, -9)),
             ("office", new(13, 1.65f, -7.6f), new(17.4f, 0.9f, -0.6f)),
             ("break-room", new(17.6f, 1.65f, -10), new(14, 0.8f, -17)),
             ("street", new(-20, 5.5f, -31), new(-18, 2, -50)),
+            ("houses", new(-39, 4, 6), new(-60, 4, -10)),
             ("fence", new(30.6f, 1.65f, 26.5f), new(33, 1.2f, 32.4f)),
         ],
         ["borgo"] =
@@ -108,9 +117,14 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("palace", new(16.4f, 3.25f, 0.6f), new(28, 3.6f, -16)),
             ("cellar", new(22.6f, 1.65f, 10.8f), new(31.4f, 1, 4.6f)),
             ("cellar-rack", new(29.8f, 1.65f, 9.6f), new(24.6f, 1, 11.4f)),
+            ("cellar-door", new(29.7f, 1.65f, 9.8f), new(29.4f, 1.6f, 14)),
+            ("passage-west", new(-4.6f, 3.25f, 9), new(-14, 3.1f, 10.1f)),
+            ("passage", new(8.6f, 3.25f, 9), new(16, 3.1f, 10.1f)),
             ("parlour", new(23.6f, 6.45f, 12.6f), new(29.6f, 5.7f, 6.6f)),
+            ("parlour-stairs", new(19.6f, 5.6f, 12.9f), new(26, 5.2f, 11)),
             ("parlour-corner", new(27.4f, 6.45f, 5.4f), new(32.6f, 5.6f, 9.4f)),
             ("valley", new(6, 1.65f, 23), new(-18, 1, 36)),
+            ("houses", new(-12, 12, -20), new(-6, 9, -52)),
         ],
         ["power_plant"] =
         [
@@ -126,6 +140,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("forklift", new(-4.9f, 1.7f, -16.9f), new(-8.2f, 0.95f, -14.2f)),
             ("wreck", new(-36.6f, 1.75f, 9.9f), new(-33.4f, 0.6f, 13.2f)),
             ("compact-red", new(-9.6f, 1.6f, -3.0f), new(-6.2f, 0.7f, 0.4f)),
+            ("hall-end", new(-14.8f, 1.65f, 3.7f), new(-19, 1.3f, 7.4f)),
             ("hall", new(-15.2f, 1.65f, 15), new(-27, 2.2f, 5)),
             ("gallery", new(-26.6f, 4.4f, 7.4f), new(-28.2f, 3.9f, 0)),
             ("boilers", new(28.8f, 1.65f, 14.6f), new(17, 2.2f, 6)),
@@ -167,6 +182,8 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("beach", new(25, 1.65f, 9), new(36, 1, 12.5f)),
             ("cars", new(-25.6f, 1.75f, 12.6f), new(-30.2f, 0.7f, 11.6f)),
             ("van", new(-6.4f, 1.65f, 11.4f), new(-3.4f, 0.9f, 7.3f)),
+            ("houses", new(-7, 11, -22), new(-12, 9, -42)),
+            ("fence", new(28.6f, 3.2f, -4.2f), new(32.2f, 2.3f, -2)),
             ("alley", new(-23, 3.25f, -1), new(-34, 2.6f, -2.8f)),
             ("moped", new(9.7f, 3.0f, -1.3f), new(11.4f, 2.1f, 0.6f)),
             ("stairs-below", new(-0.9f, 3.2f, -6.8f), new(-5.5f, 4.3f, -9.4f)),
@@ -212,6 +229,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
     private InputButtons m_Buttons;
     private byte m_Slot = 1;
     private float? m_Look;
+    private float? m_Turn;
     private double m_Wait = 1;
     private bool m_AimAtOthers;
     private bool m_LookAtHill;
@@ -271,6 +289,8 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
                     "glass" => PlanGlass,
                     "blast" => PlanBlast,
                     "grenades" => PlanGrenades,
+                    "speed" => PlanSpeed,
+                    "plates" => PlanPlates,
                     _ when MapViews.ContainsKey(role) => PlanMap,
                     _ => Plan,
                 };
@@ -371,13 +391,16 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
         }
 
         Show("menu-main", main.ShowMainMenu, 2);
-        Show("menu-host", main.ShowHostMenu, 3);
+        Show("menu-create", main.ShowHostMenu, 1);
+        Show("menu-create-modes", main.ShowModes, 3);
+        Show("menu-create-maps", main.ShowMaps, 4);
+        Show("menu-create-settings", main.ShowHostSettings, 1);
         Show("menu-rules", main.ShowFunRules, 2);
-        Show("menu-graphics", main.ShowGraphicOptions, 3);
+        Show("menu-graphics", main.ShowGraphicOptions, 6);
+        // Further down on the same page
+        Show("menu-graphics-light", main.ShowGraphicOptions, 14);
+        Show("menu-graphics-details", main.ShowGraphicOptions, 23);
         Show("menu-keys", main.ShowKeyOptions, 1);
-        Show("menu-modes", main.ShowModes, 3);
-        // The last ones are the large maps of the base game or those of mods.
-        Show("menu-maps", main.ShowMaps, 3);
         Show("menu-loadout", main.EditFirstLoadout, 0);
         Show("menu-display", main.ShowDisplayOptions, 1);
         Show("menu-crosshair", main.ShowCrosshairOptions, 1);
@@ -584,6 +607,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
 
         m_Steps.Enqueue((3, () =>
         {
+            Godot.RenderingServer.RenderLoopEnabled = true;
             m_Look = 0;
             Flood(-3);
         }));
@@ -644,7 +668,10 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
                 m_WaterClock = clock;
                 main.GetViewport().GetCamera3D().LookAtFromPosition(from, to, Godot.Vector3.Up);
             }));
+            // Without pictures the water is there after a moment, and the first picture shows it already.
+            m_Steps.Enqueue((onlySaved ? 2 : 0.1, () => Godot.RenderingServer.RenderLoopEnabled = true));
             m_Steps.Enqueue((0.3, () => screenshot(name)));
+            m_Steps.Enqueue((0.1, () => Godot.RenderingServer.RenderLoopEnabled = !onlySaved));
         }
 
         if (wanted != "all" && !DamageViews.GetValueOrDefault(role, []).Any(view => Wants(view.Name)))
@@ -656,6 +683,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
         {
             m_Steps.Enqueue((1.2, () =>
             {
+                Godot.RenderingServer.RenderLoopEnabled = true;
                 main.GetViewport().GetCamera3D().LookAtFromPosition(from, to, Godot.Vector3.Up);
                 main.Session!.Demolish(from, to);
                 DecorField things = main.Session.Client.Decor;
@@ -755,7 +783,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
         });
         foreach (string name in new[]
         {
-            "pistol_silenced", "pistol_auto", "shotgun_semi", "shotgun_auto", "smg_silenced", "smg_large", "smg_piercing", "rifle_budget_b", "rifle_silenced", "rifle_scoped", "sniper_lever", "sniper_auto_b", "mg_heavy",
+            "pistol_silenced", "pistol_auto", "shotgun_semi", "shotgun_auto", "smg_silenced", "smg_large", "smg_piercing", "rifle_budget_b", "rifle_silenced", "rifle_scoped", "rifle_heavy_scoped", "sniper_lever", "sniper_auto_b", "mg_heavy",
             "crowbar", "axe", "taser", "crossbow", "grenade_launcher", "flamethrower",
         })
         {
@@ -924,11 +952,44 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
     /// <summary>One of each power-up side by side, the display with several effects, and somebody huge next to somebody tiny.</summary>
     private void PlanEffects(Action<string> screenshot)
     {
+        // Without a graphics card every picture takes long, so only those that are saved are drawn.
+        bool saves = Godot.RenderingServer.GetCurrentRenderingMethod() == "gl_compatibility";
         void Step(double seconds, Action action) => m_Steps.Enqueue((seconds, action));
+        void Picture(string name)
+        {
+            Step(0.25, () => Godot.RenderingServer.RenderLoopEnabled = true);
+            Step(0.25, () => screenshot(name));
+            Step(0.1, () => Godot.RenderingServer.RenderLoopEnabled = !saves);
+        }
+
+        Step(0.1, () => Godot.RenderingServer.RenderLoopEnabled = !saves);
+
+        Vector3 stage = default;
 
         // A place with room around it, in front of the camera.
         Vector3 Stage() => main.Session!.Client.Map is { } map && new NavGrid(map).Places.Where(place => place.Y < 0.3f && map.IsFree(new Aabb(place + new Vector3(-3.5f, 0.05f, -3), place + new Vector3(3.5f, 4, 5)))).ToList() is { Count: > 0 } places
             ? places.MinBy(place => place.Length()) : default;
+
+        // One metre in front of a high wall, with the back to it and a free view ahead.
+        (Vector3 Place, float Yaw) BeforeWall()
+        {
+            GameMap map = main.Session!.Client.Map;
+            foreach (Vector3 place in new NavGrid(map).Places.Where(place => place.Y < 0.3f).OrderBy(place => place.Length()))
+            {
+                for (int side = 0; side < 4; side++)
+                {
+                    float yaw = side * MathF.PI / 2;
+                    Vector3 back = new(MathF.Sin(yaw), 0, MathF.Cos(yaw));
+                    if (new[] { 0.3f, 1.5f, 3 }.All(height => map.FirstHit(place + new Vector3(0, height, 0), back, 1.3f) is (> 0.6f, _))
+                        && new[] { 0.3f, 1.5f }.All(height => map.FirstHit(place + new Vector3(0, height, 0), -back, 10) is null))
+                    {
+                        return (place, yaw);
+                    }
+                }
+            }
+
+            return (stage, 0);
+        }
 
         void OnServer(Action<IScriptWorld> action) => main.Session!.Host!.Ask(server =>
         {
@@ -936,21 +997,20 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             return true;
         });
 
-        Vector3 stage = default;
         List<IScriptEntity> shown = [];
         Step(2.5, () =>
         {
             stage = Stage();
-            string[] kinds = ["shield", "health", "speed", "damage", "inverted", "single_shot", "spread"];
+            string[] kinds = ["shield", "health", "speed", "damage", "inverted", "single_shot", "spread", "random"];
             for (int i = 0; i < kinds.Length; i++)
             {
-                var thing = new EntityDescription("box", $"base:assets/props/power_{kinds[i]}.glb", new Vector3(0.8f), "#ffffff", stage + new Vector3((i % 4 * 1.1f) - (i < 4 ? 1.65f : 1.1f), i < 4 ? 1.9f : 0.75f, 0), default, 0, 60) { Hovers = true };
+                var thing = new EntityDescription("box", $"base:assets/props/power_{kinds[i]}.glb", new Vector3(0.8f), "#ffffff", stage + new Vector3((i % 4 * 1.1f) - 1.65f, i < 4 ? 1.9f : 0.75f, 0), default, 0, 60) { Hovers = true };
                 OnServer(world => shown.Add(world.Spawn(thing)!));
             }
 
             LookAtPlace(stage + new Vector3(0, 1.3f, 0), new Vector3(0, 0.3f, 4.2f));
         });
-        Step(0.2, () => screenshot("power-ups"));
+        Picture("power-ups");
         Step(3, () =>
         {
             float[] sizes = [2.1f, 1, 0.45f];
@@ -968,7 +1028,49 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
 
             LookAtPlace(stage + new Vector3(0, 1.6f, 0), new Vector3(0, 0.6f, 4.8f));
         });
-        Step(0.2, () => screenshot("sizes"));
+        Picture("sizes");
+
+        // A hen next to a giant one and somebody as always, then the view of who is one.
+        EffectDescription Hen(float scale, string color) => new(60, EffectValues.None with { Unarmed = true })
+            { Taken = 0, Label = $"power.{(scale > 2 ? "giant_hen" : "hen")}", Icon = "chicken", Color = "#ffe14d", Form = new FormDescription($"base:assets/props/chicken_{color}.glb", new Vector3(0.32f, 0.44f, 0.32f) * scale, scale) };
+        void Self(EffectDescription? effect) => OnServer(world => world.Players.First(player => player.Id == main.Session!.Client.Session.PlayerId).SetEffect("tour", effect));
+        Step(1, () =>
+        {
+            OnServer(world =>
+            {
+                List<IScriptPlayer> others = world.Players.Where(player => player.IsBot && player.Alive).Take(3).ToList();
+                for (int i = 0; i < others.Count; i++)
+                {
+                    others[i].Position = stage + new Vector3((i - 1) * 1.7f, 0, 0);
+                    others[i].SetEffect("tour", i == 1 ? new EffectDescription(60, EffectValues.None) { Taken = 0 } : Hen(i == 0 ? 5.2f : 1.3f, i == 0 ? "white" : "brown"));
+                }
+            });
+        });
+        Picture("hens");
+        foreach ((float scale, string name) in new[] { (1.3f, "own-hen"), (5.2f, "own-giant-hen") })
+        {
+            // A new life would begin as a person again.
+            Step(0.1, () => (m_WaitFor, m_Patience) = (client => client.Alive, 20));
+            Step(1.5, () =>
+            {
+                m_ObjectCamera?.ClearCurrent();
+                main.Session!.Hud.Visible = true;
+                Self(Hen(scale, scale > 2 ? "white" : "brown"));
+            });
+            Picture(name);
+
+            // The same with a wall in the back, where the camera has no room behind the animal.
+            Step(1.5, () =>
+            {
+                (Vector3 place, float yaw) = BeforeWall();
+                m_Turn = yaw;
+                OnServer(world => world.Players.First(player => player.Id == main.Session!.Client.Session.PlayerId).Position = place);
+            });
+            Picture($"{name}-wall");
+            Step(0.1, () => m_Turn = null);
+        }
+
+        Step(0.5, () => Self(null));
         Step(1.5, () =>
         {
             m_ObjectCamera?.ClearCurrent();
@@ -981,7 +1083,8 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             Give("hits", "drunk", "drunk", "#ff8cf0", 14, "drunk");
             Give("power", "inverted", "inverted", "#ff3cd2", 7);
         });
-        Step(0.2, () => screenshot("hud"));
+        Picture("hud");
+        Step(0.1, () => Godot.RenderingServer.RenderLoopEnabled = true);
     }
 
     /// <summary>Towards the middle of the map, where mostly nothing is in the way.</summary>
@@ -1072,7 +1175,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             (yaw, pitch) = (MathF.Atan2(-way.X, -way.Z), MathF.Asin(way.Y / MathF.Max(way.Length(), 0.1f)));
         }
 
-        return (m_Buttons, yaw, m_Look ?? pitch, m_Slot);
+        return (m_Buttons, m_Turn ?? yaw, m_Look ?? pitch, m_Slot);
     }
 
     /// <summary>A simulated player that walks around and shoots now and then. Not a real bot: it shows that several clients work at the same time.</summary>

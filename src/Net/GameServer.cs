@@ -103,6 +103,7 @@ public sealed partial class GameServer : IDisposable
         Settings.ModeId, m_Map.Id, PlayerCount, Settings.MaxPlayers, Settings.Password.Length > 0)
     {
         Mods = m_AdvertisedMods,
+        Match = OwnMatchInfo,
     };
 
     public void Step()
@@ -134,6 +135,7 @@ public sealed partial class GameServer : IDisposable
         UpdateEffects();
         UpdateWater();
         ThinkBots();
+        WatchTeams();
         foreach (Session session in m_Sessions.Values)
         {
             Simulate(session);
@@ -142,6 +144,7 @@ public sealed partial class GameServer : IDisposable
         RunThroughPanes();
 
         m_Scripts.Tick();
+        TellMoved();
         MoveEntities();
         UpdateGrenades();
         UpdateProjectiles();
@@ -437,6 +440,7 @@ public sealed partial class GameServer : IDisposable
 
         if (!session.Alive && session.Ready && m_Mode.Respawn && m_Phase == MatchPhase.Running && Tick >= RespawnTickOf(session))
         {
+            BalanceBeforeLife(session);
             Spawn(session);
         }
     }
@@ -444,11 +448,9 @@ public sealed partial class GameServer : IDisposable
     /// <summary>Carries out team changes, and weapon changes shortly after a start. Later ones wait for the next life.</summary>
     private void ApplyWishes(Session session)
     {
-        if (m_Mode.HasTeams && !session.MovedByHost && session.WantedTeam is 1 or 2 && session.WantedTeam != session.Team
-            && TeamSize(session.WantedTeam) < TeamSize(session.Team))
+        if (m_Mode.HasTeams && !session.MovedByHost && MayChangeTo(session.WantedTeam, session))
         {
-            session.Team = session.WantedTeam;
-            m_RosterChanged = true;
+            ChangeTeam(session, session.WantedTeam);
             if (m_Mode.Respawn)
             {
                 Spawn(session);
@@ -600,10 +602,6 @@ public sealed partial class GameServer : IDisposable
             (ushort)Math.Clamp(m_TeamKills[1], 0, ushort.MaxValue), (ushort)Math.Clamp(m_TeamKills[2], 0, ushort.MaxValue), m_Goal);
     }
 
-    private int TeamSize(byte team) => m_Sessions.Values.Count(session => session.Team == team);
-
-    private byte SmallerTeam() => TeamSize(1) <= TeamSize(2) ? (byte)1 : (byte)2;
-
     private bool IsProtected(Session session) =>
         !session.HasFired && Tick - session.SpawnTick < Settings.SpawnProtectionSeconds * Settings.TickRate;
 
@@ -675,7 +673,7 @@ public sealed partial class GameServer : IDisposable
     }
 
     private PlayerPose PoseOf(Session session) =>
-        new(session.PlayerId, session.State.Position, session.State.Crouching, session.Costume?.Size ?? default, session.State.Effects.Size, ShieldHandling.PoseOf(session.State, m_Weapons));
+        new(session.PlayerId, session.State.Position, session.State.Crouching, session.Costume?.Size ?? default, session.State.Effects.Size, session.Costume is null ? ShieldHandling.PoseOf(session.State, m_Weapons) : default);
 
     private void RecordHistory()
     {
@@ -740,9 +738,9 @@ public sealed partial class GameServer : IDisposable
         }
 
         WeaponHandling.Clear(ref session.State, m_Weapons);
-        foreach (string id in m_Mode.StartWeapons)
+        foreach (Weapon weapon in StartWeaponsOf(session))
         {
-            WeaponHandling.Give(ref session.State, m_Weapons, m_Weapons.NumberOf(id));
+            WeaponHandling.Give(ref session.State, m_Weapons, m_Weapons.NumberOf(weapon.Id));
         }
 
         RemoveBanned(session);
@@ -906,15 +904,16 @@ public sealed partial class GameServer : IDisposable
     private float SecondsUntilRespawn(Session session) =>
         session.Alive || !m_Mode.Respawn || m_Phase != MatchPhase.Running || RespawnTickOf(session) <= Tick ? 0 : (RespawnTickOf(session) - Tick) * m_TickSeconds;
 
-    private void SetDisguise(Session session, string? model, System.Numerics.Vector3 size)
+    private void SetDisguise(Session session, string? model, System.Numerics.Vector3 size, float scale = 1)
     {
         if (model is null && session.Costume is null)
         {
             return;
         }
 
-        var message = new DisguiseMessage(session.PlayerId, model ?? "", size);
+        var message = new DisguiseMessage(session.PlayerId, model ?? "", size, scale);
         session.Costume = model is null ? null : message;
+        session.Form = null;
         SendToAll(message);
     }
 
@@ -954,6 +953,9 @@ public sealed partial class GameServer : IDisposable
                 m_Writer.UShort(entry.PlayerId).Text(entry.Name).Byte(entry.Team).UShort(entry.Kills).UShort(entry.Deaths).UShort(entry.PingMilliseconds).Bool(entry.IsBot);
             }
 
+            // Whoever has not started yet wants to know which side the teams are on.
+            m_Writer.Byte((byte)m_Attackers);
+
             foreach (Session session in m_Sessions.Values)
             {
                 Send(m_Writer, session.EndPoint);
@@ -966,7 +968,7 @@ public sealed partial class GameServer : IDisposable
         m_Writer.Begin(PacketType.Accepted).ULong(session.ClientId);
         MessageFormat.Write(m_Writer, new SessionInfo(
             session.Token, session.PlayerId, Settings.ServerName, m_Map.Id, Content.Hash, m_Mode.Id, (byte)m_Mode.Teams,
-            Settings.TickRate, Settings.SnapshotEveryTicks, Settings.MaxHealth, Movement));
+            Settings.TickRate, Settings.SnapshotEveryTicks, Settings.MaxHealth, Movement) { Match = OwnMatchInfo });
         Send(m_Writer, session.EndPoint);
     }
 
@@ -1099,6 +1101,9 @@ public sealed partial class GameServer : IDisposable
         /// <summary>What everybody sees.</summary>
         public Cosmetics Shown = Cosmetics.Default;
         public DisguiseMessage? Costume;
+
+        /// <summary>The costume that belongs to an effect and ends with it.</summary>
+        public DisguiseMessage? Form;
         public readonly Dictionary<string, WornMessage> Worn = [];
         public readonly Dictionary<string, TimedEffect> Effects = [];
         public float DamageFactor = 1;
@@ -1325,6 +1330,8 @@ public sealed partial class GameServer : IDisposable
             server.Undress(this);
             server.EndEffects(this);
         }
+
+        public bool Disguised => Costume is not null;
 
         public void Disguise(string? model, System.Numerics.Vector3 size)
         {

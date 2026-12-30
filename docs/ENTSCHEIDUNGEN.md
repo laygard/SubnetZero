@@ -2,6 +2,87 @@
 
 Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 
+## Phase 17: Version 0.15.0
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Kopfschüsse der Bots | Wer auf die Brust zielt, lässt die Waffe nicht mehr zum Kopf hochwandern, und absichtlich auf den Kopf zielen Bots viel seltener | Bei mittleren Bots war fast jeder zweite Kill ein Kopfschuss, meist aus Versehen. Jetzt sind es bei leichten etwa 15 %, mittleren 20 %, schweren 22 % und Hardcore 40 bis 45 %. Messen: `--danger 6` in den Tests. |
+| Granaten der Bots | Seltener, neben das Ziel und mit Pause im Team, je Stufe verschieden | Ein leichter Bot warf 1,7 Granaten je Minute, die Hälfte davon keine fünf Sekunden nach einem Mitspieler. Jetzt sind es 0,3 und nie zwei kurz hintereinander. Nur Hardcore darf das noch. |
+| Leichte und mittlere Bots | Reagieren später und zielen ungenauer, drehen sich aber so schnell wie vorher | Vom ersten Treffer bis zum Tod bleiben bei mittleren etwa 2 statt 1,4 Sekunden. Langsameres Drehen gilt auch beim Laufen, dann bleiben sie auf Wadi hängen. |
+| Absturz in Godot | Die Pakete bekommen Godots GodotSharp.dll mit einer eigenen Korrektur, beim Bau eingesetzt und geprüft (`tools/godot-fix`) | Godot gibt der Engine Adressen, die .NET währenddessen verschieben kann. Das trifft selten, aber jedes Spiel mit C#, und bei Godot ist keine Behebung in Sicht. |
+| Schaden nach Entfernung | Eine Kurve je Waffe (`damageFalloff`) statt eines festen Anteils je 25 m: bis zu einer Entfernung voller Schaden, danach fällt er | Vorher ging schon ab dem ersten Meter ein wenig verloren und nirgends deutlich. Man merkte den Unterschied nicht. |
+| Schrotflinten | Nah 144 bis 264 statt 117 bis 192 Schaden, wenn alles trifft, auf 14 m höchstens die Hälfte, ab 22 m ein Fünftel. Bots gehen damit näher heran und nehmen von weitem die Pistole | Sie sollen ihre Entfernung haben und dort gefährlich sein, auch gegen Westen. |
+| Andere Schusswaffen | Pistolen und Maschinenpistolen voll bis 10 m, Gewehre und Maschinengewehre bis 20 m, Präzisionsgewehre immer. Auf 50 m bleiben Gewehre fast wie vorher | Im Duell der Bots verschiebt sich dadurch kaum etwas, auch nicht zwischen den Waffen beider Seiten. |
+| Nahkampf | Messer, Machete und Brechstange schneller und stärker, ein Schlag mit der Axt reicht auch durch die Weste | Wer so nah herankommt, soll etwas davon haben. |
+| Grafikmenü | „Qualität“ bleibt und stellt alles ein. Darunter lässt sich jeder Teil einzeln ändern, gespeichert wird nur die Abweichung | Wer nichts Einzelnes will, merkt nichts davon, und alte Einstellungen gelten weiter. |
+| Neue Qualität gewählt | Einzelne Änderungen fallen weg, Hochskalierung und ihre Auflösung bleiben | „Hoch“ soll wirklich Hoch sein. FSR hängt am Geschmack und an der Grafikkarte. |
+| Hochskalierung | FSR 1 und FSR 2.2, wie sie in Godot eingebaut sind | Läuft auf allen Karten, unter Windows und Linux, ohne Erweiterung. FSR 4 geht nur auf neuen Karten von AMD unter Windows. |
+| FSR ab Werk | „Hoch“ und „Ultra“ mit FSR 2.2 in voller Auflösung, „Mittel“ und „Niedrig“ ohne. Wer selbst gewählt hat, behält seine Wahl | Auf einer RTX 3080 im Match gleich schnell wie ohne (66 fps), aber mit dem besseren Bild. 67 % bringt 92 fps bei leichten Treppen an Kanten, deshalb nicht ab Werk. |
+| Feine Drähte | Eigene Einstellung (MSAA unter FSR 2.2), nur bei „Ultra“ von selbst an (2x), nur in voller Auflösung | Ferne Zäune werden damit vollständiger, das kostet auf einer RTX 3080 gut 1 ms je Bild. Bei 67 % hilft es nicht, das wurde an einem Zaun ausprobiert. |
+| FSR 2.2 und Kantenglättung | Mit FSR 2.2 sind SMAA und das normale MSAA aus | FSR 2.2 glättet selbst, doppelt kostet nur und macht das Bild weich. |
+| Keine Schatten | Gibt es nicht, nur „Niedrig“ und „Nah“ | Niemand soll durch eine Einstellung jemanden sehen, den andere nicht sehen. |
+| Kontaktschatten | Die von Godot 4.8 für die Sonne, kurz, dünn (0,004) und ohne Unschärfe, vorerst auf jeder Stufe aus und nur von Hand an | Sie füllen die Lücke zwischen Gegenstand und Schatten. Mit Godots Standard (0,01) verschmieren sie aber Blattschatten zu Streifen, noch dünner (0,002) bleiben nur Umrisse, und die Unschärfe macht die Kanten körnig. Pflanzen lassen sich nicht ausnehmen. Angesehen ist das bisher nur an einer Stelle der Arena. |
+| Kleinere Texturen | Die großen Stufen werden gar nicht erst geladen, bei Oberflächen und Modellen. Gilt ab dem nächsten Beitreten | Spart wirklich Speicher der Grafikkarte: in der Arena 603 statt 2232 MB auf der kleinsten Stufe. |
+
+## Phase 17: Mündungsfeuer und Explosionen
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Flammen und Rauch | Bewegte Bilder echter Simulationen (Unity Labs, CC0) statt runder Lichtflecken, Mündungsflammen nach Bildern von Kenney (CC0) | Eine Simulation im Spiel wäre zu teuer, die Bilder kosten fast nichts. |
+| Grafikstufen | Feuer, Rauch und Flimmern sind auf jeder Stufe gleich | Sonst sähe jemand mit niedriger Stufe durch eine Explosion hindurch. |
+| Eigenes Mündungsfeuer | Die Bildmitte bleibt frei, beim Zielen mehr als aus der Hüfte | Der Gegner, auf den man zielt, darf nie dahinter verschwinden. |
+| Schalldämpfer | Schwaches Glimmen, keine Flamme und keine Funken. Den Rauch sieht nur der Schütze selbst | Er soll verborgen bleiben. |
+| Dauer | Nach 0,6 Sekunden ist der Rauch einer Explosion grau und durchsichtig, nach 1,7 Sekunden weg | Er ersetzt keine Rauchgranate. |
+| Hitzeflimmern und Druckwelle | Verzerren das fertige Bild um wenige Pixel | Ein Verzerren in der Szene würde Glas und Rauchwolken dahinter verschwinden lassen. |
+| Boden | Sand und Gras werfen Erde hoch, alles Gebaute grauen Staub und Brocken. Im Wasser steigt eine weiße Fontäne auf statt Rauch, ab 35 cm Tiefe ohne Feuer | So passt die Explosion zum Ort. |
+| Liegenbleibendes | Ruß, Löcher und Brocken folgen weiter den Schaltern dafür. Feuer, Rauch und Funken bleiben nie liegen | Es gibt nichts Neues auszuschalten. |
+
+## Phase 17: Spiel erstellen
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Ablauf | Drei Schritte: Modus, Map, Einstellungen. Modus und Map in beliebiger Reihenfolge | Manche wollen einen Modus spielen, andere eine Map. Eine Frage je Seite ist auch für Neue klar. |
+| Wie zuletzt | Eigene Karte, die gleich zu den Einstellungen führt | Wer jeden Abend dasselbe spielt, soll nicht jedes Mal alles durchklicken. |
+| Passt nicht zusammen | Grau mit Grund, am Ende der Liste | Verschwundene Maps sucht man. Taktik ohne Ziele hat noch nie funktioniert. |
+| Einstellungen | Drei bis vier wichtige je Modus (`"main"` in seiner Datei), der Rest unter „Alle Regeln“ | Taktik hat zwanzig Zahlen, die meisten ändert niemand. |
+
+## Phase 17: Infos beim Beitreten
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Wo | In der Serverliste neben dem gewählten Spiel und noch einmal auf dem Ladebildschirm | Vor dem Beitreten hilft es bei der Wahl, beim Laden hat man Zeit zum Lesen. |
+| Was | Nur, was im Modus auf dieser Map zählt. Power-ups und Fallen stehen immer da, auch wenn sie aus sind, alles Übrige nur, wenn der Host es geändert hat | Alle Regeln wären über vierzig Zeilen. |
+| Im Netz | Nur die Abweichungen vom Standard, am Ende der vorhandenen Pakete. Die Protokollversion bleibt | Wer den Teil nicht kennt, hört vorher auf zu lesen. Wer ihn vermisst, zeigt nur Map und Modus. |
+| OK und Teamwahl | Nach dem Laden bleibt der Bildschirm bis OK stehen, dann folgt in Modi mit Teams die Wahl. Beim Mapwechsel und nach einem Wechsel der Mods nicht | Man soll in Ruhe lesen können. Im laufenden Match würden sonst alle auf einen warten. |
+| Während jemand liest | Der Server lässt ihn erst nach der Wahl hinein, sein Platz ist aber belegt | Niemand steht ungeschützt herum, und das Spiel der anderen läuft weiter. |
+| Volles Team | Wählbar, wenn dort ein Bot ist: der wechselt mit seinem nächsten Leben. Sonst nur bei gleich vielen oder weniger Spielern | Mit Bots hätte sonst fast jeder nur ein Team zur Wahl. |
+
+## Phase 17: Teams ausgleichen
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Ab wann | Erst bei zwei Unterschied | Bei ungerader Zahl ist einer mehr nicht zu vermeiden. |
+| Wer wechselt | Zuerst ein Bot, sonst wer zuletzt kam. Stirbt der 20 Sekunden lang nicht, der Nächste, der stirbt | Wer schon lange im Team spielt, soll bleiben. Aber niemand soll den Ausgleich aufhalten, nur weil er gut ist. |
+| Wann | Nach dem Tod, in Modi mit Runden dazwischen. Spieler frühestens nach drei Sekunden | Niemand wird aus einem Kampf gerissen, und in der Zeit kann ein Bot die Lücke füllen. |
+| Ein Team ist ganz weg | In Taktik und Prop Hunt wird sofort ausgeglichen | Sonst begänne nie wieder eine Runde. |
+| Host verschiebt jemanden | Der bleibt dort bis zum Ende des Matches | Der Host weiß, warum. |
+| Regel aus | Jeder darf in jedes Team | Dann können Freunde zusammen gegen Bots spielen. |
+
+## Phase 17: Waffen je Seite
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Eigene Waffen je Seite | Im Taktikmodus hat jede Seite Pistole, Maschinenpistole, Schrotflinte, Gewehre, Scharfschützengewehr und Maschinengewehr für sich. Alles andere teilen sich beide. Der Host kann es mit `side_weapons` abschalten, in anderen Modi gilt es nicht | Man erkennt am Umriss und am Klang, wer vor einem steht. Freie Modi sollen frei bleiben. |
+| Preise der Sturmgewehre | Boar R7 2700, Kestrel R5 2900 (vorher umgekehrt) | Die Angreifer haben mehr Schaden und mehr Rückstoß, die Verteidiger das ruhigere Gewehr. Kills gegen Kills lagen beide im Bot-Test gleichauf. |
+| Startpistolen je Seite | Angreifer beginnen mit der Finch 9, Verteidiger mit der Owlet 9. Beide kosten 200 | Die Owlet ist leiser und dafür schwächer, keine Seite hat in der ersten Runde einen klaren Vorteil. |
+| Ausrüstungen (F3 bis F7) | Jede Waffe einer Seite nennt ihr Gegenstück (`counterpart`), Anzeige, Preis und Kauf nehmen immer das der eigenen Seite. Gespeichert bleibt, was man gewählt hat | Nach dem Seitenwechsel passt dieselbe Taste ohne Umstellen. |
+| Startwaffen im Modus | `startWeapons` darf Waffen beider Seiten nennen, jeder bekommt die seiner Seite | Ein Modus braucht dafür keine eigene Einstellung. |
+| Brandflasche | Angreifer werfen die Brandflasche (400), Verteidiger die Brandgranate | Man sieht am Wurf, woher das Feuer kommt. |
+| Bots und Feuer | Bots wählen zufällig unter ihren Granaten, Feuer öfter an Engstellen und an der bewachten Ladung, nie nahe an Mitspielern. Beim Kauf ersetzt es die Splittergranate | Vorher nahmen sie immer das erste Fach und warfen nie Feuer. Mehr Granaten als vorher sollen es nicht werden. |
+| Visiere | Hinten ein dünner Ring mit 14 mm Loch statt einer Platte, das Auge 13 cm dahinter. Mit Rotpunkt sind die Klappvisiere umgelegt | Korn und Ziel bleiben beim Zielen frei. |
+| Schrotflinten | Bleiben, wie sie sind | Abgesägt gegen halbautomatisch, die Seiten unterscheiden sich schon. |
+| Gewehre im Stil bekannter Vorbilder | Bauart ja, Namen, Hersteller und Zeichen nein | Man versteht die Waffe sofort, und nichts Geschütztes liegt im Repo. |
+
 ## Phase 16: Version 0.14.0
 
 | Thema | Entscheidung | Grund |
@@ -25,6 +106,7 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Begehbare Gebäude: Bau | Das Haus wird wie bisher geschlossen gebaut, danach schneiden `tools/assets/rooms.py` und `*_rooms.py` Türen und Raum heraus | Außen bleibt alles, wie es war, und ein neuer Raum braucht nur eine kurze Beschreibung. |
 | Begehbare Gebäude: Eingänge | Jeder Raum hat zwei Türen, meist auch ein Fenster | Niemand sitzt fest, und kein Raum ist eine sichere Festung. |
 | Begehbare Gebäude: Licht | Lampen stehen in der Map und leuchten am Tag auf jeder Grafikstufe gleich | Niemand soll wegen seiner Einstellung drinnen weniger sehen. |
+| Begehbare Gebäude: Schatten der Lampen | Nur die 3 nächsten Lampen werfen Schatten (Ultra 5), draußen nur direkt vor der Tür, und kleine Dinge wie Tassen keinen. Einmal gewählt, behält eine Lampe ihn mindestens 2,5 Sekunden. Wände gibt es dafür als kleine Netze ohne Blätter ein zweites Mal | Godot zeichnet sonst für jede Lampe im Blick die halbe Map noch einmal, und mit wehenden Blättern darin sogar in jedem Bild. |
 | Liegenbleibende Effekte | Hülsen, Trümmer, Scherben, Einschusslöcher und Blutflecken lassen sich einzeln abschalten, dann sind sie nur einige Sekunden zu sehen. Löcher in Wänden und Risse im Glas bleiben | Jeder stellt es für seinen Bildschirm ein. Was das Spiel verändert, muss für alle gleich sein. |
 | Durch Holz schießen | Kisten sind hohl, die Kugel verliert Schaden an zwei Brettern | Eine Kiste ist Sichtschutz, aber keine sichere Deckung. |
 | Schritte | Aufnahmen echter Stiefel, je Boden eigene, unabhängig von den Einschüssen (`steps` neben `surface`) | Pflaster, Asphalt und Kies brechen gleich, klingen aber verschieden. |
@@ -43,6 +125,7 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Effekte auf Spieler | Die Werte gehören zum Zustand, den der Server in jedem Bild schickt | Der Client rechnet Tempo, vertauschte Tasten und Streuung genauso voraus, auch bei schlechter Verbindung. |
 | Größe von Spielern | Ändert Figur, Trefferfläche und Augenhöhe, nicht den Platz an Wänden. Augen gehen nie durch eine Decke | Riesen passen durch jede Tür, und niemand steckt nach dem Ende fest. |
 | Schwindel | Das Bild dreht sich nur um das Fadenkreuz | Der Schuss geht immer dorthin, wohin man zielt. |
+| Zufällige Power-ups | Etwa die Hälfte zeigt ein Fragezeichen, der Server lost erst beim Einsammeln. Gut und schlecht sind gleich wahrscheinlich, lustige Flüche gibt es nur dort | Einen sichtbaren Fluch nimmt niemand freiwillig. |
 | Power-ups | Gute und schlechte haben verschiedene Käfige, nicht nur Farben | Auch bei Farbschwäche zu unterscheiden. |
 | Verrückte Treffer | Allgemeine Regel mit Voreinstellung statt eigenem Modus | Geht so in jedem Modus, auch mit Flaggen und Runden. |
 | Kill-Cam: Wer schneidet | Der Server nimmt auf, schneidet und schickt sie nur dem, der sie sehen darf. Darin steht nur, wen der Schütze ohne Wand dazwischen sehen konnte | Ein veränderter Client kann nichts herausholen, was nicht verschickt wurde. |
@@ -52,6 +135,7 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Letzter Abschuss | Bis er vorbei ist, kann niemand verletzt werden | Niemand soll sterben, während alle zuschauen. |
 | Schild: Platz | Er liegt auf dem Platz der Hauptwaffe | So passt von selbst keine große Waffe dazu, und Kaufen, Fallenlassen und Ausrüstungen gehen wie bei jeder Waffe. |
 | Schild: Treffer | Der Server prüft die gedrehte Fläche. Figur, eigene Sicht und Treffer benutzen dieselbe Rechnung | Eine Kugel bleibt genau dort stecken, wo man den Schild sieht. |
+| Schild: Nachladen | Der Schild geht zur Seite und schützt nicht, dazu läuft man mit 55 % Tempo. `H` bricht ab und hebt ihn sofort wieder. Bots suchen dafür Deckung | Wunsch des Besitzers: Sonst lädt man hinter dem Schild ohne jedes Risiko nach. |
 | Schild: Fenster | Bekommt Risse, bricht aber nie heraus | Schlechtere Sicht ist Nachteil genug, und niemand stirbt durch ein Loch, das er nicht sieht. |
 | Schild: Menü | Bei den Maschinengewehren | Die Seite für Nahkampf hat schon alle neun Ziffern. |
 | Laden: Aufteilung | Dateien werden im Hintergrund gelesen, der Rest läuft in kleinen Schritten von höchstens etwa 7 ms je Bild | Vorher entstand alles in einem Bild, und der Bildschirm stand dabei mehrere Sekunden still. |
@@ -69,7 +153,7 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Thema | Entscheidung | Grund |
 |---|---|---|
 | Stärke der Bots | Wirkt sofort und nicht erst in der nächsten Runde | Vorher behielten Bots im laufenden Spiel ihre alte Stärke. |
-| Hardcore-Bots | Eigene Stufe, nicht Teil von „gemischt“ | Sie zielen meist auf den Kopf. Das soll niemand zufällig bekommen. |
+| Hardcore-Bots | Eigene Stufe, nicht Teil von „gemischt“ | Sie zielen oft auf den Kopf. Das soll niemand zufällig bekommen. |
 | Nur Kopftreffer | Gilt nur für Kugeln | Messer, Granaten und Geschosse bleiben sinnvoll. |
 | Taktisches Nachladen | Regel, normal aus. Patronen im weggeworfenen Magazin sind weg, leer dauert das Laden 12 % länger | Gilt nur für Magazine und Gurte. Ein letztes Magazin mit weniger Patronen als in der Waffe bleibt in der Tasche. |
 | Granatwerfer | Verschießt auch Blend-, Rauch- und Brandgranaten, Wechsel mit der Feuermodus-Taste | Braucht keine neue Taste und keine eigenen Waffen. |

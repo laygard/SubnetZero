@@ -11,26 +11,38 @@ public sealed partial class MarkLayer : MultiMeshInstance3D
 {
     private const double FadeSeconds = 4;
 
-    /// <summary>Different for neighbours, so that marks on top of each other do not flicker.</summary>
-    private const float Lift = 0.004f;
+    /// <summary>Above what is painted on the maps, which lies up to 8 mm in front of its wall. Different for neighbours, so that marks on top of each other do not flicker.</summary>
+    private const float Lift = 0.0085f;
     private const int Lifts = 24;
 
     private readonly double m_Seconds;
     private readonly double m_GrowSeconds;
+    /// <summary>
+    /// What is painted on a solid thing comes before everything else that is transparent. The engine sorts by the middle of
+    /// each part, and a stripe on the ground of a lake would often be drawn on top of the water.
+    /// </summary>
+    public const int PaintedOrder = -2;
+
+    /// <summary>Bullet holes and stains lie on top of what is painted.</summary>
+    private const int MarkOrder = -1;
+
     private readonly Mark[] m_Marks;
     private double m_Now;
     private bool m_Stays = true;
     private int m_Next;
 
     /// <param name="growSeconds">A new mark starts small and has its full size after this time.</param>
-    public MarkLayer(Texture2D picture, int capacity, double seconds, float roughness = 1, double growSeconds = 0, Texture2D? normal = null)
+    /// <param name="isOnGlass">Glass is transparent itself and must not cover its own marks.</param>
+    /// <param name="stain">Only turns what is below darker, without a surface of its own.</param>
+    public MarkLayer(Texture2D picture, int capacity, double seconds, float roughness = 1, double growSeconds = 0, Texture2D? normal = null, bool isOnGlass = false, bool stain = false)
     {
         m_Seconds = seconds;
         m_GrowSeconds = growSeconds;
         m_Marks = new Mark[capacity];
-        var material = new StandardMaterial3D
+        Material material = stain && WorldSurface.IsPossible ? PaintedSurface.CreateStain(picture) : new StandardMaterial3D
         {
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            RenderPriority = isOnGlass ? 0 : MarkOrder,
             VertexColorUseAsAlbedo = true,
             AlbedoTexture = picture,
             Roughness = roughness,

@@ -19,7 +19,7 @@ public sealed partial class ScriptHost
 
     private static readonly HashSet<string> m_KnownEvents =
     [
-        "MatchStart", "MatchEnd", "PhaseChanged", "PhaseEnded", "PlayerJoin", "PlayerLeave", "PlayerSpawn", "PlayerDamage", "PlayerDeath",
+        "MatchStart", "MatchEnd", "PhaseChanged", "PhaseEnded", "PlayerJoin", "PlayerLeave", "TeamChanged", "PlayerSpawn", "PlayerDamage", "PlayerDeath",
         "WeaponFired", "BuyRequest", "ItemBought", "WeaponPickup", "WeaponDropped", "UsePressed", "UseReleased", "ZoneEntered", "ZoneLeft", "ActionPressed", "ActionReleased", "EntityTouched", "EntityAlarmed",
         "DecorDamage", "DecorBroken", "WallBroken", "Tick",
     ];
@@ -641,6 +641,7 @@ public sealed partial class ScriptHost
             string model = values["model"] as string ?? throw state.Error("'disguise' needs a model");
             player.Disguise(FileReference(mod, model), Vector3.Clamp(Vector(state, [values["size"]], 0, "disguise"), new Vector3(0.1f), new Vector3(5)));
         });
+        Method("disguised", (player, _) => player.Disguised);
         Command("wear", (player, arguments) =>
         {
             string part = LuaLibrary.Text(state, arguments, 1, "wear");
@@ -685,6 +686,11 @@ public sealed partial class ScriptHost
         return methods;
     }
 
+    private FormDescription ReadForm(ModScript mod, LuaTable values) => new(
+        FileReference(mod, values["model"] as string ?? throw mod.State.Error("'form' needs a model")),
+        Vector3.Clamp(Vector(mod.State, [values["size"]], 0, "form"), new Vector3(0.1f), new Vector3(5)),
+        (float)Math.Clamp(LuaConvert.ToNumber(values["scale"]) ?? 1, FormDescription.MinScale, FormDescription.MaxScale));
+
     private EffectDescription ReadEffect(ModScript mod, LuaTable values)
     {
         LuaState state = mod.State;
@@ -699,7 +705,7 @@ public sealed partial class ScriptHost
             Number("seconds", 10, 0.1, 600),
             new EffectValues(
                 Number("speed", 1, 0, 5), Number("gravity", 1, -1, 5), Number("jump", 1, 0, 5), Number("grip", 1, 0.01, 5), Number("spread", 0, 0, 45),
-                Number("size", 1, EffectValues.MinSize, EffectValues.MaxSize), values["inverted"] is true, values["hopping"] is true, values["single_shot"] is true))
+                Number("size", 1, EffectValues.MinSize, EffectValues.MaxSize), values["inverted"] is true, values["hopping"] is true, values["single_shot"] is true, values["unarmed"] is true))
         {
             Label = Trim(values["label"] as string ?? ""),
             Icon = Choice("icon", EffectDescription.Icons),
@@ -708,6 +714,7 @@ public sealed partial class ScriptHost
             Damage = Number("damage", 1, 0, 20),
             Taken = Number("taken", 1, 0, 20),
             Heal = Number("heal", 0, 0, 1000),
+            Form = values["form"] is null ? null : ReadForm(mod, values["form"] as LuaTable ?? throw state.Error("'form' of an effect must be a table")),
         };
     }
 

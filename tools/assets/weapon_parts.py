@@ -390,7 +390,7 @@ ENGRAVED = {
     "pistol_silenced": ("OWLET 9", "9 MM"), "pistol_auto": ("HORNET 9", "9 MM"), "shotgun_pump": ("BEAVER 12", "CAL 12"), "shotgun_sawed": ("FERRET 12", "CAL 12"),
     "shotgun_semi": ("MARTEN 12", "CAL 12"), "shotgun_auto": ("GLUTTON 12", "CAL 12"), "smg_compact": ("WASP 9", "9 MM"), "smg_cheap": ("MIDGE 45", "CAL .45"),
     "smg_fast": ("DRAGONFLY 10", "10 MM"), "smg_silenced": ("MOTH 9", "9 MM"), "smg_large": ("LOCUST 9", "9 MM"), "smg_piercing": ("STINGRAY 5", "5 MM"),
-    "rifle_allround": ("KESTREL R5", "5.6 MM"), "rifle_heavy": ("BOAR R7", "7.6 MM"), "rifle_budget": ("OWL A1", "5.6 MM"), "rifle_budget_b": ("JACKDAW B2", "5.6 MM"),
+    "rifle_allround": ("KESTREL R5", "5.6 MM"), "rifle_heavy": ("BOAR R7", "7.6 MM"), "rifle_heavy_scoped": ("LYNX R8", "7.6 MM"), "rifle_budget": ("OWL A1", "5.6 MM"), "rifle_budget_b": ("JACKDAW B2", "5.6 MM"),
     "rifle_burst": ("CRANE B3", "7.6 MM"), "rifle_silenced": ("NIGHTJAR S4", "7.6 MM"), "rifle_scoped": ("SPARROWHAWK V8", "5.6 MM"), "sniper_light": ("HERON 30", "7.6 MM"),
     "sniper_heavy": ("HORIZON 50", "12.7 MM"), "sniper_auto": ("GOSHAWK A2", "7.6 MM"), "sniper_auto_b": ("BUZZARD D8", "7.6 MM"), "sniper_lever": ("OCELOT 38", "CAL .38"),
     "mg_light": ("HAMSTER L5", "5.6 MM"), "mg_medium": ("WALRUS M6", "7.6 MM"), "mg_heavy": ("BUFFALO X9", "7.6 MM"),
@@ -589,10 +589,11 @@ def charging_knob(y, z, x, m, side=1, length=0.02, material="park"):
     return move(item, Matrix.Translation((side * x, y, z)) @ Matrix.Rotation(math.radians(-90 * side), 4, "Z"))
 
 
-def trigger_set(y, z, m, guard="park", width=0.0068, depth=0.033, reach=0.062, thick=0.0026, guard_width=0.0125, blade="park", flat_front=False, foot=0.0):
+def trigger_set(y, z, m, guard="park", width=0.0068, depth=0.033, reach=0.062, thick=0.0026, guard_width=0.0125, blade="park", flat_front=False, foot=0.0, back=0.0):
     """Curved trigger and the bow around it. y is the front of the grip, z the lower side of the receiver.
 
     Without a grip right behind it the bow needs a foot of its own: its length towards the rear.
+    back: how much further the bow reaches to a grip that stands behind y.
     """
     x0 = y + reach * 0.4
     if flat_front:
@@ -601,7 +602,7 @@ def trigger_set(y, z, m, guard="park", width=0.0068, depth=0.033, reach=0.062, t
         line = [(x0 + 0.002, z + 0.004), (x0 - 0.0005, z - 0.004), (x0 - 0.0015, z - 0.010), (x0 - 0.0002, z - 0.017), (x0 + 0.0035, z - 0.0235), (x0 + 0.006, z - 0.026)]
     line = [Vector(p) for p in line]
     size = [0.0062 - 0.003 * i / (len(line) - 1) for i in range(len(line))]
-    start = [(y - 0.002, z - depth + 0.004)] if foot <= 0 else [(y - foot, z + 0.0005), (y - 0.004, z - 0.001), (y - 0.001, z - depth + 0.002)]
+    start = [(y - 0.002 - back, z - depth + 0.004 + back * 0.4)] if foot <= 0 else [(y - foot, z + 0.0005), (y - 0.004, z - 0.001), (y - 0.001, z - depth + 0.002)]
     bow = rounded([*start, (y + 0.006, z - depth), (y + reach - 0.012, z - depth - 0.0005), (y + reach, z - depth + 0.012), (y + reach + 0.0012, z + 0.003)], 0.011, 5)
     return [strip(line, width, size, m[blade], 0.0014), strip(bow, guard_width, thick, m[guard], 0.0009)]
 
@@ -768,6 +769,29 @@ def aperture_sight(y, z, high, m, material="park", hole=0.0026):
         parts.append(plate([(y - 0.009, z + 0.003), (y + 0.009, z + 0.003), (y + 0.0055, z + high * 0.95), (y + 0.001, z + high * 1.12), (y - 0.0055, z + high * 0.95)], 0.0024, m[material], 0.0007, 1, x=side * 0.0088))
     wheel = knurled([(0, 0.0046), (0.0005, 0.0052), (0.0035, 0.0052), (0.004, 0.0044)], 0, m[material], teeth=14, depth=0.0005)
     parts.append(move(wheel, Matrix.Translation((0.0096, y - 0.001, z + 0.0035)) @ Matrix.Rotation(math.radians(-90), 4, "Z")))
+    return parts
+
+
+def ghost_ring(y, z, axis, m, material="park", hole=0.0072, wall=0.0013, wings=0.0108):
+    """Rear sight with a wide opening in a thin ring on a narrow stem: the front post and the target stay in view. z is the upper side of the foot, axis the middle
+    of the opening. The wings that protect it end below the middle."""
+    outer = hole + wall
+    parts = [ring((0, y, axis), outer, hole, 0.0044, m[material], 40)]
+    if axis - outer > z:
+        parts.append(body([S(y - 0.0022, z - 0.001, axis - hole - wall * 0.4, 0.0052, 0.0006), S(y + 0.0022, z - 0.001, axis - hole - wall * 0.4, 0.0052, 0.0006)], m[material]))
+    if wings:
+        top = max(z + 0.004, axis - 0.004)
+        parts += [plate([(y - 0.0095, z - 0.001), (y + 0.0095, z - 0.001), (y + 0.0055, top - 0.0015), (y + 0.0035, top), (y - 0.0035, top), (y - 0.0055, top - 0.0015)], 0.0022, m[material], 0.0007, 2, x=side * wings) for side in (-1, 1)]
+    return parts
+
+
+def folded_sight(y, z, m, material="park", rear=True):
+    """Spare sight that lies flat on the rail, because another one is in use."""
+    way = 1 if rear else -1
+    parts = [body([S(y - 0.0125, z - 0.003, z + 0.0042, 0.0195, 0.0016), S(y + 0.0125, z - 0.003, z + 0.0042, 0.0195, 0.0016)], m[material]),
+             plate([(y - way * 0.007, z + 0.003), (y + way * 0.021, z + 0.003), (y + way * 0.021, z + 0.0054), (y + way * 0.019, z + 0.0064), (y - way * 0.007, z + 0.0064)], 0.0105, m[material], 0.0007, 2),
+             peg((0, y - way * 0.0065, z + 0.0044), 0.0023, 0.0208, m["steel"], sides=14)]
+    parts += [plate([(y - 0.0095, z + 0.003), (y + 0.0095, z + 0.003), (y + 0.0065, z + 0.0078), (y - 0.0065, z + 0.0078)], 0.0022, m[material], 0.0007, 1, x=side * 0.0082) for side in (-1, 1)]
     return parts
 
 

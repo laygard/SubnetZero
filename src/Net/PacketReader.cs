@@ -21,6 +21,9 @@ public ref struct PacketReader
 
     public bool Failed { get; private set; }
 
+    /// <summary>Nothing is left. Older servers end some packets earlier.</summary>
+    public readonly bool AtEnd => m_Rest.Length == 0;
+
     public bool TryReadHeader(out PacketType type)
     {
         ushort magic = UShort();

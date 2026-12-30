@@ -24,13 +24,23 @@ public static class LocaTests
         // The server sends keys as well, for example why something cannot be bought.
         string code = string.Join('\n', Directory.GetFiles(game, "*.cs").Concat(Directory.GetFiles(Path.Combine(game, "..", "Net"), "*.cs")).Select(File.ReadAllText));
         HashSet<string> used = Regex.Matches(code, "\"([a-z]+\\.[a-z_]+)\"").Select(match => match.Groups[1].Value)
-            .Concat(Core.CommonRules.All.SelectMany(rule => rule.Choices.Prepend(rule.NameKey))).Concat(Core.KeyBindings.All.Select(key => key.NameKey)).ToHashSet();
+            .Concat(Core.CommonRules.All.SelectMany(rule => rule.Choices.Prepend(rule.NameKey))).Concat(Core.KeyBindings.All.Select(key => key.NameKey))
+            .Concat(Core.GraphicsParts.Groups.Select(group => group.NameKey)).Concat(Core.GraphicsParts.All.SelectMany(part => part.Names.Prepend(part.NameKey))).ToHashSet();
         // Explanations are looked up by the key of the entry they belong to.
         used.UnionWith(english.Keys.Where(key => key.EndsWith("_help", StringComparison.Ordinal) && used.Contains(key[..^5])));
-        string[] unexplained = [.. Core.CommonRules.All.Select(rule => rule.NameKey).Concat(Core.KeyBindings.All.Select(key => key.NameKey)).Where(key => !english.ContainsKey($"{key}_help"))];
-        Check.That(unexplained.Length == 0, $"rules or keys without an explanation: {string.Join(", ", unexplained)}");
+        string[] unexplained = [.. Core.CommonRules.All.Select(rule => rule.NameKey).Concat(Core.KeyBindings.All.Select(key => key.NameKey)).Concat(Core.GraphicsParts.All.Select(part => part.NameKey)).Where(key => !english.ContainsKey($"{key}_help"))];
+        Check.That(unexplained.Length == 0, $"rules, keys or settings without an explanation: {string.Join(", ", unexplained)}");
         Check.That(used.All(english.ContainsKey), $"missing texts: {string.Join(", ", used.Where(key => !english.ContainsKey(key)))}");
         Check.That(english.Keys.All(used.Contains), $"unused texts: {string.Join(", ", english.Keys.Where(key => !used.Contains(key)))}");
+    }
+
+    [Test]
+    public static void NoCodeAsksTheSystemForACulture()
+    {
+        // The packages have none (InvariantGlobalization). It works when started from the repository and fails in the finished game. Loca.Numbers knows how numbers are written.
+        string source = Path.Combine(FindGameFolder(), "..");
+        string[] asking = [.. Directory.GetFiles(source, "*.cs", SearchOption.AllDirectories).Where(file => !file.Contains("/obj/") && !file.Contains("\\obj\\") && Regex.IsMatch(File.ReadAllText(file), @"GetCultureInfo\(|new CultureInfo\(|CreateSpecificCulture\("))];
+        Check.That(asking.Length == 0, $"asks for a culture by its name: {string.Join(", ", asking.Select(Path.GetFileName))}");
     }
 
     [Test]
@@ -38,7 +48,7 @@ public static class LocaTests
     {
         ModApi.ModContent content = TestMatch.BaseContent;
         IEnumerable<string> keys = content.Weapons.All.Select(weapon => weapon.NameKey)
-            .Concat(content.Maps.Values.Select(map => map.NameKey)).Concat(content.Modes.Values.Select(mode => mode.NameKey))
+            .Concat(content.Maps.Values.SelectMany(map => new[] { map.NameKey, $"{map.NameKey}.description" })).Concat(content.Modes.Values.Select(mode => mode.NameKey))
             .Concat(content.Characters.Select(character => character.NameKey)).Concat(content.Skins.Select(skin => skin.NameKey))
             .Concat(content.Mods.Select(mod => mod.NameKey)).Concat(content.Items.Select(item => item.NameKey))
             .Concat(content.Presets.Select(preset => preset.NameKey)).Concat(content.Decor.Select(decor => decor.NameKey))

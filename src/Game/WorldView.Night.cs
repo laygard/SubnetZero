@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using Godot;
 using SubnetZero.Core;
@@ -11,6 +12,20 @@ namespace SubnetZero.Game;
 /// </summary>
 public sealed partial class WorldView
 {
+    private const float LampShadowOpacity = 0.8f;
+    private const float LampFadeSeconds = 0.5f;
+    private const float LampChoiceSeconds = 0.15f;
+    private readonly List<OmniLight3D> m_RoomLamps = [];
+    private readonly List<System.Numerics.Vector3> m_RoomLampPlaces = [];
+
+    /// <summary>Indices of those that throw shadows now.</summary>
+    private List<int> m_ShadowLamps = [];
+    private int m_MostLampShadows;
+
+    /// <summary>When each of them got its shadows.</summary>
+    private readonly Dictionary<int, double> m_LampsSince = [];
+    private float m_UntilLampChoice;
+
     private const float DaySkyShare = 0.55f;
     private const float DayContrast = 1.12f;
     private const float DayCorners = 2.8f;
@@ -30,7 +45,7 @@ public sealed partial class WorldView
         LightColor = new Color(0.78f, 0.87f, 1), LightSpecular = 0, LightVolumetricFogEnergy = 0, LightBakeMode = Light3D.BakeMode.Disabled, ShadowEnabled = false, Visible = false, SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly,
     };
     private bool m_IsNight;
-    private int m_Quality;
+    private GraphicsChoice m_Graphics = new(1);
 
     /// <summary>Smoke has no shade of its own, by moonlight it would shine.</summary>
     private float SmokeLight => m_IsNight ? 0.32f : 1;
@@ -57,8 +72,10 @@ public sealed partial class WorldView
     /// <summary>Bounced light replaces the even light of the shade and would leave rooms black at night, but only for those with high quality.</summary>
     private void SetBouncedLight()
     {
-        bool bounced = m_Quality >= 2 && !m_IsNight && m_GameMap?.Light.Indoors != true;
+        bool bounced = m_Graphics[GraphicsParts.BouncedLight] > 0 && !m_IsNight && m_GameMap?.Light.Indoors != true;
         m_Environment!.SdfgiEnabled = bounced;
+        MapLight light = m_GameMap?.Light ?? new MapLight();
+        GlassMaterials.SetReflection(bounced, Color.FromHtml(light.HazeColor), Color.FromHtml(light.ZenithColor), light.Clouds);
         // Little of it gets into narrow lanes. Without help nobody could be seen in their shade, while others with a lower quality see everything.
         m_Environment.SdfgiEnergy = BouncedEnergy;
         m_Environment.SsaoIntensity = m_IsNight ? NightCorners : bounced ? BouncedCorners : DayCorners;
@@ -92,6 +109,77 @@ public sealed partial class WorldView
         m_Environment.VolumetricFogAlbedo = haze.Lerp(Colors.White, 0.5f);
     }
 
+    /// <summary>
+    /// Lamps of rooms throw shadows on the higher levels, otherwise furniture seems to float. Only the nearest ones, see
+    /// <see cref="LampChoice"/>, and never quite dark: nobody may see much less than on the lower levels.
+    /// "--lamp-shadows 0" leaves them out to measure what they cost, and other numbers are how many lamps have some.
+    /// </summary>
+    private void SetLampShadows(int sharpness)
+    {
+        m_MostLampShadows = int.TryParse(AutoTest.Argument("--lamp-shadows"), CultureInfo.InvariantCulture, out int most) ? most : sharpness switch { < 2 => 0, 2 => 3, _ => 5 };
+        m_UntilLampChoice = 0;
+    }
+
+    /// <summary>Shadows of a lamp come and go slowly. Without any it costs no more than before.</summary>
+    private void UpdateLampShadows(float delta)
+    {
+        if (m_RoomLamps.Count == 0 || m_GameMap is null || GetViewport().GetCamera3D() is not Godot.Camera3D camera)
+        {
+            return;
+        }
+
+        Vector3 eye = camera.GlobalPosition;
+        m_UntilLampChoice -= delta;
+        if (m_UntilLampChoice <= 0)
+        {
+            m_UntilLampChoice = LampChoiceSeconds;
+            List<int> before = m_ShadowLamps;
+            m_ShadowLamps = LampChoice.Near(m_GameMap, m_RoomLampPlaces, new System.Numerics.Vector3(eye.X, eye.Y, eye.Z), before, m_MostLampShadows, lamp => m_Time - m_LampsSince[lamp] < LampChoice.LeastSeconds);
+            foreach (int lamp in m_ShadowLamps.Except(before))
+            {
+                m_LampsSince[lamp] = m_Time;
+            }
+
+        }
+
+        for (int i = 0; i < m_RoomLamps.Count; i++)
+        {
+            OmniLight3D lamp = m_RoomLamps[i];
+            bool wanted = m_ShadowLamps.Contains(i);
+            if (!wanted && !lamp.ShadowEnabled)
+            {
+                continue;
+            }
+
+            // After a jump to another place nobody looks at the old one any more.
+            bool isGone = !wanted && lamp.Position.DistanceTo(eye) > LampChoice.Reach * 1.5f;
+            float opacity = isGone ? 0 : Mathf.MoveToward(lamp.ShadowEnabled ? lamp.ShadowOpacity : 0, wanted ? LampShadowOpacity : 0, delta * LampShadowOpacity / LampFadeSeconds);
+            if (lamp.ShadowOpacity != opacity)
+            {
+                lamp.ShadowOpacity = opacity;
+            }
+
+            // Every time this is set, even to the same value, the engine draws the shadows once more.
+            if (lamp.ShadowEnabled != (wanted || opacity > 0))
+            {
+                lamp.ShadowEnabled = !lamp.ShadowEnabled;
+            }
+        }
+    }
+
+    /// <summary>A lamp that hangs around its own light must not hold it back.</summary>
+    private void LetLightOut(Node3D detail)
+    {
+        foreach (MeshInstance3D mesh in ModAssets.FindAll<MeshInstance3D>(detail))
+        {
+            Godot.Aabb bounds = (mesh.GlobalTransform * mesh.GetAabb()).Grow(0.1f);
+            if (m_RoomLamps.Any(lamp => bounds.HasPoint(lamp.Position)))
+            {
+                mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            }
+        }
+    }
+
     private static OmniLight3D CreateLamp(Vector3 position, string color, float energy, float range) => new()
     {
         Position = position,
@@ -102,6 +190,9 @@ public sealed partial class WorldView
         OmniRange = range,
         OmniAttenuation = 0.8f,
         ShadowEnabled = false,
+        ShadowOpacity = 0,
+        ShadowBlur = 1.5f,
+        ShadowCasterMask = AllLayers & ~(MovingLayer | ViewLayer),
     };
 
     /// <summary>Lamps and lit windows. They are created when they are needed for the first time.</summary>
@@ -125,6 +216,7 @@ public sealed partial class WorldView
             }
         }
 
+        WindowSurface.SetLit(m_IsNight && m_GameMap is not null ? (m_GameMap.Light.Night ?? new NightLight()).Windows : 0);
         if (m_NightThings is not null)
         {
             m_NightThings.Visible = m_IsNight;

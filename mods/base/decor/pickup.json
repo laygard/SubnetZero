@@ -31,5 +31,9 @@
     {"id": "front_l", "model": "assets/vehicles/pickup_front_l.glb", "position": [-0.731, 1.06, -0.236], "size": [0.092, 0.335, 0.992], "out": [-0.964, 0.266, -0.0]},
     {"id": "windscreen", "model": "assets/vehicles/pickup_windscreen.glb", "position": [0.0, 1.101, -0.672], "size": [1.259, 0.391, 0.458], "out": [0.0, 0.766, -0.643]},
     {"id": "back", "model": "assets/vehicles/pickup_back.glb", "position": [0.0, 1.121, 0.382], "size": [1.045, 0.271, 0.049], "out": [-0.0, 0.148, 0.989]}
+  ],
+  "plates": [
+    {"kind": "long", "position": [0.0, 0.47, -2.333]},
+    {"kind": "long", "position": [-0.36, 0.425, 2.29], "rear": true}
   ]
 }
