@@ -21,6 +21,10 @@ public sealed class WaterSurface
         uniform float clock = 0.0;
         // 0 is clear like in a pool, 1 is a flood that hides the ground
         uniform float murk = 0.0;
+        // How much the color of a flood shines by itself inside of a building
+        uniform float glow = 1.5;
+        // Light inside of a building. Without it the surface would mirror the sky, and each renderer in its own way.
+        instance uniform vec4 room : source_color = vec4(0.0);
         // x, z, start time, strength
         uniform vec4 rings[RINGS];
 
@@ -75,6 +79,14 @@ public sealed class WaterSurface
             ALBEDO = mix(mix(shallow, deep, flat_view), mix(vec3(0.045, 0.115, 0.105), vec3(0.02, 0.06, 0.062), flat_view), murk) + vec3(0.55, 0.62, 0.55) * bright * (1.0 - murk * 0.9) + vec3(foam * 0.28);
             ROUGHNESS = mix(0.05, 0.5, clamp(foam, 0.0, 1.0));
             SPECULAR = 0.6;
+            if (room.a > 0.0) {
+                // The ceiling is dark, walls and windows are bright.
+                float up_share = abs(reflect(-VIEW, NORMAL).x * INV_VIEW_MATRIX[0].y + reflect(-VIEW, NORMAL).y * INV_VIEW_MATRIX[1].y + reflect(-VIEW, NORMAL).z * INV_VIEW_MATRIX[2].y);
+                RADIANCE = vec4(room.rgb * mix(1.0, 0.3, smoothstep(0.02, 0.6, up_share)), room.a);
+                // Even light is not the same in all renderers, so the color of the water shines by itself.
+                EMISSION = ALBEDO * room.rgb * glow;
+                ALBEDO *= 0.15;
+            }
             ALPHA = clamp(mix(mix(0.38, 0.88, flat_view), mix(0.8, 0.95, flat_view), murk) + bright * 0.18 * (1.0 - murk) + foam * 0.35, 0.0, 0.96);
         }
         """;
@@ -96,6 +108,9 @@ public sealed class WaterSurface
         Material.SetShaderParameter("rings", m_Rings);
         Material.SetShaderParameter("clock", m_Clock);
     }
+
+    /// <summary>The same water comes out darker with Compatibility. Both numbers are measured in pictures of the same place.</summary>
+    public WaterSurface() => Material.SetShaderParameter("glow", RenderingServer.GetCurrentRenderingMethod() == "gl_compatibility" ? 4 : 1.5f);
 
     /// <param name="murk">0 for a pool, 1 for a flood.</param>
     public void SetMurk(float murk) => Material.SetShaderParameter("murk", murk);

@@ -322,6 +322,7 @@ public sealed partial class WorldView : Node3D
     {
         AddChild(m_Film);
         AddChild(m_WaterTint);
+        AddChild(m_HandLight);
         m_Environment = new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Sky,

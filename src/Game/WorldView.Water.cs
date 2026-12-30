@@ -24,6 +24,14 @@ public sealed partial class WorldView
     /// <summary>The haze alone leaves the own hands and near walls as they are in dry air.</summary>
     private static readonly Color m_TintBelow = new(0.62f, 1, 0.95f);
 
+    private static readonly Color m_Veil = new(0.12f, 0.42f, 0.4f, 0.14f);
+
+    /// <summary>What the surface mirrors inside of a building, by day and at night.</summary>
+    private static readonly Color m_RoomByDay = new(0.6f, 0.74f, 0.74f);
+    private static readonly Color m_RoomAtNight = new(0.27f, 0.33f, 0.37f);
+
+    /// <summary>Only for the own hands, which are nearly black below the surface otherwise.</summary>
+    private readonly OmniLight3D m_HandLight = new() { LightColor = new Color(0.75f, 1, 0.96f), LightEnergy = 1.1f, LightSpecular = 0.2f, OmniRange = 2.5f, OmniAttenuation = 0.6f, LightCullMask = ViewLayer, LightVolumetricFogEnergy = 0, Visible = false };
     private readonly CanvasLayer m_WaterTint = CreateTint();
     private MeshInstance3D? m_Flood;
     private readonly List<(OmniLight3D Light, StandardMaterial3D Glass)> m_Alarms = [];
@@ -53,6 +61,7 @@ public sealed partial class WorldView
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         };
         m_Map.AddChild(m_Flood);
+        ShowRoom(map);
         foreach (MapZone zone in map.Zones.Where(zone => zone.Name == AlarmZone))
         {
             var glass = new StandardMaterial3D { AlbedoColor = new Color(0.45f, 0.03f, 0.02f), Roughness = 0.25f, EmissionEnabled = true, Emission = new Color(1, 0.08f, 0.03f), EmissionEnergyMultiplier = 0 };
@@ -85,6 +94,7 @@ public sealed partial class WorldView
         }
 
         ShowAir(exists && eye.Y < level);
+        m_HandLight.Position = eye;
         ShowAlarm(exists && phase is WaterPhase.Warning or WaterPhase.Rising, level, delta);
     }
 
@@ -96,7 +106,7 @@ public sealed partial class WorldView
             return;
         }
 
-        m_WaterTint.Visible = under;
+        m_WaterTint.Visible = m_HandLight.Visible = under;
         if (under)
         {
             m_DryAir = (m_Environment.FogLightColor, m_Environment.FogDensity, m_Environment.FogSunScatter, m_Environment.FogSkyAffect);
@@ -116,8 +126,14 @@ public sealed partial class WorldView
         var area = new ColorRect { Color = m_TintBelow, MouseFilter = Control.MouseFilterEnum.Ignore, Material = new CanvasItemMaterial { BlendMode = CanvasItemMaterial.BlendModeEnum.Mul, LightMode = CanvasItemMaterial.LightModeEnum.Unshaded } };
         area.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         layer.AddChild(area);
+        // What is in the water between the eye and a dark thing makes it brighter.
+        var veil = new ColorRect { Color = m_Veil, MouseFilter = Control.MouseFilterEnum.Ignore };
+        veil.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        layer.AddChild(veil);
         return layer;
     }
+
+    private void ShowRoom(GameMap map) => m_Flood?.SetInstanceShaderParameter("room", map.Light.Indoors ? m_IsNight ? m_RoomAtNight : m_RoomByDay : new Color(0, 0, 0, 0));
 
     private void ShowAlarm(bool on, float level, float delta)
     {
