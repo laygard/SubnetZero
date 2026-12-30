@@ -13,7 +13,7 @@ namespace SubnetZero.Game;
 /// <summary>
 /// The own arms in every movement: blows, throws, reloads, tricks, running, falling and turning, with and without a shield. Looks for moments in
 /// which an arm ends inside the picture and draws the worst ones. Start with: godot -- --hands folder --moves [--weapons id,id]
-/// [--motions name,name] [--at share] [--fov degrees] [--width pixels] [--height pixels] [--no-pictures]
+/// [--motions name,name] [--at share] [--fov degrees] [--width pixels] [--height pixels] [--map id,x,y,z,yaw] [--around] [--figure] [--no-pictures]
 /// </summary>
 public sealed partial class HandStage
 {
@@ -35,8 +35,8 @@ public sealed partial class HandStage
         yield return new("jump", 0.4f, null, (_, state) => state with { OnGround = false, Velocity = new(0, 6, 0) });
         yield return new("turn-left", 0.4f, null, (_, state) => state, new Vector2(0.12f, 0.05f));
         yield return new("turn-right", 0.4f, null, (_, state) => state, new Vector2(-0.12f, -0.05f));
-        yield return new("shoot", 0.7f, view => view.Shoot(weapon), (_, state) => state);
-        yield return new("shoot-other", 0.7f, view => view.Shoot(weapon), (_, state) => state);
+        yield return new("shoot", 0.9f, view => view.Shoot(weapon), (_, state) => state);
+        yield return new("shoot-other", 0.9f, view => view.Shoot(weapon), (_, state) => state);
         if (weapon.CanAim)
         {
             yield return new("aim", 0.4f, null, (share, state) => state with { AimShare = Mathf.Min(1, share * 2) });
@@ -90,9 +90,11 @@ public sealed partial class HandStage
             (ViewModel view, OwnShield? own) = Create(weapon, shield, look);
             int frames = Mathf.CeilToInt(motion.Seconds * TickRate), worst = -1;
             var most = new float[m_Screens.Length];
+            float longest = 0;
             await Play(view, own, shield, weapon, number, motion, frames, frame =>
             {
                 bool worse = false;
+                longest = Mathf.Max(longest, view.Arms?.Longest ?? 0);
                 for (int i = 0; i < m_Screens.Length; i++)
                 {
                     OwnArms? arms = shield == weapon ? own?.Arms : view.Arms;
@@ -105,16 +107,89 @@ public sealed partial class HandStage
             });
             view.QueueFree();
             own?.QueueFree();
-            m_Moves.Add(new { weapon = weapon.Id, shield = shield is not null, motion = motion.Name, frame = worst, frames, shown = most });
+            m_Moves.Add(new { weapon = weapon.Id, shield = shield is not null, motion = motion.Name, frame = worst, frames, shown = most, longest });
             if (pictures)
             {
                 (view, own) = Create(weapon, shield, look);
-                await Play(view, own, shield, weapon, number, motion, m_At >= 0 ? Mathf.RoundToInt(m_At * frames) : worst > 0 ? worst : frames / 3, _ => { });
+                await Play(view, own, shield, weapon, number, motion, m_At >= 0 ? Mathf.RoundToInt(m_At * (weapon.Slot == 3 && motion.Name.StartsWith("shoot", StringComparison.Ordinal) ? BladeMoves.SecondsOf(weapon) * TickRate : frames)) : worst > 0 ? worst : frames / 3, _ => { });
                 await Draw($"{folder}/{weapon.Id.Replace(':', '_')}{(shield is null ? "" : "-shield")}-{motion.Name}");
                 view.QueueFree();
                 own?.QueueFree();
+                if (OS.GetCmdlineUserArgs().Contains("--figure"))
+                {
+                    await DrawFigure(weapon, number, motion.Name);
+                }
             }
         }
+    }
+
+    /// <summary>A real map around the player instead of a gray room.</summary>
+    /// <param name="place">Its name and a place on it: map,x,y,z,yaw. The place is that of the eyes.</param>
+    private void OpenMap(string place)
+    {
+        string[] parts = place.Split(',');
+        GameMap map = content.Maps[parts[0]];
+        ModAssets.MapModel? model = null;
+        m_Assets.MapWork(map, read => model = read).Run().Store();
+        foreach (Node node in m_Views[0].GetChildren().Where(node => node is WorldEnvironment or DirectionalLight3D))
+        {
+            m_Views[0].RemoveChild(node);
+            node.QueueFree();
+        }
+
+        var world = new WorldView();
+        m_Views[0].AddChild(world);
+        foreach (LoadStep _ in world.Build(map, m_Assets, model!, 0, new LoadingJob(_ => [])))
+        {
+        }
+
+        float[] numbers = [.. parts.Skip(1).Select(text => float.Parse(text, System.Globalization.CultureInfo.InvariantCulture))];
+        m_Head.Position = new Vector3(numbers[0], numbers[1], numbers[2]);
+        m_Head.RotationDegrees = new Vector3(0, numbers[3], 0);
+    }
+
+    /// <summary>The same blow as the others see it, from the front left and from the right.</summary>
+    private async System.Threading.Tasks.Task DrawFigure(Weapon weapon, byte number, string motion)
+    {
+        var figure = new PlayerFigure(m_Assets);
+        m_Views[1].AddChild(figure);
+        var cosmetics = new Cosmetics(character, []);
+        void Show(float delta) => figure.Show(new PlayerSnapshot(1, System.Numerics.Vector3.Zero, 0, 0, false, true, 0, false, number, false), content.Weapons, cosmetics, null, "", false, delta);
+        for (int i = 0; i < 10; i++)
+        {
+            Show(1f / TickRate);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        }
+
+        if (motion.StartsWith("shoot", StringComparison.Ordinal))
+        {
+            for (int i = 0; i < (motion == "shoot" ? 1 : 2); i++)
+            {
+                figure.ShowBlow(weapon);
+            }
+
+            figure.FixedBlow = Mathf.Max(0, m_At);
+        }
+
+        for (int i = 0; i < 3; i++)
+        {
+            Show(1f / TickRate);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        }
+
+        RenderingServer.RenderLoopEnabled = true;
+        for (int i = 0; i < 3; i++)
+        {
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        }
+
+        for (int i = 1; i < 3; i++)
+        {
+            m_Views[i].GetTexture().GetImage().SaveJpg($"{folder}/{weapon.Id.Replace(':', '_')}-{motion}-figure{i}.jpg", 0.92f);
+        }
+
+        RenderingServer.RenderLoopEnabled = false;
+        figure.QueueFree();
     }
 
     private (ViewModel View, OwnShield? Shield) Create(Weapon weapon, Weapon? shield, CharacterInfo look)
@@ -205,6 +280,29 @@ public sealed partial class HandStage
         }
 
         m_Views[0].GetTexture().GetImage().SaveJpg(file + ".jpg", 0.92f);
+        if (m_Head.GetChildOrNull<ViewModel>(-1)?.Model is WeaponModel model && OS.GetCmdlineUserArgs().Contains("--around"))
+        {
+            // The hand from all sides.
+            var camera = new Camera3D { Fov = 24, Near = 0.03f };
+            m_Views[0].AddChild(camera);
+            Vector3[] sides = [new(-1, 0.1f, 0), new(1, 0.1f, 0), new(-0.1f, 1, 0.2f), new(0, -1, 0.2f)];
+            for (int i = 0; i < sides.Length; i++)
+            {
+                camera.Current = true;
+                Vector3 middle = model.GlobalPosition;
+                camera.LookAtFromPosition(middle + (model.GlobalBasis * sides[i].Normalized() * 0.75f), middle, model.GlobalBasis * (Mathf.Abs(sides[i].Y) > 0.5f ? Vector3.Forward : Vector3.Up));
+                for (int k = 0; k < 2; k++)
+                {
+                    await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                }
+
+                m_Views[0].GetTexture().GetImage().SaveJpg($"{file}-side{i}.jpg", 0.92f);
+            }
+
+            m_Head.Current = true;
+            camera.QueueFree();
+        }
+
         RenderingServer.RenderLoopEnabled = false;
     }
 }

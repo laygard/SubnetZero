@@ -10,12 +10,23 @@ public sealed partial class BlowModifier : SkeletonModifier3D
     private float m_Seconds = 0.5f;
     private SwingStyle m_Style;
     private bool m_OtherSide;
+    private Weapon? m_Weapon;
+    private float? m_Fixed;
 
-    public void Start(SwingStyle style, float seconds)
+    /// <summary>The arm is led by <see cref="FigureHold"/>, only the body turns here.</summary>
+    public bool OnlyBody { get; set; }
+
+    /// <summary>Where the arm is in the blow that is just shown.</summary>
+    public ArmPose? Arm => m_Weapon is null || m_Age >= m_Seconds ? null : BladeMoves.Blow(m_Weapon, m_OtherSide, m_Age / m_Seconds);
+
+    public void Fix(float? share) => m_Fixed = share;
+
+    public void Start(Weapon weapon)
     {
         m_Age = 0;
-        m_Style = style;
-        m_Seconds = Mathf.Clamp(seconds, 0.25f, 0.8f);
+        m_Weapon = weapon;
+        m_Style = weapon.Swing;
+        m_Seconds = Mathf.Max(0.25f, BladeMoves.SecondsOf(weapon));
         m_OtherSide = !m_OtherSide;
     }
 
@@ -26,7 +37,7 @@ public sealed partial class BlowModifier : SkeletonModifier3D
             return;
         }
 
-        m_Age += (float)delta;
+        m_Age = m_Fixed is float still ? still * m_Seconds : m_Age + (float)delta;
         float share = Mathf.Clamp(m_Age / m_Seconds, 0, 1);
         // From the rest back to the start of the blow, through the target and slowly to the rest again.
         float back = Bump(share, 0, 0.14f, 0.32f);
@@ -38,12 +49,25 @@ public sealed partial class BlowModifier : SkeletonModifier3D
             SwingStyle.Stab => (0.6f, 0.15f, 0.95f),
             SwingStyle.Chop => (0.25f, 1.5f, 0.4f),
             SwingStyle.Swing => (0.6f, 1.1f, 0.4f),
-            _ => (0.75f * side, 0.4f, 0.35f),
+            _ => (0.75f * (OnlyBody ? 1 : side), 0.4f, 0.35f),
         };
         // The weapon hangs on the chest, so that long ones stay level. During a blow it goes where the hand goes.
         int hand = skeleton.FindBone("hand_r"), weapon = skeleton.FindBone("weapon");
         Transform3D held = hand < 0 || weapon < 0 ? Transform3D.Identity : skeleton.GetBoneGlobalPose(hand).AffineInverse() * skeleton.GetBoneGlobalPose(weapon);
-        Turn(skeleton, "chest", new Basis(Vector3.Up, (through - (back * 0.7f)) * twist) * new Basis(Vector3.Right, -through * 0.12f));
+        Transform3D looks = weapon < 0 ? Transform3D.Identity : skeleton.GetBoneGlobalPose(weapon);
+        side = OnlyBody && m_OtherSide && m_Style != SwingStyle.Stab && m_Style != SwingStyle.Chop ? -1 : side;
+        Turn(skeleton, "chest", new Basis(Vector3.Up, (OnlyBody ? side : 1) * (through - (back * 0.7f)) * twist) * new Basis(Vector3.Right, -through * 0.12f));
+        if (OnlyBody)
+        {
+            // The weapon still shows where the player looks.
+            if (weapon >= 0)
+            {
+                skeleton.SetBoneGlobalPose(weapon, looks);
+            }
+
+            return;
+        }
+
         Turn(skeleton, "upper_arm_r", new Basis(Vector3.Right, (back * lift) + (through * reach) - (through * lift * 0.35f)));
         Turn(skeleton, "lower_arm_r", new Basis(Vector3.Right, (back * 0.4f) - (through * reach * 0.6f)));
         // The blade stands up at rest and points at the target in the middle of the blow.
