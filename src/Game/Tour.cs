@@ -36,7 +36,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("road", new(33, 1.65f, -1), new(44, 1.5f, -6)),
             ("river", new(16, 1.65f, 13.6f), new(21, 0.6f, 30)),
             ("portal", new(-1.6f, 1.65f, 0.6f), new(-5.6f, 2.9f, -8)),
-            ("tractor", new(-22.4f, 1.8f, -27.4f), new(-26.8f, 0.8f, -25)),
+            ("tractor", new(-23.6f, 1.8f, -25.6f), new(-26.9f, 0.8f, -28.3f)),
         ],
         ["wadi"] =
         [
@@ -88,7 +88,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("cars", new(-25.6f, 1.75f, 12.6f), new(-30.2f, 0.7f, 11.6f)),
             ("van", new(-6.4f, 1.65f, 11.4f), new(-3.4f, 0.9f, 7.3f)),
             ("alley", new(-23, 3.25f, -1), new(-34, 2.6f, -2.8f)),
-            ("moped", new(8.3f, 3.0f, -1.3f), new(10, 2.1f, 0.6f)),
+            ("moped", new(9.7f, 3.0f, -1.3f), new(11.4f, 2.1f, 0.6f)),
         ],
     };
 

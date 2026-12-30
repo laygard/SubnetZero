@@ -166,14 +166,14 @@ public sealed record DecorInfo
 
     private string? FindSolidProblem()
     {
-        if (Paint is not null && !(IsSolid && MapLight.IsColor(Paint)))
-        {
-            return "'paint' only works together with 'solids' and needs a color such as '#2d5f7a'";
-        }
-
         if (!IsSolid)
         {
-            return Panes is { Count: > 0 } ? "'panes' only work together with 'solids'" : null;
+            return Panes is { Count: > 0 } ? "'panes' only work together with 'solids'" : Paint is not null ? "'paint' only works together with 'solids'" : null;
+        }
+
+        if (Paint is not null && !MapLight.IsColor(Paint))
+        {
+            return "'paint' needs a color such as '#2d5f7a'";
         }
 
         if (Explosive is not null)
