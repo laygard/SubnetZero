@@ -46,7 +46,13 @@ public sealed partial class GameServer
             return -1;
         }
 
-        int wish = session.Cosmetics.Character < characters.Count ? session.Cosmetics.Character : 0;
+        int wish = session.Cosmetics.Character < characters.Count && !characters[session.Cosmetics.Character].Reserved ? session.Cosmetics.Character
+            : Math.Max(0, Find(character => !character.Reserved));
+        if (session.Figure is string own && Find(character => character.Id == own) is int given and >= 0)
+        {
+            return (byte)given;
+        }
+
         if (m_Mode.Character is string everybody)
         {
             return (byte)Math.Max(0, Find(character => character.Id == everybody));
@@ -59,7 +65,7 @@ public sealed partial class GameServer
 
         // Figures without a side fit both.
         string side = session.Team == m_Attackers ? CharacterInfo.Attackers : CharacterInfo.Defenders;
-        int figure = characters[wish].Side is null || characters[wish].Side == side ? wish : Find(character => character.Side == side);
+        int figure = characters[wish].Side is null || characters[wish].Side == side ? wish : Find(character => character.Side == side && !character.Reserved);
         return (byte)(figure >= 0 ? figure : wish);
     }
 }

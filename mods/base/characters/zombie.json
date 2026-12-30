@@ -1,0 +1,22 @@
+{
+  "id": "base:zombie",
+  "nameKey": "character.zombie",
+  "reserved": true,
+  "model": "assets/characters/zombie.glb",
+  "arms": "assets/characters/zombie_arms.glb",
+  "looks": [
+    {
+      "model": "assets/characters/zombie_2.glb",
+      "arms": "assets/characters/zombie_2_arms.glb"
+    },
+    {
+      "model": "assets/characters/zombie_3.glb",
+      "arms": "assets/characters/zombie_3_arms.glb"
+    },
+    {
+      "model": "assets/characters/zombie_4.glb",
+      "arms": "assets/characters/zombie_4_arms.glb"
+    }
+  ],
+  "teamMaterials": []
+}

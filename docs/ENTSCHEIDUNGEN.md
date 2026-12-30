@@ -283,6 +283,11 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Wasser | Nur Aussehen, ohne Kollision und ohne Schwimmen | Client und Server müssen dafür nichts Neues berechnen. |
 | Figuren | Der Server legt die Figur nach der Seite fest: Angreifer sind Terroristen, Verteidiger die Anti-Terror-Einheit | Beim Seitenwechsel wechselt die Kleidung mit. Teams erkennt man an Tuch und Armbinde. |
 | Figuren in TTT und Prop Hunt | Alle sehen gleich aus | Kleidung würde die Rolle verraten. |
+| Infektion: Rollen | Zwei Teams im Kern, aber das Skript verteilt sie. Keine Teamwahl, kein Ausgleich | Sonst würde der Ausgleich Zombies zu Überlebenden machen. |
+| Infektion: erste Zombies | Einer je sechs Spieler, mit 250 statt 150 Leben. Gegen höchstens zwei Überlebende 150. Wer noch nicht dran war, wird zuerst gelost | Ausprobiert mit 2 bis 32 Bots auf allen Maps: So dauern Runden meist eine halbe bis gut zwei Minuten. |
+| Infektion: Verwandlung | Der Getroffene steht nach 3 s dort auf, wo er fiel | Die Gefahr kommt aus der eigenen Gruppe. |
+| Infektion: Beitritt in der Runde | Als Zombie | Niemand muss warten, und keiner überlebt nur, weil er spät kam. |
+| Infektion: Granaten | Überlebende wie sonst drei, Zombies keine | Wunsch „Granaten überall“, aber Zombies sollen nahe heran müssen. |
 | Statistik | Zählt der Server, sichtbar für den Host unter `Esc` → „Waffenstatistik“. Werte aus Bot-Duellen stehen in [WAFFEN.md](WAFFEN.md) | Grundlage, um Preise und Schaden nach echten Runden anzupassen. |
 
 ## Phase 8

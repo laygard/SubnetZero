@@ -32,6 +32,7 @@ public sealed partial class AutoTest
                 ["animals"] = 0, ["water_speed"] = 200, ["air_time"] = 30, ["kill_cam"] = 2, ["kill_cam_time"] = 6,
             },
         },
+        new() { ServerName = "Zombies", ModeId = "base:infection", MapId = "base:testhall", Bots = 5 },
         new() { ServerName = "Standard", ModeId = "base:deathmatch", MapId = "base:pegelturm" },
     ];
 
@@ -67,6 +68,11 @@ public sealed partial class AutoTest
             (() => SelectLine("Standard"), () => screen().Contains($"[{Loca.Text("connect.ok")}]"), "rules-solo"),
             // Without teams there is nothing to choose.
             (() => m_Main.Connecting.Answer(0), () => m_Main.IsPlaying, "playing-solo"),
+            (m_Main.CloseGame, () => m_Main.Menu.IsOpen, "left-solo"),
+            (m_Main.ShowFindMenu, () => m_Main.Menu.ShownText.Contains("Zombies"), "list-zombies"),
+            (() => SelectLine("Zombies"), () => screen().Contains($"[{Loca.Text("connect.ok")}]"), "rules-zombies"),
+            // It has two teams, but the mode itself says who is in which.
+            (() => m_Main.Connecting.Answer(0), () => m_Main.IsPlaying && m_Main.Session!.Client.Team > 0, "playing-zombies"),
         ];
     }
 

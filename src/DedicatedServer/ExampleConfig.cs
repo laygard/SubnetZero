@@ -128,7 +128,7 @@ internal static class ExampleConfig
             }
 
             text.Append($"//\n// Names for \"bannedWeapons\":\n");
-            foreach (string[] weapons in content.Weapons.All.Select(weapon => weapon.Id).Chunk(5))
+            foreach (string[] weapons in content.Weapons.All.Where(weapon => !weapon.Reserved).Select(weapon => weapon.Id).Chunk(5))
             {
                 text.Append($"//   {string.Join(", ", weapons)}\n");
             }

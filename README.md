@@ -31,10 +31,11 @@ The game is not signed, so Windows warns at the first start: **More info**, then
 | **Gun Game** | Every kill brings the next weapon, the last one takes the knife. Alone or in teams. |
 | **King of the Hill** | Hold the hill before it moves on. With bots. |
 | **Capture the Flag** | Steal the flag and get it home in one piece. With bots. |
+| **Infection** | Whoever is hit joins the zombies. The last survivor wins. With bots, best with many players. |
 | **TTT** | Who is the traitor? From 3 players, without bots. |
 | **Prop Hunt** | Hide as a waste bin, a chair or a potted plant. From 2 players, without bots. |
 
-Up to 32 players, including bots. They fill empty places in tactical, deathmatch, gun game, king of the hill and capture the flag. The host can change everything, from the starting money to gravity, or pick a preset such as "Low Gravity", "Night" or "Funny hits", where every hit does something: the victim grows huge, slides as if on ice or talks like a chicken. After a death the kill cam shows how it happened.
+Up to 32 players, including bots. They fill empty places in tactical, deathmatch, gun game, king of the hill, capture the flag and infection. The host can change everything, from the starting money to gravity, or pick a preset such as "Low Gravity", "Night" or "Funny hits", where every hit does something: the victim grows huge, slides as if on ice or talks like a chicken. After a death the kill cam shows how it happened.
 
 ## Eleven maps, all our own
 

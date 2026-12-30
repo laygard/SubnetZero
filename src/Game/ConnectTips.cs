@@ -24,7 +24,7 @@ public static class ConnectTips
         ("tip.vest", [KeyIds.BuyVest], mode => mode.Shop),
         ("tip.loadout", ["loadout_1"], mode => mode.FreeWeapons || mode.Shop),
         ("tip.drop", [KeyIds.Drop], mode => mode.Drops),
-        ("tip.team", [KeyIds.Team], mode => mode.HasTeams),
+        ("tip.team", [KeyIds.Team], mode => mode.ChoosesTeams),
         ("tip.ghost", [KeyIds.GhostNext, KeyIds.GhostFly], mode => !mode.Respawn),
     ];
 

@@ -149,7 +149,7 @@ public sealed partial class Main
         () => m_Session!.Client.Roster.OrderBy(entry => entry.IsBot).ThenBy(entry => entry.Team).ThenBy(entry => entry.Name, StringComparer.CurrentCultureIgnoreCase).Select(entry =>
         {
             string name = entry.IsBot ? Loca.Text("manage.bot", entry.Name) : entry.Name;
-            string team = entry.Team switch { 1 => Loca.Text("team.blue"), 2 => Loca.Text("team.red"), _ => "" };
+            string team = entry.Team is 1 or 2 ? ModeText.TeamName(Mode, entry.Team) : "";
             return new MenuItem(Loca.Text("manage.player", name, team, entry.PingMilliseconds), () => ShowPlayer(entry.PlayerId, entry.Name));
         }).ToList(),
         ShowManage));
@@ -159,7 +159,7 @@ public sealed partial class Main
         () =>
         {
             RosterEntry? entry = m_Session!.Client.Roster.Where(other => other.PlayerId == playerId).Select(other => (RosterEntry?)other).FirstOrDefault();
-            bool teams = m_Session.Client.Session.HasTeams;
+            bool teams = Mode.ChoosesTeams;
             void Do(Action<GameServer> action)
             {
                 AskHost(action);

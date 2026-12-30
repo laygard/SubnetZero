@@ -90,7 +90,7 @@ internal static class ServerConsoleTests
         Check.That(anna.Client.Map.Id == "base:testhall" && anna.Client.Health == 100, "not in the middle of the match");
         server.Run("next map");
         server.PlayUntil(() => anna.Client.Map.Id == "base:power_plant" && anna.Client.Health == 150, "the chosen map with the new rules");
-        Check.That(anna.Client.Match.Goal == 3 && anna.Client.BannedWeapons.Count == 1, "kill limit and weapon");
+        Check.That(anna.Client.Match.Goal == 3 && anna.Client.BannedWeapons.Count(number => !anna.Client.Weapons[number].Reserved) == 1, "kill limit and weapon");
         server.Run("map arena");
         server.PlayUntil(() => anna.Client.Map.Id == "base:arena" && anna.Client.Alive, "at once");
         server.Run("next");

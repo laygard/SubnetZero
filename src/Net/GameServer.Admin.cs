@@ -40,7 +40,7 @@ public sealed partial class GameServer
     /// <summary>Puts somebody into a team, whatever he has chosen himself. Counts until the match ends.</summary>
     public bool MoveToTeam(ushort playerId, byte team)
     {
-        if (!m_Mode.HasTeams || team is not (1 or 2) || m_Sessions.Values.FirstOrDefault(session => session.PlayerId == playerId) is not Session session || session.Team == team)
+        if (!m_Mode.ChoosesTeams || team is not (1 or 2) || m_Sessions.Values.FirstOrDefault(session => session.PlayerId == playerId) is not Session session || session.Team == team)
         {
             return false;
         }

@@ -466,7 +466,7 @@ public sealed partial class GameServer
         if (m_Left.Remove(key, out LeftPlayer? left) && (Tick - left.Tick) * m_TickSeconds < RememberSeconds)
         {
             (session.Money, session.Kills, session.Deaths, session.Returned) = (left.Money, left.Kills, left.Deaths, true);
-            session.Team = m_Mode.HasTeams && left.Team != 0 && TeamSize(left.Team) <= TeamSize((byte)(3 - left.Team)) ? left.Team : session.Team;
+            session.Team = m_Mode.ChoosesTeams && left.Team != 0 && TeamSize(left.Team) <= TeamSize((byte)(3 - left.Team)) ? left.Team : session.Team;
         }
     }
 

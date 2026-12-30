@@ -16,7 +16,7 @@ internal static class SpecialWeaponTests
     [Test]
     public static void AllWeaponsOfTheListExist()
     {
-        List<Weapon> all = TestMatch.BaseContent.Weapons.All.ToList();
+        List<Weapon> all = TestMatch.BaseContent.Weapons.All.Where(weapon => !weapon.Reserved).ToList();
         Check.That(all.Count(weapon => !weapon.IsGrenade) == 43, $"{all.Count(weapon => !weapon.IsGrenade)} weapons");
         Check.That(all.Count(weapon => weapon.IsGrenade) == 7, "seven grenades");
         foreach (IGrouping<string, Weapon> menu in all.GroupBy(weapon => weapon.Shield is not null ? "MachineGun" : weapon.Class is WeaponClass.Special ? "Melee" : weapon.Class.ToString()))
@@ -141,7 +141,7 @@ internal static class SpecialWeaponTests
     [Test]
     public static void ABladeIsFasterThanARifle()
     {
-        List<Weapon> all = TestMatch.BaseContent.Weapons.All.ToList();
+        List<Weapon> all = TestMatch.BaseContent.Weapons.All.Where(weapon => !weapon.Reserved).ToList();
         float knife = all.Single(weapon => weapon.Id == "base:knife").SpeedFactor;
         float rifle = all.Where(weapon => weapon.Class == WeaponClass.Rifle).Average(weapon => weapon.SpeedFactor);
         Check.That(knife / rifle is > 1.12f and < 1.28f, $"{knife / rifle}");

@@ -108,6 +108,7 @@ Pitch, strength and echo are changed, and some weapons are mixed from two record
 | `radio` | SEF7 | https://freesound.org/s/701326/ | Warexpor/DarkwoodMP-YokWare |
 | `round_attack`, `round_defend` | germanio | https://freesound.org/s/369912/ | RezAIT00/rezsfx |
 | `round_attack`, `round_defend` | johnthewizar | https://freesound.org/s/264787/ | RezAIT00/rezsfx |
+| `zombie/groan_*`, `zombie/turn_*`, `zombie/swing_*` (with the own swing of the knife) | artisticdude | https://opengameart.org/content/zombies-sound-pack | RezAIT00/rezsfx |
 | `round_defend` | cabled_mess | https://freesound.org/s/369428/ | RezAIT00/rezsfx |
 | `scream_*` | GreatNate98 | https://freesound.org/s/353086/ | RezAIT00/rezsfx |
 | `scream_*` | AlineAudio (now tonsil5) | https://freesound.org/s/416840/ | RezAIT00/rezsfx |
@@ -181,7 +182,7 @@ The program code of MakeHuman and MPFB (GPL and AGPL) is not used and not part o
 
 ## Models made by AI
 
-These models were made with an AI and are published as CC0 1.0 by the site named here. `photo_hen.py` makes the chickens small, colors them and cuts them into the parts that move. `figure_soldier.py` and `figure_civilian.py` give the people masks, other faces and colors, `figure_gear.py` adds the hats, goggles, night vision, headset and backpack of the defenders, which are our own, `figure_fit.py` puts everything onto our skeleton, `figure_pictures.py` stores the pictures once for all. Their gloves are our own, from `figures.py`.
+These models were made with an AI and are published as CC0 1.0 by the site named here. `photo_hen.py` makes the chickens small, colors them and cuts them into the parts that move. `figure_soldier.py` and `figure_civilian.py` give the people masks, other faces and colors, `figure_gear.py` adds the hats, goggles, night vision, headset and backpack of the defenders, which are our own, `figure_fit.py` puts everything onto our skeleton, `figure_pictures.py` stores the pictures once for all. Their gloves are our own, from `figures.py`. `figure_zombie.py` makes the zombies: dead skin, wounds, blood and dirt are painted by the script, and their bare hands (`zombie_hands_*.ktx2`) come from `zombie_hands.py`.
 
 | File | Model | Source | License |
 |---|---|---|---|
@@ -189,3 +190,5 @@ These models were made with an AI and are published as CC0 1.0 by the site named
 | `characters/operator*.glb` and `operator*.ktx2`, vest in `raider.glb` and `raider_3.glb` (`raider*_vest_*.ktx2`) | Soldier (rigged), AI-made (Meshy) | https://grab3d.com/models/characters/soldier/ | CC0 1.0 |
 | `characters/raider.glb`, `raider_arms.glb`, `raider_3*.glb` with their `.ktx2`, bare arms in `operator_5*` | Man in T-Shirt and Jeans (rigged), AI-made (Meshy) | https://grab3d.com/models/characters/man-in-t-shirt/ | CC0 1.0 |
 | `characters/raider_2*.glb`, `raider_4*.glb` with their `.ktx2` | Hiker (rigged), AI-made (Meshy) | https://grab3d.com/models/characters/hiker/ | CC0 1.0 |
+| `characters/zombie.glb`, `zombie_arms.glb`, `zombie_3*.glb` with their `.ktx2` | Man in T-Shirt and Jeans (rigged), AI-made (Meshy) | https://grab3d.com/models/characters/man-in-t-shirt/ | CC0 1.0 |
+| `characters/zombie_2*.glb`, `zombie_4*.glb` with their `.ktx2` | Hiker (rigged), AI-made (Meshy) | https://grab3d.com/models/characters/hiker/ | CC0 1.0 |

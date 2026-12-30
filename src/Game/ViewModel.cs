@@ -40,6 +40,8 @@ public sealed partial class ViewModel : Node3D
     private Node3D? m_Arms;
     private bool m_InFist;
     private Vector3 m_Held = m_Hip;
+    private ArmPose? m_OtherArm;
+    private Vector3 m_ArmsPlace, m_ArmsTurn;
     private ArmPose m_Arm;
     private Vector3? m_Forearm;
     private float m_Raise;
@@ -247,6 +249,7 @@ public sealed partial class ViewModel : Node3D
         position += m_Moves?.Place ?? Vector3.Zero;
         turn += m_Moves?.Turn ?? Vector3.Zero;
         m_Arm = BladeMoves.Rest(frame.Weapon);
+        m_OtherArm = fist && BladeMoves.UsesBothArms(frame.Weapon) ? BladeMoves.Other(frame.Weapon, false, null) : null;
         Blow(frame.Weapon, delta, ref position, ref turn);
         Throw(frame, delta, ref position, ref turn);
         Fidget(frame, delta, ref position, ref turn);
@@ -256,6 +259,7 @@ public sealed partial class ViewModel : Node3D
             Transform3D held = m_Arm.Weapon(m_Moves.Right);
             var more = Basis.FromEuler(turn);
             m_Weapon.Transform = new Transform3D(more * held.Basis, held.Origin + position);
+            (m_ArmsPlace, m_ArmsTurn) = (position, turn);
             m_Forearm = more * m_Arm.Forearm;
         }
         else
@@ -345,6 +349,7 @@ public sealed partial class ViewModel : Node3D
         if (m_InFist)
         {
             m_Arm = BladeMoves.Blow(weapon, other, share);
+            m_OtherArm = m_OtherArm is null ? null : BladeMoves.Other(weapon, other, share);
             Wobble(weapon, share, ref turn);
             return;
         }
@@ -496,6 +501,10 @@ public sealed partial class ViewModel : Node3D
         {
             Transform3D shield = m_Model!.GlobalTransform.AffineInverse() * Shield.GlobalTransform;
             left = m_Bent.IsStiff ? null : HandPose.At(Shield.Hands?.Support?.Moved(shield), left, m_AtWeapon);
+        }
+        else if (m_OtherArm is ArmPose arm)
+        {
+            left = arm.Mirrored(m_Moves.Right).Moved(Eyes * new Transform3D(Basis.FromEuler(m_ArmsTurn), m_ArmsPlace));
         }
         else if (left is not null && m_FreeHand > 0)
         {

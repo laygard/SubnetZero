@@ -72,7 +72,7 @@ public static class MatchFacts
 
         double ValueOf(string id) => changed.TryGetValue(id, out double value) ? value : common.FirstOrDefault(rule => rule.Id == id)?.Default ?? 0;
 
-        bool Matters(string id) => (id is not ("friendly_fire" or "balance_teams") || mode?.HasTeams != false)
+        bool Matters(string id) => (id != "friendly_fire" || mode?.HasTeams != false) && (id != "balance_teams" || mode?.ChoosesTeams != false)
             && (id != "grenades" || mode is null || (mode.StartsWithGrenades && ValueOf("shop") < 0.5) || (mode.HasGrenades && ValueOf("grenades") == 0))
             && (id != "respawn_time" || mode?.Respawn != false)
             && (id is not ("water_speed" or "air_time") || map?.Water is not null)
