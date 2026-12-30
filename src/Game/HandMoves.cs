@@ -390,8 +390,9 @@ public sealed class HandMoves
         }
 
         float hands = Track(now, (moments.PullFrom - 0.07f, 0), (moments.PullFrom, 1), (moments.Home, 1), (1, 0));
-        Turn += (pistol ? new Vector3(0.1f, 0.2f, 0.1f) : handle.Right ? new Vector3(0.04f, 0.06f, 0.3f) : new Vector3(0.05f, -0.03f, -0.2f)) * hands;
-        Place += (pistol ? new Vector3(-0.05f, 0.03f, 0.05f) : new Vector3(-0.02f, 0.02f, 0.02f)) * hands;
+        Turn += (pistol ? new Vector3(0.1f, 0.2f, 0.1f) : onTop ? new Vector3(0.03f, -0.03f, 0.6f) : handle.Right ? new Vector3(0.04f, 0.06f, 0.3f) : new Vector3(0.05f, -0.03f, -0.2f)) * hands;
+        // Turned to the left and lower, the arm to a knob on the top stays out of the view.
+        Place += (onTop ? new Vector3(0.02f, -0.06f, -0.03f) : pistol ? new Vector3(-0.05f, 0.03f, 0.05f) : new Vector3(-0.02f, 0.02f, 0.02f)) * hands;
         Turn += new Vector3(0.05f, 0, 0) * pull;
         Place += new Vector3(0, 0, 0.014f) * pull;
         Bump(passed(moments.Home), 0.8f);
