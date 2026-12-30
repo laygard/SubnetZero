@@ -11,6 +11,7 @@ import sys
 
 import numpy as np
 
+import houses as surroundings
 import map_edges as edges
 import map_kit as kit
 import rooms
@@ -22,6 +23,8 @@ from map_finish import canopy, countryside, drop_empty, Weather, fractal, landsc
 from fischerdorf_rooms import ROOMS, STAIRCASE, inside
 from geometry import quads, unit
 from map_scenery import (ROOF, RUBBLE, SAND, SETTS, STUCCO, TILES, arch, bench, cloth, dome, gabled, leaf_cards, tree, water)
+
+surroundings.CHIMNEY = STUCCO
 
 CREAM, ROSE, CORAL, OCHRE, SKY, LEMON, WHITEWASH = (250, 238, 212), (244, 190, 168), (232, 142, 112), (236, 184, 108), (178, 208, 222), (248, 220, 150), (252, 250, 244)
 SEA_GREEN, BLUE, WINE, OLIVE = (112, 168, 150), (92, 138, 186), (172, 82, 78), (140, 152, 100)
@@ -244,7 +247,7 @@ def pitched(x0, z0, x1, z1, y, tint=(255, 250, 244), wall=CREAM, over=0.32, rise
         mesh.box((x - 0.3, y, z - 0.24), (x + 0.3, top, z + 0.24), STUCCO, WHITEWASH, 0.02, 1)
         mesh.box((x - 0.36, top, z - 0.3), (x + 0.36, top + 0.09, z + 0.3), CONCRETE, STONE, 0.015)
         for s_ in (-0.15, 0.15):
-            mesh.box((x + s_ - 0.05, top + 0.09, z - 0.22), (x + s_ + 0.05, top + 0.34, z + 0.22), "base:brick", WHITEWASH, 0)
+            mesh.box((x + s_ - 0.05, top + 0.09, z - 0.22), (x + s_ + 0.05, top + 0.34, z + 0.22), ROOF, WHITEWASH, 0)
         mesh.box((x - 0.36, top + 0.34, z - 0.3), (x + 0.36, top + 0.4, z + 0.3), ROOF, tint, 0.01)
 
 
@@ -798,7 +801,7 @@ def ends():
             mesh.lathe((x, SEA - 0.1, z), (0.1, 1, 0.05), [(0, 0.05), (0.06, 0.12), (0.16, 0.13), (0.23, 0.07), (0.25, 0.02)], METAL, ((222, 108, 66), (236, 230, 214))[i % 2], 9, False)
         mesh.group = "map"
     # North: an alley with steps goes up between bakery and church, a wall closes the corner behind the bell tower.
-    edges.ragged_wall((-5, -26.22), (0, -26.22), ((0, 1.9), (0.12, 1.5), (0.2, 0.95), (0.8, 0.85), (0.9, 1.2), (1, 1.4)), 0.4, STUCCO, WHITEWASH, (236, 214, 190), UPPER, seed=53, inside=kit.BRICK)
+    edges.ragged_wall((-5, -26.22), (0, -26.22), ((0, 1.9), (0.12, 1.5), (0.2, 0.95), (0.8, 0.85), (0.9, 1.2), (1, 1.4)), 0.4, STUCCO, WHITEWASH, (236, 214, 190), UPPER, seed=53, inside=RUBBLE)
     plan.solid((10, UPPER, -26), (16.5, UPPER + 3.2, -25.6), STUCCO, WHITEWASH, 0.03, skip=("-y",))
     plan.solid((-14, UPPER, -26), (-13, UPPER + 5, -17.8), STUCCO, SKY, 0.02, skip=("-y",))
     plan.solid((-13, UPPER, -26), (-5, UPPER + 3.55, -25.4), STUCCO, LEMON, 0.02, skip=("-y",))

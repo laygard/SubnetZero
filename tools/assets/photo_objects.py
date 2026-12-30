@@ -35,6 +35,7 @@ PROPS = {
     "barrel": ("barrel_03", None, 1500, 1024, (0.6, 0.9, 0.6), None, 1),
     "carton": ("cardboard_box_01", None, 2600, 1024, (0.48, 0.34, 0.36), "Z", 1),
     "basket": ("wicker_basket_02", ("wicker_basket_02_base",), 3000, 1024, (0.5, 0.42, 0.5), None, 1),
+    "canister": ("metal_jerrycan_green", None, 2600, 1024, (0.36, 0.48, 0.2), None, 1),
     "tires": ("old_tyre", None, 1100, 1024, (0.68, 0.66, 0.68), "X", 4),
 }
 
@@ -79,7 +80,8 @@ def material(source, name, size, plant, tint, folder):
     links, shader = made.node_tree.links, made.node_tree.nodes["Principled BSDF"]
     base = os.path.join(folder, name)
     if plant:
-        picture(f"{textures}_diff_1k.jpg", size, f"{textures}_alpha_1k.png", tint).save(f"{base}.png")
+        clear = next(file for file in (f"{textures}_alpha_1k.png", f"{textures}_opacity_1k.png") if os.path.exists(file))
+        picture(f"{textures}_diff_1k.jpg", size, clear, tint).save(f"{base}.png")
         color = load("color", f"{base}.png", False)
         links.new(color.outputs["Color"], shader.inputs["Base Color"])
         links.new(color.outputs["Alpha"], shader.inputs["Alpha"])
@@ -178,6 +180,65 @@ def convert_prop(source, out, name, original, parts, triangles, size, box, turn,
         bpy.ops.export_scene.gltf(filepath=os.path.join(out, f"{name}.glb"), export_format="GLB", export_yup=True, export_tangents=True, export_animations=False, use_selection=True)
 
 
+def flower_pot(source, out):
+    """A clay pot with periwinkle, in the box of the prop flower_pot: 0.44 m wide and 0.56 m high."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    for original in ("planter_pot_clay", "periwinkle_plant"):
+        bpy.ops.import_scene.gltf(filepath=os.path.join(source, original, f"{original}_1k.gltf"))
+    with tempfile.TemporaryDirectory() as folder:
+        clay = material(os.path.join(source, "planter_pot_clay"), "clay", 512, False, None, folder)
+        leaves = material(os.path.join(source, "periwinkle_plant"), "periwinkle", 512, True, (1, 1, 1), folder)
+        soil = bpy.data.materials.new("soil")
+        soil.use_nodes = True
+        soil.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.028, 0.018, 0.012, 1)
+        soil.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.95
+        parts = {thing.name: thing for thing in bpy.data.objects if thing.type == "MESH"}
+
+        def fewer(thing, triangles):
+            bpy.context.view_layer.objects.active = thing
+            thinner = thing.modifiers.new("fewer", "DECIMATE")
+            thinner.ratio = triangles / sum(len(face.vertices) - 2 for face in thing.data.polygons)
+            bpy.ops.object.modifier_apply(modifier="fewer")
+
+        pot = parts["planter_pot_clay"]
+        fewer(pot, 900)
+        wide = 0.38 / max(pot.dimensions.x, pot.dimensions.y)
+        pot.data.transform(Matrix.Diagonal((wide, wide, 0.28 / pot.dimensions.z, 1)))
+        pot.data.materials.clear()
+        pot.data.materials.append(clay)
+        bpy.ops.mesh.primitive_circle_add(vertices=20, radius=0.165, fill_type="NGON", location=(0, 0, 0.235))
+        earth = bpy.context.object
+        earth.data.materials.append(soil)
+        kept = [pot, earth]
+        rng = numpy.random.default_rng(5)
+        for index, number in enumerate((3, 4, 5, 3, 4, 5, 4)):
+            plant = parts[f"periwinkle_plant_0{number}_LOD0"]
+            if index < 3:
+                fewer(plant, 520)
+                plant.data.materials.clear()
+                plant.data.materials.append(leaves)
+                plant.location = (0, 0, 0)
+            copy = plant.copy()
+            copy.data = plant.data.copy()
+            bpy.context.collection.objects.link(copy)
+            angle, far = index * 2.4, 0.03 + 0.075 * (index / 6) ** 0.5
+            lean = Matrix.Rotation(0.12 + far * 1.2, 4, (-math.sin(angle), math.cos(angle), 0))
+            copy.data.transform(Matrix.Translation((math.cos(angle) * far, math.sin(angle) * far, 0.225)) @ lean @ Matrix.Rotation(rng.uniform(0, 6.28), 4, "Z") @ Matrix.Scale(1.05, 4))
+            kept.append(copy)
+        for thing in list(bpy.data.objects):
+            if thing not in kept:
+                bpy.data.objects.remove(thing)
+        bpy.ops.object.select_all(action="DESELECT")
+        for thing in kept:
+            thing.select_set(True)
+        bpy.context.view_layer.objects.active = pot
+        bpy.ops.object.join()
+        pot.name = pot.data.name = "flower_pot"
+        corners = numpy.array([vertex.co for vertex in pot.data.vertices])
+        print("flower_pot", len(pot.data.polygons), corners.min(0).round(3), corners.max(0).round(3))
+        bpy.ops.export_scene.gltf(filepath=os.path.join(out, "flower_pot.glb"), export_format="GLB", export_yup=True, export_tangents=True, export_animations=False, use_selection=True)
+
+
 def main():
     source, out = os.path.abspath(sys.argv[1]), sys.argv[2]
     wanted = sys.argv[3:]
@@ -187,6 +248,8 @@ def main():
     for name, values in PROPS.items():
         if not wanted or name in wanted:
             convert_prop(source, os.path.join(out, "props"), name, *values)
+    if not wanted or "flower_pot" in wanted:
+        flower_pot(source, os.path.join(out, "props"))
 
 
 main()

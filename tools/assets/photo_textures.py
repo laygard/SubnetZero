@@ -40,6 +40,8 @@ SURFACES = {
     "grass_photo": ("grass_ground", "grass", 0.7, 0.5, 1.0, 0),
     "pale_sand_photo": ("dense_sand", "pale_sand", 0.7, 0.6, 1.1, 0),
     "ballast_photo": ("gravel_stones", "ballast", 0.6, 0.5, 1.0, 0),
+    # The bark of pine_tree_01, bright like stucco because the plants bring its color
+    "bark_photo": ("bark", "stucco", 0.5, 0.5, 1.0, 0),
     # These show through in places
     "asphalt_old_photo": ("asphalt_01", "asphalt", 0.25, 0.9, 1.3, 0),
     "floor_old_photo": ("damaged_concrete_floor", "floor", 0.3, 0.9, 1.0, 0),
