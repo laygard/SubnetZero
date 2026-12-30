@@ -14,7 +14,7 @@ Programm bleiben.
 
 MITSPIELEN
   Beitreten  1 "Spiel suchen (LAN)", dann die Ziffer des Servers.
-  Hosten     2 "Spiel erstellen", dann 1 "Starten".
+  Hosten     2 "Spiel erstellen", Modus und Map aussuchen, dann "Starten".
              Die Firewall für private Netzwerke erlauben.
 Alle brauchen dieselbe Version.
 

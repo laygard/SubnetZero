@@ -17,7 +17,7 @@ public sealed class CloseUp
     private readonly List<Texture2D?> m_Textures = [];
 
     /// <param name="files">Albedo, normal, orm.</param>
-    public CloseUp(IReadOnlyList<string> files) => m_Reading = Task.Run(() => files.Select((file, index) => Read(file, isNormal: index == 1)).ToArray());
+    public CloseUp(IReadOnlyList<string> files) => m_Reading = BackgroundWork.Start(() => files.Select((file, index) => Read(file, isNormal: index == 1)).ToArray());
 
     /// <summary>One step per frame, because each picture also has to travel to the graphics card. True as soon as all are there.</summary>
     public bool Advance()
