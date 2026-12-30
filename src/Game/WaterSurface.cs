@@ -15,6 +15,7 @@ public sealed class WaterSurface
         shader_type spatial;
         render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specular_schlick_ggx;
 
+        """ + Rain.Code + """
         const int RINGS = 24;
         uniform vec3 shallow : source_color = vec3(0.34, 0.68, 0.74);
         uniform vec3 deep : source_color = vec3(0.05, 0.25, 0.34);
@@ -26,7 +27,7 @@ public sealed class WaterSurface
         // Light inside of a building. Without it the surface would mirror the sky, and each renderer in its own way.
         instance uniform vec4 room : source_color = vec4(0.0);
         // x, z, start time, strength
-        uniform vec4 rings[RINGS];
+        uniform vec4 waves_of[RINGS];
 
         varying vec3 world_place;
 
@@ -58,18 +59,24 @@ public sealed class WaterSurface
             sum += slope(place + sum * 2.0, vec2(-0.96, -0.28), 9.7, 2.9, 0.018);
             float foam = 0.0;
             for (int i = 0; i < RINGS; i++) {
-                float age = clock - rings[i].z;
-                if (rings[i].w <= 0.0 || age < 0.0 || age > 5.0) {
+                float age = clock - waves_of[i].z;
+                if (waves_of[i].w <= 0.0 || age < 0.0 || age > 5.0) {
                     continue;
                 }
-                vec2 way = place - rings[i].xy;
+                vec2 way = place - waves_of[i].xy;
                 float far = length(way);
                 float front = 0.12 + age * 1.5;
                 float gap = far - front;
                 float wide = 0.16 + age * 0.22;
-                float strength = rings[i].w * exp(-age * 0.8) * exp(-(gap * gap) / (wide * wide));
+                float strength = waves_of[i].w * exp(-age * 0.8) * exp(-(gap * gap) / (wide * wide));
                 sum += way / max(far, 0.02) * cos(gap * 15.0) * strength * 0.42;
                 foam += smoothstep(0.45, 1.6, strength * (0.6 + 0.4 * sin(far * 31.0 + atan(way.y, way.x) * 9.0)));
+            }
+            if (rain.x > 0.0) {
+                float clear = 1.0 - smoothstep(10.0, 26.0, length(VERTEX));
+                if (clear > 0.0) {
+                    sum += rings(place) * under_sky(world_place) * clear * 0.32;
+                }
             }
             vec3 up = normalize(vec3(-sum.x, 1.0, -sum.y));
             NORMAL = normalize((VIEW_MATRIX * vec4(up, 0.0)).xyz);
@@ -105,7 +112,7 @@ public sealed class WaterSurface
         m_Rings[m_Next] = new Vector4(place.X, place.Z, m_Clock - age, strength);
         m_Next = (m_Next + 1) % Rings;
         m_Quiet = 0;
-        Material.SetShaderParameter("rings", m_Rings);
+        Material.SetShaderParameter("waves_of", m_Rings);
         Material.SetShaderParameter("clock", m_Clock);
     }
 

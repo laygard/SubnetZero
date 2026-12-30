@@ -139,6 +139,10 @@ public sealed partial class GameClient : IDisposable
 
     /// <summary>Decided by the server, so that nobody sees more than others.</summary>
     public bool IsNight { get; private set; }
+    public Weather Weather { get; private set; }
+
+    /// <summary>Seconds since the start of the server at the moment that is on the screen, for everything that all players have to see at once.</summary>
+    public double WorldSeconds => ViewTick() / Session.TickRate;
 
     /// <summary>What the water of the map does. How high it is stands in <see cref="State"/>.</summary>
     public WaterPhase Water { get; private set; }
@@ -664,6 +668,7 @@ public sealed partial class GameClient : IDisposable
                 m_Session = Session with { MapId = rules.MapId, MaxHealth = rules.MaxHealth, Movement = rules.Movement, Match = rules.Match };
                 BannedWeapons = rules.Banned;
                 IsNight = rules.Night;
+                Weather = rules.Weather;
                 m_Shop = rules.Shop;
                 StartGrenades = rules.Grenades;
                 if (Map.Id != rules.MapId && Content.Maps.TryGetValue(rules.MapId, out GameMap? map))

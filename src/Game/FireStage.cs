@@ -12,7 +12,7 @@ namespace SubnetZero.Game;
 /// <summary>
 /// Shows muzzle flashes, explosions and burning ground on a map, moment by moment, without a match. Start with:
 /// godot --fixed-fps 60 -- --fire folder --place map,x,y,z,yaw [--weapons id,id] [--blasts 8.5,5,0] [--burning 3.4] [--quality 0-3] [--size 960,540] [--parts glow=0]
-/// [--calm 3] [--moments 9,36] [--views "from x,y,z,to x,y,z,explosion x,y,z,radius,frames…;…"]
+/// [--calm 3] [--weather 1|2] [--flash 3] [--moments 9,36] [--views "from x,y,z,to x,y,z,explosion x,y,z,radius,frames…;…"]
 /// [--hits upscaling=0/glow=0,reflections=0]: bullets, once for each group of changed parts
 /// </summary>
 public sealed partial class FireStage(ModContent content, string folder) : Node
@@ -62,6 +62,9 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
         m_Camera.Position = new Vector3(numbers[0], numbers[1], numbers[2]);
         m_Camera.RotationDegrees = new Vector3(0, numbers[3], 0);
         m_World.SetNight(Value("--night") is not null);
+        m_World.SetWeather((Weather)int.Parse(Value("--weather") ?? "0", System.Globalization.CultureInfo.InvariantCulture));
+        // With "--flash 3" the third lightning stands in the sky.
+        m_World.WorldSeconds = Value("--flash") is string number ? StormPlan.Of(int.Parse(number, System.Globalization.CultureInfo.InvariantCulture)).Second + 0.03 : 0;
         RenderingServer.RenderLoopEnabled = false;
         Run();
     }

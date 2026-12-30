@@ -15,6 +15,7 @@ public static class WorldSurface
         shader_type spatial;
         render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
 
+        """ + Rain.Code + """
         uniform vec4 tint : source_color = vec4(1.0);
         uniform sampler2D albedo_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
         uniform sampler2D normal_map : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -248,17 +249,40 @@ public static class WorldSurface
 
             // Wet ground: first dark, then a flat film of water in the lower places.
             float level_ground = smoothstep(0.86, 0.985, base.y);
-            if (wet > 0.0 && level_ground > 0.0) {
+            float water = wet;
+            float falls = 0.0;
+            if (rain.x > 0.0) {
+                // The edge below a roof is not a straight line, wind and splashes blur it.
+                vec3 spot = place + base * 0.3;
+                spot.xz += (soil.rg - 0.5) * 0.5;
+                falls = under_sky(spot);
+                water = mix(wet, max(wet, rain.y), falls);
+                // Stone and earth soak it up and get dark, paint and metal only shine.
+                float soaks = falls * smoothstep(0.12, 0.6, shine) * (1.0 - surface.b * metal);
+                float runs = mix(0.45 + 0.4 * patches, 1.0, level_ground);
+                color *= 1.0 - 0.32 * soaks * runs;
+                shine = mix(shine, max(shine * 0.5, 0.12), falls * runs);
+            }
+            if (water > 0.0 && level_ground > 0.0) {
                 float pool = texture(stain_map, place.xz / 19.0 + 0.13).r * 0.62 + texture(stain_map, place.xz / 6.1 + 0.71).r * 0.38;
                 float low = 1.0 - pool + (1.0 - ao) * 0.10;
-                float damp = smoothstep(0.30 - wet * 0.30, 0.42 - wet * 0.30, low) * level_ground;
-                float film = smoothstep(0.37 - wet * 0.30, 0.42 - wet * 0.30, low) * level_ground;
-                color *= mix(1.0, 0.55, damp);
+                float damp = smoothstep(0.30 - water * 0.30, 0.42 - water * 0.30, low) * level_ground;
+                float film = smoothstep(0.37 - water * 0.30, 0.42 - water * 0.30, low) * level_ground;
+                color *= mix(1.0, mix(0.55, 0.88, falls), damp);
                 shine = mix(shine, shine * 0.55, damp);
                 shine = mix(shine, 0.07, film);
                 // Water reflects half as much as stone or glass.
                 shiny = mix(shiny, 0.24, film);
                 normal = mix(normal, base, film * 0.94);
+                if (falls * film > 0.01) {
+                    // Far away the rings are smaller than a pixel. There the water is only a little rougher.
+                    float clear = 1.0 - smoothstep(9.0, 20.0, far);
+                    shine = mix(shine, 0.16, falls * film * (1.0 - clear));
+                    if (clear > 0.0) {
+                        vec2 lean = rings(place.xz) * falls * film * clear * 0.4;
+                        normal += vec3(lean.x, 0.0, lean.y);
+                    }
+                }
                 ao = mix(ao, 1.0, film);
             }
 

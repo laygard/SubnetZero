@@ -322,10 +322,18 @@ Ziegel (`brick`) brechen entlang der Fugen: eine Reihe ist 7 cm hoch, ein Ziegel
 | `skyLight` | Wie stark der fotografierte Himmel die Map beleuchtet, ohne Angabe 1. Darunter werden die Schatten dunkler, der sichtbare Himmel bleibt gleich |
 | `hazeColor`, `haze` | Farbe und Stärke des Dunstes, 0 bis 5, ohne Angabe 1 |
 | `wet` | Nasse Stellen und Pfützen am Boden, 0 (Standard) ist trocken, 1 nach starkem Regen |
+| `weather` | Was ohne andere Vorgabe des Hosts vom Himmel kommt: `dry` (Standard), `rain` oder `storm` |
+| `hasWeather` | `false` für einen Ort ohne Himmel. Dort regnet es auch dann nicht, wenn der Host es will |
 | `lamps` | Bis zu 64 Lampen für Innenräume: `{ "position": [4, 2.6, 7], "color": "#ffe2b8", "energy": 1, "range": 7 }`. Sie leuchten durch Wände, `range` (1 bis 20) sollte also kurz dahinter enden |
 | `indoors` | `true` für eine Map, die fast ganz in einem Gebäude liegt. Dann gibt es auch bei hoher Grafik kein zurückgeworfenes Sonnenlicht, das drinnen nur dunkler macht, und alle sehen gleich viel |
 | `isNight` | `true` für eine Map, die von sich aus bei Nacht spielt |
 | `night` | Aussehen bei Nacht, siehe unten |
+
+**Regen und Gewitter:** Der Host wählt mit der Regel `weather`: 0 wie die Map, 1 trocken, 2 Regen, 3 Gewitter, 4 Zufall je Match. Jede Map funktioniert ohne eigene Angaben:
+
+- Wolken, graues Licht, Dunst und nasse Böden stellt das Spiel selbst ein, auch bei Nacht. Eigene Angaben zur Sonne gelten nur, wenn es trocken ist.
+- Unter allem, was Kollision hat oder im Modell steht, bleibt es trocken, auch unter Vordächern und Markisen. Pflanzen halten keinen Regen ab.
+- Wo Regen hinkommt, wird aus der obersten Fläche an jeder Stelle berechnet. Unter einem Dach mit einem offenen Stockwerk darüber regnet es also nicht hinein.
 
 **Nacht:** Der Host wählt mit der Regel `time_of_day`: 0 wie die Map, 1 Tag, 2 Nacht, 3 Zufall je Match. Jede Map funktioniert ohne eigene Angaben:
 
@@ -816,7 +824,7 @@ Fertige Regelsätze liegen in `presets/`:
 { "id": "meine_mod:schnell", "nameKey": "preset.schnell", "mode": "base:tactical", "rules": { "win_rounds": 3 }, "bannedWeapons": [] }
 ```
 
-Ohne `mode` passt eine Voreinstellung zu allen Modi. `rules` nimmt die Einstellungen des Modus und die allgemeinen: `max_health`, `respawn_time`, `spawn_protection`, `friendly_fire`, `balance_teams`, `fall_damage`, `time_of_day`, `speed`, `gravity`, `jump`, `kill_cam` (0 aus, 1 wie der Modus es will, 2 immer), `kill_cam_time`, `mod_speed` und `mod_wait`.
+Ohne `mode` passt eine Voreinstellung zu allen Modi. `rules` nimmt die Einstellungen des Modus und die allgemeinen: `max_health`, `respawn_time`, `spawn_protection`, `friendly_fire`, `balance_teams`, `fall_damage`, `time_of_day`, `weather`, `speed`, `gravity`, `jump`, `kill_cam` (0 aus, 1 wie der Modus es will, 2 immer), `kill_cam_time`, `mod_speed` und `mod_wait`.
 
 ### Geheimnisse
 

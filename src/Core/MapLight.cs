@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace SubnetZero.Core;
 
@@ -67,6 +68,13 @@ public sealed record MapLight
     /// hardly any of the sun gets in, so it would only make the rooms darker for those with high quality.
     /// </summary>
     public bool Indoors { get; init; }
+
+    /// <summary>What comes from the sky unless the host wants something else.</summary>
+    [JsonConverter(typeof(JsonStringEnumConverter<Weather>))]
+    public Weather Weather { get; init; }
+
+    /// <summary>False for places without a sky, where the host cannot order rain either.</summary>
+    public bool HasWeather { get; init; } = true;
 
     /// <summary>True for a map that takes place at night unless the host wants something else.</summary>
     public bool IsNight { get; init; }

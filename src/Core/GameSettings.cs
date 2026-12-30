@@ -123,6 +123,9 @@ public sealed record GameSettings
     /// <summary>0 = as the map is, 1 = day, 2 = night, 3 = random for each match. The server decides, so that everybody sees the same.</summary>
     public int TimeOfDay { get; init; }
 
+    /// <summary>One of <see cref="WeatherChoice"/>. The server decides, so that everybody sees and hears the same.</summary>
+    public int Weather { get; init; }
+
     /// <summary>0 = never, 1 = where the mode allows it, 2 = also for the dead while a round goes on.</summary>
     public int KillCam { get; init; } = 1;
 
@@ -184,6 +187,7 @@ public sealed record GameSettings
             AirSeconds = Math.Clamp(AirSeconds, 3f, 60f),
             DrownSeconds = Math.Clamp(DrownSeconds, 1f, 60f),
             TimeOfDay = Math.Clamp(TimeOfDay, 0, Core.TimeOfDay.Random),
+            Weather = Math.Clamp(Weather, 0, WeatherChoice.Random),
             KillCam = Math.Clamp(KillCam, 0, 2),
             KillCamSeconds = Math.Clamp(KillCamSeconds, 1f, 8f),
             RespawnSeconds = Math.Clamp(RespawnSeconds, 0f, 60f),

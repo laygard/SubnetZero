@@ -129,6 +129,8 @@
   "preset.random_gravity_help": "Alle 20 Sekunden ändert sich die Schwerkraft.",
   "preset.night": "Nacht",
   "preset.night_help": "Alle Maps bei Mondlicht und Lampen. Bots sehen weniger weit.",
+  "preset.storm": "Gewitter",
+  "preset.storm_help": "Regen, Blitz und Donner auf allen Maps mit Himmel. Bots sehen etwas weniger weit.",
   "preset.chaos": "Chaos: Fallen und Gravitation",
   "preset.headshots": "Nur Kopftreffer",
   "preset.chaos_help": "20 Fallen auf der Map und dazu wechselnde Schwerkraft.",

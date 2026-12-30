@@ -53,6 +53,7 @@ public static class CommonRules
         Rule("gravity", 100, 10, 400, settings => Percent(settings.Movement.Gravity, m_Default.Movement.Gravity), (settings, value) => settings with { Movement = settings.Movement with { Gravity = m_Default.Movement.Gravity * (float)value / 100 } }),
         Rule("gravity_change", m_Default.GravityChangeSeconds, 0, 600, settings => settings.GravityChangeSeconds, (settings, value) => settings with { GravityChangeSeconds = (float)value }),
         Rule("time_of_day", m_Default.TimeOfDay, 0, TimeOfDay.Random, settings => settings.TimeOfDay, (settings, value) => settings with { TimeOfDay = (int)value }, "rules.time_map", "rules.time_day", "rules.time_night", "rules.time_random"),
+        Rule("weather", m_Default.Weather, 0, WeatherChoice.Random, settings => settings.Weather, (settings, value) => settings with { Weather = (int)value }, "rules.weather_map", "rules.weather_dry", "rules.weather_rain", "rules.weather_storm", "rules.weather_random"),
         Rule("kill_cam", m_Default.KillCam, 0, 2, settings => settings.KillCam, (settings, value) => settings with { KillCam = (int)value }, "rules.kill_cam_off", "rules.kill_cam_mode", "rules.kill_cam_always"),
         Rule("kill_cam_time", m_Default.KillCamSeconds, 1, 8, settings => settings.KillCamSeconds, (settings, value) => settings with { KillCamSeconds = (float)value }),
         Rule("mod_speed", m_Default.ModMegabytesPerSecond, 0, 10000, settings => settings.ModMegabytesPerSecond, (settings, value) => settings with { ModMegabytesPerSecond = (float)value }),

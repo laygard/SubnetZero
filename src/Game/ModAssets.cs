@@ -445,7 +445,7 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
     }
 
     /// <summary>Everything of a map that steps and bullets can touch, with its material.</summary>
-    private SurfaceMap SurfacesOf(GameMap map, ReadModelResult? read)
+    private SurfaceMap SurfacesOf(GameMap map, ReadModelResult? read, RainCover cover)
     {
         var result = new SurfaceMap(SurfaceMap.AreaOf(map));
         if (read is null)
@@ -456,6 +456,7 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
         Node3D model = read.Root;
         ForEachSurface(model, (mesh, index, name, _) =>
         {
+            bool isPlant = Foliage.Knows(name);
             if (content.SurfaceOf(name) is not SurfaceKind kind || mesh.Mesh is not ArrayMesh shape || shape.SurfaceGetPrimitiveType(index) != Mesh.PrimitiveType.Triangles)
             {
                 return;
@@ -472,6 +473,10 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
             for (int i = 0; i + 2 < order.Length; i += 3)
             {
                 result.Add(points[order[i]], points[order[i + 1]], points[order[i + 2]], kind, steps);
+                if (!isPlant)
+                {
+                    cover.Add(points[order[i]], points[order[i + 1]], points[order[i + 2]]);
+                }
             }
         });
         return result;
