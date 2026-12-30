@@ -27,6 +27,17 @@ dotnet run --project tools/godot-fix -- --check path/to/GodotSharp.dll
 
 The export does it by itself (`RepairGodotSharp` in `src/Game/SubnetZero.csproj`), for Windows and Linux alike, because both use the same file. `tools/release/pack.sh` refuses to make a package without it.
 
+## Proof
+
+`proof` is a tiny Godot project that provokes the fault. Start it alone, not next to other heavy work. It takes a minute and keeps every core busy.
+
+```sh
+dotnet build tools/godot-fix/proof
+timeout 90 path/to/godot --headless --path tools/godot-fix/proof; echo "exit $?"
+```
+
+The first line says which library runs. `finished` and `exit 0` is good. Anything else is the fault: 134 or 139 is a crash, 124 a hang. In our runs the original failed 3 of 3 times, the repaired one 0 of 3.
+
 ## A new version of Godot
 
 The program only touches files whose checksum it knows and otherwise stops. Look first whether Godot has fixed the fault, then this folder can go. If not, compare `NativeFuncs`, `InteropStructs.cs` and `CustomUnsafe.cs` with 4.8 and add the new checksums in `Program.cs`.

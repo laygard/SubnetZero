@@ -1,0 +1,7 @@
+config_version=5
+[application]
+config/name="race"
+run/main_scene="res://m.tscn"
+config/features=PackedStringArray("4.8","C#")
+[dotnet]
+project/assembly_name="race"
