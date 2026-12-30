@@ -80,7 +80,7 @@ public sealed partial class WallBreaks : Node3D
     public override void _Ready()
     {
         List<Lazy<HoleBuilder.Shape>> shapes = [.. m_Shapes.OrderBy(entry => entry.Key).Select(entry => entry.Value)];
-        Task.Run(() =>
+        BackgroundWork.Start(() =>
         {
             foreach (Lazy<HoleBuilder.Shape> shape in shapes)
             {

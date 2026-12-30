@@ -10,7 +10,7 @@ public static class SharedPictures
 {
     private static Task? m_Task;
 
-    public static Task Prepare() => m_Task ??= Task.Run(() =>
+    public static Task Prepare() => m_Task ??= BackgroundWork.Start(() =>
     {
         foreach (SurfaceKind kind in Enum.GetValues<SurfaceKind>())
         {
