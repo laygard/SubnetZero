@@ -62,6 +62,12 @@ public sealed record MapLight
 
     public IReadOnlyList<MapLamp> Lamps { get; init; } = [];
 
+    /// <summary>
+    /// True for a map that lies almost completely inside of a building. Bounced light is then left out at every quality:
+    /// hardly any of the sun gets in, so it would only make the rooms darker for those with high quality.
+    /// </summary>
+    public bool Indoors { get; init; }
+
     /// <summary>True for a map that takes place at night unless the host wants something else.</summary>
     public bool IsNight { get; init; }
 

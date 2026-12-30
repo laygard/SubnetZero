@@ -102,6 +102,16 @@ def cull(boxes, groups=("map",)):
     print(f"   {before - mesh.triangle_count()} hidden triangles taken away")
 
 
+def drop_empty():
+    """Takes away triangles without any area. Round bodies have them at their poles, and nobody ever sees them."""
+    before = mesh.triangle_count()
+    for piece in mesh.pieces:
+        corners = piece["positions"][piece["faces"]]
+        piece["faces"] = piece["faces"][np.linalg.norm(np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0]), axis=1) > 1e-9]
+    mesh.pieces = [p for p in mesh.pieces if len(p["faces"])]
+    print(f"   {before - mesh.triangle_count()} empty triangles taken away")
+
+
 def warp(amount=0.02, size=4.5, high=0.03, groups=("map",), skip=PLAIN):
     """Nothing in reality is exactly straight. All parts follow the same soft field, so nothing comes apart."""
     for piece in mesh.pieces:

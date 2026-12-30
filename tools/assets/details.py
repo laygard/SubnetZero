@@ -29,6 +29,7 @@ PLANS = {
     "fischerdorf": (75, []),
     "borgo": (75, []),
     "freibad": (55, []),
+    "freight_yard": (75, []),
 }
 
 

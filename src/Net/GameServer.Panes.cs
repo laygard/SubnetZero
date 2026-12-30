@@ -29,9 +29,36 @@ public sealed partial class GameServer
         Vector3 direction = way / length;
         for (int i = 0; i < m_Panes.Panes.Count; i++)
         {
-            if (m_Panes[i] != PaneStage.Broken && m_Panes.Panes[i].Hit(from, direction, length) is (float distance, Vector2 place) && (!inFlight || distance <= length))
+            if (m_Panes[i] != PaneStage.Broken && !m_Map.IsOutside(m_Panes.Panes[i].Center) && m_Panes.Panes[i].Hit(from, direction, length) is (float distance, Vector2 place) && (!inFlight || distance <= length))
             {
                 HurtPane(i, weapon.Damage * MathF.Pow(weapon.DamageKeptPer25m, distance / 25), place, direction);
+            }
+        }
+
+        if (!inFlight && m_Map.IsOutside(to + (direction * 0.1f)))
+        {
+            HurtPaneOutside(weapon, from, direction);
+        }
+    }
+
+    /// <summary>The border is invisible, so a bullet seems to fly on to the houses behind it. Only the first window on its way breaks.</summary>
+    private void HurtPaneOutside(Weapon weapon, Vector3 from, Vector3 direction)
+    {
+        (int index, float nearest, Vector2 spot) = (-1, weapon.Range, default);
+        for (int i = 0; i < m_Panes.Panes.Count; i++)
+        {
+            if (m_Map.IsOutside(m_Panes.Panes[i].Center) && m_Panes.Panes[i].Hit(from, direction, nearest) is (float distance, Vector2 place) && distance < nearest)
+            {
+                (index, nearest, spot) = (i, distance, place);
+            }
+        }
+
+        if (index >= 0 && m_Panes[index] != PaneStage.Broken)
+        {
+            float border = MathF.Max(0, m_Map.ToBorder(from, direction) - 0.1f);
+            if (m_Map.Outskirts.FirstHit(from + (direction * border), direction, nearest - border - 0.12f) is null)
+            {
+                HurtPane(index, weapon.Damage * MathF.Pow(weapon.DamageKeptPer25m, nearest / 25), spot, direction);
             }
         }
     }
@@ -51,7 +78,7 @@ public sealed partial class GameServer
 
             // The wall of the window would stand in the way right in front of the glass.
             Vector3 front = pane.Center + (pane.Normal * (side > 0 ? -0.35f : 0.35f)) - origin;
-            if (m_Map.IsFreeLine(origin, front))
+            if (m_Map.IsOutside(pane.Center) ? m_Map.SeesOutside(origin, pane, pane.Center) : m_Map.IsFreeLine(origin, front))
             {
                 Vector2 place = Vector2.Clamp(pane.ToPane(origin), new Vector2(-0.8f), new Vector2(0.8f));
                 HurtPane(i, damage * MathF.Min(1, (1 - (distance / reach)) * 1.25f), place, distance < 0.05f ? -pane.Normal : way / distance);

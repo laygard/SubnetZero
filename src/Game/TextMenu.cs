@@ -113,6 +113,9 @@ public sealed partial class TextMenu : Control
     /// <summary>The visible text, for automatic tests.</summary>
     public string ShownText => m_Shown;
 
+    /// <summary>The player has chosen something.</summary>
+    public event Action? Used;
+
     public override void _Ready()
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -133,6 +136,7 @@ public sealed partial class TextMenu : Control
         };
         m_Grid.Chosen += item =>
         {
+            Used?.Invoke();
             item.Action?.Invoke();
             Refresh();
         };
@@ -352,6 +356,7 @@ public sealed partial class TextMenu : Control
     {
         if (m_EditDone is null && m_KeyDone is null)
         {
+            Used?.Invoke();
             action();
             Refresh();
         }
@@ -533,6 +538,7 @@ public sealed partial class TextMenu : Control
         Refresh();
         if (digit < m_Actions.Count)
         {
+            Used?.Invoke();
             m_Actions[digit]();
         }
     }

@@ -133,7 +133,8 @@ public sealed partial class WorldView : Node3D
     private double m_NextImpactSound;
 
     /// <summary>Every file that is played here, for automatic tests.</summary>
-    public static IEnumerable<string> Sounds => m_ImpactSounds.Concat(Enum.GetValues<StepKind>().SelectMany(kind => new[] { Footsteps.FilesOf(kind), Footsteps.LandingsOf(kind) })).Append(m_SheetSounds).Append(m_FallSounds).Append(m_Screams).Concat([m_GlassCrackSounds, m_GlassBreakSounds, m_CarGlassSounds, m_GlassStepSounds]).SelectMany(files => files).Concat(WaterSounds.Files);
+    public static IEnumerable<string> Sounds => m_ImpactSounds.Concat(Enum.GetValues<StepKind>().SelectMany(kind => new[] { Footsteps.FilesOf(kind), Footsteps.LandingsOf(kind) })).Append(m_SheetSounds).Append(m_FallSounds).Append(m_Screams).Concat([m_GlassCrackSounds, m_GlassBreakSounds, m_CarGlassSounds, m_GlassStepSounds]).SelectMany(files => files).Concat(WaterSounds.Files)
+        .Concat(m_BreakLooks.Values.SelectMany(look => BreakSounds(look.Sound)));
 
     /// <summary>Read all the time, so changes in the menu are seen at once.</summary>
     public UserSettings Settings { get; set; } = new();
@@ -252,7 +253,7 @@ public sealed partial class WorldView : Node3D
             }
         }
 
-        foreach (string sound in m_BreakLooks.Values.SelectMany(look => look.Sounds).Distinct())
+        foreach (string sound in m_BreakLooks.Values.SelectMany(look => BreakSounds(look.Sound)))
         {
             assets.Sound(sound);
             yield return LoadStep.Next;
@@ -317,6 +318,7 @@ public sealed partial class WorldView : Node3D
     private void AddLight(int quality)
     {
         AddChild(m_Film);
+        AddChild(m_WaterTint);
         m_Environment = new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Sky,
@@ -352,10 +354,11 @@ public sealed partial class WorldView : Node3D
         AddChild(m_Fill);
         // The Compatibility renderer would let both suns shine on everything.
         m_HasViewSun = RenderingServer.GetCurrentRenderingMethod() != "gl_compatibility";
+        m_ViewSun.Visible = m_HasViewSun;
+        AddChild(m_ViewSun);
         if (m_HasViewSun)
         {
             m_Sun.LightCullMask = AllLayers & ~ViewLayer;
-            AddChild(m_ViewSun);
         }
     }
 

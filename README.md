@@ -40,7 +40,7 @@ Up to 32 players, including bots. They fill empty places in tactical, deathmatch
 
 <img src="docs/bilder/maps-en.jpg" alt="Wadi, fishing village at night, Switch, Caravanserai, Lido, Power plant and Arena" width="100%">
 
-In **Switch** you fight as a tiny figure inside of an open network switch, between chips and capacitors. **Wadi** is a white desert town at a dry river, with two sites for tactical. Every map also exists at night. The small test hall is map number eight.
+In **Switch** you fight as a tiny figure inside of an open network switch, between chips and capacitors. **Wadi** is a white desert town at a dry river, with two sites for tactical. **Borgo** is an Italian hill town with a church square, a cellar and a palace yard, **Freight yard** a depot between railway tracks with a signal box and a loading platform. Every map also exists at night. The small test hall is one more map.
 
 Chairs, crates and gas bottles break, plaster crumbles off the walls, and the pool splashes. In prop hunt one of the boxes may be the person next to you. Parked cars give cover, but only behind the engine and the wheels: sheet metal stops nothing. And the fishing village has chickens that want nothing to do with your war.
 

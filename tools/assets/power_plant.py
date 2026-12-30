@@ -17,8 +17,10 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from map_kit import *  # noqa: E402,F403
 from map_kit import decals  # noqa: E402
-from map_finish import Weather, canopy, complete, countryside, far_trees, fractal, landscape, mix  # noqa: E402
+from map_finish import Weather, canopy, complete, countryside, drop_empty, far_trees, fractal, landscape, mix  # noqa: E402
 import map_outskirts as out  # noqa: E402
+import stones  # noqa: E402
+from power_plant_rooms import ROOMS, inside  # noqa: E402
 from plants import tree  # noqa: E402
 
 
@@ -1351,15 +1353,20 @@ def cover(center, low, high, kind):
 
 def build(data):
     boxes = []
-    for entry in data["boxes"]:
+    for entry in data["boxes"] + [{"center": (room.low + room.high) / 2, "size": room.high - room.low, "material": "base:building"} for room in ROOMS]:
         center, size = np.array(entry["center"], dtype=float), np.array(entry["size"], dtype=float)
         kind = entry["material"].split(":")[1]
         boxes.append((center - size / 2, center + size / 2, "border" if kind == "wall" else kind))
+    # The outside of a building with a room is built as if it was closed, see power_plant_rooms.py.
+    count = len(data["boxes"])
+    parts, closed = boxes[:count], boxes[count:]
+    boxes = [box for box in parts if not any(room.holds(*box[:2]) for room in ROOMS)]
+    boxes[5:5] = closed
     floor()
     floor_details(boxes)
     platforms = []
-    for (low, high, kind), entry in zip(boxes, data["boxes"]):
-        center = entry["center"]
+    for low, high, kind in boxes:
+        center = (low + high) / 2
         if kind == "border":
             side = ("-x" if center[0] < 0 else "+x") if abs(center[0]) > 30 else ("-z" if center[2] < 0 else "+z")
             {"-x": west_border, "+x": east_border, "+z": south_border, "-z": north_border}[side](out.Edge(side, SIZE))
@@ -1408,7 +1415,7 @@ def build(data):
     damage(boxes)
     turbine_hall()
     surroundings()
-    return boxes
+    return boxes, parts
 
 
 # ---------- Traces of weather ----------
@@ -1440,11 +1447,15 @@ def main():
     samples = int(sys.argv[3]) if len(sys.argv) > 3 else 48
     with open(source, encoding="utf-8") as file:
         data = json.load(file)
-    boxes = build(data)
-    weather(boxes)
+    stones.SAVING = True
+    closed, boxes = build(data)
+    weather(closed)
+    inside()
+    drop_empty()
+    mesh.weld = True
     import bpy  # noqa: F401
-    check([(low, high, "wall" if kind == "border" else kind) for low, high, kind in boxes])
-    complete(boxes, samples, large=1.36, narrow=8.0, amount=0.008, high=0.012)
+    check([(low, high, "wall" if kind == "border" else kind) for low, high, kind in boxes], ground=lambda x, z: np.zeros(np.shape(x)))
+    complete(boxes, samples, large=1.45, narrow=8.0, amount=0.008, high=0.012)
     split_groups()
     from map_plan import pictures
     mesh.write(target, materials(), pictures())

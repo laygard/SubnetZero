@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using SubnetZero.Core;
 
@@ -7,15 +8,18 @@ namespace SubnetZero.Game;
 /// <summary>Walls that explosions open.</summary>
 public sealed partial class WorldView
 {
-    private static readonly Dictionary<BreachKind, (string[] Sounds, Color Dust, SurfaceKind Surface)> m_BreakLooks = new()
+    private static readonly Dictionary<BreachKind, (string Sound, Color Dust, SurfaceKind Surface)> m_BreakLooks = new()
     {
-        [BreachKind.Concrete] = (["base:assets/sounds/break_ceramic.wav", "base:assets/sounds/explosion_3.wav"], new Color(0.62f, 0.6f, 0.56f), SurfaceKind.Concrete),
-        [BreachKind.Brick] = (["base:assets/sounds/break_ceramic.wav", "base:assets/sounds/explosion_3.wav"], new Color(0.66f, 0.55f, 0.47f), SurfaceKind.Concrete),
-        [BreachKind.Sheet] = (["base:assets/sounds/break_metal.wav"], new Color(0.45f, 0.45f, 0.45f), SurfaceKind.Metal),
-        [BreachKind.Wood] = (["base:assets/sounds/break_wood.wav"], new Color(0.62f, 0.52f, 0.4f), SurfaceKind.Wood),
+        [BreachKind.Concrete] = ("concrete", new Color(0.62f, 0.6f, 0.56f), SurfaceKind.Concrete),
+        [BreachKind.Brick] = ("brick", new Color(0.66f, 0.55f, 0.47f), SurfaceKind.Concrete),
+        [BreachKind.Sheet] = ("sheet", new Color(0.45f, 0.45f, 0.45f), SurfaceKind.Metal),
+        [BreachKind.Wood] = ("wood", new Color(0.62f, 0.52f, 0.4f), SurfaceKind.Wood),
     };
 
     private WallBreaks? m_Breaks;
+
+    /// <summary>Three takes of a hole, and at the end the one where the wall only gets cracks.</summary>
+    private static string[] BreakSounds(string wall) => [.. new[] { "1", "2", "3", "crack" }.Select(take => $"base:assets/sounds/wall_{wall}_{take}.ogg")];
 
     /// <summary>A wall breaks right now. <see cref="ShowWalls"/> changes the wall itself.</summary>
     public void BreakWall(GameMap map, int index, bool open, Vector3 direction)
@@ -27,13 +31,9 @@ public sealed partial class WorldView
 
         Breach breach = map.Breaches[index];
         m_Breaks.Push(index, direction);
-        (string[] sounds, Color dust, SurfaceKind surface) = m_BreakLooks[breach.Kind];
+        (string name, Color dust, SurfaceKind surface) = m_BreakLooks[breach.Kind];
         Vector3 middle = ToGodot(breach.Center);
-        foreach (string sound in sounds)
-        {
-            PlayAny([sound], middle, open ? 60 : 35);
-        }
-
+        PlayAny(open ? BreakSounds(name)[..^1] : BreakSounds(name)[^1..], middle, open ? 60 : 35);
         m_Impacts.ShowBreak(middle, direction, (float)breach.HalfSize.X * (open ? 0.8f : 0.3f), surface, dust, open);
     }
 

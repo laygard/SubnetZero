@@ -61,6 +61,9 @@ internal static class PaneTests
             Check.That(ReferenceEquals(map.Panes, map.WithStages([1]).Panes), $"{map.Id}: the same glass with a hole in a wall");
         }
 
+        Check.That(TestMatch.BaseContent.Maps["base:arena"].Panes.Count > 300, "windows of the houses around the arena");
+        Check.That(TestMatch.BaseContent.Maps["base:borgo"].Panes.Count > 300, "windows of Borgo");
+        Check.That(TestMatch.BaseContent.Maps["base:pegelturm"].Panes.Count > 300, "glass bricks of the tower");
         Check.That(TestMatch.BaseContent.Maps["base:power_plant"].Panes.Count > 300, "windows of the power plant");
         Check.That(TestMatch.BaseContent.Maps["base:fischerdorf"].Panes.Count > 80, "windows of the village");
         Check.That(TestMatch.BaseContent.Maps["base:wadi"].Panes.Count > 40, "windows of Wadi");
@@ -118,5 +121,42 @@ internal static class PaneTests
         }
 
         throw new InvalidOperationException("no window to stand in front of");
+    }
+
+    [Test]
+    public static void ABulletBreaksAWindowBeyondTheBorder()
+    {
+        using var match = new TestMatch(new GameSettings { MapId = "base:arena", SpawnProtectionSeconds = 0 });
+        TestPlayer player = match.Join("A");
+        GameMap map = player.Client.Map;
+        match.Run(1);
+        IScriptPlayer own = ((IScriptWorld)match.Server).Players[0];
+        Vector3 feet = map.Spawns[0].Position, eye = feet + new Vector3(0, 1.8f - PlayerState.EyeBelowTop, 0);
+        int[] seen = [.. Enumerable.Range(0, map.Panes.Count).Where(i => map.IsOutside(map.Panes[i].Center) && map.SeesOutside(eye, map.Panes[i], map.Panes[i].Center))];
+        Check.That(seen.Length > 0 && seen.Length < map.Panes.Count, $"some are hidden: {seen.Length} of {map.Panes.Count}");
+        int index = seen.MinBy(i => (map.Panes[i].Center - eye).Length());
+        Vector3 way = Vector3.Normalize(map.Panes[index].Center - eye);
+        own.Position = feet;
+        own.Give("base:rifle_allround");
+        player.Slot = 1;
+        player.Yaw = MathF.Atan2(-way.X, -way.Z);
+        player.Pitch = MathF.Asin(way.Y);
+        match.Run(2);
+        player.Buttons = InputButtons.Fire;
+        match.Run(1.5);
+        Check.That(player.Client.Panes[index] != PaneStage.Whole, $"window {index} at {map.Panes[index].Center}");
+        Check.That(Enumerable.Range(0, map.Panes.Count).All(i => player.Client.Panes[i] == PaneStage.Whole || seen.Contains(i)), "nothing that is hidden");
+    }
+
+    [Test]
+    public static void HousesBeyondTheBorderStopABullet()
+    {
+        var outskirts = new Outskirts();
+        Vector3 low = new(-100), high = new(100);
+        outskirts.Add(new(10, 0, -5), new(10, 6, -5), new(10, 0, 5), low, high);
+        Check.That(outskirts.FirstHit(new(-20, 1, -3), Vector3.UnitX, 50) is ( > 29.9f and < 30.1f, { X: < -0.99f }), "a wall far away");
+        Check.That(outskirts.FirstHit(new(-20, 1, -3), Vector3.UnitX, 29) is null, "too far");
+        Check.That(outskirts.FirstHit(new(-20, 5, 4), Vector3.UnitX, 50) is null, "past its edge");
+        Check.That(outskirts.FirstHit(new(0, 1, -13), Vector3.Normalize(new(1, 0, 1)), 50) is ( > 14 and < 14.3f, _), "across the columns");
     }
 }

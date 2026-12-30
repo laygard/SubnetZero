@@ -165,6 +165,15 @@ Auf der Map **Pegelturm** läuft der Turm eines Stausees voll. Eine Minute lang 
 - Kugeln verlieren unter Wasser schnell ihre Kraft, und Feuer geht aus. Wer in den Schacht fällt, landet im Wasser weich.
 - Der Host kann das Wasser abschalten, sein Tempo ändern und die Luft kürzer oder länger machen.
 
+### Gebäude, in die man gehen kann
+
+- **Kraftwerk:** Leitstand mit Obergeschoss, Maschinenhalle mit Galerie, Kesselhaus
+- **Fischerdorf:** Treppenhaus von der Gasse hinauf zum Kirchplatz, Kirche, dazu Wirtshaus, Bäckerei und Bootsschuppen
+- **Karawanserei:** Weberei, Lagerhaus, dazu Stall, Teehaus und Töpferei
+- **Wadi:** Färberei zwischen Straße und Gasse, dazu Keller und Lager
+
+Offene Türen zeigen dir, wo es hineingeht. Durch die Scheiben kannst du schießen und springen.
+
 ### Wände sprengen und durch Holz schießen
 
 - An vielen Stellen brechen Wände und manche Decken durch Explosionen auf: erst Risse und ein Guckloch, dann ein Durchgang. Blech und Holz halten weniger aus als Beton. In der nächsten Runde ist alles wieder ganz.
