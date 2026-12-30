@@ -794,10 +794,10 @@ def ends():
         for a in np.arange(p + 1.6, q - 1, 2.0):
             place = face.point(a, 0, 0.75)
             ground("gravel", place[0], place[2], 1.8, 1.1, 90, 0, (232, 218, 194), sheet="scars")
-    edges.picket_fence(*across(-1, -21, -12.5), 1.15, 0, tint=(206, 184, 156), missing=0.12, broken=0.14, paint=(104, 146, 184))
+    edges.picket_fence(*across(-1, -21, -12.5), 1.15, 0, tint=(180, 166, 146), missing=0.12, broken=0.14, paint=(112, 164, 214), wood=kit.BOARDS)
     edges.rails(*across(-1, 10, 19.8), 1.1, 0, (186, 158, 126), (0.42, 0.9), broken=(2,), radius=0.06)
     edges.wire_fence(*across(-1, 20.1, 32), 1.7, RIVER, torn=(1, 3), tint=(136, 112, 92))
-    edges.picket_fence(*across(1, -20.6, -12.5), 1.15, 0, tint=(206, 184, 156), missing=0.1, broken=0.14, paint=(104, 146, 184))
+    edges.picket_fence(*across(1, -20.6, -12.5), 1.15, 0, tint=(180, 166, 146), missing=0.1, broken=0.14, paint=(112, 164, 214), wood=kit.BOARDS)
     edges.wire_fence(*across(1, 10, 19.8), 1.6, 0, torn=(2,), tint=(120, 134, 142), plinth=0.22)
     road_block(-1, -6, 2.5)
     road_block(1, -7.5, 1.5)

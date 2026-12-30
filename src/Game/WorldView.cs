@@ -176,8 +176,8 @@ public sealed partial class WorldView : Node3D
     public static double WeightOf(GameMap map) => (map.Boxes.Count(box => box.Visible) * WeightPerBox) + WeightOfModel;
 
     /// <summary>Replaces the old map, one step after the other.</summary>
-    /// <param name="quality">0 = low, 1 = medium, 2 = high, 3 = ultra. Only changes effects, never what can be seen.</param>
-    public IEnumerable<LoadStep> Build(GameMap map, ModAssets assets, ModAssets.MapModel model, int quality, LoadingJob job)
+    /// <param name="graphics">Only changes effects, never what can be seen.</param>
+    public IEnumerable<LoadStep> Build(GameMap map, ModAssets assets, ModAssets.MapModel model, GraphicsChoice graphics, LoadingJob job)
     {
         m_Assets = assets;
         m_GameMap = map;
@@ -190,15 +190,20 @@ public sealed partial class WorldView : Node3D
         AddChild(m_Map);
         if (m_Environment is null)
         {
-            AddLight(quality);
+            AddLight(graphics);
         }
 
         SetLight(map.Light);
+        m_RoomLamps.Clear();
         foreach (MapLamp lamp in map.Light.Lamps)
         {
             // The same at every quality, nobody may see less in a room than others.
-            m_Map.AddChild(CreateLamp(new Vector3(lamp.Position[0], lamp.Position[1], lamp.Position[2]), lamp.Color, lamp.Energy, lamp.Range));
+            OmniLight3D light = CreateLamp(new Vector3(lamp.Position[0], lamp.Position[1], lamp.Position[2]), lamp.Color, lamp.Energy, lamp.Range);
+            m_Map.AddChild(light);
+            m_RoomLamps.Add(light);
         }
+
+        SetLampShadows(m_Graphics[GraphicsParts.Shadows]);
 
         yield return LoadStep.Next;
         foreach (MapBox box in map.Boxes)
@@ -250,9 +255,14 @@ public sealed partial class WorldView : Node3D
         if (map.Lawn is MapLawn lawn && Sown.Count > 0 && !AutoTest.Switch("--no-grass"))
         {
             m_Map.AddChild(m_Grass = assets.Grass(lawn, Sown));
-            m_Grass.SetQuality(quality);
+            m_Grass.SetLevel(graphics[GraphicsParts.Grass]);
             Sown = [];
             yield return LoadStep.Next;
+        }
+
+        if (map.Forest is MapForest forest)
+        {
+            m_Map.AddChild(assets.Forest(forest));
         }
 
         const int detailsPerStep = 40;
@@ -262,6 +272,7 @@ public sealed partial class WorldView : Node3D
             if (assets.Detail(map.Details[i]) is Node3D detail)
             {
                 m_Map.AddChild(detail);
+                LetLightOut(detail);
             }
 
             if (i % detailsPerStep == detailsPerStep - 1)
@@ -332,7 +343,7 @@ public sealed partial class WorldView : Node3D
     }
 
     /// <summary>Light that is calculated live, so maps from mods look right without any preparation in the editor.</summary>
-    private void AddLight(int quality)
+    private void AddLight(GraphicsChoice graphics)
     {
         AddChild(m_Film);
         AddChild(m_WaterTint);
@@ -366,7 +377,7 @@ public sealed partial class WorldView : Node3D
             VolumetricFogGIInject = 0.6f,
             VolumetricFogSkyAffect = 0,
         };
-        SetQuality(quality);
+        SetGraphics(graphics);
         AddChild(new WorldEnvironment { Environment = m_Environment });
         AddChild(m_Sun);
         AddChild(m_Fill);
@@ -413,65 +424,98 @@ public sealed partial class WorldView : Node3D
         SetBouncedLight();
     }
 
-    public void SetQuality(int quality)
+    public void SetGraphics(GraphicsChoice graphics)
     {
-        if (m_Environment is not null)
+        if (m_Environment is null)
         {
-            WorldSurface.SetQuality(quality);
-            m_Grass?.SetQuality(quality);
-            m_Film.Visible = quality >= 1;
-            RenderingServer.DirectionalSoftShadowFilterSetQuality(quality switch
+            return;
+        }
+
+        m_Graphics = graphics;
+        WorldSurface.SetQuality(graphics[GraphicsParts.Surfaces]);
+        m_Grass?.SetLevel(graphics[GraphicsParts.Grass]);
+        m_Film.Visible = graphics[GraphicsParts.Film] > 0;
+        m_Environment.SsaoEnabled = graphics[GraphicsParts.Corners] > 0;
+        m_Environment.GlowEnabled = graphics[GraphicsParts.Glow] > 0;
+        m_Environment.SsilEnabled = graphics[GraphicsParts.NearLight] > 0;
+        SetBouncedLight();
+        m_Environment.SsrEnabled = graphics[GraphicsParts.Reflections] > 0;
+        m_Environment.VolumetricFogEnabled = graphics[GraphicsParts.Haze] > 0;
+        SetShadows(graphics[GraphicsParts.Shadows], graphics[GraphicsParts.ShadowReach]);
+        SetLampShadows(graphics[GraphicsParts.Shadows]);
+        SetFineness(graphics);
+        if (GetViewport() is Viewport viewport)
+        {
+            SetResolution(viewport, graphics);
+            viewport.AnisotropicFilteringLevel = graphics[GraphicsParts.Filter] switch
             {
-                0 => RenderingServer.ShadowQuality.SoftVeryLow, 1 => RenderingServer.ShadowQuality.SoftMedium, 2 => RenderingServer.ShadowQuality.SoftHigh, _ => RenderingServer.ShadowQuality.SoftUltra,
-            });
-            m_Environment.SsaoEnabled = quality >= 1;
-            m_Environment.GlowEnabled = quality >= 1;
-            m_Environment.SsilEnabled = quality >= 2;
-            m_Quality = quality;
-            SetBouncedLight();
-            m_Environment.SsrEnabled = quality >= 2;
-            m_Environment.VolumetricFogEnabled = quality >= 2;
-            SetShadows(quality);
-            SetFineness(quality >= 3);
-            if (GetViewport() is Viewport viewport)
-            {
-                viewport.ScreenSpaceAA = quality == 0 ? Viewport.ScreenSpaceAAEnum.Disabled : Viewport.ScreenSpaceAAEnum.Smaa;
-                viewport.AnisotropicFilteringLevel = quality >= 3 ? Viewport.AnisotropicFiltering.Anisotropy16X : Viewport.AnisotropicFiltering.Anisotropy4X;
-                viewport.UseDebanding = quality >= 1;
-                viewport.Msaa3D = quality switch { 0 => Viewport.Msaa.Disabled, 1 => Viewport.Msaa.Msaa2X, _ => Viewport.Msaa.Msaa4X };
-            }
+                0 => Viewport.AnisotropicFiltering.Anisotropy2X, 1 => Viewport.AnisotropicFiltering.Anisotropy4X, 2 => Viewport.AnisotropicFiltering.Anisotropy8X, _ => Viewport.AnisotropicFiltering.Anisotropy16X,
+            };
+            viewport.UseDebanding = graphics[GraphicsParts.Film] > 0;
+            // Size in pixels of the mistake a simpler shape may make. 1 is what the engine does by itself.
+            viewport.MeshLodThreshold = graphics[GraphicsParts.Shapes] switch { 0 => 4, 1 => 2, _ => 1 };
         }
     }
 
+    /// <summary>Whether everything runs here. The simpler renderers of the engine have neither FSR nor reflections nor bounced light.</summary>
+    public static bool HasEverything => RenderingServer.GetCurrentRenderingMethod() == "forward_plus";
+
     /// <summary>
-    /// What only the highest level has: reflections, corners and bounced light in full resolution and with more rays. The same light as
+    /// How many pixels are calculated and what makes a full picture out of them. FSR 1 only looks at the picture as it is, FSR 2 at the
+    /// ones before as well. Menus and the display always have the full resolution.
+    /// </summary>
+    private static void SetResolution(Viewport viewport, GraphicsChoice graphics)
+    {
+        int upscaling = HasEverything ? graphics[GraphicsParts.Upscaling] : 0;
+        bool smoothsItself = HasEverything && graphics.SmoothsItself;
+        viewport.Scaling3DMode = upscaling switch { 0 => Viewport.Scaling3DModeEnum.Bilinear, 1 => Viewport.Scaling3DModeEnum.Fsr, _ => Viewport.Scaling3DModeEnum.Fsr2 };
+        viewport.Scaling3DScale = upscaling == 0 ? 1 : GraphicsParts.ScaleOf(graphics[GraphicsParts.Scale]);
+        // 0 is the sharpest, and every whole number halves it.
+        viewport.FsrSharpness = graphics[GraphicsParts.Sharpness] switch { 0 => 1.6f, 1 => 0.8f, _ => 0.2f };
+        int edges = smoothsItself ? 0 : graphics[GraphicsParts.Edges];
+        viewport.ScreenSpaceAA = edges == 0 ? Viewport.ScreenSpaceAAEnum.Disabled : Viewport.ScreenSpaceAAEnum.Smaa;
+        // FSR 2 only needs help with what is thinner than a pixel.
+        int samples = smoothsItself && graphics.CanSampleWires && graphics[GraphicsParts.Wires] > 0 ? graphics[GraphicsParts.Wires] + 1 : edges;
+        viewport.Msaa3D = samples switch { 2 => Viewport.Msaa.Msaa2X, 3 => Viewport.Msaa.Msaa4X, 4 => Viewport.Msaa.Msaa8X, _ => Viewport.Msaa.Disabled };
+    }
+
+    /// <summary>
+    /// The finest levels: reflections, corners and bounced light in full resolution and with more rays. The same light as
     /// on the level below, only cleaner, so nobody sees more with it. The other values are the usual ones of Godot.
     /// </summary>
-    private void SetFineness(bool ultra)
+    private void SetFineness(GraphicsChoice graphics)
     {
-        RenderingServer.EnvironmentSetSsrHalfSize(!ultra);
-        m_Environment!.SsrMaxSteps = ultra ? 128 : 48;
-        RenderingServer.EnvironmentSetSsaoQuality(ultra ? RenderingServer.EnvironmentSsaoQuality.High : RenderingServer.EnvironmentSsaoQuality.Medium, !ultra, 0.5f, 2, 50, 300);
-        RenderingServer.EnvironmentSetSsilQuality(ultra ? RenderingServer.EnvironmentSsilQuality.High : RenderingServer.EnvironmentSsilQuality.Medium, !ultra, 0.5f, 4, 50, 300);
-        RenderingServer.EnvironmentSetSdfgiRayCount(ultra ? RenderingServer.EnvironmentSdfgiRayCount.Count64 : RenderingServer.EnvironmentSdfgiRayCount.Count16);
+        bool reflections = graphics[GraphicsParts.Reflections] >= 2;
+        RenderingServer.EnvironmentSetSsrHalfSize(!reflections);
+        m_Environment!.SsrMaxSteps = reflections ? 128 : 48;
+        bool corners = graphics[GraphicsParts.Corners] >= 2;
+        RenderingServer.EnvironmentSetSsaoQuality(corners ? RenderingServer.EnvironmentSsaoQuality.High : RenderingServer.EnvironmentSsaoQuality.Medium, !corners, 0.5f, 2, 50, 300);
+        bool nearLight = graphics[GraphicsParts.NearLight] >= 2;
+        RenderingServer.EnvironmentSetSsilQuality(nearLight ? RenderingServer.EnvironmentSsilQuality.High : RenderingServer.EnvironmentSsilQuality.Medium, !nearLight, 0.5f, 4, 50, 300);
+        RenderingServer.EnvironmentSetSdfgiRayCount(graphics[GraphicsParts.BouncedLight] >= 2 ? RenderingServer.EnvironmentSdfgiRayCount.Count64 : RenderingServer.EnvironmentSdfgiRayCount.Count16);
         // Finer pictures of the fog between the camera and the end of it
-        RenderingServer.EnvironmentSetVolumetricFogVolumeSize(ultra ? 128 : 64, ultra ? 96 : 64);
+        bool haze = graphics[GraphicsParts.Haze] >= 2;
+        RenderingServer.EnvironmentSetVolumetricFogVolumeSize(haze ? 128 : 64, haze ? 96 : 64);
     }
 
     /// <summary>
     /// No visible changes while walking: the shadows reach over the whole map, each stage fades into the next one,
     /// and what is left at the end fades away slowly.
     /// </summary>
-    private void SetShadows(int quality)
+    private void SetShadows(int sharpness, int reach)
     {
-        m_Sun.DirectionalShadowMaxDistance = quality switch { 0 => 70, 1 => 120, _ => 160 };
-        m_Sun.DirectionalShadowMode = quality == 0 ? DirectionalLight3D.ShadowMode.Parallel2Splits : DirectionalLight3D.ShadowMode.Parallel4Splits;
-        // The first stages end at about 9, 24 and 58 m, so that near shadows are as sharp as before.
+        RenderingServer.DirectionalSoftShadowFilterSetQuality(sharpness switch
+        {
+            0 => RenderingServer.ShadowQuality.SoftVeryLow, 1 => RenderingServer.ShadowQuality.SoftMedium, 2 => RenderingServer.ShadowQuality.SoftHigh, _ => RenderingServer.ShadowQuality.SoftUltra,
+        });
+        m_Sun.DirectionalShadowMaxDistance = reach switch { 0 => 70, 1 => 120, _ => 160 };
+        m_Sun.DirectionalShadowMode = sharpness == 0 ? DirectionalLight3D.ShadowMode.Parallel2Splits : DirectionalLight3D.ShadowMode.Parallel4Splits;
+        // The first stages end at about 9, 24 and 58 m, so that near shadows are as sharp as before. With only two stages the first one takes more.
         (m_Sun.DirectionalShadowSplit1, m_Sun.DirectionalShadowSplit2, m_Sun.DirectionalShadowSplit3) =
-            quality switch { 0 => (0.22f, 0.5f, 0.8f), 1 => (0.075f, 0.2f, 0.48f), _ => (0.06f, 0.16f, 0.4f) };
+            sharpness == 0 ? (0.22f, 0.5f, 0.8f) : reach switch { 0 => (0.13f, 0.34f, 0.7f), 1 => (0.075f, 0.2f, 0.48f), _ => (0.06f, 0.16f, 0.4f) };
         m_Sun.DirectionalShadowBlendSplits = true;
         m_Sun.DirectionalShadowFadeStart = 0.6f;
-        RenderingServer.DirectionalShadowAtlasSetSize(quality switch { 0 => 2048, 1 => 4096, _ => 8192 }, false);
+        RenderingServer.DirectionalShadowAtlasSetSize(sharpness switch { 0 => 2048, 1 => 4096, _ => 8192 }, false);
         if (m_Environment is not null)
         {
             // Bounced light is calculated in boxes around the camera that jump along with it. More and larger boxes move the

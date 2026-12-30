@@ -100,18 +100,8 @@ public static class GlassMaterials
 
         """;
 
-    private const string RoomCode = """
-        shader_type spatial;
-        render_mode specular_disabled;
-
-        """ + RoomPart + """
-        void vertex() {
-            place = VERTEX;
-            eye = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
-            walls = CUSTOM0;
-            look = CUSTOM1;
-        }
-
+    /// <summary>What one sees through a hole.</summary>
+    private const string RoomLook = """
         void fragment() {
             vec3 albedo;
             vec3 shine;
@@ -129,24 +119,11 @@ public static class GlassMaterials
         }
         """;
 
-    /// <summary>
-    /// A window as one sees it from the street: the sky and the houses in the glass, more of them from the side, the dark room
-    /// behind it, dirt in the corners and streaks of rain. No pane is quite flat, so the reflection bends a little.
-    /// </summary>
-    private const string WindowCode = """
-        shader_type spatial;
-
-        """ + RoomPart + """
+    /// <summary>Size and room of a sheet, from the place where it is drawn.</summary>
+    private const string SheetPart = """
         uniform float lamp = 0.0;
         varying flat vec2 size;
         varying flat vec2 number;
-        varying float grime;
-
-        float soft(vec2 p) {
-            vec2 f = fract(p);
-            f = f * f * (3.0 - 2.0 * f);
-            return mix(mix(noise(p), noise(p + vec2(1.0, 0.0)), f.x), mix(noise(p + vec2(0.0, 1.0)), noise(p + vec2(1.0, 1.0)), f.x), f.y);
-        }
 
         void vertex() {
             vec3 right = normalize(MODEL_MATRIX[0].xyz), up = normalize(MODEL_MATRIX[1].xyz), front = normalize(MODEL_MATRIX[2].xyz);
@@ -169,6 +146,45 @@ public static class GlassMaterials
             walls = vec4(min(low, -size - 0.08), max(low + vec2(ROOM_WIDTH, ROOM_HEIGHT), size + 0.08));
             look = vec4(3.0 + luck * 1.5, luck, 0.8, lamp);
         #endif
+        }
+
+        """;
+
+    /// <summary>A window that is gone from the start.</summary>
+    private const string HoleCode = """
+        shader_type spatial;
+        render_mode specular_disabled;
+
+        """ + RoomPart + SheetPart + RoomLook;
+
+    private const string RoomCode = """
+        shader_type spatial;
+        render_mode specular_disabled;
+
+        """ + RoomPart + """
+        void vertex() {
+            place = VERTEX;
+            eye = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
+            walls = CUSTOM0;
+            look = CUSTOM1;
+        }
+
+        """ + RoomLook;
+
+    /// <summary>
+    /// A window as one sees it from the street: the sky and the houses in the glass, more of them from the side, the dark room
+    /// behind it, dirt in the corners and streaks of rain. No pane is quite flat, so the reflection bends a little.
+    /// </summary>
+    private const string WindowCode = """
+        shader_type spatial;
+
+        """ + RoomPart + SheetPart + """
+        varying float grime;
+
+        float soft(vec2 p) {
+            vec2 f = fract(p);
+            f = f * f * (3.0 - 2.0 * f);
+            return mix(mix(noise(p), noise(p + vec2(1.0, 0.0)), f.x), mix(noise(p + vec2(0.0, 1.0)), noise(p + vec2(1.0, 1.0)), f.x), f.y);
         }
 
         void fragment() {
@@ -247,7 +263,7 @@ public static class GlassMaterials
         if (!m_Sheets.TryGetValue((name, cracked), out ShaderMaterial? result))
         {
             string code = name == Core.PaneFinder.Daylight ? BrickCode : WindowCode;
-            code = code.Replace("ROOM_WIDTH", GlassPanes.RoomWidth.ToString("0.0##", System.Globalization.CultureInfo.InvariantCulture)).Replace("ROOM_HEIGHT", GlassPanes.RoomHeight.ToString("0.0##", System.Globalization.CultureInfo.InvariantCulture));
+            code = WithRoom(code);
             result = new ShaderMaterial { Shader = new Shader { Code = cracked ? code.Replace("shader_type spatial;", "shader_type spatial;\n#define CRACKED") : code } };
             result.SetShaderParameter("lamp", name == Core.PaneFinder.Lit ? 1 : 0);
             m_Sheets[(name, cracked)] = result;
@@ -256,8 +272,11 @@ public static class GlassMaterials
         return result;
     }
 
+    private static string WithRoom(string code) => code.Replace("ROOM_WIDTH", GlassPanes.RoomWidth.ToString("0.0##", System.Globalization.CultureInfo.InvariantCulture)).Replace("ROOM_HEIGHT", GlassPanes.RoomHeight.ToString("0.0##", System.Globalization.CultureInfo.InvariantCulture));
+
     private static Shader? m_ShardShader;
     private static ShaderMaterial? m_Room;
+    private static ShaderMaterial? m_Hole;
     private static StandardMaterial3D? m_Cracks;
     private static ShaderMaterial? m_Teeth;
 
@@ -265,6 +284,9 @@ public static class GlassMaterials
     public static ShaderMaterial CreateShards() => new() { Shader = m_ShardShader ??= new Shader { Code = ShardCode } };
 
     public static ShaderMaterial Room => m_Room ??= new ShaderMaterial { Shader = new Shader { Code = RoomCode } };
+
+    /// <summary>The same room for a sheet that brings only its place and size with it.</summary>
+    public static ShaderMaterial Hole => m_Hole ??= new ShaderMaterial { Shader = new Shader { Code = WithRoom(HoleCode) } };
 
     /// <summary>White lines and crushed glass. The strength is the alpha of the corners.</summary>
     public static StandardMaterial3D Cracks => m_Cracks ??= new StandardMaterial3D

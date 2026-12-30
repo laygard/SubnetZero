@@ -14,11 +14,40 @@ import numpy as np
 import decals
 import leaf_sheet
 import map_kit as kit
+import plants
 import scenery
 from map_kit import mesh
 
 CELL, HALF, TALL = 0.5, 0.4, 1.8
 RUN = 5.5  # meters per second
+# Rows of the pictures of far trees: first those with leaves, then those with needles
+LEAFY, CONIFERS = 2, 2
+
+
+def forest(trees):
+    """Trees far away as rows of numbers: x, y, z, size, kind, yaw, number of the tint. Kinds are the rows of the sheet of photo_far_trees.py."""
+    tints = sorted({tint for *_, tint in trees})
+    rows = []
+    for x, y, z, size, conifer, tint in trees:
+        own = plants.own_numbers(x, z, 10)
+        # Pines are slender and grow far above the trees with leaves.
+        size *= 1.6 if conifer else 1
+        kind = LEAFY + int(own.integers(0, CONIFERS)) if conifer else int(own.integers(0, LEAFY))
+        rows.append(json.dumps([round(float(x), 1), round(float(y), 1), round(float(z), 1), round(float(size), 1), kind, int(own.integers(0, 360)), tints.index(tint)]))
+    lines = ",\n".join("    " + ", ".join(rows[i:i + 6]) for i in range(0, len(rows), 6))
+    names = json.dumps(["#%02x%02x%02x" % tint for tint in tints])
+    return f'  "forest": {{"look": "base:far_trees", "tints": {names}, "trees": [\n{lines}\n  ]}}'
+
+
+def put_forest(path):
+    """For maps whose file is written by hand: puts the trees into it, in place of the old ones."""
+    with open(path, encoding="utf-8") as file:
+        text = file.read()
+    text = re.sub(r'^  "forest": \{.*?^  \]\},\n', "", text, flags=re.MULTILINE | re.DOTALL)
+    text = text.replace('  "boxes": [', forest(plants.FOREST) + ',\n  "boxes": [', 1)
+    json.loads(text)
+    with open(path, "w", encoding="utf-8", newline="\n") as file:
+        file.write(text)
 
 
 class Plan:
@@ -226,6 +255,8 @@ class Plan:
             scene = re.search(r'^  "scenery": \[\n.*?^  \],$', old, re.MULTILINE | re.DOTALL)
             kept = {"scenery": scene and scene.group(0), "breaches": breaches and breaches.group(0).rstrip(","), "light": light and light.group(0).rstrip(","), "looks": looks and looks.group(0).rstrip(","), "overlays": overlays and overlays.group(0), "details": details and details.group(0), "decor": decor and decor.group(0)}
         text = self.text()
+        if plants.FOREST:
+            text = text.replace('  "boxes": [', forest(plants.FOREST) + ',\n  "boxes": [', 1)
         # The one that is put in last stands first.
         if kept.get("details"):
             text = text.replace('  "boxes": [', kept["details"] + ',\n  "boxes": [', 1)
@@ -271,6 +302,8 @@ class Plan:
         kit.split_groups(self.size)
         target = os.path.join(folder, "assets", "maps", f"{self.name}.glb")
         mesh.write(target, {**kit.materials(), **self.materials}, pictures() + self.pictures)
+        import rounder
+        rounder.finish_map(target)
         print(target, mesh.triangle_count(), "triangles,", round(os.path.getsize(target) / 1e6, 1), "MB,", len({p["material"] for p in mesh.pieces}), "materials,", len(self.boxes), "boxes")
 
 

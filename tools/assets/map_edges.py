@@ -102,7 +102,7 @@ def picket_fence(a, b, height=1.0, y=0.0, tint=(214, 190, 158), missing=0.08, br
 
     def plank(foot, along, wide, long, thick, tone, point=0.0, stuff=WOOD):
         """Board that starts at the middle of its lower end."""
-        side = np.cross(along, front)
+        side, first = np.cross(along, front), len(mesh.pieces)
         outline = [foot - side * wide / 2, foot + side * wide / 2, foot + side * wide / 2 + along * long, foot + along * (long + point), foot - side * wide / 2 + along * long]
         for depth, normal in ((thick, front), (0, -front)):
             mesh.add(stuff, np.array(outline) + front * depth, [normal] * 5, [[0, 1, 2], [0, 2, 4], [2, 3, 4]], tone)
@@ -110,6 +110,10 @@ def picket_fence(a, b, height=1.0, y=0.0, tint=(214, 190, 158), missing=0.08, br
             out = np.cross(q - p, front)
             if np.linalg.norm(out) > 1e-6:
                 mesh.add(stuff, [p, q, q + front * thick, p + front * thick], [unit(out) * (1 if out @ (p - np.mean(outline, 0)) > 0 else -1)] * 4, [[0, 1, 2], [0, 2, 3]], shade(tone, 0.8))
+        # The lower end stays wet and gets dark and green, the upper one bleaches.
+        for piece in mesh.pieces[first:]:
+            share = np.clip((piece["positions"][:, 1] - y) / height, 0, 1)[:, None]
+            piece["tint"] = piece["tint"] * (np.array((0.42, 0.44, 0.36)) * (1 - share) + np.array((1.06, 1.05, 1.03)) * share)
 
     for i in range(max(1, round(length / 2.2)) + 1):
         foot = a + (b - a) * i / max(1, round(length / 2.2)) - front * 0.06

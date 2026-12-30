@@ -10,6 +10,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import decals  # noqa: E402
+import window_sheet  # noqa: E402
 from geometry import WHITE, Mesh, linear, unit  # noqa: E402,F401
 
 REACH = 0.15  # how far a part may stand out from the collision where a player can get
@@ -67,6 +68,26 @@ class Face:
         u0, v0, u1, v1 = decals.window(SHEETS[sheet], name)
         origin = self.point(along, y - height / 2, out) - self.right * width / 2
         mesh.sheet(origin, self.right, (0, 1, 0), width, height, sheet, tint, uv=(u1, v0, u0, v1) if flip else (u0, v0, u1, v1), alpha=alpha)
+
+    def picture(self, name, along, y, width, height, tint=WHITE, out=0.03, flip=False):
+        """Whole window, shutter or door as a picture, see window_sheet.py. y is the lower edge, and the size is the one of the opening."""
+        if name in ("shutter", "closed", "door", "door_glass"):
+            grow, below, above = 0, 0, 0
+        elif name.startswith("flat"):
+            grow, below, above = 0.0976 / 2, 0.0667, 0.0667
+        else:
+            grow, below, above = 0.1111, 0.0741, 0.1481
+        a0, a1 = along - width * (0.5 + grow), along + width * (0.5 + grow)
+        # Little opacity tells the game that this is a picture and no glass that breaks, and which windows are lit at night.
+        light = 0 if name in ("shutter", "closed", "door", "door_glass") else 0.1 + 0.3 * float(np.modf(abs(math.sin(along * 12.9 + y * 78.2 + self.plane * 37.7)) * 43758.5)[0])
+        mesh.sheet(self.point(a0 if self.way > 0 else a1, y - height * below, out), self.right, (0, 1, 0), a1 - a0, height * (1 + below + above), "window", tint, uv=window_sheet.place(name, flip), alpha=light)
+
+    def picture_glass(self, name, along, y, width, height, tint, out=0.036, flip=False):
+        """Real glass in front of the dark panes of a picture, so that they break like all others."""
+        low, high = {"clear": (0.065, 0.955), "blind": (0.065, 0.4), "lace": (0.6, 0.955), "ajar": (0.065, 0.955)}[name]
+        for side in (-1, 1) if name != "ajar" else (-1 if (self.way < 0) != flip else 1,):
+            a, b = sorted((along + side * width * 0.05, along + side * width * 0.438))
+            self.flat(a, y + height * low, b, y + height * high, out, "window", shade(tint, random.uniform(0.7, 1.3)))
 
     def mark(self, name, along, y, width, height, tint=MARK_WHITE, alpha=0.95, out=0.007, flip=False):
         self.decal(name, along, y, width, height, tint, alpha, out, flip, "markings")

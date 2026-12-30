@@ -8,6 +8,7 @@ import map_kit as kit
 import stones
 import fischerdorf as harbour
 from geometry import linear, quads, unit
+from houses import PICTURES
 from map_kit import METAL, WOOD, Face, around, mesh, random, shade
 from map_scenery import RUBBLE, STUCCO, TILES, cloth
 from plants import own_numbers
@@ -414,7 +415,7 @@ def far_house(x, z, w, d, y, h, tint, dome=False, near=False):
                         if near:
                             door(face, p, base, tint=blue, studs=False, step=False)
                         else:
-                            face.box(p - 0.55, base, p + 0.55, base + 2.1, 0, 0.05, PAINT, blue, 0)
+                            face.picture("door", p, base, 1.2, 2.25, shade(blue, 1.1))
                         continue
                     if rng.random() < 0.2:
                         continue
@@ -422,7 +423,10 @@ def far_house(x, z, w, d, y, h, tint, dome=False, near=False):
                         window(face, p, level, 0.85, 1.15, blue, False)
                         continue
                     face.flat(p - 0.52, level - 0.1, p + 0.52, level + 1.25, 0.04, STUCCO, WHITE)
-                    face.flat(p - 0.42, level, p + 0.42, level + 1.15, 0.055, PAINT if rng.random() < 0.6 else "window", shade(blue, rng.uniform(0.8, 1.1)))
+                    if rng.random() < 0.6:
+                        face.picture("closed", p, level, 0.84, 1.15, shade(blue, rng.uniform(0.8, 1.1)), 0.055)
+                    else:
+                        face.picture(str(rng.choice(PICTURES)), p, level, 0.84, 1.15, shade((255, 255, 255), rng.uniform(0.9, 1.05)), 0.055)
             for _ in range(max(2, round((face.end - face.start) / 3))):
                 size = rng.uniform(0.9, 1.9)
                 face.decal(str(rng.choice(["loss_1", "loss_2", "loss_3"])), rng.uniform(face.start + 1, face.end - 1), rng.uniform(base + 0.7, y + top - 0.8), size, size * 0.8, (226, 200, 164), 1, 0.008, rng.random() < 0.5, "wear")

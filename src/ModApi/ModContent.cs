@@ -230,11 +230,32 @@ public sealed record CharacterInfo
     /// <summary>Optional model with the arms seen by the player: nodes "right", "left_long" and "left_short".</summary>
     public string? Arms { get; init; }
 
+    /// <summary>As in <see cref="CharacterLook.Gloves"/>.</summary>
+    public string? Gloves { get; init; }
+
+    /// <summary>More people of the same kind. Every player gets one of them by number, so a team does not consist of twins.</summary>
+    public IReadOnlyList<CharacterLook> Looks { get; init; } = [];
+
     /// <summary>"attackers" or "defenders" in modes with two teams, or null if the character fits both.</summary>
     public string? Side { get; init; }
 
     /// <summary>Materials of the model that get the color of the team.</summary>
     public IReadOnlyList<string> TeamMaterials { get; init; } = [];
+
+    /// <summary>What this player looks like. The same on every computer, because it only depends on the number of the player.</summary>
+    public CharacterLook LookOf(ushort playerId) => playerId % (Looks.Count + 1) is > 0 and int number ? Looks[number - 1] : new CharacterLook { Model = Model, Arms = Arms, Gloves = Gloves };
+}
+
+/// <summary>One person of a character with several.</summary>
+public sealed record CharacterLook
+{
+    public required string Model { get; init; }
+
+    /// <summary>As in <see cref="CharacterInfo.Arms"/>.</summary>
+    public string? Arms { get; init; }
+
+    /// <summary>Other arms with the same gloves, whose large pictures these ones use as well.</summary>
+    public string? Gloves { get; init; }
 }
 
 /// <summary>Changes only the look of a weapon or character.</summary>
@@ -707,7 +728,7 @@ public sealed class ModContent
                 Check(map.Id, model);
             }
 
-            if (map.Looks.Values.Concat(map.Overlays.Select(overlay => overlay.Look)).Concat(map.Lawn is null ? [] : [map.Lawn.Look]).FirstOrDefault(id => !Materials.ContainsKey(id)) is string look)
+            if (map.Looks.Values.Concat(map.Overlays.Select(overlay => overlay.Look)).Concat(map.Lawn is null ? [] : [map.Lawn.Look]).Concat(map.Forest is null ? [] : [map.Forest.Look]).FirstOrDefault(id => !Materials.ContainsKey(id)) is string look)
             {
                 throw new ModException($"{map.Id}: the material '{look}' does not exist");
             }
@@ -748,6 +769,13 @@ public sealed class ModContent
         {
             Check(character.Id, character.Model);
             Check(character.Id, character.Arms);
+            foreach (CharacterLook look in character.Looks)
+            {
+                Check(character.Id, look.Model);
+                Check(character.Id, look.Arms);
+                Check(character.Id, look.Gloves);
+            }
+
             if (character.Side is not (null or CharacterInfo.Attackers or CharacterInfo.Defenders))
             {
                 throw new ModException($"{character.Id}: the side '{character.Side}' does not exist, use '{CharacterInfo.Attackers}' or '{CharacterInfo.Defenders}'");

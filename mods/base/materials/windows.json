@@ -1,0 +1,7 @@
+{
+  "id": "base:windows",
+  "sheet": true,
+  "albedo": "assets/textures/windows_albedo.ktx2",
+  "normal": "assets/textures/windows_normal.ktx2",
+  "orm": "assets/textures/windows_orm.ktx2"
+}

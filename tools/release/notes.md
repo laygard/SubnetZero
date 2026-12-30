@@ -2,35 +2,29 @@
 
 **Deutsch**
 
-- Drei neue Maps: **Borgo**, eine italienische Stadt am Hang, **Güterhof** zwischen den Gleisen und **Pegelturm**
-- **Steigendes Wasser** im Pegelturm: Schwimmen, tauchen oder schnell die Treppe hoch, die Sirene warnt vorher
-- **Wände sprengen**: An festen Stellen reißen Explosionen erst ein Guckloch und dann einen Durchgang auf
-- **Glas splittert** in Fenstern und Autos, Kugeln gehen durch Holzkisten
-- **Acht neue Gebäude zum Hineingehen** in Kraftwerk, Fischerdorf, Karawanserei und Wadi. Räume sind eingerichtet und beleuchtet
-- **Neue Grafik auf allen Maps**: fotografierte Oberflächen, echter Stoff, dichtere Bäume und im Freibad Rasen aus einzelnen Halmen
-- **Neue Klänge** aus echten Aufnahmen: Schritte je nach Boden, Landungen, Glas, Schild und Einschläge
-- Kill-Cam zeigt Entfernung und Restleben des Schützen
-- Realistischere Fahrzeuge, Nahkampfwaffen, Gegenstände und Hühner
-- Hülsen, Trümmer, Scherben, Einschusslöcher und Blutflecken lassen sich einzeln abschalten
-- Flaggen-Bots greifen alle an, wenn lange kein Punkt fällt
-
-Das Spiel ist jetzt rund 700 MB groß, weil die Oberflächen viel feiner sind. Beim allerersten Start kann das Laden etwas dauern, weil die Grafik einmal vorbereitet wird. Danach geht es schneller.
+- **Neue Figuren**: fünf Verteidiger mit eigener Ausrüstung und vier maskierte Angreifer, in jedem Team sieht jeder anders aus
+- **Eigene Waffen je Seite**: Die Boar R7 im AK-Stil ist neu gebaut, und die Angreifer haben ein eigenes Gewehr mit Zielfernrohr, die Lynx R8
+- **Grafikmenü**: Jeder Teil des Bildes lässt sich einzeln einstellen, die Qualität stellt weiter alles auf einmal ein
+- **Mehr Bilder pro Sekunde mit FSR 2.2 und FSR 1**, auf Grafikkarten aller Hersteller
+- **Weniger Grafikspeicher**: Kleinere Texturen gelten jetzt auch für Gegenstände und Figuren
+- **Echtere Maps**: Bäume und Häuser in der Ferne, verwitterte Holzzäune, wärmere Farben im Wadi, runde Fässer, Tanks und Rohre
+- **Räume**: Lampen werfen ab „Hoch“ Schatten, mehr Einrichtung in Büro und Pausenraum
+- **Gesprengte Wände**: Blech reißt und biegt sich, Bretter brechen an verschiedenen Stellen
+- Explosionen lassen auch Fenster um die Ecke reißen
+- Streifen, Schmutz und Einschläge liegen richtig unter Wasser
 
 **English**
 
-- Three new maps: **Borgo**, an Italian hill town, **Freight yard** between the railway tracks, and the **Water Tower**
-- **Rising water** in the Water Tower: swim, dive or run up the stairs, a siren warns you first
-- **Blast through walls**: at fixed places explosions first open a peephole and then a way through
-- **Glass shatters** in windows and cars, bullets go through wooden crates
-- **Eight new buildings to enter** in the power plant, fishing village, caravanserai and Wadi. Rooms have furniture and lamps
-- **New graphics on every map**: photographed surfaces, real cloth, denser trees, and a pool lawn made of single blades
-- **New sounds** from real recordings: steps for every ground, landings, glass, shield and impacts
-- The kill cam shows the distance and the health the shooter had left
-- More realistic vehicles, melee weapons, objects and chickens
-- Cases, debris, shards, bullet holes and blood stains can be turned off one by one
-- All flag bots attack when nobody has scored for a long time
-
-The game now takes about 700 MB because the surfaces are much finer. Loading can take a while at the very first start, because the graphics are prepared once. After that it is faster.
+- **New characters**: five defenders with gear of their own and four masked attackers, everybody in a team looks different
+- **Weapons for each side**: the AK-style Boar R7 is built again, and the attackers have a scoped rifle of their own, the Lynx R8
+- **Graphics menu**: every part of the picture has its own setting, the quality still sets everything at once
+- **More frames per second with FSR 2.2 and FSR 1**, on graphics cards of all makers
+- **Less graphics memory**: smaller textures now also apply to objects and characters
+- **More realistic maps**: trees and houses far away, weathered wooden fences, warmer colours in the Wadi, round barrels, tanks and pipes
+- **Rooms**: lamps throw shadows from "High" on, more furniture in the office and the break room
+- **Blasted walls**: sheet metal tears and bends, boards break at different places
+- Explosions also crack windows around the corner
+- Stripes, dirt and bullet marks lie correctly below the water
 
 ## Download
 

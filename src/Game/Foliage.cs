@@ -57,10 +57,24 @@ public static class Foliage
             float gust = 0.55 + 0.45 * sin(TIME * 0.6 - dot(place.xz, vec2(0.11, 0.07)));
             vec3 sway = vec3(sin(TIME * 1.3 + phase), 0.35 * sin(TIME * 1.9 + phase * 1.7), cos(TIME * 1.1 + phase * 0.8));
             vec3 tremble = vec3(sin(TIME * 5.3 + phase * 5.0), sin(TIME * 6.1 + phase * 7.0), cos(TIME * 4.7 + phase * 6.0));
+            VERTEX += (sway * 0.7 + tremble * 0.3) * gust * swing * loose;
+        #ifdef RELIEF
+            // Every picture has four corners of its own, one after the other. Some of them nobody misses: every second one in the
+            // shadow, and a few of those that lie behind each other in a crown further away.
+            float luck = fract(float(VERTEX_ID / 4) * 0.618034);
+            float away = distance(place, MAIN_CAM_INV_VIEW_MATRIX[3].xyz);
+            float spare = 0.3 * smoothstep(10.0, 28.0, away) * (1.0 - smoothstep(60.0, 75.0, away));
+            if (IN_SHADOW_PASS) {
+                spare = away > 70.0 ? 1.0 : SHADOW_SPARE;
+            }
+            if (luck < spare) {
+                // Not a number: the triangle is not drawn at all.
+                VERTEX = vec3(uintBitsToFloat(0x7fc00000u));
+            }
+        #endif
         #ifdef HIDDEN
             POSITION = vec4(2.0, 2.0, 2.0, 1.0);
         #endif
-            VERTEX += (sway * 0.7 + tremble * 0.3) * gust * swing * loose;
         }
 
         void fragment() {
@@ -100,20 +114,22 @@ public static class Foliage
         #ifdef RELIEF
             // Every leaf of the picture is turned its own way and catches the light alone. Models have no tangents, so they come
             // from how the picture lies on the screen.
-            vec3 along_x = dFdx(VERTEX);
-            vec3 along_y = dFdy(VERTEX);
-            vec2 uv_x = dFdx(UV);
-            vec2 uv_y = dFdy(UV);
-            // From further away nobody sees it, and the crown looks calmer.
-            float near = 1.0 - smoothstep(8.0, 14.0, length(VERTEX));
-            if (near > 0.0) {
-                vec2 lean = textureGrad(normal_map, UV, uv_x, uv_y).xy * 2.0 - 1.0;
-                float turned = sign(uv_x.x * uv_y.y - uv_x.y * uv_y.x);
-                vec3 right = (along_x * uv_y.y - along_y * uv_x.y) * turned;
-                vec3 down = (along_y * uv_x.x - along_x * uv_y.x) * turned;
-                right /= max(length(right), 0.0000001);
-                down /= max(length(down), 0.0000001);
-                crown = normalize(crown + (right * lean.x - down * lean.y) * 0.75 * near);
+            if (!IN_SHADOW_PASS) {
+                vec3 along_x = dFdx(VERTEX);
+                vec3 along_y = dFdy(VERTEX);
+                vec2 uv_x = dFdx(UV);
+                vec2 uv_y = dFdy(UV);
+                // From further away nobody sees it, and the crown looks calmer.
+                float near = 1.0 - smoothstep(8.0, 14.0, length(VERTEX));
+                if (near > 0.0) {
+                    vec2 lean = textureGrad(normal_map, UV, uv_x, uv_y).xy * 2.0 - 1.0;
+                    float turned = sign(uv_x.x * uv_y.y - uv_x.y * uv_y.x);
+                    vec3 right = (along_x * uv_y.y - along_y * uv_x.y) * turned;
+                    vec3 down = (along_y * uv_x.x - along_x * uv_y.x) * turned;
+                    right /= max(length(right), 0.0000001);
+                    down /= max(length(down), 0.0000001);
+                    crown = normalize(crown + (right * lean.x - down * lean.y) * 0.75 * near);
+                }
             }
         #endif
             // Leaves behind the crown face away from the eye. The sun would shine on them as flat as on a mirror, they would be white.
@@ -132,6 +148,7 @@ public static class Foliage
     /// <summary>Models are prepared by several threads at once while a map loads, so nobody touches this without the lock.</summary>
     private static readonly Dictionary<(bool Picture, bool Weeds, bool Relief), Shader> m_Shaders = [];
     private static readonly System.Threading.Lock m_ShadersLock = new();
+    private static readonly ThreadShared m_ShadersHeld = new();
 
     public static bool Knows(string name) => name is Leaves or Fronds or Weeds;
 
@@ -169,8 +186,8 @@ public static class Foliage
             {
                 // Smooth edges come from the samples of MSAA, which only the two real renderers mix by opacity.
                 bool smooth = picture && RenderingServer.GetCurrentRenderingMethod() != "gl_compatibility";
-                string defines = (picture ? "#define PICTURE\n" : "") + (weeds ? "#define WEEDS\n" : "") + (relief ? "#define RELIEF\n" : "") + (AutoTest.Switch("--no-leaves") ? "#define HIDDEN\n" : "") + (smooth ? "#define SMOOTH_EDGES\n" : "");
-                m_Shaders[(picture, weeds, relief)] = shader = new Shader { Code = Code.Replace("{0}", smooth ? ", alpha_to_coverage" : "").Replace("{1}", defines) };
+                string defines = (picture ? "#define PICTURE\n" : "") + (weeds ? "#define WEEDS\n" : "") + (relief ? $"#define RELIEF\n#define SHADOW_SPARE {(AutoTest.Switch("--no-leaf-shadows") ? "1.0" : "0.5")}\n" : "") + (AutoTest.Switch("--no-leaves") ? "#define HIDDEN\n" : "") + (smooth ? "#define SMOOTH_EDGES\n" : "");
+                m_Shaders[(picture, weeds, relief)] = shader = m_ShadersHeld.Hold(new Shader { Code = Code.Replace("{0}", smooth ? ", alpha_to_coverage" : "").Replace("{1}", defines) });
             }
 
             return shader;

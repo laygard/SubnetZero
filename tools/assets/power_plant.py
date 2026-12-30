@@ -1458,9 +1458,12 @@ def main():
     check([(low, high, "wall" if kind == "border" else kind) for low, high, kind in boxes], ground=lambda x, z: np.zeros(np.shape(x)))
     complete(boxes, samples, large=1.45, narrow=8.0, amount=0.008, high=0.012)
     split_groups()
-    from map_plan import pictures
+    from map_plan import pictures, put_forest
     mesh.write(target, materials(), pictures())
+    import rounder
+    rounder.finish_map(target)
     scenery.save(source)
+    put_forest(source)
     print(target, mesh.triangle_count(), "triangles,", round(os.path.getsize(target) / 1e6, 1), "MB")
     for group in sorted({p["group"] for p in mesh.pieces}):
         print(" ", group, sum(len(p["faces"]) for p in mesh.pieces if p["group"] == group))

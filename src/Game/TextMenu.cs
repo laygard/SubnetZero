@@ -436,6 +436,7 @@ public sealed partial class TextMenu : Control
         if (m_Sheet.Visible)
         {
             Refresh();
+            m_Sheet.Reveal(m_Entry ?? -1);
             return;
         }
 

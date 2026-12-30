@@ -110,6 +110,18 @@ internal static class PaneTests
     }
 
     [Test]
+    public static void AChargeInsideCracksTheWindowsAroundIt()
+    {
+        using var match = new TestMatch(new GameSettings { MapId = "base:wadi", SpawnProtectionSeconds = 0 });
+        TestPlayer player = match.Join("A");
+        GameMap map = player.Client.Map;
+        int index = Enumerable.Range(0, map.Panes.Count).First(i => !map.Panes[i].IsClear && !map.IsOutside(map.Panes[i].Center));
+        match.Server.Explode(map.Panes[index].Center - (map.Panes[index].Normal * 2.8f), 3, 150, null);
+        match.Run(0.3);
+        Check.That(player.Client.Panes[index] == PaneStage.Cracked, $"cracks: {player.Client.Panes[index]}");
+    }
+
+    [Test]
     public static void ABulletBreaksAWindow()
     {
         using var match = new TestMatch(new GameSettings { MapId = "base:wadi", SpawnProtectionSeconds = 0 });

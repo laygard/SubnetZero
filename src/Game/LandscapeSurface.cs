@@ -79,7 +79,7 @@ public static class LandscapeSurface
             // Bright stones on all hills at once would be the pattern one sees first, and pale sand would be white in the sun.
             paint = mix(paint, 1.0 + (paint - 1.0) * 0.4, step(vec3(1.0), paint));
             float pale = smoothstep(0.3, 0.7, brightness);
-            ALBEDO = tone * mix(vec3(1.0), clamp(paint, 0.0, 1.6) * (1.0 - 0.22 * pale), land);
+            ALBEDO = tone * mix(vec3(1.0), clamp(paint, 0.0, 1.6) * (1.0 - 0.36 * pale), land);
             // Between the twigs one sees leaves, not a dark body.
             ALBEDO *= mix(vec3(1.0), vec3(2.0, 2.3, 1.7), tree);
             vec3 right = abs(out_side.x) > 0.99 ? vec3(0.0, 0.0, 1.0) : normalize(vec3(1.0, 0.0, 0.0) - out_side * out_side.x);

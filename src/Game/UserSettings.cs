@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Godot;
 using SubnetZero.Core;
 using SubnetZero.ModApi;
@@ -73,8 +74,19 @@ public sealed class UserSettings
     /// <summary>Ids of weapons and equipment, see <see cref="Net.Loadouts"/>.</summary>
     public List<List<string>> Loadouts { get; set; } = [];
 
-    /// <summary>0 = low, 1 = medium, 2 = high.</summary>
+    /// <summary>0 = low, 1 = medium, 2 = high, 3 = ultra.</summary>
     public int Quality { get; set; } = 1;
+
+    /// <summary>What was changed by hand below the quality, see <see cref="GraphicsParts"/>.</summary>
+    public Dictionary<string, int> GraphicsChanges { get; set; } = [];
+
+    /// <summary>Both together.</summary>
+    [JsonIgnore]
+    public GraphicsChoice Graphics
+    {
+        get => new(Quality, GraphicsChanges);
+        set => (Quality, GraphicsChanges) = (value.Quality, new(value.Changes));
+    }
 
     /// <summary>0 = none, 1 = little, 2 = normal, 3 = much, 4 = extreme.</summary>
     public int Blood { get; set; } = 1;
@@ -207,7 +219,8 @@ public sealed class UserSettings
         }
 
         settings.MouseSensitivity = Math.Clamp(settings.MouseSensitivity, 0.1f, 10f);
-        settings.Quality = Math.Clamp(settings.Quality, 0, 3);
+        settings.GraphicsChanges ??= [];
+        settings.Graphics = settings.Graphics.Repaired();
         settings.KillCam = Math.Clamp(settings.KillCam, 0, 2);
         settings.Blood = Math.Clamp(settings.Blood, 0, 4);
         settings.CorpseSeconds = Math.Clamp(settings.CorpseSeconds, 0, 300);

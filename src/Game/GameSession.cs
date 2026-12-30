@@ -322,11 +322,14 @@ public sealed partial class GameSession : Node3D
     }
 
     /// <summary>For the automatic tour, without a change of the settings.</summary>
-    public void SetQuality(int quality) => m_World.SetQuality(quality);
+    public void SetQuality(int quality) => m_World.SetGraphics(m_Settings.Graphics with { Quality = quality });
+
+    /// <summary>For measuring, without a change of the settings.</summary>
+    public void SetGraphics(GraphicsChoice graphics) => m_World.SetGraphics(graphics);
 
     public void ApplySettings()
     {
-        m_World.SetQuality(m_Settings.Quality);
+        m_World.SetGraphics(m_Settings.Graphics);
         m_Hud.ApplySettings();
         m_Loose.CaseSeconds = m_Settings.CaseSeconds;
         if (m_Assets is not null)
@@ -784,7 +787,7 @@ public sealed partial class GameSession : Node3D
             m_Spinning = false;
             m_LastSpin = 0;
             Weapon weapon = m_Client.ActiveWeapon;
-            m_ViewModel.Equip(m_Assets!, weapon, PlayerFigure.SkinFor(m_Client.Content, m_Look, weapon.Id), CreateArms(m_Look, m_Client.Team, out string? armsModel), armsModel, sharp: m_Settings.Quality >= 1);
+            m_ViewModel.Equip(m_Assets!, weapon, PlayerFigure.SkinFor(m_Client.Content, m_Look, weapon.Id), CreateArms(m_Look, m_Client.Session.PlayerId, m_Client.Team, out string? armsModel), armsModel, sharp: m_Settings.Quality >= 1);
             m_World.PrepareViewModel(m_ViewModel);
         }
 
@@ -819,12 +822,13 @@ public sealed partial class GameSession : Node3D
         m_ViewModel.Update(new ViewFrame(state, m_Client.ActiveWeapon, m_Client.Session.TickRate, alpha, turned, hidden, m_Client.Session.Movement.TacticalReload), delta);
     }
 
-    private Node3D? CreateArms(Cosmetics look, byte team, out string? model)
+    private Node3D? CreateArms(Cosmetics look, ushort playerId, byte team, out string? model)
     {
         IReadOnlyList<CharacterInfo> characters = m_Client.Content.Characters;
         CharacterInfo? character = look.Character < characters.Count ? characters[look.Character] : null;
-        model = character?.Arms;
-        if (m_Assets!.CreateModel(model, OwnArms.Prepare) is not Node3D arms)
+        CharacterLook? person = character?.LookOf(playerId);
+        model = person?.Gloves ?? person?.Arms;
+        if (m_Assets!.CreateModel(person?.Arms, OwnArms.Prepare) is not Node3D arms)
         {
             return null;
         }

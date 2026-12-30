@@ -288,6 +288,11 @@ def booth(wide=2.4, deep=2.0, height=2.6, tint=(204, 206, 200)):
 
 
 def lamp_post(height=7.0, reach=1.4, tint=GALVANIZED, broken=False):
+    # The foot shows that it stands: without a shadow the plain tube seems to hang above dark asphalt.
+    mesh.lathe((0, -0.05, 0), (0, 1, 0), [(0, 0.3), (0.07, 0.3), (0.085, 0.28), (0.085, 0.01)], CONCRETE, (196, 190, 180), 12, False)
+    mesh.box((-0.19, 0.03, -0.19), (0.19, 0.055, 0.19), METAL, tint, 0.004, None, ("-y",))
+    for a, b in ((-1, -1), (-1, 1), (1, -1), (1, 1)):
+        mesh.lathe((a * 0.15, 0.05, b * 0.15), (0, 1, 0), [(0, 0.02), (0.025, 0.02), (0.025, 0.001)], METAL, DARK, 6, False, exact=True)
     mesh.lathe((0, 0, 0), (0, 1, 0), [(0, 0.13), (0.7, 0.13), (0.75, 0.075), (height, 0.05)], METAL, tint, 8, False)
     if broken:
         mesh.tube([(0, height, 0), (0.25, height + 0.1, 0), (0.7, height - 0.8, 0.1)], 0.035, METAL, tint, 6)
@@ -619,7 +624,10 @@ def flats(x0, z0, x1, z1, floors, tint=(206, 200, 188), sides="+z", broken=0.18,
             face.box(face.start, y - 0.95, face.end, y - 0.8, 0, 0.03, CONCRETE, shade(tint, 0.8), 0, 9)
             for i in range(count):
                 a = face.start + length * (i + 0.5) / count
-                panes(face, a, y, 1.5, 1.35, 2, 1, broken, (196, 192, 182), soot, curtains=True)
+                if rng.random() < broken * 1.4:
+                    panes(face, a, y, 1.5, 1.35, 2, 1, 0.7, (196, 192, 182), soot, curtains=True)
+                else:
+                    face.picture(str(rng.choice(("flat", "flat_open", "flat_curtains", "flat_curtains"))), a, y, 1.5, 1.35, shade((255, 255, 255), rng.uniform(0.72, 1.0)), 0.03, rng.random() < 0.5)
                 if rng.random() < 0.5:
                     face.decal(str(rng.choice(["streak_1", "streak_2"])), a + rng.uniform(-0.6, 0.6), y - 0.7, 0.5, 1.2, (200, 192, 178), 0.7, 0.032, False, "wear")
                 if i % 3 == 1 and level:

@@ -48,12 +48,49 @@ public sealed partial class Main
 
     private List<MenuItem> GraphicItems() =>
     [
-        ChoiceItem("options.quality", [Loca.Text("options.low"), Loca.Text("options.medium"), Loca.Text("options.high"), Loca.Text("options.ultra")], m_Settings.Quality, index => m_Settings.Quality = index),
+        ChoiceItem("options.quality", QualityNames(), m_Settings.Quality, index => m_Settings.Graphics = m_Settings.Graphics.WithQuality(index)),
         ToggleItem("options.fullscreen", m_Settings.FullScreen, value => m_Settings.FullScreen = value),
         SlideItem("options.fov", m_Settings.FieldOfView, 50, 85, 1, value => $"{value:0}°", value => m_Settings.FieldOfView = value),
         ToggleItem("options.vsync", m_Settings.VSync, value => m_Settings.VSync = value),
         ChoiceItem("options.max_fps", [.. m_FrameLimits.Select(limit => limit == 0 ? Loca.Text("common.unlimited") : $"{limit}")], Math.Max(0, Array.IndexOf(m_FrameLimits, m_Settings.MaxFps)), index => m_Settings.MaxFps = m_FrameLimits[index]),
+        .. GraphicsParts.Groups.SelectMany(group => group.Parts.Select(PartItem).Prepend(new MenuItem(Loca.Text(group.NameKey), null) { Control = new MenuControl(ControlKind.Heading) })),
     ];
+
+    /// <summary>The one in use says so when something below it was changed by hand.</summary>
+    private string[] QualityNames()
+    {
+        string[] names = [Loca.Text("options.low"), Loca.Text("options.medium"), Loca.Text("options.high"), Loca.Text("options.ultra")];
+        if (m_Settings.Graphics.IsAdjusted)
+        {
+            names[m_Settings.Quality] = Loca.Text("graphics.adjusted", names[m_Settings.Quality]);
+        }
+
+        return names;
+    }
+
+    /// <summary>One part of the picture. Taking it back lets it follow the quality again.</summary>
+    private MenuItem PartItem(GraphicsPart part)
+    {
+        GraphicsChoice graphics = m_Settings.Graphics;
+        int level = graphics[part];
+        void Set(int wanted) => ChangeSettings(() => m_Settings.Graphics = m_Settings.Graphics.With(part, (wanted + part.Names.Length) % part.Names.Length));
+        Action? reset = level == graphics.Preset(part) ? null : () => Set(graphics.Preset(part));
+        // Grey, with the reason in the place of the value.
+        string? idle = part.IsDemanding && !WorldView.HasEverything ? "graphics.impossible"
+            : (part == GraphicsParts.Scale || part == GraphicsParts.Sharpness) && (graphics[GraphicsParts.Upscaling] == 0 || !WorldView.HasEverything) ? "graphics.needs_fsr"
+            : part == GraphicsParts.Wires && (!graphics.CanSampleWires || !WorldView.HasEverything) ? "graphics.needs_native"
+            : part == GraphicsParts.Edges && graphics.SmoothsItself && WorldView.HasEverything ? "graphics.done_by_fsr" : null;
+        string name = Loca.Text(idle ?? part.Names[level]);
+        MenuControl control = idle is not null ? new MenuControl(ControlKind.Link, name)
+            : part.Names.Length == 2 ? new MenuControl(ControlKind.Toggle, name) { On = level == 1 }
+            : new MenuControl(ControlKind.Choice, name) { Index = level, Count = part.Names.Length, Turn = way => Set(level + way) };
+        return new MenuItem(Loca.Text(part.NameKey, name), idle is null ? () => Set(level + 1) : null)
+        {
+            Control = control with { Changed = reset is not null },
+            Reset = reset,
+            Help = HelpOf(part.NameKey),
+        };
+    }
 
     /// <summary>Size, colors and contrast of everything on the screen. The picture next to the list changes at once.</summary>
     public void ShowDisplayOptions() => OpenOptions("options.display");

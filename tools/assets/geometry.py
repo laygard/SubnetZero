@@ -68,6 +68,8 @@ class Mesh:
     def add(self, material, positions, normals, faces, tint=WHITE, uv=None, alpha=1.0):
         positions, normals = np.asarray(positions, dtype=float), np.asarray(normals, dtype=float)
         faces = orient(positions, normals, np.array(faces, dtype=np.int64))
+        if material == "window" and uv is None:
+            uv = np.full((len(positions), 2), 0.05)  # plain glass, see window_sheet.py
         self.pieces.append({
             "group": self.group, "material": material, "positions": positions, "normals": normals, "faces": faces,
             "tint": np.tile(linear(tint), (len(positions), 1)), "uv": None if uv is None else np.asarray(uv, dtype=float),

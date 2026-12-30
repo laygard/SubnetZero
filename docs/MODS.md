@@ -55,6 +55,7 @@ Fehler zeigt das Mod-Menü mit Datei und Grund an.
 
 - Dateinamen nur mit `a-z`, `0-9`, `-`, `_` und `.`, alles klein geschrieben. So funktionieren sie unter Windows, Linux und macOS.
 - Erlaubt sind `.json`, `.glb`, `.png`, `.jpg`, `.ktx2`, `.ogg`, `.wav`, `.txt`, `.md` und `.lua`.
+- Teilen sich mehrere Modelle ein Bild, muss es nicht in jeder `.glb` stecken: Ein kleines Ersatzbild mit dem Namen der Datei, zum Beispiel `meine_mod:assets/stoff.ktx2`, wird beim Laden durch diese Datei ersetzt. Das spart Grafikspeicher. So machen es die Figuren des Grundspiels mit `tools/assets/figure_pictures.py`.
 - Die Id einer Mod hat 2 bis 40 Zeichen aus `a-z`, `0-9`, `-` und `_` und beginnt mit einem Buchstaben.
 - Neue Inhalte brauchen eine Id mit dem Namen der Mod: `"id": "meine_mod:falke"`.
 - `"change": "andere_mod:id"` ändert nur die genannten Werte. Dieselbe `"id"` wie ein vorhandener Inhalt ersetzt ihn ganz.
@@ -252,6 +253,8 @@ Mit `armor` schützt sie. Ohne ist es ein einfacher Gegenstand, den Skripte mit 
 **Kleine Dinge fürs Auge**, etwa Unkraut an einer Wand, stehen in `details` (höchstens 600): `{ "model": "assets/details/weed_shrub.glb", "part": "weed_shrub_1", "position": [3.1, 0, 5.2], "yaw": 40, "scale": 0.9 }`. `part` ist ein einzelner Teil des Modells, ohne Angabe erscheint das ganze. `lean` kippt es um so viele Grad nach vorn, `stretch` macht es entlang seiner Breite länger (1 ist normal, 0,1 bis 10), so stehen die Bauzäune aus `site_fence.glb` in Reihen. Sie halten niemanden auf, gehen nicht kaputt und sind auf jeder Grafikstufe zu sehen. Heißt das Material eines Modells `weeds`, bewegt es sich leicht im Wind. `tools/assets/details.py` verteilt sie auf den eigenen Maps. Auch Möbel, die nur zu sehen sind, stehen dort. In den Maps des Spiels setzt `tools/assets/furnish.py` die Einrichtung aller Räume aus `room_furniture.py`.
 
 **Rasen aus Halmen:** `"lawn": { "picture": "assets/maps/my_lawn.png", "look": "base:lawn", "reach": 42 }` lässt auf einer Map Gras wachsen. `reach` ist die halbe Breite der Fläche in Metern, von der Mitte der Map aus. `picture` ist doppelt so breit wie hoch: Links steht für jede Stelle die Länge der Halme im Rot (255 sind 16 cm, 0 kein Gras) und die Höhe des Bodens in Grün und Blau, rechts die Farbe des Bodens. `look` ist ein Material mit `"sheet": true`, oben kurzes und unten langes Gras. Für eigene Maps schreibt `tools/assets/lawn.py` beides aus dem fertigen Modell. Das Gras ist nur ein Bild, es hält niemanden auf und ist zu kurz, um sich darin zu verstecken. Im Kompatibilitäts-Renderer fehlt es und auf niedriger Grafikstufe auch. Auf mittlerer wächst etwas weniger.
+
+**Bäume in der Ferne:** `"forest": { "look": "base:far_trees", "tints": ["#5c6e3e"], "trees": [[64.9, 13.2, -80.3, 8.4, 0, 89, 0]] }` stellt Bäume auf die Hügel weit hinter der Grenze einer Map (höchstens 2000). Jede Zeile besteht aus x, y, z, Größe in Metern (0,5 bis 60), Art (Zeile im Bild, ab 0), Drehung in Grad und Nummer der Farbe in `tints`. Es sind Bilder, die sich zum Auge drehen, deshalb gehören sie mindestens 50 m weit weg. `look` ist ein Material mit `"sheet": true`: Jede Zeile zeigt einen Baum aus acht Richtungen, `normal` enthält die Richtung der Blätter in Rot und Grün und in Blau, wie offen eine Stelle liegt. Das Bild des Spiels stammt aus `tools/assets/photo_far_trees.py`.
 
 **Mehrere Stockwerke:** Das Radar zeigt sonst überall den tiefsten Boden. Liegen ganze Stockwerke übereinander, stehen ihre Höhen in `floors`, zum Beispiel `"floors": [0, 5, 10]`. Dann zeigt es immer das Stockwerk, auf dem man gerade ist.
 
@@ -479,6 +482,7 @@ Für Schritte und Treffer zählt das Material im Modell der Map an genau dieser 
 Fenster gehen von allein kaputt. Das Spiel sucht im Modell der Map (glTF) flache, senkrechte Rechtecke von 18 cm bis 6 m, jede Scheibe mit eigenen Eckpunkten:
 
 - Material `window`: Fenster vor einer geschlossenen Wand. Ist es zerbrochen, sieht man einen gezeichneten dunklen Raum dahinter.
+- Ganze Fenster mit Rahmen, Vorhang und Läden dürfen als Bild auf einem Rechteck liegen, für Häuser weit hinter der Grenze. Dafür braucht die Map `"looks": { "window": "base:windows" }`, das Rechteck Texturkoordinaten auf dem Bild (Plätze in `tools/assets/window_sheet.py`) und Eckfarben mit einer Deckkraft unter 0,5. Solche Fenster zerbrechen nicht. Eine Deckkraft von 0,1 bis 0,4 legt fest, welche nachts zuerst leuchten, bei 0 bleiben sie dunkel. Mit eigenem Bild muss die Ecke oben links weiß bleiben, sie gehört dem einfachen Glas.
 - Material `glow`: dasselbe mit Licht im Raum. Material `daylight`: Glasbausteine, hinter denen der Himmel liegt.
 - Fenster in Häusern hinter der unsichtbaren Grenze der Map zerbrechen auch, bis 45 m weit und nur, wenn nichts davor steht.
 - Material `pane`: durchsichtiges Glas in einer echten Öffnung. Dort darf kein Quader der Kollision stehen. Schüsse gehen hindurch, und wer dagegen rennt oder springt, zerbricht die Scheibe.
@@ -493,7 +497,7 @@ Die Bilder werden von außen aufgelegt, UV-Karten sind nicht nötig. In einer Ma
 { "id": "meine_mod:roboter", "nameKey": "character.roboter", "model": "assets/roboter.glb", "arms": "assets/roboter_arme.glb", "teamMaterials": ["team"] }
 ```
 
-Nur `arms` und `teamMaterials` dürfen fehlen. Die Größe der Trefferzonen legt das Spiel fest, nicht das Modell: 1,80 m stehend, 1,30 m geduckt. Die Figur schaut nach -Z und steht auf dem Boden bei Y = 0.
+Nur `arms`, `gloves`, `looks` und `teamMaterials` dürfen fehlen. Die Größe der Trefferzonen legt das Spiel fest, nicht das Modell: 1,80 m stehend, 1,30 m geduckt. Die Figur schaut nach -Z und steht auf dem Boden bei Y = 0.
 
 **Skelett:** `root`, `hips`, `spine`, `chest`, `neck`, `head`, `weapon` sowie für beide Seiten mit `_l` und `_r`: `shoulder`, `upper_arm`, `lower_arm`, `hand`, `upper_leg`, `lower_leg`, `foot`. An `weapon` hängt die Waffe, der Knochen gehört zu `chest`.
 
@@ -516,6 +520,8 @@ Brust und Arme folgen `hold_…`, alles andere der Bewegung. Fehlende Animatione
 
 - `teamMaterials`: Namen der Materialien, die die Teamfarbe bekommen. Bitte gut sichtbare Flächen wählen.
 - `arms`: Modell für die eigene Sicht mit den Objekten `right`, `left_long` und `left_short`, auf Wunsch auch `left_dual` (zweite Waffe) und `left_compact` (vorderer Griff kurzer Waffen). `right_melee` ist die Faust um einen Stiel, der längs der Waffe liegt (Platz 3). Ohne dieses Objekt gilt `right`. Schöner sind Arme mit Gelenken: ein Skelett mit den Knochen `lower_arm_r`, `hand_r`, `hand_thumb_1_r` und so weiter und zwei Oberflächen `right` und `left`. Dann greifen die Finger jede Waffe richtig. `character.py --arms-only` erzeugt sie.
+- `looks`: weitere Personen derselben Figur, zum Beispiel `[{ "model": "assets/roboter_2.glb", "arms": "assets/roboter_2_arme.glb" }]`. Welche ein Spieler bekommt, richtet sich nach seiner Nummer und ist bei allen gleich. So besteht ein Team nicht aus Zwillingen. Skelett und Animationen braucht jede Datei selbst.
+- `gloves`: andere Arme mit denselben Handschuhen, deren große Bilder (`…_close_albedo.jpg` und so weiter) diese Arme mitbenutzen. Geht auch in `looks`.
 - `side`: `"attackers"` (Terroristen) oder `"defenders"` (Anti-Terror-Einheit). Weglassen, wenn die Figur zu beiden passt.
 
 **Wer welche Figur trägt,** entscheidet der Server:
@@ -526,7 +532,7 @@ Brust und Arme folgen `hold_…`, alles andere der Bewegung. Fehlende Animatione
 | mit zwei Teams | die gewählte, wenn sie zur Seite passt oder keine `side` hat, sonst die erste Figur der Seite. Rot greift an, solange das Skript nichts anderes sagt: `match.attackers(1)` |
 | mit `"character": "base:raider"` in der Datei des Modus | alle dieselbe, damit sie nichts verrät. So machen es TTT und Prop Hunt |
 
-Am schnellsten geht es mit `tools/assets/character.py`: Das Skript erzeugt Skelett und Animationen, du tauschst nur die Form aus. Die beiden Figuren des Grundspiels stehen in `figures.py` und tragen Kleidung (`outfit.py`) über einem menschlichen Körper (`human.py`), die Bewegungen stehen in `motion.py`, der Roboter der Beispiele in `character.py`.
+Am schnellsten geht es mit `tools/assets/character.py`: Das Skript erzeugt Skelett und Animationen, du tauschst nur die Form aus. Ein fertiges Modell mit eigenem Skelett bringt `figure_fit.py` auf unser Skelett, so sind die neun Personen des Grundspiels entstanden. `figures.py` baut zwei weitere Figuren mit Kleidung (`outfit.py`) über einem menschlichen Körper (`human.py`), die Bewegungen stehen in `motion.py`, der Roboter der Beispiele in `character.py`.
 
 ## Skins
 
@@ -543,7 +549,7 @@ Am schnellsten geht es mit `tools/assets/character.py`: Das Skript erzeugt Skele
 
 `materials` nennt die Materialnamen im Modell. Die Farbe ersetzt das alte Bild, die feinen Strukturen bleiben erhalten. Mit `albedo` (und auf Wunsch `normal` und `orm`) kannst du eigene Bilder angeben. Sie werden von außen aufgelegt, du brauchst also keine UV-Karte.
 
-Materialien der Waffen: `metal`, `steel`, `polymer`, `wood`, `glass`. Farbige Markierungen `mark` oder `stripe`. Welche ein Modell hat, zeigt Blender oder ein glTF-Betrachter. Unbekannte Namen bleiben ohne Wirkung. Materialien der beiden Figuren `base:operator` und `base:raider`: `team`, `jacket`, `trousers`, `vest`, `gear`, `glove` (auch die Sturmhaube), `boots`, `sole`, `skin`, bei `base:operator` zusätzlich `helmet` und `lens`.
+Materialien der Waffen: `metal`, `steel`, `polymer`, `wood`, `glass`. Farbige Markierungen `mark` oder `stripe`. Welche ein Modell hat, zeigt Blender oder ein glTF-Betrachter. Unbekannte Namen bleiben ohne Wirkung. Materialien der beiden Figuren `base:operator` und `base:raider`: `team` (Armbinden), `clothes` (alle Kleidung samt Schuhen), `skin` (Gesicht und nackte Arme), `glove` und `gear` (Handschuhe), je nach Person auch `mask`, `knit`, `scarf`, `cap`, `shell` (Helm und Geräte), `lens`, `web` (Gurte) und `vest`.
 
 Ausgewählt werden Figuren und Skins im Spiel über **Esc → Aussehen**.
 

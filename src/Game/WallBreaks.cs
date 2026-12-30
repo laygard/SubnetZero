@@ -31,6 +31,9 @@ public sealed partial class WallBreaks : Node3D
     public bool Stays { get; set; } = true;
     private volatile bool m_Closed;
 
+    /// <summary>The thread in the background gives the holes the same materials as the walls around them.</summary>
+    private readonly ThreadShared m_Held = new();
+
     /// <param name="map">Without any holes.</param>
     /// <param name="walls">Parts of the model, already with their materials.</param>
     public WallBreaks(GameMap map, WallCutter.Parts walls, SurfaceMap surfaces, Func<string, Material> wall, Lazy<Color[]> bricks)
@@ -39,11 +42,11 @@ public sealed partial class WallBreaks : Node3D
         int count = map.Breaches.Count;
         m_Remains = new Remains?[count];
         (m_Holes, m_Shown, m_Away, m_Pushed) = (new MeshInstance3D?[count], new byte[count], new float[count], new bool[count]);
-        m_Materials = new HoleBuilder.Materials(wall(MaterialNames[0]), wall(MaterialNames[1]), wall(MaterialNames[2]), wall(MaterialNames[3]), wall(MaterialNames[4]), bricks);
+        m_Materials = new HoleBuilder.Materials(Held(MaterialNames[0]), Held(MaterialNames[1]), Held(MaterialNames[2]), Held(MaterialNames[3]), Held(MaterialNames[4]), bricks);
         for (int i = 0; i < count; i++)
         {
             WallCutter.Skin? skin = i < walls.Skins.Length ? walls.Skins[i] : null;
-            HoleBuilder.Paint? paint = skin is null ? null : new(wall(skin.Name), WorldSurface.IsPossible ? skin.Tint : skin.Tint.SrgbToLinear());
+            HoleBuilder.Paint? paint = skin is null ? null : new(Held(skin.Name), WorldSurface.IsPossible ? skin.Tint : skin.Tint.SrgbToLinear());
             foreach (byte stage in new byte[] { 1, 2 })
             {
                 foreach (bool forward in new[] { true, false })
@@ -53,6 +56,8 @@ public sealed partial class WallBreaks : Node3D
                 }
             }
         }
+
+        Material Held(string name) => m_Held.Hold(wall(name));
     }
 
     public override void _Ready()

@@ -26,6 +26,7 @@ All from [Poly Haven](https://polyhaven.com), CC0 ([license](https://polyhaven.c
 | `mods/base/assets/textures/road_*` | [AsphaltDamageSet001](https://ambientcg.com/a/AsphaltDamageSet001) from ambientCG, CC0 ([license](https://docs.ambientcg.com/license/)) | `photo_overlays.py` |
 | `mods/base/assets/textures/sky_clouds.ktx2` | [kloofendal_48d_partly_cloudy_puresky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) | `photo_sky.py` |
 | `mods/base/assets/textures/leaves_fine_*.ktx2` | [shrub_01](https://polyhaven.com/a/shrub_01), [shrub_03](https://polyhaven.com/a/shrub_03), [shrub_04](https://polyhaven.com/a/shrub_04), [jacaranda_tree](https://polyhaven.com/a/jacaranda_tree) | `photo_twigs.py` |
+| `mods/base/assets/textures/far_trees_*.ktx2` | [island_tree_01](https://polyhaven.com/a/island_tree_01), [island_tree_02](https://polyhaven.com/a/island_tree_02), [pine_tree_01](https://polyhaven.com/a/pine_tree_01), rendered from eight sides | `photo_far_trees.py` |
 | `mods/base/assets/textures/lawn_albedo.ktx2` | [grass_bermuda_01](https://polyhaven.com/a/grass_bermuda_01), [grass_medium_02](https://polyhaven.com/a/grass_medium_02) | `photo_lawn.py` |
 | `mods/base/assets/textures/boards_*.ktx2` | [brown_planks_09](https://polyhaven.com/a/brown_planks_09), the paint on them is calculated | `photo_boards.py` |
 | `mods/base/assets/details/*.glb` | [shrub_03](https://polyhaven.com/a/shrub_03), [dandelion_01](https://polyhaven.com/a/dandelion_01), [nettle_plant](https://polyhaven.com/a/nettle_plant), [utility_box_01](https://polyhaven.com/a/utility_box_01), [concrete_road_barrier](https://polyhaven.com/a/concrete_road_barrier) | `photo_objects.py` |
@@ -152,7 +153,7 @@ Commits of the copies: https://github.com/AnthonE/Gates `907e281edcfcb2e96b323cd
 - `targets/macrodetails/`: the shapes named in the script for sex, age, muscles and proportions.
 - `rigs/standard/rig.game_engine.json` and `weights.game_engine.json`: places of the bones and weights.
 
-The program code of MakeHuman and MPFB (GPL and AGPL) is not used and not part of this repository. Clothes and equipment of the figures are made for this project.
+The program code of MakeHuman and MPFB (GPL and AGPL) is not used and not part of this repository. It gives the figures their skeleton and the gloves their shape. The people themselves come from the models below, see "Models made by AI".
 
 ## Movement of the figures
 
@@ -168,8 +169,11 @@ The program code of MakeHuman and MPFB (GPL and AGPL) is not used and not part o
 
 ## Models made by AI
 
-These models were made with an AI and are published as CC0 1.0 by the site named here. `photo_hen.py` makes them small, colors them and cuts them into the parts that move.
+These models were made with an AI and are published as CC0 1.0 by the site named here. `photo_hen.py` makes the chickens small, colors them and cuts them into the parts that move. `figure_soldier.py` and `figure_civilian.py` give the people masks, other faces and colors, `figure_gear.py` adds the hats, goggles, night vision, headset and backpack of the defenders, which are our own, `figure_fit.py` puts everything onto our skeleton, `figure_pictures.py` stores the pictures once for all. Their gloves are our own, from `figures.py`.
 
 | File | Model | Source | License |
 |---|---|---|---|
 | `chicken_brown.glb`, `chicken_white.glb`, `chicken_black.glb` | Chicken (light version), AI-made | https://grab3d.com/models/animals/chicken/ | CC0 1.0 |
+| `characters/operator*.glb` and `operator*.ktx2`, vest in `raider.glb` and `raider_3.glb` (`raider*_vest_*.ktx2`) | Soldier (rigged), AI-made (Meshy) | https://grab3d.com/models/characters/soldier/ | CC0 1.0 |
+| `characters/raider.glb`, `raider_arms.glb`, `raider_3*.glb` with their `.ktx2`, bare arms in `operator_5*` | Man in T-Shirt and Jeans (rigged), AI-made (Meshy) | https://grab3d.com/models/characters/man-in-t-shirt/ | CC0 1.0 |
+| `characters/raider_2*.glb`, `raider_4*.glb` with their `.ktx2` | Hiker (rigged), AI-made (Meshy) | https://grab3d.com/models/characters/hiker/ | CC0 1.0 |

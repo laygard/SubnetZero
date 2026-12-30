@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -216,7 +217,7 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
     public IEnumerable<LoadStep> UseMapMaterials(Node3D model, GameMap map)
     {
         var foliage = new Dictionary<string, ShaderMaterial>();
-        ShaderMaterial? worn = null, cloth = null, land = null;
+        ShaderMaterial? worn = null, cloth = null, land = null, windows = null;
         foreach ((MeshInstance3D mesh, int index, string name, StandardMaterial3D? original) in SurfacesIn(model))
         {
             string look = map.LookOf(name);
@@ -246,6 +247,10 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
             {
                 mesh.SetSurfaceOverrideMaterial(index, cloth ??= ClothSurface.Create(Texture(weave.Albedo), Texture(weave.Normal), Texture(weave.Orm), m_Stains, weave));
             }
+            else if (name == WindowSurface.Name && content.Materials.GetValueOrDefault(look) is { Sheet: true } windowed)
+            {
+                mesh.SetSurfaceOverrideMaterial(index, windows ??= WindowSurface.Create(Texture(windowed.Albedo), Texture(windowed.Normal), Texture(windowed.Orm), m_Stains));
+            }
             else if (content.Materials.ContainsKey(look))
             {
                 mesh.SetSurfaceOverrideMaterial(index, Wall(look, map.Light.Wet));
@@ -253,6 +258,11 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
             else if (name == WaterSurface.Name)
             {
                 mesh.SetSurfaceOverrideMaterial(index, Water.Material);
+            }
+
+            if (GlassCutter.IsMark(name) && mesh.GetActiveMaterial(index) is Material mark)
+            {
+                mark.RenderPriority = MarkLayer.PaintedOrder;
             }
 
             yield return LoadStep.Next;
@@ -444,7 +454,8 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
                 && read.ArraysOf(shape, index) is { Count: > 0 } arrays)
             {
                 (System.Numerics.Vector3[] points, int[] order) = TrianglesOf(arrays, mesh, model);
-                result.AddRange(NightLamps.Islands(points, order));
+                Color[] colors = arrays[(int)Mesh.ArrayType.Color].AsColorArray();
+                result.AddRange(NightLamps.Islands(points, colors.Length == 0 ? order : [.. order.Chunk(3).Where(three => !PaneFinder.IsPicture(colors[three[0]].A)).SelectMany(three => three)]));
             }
         });
         return result;
@@ -604,7 +615,32 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
         return texture;
     }
 
-    private Texture2D? ReadTexture(string reference)
+    /// <summary>0 = a quarter of the width and height, 1 = half, 2 = everything. For surfaces and models, not for skies and menus.</summary>
+    public int TextureLevel { get; init; } = 2;
+
+    /// <summary>Does not need the large steps of a compressed picture at all. They stay in the file, and the memory of the graphics card stays free.</summary>
+    /// <param name="halvings">How often width and height are halved.</param>
+    private static Image WithoutLargeSteps(Image image, int halvings)
+    {
+        for (int step = halvings; step > 0; step--)
+        {
+            (int width, int height) = (image.GetWidth() >> step, image.GetHeight() >> step);
+            // Compressed pictures consist of blocks with 4 pixels. Small ones stay as they are, they would hardly save anything.
+            if (width < 64 || height < 64 || width % 4 != 0 || height % 4 != 0)
+            {
+                continue;
+            }
+
+            byte[] rest = image.GetData()[(int)image.GetMipmapOffset(step)..];
+            Image smaller = Image.CreateFromData(width, height, true, image.GetFormat(), rest);
+            return smaller is null || smaller.IsEmpty() ? image : smaller;
+        }
+
+        return image;
+    }
+
+    /// <param name="whole">Even if the player wants smaller ones.</param>
+    private Texture2D? ReadTexture(string reference, bool whole = false)
     {
         if (ReadImage(reference) is not Image image)
         {
@@ -614,6 +650,11 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
         if (!image.IsCompressed() && !image.HasMipmaps())
         {
             image.GenerateMipmaps();
+        }
+
+        if (!whole && TextureLevel < 2 && image.IsCompressed() && image.HasMipmaps())
+        {
+            image = WithoutLargeSteps(image, 2 - TextureLevel);
         }
 
         return ImageTexture.CreateFromImage(image);
@@ -699,10 +740,11 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
         // Glass that can break is drawn by itself.
         IReadOnlyList<MapPane> panes = map?.Panes ?? [];
         GlassCutter.Paint[] paints = [.. panes.Select(_ => new GlassCutter.Paint())];
+        List<MapPane> holes = [];
         foreach (IGrouping<int, GltfNode> users in panes.Count == 0 ? [] : nodes.Where(node => node.Mesh >= 0).GroupBy(node => node.Mesh))
         {
             GltfMesh mesh = state.GetMeshes()[users.Key];
-            if (users.Count() == 1 && mesh.Mesh is ImporterMesh before && GlassCutter.Cut(before, PlaceOf(users.First()), panes, paints) is ImporterMesh open)
+            if (users.Count() == 1 && mesh.Mesh is ImporterMesh before && GlassCutter.Cut(before, PlaceOf(users.First()), panes, paints, holes) is ImporterMesh open)
             {
                 uncut[open] = uncut.GetValueOrDefault(before, before);
                 mesh.Mesh = open;
@@ -717,8 +759,9 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
             return null;
         }
 
+        SharePictures(state);
         AddMipmaps(state);
-        return new ReadModelResult(model, detailed ? shapes.DistinctBy(shape => shape.GetMesh().GetInstanceId()).ToDictionary(shape => shape.GetMesh().GetInstanceId(), shape => uncut.GetValueOrDefault(shape, shape)) : [], pieces, paints);
+        return new ReadModelResult(model, detailed ? shapes.DistinctBy(shape => shape.GetMesh().GetInstanceId()).ToDictionary(shape => shape.GetMesh().GetInstanceId(), shape => uncut.GetValueOrDefault(shape, shape)) : [], pieces, paints, holes);
 
         Transform3D PlaceOf(GltfNode node)
         {
@@ -752,17 +795,51 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
     /// <param name="Shapes">Only for maps: the shapes as they were read, by the instance id of the finished one.</param>
     /// <param name="Pieces">What was cut out of them.</param>
     /// <param name="Glass">Colors of the glass that can break.</param>
-    private sealed record ReadModelResult(Node3D Root, Dictionary<ulong, ImporterMesh> Shapes, List<WallCutter.Piece> Pieces, GlassCutter.Paint[] Glass)
+    private sealed record ReadModelResult(Node3D Root, Dictionary<ulong, ImporterMesh> Shapes, List<WallCutter.Piece> Pieces, GlassCutter.Paint[] Glass, List<MapPane> Holes)
     {
         public Godot.Collections.Array ArraysOf(ArrayMesh shape, int index) =>
             Shapes.TryGetValue(shape.GetInstanceId(), out ImporterMesh? source) ? source.GetSurfaceArrays(index) : shape.SurfaceGetArrays(index);
+    }
+
+    /// <summary>Pictures that several models have in common, such as those of the gloves. Models are read by several threads.</summary>
+    private readonly ConcurrentDictionary<string, Lazy<Texture2D?>> m_Shared = [];
+    private readonly ThreadShared m_SharedHeld = new();
+
+    /// <summary>
+    /// A picture in a model whose name is a file of a mod, such as "base:assets/characters/gloves_albedo.ktx2", only stands for that file.
+    /// So it is on the disk and on the graphics card once, no matter how many models use it, and it can be compressed.
+    /// </summary>
+    private void SharePictures(GltfState state)
+    {
+        Godot.Collections.Array images = state.Json.TryGetValue("images", out Variant list) ? list.AsGodotArray() : [];
+        Godot.Collections.Array<Texture2D> textures = state.GetImages();
+        Dictionary<Texture2D, Texture2D> large = [];
+        for (int i = 0; i < Math.Min(images.Count, textures.Count); i++)
+        {
+            string name = images[i].AsGodotDictionary().TryGetValue("name", out Variant text) ? text.AsString() : "";
+            if (content.Exists(name) && m_Shared.GetOrAdd(name, file => new Lazy<Texture2D?>(() => ReadTexture(file) is Texture2D read ? m_SharedHeld.Hold(read) : null)).Value is Texture2D picture)
+            {
+                large[textures[i]] = picture;
+            }
+        }
+
+        foreach (StandardMaterial3D material in large.Count == 0 ? [] : state.GetMaterials().OfType<StandardMaterial3D>())
+        {
+            material.AlbedoTexture = Larger(material.AlbedoTexture);
+            material.NormalTexture = Larger(material.NormalTexture);
+            material.AOTexture = Larger(material.AOTexture);
+            material.RoughnessTexture = Larger(material.RoughnessTexture);
+            material.MetallicTexture = Larger(material.MetallicTexture);
+        }
+
+        Texture2D? Larger(Texture2D? small) => small is null ? null : large.GetValueOrDefault(small, small);
     }
 
     /// <summary>
     /// The engine only creates them for imported files, not for those loaded while the game is running. The pictures are read from the
     /// file once more, because fetching them back from the graphics card would make it wait, and the screen with it.
     /// </summary>
-    private static void AddMipmaps(GltfState state)
+    private void AddMipmaps(GltfState state)
     {
         Godot.Collections.Array<Texture2D> textures = state.GetImages();
         for (int i = 0; i < textures.Count; i++)
@@ -774,7 +851,7 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
                     image.GenerateMipmaps();
                 }
 
-                picture.SetImage(image);
+                picture.SetImage(TextureLevel < 2 ? WithoutLargeSteps(image, 2 - TextureLevel) : image);
             }
         }
     }

@@ -11,6 +11,7 @@ namespace SubnetZero.Game;
 /// </summary>
 public sealed partial class WorldView
 {
+    private readonly List<OmniLight3D> m_RoomLamps = [];
     private const float DaySkyShare = 0.55f;
     private const float DayContrast = 1.12f;
     private const float DayCorners = 2.8f;
@@ -30,7 +31,7 @@ public sealed partial class WorldView
         LightColor = new Color(0.78f, 0.87f, 1), LightSpecular = 0, LightVolumetricFogEnergy = 0, LightBakeMode = Light3D.BakeMode.Disabled, ShadowEnabled = false, Visible = false, SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly,
     };
     private bool m_IsNight;
-    private int m_Quality;
+    private GraphicsChoice m_Graphics = new(1);
 
     /// <summary>Smoke has no shade of its own, by moonlight it would shine.</summary>
     private float SmokeLight => m_IsNight ? 0.32f : 1;
@@ -57,7 +58,7 @@ public sealed partial class WorldView
     /// <summary>Bounced light replaces the even light of the shade and would leave rooms black at night, but only for those with high quality.</summary>
     private void SetBouncedLight()
     {
-        bool bounced = m_Quality >= 2 && !m_IsNight && m_GameMap?.Light.Indoors != true;
+        bool bounced = m_Graphics[GraphicsParts.BouncedLight] > 0 && !m_IsNight && m_GameMap?.Light.Indoors != true;
         m_Environment!.SdfgiEnabled = bounced;
         // Little of it gets into narrow lanes. Without help nobody could be seen in their shade, while others with a lower quality see everything.
         m_Environment.SdfgiEnergy = BouncedEnergy;
@@ -92,6 +93,31 @@ public sealed partial class WorldView
         m_Environment.VolumetricFogAlbedo = haze.Lerp(Colors.White, 0.5f);
     }
 
+    /// <summary>
+    /// Lamps of rooms throw shadows on the higher levels, otherwise furniture seems to float. Only the near ones, and never quite dark:
+    /// nobody may see much less than on the lower levels.
+    /// </summary>
+    private void SetLampShadows(int sharpness)
+    {
+        foreach (OmniLight3D lamp in m_RoomLamps)
+        {
+            lamp.ShadowEnabled = sharpness >= 2;
+        }
+    }
+
+    /// <summary>A lamp that hangs around its own light must not hold it back.</summary>
+    private void LetLightOut(Node3D detail)
+    {
+        foreach (MeshInstance3D mesh in ModAssets.FindAll<MeshInstance3D>(detail))
+        {
+            Godot.Aabb bounds = (mesh.GlobalTransform * mesh.GetAabb()).Grow(0.1f);
+            if (m_RoomLamps.Any(lamp => bounds.HasPoint(lamp.Position)))
+            {
+                mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            }
+        }
+    }
+
     private static OmniLight3D CreateLamp(Vector3 position, string color, float energy, float range) => new()
     {
         Position = position,
@@ -102,6 +128,12 @@ public sealed partial class WorldView
         OmniRange = range,
         OmniAttenuation = 0.8f,
         ShadowEnabled = false,
+        ShadowOpacity = 0.8f,
+        ShadowBlur = 1.5f,
+        DistanceFadeEnabled = true,
+        DistanceFadeBegin = 400,
+        DistanceFadeLength = 100,
+        DistanceFadeShadow = 14,
     };
 
     /// <summary>Lamps and lit windows. They are created when they are needed for the first time.</summary>
@@ -125,6 +157,7 @@ public sealed partial class WorldView
             }
         }
 
+        WindowSurface.SetLit(m_IsNight && m_GameMap is not null ? (m_GameMap.Light.Night ?? new NightLight()).Windows : 0);
         if (m_NightThings is not null)
         {
             m_NightThings.Visible = m_IsNight;

@@ -13,7 +13,7 @@ from borgo_parts import BEAM, BROWN, CREAM, GREEN, HONEY, IRON, OCHRE, OLIVE, PA
 from map_finish import Weather, countryside, fractal, landscape, mix, tuft
 from map_plan import Walk
 from map_kit import CONCRETE, METAL, WOOD, around, ground, mesh, random, shade
-from map_scenery import GRASS, ROOF, RUBBLE, SETTS, STUCCO, cloth, gabled, leaf_cards, tree
+from map_scenery import GRASS, ROOF, RUBBLE, SETTS, STUCCO, cloth, cypress, gabled, leaf_cards, tree
 from plants import own_numbers
 from wadi_parts import Fronts, arch_ring, awning, door, lantern, lay_face, panel
 
@@ -331,24 +331,6 @@ def height_outside(x, z, r):
 
 def level(x, z):
     return float(height_outside(np.array([x]), np.array([z]), np.array([math.hypot(x, z)]))[0])
-
-
-def cypress(x, z, y, high, near=True):
-    """Slim dark tree of the hills."""
-    rng = own_numbers(x, z, 8)
-    radius = high * rng.uniform(0.085, 0.11)
-    line = [(0, 0.1), (0.06, 0.55), (0.2, 0.95), (0.4, 1.0), (0.65, 0.78), (0.85, 0.42), (1.0, 0.03)]
-    mesh.lathe((x, y, z), (0, 1, 0), [(0, 0.12), (high * 0.06, 0.1)], WOOD, (120, 100, 84), 6, False, exact=True)
-    dark = (74, 96, 58) if near else (84, 104, 66)
-    mesh.lathe((x, y + high * 0.05, z), (rng.uniform(-0.02, 0.02), 1, 0), [(t * high * 0.95, r * radius * (0.86 if near else 1)) for t, r in line], GRASS, dark, 9 if near else 5, False, exact=True)
-    if not near:
-        return
-    count = round(high * 18)
-    share, turn = rng.random(count) ** 0.85, rng.uniform(0, 2 * math.pi, count)
-    around_ = np.interp(share, [t for t, _ in line], [r for _, r in line]) * radius * rng.uniform(0.85, 1.12, count)
-    way = np.stack([np.cos(turn), np.full(count, 0.5), np.sin(turn)], 1)
-    places = np.array((x, y + high * 0.05, z)) + np.stack([np.cos(turn) * around_, share * high * 0.95, np.sin(turn) * around_], 1)
-    leaf_cards(places, way * 1.6, 0.52, (92, 118, 68), rng.uniform(0.6, 1.05, count), 0.4)
 
 
 def surroundings():

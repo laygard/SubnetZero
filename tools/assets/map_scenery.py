@@ -7,8 +7,8 @@ import map_kit as kit
 from geometry import linear, quads, unit
 from houses import gabled  # noqa: F401
 from leaf_sheet import window
-from map_kit import mesh, random
-from plants import BARE, BARK, bush, conifer, limb, tree  # noqa: F401
+from map_kit import WOOD, mesh, random
+from plants import BARE, BARK, bush, conifer, limb, own_numbers, tree  # noqa: F401
 
 GRASS, STUCCO, SAND, TILES, ROOF = "base:grass", "base:stucco", "base:sand", "base:tiles", "base:roof_tiles"
 # Flagstones in sand, concrete slabs, small granite setts, masonry of field stones
@@ -257,3 +257,21 @@ def dome(x, z, y, radius, material, tint, height=0.8, tip=True):
     mesh.lathe((x, y, z), (0, 1, 0), profile + [(radius * height + 0.01, 0.02)], material, tint, 24, False)
     if tip:
         mesh.lathe((x, y + radius * height - 0.05, z), (0, 1, 0), [(0, 0.12), (0.2, 0.16), (0.35, 0.05), (0.7, 0.03), (0.75, 0.01)], kit.METAL, (150, 128, 84), 10)
+
+
+def cypress(x, z, y, high, near=True, core=GRASS, dense=18):
+    """Slim dark tree of the hills. core: material behind the twigs, dense: how many of them there are for each meter."""
+    rng = own_numbers(x, z, 8)
+    radius = high * rng.uniform(0.085, 0.11)
+    line = [(0, 0.1), (0.06, 0.55), (0.2, 0.95), (0.4, 1.0), (0.65, 0.78), (0.85, 0.42), (1.0, 0.03)]
+    mesh.lathe((x, y, z), (0, 1, 0), [(0, 0.12), (high * 0.06, 0.1)], WOOD, (120, 100, 84), 6, False, exact=True)
+    dark = (74, 96, 58) if near else (84, 104, 66)
+    mesh.lathe((x, y + high * 0.05, z), (rng.uniform(-0.02, 0.02), 1, 0), [(t * high * 0.95, r * radius * (0.86 if near else 1)) for t, r in line], core, dark, 9 if near else 5, False, exact=True)
+    if not near:
+        return
+    count = round(high * dense)
+    share, turn = rng.random(count) ** 0.85, rng.uniform(0, 2 * math.pi, count)
+    around_ = np.interp(share, [t for t, _ in line], [r for _, r in line]) * radius * rng.uniform(0.85, 1.12, count)
+    way = np.stack([np.cos(turn), np.full(count, 0.5), np.sin(turn)], 1)
+    places = np.array((x, y + high * 0.05, z)) + np.stack([np.cos(turn) * around_, share * high * 0.95, np.sin(turn) * around_], 1)
+    leaf_cards(places, way * 1.6, 0.52, (92, 118, 68), rng.uniform(0.6, 1.05, count), 0.4)
