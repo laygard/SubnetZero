@@ -40,6 +40,23 @@ internal static class FlagTests
     }
 
     [Test]
+    public static void AStolenFlagCanBeHiddenAndHasToBeWaitedFor()
+    {
+        (FakeWorld world, FakeWorld.FakePlayer blue, FakeWorld.FakePlayer red) = Start(new() { ["flag_markers"] = 0, ["flag_touch"] = 0, ["flag_speed"] = 80, ["flag_return"] = 5 });
+        blue.Position = m_Red;
+        world.Run(0.3);
+        Check.That(!world.Markers.ContainsKey(RedFlag) && world.Markers.ContainsKey(BlueFlag), "only a flag at home is shown");
+        world.Kill(blue, red);
+        world.Run(0.3);
+        red.Position = m_Red;
+        world.Run(2);
+        Check.That(!world.Markers.ContainsKey(RedFlag), "a touch does not bring it back");
+        world.Run(4);
+        Check.That(world.Markers.ContainsKey(RedFlag), "after the time it is home again");
+        Done(world);
+    }
+
+    [Test]
     public static void TheOwnFlagHasToBeHome()
     {
         foreach (int needed in new[] { 1, 0 })
