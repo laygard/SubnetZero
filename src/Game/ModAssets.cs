@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -717,6 +718,7 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
             return null;
         }
 
+        SharePictures(state);
         AddMipmaps(state);
         return new ReadModelResult(model, detailed ? shapes.DistinctBy(shape => shape.GetMesh().GetInstanceId()).ToDictionary(shape => shape.GetMesh().GetInstanceId(), shape => uncut.GetValueOrDefault(shape, shape)) : [], pieces, paints);
 
@@ -756,6 +758,39 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
     {
         public Godot.Collections.Array ArraysOf(ArrayMesh shape, int index) =>
             Shapes.TryGetValue(shape.GetInstanceId(), out ImporterMesh? source) ? source.GetSurfaceArrays(index) : shape.SurfaceGetArrays(index);
+    }
+
+    /// <summary>Pictures that several models have in common, such as those of the gloves. Models are read by several threads.</summary>
+    private readonly ConcurrentDictionary<string, Lazy<Texture2D?>> m_Shared = [];
+
+    /// <summary>
+    /// A picture in a model whose name is a file of a mod, such as "base:assets/characters/gloves_albedo.ktx2", only stands for that file.
+    /// So it is on the disk and on the graphics card once, no matter how many models use it, and it can be compressed.
+    /// </summary>
+    private void SharePictures(GltfState state)
+    {
+        Godot.Collections.Array images = state.Json.TryGetValue("images", out Variant list) ? list.AsGodotArray() : [];
+        Godot.Collections.Array<Texture2D> textures = state.GetImages();
+        Dictionary<Texture2D, Texture2D> large = [];
+        for (int i = 0; i < Math.Min(images.Count, textures.Count); i++)
+        {
+            string name = images[i].AsGodotDictionary().TryGetValue("name", out Variant text) ? text.AsString() : "";
+            if (content.Exists(name) && m_Shared.GetOrAdd(name, file => new Lazy<Texture2D?>(() => ReadTexture(file))).Value is Texture2D picture)
+            {
+                large[textures[i]] = picture;
+            }
+        }
+
+        foreach (StandardMaterial3D material in large.Count == 0 ? [] : state.GetMaterials().OfType<StandardMaterial3D>())
+        {
+            material.AlbedoTexture = Larger(material.AlbedoTexture);
+            material.NormalTexture = Larger(material.NormalTexture);
+            material.AOTexture = Larger(material.AOTexture);
+            material.RoughnessTexture = Larger(material.RoughnessTexture);
+            material.MetallicTexture = Larger(material.MetallicTexture);
+        }
+
+        Texture2D? Larger(Texture2D? small) => small is null ? null : large.GetValueOrDefault(small, small);
     }
 
     /// <summary>

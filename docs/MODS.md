@@ -55,6 +55,7 @@ Fehler zeigt das Mod-Menü mit Datei und Grund an.
 
 - Dateinamen nur mit `a-z`, `0-9`, `-`, `_` und `.`, alles klein geschrieben. So funktionieren sie unter Windows, Linux und macOS.
 - Erlaubt sind `.json`, `.glb`, `.png`, `.jpg`, `.ktx2`, `.ogg`, `.wav`, `.txt`, `.md` und `.lua`.
+- Teilen sich mehrere Modelle ein Bild, muss es nicht in jeder `.glb` stecken: Ein kleines Ersatzbild mit dem Namen der Datei, zum Beispiel `meine_mod:assets/stoff.ktx2`, wird beim Laden durch diese Datei ersetzt. Das spart Grafikspeicher. So machen es die Figuren des Grundspiels mit `tools/assets/figure_pictures.py`.
 - Die Id einer Mod hat 2 bis 40 Zeichen aus `a-z`, `0-9`, `-` und `_` und beginnt mit einem Buchstaben.
 - Neue Inhalte brauchen eine Id mit dem Namen der Mod: `"id": "meine_mod:falke"`.
 - `"change": "andere_mod:id"` ändert nur die genannten Werte. Dieselbe `"id"` wie ein vorhandener Inhalt ersetzt ihn ganz.
@@ -545,7 +546,7 @@ Am schnellsten geht es mit `tools/assets/character.py`: Das Skript erzeugt Skele
 
 `materials` nennt die Materialnamen im Modell. Die Farbe ersetzt das alte Bild, die feinen Strukturen bleiben erhalten. Mit `albedo` (und auf Wunsch `normal` und `orm`) kannst du eigene Bilder angeben. Sie werden von außen aufgelegt, du brauchst also keine UV-Karte.
 
-Materialien der Waffen: `metal`, `steel`, `polymer`, `wood`, `glass`. Farbige Markierungen `mark` oder `stripe`. Welche ein Modell hat, zeigt Blender oder ein glTF-Betrachter. Unbekannte Namen bleiben ohne Wirkung. Materialien der beiden Figuren `base:operator` und `base:raider`: `team`, `jacket`, `trousers`, `vest`, `gear`, `glove` (auch die Sturmhaube), `boots`, `sole`, `skin`, bei `base:operator` zusätzlich `helmet` und `lens`.
+Materialien der Waffen: `metal`, `steel`, `polymer`, `wood`, `glass`. Farbige Markierungen `mark` oder `stripe`. Welche ein Modell hat, zeigt Blender oder ein glTF-Betrachter. Unbekannte Namen bleiben ohne Wirkung. Materialien der beiden Figuren `base:operator` und `base:raider`: `team` (Armbinden), `clothes` (alle Kleidung samt Schuhen), `skin` (Gesicht und nackte Arme), `glove` und `gear` (Handschuhe), je nach Person auch `mask`, `knit`, `scarf`, `cap`, `shell` (Helm und Geräte), `lens`, `web` (Gurte) und `vest`.
 
 Ausgewählt werden Figuren und Skins im Spiel über **Esc → Aussehen**.
 
