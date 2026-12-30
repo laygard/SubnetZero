@@ -1,11 +1,15 @@
 """Rounds off what is meant to be round: cylinders, tires, pots and pipes whose outline shows corners.
 
 Usage: python -I rounder.py <largest gap to the true curve in mm> <file.glb> ... [--dry]
+       python -I rounder.py --map <file.glb> ...
+For a map only wood, metal, cloth and tiles near the players are rounded, once. Its normals are stored in half the space, so
+the file does not grow. Every script of a map ends with this.
 Only edges that bend are split, their new middle lies on the curve that the shading already pretends.
 Flat faces, bevelled boxes and materials stay as they are. Animated bodies with bones are left alone.
 A model that was built anew must run through this again.
 """
 import json
+import os
 import struct
 import sys
 
@@ -37,6 +41,13 @@ def values(scene, blob, index):
     raw = numpy.frombuffer(blob, "u1", (accessor["count"] - 1) * step + kind.itemsize * width, start)
     rows = numpy.lib.stride_tricks.as_strided(raw, (accessor["count"], kind.itemsize * width), (step, 1))
     return numpy.ascontiguousarray(rows).view(kind).reshape(-1, width).copy()
+
+
+# Materials of a map with round things. Ground, rock, plants and walls are uneven on purpose, and tiles of roofs are too many.
+MAP_PARTS = ("crate", "metal", "cloth", "tiles", "brick")
+MAP_GAPS, MAP_REACH, MAP_HEIGHT = (3.0, 4.0, 5.5), 46, 14
+# MapModelTests allows 450,000 for a map.
+MAP_TRIANGLES = 449_000
 
 
 def bends(places, normals, faces, scale, gap):
@@ -121,7 +132,7 @@ def split(arrays, faces, weld, names, middles):
         if name == "POSITION":
             middle = middles[spot]
         elif name == "NORMAL":
-            middle = unit(middle)
+            middle = unit(middle) * (1 if array.dtype.kind == "f" else 32767)
         elif name == "TANGENT":
             middle = numpy.concatenate([unit(middle[:, :3]), a[:, 3:]], 1)
         elif array.dtype.kind != "f":
@@ -162,7 +173,7 @@ def sizes(scene):
     return found
 
 
-def smoother(scene, blob, gap, wanted=lambda material: True):
+def smoother(scene, blob, gap, wanted=lambda material: True, passes=PASSES, near=None):
     """Rounds every mesh of a scene. Returns the new arrays by accessor and the count of triangles before and after."""
     fresh, before, after = {}, 0, 0
     names = [material.get("name", "") for material in scene.get("materials", [])]
@@ -171,12 +182,15 @@ def smoother(scene, blob, gap, wanted=lambda material: True):
         work = [({name: values(scene, blob, index) for name, index in part["attributes"].items()}, values(scene, blob, part["indices"]).reshape(-1, 3).astype(int)) for part in parts]
         before += sum(len(faces) for _, faces in work)
         changed = False
-        for _ in range(PASSES if work else 0):
+        for _ in range(passes if work else 0):
             shift = numpy.cumsum([0] + [len(arrays["POSITION"]) for arrays, _ in work])
             places = numpy.concatenate([arrays["POSITION"] for arrays, _ in work]).astype(float)
+            # Whole numbers have the same direction
             normals = unit(numpy.concatenate([arrays["NORMAL"] for arrays, _ in work]).astype(float))
             faces = numpy.concatenate([faces + start for (_, faces), start in zip(work, shift)])
             weld, edges, middles = bends(places, normals, faces, scale, gap)
+            if near:
+                edges, middles = edges[near(middles)], middles[near(middles)]
             if not len(edges):
                 break
             changed = True
@@ -200,6 +214,21 @@ class Welded:
 
     def __len__(self):
         return self.whole
+
+
+def compact(scene, blob, fresh):
+    """Normals as whole numbers of 16 bits. The eye sees no difference, and the file gets much smaller."""
+    for mesh in scene["meshes"]:
+        for part in mesh["primitives"]:
+            index = part["attributes"].get("NORMAL")
+            if index is None or scene["accessors"][index]["componentType"] != 5126:
+                continue
+            if id(part) not in fresh:
+                fresh[id(part)] = (part, {name: values(scene, blob, number) for name, number in part["attributes"].items()}, values(scene, blob, part["indices"]).reshape(-1, 3).astype(int))
+            arrays = fresh[id(part)][1]
+            arrays["NORMAL"] = numpy.round(unit(arrays["NORMAL"].astype(float)) * 32767).astype("<i2")
+    # The standard also wants this name in "extensionsRequired". Godot 4.8 reads such normals, but refuses a file that says so.
+    scene["extensionsUsed"] = sorted({*scene.get("extensionsUsed", []), "KHR_mesh_quantization"})
 
 
 def write(path, scene, blob, fresh):
@@ -240,6 +269,8 @@ def write(path, scene, blob, fresh):
             accessor.update(bufferView=store(wide.tobytes(), {"target": target, "byteStride": wide.shape[1]}))
         else:
             accessor.update(bufferView=store(array.tobytes(), {"target": target}))
+        if target == 34962 and array.dtype == numpy.dtype("<i2"):
+            accessor.update(componentType=5122, normalized=True)
         accessor.update(count=len(array), min=array.min(0).tolist(), max=array.max(0).tolist())
         accessors.append(accessor)
         return len(accessors) - 1
@@ -276,7 +307,33 @@ def write(path, scene, blob, fresh):
         file.write(struct.pack("<4sII", b"glTF", 2, 28 + len(text) + len(data)) + struct.pack("<I4s", len(text), b"JSON") + text + struct.pack("<I4s", len(data), b"BIN\0") + data)
 
 
+def finish_map(path):
+    """The finest rounding that the limit of triangles allows."""
+    scene, blob = read(path)
+    whole = sum(scene["accessors"][part["indices"]]["count"] // 3 for mesh in scene["meshes"] for part in mesh["primitives"])
+
+    def wanted(material):
+        return material.split(":")[-1] in MAP_PARTS
+
+    def near(places):
+        return (numpy.abs(places[:, [0, 2]]) < MAP_REACH).all(1) & (places[:, 1] < MAP_HEIGHT)
+
+    for gap in MAP_GAPS:
+        fresh, before, after = smoother(scene, blob, gap, wanted, 1, near)
+        if whole - before + after < MAP_TRIANGLES:
+            break
+    else:
+        fresh, before, after = {}, 0, 0
+    compact(scene, blob, fresh)
+    write(path, scene, blob, fresh)
+    print(path.split("/")[-1], f"{gap} mm:" if fresh and after else "not rounded:", whole, "->", whole - before + after, "triangles", round(os.path.getsize(path) / 1e6, 2), "MB")
+
+
 def main():
+    if "--map" in sys.argv:
+        for path in sys.argv[2:]:
+            finish_map(path)
+        return
     dry = "--dry" in sys.argv
     gap, *paths = [word for word in sys.argv[1:] if word != "--dry"]
     for path in paths:

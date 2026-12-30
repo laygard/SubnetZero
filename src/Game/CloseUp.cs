@@ -52,6 +52,12 @@ public sealed class CloseUp
             if (!copies.TryGetValue(shown.GetInstanceId(), out StandardMaterial3D? copy))
             {
                 copies[shown.GetInstanceId()] = copy = (StandardMaterial3D)shown.Duplicate();
+                if (original.AlbedoTexture?.GetWidth() >= m_Textures[0]?.GetWidth())
+                {
+                    // A sleeve with a large picture of its own.
+                    return;
+                }
+
                 copy.AlbedoTexture = Larger(shown.AlbedoTexture, original.AlbedoTexture, 0);
                 copy.NormalTexture = Larger(shown.NormalTexture, original.NormalTexture, 1);
                 copy.AOTexture = Larger(shown.AOTexture, original.AOTexture, 2);

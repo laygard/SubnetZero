@@ -1460,6 +1460,8 @@ def main():
     split_groups()
     from map_plan import pictures
     mesh.write(target, materials(), pictures())
+    import rounder
+    rounder.finish_map(target)
     scenery.save(source)
     print(target, mesh.triangle_count(), "triangles,", round(os.path.getsize(target) / 1e6, 1), "MB")
     for group in sorted({p["group"] for p in mesh.pieces}):

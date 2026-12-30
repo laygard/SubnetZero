@@ -185,8 +185,8 @@ public sealed partial class GameSession
         if (first)
         {
             // Loaded now, so that the picture does not stop when a weapon or a player appears for the first time.
-            files.AddRange(assets.ModelWork(content.Characters.Select(character => character.Model), PlayerFigure.SplitAnimations));
-            files.AddRange(assets.ModelWork(content.Characters.Select(character => character.Arms), OwnArms.Prepare));
+            files.AddRange(assets.ModelWork(content.Characters.SelectMany(character => character.Looks.Select(look => look.Model).Prepend(character.Model)), PlayerFigure.SplitAnimations));
+            files.AddRange(assets.ModelWork(content.Characters.SelectMany(character => character.Looks.Select(look => look.Arms).Prepend(character.Arms)), OwnArms.Prepare));
             files.AddRange(assets.ModelWork(content.Weapons.All.SelectMany(weapon => new[] { weapon.Model, weapon.Projectile?.Model })));
         }
 

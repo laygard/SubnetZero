@@ -32,11 +32,11 @@ def surfaces(path):
     def read(number):
         accessor = root["accessors"][number]
         view = root["bufferViews"][accessor["bufferView"]]
-        kind = {5121: "u1", 5123: "<u2", 5125: "<u4", 5126: "<f4"}[accessor["componentType"]]
+        kind = {5121: "u1", 5122: "<i2", 5123: "<u2", 5125: "<u4", 5126: "<f4"}[accessor["componentType"]]
         wide = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}[accessor["type"]]
         start, stride = body + view.get("byteOffset", 0) + accessor.get("byteOffset", 0), view.get("byteStride", 0) or wide * np.dtype(kind).itemsize
         raw = np.ndarray((accessor["count"], wide), kind, data, start, (stride, np.dtype(kind).itemsize))
-        return raw / {5121: 255, 5123: 65535}[accessor["componentType"]] if accessor.get("normalized") else raw.astype(float)
+        return raw / {5121: 255, 5122: 32767, 5123: 65535}[accessor["componentType"]] if accessor.get("normalized") else raw.astype(float)
 
     for node in root["nodes"]:
         for part in root["meshes"][node["mesh"]]["primitives"] if "mesh" in node else ():

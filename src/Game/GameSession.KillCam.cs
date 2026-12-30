@@ -175,7 +175,7 @@ public sealed partial class GameSession
         {
             m_KillCamWeapon = state.Active.Weapon;
             m_ViewModel.Equip(
-                m_Assets!, weapon, PlayerFigure.SkinFor(m_Client.Content, m_KillerLook, weapon.Id), CreateArms(m_KillerLook, clip.Clip.KillerTeam, out string? arms), arms, sharp: m_Settings.Quality >= 1);
+                m_Assets!, weapon, PlayerFigure.SkinFor(m_Client.Content, m_KillerLook, weapon.Id), CreateArms(m_KillerLook, clip.Clip.Killer, clip.Clip.KillerTeam, out string? arms), arms, sharp: m_Settings.Quality >= 1);
             m_World.PrepareViewModel(m_ViewModel);
         }
 

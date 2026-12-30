@@ -12,7 +12,7 @@ namespace SubnetZero.Game;
 
 /// <summary>
 /// Shows every weapon in the own hands and in the hands of a figure: at rest, aimed and while reloading. Writes pictures and the
-/// places of all hands and parts for tools/assets/check_hands.py. Start with: godot -- --hands folder [--weapons id,id] [--character n] [--mods id]
+/// places of all hands and parts for tools/assets/check_hands.py. Start with: godot -- --hands folder [--weapons id,id] [--character n] [--person n] [--mods id]
 /// </summary>
 public sealed partial class HandStage(ModContent content, string folder, IReadOnlyCollection<string> wanted, byte character, bool pictures, IReadOnlyList<float> shares) : Node
 {
@@ -33,6 +33,9 @@ public sealed partial class HandStage(ModContent content, string folder, IReadOn
 
     /// <summary>Share of a movement for the picture, or -1 for the worst moment.</summary>
     private float m_At = -1;
+
+    /// <summary>Which of the people of the character, see <see cref="CharacterInfo.Looks"/>.</summary>
+    private readonly ushort m_Person = (ushort)Setting("--person", 0);
 
     public static HandStage? FromCommandLine(Func<IReadOnlyList<string>, ModContent> load)
     {
@@ -106,10 +109,10 @@ public sealed partial class HandStage(ModContent content, string folder, IReadOn
     private async System.Threading.Tasks.Task Show(Weapon weapon)
     {
         byte number = (byte)content.Weapons.All.ToList().FindIndex(other => other.Id == weapon.Id);
-        CharacterInfo look = content.Characters[character];
+        CharacterLook look = content.Characters[character].LookOf(m_Person);
         var view = new ViewModel();
         m_Head.AddChild(view);
-        view.Equip(m_Assets, weapon, null, m_Assets.CreateModel(look.Arms, OwnArms.Prepare), look.Arms, sharp: true);
+        view.Equip(m_Assets, weapon, null, m_Assets.CreateModel(look.Arms, OwnArms.Prepare), look.Gloves ?? look.Arms, sharp: true);
         view.MagazineFell += (copy, _, _, _) => copy.QueueFree();
         var figure = new PlayerFigure(m_Assets);
         m_Views[1].AddChild(figure);
@@ -138,7 +141,7 @@ public sealed partial class HandStage(ModContent content, string folder, IReadOn
 
             for (int i = 0; i < (share == Resting ? 12 : 3); i++)
             {
-                figure.Show(new PlayerSnapshot(1, System.Numerics.Vector3.Zero, 0, 0, false, true, 0, false, number, reloads), content.Weapons, cosmetics, null, "", false, 1f / TickRate);
+                figure.Show(new PlayerSnapshot(m_Person, System.Numerics.Vector3.Zero, 0, 0, false, true, 0, false, number, reloads), content.Weapons, cosmetics, null, "", false, 1f / TickRate);
                 if (figure.Hold is not null)
                 {
                     figure.Hold.FixedReload = reloads ? share : null;
