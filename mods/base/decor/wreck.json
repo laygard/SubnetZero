@@ -1,0 +1,22 @@
+{
+  "id": "base:wreck",
+  "nameKey": "vehicle.wreck",
+  "model": "assets/vehicles/wreck.glb",
+  "size": [
+    1.64,
+    1.24,
+    3.95
+  ],
+  "material": "metal",
+  "color": "#6a4128",
+  "solids": [
+    {"kind": "sheet", "center": [0.0, 0.415, -1.45], "size": [1.64, 0.65, 1.06]},
+    {"kind": "sheet", "center": [0.0, 0.455, 0.52], "size": [1.64, 0.73, 2.88]},
+    {"kind": "sheet", "center": [0.0, 1.205, 0.75], "size": [1.2, 0.07, 1.7]},
+    {"kind": "block", "center": [0.0, 0.39, -1.36], "size": [0.72, 0.48, 0.72]},
+    {"kind": "block", "center": [0.72, 0.19, -1.21], "size": [0.16, 0.38, 0.35]},
+    {"kind": "block", "center": [-0.72, 0.19, -1.21], "size": [0.16, 0.38, 0.35]},
+    {"kind": "block", "center": [0.72, 0.19, 1.265], "size": [0.16, 0.38, 0.35]},
+    {"kind": "block", "center": [-0.72, 0.19, 1.265], "size": [0.16, 0.38, 0.35]}
+  ]
+}
