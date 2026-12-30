@@ -15,6 +15,7 @@
 - **Hände**: Beim Nachladen des Granatwerfers ist die Trommel offen und zeigt die Granaten, im Trommelmagazin der Schrotflinte liegen Patronen. Pumpflinte und Messer liegen besser in der Hand
 - **Kaufmenü**: neue, größere und glattere Bilder der Waffen
 - **Borgo**: Geländer reichen bis an die Hauswand, keine Nähte mehr in den Wänden, eine Brüstung hat jetzt eine Öffnung
+- Weiße leuchtende Kugeln an getroffenen Wänden und Containern sind weg, Einschusslöcher in Metall haben einen schmaleren Rand
 - Wer das Spiel schließt, während eine Map lädt, bekommt keinen Absturz mehr
 
 **English**
@@ -32,6 +33,7 @@
 - **Hands**: the drum of the grenade launcher is open while reloading and shows its grenades, and there are shells in the drum magazine of the shotgun. The pump gun and the knives lie better in the hand
 - **Buy menu**: new, larger and smoother pictures of the weapons
 - **Borgo**: railings reach the walls, no more seams in the walls, one parapet has an opening now
+- White glowing balls on walls and containers that were hit are gone, bullet holes in metal have a narrower rim
 - Closing the game while a map loads no longer crashes it
 
 ## Download

@@ -11,8 +11,9 @@ namespace SubnetZero.Game;
 
 /// <summary>
 /// Shows muzzle flashes, explosions and burning ground on a map, moment by moment, without a match. Start with:
-/// godot --fixed-fps 60 -- --fire folder --place map,x,y,z,yaw [--weapons id,id] [--blasts 8.5,5,0] [--burning 3.4] [--quality 0-3] [--size 960,540]
+/// godot --fixed-fps 60 -- --fire folder --place map,x,y,z,yaw [--weapons id,id] [--blasts 8.5,5,0] [--burning 3.4] [--quality 0-3] [--size 960,540] [--parts glow=0]
 /// [--calm 3] [--moments 9,36] [--views "from x,y,z,to x,y,z,explosion x,y,z,radius,frames…;…"]
+/// [--hits upscaling=0/glow=0,reflections=0]: bullets, once for each group of changed parts
 /// </summary>
 public sealed partial class FireStage(ModContent content, string folder) : Node
 {
@@ -25,6 +26,11 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
     private readonly WorldView m_World = new();
 
     public static FireStage? FromCommandLine(Func<IReadOnlyList<string>, ModContent> load) => Value("--fire") is string folder ? new FireStage(load([]), folder) : null;
+
+    /// <summary>The quality, with single parts changed as in "upscaling=2,glow=0". The names are those of the file with the settings.</summary>
+    private static GraphicsChoice Graphics(string? parts) => new(
+        int.Parse(Value("--quality") ?? "1", System.Globalization.CultureInfo.InvariantCulture),
+        (parts?.Split(',', StringSplitOptions.RemoveEmptyEntries) ?? []).Select(part => part.Split('=')).ToDictionary(part => part[0], part => int.Parse(part[1], System.Globalization.CultureInfo.InvariantCulture)));
 
     private static string? Value(string name)
     {
@@ -48,7 +54,7 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
         GameMap map = content.Maps[place[0]];
         ModAssets.MapModel? model = null;
         m_Assets.MapWork(map, read => model = read).Run().Store();
-        foreach (LoadStep _ in m_World.Build(map, m_Assets, model!, new GraphicsChoice(int.Parse(Value("--quality") ?? "1", System.Globalization.CultureInfo.InvariantCulture)), new LoadingJob(_ => [])))
+        foreach (LoadStep _ in m_World.Build(map, m_Assets, model!, Graphics(Value("--parts")), new LoadingJob(_ => [])))
         {
         }
 
@@ -66,6 +72,11 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
         foreach (string id in Value("--weapons")?.Split(',') ?? [])
         {
             await ShowWeapon(content.Weapons.All.First(weapon => weapon.Id == id));
+        }
+
+        foreach (string parts in Value("--hits")?.Split('/') ?? [])
+        {
+            await ShowHits(parts);
         }
 
         // Low above the ground, a good look away
@@ -187,6 +198,72 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
         await Draw($"{name}-front");
         m_World.ClearField();
         await Frames(10);
+    }
+
+    /// <summary>
+    /// Bullets on everything ahead, with pictures that follow each other as in the game: FSR 2 and bounced light also use the pictures before.
+    /// The output says how many pixels have become white since the first picture, for each of the moments.
+    /// </summary>
+    private async Task ShowHits(string parts)
+    {
+        string name = parts.Length == 0 ? "hits" : "hits-" + parts.Replace(',', '-').Replace("=", "");
+        m_World.ClearField();
+        m_World.SetGraphics(Graphics(parts));
+        RenderingServer.RenderLoopEnabled = true;
+        await Drawn(45);
+        int before = CountWhite($"{name}-000");
+        for (int i = 0; i < 24; i++)
+        {
+            Shoot(((i % 8) - 3.5f) * 0.16f, ((i / 8) - 1.2f) * 0.14f);
+        }
+
+        List<string> white = [];
+        int last = int.Parse(Value("--last") ?? "60", System.Globalization.CultureInfo.InvariantCulture);
+        for (int moment = 1; moment <= last; moment++)
+        {
+            await Drawn(1);
+            if (moment % 6 == 0 && moment <= 36)
+            {
+                Shoot(((moment / 6) - 3.5f) * 0.1f, 0.03f);
+            }
+
+            if (moment is 1 or 2 or 4 or 8 or 14 or 20 or 30 or 40 or 60 or 120 or 180 or 240)
+            {
+                white.Add($"{moment}: {CountWhite($"{name}-{moment:000}") - before}");
+            }
+        }
+
+        RenderingServer.RenderLoopEnabled = false;
+        GD.Print($"White pixels, {name}: {string.Join(", ", white)}");
+    }
+
+    private void Shoot(float right, float up)
+    {
+        Vector3 way = m_Camera.GlobalBasis * new Vector3(right, up, -1).Normalized();
+        m_World.ShowHit(m_Camera.GlobalPosition + (way * 0.6f), way, content.Weapons.All.First(weapon => weapon.Look == ShotLook.Bullet && weapon.Class == WeaponClass.Rifle));
+    }
+
+    private int CountWhite(string name)
+    {
+        Image image = m_View.GetTexture().GetImage();
+        image.SaveJpg($"{folder}/{name}.jpg", 0.95f);
+        image.Convert(Image.Format.Rgb8);
+        byte[] data = image.GetData();
+        int count = 0;
+        for (int i = 0; i < data.Length; i += 3)
+        {
+            count += Math.Min(data[i], Math.Min(data[i + 1], data[i + 2])) > 247 ? 1 : 0;
+        }
+
+        return count;
+    }
+
+    private async Task Drawn(int count)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        }
     }
 
     private async Task Frames(int count)
