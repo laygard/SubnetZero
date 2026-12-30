@@ -32,24 +32,44 @@ internal static class GlassShapes
         public readonly List<float> Second = [];
         public readonly List<float> Third = [];
 
-        public void AddTo(ArrayMesh mesh, Material material)
+        public void AddTo(ArrayMesh mesh, Material material) => Finish()?.Invoke(mesh, material);
+
+        /// <summary>Copies everything, so that the lists are free for the next sheet.</summary>
+        public Action<ArrayMesh, Material>? Finish()
         {
             if (Points.Count == 0)
             {
-                return;
+                return null;
             }
 
+            (Vector3[] points, Vector3[] normals, Color[] colors) = (Points.ToArray(), Normals.ToArray(), Colors.ToArray());
+            float[][] more = [First.ToArray(), Second.ToArray(), Third.ToArray()];
+            return (mesh, material) => Add(mesh, material, points, normals, colors, more);
+        }
+
+        public void Clear()
+        {
+            Points.Clear();
+            Normals.Clear();
+            Colors.Clear();
+            First.Clear();
+            Second.Clear();
+            Third.Clear();
+        }
+
+        private static void Add(ArrayMesh mesh, Material material, Vector3[] points, Vector3[] normals, Color[] colors, float[][] more)
+        {
             var arrays = new Godot.Collections.Array();
             arrays.Resize((int)Mesh.ArrayType.Max);
-            arrays[(int)Mesh.ArrayType.Vertex] = Points.ToArray();
-            arrays[(int)Mesh.ArrayType.Normal] = Normals.ToArray();
-            arrays[(int)Mesh.ArrayType.Color] = Colors.ToArray();
+            arrays[(int)Mesh.ArrayType.Vertex] = points;
+            arrays[(int)Mesh.ArrayType.Normal] = normals;
+            arrays[(int)Mesh.ArrayType.Color] = colors;
             Mesh.ArrayFormat format = 0;
-            foreach ((List<float> values, int slot) in new[] { (First, 0), (Second, 1), (Third, 2) })
+            for (int slot = 0; slot < more.Length; slot++)
             {
-                if (values.Count > 0)
+                if (more[slot].Length > 0)
                 {
-                    arrays[(int)Mesh.ArrayType.Custom0 + slot] = values.ToArray();
+                    arrays[(int)Mesh.ArrayType.Custom0 + slot] = more[slot];
                     format |= (Mesh.ArrayFormat)((long)Mesh.ArrayCustomFormat.RgbaFloat << ((int)Mesh.ArrayFormat.FormatCustom0Shift + (slot * (int)Mesh.ArrayFormat.FormatCustomBits)));
                 }
             }
@@ -172,11 +192,16 @@ internal static class GlassShapes
         return mesh;
     }
 
+    /// <summary>Many windows one after the other would leave a lot of memory to clean up.</summary>
+    [ThreadStatic]
+    private static Builder? m_Reused;
+
     /// <summary>All flying shards of one sheet, in the space of the map. Runs in any thread, the result makes a mesh of it in the main one.</summary>
     /// <param name="turn">From the sheet to the map.</param>
     public static Func<Material, ArrayMesh> Flying(IEnumerable<Flight> shards, Basis turn)
     {
-        Builder all = new();
+        Builder all = m_Reused ??= new Builder();
+        all.Clear();
         foreach (Flight shard in shards)
         {
             int before = all.Points.Count;
@@ -191,10 +216,11 @@ internal static class GlassShapes
             }
         }
 
+        Action<ArrayMesh, Material>? add = all.Finish();
         return material =>
         {
             var mesh = new ArrayMesh();
-            all.AddTo(mesh, material);
+            add?.Invoke(mesh, material);
             return mesh;
         };
     }

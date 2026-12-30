@@ -16,6 +16,7 @@ internal sealed partial class Tour
         int most = int.Parse(AutoTest.Argument("--places") ?? "4", System.Globalization.CultureInfo.InvariantCulture);
         List<double> pictures = [];
         long last = 0;
+        TimeSpan cleaning = default;
         void Note()
         {
             long now = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -60,6 +61,7 @@ internal sealed partial class Tour
                 List<double> before = [.. pictures.Order()];
                 Godot.GD.Print($"BLAST {name} at {place}: usual {before[before.Count / 2]:0.0} ms, longest before {before[^1]:0.0} ms");
                 pictures.Clear();
+                cleaning = GC.GetTotalPauseDuration();
                 main.Session!.Host!.Ask(server =>
                 {
                     server.Explode(place, 8.5f, 98, null);
@@ -71,7 +73,7 @@ internal sealed partial class Tour
                 main.GetTree().ProcessFrame -= Note;
                 double sum = 0;
                 string slow = string.Join(", ", pictures.Select(time => (At: sum += time, Time: time)).OrderByDescending(entry => entry.Time).Take(4).Select(entry => $"{entry.Time:0} ms after {entry.At / 1000:0.00} s"));
-                Godot.GD.Print($"BLAST {name}: {slow}");
+                Godot.GD.Print($"BLAST {name}: {slow}, {(GC.GetTotalPauseDuration() - cleaning).TotalMilliseconds:0} ms of it for memory");
             });
         }
 

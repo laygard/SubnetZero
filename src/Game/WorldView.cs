@@ -667,9 +667,10 @@ public sealed partial class WorldView : Node3D
         m_Corpses.Clear();
         m_Impacts.Clear();
         m_LastHits.Clear();
-        m_Clouds.ForEach(cloud => cloud.QueueFree());
+        // Some of them are gone by themselves already.
+        m_Clouds.Where(IsInstanceValid).ToList().ForEach(cloud => cloud.QueueFree());
         m_Clouds.Clear();
-        m_Fires.ForEach(fire => fire.QueueFree());
+        m_Fires.Where(IsInstanceValid).ToList().ForEach(fire => fire.QueueFree());
         m_Fires.Clear();
     }
 
