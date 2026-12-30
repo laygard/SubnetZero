@@ -1,11 +1,15 @@
 -- Power-ups and curses that float over the ground in every mode. The host sets how many with the rule "power_ups", 0 means none.
--- Good ones sit in a round cage of bright metal, bad ones in a black one with thorns. A shot or an explosion destroys them.
+-- Good ones sit in a round cage of bright metal, bad ones in a black one with thorns. About half of them show a question mark
+-- instead: what is inside is drawn by lot when somebody takes it. The funny curses only come out of those, because nobody would
+-- take them otherwise. A shot or an explosion destroys all of them.
 local COMES_BACK = 10   -- seconds
 local FROM_STARTS = 4   -- meters to somebody who has just started
 local APART = 8         -- meters between two of them
 local HIGH = 1.05       -- meters from the ground to the middle
 local SIZE = 0.8
 local BAD_SHARE = 0.4
+local RANDOM_SHARE = 0.5
+local CLUCK = 0.9       -- seconds between two sounds of a hen
 local BOT_SEES = 9      -- meters in which bots fetch good ones
 local QUIET = { result = true, round_end = true, waiting = true }
 
@@ -35,14 +39,75 @@ local BAD = {
     { name = "single_shot", color = "#ff3cd2", icon = "bullet", single_shot = true },
     { name = "spread", color = "#ff3cd2", icon = "spread", spread = 11 },
 }
+-- Hens cannot use weapons. They bump into walls like the figure, so even the giant one fits through every door.
+local HENS = { "white", "brown", "black" }
+local FUNNY = {
+    { name = "hen", color = "#ffe14d", icon = "chicken", hen = 1.3, speed = 1.5, jump = 1.25, gravity = 0.6, share = 0.8 },
+    { name = "giant_hen", color = "#ffe14d", icon = "chicken", hen = 5.2, speed = 1.6, jump = 1.25, gravity = 0.6, taken = 0.5, share = 0.8 },
+    { name = "turbo", color = "#ff3cd2", icon = "speed", speed = 2.8, grip = 0.6 },
+    { name = "slippery", color = "#ff3cd2", icon = "ice", grip = 0.05 },
+    { name = "hopping", color = "#ff3cd2", icon = "hop", hopping = true, share = 0.8 },
+    { name = "target", color = "#ff3cd2", icon = "target", marked = true },
+}
 for _, kind in ipairs(GOOD) do kind.good = true end
+local RANDOM = { random = true, name = "random", color = "#c9a2ff" }
+
+local hens = {}         -- by player id: how large
+local marked = {}       -- by player id: true
+
+local function feathers(player, count)
+    local place, large = player:position(), hens[player.id] or 1
+    for _ = 1, count do
+        local angle = math.random() * 6.28
+        game.spawn {
+            position = { place.x, place.y + 0.3 * large, place.z }, size = { 0.08, 0.05, 0.08 }, model = "assets/props/feather.glb",
+            rotation = { math.random(-40, 40), math.random(0, 359), math.random(-40, 40) }, gravity = 0.09, lifetime = 1.6 + math.random(),
+            velocity = { math.cos(angle) * 1.3, 0.7 + math.random() * 1.2, math.sin(angle) * 1.3 },
+        }
+    end
+end
+
+local function cluck(player, loud)
+    local place = player:position()
+    local file = (loud or math.random() < 0.3) and "cackle_" .. math.random(4) or "cluck_" .. math.random(5)
+    game.sound("assets/sounds/chicken_" .. file .. ".ogg", { place.x, place.y + 0.4, place.z }, hens[player.id] == 1.3 and 28 or 45)
+end
+
+--- Good and bad ones have the same chance. Whoever is disguised already cannot become a hen.
+local function draw_lot(player)
+    local list = {}
+    if math.random() < 0.5 then
+        list = GOOD
+    else
+        for _, kinds in ipairs { BAD, FUNNY } do
+            for _, kind in ipairs(kinds) do
+                if not (kind.hen and player:disguised()) then list[#list + 1] = kind end
+            end
+        end
+    end
+    return list[math.random(#list)]
+end
 
 local function give(player, kind)
+    if kind.random then kind = draw_lot(player) end
     player:effect(kind.name, {
         seconds = match.setting("power_up_time") * (kind.share or 1), label = "power." .. kind.name, icon = kind.icon, color = kind.color,
         taken = kind.taken, heal = kind.heal, speed = kind.speed, jump = kind.jump, damage = kind.damage,
-        inverted = kind.inverted, single_shot = kind.single_shot, spread = kind.spread,
+        inverted = kind.inverted, single_shot = kind.single_shot, spread = kind.spread, gravity = kind.gravity, grip = kind.grip, hopping = kind.hopping,
+        unarmed = kind.hen ~= nil,
+        form = kind.hen and {
+            model = "assets/props/chicken_" .. HENS[math.random(#HENS)] .. ".glb", scale = kind.hen, size = { 0.32 * kind.hen, 0.44 * kind.hen, 0.32 * kind.hen },
+        } or nil,
     })
+    if kind.hen then
+        hens[player.id] = kind.hen
+        feathers(player, 9)
+        cluck(player, true)
+    end
+    if kind.marked then
+        marked[player.id] = true
+        game.marker("target_" .. player.id, { player = player, color = kind.color, label = "power.target_here" })
+    end
     player:notice("power.got_" .. kind.name)
     player:sound(kind.good and "assets/sounds/level_up.wav" or "assets/sounds/level_down.wav", 0.8)
 end
@@ -70,7 +135,7 @@ local function lay(count)
     for _, place in ipairs(game.places(count * 2, APART)) do
         if count > 0 and is_free(place) then
             local list = math.random() < BAD_SHARE and BAD or GOOD
-            local kind = list[math.random(#list)]
+            local kind = math.random() < RANDOM_SHARE and RANDOM or list[math.random(#list)]
             local entity = game.spawn {
                 position = { place.x, place.y + HIGH, place.z }, size = { SIZE, SIZE, SIZE }, model = "assets/props/power_" .. kind.name .. ".glb",
                 color = kind.color, hovers = true, senses = 0.1, lifetime = 3600,
@@ -129,7 +194,7 @@ game.on("EntityAlarmed", function(event)
     local index = event.hit and find(event.entity)
     if not index then return end
     local item = take_away(index)
-    game.sound("assets/sounds/" .. (item.kind.good and "break_glass.wav" or "break_metal.wav"), item.place, 35)
+    game.sound("assets/sounds/" .. ((item.kind.good or item.kind.random) and "break_glass.wav" or "break_metal.wav"), item.place, 35)
     -- A few splinters in its color.
     for i = 1, 5 do
         local angle = math.random() * 6.28
@@ -140,9 +205,38 @@ game.on("EntityAlarmed", function(event)
     end
 end)
 
+-- ---------- While they last ----------
+
+game.every(CLUCK, function()
+    for id in pairs(hens) do
+        local player = game.player(id)
+        if player and player:alive() and (player:effect_left("hen") > 0 or player:effect_left("giant_hen") > 0) then
+            cluck(player)
+        else
+            hens[id] = nil
+        end
+    end
+end)
+
+game.every(0.2, function()
+    for id in pairs(marked) do
+        local player = game.player(id)
+        if not (player and player:alive() and player:effect_left("target") > 0) then
+            marked[id] = nil
+            game.marker("target_" .. id, nil)
+        end
+    end
+end)
+
+game.on("PlayerDamage", function(event)
+    if hens[event.victim.id] and event.weapon then feathers(event.victim, 3) end
+end)
+
 -- ---------- Bots ----------
 
 local function is_useful(bot, kind)
+    -- Curious, but not every time.
+    if kind.random then return math.random() < 0.3 end
     return kind.good and bot:effect_left(kind.name) < 2 and (kind.name ~= "health" or bot:health() < match.setting("max_health") * 0.8)
 end
 

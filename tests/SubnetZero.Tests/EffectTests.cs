@@ -183,7 +183,7 @@ internal static class EffectTests
     public static void EveryPowerUpWorksAndIsShown()
     {
         var seen = new HashSet<string>();
-        for (int round = 0; round < 4 && seen.Count < 7; round++)
+        for (int round = 0; round < 6 && seen.Count < 7; round++)
         {
             using TestMatch match = Start(16);
             TestPlayer player = match.Join("A");
@@ -192,8 +192,14 @@ internal static class EffectTests
             IScriptPlayer body = ((IScriptWorld)match.Server).Players.Single();
             for (int i = 0; i < 25 && player.Client.Entities.Count > 0; i++)
             {
-                RemoteEntity entity = player.Client.Entities.First();
+                RemoteEntity entity = player.Client.Entities.Skip(i).FirstOrDefault() ?? player.Client.Entities.First();
                 string kind = Regex.Match(entity.Description.Model, "power_([a-z_]+)\\.glb").Groups[1].Value;
+                if (kind == "random")
+                {
+                    // They have a test of their own.
+                    continue;
+                }
+
                 body.Health = 40;
                 body.Position = entity.Position - new Vector3(0, 1, 0);
                 match.Run(0.3);
@@ -217,6 +223,129 @@ internal static class EffectTests
         {
             match.Run(1);
             return body.Health is > 45 and <= 100;
+        }
+    }
+
+    [Test]
+    public static void RandomOnesHideWhatIsInside()
+    {
+        string[] funny = ["hen", "giant_hen", "turbo", "slippery", "hopping", "target"];
+        var seen = new HashSet<string>();
+        for (int round = 0; round < 12 && !funny.All(seen.Contains); round++)
+        {
+            using TestMatch match = Start(30);
+            TestPlayer player = match.Join("A"), other = match.Join("B");
+            match.Run(4);
+            List<RemoteEntity> all = [.. player.Client.Entities.Where(entity => entity.Description.Hovers)];
+            List<RemoteEntity> random = [.. all.Where(entity => entity.Description.Model.EndsWith("power_random.glb"))];
+            Check.That(random.Count >= 3 && random.Count <= all.Count - 3, $"{random.Count} of {all.Count} are random, the others show what they are");
+            Check.That(random.Select(entity => entity.Description.Color).Distinct().Count() == 1, "nothing gives away what is inside");
+            IScriptPlayer body = ((IScriptWorld)match.Server).Players.Single(one => one.Name == "A");
+            ushort id = player.Client.Session.PlayerId;
+            foreach (RemoteEntity entity in random)
+            {
+                if (!player.Client.Entities.Contains(entity))
+                {
+                    continue;
+                }
+
+                body.Health = 100;
+                body.Position = entity.Position - new Vector3(0, 1, 0);
+                match.Run(0.2);
+                string kind = player.Client.Effects.Count > 0 ? player.Client.Effects[^1].Effect.Label["power.".Length..] : "";
+                Check.That(kind.Length > 0, "the display says what it was");
+                EffectValues values = player.Client.State.Effects;
+                DisguiseMessage? form = other.Client.GetDisguise(id);
+                Check.That(kind switch
+                {
+                    "hen" => values.Unarmed && form is { Size.Y: < 0.7f }, "giant_hen" => values.Unarmed && form is { Size.Y: > 2, Scale: > 4 }, "turbo" => values.Speed > 2.5f,
+                    "slippery" => values.Grip < 0.1f, "hopping" => values.Hopping, "target" => other.Client.Markers.Any(marker => marker.Player == id), _ => true,
+                }, $"{kind} works: {values}, {form}");
+                seen.Add(kind);
+                // Each one alone, and everything is as before.
+                foreach (string name in new[] { "shield", "health", "speed", "damage", "inverted", "single_shot", "spread" }.Concat(funny))
+                {
+                    body.SetEffect($"base:{name}", null);
+                }
+
+                match.Run(0.3);
+                Check.That(player.Client.State.Effects == EffectValues.None && other.Client.GetDisguise(id) is null && other.Client.Markers.All(marker => marker.Player != id), $"{kind} is over");
+            }
+
+            Check.That(match.Log.Count == 0, string.Join("\n", match.Log));
+        }
+
+        Check.That(funny.All(seen.Contains), string.Join(", ", seen));
+    }
+
+    [Test]
+    public static void EverybodySeesHensAndTheyCannotShoot()
+    {
+        using var match = new TestMatch();
+        TestPlayer a = match.Join("Anna", delayMs: 40), b = match.Join("Ben");
+        match.Run(1);
+        IScriptPlayer anna = ((IScriptWorld)match.Server).Players.Single(player => player.Name == "Anna");
+        ushort id = a.Client.Session.PlayerId;
+        EffectDescription Hen(double seconds, float scale) => new(seconds, EffectValues.None with { Unarmed = true })
+            { Form = new FormDescription("base:assets/props/chicken_white.glb", new Vector3(0.32f, 0.44f, 0.32f) * scale, scale) };
+        int Rounds() => a.Client.State.Primary.Magazine + a.Client.State.Secondary.Magazine;
+        a.Buttons = InputButtons.Fire;
+        match.Run(0.3);
+        anna.SetEffect("x", Hen(1.5, 1.3f));
+        match.Run(0.4);
+        int rounds = Rounds();
+        a.Buttons = InputButtons.None;
+        match.Run(0.1);
+        a.Buttons = InputButtons.Fire | InputButtons.ThrowGrenade;
+        match.Run(0.4);
+        Check.That(Rounds() == rounds && a.Client.LargestCorrection < 0.05f, $"no shot, {rounds} and {Rounds()} rounds, correction {a.Client.LargestCorrection}");
+        Check.That(b.Client.GetDisguise(id) is { Scale: 1.3f }, "the other one sees a hen");
+        TestPlayer late = match.Join("Cleo");
+        Check.That(late.Client.GetDisguise(id) is not null, "a late guest as well");
+        match.Run(1.5);
+        Check.That(b.Client.GetDisguise(id) is null && !a.Client.State.Effects.Unarmed && Rounds() < rounds, "a person again who can shoot");
+
+        // Whatever a mode wants somebody to look like is more important.
+        anna.Disguise("base:assets/props/crate.glb", new Vector3(1));
+        anna.SetEffect("x", Hen(0.5, 1.3f));
+        match.Run(0.2);
+        Check.That(b.Client.GetDisguise(id)?.Model == "base:assets/props/crate.glb", "still a crate");
+        match.Run(1);
+        Check.That(b.Client.GetDisguise(id)?.Model == "base:assets/props/crate.glb", "also afterwards");
+        anna.Disguise(null, default);
+        anna.SetEffect("x", Hen(20, 5.2f));
+        match.Run(0.2);
+        anna.Hurt(1000, null);
+        match.Run(0.2);
+        Check.That(b.Client.GetDisguise(id) is null, "nothing stays after death");
+    }
+
+    [Test]
+    public static void NobodyGetsStuckWithAFunnyCurse()
+    {
+        EffectValues[] curses = [With(none => none with { Speed = 1.6f, Jump = 1.25f, Gravity = 0.6f }), With(none => none with { Speed = 5, Grip = 0.6f }), With(none => none with { Grip = 0.05f }), With(none => none with { Hopping = true })];
+        var random = new Random(5);
+        foreach (GameMap map in TestMatch.BaseContent.Maps.Values)
+        {
+            IReadOnlyList<Vector3> places = new NavGrid(map).Places;
+            foreach (EffectValues curse in curses)
+            {
+                for (int run = 0; run < 6; run++)
+                {
+                    PlayerState state = new() { Modifiers = MovementModifiers.None, Position = places[random.Next(places.Count)], Effects = curse };
+                    for (int i = 0; i < 40; i++)
+                    {
+                        float yaw = (float)random.NextDouble() * MathF.Tau;
+                        InputButtons buttons = InputButtons.Forward | (random.Next(3) == 0 ? InputButtons.Jump : InputButtons.None);
+                        for (int k = 0; k < 16; k++)
+                        {
+                            PlayerMovement.Step(ref state, new PlayerInput((uint)k, buttons, yaw, 0, 0, 0), map, new MovementSettings(), 1 / 64f);
+                        }
+
+                        Check.That(map.IsFree(new Aabb(state.Bounds.Min + new Vector3(0.002f), state.Bounds.Max - new Vector3(0.002f))), $"{map.Id}: inside of a wall at {state.Position} with {curse}");
+                    }
+                }
+            }
         }
     }
 
@@ -257,6 +386,8 @@ internal static class EffectTests
     {
         string[] helpful = ["shield", "health", "speed", "damage"];
         string[] harmful = ["inverted", "single_shot", "spread"];
+        string[] funny = ["hen", "giant_hen", "turbo", "slippery", "hopping", "target"];
+        int lots = 0;
         (int good, int bad) = (0, 0);
         foreach ((string mode, string map) in new[] { ("base:capture_the_flag", "base:arena"), ("base:team_deathmatch", "base:switch"), ("base:deathmatch", "base:power_plant") })
         {
@@ -267,17 +398,19 @@ internal static class EffectTests
             for (int i = 0; i < 480; i++)
             {
                 BotTests.Run(server, 0.25);
-                HashSet<(ushort Player, string Kind)> have = world.Players.SelectMany(bot => helpful.Concat(harmful).Where(kind => bot.EffectSecondsLeft($"base:{kind}") > 0).Select(kind => (bot.Id, kind))).ToHashSet();
+                HashSet<(ushort Player, string Kind)> have = world.Players.SelectMany(bot => helpful.Concat(harmful).Concat(funny).Where(kind => bot.EffectSecondsLeft($"base:{kind}") > 0).Select(kind => (bot.Id, kind))).ToHashSet();
                 good += have.Count(entry => !had.Contains(entry) && helpful.Contains(entry.Kind));
                 bad += have.Count(entry => !had.Contains(entry) && harmful.Contains(entry.Kind));
+                lots += have.Count(entry => !had.Contains(entry) && funny.Contains(entry.Kind));
                 had = have;
             }
 
             Check.That(log.Count == 0, string.Join("\n", log.Take(5)));
         }
 
-        Console.WriteLine($"        {good} good ones, {bad} bad ones");
+        Console.WriteLine($"        {good} good ones, {bad} bad ones, {lots} funny ones");
         // Without looking for them it is about 25 good ones, with it about 65. Bad ones they only run into, about 20.
+        Check.That(lots > 5, $"bots take random ones too: {lots}");
         Check.That(good > 40 && good > bad * 1.6, $"good {good}, bad {bad}");
     }
 

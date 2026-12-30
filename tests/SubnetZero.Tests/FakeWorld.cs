@@ -356,6 +356,8 @@ internal sealed class FakeWorld : IScriptWorld
 
         public void Disguise(string? model, Vector3 size) => Costume = model;
 
+        public bool Disguised => Costume is not null;
+
         public Dictionary<string, WornDescription> Worn { get; } = [];
 
         public Vector3? SpawnNear { get; set; }

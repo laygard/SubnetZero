@@ -9,7 +9,8 @@ namespace SubnetZero.Core;
 /// <param name="Inverted">Forward is back and left is right.</param>
 /// <param name="Hopping">Jumps again and again.</param>
 /// <param name="SingleShot">Every magazine holds only one shot.</param>
-public readonly record struct EffectValues(float Speed, float Gravity, float Jump, float Grip, float Spread, float Size, bool Inverted, bool Hopping, bool SingleShot)
+/// <param name="Unarmed">Cannot use any weapon.</param>
+public readonly record struct EffectValues(float Speed, float Gravity, float Jump, float Grip, float Spread, float Size, bool Inverted, bool Hopping, bool SingleShot, bool Unarmed = false)
 {
     public const float MinSize = 0.3f;
     public const float MaxSize = 3;
@@ -19,5 +20,5 @@ public readonly record struct EffectValues(float Speed, float Gravity, float Jum
     /// <summary>Several effects at the same time.</summary>
     public EffectValues With(in EffectValues other) => new(
         Math.Clamp(Speed * other.Speed, 0, 5), Math.Clamp(Gravity * other.Gravity, -1, 5), Math.Clamp(Jump * other.Jump, 0, 5), Math.Clamp(Grip * other.Grip, 0.01f, 5),
-        Math.Clamp(Spread + other.Spread, 0, 45), Math.Clamp(Size * other.Size, MinSize, MaxSize), Inverted || other.Inverted, Hopping || other.Hopping, SingleShot || other.SingleShot);
+        Math.Clamp(Spread + other.Spread, 0, 45), Math.Clamp(Size * other.Size, MinSize, MaxSize), Inverted || other.Inverted, Hopping || other.Hopping, SingleShot || other.SingleShot, Unarmed || other.Unarmed);
 }

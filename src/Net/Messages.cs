@@ -178,7 +178,7 @@ internal static class MessageFormat
         {
             EffectValues values = state.Effects;
             writer.Float(values.Speed).Float(values.Gravity).Float(values.Jump).Float(values.Grip).Float(values.Spread).Float(values.Size)
-                .Byte((byte)((values.Inverted ? 1 : 0) | (values.Hopping ? 2 : 0) | (values.SingleShot ? 4 : 0))).Float(state.EyeLift);
+                .Byte((byte)((values.Inverted ? 1 : 0) | (values.Hopping ? 2 : 0) | (values.SingleShot ? 4 : 0) | (values.Unarmed ? 8 : 0))).Float(state.EyeLift);
         }
     }
 
@@ -234,7 +234,7 @@ internal static class MessageFormat
         {
             (float speed, float gravity, float jump, float grip, float spread, float size) = (reader.Float(), reader.Float(), reader.Float(), reader.Float(), reader.Float(), reader.Float());
             byte what = reader.Byte();
-            state.Effects = new EffectValues(speed, gravity, jump, grip, spread, size, (what & 1) != 0, (what & 2) != 0, (what & 4) != 0);
+            state.Effects = new EffectValues(speed, gravity, jump, grip, spread, size, (what & 1) != 0, (what & 2) != 0, (what & 4) != 0, (what & 8) != 0);
             state.EyeLift = reader.Float();
         }
 

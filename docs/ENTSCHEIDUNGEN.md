@@ -103,6 +103,7 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Effekte auf Spieler | Die Werte gehören zum Zustand, den der Server in jedem Bild schickt | Der Client rechnet Tempo, vertauschte Tasten und Streuung genauso voraus, auch bei schlechter Verbindung. |
 | Größe von Spielern | Ändert Figur, Trefferfläche und Augenhöhe, nicht den Platz an Wänden. Augen gehen nie durch eine Decke | Riesen passen durch jede Tür, und niemand steckt nach dem Ende fest. |
 | Schwindel | Das Bild dreht sich nur um das Fadenkreuz | Der Schuss geht immer dorthin, wohin man zielt. |
+| Zufällige Power-ups | Etwa die Hälfte zeigt ein Fragezeichen, der Server lost erst beim Einsammeln. Gut und schlecht sind gleich wahrscheinlich, lustige Flüche gibt es nur dort | Einen sichtbaren Fluch nimmt niemand freiwillig. |
 | Power-ups | Gute und schlechte haben verschiedene Käfige, nicht nur Farben | Auch bei Farbschwäche zu unterscheiden. |
 | Verrückte Treffer | Allgemeine Regel mit Voreinstellung statt eigenem Modus | Geht so in jedem Modus, auch mit Flaggen und Runden. |
 | Kill-Cam: Wer schneidet | Der Server nimmt auf, schneidet und schickt sie nur dem, der sie sehen darf. Darin steht nur, wen der Schütze ohne Wand dazwischen sehen konnte | Ein veränderter Client kann nichts herausholen, was nicht verschickt wurde. |

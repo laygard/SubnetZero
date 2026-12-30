@@ -671,7 +671,7 @@ Objekte haben `id`, `position()`, `set_position(p)`, `velocity()`, `set_velocity
 - **Ausrüstung und Geld:** `money()`, `set_money(n)`, `armor()`, `set_armor(n)`, `helmet()`, `set_helmet(b)`, `has_item(id)`, `give_item(id)`, `take_item(id)`, `set_shop(offen)`, `refill()` (Munition auffüllen, bei freier Waffenwahl auch die Granaten vom Start), `reset_inventory()`
 - **Runden:** `set_frozen(b)`, `set_spawn_group(name)`, `set_spawn_near(position)` (startet auf Maps ohne diese Gruppe in der Nähe, `nil` überall), `relocate()` (neuer Startpunkt, Ausrüstung bleibt), `bench()` (setzt aus), `using()` (hält `E`)
 - **Bewegung:** `set_movement{ speed = 1.2, gravity = 0.5, jump = 1.5, air_jumps = 1 }`. Gilt bis zum nächsten Leben.
-- **Verkleiden:** `disguise{ model = "assets/props/kiste.glb", size = { 0.9, 0.9, 0.9 } }`. Alle sehen das Modell statt der Figur, Treffer zählen nach der Größe, der Spieler selbst sieht sich von hinten. `disguise(nil)` beendet es, ein neuer Start auch. Der Ursprung des Modells liegt am Boden.
+- **Verkleiden:** `disguised()` sagt, ob jemand gerade anders aussieht. `disguise{ model = "assets/props/kiste.glb", size = { 0.9, 0.9, 0.9 } }`. Alle sehen das Modell statt der Figur, Treffer zählen nach der Größe, der Spieler selbst sieht sich von hinten. `disguise(nil)` beendet es, ein neuer Start auch. Der Ursprung des Modells liegt am Boden.
 - **Am Körper tragen:** `wear("name", { model = "assets/props/fahne.glb", color = "team_1", bone = "chest", position = { 0, 0, 0 } })`. Alle sehen das Modell an diesem Knochen, bis `wear("name", nil)` oder bis zum Ende des Lebens. Der Ursprung des Modells liegt am Knochen, vorne ist -Z. Nur `model` ist nötig, höchstens 8 Dinge je Spieler. Flächen mit dem Material `cloth` wehen im Wind: Die erste Texturkoordinate ist 0 an der Stange und 1 am losen Ende, weiße Teile des Bildes bleiben weiß.
 - **Anzeigen:** `cover("#000000", sekunden)` (Bildschirm verdecken, 0 beendet es), `notice(text)`, `message(text)` (Zeile oben rechts), `hud(name, text)` (leerer Text löscht die Zeile), `menu(titel, { "A", "B" }, funktion(nummer))`, `sound(datei, lautstärke)`
 - Texte dürfen höchstens 100 Zeichen haben, ein Menü höchstens 9 Einträge. Hat der Spieler schon ein Menü offen, erscheint das neue nicht.
@@ -746,13 +746,15 @@ player:effect("turbo", { seconds = 8, label = "meinmod.turbo", icon = "speed", c
 |---|---|
 | `seconds` | Dauer, 0,1 bis 600, ohne Angabe 10 |
 | `label`, `color` | Text und Farbe in der Anzeige. Ohne `label` zeigt sie nichts |
-| `icon` | `shield`, `health`, `speed`, `damage`, `inverted`, `bullet`, `spread`, `slow`, `feather`, `big`, `small`, `ice`, `hop`, `drunk` oder `voice` |
+| `icon` | `shield`, `health`, `speed`, `damage`, `inverted`, `bullet`, `spread`, `slow`, `feather`, `big`, `small`, `ice`, `hop`, `drunk`, `voice`, `chicken` oder `target` |
 | `speed`, `gravity`, `jump` | Faktoren für Tempo, Schwerkraft und Sprung |
 | `grip` | Halt am Boden: 1 wie immer, 0,05 wie auf Eis |
 | `inverted` | `true` vertauscht vor und zurück, links und rechts |
 | `hopping` | `true` lässt den Spieler ständig hüpfen |
 | `spread` | So viele Grad streuen alle Waffen mehr |
 | `single_shot` | `true`: nur ein Schuss je Magazin. Die übrige Munition geht nicht verloren |
+| `unarmed` | `true`: Der Spieler kann keine Waffe benutzen |
+| `form` | Alle sehen ein Modell statt der Figur, der Spieler sieht sich von hinten: `{ model = "assets/props/huhn.glb", size = { 0.4, 0.6, 0.4 }, scale = 1.3 }`. `size` zählt für Treffer, `scale` vergrößert das Modell. Heißen seine Teile wie bei Tieren (siehe oben), läuft und flattert es, und der Ursprung liegt wie bei ihnen in der Mitte. An Wände stößt der Spieler wie immer. Wer schon verkleidet ist, bleibt es |
 | `size` | Größe von 0,3 bis 3 für Figur, Trefferfläche und Augenhöhe. An Wände und Türen stößt der Spieler wie immer, er bleibt also nirgends stecken |
 | `damage`, `taken` | Faktoren für den Schaden, den er macht und den er bekommt |
 | `heal` | Leben je Sekunde bis zum üblichen Höchstwert |

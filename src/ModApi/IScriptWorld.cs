@@ -79,6 +79,9 @@ public interface IScriptPlayer
     /// <summary>Everybody sees this model instead of the player, and hits count for its size. Null ends it. It also ends with every new start.</summary>
     void Disguise(string? model, Vector3 size);
 
+    /// <summary>Looks like something else, because of a script or of an effect.</summary>
+    bool Disguised { get; }
+
     /// <summary>Everybody sees a model on the body of this player, for example a flag on the back. Null takes it away. It also ends with the life.</summary>
     /// <param name="part">Own name for it, so that one player can wear several things.</param>
     void Wear(string part, WornDescription? thing);
@@ -155,8 +158,20 @@ public sealed record EffectDescription(double Seconds, EffectValues Values)
     /// <summary>Health per second, up to the usual maximum.</summary>
     public float Heal { get; init; }
 
-    public static IReadOnlyList<string> Icons { get; } = ["shield", "health", "speed", "damage", "inverted", "bullet", "spread", "slow", "feather", "big", "small", "ice", "hop", "drunk", "voice"];
+    /// <summary>What everybody sees instead of the figure as long as it lasts, or null.</summary>
+    public FormDescription? Form { get; init; }
+
+    public static IReadOnlyList<string> Icons { get; } = ["shield", "health", "speed", "damage", "inverted", "bullet", "spread", "slow", "feather", "big", "small", "ice", "hop", "drunk", "voice", "chicken", "target"];
     public static IReadOnlyList<string> Views { get; } = ["drunk"];
+}
+
+/// <summary>A model in place of the figure. Bullets hit it where it is seen, but walls and doors stop the player as always.</summary>
+/// <param name="Size">Meters of what can be hit.</param>
+/// <param name="Scale">Factor for the model.</param>
+public sealed record FormDescription(string Model, Vector3 Size, float Scale)
+{
+    public const float MinScale = 0.1f;
+    public const float MaxScale = 20;
 }
 
 /// <param name="Radius">Radius of a ring on the ground, 0 for none.</param>

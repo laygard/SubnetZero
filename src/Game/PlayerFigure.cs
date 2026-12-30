@@ -60,6 +60,7 @@ public sealed partial class PlayerFigure : Node3D
     private Node3D? m_Placeholder;
     private Node3D? m_Object;
     private DisguiseMessage? m_Disguise;
+    private CreatureMotion? m_Creature;
     private const float GrowSpeed = 7;
 
     private float m_Size = 1;
@@ -192,6 +193,13 @@ public sealed partial class PlayerFigure : Node3D
         // Growing and shrinking takes a moment. A disguise has its own size.
         m_Size = disguise is null ? Mathf.Lerp(m_Size, size, 1 - Mathf.Exp(-GrowSpeed * delta)) : 1;
         Scale = Vector3.One * (Mathf.Abs(m_Size - 1) < 0.005f ? 1 : m_Size);
+        if (m_Creature is not null)
+        {
+            // The origin of animals lies in the middle, that of everything else on the ground.
+            m_Object!.Position = position + new Vector3(0, disguise!.Size.Y / 2, 0);
+            m_Creature.Update(delta);
+        }
+
         UpdateVelocity(position, delta);
         m_LastPosition = position;
         if (m_Weapon != player.Weapon && player.Weapon < weapons.All.Count)
@@ -293,7 +301,7 @@ public sealed partial class PlayerFigure : Node3D
         {
             m_Disguise = disguise;
             m_Object?.QueueFree();
-            m_Object = null;
+            (m_Object, m_Creature) = (null, null);
             if (disguise is not null)
             {
                 m_Object = m_Assets.CreateModel(disguise.Model) ?? new MeshInstance3D
@@ -301,6 +309,15 @@ public sealed partial class PlayerFigure : Node3D
                     Mesh = new BoxMesh { Size = WorldView.ToGodot(disguise.Size) },
                     Position = new Vector3(0, disguise.Size.Y / 2, 0),
                 };
+                m_Object.Scale = Vector3.One * disguise.Scale;
+                if (CreatureMotion.IsAnimal(m_Object))
+                {
+                    // An animal looks where it goes, not where the player looks. It is not as large as the figure was a moment ago either.
+                    m_Object.TopLevel = true;
+                    m_Object.Rotation = Rotation;
+                    m_Creature = CreatureMotion.Find(m_Object);
+                }
+
                 AddChild(m_Object);
                 LampCasters.Prepare(m_Object);
             }
