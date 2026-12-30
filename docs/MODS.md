@@ -434,6 +434,7 @@ Mit `solids` wird aus der Dekoration etwas Festes, zum Beispiel ein Auto: Es ste
 - Eine Scheibe hat ihren Ursprung unten in der Mitte. `position` zählt ab dem Ursprung des Fahrzeugs, `out` zeigt nach außen, `health` ist ohne Angabe 8.
 - Die Oberfläche des Modells entscheidet über Einschusslöcher: Materialien namens `plastic`, `rubber`, `wood` und `lens` verhalten sich so, alles andere ist Blech.
 - **Andere Lackfarbe:** Heißt eine Oberfläche des Modells `paint` und steht in der Datei der Art `"paint": "#2e5269"` (die Farbe im Modell), dann kann die Map mit `"paint": "#8c2f22"` eine andere wählen. Schmutz und Rost bleiben, und das Modell wird nur einmal geladen.
+- **Kennzeichen:** `plates` sagt, wo Kennzeichen sitzen. Das Spiel schreibt beim Laden auf jedes Fahrzeug ein anderes, erfundenes aus Hannover und den Kreisen darum herum, auf allen Rechnern dasselbe. Beispiel: `"plates": [ { "kind": "long", "position": [0, 0.68, 1.922], "rear": true, "tilt": 3 } ]`. `kind` ist `long` (52 × 11 cm), `small` (25,5 × 13 cm, zweizeilig) oder `bike` (18 × 20 cm), `position` die Mitte der Vorderseite. `rear` heißt hinten, mit Prüfplakette. Freiwillig: `tilt` (Grad nach oben), `roll` (Grad schief) und `burnt` (verkohlt). Höchstens 4 je Fahrzeug.
 - Skripte sehen feste Dinge und ihre Scheiben nicht (`game.decor()`, `DecorDamage` usw.) und können sie nicht hinzufügen. So wird in Prop Hunt niemand zur Windschutzscheibe.
 
 **In Skripten:**

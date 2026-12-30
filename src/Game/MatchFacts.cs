@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using SubnetZero.Core;
 using SubnetZero.ModApi;
@@ -106,5 +105,5 @@ public static class MatchFacts
 
     private static string Limit(double value) => value == 0 ? Loca.Text("host.unlimited") : Number(value);
 
-    private static string Number(double value) => value.ToString("0.##", CultureInfo.GetCultureInfo(Loca.Language));
+    private static string Number(double value) => value.ToString("0.##", Loca.Numbers);
 }

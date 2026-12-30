@@ -14,11 +14,13 @@
 - **Mehr Bilder pro Sekunde mit FSR 2.2 und FSR 1**, auf Grafikkarten aller Hersteller
 - **Weniger Grafikspeicher**: Kleinere Texturen gelten jetzt auch für Gegenstände und Figuren
 - **Echtere Maps**: Bäume und Häuser in der Ferne, verwitterte Holzzäune, wärmere Farben im Wadi, runde Fässer, Tanks und Rohre
+- **Fahrzeuge** haben deutsche Kennzeichen aus Hannover und Umgebung, jedes ein anderes
 - **Räume**: Lampen werfen ab „Hoch“ Schatten, mehr Einrichtung in Büro und Pausenraum
 - **Gesprengte Wände**: Blech reißt und biegt sich, Bretter brechen an verschiedenen Stellen
 - **Schild**: Beim Nachladen geht er zur Seite und schützt nicht, und du läufst langsamer. `H` bricht ab und hebt ihn wieder
 - Explosionen lassen auch Fenster um die Ecke reißen
 - Ein seltener Absturz in Godot selbst, der jede ältere Version treffen konnte, ist behoben
+- Wer beim Beitreten Mods vom Host lädt, sieht auf dem Ladebildschirm wieder den Fortschritt
 - Streifen, Schmutz und Einschläge liegen richtig unter Wasser
 
 **English**
@@ -35,11 +37,13 @@
 - **More frames per second with FSR 2.2 and FSR 1**, on graphics cards of all makers
 - **Less graphics memory**: smaller textures now also apply to objects and characters
 - **More realistic maps**: trees and houses far away, weathered wooden fences, warmer colours in the Wadi, round barrels, tanks and pipes
+- **Vehicles** carry German number plates from Hanover and around it, each a different one
 - **Rooms**: lamps throw shadows from "High" on, more furniture in the office and the break room
 - **Blasted walls**: sheet metal tears and bends, boards break at different places
 - **Shield**: while reloading it goes to the side and covers nothing, and you walk slower. `H` breaks off and raises it again
 - Explosions also crack windows around the corner
 - A rare crash in Godot itself, which could hit every older version, is fixed
+- Whoever loads mods from the host while joining sees the progress again on the loading screen
 - Stripes, dirt and bullet marks lie correctly below the water
 
 ## Download

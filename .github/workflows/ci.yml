@@ -48,6 +48,10 @@ jobs:
     name: Build game
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      # As in the packages, which know no cultures. Started from the repository Godot would know them all and hide mistakes.
+      DOTNET_SYSTEM_GLOBALIZATION_INVARIANT: "1"
+      DOTNET_SYSTEM_GLOBALIZATION_PREDEFINED_CULTURES_ONLY: "1"
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6

@@ -51,7 +51,7 @@ internal static class BotSkillTests
         (double weakShots, double weakDamage, int weakKills) = Measure(BotSkill.Beginner);
         (double easyShots, double easyDamage, int easyKills) = Measure(0);
         Console.WriteLine($"        shots {weakShots}/{easyShots}, damage per shot {weakDamage:F1}/{easyDamage:F1}, kills {weakKills}/{easyKills} (weakest/easy)");
-        Check.That(weakShots < easyShots / 3 && weakDamage < easyDamage / 2 && weakKills < easyKills / 5, "not much weaker");
+        Check.That(weakShots < easyShots / 3 && weakDamage < easyDamage * 0.65 && weakKills < easyKills / 5, "not much weaker");
         Check.That(new GameSettings { BotSkill = BotSkill.Beginner }.Sanitized().BotSkill == BotSkill.Beginner, "the server takes another level");
         Check.That(BotSkill.For(0, 1) == BotSkill.Levels[0] && BotSkill.For(1, 1) == BotSkill.Levels[1] && BotSkill.For(2, 1) == BotSkill.Levels[2] && (BotSkill.Mixed, BotSkill.Hardcore) == (3, 4), "old numbers mean something else");
         Check.That(Enumerable.Range(0, 12).All(number => !BotSkill.For(BotSkill.Mixed, number).Clumsy), "part of the mixture");

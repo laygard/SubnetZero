@@ -34,5 +34,9 @@
     {"id": "front_l", "model": "assets/vehicles/truck_front_l.glb", "position": [-0.994, 1.434, -2.153], "size": [0.056, 0.737, 0.909], "out": [-0.997, 0.076, 0.0]},
     {"id": "windscreen", "model": "assets/vehicles/truck_windscreen.glb", "position": [0.0, 1.417, -2.936], "size": [1.776, 0.786, 0.213], "out": [0.0, 0.198, -0.98]},
     {"id": "back", "model": "assets/vehicles/truck_back.glb", "position": [0.0, 1.574, -1.425], "size": [1.154, 0.532, 0.03], "out": [-0.0, -0.0, -1.0]}
+  ],
+  "plates": [
+    {"kind": "long", "position": [0.0, 0.555, -3.168]},
+    {"kind": "long", "position": [0.0, 0.8, 3.105], "rear": true}
   ]
 }

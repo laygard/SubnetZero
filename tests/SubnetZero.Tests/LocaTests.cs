@@ -35,6 +35,15 @@ public static class LocaTests
     }
 
     [Test]
+    public static void NoCodeAsksTheSystemForACulture()
+    {
+        // The packages have none (InvariantGlobalization). It works when started from the repository and fails in the finished game. Loca.Numbers knows how numbers are written.
+        string source = Path.Combine(FindGameFolder(), "..");
+        string[] asking = [.. Directory.GetFiles(source, "*.cs", SearchOption.AllDirectories).Where(file => !file.Contains("/obj/") && !file.Contains("\\obj\\") && Regex.IsMatch(File.ReadAllText(file), @"GetCultureInfo\(|new CultureInfo\(|CreateSpecificCulture\("))];
+        Check.That(asking.Length == 0, $"asks for a culture by its name: {string.Join(", ", asking.Select(Path.GetFileName))}");
+    }
+
+    [Test]
     public static void TheBaseGameHasTextsInAllLanguages()
     {
         ModApi.ModContent content = TestMatch.BaseContent;

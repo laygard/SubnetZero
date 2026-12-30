@@ -36,5 +36,9 @@
     {"id": "windscreen_r", "model": "assets/vehicles/lorry_windscreen_r.glb", "position": [0.454, 1.598, -1.917], "size": [0.789, 0.599, 0.148], "out": [0.047, 0.197, -0.979]},
     {"id": "windscreen_l", "model": "assets/vehicles/lorry_windscreen_l.glb", "position": [-0.454, 1.598, -1.917], "size": [0.789, 0.599, 0.148], "out": [-0.047, 0.197, -0.979]},
     {"id": "back", "model": "assets/vehicles/lorry_back.glb", "position": [0.0, 1.734, -0.778], "size": [0.793, 0.392, 0.03], "out": [-0.0, -0.029, -1.0]}
+  ],
+  "plates": [
+    {"kind": "long", "position": [0.0, 0.57, -3.282]},
+    {"kind": "long", "position": [0.0, 0.9, 3.239], "rear": true}
   ]
 }
