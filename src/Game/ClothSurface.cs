@@ -16,6 +16,8 @@ public static class ClothSurface
         shader_type spatial;
         render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specular_schlick_ggx;
 
+        """ + Wind.Code + """
+
         uniform sampler2D albedo_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
         uniform sampler2D normal_map : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
         uniform sampler2D orm_map : filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
@@ -29,10 +31,54 @@ public static class ClothSurface
 
         varying vec3 place;
         varying vec3 facing;
+        // How the light changes on a wave
+        varying vec3 lean;
 
+        // Waves that run along with the wind, from -1 to 1. The place goes in, so sheets that touch each other stay together.
+        float waves(vec3 p) {
+            float along = dot(p.xz, wind.xy), across = dot(p.xz, vec2(-wind.y, wind.x));
+            return 0.5 * sin(along * 2.3 + across * 0.9 + p.y * 1.3 - TIME * 2.6) + 0.3 * sin(along * 1.1 - across * 3.4 - p.y * 2.1 - TIME * 3.7) + 0.2 * sin(along * 5.3 + across * 2.2 + p.y * 3.0 - TIME * 6.1);
+        }
+
+        // See ClothFinder for what the two texture coordinates of a map model mean.
         void vertex() {
             place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
             facing = normalize(mat3(MODEL_MATRIX) * NORMAL);
+            lean = vec3(0.0);
+            float gust = 0.55 + 0.45 * sin(TIME * 0.6 - dot(place.xz, vec2(0.11, 0.07)));
+            float most = abs(UV.x) * wind.z * gust;
+            if (UV.y > 0.0) {
+                float hold = length(UV2);
+                bool hangs = hold > 5.0;
+                float here = waves(place);
+                vec3 push = blast_wind(place);
+                vec3 moved;
+                vec3 side = vec3(0.0, 1.0, 0.0);
+                if (hangs) {
+                    side = vec3(UV2.x, 0.0, UV2.y) / hold;
+                    float way;
+                    if (UV.x < 0.0) {
+                        // A table is behind it.
+                        way = max(most * (0.5 + 0.5 * here) + UV.y * dot(push, side), 0.0);
+                    } else {
+                        way = most * (0.55 * dot(wind.xy, side.xz) + 0.45 * here) + UV.y * clamp(dot(push, side) * 1.3, -1.0, 1.0);
+                    }
+                    // The lower end goes up while it swings out.
+                    moved = side * way + vec3(0.0, 0.7 * way * way, 0.0);
+                } else if (hold > 0.0) {
+                    // A parasol tilts on its pole, and its rim flutters.
+                    moved = vec3(0.0, most * here - UV.y * dot(push.xz, UV2), 0.0);
+                } else {
+                    moved = vec3(0.0, most * here + UV.y * (push.y + 0.25 * length(push) * sign(push.y + 0.0001)), 0.0);
+                }
+                VERTEX += to_model(moved, MODEL_MATRIX);
+                // The slope of the wave in the plane of the sheet
+                const float gap = 0.06;
+                vec3 first = hangs ? vec3(-side.z, 0.0, side.x) : vec3(1.0, 0.0, 0.0);
+                vec3 second = hangs ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0);
+                float steep = most * (hangs ? 0.5 : 1.0) / gap;
+                lean = -(first * (waves(place + first * gap) - here) + second * (waves(place + second * gap) - here)) * steep * sign(dot(facing, side) + 0.0001);
+            }
         }
 
         // Folds run downwards, so they are long in that direction. Large and small ones lie over each other.
@@ -86,7 +132,7 @@ public static class ClothSurface
             color *= mix(0.9, 1.05, smoothstep(0.65, 0.95, dirt.x));
 
             float way = FRONT_FACING ? 1.0 : -1.0;
-            vec3 bent = normalize(out_side * way + bend - out_side * dot(bend, out_side));
+            vec3 bent = normalize((out_side + lean) * way + bend - out_side * dot(bend, out_side));
             ALBEDO = color;
             NORMAL = normalize((VIEW_MATRIX * vec4(bent, 0.0)).xyz);
             BACKLIGHT = color * through;

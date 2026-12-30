@@ -118,6 +118,12 @@ public sealed partial class WorldView
             return;
         }
 
+        if (FeelsBlasts)
+        {
+            Wind.Explode(position, radius);
+            m_Swinging.Explode(position, radius, (from, to) => m_GameMap?.IsFreeLine(ToCore(from), ToCore(to - from)) != false);
+        }
+
         m_Blasts.RemoveAll(old => m_Time - old.Time > HitMemory);
         m_Blasts.Add((position, radius, m_Time));
         BlastGround ground = m_Impacts.ShowExplosion(position, radius);

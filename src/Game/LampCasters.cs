@@ -123,7 +123,7 @@ public static class LampCasters
         }
 
         var copy = (ShaderMaterial)moving.Duplicate();
-        copy.Shader = new Shader { Code = moving.Shader.Code.Replace("TIME", "0.0", StringComparison.Ordinal) };
+        copy.Shader = new Shader { Code = moving.Shader.Code.Replace("TIME", "0.0", StringComparison.Ordinal).Replace(Wind.Blasts, "", StringComparison.Ordinal) };
         moving.SetMeta(StillName, copy);
         return copy;
     }

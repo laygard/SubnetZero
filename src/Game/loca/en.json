@@ -690,6 +690,8 @@
   "graphics.surfaces_help": "Deep joints, fine grain and worn spots on walls and grounds.",
   "graphics.grass": "Grass: {0}",
   "graphics.grass_help": "How many blades stand on the lawn. They are too short to hide anybody.",
+  "graphics.wind": "Wind: {0}",
+  "graphics.wind_help": "How much parasols, awnings, laundry and leaves move in the wind. An explosion always pushes them away.",
   "graphics.shapes": "Distant models: {0}",
   "graphics.shapes_help": "How exactly things far away are drawn. Less helps the graphics card on large maps.",
   "graphics.film": "Sharpening and edges: {0}",

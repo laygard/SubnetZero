@@ -475,6 +475,7 @@ public sealed partial class GameSession : Node3D
     private void UpdateGame(double delta)
     {
         m_World.SetNight(m_Client.IsNight);
+        m_World.FeelsBlasts = !Mode.Still;
         if (m_ShownLife != m_Client.Life)
         {
             m_ShownLife = m_Client.Life;

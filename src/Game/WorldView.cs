@@ -143,6 +143,10 @@ public sealed partial class WorldView : Node3D
     public List<(Vector2I Chunk, float[] Clumps)> Sown { get; set; } = [];
 
     private GrassField? m_Grass;
+    private readonly SwingingThings m_Swinging = new();
+
+    /// <summary>False where nothing may move after an explosion, because that would show who is only disguised as a thing.</summary>
+    public bool FeelsBlasts { get; set; } = true;
 
     public override void _Ready()
     {
@@ -175,6 +179,7 @@ public sealed partial class WorldView : Node3D
         m_Breaks = null;
         m_Glass = null;
         ClearField();
+        m_Swinging.Clear();
         m_Map.QueueFree();
         m_Map = new Node3D();
         (m_MapModel, m_NightThings) = (model, null);
@@ -273,6 +278,7 @@ public sealed partial class WorldView : Node3D
             if (assets.Detail(map.Details[i]) is Node3D detail)
             {
                 m_Map.AddChild(detail);
+                m_Swinging.Add(detail, map.Details[i]);
                 LetLightOut(detail);
                 if (m_RoomLamps.Any(lamp => lamp.Position.DistanceTo(detail.Position) < lamp.OmniRange + 2))
                 {
@@ -441,6 +447,7 @@ public sealed partial class WorldView : Node3D
         m_Graphics = graphics;
         WorldSurface.SetQuality(graphics[GraphicsParts.Surfaces]);
         m_Grass?.SetLevel(graphics[GraphicsParts.Grass]);
+        Wind.SetLevel(graphics[GraphicsParts.Wind]);
         m_Film.Visible = graphics[GraphicsParts.Film] > 0;
         m_Environment.SsaoEnabled = graphics[GraphicsParts.Corners] > 0;
         m_Environment.GlowEnabled = graphics[GraphicsParts.Glow] > 0;
@@ -725,6 +732,8 @@ public sealed partial class WorldView : Node3D
         m_Fires.Where(IsInstanceValid).ToList().ForEach(fire => fire.QueueFree());
         m_Fires.Clear();
         ClearFire();
+        Wind.Calm();
+        m_Swinging.Calm();
     }
 
     /// <param name="seconds">0 if the fire at this place goes out.</param>
@@ -1229,6 +1238,8 @@ public sealed partial class WorldView : Node3D
     public override void _Process(double delta)
     {
         m_Time += delta;
+        Wind.Step((float)delta);
+        m_Swinging.Step((float)delta);
         UpdateViewLight((float)delta);
         UpdateLampShadows((float)delta);
         UpdateFire((float)delta);

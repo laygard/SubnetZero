@@ -12,6 +12,7 @@ namespace SubnetZero.Game;
 /// <summary>
 /// Shows muzzle flashes, explosions and burning ground on a map, moment by moment, without a match. Start with:
 /// godot --fixed-fps 60 -- --fire folder --place map,x,y,z,yaw [--weapons id,id] [--blasts 8.5,5,0] [--burning 3.4] [--quality 0-3] [--size 960,540]
+/// [--calm 3] [--moments 9,36] [--views "from x,y,z,to x,y,z,explosion x,y,z,radius,frames…;…"]
 /// </summary>
 public sealed partial class FireStage(ModContent content, string folder) : Node
 {
@@ -69,11 +70,40 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
         Vector3 ahead = -m_Camera.GlobalBasis.Z * float.Parse(Value("--away") ?? "8", System.Globalization.CultureInfo.InvariantCulture);
         Vector3 ground = m_World.GroundBelow(m_Camera.Position + ahead) + (Vector3.Up * float.Parse(Value("--up") ?? "0.15", System.Globalization.CultureInfo.InvariantCulture));
         m_Camera.LookAt(ground + (Vector3.Up * 1.1f));
+        for (int i = 0; i < int.Parse(Value("--calm") ?? "0", System.Globalization.CultureInfo.InvariantCulture); i++)
+        {
+            // Only the wind
+            await Frames(18);
+            await Draw($"calm-{i:00}");
+        }
+
+        foreach (string view in Value("--views")?.Split(';') ?? [])
+        {
+            // From where, to where, where the explosion is, its radius, and when the picture is taken: before it and at these frames
+            float[] n = Numbers(view);
+            string name = $"view-{n[0]:0}-{n[2]:0}";
+            m_World.ClearField();
+            m_Camera.LookAtFromPosition(new Vector3(n[0], n[1], n[2]), new Vector3(n[3], n[4], n[5]));
+            await Frames(2);
+            await Draw($"{name}-000");
+            if (n.Length > 9)
+            {
+                m_World.ShowExplosion(new Vector3(n[6], n[7], n[8]), n[9]);
+                int gone = 0;
+                foreach (float moment in n.Skip(10))
+                {
+                    await Frames((int)moment - gone);
+                    gone = (int)moment;
+                    await Draw($"{name}-{gone:000}");
+                }
+            }
+        }
+
         foreach (float radius in Numbers(Value("--blasts")))
         {
             m_World.ShowExplosion(ground, radius);
             int passed = 0;
-            foreach (int moment in m_Moments)
+            foreach (int moment in Value("--moments") is string moments ? [.. Numbers(moments).Select(moment => (int)moment)] : m_Moments)
             {
                 await Frames(moment - passed);
                 passed = moment;

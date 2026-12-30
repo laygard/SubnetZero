@@ -8,6 +8,7 @@
   "grenades": false,
   "character": "base:raider",
   "bots": false,
+  "still": true,
   "killCam": "roundEnd",
   "script": "gamemodes/prop_hunt.lua",
   "settings": [

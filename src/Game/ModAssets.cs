@@ -337,6 +337,11 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
 
                 mesh.SetSurfaceOverrideMaterial(index, material);
             }
+            else if (TarpSurface.Knows(name) && original is not null)
+            {
+                mesh.SetSurfaceOverrideMaterial(index, TarpSurface.Create(original));
+                mesh.ExtraCullMargin = 0.4f;
+            }
         }
     }
 
@@ -775,6 +780,21 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
                 mesh.Mesh = open;
                 shapes.Remove(before);
                 shapes.Add(open);
+            }
+        }
+
+        // Last, because every cut makes new shapes.
+        List<(GltfMesh Mesh, Transform3D Place)> single = [.. map is null || !WorldSurface.IsPossible ? [] : nodes.Where(node => node.Mesh >= 0).GroupBy(node => node.Mesh)
+            .Where(users => users.Count() == 1 && state.GetMeshes()[users.Key].Mesh is not null).Select(users => (state.GetMeshes()[users.Key], PlaceOf(users.First())))];
+        Dictionary<ImporterMesh, ImporterMesh> moving = ClothWeights.Add([.. single.Select(user => (user.Mesh.Mesh, user.Place))]);
+        foreach ((GltfMesh mesh, _) in single)
+        {
+            if (mesh.Mesh is ImporterMesh stiff && moving.TryGetValue(stiff, out ImporterMesh? loose))
+            {
+                uncut[loose] = uncut.GetValueOrDefault(stiff, stiff);
+                mesh.Mesh = loose;
+                shapes.Remove(stiff);
+                shapes.Add(loose);
             }
         }
 
