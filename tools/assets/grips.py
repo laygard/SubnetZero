@@ -88,25 +88,25 @@ def two_hands(elbow=(-0.26, -0.22, -0.20), z=-0.05, **more):
     return grab((-0.004, 0.018, z), (0.60, 0.79, 0.02), (0.80, -0.60, 0.05), HOOK, pads, elbow, with_other=True, thumb_forward=True, **more)
 
 
-def handle_fist(y=0.0, angle=66.0, z=-0.001, thumb=(0.036, 0.35), **more):
+def handle_fist(y=0.0, angle=66.0, z=-0.001, thumb=(0.036, 0.35), roots=0.6, **more):
     """Closed fist around the handle of a blade or a tool, which lies along the weapon. The handle lies slanted in the hand: a knife that is pushed
     ahead almost along the forearm, a tool for blows more across. thumb: where its tip lies, ahead of the hand and up from the middle of the handle, None leaves the
     fingers to what they touch."""
     a = math.radians(angle)
-    pads = {**PADS, "index_1": 0.6, "middle_1": 0.6, "ring_1": 0.6, "pinky_1": 0.5, "palm_front": 1.0, "palm_thumb": 0.8, "palm_heel": 0.6}
+    pads = {**PADS, "index_1": roots, "middle_1": roots, "ring_1": roots, "pinky_1": min(roots, 0.5) if roots < 1 else roots, "palm_front": 1.0, "palm_thumb": 0.8, "palm_heel": 0.6}
     return grab((0, y, z), (0, math.cos(a), -math.sin(a)), (-1, 0, 0), CLOSED, pads, None, **({} if thumb is None else {"fold": thumb}), **more)
 
 
 TWO = {"grip": pistol_grip(), "support": two_hands()}
 # Long things are held close to the end of the handle, the pommel in the ball of the hand.
-KNIFE, MACHETE, TOOL = {"grip": handle_fist(-0.012, 58, thumb=(0.045, 0.75))}, {"grip": handle_fist(-0.02, 60)}, {"grip": handle_fist(-0.045, 68)}
+KNIFE, MACHETE, TOOL = {"grip": handle_fist(-0.012, 64, thumb=(0.045, 0.75), roots=2.0)}, {"grip": handle_fist(-0.02, 60)}, {"grip": handle_fist(-0.045, 68)}
 WEAPONS = {
     "pistol_standard": TWO, "pistol_burst": TWO, "pistol_silenced": TWO,
     "pistol_revolver": {"grip": pistol_grip(trigger=(0.0305, -0.004), y=-0.012, z=-0.02, lean=20), "support": two_hands(z=-0.04)},
     "pistol_auto": {"grip": pistol_grip(), "support": front_grip(0.101, -0.022)},
     "pistol_dual": {"grip": pistol_grip(), "support": "mirror"},
     "taser": {"grip": pistol_grip(trigger=(0.047, 0.0), z=-0.028, lean=12), "support": two_hands(z=-0.042)},
-    "shotgun_pump": {"grip": stock_wrist((0.0188, -0.012), y=-0.078, z=-0.01, down=22), "support": below(0.29)},
+    "shotgun_pump": {"grip": stock_wrist((0.0188, -0.012), y=-0.102, z=-0.004, down=26, span=0.058, web=(0.014, -0.094, 0.026), thumb_at=np.array([-0.017, -0.108, 0.015])), "support": below(0.29)},
     "shotgun_sawed": {"grip": pistol_grip(trigger=(0.006, -0.012), y=-0.085, z=-0.04, lean=22, span=None, beneath=None), "support": below(0.15)},
     "shotgun_semi": {"grip": pistol_grip(trigger=(0.0418, -0.012)), "support": below(0.265)},
     "shotgun_auto": {"grip": pistol_grip(y=-0.003), "support": below(0.285)},
@@ -135,7 +135,7 @@ WEAPONS = {
     "crossbow": {"grip": pistol_grip(trigger=(0.0418, -0.006)), "support": below(0.21)},
     "grenade_launcher": {"grip": under_drum(), "support": front_grip(0.288, -0.028)},
     "flamethrower": {"grip": pistol_grip(trigger=(0.0418, -0.005)), "support": front_grip(0.3455, -0.018)},
-    "knife": KNIFE, "machete": MACHETE, "crowbar": {"grip": handle_fist(-0.05, 60)}, "axe": TOOL, "butter_knife": KNIFE, "throwing_knife": KNIFE,
+    "knife": {"grip": handle_fist(-0.022, 64, thumb=(0.045, 0.75), roots=2.0)}, "machete": MACHETE, "crowbar": {"grip": handle_fist(-0.05, 60)}, "axe": TOOL, "butter_knife": KNIFE, "throwing_knife": KNIFE,
 }
 # The shield: a fist around the upright handle on its back, and the other hand pushes at its edge.
 WEAPONS["shield"] = {
@@ -298,7 +298,7 @@ def extra_grips(name, path):
                            [Pulled(body, np.eye(3), (0, ahead, 0)) for ahead in (0.03, 0.09, 0.15)])
     if name in SHELL:
         right = name == "sniper_lever"
-        radius, length = {"sniper_lever": (0.0075, 0.06), "grenade_launcher": (0.02, 0.09), "crossbow": (0.005, 0.2), "pistol_revolver": (0.017, 0.034)}.get(name, (0.0105, 0.066))
+        radius, length = {"sniper_lever": (0.0075, 0.06), "grenade_launcher": (0.0156, 0.072), "crossbow": (0.005, 0.2), "pistol_revolver": (0.017, 0.034)}.get(name, (0.0105, 0.066))
         result["shell"] = ("_r" if right else "_l", on_shell(right), Rod(radius, length))
     return result
 
@@ -546,7 +546,7 @@ def seat(hand, pose, first, what, point, solids):
             knuckle = values[:3] + base @ hand.starts[root]
             if what.get("span", 1) is not None:
                 reach = np.linalg.norm(knuckle - (0, trigger[0] + 0.0065, trigger[1]))
-                total += max(0, abs(reach - (0.064 if pull is None else what.get("span", 0.056))) * 1000 - (4 if pull is None else 10)) * 0.25 + max(0, (knuckle[2] - trigger[1]) * 1000 + 4, (trigger[1] - knuckle[2]) * 1000 - 24) * 0.3
+                total += max(0, abs(reach - what.get("span", 0.064 if pull is None else 0.056)) * 1000 - (4 if pull is None else 10)) * 0.25 + max(0, (knuckle[2] - trigger[1]) * 1000 + 4, (trigger[1] - knuckle[2]) * 1000 - 24) * 0.3
             total += max(0, 0.010 - min(solid(knuckle[None])[0] for solid in solids)) * 1000 * 0.4
             if pull is not None:
                 # The grip stands in the fork between thumb and first finger.
@@ -560,6 +560,9 @@ def seat(hand, pose, first, what, point, solids):
             total += max(0, nearest - under, under - nearest - 6) * 0.5
         elif pull is not None:
             total += max(0, (point - values[:3]) @ pull * 1000 + 40) * 0.03
+        if "web" in what:
+            # Where the skin between thumb and first finger lies.
+            total += np.linalg.norm(skin[place["fork"]].mean(0) - what["web"]) * 1000 * 0.5
         if elbow is not None:
             way = base.T @ unit(elbow - values[:3])
             back = -(way @ hand.along)
@@ -756,6 +759,8 @@ def thumb_down(hand, pose, what, deep):
         return np.concatenate([[across], np.maximum(0, -weapon - 0.0006) * 900, inside * 700, [max(0, gap) * 1000 * 0.5 * what["pads"].get("thumb_3", 0.4)], (values - before) * 0.035, [(values[3] - 0.8 * values[2]) * 0.03]])
 
     starts = [before, before + (0, 0, -12, -8), before + (-15, 0, 0, 0), before + (15, 0, 0, 0), before + (0, 15, 0, 0), before + (0, -15, 0, 0)]
+    if "web" in what:
+        starts += [before + (a, b, c, c) for a in (-40, 0, 40) for b in (-30, 0, 30) for c in (0, 25)]
     found = [least_squares(rest, np.clip(start, hand.LOW[-4:] + 0.01, hand.HIGH[-4:] - 0.01), bounds=(hand.LOW[-4:], hand.HIGH[-4:]), x_scale=10, diff_step=2e-3, max_nfev=25) for start in starts]
     pose = pose.copy()
     pose[-4:] = min(found, key=lambda one: one.cost).x

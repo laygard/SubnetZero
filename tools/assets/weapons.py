@@ -12,6 +12,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from modeling import *  # noqa: E402,F403
+import chambers  # noqa: E402
 import weapon_split  # noqa: E402
 import weapons_fun as fun  # noqa: E402
 import weapons_more as more  # noqa: E402
@@ -202,6 +203,8 @@ def main():
         close_pictures(target, name)
         export(os.path.join(target, f"{name}.glb"), export_image_quality=84)
         weapon_split.split(os.path.join(target, f"{name}.glb"))
+        if name in chambers.CHANGES:
+            chambers.main([name])
         print(name, triangles(item), "triangles")
         if pictures:
             low = min(v.co.y for v in item.data.vertices)

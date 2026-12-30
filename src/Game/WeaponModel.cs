@@ -32,6 +32,7 @@ public sealed partial class WeaponModel : Node3D
     private readonly MovingPart? m_Cover;
     private float m_SinceShot = LongAgo;
     private float m_Turned;
+    private readonly List<Node3D> m_Loaded = [];
     private float m_SpinAngle;
     private bool m_LeftTurn;
 
@@ -64,6 +65,11 @@ public sealed partial class WeaponModel : Node3D
             m_Pump = PartOf("pump");
             m_Lever = PartOf("lever");
             m_Cylinder = PartOf("cylinder");
+            if (m_Cylinder is not null && weapon.ReloadStyle == ReloadStyle.Shells)
+            {
+                LoadDrum(m_Cylinder);
+            }
+
             m_Barrels = PartOf("barrels");
             m_Spinning = PartOf("spinning");
             m_Round = PartOf("round");
@@ -105,6 +111,35 @@ public sealed partial class WeaponModel : Node3D
 
     public MovingPart? Cylinder => m_Cylinder;
     public MovingPart? Barrels => m_Barrels;
+
+    /// <summary>Distance of the chambers of a drum from its axis.</summary>
+    public const float ChamberDistance = 0.0335f;
+
+    /// <summary>A drum that gets its grenades one after another: how many are in it. The next empty chamber is always at the top.</summary>
+    /// <param name="turning">Share of the way to the next chamber.</param>
+    public void ShowChambers(int loaded, float turning)
+    {
+        m_Turned = Mathf.Tau / 6 * (loaded + turning);
+        for (int i = 0; i < m_Loaded.Count; i++)
+        {
+            m_Loaded[i].Visible = i < loaded;
+        }
+    }
+
+    private void LoadDrum(MovingPart drum)
+    {
+        Vector3 rear = drum.Bounds.GetCenter() + new Vector3(0, 0, drum.Bounds.Size.Z / 2);
+        for (int i = 0; i < 6; i++)
+        {
+            Node3D grenade = LooseParts.CreateGrenade();
+            float angle = (Mathf.Pi / 2) - (i * Mathf.Tau / 6);
+            // The rim of its case lies at the rear end of the chamber.
+            grenade.Position = rear + new Vector3(Mathf.Cos(angle) * ChamberDistance, Mathf.Sin(angle) * ChamberDistance, -LooseParts.GrenadeLength / 2);
+            grenade.Rotation = new Vector3(-Mathf.Pi / 2, 0, 0);
+            drum.Node.AddChild(grenade);
+            m_Loaded.Add(grenade);
+        }
+    }
 
     /// <summary>The thing in the barrel of weapons that show it, for example the bolt of a crossbow.</summary>
     public MovingPart? Round => m_Round;

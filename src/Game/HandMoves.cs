@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using SubnetZero.Core;
 using Aabb = Godot.Aabb;
@@ -59,6 +60,12 @@ public sealed class HandMoves
 
     /// <summary>The weapon was empty when the reload began.</summary>
     public bool FromEmpty { get; private set; }
+
+    /// <summary>The hand waits, because the drum still has a grenade for this moment. The sound knows only a full reload, so nothing of it should be heard now.</summary>
+    public bool SkipsStep { get; private set; }
+
+    /// <summary>What was in the magazine when the reload began.</summary>
+    private int m_Left;
 
     /// <summary>From this share on nothing happens any more, because a round is still in the chamber: no handle is pulled, and nothing should be heard of it.</summary>
     public static float QuietFrom(Weapon weapon) => weapon.ReloadStyle switch
@@ -125,6 +132,7 @@ public sealed class HandMoves
     {
         m_Before = -1;
         FromEmpty = false;
+        SkipsStep = false;
         (m_Model.PulledByHand, m_Model.Opened, m_Model.CoverOpened, m_Model.HeldOpen) = (0, 0, 0, false);
         if (m_Model.Magazine is MovingPart magazine)
         {
@@ -139,14 +147,15 @@ public sealed class HandMoves
     }
 
     /// <param name="now">Share of the reload, 0 to 1.</param>
-    /// <param name="empty">Nothing was left in the magazine at the start.</param>
+    /// <param name="left">Rounds in the magazine at the start.</param>
     /// <param name="pouch">Where the new ammunition comes from, seen from the weapon.</param>
-    public void Reload(float now, bool empty, Vector3 pouch)
+    public void Reload(float now, int left, Vector3 pouch)
     {
         if (m_Before < 0)
         {
             Rest();
-            FromEmpty = empty;
+            FromEmpty = left == 0;
+            m_Left = left;
         }
 
         // A correction by the server never plays anything twice.
@@ -454,12 +463,26 @@ public sealed class HandMoves
         Place += (lever ? new Vector3(-0.08f, 0.05f, 0.02f) : new Vector3(-0.05f, 0.07f, 0.03f)) * tilt;
         m_Model.Opened = drum ? Track(now, (0.02f, 0), (0.08f, 1), (0.82f, 1), (0.87f, 0)) : 0;
 
-        Vector3 gate = drum ? m_Model.Cylinder!.Bounds.GetCenter() + new Vector3(-m_Model.Cylinder.Bounds.Size.X * 0.85f, 0.03f, (m_Model.Cylinder.Bounds.Size.Z / 2) + 0.055f)
+        // Behind the chamber at the top of the drum that has swung out, see WeaponModel.
+        Vector3 size = m_Model.Cylinder?.Bounds.Size ?? Vector3.Zero;
+        Vector3 gate = drum ? m_Model.Cylinder!.Bounds.GetCenter() + new Vector3(-size.X * 0.85f, WeaponModel.ChamberDistance - (size.X * 0.255f), (size.Z / 2) + (LooseParts.GrenadeLength / 2) + 0.012f)
             : lever ? new Vector3(0.052f, 0.026f, -0.02f) : new Vector3(0, -0.03f, -0.035f);
-        Vector3 inside = new(lever ? -0.034f : 0, drum || lever ? 0 : 0.038f, -0.055f);
+        Vector3 inside = new(lever ? -0.034f : 0, drum || lever ? 0 : 0.038f, drum ? -LooseParts.GrenadeLength - 0.012f : -0.055f);
         // -0.5 to 0.5 around the moment in which one cartridge reaches the weapon.
         float place = (now - first) / gap;
-        float share = place - Mathf.Round(Mathf.Clamp(place, 0, count - 1));
+        // Only a drum shows what is still inside. The missing grenades then come at some of the usual moments, the last one always at the end.
+        int left = drum ? Math.Clamp(m_Left, 0, count - 1) : 0;
+        int missing = count - left;
+        int Step(int index) => count - 1 - ((missing - 1 - index) * count / missing);
+        int current = 0;
+        while (current < missing - 1 && place > (Step(current) + Step(current + 1)) / 2f)
+        {
+            current++;
+        }
+
+        float share = place - Step(current);
+        int heard = Mathf.FloorToInt(place + 0.08f);
+        SkipsStep = left > 0 && heard >= 0 && heard < count - 1 && !Enumerable.Range(0, missing).Any(index => Step(index) == heard);
         bool right = m_Hands.Shell?.Right ?? false;
         // The right hand has its cartridges at the right side of the belt.
         Vector3 start = right ? gate + new Vector3(0.1f, -0.13f, 0.09f) : pouch.Lerp(gate, 0.25f);
@@ -473,6 +496,13 @@ public sealed class HandMoves
         Node3D cartridge = Cartridge();
         cartridge.Visible = share is > -0.5f and < 0.23f && place > -0.5f && place < count - 0.5f;
         cartridge.Position = round;
+        if (drum && now > 0.02f)
+        {
+            int loaded = left + current + (share >= 0.23f ? 1 : 0);
+            // It turns on after a grenade has gone in.
+            m_Model.ShowChambers(loaded, share >= 0.23f ? Mathf.Clamp((share - 0.23f) / 0.2f, 0, 1) - 1 : 0);
+        }
+
         // Every shell gives the weapon a small push.
         float push = Track(share, (0, 0), (0.12f, 1), (0.4f, 0));
         Turn += new Vector3(0.02f, 0, 0.03f) * push * tilt;
@@ -663,10 +693,9 @@ public sealed class HandMoves
             }
             else
             {
-                MeshInstance3D one = LooseParts.CreateCartridge(m_Weapon.Class == WeaponClass.Sniper ? CaseKind.Large : CaseKind.Shell);
+                Node3D one = m_Model.Cylinder is not null ? LooseParts.CreateGrenade() : LooseParts.CreateCartridge(m_Weapon.Class == WeaponClass.Sniper ? CaseKind.Large : CaseKind.Shell);
                 // The tip shows to the muzzle.
                 one.Rotation = new Vector3(-Mathf.Pi / 2, 0, 0);
-                one.Scale = Vector3.One * (m_Model.Cylinder is not null ? 1.75f : 1);
                 m_Cartridge.AddChild(one);
             }
 
