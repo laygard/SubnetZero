@@ -237,6 +237,7 @@ public sealed partial class WorldView : Node3D
                 mesh.GIMode = GeometryInstance3D.GIModeEnum.Static;
             }
 
+            WallBreaks.PrepareLight(map, model.Walls);
             yield return LoadStep.Next;
             m_Map.AddChild(root);
             LampCasters.PrepareWalls(root);

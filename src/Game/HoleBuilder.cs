@@ -444,7 +444,7 @@ internal sealed partial class HoleBuilder
                 AddQuad(m_Solid, At(a, Face(side, a)), At(b, Face(side, b)), At(b, Face(side, b) - (side * sheet)), At(a, Face(side, a) - (side * sheet)), inwards, Grey(0.17f, 0));
             }
 
-            AddQuad(m_Materials.Grain, At(a, Face(-1, a) + sheet), At(b, Face(-1, b) + sheet), At(b, Face(1, b) - sheet), At(a, Face(1, a) - sheet), inwards, new Color(0.11f, 0.1f, 0.09f));
+            AddQuad(m_Materials.Grain, At(a, Face(-1, a) + sheet), At(b, Face(-1, b) + sheet), At(b, Face(1, b) - sheet), At(a, Face(1, a) - sheet), inwards, new Color(0.022f, 0.023f, 0.026f));
         }
 
         // Petals between the tears, thrown to the side where the blast went.
@@ -608,9 +608,10 @@ internal sealed partial class HoleBuilder
 
             float Sooty(Vector2 point) => Mathf.Clamp((point.Y / length) + (0.35f * Fracture.Noise(At(OnTheWall(point), 0) * 9)), 0, 1);
 
-            Color Painted(Vector2 point) => ((m_Skin?.Tint ?? Colors.White) * (1 - (0.55f * Sooty(point)))).Lerp(Grey(0.5f, 0), 0.4f * Worn(point)) with { A = 1 };
+            Color Painted(Vector2 point) => ((m_Skin?.Tint ?? Colors.White) * (1 - (0.25f * Sooty(point)))).Lerp(Grey(0.5f, 0), 0.4f * Worn(point)) with { A = 1 };
 
-            Color Bare(Vector2 point) => Grey(0.38f - (0.17f * Sooty(point)) + (0.08f * Worn(point)), 0.004f);
+            // Bluish like zinc. In the warm light of the sun a neutral grey would look like cardboard.
+            Color Bare(Vector2 point) => (new Color(0.24f, 0.29f, 0.355f) * (1 - (0.35f * Sooty(point)) + (0.25f * Worn(point)))) with { A = 1 };
         }
 
         static float Median(IEnumerable<float> values)

@@ -60,6 +60,23 @@ public sealed partial class WallBreaks : Node3D
         Material Held(string name) => m_Held.Hold(wall(name));
     }
 
+    /// <summary>
+    /// The bounced light keeps every fixed part of the map until the camera moves far away. Torn sheets hang where the wall was, so for it
+    /// they would be inside of the wall and black in the shade. That is why sheet walls only take this light. Thick walls stay part of it,
+    /// otherwise light would come through them into rooms.
+    /// </summary>
+    private static GeometryInstance3D.GIModeEnum LightOf(Breach breach) =>
+        breach.Kind == BreachKind.Sheet ? GeometryInstance3D.GIModeEnum.Dynamic : GeometryInstance3D.GIModeEnum.Static;
+
+    /// <summary>To be called before the model is shown for the first time.</summary>
+    public static void PrepareLight(GameMap map, WallCutter.Parts walls)
+    {
+        for (int i = 0; i < walls.Rings.GetLength(0); i++)
+        {
+            walls.Rings[i, 0].GIMode = walls.Rings[i, 1].GIMode = LightOf(map.Breaches[i]);
+        }
+    }
+
     public override void _Ready()
     {
         List<Lazy<HoleBuilder.Shape>> shapes = [.. m_Shapes.OrderBy(entry => entry.Key).Select(entry => entry.Value)];
@@ -126,7 +143,7 @@ public sealed partial class WallBreaks : Node3D
             if (stage != 0)
             {
                 HoleBuilder.Shape shape = m_Shapes[(i, stage, m_Away[i] >= 0)].Value;
-                AddChild(m_Holes[i] = new MeshInstance3D { Mesh = HoleBuilder.ToMesh(shape.Parts), GIMode = GeometryInstance3D.GIModeEnum.Static });
+                AddChild(m_Holes[i] = new MeshInstance3D { Mesh = HoleBuilder.ToMesh(shape.Parts), GIMode = LightOf(m_Map.Breaches[i]) });
                 var loose = new MeshInstance3D { Mesh = HoleBuilder.ToMesh(shape.Loose), GIMode = GeometryInstance3D.GIModeEnum.Static };
                 var ground = new Node3D();
                 ground.AddChild(loose);
