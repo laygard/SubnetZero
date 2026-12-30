@@ -21,10 +21,15 @@ public sealed partial class SmokeCloud : Node3D
     private const float FadeSeconds = 2.2f;
 
     /// <summary>Half the width and height, in radii. The server lets nobody see through the inner 85 percent.</summary>
-    private static readonly Vector3 m_Extent = new(1.14f, 1.02f, 1.14f);
+    private static readonly Vector3 m_Extent = new(1.38f, 1.24f, 1.38f);
     private const float MiddleHeight = 0.45f;
 
-    private const string Code = "shader_type spatial;\nrender_mode blend_mix, depth_draw_never, depth_test_disabled, cull_front, ambient_light_disabled, specular_disabled;\n" + EffectMaterials.Depth + """
+    private const string Mode = "shader_type spatial;\nrender_mode blend_mix, depth_draw_never, depth_test_disabled, cull_front, ambient_light_disabled, specular_disabled";
+
+    /// <summary>Closer than this, in radii, the soft shadow of the sun is left out: up close it probably costs more than all the rest, and the smoke fills the picture.</summary>
+    private const float NearShare = 1.2f;
+
+    private const string Code = EffectMaterials.Depth + """
         uniform sampler3D billows : filter_linear, repeat_enable;
         // In meters
         uniform float radius = 3.6;
@@ -40,6 +45,7 @@ public sealed partial class SmokeCloud : Node3D
         // Whether the sun gets to the eight corners: x first, then z, then y.
         uniform float sun_corners[8];
         uniform vec3 extent = vec3(1.0);
+        uniform float near_share = 1.2;
         const float THICK = 3.6;
         const vec3 TONE = vec3(0.70, 0.705, 0.715);
         varying vec3 place;
@@ -60,10 +66,15 @@ public sealed partial class SmokeCloud : Node3D
             return q;
         }
 
-        // 0 to 1. The fine part only matters to the eye, not to the light.
-        float thickness(vec3 p, bool fine) {
-            vec3 q = share_of(p);
-            float inside = 1.0 - length(q);
+        // 1 in the middle, 0 at the edge. Big lumps, different for every cloud, and a wide foot on the ground.
+        float inside_of(vec3 q) {
+            vec3 a = sin(q.yzx * 3.9 + q.zxy * 2.3 + start * 9.0);
+            float lump = 0.12 + 0.04 * (a.x + a.y + a.z) + 0.15 * smoothstep(-0.2, 0.3, q.y);
+            return 1.0 - length(q) * (1.0 + lump);
+        }
+
+        // 0 to 1. The fine part only matters to the eye and not to the light, and right in front of the eye it is a blur anyway.
+        float thickness(vec3 p, float inside, float fine) {
             if (inside <= 0.0) {
                 return 0.0;
             }
@@ -71,8 +82,12 @@ public sealed partial class SmokeCloud : Node3D
             vec3 at = p * 0.62 / (radius * mix(grown, 1.0, 0.25));
             at += vec3(0.013, -0.028, 0.009) * seconds + start;
             float d = inside * 5.4 - (1.0 - textureLod(billows, at, 0.0).r) * (0.95 + (1.0 - left) * 2.2);
-            if (fine && d < 0.9) {
-                d -= (1.0 - textureLod(billows, at * 3.7 + vec3(0.3, -0.03 * seconds, 0.7), 0.0).r) * 0.42;
+            if (d < 0.9) {
+                float torn = 0.5;
+                if (fine > 0.0) {
+                    torn = mix(torn, 1.0 - textureLod(billows, at * 3.7 + vec3(0.3, -0.03 * seconds, 0.7), 0.0).r, fine);
+                }
+                d -= torn * 0.42;
             }
             return clamp(d * 1.7, 0.0, 1.0);
         }
@@ -91,53 +106,84 @@ public sealed partial class SmokeCloud : Node3D
             float size = radius * grown;
             vec2 span = through(eye, way, size * extent * vec3(1.0, 1.67, 1.0));
             float ahead = -(VIEW_MATRIX * vec4(way, 0.0)).z;
-            span = vec2(max(span.x, 0.02), min(span.y, room_behind(SCREEN_UV, 0.0, INV_PROJECTION_MATRIX) / ahead));
+            float room = room_behind(SCREEN_UV, 0.0, INV_PROJECTION_MATRIX) / ahead;
+            span = vec2(max(span.x, 0.02), min(span.y, room));
             if (span.x >= span.y) {
                 discard;
             }
-            float pace = 0.042 * radius;
-            float t = span.x + pace * fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715))));
+            float pace = 0.055 * size;
+            float t = span.x + min(pace, span.y - span.x) * fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715))));
             float rest = 1.0, far = 0.0, sun = 0.0, lit = -1.0;
+            // The smoke between two looks is as thick as both together, otherwise long steps show as a pattern of dots.
+            float last = span.x, last_d = 0.0;
             vec2 open = vec2(0.0);
-            for (int i = 0; i < 48 && t < span.y && rest > 0.03; i++) {
+            for (int i = 0; i < 40 && rest > 0.05; i++) {
                 vec3 p = eye + way * t;
-                float d = thickness(p, true);
-                if (d > 0.003) {
-                    float stopped = rest * (1.0 - exp(-d * THICK * left * min(pace, span.y - t + 0.02)));
-                    vec3 q = share_of(p);
-                    if (stopped > 0.012 || lit < 0.0) {
+                vec3 q = share_of(p);
+                float inside = inside_of(q);
+                // Deeper in, everything looks the same: long steps, and the light is known without looking.
+                float deep = smoothstep(-0.3, 0.7, inside * 5.4 - 0.95 - (1.0 - left) * 2.2);
+                float stride = pace * (1.0 + 2.5 * deep);
+                float d = thickness(p, inside, smoothstep(0.6, 2.0, t));
+                if (d + last_d > 0.003) {
+                    float stopped = rest * (1.0 - exp(-0.5 * (d + last_d) * THICK * left * (t - last)));
+                    if (stopped > 0.05 || lit < 0.0) {
                         // What lies between here and the sun. Light finds its way around some of it.
-                        float shade = 0.2 * d + 0.8 * thickness(p + to_sun * 0.1 * radius, false) + 1.5 * thickness(p + to_sun * 0.3 * radius, false);
-                        shade += max(0.0, 1.0 - length(q + to_sun * 0.45)) * 2.2;
-                        lit = 0.85 * exp(-2.3 * shade) + 0.25 * exp(-0.3 * shade);
+                        float shade = 0.2 * d + max(0.0, inside_of(q + to_sun * 0.4)) * 2.2;
+                        float before = 1.0;
+                        if (deep < 0.95) {
+                            vec3 on = p + to_sun * 0.16 * size;
+                            before = mix(thickness(on, inside_of(share_of(on)), 0.0), 1.0, deep);
+                        }
+                        shade += 2.2 * before;
+                        lit = 0.92 * exp(-1.7 * shade) + 0.25 * exp(-0.3 * shade);
                     }
                     sun += stopped * lit;
-                    float deep = clamp(1.0 - length(q), 0.0, 1.0);
+                    float under = clamp(inside, 0.0, 1.0);
                     float crease = 1.0 - 0.5 * clamp(d - 0.25, 0.0, 1.0);
-                    open += stopped * crease * vec2(clamp(0.62 + 0.45 * q.y - deep * 0.35, 0.3, 1.0), clamp(0.5 - 0.6 * q.y - deep * 0.3, 0.16, 1.0));
-                    far += stopped * t;
+                    // Near the ground little of the sky is left.
+                    float height = clamp((p.y / size + 0.45) * 2.2, 0.0, 1.0);
+                    open += stopped * crease * mix(0.55, 1.0, height) * vec2(clamp(0.62 + 0.45 * q.y - under * 0.35, 0.3, 1.0), clamp(0.5 - 0.6 * q.y - under * 0.3, 0.16, 1.0));
+                    far += stopped * 0.5 * (t + last);
                     rest -= stopped;
-                    t += pace;
+                }
+                last = t;
+                last_d = d;
+                if (t >= span.y) {
+                    break;
+                }
+                if (d > 0.003) {
+                    t = min(t + stride, span.y);
                 } else {
-                    t += pace * 2.0;
+                    t = min(span.y, t + max(pace * 1.3, -inside * size * 0.7));
                 }
             }
             float whole = 1.0 - rest;
-            if (whole < 0.004) {
+            // The ground and the walls next to it get less light.
+            float beside = 0.0;
+            if (rest > 0.05 && span.y >= room - 0.001) {
+                float gap = 1.0 - inside_of(share_of(eye + way * span.y));
+                beside = 0.55 * rest * left * (1.0 - smoothstep(0.75, 1.12, gap));
+            }
+            if (whole + beside < 0.004) {
                 discard;
             }
+            whole = max(whole, 0.0001);
+            float smoke = whole / (whole + beside);
             sunlit = sun / whole;
-            ALBEDO = TONE;
-            EMISSION = TONE * (sky_light * open.x + ground_light * open.y) / whole;
-            ALPHA = clamp(whole / 0.97, 0.0, 1.0);
+            ALBEDO = TONE * smoke;
+            EMISSION = TONE * smoke * (sky_light * open.x + ground_light * open.y) / whole;
+            ALPHA = clamp((whole + beside) / 0.95, 0.0, 1.0);
             ROUGHNESS = 1.0;
             // Shadows and lamps are asked for where most of the smoke is, but not within the shadow of the cloud itself.
             vec3 seen = eye + way * (far / whole);
             float inner = max(0.0, through(seen, to_sun, size * vec3(0.92)).y);
-            seen += to_sun * (min(inner, 0.34 * radius) + 0.12);
+            seen += to_sun * (min(inner, 0.34 * size) + 0.12);
             // Inside of smoke no shadow has a sharp edge. On the far side of the sun a rough answer has to do. Moved out from there, a lamp would light another place.
-            outside = 1.0 - smoothstep(0.12 * radius, 0.33 * radius, inner);
-            vec3 c = clamp(share_of(eye + way * (far / whole)) * 0.8 + 0.5, 0.0, 1.0);
+            outside = 1.0 - smoothstep(0.12 * size, 0.33 * size, inner);
+            // Up close a rough answer has to do everywhere, see NearShare.
+            outside *= smoothstep(near_share, near_share + 0.3, length(eye) / size);
+            vec3 c = clamp(share_of(eye + way * (far / whole)) * 0.95 + 0.5, 0.0, 1.0);
             vec4 rough = mix(vec4(sun_corners[0], sun_corners[1], sun_corners[2], sun_corners[3]), vec4(sun_corners[4], sun_corners[5], sun_corners[6], sun_corners[7]), c.y);
             rough_sun = mix(mix(rough.x, rough.y, c.x), mix(rough.z, rough.w, c.x), c.z);
         #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
@@ -174,7 +220,7 @@ public sealed partial class SmokeCloud : Node3D
 
         void fragment() {
             float dense = 0.65 * texture(billows, at * 0.9).r + 0.35 * texture(billows, at * 3.1).r;
-            if (dense + abs(NORMAL.z) * 1.5 < 0.85 + (1.0 - strength) * 1.6) {
+            if (dense + abs(NORMAL.z) * 1.5 < 0.85 + (1.0 - strength) * 2.4) {
                 discard;
             }
         }
@@ -182,11 +228,14 @@ public sealed partial class SmokeCloud : Node3D
 
     private static readonly SphereMesh m_Ball = new() { Radius = 1.03f, Height = 2.06f, RadialSegments = 20, Rings = 10 };
     private static Shader? m_Shader;
+    private static Shader? m_NearShader;
     private static Shader? m_ShadowShader;
 
     private readonly ShaderMaterial m_Material;
+    private readonly ShaderMaterial m_NearMaterial;
     private readonly ShaderMaterial m_ShadowMaterial;
     private readonly MeshInstance3D m_Body;
+    private readonly MeshInstance3D m_Near;
     private readonly MeshInstance3D m_Shadow;
     private readonly float m_Radius;
     private readonly float m_Seconds;
@@ -209,12 +258,14 @@ public sealed partial class SmokeCloud : Node3D
     {
         m_Radius = radius;
         m_Seconds = seconds;
-        m_Material = new ShaderMaterial { Shader = m_Shader ??= new Shader { Code = Code } };
+        m_Material = new ShaderMaterial { Shader = m_Shader ??= new Shader { Code = Mode + ";\n" + Code } };
+        m_NearMaterial = new ShaderMaterial { Shader = m_NearShader ??= new Shader { Code = Mode + ", shadows_disabled;\n" + Code } };
         m_ShadowMaterial = new ShaderMaterial { Shader = m_ShadowShader ??= new Shader { Code = ShadowCode } };
-        m_Material.SetShaderParameter("billows", GD.Load<Texture3D>("res://effects/smoke_billows.png"));
+        Set("billows", GD.Load<Texture3D>("res://effects/smoke_billows.png"));
         m_ShadowMaterial.SetShaderParameter("billows", GD.Load<Texture3D>("res://effects/smoke_billows.png"));
-        m_Material.SetShaderParameter("radius", radius);
-        m_Material.SetShaderParameter("extent", m_Extent);
+        Set("radius", radius);
+        Set("extent", m_Extent);
+        Set("near_share", NearShare);
         // Even a closed room is never black, lamps and doors light it for everything else too.
         float share = Mathf.Lerp(0.45f, 1, open);
         // The corners alone would miss the shadow of a post that falls between them.
@@ -227,16 +278,18 @@ public sealed partial class SmokeCloud : Node3D
             corners[i] = (sunAt(inside + (aside * 1.3f)) + sunAt(inside + (aside * 0.7f)) + middle) / 3;
         }
 
-        m_Material.SetShaderParameter("sun_corners", corners);
+        Set("sun_corners", corners);
         // Little gets to the middle: the same shares as in the shader, then as bright as the finished picture shows it.
         Vector3 inner = 0.7f * ((((light.Sky * 0.28f) + (light.Ground * 0.15f)) * share) + (light.Sun * 0.14f * middle));
         Inside = new Color(Mathf.Pow(inner.X, 0.45f), Mathf.Pow(inner.Y, 0.45f), Mathf.Pow(inner.Z, 0.45f)).Clamp();
-        m_Material.SetShaderParameter("to_sun", light.ToSun);
-        m_Material.SetShaderParameter("sky_light", light.Sky * share);
-        m_Material.SetShaderParameter("ground_light", light.Ground * share);
+        Set("to_sun", light.ToSun);
+        Set("sky_light", light.Sky * share);
+        Set("ground_light", light.Ground * share);
         m_Body = new MeshInstance3D { Mesh = m_Ball, MaterialOverride = m_Material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, GIMode = GeometryInstance3D.GIModeEnum.Disabled };
+        m_Near = new MeshInstance3D { Mesh = m_Ball, MaterialOverride = m_NearMaterial, Visible = radius < 0.1f, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, GIMode = GeometryInstance3D.GIModeEnum.Disabled };
         m_Shadow = new MeshInstance3D { Mesh = m_Ball, MaterialOverride = m_ShadowMaterial, CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly, GIMode = GeometryInstance3D.GIModeEnum.Disabled };
         AddChild(m_Body);
+        AddChild(m_Near);
         AddChild(m_Shadow);
         Show();
     }
@@ -265,7 +318,7 @@ public sealed partial class SmokeCloud : Node3D
 
     private float Visibility => Mathf.Clamp((m_Seconds - m_Age) / Mathf.Min(FadeSeconds, m_Seconds), 0, 1);
 
-    public override void _EnterTree() => m_Material.SetShaderParameter("start", Position * new Vector3(0.37f, 0.61f, 0.43f));
+    public override void _EnterTree() => Set("start", Position * new Vector3(0.37f, 0.61f, 0.43f));
 
     public override void _Process(double delta)
     {
@@ -277,18 +330,38 @@ public sealed partial class SmokeCloud : Node3D
         }
 
         Show();
+        ShowNearOrFar();
     }
 
     private new void Show()
     {
         float size = m_Radius * Grown;
-        m_Material.SetShaderParameter("grown", Grown);
-        m_Material.SetShaderParameter("left", Visibility);
-        m_Material.SetShaderParameter("seconds", m_Age);
+        Set("grown", Grown);
+        Set("left", Visibility);
+        Set("seconds", m_Age);
         m_ShadowMaterial.SetShaderParameter("strength", Visibility);
-        m_Body.Position = m_Shadow.Position = Vector3.Up * size * MiddleHeight;
+        m_Body.Position = m_Near.Position = m_Shadow.Position = Vector3.Up * size * MiddleHeight;
         // The lower half reaches further down than the ground, so it is wide where it touches it.
-        m_Body.Scale = size * m_Extent * new Vector3(1, 1.67f, 1);
+        m_Body.Scale = m_Near.Scale = size * m_Extent * new Vector3(1, 1.67f, 1);
         m_Shadow.Scale = Vector3.One * size * 0.82f;
+    }
+
+    private void Set(string name, Variant value)
+    {
+        m_Material.SetShaderParameter(name, value);
+        m_NearMaterial.SetShaderParameter(name, value);
+    }
+
+    /// <summary>Both look the same at this distance. The tiny sample shows both, so that the graphics card knows them before the first grenade.</summary>
+    private void ShowNearOrFar()
+    {
+        if (m_Radius < 0.1f || GetViewport()?.GetCamera3D() is not { } camera)
+        {
+            return;
+        }
+
+        bool near = camera.GlobalPosition.DistanceTo(m_Body.GlobalPosition) < NearShare * m_Radius * Grown;
+        m_Near.Visible = near;
+        m_Body.Visible = !near;
     }
 }
