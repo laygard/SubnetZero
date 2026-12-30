@@ -658,7 +658,7 @@
   "graphics.glow": "Glow: {0}",
   "graphics.glow_help": "Very bright spots such as lamps and muzzle flashes shine a little beyond their edges.",
   "graphics.textures": "Textures: {0}",
-  "graphics.textures_help": "Resolution of the pictures on walls and grounds. Less helps if the graphics card runs out of memory. Applies when you join the next game.",
+  "graphics.textures_help": "Resolution of the pictures on walls, grounds and things. Less helps if the graphics card runs out of memory. Applies when you join the next game.",
   "graphics.filter": "Texture filter: {0}",
   "graphics.filter_help": "Keeps grounds and walls sharp even at a flat angle. Costs almost nothing.",
   "graphics.surfaces": "Surfaces: {0}",
