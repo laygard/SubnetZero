@@ -161,7 +161,7 @@ public sealed partial class HandStage
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         }
 
-        if (motion.StartsWith("shoot", StringComparison.Ordinal))
+        if ((weapon.Slot == 3 || weapon.IsGrenade) && motion.StartsWith("shoot", StringComparison.Ordinal))
         {
             for (int i = 0; i < (motion == "shoot" ? 1 : 2); i++)
             {
