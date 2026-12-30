@@ -64,7 +64,8 @@ public sealed partial class GameSession : Node3D
     private readonly AudioStreamPlayer[] m_OwnShots = [.. Enumerable.Range(0, OwnShotVoices).Select(_ => new AudioStreamPlayer { VolumeDb = -6 })];
 
     // Reloading and the motor of heavy weapons. These sounds are long and end when the weapon does something else.
-    private readonly AudioStreamPlayer m_Handling = new() { VolumeDb = -4 };
+    private const float HandlingVolume = -4;
+    private readonly AudioStreamPlayer m_Handling = new() { VolumeDb = HandlingVolume };
     private static readonly string[] m_HitSounds = ["base:assets/sounds/hit.ogg"];
     private static readonly string[] m_KillSounds = ["base:assets/sounds/kill.ogg"];
     private static readonly string[] m_HurtSounds = ["base:assets/sounds/hurt_1.ogg", "base:assets/sounds/hurt_2.ogg", "base:assets/sounds/hurt_3.ogg"];
@@ -882,6 +883,7 @@ public sealed partial class GameSession : Node3D
         PlayFireMode(state);
         var turned = new Vector2(Mathf.Wrap(m_Yaw - m_LookBefore.X, -Mathf.Pi, Mathf.Pi), m_Pitch - m_LookBefore.Y);
         m_LookBefore = new Vector2(m_Yaw, m_Pitch);
+        m_Handling.VolumeDb = reloading && m_ViewModel.HandsSkipStep ? -80 : HandlingVolume;
         if (reloading && m_ViewModel.HandsAreQuiet && m_Handling.Playing)
         {
             // A round is still in the chamber, so nobody pulls a handle.
