@@ -487,8 +487,6 @@ def decoration(plan, time):
 
 def dress(plan, town):
     parts.WHITE = (246, 232, 206)
-    # The photo of rough stones makes ragged ends out of something as thin as a sill.
-    parts.SILL = STUCCO
     free = fronts(plan, town)
     marks_of_life(plan, free)
     gate(-1)

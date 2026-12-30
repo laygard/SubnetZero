@@ -122,8 +122,6 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("edge-west", new(-17, 1.65f, 28.4f), new(-14.9f, 1.0f, 33)),
             ("loggia", new(-14.9f, 8.05f, -11.7f), new(-22, 6.2f, -12)),
             ("loggia-south", new(-16, 8.05f, -8.6f), new(-15.8f, 7.5f, -4.5f)),
-            ("loggia-seam", new(-16.4f, 8.05f, -8), new(-14.3f, 7.7f, -6.4f)),
-            ("loggia-gap", new(-15.2f, 8.05f, -13.2f), new(-18, 6.6f, -13)),
             ("loggia-table", new(-16.6f, 8.05f, -19.2f), new(-15.6f, 5.8f, -21.4f)),
             ("passage-west", new(-4.6f, 3.25f, 9), new(-14, 3.1f, 10.1f)),
             ("passage", new(8.6f, 3.25f, 9), new(16, 3.1f, 10.1f)),
