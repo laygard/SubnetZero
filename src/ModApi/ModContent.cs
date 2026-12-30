@@ -163,6 +163,9 @@ public sealed record MaterialInfo
     public string? Albedo { get; init; }
     public string? Normal { get; init; }
 
+    /// <summary>For skins: how much of the pattern of the old picture stays visible in the new color, 0 to 1.</summary>
+    public float Pattern { get; init; }
+
     /// <summary>Red: ambient occlusion, green: roughness, blue: metal, as in glTF.</summary>
     public string? Orm { get; init; }
 

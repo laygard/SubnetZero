@@ -14,7 +14,7 @@ from character import *  # noqa: E402,F403
 from human import SIDES, Human, smooth  # noqa: E402
 from scipy.spatial import cKDTree  # noqa: E402
 
-BODY, SOFT = 33000, {"headgear": 5200, "bib": 1300, "bibhem": 700, "hem": 700, "mask": 2600, "scarf": 6000, "scarf_edge": 900, "vest": 6500, "headtop": 1500, "goggle_cap": 1800, "goggle_hat": 2200, "goggle_brim": 1500, "goggle_strap": 600, "goggle_frame": 700, "goggle_lens": 300, "strap_pack": 2000, "strap_lid": 900, "strap_pocket": 900, "strap_side": 400, "cuff": 500, "goggle_seam": 260, "goggle_cup": 350, "goggle_tube": 300, "goggle_bow": 200, "goggle_boom": 120, "goggle_ribbon": 400}
+BODY, SOFT = 33000, {"headgear": 5200, "bib": 1300, "bibhem": 700, "hem": 700, "mask": 2600, "scarf": 6000, "scarf_edge": 900, "vest": 6500, "headtop": 1500, "goggle_cap": 1800, "goggle_hat": 2200, "goggle_brim": 1500, "goggle_strap": 600, "goggle_frame": 700, "goggle_lens": 300, "strap_pack": 2000, "trim": 2600, "vest_trim": 2600, "strap_lid": 900, "strap_pocket": 900, "strap_side": 400, "cuff": 500, "goggle_seam": 260, "goggle_cup": 350, "goggle_tube": 300, "goggle_bow": 200, "goggle_boom": 120, "goggle_ribbon": 400}
 SIDE = {"_l": "Left", "_r": "Right"}
 
 
@@ -274,6 +274,16 @@ def fit(source, hands):
     tree = cKDTree(array(body.data.vertices, "co"))
     first = array(body.data.vertices, "co")
     limbs = [limb_of(name) for name in names]
+    # The hair below the mask turns with the head, the hood around it does not.
+    inside = np.zeros(len(first), bool)
+    if "hiker" in sys.argv[2]:
+        from mathutils.bvhtree import BVHTree
+        shell = next(item for item in items if item.name.startswith("headgear"))
+        shell = BVHTree.FromPolygons([vertex.co for vertex in shell.data.vertices], [tuple(face.vertices) for face in shell.data.polygons])
+        middle = joints["Head"] + (0, 0.02, 0.04)
+        for i in np.nonzero((np.linalg.norm(first - middle, axis=1) < 0.25) & (first[:, 2] > joints["neck"][2]))[0]:
+            core = Vector((middle[0], middle[1], min(first[i, 2], middle[2] + 0.03)))
+            inside[i] = shell.ray_cast(Vector(first[i]), (Vector(first[i]) - core).normalized(), 0.2)[0] is not None
     kinds = np.array([4 if limb == "trunk" else (0 if limb.startswith("Left") else 1) + (2 if limb.endswith(("Leg", "Foot", "ToeBase")) else 0) for limb in limbs])
     wrist = {}
     for item in items:
@@ -360,10 +370,20 @@ def fit(source, hands):
             limb = [human.names.index(bone + tail) for bone in ("upper_arm", "upper_arm_twist")]
             found[:, [i for i in range(len(human.names)) if i not in limb]] = 0
             found[:, limb[0]] += 1e-3
+        if item is body and "hiker" in sys.argv[2]:
+            # Backpack and hood lie on the shoulders. If they turned with head and arms, they would tear apart where they touch.
+            back = joints["neck"][1] - first[:, 1]
+            still = np.maximum(smooth(back, -0.02, 0.045) * (np.abs(first[:, 0]) < 0.17) * smooth(first[:, 2], joints["neck"][2] - 0.10, joints["neck"][2] - 0.05),
+                               smooth(back, 0.10, 0.14) * (np.abs(first[:, 0]) < 0.23) * (first[:, 2] > 1.0))[:, None] * ~inside[:, None]
+            loose = [i for i, name in enumerate(human.names) if name.startswith(("head", "neck", "shoulder", "upper_arm", "lower_arm"))]
+            taken = (found[:, loose] * still).sum(1)
+            found[:, loose] *= 1 - still
+            found[:, human.names.index("chest")] += taken
         set_weights(item, human.names, found)
     drop(body, away)
     face = face[~away]
     away = covered(body, items, human)
+    face = array(body.data.vertices, "co")[face & ~away]
     drop(body, away)
     for tail in SIDE:
         _, start, end = human.bones["lower_arm" + tail]
@@ -384,7 +404,13 @@ def fit(source, hands):
         if bare:
             cut_arm(gloves, start, end, long - 0.022, False)
     sleeves = forearms(body)
-    lighten(body, BODY, face[~away])
+    # Eyes and the edges of the vest keep all their triangles, a coarse edge would show as teeth.
+    points = array(body.data.vertices, "co")
+    fine = cKDTree(face).query(points)[0] < 1e-4
+    for item in items:
+        if item.name.startswith("trim"):
+            fine |= cKDTree(array(item.data.vertices, "co")).query(points)[0] < 0.009
+    lighten(body, BODY, fine)
     for item in items:
         name = item.name.split(".")[0]
         if name in SOFT and item is not body:
@@ -504,12 +530,16 @@ def show_skin(body, items, middle):
     skin = (np.abs(middles[:, 2] - 1.652) < 0.026) & (np.abs(middles[:, 0]) < 0.066) & (share(("head",)) > 0.5) & (middles[:, 1] > middle + 0.04)
     if any(item.name.startswith("scarf") for item in items):
         skin |= share(("head",)) > 0.5
-    if "--bare-arms" in sys.argv:
-        skin |= share(("lower_arm", "hand")) > (0.9 if any(item.name.startswith("cuff") for item in items) else 0.3)
+    if "--bare-arms" in sys.argv and not any(slot.material.name.startswith(("bare", "skin")) for slot in body.material_slots):
+        skin |= share(("lower_arm", "hand")) > 0.3
+    if not skin.any():
+        return
+    index = np.empty(len(faces), np.int32)
+    faces.foreach_get("material_index", index)
     material = body.data.materials[0].copy()
     material.name = "skin_"
     body.data.materials.append(material)
-    faces.foreach_set("material_index", np.where(skin, len(body.data.materials) - 1, 0).astype("i"))
+    faces.foreach_set("material_index", np.where(skin, len(body.data.materials) - 1, index).astype(np.int32))
 
 
 def finish(items, middle):
@@ -525,10 +555,12 @@ def finish(items, middle):
                     old = slot.material.node_tree.nodes["Principled BSDF"].inputs
                     made[name] = plain(name + "_", base_color(slot.material), old["Roughness"].default_value, name in ("knit", "mask", "scarf"))
                 slot.material = made[name]
+            elif name == "bare":
+                slot.material.name = "skin_"
             elif name in ("glove", "gear"):
                 slot.material.name = name
             else:
-                slot.material.name = "vest_" if item.name == "vest" else "clothes"
+                slot.material.name = "vest_" if item.name == "vest" or slot.material.name.startswith("vest") else "clothes"
         layers = item.data.uv_layers
         if not layers:
             layers.new(name="UVMap")

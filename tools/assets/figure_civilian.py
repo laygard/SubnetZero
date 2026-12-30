@@ -12,6 +12,7 @@ import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 import os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); import headcloth as hc
+import figure_gear as gear
 out,base,skin,headgear,cloth,top,vest,legs=sys.argv[-8:]
 SKIN=dict(hell=((208,160,136),(92,112,128),0),mediterran=((182,134,102),(84,58,34),0),ostasiatisch=((206,164,130),(46,30,20),1),suedasiatisch=((138,92,62),(44,28,18),0),schwarz=((88,58,42),(32,20,14),2))[skin]
 COL=dict(black=(24,24,26),olive=(84,84,58),tan=(150,122,86),brown=(96,72,50),grey=(92,92,90),khaki=(140,120,88),charcoal=(48,48,50),rust=(110,66,42))
@@ -192,21 +193,35 @@ def hem(ob,body):
     bmesh.ops.delete(bm,geom=[v_ for v_ in bm.verts if not v_.link_faces],context='VERTS')
     bmesh.ops.holes_fill(bm,edges=[e_ for e_ in bm.edges if e_.is_boundary],sides=24)
     rim={v_:[e_.other_vert(v_) for e_ in v_.link_edges if e_.is_boundary] for v_ in bm.verts if v_.is_boundary}
-    for _ in range(30):
+    for _ in range(90):
         new={v_:v_.co*.5+(n_[0].co+n_[1].co)*.25 for v_,n_ in rim.items() if len(n_)==2}
         for v_,c_ in new.items(): v_.co=c_
     near=[v_ for v_ in bm.verts if v_ not in rim and any(e_.other_vert(v_) in rim for e_ in v_.link_edges)]
     for _ in range(4): bmesh.ops.smooth_vert(bm,verts=near,factor=.5,use_axis_x=True,use_axis_y=True,use_axis_z=True)
+    # A sewn border lies on the edge
+    left={v_:n_ for v_,n_ in rim.items() if len(n_)==2 and v_.is_valid}
+    while left:
+        v_=next(iter(left)); chain=[v_]
+        while True:
+            n_=[w_ for w_ in left.pop(chain[-1]) if w_ in left]
+            if not n_: break
+            chain.append(n_[0])
+        line=np.array([v_.co[:] for v_ in chain])
+        if len(line)>12 and np.linalg.norm(np.diff(line,axis=0),axis=1).sum()>.15:
+            closed=np.linalg.norm(line[0]-line[-1])<.03; hc.tube('vest_trim',gear.even(line,.006,8,closed),.0055,web,closed)
+    lined=len(ob.data.materials); ob.data.materials.append(web)
     for part in(.5,1.0):   # two steps, so that the fold is round
         made=bmesh.ops.extrude_edge_only(bm,edges=[e_ for e_ in bm.edges if e_.is_boundary])['geom']
         for v_ in made:
+            if isinstance(v_,bmesh.types.BMFace): v_.material_index=lined
             if isinstance(v_,bmesh.types.BMVert):
                 l_,n_,_,_=body.find_nearest(v_.co)
                 if l_ is not None: v_.co=v_.co.lerp(l_-n_*.004,part)
     bmesh.ops.triangulate(bm,faces=[f_ for f_ in bm.faces if len(f_.verts)>3]); bmesh.ops.recalc_face_normals(bm,faces=bm.faces); bm.to_mesh(ob.data); bm.free(); ob.data.update()
 if vest!='-':
+    web=mat('web',tuple(int(k*.62) for k in COL[vest]),.9)
     sb,SJ=load('sol/s.glb'); sm=sb.data; aw=weights(sb,{'LeftArm','RightArm','LeftForeArm','RightForeArm','Head','neck','LeftUpLeg','RightUpLeg','LeftHand','RightHand'}); p=arr(sm,'co',len(sm.vertices))
-    keep=(p[:,2]>1.02)&(p[:,2]<1.285)&(np.abs(p[:,0])<.235)&(aw<.45)
+    keep=(p[:,2]>1.02)&(p[:,2]<1.285-.045*np.clip((np.abs(p[:,0])-.15)/.04,0,1))&(np.abs(p[:,0])<.235)&(aw<.45)
     bm=bmesh.new(); bm.from_mesh(sm); bm.verts.ensure_lookup_table(); bmesh.ops.delete(bm,geom=[bm.verts[i] for i in np.nonzero(~keep)[0]],context='VERTS'); bm.to_mesh(sm); bm.free()
     p=arr(sm,'co',len(sm.vertices)); S=J['Spine01']-SJ['Spine01']; p=(p-SJ['Spine01'])*[1.03,1.05,1.0]+J['Spine01']+[0,-.004,(J['LeftArm'][2]-SJ['LeftArm'][2])-S[2]]
     tb=BVHTree.FromPolygons([tuple(q_) for q_ in co],[tuple(map(int,t)) for t in T]); off=np.empty(len(p))
@@ -229,7 +244,7 @@ if vest!='-':
     decimate(sb,13000); hem(sb,tb); im2=img(sb,'basecolor'); q_=pixels(im2); l_=q_[...,:3]@np.array([.3,.59,.11]); k=np.clip(l_/.22,.2,2.2)**.75; q_[...,:3]=np.clip(np.array(COL[vest])/255*k[...,None],0,1); put(im2,q_); sb.data.polygons.foreach_set('use_smooth',[True]*len(sb.data.polygons)); sb.name='vest'
 # ---- belt and straps
 if vest!='-':
-    tb=BVHTree.FromPolygons([tuple(q_) for q_ in co],[tuple(map(int,t)) for t in T]); web=mat('web',tuple(int(k*.62) for k in COL[vest]),.9); zc=J['Spine01'][2]-.02
+    tb=BVHTree.FromPolygons([tuple(q_) for q_ in co],[tuple(map(int,t)) for t in T]); zc=J['Spine01'][2]-.02
     def ribbon(name,pts,nor,wd,th=.0025,closed=False):
         pts,nor=np.array(pts),np.array(nor); n_=len(pts); q_=[]
         for i in range(n_):
@@ -251,10 +266,13 @@ if vest!='-':
         pts=[];nor=[]; sh_=J['LeftArm'][2]
         for i in range(60):
             t=i/59; a=-1.0+t*(math.pi+2.0)-math.pi/2+math.pi/2   # over the shoulder, front to back
-            ang=-1.05+t*(math.pi+2.1); x=sd*(.075+.045*math.sin(math.pi*t)**.7-(.05*max(0,t-.6)/.4)); o=Vector((x,cy_+.0,sh_-.10)); d=Vector((0,-math.cos(ang),math.sin(ang))); h=tb.ray_cast(o+d*.35,-d,.35); 
+            ang=-.75+t*(math.pi+1.8); x=sd*(.075+.045*math.sin(math.pi*t)**.7-(.05*max(0,t-.6)/.4)); o=Vector((x,cy_+.0,sh_-.10)); d=Vector((0,-math.cos(ang),math.sin(ang))); h=tb.ray_cast(o+d*.35,-d,.35); 
             if h[0] is None: continue
             pts.append(h[0]+h[1]*.0045); nor.append(h[1])
-        ribbon('strap',smooth(pts,6,False),smooth(nor,6,False),.017)
+        pts=smooth(pts,6,False)
+        for i,q_ in enumerate(pts):   # nowhere below the shirt
+            l_,n_,_,_=tb.find_nearest(Vector(q_)); pts[i]=q_+np.array(n_)*max(0,.0055-(Vector(q_)-l_).dot(n_))
+        ribbon('strap',pts,smooth(nor,6,False),.017)
 # ---- band
 aw_=weights(body,{'LeftArm','RightArm','LeftForeArm','RightForeArm','LeftHand','RightHand'}); tb=BVHTree.FromPolygons([tuple(q_) for q_ in co],[tuple(map(int,t)) for t in T if aw_[t].min()>.35]); band=mat('team',(226,98,34),.8)
 for sd in('Left','Right'):

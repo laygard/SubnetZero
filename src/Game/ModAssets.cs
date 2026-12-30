@@ -23,6 +23,7 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
     private readonly Dictionary<string, AudioStream?> m_Sounds = [];
     private readonly Dictionary<string, int> m_LastTake = [];
     private readonly Dictionary<string, StandardMaterial3D> m_Surfaces = [];
+    private readonly Dictionary<string, ShaderMaterial> m_Dyed = [];
     private readonly Dictionary<(string Id, float Wet), ShaderMaterial> m_Walls = [];
 
     /// <summary>All water of the map.</summary>
@@ -369,7 +370,19 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
                 return;
             }
 
-            string key = $"{skin.Id}/{name}";
+            // The people of one figure have pictures of their own.
+            string key = $"{skin.Id}/{name}/{original?.AlbedoTexture?.GetInstanceId()}/{original?.NormalTexture?.GetInstanceId()}";
+            if (info.Pattern > 0 && info.Albedo is null && original?.AlbedoTexture is not null)
+            {
+                if (!m_Dyed.TryGetValue(key, out ShaderMaterial? dyed))
+                {
+                    m_Dyed[key] = dyed = DyedCloth.Create(original, info);
+                }
+
+                mesh.SetSurfaceOverrideMaterial(index, dyed);
+                return;
+            }
+
             if (!m_Surfaces.TryGetValue(key, out StandardMaterial3D? material))
             {
                 material = CreateMaterial(info, world: false);
