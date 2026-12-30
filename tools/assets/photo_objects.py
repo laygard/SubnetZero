@@ -18,7 +18,7 @@ import tempfile
 import bpy
 import bmesh  # only there after bpy
 import numpy
-from mathutils import Matrix
+from mathutils import Matrix, Vector
 from PIL import Image
 
 # Name: (name in the game, triangles per variant, size of the pictures, plant, variants, tint)
@@ -39,6 +39,17 @@ PROPS = {
     "canister": ("metal_jerrycan_green", None, 2600, 1024, (0.36, 0.48, 0.2), None, 1),
     "toolbox": ("metal_toolbox", ("metal_toolbox", "metal_toolbox_lid", "metal_toolbox_handle", "metal_toolbox_handle_latch_l", "metal_toolbox_handle_latch_r"), 2400, 1024, (0.5, 0.26, 0.24), None, 1),
     "tires": ("old_tyre", None, 1100, 1024, (0.68, 0.66, 0.68), "X", 4),
+}
+
+# Name in the game: (folder in the packs of 3dmodelscc0, beginning of its pictures, triangles, size of the pictures, box of the prop, quarter turn, part to close: name, hinge, degrees)
+PACKED = {
+    "cone": ("Traffic_Cone", "Traffic_Cone", 700, 512, (0.4, 0.62, 0.4), None),
+    "gas_bottle": ("Gas_Cylinder", "Gas_Cylinder", 1900, 1024, (0.32, 0.72, 0.32), None),
+    "extinguisher": ("Fire_Extinguisher", "Fire_extinguisher", 2000, 512, (0.2, 0.57, 0.18), None),
+    "sign_stand": ("CautionSign_WetFloor", "Caution_Sign", 420, 512, (0.28, 0.61, 0.3), None),
+    "cable_drum": ("CableDrum", "CableDrum", 2000, 1024, (0.48, 0.8, 0.8), "Z"),
+    "pallet": ("Wood_Pallet", "Wood_Pallet", 400, 1024, (1.2, 0.15, 0.8), None),
+    "trash_bin": ("Plastic_Trash_Bin", "PlasticTrashBin", 2300, 1024, (0.58, 1.04, 0.7), None, ("Lid", (0, -0.32, 0.53), -20)),
 }
 
 
@@ -149,46 +160,84 @@ def convert_prop(source, out, name, original, parts, triangles, size, box, turn,
     with tempfile.TemporaryDirectory() as folder:
         made = material(source, name, size, False, None, folder)
         meshes = [thing for thing in bpy.data.objects if thing.type == "MESH" and (parts is None or thing.name in parts)]
-        for mesh in meshes:
-            if mesh.name.endswith("_lid"):
-                # Scanned open
-                mesh.rotation_mode, mesh.rotation_quaternion = "QUATERNION", (1, 0, 0, 0)
-        bpy.ops.object.select_all(action="DESELECT")
-        for mesh in meshes:
-            mesh.select_set(True)
-        bpy.context.view_layer.objects.active = whole = meshes[0]
-        if len(meshes) > 1:
-            bpy.ops.object.join()
-        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-        whole.data.materials.clear()
-        whole.data.materials.append(made)
-        before = sum(len(face.vertices) - 2 for face in whole.data.polygons)
-        if before > triangles:
-            fewer = whole.modifiers.new("fewer", "DECIMATE")
-            fewer.ratio = triangles / before
-            fewer.use_collapse_triangulate = True
-            bpy.ops.object.modifier_apply(modifier="fewer")
-        if turn is not None:
-            whole.data.transform(Matrix.Rotation(math.pi / 2, 4, turn))
-        corners = numpy.array([vertex.co for vertex in whole.data.vertices])
-        low, high = corners.min(0), corners.max(0)
-        # Blender counts the height as the third number, the game as the second.
-        room = numpy.array((box[0], box[2], box[1] / count))
-        scale = room / (high - low)
-        print(name, original, before, sum(len(face.vertices) - 2 for face in whole.data.polygons), "stretched", (scale / scale.mean()).round(2))
-        fit = Matrix.Diagonal((*scale, 1)) @ Matrix.Translation((-(low[0] + high[0]) / 2, -(low[1] + high[1]) / 2, -low[2]))
-        whole.data.transform(fit)
-        rng = numpy.random.default_rng(len(name))
-        for index in range(1, count):
-            other = whole.copy()
-            other.data = whole.data.copy()
-            bpy.context.collection.objects.link(other)
-            other.data.transform(Matrix.Translation((*rng.uniform(-0.012, 0.012, 2), index * room[2])) @ Matrix.Rotation(rng.uniform(0, 6.28), 4, "Z"))
-            other.select_set(True)
-        if count > 1:
-            bpy.ops.object.join()
-        whole.name = whole.data.name = name
-        bpy.ops.export_scene.gltf(filepath=os.path.join(out, f"{name}.glb"), export_format="GLB", export_yup=True, export_tangents=True, export_animations=False, use_selection=True)
+        fit(meshes, made, name, original, triangles, box, turn, count, out)
+
+
+def fit(meshes, made, name, original, triangles, box, turn, count, out):
+    """Joins the parts, makes them simpler and fills the box of the prop with them."""
+    for mesh in meshes:
+        if mesh.name.endswith("_lid"):
+            # Scanned open
+            mesh.rotation_mode, mesh.rotation_quaternion = "QUATERNION", (1, 0, 0, 0)
+    bpy.ops.object.select_all(action="DESELECT")
+    for mesh in meshes:
+        mesh.select_set(True)
+    bpy.context.view_layer.objects.active = whole = meshes[0]
+    if len(meshes) > 1:
+        bpy.ops.object.join()
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    whole.data.materials.clear()
+    whole.data.materials.append(made)
+    before = sum(len(face.vertices) - 2 for face in whole.data.polygons)
+    if before > triangles:
+        fewer = whole.modifiers.new("fewer", "DECIMATE")
+        fewer.ratio = triangles / before
+        fewer.use_collapse_triangulate = True
+        bpy.ops.object.modifier_apply(modifier="fewer")
+    if turn is not None:
+        whole.data.transform(Matrix.Rotation(math.pi / 2, 4, turn))
+    corners = numpy.array([vertex.co for vertex in whole.data.vertices])
+    low, high = corners.min(0), corners.max(0)
+    # Blender counts the height as the third number, the game as the second.
+    room = numpy.array((box[0], box[2], box[1] / count))
+    scale = room / (high - low)
+    print(name, original, before, sum(len(face.vertices) - 2 for face in whole.data.polygons), "stretched", (scale / scale.mean()).round(2))
+    fit = Matrix.Diagonal((*scale, 1)) @ Matrix.Translation((-(low[0] + high[0]) / 2, -(low[1] + high[1]) / 2, -low[2]))
+    whole.data.transform(fit)
+    rng = numpy.random.default_rng(len(name))
+    for index in range(1, count):
+        other = whole.copy()
+        other.data = whole.data.copy()
+        bpy.context.collection.objects.link(other)
+        other.data.transform(Matrix.Translation((*rng.uniform(-0.012, 0.012, 2), index * room[2])) @ Matrix.Rotation(rng.uniform(0, 6.28), 4, "Z"))
+        other.select_set(True)
+    if count > 1:
+        bpy.ops.object.join()
+    whole.name = whole.data.name = name
+    bpy.ops.export_scene.gltf(filepath=os.path.join(out, f"{name}.glb"), export_format="GLB", export_yup=True, export_tangents=True, export_animations=False, use_selection=True)
+
+
+def packed(source, out, name, original, prefix, triangles, size, box, turn, closed=None):
+    """A model of the packs of 3dmodelscc0: one FBX file, and pictures that belong to it by their names."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    folder = next(os.path.join(place, original) for place, folders, _ in os.walk(source) if original in folders)
+    bpy.ops.import_scene.fbx(filepath=next(os.path.join(folder, file) for file in sorted(os.listdir(folder)) if file.endswith(".fbx")))
+
+    def load(end, usual=None):
+        path = os.path.join(folder, f"{prefix}_{end}.png")
+        return Image.open(path).convert("RGB").resize((size, size), Image.LANCZOS) if os.path.exists(path) else usual
+
+    with tempfile.TemporaryDirectory() as temporary:
+        flat = Image.new("RGB", (size, size), (128, 128, 255))
+        turned = load("Normal_DirectX")
+        if turned is not None:
+            red, green, blue = turned.split()
+            turned = Image.merge("RGB", (red, green.point(lambda value: 255 - value), blue))
+        place = os.path.join(temporary, "textures")
+        os.mkdir(place)
+        load("Base_Color").save(os.path.join(place, f"{name}_diff_1k.jpg"), quality=95)
+        (turned or load("Normal", flat)).save(os.path.join(place, f"{name}_nor_gl_1k.jpg"), quality=95)
+        rough, metal = load("Roughness", Image.new("RGB", (size, size), (150, 150, 150))), load("Metallic", Image.new("RGB", (size, size)))
+        Image.merge("RGB", (Image.new("L", (size, size), 255), rough.split()[1], metal.split()[2])).save(os.path.join(place, f"{name}_arm_1k.jpg"), quality=95)
+        # material() looks for a folder with the name of its pictures
+        home = os.path.join(temporary, name)
+        os.mkdir(home)
+        os.rename(place, os.path.join(home, "textures"))
+        made = material(home, name, size, False, None, temporary)
+        for mesh in [thing for thing in bpy.data.objects if thing.type == "MESH" and thing.name == (closed or ("",))[0]]:
+            hinge = Vector(closed[1])
+            mesh.matrix_world = Matrix.Translation(hinge) @ Matrix.Rotation(math.radians(closed[2]), 4, "X") @ Matrix.Translation(-hinge) @ mesh.matrix_world
+        fit([thing for thing in bpy.data.objects if thing.type == "MESH"], made, name, original, triangles, box, turn, 1, out)
 
 
 def flower_pot(source, out):
@@ -321,6 +370,9 @@ def main():
     for name, values in PROPS.items():
         if not wanted or name in wanted:
             convert_prop(source, os.path.join(out, "props"), name, *values)
+    for name, values in PACKED.items():
+        if not wanted or name in wanted:
+            packed(source, os.path.join(out, "props"), name, *values)
     if not wanted or "flower_pot" in wanted:
         flower_pot(source, os.path.join(out, "props"))
     if not wanted or "plant" in wanted:

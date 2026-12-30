@@ -1,0 +1,105 @@
+using Godot;
+using SubnetZero.ModApi;
+
+namespace SubnetZero.Game;
+
+/// <summary>
+/// Hills, fields and mountains behind a map, with photographs taken from the air. The model says what is forest, field or rock with its colors,
+/// the pictures bring stones, bushes and trampled ground into them. Steep places show rock.
+/// </summary>
+public static class LandscapeSurface
+{
+    /// <summary>What the land far away is called in a map model.</summary>
+    public const string Name = "far";
+
+    private const string Code = """
+        shader_type spatial;
+        render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_disabled;
+
+        uniform sampler2D albedo_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
+        uniform sampler2D normal_map : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+        uniform sampler2D rock_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
+        uniform sampler2D rock_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+        uniform sampler2D stain_map : filter_linear_mipmap, repeat_enable, hint_default_white;
+        uniform float scale = 0.0111;
+        uniform float rock_scale = 0.0111;
+
+        varying vec3 place;
+        varying vec3 facing;
+
+        void vertex() {
+            place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+            facing = normalize(mat3(MODEL_MATRIX) * NORMAL);
+        }
+
+        vec3 unpack(vec3 n) {
+            vec2 xy = n.xy * 2.0 - 1.0;
+            return vec3(xy, sqrt(max(0.0, 1.0 - dot(xy, xy))));
+        }
+
+        // The picture and the same one turned and larger. A soft mask chooses, so nobody finds a pattern on a whole hill.
+        void ground(sampler2D colors, sampler2D bumps, vec2 uv, float choice, out vec3 paint, out vec3 bump) {
+            const mat2 turn = mat2(vec2(0.45, 0.36), vec2(-0.36, 0.45));
+            vec2 other = turn * uv + 0.37;
+            vec3 average = max(textureLod(colors, vec2(0.5), 20.0).rgb, vec3(0.01));
+            paint = mix(texture(colors, uv).rgb, texture(colors, other).rgb, choice) / average;
+            bump = unpack(mix(texture(bumps, uv).rgb, texture(bumps, other).rgb, choice));
+        }
+
+        void fragment() {
+            vec3 out_side = normalize(facing);
+            vec3 tone = COLOR.rgb;
+            // Water and houses in the distance have the same material, but nothing blue or grey grows.
+            float strongest = max(tone.r, tone.g);
+            float land = smoothstep(0.1, 0.3, (strongest - tone.b) / max(strongest, 0.001));
+
+            float choice = smoothstep(0.7, 0.95, texture(stain_map, place.xz / 610.0).r);
+            vec3 paint;
+            vec3 bump;
+            ground(albedo_map, normal_map, place.xz * scale, choice, paint, bump);
+
+            // Rock lies free where it is steep, and in some other places.
+            vec3 side = abs(out_side);
+            vec2 wall = side.y > 0.6 ? place.xz : side.x > side.z ? place.zy : place.xy;
+            float bare = texture(stain_map, place.xz / 170.0 + 0.4).g;
+            float rocky = smoothstep(0.16, 0.5, 1.0 - out_side.y + (bare - 0.85) * 0.5);
+            if (rocky > 0.01) {
+                vec3 stone;
+                vec3 edges;
+                ground(rock_albedo, rock_normal, wall * rock_scale, choice, stone, edges);
+                paint = mix(paint, stone, rocky);
+                bump = mix(bump, edges, rocky);
+            }
+
+            // Its own colors only a little, the model knows better what grows there.
+            paint = mix(vec3(dot(paint, vec3(0.2126, 0.7152, 0.0722))), paint, 0.45);
+            ALBEDO = tone * mix(vec3(1.0), clamp(paint, 0.0, 2.2), land);
+            vec3 right = abs(out_side.x) > 0.99 ? vec3(0.0, 0.0, 1.0) : normalize(vec3(1.0, 0.0, 0.0) - out_side * out_side.x);
+            vec3 up = cross(out_side, right);
+            vec3 bent = normalize(out_side * bump.z + (right * bump.x + up * bump.y) * land);
+            NORMAL = normalize((VIEW_MATRIX * vec4(bent, 0.0)).xyz);
+            ROUGHNESS = 1.0;
+        }
+        """;
+
+    private static Shader? m_Shader;
+
+    /// <param name="ground">Grass and earth from above.</param>
+    /// <param name="rock">What the steep places show.</param>
+    public static ShaderMaterial Create((Texture2D? Albedo, Texture2D? Normal, MaterialInfo Info) ground, (Texture2D? Albedo, Texture2D? Normal, MaterialInfo Info) rock, Texture2D stains)
+    {
+        m_Shader ??= new Shader { Code = Code };
+        var material = new ShaderMaterial { ResourceName = Name, Shader = m_Shader };
+        foreach ((string name, Texture2D? picture) in new[] { ("albedo_map", ground.Albedo), ("normal_map", ground.Normal), ("rock_albedo", rock.Albedo), ("rock_normal", rock.Normal), ("stain_map", stains) })
+        {
+            if (picture is not null)
+            {
+                material.SetShaderParameter(name, picture);
+            }
+        }
+
+        material.SetShaderParameter("scale", 1 / Mathf.Max(ground.Info.Meters, 1));
+        material.SetShaderParameter("rock_scale", 1 / Mathf.Max(rock.Info.Meters, 1));
+        return material;
+    }
+}

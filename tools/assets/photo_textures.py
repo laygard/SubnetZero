@@ -42,6 +42,11 @@ SURFACES = {
     "ballast_photo": ("gravel_stones", "ballast", 0.6, 0.5, 1.0, 0),
     # The bark of pine_tree_01, bright like stucco because the plants bring its color
     "bark_photo": ("bark", "stucco", 0.5, 0.5, 1.0, 0),
+    # Awnings, flags and laundry. The game takes only its weave, the model brings the colors.
+    "cloth_photo": ("rough_linen", "stucco", 0.0, 0.3, 1.1, 0),
+    # The land behind the maps, from the air. The game takes the colors from the model.
+    "hills_photo": ("rocky_terrain_02", "grass", 0.7, 0.4, 1.0, 0),
+    "hills_rock_photo": ("aerial_rocks_02", "rock", 0.5, 0.5, 1.0, 0),
     # These show through in places
     "asphalt_old_photo": ("asphalt_01", "asphalt", 0.25, 0.9, 1.3, 0),
     "floor_old_photo": ("damaged_concrete_floor", "floor", 0.3, 0.9, 1.0, 0),

@@ -225,7 +225,7 @@
     "base:ballast": "base:ballast_photo", "base:asphalt": "base:asphalt_photo", "base:floor": "base:floor_photo", "base:brick": "base:brick_photo",
     "base:concrete": "base:concrete_photo", "base:stucco": "base:stucco_photo", "base:metal": "base:metal_photo", "base:cladding": "base:cladding_photo",
     "base:setts": "base:setts_photo", "base:roof_tiles": "base:roof_tiles_photo", "base:crate": "base:planks_photo", "leaves": "base:leaves_photo",
-    "wear": "base:wear_photo"
+    "far": "base:hills_photo", "cloth": "base:cloth_photo", "wear": "base:wear_photo"
   },
   "boxes": [
     {"center": [0, -0.5, -28], "size": [76, 1, 8], "material": "base:concrete", "visible": false},
