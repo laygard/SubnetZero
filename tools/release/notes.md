@@ -3,10 +3,11 @@
 **Deutsch**
 
 - **Neue Figuren**: fünf Verteidiger mit eigener Ausrüstung und vier maskierte Angreifer, in jedem Team sieht jeder anders aus
+- **Eigene Waffen je Seite**: Die Boar R7 im AK-Stil ist neu gebaut, und die Angreifer haben ein eigenes Gewehr mit Zielfernrohr, die Lynx R8
 - **Grafikmenü**: Jeder Teil des Bildes lässt sich einzeln einstellen, die Qualität stellt weiter alles auf einmal ein
 - **Mehr Bilder pro Sekunde mit FSR 2.2 und FSR 1**, auf Grafikkarten aller Hersteller
 - **Weniger Grafikspeicher**: Kleinere Texturen gelten jetzt auch für Gegenstände und Figuren
-- **Echtere Maps**: Bäume auf den Hügeln in der Ferne, wärmere Farben im Wadi, runde Fässer, Tanks und Rohre
+- **Echtere Maps**: Bäume und Häuser in der Ferne, verwitterte Holzzäune, wärmere Farben im Wadi, runde Fässer, Tanks und Rohre
 - **Räume**: Lampen werfen ab „Hoch“ Schatten, mehr Einrichtung in Büro und Pausenraum
 - **Gesprengte Wände**: Blech reißt und biegt sich, Bretter brechen an verschiedenen Stellen
 - Explosionen lassen auch Fenster um die Ecke reißen
@@ -15,10 +16,11 @@
 **English**
 
 - **New characters**: five defenders with gear of their own and four masked attackers, everybody in a team looks different
+- **Weapons for each side**: the AK-style Boar R7 is built again, and the attackers have a scoped rifle of their own, the Lynx R8
 - **Graphics menu**: every part of the picture has its own setting, the quality still sets everything at once
 - **More frames per second with FSR 2.2 and FSR 1**, on graphics cards of all makers
 - **Less graphics memory**: smaller textures now also apply to objects and characters
-- **More realistic maps**: trees on the hills far away, warmer colours in the Wadi, round barrels, tanks and pipes
+- **More realistic maps**: trees and houses far away, weathered wooden fences, warmer colours in the Wadi, round barrels, tanks and pipes
 - **Rooms**: lamps throw shadows from "High" on, more furniture in the office and the break room
 - **Blasted walls**: sheet metal tears and bends, boards break at different places
 - Explosions also crack windows around the corner
