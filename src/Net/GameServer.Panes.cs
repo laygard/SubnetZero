@@ -12,6 +12,9 @@ public sealed partial class GameServer
     /// <summary>An explosion breaks windows farther away than it hurts anybody.</summary>
     private const float GlassBlastReach = 1.6f;
 
+    /// <summary>The blast goes around a corner close by. There it is just strong enough for cracks.</summary>
+    private const float GlassCornerReach = 0.4f;
+
     private const float SpeedThroughGlass = 0.5f;
 
     private PaneField m_Panes;
@@ -71,17 +74,19 @@ public sealed partial class GameServer
             MapPane pane = m_Panes.Panes[i];
             Vector3 way = pane.Center - origin;
             float distance = way.Length(), side = Vector3.Dot(way, pane.Normal);
-            if (m_Panes[i] == PaneStage.Broken || distance >= reach || (!pane.IsClear && side > 0))
+            if (m_Panes[i] == PaneStage.Broken || distance >= reach)
             {
                 continue;
             }
 
             // The wall of the window would stand in the way right in front of the glass.
             Vector3 front = pane.Center + (pane.Normal * (side > 0 ? -0.35f : 0.35f)) - origin;
-            if (m_Map.IsOutside(pane.Center) ? m_Map.SeesOutside(origin, pane, pane.Center) : m_Map.IsFreeLine(origin, front))
+            bool sees = (pane.IsClear || side <= 0) && (m_Map.IsOutside(pane.Center) ? m_Map.SeesOutside(origin, pane, pane.Center) : m_Map.IsFreeLine(origin, front));
+            if (sees || (m_Panes[i] == PaneStage.Whole && distance < radius * GlassCornerReach))
             {
                 Vector2 place = Vector2.Clamp(pane.ToPane(origin), new Vector2(-0.8f), new Vector2(0.8f));
-                HurtPane(i, damage * MathF.Min(1, (1 - (distance / reach)) * 1.25f), place, distance < 0.05f ? -pane.Normal : way / distance);
+                float points = damage * MathF.Min(1, (1 - (distance / reach)) * 1.25f);
+                HurtPane(i, sees ? points : MathF.Min(points, pane.Health * 0.5f), place, distance < 0.05f ? -pane.Normal : way / distance);
             }
         }
     }
