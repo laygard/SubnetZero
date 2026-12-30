@@ -1,0 +1,6 @@
+{
+  "id": "base:far_trees",
+  "sheet": true,
+  "albedo": "assets/textures/far_trees_albedo.ktx2",
+  "normal": "assets/textures/far_trees_normal.ktx2"
+}
