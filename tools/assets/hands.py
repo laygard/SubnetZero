@@ -172,6 +172,8 @@ class Hand:
         self.normals = normals
         self.homogeneous = np.c_[self.points, np.ones(len(points))]
         self.owner = self.weights.argmax(1)
+        self.finger_ways = np.array([unit(self.ways[f"hand_{finger}_{i}{tail}"]) for finger in FINGERS for i in (1, 2, 3)])
+        self.spread = np.array([self.ways[f"hand_{finger}_1{tail}"] @ self.across for finger in FINGERS])
         thumb = [self.ways[f"hand_thumb_{i}{tail}"] for i in (1, 2, 3)]
         self.thumb_axis = unit(np.cross(thumb[0], thumb[2]))
         self._groups()
@@ -206,14 +208,20 @@ class Hand:
         axis = foot @ self.thumb_axis
         second = turn(axis, f1) @ foot
         result += [foot, second, turn(axis, f2) @ second]
-        for i, finger in enumerate(FINGERS):
-            first, spread, middle, last = pose[6 + 4 * i:10 + 4 * i]
-            rest = self.ways[f"hand_{finger}_1{self.tail}"]
-            # A straight finger keeps its natural spread, bent ones come together.
-            aside = (rest @ self.across) * max(0.0, 1 - first / 110) + math.tan(math.radians(spread))
-            for angle, name in zip(np.cumsum([first, middle, last]), (f"hand_{finger}_{k}{self.tail}" for k in (1, 2, 3))):
-                way = self.axes @ np.array([math.cos(math.radians(angle)), math.sin(math.radians(angle)), aside * math.cos(math.radians(min(angle, 90)))])
-                result.append(between(self.ways[name], way))
+        first, spread, middle, last = pose[6:22].reshape(4, 4).T
+        # A straight finger keeps its natural spread, bent ones come together.
+        aside = self.spread * np.maximum(0.0, 1 - first / 110) + np.tan(np.radians(spread))
+        angles = np.stack([first, first + middle, first + middle + last], axis=1)
+        way = np.stack([np.cos(np.radians(angles)), np.sin(np.radians(angles)), aside[:, None] * np.cos(np.radians(np.minimum(angles, 90)))], axis=2).reshape(12, 3) @ self.axes.T
+        way /= np.linalg.norm(way, axis=1, keepdims=True)
+        # Shortest turn from the rest direction of every bone to the new one, for all bones at once.
+        (ax, ay, az), (bx, by, bz) = self.finger_ways.T, way.T
+        cross = np.zeros((12, 3, 3))
+        x, y, z = ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx
+        cross[:, 0, 1], cross[:, 0, 2], cross[:, 1, 2] = -z, y, -x
+        cross[:, 1, 0], cross[:, 2, 0], cross[:, 2, 1] = z, -y, x
+        dot = np.maximum(ax * bx + ay * by + az * bz, -0.9999)
+        result.extend(np.eye(3) + cross + cross @ cross / (1 + dot)[:, None, None])
         return result
 
     def places(self, turns):

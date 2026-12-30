@@ -303,6 +303,37 @@ public sealed partial class HandStage
             camera.QueueFree();
         }
 
+        if (m_Head.GetChildOrNull<ViewModel>(-1) is { Model: WeaponModel held, Moves: HandMoves moves } && OS.GetCmdlineUserArgs().Contains("--close"))
+        {
+            // Each hand from outside, from the inner side, from ahead and from behind, large enough to judge every finger.
+            var camera = new Camera3D { Fov = 24, Near = 0.02f };
+            m_Views[0].AddChild(camera);
+            foreach ((string name, HandPose? pose, int side) in new[] { ("right", moves.Right, 1), ("left", moves.Left, -1) })
+            {
+                if (pose is null)
+                {
+                    continue;
+                }
+
+                Vector3 middle = held.ToGlobal(pose.Place.Origin + (pose.Place.Basis.Orthonormalized() * new Vector3(0.525f * side, -0.594f, -0.609f).Normalized() * 0.085f));
+                Vector3[] ways = [new(side, 0.15f, -0.25f), new(-side, 0.2f, -0.1f), new(side * 0.35f, 0.15f, -1), new(-0.35f, 0.7f, 0.8f)];
+                for (int i = 0; i < ways.Length; i++)
+                {
+                    camera.Current = true;
+                    camera.LookAtFromPosition(middle + (held.GlobalBasis.Orthonormalized() * ways[i].Normalized() * 0.5f), middle, held.GlobalBasis * Vector3.Up);
+                    for (int k = 0; k < 2; k++)
+                    {
+                        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                    }
+
+                    m_Views[0].GetTexture().GetImage().SaveJpg($"{file}-{name}{i}.jpg", 0.92f);
+                }
+            }
+
+            m_Head.Current = true;
+            camera.QueueFree();
+        }
+
         RenderingServer.RenderLoopEnabled = false;
     }
 }
