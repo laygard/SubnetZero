@@ -37,6 +37,17 @@ internal static class BotTests
     }
 
     [Test]
+    public static void NobodyFallsThroughAFloor()
+    {
+        // A cellar in Borgo lies less than three meters below a parlour: barrels stand under its floor.
+        GameMap map = TestMatch.BaseContent.Maps["base:borgo"];
+        var grid = new NavGrid(map);
+        List<Vector3> path = grid.FindPath(new Vector3(27, 4.8f, 6), new Vector3(27, 0, 10)) ?? throw new TestFailedException("no way into the cellar");
+        float length = path.Zip(path.Skip(1), Vector3.Distance).Sum();
+        Check.That(length > 12, $"the way from the parlour into the cellar is only {length:F1} m long");
+    }
+
+    [Test]
     public static void BotsWalkToAPointWithoutGettingStuck()
     {
         GameMap map = TestMatch.BaseContent.Maps["base:power_plant"];

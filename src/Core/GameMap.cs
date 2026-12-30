@@ -56,7 +56,7 @@ public sealed record SpawnPoint(Vector3 Position, float Yaw, string Group = "");
 /// </summary>
 public sealed class GameMap
 {
-    private GameMap(string id, IReadOnlyList<MapBox> boxes, IReadOnlyList<SpawnPoint> spawns, IReadOnlyList<MapZone> zones, IReadOnlyList<MapDecor> decor, string? model, string nameKey, MapLight light)
+    private GameMap(string id, IReadOnlyList<MapBox> boxes, IReadOnlyList<SpawnPoint> spawns, IReadOnlyList<MapZone> zones, IReadOnlyList<MapDecor> decor, string? model, string nameKey, MapLight light, WaterPlan? water)
     {
         Id = id;
         Boxes = boxes;
@@ -66,6 +66,7 @@ public sealed class GameMap
         Model = model;
         NameKey = nameKey;
         Light = light;
+        Water = water;
         (EdgeMin, EdgeMax) = FindEdge(boxes, spawns);
     }
 
@@ -132,16 +133,60 @@ public sealed class GameMap
 
     private Lazy<IReadOnlyList<MapPane>> m_Panes = new([]);
 
+    /// <summary>Windows farther away from the border stay whole.</summary>
+    public const float OutskirtsReach = 45;
+
+    /// <summary>What stands beyond the border, for the windows there.</summary>
+    public Outskirts Outskirts => m_Outskirts.Value;
+
+    private Lazy<Outskirts> m_Outskirts = new(() => new Outskirts());
+
     /// <param name="find">Finds the glass in the model. Only called for maps that are played.</param>
-    public GameMap WithPanes(Func<IReadOnlyList<MapPane>> find)
+    /// <param name="surroundings">Finds what stands beyond the border.</param>
+    public GameMap WithPanes(Func<IReadOnlyList<MapPane>> find, Func<GameMap, Outskirts>? surroundings = null)
     {
         m_Panes = new(() => [.. find().Where(CanBreak)]);
+        m_Outskirts = new(() => surroundings?.Invoke(this) ?? new Outskirts());
         return this;
+    }
+
+    /// <summary>Beyond the invisible border.</summary>
+    public bool IsOutside(Vector3 point) => point.X <= EdgeMin.X || point.X >= EdgeMax.X || point.Z <= EdgeMin.Z || point.Z >= EdgeMax.Z;
+
+    /// <summary>How far it is to the border in a direction, 0 if the point is beyond it.</summary>
+    public float ToBorder(Vector3 from, Vector3 direction)
+    {
+        return IsOutside(from) ? 0 : MathF.Min(Along(from.X, direction.X, EdgeMin.X, EdgeMax.X), Along(from.Z, direction.Z, EdgeMin.Z, EdgeMax.Z));
+
+        static float Along(float at, float way, float low, float high) => MathF.Abs(way) < 1e-6f ? float.PositiveInfinity : ((way > 0 ? high : low) - at) / way;
+    }
+
+    /// <summary>True if one can see a window beyond the border from here.</summary>
+    public bool SeesOutside(Vector3 from, MapPane pane, Vector3 point)
+    {
+        Vector3 way = point - from;
+        float length = way.Length() - 0.12f;
+        if (length <= 0 || (!pane.IsClear && Vector3.Dot(way, pane.Normal) >= 0))
+        {
+            return false;
+        }
+
+        way = Vector3.Normalize(way);
+        float border = ToBorder(from, way), start = MathF.Max(0, MathF.Min(border, length) - 0.1f);
+        return IsFreeLine(from, way * start) && Outskirts.FirstHit(from + (way * start), way, length - start) is null;
     }
 
     /// <summary>Only glass that a bullet can reach. What falls together with a wall belongs to the wall.</summary>
     private bool CanBreak(MapPane pane)
     {
+        if (IsOutside(pane.Center))
+        {
+            Vector3 middle = (EdgeMin + EdgeMax) / 2, way = Vector3.Max(Vector3.Zero, Vector3.Max(EdgeMin - pane.Center, pane.Center - EdgeMax));
+            // Not those on the far side of a house. The nearest corner of the map decides.
+            Vector3 near = new(pane.Normal.X > 0 ? EdgeMax.X : EdgeMin.X, middle.Y, pane.Normal.Z > 0 ? EdgeMax.Z : EdgeMin.Z);
+            return MathF.Max(way.X, way.Z) <= OutskirtsReach && (pane.IsClear || Vector3.Dot(near - pane.Center, pane.Normal) > 0.1f);
+        }
+
         foreach (float side in pane.IsClear ? new[] { 1f, -1f } : [1f])
         {
             Vector3 front = pane.Center + (pane.Normal * side * (MapPane.Depth + 0.02f));
@@ -172,6 +217,28 @@ public sealed class GameMap
 
     /// <summary>Only for the picture, it changes nothing in the game.</summary>
     public MapLight Light { get; }
+
+    /// <summary>Heights of the storeys from low to high, for a plan of each one. Empty on maps that lie mostly on one level.</summary>
+    public IReadOnlyList<float> Floors { get; private init; } = [];
+
+    /// <summary>The storey somebody at this height is on, or null if the map has only one plan.</summary>
+    public float? FloorAt(float height)
+    {
+        float? floor = null;
+        foreach (float next in Floors)
+        {
+            // On the last steps of a stair the next storey counts already.
+            if (floor is null || next < height + 0.8f)
+            {
+                floor = next;
+            }
+        }
+
+        return floor;
+    }
+
+    /// <summary>Water that rises during a match, or null on most maps.</summary>
+    public WaterPlan? Water { get; }
 
     public static GameMap Parse(string id, string json)
     {
@@ -232,7 +299,12 @@ public sealed class GameMap
         string? model = document.RootElement.TryGetProperty("model", out JsonElement file) ? file.GetString() : null;
         string nameKey = document.RootElement.TryGetProperty("nameKey", out JsonElement key) ? key.GetString() ?? id : id;
         MapLight light = document.RootElement.TryGetProperty("light", out JsonElement weather) ? MapLight.Read(id, weather) : new MapLight();
-        return new GameMap(id, boxes, spawns, zones, decor, model, nameKey, light) { Breaches = ReadBreaches(id, document.RootElement) };
+        WaterPlan? water = document.RootElement.TryGetProperty("water", out JsonElement flood) ? WaterPlan.Read(id, flood) : null;
+        return new GameMap(id, boxes, spawns, zones, decor, model, nameKey, light, water)
+        {
+            Breaches = ReadBreaches(id, document.RootElement),
+            Floors = document.RootElement.TryGetProperty("floors", out JsonElement floors) ? [.. floors.EnumerateArray().Select(floor => floor.GetSingle()).Order()] : [],
+        };
     }
 
     private static List<Breach> ReadBreaches(string id, JsonElement root)
@@ -317,14 +389,15 @@ public sealed class GameMap
     {
         (Id, Boxes, Spawns, Zones, Decor, Model, NameKey, Light) = (original.Id, boxes, original.Spawns, original.Zones, original.Decor, original.Model, original.NameKey, original.Light);
         (EdgeMin, EdgeMax, Fixtures, Breaches) = (original.EdgeMin, original.EdgeMax, original.Fixtures, original.Breaches);
-        (m_Original, Stages, m_Panes) = (original, stages, original.m_Panes);
+        (Water, Floors) = (original.Water, original.Floors);
+        (m_Original, Stages, m_Panes, m_Outskirts) = (original, stages, original.m_Panes, original.m_Outskirts);
     }
 
     /// <summary>Tells the collision what its materials are made of. Server and clients read the same files, so nothing has to be sent.</summary>
     /// <param name="find">Boards and density of a material.</param>
     public GameMap WithMaterials(Func<string, (float Boards, float Density)> find) =>
         new(Id, [.. Boxes.Select(box => box.Build == BoxBuild.Wall && find(box.Material) is (float boards, float density) ? box with { Boards = boards, Density = density } : box)],
-            Spawns, Zones, Decor, Model, NameKey, Light) { Fixtures = Fixtures, Breaches = Breaches };
+            Spawns, Zones, Decor, Model, NameKey, Light, Water) { Fixtures = Fixtures, Floors = Floors, Breaches = Breaches };
 
     /// <summary>
     /// Decoration with solid parts becomes a piece of the map: it moves to the fixtures, its parts to the boxes and its panes
@@ -376,7 +449,7 @@ public sealed class GameMap
             throw new InvalidDataException($"Map '{Id}' has too much decoration together with the windows of its vehicles. {DecorField.MaxPieces} pieces are possible.");
         }
 
-        return new GameMap(Id, boxes, Spawns, Zones, [.. decor, .. panes], Model, NameKey, Light) { Fixtures = fixtures, Breaches = Breaches };
+        return new GameMap(Id, boxes, Spawns, Zones, [.. decor, .. panes], Model, NameKey, Light, Water) { Fixtures = fixtures, Floors = Floors, Breaches = Breaches };
     }
 
     public bool IsFree(in Aabb bounds)

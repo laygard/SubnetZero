@@ -1,5 +1,6 @@
 {
   "id": "base:paving",
+  "steps": "stone",
   "albedo": "assets/textures/paving_albedo.jpg",
   "normal": "assets/textures/paving_normal.jpg",
   "orm": "assets/textures/paving_orm.jpg",

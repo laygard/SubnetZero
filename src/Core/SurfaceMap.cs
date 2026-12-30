@@ -34,6 +34,8 @@ public sealed class SurfaceMap
 
     private readonly Aabb m_Area;
     private readonly List<(Vector3 A, Vector3 B, Vector3 C, Vector3 Normal, SurfaceKind Kind)> m_Triangles = [];
+    /// <summary>One for each triangle.</summary>
+    private readonly List<StepKind> m_Steps = [];
     private readonly Dictionary<(int X, int Y, int Z), List<int>> m_Cells = [];
     private readonly List<float> m_WaterLevels = [];
 
@@ -44,6 +46,9 @@ public sealed class SurfaceMap
     }
 
     public int Count => m_Triangles.Count;
+
+    /// <summary>Height of water that covers the whole map, or null. It changes while the game runs.</summary>
+    public float? Flood { get; set; }
 
     /// <summary>Box around all parts of the collision.</summary>
     public static Aabb AreaOf(GameMap map)
@@ -59,7 +64,8 @@ public sealed class SurfaceMap
         return new Aabb(min, max);
     }
 
-    public void Add(Vector3 a, Vector3 b, Vector3 c, SurfaceKind kind)
+    /// <param name="steps">Null if steps sound as usual for this kind.</param>
+    public void Add(Vector3 a, Vector3 b, Vector3 c, SurfaceKind kind, StepKind? steps = null)
     {
         Vector3 min = Vector3.Max(Vector3.Min(a, Vector3.Min(b, c)), m_Area.Min);
         Vector3 max = Vector3.Min(Vector3.Max(a, Vector3.Max(b, c)), m_Area.Max);
@@ -80,6 +86,7 @@ public sealed class SurfaceMap
         normal /= size;
         int number = m_Triangles.Count;
         m_Triangles.Add((a, b, c, normal, kind));
+        m_Steps.Add(steps ?? StepKinds.Of(kind));
         for (int x = first.X; x <= last.X; x++)
         {
             for (int y = first.Y; y <= last.Y; y++)
@@ -103,9 +110,14 @@ public sealed class SurfaceMap
     }
 
     /// <summary>Material of the surface that is closest to a point and faces roughly the same way, or null if there is none.</summary>
-    public SurfaceKind? At(Vector3 point, Vector3 normal)
+    public SurfaceKind? At(Vector3 point, Vector3 normal) => Nearest(point, normal) is int number ? m_Triangles[number].Kind : null;
+
+    /// <summary>How steps sound at a place on the ground, or null if there is none. Water is not asked here.</summary>
+    public StepKind? StepsAt(Vector3 point) => Nearest(point, Vector3.UnitY) is int number ? m_Steps[number] : null;
+
+    private int? Nearest(Vector3 point, Vector3 normal)
     {
-        SurfaceKind? result = null;
+        int? result = null;
         float nearest = Tolerance;
         foreach (int number in Around(point))
         {
@@ -113,7 +125,7 @@ public sealed class SurfaceMap
             float distance = MathF.Abs(Vector3.Dot(point - a, side));
             if (kind != SurfaceKind.Water && distance < nearest && MathF.Abs(Vector3.Dot(side, normal)) > 0.6f && Covers(a, b, c, side, point))
             {
-                (nearest, result) = (distance, kind);
+                (nearest, result) = (distance, number);
             }
         }
 
@@ -158,6 +170,11 @@ public sealed class SurfaceMap
     /// <param name="depth">Water that is higher than this above the point does not count.</param>
     public float? WaterAbove(Vector3 point, float depth)
     {
+        if (Flood is float flood && flood > point.Y)
+        {
+            return flood < point.Y + depth ? flood : null;
+        }
+
         foreach (float level in m_WaterLevels)
         {
             if (level > point.Y && level < point.Y + depth && IsWater(new Vector3(point.X, level, point.Z)))
@@ -174,6 +191,12 @@ public sealed class SurfaceMap
     {
         Vector3? result = null;
         float first = 1;
+        if (Flood is float flood && from.Y > flood && to.Y < flood)
+        {
+            first = (flood - from.Y) / (to.Y - from.Y);
+            result = Vector3.Lerp(from, to, first);
+        }
+
         foreach (float level in m_WaterLevels)
         {
             float share = (level - from.Y) / (to.Y - from.Y);

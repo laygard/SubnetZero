@@ -248,6 +248,7 @@ public sealed partial class GameServer
         m_NextGrid = null;
         m_WholeGrid = null;
         m_Blasts.Clear();
+        ResetWater();
         foreach (Entity entity in m_Entities.Values.ToList())
         {
             entity.Remove();

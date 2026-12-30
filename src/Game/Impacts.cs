@@ -156,6 +156,18 @@ public sealed partial class Impacts : Node3D
             return null;
         }
 
+        if (m_Map.IsOutside(ToCore(from)))
+        {
+            // Beyond the border there are only the things that one sees.
+            if (length > 0.01f && m_Map.Outskirts.FirstHit(ToCore(from), ToCore(way / length), length) is (float free, _))
+            {
+                way *= Mathf.Clamp((free - 0.04f) / length, 0, 1);
+            }
+
+            Vector3 above = from + way;
+            return m_Map.Outskirts.FirstHit(ToCore(above), -System.Numerics.Vector3.UnitY, 30) is (float height, { Y: > 0.6f }) ? above + (Vector3.Up * (0.006f + (GD.Randf() * 0.008f) - height)) : new Vector3(above.X, Mathf.Min(0, above.Y - 4), above.Z);
+        }
+
         Vector3 inside = from;
         for (int i = 1; i <= 6 && m_Map.BoxAt(ToCore(from)) is not null; i++)
         {
@@ -297,6 +309,26 @@ public sealed partial class Impacts : Node3D
     /// <summary>Material below the feet. Water counts if it is at least ankle-deep.</summary>
     public SurfaceKind GroundAt(Vector3 feet) =>
         m_Surfaces?.WaterAbove(ToCore(feet) + new System.Numerics.Vector3(0, 0.06f, 0), 1.6f) is null ? KindAt(feet, Vector3.Up) ?? (m_Map?.BoxAt(ToCore(feet)) is { Build: not BoxBuild.Wall } ? SurfaceKind.Metal : SurfaceKind.Concrete) : SurfaceKind.Water;
+
+    /// <summary>How a step sounds here, or null for swimmers.</summary>
+    public StepKind? StepsAt(Vector3 feet)
+    {
+        System.Numerics.Vector3 place = ToCore(feet);
+        if (m_Surfaces?.WaterAbove(place + new System.Numerics.Vector3(0, 0.06f, 0), 100) is float level)
+        {
+            float depth = level - place.Y;
+            return depth > StepKinds.Swimming ? null : depth > StepKinds.DeepWater ? StepKind.Deep : StepKind.Water;
+        }
+
+        if (m_Surfaces?.StepsAt(place) is StepKind steps)
+        {
+            return steps;
+        }
+
+        // Boxes without a picture of their own, as in maps that have no model.
+        return m_Map?.BoxAt(place) is { Build: BoxBuild.Wall } box && m_Content!.Materials.TryGetValue(box.Material, out MaterialInfo? info)
+            ? info.StepKind : StepKinds.Of(GroundAt(feet));
+    }
 
     /// <summary>
     /// Holes in vehicles and wooden walls on the way of a bullet: where it goes in and, if it was strong enough, where it comes out.

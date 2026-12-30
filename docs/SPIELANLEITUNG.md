@@ -155,6 +155,16 @@ Granaten gibt es überall außer in Prop Hunt und Gun Game.
 
 Der Host stellt die Zahl unter **Regeln → Spieler** ein. Bei 0 gibt es nirgends welche. Gesperrte Granaten bleiben gesperrt.
 
+### Steigendes Wasser
+
+Auf der Map **Pegelturm** läuft der Turm eines Stausees voll. Eine Minute lang ist alles trocken, danach steigt das Wasser Ebene für Ebene. 15 Sekunden vor jedem Anstieg heult die Sirene, und rote Lampen zeigen die Treppen. Am Ende ist nur noch das Dach trocken. Dann läuft das Wasser ab, und alles beginnt von vorn. In Modi ohne Rückkehr in der Runde läuft auch das Dach voll, dann bleibt nur die Plattform mit der Winde.
+
+- Bis zum Knie bist du etwas langsamer, bis zur Brust nur noch halb so schnell. In tiefem Wasser schwimmst du: `Leertaste` bringt dich nach oben, `Strg` nach unten.
+- Unter Wasser reicht die Luft für 12 Sekunden, ein Balken zeigt sie an. An der Oberfläche füllt sie sich schnell wieder. Ohne Luft verlierst du Leben und ertrinkst nach wenigen Sekunden.
+- Wer kurz nach einem Treffer ertrinkt, zählt als Abschuss des Schützen.
+- Kugeln verlieren unter Wasser schnell ihre Kraft, und Feuer geht aus. Wer in den Schacht fällt, landet im Wasser weich.
+- Der Host kann das Wasser abschalten, sein Tempo ändern und die Luft kürzer oder länger machen.
+
 ### Wände sprengen und durch Holz schießen
 
 - An vielen Stellen brechen Wände und manche Decken durch Explosionen auf: erst Risse und ein Guckloch, dann ein Durchgang. Blech und Holz halten weniger aus als Beton. In der nächsten Runde ist alles wieder ganz.

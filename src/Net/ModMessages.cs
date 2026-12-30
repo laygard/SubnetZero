@@ -120,6 +120,10 @@ public sealed record PaneStateMessage(byte[] Stages) : ServerMessage;
 /// <summary>All smoke and fire disappears, and the decoration is complete again.</summary>
 public sealed record FieldClearedMessage : ServerMessage;
 
+/// <summary>What the water of the map does now. How high it is stands in every snapshot.</summary>
+/// <param name="Seconds">Until the next phase, 0 if none follows.</param>
+public sealed record WaterMessage(WaterPhase Phase, float Seconds) : ServerMessage;
+
 /// <summary>One piece of a <see cref="KillClip"/>, which is too large for a single message.</summary>
 public sealed record KillClipPart(ushort Clip, ushort Part, ushort Parts, byte[] Data) : ServerMessage
 {
@@ -265,6 +269,9 @@ internal static class ModMessageFormat
             case KillClipPart clip:
                 writer.Byte(43).UShort(clip.Clip).UShort(clip.Part).UShort(clip.Parts).UShort((ushort)clip.Data.Length).Bytes(clip.Data);
                 break;
+            case WaterMessage water:
+                writer.Byte(44).Byte((byte)water.Phase).Float(water.Seconds);
+                break;
             case ChatMessage chat:
                 writer.Byte(17).Text(Short(chat.Text));
                 break;
@@ -400,6 +407,9 @@ internal static class ModMessageFormat
                 break;
             case 43:
                 message = new KillClipPart(reader.UShort(), reader.UShort(), reader.UShort(), reader.Bytes(reader.UShort()));
+                break;
+            case 44:
+                message = new WaterMessage((WaterPhase)reader.Byte(), reader.Float());
                 break;
         }
 

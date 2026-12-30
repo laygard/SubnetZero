@@ -19,6 +19,8 @@ public sealed class WaterSurface
         uniform vec3 shallow : source_color = vec3(0.34, 0.68, 0.74);
         uniform vec3 deep : source_color = vec3(0.05, 0.25, 0.34);
         uniform float clock = 0.0;
+        // 0 is clear like in a pool, 1 is a flood that hides the ground
+        uniform float murk = 0.0;
         // x, z, start time, strength
         uniform vec4 rings[RINGS];
 
@@ -70,10 +72,10 @@ public sealed class WaterSurface
             // Flat views reflect, steep ones show the ground.
             float flat_view = pow(1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 3.0);
             float bright = light_lines(place + sum * 1.5) * (1.0 - flat_view);
-            ALBEDO = mix(shallow, deep, flat_view) + vec3(0.55, 0.62, 0.55) * bright + vec3(foam * 0.28);
+            ALBEDO = mix(mix(shallow, deep, flat_view), mix(vec3(0.045, 0.115, 0.105), vec3(0.02, 0.06, 0.062), flat_view), murk) + vec3(0.55, 0.62, 0.55) * bright * (1.0 - murk * 0.9) + vec3(foam * 0.28);
             ROUGHNESS = mix(0.05, 0.5, clamp(foam, 0.0, 1.0));
             SPECULAR = 0.6;
-            ALPHA = clamp(mix(0.38, 0.88, flat_view) + bright * 0.18 + foam * 0.35, 0.0, 0.96);
+            ALPHA = clamp(mix(mix(0.38, 0.88, flat_view), mix(0.8, 0.95, flat_view), murk) + bright * 0.18 * (1.0 - murk) + foam * 0.35, 0.0, 0.96);
         }
         """;
 
@@ -94,6 +96,9 @@ public sealed class WaterSurface
         Material.SetShaderParameter("rings", m_Rings);
         Material.SetShaderParameter("clock", m_Clock);
     }
+
+    /// <param name="murk">0 for a pool, 1 for a flood.</param>
+    public void SetMurk(float murk) => Material.SetShaderParameter("murk", murk);
 
     public void Advance(float delta)
     {

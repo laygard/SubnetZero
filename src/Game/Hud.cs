@@ -41,6 +41,9 @@ public sealed partial class Hud : Control
     private HudFeed m_Feed = null!;
     private HudVitals m_Vitals = null!;
     private HudEffects m_Effects = null!;
+    private HudAir m_Air = null!;
+    private HudFlood m_Flood = null!;
+    private readonly HudBreath m_Breath = new();
     private HudLoadout m_Loadout = null!;
     private HudGhost m_Ghost = null!;
     private HudKillCam m_KillCam = null!;
@@ -90,7 +93,7 @@ public sealed partial class Hud : Control
         MouseFilter = MouseFilterEnum.Ignore;
         AddChild(m_Icons);
         // Smoke, flash and the red edge are below everything else, so health and time stay readable.
-        foreach (Control layer in new Control[] { m_Smoke, m_Cover, m_Flash, m_Edge, m_Markers, m_Middle })
+        foreach (Control layer in new Control[] { m_Smoke, m_Breath, m_Cover, m_Flash, m_Edge, m_Markers, m_Middle })
         {
             AddChild(layer);
             layer.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -118,10 +121,12 @@ public sealed partial class Hud : Control
         m_Feed = new HudFeed(m_Icons) { Shown = true };
         m_Vitals = new HudVitals();
         m_Effects = new HudEffects();
+        m_Air = new HudAir();
+        m_Flood = new HudFlood();
         m_Loadout = new HudLoadout(m_Icons) { FireMode = m_FireMode };
         m_Ghost = new HudGhost();
         m_KillCam = new HudKillCam(m_Icons);
-        foreach (HudPart part in new HudPart[] { m_Radar, m_Match, m_Feed, m_Vitals, m_Effects, m_Loadout, m_Ghost, m_KillCam })
+        foreach (HudPart part in new HudPart[] { m_Radar, m_Match, m_Feed, m_Vitals, m_Effects, m_Air, m_Flood, m_Loadout, m_Ghost, m_KillCam })
         {
             m_Parts.AddChild(part);
         }
@@ -193,7 +198,7 @@ public sealed partial class Hud : Control
             m_Center.Text = m_Banner.Text = m_Phase.Text = m_MarkerStatus.Text = m_SecondStatus.Text = m_Controls.Text = "";
             m_Markers.Show([], view, false);
             m_ModLines.Visible = false;
-            m_Radar.Shown = m_Effects.Shown = m_Vitals.Shown = m_Loadout.Shown = m_Ghost.Shown = m_KillCam.Shown = false;
+            m_Air.Shown = m_Flood.Shown = m_Radar.Shown = m_Effects.Shown = m_Vitals.Shown = m_Loadout.Shown = m_Ghost.Shown = m_KillCam.Shown = false;
             m_Middle.Show(client, view, false);
             return;
         }
@@ -264,6 +269,10 @@ public sealed partial class Hud : Control
         m_Vitals.Shown = alive;
         m_Effects.Shown = alive && client.Effects.Count > 0;
         m_Effects.Show(client.Effects);
+        m_Air.Shown = alive && client.Own.Air < 1;
+        m_Flood.Shown = playing && !menuOpen;
+        m_Flood.Show(client.Water, client.WaterSecondsLeft);
+        m_Breath.Show(alive ? client.Own.Air : 1, client.Health / (float)Math.Max(1, client.Session.MaxHealth));
         m_Loadout.Shown = alive && !disguised;
         m_Ghost.Shown = playing && ghost is not null && !menuOpen;
         m_Middle.Show(client, view, alive && !disguised);
@@ -272,6 +281,7 @@ public sealed partial class Hud : Control
         {
             m_Radar.Show(client, view, m_FlashLeft > BlindSeconds || m_Smoke.Color.A > 0.5f || m_Cover.Visible, m_Delta);
             m_Vitals.Show(client.Own, client.Session.MaxHealth, m_Delta);
+            m_Air.Show(client.Own.Air, m_Delta);
             m_Loadout.Show(client, mode.Shop, m_Delta);
         }
         else if (ghost is GhostState state)

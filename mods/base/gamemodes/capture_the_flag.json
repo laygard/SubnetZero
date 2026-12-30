@@ -7,7 +7,7 @@
   "startWeapons": [
     "base:pistol_standard"
   ],
-  "rules": { "respawn_time": 7 },
+  "rules": { "respawn_time": 7, "water": 0 },
   "script": "gamemodes/capture_the_flag.lua",
   "settings": [
     { "id": "flag_captures", "nameKey": "setting.flag_captures", "default": 3, "min": 1, "max": 100 },

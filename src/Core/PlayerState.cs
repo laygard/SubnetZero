@@ -18,6 +18,9 @@ public struct PlayerState
     public const float EyeBelowTop = 0.15f;
     public const float StepHeight = 0.3f;
 
+    /// <summary>From this depth on the feet leave the ground.</summary>
+    public const float SwimDepth = 1.25f;
+
     /// <summary>Center of the feet.</summary>
     public Vector3 Position;
     public Vector3 Velocity;
@@ -97,6 +100,27 @@ public struct PlayerState
 
     /// <summary>Meters the eyes are higher or lower than usual, because of another size.</summary>
     public float EyeLift;
+
+    private float m_WaterLevel;
+    private bool m_HasWater;
+
+    /// <summary>Height of the water on this map, far below everything if there is none. The server sets it, clients carry it on between two messages.</summary>
+    public float WaterLevel
+    {
+        readonly get => m_HasWater ? m_WaterLevel : float.NegativeInfinity;
+        set => (m_WaterLevel, m_HasWater) = float.IsFinite(value) ? (value, true) : (0, false);
+    }
+
+    /// <summary>Meters per second it rises.</summary>
+    public float WaterSpeed;
+
+    /// <summary>How deep the feet are below the surface. Negative above it.</summary>
+    public readonly float WaterDepth => WaterLevel - Position.Y;
+
+    public readonly bool Swims => WaterDepth > SwimDepth;
+
+    /// <summary>Nobody can breathe with the eyes below the surface.</summary>
+    public readonly bool HeadUnderWater => EyePosition.Y < WaterLevel;
 
     public byte AirJumpsUsed;
     public bool JumpHeld;

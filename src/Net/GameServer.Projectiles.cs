@@ -210,6 +210,11 @@ public sealed partial class GameServer
         // Thrown into the air it burns below.
         float height = m_Map.FirstHit(position + new Vector3(0, 0.1f, 0), new Vector3(0, -1, 0), 30)?.Distance ?? 0;
         position.Y += 0.1f - height;
+        if (position.Y < WaterLevel)
+        {
+            return;
+        }
+
         if (m_Smokes.Any(smoke => smoke.EndTick > Tick && Vector3.Distance(smoke.Position, position) < smoke.Radius))
         {
             return;
@@ -224,9 +229,14 @@ public sealed partial class GameServer
     {
         foreach (FireArea fire in m_Fires.Where(fire => Vector3.Distance(fire.Position, position) < radius).ToList())
         {
-            m_Fires.Remove(fire);
-            SendToAll(new FireMessage(fire.Position, fire.Radius, 0));
+            PutOut(fire);
         }
+    }
+
+    private void PutOut(FireArea fire)
+    {
+        m_Fires.Remove(fire);
+        SendToAll(new FireMessage(fire.Position, fire.Radius, 0));
     }
 
     private void Ignite(Session victim, Session? attacker, byte weapon)
@@ -240,6 +250,11 @@ public sealed partial class GameServer
     private void UpdateFires()
     {
         m_Fires.RemoveAll(fire => fire.EndTick <= Tick);
+        foreach (FireArea fire in m_Fires.Where(fire => fire.Position.Y < WaterLevel).ToList())
+        {
+            PutOut(fire);
+        }
+
         if (Tick % (uint)Math.Max(1, (int)(FireStepSeconds * Settings.TickRate)) != 0)
         {
             return;

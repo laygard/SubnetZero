@@ -13,6 +13,8 @@ namespace SubnetZero.Game;
 /// </summary>
 public sealed partial class GlassPanes : Node3D
 {
+    private const double StrikeMilliseconds = 2;
+
     private const int MaxHits = 4;
     private const int MaxHeaps = 60;
     private const int MaxShards = 170;
@@ -35,6 +37,7 @@ public sealed partial class GlassPanes : Node3D
     private readonly List<GlassFracture>?[] m_Hits;
     private readonly List<Heap> m_Heaps = [];
     private readonly Ground m_Ground;
+    private readonly Queue<(int Index, PaneStage Stage, Flat Place, Vector3 Direction)> m_Waiting = [];
     private PaneField? m_Field;
     private int m_Version;
 
@@ -111,8 +114,10 @@ public sealed partial class GlassPanes : Node3D
         {
             m_Heaps.ForEach(heap => heap.Node.QueueFree());
             m_Heaps.Clear();
+            m_Waiting.Clear();
         }
 
+        HashSet<int> waiting = [.. m_Waiting.Select(blow => blow.Index)];
         for (int i = 0; i < m_Panes.Count && i < field.Panes.Count; i++)
         {
             if (field[i] == PaneStage.Whole)
@@ -120,7 +125,7 @@ public sealed partial class GlassPanes : Node3D
                 m_Hits[i] = null;
             }
 
-            if (field[i] != m_Shown[i])
+            if (field[i] != m_Shown[i] && !waiting.Contains(i))
             {
                 // Nobody knows any more where it was hit.
                 m_Hits[i] ??= field[i] == PaneStage.Whole ? null : [Fracture(i, new Flat(((i * 37 % 100) / 100f) - 0.5f, ((i * 61 % 100) / 100f) - 0.5f))];
@@ -129,9 +134,11 @@ public sealed partial class GlassPanes : Node3D
         }
     }
 
-    /// <summary>Glass is hit right now.</summary>
+    /// <summary>Glass is hit right now. An explosion hits many windows at once, they get their turn within the next few pictures.</summary>
     /// <param name="place">-1 to 1 from the middle to the edges.</param>
-    public void Hit(int index, PaneStage stage, Flat place, Vector3 direction)
+    public void Hit(int index, PaneStage stage, Flat place, Vector3 direction) => m_Waiting.Enqueue((index, stage, place, direction));
+
+    private void Strike(int index, PaneStage stage, Flat place, Vector3 direction)
     {
         if (m_Shown[index] == PaneStage.Broken)
         {
@@ -173,6 +180,16 @@ public sealed partial class GlassPanes : Node3D
 
     public override void _Process(double delta)
     {
+        long start = System.Diagnostics.Stopwatch.GetTimestamp();
+        while (m_Waiting.TryDequeue(out (int Index, PaneStage Stage, Flat Place, Vector3 Direction) blow))
+        {
+            Strike(blow.Index, blow.Stage, blow.Place, blow.Direction);
+            if (System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds > StrikeMilliseconds)
+            {
+                break;
+            }
+        }
+
         foreach (Heap heap in m_Heaps)
         {
             if (heap.Age <= heap.Seconds)
@@ -191,7 +208,7 @@ public sealed partial class GlassPanes : Node3D
         ShaderMaterial shards = GlassMaterials.CreateShards();
         shards.SetShaderParameter("age", 0);
         var result = new Node3D { Scale = Vector3.One * 0.002f };
-        ArrayMesh[] meshes = [GlassShapes.Cracked([hit], m_Paints.FirstOrDefault(paint => paint.Material is not null)?.Material, Colors.White), GlassShapes.Broken(pane, hit, RoomOf(pane)),
+        ArrayMesh[] meshes = [GlassShapes.Cracked([hit], m_Paints.FirstOrDefault(paint => paint.Material is not null)?.Material, Colors.White), GlassShapes.Broken(pane, hit, RoomOf(pane, null)),
             GlassShapes.Flying([new(Vector3.Zero, [new(0, 0), new(1, 0), new(0, 1)], Vector3.Zero, 0, 1, Vector3.Up, 0)], Basis.Identity, shards)];
         foreach (ArrayMesh mesh in meshes)
         {
@@ -230,14 +247,14 @@ public sealed partial class GlassPanes : Node3D
         List<GlassFracture> hits = m_Hits[index]!;
         AddChild(m_Damaged[index] = new MeshInstance3D
         {
-            Mesh = stage == PaneStage.Cracked ? GlassShapes.Cracked(hits, paint.Material, paint.Tint) : GlassShapes.Broken(pane, hits[0], pane.IsClear ? null : RoomOf(pane)),
+            Mesh = stage == PaneStage.Cracked ? GlassShapes.Cracked(hits, paint.Material, paint.Tint) : GlassShapes.Broken(pane, hits[0], pane.IsClear ? null : RoomOf(pane, paint.Material?.ResourceName)),
             Transform = PlaceOf(pane),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         });
     }
 
     /// <summary>Windows next to each other show the same room.</summary>
-    private static (Vector4 Walls, Vector4 Look) RoomOf(MapPane pane)
+    private static (Vector4 Walls, Vector4 Look) RoomOf(MapPane pane, string? material)
     {
         float along = System.Numerics.Vector3.Dot(pane.Center, System.Numerics.Vector3.Normalize(pane.Right)), height = pane.Center.Y;
         float column = MathF.Floor(along / RoomWidth), row = MathF.Floor(height / RoomHeight);
@@ -245,8 +262,11 @@ public sealed partial class GlassPanes : Node3D
         float luck = ((((int)column * 73) + ((int)row * 151) + ((int)MathF.Round(pane.Normal.X * 2) * 17)) & 63) / 63f;
         const float room = 0.08f;
         return (new Vector4(MathF.Min(left, -pane.HalfSize.X - room), MathF.Min(low, -pane.HalfSize.Y - room), MathF.Max(left + RoomWidth, pane.HalfSize.X + room), MathF.Max(low + RoomHeight, pane.HalfSize.Y + room)),
-            new Vector4(3 + (luck * 1.5f), luck, 0.8f, 0));
+            new Vector4(3 + (luck * 1.5f), luck, 0.8f, material switch { PaneFinder.Lit => 1, PaneFinder.Daylight => 2, _ => 0 }));
     }
+
+    /// <summary>Nobody can count the shards across the street.</summary>
+    private bool IsFar(MapPane pane) => GetViewport().GetCamera3D() is Camera3D camera && camera.GlobalPosition.DistanceTo(WorldView.ToGodot(pane.Center)) > 22;
 
     private void Fall(int index, GlassFracture hit, Vector3 direction)
     {
@@ -254,7 +274,7 @@ public sealed partial class GlassPanes : Node3D
         var random = new Random(index);
         IEnumerable<Flat[]> shards = hit.Shards(ShardLength);
         // On a wall one part falls into the room behind it.
-        shards = shards.Where(_ => pane.IsClear || random.NextSingle() < 0.7f).OrderByDescending(GlassFracture.AreaOf).Take(MaxShards);
+        shards = shards.Where(_ => pane.IsClear || random.NextSingle() < 0.7f).OrderByDescending(GlassFracture.AreaOf).Take(IsFar(pane) ? MaxShards / 3 : MaxShards);
         Throw(pane, [.. shards], hit.Hit, direction, random, 0);
     }
 

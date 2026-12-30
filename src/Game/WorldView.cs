@@ -43,6 +43,9 @@ public sealed partial class WorldView : Node3D
     /// <summary>Quieter than those of others: they would cover what matters.</summary>
     private const float OwnStepDecibel = -13;
 
+    /// <summary>Where the ground is looked for: the middle first, then the corners of the body.</summary>
+    private static readonly (float X, float Z)[] m_Soles = [(0, 0), (0.28f, 0.28f), (-0.28f, 0.28f), (0.28f, -0.28f), (-0.28f, -0.28f)];
+
     private static readonly string[] m_ConcreteSounds =
         ["base:assets/sounds/impact_1.wav", "base:assets/sounds/impact_2.wav", "base:assets/sounds/impact_3.wav", "base:assets/sounds/impact_4.wav"];
     private static readonly string[][] m_ImpactSounds = [.. Enum.GetValues<SurfaceKind>().Select(kind => kind == SurfaceKind.Concrete ? m_ConcreteSounds
@@ -127,7 +130,7 @@ public sealed partial class WorldView : Node3D
     private double m_NextImpactSound;
 
     /// <summary>Every file that is played here, for automatic tests.</summary>
-    public static IEnumerable<string> Sounds => m_ImpactSounds.Concat(Enum.GetValues<SurfaceKind>().Select(Footsteps.FilesOf)).Append(m_SheetSounds).Append(m_FallSounds).Append(m_Screams).Concat([m_GlassCrackSounds, m_GlassBreakSounds, m_CarGlassSounds, m_GlassStepSounds]).SelectMany(files => files);
+    public static IEnumerable<string> Sounds => m_ImpactSounds.Concat(Enum.GetValues<StepKind>().SelectMany(kind => new[] { Footsteps.FilesOf(kind), Footsteps.LandingsOf(kind) })).Append(m_SheetSounds).Append(m_FallSounds).Append(m_Screams).Concat([m_GlassCrackSounds, m_GlassBreakSounds, m_CarGlassSounds, m_GlassStepSounds]).SelectMany(files => files).Concat(WaterSounds.Files);
 
     /// <summary>Read all the time, so changes in the menu are seen at once.</summary>
     public UserSettings Settings { get; set; } = new();
@@ -209,6 +212,7 @@ public sealed partial class WorldView : Node3D
         var fixtures = new MapFixtures(map, assets);
         m_Map.AddChild(fixtures);
         m_Impacts.UseMap(map, model.Surfaces, assets.Content, assets.Water, fixtures);
+        BuildFlood(map, assets, model.Surfaces);
         if (model.Root is Node3D root)
         {
             foreach (LoadStep step in assets.UseMapMaterials(root, map.Light.Wet))
@@ -337,6 +341,7 @@ public sealed partial class WorldView : Node3D
     {
         static Color Read(string color) => Color.FromHtml(color);
 
+        ShowAir(under: false);
         if (m_IsNight)
         {
             SetNightLight(light);
@@ -802,6 +807,8 @@ public sealed partial class WorldView : Node3D
                 created = true;
                 m_Figures[player.PlayerId] = figure = new PlayerFigure(m_Assets!);
                 figure.Stepped += PlayStep;
+                figure.Landed += PlayLanding;
+                figure.Ground = FootingAt;
                 AddChild(figure);
             }
 
@@ -832,6 +839,8 @@ public sealed partial class WorldView : Node3D
         {
             m_Self = new PlayerFigure(m_Assets!, FigureRole.Shadow);
             m_Self.Stepped += PlayOwnStep;
+            m_Self.Landed += PlayOwnLanding;
+            m_Self.Ground = FootingAt;
             AddChild(m_Self);
         }
 
@@ -930,8 +939,73 @@ public sealed partial class WorldView : Node3D
         {
             Splash(figure);
             StepOnGlass(figure);
-            PlayAny(Footsteps.FilesOf(m_Impacts.GroundAt(figure.Position)), figure.Position, Footsteps.Distance, Footsteps.NearDistance);
+            if (m_Impacts.StepsAt(figure.Position) is StepKind kind)
+            {
+                PlayAny(Footsteps.FilesOf(kind), figure.Position, Footsteps.Distance, Footsteps.NearDistance);
+            }
         }
+    }
+
+    private void PlayLanding(PlayerFigure figure, float fall)
+    {
+        if (figure.Visible && !figure.IsDisguised)
+        {
+            Splash(figure);
+            if (figure.Position.DistanceTo(Eye) < Footsteps.Distance && m_Assets!.AnyOf(Footsteps.LandingsOf(m_Impacts.StepsAt(figure.Position) ?? StepKind.Deep)) is AudioStream sound)
+            {
+                m_Sounds.Play(figure.Position, sound, Footsteps.Distance, PitchOfLanding(fall), LevelOfLanding(fall), Footsteps.NearDistance);
+            }
+        }
+    }
+
+    private void PlayOwnLanding(PlayerFigure figure, float fall)
+    {
+        Splash(figure);
+        if (m_Assets!.AnyOf(Footsteps.LandingsOf(m_Impacts.StepsAt(figure.Position) ?? StepKind.Deep)) is AudioStream sound)
+        {
+            PlayOwn(sound, PitchOfLanding(fall), LevelOfLanding(fall));
+        }
+    }
+
+    /// <summary>A jump from the spot is about one meter high.</summary>
+    private static float LevelOfLanding(float fall) => Mathf.Clamp(0.65f + (fall * 0.25f), 0.75f, 1);
+
+    /// <summary>The deeper the fall, the heavier it sounds.</summary>
+    private static float PitchOfLanding(float fall) => Mathf.Clamp(1.06f - (fall * 0.04f), 0.86f, 1.04f) * (0.97f + (GD.Randf() * 0.06f));
+
+    private void PlayOwn(AudioStream sound, float pitch, float volume = 1)
+    {
+        m_OwnSteps.Stream = sound;
+        m_OwnSteps.PitchScale = pitch;
+        m_OwnSteps.VolumeDb = OwnStepDecibel + Mathf.LinearToDb(volume);
+        m_OwnSteps.Play();
+    }
+
+    /// <summary>What is right below the feet. At an edge the middle of the body may already be over the hole.</summary>
+    private Footing FootingAt(Vector3 feet)
+    {
+        const float above = 0.3f;
+        const float below = 0.12f;
+        if (m_GameMap is null)
+        {
+            return Footing.Air;
+        }
+
+        StepKind? kind = m_Impacts.StepsAt(feet);
+        if (kind is null)
+        {
+            return Footing.Swims;
+        }
+
+        foreach ((float x, float z) in m_Soles)
+        {
+            if (m_GameMap.FirstHit(ToCore(feet) + new System.Numerics.Vector3(x, above, z), -System.Numerics.Vector3.UnitY, above + below) is not null)
+            {
+                return kind == StepKind.Deep ? Footing.Deep : Footing.Ground;
+            }
+        }
+
+        return Footing.Air;
     }
 
     /// <summary>Rings and drops around feet in the water. The first step into it is the largest one.</summary>
@@ -953,11 +1027,9 @@ public sealed partial class WorldView : Node3D
     {
         Splash(figure);
         StepOnGlass(figure);
-        if (m_Assets!.AnyOf(Footsteps.FilesOf(m_Impacts.GroundAt(figure.Position))) is AudioStream step)
+        if (m_Impacts.StepsAt(figure.Position) is StepKind kind && m_Assets!.AnyOf(Footsteps.FilesOf(kind)) is AudioStream step)
         {
-            m_OwnSteps.Stream = step;
-            m_OwnSteps.PitchScale = 0.94f + (GD.Randf() * 0.12f);
-            m_OwnSteps.Play();
+            PlayOwn(step, 0.94f + (GD.Randf() * 0.12f));
         }
     }
 
@@ -1108,7 +1180,7 @@ public sealed partial class WorldView : Node3D
         }
     }
 
-    private static System.Numerics.Vector3 ToCore(Vector3 value) => new(value.X, value.Y, value.Z);
+    internal static System.Numerics.Vector3 ToCore(Vector3 value) => new(value.X, value.Y, value.Z);
 
     /// <param name="Direction">Of the bullet or the blast, zero if nobody knows it.</param>
     private readonly record struct LastHit(Vector3 Direction, float Strength, double Time);

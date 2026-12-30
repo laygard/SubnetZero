@@ -80,6 +80,12 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
     /// <summary>Dropped magazines are lost with their rounds, so nobody reloads that early.</summary>
     public bool SavesRounds { get; set; }
 
+    /// <summary>What lies lower is under water or soon will be. Nobody goes there on purpose.</summary>
+    public float DryFrom { get; set; } = float.NegativeInfinity;
+
+    /// <summary>A swimmer has to dive for a way that is so far below the surface, for example through a door.</summary>
+    private const float DiveMeters = 2.2f;
+
     /// <summary>Usual value. Bots shoot a little too high or low if the host changes it.</summary>
     private const float Gravity = 15;
     /// <summary>Share of the missing way a hand makes in a second.</summary>
@@ -239,6 +245,11 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
             // Lowered it is quicker to walk with.
             bool danger = enemy is not null || view.Blind || time - m_LastSeenAt < ShieldRaisedSeconds;
             command = command with { Buttons = command.Buttons | (danger == state.ShieldLowered ? InputButtons.Shield : InputButtons.None) };
+        }
+
+        if (state.Swims)
+        {
+            command = command with { Buttons = Swim(state, command.Buttons) };
         }
 
         return view.Blind ? command with { Buttons = command.Buttons & ~InputButtons.Fire } : command;
@@ -506,9 +517,19 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
 
     // ---------- Moving ----------
 
+    /// <summary>At the surface, unless the way leads through something below it.</summary>
+    private InputButtons Swim(in PlayerState state, InputButtons buttons)
+    {
+        buttons &= ~(InputButtons.Crouch | InputButtons.Jump | InputButtons.Walk);
+        bool dives = m_Path is not null && m_Corner < m_Path.Count && state.WaterLevel - m_Path[m_Corner].Y > DiveMeters
+            && !m_Map.IsFreeLine(state.EyePosition, m_Path[m_Corner] with { Y = state.EyePosition.Y } - state.EyePosition);
+        float height = dives ? state.Position.Y - m_Path![m_Corner].Y : 0;
+        return !dives || height < 0.2f ? buttons | InputButtons.Jump : height > 0.6f ? buttons | InputButtons.Crouch : buttons;
+    }
+
     private Vector3 ChooseDestination(in PlayerState state, double time)
     {
-        bool remembers = m_LastSeen is not null && time - m_LastSeenAt < ForgetSeconds;
+        bool remembers = m_LastSeen is not null && time - m_LastSeenAt < ForgetSeconds && m_LastSeen.Value.Y > DryFrom;
         if (m_Goal is BotGoal goal && (goal.Use || goal.Hold || !remembers))
         {
             return goal.Position;
@@ -524,7 +545,7 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         for (int i = 0; i < 4; i++)
         {
             Vector3 candidate = m_Grid.Places[m_Random.Next(m_Grid.Places.Count)];
-            if (Vector3.DistanceSquared(candidate, state.Position) > Vector3.DistanceSquared(best, state.Position))
+            if (candidate.Y > DryFrom && Vector3.DistanceSquared(candidate, state.Position) > Vector3.DistanceSquared(best, state.Position))
             {
                 best = candidate;
             }

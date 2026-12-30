@@ -50,6 +50,27 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("wreck", new(-36.6f, 1.75f, -20.6f), new(-33, 0.6f, -23.6f)),
             ("moped", new(-8.4f, 1.45f, 3.2f), new(-6.6f, 0.5f, 5.1f)),
         ],
+        ["pegelturm"] =
+        [
+            ("overview", new(46, 47, 62), new(0, 22, 4)),
+            ("bottom", new(-16.4f, 1.65f, 6), new(2, 3.2f, -6)),
+            ("pumps", new(-15.8f, 6.65f, -6.6f), new(-6, 5.6f, -15)),
+            ("shaft", new(9, 11.65f, 6.4f), new(-4, 9, -5)),
+            ("filters", new(4.6f, 11.65f, -7), new(14, 11, -14)),
+            ("control", new(-14.6f, 16.65f, -7.4f), new(-6, 16, -15)),
+            ("crane", new(-8.8f, 21.65f, 5.2f), new(3, 21.6f, -3)),
+            ("roof", new(15.4f, 26.65f, 14), new(-3, 27, -3)),
+        ],
+        ["borgo"] =
+        [
+            ("overview", new(30, 28, 46), new(-3, 0, -2)),
+            ("church", new(-20, 4.85f, -6.4f), new(-31, 6.4f, -17)),
+            ("market", new(-29.6f, 1.65f, 25), new(-29, 4, 8)),
+            ("well", new(-3.6f, 3.25f, 3.2f), new(5, 3, -6)),
+            ("palace", new(16.4f, 3.25f, 0.6f), new(28, 3.6f, -16)),
+            ("cellar", new(18.2f, 3.25f, 9.4f), new(31, 0.9f, 5)),
+            ("valley", new(6, 1.65f, 23), new(-18, 1, 36)),
+        ],
         ["power_plant"] =
         [
             ("overview", new(30, 26, 40), new(-3, 0, -4)),
@@ -91,12 +112,36 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
         ],
     };
 
+    /// <summary>Moments of the rising water on maps that have it, in seconds after the start.</summary>
+    private static readonly Dictionary<string, (string Name, double Clock, Godot.Vector3 From, Godot.Vector3 To)[]> WaterViews = new()
+    {
+        ["pegelturm"] =
+        [
+            ("water-warning", 50, new(-9.5f, 1.65f, -12.6f), new(1, 3, -17)),
+            ("water-stairs", 78, new(7.6f, 6.65f, -13.2f), new(-2, 3.4f, -16.6f)),
+            ("water-shaft", 226, new(9, 14.4f, 6.4f), new(-3, 11, -4)),
+            ("water-below", 226, new(-9, 11.2f, 6), new(2, 11.4f, -4)),
+            ("water-crane", 366, new(-9, 22.4f, 5.4f), new(3, 21, -3)),
+            ("water-roof", 440, new(15.4f, 27.4f, 14), new(-3, 26.4f, -3)),
+        ],
+    };
+
     /// <summary>Places that get shot to pieces for a picture.</summary>
     private static readonly Dictionary<string, (string Name, Godot.Vector3 From, Godot.Vector3 To)[]> DamageViews = new()
     {
         ["freibad"] = [("damage-wall", new(-11.2f, 1.6f, 2), new(-14.6f, 1.3f, 2)), ("damage-water", new(-6.5f, 1.6f, 8.6f), new(-3.5f, -0.3f, 4))],
         ["karawanserei"] = [("damage-wall", new(-1.6f, 1.6f, -3), new(-5.6f, 1.3f, -8))],
         ["switch"] = [("damage-parts", new(-7, 1.6f, 4.6f), new(-4.4f, 1.3f, 1.2f)), ("damage-crate", new(-3, 1.5f, 16.6f), new(-6.2f, 0.7f, 14))],
+        ["borgo"] =
+        [
+            ("overview", new(30, 28, 46), new(-3, 0, -2)),
+            ("church", new(-20, 4.85f, -6.4f), new(-31, 6.4f, -17)),
+            ("market", new(-29.6f, 1.65f, 25), new(-29, 4, 8)),
+            ("well", new(-3.6f, 3.25f, 3.2f), new(5, 3, -6)),
+            ("palace", new(16.4f, 3.25f, 0.6f), new(28, 3.6f, -16)),
+            ("cellar", new(18.2f, 3.25f, 9.4f), new(31, 0.9f, 5)),
+            ("valley", new(6, 1.65f, 23), new(-18, 1, 36)),
+        ],
         ["power_plant"] = [("damage-car", new(-19.2f, 1.6f, -13.2f), new(-16.9f, 0.85f, -12.6f))],
     };
 
@@ -114,6 +159,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
     private Func<GameClient, bool>? m_WaitFor;
     private double m_Patience;
     private Action? m_Always;
+    private double? m_WaterClock;
     private readonly Queue<(double Seconds, Action Action)> m_MenuSteps = new();
     private bool m_MenusPlanned;
     private Thread? m_Thread;
@@ -189,6 +235,16 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
         }
 
         m_Always?.Invoke();
+        if (m_WaterClock is double clock)
+        {
+            // Without a graphics card one picture takes seconds. The water has to wait for it.
+            main.Session!.Host!.Ask(server =>
+            {
+                server.SetWaterClock(clock);
+                return true;
+            });
+        }
+
         if ((m_Wait -= delta) > 0 || (m_WaitForPhase.Length > 0 && session.Client.Phase != m_WaitForPhase))
         {
             return false;
@@ -439,6 +495,25 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             m_Steps.Enqueue((0.5, () => screenshot("ghost-free")));
         }
 
+        if (WaterViews.ContainsKey(role))
+        {
+            // The own view: the warning first, then up to the neck and below the surface.
+            m_Steps.Enqueue((3, () =>
+            {
+                m_Look = 0;
+                Flood(-3);
+            }));
+            m_Steps.Enqueue((0.5, () => screenshot("own-warning")));
+            m_Steps.Enqueue((2, () =>
+            {
+                m_Buttons = InputButtons.Crouch;
+                Flood(2.8f);
+            }));
+            m_Steps.Enqueue((0.5, () => screenshot("own-below")));
+            m_Steps.Enqueue((0.1, () => (m_Look, m_Buttons) = (null, InputButtons.None)));
+            m_Steps.Enqueue((1, () => m_WaterClock = 0));
+        }
+
         m_Steps.Enqueue((3, () =>
         {
             main.Session!.Hud.Visible = false;
@@ -451,9 +526,19 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
                 main.Session.SetQuality(2);
             }
         }));
-        foreach ((string name, Godot.Vector3 from, Godot.Vector3 to) in MapViews[role])
+        foreach ((string name, Godot.Vector3 from, Godot.Vector3 to) in MapViews[role].Where(view => AutoTest.Argument("--views") is not string only || only.Split(',').Contains(view.Name)))
         {
             m_Steps.Enqueue((1, () => main.GetViewport().GetCamera3D().LookAtFromPosition(from, to, Godot.Vector3.Up)));
+            m_Steps.Enqueue((0.3, () => screenshot(name)));
+        }
+
+        foreach ((string name, double clock, Godot.Vector3 from, Godot.Vector3 to) in WaterViews.GetValueOrDefault(role, []))
+        {
+            m_Steps.Enqueue((1.5, () =>
+            {
+                m_WaterClock = clock;
+                main.GetViewport().GetCamera3D().LookAtFromPosition(from, to, Godot.Vector3.Up);
+            }));
             m_Steps.Enqueue((0.3, () => screenshot(name)));
         }
 
@@ -484,6 +569,26 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             m_Steps.Enqueue((1, () => main.GetViewport().GetCamera3D().LookAtFromPosition(from, to, Godot.Vector3.Up)));
             m_Steps.Enqueue((0.3, () => screenshot($"night-{name}")));
         }
+    }
+
+    /// <summary>Lets the water rise until it stands this high above the own feet, on a floor in the lower half.</summary>
+    private void Flood(float above)
+    {
+        ushort self = main.Session!.Client.Session.PlayerId;
+        WaterPlan plan = main.Session.Client.Map.Water!;
+        float feet = 0;
+        main.Session.Host!.Ask(server =>
+        {
+            IScriptPlayer player = ((IScriptWorld)server).Players.First(player => player.Id == self);
+            for (int i = 0; i < 60 && player.Position.Y > 12; i++)
+            {
+                player.Relocate();
+            }
+
+            feet = player.Position.Y;
+            return true;
+        });
+        m_WaterClock = Enumerable.Range(0, 480).First(second => plan.At(second, toTheEnd: false).Level >= feet + above || second == 479);
     }
 
     /// <summary>By the same way as a host who changes the rules during the game.</summary>

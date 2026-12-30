@@ -35,8 +35,14 @@ internal sealed partial class Tour
                 main.Session.SetQuality(2);
             }
         });
+        if (AutoTest.Argument("--street") is not null)
+        {
+            PlanStreet();
+            return;
+        }
+
         // Low ones with room in front of them, so that the ground below is in the picture, one of every size
-        List<int> chosen = [.. Enumerable.Range(0, map.Panes.Count).Where(index => map.Panes[index].Center.Y < 6 && Free(map.Panes[index]) > 2.6f)
+        List<int> chosen = [.. Enumerable.Range(0, map.Panes.Count).Where(index => !map.IsOutside(map.Panes[index].Center) && map.Panes[index].Center.Y < 6 && Free(map.Panes[index]) > 2.6f)
             .OrderBy(index => Down(map.Panes[index]))
             .GroupBy(index => ((int)(map.Panes[index].Area * 3), map.Panes[index].IsClear)).SelectMany(group => group.Take(1)).Skip(skip).Take(most)];
         foreach (int index in chosen)
@@ -97,6 +103,43 @@ internal sealed partial class Tour
         }
 
         Step(0.1, () => Godot.RenderingServer.RenderLoopEnabled = true);
+
+        // The windows beyond the border, as a player sees them
+        void PlanStreet()
+        {
+            List<(System.Numerics.Vector3 Eye, System.Numerics.Vector3 Way, List<int> Seen)> views = [];
+            foreach (SpawnPoint spawn in map.Spawns)
+            {
+                System.Numerics.Vector3 eye = spawn.Position + new System.Numerics.Vector3(0, 1.6f, 0);
+                List<int> seen = [.. Enumerable.Range(0, map.Panes.Count).Where(index => map.IsOutside(map.Panes[index].Center) && (map.Panes[index].Center - eye).Length() < 35 && map.SeesOutside(eye, map.Panes[index], map.Panes[index].Center))];
+                for (int turn = 0; turn < 12; turn++)
+                {
+                    (float sin, float cos) = MathF.SinCos(turn * MathF.Tau / 12);
+                    var way = new System.Numerics.Vector3(sin, 0.12f, cos);
+                    views.Add((eye, way, [.. seen.Where(index => System.Numerics.Vector3.Dot(System.Numerics.Vector3.Normalize(map.Panes[index].Center - eye), System.Numerics.Vector3.Normalize(way)) > 0.85f)]));
+                }
+            }
+
+            (System.Numerics.Vector3 place, System.Numerics.Vector3 view, List<int> windows) = views.MaxBy(entry => entry.Seen.Sum(index => 1 / (map.Panes[index].Center - entry.Eye).Length()));
+            string name = $"glass-{map.Id.Split(':')[^1]}-street";
+            Godot.GD.Print($"GLASS {map.Id}: {windows.Count} windows from {place}");
+            Step(1, () => main.GetViewport().GetCamera3D().LookAtFromPosition(WorldView.ToGodot(place), WorldView.ToGodot(place + view), Godot.Vector3.Up));
+            Picture(0.5, $"{name}-1-whole");
+            Step(0.2, () => GlassPanes.FixedAge = 0.35f);
+            Step(0.2, () => main.Session!.Host!.Ask(server =>
+            {
+                foreach (int index in windows.Where(index => index % 4 != 0))
+                {
+                    server.HurtPane(index, index % 4 == 1 ? map.Panes[index].Health * 0.5f : 999, new(0.2f, 0.1f), System.Numerics.Vector3.Normalize(map.Panes[index].Center - place));
+                }
+
+                return true;
+            }));
+            Picture(1.5, $"{name}-2-falls");
+            Step(0.3, () => GlassPanes.FixedAge = null);
+            Picture(4, $"{name}-3-broken");
+            Step(0.1, () => Godot.RenderingServer.RenderLoopEnabled = true);
+        }
 
         float Free(MapPane pane) => map.FirstHit(pane.Center + (pane.Normal * 0.4f), pane.Normal, 8)?.Distance + 0.4f ?? 8;
         float Down(MapPane pane) => map.FirstHit(pane.Center + (pane.Normal * 0.6f), -System.Numerics.Vector3.UnitY, 9)?.Distance ?? 9;

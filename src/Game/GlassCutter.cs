@@ -52,7 +52,7 @@ public static class GlassCutter
         return changed ? result : null;
     }
 
-    private static bool IsGlass(Material? material) => material?.ResourceName is PaneFinder.Window or PaneFinder.Clear;
+    private static bool IsGlass(Material? material) => PaneFinder.IsGlass(material?.ResourceName);
 
     private static bool CutSurface(Godot.Collections.Array arrays, Transform3D place, IReadOnlyList<MapPane> panes, Material material, Paint[] paints)
     {
@@ -67,12 +67,28 @@ public static class GlassCutter
         Vector3[] points = Array.ConvertAll(arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array(), point => place * point);
         Color[] colors = arrays[(int)Mesh.ArrayType.Color].AsColorArray();
         List<int> kept = new(order.Length);
+        // Thousands of sheets and as many triangles: only those in the same cubic meter are compared.
+        Dictionary<Vector3I, List<int>> cells = [];
+        for (int k = 0; k < panes.Count; k++)
+        {
+            if (panes[k].IsClear == isClear)
+            {
+                Core.Aabb bounds = panes[k].Bounds;
+                Vector3I low = CellOf(WorldView.ToGodot(bounds.Min) - (Vector3.One * 0.05f)), high = CellOf(WorldView.ToGodot(bounds.Max) + (Vector3.One * 0.05f));
+                foreach ((int x, int y, int z) in from x in Enumerable.Range(low.X, high.X - low.X + 1) from y in Enumerable.Range(low.Y, high.Y - low.Y + 1) from z in Enumerable.Range(low.Z, high.Z - low.Z + 1) select (x, y, z))
+                {
+                    var cell = new Vector3I(x, y, z);
+                    (cells.TryGetValue(cell, out List<int>? known) ? known : cells[cell] = []).Add(k);
+                }
+            }
+        }
+
         for (int i = 0; i + 2 < order.Length; i += 3)
         {
             int found = -1;
-            for (int k = 0; k < panes.Count && found < 0; k++)
+            foreach (int k in cells.TryGetValue(CellOf(points[order[i]]), out List<int>? near) ? near : [])
             {
-                found = panes[k].IsClear == isClear && IsOn(panes[k], points[order[i]]) && IsOn(panes[k], points[order[i + 1]]) && IsOn(panes[k], points[order[i + 2]]) ? k : -1;
+                found = found >= 0 ? found : IsOn(panes[k], points[order[i]]) && IsOn(panes[k], points[order[i + 1]]) && IsOn(panes[k], points[order[i + 2]]) ? k : -1;
             }
 
             for (int corner = i; corner < i + 3; corner++)
@@ -97,6 +113,8 @@ public static class GlassCutter
         arrays[(int)Mesh.ArrayType.Index] = kept.Count > 0 ? kept.ToArray() : new[] { order[0], order[0], order[0] };
         return true;
     }
+
+    private static Vector3I CellOf(Vector3 point) => (Vector3I)point.Floor();
 
     private static bool IsOn(MapPane pane, Vector3 point)
     {
