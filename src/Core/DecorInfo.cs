@@ -92,6 +92,12 @@ public sealed record DecorInfo
     /// <summary>Only together with <see cref="Solids"/>.</summary>
     public IReadOnlyList<PaneInfo>? Panes { get; init; }
 
+    /// <summary>
+    /// For something solid whose model has a surface named "paint": the color this surface was painted with, such as "#2d5f7a".
+    /// Then a map can choose another one, and dirt and rust stay what they are.
+    /// </summary>
+    public string? Paint { get; init; }
+
     /// <summary>For a pane of something solid: where its outside is. Scripts do not see panes, they are neither loose nor a hiding place.</summary>
     [JsonIgnore]
     public Vector3? Outside { get; init; }
@@ -160,6 +166,11 @@ public sealed record DecorInfo
 
     private string? FindSolidProblem()
     {
+        if (Paint is not null && !(IsSolid && MapLight.IsColor(Paint)))
+        {
+            return "'paint' only works together with 'solids' and needs a color such as '#2d5f7a'";
+        }
+
         if (!IsSolid)
         {
             return Panes is { Count: > 0 } ? "'panes' only work together with 'solids'" : null;
@@ -188,4 +199,5 @@ public sealed record DecorInfo
 /// <param name="Type">Id of a <see cref="DecorInfo"/>.</param>
 /// <param name="Position">Middle of the lower side.</param>
 /// <param name="Yaw">Direction of the front in radians, 0 looks towards -Z.</param>
-public sealed record MapDecor(string Type, Vector3 Position, float Yaw);
+/// <param name="Paint">Another color for the paint of a vehicle, or null. See <see cref="DecorInfo.Paint"/>.</param>
+public sealed record MapDecor(string Type, Vector3 Position, float Yaw, string? Paint = null);

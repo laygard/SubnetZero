@@ -436,6 +436,7 @@
     {"name": "buy_defend", "center": [-34.7, 1.5, -3], "size": [9.4, 3, 24]}
   ],
   "decor": [
+    {"type": "base:tractor", "position": [-26.9, 0, -25.0], "yaw": 90},
     {"type": "base:sack", "position": [-24.05, 0, -4.56], "yaw": -180},
     {"type": "base:sack", "position": [-24.59, 0, -4.58], "yaw": -153},
     {"type": "base:sack", "position": [-25.2, 0, -4.54], "yaw": -108},

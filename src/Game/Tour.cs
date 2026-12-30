@@ -36,6 +36,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("road", new(33, 1.65f, -1), new(44, 1.5f, -6)),
             ("river", new(16, 1.65f, 13.6f), new(21, 0.6f, 30)),
             ("portal", new(-1.6f, 1.65f, 0.6f), new(-5.6f, 2.9f, -8)),
+            ("tractor", new(-22.4f, 1.8f, -27.4f), new(-26.8f, 0.8f, -25)),
         ],
         ["wadi"] =
         [
@@ -46,6 +47,8 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("courtyard", new(20, 1.65f, -15.4f), new(10, 1.3f, -25)),
             ("cellar", new(-22.8f, -0.15f, -23.2f), new(-12, -0.7f, -24)),
             ("road", new(-31, 1.65f, 4), new(-42, 1, -4)),
+            ("wreck", new(-36.6f, 1.75f, -20.6f), new(-33, 0.6f, -23.6f)),
+            ("moped", new(-8.4f, 1.45f, 3.2f), new(-6.6f, 0.5f, 5.1f)),
         ],
         ["power_plant"] =
         [
@@ -56,6 +59,10 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("van", new(26.2f, 1.7f, 21.5f), new(21.3f, 0.9f, 17.2f)),
             ("compact", new(-19.6f, 1.6f, -9.2f), new(-16.2f, 0.7f, -12.4f)),
             ("pickup", new(19.6f, 1.7f, -18.2f), new(16.2f, 0.7f, -14.1f)),
+            ("truck", new(16.8f, 2.0f, -3.2f), new(22.2f, 1.1f, 1.6f)),
+            ("forklift", new(-4.9f, 1.7f, -16.9f), new(-8.2f, 0.95f, -14.2f)),
+            ("wreck", new(-36.6f, 1.75f, 9.9f), new(-33.4f, 0.6f, 13.2f)),
+            ("compact-red", new(-9.6f, 1.6f, -3.0f), new(-6.2f, 0.7f, 0.4f)),
         ],
         ["arena"] =
         [
@@ -68,6 +75,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("board", new(-9, 1.65f, 15.2f), new(9, 1.6f, -4)),
             ("site-a", new(-13.5f, 1.85f, -12.4f), new(-26, 1.2f, -20)),
             ("sockets", new(-27.5f, 1.65f, 20), new(0, 1.5f, 19.7f)),
+            ("truck", new(-21, 2.0f, 12.6f), new(-15.6f, 1.1f, 8.8f)),
         ],
         ["fischerdorf"] =
         [
@@ -80,6 +88,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("cars", new(-25.6f, 1.75f, 12.6f), new(-30.2f, 0.7f, 11.6f)),
             ("van", new(-6.4f, 1.65f, 11.4f), new(-3.4f, 0.9f, 7.3f)),
             ("alley", new(-23, 3.25f, -1), new(-34, 2.6f, -2.8f)),
+            ("moped", new(8.3f, 3.0f, -1.3f), new(10, 2.1f, 0.6f)),
         ],
     };
 

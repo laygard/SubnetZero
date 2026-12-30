@@ -277,7 +277,7 @@
     {"name": "buy_defend", "center": [-0.54, 1.5, -19.2], "size": [19, 3, 8]}
   ],
   "decor": [
-    {"type": "base:truck", "position": [-15.4, 0, 8.8], "yaw": 90},
+    {"type": "base:truck", "position": [-15.4, 0, 8.8], "yaw": 90, "paint": "#33586e"},
     {"type": "base:bottle", "position": [10.67, 0.2, -22.73], "yaw": -89},
     {"type": "base:carton_stack", "position": [-8.35, 0.0, 18.59], "yaw": 93},
     {"type": "base:barrel", "position": [-12.28, 0.2, -9.52], "yaw": -102},

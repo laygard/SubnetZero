@@ -373,6 +373,7 @@ Mit `solids` wird aus der Dekoration etwas Festes, zum Beispiel ein Auto: Es ste
 - Auf der Map steht es wie alles andere in `decor`. `yaw` muss ein **Vielfaches von 90** sein, weil die Kollision aus geraden Quadern besteht.
 - Eine Scheibe hat ihren Ursprung unten in der Mitte. `position` zählt ab dem Ursprung des Fahrzeugs, `out` zeigt nach außen, `health` ist ohne Angabe 8.
 - Die Oberfläche des Modells entscheidet über Einschusslöcher: Materialien namens `plastic`, `rubber`, `wood` und `lens` verhalten sich so, alles andere ist Blech.
+- **Andere Lackfarbe:** Heißt eine Oberfläche des Modells `paint` und steht in der Datei der Art `"paint": "#2e5269"` (die Farbe im Modell), dann kann die Map mit `"paint": "#8c2f22"` eine andere wählen. Schmutz und Rost bleiben, und das Modell wird nur einmal geladen.
 - Skripte sehen feste Dinge und ihre Scheiben nicht (`game.decor()`, `DecorDamage` usw.) und können sie nicht hinzufügen. So wird in Prop Hunt niemand zur Windschutzscheibe.
 
 **In Skripten:**

@@ -652,7 +652,7 @@ def skin(name, color, roughness, metallic=0.0, dirt=0.0, rust=0.0, fade=0.0, bum
     if burnt > 0:
         # Bare grey-brown metal, soot where the fire was, white ash on top
         soot, ash = noise(2.2, 7.0), noise(7.0, 8.0)
-        base = blend(base, (0.012, 0.011, 0.01), clamp(calc("MULTIPLY_ADD", soot, 3.6, -1.55)))
+        base = blend(base, (0.012, 0.011, 0.01), clamp(calc("MULTIPLY_ADD", soot, 3.6, -1.55 + 0.6 * max(0, burnt - 1))))
         base = blend(base, (0.34, 0.3, 0.27), calc("MULTIPLY", clamp(calc("MULTIPLY_ADD", ash, 7.0, -4.1)), 0.6))
         base = blend(base, (0.17, 0.07, 0.03), calc("MULTIPLY", clamp(calc("MULTIPLY_ADD", noise(3.7, 8.0), 6.0, -3.2)), 0.85))
     if dirt > 0:
@@ -750,7 +750,7 @@ def wheel(body, m, center, radius, width, rim, part="body", style="holes", side=
         for k in range(count * 2):
             hand = 1 if k % 2 else -1
             a = math.pi * k / count
-            item = box((0, 0, 0), (w * 1.12, 0.05, radius * 0.075), m["tyre"], 0.006, 0, 1)
+            item = box((0, 0, 0), (w * 1.12, max(0.05, radius * 0.11), radius * 0.075), m["tyre"], 0.006, 0, 1)
             item.data.transform(Matrix.Rotation(a, 4, "X") @ Matrix.Translation((hand * w * 0.46, 0, radius * 0.985)) @ Matrix.Rotation(math.radians(hand * 40), 4, "Z"))
             b.objects(item)
     # Rim: flange, bed and the pressed disc
