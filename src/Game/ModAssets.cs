@@ -549,7 +549,7 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
             return null;
         }
 
-        AddMipmaps(model);
+        AddMipmaps(state);
         return new ReadModelResult(model, detailed ? shapes.DistinctBy(shape => shape.GetMesh().GetInstanceId()).ToDictionary(shape => shape.GetMesh().GetInstanceId()) : []);
     }
 
@@ -577,21 +577,40 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
             Shapes.TryGetValue(shape.GetInstanceId(), out ImporterMesh? source) ? source.GetSurfaceArrays(index) : shape.SurfaceGetArrays(index);
     }
 
-    /// <summary>The engine only creates them for imported files, not for those loaded while the game is running.</summary>
-    private static void AddMipmaps(Node3D model)
+    /// <summary>
+    /// The engine only creates them for imported files, not for those loaded while the game is running. The pictures are read from the
+    /// file once more, because fetching them back from the graphics card would make it wait, and the screen with it.
+    /// </summary>
+    private static void AddMipmaps(GltfState state)
     {
-        var done = new HashSet<ulong>();
-        ForEachSurface(model, (_, _, _, material) =>
+        Godot.Collections.Array<Texture2D> textures = state.GetImages();
+        for (int i = 0; i < textures.Count; i++)
         {
-            foreach (Texture2D? texture in new[] { material?.AlbedoTexture, material?.NormalTexture, material?.RoughnessTexture, material?.AOTexture })
+            if (textures[i] is ImageTexture picture && !picture.HasMipmaps() && (ReadImage(state, i) ?? picture.GetImage()) is Image image && !image.IsCompressed())
             {
-                if (texture is ImageTexture picture && done.Add(picture.GetInstanceId()) && picture.GetImage() is Image image && !image.IsCompressed() && !image.HasMipmaps())
+                if (!image.HasMipmaps())
                 {
                     image.GenerateMipmaps();
-                    picture.SetImage(image);
                 }
+
+                picture.SetImage(image);
             }
-        });
+        }
+    }
+
+    /// <summary>One of the pictures inside the file, or null if it is stored in an unusual way.</summary>
+    private static Image? ReadImage(GltfState state, int index)
+    {
+        Godot.Collections.Array images = state.Json.TryGetValue("images", out Variant list) ? list.AsGodotArray() : [];
+        if (index >= images.Count || !images[index].AsGodotDictionary().TryGetValue("bufferView", out Variant number) || number.AsInt32() >= state.GetBufferViews().Count)
+        {
+            return null;
+        }
+
+        byte[] data = state.GetBufferViews()[number.AsInt32()].LoadBufferViewData(state);
+        var image = new Image();
+        Error error = data is [0x89, (byte)'P', ..] ? image.LoadPngFromBuffer(data) : data is [0xFF, 0xD8, ..] ? image.LoadJpgFromBuffer(data) : Error.FileUnrecognized;
+        return error == Error.Ok ? image : null;
     }
 
     /// <summary>The content of a small file, or null if the mod has none.</summary>

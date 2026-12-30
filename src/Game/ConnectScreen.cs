@@ -238,7 +238,7 @@ public sealed partial class ConnectScreen : Control
         float right = Size.X - Border;
         if (m_View.Server.Length > 0)
         {
-            var plate = new Rect2(right - PlateWidth, 44, PlateWidth, 96);
+            var plate = new Rect2(right - PlateWidth, 44, PlateWidth, m_View.Details.Length > 0 ? 96 : 66);
             DrawStyleBox(HudTheme.Panel(HudTheme.Accent), plate);
             Write(new Vector2(plate.Position.X + 25, 88), m_View.Server, 30, HudTheme.Text, PlateWidth - 45);
             Write(new Vector2(plate.Position.X + 25, 118), m_View.Details, 21, HudTheme.Dim, PlateWidth - 45);
