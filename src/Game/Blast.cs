@@ -10,7 +10,8 @@ public sealed partial class Blast : Node3D
 
     private const float LightSeconds = 0.45f;
     private readonly PuffCloud m_Smoke = new(EffectMaterials.Smoke, 16, 14) { SortingOffset = -0.5f };
-    private readonly PuffCloud m_Spray = new(EffectMaterials.Spray, 18, 14) { SortingOffset = 0.5f };
+    private readonly PuffCloud m_Spray = new(EffectMaterials.Spray, 10, 14) { SortingOffset = 0.5f };
+    private readonly PuffCloud m_Fountain = new(EffectMaterials.Fountain, 4, 14) { SortingOffset = 1 };
     private readonly PuffCloud m_Fire = new(EffectMaterials.Explosion, 12, 14);
     private readonly MultiMeshInstance3D m_Star;
     private readonly OmniLight3D m_Light = new() { ShadowEnabled = false, Visible = false };
@@ -29,13 +30,13 @@ public sealed partial class Blast : Node3D
             CustomAabb = new Aabb(Vector3.One * -8, Vector3.One * 16),
             Visible = false,
         };
-        foreach (Node3D node in (Node3D[])[m_Smoke, m_Spray, m_Fire, m_Star, m_Light])
+        foreach (Node3D node in (Node3D[])[m_Smoke, m_Spray, m_Fountain, m_Fire, m_Star, m_Light])
         {
             AddChild(node);
         }
     }
 
-    public bool IsOver => m_Age > LightSeconds && m_Fire.IsOver && m_Smoke.IsOver && m_Spray.IsOver;
+    public bool IsOver => m_Age > LightSeconds && m_Fire.IsOver && m_Smoke.IsOver && m_Spray.IsOver && m_Fountain.IsOver;
 
     /// <param name="radius">Reach of the explosion.</param>
     /// <param name="dust">Color of what it tears out of the ground, or nothing in the air.</param>
@@ -65,13 +66,13 @@ public sealed partial class Blast : Node3D
         }
 
         ShowStar(size * 1.5f, 0.05f);
-        m_Fire.Add(new Puff(Vector3.Up * size * 0.32f, Vector3.Up * size * 0.5f, size * 1.35f, 0.45f, 1.15f, 0.06f, 0.98f, 1, Colors.White * light, 5, 2.5f, 0.5f, FadeFrom: 0.28f, Spin: 0.12f, FadeTo: 0.72f));
-        for (int i = 0; i < 7; i++)
+        m_Fire.Add(new Puff(Vector3.Up * size * 0.32f, Vector3.Up * size * 0.5f, size * 1.35f, 0.45f, 1.15f, 0.06f, 0.98f, 1, Colors.White * light, 5, 2.5f, 0.5f, FadeFrom: water is null ? 0.2f : 0.03f, Spin: 0.12f, FadeTo: water is null ? 0.58f : 0.22f));
+        for (int i = 0; water is null && i < 7; i++)
         {
             Vector3 way = new Vector3(0, 0, 1).Rotated(Vector3.Up, (i + GD.Randf()) * Mathf.Tau / 7) + (Vector3.Up * (0.15f + (GD.Randf() * 0.95f)));
             m_Fire.Add(new Puff(
                 way * size * 0.26f, way * size * (1.4f + (GD.Randf() * 1.6f)), size * (0.5f + (GD.Randf() * 0.35f)), 0.7f, 0.65f + (GD.Randf() * 0.35f),
-                0.1f + (GD.Randf() * 0.08f), 0.98f, 1, Colors.White * light, 5, 5, 0.6f, GD.Randf() * 0.04f, 0.3f, GD.Randf() - 0.5f, 0.85f));
+                0.1f + (GD.Randf() * 0.08f), 0.98f, 1, Colors.White * light, 5, 5, 0.6f, GD.Randf() * 0.04f, 0.26f, GD.Randf() - 0.5f, 0.76f));
         }
 
         Color earth = (dust ?? new Color(0.5f, 0.47f, 0.43f)) * light;
@@ -83,7 +84,7 @@ public sealed partial class Blast : Node3D
             float seconds = 1.15f + (GD.Randf() * (Seconds - 1.2f));
             m_Smoke.Add(new Puff(
                 way * size * 0.3f, way * size * (2.2f + (GD.Randf() * 1.6f)), size * (0.65f + (GD.Randf() * 0.35f)), 1.2f, seconds,
-                GD.Randf() * 0.4f, 0.95f, isLow ? 0.9f : 0.7f, (isLow ? earth * 2 : earth.Lerp(new Color(0.42f, 0.41f, 0.4f) * light, 0.6f) * 2) with { A = 1 }, 0, 3.4f, 0.35f, 0.03f, 0.15f, (GD.Randf() - 0.5f) * 0.8f, 0.9f));
+                GD.Randf() * 0.4f, 0.95f, isLow ? 0.65f : 0.45f, (isLow ? earth * 2 : earth.Lerp(new Color(0.42f, 0.41f, 0.4f) * light, 0.6f) * 2) with { A = 1 }, 0, 3.4f, 0.35f, 0.03f, 0.15f, (GD.Randf() - 0.5f) * 0.8f, 0.9f));
         }
 
         if (radius > 10)
@@ -102,16 +103,21 @@ public sealed partial class Blast : Node3D
     /// <summary>A white column that shoots up and falls apart, and spray all around it.</summary>
     private void Splash(Vector3 surface, float size, float light)
     {
-        Color spray = (new Color(2.1f, 2.25f, 2.35f) * light) with { A = 1 };
-        for (int i = 0; i < 18; i++)
+        for (int i = 0; i < 3; i++)
         {
-            bool isColumn = i < 11;
-            Vector3 way = isColumn
-                ? new Vector3((GD.Randf() - 0.5f) * 0.55f, 0.7f + (i * 0.33f), (GD.Randf() - 0.5f) * 0.55f)
-                : new Vector3(0, 0.45f, 1.8f).Rotated(Vector3.Up, (i + GD.Randf()) * Mathf.Tau / 7);
+            float high = size * (2.1f - (i * 0.32f)) * (0.92f + (GD.Randf() * 0.16f));
+            var aside = new Vector3((GD.Randf() - 0.5f) * 0.3f * i, high * 0.47f, (GD.Randf() - 0.5f) * 0.3f * i);
+            m_Fountain.Add(new Puff(surface + aside, Vector3.Zero, high, 0, 1.3f - (i * 0.12f), 0, 1, 1.15f, (Colors.White * light) with { A = 1 }, 0, 0, 0, i * 0.03f, 0.55f, Even: true));
+        }
+
+        // Mist hangs around its foot.
+        Color spray = (new Color(2.1f, 2.25f, 2.35f) * light) with { A = 1 };
+        for (int i = 0; i < 8; i++)
+        {
+            Vector3 way = new Vector3(0, 0.5f, i % 2 == 0 ? 1.5f : 0.5f).Rotated(Vector3.Up, (i + GD.Randf()) * Mathf.Tau / 8);
             m_Spray.Add(new Puff(
-                surface + (way * size * 0.12f), way * size * 1.8f, size * (isColumn ? 0.66f - (i * 0.025f) : 0.45f), 1, 0.95f + (GD.Randf() * 0.4f),
-                0.05f + (GD.Randf() * 0.35f), 0.85f, 1.3f, spray, 0, 3.2f, -2.2f, 0, 0.12f, GD.Randf() - 0.5f, 0.85f));
+                surface + (way * size * 0.12f), way * size * 1.6f, size * 0.35f, 1.3f, 0.8f + (GD.Randf() * 0.4f),
+                0.1f + (GD.Randf() * 0.35f), 0.9f, 0.45f, spray, 0, 3.2f, -0.6f, 0.03f, 0.1f, GD.Randf() - 0.5f, 0.9f));
         }
     }
 
@@ -136,6 +142,7 @@ public sealed partial class Blast : Node3D
         ShowStar(0.0001f, 1);
         m_Fire.Add(new Puff(Vector3.Zero, Vector3.Zero, 0.0001f, 0, 60, 0, 1, 1, Colors.White));
         m_Spray.Add(new Puff(Vector3.Zero, Vector3.Zero, 0.0001f, 0, 60, 0, 1, 1, Colors.White));
+        m_Fountain.Add(new Puff(Vector3.Zero, Vector3.Zero, 0.0001f, 0, 60, 0, 1, 1, Colors.White));
         m_Smoke.Add(new Puff(Vector3.Zero, Vector3.Zero, 0.0001f, 0, 60, 0, 1, 1, Colors.White));
         Step(0.001f);
     }
@@ -146,6 +153,7 @@ public sealed partial class Blast : Node3D
         m_Fire.Clear();
         m_Smoke.Clear();
         m_Spray.Clear();
+        m_Fountain.Clear();
         (m_Star.Visible, m_Light.Visible) = (false, false);
     }
 
@@ -163,6 +171,7 @@ public sealed partial class Blast : Node3D
         m_Fire.Step(delta);
         m_Smoke.Step(delta);
         m_Spray.Step(delta);
+        m_Fountain.Step(delta);
         m_Star.Visible = m_Age <= m_StarSeconds;
         m_Light.Visible = m_Age < LightSeconds;
         float share = Mathf.Clamp(1 - (m_Age / LightSeconds), 0, 1);

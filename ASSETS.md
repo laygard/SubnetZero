@@ -150,6 +150,7 @@ Commits of the copies: https://github.com/AnthonE/Gates `907e281edcfcb2e96b323cd
 | Files | Source | Loaded from |
 |---|---|---|
 | `explosion.png`, `smoke.png`, `flames.png`, `fireball.png`, gas in `muzzle.png` | Explosion02HD, WispySmoke01, Flame02, FireBall01 and FireBall04 from [Free VFX image sequences and flipbooks](https://unity.com/blog/engine-platform/free-vfx-image-sequences-flipbooks) by Unity Technologies (Unity Labs Paris), released there under CC0 (seen 2026-12-30) | https://github.com/g0ddest/renethack, commit `9bde1b91693183640c6c5fecf904df451240a2c8`, `client/godot/art/cc0/unity-labs` |
+| `fountain.png` | computed from drops by `tools/assets/fountain_pictures.py`, no source | |
 | tongues in `muzzle.png` | muzzle_01, 03, 04 and 05 from [Particle Pack](https://kenney.nl/assets/particle-pack) by Kenney, CC0 | https://github.com/Calinou/kenney-particle-pack, commit `ab7086639ee73be31abd87feb21bf1402d4e8144` |
 
 ## Rifles after a high-poly model
