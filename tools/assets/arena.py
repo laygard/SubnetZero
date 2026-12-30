@@ -543,6 +543,7 @@ def ruins():
 def surroundings():
     """What can be seen behind the barriers. The sun comes from the south west, so the ruins there are low."""
     mesh.group = "far"
+    out.seam(HALF, HALF)
     street()
     building_site()
     quarter_of_flats()

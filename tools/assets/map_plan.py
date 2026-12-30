@@ -80,6 +80,8 @@ class Plan:
             y = regions[number][4]
             lowest = min(r[4] for r in regions)
             self.boxes.append((np.array((x0, lowest - thick, z0)), np.array((x1, y, z1)), "ground"))
+            # Seen through the hairlines between the pieces above it, where the sky would shine through otherwise.
+            mesh.sheet((x0, y - 0.02, z1), (1, 0, 0), (0, 0, -1), x1 - x0, z1 - z0, regions[number][5], regions[number][6])
         for (i, j), number in owner.items():
             r = regions[number]
             x0, x1, z0, z1, y = xs[i], xs[i + 1], zs[j], zs[j + 1], r[4]

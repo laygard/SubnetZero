@@ -113,7 +113,9 @@ def low_wall(x0, z0, x1, z1, height, base=0.0, tint=WHITE):
     """Wall with a coping of flat stones. The coping keeps within the height of the wall."""
     thick = 0.07 if height > 0.6 else 0.0
     plan.hidden((x0, base, z0), (x1, base + height, z1), STUCCO)
-    mesh.box((x0, base, z0), (x1, base + height - thick, z1), STUCCO, tint, 0.03, 0.7, ("-y",))
+    # On a floor with rounded edges it has to begin below them.
+    sunk = 0.04 if base else 0.0
+    mesh.box((x0 - sunk / 10, base - sunk, z0 - sunk / 10), (x1 + sunk / 10, base + height - thick, z1 + sunk / 10), STUCCO, tint, 0.03, 0.7, () if sunk else ("-y",))
     along, length = 0 if x1 - x0 > z1 - z0 else 2, max(x1 - x0, z1 - z0)
     count = max(1, round(length / 0.62))
     for i in range(count):
@@ -225,7 +227,9 @@ def courtyard():
     # From the crates of the gallery one nearly touches the edge of its roof.
     plan.hidden((1, 5.4, -28.4), (21.5, 5.95, -28), "round")
     # Gallery
-    plan.solid((10, GALLERY - 0.3, -28), (21, GALLERY, -25), WOOD, (214, 186, 152), 0.02, 1.0)
+    plan.hidden((10, GALLERY - 0.3, -28), (21, GALLERY, -25), WOOD)
+    # Its rounded edges disappear in the walls behind it.
+    mesh.box((10, GALLERY - 0.3, -28.05), (21.05, GALLERY, -25), WOOD, (214, 186, 152), 0.02, 1.0)
     for x in np.arange(10.4, 20.9, 0.7):
         mesh.box((x - 0.06, GALLERY - 0.42, -27.9), (x + 0.06, GALLERY - 0.3, -24.92), WOOD, shade(BEAM, random.uniform(0.75, 1.0)), 0.01)
     for x in (10.3, 13.7, 17.1):
@@ -492,6 +496,8 @@ def pier(x0, z0, x1, z1, top, end):
     y, rng = RIVER, own_numbers(x0, z0, 8)
     low, high = plan.hidden((x0, y, z0), (x1, top, z1), RUBBLE)
     stones.block(low, high, RUBBLE, STONE, 0.12, 0.85, 0.035)
+    # The lower edge of the stones is uneven. This stands behind it and goes into the ground.
+    mesh.box((x0 + 0.08, y - 0.25, z0 + 0.08), (x1 - 0.08, y + 0.3, z1 - 0.08), RUBBLE, shade(STONE, 0.7), 0, None, ("-y", "+y"))
     for h in (y + 0.32, top - 0.42):
         for face in around(low, high):
             count = max(1, round((face.end - face.start) / 1.1))

@@ -329,7 +329,8 @@ def vault(plan, axis, a0, a1, spring, top, d0, d1, tint, ribs=2.2, wall=STUCCO, 
 def parapet(x0, z0, x1, z1, y, tint, rng, high=0.45):
     """Edge of a flat roof with a coping that is not quite even, and rounded knobs at the corners."""
     for a, b, c, d in ((x0, z0, x1, z0 + 0.24), (x0, z1 - 0.24, x1, z1), (x0, z0 + 0.24, x0 + 0.24, z1 - 0.24), (x1 - 0.24, z0 + 0.24, x1, z1 - 0.24)):
-        mesh.box((a, y - 0.02, b), (c, y + high, d), STUCCO, tint, 0.0, 2.4, ("-y", "+y"))
+        # The walls below have rounded edges. It reaches down behind them and is closed from below, or the sky would shine through a slit.
+        mesh.box((a - 0.003, y - 0.06, b - 0.003), (c + 0.003, y + high, d + 0.003), STUCCO, tint, 0.0, 2.4, ("+y",))
         mesh.box((a - 0.05, y + high, b - 0.05), (c + 0.05, y + high + 0.09, d + 0.05), STUCCO, shade(WHITE, rng.uniform(0.93, 1.0)), 0, 2.4)
     for x in (x0 + 0.12, x1 - 0.12):
         for z in (z0 + 0.12, z1 - 0.12):
@@ -556,15 +557,21 @@ def layered_rock(x, z, w, d, h, y, rng, light=(236, 220, 194), dark=(200, 180, 1
     across = np.roll(places[:-1], -1, 0) - np.roll(places[:-1], 1, 0)
     normal = np.cross(np.concatenate([across, across[:1]]), np.gradient(places, axis=1))
     normal /= np.maximum(np.linalg.norm(normal, axis=2, keepdims=True), 1e-9)
+    # All or none of them have to be turned around. Below an overhang the way from the middle is no help, there would be holes.
+    around_it = quads(np.arange(places.shape[0] * places.shape[1]).reshape(places.shape[:2]))
+    corner = places.reshape(-1, 3)[around_it] - (x, y, z)
+    if (np.cross(corner[:, 0], corner[:, 1]) * corner[:, 2]).sum() < 0:
+        around_it = around_it[:, ::-1]
+    if (normal * (places - (x, y + h * 0.4, z))).sum() < 0:
+        normal = -normal
     normal[:, -1] = (0, 1, 0)
-    outside = places - (x, y + h * 0.4, z)
-    normal *= np.where((normal * outside).sum(-1, keepdims=True) < 0, -1, 1)
     tones = rng.uniform(0, 1, count)
     share = np.concatenate([tones[number[0]], [tones[-1]] * 3])[None, :, None] * np.ones((sides + 1, 1, 1))
     tone = np.array(light) * share + np.array(dark) * (1 - share)
     tone = tone * (0.93 + 0.1 * kit.soft_noise(places.reshape(-1, 3), 0.7, 96).reshape(*places.shape[:2], 1))
     tone = tone + (np.array((240, 228, 204)) - tone) * np.clip((normal[..., 1:2] - 0.6) * 1.5, 0, 0.6)
-    mesh.add(ROCK, places.reshape(-1, 3), normal.reshape(-1, 3), quads(np.arange(places.shape[0] * places.shape[1]).reshape(places.shape[:2])))
+    mesh.add(ROCK, places.reshape(-1, 3), normal.reshape(-1, 3), around_it)
+    mesh.pieces[-1]["faces"] = around_it
     mesh.pieces[-1]["tint"] = linear(np.clip(tone.reshape(-1, 3), 0, 255))
     # Sand has gathered around its foot, most of it on the side away from the wind.
     edge = places[:, 1]

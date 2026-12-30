@@ -1141,6 +1141,7 @@ def street():
 def surroundings():
     """What can be seen behind the barriers. The sun comes from the south west, so nothing tall stands there."""
     mesh.group = "far"
+    out.seam(*SIZE)
     # Upper part of the turbine hall
     low, high = np.array((-HALL, 6.9, -56.0)), np.array((HALL, 13.5, -32.55))
     mesh.box(low, high, CLADDING, (176, 192, 200), 0, 3, skip=("-y",))
