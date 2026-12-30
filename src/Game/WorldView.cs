@@ -234,7 +234,7 @@ public sealed partial class WorldView : Node3D
             yield return LoadStep.Next;
         }
 
-        m_Breaks = new WallBreaks(map, model.Walls, model.Surfaces, id => assets.Wall(id, map.Light.Wet));
+        m_Breaks = new WallBreaks(map, model.Walls, model.Surfaces, id => assets.Wall(id, map.Light.Wet), assets.BrickTones);
         m_Map.AddChild(m_Breaks);
         job.Finish(WeightOfModel);
         yield return LoadStep.Next;

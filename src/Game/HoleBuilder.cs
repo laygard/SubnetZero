@@ -17,7 +17,11 @@ internal sealed partial class HoleBuilder
     /// <param name="Broken">The inside of concrete.</param>
     /// <param name="Grain">Rough and bright, the color comes from the corners.</param>
     /// <param name="Crumbs">Small bits of brick in dust.</param>
-    public sealed record Materials(Material Concrete, Material Brick, Material Broken, Material Grain, Material Crumbs);
+    /// <param name="Tones">Colors of single bricks in the picture of the wall. Calculated by whoever needs them first.</param>
+    public sealed record Materials(Material Concrete, Material Brick, Material Broken, Material Grain, Material Crumbs, Lazy<Color[]> Tones);
+
+    /// <summary>Bare bricks get a little less light than a clean wall, in holes and wherever plaster came off.</summary>
+    public static readonly Color BareBrick = new(0.84f, 0.8f, 0.78f);
 
     /// <summary>What the outside of a wall is covered with.</summary>
     public sealed record Paint(Material Material, Color Tint);
@@ -321,6 +325,9 @@ internal sealed partial class HoleBuilder
         }
     }
 
+    /// <summary>One brick without the joints around it.</summary>
+    private const float Joint = 0.011f, Brick = (Breach.HalfBrick * 2) - Joint, Course = Breach.CourseHeight - Joint;
+
     private void AddBricks()
     {
         Material bricks = m_Materials.Brick;
@@ -330,7 +337,7 @@ internal sealed partial class HoleBuilder
             Vector3 outwards = Way(Vector2.Zero, side);
             foreach ((Vector2 a, Vector2 b, Vector2 c) in Between(m_Hole, m_Edge))
             {
-                AddTriangle(bricks, Deeper(a), Deeper(b), Deeper(c), outwards, new Color(0.84f, 0.8f, 0.78f));
+                AddTriangle(bricks, Deeper(a), Deeper(b), Deeper(c), outwards, BareBrick);
             }
 
             // Two layers of plaster: the painted one breaks first, the coarse one below it holds a little longer.
@@ -388,7 +395,7 @@ internal sealed partial class HoleBuilder
                     float side = Mathf.Sign(a.X - m_Hole.Middle.X);
                     float loose = m_Random.NextSingle();
                     float over = loose < 0.18f ? -0.03f : loose > 0.75f ? 0.045f + (m_Random.NextSingle() * 0.05f) : m_Random.NextSingle() * 0.03f;
-                    Brick(new Vector2(a.X + (side * ((0.24f / 2) - over)), middle.Y), depth, new Vector3(0.24f, Mathf.Abs(a.Y - b.Y) - 0.011f, deep), 0.05f);
+                    Lay(new Vector2(a.X + (side * ((Brick / 2) - over)), middle.Y), depth, new Vector3(Brick, Mathf.Abs(a.Y - b.Y) - Joint, deep), 0.05f);
                 }
                 else
                 {
@@ -402,13 +409,13 @@ internal sealed partial class HoleBuilder
                         }
 
                         float x = Mathf.Lerp(a.X, b.X, (part + 0.5f) / count);
-                        Brick(new Vector2(x, middle.Y + (side * (0.036f - (m_Random.NextSingle() * 0.022f)))), depth, new Vector3((Mathf.Abs(a.X - b.X) / count) - 0.011f, 0.072f, deep), 0.07f);
+                        Lay(new Vector2(x, middle.Y + (side * ((Course / 2) - (m_Random.NextSingle() * 0.022f)))), depth, new Vector3((Mathf.Abs(a.X - b.X) / count) - Joint, Course, deep), 0.07f);
                     }
                 }
             }
         }
 
-        void Brick(Vector2 point, float depth, Vector3 size, float turn)
+        void Lay(Vector2 point, float depth, Vector3 size, float turn)
         {
             Basis wall = new(Way(Vector2.Right, 0), Way(new Vector2(0, 1), 0), Way(Vector2.Zero, 1));
             AddBody(BrokenBrick(size, 0, m_Random.Next(1, 4)), At(point, depth), wall * Basis.FromEuler(new Vector3(Loose(turn), Loose(turn), Loose(turn))), 0.0035f, 0.12f, BrickLook(0.3f));
@@ -452,9 +459,12 @@ internal sealed partial class HoleBuilder
             Vector2 way = (m_Edge.Middle - middle).Normalized();
             float length = Mathf.Min(root[0].DistanceTo(root[^1]) * (0.5f + (0.9f * m_Random.NextSingle())), m_Standing ? 0.55f : 0.2f);
             // The sheet in front has to pass through the wall, the other one can fold back completely.
-            float bend = side == (int)m_Away ? 1.0f + (m_Random.NextSingle() * 1.7f) : 1.15f + (m_Random.NextSingle() * 0.4f);
+            float bend = side == (int)m_Away ? 0.6f + (m_Random.NextSingle() * 1.35f) : 1.0f + (m_Random.NextSingle() * 0.45f);
             float tip = (m_Random.NextSingle() - 0.5f) * 1.1f, blunt = m_Random.NextSingle() * 0.3f, taper = 0.8f + (m_Random.NextSingle() * 1.4f), twist = Loose(0.5f);
             var seed = new Vector3(m_Random.NextSingle(), m_Random.NextSingle(), m_Random.NextSingle()) * 70;
+            // Sheet metal folds along straight lines and stays flat between them.
+            float fold = 0.08f + (0.2f * m_Random.NextSingle()), second = 0.5f + (0.3f * m_Random.NextSingle()), ridge = 0.25f + (0.5f * m_Random.NextSingle()), sharp = 0.1f + (0.22f * m_Random.NextSingle());
+            float Turn(float share) => bend * (share < fold ? 0.4f : share < second ? 0.85f : 1.15f);
             const int steps = 11, columns = 10;
             var places = new Vector3[columns + 1, steps + 1];
             Vector2 offset = Vector2.Zero;
@@ -471,14 +481,13 @@ internal sealed partial class HoleBuilder
                     float teeth = 0.13f * Mathf.Min(share * 4, 1) * Fracture.Noise(new Vector3(share * 9, at < 0.5f ? 0 : 20, 0) + seed);
                     float narrow = Mathf.Max(0.02f, Mathf.Lerp(1, blunt, Mathf.Pow(share, taper)) + (teeth * (1 - (0.5f * share))));
                     float shorter = 1 - (0.3f * share * Mathf.Abs(Fracture.Noise(new Vector3(at * 5, 40, 0) + seed)));
-                    // Metal never bends evenly: sharp creases along it and dents everywhere.
                     float free = Mathf.Min(share * 2.5f, 1);
-                    float crease = (0.03f * (0.5f - Fracture.Ridges(new Vector3(at * 3.1f, share * 0.8f, 9) + seed))) + (0.014f * Fracture.Noise(new Vector3(at * 6, share * 6, 5) + seed));
+                    float crease = (sharp * across.Length() * (0.25f - Mathf.Abs(at - ridge)) * narrow);
                     Vector2 flat = middle + ((start - middle) * narrow) + (across * tip * share * 0.5f) + (offset * shorter);
-                    places[column, step] = At(ToFloor(flat), Face(side, start) + (depth * shorter) + (free * ((crease * m_Breach.HalfSize.X) + (twist * share * (at - 0.5f) * narrow * across.Length()))));
+                    places[column, step] = At(ToFloor(flat), Face(side, start) + (depth * shorter) + (free * (crease + (twist * share * (at - 0.5f) * narrow * across.Length()))));
                 }
 
-                float angle = bend * Mathf.Min(0.3f + (0.8f * share), 1);
+                float angle = Turn(share);
                 offset += way * Mathf.Cos(angle) * length / steps;
                 depth += m_Away * Mathf.Sin(angle) * length / steps;
             }
@@ -486,7 +495,7 @@ internal sealed partial class HoleBuilder
             for (int step = 0; step < steps; step++)
             {
                 float share = step / (float)steps, next = (step + 1f) / steps;
-                float turned = bend * Mathf.Min(0.3f + (0.8f * next), 1);
+                float turned = Turn(share);
                 // What was the outside of the wall keeps its paint and is burnt at the tip. The other face is bare.
                 Vector3 painted = Way(-way * m_Away * Mathf.Sin(turned) * side, side * Mathf.Cos(turned));
                 for (int column = 0; column < columns; column++)
@@ -496,8 +505,8 @@ internal sealed partial class HoleBuilder
                         (Vector3 Place, Vector3 Normal) a = Corner(column, step), b = Corner(column + 1, step), c = Corner(column + 1, step + 1), d = Corner(column, step + 1);
                         Material material = front ? m_Skin?.Material ?? m_Steel : m_Bare;
                         Color low = front ? Burnt(share) : Bare(share), high = front ? Burnt(next) : Bare(next);
-                        AddSmooth(material, a, b, c, low, low, high);
-                        AddSmooth(material, a, c, d, low, high, high);
+                        AddStiff(material, a, b, c, low, low, high);
+                        AddStiff(material, a, c, d, low, high, high);
 
                         (Vector3, Vector3) Corner(int x, int y)
                         {
@@ -748,8 +757,10 @@ internal sealed partial class HoleBuilder
 
     private Color BrickTone()
     {
-        float tone = 0.6f + (m_Random.NextSingle() * 0.42f);
-        return (m_Random.NextSingle() < 0.1f ? Grey(0.3f * tone, 0.04f) : new Color(0.43f * tone, 0.17f * tone, 0.105f * tone)) with { A = 1 };
+        // The grain that lies on every piece is a grey picture and takes away a third of the light.
+        const float grain = 0.66f;
+        Color[] tones = m_Materials.Tones.Value;
+        return (tones[m_Random.Next(tones.Length)] * BareBrick * ((0.94f + Loose(0.12f)) / grain)) with { A = 1 };
     }
 
     private Color Fresh()
@@ -843,6 +854,19 @@ internal sealed partial class HoleBuilder
         }
 
         Add(material, a, b, c, first, second, third);
+    }
+
+    /// <summary>Nearly flat, with only a little of the round light, so that every fold is a visible edge.</summary>
+    private void AddStiff(Material material, (Vector3 Place, Vector3 Normal) a, (Vector3 Place, Vector3 Normal) b, (Vector3 Place, Vector3 Normal) c, Color first, Color second, Color third)
+    {
+        Vector3 flat = (b.Place - a.Place).Cross(c.Place - a.Place);
+        if (flat.LengthSquared() < 1e-14f)
+        {
+            return;
+        }
+
+        flat = flat.Normalized() * (flat.Dot(a.Normal + b.Normal + c.Normal) < 0 ? -5 : 5);
+        AddSmooth(material, (a.Place, (a.Normal + flat).Normalized()), (b.Place, (b.Normal + flat).Normalized()), (c.Place, (c.Normal + flat).Normalized()), first, second, third);
     }
 
     private void Add(Material material, (Vector3 Place, Vector3 Normal) a, (Vector3 Place, Vector3 Normal) b, (Vector3 Place, Vector3 Normal) c, Color first, Color second, Color third)

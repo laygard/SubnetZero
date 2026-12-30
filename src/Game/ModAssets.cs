@@ -136,6 +136,44 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
     /// <summary>A sound of a weapon such as "reload", or null if it has none.</summary>
     public AudioStream? SoundOf(Weapon weapon, string name) => AnyOf(weapon.Sounds.GetValueOrDefault(name));
 
+    /// <summary>The bricks inside of every wall, whether a hole or missing plaster shows them.</summary>
+    private const string Bricks = "base:brick";
+
+    /// <summary>Colors of single bricks of the wall, so that loose ones look as if they came out of it. The first one who asks reads the picture, better not the main thread.</summary>
+    public Lazy<Color[]> BrickTones => m_BrickTones ??= new(ReadBrickTones);
+
+    private Lazy<Color[]>? m_BrickTones;
+
+    private Color[] ReadBrickTones()
+    {
+        MaterialInfo info = content.Materials.GetValueOrDefault(Bricks) ?? new MaterialInfo();
+        if (info.Albedo is null || ReadImage(info.Albedo) is not Image image || (image.IsCompressed() && image.Decompress() != Error.Ok))
+        {
+            return [Color.FromString(info.Color ?? "#79493a", Colors.Gray).SrgbToLinear()];
+        }
+
+        const int count = 7;
+        List<Color> result = [];
+        for (int row = 0; row < count; row++)
+        {
+            for (int column = 0; column < count; column++)
+            {
+                // The middle of a brick, every second layer is moved by half of one.
+                Vector2 middle = new(((column * 2) + 1 + (row % 2)) * Breach.HalfBrick, (row + 0.5f) * Breach.CourseHeight);
+                Color sum = new(0, 0, 0, 0);
+                for (int i = 0; i < 25; i++)
+                {
+                    Vector2 place = (middle + new Vector2(((i % 5) - 2) * 0.03f, ((i / 5) - 2) * 0.008f)) / Mathf.Max(info.Meters, 0.01f);
+                    sum += image.GetPixel((int)(Mathf.PosMod(place.X, 1) * (image.GetWidth() - 1)), (int)(Mathf.PosMod(place.Y, 1) * (image.GetHeight() - 1))).SrgbToLinear();
+                }
+
+                result.Add((sum / 25) with { A = 1 });
+            }
+        }
+
+        return [.. result];
+    }
+
     /// <summary>Material for surfaces of the map. The texture is projected from outside, so boxes need no texture coordinates.</summary>
     public StandardMaterial3D Surface(string id)
     {
@@ -170,6 +208,7 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
     public IEnumerable<LoadStep> UseMapMaterials(Node3D model, float wet)
     {
         var foliage = new Dictionary<string, ShaderMaterial>();
+        ShaderMaterial? worn = null;
         foreach ((MeshInstance3D mesh, int index, string name, StandardMaterial3D? original) in SurfacesIn(model))
         {
             if (content.Materials.ContainsKey(name))
@@ -179,6 +218,10 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
             else if (name == WaterSurface.Name)
             {
                 mesh.SetSurfaceOverrideMaterial(index, Water.Material);
+            }
+            else if (name == PaintedSurface.Name && original is not null)
+            {
+                mesh.SetSurfaceOverrideMaterial(index, worn ??= PaintedSurface.Create(original, Surface(Bricks), m_Stains));
             }
             else if (Foliage.Knows(name))
             {
@@ -483,6 +526,21 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
 
     private Texture2D? ReadTexture(string reference)
     {
+        if (ReadImage(reference) is not Image image)
+        {
+            return null;
+        }
+
+        if (!image.IsCompressed() && !image.HasMipmaps())
+        {
+            image.GenerateMipmaps();
+        }
+
+        return ImageTexture.CreateFromImage(image);
+    }
+
+    private Image? ReadImage(string reference)
+    {
         var image = new Image();
         Error error = Read(reference) is not byte[] data ? Error.FileCantRead : Path.GetExtension(reference) switch
         {
@@ -497,12 +555,7 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
             return null;
         }
 
-        if (!image.IsCompressed() && !image.HasMipmaps())
-        {
-            image.GenerateMipmaps();
-        }
-
-        return ImageTexture.CreateFromImage(image);
+        return image;
     }
 
     /// <summary>Touches nothing that is shared, so it may run in the background.</summary>

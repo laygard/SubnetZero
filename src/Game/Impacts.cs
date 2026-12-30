@@ -221,7 +221,7 @@ public sealed partial class Impacts : Node3D
             m_Ring.Play(middle + (Vector3.Down * 0.5f), -direction);
         }
 
-        Litter(middle + (direction * 0.5f), 1.4f, open ? 14 : 5, kind == SurfaceKind.Wood ? new Vector3(0.03f, 0.02f, 0.2f) : Vector3.One * 0.07f, color);
+        Litter(middle + (direction * 0.5f), 1.4f, open ? 14 : 5, kind == SurfaceKind.Wood ? new Vector3(0.03f, 0.02f, 0.2f) : Vector3.One * 0.07f, color * 0.72f);
     }
 
     public void Clear()

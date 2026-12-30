@@ -773,6 +773,24 @@
     {"center": [0, 18.5, -18.5], "size": [36, 43, 1], "material": "base:wall", "visible": false},
     {"center": [0, 18.5, 18.5], "size": [36, 43, 1], "material": "base:wall", "visible": false}
   ],
+  "breaches": [
+    { "kind": "concrete", "center": [0, 1.2, -6.8], "size": [0.5, 2.4, 2.4] },
+    { "kind": "concrete", "center": [0, 1.2, 6.8], "size": [0.5, 2.4, 2.4] },
+    { "kind": "concrete", "center": [10.8, 1.15, 0], "size": [0.5, 2.3, 2.4] },
+    { "kind": "concrete", "center": [-10.8, 1.15, 0], "size": [0.5, 2.3, 2.4] },
+    { "kind": "brick", "center": [8.35, 6.2, -13.1], "size": [0.3, 2.4, 2.4] },
+    { "kind": "brick", "center": [-8.35, 6.2, 13.1], "size": [0.3, 2.4, 2.4] },
+    { "kind": "brick", "center": [-8.35, 11.2, -11.5], "size": [0.3, 2.4, 2.4] },
+    { "kind": "brick", "center": [8.35, 11.2, 11.5], "size": [0.3, 2.4, 2.4] },
+    { "kind": "brick", "center": [-8.35, 21.2, -13.3], "size": [0.3, 2.4, 2.4] },
+    { "kind": "brick", "center": [8.35, 21.2, 9.7], "size": [0.3, 2.4, 2] },
+    { "kind": "concrete", "center": [12.5, 4.8, -12], "size": [2.2, 0.4, 2.2] },
+    { "kind": "concrete", "center": [-12.5, 4.8, 12], "size": [2.2, 0.4, 2.2] },
+    { "kind": "concrete", "center": [5, 14.8, -9.2], "size": [2.2, 0.4, 2.2] },
+    { "kind": "concrete", "center": [-5, 14.8, 9.2], "size": [2.2, 0.4, 2.2] },
+    { "kind": "concrete", "center": [15, 24.8, 12.6], "size": [2.2, 0.4, 2.2] },
+    { "kind": "concrete", "center": [-15, 24.8, -12.6], "size": [2.2, 0.4, 2.2] }
+  ],
   "spawns": [
     {"position": [-16.6, 0, -3.3], "yaw": 270, "group": "attack"},
     {"position": [16.6, 0, 3.3], "yaw": 90, "group": "defend"},

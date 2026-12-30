@@ -20,6 +20,11 @@ public static class WallCutter
     /// <summary>Paint, plinths and pipes on the wall fall together with it.</summary>
     public const float Margin = 0.09f;
 
+    /// <summary>Beams that carry a ceiling hang further down. Nobody could fall past them.</summary>
+    private const float BeamMargin = 0.16f;
+
+    private static float DepthOf(Breach breach) => breach.HalfDepth + (breach.IsCeiling ? BeamMargin : Margin);
+
     /// <summary>One corner of a triangle, in the space of the map.</summary>
     internal readonly record struct Corner(Vector3 Place, Vector3 Normal, Vector4 Tangent, Color Color, Vector2 Uv)
     {
@@ -87,7 +92,7 @@ public static class WallCutter
 
     private static Godot.Aabb BoundsOf(Breach breach, WallLine[] lines)
     {
-        float depth = breach.HalfDepth + Margin;
+        float depth = DepthOf(breach);
         var result = new Godot.Aabb(ToMap(breach, lines[^1].Points[0], -depth), Vector3.Zero);
         foreach (Vector2 point in lines[^1].Points)
         {
@@ -269,7 +274,7 @@ public static class WallCutter
     /// <summary>Divides a polygon into what is outside of the hole and the rings inside of it. Returns false if nothing is inside.</summary>
     private static bool Split(Breach breach, WallLine[] lines, List<Corner> polygon, List<List<Corner>> outside, Action<int, List<Corner>> inside)
     {
-        float depth = breach.HalfDepth + Margin;
+        float depth = DepthOf(breach);
         List<List<Corner>> rest = [];
         List<Corner> between = polygon;
         foreach (float side in new[] { -1f, 1f })

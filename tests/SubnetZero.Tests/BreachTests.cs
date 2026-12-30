@@ -231,6 +231,55 @@ internal static class BreachTests
         }
     }
 
+    /// <summary>Holes open new ways, but none of them ends in the air, above all not above the deep shaft of the tower.</summary>
+    [Test]
+    public static void WaysThroughHolesAlwaysHaveGroundBelow()
+    {
+        foreach (string id in new[] { "base:pegelturm", "base:borgo" })
+        {
+            GameMap whole = TestMatch.BaseContent.Maps[id];
+            GameMap open = whole.WithStages([.. whole.Breaches.Select(_ => (byte)2)]);
+            NavGrid grid = new(open), before = new(whole);
+            int through = 0;
+            foreach (Breach breach in whole.Breaches)
+            {
+                Vector3 way = Vector3.Zero;
+                way[breach.Axis] = 1;
+                Vector3 side = way * (breach.HalfDepth + (breach.IsCeiling ? 1 : 1.6f));
+                Vector3 feet = breach.IsCeiling ? breach.Center : breach.Center with { Y = breach.Bounds.Min.Y };
+                foreach (SpawnPoint spawn in whole.Spawns)
+                {
+                    Follow(grid.FindPath(spawn.Position, feet + side));
+                    Follow(grid.FindPath(feet - side, spawn.Position));
+                }
+
+                if (!breach.IsCeiling && grid.FindPath(feet - side, feet + side) is List<Vector3> direct)
+                {
+                    Follow(direct);
+                    through += Length(direct) < Length(before.FindPath(feet - side, feet + side) ?? [Vector3.Zero, new Vector3(1000, 0, 0)]) - 1 ? 1 : 0;
+                }
+            }
+
+            Check.That(through > whole.Breaches.Count(breach => !breach.IsCeiling) / 2, $"{id}: {through} holes are a shorter way");
+
+            void Follow(List<Vector3>? path)
+            {
+                for (int i = 1; i < (path?.Count ?? 0); i++)
+                {
+                    Vector3 step = path![i] - path[i - 1];
+                    for (float share = 0; share <= 1; share += 0.2f / MathF.Max(step.Length(), 0.2f))
+                    {
+                        Vector3 place = path[i - 1] + (step * share) + new Vector3(0, 0.6f, 0);
+                        var body = new Vector3(PlayerState.HalfWidth, 0, PlayerState.HalfWidth);
+                        Check.That(!open.IsFree(new Aabb(place - body - new Vector3(0, 3.9f, 0), place + body)), $"{id}: ground below {place} on the way from {path[0]} to {path[^1]}");
+                    }
+                }
+            }
+        }
+
+        static float Length(List<Vector3> path) => path.Zip(path.Skip(1), Vector3.Distance).Sum();
+    }
+
     private static ModContent Content(string map)
     {
         using var mods = new TestMods();
