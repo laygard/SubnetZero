@@ -117,6 +117,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("cellar", new(22.6f, 1.65f, 10.8f), new(31.4f, 1, 4.6f)),
             ("cellar-rack", new(29.8f, 1.65f, 9.6f), new(24.6f, 1, 11.4f)),
             ("cellar-door", new(29.7f, 1.65f, 9.8f), new(29.4f, 1.6f, 14)),
+            ("passage-west", new(-4.6f, 3.25f, 9), new(-14, 3.1f, 10.1f)),
             ("passage", new(8.6f, 3.25f, 9), new(16, 3.1f, 10.1f)),
             ("parlour", new(23.6f, 6.45f, 12.6f), new(29.6f, 5.7f, 6.6f)),
             ("parlour-corner", new(27.4f, 6.45f, 5.4f), new(32.6f, 5.6f, 9.4f)),
