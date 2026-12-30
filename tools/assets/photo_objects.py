@@ -1,0 +1,132 @@
+"""Turns scanned plants and things from Poly Haven (CC0) into small models for the game.
+
+Usage: python -I photo_objects.py <folder with the unpacked models> <output folder> [name of Poly Haven ...]
+
+Every model of Poly Haven lies in a folder of its own name, as glTF with pictures of 1k. The scans have far more triangles than
+a small thing on the ground may cost, so they are reduced. The pictures of plants get the transparency that comes as a file of
+its own. The result has one node per variant, with the origin on the ground in the middle.
+The covered car needs its pictures of 2k, renamed to 1k.
+"""
+import os
+import sys
+import tempfile
+
+import bpy
+import numpy
+from PIL import Image
+
+# Name: (name in the game, triangles per variant, size of the pictures, plant, variants, tint)
+OBJECTS = {
+    "shrub_03": ("weed_shrub", 600, 512, True, None, (0.7, 0.88, 0.66)),
+    "dandelion_01": ("weed_dandelion", 450, 512, True, ("_c_", "_d_", "_e_"), (0.95, 1, 0.95)),
+    "nettle_plant": ("weed_nettle", 500, 512, True, ("medium_a", "medium_b", "tall_a", "tall_b"), (1.05, 1.1, 1)),
+    "utility_box_01": ("utility_box", 2200, 1024, False, None, None),
+    "concrete_road_barrier": ("road_barrier", 1800, 1024, False, None, None),
+    "covered_car": ("covered_car", 13000, 2048, False, None, None),
+}
+
+
+def picture(path, size, alpha=None, tint=(1, 1, 1)):
+    image = Image.open(path).convert("RGB").resize((size, size), Image.LANCZOS)
+    if alpha is None:
+        return image
+    # 16 bit per pixel, a plain conversion would make everything above 1/256 solid
+    mask = Image.fromarray((numpy.asarray(Image.open(alpha), float) / 257).astype("uint8")).resize((size, size), Image.LANCZOS)
+    # Behind the edge of a leaf the picture is black. Smaller pictures far away would mix that in, so the color of the leaves is spread.
+    color, weight = numpy.asarray(image, float) * tint, (numpy.asarray(mask, float) / 255)[..., None]
+    total, share = color * weight, weight
+    result, known = total.copy(), weight.copy()
+    for step in range(7):
+        for axis in (0, 1):
+            for way in (-1, 1):
+                total = total + numpy.roll(total, way * 2 ** step, axis)
+                share = share + numpy.roll(share, way * 2 ** step, axis)
+        gap = known < 0.05
+        fresh = numpy.where(share > 1e-4, total / numpy.maximum(share, 1e-4), 0)
+        result = numpy.where(gap & (share > 1e-4), fresh, result)
+        known = numpy.where(gap & (share > 1e-4), 1, known)
+        total, share = total / 4, share / 4
+    solid = weight >= 0.05
+    result = numpy.where(solid, color, result)
+    return Image.fromarray(numpy.dstack([result.clip(0, 255), weight[..., 0] * 255]).astype("uint8"), "RGBA")
+
+
+def material(source, name, size, plant, tint, folder):
+    def load(kind, file, data):
+        image = bpy.data.images.load(file)
+        image.colorspace_settings.name = "Non-Color" if data else "sRGB"
+        node = made.node_tree.nodes.new("ShaderNodeTexImage")
+        node.image = image
+        node.label = kind
+        return node
+
+    textures = os.path.join(source, "textures", os.path.basename(source))
+    made = bpy.data.materials.new("weeds" if plant else name)
+    made.use_nodes = True
+    links, shader = made.node_tree.links, made.node_tree.nodes["Principled BSDF"]
+    base = os.path.join(folder, name)
+    if plant:
+        picture(f"{textures}_diff_1k.jpg", size, f"{textures}_alpha_1k.png", tint).save(f"{base}.png")
+        color = load("color", f"{base}.png", False)
+        links.new(color.outputs["Color"], shader.inputs["Base Color"])
+        links.new(color.outputs["Alpha"], shader.inputs["Alpha"])
+        return made
+    for kind, data in (("diff", False), ("nor_gl", True), ("arm", True)):
+        picture(f"{textures}_{kind}_1k.jpg", size).save(f"{base}_{kind}.jpg", quality=90)
+    links.new(load("color", f"{base}_diff.jpg", False).outputs["Color"], shader.inputs["Base Color"])
+    split = made.node_tree.nodes.new("ShaderNodeSeparateColor")
+    links.new(load("orm", f"{base}_arm.jpg", True).outputs["Color"], split.inputs["Color"])
+    links.new(split.outputs["Green"], shader.inputs["Roughness"])
+    links.new(split.outputs["Blue"], shader.inputs["Metallic"])
+    bump = made.node_tree.nodes.new("ShaderNodeNormalMap")
+    links.new(load("normal", f"{base}_nor_gl.jpg", True).outputs["Color"], bump.inputs["Color"])
+    links.new(bump.outputs["Normal"], shader.inputs["Normal"])
+    return made
+
+
+def convert(source, out, name, triangles, size, plant, variants, tint):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    before = os.path.join(source, f"{os.path.basename(source)}_1k.gltf")
+    bpy.ops.import_scene.gltf(filepath=before)
+    with tempfile.TemporaryDirectory() as folder:
+        made = material(source, name, size, plant, tint, folder)
+        parts = sorted((thing for thing in bpy.data.objects if thing.type == "MESH"), key=lambda thing: thing.name)
+        kept = [part for part in parts if variants is None or any(variant in part.name for variant in variants)]
+        for part in parts:
+            if part not in kept:
+                bpy.data.objects.remove(part)
+        if name == "covered_car":
+            # Car and wheels are one thing, and each part stays where it is.
+            bpy.ops.object.select_all(action="DESELECT")
+            for part in kept:
+                part.select_set(True)
+            bpy.context.view_layer.objects.active = kept[0]
+            bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+            bpy.ops.object.join()
+            kept = kept[:1]
+        for index, part in enumerate(kept):
+            part.location = (0, 0, 0)
+            part.name = part.data.name = f"{name}_{index + 1}"
+            part.data.materials.clear()
+            part.data.materials.append(made)
+            bpy.context.view_layer.objects.active = part
+            count = sum(len(face.vertices) - 2 for face in part.data.polygons)
+            if count > triangles:
+                fewer = part.modifiers.new("fewer", "DECIMATE")
+                fewer.ratio = triangles / count
+                fewer.use_collapse_triangulate = True
+                bpy.ops.object.modifier_apply(modifier="fewer")
+            print(name, part.name, count, len(part.data.polygons), [round(side, 2) for side in part.dimensions])
+        bpy.ops.export_scene.gltf(filepath=os.path.join(out, f"{name}.glb"), export_format="GLB", export_yup=True, export_tangents=not plant, export_animations=False)
+
+
+def main():
+    source, out = sys.argv[1:3]
+    os.makedirs(out, exist_ok=True)
+    for original, values in OBJECTS.items():
+        if sys.argv[3:] and original not in sys.argv[3:]:
+            continue
+        convert(os.path.join(os.path.abspath(source), original), out, *values)
+
+
+main()

@@ -50,12 +50,28 @@ public sealed record MapZone(string Name, Aabb Bounds);
 /// <param name="Group">Optional name of a side, such as "attack". The mode decides who starts where.</param>
 public sealed record SpawnPoint(Vector3 Position, float Yaw, string Group = "");
 
+/// <summary>A picture laid on the ground, such as a hole in the road. Only for the eyes.</summary>
+/// <param name="Look">Name of a material with "sheet", its whole picture is shown.</param>
+/// <param name="Size">Width and length in meters.</param>
+public sealed record MapOverlay(string Look, Vector3 Position, Vector2 Size, float Yaw);
+
+/// <summary>
+/// A small thing that is only there for the eyes, such as weeds along a wall. It stops nobody and no bullet, cannot break, and scripts
+/// do not know of it. Everybody sees it, at every quality.
+/// </summary>
+/// <param name="Part">Name of one part of the model, or empty for the whole model.</param>
+public sealed record MapDetail(string Model, string Part, Vector3 Position, float Yaw, float Scale);
+
 /// <summary>
 /// Collision geometry and spawn points. Phase 1 maps consist of boxes only;
 /// the final format (glTF plus JSON markers) follows with the mod loader.
 /// </summary>
 public sealed class GameMap
 {
+    public const int MaxOverlays = 64;
+
+    public const int MaxDetails = 600;
+
     private GameMap(string id, IReadOnlyList<MapBox> boxes, IReadOnlyList<SpawnPoint> spawns, IReadOnlyList<MapZone> zones, IReadOnlyList<MapDecor> decor, string? model, string nameKey, MapLight light, WaterPlan? water)
     {
         Id = id;
@@ -223,6 +239,20 @@ public sealed class GameMap
     /// <summary>Only for the picture, it changes nothing in the game.</summary>
     public MapLight Light { get; }
 
+    /// <summary>
+    /// Only for the picture: draws a surface with another material than the one that the model and the boxes name. The original
+    /// still decides about steps, marks and what a bullet gets through.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> Looks { get; private init; } = new Dictionary<string, string>();
+
+    public IReadOnlyList<MapOverlay> Overlays { get; private init; } = [];
+
+    /// <summary>Small things for the eyes.</summary>
+    public IReadOnlyList<MapDetail> Details { get; private init; } = [];
+
+    /// <summary>The material that is drawn for the name of one.</summary>
+    public string LookOf(string material) => Looks.GetValueOrDefault(material, material);
+
     /// <summary>Heights of the storeys from low to high, for a plan of each one. Empty on maps that lie mostly on one level.</summary>
     public IReadOnlyList<float> Floors { get; private init; } = [];
 
@@ -295,9 +325,59 @@ public sealed class GameMap
         string? model = document.RootElement.TryGetProperty("model", out JsonElement file) ? file.GetString() : null;
         string nameKey = document.RootElement.TryGetProperty("nameKey", out JsonElement key) ? key.GetString() ?? id : id;
         MapLight light = document.RootElement.TryGetProperty("light", out JsonElement weather) ? MapLight.Read(id, weather) : new MapLight();
+        Dictionary<string, string> looks = [];
+        if (document.RootElement.TryGetProperty("looks", out JsonElement others))
+        {
+            foreach (JsonProperty entry in others.EnumerateObject())
+            {
+                looks[entry.Name] = entry.Value.GetString() ?? entry.Name;
+            }
+        }
+
+        List<MapOverlay> overlays = [];
+        if (document.RootElement.TryGetProperty("overlays", out JsonElement pictures))
+        {
+            foreach (JsonElement picture in pictures.EnumerateArray())
+            {
+                JsonElement size = picture.GetProperty("size");
+                float degrees = picture.TryGetProperty("yaw", out JsonElement yaw) ? yaw.GetSingle() : 0;
+                overlays.Add(new MapOverlay(picture.GetProperty("look").GetString() ?? "", ReadVector(picture.GetProperty("position")), new Vector2(size[0].GetSingle(), size[1].GetSingle()), degrees * MathF.PI / 180f));
+            }
+
+            if (overlays.Count > MaxOverlays)
+            {
+                throw new InvalidDataException($"Map '{id}' has {overlays.Count} overlays. {MaxOverlays} are possible.");
+            }
+        }
+
+        List<MapDetail> details = [];
+        if (document.RootElement.TryGetProperty("details", out JsonElement small))
+        {
+            foreach (JsonElement detail in small.EnumerateArray())
+            {
+                float degrees = detail.TryGetProperty("yaw", out JsonElement yaw) ? yaw.GetSingle() : 0;
+                float scale = detail.TryGetProperty("scale", out JsonElement size) ? size.GetSingle() : 1;
+                string part = detail.TryGetProperty("part", out JsonElement name) ? name.GetString() ?? "" : "";
+                if (!(scale is >= 0.1f and <= 10))
+                {
+                    throw new InvalidDataException($"Map '{id}': 'scale' of a detail must be between 0.1 and 10.");
+                }
+
+                details.Add(new MapDetail(detail.GetProperty("model").GetString() ?? "", part, ReadVector(detail.GetProperty("position")), degrees * MathF.PI / 180f, scale));
+            }
+
+            if (details.Count > MaxDetails)
+            {
+                throw new InvalidDataException($"Map '{id}' has {details.Count} details. {MaxDetails} are possible.");
+            }
+        }
+
         WaterPlan? water = document.RootElement.TryGetProperty("water", out JsonElement flood) ? WaterPlan.Read(id, flood) : null;
         return new GameMap(id, boxes, spawns, zones, decor, model, nameKey, light, water)
         {
+            Looks = looks,
+            Overlays = overlays,
+            Details = details,
             Breaches = ReadBreaches(id, document.RootElement),
             Scenery = ReadThings(document.RootElement, "scenery"),
             Floors = document.RootElement.TryGetProperty("floors", out JsonElement floors) ? [.. floors.EnumerateArray().Select(floor => floor.GetSingle()).Order()] : [],
@@ -402,6 +482,7 @@ public sealed class GameMap
         (Id, Boxes, Spawns, Zones, Decor, Model, NameKey, Light) = (original.Id, boxes, original.Spawns, original.Zones, original.Decor, original.Model, original.NameKey, original.Light);
         (EdgeMin, EdgeMax, Fixtures, Breaches) = (original.EdgeMin, original.EdgeMax, original.Fixtures, original.Breaches);
         (Water, Floors, Scenery) = (original.Water, original.Floors, original.Scenery);
+        (Looks, Overlays, Details) = (original.Looks, original.Overlays, original.Details);
         (m_Original, Stages, m_Panes, m_Outskirts) = (original, stages, original.m_Panes, original.m_Outskirts);
     }
 
@@ -409,7 +490,7 @@ public sealed class GameMap
     /// <param name="find">Boards and density of a material.</param>
     public GameMap WithMaterials(Func<string, (float Boards, float Density)> find) =>
         new(Id, [.. Boxes.Select(box => box.Build == BoxBuild.Wall && find(box.Material) is (float boards, float density) ? box with { Boards = boards, Density = density } : box)],
-            Spawns, Zones, Decor, Model, NameKey, Light, Water) { Fixtures = Fixtures, Floors = Floors, Breaches = Breaches, Scenery = Scenery };
+            Spawns, Zones, Decor, Model, NameKey, Light, Water) { Fixtures = Fixtures, Looks = Looks, Overlays = Overlays, Details = Details, Floors = Floors, Breaches = Breaches, Scenery = Scenery };
 
     /// <summary>
     /// Decoration with solid parts becomes a piece of the map: it moves to the fixtures, its parts to the boxes and its panes
@@ -461,7 +542,7 @@ public sealed class GameMap
             throw new InvalidDataException($"Map '{Id}' has too much decoration together with the windows of its vehicles. {DecorField.MaxPieces} pieces are possible.");
         }
 
-        return new GameMap(Id, boxes, Spawns, Zones, [.. decor, .. panes], Model, NameKey, Light, Water) { Fixtures = fixtures, Floors = Floors, Breaches = Breaches, Scenery = Scenery };
+        return new GameMap(Id, boxes, Spawns, Zones, [.. decor, .. panes], Model, NameKey, Light, Water) { Fixtures = fixtures, Looks = Looks, Overlays = Overlays, Details = Details, Floors = Floors, Breaches = Breaches, Scenery = Scenery };
     }
 
     public bool IsFree(in Aabb bounds)

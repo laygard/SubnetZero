@@ -1,0 +1,8 @@
+{
+  "id": "base:stucco_photo",
+  "albedo": "assets/textures/stucco_photo_albedo.ktx2",
+  "normal": "assets/textures/stucco_photo_normal.ktx2",
+  "orm": "assets/textures/stucco_photo_orm.ktx2",
+  "scatter": true,
+  "meters": 2.0
+}

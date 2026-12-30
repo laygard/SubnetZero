@@ -1,0 +1,9 @@
+{
+  "id": "base:sand_photo",
+  "surface": "sand",
+  "albedo": "assets/textures/sand_photo_albedo.ktx2",
+  "normal": "assets/textures/sand_photo_normal.ktx2",
+  "orm": "assets/textures/sand_photo_orm.ktx2",
+  "scatter": true,
+  "meters": 2.1
+}

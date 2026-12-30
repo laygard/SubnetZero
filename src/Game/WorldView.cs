@@ -31,6 +31,9 @@ public sealed partial class WorldView : Node3D
     public const uint ViewLayer = 4;
     private const uint AllLayers = 0xFFFFF;
 
+    /// <summary>What pictures on the ground may color: all but the own hands and weapon.</summary>
+    public const uint OverlayLayers = AllLayers & ~ViewLayer;
+
     /// <summary>The message about a death can come a moment later than the picture of it.</summary>
     private const float DeathPatience = 0.25f;
     private const double HitMemory = 0.6;
@@ -165,7 +168,7 @@ public sealed partial class WorldView : Node3D
     public static double WeightOf(GameMap map) => (map.Boxes.Count(box => box.Visible) * WeightPerBox) + WeightOfModel;
 
     /// <summary>Replaces the old map, one step after the other.</summary>
-    /// <param name="quality">0 = low, 1 = medium, 2 = high. Only changes effects, never what can be seen.</param>
+    /// <param name="quality">0 = low, 1 = medium, 2 = high, 3 = ultra. Only changes effects, never what can be seen.</param>
     public IEnumerable<LoadStep> Build(GameMap map, ModAssets assets, ModAssets.MapModel model, int quality, LoadingJob job)
     {
         m_Assets = assets;
@@ -203,7 +206,7 @@ public sealed partial class WorldView : Node3D
             {
                 Mesh = new BoxMesh { Size = max - min },
                 Position = (min + max) / 2f,
-                MaterialOverride = assets.Wall(box.Material, map.Light.Wet),
+                MaterialOverride = assets.Wall(map.LookOf(box.Material), map.Light.Wet),
                 GIMode = GeometryInstance3D.GIModeEnum.Static,
             });
             job.Finish(WeightPerBox);
@@ -216,7 +219,7 @@ public sealed partial class WorldView : Node3D
         BuildFlood(map, assets, model.Surfaces);
         if (model.Root is Node3D root)
         {
-            foreach (LoadStep step in assets.UseMapMaterials(root, map.Light.Wet))
+            foreach (LoadStep step in assets.UseMapMaterials(root, map))
             {
                 yield return step;
             }
@@ -230,13 +233,33 @@ public sealed partial class WorldView : Node3D
             m_Map.AddChild(root);
         }
 
+        foreach (MapOverlay overlay in WorldSurface.IsPossible ? map.Overlays : [])
+        {
+            m_Map.AddChild(assets.Overlay(overlay));
+        }
+
+        const int detailsPerStep = 40;
+        for (int i = 0; i < map.Details.Count; i++)
+        {
+            // The same at every quality, a plant must not hide anybody for some players only.
+            if (assets.Detail(map.Details[i]) is Node3D detail)
+            {
+                m_Map.AddChild(detail);
+            }
+
+            if (i % detailsPerStep == detailsPerStep - 1)
+            {
+                yield return LoadStep.Next;
+            }
+        }
+
         foreach (string sound in m_BreakLooks.Values.SelectMany(look => BreakSounds(look.Sound)))
         {
             assets.Sound(sound);
             yield return LoadStep.Next;
         }
 
-        m_Breaks = new WallBreaks(map, model.Walls, model.Surfaces, id => assets.Wall(id, map.Light.Wet));
+        m_Breaks = new WallBreaks(map, model.Walls, model.Surfaces, id => assets.Wall(map.LookOf(id), map.Light.Wet));
         m_Map.AddChild(m_Breaks);
         AddGlass(map, model);
         job.Finish(WeightOfModel);
@@ -360,7 +383,8 @@ public sealed partial class WorldView : Node3D
         // A closed sky makes soft shadows.
         m_Sun.LightAngularDistance = 0.3f + (light.Clouds * 0.5f);
         Color haze = Read(light.HazeColor);
-        m_Environment.Sky = CloudySky.Create(Read(light.ZenithColor), Read(light.HorizonColor), light.Clouds);
+        Texture2D? photo = light.Sky is null ? null : m_Assets!.Picture(light.Sky);
+        m_Environment.Sky = photo is null ? CloudySky.Create(Read(light.ZenithColor), Read(light.HorizonColor), light.Clouds) : PhotoSky.Create(photo, light.SunYaw, light.SunHeight, haze, light.SkyLight);
         m_Environment.AmbientLightColor = new Color(0.72f, 0.7f, 0.66f).Lerp(Read(light.HorizonColor), 0.25f);
         m_Environment.AmbientLightEnergy = light.Ambient;
         m_Environment.FogLightColor = haze;
@@ -378,7 +402,7 @@ public sealed partial class WorldView : Node3D
             m_Film.Visible = quality >= 1;
             RenderingServer.DirectionalSoftShadowFilterSetQuality(quality switch
             {
-                0 => RenderingServer.ShadowQuality.SoftVeryLow, 1 => RenderingServer.ShadowQuality.SoftMedium, _ => RenderingServer.ShadowQuality.SoftHigh,
+                0 => RenderingServer.ShadowQuality.SoftVeryLow, 1 => RenderingServer.ShadowQuality.SoftMedium, 2 => RenderingServer.ShadowQuality.SoftHigh, _ => RenderingServer.ShadowQuality.SoftUltra,
             });
             m_Environment.SsaoEnabled = quality >= 1;
             m_Environment.GlowEnabled = quality >= 1;
@@ -388,13 +412,30 @@ public sealed partial class WorldView : Node3D
             m_Environment.SsrEnabled = quality >= 2;
             m_Environment.VolumetricFogEnabled = quality >= 2;
             SetShadows(quality);
+            SetFineness(quality >= 3);
             if (GetViewport() is Viewport viewport)
             {
                 viewport.ScreenSpaceAA = quality == 0 ? Viewport.ScreenSpaceAAEnum.Disabled : Viewport.ScreenSpaceAAEnum.Smaa;
+                viewport.AnisotropicFilteringLevel = quality >= 3 ? Viewport.AnisotropicFiltering.Anisotropy16X : Viewport.AnisotropicFiltering.Anisotropy4X;
                 viewport.UseDebanding = quality >= 1;
                 viewport.Msaa3D = quality switch { 0 => Viewport.Msaa.Disabled, 1 => Viewport.Msaa.Msaa2X, _ => Viewport.Msaa.Msaa4X };
             }
         }
+    }
+
+    /// <summary>
+    /// What only the highest level has: reflections, corners and bounced light in full resolution and with more rays. The same light as
+    /// on the level below, only cleaner, so nobody sees more with it. The other values are the usual ones of Godot.
+    /// </summary>
+    private void SetFineness(bool ultra)
+    {
+        RenderingServer.EnvironmentSetSsrHalfSize(!ultra);
+        m_Environment!.SsrMaxSteps = ultra ? 128 : 48;
+        RenderingServer.EnvironmentSetSsaoQuality(ultra ? RenderingServer.EnvironmentSsaoQuality.High : RenderingServer.EnvironmentSsaoQuality.Medium, !ultra, 0.5f, 2, 50, 300);
+        RenderingServer.EnvironmentSetSsilQuality(ultra ? RenderingServer.EnvironmentSsilQuality.High : RenderingServer.EnvironmentSsilQuality.Medium, !ultra, 0.5f, 4, 50, 300);
+        RenderingServer.EnvironmentSetSdfgiRayCount(ultra ? RenderingServer.EnvironmentSdfgiRayCount.Count64 : RenderingServer.EnvironmentSdfgiRayCount.Count16);
+        // Finer pictures of the fog between the camera and the end of it
+        RenderingServer.EnvironmentSetVolumetricFogVolumeSize(ultra ? 128 : 64, ultra ? 96 : 64);
     }
 
     /// <summary>

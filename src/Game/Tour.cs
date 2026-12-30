@@ -76,7 +76,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
         ["freight_yard"] =
         [
             ("overview", new(33, 28, 46), new(-3, 0, -2)),
-            ("ramp", new(20.4f, 1.65f, 4.4f), new(29, 2, -14)),
+            ("ramp", new(23.4f, 1.65f, 0.6f), new(28.6f, 2.2f, -14)),
             ("tracks", new(32.7f, 1.65f, 28), new(30.4f, 2, 0)),
             ("yard", new(9.8f, 1.65f, 17.6f), new(-6, 2.2f, -4)),
             ("store", new(-17.6f, 1.65f, -18.4f), new(-33, 2, -7)),
@@ -91,7 +91,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("market", new(-29.6f, 1.65f, 25), new(-29, 4, 8)),
             ("well", new(-3.6f, 3.25f, 3.2f), new(5, 3, -6)),
             ("palace", new(16.4f, 3.25f, 0.6f), new(28, 3.6f, -16)),
-            ("cellar", new(18.2f, 3.25f, 9.4f), new(31, 0.9f, 5)),
+            ("cellar", new(22.6f, 1.65f, 10.8f), new(31.4f, 1, 4.6f)),
             ("valley", new(6, 1.65f, 23), new(-18, 1, 36)),
         ],
         ["power_plant"] =
@@ -120,8 +120,13 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
         [
             ("overview", new(16, 11, 22), new(-3, 0, -4)),
             ("gate", new(0, 1.65f, 6), new(0, 2.4f, -24)),
-            ("street", new(8, 5.5f, -19), new(17, 0.8f, -36)),
+            ("road", new(8, 5.5f, -19), new(17, 0.8f, -36)),
             ("fence", new(18, 2.6f, 21), new(24, 1.2f, 25)),
+            ("yard", new(-13, 1.65f, 12), new(4, 1.2f, -6)),
+            ("wall", new(5.5f, 1.65f, 9), new(-2, 1.2f, 1)),
+            ("rails", new(14, 1.65f, 14), new(-6, 0.6f, 20)),
+            ("weeds", new(4.6f, 0.8f, 6.7f), new(3.1f, 0.1f, 5.1f)),
+            ("street", new(6, 1.65f, -21), new(5.5f, 0.4f, -28)),
         ],
         ["switch"] =
         [
@@ -171,16 +176,6 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
         ["freibad"] = [("damage-wall", new(-11.2f, 1.6f, 2), new(-14.6f, 1.3f, 2)), ("damage-water", new(-6.5f, 1.6f, 8.6f), new(-3.5f, -0.3f, 4))],
         ["karawanserei"] = [("damage-wall", new(-1.6f, 1.6f, -3), new(-5.6f, 1.3f, -8))],
         ["switch"] = [("damage-parts", new(-7, 1.6f, 4.6f), new(-4.4f, 1.3f, 1.2f)), ("damage-crate", new(-3, 1.5f, 16.6f), new(-6.2f, 0.7f, 14))],
-        ["borgo"] =
-        [
-            ("overview", new(30, 28, 46), new(-3, 0, -2)),
-            ("church", new(-20, 4.85f, -6.4f), new(-31, 6.4f, -17)),
-            ("market", new(-29.6f, 1.65f, 25), new(-29, 4, 8)),
-            ("well", new(-3.6f, 3.25f, 3.2f), new(5, 3, -6)),
-            ("palace", new(16.4f, 3.25f, 0.6f), new(28, 3.6f, -16)),
-            ("cellar", new(18.2f, 3.25f, 9.4f), new(31, 0.9f, 5)),
-            ("valley", new(6, 1.65f, 23), new(-18, 1, 36)),
-        ],
         ["power_plant"] = [("damage-car", new(-19.2f, 1.6f, -13.2f), new(-16.9f, 0.85f, -12.6f))],
     };
 
@@ -520,6 +515,12 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
 
     private void PlanMap(Action<string> screenshot)
     {
+        if (AutoTest.Argument("--views") is not null)
+        {
+            PlanViews(screenshot);
+            return;
+        }
+
         // The own shadow and legs, then what bullets do to the ground.
         m_Steps.Enqueue((1.2, () => (m_Look, m_Buttons) = (-1.15f, InputButtons.Forward)));
         m_Steps.Enqueue((0.4, () => screenshot("legs")));
@@ -553,27 +554,33 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             m_Steps.Enqueue((1, () => m_WaterClock = 0));
         }
 
+        PlanViews(screenshot);
+    }
+
+    /// <summary>Only these with "--views all", or some of them with their names and commas.</summary>
+    private void PlanViews(Action<string> screenshot)
+    {
+        string wanted = AutoTest.Argument("--views") ?? "all";
+        bool Wants(string name) => wanted == "all" || wanted.Split(',').Contains(name);
         m_Steps.Enqueue((3, () =>
         {
             main.Session!.Hud.Visible = false;
             var camera = new Godot.Camera3D { Fov = 65 };
             main.Session.AddChild(camera);
             camera.MakeCurrent();
-            if (AutoTest.Argument("--quality") == "high")
+            if (AutoTest.Argument("--quality") is "high" or "ultra")
             {
                 // Not before now, without a graphics card the start alone would take minutes.
-                main.Session.SetQuality(2);
+                main.Session.SetQuality(AutoTest.Argument("--quality") == "ultra" ? 3 : 2);
             }
         }));
-        // --views hall,gallery: only these places, for a quick look at a part of a map
-        string[]? wanted = AutoTest.Argument("--views")?.Split(',');
-        foreach ((string name, Godot.Vector3 from, Godot.Vector3 to) in MapViews[role].Where(view => wanted?.Contains(view.Name) ?? true))
+        foreach ((string name, Godot.Vector3 from, Godot.Vector3 to) in MapViews[role].Where(view => Wants(view.Name)))
         {
             m_Steps.Enqueue((1, () => main.GetViewport().GetCamera3D().LookAtFromPosition(from, to, Godot.Vector3.Up)));
             m_Steps.Enqueue((0.3, () => screenshot(name)));
         }
 
-        foreach ((string name, double clock, Godot.Vector3 from, Godot.Vector3 to) in WaterViews.GetValueOrDefault(role, []))
+        foreach ((string name, double clock, Godot.Vector3 from, Godot.Vector3 to) in WaterViews.GetValueOrDefault(role, []).Where(view => Wants(view.Name)))
         {
             m_Steps.Enqueue((1.5, () =>
             {
@@ -583,12 +590,12 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             m_Steps.Enqueue((0.3, () => screenshot(name)));
         }
 
-        if (wanted is not null)
+        if (wanted != "all" && !DamageViews.GetValueOrDefault(role, []).Any(view => Wants(view.Name)))
         {
             return;
         }
 
-        foreach ((string name, Godot.Vector3 from, Godot.Vector3 to) in DamageViews.GetValueOrDefault(role, []))
+        foreach ((string name, Godot.Vector3 from, Godot.Vector3 to) in DamageViews.GetValueOrDefault(role, []).Where(view => Wants(view.Name)))
         {
             m_Steps.Enqueue((1.2, () =>
             {
@@ -610,7 +617,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
 
         // The same match at night, last of all, so that a slow computer has all other pictures by then.
         m_Steps.Enqueue((1.5, MakeNight));
-        foreach ((string name, Godot.Vector3 from, Godot.Vector3 to) in MapViews[role].Take(2))
+        foreach ((string name, Godot.Vector3 from, Godot.Vector3 to) in MapViews[role].Take(AutoTest.Argument("--views") is null ? 2 : 0))
         {
             m_Steps.Enqueue((1, () => main.GetViewport().GetCamera3D().LookAtFromPosition(from, to, Godot.Vector3.Up)));
             m_Steps.Enqueue((0.3, () => screenshot($"night-{name}")));

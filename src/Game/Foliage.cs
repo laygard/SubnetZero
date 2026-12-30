@@ -15,6 +15,9 @@ public static class Foliage
     /// <summary>Blades without a picture, such as grass and palms. Their second texture coordinate says how far they swing.</summary>
     public const string Fronds = "fronds";
 
+    /// <summary>Whole small plants with a picture, such as weeds. The higher a leaf, the further it swings.</summary>
+    public const string Weeds = "weeds";
+
     // {0}: more render modes, {1}: defines
     private const string Code = """
         shader_type spatial;
@@ -34,7 +37,12 @@ public static class Foliage
         void vertex() {
             place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
             facing = mat3(MODEL_MATRIX) * NORMAL;
-        #ifdef PICTURE
+        #ifdef WEEDS
+            // Lit mostly from above like the ground around them, single leaves would flicker between light and dark.
+            facing = normalize(facing) + vec3(0.0, 1.2, 0.0);
+            float loose = clamp(VERTEX.y * 3.0, 0.0, 1.0);
+            float phase = dot(place, vec3(2.9, 1.4, 2.3));
+        #elif defined(PICTURE)
             // The sheet has two rows, and every twig grows from the lower edge of its picture upwards.
             float loose = 1.0 - fract(UV.y * 2.0);
             float phase = dot(place, vec3(0.9, 0.4, 0.7));
@@ -80,30 +88,41 @@ public static class Foliage
         }
         """;
 
-    private static readonly Dictionary<bool, Shader> m_Shaders = [];
+    /// <summary>Models are prepared by several threads at once while a map loads, so nobody touches this without the lock.</summary>
+    private static readonly Dictionary<(bool Picture, bool Weeds), Shader> m_Shaders = [];
+    private static readonly System.Threading.Lock m_ShadersLock = new();
 
-    public static bool Knows(string name) => name is Leaves or Fronds;
+    public static bool Knows(string name) => name is Leaves or Fronds or Weeds;
 
     /// <param name="like">Material of the model, the picture of the leaves comes from it.</param>
     public static ShaderMaterial Create(string name, StandardMaterial3D? like)
     {
         // Without a picture everything would be a white rectangle, blades are drawn as they are.
-        bool picture = name == Leaves && like?.AlbedoTexture is not null;
-        if (!m_Shaders.TryGetValue(picture, out Shader? shader))
-        {
-            // Smooth edges come from the samples of MSAA, which only the two real renderers mix by opacity.
-            bool smooth = picture && RenderingServer.GetCurrentRenderingMethod() != "gl_compatibility";
-            string defines = (picture ? "#define PICTURE\n" : "") + (smooth ? "#define SMOOTH_EDGES\n" : "");
-            m_Shaders[picture] = shader = new Shader { Code = Code.Replace("{0}", smooth ? ", alpha_to_coverage" : "").Replace("{1}", defines) };
-        }
-
-        var material = new ShaderMaterial { ResourceName = name, Shader = shader };
+        bool weeds = name == Weeds;
+        bool picture = name != Fronds && like?.AlbedoTexture is not null;
+        var material = new ShaderMaterial { ResourceName = name, Shader = ShaderFor(picture, weeds) };
         if (picture)
         {
             material.SetShaderParameter("albedo_map", like!.AlbedoTexture);
         }
 
-        material.SetShaderParameter("swing", picture ? 0.03f : 0.045f);
+        material.SetShaderParameter("swing", weeds ? 0.012f : picture ? 0.03f : 0.045f);
         return material;
+    }
+
+    private static Shader ShaderFor(bool picture, bool weeds)
+    {
+        lock (m_ShadersLock)
+        {
+            if (!m_Shaders.TryGetValue((picture, weeds), out Shader? shader))
+            {
+                // Smooth edges come from the samples of MSAA, which only the two real renderers mix by opacity.
+                bool smooth = picture && RenderingServer.GetCurrentRenderingMethod() != "gl_compatibility";
+                string defines = (picture ? "#define PICTURE\n" : "") + (weeds ? "#define WEEDS\n" : "") + (smooth ? "#define SMOOTH_EDGES\n" : "");
+                m_Shaders[(picture, weeds)] = shader = new Shader { Code = Code.Replace("{0}", smooth ? ", alpha_to_coverage" : "").Replace("{1}", defines) };
+            }
+
+            return shader;
+        }
     }
 }

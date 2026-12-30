@@ -172,6 +172,24 @@ public sealed record MaterialInfo
     /// <summary>Meters between black and white in <see cref="Height"/>.</summary>
     public float Depth { get; init; } = 0.02f;
 
+    /// <summary>
+    /// A sheet with pictures for painted parts of a map model, such as "wear". The model says with its texture coordinates which part of it is shown,
+    /// and transparent places stay free.
+    /// </summary>
+    public bool Sheet { get; init; }
+
+    /// <summary>For surfaces without a pattern: the picture is mixed with itself at other places, so nobody sees where it repeats.</summary>
+    public bool Scatter { get; init; }
+
+    /// <summary>Another material that shows through in places, such as bricks below plaster. From medium quality on.</summary>
+    public string? Worn { get; init; }
+
+    /// <summary>How much of the surface is like that, 0 to 1.</summary>
+    public float WornShare { get; init; } = 0.3f;
+
+    /// <summary>How much the colors of a map model turn the color of the picture, 0 to 1. They always change its brightness.</summary>
+    public float Stain { get; init; } = 1;
+
     public float Roughness { get; init; } = 0.9f;
     public float Metallic { get; init; }
 
@@ -657,6 +675,11 @@ public sealed class ModContent
             Check(material.Id, material.Normal);
             Check(material.Id, material.Orm);
             Check(material.Id, material.Height);
+            if (material.Worn is string worn && !Materials.ContainsKey(worn))
+            {
+                throw new ModException($"{material.Id}: the material '{worn}' does not exist");
+            }
+
             if (!(material.Depth is >= 0 and <= 0.2f))
             {
                 throw new ModException($"{material.Id}: 'depth' must be between 0 and 0.2");
@@ -672,6 +695,20 @@ public sealed class ModContent
             if (material.Steps is not null && !steps.Contains(material.Steps))
             {
                 throw new ModException($"{material.Id}: the steps '{material.Steps}' do not exist. Possible: {string.Join(", ", steps)}");
+            }
+        }
+
+        foreach (GameMap map in m_Maps.Values)
+        {
+            Check(map.Id, map.Light.Sky);
+            foreach (string model in map.Details.Select(detail => detail.Model).Distinct())
+            {
+                Check(map.Id, model);
+            }
+
+            if (map.Looks.Values.Concat(map.Overlays.Select(overlay => overlay.Look)).FirstOrDefault(id => !Materials.ContainsKey(id)) is string look)
+            {
+                throw new ModException($"{map.Id}: the material '{look}' does not exist");
             }
         }
 

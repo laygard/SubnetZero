@@ -1,0 +1,8 @@
+{
+  "id": "base:slabs_photo",
+  "steps": "stone",
+  "albedo": "assets/textures/slabs_photo_albedo.ktx2",
+  "normal": "assets/textures/slabs_photo_normal.ktx2",
+  "orm": "assets/textures/slabs_photo_orm.ktx2",
+  "meters": 4
+}

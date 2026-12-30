@@ -160,21 +160,36 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
         if (!m_Walls.TryGetValue((id, wet), out ShaderMaterial? material))
         {
             MaterialInfo info = content.Materials[id];
-            m_Walls[(id, wet)] = material = WorldSurface.Create(simple, m_Stains, Texture(info.Height), info.Depth, wet);
+            m_Walls[(id, wet)] = material = WorldSurface.Create(simple, m_Stains, Texture(info.Height), info, wet, info.Worn is null ? null : Surface(info.Worn));
         }
 
         return material;
     }
 
     /// <summary>Gives the surfaces of a map model the materials of the mods, wherever the names match.</summary>
-    public IEnumerable<LoadStep> UseMapMaterials(Node3D model, float wet)
+    public IEnumerable<LoadStep> UseMapMaterials(Node3D model, GameMap map)
     {
         var foliage = new Dictionary<string, ShaderMaterial>();
+        var sheets = new Dictionary<string, ShaderMaterial>();
         foreach ((MeshInstance3D mesh, int index, string name, StandardMaterial3D? original) in SurfacesIn(model))
         {
-            if (content.Materials.ContainsKey(name))
+            string look = map.LookOf(name);
+            if (content.Materials.GetValueOrDefault(look) is { Sheet: true } sheet)
             {
-                mesh.SetSurfaceOverrideMaterial(index, Wall(name, wet));
+                // The Compatibility renderer keeps the picture from the model.
+                if (WorldSurface.IsPossible)
+                {
+                    if (!sheets.TryGetValue(look, out ShaderMaterial? painted))
+                    {
+                        sheets[look] = painted = PaintedSurface.Create(Texture(sheet.Albedo), Texture(sheet.Normal), Texture(sheet.Orm));
+                    }
+
+                    mesh.SetSurfaceOverrideMaterial(index, painted);
+                }
+            }
+            else if (content.Materials.ContainsKey(look))
+            {
+                mesh.SetSurfaceOverrideMaterial(index, Wall(look, map.Light.Wet));
             }
             else if (name == WaterSurface.Name)
             {
@@ -191,6 +206,64 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
             }
 
             yield return LoadStep.Next;
+        }
+    }
+
+    /// <summary>A picture that lies on the ground of a map.</summary>
+    public Decal Overlay(MapOverlay overlay)
+    {
+        MaterialInfo info = content.Materials[overlay.Look];
+        // Flat, so that it colors at most the soles of the players.
+        return new Decal
+        {
+            TextureAlbedo = Texture(info.Albedo),
+            TextureNormal = Texture(info.Normal),
+            TextureOrm = Texture(info.Orm),
+            Size = new Vector3(overlay.Size.X, 0.16f, overlay.Size.Y),
+            Position = WorldView.ToGodot(overlay.Position),
+            Rotation = new Vector3(0, overlay.Yaw, 0),
+            NormalFade = 0.5f,
+            CullMask = WorldView.OverlayLayers,
+        };
+    }
+
+    /// <summary>A small thing for the eyes, or null if the model or its part does not exist.</summary>
+    public Node3D? Detail(MapDetail detail)
+    {
+        if (CreateModel(detail.Model, PrepareDetail) is not Node3D model)
+        {
+            return null;
+        }
+
+        if (detail.Part.Length > 0)
+        {
+            foreach (MeshInstance3D other in FindAll<MeshInstance3D>(model).Where(mesh => mesh.Name != detail.Part).ToList())
+            {
+                other.Free();
+            }
+        }
+
+        model.Transform = new Transform3D(new Basis(Vector3.Up, detail.Yaw).Scaled(Vector3.One * detail.Scale), WorldView.ToGodot(detail.Position));
+        return model;
+    }
+
+    /// <summary>All copies of a model share the material it gets here.</summary>
+    public static void PrepareDetail(Node3D model)
+    {
+        var plants = new Dictionary<string, ShaderMaterial>();
+        foreach ((MeshInstance3D mesh, int index, string name, StandardMaterial3D? original) in SurfacesIn(model))
+        {
+            // Too small for bounced light, and plants move.
+            mesh.GIMode = GeometryInstance3D.GIModeEnum.Disabled;
+            if (Foliage.Knows(name))
+            {
+                if (!plants.TryGetValue(name, out ShaderMaterial? material))
+                {
+                    plants[name] = material = Foliage.Create(name, original);
+                }
+
+                mesh.SetSurfaceOverrideMaterial(index, material);
+            }
         }
     }
 
