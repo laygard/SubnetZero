@@ -53,6 +53,8 @@ public sealed partial class GameSession : Node3D
     private Node3D? m_OwnObject;
     private CreatureMotion? m_OwnCreature;
     private float m_AnimalLift;
+    private float m_AnimalRoom;
+    private float m_AnimalTilt;
     private readonly WaterSounds m_WaterSounds = new();
     private readonly Camera3D m_Camera = new() { Fov = 62, Near = 0.03f };
     private readonly ViewModel m_ViewModel = new();
@@ -750,6 +752,8 @@ public sealed partial class GameSession : Node3D
             m_OwnObject = disguise is null ? null : m_Assets!.CreateModel(disguise.Model);
             m_OwnCreature = null;
             m_AnimalLift = 0;
+            m_AnimalRoom = float.PositiveInfinity;
+            m_AnimalTilt = 0;
             if (m_OwnObject is not null)
             {
                 m_OwnObject.Scale = Vector3.One * disguise!.Scale;
@@ -808,6 +812,7 @@ public sealed partial class GameSession : Node3D
     private void RiseAtWall(Vector3 middle, Vector3 body, Vector3 back, float distance, float room, System.Numerics.Vector3? normal, float delta)
     {
         // A low wall lets the camera pass above it, but hides the animal.
+        float open = room;
         Vector3 way = middle + (back * room) - body;
         if (m_Client.Map.FirstHit(
             new System.Numerics.Vector3(body.X, body.Y, body.Z), System.Numerics.Vector3.Normalize(new System.Numerics.Vector3(way.X, way.Y, way.Z)), way.Length()) is { } low)
@@ -818,7 +823,10 @@ public sealed partial class GameSession : Node3D
 
         float missing = normal is { } wall && MathF.Abs(wall.Y) < 0.5f ? distance - room : 0;
         m_AnimalLift = Mathf.Lerp(m_AnimalLift, missing * 0.35f, Approach(9, delta));
-        Vector3 from = middle + (back * room);
+
+        // Glides where a wall ends or a low one begins. Only what is really in the way moves the camera at once.
+        m_AnimalRoom = float.IsFinite(m_AnimalRoom) ? Mathf.Min(open, Mathf.Lerp(m_AnimalRoom, room, Approach(9, delta))) : room;
+        Vector3 from = middle + (back * m_AnimalRoom);
         float free = m_Client.Map.FirstHit(new System.Numerics.Vector3(from.X, from.Y, from.Z), System.Numerics.Vector3.UnitY, m_AnimalLift + 0.2f)?.Distance ?? m_AnimalLift + 0.2f;
         float lift = Mathf.Max(0, free - 0.2f);
         m_Camera.Position = from + new Vector3(0, lift, 0);
@@ -827,7 +835,9 @@ public sealed partial class GameSession : Node3D
         Vector3 view = body - m_Camera.Position;
         float pitch = Mathf.Atan2(view.Y, new Vector2(view.X, view.Z).Length()) + 0.42f;
         float usual = m_Camera.Rotation.X;
-        m_Camera.Rotation = m_Camera.Rotation with { X = Mathf.Clamp(Mathf.Lerp(usual, Mathf.Min(usual, pitch), Mathf.Min(1, m_AnimalLift / 0.2f)), -1.5f, 1.5f) };
+        float tilt = Mathf.Min(0, pitch - usual) * Mathf.Min(1, m_AnimalLift / 0.2f);
+        m_AnimalTilt = Mathf.Min(tilt, Mathf.Lerp(m_AnimalTilt, tilt, Approach(12, delta)));
+        m_Camera.Rotation = m_Camera.Rotation with { X = Mathf.Clamp(usual + m_AnimalTilt, -1.5f, 1.5f) };
     }
 
     private void UpdateViewModel(float delta, float alpha)
