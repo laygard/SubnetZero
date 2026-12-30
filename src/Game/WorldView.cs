@@ -126,7 +126,7 @@ public sealed partial class WorldView : Node3D
     private double m_NextImpactSound;
 
     /// <summary>Every file that is played here, for automatic tests.</summary>
-    public static IEnumerable<string> Sounds => m_ImpactSounds.Concat(Enum.GetValues<StepKind>().SelectMany(kind => new[] { Footsteps.FilesOf(kind), Footsteps.LandingsOf(kind) })).Append(m_SheetSounds).Append(m_ShieldSounds).Append(m_FallSounds).Append(m_Screams).Concat([m_GlassCrackSounds, m_GlassBreakSounds, m_CarGlassSounds, m_GlassStepSounds]).SelectMany(files => files).Concat(WaterSounds.Files)
+    public static IEnumerable<string> Sounds => m_ImpactSounds.Concat(Enum.GetValues<StepKind>().SelectMany(kind => new[] { Footsteps.FilesOf(kind), Footsteps.LandingsOf(kind) })).Append(m_SheetSounds).Append(m_ShieldSounds).Append(m_FallSounds).Append(m_Screams).Concat([m_GlassCrackSounds, m_GlassBreakSounds, m_CarGlassSounds, m_GlassStepSounds]).SelectMany(files => files).Concat(RainFiles).Concat(WaterSounds.Files)
         .Concat(m_BreakLooks.Values.SelectMany(look => BreakSounds(look.Sound)));
 
     /// <summary>Read all the time, so changes in the menu are seen at once.</summary>
@@ -151,7 +151,7 @@ public sealed partial class WorldView : Node3D
     public override void _Ready()
     {
         SoundBank.PrepareOutput();
-        foreach (Node node in (Node[])[m_Impacts, m_Corpses, m_Sounds, m_OwnSteps, m_Markers])
+        foreach (Node node in (Node[])[m_Impacts, m_Corpses, m_Sounds, m_OwnSteps, m_Markers, m_RainView, m_RainSounds])
         {
             AddChild(node);
         }
@@ -201,7 +201,8 @@ public sealed partial class WorldView : Node3D
             AddLight(graphics);
         }
 
-        SetLight(map.Light);
+        UseCover(model.Cover);
+        SetLight();
         m_RoomLamps.Clear();
         m_RoomLampPlaces.Clear();
         m_ShadowLamps = [];
@@ -417,14 +418,16 @@ public sealed partial class WorldView : Node3D
     }
 
     /// <summary>Every map brings its own weather.</summary>
-    private void SetLight(MapLight light)
+    private void SetLight()
     {
+        MapLight light = LightOfNow;
         static Color Read(string color) => Color.FromHtml(color);
 
         ShowAir(under: false);
         if (m_IsNight)
         {
             SetNightLight(light);
+            KeepCalmLight();
             return;
         }
 
@@ -435,11 +438,11 @@ public sealed partial class WorldView : Node3D
         m_Sun.LightEnergy = light.SunEnergy * SunStrength;
         (m_ViewSun.Rotation, m_ViewSun.LightColor) = (m_Sun.Rotation, m_Sun.LightColor);
         // A closed sky makes soft shadows.
-        m_Sun.LightAngularDistance = 0.3f + (light.Clouds * 0.5f);
+        m_Sun.LightAngularDistance = m_Weather != Weather.Dry ? 2 : 0.3f + (light.Clouds * 0.5f);
         Color haze = Read(light.HazeColor);
         Texture2D? photo = light.Sky is null ? null : m_Assets!.Picture(light.Sky);
-        m_Environment.Sky = photo is null ? CloudySky.Create(Read(light.ZenithColor), Read(light.HorizonColor), light.Clouds) : PhotoSky.Create(photo, light.SunYaw, light.SunHeight, haze, light.SkyLight);
-        m_Environment.AmbientLightColor = new Color(0.72f, 0.7f, 0.66f).Lerp(Read(light.HorizonColor), 0.25f);
+        m_Environment.Sky = photo is null ? CloudySky.Create(Read(light.ZenithColor), Read(light.HorizonColor), light.Clouds, gloom: m_Weather switch { Weather.Rain => 0.62f, Weather.Storm => 0.4f, _ => 1 }) : PhotoSky.Create(photo, light.SunYaw, light.SunHeight, haze, light.SkyLight);
+        m_Environment.AmbientLightColor = new Color(0.72f, 0.7f, 0.66f).Lerp(Read(light.HorizonColor), m_Weather != Weather.Dry ? 0.6f : 0.25f);
         m_Environment.AmbientLightEnergy = light.Ambient;
         m_Environment.FogLightColor = haze;
         m_Environment.FogDensity = 0.0016f * light.Haze;
@@ -447,6 +450,7 @@ public sealed partial class WorldView : Node3D
         m_Environment.VolumetricFogDensity = 0.003f * light.Haze;
         m_Environment.VolumetricFogAlbedo = haze.Lerp(Colors.White, 0.5f);
         SetBouncedLight();
+        KeepCalmLight();
     }
 
     public void SetGraphics(GraphicsChoice graphics)
@@ -460,6 +464,7 @@ public sealed partial class WorldView : Node3D
         WorldSurface.SetQuality(graphics[GraphicsParts.Surfaces]);
         m_Grass?.SetLevel(graphics[GraphicsParts.Grass]);
         Wind.SetLevel(graphics[GraphicsParts.Wind]);
+        m_RainView.SetLevel(graphics[GraphicsParts.Rain]);
         m_Film.Visible = graphics[GraphicsParts.Film] > 0;
         m_Environment.SsaoEnabled = graphics[GraphicsParts.Corners] > 0;
         m_Environment.GlowEnabled = graphics[GraphicsParts.Glow] > 0;
@@ -1255,6 +1260,7 @@ public sealed partial class WorldView : Node3D
         UpdateViewLight((float)delta);
         UpdateLampShadows((float)delta);
         UpdateFire((float)delta);
+        UpdateRain((float)delta);
         KeepLeftovers();
         for (int i = m_Temporary.Count - 1; i >= 0; i--)
         {

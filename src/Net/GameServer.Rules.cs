@@ -24,9 +24,14 @@ public sealed partial class GameServer
     /// <summary>At night bots see less far than by day, like people.</summary>
     private const float NightSight = 0.65f;
 
+    /// <summary>The same for the haze of the rain.</summary>
+    private const float RainSight = 0.85f;
+
     /// <summary>For the rule that lets chance decide, thrown again for each match.</summary>
     private bool m_RandomNight;
     private bool m_ToldNight;
+    private Weather m_RandomWeather;
+    private Weather m_ToldWeather;
 
     private GameSettings? m_NewSettings;
     private string? m_NextMap;
@@ -136,15 +141,17 @@ public sealed partial class GameServer
         _ => m_Map.Light.IsNight,
     };
 
-    /// <summary>How far bots see.</summary>
-    public float BotSight => IsNight ? ViewMeters * NightSight : ViewMeters;
+    public Weather Weather => WeatherChoice.Of(Settings.Weather, m_Map.Light, m_RandomWeather);
 
-    private void ThrowTimeOfDay() => m_RandomNight = m_Random.Next(2) == 0;
+    /// <summary>How far bots see.</summary>
+    public float BotSight => ViewMeters * (IsNight ? NightSight : 1) * (Weather != Weather.Dry ? RainSight : 1);
+
+    private void ThrowSky() => (m_RandomNight, m_RandomWeather) = (m_Random.Next(2) == 0, WeatherChoice.Throw(m_Random.Next(100)));
 
     /// <summary>After everything that can change it.</summary>
-    private void TellTimeOfDay()
+    private void TellSky()
     {
-        if (m_ToldNight != IsNight)
+        if (m_ToldNight != IsNight || m_ToldWeather != Weather)
         {
             SendToAll(DescribeRules());
         }
@@ -196,11 +203,11 @@ public sealed partial class GameServer
 
     private RulesMessage DescribeRules()
     {
-        m_ToldNight = IsNight;
-        return new(m_Map.Id, Settings.MaxHealth, Movement, m_Banned.ToList(), m_ToldNight, m_Mode.Shop, (byte)StartGrenades) { Match = OwnMatchInfo };
+        (m_ToldNight, m_ToldWeather) = (IsNight, Weather);
+        return new(m_Map.Id, Settings.MaxHealth, Movement, m_Banned.ToList(), m_ToldNight, m_ToldWeather, m_Mode.Shop, (byte)StartGrenades) { Match = OwnMatchInfo };
     }
 
-    private MatchInfo OwnMatchInfo => MatchInfo.Of(Settings, m_Mode, IsNight);
+    private MatchInfo OwnMatchInfo => MatchInfo.Of(Settings, m_Mode, IsNight, Weather);
 
     /// <summary>How many grenades everybody has at the start of a life.</summary>
     private int StartGrenades => m_Mode.StartsWithGrenades ? Settings.Grenades : 0;

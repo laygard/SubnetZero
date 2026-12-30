@@ -23,7 +23,7 @@ public static class MatchFacts
     };
 
     /// <summary>Said in another way, see <see cref="Of"/>.</summary>
-    private static readonly string[] m_Special = ["time_of_day", "water"];
+    private static readonly string[] m_Special = ["time_of_day", "weather", "water"];
 
     /// <param name="mode">Null if it belongs to a mod that is not here yet. Then only the changes are known.</param>
     public static IReadOnlyList<MatchFact> Of(MatchInfo info, GameModeInfo? mode, GameMap? map, Func<string, string> nameOfMap)
@@ -51,6 +51,11 @@ public static class MatchFacts
         }
 
         facts.Add(new(Loca.Text("rules.time_of_day"), Loca.Text(info.Night ? "rules.time_night" : "rules.time_day"), changed.ContainsKey("time_of_day")));
+        if (info.Weather != Weather.Dry || changed.ContainsKey("weather"))
+        {
+            facts.Add(new(Loca.Text("rules.weather"), Loca.Text(info.Weather switch { Weather.Rain => "rules.weather_rain", Weather.Storm => "rules.weather_storm", _ => "rules.weather_dry" }), changed.ContainsKey("weather")));
+        }
+
         if (map?.Water is not null)
         {
             facts.Add(FactOf(common.First(rule => rule.Id == "water"), changed));

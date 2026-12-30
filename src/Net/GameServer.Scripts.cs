@@ -91,9 +91,9 @@ public sealed partial class GameServer : IScriptWorld
         m_Left.Clear();
         ClearField();
         ApplySettings();
-        ThrowTimeOfDay();
+        ThrowSky();
         ChooseNextMap();
-        TellTimeOfDay();
+        TellSky();
         foreach (Session session in m_Sessions.Values)
         {
             session.MovedByHost = false;

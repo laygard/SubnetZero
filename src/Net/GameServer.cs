@@ -73,7 +73,7 @@ public sealed partial class GameServer : IDisposable
         m_HistoryTicks = (int)MathF.Ceiling(Settings.MaxRewindSeconds * Settings.TickRate) + 2;
         m_ScriptSettings = [];
         ApplyRules();
-        ThrowTimeOfDay();
+        ThrowSky();
         PrepareGrid();
         m_Decor = new DecorField(m_Map, content.Decor);
         m_Breaches = new BreachField(m_Map);

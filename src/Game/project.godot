@@ -48,6 +48,22 @@ blast_reach={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+rain={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+rain_area={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+storm={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+rain_cover={
+"type": "sampler2D",
+"value": ""
+}
 
 [rendering]
 

@@ -114,6 +114,15 @@ SOURCES = {
     "whistle.ogg": (IRINEU + "bestiario/flanelinha_assobio.ogg", "deleted_user_4389770", freesound(241258)),
     "boing.ogg": (IRINEU + "cultura/mola.ogg", "reelworldstudio", freesound(161122)),
     "scanner.ogg": (IRINEU + "economia/bip.ogg", "zerolagtime", freesound(144418)),
+    "rain_open.ogg": (FIELD + "medium-rain-157433.ogg", "timgormly", freesound(157433)),
+    "rain_close.ogg": (FIELD + "heavy-rain-close-up-382582.ogg", "macdaddyno1", freesound(382582)),
+    "rain_on_roof.ogg": (FIELD + "heavy-rain-on-roof-397409.ogg", "edsward (now edschaefer)", freesound(397409)),
+    "thunder_crack.ogg": (FIELD + "thunder2-394070.ogg", "sophoclesarvanitis", freesound(394070)),
+    "thunder_huge.ogg": (FIELD + "06-10-2014-huge-thunder-from-lightning-strike-336314.ogg", "supercell10", freesound(336314)),
+    "thunder_powerful.ogg": (FIELD + "thunder-powerful-242013.ogg", "Samulis", freesound(242013)),
+    "thunder_isolated.ogg": (FIELD + "distant-thunder-isolated-414064.ogg", "dr19", freesound(414064)),
+    "thunder_long.ogg": (FIELD + "long-thunder-edited-195436.ogg", "Littlebrojay", freesound(195436)),
+    "thunder_mountain.ogg": (FIELD + "thunderclap-on-the-mountain-of-the-high-atlas-in-morocco-155147.ogg", "felix.blume", freesound(155147)),
     "register.ogg": (IRINEU + "economia/caixa.ogg", "Zott820", freesound(209578)),
 }
 for prefix, origin, names in (
@@ -272,10 +281,21 @@ SOUNDS = {
     "scream_4": ("ogg", 0.8, -15.0, [("scream_c", 0, 0.62, 0, 0, 0.8, 150)]),
     "scream_5": ("ogg", 1.0, -15.0, [("scream_d", 0, 0.72, 0, 0, 0.75, 150)]),
     "scream_6": ("ogg", 1.4, -15.0, [("scream_e", 1.2, 1.2, 0, 0, 0.85, 150)]),
+
+    # Lightning close by cracks, one far away only rolls. Between the peaks the recordings hiss, that is cut off at the top.
+    "thunder_near_1": ("ogg", 4.2, -12.0, [("thunder_crack", 0.35, 4.2, 0, 0, 1.0, 35, 9000), ("thunder_powerful", 0.2, 4.2, 0.9, -5, 0.85, 30, 1800)]),
+    "thunder_near_2": ("ogg", 8.0, -12.0, [("thunder_huge", 1.9, 8.0, 0, 0, 1.0, 30, 8000)]),
+    "thunder_near_3": ("ogg", 7.5, -12.0, [("thunder_powerful", 0, 7.5, 0, 0, 1.0, 30, 3500), ("thunder_crack", 1.0, 3.0, 0.02, -7, 0.8, 200, 7000)]),
+    "thunder_far_1": ("ogg", 13.0, -17.0, [("thunder_isolated", 0.1, 13.0, 0, 0, 1.0, 30, 900)]),
+    "thunder_far_2": ("ogg", 7.9, -17.0, [("thunder_long", 0.1, 7.9, 0, 0, 0.9, 30, 1100)]),
+    "thunder_far_3": ("ogg", 9.0, -17.0, [("thunder_mountain", 0.6, 9.0, 0, 0, 0.9, 30, 1100)]),
 }
 
 # Loop: file type, recording, from, seconds, lowest frequency, loudness.
 LOOPS = {
+    "rain_open": ("ogg", "rain_open", 2, 20, 90, -21),
+    "rain_heavy": ("ogg", "rain_close", 0, 9, 90, -20),
+    "rain_roof": ("ogg", "rain_on_roof", 1, 15, 60, -21),
     "fire": ("wav", "roar", 6, 3, 50, -19),
     "underwater": ("ogg", "below", 20, 8, 40, -22),
 }

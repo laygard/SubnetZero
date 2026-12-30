@@ -395,7 +395,7 @@ public static class NetTests
         GameSettings settings = TestMatch.Defaults with
         {
             ModeId = "base:capture_the_flag", Bots = 6, BotSkill = 2, PowerUps = 5, MapRotation = ["base:wadi", "base:borgo"],
-            Rules = new Dictionary<string, double> { ["flag_captures"] = 7, ["speed"] = 120, ["time_of_day"] = 2, ["mod_speed"] = 3 },
+            Rules = new Dictionary<string, double> { ["flag_captures"] = 7, ["speed"] = 120, ["time_of_day"] = 2, ["weather"] = WeatherChoice.Storm, ["mod_speed"] = 3 },
         };
         using var match = new TestMatch(settings);
         MatchInfo told = match.Server.Describe().Match!;
@@ -403,7 +403,7 @@ public static class NetTests
         // Directly in the settings or as a rule, that makes no difference. The other start time comes from the test hall.
         Check.That(Of(told, "power_ups") == 5 && Of(told, "flag_captures") == 7 && Of(told, "speed") == 120, $"changed: {string.Join(", ", told.Changed)}");
         Check.That(told.Changed[0].Id == "flag_captures" && Of(told, "mod_speed") is null && Of(told, "water") is null && Of(told, "flag_minutes") is null, "the goal first, nothing technical, no standards");
-        Check.That(told is { Bots: 6, BotSkill: 2, Night: true, MapCount: 2 }, "the rest");
+        Check.That(told is { Bots: 6, BotSkill: 2, Night: true, Weather: Weather.Storm, MapCount: 2 }, "the rest");
 
         TestPlayer guest = match.Join("A");
         MatchInfo heard = guest.Client.Session.Match!;

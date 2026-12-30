@@ -62,8 +62,9 @@ public sealed partial class WorldView
         MuzzleFlash.Range = night ? NightFlashRange : MuzzleFlash.DayRange;
         if (m_GameMap is not null)
         {
-            SetLight(m_GameMap.Light);
+            SetLight();
             SetBouncedLight();
+            ShowRain();
             ShowRoom(m_GameMap);
             ShowNightThings();
         }
@@ -74,7 +75,7 @@ public sealed partial class WorldView
     {
         bool bounced = m_Graphics[GraphicsParts.BouncedLight] > 0 && !m_IsNight && m_GameMap?.Light.Indoors != true;
         m_Environment!.SdfgiEnabled = bounced;
-        MapLight light = m_GameMap?.Light ?? new MapLight();
+        MapLight light = LightOfNow;
         GlassMaterials.SetReflection(bounced, Color.FromHtml(light.HazeColor), Color.FromHtml(light.ZenithColor), light.Clouds);
         // Little of it gets into narrow lanes. Without help nobody could be seen in their shade, while others with a lower quality see everything.
         m_Environment.SdfgiEnergy = BouncedEnergy;

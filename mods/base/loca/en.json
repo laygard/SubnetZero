@@ -129,6 +129,8 @@
   "preset.random_gravity_help": "Every 20 seconds the gravity changes.",
   "preset.night": "Night",
   "preset.night_help": "All maps with moonlight and lamps. Bots see less far.",
+  "preset.storm": "Thunderstorm",
+  "preset.storm_help": "Rain, lightning and thunder on all maps with a sky. Bots see a little less far.",
   "preset.chaos": "Chaos: traps and gravity",
   "preset.headshots": "Headshots only",
   "preset.chaos_help": "20 traps on the map, and changing gravity.",
