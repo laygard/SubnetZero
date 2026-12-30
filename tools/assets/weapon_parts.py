@@ -772,6 +772,29 @@ def aperture_sight(y, z, high, m, material="park", hole=0.0026):
     return parts
 
 
+def ghost_ring(y, z, axis, m, material="park", hole=0.0072, wall=0.0013, wings=0.0108):
+    """Rear sight with a wide opening in a thin ring on a narrow stem: the front post and the target stay in view. z is the upper side of the foot, axis the middle
+    of the opening. The wings that protect it end below the middle."""
+    outer = hole + wall
+    parts = [ring((0, y, axis), outer, hole, 0.0044, m[material], 40)]
+    if axis - outer > z:
+        parts.append(body([S(y - 0.0022, z - 0.001, axis - hole - wall * 0.4, 0.0052, 0.0006), S(y + 0.0022, z - 0.001, axis - hole - wall * 0.4, 0.0052, 0.0006)], m[material]))
+    if wings:
+        top = max(z + 0.004, axis - 0.004)
+        parts += [plate([(y - 0.0095, z - 0.001), (y + 0.0095, z - 0.001), (y + 0.0055, top - 0.0015), (y + 0.0035, top), (y - 0.0035, top), (y - 0.0055, top - 0.0015)], 0.0022, m[material], 0.0007, 2, x=side * wings) for side in (-1, 1)]
+    return parts
+
+
+def folded_sight(y, z, m, material="park", rear=True):
+    """Spare sight that lies flat on the rail, because another one is in use."""
+    way = 1 if rear else -1
+    parts = [body([S(y - 0.0125, z - 0.003, z + 0.0042, 0.0195, 0.0016), S(y + 0.0125, z - 0.003, z + 0.0042, 0.0195, 0.0016)], m[material]),
+             plate([(y - way * 0.007, z + 0.003), (y + way * 0.021, z + 0.003), (y + way * 0.021, z + 0.0054), (y + way * 0.019, z + 0.0064), (y - way * 0.007, z + 0.0064)], 0.0105, m[material], 0.0007, 2),
+             peg((0, y - way * 0.0065, z + 0.0044), 0.0023, 0.0208, m["steel"], sides=14)]
+    parts += [plate([(y - 0.0095, z + 0.003), (y + 0.0095, z + 0.003), (y + 0.0065, z + 0.0078), (y - 0.0065, z + 0.0078)], 0.0022, m[material], 0.0007, 1, x=side * 0.0082) for side in (-1, 1)]
+    return parts
+
+
 def notch_sight(y, z, high, m, material="park", width=0.02, dots=True):
     """Rear sight with a square notch."""
     item = body([S(y - 0.006, z - 0.002, z + high, width, 0.0014, lean=0.12), S(y + 0.005, z - 0.002, z + high * 0.82, width, 0.0014, lean=0.12)], m[material])

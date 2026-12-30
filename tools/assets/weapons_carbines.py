@@ -112,20 +112,14 @@ def _tower(m, y):
 
 
 def _rear_sight(m, y):
-    """Low foot with two ears, a leaf with a small hole and a wheel on the right."""
+    """Low foot with two wings, a wide ring and a wheel on the right."""
     z = 0.0855
     foot = body([S(y - 0.0205, z - 0.0035, z + 0.0085, 0.0232, 0.0022), S(y + 0.0195, z - 0.0035, z + 0.0085, 0.0232, 0.0022)], m["metal"], steps=3, cap=0.0012)
     cut(foot, slot(y - 0.0005, z + 0.0095, 0.021, 0.009, r=0.002, depth=0.0125))
     parts = [foot, bolt_head(y + 0.013, z + 0.0012, 0.0116, m, 0.0038, -1)]
-    for side in (-1, 1):
-        ear = plate([(y - 0.0165, z + 0.005), (y + 0.0165, z + 0.005), (y + 0.0135, z + 0.0185), (y + 0.0065, z + 0.0425), (y - 0.0025, z + 0.0445), (y - 0.0095, z + 0.0385), (y - 0.0155, z + 0.0165)], 0.0034, m["metal"], 0.001, 2, x=side * 0.0098)
-        parts.append(ear)
-    # The leaf: a plate across with a hole and rounded top
-    top = AXIS + 0.066
-    leaf = body([S(y - 0.0008, z + 0.004, top + 0.0062, 0.0128, 0.0058, 0.0128, 0.001), S(y + 0.0014, z + 0.004, top + 0.0062, 0.0128, 0.0058, 0.0128, 0.001)], m["park"], steps=5, cap=0.0003)
-    parts.append(cut(leaf, bore(y - 0.01, y + 0.01, 0.0027, top, sides=24)))
+    parts += ghost_ring(y, z + 0.0085, AXIS + 0.066, m, wings=0.0106)
     drum = knurled([(0, 0.0062), (0.0006, 0.0068), (0.0048, 0.0068), (0.0054, 0.0058)], 0, m["park"], teeth=20, depth=0.0006)
-    parts += [move(drum, Matrix.Translation((0.0113, y - 0.0025, z + 0.0162)) @ Matrix.Rotation(math.radians(-90), 4, "Z")), peg((0, y - 0.0025, z + 0.0162), 0.0026, 0.0212, m["steel"], sides=14)]
+    parts += [move(drum, Matrix.Translation((0.0113, y - 0.0025, z + 0.0132)) @ Matrix.Rotation(math.radians(-90), 4, "Z")), peg((0, y - 0.0025, z + 0.0132), 0.0026, 0.0212, m["steel"], sides=14)]
     return parts
 
 

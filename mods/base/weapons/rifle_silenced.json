@@ -26,7 +26,7 @@
   "spreadRunning": 2.4,
   "spreadInAir": 7,
   "look": "hidden",
-  "aim": {"eye": 0.2, "dot": true},
+  "aim": {"eye": 0.13, "dot": true},
   "burst": 3,
   "burstRpm": 800,
   "fireModes": ["automatic", "burst", "single"],
