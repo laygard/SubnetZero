@@ -91,6 +91,13 @@ public static class GlassMaterials
             // Daylight only comes in through the window.
             float light = 0.5 / (1.0 + 0.1 * t * t) + 0.1;
             ALBEDO = color * light * (0.55 + 0.45 * corner) * look.z;
+            if (look.w > 1.5) {
+                // Behind glass bricks there is only the sky.
+                ALBEDO = vec3(0.0);
+                EMISSION = mix(vec3(0.62, 0.7, 0.76), vec3(0.42, 0.58, 0.8), clamp(way.y + 0.5, 0.0, 1.0));
+            } else if (look.w > 0.5) {
+                EMISSION = color * vec3(1.0, 0.76, 0.5) * (0.5 + 0.5 * corner) * 0.75;
+            }
             ROUGHNESS = 1.0;
             NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(0.0, 0.0, 1.0, 0.0)).xyz);
         }

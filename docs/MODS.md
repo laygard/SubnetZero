@@ -460,9 +460,11 @@ Für Schritte und Treffer zählt das Material im Modell der Map an genau dieser 
 Fenster gehen von allein kaputt. Das Spiel sucht im Modell der Map (glTF) flache, senkrechte Rechtecke von 18 cm bis 6 m, jede Scheibe mit eigenen Eckpunkten:
 
 - Material `window`: Fenster vor einer geschlossenen Wand. Ist es zerbrochen, sieht man einen gezeichneten dunklen Raum dahinter.
+- Material `glow`: dasselbe mit Licht im Raum. Material `daylight`: Glasbausteine, hinter denen der Himmel liegt.
+- Fenster in Häusern hinter der unsichtbaren Grenze der Map zerbrechen auch, bis 45 m weit und nur, wenn nichts davor steht.
 - Material `pane`: durchsichtiges Glas in einer echten Öffnung. Dort darf kein Quader der Kollision stehen. Schüsse gehen hindurch, und wer dagegen rennt oder springt, zerbricht die Scheibe.
 
-Jeder Treffer macht Risse, danach fällt die Scheibe heraus. Große Scheiben halten mehr aus. In der nächsten Runde ist alles wieder heil. Glas im Bereich einer sprengbaren Wand (`breaches`) fällt mit der Wand. Höchstens 3000 Scheiben je Map.
+Jeder Treffer macht Risse, danach fällt die Scheibe heraus. Große Scheiben halten mehr aus. In der nächsten Runde ist alles wieder heil. Glas im Bereich einer sprengbaren Wand (`breaches`) fällt mit der Wand. Höchstens 6000 Scheiben je Map.
 
 Die Bilder werden von außen aufgelegt, UV-Karten sind nicht nötig. In einer Map heißt das Material dann `"material": "meine_mod:rot"`.
 
