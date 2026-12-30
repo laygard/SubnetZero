@@ -1023,11 +1023,13 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
         Picture("hens");
         foreach ((float scale, string name) in new[] { (1.3f, "own-hen"), (5.2f, "own-giant-hen") })
         {
+            // A new life would begin as a person again.
+            Step(0.1, () => (m_WaitFor, m_Patience) = (client => client.Alive, 20));
             Step(1.5, () =>
             {
                 m_ObjectCamera?.ClearCurrent();
                 main.Session!.Hud.Visible = true;
-                Self(Hen(scale, "black"));
+                Self(Hen(scale, scale > 2 ? "white" : "brown"));
             });
             Picture(name);
         }

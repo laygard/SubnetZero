@@ -40,7 +40,8 @@ local BAD = {
     { name = "spread", color = "#ff3cd2", icon = "spread", spread = 11 },
 }
 -- Hens cannot use weapons. They bump into walls like the figure, so even the giant one fits through every door.
-local HENS = { "white", "brown", "black" }
+-- No black one: seen from behind, as its player does, it is only a dark spot.
+local HENS = { "white", "brown" }
 local FUNNY = {
     { name = "hen", color = "#ffe14d", icon = "chicken", hen = 1.3, speed = 1.5, jump = 1.25, gravity = 0.6, share = 0.8 },
     { name = "giant_hen", color = "#ffe14d", icon = "chicken", hen = 5.2, speed = 1.6, jump = 1.25, gravity = 0.6, taken = 0.5, share = 0.8 },

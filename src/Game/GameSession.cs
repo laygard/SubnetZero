@@ -15,6 +15,7 @@ public sealed partial class GameSession : Node3D
     private const int MaxTicksPerFrame = 8;
     private float NormalFov => m_Settings.FieldOfView;
     private const float ObjectCameraDistance = 2.6f;
+    private const float AnimalCameraTilt = 0.35f;
     private const int OwnShotVoices = 12;
     private const float FarSoundFrom = 35;
     private const float OnlyFarSoundFrom = 75;
@@ -779,8 +780,15 @@ public sealed partial class GameSession : Node3D
         float knee = Mathf.Min(1, disguise.Size.Y), above = disguise.Size.Y + 0.35f - knee;
         above = Mathf.Min(above, (m_Client.Map.FirstHit(new System.Numerics.Vector3(feet.X, feet.Y + knee, feet.Z), System.Numerics.Vector3.UnitY, above + 0.2f)?.Distance ?? above + 0.2f) - 0.2f);
         Vector3 middle = feet + new Vector3(0, knee + Mathf.Max(0, above), 0);
-        Vector3 back = m_Camera.Basis.Z;
         float distance = Mathf.Max(ObjectCameraDistance, disguise.Size.Y * 1.9f);
+        if (m_OwnCreature is not null)
+        {
+            // Looks down on the back of an animal instead of at its tail. It cannot aim, so nothing has to be in the middle.
+            m_Camera.Rotation = m_Camera.Rotation with { X = Mathf.Max(m_Camera.Rotation.X - AnimalCameraTilt, -1.5f) };
+            distance = Mathf.Max(ObjectCameraDistance, disguise.Size.Y * 2.6f);
+        }
+
+        Vector3 back = m_Camera.Basis.Z;
         float room = m_Client.Map.FirstHit(
             new System.Numerics.Vector3(middle.X, middle.Y, middle.Z), new System.Numerics.Vector3(back.X, back.Y, back.Z), distance + 0.2f)?.Distance ?? distance + 0.2f;
         m_Camera.Position = middle + (back * Mathf.Max(0.1f, room - 0.2f));
