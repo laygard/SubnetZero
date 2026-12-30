@@ -341,7 +341,7 @@
     {"model": "assets/props/wood_bowl.glb", "position": [25.45, 1.512, 13.3], "yaw": 0, "scale": 1.0},
     {"model": "assets/props/lantern_oil.glb", "position": [24.3, 0.872, 13.3], "yaw": 0, "scale": 1.0},
     {"model": "assets/rooms/kitchen.glb", "part": "plates", "position": [26.0, 5.703, 9.4], "yaw": 0, "scale": 1.0},
-    {"model": "assets/rooms/kitchen.glb", "part": "towel", "position": [27.95, 5.704, 9.05], "yaw": 90, "scale": 0.9},
+    {"model": "assets/rooms/kitchen.glb", "part": "towel", "position": [28.42, 5.712, 9.05], "yaw": -90, "scale": 0.9},
     {"model": "assets/rooms/chandelier_iron.glb", "position": [28.0, 6.4, 8.0], "yaw": 20, "scale": 0.95},
     {"model": "assets/rooms/chandelier_iron.glb", "position": [20.0, 6.4, 8.0], "yaw": 50, "scale": 0.95},
     {"model": "assets/rooms/carpet_red.glb", "part": "floor", "position": [31.3, 4.81, 5.6], "yaw": 6, "scale": 1.35},

@@ -4,6 +4,24 @@
   "side": "defenders",
   "model": "assets/characters/operator.glb",
   "arms": "assets/characters/operator_arms.glb",
+  "looks": [
+    {
+      "model": "assets/characters/operator_2.glb",
+      "arms": "assets/characters/operator_arms.glb"
+    },
+    {
+      "model": "assets/characters/operator_3.glb",
+      "arms": "assets/characters/operator_arms.glb"
+    },
+    {
+      "model": "assets/characters/operator_4.glb",
+      "arms": "assets/characters/operator_arms.glb"
+    },
+    {
+      "model": "assets/characters/operator_5.glb",
+      "arms": "assets/characters/operator_arms.glb"
+    }
+  ],
   "teamMaterials": [
     "team"
   ]

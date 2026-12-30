@@ -149,7 +149,7 @@ Commits of the copies: https://github.com/AnthonE/Gates `907e281edcfcb2e96b323cd
 - `targets/macrodetails/`: the shapes named in the script for sex, age, muscles and proportions.
 - `rigs/standard/rig.game_engine.json` and `weights.game_engine.json`: places of the bones and weights.
 
-The program code of MakeHuman and MPFB (GPL and AGPL) is not used and not part of this repository. Clothes and equipment of the figures are made for this project.
+The program code of MakeHuman and MPFB (GPL and AGPL) is not used and not part of this repository. It gives the figures their skeleton and the gloves their shape. The people themselves come from the models below, see "Models made by AI".
 
 ## Movement of the figures
 
@@ -165,8 +165,11 @@ The program code of MakeHuman and MPFB (GPL and AGPL) is not used and not part o
 
 ## Models made by AI
 
-These models were made with an AI and are published as CC0 1.0 by the site named here. `photo_hen.py` makes them small, colors them and cuts them into the parts that move.
+These models were made with an AI and are published as CC0 1.0 by the site named here. `photo_hen.py` makes the chickens small, colors them and cuts them into the parts that move. `figure_soldier.py` and `figure_civilian.py` give the people masks, other faces and colors, `figure_fit.py` puts them onto our skeleton. Their gloves are our own, from `figures.py`.
 
 | File | Model | Source | License |
 |---|---|---|---|
 | `chicken_brown.glb`, `chicken_white.glb`, `chicken_black.glb` | Chicken (light version), AI-made | https://grab3d.com/models/animals/chicken/ | CC0 1.0 |
+| `characters/operator*.glb`, vest in `raider.glb` and `raider_3.glb` | Soldier (rigged), AI-made (Meshy) | https://grab3d.com/models/characters/soldier/ | CC0 1.0 |
+| `characters/raider.glb`, `raider_arms.glb`, `raider_3*.glb` | Man in T-Shirt and Jeans (rigged), AI-made (Meshy) | https://grab3d.com/models/characters/man-in-t-shirt/ | CC0 1.0 |
+| `characters/raider_2*.glb`, `raider_4*.glb` | Hiker (rigged), AI-made (Meshy) | https://grab3d.com/models/characters/hiker/ | CC0 1.0 |

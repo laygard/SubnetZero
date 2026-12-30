@@ -110,6 +110,19 @@ internal static class FigureTests
         Check.That(world.Attackers == 2, "after half time the other team attacks");
     }
 
+    [Test]
+    public static void ATeamConsistsOfDifferentPeople()
+    {
+        foreach ((string id, int people) in ((string, int)[])[(Operator, 5), (Raider, 4)])
+        {
+            CharacterInfo character = TestMatch.BaseContent.Characters.Single(entry => entry.Id == id);
+            CharacterLook[] looks = [.. Enumerable.Range(7, people).Select(number => character.LookOf((ushort)number))];
+            Check.That(looks.Select(look => look.Model).Distinct().Count() == people, $"{id}: {people} people in a row are all different");
+            Check.That(looks.All(look => look.Arms is not null), $"{id}: everybody has arms");
+            Check.That(character.LookOf(7).Model == character.LookOf((ushort)(7 + people)).Model, $"{id}: the number alone decides");
+        }
+    }
+
     private static Cosmetics Wish(TestMatch match, string id) => new((byte)match.Server.Content.Characters.ToList().FindIndex(character => character.Id == id), []);
 
     private static string Seen(TestPlayer viewer, TestPlayer player) =>

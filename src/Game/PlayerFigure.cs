@@ -159,7 +159,7 @@ public sealed partial class PlayerFigure : Node3D
         {
             m_Cosmetics = cosmetics;
             m_Weapon = -1;
-            BuildModel(cosmetics);
+            BuildModel(cosmetics, player.PlayerId);
             ApplyRole();
             PutOn();
         }
@@ -324,7 +324,7 @@ public sealed partial class PlayerFigure : Node3D
     public static SkinInfo? SkinFor(ModContent content, Cosmetics cosmetics, string target) => cosmetics.Skins
         .Where(number => number < content.Skins.Count).Select(number => content.Skins[number]).FirstOrDefault(skin => skin.Target == target);
 
-    private void BuildModel(Cosmetics cosmetics)
+    private void BuildModel(Cosmetics cosmetics, ushort playerId)
     {
         m_Hand.GetParent()?.RemoveChild(m_Hand);
         m_Model?.QueueFree();
@@ -333,7 +333,7 @@ public sealed partial class PlayerFigure : Node3D
         (m_Model, m_Placeholder, m_Legs, m_Upper, m_Aim, m_Blow, m_Hold) = (null, null, null, null, null, null, null);
         IReadOnlyList<CharacterInfo> characters = m_Assets.Content.Characters;
         CharacterInfo? character = cosmetics.Character < characters.Count ? characters[cosmetics.Character] : characters.FirstOrDefault();
-        m_Model = m_Assets.CreateModel(character?.Model, SplitAnimations);
+        m_Model = m_Assets.CreateModel(character?.LookOf(playerId).Model, SplitAnimations);
         if (m_Model is null || ModAssets.FindAll<Skeleton3D>(m_Model).FirstOrDefault() is not Skeleton3D skeleton)
         {
             BuildPlaceholder();
