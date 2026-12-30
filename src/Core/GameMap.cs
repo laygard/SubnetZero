@@ -60,7 +60,7 @@ public sealed record MapOverlay(string Look, Vector3 Position, Vector2 Size, flo
 /// do not know of it. Everybody sees it, at every quality.
 /// </summary>
 /// <param name="Part">Name of one part of the model, or empty for the whole model.</param>
-public sealed record MapDetail(string Model, string Part, Vector3 Position, float Yaw, float Scale);
+public sealed record MapDetail(string Model, string Part, Vector3 Position, float Yaw, float Scale, float Lean = 0, float Stretch = 1);
 
 /// <summary>
 /// Collision geometry and spawn points. Phase 1 maps consist of boxes only;
@@ -358,12 +358,14 @@ public sealed class GameMap
                 float degrees = detail.TryGetProperty("yaw", out JsonElement yaw) ? yaw.GetSingle() : 0;
                 float scale = detail.TryGetProperty("scale", out JsonElement size) ? size.GetSingle() : 1;
                 string part = detail.TryGetProperty("part", out JsonElement name) ? name.GetString() ?? "" : "";
-                if (!(scale is >= 0.1f and <= 10))
+                float lean = detail.TryGetProperty("lean", out JsonElement tip) ? tip.GetSingle() : 0;
+                float stretch = detail.TryGetProperty("stretch", out JsonElement length) ? length.GetSingle() : 1;
+                if (!(scale is >= 0.1f and <= 10 && stretch is >= 0.1f and <= 10))
                 {
-                    throw new InvalidDataException($"Map '{id}': 'scale' of a detail must be between 0.1 and 10.");
+                    throw new InvalidDataException($"Map '{id}': 'scale' and 'stretch' of a detail must be between 0.1 and 10.");
                 }
 
-                details.Add(new MapDetail(detail.GetProperty("model").GetString() ?? "", part, ReadVector(detail.GetProperty("position")), degrees * MathF.PI / 180f, scale));
+                details.Add(new MapDetail(detail.GetProperty("model").GetString() ?? "", part, ReadVector(detail.GetProperty("position")), degrees * MathF.PI / 180f, scale, lean * MathF.PI / 180f, stretch));
             }
 
             if (details.Count > MaxDetails)
