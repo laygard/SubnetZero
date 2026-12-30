@@ -1,0 +1,8 @@
+{
+  "id": "base:vase_blue",
+  "nameKey": "prop.vase_blue",
+  "model": "assets/props/vase_blue.glb",
+  "size": [0.255, 0.439, 0.255],
+  "health": 15,
+  "material": "ceramic"
+}

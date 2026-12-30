@@ -1,0 +1,8 @@
+{
+  "id": "base:wood_bowl",
+  "nameKey": "prop.wood_bowl",
+  "model": "assets/props/wood_bowl.glb",
+  "size": [0.313, 0.093, 0.309],
+  "health": 20,
+  "material": "wood"
+}

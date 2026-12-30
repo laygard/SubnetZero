@@ -1,0 +1,8 @@
+{
+  "id": "base:copper_vase",
+  "nameKey": "prop.copper_vase",
+  "model": "assets/props/copper_vase.glb",
+  "size": [0.107, 0.261, 0.107],
+  "health": 20,
+  "material": "metal"
+}

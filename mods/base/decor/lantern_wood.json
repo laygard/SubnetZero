@@ -1,0 +1,8 @@
+{
+  "id": "base:lantern_wood",
+  "nameKey": "prop.lantern_wood",
+  "model": "assets/props/lantern_wood.glb",
+  "size": [0.188, 0.45, 0.2],
+  "health": 20,
+  "material": "wood"
+}

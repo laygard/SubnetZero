@@ -1,0 +1,8 @@
+{
+  "id": "base:books_row",
+  "nameKey": "prop.books_row",
+  "model": "assets/props/books_row.glb",
+  "size": [0.231, 0.237, 0.163],
+  "health": 25,
+  "material": "cardboard"
+}

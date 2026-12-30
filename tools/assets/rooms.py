@@ -41,6 +41,12 @@ class Room:
         self.inside.append((low, high, material))
         return low, high
 
+    def furniture(self, low, high, material="base:crate"):
+        """Collision of a thing that has its own model, see furnish.py."""
+        low, high = self.add(low, high, material)
+        kit.FURNISHED.append((low, high))
+        return low, high
+
     def wall(self, side):
         """Outer face of a wall."""
         return Face(self.low, self.high, side)

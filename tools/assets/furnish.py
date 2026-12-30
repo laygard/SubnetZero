@@ -1,0 +1,83 @@
+"""Furnishes the rooms that one can enter.
+
+Usage: python furnish.py <folder mods/base> [map ...]
+Comes after decor.py and details.py. Whatever those have put into a furnished room is taken out, then everything from room_furniture.py
+is set up. Things that are fixed go to "details": they are only seen, what one collides with are boxes of the map. Things that a shot
+breaks go to "decor". Every loose thing is checked: it has to stand on something and must not touch walls or other things.
+"""
+import json
+import os
+import re
+import sys
+
+from decor import Placer, write
+from room_furniture import ROOMS
+
+MOST_DETAILS = 600
+
+
+def rows(things):
+    return ",\n".join("    " + json.dumps(thing) for thing in things)
+
+
+def inside(area, position):
+    low, high = area
+    return all(a - 0.01 <= p <= b + 0.01 for a, p, b in zip(low, position, high))
+
+
+def furnish(folder, name, kinds):
+    path = os.path.join(folder, "maps", f"{name}.json")
+    with open(path, encoding="utf-8") as file:
+        data = json.load(file)
+    areas = [room.area for room in ROOMS[name]]
+    details = [thing for thing in data.get("details", []) if not any(inside(area, thing["position"]) for area in areas)]
+    old = [thing for thing in data["decor"] if not any(inside(area, thing["position"]) for area in areas)]
+    placer = Placer(data, kinds, name)
+    placer.pieces = [(thing["type"].removeprefix("base:"), tuple(thing["position"]), thing.get("yaw", 0)) for thing in old]
+    wrong = []
+    for room in ROOMS[name]:
+        for model, part, position, yaw, scale in room.fixed:
+            if not os.path.exists(os.path.join(folder, model)):
+                wrong.append(f"{model} is missing")
+            details.append({"model": model} | ({"part": part} if part else {}) | {"position": [round(p, 3) for p in position], "yaw": round(yaw, 1), "scale": round(scale, 3)})
+        for kind, position, yaw in room.loose:
+            position = tuple(round(p, 3) for p in position)
+            reason = placer.problem(kind, position, yaw)
+            low, high = placer.bounds(kind, position, yaw)
+            if reason in ("in a narrow way", "in the way of the charge"):
+                reason = None if reason == "in a narrow way" else reason
+            middle = any(a[0] <= position[0] <= b[0] and a[2] <= position[2] <= b[2] and abs(b[1] - position[1]) < 0.015 for a, b, _ in placer.boxes)
+            below = any(abs(p[1] + kinds[f"base:{k}"]["size"][1] - position[1]) < 0.03 and placer.covers(k, p, t, position) for k, p, t in placer.pieces)
+            reason = reason or ("stands on nothing" if not middle and not below else None) or ("inside of a wall" if placer.corner_in_wall(kind, position, yaw) else None)
+            if reason:
+                wrong.append(f"{room.name}: {kind} {position} {reason}")
+            placer.pieces.append((kind, position, yaw))
+    if len(details) > MOST_DETAILS:
+        wrong.append(f"{len(details)} details")
+    if wrong:
+        raise SystemExit(f"{name}:\n  " + "\n  ".join(wrong))
+    count = len(old)
+    write(path, [(thing["type"].removeprefix("base:"), tuple(thing["position"]), thing.get("yaw", 0), *([thing["paint"]] if "paint" in thing else [])) for thing in old] + placer.pieces[count:])
+    with open(path, encoding="utf-8") as file:
+        text = file.read()
+    text = re.sub(r'^  "details": \[\n.*?^  \],\n', "", text, flags=re.MULTILINE | re.DOTALL)
+    text = text.replace('  "boxes": [', f'  "details": [\n{rows(details)}\n  ],\n  "boxes": [', 1)
+    json.loads(text)
+    with open(path, "w", encoding="utf-8", newline="\n") as file:
+        file.write(text)
+    print(f"{name}: {len(details)} details, {len(placer.pieces)} loose, {len(placer.pieces) - count} of them in rooms")
+
+
+def main():
+    folder = sys.argv[1]
+    kinds = {}
+    for name in sorted(os.listdir(os.path.join(folder, "decor"))):
+        with open(os.path.join(folder, "decor", name), encoding="utf-8") as file:
+            kind = json.load(file)
+            kinds[kind["id"]] = kind
+    for name in sys.argv[2:] or ROOMS:
+        furnish(folder, name, kinds)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,8 @@
+{
+  "id": "base:spinning_wheel",
+  "nameKey": "prop.spinning_wheel",
+  "model": "assets/props/spinning_wheel.glb",
+  "size": [0.488, 0.966, 1.025],
+  "health": 50,
+  "material": "wood"
+}

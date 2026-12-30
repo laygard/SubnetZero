@@ -556,6 +556,9 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
     {
         string wanted = AutoTest.Argument("--views") ?? "all";
         bool Wants(string name) => wanted == "all" || wanted.Split(',').Contains(name);
+        // Without a graphics card every picture takes long
+        bool onlySaved = wanted != "all" && Godot.RenderingServer.GetCurrentRenderingMethod() == "gl_compatibility";
+        Godot.RenderingServer.RenderLoopEnabled = !onlySaved;
         m_Steps.Enqueue((3, () =>
         {
             main.Session!.Hud.Visible = false;
@@ -570,6 +573,19 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
         }));
         foreach ((string name, Godot.Vector3 from, Godot.Vector3 to) in MapViews[role].Where(view => Wants(view.Name)))
         {
+            if (onlySaved)
+            {
+                // Off between the pictures. The first ones after it are not saved, shadows and exposure need them.
+                m_Steps.Enqueue((0.4, () =>
+                {
+                    main.GetViewport().GetCamera3D().LookAtFromPosition(from, to, Godot.Vector3.Up);
+                    Godot.RenderingServer.RenderLoopEnabled = true;
+                }));
+                m_Steps.Enqueue((0.1, () => screenshot(name)));
+                m_Steps.Enqueue((0.1, () => Godot.RenderingServer.RenderLoopEnabled = false));
+                continue;
+            }
+
             m_Steps.Enqueue((1, () => main.GetViewport().GetCamera3D().LookAtFromPosition(from, to, Godot.Vector3.Up)));
             m_Steps.Enqueue((0.3, () => screenshot(name)));
         }

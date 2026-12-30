@@ -1,0 +1,8 @@
+{
+  "id": "base:candle_wood",
+  "nameKey": "prop.candle_wood",
+  "model": "assets/props/candle_wood.glb",
+  "size": [0.097, 0.22, 0.099],
+  "health": 12,
+  "material": "wood"
+}

@@ -1,0 +1,8 @@
+{
+  "id": "base:clipboard",
+  "nameKey": "prop.clipboard",
+  "model": "assets/props/clipboard.glb",
+  "size": [0.228, 0.042, 0.336],
+  "health": 10,
+  "material": "cardboard"
+}

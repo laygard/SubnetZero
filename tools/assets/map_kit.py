@@ -90,6 +90,9 @@ class Face:
             for h in np.arange(min(y, z) + clamps / 2, max(y, z), clamps) if abs(a - b) < 1e-6 else ():
                 self.box(a - radius * 1.7, h, a + radius * 1.7, h + 0.045, 0, out + radius * 1.15, METAL, DARK, 0.004)
 
+# Boxes that are not part of the model of the map: (low, high)
+FURNISHED = []
+
 
 def shade(tint, factor):
     return tuple(min(255, v * factor) for v in tint)
@@ -486,6 +489,8 @@ def check(boxes, size=(38, 32), ground=None):
     for low, high, kind in boxes:
         if kind in ("bench", "canopy", "round", "rim"):
             continue  # open below, thinner than they feel, or without corners
+        if any(np.allclose(low, a) and np.allclose(high, b) for a, b in FURNISHED):
+            continue  # furnish.py puts an own model there
         for name, (axis, sign) in {"-x": (0, -1), "+x": (0, 1), "+y": (1, 1), "-z": (2, -1), "+z": (2, 1)}.items():
             a, b = (axis + 1) % 3, (axis + 2) % 3
             # Edges may be cut or rounded.

@@ -1,0 +1,8 @@
+{
+  "id": "base:basket_lid",
+  "nameKey": "prop.basket_lid",
+  "model": "assets/props/basket_lid.glb",
+  "size": [0.52, 0.3, 0.38],
+  "health": 20,
+  "material": "wood"
+}
