@@ -40,9 +40,9 @@ public sealed partial class RainView : Node3D
             float tall = 0.16 + 0.22 * chance + far * 0.006;
             vec3 side = normalize(cross(way, spot - eye));
             float pixel = 2.0 * far / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
-            float wide = 0.005;
-            // Below a pixel and a half a line falls apart into dots.
-            float shown = max(wide, pixel * 1.5);
+            float wide = 0.004;
+            // Below a pixel a line falls apart into dots.
+            float shown = max(wide, pixel * 1.25);
             vec3 place = spot - way * tall * UV.y + side * shown * (UV.x - 0.5);
             // Thinner than a pixel means fainter, but far drops stand for many.
             seen = pow(wide / shown, 0.6) * smoothstep(0.35, 1.2, far) * (1.0 - smoothstep(UV2.x * 0.55, UV2.x * 0.84, far)) * step(ground, spot.y);
@@ -112,7 +112,7 @@ public sealed partial class RainView : Node3D
         """;
 
     /// <summary>Drops near the camera, those in the distance and splashes, for each level of <see cref="GraphicsParts.Rain"/>.</summary>
-    private static readonly (int Near, int Far, int Splashes)[] m_Amounts = [(2600, 2400, 500), (5200, 5200, 1100), (8500, 9500, 2200)];
+    private static readonly (int Near, int Far, int Splashes)[] m_Amounts = [(2600, 2400, 500), (5200, 5200, 1100), (6800, 8000, 1900)];
 
     private const float NearRoom = 14;
     private const float FarRoom = 46;
@@ -168,7 +168,7 @@ public sealed partial class RainView : Node3D
 
         // Fewer drops are a little stronger, so that it looks like the same rain.
         float heavy = (m_Weather == Weather.Storm ? 1 : 0.7f) * (m_Level switch { 0 => 1.35f, 1 => 1.15f, _ => 1 });
-        ((ShaderMaterial)m_Drops.MaterialOverride).SetShaderParameter("strength", 0.55f * heavy);
+        ((ShaderMaterial)m_Drops.MaterialOverride).SetShaderParameter("strength", 0.44f * heavy);
         ((ShaderMaterial)m_Splashes.MaterialOverride).SetShaderParameter("strength", 0.6f * heavy);
     }
 
