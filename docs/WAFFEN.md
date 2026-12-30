@@ -1,6 +1,6 @@
 # Waffen im Vergleich
 
-Erzeugt mit `dotnet run -c Release --project tests/SubnetZero.Tests -- --balance 20 tabelle.md`. Die Werte helfen, Ausreißer zu finden. Echte Runden ersetzen sie nicht.
+Erzeugt mit `dotnet run -c Release --project tests/SubnetZero.Tests -- --balance 20 tabelle.md`. Die Werte helfen, Ausreißer zu finden. Echte Runden ersetzen sie nicht. Mit einer Waffe dahinter, etwa `base:rifle_heavy_scoped`, wird nur sie gemessen.
 
 - **Bis zum Kill:** gerechnet, lauter Treffer auf die Brust ohne Weste. „sofort“ heißt, ein Treffer reicht.
 - **Treffer, Kopf, Anteil:** gemessen. Je Waffe kämpfen acht mittelstarke Bots 20 Spielminuten in der Arena. Die eine Hälfte hat die Waffe, die andere den Allrounder Kestrel R5. 50 % heißt gleich stark.
@@ -13,7 +13,7 @@ Erzeugt mit `dotnet run -c Release --project tests/SubnetZero.Tests -- --balance
 | Waffe | Preis | Schaden | Bis zum Kill auf 10 m | auf 30 m | Treffer der Bots | davon Kopf | Anteil der Kills gegen den Allrounder |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Finch 9 | 200 | 26 | 0.60 s | 0.60 s | 27 % | 26 % | 46 % |
-| Owlet 9 | 300 | 25 | 0.63 s | 0.79 s | 26 % | 27 % | 41 % |
+| Owlet 9 | 200 | 25 | 0.63 s | 0.79 s | 25 % | 26 % | 40 % |
 | Woodpecker 9 | 400 | 23 | 0.62 s | 0.77 s | 22 % | 26 % | 40 % |
 | Duet 9 | 500 | 27 | 0.50 s | 0.62 s | 22 % | 29 % | 46 % |
 | Hornet 9 | 600 | 24 | 0.28 s | 0.35 s | 21 % | 29 % | 37 % |
@@ -35,6 +35,7 @@ Erzeugt mit `dotnet run -c Release --project tests/SubnetZero.Tests -- --balance
 | Nightjar S4 | 3000 | 30 | 0.29 s | 0.29 s | 24 % | 23 % | 46 % |
 | Crane B3 | 2500 | 31 | 0.47 s | 0.47 s | 22 % | 20 % | 50 % |
 | Sparrowhawk V8 | 3300 | 32 | 0.30 s | 0.30 s | 22 % | 24 % | 50 % |
+| Lynx R8 | 3200 | 35 | 0.22 s | 0.22 s | 24 % | 25 % | 53 % |
 | Heron 30 | 1700 | 84 | 1.03 s | 1.03 s | 34 % | 17 % | 36 % |
 | Ocelot 38 | 2000 | 64 | 0.63 s | 0.63 s | 32 % | 18 % | 38 % |
 | Goshawk A2 | 3500 | 68 | 0.29 s | 0.29 s | 25 % | 29 % | 51 % |
