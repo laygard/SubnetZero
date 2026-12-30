@@ -63,8 +63,8 @@ public static class BladeMoves
     /// <summary>The moment of the hit as a share of the blow.</summary>
     private const float Hit = 0.33f;
 
-    private static readonly ArmPose m_KnifeRest = new(new(0.15f, -0.18f, -0.4f), 24, 42, 26, -8);
-    private static readonly ArmPose m_LongRest = new(new(0.23f, -0.23f, -0.43f), 20, 34, 16, -20);
+    private static readonly ArmPose m_KnifeRest = new(new(0.14f, -0.18f, -0.41f), 22, 52, -8, -16);
+    private static readonly ArmPose m_LongRest = new(new(0.2f, -0.23f, -0.44f), 14, 50, -10, -28);
     private static readonly ArmPose m_ToolRest = new(new(0.24f, -0.24f, -0.44f), 16, 30, 16, -24);
 
     public static ArmPose Rest(Weapon weapon) => weapon.IsThrown ? m_KnifeRest : weapon.Swing switch
@@ -83,8 +83,8 @@ public static class BladeMoves
         {
             // Straight ahead with the back of the hand on top, or from below with the thumb on top.
             SwingStyle.Stab => other
-                ? Along(share, rest, 0.15f, new(new(0.21f, -0.27f, -0.27f), 8, 8, 0, -18), new(new(0.08f, -0.12f, -0.55f), 28, 20, 0, -34), 0.45f, new(new(0.07f, -0.1f, -0.56f), 31, 20, 0, -34))
-                : Along(share, rest, 0.15f, new(new(0.2f, -0.17f, -0.27f), 8, 12, 50, -16), new(new(0.09f, -0.14f, -0.56f), 14, 22, 56, -26), 0.45f, new(new(0.08f, -0.135f, -0.57f), 14, 22, 60, -27)),
+                ? Along(share, rest, 0.15f, new(new(0.2f, -0.17f, -0.32f), 16, 22, 4, -14), new(new(0.05f, -0.09f, -0.58f), 26, 22, 4, -34), 0.45f, new(new(0.035f, -0.07f, -0.6f), 29, 22, 4, -34))
+                : Along(share, rest, 0.15f, new(new(0.2f, -0.13f, -0.31f), 16, 24, 52, -12), new(new(0.055f, -0.1f, -0.59f), 14, 24, 56, -26), 0.45f, new(new(0.04f, -0.09f, -0.61f), 14, 24, 60, -27)),
             // From the right shoulder down to the left, and back out of the left side.
             SwingStyle.Slash => other
                 ? Along(share, rest, 0.18f, new(new(-0.07f, -0.08f, -0.46f), 26, 62, 44, 8), new(new(0.08f, -0.1f, -0.58f), 10, 16, 58, -30), 0.52f, new(new(0.3f, -0.24f, -0.44f), -8, -22, 66, -30))
