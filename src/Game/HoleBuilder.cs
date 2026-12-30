@@ -32,7 +32,7 @@ internal sealed partial class HoleBuilder
 
     public sealed record Part(Material Material, Vector3[] Places, Vector3[] Normals, Color[] Colors);
 
-    private const float Floor = 0.004f;
+    internal const float Floor = 0.004f;
 
     /// <summary>How far the bricks lie behind the plaster.</summary>
     private const float PlasterDepth = 0.02f;

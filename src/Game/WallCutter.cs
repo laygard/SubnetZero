@@ -51,6 +51,23 @@ public static class WallCutter
     internal static List<(Breach Breach, WallLine[] Lines, Godot.Aabb Bounds)> LinesOf(GameMap map) =>
         [.. map.Breaches.Select(breach => (breach, (WallLine[])[HoleBuilder.EdgeOf(breach, BreachStage.Cracked), HoleBuilder.EdgeOf(breach, BreachStage.Open)])).Select(entry => (entry.breach, entry.Item2, BoundsOf(entry.breach, entry.Item2)))];
 
+    /// <summary>
+    /// The same lines, but down into the ground. The foot of a wall is cut along them, otherwise a few millimeters of it would
+    /// stay in the way and throw a shadow. The ground itself is cut along the other ones and stays whole.
+    /// </summary>
+    private static WallLine[] IntoGround(Breach breach, WallLine[] lines)
+    {
+        const float deeper = 0.05f;
+        float ground = -breach.HalfSize.Y + HoleBuilder.Floor + 0.001f;
+        return breach.IsCeiling ? lines : [.. lines.Select(line => line with { Points = Array.ConvertAll(line.Points, point => point.Y < ground ? point + new Vector2(0, -deeper) : point) })];
+    }
+
+    private static bool IsUpright(List<Corner> polygon)
+    {
+        Vector3 normal = (polygon[1].Place - polygon[0].Place).Cross(polygon[2].Place - polygon[0].Place);
+        return Mathf.Abs(normal.Y) < 0.5f * normal.Length();
+    }
+
     /// <summary>Puts what was cut out back into the model, as parts of its own.</summary>
     /// <param name="isPaint">Whether a material belongs to walls. Signs and dirt do not.</param>
     internal static Parts AddRings(Node3D model, GameMap map, List<Piece> pieces, Func<string, bool> isPaint)
@@ -139,6 +156,7 @@ public static class WallCutter
         Variant list = arrays[(int)Mesh.ArrayType.Index];
         int[] order = list.VariantType == Variant.Type.PackedInt32Array ? list.AsInt32Array() : [.. Enumerable.Range(0, points.Length)];
         Vector3[] placed = Array.ConvertAll(points, point => place * point);
+        WallLine[][] deep = [.. near.Select(entry => IntoGround(entry.Breach, entry.Lines))];
         (Vector3 Start, Vector3 End)[] bounds = [.. near.Select(entry => (entry.Bounds.Position, entry.Bounds.End))];
         List<int> kept = new(order.Length);
         List<Corner> added = [];
@@ -168,7 +186,7 @@ public static class WallCutter
                 List<List<Corner>> outside = [];
                 foreach (List<Corner> polygon in open)
                 {
-                    touched |= Split(breach, lines, polygon, outside, (ring, inside) => Collect(breach, ring, inside));
+                    touched |= Split(breach, IsUpright(polygon) ? deep[hit] : lines, polygon, outside, (ring, inside) => Collect(breach, ring, inside));
                 }
 
                 open = outside;
