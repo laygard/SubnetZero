@@ -19,7 +19,7 @@
 - **Borgo**: Geländer reichen bis an die Hauswand, keine Lücken mehr in den Brüstungen
 - **Glatte Wände**: In Borgo, Karawanserei, Fischerdorf, Wadi, Freibad und Güterhof sind die Nähte an Türen und Fenstern weg, fehlende Flächen sind wieder da, auch im Pegelturm
 - Weiße leuchtende Kugeln an getroffenen Wänden und Containern sind weg, Einschusslöcher in Metall haben einen schmaleren Rand
-- Wer das Spiel schließt, während eine Map lädt, bekommt keinen Absturz mehr
+- Wer das Spiel schließt, während eine Map lädt, bekommt keinen Absturz mehr, und das Fenster bleibt dabei nicht mehr stehen
 
 **English**
 
@@ -40,7 +40,7 @@
 - **Borgo**: railings reach the walls, no more gaps in the parapets
 - **Smooth walls**: the seams at doors and windows are gone in Borgo, Karawanserei, Fischerdorf, Wadi, Freibad and Güterhof, and missing faces are back, in the tower as well
 - White glowing balls on walls and containers that were hit are gone, bullet holes in metal have a narrower rim
-- Closing the game while a map loads no longer crashes it
+- Closing the game while a map loads no longer crashes it or leaves its window open
 
 ## Download
 
