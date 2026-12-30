@@ -44,12 +44,13 @@ public static class MarkPictures
             return distance < 0.20f ? new Color(0.03f, 0.02f, 0.012f)
                 : new Color(0.62f, 0.45f, 0.27f, 0.9f * Mathf.SmoothStep(edge, edge - 0.10f, distance));
         }),
-        // Dark hole in a bright ring where the paint has come off.
+        // Dark hole with a narrow, uneven rim of dull bare metal where the paint has come off, darker towards the dent.
         SurfaceKind.Metal => Create(64, 22, (distance, angle, grain) =>
         {
-            float ring = 0.46f + (0.05f * Wave(angle, 7, 4));
-            Color bare = new(0.66f, 0.66f, 0.68f, 0.95f * Mathf.SmoothStep(ring + 0.06f, ring, distance));
-            return distance < 0.24f ? new Color(0.01f, 0.01f, 0.012f) : distance < 0.32f ? new Color(0.2f, 0.2f, 0.21f) : bare;
+            float ring = 0.40f + (0.07f * Wave(angle, 7, 4)) + (0.04f * Wave(angle, 15, 2));
+            float shine = 0.30f + (0.10f * Wave(angle, 2, 5)) + (0.06f * grain);
+            Color bare = new(shine, shine, shine * 1.03f, 0.9f * Mathf.SmoothStep(ring + 0.10f, ring - 0.02f, distance));
+            return distance < 0.24f ? new Color(0.01f, 0.01f, 0.012f) : distance < 0.30f ? new Color(0.12f, 0.12f, 0.125f) : bare;
         }),
         // Melted edge, a little paler where the plastic was bent.
         SurfaceKind.Plastic => Create(64, 27, (distance, angle, grain) =>
