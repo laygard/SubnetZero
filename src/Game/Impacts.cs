@@ -97,6 +97,7 @@ public sealed partial class Impacts : Node3D
     private readonly BurstPool m_Rubble = new(new BurstLook(new Color(0.16f, 0.15f, 0.14f), new Vector3(0.05f, 0.035f, 0.06f), 22, 1.7f, 4, 11, 65, -11), 4);
     private readonly BurstPool[] m_EarthJets = CreateJets(new Color(0.21f, 0.155f, 0.1f));
     private readonly BurstPool[] m_SandJets = CreateJets(new Color(0.66f, 0.54f, 0.36f));
+    private readonly BurstPool[] m_WaterJets = CreateJets(new Color(0.86f, 0.93f, 0.96f, 0.75f));
     private readonly BurstPool m_Ring = new(new BurstLook(new Color(0.5f, 0.47f, 0.43f, 0.3f), Vector3.One * 1.3f, 14, 1.8f, 2.5f, 6, 85, 0.1f, Soft: true), 4);
     /// <summary>Dust of broken stone that stays in the air for a while.</summary>
     private readonly BurstPool m_Cloud = new(new BurstLook(new Color(0.6f, 0.56f, 0.5f, 0.34f), Vector3.One * 1.5f, 20, 3.4f, 0.4f, 2.8f, 75, -0.12f, Soft: true), 6);
@@ -128,7 +129,7 @@ public sealed partial class Impacts : Node3D
             }
         }
 
-        foreach (Node node in (Node[])[m_Chunks, m_Soot, .. m_Splashes, m_Pools, m_Drops, m_Mist, m_Rubble, .. m_EarthJets, .. m_SandJets, m_Ring, m_Cloud])
+        foreach (Node node in (Node[])[m_Chunks, m_Soot, .. m_Splashes, m_Pools, m_Drops, m_Mist, m_Rubble, .. m_EarthJets, .. m_SandJets, .. m_WaterJets, m_Ring, m_Cloud])
         {
             AddChild(node);
         }
@@ -591,12 +592,13 @@ public sealed partial class Impacts : Node3D
 
         float reach = Mathf.Clamp(radius * 0.3f, 0.8f, 2.2f);
         SurfaceKind? ground = null;
-        bool underWater = false;
+        float? water = null;
         if (m_Surfaces!.WaterAbove(ToCore(position) - new System.Numerics.Vector3(0, 0.5f, 0), 1.8f) is float level)
         {
             var surface = new Vector3(position.X, level, position.Z);
             m_Water!.AddRing(surface, 5);
-            underWater = level > position.Y + 0.35f;
+            water = level - position.Y;
+            Array.ForEach(m_WaterJets, pool => pool.Play(surface, Vector3.Up, Mathf.Clamp(radius / 6, 0.8f, 1.7f)));
             for (int i = 0; i < 5; i++)
             {
                 Vector3 way = new Vector3(0.3f, 1, 0).Rotated(Vector3.Up, i * Mathf.Tau / 5).Normalized();
@@ -632,9 +634,9 @@ public sealed partial class Impacts : Node3D
             }
         }
 
-        if (underWater || ground == SurfaceKind.Water)
+        if (water is not null || ground == SurfaceKind.Water)
         {
-            return new BlastGround(null, underWater);
+            return new BlastGround(null, water);
         }
 
         if (ground is SurfaceKind.Sand or SurfaceKind.Grass)
@@ -649,7 +651,7 @@ public sealed partial class Impacts : Node3D
             m_Rubble.Play(position + (Vector3.Up * 0.15f), Vector3.Up);
         }
 
-        return new BlastGround(ground is SurfaceKind kindBelow ? m_Torn.GetValueOrDefault(kindBelow, m_StoneDust) : null, false);
+        return new BlastGround(ground is SurfaceKind kindBelow ? m_Torn.GetValueOrDefault(kindBelow, m_StoneDust) : null, null);
     }
 
     /// <summary>A hit on a player.</summary>
@@ -802,5 +804,9 @@ public sealed partial class Impacts : Node3D
 }
 
 /// <param name="Dust">Color of what an explosion tears out of the ground, nothing if it is in the air or in water.</param>
-/// <param name="UnderWater">Deep enough that no fire comes out.</param>
-public readonly record struct BlastGround(Color? Dust, bool UnderWater);
+/// <param name="Water">Height of the water above it, a little below 0 if it floats, or nothing on land.</param>
+public readonly record struct BlastGround(Color? Dust, float? Water)
+{
+    /// <summary>From here on no fire comes out of the water.</summary>
+    public const float Deep = 0.35f;
+}

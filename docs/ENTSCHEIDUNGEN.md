@@ -32,9 +32,9 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Grafikstufen | Feuer, Rauch und Flimmern sind auf jeder Stufe gleich | Sonst sähe jemand mit niedriger Stufe durch eine Explosion hindurch. |
 | Eigenes Mündungsfeuer | Die Bildmitte bleibt frei, beim Zielen mehr als aus der Hüfte | Der Gegner, auf den man zielt, darf nie dahinter verschwinden. |
 | Schalldämpfer | Schwaches Glimmen, keine Flamme und keine Funken. Den Rauch sieht nur der Schütze selbst | Er soll verborgen bleiben. |
-| Dauer | Rauch einer Explosion ist nach 1,7 Sekunden weg | Fast wie bisher (1,6 Sekunden), er ersetzt keine Rauchgranate. |
+| Dauer | Nach 0,6 Sekunden ist der Rauch einer Explosion grau und durchsichtig, nach 1,7 Sekunden weg | Er ersetzt keine Rauchgranate. |
 | Hitzeflimmern und Druckwelle | Verzerren das fertige Bild um wenige Pixel | Ein Verzerren in der Szene würde Glas und Rauchwolken dahinter verschwinden lassen. |
-| Boden | Sand und Gras werfen Erde hoch, alles Gebaute grauen Staub und Brocken. Unter Wasser gibt es nur Licht und eine Fontäne | So passt die Explosion zum Ort. |
+| Boden | Sand und Gras werfen Erde hoch, alles Gebaute grauen Staub und Brocken. Im Wasser steigt eine weiße Fontäne auf statt Rauch, ab 35 cm Tiefe ohne Feuer | So passt die Explosion zum Ort. |
 | Liegenbleibendes | Ruß, Löcher und Brocken folgen weiter den Schaltern dafür. Feuer, Rauch und Funken bleiben nie liegen | Es gibt nichts Neues auszuschalten. |
 
 ## Phase 17: Spiel erstellen

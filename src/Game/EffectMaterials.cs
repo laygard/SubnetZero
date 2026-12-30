@@ -43,6 +43,9 @@ internal static class EffectMaterials
         uniform vec2 cells = vec2(5.0, 5.0);
         uniform float softness = 0.5;
         uniform float upright = 0.0;
+        // Burnt-out fire turns from black to this gray.
+        uniform float ash = 0.0;
+        uniform vec2 ash_moments = vec2(0.55, 0.85);
         varying flat vec4 state;
         varying float own;
 
@@ -79,6 +82,7 @@ internal static class EffectMaterials
                 shown *= smoothstep(0.02, 0.36, 1.0 - UV.y);
             }
             float heat = smoothstep(0.35, 1.0, max(color.r, color.g));
+            color.rgb = mix(color.rgb, max(color.rgb, vec3(ash * color.a)), smoothstep(ash_moments.x, ash_moments.y, state.x));
             // Thin pictures can be made thicker, but never more than solid.
             shown = min(shown, 1.0 / max(color.a, 0.001));
             ALBEDO = color.rgb * COLOR.rgb * (1.0 + state.w * heat) * shown;
@@ -122,15 +126,19 @@ internal static class EffectMaterials
     private static Shader? m_FlashShader;
     private static ShaderMaterial? m_Explosion;
     private static ShaderMaterial? m_Smoke;
+    private static ShaderMaterial? m_Spray;
     private static ShaderMaterial? m_OwnSmoke;
     private static ShaderMaterial? m_Flames;
     private static ShaderMaterial? m_Flash;
     private static ShaderMaterial? m_OwnFlash;
 
     /// <summary>A ball of fire that turns into black smoke.</summary>
-    public static ShaderMaterial Explosion => m_Explosion ??= Puffs("explosion", 5, 5, 0.6f);
+    public static ShaderMaterial Explosion => m_Explosion ??= Puffs("explosion", 5, 5, 0.6f, ash: 0.13f);
 
     public static ShaderMaterial Smoke => m_Smoke ??= Puffs("smoke", 8, 8, 0.4f);
+
+    /// <summary>Water in the air: white all through, without the dark folds of smoke.</summary>
+    public static ShaderMaterial Spray => m_Spray ??= CreateSpray();
 
     /// <summary>Of the own barrel: never where the player aims.</summary>
     public static ShaderMaterial OwnSmoke => m_OwnSmoke ??= Puffs("smoke", 8, 8, 0.1f, clear: true);
@@ -145,12 +153,13 @@ internal static class EffectMaterials
 
     public static ShaderMaterial OwnFlash => m_OwnFlash ??= CreateFlash(clear: true);
 
-    private static ShaderMaterial Puffs(string picture, int columns, int rows, float softness, bool upright = false, bool clear = false)
+    private static ShaderMaterial Puffs(string picture, int columns, int rows, float softness, bool upright = false, bool clear = false, float ash = 0)
     {
         var material = new ShaderMaterial { Shader = m_PuffShader ??= new Shader { Code = PuffCode } };
         material.SetShaderParameter("picture", Picture(picture));
         material.SetShaderParameter("cells", new Vector2(columns, rows));
         material.SetShaderParameter("softness", softness);
+        material.SetShaderParameter("ash", ash);
         material.SetShaderParameter("upright", upright ? 1f : 0f);
         material.SetShaderParameter("clear_middle", clear ? 1f : 0f);
         return material;
@@ -168,6 +177,13 @@ internal static class EffectMaterials
         var material = new ShaderMaterial { Shader = m_FlashShader ??= new Shader { Code = FlashCode } };
         material.SetShaderParameter("picture", Picture("muzzle"));
         material.SetShaderParameter("clear_middle", clear ? 1f : 0f);
+        return material;
+    }
+
+    private static ShaderMaterial CreateSpray()
+    {
+        ShaderMaterial material = Puffs("smoke", 8, 8, 0.3f, ash: 0.34f);
+        material.SetShaderParameter("ash_moments", new Vector2(-1, -0.5f));
         return material;
     }
 
