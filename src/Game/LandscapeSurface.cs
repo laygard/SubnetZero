@@ -73,7 +73,10 @@ public static class LandscapeSurface
 
             // Its own colors only a little, the model knows better what grows there.
             paint = mix(vec3(dot(paint, vec3(0.2126, 0.7152, 0.0722))), paint, 0.45);
-            ALBEDO = tone * mix(vec3(1.0), clamp(paint, 0.0, 2.2), land);
+            // Bright stones on all hills at once would be the pattern one sees first, and pale sand would be white in the sun.
+            paint = mix(paint, 1.0 + (paint - 1.0) * 0.4, step(vec3(1.0), paint));
+            float pale = smoothstep(0.3, 0.7, dot(tone, vec3(0.2126, 0.7152, 0.0722)));
+            ALBEDO = tone * mix(vec3(1.0), clamp(paint, 0.0, 1.6) * (1.0 - 0.22 * pale), land);
             vec3 right = abs(out_side.x) > 0.99 ? vec3(0.0, 0.0, 1.0) : normalize(vec3(1.0, 0.0, 0.0) - out_side * out_side.x);
             vec3 up = cross(out_side, right);
             vec3 bent = normalize(out_side * bump.z + (right * bump.x + up * bump.y) * land);

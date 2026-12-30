@@ -162,60 +162,26 @@ def leitwand(length=2.0, height=0.85, tint=(236, 232, 224), hurt=0.35, stripe=Tr
     stick("dirt", (0, 0.045, -0.014), (0, 0, 1), length, 0.2, alpha=0.9)
 
 
-def site_fence(length=3.45, height=2.0, tint=GALVANIZED, tarp=None, hole=False):
-    """Mobile fence of a building site on two concrete feet. Its middle is at z = 0."""
-    half = length / 2 - 0.03
-    for x in (-half, half):
-        mesh.rod((x, 0.04, 0), (x, height, 0), 0.021, METAL, tint, 6, False)
-        mesh.box((x - 0.12, 0, -0.36), (x + 0.12, 0.13, 0.36), CONCRETE, shade((206, 200, 190), rng.uniform(0.8, 1)), 0.02, None, ("-y",))
-    for y in (0.17, height - 0.03):
-        mesh.rod((-half, y, 0), (half, y, 0), 0.017, METAL, tint, 6, False)
-    lines, gone = [], (rng.uniform(-0.5, 0.3) * half, rng.uniform(0.3, 0.7)) if hole else None
-    for x in np.linspace(-half, half, max(2, round(length / 0.115)))[1:-1]:
-        if gone and abs(x - gone[0]) < gone[1]:
-            # Cut open and bent aside
-            lines.append(((x, 1.2 + rng.uniform(0, 0.25), 0), (x, height, 0)))
-            low = rng.uniform(0.2, 0.5)
-            lines.append(((x, 0.17, 0), (x + rng.uniform(-0.1, 0.1), low, -rng.uniform(0.02, 0.2))))
-        else:
-            lines.append(((x, 0.17, 0), (x, height - 0.03, 0)))
-    for y in np.linspace(0.17, height, 9)[1:-1]:
-        if gone and y < 1.2:
-            lines += [((-half, y, 0), (gone[0] - gone[1], y, 0)), ((gone[0] + gone[1], y, 0), (half, y, 0))]
-        else:
-            lines.append(((-half, y, 0), (half, y, 0)))
-    strips(lines, 0.0075, shade(tint, 0.92))
+def site_fence(length=3.45, tarp=None, hole=False, feet=True):
+    """Mobile fence of a building site, a model of its own from site_fence.py. Its middle is at z = 0. feet: also the concrete under it and the clamps."""
+    half = length / 2
+    # The fence was once built here with random parts. As many numbers are drawn as then, so everything else on the maps stays where it is.
+    rng.random(2)
+    if hole:
+        middle, wide = rng.uniform(-0.5, 0.3) * (half - 0.03), rng.uniform(0.3, 0.7)
+        rng.random(4 * sum(abs(np.linspace(0.03 - half, half - 0.03, max(2, round(length / 0.115)))[1:-1] - middle) < wide))
+    if feet:
+        for x in (-half, half):
+            scenery.fence("foot", (x, 0, 0))
+        scenery.fence("clamp", (half, 0, 0))
+    scenery.fence("panel_cut" if hole else "panel", stretch=length / 3.5)
     if tarp:
-        a, b = -half + 0.04, half - 0.04
-        torn = rng.uniform(0.35, 1.0, 9) ** 0.5 if rng.random() < 0.6 else np.ones(9)
-        # It hangs in folds from its ties, and is dirty where rain splashes up.
-        columns, rows, shift = 34, 9, rng.uniform(0, 6)
-        u = np.linspace(a, b, columns)
-        reaches = np.interp(np.linspace(0, 8, columns), np.arange(9), torn)
-        top, low = height - 0.08, 0.25
-
-        def out_(x, t):
-            return 0.03 + 0.05 * t * math.sin(x * 4 + shift + t) + 0.022 * (0.3 + t) * math.sin(x * 13 + 1.5 * t + shift) + 0.012 * math.sin(x * 29 - 4 * t)
-
-        def level(x, t, reach):
-            tie = abs(math.sin((x - a) * math.pi / (b - a) * 6))
-            return top - 0.05 * tie * (1 - t) - (top - low) * reach * t
-
-        points, normals = [], []
-        for x, reach in zip(u, reaches):
-            for k in range(rows):
-                t = k / (rows - 1)
-                points.append((x, level(x, t, reach), out_(x, t)))
-                normals.append(unit((-(out_(x + 0.01, t) - out_(x - 0.01, t)) / 0.02, 0.05, 1)))
-        tone = shade(tarp, rng.uniform(0.85, 1))
-        start = len(mesh.pieces)
-        mesh.add(CLOTH, points, normals, quads(np.arange(columns * rows).reshape(columns, rows)), tone)
-        heights = np.array([(p[1] - low) / (top - low) for p in points])
-        dirt = np.clip(1.15 - heights * 2.2, 0, 1) * 0.55 + 0.12 * np.sin(np.array([p[0] for p in points]) * 7 + shift) ** 2
-        mesh.pieces[start]["tint"] = mesh.pieces[start]["tint"] * (1 - dirt[:, None] * np.array((0.55, 0.65, 0.78)))
-        for i in range(7):
-            x = a + (b - a) * i / 6
-            mesh.rod((x, top - 0.03, 0.045), (x, height, 0.0), 0.007, METAL, (208, 204, 196), 4, False)
+        red, green, blue = tarp
+        kind = "green" if green > max(red, blue) else "white" if red > 1.3 * blue else "grey"
+        chance = rng.random()
+        rng.random(11 if chance < 0.6 else 2)
+        torn = kind != "white" and chance < 0.4
+        scenery.fence(f"tarp_{kind}" + ("_torn" if torn else ""), stretch=length / 3.5)
 
 
 def crowd_barrier(length=2.3, tint=GALVANIZED):
@@ -422,12 +388,17 @@ def barrier_row(edge, start, end, fence=True, tarps=0.35, skip=(), tints=((78, 1
             leitwand(length)
     if not fence:
         return
-    for i, (along, length) in enumerate(edge.row(start, end, 3.45)):
-        if i in skip:
-            continue
-        with edge.prop(along, 0.95, rng.uniform(-2, 2), lean=rng.uniform(-3, 2)):
+    fields = [field for i, field in enumerate(edge.row(start, end, 3.45)) if i not in skip]
+    # Two fields share a foot and the clamps where they meet.
+    for i, joint in enumerate(sorted({round(along + side * length / 2, 2) for along, length in fields for side in (-1, 1)})):
+        with edge.prop(joint, 0.95, (3, -4, 1, -2)[i % 4]):
+            scenery.fence("foot")
+            if sum(abs(abs(joint - along) - length / 2) < 0.02 for along, length in fields) == 2:
+                scenery.fence("clamp")
+    for along, length in fields:
+        with edge.prop(along, 0.95, rng.uniform(-0.6, 0.6), lean=rng.uniform(-2.5, 1.5)):
             tarp = tints[int(rng.integers(0, len(tints)))] if rng.random() < tarps else None
-            site_fence(length, tarp=tarp, hole=tarp is None and rng.random() < 0.3)
+            site_fence(length, tarp=tarp, hole=tarp is None and rng.random() < 0.3, feet=False)
 
 
 # ---------- What stands behind it ----------

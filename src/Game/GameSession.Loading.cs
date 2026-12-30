@@ -40,6 +40,9 @@ public sealed partial class GameSession
     /// <summary>Finished share of the work for the map, 0 to 1.</summary>
     public float LoadingProgress => m_Job?.Progress ?? (m_Entered ? 1 : 0);
 
+    /// <summary>The world stands, the graphics card draws it for the first time. At the very first start that takes several seconds without a new picture.</summary>
+    public bool IsPreparingGraphics { get; private set; }
+
     /// <summary>Returns true while there is nothing to play yet.</summary>
     private bool UpdateLoading(double delta)
     {
@@ -55,6 +58,7 @@ public sealed partial class GameSession
             IsLoading = true;
             IsChangingMap = connected;
             m_Entered = false;
+            IsPreparingGraphics = false;
             m_ShownMap = m_Client.Map.Original;
             m_Hud.Visible = false;
             // Nobody sees the half finished world, so it does not have to be drawn.
@@ -233,6 +237,7 @@ public sealed partial class GameSession
         }
 
         job.Finish(WeightOfRest);
+        IsPreparingGraphics = true;
         yield return LoadStep.Wait;
         // What stays for the whole map moves to where it is left alone. Otherwise the first cleaning in the middle of a fight has to look at all of it.
         GC.Collect();

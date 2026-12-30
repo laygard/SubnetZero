@@ -6,7 +6,7 @@
   "looks": {
     "base:brick": "base:brick_photo", "base:concrete": "base:concrete_photo", "base:stucco": "base:stucco_stone_photo", "base:metal": "base:metal_photo",
     "base:setts": "base:setts_photo", "base:roof_tiles": "base:roof_tiles_photo", "base:rock": "base:rock_photo", "base:rubble": "base:rubble_photo",
-    "base:paving": "base:paving_photo", "base:grass": "base:grass_photo", "base:crate": "base:planks_photo", "leaves": "base:leaves_photo",
+    "base:paving": "base:paving_photo", "base:grass": "base:grass_photo", "base:crate": "base:planks_photo", "leaves": "base:leaves_fine",
     "far": "base:hills_photo", "cloth": "base:cloth_photo", "wear": "base:wear_photo"
   },
   "details": [

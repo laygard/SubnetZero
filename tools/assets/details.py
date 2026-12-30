@@ -14,6 +14,7 @@ import sys
 import numpy as np
 
 from check_backs import triangles
+from scenery import FENCE
 
 MAPS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "mods", "base", "maps")
 HIGHEST = 0.34
@@ -117,8 +118,8 @@ def main():
         with open(path, encoding="utf-8") as file:
             old = file.read()
         data = json.loads(old)
-        # What furnish.py put into the rooms stays.
-        made = list(details(name, data)) + [thing for thing in data.get("details", []) if not thing["model"].startswith("assets/details/")]
+        # What furnish.py put into the rooms and scenery.py behind the border stays.
+        made = list(details(name, data)) + [thing for thing in data.get("details", []) if not thing["model"].startswith("assets/details/") or thing["model"] == FENCE]
         text = re.sub(r'^  "details": \[\n.*?^  \],\n', "", old, flags=re.MULTILINE | re.DOTALL)
         lines = ",\n".join("    " + json.dumps(thing) for thing in made)
         text = text.replace('  "boxes": [', f'  "details": [\n{lines}\n  ],\n  "boxes": [', 1)

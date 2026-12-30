@@ -58,7 +58,7 @@ def fences():
             mesh.rod(p + (0, y, 0), q + (0, y, 0), 0.007, METAL, (120, 118, 112), 3, False)
     for x in (29.6, 36.0):
         with sides["+z"].prop(x, 0.4):
-            out.site_fence(3.5, 2.1)
+            out.site_fence(3.5)
         with sides["+z"].prop(x, 0.32):
             for i in range(6):
                 mesh.box((-1.2 + 0.4 * i, 1.0, 0.02), (-0.8 + 0.4 * i, 1.3, 0.05), METAL, (196, 48, 38) if i % 2 else (228, 226, 218), 0)
