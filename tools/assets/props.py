@@ -217,6 +217,10 @@ def cable_drum(m):
 BUILDERS = [crate, crate_small, barrel, canister, cone, bucket, toolbox, gas_bottle, tires, chair, plant, cable_drum]
 
 
+# Large things need larger pictures
+FINE = {"crate": 1024, "crate_small": 1024, "pallet": 1024, "cable_drum": 1024, "sack": 1024, "crate_fruit": 1024, "crate_fish": 1024}
+
+
 def main(builders=BUILDERS, materials=surfaces):
     arguments = sys.argv[1:]
     folder = os.path.abspath(arguments.pop(0))
@@ -224,6 +228,10 @@ def main(builders=BUILDERS, materials=surfaces):
     if "--preview" in arguments:
         index = arguments.index("--preview")
         pictures = os.path.abspath(arguments[index + 1])
+        del arguments[index:index + 2]
+    if "--photos" in arguments:
+        index = arguments.index("--photos")
+        use_photos(os.path.abspath(arguments[index + 1]))
         del arguments[index:index + 2]
     for builder in builders:
         name = builder.__name__
@@ -235,7 +243,9 @@ def main(builders=BUILDERS, materials=surfaces):
         low = [min(v.co[i] for v in item.data.vertices) for i in range(3)]
         high = [max(v.co[i] for v in item.data.vertices) for i in range(3)]
         print(name, triangles(item), "triangles, size", *(round(b - a, 2) for a, b in zip(low, high)), "bottom", round(low[2], 3), flush=True)
-        bake(item, name, 512)
+        # Four times the points, so half the samples look the same from any distance
+        bpy.context.scene.cycles.samples = 5 if name in FINE else 12
+        bake(item, name, FINE.get(name, 512))
         export(os.path.join(folder, f"{name}.glb"))
         if pictures:
             preview(os.path.join(pictures, f"{name}.png"), (0, 0, high[2] / 2), max(high[2], high[0] - low[0]) * 2.6 + 0.15, (0.7, 1.0, 0.5))

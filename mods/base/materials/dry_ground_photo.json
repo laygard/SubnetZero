@@ -1,0 +1,9 @@
+{
+  "id": "base:dry_ground_photo",
+  "surface": "sand",
+  "albedo": "assets/textures/dry_ground_photo_albedo.ktx2",
+  "normal": "assets/textures/dry_ground_photo_normal.ktx2",
+  "orm": "assets/textures/dry_ground_photo_orm.ktx2",
+  "scatter": true,
+  "meters": 4.0
+}
