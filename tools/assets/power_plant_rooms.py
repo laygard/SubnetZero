@@ -27,6 +27,7 @@ def control():
     # Closes the side of the stairs. Next to them somebody would hit the floor above with the head.
     room.side = room.add((-3.2, 0, 2.2), (-3.1, 2.4, 6.6), "base:cover")
     room.skylights.append((-0.1, 5.4 - 0.2, 2.9, 7.4))
+    room.lamps += [(2.2, 1.95, -0.6, 7, 1.5), (2.4, 1.95, 4.2, 7, 1.5), (-2.0, 1.95, 0.4, 7, 1.5), (3.4, 4.5, -0.6, 7, 1.5), (-1.8, 4.5, 0.4, 7, 1.5), (-1.8, 4.5, 5.0, 7, 1.5)]
     return room
 
 
@@ -45,6 +46,7 @@ def hall():
         for x in pipes_of(low, high):
             room.add((x - 0.17, 2.4, (low[2] + high[2]) / 2 - 0.17), (x + 0.17, 4.2, (low[2] + high[2]) / 2 + 0.17), "base:metal")
     room.skylights += [(-27.1, 4.35, -16.9, 6.65), (-27.1, 10.85, -16.9, 13.15)]
+    room.lamps += [(x, 4.6, z, 9, 2) for x in (-25.0, -17.6) for z in (4.6, 9.4, 14.2)]
     return room
 
 
@@ -53,6 +55,7 @@ def boilers():
         ("-x", 3.8, 5.4, 0, 2.4, DOOR), ("+x", 13.2, 15.5, 0, 2.8, DOOR), ("-z", 27.65, 29.15, 0, 2.4, DOOR), ("-z", 14.8, 16.4, 0.95, 2.1, WINDOW), ("+x", 10.3, 11.9, 0.95, 2.1, WINDOW)])
     room.boiler = room.add((20.5, 0, 6.6), (25, 4.4, 12), "base:container")
     room.skylights.append((15.2, 13.7, 27.2, 15.3))
+    room.lamps += [(17.4, 5.0, 5.0, 9, 2), (17.4, 5.0, 11.0, 9, 2), (27.6, 5.0, 6.0, 9, 2), (27.6, 5.0, 11.5, 9, 2), (22.6, 5.0, 4.6, 8, 1.6), (22.6, 5.0, 14.0, 8, 1.6)]
     return room
 
 
@@ -191,7 +194,7 @@ def hall_inside(room):
             a = outer.start + (outer.end - outer.start) * i / count
             face.box(a - 0.22, 0, a + 0.22, 6.2, -0.02, 0.09, BRICK, (214, 202, 192), 0.012, 1.1)
         for a in [outer.start + (outer.end - outer.start) * (i + 0.5) / count for i in range(count)]:
-            kit.window(face, a, 2.2, 3.1, 5.15, 4, 2, 0.0, broken=0.1, sill=False)
+            kit.window(face, a, 2.2, 3.1, 5.15, 4, 2, 0.0, broken=0.0, sill=False)
     rooms.cut_openings(room, first)
     rooms.frames(room, DARK)
     # Gallery of steel with its stairs

@@ -13,11 +13,13 @@ import numpy as np
 
 import map_edges as edges
 import map_kit as kit
+import rooms
 import scars
 import stones
 from map_kit import CONCRETE, METAL, WOOD, Face, around, ground, mesh, random, shade
 from map_plan import Plan
-from map_finish import canopy, countryside, Weather, fractal, landscape, mix, tuft
+from map_finish import canopy, countryside, drop_empty, Weather, fractal, landscape, mix, tuft
+from fischerdorf_rooms import ROOMS, STAIRCASE, inside
 from geometry import quads, unit
 from map_scenery import (ROOF, RUBBLE, SAND, SETTS, STUCCO, TILES, arch, bench, cloth, dome, gabled, leaf_cards, tree, water)
 
@@ -37,6 +39,11 @@ def land():
         (-32, 6, 32, 17, QUAY, SETTS, shade(STONE, 1.0), rock),
         (-32, 17, 32, 26, SEABED, SAND, (214, 214, 190), rock),
         (6.4, 9.9, 14.6, 15.1, QUAY, WOOD, (226, 200, 170), rock),
+        # Floors of the rooms that fischerdorf_rooms.py builds: the staircase with its door to the lane, and the church
+        (-8.2, -10.7, -4.7, -6.3, UPPER, TILES, (226, 168, 132), rock),
+        (-4.7, -10.7, -0.3, -6.3, LANE, TILES, (226, 168, 132), (STUCCO, (206, 190, 150))),
+        (STAIRCASE.openings[1][1], -6.3, STAIRCASE.openings[1][2], -6, LANE, CONCRETE, STONE, rock),
+        (0.3, -25.7, 9.7, -21.3, UPPER, TILES, (236, 214, 184), rock),
     ])
     for x0, x1 in ((-21, -18), (0, 3), (19, 22)):
         plan.stairs(x0, 6, x1, 9.2, QUAY, LANE, "-z", CONCRETE, STONE)
@@ -241,8 +248,8 @@ def pitched(x0, z0, x1, z1, y, tint=(255, 250, 244), wall=CREAM, over=0.32, rise
         mesh.box((x - 0.36, top + 0.34, z - 0.3), (x + 0.36, top + 0.4, z + 0.3), ROOF, tint, 0.01)
 
 
-def house(x0, z0, x1, z1, base, height, tint, shutters=SEA_GREEN, floor_doors=(), rows=None, sides="-x+x-z+z", roof=True):
-    """Closed house. floor_doors: (side, along, height of the ground there, color)."""
+def house(x0, z0, x1, z1, base, height, tint, shutters=SEA_GREEN, floor_doors=(), rows=None, sides="-x+x-z+z", roof=True, room=None):
+    """Closed house. floor_doors: (side, along, height of the ground there, color). room: its openings take the place of windows."""
     low, high = np.array((x0, base - 0.05, z0), dtype=float), np.array((x1, base + height, z1), dtype=float)
     plan.solid(low, high, STUCCO, tint, 0.03, 1.0, skip=("-y",))
     for face in around(low, high):
@@ -267,7 +274,10 @@ def house(x0, z0, x1, z1, base, height, tint, shutters=SEA_GREEN, floor_doors=()
                 a = face.start + (i + 0.5) * length / count
                 if any(abs(a - d[1]) < 1.35 and level < d[2] + 2.6 for d in doors):
                     continue
+                first = len(mesh.pieces)
                 shuttered(face, a, level, tint=shutters, lit=random.random() < 0.04, shut=random.random() < 0.18, reachable=level < base + 3.2 or climbable(face.point(a, level)))
+                if room and any(o[0] == name and o[1] - 1 < a < o[2] + 1 and o[3] < level + 1.5 and o[4] > level - 0.2 for o in room.openings):
+                    del mesh.pieces[first:]
     if roof:
         pitched(x0, z0, x1, z1, base + height, shade((255, 250, 244), random.uniform(0.9, 1)), tint)
 
@@ -573,7 +583,7 @@ def upper_row():
     """Between the lane and the upper street, and the houses in the north."""
     house(-32, -11, -22, -6, UPPER, 5.2, OCHRE, WINE, [("-z", -26, UPPER, SEA_GREEN)], sides="+x-z+z")
     house(-19.5, -11, -8.5, -6, UPPER, 6.0, CREAM, BLUE, [("-z", -15.4, UPPER, WINE)])
-    house(-8.5, -11, 0, -6, UPPER, 5.4, ROSE, SEA_GREEN, [("-z", -4.4, UPPER, BLUE)])
+    house(-8.5, -11, 0, -6, UPPER, 5.4, ROSE, SEA_GREEN, [("-z", -4.4, UPPER, BLUE)], room=STAIRCASE)
     house(12, -11, 23, -6, UPPER, 5.8, LEMON, OLIVE, [("-z", 16.5, UPPER, WINE)])
     lane = Face(np.array((-32, LANE, -11)), np.array((32, UPPER, -6)), "+z")
     for a, tint in ((-28, SEA_GREEN), (-24.6, BLUE), (-16.4, WINE), (-6, BLUE), (14.6, WINE), (19.4, SEA_GREEN)):
@@ -583,7 +593,7 @@ def upper_row():
             lane.box(p + 0.005, LANE + 0.03, p + 0.195, LANE + 1.36, 0.04, 0.07, WOOD, shade(tint, random.uniform(0.88, 1.05)), 0)
     for a, b in ((-32, -22), (-19.5, 8), (10.5, 24), (27, 32)):
         lane.dirt(a, b, LANE, 0.5, 0.6)
-    for a, w, h, tint in ((-11, 1.7, 3.0, (232, 90, 150)), (-2, 1.6, 2.6, (240, 160, 70)), (21, 1.7, 3.0, (232, 90, 150))):
+    for a, w, h, tint in ((-11, 1.7, 3.0, (232, 90, 150)), (-3.9, 1.6, 2.6, (240, 160, 70)), (21, 1.7, 3.0, (232, 90, 150))):
         flowers(lane, a, UPPER + 0.1, w, h, tint)
     # Terrace of the church square above the lane, and parapets beside the stairs
     for a, b in ((0, 8), (10.5, 12), (23, 24), (27, 32)):
@@ -1014,8 +1024,8 @@ def decoration():
         (LANE, ("plant", "plant_tall", "stool", "bucket"), [(-31, 0.5), (-25, 0.5), (-22.6, 0.4), (-18.8, 5), (-20.8, 5.2), (-17.4, -5.6), (-13, -5.6), (-8.8, -5.6), (-6.4, 0.5), (-1.4, 0.5), (0.4, 5), (2.6, 5), (4.6, 0.5), (10.4, 0.5), (12, 0.4), (18.4, 0.5), (19.4, 5), (21.6, 5), (24, 0.4), (30.8, 0.4), (1, -5.6), (5, -5.6), (12, -5.6), (18.4, -5.6), (22.8, -5.6), (28, -5.6), (-31, -5.4), (-23.2, -5.6)]),
         (LANE, ("chair", "stool", "bottle", "table_small"), [(-16.2, 1.6), (-12.6, 1.3), (-16.4, 5.4), (-14.4, 5.2), (-10.8, 5.3), (-13.2, 5.2), (-10.4, 1.4), (-8.7, 5.3)]),
         (LANE + 0.74, ("bottle", "mug", "plant"), [(-15.8, 4.8), (-15.3, 4.7), (-12.2, 4.9), (-11.7, 5)]),
-        (UPPER, ("plant", "plant_tall", "chair", "table_small", "bucket"), [(-31, -11.6), (-23.4, -11.6), (-18, -11.6), (-14, -11.7), (-8, -11.6), (-6, -11.6), (-1, -11.7), (-0.4, -9), (0.6, -6.9), (7.2, -6.9), (11.3, -8), (11.3, -10.4), (12.6, -11.7), (18.4, -11.7), (22.4, -11.7), (23.6, -7), (28, -6.9), (31, -8), (31, -16.8), (25, -16.8), (18.2, -16.8), (-15.6, -17.4), (-24, -17.4), (-30, -17.4)]),
-        (UPPER, ("plant_tall", "bucket", "carton_stack", "pallet"), [(-4.4, -18), (-4.4, -22), (-4.2, -24.8), (-0.6, -24.6), (-0.5, -21.6), (10.4, -21.8), (15.4, -24.8), (15.8, -21), (1, -20.4), (9.2, -20.4), (3.6, -20.4), (6.4, -20.4)]),
+        (UPPER, ("plant", "plant_tall", "chair", "table_small", "bucket"), [(-31, -11.6), (-23.4, -11.6), (-18, -11.6), (-14, -11.7), (-5.7, -11.6), (-2.8, -11.6), (-1, -11.7), (-0.4, -9), (0.6, -6.9), (7.2, -6.9), (11.3, -8), (11.3, -10.4), (12.6, -11.7), (18.4, -11.7), (22.4, -11.7), (23.6, -7), (28, -6.9), (31, -8), (31, -16.8), (25, -16.8), (18.2, -16.8), (-15.6, -17.4), (-24, -17.4), (-30, -17.4)]),
+        (UPPER, ("plant_tall", "bucket", "carton_stack", "pallet"), [(-4.4, -18), (-4.4, -22), (-4.2, -24.8), (-0.6, -24.6), (-0.5, -21.6), (14.6, -21.8), (15.4, -24.8), (15.8, -21), (1, -20.4), (9.2, -20.4), (3.6, -20.4), (6.4, -20.4)]),
         (UPPER, ("carton_stack", "bucket", "crate_small", "stool"), [(-12.3, -18.3), (-12.3, -20.6), (-12.3, -22.6), (-9, -24.6), (-7, -24.8), (-5.7, -21.8), (-5.8, -18.4)]),
     ]
     for y, kinds, places in groups:
@@ -1137,10 +1147,12 @@ def main():
     rays = int(sys.argv[2]) if len(sys.argv) > 2 and sys.argv[2].isdigit() else 48
     scars.use(plan)
     mesh.weld = True
+    stones.SAVING = True
     for part in (land, market, boat_shed, harbour, lower_row, upper_row, church, square, ends, marks, decoration):
         part()
     plan.joints()
     weather()
+    rooms.open_boxes(plan, ROOMS)
     plan.border()
     if "--plan" in sys.argv:
         from map_plan import Walk
@@ -1148,8 +1160,11 @@ def main():
         Walk(plan).picture(sys.argv[sys.argv.index("--plan") + 1], 18)
         return
     surroundings()
+    inside()
+    drop_empty()
     edges.drop_unseen(plan)
-    plan.finish(folder, rays, large=1.42, narrow=5.0, amount=0.018, high=0.03)
+    plan.finish(folder, rays, large=1.8, narrow=5.0, amount=0.018, high=0.03)
+    rooms.save_lamps(f"{folder}/maps/fischerdorf.json", ROOMS)
 
 
 if __name__ == "__main__":

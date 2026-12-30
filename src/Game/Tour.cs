@@ -37,6 +37,12 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("river", new(16, 1.65f, 13.6f), new(21, 0.6f, 30)),
             ("portal", new(-1.6f, 1.65f, 0.6f), new(-5.6f, 2.9f, -8)),
             ("tractor", new(-23.6f, 1.8f, -25.6f), new(-26.9f, 0.8f, -28.3f)),
+            ("mill", new(-20.4f, 1.65f, 1.7f), new(-15.5f, 1.1f, 6)),
+            ("mill-loom", new(-12.7f, 1.65f, 2.2f), new(-17, 1, 6)),
+            ("mill-door", new(-15.6f, 1.65f, 12.2f), new(-14, 1.2f, 6)),
+            ("store", new(19.3f, 1.65f, -21.2f), new(15.6f, 1.1f, -15)),
+            ("store-rack", new(14.8f, 1.65f, -9.9f), new(19, 1.1f, -14)),
+            ("store-window", new(9.8f, 1.65f, -15.6f), new(14.4f, 1.4f, -17.6f)),
         ],
         ["wadi"] =
         [
@@ -49,6 +55,10 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("road", new(-31, 1.65f, 4), new(-42, 1, -4)),
             ("wreck", new(-36.6f, 1.75f, -20.6f), new(-33, 0.6f, -23.6f)),
             ("moped", new(-8.4f, 1.45f, 3.2f), new(-6.6f, 0.5f, 5.1f)),
+            ("dyer", new(-6.3f, 1.65f, 6.6f), new(-10.5f, 1.1f, 12)),
+            ("dyer-pool", new(-11.8f, 1.65f, 13.1f), new(-7.5f, 0.8f, 18)),
+            ("dyer-back", new(-6.2f, 1.65f, 19.3f), new(-11.6f, 1.3f, 14)),
+            ("dyer-door", new(-14.2f, 1.65f, 12.6f), new(-12, 1.2f, 16.8f)),
         ],
         ["power_plant"] =
         [
@@ -94,6 +104,12 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("van", new(-6.4f, 1.65f, 11.4f), new(-3.4f, 0.9f, 7.3f)),
             ("alley", new(-23, 3.25f, -1), new(-34, 2.6f, -2.8f)),
             ("moped", new(9.7f, 3.0f, -1.3f), new(11.4f, 2.1f, 0.6f)),
+            ("stairs-below", new(-0.9f, 3.2f, -6.8f), new(-5.5f, 4.3f, -9.4f)),
+            ("stairs-above", new(-7.7f, 4.8f, -6.9f), new(-2, 3.2f, -9.8f)),
+            ("stairs-lane", new(0.2f, 3.2f, -3.4f), new(-1.3f, 2.7f, -6.4f)),
+            ("church", new(9.2f, 4.8f, -21.8f), new(2, 5, -25.2f)),
+            ("church-altar", new(0.8f, 4.8f, -21.9f), new(8, 5, -25)),
+            ("church-door", new(4.8f, 4.8f, -17.6f), new(5.1f, 5, -24)),
         ],
     };
 

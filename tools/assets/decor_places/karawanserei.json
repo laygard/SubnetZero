@@ -13,7 +13,7 @@
     {"position": [36.6, 0, 11.8], "yaw": 180, "fits": ["crate", "barrel", "pallet", "canister", "tires"]},
     {"position": [30, 0, 7], "yaw": 180, "fits": ["crate", "barrel", "pallet", "canister", "tires"]},
     {"position": [27, 0, -23], "yaw": 0, "fits": ["carton_stack", "crate_small", "bucket", "barrel", "plant_tall"]},
-    {"position": [18, 0, -23], "yaw": 0, "fits": ["carton_stack", "crate_small", "bucket", "barrel", "plant_tall"]},
+    {"position": [16.4, 0, -23], "yaw": 0, "fits": ["carton_stack", "crate_small", "bucket", "barrel", "plant_tall"]},
     {"position": [15, 0, -29], "yaw": 0, "fits": ["carton_stack", "crate_small", "bucket", "barrel", "plant_tall"]},
     {"position": [7.4, 0, -29], "yaw": 0, "fits": ["carton_stack", "crate_small", "bucket", "barrel", "plant_tall"]},
     {"position": [5, 0, -25], "yaw": 0, "fits": ["carton_stack", "crate_small", "bucket", "barrel", "plant_tall"]},

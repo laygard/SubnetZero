@@ -14,14 +14,16 @@ import numpy as np
 import fischerdorf as harbour
 import map_edges as edges
 import map_kit as kit
+import rooms
 import scars
 import stones
 from geometry import linear, quads, unit
-from map_finish import Weather, fractal, landscape, mix, tuft
+from map_finish import Weather, drop_empty, fractal, landscape, mix, tuft
 from map_kit import keep, METAL, WOOD, around, ground, mesh, random, shade
 from map_plan import Plan
 from map_scenery import PAVING, RUBBLE, STUCCO, cloth, palm
 from plants import bush, own_numbers
+from wadi_rooms import ROOMS, inside
 from wadi_parts import (BEAM, BLUE, BLUES, DEEP, FADED, FLAGS, IRON, LINEN, OCHRE, ROCK, SAND, SANDY, SKY, STONE, STRIPES, WHITE, Fronts, arch_ring, awning, bay, ceiling_lamp, cone_of_spice, curved, door, far_house, fruit, goods, lantern, lay_face, layered_rock,
                         niche_window, opening, panel, roof, spout, tile_band, vault, window)
 
@@ -688,6 +690,9 @@ def dress():
     fronts = Fronts(plan)
     signs = (((-29.5, 0, -6.5), (-29, 4, 5.5), "+x", 0.6, "b"), ((-20.5, 0, -19), (-12, 5.9, -6.5), "+z", -13.0, "b"), ((-3.2, 0, -19), (3, 4.4, -6.5), "+z", 2.2, "b"), ((4.6, 0, 5.5), (22.6, 5.6, 5.9), "-z", 5.6, "a"), ((-5.6, -1.2, 5.5), (1, 5.9, 20), "-z", 0.2, "a"),
              ((21.5, 0, -34), (29.6, 4.6, -20.6), "+z", 22.6, "b"), ((29, 0, 9), (29.5, 3, 14.8), "+x", 14.0, "a"), ((-22.4, -1.2, 5.5), (-15, 4.4, 20), "+z", -16.0, "a"), ((22.6, 0, 5.5), (29, 3.8, 9), "+z", 28.0, "a"))
+    for room in ROOMS:
+        for side, start, end, bottom, top, _ in room.openings:
+            fronts.take(room.wall(side), (start + end) / 2, bottom, end - start + 0.5, top - bottom + 0.2)
     for low, high, side, a, letter in signs:
         face = lay_face(low, high, side)
         y = 2.0 if fronts.floor(face, a) > -0.5 else 1.1
@@ -768,7 +773,7 @@ def foot(fronts, face, band):
 def flowers(fronts):
     """Climbing plants, the only strong color beside the blue."""
     pink, orange = (222, 74, 140), (236, 150, 70)
-    for low, high, side, a, y, w, h, tint in (((4.6, 0, 5.5), (22.6, 5.6, 5.9), "-z", 13.4, 0, 2.2, 5.0, pink), ((7, 0, -13.5), (21.5, 4, -13), "-z", 19.6, 0, 1.9, 3.8, pink), ((-12.4, -1.2, 5.5), (-5.6, 4.8, 20), "-z", -11.6, 0, 1.5, 4.4, orange),
+    for low, high, side, a, y, w, h, tint in (((4.6, 0, 5.5), (22.6, 5.6, 5.9), "-z", 13.4, 0, 2.2, 5.0, pink), ((7, 0, -13.5), (21.5, 4, -13), "-z", 19.6, 0, 1.9, 3.8, pink), ((-12.4, -1.2, 5.5), (-5.6, 4.8, 20), "-z", -9.1, 0, 1.4, 4.4, orange),
                                               ((-29, 0, -19), (-20.5, 4.8, -6.5), "-x", -9.0, 0, 1.8, 4.4, pink), ((21, 0, -28), (21.5, 4, -13.5), "+x", -19.2, 0, 1.6, 3.6, orange), ((29, 0, 17.8), (29.5, 3, 20), "+x", 18.9, 0, 1.6, 2.8, pink), ((-5.6, -1.2, 5.5), (1, 5.9, 20), "+x", 17.8, 0, 1.7, 4.8, pink)):
         face = lay_face(low, high, side)
         harbour.flowers(face, a, y, w, h, tint)
@@ -1029,7 +1034,7 @@ def wires():
         for shift in (0, 0.1):
             edges.hanging(points, 0.3 + shift, 0.011, (52, 48, 46), METAL, 8)
     fronts = Fronts(plan)
-    for low, high, side, a, y in (((-29, 0, -19), (-20.5, 4.8, -6.5), "+z", -20.9, 1.6), ((-9, 0, -19), (-3.2, 5.6, -6.5), "+z", -8.6, 1.6), ((-12.4, -1.2, 5.5), (-5.6, 4.8, 20), "-z", -6.0, 1.6), ((17.4, 0, -10), (29, 5.2, -6.5), "+z", 28.4, 1.6), ((-22.4, -1.2, 5.5), (-15, 4.4, 20), "+x", 12.5, 1.6)):
+    for low, high, side, a, y in (((-29, 0, -19), (-20.5, 4.8, -6.5), "+z", -20.9, 1.6), ((-9, 0, -19), (-3.2, 5.6, -6.5), "+z", -8.6, 1.6), ((-12.4, -1.2, 5.5), (-5.6, 4.8, 20), "-z", -5.8, 1.6), ((17.4, 0, -10), (29, 5.2, -6.5), "+z", 28.4, 1.6), ((-22.4, -1.2, 5.5), (-15, 4.4, 20), "+x", 12.5, 1.6)):
         face = lay_face(low, high, side)
         if fronts.free(face, a, y - 0.2, 0.36, 0.42):
             face.box(a - 0.17, y - 0.2, a + 0.17, y + 0.2, -0.01, 0.1, METAL, (196, 196, 188), 0.012)
@@ -1042,10 +1047,12 @@ def main():
     rays = int(sys.argv[2]) if len(sys.argv) > 2 and sys.argv[2].isdigit() else 48
     scars.use(plan)
     mesh.weld = True
+    stones.SAVING = True
     for part in (land, cellar, courtyard, northern_houses, street, southern_houses, terrace, river, yards, pavement, marks, dress, ends):
         part()
     plan.joints()
     weather()
+    rooms.open_boxes(plan, ROOMS)
     plan.border()
     if "--plan" in sys.argv:
         from map_plan import Walk
@@ -1053,8 +1060,11 @@ def main():
         Walk(plan).picture(sys.argv[sys.argv.index("--plan") + 1], 14)
         return
     surroundings()
+    inside()
+    drop_empty()
     edges.drop_unseen(plan, [(30, 28, 46), (12, 3, 9)])
-    plan.finish(folder, rays, large=2.4, narrow=5.0, amount=0.018, high=0.03)
+    plan.finish(folder, rays, large=4.5, narrow=5.0, amount=0.018, high=0.03)
+    rooms.save_lamps(f"{folder}/maps/wadi.json", ROOMS)
 
 
 if __name__ == "__main__":

@@ -20,18 +20,21 @@ DOOR, WINDOW = "door", "window"
 class Room:
     """low, high: the whole building. openings: (side, from, to, bottom, top, kind), heights above the ground of the map."""
 
-    def __init__(self, low, high, openings, thick=0.3, material="base:building"):
+    def __init__(self, low, high, openings, thick=0.3, material="base:building", ceiling=None):
         self.low, self.high = np.array(low, dtype=float), np.array(high, dtype=float)
         self.openings, self.thick, self.material = openings, thick, material
+        # Everything above the ceiling stays solid.
+        self.ceiling = self.high[1] - ROOF if ceiling is None else ceiling
         self.inside = []  # (low, high, material)
         self.flights = []  # (x0, z0, x1, z1, bottom, top, towards)
         self.skylights = []  # (x0, z0, x1, z1), only seen, the roof stays solid
+        self.lamps = []  # (x, y, z, range, energy), light by day as well, the same for everybody
 
     @property
     def inner(self):
         """Free space inside: (x0, z0, x1, z1, ceiling)."""
         t = self.thick
-        return self.low[0] + t, self.low[2] + t, self.high[0] - t, self.high[2] - t, self.high[1] - ROOF
+        return self.low[0] + t, self.low[2] + t, self.high[0] - t, self.high[2] - t, self.ceiling
 
     def add(self, low, high, material):
         low, high = np.array(low, dtype=float), np.array(high, dtype=float)
@@ -66,7 +69,7 @@ class Room:
 
     def boxes(self):
         """Collision: walls with openings, roof, everything inside."""
-        (x0, y0, z0), (x1, y1, z1), t, top = self.low, self.high, self.thick, self.high[1] - ROOF
+        (x0, y0, z0), (x1, y1, z1), t, top = self.low, self.high, self.thick, self.ceiling
         walls = {"-z": ((x0, y0, z0), (x1, top, z0 + t)), "+z": ((x0, y0, z1 - t), (x1, top, z1)), "-x": ((x0, y0, z0 + t), (x0 + t, top, z1 - t)), "+x": ((x1 - t, y0, z0 + t), (x1, top, z1 - t))}
         result = []
         for side, (low, high) in walls.items():
@@ -101,9 +104,6 @@ def write_boxes(path, rooms):
     with open(path, encoding="utf-8") as file:
         text = file.read()
 
-    def vector(values):
-        return "[" + ", ".join(f"{round(float(v), 3):g}" for v in values) + "]"
-
     start, end = re.search(r'^  "boxes": \[\n', text, re.MULTILINE).end(), None
     end = text.index("\n  ]", start)
     lines = [line.rstrip(",") for line in text[start:end].split("\n")]
@@ -117,10 +117,62 @@ def write_boxes(path, rooms):
                 places.append(i)
         lines = [line for i, line in enumerate(lines) if i not in places]
         lines[places[0]:places[0]] = rows
-    text = text[:start] + ",\n".join(lines) + text[end:]
+    text = write_lamps(text[:start] + ",\n".join(lines) + text[end:], rooms)
     json.loads(text)
     with open(path, "w", encoding="utf-8", newline="\n") as file:
         file.write(text)
+
+
+def vector(values):
+    return "[" + ", ".join(f"{round(float(v), 3):g}" for v in values) + "]"
+
+
+def save_lamps(path, rooms):
+    """Only the lights, for maps from map_plan.py."""
+    with open(path, encoding="utf-8") as file:
+        text = write_lamps(file.read(), rooms)
+    json.loads(text)
+    with open(path, "w", encoding="utf-8", newline="\n") as file:
+        file.write(text)
+
+
+def write_lamps(text, rooms):
+    """The lights of the rooms, after those that the map has somewhere else."""
+    line = re.search(r'^  "light": (\{.*\}),$', text, re.MULTILINE)
+    old = json.loads(line[1]).get("lamps", [])
+    kept = [lamp for lamp in old if not any(room.holds(lamp["position"], lamp["position"]) for room in rooms)]
+    rows = [json.dumps(lamp) for lamp in kept] + [f'{{"position": {vector(lamp[:3])}, "color": "#fff0d8", "range": {lamp[3]:g}, "energy": {lamp[4]:g}}}' for room in rooms for lamp in room.lamps]
+    light = re.sub(r', "lamps": \[.*\](?=\}$)', "", line[1])
+    return text[:line.start(1)] + light[:-1] + ', "lamps": [' + ", ".join(rows) + "]}" + text[line.end(1):]
+
+
+def open_boxes(plan, rooms):
+    """For maps from map_plan.py: puts the rooms in place of the closed buildings, whose bodies have to be finished already.
+    A room may be a part of a building. The rest of it stays closed."""
+    for room in rooms:
+        place = next((i for i, (low, high, kind) in enumerate(plan.boxes) if kind != "ground" and (low < room.low + 0.02).all() and (high > room.high - 0.02).all()), None)
+        if place is None:
+            raise SystemExit(f"no closed building at {room.low}")
+        low, high, kind = plan.boxes[place]
+        low, high, rest = low.copy(), high.copy(), []
+        for axis in (0, 2):
+            if room.low[axis] - low[axis] > 0.02:
+                end = high.copy()
+                end[axis] = room.low[axis]
+                rest.append((low.copy(), end, kind))
+                low[axis] = room.low[axis]
+            if high[axis] - room.high[axis] > 0.02:
+                start = low.copy()
+                start[axis] = room.high[axis]
+                rest.append((start, high.copy(), kind))
+                high[axis] = room.high[axis]
+        plan.boxes[place:place + 1] = rest + [(np.array(p, dtype=float), np.array(q, dtype=float), k) for p, q, k in room.boxes()]
+        # Nothing loose in front of the doors
+        for side, a, b, bottom, _, kind in room.openings:
+            face = room.wall(side)
+            p, q = face.point(a - 0.5, bottom - 0.5, -room.thick), face.point(b + 0.5, bottom + 0.9, 1.5)
+            low, high = np.minimum(p, q), np.maximum(p, q)
+            plan.places = [place for place in plan.places if kind != DOOR or not ((np.array(place["position"]) > low) & (np.array(place["position"]) < high)).all()]
 
 
 # ---------- Openings in finished walls ----------
@@ -181,10 +233,10 @@ def cut_openings(room, first=0, last=None, out=0.2):
         carve((x0, room.low[1] + 0.012, z0), (x1, top, z1), first, last)
     for side, a, b, bottom, top, _ in room.openings:
         face = room.wall(side)
-        p, q = face.point(a, max(bottom, room.low[1] + 0.012), out), face.point(b, top, -room.thick - out)
+        p, q = face.point(a, bottom + 0.012 if bottom < room.low[1] + 0.01 else bottom, out), face.point(b, top, -room.thick - out)
         carve(np.minimum(p, q), np.maximum(p, q), first, last)
     for x0, z0, x1, z1 in room.skylights:
-        carve((x0, room.high[1] - ROOF - 0.05, z0), (x1, room.high[1] + 1.6, z1), first, last)
+        carve((x0, room.ceiling - 0.05, z0), (x1, room.high[1] + 1.6, z1), first, last)
 
 
 # ---------- What one sees ----------
@@ -202,7 +254,7 @@ def frames(room, tint=(70, 74, 78), sill=CONCRETE, sill_tint=(225, 222, 215), ma
                 face.flat(a, bottom, b, top, -room.thick / 2, "pane")
         else:
             # Worn threshold
-            mesh.box(face.point(a, room.low[1] if bottom < room.low[1] + 0.05 else bottom - 0.05, back), face.point(b, bottom + 0.012, 0.03), METAL, kit.STEEL, 0.004)
+            mesh.box(face.point(a, min(room.low[1], bottom) if bottom < room.low[1] + 0.05 else bottom - 0.05, back), face.point(b, bottom + 0.012, 0.03), METAL, kit.STEEL, 0.004)
 
 
 def open_leaf(room, side, along, bottom, width, height, tint, hinge=1, material=METAL):
@@ -236,7 +288,7 @@ def used_walls(room, rng, holes=3):
     """Damp, dirt, cracks and old shots on the walls inside."""
     for side in ("-x", "+x", "-z", "+z"):
         face = room.lining_face(side)
-        length, top = face.end - face.start, room.high[1] - ROOF
+        length, top = face.end - face.start, room.ceiling
         face.dirt(face.start, face.end, room.low[1], 0.6, 0.8, 0.005)
         for _ in range(round(length / 2.4)):
             face.decal(str(rng.choice(["leak_1", "leak_2"])), rng.uniform(face.start + 0.6, face.end - 0.6), top - 0.9, rng.uniform(0.6, 1.3), 1.7, alpha=rng.uniform(0.35, 0.75), out=0.005)
@@ -271,3 +323,31 @@ def strip_light(x, y, z, length, along="x", hang=0.0):
             end = place + half * (s, 0, s)
             end[2 if along == "x" else 0] = place[2 if along == "x" else 0]
             mesh.rod(end, end + (0, hang, 0), 0.008, METAL, kit.DARK, 4, False)
+
+
+# ---------- Old houses ----------
+
+def board_door(room, side, along, bottom, width, height, tint, hinge, handle_tint=(206, 170, 96)):
+    """Door of boards that stands open against the wall inside. along: edge of the opening, hinge: to which side of it."""
+    face = room.lining_face(side)
+    a, b = sorted((along + hinge * 0.09, along + hinge * (0.09 + width)))
+    count = max(3, round(width / 0.2))
+    for i in range(count):
+        p, q = a + (b - a) * i / count, a + (b - a) * (i + 1) / count
+        face.box(p + 0.004, bottom + 0.02, q - 0.004, bottom + height, 0.03, 0.07, kit.WOOD, shade(tint, kit.random.uniform(0.86, 1.06)), 0)
+    for h in (0.3, height - 0.35):
+        face.box(a + 0.03, bottom + h, b - 0.03, bottom + h + 0.12, 0.065, 0.095, kit.WOOD, shade(tint, 0.8), 0)
+    handle = b - 0.12 if hinge > 0 else a + 0.12
+    face.box(handle - 0.03, bottom + 1.0, handle + 0.03, bottom + 1.18, 0.07, 0.12, METAL, handle_tint, 0)
+
+
+def open_all(rooms, builders):
+    """Cuts the openings into the finished map and builds the rooms."""
+    count = len(mesh.pieces)
+    for room in rooms:
+        cut_openings(room, 0, count)
+        count = len(mesh.pieces)
+    for room, build in zip(rooms, builders):
+        first = mesh.triangle_count()
+        build(room)
+        print(f"   {build.__name__}: {mesh.triangle_count() - first} triangles")
