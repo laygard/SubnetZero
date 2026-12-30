@@ -23,7 +23,7 @@ public sealed partial class AutoTest
         m_NextModStep = m_Time + 0.8;
         GameSession? session = m_Main.Session;
         GameClient? client = session?.Client;
-        bool playing = client is { Status: ClientStatus.Connected, Alive: true };
+        bool playing = m_Main.IsPlaying && client!.Alive;
         switch (m_ManageStep)
         {
             case 0:
@@ -44,7 +44,7 @@ public sealed partial class AutoTest
                 Screenshot("trick-2");
                 m_NextModStep = m_Time + 1.5;
                 break;
-            case 5 when client is { Status: ClientStatus.Connected }:
+            case 5 when m_Main.IsPlaying:
                 Press(Key.F8);
                 break;
             case 6:

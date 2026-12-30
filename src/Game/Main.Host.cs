@@ -482,20 +482,6 @@ public sealed partial class Main
         };
     }
 
-    public void StartHosting()
-    {
-        m_Settings.Save();
-        try
-        {
-            ServerHost host = ServerHost.Start(HostSettings(), m_Content!, log: text => GD.Print(text), trustedLibraries: m_Settings.TrustedLibraries.Keys);
-            StartSession(new IPEndPoint(IPAddress.Loopback, host.Port), m_HostPassword, host);
-        }
-        catch (Exception exception) when (exception is SocketException or IOException or ModException)
-        {
-            m_Notice = Loca.Text("host.failed", exception.Message);
-        }
-    }
-
     private GameModeInfo Mode => m_Session!.Client.Mode;
 
     private MenuItem NumberItem(string key, int value, int maximum, int step, Action<int> set)

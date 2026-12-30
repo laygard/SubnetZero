@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using Godot;
 using SubnetZero.Core;
 
@@ -27,8 +28,12 @@ public static class MarkPictures
         return new Color(tone * 1.1f, tone, tone * 0.92f, 0.93f * soot);
     });
 
+    private static readonly ConcurrentDictionary<SurfaceKind, ImageTexture?> m_Holes = [];
+
     /// <summary>Hole of a bullet, or null for ground that closes again.</summary>
-    public static ImageTexture? Hole(SurfaceKind kind) => kind switch
+    public static ImageTexture? Hole(SurfaceKind kind) => m_Holes.GetOrAdd(kind, CreateHole);
+
+    private static ImageTexture? CreateHole(SurfaceKind kind) => kind switch
     {
         SurfaceKind.Water => null,
         // A round hole and long pale splinters along the grain.

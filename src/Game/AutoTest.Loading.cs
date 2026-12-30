@@ -10,6 +10,7 @@ namespace SubnetZero.Game;
 public sealed partial class AutoTest
 {
     private const double WatchedAfterwards = 3;
+    private const double NoticedMilliseconds = 40;
 
     private readonly List<double> m_Gaps = [];
     private ulong m_LastFrame;
@@ -26,12 +27,16 @@ public sealed partial class AutoTest
         if (m_LastFrame != 0 && m_LoadingStep is 1 or 2)
         {
             m_Gaps.Add((now - m_LastFrame) / 1000.0);
+            if (m_Gaps[^1] > NoticedMilliseconds)
+            {
+                GD.Print($"LOADING frame of {m_Gaps[^1]:0} ms at {(now / 1000000.0) - m_PhaseStart:0.00} s, {m_Main.Session?.Client.Status}, {(m_Main.Session?.LoadingProgress ?? 0) * 100:0} %");
+            }
         }
 
         m_LastFrame = now;
         GameClient? client = m_Main.Session?.Client;
         string wanted = m_LoadingStep == 2 ? LoadingNextMap : LoadingMap;
-        bool playing = client is { Status: ClientStatus.Connected } && client.Life != 0 && client.Map.Id == wanted;
+        bool playing = m_Main.IsPlaying && client!.Life != 0 && client.Map.Id == wanted;
         switch (m_LoadingStep)
         {
             case 0 when m_Time > 1.5:
@@ -40,8 +45,8 @@ public sealed partial class AutoTest
                 break;
             case 1 when playing && HasBeenPlaying(now):
                 ReportGaps("start");
-                BeginLoadingStep();
                 m_Main.Session!.Host!.Ask(server => server.StartMap(LoadingNextMap));
+                BeginLoadingStep();
                 break;
             case 2 when playing && HasBeenPlaying(now):
                 ReportGaps("change of the map");

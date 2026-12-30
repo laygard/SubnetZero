@@ -121,7 +121,7 @@ public sealed partial class AutoTest : Node
         m_Time += delta;
         if (m_Time > (m_Tour is null && m_Role is not ("manage" or "loading") ? TimeoutSeconds : TourTimeoutSeconds))
         {
-            Finish(false, $"timeout; other moved: {m_SawOtherMove}, was hit: {m_WasHit}, menu: {m_Main.Menu.ShownText}");
+            Finish(false, $"timeout; other moved: {m_SawOtherMove}, was hit: {m_WasHit}, menu: {m_Main.Menu.ShownText}, connecting: {m_Main.Connecting.ShownText}");
             return;
         }
 
@@ -186,7 +186,7 @@ public sealed partial class AutoTest : Node
 
         m_NextModStep = m_Time + 1;
         GameClient? client = m_Main.Session?.Client;
-        bool playing = client is { Status: ClientStatus.Connected, Alive: true };
+        bool playing = m_Main.IsPlaying && client!.Alive;
         switch (m_ModStep)
         {
             case 0:
@@ -252,12 +252,13 @@ public sealed partial class AutoTest : Node
 
     private void DriveMenus()
     {
-        if (m_Started && m_Main.Menu.ShownText.Contains(Loca.Text("leave.title")))
+        if (m_Started && m_Main.Connecting.HasProblem)
         {
-            Finish(false, $"disconnected: {m_Main.Menu.ShownText}");
+            Finish(false, $"disconnected: {m_Main.Connecting.ShownText}");
+            return;
         }
 
-        if (m_Time < 1)
+        if (m_Time < 1 || m_Main.Connecting.Visible)
         {
             return;
         }
@@ -303,7 +304,7 @@ public sealed partial class AutoTest : Node
     private void Observe(GameSession session)
     {
         GameClient client = session.Client;
-        if (client.Status != ClientStatus.Connected)
+        if (!m_Main.IsPlaying)
         {
             return;
         }
