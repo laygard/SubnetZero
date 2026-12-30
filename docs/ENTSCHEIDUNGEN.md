@@ -2,6 +2,17 @@
 
 Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 
+## Phase 17: Version 0.15.0
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Grafikmenü | „Qualität“ bleibt und stellt alles ein. Darunter lässt sich jeder Teil einzeln ändern, gespeichert wird nur die Abweichung | Wer nichts Einzelnes will, merkt nichts davon, und alte Einstellungen gelten weiter. |
+| Neue Qualität gewählt | Einzelne Änderungen fallen weg, Hochskalierung und ihre Auflösung bleiben | „Hoch“ soll wirklich Hoch sein. FSR hat mit der Qualität nichts zu tun. |
+| Hochskalierung | FSR 1 und FSR 2.2, wie sie in Godot eingebaut sind, am Anfang aus | Läuft auf allen Karten, unter Windows und Linux, ohne Erweiterung. FSR 4 geht nur auf neuen Karten von AMD unter Windows. |
+| FSR 2.2 und Kantenglättung | Zusammen gibt es kein SMAA und MSAA | FSR 2.2 glättet selbst, doppelt kostet nur und macht das Bild weich. |
+| Keine Schatten | Gibt es nicht, nur „Niedrig“ und „Nah“ | Niemand soll durch eine Einstellung jemanden sehen, den andere nicht sehen. |
+| Kleinere Texturen | Die großen Stufen werden gar nicht erst geladen, gilt ab dem nächsten Beitreten | Spart wirklich Speicher der Grafikkarte. |
+
 ## Phase 16: Version 0.14.0
 
 | Thema | Entscheidung | Grund |

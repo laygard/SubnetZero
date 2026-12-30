@@ -374,7 +374,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
         Show("menu-main", main.ShowMainMenu, 2);
         Show("menu-host", main.ShowHostMenu, 3);
         Show("menu-rules", main.ShowFunRules, 2);
-        Show("menu-graphics", main.ShowGraphicOptions, 0);
+        Show("menu-graphics", main.ShowGraphicOptions, 6);
         // Further down on the same page
         Show("menu-graphics-light", main.ShowGraphicOptions, 14);
         Show("menu-graphics-details", main.ShowGraphicOptions, 23);

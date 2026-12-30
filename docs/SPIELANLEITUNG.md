@@ -216,7 +216,12 @@ Nein. Der Server nimmt nur Verbindungen aus dem eigenen Netz an. Eine Portfreiga
 
 ### Es ruckelt
 
-Unter Optionen → Grafik „Niedrig“ wählen und den Treiber der Grafikkarte aktualisieren.
+1. Unter **Optionen → Grafik** die **Hochskalierung** auf „FSR 2.2“ stellen. Das Spiel berechnet das Bild dann kleiner und rechnet es wieder hoch. Das läuft auf Karten von AMD, NVIDIA und Intel. Reicht es nicht, die Auflösung für FSR auf „Leistung“ stellen.
+2. Die **Qualität** eine Stufe niedriger wählen. Sie stellt alles darunter auf einmal ein.
+3. Oder nur einzelne Dinge abschalten. Am meisten kosten meistens indirektes Licht, Schatten und Kantenglättung. Neben jeder Einstellung steht, was sie tut, und der runde Pfeil nimmt sie zurück.
+4. Den Treiber der Grafikkarte aktualisieren.
+
+Links im Bild stehen die Bilder pro Sekunde (fps), daran siehst du sofort, was es bringt.
 
 ## Firewall und Ports
 
