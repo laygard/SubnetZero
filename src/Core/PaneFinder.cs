@@ -19,11 +19,74 @@ public static class PaneFinder
     /// <summary>Material of glass that can be seen through.</summary>
     public const string Clear = "pane";
 
-    public const int MaxPanes = 3000;
+    /// <summary>Material of windows with a light behind them.</summary>
+    public const string Lit = "glow";
+
+    /// <summary>Material of glass bricks and other windows that only let the day in.</summary>
+    public const string Daylight = "daylight";
+
+    public static bool IsGlass(string? material) => material is Window or Clear or Lit or Daylight;
+
+    public const int MaxPanes = 6000;
 
     /// <summary>Smaller things are lamps and bottles, larger ones roofs.</summary>
     private const float MinSide = 0.18f;
     private const float MaxSide = 6;
+
+    /// <summary>Thin or painted things that a bullet flies through, and the glass itself.</summary>
+    private static readonly HashSet<string> m_Thin = [Window, Clear, Lit, Daylight, "decals", "markings", "wear", "scars", "leaves", "fronds", "cloth", "wire", "far", "lamp", "led"];
+
+    /// <summary>Everything solid beyond the border of a map. Empty if the file cannot be read.</summary>
+    /// <param name="reach">In meters from the border.</param>
+    public static Outskirts ReadOutskirts(string path, Vector3 edgeMin, Vector3 edgeMax, float reach)
+    {
+        var result = new Outskirts();
+        try
+        {
+            using FileStream file = File.OpenRead(path);
+            using JsonDocument? document = Open(file, out long start);
+            if (document is null)
+            {
+                return result;
+            }
+
+            // A wall right at the border counts as well.
+            Vector3 inside = new(0.5f, 0, 0.5f), wide = new(reach, 0, reach), low = edgeMin + inside, high = edgeMax - inside, first = edgeMin - wide, last = edgeMax + wide;
+            var model = new Model(document.RootElement, file, start);
+            foreach ((JsonElement mesh, Matrix4x4 place) in model.Meshes())
+            {
+                foreach (JsonElement part in mesh.GetProperty("primitives").EnumerateArray())
+                {
+                    if (m_Thin.Contains(model.MaterialOf(part)) || (part.TryGetProperty("mode", out JsonElement mode) && mode.GetInt32() != 4) || !part.TryGetProperty("indices", out JsonElement indices))
+                    {
+                        continue;
+                    }
+
+                    Vector3[] points = [.. model.Points(part.GetProperty("attributes").GetProperty("POSITION").GetInt32()).Select(point => Vector3.Transform(point, place))];
+                    int[] order = model.Numbers(indices.GetInt32());
+                    for (int i = 0; i + 2 < order.Length; i += 3)
+                    {
+                        (Vector3 a, Vector3 b, Vector3 c) = (points[order[i]], points[order[i + 1]], points[order[i + 2]]);
+                        Vector3 min = Vector3.Min(a, Vector3.Min(b, c)), max = Vector3.Max(a, Vector3.Max(b, c));
+                        bool within = min.X > low.X && max.X < high.X && min.Z > low.Z && max.Z < high.Z;
+                        if (!within && max.X > first.X && min.X < last.X && max.Z > first.Z && min.Z < last.Z)
+                        {
+                            // The ground of the whole surroundings may be two triangles, they do not have to be known everywhere.
+                            result.Add(a, b, c, first, last);
+                        }
+                    }
+                }
+            }
+        }
+        catch (Exception exception) when (IsBroken(exception))
+        {
+        }
+
+        return result;
+    }
+
+    private static bool IsBroken(Exception exception) => exception is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or KeyNotFoundException
+        or ArgumentException or FormatException or OverflowException or IndexOutOfRangeException or InvalidDataException;
 
     /// <summary>All upright rectangles made of glass. Empty if the file cannot be read, whoever draws the model reports that.</summary>
     public static List<MapPane> Read(string path)
@@ -33,8 +96,7 @@ public static class PaneFinder
             using FileStream file = File.OpenRead(path);
             return Read(file);
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or KeyNotFoundException
-            or ArgumentException or FormatException or OverflowException or IndexOutOfRangeException or InvalidDataException)
+        catch (Exception exception) when (IsBroken(exception))
         {
             return [];
         }
@@ -42,30 +104,20 @@ public static class PaneFinder
 
     public static List<MapPane> Read(Stream file)
     {
-        const uint magic = 0x46546C67;
-        using var reader = new BinaryReader(file, System.Text.Encoding.UTF8, leaveOpen: true);
-        if (reader.ReadUInt32() != magic)
+        using JsonDocument? document = Open(file, out long start);
+        if (document is null)
         {
             return [];
         }
 
-        file.Position = 12;
-        long length = reader.ReadUInt32();
-        if (length > file.Length - 20)
-        {
-            return [];
-        }
-
-        file.Position = 20;
-        using JsonDocument document = JsonDocument.Parse(reader.ReadBytes((int)length));
-        var model = new Model(document.RootElement, file, 28 + length);
+        var model = new Model(document.RootElement, file, start);
         List<MapPane> result = [];
         foreach ((JsonElement mesh, Matrix4x4 place) in model.Meshes())
         {
             foreach (JsonElement part in mesh.GetProperty("primitives").EnumerateArray())
             {
                 string name = model.MaterialOf(part);
-                if (name is Window or Clear && (!part.TryGetProperty("mode", out JsonElement mode) || mode.GetInt32() == 4) && part.TryGetProperty("indices", out JsonElement indices))
+                if (IsGlass(name) && (!part.TryGetProperty("mode", out JsonElement mode) || mode.GetInt32() == 4) && part.TryGetProperty("indices", out JsonElement indices))
                 {
                     Vector3[] points = [.. model.Points(part.GetProperty("attributes").GetProperty("POSITION").GetInt32()).Select(point => Vector3.Transform(point, place))];
                     result.AddRange(Sheets(points, model.Numbers(indices.GetInt32()), name == Clear));
@@ -74,6 +126,30 @@ public static class PaneFinder
         }
 
         return result.Count > MaxPanes ? result[..MaxPanes] : result;
+    }
+
+    /// <summary>The description at the start of the file, or null if it is something else.</summary>
+    /// <param name="start">Where the numbers begin.</param>
+    private static JsonDocument? Open(Stream file, out long start)
+    {
+        const uint magic = 0x46546C67;
+        start = 0;
+        using var reader = new BinaryReader(file, System.Text.Encoding.UTF8, leaveOpen: true);
+        if (reader.ReadUInt32() != magic)
+        {
+            return null;
+        }
+
+        file.Position = 12;
+        long length = reader.ReadUInt32();
+        if (length > file.Length - 20)
+        {
+            return null;
+        }
+
+        file.Position = 20;
+        start = 28 + length;
+        return JsonDocument.Parse(reader.ReadBytes((int)length));
     }
 
     /// <summary>Triangles that share corners belong together. They are glass to break if they fill an upright rectangle.</summary>

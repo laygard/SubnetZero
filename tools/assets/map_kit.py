@@ -461,8 +461,8 @@ def check(boxes, size=(38, 32), ground=None):
     for piece in mesh.pieces:
         if piece["group"] == "hall" and piece["positions"][:, 2].max() > -32.4:
             problems.append(f"{piece['material']} of the turbine hall stands outside at {np.round(piece['positions'][piece['positions'][:, 2].argmax()], 2)}")
-        if piece["group"] in ("far", "hall"):
-            continue
+        if piece["group"] in ("far", "hall") or piece["material"] == "pane":
+            continue  # nobody gets there, or one can break it and climb through
         # Only the triangles near the ground, with a few points on each.
         corners = piece["positions"][piece["faces"]]
         weights = np.array([(1, 0, 0), (0, 1, 0), (0, 0, 1), (0.5, 0.5, 0), (0, 0.5, 0.5), (0.5, 0, 0.5), (1 / 3, 1 / 3, 1 / 3)])

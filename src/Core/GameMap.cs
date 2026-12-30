@@ -133,16 +133,60 @@ public sealed class GameMap
 
     private Lazy<IReadOnlyList<MapPane>> m_Panes = new([]);
 
+    /// <summary>Windows farther away from the border stay whole.</summary>
+    public const float OutskirtsReach = 45;
+
+    /// <summary>What stands beyond the border, for the windows there.</summary>
+    public Outskirts Outskirts => m_Outskirts.Value;
+
+    private Lazy<Outskirts> m_Outskirts = new(() => new Outskirts());
+
     /// <param name="find">Finds the glass in the model. Only called for maps that are played.</param>
-    public GameMap WithPanes(Func<IReadOnlyList<MapPane>> find)
+    /// <param name="surroundings">Finds what stands beyond the border.</param>
+    public GameMap WithPanes(Func<IReadOnlyList<MapPane>> find, Func<GameMap, Outskirts>? surroundings = null)
     {
         m_Panes = new(() => [.. find().Where(CanBreak)]);
+        m_Outskirts = new(() => surroundings?.Invoke(this) ?? new Outskirts());
         return this;
+    }
+
+    /// <summary>Beyond the invisible border.</summary>
+    public bool IsOutside(Vector3 point) => point.X <= EdgeMin.X || point.X >= EdgeMax.X || point.Z <= EdgeMin.Z || point.Z >= EdgeMax.Z;
+
+    /// <summary>How far it is to the border in a direction, 0 if the point is beyond it.</summary>
+    public float ToBorder(Vector3 from, Vector3 direction)
+    {
+        return IsOutside(from) ? 0 : MathF.Min(Along(from.X, direction.X, EdgeMin.X, EdgeMax.X), Along(from.Z, direction.Z, EdgeMin.Z, EdgeMax.Z));
+
+        static float Along(float at, float way, float low, float high) => MathF.Abs(way) < 1e-6f ? float.PositiveInfinity : ((way > 0 ? high : low) - at) / way;
+    }
+
+    /// <summary>True if one can see a window beyond the border from here.</summary>
+    public bool SeesOutside(Vector3 from, MapPane pane, Vector3 point)
+    {
+        Vector3 way = point - from;
+        float length = way.Length() - 0.12f;
+        if (length <= 0 || (!pane.IsClear && Vector3.Dot(way, pane.Normal) >= 0))
+        {
+            return false;
+        }
+
+        way = Vector3.Normalize(way);
+        float border = ToBorder(from, way), start = MathF.Max(0, MathF.Min(border, length) - 0.1f);
+        return IsFreeLine(from, way * start) && Outskirts.FirstHit(from + (way * start), way, length - start) is null;
     }
 
     /// <summary>Only glass that a bullet can reach. What falls together with a wall belongs to the wall.</summary>
     private bool CanBreak(MapPane pane)
     {
+        if (IsOutside(pane.Center))
+        {
+            Vector3 middle = (EdgeMin + EdgeMax) / 2, way = Vector3.Max(Vector3.Zero, Vector3.Max(EdgeMin - pane.Center, pane.Center - EdgeMax));
+            // Not those on the far side of a house. The nearest corner of the map decides.
+            Vector3 near = new(pane.Normal.X > 0 ? EdgeMax.X : EdgeMin.X, middle.Y, pane.Normal.Z > 0 ? EdgeMax.Z : EdgeMin.Z);
+            return MathF.Max(way.X, way.Z) <= OutskirtsReach && (pane.IsClear || Vector3.Dot(near - pane.Center, pane.Normal) > 0.1f);
+        }
+
         foreach (float side in pane.IsClear ? new[] { 1f, -1f } : [1f])
         {
             Vector3 front = pane.Center + (pane.Normal * side * (MapPane.Depth + 0.02f));
@@ -346,7 +390,7 @@ public sealed class GameMap
         (Id, Boxes, Spawns, Zones, Decor, Model, NameKey, Light) = (original.Id, boxes, original.Spawns, original.Zones, original.Decor, original.Model, original.NameKey, original.Light);
         (EdgeMin, EdgeMax, Fixtures, Breaches) = (original.EdgeMin, original.EdgeMax, original.Fixtures, original.Breaches);
         (Water, Floors) = (original.Water, original.Floors);
-        (m_Original, Stages, m_Panes) = (original, stages, original.m_Panes);
+        (m_Original, Stages, m_Panes, m_Outskirts) = (original, stages, original.m_Panes, original.m_Outskirts);
     }
 
     /// <summary>Tells the collision what its materials are made of. Server and clients read the same files, so nothing has to be sent.</summary>

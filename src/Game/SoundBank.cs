@@ -5,7 +5,7 @@ using SubnetZero.Core;
 
 namespace SubnetZero.Game;
 
-/// <summary>Placeholder sounds, calculated at the start. Real recordings can replace them without other changes.</summary>
+/// <summary>Sounds for weapons that bring none, calculated at the start.</summary>
 public static class SoundBank
 {
     private const int MixRate = 32000;
@@ -14,10 +14,6 @@ public static class SoundBank
 
     private static readonly Dictionary<string, AudioStreamWav> m_Shots = [];
 
-    public static AudioStreamWav Footstep { get; } = Noise(0.09f, 70, 0.12f, 0.35f, 90, 0.5f, seed: 3);
-    public static AudioStreamWav Hit { get; } = Tone(0.05f, 1900, 0.35f);
-    public static AudioStreamWav Kill { get; } = Tone(0.16f, 950, 0.45f);
-    public static AudioStreamWav Hurt { get; } = Noise(0.12f, 40, 0.1f, 0.6f, 120, 0.8f, seed: 5);
     public static AudioStreamWav Reload { get; } = Noise(0.05f, 90, 0.8f, 0.35f, 0, 0, seed: 7);
 
     public static AudioStreamWav ShotOf(Weapon weapon)
@@ -75,9 +71,6 @@ public static class SoundBank
             return Math.Clamp(((smooth * 1.6f) + low) * MathF.Exp(-time * decay), -1, 1) * volume;
         });
     }
-
-    private static AudioStreamWav Tone(float seconds, float frequency, float volume) =>
-        Create(seconds, time => MathF.Sin(MathF.Tau * frequency * time) * MathF.Exp(-time * 5 / seconds) * volume);
 
     private static AudioStreamWav Create(float seconds, Func<float, float> sample)
     {

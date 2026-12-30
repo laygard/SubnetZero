@@ -205,7 +205,7 @@ public sealed partial class GameSession
             if (byKiller)
             {
                 m_Hud.ShowHitMarker(item.Killed ? HitKind.Kill : item.Zone == HitZone.Head ? HitKind.Head : item.Armored ? HitKind.Armor : HitKind.Body);
-                Play(m_Feedback, item.Killed ? SoundBank.Kill : SoundBank.Hit);
+                PlayFeedback(item.Killed ? m_KillSounds : m_HitSounds);
             }
 
             return;

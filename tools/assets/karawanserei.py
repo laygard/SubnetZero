@@ -14,13 +14,15 @@ import numpy as np
 
 import map_edges as edges
 import map_kit as kit
+import rooms
 import scars
 import stones
 from map_kit import CONCRETE, METAL, WOOD, Face, around, ground, line, mesh, random, shade
 from map_plan import Plan
 from geometry import unit
+from karawanserei_rooms import ROOMS, inside
 from plants import own_numbers
-from map_finish import Weather, fractal, landscape, mix, rock_table, tuft
+from map_finish import Weather, drop_empty, fractal, landscape, mix, rock_table, tuft
 from map_scenery import PAVING, RUBBLE, SAND, STUCCO, TILES, TIMBER, arch, bench, cloth, dome, palm
 
 MUD, PALE, ROSE, OCHRE = (222, 184, 136), (238, 214, 176), (214, 160, 124), (208, 162, 104)
@@ -407,7 +409,7 @@ def bazaar():
         beams(face, 2.85)
         face.dirt(12, 12.7, 0, 0.6, 0.7)
     house(19, 1, 28, 9, 4.2, MUD, doors=(("-z", 21.4, CRIMSON), ("+z", 24, TURQUOISE)), windows=(("-z", 24, 1.9), ("-z", 26.4, 1.9), ("+z", 21, 1.8), ("+z", 26.4, 1.8), ("+x", 3.4, 1.9), ("+x", 6.6, 1.9)))
-    house(-29, 1, -12, 8.6, 4.0, OCHRE, doors=(("-z", -18, INDIGO), ("+z", -24, TURQUOISE), ("+x", 5, CRIMSON)), windows=(("-z", -27, 1.9), ("-z", -21, 1.9), ("-z", -15.6, 1.9), ("+z", -27, 1.8), ("+z", -20, 1.8), ("+z", -15, 1.8), ("-x", 3.4, 1.9), ("-x", 6.4, 1.9)))
+    house(-29, 1, -12, 8.6, 4.0, OCHRE, doors=(("-z", -18, INDIGO), ("+z", -24, TURQUOISE), ("+x", 7.2, CRIMSON)), windows=(("-z", -27, 1.9), ("-z", -21, 1.9), ("-z", -15.6, 1.9), ("+z", -27, 1.8), ("+z", -16.4, 1.8), ("-x", 3.4, 1.9), ("-x", 6.4, 1.9)))
 
 
 def cistern():
@@ -571,7 +573,7 @@ def town():
     """Houses that shape the ways, and walls along the border."""
     # East: between the lorry yard and the inn
     house(14, -22, 28, -9.4, 4.6, MUD, doors=(("+z", 20, TURQUOISE), ("-x", -15, INDIGO), ("+x", -13, CRIMSON)),
-          windows=(("+z", 16.4, 2.0), ("+z", 24.4, 2.0), ("-x", -19, 2.0), ("-x", -11.4, 2.0), ("-z", 17, 2.0), ("-z", 21, 2.0), ("-z", 25, 2.0), ("+x", -19, 2.0), ("+x", -16, 2.0)))
+          windows=(("+z", 17.6, 2.0), ("+z", 24.4, 2.0), ("-x", -20.3, 2.0), ("-x", -11.4, 2.0), ("-z", 17, 2.0), ("-z", 21, 2.0), ("-z", 25, 2.0), ("+x", -19, 2.0), ("+x", -16, 2.0)))
     house(17, -18.5, 23, -12.5, 3.0, PALE, 4.6, sides="-x+z+x")
     house(9, -9.4 + 0.0, 14, -5, 3.4, ROSE, doors=(("+z", 11.4, SAFFRON),), windows=(("-z", 11.6, 1.7), ("-x", -7.2, 1.7)))
     house(20, -9.4, 28, -5, 3.8, PALE, doors=(("+z", 26, INDIGO),), windows=(("+z", 21.6, 1.9), ("+z", 23.8, 1.9), ("-x", -7.4, 1.8), ("+x", -7.4, 1.8)))
@@ -811,7 +813,7 @@ def decoration():
         # lorry yard
         (0, 180, ("crate", "barrel", "pallet", "canister", "tires"), [(29.4, -22), (29.4, -18), (29.4, -15.4), (33, -28.8), (36.6, -28.8), (38.8, -10), (38.8, -4), (38.8, 2), (32, 8.6), (36.6, 11.8), (30, 7)]),
         # north lane
-        (0, 0, ("carton_stack", "crate_small", "bucket", "barrel", "plant_tall"), [(27, -23), (18, -23), (15, -29), (7.4, -29), (5, -25), (0, -25), (-6.4, -29), (-11.4, -25), (-16.6, -29), (-16, -25), (-27, -29), (-22, -25)]),
+        (0, 0, ("carton_stack", "crate_small", "bucket", "barrel", "plant_tall"), [(27, -23), (16.4, -23), (15, -29), (7.4, -29), (5, -25), (0, -25), (-6.4, -29), (-11.4, -25), (-16.6, -29), (-16, -25), (-27, -29), (-22, -25)]),
         # square of the stables
         (0, 90, ("bucket", "crate_small", "canister", "stool"), [(13.2, -20.6), (13.2, -17.4), (8.8, -19.4), (8.8, -14.4), (8.8, -11), (13.3, -10.4)]),
         # stables and arcades
@@ -923,10 +925,13 @@ def main():
     folder = sys.argv[1]
     rays = int(sys.argv[2]) if len(sys.argv) > 2 and sys.argv[2].isdigit() else 48
     scars.use(plan)
+    mesh.weld = True
+    stones.SAVING = True
     for part in (land, inn, bazaar, cistern, river_bed, town, marks, decoration):
         part()
     plan.joints()
     weather()
+    rooms.open_boxes(plan, ROOMS)
     plan.border()
     if "--plan" in sys.argv:
         from map_plan import Walk
@@ -934,8 +939,11 @@ def main():
         Walk(plan).picture(sys.argv[sys.argv.index("--plan") + 1], 16)
         return
     surroundings()
+    inside()
+    drop_empty()
     edges.drop_unseen(plan, [(34, 30, 44)])
-    plan.finish(folder, rays, large=1.36, amount=0.026, high=0.04)
+    plan.finish(folder, rays, large=1.75, amount=0.026, high=0.04)
+    rooms.save_lamps(f"{folder}/maps/karawanserei.json", ROOMS)
 
 
 if __name__ == "__main__":

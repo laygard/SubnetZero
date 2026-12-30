@@ -156,6 +156,18 @@ public sealed partial class Impacts : Node3D
             return null;
         }
 
+        if (m_Map.IsOutside(ToCore(from)))
+        {
+            // Beyond the border there are only the things that one sees.
+            if (length > 0.01f && m_Map.Outskirts.FirstHit(ToCore(from), ToCore(way / length), length) is (float free, _))
+            {
+                way *= Mathf.Clamp((free - 0.04f) / length, 0, 1);
+            }
+
+            Vector3 above = from + way;
+            return m_Map.Outskirts.FirstHit(ToCore(above), -System.Numerics.Vector3.UnitY, 30) is (float height, { Y: > 0.6f }) ? above + (Vector3.Up * (0.006f + (GD.Randf() * 0.008f) - height)) : new Vector3(above.X, Mathf.Min(0, above.Y - 4), above.Z);
+        }
+
         Vector3 inside = from;
         for (int i = 1; i <= 6 && m_Map.BoxAt(ToCore(from)) is not null; i++)
         {

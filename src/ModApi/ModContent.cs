@@ -469,7 +469,8 @@ public sealed class ModContent
             m_Maps[id] = Guard(id, () => m_Maps[id].WithFixtures(Decor).WithMaterials(
                 name => Materials.TryGetValue(name, out MaterialInfo? material) ? (Math.Clamp(material.Boards, 0, 1), Math.Clamp(material.Density, 0.05f, 100)) : (0, 1)));
             string? model = m_Maps[id].Model;
-            m_Maps[id].WithPanes(() => string.IsNullOrEmpty(model) || !Exists(model) ? [] : PaneFinder.Read(Locate(model)));
+            m_Maps[id].WithPanes(() => string.IsNullOrEmpty(model) || !Exists(model) ? [] : PaneFinder.Read(Locate(model)),
+                map => string.IsNullOrEmpty(model) || !Exists(model) ? new Outskirts() : PaneFinder.ReadOutskirts(Locate(model), map.EdgeMin, map.EdgeMax, GameMap.OutskirtsReach + 5));
         }
 
         Decor = [.. Decor, .. Decor.SelectMany(decor => decor.PaneTypes())];
