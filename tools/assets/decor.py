@@ -22,11 +22,10 @@ LIMIT = 214  # pieces on one map
 # Vehicles stand along walls or in wide places, where nobody has to pass: (type, position, turn, other colour of the paint).
 # Only right angles, because they are solid.
 VEHICLES = {
-    "power_plant": [("van", (21.5, 0, 17.3), 90), ("compact", (-16.1, 0, -12.5), 180), ("pickup", (16.1, 0, -14.0), 0), ("compact", (-6.1, 0, 0.4), 0, "#8c3327"),
+    "power_plant": [("van", (21.5, 0, 17.3), 90), ("compact", (-16.1, 0, -12.5), 180), ("pickup", (16.1, 0, -14.0), 0), ("compact", (-6.1, 0, 0.4), 0, "#6e1a12"),
                     ("truck", (22.4, 0, 1.6), 90), ("forklift", (-8.25, 0, -14.1), 0), ("wreck", (-33.4, 0, 13.2), 0)],
-    "switch": [("truck", (-15.4, 0, 8.8), 90, "#33586e")],
     "fischerdorf": [("pickup", (-30.9, 0, 9.2), 0, "#a08a55"), ("compact", (-30.9, 0, 14.0), 180, "#b9b39c"), ("van", (-3.4, 0, 7.25), -90, "#7f9aa6"), ("moped", (11.4, 1.6, 0.58), 90)],
-    "wadi": [("wreck", (-33.0, 0, -23.6), 90), ("moped", (-6.6, 0, 5.08), -90, "#2f5f78")],
+    "wadi": [("wreck", (-33.0, 0, -23.6), 90), ("moped", (-6.6, 0, 5.08), -90, "#1f4a60")],
     "karawanserei": [("tractor", (-26.9, 0, -28.3), -90)],
 }
 

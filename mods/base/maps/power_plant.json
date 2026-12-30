@@ -185,7 +185,7 @@
     {"type": "base:van", "position": [21.5, 0, 17.3], "yaw": 90},
     {"type": "base:compact", "position": [-16.1, 0, -12.5], "yaw": 180},
     {"type": "base:pickup", "position": [16.1, 0, -14.0], "yaw": 0},
-    {"type": "base:compact", "position": [-6.1, 0, 0.4], "yaw": 0, "paint": "#8c3327"},
+    {"type": "base:compact", "position": [-6.1, 0, 0.4], "yaw": 0, "paint": "#6e1a12"},
     {"type": "base:truck", "position": [22.4, 0, 1.6], "yaw": 90},
     {"type": "base:forklift", "position": [-8.25, 0, -14.1], "yaw": 0},
     {"type": "base:wreck", "position": [-33.4, 0, 13.2], "yaw": 0},

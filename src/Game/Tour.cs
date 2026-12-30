@@ -75,7 +75,6 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("board", new(-9, 1.65f, 15.2f), new(9, 1.6f, -4)),
             ("site-a", new(-13.5f, 1.85f, -12.4f), new(-26, 1.2f, -20)),
             ("sockets", new(-27.5f, 1.65f, 20), new(0, 1.5f, 19.7f)),
-            ("truck", new(-21, 2.0f, 12.6f), new(-15.6f, 1.1f, 8.8f)),
         ],
         ["fischerdorf"] =
         [
