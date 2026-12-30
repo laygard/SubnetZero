@@ -14,3 +14,19 @@ Woher du das Spiel bekommst, steht in der [Anleitung zu Phase 1](TEST-PHASE-1.md
 | 6 | Mit einem zweiten Rechner beitreten, auch mitten in einer Welle | Ihr seid beide im Team „Ihr“, ohne Teamwahl. Es kommen mehr Bots als allein |
 | 7 | Einer von beiden fällt | Er schaut zu und kommt nach 15 Sekunden zurück. Fallen beide, ist die Welle verloren |
 | 8 | Zu zweit mehrere Wellen spielen | Ist es zu leicht oder zu schwer? „Wellen“, „Gegner je Spieler“, „Versuche“ und „Bots auf eurer Seite“ stehen gleich vor dem Start, wie gut die Bots spielen auch |
+
+## Regen und Gewitter
+
+| Nr. | Schritt | Erwartet |
+|:---:|---|---|
+| 9 | Eine Map draußen mit der Regel „Wetter“ auf Regen starten | Tropfen fallen, Boden und Wände sind nass, in Pfützen und Becken sieht man Ringe. Unter Dächern und in Räumen regnet es nicht |
+| 10 | Dieselbe Map mit Gewitter | Blitze erhellen die Map kurz, der Donner folgt etwas später |
+| 11 | Im Regen auf Mitspieler oder Bots achten | Auf jeder Grafikstufe sind sie gleich gut zu sehen |
+| 12 | Regen auf deiner üblichen Grafikstufe | Das Spiel läuft weiter flüssig |
+
+## Maps
+
+| Nr. | Schritt | Erwartet |
+|:---:|---|---|
+| 13 | Durch Arena, Kraftwerk, Borgo und Wadi laufen | Keine dünnen dunklen Streifen in der Luft, lose Ziegel und kleine Teile haben alle Seiten |
+| 14 | In Borgo in den Raum mit dem Tisch gehen | Das Fenster neben dem Tisch ist weg |
