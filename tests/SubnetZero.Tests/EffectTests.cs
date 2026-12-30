@@ -200,8 +200,8 @@ internal static class EffectTests
                 places.UnionWith(now);
             }
 
-            // 45 seconds, and a little longer while somebody is close.
-            Check.That(oldest is > 20 and < 90, $"{map.Id}: one floated in the same place for {oldest} s");
+            // Up to 45 seconds, and up to 30 more while somebody is close.
+            Check.That(oldest is > 20 and < 80, $"{map.Id}: one floated in the same place for {oldest} s");
 
             // Areas of 12 meters with room to stand, without looking at storeys.
             static (int, int) Area(Vector3 place) => ((int)MathF.Floor(place.X / 12), (int)MathF.Floor(place.Z / 12));

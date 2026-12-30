@@ -306,6 +306,7 @@ game.every(THINK, function()
 end)
 
 game.on("EntityAlarmed", function(event)
+    if not event.entity then return end
     for _, animal in ipairs(animals) do
         if animal.entity.id == event.entity.id and not animal.gone then
             if event.hit then flutter_off(animal, event.position) else panic(animal, event.position, 2 + math.random() * 1.5) end

@@ -432,6 +432,12 @@ public sealed partial class GameServer : IScriptWorld
 
         foreach (Entity entity in m_Alert.ToList())
         {
+            // A script may have taken it away because of the one before.
+            if (!entity.Exists)
+            {
+                continue;
+            }
+
             Vector3 way = to - from;
             float share = way.LengthSquared() < 1e-6f ? 0 : Math.Clamp(Vector3.Dot(entity.Position - from, way) / way.LengthSquared(), 0, 1);
             Vector3 nearest = from + (way * share);
@@ -487,6 +493,11 @@ public sealed partial class GameServer : IScriptWorld
             else if (entity.Touching.Add(session.PlayerId))
             {
                 m_Scripts.Raise("EntityTouched", ("entity", entity), ("player", session));
+                // Taken away by a script: nobody else can touch it in this tick.
+                if (!entity.Exists)
+                {
+                    return;
+                }
             }
         }
 

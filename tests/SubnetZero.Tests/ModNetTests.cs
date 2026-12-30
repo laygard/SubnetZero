@@ -102,6 +102,51 @@ internal static class ModNetTests
         match.RunUntil(() => a.Client.Entities.Count == 0, 3, "the box disappears after its lifetime");
     }
 
+    /// <summary>Two players reach the same object in the same tick, and one shot reaches two objects of which the first takes both away.</summary>
+    [Test]
+    public static void ARemovedEntityRaisesNothingMore()
+    {
+        ModContent content = TestMods.Script("""
+            local touches, alarms, pair = 0, 0, {}
+            local function crate(x, y)
+                return game.spawn({ position = { x = x, y = y, z = 0 }, size = { x = 1, y = 1, z = 1 }, lifetime = 60, senses = 5 })
+            end
+            local function tell(text)
+                for _, player in ipairs(game.players()) do player:notice(text) end
+            end
+            game.on("EntityTouched", function(event)
+                touches = touches + 1
+                event.entity:remove()
+                game.spawn({ position = { x = 0, y = 30, z = 0 }, lifetime = 60 })
+                tell("touches " .. touches .. " " .. event.entity.id)
+            end)
+            game.on("EntityAlarmed", function(event)
+                alarms = alarms + 1
+                for _, one in ipairs(pair) do one:remove() end
+                game.spawn({ position = { x = 0, y = 30, z = 0 }, lifetime = 60 })
+                tell("alarms " .. alarms .. " " .. event.entity.id)
+            end)
+            game.after(1, function()
+                for _, player in ipairs(game.players()) do
+                    player:set_movement({ gravity = 0 })
+                    player:set_position({ x = 0, y = 5, z = 0 })
+                end
+                crate(0, 6)
+            end)
+            game.after(1.5, function()
+                pair = { crate(0, 9), crate(1.5, 9) }
+                game.explode({ position = { x = 0, y = 9, z = 0 }, radius = 3, damage = 1 })
+            end)
+            """);
+        using var match = new TestMatch(content: content);
+        TestPlayer a = match.Join("A");
+        match.Join("B");
+        match.Run(2);
+        string[] seen = [.. Messages(a).OfType<NoticeMessage>().Select(message => message.Text)];
+        Check.That(match.Log.Count == 0, string.Join("\n", match.Log));
+        Check.That(seen.Length == 2 && seen[0].StartsWith("touches 1 ") && seen[1].StartsWith("alarms 1 "), string.Join(", ", seen));
+    }
+
     [Test]
     public static void MessagesSurviveABadNetworkInOrder()
     {

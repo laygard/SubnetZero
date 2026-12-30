@@ -606,7 +606,7 @@ end)
 | `UsePressed`, `UseReleased` | `player` (Taste zum Benutzen, sonst `E`) |
 | `ZoneEntered`, `ZoneLeft` | `player`, `zone` |
 | `ActionPressed`, `ActionReleased` | `player`, `action` (vollständige Id wie `meine_mod:haken`, die auch `game.action` zurückgibt) |
-| `EntityTouched` | `entity`, `player` (leer bei Boden oder Wand) |
+| `EntityTouched` | `entity` (leer, wenn das Objekt einem anderen Mod gehört, ebenso bei `EntityAlarmed`), `player` (leer bei Boden oder Wand) |
 | `EntityAlarmed` | `entity`, `player` (leer, wenn niemand schuld war), `position` (nächster Punkt auf dem Weg der Kugel oder Mitte der Explosion), `distance`, `hit` (wahr, wenn die Kugel durch das Objekt ging oder es im Umkreis der Explosion liegt). Nur für Objekte mit `senses`. Dauerfeuer zählt höchstens viermal pro Sekunde, Treffer immer |
 | `Tick` | `time`. Läuft 64-mal pro Sekunde, meistens reicht `game.every` |
 

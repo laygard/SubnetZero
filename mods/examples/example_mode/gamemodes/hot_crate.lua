@@ -20,7 +20,7 @@ game.on("MatchStart", function()
 end)
 
 game.on("EntityTouched", function(event)
-    if carrier or not event.player or not crate or event.entity.id ~= crate.id then return end
+    if carrier or not event.player or not crate or not event.entity or event.entity.id ~= crate.id then return end
     carrier = event.player
     crate:remove()
     show(carrier:name() .. " >> " .. GOAL)

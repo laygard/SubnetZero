@@ -5,7 +5,8 @@
 -- quiet corners would pile up and float at the same places for the whole match.
 local COMES_BACK = { 5, 15 }  -- seconds, by lot
 local STAYS = { 20, 45 }      -- seconds in one place, by lot
-local NOT_FROM = 8      -- meters: never vanishes right in front of somebody
+local NOT_FROM = 8      -- meters: does not vanish right in front of somebody
+local WAITS = 30        -- but in this many seconds the distance shrinks to nothing, otherwise it would stay for ever in a busy place
 local CHOICES = 4       -- so many places are drawn for each one, the most remote from the others wins
 local REMEMBERED = 20   -- so many earlier places count as well
 local STOREY = 3        -- a meter up or down counts as much as so many on the ground
@@ -199,7 +200,7 @@ game.every(1, function()
         local item = items[i]
         if not item.entity:exists() then
             table.remove(items, i)
-        elseif game.time() >= item.leaves and not is_somebody_near(item.place, NOT_FROM) then
+        elseif game.time() >= item.leaves and not is_somebody_near(item.place, NOT_FROM * (1 - (game.time() - item.leaves) / WAITS)) then
             item.entity:remove()
             table.remove(items, i)
         end
@@ -223,6 +224,8 @@ game.on("PhaseChanged", function(event)
 end)
 
 local function find(entity)
+    -- Objects of other mods come without one.
+    if not entity then return end
     for i, item in ipairs(items) do
         if item.entity.id == entity.id then return i end
     end
