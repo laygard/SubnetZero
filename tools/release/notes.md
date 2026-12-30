@@ -2,55 +2,21 @@
 
 **Deutsch**
 
-- **Neue Figuren**: fünf Verteidiger mit eigener Ausrüstung und vier maskierte Angreifer, in jedem Team sieht jeder anders aus
-- **Eigene Waffen je Seite**: Angreifer und Verteidiger haben eigene Startpistolen, Maschinenpistolen, Gewehre und Scharfschützengewehre, zwölf davon neu gebaut nach bekannten Vorbildern. Neu sind die Lynx R8 mit Zielfernrohr und die Brandflasche. Fertige Ausrüstungen nehmen immer die Waffen der eigenen Seite
-- **Schaden nach Entfernung**: Schrotflinten und Nahkampfwaffen sind aus der Nähe stärker, Pistolen und Maschinenpistolen lassen in der Ferne deutlich nach
-- **Spiel erstellen in drei Schritten**: erst Modus und Map in beliebiger Reihenfolge, dann nur die Einstellungen, die dazu passen
-- **Spiel suchen**: Neben der Liste stehen Bild der Map, Modus, Bots und die geänderten Regeln, beim Laden noch einmal
-- **Beim Beitreten** bleiben die Infos stehen, bis du OK drückst, danach wählst du Terror, Anti-Terror oder Automatisch
-- **Teams gleichen sich aus**, wenn jemand geht. Das lässt sich in den Regeln abschalten
-- **Power-ups mit Fragezeichen und neue Flüche**: Huhn, Riesenhuhn, Turbo, Glatteis, Hüpfzwang und Zielscheibe
-- **Bots**: weniger Kopfschüsse, weniger und ungenauere Granaten, leichte und mittlere reagieren später
-- **Grafikmenü**: Jeder Teil des Bildes lässt sich einzeln einstellen, die Qualität stellt weiter alles auf einmal ein. Neu sind auch Kontaktschatten, ab Werk aus
-- **Mehr Bilder pro Sekunde mit FSR 2.2 und FSR 1**, auf Grafikkarten aller Hersteller
-- **Weniger Grafikspeicher**: Kleinere Texturen gelten jetzt auch für Gegenstände und Figuren
-- **Echtere Maps**: Bäume und Häuser in der Ferne, verwitterte Holzzäune, wärmere Farben im Wadi, runde Fässer, Tanks und Rohre
-- **Fahrzeuge** haben deutsche Kennzeichen aus Hannover und Umgebung, jedes ein anderes
-- **Räume**: Lampen werfen ab „Hoch“ Schatten, mehr Einrichtung in Büro und Pausenraum
-- **Hände**: neue Handschuhe, und die Finger schließen sich bei jeder Waffe um Griff, Vorderschaft und Magazin
-- **Mündungsfeuer und Explosionen**: jede Waffenart blitzt anders, Läufe rauchen nach langem Feuer, Explosionen haben Feuerball, Rauch und Staub je nach Boden
-- **Gesprengte Wände**: Blech reißt und biegt sich, Bretter brechen an verschiedenen Stellen
-- **Schild**: Beim Nachladen geht er zur Seite und schützt nicht, und du läufst langsamer. `H` bricht ab und hebt ihn wieder
-- Explosionen lassen auch Fenster um die Ecke reißen
-- Ein seltener Absturz in Godot selbst, der jede ältere Version treffen konnte, ist behoben
-- Wer beim Beitreten Mods vom Host lädt, sieht auf dem Ladebildschirm wieder den Fortschritt
-- Streifen, Schmutz und Einschläge liegen richtig unter Wasser
+- **Alles bewegt sich**: Sonnenschirme, Markisen, Planen, Wäsche, Kabel, Zäune und Pflanzen schwingen im Wind, Explosionen drücken sie kurz weg. Bilder und Uhren hängen danach schief. Unter „Grafik“ lässt es sich einstellen
+- **Sachen schwimmen**: Im Pegelturm steigen Kisten und Möbel mit dem Wasser, im Freibad und im Hafen treiben Schwimmringe und Bojen
+- In Prop Hunt bleibt beides still, sonst wüsste jeder, wer echt ist
+- **Explosionen**: Fontänen aus echten Tropfen, und der Rauch an Land wird schneller dünn
+- **Hände**: Beim Nachladen des Granatwerfers ist die Trommel offen und zeigt die Granaten, im Trommelmagazin der Schrotflinte liegen Patronen. Pumpflinte und Messer liegen besser in der Hand
+- Wer das Spiel schließt, während eine Map lädt, bekommt keinen Absturz mehr
 
 **English**
 
-- **New characters**: five defenders with gear of their own and four masked attackers, everybody in a team looks different
-- **Weapons for each side**: attackers and defenders have their own start pistols, submachine guns, rifles and sniper rifles, twelve of them built again after well-known models. New are the scoped Lynx R8 and the fire bottle. Loadouts always take the weapons of your own side
-- **Damage by distance**: shotguns and melee weapons are stronger up close, pistols and submachine guns fade clearly far away
-- **Create a game in three steps**: mode and map in any order, then only the settings that belong to them
-- **Find a game**: next to the list you see the picture of the map, mode, bots and the changed rules, and again while loading
-- **While joining** the information stays until you press OK, then you choose terror, counter-terror or automatic
-- **Teams even out** when somebody leaves. The rules can turn that off
-- **Power-ups with a question mark and new curses**: chicken, giant chicken, turbo, black ice, forced hopping and target
-- **Bots**: fewer headshots, fewer and less exact grenades, easy and medium ones react later
-- **Graphics menu**: every part of the picture has its own setting, the quality still sets everything at once. Contact shadows are new as well, off at first
-- **More frames per second with FSR 2.2 and FSR 1**, on graphics cards of all makers
-- **Less graphics memory**: smaller textures now also apply to objects and characters
-- **More realistic maps**: trees and houses far away, weathered wooden fences, warmer colours in the Wadi, round barrels, tanks and pipes
-- **Vehicles** carry German number plates from Hanover and around it, each a different one
-- **Rooms**: lamps throw shadows from "High" on, more furniture in the office and the break room
-- **Hands**: new gloves, and the fingers close around grip, fore-end and magazine of every weapon
-- **Muzzle flashes and explosions**: every kind of weapon flashes differently, barrels smoke after long fire, explosions have a fireball, smoke and dust that fit the ground
-- **Blasted walls**: sheet metal tears and bends, boards break at different places
-- **Shield**: while reloading it goes to the side and covers nothing, and you walk slower. `H` breaks off and raises it again
-- Explosions also crack windows around the corner
-- A rare crash in Godot itself, which could hit every older version, is fixed
-- Whoever loads mods from the host while joining sees the progress again on the loading screen
-- Stripes, dirt and bullet marks lie correctly below the water
+- **Everything moves**: parasols, awnings, tarps, laundry, cables, fences and plants swing in the wind, and explosions push them away for a moment. Pictures and clocks hang askew afterwards. There is a setting for it under "Graphics"
+- **Things float**: crates and furniture rise with the water in the tower, rings and buoys drift in the pool and the harbour
+- Both stay still in Prop Hunt, otherwise everybody would know who is real
+- **Explosions**: fountains of real drops, and smoke on land gets thin sooner
+- **Hands**: the drum of the grenade launcher is open while reloading and shows its grenades, and there are shells in the drum magazine of the shotgun. The pump gun and the knives lie better in the hand
+- Closing the game while a map loads no longer crashes it
 
 ## Download
 
