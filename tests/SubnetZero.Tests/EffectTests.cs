@@ -227,11 +227,15 @@ internal static class EffectTests
         TestPlayer player = match.Join("A");
         match.Run(4);
         IScriptPlayer body = ((IScriptWorld)match.Server).Players.Single();
-        RemoteEntity target = player.Client.Entities.First(entity => entity.Description.Hovers);
-        // From two meters away, along a free line.
-        Vector3 way = Enumerable.Range(0, 16).Select(i => new Vector3(MathF.Cos(i * MathF.Tau / 16), 0, MathF.Sin(i * MathF.Tau / 16)) * 2)
-            .First(side => TestMatch.BaseContent.Maps["base:arena"].IsFree(PlayerState.BoundsAt(target.Position + side - new Vector3(0, 1, 0), 1.8f)));
-        body.Position = target.Position + way - new Vector3(0, 1, 0);
+        // From two meters away along a free line, both on the ground: some float above crates, and outside of the border nobody can stand.
+        GameMap map = TestMatch.BaseContent.Maps["base:arena"];
+        Vector3 down = new(0, 1, 0);
+        (RemoteEntity target, Vector3 way) = player.Client.Entities.Where(entity => entity.Description.Hovers && entity.Position.Y < 1.2f)
+            .SelectMany(entity => Enumerable.Range(0, 16).Select(i => (Entity: entity, Side: new Vector3(MathF.Cos(i * MathF.Tau / 16), 0, MathF.Sin(i * MathF.Tau / 16)) * 2)))
+            .First(place => map.IsFree(PlayerState.BoundsAt(place.Entity.Position + place.Side - down, 1.8f)) && map.IsFreeLine(place.Entity.Position, place.Side * 1.2f + new Vector3(0, 0.6f, 0))
+                && MathF.Abs(place.Entity.Position.X + place.Side.X) < 22 && MathF.Abs(place.Entity.Position.Z + place.Side.Z) < 22
+                && player.Client.Entities.All(other => other == place.Entity || Vector3.Distance(other.Position, place.Entity.Position + place.Side) > 2));
+        body.Position = target.Position + way - down;
         match.Run(0.3);
         Vector3 aim = Vector3.Normalize(target.Position - player.Client.State.EyePosition);
         (player.Yaw, player.Pitch) = (MathF.Atan2(-aim.X, -aim.Z), MathF.Asin(aim.Y));

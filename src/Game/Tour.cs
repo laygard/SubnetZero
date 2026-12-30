@@ -74,7 +74,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
         ["freight_yard"] =
         [
             ("overview", new(33, 28, 46), new(-3, 0, -2)),
-            ("ramp", new(20.4f, 1.65f, 4.4f), new(29, 2, -14)),
+            ("ramp", new(23.4f, 1.65f, 0.6f), new(28.6f, 2.2f, -14)),
             ("tracks", new(32.7f, 1.65f, 28), new(30.4f, 2, 0)),
             ("yard", new(9.8f, 1.65f, 17.6f), new(-6, 2.2f, -4)),
             ("store", new(-17.6f, 1.65f, -18.4f), new(-33, 2, -7)),
@@ -88,7 +88,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("market", new(-29.6f, 1.65f, 25), new(-29, 4, 8)),
             ("well", new(-3.6f, 3.25f, 3.2f), new(5, 3, -6)),
             ("palace", new(16.4f, 3.25f, 0.6f), new(28, 3.6f, -16)),
-            ("cellar", new(18.2f, 3.25f, 9.4f), new(31, 0.9f, 5)),
+            ("cellar", new(22.6f, 1.65f, 10.8f), new(31.4f, 1, 4.6f)),
             ("valley", new(6, 1.65f, 23), new(-18, 1, 36)),
         ],
         ["power_plant"] =
@@ -169,16 +169,6 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
         ["freibad"] = [("damage-wall", new(-11.2f, 1.6f, 2), new(-14.6f, 1.3f, 2)), ("damage-water", new(-6.5f, 1.6f, 8.6f), new(-3.5f, -0.3f, 4))],
         ["karawanserei"] = [("damage-wall", new(-1.6f, 1.6f, -3), new(-5.6f, 1.3f, -8))],
         ["switch"] = [("damage-parts", new(-7, 1.6f, 4.6f), new(-4.4f, 1.3f, 1.2f)), ("damage-crate", new(-3, 1.5f, 16.6f), new(-6.2f, 0.7f, 14))],
-        ["borgo"] =
-        [
-            ("overview", new(30, 28, 46), new(-3, 0, -2)),
-            ("church", new(-20, 4.85f, -6.4f), new(-31, 6.4f, -17)),
-            ("market", new(-29.6f, 1.65f, 25), new(-29, 4, 8)),
-            ("well", new(-3.6f, 3.25f, 3.2f), new(5, 3, -6)),
-            ("palace", new(16.4f, 3.25f, 0.6f), new(28, 3.6f, -16)),
-            ("cellar", new(18.2f, 3.25f, 9.4f), new(31, 0.9f, 5)),
-            ("valley", new(6, 1.65f, 23), new(-18, 1, 36)),
-        ],
         ["power_plant"] = [("damage-car", new(-19.2f, 1.6f, -13.2f), new(-16.9f, 0.85f, -12.6f))],
     };
 
