@@ -176,7 +176,7 @@ public sealed partial class GameSession
     private IEnumerable<LoadStep> BuildWorld(LoadingJob job)
     {
         bool first = !m_IsPrepared;
-        ModAssets assets = m_Assets ??= new ModAssets(m_Client.Content);
+        ModAssets assets = m_Assets ??= new ModAssets(m_Client.Content) { TextureLevel = m_Settings.Graphics[GraphicsParts.Textures] };
         ModContent content = m_Client.Content;
         GameMap map = m_Client.Map.Original;
         Loca.Mods = content;
@@ -210,7 +210,7 @@ public sealed partial class GameSession
 
         if (m_NewModel is ModAssets.MapModel model)
         {
-            foreach (LoadStep step in m_World.Build(map, assets, model, m_Settings.Quality, job))
+            foreach (LoadStep step in m_World.Build(map, assets, model, m_Settings.Graphics, job))
             {
                 yield return step;
             }

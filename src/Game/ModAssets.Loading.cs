@@ -80,7 +80,7 @@ public sealed partial class ModAssets
             .SelectMany(info => new[] { info.Albedo, info.Normal, info.Orm, WorldSurface.IsPossible ? info.Height : null });
         return pictures.Append(map.Light.Sky).OfType<string>().Distinct().Where(reference => !m_Textures.ContainsKey(reference)).Select(reference => new LoadWork(WeightOf(reference), () =>
         {
-            Texture2D? texture = ReadTexture(reference);
+            Texture2D? texture = ReadTexture(reference, whole: reference == map.Light.Sky);
             return new LoadResult(() => m_Textures.TryAdd(reference, texture));
         }));
     }

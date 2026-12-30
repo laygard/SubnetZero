@@ -139,7 +139,7 @@ public sealed partial class HandStage
 
         var world = new WorldView();
         m_Views[0].AddChild(world);
-        foreach (LoadStep _ in world.Build(map, m_Assets, model!, 0, new LoadingJob(_ => [])))
+        foreach (LoadStep _ in world.Build(map, m_Assets, model!, new GraphicsChoice(0), new LoadingJob(_ => [])))
         {
         }
 
