@@ -137,7 +137,10 @@ internal sealed partial class HoleBuilder
             {
                 var place = new Vector3(point.X, point.Y, 0);
                 float flake = Mathf.Clamp((Fracture.Noise((place * 3.4f) + seed) * 1.6f) + 0.25f, 0, 1);
-                float loose = concrete ? small * (0.012f + (0.17f * flake * flake) + (0.05f * Fracture.Ridges((place * 9) + seed)) + (0.012f * random.NextSingle())) : 0;
+                // From a ceiling they come off as a band all around. Single ones look like rags that hang out of the hole.
+                float loose = !concrete ? 0
+                    : breach.IsCeiling ? small * (0.02f + (0.065f * flake) + (0.045f * Fracture.Ridges((place * 7) + seed)) + (0.02f * random.NextSingle()))
+                    : small * (0.012f + (0.17f * flake * flake) + (0.05f * Fracture.Ridges((place * 9) + seed)) + (0.012f * random.NextSingle()));
                 points.Add(point + ((point - hole.Middle).Normalized() * loose));
             }
         }
@@ -440,7 +443,7 @@ internal sealed partial class HoleBuilder
                 AddQuad(m_Solid, At(a, Face(side, a)), At(b, Face(side, b)), At(b, Face(side, b) - (side * sheet)), At(a, Face(side, a) - (side * sheet)), inwards, Grey(0.17f, 0));
             }
 
-            AddQuad(m_Materials.Grain, At(a, Face(-1, a) + sheet), At(b, Face(-1, b) + sheet), At(b, Face(1, b) - sheet), At(a, Face(1, a) - sheet), inwards, new Color(0.2f, 0.17f, 0.14f));
+            AddQuad(m_Materials.Grain, At(a, Face(-1, a) + sheet), At(b, Face(-1, b) + sheet), At(b, Face(1, b) - sheet), At(a, Face(1, a) - sheet), inwards, new Color(0.11f, 0.1f, 0.09f));
         }
 
         // Petals between the tears, thrown to the side where the blast went.
@@ -456,110 +459,211 @@ internal sealed partial class HoleBuilder
         {
             Vector2[] root = [.. Enumerable.Range(first, PetalPoints + 1).Select(i => line[i % line.Length])];
             Vector2 middle = (root[0] + root[^1]) / 2, across = root[^1] - root[0];
-            if (m_Standing && (middle.Y < m_Ground + 0.12f || m_Random.NextSingle() < 0.1f))
+            if (across.Length() < 0.05f || (m_Standing && (middle.Y < m_Ground + 0.12f || m_Random.NextSingle() < 0.15f)))
             {
                 return;
             }
 
-            Vector2 way = (m_Edge.Middle - middle).Normalized();
-            float length = Mathf.Min(across.Length() * (0.45f + (0.5f * m_Random.NextSingle())), m_Standing ? 0.6f : 0.2f);
-            // The sheet in front has to pass through the wall, the other one can fold back completely.
-            float bend = side == (int)m_Away ? 0.7f + (m_Random.NextSingle() * 1.1f) : 1.0f + (m_Random.NextSingle() * 0.4f);
-            float tip = Loose(0.8f), blunt = 0.06f + (0.24f * m_Random.NextSingle()), taper = 0.8f + (m_Random.NextSingle() * 0.5f), twist = Loose(0.16f);
-            var seed = new Vector3(m_Random.NextSingle(), m_Random.NextSingle(), m_Random.NextSingle()) * 70;
-            // Stiff sheet metal only gives way at the wall and at one or two straight folds. Between them it stays as it was, with all its ribs.
-            float first1 = 0.1f + (0.12f * m_Random.NextSingle()), second = 0.5f + (0.3f * m_Random.NextSingle());
-            float[] angles = [bend * 0.45f, bend, bend * (m_Random.NextSingle() < 0.6f ? 1.4f : 0.75f)];
-            // Fine enough for the ribs, whichever way they run through the petal.
-            int columns = Mathf.Clamp(Mathf.CeilToInt(Mathf.Abs(across.X) / 0.022f), 9, 30);
-            // Only the last bit has teeth. If they began further down, the whole petal would have pleats like cloth.
-            const float teethFrom = 0.86f;
-            float[] shares = [.. Enumerable.Range(0, 3).SelectMany(part =>
-            {
-                float from = part == 0 ? 0 : part == 1 ? first1 : second, to = part == 0 ? first1 : part == 1 ? second : 1;
-                int parts = Mathf.Clamp(Mathf.CeilToInt((to - from) * length * Mathf.Abs(way.X) / 0.022f), 1, 12);
-                return Enumerable.Range(0, parts).Select(i => Mathf.Lerp(from, to, i / (float)parts));
-            }).Where(share => share < teethFrom - 0.02f), teethFrom, 1];
-            float level = Enumerable.Range(0, 5).Average(i => Face(side, root[i]));
-            var places = new Vector3[columns + 1, shares.Length];
-            // Torn, not cut: both sides have small sharp corners.
-            float[] torn = [.. shares.Select(share => Mathf.Min(share * 5, 1) * Loose(0.1f))], torn2 = [.. shares.Select(share => Mathf.Min(share * 5, 1) * Loose(0.1f))];
-            for (int column = 0; column <= columns; column++)
-            {
-                float at = column / (float)columns, place = at * PetalPoints;
-                int left = Math.Min((int)place, PetalPoints - 1);
-                Vector2 start = root[left].Lerp(root[left + 1], place - left);
-                // The tip is torn into sharp teeth.
-                float shorter = 1 - (0.3f * Mathf.Abs(Fracture.Noise(new Vector3(at * 6, 40, 0) + seed))) - (column % 2 == 0 ? 0 : 0.03f + (0.11f * m_Random.NextSingle()));
-                for (int step = 0; step < shares.Length; step++)
-                {
-                    float share = shares[step];
-                    float teeth = at < 0.5f ? torn[step] : torn2[step];
-                    float narrow = Mathf.Max(0.02f, Mathf.Lerp(1, blunt, Mathf.Pow(share, taper)) + (teeth * (1 - (0.5f * share))));
-                    // Where this bit was before the blast: the ribs of the wall run on through it.
-                    float reach = length * (share <= teethFrom ? share : Mathf.Lerp(teethFrom, Mathf.Max(shorter, teethFrom - 0.12f), (share - teethFrom) / (1 - teethFrom)));
-                    Vector2 flat = middle + ((start - middle) * narrow) + (across * tip * share * 0.5f);
-                    float rib = share <= 0 ? Face(side, start) - level : Rib(flat + (way * reach));
-                    // Along the folds, and the ribs stand upright on them.
-                    (float along, float depth) = (0, 0);
-                    float turned = angles[0];
-                    for (int part = 0; part < 3; part++)
-                    {
-                        float from = part == 0 ? 0 : part == 1 ? first1 : second, to = part == 0 ? first1 : part == 1 ? second : 1;
-                        float piece = Mathf.Clamp((reach / length) - from, 0, to - from) * length;
-                        if (piece > 0)
-                        {
-                            turned = angles[part];
-                            along += piece * Mathf.Cos(turned);
-                            depth += piece * Mathf.Sin(turned);
-                        }
-                    }
+            // Everything is planned flat, as the sheet was before the blast: up is the way into the hole, right is along the tear.
+            Vector2 right = across.Normalized(), up = right.Orthogonal();
+            up = up.Dot(m_Edge.Middle - middle) < 0 ? -up : up;
+            Vector2[] foot = [.. root.Select(point => new Vector2((point - middle).Dot(right), (point - middle).Dot(up)))];
+            float wide = across.Length(), start = Mathf.Max(foot.Max(point => point.Y), 0) + 0.02f;
+            float length = start + Mathf.Clamp(wide * (0.3f + (0.75f * m_Random.NextSingle())), 0.07f, m_Standing ? 0.55f : 0.2f);
 
-                    turned *= Mathf.Min(share * 8, 1);
-                    along -= rib * m_Away * Mathf.Sin(turned);
-                    depth = (depth * m_Away) + (rib * Mathf.Cos(turned)) + (twist * share * (at - 0.5f) * narrow * across.Length());
-                    places[column, step] = At(ToFloor(flat + (way * along)), level + depth);
-                }
+            // Stiff metal gives way along a few straight lines and stays flat between them. The sheet in front has to pass through the wall.
+            float bend = side == (int)m_Away ? 0.8f + (m_Random.NextSingle() * 1.3f) : 1.0f + (m_Random.NextSingle() * 0.4f);
+            float curl = (m_Random.NextSingle() < 0.65f ? 1 : -0.7f) * (0.35f + (0.6f * m_Random.NextSingle())), late = Mathf.Lerp(start, length, 0.45f + (0.25f * m_Random.NextSingle()));
+            (Vector2 Place, Vector2 Normal, float Angle)[] folds =
+            [
+                Fold(start, 0.12f, bend * 0.55f),
+                Fold(start + ((length - start) * 0.16f), 0.12f, bend * 0.45f),
+                Fold(late, Mathf.Min(0.9f, (late - start) / wide), curl),
+            ];
+            const float crushed = 0.03f;
+
+            // The ribs of the wall run on through it. They are only lost where it is bent.
+            float level = Median(root.Select(point => Face(side, point)));
+            (bool sideways, List<Vector2> profile) = Ribs();
+
+            List<Vector2[]> pieces = [];
+            float tip = Loose(0.5f), blunt = 0.12f + (0.4f * m_Random.NextSingle());
+            float[] rows = [start, .. Enumerable.Range(1, 3).Select(i => Mathf.Lerp(start, length, (i * 0.24f) + Loose(0.12f))), Mathf.Lerp(start, length, 0.9f)];
+            (float Left, float Right)[] ends = [.. rows.Select((row, i) => Ends((row - start) / (length - start), i == 0 ? 0 : 0.13f))];
+            for (int i = 0; i < PetalPoints; i++)
+            {
+                pieces.Add([foot[i], foot[i + 1], new Vector2(Mathf.Lerp(ends[0].Left, ends[0].Right, (i + 1f) / PetalPoints), start), new Vector2(Mathf.Lerp(ends[0].Left, ends[0].Right, i / (float)PetalPoints), start)]);
             }
 
-            // The middle of a few places, so that a rib that crosses the grid at an angle has a straight edge.
-            float Rib(Vector2 point) => Mathf.Clamp(Enumerable.Range(-1, 3).Average(i => Face(side, point + new Vector2(i * 0.006f, 0))) - level, -0.08f, 0.08f);
-
-            int PartOf(float share) => share < first1 - 0.001f ? 0 : share < second - 0.001f ? 1 : 2;
-
-            for (int step = 0; step < shares.Length - 1; step++)
+            for (int i = 0; i + 1 < rows.Length; i++)
             {
-                float share = shares[step], next = shares[step + 1], turned = angles[PartOf(share)];
-                // What was the outside of the wall keeps its paint and is burnt at the tip. The other face is bare.
-                Vector3 painted = Way(-way * m_Away * Mathf.Sin(turned) * side, side * Mathf.Cos(turned));
-                for (int column = 0; column < columns; column++)
-                {
-                    foreach (bool front in new[] { true, false })
-                    {
-                        (Vector3, Vector3) a = Corner(column, step), b = Corner(column + 1, step), c = Corner(column + 1, step + 1), d = Corner(column, step + 1);
-                        Material material = front ? m_Skin?.Material ?? m_Steel : m_Bare;
-                        Color low = front ? Burnt(share) : Bare(share), high = front ? Burnt(next) : Bare(next);
-                        AddSmooth(material, a, b, c, low, low, high);
-                        AddSmooth(material, a, c, d, low, high, high);
+                pieces.Add([new(ends[i].Left, rows[i]), new(ends[i].Right, rows[i]), new(ends[i + 1].Right, rows[i + 1]), new(ends[i + 1].Left, rows[i + 1])]);
+            }
 
-                        // Round along a rib, but with a hard edge at every fold: only rows of the same flat part count.
-                        (Vector3, Vector3) Corner(int x, int y)
+            // A few sharp corners of different size at the end
+            for (float at = ends[^1].Left; at < ends[^1].Right - 0.004f;)
+            {
+                float next = at + 0.02f + (0.07f * m_Random.NextSingle());
+                next = next > ends[^1].Right - 0.02f ? ends[^1].Right : next;
+                pieces.Add([new(at, rows[^1]), new(next, rows[^1]), new(Mathf.Lerp(at, next, m_Random.NextSingle()), rows[^1] + ((next - at) * (0.25f + (0.9f * m_Random.NextSingle()))))]);
+                at = next;
+            }
+
+            float hand = Mathf.Sign(Way(right, 0).Cross(Way(up, 0)).Dot(Way(Vector2.Zero, 1))) * side;
+            foreach (Vector2[] piece in pieces)
+            {
+                List<List<Vector2>> cells = [[.. piece]];
+                foreach ((Vector2 place, Vector2 normal, float _) in folds)
+                {
+                    foreach (float off in new[] { -crushed, 0, crushed })
+                    {
+                        cells = Cut(cells, point => (point - place).Dot(normal) - off);
+                    }
+                }
+
+                foreach (Vector2 corner in profile.Skip(1).SkipLast(1))
+                {
+                    cells = Cut(cells, point => Along(point) - corner.X);
+                }
+
+                foreach (List<Vector2> cell in cells)
+                {
+                    for (int i = 1; i + 1 < cell.Count; i++)
+                    {
+                        float area = (cell[i] - cell[0]).Cross(cell[i + 1] - cell[0]);
+                        Vector3 a = Bent(cell[0]), b = Bent(cell[i]), c = Bent(cell[i + 1]), normal = (b - a).Cross(c - a) * Mathf.Sign(area) * hand;
+                        if (Mathf.Abs(area) < 1e-7f || normal.LengthSquared() < 1e-14f)
                         {
-                            int above = y > step && y < shares.Length - 2 && PartOf(shares[y]) == PartOf(share) ? y + 1 : step + 1;
-                            int below = y == step && y > 0 && PartOf(shares[y - 1]) == PartOf(share) ? y - 1 : step;
-                            Vector3 normal = (places[Math.Min(x + 1, columns), y] - places[Math.Max(x - 1, 0), y]).Cross(places[x, above] - places[x, below]);
-                            normal = normal.LengthSquared() < 1e-12f ? painted.Normalized() : normal.Normalized();
-                            normal = normal.Dot(painted) < 0 ? -normal : normal;
-                            return front ? (places[x, y] + (normal * 0.002f), normal) : (places[x, y], -normal);
+                            continue;
                         }
+
+                        // What was the outside of the wall keeps its paint and is burnt at the tip. The other face is bare.
+                        AddTriangle(m_Skin?.Material ?? m_Steel, a, b, c, normal, Painted(cell[0]), Painted(cell[i]), Painted(cell[i + 1]));
+                        AddTriangle(m_Skin?.Material ?? m_Bare, a, b, c, -normal, Bare(cell[0]), Bare(cell[i]), Bare(cell[i + 1]));
                     }
                 }
             }
+
+            (Vector2, Vector2, float) Fold(float height, float askew, float angle) => (new Vector2(0, height), Vector2.Up.Rotated(Loose(askew)) * -1, angle);
+
+            (float, float) Ends(float share, float torn)
+            {
+                float half = wide / 2 * Mathf.Lerp(1, blunt, Mathf.Pow(share, 1.2f)), shift = tip * share * wide * 0.5f;
+                return (shift - (half * (1 + Loose(torn * 2))), shift + (half * (1 + Loose(torn * 2))));
+            }
+
+            Vector2 OnTheWall(Vector2 point) => middle + (right * point.X) + (up * point.Y);
+
+            float Along(Vector2 point) => sideways ? OnTheWall(point).Y : OnTheWall(point).X;
+
+            // Straight pieces of the outside of the wall, across its ribs: place and depth
+            (bool, List<Vector2>) Ribs()
+            {
+                Vector2[] corners = [.. foot.Select(OnTheWall), OnTheWall(new(-wide / 2, length)), OnTheWall(new(wide / 2, length))];
+                List<Vector2>[] both = [.. new[] { false, true }.Select(turned =>
+                {
+                    float low = corners.Min(point => turned ? point.Y : point.X) - 0.02f, high = corners.Max(point => turned ? point.Y : point.X) + 0.02f;
+                    int count = Mathf.CeilToInt((high - low) / 0.006f);
+                    return Enumerable.Range(0, count + 1).Select(i =>
+                    {
+                        float at = Mathf.Lerp(low, high, i / (float)count);
+                        return new Vector2(at, Mathf.Clamp(Median(new[] { -0.13f, -0.04f, 0, 0.05f, 0.12f }.Select(off => Face(side, turned ? new Vector2(middle.X + off, at) : new Vector2(at, middle.Y + off)))) - level, -0.08f, 0.08f));
+                    }).ToList();
+                })];
+                float[] height = [.. both.Select(points => points.Max(point => point.Y) - points.Min(point => point.Y))];
+                bool rows = height[1] > height[0];
+                return (rows, Mathf.Max(height[0], height[1]) < 0.006f ? [new(-100, 0), new(100, 0)] : Simpler(both[rows ? 1 : 0], 0.004f));
+            }
+
+            float Rib(Vector2 point)
+            {
+                float at = Along(point);
+                int next = Math.Clamp(profile.FindIndex(corner => corner.X >= at), 1, profile.Count - 1);
+                Vector2 a = profile[next - 1], b = profile[next];
+                float height = Mathf.Lerp(a.Y, b.Y, Mathf.Clamp((at - a.X) / Mathf.Max(b.X - a.X, 1e-5f), 0, 1));
+                return height * folds.Min(fold => Mathf.Clamp(Mathf.Abs((point - fold.Place).Dot(fold.Normal)) / crushed, 0, 1));
+            }
+
+            Vector3 Bent(Vector2 point)
+            {
+                Vector2 flat = point;
+                float depth = Rib(point);
+                for (int i = folds.Length - 1; i >= 0; i--)
+                {
+                    (Vector2 place, Vector2 normal, float angle) = folds[i];
+                    if ((point - place).Dot(normal) > 0)
+                    {
+                        float far = (flat - place).Dot(normal), sin = Mathf.Sin(angle) * m_Away, cos = Mathf.Cos(angle);
+                        flat += normal * ((far * cos) - (depth * sin) - far);
+                        depth = (depth * cos) + (far * sin);
+                    }
+                }
+
+                return At(ToFloor(OnTheWall(flat)), level + depth);
+            }
+
+            // Paint chips off where the sheet is bent, and soot sits on the torn end.
+            float Worn(Vector2 point) => folds.Any(fold => Mathf.Abs((point - fold.Place).Dot(fold.Normal)) < 0.002f) ? 1 : 0;
+
+            float Sooty(Vector2 point) => Mathf.Clamp((point.Y / length) + (0.35f * Fracture.Noise(At(OnTheWall(point), 0) * 9)), 0, 1);
+
+            Color Painted(Vector2 point) => ((m_Skin?.Tint ?? Colors.White) * (1 - (0.55f * Sooty(point)))).Lerp(Grey(0.5f, 0), 0.4f * Worn(point)) with { A = 1 };
+
+            Color Bare(Vector2 point) => Grey(0.38f - (0.17f * Sooty(point)) + (0.08f * Worn(point)), 0.004f);
         }
 
-        Color Bare(float share) => Grey(0.3f + (0.14f * share), -0.006f);
+        static float Median(IEnumerable<float> values)
+        {
+            float[] sorted = [.. values.Order()];
+            return sorted[sorted.Length / 2];
+        }
 
-        Color Burnt(float share) => ((m_Skin?.Tint ?? Colors.White) * (1 - (0.65f * share))) with { A = 1 };
+        // Leaves out every point that lies almost on the line between others.
+        static List<Vector2> Simpler(List<Vector2> points, float most)
+        {
+            (int far, float off) = (0, most);
+            for (int i = 1; i < points.Count - 1; i++)
+            {
+                float height = Mathf.Abs(points[i].Y - Mathf.Lerp(points[0].Y, points[^1].Y, (points[i].X - points[0].X) / (points[^1].X - points[0].X)));
+                (far, off) = height > off ? (i, height) : (far, off);
+            }
+
+            return far == 0 ? [points[0], points[^1]] : [.. Simpler(points[..(far + 1)], most).SkipLast(1), .. Simpler(points[far..], most)];
+        }
+
+        static List<List<Vector2>> Cut(List<List<Vector2>> cells, Func<Vector2, float> distance)
+        {
+            List<List<Vector2>> result = [];
+            foreach (List<Vector2> cell in cells)
+            {
+                List<Vector2> front = [], back = [];
+                for (int i = 0; i < cell.Count; i++)
+                {
+                    Vector2 a = cell[i], b = cell[(i + 1) % cell.Count];
+                    float from = distance(a), to = distance(b);
+                    if (from >= -1e-5f)
+                    {
+                        front.Add(a);
+                    }
+
+                    if (from <= 1e-5f)
+                    {
+                        back.Add(a);
+                    }
+
+                    if ((from > 1e-5f && to < -1e-5f) || (from < -1e-5f && to > 1e-5f))
+                    {
+                        Vector2 between = a.Lerp(b, from / (from - to));
+                        front.Add(between);
+                        back.Add(between);
+                    }
+                }
+
+                result.AddRange(new[] { front, back }.Where(part => part.Count > 2));
+            }
+
+            return result;
+        }
     }
 
     private void AddSplinters()
@@ -582,32 +686,53 @@ internal sealed partial class HoleBuilder
                 continue;
             }
 
-            // Long pointed fibres where a board is broken. The outside of them is still the board that everybody knows.
             float towards = Mathf.Sign(m_Hole.Middle.X - a.X), low = Mathf.Min(a.Y, b.Y), high = Mathf.Max(a.Y, b.Y);
+            int boards = Math.Max(1, Mathf.RoundToInt((high - low) / (Breach.PlankWidth / 2)));
             foreach (int side in new[] { -1, 1 })
             {
-                // Every board has its own length, longest somewhere in its middle
-                float reach = (m_Standing ? 0.26f : 0.1f) * (0.35f + (0.65f * m_Random.NextSingle())), peak = m_Random.NextSingle();
-                float y = low;
-                while (y < high - 0.002f)
+                for (int k = 0; k < boards; k++)
                 {
-                    float thick = Mathf.Min(0.006f + (m_Random.NextSingle() * 0.02f), high - y);
-                    float near = 1 - Mathf.Abs(((y - low) / (high - low)) - peak);
-                    float longer = 0.012f + (reach * near * near * (0.35f + (0.65f * m_Random.NextSingle())));
-                    float lean = m_Away * longer * m_Random.NextSingle() * 0.45f;
-                    float face = Face(side, a), inner = face - (side * board);
-                    var tip = new Vector2(a.X + (towards * longer), y + (thick * m_Random.NextSingle()) + (Loose(0.25f) * longer));
-                    Vector3 point = At(ToFloor(tip), Mathf.Lerp(face, inner, 0.2f + (0.6f * m_Random.NextSingle())) + lean);
-                    Vector3 frontLow = At(new Vector2(a.X, y), face), frontHigh = At(new Vector2(a.X, y + thick), face);
-                    Vector3 backLow = At(new Vector2(a.X, y), inner), backHigh = At(new Vector2(a.X, y + thick), inner);
-                    Color tone = Fresh();
-                    AddTriangle(m_Skin?.Material ?? m_Solid, frontLow, frontHigh, point, Way(Vector2.Zero, side), m_Skin?.Tint ?? tone);
-                    AddTriangle(m_Solid, backLow, backHigh, point, Way(Vector2.Zero, -side), tone * 0.8f);
-                    AddTriangle(m_Solid, frontLow, backLow, point, Way(new Vector2(0, -1), 0), tone * 0.85f);
-                    AddTriangle(m_Solid, frontHigh, backHigh, point, Way(new Vector2(0, 1), 0), tone);
-                    y += thick;
+                    Board(side, a.X, towards, Mathf.Lerp(low, high, k / (float)boards), Mathf.Lerp(low, high, (k + 1f) / boards));
                 }
             }
+        }
+
+        // No two boards break at the same place: some stick out into the hole, and all of them end in long pointed fibres.
+        // The outside is still the board that everybody knows.
+        void Board(int side, float x, float towards, float low, float high)
+        {
+            float more = m_Random.NextSingle(), stub = (m_Standing ? 0.17f : 0.2f) * more * more, sag = m_Away * stub * m_Random.NextSingle() * 0.4f;
+            float face = Face(side, new Vector2(x, (low + high) / 2)), inner = face - (side * board), end = x + (towards * stub);
+            (Material skin, Color paint) = (m_Skin?.Material ?? m_Solid, m_Skin?.Tint ?? Fresh());
+            if (stub > 0.01f)
+            {
+                (low, high) = (low + 0.002f, high - 0.002f);
+                Color inside = Fresh() * 0.8f, split = Fresh() * 0.9f;
+                AddQuad(skin, In(x, low, face), In(x, high, face), In(end, high, face + sag), In(end, low, face + sag), Way(Vector2.Zero, side), paint);
+                AddQuad(m_Solid, In(x, low, inner), In(x, high, inner), In(end, high, inner + sag), In(end, low, inner + sag), Way(Vector2.Zero, -side), inside);
+                AddQuad(m_Solid, In(x, low, face), In(x, low, inner), In(end, low, inner + sag), In(end, low, face + sag), Way(new Vector2(0, -1), 0), split);
+                AddQuad(m_Solid, In(x, high, face), In(x, high, inner), In(end, high, inner + sag), In(end, high, face + sag), Way(new Vector2(0, 1), 0), split);
+            }
+
+            (face, inner) = (face + sag, inner + sag);
+            float reach = (m_Standing ? 0.2f : 0.13f) * (0.3f + (0.7f * m_Random.NextSingle())), peak = m_Random.NextSingle();
+            for (float y = low; y < high - 0.002f;)
+            {
+                float thick = Mathf.Min(0.005f + (m_Random.NextSingle() * 0.014f), high - y);
+                float near = 1 - Mathf.Abs(((y - low) / (high - low)) - peak);
+                float longer = 0.012f + (reach * near * near * (0.25f + (0.75f * m_Random.NextSingle())));
+                float lean = m_Away * longer * m_Random.NextSingle() * 0.45f;
+                Vector3 point = In(end + (towards * longer), y + (thick * m_Random.NextSingle()) + (Loose(0.2f) * longer), Mathf.Lerp(face, inner, 0.2f + (0.6f * m_Random.NextSingle())) + lean);
+                Vector3 frontLow = In(end, y, face), frontHigh = In(end, y + thick, face), backLow = In(end, y, inner), backHigh = In(end, y + thick, inner);
+                Color tone = Fresh();
+                AddTriangle(skin, frontLow, frontHigh, point, Way(Vector2.Zero, side), m_Skin?.Tint ?? tone);
+                AddTriangle(m_Solid, backLow, backHigh, point, Way(Vector2.Zero, -side), tone * 0.8f);
+                AddTriangle(m_Solid, frontLow, backLow, point, Way(new Vector2(0, -1), 0), tone * 0.85f);
+                AddTriangle(m_Solid, frontHigh, backHigh, point, Way(new Vector2(0, 1), 0), tone);
+                y += thick;
+            }
+
+            Vector3 In(float along, float height, float depth) => At(ToFloor(new Vector2(along, height)), depth);
         }
 
         if (m_Standing)
