@@ -2,7 +2,12 @@
   "id": "base:wadi",
   "nameKey": "map.wadi",
   "model": "assets/maps/wadi.glb",
-  "light": {"sunHeight": 32, "sunYaw": -58, "sunColor": "#fff0dc", "sunEnergy": 1.75, "ambient": 1.05, "zenithColor": "#2560b4", "horizonColor": "#b9d2ea", "clouds": 0.22, "hazeColor": "#c4d3e2", "haze": 0.6, "lamps": [{"position": [15.4, 1.91, -26.5], "range": 7}, {"position": [12.0, 1.91, -26.5], "range": 7}, {"position": [-5.8, 0.11, -23.5], "range": 7}, {"position": [-10.5, 0.16, -23.5], "range": 7}, {"position": [-20.4, 0.11, -23.5], "range": 7}, {"position": [18.2, 1.91, -26.5], "range": 7}, {"position": [-1.0, 1.81, -23.5], "range": 7}, {"position": [3.8, 2.5, -21.0], "range": 7}, {"position": [-25.6, 1.81, -23.5], "range": 7}, {"position": [-15.3, 0.06, -21.7], "range": 7}, {"position": [-15.3, 0.06, -25.8], "range": 7}, {"position": [-10.5, 1.81, -20.4], "range": 7}, {"position": [3.8, 2.5, -24.4], "range": 7}, {"position": [-9, 3.4, 9], "color": "#fff0d8", "range": 7.5, "energy": 2}, {"position": [-9.2, 3.4, 16], "color": "#fff0d8", "range": 7.5, "energy": 2}]},
+  "light": {"sky": "assets/textures/sky_clouds.ktx2", "skyLight": 0.35, "sunHeight": 32, "sunYaw": -58, "sunColor": "#fff0dc", "sunEnergy": 1.75, "ambient": 1.05, "zenithColor": "#2560b4", "horizonColor": "#b9d2ea", "clouds": 0.22, "hazeColor": "#c4d3e2", "haze": 0.6, "lamps": [{"position": [15.4, 1.91, -26.5], "range": 7}, {"position": [12.0, 1.91, -26.5], "range": 7}, {"position": [-5.8, 0.11, -23.5], "range": 7}, {"position": [-10.5, 0.16, -23.5], "range": 7}, {"position": [-20.4, 0.11, -23.5], "range": 7}, {"position": [18.2, 1.91, -26.5], "range": 7}, {"position": [-1.0, 1.81, -23.5], "range": 7}, {"position": [3.8, 2.5, -21.0], "range": 7}, {"position": [-25.6, 1.81, -23.5], "range": 7}, {"position": [-15.3, 0.06, -21.7], "range": 7}, {"position": [-15.3, 0.06, -25.8], "range": 7}, {"position": [-10.5, 1.81, -20.4], "range": 7}, {"position": [3.8, 2.5, -24.4], "range": 7}, {"position": [-9, 3.4, 9], "color": "#fff0d8", "range": 7.5, "energy": 2}, {"position": [-9.2, 3.4, 16], "color": "#fff0d8", "range": 7.5, "energy": 2}]},
+  "looks": {
+    "base:concrete": "base:concrete_photo", "base:stucco": "base:stucco_clay_photo", "base:metal": "base:metal_photo", "base:rock": "base:rock_photo",
+    "base:rubble": "base:rubble_photo", "base:sandstone": "base:sandstone_photo", "base:paving": "base:paving_photo", "base:pale_sand": "base:pale_sand_photo",
+    "base:crate": "base:planks_photo", "wear": "base:wear_photo"
+  },
   "boxes": [
     {"center": [0, -1.4, -31], "size": [76, 2.8, 6], "material": "base:concrete", "visible": false},
     {"center": [-15.75, -1.4, -27.5], "size": [44.5, 2.8, 1], "material": "base:concrete", "visible": false},

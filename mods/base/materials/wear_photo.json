@@ -1,0 +1,7 @@
+{
+  "id": "base:wear_photo",
+  "sheet": true,
+  "albedo": "assets/textures/wear_photo_albedo.ktx2",
+  "normal": "assets/textures/wear_photo_normal.ktx2",
+  "orm": "assets/textures/wear_photo_orm.ktx2"
+}

@@ -57,7 +57,7 @@ public sealed partial class AutoTest : Node
         PlayerName = m_Hosting ? "Hosti" : "Gast",
         HostName = "Autotest",
         Language = "de",
-        Quality = Argument("--quality") switch { "high" or "medium" => 1, _ => 0 },
+        Quality = Argument("--quality") switch { "ultra" or "high" or "medium" => 1, _ => 0 },
         HostMode = m_Role == "manage" ? "base:team_deathmatch" : m_Tour is null ? "base:deathmatch" : m_Role switch { "tactical" or "armory" => "base:tactical", "gungame" => "base:gungame", "ttt" => "base:ttt", "prophunt" => "base:prop_hunt", "hill" => "base:king_of_the_hill", "flag" => "base:capture_the_flag", "killcam" or "shield" or "grenades" => "base:deathmatch", _ => "base:team_deathmatch" },
         HostMap = m_Role == "manage" ? "base:arena" : m_Role == "loading" ? LoadingMap : m_Tour is null ? "base:testhall" : Argument("--map") ?? (Tour.MapViews.ContainsKey(m_Role) ? $"base:{m_Role}" : m_Role is "tactical" or "armory" ? "base:power_plant" : "base:arena"),
         HostRules = m_Role switch

@@ -1,0 +1,9 @@
+{
+  "id": "base:brick_photo",
+  "albedo": "assets/textures/brick_photo_albedo.ktx2",
+  "normal": "assets/textures/brick_photo_normal.ktx2",
+  "orm": "assets/textures/brick_photo_orm.ktx2",
+  "height": "assets/textures/brick_photo_height.jpg",
+  "depth": 0.012,
+  "meters": 1.4
+}

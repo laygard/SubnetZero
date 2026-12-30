@@ -48,7 +48,7 @@ public sealed partial class Main
 
     private List<MenuItem> GraphicItems() =>
     [
-        ChoiceItem("options.quality", [Loca.Text("options.low"), Loca.Text("options.medium"), Loca.Text("options.high")], m_Settings.Quality, index => m_Settings.Quality = index),
+        ChoiceItem("options.quality", [Loca.Text("options.low"), Loca.Text("options.medium"), Loca.Text("options.high"), Loca.Text("options.ultra")], m_Settings.Quality, index => m_Settings.Quality = index),
         ToggleItem("options.fullscreen", m_Settings.FullScreen, value => m_Settings.FullScreen = value),
         SlideItem("options.fov", m_Settings.FieldOfView, 50, 85, 1, value => $"{value:0}°", value => m_Settings.FieldOfView = value),
         ToggleItem("options.vsync", m_Settings.VSync, value => m_Settings.VSync = value),

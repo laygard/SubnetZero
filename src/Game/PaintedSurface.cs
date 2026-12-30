@@ -16,6 +16,7 @@ public static class PaintedSurface
         render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
 
         uniform sampler2D albedo_map : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+        uniform sampler2D normal_map : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
         uniform sampler2D orm_map : filter_linear_mipmap_anisotropic, repeat_disable, hint_default_white;
         uniform sampler2D brick_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
         uniform sampler2D brick_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -44,7 +45,22 @@ public static class PaintedSurface
         void fragment() {
             vec4 paint = texture(albedo_map, UV);
             vec3 orm = texture(orm_map, UV).rgb;
-            vec3 color = paint.rgb * COLOR.rgb;
+            // What has a color of its own keeps it, and the map only makes it brighter or darker.
+            float most = max(paint.r, max(paint.g, paint.b));
+            float own = smoothstep(0.25, 0.5, (most - min(paint.r, min(paint.g, paint.b))) / max(most, 0.001));
+            vec3 color = paint.rgb * mix(COLOR.rgb, vec3(dot(COLOR.rgb, vec3(0.2126, 0.7152, 0.0722))), own);
+            // The model carries no directions for the relief, so they come from the neighbouring pixels.
+            vec2 relief = texture(normal_map, UV).xy * 2.0 - 1.0;
+            vec3 base = normalize(NORMAL);
+            vec3 side_x = cross(dFdy(VERTEX), base);
+            vec3 side_y = cross(base, dFdx(VERTEX));
+            vec3 along = side_x * dFdx(UV).x + side_y * dFdy(UV).x;
+            vec3 below = side_x * dFdx(UV).y + side_y * dFdy(UV).y;
+            float longest = max(dot(along, along), dot(below, below));
+            // Far away or seen from the side the pixels say nothing any more.
+            float size = longest > 0.0 ? inversesqrt(longest) : 0.0;
+            // y goes up in the picture, the texture coordinate goes down
+            vec3 raised = normalize(base * sqrt(max(0.05, 1.0 - dot(relief, relief))) + (along * relief.x - below * relief.y) * size);
             vec3 side = abs(facing);
             // Laid on from outside exactly like the walls, see WorldSurface.
             vec2 flat_place = side.y > side.x && side.y > side.z ? place.xz : side.x > side.z ? vec2(-place.z, -place.y) : vec2(place.x, -place.y);
@@ -73,6 +89,8 @@ public static class PaintedSurface
                 vec3 up = side.y > side.x && side.y > side.z ? vec3(0.0, 0.0, -1.0) : vec3(0.0, 1.0, 0.0);
                 vec3 bumped = normalize(normalize(facing) + (right * slope.x + up * slope.y) * inside);
                 NORMAL = normalize((VIEW_MATRIX * vec4(bumped, 0.0)).xyz);
+            } else {
+                NORMAL = raised;
             }
             ALBEDO = color;
             ALPHA = paint.a * COLOR.a;
@@ -85,14 +103,13 @@ public static class PaintedSurface
 
     private static Shader? m_Shader;
 
-    /// <param name="sheet">The material of the model with the sheet.</param>
     /// <param name="bricks">What is behind the plaster.</param>
-    public static ShaderMaterial Create(StandardMaterial3D sheet, StandardMaterial3D bricks, Texture2D stains)
+    public static ShaderMaterial Create(Texture2D? albedo, Texture2D? normal, Texture2D? orm, StandardMaterial3D bricks, Texture2D stains)
     {
         var material = new ShaderMaterial { ResourceName = Name, Shader = m_Shader ??= new Shader { Code = Code } };
         foreach ((string name, Texture2D? picture) in new[]
         {
-            ("albedo_map", sheet.AlbedoTexture), ("orm_map", sheet.RoughnessTexture), ("brick_albedo", bricks.AlbedoTexture), ("brick_normal", bricks.NormalTexture),
+            ("albedo_map", albedo), ("normal_map", normal), ("orm_map", orm), ("brick_albedo", bricks.AlbedoTexture), ("brick_normal", bricks.NormalTexture),
             ("brick_orm", bricks.AOTexture), ("stain_map", stains),
         })
         {

@@ -1,0 +1,10 @@
+{
+  "id": "base:rubble_photo",
+  "steps": "stone",
+  "albedo": "assets/textures/rubble_photo_albedo.ktx2",
+  "normal": "assets/textures/rubble_photo_normal.ktx2",
+  "orm": "assets/textures/rubble_photo_orm.ktx2",
+  "height": "assets/textures/rubble_photo_height.jpg",
+  "depth": 0.03,
+  "meters": 2.2
+}
