@@ -30,7 +30,7 @@ public sealed partial class WorldView
         LightColor = new Color(0.78f, 0.87f, 1), LightSpecular = 0, LightVolumetricFogEnergy = 0, LightBakeMode = Light3D.BakeMode.Disabled, ShadowEnabled = false, Visible = false, SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly,
     };
     private bool m_IsNight;
-    private int m_Quality;
+    private GraphicsChoice m_Graphics = new(1);
 
     /// <summary>Smoke has no shade of its own, by moonlight it would shine.</summary>
     private float SmokeLight => m_IsNight ? 0.32f : 1;
@@ -57,7 +57,7 @@ public sealed partial class WorldView
     /// <summary>Bounced light replaces the even light of the shade and would leave rooms black at night, but only for those with high quality.</summary>
     private void SetBouncedLight()
     {
-        bool bounced = m_Quality >= 2 && !m_IsNight && m_GameMap?.Light.Indoors != true;
+        bool bounced = m_Graphics[GraphicsParts.BouncedLight] > 0 && !m_IsNight && m_GameMap?.Light.Indoors != true;
         m_Environment!.SdfgiEnabled = bounced;
         // Little of it gets into narrow lanes. Without help nobody could be seen in their shade, while others with a lower quality see everything.
         m_Environment.SdfgiEnergy = BouncedEnergy;

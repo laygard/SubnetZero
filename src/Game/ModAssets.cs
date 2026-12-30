@@ -604,7 +604,32 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
         return texture;
     }
 
-    private Texture2D? ReadTexture(string reference)
+    /// <summary>0 = a quarter of the width and height, 1 = half, 2 = everything. Only for the surfaces of the world, not for skies and menus.</summary>
+    public int TextureLevel { get; init; } = 2;
+
+    /// <summary>Does not need the large steps of a compressed picture at all. They stay in the file, and the memory of the graphics card stays free.</summary>
+    /// <param name="halvings">How often width and height are halved.</param>
+    private static Image WithoutLargeSteps(Image image, int halvings)
+    {
+        for (int step = halvings; step > 0; step--)
+        {
+            (int width, int height) = (image.GetWidth() >> step, image.GetHeight() >> step);
+            // Compressed pictures consist of blocks with 4 pixels.
+            if (width < 4 || height < 4 || width % 4 != 0 || height % 4 != 0)
+            {
+                continue;
+            }
+
+            byte[] rest = image.GetData()[(int)image.GetMipmapOffset(step)..];
+            Image smaller = Image.CreateFromData(width, height, true, image.GetFormat(), rest);
+            return smaller is null || smaller.IsEmpty() ? image : smaller;
+        }
+
+        return image;
+    }
+
+    /// <param name="whole">Even if the player wants smaller ones.</param>
+    private Texture2D? ReadTexture(string reference, bool whole = false)
     {
         if (ReadImage(reference) is not Image image)
         {
@@ -614,6 +639,11 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
         if (!image.IsCompressed() && !image.HasMipmaps())
         {
             image.GenerateMipmaps();
+        }
+
+        if (!whole && TextureLevel < 2 && image.IsCompressed() && image.HasMipmaps())
+        {
+            image = WithoutLargeSteps(image, 2 - TextureLevel);
         }
 
         return ImageTexture.CreateFromImage(image);

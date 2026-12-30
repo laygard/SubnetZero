@@ -322,11 +322,14 @@ public sealed partial class GameSession : Node3D
     }
 
     /// <summary>For the automatic tour, without a change of the settings.</summary>
-    public void SetQuality(int quality) => m_World.SetQuality(quality);
+    public void SetQuality(int quality) => m_World.SetGraphics(m_Settings.Graphics with { Quality = quality });
+
+    /// <summary>For measuring, without a change of the settings.</summary>
+    public void SetGraphics(GraphicsChoice graphics) => m_World.SetGraphics(graphics);
 
     public void ApplySettings()
     {
-        m_World.SetQuality(m_Settings.Quality);
+        m_World.SetGraphics(m_Settings.Graphics);
         m_Hud.ApplySettings();
         m_Loose.CaseSeconds = m_Settings.CaseSeconds;
         if (m_Assets is not null)
