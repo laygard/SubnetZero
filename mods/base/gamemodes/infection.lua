@@ -306,13 +306,14 @@ end)
 
 game.on("PlayerSpawn", function(event)
     local player = event.player
+    local turned = player.data.turned
+    player.data.turned = nil
     if not is_zombie(player) then return end
     make_zombie(player)
     local place = player.data.rise
     player.data.rise = nil
     if place and live() then player:set_position(place) end
-    if player.data.turned then player:notice("infection.first") end
-    player.data.turned = nil
+    if turned and live() then player:notice("infection.first") end
 end)
 
 game.on("PlayerDamage", function(event)
