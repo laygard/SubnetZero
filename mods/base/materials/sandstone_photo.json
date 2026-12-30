@@ -1,0 +1,8 @@
+{
+  "id": "base:sandstone_photo",
+  "steps": "stone",
+  "albedo": "assets/textures/sandstone_photo_albedo.ktx2",
+  "normal": "assets/textures/sandstone_photo_normal.ktx2",
+  "orm": "assets/textures/sandstone_photo_orm.ktx2",
+  "meters": 2.6
+}

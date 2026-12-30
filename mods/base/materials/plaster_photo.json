@@ -1,0 +1,11 @@
+{
+  "id": "base:plaster_photo",
+  "albedo": "assets/textures/plaster_photo_albedo.ktx2",
+  "normal": "assets/textures/plaster_photo_normal.ktx2",
+  "orm": "assets/textures/plaster_photo_orm.ktx2",
+  "scatter": true,
+  "meters": 2.2,
+  "worn": "base:brick_photo",
+  "wornShare": 0.35,
+  "stain": 0.8
+}

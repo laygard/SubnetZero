@@ -115,6 +115,11 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
         [
             ("overview", new(16, 11, 22), new(-3, 0, -4)),
             ("gate", new(0, 1.65f, 6), new(0, 2.4f, -24)),
+            ("yard", new(-13, 1.65f, 12), new(4, 1.2f, -6)),
+            ("wall", new(5.5f, 1.65f, 9), new(-2, 1.2f, 1)),
+            ("rails", new(14, 1.65f, 14), new(-6, 0.6f, 20)),
+            ("weeds", new(4.6f, 0.8f, 6.7f), new(3.1f, 0.1f, 5.1f)),
+            ("street", new(6, 1.65f, -21), new(5.5f, 0.4f, -28)),
         ],
         ["switch"] =
         [
@@ -513,6 +518,12 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
 
     private void PlanMap(Action<string> screenshot)
     {
+        if (AutoTest.Argument("--views") is not null)
+        {
+            PlanViews(screenshot);
+            return;
+        }
+
         // The own shadow and legs, then what bullets do to the ground.
         m_Steps.Enqueue((1.2, () => (m_Look, m_Buttons) = (-1.15f, InputButtons.Forward)));
         m_Steps.Enqueue((0.4, () => screenshot("legs")));
@@ -546,27 +557,33 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             m_Steps.Enqueue((1, () => m_WaterClock = 0));
         }
 
+        PlanViews(screenshot);
+    }
+
+    /// <summary>Only these with "--views all", or some of them with their names and commas.</summary>
+    private void PlanViews(Action<string> screenshot)
+    {
+        string wanted = AutoTest.Argument("--views") ?? "all";
+        bool Wants(string name) => wanted == "all" || wanted.Split(',').Contains(name);
         m_Steps.Enqueue((3, () =>
         {
             main.Session!.Hud.Visible = false;
             var camera = new Godot.Camera3D { Fov = 65 };
             main.Session.AddChild(camera);
             camera.MakeCurrent();
-            if (AutoTest.Argument("--quality") == "high")
+            if (AutoTest.Argument("--quality") is "high" or "ultra")
             {
                 // Not before now, without a graphics card the start alone would take minutes.
-                main.Session.SetQuality(2);
+                main.Session.SetQuality(AutoTest.Argument("--quality") == "ultra" ? 3 : 2);
             }
         }));
-        // --views hall,gallery: only these places, for a quick look at a part of a map
-        string[]? wanted = AutoTest.Argument("--views")?.Split(',');
-        foreach ((string name, Godot.Vector3 from, Godot.Vector3 to) in MapViews[role].Where(view => wanted?.Contains(view.Name) ?? true))
+        foreach ((string name, Godot.Vector3 from, Godot.Vector3 to) in MapViews[role].Where(view => Wants(view.Name)))
         {
             m_Steps.Enqueue((1, () => main.GetViewport().GetCamera3D().LookAtFromPosition(from, to, Godot.Vector3.Up)));
             m_Steps.Enqueue((0.3, () => screenshot(name)));
         }
 
-        foreach ((string name, double clock, Godot.Vector3 from, Godot.Vector3 to) in WaterViews.GetValueOrDefault(role, []))
+        foreach ((string name, double clock, Godot.Vector3 from, Godot.Vector3 to) in WaterViews.GetValueOrDefault(role, []).Where(view => Wants(view.Name)))
         {
             m_Steps.Enqueue((1.5, () =>
             {
@@ -576,12 +593,12 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             m_Steps.Enqueue((0.3, () => screenshot(name)));
         }
 
-        if (wanted is not null)
+        if (wanted != "all" && !DamageViews.GetValueOrDefault(role, []).Any(view => Wants(view.Name)))
         {
             return;
         }
 
-        foreach ((string name, Godot.Vector3 from, Godot.Vector3 to) in DamageViews.GetValueOrDefault(role, []))
+        foreach ((string name, Godot.Vector3 from, Godot.Vector3 to) in DamageViews.GetValueOrDefault(role, []).Where(view => Wants(view.Name)))
         {
             m_Steps.Enqueue((1.2, () =>
             {
@@ -603,7 +620,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
 
         // The same match at night, last of all, so that a slow computer has all other pictures by then.
         m_Steps.Enqueue((1.5, MakeNight));
-        foreach ((string name, Godot.Vector3 from, Godot.Vector3 to) in MapViews[role].Take(2))
+        foreach ((string name, Godot.Vector3 from, Godot.Vector3 to) in MapViews[role].Take(AutoTest.Argument("--views") is null ? 2 : 0))
         {
             m_Steps.Enqueue((1, () => main.GetViewport().GetCamera3D().LookAtFromPosition(from, to, Godot.Vector3.Up)));
             m_Steps.Enqueue((0.3, () => screenshot($"night-{name}")));

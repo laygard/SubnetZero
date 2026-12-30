@@ -1,0 +1,9 @@
+{
+  "id": "base:setts_photo",
+  "albedo": "assets/textures/setts_photo_albedo.ktx2",
+  "normal": "assets/textures/setts_photo_normal.ktx2",
+  "orm": "assets/textures/setts_photo_orm.ktx2",
+  "height": "assets/textures/setts_photo_height.jpg",
+  "depth": 0.02,
+  "meters": 2.0
+}

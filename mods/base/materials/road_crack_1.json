@@ -1,0 +1,7 @@
+{
+  "id": "base:road_crack_1",
+  "sheet": true,
+  "albedo": "assets/textures/road_crack_1_albedo.ktx2",
+  "normal": "assets/textures/road_crack_1_normal.ktx2",
+  "orm": "assets/textures/road_crack_1_orm.ktx2"
+}

@@ -48,6 +48,21 @@ internal static class WaterTests
     }
 
     [Test]
+    public static void AMapWithHolesKeepsItsLook()
+    {
+        GameMap map = GameMap.Parse("test:look", """
+            { "boxes": [ { "center": [0, -0.5, 0], "size": [20, 1, 20], "material": "base:floor" }, { "center": [0, 1.5, 0], "size": [20, 3, 0.4], "material": "base:brick" } ],
+              "spawns": [ { "position": [5, 0, 5], "yaw": 0 } ], "looks": { "base:brick": "base:brick_photo" },
+              "details": [ { "model": "assets/details/weed_shrub.glb", "position": [2, 0, 2] } ],
+              "breaches": [ { "kind": "brick", "center": [0, 1.2, 0], "size": [2, 2.4, 0.4] } ] }
+            """).WithMaterials(_ => (0, 1));
+        GameMap broken = map.WithStages([2]);
+        Check.That(broken.Boxes.Count > map.Boxes.Count, "there is a hole");
+        Check.That(map.LookOf("base:brick") == "base:brick_photo" && broken.LookOf("base:brick") == "base:brick_photo", "the walls look the same");
+        Check.That(map.Details.Count == 1 && broken.Details.Count == 1, "the small things are still there");
+    }
+
+    [Test]
     public static void TheWaterFollowsItsPlan()
     {
         var plan = new WaterPlan { Start = -0.4f, Steps = [4.6f, 9.6f, 14.6f, 19.6f, 24.6f], Last = 26.4f };
