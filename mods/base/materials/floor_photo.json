@@ -1,0 +1,11 @@
+{
+  "id": "base:floor_photo",
+  "albedo": "assets/textures/floor_photo_albedo.ktx2",
+  "normal": "assets/textures/floor_photo_normal.ktx2",
+  "orm": "assets/textures/floor_photo_orm.ktx2",
+  "scatter": true,
+  "meters": 2.6,
+  "worn": "base:floor_old_photo",
+  "wornShare": 0.4,
+  "stain": 0.4
+}

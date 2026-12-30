@@ -245,6 +245,8 @@ Mit `armor` schützt sie. Ohne ist es ein einfacher Gegenstand, den Skripte mit 
 - Für 32 Spieler sollten es mindestens 32 Startpunkte sein.
 - Licht wird live berechnet. Vorberechnen ist nicht nötig.
 
+**Andere Oberflächen ohne neues Modell:** `"looks": { "base:brick": "base:brick_photo" }` in einer Map zeichnet jede Fläche `base:brick` mit einem anderen Material. Schritte, Einschüsse und Durchschlag richten sich weiter nach dem ursprünglichen. Die Materialien mit `_photo` sind aus Fotos entstanden.
+
 **Wetter und Tageszeit** stehen in `light`. Alle Angaben sind freiwillig:
 
 ```json
@@ -259,6 +261,7 @@ Mit `armor` schützt sie. Ohne ist es ein einfacher Gegenstand, den Skripte mit 
 | `ambient` | Helligkeit im Schatten, 0.4 bis 2, ohne Angabe 0.8 |
 | `zenithColor`, `horizonColor` | Himmel oben und am Rand |
 | `clouds` | 0 ist klar, 1 bedeckt, ohne Angabe 0.5 |
+| `sky` | Fotografierter Himmel für den Tag statt des berechneten, zum Beispiel `base:assets/textures/sky_clouds.ktx2`. Dazu passt `sunHeight` 47, die Richtung stellt sich nach `sunYaw`. Eigene Bilder macht `tools/assets/photo_sky.py` aus einer `.hdr`-Datei |
 | `hazeColor`, `haze` | Farbe und Stärke des Dunstes, 0 bis 5, ohne Angabe 1 |
 | `wet` | Nasse Stellen und Pfützen am Boden, 0 (Standard) ist trocken, 1 nach starkem Regen |
 | `lamps` | Bis zu 64 Lampen für Innenräume: `{ "position": [4, 2.6, 7], "color": "#ffe2b8", "energy": 1, "range": 7 }`. Sie leuchten durch Wände, `range` (1 bis 20) sollte also kurz dahinter enden |
@@ -409,6 +412,9 @@ Oberflächen für die Quader von Maps, zum Beispiel `materials/rot.json`:
 | `height`, `depth` | Graues Bild der Höhen (Weiß ist oben) und der Abstand zwischen Schwarz und Weiß in Metern, höchstens 0.2. Fugen haben damit bei hoher Grafik echte Tiefe |
 | `roughness`, `metallic` | 0 bis 1, Standard 0.9 und 0. Zählen nur ohne `orm` |
 | `meters` | So viele Meter deckt eine Wiederholung des Bildes ab, Standard 2 |
+| `scatter` | `true` mischt das Bild mit sich selbst an anderen Stellen, damit man die Wiederholung nicht sieht. Nur für Oberflächen ohne Muster, also nicht für Ziegel |
+| `worn`, `wornShare` | Name eines zweiten Materials, das stellenweise durchkommt, etwa Ziegel unter Putz, und sein Anteil (0 bis 1, ohne Angabe 0.3). Ab mittlerer Grafik |
+| `stain` | Wie stark die Farben eines Map-Modells den Farbton des Bildes ändern, 0 bis 1, ohne Angabe 1. Die Helligkeit ändern sie immer |
 | `surface` | Woraus es ist: `concrete` (Standard, auch Stein und Putz), `wood`, `metal`, `sand`, `grass`, `tiles`, `water`, `glass` oder `plastic`. Bestimmt Schritte, Einschusslöcher, Splitter und Funken |
 
 Für Schritte und Treffer zählt das Material im Modell der Map an genau dieser Stelle, erst ohne Modell das des Quaders. Von den eingebauten Materialien sind `water` Wasser, `window`, `pane`, `lamp` und `glow` Glas.

@@ -2,7 +2,12 @@
   "id": "base:arena",
   "nameKey": "map.arena",
   "model": "assets/maps/arena.glb",
-  "light": {"wet": 0.45, "sunHeight": 38, "sunYaw": -40, "sunColor": "#ffe8c8", "clouds": 0.5, "hazeColor": "#c6ccd0", "haze": 0.8},
+  "light": {"wet": 0.45, "sky": "assets/textures/sky_clouds.ktx2", "sunHeight": 47, "sunYaw": -40, "sunColor": "#ffe8c8", "clouds": 0.5, "hazeColor": "#c6ccd0", "haze": 0.8},
+  "looks": {
+    "base:asphalt": "base:asphalt_photo", "base:floor": "base:floor_photo", "base:brick": "base:brick_photo", "base:concrete": "base:concrete_photo",
+    "base:plaster": "base:plaster_photo", "base:stucco": "base:stucco_photo", "base:sand": "base:sand_photo", "base:metal": "base:metal_photo",
+    "base:cladding": "base:cladding_photo", "base:setts": "base:setts_photo", "base:crate": "base:planks_photo"
+  },
   "boxes": [
     {"center": [-23.5, -0.5, 0], "size": [1, 1, 48], "material": "base:concrete", "visible": false},
     {"center": [-21.5, -0.5, 0], "size": [3, 1, 48], "material": "base:concrete", "visible": false},

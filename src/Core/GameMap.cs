@@ -132,6 +132,15 @@ public sealed class GameMap
     /// <summary>Only for the picture, it changes nothing in the game.</summary>
     public MapLight Light { get; }
 
+    /// <summary>
+    /// Only for the picture: draws a surface with another material than the one that the model and the boxes name. The original
+    /// still decides about steps, marks and what a bullet gets through.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> Looks { get; private init; } = new Dictionary<string, string>();
+
+    /// <summary>The material that is drawn for the name of one.</summary>
+    public string LookOf(string material) => Looks.GetValueOrDefault(material, material);
+
     public static GameMap Parse(string id, string json)
     {
         using JsonDocument document = JsonDocument.Parse(json);
@@ -191,7 +200,16 @@ public sealed class GameMap
         string? model = document.RootElement.TryGetProperty("model", out JsonElement file) ? file.GetString() : null;
         string nameKey = document.RootElement.TryGetProperty("nameKey", out JsonElement key) ? key.GetString() ?? id : id;
         MapLight light = document.RootElement.TryGetProperty("light", out JsonElement weather) ? MapLight.Read(id, weather) : new MapLight();
-        return new GameMap(id, boxes, spawns, zones, decor, model, nameKey, light);
+        Dictionary<string, string> looks = [];
+        if (document.RootElement.TryGetProperty("looks", out JsonElement others))
+        {
+            foreach (JsonProperty entry in others.EnumerateObject())
+            {
+                looks[entry.Name] = entry.Value.GetString() ?? entry.Name;
+            }
+        }
+
+        return new GameMap(id, boxes, spawns, zones, decor, model, nameKey, light) { Looks = looks };
     }
 
     /// <summary>
@@ -239,7 +257,7 @@ public sealed class GameMap
             throw new InvalidDataException($"Map '{Id}' has too much decoration together with the windows of its vehicles. {DecorField.MaxPieces} pieces are possible.");
         }
 
-        return new GameMap(Id, boxes, Spawns, Zones, [.. decor, .. panes], Model, NameKey, Light) { Fixtures = fixtures };
+        return new GameMap(Id, boxes, Spawns, Zones, [.. decor, .. panes], Model, NameKey, Light) { Fixtures = fixtures, Looks = Looks };
     }
 
     public bool IsFree(in Aabb bounds)

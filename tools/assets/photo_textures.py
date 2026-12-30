@@ -1,0 +1,121 @@
+"""Prepares photographed surfaces for the game: colors, pictures of heights and compression.
+
+Usage: python photo_textures.py <folder with the pictures> <output folder> [name ...]
+Needs the program ktx (https://github.com/KhronosGroup/KTX-Software). The pictures come from Poly Haven (CC0) as 2k JPG and are
+called polyhaven-<source>-<diffuse|nor_gl|arm|displacement>.jpg.
+
+The corners of the map models carry colors that are multiplied with these pictures. So every picture gets the average color of the
+calculated one it replaces. Nobody sees more or less on a map because of it, only the structure is a real one.
+"""
+import os
+import subprocess
+import sys
+import tempfile
+
+import numpy as np
+from PIL import Image
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+OLD = os.path.join(HERE, "..", "..", "mods", "base", "assets", "textures")
+
+# name: (source, picture with the old average color, how much of the own color stays, how much of large stains stays, contrast, metal)
+SURFACES = {
+    "asphalt_photo": ("worn_asphalt", "asphalt", 0.25, 0.7, 1.0, 0),
+    "floor_photo": ("hangar_concrete_floor", "floor", 0.3, 0.9, 1.2, 0),
+    "brick_photo": ("red_brick", "brick", 0.9, 0.5, 1.0, 0),
+    "concrete_photo": ("concrete_wall_009", "concrete", 0.8, 1.0, 1.7, 0),
+    "plaster_photo": ("concrete_wall_007", "plaster", 0.8, 0.9, 1.4, 0),
+    "stucco_photo": ("painted_plaster_wall", "stucco", 0.4, 0.6, 1.1, 0),
+    "sand_photo": ("sandy_gravel", "sand", 0.8, 0.5, 1.2, 0),
+    "metal_photo": ("blue_metal_plate", "metal_light", 0.0, 0.6, 0.45, 0),
+    "cladding_photo": ("factory_wall", "cladding", 0.0, 0.7, 0.6, 0),
+    "setts_photo": ("square_cobblestone", "setts", 0.7, 0.6, 1.0, 0),
+    # These show through in places
+    "asphalt_old_photo": ("asphalt_01", "asphalt", 0.25, 0.9, 1.3, 0),
+    "floor_old_photo": ("damaged_concrete_floor", "floor", 0.3, 0.9, 1.0, 0),
+    "concrete_old_photo": ("concrete_wall_007", "concrete", 0.8, 0.9, 1.5, 0),
+    "planks_photo": ("raw_plank_wall", "wood", 0.8, 0.8, 0.9, 0),
+}
+RELIEF = ("brick_photo", "setts_photo")
+
+
+def to_linear(image):
+    return np.where(image <= 0.04045, image / 12.92, ((image + 0.055) / 1.055) ** 2.4)
+
+
+def to_srgb(image):
+    image = np.clip(image, 0, 1)
+    return np.where(image <= 0.0031308, image * 12.92, 1.055 * image ** (1 / 2.4) - 0.055)
+
+
+def blur(image, radius):
+    """Seamless Gaussian blur."""
+    y = np.fft.fftfreq(image.shape[0])[:, None]
+    x = np.fft.rfftfreq(image.shape[1])[None, :]
+    return np.fft.irfft2(np.fft.rfft2(image) * np.exp(-2 * (np.pi * radius) ** 2 * (x * x + y * y)), image.shape)
+
+
+def read(path):
+    return np.asarray(Image.open(path).convert("RGB"), dtype=float) / 255
+
+
+def recolor(photo, goal, own_color, stains, contrast):
+    photo = to_linear(photo)
+    grey = photo @ (0.2126, 0.7152, 0.0722)
+    # Large bright and dark areas make the repetition visible from afar. The shader adds others that do not repeat.
+    wide = blur(grey, photo.shape[0] / 9)
+    even = grey * (np.maximum(wide, 1e-4) / grey.mean()) ** (stains - 1)
+    shape = (even / even.mean()) ** contrast
+    hue = photo / np.maximum(grey, 1e-4)[..., None]
+    hue = 1 + (hue / hue.mean((0, 1)) - 1) * own_color
+    result = shape[..., None] * hue
+    return to_srgb(result / result.mean((0, 1)) * goal)
+
+
+def hide_curve(path):
+    """Marks the picture as linear, its content stays. Godot would turn it into an uncompressed linear one while loading, and the
+    shader, which expects sRGB, would make it dark. The smaller versions were already calculated correctly before."""
+    with open(path, "r+b") as file:
+        file.seek(48)
+        start = int.from_bytes(file.read(4), "little")
+        # Total size (4), head (8), color model and primaries (2), then the curve: 1 linear, 2 sRGB
+        file.seek(start + 14)
+        assert file.read(1)[0] in (1, 2), path
+        file.seek(start + 14)
+        file.write(b"\x01")
+
+
+def encode(picture, path, color, folder):
+    source = os.path.join(folder, "picture.png")
+    Image.fromarray((np.clip(picture, 0, 1) * 255 + 0.5).astype(np.uint8)).save(source, compress_level=1)
+    kind = ("R8G8B8_SRGB", "srgb") if color else ("R8G8B8_UNORM", "linear")
+    subprocess.run(["ktx", "create", "--format", kind[0], "--assign-tf", kind[1], "--generate-mipmap", "--encode", "uastc", "--uastc-quality", "2",
+                    "--uastc-rdo", "--uastc-rdo-l", "3" if color else "2", "--zstd", "19", source, path], check=True)
+    if color:
+        hide_curve(path)
+
+
+def main():
+    source, target = sys.argv[1:3]
+    os.makedirs(target, exist_ok=True)
+    with tempfile.TemporaryDirectory() as folder:
+        for name in sys.argv[3:] or SURFACES:
+            photo, old, own_color, stains, contrast, metal = SURFACES[name]
+            files = {kind: os.path.join(source, f"polyhaven-{photo}-{kind}.jpg") for kind in ("diffuse", "nor_gl", "arm", "displacement")}
+            goal = to_linear(read(os.path.join(OLD, f"{old}_albedo.jpg"))).mean((0, 1))
+            encode(recolor(read(files["diffuse"]), goal, own_color, stains, contrast), os.path.join(target, f"{name}_albedo.ktx2"), True, folder)
+            encode(read(files["nor_gl"]), os.path.join(target, f"{name}_normal.ktx2"), False, folder)
+            # Half the size is enough for what only changes the shine.
+            orm = np.asarray(Image.open(files["arm"]).convert("RGB").resize((1024, 1024), Image.BOX), dtype=float) / 255
+            orm[..., 2] = metal
+            encode(orm, os.path.join(target, f"{name}_orm.ktx2"), False, folder)
+            if name in RELIEF:
+                height = np.asarray(Image.open(files["displacement"]).convert("L").resize((1024, 1024), Image.BOX), dtype=float) / 255
+                low, high = np.percentile(height, (0.5, 99.5))
+                height = np.clip((height - low) / (high - low), 0, 1)
+                Image.fromarray((height * 255 + 0.5).astype(np.uint8)).save(os.path.join(target, f"{name}_height.jpg"), quality=90)
+            print(name, "roughness", orm[..., 1].mean().round(2), "bytes", sum(os.path.getsize(os.path.join(target, file)) for file in os.listdir(target) if file.startswith(name)), flush=True)
+
+
+if __name__ == "__main__":
+    main()

@@ -172,6 +172,18 @@ public sealed record MaterialInfo
     /// <summary>Meters between black and white in <see cref="Height"/>.</summary>
     public float Depth { get; init; } = 0.02f;
 
+    /// <summary>For surfaces without a pattern: the picture is mixed with itself at other places, so nobody sees where it repeats.</summary>
+    public bool Scatter { get; init; }
+
+    /// <summary>Another material that shows through in places, such as bricks below plaster. From medium quality on.</summary>
+    public string? Worn { get; init; }
+
+    /// <summary>How much of the surface is like that, 0 to 1.</summary>
+    public float WornShare { get; init; } = 0.3f;
+
+    /// <summary>How much the colors of a map model turn the color of the picture, 0 to 1. They always change its brightness.</summary>
+    public float Stain { get; init; } = 1;
+
     public float Roughness { get; init; } = 0.9f;
     public float Metallic { get; init; }
 
@@ -638,6 +650,11 @@ public sealed class ModContent
             Check(material.Id, material.Normal);
             Check(material.Id, material.Orm);
             Check(material.Id, material.Height);
+            if (material.Worn is string worn && !Materials.ContainsKey(worn))
+            {
+                throw new ModException($"{material.Id}: the material '{worn}' does not exist");
+            }
+
             if (!(material.Depth is >= 0 and <= 0.2f))
             {
                 throw new ModException($"{material.Id}: 'depth' must be between 0 and 0.2");
@@ -647,6 +664,15 @@ public sealed class ModContent
             if (!kinds.Contains(material.Surface))
             {
                 throw new ModException($"{material.Id}: the surface '{material.Surface}' does not exist. Possible: {string.Join(", ", kinds)}");
+            }
+        }
+
+        foreach (GameMap map in m_Maps.Values)
+        {
+            Check(map.Id, map.Light.Sky);
+            if (map.Looks.Values.FirstOrDefault(id => !Materials.ContainsKey(id)) is string look)
+            {
+                throw new ModException($"{map.Id}: the material '{look}' does not exist");
             }
         }
 

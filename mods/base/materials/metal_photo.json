@@ -1,0 +1,8 @@
+{
+  "id": "base:metal_photo",
+  "surface": "metal",
+  "albedo": "assets/textures/metal_photo_albedo.ktx2",
+  "normal": "assets/textures/metal_photo_normal.ktx2",
+  "orm": "assets/textures/metal_photo_orm.ktx2",
+  "meters": 2.5
+}

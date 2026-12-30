@@ -203,15 +203,19 @@ class Plan:
         return "{\n" + ",\n".join(parts) + "\n}\n"
 
     def save(self, path):
-        """Writes the map file. The light and the decoration belong to others and stay as they are."""
+        """Writes the map file. The light, the looks and the decoration belong to others and stay as they are."""
         kept = {}
         if os.path.exists(path):
             with open(path, encoding="utf-8") as file:
                 old = file.read()
             light = re.search(r'^  "light": \{.*?\},?$', old, re.MULTILINE | re.DOTALL)
+            looks = re.search(r'^  "looks": \{.*?\},?$', old, re.MULTILINE | re.DOTALL)
             decor = re.search(r'^  "decor": \[\n.*?^  \]', old, re.MULTILINE | re.DOTALL)
-            kept = {"light": light and light.group(0).rstrip(","), "decor": decor and decor.group(0)}
+            kept = {"light": light and light.group(0).rstrip(","), "looks": looks and looks.group(0).rstrip(","), "decor": decor and decor.group(0)}
         text = self.text()
+        # The one that is put in last stands first.
+        if kept.get("looks"):
+            text = text.replace(f'"assets/maps/{self.name}.glb",\n', f'"assets/maps/{self.name}.glb",\n{kept["looks"]},\n')
         if kept.get("light"):
             text = text.replace(f'"assets/maps/{self.name}.glb",\n', f'"assets/maps/{self.name}.glb",\n{kept["light"]},\n')
         if kept.get("decor"):

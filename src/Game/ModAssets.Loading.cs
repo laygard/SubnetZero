@@ -52,10 +52,11 @@ public sealed partial class ModAssets
     /// <summary>All pictures for the walls and grounds of a map.</summary>
     public IEnumerable<LoadWork> TextureWork(GameMap map)
     {
-        IEnumerable<string> names = map.Boxes.Where(box => box.Visible).Select(box => box.Material).Concat(MaterialNamesOf(map.Model)).Distinct();
+        IEnumerable<string> names = map.Boxes.Where(box => box.Visible).Select(box => box.Material).Concat(MaterialNamesOf(map.Model)).Select(map.LookOf).Distinct();
+        names = names.Concat(names.Select(name => content.Materials.GetValueOrDefault(name)?.Worn).OfType<string>()).Distinct();
         IEnumerable<string?> pictures = names.Select(name => content.Materials.GetValueOrDefault(name)).OfType<MaterialInfo>()
             .SelectMany(info => new[] { info.Albedo, info.Normal, info.Orm, WorldSurface.IsPossible ? info.Height : null });
-        return pictures.OfType<string>().Distinct().Where(reference => !m_Textures.ContainsKey(reference)).Select(reference => new LoadWork(WeightOf(reference), () =>
+        return pictures.Append(map.Light.Sky).OfType<string>().Distinct().Where(reference => !m_Textures.ContainsKey(reference)).Select(reference => new LoadWork(WeightOf(reference), () =>
         {
             Texture2D? texture = ReadTexture(reference);
             return new LoadResult(() => m_Textures.TryAdd(reference, texture));

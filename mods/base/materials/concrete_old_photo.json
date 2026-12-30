@@ -1,0 +1,7 @@
+{
+  "id": "base:concrete_old_photo",
+  "albedo": "assets/textures/concrete_old_photo_albedo.ktx2",
+  "normal": "assets/textures/concrete_old_photo_normal.ktx2",
+  "orm": "assets/textures/concrete_old_photo_orm.ktx2",
+  "meters": 2.2
+}

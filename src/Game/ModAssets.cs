@@ -160,21 +160,21 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
         if (!m_Walls.TryGetValue((id, wet), out ShaderMaterial? material))
         {
             MaterialInfo info = content.Materials[id];
-            m_Walls[(id, wet)] = material = WorldSurface.Create(simple, m_Stains, Texture(info.Height), info.Depth, wet);
+            m_Walls[(id, wet)] = material = WorldSurface.Create(simple, m_Stains, Texture(info.Height), info, wet, info.Worn is null ? null : Surface(info.Worn));
         }
 
         return material;
     }
 
     /// <summary>Gives the surfaces of a map model the materials of the mods, wherever the names match.</summary>
-    public IEnumerable<LoadStep> UseMapMaterials(Node3D model, float wet)
+    public IEnumerable<LoadStep> UseMapMaterials(Node3D model, GameMap map)
     {
         var foliage = new Dictionary<string, ShaderMaterial>();
         foreach ((MeshInstance3D mesh, int index, string name, StandardMaterial3D? original) in SurfacesIn(model))
         {
             if (content.Materials.ContainsKey(name))
             {
-                mesh.SetSurfaceOverrideMaterial(index, Wall(name, wet));
+                mesh.SetSurfaceOverrideMaterial(index, Wall(map.LookOf(name), map.Light.Wet));
             }
             else if (name == WaterSurface.Name)
             {

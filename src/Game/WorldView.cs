@@ -197,7 +197,7 @@ public sealed partial class WorldView : Node3D
             {
                 Mesh = new BoxMesh { Size = max - min },
                 Position = (min + max) / 2f,
-                MaterialOverride = assets.Wall(box.Material, map.Light.Wet),
+                MaterialOverride = assets.Wall(map.LookOf(box.Material), map.Light.Wet),
                 GIMode = GeometryInstance3D.GIModeEnum.Static,
             });
             job.Finish(WeightPerBox);
@@ -209,7 +209,7 @@ public sealed partial class WorldView : Node3D
         m_Impacts.UseMap(map, model.Surfaces, assets.Content, assets.Water, fixtures);
         if (model.Root is Node3D root)
         {
-            foreach (LoadStep step in assets.UseMapMaterials(root, map.Light.Wet))
+            foreach (LoadStep step in assets.UseMapMaterials(root, map))
             {
                 yield return step;
             }
@@ -320,7 +320,8 @@ public sealed partial class WorldView : Node3D
         // A closed sky makes soft shadows.
         m_Sun.LightAngularDistance = 0.3f + (light.Clouds * 0.5f);
         Color haze = Read(light.HazeColor);
-        m_Environment.Sky = CloudySky.Create(Read(light.ZenithColor), Read(light.HorizonColor), light.Clouds);
+        Texture2D? photo = light.Sky is null ? null : m_Assets!.Picture(light.Sky);
+        m_Environment.Sky = photo is null ? CloudySky.Create(Read(light.ZenithColor), Read(light.HorizonColor), light.Clouds) : PhotoSky.Create(photo, light.SunYaw, haze);
         m_Environment.AmbientLightColor = new Color(0.72f, 0.7f, 0.66f).Lerp(Read(light.HorizonColor), 0.25f);
         m_Environment.AmbientLightEnergy = light.Ambient;
         m_Environment.FogLightColor = haze;

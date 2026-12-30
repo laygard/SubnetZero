@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Godot;
+using SubnetZero.ModApi;
 
 namespace SubnetZero.Game;
 
@@ -27,6 +28,16 @@ public static class WorldSurface
         // Depth of the joints in meters, 0 for flat surfaces
         uniform float depth = 0.0;
         uniform float grain = 0.2;
+        // No pattern in the picture, so it can be mixed with itself
+        uniform bool scatter = false;
+        // How much the colors of the corners turn the color
+        uniform float stain = 1.0;
+        // A second surface below the first
+        uniform sampler2D worn_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
+        uniform sampler2D worn_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+        uniform sampler2D worn_orm : filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
+        uniform float worn_scale = 0.5;
+        uniform float worn_share = 0.0;
         // 0 to 1, how much of the ground is wet
         uniform float wet = 0.0;
         // 0 low, 1 medium, 2 high
@@ -83,6 +94,16 @@ public static class WorldSurface
             return uv;
         }
 
+        // The same picture from two other places. Which ones changes slowly along the surface, and the brighter one wins where
+        // they meet, so stones and cracks stay whole. After Inigo Quilez, "texture repetition".
+        void spread(vec2 uv, out vec2 first, out vec2 second, out float share) {
+            float pick = texture(stain_map, uv * 0.137).g * 24.0 + texture(stain_map, uv * 0.071 + 0.3).r * 9.0;
+            float number = floor(pick);
+            first = fract(sin(vec2(3.0, 7.0) * number) * 43.7);
+            second = fract(sin(vec2(3.0, 7.0) * (number + 1.0)) * 43.7);
+            share = pick - number;
+        }
+
         void fragment() {
             vec3 base = normalize(facing);
             vec3 weight = pow(abs(base), vec3(8.0));
@@ -109,26 +130,77 @@ public static class WorldSurface
                 if (quality > 1 && depth > 0.0 && far < 15.0 && share > 0.5) {
                     uv = sink(uv, view, axis, dx, dy, far, top);
                 }
-                vec3 orm = textureGrad(orm_map, uv, dx, dy).rgb;
-                vec3 n = unpack(textureGrad(normal_map, uv, dx, dy).rgb);
+                vec3 paint;
+                vec3 orm;
+                vec3 n;
+                if (scatter && quality > 0) {
+                    vec2 first;
+                    vec2 second;
+                    float part;
+                    spread(uv, first, second, part);
+                    vec3 a = textureGrad(albedo_map, uv + first, dx, dy).rgb;
+                    vec3 b = textureGrad(albedo_map, uv + second, dx, dy).rgb;
+                    part = smoothstep(0.2, 0.8, part - 0.25 * (dot(a, vec3(1.0)) - dot(b, vec3(1.0))));
+                    paint = mix(a, b, part);
+                    orm = mix(textureGrad(orm_map, uv + first, dx, dy).rgb, textureGrad(orm_map, uv + second, dx, dy).rgb, part);
+                    n = unpack(mix(textureGrad(normal_map, uv + first, dx, dy).rgb, textureGrad(normal_map, uv + second, dx, dy).rgb, part));
+                } else {
+                    paint = textureGrad(albedo_map, uv, dx, dy).rgb;
+                    orm = textureGrad(orm_map, uv, dx, dy).rgb;
+                    n = unpack(textureGrad(normal_map, uv, dx, dy).rgb);
+                }
                 if (near > 0.0) {
                     // Fine grain, three times in every meter
                     float finer = 3.1 / scale;
                     vec3 g = unpack(textureGrad(grain_map, uv * finer, dx * finer, dy * finer).rgb);
                     n = normalize(vec3(n.xy + g.xy * grain * near * (1.0 - 0.8 * orm.b * metal), n.z));
                 }
-                color += textureGrad(albedo_map, uv, dx, dy).rgb * share;
+                color += paint * share;
                 surface += orm * share;
                 normal += to_world(n, axis, base) * share;
                 height += top * share;
             }
 
+            // Where the upper layer is gone. Its edge follows the bright and dark spots of the picture, so it looks broken off.
+            if (worn_share > 0.0 && quality > 0) {
+                vec3 p = place / 7.3 + 0.19;
+                vec3 q = place / 1.9 + 0.53;
+                float large = texture(stain_map, p.xz).r * weight.y + texture(stain_map, p.zy).r * weight.x + texture(stain_map, p.xy).r * weight.z;
+                float small = texture(stain_map, q.xz).g * weight.y + texture(stain_map, q.zy).g * weight.x + texture(stain_map, q.xy).g * weight.z;
+                float gone = large * 0.65 + small * 0.35 + (dot(color, vec3(0.333)) - 0.25) * 0.25;
+                float line = mix(0.62, 1.0, worn_share);
+                float edge = smoothstep(line, line - 0.035, gone);
+                if (edge > 0.0) {
+                    vec3 below = vec3(0.0);
+                    vec3 below_surface = vec3(0.0);
+                    vec3 below_normal = vec3(0.0);
+                    for (int axis = 0; axis < 3; axis++) {
+                        if (weight[axis] < 0.02) {
+                            continue;
+                        }
+                        vec2 uv = flat_place(place, axis) * worn_scale;
+                        vec2 dx = flat_place(place_x, axis) * worn_scale;
+                        vec2 dy = flat_place(place_y, axis) * worn_scale;
+                        below += textureGrad(worn_albedo, uv, dx, dy).rgb * weight[axis];
+                        below_surface += textureGrad(worn_orm, uv, dx, dy).rgb * weight[axis];
+                        below_normal += to_world(unpack(textureGrad(worn_normal, uv, dx, dy).rgb), axis, base) * weight[axis];
+                    }
+                    // A thin dark line where the layer ends
+                    float rim = edge * (1.0 - edge) * 4.0;
+                    color = mix(color, below, edge) * (1.0 - 0.35 * rim);
+                    surface = mix(surface, below_surface, edge);
+                    normal = mix(normal, below_normal, edge);
+                }
+            }
+
             // Large soft stains in color and shine, so that the eye does not find the repetition.
             vec3 wide = place / 13.0;
-            vec3 stain = texture(stain_map, wide.xz).rgb * weight.y + texture(stain_map, wide.zy).rgb * weight.x + texture(stain_map, wide.xy).rgb * weight.z;
+            vec3 soil = texture(stain_map, wide.xz).rgb * weight.y + texture(stain_map, wide.zy).rgb * weight.x + texture(stain_map, wide.xy).rgb * weight.z;
             vec3 broad = place / 4.7;
             float patches = texture(stain_map, broad.xz + 0.37).r * weight.y + texture(stain_map, broad.zy + 0.37).r * weight.x + texture(stain_map, broad.xy + 0.37).r * weight.z;
-            color *= tint.rgb * COLOR.rgb * pow(stain, vec3(1.9));
+            vec3 corner = tint.rgb * COLOR.rgb;
+            corner = mix(vec3(dot(corner, vec3(0.2126, 0.7152, 0.0722))), corner, stain);
+            color *= corner * pow(soil, vec3(1.9));
             float shine = clamp(surface.g * rough * mix(0.86, 1.1, patches), 0.04, 1.0);
             float ao = surface.r;
             float shiny = 0.5 * mix(0.35, 1.0, ao);
@@ -169,8 +241,9 @@ public static class WorldSurface
 
     /// <param name="like">The simple material, all pictures and numbers come from it.</param>
     /// <param name="height">Heights as grey picture, or null for a flat surface.</param>
-    /// <param name="depth">Real depth of the picture in meters.</param>
-    public static ShaderMaterial Create(StandardMaterial3D like, Texture2D stains, Texture2D? height, float depth, float wet)
+    /// <param name="worn">What shows through in some places, or null.</param>
+    /// <param name="info">Depth of the picture and whether it may be scattered.</param>
+    public static ShaderMaterial Create(StandardMaterial3D like, Texture2D stains, Texture2D? height, MaterialInfo info, float wet, StandardMaterial3D? worn = null)
     {
         m_Shader ??= new Shader { Code = Code };
         var material = new ShaderMaterial { ResourceName = like.ResourceName, Shader = m_Shader };
@@ -188,7 +261,18 @@ public static class WorldSurface
         material.SetShaderParameter("scale", like.Uv1Scale.X);
         material.SetShaderParameter("rough", like.Roughness);
         material.SetShaderParameter("metal", like.Metallic);
-        material.SetShaderParameter("depth", height is null ? 0 : depth);
+        material.SetShaderParameter("depth", height is null ? 0 : info.Depth);
+        material.SetShaderParameter("scatter", info.Scatter);
+        material.SetShaderParameter("stain", info.Stain);
+        if (worn is not null)
+        {
+            material.SetShaderParameter("worn_share", Mathf.Clamp(info.WornShare, 0, 1));
+            material.SetShaderParameter("worn_albedo", worn.AlbedoTexture);
+            material.SetShaderParameter("worn_normal", worn.NormalTexture);
+            material.SetShaderParameter("worn_orm", worn.AOTexture);
+            material.SetShaderParameter("worn_scale", worn.Uv1Scale.X);
+        }
+
         material.SetShaderParameter("wet", wet);
         material.SetShaderParameter("quality", m_Quality);
         m_All.RemoveAll(entry => !entry.TryGetTarget(out ShaderMaterial? old) || !GodotObject.IsInstanceValid(old));

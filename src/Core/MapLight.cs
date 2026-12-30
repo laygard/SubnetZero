@@ -43,6 +43,9 @@ public sealed record MapLight
     public string ZenithColor { get; init; } = "#2b5499";
     public string HorizonColor { get; init; } = "#b5c4d4";
 
+    /// <summary>A photographed sky for the day instead of the calculated one, or null. See docs/MODS.md for its form.</summary>
+    public string? Sky { get; init; }
+
     /// <summary>0 is a clear sky, 1 a closed one.</summary>
     public float Clouds { get; init; } = 0.5f;
 

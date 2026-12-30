@@ -1,0 +1,11 @@
+{
+  "id": "base:asphalt_photo",
+  "albedo": "assets/textures/asphalt_photo_albedo.ktx2",
+  "normal": "assets/textures/asphalt_photo_normal.ktx2",
+  "orm": "assets/textures/asphalt_photo_orm.ktx2",
+  "scatter": true,
+  "meters": 2.0,
+  "worn": "base:asphalt_old_photo",
+  "wornShare": 0.35,
+  "stain": 0.4
+}

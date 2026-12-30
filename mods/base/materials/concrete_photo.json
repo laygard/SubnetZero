@@ -1,0 +1,10 @@
+{
+  "id": "base:concrete_photo",
+  "albedo": "assets/textures/concrete_photo_albedo.ktx2",
+  "normal": "assets/textures/concrete_photo_normal.ktx2",
+  "orm": "assets/textures/concrete_photo_orm.ktx2",
+  "meters": 1.8,
+  "worn": "base:concrete_old_photo",
+  "wornShare": 0.4,
+  "stain": 0.45
+}
