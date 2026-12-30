@@ -462,7 +462,9 @@ public sealed partial class WorldView : Node3D
         viewport.FsrSharpness = graphics[GraphicsParts.Sharpness] switch { 0 => 1.6f, 1 => 0.8f, _ => 0.2f };
         int edges = smoothsItself ? 0 : graphics[GraphicsParts.Edges];
         viewport.ScreenSpaceAA = edges == 0 ? Viewport.ScreenSpaceAAEnum.Disabled : Viewport.ScreenSpaceAAEnum.Smaa;
-        viewport.Msaa3D = edges switch { 2 => Viewport.Msaa.Msaa2X, 3 => Viewport.Msaa.Msaa4X, 4 => Viewport.Msaa.Msaa8X, _ => Viewport.Msaa.Disabled };
+        // FSR 2 only needs help with what is thinner than a pixel.
+        int samples = smoothsItself && graphics.CanSampleWires && graphics[GraphicsParts.Wires] > 0 ? graphics[GraphicsParts.Wires] + 1 : edges;
+        viewport.Msaa3D = samples switch { 2 => Viewport.Msaa.Msaa2X, 3 => Viewport.Msaa.Msaa4X, 4 => Viewport.Msaa.Msaa8X, _ => Viewport.Msaa.Disabled };
     }
 
     /// <summary>

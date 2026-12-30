@@ -8,7 +8,7 @@ using SubnetZero.Core;
 namespace SubnetZero.Game;
 
 /// <summary>
-/// Measures what every graphics setting costs. "--map base:freibad" chooses the place, "--views 2" how many views of it, "--parts"
+/// Measures what every graphics setting costs. "--map base:freibad" chooses the place, "--views 2" how many views of it or "--views fence,road" which ones, "--parts"
 /// also takes each setting by itself. Only useful with a real graphics card.
 /// </summary>
 internal sealed partial class Tour
@@ -19,8 +19,8 @@ internal sealed partial class Tour
     private void PlanSpeed(Action<string> screenshot)
     {
         string map = (AutoTest.Argument("--map") ?? "base:arena").Split(':')[^1];
-        int most = int.Parse(AutoTest.Argument("--views") ?? "3", CultureInfo.InvariantCulture);
-        (string Name, Godot.Vector3 From, Godot.Vector3 To)[] views = [.. MapViews[map].Take(most)];
+        string wanted = AutoTest.Argument("--views") ?? "3";
+        (string Name, Godot.Vector3 From, Godot.Vector3 To)[] views = int.TryParse(wanted, CultureInfo.InvariantCulture, out int most) ? [.. MapViews[map].Take(most)] : [.. MapViews[map].Where(view => wanted.Split(',').Contains(view.Name))];
         List<(string Name, GraphicsChoice Graphics)> choices = SpeedChoices(AutoTest.Switch("--parts"));
         List<double> times = [];
         List<double> cardTimes = [];
@@ -76,7 +76,9 @@ internal sealed partial class Tour
     private static List<(string Name, GraphicsChoice Graphics)> SpeedChoices(bool parts)
     {
         string[] qualities = ["low", "medium", "high", "ultra"];
-        List<(string, GraphicsChoice)> choices = [.. qualities.Select((name, quality) => (name, new GraphicsChoice(quality)))];
+        // Without FSR as well, everything else is compared with that.
+        GraphicsChoice plain = new GraphicsChoice(2).With(GraphicsParts.Upscaling, 0);
+        List<(string, GraphicsChoice)> choices = [.. qualities.Select((name, quality) => (name, new GraphicsChoice(quality))), ("high-plain", plain)];
         foreach (int upscaling in (int[])[1, 2])
         {
             for (int scale = upscaling == 1 ? 3 : 4; scale >= 0; scale--)
@@ -85,11 +87,14 @@ internal sealed partial class Tour
             }
         }
 
+        // What the wires of fences need below FSR 2
+        choices.AddRange(((int[])[1, 2]).Select(wires => ($"high-fsr2-100-wires-{wires}", new GraphicsChoice(2).With(GraphicsParts.Wires, wires))));
+
         if (parts)
         {
             // Every other level by itself, compared with high quality.
             choices.AddRange(GraphicsParts.All.Where(part => !part.IsFree && part != GraphicsParts.Textures)
-                .SelectMany(part => Enumerable.Range(0, part.Names.Length).Where(level => level != part.Presets[2]).Select(level => ($"high-{part.Id}-{level}", new GraphicsChoice(2).With(part, level)))));
+                .SelectMany(part => Enumerable.Range(0, part.Names.Length).Where(level => level != part.Presets[2]).Select(level => ($"high-plain-{part.Id}-{level}", plain.With(part, level)))));
         }
 
         return choices;
