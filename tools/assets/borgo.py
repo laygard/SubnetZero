@@ -106,11 +106,13 @@ def houses():
     h(33.6, -6, 36, 14, LOW, 8.4, CREAM, BROWN)
 
 
-def bridge(x0, x1, tint, shutters, top=7.4):
-    """House over the vaulted passage. Two arches carry it, between them one walks below its beams."""
+def bridge(x0, x1, tint, shutters, top=7.4, closed=False):
+    """House over the vaulted passage. Two arches carry it, between them one walks below its beams.
+
+    closed: the eastern end touches a wall that has its own door, so there is no arch."""
     under = MIDDLE + 3.0
     town.solid(x0, under, 7.98, x1, top, 11.52, STUCCO, tint)
-    for d0, d1 in ((x0, x0 + 0.5), (x1 - 0.5, x1)):
+    for d0, d1 in ((x0, x0 + 0.5), (x1 - 0.5, x1))[:1 if closed else 2]:
         arch(plan, 2, 8, 11.5, MIDDLE + 2.1, under, d0, d1, STUCCO, tint)
     for x in np.arange(x0 + 0.9, x1 - 0.6, 0.75):
         mesh.rod((x, under - 0.05, 8), (x, under - 0.05, 11.5), 0.08, WOOD, shade(BEAM, random.uniform(0.7, 0.95)), 10, False)
@@ -122,7 +124,7 @@ def passage():
     for x0, z0, x1, z1 in ((-13, 8, -11.5, 9.7), (-9, 9.75, -7.5, 11.5), (11.5, 9.75, 13, 11.5)):
         plan.solid((x0, MIDDLE, z0), (x1, MIDDLE + 3.0, z1), RUBBLE, shade(STONE, 0.96), 0.03, skip=("-y",))
     bridge(-13.6, -7.0, HONEY, GREEN)
-    bridge(10.6, 16.2, PALE, BROWN, 7.0)
+    bridge(10.6, 16.2, PALE, BROWN, 7.0, True)
 
 
 def cellar():

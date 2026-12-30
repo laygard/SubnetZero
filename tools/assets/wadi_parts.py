@@ -107,6 +107,10 @@ def arch_ring(face, a, spring, radius, wide, out0, out1, material, tint, count=9
         t0, t1 = math.pi * i / count, math.pi * (i + 1) / count
         points = [(a - math.cos(t) * r, spring + math.sin(t) * (radius * rise + r - radius)) for t, r in ((t0 + 0.008, radius), (t1 - 0.008, radius), (t1 - 0.008, radius + wide), (t0 + 0.008, radius + wide))]
         panel(face, points, out0, out1, material, shade(tint, random.uniform(1 - tone, 1.02)))
+        # Mortar, otherwise the wall behind shows between the stones.
+        points = [(a - math.cos(t) * r, spring + math.sin(t) * (radius * rise + r - radius)) for t, r in ((t1 - 0.012, radius + 0.012), (t1 + 0.012, radius + 0.012), (t1 + 0.012, radius + wide - 0.012), (t1 - 0.012, radius + wide - 0.012))]
+        if i < count - 1:
+            panel(face, points, out0, out1 - 0.012, material, shade(tint, 0.7))
 
 
 # ---------- Doors and windows ----------

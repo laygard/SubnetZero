@@ -25,7 +25,7 @@ def cuts(a0, a1, y0, y1, holes):
             continue
         middle, y = (a + b) / 2, y0
         for _, _, low, high in sorted((h for h in holes if h[0] < middle < h[1]), key=lambda h: h[2]):
-            if low - y > 0.02:
+            if min(low, y1) - y > 0.02:
                 yield a, b, y, min(low, y1)
             y = max(y, high)
         if y1 - y > 0.02:
