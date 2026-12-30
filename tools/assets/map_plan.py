@@ -61,6 +61,7 @@ class Plan:
         self.name, self.size, self.top = name, (half_x, half_z), top
         self.boxes, self.zones, self.spawns, self.labels, self.places = [], [], [], [], []
         self.levels, self.bodies = [], []
+        self.openings = []
         # Pictures and materials that only this map needs, see scars.py
         self.pictures, self.materials = [], {}
         # Heights of the storeys, for a radar that shows one at a time
@@ -160,7 +161,8 @@ class Plan:
         return result
 
     def wall(self, x0, z0, x1, z1, y0, y1, material, tint=(255, 255, 255), openings=(), bevel=0.012, step=0.95):
-        """Wall between two corners of its footprint. openings: (from, to, bottom, top) along its longer side, heights from y0."""
+        """Wall between two corners of its footprint. openings: (from, to, bottom, top) along its longer side, heights from y0.
+        They may stand above each other, such as a window above a door."""
         axis = 0 if x1 - x0 > z1 - z0 else 2
         a0, a1 = (x0, x1) if axis == 0 else (z0, z1)
         # Cut edges would show as grooves between the parts.
@@ -172,13 +174,38 @@ class Plan:
             corners = ((p, low, z0), (q, high, z1)) if axis == 0 else ((x0, low, p), (x1, high, q))
             self.solid(*corners, material, tint, bevel, step)
 
+        # Cut at the sides of all openings, so that above and below each piece there is the same everywhere.
+        cuts = sorted({a0, a1, *(min(max(v, a0), a1) for o in openings for v in o[:2])})
         place = a0
-        for start, end, bottom, top in sorted(openings):
+        for start, end in zip(cuts, cuts[1:]):
+            free = sorted((bottom, top) for p, q, bottom, top in openings if p < end - 1e-6 and q > start + 1e-6)
+            if not free:
+                continue
             part(place, start, y0, y1)
-            part(start, end, y0, y0 + bottom)
-            part(start, end, y0 + top, y1)
+            level = y0
+            for bottom, top in free:
+                part(start, end, level, y0 + bottom)
+                level = max(level, y0 + top)
+            part(start, end, level, y1)
             place = end
         part(place, a1, y0, y1)
+        for start, end, bottom, top in openings:
+            low, high = (y0 + bottom, y0 + top)
+            self.openings.append((((start, low, z0), (end, high, z1)) if axis == 0 else ((x0, low, start), (x1, high, end))))
+
+    def check_openings(self):
+        """Stops the build if a wall stands in a doorway."""
+        for low, high in self.openings:
+            low, high = np.array(low, dtype=float), np.array(high, dtype=float)
+            along = 0 if high[0] - low[0] > high[2] - low[2] else 2
+            if high[1] - low[1] < 1.8 or high[along] - low[along] < 0.7:
+                continue
+            low[along], high[along] = low[along] + 0.25, high[along] - 0.25
+            low[1], high[1] = low[1] + 0.75, low[1] + 1.6
+            for box_low, box_high, kind in self.boxes:
+                tall = box_high[1] - box_low[1] > 1.5 and kind not in ("border", "ground", "stairs", "canopy")
+                if tall and (box_low < high - 0.02).all() and (box_high > low + 0.02).all():
+                    raise ValueError(f"{self.name}: {kind} from {box_low.round(2)} to {box_high.round(2)} stands in the doorway at {low.round(2)}")
 
     def stairs(self, x0, z0, x1, z1, bottom, top, towards, material, tint=(255, 255, 255), nose=None, rise=0.2):
         """Flight of steps that goes up towards "+x", "-x", "+z" or "-z". The last step is level with the top."""
@@ -285,6 +312,7 @@ class Plan:
         """folder: mods/base. Writes the map, checks the ways and builds the model. options: see map_finish.complete."""
         here = os.path.dirname(os.path.abspath(__file__))
         path = os.path.join(folder, "maps", f"{self.name}.json")
+        self.check_openings()
         self.save(path)
         walk = Walk(self)
         walk.report()
