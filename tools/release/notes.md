@@ -14,6 +14,8 @@
 - Neuer Verbindungsbildschirm. Beim Laden steht das Bild kaum noch still
 - Lücken in den Maps geschlossen, Schatten heller, Himmel ohne Kanten
 
+Der allererste Start nach dem Installieren dauert länger, etwa 12 Sekunden auf einem schnellen Laptop. Dabei steht das Bild einmal rund 5 Sekunden. Danach sind es unter 4 Sekunden.
+
 **English**
 
 - New mode **Capture the Flag**, on every map and with bots
@@ -27,6 +29,8 @@
 - "Pillermann" bots for everybody who just wants to win
 - New connection screen. The picture hardly stands still while loading
 - Gaps in the maps closed, brighter shade, a sky without edges
+
+The very first start after installing takes longer, about 12 seconds on a fast laptop, and the picture stands still once for about 5 seconds. After that it takes less than 4 seconds.
 
 ## Download
 

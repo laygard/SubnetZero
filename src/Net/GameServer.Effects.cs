@@ -130,7 +130,7 @@ public sealed partial class GameServer
             bot.DetourUntil = 0;
         }
 
-        bot.Brain!.Goal = bot.DetourUntil > Tick ? bot.DetourTo : bot.WantedGoal;
+        bot.Brain!.Goal = AvoidWater(bot, bot.DetourUntil > Tick ? bot.DetourTo : bot.WantedGoal);
     }
 
     /// <summary>After the first surprise a bot gets along with swapped keys, like everybody else.</summary>

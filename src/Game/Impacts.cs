@@ -262,6 +262,26 @@ public sealed partial class Impacts : Node3D
     public SurfaceKind GroundAt(Vector3 feet) =>
         m_Surfaces?.WaterAbove(ToCore(feet) + new System.Numerics.Vector3(0, 0.06f, 0), 1.6f) is null ? KindAt(feet, Vector3.Up) ?? (m_Map?.BoxAt(ToCore(feet)) is { Build: not BoxBuild.Wall } ? SurfaceKind.Metal : SurfaceKind.Concrete) : SurfaceKind.Water;
 
+    /// <summary>How a step sounds here, or null for swimmers.</summary>
+    public StepKind? StepsAt(Vector3 feet)
+    {
+        System.Numerics.Vector3 place = ToCore(feet);
+        if (m_Surfaces?.WaterAbove(place + new System.Numerics.Vector3(0, 0.06f, 0), 100) is float level)
+        {
+            float depth = level - place.Y;
+            return depth > StepKinds.Swimming ? null : depth > StepKinds.DeepWater ? StepKind.Deep : StepKind.Water;
+        }
+
+        if (m_Surfaces?.StepsAt(place) is StepKind steps)
+        {
+            return steps;
+        }
+
+        // Boxes without a picture of their own, as in maps that have no model.
+        return m_Map?.BoxAt(place) is { Build: BoxBuild.Wall } box && m_Content!.Materials.TryGetValue(box.Material, out MaterialInfo? info)
+            ? info.StepKind : StepKinds.Of(GroundAt(feet));
+    }
+
     /// <summary>
     /// Holes in vehicles and wooden walls on the way of a bullet: where it goes in and, if it was strong enough, where it comes out.
     /// Returns what it has hit first, or null if nothing was in the way.

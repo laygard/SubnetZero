@@ -50,6 +50,7 @@ public sealed partial class GameSession : Node3D
     private readonly Hud m_Hud;
     private DisguiseMessage? m_Disguise;
     private Node3D? m_OwnObject;
+    private readonly WaterSounds m_WaterSounds = new();
     private readonly Camera3D m_Camera = new() { Fov = 62, Near = 0.03f };
     private readonly ViewModel m_ViewModel = new();
     private readonly LooseParts m_Loose;
@@ -166,6 +167,7 @@ public sealed partial class GameSession : Node3D
         AddChild(m_Decor);
         AddChild(m_Loose);
         AddChild(m_Camera);
+        AddChild(m_WaterSounds);
         m_Camera.AddChild(m_ViewModel);
         m_Camera.AddChild(m_OwnShield);
         m_World.ShieldStruck += OnShieldStruck;
@@ -508,6 +510,7 @@ public sealed partial class GameSession : Node3D
         CheckWeaponChoice(delta);
         m_Client.SmoothCorrection((float)delta);
         UpdateCamera((float)delta, (float)(m_TickTime / tickSeconds));
+        ShowWater((float)delta);
         m_DeadFor = m_Client.Alive ? 0 : m_DeadFor + (float)delta;
         if (UpdateKillCam((float)delta))
         {
@@ -530,6 +533,13 @@ public sealed partial class GameSession : Node3D
         m_World.ShowEntities(m_Client.Entities, m_Client, (float)delta);
         m_World.ShowMarkers(m_Client.OtherMarkers, (float)delta);
         m_Decor.ShowField(m_Client.Decor, m_Assets!);
+    }
+
+    private void ShowWater(float delta)
+    {
+        PlayerState state = m_Client.State;
+        m_World.ShowFlood(state.WaterLevel, m_Client.Water, (GetViewport().GetCamera3D() ?? m_Camera).GlobalPosition, delta);
+        m_WaterSounds.Update(m_Assets!, state, m_Client.Alive, m_World.IsUnderWater, m_Client.Own.Air, m_Client.Water, delta);
     }
 
     /// <summary>Takes a weapon into the hands, if the player has it.</summary>
@@ -864,7 +874,13 @@ public sealed partial class GameSession : Node3D
             m_Hud.ShowDamageFrom(bearing, item.Damage / (float)Math.Max(1, m_Client.Session.MaxHealth));
         }
 
-        if (item.Killed && item.Shot.Weapon >= m_Client.Weapons.All.Count)
+        if (item is { Killed: true, Zone: HitZone.Drowned })
+        {
+            m_Hud.AddKill(new KillEntry(
+                item.ShooterId == 0 ? "" : NameOf(item.ShooterId), TeamOf(item.ShooterId), null, false,
+                NameOf(item.VictimId), TeamOf(item.VictimId), own || item.VictimId == m_Client.Session.PlayerId));
+        }
+        else if (item.Killed && item.Shot.Weapon >= m_Client.Weapons.All.Count)
         {
             // Not with a weapon, but by the script of a mod.
             m_Hud.AddMessage(item.ShooterId == 0 ? Loca.Text("game.died", NameOf(item.VictimId)) : Loca.Text("game.killed", NameOf(item.ShooterId), NameOf(item.VictimId)));

@@ -131,6 +131,7 @@ public sealed partial class GameServer : IDisposable
         UpdatePhase();
         ChangeGravity();
         UpdateEffects();
+        UpdateWater();
         ThinkBots();
         foreach (Session session in m_Sessions.Values)
         {
@@ -424,6 +425,7 @@ public sealed partial class GameServer : IDisposable
         }
 
         ApplyWishes(session);
+        Breathe(session);
 
         if (session.Alive && session.State.Position.Y < KillHeight)
         {
@@ -493,7 +495,7 @@ public sealed partial class GameServer : IDisposable
         var hits = new Dictionary<ushort, (float Damage, HitZone Zone)>();
         foreach (System.Numerics.Vector3 direction in shot.Directions(weapon.Pellets))
         {
-            TraceResult result = HitTest.Trace(m_Map, shot.Origin, direction, weapon, targets);
+            TraceResult result = HitTest.Trace(m_Map, shot.Origin, direction, weapon, targets, WaterLevel);
             HurtDecor(shooter, shot.Weapon, shot.Origin, result.End);
             HurtBreaches(shooter, weapon, shot.Origin, result.End);
             AlarmEntities(shooter, shot.Origin, result.End);
@@ -568,6 +570,11 @@ public sealed partial class GameServer : IDisposable
             (points, int loss) = Protection.Absorb(points, zone, m_Weapons[weapon].ArmorPenetration, victim.Armor, victim.Helmet);
             victim.Armor -= loss;
             armored = loss > 0;
+        }
+
+        if (zone != HitZone.Drowned && attacker is not null && attacker != victim && !(m_Mode.HasTeams && attacker.Team == victim.Team))
+        {
+            (victim.LastEnemy, victim.LastEnemyTick) = (attacker, Tick);
         }
 
         CountHit(weapon, victim, attacker, Math.Min(points, victim.Health), zone);
@@ -786,6 +793,8 @@ public sealed partial class GameServer : IDisposable
         session.SpawnTick = Tick;
         session.Life++;
         session.BurnEndTick = 0;
+        session.Air = Settings.AirSeconds;
+        session.LastEnemy = null;
         SetDisguise(session, null, default);
         Undress(session);
         EndEffects(session);
@@ -797,7 +806,7 @@ public sealed partial class GameServer : IDisposable
         List<Session> others = m_Sessions.Values.Where(other => other != newcomer && other.Alive).ToList();
         List<Session> enemies = others.Where(other => !m_Mode.HasTeams || other.Team != newcomer.Team).ToList();
         List<SpawnPoint> allowed = m_Map.Spawns.Where(spawn => spawn.Group == newcomer.SpawnGroup).ToList();
-        IReadOnlyList<SpawnPoint> spawns = allowed.Count > 0 ? allowed : m_Map.Spawns;
+        IReadOnlyList<SpawnPoint> spawns = Dry(allowed.Count > 0 ? allowed : m_Map.Spawns);
         bool atHome = newcomer.SpawnNear is not null && (allowed.Count == 0 || newcomer.SpawnGroup.Length == 0);
         if (atHome)
         {
@@ -842,7 +851,7 @@ public sealed partial class GameServer : IDisposable
                     .Bool(session.Alive).UInt(session.Life).Float(session.SpawnYaw).Byte(session.Team).Bool(session.Alive && IsProtected(session));
                 MessageFormat.Write(m_Writer, match);
                 MessageFormat.Write(m_Writer, new OwnStatus(
-                    session.Health, (ushort)session.Armor, session.Helmet, session.Money, session.ShopOpen, SideOf(session), SecondsUntilRespawn(session)));
+                    session.Health, (ushort)session.Armor, session.Helmet, session.Money, session.ShopOpen, SideOf(session), SecondsUntilRespawn(session), session.Air / Settings.AirSeconds));
                 MessageFormat.Write(m_Writer, session.State);
 
                 int countPosition = m_Writer.Length;
@@ -1103,6 +1112,16 @@ public sealed partial class GameServer : IDisposable
         public uint BurnEndTick;
         public Session? BurnOwner;
         public byte BurnWeapon;
+
+        /// <summary>Seconds of breath that are left.</summary>
+        public float Air;
+        public float DrownedFor;
+
+        /// <summary>Since when the head is under water.</summary>
+        public uint DivedTick;
+        public Session? LastEnemy;
+        public uint LastEnemyTick;
+        public BotGoal? DryGoal;
         public readonly List<Session> Seen = [];
         public ulong PlayerKey;
         public bool Returned;

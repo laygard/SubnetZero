@@ -19,7 +19,10 @@ public static class PlayerMovement
     {
         state.Yaw = input.Yaw;
         state.Pitch = input.Pitch;
-        UpdateCrouch(ref state, input, map);
+        state.WaterLevel += state.WaterSpeed * deltaSeconds;
+        bool swims = state.Swims;
+        // Swimmers stretch out, crouching means diving.
+        UpdateCrouch(ref state, swims ? input with { Buttons = input.Buttons & ~InputButtons.Crouch } : input, map);
 
         EffectValues effects = state.Effects;
         Vector3 wish = state.Frozen ? Vector3.Zero : effects.Inverted ? -WishDirection(input) : WishDirection(input);
@@ -27,7 +30,8 @@ public static class PlayerMovement
         float speed = state.Crouching && state.OnGround ? settings.CrouchSpeed
             : input.Buttons.HasFlag(InputButtons.Walk) ? settings.WalkSpeed
             : settings.RunSpeed;
-        speed *= speedFactor * state.Modifiers.Speed * effects.Speed;
+        float factor = speedFactor * state.Modifiers.Speed * effects.Speed;
+        speed *= factor * Swimming.SpeedFactor(state.WaterDepth);
         float maxChange = (state.OnGround ? settings.GroundAcceleration * effects.Grip : settings.AirAcceleration) * deltaSeconds;
         var horizontal = new Vector3(state.Velocity.X, 0f, state.Velocity.Z);
         // In the air, no input means keeping momentum instead of braking.
@@ -55,7 +59,15 @@ public static class PlayerMovement
         }
 
         state.JumpHeld = jump;
-        vertical = MathF.Max(vertical - (settings.Gravity * state.Modifiers.Gravity * effects.Gravity * deltaSeconds), -settings.MaxFallSpeed);
+        float gravity = settings.Gravity * state.Modifiers.Gravity * effects.Gravity;
+        vertical = MathF.Max(vertical - (gravity * deltaSeconds), -settings.MaxFallSpeed);
+        if (swims)
+        {
+            float forward = Axis(input.Buttons, InputButtons.Forward, InputButtons.Back) * (effects.Inverted ? -1 : 1);
+            Vector3 swum = Swimming.Step(state, input, map, wish, forward, factor, gravity, deltaSeconds);
+            (horizontal, vertical) = (swum, swum.Y);
+        }
+
         state.Velocity = new Vector3(horizontal.X, vertical, horizontal.Z);
         bool canStep = state.OnGround && vertical <= 0;
         state.OnGround = false;

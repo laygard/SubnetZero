@@ -1,5 +1,6 @@
 {
   "id": "base:broken_concrete",
+  "steps": "stone",
   "albedo": "assets/textures/broken_concrete_albedo.jpg",
   "normal": "assets/textures/broken_concrete_normal.jpg",
   "orm": "assets/textures/broken_concrete_orm.jpg",
