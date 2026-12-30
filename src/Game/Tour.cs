@@ -230,6 +230,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
         ["freibad"] = [("damage-wall", new(-11.2f, 1.6f, 2), new(-14.6f, 1.3f, 2)), ("damage-water", new(-6.5f, 1.6f, 8.6f), new(-3.5f, -0.3f, 4))],
         ["karawanserei"] = [("damage-wall", new(-1.6f, 1.6f, -3), new(-5.6f, 1.3f, -8))],
         ["switch"] = [("damage-parts", new(-7, 1.6f, 4.6f), new(-4.4f, 1.3f, 1.2f)), ("damage-crate", new(-3, 1.5f, 16.6f), new(-6.2f, 0.7f, 14))],
+        ["pegelturm"] = [("damage-drain", new(1.7f, 1.4f, 3.7f), new(0.1f, 1.65f, 1.4f))],
         ["power_plant"] = [("damage-car", new(-19.2f, 1.6f, -13.2f), new(-16.9f, 0.85f, -12.6f))],
     };
 
