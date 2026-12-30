@@ -73,6 +73,9 @@ public sealed partial class ViewModel : Node3D
     /// <summary>Where the hands are, for the check of the grips.</summary>
     public HandMoves? Moves => m_Moves;
 
+    /// <summary>For the check of the arms.</summary>
+    public OwnArms? Arms => m_Bent;
+
     /// <summary>For a shield on the other arm: the weapon moves to the side by this, and the left hand is not on it.</summary>
     public Vector3? Beside { get; set; }
 

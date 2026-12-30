@@ -10,6 +10,8 @@ import struct
 
 import numpy as np
 
+import wood_grain
+
 SIDES = {"-x": (0, -1), "+x": (0, 1), "-y": (1, -1), "+y": (1, 1), "-z": (2, -1), "+z": (2, 1)}
 WHITE = (255, 255, 255)
 
@@ -251,6 +253,8 @@ class Mesh:
                 normals = np.concatenate([p["normals"] for p in parts])
                 normals = (normals / np.linalg.norm(normals, axis=1, keepdims=True)).astype("<f4")
                 colors = np.concatenate([np.column_stack([p["tint"], p["alpha"]]) for p in parts])
+                if name == wood_grain.WOOD:
+                    colors[:, 3] = wood_grain.grain(positions, np.concatenate([p["faces"] + o for p, o in zip(parts, offsets)]))
                 colors = (np.clip(colors, 0, 1) * 255 + 0.5).astype(np.uint8)
                 indices = np.concatenate([p["faces"] + o for p, o in zip(parts, offsets)]).reshape(-1, 1)
                 uv = np.concatenate([p["uv"] for p in parts]) if all(p["uv"] is not None for p in parts) else None

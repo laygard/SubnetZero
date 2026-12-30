@@ -1,4 +1,4 @@
-"""Puts small things for the eyes on a map: weeds where walls meet the ground, scanned things behind the border.
+"""Puts small things for the eyes on a map: weeds where walls meet the ground, fruit on market stalls, scanned things behind the border.
 
 Usage: python details.py [map ...], with a Python that has bpy or mathutils
 Writes the list "details" of the map and nothing else. The same map always gets the same places.
@@ -37,6 +37,10 @@ PLANS = {
     "freibad": (55, []),
     "freight_yard": (75, [("covered_car", 21.6, -47.3, 181), ("dumpster", -15.5, 35.2, 176), ("pallet_truck", -5.5, 36.2, 140)]),
 }
+
+# Tables of market stalls as (x0, z0, x1, z1, ground, fruit in turn), the same as in the script of the map
+STALLS = {"borgo": [(-32.9, 10.25, -31.25, 12.4, 1.6, ("apple", "orange", "lime", "lemon")), (-32.9, 18.0, -31.25, 20.5, 0, ("pomegranate", "pear", "apple")),
+                    (-27.96, 18.8, -26.05, 21.17, 0, ("orange", "lemon", "apple", "lime")), (-20.96, 5.46, -19.1, 7.54, 1.6, ("pomegranate", "pear", "apple"))]}
 
 
 def bounds(box):
@@ -101,6 +105,17 @@ def places(boxes, count, rng, covered):
         yield from cluster
 
 
+def bowls(name):
+    """Bowls of fruit along both long sides of every table, see photo_fruit.py."""
+    rng = random.Random(f"{name} fruit")
+    for x0, z0, x1, z1, ground, fruit in STALLS.get(name, []):
+        count = round((x1 - x0) / 0.5)
+        for i in range(count):
+            for back, z in enumerate((z0 + 0.3, z1 - 0.3)):
+                x = x0 + (i + 0.5) * (x1 - x0) / count + rng.uniform(-0.02, 0.02)
+                yield {"model": "assets/details/fruit_bowls.glb", "part": f"bowl_{fruit[(i + back) % len(fruit)]}", "position": [round(x, 2), ground + 1.0, round(z + rng.uniform(-0.03, 0.03), 2)], "yaw": rng.randrange(360)}
+
+
 def details(name, data):
     count, things = PLANS[name]
     rng = random.Random(name)
@@ -108,6 +123,7 @@ def details(name, data):
         model, part, height, _ = rng.choices(WEEDS, [weed[3] for weed in WEEDS])[0]
         scale = min(HIGHEST / height, rng.uniform(0.8, 1.35) * (1.4 if height < 0.23 else 1))
         yield {"model": f"assets/details/{model}.glb", "part": f"{model}_{part}", "position": [round(x, 2), round(y, 2), round(z, 2)], "yaw": rng.randrange(360), "scale": round(scale, 2)}
+    yield from bowls(name)
     for model, x, z, yaw in things:
         yield {"model": f"assets/details/{model}.glb", "position": [round(x, 2), 0, round(z, 2)], "yaw": yaw}
 

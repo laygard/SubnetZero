@@ -630,9 +630,9 @@ def yard_office():
         for i in range(3):
             if (2 * k + i) % 5 != 2:
                 room.prop("binders", (18.32, up, -7.8 + i * 0.4), WEST + (i - 1) * 3, 0.8 if k == 1 else 0.86)
-    room.put("locker", (12.68, 0, -8.55), EAST)
-    room.put("locker", (12.68, 0, -8.13), EAST)
-    room.put("carton_stack", (18.3, 0, -6.2), WEST)
+    room.put("locker", (12.68, 0, -3.4), EAST)
+    room.put("locker", (12.68, 0, -2.98), EAST)
+    room.put("carton_stack", (14.4, 0, -8.55), SOUTH)
     room.put("table_wood", (18.2, 0, -1.2), WEST)
     set_table(room, 18.2, 0.8, -1.2, WEST, ("tea_set", 0.15, 0, 4), ("mug", -0.35, 0.08, 0))
     room.put("chair", (17.4, 0, -1.1), -85)

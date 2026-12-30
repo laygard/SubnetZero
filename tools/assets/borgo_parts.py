@@ -169,10 +169,9 @@ class Town:
             parts.goods(low, up, rng)
 
     def stall(self, x0, z0, x1, z1, y, number):
-        """Market stall of the map Wadi, on any height."""
+        """Market stall of the map Wadi, on any height. The fruit on it comes from details.py."""
         pieces, boxes = len(mesh.pieces), len(self.plan.boxes)
-        wadi.fruit = lambda *args: parts.fruit(*args, count=4)
-        wadi.stall(x0, z0, x1, z1, WARES[number % 3], STRIPES[number % 3], 2.5)
+        wadi.stall(x0, z0, x1, z1, WARES[number % 3], STRIPES[number % 3], 2.5, 4, filled=False)
         for piece in mesh.pieces[pieces:]:
             piece["positions"] = piece["positions"] + (0, y, 0)
         for low, high, _ in self.plan.boxes[boxes:]:

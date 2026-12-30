@@ -159,6 +159,9 @@ public sealed partial class GameSession : Node3D
 
     public bool MenuOpen { get; set; }
 
+    /// <summary>For pictures from another camera, in which the weapon and arms of the own view would hang in the air.</summary>
+    public bool HidesHands { get; set; }
+
     /// <summary>A trick with the weapon is going on.</summary>
     public bool IsPlayingWithWeapon => m_ViewModel.IsPlaying;
 
@@ -811,7 +814,7 @@ public sealed partial class GameSession : Node3D
             m_Handling.Stop();
         }
 
-        bool hidden = !m_Client.Alive || m_Disguise is not null;
+        bool hidden = !m_Client.Alive || m_Disguise is not null || HidesHands;
         ShowOwnShield(state, hidden, delta);
         m_ViewModel.Update(new ViewFrame(state, m_Client.ActiveWeapon, m_Client.Session.TickRate, alpha, turned, hidden, m_Client.Session.Movement.TacticalReload), delta);
     }
@@ -821,7 +824,7 @@ public sealed partial class GameSession : Node3D
         IReadOnlyList<CharacterInfo> characters = m_Client.Content.Characters;
         CharacterInfo? character = look.Character < characters.Count ? characters[look.Character] : null;
         model = character?.Arms;
-        if (m_Assets!.CreateModel(model) is not Node3D arms)
+        if (m_Assets!.CreateModel(model, OwnArms.Prepare) is not Node3D arms)
         {
             return null;
         }
