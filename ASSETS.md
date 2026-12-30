@@ -23,7 +23,13 @@ Pitch, strength and echo are changed, and some weapons are mixed from two record
 
 ## Breaking glass
 
-`glass_crack_*`, `glass_break_*`, `glass_car_*` and `glass_step_*` in `mods/base/assets/sounds/` are mixed by `tools/assets/sounds_glass.py` from the files `impactGlass_light_*`, `impactGlass_medium_*` and `impactGlass_heavy_*` of "Impact Sounds 1.0" by Kenney (www.kenney.nl), released as CC0 1.0 (`License.txt` in the archive). Used was the mirror https://github.com/mge372585-png/kenney-audio-packs, commit `72299517d40a4b0f04e2bb9cfc425ad4f9203813`, file `kenney_impact-sounds.zip` (SHA-256 `029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8`). The recordings themselves are single knocks on glass and not part of this repository.
+`glass_crack_*`, `glass_break_*`, `glass_car_*` and `glass_step_*` in `mods/base/assets/sounds/` are recordings of real glass from Freesound, all released as CC0 1.0. `tools/assets/sounds_glass.py` cuts them to length, sets their loudness and puts one recording for the burst and another for the landing together. The table in it says which recording is used where.
+
+| Recording | Author | Taken from |
+| --- | --- | --- |
+| [Breaking Glass Sounds](https://freesound.org/people/C_Rogers/packs/12990/), numbers 203368 to 203380 | C_Rogers | https://github.com/yGabrielT/MonoCromo, commit `7a8039b0ef32f4ce314add560f767cf427be8cc7`, with the licence file of Freesound |
+| [Glass Break](https://freesound.org/people/unfa/sounds/221528/) | unfa | https://github.com/Leonxlnx/issen, commit `20b3fdd4a235d4bf1df8492d7f7a745d119418c3`, `audio/CREDITS.md` |
+| [Glass Shattering and Falling](https://freesound.org/people/221Beimesche/sounds/336425/) | 221Beimesche | the same |
 
 ## Body of the figures
 

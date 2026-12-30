@@ -144,10 +144,22 @@ public sealed partial class Impacts : Node3D
 
     /// <summary>Where a small thing comes to rest that flies in a direction and falls, or null if there is no ground.</summary>
     /// <param name="way">Without its height.</param>
-    public Vector3? RestOf(Vector3 from, Vector3 way)
+    /// <param name="out">Windows sit a little inside the box of their wall. A ray from there would end where it starts, so it begins in front of the box.</param>
+    public Vector3? RestOf(Vector3 from, Vector3 way, Vector3 @out)
     {
         float length = way.Length();
         if (m_Map is null)
+        {
+            return null;
+        }
+
+        Vector3 inside = from;
+        for (int i = 1; i <= 6 && m_Map.BoxAt(ToCore(from)) is not null; i++)
+        {
+            from = inside + (@out * i / 6);
+        }
+
+        if (m_Map.BoxAt(ToCore(from)) is not null)
         {
             return null;
         }

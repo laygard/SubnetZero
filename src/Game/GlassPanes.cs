@@ -24,7 +24,8 @@ public sealed partial class GlassPanes : Node3D
     private const float HeapDistance = 55;
 
     /// <summary>Finds where something comes to rest that flies in a direction and falls, or null.</summary>
-    public delegate Vector3? Ground(Vector3 from, Vector3 way);
+    /// <param name="out">The way out of a wall that it may start in, no longer than it can be deep.</param>
+    public delegate Vector3? Ground(Vector3 from, Vector3 way, Vector3 @out);
 
     private readonly IReadOnlyList<MapPane> m_Panes;
     private readonly GlassCutter.Paint[] m_Paints;
@@ -274,7 +275,7 @@ public sealed partial class GlassPanes : Node3D
             Vector3 start = place * new Vector3(middle.X, middle.Y, 0.01f * outside);
             float seconds = FallTime(pane.HalfSize.Y + middle.Y + 0.9f, speed.Y);
             Vector3 way = new Vector3(speed.X, 0, speed.Z) * seconds;
-            if (m_Ground(start + (normal * outside * 0.05f), way) is not Vector3 rest)
+            if (m_Ground(start + (normal * outside * 0.05f), way, normal * outside * MapPane.Depth) is not Vector3 rest)
             {
                 continue;
             }
