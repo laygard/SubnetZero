@@ -69,7 +69,7 @@ Pitch, strength and echo are changed, and some weapons are mixed from two record
 | `beep` | zerolagtime | https://freesound.org/s/144418/ | Mazzega720/irineu-mod |
 | `body_fall_*` | leonelmail | https://freesound.org/s/504626/ | webdevcody/survive-the-night-fps |
 | `body_fall_*` | Wigglesworth | https://freesound.org/s/853591/ | jaher/shadow-six |
-| `break_cardboard`, `hit`, `hurt_*`, `impact_*`, `kill`, `wall_concrete_crack`, `impact_shield_*`, `weapons/shield_shot_*` | Kenney | https://kenney.nl/assets/impact-sounds | RezAIT00/rezsfx |
+| `break_cardboard`, `headshot_*`, `hit`, `hurt_*`, `impact_*`, `kill`, `wall_concrete_crack`, `impact_shield_*`, `weapons/shield_shot_*` | Kenney | https://kenney.nl/assets/impact-sounds | RezAIT00/rezsfx |
 | `break_cardboard`, `break_plant`, `impact_grass_*` | j1987, DDT197, vibe_crc, sillygrizzlies | https://freesound.org/s/106114/ https://freesound.org/s/445788/ https://freesound.org/s/59315/ https://freesound.org/s/635053/ | webdevcody/survive-the-night-fps |
 | `break_cardboard`, `impact_grass_*`, `impact_sand_*` | worthahep88 | https://freesound.org/s/319222/ https://freesound.org/s/319229/ | birkmann/zugriff |
 | `break_ceramic`, `break_plastic`, `impact_plastic_*`, `impact_tiles_*`, `menu`, `trap_click`, `trap_spring` | rubberduck | https://opengameart.org/content/100-cc0-sfx | RezAIT00/rezsfx |
@@ -104,6 +104,12 @@ Pitch, strength and echo are changed, and some weapons are mixed from two record
 | `impact_metal_*`, `impact_shield_2` | aust_paul | https://freesound.org/s/30932/ | jaher/shadow-six |
 | `impact_sand_*` | modusmogulus | https://freesound.org/s/789388/ | StarKnightt/counter-strike-in-browser |
 | `impact_water_*` | rubberduck | https://opengameart.org/content/40-cc0-water-splash-slime-sfx | RezAIT00/rezsfx |
+| `headshot_pan`, `headshot_spring`, `headshot_giggle` | RP1312 | https://freesound.org/s/350710/ | RezAIT00/rezsfx |
+| `headshot_goose` | antique98 | https://freesound.org/s/160686/ | RezAIT00/rezsfx |
+| `headshot_cork` | Vehicle | https://opengameart.org/content/fantasy-accessory-sfx-library | RezAIT00/rezsfx |
+| `headshot_cork`, `headshot_giggle` | Reitanna | https://freesound.org/s/264152/ https://freesound.org/s/351170/ | RezAIT00/rezsfx |
+| `headshot_horn` | wildebrasje | https://freesound.org/s/126408/ | RezAIT00/rezsfx |
+| `headshot_goat` | beskhu | https://freesound.org/s/273911/ | RezAIT00/rezsfx |
 | `level_down`, `level_up`, `trap_gift` | frubu | https://freesound.org/s/161552/ | RezAIT00/rezsfx |
 | `radio` | SEF7 | https://freesound.org/s/701326/ | Warexpor/DarkwoodMP-YokWare |
 | `round_attack`, `round_defend` | germanio | https://freesound.org/s/369912/ | RezAIT00/rezsfx |
@@ -121,7 +127,7 @@ Pitch, strength and echo are changed, and some weapons are mixed from two record
 | `taunt_knock` | Tombombadil1988 | https://freesound.org/s/351144/ | RezAIT00/rezsfx |
 | `taunt_whistle` | deleted_user_4389770 | https://freesound.org/s/241258/ | Mazzega720/irineu-mod |
 | `trap_alarm` | Mrtenant | https://freesound.org/s/418705/ | RezAIT00/rezsfx |
-| `trap_spring` | reelworldstudio | https://freesound.org/s/161122/ | Mazzega720/irineu-mod |
+| `trap_spring`, `headshot_spring` | reelworldstudio | https://freesound.org/s/161122/ | Mazzega720/irineu-mod |
 | `underwater` | Tim_Verberne | https://freesound.org/s/482167/ | cyberced21/project-serotonin |
 | `wall_brick_*`, `wall_brick_crack`, `wall_concrete_*` | Squirrel_404 | https://freesound.org/s/829103/ | Leonxlnx/issen |
 | `wall_brick_*`, `wall_concrete_*` | xkeril | https://freesound.org/s/703247/ | AnthonE/Gates |

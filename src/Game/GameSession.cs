@@ -70,6 +70,9 @@ public sealed partial class GameSession : Node3D
     private static readonly string[] m_HurtSounds = ["base:assets/sounds/hurt_1.ogg", "base:assets/sounds/hurt_2.ogg", "base:assets/sounds/hurt_3.ogg"];
 
     private readonly AudioStreamPlayer m_Feedback = new() { MaxPolyphony = 4, VolumeDb = -8 };
+
+    // Its own player, so that the next hit does not cut off the joke.
+    private readonly AudioStreamPlayer m_Headshot = new() { MaxPolyphony = 2, VolumeDb = -8 };
     private readonly string m_HostInfo = "";
     private InputButtons m_Tapped;
     private double m_TickTime;
@@ -156,7 +159,7 @@ public sealed partial class GameSession : Node3D
     public void Wade(Vector3 place) => m_World.Wade(place);
 
     public IReadOnlyList<string> FindSilentSounds() => m_Client.Weapons.All.SelectMany(weapon => weapon.Sounds.Values.SelectMany(files => files)).Concat(WorldView.Sounds)
-        .Concat([.. m_HitSounds, .. m_KillSounds, .. m_HurtSounds, "base:assets/sounds/fire_start.ogg", "base:assets/sounds/menu.ogg"])
+        .Concat([.. m_HitSounds, .. m_KillSounds, .. HeadshotSounds.AllFiles, .. m_HurtSounds, "base:assets/sounds/fire_start.ogg", "base:assets/sounds/menu.ogg"])
         .Distinct().Where(file => m_Assets!.Sound(file) is not AudioStream sound || sound.GetLength() < 0.05).ToList();
 
     /// <summary>A menu of a mod wants to be shown.</summary>
@@ -198,6 +201,7 @@ public sealed partial class GameSession : Node3D
 
         AddChild(m_Handling);
         AddChild(m_Feedback);
+        AddChild(m_Headshot);
         var layer = new CanvasLayer();
         AddChild(layer);
         layer.AddChild(m_Hud);
@@ -967,7 +971,7 @@ public sealed partial class GameSession : Node3D
         if (own && m_KillCam is null)
         {
             m_Hud.ShowHitMarker(item.Killed ? HitKind.Kill : item.Zone == HitZone.Head ? HitKind.Head : item.Armored ? HitKind.Armor : HitKind.Body);
-            PlayFeedback(item.Killed ? m_KillSounds : m_HitSounds);
+            PlayHit(item);
         }
 
         if (item.VictimId == m_Client.Session.PlayerId && item.From is float bearing)
@@ -1158,6 +1162,21 @@ public sealed partial class GameSession : Node3D
         {
             m_Handling.PitchScale = 1;
             Play(m_Handling, motor);
+        }
+    }
+
+    /// <summary>What whoever hit somebody hears. A head has a sound of its own if that is wanted, and a kill still sounds like a kill.</summary>
+    private void PlayHit(in GameEvent item)
+    {
+        AudioStream? sound = item.Zone == HitZone.Head ? m_Assets!.AnyOf(HeadshotSounds.FilesOf(m_Settings.HeadshotSound)) : null;
+        if (sound is not null)
+        {
+            Play(m_Headshot, sound);
+        }
+
+        if (item.Killed || sound is null)
+        {
+            PlayFeedback(item.Killed ? m_KillSounds : m_HitSounds);
         }
     }
 

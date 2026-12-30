@@ -61,6 +61,7 @@ public sealed partial class Main : Node
     public ModContent Content => m_Content!;
     private ModAssets? m_MenuAssets;
     private readonly AudioStreamPlayer m_MenuClick = new() { VolumeDb = -4 };
+    private readonly AudioStreamPlayer m_HeadshotSample = new() { VolumeDb = -8 };
     private ModCache m_Cache = null!;
 
     public TextMenu Menu => m_Menu;
@@ -84,6 +85,7 @@ public sealed partial class Main : Node
         layer.AddChild(m_Menu);
         m_Connect.Cancelled += CancelConnection;
         AddChild(m_MenuClick);
+        AddChild(m_HeadshotSample);
         m_Menu.Used += () =>
         {
             if (m_MenuAssets?.Sound("base:assets/sounds/menu.ogg") is AudioStream click)
