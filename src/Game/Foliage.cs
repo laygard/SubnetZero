@@ -79,7 +79,9 @@ public static class Foliage
             vec2 dy = dFdy(UV) * size;
             float level = max(0.0, 0.5 * log2(max(max(dot(dx, dx), dot(dy, dy)), 0.000001)));
         #ifdef RELIEF
-            ALPHA = clamp(twig.a * (1.0 + max(level - 1.0, 0.0) * 0.12), 0.0, 1.0);
+            // Seen from the side a picture is only a long dark spike, so it disappears before.
+            float open = abs(dot(normalize(cross(dFdx(VERTEX), dFdy(VERTEX))), VIEW));
+            ALPHA = clamp(twig.a * (1.0 + max(level - 1.0, 0.0) * 0.12), 0.0, 1.0) * smoothstep(0.05, 0.2, open);
         #else
             ALPHA = clamp(twig.a * (1.0 + level * 0.25), 0.0, 1.0);
         #endif
@@ -98,17 +100,21 @@ public static class Foliage
         #ifdef RELIEF
             // Every leaf of the picture is turned its own way and catches the light alone. Models have no tangents, so they come
             // from how the picture lies on the screen.
-            vec2 lean = texture(normal_map, UV).xy * 2.0 - 1.0;
             vec3 along_x = dFdx(VERTEX);
             vec3 along_y = dFdy(VERTEX);
             vec2 uv_x = dFdx(UV);
             vec2 uv_y = dFdy(UV);
-            float turned = sign(uv_x.x * uv_y.y - uv_x.y * uv_y.x);
-            vec3 right = (along_x * uv_y.y - along_y * uv_x.y) * turned;
-            vec3 down = (along_y * uv_x.x - along_x * uv_y.x) * turned;
-            right /= max(length(right), 0.0000001);
-            down /= max(length(down), 0.0000001);
-            crown = normalize(crown + (right * lean.x - down * lean.y) * 0.75);
+            // From further away nobody sees it, and the crown looks calmer.
+            float near = 1.0 - smoothstep(8.0, 14.0, length(VERTEX));
+            if (near > 0.0) {
+                vec2 lean = textureGrad(normal_map, UV, uv_x, uv_y).xy * 2.0 - 1.0;
+                float turned = sign(uv_x.x * uv_y.y - uv_x.y * uv_y.x);
+                vec3 right = (along_x * uv_y.y - along_y * uv_x.y) * turned;
+                vec3 down = (along_y * uv_x.x - along_x * uv_y.x) * turned;
+                right /= max(length(right), 0.0000001);
+                down /= max(length(down), 0.0000001);
+                crown = normalize(crown + (right * lean.x - down * lean.y) * 0.75 * near);
+            }
         #endif
             // Leaves behind the crown face away from the eye. The sun would shine on them as flat as on a mirror, they would be white.
             NORMAL = normalize(crown + VIEW * max(0.0, 0.3 - dot(crown, VIEW)));

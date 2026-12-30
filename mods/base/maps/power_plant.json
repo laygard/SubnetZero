@@ -542,8 +542,8 @@
     {"center": [34.0, 2.0, -26.0], "size": [0.8, 4, 0.8], "material": "base:pillar", "visible": false}
   ],
   "breaches": [
-    {"kind": "sheet", "center": [-7.45, 1.2, -10.75], "size": [2.4, 2.4, 0.5]},
-    {"kind": "concrete", "center": [7.45, 1.2, -11.75], "size": [2.4, 2.4, 0.5]},
+    {"kind": "sheet", "center": [-7.35, 1.2, -10.75], "size": [2.4, 2.4, 0.5]},
+    {"kind": "concrete", "center": [7.35, 1.2, -11.75], "size": [2.4, 2.4, 0.5]},
     {"kind": "concrete", "center": [-0.05, 1.2, 17.65], "size": [2.4, 2.4, 0.5]},
     {"kind": "concrete", "center": [-19.55, 1.2, 20.75], "size": [2.4, 2.4, 0.5]},
     {"kind": "sheet", "center": [19.45, 1.2, 20.75], "size": [2.4, 2.4, 0.5]},

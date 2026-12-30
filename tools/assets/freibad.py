@@ -505,15 +505,15 @@ def surroundings():
     meadow_games()
     places = []
     for _ in range(5000):
-        if len(places) >= 235:
+        if len(places) >= 190:
             break
         turn, far = random.uniform(0, 2 * math.pi), random.uniform(95, 230)
         x, z = np.array([math.cos(turn) * far]), np.array([math.sin(turn) * far])
         if fractal(x, z, 58, 85, 4)[0] > 0.12 or random.random() < 0.05:
             places.append((x[0], height(x, z, np.array([far]))[0], z[0], random.uniform(6, 10)))
-    edges.thin_far_trees(places, [(86, 108, 56), (104, 122, 66), (74, 96, 52)], random, 0.2, airy=True)
+    edges.thin_far_trees(places, [(86, 108, 56), (104, 122, 66), (74, 96, 52)], random, 0, airy=True)
     for x, z in ((-28.4, -14), (-28.6, -5), (-21, -30.5), (-5, -31), (17, -21.3), (29.5, -14), (30, -5), (29.5, 9), (34, 3), (24, -31), (31, 19), (-19, 23), (4, 27.5), (-7, 24)):
-        edges.young_tree(x, z, 0, random.uniform(6.2, 7.6), random.uniform(2.3, 2.8), (random.uniform(128, 164), random.uniform(166, 196), random.uniform(84, 112)), 340, 1.05)
+        edges.young_tree(x, z, 0, random.uniform(7.4, 8.8), random.uniform(2.2, 2.7), (random.uniform(128, 164), random.uniform(166, 196), random.uniform(84, 112)), 390, 1.0)
     for x0, z0, w, d, eaves, ridge, wall, along in ((-46, -46, 12, 9, 5.8, 10, (240, 226, 196), "x"), (-26, -44, 10, 11, 5.6, 9.6, (226, 206, 176), "z"), (-8, -47, 13, 9, 5.8, 10.2, (244, 238, 226), "x"),
                                                     (12, -43, 10, 12, 5.8, 9.8, (222, 196, 160), "z"), (30, -45, 13, 9, 6, 10.4, (240, 230, 206), "x"), (42, -20, 9, 12, 5.8, 9.8, (230, 212, 186), "z"),
                                                     (43, 2, 10, 11, 5.6, 9.6, (244, 236, 220), "z"), (-56, -18, 9, 13, 5.6, 9.4, (236, 220, 190), "z"), (-58, 6, 10, 10, 5.4, 9, (244, 238, 226), "z"),
