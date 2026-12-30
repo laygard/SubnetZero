@@ -70,8 +70,8 @@ public sealed partial class GrassField : Node3D
             ALPHA_ANTIALIASING_EDGE = 0.25;
             ALPHA_TEXTURE_COORDINATE = UV * size;
         #endif
-            // Little light gets down to the roots.
-            vec3 color = blade.rgb * tone * mix(0.4, 1.12, smoothstep(0.0, 0.8, level)) * vec3(0.93, 1.0, 0.95);
+            // Little light gets down to the roots. A few steps away only the green of the ground is left, otherwise one sees dark spots.
+            vec3 color = blade.rgb * tone * mix(mix(0.55, 1.25, smoothstep(0.0, 0.8, level)), 1.25, smoothstep(1.5, 5.0, length(VERTEX))) * vec3(0.93, 1.0, 0.95);
             ALBEDO = color;
             // Lit like the ground, single blades would flicker between light and dark.
             vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
