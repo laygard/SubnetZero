@@ -821,7 +821,7 @@ public sealed partial class GameSession : Node3D
         IReadOnlyList<CharacterInfo> characters = m_Client.Content.Characters;
         CharacterInfo? character = look.Character < characters.Count ? characters[look.Character] : null;
         model = character?.Arms;
-        if (m_Assets!.CreateModel(model) is not Node3D arms)
+        if (m_Assets!.CreateModel(model, OwnArms.Prepare) is not Node3D arms)
         {
             return null;
         }

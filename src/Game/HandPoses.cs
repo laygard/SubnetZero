@@ -168,13 +168,16 @@ public sealed class WeaponHands
 /// <summary>Bends an arm so that the hand reaches a place.</summary>
 public static class ArmBend
 {
+    /// <summary>An arm is never quite straight.</summary>
+    public const float Straight = 0.985f;
+
     /// <summary>Place of the elbow. If the way is too long, the shoulder comes closer.</summary>
     /// <param name="pole">Where the elbow should point to.</param>
     public static Vector3 Elbow(ref Vector3 shoulder, Vector3 wrist, float upper, float lower, Vector3 pole)
     {
         Vector3 way = wrist - shoulder;
         float far = way.Length();
-        float most = (upper + lower) * 0.985f;
+        float most = (upper + lower) * Straight;
         if (far > most)
         {
             shoulder = wrist - (way / far * most);

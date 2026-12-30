@@ -31,6 +31,9 @@ public sealed partial class HandStage(ModContent content, string folder, IReadOn
     private readonly List<SubViewport> m_Views = [];
     private Camera3D m_Head = null!;
 
+    /// <summary>Share of a movement for the picture, or -1 for the worst moment.</summary>
+    private float m_At = -1;
+
     public static HandStage? FromCommandLine(Func<IReadOnlyList<string>, ModContent> load)
     {
         string[] arguments = OS.GetCmdlineUserArgs();
@@ -65,7 +68,23 @@ public sealed partial class HandStage(ModContent content, string folder, IReadOn
         }
 
         RenderingServer.RenderLoopEnabled = false;
+        if (OS.GetCmdlineUserArgs().Contains("--moves"))
+        {
+            m_Head.Fov = Setting("--fov", 85);
+            m_Views[0].Size = new Vector2I((int)Setting("--width", 1260), (int)Setting("--height", 540));
+            m_Views.Skip(1).ToList().ForEach(view => view.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled);
+            m_At = Setting("--at", -1);
+            RunMoves();
+            return;
+        }
+
         Run();
+    }
+
+    private static float Setting(string name, float otherwise)
+    {
+        string[] arguments = OS.GetCmdlineUserArgs();
+        return Array.IndexOf(arguments, name) is >= 0 and int i ? float.Parse(arguments[i + 1], System.Globalization.CultureInfo.InvariantCulture) : otherwise;
     }
 
     private async void Run()
@@ -85,7 +104,7 @@ public sealed partial class HandStage(ModContent content, string folder, IReadOn
         CharacterInfo look = content.Characters[character];
         var view = new ViewModel();
         m_Head.AddChild(view);
-        view.Equip(m_Assets, weapon, null, m_Assets.CreateModel(look.Arms), look.Arms, sharp: true);
+        view.Equip(m_Assets, weapon, null, m_Assets.CreateModel(look.Arms, OwnArms.Prepare), look.Arms, sharp: true);
         view.MagazineFell += (copy, _, _, _) => copy.QueueFree();
         var figure = new PlayerFigure(m_Assets);
         m_Views[1].AddChild(figure);

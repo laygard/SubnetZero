@@ -13,6 +13,11 @@ namespace SubnetZero.Game;
 public sealed class OwnArms
 {
     private const float UpperLength = 0.285f;
+    private const string UpperArm = "upper_arm";
+    private const float EndRadius = 0.065f;
+
+    /// <summary>How far a shoulder comes forward for a hand that is far away.</summary>
+    private const float MostLean = 0.05f;
 
     /// <summary>Shoulders seen from the eyes, and where the elbows point to.</summary>
     private static readonly Vector3 m_RightShoulder = new(0.2f, -0.27f, 0.12f);
@@ -94,10 +99,59 @@ public sealed class OwnArms
         }
     }
 
+    /// <summary>Gives the arms of a freshly read model their upper halves, which takes too long for the moment in which a weapon is drawn.</summary>
+    public static void Prepare(Node3D arms)
+    {
+        if (ModAssets.FindAll<Skeleton3D>(arms).FirstOrDefault() is not Skeleton3D skeleton)
+        {
+            return;
+        }
+
+        foreach ((string name, string tail) in new[] { ("right", "_r"), ("left", "_l") })
+        {
+            int hand = skeleton.FindBone("hand" + tail), lower = skeleton.FindBone("lower_arm" + tail);
+            if (hand >= 0 && lower >= 0 && ModAssets.FindAll<MeshInstance3D>(arms).FirstOrDefault(mesh => mesh.Name == name) is MeshInstance3D skin)
+            {
+                ArmMesh.Complete(skeleton, skin, skeleton.GetBoneGlobalRest(hand).Origin, skeleton.GetBoneGlobalRest(lower).Origin, UpperLength, UpperArm + tail);
+            }
+        }
+    }
+
     public bool IsStiff { get; }
 
     /// <summary>False for arms of mods that hold a knife like a pistol.</summary>
     public bool KnowsBlades { get; } = true;
+
+    /// <summary>How deep the upper end of an arm reaches into the picture, in shares of its half height. 0 if it is outside, which it should always be.</summary>
+    public float EndShown(Camera3D camera, float fov, float aspect)
+    {
+        float most = 0, half = Mathf.Tan(Mathf.DegToRad(fov) / 2);
+        foreach (Limb? limb in new[] { m_RightLimb, m_LeftLimb })
+        {
+            if (limb is null || !limb.Skin.Visible)
+            {
+                continue;
+            }
+
+            Vector3 way = (limb.Shoulder - limb.Elbow).Normalized();
+            var end = new Transform3D(new Basis(ArmBend.Arc(Vector3.Up, way)), limb.Shoulder);
+            Transform3D seen = camera.GlobalTransform.AffineInverse() * m_Skeleton!.GlobalTransform * end;
+            for (int i = 0; i < 12; i++)
+            {
+                float angle = i * Mathf.Tau / 12;
+                Vector3 point = seen * new Vector3(Mathf.Cos(angle) * EndRadius, 0, Mathf.Sin(angle) * EndRadius);
+                if (point.Z > -camera.Near)
+                {
+                    continue;
+                }
+
+                float inside = Mathf.Min((half * aspect) - Mathf.Abs(point.X / point.Z), half - Mathf.Abs(point.Y / point.Z)) / half;
+                most = Mathf.Max(most, inside);
+            }
+        }
+
+        return most;
+    }
 
     /// <summary>Puts both hands to their places, seen from the weapon. An arm without a place is hidden.</summary>
     /// <param name="eyes">The camera, seen from the weapon.</param>
@@ -143,7 +197,14 @@ public sealed class OwnArms
         Skeleton3D skeleton = m_Skeleton!;
         Vector3 wrist = pose.Place.Origin;
         Quaternion hand = pose.Place.Basis.GetRotationQuaternion();
-        Vector3 elbow = ArmBend.Elbow(ref shoulder, wrist, UpperLength, limb.Forearm.Length(), pole);
+        float length = limb.Forearm.Length();
+        // Weapons are held further away than a real arm reaches. The shoulder has to stay behind the eyes, or everybody would see where the arm ends,
+        // so it only comes a little closer, and the rest is a longer upper arm.
+        Vector3 reach = wrist - shoulder;
+        shoulder += reach.Normalized() * Mathf.Clamp(reach.Length() - ((UpperLength + length) * ArmBend.Straight), 0, MostLean);
+        float upper = Mathf.Max(UpperLength, (wrist.DistanceTo(shoulder) / ArmBend.Straight) - length + 0.001f);
+        Vector3 elbow = ArmBend.Elbow(ref shoulder, wrist, upper, length, pole);
+        (limb.Shoulder, limb.Elbow) = (shoulder, elbow);
         // The forearm bends away at the wrist without turning, so that the sleeve stays smooth.
         Quaternion lower = ArmBend.Arc(hand * limb.Forearm, elbow - wrist) * hand;
         Put(skeleton, limb.Hand, hand, wrist);
@@ -155,10 +216,17 @@ public sealed class OwnArms
         }
 
         limb.BendFingers(skeleton, hand, wrist, pose.Fingers);
-        if (limb.Upper is not null)
+        float stretched = upper / UpperLength;
+        if (limb.UpperBone >= 0)
+        {
+            // Turns away at the elbow without twisting the sleeve.
+            Put(skeleton, limb.UpperBone, ArmBend.Arc(lower * limb.Forearm, shoulder - elbow) * lower, elbow);
+            skeleton.SetBonePoseScale(limb.UpperBone, new Vector3(1, stretched, 1));
+        }
+        else if (limb.Upper is not null)
         {
             Vector3 way = (shoulder - elbow).Normalized();
-            limb.Upper.Transform = new Transform3D(new Basis(ArmBend.Arc(Vector3.Up, way)), elbow + (way * UpperLength / 2));
+            limb.Upper.Transform = new Transform3D(new Basis(ArmBend.Arc(Vector3.Up, way)) * Basis.FromScale(new Vector3(1, stretched, 1)), elbow + (way * upper / 2));
         }
     }
 
@@ -179,14 +247,20 @@ public sealed class OwnArms
         // The box around the rest pose is somewhere else.
         skin.CustomAabb = new Aabb(new Vector3(-2, -2, -2), new Vector3(4, 4, 4));
         Vector3 wrist = skeleton.GetBoneGlobalRest(hand).Origin, elbow = skeleton.GetBoneGlobalRest(lower).Origin;
-        return new Limb(skin, hand, lower, skeleton.FindBone("lower_arm_twist" + tail), wrist, elbow - wrist, FingersOf(skeleton, tail), ArmSleeve.UpperArm(skin, wrist, elbow, UpperLength));
+        int upper = skeleton.FindBone(UpperArm + tail);
+        upper = upper < 0 ? ArmMesh.Complete(skeleton, skin, wrist, elbow, UpperLength, UpperArm + tail) : upper;
+        return new Limb(skin, hand, lower, skeleton.FindBone("lower_arm_twist" + tail), wrist, elbow - wrist, FingersOf(skeleton, tail), upper, upper < 0 ? ArmSleeve.UpperArm(skin, wrist, elbow, UpperLength) : null);
     }
 
     /// <summary>The bones of the fingers in the order of <see cref="HandPose.Fingers"/>, -1 for missing ones.</summary>
     internal static int[] FingersOf(Skeleton3D skeleton, string tail) => [.. m_Fingers.SelectMany(finger => Enumerable.Range(1, 3).Select(i => skeleton.FindBone($"hand_{finger}_{i}{tail}")))];
 
-    private sealed record Limb(MeshInstance3D Skin, int Hand, int Lower, int Twist, Vector3 Wrist, Vector3 Forearm, int[] Fingers, MeshInstance3D? Upper)
+    private sealed record Limb(MeshInstance3D Skin, int Hand, int Lower, int Twist, Vector3 Wrist, Vector3 Forearm, int[] Fingers, int UpperBone, MeshInstance3D? Upper)
     {
+        public Vector3 Shoulder { get; set; }
+
+        public Vector3 Elbow { get; set; }
+
         public void BendFingers(Skeleton3D skeleton, Quaternion hand, Vector3 wrist, IReadOnlyList<Quaternion> turns)
         {
             Vector3 place = wrist, start = Wrist;
