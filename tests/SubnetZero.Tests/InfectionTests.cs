@@ -44,6 +44,7 @@ internal static class InfectionTests
 
         FakeWorld many = Live(3, new() { ["infection_per_zombie"] = 2 });
         Check.That(many.Players.Count(IsZombie) == 2, "but somebody is left");
+        Check.That(many.Players.Where(IsZombie).All(zombie => zombie.Health == 150), "not stronger than usual against so few");
         Done(many);
     }
 
@@ -52,7 +53,7 @@ internal static class InfectionTests
     {
         FakeWorld world = Live(6);
         FakeWorld.FakePlayer zombie = All(world).First(IsZombie), victim = All(world).First(player => !IsZombie(player)), other = All(world).Last(player => !IsZombie(player));
-        Check.That(zombie.Loadout is [Claws] && zombie.Figure == Figure && zombie.Health == 300, "the first one looks like it and is strong");
+        Check.That(zombie.Loadout is [Claws] && zombie.Figure == Figure && zombie.Health == 250, "the first one looks like it and is strong");
         Check.That(victim.Loadout is null && victim.Figure is null, "survivors keep their choice");
         Check.That(world.Hit(victim, zombie, Claws, 60) == 100, "one hit is enough");
         Check.That(world.Hit(zombie, victim, "base:rifle_allround", 30) == 30, "bullets work as always");
@@ -195,7 +196,7 @@ internal static class InfectionTests
         match.Run(0.5);
         IScriptPlayer first = world.Players.First(player => player.Team == 2);
         int figure = content.Characters.ToList().FindIndex(character => character.Id == Figure);
-        Check.That(first.Weapon == Claws && first.Health == 300, $"{first.Weapon}, {first.Health}");
+        Check.That(first.Weapon == Claws && first.Health == 250, $"{first.Weapon}, {first.Health}");
         Check.That(a.Client.Roster.First(entry => entry.Team == 2) is { } zombie && a.Client.GetCosmetics(zombie.PlayerId).Character == figure, "looks like a zombie");
         Check.That(a.Client.Roster.Where(entry => entry.Team == 1).All(entry => a.Client.GetCosmetics(entry.PlayerId).Character != figure), "and nobody else does");
         first.Refill();

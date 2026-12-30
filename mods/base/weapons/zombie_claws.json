@@ -1,7 +1,7 @@
 {
   "id": "base:zombie_claws",
   "nameKey": "weapon.zombie_claws",
-  "model": "assets/weapons/knife.glb",
+  "model": "assets/weapons/zombie_claws.glb",
   "class": "melee",
   "slot": 3,
   "reserved": true,
@@ -12,7 +12,7 @@
   "damage": 60,
   "headMultiplier": 1.5,
   "pellets": 1,
-  "fireRateRpm": 85,
+  "fireRateRpm": 80,
   "automatic": true,
   "magazine": 0,
   "reserve": 0,
@@ -25,7 +25,7 @@
   "spreadStanding": 0,
   "spreadRunning": 0,
   "spreadInAir": 0,
-  "swing": "slash",
+  "swing": "claw",
   "recoilRecoveryPerSecond": 10,
   "recoil": [
     [0, 0]

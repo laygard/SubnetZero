@@ -674,7 +674,7 @@ def main():
     import tempfile
     from photo_textures import encode
     target = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "mods", "base", "assets", "characters")
-    for path in sorted(glob.glob(os.path.join(target, "*.glb"))):
+    for path in sorted(path for path in glob.glob(os.path.join(target, "*.glb")) if not os.path.basename(path).startswith("zombie")):
         print(os.path.basename(path), put_in(path, shapes, frame), "gloves")
     if "--shape" in sys.argv:
         return

@@ -8,6 +8,7 @@ local BOT_STEP = 0.7
 local CLAWS = "base:zombie_claws"
 local FIGURE = "base:zombie"
 local SURVIVORS, ZOMBIES = 1, 2
+local FEW = 2             -- against so few survivors the first zombie is not stronger than the others
 
 local FLEE = 7            -- meters at which a surviving bot runs away
 local POSTS, APART = 24, 8 -- places on the map for surviving bots
@@ -91,7 +92,7 @@ local function make_zombie(player)
     player:reset_inventory()
     player:set_armor(0)
     player:set_helmet(false)
-    player:set_health(setting(data.first and "first_zombie_health" or "zombie_health"))
+    player:set_health(setting(data.first and began_with > FEW and "first_zombie_health" or "zombie_health"))
     player:set_movement { speed = setting("zombie_speed") / 100 }
 end
 
@@ -117,7 +118,7 @@ local function draw_first(number)
         return a.data.order < b.data.order
     end)
     local chosen = {}
-    for i = 1, math.min(number, #candidates - 1) do
+    for i = 1, number do
         local player = candidates[i]
         player.data.firsts = (player.data.firsts or 0) + 1
         player.data.first, player.data.zombie = true, true
@@ -181,8 +182,9 @@ local function outbreak()
         if not player:alive() then player.data.zombie = true end
     end)
     local players = #survivors()
-    draw_first(math.max(1, math.floor(players / setting("infection_per_zombie") + 0.5)))
-    began_with = #survivors()
+    local number = math.min(players - 1, math.max(1, math.floor(players / setting("infection_per_zombie") + 0.5)))
+    began_with = players - number
+    draw_first(number)
     next_ammo = game.time() + setting("infection_ammo")
     posts = game.places(POSTS, APART)
     game.banner("infection.outbreak", 3)

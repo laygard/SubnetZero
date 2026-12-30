@@ -183,6 +183,12 @@ public sealed partial class FigureHold : SkeletonModifier3D
 
         skeleton.SetBoneGlobalPose(weapon, new Transform3D(held.Basis * new Basis(m_Axes), held.Origin));
         Bend(skeleton, m_Right, held, m_Moves.Right, pole);
+        if (atShield is null && LeadsBlade && BladeMoves.UsesBothArms(m_Weapon!) && m_Left is not null)
+        {
+            HoldOtherArm(skeleton, m_Left, turned * m_ClipTurn.Transposed());
+            return true;
+        }
+
         HandPose? left = atShield is null ? m_Moves.Left : HandPose.At(atShield.Moved(held.AffineInverse()), m_Moves.Left, free);
         if (left is not null)
         {
@@ -205,6 +211,17 @@ public sealed partial class FigureHold : SkeletonModifier3D
         pole = wrist - (view * arm.Forearm * limb.LowerWay.Length()) - shoulder;
         Transform3D weapon = arm.Weapon(m_Moves!.Right);
         return new Transform3D(view * weapon.Basis, wrist + (view * (weapon.Origin - arm.Wrist)));
+    }
+
+    private void HoldOtherArm(Skeleton3D skeleton, Limb limb, Basis view)
+    {
+        ArmPose arm = Blow?.OtherArm ?? BladeMoves.Other(m_Weapon!, false, null);
+        Vector3 shoulder = skeleton.GetBoneGlobalPose(limb.Upper).Origin;
+        Vector3 wished = m_EyesFromShoulder + m_Lower + arm.Wrist;
+        Vector3 wrist = shoulder + (view * ArmPose.Mirror(wished)).LimitLength((limb.UpperWay.Length() + limb.LowerWay.Length()) * MostReach);
+        HandPose hand = arm.Mirrored(m_Moves!.Right);
+        var place = new Transform3D(view * hand.Place.Basis, wrist);
+        Bend(skeleton, limb, Transform3D.Identity, hand with { Place = place }, wrist - (view * ArmPose.Mirror(arm.Forearm) * limb.LowerWay.Length()) - shoulder);
     }
 
     private void Reload(float delta)

@@ -19,6 +19,9 @@ public sealed partial class BlowModifier : SkeletonModifier3D
     /// <summary>Where the arm is in the blow that is just shown.</summary>
     public ArmPose? Arm => m_Weapon is null || m_Age >= m_Seconds ? null : BladeMoves.Blow(m_Weapon, m_OtherSide, m_Age / m_Seconds);
 
+    /// <summary>The same for the other arm, which only claws use. It is described as if it was the right one.</summary>
+    public ArmPose? OtherArm => m_Weapon is null || m_Age >= m_Seconds ? null : BladeMoves.Other(m_Weapon, m_OtherSide, m_Age / m_Seconds);
+
     public void Fix(float? share) => m_Fixed = share;
 
     public void Start(Weapon weapon)

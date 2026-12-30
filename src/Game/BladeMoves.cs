@@ -43,6 +43,18 @@ public readonly record struct ArmPose(Vector3 Wrist, float Rise, float Inward, f
         return new Transform3D(turned, Wrist - (turned * grip.Place.Origin));
     }
 
+    /// <summary>The same movement with the other arm, seen from the same eyes. The body is symmetric, also in its rest pose.</summary>
+    /// <param name="grip">Of the right hand.</param>
+    public HandPose Mirrored(HandPose grip)
+    {
+        Transform3D hand = Weapon(grip) * grip.Place;
+        return HandPose.Of(new Transform3D(new Basis(Mirror(hand.Basis.GetRotationQuaternion())), Mirror(hand.Origin)), [.. System.Linq.Enumerable.Select(grip.Fingers, Mirror)], right: false);
+    }
+
+    public static Vector3 Mirror(Vector3 place) => new(-place.X, place.Y, place.Z);
+
+    private static Quaternion Mirror(Quaternion turn) => new(turn.X, -turn.Y, -turn.Z, turn.W);
+
     public static ArmPose Between(in ArmPose a, in ArmPose b, float share) => new(
         a.Wrist.Lerp(b.Wrist, share), Mathf.Lerp(a.Rise, b.Rise, share), Mathf.Lerp(a.Inward, b.Inward, share), Mathf.Lerp(a.Roll, b.Roll, share), Mathf.Lerp(a.Bend, b.Bend, share));
 
@@ -67,10 +79,24 @@ public static class BladeMoves
     private static readonly ArmPose m_LongRest = new(new(0.2f, -0.23f, -0.44f), 14, 50, -10, -28);
     private static readonly ArmPose m_ToolRest = new(new(0.24f, -0.24f, -0.44f), 16, 30, 16, -24);
 
+    private static readonly ArmPose m_ClawRest = new(new(0.17f, -0.17f, -0.5f), 10, 8, 74, -24);
+
+    /// <summary>Whether the other arm does the same as the right one instead of staying at the side.</summary>
+    public static bool UsesBothArms(Weapon weapon) => weapon.Swing == SwingStyle.Claw && !weapon.IsThrown;
+
+    /// <summary>The other arm in a blow, described as if it was the right one. Without a share: at rest.</summary>
+    public static ArmPose Other(Weapon weapon, bool other, float? share) => share is float now ? Claw(!other, now) : m_ClawRest;
+
+    private static ArmPose Claw(bool strikes, float share) => strikes
+        // Up beside the head, down across the body and out at the other hip.
+        ? Along(share, m_ClawRest, 0.18f, new(new(0.27f, 0.05f, -0.34f), 58, -4, 40, 16), new(new(0.05f, -0.07f, -0.62f), 12, 20, 62, -20), 0.52f, new(new(-0.1f, -0.27f, -0.48f), -14, 42, 74, -34))
+        : Along(share, m_ClawRest, 0.18f, new(new(0.19f, -0.2f, -0.44f), 4, 6, 74, -20), new(new(0.2f, -0.24f, -0.38f), 0, 6, 74, -16), 0.52f, new(new(0.2f, -0.23f, -0.4f), 2, 6, 74, -18));
+
     public static ArmPose Rest(Weapon weapon) => weapon.IsThrown ? m_KnifeRest : weapon.Swing switch
     {
         SwingStyle.Stab => m_KnifeRest,
         SwingStyle.Slash => m_LongRest,
+        SwingStyle.Claw => m_ClawRest,
         _ => m_ToolRest,
     };
 
@@ -89,6 +115,7 @@ public static class BladeMoves
             SwingStyle.Slash => other
                 ? Along(share, rest, 0.18f, new(new(-0.07f, -0.08f, -0.46f), 26, 62, 44, 8), new(new(0.08f, -0.1f, -0.58f), 10, 16, 58, -30), 0.52f, new(new(0.3f, -0.24f, -0.44f), -8, -22, 66, -30))
                 : Along(share, rest, 0.18f, new(new(0.3f, 0.02f, -0.3f), 62, 2, -22, 15), new(new(0.08f, -0.09f, -0.58f), 10, 18, -40, -30), 0.52f, new(new(-0.16f, -0.27f, -0.46f), -10, 46, -52, -30)),
+            SwingStyle.Claw => Claw(other, share),
             SwingStyle.Chop => Along(share, rest, 0.2f, new(new(0.2f, 0.05f, -0.27f), 74, 6, other ? -14 : 4, 15), new(new(0.11f, -0.13f, -0.55f), 18, 24, other ? -16 : 6, -35), 0.5f, new(new(other ? -0.02f : 0.06f, -0.27f, -0.5f), -2, 26, other ? -24 : 4, -35)),
             _ => other
                 ? Along(share, rest, 0.18f, new(new(-0.05f, -0.08f, -0.46f), 30, 60, 38, 8), new(new(0.1f, -0.13f, -0.56f), 16, 22, 46, -34), 0.52f, new(new(0.28f, -0.26f, -0.44f), -10, -18, 58, -35))

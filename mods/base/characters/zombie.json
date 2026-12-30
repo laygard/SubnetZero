@@ -2,27 +2,21 @@
   "id": "base:zombie",
   "nameKey": "character.zombie",
   "reserved": true,
-  "model": "assets/characters/raider.glb",
-  "arms": "assets/characters/raider_arms.glb",
-  "gloves": "assets/characters/operator_arms.glb",
+  "model": "assets/characters/zombie.glb",
+  "arms": "assets/characters/zombie_arms.glb",
   "looks": [
     {
-      "model": "assets/characters/raider_2.glb",
-      "arms": "assets/characters/raider_2_arms.glb",
-      "gloves": "assets/characters/operator_arms.glb"
+      "model": "assets/characters/zombie_2.glb",
+      "arms": "assets/characters/zombie_2_arms.glb"
     },
     {
-      "model": "assets/characters/raider_3.glb",
-      "arms": "assets/characters/raider_3_arms.glb",
-      "gloves": "assets/characters/operator_arms.glb"
+      "model": "assets/characters/zombie_3.glb",
+      "arms": "assets/characters/zombie_3_arms.glb"
     },
     {
-      "model": "assets/characters/raider_4.glb",
-      "arms": "assets/characters/raider_4_arms.glb",
-      "gloves": "assets/characters/operator_arms.glb"
+      "model": "assets/characters/zombie_4.glb",
+      "arms": "assets/characters/zombie_4_arms.glb"
     }
   ],
-  "teamMaterials": [
-    "team"
-  ]
+  "teamMaterials": []
 }

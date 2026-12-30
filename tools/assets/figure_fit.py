@@ -278,12 +278,17 @@ def fit(source, hands):
     inside = np.zeros(len(first), bool)
     if "hiker" in sys.argv[2]:
         from mathutils.bvhtree import BVHTree
-        shell = next(item for item in items if item.name.startswith("headgear"))
-        shell = BVHTree.FromPolygons([vertex.co for vertex in shell.data.vertices], [tuple(face.vertices) for face in shell.data.polygons])
+        shell = next((item for item in items if item.name.startswith("headgear")), None)
         middle = joints["Head"] + (0, 0.02, 0.04)
-        for i in np.nonzero((np.linalg.norm(first - middle, axis=1) < 0.25) & (first[:, 2] > joints["neck"][2]))[0]:
-            core = Vector((middle[0], middle[1], min(first[i, 2], middle[2] + 0.03)))
-            inside[i] = shell.ray_cast(Vector(first[i]), (Vector(first[i]) - core).normalized(), 0.2)[0] is not None
+        if shell is None:
+            # A bare head, see figure_zombie.py
+            high = first[:, 2] - joints["Head"][2]
+            inside = np.linalg.norm((first - middle) * (1, 1, 0.8), axis=1) < np.interp(high, (-0.09, -0.03, 0.03), (0.06, 0.10, 0.16))
+        else:
+            shell = BVHTree.FromPolygons([vertex.co for vertex in shell.data.vertices], [tuple(face.vertices) for face in shell.data.polygons])
+            for i in np.nonzero((np.linalg.norm(first - middle, axis=1) < 0.25) & (first[:, 2] > joints["neck"][2]))[0]:
+                core = Vector((middle[0], middle[1], min(first[i, 2], middle[2] + 0.03)))
+                inside[i] = shell.ray_cast(Vector(first[i]), (Vector(first[i]) - core).normalized(), 0.2)[0] is not None
     kinds = np.array([4 if limb == "trunk" else (0 if limb.startswith("Left") else 1) + (2 if limb.endswith(("Leg", "Foot", "ToeBase")) else 0) for limb in limbs])
     wrist = {}
     for item in items:
