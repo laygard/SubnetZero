@@ -17,8 +17,11 @@ public static class GlassCutter
 
         public Material? Material { get; private set; }
 
+        /// <summary>How much of the sky a window of a house can mirror, up to 1. It takes the place of the alpha, which only clear glass needs.</summary>
+        public float? Sky { get; set; }
+
         /// <summary>Middle of the colors at its corners, in the way the renderer needs them.</summary>
-        public Color Tint => m_Count == 0 ? Colors.White : new Color(m_Sum.X / m_Count, m_Sum.Y / m_Count, m_Sum.Z / m_Count, m_Sum.W / m_Count);
+        public Color Tint => m_Count == 0 ? Colors.White : new Color(m_Sum.X / m_Count, m_Sum.Y / m_Count, m_Sum.Z / m_Count, Sky ?? (m_Sum.W / m_Count));
 
         internal void Add(Color color, Material? material)
         {
