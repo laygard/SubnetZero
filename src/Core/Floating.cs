@@ -137,7 +137,7 @@ internal sealed class FloatPlan
                 foreach (FloatPlan other in beside)
                 {
                     float need = m_Reach + other.m_Reach + MathF.Abs(drift - other.m_Drift);
-                    score -= 0.8f * MathF.Max(0, 1 - (Vector2.Distance(home, other.Home) / need));
+                    score -= 5f * MathF.Max(0, 1 - (Vector2.Distance(home, other.Home) / need));
                 }
 
                 if (score > best)

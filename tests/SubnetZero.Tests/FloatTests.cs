@@ -132,6 +132,46 @@ internal static class FloatTests
     }
 
     [Test]
+    public static void FloatingThingsSeldomTouchEachOther()
+    {
+        DecorField field = FieldOf("base:pegelturm");
+        HashSet<(int, int)> touching = [];
+        int moments = 0, sum = 0, most = 0;
+        foreach (float level in new[] { 1.8f, 6.8f, 11.8f, 16.8f, 21.8f })
+        {
+            for (int seconds = 0; seconds < 300; seconds += 15, moments++)
+            {
+                field.Float(level, seconds);
+                int[] rafts = [.. field.Floating.Where(index => field[index].Afloat && field[index].Raft is null && field[index].Center.Y > level - 1)];
+                int now = 0;
+                foreach (int one in rafts)
+                {
+                    foreach (int other in rafts.Where(other => other != one && Vector3.Distance(field[one].Center, field[other].Center) < field[one].Radius + field[other].Radius))
+                    {
+                        if (Corners(field[one]).Any(corner => field[other].Intersect(corner, Vector3.UnitX) == 0))
+                        {
+                            now++;
+                            touching.Add((Math.Min(one, other), Math.Max(one, other)));
+                        }
+                    }
+                }
+
+                (sum, most) = (sum + now, Math.Max(most, now));
+            }
+        }
+
+        Console.WriteLine($"  {(float)sum / moments:0.0} pairs overlap at one moment on average, at most {most}: {string.Join(", ", touching.Select(pair => $"{field[pair.Item1].Type.Id[5..]}+{field[pair.Item2].Type.Id[5..]}"))}");
+        Check.That((float)sum / moments < 1.5f, "only a few of them overlap");
+
+        // A little inside of the box, because touching is no harm.
+        static IEnumerable<Vector3> Corners(DecorPiece piece) =>
+            from x in new[] { -0.4f, 0, 0.4f }
+            from y in new[] { 0.1f, 0.5f, 0.9f }
+            from z in new[] { -0.4f, 0, 0.4f }
+            select piece.Position + Vector3.Transform(new Vector3(x, y, z) * piece.Type.Extent, piece.Rotation);
+    }
+
+    [Test]
     public static void RingsAndBuoysStayInTheirWater()
     {
         foreach ((string id, string type, int least) in new[] { ("base:freibad", "base:swim_ring", 7), ("base:fischerdorf", "base:buoy", 6) })
