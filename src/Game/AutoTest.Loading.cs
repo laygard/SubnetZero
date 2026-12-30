@@ -72,7 +72,8 @@ public sealed partial class AutoTest
                 // Each round is cancelled later than the one before.
                 if (m_CancelRound == m_CancelPoints.Length)
                 {
-                    m_Main.Join(new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, 9), "");
+                    // Nobody is there, or with --join a server that wants the password from --password.
+                    m_Main.Join(System.Net.IPEndPoint.Parse(Argument("--join") ?? "127.0.0.1:9"), "");
                     m_PhaseStart = m_Time;
                     m_LoadingStep = 7;
                     break;
@@ -89,12 +90,29 @@ public sealed partial class AutoTest
                 break;
             case 7 when m_Main.Connecting.HasProblem:
                 Screenshot("problem");
-                GD.Print($"LOADING no answer after {m_Time - m_PhaseStart:0.0} s: {m_Main.Connecting.ShownText}");
+                GD.Print($"LOADING problem after {m_Time - m_PhaseStart:0.0} s: {m_Main.Connecting.ShownText.Replace('\n', ' ')}");
                 m_NextModStep = m_Time + 1;
                 m_LoadingStep++;
                 break;
+            case 8 when m_Time > m_NextModStep && Argument("--password") is string password:
+                foreach (char letter in password)
+                {
+                    Input.ParseInputEvent(new InputEventKey { Keycode = (Key)char.ToUpperInvariant(letter), Unicode = letter, Pressed = true });
+                }
+
+                Press(Key.Enter);
+                m_LoadingStep = 10;
+                break;
             case 8 when m_Time > m_NextModStep:
                 Press(Key.Escape);
+                m_LoadingStep++;
+                break;
+            case 10 when m_Main.Connecting.HasProblem && m_Time > m_NextModStep + 1:
+                Finish(false, m_Main.Connecting.ShownText);
+                m_LoadingStep++;
+                break;
+            case 10 when m_Main.IsPlaying:
+                Finish(true, "joined with the password");
                 m_LoadingStep++;
                 break;
             case 9 when IsBackInMenu():

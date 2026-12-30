@@ -138,10 +138,11 @@ public sealed partial class ConnectScreen : Control
         IReadOnlyList<string> tips = view.Stage == ConnectStage.Mods && view.Share is not null ? ["tip.mods_stay", .. ConnectTips.For(view.Mode)] : ConnectTips.For(view.Mode);
         if (begins || !tips.SequenceEqual(m_Tips))
         {
+            // Somebody may be reading it. If it still fits, it stays until its time is over.
+            int same = begins || m_Tips.Count == 0 ? -1 : tips.ToList().IndexOf(m_Tips[m_Tip % m_Tips.Count]);
+            m_TipLeft = same < 0 ? TipSeconds : m_TipLeft;
+            m_Tip = same >= 0 ? same : (int)(GD.Randi() % (uint)Math.Max(1, tips.Count));
             m_Tips = tips;
-            // A tip that still fits stays until its time is over.
-            m_Tip = begins ? (int)(GD.Randi() % (uint)Math.Max(1, tips.Count)) : 0;
-            m_TipLeft = TipSeconds;
         }
 
         m_View = view;
@@ -230,7 +231,8 @@ public sealed partial class ConnectScreen : Control
         DrawBackground();
         if (m_Logo is not null)
         {
-            DrawTexture(m_Logo, new Vector2(Border, 44));
+            // Half as large as in the menu: here the map counts.
+            DrawTextureRect(m_Logo, new Rect2(new Vector2(Border, 44), m_Logo.GetSize() / 2), false);
         }
 
         float right = Size.X - Border;
@@ -414,7 +416,7 @@ public sealed partial class ConnectScreen : Control
     }
 
     private void DrawProblem(ConnectProblem problem, float bottom) =>
-        DrawTexts(m_View.Server.Length > 0 ? m_View.Server : m_View.Address, problem.Title, problem.Text, bottom - 72, 150);
+        DrawTexts(m_View.Server.Length > 0 ? m_View.Server : m_View.Address, problem.Title.ToUpperInvariant(), problem.Text, bottom - 72, 150);
 
     private void DrawTip()
     {
