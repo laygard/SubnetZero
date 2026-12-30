@@ -97,6 +97,17 @@ public static class ModeSymbol
                 Line((-0.65f, -0.95f), (-0.65f, 0.95f));
                 Fill((-0.6f, -0.9f), (0, -0.75f), (0.85f, -0.9f), (0.65f, -0.4f), (0.85f, 0.1f), (0, 0.22f), (-0.6f, 0.08f));
                 break;
+            case "base:infection":
+                // Three claws around a ring, like the sign for infectious things
+                for (int i = 0; i < 3; i++)
+                {
+                    float angle = (i * Mathf.Tau / 3) - (Mathf.Pi / 2);
+                    canvas.DrawArc(At(Mathf.Cos(angle) * 0.5f, 0.12f + (Mathf.Sin(angle) * 0.5f)), 0.46f * scale, angle + 0.5f, angle + Mathf.Tau - 0.5f, 32, color, line * 1.7f, true);
+                }
+
+                Ring(0, 0.12f, 0.42f);
+                Dot(0, 0.12f, 0.12f);
+                break;
             case "base:range":
                 Ring(0, 0, 0.95f);
                 Ring(0, 0, 0.58f);

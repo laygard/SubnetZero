@@ -31,10 +31,11 @@ The game is not signed, so Windows warns at the first start: **More info**, then
 | **Gun Game** | Every kill brings the next weapon, the last one takes the knife. Alone or in teams. |
 | **King of the Hill** | Hold the hill before it moves on. With bots. |
 | **Capture the Flag** | Steal the flag and get it home in one piece. With bots. |
+| **Infection** | Whoever is hit joins the zombies. The last survivor wins. With bots, best with many players. |
 | **TTT** | Who is the traitor? From 3 players, without bots. |
 | **Prop Hunt** | Hide as a waste bin, a chair or a potted plant. From 2 players, without bots. |
 
-Up to 32 players, including bots. They fill empty places in tactical, deathmatch, gun game, king of the hill and capture the flag. The host can change everything, from the starting money to gravity, or pick a preset such as "Low Gravity", "Night" or "Funny hits", where every hit does something: the victim grows huge, slides as if on ice or talks like a chicken. After a death the kill cam shows how it happened.
+Up to 32 players, including bots. They fill empty places in tactical, deathmatch, gun game, king of the hill, capture the flag and infection. The host can change everything, from the starting money to gravity, or pick a preset such as "Low Gravity", "Night" or "Funny hits", where every hit does something: the victim grows huge, slides as if on ice or talks like a chicken. After a death the kill cam shows how it happened.
 
 ## Eleven maps, all our own
 
@@ -76,7 +77,7 @@ Playing and telling us what is wrong helps most: just open an [issue](https://gi
 
 - [Player guide](docs/SPIELANLEITUNG.md), [Server](docs/SERVER.md), [Guide for mods](docs/MODS.md), [Weapons](docs/WAFFEN.md)
 - [Concept](docs/SubnetZero-Konzept.md), [Build specification](docs/SubnetZero-Bauauftrag.md), [Decisions](docs/ENTSCHEIDUNGEN.md)
-- Test guides: [phase 1](docs/TEST-PHASE-1.md), [phase 2](docs/TEST-PHASE-2.md), [phase 3](docs/TEST-PHASE-3.md), [phase 4](docs/TEST-PHASE-4.md), [phase 5](docs/TEST-PHASE-5.md), [phase 6](docs/TEST-PHASE-6.md), [phase 7](docs/TEST-PHASE-7.md), [phase 8](docs/TEST-PHASE-8.md), [phase 9](docs/TEST-PHASE-9.md), [phase 11](docs/TEST-PHASE-11.md), [phase 12](docs/TEST-PHASE-12.md), [phase 13](docs/TEST-PHASE-13.md), [phase 15](docs/TEST-PHASE-15.md), [phase 16](docs/TEST-PHASE-16.md), [phase 17](docs/TEST-PHASE-17.md)
+- Test guides: [phase 1](docs/TEST-PHASE-1.md), [phase 2](docs/TEST-PHASE-2.md), [phase 3](docs/TEST-PHASE-3.md), [phase 4](docs/TEST-PHASE-4.md), [phase 5](docs/TEST-PHASE-5.md), [phase 6](docs/TEST-PHASE-6.md), [phase 7](docs/TEST-PHASE-7.md), [phase 8](docs/TEST-PHASE-8.md), [phase 9](docs/TEST-PHASE-9.md), [phase 11](docs/TEST-PHASE-11.md), [phase 12](docs/TEST-PHASE-12.md), [phase 13](docs/TEST-PHASE-13.md), [phase 15](docs/TEST-PHASE-15.md), [phase 16](docs/TEST-PHASE-16.md), [phase 17](docs/TEST-PHASE-17.md), [phase 18](docs/TEST-PHASE-18.md)
 
 </details>
 

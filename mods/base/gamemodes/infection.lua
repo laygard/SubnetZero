@@ -311,6 +311,8 @@ game.on("PlayerSpawn", function(event)
     local place = player.data.rise
     player.data.rise = nil
     if place and live() then player:set_position(place) end
+    if player.data.turned then player:notice("infection.first") end
+    player.data.turned = nil
 end)
 
 game.on("PlayerDamage", function(event)
@@ -326,7 +328,7 @@ end)
 game.on("PlayerDeath", function(event)
     local victim, killer = event.victim, event.killer
     if not live() or is_zombie(victim) then return end
-    victim.data.zombie = true
+    victim.data.zombie, victim.data.turned = true, true
     if killer and is_zombie(killer) and killer ~= victim then
         -- Gets up again where it happened, unless there may be no room to stand.
         if victim:on_ground() and not victim:crouching() then victim.data.rise = victim:position() end

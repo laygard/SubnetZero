@@ -22,7 +22,7 @@ internal static class KillCamTests
         foreach (GameModeInfo mode in content.Modes.Values)
         {
             Check.That(!KillCamRules.WhilePlaying(mode, KillCamRules.Off) && !KillCamRules.AtTheEnd(mode, KillCamRules.Off), $"{mode.Id} off");
-            Check.That(KillCamRules.WhilePlaying(mode, KillCamRules.AsMode) == mode.Respawn, $"{mode.Id}: only where everybody comes back at once");
+            Check.That(KillCamRules.WhilePlaying(mode, KillCamRules.AsMode) == (mode.Respawn && mode.KillCam != KillCamUse.RoundEnd), $"{mode.Id}: only where everybody comes back at once");
         }
 
         Check.That(KillCamRules.WhilePlaying(content.Modes["base:tactical"], KillCamRules.Always), "the host may allow it for the tactical mode");

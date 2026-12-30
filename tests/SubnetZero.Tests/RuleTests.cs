@@ -93,7 +93,7 @@ internal static class RuleTests
         a.Client.WantedPrimary = a.Client.Weapons.NumberOf("base:rifle_heavy");
         match.Run(0.4);
         Check.That(a.Client.State.Primary.IsEmpty && a.Client.State.ActiveSlot == 2, "no rifle, pistol in the hands");
-        Check.That(a.Client.BannedWeapons.Count == pistols.BannedWeapons.Count, "the client knows what is not allowed");
+        Check.That(a.Client.BannedWeapons.Count(number => !a.Client.Weapons[number].Reserved) == pistols.BannedWeapons.Count, "the client knows what is not allowed");
     }
 
     [Test]

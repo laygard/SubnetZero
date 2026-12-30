@@ -279,6 +279,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
                     "fun" => PlanFun,
                     "ttt" => PlanTtt,
                     "prophunt" => PlanPropHunt,
+                    "infection" => PlanInfection,
                     "hill" => PlanHill,
                     "flag" => PlanFlag,
                     "effects" => PlanEffects,
@@ -375,7 +376,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
     /// <summary>The pages with pictures, before a match is running.</summary>
     private void PlanMenus(Action<string> screenshot)
     {
-        if (role != "tour" || isShort)
+        if ((role is not ("tour" or "infection")) || isShort)
         {
             return;
         }
@@ -388,6 +389,13 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
                 main.Menu.Mark(marked);
             }));
             m_MenuSteps.Enqueue((0.5, () => screenshot(name)));
+        }
+
+        if (role == "infection")
+        {
+            Show("menu-modes", main.ShowModes, main.Content.Modes.Keys.ToList().IndexOf("base:infection") + 1);
+            Show("menu-settings", main.ShowHostSettings, 1);
+            return;
         }
 
         Show("menu-main", main.ShowMainMenu, 2);

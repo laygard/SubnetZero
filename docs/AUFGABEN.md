@@ -75,6 +75,7 @@ Stand der Liste des Besitzers. **Ursache** ist im Code geprüft.
 | Blut bis extrem | Gebaut | Grafik |
 | Hülsen bleiben liegen | Gebaut, Dauer einstellbar | Grafik |
 | Capture the Flag | Gebaut | Regeln |
+| Infektion: Getroffene werden Zombies, der letzte Überlebende gewinnt | Gebaut, mit eigenen Figuren, Klauen und Klängen | Regeln |
 | Power-ups und Flüche | Gebaut: Regel „Power-ups und Flüche“ und Voreinstellung | Regeln |
 | Verrückte Treffer: wenig Schaden, lustige Effekte | Gebaut: Regel und Voreinstellung | Regeln |
 | Kill-Cam und Schild | Gebaut | Regeln |
