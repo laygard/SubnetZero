@@ -880,7 +880,7 @@
     {"type": "base:trash_bin", "position": [-3.06, 0.0, 14.8], "yaw": 85},
     {"type": "base:carton", "position": [-2.98, 0.0, 15.44], "yaw": 110},
     {"type": "base:bottle", "position": [-3.4, 0.0, 15.23], "yaw": 84},
-    {"type": "base:cable_drum", "position": [-0.04, 0.0, -19.32], "yaw": 175, "sink": 0.006},
+    {"type": "base:cable_drum", "position": [-0.04, 0.0, -19.32], "yaw": 175},
     {"type": "base:canister", "position": [0.82, 0.0, -19.62], "yaw": 157},
     {"type": "base:toolbox", "position": [2.99, 0.0, -19.67], "yaw": 179},
     {"type": "base:oil_can", "position": [2.59, 0.0, -19.7], "yaw": -132},
