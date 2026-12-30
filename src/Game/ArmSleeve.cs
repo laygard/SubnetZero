@@ -6,8 +6,8 @@ using Godot;
 namespace SubnetZero.Game;
 
 /// <summary>
-/// The models of the own arms end behind the elbow, which nobody sees while a weapon is held still. Blows and throws would show the open end,
-/// so a plain sleeve in the same color goes on from there.
+/// Arms of older mods end behind the elbow, which nobody sees while a weapon is held still. Blows and throws would show the open end,
+/// so a plain sleeve in the same color goes on from there. Arms with joints get a real one, see <see cref="ArmMesh"/>.
 /// </summary>
 public static class ArmSleeve
 {
@@ -47,7 +47,7 @@ public static class ArmSleeve
         });
     }
 
-    /// <summary>The upper arm of an arm with joints. It hangs between the elbow and the shoulder, see <see cref="OwnArms"/>.</summary>
+    /// <summary>A plain upper arm for models with joints that <see cref="ArmMesh"/> cannot continue. It hangs between the elbow and the shoulder, see <see cref="OwnArms"/>.</summary>
     /// <param name="wrist">Both in the rest pose.</param>
     public static MeshInstance3D? UpperArm(MeshInstance3D shown, Vector3 wrist, Vector3 elbow, float length)
     {
