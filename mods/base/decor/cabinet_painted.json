@@ -1,0 +1,8 @@
+{
+  "id": "base:cabinet_painted",
+  "nameKey": "prop.cabinet_painted",
+  "model": "assets/props/cabinet_painted.glb",
+  "size": [1.015, 1.005, 0.524],
+  "health": 100,
+  "material": "wood"
+}

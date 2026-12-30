@@ -92,6 +92,24 @@ internal static class PaneTests
     }
 
     [Test]
+    public static void ABlastAroundTheCornerOnlyCracksAWindow()
+    {
+        using var match = new TestMatch(new GameSettings { MapId = "base:wadi", SpawnProtectionSeconds = 0 });
+        TestPlayer player = match.Join("A");
+        GameMap map = player.Client.Map;
+        int index = Enumerable.Range(0, map.Panes.Count).First(i => !map.Panes[i].IsClear && !map.IsOutside(map.Panes[i].Center));
+        MapPane pane = map.Panes[index];
+        // On the other side of its wall
+        Vector3 behind = pane.Center - (pane.Normal * 1.5f) - new Vector3(0, 0.15f, 0);
+        for (int i = 0; i < 2; i++)
+        {
+            match.Server.Explode(behind, 8.5f, 98, null);
+            match.Run(0.3);
+            Check.That(player.Client.Panes[index] == PaneStage.Cracked, $"only cracks after blast {i + 1}: {player.Client.Panes[index]}");
+        }
+    }
+
+    [Test]
     public static void ABulletBreaksAWindow()
     {
         using var match = new TestMatch(new GameSettings { MapId = "base:wadi", SpawnProtectionSeconds = 0 });

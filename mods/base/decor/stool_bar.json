@@ -1,0 +1,8 @@
+{
+  "id": "base:stool_bar",
+  "nameKey": "prop.stool_bar",
+  "model": "assets/props/stool_bar.glb",
+  "size": [0.301, 0.75, 0.303],
+  "health": 50,
+  "material": "metal"
+}

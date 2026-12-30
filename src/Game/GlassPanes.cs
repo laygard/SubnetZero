@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Godot;
 using SubnetZero.Core;
 using Flat = System.Numerics.Vector2;
@@ -40,12 +41,17 @@ public sealed partial class GlassPanes : Node3D
     private readonly List<GlassFracture>?[] m_Hits;
     private readonly List<Heap> m_Heaps = [];
     private readonly Ground m_Ground;
+    private readonly Queue<Task<Cloud?>> m_Flying = [];
     private readonly Queue<(int Index, PaneStage Stage, Flat Place, Vector3 Direction)> m_Waiting = [];
+    private Task m_Last = Task.CompletedTask;
     private PaneField? m_Field;
     private int m_Version;
 
     /// <summary>For pictures: all shards that fly stop at this second.</summary>
     public static float? FixedAge { get; set; }
+
+    /// <summary>All shards of one sheet, calculated beside the pictures.</summary>
+    private sealed record Cloud(Func<Material, ArrayMesh> Shards, Vector3 Start, Vector3 Ground, float Seconds, long Since);
 
     private sealed class Heap(MeshInstance3D node, ShaderMaterial material, Vector3 middle, float seconds)
     {
@@ -124,6 +130,7 @@ public sealed partial class GlassPanes : Node3D
             m_Heaps.ForEach(heap => heap.Node.QueueFree());
             m_Heaps.Clear();
             m_Waiting.Clear();
+            m_Flying.Clear();
         }
 
         HashSet<int> waiting = [.. m_Waiting.Select(blow => blow.Index)];
@@ -171,7 +178,12 @@ public sealed partial class GlassPanes : Node3D
     /// <summary>The window of a car: toughened glass that falls into thousands of crumbs.</summary>
     public void Crumble(MapPane pane, Vector3 direction)
     {
-        var random = new Random(m_Heaps.Count + 7);
+        var random = new Random(m_Heaps.Count + m_Flying.Count + 7);
+        Throw(pane, () => CrumbsOf(pane, random), Flat.Zero, direction, random, 0.6f);
+    }
+
+    private static List<Flat[]> CrumbsOf(MapPane pane, Random random)
+    {
         float size = MathF.Max(0.026f, MathF.Sqrt(pane.Area / 420));
         List<Flat[]> crumbs = [];
         for (float x = -pane.HalfSize.X + (size / 2); x < pane.HalfSize.X; x += size)
@@ -184,7 +196,7 @@ public sealed partial class GlassPanes : Node3D
             }
         }
 
-        Throw(pane, crumbs, Flat.Zero, direction, random, 0.6f);
+        return crumbs;
     }
 
     public override void _Process(double delta)
@@ -193,6 +205,24 @@ public sealed partial class GlassPanes : Node3D
         while (m_Waiting.TryDequeue(out (int Index, PaneStage Stage, Flat Place, Vector3 Direction) blow))
         {
             Strike(blow.Index, blow.Stage, blow.Place, blow.Direction);
+            if (System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds > StrikeMilliseconds)
+            {
+                break;
+            }
+        }
+
+        while (m_Flying.TryPeek(out Task<Cloud?>? next) && next.IsCompleted)
+        {
+            m_Flying.Dequeue();
+            if (next.IsFaulted)
+            {
+                GD.PushWarning($"Glass: {next.Exception?.InnerException?.Message}");
+            }
+            else if (next.Result is Cloud cloud)
+            {
+                Show(cloud);
+            }
+
             if (System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds > StrikeMilliseconds)
             {
                 break;
@@ -242,7 +272,7 @@ public sealed partial class GlassPanes : Node3D
         shards.SetShaderParameter("age", 0);
         var result = new Node3D { Scale = Vector3.One * 0.002f };
         ArrayMesh[] meshes = [.. m_Paints.Select(paint => paint.Material).OfType<Material>().Distinct().Select(material => GlassShapes.Cracked(pane, [hit], material, Colors.White, RoomOf(pane, material.ResourceName))), GlassShapes.Broken(pane, hit, RoomOf(pane, null)),
-            GlassShapes.Flying([new(Vector3.Zero, [new(0, 0), new(1, 0), new(0, 1)], Vector3.Zero, 0, 1, Vector3.Up, 0)], Basis.Identity, shards)];
+            GlassShapes.Flying([new(Vector3.Zero, [new(0, 0), new(1, 0), new(0, 1)], Vector3.Zero, 0, 1, Vector3.Up, 0)], Basis.Identity)(shards)];
         foreach (ArrayMesh mesh in meshes)
         {
             result.AddChild(new MeshInstance3D { Mesh = mesh, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
@@ -311,13 +341,31 @@ public sealed partial class GlassPanes : Node3D
     {
         MapPane pane = m_Panes[index];
         var random = new Random(index);
-        IEnumerable<Flat[]> shards = hit.Shards(ShardLength);
+        int most = IsFar(pane) ? MaxShards / 3 : MaxShards;
         // On a wall one part falls into the room behind it.
-        shards = shards.Where(_ => pane.IsClear || random.NextSingle() < 0.7f).OrderByDescending(GlassFracture.AreaOf).Take(IsFar(pane) ? MaxShards / 3 : MaxShards);
-        Throw(pane, [.. shards], hit.Hit, direction, random, 0);
+        Throw(pane, () => [.. hit.Shards(ShardLength).Where(_ => pane.IsClear || random.NextSingle() < 0.7f).OrderByDescending(GlassFracture.AreaOf).Take(most)], hit.Hit, direction, random, 0);
     }
 
-    private void Throw(MapPane pane, List<Flat[]> shards, Flat hit, Vector3 direction, Random random, float spray)
+    /// <summary>
+    /// Every shard looks for its place on the ground. For the windows of a car this takes longer than a picture may, so it runs
+    /// beside the game, one sheet after the other.
+    /// </summary>
+    private void Throw(MapPane pane, Func<List<Flat[]>> shards, Flat hit, Vector3 direction, Random random, float spray)
+    {
+        long since = System.Diagnostics.Stopwatch.GetTimestamp();
+        Task<Cloud?> work = m_Last.ContinueWith(_ => CloudOf(pane, shards(), hit, direction, random, spray, since), TaskScheduler.Default);
+        m_Flying.Enqueue(work);
+        m_Last = work;
+    }
+
+    /// <summary>The engine must not disappear while something is still being calculated.</summary>
+    public override void _ExitTree()
+    {
+        m_Flying.Clear();
+        Task.WaitAny([m_Last], 1000);
+    }
+
+    private Cloud? CloudOf(MapPane pane, List<Flat[]> shards, Flat hit, Vector3 direction, Random random, float spray, long since)
     {
         Transform3D place = PlaceOf(pane);
         Vector3 normal = place.Basis.Z;
@@ -352,21 +400,28 @@ public sealed partial class GlassPanes : Node3D
 
         if (flights.Count == 0)
         {
-            return;
+            return null;
         }
 
-        ShaderMaterial material = GlassMaterials.CreateShards();
-        material.SetShaderParameter("age", 0);
         Vector3 ground = flights.Aggregate(Vector3.Zero, (sum, flight) => sum + flight.Middle + (flight.Speed * flight.Seconds) + (Vector3.Down * 4.905f * flight.Seconds * flight.Seconds)) / flights.Count;
+        return new Cloud(GlassShapes.Flying(flights, place.Basis), place.Origin, ground, longest, since);
+    }
+
+    private void Show(Cloud cloud)
+    {
+        ShaderMaterial material = GlassMaterials.CreateShards();
+        // They have been falling since the hit.
+        float age = FixedAge ?? (float)System.Diagnostics.Stopwatch.GetElapsedTime(cloud.Since).TotalSeconds;
+        material.SetShaderParameter("age", age);
         var node = new MeshInstance3D
         {
-            Mesh = GlassShapes.Flying(flights, place.Basis, material),
-            CustomAabb = new Godot.Aabb(place.Origin, Vector3.Zero).Expand(ground).Grow(4),
+            Mesh = cloud.Shards(material),
+            CustomAabb = new Godot.Aabb(cloud.Start, Vector3.Zero).Expand(cloud.Ground).Grow(4),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             VisibilityRangeEnd = HeapDistance,
         };
         AddChild(node);
-        m_Heaps.Add(new Heap(node, material, ground, longest));
+        m_Heaps.Add(new Heap(node, material, cloud.Ground, cloud.Seconds) { Age = age });
         if (m_Heaps.Count > MaxHeaps)
         {
             m_Heaps[0].Node.QueueFree();

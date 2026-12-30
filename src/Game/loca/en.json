@@ -628,6 +628,7 @@
   "connect.mods_loaded": "{0} MB loaded",
   "connect.map": "Map",
   "connect.building": "Building the map",
+  "connect.preparing": "Preparing graphics, just a moment",
   "connect.percent": "{0} %",
   "connect.tip": "TIP",
   "connect.cancel": "Cancel",

@@ -1,0 +1,8 @@
+{
+  "id": "base:metal_shelf",
+  "nameKey": "prop.metal_shelf",
+  "model": "assets/props/metal_shelf.glb",
+  "size": [0.915, 1.9, 0.6],
+  "health": 80,
+  "material": "metal"
+}

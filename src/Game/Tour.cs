@@ -42,6 +42,9 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("tractor", new(-23.6f, 1.8f, -25.6f), new(-26.9f, 0.8f, -28.3f)),
             ("lorry", new(32.6f, 1.65f, -11.4f), new(37.2f, 1.2f, -16.6f)),
             ("lorry-back", new(34.2f, 1.65f, -24), new(37.4f, 1.2f, -17.4f)),
+            ("teahouse", new(12.9f, 1.65f, 8), new(17.6f, 0.9f, 3.6f)),
+            ("pottery", new(1, 0.65f, 23.6f), new(5, -0.4f, 19)),
+            ("stable", new(7, 1.65f, -9), new(4.6f, 0.9f, -19)),
             ("mill", new(-20.4f, 1.65f, 1.7f), new(-15.5f, 1.1f, 6)),
             ("mill-loom", new(-12.7f, 1.65f, 2.2f), new(-17, 1, 6)),
             ("mill-door", new(-15.6f, 1.65f, 12.2f), new(-14, 1.2f, 6)),
@@ -57,6 +60,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("terrace", new(9.4f, 2.85f, 17.2f), new(15, 2.2f, 8)),
             ("courtyard", new(20, 1.65f, -15.4f), new(10, 1.3f, -25)),
             ("cellar", new(-22.8f, -0.15f, -23.2f), new(-12, -0.7f, -24)),
+            ("cellar-shelf", new(-17.2f, -0.15f, -22.2f), new(-13.4f, -1.2f, -26.4f)),
             ("road", new(-31, 1.65f, 4), new(-42, 1, -4)),
             ("wreck", new(-36.6f, 1.75f, -20.6f), new(-33, 0.6f, -23.6f)),
             ("moped", new(-8.4f, 1.45f, 3.2f), new(-6.6f, 0.5f, 5.1f)),
@@ -75,6 +79,10 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("control", new(-14.6f, 16.65f, -7.4f), new(-6, 16, -15)),
             ("crane", new(-8.8f, 21.65f, 5.2f), new(3, 21.6f, -3)),
             ("roof", new(15.4f, 26.65f, 14), new(-3, 27, -3)),
+            ("workshop", new(9.1f, 6.65f, -10.4f), new(14.6f, 5.7f, -16.4f)),
+            ("laboratory", new(-9.2f, 11.65f, -9.6f), new(-15.4f, 10.7f, -16)),
+            ("office", new(9.1f, 16.65f, -9.4f), new(15.2f, 15.7f, -16)),
+            ("quarters", new(-9.3f, 21.65f, -13), new(-15.4f, 20.7f, -15)),
         ],
         ["freight_yard"] =
         [
@@ -85,6 +93,8 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("store", new(-17.6f, 1.65f, -18.4f), new(-33, 2, -7)),
             ("packing", new(-34.4f, 1.65f, 19), new(-20, 2.2f, 14)),
             ("signalbox", new(0.8f, 4.45f, 4), new(-7, 3.8f, -9)),
+            ("office", new(13, 1.65f, -7.6f), new(17.4f, 0.9f, -0.6f)),
+            ("break-room", new(17.6f, 1.65f, -10), new(14, 0.8f, -17)),
             ("street", new(-20, 5.5f, -31), new(-18, 2, -50)),
         ],
         ["borgo"] =
@@ -92,9 +102,13 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("overview", new(30, 28, 46), new(-3, 0, -2)),
             ("church", new(-20, 4.85f, -6.4f), new(-31, 6.4f, -17)),
             ("market", new(-29.6f, 1.65f, 25), new(-29, 4, 8)),
+            ("stall", new(-29.8f, 1.6f, 21.6f), new(-27.8f, 1.1f, 20)),
             ("well", new(-3.6f, 3.25f, 3.2f), new(5, 3, -6)),
             ("palace", new(16.4f, 3.25f, 0.6f), new(28, 3.6f, -16)),
             ("cellar", new(22.6f, 1.65f, 10.8f), new(31.4f, 1, 4.6f)),
+            ("cellar-rack", new(29.8f, 1.65f, 9.6f), new(24.6f, 1, 11.4f)),
+            ("parlour", new(23.6f, 6.45f, 12.6f), new(29.6f, 5.7f, 6.6f)),
+            ("parlour-corner", new(27.4f, 6.45f, 5.4f), new(32.6f, 5.6f, 9.4f)),
             ("valley", new(6, 1.65f, 23), new(-18, 1, 36)),
         ],
         ["power_plant"] =
@@ -125,7 +139,8 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("overview", new(16, 11, 22), new(-3, 0, -4)),
             ("gate", new(0, 1.65f, 6), new(0, 2.4f, -24)),
             ("road", new(8, 5.5f, -19), new(17, 0.8f, -36)),
-            ("fence", new(18, 2.6f, 21), new(24, 1.2f, 25)),
+            ("fence", new(20.5f, 1.65f, 5), new(25, 1.1f, 1)),
+            ("tarp", new(2.5f, 1.65f, 20.5f), new(1.2f, 1.1f, 25)),
             ("yard", new(-13, 1.65f, 12), new(4, 1.2f, -6)),
             ("wall", new(5.5f, 1.65f, 9), new(-2, 1.2f, 1)),
             ("rails", new(14, 1.65f, 14), new(-6, 0.6f, 20)),
@@ -155,6 +170,12 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("stairs-below", new(-0.9f, 3.2f, -6.8f), new(-5.5f, 4.3f, -9.4f)),
             ("stairs-above", new(-7.7f, 4.8f, -6.9f), new(-2, 3.2f, -9.8f)),
             ("stairs-lane", new(0.2f, 3.2f, -3.4f), new(-1.3f, 2.7f, -6.4f)),
+            ("tavern", new(-9.9f, 3.3f, 5.5f), new(-14, 2.4f, 1.6f)),
+            ("tavern-bar", new(-13.6f, 3.2f, 1.2f), new(-9, 2.7f, 3.8f)),
+            ("bakery", new(-11.9f, 4.9f, -18.3f), new(-7, 3.9f, -24)),
+            ("bakery-counter", new(-9.6f, 4.85f, -23.2f), new(-6.6f, 4, -18.6f)),
+            ("shed", new(12.6f, 1.7f, 14.7f), new(7.2f, 0.9f, 10.2f)),
+            ("shed-door", new(6.6f, 1.7f, 10.9f), new(12.5f, 0.9f, 14.6f)),
             ("church", new(9.2f, 4.8f, -21.8f), new(2, 5, -25.2f)),
             ("church-altar", new(0.8f, 4.8f, -21.9f), new(8, 5, -25)),
             ("church-door", new(4.8f, 4.8f, -17.6f), new(5.1f, 5, -24)),
@@ -246,6 +267,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
                     "walls" => PlanWalls,
                     "leftovers" => PlanLeftovers,
                     "glass" => PlanGlass,
+                    "blast" => PlanBlast,
                     "grenades" => PlanGrenades,
                     _ when MapViews.ContainsKey(role) => PlanMap,
                     _ => Plan,
@@ -579,6 +601,9 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
     {
         string wanted = AutoTest.Argument("--views") ?? "all";
         bool Wants(string name) => wanted == "all" || wanted.Split(',').Contains(name);
+        // Without a graphics card every picture takes long
+        bool onlySaved = wanted != "all" && Godot.RenderingServer.GetCurrentRenderingMethod() == "gl_compatibility";
+        Godot.RenderingServer.RenderLoopEnabled = !onlySaved;
         m_Steps.Enqueue((3, () =>
         {
             main.Session!.Hud.Visible = false;
@@ -593,6 +618,19 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
         }));
         foreach ((string name, Godot.Vector3 from, Godot.Vector3 to) in MapViews[role].Where(view => Wants(view.Name)))
         {
+            if (onlySaved)
+            {
+                // Off between the pictures. The first ones after it are not saved, shadows and exposure need them.
+                m_Steps.Enqueue((0.4, () =>
+                {
+                    main.GetViewport().GetCamera3D().LookAtFromPosition(from, to, Godot.Vector3.Up);
+                    Godot.RenderingServer.RenderLoopEnabled = true;
+                }));
+                m_Steps.Enqueue((0.1, () => screenshot(name)));
+                m_Steps.Enqueue((0.1, () => Godot.RenderingServer.RenderLoopEnabled = false));
+                continue;
+            }
+
             m_Steps.Enqueue((1, () => main.GetViewport().GetCamera3D().LookAtFromPosition(from, to, Godot.Vector3.Up)));
             m_Steps.Enqueue((0.3, () => screenshot(name)));
         }

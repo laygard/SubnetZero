@@ -1,0 +1,8 @@
+{
+  "id": "base:broom",
+  "nameKey": "prop.broom",
+  "model": "assets/props/broom.glb",
+  "size": [0.488, 1.445, 0.264],
+  "health": 15,
+  "material": "wood"
+}

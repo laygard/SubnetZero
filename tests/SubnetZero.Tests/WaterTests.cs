@@ -53,13 +53,14 @@ internal static class WaterTests
         GameMap map = GameMap.Parse("test:look", """
             { "boxes": [ { "center": [0, -0.5, 0], "size": [20, 1, 20], "material": "base:floor" }, { "center": [0, 1.5, 0], "size": [20, 3, 0.4], "material": "base:brick" } ],
               "spawns": [ { "position": [5, 0, 5], "yaw": 0 } ], "looks": { "base:brick": "base:brick_photo" },
-              "details": [ { "model": "assets/details/weed_shrub.glb", "position": [2, 0, 2] } ],
+              "details": [ { "model": "assets/details/weed_shrub.glb", "position": [2, 0, 2] }, { "model": "assets/details/site_fence.glb", "position": [4, 0, 2], "lean": 90, "stretch": 1.2 } ],
               "breaches": [ { "kind": "brick", "center": [0, 1.2, 0], "size": [2, 2.4, 0.4] } ] }
             """).WithMaterials(_ => (0, 1));
         GameMap broken = map.WithStages([2]);
         Check.That(broken.Boxes.Count > map.Boxes.Count, "there is a hole");
         Check.That(map.LookOf("base:brick") == "base:brick_photo" && broken.LookOf("base:brick") == "base:brick_photo", "the walls look the same");
-        Check.That(map.Details.Count == 1 && broken.Details.Count == 1, "the small things are still there");
+        Check.That(map.Details.Count == 2 && broken.Details.Count == 2, "the small things are still there");
+        Check.That(map.Details[0] is { Lean: 0, Stretch: 1 } && map.Details[1] is { Lean: > 1.57f and < 1.58f, Stretch: 1.2f }, "one of them leans and is longer");
     }
 
     [Test]

@@ -4,5 +4,5 @@
   "albedo": "assets/textures/cloth_photo_albedo.ktx2",
   "normal": "assets/textures/cloth_photo_normal.ktx2",
   "orm": "assets/textures/cloth_photo_orm.ktx2",
-  "meters": 0.42
+  "meters": 0.9
 }

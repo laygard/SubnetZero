@@ -90,7 +90,7 @@ internal sealed partial class Tour
 
         // The windows of a car
         DecorField things = main.Session!.Client.Decor;
-        foreach (int index in Enumerable.Range(0, things.Count).Where(index => things[index].Type.Outside is not null).Take(1))
+        foreach (int index in Enumerable.Range(0, things.Count).Where(index => things[index].Type.Outside is System.Numerics.Vector3 side && CanSee(things[index].Center, DecorInfo.Turn(side, things[index].Yaw))).Take(1))
         {
             DecorPiece window = things[index];
             System.Numerics.Vector3 way = DecorInfo.Turn(window.Type.Outside!.Value, window.Yaw);
@@ -141,6 +141,8 @@ internal sealed partial class Tour
             Step(0.1, () => Godot.RenderingServer.RenderLoopEnabled = true);
         }
 
+        // From the camera to the window, with nothing else in between
+        bool CanSee(System.Numerics.Vector3 window, System.Numerics.Vector3 way) => map.IsFreeLine(window + (way * 0.3f), (way * 1.7f) + new System.Numerics.Vector3(0.5f, 0.5f, 0.5f));
         float Free(MapPane pane) => map.FirstHit(pane.Center + (pane.Normal * 0.4f), pane.Normal, 8)?.Distance + 0.4f ?? 8;
         float Down(MapPane pane) => map.FirstHit(pane.Center + (pane.Normal * 0.6f), -System.Numerics.Vector3.UnitY, 9)?.Distance ?? 9;
     }

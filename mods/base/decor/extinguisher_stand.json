@@ -1,0 +1,8 @@
+{
+  "id": "base:extinguisher_stand",
+  "nameKey": "prop.extinguisher_stand",
+  "model": "assets/props/extinguisher_stand.glb",
+  "size": [0.28, 0.659, 0.367],
+  "health": 40,
+  "material": "metal"
+}

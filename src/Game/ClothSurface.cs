@@ -23,7 +23,7 @@ public static class ClothSurface
         uniform float scale = 2.0;
         uniform float rough = 1.0;
         // Height of the folds in meters
-        uniform float folds = 0.035;
+        uniform float folds = 0.05;
         // Share of the light that comes out on the other side
         uniform float through = 0.38;
 
@@ -35,54 +35,62 @@ public static class ClothSurface
             facing = normalize(mat3(MODEL_MATRIX) * NORMAL);
         }
 
-        // Along the cloth to the right and up. A slope hangs down along its steepest way.
-        void directions(vec3 n, out vec3 right, out vec3 up) {
-            right = abs(n.y) > 0.995 ? vec3(1.0, 0.0, 0.0) : normalize(cross(vec3(0.0, 1.0, 0.0), n));
-            up = cross(n, right);
-        }
-
         // Folds run downwards, so they are long in that direction. Large and small ones lie over each other.
         float fold(vec2 p, float hang) {
-            vec2 longer = mix(vec2(0.42), vec2(0.62, 0.1), hang);
+            vec2 longer = mix(vec2(0.42), vec2(0.62, 0.09), hang);
             return texture(stain_map, p * longer).r * 0.7 + texture(stain_map, p * longer * 2.7 + 0.37).g * 0.3;
+        }
+
+        // Everything the cloth looks like from one of the three axes. Bent cloth mixes them. With directions taken from its soft normals
+        // instead, the pattern would be turned from one corner to the next and look like the grain of wood.
+        void look(vec2 p, float hang, vec3 across, vec3 upwards, float share, inout vec3 weave, inout vec3 bend, inout vec2 dirt, inout float shine) {
+            if (share < 0.02) {
+                return;
+            }
+            const float gap = 0.03;
+            float level = fold(p, hang);
+            vec2 slope = vec2(fold(p + vec2(gap, 0.0), hang) - level, fold(p + vec2(0.0, gap), hang) - level) * folds / gap * 4.0;
+            vec2 uv = vec2(p.x, -p.y) * scale;
+            vec2 fine = texture(normal_map, uv).rg * 2.0 - 1.0;
+            vec2 both = fine - slope;
+            weave += texture(albedo_map, uv).rgb * share;
+            bend += (across * both.x + upwards * both.y) * share;
+            dirt += vec2(level, texture(stain_map, p * vec2(0.31, 0.23) + 0.61).g) * share;
+            shine += texture(orm_map, uv).g * share;
         }
 
         void fragment() {
             vec3 out_side = normalize(facing);
-            vec3 right;
-            vec3 up;
-            directions(out_side, right, up);
-            // The large axis of the surface decides, so the weave of a bent cloth does not swim.
-            vec3 side = abs(out_side);
-            vec2 flat_place = side.y > max(side.x, side.z) ? place.xz : side.x > side.z ? place.zy : place.xy;
-            vec2 uv = flat_place * scale;
-            vec3 weave = texture(albedo_map, uv).rgb;
+            vec3 share = pow(abs(out_side), vec3(6.0));
+            share /= share.x + share.y + share.z;
+            share = max(share - 0.02, vec3(0.0));
+            share /= share.x + share.y + share.z;
+            share *= step(vec3(0.02), share);
+            share /= share.x + share.y + share.z;
+            vec3 weave = vec3(0.0);
+            vec3 bend = vec3(0.0);
+            vec2 dirt = vec2(0.0);
+            float shine = 0.0;
+            look(place.zy, 1.0, vec3(0.0, 0.0, 1.0), vec3(0.0, 1.0, 0.0), share.x, weave, bend, dirt, shine);
+            look(place.xz, 0.0, vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, 1.0), share.y, weave, bend, dirt, shine);
+            look(place.xy, 1.0, vec3(1.0, 0.0, 0.0), vec3(0.0, 1.0, 0.0), share.z, weave, bend, dirt, shine);
             vec3 average = textureLod(albedo_map, vec2(0.5), 20.0).rgb;
-            vec3 fine = texture(normal_map, uv).rgb * 2.0 - 1.0;
-
-            float hang = 1.0 - smoothstep(0.5, 0.95, side.y);
-            vec2 p = vec2(dot(place, right), dot(place, up));
-            const float gap = 0.03;
-            float level = fold(p, hang);
-            vec2 slope = vec2(fold(p + vec2(gap, 0.0), hang) - level, fold(p + vec2(0.0, gap), hang) - level) * folds / gap * 4.0;
-            vec2 bend = fine.xy * 0.7 - slope;
 
             // Sun and rain take the color in some places, dust settles in others.
             float worn = texture(stain_map, place.xz * 0.17 + place.y * 0.11).b;
-            float dust = texture(stain_map, vec2(p.x * 0.31, p.y * 0.23) + 0.61).g;
-            vec3 color = COLOR.rgb * weave / max(average, vec3(0.02));
+            vec3 color = COLOR.rgb * pow(weave / max(average, vec3(0.02)), vec3(1.7));
             float grey = dot(color, vec3(0.2126, 0.7152, 0.0722));
             color = mix(color, vec3(grey), 0.2 * smoothstep(0.7, 1.0, worn));
-            color *= mix(vec3(0.86, 0.83, 0.78), vec3(1.05), smoothstep(0.62, 0.92, dust));
+            color *= mix(vec3(0.86, 0.83, 0.78), vec3(1.05), smoothstep(0.62, 0.92, dirt.y));
             // Between the folds it is a little darker.
-            color *= mix(0.9, 1.05, smoothstep(0.65, 0.95, level));
+            color *= mix(0.9, 1.05, smoothstep(0.65, 0.95, dirt.x));
 
             float way = FRONT_FACING ? 1.0 : -1.0;
-            vec3 bent = normalize(out_side * way + right * bend.x + up * bend.y);
+            vec3 bent = normalize(out_side * way + bend - out_side * dot(bend, out_side));
             ALBEDO = color;
             NORMAL = normalize((VIEW_MATRIX * vec4(bent, 0.0)).xyz);
             BACKLIGHT = color * through;
-            ROUGHNESS = clamp(texture(orm_map, uv).g * rough, 0.5, 1.0);
+            ROUGHNESS = clamp(shine * rough, 0.5, 1.0);
             SPECULAR = 0.2;
         }
         """;

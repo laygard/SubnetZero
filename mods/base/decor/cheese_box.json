@@ -1,0 +1,8 @@
+{
+  "id": "base:cheese_box",
+  "nameKey": "prop.cheese_box",
+  "model": "assets/props/cheese_box.glb",
+  "size": [0.24, 0.066, 0.107],
+  "health": 15,
+  "material": "wood"
+}

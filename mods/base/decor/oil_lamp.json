@@ -1,0 +1,8 @@
+{
+  "id": "base:oil_lamp",
+  "nameKey": "prop.oil_lamp",
+  "model": "assets/props/oil_lamp.glb",
+  "size": [0.176, 0.414, 0.176],
+  "health": 15,
+  "material": "ceramic"
+}

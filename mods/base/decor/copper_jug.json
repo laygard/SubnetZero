@@ -1,0 +1,8 @@
+{
+  "id": "base:copper_jug",
+  "nameKey": "prop.copper_jug",
+  "model": "assets/props/copper_jug.glb",
+  "size": [0.21, 0.529, 0.21],
+  "health": 20,
+  "material": "metal"
+}

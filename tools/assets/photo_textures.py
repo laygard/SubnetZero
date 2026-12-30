@@ -59,7 +59,7 @@ SURFACES = {
     "planks_photo": ("raw_plank_wall", "wood", 0.8, 0.8, 0.9, 0),
 }
 # Light stones in the dark would glitter while walking: how much of what is brighter than the average stays, and how much of the relief
-CALM = {"asphalt_photo": (0.35, 0.65), "asphalt_old_photo": (0.6, 0.8), "ballast_photo": (0.6, 1.0)}
+CALM = {"dry_ground_photo": (0.5, 0.65), "asphalt_photo": (0.35, 0.65), "asphalt_old_photo": (0.6, 0.8), "ballast_photo": (0.6, 1.0)}
 # So smooth or so far away that half the size of the normals shows the same
 SMOOTH = ("cladding_photo", "metal_photo", "floor_photo", "floor_old_photo", "plaster_photo", "concrete_photo", "concrete_old_photo", "roof_tiles_photo", "rock_photo")
 RELIEF = ("brick_photo", "setts_photo", "roof_tiles_photo", "rubble_photo", "paving_photo", "ballast_photo")
