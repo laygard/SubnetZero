@@ -390,7 +390,7 @@ ENGRAVED = {
     "pistol_silenced": ("OWLET 9", "9 MM"), "pistol_auto": ("HORNET 9", "9 MM"), "shotgun_pump": ("BEAVER 12", "CAL 12"), "shotgun_sawed": ("FERRET 12", "CAL 12"),
     "shotgun_semi": ("MARTEN 12", "CAL 12"), "shotgun_auto": ("GLUTTON 12", "CAL 12"), "smg_compact": ("WASP 9", "9 MM"), "smg_cheap": ("MIDGE 45", "CAL .45"),
     "smg_fast": ("DRAGONFLY 10", "10 MM"), "smg_silenced": ("MOTH 9", "9 MM"), "smg_large": ("LOCUST 9", "9 MM"), "smg_piercing": ("STINGRAY 5", "5 MM"),
-    "rifle_allround": ("KESTREL R5", "5.6 MM"), "rifle_heavy": ("BOAR R7", "7.6 MM"), "rifle_budget": ("OWL A1", "5.6 MM"), "rifle_budget_b": ("JACKDAW B2", "5.6 MM"),
+    "rifle_allround": ("KESTREL R5", "5.6 MM"), "rifle_heavy": ("BOAR R7", "7.6 MM"), "rifle_heavy_scoped": ("LYNX R8", "7.6 MM"), "rifle_budget": ("OWL A1", "5.6 MM"), "rifle_budget_b": ("JACKDAW B2", "5.6 MM"),
     "rifle_burst": ("CRANE B3", "7.6 MM"), "rifle_silenced": ("NIGHTJAR S4", "7.6 MM"), "rifle_scoped": ("SPARROWHAWK V8", "5.6 MM"), "sniper_light": ("HERON 30", "7.6 MM"),
     "sniper_heavy": ("HORIZON 50", "12.7 MM"), "sniper_auto": ("GOSHAWK A2", "7.6 MM"), "sniper_auto_b": ("BUZZARD D8", "7.6 MM"), "sniper_lever": ("OCELOT 38", "CAL .38"),
     "mg_light": ("HAMSTER L5", "5.6 MM"), "mg_medium": ("WALRUS M6", "7.6 MM"), "mg_heavy": ("BUFFALO X9", "7.6 MM"),

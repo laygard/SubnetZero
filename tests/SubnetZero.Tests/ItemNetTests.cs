@@ -26,7 +26,7 @@ internal static class ItemNetTests
         a.Client.Buy("base:knife");
         a.Client.Buy("nonsense");
         match.Run(0.3);
-        Check.That(a.Client.Own is { Money: 1300, Armor: 100, Helmet: true } && Holds(a) == "base:rifle_allround", $"{a.Client.Own}, {Holds(a)}");
+        Check.That(a.Client.Own is { Money: 1100, Armor: 100, Helmet: true } && Holds(a) == "base:rifle_allround", $"{a.Client.Own}, {Holds(a)}");
         List<string> notices = Notices(a);
         Check.That(notices.SequenceEqual(["shop.owned", "shop.no_money"]), string.Join(", ", notices));
         Check.That(match.Log.Count == 0, string.Join("\n", match.Log));

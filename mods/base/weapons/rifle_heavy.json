@@ -6,7 +6,7 @@
   "slot": 1,
   "side": "attackers",
   "menuPosition": 4,
-  "price": 2900,
+  "price": 2700,
   "armorPenetration": 0.8,
   "damage": 36,
   "headMultiplier": 4,
@@ -24,7 +24,7 @@
   "spreadStanding": 0.25,
   "spreadRunning": 3,
   "spreadInAir": 8,
-  "aim": {"eye": 0.1},
+  "aim": {"eye": 0.3},
   "recoilRecoveryPerSecond": 7.5,
   "recoil": [
     [0, 0],

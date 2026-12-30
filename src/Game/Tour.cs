@@ -755,7 +755,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
         });
         foreach (string name in new[]
         {
-            "pistol_silenced", "pistol_auto", "shotgun_semi", "shotgun_auto", "smg_silenced", "smg_large", "smg_piercing", "rifle_budget_b", "rifle_silenced", "rifle_scoped", "sniper_lever", "sniper_auto_b", "mg_heavy",
+            "pistol_silenced", "pistol_auto", "shotgun_semi", "shotgun_auto", "smg_silenced", "smg_large", "smg_piercing", "rifle_budget_b", "rifle_silenced", "rifle_scoped", "rifle_heavy_scoped", "sniper_lever", "sniper_auto_b", "mg_heavy",
             "crowbar", "axe", "taser", "crossbow", "grenade_launcher", "flamethrower",
         })
         {
