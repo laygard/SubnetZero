@@ -4,5 +4,6 @@
   "model": "assets/props/buoy.glb",
   "size": [0.48, 0.55, 0.48],
   "health": 45,
-  "material": "plastic"
+  "material": "plastic",
+  "floats": 0.42
 }

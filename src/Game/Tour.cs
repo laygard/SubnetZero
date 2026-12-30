@@ -23,6 +23,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
         [
             ("overview", new(24, 17, 24), new(-1, -2, -2)),
             ("pool", new(-11.4f, 1.65f, 8), new(5, 0.2f, -6)),
+            ("rings", new(-0.4f, 1.65f, 3.2f), new(-1.6f, -0.3f, -3)),
             ("kiosk", new(6.5f, 1.65f, 4.4f), new(14, 1.4f, 12)),
             ("street", new(-15, 1.65f, -12.5f), new(-23, 1.2f, -25)),
             ("meadow", new(2, 1.65f, 14), new(6, 1.2f, 30)),
@@ -181,6 +182,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("chickens", new(9.5f, 4.7f, -12), new(19, 3.1f, -14.6f)),
             ("beach", new(25, 1.65f, 9), new(36, 1, 12.5f)),
             ("cars", new(-25.6f, 1.75f, 12.6f), new(-30.2f, 0.7f, 11.6f)),
+            ("buoys", new(-18.5f, 1.65f, 16.2f), new(-11, -0.4f, 22)),
             ("van", new(-6.4f, 1.65f, 11.4f), new(-3.4f, 0.9f, 7.3f)),
             ("houses", new(-7, 11, -22), new(-12, 9, -42)),
             ("fence", new(28.6f, 3.2f, -4.2f), new(32.2f, 2.3f, -2)),
@@ -212,6 +214,8 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("water-below", 226, new(-9, 11.2f, 6), new(2, 11.4f, -4)),
             ("water-crane", 366, new(-9, 22.4f, 5.4f), new(3, 21, -3)),
             ("water-roof", 440, new(15.4f, 27.4f, 14), new(-3, 26.4f, -3)),
+            ("float-store", 74, new(-12.9f, 2.5f, -9.6f), new(-17, 1.1f, -11.6f)),
+            ("float-office", 226, new(-12.6f, 13.1f, -11.4f), new(-16.8f, 11.4f, -13.9f)),
         ],
     };
 

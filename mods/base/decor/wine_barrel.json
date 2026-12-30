@@ -4,5 +4,6 @@
   "model": "assets/props/wine_barrel.glb",
   "size": [0.74, 0.877, 0.754],
   "health": 90,
-  "material": "wood"
+  "material": "wood",
+  "floats": 0.45
 }

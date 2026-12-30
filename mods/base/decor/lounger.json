@@ -4,5 +4,6 @@
   "model": "assets/props/lounger.glb",
   "size": [0.62, 0.74, 1.82],
   "health": 60,
-  "material": "plastic"
+  "material": "plastic",
+  "floats": 0.45
 }

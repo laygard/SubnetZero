@@ -552,6 +552,11 @@
     {"position": [3.4, 1.6, -17.2], "yaw": 169}
   ],
   "zones": [],
+  "pools": [
+    {"center": [0, -0.73, -2], "size": [18, 1.14, 8]},
+    {"center": [-5, -0.73, 4.5], "size": [8, 1.14, 5]},
+    {"center": [-9, -0.32, 13.3], "size": [7.2, 0.36, 5.4]}
+  ],
   "decor": [
     {"type": "base:table_small", "position": [19.42, 0, 8.48], "yaw": -174},
     {"type": "base:chair", "position": [18.63, 0, 8.43], "yaw": -101},
@@ -765,6 +770,14 @@
     {"type": "base:crate_plastic", "position": [13.6, 0, 11.2], "yaw": 90},
     {"type": "base:crate_plastic", "position": [13.6, 0.25, 11.2], "yaw": 84},
     {"type": "base:waste_bin", "position": [17.55, 0, 14.5], "yaw": 0},
-    {"type": "base:stool_bar", "position": [12.5, 0, 11.6], "yaw": 0}
+    {"type": "base:stool_bar", "position": [12.5, 0, 11.6], "yaw": 0},
+    {"type": "base:swim_ring", "position": [-3.6, -1.2, -2.4], "yaw": 20},
+    {"type": "base:swim_ring", "position": [1.4, -1.2, -1.2], "yaw": 140},
+    {"type": "base:swim_ring", "position": [5.2, -1.2, -3.1], "yaw": 75},
+    {"type": "base:swim_ring", "position": [-5.6, -0.6, 4.2], "yaw": 200},
+    {"type": "base:swim_ring", "position": [-3.1, -0.6, 3.6], "yaw": 310},
+    {"type": "base:swim_ring", "position": [-10.2, -0.4, 13.4], "yaw": 45},
+    {"type": "base:swim_ring", "position": [-7.6, -0.4, 12.8], "yaw": 260},
+    {"type": "base:crate_plastic", "position": [-1.6, -1.2, -3.3], "yaw": 30}
   ]
 }

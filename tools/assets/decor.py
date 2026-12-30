@@ -375,8 +375,12 @@ class Placer:
 def write(path, pieces):
     with open(path, encoding="utf-8") as file:
         text = file.read()
+    old = json.loads(text)
+    # What floats in a basin was put there by hand.
+    basins = [[(c - s / 2, c + s / 2) for c, s in zip(pool["center"], pool["size"])] for pool in old.get("pools", [])]
+    wet = [thing for thing in old.get("decor", []) if any(all(low < value < high for value, (low, high) in zip(thing["position"], basin)) for basin in basins)]
     text = re.sub(r',\n  "decor": \[.*?\n  \]', "", text, flags=re.DOTALL)
-    lines = ",\n".join(f'    {{"type": "base:{kind}", "position": {json.dumps(list(position))}, "yaw": {turn}{"".join(f', "paint": "{paint}"' for paint in more)}}}' for kind, position, turn, *more in pieces)
+    lines = ",\n".join(f'    {{"type": "base:{kind}", "position": {json.dumps(list(position))}, "yaw": {turn}{"".join(f', "paint": "{paint}"' for paint in more)}}}' for kind, position, turn, *more in pieces + [(thing["type"].removeprefix("base:"), thing["position"], thing["yaw"]) for thing in wet])
     text = text.rstrip().removesuffix("}").rstrip() + ',\n  "decor": [\n' + lines + "\n  ]\n}\n"
     json.loads(text)
     with open(path, "w", encoding="utf-8", newline="\n") as file:

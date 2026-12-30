@@ -4,5 +4,6 @@
   "model": "assets/props/bench_painted.glb",
   "size": [1.165, 0.889, 0.497],
   "health": 60,
-  "material": "wood"
+  "material": "wood",
+  "floats": 0.5
 }

@@ -2,6 +2,17 @@
 
 Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 
+## Phase 18: Version 0.16.0
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Schwimmen: Berechnung | Eigene Formel statt Godot-Physik. Der Platz folgt nur aus Wasserstand und Uhr, nie aus dem Platz davor | Der Server läuft ohne Godot. So sehen alle dasselbe, auch wer später kommt, und über das Netz geht nichts. |
+| Schwimmen: Treffer | Der Server bewegt die Sachen mit | Sonst träfe man sie dort, wo sie früher standen. |
+| Schwimmen: Wände | Jede Sache sucht sich beim Start einen freien Platz in der Nähe und treibt nur dort. An Hindernissen steigt sie gerade nach oben, unter Decken bleibt sie hängen | Echte Zusammenstöße wären nicht mehr aus der Uhr zu berechnen. |
+| Schwimmen: Ladung | Auf Tischen und Paletten fährt alles mit, auch was sonst untergeht. Ist die Ladung zu groß, bleibt beides am Boden | Leichter zu lesen als ein Tisch, der unter seinen Tassen wegtreibt. |
+| Schwimmen: Prop Hunt | Alles bleibt stehen (`stillDecor`) | Eine treibende Kiste wäre sicher echt. |
+| Schwimmen: Schatten | Treibende Sachen werfen im Licht von Lampen keinen Schatten, in der Sonne schon | Sonst müsste die Grafikkarte die Schatten jeder Lampe in jedem Bild neu zeichnen. |
+
 ## Phase 17: Version 0.15.0
 
 | Thema | Entscheidung | Grund |

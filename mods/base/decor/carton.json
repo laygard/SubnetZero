@@ -4,5 +4,6 @@
   "model": "assets/props/carton.glb",
   "size": [0.48, 0.34, 0.36],
   "health": 20,
-  "material": "cardboard"
+  "material": "cardboard",
+  "floats": 0.22
 }

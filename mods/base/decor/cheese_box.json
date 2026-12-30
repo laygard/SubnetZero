@@ -4,5 +4,6 @@
   "model": "assets/props/cheese_box.glb",
   "size": [0.24, 0.066, 0.107],
   "health": 15,
-  "material": "wood"
+  "material": "wood",
+  "floats": 0.45
 }

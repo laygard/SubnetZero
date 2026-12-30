@@ -282,10 +282,11 @@ class Plan:
             looks = re.search(r'^  "looks": \{.*?\},?$', old, re.MULTILINE | re.DOTALL)
             overlays = re.search(r'^  "overlays": \[\n.*?^  \]', old, re.MULTILINE | re.DOTALL)
             details = re.search(r'^  "details": \[\n.*?^  \]', old, re.MULTILINE | re.DOTALL)
+            pools = re.search(r'^  "pools": \[\n.*?^  \]', old, re.MULTILINE | re.DOTALL)
             decor = re.search(r'^  "decor": \[\n.*?^  \]', old, re.MULTILINE | re.DOTALL)
             breaches = re.search(r'^  "breaches": \[\n.*?^  \],?$', old, re.MULTILINE | re.DOTALL)
             scene = re.search(r'^  "scenery": \[\n.*?^  \],$', old, re.MULTILINE | re.DOTALL)
-            kept = {"scenery": scene and scene.group(0), "breaches": breaches and breaches.group(0).rstrip(","), "light": light and light.group(0).rstrip(","), "looks": looks and looks.group(0).rstrip(","), "overlays": overlays and overlays.group(0), "details": details and details.group(0), "decor": decor and decor.group(0)}
+            kept = {"scenery": scene and scene.group(0), "breaches": breaches and breaches.group(0).rstrip(","), "light": light and light.group(0).rstrip(","), "looks": looks and looks.group(0).rstrip(","), "overlays": overlays and overlays.group(0), "details": details and details.group(0), "pools": pools and pools.group(0), "decor": decor and decor.group(0)}
         text = self.text()
         if plants.FOREST:
             text = text.replace('  "boxes": [', forest(plants.FOREST) + ',\n  "boxes": [', 1)
@@ -302,6 +303,8 @@ class Plan:
             text = text.replace('\n  "spawns": [', f'\n{kept["breaches"]},\n  "spawns": [', 1)
         if kept.get("scenery"):
             text = text.replace('\n  "spawns": [', f'\n{kept["scenery"]}\n  "spawns": [', 1)
+        if kept.get("pools"):
+            text = text.removesuffix("\n}\n") + ",\n" + kept["pools"] + "\n}\n"
         if kept.get("decor"):
             text = text.removesuffix("\n}\n") + ",\n" + kept["decor"] + "\n}\n"
         json.loads(text)

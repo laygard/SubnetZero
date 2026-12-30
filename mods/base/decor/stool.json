@@ -4,5 +4,6 @@
   "model": "assets/props/stool.glb",
   "size": [0.36, 0.6, 0.36],
   "health": 40,
-  "material": "wood"
+  "material": "wood",
+  "floats": 0.5
 }

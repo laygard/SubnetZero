@@ -4,5 +4,6 @@
   "model": "assets/props/chair_painted.glb",
   "size": [0.499, 0.986, 0.516],
   "health": 45,
-  "material": "wood"
+  "material": "wood",
+  "floats": 0.5
 }
