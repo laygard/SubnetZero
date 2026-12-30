@@ -1,0 +1,8 @@
+{
+  "id": "base:tea_set",
+  "nameKey": "prop.tea_set",
+  "model": "assets/props/tea_set.glb",
+  "size": [0.549, 0.165, 0.373],
+  "health": 12,
+  "material": "ceramic"
+}

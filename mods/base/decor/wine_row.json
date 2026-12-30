@@ -1,0 +1,8 @@
+{
+  "id": "base:wine_row",
+  "nameKey": "prop.wine_row",
+  "model": "assets/props/wine_row.glb",
+  "size": [0.786, 0.332, 0.097],
+  "health": 12,
+  "material": "glass"
+}

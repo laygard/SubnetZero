@@ -239,6 +239,10 @@ public sealed partial class GameSession
         job.Finish(WeightOfRest);
         IsPreparingGraphics = true;
         yield return LoadStep.Wait;
+        // What stays for the whole map moves to where it is left alone. Otherwise the first cleaning in the middle of a fight has to look at all of it.
+        GC.Collect();
+        GC.Collect();
+        yield return LoadStep.Next;
 
         // Before the server lets the player in: nobody should be shot while the graphics card is still busy.
         LookAcross(map);

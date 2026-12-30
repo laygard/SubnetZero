@@ -1,0 +1,8 @@
+{
+  "id": "base:tool_chest",
+  "nameKey": "prop.tool_chest",
+  "model": "assets/props/tool_chest.glb",
+  "size": [0.685, 0.652, 0.407],
+  "health": 60,
+  "material": "metal"
+}

@@ -1,0 +1,8 @@
+{
+  "id": "base:books_pile",
+  "nameKey": "prop.books_pile",
+  "model": "assets/props/books_pile.glb",
+  "size": [0.303, 0.105, 0.373],
+  "health": 20,
+  "material": "cardboard"
+}

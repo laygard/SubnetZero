@@ -249,7 +249,9 @@ Mit `armor` schützt sie. Ohne ist es ein einfacher Gegenstand, den Skripte mit 
 
 **Bilder auf dem Boden**, etwa Schlaglöcher, stehen in `overlays` (höchstens 64): `{ "look": "base:road_hole_1", "position": [5.5, 0, 9.5], "size": [3.4, 0.85], "yaw": 20 }`. `look` ist ein Material mit `"sheet": true`, `size` Breite und Länge in Metern. Sie ändern nur das Aussehen.
 
-**Kleine Dinge fürs Auge**, etwa Unkraut an einer Wand, stehen in `details` (höchstens 600): `{ "model": "assets/details/weed_shrub.glb", "part": "weed_shrub_1", "position": [3.1, 0, 5.2], "yaw": 40, "scale": 0.9 }`. `part` ist ein einzelner Teil des Modells, ohne Angabe erscheint das ganze. `lean` kippt es um so viele Grad nach vorn, `stretch` macht es entlang seiner Breite länger (1 ist normal, 0,1 bis 10), so stehen die Bauzäune aus `site_fence.glb` in Reihen. Sie halten niemanden auf, gehen nicht kaputt und sind auf jeder Grafikstufe zu sehen. Heißt das Material eines Modells `weeds`, bewegt es sich leicht im Wind. `tools/assets/details.py` verteilt sie auf den eigenen Maps.
+**Kleine Dinge fürs Auge**, etwa Unkraut an einer Wand, stehen in `details` (höchstens 600): `{ "model": "assets/details/weed_shrub.glb", "part": "weed_shrub_1", "position": [3.1, 0, 5.2], "yaw": 40, "scale": 0.9 }`. `part` ist ein einzelner Teil des Modells, ohne Angabe erscheint das ganze. `lean` kippt es um so viele Grad nach vorn, `stretch` macht es entlang seiner Breite länger (1 ist normal, 0,1 bis 10), so stehen die Bauzäune aus `site_fence.glb` in Reihen. Sie halten niemanden auf, gehen nicht kaputt und sind auf jeder Grafikstufe zu sehen. Heißt das Material eines Modells `weeds`, bewegt es sich leicht im Wind. `tools/assets/details.py` verteilt sie auf den eigenen Maps. Auch Möbel, die nur zu sehen sind, stehen dort. In den Maps des Spiels setzt `tools/assets/furnish.py` die Einrichtung aller Räume aus `room_furniture.py`.
+
+**Rasen aus Halmen:** `"lawn": { "picture": "assets/maps/my_lawn.png", "look": "base:lawn", "reach": 42 }` lässt auf einer Map Gras wachsen. `reach` ist die halbe Breite der Fläche in Metern, von der Mitte der Map aus. `picture` ist doppelt so breit wie hoch: Links steht für jede Stelle die Länge der Halme im Rot (255 sind 16 cm, 0 kein Gras) und die Höhe des Bodens in Grün und Blau, rechts die Farbe des Bodens. `look` ist ein Material mit `"sheet": true`, oben kurzes und unten langes Gras. Für eigene Maps schreibt `tools/assets/lawn.py` beides aus dem fertigen Modell. Das Gras ist nur ein Bild, es hält niemanden auf und ist zu kurz, um sich darin zu verstecken. Im Kompatibilitäts-Renderer fehlt es, auf niedriger Grafikstufe wächst halb so viel.
 
 **Mehrere Stockwerke:** Das Radar zeigt sonst überall den tiefsten Boden. Liegen ganze Stockwerke übereinander, stehen ihre Höhen in `floors`, zum Beispiel `"floors": [0, 5, 10]`. Dann zeigt es immer das Stockwerk, auf dem man gerade ist.
 
@@ -637,9 +639,10 @@ Schreib Tasten nie fest in Texte, denn jeder kann sie ändern. In den Dateien un
 | `leg_l`, `leg_r` | Schritte. Der Ursprung sitzt an der Hüfte. Vierbeiner haben zusätzlich `leg_back_l` und `leg_back_r` |
 | `body` | Wippt und neigt sich beim Picken. Kopf und Flügel am besten als Kinder davon |
 | `head` | Ruckt beim Gehen, pickt und schaut sich um. Ursprung am Halsansatz |
+| `neck` | Neigt sich beim Picken halb so weit und nimmt den Kopf mit. Liegt neben `head`, nicht darüber. Ursprung am unteren Ende des Halses |
 | `wing_l`, `wing_r` | Schlagen nach außen. Ursprung an der Schulter |
 
-Ein Beispiel sind die Hühner aus `tools/assets/props_animals.py` mit dem Skript `mods/base/scripts/animals.lua`.
+Ein Beispiel sind die Hühner aus `tools/assets/photo_hen.py` mit dem Skript `mods/base/scripts/animals.lua`.
 
 Objekte haben `id`, `position()`, `set_position(p)`, `velocity()`, `set_velocity(v)`, `exists()` und `remove()`. Positionen sind `{ x = 1, y = 2, z = 3 }` oder `{ 1, 2, 3 }`.
 

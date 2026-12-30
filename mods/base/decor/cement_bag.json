@@ -1,0 +1,8 @@
+{
+  "id": "base:cement_bag",
+  "nameKey": "prop.cement_bag",
+  "model": "assets/props/cement_bag.glb",
+  "size": [0.463, 0.18, 0.7],
+  "health": 40,
+  "material": "cardboard"
+}

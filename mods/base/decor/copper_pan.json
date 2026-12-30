@@ -1,0 +1,8 @@
+{
+  "id": "base:copper_pan",
+  "nameKey": "prop.copper_pan",
+  "model": "assets/props/copper_pan.glb",
+  "size": [0.192, 0.052, 0.45],
+  "health": 20,
+  "material": "metal"
+}

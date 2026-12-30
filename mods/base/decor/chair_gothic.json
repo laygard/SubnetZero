@@ -1,0 +1,8 @@
+{
+  "id": "base:chair_gothic",
+  "nameKey": "prop.chair_gothic",
+  "model": "assets/props/chair_gothic.glb",
+  "size": [0.55, 1.815, 0.53],
+  "health": 70,
+  "material": "wood"
+}

@@ -1,0 +1,8 @@
+{
+  "id": "base:breakfast",
+  "nameKey": "prop.breakfast",
+  "model": "assets/props/breakfast.glb",
+  "size": [0.45, 0.102, 0.25],
+  "health": 15,
+  "material": "wood"
+}
