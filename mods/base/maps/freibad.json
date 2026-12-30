@@ -3,10 +3,11 @@
   "nameKey": "map.freibad",
   "model": "assets/maps/freibad.glb",
   "light": {"sky": "assets/textures/sky_clouds.ktx2", "skyLight": 0.43, "wet": 0.3, "sunHeight": 56, "sunYaw": -28, "sunColor": "#fff3df", "sunEnergy": 1.7, "ambient": 0.9, "zenithColor": "#1f55a8", "horizonColor": "#b3d0e6", "clouds": 0.3, "hazeColor": "#bccbd8", "haze": 0.7, "lamps": [{"position": [-22.6, 2.17, -2.0], "range": 7}, {"position": [-22.6, 2.17, 3.0], "range": 7}, {"position": [-22.6, 2.17, -7.0], "range": 7}, {"position": [-15.6, 2.17, -2.0], "range": 7}, {"position": [-15.6, 2.17, 3.0], "range": 7}, {"position": [-15.6, 2.17, -7.0], "range": 7}, {"position": [18.06, 2.77, -9.4], "color": "#ffdcae", "range": 7.5, "energy": 1.7}, {"position": [18.06, 2.77, -17.6], "color": "#ffdcae", "range": 7.5, "energy": 1.7}]},
+  "lawn": {"picture": "assets/maps/freibad_lawn.png", "look": "base:lawn", "reach": 42},
   "looks": {
-    "base:asphalt": "base:asphalt_photo", "base:floor": "base:floor_photo", "base:brick": "base:brick_photo", "base:concrete": "base:concrete_photo",
+    "base:asphalt": "base:asphalt_photo", "base:brick": "base:brick_photo", "base:concrete": "base:concrete_photo",
     "base:stucco": "base:stucco_photo", "base:sand": "base:sand_photo", "base:metal": "base:metal_photo", "base:roof_tiles": "base:roof_tiles_photo",
-    "base:slabs": "base:slabs_photo", "base:grass": "base:grass_photo", "base:crate": "base:planks_photo", "leaves": "base:leaves_photo",
+    "base:slabs": "base:slabs_photo", "base:grass": "base:grass_photo", "base:crate": "base:planks_photo", "leaves": "base:leaves_fine",
     "far": "base:hills_photo", "cloth": "base:cloth_photo", "wear": "base:wear_photo"
   },
   "details": [
@@ -490,8 +491,8 @@
     {"center": [0, 4, 19.5], "size": [50, 14, 1], "material": "base:wall", "visible": false}
   ],
   "breaches": [
-    {"kind": "brick", "center": [-14.7, 1.2, -3.95], "size": [0.2, 2.4, 2.4]},
-    {"kind": "brick", "center": [-14.7, 1.2, 1.45], "size": [0.2, 2.4, 2.4]},
+    {"kind": "brick", "center": [-14.7, 1.075, -2.95], "size": [0.2, 2.15, 1.7]},
+    {"kind": "brick", "center": [-14.7, 1.075, 1.0], "size": [0.2, 2.15, 1.7]},
     {"kind": "brick", "center": [22.85, 1.15, -8.15], "size": [2.0, 2.3, 0.3]},
     {"kind": "concrete", "center": [-9.0, 4.38, -17.2], "size": [1.7, 0.16, 1.7]},
     {"kind": "concrete", "center": [22.35, 3.41, -9.7], "size": [1.7, 0.22, 1.7]}

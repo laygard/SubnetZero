@@ -1,0 +1,6 @@
+{
+  "id": "base:leaves_fine",
+  "sheet": true,
+  "albedo": "assets/textures/leaves_fine_albedo.ktx2",
+  "normal": "assets/textures/leaves_fine_normal.ktx2"
+}

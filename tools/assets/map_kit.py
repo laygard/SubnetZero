@@ -18,7 +18,7 @@ HIGH = 3.1  # above this height parts may stand out, if there is nothing nearby 
 
 BRICK, CONCRETE, PLASTER, CLADDING, METAL = "base:brick", "base:concrete", "base:plaster", "base:cladding", "base:metal"
 
-FLOOR, ASPHALT, WOOD = "base:floor", "base:asphalt", "base:crate"
+FLOOR, ASPHALT, WOOD, BOARDS = "base:floor", "base:asphalt", "base:crate", "base:boards"
 
 STEEL, DARK, BLACK, GALVANIZED = (120, 124, 128), (70, 74, 78), (38, 40, 42), (176, 180, 182)
 

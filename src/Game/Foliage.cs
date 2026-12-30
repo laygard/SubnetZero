@@ -21,11 +21,14 @@ public static class Foliage
     // {0}: more render modes, {1}: defines
     private const string Code = """
         shader_type spatial;
-        render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specular_schlick_ggx{0};
+        render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_lambert, specular_schlick_ggx{0};
 
         {1}
         #ifdef PICTURE
         uniform sampler2D albedo_map : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+        #endif
+        #ifdef RELIEF
+        uniform sampler2D normal_map : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
         #endif
         // Largest way of a tip in meters
         uniform float swing = 0.03;
@@ -67,7 +70,13 @@ public static class Foliage
             vec2 dx = dFdx(UV) * size;
             vec2 dy = dFdy(UV) * size;
             float level = max(0.0, 0.5 * log2(max(max(dot(dx, dx), dot(dy, dy)), 0.000001)));
+        #ifdef RELIEF
+            // A sharper picture for the outline, otherwise the sky between the leaves closes from afar and every twig becomes one lump.
+            float outline = texture(albedo_map, UV, -1.5).a;
+            ALPHA = clamp(outline * (1.0 + max(level - 1.5, 0.0) * 0.12), 0.0, 1.0);
+        #else
             ALPHA = clamp(twig.a * (1.0 + level * 0.25), 0.0, 1.0);
+        #endif
             ALPHA_SCISSOR_THRESHOLD = 0.4;
         #ifdef SMOOTH_EDGES
             ALPHA_ANTIALIASING_EDGE = 0.25;
@@ -80,46 +89,71 @@ public static class Foliage
             ALBEDO = color;
             // Both sides use the normal of the crown. Turned around at the back, every second twig would be dark.
             vec3 crown = normalize((VIEW_MATRIX * vec4(normalize(facing), 0.0)).xyz);
+        #ifdef RELIEF
+            // Every leaf of the picture is turned its own way and catches the light alone. Models have no tangents, so they come
+            // from how the picture lies on the screen.
+            vec2 lean = texture(normal_map, UV).xy * 2.0 - 1.0;
+            vec3 along_x = dFdx(VERTEX);
+            vec3 along_y = dFdy(VERTEX);
+            vec2 uv_x = dFdx(UV);
+            vec2 uv_y = dFdy(UV);
+            float turned = sign(uv_x.x * uv_y.y - uv_x.y * uv_y.x);
+            vec3 right = (along_x * uv_y.y - along_y * uv_x.y) * turned;
+            vec3 down = (along_y * uv_x.x - along_x * uv_y.x) * turned;
+            right /= max(length(right), 0.0000001);
+            down /= max(length(down), 0.0000001);
+            crown = normalize(crown + (right * lean.x - down * lean.y) * 0.75);
+        #endif
             // Leaves behind the crown face away from the eye. The sun would shine on them as flat as on a mirror, they would be white.
             NORMAL = normalize(crown + VIEW * max(0.0, 0.3 - dot(crown, VIEW)));
             BACKLIGHT = color * vec3(0.9, 0.94, 0.62) * through;
             ROUGHNESS = 0.72;
-            SPECULAR = 0.12;
+            SPECULAR = 0.05;
+        #ifdef RELIEF
+            ROUGHNESS = 0.6;
+            // Only from the front. At a flat angle every leaf would mirror the sun and the crown would be white.
+            SPECULAR = 0.25 * smoothstep(0.35, 0.8, dot(NORMAL, VIEW));
+        #endif
         }
         """;
 
     /// <summary>Models are prepared by several threads at once while a map loads, so nobody touches this without the lock.</summary>
-    private static readonly Dictionary<(bool Picture, bool Weeds), Shader> m_Shaders = [];
+    private static readonly Dictionary<(bool Picture, bool Weeds, bool Relief), Shader> m_Shaders = [];
     private static readonly System.Threading.Lock m_ShadersLock = new();
 
     public static bool Knows(string name) => name is Leaves or Fronds or Weeds;
 
     /// <param name="twigs">Picture of the leaves.</param>
-    public static ShaderMaterial Create(string name, Texture2D? twigs)
+    /// <param name="relief">Normals of the single leaves on it, or null.</param>
+    public static ShaderMaterial Create(string name, Texture2D? twigs, Texture2D? relief = null)
     {
         // Without a picture everything would be a white rectangle, blades are drawn as they are.
         bool weeds = name == Weeds;
         bool picture = name != Fronds && twigs is not null;
-        var material = new ShaderMaterial { ResourceName = name, Shader = ShaderFor(picture, weeds) };
+        var material = new ShaderMaterial { ResourceName = name, Shader = ShaderFor(picture, weeds, picture && relief is not null) };
         if (picture)
         {
             material.SetShaderParameter("albedo_map", twigs!);
+            if (relief is not null)
+            {
+                material.SetShaderParameter("normal_map", relief);
+            }
         }
 
         material.SetShaderParameter("swing", weeds ? 0.012f : picture ? 0.03f : 0.045f);
         return material;
     }
 
-    private static Shader ShaderFor(bool picture, bool weeds)
+    private static Shader ShaderFor(bool picture, bool weeds, bool relief)
     {
         lock (m_ShadersLock)
         {
-            if (!m_Shaders.TryGetValue((picture, weeds), out Shader? shader))
+            if (!m_Shaders.TryGetValue((picture, weeds, relief), out Shader? shader))
             {
                 // Smooth edges come from the samples of MSAA, which only the two real renderers mix by opacity.
                 bool smooth = picture && RenderingServer.GetCurrentRenderingMethod() != "gl_compatibility";
-                string defines = (picture ? "#define PICTURE\n" : "") + (weeds ? "#define WEEDS\n" : "") + (smooth ? "#define SMOOTH_EDGES\n" : "");
-                m_Shaders[(picture, weeds)] = shader = new Shader { Code = Code.Replace("{0}", smooth ? ", alpha_to_coverage" : "").Replace("{1}", defines) };
+                string defines = (picture ? "#define PICTURE\n" : "") + (weeds ? "#define WEEDS\n" : "") + (relief ? "#define RELIEF\n" : "") + (smooth ? "#define SMOOTH_EDGES\n" : "");
+                m_Shaders[(picture, weeds, relief)] = shader = new Shader { Code = Code.Replace("{0}", smooth ? ", alpha_to_coverage" : "").Replace("{1}", defines) };
             }
 
             return shader;

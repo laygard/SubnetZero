@@ -218,7 +218,7 @@ BUILDERS = [crate, crate_small, barrel, canister, cone, bucket, toolbox, gas_bot
 
 
 # Large things need larger pictures
-FINE = {"crate": 1024, "crate_small": 1024, "pallet": 1024, "cable_drum": 1024, "sack": 1024, "crate_fruit": 1024, "crate_fish": 1024}
+FINE = {"crate": 1024, "crate_small": 1024, "pallet": 1024, "cable_drum": 1024, "sack": 1024, "crate_fruit": 1024, "crate_fish": 1024, "towels": 1024, "lounger": 1024, "beach_chair": 1024}
 
 
 def main(builders=BUILDERS, materials=surfaces):
