@@ -143,7 +143,7 @@ public static class CoreTests
     public static void HitZonesHaveDifferentDamage()
     {
         GameMap map = Room(""", { "center": [0, 2, -20], "size": [10, 4, 1], "material": "wall" }""");
-        Weapon weapon = Rifle with { DamageKeptPer25m = 1, PenetrationMeters = 0 };
+        Weapon weapon = Rifle with { DamageKeptPer25m = 1, DamageFalloff = null, PenetrationMeters = 0 };
         PlayerPose[] target = [new PlayerPose(7, new Vector3(0, 0, -10), false)];
         TraceResult Shoot(float height, float x = 0) => HitTest.Trace(map, new Vector3(x, height, 0), -Vector3.UnitZ, weapon, target);
         Check.That(Shoot(1.65f) is { Zone: HitZone.Head, PlayerId: 7, Damage: 124 }, $"head {Shoot(1.65f)}");

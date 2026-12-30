@@ -413,12 +413,14 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
 
         // Two who cannot hit each other from where they are would otherwise stand there forever.
         bool stands = time - m_StoodSince > LongestStandSeconds;
+        // With a shotgun only close shots count. Whoever guards a place lets the others come.
+        bool guards = m_Goal is { Hold: true };
         if (hurry is Vector3 ahead)
         {
             m_CrouchUntil = 0;
             buttons |= Towards(state, ahead) | CheckProgress(state, ahead, time);
         }
-        else if (melee || stands || distance > 45 || distance > weapon.Range * 0.8f)
+        else if (melee || stands || distance > 45 || distance > weapon.Range * 0.8f || (weapon.Class == WeaponClass.Shotgun && !guards && distance > weapon.HalfDamageMeters))
         {
             buttons |= Towards(state, enemy.Position);
         }
@@ -600,7 +602,10 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
 
         // Not with something that explodes when somebody is right in front.
         bool tooClose = !primary.IsEmpty && weapons[primary.Weapon].Projectile is { Radius: > 0 } blast && distance < blast.Radius + 1.5f;
-        if (!primary.IsEmpty && !tooClose && (primary.Magazine > 0 || (primary.Reserve > 0 && distance > 12)))
+        // From far away a shotgun only scratches. The way back is shorter, otherwise the hands would never rest.
+        bool tooFar = !primary.IsEmpty && weapons[primary.Weapon] is { Class: WeaponClass.Shotgun } shotgun && !state.Secondary.IsEmpty && state.Secondary.Magazine > 0
+            && distance > shotgun.HalfDamageMeters * (state.ActiveSlot == 2 ? 1.5f : 2);
+        if (!primary.IsEmpty && !tooClose && !tooFar && (primary.Magazine > 0 || (primary.Reserve > 0 && distance > 12)))
         {
             return 1;
         }

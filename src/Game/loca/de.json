@@ -562,6 +562,7 @@
   "facts.accuracy": "Genauigkeit",
   "facts.range": "Reichweite",
   "facts.far": "Schaden auf 50 m",
+  "facts.middle": "Schaden auf 15 m",
   "facts.armor": "Gegen Westen",
   "facts.magazine": "Magazin",
   "facts.radius": "Umkreis",

@@ -7,6 +7,7 @@ Erzeugt mit `dotnet run -c Release --project tests/SubnetZero.Tests -- --balance
 - Bots zielen ab 14 m über Kimme und Korn und gleichen den Rückstoß nur zum Teil aus.
 - Bots halten Abstand. Schrotflinten, Nahkampf und Flammenwerfer schneiden deshalb schlechter ab als bei Menschen, die sich anschleichen.
 - Armbrust, Granatwerfer und Wurfmesser benutzen Bots nicht.
+- **Schaden** ist der Wert aus der Nähe. Wie er mit der Entfernung fällt, steht je Waffe in `damageFalloff`.
 - Unterschiede von ein bis zwei Prozentpunkten sind Zufall.
 - Ziel: In jeder Klasse bringt mehr Geld auch mehr, und niemand gewinnt nur wegen der Waffe.
 

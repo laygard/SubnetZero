@@ -266,6 +266,7 @@ internal static class HudTests
         Check.That(Share("sniper_heavy", "facts.damage") > Share("rifle_allround", "facts.damage"), "damage");
         Check.That(Share("sniper_heavy", "facts.accuracy") > Share("smg_fast", "facts.accuracy"), "a scope counts");
         Check.That(Share("sniper_heavy", "facts.far") > Share("smg_fast", "facts.far"), "far away");
+        Check.That(Share("rifle_allround", "facts.far") > Share("shotgun_pump", "facts.middle"), "a shotgun is weak even at a middle distance");
         Check.That(Share("smg_fast", "facts.rate") > Share("rifle_burst", "facts.rate") && Share("rifle_burst", "facts.rate") > Share("shotgun_pump", "facts.rate"), "rate of fire, with bursts");
     }
 

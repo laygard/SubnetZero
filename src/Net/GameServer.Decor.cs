@@ -102,7 +102,7 @@ public sealed partial class GameServer
 
             if (!inFlight || distance > 0)
             {
-                DamageDecor(index, shooter, info.Id, force * MathF.Pow(info.DamageKeptPer25m, distance / 25), direction);
+                DamageDecor(index, shooter, info.Id, force * info.DamageShareAt(distance), direction);
                 force *= ForceKeptPerPiece;
             }
         }

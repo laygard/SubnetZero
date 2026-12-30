@@ -628,6 +628,12 @@ public sealed class ModContent
                 }
 
                 json.Remove("change");
+                // The curve would win over the simple value, so a mod that only knows the simple one takes it away.
+                if (json.ContainsKey("damageKeptPer25m") && !json.ContainsKey("damageFalloff"))
+                {
+                    entries[index].Remove("damageFalloff");
+                }
+
                 foreach ((string key, JsonNode? node) in json.ToList())
                 {
                     json.Remove(key);

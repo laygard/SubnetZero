@@ -167,6 +167,12 @@ public sealed record Weapon
     /// <summary>Share of the damage that is left after every 25 meters.</summary>
     public float DamageKeptPer25m { get; init; } = 1;
 
+    /// <summary>
+    /// Pairs of meters and share of the damage. In between it changes evenly, before the first and after the last pair it stays the same.
+    /// Takes the place of <see cref="DamageKeptPer25m"/>.
+    /// </summary>
+    public IReadOnlyList<float[]>? DamageFalloff { get; init; }
+
     /// <summary>Thickness of cover a bullet can pass.</summary>
     public float PenetrationMeters { get; init; }
 
@@ -229,6 +235,54 @@ public sealed record Weapon
     /// </summary>
     [JsonConverter(typeof(SoundFilesConverter))]
     public IReadOnlyDictionary<string, IReadOnlyList<string>> Sounds { get; init; } = new Dictionary<string, IReadOnlyList<string>>();
+
+    /// <summary>Share of the damage that is left at a distance.</summary>
+    public float DamageShareAt(float meters)
+    {
+        if (DamageFalloff is not { Count: > 0 } falloff)
+        {
+            return MathF.Pow(DamageKeptPer25m, meters / 25);
+        }
+
+        if (meters <= falloff[0][0])
+        {
+            return falloff[0][1];
+        }
+
+        for (int i = 1; i < falloff.Count; i++)
+        {
+            if (meters < falloff[i][0])
+            {
+                float way = (meters - falloff[i - 1][0]) / (falloff[i][0] - falloff[i - 1][0]);
+                return falloff[i - 1][1] + ((falloff[i][1] - falloff[i - 1][1]) * way);
+            }
+        }
+
+        return falloff[^1][1];
+    }
+
+    /// <summary>From here on less than half of the damage is left. Endless for weapons that never lose so much.</summary>
+    [JsonIgnore]
+    public float HalfDamageMeters
+    {
+        get
+        {
+            for (float meters = 1; meters <= Range; meters++)
+            {
+                if (DamageShareAt(meters) < 0.5f)
+                {
+                    return meters;
+                }
+            }
+
+            return float.PositiveInfinity;
+        }
+    }
+
+    [JsonIgnore]
+    public bool HasValidFalloff => DamageFalloff is null || (DamageFalloff.Count is >= 1 and <= 16
+        && DamageFalloff.All(point => point is { Length: 2 } && point[0] >= 0 && point[1] is > 0 and <= 1)
+        && DamageFalloff.Skip(1).Zip(DamageFalloff, (next, point) => next[0] > point[0] && next[1] <= point[1]).All(right => right));
 
     [JsonIgnore]
     public bool IsGrenade => Grenade is not null;
@@ -413,6 +467,7 @@ public sealed class WeaponCatalog
                 && weapon is { SpinUpSeconds: >= 0 and <= 10 } && weapon.Projectile is null or { Speed: > 0 and <= 200, Radius: >= 0 and <= 50 } && weapon.Burn is null or { DamagePerSecond: >= 0, Seconds: >= 0 and <= 60 }
                 && weapon.Grenade is null or { Radius: >= 0 and <= 100, FuseSeconds: >= 0, DurationSeconds: >= 0 and <= 300 }
                 && weapon.Shield is null or { IsValid: true } && (weapon.Shield is null || weapon is { Slot: 1, Magazine: 0, Projectile: null, Grenade: null })
+                && weapon.HasValidFalloff
                 && weapon.Side is null or "attackers" or "defenders"
                 && weapon is { RecoilRecoveryPerSecond: > 0 and <= 100, RecoilHoldSeconds: null or (>= 0 and <= 5), RecoilRandom: null or (>= 0 and <= 2), BloomPerShot: null or (>= 0 and <= 10), BloomMax: null or (>= 0 and <= 20), Flash: null or (>= 0 and <= 5) }
                 && weapon.Aim is null or { Fov: null or (>= 10 and <= 90), SpreadFactor: null or (>= 0 and <= 1), SpeedFactor: null or (> 0 and <= 1), Seconds: null or (>= 0 and <= 2), Sight: null or { Length: 3 }, Eye: null or (>= 0.03f and <= 1) }

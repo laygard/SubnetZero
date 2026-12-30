@@ -73,14 +73,14 @@ public static class HitTest
             if (FindShield(origin, direction, start, wall, targets) is (PlayerPose carrier, float plate, Vector2 point)
                 && FindPlayer(origin, direction, start, plate, targets) is null)
             {
-                float left = weapon.Damage * MathF.Pow(weapon.DamageKeptPer25m, plate / 25f) * Kept(plate);
+                float left = weapon.Damage * weapon.DamageShareAt(plate) * Kept(plate);
                 return new TraceResult(origin + (direction * plate), 0, HitZone.None, left, carrier.PlayerId, point);
             }
 
             if (FindPlayer(origin, direction, start, wall, targets) is (PlayerPose player, HitZone zone, float distance))
             {
                 float used = weapon.PenetrationMeters > 0 ? 1 - (penetrationLeft / weapon.PenetrationMeters) : 0;
-                float damage = weapon.Damage * MathF.Pow(weapon.DamageKeptPer25m, distance / 25f)
+                float damage = weapon.Damage * weapon.DamageShareAt(distance)
                     * (1 - (used * WorstPenetrationLoss)) * Multiplier(zone, weapon) * Kept(distance);
                 return new TraceResult(origin + (direction * distance), player.PlayerId, zone, damage);
             }

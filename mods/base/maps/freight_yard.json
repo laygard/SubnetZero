@@ -885,7 +885,7 @@
     {"type": "base:toolbox", "position": [2.99, 0.0, -19.67], "yaw": 179},
     {"type": "base:oil_can", "position": [2.59, 0.0, -19.7], "yaw": -132},
     {"type": "base:bucket", "position": [3.5, 0.0, -19.62], "yaw": 178},
-    {"type": "base:cone", "position": [-11.03, 0.0, 1.13], "yaw": 86, "sink": 0.005},
+    {"type": "base:cone", "position": [-11.03, 0.0, 1.13], "yaw": 86, "sink": 0.004},
     {"type": "base:cone", "position": [-11.08, 0.0, 0.44], "yaw": 122, "sink": 0.006},
     {"type": "base:cable_drum", "position": [32.02, 0.0, -28.08], "yaw": -4},
     {"type": "base:canister", "position": [31.13, 0.0, -27.78], "yaw": -18},
