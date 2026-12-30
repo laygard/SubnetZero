@@ -85,6 +85,9 @@ public struct PlayerState
     public bool ShieldLowered;
     public bool ShieldKeyHeld;
 
+    /// <summary>The player broke off a reload to raise the shield. An empty weapon is not reloaded by itself until the player asks for it.</summary>
+    public bool ReloadWaits;
+
     /// <summary>Changes made by mods. Part of the state, so clients predict them correctly.</summary>
     public MovementModifiers Modifiers;
 

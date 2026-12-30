@@ -213,12 +213,16 @@ public sealed partial class HandStage
     {
         const float delta = 1f / TickRate;
         var rest = new PlayerState { OnGround = true, ActiveSlot = 1, Primary = new WeaponSlot(number, (short)weapon.Magazine, 100) };
+        float raised = 1;
         void Update(PlayerState state, Vector2 look)
         {
             if (own is not null)
             {
-                own.Update(state, new ShieldLook { Raised = 1 }, 0, alone: shield == weapon, delta);
-                (view.Beside, view.Shield) = (OwnShield.WeaponAside, own.Model);
+                // Like in the game it hangs at the side during a reload.
+                float step = delta / (shield?.Shield?.RaiseSeconds ?? 1);
+                state.ShieldRaised = raised = Mathf.Clamp(raised + (state.ReloadTicks > 0 ? -step : step), 0, 1);
+                own.Update(state, new ShieldLook { Raised = raised }, 0, alone: shield == weapon, delta);
+                (view.Beside, view.Shield) = (OwnShield.WeaponAside * raised, own.Model);
             }
 
             view.Update(new ViewFrame(state, weapon, TickRate, 0, look, false), delta);

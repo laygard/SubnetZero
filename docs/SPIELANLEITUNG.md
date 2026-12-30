@@ -85,7 +85,7 @@ So liegen die Tasten nach der Installation:
 | `1` `2` `3` | Hauptwaffe, Pistole, Messer |
 | `4` | Zuletzt gewählte Granate in die Hand nehmen, noch einmal drücken wechselt |
 | `G` | Zuletzt gewählte Granate sofort werfen, egal was in der Hand ist. Danach kommt die Waffe zurück. Mit rechter Maustaste: kurz werfen |
-| `H` | Schild heben oder senken. Mit dem Schild in der Hand (`1`) stößt die linke Maustaste Gegner weg. Er hält von vorne alle Kugeln auf, Beine, Seiten und Rücken bleiben offen |
+| `H` | Schild heben oder senken. Mit dem Schild in der Hand (`1`) stößt die linke Maustaste Gegner weg. Er hält von vorne alle Kugeln auf, Beine, Seiten und Rücken bleiben offen. Beim Nachladen hängt er an der Seite und du läufst langsamer, `H` bricht das Nachladen ab und hebt ihn wieder |
 | Leertaste während der Kill-Cam | Überspringen und sofort weiterspielen |
 | Mausrad, `Q` | Nächste Waffe, vorherige Waffe |
 | `E` | Benutzen, Waffe aufheben |

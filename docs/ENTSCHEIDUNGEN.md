@@ -113,6 +113,7 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Letzter Abschuss | Bis er vorbei ist, kann niemand verletzt werden | Niemand soll sterben, während alle zuschauen. |
 | Schild: Platz | Er liegt auf dem Platz der Hauptwaffe | So passt von selbst keine große Waffe dazu, und Kaufen, Fallenlassen und Ausrüstungen gehen wie bei jeder Waffe. |
 | Schild: Treffer | Der Server prüft die gedrehte Fläche. Figur, eigene Sicht und Treffer benutzen dieselbe Rechnung | Eine Kugel bleibt genau dort stecken, wo man den Schild sieht. |
+| Schild: Nachladen | Der Schild geht zur Seite und schützt nicht, dazu läuft man mit 55 % Tempo. `H` bricht ab und hebt ihn sofort wieder. Bots suchen dafür Deckung | Wunsch des Besitzers: Sonst lädt man hinter dem Schild ohne jedes Risiko nach. |
 | Schild: Fenster | Bekommt Risse, bricht aber nie heraus | Schlechtere Sicht ist Nachteil genug, und niemand stirbt durch ein Loch, das er nicht sieht. |
 | Schild: Menü | Bei den Maschinengewehren | Die Seite für Nahkampf hat schon alle neun Ziffern. |
 | Laden: Aufteilung | Dateien werden im Hintergrund gelesen, der Rest läuft in kleinen Schritten von höchstens etwa 7 ms je Bild | Vorher entstand alles in einem Bild, und der Bildschirm stand dabei mehrere Sekunden still. |

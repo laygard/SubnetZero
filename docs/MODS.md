@@ -178,6 +178,7 @@ Außer dem Tempo haben alle passende Werte je Klasse und können fehlen.
 | `loweredLeft`, `loweredAbove`, `loweredTurn` | Wo er gesenkt hängt: Abstand zur Körpermitte, Höhe über dem Boden, Drehung in Grad |
 | `raiseSeconds` | Zeit zum Heben und Senken |
 | `raisedSpeed`, `loweredSpeed`, `raisedSpread` | Faktoren für Tempo und Streuung |
+| `reloadSpeed` | Faktor für das Tempo, solange die Waffe daneben nachgeladen wird. Der Schild hängt dann immer an der Seite |
 | `blastShare` | Anteil einer Explosion, der von vorne noch durchkommt |
 | `push` | Wie schnell ein Stoß jemanden wegschiebt, in Metern pro Sekunde |
 

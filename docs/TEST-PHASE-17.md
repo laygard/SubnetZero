@@ -22,3 +22,4 @@ Woher du das Spiel bekommst, steht in der [Anleitung zu Phase 1](TEST-PHASE-1.md
 | 16 | Voreinstellung „Power-ups und Flüche“ starten | Etwa die Hälfte der schwebenden Dinge zeigt ein Fragezeichen in einem goldenen Ring, die anderen zeigen wie bisher, was sie sind |
 | 17 | Mehrere Fragezeichen einsammeln | Erst jetzt entscheidet das Los. Oben steht, was es ist, unten die Restzeit. Möglich sind alle bisherigen und sechs neue Flüche: Huhn, Riesenhuhn, Turbo, Glatteis, Hüpfzwang, Zielscheibe |
 | 18 | Als Huhn und als Riesenhuhn durch Türen laufen und schießen | Beide passen durch jede Tür, schießen geht nicht. Mitspieler sehen das Huhn und treffen es genau dort. Danach ist alles wie vorher |
+| 19 | Mit Schild und Pistole nachladen, einmal ganz und einmal mit `H` mittendrin | Der Schild geht zur Seite, du läufst langsamer und bist von vorne verwundbar. Danach oder mit `H` kommt er wieder hoch, bei `H` ohne neue Patronen |
