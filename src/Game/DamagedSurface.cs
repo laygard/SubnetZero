@@ -295,11 +295,11 @@ public static class DamagedSurface
                 float worn = smoothstep(0.35, 1.0, damage);
                 float tear = abs(noise(place * 6.0 / clamp(size * 1.5, 0.15, 1.0) + seed) - 0.5) + (fine - 0.5) * 0.02;
                 float where = smoothstep(0.62 - 0.2 * worn, 0.68 - 0.2 * worn, noise(place * 3.3 / clamp(size * 1.5, 0.15, 1.0) + seed + 5.0));
-                if (tear < 0.045 * worn * where) {
+                if (tear < 0.03 * worn * where) {
                     discard;
                 }
                 bare = max(bare, (1.0 - smoothstep(0.05 * worn, 0.05 * worn + 0.035, tear)) * where * step(0.01, worn));
-                slope += (vec3(noise(place * 21.0 + seed), noise(place * 21.0 + seed + 4.0), noise(place * 21.0 + seed + 8.0)) - 0.5) * worn * 1.5;
+                slope += (vec3(noise(place * 21.0 + seed), noise(place * 21.0 + seed + 4.0), noise(place * 21.0 + seed + 8.0)) - 0.5) * worn * 0.7;
             } else if (kind == PLANT) {
                 // Whole leaves are missing, the pot is not green.
                 float green = step(max(color.r, color.b) * 1.04, color.g);

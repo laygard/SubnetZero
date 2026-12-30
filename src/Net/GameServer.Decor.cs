@@ -235,6 +235,7 @@ public sealed partial class GameServer
         m_Decor.Reset();
         m_Blasts.Clear();
         m_Pushes.Clear();
+        m_PushOrder.Clear();
         m_Falls.Clear();
         m_DecorChanged = false;
     }
