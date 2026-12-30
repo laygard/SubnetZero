@@ -7,7 +7,7 @@
     "base:asphalt": "base:asphalt_photo", "base:floor": "base:floor_photo", "base:brick": "base:brick_photo", "base:concrete": "base:concrete_photo",
     "base:plaster": "base:plaster_photo", "base:stucco": "base:stucco_photo", "base:sand": "base:sand_photo", "base:metal": "base:metal_photo",
     "base:cladding": "base:cladding_photo", "base:crate": "base:planks_photo", "leaves": "base:leaves_fine", "far": "base:hills_photo",
-    "cloth": "base:cloth_photo", "wear": "base:wear_photo"
+    "cloth": "base:cloth_photo", "wear": "base:wear_photo", "window": "base:windows"
   },
   "details": [
     {"model": "assets/details/weed_shrub.glb", "part": "weed_shrub_2", "position": [7.06, 0.0, -11.39], "yaw": 214, "scale": 0.97},

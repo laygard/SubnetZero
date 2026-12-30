@@ -1,6 +1,8 @@
 """Pictures of real trees from eight sides, for the trees on the hills around a map. See FarTrees.cs.
 
-Usage: python -I photo_far_trees.py render <model.gltf> <folder> <name>  (with bpy, once for every tree)
+Usage: python -I photo_far_trees.py render <model.gltf> <folder> <name> [x]  (with bpy, once for every tree)
+       blender -b -P photo_far_trees.py -- render ...  does the same
+       x: middle of the tree to take, if several of them stand side by side in the model
        python photo_far_trees.py sheet <folder> <output folder> <name> ...  (one row for every tree, needs the program ktx)
 A tree of a million triangles is too much for a hill with hundreds of them, and from 70 m away nobody can tell it from a picture.
 The sheet holds color with outline, and the directions of the leaves as seen from the side the picture was taken from.
@@ -15,12 +17,22 @@ CELL = 256
 ABOVE = math.radians(8)
 
 
-def render(model, folder, name, *kinds):
+def render(model, folder, name, only=None):
     import bpy
+    import mathutils
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=model)
-    tree = max((o for o in bpy.data.objects if o.type == "MESH"), key=lambda o: len(o.data.polygons))
-    corners = [tree.matrix_world @ v.co for v in list(tree.data.vertices)[::7]]
+    meshes = [o for o in bpy.data.objects if o.type == "MESH"]
+    if only is None:
+        meshes = [max(meshes, key=lambda o: len(o.data.polygons))]
+    else:
+        def center(thing):
+            return sum((thing.matrix_world @ mathutils.Vector(c)).x for c in thing.bound_box) / 8
+        for thing in [o for o in meshes if abs(center(o) - float(only)) > 3.5]:
+            meshes.remove(thing)
+            bpy.data.objects.remove(thing)
+        print("takes", [(o.name, len(o.data.polygons), round(center(o), 2)) for o in meshes], flush=True)
+    corners = [o.matrix_world @ o.data.vertices[i].co for o in meshes for i in range(0, len(o.data.vertices), max(7, len(o.data.vertices) // 200000))]
     middle = [(min(c[i] for c in corners) + max(c[i] for c in corners)) / 2 for i in range(2)]
     wide = 2 * max(math.hypot(c.x - middle[0], c.y - middle[1]) for c in corners)
     high = max(c.z for c in corners)
@@ -38,8 +50,8 @@ def render(model, folder, name, *kinds):
     scene.collection.objects.link(camera)
     scene.camera = camera
     lamps = []
-    for slot in tree.material_slots:
-        tree_nodes = slot.material.node_tree
+    for stuff in {slot.material.name: slot.material for o in meshes for slot in o.material_slots}.values():
+        tree_nodes = stuff.node_tree
         nodes, links = tree_nodes.nodes, tree_nodes.links
         shader = next(n for n in nodes if n.type == "BSDF_PRINCIPLED")
         output = next(n for n in nodes if n.type == "OUTPUT_MATERIAL")
@@ -58,9 +70,11 @@ def render(model, folder, name, *kinds):
         half.operation = "MULTIPLY_ADD"
         half.inputs[1].default_value = half.inputs[2].default_value = (0.5, 0.5, 0.5)
         links.new(place.outputs["Normal"], half.inputs[0])
-        lamps.append((links, lamp, {"color": color.links[0].from_socket, "shade": shade.outputs["AO"], "normal": half.outputs[0]}))
+        plain = nodes.new("ShaderNodeRGB")
+        plain.outputs[0].default_value = color.default_value
+        lamps.append((links, lamp, {"color": color.links[0].from_socket if color.links else plain.outputs[0], "shade": shade.outputs["AO"], "normal": half.outputs[0]}))
     os.makedirs(folder, exist_ok=True)
-    for kind in kinds or ("color", "shade", "normal"):
+    for kind in ("color", "shade", "normal"):
         # Eight bits are enough for colors as on the screen, but not for dark ones in linear light.
         scene.view_settings.view_transform = "Standard" if kind == "color" else "Raw"
         for links, lamp, sources in lamps:
@@ -143,7 +157,6 @@ def sheet(folder, target, *names):
 
 
 if __name__ == "__main__":
-    if sys.argv[1] == "render":
-        render(*sys.argv[2:])
-    else:
-        sheet(*sys.argv[2:])
+    # Inside of the program Blender everything of its own stands before the two lines.
+    words = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
+    {"render": render, "sheet": sheet}[words[0]](*words[1:])

@@ -6,7 +6,7 @@
   "looks": {
     "base:asphalt": "base:asphalt_photo", "base:floor": "base:floor_photo", "base:brick": "base:brick_photo", "base:concrete": "base:concrete_photo",
     "base:plaster": "base:plaster_photo", "base:stucco": "base:stucco_photo", "base:sand": "base:sand_photo", "base:metal": "base:metal_photo",
-    "base:cladding": "base:cladding_photo", "base:setts": "base:setts_photo", "base:crate": "base:planks_photo", "leaves": "base:leaves_fine", "cloth": "base:cloth_photo", "wear": "base:wear_photo"
+    "base:cladding": "base:cladding_photo", "base:setts": "base:setts_photo", "base:crate": "base:planks_photo", "leaves": "base:leaves_fine", "cloth": "base:cloth_photo", "wear": "base:wear_photo", "window": "base:windows"
   },
   "overlays": [
     {"look": "base:road_hole_1", "position": [5.5, 0, 9.5], "size": [3.4, 0.85], "yaw": 20},

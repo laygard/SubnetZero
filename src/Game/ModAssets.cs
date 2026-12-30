@@ -216,7 +216,7 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
     public IEnumerable<LoadStep> UseMapMaterials(Node3D model, GameMap map)
     {
         var foliage = new Dictionary<string, ShaderMaterial>();
-        ShaderMaterial? worn = null, cloth = null, land = null;
+        ShaderMaterial? worn = null, cloth = null, land = null, windows = null;
         foreach ((MeshInstance3D mesh, int index, string name, StandardMaterial3D? original) in SurfacesIn(model))
         {
             string look = map.LookOf(name);
@@ -245,6 +245,10 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
             else if (name == ClothSurface.Name && WorldSurface.IsPossible && content.Materials.GetValueOrDefault(look) is MaterialInfo weave)
             {
                 mesh.SetSurfaceOverrideMaterial(index, cloth ??= ClothSurface.Create(Texture(weave.Albedo), Texture(weave.Normal), Texture(weave.Orm), m_Stains, weave));
+            }
+            else if (name == WindowSurface.Name && content.Materials.GetValueOrDefault(look) is { Sheet: true } windowed)
+            {
+                mesh.SetSurfaceOverrideMaterial(index, windows ??= WindowSurface.Create(Texture(windowed.Albedo), Texture(windowed.Normal), Texture(windowed.Orm), m_Stains));
             }
             else if (content.Materials.ContainsKey(look))
             {

@@ -10,6 +10,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import decals  # noqa: E402
+import window_sheet  # noqa: E402
 from geometry import WHITE, Mesh, linear, unit  # noqa: E402,F401
 
 REACH = 0.15  # how far a part may stand out from the collision where a player can get
@@ -67,6 +68,17 @@ class Face:
         u0, v0, u1, v1 = decals.window(SHEETS[sheet], name)
         origin = self.point(along, y - height / 2, out) - self.right * width / 2
         mesh.sheet(origin, self.right, (0, 1, 0), width, height, sheet, tint, uv=(u1, v0, u0, v1) if flip else (u0, v0, u1, v1), alpha=alpha)
+
+    def picture(self, name, along, y, width, height, tint=WHITE, out=0.03, flip=False):
+        """Whole window, shutter or door as a picture, see window_sheet.py. y is the lower edge, and the size is the one of the opening."""
+        if name in ("shutter", "closed", "door", "door_glass"):
+            grow, below, above = 0, 0, 0
+        elif name.startswith("flat"):
+            grow, below, above = 0.0976 / 2, 0.0667, 0.0667
+        else:
+            grow, below, above = 0.1111, 0.0741, 0.1481
+        a0, a1 = along - width * (0.5 + grow), along + width * (0.5 + grow)
+        mesh.sheet(self.point(a0 if self.way > 0 else a1, y - height * below, out), self.right, (0, 1, 0), a1 - a0, height * (1 + below + above), "window", tint, uv=window_sheet.place(name, flip))
 
     def mark(self, name, along, y, width, height, tint=MARK_WHITE, alpha=0.95, out=0.007, flip=False):
         self.decal(name, along, y, width, height, tint, alpha, out, flip, "markings")

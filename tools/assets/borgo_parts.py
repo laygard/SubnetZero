@@ -9,6 +9,7 @@ import stones
 import wadi
 import wadi_parts as parts
 from geometry import quads as kit_quads
+from houses import PICTURES
 from map_kit import CONCRETE, METAL, WOOD, around, mesh, random, shade
 from map_scenery import ROOF, RUBBLE, STUCCO, arch, gabled, hedge, leaf_cards
 from plants import own_numbers
@@ -95,10 +96,12 @@ def far_home(x, z, w, d, y, h, tint, shutters, rng, foot=3.0):
                 a = face.start + (i + 0.5) * (face.end - face.start) / count
                 if rng.random() < 0.12:
                     continue
-                face.flat(a - 0.45, level, a + 0.45, level + 1.35, 0.03, "window" if rng.random() < 0.7 else STUCCO, (74, 84, 92))
+                if rng.random() < 0.25:
+                    face.picture("closed", a, level, 0.9, 1.35, shade(shutters, rng.uniform(0.85, 1.1)))
+                    continue
+                face.picture(str(rng.choice(PICTURES)), a, level, 0.9, 1.35, shade(STONE, rng.uniform(1.05, 1.3)), 0.03, rng.random() < 0.5)
                 for s in (-1, 1):
-                    p, q = sorted((a + s * 0.45, a + s * 0.92))
-                    face.flat(p, level, q, level + 1.35, 0.04, STUCCO, shade(shutters, rng.uniform(0.85, 1.1)))
+                    face.picture("shutter", a + s * 0.79, level, 0.46, 1.35, shade(shutters, rng.uniform(0.85, 1.1)), 0.04, s > 0)
 
 
 class Town:

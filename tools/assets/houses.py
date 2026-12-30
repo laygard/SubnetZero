@@ -5,59 +5,46 @@ import numpy as np
 
 import map_kit as kit
 from geometry import unit
-from map_kit import CONCRETE, METAL, WOOD, mesh, shade
+from map_kit import CONCRETE, METAL, WHITE, WOOD, mesh, shade
 from plants import own_numbers
 
 STUCCO, ROOF = "base:stucco", "base:roof_tiles"
 GLASS, NIGHT, STONE = (34, 40, 45), (15, 16, 18), (196, 188, 174)
+# What one sees through the windows of houses further away
+PICTURES = ("clear", "clear", "curtains", "blind", "lace", "drawn", "ajar")
 
 
 def glass_window(face, along, y, width, height, rng, near=True, distant=False, frame=(226, 222, 212), surround=STONE, shutters=None):
-    """Window as one sees it from the street. Far away the reveal is only a shadow below the lintel."""
+    """Window as one sees it from the street. Further away it is a picture, see window_sheet.py."""
     a, b, top = along - width / 2, along + width / 2, y + height
     if near:
         # Four stones around it stand out, so the glass really lies deeper.
         for box in ((a - 0.11, y, a, top), (b, y, b + 0.11, top), (a - 0.11, top, b + 0.11, top + 0.13)):
             face.box(*box, 0, 0.075, STUCCO, surround, 0)
         face.box(a - 0.17, y - 0.1, b + 0.17, y, 0, 0.15, CONCRETE, shade(surround, 0.94), 0)
-    elif distant:
-        face.flat(a - 0.1, y - 0.1, b + 0.1, top + 0.1, 0.03, STUCCO, surround)
-    else:
-        face.box(a - 0.1, y - 0.1, b + 0.1, top + 0.1, 0, 0.03, STUCCO, surround, 0)
-    out = 0.012 if near else 0.034
-    tone = rng.uniform(0.55, 1.35)
-    face.flat(a, y, b, top, out, "window", shade(GLASS, tone))
-    luck = rng.random()
-    if luck < 0.3:
-        # Curtains, pushed to both sides
-        cloth = ((186, 180, 166), (170, 150, 128), (150, 164, 166))[int(rng.integers(0, 3))]
-        for side in (0, 1):
-            wide = width * rng.uniform(0.14, 0.32)
-            face.flat(a if side == 0 else b - wide, y, a + wide if side == 0 else b, top, out + 0.003, "cloth", shade(cloth, rng.uniform(0.42, 0.62)))
-    elif luck < 0.42:
-        face.flat(a, top - height * rng.uniform(0.3, 0.85), b, top, out + 0.003, "cloth", shade((178, 170, 152), rng.uniform(0.5, 0.75)))
-    # Shadow of the lintel and of one side
-    face.flat(a, top - 0.13, b, top, out + 0.005, "cloth", NIGHT)
-    edge = out + (0.03 if near else 0.008)
-    if near:
+        out, luck = 0.012, rng.random()
+        face.flat(a, y, b, top, out, "window", shade(GLASS, rng.uniform(0.55, 1.35)))
+        if luck < 0.3:
+            # Curtains, pushed to both sides
+            cloth = ((186, 180, 166), (170, 150, 128), (150, 164, 166))[int(rng.integers(0, 3))]
+            for side in (0, 1):
+                wide = width * rng.uniform(0.14, 0.32)
+                face.flat(a if side == 0 else b - wide, y, a + wide if side == 0 else b, top, out + 0.003, "cloth", shade(cloth, rng.uniform(0.42, 0.62)))
+        elif luck < 0.42:
+            face.flat(a, top - height * rng.uniform(0.3, 0.85), b, top, out + 0.003, "cloth", shade((178, 170, 152), rng.uniform(0.5, 0.75)))
+        # Shadow of the lintel
+        face.flat(a, top - 0.13, b, top, out + 0.005, "cloth", NIGHT)
         for box in ((a, y, a + 0.055, top), (b - 0.055, y, b, top), (along - 0.03, y, along + 0.03, top), (a, y, b, y + 0.06), (a, y + height * 0.64, b, y + height * 0.64 + 0.04)):
-            face.box(*box, out, edge, WOOD, frame, 0)
+            face.box(*box, out, out + 0.03, WOOD, frame, 0)
     else:
-        for box in ((along - 0.035, y, along + 0.035, top), (a, y + height * 0.62, b, y + height * 0.62 + 0.05)):
-            face.flat(*box, edge, WOOD, frame)
-    if shutters:
-        for side in (-1, 1):
-            if rng.random() < 0.07:
-                continue  # lost
-            p = a - 0.13 - width * 0.5 if side < 0 else b + 0.13
-            if distant:
-                face.flat(p, y - 0.02, p + width * 0.5, top + 0.02, 0.045, WOOD, shade(shutters, rng.uniform(0.75, 1.0)))
-                continue
-            face.box(p, y - 0.02, p + width * 0.5, top + 0.02, 0, 0.045, WOOD, shade(shutters, rng.uniform(0.75, 1.0)), 0)
-            if near:
-                for k in range(4):
-                    h = y + 0.12 + (height - 0.2) * k / 4
-                    face.flat(p + 0.06, h, p + width * 0.5 - 0.06, h + (height - 0.2) * 0.09, 0.05, "cloth", shade(shutters, 0.35))
+        face.picture(str(rng.choice(PICTURES)), along, y, width, height, shade(WHITE, rng.uniform(0.8, 1.02)), 0.03, rng.random() < 0.5)
+    for side in (-1, 1) if shutters else ():
+        if rng.random() < 0.07:
+            continue  # lost
+        middle, tone = along + side * (width * 0.75 + 0.13), rng.uniform(0.75, 1.0)
+        if near:
+            face.box(middle - width / 4, y - 0.02, middle + width / 4, top + 0.02, 0, 0.045, WOOD, shade(shutters, tone), 0)
+        face.picture("shutter", middle, y - 0.02, width * 0.5, height + 0.04, shade(shutters, tone), 0.048, side > 0)
     if distant:
         return
     # Rain washes the dust from the sill down the wall.
