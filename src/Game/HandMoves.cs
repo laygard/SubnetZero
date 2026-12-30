@@ -376,7 +376,9 @@ public sealed class HandMoves
 
         float letGo = moments.Home - 0.018f;
         // The hand flies on a little when the handle slips out of it.
-        HandPose released = handle.Pose.Shifted(new Vector3(handle.Right ? 0.03f : -0.03f, 0.005f, (pistol ? PistolTravel : RifleTravel) + 0.03f)).Opened(0.4f);
+        // A knob in the middle sits on the top, so the hand has to lift off before it goes around the weapon.
+        bool onTop = !pistol && pulls && Mathf.Abs(m_Model.Handle!.Bounds.GetCenter().X) < 0.004f;
+        HandPose released = handle.Pose.Shifted(new Vector3(onTop ? -0.09f : handle.Right ? 0.03f : -0.03f, onTop ? 0.05f : 0.005f, (pistol ? PistolTravel : RifleTravel) + 0.03f)).Opened(0.4f);
         if (handle.Right)
         {
             Left = now < done ? last : Follow(now, m_LeftAround, (done, last), (0.74f, m_Support));

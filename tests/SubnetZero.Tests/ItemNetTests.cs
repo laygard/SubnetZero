@@ -46,11 +46,13 @@ internal static class ItemNetTests
         TestPlayer b = match.Join("B");
         match.Run(0.5);
         Check.That(a.Client.IsAttacker == true && b.Client.IsAttacker == false, $"sides {a.Client.IsAttacker}, {b.Client.IsAttacker}");
-        foreach ((string attackers, string defenders) in new[] { ("base:rifle_heavy", "base:rifle_allround"), ("base:rifle_heavy_scoped", "base:rifle_scoped") })
+        foreach ((string attackers, string defenders) in new[] { ("base:rifle_heavy", "base:rifle_allround"), ("base:rifle_heavy_scoped", "base:rifle_scoped"), ("base:rifle_budget", "base:rifle_budget_b"), ("base:pistol_standard", "base:pistol_silenced"), ("base:smg_cheap", "base:smg_silenced"), ("base:shotgun_sawed", "base:shotgun_semi"), ("base:sniper_auto", "base:sniper_auto_b"), ("base:mg_light", "base:mg_medium"), ("base:grenade_molotov", "base:grenade_fire") })
         {
             Check.That(sided.Any(weapon => weapon.Id == attackers && weapon.Side == "attackers") && sided.Any(weapon => weapon.Id == defenders && weapon.Side == "defenders"), $"{attackers} against {defenders}");
         }
 
+        string Pistol(TestPlayer player) => player.Client.Weapons.All[player.Client.State.Secondary.Weapon].Id;
+        Check.That(Pistol(a) == "base:pistol_standard" && Pistol(b) == "base:pistol_silenced", $"everybody starts with the own pistol: {Pistol(a)}, {Pistol(b)}");
         a.Client.Buy("base:rifle_allround");
         b.Client.Buy("base:rifle_heavy");
         match.Run(0.3);

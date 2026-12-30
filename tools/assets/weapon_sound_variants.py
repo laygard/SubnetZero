@@ -7,7 +7,8 @@ import subprocess
 import sys
 
 # new weapon: (its relative, pitch, filters). The longer barrel with its brake sounds sharper, the heavier rifle a little lower.
-VARIANTS = {"rifle_heavy_scoped": ("rifle_heavy", 0.945, "equalizer=f=2600:t=q:w=0.9:g=4,equalizer=f=170:t=q:w=1.0:g=2.5,equalizer=f=620:t=q:w=1.0:g=-3,alimiter=limit=0.94")}
+VARIANTS = {"rifle_heavy_scoped": ("rifle_heavy", 0.945, "equalizer=f=2600:t=q:w=0.9:g=4,equalizer=f=170:t=q:w=1.0:g=2.5,equalizer=f=620:t=q:w=1.0:g=-3,alimiter=limit=0.94"),
+            "grenade_molotov": ("grenade_fire", 0.82, "equalizer=f=1900:t=q:w=1.0:g=4,alimiter=limit=0.94")}
 
 
 def main():

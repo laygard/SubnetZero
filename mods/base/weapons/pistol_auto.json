@@ -5,6 +5,7 @@
   "class": "pistol",
   "slot": 2,
   "side": "attackers",
+  "counterpart": "base:pistol_burst",
   "menuPosition": 5,
   "price": 600,
   "armorPenetration": 0.5,

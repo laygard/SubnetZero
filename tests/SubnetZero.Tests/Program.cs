@@ -47,7 +47,7 @@ internal static class Program
 
         if (args is ["--balance", string minutes, .. string[] file])
         {
-            Balance.Run(double.Parse(minutes, System.Globalization.CultureInfo.InvariantCulture), file.FirstOrDefault());
+            Balance.Run(double.Parse(minutes, System.Globalization.CultureInfo.InvariantCulture), file.FirstOrDefault(), file.ElementAtOrDefault(1));
             return 0;
         }
 

@@ -10,7 +10,8 @@
   "partyWeapons": false,
   "bannedWeapons": ["base:crossbow", "base:grenade_launcher", "base:flamethrower"],
   "startWeapons": [
-    "base:pistol_standard"
+    "base:pistol_standard",
+    "base:pistol_silenced"
   ],
   "script": "gamemodes/tactical.lua",
   "settings": [

@@ -5,6 +5,7 @@
   "class": "rifle",
   "slot": 1,
   "side": "defenders",
+  "counterpart": "base:rifle_heavy",
   "default": true,
   "menuPosition": 3,
   "price": 2900,

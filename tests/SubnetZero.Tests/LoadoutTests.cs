@@ -50,6 +50,21 @@ public static class LoadoutTests
         Check.That(other.Skipped.Single() == ("base:rifle_heavy", "shop.other_side") && other.Buy.Count == 2, "what belongs to the other side is left out");
     }
 
+    [Test]
+    public static void EachSideGetsItsOwnWeaponsFromALoadout()
+    {
+        WeaponCatalog weapons = m_Content.Weapons;
+        string[] loadout = ["base:rifle_allround", "base:pistol_revolver", "base:vest", "base:grenade_fire", "base:grenade_molotov"];
+        List<string> attackers = Loadouts.ForSide(loadout, weapons, weapon => weapon.Side == "defenders");
+        List<string> defenders = Loadouts.ForSide(loadout, weapons, weapon => weapon.Side == "attackers");
+        Check.That(attackers.SequenceEqual(["base:rifle_heavy", "base:pistol_revolver", "base:vest", "base:grenade_molotov"]), string.Join(", ", attackers));
+        Check.That(defenders.SequenceEqual(["base:rifle_allround", "base:pistol_revolver", "base:vest", "base:grenade_fire"]), string.Join(", ", defenders));
+        Check.That(Loadouts.PriceOf(attackers, weapons, m_Content.Items) != Loadouts.PriceOf(loadout, weapons, m_Content.Items), "the price is that of the own weapons");
+        Check.That(Loadouts.ForSide(loadout, weapons, _ => false).SequenceEqual(loadout), "nothing changes without sides");
+        string[] alone = weapons.All.Where(weapon => weapon.Side is not null && weapon.Counterpart is null).Select(weapon => weapon.Id).ToArray();
+        Check.That(alone.Length == 0, "without counterpart: " + string.Join(", ", alone));
+    }
+
     private static LoadoutOrder Order(string[] loadout, int money, Func<Weapon, bool>? otherSide = null)
     {
         PlayerState state = default;

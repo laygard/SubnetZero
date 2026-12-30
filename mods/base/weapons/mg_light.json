@@ -5,6 +5,7 @@
   "class": "machineGun",
   "slot": 1,
   "side": "attackers",
+  "counterpart": "base:mg_medium",
   "menuPosition": 1,
   "price": 3100,
   "armorPenetration": 0.72,

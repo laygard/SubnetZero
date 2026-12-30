@@ -21,6 +21,11 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 |---|---|---|
 | Eigene Waffen je Seite | Im Taktikmodus hat jede Seite Pistole, Maschinenpistole, Schrotflinte, Gewehre, Scharfschützengewehr und Maschinengewehr für sich. Alles andere teilen sich beide. Der Host kann es mit `side_weapons` abschalten, in anderen Modi gilt es nicht | Man erkennt am Umriss und am Klang, wer vor einem steht. Freie Modi sollen frei bleiben. |
 | Preise der Sturmgewehre | Boar R7 2700, Kestrel R5 2900 (vorher umgekehrt) | Die Angreifer haben mehr Schaden und mehr Rückstoß, die Verteidiger das ruhigere Gewehr. Kills gegen Kills lagen beide im Bot-Test gleichauf. |
+| Startpistolen je Seite | Angreifer beginnen mit der Finch 9, Verteidiger mit der Owlet 9. Beide kosten 200 | Die Owlet ist leiser und dafür schwächer, keine Seite hat in der ersten Runde einen klaren Vorteil. |
+| Ausrüstungen (F3 bis F7) | Jede Waffe einer Seite nennt ihr Gegenstück (`counterpart`), Anzeige, Preis und Kauf nehmen immer das der eigenen Seite. Gespeichert bleibt, was man gewählt hat | Nach dem Seitenwechsel passt dieselbe Taste ohne Umstellen. |
+| Startwaffen im Modus | `startWeapons` darf Waffen beider Seiten nennen, jeder bekommt die seiner Seite | Ein Modus braucht dafür keine eigene Einstellung. |
+| Brandflasche | Angreifer werfen die Brandflasche (400), Verteidiger die Brandgranate | Man sieht am Wurf, woher das Feuer kommt. |
+| Schrotflinten | Bleiben, wie sie sind | Abgesägt gegen halbautomatisch, die Seiten unterscheiden sich schon. |
 | Gewehre im Stil bekannter Vorbilder | Bauart ja, Namen, Hersteller und Zeichen nein | Man versteht die Waffe sofort, und nichts Geschütztes liegt im Repo. |
 
 ## Phase 16: Version 0.14.0

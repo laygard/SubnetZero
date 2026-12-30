@@ -341,6 +341,16 @@ public sealed partial class GameServer
     private bool? SideOf(Session session) =>
         m_Mode.Shop && m_Mode.HasTeams && m_ScriptSettings.GetValueOrDefault("side_weapons") >= 0.5 ? session.Team == m_Attackers : null;
 
+    private bool IsOfOtherSide(Session session, Weapon weapon) =>
+        weapon.Side is string side && SideOf(session) is bool attacks && attacks != (side == CharacterInfo.Attackers);
+
+    /// <summary>What the mode gives at the start of a life. If it names a weapon of each side for the same slot, everybody gets the own one.</summary>
+    private IEnumerable<Weapon> StartWeaponsOf(Session session) => m_Mode.StartWeapons
+        .Select(id => m_Weapons.All.First(weapon => weapon.Id == id))
+        .Where(weapon => !IsOfOtherSide(session, weapon))
+        .GroupBy(weapon => weapon.Slot)
+        .SelectMany(slot => slot.Key == WeaponHandling.FirstGrenadeSlot ? slot : slot.Take(1));
+
     private bool Buy(Session session, string id)
     {
         Weapon? weapon = m_Weapons.All.FirstOrDefault(candidate => candidate.Id == id && candidate.Price > 0);
@@ -362,7 +372,7 @@ public sealed partial class GameServer
             return false;
         }
 
-        if (weapon?.Side is string side && SideOf(session) is bool attacks && attacks != (side == CharacterInfo.Attackers))
+        if (weapon is not null && IsOfOtherSide(session, weapon))
         {
             session.Notice("shop.other_side");
             return false;

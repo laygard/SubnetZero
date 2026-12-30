@@ -17,7 +17,7 @@ internal static class Balance
     private const string Reference = "base:rifle_allround";
     private const int Bots = 8;
 
-    public static void Run(double minutes, string? file)
+    public static void Run(double minutes, string? file, string? only = null)
     {
         ModContent content = TestMatch.BaseContent;
         var lines = new List<string>
@@ -25,7 +25,7 @@ internal static class Balance
             "| Waffe | Preis | Schaden | Bis zum Kill auf 10 m | auf 30 m | Treffer der Bots | davon Kopf | Anteil der Kills gegen den Allrounder |",
             "|---|---:|---:|---:|---:|---:|---:|---:|",
         };
-        foreach (Weapon weapon in content.Weapons.All.Where(weapon => !weapon.IsGrenade).OrderBy(weapon => weapon.Class).ThenBy(weapon => weapon.MenuPosition))
+        foreach (Weapon weapon in content.Weapons.All.Where(weapon => !weapon.IsGrenade && (only is null || weapon.Id == only)).OrderBy(weapon => weapon.Class).ThenBy(weapon => weapon.MenuPosition))
         {
             string damage = weapon.Pellets > 1 ? $"{weapon.Pellets} × {weapon.Damage}" : $"{weapon.Damage}";
             string line = $"| {content.Text("de", weapon.NameKey)} | {weapon.Price} | {damage} | {Time(weapon, 10)} | {Time(weapon, 30)} |";

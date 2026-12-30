@@ -589,10 +589,11 @@ def charging_knob(y, z, x, m, side=1, length=0.02, material="park"):
     return move(item, Matrix.Translation((side * x, y, z)) @ Matrix.Rotation(math.radians(-90 * side), 4, "Z"))
 
 
-def trigger_set(y, z, m, guard="park", width=0.0068, depth=0.033, reach=0.062, thick=0.0026, guard_width=0.0125, blade="park", flat_front=False, foot=0.0):
+def trigger_set(y, z, m, guard="park", width=0.0068, depth=0.033, reach=0.062, thick=0.0026, guard_width=0.0125, blade="park", flat_front=False, foot=0.0, back=0.0):
     """Curved trigger and the bow around it. y is the front of the grip, z the lower side of the receiver.
 
     Without a grip right behind it the bow needs a foot of its own: its length towards the rear.
+    back: how much further the bow reaches to a grip that stands behind y.
     """
     x0 = y + reach * 0.4
     if flat_front:
@@ -601,7 +602,7 @@ def trigger_set(y, z, m, guard="park", width=0.0068, depth=0.033, reach=0.062, t
         line = [(x0 + 0.002, z + 0.004), (x0 - 0.0005, z - 0.004), (x0 - 0.0015, z - 0.010), (x0 - 0.0002, z - 0.017), (x0 + 0.0035, z - 0.0235), (x0 + 0.006, z - 0.026)]
     line = [Vector(p) for p in line]
     size = [0.0062 - 0.003 * i / (len(line) - 1) for i in range(len(line))]
-    start = [(y - 0.002, z - depth + 0.004)] if foot <= 0 else [(y - foot, z + 0.0005), (y - 0.004, z - 0.001), (y - 0.001, z - depth + 0.002)]
+    start = [(y - 0.002 - back, z - depth + 0.004 + back * 0.4)] if foot <= 0 else [(y - foot, z + 0.0005), (y - 0.004, z - 0.001), (y - 0.001, z - depth + 0.002)]
     bow = rounded([*start, (y + 0.006, z - depth), (y + reach - 0.012, z - depth - 0.0005), (y + reach, z - depth + 0.012), (y + reach + 0.0012, z + 0.003)], 0.011, 5)
     return [strip(line, width, size, m[blade], 0.0014), strip(bow, guard_width, thick, m[guard], 0.0009)]
 

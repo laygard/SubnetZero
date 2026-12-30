@@ -66,8 +66,9 @@ public sealed partial class Main
     }
 
     /// <summary>The loadouts below the shop.</summary>
-    private List<MenuItem> BuildLoadoutTiles() => m_Settings.Loadouts.Select((loadout, i) =>
+    private List<MenuItem> BuildLoadoutTiles() => m_Settings.Loadouts.Select((stored, i) =>
     {
+        List<string> loadout = ForOwnSide(stored);
         int price = Loadouts.PriceOf(loadout, LoadoutContent.Weapons, LoadoutContent.Items);
         bool empty = loadout.Count == 0;
         bool rich = !Mode.Shop || m_Session!.Client.Own.Money >= price;
@@ -81,6 +82,9 @@ public sealed partial class Main
             Tile = new MenuTile(names, Mode.Shop && !empty ? PriceOf(loadout) : "", empty ? TileState.Blocked : rich ? TileState.Ready : TileState.TooExpensive),
         };
     }).ToList();
+
+    private List<string> ForOwnSide(List<string> loadout) => m_Session?.Client is GameClient client
+        ? Loadouts.ForSide(loadout, client.Weapons, weapon => ModeText.IsOfOtherSide(weapon, client)) : loadout;
 
     private string NamesOf(List<string> loadout)
     {
@@ -97,7 +101,7 @@ public sealed partial class Main
     private void UseLoadout(int number)
     {
         GameClient client = m_Session!.Client;
-        List<string> loadout = m_Settings.Loadouts[number];
+        List<string> loadout = ForOwnSide(m_Settings.Loadouts[number]);
         if (loadout.Count == 0)
         {
             m_Session.Hud.ShowNotice(Loca.Text("loadouts.none", LoadoutKeys[number]));

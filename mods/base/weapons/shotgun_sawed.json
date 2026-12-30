@@ -5,6 +5,7 @@
   "class": "shotgun",
   "slot": 1,
   "side": "attackers",
+  "counterpart": "base:shotgun_semi",
   "menuPosition": 1,
   "price": 1000,
   "killReward": 900,

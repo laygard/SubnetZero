@@ -1,6 +1,6 @@
 """Builds the weapon models of the base game. Own designs without real manufacturers.
 
-The rifles rifle_heavy and rifle_heavy_scoped come from weapons_wood_rifles.py.
+The rifles rifle_heavy, rifle_heavy_scoped and rifle_budget come from weapons_wood_rifles.py.
 
 Usage: python weapons.py <output folder> [--preview folder] [--shapes] [weapon ...]
 With --shapes nothing is exported, only quick pictures are made.
@@ -18,7 +18,8 @@ import weapons_more as more  # noqa: E402
 from weapon_parts import flat  # noqa: E402
 from weapons_heavy import mg_heavy, mg_light, mg_medium  # noqa: E402
 from weapons_pistols import pistol_auto, pistol_burst, pistol_dual, pistol_revolver, pistol_silenced, pistol_standard  # noqa: E402
-from weapons_rifles import rifle_allround, rifle_budget, rifle_budget_b, rifle_burst, rifle_scoped, rifle_silenced  # noqa: E402
+from weapons_carbines import rifle_allround, rifle_silenced  # noqa: E402
+from weapons_rifles import rifle_budget_b, rifle_burst, rifle_scoped  # noqa: E402
 from weapons_shotguns import shotgun_auto, shotgun_pump, shotgun_sawed, shotgun_semi  # noqa: E402
 from weapons_smgs import smg_cheap, smg_compact, smg_fast, smg_large, smg_piercing, smg_silenced  # noqa: E402
 from weapons_snipers import sniper_auto, sniper_auto_b, sniper_heavy, sniper_lever, sniper_light  # noqa: E402
@@ -32,6 +33,14 @@ def surfaces():
         # Anodized aluminium, phosphated steel, blued steel, bare steel
         "metal": surface("metal", (0.034, 0.035, 0.038), 0.46, 0.55, 0.75, (0.36, 0.36, 0.37), bump=0.00004, bump_scale=1500, rounding=0.0006, touch=0.5),
         "park": surface("metal", (0.05, 0.051, 0.05), 0.62, 0.6, 0.65, (0.3, 0.3, 0.3), bump=0.00007, bump_scale=1300, rounding=0.0005, touch=0.4),
+        "grey_metal": surface("metal", (0.072, 0.077, 0.082), 0.5, 0.5, 0.8, (0.42, 0.42, 0.43), bump=0.00004, bump_scale=1500, rounding=0.0006, touch=0.5),
+        "aluminium": surface("metal", (0.115, 0.118, 0.12), 0.5, 0.6, 0.8, (0.45, 0.45, 0.46), bump=0.00005, bump_scale=1200, rounding=0.0005, touch=0.4),
+        "shell": surface("polymer", (0.036, 0.040, 0.036), 0.6, 0.0, 0.5, (0.11, 0.115, 0.105), bump=0.0001, bump_scale=1200, rounding=0.0008, touch=0.7),
+        "bottle": surface("glass", (0.055, 0.022, 0.006), 0.08, 0.0, 0.2, (0.12, 0.06, 0.03)),
+        "fuel": surface("glass", (0.022, 0.009, 0.003), 0.1, 0.0),
+        "cloth": surface("cloth", (0.24, 0.205, 0.15), 0.95, 0.0, 0.5, (0.11, 0.085, 0.055), bump=0.0005, bump_scale=700, rounding=0.0006, touch=0.3),
+        "tape": surface("tape", (0.13, 0.135, 0.14), 0.45, 0.0, 0.5, (0.25, 0.25, 0.25), bump=0.0001, bump_scale=500),
+        "smoke": surface("glass", (0.05, 0.042, 0.03), 0.22, 0.0, 0.4, (0.12, 0.11, 0.09), rounding=0.0006, touch=0.5),
         "blued": surface("metal", (0.026, 0.029, 0.037), 0.29, 0.85, 0.7, (0.42, 0.42, 0.43), bump=0.00002, pattern="brushed", rounding=0.0006, touch=0.3),
         "steel": surface("steel", (0.42, 0.42, 0.43), 0.28, 1.0, 0.4, (0.7, 0.7, 0.7), bump=0.00002, pattern="brushed", rounding=0.0005),
         "polymer": surface("polymer", (0.024, 0.025, 0.026), 0.66, 0.0, 0.45, (0.085, 0.085, 0.085), bump=0.0001, bump_scale=1300, rounding=0.0007, touch=0.7),
@@ -129,7 +138,7 @@ def charge(m):
 
 
 BUILDERS = [pistol_standard, pistol_revolver, pistol_burst, pistol_dual, pistol_silenced, pistol_auto, shotgun_pump, shotgun_sawed, shotgun_semi, shotgun_auto,
-            smg_compact, smg_cheap, smg_fast, smg_silenced, smg_large, smg_piercing, rifle_allround, rifle_budget, rifle_budget_b, rifle_burst, rifle_silenced, rifle_scoped,
+            smg_compact, smg_cheap, smg_fast, smg_silenced, smg_large, smg_piercing, rifle_allround, rifle_budget_b, rifle_burst, rifle_silenced, rifle_scoped,
             sniper_light, sniper_heavy, sniper_auto, sniper_auto_b, sniper_lever, mg_light, mg_medium, mg_heavy, crossbow, grenade_launcher, flamethrower, taser, knife, machete, crowbar, axe, butter_knife, throwing_knife,
             grenade_frag, grenade_flash, grenade_smoke, *more.GRENADES, charge, *more.OBJECTS, *fun.WEAPONS, *fun.OBJECTS]
 WITHOUT_LEFT_HAND = [knife, machete, crowbar, axe, butter_knife, throwing_knife, grenade_frag, grenade_flash, grenade_smoke, *more.GRENADES, charge, *more.OBJECTS, *fun.WITHOUT_LEFT_HAND, *fun.OBJECTS]

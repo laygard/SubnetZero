@@ -1,4 +1,4 @@
-"""Silhouettes of the weapons for the menus: python3.13 weapon_icons.py <mod folder>
+"""Silhouettes of the weapons for the menus: python3.13 weapon_icons.py <mod folder> [names of models]
 
 Writes a white picture next to every model of a weapon, with the barrel to the right. Weapons without such a picture still work,
 the game photographs them when they are needed, which takes a moment.
@@ -64,11 +64,14 @@ def photograph(model, target):
 
 def main():
     folder = os.path.abspath(sys.argv[1])
+    wanted = sys.argv[2:]
     for name in sorted(os.listdir(os.path.join(folder, "weapons"))):
         with open(os.path.join(folder, "weapons", name), encoding="utf-8") as text:
             weapons = json.load(text)
         for weapon in weapons if isinstance(weapons, list) else [weapons]:
             model = os.path.join(folder, weapon["model"])
+            if wanted and os.path.splitext(os.path.basename(model))[0] not in wanted:
+                continue
             photograph(model, os.path.splitext(model)[0] + ".png")
 
 

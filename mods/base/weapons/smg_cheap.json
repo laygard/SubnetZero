@@ -5,6 +5,7 @@
   "class": "smg",
   "slot": 1,
   "side": "attackers",
+  "counterpart": "base:smg_silenced",
   "menuPosition": 1,
   "price": 1000,
   "killReward": 500,

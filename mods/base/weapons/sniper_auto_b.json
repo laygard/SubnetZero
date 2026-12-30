@@ -5,6 +5,7 @@
   "class": "sniper",
   "slot": 1,
   "side": "defenders",
+  "counterpart": "base:sniper_auto",
   "menuPosition": 4,
   "price": 4000,
   "killReward": 200,

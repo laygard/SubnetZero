@@ -4,6 +4,8 @@
   "model": "assets/weapons/pistol_standard.glb",
   "class": "pistol",
   "slot": 2,
+  "side": "attackers",
+  "counterpart": "base:pistol_silenced",
   "default": true,
   "menuPosition": 1,
   "price": 200,
