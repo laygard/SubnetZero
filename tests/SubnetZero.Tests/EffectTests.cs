@@ -217,23 +217,17 @@ internal static class EffectTests
     public static void EveryPowerUpWorksAndIsShown()
     {
         var seen = new HashSet<string>();
-        for (int round = 0; round < 6 && seen.Count < 7; round++)
+        for (int round = 0; round < 16 && seen.Count < 7; round++)
         {
             using TestMatch match = Start(16);
             TestPlayer player = match.Join("A");
             match.Run(4);
             Check.That(player.Client.Entities.Count >= 12 && player.Client.Entities.All(entity => entity.Description.Hovers), $"{player.Client.Entities.Count} of 16 float");
             IScriptPlayer body = ((IScriptWorld)match.Server).Players.Single();
-            for (int i = 0; i < 25 && player.Client.Entities.Count > 0; i++)
+            // Those with a question mark have a test of their own. What lies there is drawn by lot, so every other one is taken: about eight in each round.
+            for (int i = 0; i < 25 && player.Client.Entities.FirstOrDefault(one => KindOf(one) != "random") is RemoteEntity entity; i++)
             {
-                RemoteEntity entity = player.Client.Entities.Skip(i).FirstOrDefault() ?? player.Client.Entities.First();
-                string kind = Regex.Match(entity.Description.Model, "power_([a-z_]+)\\.glb").Groups[1].Value;
-                if (kind == "random")
-                {
-                    // They have a test of their own.
-                    continue;
-                }
-
+                string kind = KindOf(entity);
                 body.Health = 40;
                 body.Position = entity.Position - new Vector3(0, 1, 0);
                 match.Run(0.3);
@@ -252,6 +246,8 @@ internal static class EffectTests
         }
 
         Check.That(seen.Count == 7, string.Join(", ", seen));
+
+        static string KindOf(RemoteEntity entity) => Regex.Match(entity.Description.Model, "power_([a-z_]+)\\.glb").Groups[1].Value;
 
         static bool WaitForHealth(TestMatch match, IScriptPlayer body)
         {

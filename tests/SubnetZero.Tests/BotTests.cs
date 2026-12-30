@@ -105,6 +105,7 @@ internal static class BotTests
         Check.That(server.BotCount == 8 && server.PlayerCount == 0, $"{server.BotCount} bots");
         var still = new Dictionary<string, (Vector3 Position, double Since)>();
         double longest = 0;
+        string who = "nobody";
         Run(server, 180, () =>
         {
             foreach (IScriptPlayer bot in world.Players.Where(bot => bot.Alive))
@@ -114,14 +115,20 @@ internal static class BotTests
                     still[bot.Name] = (bot.Position, world.Time);
                 }
 
-                longest = Math.Max(longest, world.Time - still[bot.Name].Since);
+                double stood = world.Time - still[bot.Name].Since;
+                if (stood > longest)
+                {
+                    // Seen once on GitHub and never again. The next time it should say where to look.
+                    longest = stood;
+                    who = $"{bot.Name} at {bot.Position}, yaw {bot.Yaw:F2}, {bot.Deaths} deaths, health {bot.Health}, weapon {bot.Weapon}, time {world.Time:F0}";
+                }
             }
         });
         int kills = world.Players.Sum(bot => bot.Kills);
-        Console.WriteLine($"        {kills} kills in 3 minutes, longest stand {longest:F0} s");
+        Console.WriteLine($"        {kills} kills in 3 minutes, longest stand {longest:F0} s: {who}");
         Check.That(kills > 25, $"{kills} kills");
         Check.That(world.Players.Count(bot => bot.Kills > 0) >= 6, "almost everybody hits something");
-        Check.That(longest < 25, $"somebody stood still for {longest:F0} s");
+        Check.That(longest < 25, $"somebody stood still for {longest:F0} s: {who}");
     }
 
     [Test]
