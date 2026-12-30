@@ -239,6 +239,14 @@ internal static class BreachTests
                         Check.That(open.IsFree(PlayerState.BoundsAt(feet, PlayerState.StandingHeight)), $"{place}: free place to walk through, side {side}");
                         Check.That(!open.IsFree(PlayerState.BoundsAt(feet - new Vector3(0, 0.3f, 0), PlayerState.StandingHeight)), $"{place}: with ground below, side {side}");
                     }
+
+                    // The plaster breaks off further than the hole. A thin rest of the wall beside it would hang in the air, no rest at all is fine.
+                    Vector3 along = breach.Axis == 0 ? Vector3.UnitZ : Vector3.UnitX;
+                    foreach (float side in new[] { -1f, 1 })
+                    {
+                        bool HasWall(float further) => !map.IsFreeLine(breach.Center + (along * side * (breach.HalfSize.X + further)) - (way * reach), way * reach * 2);
+                        Check.That(HasWall(0.09f) || !HasWall(-0.09f), $"{place}: enough wall beside the hole, side {side}");
+                    }
                 }
             }
         }

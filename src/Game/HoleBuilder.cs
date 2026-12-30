@@ -429,17 +429,18 @@ internal sealed partial class HoleBuilder
     private void AddTornSheet()
     {
         Vector2[] line = m_Edge.Points;
-        // Inside of a hollow wall it is dark, with a frame in between.
+        // A thin dull cut, and between the two sheets the dusty filling of the wall. Bright metal here would be a shining outline.
+        const float sheet = 0.003f;
         for (int i = 0; i < line.Length; i++)
         {
             Vector2 a = line[i], b = line[(i + 1) % line.Length];
             Vector3 inwards = Way(m_Edge.Middle - ((a + b) / 2), 0);
             foreach (int side in new[] { -1, 1 })
             {
-                AddQuad(m_Steel, At(a, Face(side, a)), At(b, Face(side, b)), At(b, Face(side, b) - (side * 0.012f)), At(a, Face(side, a) - (side * 0.012f)), inwards, Grey(0.5f, 0));
+                AddQuad(m_Solid, At(a, Face(side, a)), At(b, Face(side, b)), At(b, Face(side, b) - (side * sheet)), At(a, Face(side, a) - (side * sheet)), inwards, Grey(0.17f, 0));
             }
 
-            AddQuad(m_Solid, At(a, Face(-1, a) + 0.012f), At(b, Face(-1, b) + 0.012f), At(b, Face(1, b) - 0.012f), At(a, Face(1, a) - 0.012f), inwards, Grey(0.1f, 0.01f));
+            AddQuad(m_Materials.Grain, At(a, Face(-1, a) + sheet), At(b, Face(-1, b) + sheet), At(b, Face(1, b) - sheet), At(a, Face(1, a) - sheet), inwards, new Color(0.2f, 0.17f, 0.14f));
         }
 
         // Petals between the tears, thrown to the side where the blast went.
@@ -471,30 +472,32 @@ internal sealed partial class HoleBuilder
             float[] angles = [bend * 0.45f, bend, bend * (m_Random.NextSingle() < 0.6f ? 1.4f : 0.75f)];
             // Fine enough for the ribs, whichever way they run through the petal.
             int columns = Mathf.Clamp(Mathf.CeilToInt(Mathf.Abs(across.X) / 0.022f), 9, 30);
+            // Only the last bit has teeth. If they began further down, the whole petal would have pleats like cloth.
+            const float teethFrom = 0.86f;
             float[] shares = [.. Enumerable.Range(0, 3).SelectMany(part =>
             {
                 float from = part == 0 ? 0 : part == 1 ? first1 : second, to = part == 0 ? first1 : part == 1 ? second : 1;
                 int parts = Mathf.Clamp(Mathf.CeilToInt((to - from) * length * Mathf.Abs(way.X) / 0.022f), 1, 12);
                 return Enumerable.Range(0, parts).Select(i => Mathf.Lerp(from, to, i / (float)parts));
-            }), 1];
+            }).Where(share => share < teethFrom - 0.02f), teethFrom, 1];
             float level = Enumerable.Range(0, 5).Average(i => Face(side, root[i]));
             var places = new Vector3[columns + 1, shares.Length];
             // Torn, not cut: both sides have small sharp corners.
-            float[] torn = [.. shares.Select(share => Mathf.Min(share * 5, 1) * Loose(0.17f))], torn2 = [.. shares.Select(share => Mathf.Min(share * 5, 1) * Loose(0.17f))];
+            float[] torn = [.. shares.Select(share => Mathf.Min(share * 5, 1) * Loose(0.1f))], torn2 = [.. shares.Select(share => Mathf.Min(share * 5, 1) * Loose(0.1f))];
             for (int column = 0; column <= columns; column++)
             {
                 float at = column / (float)columns, place = at * PetalPoints;
                 int left = Math.Min((int)place, PetalPoints - 1);
                 Vector2 start = root[left].Lerp(root[left + 1], place - left);
                 // The tip is torn into sharp teeth.
-                float shorter = 1 - (0.3f * Mathf.Abs(Fracture.Noise(new Vector3(at * 6, 40, 0) + seed))) - (column % 2 == 0 ? 0 : 0.05f + (0.16f * m_Random.NextSingle()));
+                float shorter = 1 - (0.3f * Mathf.Abs(Fracture.Noise(new Vector3(at * 6, 40, 0) + seed))) - (column % 2 == 0 ? 0 : 0.03f + (0.11f * m_Random.NextSingle()));
                 for (int step = 0; step < shares.Length; step++)
                 {
                     float share = shares[step];
                     float teeth = at < 0.5f ? torn[step] : torn2[step];
                     float narrow = Mathf.Max(0.02f, Mathf.Lerp(1, blunt, Mathf.Pow(share, taper)) + (teeth * (1 - (0.5f * share))));
                     // Where this bit was before the blast: the ribs of the wall run on through it.
-                    float reach = length * (share < 0.6f ? share : Mathf.Lerp(0.6f, Mathf.Max(shorter, 0.63f), (share - 0.6f) / 0.4f));
+                    float reach = length * (share <= teethFrom ? share : Mathf.Lerp(teethFrom, Mathf.Max(shorter, teethFrom - 0.12f), (share - teethFrom) / (1 - teethFrom)));
                     Vector2 flat = middle + ((start - middle) * narrow) + (across * tip * share * 0.5f);
                     float rib = share <= 0 ? Face(side, start) - level : Rib(flat + (way * reach));
                     // Along the folds, and the ribs stand upright on them.

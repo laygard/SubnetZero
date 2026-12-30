@@ -13,7 +13,7 @@ public static class PaintedSurface
 
     private const string Code = """
         shader_type spatial;
-        render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
+        render_mode depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
 
         uniform sampler2D albedo_map : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
         uniform sampler2D normal_map : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
@@ -40,6 +40,11 @@ public static class PaintedSurface
         // Places on the sheet: loss_1 and loss_2
         bool shows_wall(vec2 uv) {
             return uv.x > 0.25 && uv.x < 0.75 && uv.y < 0.25;
+        }
+
+        // These two and loss_3 are deep and have a hard edge.
+        bool is_hollow(vec2 uv) {
+            return shows_wall(uv) || (uv.x > 0.5 && uv.x < 0.75 && uv.y > 0.625 && uv.y < 0.875);
         }
 
         void fragment() {
@@ -93,7 +98,14 @@ public static class PaintedSurface
                 NORMAL = raised;
             }
             ALBEDO = color;
-            ALPHA = paint.a * COLOR.a;
+            // See Create()
+            #ifdef SOLID
+            if (!is_hollow(UV) || paint.a * COLOR.a < 0.5) {
+                discard;
+            }
+            #else
+            ALPHA = is_hollow(UV) ? 0.0 : paint.a * COLOR.a;
+            #endif
             ROUGHNESS = orm.g;
             METALLIC = orm.b;
             AO = orm.r;
@@ -101,12 +113,24 @@ public static class PaintedSurface
         }
         """;
 
-    private static Shader? m_Shader;
+    private static Shader? m_Soft;
+    private static Shader? m_Solid;
 
+    /// <summary>
+    /// Two materials that draw one after the other. Everything soft is blended with the wall. The hollows are as solid as the wall:
+    /// blended surfaces get hardly any of the light that comes back from the surroundings and would be black in the shade.
+    /// </summary>
     /// <param name="bricks">What is behind the plaster.</param>
     public static ShaderMaterial Create(Texture2D? albedo, Texture2D? normal, Texture2D? orm, StandardMaterial3D bricks, Texture2D stains)
     {
-        var material = new ShaderMaterial { ResourceName = Name, Shader = m_Shader ??= new Shader { Code = Code } };
+        ShaderMaterial soft = Create(m_Soft ??= new Shader { Code = Code }, albedo, normal, orm, bricks, stains);
+        soft.NextPass = Create(m_Solid ??= new Shader { Code = Code.Replace("shader_type spatial;", "shader_type spatial;\n#define SOLID", System.StringComparison.Ordinal) }, albedo, normal, orm, bricks, stains);
+        return soft;
+    }
+
+    private static ShaderMaterial Create(Shader shader, Texture2D? albedo, Texture2D? normal, Texture2D? orm, StandardMaterial3D bricks, Texture2D stains)
+    {
+        var material = new ShaderMaterial { ResourceName = Name, Shader = shader };
         foreach ((string name, Texture2D? picture) in new[]
         {
             ("albedo_map", albedo), ("normal_map", normal), ("orm_map", orm), ("brick_albedo", bricks.AlbedoTexture), ("brick_normal", bricks.NormalTexture),

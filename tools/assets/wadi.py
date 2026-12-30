@@ -396,12 +396,12 @@ def stall(x0, z0, x1, z1, wares, stripes, height=2.55, folds=2, filled=True):
 def street():
     """Market street. The water tower stands in the middle, one passes it on both sides."""
     water_tower()
-    # The gates of both yards do not lie on one line.
-    plan.wall(-29.5, -6.5, -29, 5.5, 0, 4.0, STUCCO, OCHRE, [(-3.6, -0.6, 0, 3.0)], 0.04)
-    plan.wall(29, -6.5, 29.5, 5.5, 0, 4.0, STUCCO, OCHRE, [(2.8, 5.3, 0, 3.0)], 0.04)
+    # The gates of both yards do not lie on one line. The walls reach a bit past the corners of the houses, otherwise one looks through between them.
+    plan.wall(-29.5, -6.65, -29, 5.65, 0, 4.0, STUCCO, OCHRE, [(-3.6, -0.6, 0, 3.0)], 0.04)
+    plan.wall(29, -6.65, 29.5, 5.5, 0, 4.0, STUCCO, OCHRE, [(2.8, 5.3, 0, 3.0)], 0.04)
     for x, p, q in ((-29.5, -3.6, -0.6), (29, 2.8, 5.3)):
         opening(plan, 2, p, q, 0, 3.0, x, x + 0.5, OCHRE)
-        mesh.box((x - 0.06, 4.0, -6.5), (x + 0.56, 4.1, 5.5), STUCCO, WHITE, 0.04, 1.2)
+        mesh.box((x - 0.06, 4.0, -6.65), (x + 0.56, 4.1, 5.65 if x < 0 else 5.5), STUCCO, WHITE, 0.04, 1.2)
         for z in np.arange(-6.2, 5.4, 1.45):
             # Merlons with round heads
             mesh.box((x + 0.03, 4.08, z), (x + 0.47, 4.42, z + 0.7), STUCCO, OCHRE, 0.04)
