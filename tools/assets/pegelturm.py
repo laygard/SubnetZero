@@ -729,6 +729,7 @@ def main():
     folder = sys.argv[1]
     rays = int(sys.argv[2]) if len(sys.argv) > 2 and sys.argv[2].isdigit() else 48
     mesh.weld = True
+    plan.floors = [0, 5, 10, 15, 20, 25, 28]
     plan.water = {"start": -0.4, "steps": [4.6, 9.6, 14.6, 19.6, 24.6], "last": 26.4}
     plan.materials["daylight"] = {"pbrMetallicRoughness": {"baseColorFactor": [0.62, 0.72, 0.72, 1], "metallicFactor": 0, "roughnessFactor": 0.25}, "emissiveFactor": [0.72, 0.86, 0.9], "extensions": {"KHR_materials_emissive_strength": {"emissiveStrength": 0.75}}}
     plan.ground([(-18, -18, 18, 18, 0, CONCRETE, RAW)])

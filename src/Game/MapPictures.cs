@@ -14,9 +14,11 @@ public sealed class MapPicture
 
     private static readonly ConditionalWeakTable<GameMap, MapPicture> m_All = [];
 
-    private MapPicture(GameMap map)
+    private readonly Dictionary<float, MapPicture> m_Storeys = [];
+
+    private MapPicture(GameMap map, float? floor)
     {
-        Plan = MapPlan.Create(map);
+        Plan = MapPlan.Create(map, floor);
         Texture = ImageTexture.CreateFromImage(Image.CreateFromData(Plan.Width, Plan.Height, false, Image.Format.Rgba8, Plan.Paint()));
         Sites = map.Zones.Where(zone => zone.Name.StartsWith(SitePrefix, StringComparison.Ordinal))
             .Select(zone => (zone.Name[SitePrefix.Length..].ToUpperInvariant(), (zone.Bounds.Min + zone.Bounds.Max) / 2)).ToList();
@@ -28,7 +30,24 @@ public sealed class MapPicture
     /// <summary>Places that matter for the mode, with the letter painted on them in the map.</summary>
     public IReadOnlyList<(string Letter, System.Numerics.Vector3 Position)> Sites { get; }
 
-    public static MapPicture Of(GameMap map) => m_All.GetValue(map, key => new MapPicture(key));
+    public static MapPicture Of(GameMap map) => m_All.GetValue(map, key => new MapPicture(key, null));
+
+    /// <summary>The plan of the storey somebody at this height is on.</summary>
+    public static MapPicture Of(GameMap map, float height)
+    {
+        MapPicture picture = Of(map);
+        if (map.FloorAt(height) is not float floor)
+        {
+            return picture;
+        }
+
+        if (!picture.m_Storeys.TryGetValue(floor, out MapPicture? storey))
+        {
+            picture.m_Storeys[floor] = storey = new MapPicture(map, floor);
+        }
+
+        return storey;
+    }
 }
 
 /// <summary>A whole map with its starting points, for the selection in the menus.</summary>

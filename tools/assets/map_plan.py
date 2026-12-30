@@ -28,6 +28,8 @@ class Plan:
         self.levels, self.bodies = [], []
         # Pictures and materials that only this map needs, see scars.py
         self.pictures, self.materials = [], {}
+        # Heights of the storeys, for a radar that shows one at a time
+        self.floors = None
         # Rising water, see docs/MODS.md
         self.water = None
 
@@ -103,12 +105,7 @@ class Plan:
             lowest = min(r[4] for r in regions)
             self.boxes.append((np.array((x0, lowest - thick, z0)), np.array((x1, y, z1)), "ground"))
             # Seen through the hairlines between the pieces above it, where the sky would shine through otherwise.
-            # It reaches a little below its neighbours, but not out of the upright side above a lower one.
-            def more(cells):
-                return 0.08 if all(cell in owner and regions[owner[cell]][4] > y - 0.001 for cell in cells) else 0.0
-            a, b = x0 - more([(i - 1, k) for k in range(j, j1 + 1)]), x1 + more([(i1 + 1, k) for k in range(j, j1 + 1)])
-            c, d = z0 - more([(k, j - 1) for k in range(i, i1 + 1)]), z1 + more([(k, j1 + 1) for k in range(i, i1 + 1)])
-            mesh.sheet((a, y - 0.04, d), (1, 0, 0), (0, 0, -1), b - a, d - c, regions[number][5], regions[number][6])
+            mesh.sheet((x0, y - 0.04, z1), (1, 0, 0), (0, 0, -1), x1 - x0, z1 - z0, regions[number][5], regions[number][6])
             kit.keep(hidden=True)
         for (i, j), number in owner.items():
             r = regions[number]
@@ -205,6 +202,8 @@ class Plan:
         spawns = [f'    {{"position": {vector(s["position"])}, "yaw": {s["yaw"]}' + (f', "group": "{s["group"]}"' if "group" in s else "") + "}" for s in self.spawns]
         zones = [f'    {{"name": "{z["name"]}", "center": {vector(z["center"])}, "size": {vector(z["size"])}}}' for z in self.zones]
         parts = [f'  "id": "base:{self.name}"', f'  "nameKey": "map.{self.name}"', f'  "model": "assets/maps/{self.name}.glb"']
+        if self.floors:
+            parts.append(f'  "floors": {json.dumps(self.floors)}')
         if self.water:
             parts.append(f'  "water": {json.dumps(self.water)}')
         for key, rows in (("boxes", boxes), ("spawns", spawns), ("zones", zones)):
