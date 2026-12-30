@@ -10,7 +10,7 @@
 - **Teams gleichen sich aus**, wenn jemand geht. Das lässt sich in den Regeln abschalten
 - **Power-ups mit Fragezeichen und neue Flüche**: Huhn, Riesenhuhn, Turbo, Glatteis, Hüpfzwang und Zielscheibe
 - **Bots**: weniger Kopfschüsse, weniger und ungenauere Granaten, leichte und mittlere reagieren später
-- **Grafikmenü**: Jeder Teil des Bildes lässt sich einzeln einstellen, die Qualität stellt weiter alles auf einmal ein
+- **Grafikmenü**: Jeder Teil des Bildes lässt sich einzeln einstellen, die Qualität stellt weiter alles auf einmal ein. Neu sind auch Kontaktschatten, ab Werk aus
 - **Mehr Bilder pro Sekunde mit FSR 2.2 und FSR 1**, auf Grafikkarten aller Hersteller
 - **Weniger Grafikspeicher**: Kleinere Texturen gelten jetzt auch für Gegenstände und Figuren
 - **Echtere Maps**: Bäume und Häuser in der Ferne, verwitterte Holzzäune, wärmere Farben im Wadi, runde Fässer, Tanks und Rohre
@@ -33,7 +33,7 @@
 - **Teams even out** when somebody leaves. The rules can turn that off
 - **Power-ups with a question mark and new curses**: chicken, giant chicken, turbo, black ice, forced hopping and target
 - **Bots**: fewer headshots, fewer and less exact grenades, easy and medium ones react later
-- **Graphics menu**: every part of the picture has its own setting, the quality still sets everything at once
+- **Graphics menu**: every part of the picture has its own setting, the quality still sets everything at once. Contact shadows are new as well, off at first
 - **More frames per second with FSR 2.2 and FSR 1**, on graphics cards of all makers
 - **Less graphics memory**: smaller textures now also apply to objects and characters
 - **More realistic maps**: trees and houses far away, weathered wooden fences, warmer colours in the Wadi, round barrels, tanks and pipes
