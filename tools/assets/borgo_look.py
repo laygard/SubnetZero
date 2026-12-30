@@ -441,7 +441,7 @@ def surroundings():
 def weather(plan):
     time = Weather(plan.boxes, plan.size)
     core = {STUCCO: (214, 180, 144), RUBBLE: (236, 222, 200)}
-    time.edges(lambda kind: core.get(kind, (214, 180, 144)), (STUCCO,), 0.6)
+    time.edges(lambda kind: core.get(kind, (214, 180, 144)), (STUCCO,), 0.6, whole=lambda x, z: 8 <= z <= 11.5 and (-13.7 < x < -6.9 or 10.5 < x < 16.3))
     time.dirt((250, 242, 228), 0.65, 0.8, 0.5, wall=0.4)
     time.weeds(0.1, (134, 148, 82), 0.2)
     time.scatter("joints", 44, (0.8, 1.7), alpha=0.9)
