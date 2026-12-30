@@ -194,6 +194,7 @@ def changing_block():
     # Washing place at the southern end of the barefoot corridor, a mirror over it
     plan.solid((-17.2, 0.72, 2.2), (-15.2 + 0.4, 0.86, 4.2), TILES, WHITE_PAINT, 0.02)
     plan.solid((-15.4, 0, 2.3), (-14.8, 0.72, 4.1), TILES, (214, 226, 226), 0.01)
+    plan.solid((-17.1, 0, 2.3), (-16.9, 0.72, 4.1), TILES, (214, 226, 226), 0.01)
     inner = Face(np.array((x1 - 0.2, 0, z0)), np.array((x1 - 0.2, height, z1)), "-x")
     # Tiles up to the height of the hands, inside and on the pool side
     outside = Face(np.array((x0, 0, z0)), np.array((x1, height, z1)), "+x")
@@ -494,6 +495,11 @@ def surroundings():
 
     landscape((24.8, 18.8), 430, height, color, 230, 62, 1.7)
     edges.turf(78, GRASS, (0.099, 0.148, 0.0385), 1.0)
+    # Close to the fence the meadow has the green of the lawn, so that nobody sees where the one ends.
+    near = mesh.pieces[-2]
+    light, green = near["tint"].mean(1, keepdims=True), np.array((0.79, 0.85, 0.66))
+    share = np.clip((90 - np.hypot(near["positions"][:, 0], near["positions"][:, 2])) / 40, 0, 1)[:, None]
+    near["tint"] = near["tint"] * (1 - share) + green * np.clip(light / light.mean(), 0.82, 1.12) * share
     street()
     car_park()
     meadow_games()
@@ -505,7 +511,7 @@ def surroundings():
         x, z = np.array([math.cos(turn) * far]), np.array([math.sin(turn) * far])
         if fractal(x, z, 58, 85, 4)[0] > 0.12 or random.random() < 0.05:
             places.append((x[0], height(x, z, np.array([far]))[0], z[0], random.uniform(6, 10)))
-    edges.thin_far_trees(places, [(86, 108, 56), (104, 122, 66), (74, 96, 52)], random, 0.2)
+    edges.thin_far_trees(places, [(86, 108, 56), (104, 122, 66), (74, 96, 52)], random, 0.2, airy=True)
     for x, z in ((-28.4, -14), (-28.6, -5), (-21, -30.5), (-5, -31), (17, -21.3), (29.5, -14), (30, -5), (29.5, 9), (34, 3), (24, -31), (31, 19), (-19, 23), (4, 27.5), (-7, 24)):
         edges.young_tree(x, z, 0, random.uniform(6.4, 9), random.uniform(2.4, 3.2), (random.uniform(128, 164), random.uniform(166, 196), random.uniform(84, 112)), 230)
     for x0, z0, w, d, eaves, ridge, wall, along in ((-46, -46, 12, 9, 5.8, 10, (240, 226, 196), "x"), (-26, -44, 10, 11, 5.6, 9.6, (226, 206, 176), "z"), (-8, -47, 13, 9, 5.8, 10.2, (244, 238, 226), "x"),

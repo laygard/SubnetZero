@@ -11,7 +11,7 @@ namespace SubnetZero.Game;
 /// </summary>
 public sealed partial class GrassField : Node3D
 {
-    private const int CardsPerClump = 3;
+    private const int CardsPerClump = 5;
     private const float ChunkSize = 8;
 
     // Close to the players there are many clumps, beyond the border fewer.
@@ -65,12 +65,12 @@ public sealed partial class GrassField : Node3D
             ALPHA_TEXTURE_COORDINATE = UV * size;
         #endif
             // Little light gets down to the roots.
-            vec3 color = blade.rgb * tone * mix(0.4, 1.6, smoothstep(0.0, 0.8, level));
+            vec3 color = blade.rgb * tone * mix(0.4, 1.12, smoothstep(0.0, 0.8, level)) * vec3(0.93, 1.0, 0.95);
             ALBEDO = color;
             // Lit like the ground, single blades would flicker between light and dark.
             vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
             NORMAL = normalize(up + 0.35 * (FRONT_FACING ? NORMAL : -NORMAL));
-            BACKLIGHT = color * vec3(0.9, 0.95, 0.5) * 0.45 * level;
+            BACKLIGHT = color * vec3(0.9, 0.95, 0.5) * 0.6 * level;
             ROUGHNESS = 0.7;
             SPECULAR = 0.1;
         }
@@ -145,7 +145,7 @@ public sealed partial class GrassField : Node3D
             float turn = random.NextSingle() * MathF.Tau;
             (float sin, float cos) = MathF.SinCos(turn);
             // Some patches are a little drier, neighbours look alike.
-            float dry = (0.5f + (0.5f * MathF.Sin((x * 0.9f) + (2 * MathF.Sin(z * 0.6f))) * MathF.Sin((z * 1.1f) - (x * 0.35f)))) * 0.22f;
+            float dry = (0.5f + (0.5f * MathF.Sin((x * 0.9f) + (2 * MathF.Sin(z * 0.6f))) * MathF.Sin((z * 1.1f) - (x * 0.35f)))) * 0.12f;
             float shade = 0.86f + (0.28f * random.NextSingle());
             float Tone(int channel) => pixels[right + channel] / 255f * (pixels[right + channel] / 255f) * 2 * shade;
             var chunk = new Vector2I((int)MathF.Floor(x / ChunkSize), (int)MathF.Floor(z / ChunkSize));
@@ -216,17 +216,19 @@ public sealed partial class GrassField : Node3D
         var order = new List<int>();
         for (int i = 0; i < CardsPerClump; i++)
         {
-            float turn = MathF.PI * i / CardsPerClump;
-            var along = new Vector3(MathF.Cos(turn), 0, MathF.Sin(turn));
+            // Scattered, otherwise one sees every clump as a row or a star.
+            float turn = i * 2.4f;
+            float away = 0.095f * MathF.Sqrt(i / (float)CardsPerClump);
+            var along = new Vector3(MathF.Cos(turn * 1.7f), 0, MathF.Sin(turn * 1.7f));
             var out_ = new Vector3(-along.Z, 0, along.X);
-            const float half = 0.15f;
-            Vector3 foot = out_ * 0.03f;
-            Vector3 tip = (out_ * 0.075f) + Vector3.Up;
-            float u = i * 0.37f;
+            const float half = 0.09f;
+            Vector3 foot = new Vector3(MathF.Cos(turn), 0, MathF.Sin(turn)) * away;
+            Vector3 tip = foot + (out_ * 0.045f) + Vector3.Up;
+            float u = i * 0.23f;
             int first = points.Count;
             points.AddRange([foot - (along * half), foot + (along * half), tip + (along * half), tip - (along * half)]);
             normals.AddRange([out_, out_, out_, out_]);
-            places.AddRange([new(u, 1), new(u + 0.5f, 1), new(u + 0.5f, 0), new(u, 0)]);
+            places.AddRange([new(u, 1), new(u + 0.3f, 1), new(u + 0.3f, 0), new(u, 0)]);
             order.AddRange([first, first + 1, first + 2, first, first + 2, first + 3]);
         }
 
