@@ -11,6 +11,7 @@ namespace SubnetZero.Game;
 /// </summary>
 public sealed partial class WorldView
 {
+    private readonly List<OmniLight3D> m_RoomLamps = [];
     private const float DaySkyShare = 0.55f;
     private const float DayContrast = 1.12f;
     private const float DayCorners = 2.8f;
@@ -92,6 +93,31 @@ public sealed partial class WorldView
         m_Environment.VolumetricFogAlbedo = haze.Lerp(Colors.White, 0.5f);
     }
 
+    /// <summary>
+    /// Lamps of rooms throw shadows on the higher levels, otherwise furniture seems to float. Only the near ones, and never quite dark:
+    /// nobody may see much less than on the lower levels.
+    /// </summary>
+    private void SetLampShadows(int quality)
+    {
+        foreach (OmniLight3D lamp in m_RoomLamps)
+        {
+            lamp.ShadowEnabled = quality >= 2;
+        }
+    }
+
+    /// <summary>A lamp that hangs around its own light must not hold it back.</summary>
+    private void LetLightOut(Node3D detail)
+    {
+        foreach (MeshInstance3D mesh in ModAssets.FindAll<MeshInstance3D>(detail))
+        {
+            Godot.Aabb bounds = (mesh.GlobalTransform * mesh.GetAabb()).Grow(0.1f);
+            if (m_RoomLamps.Any(lamp => bounds.HasPoint(lamp.Position)))
+            {
+                mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            }
+        }
+    }
+
     private static OmniLight3D CreateLamp(Vector3 position, string color, float energy, float range) => new()
     {
         Position = position,
@@ -102,6 +128,12 @@ public sealed partial class WorldView
         OmniRange = range,
         OmniAttenuation = 0.8f,
         ShadowEnabled = false,
+        ShadowOpacity = 0.8f,
+        ShadowBlur = 1.5f,
+        DistanceFadeEnabled = true,
+        DistanceFadeBegin = 400,
+        DistanceFadeLength = 100,
+        DistanceFadeShadow = 14,
     };
 
     /// <summary>Lamps and lit windows. They are created when they are needed for the first time.</summary>

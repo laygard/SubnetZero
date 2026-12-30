@@ -632,7 +632,12 @@ def yard_office():
                 room.prop("binders", (18.32, up, -7.8 + i * 0.4), WEST + (i - 1) * 3, 0.8 if k == 1 else 0.86)
     room.put("locker", (12.68, 0, -3.4), EAST)
     room.put("locker", (12.68, 0, -2.98), EAST)
-    room.put("carton_stack", (14.4, 0, -8.55), SOUTH)
+    room.put("carton_stack", (14.2, 0, -8.55), SOUTH)
+    shelf(room, 15.05, 0, -8.55, SOUTH, 2)
+    # Second place in the middle, next to it people wait
+    desk_things(room, 15.2, 0, -2.5, SOUTH, ("binders", -0.41, 0.05, 0), ("books_pile", 0.75, -0.2, 20))
+    room.put("cabinet_painted", (16.75, 0, -2.5), 176)
+    room.group((16.75, 1.0, -2.5), 176, ("cactus", 0.3, 0, 0, 0), ("binders", -0.2, 0, 0, 0))
     room.put("table_wood", (18.2, 0, -1.2), WEST)
     set_table(room, 18.2, 0.8, -1.2, WEST, ("tea_set", 0.15, 0, 4), ("mug", -0.35, 0.08, 0))
     room.put("chair", (17.4, 0, -1.1), -85)
@@ -651,10 +656,21 @@ def yard_office():
     room.fix("fabrics/coat_olive", (18.58, 1.8, -16.4), WEST)
     room.fix("fabrics/coat_indigo", (18.58, 1.8, -15.75), WEST)
     room.put("water_cooler", (13.2, 0, -9.45), NORTH)
+    # Corner to put the feet up
+    room.fix("carpet_wool/floor", (13.7, 0.02, -12.1), 3, 1.0)
+    room.put("bench_painted", (12.7, 0, -12.1), EAST)
+    room.put("low_table", (13.65, 0, -12.2), 86)
+    room.group((13.65, 0.4, -12.2), EAST, ("tea_set", 0.05, 0, 0, 10))
+    room.put("chair", (13.5, 0, -11.1), 10)
+    room.put("plant_tall", (12.9, 0, -13.35), 80)
+    room.put("table_wood", (18.2, 0, -10.0), WEST)
+    set_table(room, 18.2, 0.8, -10.0, WEST, ("copper_pot", 0.3, 0, 0), ("mug", -0.05, 0.1, 0), ("mug", -0.2, -0.05, 60), ("bottle", -0.38, 0.05, 0))
     room.put("commode", (14.6, 0, -9.5), NORTH)
     room.group((14.6, 1.03, -9.5), NORTH, ("tins", -0.25, 0, 0, 0), ("copper_pot", 0.2, 0, 0, 0))
     for z in (-12.6, -5.0, -17.2):
-        room.light((15.5, 2.79, z), 8, 1.7, "#f2f0e2")
+        room.light((15.5, 2.79, z), 8.5, 2.6, "#f2f0e2")
+    room.light((15.5, 3.2, -1.6), 6.5, 2.0, "#f2f0e2")
+    room.fix("lamp_caged", (15.5, 3.1, -1.6), 90, 0.7)
     return room
 
 
