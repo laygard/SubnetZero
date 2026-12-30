@@ -18,6 +18,7 @@ internal sealed partial class Tour
     {
         void Step(double seconds, Action action) => m_Steps.Enqueue((seconds, action));
         int most = int.Parse(AutoTest.Argument("--walls") ?? "2", System.Globalization.CultureInfo.InvariantCulture);
+        int before = int.Parse(AutoTest.Argument("--skip") ?? "0", System.Globalization.CultureInfo.InvariantCulture);
         Step(3, () =>
         {
             main.Session!.Hud.Visible = false;
@@ -29,7 +30,7 @@ internal sealed partial class Tour
                 main.Session.SetQuality(2);
             }
         });
-        List<int> chosen = [.. Enumerable.Range(0, map.Breaches.Count).GroupBy(index => (map.Breaches[index].Kind, map.Breaches[index].IsCeiling)).SelectMany(group => group.Take(most))];
+        List<int> chosen = [.. Enumerable.Range(0, map.Breaches.Count).GroupBy(index => (map.Breaches[index].Kind, map.Breaches[index].IsCeiling)).SelectMany(group => group.Skip(before).Take(most))];
         string? kind = AutoTest.Argument("--kind");
         foreach (int index in chosen.Where(index => kind is null || map.Breaches[index].Kind.ToString().Equals(kind, StringComparison.OrdinalIgnoreCase)))
         {
@@ -78,6 +79,24 @@ internal sealed partial class Tour
                 server.Explode(breach.ToMap(new System.Numerics.Vector2(0, breach.IsCeiling ? 0 : -0.7f), side * (breach.HalfDepth + 0.35f)), 3, (int)MathF.Ceiling(points), null);
                 return true;
             });
+        }
+
+        // A wooden crate with room on both sides
+        foreach (MapBox crate in map.Boxes.Where(box => box.Boards > 0 && box.Bounds.Max.Y - box.Bounds.Min.Y is > 0.8f and < 1.7f).Where(HasRoom).Take(1))
+        {
+            Godot.Vector3 middle = WorldView.ToGodot((crate.Bounds.Min + crate.Bounds.Max) / 2), way = new(2.2f, 0.5f, 0.3f);
+            Step(1, () => main.GetViewport().GetCamera3D().LookAtFromPosition(middle + way, middle, Godot.Vector3.Up));
+            Step(0.3, () => main.Session!.Pierce(middle + way, middle, 1.6f));
+            Step(0.3, () => screenshot("crate-in"));
+            Step(1, () => main.GetViewport().GetCamera3D().LookAtFromPosition(middle + (way * new Godot.Vector3(-1, 1, -1)), middle, Godot.Vector3.Up));
+            Step(0.3, () => screenshot("crate-out"));
+        }
+
+        bool HasRoom(MapBox box)
+        {
+            System.Numerics.Vector3 middle = (box.Bounds.Min + box.Bounds.Max) / 2;
+            float half = ((box.Bounds.Max.X - box.Bounds.Min.X) / 2) + 0.03f;
+            return half < 1.2f && map.IsFreeLine(middle + new System.Numerics.Vector3(half, 0.1f, 0), new System.Numerics.Vector3(2, 0.4f, 0.3f)) && map.IsFreeLine(middle - new System.Numerics.Vector3(half, 0.1f, 0), new System.Numerics.Vector3(-2, 0.4f, -0.3f));
         }
     }
 }

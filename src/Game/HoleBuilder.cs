@@ -658,6 +658,8 @@ internal sealed class HoleBuilder
                 float along = m_Hole.Middle.X + (way.X * share * m_Breach.HalfSize.X * 0.95f), depth = (m_Away * 0.3f) + (way.Y * share * 0.95f);
                 Vector3 above = At(new Vector2(along, 0.1f), depth);
                 float? ground = Mathf.Abs(depth) < m_Breach.HalfDepth + 0.03f ? At(new Vector2(0, m_Ground), 0).Y : GroundBelow(above);
+                // Not up onto something that stands beside the wall
+                ground = ground is float found && Mathf.Abs(found - At(new Vector2(0, m_Ground), 0).Y) < 0.3f ? found : null;
                 float height = ring == rings ? -0.02f : HeapHeight(along, depth) + (ring > 0 ? Loose(0.035f) : 0);
                 places[i, ring] = ground is float low ? new Vector3(above.X, low + height, above.Z) : null;
             }

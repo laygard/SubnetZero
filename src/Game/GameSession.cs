@@ -131,6 +131,8 @@ public sealed partial class GameSession : Node3D
 
     /// <summary>Sounds of weapons, steps and hits that cannot be played, for automatic tests of the exported game.</summary>
     /// <summary>Only for the pictures of the automatic tour.</summary>
+    public void Pierce(Vector3 eye, Vector3 target, float behind) => m_World.Pierce(eye, target, behind);
+
     public void Demolish(Vector3 eye, Vector3 target) => m_World.Demolish(eye, target);
 
     /// <summary>Also only for the tour: somebody steps into water.</summary>

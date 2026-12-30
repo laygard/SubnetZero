@@ -209,16 +209,17 @@ public sealed partial class Impacts : Node3D
         m_Surfaces?.WaterAbove(ToCore(feet) + new System.Numerics.Vector3(0, 0.06f, 0), 1.6f) is null ? KindAt(feet, Vector3.Up) ?? (m_Map?.BoxAt(ToCore(feet)) is { Build: not BoxBuild.Wall } ? SurfaceKind.Metal : SurfaceKind.Concrete) : SurfaceKind.Water;
 
     /// <summary>
-    /// Holes in the vehicle on the way of a bullet: where it goes in and, if it was strong enough, where it comes out.
-    /// Returns what it has hit first, or null if there is no vehicle.
+    /// Holes in vehicles and wooden walls on the way of a bullet: where it goes in and, if it was strong enough, where it comes out.
+    /// Returns what it has hit first, or null if nothing was in the way.
     /// </summary>
     public (SurfaceKind Kind, Vector3 Place)? ShowPassed(Vector3 from, Vector3 to, Vector3 eye)
     {
         // The metal may be a little behind the collision that has stopped the bullet.
         Vector3 direction = (to - from).Normalized();
+        (SurfaceKind Kind, Vector3 Place)? wood = ShowBoards(from, to, direction, eye);
         if (m_Fixtures?.Hit(from, to + (direction * DecorPiece.PaneDepth)) is not (Vector3 point, Vector3 normal, SurfaceKind kind))
         {
-            return null;
+            return wood;
         }
 
         Pierce(point, normal, kind);
@@ -229,14 +230,63 @@ public sealed partial class Impacts : Node3D
             Burst(other, back + (outside * 0.02f), direction, eye);
         }
 
-        return (kind, point);
+        return wood is (_, Vector3 first) && first.DistanceTo(from) < point.DistanceTo(from) ? wood : (kind, point);
 
-        void Pierce(Vector3 place, Vector3 side, SurfaceKind what)
+        void Pierce(Vector3 place, Vector3 side, SurfaceKind what) => AddHole(place, side, what, 0.55f + (GD.Randf() * 0.3f), eye);
+    }
+
+    /// <summary>Every wooden box that the bullet left again gets a hole on both sides. The last hole of its way comes from <see cref="ShowBullet"/>.</summary>
+    private (SurfaceKind Kind, Vector3 Place)? ShowBoards(Vector3 from, Vector3 to, Vector3 direction, Vector3 eye)
+    {
+        (SurfaceKind Kind, Vector3 Place)? first = null;
+        float length = from.DistanceTo(to), nearest = float.MaxValue;
+        foreach (MapBox box in m_Map?.Boxes ?? [])
         {
-            if (place.DistanceTo(eye) < MarksDistance && m_Holes.TryGetValue(what, out MarkLayer? holes))
+            if (box.Boards <= 0 || box.Bounds.Intersect(ToCore(from), ToCore(direction)) is not (float near, float far) || near <= 0 || far >= length - 0.02f)
             {
-                holes.Add(place, side, HoleSize * (0.55f + (GD.Randf() * 0.3f)), Colors.White);
+                continue;
             }
+
+            Vector3 middle = WorldView.ToGodot((box.Bounds.Min + box.Bounds.Max) / 2);
+            foreach ((float way, bool enters) in new[] { (near, true), (far, false) })
+            {
+                Vector3 place = from + (direction * way);
+                // Two crates that touch have no holes that anybody could see between them.
+                Vector3 normal = SideOf(box, place, middle);
+                if (m_Map!.BoxAt(ToCore(place + (normal * 0.04f))) is MapBox other && other != box)
+                {
+                    continue;
+                }
+
+                SurfaceKind kind = KindAt(place, normal) ?? SurfaceKind.Wood;
+                // It tears out more than it pushes in.
+                AddHole(place, normal, kind, enters ? 0.8f + (GD.Randf() * 0.3f) : 1.2f + (GD.Randf() * 0.6f), eye);
+                Burst(kind, place + (normal * 0.02f), enters ? (normal + (direction.Bounce(normal) * 0.6f)).Normalized() : direction, eye);
+                if (enters && near < nearest)
+                {
+                    (nearest, first) = (near, (kind, place));
+                }
+            }
+        }
+
+        return first;
+
+        static Vector3 SideOf(MapBox box, Vector3 place, Vector3 middle)
+        {
+            Vector3 half = WorldView.ToGodot((box.Bounds.Max - box.Bounds.Min) / 2).Abs(), away = place - middle;
+            Vector3 share = away / half;
+            int axis = (int)share.Abs().MaxAxisIndex();
+            Vector3 normal = Vector3.Zero;
+            normal[axis] = Mathf.Sign(share[axis]);
+            return normal;
+        }
+    }
+
+    private void AddHole(Vector3 place, Vector3 normal, SurfaceKind kind, float size, Vector3 eye)
+    {
+        if (place.DistanceTo(eye) < MarksDistance && m_Holes.TryGetValue(kind, out MarkLayer? holes))
+        {
+            holes.Add(place, normal, HoleSize * size, Colors.White);
         }
     }
 

@@ -672,6 +672,16 @@ public sealed partial class WorldView : Node3D
         }
     }
 
+    /// <summary>For the pictures of the automatic tour: bullets that go through wood and end behind it.</summary>
+    public void Pierce(Vector3 eye, Vector3 target, float behind)
+    {
+        for (int i = 0; i < 9; i++)
+        {
+            Vector3 aim = target + (new Vector3(GD.Randf() - 0.5f, GD.Randf() - 0.5f, GD.Randf() - 0.5f) * 0.7f);
+            m_Impacts.ShowPassed(eye, aim + ((aim - eye).Normalized() * behind), eye);
+        }
+    }
+
     /// <summary>For the pictures of the automatic tour: many shots at one place, an explosion beside it, and steps in water.</summary>
     public void Demolish(Vector3 eye, Vector3 target)
     {
