@@ -631,7 +631,7 @@ def generator_set(low, high, tint=YELLOW):
     """Emergency generator in its housing: louvres, a control panel, doors and an exhaust on the roof."""
     x = 0 if high[0] - low[0] > high[2] - low[2] else 2
     mesh.box(low, (high[0], 0.22, high[2]), METAL, BLACK, 0.02, 1.2, skip=("-y",))
-    mesh.box((low[0] + 0.03, 0.2, low[2] + 0.03), (high[0] - 0.03, high[1] - 0.12, high[2] - 0.03), METAL, tint, 0.03, 0.9)
+    mesh.box((low[0] + 0.03, 0.15, low[2] + 0.03), (high[0] - 0.03, high[1] - 0.06, high[2] - 0.03), METAL, tint, 0.03, 0.9)
     mesh.box((low[0], high[1] - 0.14, low[2]), high, METAL, shade(tint, 0.82), 0.03, 0.9)
     for face in around(low, high):
         length = face.end - face.start

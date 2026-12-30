@@ -14,6 +14,8 @@ from plants import far_trees, tuft  # noqa: F401
 PAINTED = ("decals", "markings", "wear", "scars")
 PLAIN = ("pane", "lamp", "glow", "led", "monitor", "water")
 SOFT = ("leaves", "fronds", "wire")
+# Places spread over a triangle, as shares of its corners. A corner of a large one may be all that can be seen.
+COVER = [np.array((a, b, 6 - a - b)) / 6 * 0.94 + 0.02 for a in range(7) for b in range(7 - a)]
 
 
 # ---------- Finer and less straight ----------
@@ -79,10 +81,9 @@ def cull(boxes, groups=("map",)):
         near = ((lows < high) & (highs > low)).all(1)
         if not near.any():
             continue
-        for k in range(7):
-            # Its middle and the corners a little inside of the triangle, seen from just in front of it. Twice, because the last
-            # hand's breadth of a large one may be all that can be seen.
-            point = (middle if k == 6 else corners[:, k % 3] * (0.94, 0.99)[k // 3] + middle * (0.06, 0.01)[k // 3]) + normal * 0.035
+        for share in COVER:
+            # Many places of the triangle, a little inside of its edges and seen from just in front of it
+            point = np.einsum("k,ikj->ij", share, corners) + normal * 0.035
             above, below = point[:, None] - lows[near][None], highs[near][None] - point[:, None]
             # What faces up may lie right at the lower side of a box: the ground under a wall.
             above[..., 1] = np.where((normal[:, 1:2] > 0.5) & (above[..., 1] > -0.1), 9, above[..., 1])

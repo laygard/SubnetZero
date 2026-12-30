@@ -539,11 +539,22 @@ def pier(x0, z0, x1, z1, top, end):
             face.decal(str(rng.choice(["leak_1", "leak_2"])), rng.uniform(face.start + 0.4, face.end - 0.4), top - 1.3, 0.9, 1.6, alpha=0.6, out=0.045)
 
 
-def rock(x, z, w, d, h, y=RIVER, seed=5):
-    """Weathered rock with smaller stones and dry grass around it. Its collision is a box that it fills almost completely."""
+# Large pieces have broken off the big rock at the river, one box would stand 1.6 m out of the stone. From its middle:
+# x0, z0, x1, z1, height. No way over its ledges leads to the top.
+BROKEN = ((-1.35, -1.15, 0.95, 1.6, 2.86), (-1.35, -1.6, 1.0, -1.15, 2.35), (-1.3, -2.05, 0.95, -1.6, 1.25),
+          (-1.35, 1.6, -0.6, 2.05, 1.6), (-0.6, 1.6, 0.0, 2.05, 2.05), (0.0, 1.6, 0.98, 2.15, 2.75),
+          (0.95, 0.0, 1.35, 1.3, 2.86), (0.95, -0.8, 1.35, -0.4, 2.1), (0.95, -0.4, 1.35, 0.0, 2.65),
+          (1.35, -0.75, 1.58, 0.1, 1.3), (1.35, 0.1, 1.58, 1.3, 1.9), (-1.62, -1.97, -1.3, -1.2, 0.64), (-1.6, -1.2, -1.35, 0.0, 1.6),
+          (-1.58, 0.0, -1.35, 0.8, 1.8), (0.95, 1.3, 1.45, 2.1, 2.25), (0.95, -1.2, 1.4, -0.8, 1.75),
+          (0.95, -2.0, 1.4, -1.2, 0.76), (-1.7, 0.8, -1.35, 1.35, 1.55), (-1.6, 1.35, -1.3, 1.9, 1.15))
+
+
+def rock(x, z, w, d, h, y=RIVER, seed=5, body=None):
+    """Weathered rock with smaller stones and dry grass around it. Its collision is a box that it fills almost completely, or body."""
     rng = own_numbers(x, z, seed)
     layered_rock(x, z, w, d, h, y, rng, sides=44 if h < 2 else 64)
-    plan.hidden((x - w / 2, y, z - d / 2), (x + w / 2, y + h, z + d / 2), "round")
+    for x0, z0, x1, z1, high in body or ((-w / 2, -d / 2, w / 2, d / 2, h),):
+        plan.hidden((x + x0, y, z + z0), (x + x1, y + high, z + z1), "round")
     for _ in range(8):
         turn, far = rng.uniform(0, 2 * math.pi), rng.uniform(0.54, 0.8) + 0.4 * rng.random() ** 2
         size = rng.uniform(0.04, 0.28) * rng.uniform(0.6, 1)
@@ -555,6 +566,7 @@ def rock(x, z, w, d, h, y=RIVER, seed=5):
         turn = rng.uniform(0, 2 * math.pi)
         c, s = math.cos(turn), math.sin(turn)
         edge = min(w / 2 / max(abs(c), 1e-3), d / 2 / max(abs(s), 1e-3))
+        edge *= 0.9 if body else 1
         at = (x + c * (edge + 0.03), y, z + s * (edge + 0.03))
         if 20.3 < at[2] < 31.8:
             tuft(at, rng.uniform(0.13, 0.19), ((132, 126, 72), (108, 114, 60))[int(rng.integers(0, 2))], rng)
@@ -567,7 +579,7 @@ def river():
     pier(-29.8, 26.4, -26.6, 34, 2.0, 26.4)
     house(27, 27, 29, 34, 3.0, OCHRE, y, top=False)
     mesh.box((26.95, 3.0, 26.95), (29.05, 3.1, 34), STUCCO, WHITE, 0.035, 1.2)
-    for spot in ((-35.2, 28.6, 2.0, 1.6, 1.3), (-13.6, 29, 2.2, 1.8, 1.4), (-6.4, 23.4, 1.8, 1.4, 1.2), (3.4, 28.6, 2.2, 2.0, 2.6), (-16.4, 29.7, 3.2, 4.6, 2.9), (9.6, 24.0, 2.4, 1.9, 2.7), (19.6, 28.4, 2.1, 1.7, 1.4), (20.4, 22.4, 1.5, 1.2, 1.0)):
+    for spot in ((-35.2, 28.6, 2.0, 1.6, 1.3), (-13.6, 29, 2.2, 1.8, 1.4), (-6.4, 23.4, 1.8, 1.4, 1.2), (3.4, 28.6, 2.2, 2.0, 2.6), (-16.4, 29.7, 3.2, 4.6, 2.9, RIVER, 5, BROKEN), (9.6, 24.0, 2.4, 1.9, 2.7), (19.6, 28.4, 2.1, 1.7, 1.4), (20.4, 22.4, 1.5, 1.2, 1.0)):
         rock(*spot)
     river_bank()
     rng = own_numbers(1, 2, 3)
