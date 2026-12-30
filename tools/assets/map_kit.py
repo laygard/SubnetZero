@@ -107,6 +107,22 @@ def keep(first=-1, hidden=False):
         piece["keep"], piece["coarse"] = True, hidden
 
 
+def skirt(face, top, bottom, tints, random, steps=2):
+    """Striped cloth in soft folds in front of a table, from its edge down to the ground."""
+    count = max(2, round((face.end - face.start) / 0.32))
+    for i in range(count):
+        points, normals = [], []
+        for j in range(steps + 1):
+            share = j / steps
+            a = face.start + (face.end - face.start) * (i + share) / count
+            swing, slope = math.sin(math.pi * share), math.cos(math.pi * share) * 0.3
+            for y, out in ((top, 0.012 + 0.018 * swing), (bottom - 0.03 * swing, 0.02 + 0.035 * swing)):
+                points.append(face.point(a, y, out))
+                normals.append(face.normal - face.right * slope * face.way)
+        faces = [corner for j in range(0, 2 * steps, 2) for corner in ([j, j + 2, j + 3], [j, j + 3, j + 1])]
+        mesh.add("cloth", points, normals, faces, shade(tints[i % 2], random.uniform(0.86, 0.98)))
+
+
 def around(low, high):
     return [Face(low, high, side) for side in ("-x", "+x", "-z", "+z")]
 

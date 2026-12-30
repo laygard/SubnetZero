@@ -54,6 +54,9 @@ public static class LandscapeSurface
             float land = smoothstep(0.1, 0.3, (strongest - tone.b) / max(strongest, 0.001));
 
             float choice = smoothstep(0.7, 0.95, texture(stain_map, place.xz / 610.0).r);
+            // Trees have the same material too. They are darker than any field and stand upright, stone on them would make them grey.
+            float brightness = dot(tone, vec3(0.2126, 0.7152, 0.0722));
+            float tree = (1.0 - smoothstep(0.045, 0.06, brightness)) * smoothstep(1.2, 1.4, tone.g / max(tone.b, 0.001)) * step(tone.r, tone.g) * smoothstep(0.12, 0.3, 1.0 - out_side.y);
             vec3 paint;
             vec3 bump;
             ground(albedo_map, normal_map, place.xz * scale, choice, paint, bump);
@@ -62,7 +65,7 @@ public static class LandscapeSurface
             vec3 side = abs(out_side);
             vec2 wall = side.y > 0.6 ? place.xz : side.x > side.z ? place.zy : place.xy;
             float bare = texture(stain_map, place.xz / 170.0 + 0.4).g;
-            float rocky = smoothstep(0.16, 0.5, 1.0 - out_side.y + (bare - 0.85) * 0.5);
+            float rocky = smoothstep(0.16, 0.5, 1.0 - out_side.y + (bare - 0.85) * 0.5) * (1.0 - tree);
             if (rocky > 0.01) {
                 vec3 stone;
                 vec3 edges;
@@ -75,8 +78,10 @@ public static class LandscapeSurface
             paint = mix(vec3(dot(paint, vec3(0.2126, 0.7152, 0.0722))), paint, 0.45);
             // Bright stones on all hills at once would be the pattern one sees first, and pale sand would be white in the sun.
             paint = mix(paint, 1.0 + (paint - 1.0) * 0.4, step(vec3(1.0), paint));
-            float pale = smoothstep(0.3, 0.7, dot(tone, vec3(0.2126, 0.7152, 0.0722)));
+            float pale = smoothstep(0.3, 0.7, brightness);
             ALBEDO = tone * mix(vec3(1.0), clamp(paint, 0.0, 1.6) * (1.0 - 0.22 * pale), land);
+            // Between the twigs one sees leaves, not a dark body.
+            ALBEDO *= mix(vec3(1.0), vec3(2.0, 2.3, 1.7), tree);
             vec3 right = abs(out_side.x) > 0.99 ? vec3(0.0, 0.0, 1.0) : normalize(vec3(1.0, 0.0, 0.0) - out_side * out_side.x);
             vec3 up = cross(out_side, right);
             vec3 bent = normalize(out_side * bump.z + (right * bump.x + up * bump.y) * land);

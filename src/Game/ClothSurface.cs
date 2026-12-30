@@ -90,6 +90,9 @@ public static class ClothSurface
             ALBEDO = color;
             NORMAL = normalize((VIEW_MATRIX * vec4(bent, 0.0)).xyz);
             BACKLIGHT = color * through;
+            // What lies flat gets its light from above, also when one sees it from below. Asked from there, its own shadow leaves no patches on it.
+            vec3 upper = out_side * sign(out_side.y) * 0.2 * smoothstep(0.25, 0.6, abs(out_side.y));
+            LIGHT_VERTEX = VERTEX + (VIEW_MATRIX * vec4(upper, 0.0)).xyz;
             ROUGHNESS = clamp(shine * rough, 0.5, 1.0);
             SPECULAR = 0.2;
         }

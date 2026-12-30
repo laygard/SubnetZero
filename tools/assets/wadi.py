@@ -365,18 +365,14 @@ def water_tower():
         curved((x, z), 3.285, turn, 1.0, 0.7, 1.5, "rust_run", sheet="scars", out=0.01)
 
 
-def stall(x0, z0, x1, z1, wares, stripes, height=2.55):
+def stall(x0, z0, x1, z1, wares, stripes, height=2.55, folds=2):
     """Table of a trader with a striped roof on four posts."""
     rng = own_numbers(x0, z0, 4)
     plan.solid((x0, 0.9, z0), (x1, 1.0, z1), WOOD, (206, 176, 142), 0.012, 1.0)
     plan.hidden((x0, 0, z0), (x1, 0.9, z1), WOOD)
     mesh.box((x0 + 0.05, 0, z0 + 0.05), (x1 - 0.05, 0.9, z1 - 0.05), WOOD, (120, 96, 74), 0, 1.0, ("-y", "+y"))
     for face in around(np.array((x0, 0, z0)), np.array((x1, 0.9, z1))):
-        count = max(2, round((face.end - face.start) / 0.32))
-        for i in range(count):
-            a, b = face.start + (face.end - face.start) * i / count, face.start + (face.end - face.start) * (i + 1) / count
-            points = [face.point(a, 0.93, 0.012), face.point((a + b) / 2, 0.93, 0.03), face.point(b, 0.93, 0.012), face.point(b, 0.12, 0.02), face.point((a + b) / 2, 0.09, 0.055), face.point(a, 0.12, 0.02)]
-            mesh.add("cloth", points, [face.normal - face.right * 0.3 * face.way, face.normal, face.normal + face.right * 0.3 * face.way] * 2, [[0, 1, 4], [0, 4, 5], [1, 2, 3], [1, 3, 4]], shade(stripes[i % 2], rng.uniform(0.86, 0.98)))
+        kit.skirt(face, 0.93, 0.12, stripes, rng, folds)
     for x in (x0 + 0.05, x1 - 0.05):
         for z in (z0 + 0.05, z1 - 0.05):
             plan.hidden((x - 0.05, 1.0, z - 0.05), (x + 0.05, height, z + 0.05), "round")
