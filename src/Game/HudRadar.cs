@@ -50,9 +50,9 @@ public sealed partial class HudRadar : HudPart
         m_View = view;
         m_Markers = client.OtherMarkers;
         m_Team = client.Session.HasTeams ? client.Team : (byte)0;
-        if (m_Map != client.Map)
+        if (m_Map != client.Map.Original)
         {
-            m_Map = client.Map;
+            m_Map = client.Map.Original;
             m_Radar.Clear();
         }
 
@@ -113,7 +113,7 @@ public sealed partial class HudRadar : HudPart
             return;
         }
 
-        MapPicture map = MapPicture.Of(m_Map);
+        MapPicture map = MapPicture.Of(m_Map, m_View.Eye.Y - (PlayerState.StandingHeight - PlayerState.EyeBelowTop));
         System.Numerics.Vector2 pixel = map.Plan.ToPixel(new System.Numerics.Vector3(m_View.Eye.X, 0, m_View.Eye.Z));
         m_Picture.DrawSetTransform(m_Center, m_View.Yaw, Vector2.One * (PixelsPerMeter / map.Plan.PixelsPerMeter));
         m_Picture.DrawTexture(map.Texture, new Vector2(-pixel.X, -pixel.Y), new Color(1, 1, 1, 0.9f));

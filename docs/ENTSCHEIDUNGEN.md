@@ -2,6 +2,28 @@
 
 Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 
+## Phase 16: Version 0.14.0
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Steigendes Wasser: Höhe | Eine Fläche über die ganze Map, die Höhe folgt allein aus der Uhr der Runde | Der Server muss nur die Uhr schicken, und alle sehen dasselbe. |
+| Steigendes Wasser: Stufen | Es steigt um ein Stockwerk und bleibt dann stehen, 15 Sekunden vorher heult die Sirene, und rote Lampen zeigen die Treppen | Niemand ertrinkt überrascht, und jedes Stockwerk wird eine Weile bespielt. |
+| Ertrinken | 12 Sekunden Luft, danach verliert man schrittweise Leben. Der Abschuss zählt für den, der kurz vorher getroffen hat | Zeit genug für den Weg nach oben, und wer jemanden ins Wasser treibt, geht nicht leer aus. |
+| Modi ohne neues Leben | Auch das Dach läuft voll, nur das Windenhaus bleibt trocken | Sonst könnten sich zwei Teams dort ohne Ende belauern. |
+| Modi mit neuem Leben | Nach der höchsten Stufe läuft das Wasser ab und steigt neu | Die unteren Stockwerke kommen so wieder dran. |
+| Kugeln im Wasser | Verlieren schnell an Kraft, Feuer geht aus | Wasser ist eine Deckung mit Preis: die Luft. |
+| Radar in hohen Maps | Zeigt das Stockwerk, auf dem man steht (`floors`) | Mit dem tiefsten Boden für alle wäre das Bild in den oberen Stockwerken falsch. |
+| Pegelturm: Schutzwände unten | Zwei Trennwände und kurze Wände zwischen den Startplätzen | Bots trafen sich schon nach 2 Sekunden am Start. |
+| Wege der Bots zwischen Stockwerken | Kein Weg führt durch eine Decke, und neben tiefen Schächten wird keine Ecke abgekürzt | Sie liefen sonst unter ihrem Ziel im Kreis oder stürzten ab. |
+| Zerstörbare Wände: Stellen | Feste Stellen je Map statt überall | Jeder neue Weg ist geprüft: Boden auf beiden Seiten, Platz zum Durchgehen und kein Blick unter die Map. |
+| Zerstörbare Wände: Netz | Der Server schickt nur die Stufe jeder Stelle. Die Form folgt aus Ort und Variante | Alle sehen dasselbe Loch, und es kostet fast keine Daten. |
+| Zerstörbare Wände: Zwei Stufen | Erst Risse und Guckloch, dann der Durchgang | Wer dahinter steht, ist gewarnt. |
+| Zerstörbare Wände: Kollision | Das Loch zum Durchgehen ist nie größer als das sichtbare | Niemand läuft durch etwas, das wie Wand aussieht. |
+| Zerstörbare Wände: Schutt | Nur zum Ansehen, höchstens knöchelhoch im Durchgang | Niemand bleibt hängen, und Bots brauchen keinen Umweg. |
+| Zerstörbare Wände: Aussehen | Bruchkanten, Steine und Schutt werden für jedes Loch berechnet, die Oberflächen darauf sind Scans. Keine fertigen Modelle kaputter Wände | Ein Loch passt so in jede Wand, auch in Maps aus Mods, und im Netz steht weiter nur eine Zahl je Wand. |
+| Durch Holz schießen | Kisten sind hohl, die Kugel verliert Schaden an zwei Brettern | Eine Kiste ist Sichtschutz, aber keine sichere Deckung. |
+| Schritte | Aufnahmen echter Stiefel, je Boden eigene, unabhängig von den Einschüssen (`steps` neben `surface`) | Pflaster, Asphalt und Kies brechen gleich, klingen aber verschieden. |
+
 ## Phase 15: Version 0.13.0
 
 | Thema | Entscheidung | Grund |
@@ -29,15 +51,16 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Laden: Bereit | Der Server erfährt erst nach dem Aufbau der Map, dass jemand bereit ist | Niemand steht herum und wird abgeschossen, während er noch lädt. |
 | Laden: Map-Modelle | Bleiben nach einem Mapwechsel nicht im Speicher | Jedes braucht samt Bildern viel Grafikspeicher. Beim nächsten Mal liest das Spiel sie im Hintergrund neu. |
 | Laden: Esc | Bricht beim Beitreten ab. Beim Mapwechsel öffnet es das Menü | Der Host würde sonst mit einer Taste das Spiel aller beenden. |
+| Granaten überall | Freie Waffenwahl: drei je Leben, einstellbar. Shop: kaufen. TTT: Rauch, Blend und Täuschung liegen herum. Nicht in Prop Hunt und Gun Game | Wunsch des Besitzers. Im TTT bleibt die tödliche Granate der Vorteil der Verräter. |
+| Granate mit einer Taste | `G`, Fallenlassen liegt auf `J` | `J` ist frei und liegt auf jeder Tastatur gleich. Weit genug weg, um die Waffe nicht aus Versehen zu verlieren. |
+| Schwächste Bots | „Pillermann“ hat intern die 5 | 0 bis 4 stehen schon in Einstellungen und Serverdateien und behalten ihre Bedeutung. |
+| PR 14 | Aus der älteren Fassung kommen Tempo mit Flagge, versteckte Flagge und Zurückholen nur durch Warten, alles einstellbar. Der zerbrechende Schild nicht | Der Schild hat mit seiner Größe und dem Tempo schon genug Nachteile. |
 
 ## Phase 13: Version 0.12.0
 
 | Thema | Entscheidung | Grund |
 |---|---|---|
 | Stärke der Bots | Wirkt sofort und nicht erst in der nächsten Runde | Vorher behielten Bots im laufenden Spiel ihre alte Stärke. |
-| Granaten überall | Freie Waffenwahl: drei je Leben, einstellbar. Shop: kaufen. TTT: Rauch, Blend und Täuschung liegen herum. Nicht in Prop Hunt und Gun Game | Wunsch des Besitzers. Im TTT bleibt die tödliche Granate der Vorteil der Verräter. |
-| Granate mit einer Taste | `G`, Fallenlassen liegt auf `J` | `J` ist frei und liegt auf jeder Tastatur gleich. Weit genug weg, um die Waffe nicht aus Versehen zu verlieren. |
-| Schwächste Bots | „Pillermann“ hat intern die 5 | 0 bis 4 stehen schon in Einstellungen und Serverdateien und behalten ihre Bedeutung. |
 | Hardcore-Bots | Eigene Stufe, nicht Teil von „gemischt“ | Sie zielen meist auf den Kopf. Das soll niemand zufällig bekommen. |
 | Nur Kopftreffer | Gilt nur für Kugeln | Messer, Granaten und Geschosse bleiben sinnvoll. |
 | Taktisches Nachladen | Regel, normal aus. Patronen im weggeworfenen Magazin sind weg, leer dauert das Laden 12 % länger | Gilt nur für Magazine und Gurte. Ein letztes Magazin mit weniger Patronen als in der Waffe bleibt in der Tasche. |

@@ -79,4 +79,8 @@ Stand der Liste des Besitzers. **Ursache** ist im Code geprüft.
 | Verrückte Treffer: wenig Schaden, lustige Effekte | Gebaut: Regel und Voreinstellung | Regeln |
 | Kill-Cam und Schild | Gebaut | Regeln |
 | Nachladeanimationen, Haltung, taktisches Nachladen | Gebaut | Waffen |
-| Steigendes Wasser, zerstörbare Wände, Fahrzeuge | Offen, später | – |
+| Fahrzeuge als Deckung, Verbindungsbildschirm, Granate mit einer Taste, Bots „Pillermann“ | Gebaut | – |
+| Zerstörbare Wände | Gebaut: Regel „Zerstörbare Wände“ | Regeln |
+| Borgo, Güterhof, begehbare Gebäude, Glas, Grafik | In Arbeit für 0.14.0 | – |
+| Steigendes Wasser und Ertrinken, Map Pegelturm | Gebaut: Regeln „Steigendes Wasser“, „Tempo des Wassers“ und „Luft unter Wasser“ | Regeln, Maps |
+| Schritte und Landungen je nach Boden | Gebaut, von Domi angehört | – |

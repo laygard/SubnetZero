@@ -19,10 +19,14 @@ ROUND = {"barrel", "gas_bottle", "plant", "plant_tall", "tires", "bucket", "tabl
 GAP = 0.2  # walls have pillars and pipes
 LIMIT = 214  # pieces on one map
 
-# Vehicles stand along walls, where nobody has to pass: (type, position, turn). Only right angles, because they are solid.
+# Vehicles stand along walls or in wide places, where nobody has to pass: (type, position, turn, other colour of the paint).
+# Only right angles, because they are solid.
 VEHICLES = {
-    "power_plant": [("van", (21.5, 0, 17.3), 90), ("compact", (-16.1, 0, -12.5), 180), ("pickup", (16.1, 0, -14.0), 0), ("compact", (-6.1, 0, 0.4), 0)],
-    "fischerdorf": [("pickup", (-30.9, 0, 9.2), 0), ("compact", (-30.9, 0, 14.0), 180), ("van", (-3.4, 0, 7.25), -90)],
+    "power_plant": [("van", (21.5, 0, 17.3), 90), ("compact", (-16.1, 0, -12.5), 180), ("pickup", (16.1, 0, -14.0), 0), ("compact", (-6.1, 0, 0.4), 0, "#6e1a12"),
+                    ("truck", (22.4, 0, 1.6), 90), ("forklift", (-8.25, 0, -14.1), 0), ("wreck", (-33.4, 0, 13.2), 0)],
+    "fischerdorf": [("pickup", (-30.9, 0, 9.2), 0, "#a08a55"), ("compact", (-30.9, 0, 14.0), 180, "#b9b39c"), ("van", (-3.4, 0, 7.25), -90, "#7f9aa6"), ("moped", (11.4, 1.6, 0.58), 90)],
+    "wadi": [("wreck", (-33.0, 0, -23.6), 90), ("moped", (-6.6, 0, 5.08), -90, "#1f4a60")],
+    "karawanserei": [("tractor", (-26.9, 0, -28.3), -90)],
 }
 
 
@@ -181,6 +185,19 @@ AREAS = {
         ((-29, -6.5, 29, 5.5, -1, 0.1), [MARKET, SPICES, JARS, POTS_CHAIR, STORE, MARKET]), ((-38, 20, 27, 32, -2, -0.5), [barrels, NETS, STORE, POTTERY]), ((6, 5, 24, 19, 0.5, 4), [POTS, TEA, POTTERY]),
         ((1, 5, 29, 20, -1, 0.1), [POTTERY, MARKET, barrels, POTS]), ((-38, -34, -28, 20, -1, 0.1), [storage, empties, STORE, barrels, gas]), ((28, -34, 38, 20, -1, 0.1), [storage, STABLE, barrels, empties, STORE]), ((-38, -34, 38, 34, -3, 5), [POTS, STORE, JARS, STABLE]),
     ],
+    # One row for every floor, the rooms first
+    "pegelturm": [
+        ((-18, -18, 18, 18, -1, 0.1), [barrels, storage, cables, works, empties]),
+        ((8.5, -18, 18, -8.5, 4.9, 5.1), [storage, STORE, gas]), ((-18, 8.5, -8.5, 18, 4.9, 5.1), [storage, STORE, gas]), ((-18, -18, 18, 18, 4.9, 5.1), [workshop, barrels, gas, works]),
+        ((-18, -18, -8.5, -8.5, 9.9, 10.1), [desk_at_wall, lockers(3), rest]), ((8.5, 8.5, 18, 18, 9.9, 10.1), [desk_at_wall, lockers(3), rest]), ((-18, -18, 18, 18, 9.9, 10.1), [barrels, RUBBISH, SHED, works]),
+        ((8.5, -18, 18, -8.5, 14.9, 15.1), [desk_at_wall, desk_free, green]), ((-18, 8.5, -8.5, 18, 14.9, 15.1), [desk_at_wall, desk_free, green]), ((-18, -18, 18, 18, 14.9, 15.1), [cables, rest, lockers(2), storage]),
+        ((-18, -18, 18, 18, 19.9, 20.1), [workshop, cables, gas, storage]), ((-18, -18, 18, 18, 24.9, 25.1), [works, empties, cables, RUBBISH]),
+    ],
+    "borgo": [
+        ((16.4, 2.4, 33.3, 13.6, -1, 2), [barrels, STORE, empties, barrels]), ((16.4, 2.4, 33.3, 13.6, 4, 5), [TAVERN, POTS_CHAIR, STORE]), ((-36, 9, -25, 22, -1, 2), [MARKET, STORE, MARKET, POTS]),
+        ((-26, -2, -19, 13, 1, 2), [MARKET, POTS, STORE]), ((14, -21, 34, 2, 1, 6), [POTS, TAVERN, JARS, POTS_CHAIR]), ((-36, -32, -10, -4, 3, 7), [POTS, POTS_CHAIR, TAVERN, JARS]),
+        ((-36, 21, 36, 32, -1, 0.1), [barrels, POTS, TAVERN, STORE, MARKET]), ((-36, -32, 36, 32, -1, 7), [POTS, TAVERN, POTS_CHAIR, JARS, STORE]),
+    ],
     "fischerdorf": [
         ((6.4, 9.9, 14.6, 15.1, -1, 0.1), [SHED, FLOATS]), ((-17, 9, -7, 15, -1, 0.1), [CATCH]), ((-32, 6, 32, 9, -1, 0.1), [HARBOUR, CATCH, POTS, NETS]), ((-32, 9, 32, 17, -1, 0.1), [NETS, FLOATS, HARBOUR, CATCH]),
         ((-17, 1, -8, 6, 1.4, 1.8), [TAVERN]), ((-32, -6, 32, 6, 2, 2.9), SMALL), ((-32, -6, 32, 6, 1.4, 1.8), [POTS, POTS_CHAIR, POTS, MARKET]), ((-13, -25, -5, -17.8, 3, 3.4), [KIOSK, STORE]), ((-32, -26, 32, -6, 3, 3.4), [POTS, TAVERN, POTS_CHAIR, JARS, MARKET]),
@@ -194,7 +211,7 @@ class Placer:
         self.boxes = [([c - s / 2 for c, s in zip(b["center"], b["size"])], [c + s / 2 for c, s in zip(b["center"], b["size"])], b["material"]) for b in data["boxes"]]
         self.spawns = [spawn["position"] for spawn in data["spawns"]]
         self.vehicles = VEHICLES.get(seed, [])
-        for kind, position, turn in self.vehicles:
+        for kind, position, turn, *_ in self.vehicles:
             for part in kinds[f"base:{kind}"]["solids"]:
                 (x, y, z), (wide, high, deep) = part["center"], part["size"]
                 s, c = round(math.sin(math.radians(turn))), round(math.cos(math.radians(turn)))
@@ -224,10 +241,10 @@ class Placer:
         for other, place, other_turn in self.pieces:
             if touches(*self.bounds(other, place, other_turn, -0.02)):
                 return f"touches {other}"
-        if any(abs(position[0] - s[0]) < 0.75 + (high[0] - low[0]) / 2 and abs(position[2] - s[2]) < 0.75 + (high[2] - low[2]) / 2 and position[1] < s[1] + 1.8 for s in self.spawns):
+        if any(abs(position[0] - s[0]) < 0.75 + (high[0] - low[0]) / 2 and abs(position[2] - s[2]) < 0.75 + (high[2] - low[2]) / 2 and s[1] - 1.8 < position[1] < s[1] + 1.8 for s in self.spawns):
             return "too close to a starting point"
         for zone in self.sites:
-            if all(abs(position[i] - zone["center"][i]) < zone["size"][i] * 0.33 for i in (0, 2)):
+            if abs(position[1] - zone["center"][1]) < 2.5 and all(abs(position[i] - zone["center"][i]) < zone["size"][i] * 0.33 for i in (0, 2)):
                 return "in the way of the charge"
         if position[1] < 0.01 and self.room(position, low, high) < 1.7:
             return "in a narrow way"
@@ -347,7 +364,7 @@ def write(path, pieces):
     with open(path, encoding="utf-8") as file:
         text = file.read()
     text = re.sub(r',\n  "decor": \[.*?\n  \]', "", text, flags=re.DOTALL)
-    lines = ",\n".join(f'    {{"type": "base:{kind}", "position": {json.dumps(list(position))}, "yaw": {turn}}}' for kind, position, turn in pieces)
+    lines = ",\n".join(f'    {{"type": "base:{kind}", "position": {json.dumps(list(position))}, "yaw": {turn}{"".join(f', "paint": "{paint}"' for paint in more)}}}' for kind, position, turn, *more in pieces)
     text = text.rstrip().removesuffix("}").rstrip() + ',\n  "decor": [\n' + lines + "\n  ]\n}\n"
     json.loads(text)
     with open(path, "w", encoding="utf-8", newline="\n") as file:

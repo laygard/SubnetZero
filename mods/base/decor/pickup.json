@@ -9,6 +9,7 @@
   ],
   "material": "metal",
   "color": "#46695c",
+  "paint": "#577c71",
   "solids": [
     {"kind": "sheet", "center": [0.0, 0.675, -1.595], "size": [1.58, 0.69, 1.39]},
     {"kind": "sheet", "center": [0.0, 0.69, -0.24], "size": [1.58, 0.72, 1.32]},

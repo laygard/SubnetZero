@@ -16,6 +16,12 @@ public sealed class MapPlan
     /// <summary>A higher edge is drawn as a line. Stairs and curbs are lower.</summary>
     private const float EdgeHeight = 0.45f;
 
+    /// <summary>What lies this much lower than the wanted storey belongs to the one below.</summary>
+    private const float StoreyBelow = 1;
+
+    /// <summary>Up to this height above the wanted storey its floor is looked for. Higher up are its ceiling and the next one.</summary>
+    private const float StoreyAbove = 1.5f;
+
     private const float LowestTone = -2;
     private const float HighestTone = 7;
     private const int MaxPixels = 1024;
@@ -26,9 +32,11 @@ public sealed class MapPlan
     private static readonly Vector3 m_Edge = new(196, 208, 216);
 
     private readonly float[] m_Heights;
+    private readonly float m_Floor;
 
-    private MapPlan(float left, float top, float pixelsPerMeter, int width, int height, float[] heights)
+    private MapPlan(float left, float top, float pixelsPerMeter, int width, int height, float[] heights, float floor)
     {
+        m_Floor = floor;
         Left = left;
         Top = top;
         PixelsPerMeter = pixelsPerMeter;
@@ -47,7 +55,8 @@ public sealed class MapPlan
     public int Width { get; }
     public int Height { get; }
 
-    public static MapPlan Create(GameMap map, float pixelsPerMeter = 5)
+    /// <param name="floor">Height of the storey to show, for maps that have several. Otherwise the lowest one everywhere.</param>
+    public static MapPlan Create(GameMap map, float? floor = null, float pixelsPerMeter = 5)
     {
         float left = map.Boxes.Min(box => box.Bounds.Min.X);
         float right = map.Boxes.Max(box => box.Bounds.Max.X);
@@ -79,7 +88,14 @@ public sealed class MapPlan
 
                     if (box.Min.Y - heights[index] >= Headroom)
                     {
-                        closed[index] = true;
+                        if (floor is float wanted && heights[index] < wanted - StoreyBelow && box.Max.Y < wanted + StoreyAbove)
+                        {
+                            heights[index] = box.Max.Y;
+                        }
+                        else
+                        {
+                            closed[index] = true;
+                        }
                     }
                     else
                     {
@@ -89,7 +105,7 @@ public sealed class MapPlan
             }
         }
 
-        return new MapPlan(left, top, scale, width, height, heights);
+        return new MapPlan(left, top, scale, width, height, heights, floor ?? 0);
     }
 
     /// <summary>Height of the ground or of what stands on it. Null outside of the map.</summary>
@@ -118,7 +134,7 @@ public sealed class MapPlan
                     continue;
                 }
 
-                float tone = Math.Clamp((height - LowestTone) / (HighestTone - LowestTone), 0, 1);
+                float tone = Math.Clamp((height - m_Floor - LowestTone) / (HighestTone - LowestTone), 0, 1);
                 Vector3 color = Neighbours(x, y).Any(other => height - other > EdgeHeight) ? m_Edge : Vector3.Lerp(m_Low, m_High, tone);
                 pixels[index * 4] = (byte)color.X;
                 pixels[(index * 4) + 1] = (byte)color.Y;

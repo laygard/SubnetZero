@@ -165,6 +165,14 @@ public sealed partial class Main : Node
             return;
         }
 
+        if (m_Session is { IsLoading: true } && !m_Connect.Visible && @event is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Escape })
+        {
+            // The loading has just begun and its screen comes with the next picture. Without this the key would be lost.
+            GetViewport().SetInputAsHandled();
+            CancelConnection();
+            return;
+        }
+
         if (m_Session is null || m_Session.IsLoading || m_Menu.IsOpen || KeyInput.NameOf(@event) is not string pressed || (KeyInput.IsMouse(pressed) && Input.MouseMode != Input.MouseModeEnum.Captured))
         {
             return;

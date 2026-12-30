@@ -1,8 +1,8 @@
-"""Calculates what the world answers: steps and bullets on different grounds, falling bodies and not so serious screams.
+"""Calculates what the world answers: bullets on different grounds, falling bodies and not so serious screams.
 
 Usage: python world_sounds.py <mods/base> [part of a name ...]
 Needs numpy, scipy and ffmpeg (libvorbis). No recordings are used and none is imitated, everything is original synthesis.
-Concrete keeps the files step_1 to step_6 and impact_1 to impact_4 of weapon_sounds.py, mods may replace them.
+Concrete keeps the files impact_1 to impact_4 of weapon_sounds.py, mods may replace them. Steps come from step_sounds.py.
 """
 import os
 import sys
@@ -10,12 +10,11 @@ import sys
 import numpy as np
 from scipy import signal
 
-from weapon_sounds import RATE, Writer, add, band, finish, high, loudness, low, random, saturate, silence, slip, strike, surroundings, unit
+from weapon_sounds import RATE, Writer, add, band, finish, high, loudness, low, random, saturate, silence, strike, surroundings, unit
 
-STEP_TAKES, IMPACT_TAKES, SCREAMS = 4, 3, 6
+IMPACT_TAKES, SCREAMS = 3, 6
 
-# Steps are quiet things. The game decides how far they carry, so all grounds get the same loudness.
-STEP_LOUDNESS, IMPACT_LOUDNESS = -21.0, -18.0
+IMPACT_LOUDNESS = -18.0
 
 
 def even(data, loud, fade=0.05):
@@ -53,49 +52,6 @@ def bubble(rng, seconds, start, frequency, strength):
     phase = 2 * np.pi * np.cumsum(frequency * (1 + 1.6 * t / length / 4)) / RATE
     add(result, strength * np.sin(phase) * np.exp(-t / length) * np.minimum(1, t / 0.002), start)
     return result
-
-
-# ---------------------------------------------------------------- steps
-
-def step(ground, take):
-    """Heel, then the ball of the foot. The ground decides what they set in motion."""
-    rng = random("step", ground, take)
-    seconds = 0.34
-    result = silence(seconds)
-    roll = rng.uniform(0.055, 0.08)
-    for at, gain in ((0.0, 1.0), (roll, rng.uniform(0.45, 0.65))):
-        if ground == "wood":
-            # A board over a hollow space.
-            result += gain * modes(rng, seconds, ((124, 0.040, 0.6), (233, 0.034, 1.0), (398, 0.022, 0.9), (740, 0.012, 0.6)), at)
-            add(result, strike("board", 900, 0.05, rng, 2.4, 0.4), at, gain * 0.30)
-        elif ground == "metal":
-            result += gain * modes(rng, seconds, ((247, 0.070, 0.8), (531, 0.085, 0.7), (894, 0.060, 0.5), (1630, 0.045, 0.35), (2710, 0.025, 0.2)), at)
-            add(result, strike("grating", 1500, 0.09, rng, 0.9, 0.2), at, gain * 0.35)
-        elif ground == "tiles":
-            # Hard and wet: a sharp click and the answer of a tiled room.
-            add(result, strike("tile", 2300, 0.04, rng, 1.5, 0.35), at, gain * 0.9)
-            result += gain * modes(rng, seconds, ((165, 0.013, 0.6), (1180, 0.012, 0.35)), at)
-        elif ground == "plastic":
-            # A hollow, dull clack without any ringing.
-            add(result, strike("plastic", 1100, 0.03, rng, 1.0, 0.1), at, gain * 0.5)
-            result += gain * modes(rng, seconds, ((138, 0.020, 0.8), (410, 0.016, 0.55), (980, 0.009, 0.3)), at)
-        elif ground == "sand":
-            result += gain * modes(rng, seconds, ((74, 0.022, 0.55),), at)
-            result += gain * 0.75 * grains(rng, seconds, 90, 0.045, 900, 5200, 0.006, at)
-        elif ground == "grass":
-            result += gain * modes(rng, seconds, ((82, 0.018, 0.7),), at)
-            result += gain * 0.42 * grains(rng, seconds, 34, 0.055, 2600, 9000, 0.014, at)
-        elif ground == "water":
-            t = times(len(result))
-            since = np.maximum(t - at, 0)
-            result += gain * 0.5 * unit(band(rng.standard_normal(len(t)), 350, 2600)) * (t >= at) * np.minimum(1, since / 0.012) * np.exp(-since / 0.055)
-            for _ in range(5):
-                result += bubble(rng, seconds, at + rng.uniform(0.02, 0.14), rng.uniform(420, 1300), gain * rng.uniform(0.2, 0.6))
-    if ground in ("wood", "metal", "tiles"):
-        add(result, slip(rng, 0.08, 1500, 6500, 300), roll * 0.5, 0.10)
-    if ground == "tiles":
-        result = result + 0.5 * signal.fftconvolve(result, surroundings(0.3, 0.5, rng))[:len(result)]
-    return even(result, STEP_LOUDNESS)
 
 
 # ---------------------------------------------------------------- bullets
@@ -243,8 +199,6 @@ def main():
     base, wanted = sys.argv[1], sys.argv[2:]
     writer = Writer(os.path.join(base, "assets", "sounds"))
     files = {}
-    for ground in ("wood", "metal", "sand", "grass", "tiles", "water", "plastic"):
-        files.update({f"step_{ground}_{take}": (step, ground, take) for take in range(1, STEP_TAKES + 1)})
     for ground in ("wood", "metal", "sand", "grass", "tiles", "water", "glass", "plastic", "sheet"):
         files.update({f"impact_{ground}_{take}": (impact, ground, take) for take in range(1, IMPACT_TAKES + 1)})
     files.update({f"body_fall_{take}": (body_fall, take) for take in (1, 2, 3)})

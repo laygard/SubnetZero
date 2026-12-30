@@ -136,6 +136,15 @@ public sealed partial class GameClient : IDisposable
     /// <summary>Decided by the server, so that nobody sees more than others.</summary>
     public bool IsNight { get; private set; }
 
+    /// <summary>What the water of the map does. How high it is stands in <see cref="State"/>.</summary>
+    public WaterPhase Water { get; private set; }
+
+    /// <summary>Until the water does something else, 0 if it stays like this.</summary>
+    public float WaterSecondsLeft => m_WaterSeconds <= 0 ? 0 : MathF.Max(0, m_WaterSeconds - (float)Stopwatch.GetElapsedTime(m_WaterTold).TotalSeconds);
+
+    private float m_WaterSeconds;
+    private long m_WaterTold;
+
     /// <summary>Name of the current phase, given by the mode.</summary>
     public string Phase { get; private set; } = "";
 
@@ -238,6 +247,9 @@ public sealed partial class GameClient : IDisposable
 
     /// <summary>Largest correction the server ever made to the predicted position, in meters. For tests and diagnostics.</summary>
     public float LargestCorrection { get; private set; }
+
+    /// <summary>For tests that move somebody by hand first.</summary>
+    internal void ResetCorrection() => LargestCorrection = 0;
 
     /// <summary>How far other players are shown in the past, so that there are always two snapshots to blend.</summary>
     private double InterpolationTicks => Session.SnapshotEveryTicks + 1.0;
@@ -393,7 +405,7 @@ public sealed partial class GameClient : IDisposable
             targets.Add(new PlayerPose(Session.PlayerId, m_State.Position, m_State.Crouching, default, GetSize(Session.PlayerId), ShieldHandling.PoseOf(m_State, Weapons)));
         }
 
-        return shot.Directions(weapon.Pellets).Select(direction => HitTest.Trace(Map, shot.Origin, direction, weapon, targets)).ToList();
+        return shot.Directions(weapon.Pellets).Select(direction => HitTest.Trace(Map, shot.Origin, direction, weapon, targets, m_State.WaterLevel)).ToList();
     }
 
     public void Dispose()
@@ -648,6 +660,9 @@ public sealed partial class GameClient : IDisposable
                 }
 
                 break;
+            case WaterMessage water:
+                (Water, m_WaterSeconds, m_WaterTold) = (water.Phase, water.Seconds, Stopwatch.GetTimestamp());
+                break;
             case PhaseMessage phase:
                 Phase = phase.Name;
                 break;
@@ -727,7 +742,20 @@ public sealed partial class GameClient : IDisposable
             case DecorStateMessage state:
                 Decor.ApplyGone(state.Gone);
                 break;
+            case BreachMessage breach:
+                if (breach.Index < Map.Breaches.Count)
+                {
+                    byte[] stages = [.. Map.Breaches.Select((_, index) => index == breach.Index ? breach.Stage : index < Map.Stages.Count ? Map.Stages[index] : (byte)0)];
+                    m_Map = Map.WithStages(stages);
+                    m_Messages.Enqueue(message);
+                }
+
+                break;
+            case BreachStateMessage breaches:
+                m_Map = Map.WithStages(breaches.Stages);
+                break;
             case FieldClearedMessage:
+                m_Map = Map.Original;
                 Decor.Reset();
                 m_Messages.Enqueue(message);
                 break;

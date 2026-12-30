@@ -6,8 +6,9 @@ using SubnetZero.Core;
 namespace SubnetZero.Game;
 
 /// <param name="Killer">Empty if it was nobody.</param>
+/// <param name="Weapon">Null for somebody who has drowned.</param>
 /// <param name="Own">Whether the player has to do with it.</param>
-public sealed record KillEntry(string Killer, byte KillerTeam, Weapon Weapon, bool Headshot, string Victim, byte VictimTeam, bool Own);
+public sealed record KillEntry(string Killer, byte KillerTeam, Weapon? Weapon, bool Headshot, string Victim, byte VictimTeam, bool Own);
 
 /// <summary>Who has killed whom with what, and other short messages. Every line disappears by itself.</summary>
 public sealed partial class HudFeed : HudPart
@@ -43,7 +44,7 @@ public sealed partial class HudFeed : HudPart
             line.GetChild<Label>(0).Text = kill.Killer;
         }
 
-        line.AddChild(new FeedIcon(m_Icons, kill.Weapon));
+        line.AddChild(kill.Weapon is null ? new DrownedIcon() : new FeedIcon(m_Icons, kill.Weapon));
         if (kill.Headshot)
         {
             line.AddChild(new HeadIcon());
@@ -129,6 +130,38 @@ public sealed partial class HudFeed : HudPart
             if (m_Picture is not null)
             {
                 HudTheme.DrawFitted(this, m_Picture, new Rect2(Vector2.Zero, Size), HudTheme.Text);
+            }
+        }
+    }
+
+    /// <summary>A hand above the waves.</summary>
+    private sealed partial class DrownedIcon : Control
+    {
+        public DrownedIcon()
+        {
+            CustomMinimumSize = new Vector2(34, 24);
+            MouseFilter = MouseFilterEnum.Ignore;
+        }
+
+        public override void _Draw()
+        {
+            float middle = Size.X / 2;
+            foreach ((float x, float top) in new[] { (-4.5f, 4f), (-1.5f, 1.5f), (1.5f, 2f), (4.5f, 4.5f) })
+            {
+                DrawLine(new Vector2(middle + x, 10), new Vector2(middle + (x * 1.15f), top), HudTheme.Text, 2.2f, true);
+            }
+
+            DrawColoredPolygon([new Vector2(middle - 5.6f, 8), new Vector2(middle + 5.6f, 8), new Vector2(middle + 4, 15), new Vector2(middle - 4, 15)], HudTheme.Text);
+            DrawLine(new Vector2(middle - 4.5f, 13), new Vector2(middle - 9, 8), HudTheme.Text, 2.2f, true);
+            for (int wave = 0; wave < 2; wave++)
+            {
+                var line = new Vector2[21];
+                for (int i = 0; i < line.Length; i++)
+                {
+                    line[i] = new Vector2(middle - 15 + (i * 1.5f), 17 + (wave * 4.5f) + (Mathf.Sin(i * Mathf.Pi / 4) * 1.6f));
+                }
+
+                DrawPolyline(line, new Color(0.45f, 0.83f, 0.96f), 2, true);
             }
         }
     }

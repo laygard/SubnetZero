@@ -1,5 +1,6 @@
 {
   "id": "base:asphalt",
+  "steps": "asphalt",
   "albedo": "assets/textures/asphalt_albedo.jpg",
   "normal": "assets/textures/asphalt_normal.jpg",
   "orm": "assets/textures/asphalt_orm.jpg",

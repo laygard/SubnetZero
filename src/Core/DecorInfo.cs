@@ -92,6 +92,12 @@ public sealed record DecorInfo
     /// <summary>Only together with <see cref="Solids"/>.</summary>
     public IReadOnlyList<PaneInfo>? Panes { get; init; }
 
+    /// <summary>
+    /// For something solid whose model has a surface named "paint": the color this surface was painted with, such as "#2d5f7a".
+    /// Then a map can choose another one, and dirt and rust stay what they are.
+    /// </summary>
+    public string? Paint { get; init; }
+
     /// <summary>For a pane of something solid: where its outside is. Scripts do not see panes, they are neither loose nor a hiding place.</summary>
     [JsonIgnore]
     public Vector3? Outside { get; init; }
@@ -133,9 +139,9 @@ public sealed record DecorInfo
     /// <summary>Explains to the author of a mod what is wrong, or returns null.</summary>
     public string? FindProblem()
     {
-        if (Size is not { Count: 3 } || Size.Any(side => !float.IsFinite(side) || side is < 0.02f or > 5))
+        if (Size is not { Count: 3 } || Size.Any(side => !float.IsFinite(side) || side < 0.02f || side > (IsSolid ? 10 : 5)))
         {
-            return "'size' needs three numbers between 0.02 and 5: wide, high and deep in meters";
+            return $"'size' needs three numbers between 0.02 and {(IsSolid ? 10 : 5)}: wide, high and deep in meters";
         }
 
         string[] kinds = Enum.GetNames<DecorMaterial>().Select(name => name.ToLowerInvariant()).ToArray();
@@ -162,7 +168,12 @@ public sealed record DecorInfo
     {
         if (!IsSolid)
         {
-            return Panes is { Count: > 0 } ? "'panes' only work together with 'solids'" : null;
+            return Panes is { Count: > 0 } ? "'panes' only work together with 'solids'" : Paint is not null ? "'paint' only works together with 'solids'" : null;
+        }
+
+        if (Paint is not null && !MapLight.IsColor(Paint))
+        {
+            return "'paint' needs a color such as '#2d5f7a'";
         }
 
         if (Explosive is not null)
@@ -188,4 +199,5 @@ public sealed record DecorInfo
 /// <param name="Type">Id of a <see cref="DecorInfo"/>.</param>
 /// <param name="Position">Middle of the lower side.</param>
 /// <param name="Yaw">Direction of the front in radians, 0 looks towards -Z.</param>
-public sealed record MapDecor(string Type, Vector3 Position, float Yaw);
+/// <param name="Paint">Another color for the paint of a vehicle, or null. See <see cref="DecorInfo.Paint"/>.</param>
+public sealed record MapDecor(string Type, Vector3 Position, float Yaw, string? Paint = null);

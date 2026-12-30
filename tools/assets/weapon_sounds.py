@@ -698,21 +698,6 @@ def impact(take):
     return finish(saturate(result / np.abs(result).max(), 1.8), 0.62, 0.1)
 
 
-def step(take):
-    """Boot on concrete: heel, sole, a little grit."""
-    rng = random("step", take)
-    result = silence(0.21)
-    t = np.arange(len(result)) / RATE
-    roll = rng.uniform(0.055, 0.075)
-    for at, gain, pitch in ((0.0, 1.0, rng.uniform(92, 115)), (roll, 0.5, rng.uniform(140, 175))):
-        since = np.maximum(t - at, 0)
-        result += gain * (t >= at) * (np.sin(2 * np.pi * pitch * since) * np.exp(-since / 0.012) * 0.6 + 1.15 * unit(band(rng.standard_normal(len(t)), 380, 2300)) * np.exp(-since / 0.009))
-    add(result, slip(rng, 0.09, 1500, 6500, 300), roll * 0.5, 0.6)
-    # Same loudness as the other grounds in world_sounds.py. Deep thumps alone would be lost on small speakers.
-    result = finish(result * np.minimum(1, t / 0.0008), 0.9, 0.06)
-    return result * min(10 ** ((-21 - loudness(result)) / 20), CEILING / np.abs(result).max())
-
-
 # ---------------------------------------------------------------- files
 
 class Writer:
@@ -812,8 +797,6 @@ def main():
         writer.wav("fire", fire())
         for take in range(1, 5):
             writer.wav(f"impact_{take}", impact(take))
-        for take in range(1, 7):
-            writer.wav(f"step_{take}", step(take))
         print("world", flush=True)
 
 

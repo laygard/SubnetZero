@@ -44,18 +44,18 @@ public sealed partial class GameSession
     private bool UpdateLoading(double delta)
     {
         bool connected = m_Client.Status == ClientStatus.Connected;
-        if (m_Job is not null && m_ShownMap != m_Client.Map)
+        if (m_Job is not null && m_ShownMap != m_Client.Map.Original)
         {
             // Changed again before it was finished.
             StopLoading();
         }
 
-        if (m_Job is null && (m_Client.CanBuildWorld || (connected && m_ShownMap != m_Client.Map)))
+        if (m_Job is null && (m_Client.CanBuildWorld || (connected && m_ShownMap != m_Client.Map.Original)))
         {
             IsLoading = true;
             IsChangingMap = connected;
             m_Entered = false;
-            m_ShownMap = m_Client.Map;
+            m_ShownMap = m_Client.Map.Original;
             m_Hud.Visible = false;
             // Nobody sees the half finished world, so it does not have to be drawn.
             GetViewport().Disable3D = true;
@@ -174,7 +174,7 @@ public sealed partial class GameSession
         bool first = !m_IsPrepared;
         ModAssets assets = m_Assets ??= new ModAssets(m_Client.Content);
         ModContent content = m_Client.Content;
-        GameMap map = m_Client.Map;
+        GameMap map = m_Client.Map.Original;
         Loca.Mods = content;
 
         List<LoadWork> files = [assets.MapWork(map, model => m_NewModel = model), .. assets.TextureWork(map), .. assets.ModelWork(map.Details.Select(detail => detail.Model), ModAssets.PrepareDetail), .. assets.ModelWork(Enumerable.Range(0, m_Client.Decor.Count).Select(index => m_Client.Decor[index].Type.Model))];

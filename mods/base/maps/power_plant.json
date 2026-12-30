@@ -77,6 +77,19 @@
     {"center": [-34.0, 2.0, -26.0], "size": [0.8, 4, 0.8], "material": "base:pillar", "visible": false},
     {"center": [34.0, 2.0, -26.0], "size": [0.8, 4, 0.8], "material": "base:pillar", "visible": false}
   ],
+  "breaches": [
+    {"kind": "sheet", "center": [-7.45, 1.2, -10.75], "size": [2.4, 2.4, 0.5]},
+    {"kind": "concrete", "center": [7.45, 1.2, -11.75], "size": [2.4, 2.4, 0.5]},
+    {"kind": "concrete", "center": [-0.05, 1.2, 17.65], "size": [2.4, 2.4, 0.5]},
+    {"kind": "concrete", "center": [-19.55, 1.2, 20.75], "size": [2.4, 2.4, 0.5]},
+    {"kind": "sheet", "center": [19.45, 1.2, 20.75], "size": [2.4, 2.4, 0.5]},
+    {"kind": "concrete", "center": [23.95, 1.2, -3.95], "size": [2.4, 2.4, 0.5]},
+    {"kind": "sheet", "center": [-32.15, 1.2, -1.35], "size": [2.4, 2.4, 0.5]},
+    {"kind": "concrete", "center": [32.05, 1.2, -0.15], "size": [2.4, 2.4, 0.5]},
+    {"kind": "sheet", "center": [26.95, 1.2, -22.95], "size": [2.4, 2.4, 0.5]},
+    {"kind": "concrete", "center": [-4.25, 1.2, -23.35], "size": [2.4, 2.4, 0.5]},
+    {"kind": "concrete", "center": [4.25, 1.2, -23.35], "size": [2.4, 2.4, 0.5]}
+  ],
   "spawns": [
     { "position": [-25, 0.02, -23.5], "yaw": 285 },
     { "position": [-26.5, 0.02, -23.5], "yaw": 285 },
@@ -185,7 +198,10 @@
     {"type": "base:van", "position": [21.5, 0, 17.3], "yaw": 90},
     {"type": "base:compact", "position": [-16.1, 0, -12.5], "yaw": 180},
     {"type": "base:pickup", "position": [16.1, 0, -14.0], "yaw": 0},
-    {"type": "base:compact", "position": [-6.1, 0, 0.4], "yaw": 0},
+    {"type": "base:compact", "position": [-6.1, 0, 0.4], "yaw": 0, "paint": "#6e1a12"},
+    {"type": "base:truck", "position": [22.4, 0, 1.6], "yaw": 90},
+    {"type": "base:forklift", "position": [-8.25, 0, -14.1], "yaw": 0},
+    {"type": "base:wreck", "position": [-33.4, 0, 13.2], "yaw": 0},
     {"type": "base:pallet", "position": [-35.0, 0.0, 31.35], "yaw": -1},
     {"type": "base:carton_stack", "position": [-34.73, 0.15, 31.38], "yaw": -180},
     {"type": "base:crate_small", "position": [-35.3, 0.15, 31.35], "yaw": 5},

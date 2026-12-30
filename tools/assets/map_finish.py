@@ -23,13 +23,14 @@ COVER = [np.array((a, b, 6 - a - b)) / 6 * 0.94 + 0.02 for a in range(7) for b i
 def refine(large=0.7, narrow=2.2, groups=("map",), skip=PLAIN + SOFT):
     """Cuts all edges that are longer than the limit in half until none is left. Neighbours inside of a part stay connected.
 
-    Walls and floors need many corners for soft light and stains, beams and frames only a few.
+    Walls and floors need many corners for soft light and stains, beams and frames only a few. What is "fine" is cut like a wall:
+    warp() would tear a narrow rim from the large surface beside it if their common edge had fewer corners on one side.
     """
     for piece in mesh.pieces:
         if piece["group"] not in groups or piece["material"] in skip or piece.get("coarse"):
             continue
         extent = np.sort(np.ptp(piece["positions"], axis=0))
-        limit = large if extent[1] > 0.6 else narrow
+        limit = large if extent[1] > 0.6 or piece.get("fine") else narrow
         for _ in range(8):
             faces, positions = piece["faces"], piece["positions"]
             edges = np.sort(np.concatenate([faces[:, [0, 1]], faces[:, [1, 2]], faces[:, [2, 0]]]), axis=1)
@@ -62,7 +63,7 @@ def refine(large=0.7, narrow=2.2, groups=("map",), skip=PLAIN + SOFT):
 
 def cull(boxes, groups=("map",)):
     """Takes away what lies inside of walls and below houses. Nobody will ever see it."""
-    solid = [b for b in boxes if b[2] not in ("border", "canopy", "bench", "round")]
+    solid = [b for b in boxes if b[2] not in ("border", "canopy", "bench", "round", "rim")]
     lows, highs = np.array([b[0] for b in solid]), np.array([b[1] for b in solid])
     # Two bodies that touch hide each other's sides, and nobody sees what is deep inside. In between lie parts that stand back a
     # little behind their box, such as boards of a fence, and those can be seen.

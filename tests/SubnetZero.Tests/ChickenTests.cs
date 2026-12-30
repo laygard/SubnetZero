@@ -96,7 +96,6 @@ internal static class ChickenTests
             highest = Math.Max(highest, hen.Position.Y - height);
         }
 
-        // Where it stands is chance, and next to a wall it does not get far.
         Check.That(highest > 0.3f, $"up in the air: {highest:F1} m");
         Check.That(player.Client.Entities.Count(entity => entity.Description.Model.EndsWith("feather.glb", StringComparison.Ordinal)) >= 4, "feathers fly");
         match.Run(2);
@@ -104,6 +103,34 @@ internal static class ChickenTests
         match.Run(23);
         Check.That(Animals(player).Count >= before, $"{Animals(player).Count} of {before} are back");
         Check.That(match.Log.Count == 0, string.Join("\n", match.Log));
+    }
+
+    /// <summary>Also those next to a wall or a parked car.</summary>
+    [Test]
+    public static void EverybodyFindsAWayUp()
+    {
+        for (int round = 0; round < 2; round++)
+        {
+            using TestMatch match = Start();
+            TestPlayer player = match.Join("A");
+            match.Run(7);
+            var highest = Hens(player).ToDictionary(hen => hen, hen => (From: hen.Position.Y, To: hen.Position.Y));
+            foreach (RemoteEntity hen in highest.Keys)
+            {
+                ((IScriptWorld)match.Server).Explode(hen.Position + new Vector3(0.3f, 0, 0), 0.6f, 0, null);
+            }
+
+            for (int i = 0; i < 24; i++)
+            {
+                match.Run(0.05);
+                foreach (RemoteEntity hen in highest.Keys.ToList())
+                {
+                    highest[hen] = highest[hen] with { To = Math.Max(highest[hen].To, hen.Position.Y) };
+                }
+            }
+
+            Check.That(highest.Count > 0 && highest.All(hen => hen.Value.To - hen.Value.From > 1), string.Join(", ", highest.Select(hen => $"{hen.Value.To - hen.Value.From:F1} m at {hen.Key.Position}")));
+        }
     }
 
     [Test]
