@@ -40,7 +40,25 @@ public sealed partial class LooseParts : Node3D
     private readonly List<Loose> m_Cases = [];
 
     /// <summary>How long cases stay, chosen by the player.</summary>
-    public float CaseSeconds { get; set; } = 60;
+    public float CaseSeconds
+    {
+        get;
+        set
+        {
+            if (field == value)
+            {
+                return;
+            }
+
+            field = value;
+            m_Cases.ForEach(item => item.Seconds = MathF.Min(item.Seconds, ShortestSeconds + value));
+            m_Magazines.ForEach(item => item.Seconds = MathF.Min(item.Seconds, MagazineStay));
+        }
+    } = 60;
+
+    /// <summary>Magazines never stay longer than cases.</summary>
+    private float MagazineStay => MathF.Min(MagazineSeconds, ShortestSeconds + CaseSeconds);
+
     private readonly List<Loose> m_Magazines = [];
     private readonly List<(WeaponModel Model, Loose Case, Vector3 Carried, float Left)> m_Waiting = [];
     private int m_NextCase;
@@ -106,7 +124,7 @@ public sealed partial class LooseParts : Node3D
         holder.AddChild(part);
         part.Transform = new Transform3D(Basis.Identity, -center);
         part.Visible = true;
-        var item = new Loose(holder) { HalfHeight = height, Seconds = MagazineSeconds, Sounds = m_MagazineSounds, Volume = 14 };
+        var item = new Loose(holder) { HalfHeight = height, Seconds = MagazineStay, Sounds = m_MagazineSounds, Volume = 14 };
         m_Magazines.Add(item);
         Start(item, place * center, place.Basis.Orthonormalized(), velocity);
         item.Spin = Scatter() * 3;

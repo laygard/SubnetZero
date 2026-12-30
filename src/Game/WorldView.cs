@@ -1170,6 +1170,7 @@ public sealed partial class WorldView : Node3D
     {
         m_Time += delta;
         UpdateViewLight((float)delta);
+        KeepLeftovers();
         for (int i = m_Temporary.Count - 1; i >= 0; i--)
         {
             (Node3D node, double left) = m_Temporary[i];
@@ -1182,6 +1183,21 @@ public sealed partial class WorldView : Node3D
             {
                 m_Temporary[i] = (node, left - delta);
             }
+        }
+    }
+
+    /// <summary>What may lie around on this screen. Also for the map that was built a moment ago.</summary>
+    private void KeepLeftovers()
+    {
+        m_Impacts.Keep(Settings.DebrisStays, Settings.MarksStay, Settings.BloodStays);
+        if (m_Breaks is not null)
+        {
+            m_Breaks.Stays = Settings.DebrisStays;
+        }
+
+        if (m_Glass is not null)
+        {
+            m_Glass.Stays = Settings.ShardsStay;
         }
     }
 
