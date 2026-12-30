@@ -147,7 +147,7 @@ def cellar():
         mesh.box((x - 0.07, top - 0.34, 2.4), (x + 0.07, top - 0.2, 13.6), WOOD, shade(BEAM, random.uniform(0.75, 0.95)), 0)
     plan.solid((20, LOW, 11.7), (22.4, MIDDLE, 13.6), RUBBLE, shade(STONE, 0.9), 0, skip=("-y",))
     for low, high in (((17.6, GALLERY, 11.5), (22.4, GALLERY + 0.95, 11.7)), ((17.4, GALLERY, 11.5), (17.6, GALLERY + 0.95, 13.6))):
-        plan.solid(low, high, WOOD, shade(BEAM, 0.9), 0.015)
+        plan.solid(low, high, WOOD, shade(BEAM, 1.25), 0.015)
     # A low wall secures the edge of the upper part of the cellar
     plan.solid((19.7, MIDDLE, 5.4), (20, MIDDLE + 0.9, 11.7), RUBBLE, STONE, 0.03, skip=("-y",))
     for x in (24.4, 28.6):

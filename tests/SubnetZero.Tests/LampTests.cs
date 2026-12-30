@@ -42,7 +42,16 @@ internal static class LampTests
     {
         Vector3[] lamps = [new(-3, 3, 5), new(3, 3, 5)];
         Check.That(LampChoice.Near(m_Room, lamps, new Vector3(0.3f, 1.7f, 5), [0], 1).SequenceEqual([0]), "the old one is kept");
-        Check.That(LampChoice.Near(m_Room, lamps, new Vector3(2, 1.7f, 5), [0], 1).SequenceEqual([1]), "until the other one is clearly nearer");
+        Check.That(LampChoice.Near(m_Room, lamps, new Vector3(2.4f, 1.7f, 5), [0], 1).SequenceEqual([1]), "until the other one is clearly nearer");
+    }
+
+    [Test]
+    public static void ShadowsStayForAMoment()
+    {
+        Vector3[] lamps = [new(-3, 3, 5), new(3, 3, 5)];
+        Check.That(LampChoice.Near(m_Room, lamps, new Vector3(2.8f, 1.7f, 5), [0], 1, _ => true).SequenceEqual([0]), "a new one stays, even if another one is nearer now");
+        Check.That(LampChoice.Near(m_Room, lamps, new Vector3(2.8f, 1.7f, 5), [0], 1, _ => false).SequenceEqual([1]), "but not forever");
+        Check.That(LampChoice.Near(m_Room, lamps, new Vector3(2.8f, 1.7f, 45), [0], 1, _ => true).Count == 0, "and not after a jump to another place");
     }
 
     [Test]

@@ -444,6 +444,9 @@ def parlour():
     room.fix("chandelier_iron", (20.0, 6.4, 8.0), 50, 0.95)
     room.light((28.0, 6.7, 8.0), 9, 2.4)
     room.light((20.0, 6.7, 8.0), 8, 2.2)
+    # Without it, the low wall around the stairs is black for everybody who comes up
+    room.fix("lamp_wall", (20.0, 6.6, 13.57), NORTH)
+    room.light((20.0, 6.65, 13.2), 5.5, 1.8)
     # Corner to sit and read
     room.fix("carpet_red/floor", (31.3, y + 0.02, 5.6), 6, 1.35)
     room.put("low_table", (31.2, y, 5.5), 8)
@@ -813,6 +816,11 @@ def turbine_hall():
     set_table(room, -17.2, 0.74, 15.24, NORTH, ("vice", 0.9, 0.04, 0), ("toolbox", 0.3, -0.06, 8), ("oil_can", -0.1, 0.06, 20), ("tins", -0.5, -0.06, 0), ("clipboard", -0.9, 0.05, 12))
     room.fix("lamp_caged", (-17.2, 1.95, 15.52), NORTH, 0.8)
     room.light((-17.2, 2.0, 15.0), 5, 1.5)
+    # The lamps of the hall hang above the ends of the turbines, so these need light from the side
+    room.fix("lamp_caged", (-14.33, 2.6, 7.1), WEST, 0.8)
+    room.light((-14.85, 2.65, 7.1), 6, 2.0)
+    room.fix("lamp_caged", (-29.67, 2.9, 12.0), EAST, 0.8)
+    room.light((-29.15, 2.95, 12.0), 6.5, 2.0)
     room.put("stool", (-17.0, 0, 14.4), 0)
     shelf(room, -19.2, 0, 15.36, NORTH, 0)
     shelf(room, -20.2, 0, 15.36, NORTH, 1)

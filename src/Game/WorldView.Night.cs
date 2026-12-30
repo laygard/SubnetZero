@@ -21,6 +21,9 @@ public sealed partial class WorldView
     /// <summary>Indices of those that throw shadows now.</summary>
     private List<int> m_ShadowLamps = [];
     private int m_MostLampShadows;
+
+    /// <summary>When each of them got its shadows.</summary>
+    private readonly Dictionary<int, double> m_LampsSince = [];
     private float m_UntilLampChoice;
 
     private const float DaySkyShare = 0.55f;
@@ -128,7 +131,13 @@ public sealed partial class WorldView
         if (m_UntilLampChoice <= 0)
         {
             m_UntilLampChoice = LampChoiceSeconds;
-            m_ShadowLamps = LampChoice.Near(m_GameMap, m_RoomLampPlaces, new System.Numerics.Vector3(eye.X, eye.Y, eye.Z), m_ShadowLamps, m_MostLampShadows);
+            List<int> before = m_ShadowLamps;
+            m_ShadowLamps = LampChoice.Near(m_GameMap, m_RoomLampPlaces, new System.Numerics.Vector3(eye.X, eye.Y, eye.Z), before, m_MostLampShadows, lamp => m_Time - m_LampsSince[lamp] < LampChoice.LeastSeconds);
+            foreach (int lamp in m_ShadowLamps.Except(before))
+            {
+                m_LampsSince[lamp] = m_Time;
+            }
+
         }
 
         for (int i = 0; i < m_RoomLamps.Count; i++)

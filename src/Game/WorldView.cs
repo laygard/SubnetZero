@@ -204,6 +204,7 @@ public sealed partial class WorldView : Node3D
         m_RoomLamps.Clear();
         m_RoomLampPlaces.Clear();
         m_ShadowLamps = [];
+        m_LampsSince.Clear();
         foreach (MapLamp lamp in map.Light.Lamps)
         {
             // The same at every quality, nobody may see less in a room than others.
