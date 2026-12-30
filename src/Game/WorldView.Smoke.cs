@@ -22,7 +22,8 @@ public sealed partial class WorldView
         Vector3 haze = Linear(m_Environment!.FogLightColor);
         // The color of the haze is that of the sky near the ground. Its strength does not count, by night it is nearly black.
         Vector3 even = Linear(m_Environment.AmbientLightColor);
-        Vector3 sky = (m_IsNight ? even : even.Lerp(haze, 0.6f)) * m_Environment.AmbientLightEnergy;
+        // By night the even light is stronger than the sky, so that players stay visible. White smoke would shine in it.
+        Vector3 sky = (m_IsNight ? even * 0.45f : even.Lerp(haze, 0.6f)) * m_Environment.AmbientLightEnergy;
         m_SmokeLight = new SmokeLight(m_Sun.Basis.Z.Normalized(), Linear(m_Sun.LightColor) * m_Sun.LightEnergy, sky, sky * new Vector3(0.55f, 0.52f, 0.47f));
         EffectMaterials.SetLight(m_SmokeLight);
     }
