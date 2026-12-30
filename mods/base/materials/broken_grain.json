@@ -1,0 +1,7 @@
+{
+  "id": "base:broken_grain",
+  "albedo": "assets/textures/broken_grain_albedo.jpg",
+  "normal": "assets/textures/broken_grain_normal.jpg",
+  "orm": "assets/textures/broken_grain_orm.jpg",
+  "meters": 1.1
+}

@@ -103,6 +103,13 @@ public sealed record DecorAddedMessage(ushort Type, Vector3 Position, float Yaw)
 /// <param name="Gone">One bit for each piece.</param>
 public sealed record DecorStateMessage(byte[] Gone) : ServerMessage;
 
+/// <summary>A wall gets cracks or falls.</summary>
+/// <param name="Direction">Where the parts fly.</param>
+public sealed record BreachMessage(byte Index, byte Stage, Vector3 Direction) : ServerMessage;
+
+/// <summary>How every breakable wall looks, for guests who come late.</summary>
+public sealed record BreachStateMessage(byte[] Stages) : ServerMessage;
+
 /// <summary>All smoke and fire disappears, and the decoration is complete again.</summary>
 public sealed record FieldClearedMessage : ServerMessage;
 
@@ -224,6 +231,12 @@ internal static class ModMessageFormat
                 break;
             case DecorStateMessage state:
                 writer.Byte(25).Byte((byte)state.Gone.Length).Bytes(state.Gone);
+                break;
+            case BreachMessage breach:
+                writer.Byte(60).Byte(breach.Index).Byte(breach.Stage).Bytes(PackDirection(breach.Direction));
+                break;
+            case BreachStateMessage breaches:
+                writer.Byte(61).Byte((byte)breaches.Stages.Length).Bytes(breaches.Stages);
                 break;
             case MarkerMessage marker:
                 writer.Byte(26).Text(marker.Id).Vector(marker.Position).Float(marker.Radius).Text(marker.Color).Text(Short(marker.Label)).Text(Short(marker.Status)).UShort(marker.Player);
@@ -349,6 +362,12 @@ internal static class ModMessageFormat
                 break;
             case 25:
                 message = new DecorStateMessage(reader.Bytes(reader.Byte()));
+                break;
+            case 60:
+                message = new BreachMessage(reader.Byte(), reader.Byte(), UnpackDirection(reader.Bytes(3)));
+                break;
+            case 61:
+                message = new BreachStateMessage(reader.Bytes(reader.Byte()));
                 break;
             case 26:
                 message = new MarkerMessage(

@@ -169,6 +169,7 @@ public sealed partial class WorldView : Node3D
     {
         m_Assets = assets;
         m_GameMap = map;
+        m_Breaks = null;
         ClearField();
         m_Map.QueueFree();
         m_Map = new Node3D();
@@ -227,6 +228,14 @@ public sealed partial class WorldView : Node3D
             m_Map.AddChild(root);
         }
 
+        foreach (string sound in m_BreakLooks.Values.SelectMany(look => look.Sounds).Distinct())
+        {
+            assets.Sound(sound);
+            yield return LoadStep.Next;
+        }
+
+        m_Breaks = new WallBreaks(map, model.Walls, model.Surfaces, id => assets.Wall(id, map.Light.Wet));
+        m_Map.AddChild(m_Breaks);
         job.Finish(WeightOfModel);
         yield return LoadStep.Next;
         ShowNightThings();
@@ -243,6 +252,16 @@ public sealed partial class WorldView : Node3D
             .GroupBy(mesh => (mesh.MaterialOverride ?? mesh.GetActiveMaterial(0))?.GetInstanceId() ?? 0).Select(group => group.ToList<GeometryInstance3D>())];
         groups.ForEach(group => group.ForEach(mesh => mesh.Visible = false));
         bool isSlow = false;
+        // Small samples of what only appears later, right in front of the camera
+        Transform3D eye = GetViewport().GetCamera3D()?.GlobalTransform ?? Transform3D.Identity;
+        MeshInstance3D? samples = m_Breaks?.CreateSamples();
+        if (samples is not null)
+        {
+            m_Map.AddChild(samples);
+            samples.GlobalTransform = eye.TranslatedLocal(new Vector3(0, 0, -1));
+        }
+
+        m_Impacts.ShowSamples(eye * new Vector3(0, 0, -1));
         for (int i = 0, shown = 0; i < pictures; i++)
         {
             // The first one only has sky and light. Without a real graphics card every picture takes long, then two have to be enough.
@@ -256,6 +275,9 @@ public sealed partial class WorldView : Node3D
             yield return LoadStep.Wait;
             isSlow = Time.GetTicksMsec() - start > SlowPicture * 1000;
         }
+
+        samples?.QueueFree();
+        m_Impacts.HideSamples();
     }
 
     /// <summary>Light that is calculated live, so maps from mods look right without any preparation in the editor.</summary>
@@ -670,6 +692,16 @@ public sealed partial class WorldView : Node3D
         for (int i = 0; i < 3; i++)
         {
             m_Impacts.Wade(place + new Vector3((i * 1.1f) - 1, -0.3f, (i % 2 * 0.8f) - 0.4f), 1.5f + i, Eye, 0.3f + (i * 0.35f));
+        }
+    }
+
+    /// <summary>For the pictures of the automatic tour: bullets that go through wood and end behind it.</summary>
+    public void Pierce(Vector3 eye, Vector3 target, float behind)
+    {
+        for (int i = 0; i < 9; i++)
+        {
+            Vector3 aim = target + (new Vector3(GD.Randf() - 0.5f, GD.Randf() - 0.5f, GD.Randf() - 0.5f) * 0.7f);
+            m_Impacts.ShowPassed(eye, aim + ((aim - eye).Normalized() * behind), eye);
         }
     }
 

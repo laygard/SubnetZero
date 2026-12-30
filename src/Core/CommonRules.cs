@@ -32,6 +32,7 @@ public static class CommonRules
         Rule("tactical_reload", 0, 0, 1, (settings, value) => settings with { TacticalReload = value >= 0.5 }),
         Rule("grenades", m_Default.Grenades, 0, 8, (settings, value) => settings with { Grenades = (int)value }),
         Rule("fall_damage", m_Default.FallDamage, 0, 10, (settings, value) => settings with { FallDamage = (float)value }),
+        Rule("breakable_walls", 1, 0, 1, (settings, value) => settings with { BreakableWalls = value >= 0.5 }),
         Rule("traps", m_Default.Traps, 0, 40, (settings, value) => settings with { Traps = (int)value }),
         Rule("power_ups", m_Default.PowerUps, 0, 40, (settings, value) => settings with { PowerUps = (int)value }),
         Rule("power_up_time", m_Default.PowerUpSeconds, 3, 60, (settings, value) => settings with { PowerUpSeconds = (float)value }),

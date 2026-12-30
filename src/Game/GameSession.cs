@@ -132,6 +132,8 @@ public sealed partial class GameSession : Node3D
 
     /// <summary>Sounds of weapons, steps and hits that cannot be played, for automatic tests of the exported game.</summary>
     /// <summary>Only for the pictures of the automatic tour.</summary>
+    public void Pierce(Vector3 eye, Vector3 target, float behind) => m_World.Pierce(eye, target, behind);
+
     public void Demolish(Vector3 eye, Vector3 target) => m_World.Demolish(eye, target);
 
     /// <summary>Also only for the tour: somebody steps into water.</summary>
@@ -368,6 +370,9 @@ public sealed partial class GameSession : Node3D
                     }
 
                     break;
+                case BreachMessage breach:
+                    m_World.BreakWall(m_Client.Map, breach.Index, breach.Stage == (byte)BreachStage.Open, WorldView.ToGodot(breach.Direction));
+                    break;
                 case FieldClearedMessage:
                     m_World.ClearField();
                     break;
@@ -457,6 +462,7 @@ public sealed partial class GameSession : Node3D
         m_LastHealth = m_Client.Health;
 
         ShowMessages();
+        m_World.ShowWalls(m_Client.Map);
         m_ClientMods?.Update(delta);
         m_Client.HeldActions = ReadActions();
         double tickSeconds = m_Client.TickSeconds;

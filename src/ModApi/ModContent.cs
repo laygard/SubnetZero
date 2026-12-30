@@ -184,6 +184,15 @@ public sealed record MaterialInfo
     /// <summary>One of <see cref="StepKind"/> in lower case, or null if steps sound as usual for the surface.</summary>
     public string? Steps { get; init; }
 
+    /// <summary>
+    /// Thickness of the boards in meters if walls of this material are hollow, such as crates. A bullet then has to get
+    /// through two boards instead of the whole thing. 0 for solid walls.
+    /// </summary>
+    public float Boards { get; init; }
+
+    /// <summary>How much harder than an ordinary wall it is for a bullet, meter by meter. Below 1 for wood and plaster.</summary>
+    public float Density { get; init; } = 1;
+
     [JsonIgnore]
     public SurfaceKind Kind => Enum.Parse<SurfaceKind>(Surface, ignoreCase: true);
 
@@ -457,7 +466,8 @@ public sealed class ModContent
 
         foreach (string id in m_Maps.Keys.ToList())
         {
-            m_Maps[id] = Guard(id, () => m_Maps[id].WithFixtures(Decor));
+            m_Maps[id] = Guard(id, () => m_Maps[id].WithFixtures(Decor).WithMaterials(
+                name => Materials.TryGetValue(name, out MaterialInfo? material) ? (Math.Clamp(material.Boards, 0, 1), Math.Clamp(material.Density, 0.05f, 100)) : (0, 1)));
         }
 
         Decor = [.. Decor, .. Decor.SelectMany(decor => decor.PaneTypes())];

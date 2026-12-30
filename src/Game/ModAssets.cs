@@ -506,7 +506,8 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
     }
 
     /// <summary>Touches nothing that is shared, so it may run in the background.</summary>
-    private ReadModelResult? ReadModel(string reference, bool detailed)
+    /// <param name="map">Cuts its breakable walls out of the model.</param>
+    private ReadModelResult? ReadModel(string reference, bool detailed, GameMap? map = null)
     {
         if (Read(reference) is not byte[] data)
         {
@@ -544,6 +545,24 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
             shapes.Add(mesh.Mesh);
         }
 
+        // Surfaces are still looked up in the shapes as they were, with all walls.
+        Dictionary<ImporterMesh, ImporterMesh> uncut = [];
+        List<WallCutter.Piece> pieces = [];
+        List<(Breach Breach, WallLine[] Lines, Godot.Aabb Bounds)> lines = map is null ? [] : WallCutter.LinesOf(map);
+        Godot.Collections.Array<GltfNode> nodes = state.GetNodes();
+        foreach (IGrouping<int, GltfNode> users in lines.Count == 0 ? [] : nodes.Where(node => node.Mesh >= 0).GroupBy(node => node.Mesh))
+        {
+            // A shape that is there several times would be open everywhere, so it stays whole.
+            GltfMesh mesh = state.GetMeshes()[users.Key];
+            if (users.Count() == 1 && mesh.Mesh is ImporterMesh whole && WallCutter.Cut(whole, PlaceOf(users.First()), lines, pieces) is ImporterMesh cut)
+            {
+                uncut[cut] = whole;
+                mesh.Mesh = cut;
+                shapes.Remove(whole);
+                shapes.Add(cut);
+            }
+        }
+
         if (document.GenerateScene(state) is not Node3D model)
         {
             GD.PushWarning($"{reference}: {error}");
@@ -551,7 +570,18 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
         }
 
         AddMipmaps(state);
-        return new ReadModelResult(model, detailed ? shapes.DistinctBy(shape => shape.GetMesh().GetInstanceId()).ToDictionary(shape => shape.GetMesh().GetInstanceId()) : []);
+        return new ReadModelResult(model, detailed ? shapes.DistinctBy(shape => shape.GetMesh().GetInstanceId()).ToDictionary(shape => shape.GetMesh().GetInstanceId(), shape => uncut.GetValueOrDefault(shape, shape)) : [], pieces);
+
+        Transform3D PlaceOf(GltfNode node)
+        {
+            Transform3D place = node.Xform;
+            for (int parent = node.Parent; parent >= 0; parent = nodes[parent].Parent)
+            {
+                place = nodes[parent].Xform * place;
+            }
+
+            return place;
+        }
     }
 
     /// <summary>
@@ -572,7 +602,8 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
         ? arrays[(int)Mesh.ArrayType.Index].AsInt32Array().Length : 0;
 
     /// <param name="Shapes">Only for maps: the shapes as they were read, by the instance id of the finished one.</param>
-    private sealed record ReadModelResult(Node3D Root, Dictionary<ulong, ImporterMesh> Shapes)
+    /// <param name="Pieces">What was cut out of them.</param>
+    private sealed record ReadModelResult(Node3D Root, Dictionary<ulong, ImporterMesh> Shapes, List<WallCutter.Piece> Pieces)
     {
         public Godot.Collections.Array ArraysOf(ArrayMesh shape, int index) =>
             Shapes.TryGetValue(shape.GetInstanceId(), out ImporterMesh? source) ? source.GetSurfaceArrays(index) : shape.SurfaceGetArrays(index);

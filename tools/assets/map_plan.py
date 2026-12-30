@@ -211,17 +211,20 @@ class Plan:
         return "{\n" + ",\n".join(parts) + "\n}\n"
 
     def save(self, path):
-        """Writes the map file. The light and the decoration belong to others and stay as they are."""
+        """Writes the map file. The light, the breakable walls and the decoration belong to others and stay as they are."""
         kept = {}
         if os.path.exists(path):
             with open(path, encoding="utf-8") as file:
                 old = file.read()
             light = re.search(r'^  "light": \{.*?\},?$', old, re.MULTILINE | re.DOTALL)
             decor = re.search(r'^  "decor": \[\n.*?^  \]', old, re.MULTILINE | re.DOTALL)
-            kept = {"light": light and light.group(0).rstrip(","), "decor": decor and decor.group(0)}
+            breaches = re.search(r'^  "breaches": \[\n.*?^  \],?$', old, re.MULTILINE | re.DOTALL)
+            kept = {"breaches": breaches and breaches.group(0).rstrip(","), "light": light and light.group(0).rstrip(","), "decor": decor and decor.group(0)}
         text = self.text()
         if kept.get("light"):
             text = text.replace(f'"assets/maps/{self.name}.glb",\n', f'"assets/maps/{self.name}.glb",\n{kept["light"]},\n')
+        if kept.get("breaches"):
+            text = text.replace('\n  "spawns": [', f'\n{kept["breaches"]},\n  "spawns": [', 1)
         if kept.get("decor"):
             text = text.removesuffix("\n}\n") + ",\n" + kept["decor"] + "\n}\n"
         json.loads(text)

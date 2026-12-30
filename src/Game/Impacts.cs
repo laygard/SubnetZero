@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
@@ -95,6 +96,8 @@ public sealed partial class Impacts : Node3D
     private readonly BurstPool m_Mist = new(new BurstLook(m_BloodColor with { A = 0.35f }, Vector3.One * 0.24f, 4, 0.4f, 0.4f, 1.6f, 35, -1, Soft: true), BurstsAtOnce);
     private readonly BurstPool m_Rubble = new(new BurstLook(new Color(0.16f, 0.15f, 0.14f), new Vector3(0.05f, 0.035f, 0.06f), 22, 1.7f, 4, 11, 65, -11), 4);
     private readonly BurstPool m_Ring = new(new BurstLook(new Color(0.5f, 0.47f, 0.43f, 0.3f), Vector3.One * 1.3f, 14, 1.8f, 2.5f, 6, 85, 0.1f, Soft: true), 4);
+    /// <summary>Dust of broken stone that stays in the air for a while.</summary>
+    private readonly BurstPool m_Cloud = new(new BurstLook(new Color(0.6f, 0.56f, 0.5f, 0.34f), Vector3.One * 1.5f, 20, 3.4f, 0.4f, 2.8f, 75, -0.12f, Soft: true), 6);
     private GameMap? m_Map;
     private SurfaceMap? m_Surfaces;
     private ModContent? m_Content;
@@ -123,7 +126,7 @@ public sealed partial class Impacts : Node3D
             }
         }
 
-        foreach (Node node in (Node[])[m_Chunks, m_Soot, .. m_Splashes, m_Pools, m_Drops, m_Mist, m_Rubble, m_Ring])
+        foreach (Node node in (Node[])[m_Chunks, m_Soot, .. m_Splashes, m_Pools, m_Drops, m_Mist, m_Rubble, m_Ring, m_Cloud])
         {
             AddChild(node);
         }
@@ -134,6 +137,91 @@ public sealed partial class Impacts : Node3D
         m_Fixtures = fixtures;
         (m_Map, m_Surfaces, m_Content, m_Water) = (map, surfaces, content, water);
         Clear();
+    }
+
+    /// <summary>The same map with other holes in its walls.</summary>
+    public void UseState(GameMap map) => m_Map = map;
+
+    /// <summary>Takes away everything on a wall that is gone now.</summary>
+    /// <param name="place">The hole.</param>
+    /// <param name="wall">The whole part that can break. The hole has soot and broken edges of its own, those of the explosion would only cover them.</param>
+    /// <param name="below">Where to begin to look for the ground below a piece.</param>
+    public void Forget(Godot.Aabb place, Godot.Aabb wall, Func<Vector3, Vector3> below)
+    {
+        foreach (MarkLayer layer in (MarkLayer[])[.. m_Holes.Values, .. m_Splashes])
+        {
+            layer.Remove(place);
+        }
+
+        foreach (MarkLayer layer in (MarkLayer[])[.. m_Breaks.Values, m_Soot])
+        {
+            layer.Remove(wall);
+        }
+
+        // Splinters that lay on the wall or in the small hole fall down.
+        m_Chunks.Drop(wall.Grow(0.15f), from => Surface(below(from), Vector3.Down, 9)?.Point);
+    }
+
+    /// <summary>Everything once, tiny and in one place, so that the graphics card knows it before the first shot.</summary>
+    public void ShowSamples(Vector3 place)
+    {
+        foreach (BurstPool pool in GetChildren().OfType<BurstPool>())
+        {
+            pool.ShowSample(place);
+        }
+
+        foreach (MarkLayer layer in GetChildren().OfType<MarkLayer>())
+        {
+            layer.Add(place, Vector3.Up, 0.001f, Colors.White);
+        }
+
+        m_Chunks.Add(place, place, Vector3.One * 0.001f, Colors.White);
+    }
+
+    public void HideSamples()
+    {
+        foreach (BurstPool pool in GetChildren().OfType<BurstPool>())
+        {
+            pool.HideSample();
+        }
+
+        Clear();
+    }
+
+    /// <summary>A part of a wall falls: dust that rolls to both sides and pieces that fly.</summary>
+    public void ShowBreak(Vector3 middle, Vector3 direction, float reach, SurfaceKind kind, Color color, bool open)
+    {
+        Vector3 across = Mathf.Abs(direction.Y) > 0.7f ? Vector3.Right : direction.Cross(Vector3.Up).Normalized();
+        BurstPool[] pools = m_Bursts[kind];
+        for (int i = 0; i < (open ? 7 : 3); i++)
+        {
+            Vector3 place = middle + (across * reach * (GD.Randf() - 0.5f) * 2) + (Vector3.Up * reach * (GD.Randf() - 0.5f) * 1.4f);
+            Vector3 way = (direction * (i % 3 == 2 ? -1 : 1)) + new Vector3(GD.Randf() - 0.5f, GD.Randf() * 0.5f, GD.Randf() - 0.5f);
+            pools[i % pools.Length].Play(place, way.Normalized(), open ? 2.6f : 1.5f);
+        }
+
+        // Bricks and lumps of concrete fly as what they are.
+        if (kind is SurfaceKind.Metal or SurfaceKind.Wood)
+        {
+            m_Rubble.Play(middle, direction);
+        }
+        else
+        {
+            m_Cloud.Play(middle, direction, open ? 1 : 0.4f);
+        }
+
+        if (open && kind == SurfaceKind.Concrete)
+        {
+            m_Cloud.Play(middle + (Vector3.Down * reach * 0.8f), Vector3.Up, 0.7f);
+        }
+
+        if (open)
+        {
+            m_Ring.Play(middle, direction);
+            m_Ring.Play(middle + (Vector3.Down * 0.5f), -direction);
+        }
+
+        Litter(middle + (direction * 0.5f), 1.4f, open ? 14 : 5, kind == SurfaceKind.Wood ? new Vector3(0.03f, 0.02f, 0.2f) : Vector3.One * 0.07f, color);
     }
 
     public void Clear()
@@ -195,16 +283,17 @@ public sealed partial class Impacts : Node3D
     }
 
     /// <summary>
-    /// Holes in the vehicle on the way of a bullet: where it goes in and, if it was strong enough, where it comes out.
-    /// Returns what it has hit first, or null if there is no vehicle.
+    /// Holes in vehicles and wooden walls on the way of a bullet: where it goes in and, if it was strong enough, where it comes out.
+    /// Returns what it has hit first, or null if nothing was in the way.
     /// </summary>
     public (SurfaceKind Kind, Vector3 Place)? ShowPassed(Vector3 from, Vector3 to, Vector3 eye)
     {
         // The metal may be a little behind the collision that has stopped the bullet.
         Vector3 direction = (to - from).Normalized();
+        (SurfaceKind Kind, Vector3 Place)? wood = ShowBoards(from, to, direction, eye);
         if (m_Fixtures?.Hit(from, to + (direction * DecorPiece.PaneDepth)) is not (Vector3 point, Vector3 normal, SurfaceKind kind))
         {
-            return null;
+            return wood;
         }
 
         Pierce(point, normal, kind);
@@ -215,14 +304,63 @@ public sealed partial class Impacts : Node3D
             Burst(other, back + (outside * 0.02f), direction, eye);
         }
 
-        return (kind, point);
+        return wood is (_, Vector3 first) && first.DistanceTo(from) < point.DistanceTo(from) ? wood : (kind, point);
 
-        void Pierce(Vector3 place, Vector3 side, SurfaceKind what)
+        void Pierce(Vector3 place, Vector3 side, SurfaceKind what) => AddHole(place, side, what, 0.55f + (GD.Randf() * 0.3f), eye);
+    }
+
+    /// <summary>Every wooden box that the bullet left again gets a hole on both sides. The last hole of its way comes from <see cref="ShowBullet"/>.</summary>
+    private (SurfaceKind Kind, Vector3 Place)? ShowBoards(Vector3 from, Vector3 to, Vector3 direction, Vector3 eye)
+    {
+        (SurfaceKind Kind, Vector3 Place)? first = null;
+        float length = from.DistanceTo(to), nearest = float.MaxValue;
+        foreach (MapBox box in m_Map?.Boxes ?? [])
         {
-            if (place.DistanceTo(eye) < MarksDistance && m_Holes.TryGetValue(what, out MarkLayer? holes))
+            if (box.Boards <= 0 || box.Bounds.Intersect(ToCore(from), ToCore(direction)) is not (float near, float far) || near <= 0 || far >= length - 0.02f)
             {
-                holes.Add(place, side, HoleSize * (0.55f + (GD.Randf() * 0.3f)), Colors.White);
+                continue;
             }
+
+            Vector3 middle = WorldView.ToGodot((box.Bounds.Min + box.Bounds.Max) / 2);
+            foreach ((float way, bool enters) in new[] { (near, true), (far, false) })
+            {
+                Vector3 place = from + (direction * way);
+                // Two crates that touch have no holes that anybody could see between them.
+                Vector3 normal = SideOf(box, place, middle);
+                if (m_Map!.BoxAt(ToCore(place + (normal * 0.04f))) is MapBox other && other != box)
+                {
+                    continue;
+                }
+
+                SurfaceKind kind = KindAt(place, normal) ?? SurfaceKind.Wood;
+                // It tears out more than it pushes in.
+                AddHole(place, normal, kind, enters ? 0.8f + (GD.Randf() * 0.3f) : 1.2f + (GD.Randf() * 0.6f), eye);
+                Burst(kind, place + (normal * 0.02f), enters ? (normal + (direction.Bounce(normal) * 0.6f)).Normalized() : direction, eye);
+                if (enters && near < nearest)
+                {
+                    (nearest, first) = (near, (kind, place));
+                }
+            }
+        }
+
+        return first;
+
+        static Vector3 SideOf(MapBox box, Vector3 place, Vector3 middle)
+        {
+            Vector3 half = WorldView.ToGodot((box.Bounds.Max - box.Bounds.Min) / 2).Abs(), away = place - middle;
+            Vector3 share = away / half;
+            int axis = (int)share.Abs().MaxAxisIndex();
+            Vector3 normal = Vector3.Zero;
+            normal[axis] = Mathf.Sign(share[axis]);
+            return normal;
+        }
+    }
+
+    private void AddHole(Vector3 place, Vector3 normal, SurfaceKind kind, float size, Vector3 eye)
+    {
+        if (place.DistanceTo(eye) < MarksDistance && m_Holes.TryGetValue(kind, out MarkLayer? holes))
+        {
+            holes.Add(place, normal, HoleSize * size, Colors.White);
         }
     }
 
@@ -337,6 +475,9 @@ public sealed partial class Impacts : Node3D
         }
     }
 
+    /// <summary>What an explosion breaks open is full of soot.</summary>
+    private static readonly Color BurntTone = new(0.45f, 0.43f, 0.41f);
+
     private static Color Tone(float alpha)
     {
         float tone = 0.86f + (GD.Randf() * 0.14f);
@@ -375,7 +516,7 @@ public sealed partial class Impacts : Node3D
             if (KindAt(point, normal) is SurfaceKind kind && m_Breaks.TryGetValue(kind, out MarkLayer? broken))
             {
                 float share = 1.1f - (middle.DistanceTo(point) / reach * 0.7f);
-                AddFitting(broken, point, normal, Mathf.Clamp(reach * share, 0.35f, 1.6f), Tone(1));
+                AddFitting(broken, point, normal, Mathf.Clamp(reach * share, 0.35f, 1.6f), Tone(1) * BurntTone);
                 Scatter(kind, point, normal, 5 + (int)(9 * share), reach);
             }
 

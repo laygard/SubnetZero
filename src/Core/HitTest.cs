@@ -69,7 +69,7 @@ public static class HitTest
         float start = 0;
         while (true)
         {
-            (float wall, float thickness) = NextWall(map, origin, direction, start, weapon.Range);
+            (float wall, float thickness, float density) = NextWall(map, origin, direction, start, weapon.Range);
             if (FindShield(origin, direction, start, wall, targets) is (PlayerPose carrier, float plate, Vector2 point)
                 && FindPlayer(origin, direction, start, plate, targets) is null)
             {
@@ -85,12 +85,12 @@ public static class HitTest
                 return new TraceResult(origin + (direction * distance), player.PlayerId, zone, damage);
             }
 
-            if (wall >= weapon.Range || thickness > penetrationLeft)
+            if (wall >= weapon.Range || thickness * density > penetrationLeft)
             {
                 return new TraceResult(origin + (direction * MathF.Min(wall, weapon.Range)), 0, HitZone.None, 0);
             }
 
-            penetrationLeft -= thickness;
+            penetrationLeft -= thickness * density;
             start = wall + thickness + 0.001f;
         }
     }
@@ -99,7 +99,7 @@ public static class HitTest
     public static (float Distance, ushort PlayerId) Raycast(
         GameMap map, Vector3 origin, Vector3 direction, float range, IReadOnlyList<PlayerPose> targets)
     {
-        (float wall, _) = NextWall(map, origin, direction, 0, range);
+        (float wall, _, _) = NextWall(map, origin, direction, 0, range);
         wall = FindShield(origin, direction, 0, wall, targets) is (_, float plate, _) ? plate : wall;
         return FindPlayer(origin, direction, 0, wall, targets) is (PlayerPose player, _, float distance)
             ? (distance, player.PlayerId) : (MathF.Min(wall, range), (ushort)0);
@@ -140,10 +140,11 @@ public static class HitTest
         _ => 1,
     };
 
-    private static (float Distance, float Thickness) NextWall(GameMap map, Vector3 origin, Vector3 direction, float from, float range)
+    private static (float Distance, float Thickness, float Density) NextWall(GameMap map, Vector3 origin, Vector3 direction, float from, float range)
     {
         float nearest = range;
         float thickness = float.MaxValue;
+        float density = 1;
         foreach (MapBox box in map.Boxes)
         {
             if (box.Bounds.Intersect(origin, direction) is not (float near, float far) || far <= from)
@@ -162,10 +163,11 @@ public static class HitTest
             {
                 nearest = MathF.Max(near, from);
                 thickness = box.Build == BoxBuild.Block ? float.MaxValue : far - nearest;
+                density = box.Density;
             }
         }
 
-        return (nearest, thickness);
+        return (nearest, thickness, density);
     }
 
     private static (PlayerPose Player, HitZone Zone, float Distance)? FindPlayer(

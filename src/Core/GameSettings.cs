@@ -66,6 +66,9 @@ public sealed record GameSettings
     /// <summary>How many surprises lie around on the map, such as mines and presents. 0 for none.</summary>
     public int Traps { get; init; }
 
+    /// <summary>Explosions open walls where the map allows it. They stand again when the next round begins.</summary>
+    public bool BreakableWalls { get; init; } = true;
+
     /// <summary>How many power-ups and curses float over the map. 0 for none.</summary>
     public int PowerUps { get; init; }
 

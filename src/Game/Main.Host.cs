@@ -181,7 +181,7 @@ public sealed partial class Main
     /// <summary>What belongs to the player, and what is only for fun. All other common rules are technical.</summary>
     private static readonly string[] m_PlayerRules = ["max_health", "headshot_only", "tactical_reload", "respawn_time", "grenades", "kill_cam", "kill_cam_time", "spawn_protection", "fall_damage", "air_time", "speed", "jump"];
 
-    private static readonly string[] m_FunRules = ["time_of_day", "gravity", "gravity_change", "traps", "power_ups", "power_up_time", "funny_hits", "funny_hits_damage", "funny_hits_time", "water", "water_speed", "animals"];
+    private static readonly string[] m_FunRules = ["time_of_day", "breakable_walls", "gravity", "gravity_change", "traps", "power_ups", "power_up_time", "funny_hits", "funny_hits_damage", "funny_hits_time", "water", "water_speed", "animals"];
 
     /// <summary>The rules of the mode itself, and complete sets of rules.</summary>
     private void ShowRules() => OpenRules("rules.tab_mode", () =>
