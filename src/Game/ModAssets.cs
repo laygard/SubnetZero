@@ -293,7 +293,7 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
             }
         }
 
-        model.Transform = new Transform3D(new Basis(Vector3.Up, detail.Yaw).Scaled(Vector3.One * detail.Scale), WorldView.ToGodot(detail.Position));
+        model.Transform = new Transform3D(new Basis(Vector3.Up, detail.Yaw) * new Basis(Vector3.Right, detail.Lean) * Basis.FromScale(new Vector3(detail.Stretch, 1, 1) * detail.Scale), WorldView.ToGodot(detail.Position));
         return model;
     }
 
