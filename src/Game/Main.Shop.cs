@@ -153,7 +153,7 @@ public sealed partial class Main
         {
             Model = () => session is null ? m_MenuAssets?.CreateModel(weapon.Model) : session.CreateWeaponModel(weapon),
             Facts = WeaponFacts.Of(weapon),
-            Text = HudLoadout.ModeOf(weapon),
+            Text = weapon.Shield is null ? HudLoadout.ModeOf(weapon) : Loca.Text("facts.shield"),
         };
     }
 

@@ -14,6 +14,12 @@ public sealed record MovementSettings
     public float JumpSpeed { get; init; } = 5.6f;
     public float Gravity { get; init; } = 15f;
     public float MaxFallSpeed { get; init; } = 40f;
+
+    /// <summary>
+    /// 0 without the rule <see cref="GameSettings.TacticalReload"/>, otherwise <see cref="GameSettings.EmptyReloadExtra"/>. Not a movement, but
+    /// both sides have to calculate with it in the same way. The server fills it in.
+    /// </summary>
+    public float TacticalReload { get; init; }
 }
 
 /// <summary>All rules of a match. 32 players is a default, not a technical limit.</summary>
@@ -60,17 +66,44 @@ public sealed record GameSettings
     /// <summary>How many surprises lie around on the map, such as mines and presents. 0 for none.</summary>
     public int Traps { get; init; }
 
+    /// <summary>How many power-ups and curses float over the map. 0 for none.</summary>
+    public int PowerUps { get; init; }
+
+    /// <summary>How long what they do lasts.</summary>
+    public float PowerUpSeconds { get; init; } = 12;
+
+    /// <summary>Weapons do little damage, but every hit does something funny to the victim for a while.</summary>
+    public bool FunnyHits { get; init; }
+
+    /// <summary>Percent of the usual damage that is left with <see cref="FunnyHits"/>.</summary>
+    public float FunnyHitsDamage { get; init; } = 25;
+
+    /// <summary>How long one of these effects lasts.</summary>
+    public float FunnyHitsSeconds { get; init; } = 6;
+
     /// <summary>Whether animals live on maps that have a place for them. They do not get in anybody's way.</summary>
     public bool Animals { get; init; } = true;
 
     /// <summary>Bullets only hurt at the head. Knives and explosions work as always.</summary>
     public bool HeadshotOnly { get; init; }
 
+    /// <summary>The rounds left in a dropped magazine are lost, and an empty weapon takes longer to reload than one with a round in the chamber.</summary>
+    public bool TacticalReload { get; init; }
+
+    /// <summary>With <see cref="TacticalReload"/>: how much longer an empty weapon takes, as a share of the usual time.</summary>
+    public float EmptyReloadExtra { get; init; } = 0.12f;
+
     /// <summary>Every so many seconds another gravity, from moon to heavy planet. 0 for always the same.</summary>
     public float GravityChangeSeconds { get; init; }
 
     /// <summary>0 = as the map is, 1 = day, 2 = night, 3 = random for each match. The server decides, so that everybody sees the same.</summary>
     public int TimeOfDay { get; init; }
+
+    /// <summary>0 = never, 1 = where the mode allows it, 2 = also for the dead while a round goes on.</summary>
+    public int KillCam { get; init; } = 1;
+
+    /// <summary>How much of the time before a death is shown again.</summary>
+    public float KillCamSeconds { get; init; } = 3;
 
     /// <summary>Weapons nobody can get.</summary>
     public IReadOnlyList<string> BannedWeapons { get; init; } = [];
@@ -110,7 +143,13 @@ public sealed record GameSettings
             ResultSeconds = Math.Clamp(ResultSeconds, 1f, 120f),
             GravityChangeSeconds = Math.Clamp(GravityChangeSeconds, 0f, 600f),
             Traps = Math.Clamp(Traps, 0, 40),
+            PowerUps = Math.Clamp(PowerUps, 0, 40),
+            PowerUpSeconds = Math.Clamp(PowerUpSeconds, 3f, 60f),
+            FunnyHitsDamage = Math.Clamp(FunnyHitsDamage, 1f, 100f),
+            FunnyHitsSeconds = Math.Clamp(FunnyHitsSeconds, 1f, 30f),
             TimeOfDay = Math.Clamp(TimeOfDay, 0, Core.TimeOfDay.Random),
+            KillCam = Math.Clamp(KillCam, 0, 2),
+            KillCamSeconds = Math.Clamp(KillCamSeconds, 1f, 8f),
             RespawnSeconds = Math.Clamp(RespawnSeconds, 0f, 60f),
             MaxRewindSeconds = Math.Clamp(MaxRewindSeconds, 0f, 1f),
             ModMegabytesPerSecond = Math.Clamp(ModMegabytesPerSecond, 0f, 10000f),

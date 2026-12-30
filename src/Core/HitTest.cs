@@ -15,10 +15,13 @@ public enum HitZone : byte
 
 /// <summary>Where a player stood at a certain moment.</summary>
 /// <param name="Size">Size of a disguise that replaces the body, or zero.</param>
-public readonly record struct PlayerPose(ushort PlayerId, Vector3 Position, bool Crouching, Vector3 Size = default);
+/// <param name="Scale">1 for the usual size of a body.</param>
+public readonly record struct PlayerPose(ushort PlayerId, Vector3 Position, bool Crouching, Vector3 Size = default, float Scale = 1, ShieldPose Shield = default);
 
-/// <param name="Damage">Damage before any protection, 0 if nobody was hit.</param>
-public readonly record struct TraceResult(Vector3 End, ushort PlayerId, HitZone Zone, float Damage);
+/// <param name="Damage">Damage before any protection, 0 if neither a player nor a shield was hit.</param>
+/// <param name="ShieldOf">Whose shield has stopped the bullet. Then nobody was hit.</param>
+/// <param name="ShieldPoint">Where on the shield, from its middle to the right and up as its owner sees it.</param>
+public readonly record struct TraceResult(Vector3 End, ushort PlayerId, HitZone Zone, float Damage, ushort ShieldOf = 0, Vector2 ShieldPoint = default);
 
 public static class HitTest
 {
@@ -41,6 +44,13 @@ public static class HitTest
         while (true)
         {
             (float wall, float thickness) = NextWall(map, origin, direction, start, weapon.Range);
+            if (FindShield(origin, direction, start, wall, targets) is (PlayerPose carrier, float plate, Vector2 point)
+                && FindPlayer(origin, direction, start, plate, targets) is null)
+            {
+                float left = weapon.Damage * MathF.Pow(weapon.DamageKeptPer25m, plate / 25f);
+                return new TraceResult(origin + (direction * plate), 0, HitZone.None, left, carrier.PlayerId, point);
+            }
+
             if (FindPlayer(origin, direction, start, wall, targets) is (PlayerPose player, HitZone zone, float distance))
             {
                 float used = weapon.PenetrationMeters > 0 ? 1 - (penetrationLeft / weapon.PenetrationMeters) : 0;
@@ -59,13 +69,41 @@ public static class HitTest
         }
     }
 
-    /// <summary>First wall or player in one direction, without any weapon.</summary>
+    /// <summary>First wall, shield or player in one direction, without any weapon. A shield is something solid, not its owner.</summary>
     public static (float Distance, ushort PlayerId) Raycast(
         GameMap map, Vector3 origin, Vector3 direction, float range, IReadOnlyList<PlayerPose> targets)
     {
         (float wall, _) = NextWall(map, origin, direction, 0, range);
+        wall = FindShield(origin, direction, 0, wall, targets) is (_, float plate, _) ? plate : wall;
         return FindPlayer(origin, direction, 0, wall, targets) is (PlayerPose player, _, float distance)
             ? (distance, player.PlayerId) : (MathF.Min(wall, range), (ushort)0);
+    }
+
+    /// <summary>Whether the own shield stands between a player and a point, for example the middle of an explosion.</summary>
+    public static bool IsBehindShield(in PlayerPose target, Vector3 from)
+    {
+        float height = target.Crouching ? PlayerState.CrouchingHeight : PlayerState.StandingHeight;
+        Vector3 way = target.Position + new Vector3(0, height * 0.6f, 0) - from;
+        float distance = way.Length();
+        return target.Shield.Info is ShieldInfo info && distance > 0.01f
+            && ShieldPlace.Of(target.Shield, target.Position, target.Crouching).Intersect(info, from, way / distance) is (float near, _) && near < distance;
+    }
+
+    private static (PlayerPose Carrier, float Distance, Vector2 Point)? FindShield(
+        Vector3 origin, Vector3 direction, float from, float to, IReadOnlyList<PlayerPose> targets)
+    {
+        (PlayerPose, float, Vector2)? result = null;
+        foreach (PlayerPose target in targets)
+        {
+            if (target.Shield.Info is ShieldInfo info && target.Size == Vector3.Zero
+                && ShieldPlace.Of(target.Shield, target.Position, target.Crouching).Intersect(info, origin, direction) is (float near, Vector2 point) && near >= from && near < to)
+            {
+                to = near;
+                result = (target, near, point);
+            }
+        }
+
+        return result;
     }
 
     private static float Multiplier(HitZone zone, Weapon weapon) => zone switch
@@ -105,13 +143,13 @@ public static class HitTest
                 continue;
             }
 
-            float height = target.Crouching ? PlayerState.CrouchingHeight : PlayerState.StandingHeight;
-            float neck = height - HeadHeight;
+            float height = (target.Crouching ? PlayerState.CrouchingHeight : PlayerState.StandingHeight) * target.Scale;
+            float neck = height - (HeadHeight * target.Scale);
             // The head comes first, so it wins if a bullet enters two zones at the same distance.
-            Test(HitZone.Head, HeadHalfWidth, neck, height);
-            Test(HitZone.Chest, BodyHalfWidth, neck * StomachShare, neck);
-            Test(HitZone.Stomach, BodyHalfWidth, neck * LegsShare, neck * StomachShare);
-            Test(HitZone.Legs, BodyHalfWidth, 0, neck * LegsShare);
+            Test(HitZone.Head, HeadHalfWidth * target.Scale, neck, height);
+            Test(HitZone.Chest, BodyHalfWidth * target.Scale, neck * StomachShare, neck);
+            Test(HitZone.Stomach, BodyHalfWidth * target.Scale, neck * LegsShare, neck * StomachShare);
+            Test(HitZone.Legs, BodyHalfWidth * target.Scale, 0, neck * LegsShare);
 
             void Test(HitZone zone, float halfWidth, float bottom, float top)
             {

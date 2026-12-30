@@ -81,6 +81,8 @@ So liegen die Tasten nach der Installation:
 | `V` | Feuermodus: Dauerfeuer, Feuerstoß, Einzelfeuer (je nach Waffe) |
 | `1` `2` `3` | Hauptwaffe, Pistole, Messer |
 | `4` | Granaten, noch einmal drücken wechselt |
+| `H` | Schild heben oder senken. Mit dem Schild in der Hand (`1`) stößt die linke Maustaste Gegner weg. Er hält von vorne alle Kugeln auf, Beine, Seiten und Rücken bleiben offen |
+| Leertaste während der Kill-Cam | Überspringen und sofort weiterspielen |
 | Mausrad, `Q` | Nächste Waffe, vorherige Waffe |
 | `E` | Benutzen, Waffe aufheben |
 | `G` | Waffe fallen lassen (Taktik und TTT) |
@@ -136,6 +138,7 @@ Laufen kannst du dabei weiter. Ein Klick neben das Menü oder `Alt` gibt dir die
 | **Gun Game**, **Team-Gun-Game** | Jeder Kill gibt die nächste Waffe. Der letzte gelingt nur mit dem Messer |
 | **Taktik** | Zwei Teams, viele Runden, Geld für Waffen. Angreifer platzieren die Ladung an A oder B, Verteidiger verhindern oder entschärfen sie. Beides mit `E` halten |
 | **King of the Hill** | Zwei Teams, ein markierter Kreis. Wer allein darin steht, sammelt Punkte. Stehen beide darin, bekommt niemand etwas. Der Hügel wandert, wohin zeigt das Spiel vorher an |
+| **Capture the Flag** | Zwei Teams, jedes hat eine Flagge. Lauf in die gegnerische Flagge und bring sie zu deiner eigenen. Der Träger ist für alle zu sehen und verliert sie beim Tod. Die eigene Flagge kommt durch Berühren oder nach einer Zeit zurück. Einen Punkt gibt es nur, wenn die eigene zu Hause steht (abschaltbar) |
 | **TTT** | Unter den Unschuldigen sind Verräter. Finde heraus, wer es ist. Leichen untersuchst du mit `E`. Ab 3 Spielern, ohne Bots |
 | **Prop Hunt** | Ein Team versteckt sich als Gegenstand (mit `E` ansehen und verwandeln), das andere sucht. Ab 2 Spielern, ohne Bots |
 

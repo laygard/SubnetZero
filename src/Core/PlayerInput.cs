@@ -18,6 +18,9 @@ public enum InputButtons : ushort
     Zoom = 512,
     Use = 1024,
     FireMode = 2048,
+
+    /// <summary>Raises or lowers the shield.</summary>
+    Shield = 4096,
 }
 
 /// <summary>

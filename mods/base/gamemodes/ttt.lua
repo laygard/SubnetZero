@@ -240,6 +240,8 @@ local function end_round(winner)
     game.banner("ttt.win." .. winner, setting("end_time"))
     each(function(player) player:message("ttt.traitors_were|" .. table.concat(names, ", ")) end)
     match.phase("round_end", setting("end_time"))
+    -- Everybody knows the traitors now, so the last kill is no secret any more.
+    match.show_last_kill()
 end
 
 local function check_end()

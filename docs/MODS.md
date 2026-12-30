@@ -81,6 +81,8 @@ Alle Werte stehen in den Dateien unter [`mods/base/weapons`](../mods/base/weapon
 | `eject` | Hier fliegen die Hülsen heraus. Fehlt der Punkt, passt meist die rechte Seite über dem Griff |
 | `muzzle_left` | Nur für Waffen in beiden Händen: Mündung der linken. Das Modell enthält beide im Abstand von 34 cm, `support_hand` liegt dann am linken Griff |
 
+**Hände:** Neben dem Modell darf eine Datei mit demselben Namen und der Endung `.grips.json` liegen, zum Beispiel `gewehr.glb` und `gewehr.grips.json`. Darin steht, wo beide Hände liegen und wie jeder Finger gebeugt ist: `grip`, `support` und fürs Nachladen `magazine`, `handle` oder `handle_right`, `shell` und `cover`. Ohne die Datei nimmt das Spiel die Hände einer ähnlichen Waffe. Erzeugen: Waffe in `WEAPONS` von `tools/assets/grips.py` eintragen und `python3.13 tools/assets/grips.py gewehr` starten. Nachmessen in eigener Sicht und an der Figur: `tools/assets/check_hands.py`, die Anleitung steht am Anfang der Datei.
+
 **Bewegliche Teile:** Eigene Objekte im Modell mit diesen Namen bewegen sich von selbst. Alle sind freiwillig, ohne sie bewegt sich die ganze Waffe.
 
 | Name | Bewegung |
@@ -88,6 +90,7 @@ Alle Werte stehen in den Dateien unter [`mods/base/weapons`](../mods/base/weapon
 | `bolt` | Verschluss, Schlitten oder Kammergriff |
 | `pump`, `lever` | Vorderschaft oder Unterhebel, mit passendem `cycle` |
 | `cylinder`, `barrels` | Trommel eines Revolvers oder Werfers, abklappende Läufe |
+| `cover` | Deckel über dem Gurt, vorn aufgehängt. Klappt beim Nachladen mit `"reloadStyle": "belt"` auf |
 | `magazine` | Wird beim Nachladen herausgenommen und fällt zu Boden. Fehlt es, nimmt das Spiel ein einfaches Magazin |
 | `round` | Sichtbares Geschoss, zum Beispiel der Bolzen einer Armbrust. Verschwindet mit dem Schuss |
 | `spinning` | Läufe, die sich mit `spinUpSeconds` drehen |
@@ -151,11 +154,33 @@ Außer dem Tempo haben alle passende Werte je Klasse und können fehlen.
 | Feld | Bedeutung |
 |---|---|
 | `projectile` | Geschoss mit Flugzeit statt sofortigem Treffer: `{ "speed": 30, "gravity": 1, "radius": 5, "model": "assets/geschoss.glb" }`. Mit `radius` explodiert es beim Aufprall, ohne trifft es nur eine Person und bleibt sonst in der Wand stecken. `loads` nennt Granaten, die stattdessen verschossen werden können, zum Beispiel `["base:grenade_smoke"]`. Gewechselt wird mit der Taste für den Feuermodus, die Granate wirkt beim Aufprall Auf Platz 3 wird daraus eine Wurfwaffe: `magazine` ist die Zahl der Stücke, sie drehen sich im Flug, lassen sich wieder aufheben, und nach dem letzten ist das Messer zurück |
+| `twoHanded` | `true` für Waffen auf Platz 2 und 3, die beide Hände brauchen. Sie lassen sich nicht neben einem Schild benutzen |
+| `shield` | Macht daraus einen Schild, siehe unten. Nur auf Platz 1, ohne Magazin |
 | `burn` | Wer getroffen wird, brennt weiter: `{ "damagePerSecond": 12, "seconds": 3 }` |
 | `spinUpSeconds` | So lange muss der Abzug vor dem ersten Schuss gehalten werden |
 | `look` | Aussehen des Schusses: `bullet`, `hidden` (nur ein schwaches Glimmen an der Mündung, keine Spur), `flame`, `spark`, `confetti`, `paint` |
 | `loudness` | 0 bis 1, wie weit man den Schuss hört. Auch Bots richten sich danach |
 | `party` | Spaßwaffe. Es gibt sie nur in Modi, die solche Waffen erlauben |
+
+**Schilde** sind Waffen auf Platz 1 mit einem Block `shield`. Die Waffenwerte selbst (`damage`, `range`, `fireRateRpm`) gelten für den Stoß damit. Alle Längen in Metern, alles ist freiwillig:
+
+```json
+"shield": { "width": 0.6, "height": 1.2, "windowWidth": 0.36, "windowHeight": 0.18, "windowBelowTop": 0.2, "windowHealth": 260, "raisedSpeed": 0.72, "blastShare": 0.35, "push": 6 }
+```
+
+| Wert | Bedeutung |
+|---|---|
+| `width`, `height`, `thickness` | So groß ist die Fläche, die Kugeln aufhält. Das Modell muss dazu passen: Mitte im Ursprung, Vorderseite nach -Z |
+| `windowWidth`, `windowHeight`, `windowBelowTop` | Fenster, gemessen von der Oberkante bis zu seiner Mitte |
+| `windowHealth`, `cracks` | Schaden, bis das Glas voller Risse ist (durchlässig wird es nie), und Bilder dafür. Sie liegen auf dem Teil `glass` des Modells |
+| `distance`, `left` | Abstand vor den Augen und Versatz nach links, wenn er oben ist |
+| `loweredLeft`, `loweredAbove`, `loweredTurn` | Wo er gesenkt hängt: Abstand zur Körpermitte, Höhe über dem Boden, Drehung in Grad |
+| `raiseSeconds` | Zeit zum Heben und Senken |
+| `raisedSpeed`, `loweredSpeed`, `raisedSpread` | Faktoren für Tempo und Streuung |
+| `blastShare` | Anteil einer Explosion, der von vorne noch durchkommt |
+| `push` | Wie schnell ein Stoß jemanden wegschiebt, in Metern pro Sekunde |
+
+Leere Objekte im Modell zeigen, wo die Hände hingehören: `grip_left` am Griff, `grip_right` am Rand. Das Modell des Grundspiels kommt aus `tools/assets/shield.py`.
 
 Die Klasse `special` erscheint im Menü zusammen mit den Nahkampfwaffen. Beispiele sind Armbrust, Granatwerfer und Flammenwerfer im Grundspiel und die mitgelieferte Mod [`mods/fun`](../mods/fun).
 
@@ -214,6 +239,7 @@ Mit `armor` schützt sie. Ohne ist es ein einfacher Gegenstand, den Skripte mit 
 - `"group": "attack"` bei einem Startpunkt reserviert ihn für eine Seite. Skripte wählen die Seite mit `player:set_spawn_group("attack")`.
 - **Für den Taktik-Modus** braucht eine Map Startpunkte mit den Gruppen `attack` und `defend` und die Zonen `site_a`, `site_b`, `buy_attack` und `buy_defend`.
 - **Für King of the Hill** ist nichts nötig, das Spiel sucht offene Stellen, die für beide Teams etwa gleich weit sind. Wer sie selbst festlegen will, setzt eine oder mehrere Zonen mit dem Namen `hill`. Es zählt der Boden unter ihrer Mitte, die Größe des Kreises bestimmt der Host.
+- **Für Capture the Flag** ist auch nichts nötig. Mit den Startgruppen `defend` (Blau) und `attack` (Rot) steht jede Flagge bei ihren Startpunkten, sonst an den beiden Enden der Map, und die Teams starten dort. Wer die Stellen selbst festlegen will, setzt die Zonen `flag_1` (Blau) und `flag_2` (Rot). Auch hier zählt der Boden unter der Mitte.
 - `zones` lösen in Skripten `ZoneEntered` und `ZoneLeft` aus.
 - **Hühner:** In Zonen mit dem Namen `chickens` laufen Hühner herum, solange der Host Tiere erlaubt (`mods/base/scripts/animals.lua`). Es dürfen mehrere Zonen so heißen. Der Boden darin sollte möglichst eben sein.
 - Für 32 Spieler sollten es mindestens 32 Startpunkte sein.
@@ -389,7 +415,7 @@ Mehr ist nicht nötig. Die Figuren des Grundspiels haben zusätzlich `spine_2` (
 Brust und Arme folgen `hold_…`, alles andere der Bewegung. Fehlende Animationen werden übersprungen.
 
 - `teamMaterials`: Namen der Materialien, die die Teamfarbe bekommen. Bitte gut sichtbare Flächen wählen.
-- `arms`: Modell für die eigene Sicht mit den Objekten `right`, `left_long` und `left_short`, auf Wunsch auch `left_dual` (zweite Waffe) und `left_compact` (vorderer Griff kurzer Waffen). `right_melee` ist die Faust um einen Stiel, der längs der Waffe liegt (Platz 3). Ohne dieses Objekt gilt `right`.
+- `arms`: Modell für die eigene Sicht mit den Objekten `right`, `left_long` und `left_short`, auf Wunsch auch `left_dual` (zweite Waffe) und `left_compact` (vorderer Griff kurzer Waffen). `right_melee` ist die Faust um einen Stiel, der längs der Waffe liegt (Platz 3). Ohne dieses Objekt gilt `right`. Schöner sind Arme mit Gelenken: ein Skelett mit den Knochen `lower_arm_r`, `hand_r`, `hand_thumb_1_r` und so weiter und zwei Oberflächen `right` und `left`. Dann greifen die Finger jede Waffe richtig. `character.py --arms-only` erzeugt sie.
 - `side`: `"attackers"` (Terroristen) oder `"defenders"` (Anti-Terror-Einheit). Weglassen, wenn die Figur zu beiden passt.
 
 **Wer welche Figur trägt,** entscheidet der Server:
@@ -477,7 +503,7 @@ Eigene Ereignisse heißen `"meine_mod:name"`. Andere Mods empfangen sie mit `gam
 | `game.after(sekunden, funktion)`, `game.every(…)`, `game.cancel(id)` | Zeitgeber: einmal, immer wieder, beenden. Die ersten beiden geben die Id zurück |
 | `game.players()`, `game.player(id)` | Alle Spieler als Liste, oder einer (leer, wenn er nicht da ist) |
 | `game.raycast(von, richtung, weite, ohne_spieler)` | Gibt `position`, `distance`, `hit` (wahr, wenn etwas im Weg war), `player` (falls es ein Spieler war) |
-| `game.spawn{…}` | Objekt erzeugen: `position`, `size`, `color`, `shape` (`box` oder `sphere`), `model`, `rotation`, `velocity`, `gravity`, `bounce`, `lifetime`, `senses`. Ein Modell behält seine natürliche Größe, `size` zählt für Berührungen. Ohne `lifetime` verschwindet das Objekt nach 30 s, höchstens sind 3600 möglich. Ohne `gravity` schwebt es, 1 ist normal. Mit `senses = 8` meldet `EntityAlarmed` Schüsse und Explosionen im Umkreis von 8 m, höchstens 50. Objekte halten keine Kugeln auf |
+| `game.spawn{…}` | Objekt erzeugen: `position`, `size`, `color`, `shape` (`box` oder `sphere`), `model`, `rotation`, `velocity`, `gravity`, `bounce`, `lifetime`, `senses`, `hovers` (dreht sich und schwebt auf und ab, nur als Bild). Ein Modell behält seine natürliche Größe, `size` zählt für Berührungen. Hat es Materialien mit dem Namen `team` oder `cloth`, bekommen sie die Farbe `color`, auch `team_1` und `team_2`. Ohne `lifetime` verschwindet das Objekt nach 30 s, höchstens sind 3600 möglich. Ohne `gravity` schwebt es, 1 ist normal. Mit `senses = 8` meldet `EntityAlarmed` Schüsse und Explosionen im Umkreis von 8 m, höchstens 50. Objekte halten keine Kugeln auf |
 | `game.sound(datei, position, weite)` | Ton an einem Ort |
 | `game.line(von, nach, farbe, sekunden)` | Linie, zum Beispiel ein Seil |
 | `game.explode{…}` | Explosion: `position`, `radius`, `damage`, `owner` |
@@ -488,7 +514,8 @@ Eigene Ereignisse heißen `"meine_mod:name"`. Andere Mods empfangen sie mit `gam
 | `game.places(anzahl, abstand, zone)` | Zufällige erreichbare Stellen am Boden, möglichst mit diesem Abstand. Gut, um Dinge auf jeder Map zu verteilen. Mit dem Namen einer Zone nur Stellen in allen Zonen, die so heißen, dann auch weniger als gewünscht |
 | `game.zones(name)` | Alle Zonen mit diesem Namen als Liste, jede mit `position` und `size` |
 | `game.fair_places(anzahl, abstand, radius)` | Offene Stellen, die für beide Seiten etwa gleich weit sind, die beste zuerst. `abstand` in Metern zwischen zwei Stellen, `radius` ist der Platz darum herum. Kleine Maps haben auch weniger. Auf derselben Map immer dieselben Stellen |
-| `game.marker(name, {…})` | Markiert eine Stelle für alle: in der Welt, auf der kleinen Karte und mit Entfernung am Bildschirm. `position`, `radius` (Ring am Boden, ohne Angabe keiner), `color`, `label` (Text an der Stelle), `status` (Text oben am Bildschirm). `color` kann auch `team_1` oder `team_2` sein, dann passt sie zu den Farben, die jeder eingestellt hat. Derselbe Name ändert die Markierung, `game.marker(name, nil)` entfernt sie. Höchstens 32 |
+| `game.team_places(radius)` | Für jedes Team eine offene Stelle auf seiner Seite, zuerst Team 1. Hat die Map keine festen Seiten, liegen sie an ihren beiden Enden. `radius` ist der Platz darum herum, ohne Angabe 3. Auf derselben Map immer dieselben Stellen |
+| `game.marker(name, {…})` | Markiert eine Stelle für alle: in der Welt, auf der kleinen Karte und mit Entfernung am Bildschirm. `position`, `radius` (Ring am Boden, ohne Angabe keiner), `color`, `label` (Text an der Stelle), `status` (Text oben am Bildschirm). `color` kann auch `team_1` oder `team_2` sein, dann passt sie zu den Farben, die jeder eingestellt hat. Mit `player` statt `position` wandert sie mit diesem Spieler mit. Zwei Texte aus `status` stehen nebeneinander, geordnet nach dem Namen. Derselbe Name ändert die Markierung, `game.marker(name, nil)` entfernt sie. Höchstens 32 |
 | `game.drop_weapon(id, position)` | Waffe zum Aufheben hinlegen. Gibt falsch zurück, wenn schon zu viele Objekte da sind |
 | `game.action(name, text, taste)` | Neue Taste. Spieler können sie in den Optionen ändern. Gibt die Id für `ActionPressed` zurück |
 
@@ -523,6 +550,7 @@ Objekte haben `id`, `position()`, `set_position(p)`, `velocity()`, `set_velocity
 
 - `match.teams()` ist 0 oder 2. Die Teams haben die Nummern 1 (Blau) und 2 (Rot).
 - `match.finish(sieger)` nimmt die Id eines Spielers, bei zwei Teams die Nummer des Teams, 0 heißt unentschieden.
+- `match.show_last_kill()` zeigt allen den letzten Abschuss aus der Sicht des Schützen. Ruf es auf, wenn eine Runde entschieden ist, direkt nach dem Beginn der nächsten Phase. Die Wiederholung passt sich an die Länge dieser Phase an, bis zum Ende kann niemand verletzt werden. Bei `match.finish` passiert es von selbst.
 - `match.phase(name, 0)` hat kein Ende. Gibt es einen Text `phase.<name>`, steht er oben am Bildschirm.
 
 ### Spieler
@@ -530,9 +558,10 @@ Objekte haben `id`, `position()`, `set_position(p)`, `velocity()`, `set_velocity
 - **Lesen:** `name()`, `team()`, `alive()`, `health()`, `kills()`, `deaths()`, `position()`, `velocity()`, `eye()`, `look()`, `on_ground()`, `crouching()`, `weapon()`
 - **Ändern:** `set_team(t)`, `set_health(h)`, `hurt(schaden, angreifer)`, `respawn()`, `add_kills(n)`, `set_position(p)`, `set_velocity(v)`, `give(waffe)`
 - **Ausrüstung und Geld:** `money()`, `set_money(n)`, `armor()`, `set_armor(n)`, `helmet()`, `set_helmet(b)`, `has_item(id)`, `give_item(id)`, `take_item(id)`, `set_shop(offen)`, `refill()` (Munition auffüllen), `reset_inventory()`
-- **Runden:** `set_frozen(b)`, `set_spawn_group(name)`, `relocate()` (neuer Startpunkt, Ausrüstung bleibt), `bench()` (setzt aus), `using()` (hält `E`)
+- **Runden:** `set_frozen(b)`, `set_spawn_group(name)`, `set_spawn_near(position)` (startet auf Maps ohne diese Gruppe in der Nähe, `nil` überall), `relocate()` (neuer Startpunkt, Ausrüstung bleibt), `bench()` (setzt aus), `using()` (hält `E`)
 - **Bewegung:** `set_movement{ speed = 1.2, gravity = 0.5, jump = 1.5, air_jumps = 1 }`. Gilt bis zum nächsten Leben.
 - **Verkleiden:** `disguise{ model = "assets/props/kiste.glb", size = { 0.9, 0.9, 0.9 } }`. Alle sehen das Modell statt der Figur, Treffer zählen nach der Größe, der Spieler selbst sieht sich von hinten. `disguise(nil)` beendet es, ein neuer Start auch. Der Ursprung des Modells liegt am Boden.
+- **Am Körper tragen:** `wear("name", { model = "assets/props/fahne.glb", color = "team_1", bone = "chest", position = { 0, 0, 0 } })`. Alle sehen das Modell an diesem Knochen, bis `wear("name", nil)` oder bis zum Ende des Lebens. Der Ursprung des Modells liegt am Knochen, vorne ist -Z. Nur `model` ist nötig, höchstens 8 Dinge je Spieler. Flächen mit dem Material `cloth` wehen im Wind: Die erste Texturkoordinate ist 0 an der Stange und 1 am losen Ende, weiße Teile des Bildes bleiben weiß.
 - **Anzeigen:** `cover("#000000", sekunden)` (Bildschirm verdecken, 0 beendet es), `notice(text)`, `message(text)` (Zeile oben rechts), `hud(name, text)` (leerer Text löscht die Zeile), `menu(titel, { "A", "B" }, funktion(nummer))`, `sound(datei, lautstärke)`
 - Texte dürfen höchstens 100 Zeichen haben, ein Menü höchstens 9 Einträge. Hat der Spieler schon ein Menü offen, erscheint das neue nicht.
 - `player.id` und `player.data`. In `data` kannst du eigene Werte ablegen, sie gelten bis der Spieler geht.
@@ -584,10 +613,44 @@ end)
 | `bots` | `false`, wenn Bots den Modus nicht spielen können. Der Host kann dann keine hinzufügen |
 | `character` | Alle tragen diese Figur, egal was sie gewählt haben |
 | `secret` | Niemand erfährt während des Matches, wer wen getroffen hat: keine Meldungen, keine Zahlen in der Spielerliste, und auch im Netzwerk wird nichts davon verschickt |
+| `killCam` | `"death"`: Wer stirbt, sieht den Tod aus der Sicht des Schützen. `"roundEnd"`: nur der letzte Abschuss für alle, wenn alles entschieden ist. `"off"`: nie. Ohne Angabe gilt `death` in Modi mit `respawn` und sonst `roundEnd`. Mit `secret` gibt es während der Runde nie eine Wiederholung, auch wenn der Host sie einschaltet |
 | `corpses` | `false`, wenn das Skript selbst Leichen hinlegt wie in TTT. Sonst bleiben Gefallene eine Weile liegen. Das ist nur Dekoration auf jedem Rechner für sich: Skripte sehen sie nicht, und sie halten niemanden auf. `game.clear_field()` räumt sie weg |
+| `rules` | Allgemeine Regeln, die in diesem Modus einen anderen Standard haben: `{ "respawn_time": 5 }`. Der Host kann sie weiter ändern |
 | `settings` | Zahlen, die der Host ändern kann: `{ "id": "round_time", "nameKey": "…", "default": 105, "min": 15, "max": 3600 }`. Sie erscheinen von selbst im Menü „Regeln“. Die kurze Erklärung dazu steht in der Sprachdatei unter demselben Schlüssel mit `_help` am Ende. Ohne sie bleibt die Erklärung leer. Namen der allgemeinen Regeln wie `max_health` oder `speed` sind schon vergeben. Eine Einstellung mit der Id `shop` (0 oder 1) lässt den Host wählen: Bei 1 gibt es Geld und Laden, bei 0 freie Waffenwahl. `shop`, `freeWeapons` und `drops` richten sich dann danach. Ohne eigene Einstellungen zeigt das Menü „Kills bis zum Sieg“ und „Zeit in Minuten“ |
 
-Vorlage ist [`deathmatch.lua`](../mods/base/gamemodes/deathmatch.lua), ein Modus mit eigener Waffenreihenfolge ist [`gungame.lua`](../mods/base/gamemodes/gungame.lua), geheime Rollen, Leichen und Läden zeigt [`ttt.lua`](../mods/base/gamemodes/ttt.lua), Verkleidungen [`prop_hunt.lua`](../mods/base/gamemodes/prop_hunt.lua), markierte Stellen und Bots, die sie halten, [`king_of_the_hill.lua`](../mods/base/gamemodes/king_of_the_hill.lua), ein ausführliches Beispiel mit Runden und Geld ist [`tactical.lua`](../mods/base/gamemodes/tactical.lua), ein kleiner eigener Modus liegt in [`example_mode`](../mods/examples/example_mode/gamemodes/hot_crate.lua).
+Vorlage ist [`deathmatch.lua`](../mods/base/gamemodes/deathmatch.lua), ein Modus mit eigener Waffenreihenfolge ist [`gungame.lua`](../mods/base/gamemodes/gungame.lua), geheime Rollen, Leichen und Läden zeigt [`ttt.lua`](../mods/base/gamemodes/ttt.lua), Verkleidungen [`prop_hunt.lua`](../mods/base/gamemodes/prop_hunt.lua), markierte Stellen und Bots, die sie halten, [`king_of_the_hill.lua`](../mods/base/gamemodes/king_of_the_hill.lua), Dinge zum Tragen und Bots mit verschiedenen Aufgaben [`capture_the_flag.lua`](../mods/base/gamemodes/capture_the_flag.lua), ein ausführliches Beispiel mit Runden und Geld ist [`tactical.lua`](../mods/base/gamemodes/tactical.lua), ein kleiner eigener Modus liegt in [`example_mode`](../mods/examples/example_mode/gamemodes/hot_crate.lua).
+
+### Zeitlich begrenzte Effekte
+
+`player:effect("name", { … })` verändert einen Spieler für eine Weile. Der Server rechnet damit, und der Rechner des Spielers rechnet genauso voraus, deshalb ruckelt nichts. Die Anzeige zeigt Name, Zeichen und Restzeit.
+
+```lua
+player:effect("turbo", { seconds = 8, label = "meinmod.turbo", icon = "speed", color = "#ffc61a", speed = 1.5, damage = 1.2 })
+```
+
+| Feld | Bedeutung |
+|---|---|
+| `seconds` | Dauer, 0,1 bis 600, ohne Angabe 10 |
+| `label`, `color` | Text und Farbe in der Anzeige. Ohne `label` zeigt sie nichts |
+| `icon` | `shield`, `health`, `speed`, `damage`, `inverted`, `bullet`, `spread`, `slow`, `feather`, `big`, `small`, `ice`, `hop`, `drunk` oder `voice` |
+| `speed`, `gravity`, `jump` | Faktoren für Tempo, Schwerkraft und Sprung |
+| `grip` | Halt am Boden: 1 wie immer, 0,05 wie auf Eis |
+| `inverted` | `true` vertauscht vor und zurück, links und rechts |
+| `hopping` | `true` lässt den Spieler ständig hüpfen |
+| `spread` | So viele Grad streuen alle Waffen mehr |
+| `single_shot` | `true`: nur ein Schuss je Magazin. Die übrige Munition geht nicht verloren |
+| `size` | Größe von 0,3 bis 3 für Figur, Trefferfläche und Augenhöhe. An Wände und Türen stößt der Spieler wie immer, er bleibt also nirgends stecken |
+| `damage`, `taken` | Faktoren für den Schaden, den er macht und den er bekommt |
+| `heal` | Leben je Sekunde bis zum üblichen Höchstwert |
+| `view` | `drunk`: Das Bild schwankt um das Fadenkreuz |
+
+- Mehrere Effekte wirken zusammen: Faktoren werden malgenommen, Streuung wird addiert. Höchstens 12 je Spieler.
+- Derselbe Name beginnt von vorn, `player:effect("name", nil)` beendet ihn. Mit dem Leben enden alle.
+- `player:effect_left("name")` sagt, wie viele Sekunden übrig sind, sonst 0.
+- Ein Effekt gehört zu deinem Mod. Gleiche Namen anderer Mods stören nicht.
+- `set_movement` gilt daneben weiter und hat keine Zeit.
+
+Vorlagen: [`power_ups.lua`](../mods/base/scripts/power_ups.lua) mit schwebenden Dingen zum Einsammeln und [`funny_hits.lua`](../mods/base/scripts/funny_hits.lua), wo jeder Treffer etwas auslöst.
 
 ### Bots
 
@@ -603,6 +666,9 @@ end
 
 - `use = true` heißt: dort stehen bleiben und `E` halten.
 - `hold = true` heißt: dort bleiben und kämpfen, statt Gegnern nachzulaufen, die außer Sicht sind.
+- `hurry = true` zusammen mit `hold`: läuft auf jeden Fall dorthin und schießt nur im Laufen. Gut für jemanden, der etwas trägt.
+- Ein Ziel, das sich bewegt, darfst du immer wieder neu angeben. Der Bot läuft weiter, während er den neuen Weg sucht.
+- `player:detour(position, seconds)` lässt den Bot kurz etwas in der Nähe holen. Danach macht er mit dem weiter, was `go_to` zuletzt gesagt hat. So stört ein Skript den Modus nicht.
 - `player:go_to(nil)` lässt den Bot wieder selbst entscheiden.
 - `player:buy(id)` kauft für ihn ein und gibt zurück, ob es geklappt hat. Das geht auch bei echten Spielern.
 
@@ -618,7 +684,7 @@ Fertige Regelsätze liegen in `presets/`:
 { "id": "meine_mod:schnell", "nameKey": "preset.schnell", "mode": "base:tactical", "rules": { "win_rounds": 3 }, "bannedWeapons": [] }
 ```
 
-Ohne `mode` passt eine Voreinstellung zu allen Modi. `rules` nimmt die Einstellungen des Modus und die allgemeinen: `max_health`, `respawn_time`, `spawn_protection`, `friendly_fire`, `fall_damage`, `time_of_day`, `speed`, `gravity`, `jump`, `mod_speed` und `mod_wait`.
+Ohne `mode` passt eine Voreinstellung zu allen Modi. `rules` nimmt die Einstellungen des Modus und die allgemeinen: `max_health`, `respawn_time`, `spawn_protection`, `friendly_fire`, `fall_damage`, `time_of_day`, `speed`, `gravity`, `jump`, `kill_cam` (0 aus, 1 wie der Modus es will, 2 immer), `kill_cam_time`, `mod_speed` und `mod_wait`.
 
 ### Geheimnisse
 

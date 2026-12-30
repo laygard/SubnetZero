@@ -37,6 +37,7 @@ public sealed partial class GameSession : Node3D
         (KeyIds.Reload, InputButtons.Reload),
         (KeyIds.Use, InputButtons.Use),
         (KeyIds.FireMode, InputButtons.FireMode),
+        (KeyIds.Shield, InputButtons.Shield),
     ];
 
     private readonly GameClient m_Client;
@@ -68,6 +69,8 @@ public sealed partial class GameSession : Node3D
     private System.Numerics.Vector2 m_RecoilBefore;
     private float m_Roll;
     private float m_RollShown;
+    private float m_Drunk;
+    private float m_DrunkTime;
     private Vector2 m_LookBefore;
     private (byte Weapon, FireMode Mode, string? Load) m_ShownMode;
     private byte m_Slot;
@@ -161,6 +164,8 @@ public sealed partial class GameSession : Node3D
         AddChild(m_Loose);
         AddChild(m_Camera);
         m_Camera.AddChild(m_ViewModel);
+        m_Camera.AddChild(m_OwnShield);
+        m_World.ShieldStruck += OnShieldStruck;
         foreach (AudioStreamPlayer player in m_OwnShots)
         {
             AddChild(player);
@@ -184,7 +189,7 @@ public sealed partial class GameSession : Node3D
     public override void _UnhandledInput(InputEvent @event)
     {
         // With a visible mouse the buttons belong to a menu.
-        if (!HasControl || (@event is InputEventMouseButton && Input.MouseMode != Input.MouseModeEnum.Captured) || HandleGhostInput(@event))
+        if (!HasControl || (@event is InputEventMouseButton && Input.MouseMode != Input.MouseModeEnum.Captured) || HandleKillCamInput(@event) || HandleGhostInput(@event))
         {
             return;
         }
@@ -245,7 +250,7 @@ public sealed partial class GameSession : Node3D
                 SelectSlot(m_PreviousSlot);
                 break;
             // Remember short presses, so nothing is lost between two ticks. The wheel only knows short ones.
-            case KeyIds.Fire or KeyIds.Jump or KeyIds.FireMode:
+            case KeyIds.Fire or KeyIds.Jump or KeyIds.FireMode or KeyIds.Shield:
             case not null when wheel:
                 m_Tapped |= m_Keys.FirstOrDefault(entry => entry.Id == id).Button;
                 break;
@@ -260,7 +265,7 @@ public sealed partial class GameSession : Node3D
             UpdateGame(delta);
         }
 
-        m_Hud.ShowState(m_Client, m_HostInfo, ShowScore || (HasControl && KeyInput.IsHeld(KeyIds.Score)), CurrentView(), MenuOpen, MenuOpen && !HasControl, DescribeGhost());
+        m_Hud.ShowState(m_Client, m_HostInfo, ShowScore || (HasControl && KeyInput.IsHeld(KeyIds.Score)), CurrentView(), MenuOpen, MenuOpen && !HasControl, DescribeGhost(), DescribeKillCam());
     }
 
     /// <summary>Everything that needs the content of the server's mods.</summary>
@@ -291,6 +296,7 @@ public sealed partial class GameSession : Node3D
         }
 
         UpdateLook();
+        SendKillCamWish();
     }
 
     /// <summary>Tells everybody which character and skins this player has chosen.</summary>
@@ -324,6 +330,10 @@ public sealed partial class GameSession : Node3D
         m_World.SetQuality(m_Settings.Quality);
         m_Hud.ApplySettings();
         m_Loose.CaseSeconds = m_Settings.CaseSeconds;
+        if (m_Assets is not null)
+        {
+            SendKillCamWish();
+        }
     }
 
     private void ShowMessages()
@@ -361,10 +371,9 @@ public sealed partial class GameSession : Node3D
                     PlayShotAt(WorldView.ToGodot(decoy.Position), m_Client.Weapons[decoy.Weapon]);
                     break;
                 case ExplosionMessage explosion:
-                    m_World.ShowExplosion(WorldView.ToGodot(explosion.Position), explosion.Radius);
-                    if (m_Assets!.AnyOf(explosion.Radius > 0 ? m_ExplosionSounds : m_FlashSounds) is AudioStream bang)
+                    if (m_KillCam is null)
                     {
-                        m_World.PlayAt(WorldView.ToGodot(explosion.Position), bang, 120);
+                        ShowExplosion(explosion.Position, explosion.Radius);
                     }
 
                     break;
@@ -393,6 +402,15 @@ public sealed partial class GameSession : Node3D
                     m_World.ShowLine(WorldView.ToGodot(line.From), WorldView.ToGodot(line.To), Color.FromString(line.Color, Colors.White), line.Seconds);
                     break;
             }
+        }
+    }
+
+    private void ShowExplosion(System.Numerics.Vector3 position, float radius)
+    {
+        m_World.ShowExplosion(WorldView.ToGodot(position), radius);
+        if (m_Assets!.AnyOf(radius > 0 ? m_ExplosionSounds : m_FlashSounds) is AudioStream bang)
+        {
+            m_World.PlayAt(WorldView.ToGodot(position), bang, 120);
         }
     }
 
@@ -492,7 +510,7 @@ public sealed partial class GameSession : Node3D
             if (before.Crouching != m_Client.State.Crouching && !before.OnGround && !m_Client.State.OnGround)
             {
                 // Only the legs move, the eyes stay where they are.
-                m_EyeHeight = m_Client.State.Height - PlayerState.EyeBelowTop;
+                m_EyeHeight = m_Client.State.Height - PlayerState.EyeBelowTop + m_Client.State.EyeLift;
             }
 
             float climbed = m_Client.State.Position.Y - before.Position.Y;
@@ -511,9 +529,15 @@ public sealed partial class GameSession : Node3D
         CheckWeaponChoice(delta);
         m_Client.SmoothCorrection((float)delta);
         UpdateCamera((float)delta, (float)(m_TickTime / tickSeconds));
+        m_DeadFor = m_Client.Alive ? 0 : m_DeadFor + (float)delta;
+        if (UpdateKillCam((float)delta))
+        {
+            m_Decor.ShowField(m_Client.Decor, m_Assets!);
+            return;
+        }
+
         UpdateViewModel((float)delta, (float)(m_TickTime / tickSeconds));
         IReadOnlyList<PlayerSnapshot> players = m_Client.GetRemotePlayers();
-        m_DeadFor = m_Client.Alive ? 0 : m_DeadFor + (float)delta;
         ushort watched = UpdateGhost(players, (float)delta);
         m_Hud.ShowSmoke(m_World.SmokeAt(m_Camera.Position));
         if (m_Client.Own.Money < m_LastMoney && m_Client.Own.ShopOpen && m_Assets!.Sound("base:assets/sounds/buy.wav") is AudioStream bought)
@@ -525,7 +549,7 @@ public sealed partial class GameSession : Node3D
         m_World.ShowPlayers(players, m_Client, (float)delta, hidden: watched);
         ShowOwnBody((float)delta, (float)(m_TickTime / tickSeconds));
         m_World.ShowEntities(m_Client.Entities, m_Client, (float)delta);
-        m_World.ShowMarkers(m_Client.Markers, (float)delta);
+        m_World.ShowMarkers(m_Client.OtherMarkers, (float)delta);
         m_Decor.ShowField(m_Client.Decor, m_Assets!);
     }
 
@@ -565,7 +589,7 @@ public sealed partial class GameSession : Node3D
             m_Settings.Melee = weapon.Id;
         }
 
-        SelectSlot((byte)weapon.Slot);
+        SelectSlot(weapon.Shield is null ? (byte)weapon.Slot : (byte)2);
         m_ChosenWeapon = number;
         m_ChoiceCheckLeft = 0.5;
     }
@@ -595,7 +619,11 @@ public sealed partial class GameSession : Node3D
 
     private void SelectSlot(byte slot)
     {
-        if (slot != ActiveSlot && !m_Client.State.SlotAt(slot).IsEmpty)
+        if (slot != ActiveSlot && !m_Client.State.SlotAt(slot).IsEmpty && !WeaponHandling.CanHold(m_Client.State, m_Client.Weapons, slot))
+        {
+            m_Hud.ShowNotice(Loca.Text("game.shield_one_hand"));
+        }
+        else if (slot != ActiveSlot && !m_Client.State.SlotAt(slot).IsEmpty)
         {
             m_PreviousSlot = ActiveSlot;
             m_Slot = slot;
@@ -609,7 +637,7 @@ public sealed partial class GameSession : Node3D
         {
             slot = Mathf.PosMod(slot - 1 + step, WeaponHandling.LastSlot) + 1;
         }
-        while (m_Client.State.SlotAt(slot).IsEmpty);
+        while (!WeaponHandling.CanHold(m_Client.State, m_Client.Weapons, slot));
         SelectSlot((byte)slot);
     }
 
@@ -635,7 +663,7 @@ public sealed partial class GameSession : Node3D
     {
         PlayerState state = m_Client.State;
         Weapon weapon = m_Client.ActiveWeapon;
-        m_EyeHeight = Mathf.Lerp(m_EyeHeight, state.Height - PlayerState.EyeBelowTop, Approach(18, delta));
+        m_EyeHeight = Mathf.Lerp(m_EyeHeight, state.Height - PlayerState.EyeBelowTop + state.EyeLift, Approach(18, delta));
         m_StepOffset = Mathf.Lerp(m_StepOffset, 0, Approach(14, delta));
         // The view climbs with the recoil, so the crosshair always shows where the next bullet goes. All of the movement comes from the rules.
         var recoil = System.Numerics.Vector2.Lerp(m_RecoilBefore, state.RecoilOffset, alpha);
@@ -647,17 +675,29 @@ public sealed partial class GameSession : Node3D
         // A scope begins with a slight approach while it comes to the eye.
         float aimFov = weapon.CanAim ? weapon.AimFov : NormalFov * 0.88f;
         float fov = state.Zoomed ? weapon.ZoomFov : Mathf.Lerp(NormalFov, aimFov, Mathf.SmoothStep(0, 1, state.AimShare));
+        // Everything turns around the crosshair, so aiming stays honest.
+        m_Drunk = Mathf.MoveToward(m_Drunk, m_Client.Effects.Any(running => running.Effect.View == "drunk") ? 1 : 0, delta * 1.5f);
+        if (m_Drunk > 0)
+        {
+            m_DrunkTime += delta;
+            m_Camera.Rotation += new Vector3(0, 0, m_Drunk * ((Mathf.Sin(m_DrunkTime * 1.7f) * 0.3f) + (Mathf.Sin(m_DrunkTime * 2.9f) * 0.1f)));
+            fov *= 1 + (m_Drunk * 0.16f * Mathf.Sin(m_DrunkTime * 2.3f));
+        }
+
         m_Camera.Fov = Mathf.Lerp(m_Camera.Fov, fov, Approach(28, delta));
         ShowOwnDisguise(WorldView.ToGodot(m_Client.GetRenderPosition(alpha)));
     }
 
     /// <summary>The same as everybody else sees, for the shadow and the legs.</summary>
-    private void ShowOwnBody(float delta, float alpha)
+    private void ShowOwnBody(float delta, float alpha, bool hidden = false)
     {
         PlayerState state = m_Client.State;
         var self = new PlayerSnapshot(
-            m_Client.Session.PlayerId, m_Client.GetRenderPosition(alpha), m_Yaw, m_Pitch, state.Crouching, m_Client.Alive, m_Client.Team, m_Client.Protected, state.Active.Weapon);
-        m_World.ShowSelf(self, m_Client, m_Disguise is null, delta);
+            m_Client.Session.PlayerId, m_Client.GetRenderPosition(alpha), m_Yaw, m_Pitch, state.Crouching, m_Client.Alive, m_Client.Team, m_Client.Protected, state.Active.Weapon)
+        {
+            Shield = ShieldLook.Of(state, m_Client.Weapons),
+        };
+        m_World.ShowSelf(self, m_Client, m_Disguise is null && !hidden, delta);
     }
 
     /// <summary>Whoever looks like an object sees it from behind instead of the own hands.</summary>
@@ -711,7 +751,7 @@ public sealed partial class GameSession : Node3D
             m_Spinning = false;
             m_LastSpin = 0;
             Weapon weapon = m_Client.ActiveWeapon;
-            m_ViewModel.Equip(m_Assets!, weapon, PlayerFigure.SkinFor(m_Client.Content, m_Look, weapon.Id), CreateArms(out string? armsModel), armsModel, sharp: m_Settings.Quality >= 1);
+            m_ViewModel.Equip(m_Assets!, weapon, PlayerFigure.SkinFor(m_Client.Content, m_Look, weapon.Id), CreateArms(m_Look, m_Client.Team, out string? armsModel), armsModel, sharp: m_Settings.Quality >= 1);
             m_World.PrepareViewModel(m_ViewModel);
         }
 
@@ -726,6 +766,8 @@ public sealed partial class GameSession : Node3D
             else if (reloading)
             {
                 Play(m_Handling, steps);
+                // The steps of the hands and the sounds take longer together.
+                m_Handling.PitchScale = m_Client.ActiveWeapon.ReloadSeconds * m_Client.Session.TickRate / Math.Max((ushort)1, state.ReloadTicks);
             }
         }
 
@@ -733,23 +775,31 @@ public sealed partial class GameSession : Node3D
         PlayFireMode(state);
         var turned = new Vector2(Mathf.Wrap(m_Yaw - m_LookBefore.X, -Mathf.Pi, Mathf.Pi), m_Pitch - m_LookBefore.Y);
         m_LookBefore = new Vector2(m_Yaw, m_Pitch);
-        m_ViewModel.Update(new ViewFrame(state, m_Client.ActiveWeapon, m_Client.Session.TickRate, alpha, turned, Hidden: !m_Client.Alive || m_Disguise is not null), delta);
+        if (reloading && m_ViewModel.HandsAreQuiet && m_Handling.Playing)
+        {
+            // A round is still in the chamber, so nobody pulls a handle.
+            m_Handling.Stop();
+        }
+
+        bool hidden = !m_Client.Alive || m_Disguise is not null;
+        ShowOwnShield(state, hidden, delta);
+        m_ViewModel.Update(new ViewFrame(state, m_Client.ActiveWeapon, m_Client.Session.TickRate, alpha, turned, hidden, m_Client.Session.Movement.TacticalReload), delta);
     }
 
-    private Node3D? CreateArms(out string? model)
+    private Node3D? CreateArms(Cosmetics look, byte team, out string? model)
     {
         IReadOnlyList<CharacterInfo> characters = m_Client.Content.Characters;
-        CharacterInfo? character = m_Look.Character < characters.Count ? characters[m_Look.Character] : null;
+        CharacterInfo? character = look.Character < characters.Count ? characters[look.Character] : null;
         model = character?.Arms;
         if (m_Assets!.CreateModel(model) is not Node3D arms)
         {
             return null;
         }
 
-        m_Assets.ApplySkin(arms, PlayerFigure.SkinFor(m_Client.Content, m_Look, character!.Id));
+        m_Assets.ApplySkin(arms, PlayerFigure.SkinFor(m_Client.Content, look, character!.Id));
         foreach (StandardMaterial3D material in ModAssets.OwnMaterials(arms, character.TeamMaterials))
         {
-            material.AlbedoColor = m_Client.Team != 0 ? WorldView.TeamColor(m_Client.Team).Darkened(0.35f) : new Color(0.42f, 0.44f, 0.4f);
+            material.AlbedoColor = team != 0 ? WorldView.TeamColor(team).Darkened(0.35f) : new Color(0.42f, 0.44f, 0.4f);
         }
 
         return arms;
@@ -762,13 +812,13 @@ public sealed partial class GameSession : Node3D
         if (InputOverride is not null)
         {
             (InputButtons buttons, m_Yaw, m_Pitch, m_Slot) = InputOverride(m_Client);
-            return buttons;
+            return m_KillCam is null ? buttons : InputButtons.None;
         }
 
         InputButtons result = m_Tapped;
         m_Tapped = InputButtons.None;
         bool mouse = MouseBelongsToGame();
-        if (!HasControl)
+        if (!HasControl || m_KillCam is not null)
         {
             return InputButtons.None;
         }
@@ -790,32 +840,22 @@ public sealed partial class GameSession : Node3D
         bool own = item.ShooterId == m_Client.Session.PlayerId;
         if (!item.IsHit)
         {
-            // The own shot was already shown at the moment of the click.
-            if (!own && item.Shot.Weapon < m_Client.Weapons.All.Count)
+            // The own shot was already shown at the moment of the click. A replay has shots of its own.
+            if (!own && m_KillCam is null && item.Shot.Weapon < m_Client.Weapons.All.Count)
             {
-                Weapon weapon = m_Client.Weapons[item.Shot.Weapon];
-                ShowHandling(item.ShooterId, weapon);
-                Vector3 muzzle = m_World.MuzzleOf(item.ShooterId) ?? (WorldView.ToGodot(item.Shot.Origin) + new Vector3(0, -0.15f, 0));
-                m_World.ShowMuzzle(muzzle, weapon);
-                if (weapon.IsGrenade)
-                {
-                    m_World.ShowThrow(item.ShooterId);
-                }
-                else
-                {
-                    IReadOnlyList<System.Numerics.Vector3> ends = m_Client.TraceForDisplay(item.Shot, item.ShooterId);
-                    m_World.ShowShot(muzzle, ends, weapon, item.Shot.Seed);
-                }
-
-                PlayShotAt(muzzle, weapon);
+                ShowShotOf(item);
             }
 
             return;
         }
 
         ReceivedHits.Add(item);
-        m_World.ShowHit(item, m_Client.Weapons, m_Client.Session.PlayerId, m_Client.Session.MaxHealth);
-        if (own)
+        if (m_KillCam is null)
+        {
+            m_World.ShowHit(item, m_Client.Weapons, m_Client.Session.PlayerId, m_Client.Session.MaxHealth);
+        }
+
+        if (own && m_KillCam is null)
         {
             m_Hud.ShowHitMarker(item.Killed ? HitKind.Kill : item.Zone == HitZone.Head ? HitKind.Head : item.Armored ? HitKind.Armor : HitKind.Body);
             Play(m_Feedback, item.Killed ? SoundBank.Kill : SoundBank.Hit);
@@ -839,10 +879,30 @@ public sealed partial class GameSession : Node3D
         }
     }
 
+    /// <param name="players">Where everybody is, if it is not what happens right now.</param>
+    private void ShowShotOf(in GameEvent item, IReadOnlyList<PlayerSnapshot>? players = null)
+    {
+        Weapon weapon = m_Client.Weapons[item.Shot.Weapon];
+        ShowHandling(item.ShooterId, weapon);
+        Vector3 muzzle = m_World.MuzzleOf(item.ShooterId) ?? (WorldView.ToGodot(item.Shot.Origin) + new Vector3(0, -0.15f, 0));
+        m_World.ShowMuzzle(muzzle, weapon);
+        if (weapon.IsGrenade)
+        {
+            m_World.ShowThrow(item.ShooterId);
+        }
+        else
+        {
+            m_World.ShowShot(muzzle, m_Client.TraceForDisplay(item.Shot, item.ShooterId, players), weapon, item.Shot.Seed);
+        }
+
+        PlayShotAt(muzzle, weapon);
+    }
+
     private void ShowOwnShot(in Shot shot)
     {
         Weapon weapon = m_Client.Weapons[shot.Weapon];
         m_ViewModel.Shoot(weapon);
+        m_OwnShield.Strike(weapon);
         m_Roll = Mathf.Clamp(m_Roll + (((GD.Randf() * 2) - 1) * weapon.RecoilAt(1).Length() * 0.22f), -0.025f, 0.025f);
         Play(m_OwnShots[m_NextOwnShot], SoundOf(weapon));
         m_NextOwnShot = (m_NextOwnShot + 1) % m_OwnShots.Length;
@@ -864,7 +924,7 @@ public sealed partial class GameSession : Node3D
             m_Loose.Eject(model, weapon.CaseKind, OwnVelocity);
         }
 
-        IReadOnlyList<System.Numerics.Vector3> ends = m_Client.TraceForDisplay(shot, m_Client.Session.PlayerId);
+        IReadOnlyList<TraceResult> ends = m_Client.TraceForDisplay(shot, m_Client.Session.PlayerId);
         m_World.ShowShot(muzzle, ends, weapon, shot.Seed);
     }
 
@@ -977,6 +1037,7 @@ public sealed partial class GameSession : Node3D
         m_Spinning = spinning;
         if (state.ReloadTicks == 0 && m_Assets!.SoundOf(m_Client.ActiveWeapon, spinning ? "spin_up" : "spin_down") is AudioStream motor)
         {
+            m_Handling.PitchScale = 1;
             Play(m_Handling, motor);
         }
     }

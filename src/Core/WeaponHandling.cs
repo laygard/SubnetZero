@@ -58,7 +58,8 @@ public static class WeaponHandling
         state.Primary = Full(weapons, weapons.Fitting(primary, 1));
         state.Secondary = Full(weapons, weapons.Fitting(secondary, 2));
         state.Melee = Full(weapons, weapons.Fitting(melee, 3));
-        state.ActiveSlot = 1;
+        HoldBest(ref state, weapons);
+        state.ShieldRaised = ShieldHandling.Of(state, weapons) is null ? 0 : 1;
     }
 
     /// <summary>Takes away everything except the weapon for close combat.</summary>
@@ -72,6 +73,7 @@ public static class WeaponHandling
         state.Melee = Full(weapons, weapons.Fitting(byte.MaxValue, 3));
         Hold(ref state, 3);
         (state.Zoomed, state.AimShare) = (false, 0);
+        (state.ShieldRaised, state.ShieldLowered) = (0, false);
     }
 
     /// <summary>
@@ -90,7 +92,15 @@ public static class WeaponHandling
         {
             WeaponSlot before = state.SlotAt(weapon.Slot);
             SlotOf(ref state, weapon.Slot) = content ?? Full(weapons, number);
-            Hold(ref state, (byte)weapon.Slot);
+            if (ShieldHandling.Of(state, weapons) is null)
+            {
+                Hold(ref state, (byte)weapon.Slot);
+            }
+            else
+            {
+                HoldBest(ref state, weapons);
+            }
+
             return before;
         }
 
@@ -140,13 +150,13 @@ public static class WeaponHandling
     }
 
     /// <summary>Removes a weapon and takes the next best one into the hands.</summary>
-    public static WeaponSlot Take(ref PlayerState state, int slot)
+    public static WeaponSlot Take(ref PlayerState state, WeaponCatalog weapons, int slot)
     {
         WeaponSlot content = state.SlotAt(slot);
         SlotOf(ref state, slot) = WeaponSlot.None;
         if (state.ActiveSlot == slot)
         {
-            HoldBest(ref state);
+            HoldBest(ref state, weapons);
         }
 
         return content;
@@ -167,7 +177,17 @@ public static class WeaponHandling
         state.ReloadTicks = 0;
     }
 
-    private static void HoldBest(ref PlayerState state) => Hold(ref state, (byte)(!state.Primary.IsEmpty ? 1 : !state.Secondary.IsEmpty ? 2 : 3));
+    private static void HoldBest(ref PlayerState state, WeaponCatalog weapons)
+    {
+        // A shield is only a weapon if there is nothing else to shoot with.
+        bool shield = ShieldHandling.Of(state, weapons) is not null;
+        byte best = !state.Primary.IsEmpty && !shield ? (byte)1 : CanHold(state, weapons, 2) ? (byte)2 : shield ? (byte)1 : (byte)3;
+        Hold(ref state, best);
+    }
+
+    /// <summary>False for an empty slot, and beside a shield for everything that needs both hands.</summary>
+    public static bool CanHold(in PlayerState state, WeaponCatalog weapons, int slot) =>
+        !state.SlotAt(slot).IsEmpty && (ShieldHandling.Of(state, weapons) is null || ShieldHandling.FitsBeside(weapons[state.SlotAt(slot).Weapon]));
 
     private static void Hold(ref PlayerState state, byte slot)
     {
@@ -192,7 +212,7 @@ public static class WeaponHandling
         {
             // The last grenade of this kind is gone.
             SlotOf(ref state, state.ActiveSlot) = WeaponSlot.None;
-            HoldBest(ref state);
+            HoldBest(ref state, weapons);
         }
 
         if (state.CooldownTicks == 0 && !state.Melee.IsEmpty && state.Melee.Magazine == 0 && weapons[state.Melee.Weapon].IsThrown)
@@ -205,7 +225,7 @@ public static class WeaponHandling
             }
         }
 
-        if (input.Slot is >= 1 and <= LastSlot && input.Slot != state.ActiveSlot && !state.SlotAt(input.Slot).IsEmpty)
+        if (input.Slot is >= 1 and <= LastSlot && input.Slot != state.ActiveSlot && CanHold(state, weapons, input.Slot))
         {
             state.ActiveSlot = input.Slot;
             state.CooldownTicks = (ushort)MathF.Ceiling(SwitchSeconds * tickRate);
@@ -216,9 +236,17 @@ public static class WeaponHandling
             state.SpinTicks = 0;
         }
 
+        ShieldHandling.Step(ref state, input, weapons, tickRate);
         ref WeaponSlot slot = ref SlotOf(ref state, state.ActiveSlot);
         Weapon weapon = weapons[slot.Weapon];
-        UpdateReload(ref state, ref slot, weapon, input, tickRate);
+        if (state.Effects.SingleShot && HasMagazine(weapon) && slot.Magazine > 1)
+        {
+            // Nothing is lost, the rest only has to be loaded again.
+            slot.Reserve = (short)Math.Min(short.MaxValue, slot.Reserve + slot.Magazine - 1);
+            slot.Magazine = 1;
+        }
+
+        UpdateReload(ref state, ref slot, weapon, input, tickRate, movement.TacticalReload);
         UpdateAim(ref state, weapon, input, tickRate);
         Recoil.Step(ref state, weapon, tickRate);
         bool changesMode = input.Buttons.HasFlag(InputButtons.FireMode);
@@ -261,7 +289,7 @@ public static class WeaponHandling
         Vector2 recoil = state.RecoilOffset;
         var shot = new Shot(
             slot.Weapon, state.EyePosition, input.Yaw + recoil.X, Math.Clamp(input.Pitch + recoil.Y, -PlayerInput.MaxPitch, PlayerInput.MaxPitch),
-            SpreadOf(state, weapon, movement), (input.Sequence * 2654435761u) ^ 0x5A5A5A5A);
+            SpreadOf(state, weapon, movement) * ShieldHandling.SpreadFactor(state, weapons), (input.Sequence * 2654435761u) ^ 0x5A5A5A5A);
         state.BurstLeft = (byte)((state.BurstLeft > 0 ? state.BurstLeft : mode == FireMode.Burst ? weapon.Burst : 1) - 1);
         state.CooldownTicks = (ushort)(state.BurstLeft > 0 ? weapon.BurstIntervalTicks(tickRate) : weapon.FireIntervalTicks(tickRate));
         Recoil.Kick(ref state, weapon, shot.Seed, mode == FireMode.Automatic || state.BurstLeft > 0, tickRate);
@@ -303,31 +331,52 @@ public static class WeaponHandling
             }
         }
 
+        if (weapon.Magazine > 0 && !weapon.IsThrown && !weapon.IsGrenade)
+        {
+            degrees += state.Effects.Spread;
+        }
+
         return MathF.Max(0, degrees) * MathF.PI / 180f;
     }
 
     public static float SpeedFactor(in PlayerState state, WeaponCatalog weapons)
     {
         Weapon weapon = weapons[state.Active.Weapon];
-        return weapon.SpeedFactor * (state.Zoomed ? weapon.ZoomSpeedFactor : weapon.CanAim ? 1 - (state.AimShare * (1 - weapon.AimSpeedFactor)) : 1);
+        return weapon.SpeedFactor * ShieldHandling.SpeedFactor(state, weapons) * (state.Zoomed ? weapon.ZoomSpeedFactor : weapon.CanAim ? 1 - (state.AimShare * (1 - weapon.AimSpeedFactor)) : 1);
     }
 
     /// <summary>Raises the weapon to the eye and lowers it again. A scope can only be used when it is there.</summary>
     private static void UpdateAim(ref PlayerState state, Weapon weapon, in PlayerInput input, int tickRate)
     {
-        bool wanted = (weapon.HasZoom || weapon.CanAim) && input.Buttons.HasFlag(InputButtons.Zoom) && state.ReloadTicks == 0;
+        bool wanted = (weapon.HasZoom || weapon.CanAim) && input.Buttons.HasFlag(InputButtons.Zoom) && state.ReloadTicks == 0 && state.ShieldRaised <= 0;
         float step = 1 / MathF.Max(1, weapon.AimSeconds * tickRate);
         state.AimShare = Math.Clamp(state.AimShare + (wanted ? step : -step), 0, 1);
         state.Zoomed = weapon.HasZoom && wanted && state.AimShare >= 1;
     }
 
-    private static void UpdateReload(ref PlayerState state, ref WeaponSlot slot, Weapon weapon, in PlayerInput input, int tickRate)
+    /// <summary>How long a weapon with these rounds left takes. <paramref name="tactical"/>: <see cref="MovementSettings.TacticalReload"/>.</summary>
+    public static int ReloadTicksOf(Weapon weapon, int left, float tactical, int tickRate) =>
+        (int)MathF.Ceiling(weapon.ReloadSeconds * (tactical > 0 && left == 0 && DropsMagazine(weapon) ? 1 + tactical : 1) * tickRate);
+
+    /// <summary>Whatever takes single rounds keeps those that are still inside.</summary>
+    private static bool DropsMagazine(Weapon weapon) => weapon.ReloadStyle is ReloadStyle.Magazine or ReloadStyle.Belt;
+
+    private static bool HasMagazine(Weapon weapon) => weapon.Magazine > 1 && !weapon.IsThrown && !weapon.IsGrenade;
+
+    private static void UpdateReload(ref PlayerState state, ref WeaponSlot slot, Weapon weapon, in PlayerInput input, int tickRate, float tactical)
     {
+        int size = state.Effects.SingleShot && HasMagazine(weapon) ? 1 : weapon.Magazine;
+        bool loses = tactical > 0 && DropsMagazine(weapon);
         if (state.ReloadTicks > 0)
         {
             if (--state.ReloadTicks == 0)
             {
-                short amount = (short)Math.Min(weapon.Magazine - slot.Magazine, slot.Reserve);
+                if (loses)
+                {
+                    slot.Magazine = 0;
+                }
+
+                short amount = (short)Math.Min(size - slot.Magazine, slot.Reserve);
                 slot.Magazine += amount;
                 slot.Reserve -= amount;
             }
@@ -336,9 +385,10 @@ public static class WeaponHandling
         }
 
         bool wanted = input.Buttons.HasFlag(InputButtons.Reload) || slot.Magazine == 0;
-        if (wanted && state.CooldownTicks == 0 && slot.Magazine < weapon.Magazine && slot.Reserve > 0)
+        if (wanted && state.CooldownTicks == 0 && slot.Magazine < size && slot.Reserve > (loses ? slot.Magazine : 0))
         {
-            state.ReloadTicks = (ushort)MathF.Ceiling(weapon.ReloadSeconds * tickRate);
+            // A last magazine with fewer rounds than the one in the weapon stays in the pouch.
+            state.ReloadTicks = (ushort)ReloadTicksOf(weapon, slot.Magazine, tactical, tickRate);
         }
     }
 
@@ -364,5 +414,5 @@ public static class WeaponHandling
     }
 
     private static WeaponSlot Full(WeaponCatalog weapons, byte number) =>
-        new(number, (short)weapons[number].Magazine, (short)weapons[number].Reserve);
+        new(number, (short)weapons[number].Magazine, weapons[number].FullReserve);
 }

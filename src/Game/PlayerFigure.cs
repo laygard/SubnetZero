@@ -58,10 +58,16 @@ public sealed partial class PlayerFigure : Node3D
     private Node3D? m_Placeholder;
     private Node3D? m_Object;
     private DisguiseMessage? m_Disguise;
+    private const float GrowSpeed = 7;
+
+    private float m_Size = 1;
+    private IReadOnlyList<WornMessage> m_Worn = [];
+    private readonly List<Node3D> m_WornModels = [];
     private AnimationPlayer? m_Legs;
     private AnimationPlayer? m_Upper;
     private AimModifier? m_Aim;
     private BlowModifier? m_Blow;
+    private FigureHold? m_Hold;
     private List<StandardMaterial3D> m_TeamMaterials = [];
     private Cosmetics? m_Cosmetics;
     private int m_Weapon = -1;
@@ -81,6 +87,9 @@ public sealed partial class PlayerFigure : Node3D
     /// <summary>The weapon in the hands, null while there is none.</summary>
     public WeaponModel? HeldWeapon => m_Hand.GetChildCount() > 0 ? m_Hand.GetChild(m_Hand.GetChildCount() - 1) as WeaponModel : null;
 
+    /// <summary>Holds the weapon, null for characters without a skeleton.</summary>
+    public FigureHold? Hold => m_Hold;
+
     /// <summary>A foot touches the ground.</summary>
     public event Action<PlayerFigure>? Stepped;
 
@@ -98,7 +107,17 @@ public sealed partial class PlayerFigure : Node3D
     public Vector3 NextMuzzle() => HeldWeapon is { } weapon && weapon.IsInsideTree() ? weapon.ToGlobal(weapon.NextMuzzle()) : GlobalPosition + new Vector3(0, 1.4f, 0);
 
     /// <summary>A stab or a blow with the weapon in the hand.</summary>
-    public void ShowBlow(Weapon weapon) => m_Blow?.Start(weapon.Swing, 60 / weapon.FireRateRpm);
+    public void ShowBlow(Weapon weapon)
+    {
+        if (weapon.Shield is null)
+        {
+            m_Blow?.Start(weapon.Swing, 60 / weapon.FireRateRpm);
+        }
+        else
+        {
+            m_Shield?.Strike();
+        }
+    }
 
     /// <summary>The body jerks for a moment.</summary>
     public void ShowHurt() => m_Flinch = 1;
@@ -113,7 +132,7 @@ public sealed partial class PlayerFigure : Node3D
         }
     }
 
-    public void Show(in PlayerSnapshot player, WeaponCatalog weapons, Cosmetics cosmetics, DisguiseMessage? disguise, string name, bool friend, float delta)
+    public void Show(in PlayerSnapshot player, WeaponCatalog weapons, Cosmetics cosmetics, DisguiseMessage? disguise, string name, bool friend, float delta, float size = 1)
     {
         if (!player.Alive)
         {
@@ -131,6 +150,7 @@ public sealed partial class PlayerFigure : Node3D
             m_Weapon = -1;
             BuildModel(cosmetics);
             ApplyRole();
+            PutOn();
         }
 
         ShowDisguise(disguise);
@@ -145,6 +165,9 @@ public sealed partial class PlayerFigure : Node3D
         IsLow = player.Crouching;
         Position = position;
         Rotation = new Vector3(0, player.Yaw, 0);
+        // Growing and shrinking takes a moment. A disguise has its own size.
+        m_Size = disguise is null ? Mathf.Lerp(m_Size, size, 1 - Mathf.Exp(-GrowSpeed * delta)) : 1;
+        Scale = Vector3.One * (Mathf.Abs(m_Size - 1) < 0.005f ? 1 : m_Size);
         UpdateVelocity(position, delta);
         m_LastPosition = position;
         if (m_Weapon != player.Weapon && player.Weapon < weapons.All.Count)
@@ -156,10 +179,21 @@ public sealed partial class PlayerFigure : Node3D
             }
 
             Weapon weapon = weapons[player.Weapon];
-            m_Hand.AddChild(new WeaponModel(m_Assets, weapon, SkinFor(m_Assets.Content, cosmetics, weapon.Id)));
+            if (weapon.Shield is null)
+            {
+                var held = new WeaponModel(m_Assets, weapon, SkinFor(m_Assets.Content, cosmetics, weapon.Id));
+                m_Hand.AddChild(held);
+                m_Hold?.Equip(m_Assets, weapon, held);
+            }
+            else
+            {
+                m_Hold?.Equip(m_Assets, weapon, null);
+            }
+
             ApplyRole();
         }
 
+        ShowShield(player, weapons, delta);
         Animate(player, m_Weapon >= 0 ? weapons[(byte)m_Weapon].Slot : 0, delta);
 
         // Golden ratio steps give well distinguishable colors for any number of players.
@@ -174,6 +208,57 @@ public sealed partial class PlayerFigure : Node3D
         m_Name.Text = name;
         // Enemy names would give away hiding places.
         m_Name.Visible = friend && m_Role == FigureRole.Other;
+    }
+
+    /// <summary>Things that scripts put on the body. Without a figure below it they would float in the air, so a disguise hides them.</summary>
+    /// <param name="things">A new list after each change.</param>
+    public void Wear(IReadOnlyList<WornMessage> things)
+    {
+        if (!ReferenceEquals(things, m_Worn) && !(things.Count == 0 && m_Worn.Count == 0))
+        {
+            m_Worn = things;
+            PutOn();
+        }
+
+        m_WornModels.ForEach(model => model.Visible = !IsDisguised);
+    }
+
+    private void PutOn()
+    {
+        m_WornModels.ForEach(model => model.QueueFree());
+        m_WornModels.Clear();
+        Skeleton3D? skeleton = m_Model is null ? null : ModAssets.FindAll<Skeleton3D>(m_Model).FirstOrDefault();
+        foreach (WornMessage thing in m_Worn)
+        {
+            if (m_Assets.CreateModel(thing.Model) is not Node3D model)
+            {
+                continue;
+            }
+
+            FlagCloth.Dress(model, thing.Color);
+            Vector3 offset = WorldView.ToGodot(thing.Position);
+            int bone = skeleton?.FindBone(thing.Bone) ?? -1;
+            if (skeleton is null || bone < 0)
+            {
+                model.Position = offset + new Vector3(0, PlayerState.StandingHeight * 0.7f, 0);
+                AddChild(model);
+                m_WornModels.Add(model);
+                continue;
+            }
+
+            var attachment = new BoneAttachment3D { BoneName = thing.Bone };
+            skeleton.AddChild(attachment);
+            // As for the weapon: seen from the bone the model stands upright and looks forward.
+            Basis upright = skeleton.GetBoneGlobalRest(bone).Basis.Orthonormalized().Inverse();
+            model.Transform = new Transform3D(upright, upright * offset);
+            attachment.AddChild(model);
+            m_WornModels.Add(attachment);
+        }
+
+        if (m_WornModels.Count > 0)
+        {
+            ApplyRole();
+        }
     }
 
     /// <summary>An object takes the place of the body and turns with the player.</summary>
@@ -220,7 +305,7 @@ public sealed partial class PlayerFigure : Node3D
         m_Model?.QueueFree();
         m_Placeholder?.QueueFree();
         m_Stains.Clear();
-        (m_Model, m_Placeholder, m_Legs, m_Upper, m_Aim, m_Blow) = (null, null, null, null, null, null);
+        (m_Model, m_Placeholder, m_Legs, m_Upper, m_Aim, m_Blow, m_Hold) = (null, null, null, null, null, null, null);
         IReadOnlyList<CharacterInfo> characters = m_Assets.Content.Characters;
         CharacterInfo? character = cosmetics.Character < characters.Count ? characters[cosmetics.Character] : characters.FirstOrDefault();
         m_Model = m_Assets.CreateModel(character?.Model, SplitAnimations);
@@ -241,6 +326,11 @@ public sealed partial class PlayerFigure : Node3D
         skeleton.AddChild(m_Aim);
         m_Blow = new BlowModifier();
         skeleton.AddChild(m_Blow);
+        // Last, because the hands have to find the weapon wherever the others have moved it.
+        m_Hold = new FigureHold();
+        skeleton.AddChild(m_Hold);
+        m_ShieldArms = new ShieldModifier { Figure = this };
+        skeleton.AddChild(m_ShieldArms);
         int bone = skeleton.FindBone("weapon");
         if (bone < 0)
         {
@@ -306,7 +396,7 @@ public sealed partial class PlayerFigure : Node3D
 
     private void Animate(in PlayerSnapshot player, int slot, float delta)
     {
-        bool longWeapon = slot == 1;
+        bool longWeapon = slot == 1 && m_Shield is null;
         if (m_Placeholder is not null)
         {
             float height = player.Crouching ? PlayerState.CrouchingHeight : PlayerState.StandingHeight;
@@ -319,6 +409,12 @@ public sealed partial class PlayerFigure : Node3D
         {
             m_Aim.Pitch = player.Pitch;
             m_Aim.Flinch = m_Flinch;
+        }
+
+        if (m_Hold is not null)
+        {
+            m_Hold.Reloading = player.Reloading;
+            m_Hold.Active = m_ThrowFor <= 0 && m_Role != FigureRole.Legs;
         }
 
         m_Flinch = Mathf.Max(0, m_Flinch - (delta / FlinchSeconds));
@@ -407,12 +503,19 @@ public sealed partial class PlayerFigure : Node3D
     {
         Lives = false;
         ShowDisguise(null);
+        Wear([]);
         Visible = true;
         m_Name.Visible = false;
         m_Hand.Visible = keepsWeapon;
+        LayShieldDown(keepsWeapon);
         if (m_Aim is not null)
         {
             m_Aim.Active = false;
+        }
+
+        if (m_Hold is not null)
+        {
+            m_Hold.Active = false;
         }
 
         string clip = m_Deaths[(int)style];
@@ -507,6 +610,7 @@ public sealed partial class PlayerFigure : Node3D
         else
         {
             m_Hand.Visible = false;
+            m_Shield?.Hide();
             if (m_Aim is not null)
             {
                 m_Aim.OnlyLegs = true;

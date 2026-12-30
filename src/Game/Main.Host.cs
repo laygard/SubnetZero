@@ -187,9 +187,9 @@ public sealed partial class Main
     }
 
     /// <summary>What belongs to the player, and what is only for fun. All other common rules are technical.</summary>
-    private static readonly string[] m_PlayerRules = ["max_health", "headshot_only", "respawn_time", "spawn_protection", "fall_damage", "speed", "jump"];
+    private static readonly string[] m_PlayerRules = ["max_health", "headshot_only", "tactical_reload", "respawn_time", "kill_cam", "kill_cam_time", "spawn_protection", "fall_damage", "speed", "jump"];
 
-    private static readonly string[] m_FunRules = ["time_of_day", "gravity", "gravity_change", "traps", "animals"];
+    private static readonly string[] m_FunRules = ["time_of_day", "gravity", "gravity_change", "traps", "power_ups", "power_up_time", "funny_hits", "funny_hits_damage", "funny_hits_time", "animals"];
 
     /// <summary>The rules of the mode itself, and complete sets of rules.</summary>
     private void ShowRules() => OpenRules("rules.tab_mode", () =>
@@ -227,7 +227,7 @@ public sealed partial class Main
     ]);
 
     private List<MenuItem> CommonRuleItems(Func<string, bool> wanted) =>
-        CommonRules.All.Where(rule => rule.Id != FriendlyFire && wanted(rule.Id)).Select(rule => RuleItem(rule, ChangedRules().Values)).ToList();
+        m_Content!.Modes[m_Settings.HostMode].CommonSettings.Where(rule => rule.Id != FriendlyFire && wanted(rule.Id)).Select(rule => RuleItem(rule, ChangedRules().Values)).ToList();
 
     private void OpenRules(string tab, Func<IReadOnlyList<MenuItem>> build)
     {
@@ -351,7 +351,9 @@ public sealed partial class Main
     }
 
     /// <summary>Close combat and special weapons share one digit of the menu.</summary>
-    private static bool IsIn(Weapon weapon, WeaponClass weaponClass) => weapon.Class == weaponClass || (weaponClass == WeaponClass.Melee && weapon.Class == WeaponClass.Special);
+    private static bool IsIn(Weapon weapon, WeaponClass weaponClass) =>
+        // The menu for close combat is full, and a shield takes the place of a large weapon.
+        weapon.Shield is not null ? weaponClass == WeaponClass.MachineGun : weapon.Class == weaponClass || (weaponClass == WeaponClass.Melee && weapon.Class == WeaponClass.Special);
 
     /// <summary>Which weapons are used and how well they hit. Only for the host.</summary>
     private void ShowStatistics() => OpenMenu(new MenuPage(

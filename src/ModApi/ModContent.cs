@@ -91,6 +91,9 @@ public sealed record GameModeInfo
     /// <summary>Whether kills stay a secret while the match runs: no messages, no numbers in the list of players.</summary>
     public bool Secret { get; init; }
 
+    /// <summary>Where the replay of a death may be shown. Null if it follows from the other rules, and the host may allow more.</summary>
+    public KillCamUse? KillCam { get; init; }
+
     /// <summary>False if the script lays down bodies of its own. Otherwise fallen players stay on the ground for a while, only as decoration.</summary>
     public bool Corpses { get; init; } = true;
 
@@ -107,6 +110,21 @@ public sealed record GameModeInfo
     public bool PartyWeapons { get; init; } = true;
 
     public IReadOnlyList<SettingInfo> Settings { get; init; } = [];
+
+    /// <summary>Common rules that have another standard in this mode. The host can still change them.</summary>
+    public IReadOnlyDictionary<string, double> Rules { get; init; } = new Dictionary<string, double>();
+
+    /// <summary>The rules that exist in every mode, with the standards of this one.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<SettingInfo> CommonSettings =>
+        [.. CommonRules.All.Select(rule => Rules.TryGetValue(rule.Id, out double standard) ? rule with { Default = standard } : rule)];
+
+    /// <summary>The settings of the host, completed with the standards of this mode.</summary>
+    public GameSettings Complete(GameSettings settings)
+    {
+        Dictionary<string, double> own = Rules.Where(rule => CommonRules.IsStandard(settings, rule.Key)).ToDictionary();
+        return own.Count == 0 ? settings : CommonRules.Apply(settings, own);
+    }
 
     public required string Script { get; init; }
 
@@ -621,7 +639,12 @@ public sealed class ModContent
                 throw new ModException($"{mode.Id}: the name '{twice}' already belongs to a rule of the game");
             }
 
-            SettingInfo? wrong = mode.Settings.FirstOrDefault(setting => !(setting.Min <= setting.Default && setting.Default <= setting.Max));
+            if (mode.Rules.Keys.FirstOrDefault(id => CommonRules.All.All(rule => rule.Id != id)) is string unknown)
+            {
+                throw new ModException($"{mode.Id}: the rule '{unknown}' does not exist");
+            }
+
+            SettingInfo? wrong = mode.Settings.Concat(mode.CommonSettings).FirstOrDefault(setting => !(setting.Min <= setting.Default && setting.Default <= setting.Max));
             if (wrong is not null)
             {
                 throw new ModException($"{mode.Id}: the default of '{wrong.Id}' is outside of its limits");

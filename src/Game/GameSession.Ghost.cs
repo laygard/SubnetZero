@@ -121,7 +121,7 @@ public sealed partial class GameSession
             {
                 if (target.PlayerId == m_Watched)
                 {
-                    float height = (target.Crouching ? PlayerState.CrouchingHeight : PlayerState.StandingHeight) - PlayerState.EyeBelowTop;
+                    float height = (target.Crouching ? PlayerState.CrouchingHeight : PlayerState.StandingHeight) * Mathf.Min(1, m_Client.GetSize(target.PlayerId)) - PlayerState.EyeBelowTop;
                     m_Camera.Position = WorldView.ToGodot(target.Position) + new Vector3(0, height, 0);
                     m_Camera.Rotation = new Vector3(target.Pitch, target.Yaw, 0);
                     m_Camera.Fov = NormalFov;

@@ -65,10 +65,15 @@ Stand der Liste des Besitzers. **Ursache** ist im Code geprüft.
 | Stärke der Bots wirkte verdreht | Behoben: gilt jetzt sofort, auch für Bots im laufenden Spiel | Bots |
 | Bots Hardcore | Gebaut | Bots |
 | Nur Kopftreffer | Gebaut: Regel und Voreinstellung | Regeln |
+| Taktisches Nachladen | Gebaut: Regel, normal aus | Regeln |
 | Nacht für jede Map | Gebaut: Regel „Tageszeit“ und Voreinstellung | Regeln |
 | King of the Hill, fest und wandernd | Gebaut | Regeln |
 | Granatwerfer flacher und mit mehreren Granaten | Gebaut | Waffen |
 | Blut bis extrem | Gebaut | Grafik |
 | Hülsen bleiben liegen | Gebaut, Dauer einstellbar | Grafik |
-| Capture the Flag, Power-ups, Kill-Cam, Nachladeanimationen, Schild | Offen, für 0.13.0 | – |
+| Capture the Flag | Gebaut | Regeln |
+| Power-ups und Flüche | Gebaut: Regel „Power-ups und Flüche“ und Voreinstellung | Regeln |
+| Verrückte Treffer: wenig Schaden, lustige Effekte | Gebaut: Regel und Voreinstellung | Regeln |
+| Kill-Cam und Schild | Gebaut | Regeln |
+| Nachladeanimationen, Haltung, taktisches Nachladen | Gebaut | Waffen |
 | Steigendes Wasser, zerstörbare Wände, Fahrzeuge | Offen, später | – |

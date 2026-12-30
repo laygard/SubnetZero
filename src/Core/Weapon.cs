@@ -126,6 +126,12 @@ public sealed record Weapon
 
     public BurnInfo? Burn { get; init; }
 
+    /// <summary>Only for shields. They are in slot 1, and the weapon itself is a blow with them.</summary>
+    public ShieldInfo? Shield { get; init; }
+
+    /// <summary>Weapons of slot 2 and 3 that need both hands cannot be used together with a shield.</summary>
+    public bool TwoHanded { get; init; }
+
     /// <summary>The trigger has to be held this long before the first shot.</summary>
     public float SpinUpSeconds { get; init; }
 
@@ -233,7 +239,7 @@ public sealed record Weapon
 
     /// <summary>Aims over its sights. Weapons with a scope use <see cref="HasZoom"/>.</summary>
     [JsonIgnore]
-    public bool CanAim => !HasZoom && !IsGrenade && Slot != 3 && Aim?.Enabled != false;
+    public bool CanAim => !HasZoom && !IsGrenade && Shield is null && Slot != 3 && Aim?.Enabled != false;
 
     [JsonIgnore]
     public float AimFov => Aim?.Fov ?? WeaponDefaults.AimFov(Class);
@@ -271,6 +277,10 @@ public sealed record Weapon
 
     [JsonIgnore]
     public float FlashSize => Flash ?? WeaponDefaults.Flash(this);
+
+    /// <summary>What a new one has besides the magazine. For a shield it is what the glass endures.</summary>
+    [JsonIgnore]
+    public short FullReserve => (short)(Shield?.WindowHealth ?? Reserve);
 
     public int FireIntervalTicks(int tickRate) => Ticks(FireRateRpm, tickRate);
 
@@ -399,6 +409,7 @@ public sealed class WeaponCatalog
             bool valid = weapon is { Slot: >= 1 and <= 4, HeadMultiplier: > 0, DamageKeptPer25m: > 0 and <= 1, SpeedFactor: > 0, MenuPosition: >= 1, Damage: >= 0, ArmorPenetration: >= 0 and <= 1, Price: >= 0, Pellets: >= 1 and <= 32, Burst: >= 1 and <= 20, BurstRpm: > 0, FireRateRpm: > 0, Range: > 0, Magazine: >= 0, Reserve: >= 0 }
                 && weapon is { SpinUpSeconds: >= 0 and <= 10 } && weapon.Projectile is null or { Speed: > 0 and <= 200, Radius: >= 0 and <= 50 } && weapon.Burn is null or { DamagePerSecond: >= 0, Seconds: >= 0 and <= 60 }
                 && weapon.Grenade is null or { Radius: >= 0 and <= 100, FuseSeconds: >= 0, DurationSeconds: >= 0 and <= 300 }
+                && weapon.Shield is null or { IsValid: true } && (weapon.Shield is null || weapon is { Slot: 1, Magazine: 0, Projectile: null, Grenade: null })
                 && weapon.Side is null or "attackers" or "defenders"
                 && weapon is { RecoilRecoveryPerSecond: > 0 and <= 100, RecoilHoldSeconds: null or (>= 0 and <= 5), RecoilRandom: null or (>= 0 and <= 2), BloomPerShot: null or (>= 0 and <= 10), BloomMax: null or (>= 0 and <= 20), Flash: null or (>= 0 and <= 5) }
                 && weapon.Aim is null or { Fov: null or (>= 10 and <= 90), SpreadFactor: null or (>= 0 and <= 1), SpeedFactor: null or (> 0 and <= 1), Seconds: null or (>= 0 and <= 2), Sight: null or { Length: 3 }, Eye: null or (>= 0.03f and <= 1) }

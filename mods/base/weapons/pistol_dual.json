@@ -4,6 +4,7 @@
   "model": "assets/weapons/pistol_dual.glb",
   "class": "pistol",
   "slot": 2,
+  "twoHanded": true,
   "menuPosition": 4,
   "price": 500,
   "armorPenetration": 0.52,

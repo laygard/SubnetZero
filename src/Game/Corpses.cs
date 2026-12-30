@@ -21,6 +21,7 @@ public sealed partial class Corpses : Node3D
     private const float RevealSeconds = 0.35f;
 
     private readonly List<Corpse> m_Bodies = [];
+    private HashSet<Corpse> m_BeforeReplay = [];
 
     /// <summary>A body hits the ground, and its middle comes to rest there.</summary>
     public event Action<Vector3>? Landed;
@@ -45,6 +46,29 @@ public sealed partial class Corpses : Node3D
 
     /// <summary>Whether somebody falls at a place right now who will vanish afterwards.</summary>
     public bool FallsAt(Vector3 position) => m_Bodies.Any(body => body.Vanishes && new Vector2(body.Start.X - position.X, body.Start.Z - position.Z).Length() < 0.8f);
+
+    /// <summary>Whoever has fallen in the last seconds gets out of sight, because the replay shows how that happens.</summary>
+    public void BeginReplay(float seconds)
+    {
+        m_BeforeReplay = [.. m_Bodies];
+        foreach (Corpse body in m_Bodies.Where(body => body.Age < seconds))
+        {
+            body.Figure.Visible = false;
+        }
+    }
+
+    /// <summary>Those of the replay vanish, the real ones are back.</summary>
+    public void EndReplay()
+    {
+        foreach (Corpse body in m_Bodies.Where(body => !m_BeforeReplay.Contains(body)).ToList())
+        {
+            body.Figure.QueueFree();
+            m_Bodies.Remove(body);
+        }
+
+        m_Bodies.ForEach(body => body.Figure.Visible = true);
+        m_BeforeReplay = [];
+    }
 
     public void Clear()
     {

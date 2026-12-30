@@ -15,6 +15,7 @@ public sealed partial class GameServer
     private const int PathsPerTick = 2;
     private const float ViewMeters = 90;
     private const float FeelMeters = 2.5f;
+    private const double BotShieldShare = 0.08;
 
     private static readonly string[] m_BotNames =
     [
@@ -67,7 +68,7 @@ public sealed partial class GameServer
         var bot = new Session(this, endPoint, 0, Protocol.RandomId(), NextPlayerId(), UniqueName(name))
         {
             Team = m_Mode.HasTeams ? SmallerTeam() : (byte)0,
-            Brain = new BotBrain(m_Grid, m_Map, m_Weapons, BotSkill.For(Settings.BotSkill, number), m_Random.Next(1, 10000)) { HeadsOnly = Settings.HeadshotOnly },
+            Brain = new BotBrain(m_Grid, m_Map, m_Weapons, BotSkill.For(Settings.BotSkill, number), m_Random.Next(1, 10000)) { HeadsOnly = Settings.HeadshotOnly, SavesRounds = Settings.TacticalReload },
             BotNumber = number,
         };
         m_Sessions[endPoint] = bot;
@@ -83,6 +84,9 @@ public sealed partial class GameServer
     private byte RandomWeapon(int slot)
     {
         List<Weapon> choice = m_Weapons.All.Where(weapon => weapon.Slot == slot && !weapon.IsThrown && !(weapon.Party && !m_Mode.PartyWeapons) && !m_Banned.Contains(m_Weapons.NumberOf(weapon.Id))).ToList();
+        List<Weapon> shields = choice.Where(weapon => weapon.Shield is not null).ToList();
+        // Always there, but never a whole team with shields.
+        choice = shields.Count == choice.Count || (shields.Count > 0 && m_Random.NextDouble() < BotShieldShare) ? shields : choice.Except(shields).ToList();
         return choice.Count == 0 ? byte.MaxValue : m_Weapons.NumberOf(choice[m_Random.Next(choice.Count)].Id);
     }
 
@@ -100,7 +104,7 @@ public sealed partial class GameServer
         {
             // Every tick another one begins, so that all get their turn.
             Session bot = bots[(i + (int)(Tick % (uint)bots.Count)) % bots.Count];
-            if (!bot.Alive || m_Phase == MatchPhase.Result)
+            if (!bot.Alive || m_Phase == MatchPhase.Result || ShowsLastKill)
             {
                 continue;
             }
@@ -109,6 +113,7 @@ public sealed partial class GameServer
             // The host may have changed it in the meantime. That should not wait for the next round like other rules.
             brain.Skill = BotSkill.For((Volatile.Read(ref m_NewSettings) ?? Settings).BotSkill, bot.BotNumber);
             brain.HeadsOnly = Settings.HeadshotOnly;
+            brain.SavesRounds = Settings.TacticalReload;
             if (bot.ThinkingLife != bot.Life)
             {
                 bot.ThinkingLife = bot.Life;
@@ -122,7 +127,8 @@ public sealed partial class GameServer
             }
 
             List<BotEnemy> enemies = bot.Seen.Where(enemy => enemy.Alive)
-                .Select(enemy => new BotEnemy(enemy.PlayerId, enemy.State.Position, enemy.State.Crouching)).ToList();
+                .Select(enemy => new BotEnemy(enemy.PlayerId, SeenPlace(enemy.State), enemy.State.Crouching, HitTest.IsBehindShield(PoseOf(enemy), bot.State.EyePosition))).ToList();
+            ChooseGoal(bot);
             BotCommand command = brain.Think(new BotView(time, bot.State, enemies, time < bot.BlindUntil));
             if (brain.WantsPath && paths > 0)
             {
@@ -130,7 +136,7 @@ public sealed partial class GameServer
                 brain.SearchPath(bot.State, time);
             }
 
-            bot.Inputs.Enqueue(new PlayerInput(++bot.LastQueuedInput, command.Buttons, command.Yaw, command.Pitch, Tick, command.Slot).Normalized());
+            bot.Inputs.Enqueue(new PlayerInput(++bot.LastQueuedInput, Unconfused(bot, command.Buttons), command.Yaw, command.Pitch, Tick, command.Slot).Normalized());
         }
     }
 

@@ -1,0 +1,9 @@
+{
+  "id": "base:funny_hits",
+  "nameKey": "preset.funny_hits",
+  "rules": {
+    "funny_hits": 1,
+    "funny_hits_damage": 20,
+    "funny_hits_time": 6
+  }
+}

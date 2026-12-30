@@ -21,6 +21,9 @@ public enum KeyTimes
 {
     Alive = 1,
     Dead = 2,
+
+    /// <summary>During the replay of a death.</summary>
+    Replay = 4,
     Always = Alive | Dead,
 }
 
@@ -39,6 +42,7 @@ public static class KeyIds
     public const string Reload = "reload";
     public const string FireMode = "fire_mode";
     public const string Inspect = "inspect";
+    public const string Shield = "shield";
     public const string Primary = "primary";
     public const string Secondary = "secondary";
     public const string Melee = "melee";
@@ -58,6 +62,7 @@ public static class KeyIds
     public const string GhostNext = "ghost_next";
     public const string GhostPrevious = "ghost_previous";
     public const string GhostFly = "ghost_fly";
+    public const string KillCamSkip = "kill_cam_skip";
 
     /// <summary>In the order of the places on the screen.</summary>
     public static readonly string[] Slots = [Primary, Secondary, Melee, Grenades];
@@ -107,6 +112,7 @@ public static partial class KeyBindings
         Create(KeyIds.LastWeapon, KeyGroup.Weapons, "Q", KeyTimes.Alive),
         Create(KeyIds.Drop, KeyGroup.Weapons, "G", KeyTimes.Alive),
         Create(KeyIds.Inspect, KeyGroup.Weapons, "F", KeyTimes.Alive),
+        Create(KeyIds.Shield, KeyGroup.Weapons, "H", KeyTimes.Alive),
 
         Create(KeyIds.Use, KeyGroup.Game, "E", KeyTimes.Alive, true),
         Create(KeyIds.Score, KeyGroup.Game, "Tab", KeyTimes.Always, true),
@@ -121,6 +127,7 @@ public static partial class KeyBindings
         Create(KeyIds.GhostNext, KeyGroup.Ghost, "MouseLeft", KeyTimes.Dead),
         Create(KeyIds.GhostPrevious, KeyGroup.Ghost, "MouseRight", KeyTimes.Dead),
         Create(KeyIds.GhostFly, KeyGroup.Ghost, "Space", KeyTimes.Dead),
+        Create(KeyIds.KillCamSkip, KeyGroup.Ghost, "Space", KeyTimes.Replay),
     ];
 
     private static readonly Dictionary<string, GameKey> m_ById = All.ToDictionary(key => key.Id);

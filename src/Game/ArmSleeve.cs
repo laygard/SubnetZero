@@ -38,27 +38,76 @@ public static class ArmSleeve
             return;
         }
 
+        shown.AddChild(new MeshInstance3D
+        {
+            Mesh = new CylinderMesh { TopRadius = end.Radius * 1.15f, BottomRadius = end.Radius, Height = Length, RadialSegments = 20, Rings = 1 },
+            MaterialOverride = Cloth(shown, end.Surface, end.Picture),
+            CastShadow = shown.CastShadow,
+            Transform = end.Place,
+        });
+    }
+
+    /// <summary>The upper arm of an arm with joints. It hangs between the elbow and the shoulder, see <see cref="OwnArms"/>.</summary>
+    /// <param name="wrist">Both in the rest pose.</param>
+    public static MeshInstance3D? UpperArm(MeshInstance3D shown, Vector3 wrist, Vector3 elbow, float length)
+    {
+        if (shown.Mesh is not ArrayMesh mesh)
+        {
+            return null;
+        }
+
+        Vector3 way = (elbow - wrist).Normalized();
+        float place = way.Dot(elbow) - 0.045f;
+        (int Surface, List<(Vector3 Point, Vector2 Picture)> Ring) best = (0, []);
+        for (int i = 0; i < mesh.GetSurfaceCount(); i++)
+        {
+            Godot.Collections.Array arrays = mesh.SurfaceGetArrays(i);
+            Vector3[] points = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+            if (arrays[(int)Mesh.ArrayType.TexUV].VariantType != Variant.Type.PackedVector2Array)
+            {
+                continue;
+            }
+
+            Vector2[] picture = arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array();
+            List<(Vector3 Point, Vector2 Picture)> ring = [.. points.Zip(picture).Where(pair => Mathf.Abs(pair.First.Dot(way) - place) < RingMeters)];
+            best = ring.Count > best.Ring.Count ? (i, ring) : best;
+        }
+
+        if (best.Ring.Count < 3)
+        {
+            return null;
+        }
+
+        Vector3 middle = Middle([.. best.Ring.Select(pair => pair.Point)]);
+        float radius = best.Ring.Average(pair => (pair.Point - middle - (way * (pair.Point - middle).Dot(way))).Length());
+        Vector2 color = best.Ring[best.Ring.Count / 2].Picture;
+        var arm = new MeshInstance3D
+        {
+            Mesh = new CapsuleMesh { Radius = radius, Height = length + (radius * 2), RadialSegments = 24, Rings = 8 },
+            MaterialOverride = Cloth(shown, best.Surface, new Vector3(color.X, color.Y, 0)),
+            CastShadow = shown.CastShadow,
+        };
+        shown.AddChild(arm);
+        return arm;
+    }
+
+    private static Material? Cloth(MeshInstance3D shown, int surface, Vector3 picture)
+    {
         // Skins and team colors replace the material of the arm, not the one in the mesh.
-        Material? material = shown.GetActiveMaterial(end.Surface);
+        Material? material = shown.GetActiveMaterial(surface);
         if (material is StandardMaterial3D active)
         {
             var copy = (StandardMaterial3D)active.Duplicate();
             // One point of the picture for the whole sleeve.
             copy.Uv1Triplanar = false;
             copy.Uv1Scale = Vector3.Zero;
-            copy.Uv1Offset = end.Picture;
+            copy.Uv1Offset = picture;
             copy.NormalEnabled = false;
             copy.VertexColorUseAsAlbedo = false;
             material = copy;
         }
 
-        shown.AddChild(new MeshInstance3D
-        {
-            Mesh = new CylinderMesh { TopRadius = end.Radius * 1.15f, BottomRadius = end.Radius, Height = Length, RadialSegments = 20, Rings = 1 },
-            MaterialOverride = material,
-            CastShadow = shown.CastShadow,
-            Transform = end.Place,
-        });
+        return material;
     }
 
     private static ArmEnd FindEnd(ArrayMesh mesh)

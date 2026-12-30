@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace SubnetZero.Core;
 
@@ -28,13 +29,21 @@ public static class CommonRules
         Rule("spawn_protection", m_Default.SpawnProtectionSeconds, 0, 60, (settings, value) => settings with { SpawnProtectionSeconds = (float)value }),
         Rule("friendly_fire", 0, 0, 1, (settings, value) => settings with { FriendlyFire = value >= 0.5 }),
         Rule("headshot_only", 0, 0, 1, (settings, value) => settings with { HeadshotOnly = value >= 0.5 }),
+        Rule("tactical_reload", 0, 0, 1, (settings, value) => settings with { TacticalReload = value >= 0.5 }),
         Rule("fall_damage", m_Default.FallDamage, 0, 10, (settings, value) => settings with { FallDamage = (float)value }),
         Rule("traps", m_Default.Traps, 0, 40, (settings, value) => settings with { Traps = (int)value }),
+        Rule("power_ups", m_Default.PowerUps, 0, 40, (settings, value) => settings with { PowerUps = (int)value }),
+        Rule("power_up_time", m_Default.PowerUpSeconds, 3, 60, (settings, value) => settings with { PowerUpSeconds = (float)value }),
+        Rule("funny_hits", 0, 0, 1, (settings, value) => settings with { FunnyHits = value >= 0.5 }),
+        Rule("funny_hits_damage", m_Default.FunnyHitsDamage, 1, 100, (settings, value) => settings with { FunnyHitsDamage = (float)value }),
+        Rule("funny_hits_time", m_Default.FunnyHitsSeconds, 1, 30, (settings, value) => settings with { FunnyHitsSeconds = (float)value }),
         Rule("animals", 1, 0, 1, (settings, value) => settings with { Animals = value >= 0.5 }),
         Rule("speed", 100, 20, 400, (settings, value) => settings with { Movement = Faster(settings.Movement, (float)value / 100) }),
         Rule("gravity", 100, 10, 400, (settings, value) => settings with { Movement = settings.Movement with { Gravity = m_Default.Movement.Gravity * (float)value / 100 } }),
         Rule("gravity_change", m_Default.GravityChangeSeconds, 0, 600, (settings, value) => settings with { GravityChangeSeconds = (float)value }),
         Rule("time_of_day", m_Default.TimeOfDay, 0, TimeOfDay.Random, (settings, value) => settings with { TimeOfDay = (int)value }, "rules.time_map", "rules.time_day", "rules.time_night", "rules.time_random"),
+        Rule("kill_cam", m_Default.KillCam, 0, 2, (settings, value) => settings with { KillCam = (int)value }, "rules.kill_cam_off", "rules.kill_cam_mode", "rules.kill_cam_always"),
+        Rule("kill_cam_time", m_Default.KillCamSeconds, 1, 8, (settings, value) => settings with { KillCamSeconds = (float)value }),
         Rule("mod_speed", m_Default.ModMegabytesPerSecond, 0, 10000, (settings, value) => settings with { ModMegabytesPerSecond = (float)value }),
         Rule("mod_wait", m_Default.ModWaitSeconds, 0, 600, (settings, value) => settings with { ModWaitSeconds = (float)value }),
         Rule("jump", 100, 0, 300, (settings, value) => settings with { Movement = settings.Movement with { JumpSpeed = m_Default.Movement.JumpSpeed * (float)value / 100 } }),
@@ -55,6 +64,10 @@ public static class CommonRules
 
         return settings;
     }
+
+    /// <summary>Whether the host has left this rule alone, under both of its names.</summary>
+    public static bool IsStandard(GameSettings settings, string id) => !settings.Rules.ContainsKey(id)
+        && m_Rules.Any(rule => rule.Info.Id == id && rule.Apply(settings, rule.Info.Default) == settings);
 
     private static MovementSettings Faster(MovementSettings movement, float factor) => movement with
     {

@@ -91,6 +91,10 @@ public sealed partial class Main : Node
         Loca.KeyName = KeyInput.LabelOf;
         HudTheme.Apply(m_Settings);
         LoadInstalledMods();
+        if (HandStage.FromCommandLine(mods => ModContent.LoadFolders(m_ModRoots, mods, m_CodeRoots)) is HandStage stage)
+        {
+            AddChild(stage);
+        }
     }
 
     public override void _ExitTree() => m_Scanner?.Dispose();

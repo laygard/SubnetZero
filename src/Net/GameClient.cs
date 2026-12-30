@@ -44,7 +44,7 @@ public enum DisconnectReason
 /// The player's side of the connection: sends inputs, predicts the own movement,
 /// corrects it when the server disagrees and smooths the movement of others.
 /// </summary>
-public sealed class GameClient : IDisposable
+public sealed partial class GameClient : IDisposable
 {
     private const double RetrySeconds = 0.25;
     private const double ConnectTimeoutSeconds = 5;
@@ -68,6 +68,9 @@ public sealed class GameClient : IDisposable
     private readonly Queue<GameEvent> m_Events = new();
     private readonly Dictionary<ushort, RosterEntry[]> m_RosterParts = [];
     private readonly Dictionary<ushort, DisguiseMessage> m_Disguises = [];
+    private readonly Dictionary<ushort, float> m_Sizes = [];
+    private readonly List<RunningEffect> m_Effects = [];
+    private readonly Dictionary<ushort, IReadOnlyList<WornMessage>> m_Worn = [];
     private readonly ModCache m_Cache;
     private readonly TransferOptions m_Transfer;
     private readonly ReliableStream m_Reliable = new();
@@ -149,7 +152,10 @@ public sealed class GameClient : IDisposable
     public IReadOnlyCollection<RemoteEntity> Entities => m_Entities.Values;
 
     /// <summary>Places that the mode has marked.</summary>
-    public IReadOnlyCollection<MarkerMessage> Markers => m_Markers.Values;
+    public IReadOnlyCollection<MarkerMessage> Markers => m_Markers.Values.Any(marker => marker.Player != 0) ? m_Markers.Values.Select(AtPlayer).ToList() : m_Markers.Values;
+
+    /// <summary>The same without those that the player carries around.</summary>
+    public IReadOnlyCollection<MarkerMessage> OtherMarkers => Markers.Where(marker => marker.Player != Session.PlayerId).ToList();
 
     /// <summary>The mode of this server, with what the host has chosen.</summary>
     public GameModeInfo Mode
@@ -326,7 +332,20 @@ public sealed class GameClient : IDisposable
     public void Buy(string id) => m_Reliable.Send(m_MessageWriter.Clear().Byte((byte)ClientMessageType.Buy).Text(id));
 
     /// <summary>What a player looks like instead of a person, or null.</summary>
+    /// <summary>1 for the usual size.</summary>
+    public float GetSize(ushort playerId) => m_Sizes.GetValueOrDefault(playerId, 1);
+
+    /// <summary>Timed effects on the own player, the first one first.</summary>
+    public IReadOnlyList<RunningEffect> Effects => m_Effects;
+
     public DisguiseMessage? GetDisguise(ushort playerId) => m_Disguises.GetValueOrDefault(playerId);
+
+    /// <summary>Models that a player carries on the body. A new list after each change.</summary>
+    public IReadOnlyList<WornMessage> GetWorn(ushort playerId) => m_Worn.GetValueOrDefault(playerId) ?? [];
+
+    private MarkerMessage AtPlayer(MarkerMessage marker) => marker.Player == 0 ? marker
+        : marker.Player == Session.PlayerId ? marker with { Position = m_State.Position }
+        : m_Remotes.TryGetValue(marker.Player, out RemotePlayer? player) ? marker with { Position = player.At(ViewTick()).Position } : marker;
 
     /// <summary>Drops the weapon in the hands.</summary>
     public void DropWeapon() => m_Reliable.Send(m_MessageWriter.Clear().Byte((byte)ClientMessageType.Drop));
@@ -337,7 +356,8 @@ public sealed class GameClient : IDisposable
     public bool TryGetEvent(out GameEvent item) => m_Events.TryDequeue(out item);
 
     /// <summary>Where the pellets of a shot end on this computer's screen. Only for drawing.</summary>
-    public IReadOnlyList<Vector3> TraceForDisplay(Shot shot, ushort shooterId)
+    /// <param name="players">Where everybody is, if it is not what happens right now.</param>
+    public IReadOnlyList<TraceResult> TraceForDisplay(Shot shot, ushort shooterId, IReadOnlyList<PlayerSnapshot>? players = null)
     {
         if (shot.Weapon >= Weapons.All.Count)
         {
@@ -345,9 +365,15 @@ public sealed class GameClient : IDisposable
         }
 
         Weapon weapon = Weapons[shot.Weapon];
-        List<PlayerPose> targets = GetRemotePlayers().Where(player => player.Alive && player.PlayerId != shooterId)
-            .Select(player => new PlayerPose(player.PlayerId, player.Position, player.Crouching, GetDisguise(player.PlayerId)?.Size ?? default)).ToList();
-        return shot.Directions(weapon.Pellets).Select(direction => HitTest.Trace(Map, shot.Origin, direction, weapon, targets).End).ToList();
+        List<PlayerPose> targets = (players ?? GetRemotePlayers()).Where(player => player.Alive && player.PlayerId != shooterId)
+            .Select(player => new PlayerPose(player.PlayerId, player.Position, player.Crouching, GetDisguise(player.PlayerId)?.Size ?? default, GetSize(player.PlayerId), player.Shield.PoseOf(Weapons, player.Yaw, player.Pitch))).ToList();
+        if (players is null && Alive && shooterId != Session.PlayerId && ShieldHandling.Of(m_State, Weapons) is not null)
+        {
+            // So one can see what hits the own shield.
+            targets.Add(new PlayerPose(Session.PlayerId, m_State.Position, m_State.Crouching, default, GetSize(Session.PlayerId), ShieldHandling.PoseOf(m_State, Weapons)));
+        }
+
+        return shot.Directions(weapon.Pellets).Select(direction => HitTest.Trace(Map, shot.Origin, direction, weapon, targets)).ToList();
     }
 
     public void Dispose()
@@ -593,7 +619,7 @@ public sealed class GameClient : IDisposable
                 Actions = actions.Actions;
                 break;
             case EntityMessage entity:
-                m_Entities[entity.Id] = new RemoteEntity(entity);
+                m_Entities[entity.Id] = new RemoteEntity(entity) { BornTick = m_NewestSnapshot };
                 break;
             case EntityRemovedMessage removed:
                 m_Entities.Remove(removed.Id);
@@ -612,6 +638,38 @@ public sealed class GameClient : IDisposable
                 else
                 {
                     m_Disguises[disguise.PlayerId] = disguise;
+                }
+
+                break;
+            case SizeMessage size:
+                m_Sizes[size.PlayerId] = size.Size;
+                break;
+            case EffectMessage effect:
+                int place = m_Effects.FindIndex(running => running.Effect.Id == effect.Id);
+                var begun = new RunningEffect(effect, Stopwatch.GetTimestamp());
+                if (place < 0 && effect.Seconds > 0)
+                {
+                    m_Effects.Add(begun);
+                }
+                else if (place >= 0 && effect.Seconds > 0)
+                {
+                    m_Effects[place] = begun;
+                }
+                else if (place >= 0)
+                {
+                    m_Effects.RemoveAt(place);
+                }
+
+                break;
+            case WornMessage worn:
+                WornMessage[] things = [.. GetWorn(worn.PlayerId).Where(thing => thing.Part != worn.Part), .. worn.Model.Length > 0 ? new[] { worn } : []];
+                if (things.Length == 0)
+                {
+                    m_Worn.Remove(worn.PlayerId);
+                }
+                else
+                {
+                    m_Worn[worn.PlayerId] = things;
                 }
 
                 break;
@@ -636,6 +694,9 @@ public sealed class GameClient : IDisposable
             case FieldClearedMessage:
                 Decor.Reset();
                 m_Messages.Enqueue(message);
+                break;
+            case KillClipPart part:
+                Collect(part);
                 break;
             case CosmeticsMessage cosmetics:
                 m_Cosmetics[cosmetics.PlayerId] = cosmetics.Cosmetics;
@@ -891,12 +952,17 @@ public sealed class GameClient : IDisposable
 /// <summary>An object created by a mod, as shown on this computer.</summary>
 public sealed class RemoteEntity(EntityMessage description)
 {
+    /// <summary>When it came into the world, in ticks of the server. 0 if it was there before this player.</summary>
+    public uint BornTick { get; init; }
+
     private uint m_Tick;
 
     public EntityMessage Description { get; } = description;
 
     /// <summary>Last known position. The display glides there.</summary>
     public Vector3 Position { get; private set; } = description.Position;
+
+    internal void Place(Vector3 position) => Position = position;
 
     internal void MoveTo(uint tick, Vector3 position)
     {

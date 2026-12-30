@@ -66,8 +66,28 @@ public struct PlayerState
     public bool TriggerHeld;
     public bool FireModeHeld;
 
+    /// <summary>0 with the shield at the side, 1 in front of the body. Always 0 without one.</summary>
+    public float ShieldRaised;
+
+    /// <summary>The player wants it at the side.</summary>
+    public bool ShieldLowered;
+    public bool ShieldKeyHeld;
+
     /// <summary>Changes made by mods. Part of the state, so clients predict them correctly.</summary>
     public MovementModifiers Modifiers;
+
+    private EffectValues m_Effects;
+    private bool m_HasEffects;
+
+    /// <summary>What timed effects change at the moment.</summary>
+    public EffectValues Effects
+    {
+        readonly get => m_HasEffects ? m_Effects : EffectValues.None;
+        set => (m_Effects, m_HasEffects) = (value, value != EffectValues.None);
+    }
+
+    /// <summary>Meters the eyes are higher or lower than usual, because of another size.</summary>
+    public float EyeLift;
 
     public byte AirJumpsUsed;
     public bool JumpHeld;
@@ -93,7 +113,7 @@ public struct PlayerState
 
     public readonly float Height => Crouching ? CrouchingHeight : StandingHeight;
 
-    public readonly Vector3 EyePosition => Position + new Vector3(0f, Height - EyeBelowTop, 0f);
+    public readonly Vector3 EyePosition => Position + new Vector3(0f, Height - EyeBelowTop + EyeLift, 0f);
 
     public readonly Aabb Bounds => BoundsAt(Position, Height);
 

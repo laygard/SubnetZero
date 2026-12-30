@@ -23,6 +23,10 @@ public sealed partial class GameServer : IDisposable
     private const int EventRepeats = 3;
     private const double LoadoutChangeSeconds = 8;
     private const int SpawnChoices = 3;
+
+    /// <summary>Starting points around the place of a team, at least.</summary>
+    private const int HomeSpawns = 8;
+    private const int MaxWorn = 8;
     private const float KillHeight = -20f;
 
     private readonly IDatagramSocket m_Socket;
@@ -54,13 +58,14 @@ public sealed partial class GameServer : IDisposable
         System.Collections.Concurrent.ConcurrentDictionary<ulong, bool>? tokens = null, IEnumerable<(string Id, IServerMod Mod)>? code = null)
     {
         Tokens = tokens ?? new();
-        Settings = CommonRules.Apply(settings, settings.Rules).Sanitized();
         Content = content;
+        m_Mode = content.Modes.GetValueOrDefault(settings.ModeId) ?? throw new ModException($"The game mode '{settings.ModeId}' does not exist.");
+        settings = m_Mode.Complete(settings);
+        Settings = CommonRules.Apply(settings, settings.Rules).Sanitized();
         m_Socket = socket;
         m_Guard = guard ?? new LanGuard();
         m_Log = log ?? (_ => { });
         m_Map = content.Maps.GetValueOrDefault(Settings.MapId) ?? throw new ModException($"The map '{Settings.MapId}' does not exist.");
-        m_Mode = content.Modes.GetValueOrDefault(Settings.ModeId) ?? throw new ModException($"The game mode '{Settings.ModeId}' does not exist.");
         m_Weapons = content.Weapons;
         m_AdvertisedMods = content.TransferableFiles().GroupBy(entry => entry.Mod, entry => entry.File)
             .Select(mod => (TransferMod.ShortHash(mod.Key, mod), (int)(mod.Sum(file => file.Size) >> 10))).ToList();
@@ -124,6 +129,7 @@ public sealed partial class GameServer : IDisposable
 
         UpdatePhase();
         ChangeGravity();
+        UpdateEffects();
         ThinkBots();
         foreach (Session session in m_Sessions.Values)
         {
@@ -142,6 +148,8 @@ public sealed partial class GameServer : IDisposable
         RemoveKicked();
         UpdateFigures();
         RecordHistory();
+        RecordReplay();
+        SendKillClips();
         DropSilentSessions();
         if (Tick % (uint)Settings.SnapshotEveryTicks == 0)
         {
@@ -420,7 +428,7 @@ public sealed partial class GameServer : IDisposable
             Kill(session, null, null, HitZone.None);
         }
 
-        if (!session.Alive && session.Ready && m_Mode.Respawn && m_Phase == MatchPhase.Running && Tick >= session.RespawnTick)
+        if (!session.Alive && session.Ready && m_Mode.Respawn && m_Phase == MatchPhase.Running && Tick >= RespawnTickOf(session))
         {
             Spawn(session);
         }
@@ -486,6 +494,11 @@ public sealed partial class GameServer : IDisposable
             TraceResult result = HitTest.Trace(m_Map, shot.Origin, direction, weapon, targets);
             HurtDecor(shooter, shot.Weapon, shot.Origin, result.End);
             AlarmEntities(shooter, shot.Origin, result.End);
+            if (result.ShieldOf != 0)
+            {
+                HitShield(shooter, result, weapon, direction);
+            }
+
             if (result.PlayerId != 0)
             {
                 (float damage, HitZone zone) = hits.GetValueOrDefault(result.PlayerId);
@@ -504,13 +517,17 @@ public sealed partial class GameServer : IDisposable
 
             Damage(victim, shooter, Math.Clamp((int)MathF.Round(damage), 1, ushort.MaxValue), shot.Weapon, zone, shot.Origin);
             Ignite(victim, shooter, shot.Weapon);
+            if (weapon.Shield is ShieldInfo own)
+            {
+                Push(victim, shot.Directions(1).First(), own.Push);
+            }
         }
     }
 
     /// <param name="source">Place the damage comes from, or null if there is none, for example after a fall.</param>
     private void Damage(Session victim, Session? attacker, int points, byte weapon, HitZone zone, System.Numerics.Vector3? source = null)
     {
-        if (!victim.Alive || m_Phase == MatchPhase.Result)
+        if (!victim.Alive || m_Phase == MatchPhase.Result || ShowsLastKill)
         {
             return;
         }
@@ -534,6 +551,12 @@ public sealed partial class GameServer : IDisposable
             }
 
             points = (int)Math.Clamp(Math.Round(changed.Value), 1, ushort.MaxValue);
+        }
+
+        points = WithEffects(points, victim, attacker);
+        if (points <= 0)
+        {
+            return;
         }
 
         bool armored = false;
@@ -570,7 +593,11 @@ public sealed partial class GameServer : IDisposable
     private bool IsProtected(Session session) =>
         !session.HasFired && Tick - session.SpawnTick < Settings.SpawnProtectionSeconds * Settings.TickRate;
 
-    private void AddEvent(in GameEvent item) => m_Events.Add((item, EventRepeats));
+    private void AddEvent(in GameEvent item)
+    {
+        m_Events.Add((item, EventRepeats));
+        m_ReplayEvents.Enqueue((Tick, item));
+    }
 
     /// <summary>
     /// Lag compensation: puts the other players back to where the shooter saw them.
@@ -604,7 +631,7 @@ public sealed partial class GameServer : IDisposable
                 continue;
             }
 
-            var pose = new PlayerPose(session.PlayerId, session.State.Position, session.State.Crouching, session.Costume?.Size ?? default);
+            var pose = PoseOf(session);
             // Lives differ after a respawn. Never hit somebody at the place of an earlier life.
             if (source is not null && source.Poses.TryGetValue(session.PlayerId, out HistoryPose past) && past.Life == session.Life)
             {
@@ -613,7 +640,17 @@ public sealed partial class GameServer : IDisposable
                     && after.Poses.TryGetValue(session.PlayerId, out HistoryPose next) && next.Life == session.Life)
                 {
                     float blend = (float)((wanted - before.Tick) / (after.Tick - before.Tick));
-                    pose = pose with { Position = System.Numerics.Vector3.Lerp(pose.Position, next.Pose.Position, blend) };
+                    ShieldPose turned = next.Pose.Shield;
+                    pose = pose with
+                    {
+                        Position = System.Numerics.Vector3.Lerp(pose.Position, next.Pose.Position, blend),
+                        Shield = pose.Shield.Info is null || turned.Info is null ? pose.Shield : pose.Shield with
+                        {
+                            Yaw = pose.Shield.Yaw + (MathF.IEEERemainder(turned.Yaw - pose.Shield.Yaw, MathF.Tau) * blend),
+                            Pitch = pose.Shield.Pitch + ((turned.Pitch - pose.Shield.Pitch) * blend),
+                            Raised = pose.Shield.Raised + ((turned.Raised - pose.Shield.Raised) * blend),
+                        },
+                    };
                 }
             }
 
@@ -623,6 +660,9 @@ public sealed partial class GameServer : IDisposable
         return targets;
     }
 
+    private PlayerPose PoseOf(Session session) =>
+        new(session.PlayerId, session.State.Position, session.State.Crouching, session.Costume?.Size ?? default, session.State.Effects.Size, ShieldHandling.PoseOf(session.State, m_Weapons));
+
     private void RecordHistory()
     {
         var poses = new Dictionary<ushort, HistoryPose>(m_Sessions.Count);
@@ -631,7 +671,7 @@ public sealed partial class GameServer : IDisposable
             if (session.Alive)
             {
                 poses[session.PlayerId] = new HistoryPose(
-                    new PlayerPose(session.PlayerId, session.State.Position, session.State.Crouching, session.Costume?.Size ?? default), session.Life);
+                    PoseOf(session), session.Life);
             }
         }
 
@@ -644,12 +684,15 @@ public sealed partial class GameServer : IDisposable
 
     private void Kill(Session session, Session? killer, string? weaponId, HitZone zone)
     {
+        PrepareKillCam(session, killer, weaponId, zone);
         session.Alive = false;
         session.Health = 0;
         session.Deaths = Increment(session.Deaths);
         session.RespawnTick = Tick + (uint)(Settings.RespawnSeconds * Settings.TickRate);
         m_RosterChanged = true;
         SetDisguise(session, null, default);
+        Undress(session);
+        EndEffects(session);
         bool enemy = killer is not null && killer != session && !(m_Mode.HasTeams && killer.Team == session.Team);
         if (enemy)
         {
@@ -716,6 +759,7 @@ public sealed partial class GameServer : IDisposable
         old.BurstLeft = 0;
         old.SpinTicks = 0;
         old.AirJumpsUsed = 0;
+        old.EyeLift = 0;
         session.State = old;
         session.SpawnYaw = spawn.Yaw;
         session.Health = Settings.MaxHealth;
@@ -725,6 +769,8 @@ public sealed partial class GameServer : IDisposable
         session.Life++;
         session.BurnEndTick = 0;
         SetDisguise(session, null, default);
+        Undress(session);
+        EndEffects(session);
     }
 
     /// <summary>Prefers free places far away from all enemies, with some chance so that it stays unpredictable.</summary>
@@ -734,8 +780,16 @@ public sealed partial class GameServer : IDisposable
         List<Session> enemies = others.Where(other => !m_Mode.HasTeams || other.Team != newcomer.Team).ToList();
         List<SpawnPoint> allowed = m_Map.Spawns.Where(spawn => spawn.Group == newcomer.SpawnGroup).ToList();
         IReadOnlyList<SpawnPoint> spawns = allowed.Count > 0 ? allowed : m_Map.Spawns;
+        bool atHome = newcomer.SpawnNear is not null && (allowed.Count == 0 || newcomer.SpawnGroup.Length == 0);
+        if (atHome)
+        {
+            // Enough of them that a whole team can start at once.
+            spawns = [.. spawns.OrderBy(spawn => System.Numerics.Vector3.DistanceSquared(spawn.Position, newcomer.SpawnNear!.Value))
+                .Take(Math.Max(Math.Max(HomeSpawns, spawns.Count / 4), TeamSize(newcomer.Team)))];
+        }
+
         // Teams that start together do not need to keep a distance from each other.
-        int choices = allowed.Count > 0 && newcomer.SpawnGroup.Length > 0 ? int.MaxValue : SpawnChoices;
+        int choices = atHome || (allowed.Count > 0 && newcomer.SpawnGroup.Length > 0) ? int.MaxValue : SpawnChoices;
         SpawnPoint[] best = spawns
             .Where(spawn =>
             {
@@ -753,7 +807,7 @@ public sealed partial class GameServer : IDisposable
     {
         List<PlayerSnapshot> players = m_Sessions.Values.Select(session => new PlayerSnapshot(
             session.PlayerId, session.State.Position, session.State.Yaw, session.State.Pitch, session.State.Crouching, session.Alive,
-            session.Team, session.Alive && IsProtected(session), session.State.Active.Weapon)).ToList();
+            session.Team, session.Alive && IsProtected(session), session.State.Active.Weapon, session.Alive && session.State.ReloadTicks > 0) { Shield = ShieldLook.Of(session.State, m_Weapons) }).ToList();
         MatchState match = DescribeMatch();
 
         foreach (Session session in m_Sessions.Values.Where(session => !session.IsBot))
@@ -819,7 +873,7 @@ public sealed partial class GameServer : IDisposable
                 : item.VictimId == session.PlayerId ? item : item with { From = null }).ToList();
 
     private float SecondsUntilRespawn(Session session) =>
-        session.Alive || !m_Mode.Respawn || m_Phase != MatchPhase.Running || session.RespawnTick <= Tick ? 0 : (session.RespawnTick - Tick) * m_TickSeconds;
+        session.Alive || !m_Mode.Respawn || m_Phase != MatchPhase.Running || RespawnTickOf(session) <= Tick ? 0 : (RespawnTickOf(session) - Tick) * m_TickSeconds;
 
     private void SetDisguise(Session session, string? model, System.Numerics.Vector3 size)
     {
@@ -831,6 +885,30 @@ public sealed partial class GameServer : IDisposable
         var message = new DisguiseMessage(session.PlayerId, model ?? "", size);
         session.Costume = model is null ? null : message;
         SendToAll(message);
+    }
+
+    private void Wear(Session session, WornMessage thing)
+    {
+        if (thing.Model.Length == 0)
+        {
+            if (session.Worn.Remove(thing.Part))
+            {
+                SendToAll(thing);
+            }
+        }
+        else if (session.Alive && session.Worn.GetValueOrDefault(thing.Part) != thing && (session.Worn.ContainsKey(thing.Part) || session.Worn.Count < MaxWorn))
+        {
+            session.Worn[thing.Part] = thing;
+            SendToAll(thing);
+        }
+    }
+
+    private void Undress(Session session)
+    {
+        foreach (WornMessage thing in session.Worn.Values.ToList())
+        {
+            Wear(session, thing with { Model = "" });
+        }
     }
 
     private void SendRoster()
@@ -893,6 +971,8 @@ public sealed partial class GameServer : IDisposable
     private void Remove(Session session)
     {
         Forget(session);
+        Undress(session);
+        EndEffects(session);
         if (session.Ready)
         {
             // Scripts can still use the player at this moment.
@@ -965,6 +1045,10 @@ public sealed partial class GameServer : IDisposable
         public uint Life;
         public float SpawnYaw;
         public uint RespawnTick;
+
+        /// <summary>The replay of the last death is over then. 0 if there is none.</summary>
+        public uint KillCamUntil;
+        public KillCamWish KillCam;
         public uint SpawnTick;
         public bool HasFired;
         public byte Team;
@@ -981,6 +1065,16 @@ public sealed partial class GameServer : IDisposable
         /// <summary>What everybody sees.</summary>
         public Cosmetics Shown = Cosmetics.Default;
         public DisguiseMessage? Costume;
+        public readonly Dictionary<string, WornMessage> Worn = [];
+        public readonly Dictionary<string, TimedEffect> Effects = [];
+        public float DamageFactor = 1;
+        public float TakenFactor = 1;
+        public float Healed;
+        public uint ConfusedUntil;
+        public BotGoal? WantedGoal;
+        public BotGoal? DetourTo;
+        public uint DetourUntil;
+        public System.Numerics.Vector3? SpawnNear;
         public BotBrain? Brain;
         public int BotNumber;
         public uint ThinkingLife;
@@ -1132,6 +1226,12 @@ public sealed partial class GameServer : IDisposable
             set => SpawnGroup = value;
         }
 
+        System.Numerics.Vector3? IScriptPlayer.SpawnNear
+        {
+            get => SpawnNear;
+            set => SpawnNear = value;
+        }
+
         ISet<string> IScriptPlayer.Items => Items;
 
         public bool Give(string weaponId)
@@ -1142,13 +1242,19 @@ public sealed partial class GameServer : IDisposable
 
         public bool IsBot => Brain is not null;
 
-        public void GoTo(System.Numerics.Vector3? position, float radius, bool use, bool hold)
+        public void GoTo(System.Numerics.Vector3? position, float radius, bool use, bool hold, bool hurry)
         {
             if (Brain is not null)
             {
-                Brain.Goal = position is System.Numerics.Vector3 place ? new BotGoal(server.m_Grid!.NearestPlace(place) ?? place, radius, use, hold) : null;
+                WantedGoal = position is System.Numerics.Vector3 place ? new BotGoal(server.m_Grid!.NearestPlace(place) ?? place, radius, use, hold, hurry) : null;
             }
         }
+
+        public void Detour(System.Numerics.Vector3 position, double seconds) => server.Detour(this, position, seconds);
+
+        public void SetEffect(string id, EffectDescription? effect) => server.SetEffect(this, TextRules.Clean(id, 60), effect);
+
+        public double EffectSecondsLeft(string id) => Effects.TryGetValue(id, out TimedEffect? running) ? Math.Max(0, (double)running.EndTick - server.Tick) * server.m_TickSeconds : 0;
 
         public bool Buy(string id) => server.Buy(this, id);
 
@@ -1168,6 +1274,8 @@ public sealed partial class GameServer : IDisposable
         {
             Alive = false;
             Health = 0;
+            server.Undress(this);
+            server.EndEffects(this);
         }
 
         public void Disguise(string? model, System.Numerics.Vector3 size)
@@ -1177,6 +1285,9 @@ public sealed partial class GameServer : IDisposable
                 server.SetDisguise(this, model, size);
             }
         }
+
+        public void Wear(string part, WornDescription? thing) => server.Wear(this, new WornMessage(
+            PlayerId, TextRules.Clean(part, 60), thing?.Model ?? "", TextRules.Clean(thing?.Color ?? "", 9), TextRules.Clean(thing?.Bone ?? "", 40), thing?.Position ?? default));
 
         public void CoverScreen(string color, double seconds) => server.SendTo(this, new CoverMessage(TextRules.Clean(color, 9), (float)seconds));
 

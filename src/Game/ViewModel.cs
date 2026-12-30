@@ -12,7 +12,7 @@ namespace SubnetZero.Game;
 /// <param name="Alpha">Share of the current tick that has already passed.</param>
 /// <param name="Look">How far the view has turned since the last frame (yaw, pitch), without the recoil.</param>
 /// <param name="Hidden">Nothing is held, for example after death or as an object.</param>
-public readonly record struct ViewFrame(PlayerState State, Weapon Weapon, int TickRate, float Alpha, Vector2 Look, bool Hidden);
+public readonly record struct ViewFrame(PlayerState State, Weapon Weapon, int TickRate, float Alpha, Vector2 Look, bool Hidden, float Tactical = 0);
 
 /// <summary>
 /// The own weapon with both arms. All movement is calculated here from the state of the player, there are no clips.
@@ -33,18 +33,15 @@ public sealed partial class ViewModel : Node3D
 
     private readonly MuzzleFlash m_Flash = new();
     private readonly Node3D m_Weapon = new();
-    private MeshInstance3D? m_Cartridge;
     private WeaponModel? m_Model;
-    private Node3D? m_Left;
-    private Node3D? m_Right;
+    private HandMoves? m_Moves;
+    private OwnArms? m_Bent;
     private MeshInstance3D? m_Dot;
     private Weapon? m_Shown;
     private CloseUp? m_CloseUp;
     private CloseUp? m_ArmsCloseUp;
     private Node3D? m_Arms;
     private bool m_InFist;
-    private Vector3 m_LeftRest;
-    private Vector3 m_RightRest;
     private float m_Raise;
     private float m_Aim;
     private float m_Kick;
@@ -56,8 +53,7 @@ public sealed partial class ViewModel : Node3D
     private float m_Time;
     private float m_Bump;
     private Vector2 m_Sway;
-    private float m_ReloadShare = -1;
-    private bool m_ReloadedEmpty;
+    private float m_FreeHand;
     private float m_BlowAge = 10;
     private bool m_OtherSide;
     private float m_ThrowAge = 10;
@@ -69,6 +65,15 @@ public sealed partial class ViewModel : Node3D
     public event Action<CaseKind, int, Vector3, Vector3>? CasesPoured;
 
     public WeaponModel? Model => m_Model;
+
+    /// <summary>The hands have finished a reload early, because a round was still in the chamber. The rest of its sound does not fit any more.</summary>
+    public bool HandsAreQuiet { get; private set; }
+
+    /// <summary>Where the hands are, for the check of the grips.</summary>
+    public HandMoves? Moves => m_Moves;
+
+    /// <summary>For a shield on the other arm: the weapon moves to the side by this, and the left hand is not on it.</summary>
+    public Vector3? Beside { get; set; }
 
     public override void _Ready()
     {
@@ -83,16 +88,13 @@ public sealed partial class ViewModel : Node3D
     public void Equip(ModAssets assets, Weapon weapon, SkinInfo? skin, Node3D? arms, string? armsModel, bool sharp)
     {
         m_Model?.QueueFree();
-        m_Cartridge?.QueueFree();
-        (m_Left, m_Right, m_Dot, m_Cartridge) = (null, null, null, null);
+        (m_Bent, m_Moves, m_Dot) = (null, null, null);
         m_Shown = weapon;
         m_Model = new WeaponModel(assets, weapon, skin) { KicksItself = false };
         m_Weapon.AddChild(m_Model);
         m_CloseUp = sharp ? assets.CloseUpOf(weapon.Model) : null;
         m_ArmsCloseUp = sharp && arms is not null ? assets.CloseUpOf(armsModel) : null;
         m_Arms = arms;
-        // Arms of older mods only know the grip of a pistol. For them everything stays as it was.
-        m_InFist = weapon.Slot == 3 && arms?.HasNode("right_melee") == true;
         if (weapon.CanAim && weapon.Aim?.Dot == true)
         {
             m_Dot = new MeshInstance3D
@@ -106,17 +108,26 @@ public sealed partial class ViewModel : Node3D
             m_Model.AddChild(m_Dot);
         }
 
-        if (arms is not null)
+        WeaponHands? hands = WeaponHands.Load(assets, weapon, m_Model);
+        if (hands is not null)
         {
-            AddArms(m_Model, weapon, arms);
+            m_Moves = new HandMoves(m_Model, weapon, hands) { Layers = WorldView.ViewLayer };
+            m_Moves.MagazineDropped += LoseMagazine;
+            m_Moves.Bumped += strength => m_Bump = strength;
+            m_Moves.CasesPoured += (kind, count, place, way) => CasesPoured?.Invoke(kind, count, m_Model.ToGlobal(place), (m_Model.GlobalBasis * way).Normalized());
         }
+
+        m_Bent = arms is null ? null : new OwnArms(m_Model, weapon, hands, arms);
+        // Arms of older mods only know the grip of a pistol. For them everything stays as it was.
+        m_InFist = weapon.Slot == 3 && m_Bent?.KnowsBlades == true;
 
         ShowCloseUp();
 
         m_PlayAge = NoTrick;
         m_Raise = 1;
         (m_Kick, m_KickShown, m_Aim, m_Bump) = (0, 0, 0, 0);
-        (m_ReloadShare, m_BlowAge, m_ThrowAge) = (-1, 10, 10);
+        (m_BlowAge, m_ThrowAge) = (10, 10);
+        HandsAreQuiet = false;
     }
 
     private void ShowCloseUp()
@@ -174,7 +185,7 @@ public sealed partial class ViewModel : Node3D
     {
         PlayerState state = frame.State;
         // Looking through a scope hides the weapon. Until then it moves to the eye.
-        Visible = !frame.Hidden && !state.Zoomed;
+        Visible = !frame.Hidden && !state.Zoomed && frame.Weapon.Shield is null;
         if (m_Model is null || m_Shown != frame.Weapon || delta <= 0)
         {
             return;
@@ -192,18 +203,23 @@ public sealed partial class ViewModel : Node3D
         Walk(state, delta, loose, ref position, ref turn);
         Sway(frame.Look, delta, loose, ref position, ref turn);
         Kick(delta, ref position, ref turn);
+        position += Beside ?? Vector3.Zero;
         float raise = m_Raise * m_Raise;
         position.Y -= raise * 0.3f;
         turn.X -= raise * 0.9f;
 
         m_Model.Spin = frame.Weapon.SpinUpSeconds > 0 ? state.SpinTicks / (float)frame.Weapon.SpinUpTicks(frame.TickRate) : 0;
-        Reload(frame, ref position, ref turn);
-        CycleByHand(frame.Weapon, ref position, ref turn);
+        m_Moves?.Hold();
+        Reload(frame);
+        m_Moves?.Work(1 - (m_Aim * 0.5f));
+        position += m_Moves?.Place ?? Vector3.Zero;
+        turn += m_Moves?.Turn ?? Vector3.Zero;
         Blow(frame.Weapon, delta, ref position, ref turn);
         Throw(frame, delta, ref position, ref turn);
         Fidget(frame, delta, ref position, ref turn);
         m_Weapon.Position = position;
         m_Weapon.Rotation = turn;
+        ShowHands();
         if (m_Dot is not null)
         {
             m_Dot.Visible = m_Aim > 0.7f;
@@ -261,38 +277,6 @@ public sealed partial class ViewModel : Node3D
         turn += new Vector3(0.06f, m_KickSide * 0.014f, m_KickSide * 0.03f) * strength;
         position.Y += m_Bump * 0.014f;
         turn.X += m_Bump * 0.03f;
-    }
-
-    /// <summary>Pump, bolt and lever between two shots.</summary>
-    private void CycleByHand(Weapon weapon, ref Vector3 position, ref Vector3 turn)
-    {
-        if (!m_Model!.CyclesByHand || m_Model.Handle is not MovingPart handle)
-        {
-            return;
-        }
-
-        float pull = m_Model.Pull;
-        float gentle = pull * (1 - (m_Aim * 0.5f));
-        switch (weapon.Cycle)
-        {
-            case WeaponCycle.Pump:
-                turn += new Vector3(0.05f, 0, -0.07f) * gentle;
-                position += new Vector3(0, -0.006f, 0.012f) * gentle;
-                if (m_ReloadShare < 0)
-                {
-                    MoveLeft(m_LeftRest + new Vector3(0, 0, pull * 0.085f));
-                }
-
-                break;
-            case WeaponCycle.Bolt:
-                turn += new Vector3(0.03f, 0.02f, 0.13f) * gentle;
-                MoveRight(handle.Bounds.GetCenter() + new Vector3(handle.Bounds.Size.X * 0.4f, 0.02f, pull * 0.075f), Mathf.Clamp(pull * 4, 0, 1));
-                break;
-            case WeaponCycle.Lever:
-                turn += new Vector3(0.09f, 0, -0.04f) * gentle;
-                MoveRight(m_RightRest + (new Vector3(0, -0.05f, -0.045f) * pull), 1);
-                break;
-        }
     }
 
     // ---------- Close combat and throwing ----------
@@ -418,32 +402,23 @@ public sealed partial class ViewModel : Node3D
 
     // ---------- Reloading ----------
 
-    /// <summary>Moments of a reload as shares of its time. They fit the sounds, which play over the whole time.</summary>
-    private readonly record struct Moments(float Out, float In, float Ready, float PullFrom, float Pulled, float Home);
+    /// <summary>The camera, seen from the weapon.</summary>
+    private Transform3D Eyes => m_Weapon.Transform.AffineInverse();
 
-    private static Moments MomentsOf(Weapon weapon) => weapon.ReloadStyle switch
-    {
-        ReloadStyle.Belt => new(0.2f, 0.43f, 0.68f, 0.82f, 0.865f, 0.93f),
-        _ when weapon.Cycle == WeaponCycle.Bolt => new(0.19f, 0.585f, 0.66f, 0.8f, 0.82f, 0.92f),
-        _ when weapon.Slot == 2 => new(0.1f, 0.565f, 0.62f, 0.78f, 0.83f, 0.86f),
-        _ => new(0.1f, 0.565f, 0.62f, 0.755f, 0.805f, 0.885f),
-    };
-
-    private void Reload(in ViewFrame frame, ref Vector3 position, ref Vector3 turn)
+    private void Reload(in ViewFrame frame)
     {
         PlayerState state = frame.State;
         Weapon weapon = frame.Weapon;
         WeaponModel model = m_Model!;
         bool empty = weapon.Magazine > 0 && state.Active.Magazine == 0;
-        if (state.ReloadTicks == 0 || weapon.IsGrenade)
+        if (state.ReloadTicks == 0 || weapon.IsGrenade || m_Moves is null)
         {
-            if (m_ReloadShare >= 0)
+            if (m_Moves?.IsReloading == true)
             {
-                m_ReloadShare = -1;
-                m_ReloadedEmpty = false;
-                Rest();
+                m_Moves.Rest();
             }
 
+            HandsAreQuiet = false;
             model.HeldOpen = empty && weapon.Slot == 2 && weapon.Cycle == WeaponCycle.Self && weapon.Class == WeaponClass.Pistol;
             if (model.Round is not null)
             {
@@ -453,361 +428,48 @@ public sealed partial class ViewModel : Node3D
             return;
         }
 
-        float total = Mathf.Max(1, Mathf.Ceil(weapon.ReloadSeconds * frame.TickRate));
-        float before = m_ReloadShare;
+        float total = Mathf.Max(1, WeaponHandling.ReloadTicksOf(weapon, state.Active.Magazine, frame.Tactical, frame.TickRate));
         float now = Mathf.Clamp(1 - ((state.ReloadTicks - frame.Alpha) / total), 0, 1);
-        if (before < 0)
-        {
-            m_ReloadedEmpty = empty;
-            Rest();
-        }
-
-        // A correction by the server never plays anything twice.
-        m_ReloadShare = now = Mathf.Max(before, now);
-        bool Passed(float moment) => before < moment && now >= moment;
-        switch (weapon.ReloadStyle)
-        {
-            case ReloadStyle.Shells:
-                ReloadShells(weapon, model, now, ref position, ref turn);
-                break;
-            case ReloadStyle.Cylinder:
-                ReloadCylinder(model, now, Passed(0.24f), ref position, ref turn);
-                break;
-            case ReloadStyle.Break:
-                ReloadBreak(weapon, model, now, Passed(0.29f), ref position, ref turn);
-                break;
-            case ReloadStyle.Front:
-                ReloadFront(model, now, Passed(0.16f), ref position, ref turn);
-                break;
-            default:
-                ReloadMagazine(weapon, model, now, Passed, ref position, ref turn);
-                break;
-        }
+        // The pouches are below the picture, whatever the weapon does.
+        m_Moves.Reload(now, empty, Eyes * (weapon.Slot == 2 ? new Vector3(-0.12f, -0.52f, -0.2f) : new Vector3(-0.16f, -0.62f, -0.26f)));
+        HandsAreQuiet = !m_Moves.FromEmpty && now > HandMoves.QuietFrom(weapon);
     }
 
-    /// <summary>Everything back to its place.</summary>
-    private void Rest()
+    private void LoseMagazine(MovingPart magazine)
     {
-        WeaponModel model = m_Model!;
-        (model.PulledByHand, model.Opened, model.HeldOpen) = (0, 0, false);
-        if (model.Magazine is MovingPart magazine)
-        {
-            magazine.Move(Vector3.Zero);
-            magazine.Node.Visible = !magazine.IsGenerated;
-        }
-
-        if (m_Cartridge is not null)
-        {
-            m_Cartridge.Visible = false;
-        }
-
-        MoveLeft(m_LeftRest);
-        MoveRight(Vector3.Zero, 0);
-    }
-
-    private void ReloadMagazine(Weapon weapon, WeaponModel model, float now, Func<float, bool> passed, ref Vector3 position, ref Vector3 turn)
-    {
-        Moments moments = MomentsOf(weapon);
-        bool belt = weapon.ReloadStyle == ReloadStyle.Belt;
-        // Two pistols are changed one after the other.
-        bool pair = model.LeftMuzzle is not null;
-        float tilt = Track(now, (0, 0), (moments.Out * 0.8f, 1), (moments.Ready, 1), (moments.Ready + 0.1f, 0));
-        Vector3 tilted = belt ? new Vector3(0.16f, 0.22f, 0.1f) : pair ? new Vector3(0.5f, 0, 0) : new Vector3(0.16f, 0.16f, -0.42f);
-        turn += tilted * tilt;
-        position += (belt ? new Vector3(-0.02f, 0.05f, 0) : pair ? new Vector3(0, -0.05f, 0.03f) : new Vector3(-0.045f, 0.055f, 0.02f)) * tilt;
-
-        if (model.Magazine is MovingPart magazine)
-        {
-            float fetched = moments.In - ((moments.In - moments.Out) * 0.45f);
-            if (passed(moments.Out + 0.05f))
-            {
-                LoseMagazine(magazine, new Vector3(0, -0.1f, 0));
-            }
-
-            if (now < moments.Out)
-            {
-                magazine.Move(Vector3.Zero);
-            }
-            else if (now < moments.Out + 0.05f)
-            {
-                magazine.Node.Visible = true;
-                magazine.Move(new Vector3(0, -0.1f * (now - moments.Out) / 0.05f, 0));
-            }
-            else if (now < fetched)
-            {
-                magazine.Node.Visible = false;
-            }
-            else
-            {
-                float up = Mathf.Clamp((now - fetched) / (moments.In - fetched), 0, 1);
-                Vector3 below = new Vector3(-0.05f, -0.34f, 0.07f).Lerp(new Vector3(0, -0.1f, 0), Mathf.SmoothStep(0, 1, Mathf.Min(1, up / 0.7f)));
-                magazine.Node.Visible = !magazine.IsGenerated || up < 1;
-                magazine.Move(up < 0.7f ? below : below.Lerp(Vector3.Zero, (up - 0.7f) / 0.3f));
-            }
-
-            Vector3 grip = LowerEnd(magazine);
-            Vector3 pouch = grip + new Vector3(-0.09f, -0.4f, 0.1f);
-            bool pulls = weapon.Slot != 2 && weapon.Cycle == WeaponCycle.Self && model.Handle is not null;
-            Vector3 handle = pulls ? model.Handle!.Bounds.GetCenter() + new Vector3(-0.01f, 0.005f, 0) : m_LeftRest;
-            Vector3 pulled = handle + (pulls ? new Vector3(0, 0, 0.045f) : Vector3.Zero);
-            MoveLeft(Track(now, (0, m_LeftRest), (moments.Out - 0.02f, grip), (moments.Out + 0.05f, grip + new Vector3(0, -0.1f, 0)), ((moments.Out + fetched) / 2, pouch), (fetched, grip + new Vector3(-0.05f, -0.34f, 0.07f)),
-                (Mathf.Lerp(fetched, moments.In, 0.7f), grip + new Vector3(0, -0.1f, 0)), (moments.In, grip), (moments.Ready, grip), (moments.PullFrom, handle), (moments.Pulled, pulled), (moments.Home, handle), (0.985f, m_LeftRest)));
-        }
-
-        if (passed(moments.In) || (pair && passed(0.77f)))
-        {
-            m_Bump = 1;
-        }
-
-        float pull = Track(now, (moments.PullFrom, 0), (moments.Pulled, 1), (moments.Home - 0.015f, 1), (moments.Home, 0));
-        if (weapon.Cycle == WeaponCycle.Bolt)
-        {
-            // Open during the whole time, the hand is needed below.
-            pull = Track(now, (0.02f, 0), (0.09f, 1), (moments.PullFrom, 1), (moments.Home, 0));
-        }
-        else if (weapon.Slot == 2)
-        {
-            model.HeldOpen = m_ReloadedEmpty && now < moments.Home - 0.02f;
-            pull = m_ReloadedEmpty ? 0 : pull * 0.6f;
-        }
-
-        model.PulledByHand = pull;
-        float hands = Track(now, (moments.PullFrom - 0.06f, 0), (moments.PullFrom, 1), (moments.Home, 1), (1, 0));
-        turn += new Vector3(0.05f, 0.05f, -0.1f) * hands;
-        if (passed(moments.Home))
-        {
-            m_Bump = 0.7f;
-        }
-    }
-
-    private void ReloadShells(Weapon weapon, WeaponModel model, float now, ref Vector3 position, ref Vector3 turn)
-    {
-        bool drum = model.Cylinder is not null;
-        int count = drum ? Math.Clamp(weapon.Magazine, 1, 6) : weapon.Cycle == WeaponCycle.Lever ? 7 : 6;
-        float first = drum ? 0.12f : 0.06f;
-        const float last = 0.75f;
-        float gap = (last - first) / Math.Max(1, count - 1);
-        float tilt = Track(now, (0, 0), (0.05f, 1), (last + 0.05f, 1), (last + 0.12f, 0));
-        turn += (drum ? new Vector3(0.3f, 0.15f, 0.1f) : new Vector3(0.2f, 0.12f, -0.55f)) * tilt;
-        position += new Vector3(-0.04f, 0.05f, 0.02f) * tilt;
-        model.Opened = drum ? Track(now, (0.02f, 0), (0.08f, 1), (0.82f, 1), (0.87f, 0)) : 0;
-
-        Vector3 gate = drum ? model.Cylinder!.Bounds.GetCenter() + new Vector3(-model.Cylinder.Bounds.Size.X * 0.85f, 0, (model.Cylinder.Bounds.Size.Z / 2) + 0.02f)
-            : weapon.Cycle == WeaponCycle.Lever ? new Vector3(0.026f, 0.028f, -0.045f) : new Vector3(0, -0.012f, -0.035f);
-        Vector3 inside = new(0, drum || weapon.Cycle == WeaponCycle.Lever ? 0 : 0.016f, -0.05f);
-        Vector3 pouch = gate + new Vector3(-0.08f, -0.24f, 0.1f);
-        // -0.5 to 0.5 around the moment in which one cartridge reaches the weapon.
-        float place = (now - first) / gap;
-        float share = place - Mathf.Round(Mathf.Clamp(place, 0, count - 1));
-        Vector3 hand = place < -0.5f || place > count - 0.5f ? pouch
-            : Track(share, (-0.5f, pouch), (-0.05f, gate), (0.2f, gate + inside), (0.5f, pouch));
-        Node3D cartridge = Cartridge(weapon);
-        cartridge.Visible = share is > -0.4f and < 0.2f && place > -0.5f && place < count - 0.5f;
-        cartridge.Position = hand + new Vector3(0, 0.012f, -0.02f);
-        if (now > last + (gap * 0.3f))
-        {
-            hand = Track(now, (last + (gap * 0.3f), hand), (0.86f, EndOfReload(weapon, model)), (0.95f, EndOfReload(weapon, model)), (1, m_LeftRest));
-        }
-        else if (now < first - (gap * 0.5f))
-        {
-            hand = Track(now, (0, m_LeftRest), (first - (gap * 0.5f), pouch));
-        }
-
-        float pull = drum ? 0 : Track(now, (0.86f, 0), (0.895f, 1), (0.92f, 1), (0.95f, 0));
-        model.PulledByHand = pull;
-        MoveLeft(hand + (weapon.Cycle == WeaponCycle.Lever ? Vector3.Zero : new Vector3(0, 0, pull * (weapon.Cycle == WeaponCycle.Pump ? 0.085f : 0.045f))));
-    }
-
-    /// <summary>What the left hand does last: pump, bolt or just the usual place.</summary>
-    private Vector3 EndOfReload(Weapon weapon, WeaponModel model) =>
-        weapon.Cycle == WeaponCycle.Self && model.Handle is MovingPart handle ? handle.Bounds.GetCenter() + new Vector3(-0.01f, 0.005f, 0) : m_LeftRest;
-
-    private void ReloadCylinder(WeaponModel model, float now, bool falls, ref Vector3 position, ref Vector3 turn)
-    {
-        model.Opened = Track(now, (0.03f, 0), (0.08f, 1), (0.79f, 1), (0.84f, 0));
-        // First the muzzle up so that the cases fall out, then down for the new ones.
-        turn += new Vector3(Track(now, (0.05f, 0), (0.18f, 0.95f), (0.3f, 0.95f), (0.42f, -0.35f), (0.7f, -0.35f), (0.84f, 0.1f), (1, 0)), 0.15f * model.Opened, Track(now, (0.02f, 0), (0.1f, 0.35f), (0.76f, 0.35f), (0.84f, -0.3f), (1, 0)));
-        position += new Vector3(-0.06f, 0.05f, 0.04f) * model.Opened;
-        Vector3 drum = (model.Cylinder?.Bounds.GetCenter() ?? new Vector3(0, 0.04f, -0.01f)) + new Vector3(-0.036f, -0.01f, 0);
-        if (falls)
-        {
-            CasesPoured?.Invoke(CaseKind.Pistol, 6, model.ToGlobal(drum + new Vector3(0, 0, 0.04f)), model.GlobalBasis.Z.Normalized());
-        }
-
-        Vector3 behind = drum + new Vector3(0, -0.03f, 0.08f);
-        MoveLeft(Track(now, (0, m_LeftRest), (0.08f, drum + new Vector3(-0.02f, -0.03f, 0)), (0.26f, drum + new Vector3(-0.02f, -0.03f, 0)), (0.4f, drum + new Vector3(-0.08f, -0.35f, 0.1f)), (0.55f, behind), (0.66f, behind + new Vector3(0, 0, -0.03f)), (0.78f, drum + new Vector3(-0.03f, 0, 0)), (0.84f, drum + new Vector3(0.02f, 0, 0)), (1, m_LeftRest)));
-    }
-
-    private void ReloadBreak(Weapon weapon, WeaponModel model, float now, bool falls, ref Vector3 position, ref Vector3 turn)
-    {
-        model.Opened = Track(now, (0.06f, 0), (0.14f, 1), (0.83f, 1), (0.88f, 0));
-        turn += new Vector3(0.28f, 0.12f, 0.12f) * model.Opened;
-        position += new Vector3(-0.05f, 0.03f, 0.02f) * model.Opened;
-        Vector3 chamber = model.Barrels is MovingPart barrels ? new Vector3(0, barrels.Bounds.End.Y + 0.012f, barrels.Bounds.End.Z + 0.03f) : new Vector3(0, 0.08f, 0.02f);
-        if (falls)
-        {
-            CasesPoured?.Invoke(CaseKind.Shell, weapon.Magazine, model.ToGlobal(chamber), (model.GlobalBasis.Z + (model.GlobalBasis.Y * 0.8f)).Normalized());
-        }
-
-        Vector3 pouch = chamber + new Vector3(-0.16f, -0.38f, 0.08f);
-        Vector3 hand = Track(now, (0, m_LeftRest), (0.14f, m_LeftRest), (0.36f, pouch), (0.5f, chamber), (0.54f, chamber + new Vector3(0, -0.008f, -0.045f)), (0.6f, chamber + new Vector3(-0.03f, 0.01f, 0.04f)), (0.65f, chamber), (0.69f, chamber + new Vector3(0, -0.008f, -0.045f)), (0.82f, m_LeftRest), (1, m_LeftRest));
-        Node3D cartridge = Cartridge(weapon);
-        cartridge.Visible = now is > 0.4f and < 0.54f or > 0.6f and < 0.69f;
-        cartridge.Position = hand + new Vector3(now < 0.57f ? -0.012f : 0.012f, 0.008f, -0.03f);
-        MoveLeft(hand);
-        m_Bump = now is > 0.88f and < 0.9f ? 1 : m_Bump;
-    }
-
-    /// <summary>One thing is put into the front: cartridge of a shock device, bolt of a crossbow, potato.</summary>
-    private void ReloadFront(WeaponModel model, float now, bool falls, ref Vector3 position, ref Vector3 turn)
-    {
-        float tilt = Track(now, (0, 0), (0.12f, 1), (0.84f, 1), (0.97f, 0));
-        turn += new Vector3(0.24f, 0.3f, -0.12f) * tilt;
-        position += new Vector3(-0.06f, 0.03f, 0.06f) * tilt;
-        if (model.Magazine is MovingPart front)
-        {
-            var ahead = new Vector3(0, 0, -0.06f);
-            if (falls)
-            {
-                LoseMagazine(front, ahead);
-            }
-
-            float fetched = Mathf.Clamp((now - 0.42f) / 0.2f, 0, 1);
-            front.Node.Visible = now is < 0.16f or > 0.42f;
-            front.Move(now < 0.16f ? ahead * Mathf.Clamp((now - 0.12f) / 0.04f, 0, 1)
-                : new Vector3(-0.08f, -0.3f, 0.05f).Lerp(ahead, Mathf.SmoothStep(0, 1, Mathf.Min(1, fetched / 0.7f))).Lerp(Vector3.Zero, Mathf.Clamp((fetched - 0.7f) / 0.3f, 0, 1)));
-            Vector3 grip = LowerEnd(front);
-            MoveLeft(Track(now, (0, m_LeftRest), (0.11f, grip), (0.16f, grip + ahead), (0.3f, grip + new Vector3(-0.1f, -0.4f, 0.1f)), (0.42f, grip + new Vector3(-0.08f, -0.3f, 0.05f)), (0.56f, grip + ahead), (0.62f, grip), (0.7f, grip), (0.9f, m_LeftRest)));
-            return;
-        }
-
-        bool pulls = model.Round is not null;
-        Vector3 muzzle = pulls ? model.Round!.Bounds.GetCenter() + new Vector3(0, 0.02f, 0) : model.Muzzle + new Vector3(0, -0.02f, -0.05f);
-        Vector3 pouch = m_LeftRest + new Vector3(-0.08f, -0.36f, 0.1f);
-        if (pulls)
-        {
-            // First the string to the lock, then the new bolt.
-            model.Round!.Node.Visible = now > 0.86f;
-            var cord = new Vector3(0, model.Round.Bounds.End.Y + 0.01f, model.Round.Bounds.End.Z);
-            MoveLeft(Track(now, (0, m_LeftRest), (0.13f, cord + new Vector3(0, 0, -0.2f)), (0.54f, cord), (0.7f, pouch), (0.86f, muzzle), (1, m_LeftRest)));
-            position.Z += 0.03f * Track(now, (0.13f, 0), (0.5f, 1), (0.56f, 0));
-            return;
-        }
-
-        MoveLeft(Track(now, (0, m_LeftRest), (0.3f, pouch), (0.55f, muzzle + new Vector3(0, 0, -0.05f)), (0.68f, muzzle), (0.74f, muzzle + new Vector3(0, 0, -0.04f)), (0.8f, muzzle), (1, m_LeftRest)));
-    }
-
-    private void LoseMagazine(MovingPart magazine, Vector3 offset)
-    {
-        magazine.Node.Visible = true;
-        magazine.Move(offset);
         if (IsVisibleInTree() && magazine.Node.Duplicate() is Node3D copy)
         {
             Aabb box = magazine.Bounds;
             float thickness = Mathf.Min(box.Size.X, Mathf.Min(box.Size.Y, box.Size.Z)) / 2;
             // Duplicates of the generated shape and of nodes in models both keep their own place, so the middle is taken without it.
-            Vector3 center = magazine.Node.GlobalTransform.AffineInverse() * (m_Model!.GlobalTransform * (box.GetCenter() + offset));
+            Vector3 center = magazine.Node.GlobalTransform.AffineInverse() * (m_Model!.GlobalTransform * (magazine.Offset * box.GetCenter()));
+            copy.Visible = true;
             MagazineFell?.Invoke(copy, magazine.Node.GlobalTransform, center, thickness);
         }
-
-        magazine.Node.Visible = false;
-    }
-
-    private Node3D Cartridge(Weapon weapon)
-    {
-        if (m_Cartridge is null)
-        {
-            m_Cartridge = LooseParts.CreateCartridge(weapon.Class == WeaponClass.Sniper ? CaseKind.Large : CaseKind.Shell);
-            // The tip shows to the muzzle.
-            m_Cartridge.Rotation = new Vector3(-Mathf.Pi / 2, 0, 0);
-            m_Model!.AddChild(m_Cartridge);
-        }
-
-        return m_Cartridge;
-    }
-
-    private static Vector3 LowerEnd(MovingPart part)
-    {
-        Aabb box = part.Bounds;
-        return new Vector3(box.GetCenter().X, box.Position.Y + Mathf.Min(0.05f, box.Size.Y * 0.4f), box.GetCenter().Z);
     }
 
     // ---------- Arms ----------
 
-    private void AddArms(WeaponModel weaponModel, Weapon weapon, Node3D arms)
+    private void ShowHands()
     {
-        weaponModel.AddChild(arms);
-        bool compact = weaponModel.SupportHand is { Z: > -PlayerFigure.CompactReach } && arms.HasNode("left_compact");
-        string left = weaponModel.LeftMuzzle is not null && arms.HasNode("left_dual") ? "left_dual"
-            : weapon.Slot != 1 ? "left_short" : compact ? "left_compact" : "left_long";
-        string right = m_InFist ? "right_melee" : "right";
-        m_LeftRest = weaponModel.SupportHand ?? Vector3.Zero;
-        foreach (Node3D part in arms.GetChildren().OfType<Node3D>())
+        if (m_Bent is null || m_Moves is null)
         {
-            part.Visible = part.Name == right || (part.Name == left && weaponModel.SupportHand is not null);
-            if (part.Name == left && weaponModel.SupportHand is Vector3 support)
-            {
-                part.Position = support;
-                // A hand that holds the other pistol never leaves it.
-                m_Left = weaponModel.LeftMuzzle is null ? part : null;
-            }
-            else if (part.Name == right)
-            {
-                (m_Right, m_RightRest) = (part, part.Position);
-            }
-
-            if (part.Visible)
-            {
-                ArmSleeve.Extend(part);
-            }
+            return;
         }
-    }
 
-    private void MoveLeft(Vector3 place)
-    {
-        if (m_Left is not null)
+        HandPose? left = m_Moves.Left;
+        if (left is not null && m_FreeHand > 0)
         {
-            m_Left.Position = place;
+            // The hand that has nothing to do goes down.
+            Transform3D eyes = Eyes;
+            left = HandPose.Between(left, new HandPose(new Transform3D(left.Place.Basis, eyes * new Vector3(-0.2f, -0.55f, -0.3f)), left.Fingers), Mathf.SmoothStep(0, 1, m_FreeHand)).Opened(m_FreeHand * 0.6f);
         }
-    }
 
-    /// <param name="share">0 at the grip, 1 at the place.</param>
-    private void MoveRight(Vector3 place, float share)
-    {
-        if (m_Right is not null)
-        {
-            m_Right.Position = m_RightRest.Lerp(place, Mathf.SmoothStep(0, 1, share));
-        }
+        m_Bent.Show(m_Moves.Right, left, Eyes);
+        m_FreeHand = 0;
     }
 
     // ---------- Ways ----------
-
-    /// <summary>Value on a soft line through points in time. Before the first and after the last one it stays.</summary>
-    private static float Track(float now, params ReadOnlySpan<(float Time, float Value)> points)
-    {
-        for (int i = 0; i < points.Length; i++)
-        {
-            if (now < points[i].Time)
-            {
-                return i == 0 ? points[0].Value : Mathf.Lerp(points[i - 1].Value, points[i].Value, Mathf.SmoothStep(points[i - 1].Time, points[i].Time, now));
-            }
-        }
-
-        return points[^1].Value;
-    }
-
-    private static Vector3 Track(float now, params ReadOnlySpan<(float Time, Vector3 Value)> points)
-    {
-        for (int i = 0; i < points.Length; i++)
-        {
-            if (now < points[i].Time)
-            {
-                return i == 0 ? points[0].Value : points[i - 1].Value.Lerp(points[i].Value, Mathf.SmoothStep(points[i - 1].Time, points[i].Time, now));
-            }
-        }
-
-        return points[^1].Value;
-    }
 
     /// <summary>Place and turn of a blow: from the rest through the points and back to the rest.</summary>
     private static (Vector3 Place, Vector3 Turn) Along(float share, params ReadOnlySpan<(float Time, Vector3 Place, Vector3 Turn)> points)
