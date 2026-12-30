@@ -21,6 +21,17 @@ public sealed partial class AutoTest
             Rules = new Dictionary<string, double> { ["flag_captures"] = 5, ["speed"] = 120, ["gravity"] = 60, ["headshot_only"] = 1, ["time_of_day"] = TimeOfDay.Night },
         },
         new() { ServerName = "Nur Taktik", ModeId = "base:tactical", MapId = "base:wadi", Password = "geheim", Bots = 10, BotsFillUp = false, BotSkill = 2, Rules = new Dictionary<string, double> { ["start_money"] = 5000 } },
+        new()
+        {
+            // More rules than anyone changes, so that the longest list is seen.
+            ServerName = "Alles anders", ModeId = "base:capture_the_flag", MapId = "base:borgo", Bots = 8, PowerUps = 6, Traps = 4, MapRotation = ["base:borgo", "base:wadi", "base:switch"],
+            Rules = new Dictionary<string, double>
+            {
+                ["flag_captures"] = 5, ["speed"] = 120, ["gravity"] = 60, ["jump"] = 150, ["headshot_only"] = 1, ["time_of_day"] = TimeOfDay.Night, ["max_health"] = 250, ["respawn_time"] = 9,
+                ["spawn_protection"] = 7, ["friendly_fire"] = 1, ["balance_teams"] = 0, ["tactical_reload"] = 1, ["fall_damage"] = 3, ["breakable_walls"] = 0, ["power_up_time"] = 25, ["funny_hits"] = 1,
+                ["animals"] = 0, ["water_speed"] = 200, ["air_time"] = 30, ["kill_cam"] = 2, ["kill_cam_time"] = 6,
+            },
+        },
         new() { ServerName = "Standard", ModeId = "base:deathmatch", MapId = "base:pegelturm" },
     ];
 
@@ -40,6 +51,7 @@ public sealed partial class AutoTest
             (() => Mark("Standard"), () => pane().Contains(Loca.Text($"{m_Main.Content.Maps["base:pegelturm"].NameKey}.description")) && !pane().Contains("Changed = True"), "list-standard"),
             (() => Mark("Nur Taktik"), () => pane().Contains(Changed(Setting("start_money"), "5000")), "list-tactical"),
             (() => Mark("Feierabend"), () => pane().Contains(Changed("rules.power_ups", "6")) && pane().Contains(Changed(Setting("flag_captures"), "5")), "list-flag"),
+            (() => Mark("Alles anders"), () => pane().Contains(Changed("rules.power_ups", "6")) && pane().Contains("Changed = True") && pane().Contains("Alles anders"), "list-many"),
             // The password is asked for before anything is sent. What waits there can be seen already.
             (() => SelectLine("Nur Taktik"), () => m_Main.Connecting.HasProblem && m_Main.Connecting.ShownRules.Any(rule => rule.Name == Loca.Text(Setting("start_money"))), "password"),
             (() => Press(Godot.Key.Escape), () => m_Main.Menu.IsOpen, "back"),
@@ -81,6 +93,12 @@ public sealed partial class AutoTest
                 EndInfos(false, $"{name}: {m_Main.Menu.ShownText}\n{m_Main.Menu.PreviewText}\n{m_Main.Connecting.ShownText}");
             }
 
+            return;
+        }
+
+        if (!m_Main.Menu.PreviewFits)
+        {
+            EndInfos(false, $"{name}: the pane next to the list leaves the screen");
             return;
         }
 
