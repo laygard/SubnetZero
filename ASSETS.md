@@ -6,6 +6,7 @@ Source and license of every file that is not code.
 |---|---|---|---|
 | `mods/base/assets/**` | SubnetZero | made for this project with `tools/assets` | CC0 |
 | `mods/base/assets/textures/*_photo_*`, `mods/base/assets/textures/sky_clouds.ktx2` | Poly Haven | https://polyhaven.com, names of the pictures in `tools/assets/photo_textures.py` and `photo_sky.py`, changed in color, contrast and format | CC0 |
+| `mods/base/assets/textures/road_*`, cracks in `wear_photo_*` | ambientCG, Asphalt Damage Set 001 | https://ambientcg.com/view?id=AsphaltDamageSet001, cut and recolored with `tools/assets/photo_overlays.py` and `photo_wear.py` | CC0 |
 | `tools/assets/human.npz` | MakeHuman: Data Collection AB, Joel Palmius, Jonas Hauquier | https://github.com/makehumancommunity/mpfb2, commit `30c159e4632ce72a6c0c6ec9650987cf432608cc`, details below | CC0 |
 | `tools/assets/motion.npz` | Mesh2Motion | https://github.com/Mesh2Motion/mesh2motion-app, commit `342da14956893dab0d2a4687588c2ce09f423e01`, details below | CC0 |
 | `mods/base/maps/*.json`, `mods/base/decor/*.json` | SubnetZero | made for this project | CC0 |

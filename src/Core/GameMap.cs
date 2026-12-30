@@ -47,12 +47,19 @@ public sealed record MapZone(string Name, Aabb Bounds);
 /// <param name="Group">Optional name of a side, such as "attack". The mode decides who starts where.</param>
 public sealed record SpawnPoint(Vector3 Position, float Yaw, string Group = "");
 
+/// <summary>A picture laid on the ground, such as a hole in the road. Only for the eyes.</summary>
+/// <param name="Look">Name of a material with "sheet", its whole picture is shown.</param>
+/// <param name="Size">Width and length in meters.</param>
+public sealed record MapOverlay(string Look, Vector3 Position, Vector2 Size, float Yaw);
+
 /// <summary>
 /// Collision geometry and spawn points. Phase 1 maps consist of boxes only;
 /// the final format (glTF plus JSON markers) follows with the mod loader.
 /// </summary>
 public sealed class GameMap
 {
+    public const int MaxOverlays = 64;
+
     private GameMap(string id, IReadOnlyList<MapBox> boxes, IReadOnlyList<SpawnPoint> spawns, IReadOnlyList<MapZone> zones, IReadOnlyList<MapDecor> decor, string? model, string nameKey, MapLight light)
     {
         Id = id;
@@ -138,6 +145,8 @@ public sealed class GameMap
     /// </summary>
     public IReadOnlyDictionary<string, string> Looks { get; private init; } = new Dictionary<string, string>();
 
+    public IReadOnlyList<MapOverlay> Overlays { get; private init; } = [];
+
     /// <summary>The material that is drawn for the name of one.</summary>
     public string LookOf(string material) => Looks.GetValueOrDefault(material, material);
 
@@ -209,7 +218,23 @@ public sealed class GameMap
             }
         }
 
-        return new GameMap(id, boxes, spawns, zones, decor, model, nameKey, light) { Looks = looks };
+        List<MapOverlay> overlays = [];
+        if (document.RootElement.TryGetProperty("overlays", out JsonElement pictures))
+        {
+            foreach (JsonElement picture in pictures.EnumerateArray())
+            {
+                JsonElement size = picture.GetProperty("size");
+                float degrees = picture.TryGetProperty("yaw", out JsonElement yaw) ? yaw.GetSingle() : 0;
+                overlays.Add(new MapOverlay(picture.GetProperty("look").GetString() ?? "", ReadVector(picture.GetProperty("position")), new Vector2(size[0].GetSingle(), size[1].GetSingle()), degrees * MathF.PI / 180f));
+            }
+
+            if (overlays.Count > MaxOverlays)
+            {
+                throw new InvalidDataException($"Map '{id}' has {overlays.Count} overlays. {MaxOverlays} are possible.");
+            }
+        }
+
+        return new GameMap(id, boxes, spawns, zones, decor, model, nameKey, light) { Looks = looks, Overlays = overlays };
     }
 
     /// <summary>
@@ -257,7 +282,7 @@ public sealed class GameMap
             throw new InvalidDataException($"Map '{Id}' has too much decoration together with the windows of its vehicles. {DecorField.MaxPieces} pieces are possible.");
         }
 
-        return new GameMap(Id, boxes, Spawns, Zones, [.. decor, .. panes], Model, NameKey, Light) { Fixtures = fixtures, Looks = Looks };
+        return new GameMap(Id, boxes, Spawns, Zones, [.. decor, .. panes], Model, NameKey, Light) { Fixtures = fixtures, Looks = Looks, Overlays = Overlays };
     }
 
     public bool IsFree(in Aabb bounds)

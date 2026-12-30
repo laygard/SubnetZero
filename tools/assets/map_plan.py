@@ -210,10 +210,13 @@ class Plan:
                 old = file.read()
             light = re.search(r'^  "light": \{.*?\},?$', old, re.MULTILINE | re.DOTALL)
             looks = re.search(r'^  "looks": \{.*?\},?$', old, re.MULTILINE | re.DOTALL)
+            overlays = re.search(r'^  "overlays": \[\n.*?^  \]', old, re.MULTILINE | re.DOTALL)
             decor = re.search(r'^  "decor": \[\n.*?^  \]', old, re.MULTILINE | re.DOTALL)
-            kept = {"light": light and light.group(0).rstrip(","), "looks": looks and looks.group(0).rstrip(","), "decor": decor and decor.group(0)}
+            kept = {"light": light and light.group(0).rstrip(","), "looks": looks and looks.group(0).rstrip(","), "overlays": overlays and overlays.group(0), "decor": decor and decor.group(0)}
         text = self.text()
         # The one that is put in last stands first.
+        if kept.get("overlays"):
+            text = text.replace('  "boxes": [', kept["overlays"] + ',\n  "boxes": [', 1)
         if kept.get("looks"):
             text = text.replace(f'"assets/maps/{self.name}.glb",\n', f'"assets/maps/{self.name}.glb",\n{kept["looks"]},\n')
         if kept.get("light"):

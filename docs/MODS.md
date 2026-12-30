@@ -245,7 +245,9 @@ Mit `armor` schützt sie. Ohne ist es ein einfacher Gegenstand, den Skripte mit 
 - Für 32 Spieler sollten es mindestens 32 Startpunkte sein.
 - Licht wird live berechnet. Vorberechnen ist nicht nötig.
 
-**Andere Oberflächen ohne neues Modell:** `"looks": { "base:brick": "base:brick_photo" }` in einer Map zeichnet jede Fläche `base:brick` mit einem anderen Material. Schritte, Einschüsse und Durchschlag richten sich weiter nach dem ursprünglichen. Die Materialien mit `_photo` sind aus Fotos entstanden.
+**Andere Oberflächen ohne neues Modell:** `"looks": { "base:brick": "base:brick_photo" }` in einer Map zeichnet jede Fläche `base:brick` mit einem anderen Material. Schritte, Einschüsse und Durchschlag richten sich weiter nach dem ursprünglichen. Die Materialien mit `_photo` sind aus Fotos entstanden. Auch bemalte Teile wie `wear` lassen sich so tauschen, dafür braucht das Material `"sheet": true` und ein Bild mit derselben Aufteilung.
+
+**Bilder auf dem Boden**, etwa Schlaglöcher, stehen in `overlays` (höchstens 64): `{ "look": "base:road_hole_1", "position": [5.5, 0, 9.5], "size": [3.4, 0.85], "yaw": 20 }`. `look` ist ein Material mit `"sheet": true`, `size` Breite und Länge in Metern. Sie ändern nur das Aussehen.
 
 **Wetter und Tageszeit** stehen in `light`. Alle Angaben sind freiwillig:
 
@@ -413,6 +415,7 @@ Oberflächen für die Quader von Maps, zum Beispiel `materials/rot.json`:
 | `roughness`, `metallic` | 0 bis 1, Standard 0.9 und 0. Zählen nur ohne `orm` |
 | `meters` | So viele Meter deckt eine Wiederholung des Bildes ab, Standard 2 |
 | `scatter` | `true` mischt das Bild mit sich selbst an anderen Stellen, damit man die Wiederholung nicht sieht. Nur für Oberflächen ohne Muster, also nicht für Ziegel |
+| `sheet` | `true` für ein Bild mit Transparenz, das nach den Texturkoordinaten eines Map-Modells oder mit `overlays` auf den Boden gelegt wird |
 | `worn`, `wornShare` | Name eines zweiten Materials, das stellenweise durchkommt, etwa Ziegel unter Putz, und sein Anteil (0 bis 1, ohne Angabe 0.3). Ab mittlerer Grafik |
 | `stain` | Wie stark die Farben eines Map-Modells den Farbton des Bildes ändern, 0 bis 1, ohne Angabe 1. Die Helligkeit ändern sie immer |
 | `surface` | Woraus es ist: `concrete` (Standard, auch Stein und Putz), `wood`, `metal`, `sand`, `grass`, `tiles`, `water`, `glass` oder `plastic`. Bestimmt Schritte, Einschusslöcher, Splitter und Funken |

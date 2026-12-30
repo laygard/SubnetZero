@@ -172,6 +172,12 @@ public sealed record MaterialInfo
     /// <summary>Meters between black and white in <see cref="Height"/>.</summary>
     public float Depth { get; init; } = 0.02f;
 
+    /// <summary>
+    /// A sheet with pictures for painted parts of a map model, such as "wear". The model says with its texture coordinates which part of it is shown,
+    /// and transparent places stay free.
+    /// </summary>
+    public bool Sheet { get; init; }
+
     /// <summary>For surfaces without a pattern: the picture is mixed with itself at other places, so nobody sees where it repeats.</summary>
     public bool Scatter { get; init; }
 
@@ -670,7 +676,7 @@ public sealed class ModContent
         foreach (GameMap map in m_Maps.Values)
         {
             Check(map.Id, map.Light.Sky);
-            if (map.Looks.Values.FirstOrDefault(id => !Materials.ContainsKey(id)) is string look)
+            if (map.Looks.Values.Concat(map.Overlays.Select(overlay => overlay.Look)).FirstOrDefault(id => !Materials.ContainsKey(id)) is string look)
             {
                 throw new ModException($"{map.Id}: the material '{look}' does not exist");
             }

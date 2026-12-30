@@ -31,6 +31,9 @@ public sealed partial class WorldView : Node3D
     public const uint ViewLayer = 4;
     private const uint AllLayers = 0xFFFFF;
 
+    /// <summary>What pictures on the ground may color: all but the own hands and weapon.</summary>
+    public const uint OverlayLayers = AllLayers & ~ViewLayer;
+
     /// <summary>The message about a death can come a moment later than the picture of it.</summary>
     private const float DeathPatience = 0.25f;
     private const double HitMemory = 0.6;
@@ -221,6 +224,11 @@ public sealed partial class WorldView : Node3D
 
             yield return LoadStep.Next;
             m_Map.AddChild(root);
+        }
+
+        foreach (MapOverlay overlay in WorldSurface.IsPossible ? map.Overlays : [])
+        {
+            m_Map.AddChild(assets.Overlay(overlay));
         }
 
         job.Finish(WeightOfModel);

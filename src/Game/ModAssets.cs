@@ -170,11 +170,26 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
     public IEnumerable<LoadStep> UseMapMaterials(Node3D model, GameMap map)
     {
         var foliage = new Dictionary<string, ShaderMaterial>();
+        var sheets = new Dictionary<string, ShaderMaterial>();
         foreach ((MeshInstance3D mesh, int index, string name, StandardMaterial3D? original) in SurfacesIn(model))
         {
-            if (content.Materials.ContainsKey(name))
+            string look = map.LookOf(name);
+            if (content.Materials.GetValueOrDefault(look) is { Sheet: true } sheet)
             {
-                mesh.SetSurfaceOverrideMaterial(index, Wall(map.LookOf(name), map.Light.Wet));
+                // The Compatibility renderer keeps the picture from the model.
+                if (WorldSurface.IsPossible)
+                {
+                    if (!sheets.TryGetValue(look, out ShaderMaterial? painted))
+                    {
+                        sheets[look] = painted = PaintedSurface.Create(Texture(sheet.Albedo), Texture(sheet.Normal), Texture(sheet.Orm));
+                    }
+
+                    mesh.SetSurfaceOverrideMaterial(index, painted);
+                }
+            }
+            else if (content.Materials.ContainsKey(look))
+            {
+                mesh.SetSurfaceOverrideMaterial(index, Wall(look, map.Light.Wet));
             }
             else if (name == WaterSurface.Name)
             {
@@ -192,6 +207,24 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
 
             yield return LoadStep.Next;
         }
+    }
+
+    /// <summary>A picture that lies on the ground of a map.</summary>
+    public Decal Overlay(MapOverlay overlay)
+    {
+        MaterialInfo info = content.Materials[overlay.Look];
+        // Flat, so that it colors at most the soles of the players.
+        return new Decal
+        {
+            TextureAlbedo = Texture(info.Albedo),
+            TextureNormal = Texture(info.Normal),
+            TextureOrm = Texture(info.Orm),
+            Size = new Vector3(overlay.Size.X, 0.16f, overlay.Size.Y),
+            Position = WorldView.ToGodot(overlay.Position),
+            Rotation = new Vector3(0, overlay.Yaw, 0),
+            NormalFade = 0.5f,
+            CullMask = WorldView.OverlayLayers,
+        };
     }
 
     /// <summary>

@@ -52,7 +52,7 @@ public sealed partial class ModAssets
     /// <summary>All pictures for the walls and grounds of a map.</summary>
     public IEnumerable<LoadWork> TextureWork(GameMap map)
     {
-        IEnumerable<string> names = map.Boxes.Where(box => box.Visible).Select(box => box.Material).Concat(MaterialNamesOf(map.Model)).Select(map.LookOf).Distinct();
+        IEnumerable<string> names = map.Boxes.Where(box => box.Visible).Select(box => box.Material).Concat(MaterialNamesOf(map.Model)).Select(map.LookOf).Concat(map.Overlays.Select(overlay => overlay.Look)).Distinct();
         names = names.Concat(names.Select(name => content.Materials.GetValueOrDefault(name)?.Worn).OfType<string>()).Distinct();
         IEnumerable<string?> pictures = names.Select(name => content.Materials.GetValueOrDefault(name)).OfType<MaterialInfo>()
             .SelectMany(info => new[] { info.Albedo, info.Normal, info.Orm, WorldSurface.IsPossible ? info.Height : null });

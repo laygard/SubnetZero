@@ -6,8 +6,21 @@
   "looks": {
     "base:asphalt": "base:asphalt_photo", "base:floor": "base:floor_photo", "base:brick": "base:brick_photo", "base:concrete": "base:concrete_photo",
     "base:plaster": "base:plaster_photo", "base:stucco": "base:stucco_photo", "base:sand": "base:sand_photo", "base:metal": "base:metal_photo",
-    "base:cladding": "base:cladding_photo", "base:setts": "base:setts_photo", "base:crate": "base:planks_photo"
+    "base:cladding": "base:cladding_photo", "base:setts": "base:setts_photo", "base:crate": "base:planks_photo", "wear": "base:wear_photo"
   },
+  "overlays": [
+    {"look": "base:road_hole_1", "position": [5.5, 0, 9.5], "size": [3.4, 0.85], "yaw": 20},
+    {"look": "base:road_hole_2", "position": [-7, 0, 6], "size": [3.2, 0.77], "yaw": -35},
+    {"look": "base:road_hole_3", "position": [-9, 0, -1], "size": [1.7, 0.86], "yaw": 70},
+    {"look": "base:road_hole_4", "position": [9, 0, -4], "size": [1.66, 0.83], "yaw": 10},
+    {"look": "base:road_hole_1", "position": [-6, 0, -12], "size": [3.4, 0.85], "yaw": 160},
+    {"look": "base:road_crack_1", "position": [8, 0, 2], "size": [1.5, 1.06], "yaw": 45},
+    {"look": "base:road_crack_1", "position": [-12, 0, 6], "size": [1.5, 1.06], "yaw": 200},
+    {"look": "base:road_hole_3", "position": [5, 0, -16.4], "size": [1.7, 0.86], "yaw": 0},
+    {"look": "base:road_hole_4", "position": [14.5, 0, -5.5], "size": [1.66, 0.83], "yaw": 120},
+    {"look": "base:road_hole_2", "position": [14, 0, 17.5], "size": [3.2, 0.77], "yaw": 90},
+    {"look": "base:road_crack_1", "position": [-17, 0, -6], "size": [1.5, 1.06], "yaw": 300}
+  ],
   "boxes": [
     {"center": [-23.5, -0.5, 0], "size": [1, 1, 48], "material": "base:concrete", "visible": false},
     {"center": [-21.5, -0.5, 0], "size": [3, 1, 48], "material": "base:concrete", "visible": false},

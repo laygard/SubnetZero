@@ -88,7 +88,8 @@ def hide_curve(path):
 def encode(picture, path, color, folder):
     source = os.path.join(folder, "picture.png")
     Image.fromarray((np.clip(picture, 0, 1) * 255 + 0.5).astype(np.uint8)).save(source, compress_level=1)
-    kind = ("R8G8B8_SRGB", "srgb") if color else ("R8G8B8_UNORM", "linear")
+    channels = "R8G8B8A8" if picture.shape[2] == 4 else "R8G8B8"
+    kind = (channels + "_SRGB", "srgb") if color else (channels + "_UNORM", "linear")
     subprocess.run(["ktx", "create", "--format", kind[0], "--assign-tf", kind[1], "--generate-mipmap", "--encode", "uastc", "--uastc-quality", "2",
                     "--uastc-rdo", "--uastc-rdo-l", "3" if color else "2", "--zstd", "19", source, path], check=True)
     if color:
