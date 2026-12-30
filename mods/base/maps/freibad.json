@@ -741,7 +741,6 @@
     {"type": "base:extinguisher_stand", "position": [-18.0, 0, -9.5], "yaw": 180},
     {"type": "base:low_table", "position": [-21.4, 0, 1.2], "yaw": 90},
     {"type": "base:towels", "position": [-21.4, 0.4, 1.2], "yaw": 80},
-    {"type": "base:crate_plastic", "position": [-16.5, 0, 4.9], "yaw": 12},
     {"type": "base:bottle", "position": [-15.2, 0.86, 3.95], "yaw": 0},
     {"type": "base:table_wood", "position": [15.72, 0, -13.5], "yaw": -90},
     {"type": "base:toolbox", "position": [15.72, 0.8, -13.75], "yaw": -84},

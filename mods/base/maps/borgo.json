@@ -281,6 +281,9 @@
     {"model": "assets/props/statue.glb", "position": [32.8, 5.6, 13.1], "yaw": 40, "scale": 0.8},
     {"model": "assets/props/painting.glb", "position": [27.2, 6.1, 13.57], "yaw": 0, "scale": 2.0},
     {"model": "assets/props/painting.glb", "position": [24.4, 6.25, 13.57], "yaw": 0, "scale": 1.5},
+    {"model": "assets/props/painting.glb", "position": [29.9, 6.15, 2.43], "yaw": 180, "scale": 2.2},
+    {"model": "assets/props/painting.glb", "position": [33.27, 6.2, 11.2], "yaw": 90, "scale": 1.9},
+    {"model": "assets/rooms/carpet_red.glb", "part": "floor", "position": [26.8, 4.82, 9.2], "yaw": 90, "scale": 1.85},
     {"model": "assets/rooms/carpet_blue.glb", "part": "floor", "position": [19.0, 4.82, 8.6], "yaw": 85, "scale": 1.2},
     {"model": "assets/rooms/fabrics.glb", "part": "coat_indigo", "position": [16.42, 6.55, 10.6], "yaw": -90, "scale": 1.0}
   ],
@@ -1093,7 +1096,7 @@
     {"type": "base:hand_truck", "position": [32.9, 0, 5.6], "yaw": 90},
     {"type": "base:crate_fruit", "position": [24.9, 0, 2.75], "yaw": 4},
     {"type": "base:crate_fruit", "position": [24.92, 0.27, 2.77], "yaw": -6},
-    {"type": "base:broom", "position": [23.55, 0, 6.9], "yaw": -90},
+    {"type": "base:broom", "position": [28.6, 0, 8.4], "yaw": 180},
     {"type": "base:sack", "position": [16.75, 1.6, 3.0], "yaw": 0},
     {"type": "base:sack", "position": [16.75, 1.6, 3.62], "yaw": 80},
     {"type": "base:jar_large", "position": [16.86, 1.6, 4.6], "yaw": 0},

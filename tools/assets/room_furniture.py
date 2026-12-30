@@ -149,7 +149,7 @@ def bakery():
     top = y + 0.95
     room.fix("kitchen/loaves", (-8.55, top, -18.72), 3)
     room.fix("kitchen/rolls", (-7.55, top, -18.7), 20, 0.9)
-    set_table(room, -7.8, top, -18.7, NORTH, ("bread_basket", 1.1, 0.0, 12), ("milk_jug", -1.2, 0.1, 40))
+    set_table(room, -7.8, top, -18.7, NORTH, ("milk_jug", -1.2, 0.1, 40))
     room.fix("lamp_hanging", (-7.8, 5.16, -18.7), 0)
     room.light((-7.8, 5.2, -18.7), 5, 1.3)
     # Table for the dough, at the oven
@@ -273,7 +273,7 @@ def teahouse():
     room = Furnished("teahouse", (12.4, -0.1, 1.4), (18.6, 3.2, 8.6))
     # Carpets on the divan and below the table
     for kind, z in (("red", 3.15), ("teal", 5.0), ("blue", 6.85)):
-        room.fix(f"carpet_{kind}/floor", (18.1, 0.512, z), 0, 0.71)
+        room.fix(f"carpet_{kind}/floor", (18.1, 0.575, z), 0, 0.68)
     room.fix("carpet_red/floor", (16.0, 0.03, 5.9), 4, 1.1)
     room.fix("carpet_wool/wall", (18.6, 0.95, 3.3), WEST)
     room.fix("carpet_teal/wall", (18.6, 0.95, 6.6), WEST)
@@ -415,7 +415,7 @@ def wine_cellar():
     room.put("hand_truck", (32.9, 0, 5.6), WEST)
     room.put("crate_fruit", (24.9, 0, 2.75), 4)
     room.put("crate_fruit", (24.92, 0.27, 2.77), -6)
-    room.put("broom", (23.55, 0, 6.9), EAST)
+    room.put("broom", (28.6, 0, 8.4), SOUTH)
     for x, z, reach in ((24.4, 5.2, 8), (30.0, 7.9, 9), (26.4, 11.4, 8), (18.2, 7.4, 8)):
         room.light((x, 3.77, z), reach, 2.6)
     # Store room above
@@ -463,6 +463,9 @@ def parlour():
     room.prop("statue", (32.8, y + 0.8, 13.1), 40, 0.8)
     for x, up, scale in ((27.2, 1.3, 2.0), (24.4, 1.45, 1.5)):
         room.prop("painting", (x, y + up, 13.57), NORTH, scale)
+    room.prop("painting", (29.9, y + 1.35, 2.43), SOUTH, 2.2)
+    room.prop("painting", (33.27, y + 1.4, 11.2), WEST, 1.9)
+    room.fix("carpet_red/floor", (26.8, y + 0.02, 9.2), 90, 1.85)
     room.put("cabinet_painted", (26.2, y, 2.7), SOUTH)
     room.group((26.2, y + 1.0, 2.7), SOUTH, ("copper_vase", -0.32, 0, 0, 0), ("wood_bowl", 0.2, 0, 0, 0))
     room.fix("carpet_blue/floor", (19.0, y + 0.02, 8.6), 85, 1.2)
@@ -840,8 +843,8 @@ def boiler_house():
     room.put("tool_chest", (15.1, 0, 15.45), NORTH)
     room.put("spade", (21.2, 0, 15.5), NORTH)
     room.put("broom", (21.8, 0, 15.5), NORTH)
-    for x, z, turn in ((22.8, 15.35, 0), (23.42, 15.33, 80), (23.1, 14.8, 40)):
-        room.put("sack", (x, 0, z), turn)
+    for x, turn in ((22.7, 0), (23.1, 6), (23.5, -4)):
+        room.put("canister", (x, 0, 15.45), turn)
     room.put("hand_truck", (24.6, 0, 15.25), NORTH)
     for z in (6.6, 7.02):
         room.put("locker", (14.58, 0, z), EAST)
@@ -861,7 +864,7 @@ def boiler_house():
     room.put("cable_drum", (26.3, 0, 3.8), 90)
     room.put("bucket", (26.9, 0, 11.3), 0)
     for x, up, z, reach in ((17.4, 5, 5, 10), (17.4, 5, 11, 10), (27.6, 5, 6, 10), (27.6, 5, 11.5, 10), (22.6, 5, 4.6, 9), (22.6, 5, 14, 9)):
-        room.light((x, up, z), reach, 3.1, "#f6e8cc")
+        room.light((x, up, z), reach, 2.6, "#f6e8cc")
     return room
 
 
@@ -882,7 +885,6 @@ def changing_rooms():
     room.put("extinguisher_stand", (-18.0, 0, -9.5), SOUTH)
     room.put("low_table", (-21.4, 0, 1.2), 90)
     room.put("towels", (-21.4, 0.4, 1.2), 80)
-    room.put("crate_plastic", (-16.5, 0, 4.9), 12)
     room.prop("clock_wall", (-19.4, 2.2, -9.8), SOUTH, 1.2)
     # Forgotten in the wash place
     room.put("bottle", (-15.2, 0.86, 3.95), 0)
