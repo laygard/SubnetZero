@@ -224,7 +224,7 @@ public sealed partial class FigureHold : SkeletonModifier3D
             m_ReloadAge = m_ReloadAge < 0 ? 0 : m_ReloadAge + delta;
             m_Share = FixedReload ?? Mathf.Min(1, m_ReloadAge / m_Weapon.ReloadSeconds);
             // Nobody tells whether the weapon was empty, so the whole movement is shown.
-            m_Moves.Reload(m_Share, true, new Vector3(-0.2f, -0.3f, 0.12f));
+            m_Moves.Reload(m_Share, 0, new Vector3(-0.2f, -0.3f, 0.12f));
         }
 
         m_Moves.Work(1);

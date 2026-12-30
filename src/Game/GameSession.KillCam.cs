@@ -194,6 +194,7 @@ public sealed partial class GameSession
         // Sights in front of the eye would hide the victim, which is what this is about. The weapon only comes halfway up.
         PlayerState shown = state with { AimShare = state.AimShare * KillCamAim };
         m_ViewModel.Update(new ViewFrame(shown, weapon, m_Client.Session.TickRate, 0, turned, Hidden: false), delta);
+        m_Handling.VolumeDb = reloads && m_ViewModel.HandsSkipStep ? -80 : HandlingVolume;
     }
 
     private void ShowReplayed(KillClipPlayback clip, in GameEvent item, IReadOnlyList<PlayerSnapshot> players)

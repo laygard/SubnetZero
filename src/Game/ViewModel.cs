@@ -70,6 +70,9 @@ public sealed partial class ViewModel : Node3D
     /// <summary>The hands have finished a reload early, because a round was still in the chamber. The rest of its sound does not fit any more.</summary>
     public bool HandsAreQuiet { get; private set; }
 
+    /// <summary>The sound of the reload has a step here that the hands leave out.</summary>
+    public bool HandsSkipStep => m_Moves?.SkipsStep == true;
+
     /// <summary>Where the hands are, for the check of the grips.</summary>
     public HandMoves? Moves => m_Moves;
 
@@ -447,7 +450,7 @@ public sealed partial class ViewModel : Node3D
         float total = Mathf.Max(1, WeaponHandling.ReloadTicksOf(weapon, state.Active.Magazine, frame.Tactical, frame.TickRate));
         float now = Mathf.Clamp(1 - ((state.ReloadTicks - frame.Alpha) / total), 0, 1);
         // The pouches are below the picture, whatever the weapon does.
-        m_Moves.Reload(now, empty, Eyes * (weapon.Slot == 2 ? new Vector3(-0.12f, -0.52f, -0.2f) : new Vector3(-0.16f, -0.62f, -0.26f)));
+        m_Moves.Reload(now, empty ? 0 : Math.Max((int)state.Active.Magazine, 1), Eyes * (weapon.Slot == 2 ? new Vector3(-0.12f, -0.52f, -0.2f) : new Vector3(-0.16f, -0.62f, -0.26f)));
         HandsAreQuiet = !m_Moves.FromEmpty && now > HandMoves.QuietFrom(weapon);
     }
 
