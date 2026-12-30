@@ -11,6 +11,12 @@ internal sealed partial class HoleBuilder
 {
     private static readonly Color m_Mortar = new(0.36f, 0.34f, 0.3f);
 
+    /// <summary>Fine dust of the same bricks, a little paler.</summary>
+    private Color BrickDust() => m_Materials.Tones.Value[0].Lerp(new Color(0.24f, 0.2f, 0.16f), 0.45f) * 1.4f;
+
+    /// <summary>What light does to a brick where it is freshly broken: a purer red, only a little brighter.</summary>
+    private static readonly Color m_FreshBrick = new(1.16f, 0.96f, 0.86f);
+
     /// <summary>The broken edge of plaster.</summary>
     public static readonly Color BarePlaster = new(0.32f, 0.3f, 0.265f);
 
@@ -51,7 +57,7 @@ internal sealed partial class HoleBuilder
             Color color = (found.Color * light) with { A = 1 };
             if (dust > 0 && found.Material == m_Materials.Grain)
             {
-                color = color.Lerp(new Color(0.42f, 0.36f, 0.3f), dust * Mathf.Clamp(facing.Y, 0, 1));
+                color = color.Lerp(m_Breach.Kind == BreachKind.Brick ? BrickDust() : new Color(0.42f, 0.36f, 0.3f), dust * Mathf.Clamp(facing.Y, 0, 1));
             }
 
             AddTriangle(found.Material, middle + (turn * a), middle + (turn * b), middle + (turn * c), facing, color);
@@ -87,11 +93,11 @@ internal sealed partial class HoleBuilder
         float Sign() => m_Random.NextSingle() < 0.5f ? -1 : 1;
     }
 
-    /// <summary>Colors of a brick: its own tone, brighter where it broke, and mortar that still sticks to it.</summary>
+    /// <summary>Colors of a brick: its own tone, redder where it broke, and mortar that still sticks to it.</summary>
     private Func<FractureSide, Vector3, (Material, Color)> BrickLook(float mortar)
     {
         Color tone = BrickTone();
-        return (side, normal) => (m_Materials.Grain, side == FractureSide.Fresh ? (tone * 1.22f) with { A = 1 }
+        return (side, normal) => (m_Materials.Grain, side == FractureSide.Fresh ? (tone * m_FreshBrick) with { A = 1 }
             : m_Random.NextSingle() < mortar * (Mathf.Abs(normal.Y) > 0.9f ? 1 : 0.35f) ? tone.Lerp(m_Mortar * (0.8f + (m_Random.NextSingle() * 0.35f)), 0.35f + (m_Random.NextSingle() * 0.5f)) : tone);
     }
 
@@ -355,46 +361,51 @@ internal sealed partial class HoleBuilder
     private float? GroundBelow(Vector3 above) =>
         m_Map.FirstHit(new System.Numerics.Vector3(above.X, above.Y, above.Z), -System.Numerics.Vector3.UnitY, m_Breach.IsCeiling ? 8 : (above.Y - At(new Vector2(0, m_Ground), 0).Y) + 0.6f) is (float distance, _) ? above.Y - distance : null;
 
-    /// <summary>A torn bit of sheet metal, curled and with uneven edges. Some lie with the paint up.</summary>
+    /// <summary>A torn bit of sheet metal with the ribs of the wall, a jagged edge and at most one straight fold. Some lie with the paint up.</summary>
     private void AddScrap(Vector3 middle, Basis turn, float size)
     {
-        const int parts = 5;
-        float long1 = 0.8f + (m_Random.NextSingle() * 0.8f), curl = 0.15f + (m_Random.NextSingle() * 0.5f), lean = Loose(1.6f), fold = Loose(0.9f);
-        var seed = new Vector3(m_Random.NextSingle(), m_Random.NextSingle(), m_Random.NextSingle()) * 70;
-        var places = new Vector3[parts + 1, parts + 1];
-        for (int x = 0; x <= parts; x++)
+        const float ribs = 0.24f, slope = 0.035f;
+        float half = size * (0.8f + (m_Random.NextSingle() * 0.8f)), wide = size * (0.45f + (m_Random.NextSingle() * 0.3f));
+        float fold = half * Loose(0.8f), steep = m_Random.NextSingle() < 0.55f ? 0.25f + (m_Random.NextSingle() * 0.7f) : 0.04f, lean = Loose(0.7f);
+        float shift = m_Random.NextSingle() * ribs, high = 0.02f + (m_Random.NextSingle() * 0.025f), seed = m_Random.NextSingle() * 70;
+        const int rows = 3;
+        int columns = Mathf.Clamp(Mathf.CeilToInt(half * 2 / 0.02f), 6, 26);
+        var places = new Vector3[columns + 1, rows + 1];
+        for (int column = 0; column <= columns; column++)
         {
-            for (int z = 0; z <= parts; z++)
+            float x = ((column * 2f / columns) - 1) * half;
+            float narrow = Mathf.Sqrt(Mathf.Max(0.05f, 1 - Mathf.Pow(Mathf.Abs(x / half), 3)));
+            float top = Tear(3), bottom = Tear(19), wave = Mathf.PosMod(x + shift, ribs);
+            float rib = high * Mathf.Clamp(Mathf.Min(wave, 0.13f - wave) / slope, 0, 1);
+            for (int row = 0; row <= rows; row++)
             {
-                float u = (x * 2f / parts) - 1, v = (z * 2f / parts) - 1;
-                float edge = 1 + (0.45f * Fracture.Noise((new Vector3(u, 0, v) * 1.6f) + seed));
-                // One or two straight folds
-                float bump = (curl * 1.3f * Mathf.Abs(u + (lean * v) - fold)) + (0.35f * curl * Mathf.Max(0, v - 0.2f)) + (0.05f * Fracture.Noise((new Vector3(u, 3, v) * 1.6f) + seed));
-                places[x, z] = middle + (turn * (new Vector3(u * long1 * edge, Mathf.Max(bump, -0.1f), v * 0.6f * edge) * size));
+                float z = Mathf.Lerp(-bottom, top, row / (float)rows);
+                places[column, row] = middle + (turn * new Vector3(x, rib + (steep * Mathf.Max(0, x + (lean * z) - fold)), z));
+            }
+
+            // Sharp teeth on a long uneven line
+            float Tear(float line) => wide * narrow * (0.75f + (0.6f * Fracture.Noise(new Vector3(x / size * 2.2f, line, seed))) + (column % 2 == 0 ? 0 : 0.05f + (m_Random.NextSingle() * 0.16f)));
+        }
+
+        bool painted = m_Skin is not null && m_Random.NextSingle() < 0.6f;
+        Color tone = painted ? (m_Skin!.Tint * (0.45f + (m_Random.NextSingle() * 0.3f))) with { A = 1 } : Grey(0.2f + (m_Random.NextSingle() * 0.12f), -0.006f);
+        Color below = Grey(0.17f, -0.006f);
+        for (int column = 0; column < columns; column++)
+        {
+            for (int row = 0; row < rows; row++)
+            {
+                Both(places[column, row], places[column + 1, row], places[column + 1, row + 1]);
+                Both(places[column, row], places[column + 1, row + 1], places[column, row + 1]);
             }
         }
 
-        bool painted = m_Skin is not null && m_Random.NextSingle() < 0.55f;
-        Color tone = painted ? (m_Skin!.Tint * (0.6f + (m_Random.NextSingle() * 0.35f))) with { A = 1 } : Grey(0.3f + (m_Random.NextSingle() * 0.18f), -0.01f);
-        foreach (int side in new[] { 1, -1 })
+        void Both(Vector3 a, Vector3 b, Vector3 c)
         {
-            for (int x = 0; x < parts; x++)
-            {
-                for (int z = 0; z < parts; z++)
-                {
-                    Material material = side > 0 && painted ? m_Skin!.Material : m_Bare;
-                    Color color = side > 0 ? tone : Grey(0.26f, -0.01f);
-                    AddStiff(material, Corner(x, z), Corner(x + 1, z), Corner(x + 1, z + 1), color, color, color);
-                    AddStiff(material, Corner(x, z), Corner(x + 1, z + 1), Corner(x, z + 1), color, color, color);
-                }
-            }
-
-            (Vector3, Vector3) Corner(int x, int z)
-            {
-                Vector3 normal = (places[x, Math.Min(z + 1, parts)] - places[x, Math.Max(z - 1, 0)]).Cross(places[Math.Min(x + 1, parts), z] - places[Math.Max(x - 1, 0), z]).Normalized();
-                normal = normal.Dot(turn.Y) < 0 ? -normal : normal;
-                return (places[x, z] + (normal * side * 0.001f), normal * side);
-            }
+            Vector3 normal = (b - a).Cross(c - a).Normalized();
+            normal = normal.Dot(turn.Y) < 0 ? -normal : normal;
+            Vector3 up = normal * 0.001f;
+            AddTriangle(painted ? m_Skin!.Material : m_Bare, a + up, b + up, c + up, normal, tone);
+            AddTriangle(m_Bare, a - up, b - up, c - up, -normal, below);
         }
     }
 }

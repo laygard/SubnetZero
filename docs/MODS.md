@@ -280,7 +280,7 @@ Die Zeit beginnt mit jeder Runde neu, also mit `game.clear_field()`, und steht s
 ]
 ```
 
-Ziegel (`brick`) brechen entlang der Fugen: eine Reihe ist 7 cm hoch, ein Ziegel 23,3 cm lang, gezählt vom Nullpunkt der Map. Ein eigenes Bild für `base:brick` passt am Lochrand genau, wenn es dieses Raster hat (wie `base:brick_photo`: 1,4 m mit 20 Reihen und 6 Ziegeln). Abgeplatzter Putz aus dem Bogen `wear` (`loss_1`, `loss_2`) gibt nur die Form vor und zeigt dieselbe Mauer. Lose Ziegel nehmen ihre Farben aus dem Bild.
+Ziegel (`brick`) brechen entlang der Fugen: eine Reihe ist 7 cm hoch, ein Ziegel 23,3 cm lang, gezählt vom Nullpunkt der Map. Ein eigenes Bild für `base:brick` passt am Lochrand genau, wenn es dieses Raster hat (wie `base:brick_photo`: 1,4 m mit 20 Reihen und 6 Ziegeln). Abgeplatzter Putz aus dem Bogen `wear` (`loss_1`, `loss_2`) gibt nur die Form vor und zeigt dieselbe Mauer. Lose Ziegel nehmen ihre Farben aus dem Bild. `base:mud_brick` ist dieselbe Mauer aus Lehmziegeln, dazu passt `"base:brick_rubble": "base:mud_rubble"`. Dinge, die direkt neben einer aufbrechenden Wand stehen, bekommen 60 Schaden, außer sie können explodieren.
 
 | Feld | Bedeutung |
 |---|---|
