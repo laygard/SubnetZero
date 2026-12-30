@@ -12,6 +12,23 @@ namespace SubnetZero.Tests;
 internal static class RuleTests
 {
     [Test]
+    public static void TheMenuOnlyOffersMapsOnWhichAModeWorks()
+    {
+        ModContent content = TestMatch.BaseContent;
+        foreach (GameModeInfo mode in content.Modes.Values)
+        {
+            Check.That(content.Maps.Values.Any(mode.IsPlayableOn), $"{mode.Id}: no map for it");
+            Check.That(mode.BestMap is null || content.Maps.ContainsKey(mode.BestMap), $"{mode.Id}: its best map does not exist");
+            Check.That(mode.MainSettings.Count <= 4, $"{mode.Id}: too many settings on the last page");
+        }
+
+        GameModeInfo tactical = content.Modes["base:tactical"];
+        Check.That(tactical.IsPlayableOn(content.Maps["base:wadi"]) && !tactical.IsPlayableOn(content.Maps["base:arena"]), "tactical needs A and B");
+        Check.That(content.Modes["base:capture_the_flag"].IsPlayableOn(content.Maps["base:arena"]), "flags find their own places");
+        Check.That(tactical.MainSettings.Any(setting => setting.Id == "round_time") && tactical.MainSettings.Count < tactical.Settings.Count, "only the most important ones");
+    }
+
+    [Test]
     public static void EveryRuleStaysInsideItsLimits()
     {
         foreach (SettingInfo rule in CommonRules.All)

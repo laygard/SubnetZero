@@ -18,6 +18,9 @@ public sealed record MenuPreview(string Key, string Title)
     /// <summary>A photo.</summary>
     public Func<Texture2D?>? Picture { get; init; }
 
+    /// <summary>What a card shows instead of a picture, see <see cref="ModeSymbol"/>.</summary>
+    public string? Symbol { get; init; }
+
     /// <summary>A map from above.</summary>
     public GameMap? Map { get; init; }
 

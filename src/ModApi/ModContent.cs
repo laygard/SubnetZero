@@ -121,6 +121,19 @@ public sealed record GameModeInfo
 
     public IReadOnlyList<SettingInfo> Settings { get; init; } = [];
 
+    /// <summary>Settings for the last page before a match. A mode that names none shows its first ones.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<SettingInfo> MainSettings =>
+        Settings.Any(setting => setting.Main) ? [.. Settings.Where(setting => setting.Main)] : [.. Settings.Take(4)];
+
+    /// <summary>Zones without which the mode makes no sense, for example "site_a". The menu does not offer other maps.</summary>
+    public IReadOnlyList<string> NeedsZones { get; init; } = [];
+
+    /// <summary>Id of the map this mode was made for. It comes first in the menu.</summary>
+    public string? BestMap { get; init; }
+
+    public bool IsPlayableOn(GameMap map) => NeedsZones.All(name => map.Zones.Any(zone => zone.Name == name));
+
     /// <summary>Common rules that have another standard in this mode. The host can still change them.</summary>
     public IReadOnlyDictionary<string, double> Rules { get; init; } = new Dictionary<string, double>();
 

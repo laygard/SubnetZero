@@ -15,6 +15,15 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Keine Schatten | Gibt es nicht, nur „Niedrig“ und „Nah“ | Niemand soll durch eine Einstellung jemanden sehen, den andere nicht sehen. |
 | Kleinere Texturen | Die großen Stufen werden gar nicht erst geladen, bei Oberflächen und Modellen. Gilt ab dem nächsten Beitreten | Spart wirklich Speicher der Grafikkarte: in der Arena 603 statt 2232 MB auf der kleinsten Stufe. |
 
+## Phase 17: Spiel erstellen
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Ablauf | Drei Schritte: Modus, Map, Einstellungen. Modus und Map in beliebiger Reihenfolge | Manche wollen einen Modus spielen, andere eine Map. Eine Frage je Seite ist auch für Neue klar. |
+| Wie zuletzt | Eigene Karte, die gleich zu den Einstellungen führt | Wer jeden Abend dasselbe spielt, soll nicht jedes Mal alles durchklicken. |
+| Passt nicht zusammen | Grau mit Grund, am Ende der Liste | Verschwundene Maps sucht man. Taktik ohne Ziele hat noch nie funktioniert. |
+| Einstellungen | Drei bis vier wichtige je Modus (`"main"` in seiner Datei), der Rest unter „Alle Regeln“ | Taktik hat zwanzig Zahlen, die meisten ändert niemand. |
+
 ## Phase 17: Waffen je Seite
 
 | Thema | Entscheidung | Grund |

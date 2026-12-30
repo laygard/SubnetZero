@@ -3,5 +3,6 @@
   "nameKey": "mode.range",
   "descriptionKey": "mode.range.description",
   "teams": 0,
+  "bestMap": "base:range",
   "script": "gamemodes/range.lua"
 }

@@ -15,6 +15,9 @@ public sealed record SettingInfo
 
     /// <summary>Loca keys if each number is a choice with a name, beginning with 0. Empty for a normal number.</summary>
     public IReadOnlyList<string> Choices { get; init; } = [];
+
+    /// <summary>One of the few that are asked for before a match. All others are one page further.</summary>
+    public bool Main { get; init; }
 }
 
 /// <summary>Rules that exist in every mode. Each one is defined exactly once, menu and files are made from this list.</summary>

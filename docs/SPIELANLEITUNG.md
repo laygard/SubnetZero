@@ -54,7 +54,8 @@ Deinen Namen änderst du unter **Optionen**.
 ## 4. Hosten
 
 1. `2` **Spiel erstellen**.
-2. Wenn du willst, Modus, Map, Bots, Regeln oder Passwort ändern. Zu jedem Modus steht eine Erklärung daneben, zu jeder Map ein Bild von oben. Ohne Änderung startet ein Deathmatch, in dem Bots die freien Plätze bis acht Spieler füllen.
+2. Aussuchen, womit du anfängst: **Zuerst den Modus**, **Zuerst die Map** oder **Wie zuletzt**. Oben siehst du die drei Schritte Modus, Map und Einstellungen, fertige kannst du wieder anklicken. Was nicht zusammenpasst, ist grau: Taktik geht nur auf Maps mit den Zielen A und B. Beim ersten Mal ist „Wie zuletzt“ ein Deathmatch, in dem Bots die freien Plätze bis acht Spieler füllen.
+   Zum Schluss stehen dort nur die Einstellungen, die zum Modus gehören, dazu Bots und Passwort. Alles andere liegt unter **Alle Regeln**. Mit der Tastatur wählen die Pfeile, `Enter` geht weiter und `Esc` einen Schritt zurück.
 3. `1` **Starten**, bei Bedarf die Firewall für private Netzwerke erlauben.
 
 Links am Bildschirm steht deine Adresse, falls jemand sie braucht. Später zeigt `Tab` sie wieder.

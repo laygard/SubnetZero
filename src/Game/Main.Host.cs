@@ -19,92 +19,11 @@ public sealed partial class Main
     /// <summary>Beginning of the names of modes that exist with and without teams.</summary>
     private const string TeamPrefix = "team_";
 
-    public void ShowHostMenu()
-    {
-        m_Notice = "";
-        OpenMenu(new MenuPage(
-            () => Loca.Text("host.title"),
-            () =>
-            [
-                new MenuItem(Loca.Text("host.start"), StartHosting) { Control = new MenuControl(ControlKind.Primary), Help = HelpOf("host.start") },
-                new MenuItem(Loca.Text("host.name", m_Settings.HostName), () => m_Menu.Edit(m_Settings.HostName, TextRules.MaxServerNameLength, text =>
-                {
-                    string name = TextRules.Clean(text, TextRules.MaxServerNameLength);
-                    m_Settings.HostName = name.Length > 0 ? name : m_Settings.HostName;
-                })) { Control = new MenuControl(ControlKind.Link, m_Settings.HostName), Help = HelpOf("host.name") },
-                TextItem("host.mode", Loca.Text(m_Content!.Modes[m_Settings.HostMode].NameKey), ShowModes) with { Help = $"{HelpOf("host.mode")}\n\n{Loca.Text(m_Content.Modes[m_Settings.HostMode].NameKey)}: {ModeText.Describe(m_Content.Modes[m_Settings.HostMode])}" },
-                TextItem("host.map", Loca.Text(m_Content!.Maps[m_Settings.HostMap].NameKey), ShowMaps),
-                BotsItem(),
-                new MenuItem(Loca.Text(ChangedRules().Count > 0 ? "host.rules_changed" : "host.rules", ChangedRules().Count), ShowRules) { Help = HelpOf("host.rules") },
-                new MenuItem(Loca.Text("host.players", m_Settings.HostMaxPlayers), () => m_Menu.Edit(m_Settings.HostMaxPlayers.ToString(), 5, text =>
-                {
-                    if (int.TryParse(text, out int players))
-                    {
-                        m_Settings.HostMaxPlayers = Math.Clamp(players, 2, ushort.MaxValue);
-                    }
-                }))
-                {
-                    Control = new MenuControl(ControlKind.Number, $"{m_Settings.HostMaxPlayers}") { Turn = way => m_Settings.HostMaxPlayers = Math.Clamp(m_Settings.HostMaxPlayers + way, 2, ushort.MaxValue), Changed = m_Settings.HostMaxPlayers != 16 },
-                    Help = HelpOf("host.players"),
-                },
-                new MenuItem(
-                    Loca.Text("host.password", m_HostPassword.Length > 0 ? m_HostPassword : Loca.Text("common.empty")),
-                    () => m_Menu.Edit(m_HostPassword, 32, text => m_HostPassword = text.Trim()))
-                {
-                    Control = new MenuControl(ControlKind.Link, m_HostPassword.Length > 0 ? m_HostPassword : Loca.Text("common.empty")), Help = HelpOf("host.password"),
-                },
-            ],
-            ShowMainMenu,
-            null,
-            () => m_Notice.Length > 0 ? m_Notice
-                : m_Settings.HostMaxPlayers > GameSettings.RecommendedPlayersWithoutDedicatedServer ? Loca.Text("host.many_players") : "",
-            () => PreviewOf(m_Content!.Maps[m_Settings.HostMap], m_Content.Modes[m_Settings.HostMode])));
-    }
-
     private MenuItem BotsItem()
     {
-        if (!m_Content!.Modes[m_Settings.HostMode].Bots)
-        {
-            return new MenuItem(Loca.Text("host.bots_impossible"), null) { Help = HelpOf("host.bots") };
-        }
-
         string text = m_Settings.HostBots == 0 ? Loca.Text("host.no_bots") : Loca.Text(m_Settings.HostBotsFillUp ? "host.bots_fill" : "host.bots", m_Settings.HostBots, SkillName());
         return new MenuItem(text, ShowBots) { Control = new MenuControl(ControlKind.Link, text[(text.IndexOf(": ", StringComparison.Ordinal) + 2)..]), Help = HelpOf("host.bots") };
     }
-
-    /// <summary>All modes with an explanation, so nobody has to know their names.</summary>
-    public void ShowModes() => OpenMenu(new MenuPage(
-        () => Loca.Text("modes.title"),
-        () => m_Content!.Modes.Values.Select(mode => new MenuItem(
-            mode.Id == m_Settings.HostMode ? Loca.Text("weapons.chosen", Loca.Text(mode.NameKey)) : Loca.Text(mode.NameKey),
-            () =>
-            {
-                m_Settings.HostMode = mode.Id;
-                ShowHostMenu();
-            },
-            PreviewOf(mode)) { Chosen = mode.Id == m_Settings.HostMode }).ToList(),
-        ShowHostMenu,
-        null,
-        null,
-        () => PreviewOf(m_Content!.Modes[m_Settings.HostMode])));
-
-    /// <summary>All maps with a picture from above.</summary>
-    public void ShowMaps() => OpenMenu(new MenuPage(
-        () => Loca.Text("maps.title"),
-        () => m_Content!.Maps.Values.Select(map => new MenuItem(
-            map.Id == m_Settings.HostMap ? Loca.Text("weapons.chosen", Loca.Text(map.NameKey)) : Loca.Text(map.NameKey),
-            () =>
-            {
-                m_Settings.HostMap = map.Id;
-                ShowHostMenu();
-            },
-            PreviewOf(map)) { Chosen = map.Id == m_Settings.HostMap }).ToList(),
-        ShowHostMenu,
-        null,
-        null,
-        () => PreviewOf(m_Content!.Maps[m_Settings.HostMap])) { Cards = true });
-
-    private static MenuPreview PreviewOf(GameModeInfo mode) => new(mode.Id, Loca.Text(mode.NameKey)) { Text = ModeText.Describe(mode) };
 
     /// <summary>The photo of a map lies next to its model.</summary>
     private Func<Texture2D?>? PhotoOf(GameMap map) => map.Model is not string model || m_MenuAssets is not ModAssets assets ? null
@@ -174,7 +93,7 @@ public sealed partial class Main
         }
         else
         {
-            ShowHostMenu();
+            ShowHostSettings();
         }
     }
 
