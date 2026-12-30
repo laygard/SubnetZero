@@ -60,6 +60,9 @@ public sealed record GameSettings
     public float ResultSeconds { get; init; } = 10f;
     public bool FriendlyFire { get; init; }
 
+    /// <summary>Teams that differ by two or more are made equal again, and nobody can choose the larger one.</summary>
+    public bool BalanceTeams { get; init; } = true;
+
     /// <summary>Factor for the damage of long falls, 0 for none.</summary>
     public float FallDamage { get; init; } = 1;
 

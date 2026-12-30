@@ -15,6 +15,7 @@ namespace SubnetZero.Game;
 public sealed partial class Main
 {
     private const string FriendlyFire = "friendly_fire";
+    private const string BalanceTeams = "balance_teams";
 
     /// <summary>Beginning of the names of modes that exist with and without teams.</summary>
     private const string TeamPrefix = "team_";
@@ -37,7 +38,7 @@ public sealed partial class Main
         {
             Map = map,
             Picture = PhotoOf(map),
-            Text = picture.Sites.Count == 0 ? text : $"{text}\n{Loca.Text("maps.sites", string.Join(", ", picture.Sites.Select(site => site.Letter)))}",
+            Text = (ModeText.Describe(map) is { Length: > 0 } about ? $"{about}\n\n" : "") + (picture.Sites.Count == 0 ? text : $"{text}\n{Loca.Text("maps.sites", string.Join(", ", picture.Sites.Select(site => site.Letter)))}"),
         };
     }
 
@@ -80,7 +81,9 @@ public sealed partial class Main
     /// <summary>From weak to strong, and a mixture at the end.</summary>
     private static readonly (int Level, string Key)[] m_Skills = [(BotSkill.Beginner, "bots.beginner"), (0, "bots.easy"), (1, "bots.medium"), (2, "bots.hard"), (BotSkill.Hardcore, "bots.hardcore"), (BotSkill.Mixed, "bots.mixed")];
 
-    private string SkillName() => Loca.Text(m_Skills.First(skill => skill.Level == m_Settings.HostBotSkill).Key);
+    private string SkillName() => Loca.Text(KeyOfSkill(m_Settings.HostBotSkill));
+
+    public static string KeyOfSkill(int level) => m_Skills.First(skill => skill.Level == level).Key;
 
     /// <summary>Rules can be changed before the start and, by the host, during the game.</summary>
     private void CloseHostPage()
@@ -115,6 +118,7 @@ public sealed partial class Main
         }
 
         items.AddRange([new MenuItem(Loca.Text("rules.presets"), ShowPresets) { Help = HelpOf("rules.presets") }, TeamsItem(mode), FriendlyFireItem(mode, rules)]);
+        items.AddRange(BalanceItems(mode));
         if (mode.Settings.Count == 0)
         {
             items.Add(NumberItem("host.kills", m_Settings.HostKillLimit, 10000, 5, value => m_Settings.HostKillLimit = value));
@@ -138,7 +142,7 @@ public sealed partial class Main
     ]);
 
     private List<MenuItem> CommonRuleItems(Func<string, bool> wanted) =>
-        m_Content!.Modes[m_Settings.HostMode].CommonSettings.Where(rule => rule.Id != FriendlyFire && (rule.Id != "grenades" || m_Content.Modes[m_Settings.HostMode].HasGrenades) && wanted(rule.Id)).Select(rule => RuleItem(rule, ChangedRules().Values)).ToList();
+        m_Content!.Modes[m_Settings.HostMode].CommonSettings.Where(rule => rule.Id is not (FriendlyFire or BalanceTeams) && (rule.Id != "grenades" || m_Content.Modes[m_Settings.HostMode].HasGrenades) && wanted(rule.Id)).Select(rule => RuleItem(rule, ChangedRules().Values)).ToList();
 
     private void OpenRules(string tab, Func<IReadOnlyList<MenuItem>> build)
     {
@@ -191,6 +195,9 @@ public sealed partial class Main
             }
         }) { Control = new MenuControl(ControlKind.Toggle, OnOff(on)) { On = on, Changed = on }, Help = HelpOf("rules.own_team") };
     }
+
+    /// <summary>Nothing in modes without teams.</summary>
+    private IEnumerable<MenuItem> BalanceItems(GameModeInfo mode) => mode.HasTeams ? mode.CommonSettings.Where(rule => rule.Id == BalanceTeams).Select(rule => RuleItem(rule, ChangedRules().Values)) : [];
 
     private void ShowPresets() => OpenMenu(new MenuPage(
         () => Loca.Text("rules.presets").ToUpper(),

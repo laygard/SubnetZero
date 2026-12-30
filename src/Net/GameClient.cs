@@ -651,7 +651,7 @@ public sealed partial class GameClient : IDisposable
         switch (message)
         {
             case RulesMessage rules:
-                m_Session = Session with { MapId = rules.MapId, MaxHealth = rules.MaxHealth, Movement = rules.Movement };
+                m_Session = Session with { MapId = rules.MapId, MaxHealth = rules.MaxHealth, Movement = rules.Movement, Match = rules.Match };
                 BannedWeapons = rules.Banned;
                 IsNight = rules.Night;
                 m_Shop = rules.Shop;

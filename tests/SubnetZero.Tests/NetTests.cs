@@ -365,7 +365,7 @@ public static class NetTests
     public static void SearchFindsSeveralServersWithinTwoSeconds()
     {
         using var scanner = new LanDiscoveryScanner();
-        ServerHost first = ServerHost.Start(new GameSettings { ServerName = "Eins", MaxPlayers = 8 }, TestMatch.BaseContent);
+        ServerHost first = ServerHost.Start(new GameSettings { ServerName = "Eins", MaxPlayers = 8, PowerUps = 4 }, TestMatch.BaseContent);
         using ServerHost second = ServerHost.Start(new GameSettings { ServerName = "Zwei", Password = "x" }, TestMatch.BaseContent);
         Check.That(first.Port != second.Port, "each server needs its own port");
         IReadOnlyList<FoundServer> found = [];
@@ -383,9 +383,50 @@ public static class NetTests
 
         Wait(() => found.Count == 2, 2, "both servers within two seconds");
         Check.That(found[0].Info is { Name: "Eins", MaxPlayers: 8, HasPassword: false } && found[0].EndPoint.Port == first.Port, "details of the first");
+        Check.That(found[0].Info.Match?.Changed.Contains(("power_ups", 4)) == true && found[1].Info.Match?.Changed.Count == 0, "rules in the list");
         Check.That(found[1].Info is { Name: "Zwei", HasPassword: true } && found[1].IsCompatible, "details of the second");
         first.Dispose();
         Wait(() => found.Count == 1, 6, "stopped server disappears");
+    }
+
+    [Test]
+    public static void WhoeverJoinsLearnsTheRulesOfTheHost()
+    {
+        GameSettings settings = TestMatch.Defaults with
+        {
+            ModeId = "base:capture_the_flag", Bots = 6, BotSkill = 2, PowerUps = 5, MapRotation = ["base:wadi", "base:borgo"],
+            Rules = new Dictionary<string, double> { ["flag_captures"] = 7, ["speed"] = 120, ["time_of_day"] = 2, ["mod_speed"] = 3 },
+        };
+        using var match = new TestMatch(settings);
+        MatchInfo told = match.Server.Describe().Match!;
+        double? Of(MatchInfo info, string id) => info.Changed.Any(entry => entry.Id == id) ? info.Changed.First(entry => entry.Id == id).Value : null;
+        // Directly in the settings or as a rule, that makes no difference. The other start time comes from the test hall.
+        Check.That(Of(told, "power_ups") == 5 && Of(told, "flag_captures") == 7 && Of(told, "speed") == 120, $"changed: {string.Join(", ", told.Changed)}");
+        Check.That(told.Changed[0].Id == "flag_captures" && Of(told, "mod_speed") is null && Of(told, "water") is null && Of(told, "flag_minutes") is null, "the goal first, nothing technical, no standards");
+        Check.That(told is { Bots: 6, BotSkill: 2, Night: true, MapCount: 2 }, "the rest");
+
+        TestPlayer guest = match.Join("A");
+        MatchInfo heard = guest.Client.Session.Match!;
+        Check.That(heard.Changed.SequenceEqual(told.Changed) && heard.Maps.SequenceEqual(told.Maps) && heard with { Changed = [], Maps = [] } == told with { Changed = [], Maps = [] }, $"arrives as it was sent: {heard}");
+
+        match.Server.ChangeSettings(settings with { PowerUps = 0 });
+        match.Server.ApplySettings();
+        match.RunUntil(() => Of(guest.Client.Session.Match!, "power_ups") is null, 2, "changes are told as well");
+    }
+
+    [Test]
+    public static void RulesNeverMakeAPacketTooLarge()
+    {
+        var info = new MatchInfo { MapCount = 90, Maps = [.. Enumerable.Range(0, 90).Select(i => $"base:map_{i}")], Changed = [.. Enumerable.Range(0, 200).Select(i => ($"rule_with_a_long_name_{i}", (double)i))] };
+        foreach (int used in new[] { 0, 700, 1150, 1175, 1190, 1197 })
+        {
+            PacketWriter writer = new PacketWriter().Clear().Bytes(new byte[used]);
+            info.Write(writer);
+            var reader = new PacketReader(writer.Data[used..]);
+            MatchInfo? read = MatchInfo.Read(ref reader);
+            Check.That(!reader.Failed && reader.AtEnd, $"complete after {used} bytes");
+            Check.That(read is null ? used > Protocol.MaxPacketSize - 20 : read.MapCount == 90 && read.Changed.SequenceEqual(info.Changed.Take(read.Changed.Count)), $"the first ones after {used} bytes");
+        }
     }
 
     [Test]

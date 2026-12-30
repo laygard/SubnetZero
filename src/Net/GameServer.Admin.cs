@@ -45,9 +45,8 @@ public sealed partial class GameServer
             return false;
         }
 
-        session.Team = team;
         session.MovedByHost = true;
-        m_RosterChanged = true;
+        ChangeTeam(session, team);
         if (((ModApi.IScriptPlayer)session).Alive)
         {
             // Not in the middle of the new enemies.

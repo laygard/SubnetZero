@@ -38,7 +38,7 @@ public sealed partial class GameServer
     /// <summary>New rules from the host. Can be called from any thread, they count from the next round on.</summary>
     public void ChangeSettings(GameSettings settings) => Interlocked.Exchange(ref m_NewSettings, settings);
 
-    /// <summary>Called by modes between two rounds, and always between two matches.</summary>
+    /// <summary>Always happens between two matches and, if the mode asks for it, between two rounds.</summary>
     public void ApplySettings()
     {
         if (Interlocked.Exchange(ref m_NewSettings, null) is not GameSettings settings)
@@ -58,6 +58,13 @@ public sealed partial class GameServer
         };
         ApplyRules();
         SendToAll(DescribeRules());
+    }
+
+    /// <summary>Called by modes between two rounds. The host can also apply rules in the middle of one, then nobody changes the team.</summary>
+    void IScriptWorld.ApplySettings()
+    {
+        ApplySettings();
+        BalanceBetweenRounds();
     }
 
     public bool SetNextMap(string id)
@@ -188,8 +195,10 @@ public sealed partial class GameServer
     private RulesMessage DescribeRules()
     {
         m_ToldNight = IsNight;
-        return new(m_Map.Id, Settings.MaxHealth, Movement, m_Banned.ToList(), m_ToldNight, m_Mode.Shop, (byte)StartGrenades);
+        return new(m_Map.Id, Settings.MaxHealth, Movement, m_Banned.ToList(), m_ToldNight, m_Mode.Shop, (byte)StartGrenades) { Match = OwnMatchInfo };
     }
+
+    private MatchInfo OwnMatchInfo => MatchInfo.Of(Settings, m_Mode, IsNight);
 
     /// <summary>How many grenades everybody has at the start of a life.</summary>
     private int StartGrenades => m_Mode.StartsWithGrenades ? Settings.Grenades : 0;

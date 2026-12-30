@@ -39,7 +39,7 @@ public static class LocaTests
     {
         ModApi.ModContent content = TestMatch.BaseContent;
         IEnumerable<string> keys = content.Weapons.All.Select(weapon => weapon.NameKey)
-            .Concat(content.Maps.Values.Select(map => map.NameKey)).Concat(content.Modes.Values.Select(mode => mode.NameKey))
+            .Concat(content.Maps.Values.SelectMany(map => new[] { map.NameKey, $"{map.NameKey}.description" })).Concat(content.Modes.Values.Select(mode => mode.NameKey))
             .Concat(content.Characters.Select(character => character.NameKey)).Concat(content.Skins.Select(skin => skin.NameKey))
             .Concat(content.Mods.Select(mod => mod.NameKey)).Concat(content.Items.Select(item => item.NameKey))
             .Concat(content.Presets.Select(preset => preset.NameKey)).Concat(content.Decor.Select(decor => decor.NameKey))

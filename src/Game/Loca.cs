@@ -36,6 +36,9 @@ public static class Loca
         return values.Length == 0 ? text : string.Format(text, values);
     }
 
+    /// <summary>Empty if there is none, for texts that a mod may leave out.</summary>
+    public static string Optional(string key) => Text(key) is string text && text != key ? text : "";
+
     /// <summary>A text in parts, so that the names of keys can be drawn like keys.</summary>
     public static IReadOnlyList<(string Text, bool IsKey)> Parts(string key)
     {

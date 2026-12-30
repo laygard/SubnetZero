@@ -259,6 +259,8 @@ local function start_half()
 end
 
 local function wait_for_players()
+    -- Also makes the teams equal, otherwise nobody would ever begin after a whole team has left.
+    match.apply_settings()
     reset_work()
     remove_charge()
     round = 0
