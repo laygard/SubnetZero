@@ -119,7 +119,7 @@ internal sealed partial class HoleBuilder
         else if (breach.Kind == BreachKind.Sheet)
         {
             // Every tear is a long pointed cut into the wall, and between two of them stands a petal.
-            int corners = PetalPoints * (stage == BreachStage.Open ? 13 : 8);
+            int corners = PetalPoints * (stage == BreachStage.Open ? 10 : 7);
             for (int i = 0; i < corners; i++)
             {
                 bool tear = i % PetalPoints == 0;
@@ -461,61 +461,90 @@ internal sealed partial class HoleBuilder
             }
 
             Vector2 way = (m_Edge.Middle - middle).Normalized();
-            float length = Mathf.Min(root[0].DistanceTo(root[^1]) * (0.5f + (0.9f * m_Random.NextSingle())), m_Standing ? 0.55f : 0.2f);
+            float length = Mathf.Min(across.Length() * (0.45f + (0.5f * m_Random.NextSingle())), m_Standing ? 0.6f : 0.2f);
             // The sheet in front has to pass through the wall, the other one can fold back completely.
-            float bend = side == (int)m_Away ? 0.6f + (m_Random.NextSingle() * 1.35f) : 1.0f + (m_Random.NextSingle() * 0.45f);
-            float tip = (m_Random.NextSingle() - 0.5f) * 1.1f, blunt = m_Random.NextSingle() * 0.3f, taper = 0.8f + (m_Random.NextSingle() * 1.4f), twist = Loose(0.5f);
+            float bend = side == (int)m_Away ? 0.7f + (m_Random.NextSingle() * 1.1f) : 1.0f + (m_Random.NextSingle() * 0.4f);
+            float tip = Loose(0.8f), blunt = 0.06f + (0.24f * m_Random.NextSingle()), taper = 0.8f + (m_Random.NextSingle() * 0.5f), twist = Loose(0.16f);
             var seed = new Vector3(m_Random.NextSingle(), m_Random.NextSingle(), m_Random.NextSingle()) * 70;
-            // Sheet metal folds along straight lines and stays flat between them.
-            float fold = 0.08f + (0.2f * m_Random.NextSingle()), second = 0.5f + (0.3f * m_Random.NextSingle()), ridge = 0.25f + (0.5f * m_Random.NextSingle()), sharp = 0.1f + (0.22f * m_Random.NextSingle());
-            float Turn(float share) => bend * (share < fold ? 0.4f : share < second ? 0.85f : 1.15f);
-            const int steps = 11, columns = 10;
-            var places = new Vector3[columns + 1, steps + 1];
-            Vector2 offset = Vector2.Zero;
-            float depth = 0;
-            for (int step = 0; step <= steps; step++)
+            // Stiff sheet metal only gives way at the wall and at one or two straight folds. Between them it stays as it was, with all its ribs.
+            float first1 = 0.1f + (0.12f * m_Random.NextSingle()), second = 0.5f + (0.3f * m_Random.NextSingle());
+            float[] angles = [bend * 0.45f, bend, bend * (m_Random.NextSingle() < 0.6f ? 1.4f : 0.75f)];
+            // Fine enough for the ribs, whichever way they run through the petal.
+            int columns = Mathf.Clamp(Mathf.CeilToInt(Mathf.Abs(across.X) / 0.022f), 9, 30);
+            float[] shares = [.. Enumerable.Range(0, 3).SelectMany(part =>
             {
-                float share = step / (float)steps;
-                for (int column = 0; column <= columns; column++)
+                float from = part == 0 ? 0 : part == 1 ? first1 : second, to = part == 0 ? first1 : part == 1 ? second : 1;
+                int parts = Mathf.Clamp(Mathf.CeilToInt((to - from) * length * Mathf.Abs(way.X) / 0.022f), 1, 12);
+                return Enumerable.Range(0, parts).Select(i => Mathf.Lerp(from, to, i / (float)parts));
+            }), 1];
+            float level = Enumerable.Range(0, 5).Average(i => Face(side, root[i]));
+            var places = new Vector3[columns + 1, shares.Length];
+            // Torn, not cut: both sides have small sharp corners.
+            float[] torn = [.. shares.Select(share => Mathf.Min(share * 5, 1) * Loose(0.17f))], torn2 = [.. shares.Select(share => Mathf.Min(share * 5, 1) * Loose(0.17f))];
+            for (int column = 0; column <= columns; column++)
+            {
+                float at = column / (float)columns, place = at * PetalPoints;
+                int left = Math.Min((int)place, PetalPoints - 1);
+                Vector2 start = root[left].Lerp(root[left + 1], place - left);
+                // The tip is torn into sharp teeth.
+                float shorter = 1 - (0.3f * Mathf.Abs(Fracture.Noise(new Vector3(at * 6, 40, 0) + seed))) - (column % 2 == 0 ? 0 : 0.05f + (0.16f * m_Random.NextSingle()));
+                for (int step = 0; step < shares.Length; step++)
                 {
-                    float at = column / (float)columns, place = at * PetalPoints;
-                    int left = Math.Min((int)place, PetalPoints - 1);
-                    Vector2 start = root[left].Lerp(root[left + 1], place - left);
-                    // Torn, not cut: the two sides and the tip are uneven.
-                    float teeth = 0.13f * Mathf.Min(share * 4, 1) * Fracture.Noise(new Vector3(share * 9, at < 0.5f ? 0 : 20, 0) + seed);
+                    float share = shares[step];
+                    float teeth = at < 0.5f ? torn[step] : torn2[step];
                     float narrow = Mathf.Max(0.02f, Mathf.Lerp(1, blunt, Mathf.Pow(share, taper)) + (teeth * (1 - (0.5f * share))));
-                    float shorter = 1 - (0.3f * share * Mathf.Abs(Fracture.Noise(new Vector3(at * 5, 40, 0) + seed)));
-                    float free = Mathf.Min(share * 2.5f, 1);
-                    float crease = (sharp * across.Length() * (0.25f - Mathf.Abs(at - ridge)) * narrow);
-                    Vector2 flat = middle + ((start - middle) * narrow) + (across * tip * share * 0.5f) + (offset * shorter);
-                    places[column, step] = At(ToFloor(flat), Face(side, start) + (depth * shorter) + (free * (crease + (twist * share * (at - 0.5f) * narrow * across.Length()))));
-                }
+                    // Where this bit was before the blast: the ribs of the wall run on through it.
+                    float reach = length * (share < 0.6f ? share : Mathf.Lerp(0.6f, Mathf.Max(shorter, 0.63f), (share - 0.6f) / 0.4f));
+                    Vector2 flat = middle + ((start - middle) * narrow) + (across * tip * share * 0.5f);
+                    float rib = share <= 0 ? Face(side, start) - level : Rib(flat + (way * reach));
+                    // Along the folds, and the ribs stand upright on them.
+                    (float along, float depth) = (0, 0);
+                    float turned = angles[0];
+                    for (int part = 0; part < 3; part++)
+                    {
+                        float from = part == 0 ? 0 : part == 1 ? first1 : second, to = part == 0 ? first1 : part == 1 ? second : 1;
+                        float piece = Mathf.Clamp((reach / length) - from, 0, to - from) * length;
+                        if (piece > 0)
+                        {
+                            turned = angles[part];
+                            along += piece * Mathf.Cos(turned);
+                            depth += piece * Mathf.Sin(turned);
+                        }
+                    }
 
-                float angle = Turn(share);
-                offset += way * Mathf.Cos(angle) * length / steps;
-                depth += m_Away * Mathf.Sin(angle) * length / steps;
+                    turned *= Mathf.Min(share * 8, 1);
+                    along -= rib * m_Away * Mathf.Sin(turned);
+                    depth = (depth * m_Away) + (rib * Mathf.Cos(turned)) + (twist * share * (at - 0.5f) * narrow * across.Length());
+                    places[column, step] = At(ToFloor(flat + (way * along)), level + depth);
+                }
             }
 
-            for (int step = 0; step < steps; step++)
+            // The middle of a few places, so that a rib that crosses the grid at an angle has a straight edge.
+            float Rib(Vector2 point) => Mathf.Clamp(Enumerable.Range(-1, 3).Average(i => Face(side, point + new Vector2(i * 0.006f, 0))) - level, -0.08f, 0.08f);
+
+            int PartOf(float share) => share < first1 - 0.001f ? 0 : share < second - 0.001f ? 1 : 2;
+
+            for (int step = 0; step < shares.Length - 1; step++)
             {
-                float share = step / (float)steps, next = (step + 1f) / steps;
-                float turned = Turn(share);
+                float share = shares[step], next = shares[step + 1], turned = angles[PartOf(share)];
                 // What was the outside of the wall keeps its paint and is burnt at the tip. The other face is bare.
                 Vector3 painted = Way(-way * m_Away * Mathf.Sin(turned) * side, side * Mathf.Cos(turned));
                 for (int column = 0; column < columns; column++)
                 {
                     foreach (bool front in new[] { true, false })
                     {
-                        (Vector3 Place, Vector3 Normal) a = Corner(column, step), b = Corner(column + 1, step), c = Corner(column + 1, step + 1), d = Corner(column, step + 1);
+                        (Vector3, Vector3) a = Corner(column, step), b = Corner(column + 1, step), c = Corner(column + 1, step + 1), d = Corner(column, step + 1);
                         Material material = front ? m_Skin?.Material ?? m_Steel : m_Bare;
                         Color low = front ? Burnt(share) : Bare(share), high = front ? Burnt(next) : Bare(next);
-                        AddStiff(material, a, b, c, low, low, high);
-                        AddStiff(material, a, c, d, low, high, high);
+                        AddSmooth(material, a, b, c, low, low, high);
+                        AddSmooth(material, a, c, d, low, high, high);
 
+                        // Round along a rib, but with a hard edge at every fold: only rows of the same flat part count.
                         (Vector3, Vector3) Corner(int x, int y)
                         {
-                            Vector3 along = places[Math.Min(x + 1, columns), y] - places[Math.Max(x - 1, 0), y], up = places[x, Math.Min(y + 1, steps)] - places[x, Math.Max(y - 1, 0)];
-                            Vector3 normal = along.Cross(up);
+                            int above = y > step && y < shares.Length - 2 && PartOf(shares[y]) == PartOf(share) ? y + 1 : step + 1;
+                            int below = y == step && y > 0 && PartOf(shares[y - 1]) == PartOf(share) ? y - 1 : step;
+                            Vector3 normal = (places[Math.Min(x + 1, columns), y] - places[Math.Max(x - 1, 0), y]).Cross(places[x, above] - places[x, below]);
                             normal = normal.LengthSquared() < 1e-12f ? painted.Normalized() : normal.Normalized();
                             normal = normal.Dot(painted) < 0 ? -normal : normal;
                             return front ? (places[x, y] + (normal * 0.002f), normal) : (places[x, y], -normal);
@@ -858,19 +887,6 @@ internal sealed partial class HoleBuilder
         }
 
         Add(material, a, b, c, first, second, third);
-    }
-
-    /// <summary>Nearly flat, with only a little of the round light, so that every fold is a visible edge.</summary>
-    private void AddStiff(Material material, (Vector3 Place, Vector3 Normal) a, (Vector3 Place, Vector3 Normal) b, (Vector3 Place, Vector3 Normal) c, Color first, Color second, Color third)
-    {
-        Vector3 flat = (b.Place - a.Place).Cross(c.Place - a.Place);
-        if (flat.LengthSquared() < 1e-14f)
-        {
-            return;
-        }
-
-        flat = flat.Normalized() * (flat.Dot(a.Normal + b.Normal + c.Normal) < 0 ? -5 : 5);
-        AddSmooth(material, (a.Place, (a.Normal + flat).Normalized()), (b.Place, (b.Normal + flat).Normalized()), (c.Place, (c.Normal + flat).Normalized()), first, second, third);
     }
 
     private void Add(Material material, (Vector3 Place, Vector3 Normal) a, (Vector3 Place, Vector3 Normal) b, (Vector3 Place, Vector3 Normal) c, Color first, Color second, Color third)

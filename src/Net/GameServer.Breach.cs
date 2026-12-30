@@ -89,10 +89,32 @@ public sealed partial class GameServer
             FindWays();
         }
 
+        Breach breach = m_Map.Breaches[index];
+        if (stage == (byte)BreachStage.Open)
+        {
+            HitWithRubble(breach, direction, attacker);
+        }
+
         if (m_Scripts.HasHandlers("WallBroken"))
         {
-            Breach breach = m_Map.Breaches[index];
             m_Scripts.Raise("WallBroken", ("player", attacker), ("id", index), ("kind", breach.Kind.ToString().ToLowerInvariant()), ("position", breach.Center), ("open", stage == (byte)BreachStage.Open));
+        }
+    }
+
+    /// <summary>The wall falls on what stands right beside it: pots and jugs do not survive that on either side.</summary>
+    private void HitWithRubble(Breach breach, Vector3 direction, Session? attacker)
+    {
+        const float reach = 0.75f, points = 60;
+        Vector3 around = new(0.4f);
+        around[breach.Axis] = reach;
+        var hit = new Aabb(breach.Bounds.Min - around, breach.Bounds.Max + around);
+        // Scripts may change the list while hearing about it. Whatever explodes does so only because of the explosion itself.
+        for (int i = 0; i < m_Decor.Count; i++)
+        {
+            if (Exists(i) && IsLoose(i) && m_Decor[i].Type.Explosive is null && hit.Overlaps(new Aabb(m_Decor[i].Center, m_Decor[i].Center)))
+            {
+                DamageDecor(i, attacker, null, points, direction);
+            }
         }
     }
 

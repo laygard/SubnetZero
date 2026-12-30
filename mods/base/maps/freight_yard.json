@@ -647,16 +647,6 @@
     {"center": [0, 6, -32.5], "size": [76, 18, 1], "material": "base:wall", "visible": false},
     {"center": [0, 6, 32.5], "size": [76, 18, 1], "material": "base:wall", "visible": false}
   ],
-  "breaches": [
-    { "kind": "brick", "center": [10.75, 1.2, 20.8], "size": [2.4, 2.4, 0.4] },
-    { "kind": "brick", "center": [-15.25, 1.2, 20.8], "size": [2.4, 2.4, 0.4] },
-    { "kind": "brick", "center": [-29.9, 1.2, 3.2], "size": [2, 2.4, 0.4] },
-    { "kind": "brick", "center": [-22.85, 1.2, -1.2], "size": [2, 2.4, 0.4] },
-    { "kind": "brick", "center": [-14.8, 1.2, -4.8], "size": [0.4, 2.4, 2.4] },
-    { "kind": "brick", "center": [12.2, 1.2, -11.85], "size": [0.4, 2.4, 2.4] },
-    { "kind": "brick", "center": [18.8, 1.2, -3.5], "size": [0.4, 2.4, 2.4] },
-    { "kind": "brick", "center": [16.75, 1.2, -20.2], "size": [2.4, 2.4, 0.4] }
-  ],
   "scenery": [
     {"type": "base:lorry", "position": [-14.5, 0.0, -46.5], "yaw": -86, "paint": "#364e6e"},
     {"type": "base:lorry", "position": [-34.0, 0.0, -36.5], "yaw": 93, "paint": "#8a3226"},
@@ -668,6 +658,16 @@
     {"type": "base:compact", "position": [-50.6, 0.0, -12.4], "yaw": 1, "paint": "#6b2e28"},
     {"type": "base:van", "position": [-50.6, 0.0, 13.6], "yaw": 178, "paint": "#9d9e9b"},
     {"type": "base:compact", "position": [-50.6, 0.0, 26.0], "yaw": -0, "paint": "#4d584e"}
+  ],
+  "breaches": [
+    { "kind": "brick", "center": [-5.5, 1.075, 20.8], "size": [1.7, 2.15, 0.4] },
+    { "kind": "brick", "center": [-15.25, 1.2, 20.8], "size": [2.4, 2.4, 0.4] },
+    { "kind": "brick", "center": [-29.9, 1.2, 3.2], "size": [2, 2.4, 0.4] },
+    { "kind": "brick", "center": [-35.65, 1.2, -1.2], "size": [2.4, 2.4, 0.4] },
+    { "kind": "brick", "center": [-14.8, 1.2, -4.8], "size": [0.4, 2.4, 2.4] },
+    { "kind": "brick", "center": [12.2, 1.075, -7.7], "size": [0.4, 2.15, 1.7] },
+    { "kind": "brick", "center": [18.8, 1.2, -4.95], "size": [0.4, 2.4, 2.4] },
+    { "kind": "brick", "center": [17.15, 1.075, -20.2], "size": [1.7, 2.15, 0.4] }
   ],
   "spawns": [
     {"position": [-5, 0, 25.6], "yaw": 0, "group": "attack"},
@@ -908,9 +908,9 @@
     {"type": "base:binders", "position": [16.71, 0.74, 0.07], "yaw": 0},
     {"type": "base:clipboard", "position": [16.0, 0.74, -0.08], "yaw": 12},
     {"type": "base:office_chair", "position": [16.4, 0, -0.76], "yaw": 28},
-    {"type": "base:locker", "position": [12.68, 0, -8.55], "yaw": -90},
-    {"type": "base:locker", "position": [12.68, 0, -8.13], "yaw": -90},
-    {"type": "base:carton_stack", "position": [18.3, 0, -6.2], "yaw": 90},
+    {"type": "base:locker", "position": [12.68, 0, -3.4], "yaw": -90},
+    {"type": "base:locker", "position": [12.68, 0, -2.98], "yaw": -90},
+    {"type": "base:carton_stack", "position": [14.4, 0, -8.55], "yaw": 180},
     {"type": "base:table_wood", "position": [18.2, 0, -1.2], "yaw": 90},
     {"type": "base:tea_set", "position": [18.2, 0.8, -1.05], "yaw": 94},
     {"type": "base:mug", "position": [18.12, 0.8, -1.55], "yaw": 90},
