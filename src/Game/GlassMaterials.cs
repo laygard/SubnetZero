@@ -119,13 +119,13 @@ public static class GlassMaterials
             ALBEDO = albedo;
             EMISSION = shine;
             ROUGHNESS = 1.0;
-            AO = 0.75;
+            AO = 0.5;
             NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(0.0, 0.0, 1.0, 0.0)).xyz);
         }
 
         void light() {
             // The sun shines on the house, only a little of it gets into the room.
-            DIFFUSE_LIGHT += clamp(dot(NORMAL, LIGHT), 0.0, 1.0) * ATTENUATION * LIGHT_COLOR / PI * 0.13;
+            DIFFUSE_LIGHT += clamp(dot(NORMAL, LIGHT), 0.0, 1.0) * ATTENUATION * LIGHT_COLOR / PI * 0.06;
         }
         """;
 
@@ -185,7 +185,7 @@ public static class GlassMaterials
             grime = clamp(corner * (0.35 + 0.65 * soft(spot * 19.0)) * 0.7 + rain * 0.16 + soft(spot * 3.1) * soft(spot * 47.0) * 0.09 + 0.015, 0.0, 0.85);
             ALBEDO = mix(albedo * tint * vec3(0.86, 0.95, 0.92), vec3(0.3, 0.285, 0.25), grime);
             EMISSION = shine * tint * (1.0 - grime);
-            AO = mix(0.75, 1.0, grime);
+            AO = mix(0.5, 1.0, grime);
             METALLIC = 0.0;
             SPECULAR = 1.0;
             ROUGHNESS = mix(0.035, 0.6, clamp(grime * 1.6, 0.0, 1.0));
@@ -198,7 +198,7 @@ public static class GlassMaterials
         }
 
         void light() {
-            DIFFUSE_LIGHT += clamp(dot(NORMAL, LIGHT), 0.0, 1.0) * ATTENUATION * LIGHT_COLOR / PI * mix(0.13, 1.0, grime);
+            DIFFUSE_LIGHT += clamp(dot(NORMAL, LIGHT), 0.0, 1.0) * ATTENUATION * LIGHT_COLOR / PI * mix(0.06, 1.0, grime);
             float glint = pow(clamp(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0, 1.0), mix(1800.0, 60.0, grime));
             SPECULAR_LIGHT += glint * ATTENUATION * LIGHT_COLOR * SPECULAR_AMOUNT * mix(6.0, 0.15, grime);
         }

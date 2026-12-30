@@ -265,6 +265,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
                     "walls" => PlanWalls,
                     "leftovers" => PlanLeftovers,
                     "glass" => PlanGlass,
+                    "blast" => PlanBlast,
                     "grenades" => PlanGrenades,
                     _ when MapViews.ContainsKey(role) => PlanMap,
                     _ => Plan,

@@ -46,6 +46,8 @@ public sealed partial class PlayerFigure : Node3D
     private static readonly Dictionary<string, float> m_ClipSpeeds = new() { ["walk"] = 1.42f, ["run"] = 3.71f, ["crouch_walk"] = 1.28f };
 
     /// <summary>These bones follow the weapon, all others follow the movement.</summary>
+    private static readonly Dictionary<string, StringName> m_ClipNames = [];
+
     private static readonly string[] m_UpperBones = ["chest", "shoulder", "upper_arm", "lower_arm", "hand", "weapon"];
 
     private readonly ModAssets m_Assets;
@@ -474,19 +476,25 @@ public sealed partial class PlayerFigure : Node3D
 
         // Characters of older mods do not have the poses for pairs, compact weapons and blades.
         string hold = slot == BladeSlot ? "hold_melee" : HeldWeapon?.LeftMuzzle is not null ? "hold_dual" : !longWeapon ? "hold_short" : HeldWeapon?.SupportHand is { Z: > -CompactReach } ? "hold_compact" : "hold_long";
-        Play(m_Upper, m_Upper?.HasAnimation(hold) == true ? hold : longWeapon ? "hold_long" : "hold_short", 0.2, 1);
+        Play(m_Upper, m_Upper?.HasAnimation(NameOf(hold)) == true ? hold : longWeapon ? "hold_long" : "hold_short", 0.2, 1);
     }
+
+    /// <summary>
+    /// The engine would make a name out of every text again. For all figures in every picture these are thousands in a second, and
+    /// cleaning them up stops the game for a moment.
+    /// </summary>
+    private static StringName NameOf(string clip) => m_ClipNames.TryGetValue(clip, out StringName? name) ? name : m_ClipNames[clip] = clip;
 
     private static void Play(AnimationPlayer? player, string clip, double blend, float speed)
     {
-        if (player is null || !player.HasAnimation(clip))
+        if (player is null || !player.HasAnimation(NameOf(clip)))
         {
             return;
         }
 
         if (player.AssignedAnimation != clip)
         {
-            player.Play(clip, blend);
+            player.Play(NameOf(clip), blend);
         }
 
         player.SpeedScale = speed;
