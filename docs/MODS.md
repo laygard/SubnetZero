@@ -329,7 +329,7 @@ Lose Dinge wie Stühle, Kisten oder Flaschen gehen durch Schüsse, Nahkampf und 
 
 | Feld | Bedeutung |
 |---|---|
-| `size` | Breite, Höhe und Tiefe in Metern, je 0,02 bis 5. Zählt für Treffer. Der Ursprung des Modells liegt unten in der Mitte, vorne ist -Z |
+| `size` | Breite, Höhe und Tiefe in Metern, je 0,02 bis 5 (mit `solids` bis 10). Zählt für Treffer. Der Ursprung des Modells liegt unten in der Mitte, vorne ist -Z |
 | `health` | So viel Schaden hält es aus (gleiche Skala wie bei Spielern), ohne Angabe 40 |
 | `material` | `wood`, `metal`, `glass`, `plastic`, `ceramic`, `cardboard` oder `plant`. Bestimmt Geräusch und Splitter |
 | `color` | Farbe der Splitter, freiwillig |

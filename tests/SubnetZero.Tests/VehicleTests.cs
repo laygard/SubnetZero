@@ -82,11 +82,13 @@ internal static class VehicleTests
     public static void EveryVehicleHasFittingPartsAndStandsFree()
     {
         ModContent content = TestMatch.BaseContent;
-        string[] kinds = ["base:compact", "base:van", "base:pickup"];
-        foreach (DecorInfo type in kinds.Select(id => content.Decor.First(entry => entry.Id == id)))
+        string[] kinds = [.. content.Decor.Where(type => type.IsSolid).Select(type => type.Id)];
+        string[] withWindows = ["base:compact", "base:van", "base:pickup", "base:truck"];
+        Check.That(withWindows.All(id => content.Decor.First(type => type.Id == id).Panes!.Any(pane => pane.Id == "windscreen")), "cars have windows");
+        foreach (DecorInfo type in content.Decor.Where(type => type.IsSolid))
         {
-            Check.That(type.IsSolid && type.Solids!.Count(part => part.Kind == "block") == 5, $"{type.Id}: an engine and four wheels");
-            Check.That(type.Panes!.Any(pane => pane.Id == "windscreen") && content.HasText("de", type.NameKey) && content.HasText("en", type.NameKey), $"{type.Id}: windows and a name");
+            Check.That(type.FindProblem() is null && type.Solids!.Any(part => part.Kind == "block"), $"{type.Id}: something that stops bullets");
+            Check.That(content.HasText("de", type.NameKey) && content.HasText("en", type.NameKey), $"{type.Id}: a name");
         }
 
         GameMap[] maps = [.. content.Maps.Values.Where(map => map.Fixtures.Count > 0)];

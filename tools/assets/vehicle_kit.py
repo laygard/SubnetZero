@@ -150,8 +150,9 @@ def unit(v):
 class Body:
     """Collects triangles of all parts. Every part of the vehicle that can break on its own gets its own object."""
 
-    def __init__(self):
-        self.parts = {}
+    def __init__(self, segments=2):
+        """segments: how round the edges of boxes are when nothing else is said."""
+        self.parts, self.segments = {}, segments
 
     def add(self, points, faces, material, normals=None, flat=None, part="body", both=False, crease=35):
         """normals per corner of the triangles or per point. flat are the texture coordinates in meters."""
@@ -176,7 +177,7 @@ class Body:
     def mirror(self, build, *args, **options):
         """The same part on both sides. build works on the side with x > 0. A part name with {} becomes _r and _l."""
         for side in (1, -1):
-            other = Body()
+            other = Body(self.segments)
             other.side = side
             build(other, *args, **options)
             for name, items in other.parts.items():
@@ -310,9 +311,9 @@ class Body:
             faces = faces[:, ::-1]
         self.add(points, faces, material, part=part, crease=crease)
 
-    def block(self, center, size, material, edge=0.01, turn=(0, 0, 0), part="body", segments=2, taper=None):
+    def block(self, center, size, material, edge=0.01, turn=(0, 0, 0), part="body", segments=None, taper=None):
         """Box with round edges. taper is (x, y): size of the upper side compared to the lower one."""
-        item = box((0, 0, 0), size, material, edge, 0, segments)
+        item = box((0, 0, 0), size, material, edge, 0, segments or self.segments)
         if taper:
             for v in item.data.vertices:
                 t = v.co.z / size[2] + 0.5
@@ -930,6 +931,65 @@ def steering_wheel(body, m, center, radius, lean):
     for a in (200, 340, 90):
         body.pipe([turn @ Vector((0, 0, -0.02)), turn @ Vector((radius * math.cos(math.radians(a)), radius * math.sin(math.radians(a)), 0))], 0.012, m["rubber"], 6)
     body.pipe([turn @ Vector((0, 0, 0.0)), turn @ Vector((0, 0, -0.35))], 0.03, m["rubber"], 10)
+
+
+# ---------- Boxes with round edges, for cabs, bonnets and weights ----------
+
+class RoundBox:
+    """Box with round edges and corners whose sides are surfaces of their own, so that panels can be cut out of them.
+
+    Two sides meet in the middle of the round edge, at the same points and with the same light. Below it is open.
+    """
+
+    def __init__(self, low, high, radius, step=0.13):
+        self.low, self.high, self.radius, self.step = np.asarray(low, float), np.asarray(high, float), radius, step
+
+    def face(self, axis, sign=1):
+        a, b, c = Face.ORDER[axis]
+        r = self.radius
+        # The lower edge is not round.
+        low, high = self.low + r, self.high - r
+        low[2] = -99
+
+        def height(u, v):
+            du = np.maximum(np.maximum(u - high[a], low[a] - u), 0)
+            dv = np.maximum(np.maximum(v - high[b], low[b] - v), 0)
+            deep = np.sqrt(np.maximum(r * r - du * du - dv * dv, 1e-9)) - r
+            return self.high[c] + deep if sign > 0 else self.low[c] - deep
+        return Face(axis, height, sign)
+
+    def _bend(self):
+        """Edge of a side around a corner: how far it goes into both round edges."""
+        r = self.radius
+        t = np.linspace(0, r / math.sqrt(3), 4)[1:]
+        along = np.sqrt((r * r - t * t) / 2)
+        return [(a, s) for a, s in zip(along, t)] + [(s, a) for a, s in zip(along[-2::-1], t[-2::-1])]
+
+    def rim(self, axis):
+        """The upper three edges of a side that stands (from the high end over the top to the low end), or all four of the top."""
+        a, b, _ = Face.ORDER[axis]
+        r, half = self.radius, self.radius / math.sqrt(2)
+        l, h = self.low + r, self.high - r
+        line = lambda p, q: resample([p, q], self.step, False)  # noqa: E731
+        bend = np.array(self._bend())
+        first = np.array((h[a], h[b])) + bend
+        second = np.array([(l[a] - u, h[b] + s) for u, s in bend])[::-1]
+        if axis != "z":
+            return np.concatenate((line((h[a] + half, self.low[2]), (h[a] + half, h[b])), first, line((h[a], h[b] + half), (l[a], h[b] + half)), second, line((l[a] - half, h[b]), (l[a] - half, self.low[2]))))
+        third = np.array([(l[a] - u, l[b] - s) for u, s in bend])
+        fourth = np.array([(h[a] + u, l[b] - s) for u, s in bend])[::-1]
+        return clean(np.concatenate((line((h[a] + half, l[b]), (h[a] + half, h[b])), first, line((h[a], h[b] + half), (l[a], h[b] + half)), second,
+                                     line((l[a] - half, h[b]), (l[a] - half, l[b])), third, line((l[a], l[b] - half), (h[a], l[b] - half)), fourth)))
+
+
+def warp(b, change):
+    """Bends everything that was built so far. The light follows."""
+    for items in b.parts.values():
+        for k, (points, faces, corner, material, uv) in enumerate(items):
+            e = 1e-4
+            sides = np.stack([(change(points + step) - change(points - step)) / (2 * e) for step in np.eye(3) * e], 2)
+            back = np.linalg.inv(sides).transpose(0, 2, 1)
+            items[k] = (change(points), faces, unit(np.einsum("nkij,nkj->nki", back[faces], corner)), material, uv)
 
 
 # ---------- Pictures and files ----------

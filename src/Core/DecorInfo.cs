@@ -133,9 +133,9 @@ public sealed record DecorInfo
     /// <summary>Explains to the author of a mod what is wrong, or returns null.</summary>
     public string? FindProblem()
     {
-        if (Size is not { Count: 3 } || Size.Any(side => !float.IsFinite(side) || side is < 0.02f or > 5))
+        if (Size is not { Count: 3 } || Size.Any(side => !float.IsFinite(side) || side < 0.02f || side > (IsSolid ? 10 : 5)))
         {
-            return "'size' needs three numbers between 0.02 and 5: wide, high and deep in meters";
+            return $"'size' needs three numbers between 0.02 and {(IsSolid ? 10 : 5)}: wide, high and deep in meters";
         }
 
         string[] kinds = Enum.GetNames<DecorMaterial>().Select(name => name.ToLowerInvariant()).ToArray();

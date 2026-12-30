@@ -8,10 +8,12 @@ import json
 from vehicle_kit import *  # noqa: F403
 from vehicle_compact import compact
 from vehicle_pickup import pickup
+from vehicle_truck import truck
 from vehicle_van import van
 
 # What is behind the material: decides about holes, sparks and sound. Each of them is one surface of the model.
-KINDS = {"paint": "metal", "under": "metal", "steel": "metal", "chrome": "metal", "mirror": "metal", "reflector": "metal", "planks": "wood",
+# The paint stays apart, so that the game can give it another colour.
+KINDS = {"paint": "paint", "rim": "metal", "under": "metal", "steel": "metal", "chrome": "metal", "mirror": "metal", "reflector": "metal", "planks": "wood",
          "rubber": "rubber", "tyre": "rubber"}
 
 
@@ -37,6 +39,13 @@ VEHICLES = {
         ("sheet", -0.79, 0.79, -2.24, -0.44, 0.40, 0.625), ("sheet", 0.745, 0.805, -2.24, -0.44, 0.625, 1.0), ("sheet", -0.805, -0.745, -2.24, -0.44, 0.625, 1.0),
         ("sheet", -0.745, 0.745, -2.25, -2.19, 0.625, 1.0), ("sheet", -0.745, 0.745, -0.48, -0.44, 0.625, 1.0),
         ("block", -0.32, 0.32, 1.10, 1.88, 0.31, 0.88), *wheels(1.53, -1.24, 0.322, 0.79, 0.17)]),
+    "truck": (truck, "vehicle.truck", "#b5652c", [
+        ("sheet", -1.03, 1.03, 1.42, 3.04, 0.66, 1.41), ("sheet", -1.03, 1.03, 2.68, 3.14, 0.45, 0.66),
+        ("glass", -0.99, 0.99, 1.42, 2.93, 1.41, 2.39),
+        ("sheet", -1.11, 1.11, -3.07, 1.27, 0.92, 1.03), ("sheet", 1.06, 1.12, -3.07, 1.27, 1.03, 1.44), ("sheet", -1.12, -1.06, -3.07, 1.27, 1.03, 1.44),
+        ("sheet", -1.06, 1.06, -3.07, -3.01, 1.03, 1.44), ("sheet", -1.06, 1.06, 1.21, 1.27, 1.03, 1.64), ("sheet", 0.48, 0.93, -0.23, 0.73, 0.44, 0.82), ("sheet", -0.91, -0.49, 0.46, 0.98, 0.48, 0.82),
+        ("block", -0.92, 0.02, -2.80, 0.94, 1.03, 1.24), ("block", -0.44, 0.44, -3.05, 1.42, 0.58, 0.78),
+        ("block", -0.36, 0.36, 1.62, 2.90, 0.45, 1.22), *wheels(2.05, -1.45, 0.40, 1.01, 0.215)[:2], *wheels(2.05, -1.45, 0.40, 1.06, 0.44)[2:]]),
 }
 
 
