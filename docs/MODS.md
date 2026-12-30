@@ -409,7 +409,8 @@ Oberflächen für die Quader von Maps, zum Beispiel `materials/rot.json`:
 | `height`, `depth` | Graues Bild der Höhen (Weiß ist oben) und der Abstand zwischen Schwarz und Weiß in Metern, höchstens 0.2. Fugen haben damit bei hoher Grafik echte Tiefe |
 | `roughness`, `metallic` | 0 bis 1, Standard 0.9 und 0. Zählen nur ohne `orm` |
 | `meters` | So viele Meter deckt eine Wiederholung des Bildes ab, Standard 2 |
-| `surface` | Woraus es ist: `concrete` (Standard, auch Stein und Putz), `wood`, `metal`, `sand`, `grass`, `tiles`, `water`, `glass` oder `plastic`. Bestimmt Schritte, Einschusslöcher, Splitter und Funken |
+| `surface` | Woraus es ist: `concrete` (Standard, auch Stein und Putz), `wood`, `metal`, `sand`, `grass`, `tiles`, `water`, `glass` oder `plastic`. Bestimmt Einschusslöcher, Splitter und Funken |
+| `steps` | Wie Schritte und Landungen klingen, wenn es genauer sein soll als `surface`: `concrete`, `asphalt`, `stone` (Pflaster, Fels), `gravel` (Kies, Schotter), `earth`, `mud`, `leaves`, `sand`, `grass`, `wood`, `metal`, `tiles` oder `plastic`. Ohne Angabe gilt `surface`. Wasser erkennt das Spiel selbst, ab 50 cm Tiefe klingt es nach Waten |
 
 Für Schritte und Treffer zählt das Material im Modell der Map an genau dieser Stelle, erst ohne Modell das des Quaders. Von den eingebauten Materialien sind `water` Wasser, `window`, `pane`, `lamp` und `glow` Glas.
 
