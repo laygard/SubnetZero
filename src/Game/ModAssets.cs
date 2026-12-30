@@ -448,7 +448,8 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
                 && read.ArraysOf(shape, index) is { Count: > 0 } arrays)
             {
                 (System.Numerics.Vector3[] points, int[] order) = TrianglesOf(arrays, mesh, model);
-                result.AddRange(NightLamps.Islands(points, order));
+                Color[] colors = arrays[(int)Mesh.ArrayType.Color].AsColorArray();
+                result.AddRange(NightLamps.Islands(points, colors.Length == 0 ? order : [.. order.Chunk(3).Where(three => !PaneFinder.IsPicture(colors[three[0]].A)).SelectMany(three => three)]));
             }
         });
         return result;

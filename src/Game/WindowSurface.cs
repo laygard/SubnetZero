@@ -20,6 +20,8 @@ public static class WindowSurface
         uniform sampler2D normal_map : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
         uniform sampler2D orm_map : filter_linear_mipmap_anisotropic, repeat_disable, hint_default_white;
         uniform sampler2D stain_map : filter_linear_mipmap, repeat_enable, hint_default_white;
+        // Share of the windows with a light behind them
+        uniform float lit = 0.0;
 
         varying vec3 place;
 
@@ -47,10 +49,26 @@ public static class WindowSurface
             ALBEDO = texture(albedo_map, UV).rgb * COLOR.rgb + vec3(0.016, 0.015, 0.013) * stain.g * glass;
             ROUGHNESS = clamp(orm.g + (stain.r - 0.5) * 0.12 * glass, 0.04, 1.0);
             METALLIC = orm.b;
+            // The opacity of the corners says which windows are the first to be lit, see picture() in map_kit.py. Shutters have none.
+            float number = (COLOR.a - 0.1) / 0.3;
+            if (COLOR.a > 0.05 && number < lit) {
+                float behind = smoothstep(0.03, 0.1, orm.b);
+                METALLIC *= 1.0 - behind;
+                EMISSION = (texture(albedo_map, UV).rgb * 0.7 + 0.3) * vec3(0.86, 0.5 + 0.12 * fract(number * 37.0), 0.24 + 0.16 * fract(number * 53.0)) * behind;
+            }
         }
         """;
 
     private static Shader? m_Shader;
+    private static ShaderMaterial? m_Shown;
+    private static float m_Lit;
+
+    /// <summary>How many of the windows around the map have a light behind them, 0 to 1. Nobody can tell by day.</summary>
+    public static void SetLit(float share)
+    {
+        m_Lit = share;
+        m_Shown?.SetShaderParameter("lit", share);
+    }
 
     public static ShaderMaterial Create(Texture2D? albedo, Texture2D? normal, Texture2D? orm, Texture2D stains)
     {
@@ -63,6 +81,7 @@ public static class WindowSurface
             }
         }
 
-        return material;
+        material.SetShaderParameter("lit", m_Lit);
+        return m_Shown = material;
     }
 }

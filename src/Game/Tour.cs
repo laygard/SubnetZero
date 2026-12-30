@@ -62,6 +62,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("cellar", new(-22.8f, -0.15f, -23.2f), new(-12, -0.7f, -24)),
             ("cellar-shelf", new(-17.2f, -0.15f, -22.2f), new(-13.4f, -1.2f, -26.4f)),
             ("road", new(-31, 1.65f, 4), new(-42, 1, -4)),
+            ("houses", new(-20, 7, -26), new(-14, 4, -48)),
             ("wreck", new(-36.6f, 1.75f, -20.6f), new(-33, 0.6f, -23.6f)),
             ("moped", new(-8.4f, 1.45f, 3.2f), new(-6.6f, 0.5f, 5.1f)),
             ("dyer", new(-6.3f, 1.65f, 6.6f), new(-10.5f, 1.1f, 12)),
@@ -96,6 +97,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("office", new(13, 1.65f, -7.6f), new(17.4f, 0.9f, -0.6f)),
             ("break-room", new(17.6f, 1.65f, -10), new(14, 0.8f, -17)),
             ("street", new(-20, 5.5f, -31), new(-18, 2, -50)),
+            ("houses", new(-39, 4, 6), new(-60, 4, -10)),
             ("fence", new(30.6f, 1.65f, 26.5f), new(33, 1.2f, 32.4f)),
         ],
         ["borgo"] =
@@ -111,6 +113,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("parlour", new(23.6f, 6.45f, 12.6f), new(29.6f, 5.7f, 6.6f)),
             ("parlour-corner", new(27.4f, 6.45f, 5.4f), new(32.6f, 5.6f, 9.4f)),
             ("valley", new(6, 1.65f, 23), new(-18, 1, 36)),
+            ("houses", new(-12, 12, -20), new(-6, 9, -52)),
         ],
         ["power_plant"] =
         [
@@ -167,6 +170,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("beach", new(25, 1.65f, 9), new(36, 1, 12.5f)),
             ("cars", new(-25.6f, 1.75f, 12.6f), new(-30.2f, 0.7f, 11.6f)),
             ("van", new(-6.4f, 1.65f, 11.4f), new(-3.4f, 0.9f, 7.3f)),
+            ("houses", new(-7, 11, -22), new(-12, 9, -42)),
             ("alley", new(-23, 3.25f, -1), new(-34, 2.6f, -2.8f)),
             ("moped", new(9.7f, 3.0f, -1.3f), new(11.4f, 2.1f, 0.6f)),
             ("stairs-below", new(-0.9f, 3.2f, -6.8f), new(-5.5f, 4.3f, -9.4f)),

@@ -78,7 +78,9 @@ class Face:
         else:
             grow, below, above = 0.1111, 0.0741, 0.1481
         a0, a1 = along - width * (0.5 + grow), along + width * (0.5 + grow)
-        mesh.sheet(self.point(a0 if self.way > 0 else a1, y - height * below, out), self.right, (0, 1, 0), a1 - a0, height * (1 + below + above), "window", tint, uv=window_sheet.place(name, flip))
+        # Little opacity tells the game that this is a picture and no glass that breaks, and which windows are lit at night.
+        light = 0 if name in ("shutter", "closed", "door", "door_glass") else 0.1 + 0.3 * float(np.modf(abs(math.sin(along * 12.9 + y * 78.2 + self.plane * 37.7)) * 43758.5)[0])
+        mesh.sheet(self.point(a0 if self.way > 0 else a1, y - height * below, out), self.right, (0, 1, 0), a1 - a0, height * (1 + below + above), "window", tint, uv=window_sheet.place(name, flip), alpha=light)
 
     def mark(self, name, along, y, width, height, tint=MARK_WHITE, alpha=0.95, out=0.007, flip=False):
         self.decal(name, along, y, width, height, tint, alpha, out, flip, "markings")
