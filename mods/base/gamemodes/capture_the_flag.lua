@@ -62,7 +62,7 @@ local function show(team)
     else
         mark.status = "flag.dropped_" .. team .. "|" .. math.max(0, math.ceil(flag.back_at - game.time()))
     end
-    game.marker("flag_" .. team, mark)
+    game.marker("flag_" .. team, (flag.state == "home" or setting("flag_markers") == 1) and mark or nil)
     -- Without its flag the home still has to be found.
     game.marker("home_" .. team, flag.state ~= "home" and { position = flag.home, radius = BASE_RADIUS, color = COLORS[team], label = "flag.home_" .. team } or nil)
 end
@@ -97,11 +97,13 @@ local function change(team, state, place, carrier)
     if before then
         before:wear("flag", nil)
         before:hud("flag", "")
+        before:effect("flag", nil)
     end
     flag.pole, flag.state, flag.place, flag.carrier = nil, state, place, carrier and carrier.id
     if carrier then
         carrier:wear("flag", { model = CARRIED, color = COLORS[team] })
         carrier:hud("flag", "flag.you_carry")
+        if setting("flag_speed") ~= 100 then carrier:effect("flag", { seconds = 600, speed = setting("flag_speed") / 100 }) end
     end
     build(team)
     show(team)
@@ -388,7 +390,7 @@ local function check(player)
     if not flags[team] or not player:alive() then return end
     local position = player:position()
     local own, theirs = flags[team], flags[other(team)]
-    if own.state == "dropped" and touches(position, own.place) then bring_home(team, player) end
+    if own.state == "dropped" and setting("flag_touch") == 1 and touches(position, own.place) then bring_home(team, player) end
     if theirs.state ~= "carried" and touches(position, theirs.place) then take(player) end
     if theirs.carrier == player.id and touches(position, own.home) then
         if own.state == "home" or setting("flag_home") == 0 then

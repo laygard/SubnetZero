@@ -59,6 +59,17 @@ internal sealed partial class Tour
             Step(0.2, () => screenshot($"{name}-open"));
             Step(0.5, () => Look(-side));
             Step(0.2, () => screenshot($"{name}-back"));
+            if (!breach.IsCeiling && AutoTest.Argument("--close") is not null)
+            {
+                // The edge and the ground from as close as a player gets
+                Step(0.3, () => Close(new System.Numerics.Vector2(-0.4f, -0.2f), new System.Numerics.Vector2(breach.HalfSize.X, 0.1f), 0.9f));
+                Step(0.2, () => screenshot($"{name}-edge"));
+                Step(0.3, () => Close(new System.Numerics.Vector2(-0.6f, 0.4f), new System.Numerics.Vector2(0, -breach.HalfSize.Y), 1.6f));
+                Step(0.2, () => screenshot($"{name}-ground"));
+            }
+
+            void Close(System.Numerics.Vector2 eye, System.Numerics.Vector2 aim, float far) => main.GetViewport().GetCamera3D().LookAtFromPosition(
+                WorldView.ToGodot(breach.ToMap(eye, side * (breach.HalfDepth + far))), WorldView.ToGodot(breach.ToMap(aim, 0)), Godot.Vector3.Up);
 
             float Free(float way)
             {

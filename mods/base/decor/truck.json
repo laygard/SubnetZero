@@ -1,0 +1,38 @@
+{
+  "id": "base:truck",
+  "nameKey": "vehicle.truck",
+  "model": "assets/vehicles/truck.glb",
+  "size": [
+    2.24,
+    2.39,
+    6.31
+  ],
+  "material": "metal",
+  "color": "#b5652c",
+  "paint": "#b56f35",
+  "solids": [
+    {"kind": "sheet", "center": [0.0, 1.035, -2.23], "size": [2.06, 0.75, 1.62]},
+    {"kind": "sheet", "center": [0.0, 0.555, -2.91], "size": [2.06, 0.21, 0.46]},
+    {"kind": "glass", "center": [0.0, 1.9, -2.175], "size": [1.98, 0.98, 1.51]},
+    {"kind": "sheet", "center": [0.0, 0.975, 0.9], "size": [2.22, 0.11, 4.34]},
+    {"kind": "sheet", "center": [1.09, 1.235, 0.9], "size": [0.06, 0.41, 4.34]},
+    {"kind": "sheet", "center": [-1.09, 1.235, 0.9], "size": [0.06, 0.41, 4.34]},
+    {"kind": "sheet", "center": [0.0, 1.235, 3.04], "size": [2.12, 0.41, 0.06]},
+    {"kind": "sheet", "center": [0.0, 1.335, -1.24], "size": [2.12, 0.61, 0.06]},
+    {"kind": "sheet", "center": [0.705, 0.63, -0.25], "size": [0.45, 0.38, 0.96]},
+    {"kind": "sheet", "center": [-0.7, 0.65, -0.72], "size": [0.42, 0.34, 0.52]},
+    {"kind": "block", "center": [-0.45, 1.135, 0.93], "size": [0.94, 0.21, 3.74]},
+    {"kind": "block", "center": [0.0, 0.68, 0.815], "size": [0.88, 0.2, 4.47]},
+    {"kind": "block", "center": [0.0, 0.835, -2.26], "size": [0.72, 0.77, 1.28]},
+    {"kind": "block", "center": [0.903, 0.4, -2.05], "size": [0.215, 0.8, 0.736]},
+    {"kind": "block", "center": [-0.903, 0.4, -2.05], "size": [0.215, 0.8, 0.736]},
+    {"kind": "block", "center": [0.84, 0.4, 1.45], "size": [0.44, 0.8, 0.736]},
+    {"kind": "block", "center": [-0.84, 0.4, 1.45], "size": [0.44, 0.8, 0.736]}
+  ],
+  "panes": [
+    {"id": "front_r", "model": "assets/vehicles/truck_front_r.glb", "position": [0.994, 1.434, -2.153], "size": [0.056, 0.737, 0.909], "out": [0.997, 0.076, 0.0]},
+    {"id": "front_l", "model": "assets/vehicles/truck_front_l.glb", "position": [-0.994, 1.434, -2.153], "size": [0.056, 0.737, 0.909], "out": [-0.997, 0.076, 0.0]},
+    {"id": "windscreen", "model": "assets/vehicles/truck_windscreen.glb", "position": [0.0, 1.417, -2.936], "size": [1.776, 0.786, 0.213], "out": [0.0, 0.198, -0.98]},
+    {"id": "back", "model": "assets/vehicles/truck_back.glb", "position": [0.0, 1.574, -1.425], "size": [1.154, 0.532, 0.03], "out": [-0.0, -0.0, -1.0]}
+  ]
+}

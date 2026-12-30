@@ -1,0 +1,30 @@
+{
+  "id": "base:forklift",
+  "nameKey": "vehicle.forklift",
+  "model": "assets/vehicles/forklift.glb",
+  "size": [
+    1.16,
+    2.15,
+    3.64
+  ],
+  "material": "metal",
+  "color": "#c8922a",
+  "paint": "#bf972c",
+  "solids": [
+    {"kind": "block", "center": [0.0, 0.65, 1.365], "size": [1.13, 0.76, 0.85]},
+    {"kind": "sheet", "center": [0.0, 0.635, 0.58], "size": [1.06, 0.73, 0.72]},
+    {"kind": "block", "center": [0.0, 0.61, 0.61], "size": [0.72, 0.68, 0.66]},
+    {"kind": "sheet", "center": [0.0, 1.25, 0.605], "size": [0.46, 0.5, 0.53]},
+    {"kind": "sheet", "center": [0.0, 0.74, -0.43], "size": [0.94, 0.68, 0.16]},
+    {"kind": "sheet", "center": [0.0, 2.09, 0.455], "size": [0.98, 0.06, 1.31]},
+    {"kind": "block", "center": [0.34, 1.125, -0.6], "size": [0.14, 2.05, 0.18]},
+    {"kind": "block", "center": [-0.34, 1.125, -0.6], "size": [0.14, 2.05, 0.18]},
+    {"kind": "sheet", "center": [0.0, 0.39, -0.693], "size": [1.04, 0.54, 0.085]},
+    {"kind": "sheet", "center": [0.0, 0.112, -1.145], "size": [1.16, 0.135, 0.8]},
+    {"kind": "sheet", "center": [0.0, 0.62, -1.145], "size": [1.06, 0.88, 0.76]},
+    {"kind": "block", "center": [0.475, 0.335, -0.25], "size": [0.2, 0.67, 0.616]},
+    {"kind": "block", "center": [-0.475, 0.335, -0.25], "size": [0.2, 0.67, 0.616]},
+    {"kind": "block", "center": [0.455, 0.27, 1.35], "size": [0.17, 0.54, 0.497]},
+    {"kind": "block", "center": [-0.455, 0.27, 1.35], "size": [0.17, 0.54, 0.497]}
+  ]
+}

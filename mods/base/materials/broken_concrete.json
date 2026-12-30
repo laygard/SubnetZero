@@ -1,0 +1,9 @@
+{
+  "id": "base:broken_concrete",
+  "albedo": "assets/textures/broken_concrete_albedo.jpg",
+  "normal": "assets/textures/broken_concrete_normal.jpg",
+  "orm": "assets/textures/broken_concrete_orm.jpg",
+  "height": "assets/textures/broken_concrete_height.jpg",
+  "depth": 0.018,
+  "meters": 1.7
+}

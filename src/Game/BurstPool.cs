@@ -18,6 +18,9 @@ public sealed partial class BurstPool : Node3D
     private static readonly Curve m_Shrinking = CreateCurve((0, 1), (0.7f, 0.9f), (1, 0));
     private static readonly Curve m_Growing = CreateCurve((0, 0.35f), (0.3f, 0.8f), (1, 1));
 
+    /// <summary>Torn at its edge and uneven inside, unlike the round puff.</summary>
+    private static readonly ImageTexture m_Dust = CreateDust();
+
     private readonly CpuParticles3D[] m_Nodes;
     private readonly BurstLook m_Look;
     private int m_Next;
@@ -106,7 +109,7 @@ public sealed partial class BurstPool : Node3D
                     BillboardMode = BaseMaterial3D.BillboardModeEnum.Particles,
                     BillboardKeepScale = true,
                     VertexColorUseAsAlbedo = true,
-                    AlbedoTexture = SmokeCloud.Puff,
+                    AlbedoTexture = look.Shape.X >= 0.2f ? m_Dust : SmokeCloud.Puff,
                     Roughness = 1,
                 },
             };
@@ -125,6 +128,27 @@ public sealed partial class BurstPool : Node3D
                 }
                 : new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = look.Color.A < 1 ? 0.1f : 0.8f, Metallic = look.Color.A < 1 ? 0.4f : 0 },
         };
+    }
+
+    private static ImageTexture CreateDust()
+    {
+        const int size = 128;
+        var image = Image.CreateEmpty(size, size, true, Image.Format.Rgba8);
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                var place = new Vector3((x + 0.5f) / size, (y + 0.5f) / size, 0);
+                float cloud = (0.55f * Fracture.Noise(place * 4.5f)) + (0.3f * Fracture.Noise(place * 10)) + (0.15f * Fracture.Noise(place * 22));
+                float inside = Mathf.Clamp(1 - (new Vector2(place.X - 0.5f, place.Y - 0.5f).Length() * 2), 0, 1);
+                float alpha = Mathf.SmoothStep(0, 1, Mathf.Clamp((inside * 1.5f) + (cloud * 0.6f) - 0.12f, 0, 1)) * Mathf.Min(1, inside * 5);
+                float light = 0.88f + (0.12f * cloud);
+                image.SetPixel(x, y, new Color(light, light, light, alpha));
+            }
+        }
+
+        image.GenerateMipmaps();
+        return ImageTexture.CreateFromImage(image);
     }
 
     private static Curve CreateCurve(params (float Time, float Value)[] points)

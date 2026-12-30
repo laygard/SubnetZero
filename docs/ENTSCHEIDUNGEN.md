@@ -11,6 +11,7 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Zerstörbare Wände: Zwei Stufen | Erst Risse und Guckloch, dann der Durchgang | Wer dahinter steht, ist gewarnt. |
 | Zerstörbare Wände: Kollision | Das Loch zum Durchgehen ist nie größer als das sichtbare | Niemand läuft durch etwas, das wie Wand aussieht. |
 | Zerstörbare Wände: Schutt | Nur zum Ansehen, höchstens knöchelhoch im Durchgang | Niemand bleibt hängen, und Bots brauchen keinen Umweg. |
+| Zerstörbare Wände: Aussehen | Bruchkanten, Steine und Schutt werden für jedes Loch berechnet, die Oberflächen darauf sind Scans. Keine fertigen Modelle kaputter Wände | Ein Loch passt so in jede Wand, auch in Maps aus Mods, und im Netz steht weiter nur eine Zahl je Wand. |
 | Durch Holz schießen | Kisten sind hohl, die Kugel verliert Schaden an zwei Brettern | Eine Kiste ist Sichtschutz, aber keine sichere Deckung. |
 
 ## Phase 15: Version 0.13.0
@@ -40,15 +41,16 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Laden: Bereit | Der Server erfährt erst nach dem Aufbau der Map, dass jemand bereit ist | Niemand steht herum und wird abgeschossen, während er noch lädt. |
 | Laden: Map-Modelle | Bleiben nach einem Mapwechsel nicht im Speicher | Jedes braucht samt Bildern viel Grafikspeicher. Beim nächsten Mal liest das Spiel sie im Hintergrund neu. |
 | Laden: Esc | Bricht beim Beitreten ab. Beim Mapwechsel öffnet es das Menü | Der Host würde sonst mit einer Taste das Spiel aller beenden. |
+| Granaten überall | Freie Waffenwahl: drei je Leben, einstellbar. Shop: kaufen. TTT: Rauch, Blend und Täuschung liegen herum. Nicht in Prop Hunt und Gun Game | Wunsch des Besitzers. Im TTT bleibt die tödliche Granate der Vorteil der Verräter. |
+| Granate mit einer Taste | `G`, Fallenlassen liegt auf `J` | `J` ist frei und liegt auf jeder Tastatur gleich. Weit genug weg, um die Waffe nicht aus Versehen zu verlieren. |
+| Schwächste Bots | „Pillermann“ hat intern die 5 | 0 bis 4 stehen schon in Einstellungen und Serverdateien und behalten ihre Bedeutung. |
+| PR 14 | Aus der älteren Fassung kommen Tempo mit Flagge, versteckte Flagge und Zurückholen nur durch Warten, alles einstellbar. Der zerbrechende Schild nicht | Der Schild hat mit seiner Größe und dem Tempo schon genug Nachteile. |
 
 ## Phase 13: Version 0.12.0
 
 | Thema | Entscheidung | Grund |
 |---|---|---|
 | Stärke der Bots | Wirkt sofort und nicht erst in der nächsten Runde | Vorher behielten Bots im laufenden Spiel ihre alte Stärke. |
-| Granaten überall | Freie Waffenwahl: drei je Leben, einstellbar. Shop: kaufen. TTT: Rauch, Blend und Täuschung liegen herum. Nicht in Prop Hunt und Gun Game | Wunsch des Besitzers. Im TTT bleibt die tödliche Granate der Vorteil der Verräter. |
-| Granate mit einer Taste | `G`, Fallenlassen liegt auf `J` | `J` ist frei und liegt auf jeder Tastatur gleich. Weit genug weg, um die Waffe nicht aus Versehen zu verlieren. |
-| Schwächste Bots | „Pillermann“ hat intern die 5 | 0 bis 4 stehen schon in Einstellungen und Serverdateien und behalten ihre Bedeutung. |
 | Hardcore-Bots | Eigene Stufe, nicht Teil von „gemischt“ | Sie zielen meist auf den Kopf. Das soll niemand zufällig bekommen. |
 | Nur Kopftreffer | Gilt nur für Kugeln | Messer, Granaten und Geschosse bleiben sinnvoll. |
 | Taktisches Nachladen | Regel, normal aus. Patronen im weggeworfenen Magazin sind weg, leer dauert das Laden 12 % länger | Gilt nur für Magazine und Gurte. Ein letztes Magazin mit weniger Patronen als in der Waffe bleibt in der Tasche. |

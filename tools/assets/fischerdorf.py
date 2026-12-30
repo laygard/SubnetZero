@@ -140,14 +140,15 @@ def slab(face, hinge, end, y, height, out, angle, tint):
         high = low + (height - 0.15) / count * 0.92
         points = [at(0.055, low, thick - 0.006), at(wide - 0.055, low, thick - 0.006), at(wide - 0.055, high, 0.008), at(0.055, high, 0.008)]
         mesh.add(WOOD, points, [unit(normal + (0, 0.45, 0))] * 4, [[0, 1, 2], [0, 2, 3]], shade(tint, 0.93))
-    # Back and edges
-    if angle > 0.05:
-        points = [at(0, y, 0), at(wide, y, 0), at(wide, y + height, 0), at(0, y + height, 0)]
-        mesh.add(WOOD, points, [-normal] * 4, [[0, 1, 2], [0, 2, 3]], shade(tint, 0.8))
-    for p, direction in ((0, -1), (wide, 1)):
-        points = [at(p, y, 0), at(p, y, thick), at(p, y + height, thick), at(p, y + height, 0)]
-        side = np.cross((0, 1, 0), normal) * direction * (1 if face.way * way > 0 else -1)
-        mesh.add(WOOD, points, [side] * 4, [[0, 1, 2], [0, 2, 3]], shade(tint, 0.9))
+    # Back and edges. All sides are closed, from below one would look through a hollow wing into the sky.
+    back = [at(0, y, 0), at(wide, y, 0), at(wide, y + height, 0), at(0, y + height, 0)]
+    mesh.add(WOOD, back, [-normal] * 4, [[0, 1, 2], [0, 2, 3]], shade(tint, 0.8))
+    front, middle = [p + normal * thick for p in back], sum(back) / 4
+    outward = [unit(p - middle - np.array((0, (p - middle)[1] * (1 - wide / height), 0))) for p in back]
+    around_it = [[i, (i + 1) % 4, 4 + (i + 1) % 4] for i in range(4)] + [[i, 4 + (i + 1) % 4, 4 + i] for i in range(4)]
+    mesh.add(WOOD, back + front, outward * 2, around_it, shade(tint, 0.9))
+    # Seen between the slats: a dark tray behind them
+    mesh.add(WOOD, [p - o * 0.004 + normal * 0.003 for p, o in zip(back + front, outward * 2)], [unit(normal - o * 0.5) for o in outward] * 2, [[0, 1, 2], [0, 2, 3]] + around_it, shade(tint, 0.55))
 
 
 def front_door(face, a, base, width=1.05, height=2.15, tint=BLUE):
@@ -192,7 +193,7 @@ def pitched(x0, z0, x1, z1, y, tint=(255, 250, 244), wall=CREAM, over=0.32, rise
     """Low roof of clay tiles on top of a house. The outer rows are single tiles, none of them lies quite straight."""
     along = "x" if x1 - x0 >= z1 - z0 else "z"
     half = min(x1 - x0, z1 - z0) / 2
-    gabled(x0, z0, x1, z1, y - 0.02, y, y + half * rise, STUCCO, wall, roof_tint=tint, along=along, overhang=over, windows=False, step=2.5)
+    gabled(x0, z0, x1, z1, y - 0.06, y, y + half * rise, STUCCO, wall, roof_tint=tint, along=along, overhang=over, windows=False, step=2.5)
     middle = (z0 + z1) / 2 if along == "x" else (x0 + x1) / 2
     start, end = (x0, x1) if along == "x" else (z0, z1)
     slope = unit((1, -rise))
@@ -249,8 +250,9 @@ def house(x0, z0, x1, z1, base, height, tint, shutters=SEA_GREEN, floor_doors=()
         if name not in sides:
             continue
         length = face.end - face.start
-        face.box(face.start, base - 0.03, face.end, base + 0.45, -0.02, 0.014, RUBBLE, shade(STONE, 0.95), 0.01, 1.2)
-        face.box(face.start - 0.02, base + height - 0.22, face.end + 0.02, base + height, -0.02, 0.1, STUCCO, WHITEWASH, 0.02, 2)
+        # They reach behind the rounded corners of the wall.
+        face.box(face.start, base - 0.03, face.end, base + 0.45, -0.07, 0.014, RUBBLE, shade(STONE, 0.95), 0.01, 1.2)
+        face.box(face.start - 0.02, base + height - 0.22, face.end + 0.02, base + height, -0.07, 0.1, STUCCO, WHITEWASH, 0.02, 2)
         face.dirt(face.start, face.end, base + 0.44, 0.55, 0.45, 0.004)
         for _ in range(round(length / 2.2)):
             face.decal(str(random.choice(["leak_1", "leak_2"])), random.uniform(face.start + 0.4, face.end - 0.4), base + height - 0.95, random.uniform(0.6, 1.2), 1.4, alpha=random.uniform(0.2, 0.5), out=0.005)
@@ -402,6 +404,11 @@ def boat(x, z, y, length, width, height, tint, along="x", dry=False, cabin=False
     index = quads(np.arange(grid.shape[0] * grid.shape[1]).reshape(grid.shape[:2]))
     mesh.add(WOOD, place(grid), turned.reshape(-1, 3), index, tint)
     mesh.add(WOOD, place(grid * (0.985, 1, 0.94) + (0, 0.03, 0)), -turned.reshape(-1, 3), index, (244, 226, 196))
+    # Both ends are closed, outside and inside.
+    for end, way in ((0, -1), (-1, 1)):
+        for ring, out, tone in ((grid[end], way, tint), (grid[end] * (0.985, 1, 0.94) + (0, 0.03, 0), -way, (244, 226, 196))):
+            facing = np.array((out, 0, 0) if along == "x" else (0, 0, out), dtype=float)
+            mesh.add(WOOD, place(np.stack([ring[:rows + 1], ring[:rows - 1:-1]])), np.tile(facing, (2 * rows + 2, 1)), quads(np.arange(2 * rows + 2).reshape(2, rows + 1)), tone)
     for side in (0, -1):
         edge = place(grid[:, side])
         mesh.tube(list(edge), 0.035, WOOD, WHITEWASH, 6, 0.05)
@@ -614,8 +621,8 @@ def church():
     for a, b in zip(outline[1:], outline[2:]):
         mesh.extrude([middle, a, b], -21.6, -21, 2, STUCCO, WHITEWASH)
     for a in (0.35, 9.65):
-        front.box(a - 0.35, y, a + 0.35, y + 7.1, -0.02, 0.1, STUCCO, LEMON, 0.02, 1.2)
-    front.box(0, y + 6.8, 10, y + 7.05, -0.02, 0.12, STUCCO, LEMON, 0.02, 2)
+        front.box(a - 0.35, y, a + 0.35, y + 7.1, -0.12, 0.1, STUCCO, LEMON, 0.02, 1.2)
+    front.box(0, y + 6.8, 10, y + 7.05, -0.12, 0.12, STUCCO, LEMON, 0.02, 2)
     mesh.lathe((5, y + 7.9, -21.02), (0, 0, 1), [(0, 0.95), (0.06, 0.95), (0.06, 0.75), (0.02, 0.72)], STUCCO, LEMON, 24)
     mesh.lathe((5, y + 7.9, -20.99), (0, 0, 1), [(0, 0.72), (0.01, 0.72)], "window", (110, 130, 160), 24)
     for i in range(8):
@@ -987,7 +994,7 @@ def marks():
     plan.zone("buy_attack", (26.6, 1.5, 11.5), (10.8, 3, 10.8))
     # Chickens live on the church square and at the western end of the quay.
     plan.zone("chickens", (21.4, UPPER + 0.6, -14.2), (18.8, 1.6, 5.6))
-    plan.zone("chickens", (-24.6, QUAY + 0.6, 11.6), (12.8, 1.6, 8.8))
+    plan.zone("chickens", (-23.9, QUAY + 0.6, 11.6), (11.4, 1.6, 8.8))  # not where the cars stand
     plan.zone("buy_defend", (-25.5, UPPER + 1.5, -14.5), (13, 3, 7))
     for i in range(4):
         for k in range(6):
@@ -1129,8 +1136,10 @@ def main():
     folder = sys.argv[1]
     rays = int(sys.argv[2]) if len(sys.argv) > 2 and sys.argv[2].isdigit() else 48
     scars.use(plan)
+    mesh.weld = True
     for part in (land, market, boat_shed, harbour, lower_row, upper_row, church, square, ends, marks, decoration):
         part()
+    plan.joints()
     weather()
     plan.border()
     if "--plan" in sys.argv:

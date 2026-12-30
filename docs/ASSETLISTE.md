@@ -46,3 +46,13 @@ Das Kraftwerk (Taktik-Map) hat seine endgültige Grafik: Hallen, Maschinen, Rohr
 ## Weitere Töne
 
 Schritte auf Beton (mindestens 4 Varianten), Einschlag in Beton, Holz und Metall, Treffer.
+
+## Herkunft fremder Oberflächen
+
+Alle von [Poly Haven](https://polyhaven.com/license), CC0. Umgerechnet mit `tools/assets/broken_surfaces.py`.
+
+| Oberfläche im Spiel | Vorlage | Urheber |
+|---|---|---|
+| `broken_concrete` (Bruchflächen im Beton) | [concrete_debris](https://polyhaven.com/a/concrete_debris) | Amal Kumar |
+| `broken_grain` (Körnung für Ziegel, Mörtel, Splitter) | [granular_concrete](https://polyhaven.com/a/granular_concrete) | Dario Barresi, Michael Jenkins |
+| `brick_rubble` (Schutt unter Ziegelwänden) | [brick_gravel](https://polyhaven.com/a/brick_gravel) und `concrete_debris` | Dimitrios Savva, Amal Kumar |

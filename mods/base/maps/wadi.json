@@ -559,6 +559,8 @@
     {"name": "buy_defend", "center": [33.5, 1.5, -1], "size": [9, 3, 22]}
   ],
   "decor": [
+    {"type": "base:wreck", "position": [-33.0, 0, -23.6], "yaw": 90},
+    {"type": "base:moped", "position": [-6.6, 0, 5.08], "yaw": -90, "paint": "#1f4a60"},
     {"type": "base:pallet", "position": [32.75, 0.0, -20.07], "yaw": 177},
     {"type": "base:carton_stack", "position": [33.02, 0.15, -20.1], "yaw": 0},
     {"type": "base:crate_small", "position": [32.45, 0.15, -20.07], "yaw": -175},
