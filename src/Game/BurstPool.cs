@@ -66,6 +66,7 @@ public sealed partial class BurstPool : Node3D
     {
         CpuParticles3D node = m_Nodes[m_Next];
         m_Next = (m_Next + 1) % m_Nodes.Length;
+        node.Visible = true;
         node.Position = position;
         node.Direction = direction;
         node.InitialVelocityMin = m_Look.Slowest * power;
@@ -75,6 +76,21 @@ public sealed partial class BurstPool : Node3D
         node.ScaleAmountMax = 1.3f * size;
         node.Restart();
         node.Emitting = true;
+    }
+
+    /// <summary>A few parts that are much too small to see. Everything else about them is as usual.</summary>
+    public void ShowSample(Vector3 position)
+    {
+        Play(position, Vector3.Up, 0.0001f);
+    }
+
+    public void HideSample()
+    {
+        foreach (CpuParticles3D node in m_Nodes)
+        {
+            node.Emitting = false;
+            node.Visible = false;
+        }
     }
 
     private static Mesh CreateMesh(BurstLook look)
@@ -107,7 +123,7 @@ public sealed partial class BurstPool : Node3D
                     BlendMode = BaseMaterial3D.BlendModeEnum.Add,
                     VertexColorUseAsAlbedo = true,
                 }
-                : new StandardMaterial3D { VertexColorUseAsAlbedo = true, Roughness = look.Color.A < 1 ? 0.1f : 0.8f, Metallic = look.Color.A < 1 ? 0.4f : 0 },
+                : new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = look.Color.A < 1 ? 0.1f : 0.8f, Metallic = look.Color.A < 1 ? 0.4f : 0 },
         };
     }
 

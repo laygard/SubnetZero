@@ -140,12 +140,48 @@ public sealed partial class Impacts : Node3D
     public void UseState(GameMap map) => m_Map = map;
 
     /// <summary>Takes away everything on a wall that is gone now.</summary>
-    public void Forget(Godot.Aabb place)
+    /// <param name="place">The hole.</param>
+    /// <param name="wall">The whole part that can break. The hole has soot and broken edges of its own, those of the explosion would only cover them.</param>
+    public void Forget(Godot.Aabb place, Godot.Aabb wall)
     {
-        foreach (MarkLayer layer in (MarkLayer[])[.. m_Holes.Values, .. m_Breaks.Values, m_Soot, .. m_Splashes])
+        foreach (MarkLayer layer in (MarkLayer[])[.. m_Holes.Values, .. m_Splashes])
         {
             layer.Remove(place);
         }
+
+        foreach (MarkLayer layer in (MarkLayer[])[.. m_Breaks.Values, m_Soot])
+        {
+            layer.Remove(wall);
+        }
+
+        // Splinters that lay on the wall or in the small hole fall down.
+        m_Chunks.Drop(wall.Grow(0.15f), from => Surface(from + (Vector3.Up * 0.05f), Vector3.Down, 9)?.Point);
+    }
+
+    /// <summary>Everything once, tiny and in one place, so that the graphics card knows it before the first shot.</summary>
+    public void ShowSamples(Vector3 place)
+    {
+        foreach (BurstPool pool in GetChildren().OfType<BurstPool>())
+        {
+            pool.ShowSample(place);
+        }
+
+        foreach (MarkLayer layer in GetChildren().OfType<MarkLayer>())
+        {
+            layer.Add(place, Vector3.Up, 0.001f, Colors.White);
+        }
+
+        m_Chunks.Add(place, place, Vector3.One * 0.001f, Colors.White);
+    }
+
+    public void HideSamples()
+    {
+        foreach (BurstPool pool in GetChildren().OfType<BurstPool>())
+        {
+            pool.HideSample();
+        }
+
+        Clear();
     }
 
     /// <summary>A part of a wall falls: dust that rolls to both sides and pieces that fly.</summary>
@@ -401,6 +437,9 @@ public sealed partial class Impacts : Node3D
         }
     }
 
+    /// <summary>What an explosion breaks open is full of soot.</summary>
+    private static readonly Color BurntTone = new(0.45f, 0.43f, 0.41f);
+
     private static Color Tone(float alpha)
     {
         float tone = 0.86f + (GD.Randf() * 0.14f);
@@ -439,7 +478,7 @@ public sealed partial class Impacts : Node3D
             if (KindAt(point, normal) is SurfaceKind kind && m_Breaks.TryGetValue(kind, out MarkLayer? broken))
             {
                 float share = 1.1f - (middle.DistanceTo(point) / reach * 0.7f);
-                AddFitting(broken, point, normal, Mathf.Clamp(reach * share, 0.35f, 1.6f), Tone(1));
+                AddFitting(broken, point, normal, Mathf.Clamp(reach * share, 0.35f, 1.6f), Tone(1) * BurntTone);
                 Scatter(kind, point, normal, 5 + (int)(9 * share), reach);
             }
 

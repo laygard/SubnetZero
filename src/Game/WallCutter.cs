@@ -30,39 +30,59 @@ public static class WallCutter
     /// <summary>What was cut out of one surface.</summary>
     internal sealed record Piece(Breach Breach, int Ring, Material? Material, List<Corner> Triangles);
 
-    /// <summary>Changes the meshes of a model and returns what is missing now.</summary>
-    /// <param name="lines">For every breakable wall the lines to cut along, from the smallest to the largest. Ring 0 is inside of the first one.</param>
-    internal static List<Piece> Cut(Node3D model, IReadOnlyList<(Breach Breach, WallLine[] Lines)> lines)
+    /// <summary>What most of a wall is painted with.</summary>
+    /// <param name="Name">Name of the material.</param>
+    /// <param name="Tint">Middle of the colors at the corners.</param>
+    public sealed record Skin(string Name, Color Tint);
+
+    /// <summary>Everything that was cut out of a model. The numbers are those of the walls of the map.</summary>
+    /// <param name="Rings">For every wall what falls first and what falls then. They belong to the model.</param>
+    public sealed record Parts(MeshInstance3D[,] Rings, Skin?[] Skins)
     {
-        List<Piece> pieces = [];
-        foreach (MeshInstance3D node in ModAssets.FindAll<MeshInstance3D>(model).ToList())
-        {
-            if (node.Mesh is not ArrayMesh mesh)
-            {
-                continue;
-            }
-
-            Transform3D place = PlaceOf(node, model);
-            Godot.Aabb bounds = place * mesh.GetAabb();
-            List<(Breach Breach, WallLine[] Lines, Godot.Aabb Bounds)> near = [.. lines.Select(entry => (entry.Breach, entry.Lines, Bounds: BoundsOf(entry.Breach, entry.Lines))).Where(entry => entry.Bounds.Intersects(bounds))];
-            if (near.Count > 0)
-            {
-                CutMesh(node, mesh, place, near, pieces);
-            }
-        }
-
-        return pieces;
+        public static Parts None { get; } = new(new MeshInstance3D[0, 0], []);
     }
 
-    private static Transform3D PlaceOf(Node3D node, Node3D model)
+    /// <summary>The lines to cut along for every breakable wall, from the smallest to the largest. Ring 0 is inside of the first one.</summary>
+    internal static List<(Breach Breach, WallLine[] Lines, Godot.Aabb Bounds)> LinesOf(GameMap map) =>
+        [.. map.Breaches.Select(breach => (breach, (WallLine[])[HoleBuilder.EdgeOf(breach, BreachStage.Cracked), HoleBuilder.EdgeOf(breach, BreachStage.Open)])).Select(entry => (entry.breach, entry.Item2, BoundsOf(entry.breach, entry.Item2)))];
+
+    /// <summary>Puts what was cut out back into the model, as parts of its own.</summary>
+    /// <param name="isPaint">Whether a material belongs to walls. Signs and dirt do not.</param>
+    internal static Parts AddRings(Node3D model, GameMap map, List<Piece> pieces, Func<string, bool> isPaint)
     {
-        Transform3D place = node.Transform;
-        for (Node? parent = node == model ? null : node.GetParent(); parent is Node3D above; parent = above == model ? null : above.GetParent())
+        int count = map.Breaches.Count;
+        var result = new Parts(new MeshInstance3D[count, 2], new Skin?[count]);
+        for (int i = 0; i < count; i++)
         {
-            place = above.Transform * place;
+            List<Piece> own = pieces.FindAll(piece => piece.Breach == map.Breaches[i]);
+            for (int ring = 0; ring < 2; ring++)
+            {
+                result.Rings[i, ring] = new MeshInstance3D { Mesh = Join(own.Where(piece => piece.Ring == ring)), Transform = model.Transform.AffineInverse() };
+                model.AddChild(result.Rings[i, ring]);
+            }
+
+            result.Skins[i] = own.Where(piece => isPaint(piece.Material?.ResourceName ?? "")).GroupBy(piece => piece.Material!.ResourceName)
+                .Select(group => (group.Key, Paint: PaintOf(group))).OrderByDescending(entry => entry.Paint.Area).Select(entry => new Skin(entry.Key, entry.Paint.Tint)).FirstOrDefault();
         }
 
-        return place;
+        return result;
+    }
+
+    private static (float Area, Color Tint) PaintOf(IEnumerable<Piece> pieces)
+    {
+        float area = 0;
+        Color sum = new(0, 0, 0, 0);
+        foreach (List<Corner> corners in pieces.Select(piece => piece.Triangles))
+        {
+            for (int i = 0; i + 2 < corners.Count; i += 3)
+            {
+                float size = (corners[i + 1].Place - corners[i].Place).Cross(corners[i + 2].Place - corners[i].Place).Length() / 2;
+                area += size;
+                sum += (corners[i].Color + corners[i + 1].Color + corners[i + 2].Color) * (size / 3);
+            }
+        }
+
+        return (area, area > 0 ? (sum / area) with { A = 1 } : Colors.White);
     }
 
     private static Godot.Aabb BoundsOf(Breach breach, WallLine[] lines)
@@ -85,44 +105,22 @@ public static class WallCutter
         return (new Vector2(point.X, point.Y), depth);
     }
 
-    private static void CutMesh(MeshInstance3D node, ArrayMesh mesh, Transform3D place, List<(Breach Breach, WallLine[] Lines, Godot.Aabb Bounds)> near, List<Piece> pieces)
+    /// <summary>A copy of a shape without the parts that can break, or null if there are none. Does not touch the shape and may run in the background.</summary>
+    /// <param name="place">Where the shape is on the map.</param>
+    internal static ImporterMesh? Cut(ImporterMesh shape, Transform3D place, List<(Breach Breach, WallLine[] Lines, Godot.Aabb Bounds)> lines, List<Piece> pieces)
     {
-        var result = new ArrayMesh { ResourceName = mesh.ResourceName };
-        List<Material?> overrides = [];
+        var result = new ImporterMesh { ResourceName = shape.ResourceName };
         bool changed = false;
-        for (int surface = 0; surface < mesh.GetSurfaceCount(); surface++)
+        for (int surface = 0; surface < shape.GetSurfaceCount(); surface++)
         {
-            Godot.Collections.Array arrays = mesh.SurfaceGetArrays(surface);
-            Mesh.PrimitiveType kind = mesh.SurfaceGetPrimitiveType(surface);
-            bool any = false;
-            if (kind == Mesh.PrimitiveType.Triangles && arrays.Count > 0)
-            {
-                Material? material = node.GetSurfaceOverrideMaterial(surface) ?? mesh.SurfaceGetMaterial(surface);
-                any = CutSurface(arrays, place, near, material, pieces);
-            }
-
-            changed |= any;
-            if (arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array().Length == 0 || (arrays[(int)Mesh.ArrayType.Index].VariantType == Variant.Type.PackedInt32Array && arrays[(int)Mesh.ArrayType.Index].AsInt32Array().Length == 0))
-            {
-                continue;
-            }
-
-            result.AddSurfaceFromArrays(kind, arrays);
-            result.SurfaceSetMaterial(result.GetSurfaceCount() - 1, mesh.SurfaceGetMaterial(surface));
-            overrides.Add(node.GetSurfaceOverrideMaterial(surface));
+            // A copy, because the shape hands out its own list.
+            Godot.Collections.Array arrays = shape.GetSurfaceArrays(surface).Duplicate();
+            Mesh.PrimitiveType kind = shape.GetSurfacePrimitiveType(surface);
+            changed |= kind == Mesh.PrimitiveType.Triangles && arrays.Count > 0 && CutSurface(arrays, place, lines, shape.GetSurfaceMaterial(surface), pieces);
+            result.AddSurface(kind, arrays, null, null, shape.GetSurfaceMaterial(surface), shape.GetSurfaceName(surface), shape.GetSurfaceFormat(surface));
         }
 
-        if (!changed)
-        {
-            return;
-        }
-
-        // The mesh may belong to other copies of the model, so it gets a new one.
-        node.Mesh = result;
-        for (int i = 0; i < overrides.Count; i++)
-        {
-            node.SetSurfaceOverrideMaterial(i, overrides[i]);
-        }
+        return changed ? result : null;
     }
 
     /// <summary>Returns true if something was cut out. Then the arrays only have the rest.</summary>
@@ -136,16 +134,19 @@ public static class WallCutter
         Variant list = arrays[(int)Mesh.ArrayType.Index];
         int[] order = list.VariantType == Variant.Type.PackedInt32Array ? list.AsInt32Array() : [.. Enumerable.Range(0, points.Length)];
         Vector3[] placed = Array.ConvertAll(points, point => place * point);
+        (Vector3 Start, Vector3 End)[] bounds = [.. near.Select(entry => (entry.Bounds.Position, entry.Bounds.End))];
         List<int> kept = new(order.Length);
         List<Corner> added = [];
         for (int i = 0; i + 2 < order.Length; i += 3)
         {
             Vector3 a = placed[order[i]], b = placed[order[i + 1]], c = placed[order[i + 2]];
             Vector3 low = a.Min(b).Min(c), high = a.Max(b).Max(c);
-            int hit = near.FindIndex(entry => Overlap(entry.Bounds, low, high));
+            int hit = FirstHit(low, high);
             if (hit < 0)
             {
-                kept.AddRange([order[i], order[i + 1], order[i + 2]]);
+                kept.Add(order[i]);
+                kept.Add(order[i + 1]);
+                kept.Add(order[i + 2]);
                 continue;
             }
 
@@ -153,8 +154,8 @@ public static class WallCutter
             bool touched = false;
             for (; hit >= 0 && hit < near.Count; hit++)
             {
-                (Breach breach, WallLine[] lines, Godot.Aabb bounds) = near[hit];
-                if (!Overlap(bounds, low, high))
+                (Breach breach, WallLine[] lines, Godot.Aabb box) = near[hit];
+                if (!Overlap(box, low, high))
                 {
                     continue;
                 }
@@ -170,7 +171,9 @@ public static class WallCutter
 
             if (!touched)
             {
-                kept.AddRange([order[i], order[i + 1], order[i + 2]]);
+                kept.Add(order[i]);
+                kept.Add(order[i + 1]);
+                kept.Add(order[i + 2]);
                 continue;
             }
 
@@ -180,6 +183,12 @@ public static class WallCutter
         if (kept.Count == order.Length)
         {
             return false;
+        }
+
+        if (kept.Count + added.Count == 0)
+        {
+            // Every surface keeps its number, so an empty one gets a triangle that nobody can see.
+            kept.AddRange([order[0], order[0], order[0]]);
         }
 
         // The old corners stay, new ones follow behind them. Nobody counts the few that are not used any more.
@@ -198,6 +207,20 @@ public static class WallCutter
         }
 
         return true;
+
+        int FirstHit(Vector3 low, Vector3 high)
+        {
+            for (int k = 0; k < bounds.Length; k++)
+            {
+                (Vector3 start, Vector3 end) = bounds[k];
+                if (low.X < end.X && high.X > start.X && low.Z < end.Z && high.Z > start.Z && low.Y < end.Y && high.Y > start.Y)
+                {
+                    return k;
+                }
+            }
+
+            return -1;
+        }
 
         Corner CornerAt(int index) => new(
             placed[index],
@@ -305,12 +328,37 @@ public static class WallCutter
 
     private static bool SplitAt(Breach breach, WallLine line, List<Corner> polygon, List<List<Corner>> outside, List<List<Corner>> inside)
     {
+        Vector2[] flat = new Vector2[polygon.Count];
+        Vector2 low = new(float.MaxValue, float.MaxValue), high = new(float.MinValue, float.MinValue);
+        for (int i = 0; i < flat.Length; i++)
+        {
+            flat[i] = FromMap(breach, polygon[i].Place).Point;
+            (low, high) = (low.Min(flat[i]), high.Max(flat[i]));
+        }
+
+        // Most triangles are small and lie completely on one side of the line. They stay as they are.
+        if (!Touches(line, low, high))
+        {
+            if (!Contains(line, flat[0]))
+            {
+                return false;
+            }
+
+            inside.Add(polygon);
+            return true;
+        }
+
         bool any = false;
         for (int i = 0; i < line.Points.Length; i++)
         {
             Vector2 from = line.Points[i], to = line.Points[(i + 1) % line.Points.Length];
             Vector2 first = (from - line.Middle).Normalized(), second = (to - line.Middle).Normalized(), edge = (to - from).Normalized();
             if (first.Cross(second) < 1e-7f)
+            {
+                continue;
+            }
+
+            if (IsBeside(flat, line.Middle, first, 1) || IsBeside(flat, line.Middle, second, -1))
             {
                 continue;
             }
@@ -336,6 +384,50 @@ public static class WallCutter
         }
 
         return any;
+    }
+
+    /// <summary>Whether a part of the line may be in this rectangle.</summary>
+    private static bool Touches(WallLine line, Vector2 low, Vector2 high)
+    {
+        for (int i = 0; i < line.Points.Length; i++)
+        {
+            Vector2 a = line.Points[i], b = line.Points[(i + 1) % line.Points.Length];
+            if (MathF.Min(a.X, b.X) <= high.X && MathF.Max(a.X, b.X) >= low.X && MathF.Min(a.Y, b.Y) <= high.Y && MathF.Max(a.Y, b.Y) >= low.Y)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool Contains(WallLine line, Vector2 point)
+    {
+        bool result = false;
+        for (int i = 0; i < line.Points.Length; i++)
+        {
+            Vector2 a = line.Points[i], b = line.Points[(i + 1) % line.Points.Length];
+            if (a.Y > point.Y != b.Y > point.Y && point.X < a.X + ((b.X - a.X) * (point.Y - a.Y) / (b.Y - a.Y)))
+            {
+                result = !result;
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>Whether all points are on the wrong side of a ray from the middle.</summary>
+    private static bool IsBeside(Vector2[] points, Vector2 middle, Vector2 ray, float side)
+    {
+        foreach (Vector2 point in points)
+        {
+            if (ray.Cross(point - middle) * side > -Tiny)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>Two parts of a convex polygon, where the distance is positive and where it is negative.</summary>

@@ -13,6 +13,15 @@ namespace SubnetZero.Game;
 /// </summary>
 internal sealed class HoleBuilder
 {
+    /// <summary>What is the same for all holes of a map.</summary>
+    public sealed record Materials(Material Concrete, Material Brick);
+
+    /// <summary>What the outside of a wall is covered with.</summary>
+    public sealed record Paint(Material Material, Color Tint);
+
+    /// <summary>The finished corners of all triangles, by material.</summary>
+    public sealed record Shape(IReadOnlyList<(Material Material, Vector3[] Places, Vector3[] Normals, Color[] Colors)> Parts);
+
     private const float Floor = 0.004f;
 
     /// <summary>How far the bricks lie behind the plaster.</summary>
@@ -34,8 +43,8 @@ internal sealed class HoleBuilder
     private readonly BreachStage m_Stage;
     private readonly GameMap m_Map;
     private readonly SurfaceMap m_Surfaces;
-    private readonly Func<string, Material> m_Wall;
-    private readonly Material? m_Skin;
+    private readonly Materials m_Materials;
+    private readonly Paint? m_Skin;
     private readonly float m_Away;
     private readonly Random m_Random;
     private readonly WallLine m_Hole;
@@ -46,12 +55,11 @@ internal sealed class HoleBuilder
 
     /// <param name="map">Without any holes.</param>
     /// <param name="surfaces">What can be seen of the map while it is whole.</param>
-    /// <param name="wall">Finds the material of a wall by its name.</param>
     /// <param name="skin">What most of the wall is painted with.</param>
     /// <param name="away">1 or -1, the side where the parts fly.</param>
-    private HoleBuilder(Breach breach, BreachStage stage, GameMap map, SurfaceMap surfaces, Func<string, Material> wall, Material? skin, float away, int number)
+    private HoleBuilder(Breach breach, BreachStage stage, GameMap map, SurfaceMap surfaces, Materials materials, Paint? skin, float away, int number)
     {
-        (m_Breach, m_Stage, m_Map, m_Surfaces, m_Wall, m_Skin, m_Away) = (breach, stage, map, surfaces, wall, skin, away < 0 ? -1 : 1);
+        (m_Breach, m_Stage, m_Map, m_Surfaces, m_Materials, m_Skin, m_Away) = (breach, stage, map, surfaces, materials, skin, away < 0 ? -1 : 1);
         m_Random = new Random((number * 977) + (int)stage);
         m_Hole = HoleOf(breach, stage);
         m_Edge = EdgeOf(breach, stage);
@@ -59,8 +67,9 @@ internal sealed class HoleBuilder
         m_Ground = -breach.HalfSize.Y;
     }
 
-    public static ArrayMesh Create(Breach breach, BreachStage stage, GameMap map, SurfaceMap surfaces, Func<string, Material> wall, Material? skin, float away, int number) =>
-        new HoleBuilder(breach, stage, map, surfaces, wall, skin, away, number).Build();
+    /// <summary>Does not touch anything of the engine that is shared, so it may run in the background.</summary>
+    public static Shape Create(Breach breach, BreachStage stage, GameMap map, SurfaceMap surfaces, Materials materials, Paint? skin, float away, int number) =>
+        new HoleBuilder(breach, stage, map, surfaces, materials, skin, away, number).Build();
 
     private static WallLine HoleOf(Breach breach, BreachStage stage)
     {
@@ -150,7 +159,7 @@ internal sealed class HoleBuilder
         return result;
     }
 
-    private ArrayMesh Build()
+    private Shape Build()
     {
         switch (m_Breach.Kind)
         {
@@ -173,14 +182,14 @@ internal sealed class HoleBuilder
 
         AddSoot();
         AddRubble();
-        return ToMesh();
+        return new Shape([.. m_Parts.Select(part => (part.Key, part.Value.Places.ToArray(), part.Value.Normals.ToArray(), part.Value.Colors.ToArray()))]);
     }
 
     // Edges ------------------------------------------------------------------------------------------------------
 
     private void AddBrokenConcrete()
     {
-        Material material = m_Wall("base:concrete");
+        Material material = m_Materials.Concrete;
         List<Vector2> line = Finer(m_Edge.Points);
         (float Depth, float Share)[] rows = [(0, 0), (0.13f, 0.75f), (0.34f, 1), (0.62f, 1), (0.86f, 0.75f), (1, 0)];
         var places = new Vector3[line.Count, rows.Length];
@@ -273,7 +282,7 @@ internal sealed class HoleBuilder
 
     private void AddBricks()
     {
-        Material bricks = m_Wall("base:brick");
+        Material bricks = m_Materials.Brick;
         // Plaster came off here. What is below lies a little deeper, with a visible edge all around.
         foreach (int side in new[] { -1, 1 })
         {
@@ -412,7 +421,7 @@ internal sealed class HoleBuilder
                     Vector3 painted = Way(-way * through * side, side * Mathf.Cos(bend * share)), lift = painted.Normalized() * 0.002f;
                     for (int i = 0; i + 1 < now.Length; i++)
                     {
-                        AddQuad(m_Skin ?? m_Steel, before[i] + lift, before[i + 1] + lift, now[i + 1] + lift, now[i] + lift, painted, Burnt(last), Burnt(last), Burnt(share), Burnt(share));
+                        AddQuad(m_Skin?.Material ?? m_Steel, before[i] + lift, before[i + 1] + lift, now[i + 1] + lift, now[i] + lift, painted, Burnt(last), Burnt(last), Burnt(share), Burnt(share));
                         AddQuad(m_Bare, before[i], before[i + 1], now[i + 1], now[i], -painted, Grey(0.27f + (0.16f * share) + Loose(0.05f), -0.006f));
                     }
                 }
@@ -424,7 +433,7 @@ internal sealed class HoleBuilder
             }
         }
 
-        static Color Burnt(float share) => Grey(1 - (0.65f * share), 0);
+        Color Burnt(float share) => ((m_Skin?.Tint ?? Colors.White) * (1 - (0.65f * share))) with { A = 1 };
     }
 
     private void AddSplinters()
@@ -674,7 +683,7 @@ internal sealed class HoleBuilder
                 {
                     float light = 0.3f + (m_Random.NextSingle() * 0.1f);
                     Color tone = m_Breach.Kind == BreachKind.Brick ? new Color(light * 0.8f, light * 0.62f, light * 0.52f) : Grey(light * 2.2f, 0.01f);
-                    Material dust = m_Breach.Kind == BreachKind.Brick ? m_Solid : m_Wall("base:concrete");
+                    Material dust = m_Breach.Kind == BreachKind.Brick ? m_Solid : m_Materials.Concrete;
                     AddTriangle(dust, a, b, c, Vector3.Up, tone);
                     AddTriangle(dust, a, c, d, Vector3.Up, tone * 0.93f);
                 }
@@ -698,7 +707,7 @@ internal sealed class HoleBuilder
         }
 
         bool concrete = color is null && m_Breach.Kind == BreachKind.Concrete;
-        AddBlock(concrete ? m_Wall("base:concrete") : m_Solid, corners, middle, color ?? (concrete ? Grey(0.7f + (light * 0.28f), 0.01f) : Grey(0.33f + (light * 0.16f), 0.035f)));
+        AddBlock(concrete ? m_Materials.Concrete : m_Solid, corners, middle, color ?? (concrete ? Grey(0.7f + (light * 0.28f), 0.01f) : Grey(0.33f + (light * 0.16f), 0.035f)));
     }
 
     private void AddScrap(Vector3 middle, Basis turn, float size)
@@ -882,20 +891,28 @@ internal sealed class HoleBuilder
         part.Colors.AddRange([first, second, third]);
     }
 
-    private ArrayMesh ToMesh()
+    public static ArrayMesh ToMesh(Shape shape)
     {
         var mesh = new ArrayMesh();
-        foreach ((Material material, (List<Vector3> places, List<Vector3> normals, List<Color> colors)) in m_Parts)
+        foreach ((Material material, Vector3[] places, Vector3[] normals, Color[] colors) in shape.Parts)
         {
             var arrays = new Godot.Collections.Array();
             arrays.Resize((int)Mesh.ArrayType.Max);
-            arrays[(int)Mesh.ArrayType.Vertex] = places.ToArray();
-            arrays[(int)Mesh.ArrayType.Normal] = normals.ToArray();
-            arrays[(int)Mesh.ArrayType.Color] = colors.ToArray();
+            arrays[(int)Mesh.ArrayType.Vertex] = places;
+            arrays[(int)Mesh.ArrayType.Normal] = normals;
+            arrays[(int)Mesh.ArrayType.Color] = colors;
             mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
             mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, material);
         }
 
         return mesh;
+    }
+
+    /// <summary>One triangle of a millimeter for every material, so that the graphics card can prepare them early.</summary>
+    public static ArrayMesh CreateSamples(Materials materials)
+    {
+        Vector3[] places = [Vector3.Zero, new(0, 0.001f, 0), new(0.001f, 0, 0)], normals = [Vector3.Back, Vector3.Back, Vector3.Back];
+        Color[] colors = [Colors.White, Colors.White, Colors.White];
+        return ToMesh(new Shape([.. ((Material[])[materials.Concrete, materials.Brick, m_Solid, m_Steel, m_Bare, m_Stain]).Select(material => (material, places, normals, colors))]));
     }
 }

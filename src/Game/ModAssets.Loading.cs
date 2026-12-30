@@ -17,7 +17,8 @@ public sealed partial class ModAssets
 
     /// <summary>The model of a map with everything that is calculated from it. There is only one, it is not copied.</summary>
     /// <param name="Lamps">Parts that shine at night, and windows that may.</param>
-    public sealed record MapModel(Node3D? Root, SurfaceMap Surfaces, IReadOnlyList<Core.Aabb> Lamps, IReadOnlyList<Core.Aabb> Windows);
+    /// <param name="Walls">The parts of the model that can break.</param>
+    public sealed record MapModel(Node3D? Root, SurfaceMap Surfaces, IReadOnlyList<Core.Aabb> Lamps, IReadOnlyList<Core.Aabb> Windows, WallCutter.Parts Walls);
 
     /// <summary>All models that are not there yet.</summary>
     /// <param name="prepare">As in <see cref="CreateModel"/>, but it runs in the background.</param>
@@ -44,8 +45,11 @@ public sealed partial class ModAssets
     /// <summary>The model of a map. Its shapes stay exactly as they are, because walls have to stay where the collision is.</summary>
     public LoadWork MapWork(GameMap map, Action<MapModel> done) => new(map.Model is null ? WeightPerFile : WeightOf(map.Model), () =>
     {
-        ReadModelResult? read = string.IsNullOrEmpty(map.Model) ? null : ReadModel(map.Model, detailed: true);
-        var model = new MapModel(read?.Root, SurfacesOf(map, read), read is null ? [] : PartsOf(read, "lamp"), read is null ? [] : PartsOf(read, "window"));
+        ReadModelResult? read = string.IsNullOrEmpty(map.Model) ? null : ReadModel(map.Model, detailed: true, map);
+        var model = new MapModel(read?.Root, SurfacesOf(map, read), read is null ? [] : PartsOf(read, "lamp"), read is null ? [] : PartsOf(read, "window"),
+            WallCutter.Parts.None);
+        // Only now, everything before looks at the whole walls.
+        model = read is null || map.Breaches.Count == 0 ? model : model with { Walls = WallCutter.AddRings(read.Root, map, read.Pieces, content.Materials.ContainsKey) };
         return new LoadResult(() => done(model), () => Throw(model.Root));
     });
 

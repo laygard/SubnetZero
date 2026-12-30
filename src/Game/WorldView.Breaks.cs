@@ -61,7 +61,8 @@ public sealed partial class WorldView
                     bounds = bounds.Expand(WallCutter.ToMap(breach, point, -breach.HalfDepth)).Expand(WallCutter.ToMap(breach, point, breach.HalfDepth));
                 }
 
-                m_Impacts.Forget(bounds.Grow(WallCutter.Margin));
+                var whole = new Godot.Aabb(ToGodot(breach.Bounds.Min), ToGodot(breach.Bounds.Max - breach.Bounds.Min));
+                m_Impacts.Forget(bounds.Grow(WallCutter.Margin), whole.Grow(WallCutter.Margin));
             }
         }
     }

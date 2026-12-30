@@ -224,9 +224,14 @@ public sealed partial class WorldView : Node3D
             m_Map.AddChild(root);
         }
 
-        m_Breaks = new WallBreaks(map, model.Root, model.Surfaces, id => assets.Wall(id, map.Light.Wet));
-        m_Map.AddChild(m_Breaks);
+        foreach (string sound in m_BreakLooks.Values.SelectMany(look => look.Sounds).Distinct())
+        {
+            assets.Sound(sound);
+            yield return LoadStep.Next;
+        }
 
+        m_Breaks = new WallBreaks(map, model.Walls, model.Surfaces, id => assets.Wall(id, map.Light.Wet));
+        m_Map.AddChild(m_Breaks);
         job.Finish(WeightOfModel);
         yield return LoadStep.Next;
         ShowNightThings();
@@ -243,6 +248,16 @@ public sealed partial class WorldView : Node3D
             .GroupBy(mesh => (mesh.MaterialOverride ?? mesh.GetActiveMaterial(0))?.GetInstanceId() ?? 0).Select(group => group.ToList<GeometryInstance3D>())];
         groups.ForEach(group => group.ForEach(mesh => mesh.Visible = false));
         bool isSlow = false;
+        // Small samples of what only appears later, right in front of the camera
+        Transform3D eye = GetViewport().GetCamera3D()?.GlobalTransform ?? Transform3D.Identity;
+        MeshInstance3D? samples = m_Breaks?.CreateSamples();
+        if (samples is not null)
+        {
+            m_Map.AddChild(samples);
+            samples.GlobalTransform = eye.TranslatedLocal(new Vector3(0, 0, -1));
+        }
+
+        m_Impacts.ShowSamples(eye * new Vector3(0, 0, -1));
         for (int i = 0, shown = 0; i < pictures; i++)
         {
             // The first one only has sky and light. Without a real graphics card every picture takes long, then two have to be enough.
@@ -256,6 +271,9 @@ public sealed partial class WorldView : Node3D
             yield return LoadStep.Wait;
             isSlow = Time.GetTicksMsec() - start > SlowPicture * 1000;
         }
+
+        samples?.QueueFree();
+        m_Impacts.HideSamples();
     }
 
     /// <summary>Light that is calculated live, so maps from mods look right without any preparation in the editor.</summary>
