@@ -2,7 +2,9 @@
     python3 tools/assets/chambers.py
 
 grenade_launcher: the drum gets six chambers from its rear to its front, like real launchers with a drum. The game puts the grenades in.
+The nut behind its frame, whose teeth stuck out of the frame, becomes a smooth ring.
 shotgun_auto: two shells lie in the open neck of the drum magazine.
+shotgun_pump: the bead at the front is larger, bright and stands as high as the line of sight.
 Nothing happens to a model that is already done."""
 import math
 import os
@@ -15,9 +17,12 @@ from weapon_split import _drop_unused, _read, _values, _write
 FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "mods", "base", "assets", "weapons")
 AXIS, UP, BORE = 0.024, 0.0335, 0.0158
 REAR, FRONT, EDGE = 0.041, 0.194, 0.0495
+TUBE = 0.0515
 RED = {"name": "shell_red", "pbrMetallicRoughness": {"baseColorFactor": [0.36, 0.012, 0.008, 1], "metallicFactor": 0, "roughnessFactor": 0.5}}
 BRASS = {"name": "shell_brass", "pbrMetallicRoughness": {"baseColorFactor": [0.7, 0.35, 0.05, 1], "metallicFactor": 0.9, "roughnessFactor": 0.35}}
 STEEL = {"name": "chamber_steel", "pbrMetallicRoughness": {"baseColorFactor": [0.1, 0.1, 0.105, 1], "metallicFactor": 0.8, "roughnessFactor": 0.42}}
+
+BEAD = {"name": "bead", "pbrMetallicRoughness": {"baseColorFactor": [0.9, 0.78, 0.5, 1], "metallicFactor": 0, "roughnessFactor": 0.45}, "emissiveFactor": [0.22, 0.17, 0.08]}
 
 
 def turned(outline, x, z, sides=32):
@@ -149,18 +154,52 @@ def drum_magazine(document, binary):
     add(document, binary, mesh, material(document, BRASS), brass)
 
 
-CHANGES = {"grenade_launcher": launcher, "shotgun_auto": drum_magazine}
+def corners_of(document, binary, primitive):
+    points = _values(document, binary, primitive["attributes"]["POSITION"])
+    return np.stack([points[:, 0], -points[:, 2], points[:, 1]], axis=1)[_values(document, binary, primitive["indices"]).reshape(-1, 3).astype(int)]
+
+
+def stock_ring(document, binary):
+    mesh = part(document, "grenade_launcher")
+    metal = next(one for one in mesh["primitives"] if document["materials"][one["material"]]["name"] == "metal")
+    corners = corners_of(document, binary, metal)
+    away = np.hypot(corners[:, :, 0], corners[:, :, 2] - TUBE)
+    nut = (corners[:, :, 1].min(1) > -0.1084) & (corners[:, :, 1].max(1) < -0.1015) & (away.min(1) > 0.0131) & (away.max(1) < 0.0158)
+    keep(document, binary, metal, ~nut)
+    ring = turned([(-0.1125, 0.0133), (-0.1125, 0.0170), (-0.1117, 0.0180), (-0.1050, 0.0180), (-0.1042, 0.0170), (-0.1042, 0.0133)], 0, TUBE, 48)
+    # One place of the picture that shows the tube, so that it has the same color.
+    points = _values(document, binary, metal["attributes"]["POSITION"])
+    place = _values(document, binary, metal["attributes"]["TEXCOORD_0"])[np.argmin(np.linalg.norm(points - (0, TUBE + 0.0134, 0.099), axis=1))]
+    add(document, binary, mesh, material(document, {**document["materials"][metal["material"]], "name": "stock_ring"}), [ring], np.tile(place, (len(ring[0]), 1)))
+
+
+def bead(document, binary):
+    mesh = part(document, "shotgun_pump")
+    mesh["primitives"] = [one for one in mesh["primitives"] if document["materials"][one["material"]]["name"] != "brass"]
+    arc = [math.pi * i / 12 for i in range(13)]
+    ball = turned([(0.5905 - 0.0031 * math.cos(a), 0.0031 * math.sin(a)) for a in arc], 0, 0.0692, 24)
+    add(document, binary, mesh, material(document, BEAD), [ball])
+    # A short foot stands on the ramp.
+    foot = np.array([(x, y, z) for x in (-0.0012, 0.0012) for y in (0.5892, 0.5918) for z in (0.0648, 0.0675)])
+    steel = next(one["material"] for one in mesh["primitives"] if document["materials"][one["material"]]["name"] == "steel")
+    sides = [((0, 1, 3, 2), (-1, 0, 0)), ((4, 5, 7, 6), (1, 0, 0)), ((0, 1, 5, 4), (0, -1, 0)), ((2, 3, 7, 6), (0, 1, 0))]
+    add(document, binary, mesh, steel, [(foot[list(four)], np.tile(np.array(way, float), (4, 1)), np.array([(0, 1, 2), (0, 2, 3)])) for four, way in sides])
+
+
+# The material tells whether a model already has the change.
+CHANGES = {"grenade_launcher": {"chamber_steel": launcher, "stock_ring": stock_ring}, "shotgun_auto": {"shell_red": drum_magazine}, "shotgun_pump": {"bead": bead}}
 
 
 def main(names=tuple(CHANGES)):
     for name in names:
-        change = CHANGES[name]
         path = os.path.join(FOLDER, name + ".glb")
         document, binary = _read(path)
-        if any(one["name"] in ("chamber_steel", "shell_red") for one in document["materials"]):
+        missing = [change for mark, change in CHANGES[name].items() if all(one["name"] != mark for one in document["materials"])]
+        if not missing:
             print(name, "is already done")
             continue
-        change(document, binary)
+        for change in missing:
+            change(document, binary)
         _drop_unused(document, binary)
         document["buffers"][0]["byteLength"] = len(binary) + (-len(binary) % 4)
         _write(path, document, binary)
