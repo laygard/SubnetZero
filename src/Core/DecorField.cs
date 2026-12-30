@@ -13,9 +13,9 @@ public sealed class DecorPiece
     private readonly float m_Cosine;
     private readonly Aabb m_Shape;
 
-    internal DecorPiece(DecorInfo type, Vector3 position, float yaw)
+    internal DecorPiece(DecorInfo type, Vector3 position, float yaw, float sink = 0)
     {
-        (Type, Position, Yaw, Health) = (type, position, yaw, type.Health);
+        (Type, Position, Yaw, Sink, Health) = (type, position, yaw, sink, type.Health);
         (m_Sine, m_Cosine) = MathF.SinCos(yaw);
         Vector3 size = type.Extent;
         m_Shape = new Aabb(new Vector3(-size.X / 2, 0, -size.Z / 2), new Vector3(size.X / 2, size.Y, size.Z / 2));
@@ -26,6 +26,10 @@ public sealed class DecorPiece
     public DecorInfo Type { get; }
     public Vector3 Position { get; }
     public float Yaw { get; }
+
+    /// <summary>How much lower it is drawn. See <see cref="MapDecor.Sink"/>.</summary>
+    public float Sink { get; }
+
     public Vector3 Center { get; }
 
     /// <summary>Of the ball around the whole thing.</summary>
@@ -87,7 +91,7 @@ public sealed class DecorField
     public DecorField(GameMap map, IReadOnlyList<DecorInfo> types)
     {
         Dictionary<string, DecorInfo> known = types.ToDictionary(type => type.Id);
-        m_Pieces.AddRange(map.Decor.Select(entry => new DecorPiece(known[entry.Type], entry.Position, entry.Yaw)));
+        m_Pieces.AddRange(map.Decor.Select(entry => new DecorPiece(known[entry.Type], entry.Position, entry.Yaw, entry.Sink)));
         m_FromMap = m_Pieces.Count;
         foreach (DecorPiece piece in m_Pieces)
         {
