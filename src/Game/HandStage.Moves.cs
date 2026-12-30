@@ -257,7 +257,7 @@ public sealed partial class HandStage
 
         for (int i = 1; i <= frames; i++)
         {
-            Update(motion.At(i / (float)frames, rest), motion.Look);
+            Update(motion.At(Mathf.Min(1, i / (motion.Seconds * TickRate)), rest), motion.Look);
             seen(i);
         }
 

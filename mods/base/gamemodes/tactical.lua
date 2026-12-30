@@ -134,12 +134,12 @@ function bots.shop(player)
     end
     if player:money() >= 1000 then try("base:vest_helmet") elseif player:money() >= 650 and money > 1500 then try("base:vest") end
     if player:team() ~= attackers and player:money() >= 400 and math.random(2) == 1 then try(KIT) end
-    if player:money() >= 300 and math.random(2) == 1 then try("base:grenade_frag") end
-    if player:money() >= 200 and math.random(2) == 1 then try("base:grenade_flash") end
     -- Fire comes from a bottle on one side and from a grenade on the other.
-    if player:money() >= 900 and math.random(3) == 1 then
+    if player:money() >= 600 and math.random(5) <= 2 then
         if not try("base:grenade_molotov") then try("base:grenade_fire") end
     end
+    if player:money() >= 300 and math.random(2) == 1 then try("base:grenade_frag") end
+    if player:money() >= 200 and math.random(2) == 1 then try("base:grenade_flash") end
 end
 
 function bots.near(position, spread)

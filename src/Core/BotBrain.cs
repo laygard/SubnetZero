@@ -80,6 +80,9 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
     /// <summary>Dropped magazines are lost with their rounds, so nobody reloads that early.</summary>
     public bool SavesRounds { get; set; }
 
+    /// <summary>Places of the living team mates. Nobody throws fire at their feet.</summary>
+    public IReadOnlyList<Vector3> Friends { get; set; } = [];
+
     /// <summary>What lies lower is under water or soon will be. Nobody goes there on purpose.</summary>
     public float DryFrom { get; set; } = float.NegativeInfinity;
 
@@ -98,6 +101,16 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
     /// <summary>With a shield a bot goes up to this distance, because its pistol is weak further away.</summary>
     private const float ShieldApproach = 7;
     private const float ForgetSeconds = 6;
+
+    /// <summary>Fire spreads a little, grenades roll, and people walk on.</summary>
+    private const float FireMargin = 3;
+
+    /// <summary>With walls so close on half of the sides a place is narrow, and fire closes it.</summary>
+    private const float NarrowMeters = 2.5f;
+    private const int NarrowSides = 4;
+
+    /// <summary>How much rather fire is taken where it does the most.</summary>
+    private const int FireShare = 3;
     private const float StuckSeconds = 0.7f;
     private const float LongestIdleSeconds = 6;
     private const float CornerReached = 0.45f;
@@ -487,20 +500,67 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         }
 
         float distance = Vector3.Distance(place, state.Position);
+        if (distance is <= 9 or >= 26)
+        {
+            return;
+        }
+
+        byte chosen = 0;
+        int chances = 0;
         for (byte slot = WeaponHandling.FirstGrenadeSlot; slot <= WeaponHandling.LastSlot; slot++)
         {
             WeaponSlot content = state.SlotAt(slot);
-            if (!content.IsEmpty && content.Magazine > 0 && distance is > 9 and < 26 && weapons[content.Weapon].Grenade!.Effect is not (GrenadeEffect.Smoke or GrenadeEffect.Decoy))
+            if (content.IsEmpty || content.Magazine == 0 || weapons[content.Weapon].Grenade is not GrenadeInfo grenade || grenade.Effect is GrenadeEffect.Smoke or GrenadeEffect.Decoy)
             {
-                m_GrenadeSlot = slot;
-                m_GrenadeUntil = time + 1.4;
-                return;
+                continue;
             }
+
+            bool fire = grenade.Effect == GrenadeEffect.Fire;
+            if (fire && !IsGoodForFire(place, grenade.Radius))
+            {
+                continue;
+            }
+
+            int share = fire && (IsNarrow(place) || IsGuarded(place, grenade.Radius)) ? FireShare : 1;
+            chances += share;
+            chosen = m_Random.Next(chances) < share ? slot : chosen;
         }
+
+        if (chosen > 0)
+        {
+            (m_GrenadeSlot, m_GrenadeUntil) = (chosen, time + 1.4);
+        }
+    }
+
+    /// <summary>Not where team mates are, and not where the bot itself has something to do.</summary>
+    private bool IsGoodForFire(Vector3 place, float radius) =>
+        Friends.All(friend => Vector3.Distance(friend, place) > radius + FireMargin)
+        && (m_Goal is not { Use: true } goal || Vector3.Distance(goal.Position, place) > radius + FireMargin);
+
+    /// <summary>Somebody is at the place that the bot keeps an eye on, for example at the charge.</summary>
+    private bool IsGuarded(Vector3 place, float radius) => m_Goal is { Hold: true, Use: false } goal && Vector3.Distance(goal.Position, place) < radius + goal.Radius;
+
+    private bool IsNarrow(Vector3 place)
+    {
+        int walls = 0;
+        for (int i = 0; i < 8; i++)
+        {
+            (float sin, float cos) = MathF.SinCos(i * MathF.PI / 4);
+            walls += m_Map.IsFreeLine(place + new Vector3(0, 1, 0), new Vector3(sin, 0, cos) * NarrowMeters) ? 0 : 1;
+        }
+
+        return walls >= NarrowSides;
     }
 
     private BotCommand ThrowGrenade(in PlayerState state, double time, float delta)
     {
+        if (m_LastSeen is Vector3 place && weapons[state.SlotAt(m_GrenadeSlot).Weapon].Grenade is { Effect: GrenadeEffect.Fire } burning && !IsGoodForFire(place, burning.Radius))
+        {
+            // Somebody walked in there in the meantime.
+            m_GrenadeUntil = 0;
+            return new BotCommand(InputButtons.None, m_Yaw, m_Pitch, BestSlot(state, Vector3.Distance(place, state.Position)));
+        }
+
         Vector3 way = (m_LastSeen ?? state.Position + new Vector3(0, 0, 1)) - state.EyePosition;
         float distance = new Vector2(way.X, way.Z).Length();
         float miss = Skill.Clumsy ? Skill.AimErrorDegrees * MathF.PI / 180 * (seed % 2 == 0 ? 1 : -1) : 0;

@@ -200,11 +200,11 @@ def on_knob(points, right):
 
 
 def on_top_knob(points):
-    """Two fingers from above in front of a knob on the top of the receiver, the palm looks down and to the rear."""
+    """Two fingers over the left edge in front of a knob on the top of the receiver. The wrist stays low and behind, so the arm does not cover the view."""
     low, high = points.min(0), points.max(0)
     pads = {"index_2": 1.0, "index_3": 0.6, "middle_2": 0.4, "thumb_3": 0.2}
-    return grab(((low[0] + high[0]) / 2 - 0.004, high[1] + 0.004, high[2] - 0.006), (0.54, 0.76, -0.36), (0.24, -0.55, -0.80), [44, 0, 72, 30, 52, 0, 80, 36, 60, 0, 84, 40, 66, 0, 84, 40, 20, 0, 25, 25], pads,
-                (-0.28, -0.20, 0.0), reach=0.020, ahead=0.092, stiff=4)
+    return grab(((low[0] + high[0]) / 2 - 0.004, high[1] + 0.004, high[2] - 0.006), (0.50, 0.78, 0.22), (0.62, -0.55, -0.42), [44, 0, 72, 30, 52, 0, 80, 36, 60, 0, 84, 40, 66, 0, 84, 40, 20, 0, 25, 25], pads,
+                (-0.24, -0.30, -0.22), reach=0.020, ahead=0.092, stiff=4)
 
 
 def on_bolt(points):
