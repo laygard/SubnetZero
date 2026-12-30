@@ -27,7 +27,7 @@ public static class LampCasters
     /// <summary>Glass, pictures on walls and everything that moves or shines. None of it holds back light.</summary>
     private static readonly HashSet<string> m_Open =
     [
-        Foliage.Leaves, Foliage.Fronds, Foliage.Weeds, WaterSurface.Name, LandscapeSurface.Name, PaintedSurface.Name, WindowSurface.Name,
+        Foliage.Leaves, Foliage.Fronds, Foliage.Weeds, WaterSurface.Name, LandscapeSurface.Name, PaintedSurface.Name, WindowSurface.Name, CableSurface.Name,
         "decals", "markings", "scars", "pane", "lamp", "led", "monitor", "glow", "daylight", "wire",
     ];
 
@@ -123,7 +123,7 @@ public static class LampCasters
         }
 
         var copy = (ShaderMaterial)moving.Duplicate();
-        copy.Shader = new Shader { Code = moving.Shader.Code.Replace("TIME", "0.0", StringComparison.Ordinal) };
+        copy.Shader = new Shader { Code = moving.Shader.Code.Replace("TIME", "0.0", StringComparison.Ordinal).Replace(Wind.Blasts, "", StringComparison.Ordinal) };
         moving.SetMeta(StillName, copy);
         return copy;
     }

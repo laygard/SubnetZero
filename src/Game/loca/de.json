@@ -690,6 +690,8 @@
   "graphics.surfaces_help": "Tiefe Fugen, feine Körnung und abgenutzte Stellen an Wänden und Böden.",
   "graphics.grass": "Gras: {0}",
   "graphics.grass_help": "Wie viele Halme auf dem Rasen stehen. Sie sind zu kurz, um jemanden zu verstecken.",
+  "graphics.wind": "Wind: {0}",
+  "graphics.wind_help": "Wie stark sich Schirme, Markisen, Wäsche und Blätter im Wind bewegen. Eine Explosion drückt sie immer weg.",
   "graphics.shapes": "Ferne Modelle: {0}",
   "graphics.shapes_help": "Wie genau Dinge in der Ferne gezeichnet werden. Weniger entlastet die Grafikkarte auf großen Maps.",
   "graphics.film": "Nachschärfen und Bildrand: {0}",

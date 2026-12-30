@@ -73,6 +73,7 @@ public static class GraphicsParts
     public static readonly GraphicsPart Filter = new("filter", [1, 1, 1, 3], ["graphics.times_2", "graphics.times_4", "graphics.times_8", "graphics.times_16"]);
     public static readonly GraphicsPart Surfaces = new("surfaces", [0, 1, 2, 2], [Low, Medium, High]) { IsDemanding = true };
     public static readonly GraphicsPart Grass = new("grass", [0, 1, 2, 2], [Off, "graphics.less", "graphics.full"]) { IsDemanding = true };
+    public static readonly GraphicsPart Wind = new("wind", [2, 2, 2, 2], [Off, "graphics.less", "graphics.full"]) { IsFree = true };
     public static readonly GraphicsPart Shapes = new("shapes", [2, 2, 2, 2], [Low, Medium, High]);
     public static readonly GraphicsPart Film = new("film", [0, 1, 1, 1], [Off, "common.on"]);
 
@@ -80,7 +81,7 @@ public static class GraphicsParts
     [
         new("graphics.group_resolution", [Upscaling, Scale, Sharpness, Wires, Edges]),
         new("graphics.group_light", [Shadows, ShadowReach, ContactShadows, Corners, NearLight, BouncedLight, Reflections, Haze, Glow]),
-        new("graphics.group_details", [Textures, Filter, Surfaces, Grass, Shapes, Film]),
+        new("graphics.group_details", [Textures, Filter, Surfaces, Grass, Wind, Shapes, Film]),
     ];
 
     public static IEnumerable<GraphicsPart> All => Groups.SelectMany(group => group.Parts);

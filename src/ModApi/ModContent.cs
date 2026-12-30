@@ -100,6 +100,9 @@ public sealed record GameModeInfo
     /// <summary>True if loose things never drift on water, because a moving one would give away who is real.</summary>
     public bool StillDecor { get; init; }
 
+    /// <summary>Whether explosions leave everything still. For modes with disguised players: whatever moves would show who is only a thing.</summary>
+    public bool Still { get; init; }
+
     /// <summary>Whether there are grenades. Without an answer they exist where weapons are bought or chosen freely.</summary>
     public bool? Grenades { get; init; }
 
