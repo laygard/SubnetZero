@@ -14,8 +14,10 @@ public sealed partial class WorldView
     private const int GlassSoundsAtOnce = 3;
     private const double GlassPause = 0.15;
 
-    private static readonly string[] m_CarGlassSounds = ["base:assets/sounds/break_glass.wav"];
-    private static readonly string[] m_GlassBreakSounds = ["base:assets/sounds/break_glass.wav"];
+    private static readonly string[] m_GlassCrackSounds = [.. Enumerable.Range(1, 4).Select(take => $"base:assets/sounds/glass_crack_{take}.ogg")];
+    private static readonly string[] m_GlassBreakSounds = [.. Enumerable.Range(1, 4).Select(take => $"base:assets/sounds/glass_break_{take}.ogg")];
+    private static readonly string[] m_CarGlassSounds = [.. Enumerable.Range(1, 2).Select(take => $"base:assets/sounds/glass_car_{take}.ogg")];
+    private static readonly string[] m_GlassStepSounds = [.. Enumerable.Range(1, 4).Select(take => $"base:assets/sounds/glass_step_{take}.ogg")];
 
     private readonly List<double> m_GlassSounds = [];
     private GlassPanes? m_Glass;
@@ -64,6 +66,15 @@ public sealed partial class WorldView
         float half = ((System.Math.Abs(right.X) * size.X) + (System.Math.Abs(right.Z) * size.Z)) / 2;
         m_Glass?.Crumble(new MapPane(piece.Center, DecorInfo.Turn(right, piece.Yaw) * half, new System.Numerics.Vector3(0, size.Y / 2, 0), true), direction);
         PlayGlass(m_CarGlassSounds, ToGodot(piece.Center));
+    }
+
+    /// <summary>Shards crunch below the feet, on top of the sound of the ground.</summary>
+    private void StepOnGlass(PlayerFigure figure)
+    {
+        if (m_Glass?.IsLittered(figure.Position) == true)
+        {
+            PlayAny(m_GlassStepSounds, figure.Position, Footsteps.Distance, Footsteps.NearDistance);
+        }
     }
 
     private void PlayGlass(string[] files, Vector3 place)

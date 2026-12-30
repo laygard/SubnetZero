@@ -127,7 +127,7 @@ public sealed partial class WorldView : Node3D
     private double m_NextImpactSound;
 
     /// <summary>Every file that is played here, for automatic tests.</summary>
-    public static IEnumerable<string> Sounds => m_ImpactSounds.Concat(Enum.GetValues<SurfaceKind>().Select(Footsteps.FilesOf)).Append(m_SheetSounds).Append(m_FallSounds).Append(m_Screams).SelectMany(files => files);
+    public static IEnumerable<string> Sounds => m_ImpactSounds.Concat(Enum.GetValues<SurfaceKind>().Select(Footsteps.FilesOf)).Append(m_SheetSounds).Append(m_FallSounds).Append(m_Screams).Concat([m_GlassCrackSounds, m_GlassBreakSounds, m_CarGlassSounds, m_GlassStepSounds]).SelectMany(files => files);
 
     /// <summary>Read all the time, so changes in the menu are seen at once.</summary>
     public UserSettings Settings { get; set; } = new();
@@ -929,6 +929,7 @@ public sealed partial class WorldView : Node3D
         if (figure.Visible && !figure.IsDisguised)
         {
             Splash(figure);
+            StepOnGlass(figure);
             PlayAny(Footsteps.FilesOf(m_Impacts.GroundAt(figure.Position)), figure.Position, Footsteps.Distance, Footsteps.NearDistance);
         }
     }
@@ -951,6 +952,7 @@ public sealed partial class WorldView : Node3D
     private void PlayOwnStep(PlayerFigure figure)
     {
         Splash(figure);
+        StepOnGlass(figure);
         if (m_Assets!.AnyOf(Footsteps.FilesOf(m_Impacts.GroundAt(figure.Position))) is AudioStream step)
         {
             m_OwnSteps.Stream = step;
@@ -1056,7 +1058,7 @@ public sealed partial class WorldView : Node3D
         if (m_Time >= m_NextImpactSound && place.DistanceTo(Eye) < ImpactDistance)
         {
             m_NextImpactSound = m_Time + ImpactPause;
-            PlayAny(thin && kind == SurfaceKind.Metal ? m_SheetSounds : m_ImpactSounds[(int)kind], place, ImpactDistance);
+            PlayAny(thin && kind == SurfaceKind.Metal ? m_SheetSounds : kind == SurfaceKind.Glass ? m_GlassCrackSounds : m_ImpactSounds[(int)kind], place, ImpactDistance);
         }
     }
 
