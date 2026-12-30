@@ -321,6 +321,37 @@ internal static class EffectTests
     }
 
     [Test]
+    public static void ShotsHitAHenOnlyWhereItIsSeen()
+    {
+        using var match = new TestMatch(TestMatch.Defaults with { ModeId = "base:deathmatch", KillLimit = 0 });
+        TestPlayer a = match.Join("Anna"), b = match.Join("Ben");
+        match.Run(0.5);
+        IScriptPlayer anna = ((IScriptWorld)match.Server).Players.First(player => player.Name == "Anna");
+        IScriptPlayer ben = ((IScriptWorld)match.Server).Players.First(player => player.Name == "Ben");
+        // Protection after the start ends with the first shot or with time.
+        match.Run(5);
+        bool Hits(float scale, float height)
+        {
+            ben.SetEffect("x", new EffectDescription(30, EffectValues.None with { Unarmed = true }) { Form = new FormDescription("base:assets/props/chicken_white.glb", new Vector3(0.32f, 0.44f, 0.32f) * scale, scale) });
+            anna.Position = m_Hall.Spawns[0].Position;
+            ben.Position = m_Hall.Spawns[0].Position + (Vector3.Normalize(new Vector3(-m_Hall.Spawns[0].Position.X, 0, -m_Hall.Spawns[0].Position.Z)) * 2.5f);
+            anna.Refill();
+            ben.Health = 100;
+            match.Run(0.4);
+            a.AimAt(b.Client.Session.PlayerId, height);
+            a.Buttons = InputButtons.Fire;
+            match.Run(0.05);
+            a.Buttons = InputButtons.None;
+            match.Run(0.3);
+            return ben.Health < 100;
+        }
+
+        Check.That(Hits(1.3f, 0.3f), "the small one is hit close to the ground");
+        Check.That(!Hits(1.3f, 1.2f), "and not where the chest of a person would be");
+        Check.That(Hits(5.2f, 2.1f), "the giant one is hit above the head of a person");
+    }
+
+    [Test]
     public static void NobodyGetsStuckWithAFunnyCurse()
     {
         EffectValues[] curses = [With(none => none with { Speed = 1.6f, Jump = 1.25f, Gravity = 0.6f }), With(none => none with { Speed = 5, Grip = 0.6f }), With(none => none with { Grip = 0.05f }), With(none => none with { Hopping = true })];
