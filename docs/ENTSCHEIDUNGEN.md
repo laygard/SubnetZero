@@ -14,6 +14,7 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Feine Drähte | Eigene Einstellung (MSAA unter FSR 2.2), am Anfang aus, nur in voller Auflösung | Ferne Zäune werden damit vollständiger. Bei 67 % hilft es nicht, das wurde an einem Zaun ausprobiert. |
 | FSR 2.2 und Kantenglättung | Mit FSR 2.2 sind SMAA und das normale MSAA aus | FSR 2.2 glättet selbst, doppelt kostet nur und macht das Bild weich. |
 | Keine Schatten | Gibt es nicht, nur „Niedrig“ und „Nah“ | Niemand soll durch eine Einstellung jemanden sehen, den andere nicht sehen. |
+| Kontaktschatten | Die von Godot 4.8 für die Sonne, mittlere Länge, bei „Hoch“ und „Ultra“ an | Füllt die Lücke zwischen Gegenstand und Schatten. Längere und dickere Schatten verschluckten feine Kanten wieder. |
 | Kleinere Texturen | Die großen Stufen werden gar nicht erst geladen, bei Oberflächen und Modellen. Gilt ab dem nächsten Beitreten | Spart wirklich Speicher der Grafikkarte: in der Arena 603 statt 2232 MB auf der kleinsten Stufe. |
 
 ## Phase 17: Spiel erstellen

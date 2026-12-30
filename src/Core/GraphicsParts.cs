@@ -56,6 +56,10 @@ public static class GraphicsParts
 
     public static readonly GraphicsPart Shadows = new("shadows", [0, 1, 2, 3], [Low, Medium, High, Ultra]);
     public static readonly GraphicsPart ShadowReach = new("shadow_reach", [0, 1, 2, 2], ["graphics.near", Medium, "graphics.far"]);
+
+    /// <summary>Short shadows where things touch the ground, too fine for the shadows of the sun.</summary>
+    public static readonly GraphicsPart ContactShadows = new("contact_shadows", [0, 0, 1, 1], [Off, "common.on"]) { IsDemanding = true };
+
     public static readonly GraphicsPart Corners = new("corners", [0, 1, 1, 2], [Off, Normal, Fine]);
     public static readonly GraphicsPart NearLight = new("near_light", [0, 0, 1, 2], [Off, Normal, Fine]) { IsDemanding = true };
     public static readonly GraphicsPart BouncedLight = new("bounced_light", [0, 0, 1, 2], [Off, Normal, Fine]) { IsDemanding = true };
@@ -75,7 +79,7 @@ public static class GraphicsParts
     public static IReadOnlyList<GraphicsGroup> Groups { get; } =
     [
         new("graphics.group_resolution", [Upscaling, Scale, Sharpness, Wires, Edges]),
-        new("graphics.group_light", [Shadows, ShadowReach, Corners, NearLight, BouncedLight, Reflections, Haze, Glow]),
+        new("graphics.group_light", [Shadows, ShadowReach, ContactShadows, Corners, NearLight, BouncedLight, Reflections, Haze, Glow]),
         new("graphics.group_details", [Textures, Filter, Surfaces, Grass, Shapes, Film]),
     ];
 

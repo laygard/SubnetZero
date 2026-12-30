@@ -664,6 +664,8 @@
   "graphics.shadows_help": "Wie scharf und sauber die Schatten der Sonne sind. Ab „Hoch“ werfen auch die Lampen in Räumen Schatten. Ganz ausschalten geht nicht, damit alle dasselbe sehen. Gehört zu den teuersten Einstellungen.",
   "graphics.shadow_reach": "Reichweite der Schatten: {0}",
   "graphics.shadow_reach_help": "Bis wohin es Schatten gibt: 70, 120 oder 160 Meter.",
+  "graphics.contact_shadows": "Kontaktschatten: {0}",
+  "graphics.contact_shadows_help": "Feine Schatten, wo Steine, Gras und Gegenstände den Boden berühren. Für die normalen Schatten sind sie zu klein.",
   "graphics.corners": "Schatten in Ecken: {0}",
   "graphics.corners_help": "Dunkelt Ecken und Fugen ab, Dinge stehen dadurch fester auf dem Boden (SSAO).",
   "graphics.near_light": "Licht von nahen Flächen: {0}",

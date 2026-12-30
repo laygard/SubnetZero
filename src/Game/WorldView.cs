@@ -462,6 +462,7 @@ public sealed partial class WorldView : Node3D
         m_Environment.VolumetricFogEnabled = graphics[GraphicsParts.Haze] > 0;
         SetShadows(graphics[GraphicsParts.Shadows], graphics[GraphicsParts.ShadowReach]);
         SetLampShadows(graphics[GraphicsParts.Shadows]);
+        m_Sun.ShadowContactShadowsAllow = graphics[GraphicsParts.ContactShadows] > 0;
         SetFineness(graphics);
         if (GetViewport() is Viewport viewport)
         {

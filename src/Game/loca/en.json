@@ -664,6 +664,8 @@
   "graphics.shadows_help": "How sharp and clean the shadows of the sun are. From \"High\" on, the lamps in rooms throw shadows too. They cannot be switched off, so that everybody sees the same. One of the most expensive settings.",
   "graphics.shadow_reach": "Distance of shadows: {0}",
   "graphics.shadow_reach_help": "How far there are shadows: 70, 120 or 160 metres.",
+  "graphics.contact_shadows": "Contact shadows: {0}",
+  "graphics.contact_shadows_help": "Fine shadows where stones, grass and things touch the ground. They are too small for the normal shadows.",
   "graphics.corners": "Shadows in corners: {0}",
   "graphics.corners_help": "Darkens corners and joints, so things stand more firmly on the ground (SSAO).",
   "graphics.near_light": "Light from near surfaces: {0}",
