@@ -242,7 +242,7 @@ internal static class BotTests
             var counts = new Dictionary<string, int> { ["base:grenade_frag"] = 0, ["base:grenade_flash"] = 0, ["base:grenade_molotov"] = 0 };
             for (int seed = 0; seed < 200; seed++)
             {
-                var brain = new BotBrain(grid, map, weapons, BotSkill.Levels[^1], seed) { Friends = friends, Goal = goal };
+                var brain = new BotBrain(grid, map, weapons, BotSkill.Levels[^1] with { GrenadeShare = 1, GrenadeMissMeters = 0 }, seed) { Friends = friends, Goal = goal };
                 brain.Think(new BotView(1, state, [new BotEnemy(7, target, false)], false));
                 brain.Think(new BotView(1.02, state, [], false));
                 byte slot = brain.Think(new BotView(1.04, state, [], false)).Slot;
