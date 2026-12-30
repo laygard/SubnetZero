@@ -134,6 +134,9 @@ public sealed partial class ConnectScreen : Control
     /// <summary>The most important texts, for automatic tests.</summary>
     public string ShownText => !Visible ? "" : m_Problem is not null ? $"{m_Problem.Title}\n{m_Problem.Text}" : $"{Heading}\n{(m_View.Question is ConnectQuestion question ? $"{question.Title}: {string.Join(", ", question.Choices.Select(choice => $"[{choice.Text}] {choice.Details}{(choice.Use is null ? " -" : "")}"))}\n" : "")}{m_View.StageText} {m_View.StageDetails}\n{string.Join('\n', m_View.Rules.Select(rule => $"{rule.Name}: {rule.Value}"))}";
 
+    /// <summary>The buttons leave the line with the tip free, for automatic tests.</summary>
+    public bool AnswersFit => !m_Answers.Visible || m_Answers.Position.Y + m_Answers.Size.Y <= Size.Y - 160;
+
     public IReadOnlyList<MatchFact> ShownRules => Visible ? m_View.Rules : [];
 
     private string Heading => m_View.MapId is null ? m_View.Address : m_View.Map is null ? m_View.MapId : Loca.Text(m_View.Map.NameKey);
@@ -223,6 +226,8 @@ public sealed partial class ConnectScreen : Control
             }
         }
 
+        // A row never gets smaller by itself, and the question before may have had higher buttons.
+        m_Answers.ResetSize();
         if (asks)
         {
             // Deferred: the key that led here must not press the button as well.

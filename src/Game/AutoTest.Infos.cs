@@ -106,6 +106,12 @@ public sealed partial class AutoTest
             return;
         }
 
+        if (!m_Main.Connecting.AnswersFit)
+        {
+            EndInfos(false, $"{name}: the buttons cover the tip");
+            return;
+        }
+
         if (!m_Main.Menu.PreviewFits)
         {
             EndInfos(false, $"{name}: the pane next to the list leaves the screen");
