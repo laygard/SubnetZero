@@ -1,0 +1,9 @@
+{
+  "id": "base:rock_photo",
+  "steps": "stone",
+  "albedo": "assets/textures/rock_photo_albedo.ktx2",
+  "normal": "assets/textures/rock_photo_normal.ktx2",
+  "orm": "assets/textures/rock_photo_orm.ktx2",
+  "scatter": true,
+  "meters": 4
+}
