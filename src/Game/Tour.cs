@@ -27,6 +27,9 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("street", new(-15, 1.65f, -12.5f), new(-23, 1.2f, -25)),
             ("meadow", new(2, 1.65f, 14), new(6, 1.2f, 30)),
             ("cubicles", new(-17.3f, 1.65f, 7.4f), new(-19.6f, 1.2f, -6)),
+            ("lawn", new(-1.6f, 1.0f, 13.2f), new(-3.4f, 0.2f, 16.6f)),
+            ("tree", new(3.6f, 1.65f, 11.4f), new(8, 4.2f, 17)),
+            ("hedge", new(-15.2f, 1.65f, 13.4f), new(-20.5f, 0.7f, 17.6f)),
         ],
         ["karawanserei"] =
         [

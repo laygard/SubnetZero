@@ -27,7 +27,7 @@ def land():
     pool = (TILES, AQUA)
     plan.ground([
         (-25, -19, 25, 19, 0, GRASS, (236, 240, 220)),
-        (-25, -19, -13, 11, 0, SLABS, SLAB), (-13, -10.6, 15, 8.4, 0, SLABS, SLAB), (15, -8, 25, -5.6, 0, SLABS, SLAB), (15, -18.7, 24, -8, 0, kit.FLOOR, (240, 236, 228)), (3.4, 8.4, 20, 16.4, 0, SLABS, WARM),
+        (-25, -19, -13, 11, 0, SLABS, SLAB), (-13, -10.6, 15, 8.4, 0, SLABS, SLAB), (15, -8, 25, -5.6, 0, SLABS, SLAB), (15, -18.7, 24, -8, 0, CONCRETE, (240, 236, 228)), (3.4, 8.4, 20, 16.4, 0, SLABS, WARM),
         (16.4, -4.6, 24.6, 4.6, -0.2, SAND, (255, 246, 228), (WOOD, (190, 160, 130))),
         (-9, -6, 9, 2, -1.2, *pool, pool), (-9, 2, -1, 7, -0.6, *pool, pool),
         (-12.6, 10.6, -5.4, 16, -0.4, TILES, (166, 214, 226), pool),
@@ -89,20 +89,20 @@ def fence():
         plan.hidden((x0, 0, z0), (x1, height, z1), GRASS)
         hedge(plan, x0, z0, x1, z1, height, collide=False, sides="-z+y-x+x" if z0 > 18 else "-x+y-z+z")
     # South: a low fence that somebody painted white long ago, and wire mesh in the corner
-    edges.picket_fence((9.35, 19.05), (-2.45, 19.05), 1.05, paint=(238, 236, 226))
+    edges.picket_fence((9.35, 19.05), (-2.45, 19.05), 1.05, paint=(255, 253, 246), tint=(196, 170, 140), wood=kit.BOARDS)
     edges.wire_fence((25.1, 19.1), (18.65, 19.1), 1.75)
     edges.wire_fence((25.1, 11.85), (25.1, 19.1), 1.75, torn=(1,))
     # East: high boards behind the platform, what is left of them behind the sand
     plan.hidden((24.7, -0.2, -8), (25, 2.7, -3.8), WOOD)
     for i in range(round(4.2 / 0.18)):
         z = -8 + i * 0.18
-        mesh.box((24.74, 0.02, z + 0.006), (24.8, 2.62 + 0.05 * (i % 2) - (0.5 if i in (13, 20) else 0), z + 0.174), WOOD, shade((206, 176, 140), random.uniform(0.7, 1.05)), 0)
+        mesh.box((24.74, 0.02, z + 0.006), (24.8, 2.62 + 0.05 * (i % 2) - (0.5 if i in (13, 20) else 0), z + 0.174), kit.BOARDS, shade((206, 176, 140), random.uniform(0.7, 1.05)), 0)
     mesh.box((24.79, -0.2, -8), (24.98, 2.66, -3.8), WOOD, (120, 96, 74), 0, 1.5)
     mesh.box((24.71, 2.66, -8), (24.99, 2.71, -3.8), WOOD, (170, 140, 110), 0.01, 2)
     for y in (0.5, 2.0):
         mesh.box((24.69, y, -8), (24.75, y + 0.1, -3.8), WOOD, (150, 118, 88), 0, 2)
     mesh.box((24.7, -0.2, -4.7), (24.98, 0.05, 5.4), CONCRETE, (206, 202, 192), 0.01, 2)
-    edges.picket_fence((25.08, -3.75), (25.08, 5.35), 1.2, tint=(214, 204, 190), missing=0.14, broken=0.2, board=0.14, gap=0.05)
+    edges.picket_fence((25.08, -3.75), (25.08, 5.35), 1.2, tint=(214, 204, 190), missing=0.14, broken=0.2, board=0.14, gap=0.05, wood=kit.BOARDS)
 
 
 def entrance():

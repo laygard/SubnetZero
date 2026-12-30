@@ -90,8 +90,11 @@ def wire_fence(a, b, height=1.8, y=0.0, torn=(), post=2.4, tint=(122, 134, 122),
             strand([p + up * h, p + way * wide / 2 + up * (h - sag), p + way * wide + up * h], 0.0045, METAL, (168, 166, 156), 3)
 
 
-def picket_fence(a, b, height=1.0, y=0.0, tint=(214, 190, 158), missing=0.08, broken=0.1, board=0.095, gap=0.075, paint=None):
-    """Low fence of boards. Some of them are gone, broken or hang on one nail. One sees it from the right side of the way from a to b."""
+def picket_fence(a, b, height=1.0, y=0.0, tint=(214, 190, 158), missing=0.08, broken=0.1, board=0.095, gap=0.075, paint=None, wood=WOOD):
+    """Low fence of boards. Some of them are gone, broken or hang on one nail. One sees it from the right side of the way from a to b.
+
+    wood: material of the boards and posts, BOARDS has its grain upright and carries the rest of white paint.
+    """
     a, b = np.array((a[0], y, a[1]), dtype=float), np.array((b[0], y, b[1]), dtype=float)
     length = np.linalg.norm(b - a)
     way, up = (b - a) / length, np.array((0.0, 1.0, 0.0))
@@ -110,7 +113,7 @@ def picket_fence(a, b, height=1.0, y=0.0, tint=(214, 190, 158), missing=0.08, br
 
     for i in range(max(1, round(length / 2.2)) + 1):
         foot = a + (b - a) * i / max(1, round(length / 2.2)) - front * 0.06
-        mesh.box(foot - (0.045, 0.05, 0.045), foot + (0.045, height * 0.97, 0.045), WOOD, shade(tint, random.uniform(0.6, 0.75)), 0, None, ("-y",))
+        mesh.box(foot - (0.045, 0.05, 0.045), foot + (0.045, height * 0.97, 0.045), wood, shade(tint, random.uniform(0.6, 0.75)), 0, None, ("-y",))
     for h in (0.24, height - 0.24):
         mesh.beam(a + up * h - front * 0.012, b + up * (h + random.uniform(-0.02, 0.02)) - front * 0.012, 0.03, 0.075, WOOD, shade(tint, 0.72))
     count = round(length / (board + gap))
@@ -120,7 +123,7 @@ def picket_fence(a, b, height=1.0, y=0.0, tint=(214, 190, 158), missing=0.08, br
             continue
         painted = paint is not None and random.random() < 0.85
         tone = shade(paint if painted else tint, random.uniform(0.76, 1.05))
-        foot, stuff = a + way * ((i + 0.5) * length / count) + up * 0.05, STUCCO if painted else WOOD
+        foot, stuff = a + way * ((i + 0.5) * length / count) + up * 0.05, wood if wood != WOOD or not painted else STUCCO
         if luck < missing + broken * 0.6:
             # Broken off at half its height, with a splinter that still stands
             plank(foot, up, board, height * random.uniform(0.35, 0.62), 0.02, tone, 0.1, stuff)

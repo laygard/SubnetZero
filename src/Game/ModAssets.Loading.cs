@@ -54,12 +54,25 @@ public sealed partial class ModAssets
         return new LoadResult(() => done(model), () => Throw(model.Root));
     });
 
+    /// <summary>Places all blades of grass of a map, or does nothing.</summary>
+    public IEnumerable<LoadWork> LawnWork(GameMap map, Action<List<(Vector2I Chunk, float[] Clumps)>> done) => map.Lawn is not MapLawn lawn || !GrassField.IsPossible ? [] :
+    [
+        new LoadWork(WeightOf(lawn.Picture), () =>
+        {
+            Image? plan = ReadImage(lawn.Picture);
+            List<(Vector2I, float[])> sown = plan is null || plan.GetWidth() != plan.GetHeight() * 2 ? [] : GrassField.Sow(lawn, plan, new Vector2(map.EdgeMax.X + 2, map.EdgeMax.Z + 2));
+            return new LoadResult(() => done(sown));
+        }),
+    ];
+
+    public GrassField Grass(MapLawn lawn, List<(Vector2I Chunk, float[] Clumps)> sown) => GrassField.Create(sown, Texture(content.Materials[lawn.Look].Albedo));
+
     /// <summary>All pictures for the walls and grounds of a map.</summary>
     public IEnumerable<LoadWork> TextureWork(GameMap map)
     {
         IEnumerable<string> names = map.Boxes.Where(box => box.Visible).Select(box => box.Material).Concat(MaterialNamesOf(map.Model))
             .Concat(map.Breaches.Count == 0 ? [] : WallBreaks.MaterialNames).SelectMany(name => name == PaintedSurface.Name ? [name, Bricks] : (string[])[name])
-            .Select(map.LookOf).Concat(map.Overlays.Select(overlay => overlay.Look)).Distinct();
+            .Select(map.LookOf).Concat(map.Overlays.Select(overlay => overlay.Look)).Concat(GrassField.IsPossible && map.Lawn is MapLawn lawn ? [lawn.Look] : []).Distinct();
         names = names.Concat(names.Select(name => content.Materials.GetValueOrDefault(name)?.Worn).OfType<string>()).Distinct();
         IEnumerable<string?> pictures = names.Select(name => content.Materials.GetValueOrDefault(name)).OfType<MaterialInfo>()
             .SelectMany(info => new[] { info.Albedo, info.Normal, info.Orm, WorldSurface.IsPossible ? info.Height : null });
