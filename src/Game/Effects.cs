@@ -21,6 +21,37 @@ public static class Effects
         AlbedoTexture = SmokeCloud.Puff,
     };
 
+    /// <summary>Burning gas in many moments, for the jet of a flamethrower.</summary>
+    private static readonly StandardMaterial3D m_Gas = new()
+    {
+        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+        Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+        BlendMode = BaseMaterial3D.BlendModeEnum.Add,
+        BillboardMode = BaseMaterial3D.BillboardModeEnum.Particles,
+        BillboardKeepScale = true,
+        ParticlesAnimHFrames = 4,
+        ParticlesAnimVFrames = 4,
+        ParticlesAnimLoop = true,
+        VertexColorUseAsAlbedo = true,
+        AlbedoTexture = EffectMaterials.Gas,
+    };
+
+    private static readonly Gradient m_GasColors = new()
+    {
+        Colors = [new Color(1.6f, 1.4f, 1.1f, 0.9f), new Color(1.3f, 1, 0.7f, 0.85f), new Color(1, 0.6f, 0.4f, 0.5f), new Color(0.6f, 0.3f, 0.2f, 0)],
+        Offsets = [0, 0.3f, 0.75f, 1],
+    };
+
+    private static readonly Curve m_Widening = CreateWidening();
+
+    private static Curve CreateWidening()
+    {
+        var curve = new Curve();
+        curve.AddPoint(new Vector2(0, 0.18f));
+        curve.AddPoint(new Vector2(1, 1));
+        return curve;
+    }
+
     private static readonly StandardMaterial3D m_Paper = new()
     {
         CullMode = BaseMaterial3D.CullModeEnum.Disabled,
@@ -47,16 +78,33 @@ public static class Effects
     public static CpuParticles3D Jet(Vector3 from, Vector3 to)
     {
         float length = Mathf.Max(0.5f, from.DistanceTo(to));
-        CpuParticles3D jet = Flames(9, Mathf.Clamp(length / FlameSpeed, 0.08f, (float)FlameSeconds), 0.55f);
-        jet.Position = from;
-        jet.OneShot = true;
-        jet.Explosiveness = 0.6f;
-        jet.Direction = (to - from).Normalized();
-        jet.Spread = 5;
-        jet.Gravity = new Vector3(0, 1.5f, 0);
-        (jet.InitialVelocityMin, jet.InitialVelocityMax) = (FlameSpeed * 0.85f, FlameSpeed);
-        jet.EmissionShape = CpuParticles3D.EmissionShapeEnum.Point;
-        return jet;
+        return new CpuParticles3D
+        {
+            Position = from,
+            Amount = 12,
+            Lifetime = Mathf.Clamp(length / FlameSpeed, 0.08f, (float)FlameSeconds),
+            OneShot = true,
+            Emitting = true,
+            Explosiveness = 0.6f,
+            Direction = (to - from).Normalized(),
+            Spread = 5,
+            Gravity = new Vector3(0, 1.5f, 0),
+            InitialVelocityMin = FlameSpeed * 0.85f,
+            InitialVelocityMax = FlameSpeed,
+            AngleMin = 0,
+            AngleMax = 360,
+            // Every flame starts with another moment and burns on from there.
+            AnimOffsetMin = 0,
+            AnimOffsetMax = 1,
+            AnimSpeedMin = 0.5f,
+            AnimSpeedMax = 1,
+            ScaleAmountMin = 0.7f,
+            ScaleAmountMax = 1.3f,
+            ScaleAmountCurve = m_Widening,
+            ColorRamp = m_GasColors,
+            Mesh = new QuadMesh { Size = Vector2.One * 0.95f, Material = m_Gas },
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        };
     }
 
     public static CpuParticles3D Confetti(Vector3 from, Vector3 direction) => new()
@@ -86,22 +134,22 @@ public static class Effects
         CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
     };
 
-    public static CpuParticles3D Flames(int amount, float seconds, float size) => new()
+    /// <summary>Glowing bits that rise from a fire.</summary>
+    public static CpuParticles3D Embers(float radius) => new()
     {
-        Amount = amount,
-        Lifetime = seconds,
-        Emitting = true,
+        Amount = (int)Mathf.Clamp(radius * 7, 4, 28),
+        Lifetime = 1.3,
         Direction = Vector3.Up,
-        Spread = 12,
-        Gravity = new Vector3(0, 1.2f, 0),
-        InitialVelocityMin = 0.7f,
-        InitialVelocityMax = 1.7f,
-        AngleMin = 0,
-        AngleMax = 360,
-        ScaleAmountMin = 0.6f,
-        ScaleAmountMax = 1.2f,
+        Spread = 25,
+        Gravity = new Vector3(0.25f, 0.9f, 0.1f),
+        InitialVelocityMin = 0.5f,
+        InitialVelocityMax = 1.8f,
+        ScaleAmountMin = 0.4f,
+        ScaleAmountMax = 1,
         ColorRamp = m_FlameColors,
-        Mesh = new QuadMesh { Size = Vector2.One * size, Material = m_Flame },
+        EmissionShape = CpuParticles3D.EmissionShapeEnum.Box,
+        EmissionBoxExtents = new Vector3(radius * 0.7f, 0.1f, radius * 0.7f),
+        Mesh = new QuadMesh { Size = Vector2.One * 0.03f, Material = m_Flame },
         CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
     };
 }
@@ -111,7 +159,9 @@ public sealed partial class FirePatch : Node3D
 {
     private const float FadeSeconds = 0.8f;
 
-    private readonly CpuParticles3D m_Flames;
+    private readonly MultiMeshInstance3D m_Flames;
+    private readonly CpuParticles3D m_Embers;
+    private readonly (Vector3 Place, float Size, float Phase, float Speed)[] m_Tongues;
     private readonly OmniLight3D m_Light;
     private readonly AudioStreamPlayer3D? m_Sound;
     private float m_Left;
@@ -120,11 +170,27 @@ public sealed partial class FirePatch : Node3D
     public FirePatch(float radius, float seconds, AudioStream? sound)
     {
         m_Left = seconds;
-        m_Flames = Effects.Flames((int)Mathf.Clamp(radius * radius * 9, 20, 160), 0.75f, 0.95f);
-        m_Flames.EmissionShape = CpuParticles3D.EmissionShapeEnum.Box;
-        m_Flames.EmissionBoxExtents = new Vector3(radius * 0.72f, 0.03f, radius * 0.72f);
-        m_Flames.Position = new Vector3(0, 0.15f, 0);
+        Radius = radius;
+        m_Tongues = new (Vector3, float, float, float)[(int)Mathf.Clamp(radius * radius * 6.5f, 8, 84)];
+        for (int i = 0; i < m_Tongues.Length; i++)
+        {
+            // Evenly spread, higher in the middle.
+            float far = Mathf.Sqrt((i + 0.5f) / m_Tongues.Length);
+            Vector3 place = new Vector3(0, 0, far * radius * 0.92f).Rotated(Vector3.Up, i * 2.39996f);
+            m_Tongues[i] = (place, (1.3f - (far * 0.5f)) * (0.75f + (GD.Randf() * 0.5f)) * Mathf.Min(1, radius), GD.Randf(), 0.8f + (GD.Randf() * 0.4f));
+        }
+
+        m_Flames = new MultiMeshInstance3D
+        {
+            Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, UseCustomData = true, Mesh = new QuadMesh { Size = Vector2.One, CenterOffset = new Vector3(0, 0.36f, 0) }, InstanceCount = m_Tongues.Length },
+            MaterialOverride = EffectMaterials.Flames,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            GIMode = GeometryInstance3D.GIModeEnum.Disabled,
+            CustomAabb = new Godot.Aabb(new Vector3(-radius - 1, -1, -radius - 1), new Vector3((radius * 2) + 2, 4, (radius * 2) + 2)),
+        };
         AddChild(m_Flames);
+        m_Embers = Effects.Embers(radius);
+        AddChild(m_Embers);
         m_Light = new OmniLight3D { Position = new Vector3(0, 0.9f, 0), LightColor = new Color(1, 0.5f, 0.16f), OmniRange = radius * 2.4f, ShadowEnabled = false };
         AddChild(m_Light);
         if (sound is not null)
@@ -136,6 +202,8 @@ public sealed partial class FirePatch : Node3D
         }
     }
 
+    public float Radius { get; }
+
     public bool IsOver => m_Left <= -FadeSeconds;
 
     public void Extinguish() => m_Left = Mathf.Min(m_Left, 0);
@@ -145,7 +213,8 @@ public sealed partial class FirePatch : Node3D
         m_Left -= (float)delta;
         m_Age += (float)delta;
         float share = Mathf.Clamp(1 + (Mathf.Min(m_Left, 0) / FadeSeconds), 0, 1) * Mathf.Clamp(m_Age * 3, 0, 1);
-        m_Flames.Emitting = m_Left > 0;
+        m_Embers.Emitting = m_Left > 0;
+        ShowFlames(share);
         m_Light.LightEnergy = share * (2.4f + (0.5f * MathF.Sin(m_Age * 17)) + (0.4f * MathF.Sin(m_Age * 29)));
         if (m_Sound is not null)
         {
@@ -155,6 +224,27 @@ public sealed partial class FirePatch : Node3D
         if (IsOver)
         {
             QueueFree();
+        }
+    }
+
+    private void ShowFlames(float share)
+    {
+        if (!IsInsideTree() || GetViewport().GetCamera3D() is not Camera3D camera)
+        {
+            return;
+        }
+
+        // From back to front, otherwise a flame in front could be covered by one behind it.
+        Vector3 eye = ToLocal(camera.GlobalPosition);
+        Array.Sort(m_Tongues, (a, b) => b.Place.DistanceSquaredTo(eye).CompareTo(a.Place.DistanceSquaredTo(eye)));
+        for (int i = 0; i < m_Tongues.Length; i++)
+        {
+            (Vector3 place, float size, float phase, float speed) = m_Tongues[i];
+            float grown = size * (0.35f + (0.65f * share)) * (0.9f + (0.1f * MathF.Sin((m_Age * 7) + (phase * 40))));
+            m_Flames.Multimesh.SetInstanceTransform(i, new Transform3D(Basis.FromScale(new Vector3(grown * 0.95f, grown * 1.5f, 1)), place));
+            m_Flames.Multimesh.SetInstanceColor(i, Colors.White);
+            // The pictures run in a circle.
+            m_Flames.Multimesh.SetInstanceCustomData(i, new Color(((m_Age * 0.75f * speed) + phase) % 1, phase * Mathf.Tau, share, 2.2f));
         }
     }
 }

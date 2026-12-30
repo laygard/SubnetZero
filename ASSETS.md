@@ -9,11 +9,12 @@ Source and license of every file that is not code.
 | `tools/assets/motion.npz` | Mesh2Motion | https://github.com/Mesh2Motion/mesh2motion-app, commit `342da14956893dab0d2a4687588c2ce09f423e01`, details below | CC0 |
 | `mods/base/maps/*.json`, `mods/base/decor/*.json` | SubnetZero | made for this project | CC0 |
 | `src/Game/title.jpg`, `src/Game/logo.png` | SubnetZero | made for this project, rendered from our own models. The letters of the logo are drawn with the font Anton (OFL) | CC0 |
+| `src/Game/effects/*.png` | Unity Technologies, Kenney, adapted by SubnetZero | see "Fire and smoke" | CC0 |
 | `src/Game/anton.ttf` | The Anton Project Authors | https://github.com/google/fonts/tree/main/ofl/anton, license in `src/Game/anton-OFL.txt` | SIL Open Font License 1.1 |
 | `mods/fun/assets/**` | SubnetZero | made for this project with `tools/assets` | CC0 |
 | `mods/examples/*/assets/**`, `mods/examples/example_map/maps/*.json` | SubnetZero | made for this project with `tools/assets` | CC0 |
 
-Models, textures and animations come from the scripts in `tools/assets` (Blender and Python), no external sources were used, except for the photographed surfaces, the sky and the small scanned things from Poly Haven, the bodies and the movement of the figures, the shots of the firearms, the steps, the breaking glass and most other sounds, see below. This includes the maps `power_plant.glb`, `freibad.glb`, `karawanserei.glb`, `fischerdorf.glb`, `wadi.glb`, `pegelturm.glb`, `borgo.glb` and `freight_yard.glb` with their signs, markings and leaves (scripts of the same names, `decals.py`, `scars.py`): the layouts are own designs, all symbols are generic and drawn by the script, no font is used. The two patches on the clothes of the figures (a fox and a tower) are own inventions as well, drawn by `emblems.py`. The chick and the feather come from `props_animals.py`, the three hens from an AI-made model, see "Models made by AI". Special weapons, what falls out of weapons and the sounds of the mod "fun" are calculated, by `tools/assets/weapon_sounds.py` and `sounds.py`. These contain no recordings. Fonts of the menus come from the operating system.
+Models, textures and animations come from the scripts in `tools/assets` (Blender and Python), no external sources were used, except for the pictures of fire and smoke, the photographed surfaces, the sky and the small scanned things from Poly Haven, the bodies and the movement of the figures, the shots of the firearms, the steps, the breaking glass and most other sounds, see below. This includes the maps `power_plant.glb`, `freibad.glb`, `karawanserei.glb`, `fischerdorf.glb`, `wadi.glb`, `pegelturm.glb`, `borgo.glb` and `freight_yard.glb` with their signs, markings and leaves (scripts of the same names, `decals.py`, `scars.py`): the layouts are own designs, all symbols are generic and drawn by the script, no font is used. The two patches on the clothes of the figures (a fox and a tower) are own inventions as well, drawn by `emblems.py`. The chick and the feather come from `props_animals.py`, the three hens from an AI-made model, see "Models made by AI". Special weapons, what falls out of weapons and the sounds of the mod "fun" are calculated, by `tools/assets/weapon_sounds.py` and `sounds.py`. These contain no recordings. Fonts of the menus come from the operating system.
 
 ## Photographed surfaces, plants and things
 
@@ -140,6 +141,15 @@ Commits of the copies: https://github.com/AnthonE/Gates `907e281edcfcb2e96b323cd
 | [Breaking Glass Sounds](https://freesound.org/people/C_Rogers/packs/12990/), numbers 203368 to 203381 | C_Rogers | https://github.com/yGabrielT/MonoCromo, commit `7a8039b0ef32f4ce314add560f767cf427be8cc7`, with the licence file of Freesound |
 | [Glass Break](https://freesound.org/people/unfa/sounds/221528/) | unfa | https://github.com/Leonxlnx/issen, commit `20b3fdd4a235d4bf1df8492d7f7a745d119418c3`, `audio/CREDITS.md` |
 | [Glass Shattering and Falling](https://freesound.org/people/221Beimesche/sounds/336425/) | 221Beimesche | the same |
+
+## Fire and smoke
+
+`tools/assets/effect_pictures.py` makes `src/Game/effects` from these files. Cells are cut out, resized and freed of dark edges. `muzzle.png` is composed from several of them.
+
+| Files | Source | Loaded from |
+|---|---|---|
+| `explosion.png`, `smoke.png`, `flames.png`, `fireball.png`, gas in `muzzle.png` | Explosion02HD, WispySmoke01, Flame02, FireBall01 and FireBall04 from [Free VFX image sequences and flipbooks](https://unity.com/blog/engine-platform/free-vfx-image-sequences-flipbooks) by Unity Technologies (Unity Labs Paris), released there under CC0 (seen 2026-12-30) | https://github.com/g0ddest/renethack, commit `9bde1b91693183640c6c5fecf904df451240a2c8`, `client/godot/art/cc0/unity-labs` |
+| tongues in `muzzle.png` | muzzle_01, 03, 04 and 05 from [Particle Pack](https://kenney.nl/assets/particle-pack) by Kenney, CC0 | https://github.com/Calinou/kenney-particle-pack, commit `ab7086639ee73be31abd87feb21bf1402d4e8144` |
 
 ## Rifles after a high-poly model
 

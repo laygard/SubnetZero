@@ -13,7 +13,6 @@ public sealed partial class WorldView : Node3D
 {
     private const double TracerSeconds = 0.07;
     private const int MaxTemporary = 200;
-    private const double FlashSeconds = 0.045;
     private const double PaintSeconds = 9;
     private const double WeightPerBox = 8_000;
 
@@ -83,7 +82,6 @@ public sealed partial class WorldView : Node3D
     private readonly SoundPool m_Sounds = new();
     private readonly AudioStreamPlayer m_OwnSteps = new() { VolumeDb = OwnStepDecibel };
     private readonly List<SmokeCloud> m_Clouds = [];
-    private readonly List<SmokeCloud> m_Dust = [];
     private readonly List<FirePatch> m_Fires = [];
     private readonly List<(Node3D Node, double Left)> m_Temporary = [];
     private readonly StandardMaterial3D m_TracerMaterial = new()
@@ -94,21 +92,6 @@ public sealed partial class WorldView : Node3D
     };
 
     private readonly StandardMaterial3D m_SparkMaterial = new() { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(0.65f, 0.85f, 1) };
-    private readonly StandardMaterial3D m_FlashMaterial = new()
-    {
-        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-        Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-        BlendMode = BaseMaterial3D.BlendModeEnum.Add,
-        BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled,
-        AlbedoTexture = new GradientTexture2D
-        {
-            Gradient = new Gradient { Colors = [new Color(1, 0.95f, 0.8f), new Color(1, 0.6f, 0.2f, 0.6f), new Color(1, 0.4f, 0.1f, 0)], Offsets = [0, 0.3f, 1] },
-            Fill = GradientTexture2D.FillEnum.Radial,
-            FillFrom = new Vector2(0.5f, 0.5f),
-            FillTo = new Vector2(1, 0.5f),
-        },
-    };
-
     private ModAssets? m_Assets;
     private GameMap? m_GameMap;
     private Node3D m_Map = new();
@@ -169,6 +152,7 @@ public sealed partial class WorldView : Node3D
             AddChild(node);
         }
 
+        AddFire();
         m_Corpses.Landed += place => PlayAny(m_FallSounds, place, 30);
         m_Corpses.Rested += place =>
         {
@@ -342,6 +326,7 @@ public sealed partial class WorldView : Node3D
         }
 
         m_Impacts.ShowSamples(eye * new Vector3(0, 0, -1));
+        ShowFireSamples(eye * new Vector3(0, 0, -1));
         for (int i = 0, shown = 0; i < pictures; i++)
         {
             // The first one only has sky and light. Without a real graphics card every picture takes long, then two have to be enough.
@@ -359,6 +344,7 @@ public sealed partial class WorldView : Node3D
         samples?.QueueFree();
         glass?.QueueFree();
         m_Impacts.HideSamples();
+        HideFireSamples();
     }
 
     /// <summary>Light that is calculated live, so maps from mods look right without any preparation in the editor.</summary>
@@ -715,25 +701,6 @@ public sealed partial class WorldView : Node3D
         }
     }
 
-    /// <param name="size">1 for a rifle, less for small or silenced weapons.</param>
-    /// <param name="onlyLight">For the own weapon while it is not in the picture.</param>
-    public void ShowFlash(Vector3 position, float size = 1, bool onlyLight = false)
-    {
-        AddTemporary(new OmniLight3D { Position = position, LightColor = new Color(1, 0.75f, 0.4f), LightEnergy = 2.2f * size, OmniRange = m_IsNight ? NightFlashRange : 5, ShadowEnabled = false }, FlashSeconds);
-        if (onlyLight)
-        {
-            return;
-        }
-
-        AddTemporary(new MeshInstance3D
-        {
-            Position = position,
-            Mesh = new QuadMesh { Size = Vector2.One * size * (0.22f + (GD.Randf() * 0.1f)) },
-            MaterialOverride = m_FlashMaterial,
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-        }, FlashSeconds);
-    }
-
     public void ShowSmoke(Vector3 position, float radius, float seconds)
     {
         var cloud = new SmokeCloud(radius, seconds, light: SmokeLight) { Position = position };
@@ -752,6 +719,7 @@ public sealed partial class WorldView : Node3D
         m_Clouds.Clear();
         m_Fires.Where(IsInstanceValid).ToList().ForEach(fire => fire.QueueFree());
         m_Fires.Clear();
+        ClearFire();
     }
 
     /// <param name="seconds">0 if the fire at this place goes out.</param>
@@ -776,46 +744,6 @@ public sealed partial class WorldView : Node3D
     {
         m_Clouds.RemoveAll(cloud => cloud.IsOver);
         return m_Clouds.Select(cloud => cloud.DensityAt(position)).DefaultIfEmpty().Max();
-    }
-
-    /// <param name="radius">0 for a bang without destruction.</param>
-    public void ShowExplosion(Vector3 position, float radius)
-    {
-        AddTemporary(new OmniLight3D
-        {
-            Position = position + new Vector3(0, 0.6f, 0),
-            LightColor = radius > 0 ? new Color(1, 0.62f, 0.28f) : Colors.White,
-            LightEnergy = radius > 0 ? 9 : 14,
-            OmniRange = (radius > 0 ? radius * 2.2f : 14) * (m_IsNight ? 1.6f : 1),
-        }, m_IsNight ? 0.22 : 0.12);
-        if (radius <= 0)
-        {
-            return;
-        }
-
-        m_Blasts.RemoveAll(blast => m_Time - blast.Time > HitMemory);
-        m_Blasts.Add((position, radius, m_Time));
-        m_Impacts.ShowExplosion(position, radius);
-        float size = Mathf.Min(radius * 0.32f, 6);
-        for (int i = 0; i < 14; i++)
-        {
-            var direction = new Vector3(GD.Randf() - 0.5f, GD.Randf() * 0.7f, GD.Randf() - 0.5f);
-            AddTemporary(new MeshInstance3D
-            {
-                Position = position + (direction * size * 1.3f),
-                Mesh = new QuadMesh { Size = Vector2.One * size * (0.6f + (GD.Randf() * 0.7f)) },
-                MaterialOverride = m_FlashMaterial,
-                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            }, 0.1 + (GD.Randf() * 0.22));
-        }
-
-        m_Dust.RemoveAll(old => old.IsOver);
-        if (m_Dust.Count < 5)
-        {
-            var dust = new SmokeCloud(size * 0.8f, 1.6f, dark: true, light: SmokeLight) { Position = position };
-            AddChild(dust);
-            m_Dust.Add(dust);
-        }
     }
 
     /// <summary>Something has broken, and its parts lie around until the next round.</summary>
@@ -1196,15 +1124,6 @@ public sealed partial class WorldView : Node3D
         m_ViewSun.Visible = m_SunShare > 0.01f;
     }
 
-    /// <summary>Light and fire at the muzzle, for weapons that have it.</summary>
-    public void ShowMuzzle(Vector3 position, Weapon weapon, bool onlyLight = false)
-    {
-        if (weapon.FlashSize > 0)
-        {
-            ShowFlash(position, weapon.FlashSize, onlyLight);
-        }
-    }
-
     public void ShowShot(Vector3 from, IReadOnlyList<TraceResult> ends, Weapon weapon, uint seed)
     {
         if (weapon.Projectile is not null || ends.Count == 0)
@@ -1307,6 +1226,7 @@ public sealed partial class WorldView : Node3D
         m_Time += delta;
         UpdateViewLight((float)delta);
         UpdateLampShadows((float)delta);
+        UpdateFire((float)delta);
         KeepLeftovers();
         for (int i = m_Temporary.Count - 1; i >= 0; i--)
         {
