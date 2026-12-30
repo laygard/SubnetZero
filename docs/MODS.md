@@ -65,7 +65,7 @@ Fehler zeigt das Mod-Menü mit Datei und Grund an.
 
 ## Waffen
 
-Alle Werte stehen in den Dateien unter [`mods/base/weapons`](../mods/base/weapons). Am einfachsten kopierst du eine davon. `menuPosition` ist die Ziffer im Waffenmenü.
+Alle Werte stehen in den Dateien unter [`mods/base/weapons`](../mods/base/weapons). Am einfachsten kopierst du eine davon. `menuPosition` ist die Ziffer im Waffenmenü. `side` (`"attackers"` oder `"defenders"`) gibt die Waffe im Kaufmenü nur einer Seite, `counterpart` nennt dazu die Waffe, die die andere Seite beim Kauf einer Ausrüstung stattdessen bekommt.
 
 **Bild im Kaufmenü:** ein weißer Umriss als `.png` mit demselben Namen neben dem Modell, Lauf nach rechts. Ohne Bild fotografiert das Spiel das Modell selbst, das dauert beim ersten Öffnen einen Moment. `tools/assets/weapon_icons.py` erzeugt die Bilder.
 

@@ -12,26 +12,32 @@ Ursprung am Griff, Lauf entlang -Z. Bis 30.000 Dreiecke in der Ich-Ansicht, dazu
 
 | Waffe | Art | Länge | Töne |
 |---|---|---|---|
-| Kestrel R5 | Sturmgewehr, Allrounder | ca. 0,85 m | Schuss, Nachladen |
+| Kestrel R5 | Sturmgewehr der Verteidiger, Schienen am Handschutz, Schiebeschaft | ca. 0,85 m | Schuss, Nachladen |
+| Nightjar S4 | dieselbe Bauart mit langem Handschutz und Schalldämpfer, nur Verteidiger | ca. 0,95 m | Schuss, Nachladen |
 | Boar R7 | Sturmgewehr der Angreifer, mit Holz | ca. 0,87 m | Schuss, Nachladen |
 | Lynx R8 | dasselbe mit Zielfernrohr an der Seite, schwarzer Kunststoff | ca. 0,92 m | Schuss, Nachladen |
 | Wasp 9 | kompakte Maschinenpistole | ca. 0,5 m | Schuss, Nachladen |
 | Beaver 12 | Pump-Action-Schrotflinte | ca. 1,0 m | Schuss, Durchladen, Patrone einlegen |
 | Horizon 50 | schweres Repetiergewehr mit Zielfernrohr | ca. 1,2 m | Schuss, Repetieren, Nachladen |
-| Finch 9 | Pistole | ca. 0,2 m | Schuss, Nachladen |
+| Finch 9 | eckige Startpistole der Angreifer | ca. 0,2 m | Schuss, Nachladen |
+| Owlet 9 | Startpistole der Verteidiger mit Hahn und Schalldämpfer | ca. 0,35 m | Schuss, Nachladen |
 | Mule 44 | schwerer Revolver | ca. 0,3 m | Schuss, Nachladen |
 | Messer | Kampfmesser | ca. 0,3 m | Schwung, Treffer |
 | Woodpecker 9 | Pistole mit Feuerstoß | ca. 0,25 m | Schuss, Nachladen |
 | Duet 9 | zwei schlanke Pistolen, eine je Hand | je ca. 0,2 m | Schuss, Nachladen |
 | Ferret 12 | abgesägte Schrotflinte mit zwei Läufen | ca. 0,4 m | Schuss, zwei Patronen einlegen |
-| Midge 45 | einfache Maschinenpistole aus Blech | ca. 0,65 m | Schuss, Nachladen |
+| Midge 45 | kleine Maschinenpistole aus Blech, Magazin im Griff, nur Angreifer | ca. 0,35 m | Schuss, Nachladen |
+| Moth 9 | Maschinenpistole aus Kunststoff mit Schalldämpfer und Klappschaft, nur Verteidiger | ca. 0,65 m | Schuss, Nachladen |
 | Dragonfly 10 | sehr kurze, schnelle Maschinenpistole | ca. 0,3 m | Schuss, Nachladen |
-| Owl A1 | günstiges Sturmgewehr | ca. 0,85 m | Schuss, Nachladen |
+| Owl A1 | günstiges Sturmgewehr der Angreifer, Handschutz aus Holz, Klappschaft aus Rohr | ca. 0,92 m | Schuss, Nachladen |
+| Jackdaw B2 | günstiges Sturmgewehr der Verteidiger, Magazin hinter dem Griff, langer Tragebügel | ca. 0,8 m | Schuss, Nachladen |
 | Crane B3 | Gewehr mit Feuerstoß | ca. 0,95 m | Schuss, Nachladen |
 | Heron 30 | leichtes Repetiergewehr mit Holz | ca. 1,0 m | Schuss, Repetieren, Nachladen |
-| Goshawk A2 | halbautomatisches Präzisionsgewehr | ca. 1,05 m | Schuss, Nachladen |
+| Goshawk A2 | halbautomatisches Präzisionsgewehr der Angreifer, schwarz | ca. 1,05 m | Schuss, Nachladen |
+| Buzzard D8 | halbautomatisches Präzisionsgewehr der Verteidiger, sandfarben | ca. 1,05 m | Schuss, Nachladen |
 | Hamster L5 | leichtes Maschinengewehr mit Trommel | ca. 1,0 m | Schuss, Nachladen |
 | Walrus M6 | mittleres Maschinengewehr mit Gurt | ca. 1,1 m | Schuss, Gurt einlegen |
+| Brandflasche | braune Flasche mit brennendem Lappen, nur Angreifer | ca. 0,25 m | Wurf |
 | Machete | breite Klinge, Holzgriff | ca. 0,55 m | Schwung, Treffer |
 
 ## Figuren

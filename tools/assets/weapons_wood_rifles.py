@@ -14,10 +14,10 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy  # noqa: E402
 import bmesh  # noqa: E402
-from mathutils import Matrix  # noqa: E402
+from mathutils import Matrix, Vector  # noqa: E402
 
 import weapon_split  # noqa: E402
-from modeling import anchor, bake, export, join, keep, reset, surface, touched, triangles  # noqa: E402
+from modeling import anchor, bake, export, join, keep, plate, preview, reset, show, surface, touched, triangles  # noqa: E402
 from weapon_parts import *  # noqa: E402,F403
 from weapons import close_pictures, surfaces  # noqa: E402
 
@@ -51,6 +51,7 @@ def finishes(black):
     m["selector"] = surface("metal", (0.045, 0.045, 0.047), 0.42, 0.8, 0.85, (0.46, 0.45, 0.44), bump=0.00004, bump_scale=1300, rounding=0.0005)
     m["magazine"] = surface("metal", (0.040, 0.042, 0.046), 0.44, 0.75, 0.75, (0.40, 0.40, 0.40), bump=0.00005, bump_scale=1200, rounding=0.0005, touch=0.4)
     m["bolt"] = surface("steel", (0.34, 0.34, 0.35), 0.30, 1.0, 0.5, (0.68, 0.68, 0.68), bump=0.00002, pattern="brushed", rounding=0.0005)
+    m["honey"] = surface("wood", (0.185, 0.088, 0.034), 0.42, 0.0, 0.45, (0.30, 0.17, 0.085), (dark_oak, 40.0, 0.10), bump=0.00011, pattern="rings", **oil)
     if black:
         m["wood"] = m["polymer"]
         m["grip"] = m["polymer"]
@@ -139,14 +140,53 @@ def rifle_heavy_scoped(parts, m):
     top = body([S(-0.052, 0.0912, 0.0968, 0.0455, 0.0014), S(0.062, 0.0912, 0.0968, 0.0455, 0.0014)], m["metal"], x=-0.0088)
     parts_of_mount = [foot, arm, top, *[bolt_head(y, 0.0265, 0.0316, m, 0.0042, -1) for y in (-0.018, 0.038)], lever([(-0.012, 0.022), (0.026, 0.0205), (0.0275, 0.0265), (0.0, 0.0305), (-0.012, 0.029)], 0.0325, m, grooves=3)]
     sight = scope(m, -0.095, 0.142, 0.1225, 0.0968, 0.0127, 0.0205, 0.018, (-0.030, 0.040), 0.018)
-    return [*extra, brake, *parts_of_mount, sight, number("rifle_heavy_scoped", 0.006, 0.0855, 0.0052, 0.0317, m)], (0, 0.662, AXIS)
+    return [*extra, brake, *parts_of_mount, sight], (0, 0.662, AXIS)
 
 
-BUILDERS = {"rifle_heavy": rifle_heavy, "rifle_heavy_scoped": rifle_heavy_scoped}
+# What the cheap relative does not take from the source: wooden parts, magazine, both sights and the rod below the barrel.
+OTHER_PARTS = ("Plane.010", "Circle.010", "Circle.007", "clip", "Cube.006", "Circle.017", "Circle.018", "Circle.019", "Circle.020", "Circle.029", "Plane.005", "Cube.014", "Circle.039", "Circle.030", "Plane.006", "Circle.025", "Circle.026", "Circle.027", "Circle.037", "Circle.038", "Circle.035", "Circle.011")
+
+
+def rifle_budget(parts, m):
+    """Cheap relative: the same mechanism with a frame of tubes as stock, a round ribbed handguard, sights with a hole and a longer, slimmer magazine."""
+    for name in OTHER_PARTS:
+        bpy.data.objects.remove(parts.pop(name))
+    for name in BOLT:
+        keep(parts[name])
+    m["wood"] = m["honey"]
+    paint(parts["Plane.003"], m["polymer"], lambda p, n: True)
+    # Shorter barrel with a cage at its end
+    extra = [barrel([(0.37, 0.0086), (0.45, 0.0084), (0.5405, 0.0078)], AXIS, m["blued"], 0.0032, sides=28), flash_hider(0.539, 0.589, 0.0109, AXIS, m, 6, 0.0032), lathe([(0.5325, 0.0085), (0.5333, 0.0102), (0.5385, 0.0102), (0.539, 0.0088)], AXIS, m["receiver"], sides=24)]
+    # Handguard: wood, wide in the middle, with a groove for the fingers and slots for the heat
+    guard = body([S(0.2285, 0.0085, 0.0885, 0.0365, 0.0145, 0.0372, 0.0155), S(0.2385, 0.0045, 0.0915, 0.0428, 0.0165, 0.0438, 0.0185), S(0.3, 0.0028, 0.0925, 0.0452, 0.0175, 0.0462, 0.0195), S(0.372, 0.0045, 0.0912, 0.0432, 0.0168, 0.0442, 0.0188), S(0.3835, 0.0105, 0.0872, 0.0365, 0.0145, 0.0372, 0.0158)], m["wood"], 4, 5, 0.002)
+    cut(guard, *[slot(0.306, 0.0585, 0.128, 0.0062, x=side * 0.0245, depth=0.0085, r=0.003) for side in (-1, 1)], *[slot(0.2625 + i * 0.0295, 0.0745, 0.0165, 0.0062, x=side * 0.0225, depth=0.0135, r=0.003) for side in (-1, 1) for i in range(4)])
+    extra += [guard, body([S(0.3825, 0.0095, 0.0885, 0.0375, 0.0148, 0.0382, 0.0162), S(0.3885, 0.0115, 0.0868, 0.0352, 0.0142, 0.0358, 0.0152)], m["receiver"], steps=5)]
+    extra += [body([S(0.2225, 0.0075, 0.0895, 0.0378, 0.0148, 0.0385, 0.0162), S(0.2295, 0.0075, 0.0895, 0.0378, 0.0148, 0.0385, 0.0162)], m["receiver"], steps=5)]
+    # Front sight on the gas block: post in a ring
+    top = 0.1085
+    extra += [body([S(0.4525, 0.0755, 0.0925, 0.0088, 0.0015, 0.0165, 0.0012, 0.12), S(0.4785, 0.0755, 0.0925, 0.0088, 0.0015, 0.0165, 0.0012, -0.12)], m["receiver"]), ring((0, 0.4655, top - 0.0005), 0.0112, 0.0092, 0.0095, m["receiver"], 32), shift(upright(lathe([(0.088, 0.0034), (0.0995, 0.0034), (0.1002, 0.0011), (top, 0.001)], 0, m["steel"], sides=14)), y=0.4655)]
+    # Rear sight at the end of the cover
+    extra += [body([S(-0.0515, 0.0725, 0.0885, 0.0225, 0.003), S(-0.0115, 0.0745, 0.0885, 0.0225, 0.003)], m["receiver"], steps=3)]
+    extra += [plate([(-0.0465, 0.085), (-0.0165, 0.085), (-0.0205, 0.1025), (-0.0265, 0.1135), (-0.0355, 0.1135), (-0.0425, 0.1015)], 0.0026, m["receiver"], 0.0008, 2, x=side * 0.0098) for side in (-1, 1)]
+    leaf = body([S(-0.0325, 0.0855, top + 0.0058, 0.0128, 0.0058, 0.0128, 0.001), S(-0.0305, 0.0855, top + 0.0058, 0.0128, 0.0058, 0.0128, 0.001)], m["receiver"], steps=5, cap=0.0003)
+    extra.append(cut(leaf, bore(-0.05, -0.01, 0.0027, top, sides=24)))
+    extra.append(peg((0, -0.0315, 0.0925), 0.0028, 0.0262, m["steel"], sides=14))
+    # Stock: hinge with its catch, two tubes that meet in the shoulder plate, a bent rod between them
+    extra.append(body([S(-0.1, 0.0065, 0.0525, 0.0352, 0.0055), S(-0.052, 0.0055, 0.0542, 0.0372, 0.0055)], m["receiver"], steps=4))
+    extra += [body([S(-0.1185, 0.0045, 0.0545, 0.0335, 0.0065), S(-0.0985, 0.0035, 0.0555, 0.0365, 0.0065)], m["receiver"], steps=4), shift(upright(lathe([(0.0005, 0.0058), (0.001, 0.0066), (0.0585, 0.0066), (0.059, 0.0058)], 0, m["steel"], sides=20)), x=0.0165, y=-0.1185), button(-0.1095, 0.0215, 0.0175, m, -1, 0.0105, 0.0125)]
+    extra += [wire([Vector(p) for p in ((0, -0.112, 0.0435), (0, -0.2, 0.0425), (0, -0.3115, 0.041))], 0.0088, m["receiver"], 24), wire([Vector(p) for p in ((0, -0.112, 0.0145), (0, -0.1445, 0.0125), (0, -0.2, -0.0085), (0, -0.2865, -0.0425), (0, -0.3115, -0.0465))], 0.0072, m["receiver"], 20), wire([Vector(p) for p in ((0, -0.2025, 0.0385), (0, -0.2075, 0.0145), (0, -0.2135, -0.0105))], 0.0042, m["receiver"], 14)]
+    extra += [body([S(-0.3215, -0.0665, 0.0565, 0.0285, 0.0105, 0.0285, 0.0125), S(-0.3105, -0.0645, 0.0545, 0.0245, 0.0095, 0.0245, 0.0115)], m["receiver"], steps=5), pad(-0.3205, -0.0672, 0.0572, 0.0292, m, thick=0.0085, grooves=6, r=0.0115), sling_eye(-0.2655, -0.0405, m, turn=-22)]
+    # Magazine for the small cartridge
+    extra += [magazine(m, 0.1215, 0.026, 0.204, 0.0615, 0.0236, 24, 6, "steel", "magazine", "magazine", 0.036, (0.003, 0.0014, 0.005)), number("rifle_budget", 0.037, 0.031, 0.0056, 0.0211, m)]
+    return extra, (0, 0.5905, AXIS)
+
+
+BUILDERS = {"rifle_heavy": rifle_heavy, "rifle_heavy_scoped": rifle_heavy_scoped, "rifle_budget": rifle_budget}
 
 
 def main():
-    arguments = sys.argv[1:]
+    arguments_ = sys.argv[1:]
+    arguments = [one for one in arguments_ if one != "--shapes"]
     fast = "--fast" in arguments
     arguments = [one for one in arguments if one != "--fast"]
     path, folder, *names = arguments
@@ -155,6 +195,12 @@ def main():
         m = finishes(name != "rifle_heavy")
         parts = source(os.path.abspath(path), m)
         extra, muzzle = BUILDERS[name](parts, m)
+        if "--shapes" in arguments_:
+            item = join([*parts.values(), *flat(extra)], weighted=True, clean=True)
+            for slot_ in item.material_slots:
+                show(slot_.material)
+            preview(os.path.join(os.path.abspath(folder), f"{name}.png"), (0, 0.13, 0.0), 1.9)
+            continue
         item = join([*parts.values(), *flat(extra)], weighted=True, clean=True)
         support = (0, 0.300, 0.0095)
         touched(m.values(), [(0, -0.01, -0.03), support])

@@ -5,6 +5,7 @@
   "class": "rifle",
   "slot": 1,
   "side": "attackers",
+  "counterpart": "base:rifle_allround",
   "menuPosition": 4,
   "price": 2700,
   "armorPenetration": 0.8,

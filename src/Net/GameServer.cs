@@ -740,9 +740,9 @@ public sealed partial class GameServer : IDisposable
         }
 
         WeaponHandling.Clear(ref session.State, m_Weapons);
-        foreach (string id in m_Mode.StartWeapons)
+        foreach (Weapon weapon in StartWeaponsOf(session))
         {
-            WeaponHandling.Give(ref session.State, m_Weapons, m_Weapons.NumberOf(id));
+            WeaponHandling.Give(ref session.State, m_Weapons, m_Weapons.NumberOf(weapon.Id));
         }
 
         RemoveBanned(session);

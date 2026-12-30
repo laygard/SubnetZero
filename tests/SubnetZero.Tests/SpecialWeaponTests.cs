@@ -18,7 +18,7 @@ internal static class SpecialWeaponTests
     {
         List<Weapon> all = TestMatch.BaseContent.Weapons.All.ToList();
         Check.That(all.Count(weapon => !weapon.IsGrenade) == 43, $"{all.Count(weapon => !weapon.IsGrenade)} weapons");
-        Check.That(all.Count(weapon => weapon.IsGrenade) == 6, "six grenades");
+        Check.That(all.Count(weapon => weapon.IsGrenade) == 7, "seven grenades");
         foreach (IGrouping<string, Weapon> menu in all.GroupBy(weapon => weapon.Shield is not null ? "MachineGun" : weapon.Class is WeaponClass.Special ? "Melee" : weapon.Class.ToString()))
         {
             Check.That(menu.Select(weapon => weapon.MenuPosition).Order().SequenceEqual(Enumerable.Range(1, menu.Count())), $"{menu.Key}: digits without gaps");

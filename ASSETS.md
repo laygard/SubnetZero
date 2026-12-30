@@ -142,7 +142,7 @@ Commits of the copies: https://github.com/AnthonE/Gates `907e281edcfcb2e96b323cd
 
 ## Rifles after a high-poly model
 
-`rifle_heavy*` and `rifle_heavy_scoped*` in `mods/base/assets/weapons` start from the shapes of [High-poly AK-47](https://opengameart.org/content/high-poly-ak-47) by Lamoot, released as CC0 1.0 (file `highpoly_ak47.blend`, seen 2026-12-30). `tools/assets/weapons_wood_rifles.py` reduces them, turns faces around that look inwards, moves the front sight up to the line of the rear one and adds finishes, engraving, muzzles, scope mount and bore. The source has no textures, and no maker, name or marking of a real product is part of our models. The sounds of `rifle_heavy_scoped` are made from those of `rifle_heavy` by `weapon_sound_variants.py`. All other firearms are own drawings.
+`rifle_heavy*`, `rifle_heavy_scoped*` and `rifle_budget*` in `mods/base/assets/weapons` start from the shapes of [High-poly AK-47](https://opengameart.org/content/high-poly-ak-47) by Lamoot, released as CC0 1.0 (file `highpoly_ak47.blend`, seen 2026-12-30). `tools/assets/weapons_wood_rifles.py` reduces them, turns faces around that look inwards, moves the front sight up to the line of the rear one and adds finishes, engraving, muzzles, scope mount and bore. Stock, handguard and magazine of `rifle_budget` are own parts. The source has no textures, and no maker, name or marking of a real product is part of our models. The sounds of `rifle_heavy_scoped` are made from those of `rifle_heavy` by `weapon_sound_variants.py`. All other firearms are own drawings.
 
 ## Body of the figures
 

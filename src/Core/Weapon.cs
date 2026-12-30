@@ -143,6 +143,9 @@ public sealed record Weapon
     /// <summary>"attackers" or "defenders" if only one side can buy it, null for both. Everybody can pick it up.</summary>
     public string? Side { get; init; }
 
+    /// <summary>Weapon that the other side gets for this one when a loadout is bought.</summary>
+    public string? Counterpart { get; init; }
+
     public float HeadMultiplier { get; init; } = 4;
     public int Pellets { get; init; } = 1;
     public required float FireRateRpm { get; init; }
@@ -424,6 +427,15 @@ public sealed class WeaponCatalog
         if (weapons.Count is 0 or > byte.MaxValue || weapons.Select(weapon => weapon.Id).Distinct().Count() != weapons.Count)
         {
             throw new InvalidDataException("The weapon list is empty, too long or contains an id twice.");
+        }
+
+        foreach (Weapon weapon in weapons.Where(weapon => weapon.Counterpart is not null))
+        {
+            Weapon? other = weapons.FirstOrDefault(candidate => candidate.Id == weapon.Counterpart);
+            if (weapon.Side is null || other is null || other.Slot != weapon.Slot || other.Side == weapon.Side)
+            {
+                throw new InvalidDataException($"Weapon '{weapon.Id}' cannot have '{weapon.Counterpart}' as counterpart: it needs a side, and the other one the same slot and not the same side.");
+            }
         }
 
         foreach (Weapon launcher in weapons.Where(weapon => weapon.Projectile is not null))

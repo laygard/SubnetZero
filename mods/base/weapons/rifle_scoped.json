@@ -5,6 +5,7 @@
   "class": "rifle",
   "slot": 1,
   "side": "defenders",
+  "counterpart": "base:rifle_heavy_scoped",
   "menuPosition": 7,
   "price": 3300,
   "armorPenetration": 0.84,

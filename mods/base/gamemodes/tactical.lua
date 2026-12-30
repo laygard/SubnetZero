@@ -110,7 +110,7 @@ local WISHES = {
     { money = 3350, chance = 1, "base:rifle_heavy", "base:rifle_allround", "base:rifle_allround", "base:rifle_burst", "base:rifle_silenced", "base:rifle_scoped", "base:rifle_heavy_scoped", "base:mg_light" },
     { money = 2700, chance = 0.6, "base:rifle_budget", "base:rifle_budget_b", "base:rifle_burst", "base:sniper_light", "base:sniper_lever" },
     { money = 1900, chance = 0.65, "base:smg_compact", "base:smg_compact", "base:smg_cheap", "base:shotgun_pump", "base:shotgun_sawed", "base:shotgun_semi", "base:shotgun_auto", "base:smg_fast", "base:smg_silenced", "base:smg_large", "base:smg_piercing" },
-    { money = 1000, chance = 0.3, "base:pistol_revolver", "base:pistol_burst", "base:pistol_dual", "base:pistol_auto", "base:pistol_silenced" },
+    { money = 1000, chance = 0.3, "base:pistol_revolver", "base:pistol_burst", "base:pistol_dual", "base:pistol_auto" },
 }
 
 -- Rich teams buy rifles and armor, poor ones save or take something small.
@@ -136,6 +136,10 @@ function bots.shop(player)
     if player:team() ~= attackers and player:money() >= 400 and math.random(2) == 1 then try(KIT) end
     if player:money() >= 300 and math.random(2) == 1 then try("base:grenade_frag") end
     if player:money() >= 200 and math.random(2) == 1 then try("base:grenade_flash") end
+    -- Fire comes from a bottle on one side and from a grenade on the other.
+    if player:money() >= 900 and math.random(3) == 1 then
+        if not try("base:grenade_molotov") then try("base:grenade_fire") end
+    end
 end
 
 function bots.near(position, spread)

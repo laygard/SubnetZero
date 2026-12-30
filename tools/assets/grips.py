@@ -98,18 +98,18 @@ WEAPONS = {
     "shotgun_semi": {"grip": pistol_grip(trigger=(0.0418, -0.012)), "support": below(0.265)},
     "shotgun_auto": {"grip": pistol_grip(y=-0.003), "support": below(0.285)},
     "smg_compact": {"grip": pistol_grip(), "support": below(0.205)},
-    "smg_cheap": {"grip": pistol_grip(), "support": front_grip(0.112, -0.055, lean=2)},
+    "smg_cheap": {"grip": pistol_grip(lean=5), "support": front_grip(0.131, -0.022, lean=2)},
     "smg_fast": {"grip": pistol_grip(trigger=(0.0418, 0.003)), "support": front_grip(0.105, -0.022)},
-    "smg_silenced": {"grip": pistol_grip(), "support": below(0.2)},
+    "smg_silenced": {"grip": pistol_grip(lean=12), "support": front_grip(0.109, -0.018, lean=9)},
     "smg_large": {"grip": pistol_grip(), "support": below(0.22)},
     "smg_piercing": {"grip": pistol_grip(), "support": front_grip(0.17, -0.028)},
-    "rifle_allround": {"grip": pistol_grip(), "support": front_grip(0.289, -0.005)},
+    "rifle_allround": {"grip": pistol_grip(), "support": below(0.262)},
     "rifle_heavy": {"grip": pistol_grip(trigger=(0.0418, -0.006)), "support": below(0.29)},
     "rifle_heavy_scoped": {"grip": pistol_grip(trigger=(0.0418, -0.006)), "support": below(0.29)},
-    "rifle_budget": {"grip": pistol_grip(), "support": below(0.275)},
+    "rifle_budget": {"grip": pistol_grip(trigger=(0.0418, -0.006)), "support": below(0.29)},
     "rifle_budget_b": {"grip": pistol_grip(), "support": below(0.2)},
     "rifle_burst": {"grip": pistol_grip(), "support": below(0.285)},
-    "rifle_silenced": {"grip": pistol_grip(), "support": front_grip(0.249, -0.01)},
+    "rifle_silenced": {"grip": pistol_grip(), "support": below(0.262)},
     "rifle_scoped": {"grip": pistol_grip(), "support": below(0.29)},
     "sniper_light": {"grip": stock_wrist((0.0188, -0.014), y=-0.065, z=0.0), "support": below(0.265)},
     "sniper_heavy": {"grip": pistol_grip(trigger=(0.0418, -0.01)), "support": below(0.295)},
@@ -131,7 +131,7 @@ WEAPONS["shield"] = {
 }
 # Grenades lie in the hand with the lever below the thumb.
 BALL = {"grip": grab((0, 0, -0.012), (-0.10, 0.96, 0.25), (-1, 0.05, 0), HOOK, {**PADS, "index_1": 0.4, **FIRST, **PALM}, None)}
-WEAPONS.update({f"grenade_{kind}": BALL for kind in ("frag", "flash", "smoke", "fire", "sticky", "decoy")})
+WEAPONS.update({f"grenade_{kind}": BALL for kind in ("frag", "flash", "smoke", "fire", "sticky", "decoy", "molotov")})
 FUNNY = {
     "paint_gun": {"grip": pistol_grip(), "support": front_grip(0.105, -0.03)}, "confetti_cannon": {"grip": pistol_grip(), "support": front_grip(0.19, -0.03)},
     "potato_launcher": {"grip": pistol_grip(), "support": front_grip(0.26, -0.03)}, "rubber_chicken": {"grip": handle_fist(-0.006, 68, thumb=None)},
@@ -146,7 +146,7 @@ def folder_of(name):
 # What the hands do while reloading. Everything else follows from the parts of the model, see extra_grips.
 BOXES = ("mg_medium", "mg_heavy", "flamethrower")
 DRUMS = ("mg_light", "shotgun_auto")
-SLAPPED = ("rifle_budget_b", "rifle_burst", "rifle_silenced", "smg_fast", "smg_piercing")
+SLAPPED = ("rifle_allround", "rifle_budget_b", "rifle_burst", "rifle_silenced", "smg_fast", "smg_piercing")
 SHELL = {"shotgun_pump", "shotgun_semi", "shotgun_sawed", "sniper_lever", "grenade_launcher", "crossbow", "pistol_revolver"}
 
 
@@ -197,6 +197,14 @@ def on_knob(points, right):
     pads = {"index_2": 1.0, "index_3": 0.6, "middle_2": 0.4, "thumb_3": 0.2}
     return grab((outer - side * 0.010, high[1] + 0.004, (low[2] + high[2]) / 2 - 0.008), (-side * 0.36, 0.76, 0.54), (-side * 0.80, -0.55, 0.24), [44, 0, 72, 30, 52, 0, 80, 36, 60, 0, 84, 40, 66, 0, 84, 40, 20, 0, 25, 25], pads,
                 (side * 0.22, -0.26, -0.14), reach=0.020, ahead=0.092, stiff=4)
+
+
+def on_top_knob(points):
+    """Two fingers from above in front of a knob on the top of the receiver, the palm looks down and to the rear."""
+    low, high = points.min(0), points.max(0)
+    pads = {"index_2": 1.0, "index_3": 0.6, "middle_2": 0.4, "thumb_3": 0.2}
+    return grab(((low[0] + high[0]) / 2 - 0.004, high[1] + 0.004, high[2] - 0.006), (0.54, 0.76, -0.36), (0.24, -0.55, -0.80), [44, 0, 72, 30, 52, 0, 80, 36, 60, 0, 84, 40, 66, 0, 84, 40, 20, 0, 25, 25], pads,
+                (-0.28, -0.20, 0.0), reach=0.020, ahead=0.092, stiff=4)
 
 
 def on_bolt(points):
@@ -254,6 +262,8 @@ def extra_grips(name, path):
         result["handle"] = ("_l", on_slide(bolt), whole, ways_of_handle(name, path, bolt))
     elif name in ("sniper_light", "sniper_heavy"):
         result["handle_right"] = ("_r", on_bolt(bolt), whole, ways_of_handle(name, path, bolt))
+    elif name == "smg_cheap":
+        result["handle"] = ("_l", on_top_knob(bolt), whole, ways_of_handle(name, path, bolt))
     elif bolt is not None:
         right = bolt[:, 0].mean() > 0
         result["handle_right" if right else "handle"] = ("_r" if right else "_l", on_knob(bolt, right), whole, ways_of_handle(name, path, bolt))
