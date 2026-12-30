@@ -12,7 +12,7 @@
 
 Terroristen gegen Anti-Terror-Einheit: Jede Runde kaufst du Waffen, planst mit deinem Team und stürmst los. Und wenn keiner mehr planen will, gibt es die Party-Modi. Alles im eigenen Netz, ohne Konto und ohne Internet.
 
-> **Früher Prototyp.** Du kannst hosten, dich im LAN finden und alle acht Modi spielen. Maps, Figuren und Waffen werden gerade noch verfeinert.
+> **Früher Prototyp.** Du kannst hosten, dich im LAN finden und alle neun Modi spielen. Maps, Figuren und Waffen werden gerade noch verfeinert.
 
 ## In drei Schritten im Spiel
 
@@ -22,7 +22,7 @@ Terroristen gegen Anti-Terror-Einheit: Jede Runde kaufst du Waffen, planst mit d
 
 Das Spiel ist nicht signiert, deshalb warnt Windows beim ersten Start: **Weitere Informationen**, dann **Trotzdem ausführen**. Kein Server in der Liste? Alle ins selbe Netz, kein Gäste-WLAN. Mehr steht in der [Spielanleitung](docs/SPIELANLEITUNG.md).
 
-## Acht Modi
+## Neun Modi
 
 | | |
 |---|---|
@@ -30,20 +30,21 @@ Das Spiel ist nicht signiert, deshalb warnt Windows beim ersten Start: **Weitere
 | **Deathmatch** | Waffe aussuchen und los, allein oder im Team. |
 | **Gun Game** | Jeder Kill bringt die nächste Waffe, der letzte muss mit dem Messer sitzen. Allein oder im Team. |
 | **King of the Hill** | Haltet den Hügel, bevor er weiterwandert. Mit Bots. |
+| **Capture the Flag** | Klaut die Flagge und bringt sie heil nach Hause. Mit Bots. |
 | **TTT** | Wer ist Verräter? Ab 3 Spielern, ohne Bots. |
 | **Prop Hunt** | Versteck dich als Papierkorb, Stuhl oder Topfpflanze. Ab 2 Spielern, ohne Bots. |
 
-Bis zu 32 Spieler, Bots zählen mit. In Taktik, Deathmatch, Gun Game und King of the Hill füllen sie leere Plätze. Wer hostet, kann alles umstellen, vom Startgeld bis zur Schwerkraft. Dazu gibt es fertige Voreinstellungen wie „Low Gravity“, „Nacht“ oder „Nur Kopftreffer“.
+Bis zu 32 Spieler, Bots zählen mit. In Taktik, Deathmatch, Gun Game, King of the Hill und Capture the Flag füllen sie leere Plätze. Wer hostet, kann alles umstellen, vom Startgeld bis zur Schwerkraft. Dazu gibt es fertige Voreinstellungen wie „Low Gravity“, „Nacht“ oder „Verrückte Treffer“, wo jeder Treffer etwas auslöst: Das Opfer wird riesig, rutscht wie auf Eis oder spricht mit Hühnerstimme. Nach einem Tod zeigt die Kill-Cam, wie es passiert ist.
 
 ## Acht Maps, alle selbst gebaut
 
 <img src="docs/bilder/maps-de.jpg" alt="Wadi, Fischerdorf bei Nacht, Switch, Karawanserei, Freibad, Kraftwerk und Arena" width="100%">
 
-In **Switch** kämpfst du als Winzling in einem aufgeschraubten Netzwerk-Switch, zwischen Chips und Kondensatoren. **Wadi** ist neu: eine weiße Wüstenstadt an einem ausgetrockneten Fluss, mit zwei Zielen für den Taktik-Modus. Jede Map gibt es auch bei Nacht. Die kleine Testhalle ist Map Nummer acht.
+In **Switch** kämpfst du als Winzling in einem aufgeschraubten Netzwerk-Switch, zwischen Chips und Kondensatoren. **Wadi** ist eine weiße Wüstenstadt an einem ausgetrockneten Fluss, mit zwei Zielen für den Taktik-Modus. Jede Map gibt es auch bei Nacht. Die kleine Testhalle ist Map Nummer acht.
 
-Stühle, Kisten und Gasflaschen gehen kaputt, Putz bröckelt von den Wänden, und im Freibad spritzt das Wasser. In Prop Hunt ist einer der Kartons vielleicht dein Sitznachbar. Und im Fischerdorf laufen Hühner herum, die mit eurem Krieg nichts zu tun haben wollen.
+Stühle, Kisten und Gasflaschen gehen kaputt, Putz bröckelt von den Wänden, und im Freibad spritzt das Wasser. In Prop Hunt ist einer der Kartons vielleicht dein Sitznachbar. Geparkte Autos geben Deckung, aber nur hinter Motor und Rädern: Das Blech hält nichts auf. Und im Fischerdorf laufen Hühner herum, die mit eurem Krieg nichts zu tun haben wollen.
 
-## 41 Waffen und ein Huhn
+## 41 Waffen, ein Schild und ein Huhn
 
 <img src="docs/bilder/waffen-de.png" alt="Alle 41 Waffen" width="100%">
 
@@ -75,7 +76,7 @@ Spielen und sagen, was hakt, hilft am meisten: einfach ein [Issue](https://githu
 
 - [Spielanleitung](docs/SPIELANLEITUNG.md), [Server](docs/SERVER.md), [Mod-Anleitung](docs/MODS.md), [Waffen](docs/WAFFEN.md)
 - [Konzept](docs/SubnetZero-Konzept.md), [Bauauftrag](docs/SubnetZero-Bauauftrag.md), [Entscheidungen](docs/ENTSCHEIDUNGEN.md)
-- Testanleitungen: [Phase 1](docs/TEST-PHASE-1.md), [Phase 2](docs/TEST-PHASE-2.md), [Phase 3](docs/TEST-PHASE-3.md), [Phase 4](docs/TEST-PHASE-4.md), [Phase 5](docs/TEST-PHASE-5.md), [Phase 6](docs/TEST-PHASE-6.md), [Phase 7](docs/TEST-PHASE-7.md), [Phase 8](docs/TEST-PHASE-8.md), [Phase 9](docs/TEST-PHASE-9.md), [Phase 11](docs/TEST-PHASE-11.md), [Phase 12](docs/TEST-PHASE-12.md)
+- Testanleitungen: [Phase 1](docs/TEST-PHASE-1.md), [Phase 2](docs/TEST-PHASE-2.md), [Phase 3](docs/TEST-PHASE-3.md), [Phase 4](docs/TEST-PHASE-4.md), [Phase 5](docs/TEST-PHASE-5.md), [Phase 6](docs/TEST-PHASE-6.md), [Phase 7](docs/TEST-PHASE-7.md), [Phase 8](docs/TEST-PHASE-8.md), [Phase 9](docs/TEST-PHASE-9.md), [Phase 11](docs/TEST-PHASE-11.md), [Phase 12](docs/TEST-PHASE-12.md), [Phase 13](docs/TEST-PHASE-13.md), [Phase 15](docs/TEST-PHASE-15.md)
 
 </details>
 

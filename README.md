@@ -12,7 +12,7 @@
 
 Terrorists against a counter-terror unit: every round you buy weapons, make a plan with your team and go in. And when nobody wants to plan any more, there are the party modes. All on your own network, without an account and without the internet.
 
-> **Early prototype.** You can host, find each other on the LAN and play all eight modes. Maps, characters and weapons are still being refined.
+> **Early prototype.** You can host, find each other on the LAN and play all nine modes. Maps, characters and weapons are still being refined.
 
 ## Playing in three steps
 
@@ -22,7 +22,7 @@ Terrorists against a counter-terror unit: every round you buy weapons, make a pl
 
 The game is not signed, so Windows warns at the first start: **More info**, then **Run anyway**. No server in the list? Everybody has to be in the same network, not in a guest Wi-Fi. More in the [player guide](docs/SPIELANLEITUNG.md) (German).
 
-## Eight modes
+## Nine modes
 
 | | |
 |---|---|
@@ -30,20 +30,21 @@ The game is not signed, so Windows warns at the first start: **More info**, then
 | **Deathmatch** | Pick a weapon and go, alone or in teams. |
 | **Gun Game** | Every kill brings the next weapon, the last one takes the knife. Alone or in teams. |
 | **King of the Hill** | Hold the hill before it moves on. With bots. |
+| **Capture the Flag** | Steal the flag and get it home in one piece. With bots. |
 | **TTT** | Who is the traitor? From 3 players, without bots. |
 | **Prop Hunt** | Hide as a waste bin, a chair or a potted plant. From 2 players, without bots. |
 
-Up to 32 players, including bots. They fill empty places in tactical, deathmatch, gun game and king of the hill. The host can change everything, from the starting money to gravity, or pick a preset such as "Low Gravity", "Night" or "Headshots only".
+Up to 32 players, including bots. They fill empty places in tactical, deathmatch, gun game, king of the hill and capture the flag. The host can change everything, from the starting money to gravity, or pick a preset such as "Low Gravity", "Night" or "Funny hits", where every hit does something: the victim grows huge, slides as if on ice or talks like a chicken. After a death the kill cam shows how it happened.
 
 ## Eight maps, all our own
 
 <img src="docs/bilder/maps-en.jpg" alt="Wadi, fishing village at night, Switch, Caravanserai, Lido, Power plant and Arena" width="100%">
 
-In **Switch** you fight as a tiny figure inside of an open network switch, between chips and capacitors. **Wadi** is new: a white desert town at a dry river, with two sites for tactical. Every map also exists at night. The small test hall is map number eight.
+In **Switch** you fight as a tiny figure inside of an open network switch, between chips and capacitors. **Wadi** is a white desert town at a dry river, with two sites for tactical. Every map also exists at night. The small test hall is map number eight.
 
-Chairs, crates and gas bottles break, plaster crumbles off the walls, and the pool splashes. In prop hunt one of the boxes may be the person next to you. And the fishing village has chickens that want nothing to do with your war.
+Chairs, crates and gas bottles break, plaster crumbles off the walls, and the pool splashes. In prop hunt one of the boxes may be the person next to you. Parked cars give cover, but only behind the engine and the wheels: sheet metal stops nothing. And the fishing village has chickens that want nothing to do with your war.
 
-## 41 weapons and a chicken
+## 41 weapons, a shield and a chicken
 
 <img src="docs/bilder/waffen-en.png" alt="All 41 weapons" width="100%">
 
@@ -75,7 +76,7 @@ Playing and telling us what is wrong helps most: just open an [issue](https://gi
 
 - [Player guide](docs/SPIELANLEITUNG.md), [Server](docs/SERVER.md), [Guide for mods](docs/MODS.md), [Weapons](docs/WAFFEN.md)
 - [Concept](docs/SubnetZero-Konzept.md), [Build specification](docs/SubnetZero-Bauauftrag.md), [Decisions](docs/ENTSCHEIDUNGEN.md)
-- Test guides: [phase 1](docs/TEST-PHASE-1.md), [phase 2](docs/TEST-PHASE-2.md), [phase 3](docs/TEST-PHASE-3.md), [phase 4](docs/TEST-PHASE-4.md), [phase 5](docs/TEST-PHASE-5.md), [phase 6](docs/TEST-PHASE-6.md), [phase 7](docs/TEST-PHASE-7.md), [phase 8](docs/TEST-PHASE-8.md), [phase 9](docs/TEST-PHASE-9.md), [phase 11](docs/TEST-PHASE-11.md), [phase 12](docs/TEST-PHASE-12.md)
+- Test guides: [phase 1](docs/TEST-PHASE-1.md), [phase 2](docs/TEST-PHASE-2.md), [phase 3](docs/TEST-PHASE-3.md), [phase 4](docs/TEST-PHASE-4.md), [phase 5](docs/TEST-PHASE-5.md), [phase 6](docs/TEST-PHASE-6.md), [phase 7](docs/TEST-PHASE-7.md), [phase 8](docs/TEST-PHASE-8.md), [phase 9](docs/TEST-PHASE-9.md), [phase 11](docs/TEST-PHASE-11.md), [phase 12](docs/TEST-PHASE-12.md), [phase 13](docs/TEST-PHASE-13.md), [phase 15](docs/TEST-PHASE-15.md)
 
 </details>
 
