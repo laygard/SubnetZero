@@ -35,7 +35,7 @@ public static class LuaTests
                 for _ in pairs(t) do n = n + 1 end
             end
             print(n)
-            """, output);
+            """, output, "test");
         Check.That(output.ToString().Trim() == "9", output.ToString());
     }
 
