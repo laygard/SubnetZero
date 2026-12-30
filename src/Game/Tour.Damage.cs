@@ -9,7 +9,7 @@ namespace SubnetZero.Game;
 /// <summary>Loose things in a row: with holes, badly damaged, while they break and what is left. Then a grenade in the middle of a group.</summary>
 internal sealed partial class Tour
 {
-    // --things barrel,crate shows others, --rows 2 more than the first row, --blast yes only the grenade.
+    // --things barrel,crate shows others, --rows 2 more than the first row, --blast yes only the grenade, --at x,y,z,x,y,z a grenade on any map and the camera.
     private static readonly Vector3 Pit = new(-1, 0, 6);
 
     private void PlanDamage(Action<string> screenshot)
@@ -25,6 +25,22 @@ internal sealed partial class Tour
             main.Session.AddChild(camera);
             camera.MakeCurrent();
         });
+
+        if (AutoTest.Argument("--at") is string at)
+        {
+            float[] values = [.. at.Split(',').Select(value => float.Parse(value, System.Globalization.CultureInfo.InvariantCulture))];
+            (Vector3 place, Vector3 eye) = (new(values[0], values[1], values[2]), new(values[3], values[4], values[5]));
+            Step(0.5, () => Look(eye, place));
+            Step(1.5, () => screenshot("damage-map-1-before"));
+            Step(0.3, () => Ask(server =>
+            {
+                server.Explode(place, 8.5f, 98, null);
+                return true;
+            }));
+            Step(0.4, () => screenshot("damage-map-2-flies"));
+            Step(6, () => screenshot("damage-map-3-after"));
+            return;
+        }
 
         int number = 0;
         bool blast = AutoTest.Argument("--blast") is not null;
