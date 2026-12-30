@@ -118,8 +118,8 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
         ["pegelturm"] =
         [
             ("water-warning", 50, new(-9.5f, 1.65f, -12.6f), new(1, 3, -17)),
-            ("water-stairs", 78, new(7.6f, 6.65f, -13.2f), new(-2, 3.4f, -16.6f)),
-            ("water-shaft", 226, new(9, 14.4f, 6.4f), new(-3, 11, -4)),
+            ("water-stairs", 92, new(4.6f, 6.65f, -16.9f), new(-3, 1.5f, -16.9f)),
+            ("water-shaft", 226, new(9, 13.2f, 6.4f), new(-3, 10.6f, -4)),
             ("water-below", 226, new(-9, 11.2f, 6), new(2, 11.4f, -4)),
             ("water-crane", 366, new(-9, 22.4f, 5.4f), new(3, 21, -3)),
             ("water-roof", 440, new(15.4f, 27.4f, 14), new(-3, 26.4f, -3)),
