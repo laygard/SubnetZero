@@ -511,6 +511,13 @@ def _seen_from_outside(mesh_data, rays=72):
     return seen
 
 
+def keep(item):
+    """For parts that are hidden until something moves: join does not remove their faces."""
+    mark = item.data.attributes.new("kept", "INT", "FACE")
+    mark.data.foreach_set("value", [1] * len(item.data.polygons))
+    return item
+
+
 def join(parts, weighted=False, clean=False):
     """One object of all parts. weighted keeps large flat faces flat next to small rounded edges.
 
@@ -532,7 +539,8 @@ def join(parts, weighted=False, clean=False):
     if clean:
         split_faces(bm)
         bm.normal_update()
-        bmesh.ops.delete(bm, geom=[face for face, seen in _seen_from_outside(bm).items() if not seen], context="FACES")
+        kept = bm.faces.layers.int.get("kept")
+        bmesh.ops.delete(bm, geom=[face for face, seen in _seen_from_outside(bm).items() if not seen and not (kept and face[kept])], context="FACES")
     else:
         bmesh.ops.triangulate(bm, faces=bm.faces)
     bm.to_mesh(mesh)

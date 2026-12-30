@@ -432,15 +432,15 @@ public sealed class HandMoves
         m_Model.Opened = drum ? Track(now, (0.02f, 0), (0.08f, 1), (0.82f, 1), (0.87f, 0)) : 0;
 
         Vector3 gate = drum ? m_Model.Cylinder!.Bounds.GetCenter() + new Vector3(-m_Model.Cylinder.Bounds.Size.X * 0.85f, 0.03f, (m_Model.Cylinder.Bounds.Size.Z / 2) + 0.055f)
-            : lever ? new Vector3(0.03f, 0.026f, -0.02f) : new Vector3(0, -0.018f, -0.035f);
-        Vector3 inside = new(lever ? -0.012f : 0, drum || lever ? 0 : 0.026f, -0.055f);
+            : lever ? new Vector3(0.03f, 0.026f, -0.02f) : new Vector3(0, -0.03f, -0.035f);
+        Vector3 inside = new(lever ? -0.012f : 0, drum || lever ? 0 : 0.038f, -0.055f);
         // -0.5 to 0.5 around the moment in which one cartridge reaches the weapon.
         float place = (now - first) / gap;
         float share = place - Mathf.Round(Mathf.Clamp(place, 0, count - 1));
         Vector3 start = pouch.Lerp(gate, 0.25f);
         Vector3 round = Track(share, (-0.5f, start), (-0.06f, gate), (0.06f, gate), (0.24f, gate + inside), (0.5f, gate + inside));
         // The hand only pushes from behind and does not go in.
-        Vector3 fingers = Track(share, (-0.5f, start), (-0.06f, gate), (0.06f, gate), (0.24f, gate + (inside * 0.3f)), (0.5f, start));
+        Vector3 fingers = Track(share, (-0.5f, start), (-0.06f, gate), (0.06f, gate), (0.24f, gate + new Vector3(0, 0, inside.Z * 0.3f)), (0.5f, start));
         (HandPose shell, bool right) = m_Hands.Shell ?? (Loose(), false);
         HandPose rest = right ? m_Hands.Grip : m_Support;
         Vector3 around = right ? m_RightAround : m_LeftAround;

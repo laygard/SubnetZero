@@ -10,7 +10,7 @@ import bpy
 import bmesh
 from mathutils import Matrix, Vector
 
-from modeling import _finish, marking, outwards, plate, split_faces
+from modeling import _finish, keep, marking, outwards, plate, split_faces
 from modeling import box as _box, lathe as _lathe, peg as _peg, ring as _ring
 
 

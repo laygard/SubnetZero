@@ -310,7 +310,10 @@ def fit(hand, what, weapon, blocked=(), start=None):
         pose[-4:] = [-15, -10, 5, 5]
     first = pose.copy()
     pads = [(hand.pads[name], weight, name) for name, weight in what["pads"].items() if len(hand.pads[name])]
-    tip = hand.pads["index_tip"]
+    # Every third point of the skin is enough to find the place, the report looks at all of them.
+    used = np.unique(np.concatenate([np.arange(0, len(hand.points), 3), hand.pads["index_tip"], *[rows for rows, _, _ in pads]]))
+    few, many = [(np.searchsorted(used, rows), weight, name) for rows, weight, name in pads], math.sqrt(len(hand.points) / len(used))
+    tip = np.searchsorted(used, hand.pads["index_tip"])
     elbow = None if what["elbow"] is None else np.array(what["elbow"], float)
     pull = None if what.get("pull") is None else unit(np.array(what["pull"], float))
     index = [i for i, name in enumerate(hand.names) if "index" in name]
@@ -321,12 +324,12 @@ def fit(hand, what, weapon, blocked=(), start=None):
         stiff[6:10] = 0.012
 
     def rest(values, sharp):
-        skin = hand.skin(values)
+        skin = hand.skin(values, used)
         deep = weapon(skin)
         for other in blocked:
             deep = np.minimum(deep, other(skin))
-        result = [np.maximum(0, -deep - 0.0004) * 1000 * sharp]
-        for rows, weight, name in pads:
+        result = [np.maximum(0, -deep - 0.0004) * 1000 * sharp * many]
+        for rows, weight, name in few:
             far = np.sort(deep[rows])[:max(3, len(rows) // 3)]
             result.append([weight * 16 * math.log1p(max(far.mean(), 0) * 50)])
         if trigger is not None:
@@ -346,21 +349,29 @@ def fit(hand, what, weapon, blocked=(), start=None):
 
     low, high = hand.LOW.copy(), hand.HIGH.copy()
     scale = np.r_[np.full(3, 0.01), np.full(3, 0.15), np.full(20, 12.0)]
-    best = None
+
+    def climb(pose, sharp):
+        # First loosely, so that the hand can slip into place, then without going into the weapon.
+        pose = np.clip(pose, low + 1e-6, high - 1e-6)
+        return least_squares(rest, pose, bounds=(low, high), args=(sharp,), x_scale=scale, diff_step=np.where(scale < 1, 1e-4, 2e-3), max_nfev=22)
+
+    tries = []
     # From several places, because a finger that starts inside of the weapon may come out on the wrong side.
     for back, out, thumb, open_ in ((0, 0, 0, 1), (0.018, 0.008, 0, 0.6), (0.008, 0.022, -25, 0.45), (0.02, 0.0, 25, 0.8)) if start is None else ((0, 0, 0, 1),):
         pose = first.copy()
         pose[:3] -= along * back + palm * out
         pose[6:22] *= open_
         pose[22] += thumb
-        for sharp in (0.25, 0.7, 1.6, 3.2):
-            # First loosely, so that the hand can slip into place, then without going into the weapon.
-            pose = np.clip(pose, low + 1e-6, high - 1e-6)
-            found = least_squares(rest, pose, bounds=(low, high), args=(sharp,), x_scale=scale, diff_step=np.where(scale < 1, 1e-4, 2e-3), max_nfev=22)
-            pose = found.x
-        if best is None or found.cost < best[0]:
-            best = (found.cost, pose)
-    return best[1], {**report(hand, best[1], weapon, blocked, pads), "point": point}
+        tries.append(climb(pose, 0.25))
+    # The two most promising ones go on.
+    tries = sorted(tries, key=lambda found: found.cost)[:2]
+    ends = []
+    for found in tries:
+        for sharp in (0.7, 1.6, 3.2):
+            found = climb(found.x, sharp)
+        ends.append(found)
+    best = min(ends, key=lambda found: found.cost).x
+    return best, {**report(hand, best, weapon, blocked, pads), "point": point}
 
 
 def report(hand, pose, weapon, blocked, pads):
@@ -468,7 +479,7 @@ def told(name):
 
 def main():
     names = [name for name in sys.argv[1:] if not name.startswith("--")] or list(WEAPONS)
-    with multiprocessing.Pool(3) as pool:
+    with multiprocessing.Pool(4) as pool:
         for lines in pool.imap(told, names):
             print(lines, flush=True)
 

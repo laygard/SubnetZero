@@ -64,6 +64,7 @@ public sealed partial class HandStage(ModContent content, string folder, IReadOn
             }
         }
 
+        RenderingServer.RenderLoopEnabled = false;
         Run();
     }
 
@@ -124,15 +125,28 @@ public sealed partial class HandStage(ModContent content, string folder, IReadOn
 
             if (pictures)
             {
+                // Nothing is drawn in between, that takes most of the time.
+                RenderingServer.RenderLoopEnabled = true;
+                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                 await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                 for (int i = 0; i < m_Views.Count; i++)
                 {
                     m_Views[i].GetTexture().GetImage().SaveJpg($"{folder}/{weapon.Id.Replace(':', '_')}-{Moment(share)}-{i}.jpg", 0.9f);
                 }
+
+                RenderingServer.RenderLoopEnabled = false;
+            }
+
+            if (figure.Hold is FigureHold hold)
+            {
+                // The bones only have the places they are drawn at while the skeleton works on them.
+                void Processed() => Report(weapon, share, "figure", figure.HeldWeapon!, hold.GetSkeleton());
+                hold.ModificationProcessed += Processed;
+                await ToSignal(hold, SkeletonModifier3D.SignalName.ModificationProcessed);
+                hold.ModificationProcessed -= Processed;
             }
 
             Report(weapon, share, "view", view.Model!, ModAssets.FindAll<Skeleton3D>(view).FirstOrDefault());
-            Report(weapon, share, "figure", figure.HeldWeapon!, ModAssets.FindAll<Skeleton3D>(figure).FirstOrDefault());
         }
 
         view.QueueFree();
@@ -149,6 +163,11 @@ public sealed partial class HandStage(ModContent content, string folder, IReadOn
         }
 
         Transform3D seen = model.GlobalTransform.AffineInverse() * skeleton.GlobalTransform;
+        if (who == "figure" && model.GetParent() is Node3D hand && skeleton.FindBone("weapon") is >= 0 and int bone)
+        {
+            seen = (skeleton.GetBoneGlobalPose(bone) * hand.Transform * model.Transform).AffineInverse();
+        }
+
         var hands = new Dictionary<string, object>();
         foreach ((string side, string tail) in new[] { ("right", "_r"), ("left", "_l") })
         {
@@ -158,12 +177,12 @@ public sealed partial class HandStage(ModContent content, string folder, IReadOn
                 continue;
             }
 
-            var turns = new[] { wrist }.Concat(OwnArms.FingersOf(skeleton, tail)).Select(bone => bone < 0 ? [] : Turned(seen, skeleton, bone));
+            var turns = new[] { wrist }.Concat(OwnArms.FingersOf(skeleton, tail)).Select(joint => joint < 0 ? [] : Turned(seen, skeleton, joint)).ToArray();
             hands[side] = new { at = Numbers(seen * skeleton.GetBoneGlobalPose(wrist).Origin), turns };
         }
 
         var parts = new[] { model.Magazine, model.Cylinder, model.Barrels, model.Round, model.Cover, model.Handle }.OfType<MovingPart>()
-            .Select(part => new { name = part.Node.Name.ToString(), shown = part.Node.Visible, at = Numbers(part.Offset.Origin), turn = Numbers(part.Offset.Basis.GetRotationQuaternion()) });
+            .Select(part => new { name = part.Node.Name.ToString(), shown = part.Node.Visible, at = Numbers(part.Offset.Origin), turn = Numbers(part.Offset.Basis.GetRotationQuaternion()) }).ToArray();
         m_Report.Add(new { weapon = weapon.Id, model = weapon.Model, share, moment = Moment(share), who, hands, parts });
     }
 
