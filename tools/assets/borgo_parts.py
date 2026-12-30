@@ -26,7 +26,7 @@ class Town:
     """Builds the parts and remembers all houses, so that doors and windows can be put where a wall is free in the end."""
 
     def __init__(self, plan):
-        self.plan, self.houses = plan, []
+        self.plan, self.houses, self.portals = plan, [], []
 
     def solid(self, x0, y0, z0, x1, y1, z1, material=STUCCO, tint=CREAM):
         return self.plan.solid((x0, y0, z0), (x1, y1, z1), material, tint, 0, 1.0)
@@ -42,6 +42,7 @@ class Town:
         self.plan.hidden((x - 0.14, y - 0.14, z - 0.14), (x + 0.14, y + 0.02, z + 0.14), "round")
 
     def portal(self, axis, a0, a1, base, top, d0, d1, tint):
+        self.portals.append(((a0, base, d0 - 0.1), (a1, top, d1 + 0.1)) if axis == 0 else ((d0 - 0.1, base, a0), (d1 + 0.1, top, a1)))
         opening(self.plan, axis, a0, a1, base, top, d0, d1, tint, shade(STONE, 0.98), min(0.8, 1.0 / ((a1 - a0) / 2)))
 
     def coping(self, x0, z0, x1, z1, y):
@@ -254,8 +255,7 @@ def column(plan, x, z, y0, y1, radius):
 
 def barrels(plan, x0, z0, x1, z1, y, high=2.45):
     """Two layers of large wine barrels on beams along a wall."""
-    plan.hidden((x0, y, z0), (x1, y + high, z1), WOOD)
-    along, deep = (0, 2) if x1 - x0 > z1 - z0 else (2, 0)
+    along = 0 if x1 - x0 > z1 - z0 else 2
     a0, a1, b0, b1 = (x0, x1, z0, z1) if along == 0 else (z0, z1, x0, x1)
     count = max(2, round((a1 - a0) / 1.22))
     radius = min((a1 - a0) / count / 2, (high - 0.2) / 3.75)
@@ -263,11 +263,14 @@ def barrels(plan, x0, z0, x1, z1, y, high=2.45):
     def at(a, h, b):
         return np.array((a, h, b) if along == 0 else (b, h, a), dtype=float)
 
+    # The upper layer lies in the hollows of the lower one, so it is shorter.
+    plan.hidden(at(a0, y, b0), at(a1, y + 0.14 + radius * 1.6, b1), "round")
+    plan.hidden(at(a0 + radius * 0.8, y + 0.14 + radius * 1.6, b0), at(a1 - radius * 0.8, y + 0.14 + radius * 3.7, b1), "round")
     way = at(0, 0, 1)
     for b in (b0 + 0.22, b1 - 0.36):
         mesh.box(at(a0, y, b), at(a1, y + 0.16, b + 0.14), WOOD, shade(BEAM, 0.7), 0.01)
     # A dark core, so that nobody looks through between the barrels
-    mesh.box(at(a0 + 0.12, y, b0 + 0.2), at(a1 - 0.12, y + high - 0.25, b1 - 0.3), WOOD, (52, 40, 32), 0, None, ("-y",))
+    mesh.box(at(a0 + radius, y, b0 + 0.2), at(a1 - radius, y + radius * 2.9, b1 - 0.3), WOOD, (52, 40, 32), 0, None, ("-y",))
     for row in range(2):
         for i in range(count - row):
             a = a0 + (a1 - a0) * (i + 0.5 + row * 0.5) / count

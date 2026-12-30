@@ -108,7 +108,7 @@ def bridge(x0, x1, tint, shutters, top=7.4):
     under = MIDDLE + 3.0
     town.solid(x0, under, 7.98, x1, top, 11.52, STUCCO, tint)
     for d0, d1 in ((x0, x0 + 0.5), (x1 - 0.5, x1)):
-        arch(plan, 2, 8, 11.5, MIDDLE + 1.9, under, d0, d1, STUCCO, tint)
+        arch(plan, 2, 8, 11.5, MIDDLE + 2.1, under, d0, d1, STUCCO, tint)
     for x in np.arange(x0 + 0.9, x1 - 0.6, 0.75):
         mesh.rod((x, under - 0.05, 8), (x, under - 0.05, 11.5), 0.08, WOOD, shade(BEAM, random.uniform(0.7, 0.95)), 10, False)
     harbour.pitched(x0, 7.8, x1, 11.7, top, wall=tint)
@@ -165,6 +165,7 @@ def cellar():
     plan.solid((21.1, GALLERY - 0.3, 0.7), (27, GALLERY, 2), harbour.CONCRETE, STONE, 0.02)
     for x in (21.6, 24.05, 26.5):
         mesh.box((x - 0.12, GALLERY - 0.75, 0.95), (x + 0.12, GALLERY - 0.29, 2.02), harbour.CONCRETE, STONE, 0.05)
+        plan.hidden((x - 0.12, GALLERY - 0.75, 0.95), (x + 0.12, GALLERY - 0.3, 2), "round")
     town.balustrade(21.1, 0.7, 27, 0.92, GALLERY)
     town.balustrade(21.1, 0.92, 21.32, 2, GALLERY)
     town.balustrade(26.78, 0.92, 27, 2, GALLERY)
@@ -287,6 +288,7 @@ def main():
     folder = sys.argv[1]
     rays = int(sys.argv[2]) if len(sys.argv) > 2 and sys.argv[2].isdigit() else 48
     scars.use(plan)
+    mesh.weld = True
     for part in (land, houses, passage, cellar, palace, church_square, well_square, streets, marks):
         part()
     plan.border()
