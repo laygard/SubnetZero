@@ -218,7 +218,8 @@
     {"model": "assets/details/weed_shrub.glb", "part": "weed_shrub_1", "position": [8.01, 0.0, 29.44], "yaw": 142, "scale": 0.85},
     {"model": "assets/details/weed_dandelion.glb", "part": "weed_dandelion_1", "position": [8.07, 0.0, 29.35], "yaw": 212, "scale": 1.67},
     {"model": "assets/details/weed_dandelion.glb", "part": "weed_dandelion_1", "position": [8.13, 0.0, 29.06], "yaw": 155, "scale": 1.53},
-    {"model": "assets/details/weed_shrub.glb", "part": "weed_shrub_2", "position": [8.12, 0.0, 28.84], "yaw": 202, "scale": 0.96}
+    {"model": "assets/details/weed_shrub.glb", "part": "weed_shrub_2", "position": [8.12, 0.0, 28.84], "yaw": 202, "scale": 0.96},
+    {"model": "assets/details/covered_car.glb", "position": [21.6, 0, -47.3], "yaw": 181}
   ],
   "looks": {
     "base:ballast": "base:ballast_photo", "base:asphalt": "base:asphalt_photo", "base:floor": "base:floor_photo", "base:brick": "base:brick_photo",
@@ -591,6 +592,18 @@
     {"center": [38.5, 6, 0], "size": [1, 18, 66], "material": "base:wall", "visible": false},
     {"center": [0, 6, -32.5], "size": [76, 18, 1], "material": "base:wall", "visible": false},
     {"center": [0, 6, 32.5], "size": [76, 18, 1], "material": "base:wall", "visible": false}
+  ],
+  "scenery": [
+    {"type": "base:lorry", "position": [-14.5, 0.0, -46.5], "yaw": -86, "paint": "#364e6e"},
+    {"type": "base:lorry", "position": [-34.0, 0.0, -36.5], "yaw": 93, "paint": "#8a3226"},
+    {"type": "base:compact", "position": [12.4, 0.0, -47.4], "yaw": -0, "paint": "#384656"},
+    {"type": "base:compact", "position": [15.4, 0.0, -47.2], "yaw": 2, "paint": "#989895"},
+    {"type": "base:compact", "position": [18.4, 0.0, -47.6], "yaw": -1, "paint": "#6b2e28"},
+    {"type": "base:lorry", "position": [2.0, 0.0, 44.0], "yaw": 88, "paint": "#a57e30"},
+    {"type": "base:compact", "position": [-50.6, 0.0, -24.0], "yaw": -0, "paint": "#384656"},
+    {"type": "base:compact", "position": [-50.6, 0.0, -12.4], "yaw": 1, "paint": "#6b2e28"},
+    {"type": "base:van", "position": [-50.6, 0.0, 13.6], "yaw": 178, "paint": "#9d9e9b"},
+    {"type": "base:compact", "position": [-50.6, 0.0, 26.0], "yaw": -0, "paint": "#4d584e"}
   ],
   "spawns": [
     {"position": [-5, 0, 25.6], "yaw": 0, "group": "attack"},

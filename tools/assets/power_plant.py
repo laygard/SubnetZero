@@ -19,6 +19,7 @@ from map_kit import *  # noqa: E402,F403
 from map_kit import decals  # noqa: E402
 from map_finish import Weather, canopy, complete, countryside, drop_empty, far_trees, fractal, landscape, mix  # noqa: E402
 import map_outskirts as out  # noqa: E402
+import scenery  # noqa: E402
 import stones  # noqa: E402
 from power_plant_rooms import ROOMS, inside  # noqa: E402
 from plants import tree  # noqa: E402
@@ -1215,7 +1216,7 @@ def surroundings():
         with out.placed(x, z, yaw, y):
             out.container(tint)
     with out.placed(35.6, -41.0, 78):
-        out.lorry((92, 116, 140), (122, 114, 92))
+        out.lorry((92, 116, 140))
     with out.placed(-32.4, -38.4, 60):
         out.car((150, 140, 116), van=True)
     tank_yard()
@@ -1459,6 +1460,7 @@ def main():
     split_groups()
     from map_plan import pictures
     mesh.write(target, materials(), pictures())
+    scenery.save(source)
     print(target, mesh.triangle_count(), "triangles,", round(os.path.getsize(target) / 1e6, 1), "MB")
     for group in sorted({p["group"] for p in mesh.pieces}):
         print(" ", group, sum(len(p["faces"]) for p in mesh.pieces if p["group"] == group))
