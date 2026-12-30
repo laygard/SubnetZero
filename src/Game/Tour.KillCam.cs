@@ -48,6 +48,15 @@ internal sealed partial class Tour
             Step(0, () => screenshot($"aimed-{weapon[5..]}"));
         }
 
+        foreach (string weapon in new[] { "base:rifle_allround", "base:sniper_heavy" })
+        {
+            Step(0, () => main.Session!.Client.NextKillClip = Angled(weapon));
+            Step(0, () => m_WaitUntil = () => main.Session!.KillCam is { Clip.KillerName: "C", SecondsAfterKill: > -0.6f });
+            Step(0, () => screenshot($"angle-{weapon[5..]}-before"));
+            Step(0, () => m_WaitUntil = () => main.Session!.KillCam is { Clip.KillerName: "C", SecondsAfterKill: > 0.3f });
+            Step(0, () => screenshot($"angle-{weapon[5..]}-after"));
+        }
+
         Step(0.5, () => main.Session!.Client.NextKillClip = Aimed("base:pistol_standard") with { Views = [Aimed("base:pistol_standard").Views[0]] });
         Step(0.5, () => Ask(players => players.ToList().ForEach(player =>
         {
@@ -76,6 +85,25 @@ internal sealed partial class Tour
         Shoot("final", 0.8f);
         Step(0, () => m_WaitUntil = () => main.Session!.KillCam is null);
         Step(0.5, () => screenshot("after-final"));
+    }
+
+    /// <summary>A made up replay in which the killer comes from the side and hits somebody who looks elsewhere, for the line of the shot.</summary>
+    private KillClip Angled(string weaponId)
+    {
+        const int Before = 80, After = 400;
+        KillClip clip = Aimed(weaponId);
+        KillClipView end = clip.Views[0] with { Pitch = 0, AimShare = 0 };
+        Vector3 way = PlayerState.DirectionFromAngles(end.Yaw, 0);
+        var side = new Vector3(way.Z, 0, -way.X);
+        PlayerSnapshot victim = clip.Players[0].Moments[0]!.Value with { Size = 1, Yaw = end.Yaw + 0.8f, Worn = [], Reloading = false };
+        Shot shot = clip.Events[0].Event.Shot with { Yaw = end.Yaw, Pitch = -0.03f };
+        return clip with
+        {
+            KillerName = "C", KillTick = clip.FirstTick + (Before * (uint)clip.Step),
+            Views = [.. Enumerable.Range(0, Before + After).Select(i => end with { Position = end.Position + (side * MathF.Max(0, (Before - 8 - i) * 0.05f)) })],
+            Players = [new KillClipPlayer(victim.PlayerId, null, [.. Enumerable.Range(0, Before + After).Select(i => (PlayerSnapshot?)(victim with { Alive = i < Before }))])],
+            Events = [(clip.FirstTick + (Before * (uint)clip.Step), new GameEvent(1, clip.Killer, shot))],
+        };
     }
 
     /// <summary>

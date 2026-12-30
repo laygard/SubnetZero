@@ -79,6 +79,7 @@ Stand der Liste des Besitzers. **Ursache** ist im Code geprüft.
 | Power-ups und Flüche | Gebaut: Regel „Power-ups und Flüche“ und Voreinstellung | Regeln |
 | Verrückte Treffer: wenig Schaden, lustige Effekte | Gebaut: Regel und Voreinstellung | Regeln |
 | Kill-Cam und Schild | Gebaut | Regeln |
+| Schusswinkel in der Kill-Cam farbig | Gebaut | – |
 | Nachladeanimationen, Haltung, taktisches Nachladen | Gebaut | Waffen |
 | Fahrzeuge als Deckung, Verbindungsbildschirm, Granate mit einer Taste, Bots „Pillermann“ | Gebaut | – |
 | Zerstörbare Wände | Gebaut: Regel „Zerstörbare Wände“ | Regeln |
