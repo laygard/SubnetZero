@@ -68,7 +68,7 @@ public sealed partial class HandStage
         foreach (Weapon weapon in content.Weapons.All.Where(weapon => wanted.Count == 0 || wanted.Contains(weapon.Id)))
         {
             await Move(weapon, weapon.Shield is null ? null : weapon);
-            if (weapon.Slot == 2 && shield is not null)
+            if (weapon.Slot == 2 && shield is not null && ShieldHandling.FitsBeside(weapon))
             {
                 await Move(weapon, shield);
             }
