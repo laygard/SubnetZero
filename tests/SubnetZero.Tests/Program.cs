@@ -25,7 +25,7 @@ internal static class Check
         That(MathF.Abs(actual - expected) <= tolerance, $"{what}: expected {expected} +/- {tolerance}, got {actual}");
 }
 
-/// <summary>Small test runner without external packages. Usage: [--part 1/3] [filter] or --load players seconds [port of a running server], or --swarm players megabytes, or --balance minutes [file], or --camps map-file number, or --scan.</summary>
+/// <summary>Small test runner without external packages. Usage: [--part 1/3] [filter] or --load players seconds [port of a running server], or --swarm players megabytes, or --balance minutes [file], or --headshots minutes, or --camps map-file number, or --scan.</summary>
 internal static class Program
 {
     private static int Main(string[] args)
@@ -48,6 +48,12 @@ internal static class Program
         if (args is ["--balance", string minutes, .. string[] file])
         {
             Balance.Run(double.Parse(minutes, System.Globalization.CultureInfo.InvariantCulture), file.FirstOrDefault(), file.ElementAtOrDefault(1));
+            return 0;
+        }
+
+        if (args is ["--headshots", string length])
+        {
+            HeadshotTests.Measure(double.Parse(length, System.Globalization.CultureInfo.InvariantCulture));
             return 0;
         }
 
