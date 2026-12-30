@@ -624,7 +624,10 @@ def flats(x0, z0, x1, z1, floors, tint=(206, 200, 188), sides="+z", broken=0.18,
             face.box(face.start, y - 0.95, face.end, y - 0.8, 0, 0.03, CONCRETE, shade(tint, 0.8), 0, 9)
             for i in range(count):
                 a = face.start + length * (i + 0.5) / count
-                panes(face, a, y, 1.5, 1.35, 2, 1, broken, (196, 192, 182), soot, curtains=True)
+                if rng.random() < broken * 1.4:
+                    panes(face, a, y, 1.5, 1.35, 2, 1, 0.7, (196, 192, 182), soot, curtains=True)
+                else:
+                    face.picture(str(rng.choice(("flat", "flat_open", "flat_curtains", "flat_curtains"))), a, y, 1.5, 1.35, shade((255, 255, 255), rng.uniform(0.72, 1.0)), 0.03, rng.random() < 0.5)
                 if rng.random() < 0.5:
                     face.decal(str(rng.choice(["streak_1", "streak_2"])), a + rng.uniform(-0.6, 0.6), y - 0.7, 0.5, 1.2, (200, 192, 178), 0.7, 0.032, False, "wear")
                 if i % 3 == 1 and level:

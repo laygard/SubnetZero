@@ -7,7 +7,7 @@
     "base:brick": "base:mud_brick", "base:brick_rubble": "base:mud_rubble", "base:concrete": "base:concrete_photo", "base:stucco": "base:stucco_clay_photo", "base:metal": "base:metal_photo", "base:rock": "base:rock_photo",
     "base:rubble": "base:rubble_photo", "base:sandstone": "base:sandstone_photo", "base:paving": "base:paving_photo", "base:pale_sand": "base:pale_sand_photo",
     "base:crate": "base:planks_photo", "leaves": "base:leaves_fine", "far": "base:hills_photo", "cloth": "base:cloth_photo",
-    "wear": "base:wear_photo"
+    "wear": "base:wear_photo", "window": "base:windows"
   },
   "forest": {"look": "base:far_trees", "tints": ["#6c784e", "#7c8458", "#8e8e62"], "trees": [
     [-13.6, 0.5, 98.3, 4.7, 0, 156, 0], [-15.1, 0.5, 96.1, 4.1, 0, 88, 1], [-9.1, 0.6, 98.2, 4.2, 0, 278, 1], [-15.2, 0.6, 100.4, 3.6, 0, 88, 0], [109.7, 2.5, -66.0, 4.1, 1, 74, 0], [107.4, 2.8, -68.3, 2.5, 1, 238, 1],

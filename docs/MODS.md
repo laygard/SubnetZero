@@ -482,6 +482,7 @@ Für Schritte und Treffer zählt das Material im Modell der Map an genau dieser 
 Fenster gehen von allein kaputt. Das Spiel sucht im Modell der Map (glTF) flache, senkrechte Rechtecke von 18 cm bis 6 m, jede Scheibe mit eigenen Eckpunkten:
 
 - Material `window`: Fenster vor einer geschlossenen Wand. Ist es zerbrochen, sieht man einen gezeichneten dunklen Raum dahinter.
+- Ganze Fenster mit Rahmen, Vorhang und Läden dürfen als Bild auf einem Rechteck liegen, für Häuser weit hinter der Grenze. Dafür braucht die Map `"looks": { "window": "base:windows" }`, das Rechteck Texturkoordinaten auf dem Bild (Plätze in `tools/assets/window_sheet.py`) und Eckfarben mit einer Deckkraft unter 0,5. Solche Fenster zerbrechen nicht. Eine Deckkraft von 0,1 bis 0,4 legt fest, welche nachts zuerst leuchten, bei 0 bleiben sie dunkel. Mit eigenem Bild muss die Ecke oben links weiß bleiben, sie gehört dem einfachen Glas.
 - Material `glow`: dasselbe mit Licht im Raum. Material `daylight`: Glasbausteine, hinter denen der Himmel liegt.
 - Fenster in Häusern hinter der unsichtbaren Grenze der Map zerbrechen auch, bis 45 m weit und nur, wenn nichts davor steht.
 - Material `pane`: durchsichtiges Glas in einer echten Öffnung. Dort darf kein Quader der Kollision stehen. Schüsse gehen hindurch, und wer dagegen rennt oder springt, zerbricht die Scheibe.

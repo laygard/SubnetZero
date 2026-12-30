@@ -157,6 +157,7 @@ public sealed partial class WorldView
             }
         }
 
+        WindowSurface.SetLit(m_IsNight && m_GameMap is not null ? (m_GameMap.Light.Night ?? new NightLight()).Windows : 0);
         if (m_NightThings is not null)
         {
             m_NightThings.Visible = m_IsNight;

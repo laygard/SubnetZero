@@ -27,6 +27,12 @@ public static class PaneFinder
 
     public static bool IsGlass(string? material) => material is Window or Clear or Lit or Daylight;
 
+    /// <summary>
+    /// Whole windows with their frames, and shutters, can be painted on one flat piece of the material <see cref="Window"/>.
+    /// Nothing in them breaks. The corners of such a piece have this little opacity, which nobody sees, because the material has none.
+    /// </summary>
+    public static bool IsPicture(float alpha) => alpha < 0.5f;
+
     public const int MaxPanes = 6000;
 
     /// <summary>Smaller things are lamps and bottles, larger ones roofs.</summary>
@@ -120,7 +126,13 @@ public static class PaneFinder
                 if (IsGlass(name) && (!part.TryGetProperty("mode", out JsonElement mode) || mode.GetInt32() == 4) && part.TryGetProperty("indices", out JsonElement indices))
                 {
                     Vector3[] points = [.. model.Points(part.GetProperty("attributes").GetProperty("POSITION").GetInt32()).Select(point => Vector3.Transform(point, place))];
-                    result.AddRange(Sheets(points, model.Numbers(indices.GetInt32()), name == Clear));
+                    int[] order = model.Numbers(indices.GetInt32());
+                    if (name == Window && part.GetProperty("attributes").TryGetProperty("COLOR_0", out JsonElement colors) && model.Opacities(colors.GetInt32()) is { Length: > 0 } alphas)
+                    {
+                        order = [.. order.Chunk(3).Where(three => !IsPicture(alphas[three[0]])).SelectMany(three => three)];
+                    }
+
+                    result.AddRange(Sheets(points, order, name == Clear));
                 }
             }
         }
@@ -263,6 +275,19 @@ public static class PaneFinder
         {
             (byte[] data, int step, int count, int kind) = Open(accessor, 12);
             return kind != 5126 ? throw new InvalidDataException() : [.. Enumerable.Range(0, count).Select(i => new Vector3(BitConverter.ToSingle(data, i * step), BitConverter.ToSingle(data, (i * step) + 4), BitConverter.ToSingle(data, (i * step) + 8)))];
+        }
+
+        /// <summary>The fourth part of every color, or nothing if colors are stored in another way than the tools of the game do it.</summary>
+        public float[] Opacities(int accessor)
+        {
+            JsonElement entry = root.GetProperty("accessors")[accessor];
+            if (entry.GetProperty("componentType").GetInt32() != 5121 || entry.GetProperty("type").GetString() != "VEC4")
+            {
+                return [];
+            }
+
+            (byte[] data, int step, int count, _) = Open(accessor, 4);
+            return [.. Enumerable.Range(0, count).Select(i => data[(i * step) + 3] / 255f)];
         }
 
         public int[] Numbers(int accessor)
