@@ -319,7 +319,7 @@ def inside_(b, m):
     b.pipe([mirror_ + Vector((0, 0, -0.01)), mirror_ + Vector((0, -0.065, -0.07))], 0.008, m["plastic"], 6)
 
 
-PAINT = {"color": (0.060, 0.19, 0.30), "roughness": 0.30, "dirt": 1.0, "fade": 0.5, "rust": 0.24, "low": 0.14, "high": 0.62}
+PAINT = {"color": (0.026, 0.085, 0.150), "roughness": 0.34, "dirt": 1.0, "fade": 0.30, "rust": 0.42, "low": 0.14, "high": 0.80}
 
 
 def compact(paint=None):

@@ -142,6 +142,15 @@ public sealed partial class DecorView : Node3D
             });
         }
 
+        if (piece.Type.Outside is not null)
+        {
+            // Every car has many windows, and their shadow would hardly be seen.
+            foreach (MeshInstance3D pane in ModAssets.FindAll<MeshInstance3D>(node))
+            {
+                pane.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            }
+        }
+
         node.Position = WorldView.ToGodot(piece.Position);
         node.Rotation = new Vector3(0, piece.Yaw, 0);
         return node;

@@ -261,7 +261,7 @@ def middle(b, m):
     b.pipe([top + Vector((0, 0, -0.015)), top + Vector((0, -0.06, -0.065))], 0.007, m["chrome"], 6)
 
 
-PAINT = {"color": (0.17, 0.32, 0.27), "roughness": 0.46, "dirt": 0.95, "fade": 0.75, "rust": 0.62, "low": 0.25, "high": 0.85}
+PAINT = {"color": (0.095, 0.20, 0.165), "roughness": 0.50, "dirt": 1.0, "fade": 0.55, "rust": 0.85, "low": 0.25, "high": 0.85}
 
 
 def pickup(paint=None):

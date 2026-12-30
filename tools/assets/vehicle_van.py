@@ -225,7 +225,7 @@ def middle(b, m):
     b.pipe([top + Vector((0, 0, -0.015)), top + Vector((0, -0.085, -0.085))], 0.008, m["plastic"], 6)
 
 
-PAINT = {"color": (0.60, 0.60, 0.57), "roughness": 0.34, "dirt": 0.95, "fade": 0.1, "rust": 0.22, "low": 0.25, "high": 0.80}
+PAINT = {"color": (0.40, 0.39, 0.36), "roughness": 0.38, "dirt": 1.0, "fade": 0.0, "rust": 0.45, "low": 0.22, "high": 1.15}
 
 
 def van(paint=None):

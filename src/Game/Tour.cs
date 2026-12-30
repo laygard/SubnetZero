@@ -77,7 +77,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("square", new(-3, 4.85f, -11.8f), new(8, 6.4f, -20)),
             ("chickens", new(9.5f, 4.7f, -12), new(19, 3.1f, -14.6f)),
             ("beach", new(25, 1.65f, 9), new(36, 1, 12.5f)),
-            ("cars", new(-26.2f, 1.65f, 11.6f), new(-29.2f, 0.8f, 7.6f)),
+            ("cars", new(-25.6f, 1.75f, 12.6f), new(-30.2f, 0.7f, 11.6f)),
             ("van", new(-6.4f, 1.65f, 11.4f), new(-3.4f, 0.9f, 7.3f)),
             ("alley", new(-23, 3.25f, -1), new(-34, 2.6f, -2.8f)),
         ],

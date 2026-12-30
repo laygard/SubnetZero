@@ -22,7 +22,7 @@ LIMIT = 214  # pieces on one map
 # Vehicles stand along walls, where nobody has to pass: (type, position, turn). Only right angles, because they are solid.
 VEHICLES = {
     "power_plant": [("van", (21.5, 0, 17.3), 90), ("compact", (-16.1, 0, -12.5), 180), ("pickup", (16.1, 0, -14.0), 0), ("compact", (-6.1, 0, 0.4), 0)],
-    "fischerdorf": [("pickup", (-30.9, 0, 9.2), 0), ("compact", (-26.6, 0, 7.15), 90), ("van", (-3.4, 0, 7.25), -90)],
+    "fischerdorf": [("pickup", (-30.9, 0, 9.2), 0), ("compact", (-30.9, 0, 14.0), 180), ("van", (-3.4, 0, 7.25), -90)],
 }
 
 
