@@ -4,7 +4,10 @@ import sys
 import numpy as np
 
 from sounds import noise, save, time
-from sounds_decor import level
+
+
+def level(data):
+    return data / max(np.std(data[:3000]), 1e-6)
 
 
 def main():

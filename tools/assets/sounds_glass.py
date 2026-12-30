@@ -1,4 +1,4 @@
-"""Cuts recordings of breaking glass to length: cracks, falling panes, car windows and steps on shards.
+"""Cuts recordings of breaking glass to length: cracks, falling panes, car windows, steps on shards and hits on small things.
 
 Usage: python sounds_glass.py <mods/base> <folder with the recordings>
 Needs numpy, scipy and ffmpeg (libvorbis). The recordings are CC0 and come from Freesound, see ASSETS.md; a file is found by the
@@ -33,7 +33,14 @@ SOUNDS = {
     "glass_step_2": (-22, 0.36, [(203376, 0.62, 0.36, 0, 1, 1)]),
     "glass_step_3": (-22, 0.36, [(203376, 1.42, 0.36, 0, 1, 1)]),
     "glass_step_4": (-22, 0.36, [(203376, 2.40, 0.36, 0, 1, 1)]),
+    # A bullet hits something of glass that stays: single splinters, often several shots in a row, so quieter than a crack.
+    "impact_glass_1": (-19, 0.6, [(203380, 0, 0.5, 0, 1, 1.1), (203381, 0, 0.45, 0.05, 0.5, 1)]),
+    "impact_glass_2": (-19, 0.6, [(203380, 0, 0.5, 0, 1, 0.9), (203378, 0, 0.5, 0.04, 0.7, 1.1)]),
+    "impact_glass_3": (-19, 0.6, [(203381, 0, 0.5, 0, 1, 1.05), (203373, 0, 0.3, 0, 0.5, 1.2)]),
+    # Bottles, lamps and other small glass. Mods know it as a WAV file.
+    "break_glass": (-15, 1.1, [(203372, 0, None, 0, 1, 1.08), (203373, 0, None, 0.09, 0.6, 1.12), (203378, 0, None, 0.4, 0.3, 1.1)]),
 }
+WAVES = ("break_glass",)
 
 
 def read(folder, number):
@@ -71,7 +78,10 @@ def main():
             add(result, cut(read(folder, number), first, seconds, speed), at, gain)
         result = finish(result, 0.9, 0.08 if length < 0.6 else 0.3)
         result = limit(result * 10 ** ((loud - loudness(result)) / 20))
-        writer.ogg(name, result, 5)
+        if name in WAVES:
+            writer.wav(name, result)
+        else:
+            writer.ogg(name, result, 5)
         print(f"{name} {length:.2f} s, {loudness(result):.1f} dB, peak {np.abs(result).max():.2f}", flush=True)
 
 

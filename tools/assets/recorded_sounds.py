@@ -33,10 +33,8 @@ DARKWOOD = RAW + "Warexpor/DarkwoodMP-YokWare/a25513f1f6c3066d9dd9c619cbce89d3ba
 BREAKING = ("rubberduck", "https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx")
 HARDWARE = ("rubberduck", "https://opengameart.org/content/100-cc0-metal-and-wood-sfx")
 PROPS = ("rubberduck", "https://opengameart.org/content/100-cc0-sfx")
-EFFECTS = ("rubberduck", "https://opengameart.org/content/100-cc0-sfx-2")
 WATER = ("rubberduck", "https://opengameart.org/content/40-cc0-water-splash-slime-sfx")
 KENNEY = ("Kenney", "https://kenney.nl/assets/impact-sounds")
-HOUSE = ("OwlishMedia", "https://opengameart.org/content/202-more-sound-effects")
 
 
 def freesound(*numbers):
@@ -77,7 +75,6 @@ SOURCES = {
     "dirt_3.ogg": (ZUGRIFF + "impact_dirt_2.ogg", "worthahep88", freesound(319222, 319229)),
     "gas.ogg": (ZUGRIFF + "hiss_0.ogg", "Themiwa100", freesound(551429)),
     "flashbang.ogg": (ZUGRIFF + "flashbang_0.ogg", "modusmogulus", freesound(737326)),
-    "debris_blast.ogg": (REZ + "field/audio/explosion-with-debris-367622.ogg", "FxKid2", freesound(367622)),
     "metal_boom.ogg": (REZ + "field/audio/metal-boom-209772.ogg", "Johnnyfarmer", freesound(209772)),
     "bubbles.ogg": (FIELD + "bubbles-317654.ogg", "bernalchaves", freesound(317654)),
     "breath.ogg": (FIELD + "gasp-353924.ogg", "dr_skitz", freesound(353924)),
@@ -90,15 +87,15 @@ SOURCES = {
     "horn.ogg": (FIELD + "beep-beep-394655.ogg", "DigPro120", freesound(394655)),
     "knock.ogg": (FIELD + "triple-knock-on-door-351144.ogg", "Tombombadil1988", freesound(351144)),
     "bell.ogg": (FIELD + "alarm-bell-418705.ogg", "Mrtenant", freesound(418705)),
-    "cackling.ogg": (FIELD + "chicken-cackling-353252.ogg", "josepharaoh99", freesound(353252)),
+    "cackling.ogg": (FIELD + "chicken-cackling-353252.ogg", "josepharaoh99 (now Jofae)", freesound(353252)),
     "hens.ogg": (FIELD + "chickens-hens-197103.ogg", "musicradiocreative", freesound(197103)),
     "cluck.ogg": (FIELD + "chicken-buck-233093.ogg", "JarredGibb", freesound(233093)),
     "hen_alarm.ogg": (FIELD + "chicken-single-alarm-call-316920.ogg", "Rudmer_Rotteveel", freesound(316920)),
     "rooster.ogg": (FIELD + "rooster-clucking-200335.ogg", "jsbarrett", freesound(200335)),
     "chicks.ogg": (FIELD + "rooster-and-chicks-116135.ogg", "Barbamiz", freesound(116135)),
-    "wings_1.ogg": (FIELD + "bird-flap-330964.ogg", "Adam_N", freesound(330964)),
-    "wings_2.ogg": (FIELD + "bird-flap-330966.ogg", "Adam_N", freesound(330966)),
-    "scream_a.ogg": (FIELD + "cartoon-scream-1-416840.ogg", "AlineAudio", freesound(416840)),
+    "wings_1.ogg": (FIELD + "bird-flap-330964.ogg", "Adam_N (account deleted)", freesound(330964)),
+    "wings_2.ogg": (FIELD + "bird-flap-330966.ogg", "Adam_N (account deleted)", freesound(330966)),
+    "scream_a.ogg": (FIELD + "cartoon-scream-1-416840.ogg", "AlineAudio (now tonsil5)", freesound(416840)),
     "scream_b.ogg": (FIELD + "weirdo-scream-353086.ogg", "GreatNate98", freesound(353086)),
     "scream_c.ogg": (FIELD + "cracky-scream-344029.ogg", "Reitanna", freesound(344029)),
     "scream_d.ogg": (FIELD + "scream01-360465.ogg", "Topschool", freesound(360465)),
@@ -113,15 +110,13 @@ SOURCES = {
     "register.ogg": (IRINEU + "economia/caixa.ogg", "Zott820", freesound(209578)),
 }
 for prefix, origin, names in (
-        ("break", BREAKING, "breaking-02 metal-falling-01 rock-breaking-01 rock-breaking-02 rock-breaking-03 rock-falling-01 rock-falling-03 "
+        ("break", BREAKING, "breaking-02 metal-falling-01 rock-breaking-01 rock-breaking-02 rock-breaking-03 rock-falling-01 rock-falling-02 rock-falling-03 rock-falling-05 "
                             "rock-falling-08 rock-falling-09"),
-        ("hardware", HARDWARE, "metal-falling-01 metal-falling-02 metal-hit-01 metal-hit-02 metal-hit-04 metal-hit-05 metal-sheet-01 metal-sheet-03 metal-sheet-05 metal-sheet-06 metal-slam-01 wood-breaking-01 wood-breaking-02 "
+        ("hardware", HARDWARE, "metal-falling-01 metal-falling-02 metal-hit-01 metal-hit-02 metal-hit-03 metal-hit-04 metal-hit-05 metal-sheet-01 metal-sheet-03 metal-sheet-05 metal-sheet-06 metal-slam-01 wood-breaking-01 wood-breaking-02 "
                                "wood-cracking-02 wood-cracking-03 wood-cracking-04 wood-falling-05 wood-hit-05 wood-hit-06 wood-hit-08 wood-slam-01 wood-slam-03 metal-spring-02 tools-09"),
-        ("props", PROPS, "dishes-01 dishes-02 dishes-03 dishes-04 spring-07 switch-01 switch-02"),
-        ("effects", EFFECTS, "stones-01 stones-02 stones-03 metal-hit-01"),
+        ("props", PROPS, "dishes-01 dishes-02 dishes-03 dishes-04 other-02 other-05 other-06 other-07 spring-07 switch-01 switch-02"),
         ("slime", WATER, "splash-09 splash-10"),
-        ("household", HOUSE, "plastic-01 plastic-05 plastic-09 plastic-11 paper-stationery-06 paper-stationery-27 cloth-01 cloth-02 cloth-03"),
-        ("kenney-impact-impact", KENNEY, "punch-medium-000 punch-medium-001 punch-medium-002 punch-heavy-000 metal-light-000 bell-heavy-000 mining-000 mining-001 mining-002 mining-003")):
+        ("kenney-impact-impact", KENNEY, "soft-medium-000 soft-medium-001 soft-medium-002 punch-medium-000 punch-medium-001 punch-medium-002 punch-heavy-000 metal-light-000 bell-heavy-000 mining-000 mining-001 mining-002 mining-003")):
     for name in names.split():
         SOURCES[f"{prefix}-{name}.ogg"] = (f"{REZ}game/audio/{prefix}-{name}.ogg", *origin)
 
@@ -130,19 +125,19 @@ SOUNDS = {
     # Bang, pressure, and what comes down again.
     "explosion": ("wav", 3.0, -9.8, [("near", 0, 3.3, 0, 0), ("blast", 0, 1.7, 0, -4), ("bricks_fall", 0.5, 2.4, 0.4, -19, 1.1, 300)]),
     "explosion_2": ("wav", 3.0, -9.6, [("near", 9.458, 1.9, 0, 0), ("grenade", 0, 1.7, 0, -1), ("mountain", 0.05, 2.9, 0.05, -12), ("rockfall", 6.6, 2.2, 0.55, -21, 1.0, 300)]),
-    "explosion_3": ("wav", 3.0, -10.2, [("near", 3.428, 3.0, 0, 0), ("far", 5.51, 2.9, 0.02, -8), ("debris_blast", 2.1, 2.4, 0.5, -17, 1.0, 250)]),
+    "explosion_3": ("wav", 3.0, -10.2, [("near", 3.428, 3.0, 0, 0), ("far", 5.51, 2.9, 0.02, -8), ("bricks_fall", 1.5, 2.2, 0.5, -19, 0.95, 250)]),
     "flash": ("wav", 1.9, -10.3, [("flashbang", 0, 1.9, 0, 0, 1.0, 60)]),
     "smoke": ("wav", 2.8, -17.5, [("gas", 0.05, 2.8, 0.03, 0), ("hardware-metal-hit-01", 0, 0.25, 0, 2, 0.8)]),
     "fire_start": ("ogg", 1.5, -15.0, [("ignite", 0.45, 1.1, 0, 0), ("ignite", 1.76, 0.75, 0.05, -3, 0.8), ("roar", 3, 1.4, 0.1, -10)]),
 
     # A bullet ends in something.
-    "impact_1": ("wav", 0.4, -20.5, [("break-rock-breaking-01", 0, 0.3, 0, 0, 1.15), ("kenney-impact-impact-mining-000", 0, 0.13, 0, -3, 1.2, 60), ("effects-stones-02", 0.05, 0.33, 0.04, -10, 1.15, 500)]),
-    "impact_2": ("wav", 0.4, -20.5, [("effects-stones-01", 0, 0.3, 0, 0, 0.9), ("kenney-impact-impact-mining-001", 0, 0.13, 0, -3, 1.2, 60), ("effects-stones-03", 0.05, 0.33, 0.04, -10, 1.15, 500)]),
-    "impact_3": ("wav", 0.4, -20.5, [("effects-stones-02", 0, 0.3, 0, 0, 0.85), ("kenney-impact-impact-mining-002", 0, 0.13, 0, -3, 1.2, 60), ("break-rock-falling-03", 0.05, 0.33, 0.04, -10, 1.15, 500)]),
+    "impact_1": ("wav", 0.4, -20.5, [("break-rock-breaking-01", 0, 0.3, 0, 0, 1.15), ("kenney-impact-impact-mining-000", 0, 0.13, 0, -3, 1.2, 60), ("break-rock-falling-05", 0.05, 0.33, 0.04, -10, 1.15, 500)]),
+    "impact_2": ("wav", 0.4, -20.5, [("break-rock-falling-02", 0, 0.3, 0, 0, 0.9), ("kenney-impact-impact-mining-001", 0, 0.13, 0, -3, 1.2, 60), ("break-rock-falling-09", 0.05, 0.33, 0.04, -10, 1.15, 500)]),
+    "impact_3": ("wav", 0.4, -20.5, [("break-rock-falling-05", 0, 0.3, 0, 0, 0.85), ("kenney-impact-impact-mining-002", 0, 0.13, 0, -3, 1.2, 60), ("break-rock-falling-03", 0.05, 0.33, 0.04, -10, 1.15, 500)]),
     "impact_4": ("wav", 0.4, -20.5, [("break-rock-breaking-01", 0, 0.3, 0, 0, 0.95), ("kenney-impact-impact-mining-003", 0, 0.13, 0, -3, 1.2, 60), ("break-rock-falling-08", 0.05, 0.33, 0.04, -10, 1.15, 500)]),
-    "impact_metal_1": ("ogg", 0.65, -18.0, [("hardware-metal-hit-04", 0, 0.37, 0, 0), ("effects-metal-hit-01", 0, 0.6, 0, -4, 1.1)]),
+    "impact_metal_1": ("ogg", 0.65, -18.0, [("hardware-metal-hit-04", 0, 0.37, 0, 0), ("hardware-metal-hit-03", 0, 0.4, 0, -4, 1.1)]),
     "impact_metal_2": ("ogg", 0.65, -18.0, [("hardware-metal-hit-05", 0, 0.3, 0, 0), ("ricochet_2", 0, 0.5, 0.01, -3)]),
-    "impact_metal_3": ("ogg", 0.65, -18.0, [("hardware-metal-hit-02", 0, 0.42, 0, 0, 0.85), ("effects-metal-hit-01", 0, 0.6, 0, -3, 1.35)]),
+    "impact_metal_3": ("ogg", 0.65, -18.0, [("hardware-metal-hit-02", 0, 0.42, 0, 0, 0.85), ("hardware-metal-hit-03", 0, 0.4, 0, -3, 1.35)]),
     "impact_sheet_1": ("ogg", 0.45, -18.0, [("hardware-metal-sheet-05", 0, 0.27, 0, 0), ("hardware-metal-hit-05", 0, 0.2, 0, -7)]),
     "impact_sheet_2": ("ogg", 0.45, -18.0, [("hardware-metal-sheet-01", 0, 0.4, 0, 0), ("hardware-metal-slam-01", 0, 0.4, 0, -3)]),
     "impact_sheet_3": ("ogg", 0.45, -18.0, [("hardware-metal-slam-01", 0, 0.4, 0, 0, 1.15), ("hardware-metal-hit-01", 0, 0.25, 0, -2)]),
@@ -155,12 +150,12 @@ SOUNDS = {
     "impact_grass_1": ("ogg", 0.42, -18.0, [("dirt_1", 0, 0.4, 0, 0), ("bush", 0.05, 0.45, 0.01, -8, 1.1, 1200)]),
     "impact_grass_2": ("ogg", 0.42, -18.0, [("dirt_2", 0, 0.3, 0, 0, 1.1), ("bush", 2.344, 0.45, 0.01, -8, 1.1, 1200)]),
     "impact_grass_3": ("ogg", 0.42, -18.0, [("dirt_3", 0, 0.4, 0, 0, 0.85), ("bush", 6.682, 0.45, 0.01, -8, 1.1, 1200)]),
-    "impact_tiles_1": ("ogg", 0.5, -18.0, [("effects-stones-01", 0, 0.3, 0, -2, 1.0, 200), ("props-dishes-02", 0, 0.45, 0, -2, 1.15), ("break-rock-breaking-03", 0, 0.4, 0.05, -9, 1.2, 800)]),
-    "impact_tiles_2": ("ogg", 0.5, -18.0, [("effects-stones-02", 0, 0.3, 0, -2, 1.0, 200), ("props-dishes-04", 0, 0.45, 0, -2, 1.2), ("break-rock-breaking-02", 0, 0.4, 0.06, -9, 1.2, 800)]),
-    "impact_tiles_3": ("ogg", 0.5, -18.0, [("break-rock-breaking-01", 0, 0.3, 0, -2, 1.3, 200), ("props-dishes-03", 0, 0.5, 0, -3, 1.2), ("effects-stones-01", 0, 0.4, 0.08, -10, 1.2, 800)]),
-    "impact_plastic_1": ("ogg", 0.42, -18.0, [("hardware-wood-hit-06", 0, 0.25, 0, 0, 1.15), ("household-plastic-09", 0.04, 0.35, 0, -3, 1.0, 400)]),
-    "impact_plastic_2": ("ogg", 0.42, -18.0, [("hardware-wood-hit-05", 0, 0.25, 0, -2, 1.3), ("household-plastic-05", 0.1, 0.3, 0, -2, 1.0, 400)]),
-    "impact_plastic_3": ("ogg", 0.42, -18.0, [("hardware-wood-hit-06", 0, 0.25, 0, 0, 1.0), ("household-plastic-11", 0.05, 0.3, 0, -3, 1.0, 400)]),
+    "impact_tiles_1": ("ogg", 0.5, -18.0, [("break-rock-falling-02", 0, 0.3, 0, -2, 1.0, 200), ("props-dishes-02", 0, 0.45, 0, -2, 1.15), ("break-rock-breaking-03", 0, 0.4, 0.05, -9, 1.2, 800)]),
+    "impact_tiles_2": ("ogg", 0.5, -18.0, [("break-rock-falling-05", 0, 0.3, 0, -2, 1.0, 200), ("props-dishes-04", 0, 0.45, 0, -2, 1.2), ("break-rock-breaking-02", 0, 0.4, 0.06, -9, 1.2, 800)]),
+    "impact_tiles_3": ("ogg", 0.5, -18.0, [("break-rock-breaking-01", 0, 0.3, 0, -2, 1.3, 200), ("props-dishes-03", 0, 0.5, 0, -3, 1.2), ("break-rock-falling-02", 0, 0.4, 0.08, -10, 1.2, 800)]),
+    "impact_plastic_1": ("ogg", 0.42, -18.0, [("hardware-wood-hit-06", 0, 0.25, 0, 0, 1.15), ("props-other-05", 0, 0.35, 0, -3, 1.0, 400)]),
+    "impact_plastic_2": ("ogg", 0.42, -18.0, [("hardware-wood-hit-05", 0, 0.25, 0, -2, 1.3), ("props-other-06", 0, 0.3, 0, -2, 1.0, 400)]),
+    "impact_plastic_3": ("ogg", 0.42, -18.0, [("hardware-wood-hit-06", 0, 0.25, 0, 0, 1.0), ("props-other-07", 0, 0.3, 0, -3, 1.0, 400)]),
     "impact_water_1": ("ogg", 0.7, -18.0, [("slime-splash-09", 0, 0.35, 0, 0), ("splash_1", 0.5, 0.7, 0, -3, 1.2)]),
     "impact_water_2": ("ogg", 0.7, -18.0, [("slime-splash-10", 0, 0.3, 0, 0), ("splash_2", 0.42, 0.7, 0, -3, 1.2)]),
     "impact_water_3": ("ogg", 0.7, -18.0, [("slime-splash-09", 0, 0.35, 0, 0, 0.85), ("splash_3", 0.16, 0.7, 0, -3, 1.2)]),
@@ -168,9 +163,9 @@ SOUNDS = {
     # Decoration breaks.
     "break_wood": ("wav", 0.95, -13.0, [("wood_break", 1.626, 0.9, 0, 0), ("hardware-wood-falling-05", 0, 0.65, 0.2, -9)]),
     "break_metal": ("wav", 1.1, -15.0, [("hardware-metal-sheet-03", 0, 0.55, 0, 0), ("hardware-metal-falling-02", 0, 0.9, 0.12, -5), ("hardware-metal-slam-01", 0, 0.5, 0, -2)]),
-    "break_plastic": ("wav", 0.6, -16.0, [("break-breaking-02", 0, 0.45, 0, 0, 1.1, 150), ("household-plastic-01", 0.15, 0.45, 0.08, -8, 1.0, 400)]),
+    "break_plastic": ("wav", 0.6, -16.0, [("break-breaking-02", 0, 0.45, 0, 0, 1.1, 150), ("props-other-02", 0, 0.31, 0.08, -8, 1.0, 400)]),
     "break_ceramic": ("wav", 0.85, -17.5, [("props-dishes-01", 0, 0.8, 0, 0, 1.05), ("break-rock-breaking-03", 0, 0.45, 0.12, -7, 1.1, 500)]),
-    "break_cardboard": ("wav", 0.6, -19.0, [("household-paper-stationery-27", 0.26, 0.2, 0.02, -5, 0.7), ("dirt_1", 0, 0.3, 0, 0, 1.2), ("household-paper-stationery-06", 0.3, 0.5, 0.05, -13, 0.8)]),
+    "break_cardboard": ("wav", 0.6, -19.0, [("kenney-impact-impact-soft-medium-001", 0, 0.18, 0, -2, 1.2), ("dirt_1", 0, 0.3, 0, 0, 1.2), ("bush", 2.344, 0.5, 0.05, -9, 0.9, 900)]),
     "break_plant": ("wav", 0.8, -17.0, [("bush", 6.682, 0.8, 0, 0), ("branch", 0, 0.4, 0.01, -3), ("branch", 2.32, 0.7, 0.06, -7)]),
 
     # Walls: a hole is torn, or it only gets cracks.
@@ -225,9 +220,9 @@ SOUNDS = {
     "trap_spring": ("wav", 0.9, -16.5, [("boing", 0, 0.86, 0, 0), ("props-spring-07", 0, 0.5, 0, -5)]),
     "hit": ("ogg", 0.12, -22.0, [("kenney-impact-impact-metal-light-000", 0, 0.12, 0, 0, 1.4, 500), ("kenney-impact-impact-punch-medium-000", 0, 0.12, 0, -4, 1.5, 200)]),
     "kill": ("ogg", 0.5, -18.0, [("kenney-impact-impact-bell-heavy-000", 0, 0.6, 0, 0, 1.2, 200), ("kenney-impact-impact-punch-heavy-000", 0, 0.3, 0, 0)]),
-    "hurt_1": ("ogg", 0.35, -20.7, [("kenney-impact-impact-punch-medium-000", 0, 0.3, 0, 0), ("household-cloth-01", 0, 0.3, 0.02, -8)]),
-    "hurt_2": ("ogg", 0.35, -20.7, [("kenney-impact-impact-punch-medium-001", 0, 0.3, 0, 0), ("household-cloth-02", 0, 0.3, 0.02, -8)]),
-    "hurt_3": ("ogg", 0.35, -20.7, [("kenney-impact-impact-punch-medium-002", 0, 0.3, 0, 0), ("household-cloth-03", 0, 0.3, 0.02, -8)]),
+    "hurt_1": ("ogg", 0.35, -20.7, [("kenney-impact-impact-punch-medium-000", 0, 0.3, 0, 0), ("kenney-impact-impact-soft-medium-000", 0, 0.12, 0.03, -6)]),
+    "hurt_2": ("ogg", 0.35, -20.7, [("kenney-impact-impact-punch-medium-001", 0, 0.3, 0, 0), ("kenney-impact-impact-soft-medium-001", 0, 0.18, 0.03, -6)]),
+    "hurt_3": ("ogg", 0.35, -20.7, [("kenney-impact-impact-punch-medium-002", 0, 0.3, 0, 0), ("kenney-impact-impact-soft-medium-002", 0, 0.12, 0.03, -6)]),
     "menu": ("ogg", 0.12, -26.0, [("props-switch-01", 0, 0.12, 0, 0)]),
 
     # Chickens.

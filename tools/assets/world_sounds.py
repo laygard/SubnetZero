@@ -1,18 +1,7 @@
-"""Calculates bullets on glass, and has the tools for other sounds of the world. What is made of recordings: recorded_sounds.py and step_sounds.py.
-
-Usage: python world_sounds.py <mods/base> [part of a name ...]
-Needs numpy, scipy and ffmpeg (libvorbis).
-"""
-import os
-import sys
-
+"""Tools for sounds of the world that are calculated. step_sounds.py puts them on top of its recordings."""
 import numpy as np
 
-from weapon_sounds import RATE, Writer, add, band, finish, high, loudness, random, saturate, silence
-
-IMPACT_TAKES = 3
-
-IMPACT_LOUDNESS = -18.0
+from weapon_sounds import RATE, add, band, finish, loudness, silence
 
 
 def even(data, loud, fade=0.05):
@@ -50,34 +39,3 @@ def bubble(rng, seconds, start, frequency, strength):
     phase = 2 * np.pi * np.cumsum(frequency * (1 + 1.6 * t / length / 4)) / RATE
     add(result, strength * np.sin(phase) * np.exp(-t / length) * np.minimum(1, t / 0.002), start)
     return result
-
-
-# ---------------------------------------------------------------- bullets
-
-def impact(ground, take):
-    rng = random("impact", ground, take)
-    seconds = 0.7
-    result = silence(seconds)
-    t = times(len(result))
-    if ground == "glass":
-        result += 0.9 * high(rng.standard_normal(len(t)), 3000) * np.exp(-t / 0.004)
-        for _ in range(26):
-            f = rng.uniform(2400, 9500)
-            result += modes(rng, seconds, ((f, rng.uniform(0.01, 0.05), rng.uniform(0.05, 0.3)), (f * 1.52, 0.012, 0.08)), rng.gamma(1.5, 0.09) % (seconds - 0.05))
-    return even(saturate(result / np.abs(result).max(), 1.5), IMPACT_LOUDNESS, 0.1)
-
-
-def main():
-    base, wanted = sys.argv[1], sys.argv[2:]
-    writer = Writer(os.path.join(base, "assets", "sounds"))
-    files = {}
-    for ground in ("glass",):
-        files.update({f"impact_{ground}_{take}": (impact, ground, take) for take in range(1, IMPACT_TAKES + 1)})
-    for name, (create, *values) in files.items():
-        if not wanted or any(part in name for part in wanted):
-            writer.ogg(name, create(*values), 5)
-            print(name, flush=True)
-
-
-if __name__ == "__main__":
-    main()
