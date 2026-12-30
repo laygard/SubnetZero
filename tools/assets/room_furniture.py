@@ -156,7 +156,7 @@ def bakery():
     room.put("table_long", (-8.25, y, -24.6), SOUTH)
     room.fix("kitchen/tray", (-8.75, y + 0.742, -24.6), 4)
     set_table(room, -8.1, y + 0.74, -24.6, SOUTH, ("wood_bowl", 0.15, 0.1, 0), ("copper_pot", 0.55, -0.12, 60), ("tins", 0.95, -0.1, 10))
-    room.fix("kitchen/towel", (-7.72, y + 0.744, -24.42), SOUTH, 0.9)
+    room.fix("kitchen/towel", (-7.6, y + 0.744, -24.158), SOUTH, 0.9)
     room.fix("kitchen/tray", (-11.15, y + 0.86, -23.45), 0, 0.55)
     room.light((-11.15, 4.6, -23.2), 3.5, 1.1, "#ff9c4a")
     room.put("broom", (-12.45, y, -23.1), EAST)
@@ -437,7 +437,7 @@ def parlour():
     # The table is still laid, two have already got up
     set_table(room, 26.8, top, 9.2, NORTH, ("candelabrum", 0.02, 0, 15), ("breakfast", 0.85, 0.2, 8), ("bread_basket", -0.5, -0.12, -14), ("copper_jug", 0.5, -0.3, 0), ("wine_red", -0.3, 0.2, 0), ("goblet", -0.72, 0.35, 0), ("goblet", 0.4, 0.38, 0), ("goblet", -1.2, 0.05, 0))
     room.fix("kitchen/plates", (26.0, top + 0.003, 9.4))
-    room.fix("kitchen/towel", (27.95, top + 0.004, 9.05), WEST, 0.9)
+    room.fix("kitchen/towel", (28.42, top + 0.012, 9.05), EAST, 0.9)
     for x, z, turn in ((26.1, 8.1, 176), (27.5, 7.95, 200), (26.3, 10.35, 5), (27.8, 10.55, -25), (24.55, 9.3, -84)):
         room.put("chair_gothic", (x, y, z), turn)
     room.fix("chandelier_iron", (28.0, 6.4, 8.0), 20, 0.95)
@@ -889,7 +889,7 @@ def changing_rooms():
     # Forgotten in the wash place
     room.put("bottle", (-15.2, 0.86, 3.95), 0)
     room.fix("fabrics/hat", (-23.15, 1.56, -7.0), 20)
-    room.fix("kitchen/towel", (-16.6, 0.865, 2.5), 90, 0.9)
+    room.fix("kitchen/towel", (-17.185, 0.865, 2.5), 90, 0.9)
     return room
 
 

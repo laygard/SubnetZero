@@ -104,14 +104,18 @@ def settle(name):
             # It hangs over the edge of a table and lies on it with its upper part.
             points = corners[corners[:, 1] > corners[:, 1].max() - 0.012]
             foot = points[:, 1].min()
-        # Between the corners of the lower side as well
-        mix = rng.dirichlet((1, 1, 1), 40)
-        points = numpy.concatenate([points[rng.integers(0, len(points), 40)], (points[rng.integers(0, len(points), (40, 3))] * mix[:, :, None]).sum(1)])
+        else:
+            # Between the corners of the lower side as well
+            mix = rng.dirichlet((1, 1, 1), 40)
+            points = numpy.concatenate([points[rng.integers(0, len(points), 40)], (points[rng.integers(0, len(points), (40, 3))] * mix[:, :, None]).sum(1)])
         # Only what begins lower can carry it, and that has its final height by now.
         near = (owner < index) & (low[:, 1] < foot + 0.01) & (high[:, 1] > foot - 0.2) & (low[:, [0, 2]] <= points[:, [0, 2]].max(0)).all(1) & (high[:, [0, 2]] >= points[:, [0, 2]].min(0)).all(1)
         below = every[near]
         top, number_below = max((highest(below, x, z, foot + 0.01) for x, _, z in points))
         gap = foot - top
+        if key[1] == "towel":
+            # Its folds go up and down, the lowest one decides. A little air keeps the table from showing through.
+            gap = min(y - highest(below, x, z, y + 0.01)[0] for x, y, z in points) - 0.006
         on_thing = len(below) and owner[near][number_below] >= 0
         if LEAST < gap < (STACKED if on_thing else MOST):
             gap = round(float(gap), 3)
