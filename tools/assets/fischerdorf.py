@@ -102,7 +102,7 @@ def shuttered(face, a, y, width=0.95, height=1.35, tint=SEA_GREEN, lit=False, sh
         if random.random() < 0.45:
             # A curtain behind the glass
             edge = a + random.choice((-1, 1)) * width * 0.46
-            face.flat(edge, y, a + (edge - a) * random.uniform(0.1, 0.5), y + height, 0.0075, "cloth", (214, 208, 194))
+            face.curtain(edge, y, a + (edge - a) * random.uniform(0.1, 0.5), y + height, 0.0075, (214, 208, 194))
         if random.random() < 0.14:
             face.decal("shatter", a + random.uniform(-0.1, 0.1) * width, y + height * random.uniform(0.3, 0.7), width * 0.85, height * 0.6, out=0.0085, flip=random.random() < 0.5, sheet="scars")
     lost = int(random.integers(0, 16)) if not shut else 9
