@@ -254,7 +254,7 @@ def carton_stack(source, out):
         made = material(source, "carton_stack", 1024, False, None, folder)
         first = [thing for thing in bpy.data.objects if thing.type == "MESH"]
         boxes = []
-        for index, (size, place, turn) in enumerate((((0.5, 0.41, 0.32), (0, 0, 0), 2), ((0.42, 0.35, 0.26), (0.03, 0.01, 0.32), 171), ((0.3, 0.26, 0.2), (-0.05, -0.02, 0.58), 16))):
+        for index, (size, place, turn) in enumerate((((0.5, 0.41, 0.32), (0, 0, 0), 2), ((0.42, 0.35, 0.26), (0.03, 0.01, 0.306), 171), ((0.3, 0.26, 0.2), (-0.05, -0.02, 0.554), 16))):
             thing = first[0].copy()
             thing.data = first[0].data.copy()
             bpy.context.collection.objects.link(thing)

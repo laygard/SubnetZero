@@ -313,7 +313,7 @@ def crate_fruit(m):
 def crate_fish(m):
     """Fish on ice."""
     parts, rng = _open_crate(m, 0.6, 0.4, 0.18), random.Random(12)
-    parts.append(wavy([lambda a: (0.27 * math.copysign(abs(math.cos(a)) ** 0.3, math.cos(a)), 0.175 * math.copysign(abs(math.sin(a)) ** 0.3, math.sin(a)), 0.1), lambda a: (0.2 * math.cos(a), 0.13 * math.sin(a), 0.128), lambda a: (0.03 * math.cos(a), 0.03 * math.sin(a), 0.135)], m["vinyl_light"], 28, "ice"))
+    parts.append(wavy([lambda a: (0.286 * math.copysign(abs(math.cos(a)) ** 0.3, math.cos(a)), 0.188 * math.copysign(abs(math.sin(a)) ** 0.3, math.sin(a)), 0.1), lambda a: (0.2 * math.cos(a), 0.13 * math.sin(a), 0.128), lambda a: (0.03 * math.cos(a), 0.03 * math.sin(a), 0.135)], m["vinyl_light"], 28, "ice"))
     for i in range(7):
         length, x = rng.uniform(0.27, 0.32), (i - 3) * 0.075
         body = [wavy([(lambda a, y=y, w=w, h=h: (w * math.cos(a), y * length, h * math.sin(a))) for y, w, h in ((-0.5, 0.004, 0.006), (-0.44, 0.016, 0.022), (-0.3, 0.024, 0.036), (-0.05, 0.026, 0.04), (0.2, 0.017, 0.026), (0.36, 0.007, 0.012), (0.4, 0.005, 0.014), (0.5, 0.003, 0.04))], m["fish"], 14, "fish")]

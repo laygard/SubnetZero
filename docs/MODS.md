@@ -397,6 +397,7 @@ Lose Dinge wie Stühle, Kisten oder Flaschen gehen durch Schüsse, Nahkampf und 
 ```
 
 - `position` ist die Mitte der Unterseite. Steht etwas genau auf einem anderen Teil (hier auf dem Tisch, 0,74 m hoch), geht es mit ihm kaputt.
+- `sink` (optional) zeichnet ein Teil um so viele Meter tiefer, falls die Unterlage niedriger aussieht als ihre Kollision, etwa eine Kiste mit vertieftem Deckel. `python tools/assets/settle.py <Map>` misst das nach und trägt es ein.
 - Dekoration hält **niemanden auf und auch keine Kugeln**. Wäre sie fest, würde Dagegenlaufen in Prop Hunt jeden Versteckten verraten. Deckung gehört in `boxes`.
 - Höchstens 1000 Teile je Map. Über das Netz geht nur, was kaputt ist, etwa 8 Byte je Teil.
 - `tools/assets/decor.py` stellt fertige Gruppen wie Schreibtische und Lagerecken an die Wände der eigenen Maps und prüft dabei, ob alles richtig steht. Bei Freibad, Karawanserei, Fischerdorf, Wadi, Borgo und Güterhof nimmt es die geprüften Plätze aus `tools/assets/decor_places`.
