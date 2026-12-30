@@ -13,7 +13,7 @@ Source and license of every file that is not code.
 | `mods/fun/assets/**` | SubnetZero | made for this project with `tools/assets` | CC0 |
 | `mods/examples/*/assets/**`, `mods/examples/example_map/maps/*.json` | SubnetZero | made for this project with `tools/assets` | CC0 |
 
-Models, textures and animations come from the scripts in `tools/assets` (Blender and Python), no external sources were used, except for the bodies and the movement of the figures, the shots of the firearms, the steps and most other sounds, see below. This includes the maps `power_plant.glb`, `freibad.glb`, `karawanserei.glb`, `fischerdorf.glb`, `wadi.glb` and `pegelturm.glb` with their signs, markings and leaves (scripts of the same names, `decals.py`, `scars.py`): the layouts are own designs, all symbols are generic and drawn by the script, no font is used. The two patches on the clothes of the figures (a fox and a tower) are own inventions as well, drawn by `emblems.py`. The chickens come from `props_animals.py`. Special weapons, what falls out of weapons, blows with the shield, bullets on glass and the sounds of the mod "fun" are calculated, by `tools/assets/weapon_sounds.py`, `sounds_shield.py`, `world_sounds.py`, `sounds_decor.py` and `sounds.py`. These contain no recordings. Fonts of the menus come from the operating system.
+Models, textures and animations come from the scripts in `tools/assets` (Blender and Python), no external sources were used, except for the bodies and the movement of the figures, the shots of the firearms, the steps, the breaking glass and most other sounds, see below. This includes the maps `power_plant.glb`, `freibad.glb`, `karawanserei.glb`, `fischerdorf.glb`, `wadi.glb` and `pegelturm.glb` with their signs, markings and leaves (scripts of the same names, `decals.py`, `scars.py`): the layouts are own designs, all symbols are generic and drawn by the script, no font is used. The two patches on the clothes of the figures (a fox and a tower) are own inventions as well, drawn by `emblems.py`. The chickens come from `props_animals.py`. Special weapons, what falls out of weapons, blows with the shield, bullets on glass and the sounds of the mod "fun" are calculated, by `tools/assets/weapon_sounds.py`, `sounds_shield.py`, `world_sounds.py`, `sounds_decor.py` and `sounds.py`. These contain no recordings. Fonts of the menus come from the operating system.
 
 ## Shots of the firearms
 
@@ -38,7 +38,7 @@ Pitch, strength and echo are changed, and some weapons are mixed from two record
 | `break_cardboard`, `impact_grass_*`, `impact_sand_*` | worthahep88 | https://freesound.org/s/319222/ https://freesound.org/s/319229/ | birkmann/zugriff |
 | `break_ceramic`, `impact_tiles_*`, `menu`, `trap_click`, `trap_spring` | rubberduck | https://opengameart.org/content/100-cc0-sfx | RezAIT00/rezsfx |
 | `break_ceramic`, `break_plastic`, `impact_*`, `impact_sand_*`, `impact_tiles_*`, `wall_brick_crack`, `wall_concrete_*`, `wall_concrete_crack`, `wall_sheet_*` | rubberduck | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | RezAIT00/rezsfx |
-| `break_metal`, `break_wood`, `impact_plastic_*`, `impact_sheet_*`, `impact_wood_*`, `smoke`, `trap_click`, `trap_snap`, `wall_sheet_*`, `wall_sheet_crack`, `wall_wood_*`, `wall_wood_crack`, `work` | rubberduck | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | RezAIT00/rezsfx |
+| `break_metal`, `break_wood`, `impact_metal_*`, `impact_plastic_*`, `impact_sheet_*`, `impact_wood_*`, `smoke`, `trap_click`, `trap_snap`, `wall_sheet_*`, `wall_sheet_crack`, `wall_wood_*`, `wall_wood_crack`, `work` | rubberduck | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | RezAIT00/rezsfx |
 | `break_plant` | burnsie289, northern87, burbujafilms, kyles | https://freesound.org/s/152413/ https://freesound.org/s/369986/ https://freesound.org/s/392009/ https://freesound.org/s/452570/ | webdevcody/survive-the-night-fps |
 | `break_plant`, `impact_grass_*` | j1987, DDT197, vibe_crc, sillygrizzlies | https://freesound.org/s/106114/ https://freesound.org/s/445788/ https://freesound.org/s/59315/ https://freesound.org/s/635053/ | webdevcody/survive-the-night-fps |
 | `break_wood`, `wall_wood_*` | Talitha5, egomassive, benjaminpotter, wavecal22 | https://freesound.org/s/262538/ https://freesound.org/s/536777/ https://freesound.org/s/343164/ https://freesound.org/s/537459/ | webdevcody/survive-the-night-fps |
@@ -67,16 +67,9 @@ Pitch, strength and echo are changed, and some weapons are mixed from two record
 | `flash` | modusmogulus | https://freesound.org/s/737326/ | birkmann/zugriff |
 | `gasp` | dr_skitz | https://freesound.org/s/353924/ | RezAIT00/rezsfx |
 | `gasp`, `impact_water_*` | vero.marengere | https://freesound.org/s/524524/ | jaher/shadow-six |
-| `hit`, `hurt_*`, `kill` | Kenney | https://kenney.nl/assets/impact-sounds | RezAIT00/rezsfx |
-| `impact_*`, `impact_tiles_*` | FilmmakersManual | https://freesound.org/s/522400/ | Mooses2k/SecretHistories |
-| `impact_*`, `impact_tiles_*` | rubberduck | https://opengameart.org/content/100-cc0-sfx-2 | RezAIT00/rezsfx |
-| `impact_*` | FilmmakersManual | https://freesound.org/s/522403/ | scottschiller/ArmorAlley |
-| `impact_*`, `impact_tiles_*`, `wall_concrete_crack` | FilmmakersManual | https://freesound.org/s/522402/ | scottschiller/ArmorAlley |
-| `impact_*`, `impact_tiles_*` | FilmmakersManual | https://freesound.org/s/522401/ | scottschiller/ArmorAlley |
-| `impact_metal_*` | FilmmakersManual | https://freesound.org/s/522506/ | scottschiller/ArmorAlley |
-| `impact_metal_*` | FilmmakersManual | https://freesound.org/s/522507/ | scottschiller/ArmorAlley |
+| `hit`, `hurt_*`, `impact_*`, `kill`, `wall_concrete_crack` | Kenney | https://kenney.nl/assets/impact-sounds | RezAIT00/rezsfx |
+| `impact_*`, `impact_metal_*`, `impact_tiles_*` | rubberduck | https://opengameart.org/content/100-cc0-sfx-2 | RezAIT00/rezsfx |
 | `impact_metal_*` | aust_paul | https://freesound.org/s/30932/ | jaher/shadow-six |
-| `impact_metal_*`, `impact_sheet_*` | FilmmakersManual | https://freesound.org/s/522508/ | scottschiller/ArmorAlley |
 | `impact_sand_*` | modusmogulus | https://freesound.org/s/789388/ | StarKnightt/counter-strike-in-browser |
 | `impact_water_*` | rubberduck | https://opengameart.org/content/40-cc0-water-splash-slime-sfx | RezAIT00/rezsfx |
 | `level_down`, `level_up`, `trap_gift` | frubu | https://freesound.org/s/161552/ | RezAIT00/rezsfx |
@@ -106,7 +99,17 @@ Pitch, strength and echo are changed, and some weapons are mixed from two record
 | `wall_sheet_*` | Johnnyfarmer | https://freesound.org/s/209772/ | RezAIT00/rezsfx |
 | `wall_wood_*` | TheLittleCrow | https://freesound.org/s/589866/ | jaher/shadow-six |
 
-Commits of the copies: https://github.com/AnthonE/Gates `907e281edcfcb2e96b323cdc3ef6cb7ecac309ba`, https://github.com/Leonxlnx/issen `20b3fdd4a235d4bf1df8492d7f7a745d119418c3`, https://github.com/Mazzega720/irineu-mod `1530ab96ae785b8cb952f77de42b8703aad2a247`, https://github.com/Mooses2k/SecretHistories `902ce1c2702b9a9b5f71524ec35b8a5ff468f9a7`, https://github.com/RezAIT00/rezsfx `2c8beb3a016d0521ad2eb37ee7902fe5ad49e1c9`, https://github.com/StarKnightt/counter-strike-in-browser `190a277555ff6a1b7112090fc0a2db3189006db8`, https://github.com/Warexpor/DarkwoodMP-YokWare `a25513f1f6c3066d9dd9c619cbce89d3bafeb94a`, https://github.com/birkmann/zugriff `4d0802ca1f826b073c0235d775681bbbca1e265f`, https://github.com/cyberced21/project-serotonin `bc4dfe6948d14d58c5412039369651883abd0a09`, https://github.com/frostburn/amortization2 `4f96af4fcdd4d290b208a3c980b50a312e4f0a78`, https://github.com/jaher/shadow-six `fe0c992fdecce75507e019b650de697e8011fb7a`, https://github.com/scottschiller/ArmorAlley `20ffcb8ff05218f79acc568e3d2d3ea45c52227f`, https://github.com/webdevcody/survive-the-night-fps `9e32eb4514c27d6e418718b9ef3b7fe13297ac0e`.
+Commits of the copies: https://github.com/AnthonE/Gates `907e281edcfcb2e96b323cdc3ef6cb7ecac309ba`, https://github.com/Leonxlnx/issen `20b3fdd4a235d4bf1df8492d7f7a745d119418c3`, https://github.com/Mazzega720/irineu-mod `1530ab96ae785b8cb952f77de42b8703aad2a247`, https://github.com/RezAIT00/rezsfx `2c8beb3a016d0521ad2eb37ee7902fe5ad49e1c9`, https://github.com/StarKnightt/counter-strike-in-browser `190a277555ff6a1b7112090fc0a2db3189006db8`, https://github.com/Warexpor/DarkwoodMP-YokWare `a25513f1f6c3066d9dd9c619cbce89d3bafeb94a`, https://github.com/birkmann/zugriff `4d0802ca1f826b073c0235d775681bbbca1e265f`, https://github.com/cyberced21/project-serotonin `bc4dfe6948d14d58c5412039369651883abd0a09`, https://github.com/frostburn/amortization2 `4f96af4fcdd4d290b208a3c980b50a312e4f0a78`, https://github.com/jaher/shadow-six `fe0c992fdecce75507e019b650de697e8011fb7a`, https://github.com/webdevcody/survive-the-night-fps `9e32eb4514c27d6e418718b9ef3b7fe13297ac0e`.
+
+## Breaking glass
+
+`glass_crack_*`, `glass_break_*`, `glass_car_*` and `glass_step_*` in `mods/base/assets/sounds/` are recordings of real glass from Freesound, all released as CC0 1.0. `tools/assets/sounds_glass.py` cuts them to length, sets their loudness and puts one recording for the burst and another for the landing together. The table in it says which recording is used where.
+
+| Recording | Author | Taken from |
+| --- | --- | --- |
+| [Breaking Glass Sounds](https://freesound.org/people/C_Rogers/packs/12990/), numbers 203368 to 203380 | C_Rogers | https://github.com/yGabrielT/MonoCromo, commit `7a8039b0ef32f4ce314add560f767cf427be8cc7`, with the licence file of Freesound |
+| [Glass Break](https://freesound.org/people/unfa/sounds/221528/) | unfa | https://github.com/Leonxlnx/issen, commit `20b3fdd4a235d4bf1df8492d7f7a745d119418c3`, `audio/CREDITS.md` |
+| [Glass Shattering and Falling](https://freesound.org/people/221Beimesche/sounds/336425/) | 221Beimesche | the same |
 
 ## Body of the figures
 
