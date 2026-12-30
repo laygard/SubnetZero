@@ -25,20 +25,25 @@ public sealed partial class WallBreaks : Node3D
     /// <summary>All holes that may be needed. Whoever asks first calculates it, usually the thread in the background.</summary>
     private readonly ConcurrentDictionary<(int Index, byte Stage, bool Forward), Lazy<HoleBuilder.Shape>> m_Shapes = [];
     private readonly List<Flight> m_Flights = [];
+    private readonly Remains?[] m_Remains;
+
+    /// <summary>Whether rubble stays on the ground. Otherwise it sinks into it soon. The hole itself stays in any case.</summary>
+    public bool Stays { get; set; } = true;
     private volatile bool m_Closed;
 
     /// <param name="map">Without any holes.</param>
     /// <param name="walls">Parts of the model, already with their materials.</param>
-    public WallBreaks(GameMap map, WallCutter.Parts walls, SurfaceMap surfaces, Func<string, Material> wall)
+    public WallBreaks(GameMap map, WallCutter.Parts walls, SurfaceMap surfaces, Func<string, Material> wall, Lazy<Color[]> bricks)
     {
         (m_Map, m_Walls) = (map, walls);
         int count = map.Breaches.Count;
+        m_Remains = new Remains?[count];
         (m_Holes, m_Shown, m_Away, m_Pushed) = (new MeshInstance3D?[count], new byte[count], new float[count], new bool[count]);
-        m_Materials = new HoleBuilder.Materials(wall(MaterialNames[0]), wall(MaterialNames[1]), wall(MaterialNames[2]), wall(MaterialNames[3]), wall(MaterialNames[4]));
+        m_Materials = new HoleBuilder.Materials(wall(MaterialNames[0]), wall(MaterialNames[1]), wall(MaterialNames[2]), wall(MaterialNames[3]), wall(MaterialNames[4]), bricks);
         for (int i = 0; i < count; i++)
         {
             WallCutter.Skin? skin = i < walls.Skins.Length ? walls.Skins[i] : null;
-            HoleBuilder.Paint? paint = skin is null ? null : new(wall(skin.Name), skin.Tint);
+            HoleBuilder.Paint? paint = skin is null ? null : new(wall(skin.Name), WorldSurface.IsPossible ? skin.Tint : skin.Tint.SrgbToLinear());
             foreach (byte stage in new byte[] { 1, 2 })
             {
                 foreach (bool forward in new[] { true, false })
@@ -67,7 +72,14 @@ public sealed partial class WallBreaks : Node3D
         });
     }
 
-    public override void _Process(double delta) => m_Flights.RemoveAll(flight => flight.Advance((float)delta));
+    public override void _Process(double delta)
+    {
+        m_Flights.RemoveAll(flight => flight.Advance((float)delta));
+        foreach (Remains? remains in m_Remains)
+        {
+            remains?.Advance((float)delta, Stays);
+        }
+    }
 
     public override void _ExitTree() => m_Closed = true;
 
@@ -99,6 +111,7 @@ public sealed partial class WallBreaks : Node3D
             changed.Add(i);
             m_Holes[i]?.QueueFree();
             m_Holes[i] = null;
+            m_Remains[i] = null;
             if (i < m_Walls.Rings.GetLength(0))
             {
                 m_Walls.Rings[i, 0].Visible = stage == 0;
@@ -110,7 +123,11 @@ public sealed partial class WallBreaks : Node3D
                 HoleBuilder.Shape shape = m_Shapes[(i, stage, m_Away[i] >= 0)].Value;
                 AddChild(m_Holes[i] = new MeshInstance3D { Mesh = HoleBuilder.ToMesh(shape.Parts), GIMode = GeometryInstance3D.GIModeEnum.Static });
                 var loose = new MeshInstance3D { Mesh = HoleBuilder.ToMesh(shape.Loose), GIMode = GeometryInstance3D.GIModeEnum.Static };
-                m_Holes[i]!.AddChild(loose);
+                var ground = new Node3D();
+                ground.AddChild(loose);
+                ground.AddChild(new MeshInstance3D { Mesh = HoleBuilder.ToMesh(shape.Rubble), GIMode = GeometryInstance3D.GIModeEnum.Static });
+                m_Holes[i]!.AddChild(ground);
+                m_Remains[i] = new Remains(ground, loose, m_Pushed[i]);
                 // Whoever joins later sees everything where it lies.
                 if (m_Pushed[i])
                 {
@@ -122,6 +139,32 @@ public sealed partial class WallBreaks : Node3D
         }
 
         return changed;
+    }
+
+    /// <summary>Everything that lies below a hole.</summary>
+    /// <param name="loose">Not visible as long as its pieces still fly.</param>
+    /// <param name="isNew">Otherwise it has been there for a while.</param>
+    private sealed class Remains(Node3D ground, Node3D loose, bool isNew)
+    {
+        /// <summary>As high as a heap with a large piece on it.</summary>
+        private const float Height = 0.5f;
+
+        private float m_Lying = isNew ? 0 : Leftovers.Seconds + Leftovers.SinkSeconds;
+
+        public void Advance(float seconds, bool stays)
+        {
+            if (stays)
+            {
+                m_Lying = 0;
+            }
+            else if (loose.Visible)
+            {
+                m_Lying += seconds;
+            }
+
+            ground.Visible = !Leftovers.IsGoneAt(m_Lying);
+            ground.Position = Vector3.Down * Height * Leftovers.SunkAt(m_Lying);
+        }
     }
 
     /// <summary>The larger pieces on their way from the wall to the ground.</summary>

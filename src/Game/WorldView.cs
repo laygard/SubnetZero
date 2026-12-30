@@ -54,6 +54,9 @@ public sealed partial class WorldView : Node3D
     private static readonly string[][] m_ImpactSounds = [.. Enum.GetValues<SurfaceKind>().Select(kind => kind == SurfaceKind.Concrete ? m_ConcreteSounds
         : [.. Enumerable.Range(1, 3).Select(take => $"base:assets/sounds/impact_{kind.ToString().ToLowerInvariant()}_{take}.ogg")])];
     private static readonly string[] m_SheetSounds = [.. Enumerable.Range(1, 3).Select(take => $"base:assets/sounds/impact_sheet_{take}.ogg")];
+
+    /// <summary>A plate that somebody holds against the shots: heavier than sheet metal, and it hardly rings.</summary>
+    private static readonly string[] m_ShieldSounds = [.. Enumerable.Range(1, 4).Select(take => $"base:assets/sounds/impact_shield_{take}.ogg")];
     private static readonly string[] m_FallSounds = ["base:assets/sounds/body_fall_1.ogg", "base:assets/sounds/body_fall_2.ogg", "base:assets/sounds/body_fall_3.ogg"];
     private static readonly string[] m_Screams = [.. Enumerable.Range(1, 6).Select(take => $"base:assets/sounds/scream_{take}.ogg")];
 
@@ -133,7 +136,7 @@ public sealed partial class WorldView : Node3D
     private double m_NextImpactSound;
 
     /// <summary>Every file that is played here, for automatic tests.</summary>
-    public static IEnumerable<string> Sounds => m_ImpactSounds.Concat(Enum.GetValues<StepKind>().SelectMany(kind => new[] { Footsteps.FilesOf(kind), Footsteps.LandingsOf(kind) })).Append(m_SheetSounds).Append(m_FallSounds).Append(m_Screams).Concat([m_GlassCrackSounds, m_GlassBreakSounds, m_CarGlassSounds, m_GlassStepSounds]).SelectMany(files => files).Concat(WaterSounds.Files)
+    public static IEnumerable<string> Sounds => m_ImpactSounds.Concat(Enum.GetValues<StepKind>().SelectMany(kind => new[] { Footsteps.FilesOf(kind), Footsteps.LandingsOf(kind) })).Append(m_SheetSounds).Append(m_ShieldSounds).Append(m_FallSounds).Append(m_Screams).Concat([m_GlassCrackSounds, m_GlassBreakSounds, m_CarGlassSounds, m_GlassStepSounds]).SelectMany(files => files).Concat(WaterSounds.Files)
         .Concat(m_BreakLooks.Values.SelectMany(look => BreakSounds(look.Sound)));
 
     /// <summary>Read all the time, so changes in the menu are seen at once.</summary>
@@ -213,7 +216,7 @@ public sealed partial class WorldView : Node3D
             yield return LoadStep.Next;
         }
 
-        var fixtures = new MapFixtures(map, assets);
+        var fixtures = new MapFixtures(map, assets, assets.Content.Decor);
         m_Map.AddChild(fixtures);
         m_Impacts.UseMap(map, model.Surfaces, assets.Content, assets.Water, fixtures);
         BuildFlood(map, assets, model.Surfaces);
@@ -259,7 +262,7 @@ public sealed partial class WorldView : Node3D
             yield return LoadStep.Next;
         }
 
-        m_Breaks = new WallBreaks(map, model.Walls, model.Surfaces, id => assets.Wall(map.LookOf(id), map.Light.Wet));
+        m_Breaks = new WallBreaks(map, model.Walls, model.Surfaces, id => assets.Wall(map.LookOf(id), map.Light.Wet), assets.BrickTones(map));
         m_Map.AddChild(m_Breaks);
         AddGlass(map, model);
         job.Finish(WeightOfModel);
@@ -749,6 +752,17 @@ public sealed partial class WorldView : Node3D
         }
     }
 
+    /// <summary>For the pictures of the automatic tour.</summary>
+    public void Bleed(Vector3 place, Vector3 direction)
+    {
+        for (int i = 0; i < 3; i++)
+        {
+            m_Impacts.ShowBlood(place, direction, 1, 3, Eye);
+        }
+
+        m_Impacts.ShowPool(place - (direction * 0.4f) + (Vector3.Down * 1.2f));
+    }
+
     /// <summary>For the pictures of the automatic tour: bullets that go through wood and end behind it.</summary>
     public void Pierce(Vector3 eye, Vector3 target, float behind)
     {
@@ -1211,6 +1225,7 @@ public sealed partial class WorldView : Node3D
     {
         m_Time += delta;
         UpdateViewLight((float)delta);
+        KeepLeftovers();
         for (int i = m_Temporary.Count - 1; i >= 0; i--)
         {
             (Node3D node, double left) = m_Temporary[i];
@@ -1223,6 +1238,21 @@ public sealed partial class WorldView : Node3D
             {
                 m_Temporary[i] = (node, left - delta);
             }
+        }
+    }
+
+    /// <summary>What may lie around on this screen. Also for the map that was built a moment ago.</summary>
+    private void KeepLeftovers()
+    {
+        m_Impacts.Keep(Settings.DebrisStays, Settings.MarksStay, Settings.BloodStays);
+        if (m_Breaks is not null)
+        {
+            m_Breaks.Stays = Settings.DebrisStays;
+        }
+
+        if (m_Glass is not null)
+        {
+            m_Glass.Stays = Settings.ShardsStay;
         }
     }
 

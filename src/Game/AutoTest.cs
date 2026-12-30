@@ -46,7 +46,7 @@ public sealed partial class AutoTest : Node
     private AutoTest(Main main, string role, string? screenshotFolder)
     {
         m_Role = role;
-        m_Tour = role is "tour" or "tactical" or "gungame" or "armory" or "fun" or "ttt" or "prophunt" or "hill" or "flag" or "effects" or "killcam" or "shield" or "grenades" or "walls" or "glass" || Tour.MapViews.ContainsKey(role) ? new Tour(main, isShort: Argument("--short") is not null, role) : null;
+        m_Tour = role is "tour" or "tactical" or "gungame" or "armory" or "fun" or "ttt" or "prophunt" or "hill" or "flag" or "effects" or "killcam" or "shield" or "grenades" or "walls" or "leftovers" or "glass" || Tour.MapViews.ContainsKey(role) ? new Tour(main, isShort: Argument("--short") is not null, role) : null;
         m_Main = main;
         m_Hosting = role == "host";
         m_ScreenshotFolder = screenshotFolder;

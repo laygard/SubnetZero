@@ -25,8 +25,12 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Begehbare Gebäude: Bau | Das Haus wird wie bisher geschlossen gebaut, danach schneiden `tools/assets/rooms.py` und `*_rooms.py` Türen und Raum heraus | Außen bleibt alles, wie es war, und ein neuer Raum braucht nur eine kurze Beschreibung. |
 | Begehbare Gebäude: Eingänge | Jeder Raum hat zwei Türen, meist auch ein Fenster | Niemand sitzt fest, und kein Raum ist eine sichere Festung. |
 | Begehbare Gebäude: Licht | Lampen stehen in der Map und leuchten am Tag auf jeder Grafikstufe gleich | Niemand soll wegen seiner Einstellung drinnen weniger sehen. |
+| Liegenbleibende Effekte | Hülsen, Trümmer, Scherben, Einschusslöcher und Blutflecken lassen sich einzeln abschalten, dann sind sie nur einige Sekunden zu sehen. Löcher in Wänden und Risse im Glas bleiben | Jeder stellt es für seinen Bildschirm ein. Was das Spiel verändert, muss für alle gleich sein. |
 | Durch Holz schießen | Kisten sind hohl, die Kugel verliert Schaden an zwei Brettern | Eine Kiste ist Sichtschutz, aber keine sichere Deckung. |
 | Schritte | Aufnahmen echter Stiefel, je Boden eigene, unabhängig von den Einschüssen (`steps` neben `surface`) | Pflaster, Asphalt und Kies brechen gleich, klingen aber verschieden. |
+| Kill-Cam: Entfernung und Restleben | Beides steht im Ausschnitt vom Server und gilt für den Moment des Schusses | Man sieht, wie knapp es war, und erfährt nichts über das Leben danach. |
+| Flagge: langer Gleichstand | Fällt 150 Sekunden kein Punkt, verteidigt kein Bot mehr, bis der nächste fällt | Seltener Unentschieden: in je 44 Bot-Spielen 5 statt 13. Mehr Punkte je Spiel fallen dadurch nicht. |
+| Schild: Klang | Vier Aufnahmen von schwerem Metall, tiefer gespielt als Blech | Man hört, dass der Schild gehalten hat, und verwechselt es nicht mit einem Treffer. |
 
 ## Phase 15: Version 0.13.0
 
@@ -88,6 +92,7 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Wasser | Ringe und Spritzer berechnet jeder Rechner selbst | Sie haben keinen Einfluss auf das Spiel. |
 | Oberflächen | Eigener Shader für Wände und Böden: feine Körnung aus der Nähe, Fugen mit Tiefe (hohe Grafik), Pfützen. Alte Grafikkarten behalten das einfache Material | Die Texturen bleiben klein, und trotzdem wird es aus der Nähe nicht unscharf. |
 | Oberflächen aus Fotos | Fotos von Poly Haven (CC0) in 2048 Pixeln als KTX2, auf die Durchschnittsfarbe der berechneten gebracht. Eine Map wählt sie mit `looks`, zuerst die Arena | Wunsch des Besitzers: realistischer. Die Map-Modelle bleiben unverändert und klein, und niemand sieht durch andere Farben mehr oder weniger. Komprimiert brauchen sie im Grafikspeicher nicht mehr als die halb so großen JPG. |
+| Fahrzeuge hinter der Grenze | Liste `scenery` in der Map-Datei mit den Modellen aus `vehicles.py`, ohne Kollision | Dieselben Modelle wie auf dem Spielfeld statt einfacher Kästen, und die Map-Dateien bleiben unter 18 MB. Die Scheiben dort bleiben ganz |
 | Licht | Kräftigere Sonne, ruhiger Schatten, geglättete Kanten, etwas Schärfe | Wunsch des Besitzers: näher an großen Produktionen. Die Helligkeit in der Bildmitte bleibt, niemand sieht durch die Grafikstufe mehr oder weniger. |
 | Hühner | Laufen im Fischerdorf herum und flüchten bei Schüssen im Umkreis von 8 m. Sie halten keine Kugeln auf und sterben nicht. Der Host kann sie abschalten | Sie sollen lebendig wirken, aber keinen Kampf entscheiden. |
 | Menüs | Reiter und Regler, die Erklärung steht immer an derselben Stelle. Ziffern gehen weiter | Lesbar für Neue, schnell für Geübte. |

@@ -9,7 +9,7 @@ namespace SubnetZero.Game;
 
 /// <summary>
 /// All glass of a map that can break. Whole sheets are drawn together at once. A sheet with cracks or an empty frame is a small
-/// mesh of its own, and its shards are one more, which stay on the ground until the next round.
+/// mesh of its own, and its shards are one more, which stay on the ground until the next round or only for a moment.
 /// </summary>
 public sealed partial class GlassPanes : Node3D
 {
@@ -19,11 +19,14 @@ public sealed partial class GlassPanes : Node3D
     private const int MaxHeaps = 60;
     private const int MaxShards = 170;
     private const float ShardLength = 0.21f;
-    private const float RoomWidth = 4.4f;
-    private const float RoomHeight = 3.2f;
+    internal const float RoomWidth = 4.4f;
+    internal const float RoomHeight = 3.2f;
 
     /// <summary>Nobody sees single shards from farther away.</summary>
     private const float HeapDistance = 55;
+
+    /// <summary>Shards lie flat, so this hides all of them.</summary>
+    private const float SinkDepth = 0.05f;
 
     /// <summary>Finds where something comes to rest that flies in a direction and falls, or null.</summary>
     /// <param name="out">The way out of a wall that it may start in, no longer than it can be deep.</param>
@@ -51,7 +54,13 @@ public sealed partial class GlassPanes : Node3D
         public readonly Vector3 Middle = middle;
         public readonly float Seconds = seconds;
         public float Age;
+
+        /// <summary>Seconds on the ground, counted only while shards have to leave.</summary>
+        public float Lying;
     }
+
+    /// <summary>Whether shards stay on the ground. Otherwise they sink into it soon, also those that lie there already.</summary>
+    public bool Stays { get; set; } = true;
 
     public GlassPanes(IReadOnlyList<MapPane> panes, GlassCutter.Paint[] paints, Ground ground)
     {
@@ -66,7 +75,7 @@ public sealed partial class GlassPanes : Node3D
             {
                 TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
                 UseColors = true,
-                Mesh = new QuadMesh { Size = Vector2.One * 2, Material = group.Key },
+                Mesh = new QuadMesh { Size = Vector2.One * 2, Material = GlassMaterials.SheetOf(group.Key.ResourceName, false) ?? group.Key },
                 InstanceCount = group.Count(),
             };
             int number = 0;
@@ -197,7 +206,31 @@ public sealed partial class GlassPanes : Node3D
                 heap.Age = FixedAge ?? (heap.Age + (float)delta);
                 heap.Material.SetShaderParameter("age", heap.Age > heap.Seconds ? 100 : heap.Age);
             }
+            else if (!Stays)
+            {
+                heap.Lying += (float)delta;
+                heap.Node.Position = Vector3.Down * SinkDepth * Leftovers.SunkAt(heap.Lying);
+            }
+            else if (heap.Lying > 0)
+            {
+                (heap.Lying, heap.Node.Position) = (0, Vector3.Zero);
+            }
         }
+
+        if (m_Heaps.Exists(heap => Leftovers.IsGoneAt(heap.Lying)))
+        {
+            RemoveSunk();
+        }
+    }
+
+    private void RemoveSunk()
+    {
+        foreach (Heap heap in m_Heaps.Where(heap => Leftovers.IsGoneAt(heap.Lying)))
+        {
+            heap.Node.QueueFree();
+        }
+
+        m_Heaps.RemoveAll(heap => Leftovers.IsGoneAt(heap.Lying));
     }
 
     /// <summary>One tiny window in all states, so that the graphics card knows everything before the first shot.</summary>
@@ -208,7 +241,7 @@ public sealed partial class GlassPanes : Node3D
         ShaderMaterial shards = GlassMaterials.CreateShards();
         shards.SetShaderParameter("age", 0);
         var result = new Node3D { Scale = Vector3.One * 0.002f };
-        ArrayMesh[] meshes = [GlassShapes.Cracked([hit], m_Paints.FirstOrDefault(paint => paint.Material is not null)?.Material, Colors.White), GlassShapes.Broken(pane, hit, RoomOf(pane, null)),
+        ArrayMesh[] meshes = [.. m_Paints.Select(paint => paint.Material).OfType<Material>().Distinct().Select(material => GlassShapes.Cracked(pane, [hit], material, Colors.White, RoomOf(pane, material.ResourceName))), GlassShapes.Broken(pane, hit, RoomOf(pane, null)),
             GlassShapes.Flying([new(Vector3.Zero, [new(0, 0), new(1, 0), new(0, 1)], Vector3.Zero, 0, 1, Vector3.Up, 0)], Basis.Identity, shards)];
         foreach (ArrayMesh mesh in meshes)
         {
@@ -247,7 +280,7 @@ public sealed partial class GlassPanes : Node3D
         List<GlassFracture> hits = m_Hits[index]!;
         AddChild(m_Damaged[index] = new MeshInstance3D
         {
-            Mesh = stage == PaneStage.Cracked ? GlassShapes.Cracked(hits, paint.Material, paint.Tint) : GlassShapes.Broken(pane, hits[0], pane.IsClear ? null : RoomOf(pane, paint.Material?.ResourceName)),
+            Mesh = stage == PaneStage.Cracked ? GlassShapes.Cracked(pane, hits, paint.Material, paint.Tint, RoomOf(pane, paint.Material?.ResourceName)) : GlassShapes.Broken(pane, hits[0], pane.IsClear ? null : RoomOf(pane, paint.Material?.ResourceName)),
             Transform = PlaceOf(pane),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         });
@@ -256,13 +289,19 @@ public sealed partial class GlassPanes : Node3D
     /// <summary>Windows next to each other show the same room.</summary>
     private static (Vector4 Walls, Vector4 Look) RoomOf(MapPane pane, string? material)
     {
+        if (material == PaneFinder.Daylight)
+        {
+            // Only as deep as the brick was. One sees its edges and the sky.
+            return (new Vector4(-pane.HalfSize.X, -pane.HalfSize.Y, pane.HalfSize.X, pane.HalfSize.Y), new Vector4(0.12f, 0, 1, 2));
+        }
+
         float along = System.Numerics.Vector3.Dot(pane.Center, System.Numerics.Vector3.Normalize(pane.Right)), height = pane.Center.Y;
         float column = MathF.Floor(along / RoomWidth), row = MathF.Floor(height / RoomHeight);
         float left = (column * RoomWidth) - along, low = (row * RoomHeight) - height;
         float luck = ((((int)column * 73) + ((int)row * 151) + ((int)MathF.Round(pane.Normal.X * 2) * 17)) & 63) / 63f;
         const float room = 0.08f;
         return (new Vector4(MathF.Min(left, -pane.HalfSize.X - room), MathF.Min(low, -pane.HalfSize.Y - room), MathF.Max(left + RoomWidth, pane.HalfSize.X + room), MathF.Max(low + RoomHeight, pane.HalfSize.Y + room)),
-            new Vector4(3 + (luck * 1.5f), luck, 0.8f, material switch { PaneFinder.Lit => 1, PaneFinder.Daylight => 2, _ => 0 }));
+            new Vector4(3 + (luck * 1.5f), luck, 0.8f, material switch { PaneFinder.Lit => 1, _ => 0 }));
     }
 
     /// <summary>Nobody can count the shards across the street.</summary>

@@ -8,6 +8,7 @@ import json
 from vehicle_kit import *  # noqa: F403
 from vehicle_compact import compact
 from vehicle_forklift import forklift
+from vehicle_lorry import lorry
 from vehicle_moped import moped
 from vehicle_pickup import pickup
 from vehicle_tractor import tractor
@@ -17,7 +18,7 @@ from vehicle_wreck import wreck
 
 # What is behind the material: decides about holes, sparks and sound. Each of them is one surface of the model.
 # The paint stays apart, so that the game can give it another colour.
-KINDS = {"paint": "paint", "rim": "metal", "alloy": "metal", "block": "metal", "rusty": "metal", "cream": "metal", "cast": "metal", "dark_paint": "metal", "planks_x": "wood", "planks_z": "wood", "under": "metal", "steel": "metal", "chrome": "metal", "mirror": "metal", "reflector": "metal", "planks": "wood",
+KINDS = {"paint": "paint", "rim": "metal", "alloy": "metal", "block": "metal", "rusty": "metal", "cream": "metal", "trim": "wood", "cast": "metal", "dark_paint": "metal", "planks_x": "wood", "planks_z": "wood", "under": "metal", "steel": "metal", "chrome": "metal", "mirror": "metal", "reflector": "metal", "planks": "wood",
          "rubber": "rubber", "tyre": "rubber"}
 
 
@@ -50,6 +51,14 @@ VEHICLES = {
         ("sheet", -1.06, 1.06, -3.07, -3.01, 1.03, 1.44), ("sheet", -1.06, 1.06, 1.21, 1.27, 1.03, 1.64), ("sheet", 0.48, 0.93, -0.23, 0.73, 0.44, 0.82), ("sheet", -0.91, -0.49, 0.46, 0.98, 0.48, 0.82),
         ("block", -0.92, 0.02, -2.80, 0.94, 1.03, 1.24), ("block", -0.44, 0.44, -3.05, 1.42, 0.58, 0.78),
         ("block", -0.36, 0.36, 1.62, 2.90, 0.45, 1.22), *wheels(2.05, -1.45, 0.40, 1.01, 0.215)[:2], *wheels(2.05, -1.45, 0.40, 1.06, 0.44)[2:]]),
+    # A load of bales and crates below the canvas stops bullets, as the old model did.
+    # Bumper and wings are too high for a jump, so nobody gets onto the canvas.
+    "lorry": (lorry, "vehicle.lorry", "#4f7f88", [
+        ("sheet", -1.01, 1.01, 0.77, 2.02, 0.76, 1.52), ("glass", -0.97, 0.97, 0.80, 1.96, 1.52, 2.46), ("sheet", -0.60, 0.60, 2.02, 3.10, 0.80, 1.46),
+        ("sheet", 0.52, 1.04, 1.88, 3.14, 0.92, 1.15), ("sheet", -1.04, -0.52, 1.88, 3.14, 0.92, 1.15), ("sheet", -1.04, 1.04, 2.98, 3.26, 0.47, 1.15),
+        ("sheet", -1.10, 1.10, -3.24, 0.63, 1.02, 2.48), ("block", -1.02, 1.02, -3.16, 0.56, 1.13, 2.40), ("block", -0.44, 0.44, -3.10, 1.90, 0.62, 0.86),
+        ("block", 0.66, 1.06, -0.60, 0.42, 0.43, 0.89), ("block", -1.06, -0.66, -0.60, 0.42, 0.43, 0.89), ("sheet", 0.78, 1.02, -2.94, -2.42, 0.70, 0.90), ("sheet", -1.02, -0.78, -2.94, -2.42, 0.70, 0.90),
+        ("block", -0.35, 0.35, 1.90, 3.00, 0.55, 1.30), *wheels(2.40, -1.55, 0.47, 0.9925, 0.225)[:2], *wheels(2.40, -1.55, 0.47, 1.0425, 0.46)[2:]]),
     "forklift": (forklift, "vehicle.forklift", "#c8922a", [
         ("block", -0.565, 0.565, -1.79, -0.94, 0.27, 1.03), ("sheet", -0.53, 0.53, -0.94, -0.22, 0.27, 1.0), ("block", -0.36, 0.36, -0.94, -0.28, 0.27, 0.95),
         ("sheet", -0.23, 0.23, -0.87, -0.34, 1.0, 1.50), ("sheet", -0.47, 0.47, 0.35, 0.51, 0.40, 1.08), ("sheet", -0.49, 0.49, -1.11, 0.20, 2.06, 2.12),

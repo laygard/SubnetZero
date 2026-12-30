@@ -140,6 +140,13 @@ public sealed partial class GameSession : Node3D
 
     public void Demolish(Vector3 eye, Vector3 target) => m_World.Demolish(eye, target);
 
+    /// <summary>Also only for the tour: much blood on a wall and a magazine full of cases in front of it.</summary>
+    public void Bleed(Vector3 place, Vector3 direction)
+    {
+        m_World.Bleed(place, direction);
+        m_Loose.Pour(CaseKind.Rifle, 30, place - (direction * 0.6f), -direction);
+    }
+
     /// <summary>Also only for the tour: somebody steps into water.</summary>
     public void Wade(Vector3 place) => m_World.Wade(place);
 

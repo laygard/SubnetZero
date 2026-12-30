@@ -1,3 +1,4 @@
+using System;
 using Godot;
 
 namespace SubnetZero.Game;
@@ -7,13 +8,14 @@ public sealed partial class HudKillCam : HudPart
 {
     private const float Bar = 64;
     private const float PlateWidth = 620;
-    private const float PlateHeight = 86;
+    private const float PlateHeight = 112;
     private const float PlateTop = 214;
 
     private readonly WeaponIcons m_Icons;
     private readonly Label m_Title;
     private readonly Label m_Killer;
     private readonly Label m_Details;
+    private readonly Label m_Facts;
     private readonly Label m_Skip;
     private KillCamState m_State;
     private Texture2D? m_Picture;
@@ -26,6 +28,7 @@ public sealed partial class HudKillCam : HudPart
         m_Title = Text(30, HudTheme.Text);
         m_Killer = Text(30, Colors.White);
         m_Details = Text(18, HudTheme.Dim);
+        m_Facts = Text(18, HudTheme.Text);
         m_Skip = Text(18, HudTheme.Text);
         m_Skip.HorizontalAlignment = HorizontalAlignment.Right;
         TextureFilter = TextureFilterEnum.LinearWithMipmaps;
@@ -40,6 +43,8 @@ public sealed partial class HudKillCam : HudPart
         string weapon = state.Weapon is null ? "" : Loca.Text(state.Weapon.NameKey);
         string how = state.Headshot ? Loca.Text("killcam.headshot", weapon) : weapon;
         m_Details.Text = !state.Final ? how : Loca.Text("killcam.victim", state.Victim) + (how.Length > 0 ? $"  –  {how}" : "");
+        string far = Loca.Text("killcam.distance", MathF.Max(1, MathF.Round(state.Distance)));
+        m_Facts.Text = state.Health > 0 ? $"{far}   {Loca.Text("killcam.health", state.Health)}" : far;
         m_Skip.Text = Loca.Text("killcam.skip");
         QueueRedraw();
     }
@@ -54,6 +59,7 @@ public sealed partial class HudKillCam : HudPart
         Rect2 plate = PlateIn(size);
         m_Killer.Position = plate.Position + new Vector2(22, 10);
         m_Details.Position = plate.Position + new Vector2(22, 50);
+        m_Facts.Position = plate.Position + new Vector2(22, 76);
     }
 
     public override void _Draw()

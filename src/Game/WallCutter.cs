@@ -20,6 +20,11 @@ public static class WallCutter
     /// <summary>Paint, plinths and pipes on the wall fall together with it.</summary>
     public const float Margin = 0.09f;
 
+    /// <summary>Beams that carry a ceiling hang further down. Nobody could fall past them.</summary>
+    private const float BeamMargin = 0.16f;
+
+    private static float DepthOf(Breach breach) => breach.HalfDepth + (breach.IsCeiling ? BeamMargin : Margin);
+
     /// <summary>One corner of a triangle, in the space of the map.</summary>
     internal readonly record struct Corner(Vector3 Place, Vector3 Normal, Vector4 Tangent, Color Color, Vector2 Uv)
     {
@@ -45,6 +50,23 @@ public static class WallCutter
     /// <summary>The lines to cut along for every breakable wall, from the smallest to the largest. Ring 0 is inside of the first one.</summary>
     internal static List<(Breach Breach, WallLine[] Lines, Godot.Aabb Bounds)> LinesOf(GameMap map) =>
         [.. map.Breaches.Select(breach => (breach, (WallLine[])[HoleBuilder.EdgeOf(breach, BreachStage.Cracked), HoleBuilder.EdgeOf(breach, BreachStage.Open)])).Select(entry => (entry.breach, entry.Item2, BoundsOf(entry.breach, entry.Item2)))];
+
+    /// <summary>
+    /// The same lines, but down into the ground. The foot of a wall is cut along them, otherwise a few millimeters of it would
+    /// stay in the way and throw a shadow. The ground itself is cut along the other ones and stays whole.
+    /// </summary>
+    private static WallLine[] IntoGround(Breach breach, WallLine[] lines)
+    {
+        const float deeper = 0.05f;
+        float ground = -breach.HalfSize.Y + HoleBuilder.Floor + 0.001f;
+        return breach.IsCeiling ? lines : [.. lines.Select(line => line with { Points = Array.ConvertAll(line.Points, point => point.Y < ground ? point + new Vector2(0, -deeper) : point) })];
+    }
+
+    private static bool IsUpright(List<Corner> polygon)
+    {
+        Vector3 normal = (polygon[1].Place - polygon[0].Place).Cross(polygon[2].Place - polygon[0].Place);
+        return Mathf.Abs(normal.Y) < 0.5f * normal.Length();
+    }
 
     /// <summary>Puts what was cut out back into the model, as parts of its own.</summary>
     /// <param name="isPaint">Whether a material belongs to walls. Signs and dirt do not.</param>
@@ -87,7 +109,7 @@ public static class WallCutter
 
     private static Godot.Aabb BoundsOf(Breach breach, WallLine[] lines)
     {
-        float depth = breach.HalfDepth + Margin;
+        float depth = DepthOf(breach);
         var result = new Godot.Aabb(ToMap(breach, lines[^1].Points[0], -depth), Vector3.Zero);
         foreach (Vector2 point in lines[^1].Points)
         {
@@ -134,6 +156,7 @@ public static class WallCutter
         Variant list = arrays[(int)Mesh.ArrayType.Index];
         int[] order = list.VariantType == Variant.Type.PackedInt32Array ? list.AsInt32Array() : [.. Enumerable.Range(0, points.Length)];
         Vector3[] placed = Array.ConvertAll(points, point => place * point);
+        WallLine[][] deep = [.. near.Select(entry => IntoGround(entry.Breach, entry.Lines))];
         (Vector3 Start, Vector3 End)[] bounds = [.. near.Select(entry => (entry.Bounds.Position, entry.Bounds.End))];
         List<int> kept = new(order.Length);
         List<Corner> added = [];
@@ -163,7 +186,7 @@ public static class WallCutter
                 List<List<Corner>> outside = [];
                 foreach (List<Corner> polygon in open)
                 {
-                    touched |= Split(breach, lines, polygon, outside, (ring, inside) => Collect(breach, ring, inside));
+                    touched |= Split(breach, IsUpright(polygon) ? deep[hit] : lines, polygon, outside, (ring, inside) => Collect(breach, ring, inside));
                 }
 
                 open = outside;
@@ -269,7 +292,7 @@ public static class WallCutter
     /// <summary>Divides a polygon into what is outside of the hole and the rings inside of it. Returns false if nothing is inside.</summary>
     private static bool Split(Breach breach, WallLine[] lines, List<Corner> polygon, List<List<Corner>> outside, Action<int, List<Corner>> inside)
     {
-        float depth = breach.HalfDepth + Margin;
+        float depth = DepthOf(breach);
         List<List<Corner>> rest = [];
         List<Corner> between = polygon;
         foreach (float side in new[] { -1f, 1f })

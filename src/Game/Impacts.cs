@@ -139,6 +139,28 @@ public sealed partial class Impacts : Node3D
         Clear();
     }
 
+    /// <summary>What stays where it fell or hit, as the player wants it. May be called all the time.</summary>
+    public void Keep(bool debris, bool marks, bool blood)
+    {
+        m_Chunks.Stays = debris;
+        m_Soot.Stays = marks;
+        m_Pools.Stays = blood;
+        foreach (MarkLayer layer in m_Holes.Values)
+        {
+            layer.Stays = marks;
+        }
+
+        foreach (MarkLayer layer in m_Breaks.Values)
+        {
+            layer.Stays = marks;
+        }
+
+        foreach (MarkLayer layer in m_Splashes)
+        {
+            layer.Stays = blood;
+        }
+    }
+
     /// <summary>The windows of the map.</summary>
     public GlassPanes? Glass { get; set; }
 
@@ -269,7 +291,7 @@ public sealed partial class Impacts : Node3D
             m_Ring.Play(middle + (Vector3.Down * 0.5f), -direction);
         }
 
-        Litter(middle + (direction * 0.5f), 1.4f, open ? 14 : 5, kind == SurfaceKind.Wood ? new Vector3(0.03f, 0.02f, 0.2f) : Vector3.One * 0.07f, color);
+        Litter(middle + (direction * 0.5f), 1.4f, open ? 14 : 5, kind == SurfaceKind.Wood ? new Vector3(0.03f, 0.02f, 0.2f) : Vector3.One * 0.07f, color * 0.72f);
     }
 
     public void Clear()

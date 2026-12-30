@@ -8,6 +8,7 @@ exactly the box that the prop has for bullets and players, so nothing changes bu
 Every model of Poly Haven lies in a folder of its own name, as glTF with pictures of 1k. The scans have far more triangles than
 a small thing on the ground may cost, so they are reduced. The pictures of plants get the transparency that comes as a file of
 its own. The result has one node per variant, with the origin on the ground in the middle.
+The covered car needs its pictures of 2k, renamed to 1k.
 """
 import math
 import os
@@ -15,6 +16,7 @@ import sys
 import tempfile
 
 import bpy
+import bmesh  # only there after bpy
 import numpy
 from mathutils import Matrix
 from PIL import Image
@@ -26,6 +28,7 @@ OBJECTS = {
     "nettle_plant": ("weed_nettle", 500, 512, True, ("medium_a", "medium_b", "tall_a", "tall_b"), (1.05, 1.1, 1)),
     "utility_box_01": ("utility_box", 2200, 1024, False, None, None),
     "concrete_road_barrier": ("road_barrier", 1800, 1024, False, None, None),
+    "covered_car": ("covered_car", 13000, 2048, False, None, None),
 }
 
 # Name in the game: (model, parts or None for all, triangles, size of the pictures, width, height and depth of the prop, axis of a quarter turn, how many on top of each other)
@@ -34,6 +37,7 @@ PROPS = {
     "carton": ("cardboard_box_01", None, 2600, 1024, (0.48, 0.34, 0.36), "Z", 1),
     "basket": ("wicker_basket_02", ("wicker_basket_02_base",), 3000, 1024, (0.5, 0.42, 0.5), None, 1),
     "canister": ("metal_jerrycan_green", None, 2600, 1024, (0.36, 0.48, 0.2), None, 1),
+    "toolbox": ("metal_toolbox", ("metal_toolbox", "metal_toolbox_lid", "metal_toolbox_handle", "metal_toolbox_handle_latch_l", "metal_toolbox_handle_latch_r"), 2400, 1024, (0.5, 0.26, 0.24), None, 1),
     "tires": ("old_tyre", None, 1100, 1024, (0.68, 0.66, 0.68), "X", 4),
 }
 
@@ -63,7 +67,8 @@ def picture(path, size, alpha=None, tint=(1, 1, 1)):
     return Image.fromarray(numpy.dstack([result.clip(0, 255), weight[..., 0] * 255]).astype("uint8"), "RGBA")
 
 
-def material(source, name, size, plant, tint, folder):
+def material(source, name, size, plant, tint, folder, part=""):
+    """part: end of the names of the pictures, for models with more than one set of them."""
     def load(kind, file, data):
         image = bpy.data.images.load(file)
         image.colorspace_settings.name = "Non-Color" if data else "sRGB"
@@ -72,7 +77,7 @@ def material(source, name, size, plant, tint, folder):
         node.label = kind
         return node
 
-    textures = os.path.join(source, "textures", os.path.basename(source))
+    textures = os.path.join(source, "textures", os.path.basename(source) + part)
     made = bpy.data.materials.new("weeds" if plant else name)
     made.use_nodes = True
     links, shader = made.node_tree.links, made.node_tree.nodes["Principled BSDF"]
@@ -85,7 +90,11 @@ def material(source, name, size, plant, tint, folder):
         links.new(color.outputs["Alpha"], shader.inputs["Alpha"])
         return made
     for kind, data in (("diff", False), ("nor_gl", True), ("arm", True)):
-        picture(f"{textures}_{kind}_1k.jpg", size).save(f"{base}_{kind}.jpg", quality=90)
+        if kind == "arm" and not os.path.exists(f"{textures}_arm_1k.jpg"):
+            rough = picture(f"{textures}_rough_1k.jpg", size).convert("L")
+            Image.merge("RGB", (Image.new("L", rough.size, 255), rough, Image.new("L", rough.size, 0))).save(f"{base}_arm.jpg", quality=90)
+        else:
+            picture(f"{textures}_{kind}_1k.jpg", size).save(f"{base}_{kind}.jpg", quality=90)
     links.new(load("color", f"{base}_diff.jpg", False).outputs["Color"], shader.inputs["Base Color"])
     split = made.node_tree.nodes.new("ShaderNodeSeparateColor")
     links.new(load("orm", f"{base}_arm.jpg", True).outputs["Color"], split.inputs["Color"])
@@ -108,6 +117,15 @@ def convert(source, out, name, triangles, size, plant, variants, tint):
         for part in parts:
             if part not in kept:
                 bpy.data.objects.remove(part)
+        if name == "covered_car":
+            # Car and wheels are one thing, and each part stays where it is.
+            bpy.ops.object.select_all(action="DESELECT")
+            for part in kept:
+                part.select_set(True)
+            bpy.context.view_layer.objects.active = kept[0]
+            bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+            bpy.ops.object.join()
+            kept = kept[:1]
         for index, part in enumerate(kept):
             part.location = (0, 0, 0)
             part.name = part.data.name = f"{name}_{index + 1}"
@@ -131,6 +149,10 @@ def convert_prop(source, out, name, original, parts, triangles, size, box, turn,
     with tempfile.TemporaryDirectory() as folder:
         made = material(source, name, size, False, None, folder)
         meshes = [thing for thing in bpy.data.objects if thing.type == "MESH" and (parts is None or thing.name in parts)]
+        for mesh in meshes:
+            if mesh.name.endswith("_lid"):
+                # Scanned open
+                mesh.rotation_mode, mesh.rotation_quaternion = "QUATERNION", (1, 0, 0, 0)
         bpy.ops.object.select_all(action="DESELECT")
         for mesh in meshes:
             mesh.select_set(True)
@@ -228,6 +250,68 @@ def flower_pot(source, out):
         bpy.ops.export_scene.gltf(filepath=os.path.join(out, "flower_pot.glb"), export_format="GLB", export_yup=True, export_tangents=True, export_animations=False, use_selection=True)
 
 
+def single(thing):
+    """Takes the second of two leaves away that lie back to back. The game draws leaves from both sides."""
+    mesh = bmesh.new()
+    mesh.from_mesh(thing.data)
+    seen, kept = set(), []
+    for first in list(mesh.verts):
+        if first in seen:
+            continue
+        seen.add(first)
+        island = [first]
+        for vertex in island:
+            for edge in vertex.link_edges:
+                other = edge.other_vert(vertex)
+                if other not in seen:
+                    seen.add(other)
+                    island.append(other)
+        middle = numpy.mean([vertex.co for vertex in island], 0)
+        if any(numpy.linalg.norm(middle - other) < 0.004 for other in kept):
+            bmesh.ops.delete(mesh, geom=island, context="VERTS")
+        else:
+            kept.append(middle)
+    print("leaves", len(kept))
+    mesh.to_mesh(thing.data)
+    mesh.free()
+
+
+def plant(source, out):
+    """A geranium in a clay pot with a foot, in the box of the prop plant: 0.5 m wide and 1.05 m high."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    name = "potted_plant_01"
+    source = os.path.join(source, name)
+    bpy.ops.import_scene.gltf(filepath=os.path.join(source, f"{name}_1k.gltf"))
+    with tempfile.TemporaryDirectory() as folder:
+        clay = material(source, "pot", 1024, False, None, folder, "_pot")
+        leaves = material(source, "leaves", 1024, True, (1, 1, 1), folder, "_leaves")
+        whole = None
+        bpy.ops.object.select_all(action="DESELECT")
+        for part, triangles in (("pot", 1100), ("pebbles", 700), ("stem", 1000), ("leaves", 5200)):
+            thing = bpy.data.objects[f"{name}_{part}"]
+            if part == "leaves":
+                single(thing)
+            bpy.context.view_layer.objects.active = thing
+            fewer = thing.modifiers.new("fewer", "DECIMATE")
+            fewer.ratio = triangles / sum(len(face.vertices) - 2 for face in thing.data.polygons)
+            fewer.use_collapse_triangulate = True
+            bpy.ops.object.modifier_apply(modifier="fewer")
+            thing.data.materials.clear()
+            thing.data.materials.append(leaves if part == "leaves" else clay)
+            thing.select_set(True)
+            whole = whole or thing
+        bpy.context.view_layer.objects.active = whole
+        bpy.ops.object.join()
+        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+        corners = numpy.array([vertex.co for vertex in whole.data.vertices])
+        low, high = corners.min(0), corners.max(0)
+        scale = numpy.array((0.5, 0.5, 1.05)) / (high - low)
+        print("plant", len(whole.data.polygons), "stretched", (scale / scale.mean()).round(2))
+        whole.data.transform(Matrix.Diagonal((*scale, 1)) @ Matrix.Translation((-(low[0] + high[0]) / 2, -(low[1] + high[1]) / 2, -low[2])))
+        whole.name = whole.data.name = "plant"
+        bpy.ops.export_scene.gltf(filepath=os.path.join(out, "plant.glb"), export_format="GLB", export_yup=True, export_tangents=True, export_animations=False, use_selection=True)
+
+
 def main():
     source, out = os.path.abspath(sys.argv[1]), sys.argv[2]
     wanted = sys.argv[3:]
@@ -239,6 +323,8 @@ def main():
             convert_prop(source, os.path.join(out, "props"), name, *values)
     if not wanted or "flower_pot" in wanted:
         flower_pot(source, os.path.join(out, "props"))
+    if not wanted or "plant" in wanted:
+        plant(source, os.path.join(out, "props"))
 
 
 main()

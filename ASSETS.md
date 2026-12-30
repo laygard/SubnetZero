@@ -13,7 +13,7 @@ Source and license of every file that is not code.
 | `mods/fun/assets/**` | SubnetZero | made for this project with `tools/assets` | CC0 |
 | `mods/examples/*/assets/**`, `mods/examples/example_map/maps/*.json` | SubnetZero | made for this project with `tools/assets` | CC0 |
 
-Models, textures and animations come from the scripts in `tools/assets` (Blender and Python), no external sources were used, except for the photographed surfaces, the sky and the small scanned things from Poly Haven, the bodies and the movement of the figures, the shots of the firearms, the steps, the breaking glass and most other sounds, see below. This includes the maps `power_plant.glb`, `freibad.glb`, `karawanserei.glb`, `fischerdorf.glb`, `wadi.glb`, `pegelturm.glb`, `borgo.glb` and `freight_yard.glb` with their signs, markings and leaves (scripts of the same names, `decals.py`, `scars.py`): the layouts are own designs, all symbols are generic and drawn by the script, no font is used. The two patches on the clothes of the figures (a fox and a tower) are own inventions as well, drawn by `emblems.py`. The chickens come from `props_animals.py`. Special weapons, what falls out of weapons, blows with the shield and the sounds of the mod "fun" are calculated, by `tools/assets/weapon_sounds.py`, `sounds_shield.py` and `sounds.py`. These contain no recordings. Fonts of the menus come from the operating system.
+Models, textures and animations come from the scripts in `tools/assets` (Blender and Python), no external sources were used, except for the photographed surfaces, the sky and the small scanned things from Poly Haven, the bodies and the movement of the figures, the shots of the firearms, the steps, the breaking glass and most other sounds, see below. This includes the maps `power_plant.glb`, `freibad.glb`, `karawanserei.glb`, `fischerdorf.glb`, `wadi.glb`, `pegelturm.glb`, `borgo.glb` and `freight_yard.glb` with their signs, markings and leaves (scripts of the same names, `decals.py`, `scars.py`): the layouts are own designs, all symbols are generic and drawn by the script, no font is used. The two patches on the clothes of the figures (a fox and a tower) are own inventions as well, drawn by `emblems.py`. The chickens come from `props_animals.py`. Special weapons, what falls out of weapons and the sounds of the mod "fun" are calculated, by `tools/assets/weapon_sounds.py` and `sounds.py`. These contain no recordings. Fonts of the menus come from the operating system.
 
 ## Photographed surfaces, plants and things
 
@@ -27,7 +27,7 @@ All from [Poly Haven](https://polyhaven.com), CC0 ([license](https://polyhaven.c
 | `mods/base/assets/textures/road_*` | [AsphaltDamageSet001](https://ambientcg.com/a/AsphaltDamageSet001) from ambientCG, CC0 ([license](https://docs.ambientcg.com/license/)) | `photo_overlays.py` |
 | `mods/base/assets/textures/sky_clouds.ktx2` | [kloofendal_48d_partly_cloudy_puresky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) | `photo_sky.py` |
 | `mods/base/assets/details/*.glb` | [shrub_03](https://polyhaven.com/a/shrub_03), [dandelion_01](https://polyhaven.com/a/dandelion_01), [nettle_plant](https://polyhaven.com/a/nettle_plant), [utility_box_01](https://polyhaven.com/a/utility_box_01), [concrete_road_barrier](https://polyhaven.com/a/concrete_road_barrier) | `photo_objects.py` |
-| `mods/base/assets/props/barrel.glb`, `canister.glb`, `carton.glb`, `tires.glb`, `basket.glb`, `flower_pot.glb` | [barrel_03](https://polyhaven.com/a/barrel_03), [cardboard_box_01](https://polyhaven.com/a/cardboard_box_01), [old_tyre](https://polyhaven.com/a/old_tyre), [wicker_basket_02](https://polyhaven.com/a/wicker_basket_02), [metal_jerrycan_green](https://polyhaven.com/a/metal_jerrycan_green), [planter_pot_clay](https://polyhaven.com/a/planter_pot_clay), [periwinkle_plant](https://polyhaven.com/a/periwinkle_plant) | `photo_objects.py` |
+| `mods/base/assets/props/barrel.glb`, `canister.glb`, `carton.glb`, `tires.glb`, `basket.glb`, `flower_pot.glb`, `toolbox.glb` | [barrel_03](https://polyhaven.com/a/barrel_03), [cardboard_box_01](https://polyhaven.com/a/cardboard_box_01), [old_tyre](https://polyhaven.com/a/old_tyre), [wicker_basket_02](https://polyhaven.com/a/wicker_basket_02), [metal_jerrycan_green](https://polyhaven.com/a/metal_jerrycan_green), [metal_toolbox](https://polyhaven.com/a/metal_toolbox), [planter_pot_clay](https://polyhaven.com/a/planter_pot_clay), [periwinkle_plant](https://polyhaven.com/a/periwinkle_plant) | `photo_objects.py` |
 
 ## Shots of the firearms
 
@@ -48,12 +48,12 @@ Pitch, strength and echo are changed, and some weapons are mixed from two record
 | `beep` | zerolagtime | https://freesound.org/s/144418/ | Mazzega720/irineu-mod |
 | `body_fall_*` | leonelmail | https://freesound.org/s/504626/ | webdevcody/survive-the-night-fps |
 | `body_fall_*` | Wigglesworth | https://freesound.org/s/853591/ | jaher/shadow-six |
-| `break_cardboard`, `hit`, `hurt_*`, `impact_*`, `kill`, `wall_concrete_crack` | Kenney | https://kenney.nl/assets/impact-sounds | RezAIT00/rezsfx |
+| `break_cardboard`, `hit`, `hurt_*`, `impact_*`, `kill`, `wall_concrete_crack`, `impact_shield_*`, `weapons/shield_shot_*` | Kenney | https://kenney.nl/assets/impact-sounds | RezAIT00/rezsfx |
 | `break_cardboard`, `break_plant`, `impact_grass_*` | j1987, DDT197, vibe_crc, sillygrizzlies | https://freesound.org/s/106114/ https://freesound.org/s/445788/ https://freesound.org/s/59315/ https://freesound.org/s/635053/ | webdevcody/survive-the-night-fps |
 | `break_cardboard`, `impact_grass_*`, `impact_sand_*` | worthahep88 | https://freesound.org/s/319222/ https://freesound.org/s/319229/ | birkmann/zugriff |
 | `break_ceramic`, `break_plastic`, `impact_plastic_*`, `impact_tiles_*`, `menu`, `trap_click`, `trap_spring` | rubberduck | https://opengameart.org/content/100-cc0-sfx | RezAIT00/rezsfx |
 | `break_ceramic`, `break_plastic`, `impact_*`, `impact_sand_*`, `impact_tiles_*`, `wall_brick_crack`, `wall_concrete_*`, `wall_concrete_crack`, `wall_sheet_*` | rubberduck | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | RezAIT00/rezsfx |
-| `break_metal`, `break_wood`, `impact_metal_*`, `impact_plastic_*`, `impact_sheet_*`, `impact_wood_*`, `smoke`, `trap_click`, `trap_snap`, `wall_sheet_*`, `wall_sheet_crack`, `wall_wood_*`, `wall_wood_crack`, `work` | rubberduck | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | RezAIT00/rezsfx |
+| `break_metal`, `break_wood`, `impact_metal_*`, `impact_plastic_*`, `impact_sheet_*`, `impact_wood_*`, `smoke`, `trap_click`, `trap_snap`, `wall_sheet_*`, `wall_sheet_crack`, `wall_wood_*`, `wall_wood_crack`, `work`, `impact_shield_*`, `weapons/shield_shot_*` | rubberduck | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | RezAIT00/rezsfx |
 | `break_plant` | burnsie289, northern87, burbujafilms, kyles | https://freesound.org/s/152413/ https://freesound.org/s/369986/ https://freesound.org/s/392009/ https://freesound.org/s/452570/ | webdevcody/survive-the-night-fps |
 | `break_wood`, `wall_wood_*` | Talitha5, egomassive, benjaminpotter, wavecal22 | https://freesound.org/s/262538/ https://freesound.org/s/536777/ https://freesound.org/s/343164/ https://freesound.org/s/537459/ | webdevcody/survive-the-night-fps |
 | `buy` | Zott820 | https://freesound.org/s/209578/ | Mazzega720/irineu-mod |
@@ -80,7 +80,7 @@ Pitch, strength and echo are changed, and some weapons are mixed from two record
 | `flash` | modusmogulus | https://freesound.org/s/737326/ | birkmann/zugriff |
 | `gasp` | dr_skitz | https://freesound.org/s/353924/ | RezAIT00/rezsfx |
 | `gasp`, `impact_water_*` | vero.marengere | https://freesound.org/s/524524/ | jaher/shadow-six |
-| `impact_metal_*` | aust_paul | https://freesound.org/s/30932/ | jaher/shadow-six |
+| `impact_metal_*`, `impact_shield_2` | aust_paul | https://freesound.org/s/30932/ | jaher/shadow-six |
 | `impact_sand_*` | modusmogulus | https://freesound.org/s/789388/ | StarKnightt/counter-strike-in-browser |
 | `impact_water_*` | rubberduck | https://opengameart.org/content/40-cc0-water-splash-slime-sfx | RezAIT00/rezsfx |
 | `level_down`, `level_up`, `trap_gift` | frubu | https://freesound.org/s/161552/ | RezAIT00/rezsfx |
@@ -94,7 +94,7 @@ Pitch, strength and echo are changed, and some weapons are mixed from two record
 | `scream_*` | Topschool | https://freesound.org/s/360465/ | RezAIT00/rezsfx |
 | `scream_*` | ngrib | https://freesound.org/s/381951/ | RezAIT00/rezsfx |
 | `siren` | mikewest | https://freesound.org/s/239498/ | jaher/shadow-six |
-| `smoke` | Themiwa100 | https://freesound.org/s/551429/ | birkmann/zugriff |
+| `smoke`, `weapons/shield_shot_*` | Themiwa100 | https://freesound.org/s/551429/ | birkmann/zugriff |
 | `swim_*` | dawidwmika | https://freesound.org/s/372518/ | cyberced21/project-serotonin |
 | `taunt_honk` | DigPro120 | https://freesound.org/s/394655/ | RezAIT00/rezsfx |
 | `taunt_knock` | Tombombadil1988 | https://freesound.org/s/351144/ | RezAIT00/rezsfx |
