@@ -30,3 +30,21 @@ Woher du das Spiel bekommst, steht in der [Anleitung zu Phase 1](TEST-PHASE-1.md
 |:---:|---|---|
 | 13 | Durch Arena, Kraftwerk, Borgo und Wadi laufen | Keine dünnen dunklen Streifen in der Luft, lose Ziegel und kleine Teile haben alle Seiten |
 | 14 | In Borgo in den Raum mit dem Tisch gehen | Das Fenster neben dem Tisch ist weg |
+
+## Kaputtgehen, Umfallen, Wegfliegen
+
+| Nr. | Schritt | Erwartet |
+|:---:|---|---|
+| 15 | Auf Stühle, Kisten, Flaschen und Fässer schießen | Holz bekommt Löcher und Risse, Metall Dellen, Glas und Keramik zerspringen. Leichtes fällt um |
+| 16 | Eine Granate zwischen lose Sachen werfen | Sie fliegen weg, rollen und bleiben liegen, Leichtes weiter als Schweres. Nichts bleibt in der Luft stehen oder steckt in einer Wand |
+| 17 | Einen Tisch umwerfen, auf dem etwas steht | Was darauf stand, fällt mit herunter |
+| 18 | Mit einem zweiten Rechner dieselben Sachen ansehen, auch nach spätem Beitreten | Beide sehen dieselben Sachen an denselben Stellen liegen |
+| 19 | Die nächste Runde beginnen | Alles steht wieder heil an seinem Platz |
+| 20 | Prop Hunt spielen und auf Gegenstände schießen | Nichts fällt um, und Schäden sind nicht zu sehen |
+
+## Einschusslöcher
+
+| Nr. | Schritt | Erwartet |
+|:---:|---|---|
+| 21 | Auf Putz, Beton, Holz und Blech schießen, in der Sonne und im Schatten | Die Löcher passen in Farbe und Helligkeit zur Fläche |
+| 22 | Lange auf dieselbe Stelle schießen | Der Putz platzt in der Farbe der Wand ab, die Löcher stapeln sich nicht |
