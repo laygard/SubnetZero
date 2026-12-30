@@ -96,6 +96,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("office", new(13, 1.65f, -7.6f), new(17.4f, 0.9f, -0.6f)),
             ("break-room", new(17.6f, 1.65f, -10), new(14, 0.8f, -17)),
             ("street", new(-20, 5.5f, -31), new(-18, 2, -50)),
+            ("fence", new(30.6f, 1.65f, 26.5f), new(33, 1.2f, 32.4f)),
         ],
         ["borgo"] =
         [
@@ -116,6 +117,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("overview", new(30, 26, 40), new(-3, 0, -4)),
             ("site-a", new(17.5f, 4.4f, -4), new(27, 0.6f, -14)),
             ("site-b", new(-17, 5, -3), new(-29, 0, -15)),
+            ("fence", new(12, 1.65f, 26.5f), new(15.5f, 1.2f, 33)),
             ("middle", new(-10.5f, 2.2f, 17), new(-3, 1, -6)),
             ("van", new(26.2f, 1.7f, 21.5f), new(21.3f, 0.9f, 17.2f)),
             ("compact", new(-19.6f, 1.6f, -9.2f), new(-16.2f, 0.7f, -12.4f)),
