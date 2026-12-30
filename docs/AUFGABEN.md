@@ -61,7 +61,7 @@ Stand der Liste des Besitzers. **Ursache** ist im Code geprüft.
 | Grafik und Details näher an großen Produktionen | Erster Schritt gebaut: Licht, Oberflächen, Pfützen, Kanten. Pflanzen und Figuren sind nachgezogen | Grafik |
 | Bäume und Büsche realistischer | Gebaut | Grafik |
 | Hühner im Fischerdorf | Gebaut: laufen, picken, gackern, flüchten | Maps |
-| Neue Map im Stil der Klassiker | Gebaut: Wadi. Borgo und Güterhof warten auf das Ok zum Grundriss | Maps |
+| Neue Map im Stil der Klassiker | Gebaut: Wadi, Borgo und Güterhof | Maps |
 | Stärke der Bots wirkte verdreht | Behoben: gilt jetzt sofort, auch für Bots im laufenden Spiel | Bots |
 | Bots Hardcore | Gebaut | Bots |
 | Bots „Pillermann“, schwächer als leicht | Gebaut | Bots |

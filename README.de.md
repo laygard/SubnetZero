@@ -39,7 +39,7 @@ Bis zu 32 Spieler, Bots zählen mit. In Taktik, Deathmatch, Gun Game und King of
 
 <img src="docs/bilder/maps-de.jpg" alt="Wadi, Fischerdorf bei Nacht, Switch, Karawanserei, Freibad, Kraftwerk und Arena" width="100%">
 
-In **Switch** kämpfst du als Winzling in einem aufgeschraubten Netzwerk-Switch, zwischen Chips und Kondensatoren. **Wadi** ist neu: eine weiße Wüstenstadt an einem ausgetrockneten Fluss, mit zwei Zielen für den Taktik-Modus. Jede Map gibt es auch bei Nacht. Die kleine Testhalle ist Map Nummer acht.
+In **Switch** kämpfst du als Winzling in einem aufgeschraubten Netzwerk-Switch, zwischen Chips und Kondensatoren. **Wadi** ist neu: eine weiße Wüstenstadt an einem ausgetrockneten Fluss, mit zwei Zielen für den Taktik-Modus. **Borgo** ist eine italienische Stadt am Hang mit Kirchplatz, Keller und Palasthof, **Güterhof** ein Umschlagplatz zwischen Gleisen mit Stellwerk und Laderampe. Jede Map gibt es auch bei Nacht. Dazu kommt die kleine Testhalle.
 
 Stühle, Kisten und Gasflaschen gehen kaputt, Putz bröckelt von den Wänden, und im Freibad spritzt das Wasser. In Prop Hunt ist einer der Kartons vielleicht dein Sitznachbar. Und im Fischerdorf laufen Hühner herum, die mit eurem Krieg nichts zu tun haben wollen.
 

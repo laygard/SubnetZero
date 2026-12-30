@@ -10,7 +10,7 @@ import map_outskirts as out
 from freight_yard_parts import RED_BRICK, SLAB, WAGON_BROWN, WAGON_GREY, box_wagon, rails, tank_wagon
 from map_finish import Weather, canopy, countryside, far_trees, fractal, landscape, mix
 from map_kit import ASPHALT, BRICK, CLADDING, CONCRETE, DARK, FLOOR, GALVANIZED, METAL, PLASTER, WOOD, Face, around, ground, line, mesh, random, shade
-from map_scenery import SETTS
+from map_scenery import SETTS, STUCCO
 from plants import own_numbers, tree
 
 GRAVEL, STONES = "base:ballast", (236, 234, 230)
@@ -342,3 +342,6 @@ def dress(plan):
     for piece in mesh.pieces:
         if piece["material"] == out.WIRE:
             piece["material"] = "cloth"
+        elif piece["material"] == PLASTER:
+            # Smooth plaster, because the paint of the other one comes off in patches
+            piece["material"] = STUCCO

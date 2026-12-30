@@ -50,7 +50,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
         ["freight_yard"] =
         [
             ("overview", new(33, 28, 46), new(-3, 0, -2)),
-            ("ramp", new(22.5f, 1.65f, 3), new(29, 2, -14)),
+            ("ramp", new(20.4f, 1.65f, 4.4f), new(29, 2, -14)),
             ("tracks", new(32.7f, 1.65f, 28), new(30.4f, 2, 0)),
             ("yard", new(9.8f, 1.65f, 17.6f), new(-6, 2.2f, -4)),
             ("store", new(-17.6f, 1.65f, -18.4f), new(-33, 2, -7)),

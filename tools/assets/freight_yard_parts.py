@@ -258,6 +258,7 @@ def load(plan, x0, z0, x1, z1, y, high, kind="mixed"):
                     direction = np.zeros(3)
                     direction[axis] = way
                     mesh.lathe(end, direction, [(0, r * 0.97), (0.002, r * 0.8)], METAL, shade(tint, 0.8), 14, False)
+                    mesh.lathe(end - direction * 0.12, direction, [(0, r * 0.8), (0.12, r * 0.8)], METAL, shade(tint, 0.5), 14, False, True)
                     mesh.lathe(end - direction * 0.12, direction, [(0, r * 0.8), (0.002, 0.01)], "cloth", (20, 18, 17), 14, False)
         return
     if kind == "sacks":
@@ -386,6 +387,8 @@ def box_wagon(plan, x, z0, z1, tint=WAGON_BROWN, number="4", collide=True):
     a, b, middle = z0 + 0.62, z1 - 0.62, (z0 + z1) / 2
     body_low, body_high = np.array((x - half + 0.06, low, a + 0.05)), np.array((x + half - 0.06, high, b - 0.05))
     mesh.box((x - half, low - 0.22, a), (x + half, low, b), METAL, shade(tint, 0.62), 0, 2.4)
+    # A dark core behind the joints of the boards
+    mesh.box(body_low + 0.03, body_high - 0.03, WOOD, shade(tint, 0.35), 0, None, ("-y", "+y"))
     for face in around(body_low, body_high):
         boards = 11
         for i in range(boards):
@@ -547,6 +550,9 @@ def signal_box(plan, x0=-6, z0=-3, x1=2, z1=5, floor=2.8):
             quad = [p + (tip - p) * t + lift, q + (tip - q) * t + lift, q + (tip - q) * u, p + (tip - p) * u]
             normal = kit.unit(np.cross(quad[1] - quad[0], tip - quad[0]))
             mesh.add(ASPHALT, quad, [normal] * 4, [[0, 1, 2], [0, 2, 3]], shade((112, 118, 128), 0.8 + 0.12 * (k % 2)))
+            # Front edge of the row
+            outward = kit.unit(normal * (1, 0, 1))
+            mesh.add(ASPHALT, [quad[0] - lift, quad[1] - lift, quad[1], quad[0]], [outward] * 4, [[0, 1, 2], [0, 2, 3]], (78, 82, 90))
     mesh.lathe((mx, peak - 0.15, mz), (0, 1, 0), [(0, 0.12), (0.3, 0.08), (0.5, 0.02)], METAL, GALVANIZED, 12)
     mesh.box((x1 - 2.6, y + 0.4, z0 + 1.2), (x1 - 2.0, y + 1.9, z0 + 1.8), BRICK, RED_BRICK, 0)
     mesh.box((x1 - 2.66, y + 1.88, z0 + 1.14), (x1 - 1.94, y + 1.98, z0 + 1.86), CONCRETE, SLAB, 0)
