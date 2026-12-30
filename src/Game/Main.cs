@@ -71,7 +71,10 @@ public sealed partial class Main : Node
         m_Background.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         m_Background.MouseFilter = Control.MouseFilterEnum.Ignore;
         layer.AddChild(m_Title);
+        layer.AddChild(m_Connect);
         layer.AddChild(m_Menu);
+        m_Connect.Cancelled += CancelConnection;
+        SharedPictures.Prepare();
         AddChild(m_Icons);
 
         AutoTest? test = AutoTest.FromCommandLine(this);
@@ -97,7 +100,12 @@ public sealed partial class Main : Node
         }
     }
 
-    public override void _ExitTree() => m_Scanner?.Dispose();
+    public override void _ExitTree()
+    {
+        m_Scanner?.Dispose();
+        m_Opening?.Cancel().Wait();
+        BackgroundWork.StopAll();
+    }
 
     public override void _Process(double delta)
     {
@@ -107,6 +115,7 @@ public sealed partial class Main : Node
             m_SearchSeconds += delta;
         }
 
+        UpdateConnection();
         if (m_Session is null)
         {
             return;
@@ -115,7 +124,7 @@ public sealed partial class Main : Node
         if (m_Session.Host?.Error is Exception error)
         {
             GD.PushError(error.ToString());
-            EndSession(Loca.Text("leave.server_error", error.Message));
+            EndSession(Loca.Text("leave.server_error", error.Message), "connect.closed");
         }
         else if (m_Session.Client.Status == ClientStatus.Disconnected)
         {
@@ -128,9 +137,11 @@ public sealed partial class Main : Node
 
             string details = m_Session.Client.ReasonDetails;
             CSharpModMissingException? library = m_Session.Client.MissingLibrary;
+            (string text, string title) = KeysOf(reason);
             EndSession(
-                library is null ? Loca.Text(KeyOf(reason), details)
+                library is null ? reason == DisconnectReason.WrongPassword && m_LastPassword.Length == 0 ? Loca.Text("connect.needs_password") : Loca.Text(text, details)
                     : Loca.Text("leave.library_missing", library.ModId, library.Version, library.Sha256, ProjectSettings.GlobalizePath(UserCodeFolder)),
+                library is null ? title : "connect.bad_mods",
                 askForPassword: reason == DisconnectReason.WrongPassword,
                 canRetry: m_Session.Host is null && reason is DisconnectReason.NoAnswer or DisconnectReason.ConnectionLost or DisconnectReason.ServerClosed
                     or DisconnectReason.BadMods or DisconnectReason.LibraryMissing or DisconnectReason.ServerFull);
@@ -154,7 +165,7 @@ public sealed partial class Main : Node
             return;
         }
 
-        if (m_Session is null || m_Menu.IsOpen || KeyInput.NameOf(@event) is not string pressed || (KeyInput.IsMouse(pressed) && Input.MouseMode != Input.MouseModeEnum.Captured))
+        if (m_Session is null || m_Session.IsLoading || m_Menu.IsOpen || KeyInput.NameOf(@event) is not string pressed || (KeyInput.IsMouse(pressed) && Input.MouseMode != Input.MouseModeEnum.Captured))
         {
             return;
         }
@@ -221,7 +232,12 @@ public sealed partial class Main : Node
 
     public override void _Notification(int what)
     {
-        if (what == NotificationApplicationFocusOut && m_Session is not null && !m_Menu.IsOpen && m_Session.InputOverride is null)
+        if (m_Connect.Visible && what is (int)NotificationApplicationFocusOut or (int)NotificationApplicationFocusIn)
+        {
+            // Nobody looks at the screen: the game begins with its menu then.
+            m_LostFocus = what == NotificationApplicationFocusOut;
+        }
+        else if (what == NotificationApplicationFocusOut && m_Session is not null && !m_Menu.IsOpen && m_Session.InputOverride is null)
         {
             ShowGameMenu();
         }
@@ -361,14 +377,6 @@ public sealed partial class Main : Node
         CloseMenu();
     }
 
-    private void Rejoin()
-    {
-        ServerHost? host = m_Session!.ReleaseHost();
-        m_Session.QueueFree();
-        m_Session = null;
-        StartSession(m_LastServer!, m_LastPassword, host);
-    }
-
     public void ShowModsMenu(bool keepNotice = false)
     {
         m_Notice = keepNotice ? m_Notice : "";
@@ -482,8 +490,6 @@ public sealed partial class Main : Node
         OpenMenu(new MenuPage(() => Loca.Text("find.title"), BuildServerList, ShowMainMenu, null, FindNote));
     }
 
-    public void Join(IPEndPoint server, string password) => StartSession(server, password, null);
-
     /// <summary>Every server keeps its number while the list is open, so nobody joins the wrong one.</summary>
     private IReadOnlyList<MenuItem> BuildServerList()
     {
@@ -534,13 +540,7 @@ public sealed partial class Main : Node
             return new MenuItem($"{text}   {Loca.Text("find.full")}", null, preview);
         }
 
-        return server.Info.HasPassword
-            ? new MenuItem($"{text}   {Loca.Text("find.password")}", () =>
-            {
-                m_Notice = Loca.Text("find.enter_password", server.Info.Name);
-                m_Menu.Edit("", 32, password => Join(server.EndPoint, password.Trim()), secret: true);
-            }, preview)
-            : new MenuItem(text, () => Join(server.EndPoint, ""), preview);
+        return new MenuItem(server.Info.HasPassword ? $"{text}   {Loca.Text("find.password")}" : text, () => Join(server), preview);
     }
 
     private string FindNote()
@@ -561,7 +561,15 @@ public sealed partial class Main : Node
         {
             if (IPEndPoint.TryParse(text.Trim(), out IPEndPoint? address) && address.AddressFamily == AddressFamily.InterNetwork)
             {
-                Join(address.Port == 0 ? new IPEndPoint(address.Address, Protocol.DefaultGamePort) : address, "");
+                var server = new IPEndPoint(address.Address, address.Port == 0 ? Protocol.DefaultGamePort : address.Port);
+                if (m_Scanner?.Servers.FirstOrDefault(found => found.EndPoint.Equals(server)) is FoundServer found)
+                {
+                    Join(found);
+                }
+                else
+                {
+                    Join(server, "");
+                }
             }
             else
             {
@@ -644,40 +652,6 @@ public sealed partial class Main : Node
             sideMenu: true);
     }
 
-    private void StartSession(IPEndPoint server, string password, ServerHost? host)
-    {
-        StopSearch();
-        (m_LastServer, m_LastPassword) = (server, password);
-        // The computer of the host sends anyway. There is no use in doing it twice.
-        var transfer = new TransferOptions(m_Settings.ShareMods && host is null);
-        m_Session = new GameSession(new GameClient(server, m_Settings.PlayerName, password, m_Cache, transfer: transfer) { PlayerKey = m_Settings.PlayerKey }, host, m_Settings);
-        m_Session.MenuRequested += ShowScriptMenu;
-        AddChild(m_Session);
-        m_Background.Visible = false;
-        m_Title.Visible = false;
-        CloseMenu();
-    }
-
-    private void EndSession(string message, bool askForPassword = false, bool canRetry = false)
-    {
-        m_Session?.QueueFree();
-        m_Session = null;
-        m_Background.Visible = true;
-        m_Title.Visible = true;
-        if (message.Length == 0)
-        {
-            ShowMainMenu();
-            return;
-        }
-
-        OpenMenu(new MenuPage(() => Loca.Text("leave.title"), () => askForPassword ? [EnterPasswordItem()]
-            : canRetry ? [new MenuItem(Loca.Text("leave.retry"), () => Join(m_LastServer!, m_LastPassword))] : [], ShowMainMenu, null, () => message));
-    }
-
-    /// <summary>Also covers servers joined by address, where the password is only asked for by the server itself.</summary>
-    private MenuItem EnterPasswordItem() => new(Loca.Text("leave.enter_password"), () =>
-        m_Menu.Edit("", 32, password => Join(m_LastServer!, password.Trim()), secret: true));
-
     private string NameOfMap(string id) => m_Content!.Maps.TryGetValue(id, out GameMap? map) ? Loca.Text(map.NameKey) : id;
 
     private static string Next(IReadOnlyList<string> values, string current)
@@ -720,17 +694,4 @@ public sealed partial class Main : Node
         m_Scanner?.Dispose();
         m_Scanner = null;
     }
-
-    private static string KeyOf(DisconnectReason reason) => reason switch
-    {
-        DisconnectReason.NoAnswer => "leave.no_answer",
-        DisconnectReason.ServerClosed => "leave.server_closed",
-        DisconnectReason.WrongVersion => "leave.wrong_version",
-        DisconnectReason.WrongPassword => "leave.wrong_password",
-        DisconnectReason.ServerFull => "leave.server_full",
-        DisconnectReason.InvalidName => "leave.invalid_name",
-        DisconnectReason.Kicked => "leave.kicked",
-        DisconnectReason.BadMods => "leave.bad_mods",
-        _ => "leave.connection_lost",
-    };
 }

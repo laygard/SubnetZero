@@ -135,16 +135,8 @@ public sealed partial class Main
 
         m_Settings.Save();
         host.ChangeSettings(HostSettings());
-        try
-        {
-            // By name: without it the next map of a rotation would follow.
-            host.Ask(server => server.StartMap(server.MapId));
-        }
-        catch (ObjectDisposedException)
-        {
-            // The server has just stopped. The reason is shown in a moment.
-        }
-
+        // By name: without it the next map of a rotation would follow.
+        StartMap(server => server.StartMap(server.MapId));
         CloseMenu();
     }
 
@@ -480,20 +472,6 @@ public sealed partial class Main
             MapRotation = [.. m_Settings.HostMaps],
             RandomMapOrder = m_Settings.HostRandomMaps,
         };
-    }
-
-    public void StartHosting()
-    {
-        m_Settings.Save();
-        try
-        {
-            ServerHost host = ServerHost.Start(HostSettings(), m_Content!, log: text => GD.Print(text), trustedLibraries: m_Settings.TrustedLibraries.Keys);
-            StartSession(new IPEndPoint(IPAddress.Loopback, host.Port), m_HostPassword, host);
-        }
-        catch (Exception exception) when (exception is SocketException or IOException or ModException)
-        {
-            m_Notice = Loca.Text("host.failed", exception.Message);
-        }
     }
 
     private GameModeInfo Mode => m_Session!.Client.Mode;

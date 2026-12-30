@@ -15,6 +15,11 @@ public sealed partial class WorldView : Node3D
     private const int MaxTemporary = 200;
     private const double FlashSeconds = 0.045;
     private const double PaintSeconds = 9;
+    private const double WeightPerBox = 8_000;
+
+    /// <summary>Seconds. Only a computer without a graphics card needs so long.</summary>
+    public const double SlowPicture = 0.4;
+    private const double WeightOfModel = 1_500_000;
 
     /// <summary>What everybody sees.</summary>
     public const uint WorldLayer = 1;
@@ -151,16 +156,19 @@ public sealed partial class WorldView : Node3D
         };
     }
 
+    /// <summary>What <see cref="Build"/> will take, compared to the files.</summary>
+    public static double WeightOf(GameMap map) => (map.Boxes.Count(box => box.Visible) * WeightPerBox) + WeightOfModel;
+
+    /// <summary>Replaces the old map, one step after the other.</summary>
     /// <param name="quality">0 = low, 1 = medium, 2 = high. Only changes effects, never what can be seen.</param>
-    public void Build(GameMap map, ModAssets assets, int quality)
+    public IEnumerable<LoadStep> Build(GameMap map, ModAssets assets, ModAssets.MapModel model, int quality, LoadingJob job)
     {
-        // A second call replaces the old map.
         m_Assets = assets;
         m_GameMap = map;
         ClearField();
         m_Map.QueueFree();
         m_Map = new Node3D();
-        (m_MapModel, m_NightThings) = (null, null);
+        (m_MapModel, m_NightThings) = (model, null);
         AddChild(m_Map);
         if (m_Environment is null)
         {
@@ -174,6 +182,7 @@ public sealed partial class WorldView : Node3D
             m_Map.AddChild(CreateLamp(new Vector3(lamp.Position[0], lamp.Position[1], lamp.Position[2]), lamp.Color, lamp.Energy, lamp.Range));
         }
 
+        yield return LoadStep.Next;
         foreach (MapBox box in map.Boxes)
         {
             if (!box.Visible)
@@ -190,24 +199,56 @@ public sealed partial class WorldView : Node3D
                 MaterialOverride = assets.Wall(box.Material, map.Light.Wet),
                 GIMode = GeometryInstance3D.GIModeEnum.Static,
             });
+            job.Finish(WeightPerBox);
+            yield return LoadStep.Next;
         }
 
-        // Walls have to stay exactly where the collision is, so a map gets no simpler shapes for the distance.
-        Node3D? model = assets.CreateModel(map.Model, detailed: true);
-        m_Impacts.UseMap(map, assets.SurfacesOf(map, model), assets.Content, assets.Water);
-        if (model is not null)
+        m_Impacts.UseMap(map, model.Surfaces, assets.Content, assets.Water);
+        if (model.Root is Node3D root)
         {
-            assets.UseMapMaterials(model, map.Light.Wet);
-            foreach (MeshInstance3D mesh in ModAssets.FindAll<MeshInstance3D>(model))
+            foreach (LoadStep step in assets.UseMapMaterials(root, map.Light.Wet))
+            {
+                yield return step;
+            }
+
+            foreach (MeshInstance3D mesh in ModAssets.FindAll<MeshInstance3D>(root))
             {
                 mesh.GIMode = GeometryInstance3D.GIModeEnum.Static;
             }
 
-            m_Map.AddChild(model);
-            m_MapModel = model;
+            yield return LoadStep.Next;
+            m_Map.AddChild(root);
         }
 
+        job.Finish(WeightOfModel);
+        yield return LoadStep.Next;
         ShowNightThings();
+    }
+
+    /// <summary>
+    /// The graphics card prepares every material when it is drawn for the first time. All of them in one picture would stop everything
+    /// once more, so the new map shows itself material by material, still behind the loading screen.
+    /// </summary>
+    /// <param name="pictures">How many pictures it takes.</param>
+    public IEnumerable<LoadStep> Reveal(int pictures)
+    {
+        List<List<GeometryInstance3D>> groups = [.. ModAssets.FindAll<MeshInstance3D>(m_Map).Where(mesh => mesh.Visible && mesh.Mesh is not null)
+            .GroupBy(mesh => (mesh.MaterialOverride ?? mesh.GetActiveMaterial(0))?.GetInstanceId() ?? 0).Select(group => group.ToList<GeometryInstance3D>())];
+        groups.ForEach(group => group.ForEach(mesh => mesh.Visible = false));
+        bool isSlow = false;
+        for (int i = 0, shown = 0; i < pictures; i++)
+        {
+            // The first one only has sky and light. Without a real graphics card every picture takes long, then two have to be enough.
+            i = isSlow ? pictures - 1 : i;
+            for (int end = groups.Count * i / (pictures - 1); shown < end; shown++)
+            {
+                groups[shown].ForEach(mesh => mesh.Visible = true);
+            }
+
+            ulong start = Time.GetTicksMsec();
+            yield return LoadStep.Wait;
+            isSlow = Time.GetTicksMsec() - start > SlowPicture * 1000;
+        }
     }
 
     /// <summary>Light that is calculated live, so maps from mods look right without any preparation in the editor.</summary>
@@ -430,6 +471,12 @@ public sealed partial class WorldView : Node3D
             figure.ShowThrow();
         }
     }
+
+    /// <summary>A new figure takes a while. Behind the loading screen they come one after the other, so that the screen goes on.</summary>
+    public bool OneFigurePerPicture { get; set; }
+
+    /// <summary>Not everybody has a figure yet.</summary>
+    public bool MissesFigures { get; private set; }
 
     /// <param name="client">Its mode may lay down bodies by script. They appear when the figure has finished falling.</param>
     public void ShowEntities(IReadOnlyCollection<RemoteEntity> entities, GameClient client, float delta)
@@ -694,10 +741,19 @@ public sealed partial class WorldView : Node3D
     /// <param name="disguiseOf">Only for a replay. Then size and worn things come from the players as well, and not from what is true right now.</param>
     public void ShowPlayers(IReadOnlyList<PlayerSnapshot> players, GameClient client, float delta, ushort hidden = 0, Func<ushort, DisguiseMessage?>? disguiseOf = null)
     {
+        MissesFigures = false;
+        bool created = false;
         foreach (PlayerSnapshot player in players)
         {
             if (!m_Figures.TryGetValue(player.PlayerId, out PlayerFigure? figure))
             {
+                if (created && OneFigurePerPicture)
+                {
+                    MissesFigures = true;
+                    continue;
+                }
+
+                created = true;
                 m_Figures[player.PlayerId] = figure = new PlayerFigure(m_Assets!);
                 figure.Stepped += PlayStep;
                 AddChild(figure);

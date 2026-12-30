@@ -306,6 +306,8 @@ Den letzten Schliff gibt allen großen Maps `map_finish.py`: feinere Netze, leic
 
 Liegt neben dem Modell der Map ein Bild mit demselben Namen und der Endung `.jpg`, also `assets/halle.jpg` zu `assets/halle.glb`, zeigt die Auswahl beim Hosten dieses Foto. 800 × 450 Pixel reichen.
 
+Der Ladebildschirm zeigt dasselbe Foto bildschirmfüllend. Schärfer wird er mit einem zweiten Bild in 1920 × 1080, dessen Name auf `_wide.jpg` endet, also `assets/halle_wide.jpg`. Ohne beide Bilder erscheint das Titelbild des Spiels.
+
 ## Zerstörbare Dekoration
 
 Lose Dinge wie Stühle, Kisten oder Flaschen gehen durch Schüsse, Nahkampf und Explosionen kaputt. Zu Beginn jeder Runde ist alles wieder da. In Prop Hunt sind sie die Gegenstände, zwischen denen man sich versteckt.

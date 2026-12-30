@@ -17,7 +17,7 @@ public sealed partial class WorldView
     private const float NightFlashRange = 9;
 
     /// <summary>The model of the map, for its lamps and windows.</summary>
-    private Node3D? m_MapModel;
+    private ModAssets.MapModel? m_MapModel;
     private Node3D? m_NightThings;
     private bool m_IsNight;
     private int m_Quality;
@@ -90,7 +90,7 @@ public sealed partial class WorldView
         {
             m_NightThings = new Node3D();
             m_Map.AddChild(m_NightThings);
-            IReadOnlyList<NightLamp> lamps = NightLamps.Create(m_GameMap, m_MapModel is null ? [] : ModAssets.PartsOf(m_MapModel, "lamp"));
+            IReadOnlyList<NightLamp> lamps = NightLamps.Create(m_GameMap, m_MapModel?.Lamps ?? []);
             foreach (NightLamp lamp in lamps)
             {
                 m_NightThings.AddChild(CreateLamp(ToGodot(lamp.Position), lamp.Color, lamp.Energy, lamp.Range));
@@ -100,7 +100,7 @@ public sealed partial class WorldView
             if (m_MapModel is not null)
             {
                 float share = (m_GameMap.Light.Night ?? new NightLight()).Windows;
-                AddWindows(m_NightThings, ModAssets.PartsOf(m_MapModel, "window").Where(window => NightLamps.IsLit(window, share)).ToList());
+                AddWindows(m_NightThings, m_MapModel.Windows.Where(window => NightLamps.IsLit(window, share)).ToList());
             }
         }
 
