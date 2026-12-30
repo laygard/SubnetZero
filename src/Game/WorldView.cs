@@ -255,6 +255,11 @@ public sealed partial class WorldView : Node3D
             yield return LoadStep.Next;
         }
 
+        if (map.Forest is MapForest forest)
+        {
+            m_Map.AddChild(assets.Forest(forest));
+        }
+
         const int detailsPerStep = 40;
         for (int i = 0; i < map.Details.Count; i++)
         {

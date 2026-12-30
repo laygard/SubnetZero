@@ -283,7 +283,41 @@ def tuft(place, size, tint, random):
 
 # ---------- Far away ----------
 
+# Trees that are pictures: (x, y, z, size, conifer, tint). map_plan.py writes them into the file of the map.
+FOREST = []
+
+
+def land():
+    """Height of the land around the map, as a function of x and z."""
+    from scipy.interpolate import LinearNDInterpolator
+    widest = max((p for p in mesh.pieces if p["material"] == "far"), key=lambda p: len(p["positions"]))["positions"]
+    return LinearNDInterpolator(widest[:, [0, 2]], widest[:, 1], -1000)
+
+
 def far_trees(places, tints, random, conifer=0.0, sides=6, twigs=16, airy=False):
+    """Trees on slopes that are far away: (x, y, z, size). They are pictures of real trees, see FarTrees.cs. airy: made of triangles."""
+    if airy:
+        return modelled_trees(places, tints, random, conifer, sides, twigs, airy)
+    # The numbers are drawn as before, so that everything else on a map stays where it is.
+    first = len(mesh.pieces)
+    modelled_trees(places, tints, random, conifer, sides, twigs)
+    del mesh.pieces[first:]
+    ground = land()
+    for x, y, z, size in places:
+        own = own_numbers(x, z, 9)
+        needles = own.random() < conifer
+        FOREST.append((x, y - 0.1, z, size * 1.2, needles, tuple(tints[int(own.integers(0, len(tints)))])))
+        # Most of them stand in groves, younger ones around an old one.
+        for _ in range(int(own.integers(0, 4))):
+            turn, away = own.uniform(0, 2 * math.pi), size * own.uniform(0.5, 1.4)
+            a, b = x + math.cos(turn) * away, z + math.sin(turn) * away
+            level = ground(a, b)
+            # Not on a cliff, and not on a roof
+            if abs(level - y) < away * 0.8:
+                FOREST.append((a, level - 0.1, b, size * own.uniform(0.65, 1.1), needles, tuple(tints[int(own.integers(0, len(tints)))])))
+
+
+def modelled_trees(places, tints, random, conifer=0.0, sides=6, twigs=16, airy=False):
     """airy: only a trunk and twigs, no body. Many simple trees for slopes that are far away: (x, y, z, size). A rough dark body, and twigs that break up its outline."""
     for x, y, z, size in places:
         tone = np.array(tints[int(random.integers(0, len(tints)))]) * random.uniform(0.82, 1.1)

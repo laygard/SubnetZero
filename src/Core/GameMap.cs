@@ -72,6 +72,21 @@ public sealed record MapLawn(string Picture, string Look, float Reach)
     public const float Longest = 0.16f;
 }
 
+/// <summary>Trees on the hills around a map, far beyond its border. They are pictures that turn to the eye, nothing collides with them.</summary>
+/// <param name="Look">Name of a material with "sheet": every kind of tree has a row with pictures from eight sides, see tools/assets/photo_far_trees.py.</param>
+public sealed record MapForest(string Look, IReadOnlyList<MapTree> Trees)
+{
+    /// <summary>So many fit on a map.</summary>
+    public const int Most = 2000;
+}
+
+/// <param name="Position">Where the trunk leaves the ground.</param>
+/// <param name="Size">Height and width of the picture in meters.</param>
+/// <param name="Kind">Row in the picture, from 0.</param>
+/// <param name="Yaw">In radians.</param>
+/// <param name="Tint">Color of the leaves, as #rrggbb.</param>
+public readonly record struct MapTree(Vector3 Position, float Size, int Kind, float Yaw, string Tint);
+
 /// <summary>
 /// Collision geometry and spawn points. Phase 1 maps consist of boxes only;
 /// the final format (glTF plus JSON markers) follows with the mod loader.
@@ -263,6 +278,9 @@ public sealed class GameMap
     /// <summary>Blades of grass on the ground, or null.</summary>
     public MapLawn? Lawn { get; private init; }
 
+    /// <summary>Trees far away, or null.</summary>
+    public MapForest? Forest { get; private init; }
+
     /// <summary>The material that is drawn for the name of one.</summary>
     public string LookOf(string material) => Looks.GetValueOrDefault(material, material);
 
@@ -394,6 +412,7 @@ public sealed class GameMap
             Overlays = overlays,
             Details = details,
             Lawn = ReadLawn(id, document.RootElement),
+            Forest = ReadForest(id, document.RootElement),
             Breaches = ReadBreaches(id, document.RootElement),
             Scenery = ReadThings(document.RootElement, "scenery"),
             Floors = document.RootElement.TryGetProperty("floors", out JsonElement floors) ? [.. floors.EnumerateArray().Select(floor => floor.GetSingle()).Order()] : [],
@@ -410,6 +429,35 @@ public sealed class GameMap
         float reach = lawn.GetProperty("reach").GetSingle();
         return reach is >= 1 and <= 100 ? new MapLawn(lawn.GetProperty("picture").GetString() ?? "", lawn.GetProperty("look").GetString() ?? "", reach)
             : throw new InvalidDataException($"Map '{id}': 'reach' of the lawn must be between 1 and 100 m.");
+    }
+
+    private static MapForest? ReadForest(string id, JsonElement root)
+    {
+        if (!root.TryGetProperty("forest", out JsonElement forest))
+        {
+            return null;
+        }
+
+        // Many of them, so every tree is only a row of numbers: x, y, z, size, kind, yaw, number of the tint.
+        string[] tints = [.. forest.GetProperty("tints").EnumerateArray().Select(tint => tint.GetString() ?? "")];
+        List<MapTree> trees = [];
+        foreach (JsonElement row in forest.GetProperty("trees").EnumerateArray())
+        {
+            float[] numbers = [.. row.EnumerateArray().Select(number => number.GetSingle())];
+            if (numbers.Length != 7 || !numbers.All(float.IsFinite) || numbers[3] is < 0.5f or > 60 || numbers[4] is < 0 or > 15 || numbers[6] < 0 || numbers[6] >= tints.Length)
+            {
+                throw new InvalidDataException($"Map '{id}': a tree of the forest needs x, y, z, size (0.5 to 60 m), kind (from 0), yaw and the number of a tint.");
+            }
+
+            trees.Add(new MapTree(new Vector3(numbers[0], numbers[1], numbers[2]), numbers[3], (int)numbers[4], numbers[5] * MathF.PI / 180, tints[(int)numbers[6]]));
+        }
+
+        if (trees.Count > MapForest.Most || tints.Any(tint => tint.Length != 7 || tint[0] != '#' || !tint.Skip(1).All(char.IsAsciiHexDigit)))
+        {
+            throw new InvalidDataException($"Map '{id}': at most {MapForest.Most} trees are possible in the forest, and tints look like #5c6e3e.");
+        }
+
+        return new MapForest(forest.GetProperty("look").GetString() ?? "", trees);
     }
 
     private static List<MapDecor> ReadThings(JsonElement root, string name)
@@ -510,7 +558,7 @@ public sealed class GameMap
         (Id, Boxes, Spawns, Zones, Decor, Model, NameKey, Light) = (original.Id, boxes, original.Spawns, original.Zones, original.Decor, original.Model, original.NameKey, original.Light);
         (EdgeMin, EdgeMax, Fixtures, Breaches) = (original.EdgeMin, original.EdgeMax, original.Fixtures, original.Breaches);
         (Water, Floors, Scenery) = (original.Water, original.Floors, original.Scenery);
-        (Looks, Overlays, Details, Lawn) = (original.Looks, original.Overlays, original.Details, original.Lawn);
+        (Looks, Overlays, Details, Lawn, Forest) = (original.Looks, original.Overlays, original.Details, original.Lawn, original.Forest);
         (m_Original, Stages, m_Panes, m_Outskirts) = (original, stages, original.m_Panes, original.m_Outskirts);
     }
 
@@ -518,7 +566,7 @@ public sealed class GameMap
     /// <param name="find">Boards and density of a material.</param>
     public GameMap WithMaterials(Func<string, (float Boards, float Density)> find) =>
         new(Id, [.. Boxes.Select(box => box.Build == BoxBuild.Wall && find(box.Material) is (float boards, float density) ? box with { Boards = boards, Density = density } : box)],
-            Spawns, Zones, Decor, Model, NameKey, Light, Water) { Fixtures = Fixtures, Looks = Looks, Overlays = Overlays, Details = Details, Lawn = Lawn, Floors = Floors, Breaches = Breaches, Scenery = Scenery };
+            Spawns, Zones, Decor, Model, NameKey, Light, Water) { Fixtures = Fixtures, Looks = Looks, Overlays = Overlays, Details = Details, Lawn = Lawn, Forest = Forest, Floors = Floors, Breaches = Breaches, Scenery = Scenery };
 
     /// <summary>
     /// Decoration with solid parts becomes a piece of the map: it moves to the fixtures, its parts to the boxes and its panes
@@ -570,7 +618,7 @@ public sealed class GameMap
             throw new InvalidDataException($"Map '{Id}' has too much decoration together with the windows of its vehicles. {DecorField.MaxPieces} pieces are possible.");
         }
 
-        return new GameMap(Id, boxes, Spawns, Zones, [.. decor, .. panes], Model, NameKey, Light, Water) { Fixtures = fixtures, Looks = Looks, Overlays = Overlays, Details = Details, Lawn = Lawn, Floors = Floors, Breaches = Breaches, Scenery = Scenery };
+        return new GameMap(Id, boxes, Spawns, Zones, [.. decor, .. panes], Model, NameKey, Light, Water) { Fixtures = fixtures, Looks = Looks, Overlays = Overlays, Details = Details, Lawn = Lawn, Forest = Forest, Floors = Floors, Breaches = Breaches, Scenery = Scenery };
     }
 
     public bool IsFree(in Aabb bounds)

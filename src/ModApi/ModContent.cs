@@ -707,7 +707,7 @@ public sealed class ModContent
                 Check(map.Id, model);
             }
 
-            if (map.Looks.Values.Concat(map.Overlays.Select(overlay => overlay.Look)).Concat(map.Lawn is null ? [] : [map.Lawn.Look]).FirstOrDefault(id => !Materials.ContainsKey(id)) is string look)
+            if (map.Looks.Values.Concat(map.Overlays.Select(overlay => overlay.Look)).Concat(map.Lawn is null ? [] : [map.Lawn.Look]).Concat(map.Forest is null ? [] : [map.Forest.Look]).FirstOrDefault(id => !Materials.ContainsKey(id)) is string look)
             {
                 throw new ModException($"{map.Id}: the material '{look}' does not exist");
             }
