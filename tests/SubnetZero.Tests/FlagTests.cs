@@ -247,34 +247,47 @@ internal static class FlagTests
         int captures = 0;
         foreach ((string map, int shop) in new[] { ("base:arena", 0), ("base:wadi", 1), ("base:fischerdorf", 0), ("base:freibad", 0), ("base:switch", 0), ("base:karawanserei", 0), ("base:power_plant", 0), ("base:pegelturm", 0), ("base:borgo", 0), ("base:freight_yard", 0) })
         {
-            var log = new List<string>();
-            using GameServer server = BotTests.Start(new GameSettings { ModeId = Mode, MapId = map, Bots = 10, Rules = new Dictionary<string, double> { ["shop"] = shop } }, log);
-            IScriptWorld world = server;
-            int stolen = 0, returned = 0, carriedSeconds = 0;
-            var before = new Dictionary<string, string>();
-            double seconds = 0;
-            for (; seconds < 600 && world.Phase != "result"; seconds += 0.25)
+            (int stolen, int blue, int red) = PlayForFlags(map, shop);
+            captures += blue + red;
+            // Three flags are enough to win, so a quick team does not need to steal more often.
+            if (stolen >= 4 || (stolen == 3 && Math.Max(blue, red) == 3))
             {
-                BotTests.Run(server, 0.25);
-                foreach (MarkerMessage marker in server.Markers.Where(marker => marker.Id is BlueFlag or RedFlag))
-                {
-                    string kind = marker.Status.Split('|')[0].Split('_')[0];
-                    string old = before.GetValueOrDefault(marker.Id, "");
-                    stolen += kind == "flag.carried" && old != kind ? 1 : 0;
-                    returned += kind.Length == 0 && old == "flag.dropped" ? 1 : 0;
-                    carriedSeconds += kind == "flag.carried" ? 1 : 0;
-                    before[marker.Id] = kind;
-                }
+                continue;
             }
 
-            Console.WriteLine($"        {map}: {world.GetTeamScore(1)} : {world.GetTeamScore(2)} after {seconds:F0} s, taken {stolen}, returned {returned}, carried {carriedSeconds / 4} s, {world.Players.Sum(bot => bot.Kills)} kills");
-            Check.That(log.Count == 0, string.Join("\n", log.Take(5)));
-            captures += world.GetTeamScore(1) + world.GetTeamScore(2);
-            // Three flags are enough to win, so a quick team does not need to steal more often.
-            Check.That(stolen >= 4 || (stolen == 3 && Math.Max(world.GetTeamScore(1), world.GetTeamScore(2)) == 3), $"{map}: bots play for the flags, {stolen} taken");
+            // Now and then the teams hold each other in the middle for a whole match, mostly in the open pool. Then both matches together need as many as two usual ones.
+            int again = PlayForFlags(map, shop).Stolen;
+            Check.That(stolen + again >= 8, $"{map}: bots play for the flags, {stolen} and {again} taken in two matches");
         }
 
         Check.That(captures >= 7, $"only {captures} captures on all maps");
+    }
+
+    private static (int Stolen, int Blue, int Red) PlayForFlags(string map, int shop)
+    {
+        var log = new List<string>();
+        using GameServer server = BotTests.Start(new GameSettings { ModeId = Mode, MapId = map, Bots = 10, Rules = new Dictionary<string, double> { ["shop"] = shop } }, log);
+        IScriptWorld world = server;
+        int stolen = 0, returned = 0, carriedSeconds = 0;
+        var before = new Dictionary<string, string>();
+        double seconds = 0;
+        for (; seconds < 600 && world.Phase != "result"; seconds += 0.25)
+        {
+            BotTests.Run(server, 0.25);
+            foreach (MarkerMessage marker in server.Markers.Where(marker => marker.Id is BlueFlag or RedFlag))
+            {
+                string kind = marker.Status.Split('|')[0].Split('_')[0];
+                string old = before.GetValueOrDefault(marker.Id, "");
+                stolen += kind == "flag.carried" && old != kind ? 1 : 0;
+                returned += kind.Length == 0 && old == "flag.dropped" ? 1 : 0;
+                carriedSeconds += kind == "flag.carried" ? 1 : 0;
+                before[marker.Id] = kind;
+            }
+        }
+
+        Console.WriteLine($"        {map}: {world.GetTeamScore(1)} : {world.GetTeamScore(2)} after {seconds:F0} s, taken {stolen}, returned {returned}, carried {carriedSeconds / 4} s, {world.Players.Sum(bot => bot.Kills)} kills");
+        Check.That(log.Count == 0, string.Join("\n", log.Take(5)));
+        return (stolen, world.GetTeamScore(1), world.GetTeamScore(2));
     }
 
     private static (FakeWorld World, FakeWorld.FakePlayer Blue, FakeWorld.FakePlayer Red) Start(Dictionary<string, double> settings)

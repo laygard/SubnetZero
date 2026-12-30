@@ -7,6 +7,7 @@
 - **Schaden nach Entfernung**: Schrotflinten und Nahkampfwaffen sind aus der Nähe stärker, Pistolen und Maschinenpistolen lassen in der Ferne deutlich nach
 - **Spiel erstellen in drei Schritten**: erst Modus und Map in beliebiger Reihenfolge, dann nur die Einstellungen, die dazu passen
 - **Spiel suchen**: Neben der Liste stehen Bild der Map, Modus, Bots und die geänderten Regeln, beim Laden noch einmal
+- **Beim Beitreten** bleiben die Infos stehen, bis du OK drückst, danach wählst du Terror, Anti-Terror oder Automatisch
 - **Teams gleichen sich aus**, wenn jemand geht. Das lässt sich in den Regeln abschalten
 - **Power-ups mit Fragezeichen und neue Flüche**: Huhn, Riesenhuhn, Turbo, Glatteis, Hüpfzwang und Zielscheibe
 - **Bots**: weniger Kopfschüsse, weniger und ungenauere Granaten, leichte und mittlere reagieren später
@@ -31,6 +32,7 @@
 - **Damage by distance**: shotguns and melee weapons are stronger up close, pistols and submachine guns fade clearly far away
 - **Create a game in three steps**: mode and map in any order, then only the settings that belong to them
 - **Find a game**: next to the list you see the picture of the map, mode, bots and the changed rules, and again while loading
+- **While joining** the information stays until you press OK, then you choose terror, counter-terror or automatic
 - **Teams even out** when somebody leaves. The rules can turn that off
 - **Power-ups with a question mark and new curses**: chicken, giant chicken, turbo, black ice, forced hopping and target
 - **Bots**: fewer headshots, fewer and less exact grenades, easy and medium ones react later
