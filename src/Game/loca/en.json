@@ -398,6 +398,8 @@
   "rules.air_time_help": "How long somebody can stay under water. After that life runs out within a few seconds.",
   "rules.gravity_change": "Random gravity every (s)",
   "rules.gravity_change_help": "Every few seconds there is another gravity, from almost weightless to very heavy. 0 switches it off.",
+  "rules.explosion_radius": "Explosion radius (%)",
+  "rules.explosion_radius_help": "How far frag grenades, sticky grenades and the grenade launcher reach. 100 is normal, 50 half as far, 200 twice as far. The damage in the middle stays the same. Smoke, fire and flashbangs do not change.",
   "rules.grenades": "Grenades per life",
   "rules.grenades_help": "Everybody has so many grenades at the start of a life and chooses the kinds in the weapon menu. In modes with a shop they are still bought, in TTT so many for each player lie around. 0 = no grenades anywhere.",
   "rules.kill_cam": "Kill-cam",

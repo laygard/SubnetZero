@@ -160,7 +160,7 @@ public sealed partial class Main
         return new MenuPreview(weapon.Id, Loca.Text(weapon.NameKey))
         {
             Model = () => session is null ? m_MenuAssets?.CreateModel(weapon.Model) : session.CreateWeaponModel(weapon),
-            Facts = WeaponFacts.Of(weapon),
+            Facts = WeaponFacts.Of(weapon, (float)(session?.Client.Session.Match?.ValueOf("explosion_radius") ?? 100) / 100),
             Text = weapon.Shield is null ? HudLoadout.ModeOf(weapon) : Loca.Text("facts.shield"),
         };
     }

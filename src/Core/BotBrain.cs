@@ -87,6 +87,9 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
     /// <summary>Only hits at the head count.</summary>
     public bool HeadsOnly { get; set; }
 
+    /// <summary>Explosions of grenades and launchers reach so many times further than usual.</summary>
+    public float BlastFactor { get; set; } = 1;
+
     /// <summary>Dropped magazines are lost with their rounds, so nobody reloads that early.</summary>
     public bool SavesRounds { get; set; }
 
@@ -601,7 +604,7 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         }
 
         // Not with something that explodes when somebody is right in front.
-        bool tooClose = !primary.IsEmpty && weapons[primary.Weapon].Projectile is { Radius: > 0 } blast && distance < blast.Radius + 1.5f;
+        bool tooClose = !primary.IsEmpty && weapons[primary.Weapon].Projectile is { Radius: > 0 } blast && distance < (blast.Radius * BlastFactor) + 1.5f;
         // From far away a shotgun only scratches. The way back is shorter, otherwise the hands would never rest.
         bool tooFar = !primary.IsEmpty && weapons[primary.Weapon] is { Class: WeaponClass.Shotgun } shotgun && !state.Secondary.IsEmpty && state.Secondary.Magazine > 0
             && distance > shotgun.HalfDamageMeters * (state.ActiveSlot == 2 ? 1.5f : 2);
@@ -636,6 +639,12 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
             WeaponSlot content = state.SlotAt(slot);
             if (content.IsEmpty || content.Magazine == 0 || weapons[content.Weapon].Grenade is not GrenadeInfo grenade || grenade.Effect is GrenadeEffect.Smoke or GrenadeEffect.Decoy)
             {
+                continue;
+            }
+
+            if (grenade.Effect == GrenadeEffect.Explosion && distance <= (grenade.Radius * BlastFactor) + 0.5f)
+            {
+                // It would reach the bot itself.
                 continue;
             }
 
