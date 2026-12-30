@@ -21,7 +21,7 @@ public sealed partial class SmokeCloud : Node3D
     private const float FadeSeconds = 2.2f;
 
     /// <summary>Half the width and height, in radii. The server lets nobody see through the inner 85 percent.</summary>
-    private static readonly Vector3 m_Extent = new(1.2f, 0.94f, 1.2f);
+    private static readonly Vector3 m_Extent = new(1.14f, 1.02f, 1.14f);
     private const float MiddleHeight = 0.45f;
 
     private const string Code = "shader_type spatial;\nrender_mode blend_mix, depth_draw_never, depth_test_disabled, cull_front, ambient_light_disabled, specular_disabled;\n" + EffectMaterials.Depth + """
@@ -40,7 +40,6 @@ public sealed partial class SmokeCloud : Node3D
         // Whether the sun gets to the eight corners: x first, then z, then y.
         uniform float sun_corners[8];
         uniform vec3 extent = vec3(1.0);
-        uniform float middle_height = 0.45;
         const float THICK = 3.6;
         const vec3 TONE = vec3(0.70, 0.705, 0.715);
         varying vec3 place;
@@ -86,7 +85,7 @@ public sealed partial class SmokeCloud : Node3D
         }
 
         void fragment() {
-            vec3 middle = origin + vec3(0.0, middle_height * radius * grown, 0.0);
+            vec3 middle = origin;
             vec3 eye = CAMERA_POSITION_WORLD - middle;
             vec3 way = normalize(place - CAMERA_POSITION_WORLD);
             float size = radius * grown;
@@ -216,7 +215,6 @@ public sealed partial class SmokeCloud : Node3D
         m_ShadowMaterial.SetShaderParameter("billows", GD.Load<Texture3D>("res://effects/smoke_billows.png"));
         m_Material.SetShaderParameter("radius", radius);
         m_Material.SetShaderParameter("extent", m_Extent);
-        m_Material.SetShaderParameter("middle_height", MiddleHeight);
         // Even a closed room is never black, lamps and doors light it for everything else too.
         float share = Mathf.Lerp(0.45f, 1, open);
         // The corners alone would miss the shadow of a post that falls between them.
