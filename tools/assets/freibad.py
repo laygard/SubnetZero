@@ -97,7 +97,7 @@ def fence():
     for i in range(round(4.2 / 0.18)):
         z = -8 + i * 0.18
         mesh.box((24.74, 0.02, z + 0.006), (24.8, 2.62 + 0.05 * (i % 2) - (0.5 if i in (13, 20) else 0), z + 0.174), WOOD, shade((206, 176, 140), random.uniform(0.7, 1.05)), 0)
-    mesh.box((24.8, -0.2, -8), (24.98, 2.66, -3.8), WOOD, (120, 96, 74), 0, 1.5)
+    mesh.box((24.79, -0.2, -8), (24.98, 2.66, -3.8), WOOD, (120, 96, 74), 0, 1.5)
     mesh.box((24.71, 2.66, -8), (24.99, 2.71, -3.8), WOOD, (170, 140, 110), 0.01, 2)
     for y in (0.5, 2.0):
         mesh.box((24.69, y, -8), (24.75, y + 0.1, -3.8), WOOD, (150, 118, 88), 0, 2)
@@ -274,6 +274,7 @@ def diving_platform():
     x0, x1, z0, z1, top = 11.6, 14.4, -5.6, -2.6, 2.6
     concrete = (240, 236, 228)
     plan.solid((x0, top - 0.26, z0), (x1, top, z1), CONCRETE, concrete, 0.02)
+    kit.keep()
     for x, z in ((x0 + 0.2, z0 + 0.2), (x0 + 0.2, z1 - 0.55), (x1 - 0.55, z0 + 0.2)):
         plan.solid((x, 0, z), (x + 0.35, top - 0.26, z + 0.35), CONCRETE, concrete, 0.03)
     plan.solid((8.2, top - 0.14, -4.6), (x0, top, -3.4), CONCRETE, concrete, 0.015)
@@ -286,6 +287,8 @@ def diving_platform():
         plan.hidden(low, high, METAL)
         mesh.box((low[0] + 0.02, top + 0.08, low[2] + 0.02), (high[0] - 0.02, top + 0.9, high[2] - 0.02), METAL, (86, 150, 172), 0.006, 1)
         mesh.box((low[0] - 0.01, top + 0.94, low[2] - 0.01), (high[0] + 0.01, top + 1.0, high[2] + 0.01), METAL, WHITE_PAINT, 0.012, 1.5)
+        # One looks up through the gap below the plate, so it needs its lower side.
+        kit.keep(-2)
     face = Face(np.array((x0, 0, z0)), np.array((x1, top, z1)), "-x")
     face.decal("3", -5.0, top - 0.13, 0.12, 0.22, (40, 70, 120), 0.9, sheet="markings")
     side = Face(np.array((12.8, 0, z1)), np.array((x1, 1, z1 + 5.2)), "-x")
@@ -813,6 +816,7 @@ def main():
     scars.use(plan)
     for part in (land, fence, changing_block, seat_steps, diving_platform, pump_house, kiosk, lawn, starts, decoration):
         part()
+    plan.joints()
     weather()
     plan.border()
     if "--plan" in sys.argv:
