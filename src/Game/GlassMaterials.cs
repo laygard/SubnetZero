@@ -197,7 +197,7 @@ public static class GlassMaterials
             vec3 albedo;
             vec3 shine;
             room(albedo, shine);
-            // The color of the map says how clean and how dark the window is.
+            // The color of the map says how clean and how dark the window is, and its alpha how much of the sky is above it.
             float bright = dot(COLOR.rgb, vec3(0.3, 0.5, 0.2));
             vec3 tint = clamp(COLOR.rgb / max(bright, 0.02), 0.6, 1.5) * clamp(bright * 4.0, 0.15, 1.0);
             vec2 edge = size - abs(place.xy);
@@ -222,14 +222,18 @@ public static class GlassMaterials
             vec3 right = normalize((VIEW_MATRIX * vec4(MODEL_MATRIX[0].xyz, 0.0)).xyz), up = normalize((VIEW_MATRIX * vec4(MODEL_MATRIX[1].xyz, 0.0)).xyz);
             NORMAL = normalize(normal + right * (lean.x * 0.03 + wave.x * 0.022) + up * (lean.y * 0.03 + wave.y * 0.022));
             if (own_sky) {
-                vec3 way = normalize((INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz);
+                // It is smooth, so the panes may sit more crooked in it than in the real one: some catch the sky and their neighbors the street.
+                vec3 tilted = normalize(NORMAL + right * lean.x * 0.08 + up * (lean.y * 0.14 + 0.03));
+                vec3 way = normalize((INV_VIEW_MATRIX * vec4(reflect(-VIEW, tilted), 0.0)).xyz);
                 vec2 high = way.xz / (max(way.y, 0.0) + 0.25) * 2.2;
                 float cloud = smoothstep(0.75 - clouds * 0.6, 1.0 - clouds * 0.3, soft(high) * 0.65 + soft(high * 2.7 + 9.0) * 0.35);
-                vec3 sky = mix(haze * 0.8, zenith, smoothstep(0.05, 0.75, way.y));
-                sky = mix(sky, vec3(0.85), cloud * 0.7 * smoothstep(0.1, 0.4, way.y));
-                sky = mix(haze * 0.16, sky, smoothstep(0.1, 0.3, way.y));
-                float grazing = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-                EMISSION += sky * (0.09 + 0.91 * pow(grazing, 5.0)) * (1.0 - grime);
+                vec3 sky = mix(haze, mix(zenith, haze, 0.25), smoothstep(0.05, 0.75, way.y));
+                sky = mix(sky, vec3(1.0), cloud * 0.7 * smoothstep(0.05, 0.3, way.y));
+                float roofs = 0.02 + 0.13 * soft(vec2(atan(way.x, way.z) * 9.0, number.x));
+                vec3 street = haze * mix(0.52, 0.35, smoothstep(-0.25, 0.05, way.y));
+                sky = mix(street, sky, smoothstep(roofs - 0.03, roofs + 0.05, way.y));
+                float grazing = 1.0 - clamp(dot(tilted, VIEW), 0.0, 1.0);
+                EMISSION += sky * (0.21 + 0.79 * pow(grazing, 3.5)) * (1.0 - grime) * mix(0.15, 1.0, COLOR.a);
                 SPECULAR = 0.15;
                 ROUGHNESS = max(ROUGHNESS, 0.5);
             }
