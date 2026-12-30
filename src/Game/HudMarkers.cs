@@ -50,7 +50,7 @@ public sealed partial class HudMarkers : Control
     /// <summary>The flag in somebody's hands is right at its home at first. Two names on top of each other cannot be read, so one of them moves up.</summary>
     private void KeepApart()
     {
-        var room = new Vector2(120, 58) * m_Settings.HudScale;
+        var room = new Vector2(120, 66) * m_Settings.HudScale;
         for (int i = m_Shown.Count - 1; i >= 0; i--)
         {
             for (int k = m_Shown.Count - 1; k > i; k--)

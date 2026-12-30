@@ -198,7 +198,7 @@ end
 
 local WAVE_SHARE = 0.7        -- of all attackers have to be there before they leave
 local WAVE_WAIT = 6           -- seconds, then they leave anyway
-local RALLY_TRIES, RALLY_FAR, EYES = 300, 16, 1.5
+local RALLY_TRIES, RALLY_LOOKS, RALLY_FAR, EYES = 150, 15, 16, 1.5
 local DETOURS = 0.45          -- of the waves do not take the shortest way
 
 local function attack(bot, goal, takes)
@@ -219,16 +219,19 @@ local waves = {}
 -- Nobody waits where the others could see him from their flag.
 local function rally_place(team)
     local home, danger = flags[team].home, flags[other(team)].home
-    local best, best_way
+    local near = {}
     for _, place in ipairs(game.places(RALLY_TRIES, 1)) do
         local way = flat_distance(place, home)
-        if way > 2 and way < RALLY_FAR and (not best or way < best_way) then
-            local x, y, z = danger.x - place.x, danger.y - place.y, danger.z - place.z
-            local length = math.sqrt(x * x + y * y + z * z)
-            if game.raycast({ place.x, place.y + EYES, place.z }, { x / length, y / length, z / length }, length).hit then best, best_way = place, way end
-        end
+        if way > 2 and way < RALLY_FAR then table.insert(near, { place = place, way = way }) end
     end
-    return best or home
+    table.sort(near, function(a, b) return a.way < b.way end)
+    for i = 1, math.min(#near, RALLY_LOOKS) do
+        local place = near[i].place
+        local x, y, z = danger.x - place.x, danger.y - place.y, danger.z - place.z
+        local length = math.sqrt(x * x + y * y + z * z)
+        if game.raycast({ place.x, place.y + EYES, place.z }, { x / length, y / length, z / length }, length).hit then return place end
+    end
+    return home
 end
 
 local function gather(team, waiting, attackers)
@@ -238,7 +241,7 @@ local function gather(team, waiting, attackers)
     end
     waves[team] = waves[team] or game.time()
     if #waiting < math.ceil(attackers * WAVE_SHARE) and game.time() - waves[team] < WAVE_WAIT then
-        for _, bot in ipairs(waiting) do bot:go_to(post(bot, flags[team].rally, "gather", 0, 2), { radius = 1.5, hold = true }) end
+        for _, bot in ipairs(waiting) do bot:go_to(post(bot, flags[team].rally or flags[team].home, "gather", 0, 2), { radius = 1.5, hold = true }) end
         return
     end
     waves[team] = nil
@@ -359,13 +362,19 @@ game.on("MatchStart", function()
     for team = 1, 2 do
         build(team)
         show(team)
-        flags[team].rally = rally_place(team)
     end
     each(function(player)
         set_side(player)
         player:set_money(0)
         player:hud("flag", "")
     end)
+    -- Searching takes a moment, so not everything at once.
+    for team = 1, 2 do
+        local flag = flags[team]
+        game.after(team * 0.3, function()
+            if flags[team] == flag then flag.rally = rally_place(team) end
+        end)
+    end
     match.phase("running", setting("flag_minutes") * 60)
 end)
 

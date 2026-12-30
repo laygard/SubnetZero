@@ -26,6 +26,20 @@ public static class LuaTests
     }
 
     [Test]
+    public static void LoopsThroughTheSameTableCanBeNested()
+    {
+        var output = new StringBuilder();
+        Run("""
+            local t, n = { a = 1, b = 2, c = 3 }, 0
+            for k in pairs(t) do
+                for _ in pairs(t) do n = n + 1 end
+            end
+            print(n)
+            """, output);
+        Check.That(output.ToString().Trim() == "9", output.ToString());
+    }
+
+    [Test]
     public static void ErrorsNameFileAndLine()
     {
         Check.That(ErrorOf("local x = nil\n\nprint(x.y)").StartsWith("test:3: attempt to index a nil value"), ErrorOf("local x = nil\n\nprint(x.y)"));
