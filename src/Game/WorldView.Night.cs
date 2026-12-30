@@ -94,6 +94,7 @@ public sealed partial class WorldView
         m_Sun.LightEnergy = night.MoonEnergy * SunStrength;
         m_Sun.LightAngularDistance = 0.9f;
         (m_ViewSun.Rotation, m_ViewSun.LightColor) = (m_Sun.Rotation, m_Sun.LightColor);
+        HoleSurface.SetSun(m_Sun.Basis.Z);
         Color haze = Color.FromHtml(night.HazeColor);
         m_Environment!.Sky = CloudySky.Create(Color.FromHtml(night.ZenithColor), Color.FromHtml(night.HorizonColor), night.Clouds, night: true, night.Stars);
         // Nearly all of it comes from one color. The dark sky alone would leave the shade black.

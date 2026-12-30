@@ -86,6 +86,9 @@ public sealed partial class Impacts : Node3D
     private readonly Dictionary<SurfaceKind, BurstPool[]> m_Bursts = [];
     private readonly Dictionary<SurfaceKind, MarkLayer> m_Holes = [];
     private readonly Dictionary<SurfaceKind, MarkLayer> m_Breaks = [];
+
+    /// <summary>Holes that the map has from the start. Only what tears down their wall takes them away.</summary>
+    private readonly List<(MarkLayer Layer, OldShot[] Shots)> m_Old = [];
     private readonly Dictionary<(int, int, int, int), float> m_Wear = [];
     private readonly ChunkLayer m_Chunks = new(700);
     private readonly MarkLayer m_Soot = new(MarkPictures.Scorch, 40, MarkSeconds, stain: true);
@@ -120,16 +123,17 @@ public sealed partial class Impacts : Node3D
                 AddChild(pool);
             }
 
-            if (MarkPictures.Hole(kind) is ImageTexture hole)
+            MarkLayer? holes = kind == SurfaceKind.Glass ? new MarkLayer(MarkPictures.GlassHole, 250, MarkSeconds, 0.35f, isOnGlass: true)
+                : HolePictures.Of(kind) is HolePicture hole ? new MarkLayer(hole, kind == SurfaceKind.Concrete ? 500 : 250, MarkSeconds, hasGrain: kind == SurfaceKind.Wood, spacing: 0.3f) : null;
+            MarkLayer? breaks = BreakPictures.SurfaceOf(kind) is HolePicture broken ? new MarkLayer(broken, 120, MarkSeconds, hasGrain: kind == SurfaceKind.Wood, spacing: 0.45f)
+                : BreakPictures.Of(kind) is (ImageTexture color, ImageTexture normal) ? new MarkLayer(color, 120, MarkSeconds, normal: normal) : null;
+            foreach ((MarkLayer? layer, Dictionary<SurfaceKind, MarkLayer> layers) in new[] { (holes, m_Holes), (breaks, m_Breaks) })
             {
-                m_Holes[kind] = new MarkLayer(hole, kind == SurfaceKind.Concrete ? 500 : 250, MarkSeconds, kind is SurfaceKind.Metal or SurfaceKind.Glass ? 0.35f : 1, isOnGlass: kind == SurfaceKind.Glass);
-                AddChild(m_Holes[kind]);
-            }
-
-            if (BreakPictures.Of(kind) is (ImageTexture color, ImageTexture normal))
-            {
-                m_Breaks[kind] = new MarkLayer(color, 120, MarkSeconds, kind == SurfaceKind.Metal ? 0.4f : 1, normal: normal, isOnGlass: kind == SurfaceKind.Glass);
-                AddChild(m_Breaks[kind]);
+                if (layer is not null)
+                {
+                    layers[kind] = layer;
+                    AddChild(layer);
+                }
             }
         }
 
@@ -146,10 +150,22 @@ public sealed partial class Impacts : Node3D
         new(new BurstLook(color with { A = 0.75f }, Vector3.One * 0.75f, 18, 1.3f, 3, 11, 20, -9, Soft: true), 3),
     ];
 
-    public void UseMap(GameMap map, SurfaceMap surfaces, ModContent content, WaterSurface water, MapFixtures fixtures)
+    public void UseMap(GameMap map, SurfaceMap surfaces, ModContent content, WaterSurface water, MapFixtures fixtures, IReadOnlyList<OldShot> old)
     {
         m_Fixtures = fixtures;
         (m_Map, m_Surfaces, m_Content, m_Water) = (map, surfaces, content, water);
+        m_Old.ForEach(layer => layer.Layer.QueueFree());
+        m_Old.Clear();
+        foreach (IGrouping<SurfaceKind, OldShot> shots in old.GroupBy(shot => surfaces.At(ToCore(shot.Place), ToCore(shot.Normal)) ?? SurfaceKind.Concrete))
+        {
+            if (HolePictures.Of(shots.Key) is HolePicture picture)
+            {
+                var layer = new MarkLayer(picture, shots.Count(), double.MaxValue, hasGrain: shots.Key == SurfaceKind.Wood);
+                m_Old.Add((layer, [.. shots.Select(shot => shot with { Size = shot.Size * HolePictures.SizeOf(shots.Key) })]));
+                AddChild(layer);
+            }
+        }
+
         Clear();
     }
 
@@ -235,7 +251,7 @@ public sealed partial class Impacts : Node3D
     /// <param name="below">Where to begin to look for the ground below a piece.</param>
     public void Forget(Godot.Aabb place, Godot.Aabb wall, Func<Vector3, Vector3> below)
     {
-        foreach (MarkLayer layer in (MarkLayer[])[.. m_Holes.Values, .. m_Splashes])
+        foreach (MarkLayer layer in (MarkLayer[])[.. m_Holes.Values, .. m_Old.Select(old => old.Layer), .. m_Splashes])
         {
             layer.Remove(place);
         }
@@ -320,6 +336,20 @@ public sealed partial class Impacts : Node3D
 
         m_Chunks.Clear();
         m_Wear.Clear();
+        ShowOldShots();
+    }
+
+    /// <summary>With every new round the walls are whole again, and so are the holes in them.</summary>
+    private void ShowOldShots()
+    {
+        foreach ((MarkLayer layer, OldShot[] shots) in m_Old)
+        {
+            layer.Clear();
+            foreach (OldShot shot in shots)
+            {
+                layer.Add(shot.Place, shot.Normal, shot.Size, Colors.White);
+            }
+        }
     }
 
     public override void _Process(double delta) => m_Water?.Advance((float)delta);
@@ -447,7 +477,7 @@ public sealed partial class Impacts : Node3D
     {
         if (place.DistanceTo(eye) < MarksDistance && m_Holes.TryGetValue(kind, out MarkLayer? holes))
         {
-            holes.Add(place, normal, HoleSize * size, Colors.White);
+            holes.Add(place, normal, HoleSize * size * HolePictures.SizeOf(kind), Colors.White);
         }
     }
 
@@ -493,13 +523,13 @@ public sealed partial class Impacts : Node3D
             return splash is Vector3 other ? (SurfaceKind.Water, other) : null;
         }
 
+        WearOff(kind, point, normal, 1);
         // Glass that can break gets real cracks instead.
         if (point.DistanceTo(eye) < MarksDistance && glass is null && m_Holes.TryGetValue(kind, out MarkLayer? holes))
         {
-            holes.Add(point, normal, HoleSize * (0.8f + (GD.Randf() * 0.5f)) * (kind is SurfaceKind.Sand or SurfaceKind.Grass or SurfaceKind.Glass ? 1.7f : 1), Colors.White);
+            holes.Add(point, normal, HoleSize * (0.8f + (GD.Randf() * 0.5f)) * HolePictures.SizeOf(kind), Colors.White);
         }
 
-        WearOff(kind, point, normal, 1);
         if (splash is Vector3 hit)
         {
             return (SurfaceKind.Water, hit);
@@ -527,6 +557,12 @@ public sealed partial class Impacts : Node3D
         if (Size == 0 || before >= Wear)
         {
             return;
+        }
+
+        if (m_Holes.TryGetValue(kind, out MarkLayer? holes))
+        {
+            // The broken place is where they were.
+            holes.RemoveAround(point, Size * 0.3f);
         }
 
         AddFitting(layer, point, normal, Size * (0.9f + (GD.Randf() * 0.25f)), Tone(1));

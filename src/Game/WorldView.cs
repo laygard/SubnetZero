@@ -241,7 +241,7 @@ public sealed partial class WorldView : Node3D
 
         var fixtures = new MapFixtures(map, assets, assets.Content.Decor);
         m_Map.AddChild(fixtures);
-        m_Impacts.UseMap(map, model.Surfaces, assets.Content, assets.Water, fixtures);
+        m_Impacts.UseMap(map, model.Surfaces, assets.Content, assets.Water, fixtures, model.Shots);
         BuildFlood(map, assets, model.Surfaces);
         if (model.Root is Node3D root)
         {
@@ -441,6 +441,7 @@ public sealed partial class WorldView : Node3D
         m_Sun.LightColor = Read(light.SunColor);
         m_Sun.LightEnergy = light.SunEnergy * SunStrength;
         (m_ViewSun.Rotation, m_ViewSun.LightColor) = (m_Sun.Rotation, m_Sun.LightColor);
+        HoleSurface.SetSun(m_Sun.Basis.Z);
         // A closed sky makes soft shadows.
         m_Sun.LightAngularDistance = m_Weather != Weather.Dry ? 2 : 0.3f + (light.Clouds * 0.5f);
         Color haze = Read(light.HazeColor);
