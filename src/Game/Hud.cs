@@ -364,8 +364,8 @@ public sealed partial class Hud : Control
     }
 
     private static string ControlsKey(GameClient client) => client.Mode.Shop ? "game.controls_shop"
-        : !client.Mode.FreeWeapons ? client.Session.HasTeams ? "game.controls_fixed_teams" : "game.controls_fixed"
-        : client.Session.HasTeams ? "game.controls" : "game.controls_solo";
+        : !client.Mode.FreeWeapons ? client.Mode.ChoosesTeams ? "game.controls_fixed_teams" : "game.controls_fixed"
+        : client.Mode.ChoosesTeams ? "game.controls" : "game.controls_solo";
 
     private string CenterText(GameClient client, bool ghost)
     {
@@ -385,7 +385,7 @@ public sealed partial class Hud : Control
             return Loca.Text("result.draw");
         }
 
-        return client.Session.HasTeams
+        return client.Session.HasTeams && !client.Mode.PlayerWins
             ? Loca.Text(winner == 1 ? "result.blue" : "result.red")
             : Loca.Text("result.player", client.Roster.FirstOrDefault(entry => entry.PlayerId == winner).Name ?? "?");
     }
@@ -401,7 +401,7 @@ public sealed partial class Hud : Control
         {
             if (team.Key != 0)
             {
-                text.Append($"\n\n{Loca.Text(team.Key == 1 ? "team.blue" : "team.red")}");
+                text.Append($"\n\n{ModeText.TeamName(client.Mode, team.Key)}");
             }
 
             foreach (RosterEntry entry in team.Take(client.Session.HasTeams ? MaxRows / 2 : MaxRows))

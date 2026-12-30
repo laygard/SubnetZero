@@ -219,12 +219,15 @@ public sealed partial class Main : Node
         KeyIds.Buy when HasWeaponMenu => ShowWeaponMenu,
         KeyIds.BuyAgain when Mode.Shop => BuyAgain,
         KeyIds.BuyVest when Mode.Shop => BuyProtection,
-        KeyIds.Team when m_Session!.Client.Session.HasTeams => ShowTeamMenu,
+        KeyIds.Team when Mode.ChoosesTeams => ShowTeamMenu,
         _ when HasWeaponMenu && Array.IndexOf(KeyIds.Loadouts, id) is int number and >= 0 => () => UseLoadout(number),
         _ => null,
     };
 
-    private bool HasWeaponMenu => Mode.Shop || Mode.FreeWeapons;
+    private bool HasWeaponMenu => Mode.Shop || (Mode.FreeWeapons && !HasFixedWeapons);
+
+    /// <summary>The script has given something that nobody can choose, for example claws. A choice would change nothing.</summary>
+    private bool HasFixedWeapons => m_Session!.Client is { Alive: true } client && client.State.Melee.Weapon < client.Weapons.All.Count && client.Weapons[client.State.Melee.Weapon].Reserved;
 
     /// <summary>The game goes on behind these menus, so the mouse can change between the menu and the view of the player.</summary>
     private void HandleSideMenu(InputEvent @event)
@@ -634,12 +637,13 @@ public sealed partial class Main : Node
         {
             ModContent content = m_Session!.Client.Content;
             var items = new List<MenuItem>();
-            if (content.Characters.Count > 0)
+            List<CharacterInfo> characters = [.. content.Characters.Where(entry => !entry.Reserved)];
+            if (characters.Count > 0)
             {
-                CharacterInfo character = content.Characters.FirstOrDefault(entry => entry.Id == m_Settings.Character) ?? content.Characters[0];
+                CharacterInfo character = characters.FirstOrDefault(entry => entry.Id == m_Settings.Character) ?? characters[0];
                 items.Add(new MenuItem(Loca.Text("look.character", Loca.Text(character.NameKey)), () =>
                 {
-                    m_Settings.Character = Next(content.Characters.Select(entry => entry.Id).ToList(), character.Id);
+                    m_Settings.Character = Next(characters.Select(entry => entry.Id).ToList(), character.Id);
                     m_Session.UpdateLook();
                 }));
             }

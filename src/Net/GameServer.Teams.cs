@@ -27,12 +27,15 @@ public sealed partial class GameServer
 
     private int TeamSize(byte team) => m_Sessions.Values.Count(session => session.Team == team);
 
+    /// <summary>For somebody new. Where the script decides about the teams it does so later.</summary>
+    private byte TeamForNewcomer() => !m_Mode.HasTeams ? (byte)0 : m_Mode.TeamChoice ? SmallerTeam() : (byte)1;
+
     private byte SmallerTeam() => TeamSize(1) <= TeamSize(2) ? (byte)1 : (byte)2;
 
     /// <summary>The team that has to give somebody away, or 0.</summary>
     private byte CrowdedTeam()
     {
-        int difference = m_Mode.HasTeams && Settings.BalanceTeams ? TeamSize(1) - TeamSize(2) : 0;
+        int difference = m_Mode.ChoosesTeams && Settings.BalanceTeams ? TeamSize(1) - TeamSize(2) : 0;
         return difference >= UnevenBy ? (byte)1 : difference <= -UnevenBy ? (byte)2 : (byte)0;
     }
 
@@ -46,7 +49,7 @@ public sealed partial class GameServer
     /// <summary>Before the first life, so nobody has to die for it. 0 leaves the choice to the server.</summary>
     private void ChooseFirstTeam(Session session, byte team)
     {
-        if (m_Mode.HasTeams && team != session.Team && FirstTeam.IsOpen(GetRoster(), session.PlayerId, team, Settings.BalanceTeams))
+        if (m_Mode.ChoosesTeams && team != session.Team && FirstTeam.IsOpen(GetRoster(), session.PlayerId, team, Settings.BalanceTeams))
         {
             ChangeTeam(session, team);
         }

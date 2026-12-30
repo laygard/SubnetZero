@@ -67,7 +67,7 @@ public sealed partial class GameServer
         string name = m_BotNames.OrderBy(_ => m_Random.Next()).FirstOrDefault(candidate => m_Sessions.Values.All(session => session.Name != candidate)) ?? $"Bot {number}";
         var bot = new Session(this, endPoint, 0, Protocol.RandomId(), NextPlayerId(), UniqueName(name))
         {
-            Team = m_Mode.HasTeams ? SmallerTeam() : (byte)0,
+            Team = TeamForNewcomer(),
             Brain = new BotBrain(m_Grid, m_Map, m_Weapons, BotSkill.For(Settings.BotSkill, number), m_Random.Next(1, 10000)) { HeadsOnly = Settings.HeadshotOnly, SavesRounds = Settings.TacticalReload },
             BotNumber = number,
         };

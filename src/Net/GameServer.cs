@@ -318,7 +318,7 @@ public sealed partial class GameServer : IDisposable
 
         // The player starts as soon as the client reports that all mods are loaded.
         var session = new Session(this, sender, clientId, Protocol.RandomId(), NextPlayerId(), UniqueName(name));
-        session.Team = m_Mode.HasTeams ? SmallerTeam() : (byte)0;
+        session.Team = TeamForNewcomer();
         Remember(session, playerKey);
         m_Sessions[sender] = session;
         Tokens[session.Token] = true;
@@ -448,7 +448,7 @@ public sealed partial class GameServer : IDisposable
     /// <summary>Carries out team changes, and weapon changes shortly after a start. Later ones wait for the next life.</summary>
     private void ApplyWishes(Session session)
     {
-        if (m_Mode.HasTeams && !session.MovedByHost && MayChangeTo(session.WantedTeam, session))
+        if (m_Mode.ChoosesTeams && !session.MovedByHost && MayChangeTo(session.WantedTeam, session))
         {
             ChangeTeam(session, session.WantedTeam);
             if (m_Mode.Respawn)
@@ -464,7 +464,7 @@ public sealed partial class GameServer : IDisposable
         }
 
         // Compared with the last choice and not with the hands, because a script may have given something else.
-        bool wantsOther = m_Mode.FreeWeapons && session.Equipped != (session.WantedPrimary, session.WantedSecondary, session.WantedMelee, session.WantedGrenades);
+        bool wantsOther = m_Mode.FreeWeapons && session.Loadout is null && session.Equipped != (session.WantedPrimary, session.WantedSecondary, session.WantedMelee, session.WantedGrenades);
         if (wantsOther && session.Alive && !session.HasFired && Tick - session.SpawnTick < LoadoutChangeSeconds * Settings.TickRate)
         {
             Equip(session);
@@ -729,6 +729,17 @@ public sealed partial class GameServer : IDisposable
         session.Armor = 0;
         session.Helmet = false;
         session.Items.Clear();
+        if (session.Loadout is IReadOnlyList<string> only)
+        {
+            WeaponHandling.Clear(ref session.State, m_Weapons);
+            foreach (string id in only)
+            {
+                session.Give(id);
+            }
+
+            return;
+        }
+
         if (m_Mode.FreeWeapons)
         {
             WeaponHandling.Equip(ref session.State, m_Weapons, Allowed(session.WantedPrimary, 1), Allowed(session.WantedSecondary, 2), Allowed(session.WantedMelee, 3));
@@ -749,6 +760,11 @@ public sealed partial class GameServer : IDisposable
     /// <summary>What is missing from the set of a life, or everything at its start.</summary>
     private void FillGrenades(Session session)
     {
+        if (session.Loadout is not null)
+        {
+            return;
+        }
+
         foreach (IGrouping<byte, byte> kind in GrenadeSet.Choose(session.WantedGrenades, StartGrenades, m_Weapons, m_Banned).GroupBy(number => number))
         {
             int carried = Enumerable.Range(WeaponHandling.FirstGrenadeSlot, WeaponHandling.LastSlot - WeaponHandling.FirstGrenadeSlot + 1)
@@ -1102,6 +1118,10 @@ public sealed partial class GameServer : IDisposable
         public Cosmetics Shown = Cosmetics.Default;
         public DisguiseMessage? Costume;
 
+        /// <summary>What a script has decided for this player, instead of the own choice.</summary>
+        public string? Figure;
+        public IReadOnlyList<string>? Loadout;
+
         /// <summary>The costume that belongs to an effect and ends with it.</summary>
         public DisguiseMessage? Form;
         public readonly Dictionary<string, WornMessage> Worn = [];
@@ -1306,6 +1326,10 @@ public sealed partial class GameServer : IDisposable
         public double EffectSecondsLeft(string id) => Effects.TryGetValue(id, out TimedEffect? running) ? Math.Max(0, (double)running.EndTick - server.Tick) * server.m_TickSeconds : 0;
 
         public bool Buy(string id) => server.Buy(this, id);
+
+        public void SetLoadout(IReadOnlyList<string>? weapons) => Loadout = weapons;
+
+        public void SetFigure(string? character) => Figure = character;
 
         public void ResetInventory() => server.Equip(this);
 

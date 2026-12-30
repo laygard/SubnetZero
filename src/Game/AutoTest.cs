@@ -188,7 +188,7 @@ public sealed partial class AutoTest : Node
         if (m_Time >= m_DoneAt)
         {
             GameClient client = m_Main.Session.Client;
-            bool complete = client.Content.Characters.Count == 3 && client.Content.Mods.Count == 6;
+            bool complete = client.Content.Characters.Count(character => !character.Reserved) == 3 && client.Content.Mods.Count == 6;
             IReadOnlyList<string> silent = m_Main.Session.FindSilentSounds();
             if (silent.Count > 0)
             {

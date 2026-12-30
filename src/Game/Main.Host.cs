@@ -136,7 +136,7 @@ public sealed partial class Main
 
     private void ShowMoreRules() => OpenRules("rules.tab_more", () =>
     [
-        new MenuItem(Loca.Text("rules.banned", m_Content!.Weapons.All.Count(IsBanned)), ShowBannedClasses) { Control = new MenuControl(ControlKind.Link, $"{m_Content.Weapons.All.Count(IsBanned)}"), Help = HelpOf("rules.banned") },
+        new MenuItem(Loca.Text("rules.banned", m_Content!.Weapons.All.Count(weapon => !weapon.Reserved && IsBanned(weapon))), ShowBannedClasses) { Control = new MenuControl(ControlKind.Link, $"{m_Content.Weapons.All.Count(weapon => !weapon.Reserved && IsBanned(weapon))}"), Help = HelpOf("rules.banned") },
         TextItem("rules.maps", m_Settings.HostMaps.Count == 0 ? Loca.Text("common.empty") : $"{m_Settings.HostMaps.Count}", ShowRotation),
         .. CommonRuleItems(id => !m_PlayerRules.Contains(id) && !m_FunRules.Contains(id)),
     ]);
@@ -162,7 +162,7 @@ public sealed partial class Main
     /// <summary>Everybody for themselves or two teams. Modes that exist in both kinds can be switched here.</summary>
     private MenuItem TeamsItem(GameModeInfo mode)
     {
-        string text = Loca.Text(mode.HasTeams ? "about.teams" : "about.solo");
+        string text = Loca.Text(ModeText.KindOf(mode));
         int name = mode.Id.IndexOf(':') + 1;
         string other = mode.Id[name..].StartsWith(TeamPrefix, StringComparison.Ordinal) ? mode.Id.Remove(name, TeamPrefix.Length) : mode.Id.Insert(name, TeamPrefix);
         // The mode of a running match cannot be changed any more.
@@ -197,7 +197,7 @@ public sealed partial class Main
     }
 
     /// <summary>Nothing in modes without teams.</summary>
-    private IEnumerable<MenuItem> BalanceItems(GameModeInfo mode) => mode.HasTeams ? mode.CommonSettings.Where(rule => rule.Id == BalanceTeams).Select(rule => RuleItem(rule, ChangedRules().Values)) : [];
+    private IEnumerable<MenuItem> BalanceItems(GameModeInfo mode) => mode.ChoosesTeams ? mode.CommonSettings.Where(rule => rule.Id == BalanceTeams).Select(rule => RuleItem(rule, ChangedRules().Values)) : [];
 
     private void ShowPresets() => OpenMenu(new MenuPage(
         () => Loca.Text("rules.presets").ToUpper(),
@@ -271,7 +271,7 @@ public sealed partial class Main
     /// <summary>Close combat and special weapons share one digit of the menu.</summary>
     private static bool IsIn(Weapon weapon, WeaponClass weaponClass) =>
         // The menu for close combat is full, and a shield takes the place of a large weapon.
-        weapon.Shield is not null ? weaponClass == WeaponClass.MachineGun : weapon.Class == weaponClass || (weaponClass == WeaponClass.Melee && weapon.Class == WeaponClass.Special);
+        !weapon.Reserved && (weapon.Shield is not null ? weaponClass == WeaponClass.MachineGun : weapon.Class == weaponClass || (weaponClass == WeaponClass.Melee && weapon.Class == WeaponClass.Special));
 
     /// <summary>Which weapons are used and how well they hit. Only for the host.</summary>
     private void ShowStatistics() => OpenMenu(new MenuPage(

@@ -286,10 +286,10 @@ internal sealed class AdminConsole
 
     private void Weapons(string text)
     {
-        List<string> ids = m_Content.Weapons.All.Select(weapon => weapon.Id).ToList();
+        List<string> ids = m_Content.Weapons.All.Where(weapon => !weapon.Reserved).Select(weapon => weapon.Id).ToList();
         if (text.Length == 0)
         {
-            Reply(m_Content.Weapons.All.Select(weapon => Texts.ListLine(IsBanned(weapon) ? "x" : " ", weapon.Id, m_Content.Text("en", weapon.NameKey))));
+            Reply(m_Content.Weapons.All.Where(weapon => !weapon.Reserved).Select(weapon => Texts.ListLine(IsBanned(weapon) ? "x" : " ", weapon.Id, m_Content.Text("en", weapon.NameKey))));
             m_Reply(Texts.WeaponsFooter);
             return;
         }

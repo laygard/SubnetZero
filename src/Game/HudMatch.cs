@@ -52,8 +52,8 @@ public sealed partial class HudMatch : HudPart
         Set(m_Time, time, match.SecondsLeft is > 0 and <= HurrySeconds && !result ? HudTheme.Low : HudTheme.Text);
         Set(m_First, open ? $"{(m_Teams ? match.BlueKills : own)}" : "", HudTheme.TeamColor(m_Teams ? (byte)1 : (byte)0));
         Set(m_Second, open ? $"{(m_Teams ? match.RedKills : best)}" : "", HudTheme.TeamColor(m_Teams ? (byte)2 : (byte)0));
-        m_FirstName.Text = open ? Loca.Text(m_Teams ? "team.blue" : "hud.you") : "";
-        m_SecondName.Text = open ? Loca.Text(m_Teams ? "team.red" : "hud.best") : "";
+        m_FirstName.Text = open ? Loca.Text(!m_Teams ? "hud.you" : mode.TeamNames.Count == 2 ? mode.TeamNames[0] : "team.blue") : "";
+        m_SecondName.Text = open ? Loca.Text(!m_Teams ? "hud.best" : mode.TeamNames.Count == 2 ? mode.TeamNames[1] : "team.red") : "";
         m_Goal.Text = result ? Loca.Text("result.next", match.SecondsLeft) : open && match.Goal > 0 ? Loca.Text("game.goal", match.Goal) : "";
         m_Living = result ? null : LivingPlayers.Count(mode, client.Roster, client.GetRemotePlayers(), client.Session.PlayerId, client.Alive);
         Redraw((m_Living, m_Teams));

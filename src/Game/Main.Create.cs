@@ -198,7 +198,7 @@ public sealed partial class Main
         .OrderBy(mode => map is not null && !mode.IsPlayableOn(map)).ThenBy(mode => map is null || mode.BestMap != map.Id).Select(mode =>
         {
             bool fits = map is null || mode.IsPlayableOn(map);
-            string kind = Loca.Text(mode.HasTeams ? "about.teams" : "about.solo");
+            string kind = Loca.Text(ModeText.KindOf(mode));
             string reason = fits ? "" : Loca.Text("create.no_targets_mode");
             return new MenuItem(Marked(mode.NameKey, mode.Id == chosen), fits ? () => choose(mode) : null, PreviewOf(mode) with { Warning = reason })
             {

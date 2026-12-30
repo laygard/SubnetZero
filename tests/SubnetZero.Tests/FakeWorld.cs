@@ -321,6 +321,15 @@ internal sealed class FakeWorld : IScriptWorld
             return true;
         }
 
+        /// <summary>What a script has decided for this player, or null.</summary>
+        public IReadOnlyList<string>? Loadout { get; private set; }
+
+        public string? Figure { get; private set; }
+
+        public void SetLoadout(IReadOnlyList<string>? weapons) => Loadout = weapons;
+
+        public void SetFigure(string? character) => Figure = character;
+
         public void ResetInventory()
         {
             Items.Clear();
