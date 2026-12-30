@@ -260,7 +260,8 @@ public static class WorldSurface
                 // Stone and earth soak it up and get dark, paint and metal only shine.
                 float soaks = falls * smoothstep(0.12, 0.6, shine) * (1.0 - surface.b * metal);
                 float runs = mix(0.45 + 0.4 * patches, 1.0, level_ground);
-                color *= 1.0 - 0.32 * soaks * runs;
+                // What is dark already hardly gets darker.
+                color *= 1.0 - mix(0.26, 0.5, smoothstep(0.08, 0.4, dot(color, vec3(0.3, 0.6, 0.1)))) * soaks * runs;
                 shine = mix(shine, max(shine * 0.5, 0.12), falls * runs);
             }
             if (water > 0.0 && level_ground > 0.0) {
@@ -281,6 +282,7 @@ public static class WorldSurface
                     if (clear > 0.0) {
                         vec2 lean = rings(place.xz) * falls * film * clear * 0.4;
                         normal += vec3(lean.x, 0.0, lean.y);
+                        color *= ring_light(lean, place, CAMERA_POSITION_WORLD);
                     }
                 }
                 ao = mix(ao, 1.0, film);

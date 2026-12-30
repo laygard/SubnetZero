@@ -58,6 +58,7 @@ public sealed class WaterSurface
             sum += slope(place, vec2(0.28, -0.96), 6.1, 2.1, 0.022);
             sum += slope(place + sum * 2.0, vec2(-0.96, -0.28), 9.7, 2.9, 0.018);
             float foam = 0.0;
+            float drops = 1.0;
             for (int i = 0; i < RINGS; i++) {
                 float age = clock - waves_of[i].z;
                 if (waves_of[i].w <= 0.0 || age < 0.0 || age > 5.0) {
@@ -75,7 +76,9 @@ public sealed class WaterSurface
             if (rain.x > 0.0) {
                 float clear = 1.0 - smoothstep(10.0, 26.0, length(VERTEX));
                 if (clear > 0.0) {
-                    sum += rings(place) * under_sky(world_place) * clear * 0.32;
+                    vec2 lean = rings(place) * under_sky(world_place) * clear * 0.32;
+                    sum += lean;
+                    drops = ring_light(lean, world_place, CAMERA_POSITION_WORLD);
                 }
             }
             vec3 up = normalize(vec3(-sum.x, 1.0, -sum.y));
@@ -84,6 +87,7 @@ public sealed class WaterSurface
             float flat_view = pow(1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 3.0);
             float bright = light_lines(place + sum * 1.5) * (1.0 - flat_view);
             ALBEDO = mix(mix(shallow, deep, flat_view), mix(vec3(0.045, 0.115, 0.105), vec3(0.02, 0.06, 0.062), flat_view), murk) + vec3(0.55, 0.62, 0.55) * bright * (1.0 - murk * 0.9) + vec3(foam * 0.28);
+            ALBEDO *= drops;
             ROUGHNESS = mix(0.05, 0.5, clamp(foam, 0.0, 1.0));
             SPECULAR = 0.6;
             if (room.a > 0.0) {
@@ -94,7 +98,7 @@ public sealed class WaterSurface
                 EMISSION = ALBEDO * room.rgb * glow;
                 ALBEDO *= 0.15;
             }
-            ALPHA = clamp(mix(mix(0.38, 0.88, flat_view), mix(0.8, 0.95, flat_view), murk) + bright * 0.18 * (1.0 - murk) + foam * 0.35, 0.0, 0.96);
+            ALPHA = clamp(mix(mix(0.38, 0.88, flat_view), mix(0.8, 0.95, flat_view), murk) + bright * 0.18 * (1.0 - murk) + foam * 0.35 + abs(drops - 1.0) * 0.5, 0.0, 0.96);
         }
         """;
 

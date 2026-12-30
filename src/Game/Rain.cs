@@ -61,13 +61,11 @@ public static class Rain
             return one_ring(spot * 2.3, 1.7, 1) + one_ring(turn * spot * 3.1 + 0.37, 2.1, 2) + one_ring(turn * turn * spot * 4.3 + 0.71, 2.6, 3);
         }
 
-        // For everything without puddles: darker where it soaks in, and with a shine.
-        void soak(vec3 spot, vec3 out_side, float soaks, inout vec3 color, inout float rough) {
-            if (rain.x > 0.0) {
-                float wet_share = under_sky(spot + out_side * 0.3) * (0.55 + 0.45 * smoothstep(-0.2, 0.7, out_side.y));
-                color *= 1.0 - 0.42 * soaks * wet_share;
-                rough = mix(rough, rough * 0.55, wet_share);
-            }
+        // Closed clouds are almost equally bright everywhere, so a mirror of them would hide the rings. In truth they are much brighter
+        // high up, and the side of a wave that leans away from the eye shows more of that.
+        float ring_light(vec2 lean, vec3 spot, vec3 eye) {
+            vec2 away = normalize(spot.xz - eye.xz + vec2(0.0001));
+            return 1.0 + clamp(dot(lean, away) * 2.6 + length(lean) * 0.5, -0.45, 0.9);
         }
 
         """;
