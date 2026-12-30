@@ -113,6 +113,13 @@ def impact(ground, take):
         if take == 1:
             glide = 1900 * np.exp(-t * 1.6) + 40 * np.sin(2 * np.pi * 31 * t)
             result += 0.30 * np.sin(2 * np.pi * np.cumsum(glide) / RATE) * np.minimum(1, t / 0.03) * np.exp(-t / 0.18)
+    elif ground == "sheet":
+        # The door of a car: a short crack, then the large thin metal answers deep and hollow, damped by what is behind it.
+        pitch = rng.uniform(0.85, 1.2)
+        result += modes(rng, seconds, [(f * pitch, d, a) for f, d, a in ((128, 0.055, 0.9), (214, 0.045, 0.8), (347, 0.035, 0.7), (590, 0.022, 0.5), (1120, 0.014, 0.4), (2310, 0.008, 0.3))])
+        result += 1.1 * unit(band(rng.standard_normal(len(t)), 1200, 7000)) * np.exp(-t / 0.003)
+        # Loose parts rattle inside.
+        result += 0.16 * grains(rng, seconds, 9, 0.06, 1500, 5000, 0.004, 0.02)
     elif ground == "wood":
         result += modes(rng, seconds, ((190, 0.028, 1.0), (410, 0.018, 0.8), (870, 0.009, 0.5)))
         result += 0.9 * unit(band(rng.standard_normal(len(t)), 600, 4200)) * np.exp(-t / 0.004)
@@ -238,7 +245,7 @@ def main():
     files = {}
     for ground in ("wood", "metal", "sand", "grass", "tiles", "water", "plastic"):
         files.update({f"step_{ground}_{take}": (step, ground, take) for take in range(1, STEP_TAKES + 1)})
-    for ground in ("wood", "metal", "sand", "grass", "tiles", "water", "glass", "plastic"):
+    for ground in ("wood", "metal", "sand", "grass", "tiles", "water", "glass", "plastic", "sheet"):
         files.update({f"impact_{ground}_{take}": (impact, ground, take) for take in range(1, IMPACT_TAKES + 1)})
     files.update({f"body_fall_{take}": (body_fall, take) for take in (1, 2, 3)})
     files.update({f"scream_{take}": (scream, take) for take in range(1, SCREAMS + 1)})

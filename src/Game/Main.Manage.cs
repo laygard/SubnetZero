@@ -58,6 +58,31 @@ public sealed partial class Main
         CloseMenu();
     }
 
+    /// <summary>A server needs a moment for another map. The picture does not wait for that.</summary>
+    private void StartMap(Action<GameServer> start)
+    {
+        if (m_Session?.Host is not ServerHost host)
+        {
+            return;
+        }
+
+        System.Threading.Tasks.Task.Run(() =>
+        {
+            try
+            {
+                host.Ask(server =>
+                {
+                    start(server);
+                    return true;
+                });
+            }
+            catch (ObjectDisposedException)
+            {
+                // It has just stopped. The reason is shown in a moment.
+            }
+        });
+    }
+
     private void ChangeBots(int difference)
     {
         m_Settings.HostBots = Math.Clamp(m_Settings.HostBots + difference, 0, 64);
@@ -77,7 +102,7 @@ public sealed partial class Main
                 m_Settings.HostMap = map.Id;
                 m_Settings.Save();
                 m_Session.Host?.ChangeSettings(HostSettings());
-                AskHost(server => server.StartMap(map.Id));
+                StartMap(server => server.StartMap(map.Id));
                 CloseMenu();
             },
             PreviewOf(map))).ToList(),

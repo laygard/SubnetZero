@@ -37,7 +37,7 @@ internal static class ExampleConfig
         [
             (nameof(GameSettings.Bots), "Not more than maxPlayers."),
             (nameof(GameSettings.BotsFillUp), "true: \"bots\" counts players and bots together, a bot leaves for everybody who joins."),
-            (nameof(GameSettings.BotSkill), "0 easy, 1 medium, 2 hard, 3 mixed, 4 hardcore."),
+            (nameof(GameSettings.BotSkill), "0 easy, 1 medium, 2 hard, 3 mixed, 4 hardcore, 5 noob (even weaker than easy)."),
         ]),
         ("Match",
         [
@@ -48,6 +48,7 @@ internal static class ExampleConfig
             (nameof(GameSettings.RespawnSeconds), ""),
             (nameof(GameSettings.SpawnProtectionSeconds), ""),
             (nameof(GameSettings.FriendlyFire), "Whether players can hurt their own team."),
+            (nameof(GameSettings.Grenades), "How many everybody has at the start of a life where weapons are free. 0 for none at all, also not in shops."),
             (nameof(GameSettings.FallDamage), "Factor for long falls, 0 for none."),
             (nameof(GameSettings.Traps), "How many surprises lie around, such as mines and presents. 0 for none."),
             (nameof(GameSettings.PowerUps), "How many power-ups and curses float over the map. 0 for none."),
@@ -59,6 +60,10 @@ internal static class ExampleConfig
             (nameof(GameSettings.TacticalReload), "Rounds left in a dropped magazine are lost, and an empty weapon takes a little longer to reload."),
             (nameof(GameSettings.EmptyReloadExtra), "With tacticalReload: how much longer an empty weapon takes, 0.12 is 12 percent."),
             (nameof(GameSettings.Animals), "Whether chickens and the like live on maps that have a place for them."),
+            (nameof(GameSettings.Water), "Whether the water rises on maps that have some."),
+            (nameof(GameSettings.WaterSpeed), "Percent of its usual speed."),
+            (nameof(GameSettings.AirSeconds), "How long somebody can hold the breath under water."),
+            (nameof(GameSettings.DrownSeconds), "Without air a full life ends within this time."),
             (nameof(GameSettings.GravityChangeSeconds), "Another gravity every so many seconds. 0 for always the same."),
             (nameof(GameSettings.KillCam), "0 off, 1 as the mode wants it, 2 always. Modes with secret roles never show it while a round is running."),
             (nameof(GameSettings.KillCamSeconds), "How long a replay is, before the shot."),

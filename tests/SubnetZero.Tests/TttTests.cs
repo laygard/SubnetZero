@@ -23,6 +23,8 @@ internal static class TttTests
             List<string> roles = all.ConvertAll(player => RoleOf(world, player));
             Check.That(roles.Count(role => role == "traitor") == traitors && roles.Count(role => role == "detective") == detectives, $"{players}: {string.Join(", ", roles)}");
             Check.That(world.DroppedWeapons.Count >= players, "enough weapons on the map");
+            List<string> grenades = [.. world.DroppedWeapons.Where(id => id.StartsWith("base:grenade_", StringComparison.Ordinal))];
+            Check.That(grenades.Count >= players && !grenades.Contains("base:grenade_frag"), "grenades for everybody, but those that kill only from the shop of the traitors");
             Done(world);
         }
     }

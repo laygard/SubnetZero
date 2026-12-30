@@ -24,12 +24,20 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Schild: Treffer | Der Server prüft die gedrehte Fläche. Figur, eigene Sicht und Treffer benutzen dieselbe Rechnung | Eine Kugel bleibt genau dort stecken, wo man den Schild sieht. |
 | Schild: Fenster | Bekommt Risse, bricht aber nie heraus | Schlechtere Sicht ist Nachteil genug, und niemand stirbt durch ein Loch, das er nicht sieht. |
 | Schild: Menü | Bei den Maschinengewehren | Die Seite für Nahkampf hat schon alle neun Ziffern. |
+| Laden: Aufteilung | Dateien werden im Hintergrund gelesen, der Rest läuft in kleinen Schritten von höchstens etwa 7 ms je Bild | Vorher entstand alles in einem Bild, und der Bildschirm stand dabei mehrere Sekunden still. |
+| Laden: Prozent | Zählt nur fertige Dateien, Kästen und Gegenstände. Beim Verbinden läuft statt Prozent ein Licht | Niemand weiß, wann ein Server antwortet. |
+| Laden: Bereit | Der Server erfährt erst nach dem Aufbau der Map, dass jemand bereit ist | Niemand steht herum und wird abgeschossen, während er noch lädt. |
+| Laden: Map-Modelle | Bleiben nach einem Mapwechsel nicht im Speicher | Jedes braucht samt Bildern viel Grafikspeicher. Beim nächsten Mal liest das Spiel sie im Hintergrund neu. |
+| Laden: Esc | Bricht beim Beitreten ab. Beim Mapwechsel öffnet es das Menü | Der Host würde sonst mit einer Taste das Spiel aller beenden. |
 
 ## Phase 13: Version 0.12.0
 
 | Thema | Entscheidung | Grund |
 |---|---|---|
 | Stärke der Bots | Wirkt sofort und nicht erst in der nächsten Runde | Vorher behielten Bots im laufenden Spiel ihre alte Stärke. |
+| Granaten überall | Freie Waffenwahl: drei je Leben, einstellbar. Shop: kaufen. TTT: Rauch, Blend und Täuschung liegen herum. Nicht in Prop Hunt und Gun Game | Wunsch des Besitzers. Im TTT bleibt die tödliche Granate der Vorteil der Verräter. |
+| Granate mit einer Taste | `G`, Fallenlassen liegt auf `J` | `J` ist frei und liegt auf jeder Tastatur gleich. Weit genug weg, um die Waffe nicht aus Versehen zu verlieren. |
+| Schwächste Bots | „Pillermann“ hat intern die 5 | 0 bis 4 stehen schon in Einstellungen und Serverdateien und behalten ihre Bedeutung. |
 | Hardcore-Bots | Eigene Stufe, nicht Teil von „gemischt“ | Sie zielen meist auf den Kopf. Das soll niemand zufällig bekommen. |
 | Nur Kopftreffer | Gilt nur für Kugeln | Messer, Granaten und Geschosse bleiben sinnvoll. |
 | Taktisches Nachladen | Regel, normal aus. Patronen im weggeworfenen Magazin sind weg, leer dauert das Laden 12 % länger | Gilt nur für Magazine und Gurte. Ein letztes Magazin mit weniger Patronen als in der Waffe bleibt in der Tasche. |

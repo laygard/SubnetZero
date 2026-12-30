@@ -14,6 +14,9 @@ local WEAPONS = {
     "base:rifle_budget", "base:rifle_allround", "base:rifle_burst", "base:rifle_heavy", "base:sniper_light", "base:mg_light",
 }
 
+-- Only what helps to hide, to flee and to fool others. Grenades that kill stay the advantage of the traitors, from their shop.
+local GRENADES = { "base:grenade_smoke", "base:grenade_flash", "base:grenade_decoy" }
+
 local function phase() return match.current_phase() end
 
 local function each(action)
@@ -170,6 +173,13 @@ local function scatter_weapons(number)
     end
 end
 
+-- As many for each player as the host wants.
+local function scatter_grenades(players)
+    for i, place in ipairs(game.places(math.min(math.floor(players * setting("grenades")), 120), 4)) do
+        game.drop_weapon(GRENADES[(i - 1) % #GRENADES + 1], place)
+    end
+end
+
 local function prepare()
     clear_round()
     match.apply_settings()
@@ -181,6 +191,7 @@ local function prepare()
         show_role(player, false)
     end)
     scatter_weapons(#game.players() * 3 + 8)
+    scatter_grenades(#game.players())
     match.phase("prepare", setting("prepare_time"))
     game.banner("ttt.prepare|" .. round .. "|" .. math.floor(setting("rounds")), 5)
 end
@@ -272,7 +283,10 @@ end)
 
 game.on("PlayerJoin", function(event)
     if phase() == "waiting" or phase() == "prepare" then event.player:respawn() end
-    if phase() == "waiting" then wait_for_players() elseif phase() == "prepare" then scatter_weapons(3) end
+    if phase() == "waiting" then wait_for_players() elseif phase() == "prepare" then
+        scatter_weapons(3)
+        scatter_grenades(1)
+    end
 end)
 
 game.on("PlayerLeave", function(event)

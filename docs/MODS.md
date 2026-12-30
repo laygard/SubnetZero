@@ -245,6 +245,23 @@ Mit `armor` schützt sie. Ohne ist es ein einfacher Gegenstand, den Skripte mit 
 - Für 32 Spieler sollten es mindestens 32 Startpunkte sein.
 - Licht wird live berechnet. Vorberechnen ist nicht nötig.
 
+**Steigendes Wasser** steht in `water`. Es bedeckt immer die ganze Map, es zählt also nur die Höhe:
+
+```json
+"water": { "start": -0.4, "steps": [4.6, 9.6, 14.6], "last": 16.4 }
+```
+
+| Feld | Bedeutung |
+|---|---|
+| `start` | Höhe am Anfang, meistens knapp unter dem tiefsten Boden |
+| `steps` | Höhen, auf denen es stehen bleibt, von unten nach oben |
+| `last` | Eine weitere Stufe für Modi, in denen niemand während der Runde zurückkommt. Danach sollte noch ein kleiner Platz trocken sein |
+| `dry`, `rise`, `wait` | Sekunden bis zur ersten Stufe, für jede Stufe und dazwischen, ohne Angabe 60, 40 und 35 |
+| `warn` | So lange vor jeder Stufe heult die Sirene, ohne Angabe 15 |
+| `stay`, `drain` | In Modi mit neuem Leben: Sekunden auf der höchsten Stufe und zum Abfließen, ohne Angabe 80 und 60. Danach beginnt alles von vorn |
+
+Die Zeit beginnt mit jeder Runde neu, also mit `game.clear_field()`, und steht still, solange die Phase `waiting` läuft. Startpunkte unter Wasser benutzt das Spiel nicht. Deshalb braucht jede Ebene eigene, auch die höchste.
+
 **Wetter und Tageszeit** stehen in `light`. Alle Angaben sind freiwillig:
 
 ```json
@@ -306,6 +323,8 @@ Den letzten Schliff gibt allen großen Maps `map_finish.py`: feinere Netze, leic
 
 Liegt neben dem Modell der Map ein Bild mit demselben Namen und der Endung `.jpg`, also `assets/halle.jpg` zu `assets/halle.glb`, zeigt die Auswahl beim Hosten dieses Foto. 800 × 450 Pixel reichen.
 
+Der Ladebildschirm zeigt dasselbe Foto bildschirmfüllend. Schärfer wird er mit einem zweiten Bild in 1920 × 1080, dessen Name auf `_wide.jpg` endet, also `assets/halle_wide.jpg`. Ohne beide Bilder erscheint das Titelbild des Spiels.
+
 ## Zerstörbare Dekoration
 
 Lose Dinge wie Stühle, Kisten oder Flaschen gehen durch Schüsse, Nahkampf und Explosionen kaputt. Zu Beginn jeder Runde ist alles wieder da. In Prop Hunt sind sie die Gegenstände, zwischen denen man sich versteckt.
@@ -346,6 +365,32 @@ Lose Dinge wie Stühle, Kisten oder Flaschen gehen durch Schüsse, Nahkampf und 
 - Dekoration hält **niemanden auf und auch keine Kugeln**. Wäre sie fest, würde Dagegenlaufen in Prop Hunt jeden Versteckten verraten. Deckung gehört in `boxes`.
 - Höchstens 1000 Teile je Map. Über das Netz geht nur, was kaputt ist, etwa 8 Byte je Teil.
 - `tools/assets/decor.py` stellt fertige Gruppen wie Schreibtische und Lagerecken an die Wände der eigenen Maps und prüft dabei, ob alles richtig steht. Bei Freibad, Karawanserei, Fischerdorf und Wadi nimmt es die geprüften Plätze aus `tools/assets/decor_places`.
+
+### Fahrzeuge und andere feste Dinge
+
+Mit `solids` wird aus der Dekoration etwas Festes, zum Beispiel ein Auto: Es steht das ganze Match da, hält Spieler auf und gibt Deckung. Nur seine Scheiben (`panes`) gehen kaputt. Vorlage: `mods/base/decor/compact.json`, geschrieben von `tools/assets/vehicles.py`.
+
+```json
+"solids": [
+  { "kind": "sheet", "center": [0, 0.56, 0.5], "size": [1.64, 0.73, 2.9] },
+  { "kind": "glass", "center": [0, 1.15, 0.7], "size": [1.34, 0.45, 2.1] },
+  { "kind": "block", "center": [0, 0.5, -1.36], "size": [0.72, 0.48, 0.72] }
+],
+"panes": [
+  { "id": "windscreen", "model": "assets/auto_scheibe.glb", "position": [0, 0.9, -0.48], "size": [1.36, 0.44, 0.79], "out": [0, 0.87, -0.49] }
+]
+```
+
+| `kind` | Für Kugeln |
+|---|---|
+| `sheet` | Hohl mit Blech außen. Jede Seite kostet so viel Durchschlag wie 3,5 cm Wand |
+| `glass` | Hohl mit Scheiben außen, jede Seite wie 1,2 cm Wand. Das gilt auch, wenn die Scheibe schon fehlt |
+| `block` | Hier kommt nichts durch, zum Beispiel Motor und Räder |
+
+- Auf der Map steht es wie alles andere in `decor`. `yaw` muss ein **Vielfaches von 90** sein, weil die Kollision aus geraden Quadern besteht.
+- Eine Scheibe hat ihren Ursprung unten in der Mitte. `position` zählt ab dem Ursprung des Fahrzeugs, `out` zeigt nach außen, `health` ist ohne Angabe 8.
+- Die Oberfläche des Modells entscheidet über Einschusslöcher: Materialien namens `plastic`, `rubber`, `wood` und `lens` verhalten sich so, alles andere ist Blech.
+- Skripte sehen feste Dinge und ihre Scheiben nicht (`game.decor()`, `DecorDamage` usw.) und können sie nicht hinzufügen. So wird in Prop Hunt niemand zur Windschutzscheibe.
 
 **In Skripten:**
 
@@ -513,6 +558,7 @@ Eigene Ereignisse heißen `"meine_mod:name"`. Andere Mods empfangen sie mit `gam
 | `game.weapons()` | Liste mit den Ids aller Waffen, auch der aus anderen Mods |
 | `game.places(anzahl, abstand, zone)` | Zufällige erreichbare Stellen am Boden, möglichst mit diesem Abstand. Gut, um Dinge auf jeder Map zu verteilen. Mit dem Namen einer Zone nur Stellen in allen Zonen, die so heißen, dann auch weniger als gewünscht |
 | `game.zones(name)` | Alle Zonen mit diesem Namen als Liste, jede mit `position` und `size` |
+| `game.water_level(sekunden)` | Höchster Stand des steigenden Wassers ab jetzt bis in so vielen Sekunden, ohne Angabe jetzt. `nil` auf Maps ohne Wasser |
 | `game.fair_places(anzahl, abstand, radius)` | Offene Stellen, die für beide Seiten etwa gleich weit sind, die beste zuerst. `abstand` in Metern zwischen zwei Stellen, `radius` ist der Platz darum herum. Kleine Maps haben auch weniger. Auf derselben Map immer dieselben Stellen |
 | `game.team_places(radius)` | Für jedes Team eine offene Stelle auf seiner Seite, zuerst Team 1. Hat die Map keine festen Seiten, liegen sie an ihren beiden Enden. `radius` ist der Platz darum herum, ohne Angabe 3. Auf derselben Map immer dieselben Stellen |
 | `game.marker(name, {…})` | Markiert eine Stelle für alle: in der Welt, auf der kleinen Karte und mit Entfernung am Bildschirm. `position`, `radius` (Ring am Boden, ohne Angabe keiner), `color`, `label` (Text an der Stelle), `status` (Text oben am Bildschirm). `color` kann auch `team_1` oder `team_2` sein, dann passt sie zu den Farben, die jeder eingestellt hat. Mit `player` statt `position` wandert sie mit diesem Spieler mit. Zwei Texte aus `status` stehen nebeneinander, geordnet nach dem Namen. Derselbe Name ändert die Markierung, `game.marker(name, nil)` entfernt sie. Höchstens 32 |
@@ -527,7 +573,7 @@ game.on("ActionPressed", function(event)
 end)
 ```
 
-Tasten heißen wie in Godot: `"F"`, `"F5"`, `"Shift"`, Ziffern `"Key5"`, Maus `"MouseMiddle"`, `"MouseXbutton1"`. Nach der Installation vom Spiel belegt sind `W` `A` `S` `D` `E` `R` `Q` `G` `B` `M` `V` `F`, Ziffern, Leertaste, `Shift`, `Ctrl`, `Tab`, `Alt`, `Esc`, `F1` bis `F8`, vom Grundspiel als Mod `N`, `X`, `C` und `T`.
+Tasten heißen wie in Godot: `"F"`, `"F5"`, `"Shift"`, Ziffern `"Key5"`, Maus `"MouseMiddle"`, `"MouseXbutton1"`. Nach der Installation vom Spiel belegt sind `W` `A` `S` `D` `E` `R` `Q` `G` `J` `H` `B` `M` `V` `F`, Ziffern, Leertaste, `Shift`, `Ctrl`, `Tab`, `Alt`, `Esc`, `F1` bis `F8`, vom Grundspiel als Mod `N`, `X`, `C` und `T`.
 
 Schreib Tasten nie fest in Texte, denn jeder kann sie ändern. In den Dateien unter `loca` setzt das Spiel für `{key:use}` die Taste ein, die der Spieler wirklich hat, und für `{key:meine_mod:haken}` die einer eigenen Aktion (Id der Mod, Doppelpunkt, Name). Die wichtigsten Namen: `use`, `fire`, `aim`, `reload`, `jump`, `crouch`, `drop`, `buy`, `team`, `score`. Alle stehen in `src/Core/KeyBindings.cs`.
 
@@ -557,7 +603,7 @@ Objekte haben `id`, `position()`, `set_position(p)`, `velocity()`, `set_velocity
 
 - **Lesen:** `name()`, `team()`, `alive()`, `health()`, `kills()`, `deaths()`, `position()`, `velocity()`, `eye()`, `look()`, `on_ground()`, `crouching()`, `weapon()`
 - **Ändern:** `set_team(t)`, `set_health(h)`, `hurt(schaden, angreifer)`, `respawn()`, `add_kills(n)`, `set_position(p)`, `set_velocity(v)`, `give(waffe)`
-- **Ausrüstung und Geld:** `money()`, `set_money(n)`, `armor()`, `set_armor(n)`, `helmet()`, `set_helmet(b)`, `has_item(id)`, `give_item(id)`, `take_item(id)`, `set_shop(offen)`, `refill()` (Munition auffüllen), `reset_inventory()`
+- **Ausrüstung und Geld:** `money()`, `set_money(n)`, `armor()`, `set_armor(n)`, `helmet()`, `set_helmet(b)`, `has_item(id)`, `give_item(id)`, `take_item(id)`, `set_shop(offen)`, `refill()` (Munition auffüllen, bei freier Waffenwahl auch die Granaten vom Start), `reset_inventory()`
 - **Runden:** `set_frozen(b)`, `set_spawn_group(name)`, `set_spawn_near(position)` (startet auf Maps ohne diese Gruppe in der Nähe, `nil` überall), `relocate()` (neuer Startpunkt, Ausrüstung bleibt), `bench()` (setzt aus), `using()` (hält `E`)
 - **Bewegung:** `set_movement{ speed = 1.2, gravity = 0.5, jump = 1.5, air_jumps = 1 }`. Gilt bis zum nächsten Leben.
 - **Verkleiden:** `disguise{ model = "assets/props/kiste.glb", size = { 0.9, 0.9, 0.9 } }`. Alle sehen das Modell statt der Figur, Treffer zählen nach der Größe, der Spieler selbst sieht sich von hinten. `disguise(nil)` beendet es, ein neuer Start auch. Der Ursprung des Modells liegt am Boden.
@@ -609,6 +655,7 @@ end)
 | `bannedWeapons` | Waffen, die es nur gibt, wenn der Host sie freigibt |
 | `descriptionKey` | Text, der den Modus im Menü in ein bis zwei Sätzen erklärt |
 | `partyWeapons` | `false`, wenn Spaßwaffen nicht passen. Auch der Host kann sie dann nicht freigeben |
+| `grenades` | `false`: keine Granaten zu Beginn und keine Regel dafür im Menü. Ohne Angabe gibt es sie, wo Waffen frei wählbar oder käuflich sind. `true`: Das Skript verteilt sie selbst, die Zahl steht in `match.setting("grenades")` |
 | `startWeapons` | Waffen zu Beginn, wenn `freeWeapons` aus ist |
 | `bots` | `false`, wenn Bots den Modus nicht spielen können. Der Host kann dann keine hinzufügen |
 | `character` | Alle tragen diese Figur, egal was sie gewählt haben |

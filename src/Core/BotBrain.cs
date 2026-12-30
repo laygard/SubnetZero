@@ -12,6 +12,11 @@ public sealed record BotSkill(float ReactionSeconds, float AimErrorDegrees, floa
     public const int Mixed = 3;
     public const int Hardcore = 4;
 
+    /// <summary>Below easy. It came later, so it has the highest number: those in settings and server files keep their meaning.</summary>
+    public const int Beginner = 5;
+
+    private static readonly BotSkill m_Beginner = new(2.5f, 26, 75, 0, 70) { Clumsy = true };
+
     public static IReadOnlyList<BotSkill> Levels { get; } =
     [
         new(0.75f, 4.2f, 190, 0.05f, 95),
@@ -24,6 +29,9 @@ public sealed record BotSkill(float ReactionSeconds, float AimErrorDegrees, floa
     /// <summary>Goes after everybody it has seen and does not stop to wait.</summary>
     public bool Fearless { get; init; }
 
+    /// <summary>Walks around without a plan, rarely pulls the trigger and does not look for anybody who got out of sight.</summary>
+    public bool Clumsy { get; init; }
+
     /// <summary>How much of the movement of a target is taken into account, 0 to 1.</summary>
     public float Lead { get; init; }
 
@@ -32,6 +40,7 @@ public sealed record BotSkill(float ReactionSeconds, float AimErrorDegrees, floa
     {
         Mixed => Levels[number % 3],
         Hardcore => Levels[^1],
+        Beginner => m_Beginner,
         _ => Levels[Math.Clamp(setting, 0, 2)],
     };
 }
@@ -169,7 +178,7 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
     /// <summary>Shots and explosions make bots curious.</summary>
     public void Hear(Vector3 position, double time)
     {
-        if (m_Target == 0 && (m_LastSeen is null || time - m_LastSeenAt > 2) && (Skill.Fearless || m_Random.Next(3) > 0))
+        if (!Skill.Clumsy && m_Target == 0 && (m_LastSeen is null || time - m_LastSeenAt > 2) && (Skill.Fearless || m_Random.Next(3) > 0))
         {
             m_LastSeen = position;
             m_LastSeenAt = time - (ForgetSeconds / 2);
@@ -271,6 +280,7 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         {
             m_Target = 0;
             MaybeThrowGrenade(state, view.Time);
+            m_LastSeen = Skill.Clumsy && m_GrenadeUntil <= view.Time ? null : m_LastSeen;
         }
 
         return best;
@@ -295,7 +305,7 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         }
 
         // The aim wanders around the target and gets steadier the longer it is in view.
-        float calm = 1 / (1 + (MathF.Max(0, (float)(time - m_TargetSince)) * 0.9f));
+        float calm = Skill.Clumsy ? 1 : 1 / (1 + (MathF.Max(0, (float)(time - m_TargetSince)) * 0.9f));
         float error = Skill.AimErrorDegrees * (0.35f + (0.65f * calm)) * MathF.PI / 180;
         float t = (float)(time % 1000);
         // Following a moving target the hand is always a little late. The better a bot is, the more it aims ahead.
@@ -364,8 +374,8 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
             {
                 m_StrafeUntil = time + 0.35 + (m_Random.NextDouble() * 0.8);
                 // Accurate shots at a distance need a stand, close ones a moving target.
-                m_Strafe = distance > 14 && m_Random.Next(3) > 0 ? 0 : m_Random.Next(3) - 1;
-                m_CrouchUntil = distance > 12 && m_Random.Next(4) == 0 ? m_StrafeUntil : 0;
+                m_Strafe = Skill.Clumsy || (distance > 14 && m_Random.Next(3) > 0) ? 0 : m_Random.Next(3) - 1;
+                m_CrouchUntil = !Skill.Clumsy && distance > 12 && m_Random.Next(4) == 0 ? m_StrafeUntil : 0;
             }
 
             // Whoever has a place to take goes on while shooting, only now and then with a step aside.
@@ -407,6 +417,22 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
 
     private InputButtons PullTrigger(Weapon weapon, FireMode mode, float distance, double time)
     {
+        if (Skill.Clumsy)
+        {
+            // One or two shots, then a long look at what happened.
+            if (time >= m_PauseUntil)
+            {
+                m_BurstUntil = time + weapon.SpinUpSeconds + 0.15;
+                m_PauseUntil = m_BurstUntil + 2 + (m_Random.NextDouble() * 3);
+            }
+
+            if (time > m_BurstUntil)
+            {
+                m_FirePressed = false;
+                return InputButtons.None;
+            }
+        }
+
         if (mode != FireMode.Automatic)
         {
             // Released for one tick between two shots.
@@ -414,7 +440,7 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
             return m_FirePressed ? InputButtons.Fire : InputButtons.None;
         }
 
-        if (time > m_BurstUntil && time > m_PauseUntil)
+        if (!Skill.Clumsy && time > m_BurstUntil && time > m_PauseUntil)
         {
             float shots = distance < 9 ? 14 : distance < 22 ? 5 : 3;
             m_BurstUntil = time + weapon.SpinUpSeconds + (shots * 60 / weapon.FireRateRpm * (0.7 + (m_Random.NextDouble() * 0.6)));
@@ -446,7 +472,7 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
 
     private void MaybeThrowGrenade(in PlayerState state, double time)
     {
-        if (m_LastSeen is not Vector3 place || (!Skill.Fearless && m_Random.Next(3) > 0))
+        if (m_LastSeen is not Vector3 place || (!Skill.Fearless && m_Random.Next(Skill.Clumsy ? 12 : 3) > 0))
         {
             return;
         }
@@ -468,7 +494,8 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
     {
         Vector3 way = (m_LastSeen ?? state.Position + new Vector3(0, 0, 1)) - state.EyePosition;
         float distance = new Vector2(way.X, way.Z).Length();
-        float off = TurnTowards(MathF.Atan2(-way.X, -way.Z), Math.Clamp(distance * 0.014f, 0.05f, 0.5f), delta, 1);
+        float miss = Skill.Clumsy ? Skill.AimErrorDegrees * MathF.PI / 180 * (seed % 2 == 0 ? 1 : -1) : 0;
+        float off = TurnTowards(MathF.Atan2(-way.X, -way.Z) + miss, Math.Clamp(distance * 0.014f, 0.05f, 0.5f), delta, 1);
         bool holds = state.ActiveSlot == m_GrenadeSlot;
         bool fire = holds && state.CooldownTicks == 0 && off < 0.08f;
         if (fire || state.SlotAt(m_GrenadeSlot).IsEmpty)

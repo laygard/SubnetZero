@@ -545,6 +545,14 @@ public sealed partial class GameServer : IScriptWorld
                 case ClientMessageType.Drop when session.Ready && session.Alive && m_Mode.Drops && !session.State.Frozen:
                     Drop(session, session.State.ActiveSlot, thrown: true);
                     break;
+                case ClientMessageType.Grenades:
+                    byte[] grenades = message.Bytes(Math.Min((int)message.Byte(), GrenadeSet.Most));
+                    if (!message.Failed)
+                    {
+                        session.WantedGrenades = grenades;
+                    }
+
+                    break;
                 case ClientMessageType.KillCam:
                     session.KillCam = (KillCamWish)Math.Min(message.Byte(), (byte)KillCamWish.Full);
                     break;

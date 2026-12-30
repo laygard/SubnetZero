@@ -45,6 +45,9 @@ public sealed partial class MapPlanView : Control
         TextureFilter = TextureFilterEnum.Linear;
     }
 
+    /// <summary>Most modes do not use the places A and B.</summary>
+    public bool ShowsSites { get; set; } = true;
+
     public override void _Draw()
     {
         MapPicture picture = MapPicture.Of(m_Map);
@@ -60,7 +63,7 @@ public sealed partial class MapPlanView : Control
             DrawCircle(At(spawn.Position), 3, color);
         }
 
-        foreach ((string letter, System.Numerics.Vector3 position) in picture.Sites)
+        foreach ((string letter, System.Numerics.Vector3 position) in ShowsSites ? picture.Sites : [])
         {
             Vector2 place = At(position);
             DrawCircle(place, LetterSize * 0.7f, new Color(0.04f, 0.05f, 0.06f, 0.85f));

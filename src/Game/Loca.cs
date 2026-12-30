@@ -36,6 +36,17 @@ public static class Loca
         return values.Length == 0 ? text : string.Format(text, values);
     }
 
+    /// <summary>A text in parts, so that the names of keys can be drawn like keys.</summary>
+    public static IReadOnlyList<(string Text, bool IsKey)> Parts(string key)
+    {
+        const char mark = '\u0001';
+        string text = KeyBindings.FillIn(m_Texts.GetValueOrDefault(key) ?? m_Fallback.GetValueOrDefault(key) ?? Mods?.Text(Language, key) ?? key, name => $"{mark}{KeyName(name)}{mark}", escape: false);
+        return [.. text.Split(mark).Select((part, index) => (part, index % 2 == 1)).Where(part => part.part.Length > 0)];
+    }
+
+    /// <summary>With one digit behind the comma.</summary>
+    public static string Decimal(double value) => value.ToString("0.0", System.Globalization.CultureInfo.GetCultureInfo(Language));
+
     /// <param name="pattern">Whether values are put into the text afterwards.</param>
     private static string Find(string key, bool pattern) =>
         KeyBindings.FillIn(m_Texts.GetValueOrDefault(key) ?? m_Fallback.GetValueOrDefault(key) ?? Mods?.Text(Language, key) ?? key, KeyName, pattern);

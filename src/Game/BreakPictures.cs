@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using Godot;
 using SubnetZero.Core;
 
@@ -15,7 +16,11 @@ public static class BreakPictures
     /// <summary>Color and height at a place from -1 to 1. The height is 0 at the old surface and negative below it.</summary>
     private delegate (Color Color, float Height) Painter(float x, float y);
 
-    public static (ImageTexture Color, ImageTexture Normal)? Of(SurfaceKind kind) => kind switch
+    private static readonly ConcurrentDictionary<SurfaceKind, (ImageTexture Color, ImageTexture Normal)?> m_All = [];
+
+    public static (ImageTexture Color, ImageTexture Normal)? Of(SurfaceKind kind) => m_All.GetOrAdd(kind, Create);
+
+    private static (ImageTexture Color, ImageTexture Normal)? Create(SurfaceKind kind) => kind switch
     {
         SurfaceKind.Concrete => Create(Plaster),
         SurfaceKind.Wood => Create(Splinters),

@@ -1,13 +1,45 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Numerics;
 using System.Text.Json;
 
 namespace SubnetZero.Core;
 
+/// <summary>How a part of the collision behaves when a bullet hits it.</summary>
+public enum BoxBuild : byte
+{
+    /// <summary>A wall. Its thickness decides.</summary>
+    Wall,
+
+    /// <summary>Hollow, with metal around it, like the lower half of a car.</summary>
+    Sheet,
+
+    /// <summary>Hollow, with windows and thin pillars around it.</summary>
+    Glass,
+
+    /// <summary>Nothing gets through, however strong it is: the engine and the wheels of a car.</summary>
+    Block,
+}
+
 /// <param name="Visible">False for collision that is drawn by the model of the map.</param>
-public sealed record MapBox(Aabb Bounds, string Material, bool Visible);
+/// <param name="Build">Anything but <see cref="BoxBuild.Wall"/> belongs to a vehicle or something like it.</param>
+public sealed record MapBox(Aabb Bounds, string Material, bool Visible, BoxBuild Build = BoxBuild.Wall)
+{
+    /// <summary>Meters of a wall that one side of a hollow part counts for, or 0.</summary>
+    public float Shell => Build switch
+    {
+        BoxBuild.Sheet => 0.035f,
+        BoxBuild.Glass => 0.012f,
+        _ => 0,
+    };
+}
+
+/// <summary>Something large that stands on the map for the whole match and never disappears, such as a car.</summary>
+/// <param name="Type">Has at least one part in <see cref="DecorInfo.Solids"/>.</param>
+/// <param name="Yaw">Always a multiple of 90 degrees, in radians.</param>
+public sealed record MapFixture(DecorInfo Type, Vector3 Position, float Yaw);
 
 /// <summary>An area that scripts are told about when somebody enters or leaves it.</summary>
 public sealed record MapZone(string Name, Aabb Bounds);
@@ -87,6 +119,12 @@ public sealed class GameMap
     /// <summary>Loose things that can break. They are not part of the collision.</summary>
     public IReadOnlyList<MapDecor> Decor { get; }
 
+    /// <summary>Cars and the like. Their collision is part of <see cref="Boxes"/>, their windows are the last entries of <see cref="Decor"/>.</summary>
+    public IReadOnlyList<MapFixture> Fixtures { get; private init; } = [];
+
+    /// <summary>Without the windows of the fixtures.</summary>
+    public IEnumerable<MapDecor> LooseDecor => Decor.Take(Decor.Count - Fixtures.Sum(fixture => fixture.Type.Panes?.Count ?? 0));
+
     public string NameKey { get; }
 
     /// <summary>Optional model that is only drawn. Collision always comes from the boxes.</summary>
@@ -159,6 +197,54 @@ public sealed class GameMap
         MapLight light = document.RootElement.TryGetProperty("light", out JsonElement weather) ? MapLight.Read(id, weather) : new MapLight();
         WaterPlan? water = document.RootElement.TryGetProperty("water", out JsonElement flood) ? WaterPlan.Read(id, flood) : null;
         return new GameMap(id, boxes, spawns, zones, decor, model, nameKey, light, water);
+    }
+
+    /// <summary>
+    /// Decoration with solid parts becomes a piece of the map: it moves to the fixtures, its parts to the boxes and its panes
+    /// to the end of the decoration. Server and clients do the same, so nothing of it has to travel over the network.
+    /// </summary>
+    public GameMap WithFixtures(IReadOnlyList<DecorInfo> types)
+    {
+        Dictionary<string, DecorInfo> solid = types.Where(type => type.IsSolid).ToDictionary(type => type.Id);
+        if (!Decor.Any(entry => solid.ContainsKey(entry.Type)))
+        {
+            return this;
+        }
+
+        List<MapBox> boxes = [.. Boxes];
+        List<MapDecor> decor = [], panes = [];
+        List<MapFixture> fixtures = [];
+        foreach (MapDecor entry in Decor)
+        {
+            if (!solid.TryGetValue(entry.Type, out DecorInfo? type))
+            {
+                decor.Add(entry);
+                continue;
+            }
+
+            float turns = entry.Yaw / (MathF.PI / 2);
+            if (MathF.Abs(turns - MathF.Round(turns)) > 0.001f)
+            {
+                throw new InvalidDataException($"Map '{Id}': '{entry.Type}' is solid, so its 'yaw' has to be a multiple of 90.");
+            }
+
+            fixtures.Add(new MapFixture(type, entry.Position, entry.Yaw));
+            foreach (SolidInfo part in type.Solids!)
+            {
+                Vector3 middle = entry.Position + DecorInfo.Turn(new Vector3(part.Center[0], part.Center[1], part.Center[2]), entry.Yaw);
+                Vector3 half = Vector3.Abs(DecorInfo.Turn(new Vector3(part.Size[0], part.Size[1], part.Size[2]), entry.Yaw)) / 2;
+                boxes.Add(new MapBox(new Aabb(middle - half, middle + half), "", false, part.Build));
+            }
+
+            panes.AddRange((type.Panes ?? []).Select(pane => new MapDecor(type.PaneId(pane), entry.Position + DecorInfo.Turn(new Vector3(pane.Position[0], pane.Position[1], pane.Position[2]), entry.Yaw), entry.Yaw)));
+        }
+
+        if (decor.Count + panes.Count > DecorField.MaxPieces)
+        {
+            throw new InvalidDataException($"Map '{Id}' has too much decoration together with the windows of its vehicles. {DecorField.MaxPieces} pieces are possible.");
+        }
+
+        return new GameMap(Id, boxes, Spawns, Zones, [.. decor, .. panes], Model, NameKey, Light, Water) { Fixtures = fixtures };
     }
 
     public bool IsFree(in Aabb bounds)

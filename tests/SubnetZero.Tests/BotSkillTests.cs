@@ -44,6 +44,29 @@ internal static class BotSkillTests
         Check.That(easy < hard && changed > (easy + hard) / 2 && hardcore > hard, $"{easy} {hard} {changed} {hardcore}");
     }
 
+    [Test]
+    public static void TheWeakestBotsAreMuchWeakerThanEasyOnes()
+    {
+        // Against each other: how much do they shoot, how often do they hit, and how many die of it?
+        (double weakShots, double weakDamage, int weakKills) = Measure(BotSkill.Beginner);
+        (double easyShots, double easyDamage, int easyKills) = Measure(0);
+        Console.WriteLine($"        shots {weakShots}/{easyShots}, damage per shot {weakDamage:F1}/{easyDamage:F1}, kills {weakKills}/{easyKills} (weakest/easy)");
+        Check.That(weakShots < easyShots / 3 && weakDamage < easyDamage / 2 && weakKills < easyKills / 5, "not much weaker");
+        Check.That(new GameSettings { BotSkill = BotSkill.Beginner }.Sanitized().BotSkill == BotSkill.Beginner, "the server takes another level");
+        Check.That(BotSkill.For(0, 1) == BotSkill.Levels[0] && BotSkill.For(1, 1) == BotSkill.Levels[1] && BotSkill.For(2, 1) == BotSkill.Levels[2] && (BotSkill.Mixed, BotSkill.Hardcore) == (3, 4), "old numbers mean something else");
+        Check.That(Enumerable.Range(0, 12).All(number => !BotSkill.For(BotSkill.Mixed, number).Clumsy), "part of the mixture");
+    }
+
+    private static (double Shots, double DamagePerShot, int Kills) Measure(int skill)
+    {
+        List<string> others = [.. TestMatch.BaseContent.Weapons.All.Where(weapon => weapon.Slot == 1 && weapon.Id != "base:rifle_allround").Select(weapon => weapon.Id)];
+        using GameServer server = BotTests.Start(new GameSettings { ModeId = "base:deathmatch", MapId = "base:arena", Bots = 10, BotSkill = skill, KillLimit = 0, TimeLimitSeconds = 0, BannedWeapons = others });
+        BotTests.Run(server, 240);
+        var rifles = server.GetStatistics().Where(entry => entry.Id.Contains("rifle")).ToList();
+        double shots = rifles.Sum(entry => entry.Shots);
+        return (shots, rifles.Sum(entry => entry.Damage) / Math.Max(1, shots), ((IScriptWorld)server).Players.Sum(bot => bot.Kills));
+    }
+
     private static double DamagePerShot(int before, int after)
     {
         var settings = new GameSettings { ModeId = "base:deathmatch", MapId = "base:arena", Bots = 10, BotSkill = before, KillLimit = 0, TimeLimitSeconds = 0, BannedWeapons = [.. TestMatch.BaseContent.Weapons.All.Where(weapon => weapon.Slot == 1 && weapon.Id != "base:rifle_allround").Select(weapon => weapon.Id)] };

@@ -1,0 +1,115 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using Godot;
+using SubnetZero.Core;
+using SubnetZero.ModApi;
+
+namespace SubnetZero.Game;
+
+/// <summary>Loading in the background. Only the last step of each file, taking it over, belongs to the main thread.</summary>
+public sealed partial class ModAssets
+{
+    /// <summary>A small file takes time, too.</summary>
+    private const double WeightPerFile = 60_000;
+
+    /// <summary>The model of a map with everything that is calculated from it. There is only one, it is not copied.</summary>
+    /// <param name="Lamps">Parts that shine at night, and windows that may.</param>
+    public sealed record MapModel(Node3D? Root, SurfaceMap Surfaces, IReadOnlyList<Core.Aabb> Lamps, IReadOnlyList<Core.Aabb> Windows);
+
+    /// <summary>All models that are not there yet.</summary>
+    /// <param name="prepare">As in <see cref="CreateModel"/>, but it runs in the background.</param>
+    public IEnumerable<LoadWork> ModelWork(IEnumerable<string?> references, Action<Node3D>? prepare = null) =>
+        references.OfType<string>().Where(reference => reference.Length > 0 && !m_Models.ContainsKey(reference)).Distinct().Select(reference => new LoadWork(WeightOf(reference), () =>
+        {
+            Node3D? model = ReadModel(reference, detailed: false)?.Root;
+            if (model is not null)
+            {
+                prepare?.Invoke(model);
+            }
+
+            return new LoadResult(
+                () =>
+                {
+                    if (!m_Models.TryAdd(reference, model))
+                    {
+                        model?.QueueFree();
+                    }
+                },
+                () => Throw(model));
+        }));
+
+    /// <summary>The model of a map. Its shapes stay exactly as they are, because walls have to stay where the collision is.</summary>
+    public LoadWork MapWork(GameMap map, Action<MapModel> done) => new(map.Model is null ? WeightPerFile : WeightOf(map.Model), () =>
+    {
+        ReadModelResult? read = string.IsNullOrEmpty(map.Model) ? null : ReadModel(map.Model, detailed: true);
+        var model = new MapModel(read?.Root, SurfacesOf(map, read), read is null ? [] : PartsOf(read, "lamp"), read is null ? [] : PartsOf(read, "window"));
+        return new LoadResult(() => done(model), () => Throw(model.Root));
+    });
+
+    /// <summary>All pictures for the walls and grounds of a map.</summary>
+    public IEnumerable<LoadWork> TextureWork(GameMap map)
+    {
+        IEnumerable<string> names = map.Boxes.Where(box => box.Visible).Select(box => box.Material).Concat(MaterialNamesOf(map.Model)).Distinct();
+        IEnumerable<string?> pictures = names.Select(name => content.Materials.GetValueOrDefault(name)).OfType<MaterialInfo>()
+            .SelectMany(info => new[] { info.Albedo, info.Normal, info.Orm, WorldSurface.IsPossible ? info.Height : null });
+        return pictures.OfType<string>().Distinct().Where(reference => !m_Textures.ContainsKey(reference)).Select(reference => new LoadWork(WeightOf(reference), () =>
+        {
+            Texture2D? texture = ReadTexture(reference);
+            return new LoadResult(() => m_Textures.TryAdd(reference, texture));
+        }));
+    }
+
+    /// <summary>The first part of the file lists them, so the large rest does not have to be read for that.</summary>
+    private IReadOnlyList<string> MaterialNamesOf(string? model)
+    {
+        if (string.IsNullOrEmpty(model) || !content.Exists(model))
+        {
+            return [];
+        }
+
+        try
+        {
+            using FileStream file = File.OpenRead(content.Locate(model));
+            using var reader = new BinaryReader(file);
+            const uint magic = 0x46546C67;
+            const uint json = 0x4E4F534A;
+            if (reader.ReadUInt32() != magic)
+            {
+                return [];
+            }
+
+            file.Position = 12;
+            uint length = reader.ReadUInt32();
+            if (reader.ReadUInt32() != json || length > file.Length)
+            {
+                return [];
+            }
+
+            using JsonDocument document = JsonDocument.Parse(reader.ReadBytes((int)length));
+            return !document.RootElement.TryGetProperty("materials", out JsonElement materials) ? []
+                : [.. materials.EnumerateArray().Select(material => material.TryGetProperty("name", out JsonElement name) ? name.GetString() : null).OfType<string>()];
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
+        {
+            // Whoever reads the whole model reports it. The pictures are loaded later then.
+            return [];
+        }
+    }
+
+    private double WeightOf(string reference)
+    {
+        try
+        {
+            return WeightPerFile + (content.Exists(reference) ? new FileInfo(content.Locate(reference)).Length : 0);
+        }
+        catch (IOException)
+        {
+            return WeightPerFile;
+        }
+    }
+
+    private static void Throw(Node? model) => model?.CallDeferred(GodotObject.MethodName.Free);
+}

@@ -39,6 +39,15 @@ public struct PlayerState
     public WeaponSlot Grenade2;
     public WeaponSlot Grenade3;
     public WeaponSlot Grenade4;
+
+    /// <summary>Kind of grenade that was in the hand last. The key for a quick throw takes it.</summary>
+    public byte ChosenGrenade;
+
+    /// <summary>What was in the hands last besides grenades, 1 to 3. A quick throw goes back to it.</summary>
+    public byte HandSlot;
+
+    public QuickThrow QuickThrow;
+    public bool ThrowKeyHeld;
     public ushort CooldownTicks;
     public ushort ReloadTicks;
 

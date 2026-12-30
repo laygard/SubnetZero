@@ -19,6 +19,12 @@ ROUND = {"barrel", "gas_bottle", "plant", "plant_tall", "tires", "bucket", "tabl
 GAP = 0.2  # walls have pillars and pipes
 LIMIT = 214  # pieces on one map
 
+# Vehicles stand along walls, where nobody has to pass: (type, position, turn). Only right angles, because they are solid.
+VEHICLES = {
+    "power_plant": [("van", (21.5, 0, 17.3), 90), ("compact", (-16.1, 0, -12.5), 180), ("pickup", (16.1, 0, -14.0), 0), ("compact", (-6.1, 0, 0.4), 0)],
+    "fischerdorf": [("pickup", (-30.9, 0, 9.2), 0), ("compact", (-30.9, 0, 14.0), 180), ("van", (-3.4, 0, 7.25), -90)],
+}
+
 
 # A scene is a list of (type, along the wall, away from the wall, height, turn). Turn 0 looks away from the wall.
 def desk_at_wall(rng):
@@ -187,6 +193,18 @@ class Placer:
         self.kinds, self.rng, self.pieces, self.problems, self.used = kinds, random.Random(seed), [], [], 0
         self.boxes = [([c - s / 2 for c, s in zip(b["center"], b["size"])], [c + s / 2 for c, s in zip(b["center"], b["size"])], b["material"]) for b in data["boxes"]]
         self.spawns = [spawn["position"] for spawn in data["spawns"]]
+        self.vehicles = VEHICLES.get(seed, [])
+        for kind, position, turn in self.vehicles:
+            for part in kinds[f"base:{kind}"]["solids"]:
+                (x, y, z), (wide, high, deep) = part["center"], part["size"]
+                s, c = round(math.sin(math.radians(turn))), round(math.cos(math.radians(turn)))
+                middle = position[0] + x * c + z * s, position[1] + y, position[2] + z * c - x * s
+                half = (wide, high, deep) if s == 0 else (deep, high, wide)
+                low, high_ = [m - h / 2 for m, h in zip(middle, half)], [m + h / 2 for m, h in zip(middle, half)]
+                for a, b, material in self.boxes:
+                    if material != "vehicle" and all(low[i] + 0.002 < b[i] and high_[i] > a[i] + 0.002 for i in range(3)):
+                        raise ValueError(f"{kind} at {position} is inside of {material}")
+                self.boxes.append((low, high_, "vehicle"))
         self.sites = [zone for zone in data.get("zones", []) if zone["name"].startswith("site_")]
 
     def bounds(self, kind, position, turn, extra=0.0):
@@ -377,7 +395,7 @@ def main():
         for scene in scenes:
             placer.scene(*scene)
         placer.crates(share)
-        write(path, placer.pieces)
+        write(path, placer.vehicles + placer.pieces)
         print(f"{name}: {len(placer.pieces)} pieces of {len({kind for kind, _, _ in placer.pieces})} kinds")
         for problem in placer.problems:
             print("  left out:", problem)
@@ -385,7 +403,7 @@ def main():
         if wanted and name not in wanted:
             continue
         path, placer = outside(folder, name, kinds)
-        write(path, placer.pieces)
+        write(path, placer.vehicles + placer.pieces)
         print(f"{name}: {len(placer.pieces)} pieces of {len({kind for kind, _, _ in placer.pieces})} kinds")
         for problem in placer.problems:
             print("  left out:", problem)
