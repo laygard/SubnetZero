@@ -751,12 +751,12 @@ def control_building():
     # Below: the switch room with the corner of the electrician
     set_table(room, 1.7, 0.905, 6.95, NORTH, ("monitor", 0.3, -0.12, 180), ("desk_lamp", -0.7, -0.05, 160), ("mug", 0.72, 0.1, 0), ("clipboard", -0.2, 0.08, 10))
     room.put("office_chair", (1.5, 0, 6.1), 200)
-    for x in (-3.9, -3.48, -3.06):
+    for x in (-4.48, -4.06):
         room.put("locker", (x, 0, -2.42), SOUTH)
-    room.put("bench_painted", (-1.7, 0, -2.42), SOUTH)
-    room.fix("fabrics/coat_indigo", (-2.0, 1.85, -2.68), SOUTH)
-    room.fix("fabrics/coat_olive", (-1.35, 1.85, -2.68), SOUTH)
-    room.fix("fabrics/hat", (-3.48, 1.8, -2.4), 40)
+    room.put("bench_painted", (1.2, 0, -2.42), SOUTH)
+    room.fix("fabrics/coat_indigo", (0.9, 1.85, -2.68), SOUTH)
+    room.fix("fabrics/coat_olive", (1.5, 1.85, -2.68), SOUTH)
+    room.fix("fabrics/hat", (-4.06, 1.8, -2.4), 40)
     shelf(room, 4.38, 0, 1.6, WEST, 0)
     shelf(room, 4.38, 0, 2.6, WEST, 2)
     room.put("tool_cart", (4.3, 0, 3.9), WEST)
@@ -772,7 +772,7 @@ def control_building():
     set_table(room, 2.4, y + 0.952, 2.8, NORTH, ("mug", -0.8, 0.15, 0), ("clipboard", 0.72, 0.18, 14))
     room.put("office_chair", (1.9, y, 3.9), 14)
     room.put("office_chair", (3.0, y, 3.85), -30)
-    desk_things(room, 0.8, y, 7.22, NORTH, ("binders", -0.41, 0.05, 0), ("cactus", 0.8, -0.2, 0))
+    desk_things(room, 0.8, y, 7.08, NORTH, ("binders", -0.41, 0.05, 0), ("cactus", 0.8, -0.2, 0))
     room.prop("bookcase", (4.42, y, 5.6), WEST)
     for k, up in enumerate((0.352, 0.862, 1.152, 1.502)):
         for i in range(3):
@@ -783,7 +783,7 @@ def control_building():
     set_table(room, -4.3, y + 0.8, -0.2, EAST, ("tea_set", 0.1, 0, 5), ("mug", -0.38, 0.05, 0))
     room.put("chair", (-3.5, y, -0.1), 84)
     room.put("chair", (-4.25, y, 0.95), 5)
-    room.prop("clock_wall", (0.6, y + 1.7, -2.7), SOUTH, 1.3)
+    room.prop("clock_wall", (-2.7, y + 1.65, -2.7), SOUTH, 1.3)
     room.put("waste_bin", (-0.5, y, 7.4), 0)
     for x, up, z in ((2.2, 1.95, -0.6), (2.4, 1.95, 4.2), (-2, 1.95, 0.4), (3.4, 4.5, -0.6), (-1.8, 4.5, 0.4), (-1.8, 4.5, 5)):
         room.light((x, up, z), 7.5, 2.1, "#f3f1e4")

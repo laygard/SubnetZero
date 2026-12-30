@@ -216,7 +216,7 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
     public IEnumerable<LoadStep> UseMapMaterials(Node3D model, GameMap map)
     {
         var foliage = new Dictionary<string, ShaderMaterial>();
-        ShaderMaterial? worn = null;
+        ShaderMaterial? worn = null, cloth = null, land = null;
         foreach ((MeshInstance3D mesh, int index, string name, StandardMaterial3D? original) in SurfacesIn(model))
         {
             string look = map.LookOf(name);
@@ -236,6 +236,15 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
                 // The Compatibility renderer keeps the picture from the model.
                 MaterialInfo? sheet = WorldSurface.IsPossible ? content.Materials.GetValueOrDefault(look) : null;
                 mesh.SetSurfaceOverrideMaterial(index, worn ??= PaintedSurface.Create(Texture(sheet?.Albedo) ?? original.AlbedoTexture, Texture(sheet?.Normal), Texture(sheet?.Orm) ?? original.RoughnessTexture, Surface(map.LookOf(Bricks)), m_Stains));
+            }
+            else if (name == LandscapeSurface.Name && WorldSurface.IsPossible && content.Materials.GetValueOrDefault(look) is MaterialInfo ground)
+            {
+                MaterialInfo rock = content.Materials.GetValueOrDefault(ground.Worn ?? "") ?? ground;
+                mesh.SetSurfaceOverrideMaterial(index, land ??= LandscapeSurface.Create((Texture(ground.Albedo), Texture(ground.Normal), ground), (Texture(rock.Albedo), Texture(rock.Normal), rock), m_Stains));
+            }
+            else if (name == ClothSurface.Name && WorldSurface.IsPossible && content.Materials.GetValueOrDefault(look) is MaterialInfo weave)
+            {
+                mesh.SetSurfaceOverrideMaterial(index, cloth ??= ClothSurface.Create(Texture(weave.Albedo), Texture(weave.Normal), Texture(weave.Orm), m_Stains, weave));
             }
             else if (content.Materials.ContainsKey(look))
             {

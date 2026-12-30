@@ -177,7 +177,7 @@ public sealed partial class GameSession
         GameMap map = m_Client.Map.Original;
         Loca.Mods = content;
 
-        List<LoadWork> files = [assets.MapWork(map, model => m_NewModel = model), .. assets.TextureWork(map), .. assets.ModelWork(map.Details.Select(detail => detail.Model), ModAssets.PrepareDetail), .. assets.ModelWork(Enumerable.Range(0, m_Client.Decor.Count).Select(index => m_Client.Decor[index].Type.Model))];
+        List<LoadWork> files = [assets.MapWork(map, model => m_NewModel = model), .. assets.TextureWork(map), .. assets.ModelWork(map.Details.Select(detail => detail.Model), ModAssets.PrepareDetail), .. assets.ModelWork(Enumerable.Range(0, m_Client.Decor.Count).Select(index => m_Client.Decor[index].Type.Model).Concat(ParkedModels(map, content)))];
         if (first)
         {
             // Loaded now, so that the picture does not stop when a weapon or a player appears for the first time.
@@ -243,6 +243,14 @@ public sealed partial class GameSession
             job.Finish(WeightPerPicture);
             yield return step;
         }
+    }
+
+    /// <summary>Vehicles that stand on the map or behind its border, and their windows. They are the largest models after the map itself.</summary>
+    private static IEnumerable<string?> ParkedModels(GameMap map, ModContent content)
+    {
+        HashSet<string> scenery = [.. map.Scenery.Select(thing => thing.Type)];
+        return map.Fixtures.Select(fixture => fixture.Type).Concat(content.Decor.Where(type => scenery.Contains(type.Id)))
+            .SelectMany(type => (type.Panes ?? []).Select(pane => (string?)pane.Model).Append(type.Model));
     }
 
     /// <summary>From a starting point to the middle, where the first real picture will come from as well.</summary>

@@ -7,6 +7,7 @@ import os
 
 import bpy  # isort: skip  (makes the other modules available)
 import bmesh
+import numpy as np
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 from mathutils.geometry import delaunay_2d_cdt
@@ -237,6 +238,77 @@ def loop(y, z, material, radius=0.009):
 
 # ---------- Surfaces ----------
 
+# Photographs that replace the calculated colors of surfaces: name of the surface: (picture, width of it in meters, boards in it or None,
+# relief in meters). use_photos() fills it. Boards lie across the picture, every part of a model gets one of them for itself.
+PHOTOS = {}
+_WOOD = ("raw_plank_wall", 1.87, 19, 0.0012)
+_KINDS = {
+    "wood": _WOOD, "pine": _WOOD, "sacking": ("hessian_230", 0.27, None, 0.0016), "canvas": ("rough_linen", 0.4, None, 0.0006), "cream": ("rough_linen", 0.4, None, 0.0006),
+    "straps": ("rough_linen", 0.3, None, 0.0006), "fabric": ("rough_linen", 0.3, None, 0.0006),
+    "towel_a": ("terry_cloth", 0.37, None, 0.0012), "towel_b": ("terry_cloth", 0.37, None, 0.0012), "towel_c": ("terry_cloth", 0.37, None, 0.0012),
+}
+
+
+def use_photos(folder):
+    """folder has the pictures of Poly Haven (CC0) as polyhaven-<name>-diffuse.jpg."""
+    PHOTOS.update({name: (os.path.join(folder, f"polyhaven-{values[0]}-diffuse.jpg"), *values[1:]) for name, values in _KINDS.items()})
+
+
+def _tinted(path, color):
+    """The photograph with the given average color, and its brightness as relief."""
+    source = bpy.data.images.load(path)
+    if max(source.size) > 2048:
+        source.scale(2048, 2048)
+    pixels = np.empty(len(source.pixels), "f4")
+    source.pixels.foreach_get(pixels)
+    pixels = pixels.reshape(-1, 4)
+    # As it comes from the file, so it has to be made linear first.
+    light = np.where(pixels[:, :3] <= 0.04045, pixels[:, :3] / 12.92, ((pixels[:, :3] + 0.055) / 1.055) ** 2.4)
+    grey = light @ np.array((0.2126, 0.7152, 0.0722), "f4")
+    # Some of the own colors stay, so old boards are grey between brown ones.
+    light = grey[:, None] / grey.mean() * (1 - 0.6) + light / light.mean(0) * 0.6
+    result = bpy.data.images.new("photo", *source.size, float_buffer=True)
+    result.colorspace_settings.name = "Non-Color"
+    result.pixels.foreach_set(np.column_stack([light * np.array(color, "f4"), np.clip(grey / grey.mean() * 0.5, 0, 1)]).astype("f4").ravel())
+    result.alpha_mode = "CHANNEL_PACKED"
+    bpy.data.images.remove(source)
+    return result
+
+
+def _lay_photos(parts):
+    """Second texture coordinates in meters: along the longest side of every part, and at another place of the picture for each."""
+    rng = np.random.default_rng(len(parts))
+    for part in parts:
+        mesh = part.data
+        if not mesh.uv_layers:
+            mesh.uv_layers.new(name="UVMap")
+        kinds = [PHOTOS.get(slot.material.get("sockets")) if slot.material else None for slot in part.material_slots]
+        photo = next((kind for kind in kinds if kind), None)
+        layer = mesh.uv_layers.new(name="photo", do_init=False)
+        mesh.uv_layers.active_index = 0
+        if photo is None or not len(mesh.vertices):
+            continue
+        _, wide, boards, _ = photo
+        corners = np.array([part.matrix_world @ vertex.co for vertex in mesh.vertices])
+        low, high = corners.min(0), corners.max(0)
+        size, middle = high - low, (low + high) / 2
+        long_first = np.argsort(-size)
+        zoom, shift = 1.0, rng.uniform(0, 1, 2)
+        if boards:
+            row = wide / boards
+            zoom = max(1.0, size[long_first[1]] / row) if size[long_first[1]] < 0.32 else 1.0
+            # The seams of the picture lie between its boards, the middle of this part on the middle of one of them.
+            shift[1] = 1 - (25.5 / 500 + rng.integers(0, boards) / boards)
+        values = np.zeros((len(mesh.loops), 2), "f4")
+        for face in mesh.polygons:
+            across = int(np.argmax(np.abs(face.normal)))
+            u, v = (axis for axis in long_first if axis != across)
+            for loop in face.loop_indices:
+                place = (corners[mesh.loops[loop].vertex_index] - middle) / (wide * zoom)
+                values[loop] = place[u] + shift[0], place[v] + shift[1]
+        layer.data.foreach_set("uv", values.ravel())
+
+
 def surface(name, color, roughness, metallic, wear=0.0, wear_color=(0.5, 0.5, 0.5), grain=None, bump=0.0, bump_scale=600.0, pattern=None, rounding=0.0, touch=0.0):
     """Material whose values are read by the bake: base color with dirt, brighter worn edges, fine structure.
 
@@ -314,6 +386,14 @@ def surface(name, color, roughness, metallic, wear=0.0, wear_color=(0.5, 0.5, 0.
         contrast = math_node("SMOOTH_MIN", math_node("MULTIPLY_ADD", rings.outputs[0], 3.2, -1.1), 1.0, 0.1)
         base = blend(base, second, math_node("MAXIMUM", contrast, 0.0))
         height = rings.outputs[0]
+    if name in PHOTOS:
+        path, _, _, bump = PHOTOS[name]
+        flat = nodes.new("ShaderNodeUVMap")
+        flat.uv_map = "photo"
+        photo = nodes.new("ShaderNodeTexImage")
+        photo.image = _tinted(path, color)
+        links.new(flat.outputs[0], photo.inputs[0])
+        base, height = photo.outputs[0], photo.outputs[1]
     base = blend(base, tuple(v * 0.62 for v in color), math_node("MULTIPLY", math_node("SUBTRACT", large.outputs[0], 0.35), 0.9))
 
     if pattern == "checker":
@@ -526,6 +606,8 @@ def join(parts, weighted=False, clean=False):
     flat = []
     for part in parts:
         flat.extend(part if isinstance(part, (list, tuple)) else [part])
+    if PHOTOS:
+        _lay_photos(flat)
     bpy.ops.object.select_all(action="DESELECT")
     for part in flat:
         part.select_set(True)
@@ -588,6 +670,8 @@ def bake(item, name, size, unfold=True):
         bpy.ops.object.bake(type="NORMAL" if kind == "normal" else "EMIT")
         picture.pack()
         pictures[kind] = picture
+    if "photo" in item.data.uv_layers:
+        item.data.uv_layers.remove(item.data.uv_layers["photo"])
     for material in materials:
         dress_material(material, pictures)
     _merge_materials(item)

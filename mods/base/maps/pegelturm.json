@@ -8,7 +8,7 @@
   "looks": {
     "base:floor": "base:floor_photo", "base:brick": "base:brick_photo", "base:concrete": "base:concrete_photo", "base:stucco": "base:stucco_photo",
     "base:metal": "base:metal_photo", "base:slabs": "base:slabs_photo", "base:crate": "base:planks_photo", "leaves": "base:leaves_photo",
-    "wear": "base:wear_photo"
+    "far": "base:hills_photo", "wear": "base:wear_photo"
   },
   "details": [
     {"model": "assets/rooms/lamp_caged.glb", "position": [12.4, 6.9, -17.42], "yaw": 180, "scale": 0.8},
