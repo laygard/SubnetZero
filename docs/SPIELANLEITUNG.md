@@ -48,7 +48,8 @@ Jedes Menü bedienst du mit den Zifferntasten oder der Maus, `0` geht zurück. P
 1. `1` **Spiel suchen (LAN)**. Server erscheinen nach höchstens zwei Sekunden.
 2. Einen Server mit der Maus oder den Pfeilen auswählen. Rechts steht, was dich dort erwartet: Map, Modus, Bots, Power-ups und die anderen Einstellungen. Was der Host geändert hat, ist farbig. Dasselbe siehst du noch einmal, während die Map lädt.
 3. `Enter` oder die Ziffer vor dem Server drücken, beim ersten ist das `2`.
-4. Fehlende Mods lädt das Spiel automatisch vom Host. Danach bist du drin.
+4. Fehlende Mods lädt das Spiel automatisch vom Host. Ist alles geladen, bleiben die Infos stehen, bis du **OK** drückst.
+5. In Modi mit Teams wählst du danach **Terror**, **Anti-Terror** oder **Automatisch**. Ein Team mit mehr Spielern ist gesperrt, solange die Teams ausgeglichen werden und dort kein Bot Platz machen kann. Bis zur Wahl kann dich niemand treffen, das Spiel der anderen läuft weiter.
 
 Deinen Namen änderst du unter **Optionen**.
 

@@ -953,6 +953,9 @@ public sealed partial class GameServer : IDisposable
                 m_Writer.UShort(entry.PlayerId).Text(entry.Name).Byte(entry.Team).UShort(entry.Kills).UShort(entry.Deaths).UShort(entry.PingMilliseconds).Bool(entry.IsBot);
             }
 
+            // Whoever has not started yet wants to know which side the teams are on.
+            m_Writer.Byte((byte)m_Attackers);
+
             foreach (Session session in m_Sessions.Values)
             {
                 Send(m_Writer, session.EndPoint);

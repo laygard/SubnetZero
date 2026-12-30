@@ -48,12 +48,21 @@ public sealed record ConnectView
     /// <summary>What became of the mods, once that is over.</summary>
     public string ModsResult { get; init; } = "";
 
+    /// <summary>What the player has to answer before it goes on.</summary>
+    public ConnectQuestion? Question { get; init; }
+
     /// <summary>The connection stays, only the map is new.</summary>
     public bool OnlyMap { get; init; }
 
     /// <summary>The match had already begun. There are no steps to show for it.</summary>
     public bool HasBegun { get; init; }
 }
+
+/// <param name="Title">Stands in place of the map. Empty if there is nothing to ask, only to confirm.</param>
+public sealed record ConnectQuestion(string Title, string Text, IReadOnlyList<ConnectChoice> Choices);
+
+/// <param name="Use">Null if it cannot be chosen at the moment.</param>
+public sealed record ConnectChoice(string Text, string Details, Action? Use);
 
 /// <param name="Password">Asks for a password. The action gets what was typed.</param>
 public sealed record ConnectProblem(string Title, string Text, Action? Retry = null, Action<string>? Password = null);
@@ -69,6 +78,11 @@ public sealed partial class ConnectScreen : Control
     private const float StepGap = 40;
     private const float PlateWidth = 478;
     private const float TextWidth = 860;
+
+    /// <summary>What the buttons above the tip need.</summary>
+    private const float ChoicesHeight = 72;
+    private const float TallChoicesHeight = 112;
+    private const int MostAnswers = 3;
     private const float FadeSeconds = 0.3f;
     private const float PictureSeconds = 0.5f;
     private const float ZoomSeconds = 48;
@@ -90,6 +104,8 @@ public sealed partial class ConnectScreen : Control
     private readonly Texture2D? m_Logo = GD.Load<Texture2D>("res://logo.png");
     private readonly HBoxContainer m_Choices = new();
     private readonly LineEdit m_Edit = new() { Secret = true, MaxLength = 32, CustomMinimumSize = new Vector2(320, 56) };
+    private readonly HBoxContainer m_Answers = new() { Visible = false };
+    private readonly Button[] m_AnswerButtons = [.. Enumerable.Range(0, MostAnswers).Select(_ => new Button())];
     private readonly Button m_First = new();
     private readonly Button m_Back = new();
     private readonly PlanView m_Plan = new();
@@ -116,7 +132,7 @@ public sealed partial class ConnectScreen : Control
     public bool HasProblem => m_Problem is not null && Visible;
 
     /// <summary>The most important texts, for automatic tests.</summary>
-    public string ShownText => !Visible ? "" : m_Problem is not null ? $"{m_Problem.Title}\n{m_Problem.Text}" : $"{Heading}\n{m_View.StageText} {m_View.StageDetails}\n{string.Join('\n', m_View.Rules.Select(rule => $"{rule.Name}: {rule.Value}"))}";
+    public string ShownText => !Visible ? "" : m_Problem is not null ? $"{m_Problem.Title}\n{m_Problem.Text}" : $"{Heading}\n{(m_View.Question is ConnectQuestion question ? $"{question.Title}: {string.Join(", ", question.Choices.Select(choice => $"[{choice.Text}] {choice.Details}{(choice.Use is null ? " -" : "")}"))}\n" : "")}{m_View.StageText} {m_View.StageDetails}\n{string.Join('\n', m_View.Rules.Select(rule => $"{rule.Name}: {rule.Value}"))}";
 
     public IReadOnlyList<MatchFact> ShownRules => Visible ? m_View.Rules : [];
 
@@ -135,6 +151,18 @@ public sealed partial class ConnectScreen : Control
             choice.AddThemeFontOverride("font", HudTheme.Font);
             choice.AddThemeFontSizeOverride("font_size", 26);
             m_Choices.AddChild(choice);
+        }
+
+        AddChild(m_Answers);
+        m_Answers.AddThemeConstantOverride("separation", 14);
+        for (int i = 0; i < m_AnswerButtons.Length; i++)
+        {
+            int number = i;
+            Button button = m_AnswerButtons[i];
+            button.AddThemeFontOverride("font", HudTheme.Font);
+            button.AddThemeFontSizeOverride("font_size", 26);
+            button.Pressed += () => Answer(number);
+            m_Answers.AddChild(button);
         }
 
         m_First.Pressed += UseFirst;
@@ -156,9 +184,50 @@ public sealed partial class ConnectScreen : Control
             m_Tips = tips;
         }
 
+        // Asked anew. What only changes its numbers keeps its buttons and the marked one.
+        bool asks = view.Question is not null && (begins || m_View.Question?.Title != view.Question.Title);
         m_View = view;
         m_Problem = null;
         Begin();
+        ShowAnswers(asks);
+    }
+
+    /// <summary>Chooses an answer, 0 is the first one.</summary>
+    public void Answer(int number)
+    {
+        if (Visible && !m_Leaving && m_Problem is null && m_View.Question?.Choices.ElementAtOrDefault(number)?.Use is Action use)
+        {
+            use();
+        }
+    }
+
+    private void ShowAnswers(bool asks)
+    {
+        IReadOnlyList<ConnectChoice> choices = m_View.Question?.Choices ?? [];
+        for (int i = 0; i < m_AnswerButtons.Length; i++)
+        {
+            Button button = m_AnswerButtons[i];
+            button.Visible = i < choices.Count;
+            if (!button.Visible)
+            {
+                continue;
+            }
+
+            (string text, string details, Action? use) = choices[i];
+            button.Text = details.Length == 0 ? text : $"{text}\n{details}";
+            button.Disabled = use is null;
+            button.CustomMinimumSize = new Vector2(choices.Count == 1 ? 220 : 0, 0);
+            if (asks)
+            {
+                Paint(button, filled: choices.Count == 1);
+            }
+        }
+
+        if (asks)
+        {
+            // Deferred: the key that led here must not press the button as well.
+            m_AnswerButtons.FirstOrDefault(button => button is { Visible: true, Disabled: false })?.CallDeferred(Control.MethodName.GrabFocus);
+        }
     }
 
     /// <summary>Something went wrong, or the player has to do something first. The picture and the server stay.</summary>
@@ -188,6 +257,7 @@ public sealed partial class ConnectScreen : Control
             m_Leaving = true;
             m_FadeLeft = FadeSeconds;
             m_Choices.Visible = false;
+            m_Answers.Visible = false;
         }
     }
 
@@ -268,6 +338,15 @@ public sealed partial class ConnectScreen : Control
         else
         {
             string text = m_View.MapId is null ? Loca.Text("connect.waiting") : string.Join("\n\n", new[] { m_View.Mode?.DescriptionKey is string key ? Loca.Text(key) : "", m_View.Map is GameMap map ? ModeText.Describe(map) : "" }.Where(part => part.Length > 0));
+            if (m_View.Question is ConnectQuestion { Title.Length: > 0 } question)
+            {
+                DrawTexts(Heading, question.Title, question.Text, bottom - TallChoicesHeight, 150);
+                DrawTip();
+                DrawSteps();
+                return;
+            }
+
+            bottom -= m_View.Question is null ? 0 : ChoicesHeight;
             string above = m_View.MapId is null ? Loca.Text("connect.to") : m_View.Mode is null ? "" : Loca.Text(m_View.Mode.NameKey);
             DrawTexts(above, Heading.ToUpperInvariant(), text, bottom, 200);
             DrawTip();
@@ -285,6 +364,7 @@ public sealed partial class ConnectScreen : Control
         Modulate = Colors.White;
         m_Leaving = false;
         m_Choices.Visible = m_Problem is not null;
+        m_Answers.Visible = m_Problem is null && m_View.Question is not null;
         Ask();
     }
 
@@ -346,6 +426,7 @@ public sealed partial class ConnectScreen : Control
         m_Plan.Position = new Vector2(Size.X - Border - PlateWidth, Size.Y - PlanFromBelow);
         m_Plan.Size = new Vector2(PlateWidth, PlanHeight);
         m_Choices.Position = new Vector2(Border, Size.Y - 236);
+        m_Answers.Position = new Vector2(Border, Size.Y - 164 - (m_View.Question?.Title.Length > 0 ? TallChoicesHeight : ChoicesHeight));
     }
 
     /// <summary>The wide picture is made for this screen. Maps that have none show the one from the menu.</summary>
@@ -575,6 +656,8 @@ public sealed partial class ConnectScreen : Control
         StyleBoxFlat bright = filled ? Box(HudTheme.Accent.Lightened(0.25f), HudTheme.Accent) : Box(dark.Lightened(0.15f), HudTheme.Text);
         StyleBoxFlat focus = Box(new Color(0, 0, 0, 0), Colors.White);
         focus.SetBorderWidthAll(3);
+        button.AddThemeStyleboxOverride("disabled", Box(dark, HudTheme.Text with { A = 0.25f }));
+        button.AddThemeColorOverride("font_disabled_color", HudTheme.Dim with { A = 0.6f });
         foreach ((string name, StyleBoxFlat style) in new[] { ("normal", normal), ("hover", bright), ("pressed", bright), ("focus", focus) })
         {
             button.AddThemeStyleboxOverride(name, style);
