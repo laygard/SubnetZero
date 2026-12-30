@@ -424,7 +424,7 @@ def carpets(folder):
         yield f"carpet_{kind}"
 
 
-COLORS = {"madder": (150, 44, 34), "indigo": (40, 62, 112), "saffron": (206, 148, 54), "wool": (224, 210, 180), "teal": (56, 118, 114), "rose": (184, 106, 92), "olive": (118, 116, 62), "sky": (118, 156, 180)}
+COLORS = {"madder": (150, 44, 34), "indigo": (44, 54, 78), "saffron": (206, 148, 54), "wool": (224, 210, 180), "teal": (56, 118, 114), "rose": (184, 106, 92), "olive": (92, 88, 66), "sky": (118, 156, 180)}
 
 
 def fabric_sheet(folder):
