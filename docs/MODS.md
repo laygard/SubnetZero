@@ -301,6 +301,7 @@ Die Zeit beginnt mit jeder Runde neu, also mit `game.clear_field()`, und steht s
 | `hazeColor`, `haze` | Farbe und Stärke des Dunstes, 0 bis 5, ohne Angabe 1 |
 | `wet` | Nasse Stellen und Pfützen am Boden, 0 (Standard) ist trocken, 1 nach starkem Regen |
 | `lamps` | Bis zu 64 Lampen für Innenräume: `{ "position": [4, 2.6, 7], "color": "#ffe2b8", "energy": 1, "range": 7 }`. Sie leuchten durch Wände, `range` (1 bis 20) sollte also kurz dahinter enden |
+| `indoors` | `true` für eine Map, die fast ganz in einem Gebäude liegt. Dann gibt es auch bei hoher Grafik kein zurückgeworfenes Sonnenlicht, das drinnen nur dunkler macht, und alle sehen gleich viel |
 | `isNight` | `true` für eine Map, die von sich aus bei Nacht spielt |
 | `night` | Aussehen bei Nacht, siehe unten |
 
@@ -455,6 +456,13 @@ Oberflächen für die Quader von Maps, zum Beispiel `materials/rot.json`:
 | `density` | Wie schwer Kugeln hindurchkommen, je Meter und verglichen mit einer normalen Wand. Standard 1 |
 
 Für Schritte und Treffer zählt das Material im Modell der Map an genau dieser Stelle, erst ohne Modell das des Quaders. Von den eingebauten Materialien sind `water` Wasser, `window`, `pane`, `lamp` und `glow` Glas.
+
+Fenster gehen von allein kaputt. Das Spiel sucht im Modell der Map (glTF) flache, senkrechte Rechtecke von 18 cm bis 6 m, jede Scheibe mit eigenen Eckpunkten:
+
+- Material `window`: Fenster vor einer geschlossenen Wand. Ist es zerbrochen, sieht man einen gezeichneten dunklen Raum dahinter.
+- Material `pane`: durchsichtiges Glas in einer echten Öffnung. Dort darf kein Quader der Kollision stehen. Schüsse gehen hindurch, und wer dagegen rennt oder springt, zerbricht die Scheibe.
+
+Jeder Treffer macht Risse, danach fällt die Scheibe heraus. Große Scheiben halten mehr aus. In der nächsten Runde ist alles wieder heil. Glas im Bereich einer sprengbaren Wand (`breaches`) fällt mit der Wand. Höchstens 3000 Scheiben je Map.
 
 Die Bilder werden von außen aufgelegt, UV-Karten sind nicht nötig. In einer Map heißt das Material dann `"material": "meine_mod:rot"`.
 
