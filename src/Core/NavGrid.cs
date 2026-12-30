@@ -44,11 +44,12 @@ public sealed class NavGrid
 
     public NavGrid(GameMap map)
     {
-        FindPlaces(map);
-        m_Edge = Enumerable.Range(0, m_Nodes.Count).Select(node => IsBesideDrop(map, m_Nodes[node])).ToArray();
+        var boxes = new BoxFinder(map);
+        FindPlaces(map, boxes);
+        m_Edge = Enumerable.Range(0, m_Nodes.Count).Select(node => IsBesideDrop(boxes, m_Nodes[node])).ToArray();
         for (int i = 0; i < m_Nodes.Count; i++)
         {
-            m_Links.Add(FindLinks(map, i).ToArray());
+            m_Links.Add(FindLinks(boxes, i).ToArray());
         }
 
         m_Costs = new float[m_Nodes.Count];
@@ -225,7 +226,7 @@ public sealed class NavGrid
         return false;
     }
 
-    private void FindPlaces(GameMap map)
+    private void FindPlaces(GameMap map, BoxFinder boxes)
     {
         // Every surface that somebody could stand on, looked up by cell.
         var tops = new Dictionary<(int, int), HashSet<float>>();
@@ -259,7 +260,7 @@ public sealed class NavGrid
             foreach (float height in heights)
             {
                 var place = new Vector3(x * CellSize, height, z * CellSize);
-                if (map.IsFree(PlayerState.BoundsAt(place + new Vector3(0, Skin, 0), PlayerState.StandingHeight)))
+                if (boxes.IsFree(PlayerState.BoundsAt(place + new Vector3(0, Skin, 0), PlayerState.StandingHeight)))
                 {
                     if (!m_Cells.TryGetValue((x, z), out List<int>? nodes))
                     {
@@ -271,13 +272,13 @@ public sealed class NavGrid
                     // From above the next step, so that stairs do not count as walls.
                     var margin = new Vector3(0.05f, 0, 0.05f);
                     Aabb body = PlayerState.BoundsAt(place + new Vector3(0, PlayerState.StepHeight + 0.02f, 0), PlayerState.CrouchingHeight);
-                    m_Tight.Add(!map.IsFree(new Aabb(body.Min - margin, body.Max + margin)));
+                    m_Tight.Add(!boxes.IsFree(new Aabb(body.Min - margin, body.Max + margin)));
                 }
             }
         }
     }
 
-    private IEnumerable<(int Node, float Cost)> FindLinks(GameMap map, int node)
+    private IEnumerable<(int Node, float Cost)> FindLinks(BoxFinder boxes, int node)
     {
         Vector3 here = m_Nodes[node];
         (int x, int z) = CellOf(here);
@@ -300,7 +301,7 @@ public sealed class NavGrid
                 }
 
                 // The ceiling of the storey below lies in between, or the one above is too low to jump.
-                if (MathF.Abs(climb) > MaxClimb && !IsOpen(map, climb < 0 ? m_Nodes[next] : here, MathF.Max(here.Y, m_Nodes[next].Y)))
+                if (MathF.Abs(climb) > MaxClimb && !IsOpen(boxes, climb < 0 ? m_Nodes[next] : here, MathF.Max(here.Y, m_Nodes[next].Y)))
                 {
                     continue;
                 }
@@ -311,18 +312,18 @@ public sealed class NavGrid
         }
     }
 
-    private bool IsBesideDrop(GameMap map, Vector3 place)
+    private bool IsBesideDrop(BoxFinder boxes, Vector3 place)
     {
         (int x, int z) = CellOf(place);
         return m_Directions.Any(way => !(m_Cells.GetValueOrDefault((x + way.X, z + way.Z)) ?? []).Any(node => m_Nodes[node].Y - place.Y is < MaxJump and > -MaxDrop - 0.1f)
-            && map.IsFree(PlayerState.BoundsAt(place + new Vector3(way.X * CellSize, Skin, way.Z * CellSize), PlayerState.CrouchingHeight)));
+            && boxes.IsFree(PlayerState.BoundsAt(place + new Vector3(way.X * CellSize, Skin, way.Z * CellSize), PlayerState.CrouchingHeight)));
     }
 
     /// <summary>Whether a body fits everywhere between a place and a height above it.</summary>
-    private static bool IsOpen(GameMap map, Vector3 place, float top)
+    private static bool IsOpen(BoxFinder boxes, Vector3 place, float top)
     {
         Aabb body = PlayerState.BoundsAt(place + new Vector3(0, Skin, 0), PlayerState.CrouchingHeight);
-        return map.IsFree(new Aabb(body.Min, body.Max with { Y = top + Skin + PlayerState.CrouchingHeight }));
+        return boxes.IsFree(new Aabb(body.Min, body.Max with { Y = top + Skin + PlayerState.CrouchingHeight }));
     }
 
     /// <summary>Node of a cell at about the same height, or -1.</summary>
