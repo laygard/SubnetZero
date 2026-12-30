@@ -88,7 +88,9 @@ def gabled(x0, z0, x1, z1, y, eaves, ridge, wall, tint, roof=ROOF, roof_tint=(25
         ends = [((x0, eaves, z), (x1, eaves, z), (middle, ridge, z), s) for z, s in ((z0, -1), (z1, 1))]
         slopes = [((x0 - overhang, z0 - overhang), (middle, z1 + overhang), -1), ((x1 + overhang, z0 - overhang), (middle, z1 + overhang), 1)]
     for a, b, c, s in ends:
-        mesh.add(wall, [a, b, c], [(s, 0, 0) if along == "x" else (0, 0, s)] * 3, [[0, 1, 2]], tint)
+        # Its upper edge lies between the boards and the tiles, or the sky would shine through below the roof.
+        up = np.array((0, 0.06, 0))
+        mesh.add(wall, [a, b, up + b, up + c, up + a], [(s, 0, 0) if along == "x" else (0, 0, s)] * 5, [[0, 1, 2], [0, 2, 4], [4, 2, 3]], tint)
     half = (z1 - z0) / 2 if along == "x" else (x1 - x0) / 2
     low = eaves - (ridge - eaves) / half * overhang
     for (a, b), (c, d), s in slopes:
@@ -104,6 +106,7 @@ def gabled(x0, z0, x1, z1, y, eaves, ridge, wall, tint, roof=ROOF, roof_tint=(25
             out = unit(np.cross(q - p, normal))
             out = out if out @ ((p + q) / 2 - points.mean(0)) > 0 else -out
             mesh.add(roof, [p, q, q + (0, 0.12, 0), p + (0, 0.12, 0)], [out] * 4, [[0, 1, 2], [0, 2, 3]], shade(roof_tint, 0.7))
+            mesh.pieces[-1]["fine"] = True
         if windows:
             # Gutter below the tiles and a pipe down to the ground at one end
             p, q = points[0] + (0, 0.02, 0), points[1] + (0, 0.02, 0)

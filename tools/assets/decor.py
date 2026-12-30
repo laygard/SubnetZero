@@ -19,11 +19,15 @@ ROUND = {"barrel", "gas_bottle", "plant", "plant_tall", "tires", "bucket", "tabl
 GAP = 0.2  # walls have pillars and pipes
 LIMIT = 214  # pieces on one map
 
-# Vehicles stand along walls, where nobody has to pass: (type, position, turn). Only right angles, because they are solid.
+# Vehicles stand along walls or in wide places, where nobody has to pass: (type, position, turn, other colour of the paint).
+# Only right angles, because they are solid.
 VEHICLES = {
-    "power_plant": [("van", (21.5, 0, 17.3), 90), ("compact", (-16.1, 0, -12.5), 180), ("pickup", (16.1, 0, -14.0), 0), ("compact", (-6.1, 0, 0.4), 0)],
-    "freight_yard": [("van", (-9.3, 0, -26.2), 0), ("pickup", (20.4, 0, -30.4), 90), ("compact", (-33.4, 0, 30.6), 90)],
-    "fischerdorf": [("pickup", (-30.9, 0, 9.2), 0), ("compact", (-30.9, 0, 14.0), 180), ("van", (-3.4, 0, 7.25), -90)],
+    "power_plant": [("van", (21.5, 0, 17.3), 90), ("compact", (-16.1, 0, -12.5), 180), ("pickup", (16.1, 0, -14.0), 0), ("compact", (-6.1, 0, 0.4), 0, "#6e1a12"),
+                    ("truck", (22.4, 0, 1.6), 90), ("forklift", (-8.25, 0, -14.1), 0), ("wreck", (-33.4, 0, 13.2), 0)],
+    "fischerdorf": [("pickup", (-30.9, 0, 9.2), 0, "#a08a55"), ("compact", (-30.9, 0, 14.0), 180, "#b9b39c"), ("van", (-3.4, 0, 7.25), -90, "#7f9aa6"), ("moped", (11.4, 1.6, 0.58), 90)],
+    "wadi": [("wreck", (-33.0, 0, -23.6), 90), ("moped", (-6.6, 0, 5.08), -90, "#1f4a60")],
+    "karawanserei": [("tractor", (-26.9, 0, -28.3), -90)],
+    "freight_yard": [("truck", (-9.3, 0, -26.4), 0), ("van", (22.2, 0, -30.6), 90, "#7f9aa6"), ("pickup", (-33.4, 0, -30.2), 90), ("compact", (-33.4, 0, 30.6), 90, "#6e1a12"), ("forklift", (-15.6, 0, 5.8), 0)],
 }
 
 
@@ -211,7 +215,7 @@ class Placer:
         self.boxes = [([c - s / 2 for c, s in zip(b["center"], b["size"])], [c + s / 2 for c, s in zip(b["center"], b["size"])], b["material"]) for b in data["boxes"]]
         self.spawns = [spawn["position"] for spawn in data["spawns"]]
         self.vehicles = VEHICLES.get(seed, [])
-        for kind, position, turn in self.vehicles:
+        for kind, position, turn, *_ in self.vehicles:
             for part in kinds[f"base:{kind}"]["solids"]:
                 (x, y, z), (wide, high, deep) = part["center"], part["size"]
                 s, c = round(math.sin(math.radians(turn))), round(math.cos(math.radians(turn)))
@@ -364,7 +368,7 @@ def write(path, pieces):
     with open(path, encoding="utf-8") as file:
         text = file.read()
     text = re.sub(r',\n  "decor": \[.*?\n  \]', "", text, flags=re.DOTALL)
-    lines = ",\n".join(f'    {{"type": "base:{kind}", "position": {json.dumps(list(position))}, "yaw": {turn}}}' for kind, position, turn in pieces)
+    lines = ",\n".join(f'    {{"type": "base:{kind}", "position": {json.dumps(list(position))}, "yaw": {turn}{"".join(f', "paint": "{paint}"' for paint in more)}}}' for kind, position, turn, *more in pieces)
     text = text.rstrip().removesuffix("}").rstrip() + ',\n  "decor": [\n' + lines + "\n  ]\n}\n"
     json.loads(text)
     with open(path, "w", encoding="utf-8", newline="\n") as file:

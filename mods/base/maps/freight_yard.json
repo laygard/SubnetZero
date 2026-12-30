@@ -438,9 +438,11 @@
     {"name": "buy_defend", "center": [0, 1.5, -26.5], "size": [26, 3, 9]}
   ],
   "decor": [
-    {"type": "base:van", "position": [-9.3, 0, -26.2], "yaw": 0},
-    {"type": "base:pickup", "position": [20.4, 0, -30.4], "yaw": 90},
-    {"type": "base:compact", "position": [-33.4, 0, 30.6], "yaw": 90},
+    {"type": "base:truck", "position": [-9.3, 0, -26.4], "yaw": 0},
+    {"type": "base:van", "position": [22.2, 0, -30.6], "yaw": 90, "paint": "#7f9aa6"},
+    {"type": "base:pickup", "position": [-33.4, 0, -30.2], "yaw": 90},
+    {"type": "base:compact", "position": [-33.4, 0, 30.6], "yaw": 90, "paint": "#6e1a12"},
+    {"type": "base:forklift", "position": [-15.6, 0, 5.8], "yaw": 0},
     {"type": "base:barrel", "position": [12.59, 0.0, -22.7], "yaw": 162},
     {"type": "base:barrel", "position": [12.57, 0.0, -23.31], "yaw": -172},
     {"type": "base:oil_can", "position": [12.59, 0.9, -22.7], "yaw": 160},

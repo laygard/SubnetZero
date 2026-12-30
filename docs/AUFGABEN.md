@@ -79,4 +79,5 @@ Stand der Liste des Besitzers. **Ursache** ist im Code geprüft.
 | Verrückte Treffer: wenig Schaden, lustige Effekte | Gebaut: Regel und Voreinstellung | Regeln |
 | Kill-Cam und Schild | Gebaut | Regeln |
 | Nachladeanimationen, Haltung, taktisches Nachladen | Gebaut | Waffen |
-| Steigendes Wasser, zerstörbare Wände, Fahrzeuge | Offen, später | – |
+| Fahrzeuge als Deckung, Verbindungsbildschirm, Granate mit einer Taste, Bots „Pillermann“ | Gebaut | – |
+| Steigendes Wasser, zerstörbare Wände, Borgo, Güterhof | In Arbeit für 0.14.0 | – |
