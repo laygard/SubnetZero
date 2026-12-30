@@ -205,7 +205,7 @@ def hall_inside(room):
     rooms.stairs(room, METAL, (128, 132, 134))
     for low, high in room.guards:
         guard(low, high)
-    for (low, high), tint in zip(room.machines, ((120, 146, 128), (104, 134, 158))):
+    for (low, high), tint in zip(room.machines, ((158, 186, 166), (134, 168, 196))):
         turbine(low, high, tint)
     rooms.open_leaf(room, "+x", 4.6, 0, 1.4, 2.35, RED, 1)
     rooms.open_leaf(room, "-z", -23.25, 0, 1.4, 2.35, GREEN, 1)
