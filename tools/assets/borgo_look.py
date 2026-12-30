@@ -56,6 +56,13 @@ def fronts(plan, town):
         x, _, z = face.point(a, 0)
         return ((np.hypot(places[:, 0] - x, places[:, 2] - z) < 2.4) & (places[:, 1] > level - 3.25) & (places[:, 1] < level + 1.5)).any()
 
+    def gallery(face, a, sill):
+        """Floor of a gallery that would lie across a window in the wall or right below it, or None."""
+        x, _, z = face.point(a, 0, 0.5)
+        beside = np.hypot(places[:, 0] - x, places[:, 2] - z) < 0.8
+        found = places[beside & (places[:, 1] > sill - 0.6) & (places[:, 1] < sill + 1.3), 1]
+        return found.max() if len(found) else None
+
     walls = [(low, high, shutters, material) for low, high, shutters, material, _ in town.houses]
     walls += [(np.array((16.0, 0, 2.0)), np.array((33.6, 7.9, 14.0)), GREEN, STUCCO), (np.array((14.0, 1.6, -17.0)), np.array((15.0, 7.4, 1.0)), GREEN, STUCCO)]
 
@@ -98,6 +105,12 @@ def fronts(plan, town):
                     window(face, a, y + 1.12, 0.85, 1.2, shutters, state != "barred", state)
                     free.take(face, a, y + 1.0, 1.9, 1.45)
                 for level in (y + 3.3, y + 5.7):
+                    stand = gallery(face, a, level + 0.1)
+                    if stand is not None:
+                        # The walls of the loggia stay plain, along the other galleries windows sit at their usual height.
+                        if stand > 5:
+                            continue
+                        level = stand + 1.02
                     if face.top - level > 1.5 and free.free(face, a, level, 1.95, 1.45, 0.5):
                         near = within_reach(face, a, level)
                         window(face, a, level + 0.1, 0.82, 1.25, shutters, False, ("shut", "barred")[i % 2] if near else None)
