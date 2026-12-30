@@ -27,6 +27,7 @@ internal sealed partial class Tour
         Step(3, () =>
         {
             main.Session!.Hud.Visible = false;
+            main.Session.HidesHands = true;
             var camera = new Godot.Camera3D { Fov = 60 };
             main.Session.AddChild(camera);
             camera.MakeCurrent();

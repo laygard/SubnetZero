@@ -128,6 +128,19 @@ internal static class BreachTests
     }
 
     [Test]
+    public static void APotRightBehindTheWallBreaksWithIt()
+    {
+        string hall = Hall("sheet").Replace("\"boxes\": [", "\"decor\": [ { \"type\": \"base:jar_small\", \"position\": [2, 0, -0.5] }, { \"type\": \"base:jar_small\", \"position\": [2, 0, -3] } ], \"boxes\": [");
+        using var match = new TestMatch(new GameSettings { MapId = "test:hall" }, Content(hall));
+        TestPlayer player = match.Join("A");
+        match.Server.Explode(new Vector3(2, 0.5f, 0.6f), 8.5f, 98, null);
+        match.Run(0.3);
+        Check.That(player.Client.Map.Stages is [2], "the wall is open");
+        Check.That(player.Client.Decor[0].Gone, "the pot behind it is broken for everybody");
+        Check.That(!player.Client.Decor[1].Gone, "the one further away still stands");
+    }
+
+    [Test]
     public static void OtherWallsShieldAWallAndTheHostCanSwitchItOff()
     {
         using (var match = new TestMatch(new GameSettings { MapId = "test:hall", BreakableWalls = false }, Content(Hall("sheet"))))
