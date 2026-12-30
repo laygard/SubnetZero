@@ -102,7 +102,9 @@ def fronts(plan, town):
                         free.take(face, a + 1.2, y + 2.8, 0.4, 0.7)
                 elif free.free(face, a, y + 1.02, 1.95, 1.45, 0.4):
                     state = "barred" if rng.random() < 0.5 else str(rng.choice(("open", "shut")))
-                    window(face, a, y + 1.12, 0.85, 1.2, shutters, state != "barred", state)
+                    # Beside the table on the loggia the wall stays plain. The parapet would hide half of a window there.
+                    if not (face.axis == 0 and abs(face.plane + 14) < 0.1 and -21.4 < a < -18.5):
+                        window(face, a, y + 1.12, 0.85, 1.2, shutters, state != "barred", state)
                     free.take(face, a, y + 1.0, 1.9, 1.45)
                 for level in (y + 3.3, y + 5.7):
                     stand = gallery(face, a, level + 0.1)
