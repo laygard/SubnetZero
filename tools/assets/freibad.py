@@ -201,8 +201,8 @@ def changing_block():
         for p, q in ((z0 + 0.02, -8), (-6, -2), (0, 5), (7, z1 - 0.02)):
             face.box(p, 0, q, 1.45, -0.02, out, TILES, (186, 220, 228), 0, 1.0)
             face.box(p, 1.45, q, 1.51, -0.02, out + 0.012, TILES, NAVY, 0, 2)
-    # Showers under the roof on the pool side
-    for z in (-5.4, -4.4, -3.4, 1.0, 2.0, 3.0, 4.0):
+    # Showers under the roof on the pool side. None where the wall can be blown up, their heads would hang in the air.
+    for z in (-5.4, -4.4, 3.0, 4.0):
         outside.tube([(z, 1.15, 0.05), (z, 2.32, 0.05), (z, 2.4, 0.09)], 0.016, (206, 210, 212), sides=6)
         mesh.lathe(outside.point(z, 2.38, 0.09), (0, -1, 0), [(0, 0.02), (0.05, 0.05), (0.07, 0.05)], METAL, (206, 210, 212), 10)
         outside.box(z - 0.045, 1.12, z + 0.045, 1.2, 0, 0.07, METAL, (206, 210, 212), 0)
@@ -214,7 +214,7 @@ def changing_block():
         outside.decal(digit, z, 2.45, 0.24, 0.42, (40, 70, 120), 0.95, 0.012, sheet="markings")
     outside.decal("no_entry", -8.6, 1.95, 0.34, 0.34, out=0.012)
     outside.decal("exit", 7.5, 1.95, 0.34, 0.34, out=0.012)
-    outside.decal("warning", -2.5, 1.95, 0.34, 0.34, out=0.012)
+    outside.decal("warning", 2.5, 1.95, 0.34, 0.34, out=0.012)
     for z in (-7, -2, 3):
         for x in (-22.6, -15.6):
             mesh.box((x - 0.06, height - 0.07, z - 0.6), (x + 0.06, height, z + 0.6), METAL, (220, 220, 214), 0)

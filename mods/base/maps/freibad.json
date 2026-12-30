@@ -495,8 +495,8 @@
     {"center": [0, 4, 19.5], "size": [50, 14, 1], "material": "base:wall", "visible": false}
   ],
   "breaches": [
-    {"kind": "brick", "center": [-14.7, 1.2, -3.95], "size": [0.2, 2.4, 2.4]},
-    {"kind": "brick", "center": [-14.7, 1.2, 1.45], "size": [0.2, 2.4, 2.4]},
+    {"kind": "brick", "center": [-14.7, 1.075, -2.95], "size": [0.2, 2.15, 1.7]},
+    {"kind": "brick", "center": [-14.7, 1.075, 1.0], "size": [0.2, 2.15, 1.7]},
     {"kind": "brick", "center": [22.85, 1.15, -8.15], "size": [2.0, 2.3, 0.3]},
     {"kind": "concrete", "center": [-9.0, 4.38, -17.2], "size": [1.7, 0.16, 1.7]},
     {"kind": "concrete", "center": [22.35, 3.41, -9.7], "size": [1.7, 0.22, 1.7]}
