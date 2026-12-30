@@ -60,6 +60,10 @@ public sealed partial class GameSession : Node3D
 
     // Reloading and the motor of heavy weapons. These sounds are long and end when the weapon does something else.
     private readonly AudioStreamPlayer m_Handling = new() { VolumeDb = -4 };
+    private static readonly string[] m_HitSounds = ["base:assets/sounds/hit.ogg"];
+    private static readonly string[] m_KillSounds = ["base:assets/sounds/kill.ogg"];
+    private static readonly string[] m_HurtSounds = ["base:assets/sounds/hurt_1.ogg", "base:assets/sounds/hurt_2.ogg", "base:assets/sounds/hurt_3.ogg"];
+
     private readonly AudioStreamPlayer m_Feedback = new() { MaxPolyphony = 4, VolumeDb = -8 };
     private readonly string m_HostInfo = "";
     private InputButtons m_Tapped;
@@ -140,6 +144,7 @@ public sealed partial class GameSession : Node3D
     public void Wade(Vector3 place) => m_World.Wade(place);
 
     public IReadOnlyList<string> FindSilentSounds() => m_Client.Weapons.All.SelectMany(weapon => weapon.Sounds.Values.SelectMany(files => files)).Concat(WorldView.Sounds)
+        .Concat([.. m_HitSounds, .. m_KillSounds, .. m_HurtSounds, "base:assets/sounds/fire_start.ogg", "base:assets/sounds/menu.ogg"])
         .Distinct().Where(file => m_Assets!.Sound(file) is not AudioStream sound || sound.GetLength() < 0.05).ToList();
 
     /// <summary>A menu of a mod wants to be shown.</summary>
@@ -461,7 +466,7 @@ public sealed partial class GameSession : Node3D
         {
             float whole = Math.Max(1, m_Client.Session.MaxHealth);
             m_Hud.ShowPain((m_LastHealth - m_Client.Health) / whole, m_Client.Health / whole);
-            Play(m_Feedback, SoundBank.Hurt);
+            PlayFeedback(m_HurtSounds);
         }
 
         m_LastHealth = m_Client.Health;
@@ -866,7 +871,7 @@ public sealed partial class GameSession : Node3D
         if (own && m_KillCam is null)
         {
             m_Hud.ShowHitMarker(item.Killed ? HitKind.Kill : item.Zone == HitZone.Head ? HitKind.Head : item.Armored ? HitKind.Armor : HitKind.Body);
-            Play(m_Feedback, item.Killed ? SoundBank.Kill : SoundBank.Hit);
+            PlayFeedback(item.Killed ? m_KillSounds : m_HitSounds);
         }
 
         if (item.VictimId == m_Client.Session.PlayerId && item.From is float bearing)
@@ -1053,6 +1058,14 @@ public sealed partial class GameSession : Node3D
         {
             m_Handling.PitchScale = 1;
             Play(m_Handling, motor);
+        }
+    }
+
+    private void PlayFeedback(string[] files)
+    {
+        if (m_Assets!.AnyOf(files) is AudioStream sound)
+        {
+            Play(m_Feedback, sound);
         }
     }
 

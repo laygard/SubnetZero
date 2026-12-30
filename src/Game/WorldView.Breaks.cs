@@ -18,6 +18,9 @@ public sealed partial class WorldView
 
     private WallBreaks? m_Breaks;
 
+    /// <summary>Three takes of a hole, and at the end the one where the wall only gets cracks.</summary>
+    private static string[] BreakSounds(string wall) => [.. new[] { "1", "2", "3", "crack" }.Select(take => $"base:assets/sounds/wall_{wall}_{take}.ogg")];
+
     /// <summary>A wall breaks right now. <see cref="ShowWalls"/> changes the wall itself.</summary>
     public void BreakWall(GameMap map, int index, bool open, Vector3 direction)
     {
@@ -30,7 +33,7 @@ public sealed partial class WorldView
         m_Breaks.Push(index, direction);
         (string name, Color dust, SurfaceKind surface) = m_BreakLooks[breach.Kind];
         Vector3 middle = ToGodot(breach.Center);
-        PlayAny(open ? [.. Enumerable.Range(1, 3).Select(take => $"base:assets/sounds/wall_{name}_{take}.ogg")] : [$"base:assets/sounds/wall_{name}_crack.ogg"], middle, open ? 60 : 35);
+        PlayAny(open ? BreakSounds(name)[..^1] : BreakSounds(name)[^1..], middle, open ? 60 : 35);
         m_Impacts.ShowBreak(middle, direction, (float)breach.HalfSize.X * (open ? 0.8f : 0.3f), surface, dust, open);
     }
 

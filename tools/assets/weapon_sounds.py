@@ -1,4 +1,4 @@
-"""Calculates the sounds of the weapons: shots, far shots, reloading, explosions, impacts and footsteps.
+"""Calculates the sounds of the weapons: shots, far shots, reloading and what falls to the ground.
 
 Usage: python weapon_sounds.py <mods/base> [part of a weapon name ...]
 Needs numpy, scipy and ffmpeg (libvorbis).
@@ -634,72 +634,6 @@ def whine(up, steady, down):
     return result * np.minimum(1, speed * 1.6) * np.minimum(1, t / 0.02)
 
 
-# ---------------------------------------------------------------- the world
-
-def explosion(take):
-    gun = Gun(pulse=0.0052, bright=1.3, body=50, weight=0.75, hold=0.12, level=0.92, drive=3.8, place=0.9, tail=2.3, seconds=3.0)
-    rng = random("explosion", take)
-    dry = blast(gun, rng)
-    result = silence(gun.seconds)
-    add(result, dry)
-    result += signal.fftconvolve(dry[:int(0.25 * RATE)], surroundings(gun.seconds, gun.tail, rng, FAR_WALLS))[:len(result)]
-    result = saturate(result / np.abs(result).max(), gun.drive)
-    # Earth and splinters come down again.
-    for _ in range(46):
-        at = 0.25 + rng.gamma(2.2, 0.28)
-        grain = band(rng.standard_normal(900), rng.uniform(700, 2500), rng.uniform(3000, 9000)) * np.exp(-np.arange(900) / rng.uniform(40, 220))
-        add(result, grain, at, 0.05 * rng.uniform(0.2, 1) * np.exp(-at * 0.7))
-    return finish(result, gun.level, 0.9)
-
-
-def flash_bang():
-    gun = Gun(pulse=0.0011, bright=2.0, body=120, weight=0.45, hold=0.03, level=0.92, drive=4.5, place=0.9, tail=1.2, seconds=1.7)
-    result = shot(gun, "flash", 0)
-    t = np.arange(len(result)) / RATE
-    ring = np.sin(2 * np.pi * 3650 * t) + 0.5 * np.sin(2 * np.pi * 5210 * t)
-    return finish(result + 0.028 * ring * np.minimum(1, t / 0.05) * np.exp(-t / 0.5), gun.level, 0.4)
-
-
-def smoke():
-    rng = random("smoke")
-    t = np.arange(int(2.4 * RATE)) / RATE
-    hiss = unit(band(rng.standard_normal(len(t)), 1400, 7500)) + 0.4 * unit(band(rng.standard_normal(len(t)), 200, 900))
-    result = 0.35 * hiss * np.minimum(1, t / 0.05) * np.exp(-t / 0.9) * (1 + 0.15 * unit(low(rng.standard_normal(len(t)), 12, 1)))
-    add(result, strike("smoke-cap", 900, 0.12, rng, 1.6, 1.2), 0, 0.9)
-    return finish(result, 0.42, 0.7)
-
-
-def fire():
-    """Two seconds that fit to themselves, for as long as it burns."""
-    rng = random("fire")
-    count, over = 2 * RATE, RATE // 4
-    total = count + over
-    roar = 0.55 * unit(band(rng.standard_normal(total), 60, 380)) + 0.18 * unit(band(rng.standard_normal(total), 700, 3500))
-    result = roar * np.clip(1 + 0.4 * unit(low(rng.standard_normal(total), 7, 1)), 0.3, 2)
-    for _ in range(55):
-        grain = high(rng.standard_normal(500), 1500) * np.exp(-np.arange(500) / rng.uniform(12, 70))
-        add(result, grain, rng.uniform(0, total / RATE - 0.02), rng.uniform(0.2, 1.1))
-    blend = np.linspace(0, 1, over)
-    result[:over] = result[:over] * np.sqrt(blend) + result[count:] * np.sqrt(1 - blend)
-    result = result[:count]
-    return result / np.abs(result).max() * 0.5
-
-
-def impact(take):
-    """A bullet hits concrete: a short crack, dust and crumbs."""
-    rng = random("impact", take)
-    result = silence(0.32)
-    t = np.arange(len(result)) / RATE
-    result += unit(band(rng.standard_normal(len(t)), 900, 7000)) * np.exp(-t / 0.0035) + 0.7 * np.sin(2 * np.pi * rng.uniform(230, 330) * t) * np.exp(-t / 0.010)
-    result += 0.10 * unit(band(rng.standard_normal(len(t)), 500, 5000)) * np.exp(-t / 0.05)
-    for _ in range(9):
-        grain = band(rng.standard_normal(260), 2500, 9500) * np.exp(-np.arange(260) / rng.uniform(15, 50))
-        add(result, grain, 0.03 + rng.gamma(1.6, 0.045), rng.uniform(0.05, 0.3))
-    return finish(saturate(result / np.abs(result).max(), 1.8), 0.62, 0.1)
-
-
-# ---------------------------------------------------------------- files
-
 class Writer:
     def __init__(self, folder):
         self.folder = folder
@@ -788,16 +722,6 @@ def main():
                 add(fall, strike(f"falling-magazine{take}", 620 + 90 * take, 0.12, rng, 1.7, 1.2), at, gain)
             writer.wav(f"magazine_falls_{take}", finish(fall, 0.55, 0.1))
         print("falling", flush=True)
-    if not wanted or "world" in wanted:
-        # The first one keeps its old name, mods may use it.
-        for take in (1, 2, 3):
-            writer.wav("explosion" if take == 1 else f"explosion_{take}", explosion(take))
-        writer.wav("flash", flash_bang())
-        writer.wav("smoke", smoke())
-        writer.wav("fire", fire())
-        for take in range(1, 5):
-            writer.wav(f"impact_{take}", impact(take))
-        print("world", flush=True)
 
 
 if __name__ == "__main__":

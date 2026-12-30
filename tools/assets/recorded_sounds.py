@@ -1,7 +1,7 @@
-"""Mixes explosions, hits, breaking walls and things out of recordings of real ones.
+"""Mixes explosions, hits, breaking walls, water, signals, traps and chickens out of recordings of real ones.
 
 Usage: python recorded_sounds.py <mods/base> <folder for the recordings> [part of a name ...]
-Needs numpy, scipy and ffmpeg (libvorbis). Recordings that are not in the folder yet are loaded, about 10 MB.
+Needs numpy, scipy and ffmpeg (libvorbis). Recordings that are not in the folder yet are loaded, about 15 MB.
 
 All recordings are CC0 1.0. SOURCES names author, original page and the copy that is loaded, pinned to a commit; ASSETS.md
 has the same list. A sound consists of a few layers: recording, from, seconds, start in the sound, gain in dB and optionally
@@ -27,12 +27,17 @@ ARMOR = RAW + "scottschiller/ArmorAlley/20ffcb8ff05218f79acc568e3d2d3ea45c52227f
 ZUGRIFF = RAW + "birkmann/zugriff/4d0802ca1f826b073c0235d775681bbbca1e265f/assets/sounds/"
 STRIKE = RAW + "StarKnightt/counter-strike-in-browser/190a277555ff6a1b7112090fc0a2db3189006db8/assets_src/audio_raw/"
 REZ = RAW + "RezAIT00/rezsfx/2c8beb3a016d0521ad2eb37ee7902fe5ad49e1c9/packs/"
+FIELD = REZ + "field/audio/"
+SWIM = RAW + "cyberced21/project-serotonin/bc4dfe6948d14d58c5412039369651883abd0a09/audio/swim/"
+IRINEU = RAW + "Mazzega720/irineu-mod/1530ab96ae785b8cb952f77de42b8703aad2a247/src/main/resources/assets/irineu/sounds/"
+DARKWOOD = RAW + "Warexpor/DarkwoodMP-YokWare/a25513f1f6c3066d9dd9c619cbce89d3bafeb94a/DarkwoodMP.Mod/Resources/Radio/"
 SECRET = "https://media.githubusercontent.com/media/Mooses2k/SecretHistories/902ce1c2702b9a9b5f71524ec35b8a5ff468f9a7/resources/sounds/impacts/"
 BREAKING = ("rubberduck", "https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx")
 HARDWARE = ("rubberduck", "https://opengameart.org/content/100-cc0-metal-and-wood-sfx")
 PROPS = ("rubberduck", "https://opengameart.org/content/100-cc0-sfx")
 EFFECTS = ("rubberduck", "https://opengameart.org/content/100-cc0-sfx-2")
 WATER = ("rubberduck", "https://opengameart.org/content/40-cc0-water-splash-slime-sfx")
+KENNEY = ("Kenney", "https://kenney.nl/assets/impact-sounds")
 HOUSE = ("OwlishMedia", "https://opengameart.org/content/202-more-sound-effects")
 
 
@@ -84,16 +89,49 @@ SOURCES = {
     "flashbang.ogg": (ZUGRIFF + "flashbang_0.ogg", "modusmogulus", freesound(737326)),
     "debris_blast.ogg": (REZ + "field/audio/explosion-with-debris-367622.ogg", "FxKid2", freesound(367622)),
     "metal_boom.ogg": (REZ + "field/audio/metal-boom-209772.ogg", "Johnnyfarmer", freesound(209772)),
+    "bubbles.ogg": (FIELD + "bubbles-317654.ogg", "bernalchaves", freesound(317654)),
+    "breath.ogg": (FIELD + "gasp-353924.ogg", "dr_skitz", freesound(353924)),
+    "cough_1.ogg": (FIELD + "young-male-coughing-360890.ogg", "dinkdonkdork", freesound(360890)),
+    "cough_2.ogg": (FIELD + "a-person-coughing-365476.ogg", "Caitlin_100", freesound(365476)),
+    "glockenspiel.ogg": (FIELD + "glockenspiel-c-soft-long-161552.ogg", "frubu", freesound(161552)),
+    "trumpet.ogg": (FIELD + "trumpet-e4-369912.ogg", "germanio", freesound(369912)),
+    "snare.ogg": (FIELD + "snare-15-264787.ogg", "johnthewizar", freesound(264787)),
+    "gong.ogg": (FIELD + "small-gong-soft-hit-369428.ogg", "cabled_mess", freesound(369428)),
+    "horn.ogg": (FIELD + "beep-beep-394655.ogg", "DigPro120", freesound(394655)),
+    "knock.ogg": (FIELD + "triple-knock-on-door-351144.ogg", "Tombombadil1988", freesound(351144)),
+    "bell.ogg": (FIELD + "alarm-bell-418705.ogg", "Mrtenant", freesound(418705)),
+    "cackling.ogg": (FIELD + "chicken-cackling-353252.ogg", "josepharaoh99", freesound(353252)),
+    "hens.ogg": (FIELD + "chickens-hens-197103.ogg", "musicradiocreative", freesound(197103)),
+    "cluck.ogg": (FIELD + "chicken-buck-233093.ogg", "JarredGibb", freesound(233093)),
+    "hen_alarm.ogg": (FIELD + "chicken-single-alarm-call-316920.ogg", "Rudmer_Rotteveel", freesound(316920)),
+    "rooster.ogg": (FIELD + "rooster-clucking-200335.ogg", "jsbarrett", freesound(200335)),
+    "chicks.ogg": (FIELD + "rooster-and-chicks-116135.ogg", "Barbamiz", freesound(116135)),
+    "wings_1.ogg": (FIELD + "bird-flap-330964.ogg", "Adam_N", freesound(330964)),
+    "wings_2.ogg": (FIELD + "bird-flap-330966.ogg", "Adam_N", freesound(330966)),
+    "scream_a.ogg": (FIELD + "cartoon-scream-1-416840.ogg", "AlineAudio", freesound(416840)),
+    "scream_b.ogg": (FIELD + "weirdo-scream-353086.ogg", "GreatNate98", freesound(353086)),
+    "scream_c.ogg": (FIELD + "cracky-scream-344029.ogg", "Reitanna", freesound(344029)),
+    "scream_d.ogg": (FIELD + "scream01-360465.ogg", "Topschool", freesound(360465)),
+    "scream_e.ogg": (FIELD + "scream-381951.ogg", "ngrib", freesound(381951)),
+    "strokes.mp3": (SWIM + "strokes.mp3", "dawidwmika", freesound(372518)),
+    "below.mp3": (SWIM + "underwater.mp3", "Tim_Verberne", freesound(482167)),
+    "siren.ogg": (SIX + "siren_handcrank/siren_handcrank_239498_0.ogg", "mikewest", freesound(239498)),
+    "radio.wav": (DARKWOOD + "key.wav", "SEF7", freesound(701326)),
+    "whistle.ogg": (IRINEU + "bestiario/flanelinha_assobio.ogg", "deleted_user_4389770", freesound(241258)),
+    "boing.ogg": (IRINEU + "cultura/mola.ogg", "reelworldstudio", freesound(161122)),
+    "scanner.ogg": (IRINEU + "economia/bip.ogg", "zerolagtime", freesound(144418)),
+    "register.ogg": (IRINEU + "economia/caixa.ogg", "Zott820", freesound(209578)),
 }
 for prefix, origin, names in (
         ("break", BREAKING, "breaking-02 falling-06 metal-falling-01 metal-falling-02 rock-breaking-01 rock-breaking-02 rock-breaking-03 rock-falling-01 rock-falling-02 rock-falling-03 "
                             "rock-falling-08 rock-falling-09 wood-breaking-03 wood-breaking-04 wood-falling-01 wood-falling-02"),
         ("hardware", HARDWARE, "metal-falling-01 metal-falling-02 metal-hit-01 metal-hit-02 metal-sheet-01 metal-sheet-03 metal-sheet-05 metal-sheet-06 metal-slam-01 wood-breaking-01 wood-breaking-02 "
-                               "wood-cracking-02 wood-cracking-03 wood-cracking-04 wood-falling-04 wood-falling-05 wood-hit-05 wood-hit-06 wood-hit-08 wood-slam-01 wood-slam-03 misc-07"),
-        ("props", PROPS, "dishes-01 dishes-02 dishes-03 dishes-04"),
+                               "wood-cracking-02 wood-cracking-03 wood-cracking-04 wood-falling-04 wood-falling-05 wood-hit-05 wood-hit-06 wood-hit-08 wood-slam-01 wood-slam-03 misc-07 metal-spring-02 tools-09"),
+        ("props", PROPS, "dishes-01 dishes-02 dishes-03 dishes-04 spring-07 switch-01 switch-02"),
         ("effects", EFFECTS, "stones-01 stones-02 stones-03"),
         ("slime", WATER, "splash-04 splash-08 splash-09 splash-10"),
-        ("household", HOUSE, "plastic-01 plastic-05 plastic-09 plastic-11 paper-stationery-06 paper-stationery-27")):
+        ("household", HOUSE, "plastic-01 plastic-05 plastic-09 plastic-11 paper-stationery-06 paper-stationery-27 cloth-01 cloth-02 cloth-03"),
+        ("kenney-impact-impact", KENNEY, "punch-medium-000 punch-medium-001 punch-medium-002 punch-heavy-000 metal-light-000 bell-heavy-000")):
     for name in names.split():
         SOURCES[f"{prefix}-{name}.ogg"] = (f"{REZ}game/audio/{prefix}-{name}.ogg", *origin)
 
@@ -167,6 +205,71 @@ SOUNDS = {
     "body_fall_1": ("ogg", 0.95, -17.0, [("body", 0.0, 0.95, 0, 0)]),
     "body_fall_2": ("ogg", 0.7, -17.0, [("fall_1", 0, 0.58, 0, 0)]),
     "body_fall_3": ("ogg", 0.7, -17.0, [("fall_2", 0, 0.6, 0, 0)]),
+
+    # Water. "underwater" is a loop, see below.
+    "swim_1": ("ogg", 0.95, -23.0, [("strokes", 63.5, 0.95, 0, 0, 1.0, 80)]),
+    "swim_2": ("ogg", 0.95, -23.0, [("strokes", 33.18, 0.9, 0, 0, 1.0, 80)]),
+    "swim_3": ("ogg", 0.95, -23.0, [("strokes", 5.68, 1.0, 0, 0, 1.0, 80)]),
+    "gasp": ("ogg", 1.5, -19.0, [("breath", 0, 1.15, 0.1, 0, 0.9), ("splash_2", 0.42, 0.9, 0, -7)]),
+    "choke_1": ("ogg", 1.25, -18.0, [("cough_1", 1.44, 1.0, 0, 0, 0.95, 60, 1600), ("bubbles", 0, 1.2, 0.05, -5)]),
+    "choke_2": ("ogg", 1.25, -18.0, [("cough_2", 2.66, 1.2, 0, 0, 1.0, 60, 1600), ("bubbles", 0, 1.2, 0.1, -5, 0.9)]),
+    "siren": ("ogg", 11.0, -17.0, [("siren", 3.0, 11.2, 0, 0, 1.0, 120)]),
+
+    # Things that are done, and signals.
+    "radio": ("wav", 0.62, -23.5, [("radio", 0.12, 0.55, 0, 0)]),
+    "beep": ("wav", 0.13, -11.7, [("scanner", 0, 0.12, 0, 0)]),
+    "buy": ("wav", 0.8, -18.0, [("register", 0.03, 0.85, 0, 0)]),
+    "work": ("wav", 0.55, -24.9, [("hardware-tools-09", 0, 0.55, 0, 0)]),
+    "level_up": ("wav", 0.9, -17.4, [("glockenspiel", 0, 0.5, 0, -2), ("glockenspiel", 0, 0.6, 0.09, -1, 1.26), ("glockenspiel", 0, 1.1, 0.18, 0, 1.498)]),
+    "level_down": ("wav", 0.9, -17.7, [("glockenspiel", 0, 0.5, 0, 0, 0.749), ("glockenspiel", 0, 0.7, 0.16, 0, 0.561)]),
+    "round_attack": ("wav", 1.6, -16.8, [("trumpet", 0.42, 0.25, 0, -2, 1.189), ("trumpet", 0.42, 0.25, 0.17, -2, 1.189), ("trumpet", 0.42, 1.3, 0.34, 0, 1.587),
+                                         ("snare", 0, 0.5, 0, -6), ("snare", 0, 0.5, 0.17, -6), ("snare", 0, 0.9, 0.34, -3)]),
+    "round_defend": ("wav", 1.6, -17.0, [("trumpet", 0.42, 0.45, 0, -1, 0.794), ("trumpet", 0.42, 1.3, 0.32, 0, 1.189), ("gong", 0.05, 1.8, 0, -10, 0.5), ("snare", 0, 0.9, 0.32, -6)]),
+    "taunt_honk": ("wav", 0.72, -16.7, [("horn", 0.06, 0.66, 0, 0, 1.0, 150)]),
+    "taunt_knock": ("wav", 1.0, -20.5, [("knock", 0.04, 1.1, 0, 0)]),
+    "taunt_whistle": ("wav", 0.85, -9.4, [("whistle", 0, 0.82, 0, 0, 1.0, 400)]),
+    "trap_alarm": ("wav", 1.05, -6.9, [("bell", 0.22, 1.1, 0, 0, 1.0, 200)]),
+    "trap_click": ("wav", 0.3, -17.4, [("props-switch-02", 0, 0.3, 0, 0), ("hardware-metal-hit-02", 0, 0.2, 0.05, -8, 1.3)]),
+    "trap_gift": ("wav", 1.1, -14.3, [("glockenspiel", 0, 0.5, 0, -2), ("glockenspiel", 0, 0.5, 0.11, -2, 1.26), ("glockenspiel", 0, 0.5, 0.22, -1, 1.498), ("glockenspiel", 0, 1.3, 0.33, 0, 2.0)]),
+    "trap_snap": ("wav", 0.5, -16.2, [("hardware-wood-slam-01", 0, 0.35, 0, 0, 1.3), ("hardware-metal-spring-02", 0, 0.45, 0, -3)]),
+    "trap_spring": ("wav", 0.9, -16.5, [("boing", 0, 0.86, 0, 0), ("props-spring-07", 0, 0.5, 0, -5)]),
+    "hit": ("ogg", 0.12, -22.0, [("kenney-impact-impact-metal-light-000", 0, 0.12, 0, 0, 1.4, 500), ("kenney-impact-impact-punch-medium-000", 0, 0.12, 0, -4, 1.5, 200)]),
+    "kill": ("ogg", 0.5, -18.0, [("kenney-impact-impact-bell-heavy-000", 0, 0.6, 0, 0, 1.2, 200), ("kenney-impact-impact-punch-heavy-000", 0, 0.3, 0, 0)]),
+    "hurt_1": ("ogg", 0.35, -20.7, [("kenney-impact-impact-punch-medium-000", 0, 0.3, 0, 0), ("household-cloth-01", 0, 0.3, 0.02, -8)]),
+    "hurt_2": ("ogg", 0.35, -20.7, [("kenney-impact-impact-punch-medium-001", 0, 0.3, 0, 0), ("household-cloth-02", 0, 0.3, 0.02, -8)]),
+    "hurt_3": ("ogg", 0.35, -20.7, [("kenney-impact-impact-punch-medium-002", 0, 0.3, 0, 0), ("household-cloth-03", 0, 0.3, 0.02, -8)]),
+    "menu": ("ogg", 0.12, -26.0, [("props-switch-01", 0, 0.12, 0, 0)]),
+
+    # Chickens.
+    "chicken_cluck_1": ("ogg", 0.7, -25.0, [("cluck", 0.28, 0.45, 0, 0, 1.0, 250), ("cluck", 0.8, 0.2, 0.45, -3, 1.05, 250)]),
+    "chicken_cluck_2": ("ogg", 0.55, -25.0, [("hens", 0.03, 0.5, 0, 0, 1.0, 400)]),
+    "chicken_cluck_3": ("ogg", 0.9, -25.0, [("cluck", 0.8, 0.5, 0, 0, 0.92, 250), ("cluck", 0.52, 0.15, 0.62, -3, 0.95, 250)]),
+    "chicken_cluck_4": ("ogg", 0.9, -25.0, [("rooster", 8.9, 0.85, 0, 0, 1.0, 500)]),
+    "chicken_cluck_5": ("ogg", 0.8, -25.0, [("rooster", 11.12, 0.72, 0, 0, 1.0, 500)]),
+    "chicken_cackle_1": ("ogg", 1.2, -16.2, [("hen_alarm", 0, 1.16, 0, 0, 1.0, 300)]),
+    "chicken_cackle_2": ("ogg", 1.65, -16.2, [("cackling", 4.0, 1.7, 0, 0, 1.0, 300)]),
+    "chicken_cackle_3": ("ogg", 1.05, -16.2, [("cackling", 5.7, 1.1, 0, 0, 1.0, 300)]),
+    "chicken_cackle_4": ("ogg", 1.6, -16.2, [("rooster", 8.2, 1.6, 0, 0, 1.0, 400)]),
+    "chicken_flutter_1": ("ogg", 0.9, -21.1, [("wings_1", 0.1, 0.9, 0, 0, 1.0, 120)]),
+    "chicken_flutter_2": ("ogg", 0.9, -21.1, [("wings_2", 0.08, 0.9, 0, 0, 1.0, 120)]),
+    "chicken_flutter_3": ("ogg", 1.4, -21.1, [("wings_2", 0.08, 0.7, 0, 0, 1.15, 120), ("wings_1", 0.1, 0.9, 0.42, -1, 1.1, 120)]),
+    "chicken_peep_1": ("ogg", 0.8, -27.2, [("chicks", 1.1, 0.8, 0, 0, 1.0, 2300)]),
+    "chicken_peep_2": ("ogg", 0.8, -27.2, [("chicks", 2.3, 0.8, 0, 0, 1.0, 2300)]),
+    "chicken_peep_3": ("ogg", 0.8, -27.2, [("chicks", 4.4, 0.6, 0, 0, 1.05, 2300)]),
+
+    # Somebody dies in an unnecessarily dramatic way.
+    "scream_1": ("ogg", 1.7, -15.0, [("scream_b", 0, 1.65, 0, 0, 1.0, 150)]),
+    "scream_2": ("ogg", 1.1, -15.0, [("scream_a", 0, 1.0, 0, 0, 0.9, 150)]),
+    "scream_3": ("ogg", 0.8, -15.0, [("scream_b", 2.0, 0.8, 0, 0, 1.0, 150)]),
+    "scream_4": ("ogg", 0.8, -15.0, [("scream_c", 0, 0.62, 0, 0, 0.8, 150)]),
+    "scream_5": ("ogg", 1.0, -15.0, [("scream_d", 0, 0.72, 0, 0, 0.75, 150)]),
+    "scream_6": ("ogg", 1.4, -15.0, [("scream_e", 1.2, 1.2, 0, 0, 0.85, 150)]),
+}
+
+# Loop: file type, recording, from, seconds, lowest frequency, loudness.
+LOOPS = {
+    "fire": ("wav", "roar", 6, 3, 50, -19),
+    "underwater": ("ogg", "below", 20, 8, 40, -22),
 }
 
 FOLDER = ""
@@ -219,14 +322,14 @@ def mix(seconds, target, layers):
     return shaped * min(1, 10 ** ((target - loudness(shaped)) / 20), 0.86 / np.abs(shaped).max())
 
 
-def fire():
-    """Three seconds that fit to themselves, for as long as it burns."""
-    count, over = 3 * RATE, RATE // 2
-    data = high(recording("roar")[6 * RATE:6 * RATE + count + over], 50)
+def loop(name, start, seconds, bottom, target):
+    """A piece that fits to itself, for as long as it is needed."""
+    count, over = seconds * RATE, RATE // 2
+    data = high(recording(name)[start * RATE:start * RATE + count + over], bottom)
     blend = np.linspace(0, 1, over)
     data[:over] = data[:over] * np.sqrt(blend) + data[count:] * np.sqrt(1 - blend)
     data = saturate(data[:count] / np.abs(data).max(), 2)
-    return data * 10 ** ((-19 - loudness(data)) / 20)
+    return data * 10 ** ((target - loudness(data)) / 20)
 
 
 def main():
@@ -235,13 +338,11 @@ def main():
     os.makedirs(FOLDER, exist_ok=True)
     writer = Writer(os.path.join(base, "assets", "sounds"))
     is_wanted = lambda name: not wanted or any(part in name for part in wanted)
-    for name, (kind, *values) in SOUNDS.items():
+    for name, (kind, *values) in (SOUNDS | LOOPS).items():
         if is_wanted(name):
-            data = mix(*values)
+            data = loop(*values) if name in LOOPS else mix(*values)
             writer.wav(name, data) if kind == "wav" else writer.ogg(name, data, 5)
             print(f"{name}: {loudness(data):.1f} LUFS, highest {np.abs(data).max():.2f}", flush=True)
-    if is_wanted("fire"):
-        writer.wav("fire", fire())
 
 
 if __name__ == "__main__":
