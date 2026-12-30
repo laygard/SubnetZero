@@ -302,6 +302,7 @@ public sealed partial class PlayerFigure : Node3D
                     Position = new Vector3(0, disguise.Size.Y / 2, 0),
                 };
                 AddChild(m_Object);
+                LampCasters.Prepare(m_Object);
             }
         }
 
@@ -576,7 +577,7 @@ public sealed partial class PlayerFigure : Node3D
     public void Reveal() => ForEachPart(part =>
     {
         part.CastShadow = GeometryInstance3D.ShadowCastingSetting.On;
-        part.Layers = WorldView.WorldLayer | WorldView.FigureLayer;
+        part.Layers = LayersOf(part);
     });
 
     /// <summary>Blood on the clothes where a bullet has hit. It moves with the body.</summary>
@@ -631,7 +632,7 @@ public sealed partial class PlayerFigure : Node3D
     {
         if (m_Role == FigureRole.Other)
         {
-            ForEachPart(part => part.Layers = WorldView.WorldLayer | WorldView.FigureLayer);
+            ForEachPart(part => part.Layers = LayersOf(part));
         }
         else if (m_Role == FigureRole.Shadow)
         {
@@ -654,9 +655,12 @@ public sealed partial class PlayerFigure : Node3D
         }
     }
 
+    /// <summary>What lamps leave out for their shadows stays left out.</summary>
+    private static uint LayersOf(GeometryInstance3D part) => (part.Layers == WorldView.MovingLayer ? WorldView.MovingLayer : WorldView.WorldLayer) | WorldView.FigureLayer;
+
     private void ForEachPart(Action<GeometryInstance3D> change)
     {
-        foreach (MeshInstance3D part in ModAssets.FindAll<MeshInstance3D>(this))
+        foreach (MeshInstance3D part in ModAssets.FindAll<MeshInstance3D>(this).Where(part => part.Layers != WorldView.LampLayer))
         {
             change(part);
         }

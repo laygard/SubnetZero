@@ -29,6 +29,12 @@ public sealed partial class WorldView : Node3D
 
     /// <summary>The own hands, weapon and legs. The shadow of the own body must not fall on them, because both are at the same place.</summary>
     public const uint ViewLayer = 4;
+
+    /// <summary>What has leaves or water in it. Lamps in rooms must not draw it for their shadows, see <see cref="LampCasters"/>.</summary>
+    public const uint MovingLayer = 8;
+
+    /// <summary>What only throws shadows of lamps in rooms.</summary>
+    public const uint LampLayer = 16;
     private const uint AllLayers = 0xFFFFF;
 
     /// <summary>What pictures on the ground may color: all but the own hands and weapon.</summary>
@@ -110,6 +116,7 @@ public sealed partial class WorldView : Node3D
     private readonly DirectionalLight3D m_Sun = new()
     {
         ShadowEnabled = true,
+        ShadowCasterMask = AllLayers & ~LampLayer,
         LightAngularDistance = 0.5f,
         ShadowBlur = 1.2f,
     };
@@ -195,12 +202,15 @@ public sealed partial class WorldView : Node3D
 
         SetLight(map.Light);
         m_RoomLamps.Clear();
+        m_RoomLampPlaces.Clear();
+        m_ShadowLamps = [];
         foreach (MapLamp lamp in map.Light.Lamps)
         {
             // The same at every quality, nobody may see less in a room than others.
             OmniLight3D light = CreateLamp(new Vector3(lamp.Position[0], lamp.Position[1], lamp.Position[2]), lamp.Color, lamp.Energy, lamp.Range);
             m_Map.AddChild(light);
             m_RoomLamps.Add(light);
+            m_RoomLampPlaces.Add(new System.Numerics.Vector3(lamp.Position[0], lamp.Position[1], lamp.Position[2]));
         }
 
         SetLampShadows(m_Graphics[GraphicsParts.Shadows]);
@@ -244,6 +254,11 @@ public sealed partial class WorldView : Node3D
 
             yield return LoadStep.Next;
             m_Map.AddChild(root);
+            LampCasters.PrepareWalls(root);
+            foreach (ArrayMesh piece in model.Casters)
+            {
+                m_Map.AddChild(LampCasters.CreateNode(piece));
+            }
         }
 
         foreach (MapOverlay overlay in WorldSurface.IsPossible ? map.Overlays : [])
@@ -273,6 +288,10 @@ public sealed partial class WorldView : Node3D
             {
                 m_Map.AddChild(detail);
                 LetLightOut(detail);
+                if (m_RoomLamps.Any(lamp => lamp.Position.DistanceTo(detail.Position) < lamp.OmniRange + 2))
+                {
+                    LampCasters.Prepare(detail);
+                }
             }
 
             if (i % detailsPerStep == detailsPerStep - 1)
@@ -1287,6 +1306,7 @@ public sealed partial class WorldView : Node3D
     {
         m_Time += delta;
         UpdateViewLight((float)delta);
+        UpdateLampShadows((float)delta);
         KeepLeftovers();
         for (int i = m_Temporary.Count - 1; i >= 0; i--)
         {
