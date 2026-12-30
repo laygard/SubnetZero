@@ -365,8 +365,8 @@ def water_tower():
         curved((x, z), 3.285, turn, 1.0, 0.7, 1.5, "rust_run", sheet="scars", out=0.01)
 
 
-def stall(x0, z0, x1, z1, wares, stripes, height=2.55, folds=2):
-    """Table of a trader with a striped roof on four posts."""
+def stall(x0, z0, x1, z1, wares, stripes, height=2.55, folds=2, filled=True):
+    """Table of a trader with a striped roof on four posts. filled: with bowls, otherwise details.py puts scanned fruit on it."""
     rng = own_numbers(x0, z0, 4)
     plan.solid((x0, 0.9, z0), (x1, 1.0, z1), WOOD, (206, 176, 142), 0.012, 1.0)
     plan.hidden((x0, 0, z0), (x1, 0.9, z1), WOOD)
@@ -382,7 +382,7 @@ def stall(x0, z0, x1, z1, wares, stripes, height=2.55, folds=2):
     middle = (z0 + z1) / 2
     for s in (-1, 1):
         cloth([(x0 - 0.12, height + 0.06, middle), (x1 + 0.12, height + 0.06, middle), (x1 + 0.12, height - 0.12, middle + s * (z1 - z0 + 0.3) / 2), (x0 - 0.12, height - 0.12, middle + s * (z1 - z0 + 0.3) / 2)], stripes[0], stripes[1], 0.05, 9, 4, max(4, round((x1 - x0) * 2)))
-    count = round((x1 - x0) / 0.5)
+    count = round((x1 - x0) / 0.5) if filled else 0
     for i in range(count):
         x = x0 + (i + 0.5) * (x1 - x0) / count
         for z in (z0 + 0.3, z1 - 0.3):
