@@ -27,6 +27,9 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Begehbare Gebäude: Licht | Lampen stehen in der Map und leuchten am Tag auf jeder Grafikstufe gleich | Niemand soll wegen seiner Einstellung drinnen weniger sehen. |
 | Durch Holz schießen | Kisten sind hohl, die Kugel verliert Schaden an zwei Brettern | Eine Kiste ist Sichtschutz, aber keine sichere Deckung. |
 | Schritte | Aufnahmen echter Stiefel, je Boden eigene, unabhängig von den Einschüssen (`steps` neben `surface`) | Pflaster, Asphalt und Kies brechen gleich, klingen aber verschieden. |
+| Kill-Cam: Entfernung und Restleben | Beides steht im Ausschnitt vom Server und gilt für den Moment des Schusses | Man sieht, wie knapp es war, und erfährt nichts über das Leben danach. |
+| Flagge: langer Gleichstand | Fällt 150 Sekunden kein Punkt, verteidigt kein Bot mehr, bis der nächste fällt | Seltener Unentschieden: in je 44 Bot-Spielen 5 statt 13. Mehr Punkte je Spiel fallen dadurch nicht. |
+| Schild: Klang | Vier Aufnahmen von schwerem Metall, tiefer gespielt als Blech | Man hört, dass der Schild gehalten hat, und verwechselt es nicht mit einem Treffer. |
 
 ## Phase 15: Version 0.13.0
 

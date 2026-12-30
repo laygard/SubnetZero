@@ -462,6 +462,8 @@
   "killcam.final": "FINAL KILL",
   "killcam.headshot": "{0}, headshot",
   "killcam.victim": "takes out {0}",
+  "killcam.distance": "{0} m away",
+  "killcam.health": "{0} health left",
   "killcam.skip": "{key:kill_cam_skip}: skip",
   "ghost.respawn": "Back in {0} s",
   "options.effects": "Effects",

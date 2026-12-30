@@ -462,6 +462,8 @@
   "killcam.final": "LETZTER KILL",
   "killcam.headshot": "{0}, Kopftreffer",
   "killcam.victim": "trifft {0}",
+  "killcam.distance": "{0} m entfernt",
+  "killcam.health": "noch {0} Leben",
   "killcam.skip": "{key:kill_cam_skip}: überspringen",
   "ghost.respawn": "Weiter in {0} s",
   "options.effects": "Effekte",
