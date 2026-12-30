@@ -67,7 +67,7 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
 
         // Low above the ground, a good look away
         Vector3 ahead = -m_Camera.GlobalBasis.Z * float.Parse(Value("--away") ?? "8", System.Globalization.CultureInfo.InvariantCulture);
-        Vector3 ground = m_World.GroundBelow(m_Camera.Position + ahead) + (Vector3.Up * 0.15f);
+        Vector3 ground = m_World.GroundBelow(m_Camera.Position + ahead) + (Vector3.Up * float.Parse(Value("--up") ?? "0.15", System.Globalization.CultureInfo.InvariantCulture));
         m_Camera.LookAt(ground + (Vector3.Up * 1.1f));
         foreach (float radius in Numbers(Value("--blasts")))
         {

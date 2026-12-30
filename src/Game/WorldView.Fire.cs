@@ -121,8 +121,8 @@ public sealed partial class WorldView
         m_Blasts.RemoveAll(old => m_Time - old.Time > HitMemory);
         m_Blasts.Add((position, radius, m_Time));
         BlastGround ground = m_Impacts.ShowExplosion(position, radius);
-        blast.Explode(position, radius, ground.Dust, SmokeLight, reach, ground.UnderWater);
-        if (!ground.UnderWater)
+        blast.Explode(position, radius, ground.Dust, SmokeLight, reach, ground.Water);
+        if (ground.Water is not > BlastGround.Deep)
         {
             m_BlastSparks.Play(position + (Vector3.Up * 0.1f), Vector3.Up, Mathf.Clamp(radius / 8, 0.6f, 1.6f));
             m_Haze.Wave(position + (Vector3.Up * 0.3f), radius * 0.9f, 0.24f);
