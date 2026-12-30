@@ -115,7 +115,9 @@ def main():
         path = os.path.join(MAPS, f"{name}.json")
         with open(path, encoding="utf-8") as file:
             old = file.read()
-        made = list(details(name, json.loads(old)))
+        data = json.loads(old)
+        # What furnish.py put into the rooms stays.
+        made = list(details(name, data)) + [thing for thing in data.get("details", []) if not thing["model"].startswith("assets/details/")]
         text = re.sub(r'^  "details": \[\n.*?^  \],\n', "", old, flags=re.MULTILINE | re.DOTALL)
         lines = ",\n".join("    " + json.dumps(thing) for thing in made)
         text = text.replace('  "boxes": [', f'  "details": [\n{lines}\n  ],\n  "boxes": [', 1)

@@ -48,6 +48,8 @@ SURFACES = {
 }
 # Light stones in the dark would glitter while walking: how much of what is brighter than the average stays, and how much of the relief
 CALM = {"asphalt_photo": (0.35, 0.65), "asphalt_old_photo": (0.6, 0.8), "ballast_photo": (0.6, 1.0)}
+# So smooth or so far away that half the size of the normals shows the same
+SMOOTH = ("cladding_photo", "metal_photo", "floor_photo", "floor_old_photo", "plaster_photo", "concrete_photo", "concrete_old_photo", "roof_tiles_photo", "rock_photo")
 RELIEF = ("brick_photo", "setts_photo", "roof_tiles_photo", "rubble_photo", "paving_photo", "ballast_photo")
 
 
@@ -113,7 +115,7 @@ def encode(picture, path, color, folder):
     channels = "R8G8B8A8" if picture.shape[2] == 4 else "R8G8B8"
     kind = (channels + "_SRGB", "srgb") if color else (channels + "_UNORM", "linear")
     subprocess.run(["ktx", "create", "--format", kind[0], "--assign-tf", kind[1], "--generate-mipmap", "--encode", "uastc", "--uastc-quality", "2",
-                    "--uastc-rdo", "--uastc-rdo-l", "3" if color else "2", "--zstd", "19", source, path], check=True)
+                    "--uastc-rdo", "--uastc-rdo-l", "3" if color else "2" if "asphalt" in path else "4", "--zstd", "19", source, path], check=True)
     if color:
         hide_curve(path)
     # Already in the format of the graphics cards, so that nothing has to be converted while a map loads. That takes a tenth of the time.
@@ -132,7 +134,10 @@ def main():
             bright, relief = CALM.get(name, (1, 1))
             goal = to_linear(read(os.path.join(OLD, f"{old}_albedo.jpg"))).mean((0, 1))
             encode(recolor(read(files["diffuse"]), goal, own_color, stains, contrast, bright), os.path.join(target, f"{name}_albedo.ktx2"), True, folder)
-            encode(flatter(read(files["nor_gl"]), relief), os.path.join(target, f"{name}_normal.ktx2"), False, folder)
+            normal = flatter(read(files["nor_gl"]), relief)
+            if name in SMOOTH:
+                normal = normal.reshape(1024, 2, 1024, 2, 3).mean((1, 3))
+            encode(normal, os.path.join(target, f"{name}_normal.ktx2"), False, folder)
             # Half the size is enough for what only changes the shine.
             orm = np.asarray(Image.open(files["arm"]).convert("RGB").resize((1024, 1024), Image.BOX), dtype=float) / 255
             orm[..., 2] = metal

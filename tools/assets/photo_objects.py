@@ -32,6 +32,7 @@ OBJECTS = {
 PROPS = {
     "barrel": ("barrel_03", None, 1500, 1024, (0.6, 0.9, 0.6), None, 1),
     "carton": ("cardboard_box_01", None, 2600, 1024, (0.48, 0.34, 0.36), "Z", 1),
+    "basket": ("wicker_basket_02", ("wicker_basket_02_base",), 3000, 1024, (0.5, 0.42, 0.5), None, 1),
     "tires": ("old_tyre", None, 1100, 1024, (0.68, 0.66, 0.68), "X", 4),
 }
 
