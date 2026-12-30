@@ -208,7 +208,7 @@ public sealed class HandMoves
         float tilt = Track(now, (0, 0), (moments.Catch, 1), (moments.Ready, 1), (moments.Ready + 0.12f, 0));
         float reach = Track(now, (0.17f, 0), (0.34f, 1), (moments.In - 0.12f, 1), (moments.In, 0));
         Turn += (belt ? new Vector3(0.13f, 0.12f, 0.16f) : small ? new Vector3(0.42f, 0.26f, -0.34f) : new Vector3(0.24f, 0.2f, -0.5f)) * tilt;
-        Place += (belt ? new Vector3(-0.03f, 0.06f, 0.02f) : small ? new Vector3(-0.07f, 0.07f, 0.04f) : new Vector3(-0.05f, 0.07f, 0.03f)) * tilt;
+        Place += (belt ? new Vector3(-0.03f, 0.06f, 0.02f) : small ? new Vector3(-0.07f, 0.125f, 0.0f) : new Vector3(-0.05f, 0.07f, 0.03f)) * tilt;
         Turn += new Vector3(-0.05f, 0.05f, 0.07f) * reach;
         if (falls)
         {
@@ -419,7 +419,7 @@ public sealed class HandMoves
         float first = Track(now, (0.13f, 0), (0.22f, 1), (0.3f, 1), (0.39f, 0));
         float second = Track(now, (0.55f, 0), (0.7f, 1), (0.79f, 1), (0.89f, 0));
         Turn += (new Vector3(0.55f, 0, 0) * up) - (new Vector3(0.55f, 0, 0.12f) * first) - (new Vector3(0.5f, 0, -0.12f) * second);
-        Place += (new Vector3(0, 0.04f, 0.03f) * up) - (new Vector3(0, 0.2f, 0) * first) - (new Vector3(0, 0.16f, 0) * second);
+        Place += (new Vector3(0, 0.04f, 0.03f) * up) - (new Vector3(0, 0.1f, 0) * first) - (new Vector3(0, 0.09f, 0) * second);
         m_Model.HeldOpen = FromEmpty && now < 0.4f;
         if (m_Model.Magazine is MovingPart magazine)
         {
