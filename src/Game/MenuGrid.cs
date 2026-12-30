@@ -38,8 +38,8 @@ public sealed partial class MenuGrid : PanelContainer
     public const float TileWidth = 140;
     private const float MostTileHeight = 76;
 
-    /// <summary>Smaller tiles have the picture beside the name.</summary>
-    private const float TallTile = 56;
+    /// <summary>Line with the name at the bottom of a tile.</summary>
+    private const float NameHeight = 22;
     private const float LeastTileHeight = 24;
     private const int Gap = 6;
 
@@ -185,6 +185,7 @@ public sealed partial class MenuGrid : PanelContainer
             Disabled = item.Action is null;
             Flat = true;
             ClipContents = true;
+            TextureFilter = TextureFilterEnum.LinearWithMipmaps;
             // The game reads the mouse on its own, so the tile has to be repainted when it comes and goes.
             MouseEntered += QueueRedraw;
             MouseExited += QueueRedraw;
@@ -211,27 +212,26 @@ public sealed partial class MenuGrid : PanelContainer
                 DrawRect(new Rect2(1, 1, Size.X - 2, Size.Y - 2), HudTheme.Accent, false, 2);
             }
 
+            if (tile.Icon?.Invoke() is Texture2D icon)
+            {
+                // The picture gets everything beside or below the price, or it would be too small to tell one weapon from another.
+                float price = tile.Detail.Length > 0 ? Mathf.Min(Size.X * 0.42f, HudTheme.Font.GetStringSize(tile.Detail, HorizontalAlignment.Left, -1, 13).X + 6) : 0;
+                var beside = new Rect2(7, 4, Size.X - 14 - price, Mathf.Max(4, Size.Y - NameHeight - 4));
+                var below = new Rect2(7, 19, Size.X - 14, Mathf.Max(1, Size.Y - NameHeight - 19));
+                HudTheme.DrawFitted(this, icon, price > 0 && ScaleIn(below) > ScaleIn(beside) ? below : beside, picture);
+                DrawFittedText(this, tile.Detail, new Vector2(Size.X - 6 - price, 15), price, 13, detail, HorizontalAlignment.Right);
+                float left = key.Length > 0 ? 21 : 7;
+                DrawFittedText(this, key, new Vector2(7, Size.Y - 6), 14, 15, HudTheme.Accent);
+                DrawFittedText(this, tile.Name, new Vector2(left, Size.Y - 6), Size.X - left - 7, 15, name);
+                return;
+
+                float ScaleIn(Rect2 area) => Mathf.Min(area.Size.X / icon.GetWidth(), area.Size.Y / icon.GetHeight());
+            }
+
             float textTop = Size.Y - 8;
             if (key.Length > 0)
             {
                 DrawFittedText(this, key, new Vector2(7, 19), 30, 16, HudTheme.Accent);
-            }
-
-            if (tile.Icon?.Invoke() is Texture2D icon)
-            {
-                if (Size.Y < TallTile)
-                {
-                    float left = key.Length > 0 ? 22 : 7;
-                    HudTheme.DrawFitted(this, icon, new Rect2(left, 3, (Size.X * 0.55f) - left, Size.Y - 22), picture);
-                    DrawFittedText(this, tile.Detail, new Vector2(Size.X * 0.57f, 16), (Size.X * 0.43f) - 6, 14, detail, HorizontalAlignment.Right);
-                    DrawFittedText(this, tile.Name, new Vector2(7, Size.Y - 6), Size.X - 14, 14, name);
-                    return;
-                }
-
-                HudTheme.DrawFitted(this, icon, new Rect2(12, 22, Size.X - 24, Mathf.Max(12, Size.Y - 48)), picture);
-                DrawFittedText(this, tile.Name, new Vector2(7, textTop), Size.X - 14, 15, name);
-                DrawFittedText(this, tile.Detail, new Vector2(30, 18), Size.X - 37, 15, detail, HorizontalAlignment.Right);
-                return;
             }
 
             DrawFittedText(this, tile.Name, new Vector2(key.Length > 0 ? 36 : 8, (Size.Y / 2) - 2), Size.X - (key.Length > 0 ? 42 : 14), 16, name);
