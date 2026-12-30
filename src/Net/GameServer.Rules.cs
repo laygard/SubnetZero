@@ -103,6 +103,7 @@ public sealed partial class GameServer
         m_ScriptSettings["max_health"] = Settings.MaxHealth;
         m_ScriptSettings["friendly_fire"] = Settings.FriendlyFire ? 1 : 0;
         m_ScriptSettings["grenades"] = Settings.Grenades;
+        m_ScriptSettings["bot_skill"] = Settings.BotSkill;
         m_ScriptSettings["traps"] = Settings.Traps;
         m_ScriptSettings["power_ups"] = Settings.PowerUps;
         m_ScriptSettings["power_up_time"] = Settings.PowerUpSeconds;

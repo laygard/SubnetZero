@@ -14,9 +14,14 @@ public static class ModeText
         var lines = new List<string>
         {
             Loca.Text(KindOf(mode)),
-            Loca.Text(mode.Respawn ? "about.respawn" : "about.rounds"),
             Loca.Text(mode.Shop ? "about.shop" : mode.FreeWeapons ? "about.free_weapons" : "about.fixed_weapons"),
         };
+        // Waves of bots are neither of them, their mode tells it itself.
+        if (mode.BotSettings.Count == 0)
+        {
+            lines.Insert(1, Loca.Text(mode.Respawn ? "about.respawn" : "about.rounds"));
+        }
+
         if (!mode.Bots)
         {
             lines.Add(Loca.Text("about.no_bots"));
@@ -26,8 +31,8 @@ public static class ModeText
         return mode.DescriptionKey is string key ? $"{Loca.Text(key)}\n\n{facts}" : facts;
     }
 
-    /// <summary>Key of what the menus call it: everybody for themselves, teams, or teams that change all the time.</summary>
-    public static string KindOf(GameModeInfo mode) => !mode.HasTeams ? "about.solo" : mode.TeamChoice ? "about.teams" : "about.roles";
+    /// <summary>Key of what the menus call it: everybody for themselves, teams, all together against bots, or teams that change all the time.</summary>
+    public static string KindOf(GameModeInfo mode) => !mode.HasTeams ? "about.solo" : mode.BotSettings.Count > 0 ? "about.together" : mode.TeamChoice ? "about.teams" : "about.roles";
 
     /// <param name="team">1 or 2.</param>
     public static string TeamName(GameModeInfo mode, byte team) => Loca.Text(mode.TeamNames.Count == 2 ? mode.TeamNames[team - 1] : team == 1 ? "team.blue" : "team.red");

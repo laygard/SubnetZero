@@ -1,0 +1,16 @@
+# Testanleitung Version 0.17.0
+
+Woher du das Spiel bekommst, steht in der [Anleitung zu Phase 1](TEST-PHASE-1.md). Zum Ausprobieren reicht ein Rechner.
+
+## Gemeinsam gegen Bots
+
+| Nr. | Schritt | Erwartet |
+|:---:|---|---|
+| 1 | „Gemeinsam gegen Bots“ auf der Arena allein starten | Ein blauer Kreis ist die Stellung, eine rote Markierung zeigt, woher die Bots kommen. Nach 20 Sekunden beginnt Welle 1 mit vier schwachen Bots |
+| 2 | Eine Welle besiegen | „Welle 1 geschafft!“, Leben und Munition sind wieder voll. Die nächste Welle ist größer. Die letzten drei Gegner einer Welle sind markiert |
+| 3 | Getroffen im Kreis stehen bleiben, ohne dass jemand schießt | Nach vier Sekunden steigt dein Leben langsam |
+| 4 | Den Kreis verlassen und Bots hineinlassen | Es piept, und der Kreis verliert Prozente. Bei 0 ist die Welle verloren und kommt noch einmal, links steht ein Versuch weniger |
+| 5 | Bis Welle 5 spielen | Ein Anführer kommt: größer, langsamer, mit Gatling und viel Leben, auch durch Wände markiert |
+| 6 | Mit einem zweiten Rechner beitreten, auch mitten in einer Welle | Ihr seid beide im Team „Ihr“, ohne Teamwahl. Es kommen mehr Bots als allein |
+| 7 | Einer von beiden fällt | Er schaut zu und kommt nach 15 Sekunden zurück. Fallen beide, ist die Welle verloren |
+| 8 | Zu zweit mehrere Wellen spielen | Ist es zu leicht oder zu schwer? „Gegner je Spieler“, „Mehr je Welle“, „Versuche“ und „Bots auf eurer Seite“ stehen gleich vor dem Start, wie gut die Bots spielen auch |

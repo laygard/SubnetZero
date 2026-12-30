@@ -1137,6 +1137,9 @@ public sealed partial class GameServer : IDisposable
         public System.Numerics.Vector3? SpawnNear;
         public BotBrain? Brain;
         public int BotNumber;
+
+        /// <summary>What a script wants instead of the setting of the host.</summary>
+        public int? WantedSkill;
         public uint ThinkingLife;
         public double BlindUntil;
         public uint BurnEndTick;
@@ -1319,6 +1322,8 @@ public sealed partial class GameServer : IDisposable
                 WantedGoal = position is System.Numerics.Vector3 place ? new BotGoal(server.m_Grid!.NearestPlace(place) ?? place, radius, use, hold, hurry) : null;
             }
         }
+
+        public void SetSkill(int? level) => WantedSkill = level;
 
         public void Detour(System.Numerics.Vector3 position, double seconds) => server.Detour(this, position, seconds);
 

@@ -39,7 +39,7 @@ internal static class GrenadeTests
         Check.That(without.SequenceEqual(["base:gungame", "base:prop_hunt", "base:team_gungame"]), string.Join(" ", without));
         foreach ((string mode, double shop, int expected) in new[]
         {
-            ("base:deathmatch", 0.0, 3), ("base:team_deathmatch", 0, 3), ("base:range", 0, 3), ("base:king_of_the_hill", 0, 3), ("base:capture_the_flag", 0, 3), ("base:infection", 0, 3),
+            ("base:deathmatch", 0.0, 3), ("base:team_deathmatch", 0, 3), ("base:range", 0, 3), ("base:king_of_the_hill", 0, 3), ("base:capture_the_flag", 0, 3), ("base:infection", 0, 3), ("base:waves", 0, 3),
             ("base:king_of_the_hill", 1, 0), ("base:capture_the_flag", 1, 0), ("base:tactical", 0, 0), ("base:gungame", 0, 0), ("base:team_gungame", 0, 0),
         })
         {

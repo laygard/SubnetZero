@@ -1,0 +1,30 @@
+{
+  "id": "base:waves",
+  "nameKey": "mode.waves",
+  "descriptionKey": "mode.waves.description",
+  "teams": 2,
+  "teamChoice": false,
+  "teamNames": ["waves.defenders", "waves.bots"],
+  "respawn": false,
+  "freeWeapons": true,
+  "killCam": "death",
+  "botSettings": ["waves_at_once", "waves_helpers"],
+  "script": "gamemodes/waves.lua",
+  "settings": [
+    { "id": "waves", "main": true, "nameKey": "setting.waves", "default": 10, "min": 0, "max": 100 },
+    { "id": "waves_enemies", "main": true, "nameKey": "setting.waves_enemies", "default": 4, "min": 1, "max": 50 },
+    { "id": "waves_growth", "main": true, "nameKey": "setting.waves_growth", "default": 20, "min": 0, "max": 200 },
+    { "id": "waves_tries", "main": true, "nameKey": "setting.waves_tries", "default": 3, "min": 1, "max": 20 },
+    { "id": "waves_helpers", "main": true, "nameKey": "setting.waves_helpers", "default": 0, "min": 0, "max": 15 },
+    { "id": "waves_at_once", "nameKey": "setting.waves_at_once", "default": 12, "min": 1, "max": 31 },
+    { "id": "waves_return", "nameKey": "setting.waves_return", "default": 15, "min": 0, "max": 300 },
+    { "id": "waves_pause", "nameKey": "setting.waves_pause", "default": 20, "min": 3, "max": 300 },
+    { "id": "waves_capture", "nameKey": "setting.waves_capture", "default": 20, "min": 3, "max": 300 },
+    { "id": "waves_radius", "nameKey": "setting.waves_radius", "default": 6, "min": 2, "max": 20 },
+    { "id": "waves_health", "nameKey": "setting.waves_health", "default": 60, "min": 1, "max": 1000 },
+    { "id": "waves_damage", "nameKey": "setting.waves_damage", "default": 50, "min": 1, "max": 300 },
+    { "id": "waves_heal", "nameKey": "setting.waves_heal", "default": 8, "min": 0, "max": 100 },
+    { "id": "waves_boss", "nameKey": "setting.waves_boss", "default": 5, "min": 0, "max": 100 },
+    { "id": "end_time", "nameKey": "setting.end_time", "default": 7, "min": 1, "max": 60 }
+  ]
+}
