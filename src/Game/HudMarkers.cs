@@ -40,9 +40,36 @@ public sealed partial class HudMarkers : Control
             }
         }
 
+        KeepApart();
         if (before || m_Shown.Count > 0)
         {
             QueueRedraw();
+        }
+    }
+
+    /// <summary>The flag in somebody's hands is right at its home at first. Two names on top of each other cannot be read, so one of them moves up.</summary>
+    private void KeepApart()
+    {
+        var room = new Vector2(120, 58) * m_Settings.HudScale;
+        for (int i = m_Shown.Count - 1; i >= 0; i--)
+        {
+            for (int k = m_Shown.Count - 1; k > i; k--)
+            {
+                (Vector2 place, Vector2? way, Color color, string label, string distance, float opacity) = m_Shown[k];
+                Vector2 between = (m_Shown[i].Place - place).Abs();
+                if (between.X >= room.X || between.Y >= room.Y)
+                {
+                    continue;
+                }
+
+                if (label == m_Shown[i].Label && color == m_Shown[i].Color)
+                {
+                    m_Shown.RemoveAt(k);
+                    continue;
+                }
+
+                m_Shown[i] = m_Shown[i] with { Place = new Vector2(m_Shown[i].Place.X, place.Y - room.Y) };
+            }
         }
     }
 

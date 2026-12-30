@@ -251,6 +251,7 @@ public sealed partial class PlayerFigure : Node3D
             skeleton.AddChild(attachment);
             // As for the weapon: seen from the bone the model stands upright and looks forward.
             Basis upright = skeleton.GetBoneGlobalRest(bone).Basis.Orthonormalized().Inverse();
+            offset.Z += thing.Bone == "chest" ? BackProfile.MoveFor(m_Model!, skeleton.GetBoneGlobalRest(bone).Origin, model, offset) : 0;
             model.Transform = new Transform3D(upright, upright * offset);
             attachment.AddChild(model);
             m_WornModels.Add(attachment);
