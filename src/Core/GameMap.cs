@@ -133,6 +133,25 @@ public sealed class GameMap
     /// <summary>Only for the picture, it changes nothing in the game.</summary>
     public MapLight Light { get; }
 
+    /// <summary>Heights of the storeys from low to high, for a plan of each one. Empty on maps that lie mostly on one level.</summary>
+    public IReadOnlyList<float> Floors { get; private init; } = [];
+
+    /// <summary>The storey somebody at this height is on, or null if the map has only one plan.</summary>
+    public float? FloorAt(float height)
+    {
+        float? floor = null;
+        foreach (float next in Floors)
+        {
+            // On the last steps of a stair the next storey counts already.
+            if (floor is null || next < height + 0.8f)
+            {
+                floor = next;
+            }
+        }
+
+        return floor;
+    }
+
     /// <summary>Water that rises during a match, or null on most maps.</summary>
     public WaterPlan? Water { get; }
 
@@ -196,7 +215,10 @@ public sealed class GameMap
         string nameKey = document.RootElement.TryGetProperty("nameKey", out JsonElement key) ? key.GetString() ?? id : id;
         MapLight light = document.RootElement.TryGetProperty("light", out JsonElement weather) ? MapLight.Read(id, weather) : new MapLight();
         WaterPlan? water = document.RootElement.TryGetProperty("water", out JsonElement flood) ? WaterPlan.Read(id, flood) : null;
-        return new GameMap(id, boxes, spawns, zones, decor, model, nameKey, light, water);
+        return new GameMap(id, boxes, spawns, zones, decor, model, nameKey, light, water)
+        {
+            Floors = document.RootElement.TryGetProperty("floors", out JsonElement floors) ? [.. floors.EnumerateArray().Select(floor => floor.GetSingle()).Order()] : [],
+        };
     }
 
     /// <summary>
@@ -244,7 +266,7 @@ public sealed class GameMap
             throw new InvalidDataException($"Map '{Id}' has too much decoration together with the windows of its vehicles. {DecorField.MaxPieces} pieces are possible.");
         }
 
-        return new GameMap(Id, boxes, Spawns, Zones, [.. decor, .. panes], Model, NameKey, Light, Water) { Fixtures = fixtures };
+        return new GameMap(Id, boxes, Spawns, Zones, [.. decor, .. panes], Model, NameKey, Light, Water) { Fixtures = fixtures, Floors = Floors };
     }
 
     public bool IsFree(in Aabb bounds)

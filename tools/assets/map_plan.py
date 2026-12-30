@@ -28,6 +28,8 @@ class Plan:
         self.levels, self.bodies = [], []
         # Pictures and materials that only this map needs, see scars.py
         self.pictures, self.materials = [], {}
+        # Heights of the storeys, for a radar that shows one at a time
+        self.floors = None
         # Rising water, see docs/MODS.md
         self.water = None
 
@@ -200,6 +202,8 @@ class Plan:
         spawns = [f'    {{"position": {vector(s["position"])}, "yaw": {s["yaw"]}' + (f', "group": "{s["group"]}"' if "group" in s else "") + "}" for s in self.spawns]
         zones = [f'    {{"name": "{z["name"]}", "center": {vector(z["center"])}, "size": {vector(z["size"])}}}' for z in self.zones]
         parts = [f'  "id": "base:{self.name}"', f'  "nameKey": "map.{self.name}"', f'  "model": "assets/maps/{self.name}.glb"']
+        if self.floors:
+            parts.append(f'  "floors": {json.dumps(self.floors)}')
         if self.water:
             parts.append(f'  "water": {json.dumps(self.water)}')
         for key, rows in (("boxes", boxes), ("spawns", spawns), ("zones", zones)):

@@ -2,6 +2,20 @@
 
 Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 
+## Phase 16: Version 0.14.0
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Steigendes Wasser: Höhe | Eine Fläche über die ganze Map, die Höhe folgt allein aus der Uhr der Runde | Der Server muss nur die Uhr schicken, und alle sehen dasselbe. |
+| Steigendes Wasser: Stufen | Es steigt um ein Stockwerk und bleibt dann stehen, 15 Sekunden vorher heult die Sirene, und rote Lampen zeigen die Treppen | Niemand ertrinkt überrascht, und jedes Stockwerk wird eine Weile bespielt. |
+| Ertrinken | 12 Sekunden Luft, danach verliert man schrittweise Leben. Der Abschuss zählt für den, der kurz vorher getroffen hat | Zeit genug für den Weg nach oben, und wer jemanden ins Wasser treibt, geht nicht leer aus. |
+| Modi ohne neues Leben | Auch das Dach läuft voll, nur das Windenhaus bleibt trocken | Sonst könnten sich zwei Teams dort ohne Ende belauern. |
+| Modi mit neuem Leben | Nach der höchsten Stufe läuft das Wasser ab und steigt neu | Die unteren Stockwerke kommen so wieder dran. |
+| Kugeln im Wasser | Verlieren schnell an Kraft, Feuer geht aus | Wasser ist eine Deckung mit Preis: die Luft. |
+| Radar in hohen Maps | Zeigt das Stockwerk, auf dem man steht (`floors`) | Mit dem tiefsten Boden für alle wäre das Bild in den oberen Stockwerken falsch. |
+| Pegelturm: Schutzwände unten | Zwei Trennwände und kurze Wände zwischen den Startplätzen | Bots trafen sich schon nach 2 Sekunden am Start. |
+| Wege der Bots zwischen Stockwerken | Kein Weg führt durch eine Decke, und neben tiefen Schächten wird keine Ecke abgekürzt | Sie liefen sonst unter ihrem Ziel im Kreis oder stürzten ab. |
+
 ## Phase 15: Version 0.13.0
 
 | Thema | Entscheidung | Grund |

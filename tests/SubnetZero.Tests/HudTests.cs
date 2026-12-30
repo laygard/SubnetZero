@@ -279,7 +279,7 @@ internal static class HudTests
               { "center": [-5, 1, 0], "size": [2, 2, 2], "material": "crate" },
               { "center": [-5, 2.5, 3], "size": [2, 5, 1], "material": "wall" } ] }
             """);
-        MapPlan plan = MapPlan.Create(map, 4);
+        MapPlan plan = MapPlan.Create(map, pixelsPerMeter: 4);
         Check.That(plan is { Width: 80, Height: 40, Left: -10, Top: -5 }, $"{plan.Width} x {plan.Height}");
         Check.That(plan.HeightAt(new Vector3(5, 0, 0)) == 0, "the room below the roof");
         Check.That(plan.HeightAt(new Vector3(-5, 0, 0)) == 2 && plan.HeightAt(new Vector3(-5, 0, 3)) == 5, "massive things show their top");
@@ -287,6 +287,22 @@ internal static class HudTests
         byte[] picture = plan.Paint();
         int Tone(float x, float z) => picture[((((int)((z + 5) * 4)) * 80) + (int)((x + 10) * 4)) * 4];
         Check.That(Tone(-5, 0) > Tone(5, 0) && Tone(-5.9f, 0) > Tone(-5, 0), "high is lighter, edges are the lightest");
+    }
+
+    [Test]
+    public static void TheTowerHasAPlanForEveryStorey()
+    {
+        GameMap map = TestMatch.BaseContent.Maps["base:pegelturm"];
+        long started = System.Diagnostics.Stopwatch.GetTimestamp();
+        List<MapPlan> plans = map.Floors.Select(floor => MapPlan.Create(map, floor)).ToList();
+        int pictures = plans.Select(plan => Convert.ToHexString(plan.Paint())).Distinct().Count();
+        double seconds = System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalSeconds;
+        Console.WriteLine($"        {plans.Count} plans of {plans[0].Width} x {plans[0].Height} in {seconds:F2} s");
+        Check.That(plans.Count == 7 && pictures == 7 && seconds < 1, $"{pictures} different pictures of {plans.Count} storeys in {seconds:F2} s");
+        // The shaft is open down to the bottom.
+        Check.That(plans[3].HeightAt(new Vector3(3, 15, 3)) < 6, $"the shaft is at {plans[3].HeightAt(new Vector3(3, 15, 3))}");
+        Check.That(map.FloorAt(4.5f) == 5 && map.FloorAt(3) == 0 && map.FloorAt(-2) == 0 && map.FloorAt(28) == 28, "storeys by height");
+        Check.That(TestMatch.BaseContent.Maps["base:arena"].FloorAt(3) is null, "other maps have one plan");
     }
 
     [Test]
@@ -299,8 +315,10 @@ internal static class HudTests
             byte[] picture = plan.Paint();
             double seconds = System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalSeconds;
             Check.That(seconds < 1 && plan.Width <= 1024 && plan.Height <= 1024 && picture.Length == plan.Width * plan.Height * 4, $"{map.Id}: {plan.Width} x {plan.Height} in {seconds:F2} s");
+            Dictionary<float, MapPlan> storeys = map.Floors.ToDictionary(floor => floor, floor => MapPlan.Create(map, floor));
             foreach (SpawnPoint spawn in map.Spawns)
             {
+                plan = map.FloorAt(spawn.Position.Y) is float storey ? storeys[storey] : plan;
                 Check.That(plan.HeightAt(spawn.Position) is float height && MathF.Abs(height - spawn.Position.Y) < 0.6f, $"{map.Id}: a player at {spawn.Position} stands on the plan at {plan.HeightAt(spawn.Position)}");
             }
         }
