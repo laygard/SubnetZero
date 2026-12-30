@@ -81,7 +81,7 @@ public sealed partial class HandStage
     private async System.Threading.Tasks.Task Move(Weapon weapon, Weapon? shield)
     {
         byte number = (byte)content.Weapons.All.ToList().FindIndex(other => other.Id == weapon.Id);
-        CharacterInfo look = content.Characters[character];
+        CharacterLook look = content.Characters[character].LookOf(m_Person);
         string[] arguments = OS.GetCmdlineUserArgs();
         string[] only = Array.IndexOf(arguments, "--motions") is >= 0 and int at ? arguments[at + 1].Split(',') : [];
         foreach (Motion motion in MotionsOf(weapon).Where(motion => only.Length == 0 || only.Contains(motion.Name)))
@@ -154,7 +154,7 @@ public sealed partial class HandStage
         var figure = new PlayerFigure(m_Assets);
         m_Views[1].AddChild(figure);
         var cosmetics = new Cosmetics(character, []);
-        void Show(float delta) => figure.Show(new PlayerSnapshot(1, System.Numerics.Vector3.Zero, 0, 0, false, true, 0, false, number, false), content.Weapons, cosmetics, null, "", false, delta);
+        void Show(float delta) => figure.Show(new PlayerSnapshot(m_Person, System.Numerics.Vector3.Zero, 0, 0, false, true, 0, false, number, false), content.Weapons, cosmetics, null, "", false, delta);
         for (int i = 0; i < 10; i++)
         {
             Show(1f / TickRate);
@@ -192,11 +192,11 @@ public sealed partial class HandStage
         figure.QueueFree();
     }
 
-    private (ViewModel View, OwnShield? Shield) Create(Weapon weapon, Weapon? shield, CharacterInfo look)
+    private (ViewModel View, OwnShield? Shield) Create(Weapon weapon, Weapon? shield, CharacterLook look)
     {
         var view = new ViewModel();
         m_Head.AddChild(view);
-        view.Equip(m_Assets, weapon, null, m_Assets.CreateModel(look.Arms, OwnArms.Prepare), look.Arms, sharp: pictures);
+        view.Equip(m_Assets, weapon, null, m_Assets.CreateModel(look.Arms, OwnArms.Prepare), look.Gloves ?? look.Arms, sharp: pictures);
         view.MagazineFell += (copy, _, _, _) => copy.QueueFree();
         if (shield is null)
         {

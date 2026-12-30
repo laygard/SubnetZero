@@ -784,7 +784,7 @@ public sealed partial class GameSession : Node3D
             m_Spinning = false;
             m_LastSpin = 0;
             Weapon weapon = m_Client.ActiveWeapon;
-            m_ViewModel.Equip(m_Assets!, weapon, PlayerFigure.SkinFor(m_Client.Content, m_Look, weapon.Id), CreateArms(m_Look, m_Client.Team, out string? armsModel), armsModel, sharp: m_Settings.Quality >= 1);
+            m_ViewModel.Equip(m_Assets!, weapon, PlayerFigure.SkinFor(m_Client.Content, m_Look, weapon.Id), CreateArms(m_Look, m_Client.Session.PlayerId, m_Client.Team, out string? armsModel), armsModel, sharp: m_Settings.Quality >= 1);
             m_World.PrepareViewModel(m_ViewModel);
         }
 
@@ -819,12 +819,13 @@ public sealed partial class GameSession : Node3D
         m_ViewModel.Update(new ViewFrame(state, m_Client.ActiveWeapon, m_Client.Session.TickRate, alpha, turned, hidden, m_Client.Session.Movement.TacticalReload), delta);
     }
 
-    private Node3D? CreateArms(Cosmetics look, byte team, out string? model)
+    private Node3D? CreateArms(Cosmetics look, ushort playerId, byte team, out string? model)
     {
         IReadOnlyList<CharacterInfo> characters = m_Client.Content.Characters;
         CharacterInfo? character = look.Character < characters.Count ? characters[look.Character] : null;
-        model = character?.Arms;
-        if (m_Assets!.CreateModel(model, OwnArms.Prepare) is not Node3D arms)
+        CharacterLook? person = character?.LookOf(playerId);
+        model = person?.Gloves ?? person?.Arms;
+        if (m_Assets!.CreateModel(person?.Arms, OwnArms.Prepare) is not Node3D arms)
         {
             return null;
         }

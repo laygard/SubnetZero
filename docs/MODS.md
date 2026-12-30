@@ -493,7 +493,7 @@ Die Bilder werden von außen aufgelegt, UV-Karten sind nicht nötig. In einer Ma
 { "id": "meine_mod:roboter", "nameKey": "character.roboter", "model": "assets/roboter.glb", "arms": "assets/roboter_arme.glb", "teamMaterials": ["team"] }
 ```
 
-Nur `arms` und `teamMaterials` dürfen fehlen. Die Größe der Trefferzonen legt das Spiel fest, nicht das Modell: 1,80 m stehend, 1,30 m geduckt. Die Figur schaut nach -Z und steht auf dem Boden bei Y = 0.
+Nur `arms`, `gloves`, `looks` und `teamMaterials` dürfen fehlen. Die Größe der Trefferzonen legt das Spiel fest, nicht das Modell: 1,80 m stehend, 1,30 m geduckt. Die Figur schaut nach -Z und steht auf dem Boden bei Y = 0.
 
 **Skelett:** `root`, `hips`, `spine`, `chest`, `neck`, `head`, `weapon` sowie für beide Seiten mit `_l` und `_r`: `shoulder`, `upper_arm`, `lower_arm`, `hand`, `upper_leg`, `lower_leg`, `foot`. An `weapon` hängt die Waffe, der Knochen gehört zu `chest`.
 
@@ -516,6 +516,8 @@ Brust und Arme folgen `hold_…`, alles andere der Bewegung. Fehlende Animatione
 
 - `teamMaterials`: Namen der Materialien, die die Teamfarbe bekommen. Bitte gut sichtbare Flächen wählen.
 - `arms`: Modell für die eigene Sicht mit den Objekten `right`, `left_long` und `left_short`, auf Wunsch auch `left_dual` (zweite Waffe) und `left_compact` (vorderer Griff kurzer Waffen). `right_melee` ist die Faust um einen Stiel, der längs der Waffe liegt (Platz 3). Ohne dieses Objekt gilt `right`. Schöner sind Arme mit Gelenken: ein Skelett mit den Knochen `lower_arm_r`, `hand_r`, `hand_thumb_1_r` und so weiter und zwei Oberflächen `right` und `left`. Dann greifen die Finger jede Waffe richtig. `character.py --arms-only` erzeugt sie.
+- `looks`: weitere Personen derselben Figur, zum Beispiel `[{ "model": "assets/roboter_2.glb", "arms": "assets/roboter_2_arme.glb" }]`. Welche ein Spieler bekommt, richtet sich nach seiner Nummer und ist bei allen gleich. So besteht ein Team nicht aus Zwillingen. Skelett und Animationen braucht jede Datei selbst.
+- `gloves`: andere Arme mit denselben Handschuhen, deren große Bilder (`…_close_albedo.jpg` und so weiter) diese Arme mitbenutzen. Geht auch in `looks`.
 - `side`: `"attackers"` (Terroristen) oder `"defenders"` (Anti-Terror-Einheit). Weglassen, wenn die Figur zu beiden passt.
 
 **Wer welche Figur trägt,** entscheidet der Server:
@@ -526,7 +528,7 @@ Brust und Arme folgen `hold_…`, alles andere der Bewegung. Fehlende Animatione
 | mit zwei Teams | die gewählte, wenn sie zur Seite passt oder keine `side` hat, sonst die erste Figur der Seite. Rot greift an, solange das Skript nichts anderes sagt: `match.attackers(1)` |
 | mit `"character": "base:raider"` in der Datei des Modus | alle dieselbe, damit sie nichts verrät. So machen es TTT und Prop Hunt |
 
-Am schnellsten geht es mit `tools/assets/character.py`: Das Skript erzeugt Skelett und Animationen, du tauschst nur die Form aus. Die beiden Figuren des Grundspiels stehen in `figures.py` und tragen Kleidung (`outfit.py`) über einem menschlichen Körper (`human.py`), die Bewegungen stehen in `motion.py`, der Roboter der Beispiele in `character.py`.
+Am schnellsten geht es mit `tools/assets/character.py`: Das Skript erzeugt Skelett und Animationen, du tauschst nur die Form aus. Ein fertiges Modell mit eigenem Skelett bringt `figure_fit.py` auf unser Skelett, so sind die neun Personen des Grundspiels entstanden. `figures.py` baut zwei weitere Figuren mit Kleidung (`outfit.py`) über einem menschlichen Körper (`human.py`), die Bewegungen stehen in `motion.py`, der Roboter der Beispiele in `character.py`.
 
 ## Skins
 

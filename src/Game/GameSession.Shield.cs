@@ -11,7 +11,7 @@ public sealed partial class GameSession
     private void ShowOwnShield(in PlayerState state, bool hidden, float delta)
     {
         ShieldInfo? info = ShieldHandling.Of(state, m_Client.Weapons);
-        if (m_OwnShield.Show(m_Assets!, info is null ? null : m_Client.Weapons[state.Primary.Weapon], () => CreateArms(m_Look!, m_Client.Team, out _)))
+        if (m_OwnShield.Show(m_Assets!, info is null ? null : m_Client.Weapons[state.Primary.Weapon], () => CreateArms(m_Look!, m_Client.Session.PlayerId, m_Client.Team, out _)))
         {
             m_World.PrepareViewModel(m_OwnShield);
         }
