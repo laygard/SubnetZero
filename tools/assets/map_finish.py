@@ -63,7 +63,7 @@ def refine(large=0.7, narrow=2.2, groups=("map",), skip=PLAIN + SOFT):
 
 def cull(boxes, groups=("map",)):
     """Takes away what lies inside of walls and below houses. Nobody will ever see it."""
-    solid = [b for b in boxes if b[2] not in ("border", "canopy", "bench", "round")]
+    solid = [b for b in boxes if b[2] not in ("border", "canopy", "bench", "round", "rim")]
     lows, highs = np.array([b[0] for b in solid]), np.array([b[1] for b in solid])
     # Two bodies that touch hide each other's sides, and nobody sees what is deep inside. In between lie parts that stand back a
     # little behind their box, such as boards of a fence, and those can be seen.

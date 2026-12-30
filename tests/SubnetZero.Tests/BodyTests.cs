@@ -142,6 +142,8 @@ internal static class BodyTests
         {
             ("base:karawanserei", new[] { SurfaceKind.Sand, SurfaceKind.Concrete }),
             ("base:wadi", [SurfaceKind.Sand, SurfaceKind.Concrete]),
+            ("base:pegelturm", [SurfaceKind.Concrete, SurfaceKind.Tiles, SurfaceKind.Metal]),
+            ("base:borgo", [SurfaceKind.Wood, SurfaceKind.Concrete]),
             ("base:freibad", [SurfaceKind.Grass, SurfaceKind.Tiles, SurfaceKind.Concrete, SurfaceKind.Water]),
             ("base:fischerdorf", [SurfaceKind.Wood, SurfaceKind.Concrete]),
             ("base:power_plant", [SurfaceKind.Concrete]),
@@ -228,6 +230,12 @@ internal static class BodyTests
         Check.That(Walk(2.4f, false, Footing.Ground) == 0, "walking is silent");
         Check.That(Walk(5, true, Footing.Ground) == 0, "crouching is silent");
         Check.That(Walk(2.4f, false, Footing.Deep) >= 2, "wading is heard");
+        // Into deep water from above: one splash, and none when the feet touch the ground later.
+        var diver = new StepCounter();
+        Check.That(diver.Move(new Vector3(0, 3, 0), new Vector3(0, 1.5f, 0), false, 0.3f, Footing.Air).Fall == 0, "still falling");
+        Check.That(diver.Move(new Vector3(0, 1.5f, 0), Vector3.Zero, false, 0.3f, Footing.Swims).Fall >= 1.5f, "splash");
+        Check.That(diver.Move(Vector3.Zero, new Vector3(0.1f, -1, 0), false, 0.3f, Footing.Swims) == (false, 0), "swimming is no walking");
+        Check.That(diver.Move(new Vector3(0.1f, -1, 0), new Vector3(0.1f, -1, 0), false, 0.3f, Footing.Deep).Fall == 0, "gets out of the water");
         // Down a stair: short moments without ground, no landing.
         var counter = new StepCounter();
         Vector3 last = Vector3.Zero;
@@ -248,7 +256,7 @@ internal static class BodyTests
     [Test]
     public static void WallsOfTheMapsAreKnown()
     {
-        foreach (string id in (string[])["base:karawanserei", "base:freibad", "base:fischerdorf", "base:power_plant", "base:switch", "base:wadi"])
+        foreach (string id in (string[])["base:karawanserei", "base:freibad", "base:fischerdorf", "base:power_plant", "base:switch", "base:wadi", "base:pegelturm", "base:borgo"])
         {
             GameMap map = TestMatch.BaseContent.Maps[id];
             SurfaceMap surfaces = Read(map);

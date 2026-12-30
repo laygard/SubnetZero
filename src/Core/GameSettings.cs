@@ -84,6 +84,18 @@ public sealed record GameSettings
     /// <summary>Whether animals live on maps that have a place for them. They do not get in anybody's way.</summary>
     public bool Animals { get; init; } = true;
 
+    /// <summary>Whether the water rises on maps that have some, see <see cref="WaterPlan"/>.</summary>
+    public bool Water { get; init; } = true;
+
+    /// <summary>Percent of the usual speed of its whole course.</summary>
+    public float WaterSpeed { get; init; } = 100;
+
+    /// <summary>How long somebody can hold the breath.</summary>
+    public float AirSeconds { get; init; } = 12;
+
+    /// <summary>Without air a full life ends within this time.</summary>
+    public float DrownSeconds { get; init; } = 7;
+
     /// <summary>Bullets only hurt at the head. Knives and explosions work as always.</summary>
     public bool HeadshotOnly { get; init; }
 
@@ -151,6 +163,9 @@ public sealed record GameSettings
             PowerUpSeconds = Math.Clamp(PowerUpSeconds, 3f, 60f),
             FunnyHitsDamage = Math.Clamp(FunnyHitsDamage, 1f, 100f),
             FunnyHitsSeconds = Math.Clamp(FunnyHitsSeconds, 1f, 30f),
+            WaterSpeed = Math.Clamp(WaterSpeed, 25f, 400f),
+            AirSeconds = Math.Clamp(AirSeconds, 3f, 60f),
+            DrownSeconds = Math.Clamp(DrownSeconds, 1f, 60f),
             TimeOfDay = Math.Clamp(TimeOfDay, 0, Core.TimeOfDay.Random),
             KillCam = Math.Clamp(KillCam, 0, 2),
             KillCamSeconds = Math.Clamp(KillCamSeconds, 1f, 8f),

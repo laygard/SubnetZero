@@ -130,7 +130,7 @@ public sealed partial class WorldView : Node3D
     private double m_NextImpactSound;
 
     /// <summary>Every file that is played here, for automatic tests.</summary>
-    public static IEnumerable<string> Sounds => m_ImpactSounds.Concat(Enum.GetValues<StepKind>().SelectMany(kind => new[] { Footsteps.FilesOf(kind), Footsteps.LandingsOf(kind) })).Append(m_SheetSounds).Append(m_FallSounds).Append(m_Screams).SelectMany(files => files);
+    public static IEnumerable<string> Sounds => m_ImpactSounds.Concat(Enum.GetValues<StepKind>().SelectMany(kind => new[] { Footsteps.FilesOf(kind), Footsteps.LandingsOf(kind) })).Append(m_SheetSounds).Append(m_FallSounds).Append(m_Screams).SelectMany(files => files).Concat(WaterSounds.Files);
 
     /// <summary>Read all the time, so changes in the menu are seen at once.</summary>
     public UserSettings Settings { get; set; } = new();
@@ -210,6 +210,7 @@ public sealed partial class WorldView : Node3D
         var fixtures = new MapFixtures(map, assets);
         m_Map.AddChild(fixtures);
         m_Impacts.UseMap(map, model.Surfaces, assets.Content, assets.Water, fixtures);
+        BuildFlood(map, assets, model.Surfaces);
         if (model.Root is Node3D root)
         {
             foreach (LoadStep step in assets.UseMapMaterials(root, map.Light.Wet))
@@ -308,6 +309,7 @@ public sealed partial class WorldView : Node3D
     {
         static Color Read(string color) => Color.FromHtml(color);
 
+        ShowAir(under: false);
         if (m_IsNight)
         {
             SetNightLight(light);
@@ -906,7 +908,7 @@ public sealed partial class WorldView : Node3D
         if (figure.Visible && !figure.IsDisguised)
         {
             Splash(figure);
-            if (figure.Position.DistanceTo(Eye) < Footsteps.Distance && m_Impacts.StepsAt(figure.Position) is StepKind kind && m_Assets!.AnyOf(Footsteps.LandingsOf(kind)) is AudioStream sound)
+            if (figure.Position.DistanceTo(Eye) < Footsteps.Distance && m_Assets!.AnyOf(Footsteps.LandingsOf(m_Impacts.StepsAt(figure.Position) ?? StepKind.Deep)) is AudioStream sound)
             {
                 m_Sounds.Play(figure.Position, sound, Footsteps.Distance, PitchOfLanding(fall), LevelOfLanding(fall), Footsteps.NearDistance);
             }
@@ -916,7 +918,7 @@ public sealed partial class WorldView : Node3D
     private void PlayOwnLanding(PlayerFigure figure, float fall)
     {
         Splash(figure);
-        if (m_Impacts.StepsAt(figure.Position) is StepKind kind && m_Assets!.AnyOf(Footsteps.LandingsOf(kind)) is AudioStream sound)
+        if (m_Assets!.AnyOf(Footsteps.LandingsOf(m_Impacts.StepsAt(figure.Position) ?? StepKind.Deep)) is AudioStream sound)
         {
             PlayOwn(sound, PitchOfLanding(fall), LevelOfLanding(fall));
         }
@@ -946,11 +948,17 @@ public sealed partial class WorldView : Node3D
             return Footing.Air;
         }
 
+        StepKind? kind = m_Impacts.StepsAt(feet);
+        if (kind is null)
+        {
+            return Footing.Swims;
+        }
+
         foreach ((float x, float z) in m_Soles)
         {
             if (m_GameMap.FirstHit(ToCore(feet) + new System.Numerics.Vector3(x, above, z), -System.Numerics.Vector3.UnitY, above + below) is not null)
             {
-                return m_Impacts.StepsAt(feet) == StepKind.Deep ? Footing.Deep : Footing.Ground;
+                return kind == StepKind.Deep ? Footing.Deep : Footing.Ground;
             }
         }
 

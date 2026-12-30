@@ -54,7 +54,7 @@ public sealed record SpawnPoint(Vector3 Position, float Yaw, string Group = "");
 /// </summary>
 public sealed class GameMap
 {
-    private GameMap(string id, IReadOnlyList<MapBox> boxes, IReadOnlyList<SpawnPoint> spawns, IReadOnlyList<MapZone> zones, IReadOnlyList<MapDecor> decor, string? model, string nameKey, MapLight light)
+    private GameMap(string id, IReadOnlyList<MapBox> boxes, IReadOnlyList<SpawnPoint> spawns, IReadOnlyList<MapZone> zones, IReadOnlyList<MapDecor> decor, string? model, string nameKey, MapLight light, WaterPlan? water)
     {
         Id = id;
         Boxes = boxes;
@@ -64,6 +64,7 @@ public sealed class GameMap
         Model = model;
         NameKey = nameKey;
         Light = light;
+        Water = water;
         (EdgeMin, EdgeMax) = FindEdge(boxes, spawns);
     }
 
@@ -133,6 +134,9 @@ public sealed class GameMap
     /// <summary>Only for the picture, it changes nothing in the game.</summary>
     public MapLight Light { get; }
 
+    /// <summary>Water that rises during a match, or null on most maps.</summary>
+    public WaterPlan? Water { get; }
+
     public static GameMap Parse(string id, string json)
     {
         using JsonDocument document = JsonDocument.Parse(json);
@@ -192,7 +196,8 @@ public sealed class GameMap
         string? model = document.RootElement.TryGetProperty("model", out JsonElement file) ? file.GetString() : null;
         string nameKey = document.RootElement.TryGetProperty("nameKey", out JsonElement key) ? key.GetString() ?? id : id;
         MapLight light = document.RootElement.TryGetProperty("light", out JsonElement weather) ? MapLight.Read(id, weather) : new MapLight();
-        return new GameMap(id, boxes, spawns, zones, decor, model, nameKey, light);
+        WaterPlan? water = document.RootElement.TryGetProperty("water", out JsonElement flood) ? WaterPlan.Read(id, flood) : null;
+        return new GameMap(id, boxes, spawns, zones, decor, model, nameKey, light, water);
     }
 
     /// <summary>
@@ -245,7 +250,7 @@ public sealed class GameMap
             throw new InvalidDataException($"Map '{Id}' has too much decoration together with the windows of its vehicles. {DecorField.MaxPieces} pieces are possible.");
         }
 
-        return new GameMap(Id, boxes, Spawns, Zones, [.. decor, .. panes], Model, NameKey, Light) { Fixtures = fixtures };
+        return new GameMap(Id, boxes, Spawns, Zones, [.. decor, .. panes], Model, NameKey, Light, Water) { Fixtures = fixtures };
     }
 
     public bool IsFree(in Aabb bounds)

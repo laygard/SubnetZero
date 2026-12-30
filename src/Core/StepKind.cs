@@ -33,7 +33,7 @@ public static class StepKinds
     public const float DeepWater = 0.5f;
 
     /// <summary>In deeper water nobody walks any more.</summary>
-    public const float Swimming = 1.3f;
+    public const float Swimming = PlayerState.SwimDepth;
 
     /// <summary>For materials that do not say it themselves.</summary>
     public static StepKind Of(SurfaceKind kind) => kind switch

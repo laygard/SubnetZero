@@ -8,6 +8,7 @@ local MOST_HILLS = 5         -- places on a map without zones of its own
 local APART = 22             -- wished meters between them
 local BELOW, ABOVE = 1.2, 2.6 -- how much lower or higher somebody may be and still counts
 local SOUND_PAUSE = 4
+local DRY_TIME = 45          -- seconds a new hill should stay above rising water
 
 local COLORS = { free = "#e8edf0", contested = "#ffd23f", [1] = "team_1", [2] = "team_2" }
 
@@ -45,8 +46,14 @@ local function find_hills()
     if #hills == 0 then hills = game.places(1, 0) end
 end
 
+-- Where water rises, a hill has to stay dry for a while.
+local function floods(place, seconds)
+    local water = game.water_level(seconds)
+    return water ~= nil and place.y < water
+end
+
 -- Every place comes once before one of them comes again, and never twice in a row.
-local function next_hill()
+local function draw_hill()
     if #order == 0 then
         for i = 1, #hills do order[i] = hills[i] end
         for i = #order, 2, -1 do
@@ -58,6 +65,19 @@ local function next_hill()
         end
     end
     return table.remove(order)
+end
+
+local function next_hill()
+    local place = draw_hill()
+    for _ = 1, 2 * #hills do
+        if not floods(place, DRY_TIME) then return place end
+        place = draw_hill()
+    end
+    -- The highest one is the last to go under.
+    for _, other in ipairs(hills) do
+        if other.y > place.y then place = other end
+    end
+    return place
 end
 
 -- ---------- Display ----------
@@ -191,6 +211,7 @@ game.on("MatchStart", function()
     order = {}
     -- The first one is the fairest of all.
     hill = hills[1]
+    if floods(hill, DRY_TIME) then hill = next_hill() end
     for i = #hills, 2, -1 do
         local place = math.random(#order + 1)
         table.insert(order, place, hills[i])
@@ -214,6 +235,8 @@ game.every(STEP, function()
     each(set_side)
     local now = game.time()
     if moving() then
+        if upcoming and floods(upcoming, 0) then upcoming = nil end
+        if floods(hill, 0) then moves_at = now end
         if now >= moves_at then
             move()
         elseif not upcoming and setting("hill_warning") > 0 and moves_at - now <= setting("hill_warning") then

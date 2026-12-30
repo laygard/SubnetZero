@@ -244,6 +244,7 @@ public sealed partial class GameServer
         m_TeamPlaces = null;
         m_Decor = new DecorField(map, Content.Decor);
         m_Blasts.Clear();
+        ResetWater();
         foreach (Entity entity in m_Entities.Values.ToList())
         {
             entity.Remove();

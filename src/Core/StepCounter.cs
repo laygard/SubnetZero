@@ -11,6 +11,9 @@ public enum Footing
 
     /// <summary>Water that slows down. Even slow steps are heard in it.</summary>
     Deep,
+
+    /// <summary>No ground needed, the water carries.</summary>
+    Swims,
 }
 
 /// <summary>Counts the way of one player and says when a foot touches the ground.</summary>
@@ -71,7 +74,7 @@ public sealed class StepCounter
         }
 
         bool deep = footing == Footing.Deep;
-        if (m_Air > ShortAir)
+        if (footing == Footing.Swims || m_Air > ShortAir)
         {
             return (false, 0);
         }
