@@ -94,16 +94,16 @@ public static class Foliage
 
     public static bool Knows(string name) => name is Leaves or Fronds or Weeds;
 
-    /// <param name="like">Material of the model, the picture of the leaves comes from it.</param>
-    public static ShaderMaterial Create(string name, StandardMaterial3D? like)
+    /// <param name="twigs">Picture of the leaves.</param>
+    public static ShaderMaterial Create(string name, Texture2D? twigs)
     {
         // Without a picture everything would be a white rectangle, blades are drawn as they are.
         bool weeds = name == Weeds;
-        bool picture = name != Fronds && like?.AlbedoTexture is not null;
+        bool picture = name != Fronds && twigs is not null;
         var material = new ShaderMaterial { ResourceName = name, Shader = ShaderFor(picture, weeds) };
         if (picture)
         {
-            material.SetShaderParameter("albedo_map", like!.AlbedoTexture);
+            material.SetShaderParameter("albedo_map", twigs!);
         }
 
         material.SetShaderParameter("swing", weeds ? 0.012f : picture ? 0.03f : 0.045f);

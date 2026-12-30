@@ -174,7 +174,18 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
         foreach ((MeshInstance3D mesh, int index, string name, StandardMaterial3D? original) in SurfacesIn(model))
         {
             string look = map.LookOf(name);
-            if (content.Materials.GetValueOrDefault(look) is { Sheet: true } sheet)
+            if (Foliage.Knows(name))
+            {
+                if (!foliage.TryGetValue(name, out ShaderMaterial? material))
+                {
+                    // Another picture of the twigs, laid out as the one in the model.
+                    Texture2D? twigs = name == Foliage.Leaves && content.Materials.GetValueOrDefault(look) is { Sheet: true } other ? Texture(other.Albedo) : null;
+                    foliage[name] = material = Foliage.Create(name, twigs ?? original?.AlbedoTexture);
+                }
+
+                mesh.SetSurfaceOverrideMaterial(index, material);
+            }
+            else if (content.Materials.GetValueOrDefault(look) is { Sheet: true } sheet)
             {
                 // The Compatibility renderer keeps the picture from the model.
                 if (WorldSurface.IsPossible)
@@ -194,15 +205,6 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
             else if (name == WaterSurface.Name)
             {
                 mesh.SetSurfaceOverrideMaterial(index, Water.Material);
-            }
-            else if (Foliage.Knows(name))
-            {
-                if (!foliage.TryGetValue(name, out ShaderMaterial? material))
-                {
-                    foliage[name] = material = Foliage.Create(name, original);
-                }
-
-                mesh.SetSurfaceOverrideMaterial(index, material);
             }
 
             yield return LoadStep.Next;
@@ -259,7 +261,7 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
             {
                 if (!plants.TryGetValue(name, out ShaderMaterial? material))
                 {
-                    plants[name] = material = Foliage.Create(name, original);
+                    plants[name] = material = Foliage.Create(name, original?.AlbedoTexture);
                 }
 
                 mesh.SetSurfaceOverrideMaterial(index, material);

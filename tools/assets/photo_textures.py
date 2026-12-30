@@ -39,6 +39,7 @@ SURFACES = {
     "slabs_photo": ("concrete_tiles", "slabs", 0.6, 0.6, 1.1, 0),
     "grass_photo": ("grass_ground", "grass", 0.7, 0.5, 1.0, 0),
     "pale_sand_photo": ("dense_sand", "pale_sand", 0.7, 0.6, 1.1, 0),
+    "ballast_photo": ("gravel_stones", "ballast", 0.6, 0.5, 1.0, 0),
     # These show through in places
     "asphalt_old_photo": ("asphalt_01", "asphalt", 0.25, 0.9, 1.3, 0),
     "floor_old_photo": ("damaged_concrete_floor", "floor", 0.3, 0.9, 1.0, 0),
@@ -46,8 +47,8 @@ SURFACES = {
     "planks_photo": ("raw_plank_wall", "wood", 0.8, 0.8, 0.9, 0),
 }
 # Light stones in the dark would glitter while walking: how much of what is brighter than the average stays, and how much of the relief
-CALM = {"asphalt_photo": (0.35, 0.65), "asphalt_old_photo": (0.6, 0.8)}
-RELIEF = ("brick_photo", "setts_photo", "roof_tiles_photo", "rubble_photo", "paving_photo")
+CALM = {"asphalt_photo": (0.35, 0.65), "asphalt_old_photo": (0.6, 0.8), "ballast_photo": (0.6, 1.0)}
+RELIEF = ("brick_photo", "setts_photo", "roof_tiles_photo", "rubble_photo", "paving_photo", "ballast_photo")
 
 
 def to_linear(image):
