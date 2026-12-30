@@ -249,6 +249,8 @@ Mit `armor` schützt sie. Ohne ist es ein einfacher Gegenstand, den Skripte mit 
 
 **Bilder auf dem Boden**, etwa Schlaglöcher, stehen in `overlays` (höchstens 64): `{ "look": "base:road_hole_1", "position": [5.5, 0, 9.5], "size": [3.4, 0.85], "yaw": 20 }`. `look` ist ein Material mit `"sheet": true`, `size` Breite und Länge in Metern. Sie ändern nur das Aussehen.
 
+**Kleine Dinge fürs Auge**, etwa Unkraut an einer Wand, stehen in `details` (höchstens 600): `{ "model": "assets/details/weed_shrub.glb", "part": "weed_shrub_1", "position": [3.1, 0, 5.2], "yaw": 40, "scale": 0.9 }`. `part` ist ein einzelner Teil des Modells, ohne Angabe erscheint das ganze. Sie halten niemanden auf, gehen nicht kaputt und sind auf jeder Grafikstufe zu sehen. Heißt das Material eines Modells `weeds`, bewegt es sich leicht im Wind. `tools/assets/details.py` verteilt sie auf den eigenen Maps.
+
 **Wetter und Tageszeit** stehen in `light`. Alle Angaben sind freiwillig:
 
 ```json
@@ -264,6 +266,7 @@ Mit `armor` schützt sie. Ohne ist es ein einfacher Gegenstand, den Skripte mit 
 | `zenithColor`, `horizonColor` | Himmel oben und am Rand |
 | `clouds` | 0 ist klar, 1 bedeckt, ohne Angabe 0.5 |
 | `sky` | Fotografierter Himmel für den Tag statt des berechneten, zum Beispiel `base:assets/textures/sky_clouds.ktx2`. Dazu passt `sunHeight` 47, die Richtung stellt sich nach `sunYaw`. Eigene Bilder macht `tools/assets/photo_sky.py` aus einer `.hdr`-Datei |
+| `skyLight` | Wie stark der fotografierte Himmel die Map beleuchtet, ohne Angabe 1. Darunter werden die Schatten dunkler, der sichtbare Himmel bleibt gleich |
 | `hazeColor`, `haze` | Farbe und Stärke des Dunstes, 0 bis 5, ohne Angabe 1 |
 | `wet` | Nasse Stellen und Pfützen am Boden, 0 (Standard) ist trocken, 1 nach starkem Regen |
 | `lamps` | Bis zu 64 Lampen für Innenräume: `{ "position": [4, 2.6, 7], "color": "#ffe2b8", "energy": 1, "range": 7 }`. Sie leuchten durch Wände, `range` (1 bis 20) sollte also kurz dahinter enden |

@@ -64,6 +64,8 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("yard", new(-13, 1.65f, 12), new(4, 1.2f, -6)),
             ("wall", new(5.5f, 1.65f, 9), new(-2, 1.2f, 1)),
             ("rails", new(14, 1.65f, 14), new(-6, 0.6f, 20)),
+            ("weeds", new(4.6f, 0.8f, 6.7f), new(3.1f, 0.1f, 5.1f)),
+            ("street", new(6, 1.65f, -21), new(5.5f, 0.4f, -28)),
         ],
         ["switch"] =
         [
@@ -452,10 +454,10 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             var camera = new Godot.Camera3D { Fov = 65 };
             main.Session.AddChild(camera);
             camera.MakeCurrent();
-            if (AutoTest.Argument("--quality") == "high")
+            if (AutoTest.Argument("--quality") is "high" or "ultra")
             {
                 // Not before now, without a graphics card the start alone would take minutes.
-                main.Session.SetQuality(2);
+                main.Session.SetQuality(AutoTest.Argument("--quality") == "ultra" ? 3 : 2);
             }
         }));
         foreach ((string name, Godot.Vector3 from, Godot.Vector3 to) in MapViews[role].Where(view => Wants(view.Name)))

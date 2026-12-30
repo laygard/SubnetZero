@@ -36,6 +36,8 @@ SURFACES = {
     "concrete_old_photo": ("concrete_wall_007", "concrete", 0.8, 0.9, 1.5, 0),
     "planks_photo": ("raw_plank_wall", "wood", 0.8, 0.8, 0.9, 0),
 }
+# Light stones in the dark would glitter while walking: how much of what is brighter than the average stays, and how much of the relief
+CALM = {"asphalt_photo": (0.35, 0.65), "asphalt_old_photo": (0.6, 0.8)}
 RELIEF = ("brick_photo", "setts_photo")
 
 
@@ -59,17 +61,27 @@ def read(path):
     return np.asarray(Image.open(path).convert("RGB"), dtype=float) / 255
 
 
-def recolor(photo, goal, own_color, stains, contrast):
+def recolor(photo, goal, own_color, stains, contrast, bright=1.0):
     photo = to_linear(photo)
     grey = photo @ (0.2126, 0.7152, 0.0722)
     # Large bright and dark areas make the repetition visible from afar. The shader adds others that do not repeat.
     wide = blur(grey, photo.shape[0] / 9)
     even = grey * (np.maximum(wide, 1e-4) / grey.mean()) ** (stains - 1)
     shape = (even / even.mean()) ** contrast
+    shape = np.where(shape > 1, 1 + (shape - 1) * bright, shape)
     hue = photo / np.maximum(grey, 1e-4)[..., None]
     hue = 1 + (hue / hue.mean((0, 1)) - 1) * own_color
     result = shape[..., None] * hue
     return to_srgb(result / result.mean((0, 1)) * goal)
+
+
+def flatter(normal, relief):
+    if relief == 1:
+        return normal
+    n = normal * 2 - 1
+    n[..., :2] *= relief
+    n[..., 2] = np.sqrt(np.maximum(1 - (n[..., :2] ** 2).sum(-1), 0))
+    return n / 2 + 0.5
 
 
 def hide_curve(path):
@@ -103,9 +115,10 @@ def main():
         for name in sys.argv[3:] or SURFACES:
             photo, old, own_color, stains, contrast, metal = SURFACES[name]
             files = {kind: os.path.join(source, f"polyhaven-{photo}-{kind}.jpg") for kind in ("diffuse", "nor_gl", "arm", "displacement")}
+            bright, relief = CALM.get(name, (1, 1))
             goal = to_linear(read(os.path.join(OLD, f"{old}_albedo.jpg"))).mean((0, 1))
-            encode(recolor(read(files["diffuse"]), goal, own_color, stains, contrast), os.path.join(target, f"{name}_albedo.ktx2"), True, folder)
-            encode(read(files["nor_gl"]), os.path.join(target, f"{name}_normal.ktx2"), False, folder)
+            encode(recolor(read(files["diffuse"]), goal, own_color, stains, contrast, bright), os.path.join(target, f"{name}_albedo.ktx2"), True, folder)
+            encode(flatter(read(files["nor_gl"]), relief), os.path.join(target, f"{name}_normal.ktx2"), False, folder)
             # Half the size is enough for what only changes the shine.
             orm = np.asarray(Image.open(files["arm"]).convert("RGB").resize((1024, 1024), Image.BOX), dtype=float) / 255
             orm[..., 2] = metal

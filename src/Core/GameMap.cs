@@ -53,12 +53,21 @@ public sealed record SpawnPoint(Vector3 Position, float Yaw, string Group = "");
 public sealed record MapOverlay(string Look, Vector3 Position, Vector2 Size, float Yaw);
 
 /// <summary>
+/// A small thing that is only there for the eyes, such as weeds along a wall. It stops nobody and no bullet, cannot break, and scripts
+/// do not know of it. Everybody sees it, at every quality.
+/// </summary>
+/// <param name="Part">Name of one part of the model, or empty for the whole model.</param>
+public sealed record MapDetail(string Model, string Part, Vector3 Position, float Yaw, float Scale);
+
+/// <summary>
 /// Collision geometry and spawn points. Phase 1 maps consist of boxes only;
 /// the final format (glTF plus JSON markers) follows with the mod loader.
 /// </summary>
 public sealed class GameMap
 {
     public const int MaxOverlays = 64;
+
+    public const int MaxDetails = 600;
 
     private GameMap(string id, IReadOnlyList<MapBox> boxes, IReadOnlyList<SpawnPoint> spawns, IReadOnlyList<MapZone> zones, IReadOnlyList<MapDecor> decor, string? model, string nameKey, MapLight light)
     {
@@ -147,6 +156,9 @@ public sealed class GameMap
 
     public IReadOnlyList<MapOverlay> Overlays { get; private init; } = [];
 
+    /// <summary>Small things for the eyes.</summary>
+    public IReadOnlyList<MapDetail> Details { get; private init; } = [];
+
     /// <summary>The material that is drawn for the name of one.</summary>
     public string LookOf(string material) => Looks.GetValueOrDefault(material, material);
 
@@ -234,7 +246,29 @@ public sealed class GameMap
             }
         }
 
-        return new GameMap(id, boxes, spawns, zones, decor, model, nameKey, light) { Looks = looks, Overlays = overlays };
+        List<MapDetail> details = [];
+        if (document.RootElement.TryGetProperty("details", out JsonElement small))
+        {
+            foreach (JsonElement detail in small.EnumerateArray())
+            {
+                float degrees = detail.TryGetProperty("yaw", out JsonElement yaw) ? yaw.GetSingle() : 0;
+                float scale = detail.TryGetProperty("scale", out JsonElement size) ? size.GetSingle() : 1;
+                string part = detail.TryGetProperty("part", out JsonElement name) ? name.GetString() ?? "" : "";
+                if (!(scale is >= 0.1f and <= 10))
+                {
+                    throw new InvalidDataException($"Map '{id}': 'scale' of a detail must be between 0.1 and 10.");
+                }
+
+                details.Add(new MapDetail(detail.GetProperty("model").GetString() ?? "", part, ReadVector(detail.GetProperty("position")), degrees * MathF.PI / 180f, scale));
+            }
+
+            if (details.Count > MaxDetails)
+            {
+                throw new InvalidDataException($"Map '{id}' has {details.Count} details. {MaxDetails} are possible.");
+            }
+        }
+
+        return new GameMap(id, boxes, spawns, zones, decor, model, nameKey, light) { Looks = looks, Overlays = overlays, Details = details };
     }
 
     /// <summary>
@@ -282,7 +316,7 @@ public sealed class GameMap
             throw new InvalidDataException($"Map '{Id}' has too much decoration together with the windows of its vehicles. {DecorField.MaxPieces} pieces are possible.");
         }
 
-        return new GameMap(Id, boxes, Spawns, Zones, [.. decor, .. panes], Model, NameKey, Light) { Fixtures = fixtures, Looks = Looks, Overlays = Overlays };
+        return new GameMap(Id, boxes, Spawns, Zones, [.. decor, .. panes], Model, NameKey, Light) { Fixtures = fixtures, Looks = Looks, Overlays = Overlays, Details = Details };
     }
 
     public bool IsFree(in Aabb bounds)

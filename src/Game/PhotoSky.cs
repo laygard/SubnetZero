@@ -17,6 +17,9 @@ public static class PhotoSky
         // Height of the picture compared to a whole one with 180 degrees
         uniform float part = 0.515625;
 
+        // How bright it shines on the map. What is seen of it above the roofs stays as it is.
+        uniform float light = 1.0;
+
         void sky() {
             float up = asin(clamp(EYEDIR.y, -1.0, 1.0)) / PI;
             float around = atan(EYEDIR.x, -EYEDIR.z) / TAU + turn;
@@ -27,16 +30,18 @@ public static class PhotoSky
             float horizon = 1.0 - smoothstep(0.0, 0.09, EYEDIR.y);
             color = mix(color, haze * 0.8, horizon * 0.55);
             color = mix(color, haze * 0.32, 1.0 - smoothstep(-0.12, 0.0, EYEDIR.y));
-            COLOR = color;
+            COLOR = AT_CUBEMAP_PASS ? color * light : color;
         }
         """;
 
+    /// <param name="light">See <see cref="Core.MapLight.SkyLight"/>.</param>
     /// <param name="sunYaw">Direction in which the light shines, in degrees like <see cref="Core.MapLight.SunYaw"/>.</param>
-    public static Sky Create(Texture2D photo, float sunYaw, Color haze)
+    public static Sky Create(Texture2D photo, float sunYaw, Color haze, float light)
     {
         var material = new ShaderMaterial { Shader = new Shader { Code = Code } };
         material.SetShaderParameter("photo", photo);
         material.SetShaderParameter("haze", haze);
+        material.SetShaderParameter("light", light);
         // With a yaw of 0 the light shines to -Z, so the sun stands at +Z, which is the middle of the picture without any turn.
         material.SetShaderParameter("turn", sunYaw / 360);
         return new Sky { SkyMaterial = material, RadianceSize = Sky.RadianceSizeEnum.Size256, ProcessMode = Sky.ProcessModeEnum.Quality };

@@ -227,6 +227,46 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
         };
     }
 
+    /// <summary>A small thing for the eyes, or null if the model or its part does not exist.</summary>
+    public Node3D? Detail(MapDetail detail)
+    {
+        if (CreateModel(detail.Model, PrepareDetail) is not Node3D model)
+        {
+            return null;
+        }
+
+        if (detail.Part.Length > 0)
+        {
+            foreach (MeshInstance3D other in FindAll<MeshInstance3D>(model).Where(mesh => mesh.Name != detail.Part).ToList())
+            {
+                other.Free();
+            }
+        }
+
+        model.Transform = new Transform3D(new Basis(Vector3.Up, detail.Yaw).Scaled(Vector3.One * detail.Scale), WorldView.ToGodot(detail.Position));
+        return model;
+    }
+
+    /// <summary>All copies of a model share the material it gets here.</summary>
+    public static void PrepareDetail(Node3D model)
+    {
+        var plants = new Dictionary<string, ShaderMaterial>();
+        foreach ((MeshInstance3D mesh, int index, string name, StandardMaterial3D? original) in SurfacesIn(model))
+        {
+            // Too small for bounced light, and plants move.
+            mesh.GIMode = GeometryInstance3D.GIModeEnum.Disabled;
+            if (Foliage.Knows(name))
+            {
+                if (!plants.TryGetValue(name, out ShaderMaterial? material))
+                {
+                    plants[name] = material = Foliage.Create(name, original);
+                }
+
+                mesh.SetSurfaceOverrideMaterial(index, material);
+            }
+        }
+    }
+
     /// <summary>
     /// Models store the colors of their corners linear. The Compatibility renderer multiplies them with the texture before it
     /// converts the result to linear, so there they would count twice: too dark and too strong. VertexColorIsSrgb has no effect in it.

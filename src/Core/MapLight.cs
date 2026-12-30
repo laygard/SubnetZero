@@ -46,6 +46,9 @@ public sealed record MapLight
     /// <summary>A photographed sky for the day instead of the calculated one, or null. See docs/MODS.md for its form.</summary>
     public string? Sky { get; init; }
 
+    /// <summary>How strongly the photographed sky lights the map, 1 is as bright as it looks. Below 1 the shade gets darker.</summary>
+    public float SkyLight { get; init; } = 1;
+
     /// <summary>0 is a clear sky, 1 a closed one.</summary>
     public float Clouds { get; init; } = 0.5f;
 
@@ -77,7 +80,7 @@ public sealed record MapLight
     {
         foreach ((string name, float value, float min, float max) in new[]
         {
-            ("sunHeight", SunHeight, 8f, 90f), ("sunYaw", SunYaw, -360f, 360f), ("sunEnergy", SunEnergy, 0f, 3f),
+            ("sunHeight", SunHeight, 8f, 90f), ("sunYaw", SunYaw, -360f, 360f), ("sunEnergy", SunEnergy, 0f, 3f), ("skyLight", SkyLight, 0f, 4f),
             ("ambient", Ambient, 0.4f, 2f), ("clouds", Clouds, 0f, 1f), ("haze", Haze, 0f, 5f), ("wet", Wet, 0f, 1f),
         })
         {

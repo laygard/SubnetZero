@@ -104,6 +104,21 @@ public static class WorldSurface
             share = pick - number;
         }
 
+        // Large soft stains from the sides that matter. Straight walls and grounds need only one of them.
+        vec3 stains(vec3 p, vec3 weight, vec3 dx, vec3 dy) {
+            vec3 sum = vec3(0.0);
+            if (weight.y >= 0.02) {
+                sum += textureGrad(stain_map, p.xz, dx.xz, dy.xz).rgb * weight.y;
+            }
+            if (weight.x >= 0.02) {
+                sum += textureGrad(stain_map, p.zy, dx.zy, dy.zy).rgb * weight.x;
+            }
+            if (weight.z >= 0.02) {
+                sum += textureGrad(stain_map, p.xy, dx.xy, dy.xy).rgb * weight.z;
+            }
+            return sum;
+        }
+
         void fragment() {
             vec3 base = normalize(facing);
             vec3 weight = pow(abs(base), vec3(8.0));
@@ -138,12 +153,21 @@ public static class WorldSurface
                     vec2 second;
                     float part;
                     spread(uv, first, second, part);
-                    vec3 a = textureGrad(albedo_map, uv + first, dx, dy).rgb;
-                    vec3 b = textureGrad(albedo_map, uv + second, dx, dy).rgb;
-                    part = smoothstep(0.2, 0.8, part - 0.25 * (dot(a, vec3(1.0)) - dot(b, vec3(1.0))));
-                    paint = mix(a, b, part);
-                    orm = mix(textureGrad(orm_map, uv + first, dx, dy).rgb, textureGrad(orm_map, uv + second, dx, dy).rgb, part);
-                    n = unpack(mix(textureGrad(normal_map, uv + first, dx, dy).rgb, textureGrad(normal_map, uv + second, dx, dy).rgb, part));
+                    // Most of the surface shows only one of them, the other one does not have to be read there.
+                    if (part < 0.2 || part > 0.8) {
+                        vec2 one = uv + (part < 0.5 ? first : second);
+                        paint = textureGrad(albedo_map, one, dx, dy).rgb;
+                        orm = textureGrad(orm_map, one, dx, dy).rgb;
+                        n = unpack(textureGrad(normal_map, one, dx, dy).rgb);
+                    } else {
+                        vec3 a = textureGrad(albedo_map, uv + first, dx, dy).rgb;
+                        vec3 b = textureGrad(albedo_map, uv + second, dx, dy).rgb;
+                        float lead = clamp(0.25 * (dot(a, vec3(1.0)) - dot(b, vec3(1.0))), -0.12, 0.12);
+                        part = smoothstep(0.33, 0.67, part - lead);
+                        paint = mix(a, b, part);
+                        orm = mix(textureGrad(orm_map, uv + first, dx, dy).rgb, textureGrad(orm_map, uv + second, dx, dy).rgb, part);
+                        n = unpack(mix(textureGrad(normal_map, uv + first, dx, dy).rgb, textureGrad(normal_map, uv + second, dx, dy).rgb, part));
+                    }
                 } else {
                     paint = textureGrad(albedo_map, uv, dx, dy).rgb;
                     orm = textureGrad(orm_map, uv, dx, dy).rgb;
@@ -165,8 +189,8 @@ public static class WorldSurface
             if (worn_share > 0.0 && quality > 0) {
                 vec3 p = place / 7.3 + 0.19;
                 vec3 q = place / 1.9 + 0.53;
-                float large = texture(stain_map, p.xz).r * weight.y + texture(stain_map, p.zy).r * weight.x + texture(stain_map, p.xy).r * weight.z;
-                float small = texture(stain_map, q.xz).g * weight.y + texture(stain_map, q.zy).g * weight.x + texture(stain_map, q.xy).g * weight.z;
+                float large = stains(p, weight, place_x / 7.3, place_y / 7.3).r;
+                float small = stains(q, weight, place_x / 1.9, place_y / 1.9).g;
                 float gone = large * 0.65 + small * 0.35 + (dot(color, vec3(0.333)) - 0.25) * 0.25;
                 float line = mix(0.62, 1.0, worn_share);
                 float edge = smoothstep(line, line - 0.035, gone);
@@ -195,9 +219,9 @@ public static class WorldSurface
 
             // Large soft stains in color and shine, so that the eye does not find the repetition.
             vec3 wide = place / 13.0;
-            vec3 soil = texture(stain_map, wide.xz).rgb * weight.y + texture(stain_map, wide.zy).rgb * weight.x + texture(stain_map, wide.xy).rgb * weight.z;
+            vec3 soil = stains(wide, weight, place_x / 13.0, place_y / 13.0);
             vec3 broad = place / 4.7;
-            float patches = texture(stain_map, broad.xz + 0.37).r * weight.y + texture(stain_map, broad.zy + 0.37).r * weight.x + texture(stain_map, broad.xy + 0.37).r * weight.z;
+            float patches = stains(broad + 0.37, weight, place_x / 4.7, place_y / 4.7).r;
             vec3 corner = tint.rgb * COLOR.rgb;
             corner = mix(vec3(dot(corner, vec3(0.2126, 0.7152, 0.0722))), corner, stain);
             color *= corner * pow(soil, vec3(1.9));

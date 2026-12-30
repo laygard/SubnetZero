@@ -190,7 +190,7 @@ public sealed class UserSettings
         }
 
         settings.MouseSensitivity = Math.Clamp(settings.MouseSensitivity, 0.1f, 10f);
-        settings.Quality = Math.Clamp(settings.Quality, 0, 2);
+        settings.Quality = Math.Clamp(settings.Quality, 0, 3);
         settings.KillCam = Math.Clamp(settings.KillCam, 0, 2);
         settings.Blood = Math.Clamp(settings.Blood, 0, 4);
         settings.CorpseSeconds = Math.Clamp(settings.CorpseSeconds, 0, 300);
