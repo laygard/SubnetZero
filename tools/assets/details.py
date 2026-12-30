@@ -28,12 +28,13 @@ ROOF = 14
 PLANS = {
     "arena": (46, [("utility_box", -25.6, -13.0, 90), ("utility_box", 26.0, 13.4, -90),
                    *(("road_barrier", 3.0 + 1.62 * i, -27.6 + 0.05 * (i % 2), 2 * (i % 3) - 2) for i in range(4)),
-                   *(("road_barrier", -26.6 + 0.04 * (i % 2), 12.0 + 1.62 * i, 90 + 3 * (i % 2)) for i in range(3)), ("covered_car", -6.2, -37.1, 91)]),
-    "power_plant": (80, [("covered_car", 22.7, 53.5, 2), ("covered_car", 38.4, 53.3, 178)]),
+                   *(("road_barrier", -26.6 + 0.04 * (i % 2), 12.0 + 1.62 * i, 90 + 3 * (i % 2)) for i in range(3)), ("covered_car", -6.2, -37.1, 91),
+                   ("dumpster", 29.5, 21.5, -70), ("cement_mixer", -27.5, -17.5, 60), ("pallet_truck", 11.5, -26.5, 25)]),
+    "power_plant": (80, [("covered_car", 22.7, 53.5, 2), ("covered_car", 38.4, 53.3, 178), ("dumpster", 40.5, 25.4, -86), ("cement_mixer", -13.5, 35.4, 160), ("pallet_truck", 24.5, 34.4, 200)]),
     "fischerdorf": (75, []),
     "borgo": (75, []),
     "freibad": (55, []),
-    "freight_yard": (75, [("covered_car", 21.6, -47.3, 181)]),
+    "freight_yard": (75, [("covered_car", 21.6, -47.3, 181), ("dumpster", -15.5, 35.2, 176), ("pallet_truck", -5.5, 36.2, 140)]),
 }
 
 
