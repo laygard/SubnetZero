@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using SubnetZero.Core;
 
@@ -7,12 +8,12 @@ namespace SubnetZero.Game;
 /// <summary>Walls that explosions open.</summary>
 public sealed partial class WorldView
 {
-    private static readonly Dictionary<BreachKind, (string[] Sounds, Color Dust, SurfaceKind Surface)> m_BreakLooks = new()
+    private static readonly Dictionary<BreachKind, (string Sound, Color Dust, SurfaceKind Surface)> m_BreakLooks = new()
     {
-        [BreachKind.Concrete] = (["base:assets/sounds/break_ceramic.wav", "base:assets/sounds/explosion_3.wav"], new Color(0.62f, 0.6f, 0.56f), SurfaceKind.Concrete),
-        [BreachKind.Brick] = (["base:assets/sounds/break_ceramic.wav", "base:assets/sounds/explosion_3.wav"], new Color(0.66f, 0.55f, 0.47f), SurfaceKind.Concrete),
-        [BreachKind.Sheet] = (["base:assets/sounds/break_metal.wav"], new Color(0.45f, 0.45f, 0.45f), SurfaceKind.Metal),
-        [BreachKind.Wood] = (["base:assets/sounds/break_wood.wav"], new Color(0.62f, 0.52f, 0.4f), SurfaceKind.Wood),
+        [BreachKind.Concrete] = ("concrete", new Color(0.62f, 0.6f, 0.56f), SurfaceKind.Concrete),
+        [BreachKind.Brick] = ("brick", new Color(0.66f, 0.55f, 0.47f), SurfaceKind.Concrete),
+        [BreachKind.Sheet] = ("sheet", new Color(0.45f, 0.45f, 0.45f), SurfaceKind.Metal),
+        [BreachKind.Wood] = ("wood", new Color(0.62f, 0.52f, 0.4f), SurfaceKind.Wood),
     };
 
     private WallBreaks? m_Breaks;
@@ -27,13 +28,9 @@ public sealed partial class WorldView
 
         Breach breach = map.Breaches[index];
         m_Breaks.Push(index, direction);
-        (string[] sounds, Color dust, SurfaceKind surface) = m_BreakLooks[breach.Kind];
+        (string name, Color dust, SurfaceKind surface) = m_BreakLooks[breach.Kind];
         Vector3 middle = ToGodot(breach.Center);
-        foreach (string sound in sounds)
-        {
-            PlayAny([sound], middle, open ? 60 : 35);
-        }
-
+        PlayAny(open ? [.. Enumerable.Range(1, 3).Select(take => $"base:assets/sounds/wall_{name}_{take}.ogg")] : [$"base:assets/sounds/wall_{name}_crack.ogg"], middle, open ? 60 : 35);
         m_Impacts.ShowBreak(middle, direction, (float)breach.HalfSize.X * (open ? 0.8f : 0.3f), surface, dust, open);
     }
 

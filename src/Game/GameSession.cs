@@ -348,6 +348,11 @@ public sealed partial class GameSession : Node3D
                     break;
                 case FireMessage fire:
                     m_World.ShowFire(WorldView.ToGodot(fire.Position), fire.Radius, fire.Seconds, m_Assets!.Sound("base:assets/sounds/fire.wav"));
+                    if (fire.Seconds > 0)
+                    {
+                        PlayAt("base:assets/sounds/fire_start.ogg", fire.Position, 35);
+                    }
+
                     break;
                 case DecoyMessage decoy when decoy.Weapon < m_Client.Weapons.All.Count:
                     PlayShotAt(WorldView.ToGodot(decoy.Position), m_Client.Weapons[decoy.Weapon]);
