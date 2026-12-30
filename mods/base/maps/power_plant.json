@@ -276,7 +276,9 @@
     {"model": "assets/details/weed_nettle.glb", "part": "weed_nettle_3", "position": [-11.17, 0.0, -31.94], "yaw": 130, "scale": 1.55},
     {"model": "assets/details/weed_nettle.glb", "part": "weed_nettle_2", "position": [-11.33, 0.0, -31.95], "yaw": 311, "scale": 1.2},
     {"model": "assets/details/weed_dandelion.glb", "part": "weed_dandelion_3", "position": [37.92, 0.0, 20.89], "yaw": 166, "scale": 1.44},
-    {"model": "assets/details/weed_shrub.glb", "part": "weed_shrub_4", "position": [37.92, 0.0, 20.73], "yaw": 109, "scale": 0.92}
+    {"model": "assets/details/weed_shrub.glb", "part": "weed_shrub_4", "position": [37.92, 0.0, 20.73], "yaw": 109, "scale": 0.92},
+    {"model": "assets/details/covered_car.glb", "position": [22.7, 0, 53.5], "yaw": 2},
+    {"model": "assets/details/covered_car.glb", "position": [38.4, 0, 53.3], "yaw": 178}
   ],
   "boxes": [
     {"center": [0.0, -0.5, 0.0], "size": [76, 1, 64], "material": "base:floor", "visible": false},
@@ -461,6 +463,19 @@
     {"kind": "sheet", "center": [26.95, 1.2, -22.95], "size": [2.4, 2.4, 0.5]},
     {"kind": "concrete", "center": [-4.25, 1.2, -23.35], "size": [2.4, 2.4, 0.5]},
     {"kind": "concrete", "center": [4.25, 1.2, -23.35], "size": [2.4, 2.4, 0.5]}
+  ],
+  "scenery": [
+    {"type": "base:wreck", "position": [24.6, 0.0, 34.9], "yaw": 114},
+    {"type": "base:lorry", "position": [35.6, 0.0, -41.0], "yaw": -12, "paint": "#4a5d70"},
+    {"type": "base:van", "position": [-32.4, 0.0, -38.4], "yaw": -30, "paint": "#78705d"},
+    {"type": "base:compact", "position": [16.5, 0.0, 53.4], "yaw": -2, "paint": "#6b2e28"},
+    {"type": "base:van", "position": [19.6, 0.0, 53.4], "yaw": 2, "paint": "#9d9e9b"},
+    {"type": "base:compact", "position": [25.8, 0.0, 53.4], "yaw": 2.8, "paint": "#384656"},
+    {"type": "base:wreck", "position": [32.0, 0.0, 53.4], "yaw": 3.4},
+    {"type": "base:compact", "position": [35.2, 0.0, 53.4], "yaw": 1.9, "paint": "#787566"},
+    {"type": "base:compact", "position": [44.4, 0.0, 53.4], "yaw": 3.1, "paint": "#33383b"},
+    {"type": "base:lorry", "position": [-23.0, 0.0, 43.2], "yaw": 86, "paint": "#964a26"},
+    {"type": "base:compact", "position": [-9.5, 0.0, 38.0], "yaw": -62, "paint": "#5d665e"}
   ],
   "spawns": [
     { "position": [-25, 0.02, -23.5], "yaw": 285 },

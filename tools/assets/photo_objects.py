@@ -1,10 +1,11 @@
 """Turns scanned plants and things from Poly Haven (CC0) into small models for the game.
 
-Usage: python -I photo_objects.py <folder with the unpacked models> <output folder>
+Usage: python -I photo_objects.py <folder with the unpacked models> <output folder> [name of Poly Haven ...]
 
 Every model of Poly Haven lies in a folder of its own name, as glTF with pictures of 1k. The scans have far more triangles than
 a small thing on the ground may cost, so they are reduced. The pictures of plants get the transparency that comes as a file of
 its own. The result has one node per variant, with the origin on the ground in the middle.
+The covered car needs its pictures of 2k, renamed to 1k.
 """
 import os
 import sys
@@ -21,6 +22,7 @@ OBJECTS = {
     "nettle_plant": ("weed_nettle", 500, 512, True, ("medium_a", "medium_b", "tall_a", "tall_b"), (1.05, 1.1, 1)),
     "utility_box_01": ("utility_box", 2200, 1024, False, None, None),
     "concrete_road_barrier": ("road_barrier", 1800, 1024, False, None, None),
+    "covered_car": ("covered_car", 13000, 2048, False, None, None),
 }
 
 
@@ -93,6 +95,15 @@ def convert(source, out, name, triangles, size, plant, variants, tint):
         for part in parts:
             if part not in kept:
                 bpy.data.objects.remove(part)
+        if name == "covered_car":
+            # Car and wheels are one thing, and each part stays where it is.
+            bpy.ops.object.select_all(action="DESELECT")
+            for part in kept:
+                part.select_set(True)
+            bpy.context.view_layer.objects.active = kept[0]
+            bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+            bpy.ops.object.join()
+            kept = kept[:1]
         for index, part in enumerate(kept):
             part.location = (0, 0, 0)
             part.name = part.data.name = f"{name}_{index + 1}"
@@ -113,6 +124,8 @@ def main():
     source, out = sys.argv[1:3]
     os.makedirs(out, exist_ok=True)
     for original, values in OBJECTS.items():
+        if sys.argv[3:] and original not in sys.argv[3:]:
+            continue
         convert(os.path.join(os.path.abspath(source), original), out, *values)
 
 

@@ -503,6 +503,18 @@
     {"kind": "concrete", "center": [-9.0, 4.38, -17.2], "size": [1.7, 0.16, 1.7]},
     {"kind": "concrete", "center": [22.35, 3.41, -9.7], "size": [1.7, 0.22, 1.7]}
   ],
+  "scenery": [
+    {"type": "base:compact", "position": [-20.5, -0.03, -27.4], "yaw": 90, "paint": "#8a3b2e"},
+    {"type": "base:compact", "position": [-15.0, -0.03, -27.4], "yaw": 90, "paint": "#aba590"},
+    {"type": "base:van", "position": [-23.6, -0.03, -24.0], "yaw": -90, "paint": "#4a6578"},
+    {"type": "base:compact", "position": [11.0, -0.03, -24.0], "yaw": -90, "paint": "#bd9848"},
+    {"type": "base:compact", "position": [29.0, -0.03, -27.4], "yaw": 90, "paint": "#607860"},
+    {"type": "base:compact", "position": [-30.6, -0.03, 14.8], "yaw": 90, "paint": "#984332"},
+    {"type": "base:compact", "position": [-30.5, -0.03, 20.0], "yaw": -90, "paint": "#b5ab95"},
+    {"type": "base:compact", "position": [-40.4, -0.03, 7.0], "yaw": -90, "paint": "#4d6b78"},
+    {"type": "base:van", "position": [-40.6, -0.03, 12.2], "yaw": 90, "paint": "#788660"},
+    {"type": "base:compact", "position": [-30.7, -0.03, 17.4], "yaw": 90, "paint": "#3b4653"}
+  ],
   "spawns": [
     {"position": [-22, 0, -9], "yaw": 248},
     {"position": [-22, 0, -4], "yaw": 260},

@@ -216,7 +216,7 @@ public sealed partial class WorldView : Node3D
             yield return LoadStep.Next;
         }
 
-        var fixtures = new MapFixtures(map, assets);
+        var fixtures = new MapFixtures(map, assets, assets.Content.Decor);
         m_Map.AddChild(fixtures);
         m_Impacts.UseMap(map, model.Surfaces, assets.Content, assets.Water, fixtures);
         BuildFlood(map, assets, model.Surfaces);

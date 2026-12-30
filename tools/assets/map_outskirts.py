@@ -10,6 +10,7 @@ import numpy as np
 
 import decals
 import map_kit as kit
+import scenery
 from geometry import linear, quads, unit
 from map_finish import fractal
 from stones import lump
@@ -26,13 +27,14 @@ rng = np.random.default_rng(63)
 @contextmanager
 def placed(x, z, yaw=0.0, y=0.0, lean=0.0, roll=0.0):
     """Moves everything that is built inside of the block. yaw turns like in the game, lean tips over to +z, roll along x."""
-    start = len(mesh.pieces)
+    start, things = len(mesh.pieces), len(scenery.THINGS)
     yield
     a, b, c = math.radians(yaw), math.radians(lean), math.radians(roll)
     turn = np.array(((math.cos(a), 0, math.sin(a)), (0, 1, 0), (-math.sin(a), 0, math.cos(a))))
     tip = np.array(((1, 0, 0), (0, math.cos(b), -math.sin(b)), (0, math.sin(b), math.cos(b))))
     over = np.array(((math.cos(c), -math.sin(c), 0), (math.sin(c), math.cos(c), 0), (0, 0, 1)))
     whole = turn @ tip @ over
+    scenery.move(things, whole, (x, y, z))
     for piece in mesh.pieces[start:]:
         piece["positions"] = piece["positions"] @ whole.T + (x, y, z)
         piece["normals"] = piece["normals"] @ whole.T
@@ -186,14 +188,34 @@ def site_fence(length=3.45, height=2.0, tint=GALVANIZED, tarp=None, hole=False):
     if tarp:
         a, b = -half + 0.04, half - 0.04
         torn = rng.uniform(0.35, 1.0, 9) ** 0.5 if rng.random() < 0.6 else np.ones(9)
-        u = np.linspace(a, b, 9)
+        # It hangs in folds from its ties, and is dirty where rain splashes up.
+        columns, rows, shift = 34, 9, rng.uniform(0, 6)
+        u = np.linspace(a, b, columns)
+        reaches = np.interp(np.linspace(0, 8, columns), np.arange(9), torn)
         top, low = height - 0.08, 0.25
+
+        def out_(x, t):
+            return 0.03 + 0.05 * t * math.sin(x * 4 + shift + t) + 0.022 * (0.3 + t) * math.sin(x * 13 + 1.5 * t + shift) + 0.012 * math.sin(x * 29 - 4 * t)
+
+        def level(x, t, reach):
+            tie = abs(math.sin((x - a) * math.pi / (b - a) * 6))
+            return top - 0.05 * tie * (1 - t) - (top - low) * reach * t
+
         points, normals = [], []
-        for x, reach in zip(u, torn):
-            for k in range(4):
-                points.append((x, top - (top - low) * reach * k / 3, 0.03 + 0.035 * math.sin(x * 4 + k)))
-                normals.append(unit((0.25 * math.cos(x * 4 + k), 0, 1)))
-        mesh.add(CLOTH, points, normals, quads(np.arange(36).reshape(9, 4)), shade(tarp, rng.uniform(0.85, 1)))
+        for x, reach in zip(u, reaches):
+            for k in range(rows):
+                t = k / (rows - 1)
+                points.append((x, level(x, t, reach), out_(x, t)))
+                normals.append(unit((-(out_(x + 0.01, t) - out_(x - 0.01, t)) / 0.02, 0.05, 1)))
+        tone = shade(tarp, rng.uniform(0.85, 1))
+        start = len(mesh.pieces)
+        mesh.add(CLOTH, points, normals, quads(np.arange(columns * rows).reshape(columns, rows)), tone)
+        heights = np.array([(p[1] - low) / (top - low) for p in points])
+        dirt = np.clip(1.15 - heights * 2.2, 0, 1) * 0.55 + 0.12 * np.sin(np.array([p[0] for p in points]) * 7 + shift) ** 2
+        mesh.pieces[start]["tint"] = mesh.pieces[start]["tint"] * (1 - dirt[:, None] * np.array((0.55, 0.65, 0.78)))
+        for i in range(7):
+            x = a + (b - a) * i / 6
+            mesh.rod((x, top - 0.03, 0.045), (x, height, 0.0), 0.007, METAL, (208, 204, 196), 4, False)
 
 
 def crowd_barrier(length=2.3, tint=GALVANIZED):
@@ -417,54 +439,13 @@ def container(tint, y=0.0, length=6.06, number=None):
 
 
 def car(tint=(110, 124, 136), burnt=False, van=False):
-    """Parked car along x, made for a look from some distance."""
-    paint = (74, 60, 52) if burnt else tint
-    top = 1.95 if van else 1.42
-    lower = [(-2.12, 0.42), (2.12, 0.42), (2.16, 0.62), (1.98, 0.84), (-2.08, 0.92), (-2.16, 0.66)]
-    cabin = [(-2.05, 0.9), (1.35, 0.82), (0.75, top), (-1.95, top)] if van else [(-1.72, 0.88), (1.02, 0.82), (0.32, top), (-1.18, top)]
-    mesh.extrude(lower, -0.86, 0.86, 2, METAL, paint)
-    mesh.box((-1.9, 0.22, -0.78), (1.95, 0.45, 0.78), METAL, (26, 26, 28), 0)
-    mesh.extrude(cabin, -0.74, 0.74, 2, METAL, paint)
-    glass = (14, 13, 12) if burnt else (70, 80, 86)
-    (a, y0), (b, _), (c, y1), (d, _) = cabin
-    for z, n in ((0.745, 1), (-0.745, -1)):
-        for p, q in ((0.1, 0.47), (0.53, 0.9)):
-            if van and p < 0.4:
-                continue
-            low, high = y0 + 0.07, y1 - 0.07
-            points = [(a + (b - a) * p, low, z), (a + (b - a) * q, low, z), (d + (c - d) * q, high, z), (d + (c - d) * p, high, z)]
-            mesh.add("window", points, [(0, 0, n)] * 4, [[0, 1, 2], [0, 2, 3]], glass)
-    for (x0, h0), (x1, h1), s in ((cabin[1], cabin[2], 1), (cabin[0], cabin[3], -1)):
-        n = unit((s * (h1 - h0), abs(x1 - x0), 0))
-        p, q = np.array((x0, h0, 0)) + (np.array((x1 - x0, h1 - h0, 0))) * 0.12 + n * 0.006, np.array((x0, h0, 0)) + (np.array((x1 - x0, h1 - h0, 0))) * 0.9 + n * 0.006
-        mesh.add("window", [p + (0, 0, -0.64), p + (0, 0, 0.64), q + (0, 0, 0.62), q + (0, 0, -0.62)], [n] * 4, [[0, 1, 2], [0, 2, 3]], glass)
-    for x in (-1.32, 1.34):
-        for z in (-0.88, 0.88):
-            s = 1 if z > 0 else -1
-            mesh.lathe((x, 0.31, z - 0.2 * s), (0, 0, s), [(0, 0.02), (0, 0.31), (0.2, 0.31), (0.21, 0.2), (0.2, 0.02)], METAL, (24, 24, 25) if not burnt else (60, 48, 42), 12, False)
-            mesh.lathe((x, 0.31, z + 0.012 * s), (0, 0, s), [(0, 0.19), (0.012, 0.03)], METAL, GALVANIZED if not burnt else (90, 68, 56), 10, False)
-    if not burnt:
-        for z in (-0.62, 0.62):
-            mesh.box((2.08, 0.62, z - 0.17), (2.15, 0.76, z + 0.17), METAL, (224, 226, 220), 0)
-            mesh.box((-2.15, 0.68, z - 0.15), (-2.09, 0.84, z + 0.15), METAL, (150, 34, 28), 0)
+    """Parked car along x."""
+    scenery.add("wreck" if burnt else "van" if van else "compact", tint=None if burnt else tint)
 
 
-def lorry(cab=(188, 92, 48), cover=(98, 112, 92)):
+def lorry(cab=(188, 92, 48)):
     """Lorry with a canvas over its load, along x."""
-    mesh.box((-4.2, 0.75, -1.0), (3.4, 1.0, 1.0), METAL, DARK, 0.02)
-    mesh.box((1.9, 0.6, -1.12), (3.7, 2.7, 1.12), METAL, cab, 0.1)
-    mesh.box((2.35, 1.65, -1.14), (3.1, 2.4, 1.14), "window", (66, 74, 80), 0)
-    mesh.box((3.66, 1.65, -0.95), (3.72, 2.45, 0.95), "window", (66, 74, 80), 0)
-    mesh.box((3.6, 0.55, -1.1), (3.82, 0.9, 1.1), METAL, DARK, 0.03)
-    mesh.box((-4.3, 1.0, -1.15), (1.7, 1.6, 1.15), WOOD, (150, 128, 104), 0.01)
-    outline = [(-1.14, 1.58), (1.14, 1.58), (1.12, 2.7), (0.7, 3.05), (-0.7, 3.05), (-1.12, 2.7)]
-    mesh.extrude(outline, -4.28, 1.68, 0, CLOTH, cover)
-    for x in np.arange(-3.6, 1.6, 1.0):
-        for s in (-1, 1):
-            mesh.beam((x, 1.6, 1.145 * s), (x, 2.7, 1.125 * s), 0.04, 0.012, METAL, shade(cover, 0.75))
-    for x in (-3.0, -1.7, 2.7):
-        for s in (-1, 1):
-            mesh.lathe((x, 0.48, 0.72 * s), (0, 0, s), [(0, 0.02), (0, 0.48), (0.32, 0.48), (0.34, 0.3), (0.26, 0.05)], METAL, (26, 26, 27), 14, False)
+    scenery.add("lorry", tint=cab)
 
 
 def track(length, gauge=1.435, ballast=True, sleepers=True):
@@ -541,6 +522,35 @@ def panes(face, along, y, width, height, columns=3, rows=2, broken=0.25, frame=D
         face.decal("streak_1", along + width * 0.2, y + height + 0.9, width, 2.2, SOOT, 0.7, out + 0.057, False, "wear")
 
 
+def saw_tooth(x0, x1, z0, z1, y, high, material, tint):
+    """One tooth of a saw roof: walls like the hall at its ends, sheet metal with seams, and windows on the upright side."""
+    mesh.extrude([(x0, y), (x1, y), (x1, y + high)], z0, z1, 2, material, tint)
+    a, b = np.array((x0, y, 0.0)), np.array((x1, y + high, 0.0))
+    way = unit(b - a)
+    up = np.array((-way[1], way[0], 0))
+    middle = (z0 + z1) / 2
+    lie = lambda t, z, out=0.0: a + (b - a) * t + up * out + (0, 0, z)  # noqa: E731
+    mesh.beam(lie(0, middle, 0.05), lie(1.015, middle, 0.05), z1 - z0 - 0.3, 0.1, METAL, (132, 126, 118))
+    for z in np.arange(z0 + 0.9, z1 - 0.5, 1.5):
+        mesh.beam(lie(0, z, 0.13), lie(1.01, z, 0.13), 0.05, 0.07, METAL, (112, 107, 100))
+    for z in (z0 + 0.02, z1 - 0.02):
+        # Coping of stone along the slope, and a round vent below it
+        mesh.beam(lie(-0.01, z, 0.07), lie(1.02, z, 0.07), 0.42, 0.16, CONCRETE, (198, 190, 178))
+        s = -1 if z < middle else 1
+        place = np.array((x0 + (x1 - x0) * 0.74, y + high * 0.30, z - 0.02 * s + 0.05 * s))
+        mesh.lathe(place - (0, 0, 0.05 * s), (0, 0, s), [(0, 0.62), (0.09, 0.62), (0.09, 0.47), (0.03, 0.45)], CONCRETE, (198, 190, 178), 16, False)
+        mesh.lathe(place + (0, 0, 0.01 * s), (0, 0, s), [(0.0, 0.47), (0.01, 0.0)], METAL, (38, 40, 42), 16, False)
+        for k in (-0.26, -0.09, 0.09, 0.26):
+            half = math.sqrt(0.46 ** 2 - k * k)
+            mesh.beam(place + (-half, k, 0.0), place + (half, k, 0.0), 0.05, 0.05, METAL, (92, 90, 86))
+        stick(str(rng.choice(["leak_1", "leak_2"])), (x1 - 1.0, y + high * 0.5, z + 0.03 * s), (0, 0, s), 1.4, 2.4, alpha=0.7)
+    glass = Face(np.array((x0, y, z0)), np.array((x1, y + high, z1)), "+x")
+    glass.flat(z0 + 0.6, y + 0.5, z1 - 0.6, y + high - 0.35, 0.02, METAL, (58, 66, 70))
+    for z in np.arange(z0 + 0.6, z1 - 0.5, 1.2):
+        glass.box(z - 0.03, y + 0.5, z + 0.03, y + high - 0.35, 0.02, 0.07, METAL, (120, 112, 102), 0)
+    glass.box(z0 + 0.6, y + high * 0.52, z1 - 0.6, y + high * 0.52 + 0.06, 0.02, 0.07, METAL, (120, 112, 102), 0)
+
+
 def works_hall(x0, z0, x1, z1, height, material=BRICK, tint=(250, 236, 226), sides="+z", bay=5.0, roof="flat", broken=0.25, soot=0.12, doors=(1,), step=3.0):
     """Hall for the surroundings with pillars, tall windows and gates on the sides that players can see."""
     low, high = np.array((x0, 0.0, z0)), np.array((x1, height, z1))
@@ -575,7 +585,7 @@ def works_hall(x0, z0, x1, z1, height, material=BRICK, tint=(250, 236, 226), sid
     if roof == "saw":
         for x in np.arange(x0, x1 - 0.1, (x1 - x0) / max(1, round((x1 - x0) / 7.5))):
             wide = (x1 - x0) / max(1, round((x1 - x0) / 7.5))
-            mesh.extrude([(x, height + 0.3), (x + wide, height + 0.3), (x + wide, height + 3.8)], z0, z1, 2, METAL, (120, 118, 114))
+            saw_tooth(x, x + wide, z0, z1, height + 0.3, 3.5, material, tint)
     elif roof == "gable":
         middle = (z0 + z1) / 2
         mesh.extrude([(z0 - 0.4, height + 0.3), (z1 + 0.4, height + 0.3), (middle, height + 3.2)], x0 - 0.3, x1 + 0.3, 0, METAL, (128, 112, 102))

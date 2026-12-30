@@ -110,6 +110,18 @@ internal static class VehicleTests
     }
 
     [Test]
+    public static void VehiclesOfTheSceneryStandWhereNobodyGetsTo()
+    {
+        GameMap[] maps = [.. TestMatch.BaseContent.Maps.Values.Where(map => map.Scenery.Count > 0)];
+        Check.That(maps.Length > 0, "some maps have vehicles beyond the border");
+        foreach (GameMap map in maps)
+        {
+            Check.That(map.Scenery.FirstOrDefault(thing => !map.IsOutside(thing.Position)) is not MapDecor wrong, $"{map.Id}: a vehicle without collision within the border");
+            Check.That(map.Original.WithStages([.. Enumerable.Repeat((byte)1, map.Breaches.Count)]).Scenery.Count == map.Scenery.Count, $"{map.Id}: they stay when walls break");
+        }
+    }
+
+    [Test]
     public static void MistakesInVehiclesAreExplained()
     {
         Expect(() => Content(45), "multiple of 90");
