@@ -121,6 +121,9 @@ public sealed class UserSettings
     /// <summary>One of <see cref="HeadshotSounds.Choices"/>.</summary>
     public string HeadshotSound { get; set; } = HeadshotSounds.Standard;
 
+    /// <summary>What happens at several kills in a row, see <see cref="StreakAnnouncer"/>: 0 = nothing, 1 = only the words on the screen, 2 = with the voice.</summary>
+    public int KillStreaks { get; set; } = StreakAnnouncer.Voice;
+
     /// <summary>How many of 100 deaths look or sound less serious.</summary>
     public int FunnyFallPercent { get; set; } = 15;
     public int ScreamPercent { get; set; } = 15;
@@ -225,6 +228,7 @@ public sealed class UserSettings
         settings.GraphicsChanges ??= [];
         settings.Graphics = settings.Graphics.Repaired();
         settings.KillCam = Math.Clamp(settings.KillCam, 0, 2);
+        settings.KillStreaks = Math.Clamp(settings.KillStreaks, StreakAnnouncer.Off, StreakAnnouncer.Voice);
         settings.HeadshotSound = HeadshotSounds.Repaired(settings.HeadshotSound);
         settings.Blood = Math.Clamp(settings.Blood, 0, 4);
         settings.CorpseSeconds = Math.Clamp(settings.CorpseSeconds, 0, 300);

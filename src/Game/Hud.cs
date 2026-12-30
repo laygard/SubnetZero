@@ -47,6 +47,7 @@ public sealed partial class Hud : Control
     private HudLoadout m_Loadout = null!;
     private HudGhost m_Ghost = null!;
     private HudKillCam m_KillCam = null!;
+    private HudStreak m_Streak = null!;
     private Label m_Status = null!;
     private Label m_Host = null!;
     private Label m_Phase = null!;
@@ -126,7 +127,8 @@ public sealed partial class Hud : Control
         m_Loadout = new HudLoadout(m_Icons) { FireMode = m_FireMode };
         m_Ghost = new HudGhost();
         m_KillCam = new HudKillCam(m_Icons);
-        foreach (HudPart part in new HudPart[] { m_Radar, m_Match, m_Feed, m_Vitals, m_Effects, m_Air, m_Flood, m_Loadout, m_Ghost, m_KillCam })
+        m_Streak = new HudStreak();
+        foreach (HudPart part in new HudPart[] { m_Radar, m_Match, m_Feed, m_Vitals, m_Effects, m_Air, m_Flood, m_Loadout, m_Ghost, m_KillCam, m_Streak })
         {
             m_Parts.AddChild(part);
         }
@@ -195,6 +197,7 @@ public sealed partial class Hud : Control
         m_Match.Shown = connected && killCam is null;
         m_KillCam.Shown = connected && killCam is not null && !menuOpen;
         m_Feed.Shown = killCam is null;
+        m_Streak.Shown = playing && killCam is null && !table && !menuOpen;
         if (!connected)
         {
             m_Center.Text = m_Banner.Text = m_Phase.Text = m_MarkerStatus.Text = m_SecondStatus.Text = m_Controls.Text = "";
@@ -343,6 +346,8 @@ public sealed partial class Hud : Control
     }
 
     public void AddKill(KillEntry kill) => m_Feed.Add(kill);
+
+    public void ShowStreak(StreakCall call) => m_Streak.Show(call);
 
     public void AddMessage(string text) => m_Feed.Add(text);
 

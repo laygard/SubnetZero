@@ -60,6 +60,10 @@ Pitch, strength and echo are changed, and some weapons are mixed from two record
 
 `mods/base/assets/sounds/step_*.ogg` and `land_*.ogg` are mixed by `tools/assets/step_sounds.py` from recordings by Nox_Sound on Freesound (https://freesound.org/people/Nox_Sound/), released as CC0 1.0: numbers 490951 (hard dirty ground, wading), 530384 (gritty stones), 543685 (wood), 548384 (mud), 556002 (gravel), 556042 (grass), 558472 (rock), 564893 (wet sand) and 496420 (leaves), each at `https://freesound.org/s/<number>/`. Used were the single footfalls cut from them in https://github.com/hoffspot/conquest, commit `2d73b28ff1641c5fe14bc90f699077dbe5b1b79a`, folder `client/sounds`. The ringing of metal, the hollow sound of boards and plastic and the click of tiles are calculated and lie on top of a recording.
 
+## Announcer of the kill streaks
+
+`mods/base/assets/sounds/streak_*.ogg` is a computed voice, no recording and no copy of a real announcer. `tools/assets/announcer.py` lets it speak with [Kokoro 82M](https://huggingface.co/hexgrad/Kokoro-82M) (weights under Apache 2.0, stock voice `am_fenrir`) through [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0), makes it deeper and adds the hall. Neither the model nor the program is part of the game.
+
 ## Sounds of the world, of water, traps, signals and chickens
 
 `tools/assets/recorded_sounds.py` mixes them from recordings that are released as CC0 1.0. Its list `SOURCES` names the file that is loaded for each layer. Pitch, length, strength and frequencies are changed, and most sounds have several layers. On 2026-12-30 the original page of every recording named CC0. For the "Impact Sounds" by Kenney the license file in their archive was read instead.

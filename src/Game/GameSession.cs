@@ -74,6 +74,8 @@ public sealed partial class GameSession : Node3D
 
     // Its own player, so that the next hit does not cut off the joke.
     private readonly AudioStreamPlayer m_Headshot = new() { MaxPolyphony = 2, VolumeDb = -8 };
+    private readonly StreakAnnouncer m_Announcer = new();
+    private readonly KillStreaks m_Streaks = new();
     private readonly string m_HostInfo = "";
     private InputButtons m_Tapped;
     private double m_TickTime;
@@ -160,7 +162,7 @@ public sealed partial class GameSession : Node3D
     public void Wade(Vector3 place) => m_World.Wade(place);
 
     public IReadOnlyList<string> FindSilentSounds() => m_Client.Weapons.All.SelectMany(weapon => weapon.Sounds.Values.SelectMany(files => files)).Concat(WorldView.Sounds)
-        .Concat([.. m_HitSounds, .. m_KillSounds, .. HeadshotSounds.AllFiles, .. m_HurtSounds, "base:assets/sounds/fire_start.ogg", "base:assets/sounds/menu.ogg"])
+        .Concat([.. m_HitSounds, .. m_KillSounds, .. HeadshotSounds.AllFiles, .. StreakAnnouncer.AllFiles, .. m_HurtSounds, "base:assets/sounds/fire_start.ogg", "base:assets/sounds/menu.ogg"])
         .Distinct().Where(file => m_Assets!.Sound(file) is not AudioStream sound || sound.GetLength() < 0.05).ToList();
 
     /// <summary>A menu of a mod wants to be shown.</summary>
@@ -183,6 +185,8 @@ public sealed partial class GameSession : Node3D
     /// <summary>Shows the score table without holding Tab, for automatic tests.</summary>
     public bool ShowScore { get; set; }
 
+    public StreakAnnouncer Announcer => m_Announcer;
+
     public List<GameEvent> ReceivedHits { get; } = [];
 
     public override void _Ready()
@@ -203,6 +207,9 @@ public sealed partial class GameSession : Node3D
         AddChild(m_Handling);
         AddChild(m_Feedback);
         AddChild(m_Headshot);
+        AddChild(m_Announcer);
+        m_Announcer.SoundOf = call => m_Settings.KillStreaks == StreakAnnouncer.Voice ? m_Assets?.Sound(StreakAnnouncer.FileOf(call)) : null;
+        m_Announcer.Called += m_Hud.ShowStreak;
         var layer = new CanvasLayer();
         AddChild(layer);
         layer.AddChild(m_Hud);
@@ -544,6 +551,12 @@ public sealed partial class GameSession : Node3D
         while (m_Client.TryGetEvent(out GameEvent item))
         {
             OnEvent(item);
+        }
+
+        if (m_Client.Match.Phase != MatchPhase.Running)
+        {
+            m_Streaks.Reset();
+            m_Announcer.Clear();
         }
 
         CheckWeaponChoice(delta);
@@ -984,6 +997,11 @@ public sealed partial class GameSession : Node3D
             PlayHit(item);
         }
 
+        if (item.Killed)
+        {
+            CountStreak(item);
+        }
+
         if (item.VictimId == m_Client.Session.PlayerId && item.From is float bearing)
         {
             m_Hud.ShowDamageFrom(bearing, item.Damage / (float)Math.Max(1, m_Client.Session.MaxHealth));
@@ -1187,6 +1205,29 @@ public sealed partial class GameSession : Node3D
         if (item.Killed || sound is null)
         {
             PlayFeedback(item.Killed ? m_KillSounds : m_HitSounds);
+        }
+    }
+
+    /// <summary>Only what the player has done. Teammates and oneself do not count, as in the table.</summary>
+    private void CountStreak(in GameEvent item)
+    {
+        ushort self = m_Client.Session.PlayerId;
+        if (item.VictimId == self)
+        {
+            m_Streaks.Die();
+            return;
+        }
+
+        byte team = TeamOf(self);
+        if (item.ShooterId != self || (team != 0 && team == TeamOf(item.VictimId)))
+        {
+            return;
+        }
+
+        IReadOnlyList<StreakCall> calls = m_Streaks.Kill(Time.GetTicksMsec() / 1000.0, m_Client.Alive);
+        if (m_Settings.KillStreaks != StreakAnnouncer.Off && m_KillCam is null)
+        {
+            m_Announcer.Announce(calls, m_Headshot.Playing ? m_Headshot.Stream.GetLength() - m_Headshot.GetPlaybackPosition() : 0);
         }
     }
 
