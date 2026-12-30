@@ -11,6 +11,7 @@ import stones
 import wadi_parts as parts
 from borgo_parts import BEAM, BROWN, CREAM, GREEN, HONEY, IRON, OCHRE, OLIVE, PALE, ROSE, STONE, STRIPES, TERRACOTTA, far_home, pitched, thin
 from map_finish import Weather, countryside, fractal, landscape, mix, tuft
+from map_plan import Walk
 from map_kit import CONCRETE, METAL, WOOD, around, ground, mesh, random, shade
 from map_scenery import GRASS, ROOF, RUBBLE, SETTS, STUCCO, cloth, gabled, leaf_cards, tree
 from plants import own_numbers
@@ -47,7 +48,14 @@ def floor(plan, face, a):
 
 
 def fronts(plan, town):
-    free = Fronts(plan)
+    free, walk = Fronts(plan), Walk(plan)
+    places = np.array(walk.nodes)[sorted(walk.flood(walk.nearest(*plan.spawns[0]["position"])))]
+
+    def within_reach(face, a, level):
+        """Whether somebody can jump up to there, from a stair, a gallery or something low."""
+        x, _, z = face.point(a, 0)
+        return ((np.hypot(places[:, 0] - x, places[:, 2] - z) < 2.4) & (places[:, 1] > level - 3.25) & (places[:, 1] < level + 1.5)).any()
+
     walls = [(low, high, shutters, material) for low, high, shutters, material, _ in town.houses]
     walls += [(np.array((16.0, 0, 2.0)), np.array((33.6, 7.9, 14.0)), GREEN, STUCCO), (np.array((14.0, 1.6, -17.0)), np.array((15.0, 7.4, 1.0)), GREEN, STUCCO)]
 
@@ -82,7 +90,7 @@ def fronts(plan, town):
                     door(face, a, y, 1.15, 2.25, tint, STONE, studs=number % 4 == 0)
                     free.take(face, a, y, 1.8, 2.6)
                     had = True
-                    if rng.random() < 0.6 and free.free(face, a + 1.2, y + 2.95, 0.3, 0.7, 0.6):
+                    if rng.random() < 0.6 and not within_reach(face, a + 1.2, y + 3.3) and free.free(face, a + 1.2, y + 2.95, 0.3, 0.7, 0.6):
                         lantern(face, a + 1.2, y + 3.4)
                         free.take(face, a + 1.2, y + 2.8, 0.4, 0.7)
                 elif free.free(face, a, y + 1.02, 1.95, 1.45, 0.4):
@@ -91,9 +99,10 @@ def fronts(plan, town):
                     free.take(face, a, y + 1.0, 1.9, 1.45)
                 for level in (y + 3.3, y + 5.7):
                     if face.top - level > 1.5 and free.free(face, a, level, 1.95, 1.45, 0.5):
-                        window(face, a, level + 0.1, 0.82, 1.25, shutters, False)
+                        near = within_reach(face, a, level)
+                        window(face, a, level + 0.1, 0.82, 1.25, shutters, False, ("shut", "barred")[i % 2] if near else None)
                         free.take(face, a, level, 1.9, 1.45)
-                        if rng.random() < 0.3:
+                        if not near and rng.random() < 0.3:
                             window_box(face, a, level + 0.02, rng)
                     elif face.top - level > 0.8 and rng.random() < 0.3 and free.free(face, a, level, 0.7, 0.66, 0.3):
                         parts.niche_window(face, a, level + 0.05, 0.42)
@@ -235,12 +244,12 @@ def parapet():
     posts = [x for x in np.arange(-35.9, 36.2, 3.12) if not -14.3 < x < -8.7]
     turned = stones.moulded([(0, 0.09), (0.06, 0.06), (0.2, 0.115), (0.32, 0.1), (0.5, 0.05), (0.56, 0.085)], 1)
     for x in posts:
-        mesh.box((x - 0.2, -0.05, z - 0.02), (x + 0.2, 1.02, z + 0.38), CONCRETE, shade(STONE, random.uniform(0.9, 1.0)), 0.02, 0.7)
+        mesh.box((x - 0.2, -0.05, z - 0.02), (x + 0.2, 1.02, z + 0.38), STUCCO, shade(STONE, random.uniform(0.9, 1.0)), 0.02, 0.7)
         mesh.box((x - 0.25, 1.02, z - 0.05), (x + 0.25, 1.12, z + 0.43), STUCCO, STONE, 0.02)
     for i, (p, q) in enumerate(zip(posts, posts[1:])):
         if q - p > 4:
             continue
-        mesh.box((p + 0.2, -0.05, z + 0.02), (q - 0.2, 0.2, z + 0.34), CONCRETE, shade(STONE, 0.95), 0.012, 0.8)
+        mesh.box((p + 0.2, -0.05, z + 0.02), (q - 0.2, 0.2, z + 0.34), STUCCO, shade(STONE, 0.95), 0.012, 0.8)
         mesh.box((p + 0.2, 0.76, z), (q - 0.2, 0.92, z + 0.36), STUCCO, STONE, 0.02, 0.8)
         if i % 3 == 1:
             mesh.box((p + 0.2, 0.15, z + 0.06), (q - 0.2, 0.8, z + 0.3), STUCCO, CREAM, 0, 0.9, ("-y", "+y"))
@@ -249,7 +258,7 @@ def parapet():
             x = p + 0.2 + (q - p - 0.4) * (k + 0.5) / 7
             if random.random() < 0.02:
                 continue
-            mesh.lathe((x, 0.2, z + 0.18), (0, 1, 0), turned, CONCRETE, shade(STONE, random.uniform(0.88, 1.02)), 8, False, exact=True)
+            mesh.lathe((x, 0.2, z + 0.18), (0, 1, 0), turned, STUCCO, shade(STONE, random.uniform(0.88, 1.02)), 8, False, exact=True)
         if i % 6 == 2:
             urn(p, z + 0.18, 1.12)
 

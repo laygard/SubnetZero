@@ -265,7 +265,7 @@ class Walk:
         lows, highs = np.array([b[0] for b in plan.boxes]), np.array([b[1] for b in plan.boxes])
         (hx, hz) = plan.size
         xs, zs = np.arange(math.ceil(-hx / CELL), math.floor(hx / CELL) + 1), np.arange(math.ceil(-hz / CELL), math.floor(hz / CELL) + 1)
-        self.cells, self.nodes = {}, []
+        self.cells, self.nodes, self.lows, self.highs = {}, [], lows, highs
         for x in xs:
             for z in zs:
                 px, pz = x * CELL, z * CELL
@@ -295,6 +295,11 @@ class Walk:
                 climb = self.nodes[n][1] - y
                 if climb > 0.95 or climb < -3 or (diagonal and abs(climb) > 0.3):
                     continue
+                if climb < -0.55:
+                    # Nobody falls through a floor to what stands below it.
+                    (px, low, pz) = self.nodes[n]
+                    if ((self.lows < (px + HALF, y + TALL, pz + HALF)) & (self.highs > (px - HALF, low + 0.01, pz - HALF))).all(1).any():
+                        continue
                 length = CELL * (1.4142 if diagonal else 1)
                 result.append((n, length * (1 + narrow) + (3 if climb > 0.55 else abs(climb)), length, climb))
         return result

@@ -44,7 +44,7 @@ public sealed class NavGrid
         FindPlaces(map);
         for (int i = 0; i < m_Nodes.Count; i++)
         {
-            m_Links.Add(FindLinks(i).ToArray());
+            m_Links.Add(FindLinks(map, i).ToArray());
         }
 
         m_Costs = new float[m_Nodes.Count];
@@ -272,7 +272,7 @@ public sealed class NavGrid
         }
     }
 
-    private IEnumerable<(int Node, float Cost)> FindLinks(int node)
+    private IEnumerable<(int Node, float Cost)> FindLinks(GameMap map, int node)
     {
         Vector3 here = m_Nodes[node];
         (int x, int z) = CellOf(here);
@@ -290,6 +290,12 @@ public sealed class NavGrid
             {
                 float climb = m_Nodes[next].Y - here.Y;
                 if (climb is > MaxJump or < -MaxDrop || (diagonal && MathF.Abs(climb) > 0.3f))
+                {
+                    continue;
+                }
+
+                // Nobody falls through a floor to what stands below it.
+                if (climb < -MaxClimb && !map.IsFree(PlayerState.BoundsAt(m_Nodes[next] + new Vector3(0, Skin, 0), PlayerState.StandingHeight - climb)))
                 {
                     continue;
                 }

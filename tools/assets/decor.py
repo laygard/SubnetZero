@@ -181,6 +181,11 @@ AREAS = {
         ((-29, -6.5, 29, 5.5, -1, 0.1), [MARKET, SPICES, JARS, POTS_CHAIR, STORE, MARKET]), ((-38, 20, 27, 32, -2, -0.5), [barrels, NETS, STORE, POTTERY]), ((6, 5, 24, 19, 0.5, 4), [POTS, TEA, POTTERY]),
         ((1, 5, 29, 20, -1, 0.1), [POTTERY, MARKET, barrels, POTS]), ((-38, -34, -28, 20, -1, 0.1), [storage, empties, STORE, barrels, gas]), ((28, -34, 38, 20, -1, 0.1), [storage, STABLE, barrels, empties, STORE]), ((-38, -34, 38, 34, -3, 5), [POTS, STORE, JARS, STABLE]),
     ],
+    "borgo": [
+        ((16.4, 2.4, 33.3, 13.6, -1, 2), [barrels, STORE, empties, barrels]), ((16.4, 2.4, 33.3, 13.6, 4, 5), [TAVERN, POTS_CHAIR, STORE]), ((-36, 9, -25, 22, -1, 2), [MARKET, STORE, MARKET, POTS]),
+        ((-26, -2, -19, 13, 1, 2), [MARKET, POTS, STORE]), ((14, -21, 34, 2, 1, 6), [POTS, TAVERN, JARS, POTS_CHAIR]), ((-36, -32, -10, -4, 3, 7), [POTS, POTS_CHAIR, TAVERN, JARS]),
+        ((-36, 21, 36, 32, -1, 0.1), [barrels, POTS, TAVERN, STORE, MARKET]), ((-36, -32, 36, 32, -1, 7), [POTS, TAVERN, POTS_CHAIR, JARS, STORE]),
+    ],
     "fischerdorf": [
         ((6.4, 9.9, 14.6, 15.1, -1, 0.1), [SHED, FLOATS]), ((-17, 9, -7, 15, -1, 0.1), [CATCH]), ((-32, 6, 32, 9, -1, 0.1), [HARBOUR, CATCH, POTS, NETS]), ((-32, 9, 32, 17, -1, 0.1), [NETS, FLOATS, HARBOUR, CATCH]),
         ((-17, 1, -8, 6, 1.4, 1.8), [TAVERN]), ((-32, -6, 32, 6, 2, 2.9), SMALL), ((-32, -6, 32, 6, 1.4, 1.8), [POTS, POTS_CHAIR, POTS, MARKET]), ((-13, -25, -5, -17.8, 3, 3.4), [KIOSK, STORE]), ((-32, -26, 32, -6, 3, 3.4), [POTS, TAVERN, POTS_CHAIR, JARS, MARKET]),

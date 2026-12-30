@@ -127,7 +127,7 @@ def cellar():
     wall, inner = OCHRE, shade(CREAM, 0.95)
     top = 7.9
     plan.wall(15, 2, 33.6, 2.4, LOW, top, STUCCO, wall, [(17, 19, MIDDLE, MIDDLE + 2.4), (23.4, 24.8, GALLERY, GALLERY + 2.3), (31, 32.6, GALLERY, GALLERY + 2.3), (27.6, 28.8, GALLERY + 1.0, GALLERY + 2.2)], 0.02)
-    plan.wall(16, 13.6, 33.6, 14, LOW, top, STUCCO, wall, [(28.4, 30.6, 0, 2.6), (24, 25.2, GALLERY + 1.0, GALLERY + 2.2), (31.4, 32.6, GALLERY + 1.0, GALLERY + 2.2)], 0.02)
+    plan.wall(16, 13.6, 33.6, 14, LOW, top, STUCCO, wall, [(28.4, 30.6, 0, 2.6), (28.9, 30.1, GALLERY + 1.0, GALLERY + 2.2)], 0.02)
     plan.wall(16, 2.4, 16.4, 13.6, LOW, top, STUCCO, wall, [(9.5, 11.3, MIDDLE, MIDDLE + 2.4)], 0.02)
     plan.solid((33.3, LOW, 2.4), (33.6, top, 13.6), STUCCO, inner, 0, skip=("-y",))
     # Arches of hewn stone in the doors
@@ -158,6 +158,9 @@ def cellar():
     for x, z in ((20.0, 8.0), (28.0, 8.0)):
         town.lamp(x, top - 0.34, z)
     pitched(15.9, 2, 33.7, 14, top, (252, 240, 228), wall)
+    # The eaves are within reach from the parapet of the balcony and of the gallery.
+    plan.hidden((15.6, top - 0.2, 1.64), (34, top + 0.25, 2), "canopy")
+    plan.hidden((16, top, 2), (33.6, top + 0.9, 14), "canopy")
     # Table and chests of the parlour
     plan.solid((25.2, GALLERY, 8.6), (28.4, GALLERY + 0.9, 9.8), WOOD, shade(BEAM, 0.85), 0.03)
     plan.solid((20.4, GALLERY, 4.2), (21.6, GALLERY + 1.1, 5.4), WOOD, shade(BEAM, 0.75), 0.03)
@@ -228,6 +231,8 @@ def church_square():
     town.balustrade(-17.45, -22, -15.95, -21.78, floor)
     plan.solid((-17.9, 9.0, -22), (-14, 9.3, -4.5), WOOD, (214, 184, 150), 0, 1.0)
     pitched(-17.9, -22, -14, -4.5, 9.3, (252, 240, 228), CREAM)
+    plan.hidden((-14, 9.1, -22.3), (-13.6, 9.65, -4.2), "canopy")
+    plan.hidden((-18.3, 9.1, -22.3), (-17.9, 9.65, -4.2), "canopy")
     for z in (-19, -10, -6.5):
         town.lamp(-16.6, slab, z)
     town.lamp(-16.0, 9.0, -11.6)
