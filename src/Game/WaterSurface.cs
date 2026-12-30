@@ -74,9 +74,10 @@ public sealed class WaterSurface
                 foam += smoothstep(0.45, 1.6, strength * (0.6 + 0.4 * sin(far * 31.0 + atan(way.y, way.x) * 9.0)));
             }
             if (rain.x > 0.0) {
-                float clear = 1.0 - smoothstep(10.0, 26.0, length(VERTEX));
+                // Below a roof there is nothing to calculate.
+                float clear = (1.0 - smoothstep(10.0, 26.0, length(VERTEX))) * under_sky(world_place);
                 if (clear > 0.0) {
-                    vec2 lean = rings(place) * under_sky(world_place) * clear * 0.32;
+                    vec2 lean = rings(place) * clear * 0.32;
                     sum += lean;
                     drops = ring_light(lean, world_place, CAMERA_POSITION_WORLD);
                 }
