@@ -17,8 +17,8 @@ public sealed partial class GrassField : Node3D
     // Close to the players there are many clumps, beyond the border fewer.
     private const float Spacing = 0.17f;
     private const float FarSpacing = 0.3f;
-    private const float ShrinkFrom = 16;
-    private const float ShrinkTo = 30;
+    private const float ShrinkFrom = 21;
+    private const float ShrinkTo = 25;
 
     // {0}: more render modes, {1}: defines
     private const string Code = """
@@ -27,8 +27,8 @@ public sealed partial class GrassField : Node3D
 
         {1}
         uniform sampler2D albedo_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-        uniform float shrink_from = 16.0;
-        uniform float shrink_to = 30.0;
+        uniform float shrink_from = 21.0;
+        uniform float shrink_to = 25.0;
 
         varying float level;
         varying vec3 tone;
@@ -36,13 +36,15 @@ public sealed partial class GrassField : Node3D
         void vertex() {
             vec3 root = MODEL_MATRIX[3].xyz;
             float far = distance(root, CAMERA_POSITION_WORLD);
-            // Not all at once, the edge would wander along with the eye.
-            float own = fract(root.x * 7.31 + root.z * 3.17) * 5.0;
+            // One after the other, so there are fewer the further away they are, and no edge wanders along with the eye.
+            float own = fract(root.x * 7.31 + root.z * 3.17) * 14.0;
             float grown = 1.0 - smoothstep(shrink_from - own, shrink_to - own, far);
+            // Those that are left are broader, that covers as much and flickers less.
+            float broad = 1.0 + 0.7 * smoothstep(4.0, 16.0, far);
             level = 1.0 - UV.y;
             float phase = dot(root.xz, vec2(1.9, 1.3));
             float gust = 0.55 + 0.45 * sin(TIME * 0.6 - dot(root.xz, vec2(0.11, 0.07)));
-            vec3 moved = (MODEL_MATRIX * vec4(VERTEX.x, VERTEX.y * grown, VERTEX.z, 1.0)).xyz;
+            vec3 moved = (MODEL_MATRIX * vec4(VERTEX * vec3(broad, grown, broad) * step(0.001, grown), 1.0)).xyz;
             moved.xz += vec2(sin(TIME * 1.7 + phase), cos(TIME * 1.4 + phase * 0.8)) * 0.012 * gust * level * grown;
             VERTEX = (inverse(MODEL_MATRIX) * vec4(moved, 1.0)).xyz;
             // The upper row shows short grass, the lower one long grass.
@@ -51,14 +53,13 @@ public sealed partial class GrassField : Node3D
         }
 
         void fragment() {
-            vec4 blade = texture(albedo_map, UV);
+            // Blades are thinner than a pixel after a few steps, a sharper picture and more opacity keep them.
+            vec4 blade = texture(albedo_map, UV, -0.7);
             vec2 size = vec2(textureSize(albedo_map, 0));
             vec2 dx = dFdx(UV) * size;
             vec2 dy = dFdy(UV) * size;
             float mip = max(0.0, 0.5 * log2(max(max(dot(dx, dx), dot(dy, dy)), 0.000001)));
-            // Blades are thinner than a pixel after a few steps, a sharper picture and more opacity keep them.
-            float outline = texture(albedo_map, UV, -1.5).a;
-            ALPHA = clamp(outline * (1.0 + max(mip - 1.5, 0.0) * 0.45), 0.0, 1.0);
+            ALPHA = clamp(blade.a * (1.0 + max(mip - 1.0, 0.0) * 0.45), 0.0, 1.0);
             ALPHA_SCISSOR_THRESHOLD = 0.45;
         #ifdef SMOOTH_EDGES
             ALPHA_ANTIALIASING_EDGE = 0.25;

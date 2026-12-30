@@ -201,7 +201,7 @@ def tree(x, z, y=0.0, height=6.5, radius=2.4, tint=(150, 186, 104), trunk=0.17, 
     hole = kit.soft_noise(starts + seed, radius * 0.42, 62)
     chance = (0.05 + np.clip(deep, 0, 1) ** 3.2) * (0.5 + 0.5 * inside) * np.where(hole < -0.26, 0.02, 1)
     pick = rng.choice(len(starts), leaves, p=chance / chance.sum())
-    spread = 0.13 * radius / 2.4 if detail else 0.12 * radius
+    spread = 0.13 * radius / 2.4 if detail else 0.07 * radius
     places = starts[pick] + rng.normal(0, spread, (leaves, 3))
     way = ways[pick] + rng.normal(0, 0.34, (leaves, 3)) + rows(offset[pick]) * 0.55
     deep = deep[pick]

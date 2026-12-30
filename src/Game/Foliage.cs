@@ -57,13 +57,21 @@ public static class Foliage
             float gust = 0.55 + 0.45 * sin(TIME * 0.6 - dot(place.xz, vec2(0.11, 0.07)));
             vec3 sway = vec3(sin(TIME * 1.3 + phase), 0.35 * sin(TIME * 1.9 + phase * 1.7), cos(TIME * 1.1 + phase * 0.8));
             vec3 tremble = vec3(sin(TIME * 5.3 + phase * 5.0), sin(TIME * 6.1 + phase * 7.0), cos(TIME * 4.7 + phase * 6.0));
+        #ifdef HIDDEN
+            POSITION = vec4(2.0, 2.0, 2.0, 1.0);
+        #endif
             VERTEX += (sway * 0.7 + tremble * 0.3) * gust * swing * loose;
         }
 
         void fragment() {
             vec3 color = COLOR.rgb;
         #ifdef PICTURE
+        #ifdef RELIEF
+            // A sharper picture for the outline, otherwise the sky between the leaves closes from afar and every twig becomes one lump.
+            vec4 twig = texture(albedo_map, UV, -1.0);
+        #else
             vec4 twig = texture(albedo_map, UV);
+        #endif
             color *= twig.rgb;
             // Smaller pictures far away lose their thin parts. More opacity gives the crown back its weight.
             vec2 size = vec2(textureSize(albedo_map, 0));
@@ -71,9 +79,7 @@ public static class Foliage
             vec2 dy = dFdy(UV) * size;
             float level = max(0.0, 0.5 * log2(max(max(dot(dx, dx), dot(dy, dy)), 0.000001)));
         #ifdef RELIEF
-            // A sharper picture for the outline, otherwise the sky between the leaves closes from afar and every twig becomes one lump.
-            float outline = texture(albedo_map, UV, -1.5).a;
-            ALPHA = clamp(outline * (1.0 + max(level - 1.5, 0.0) * 0.12), 0.0, 1.0);
+            ALPHA = clamp(twig.a * (1.0 + max(level - 1.0, 0.0) * 0.12), 0.0, 1.0);
         #else
             ALPHA = clamp(twig.a * (1.0 + level * 0.25), 0.0, 1.0);
         #endif
@@ -127,6 +133,11 @@ public static class Foliage
     /// <param name="relief">Normals of the single leaves on it, or null.</param>
     public static ShaderMaterial Create(string name, Texture2D? twigs, Texture2D? relief = null)
     {
+        if (AutoTest.Switch("--plain-leaves"))
+        {
+            relief = null;
+        }
+
         // Without a picture everything would be a white rectangle, blades are drawn as they are.
         bool weeds = name == Weeds;
         bool picture = name != Fronds && twigs is not null;
@@ -152,7 +163,7 @@ public static class Foliage
             {
                 // Smooth edges come from the samples of MSAA, which only the two real renderers mix by opacity.
                 bool smooth = picture && RenderingServer.GetCurrentRenderingMethod() != "gl_compatibility";
-                string defines = (picture ? "#define PICTURE\n" : "") + (weeds ? "#define WEEDS\n" : "") + (relief ? "#define RELIEF\n" : "") + (smooth ? "#define SMOOTH_EDGES\n" : "");
+                string defines = (picture ? "#define PICTURE\n" : "") + (weeds ? "#define WEEDS\n" : "") + (relief ? "#define RELIEF\n" : "") + (AutoTest.Switch("--no-leaves") ? "#define HIDDEN\n" : "") + (smooth ? "#define SMOOTH_EDGES\n" : "");
                 m_Shaders[(picture, weeds, relief)] = shader = new Shader { Code = Code.Replace("{0}", smooth ? ", alpha_to_coverage" : "").Replace("{1}", defines) };
             }
 
