@@ -120,7 +120,7 @@ POWER_PLANT = [
     # At the buildings
     (rest, -26, 16, SOUTH), (desk_free, -19, 16, SOUTH), (gas, -28, 2, NORTH), (workshop, -21, 2, NORTH), (green, -16, 2, NORTH), (rubbish, -14, 11.5, EAST),
     (storage, 18, 16, SOUTH), (lockers(3), 25.5, 16, SOUTH), (works, 14, 9, WEST),
-    (cables, 2, 8, SOUTH), (green, -2.6, 8, SOUTH), (gas, 2.5, -3, NORTH),
+    (cables, 2, 8, SOUTH), (green, -2.6, 8, SOUTH), (gas, 0.4, -3, NORTH),
     (rubbish, -15, -16.5, WEST), (barrels, -9, -18.5, EAST), (empties, 9, -18.5, WEST),
 ]
 TEST_HALL = [(storage, -16.8, -15, SOUTH), (barrels, 16.8, 15, NORTH), (lockers(2), 16.8, -15, SOUTH), (green, -16.8, 15, NORTH), (works, 0, -15, SOUTH), (works, 0, 15, NORTH)]

@@ -106,7 +106,6 @@
     {"position": [-16.23, -1.2, 20.42], "yaw": 0, "fits": ["crate_small", "barrel", "jar_large", "bucket"]},
     {"position": [-12.82, 0.0, 9.12], "yaw": 0, "fits": ["crate_small", "barrel", "jar_large", "bucket"]},
     {"position": [-12.82, 0.0, 13.96], "yaw": 0, "fits": ["crate_small", "barrel", "jar_large", "bucket"]},
-    {"position": [-12.82, 0.0, 16.38], "yaw": 0, "fits": ["crate_small", "barrel", "jar_large", "bucket"]},
     {"position": [-12.82, 0.0, 18.79], "yaw": 0, "fits": ["crate_small", "barrel", "jar_large", "bucket"]},
     {"position": [-11.27, -1.2, 20.42], "yaw": 0, "fits": ["crate_small", "barrel", "jar_large", "bucket"]},
     {"position": [1.42, 0.0, 16.38], "yaw": 0, "fits": ["crate_small", "barrel", "jar_large", "bucket"]},

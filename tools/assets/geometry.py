@@ -255,7 +255,10 @@ class Mesh:
                 indices = np.concatenate([p["faces"] + o for p, o in zip(parts, offsets)]).reshape(-1, 1)
                 uv = np.concatenate([p["uv"] for p in parts]) if all(p["uv"] is not None for p in parts) else None
                 if self.weld:
-                    # Corners that are the same in everything are stored once.
+                    # Corners that are the same in everything are stored once. Differences below a tenth of a millimeter or half a degree cannot be seen.
+                    positions = (np.round(positions, 4) + 0.0).astype("<f4")
+                    normals = (np.round(normals, 2) + 0.0).astype("<f4")
+                    normals /= np.linalg.norm(normals, axis=1, keepdims=True)
                     rows = np.concatenate([np.ascontiguousarray(a).view(np.uint8).reshape(len(positions), -1) for a in (positions, normals, colors) + (() if uv is None else (uv,))], 1)
                     _, chosen, fresh = np.unique(rows, axis=0, return_index=True, return_inverse=True)
                     positions, normals, colors, indices = positions[chosen], normals[chosen], colors[chosen], fresh.reshape(-1)[indices]
