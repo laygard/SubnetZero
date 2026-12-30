@@ -249,6 +249,9 @@ public interface IScriptWorld
     /// <summary>Weapons lying around and smoke disappear, and the decoration is complete again.</summary>
     void ClearField();
 
+    /// <summary>The highest that water stands from now on until in so many seconds. Far below everything on maps without water.</summary>
+    float WaterWithin(float seconds);
+
     /// <summary>Random points on the ground that players can reach, at least some meters apart from each other if there is enough room.</summary>
     /// <param name="zone">Only places in the zones with this name. Null for the whole map.</param>
     IReadOnlyList<Vector3> FindPlaces(int count, float distance, string? zone = null);

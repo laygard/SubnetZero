@@ -51,7 +51,8 @@ public readonly record struct MatchState(MatchPhase Phase, ushort SecondsLeft, u
 /// <summary>What only the player itself gets to know in every snapshot.</summary>
 /// <param name="Attacker">Side of the player, null if both sides can buy the same.</param>
 /// <param name="RespawnSeconds">Until the next life, 0 while alive and in modes with rounds.</param>
-public readonly record struct OwnStatus(int Health, ushort Armor, bool Helmet, int Money, bool ShopOpen, bool? Attacker = null, float RespawnSeconds = 0);
+/// <param name="Air">Share of the breath that is left, 0 to 1. Only less than 1 after some time under water.</param>
+public readonly record struct OwnStatus(int Health, ushort Armor, bool Helmet, int Money, bool ShopOpen, bool? Attacker = null, float RespawnSeconds = 0, float Air = 1);
 
 /// <summary>Something that happened once. Either a shot or, if <see cref="VictimId"/> is set, a hit.</summary>
 /// <param name="Armored">Vest or helmet has taken a part of the damage.</param>
@@ -143,13 +144,14 @@ internal static class MessageFormat
 
     public static void Write(PacketWriter writer, in OwnStatus own) => writer
         .Int(own.Health).UShort(own.Armor).Bool(own.Helmet).Int(own.Money).Bool(own.ShopOpen).Byte(own.Attacker switch { null => 0, true => 1, _ => 2 })
-        .UShort((ushort)Math.Clamp(MathF.Ceiling(own.RespawnSeconds * 10), 0, ushort.MaxValue));
+        .UShort((ushort)Math.Clamp(MathF.Ceiling(own.RespawnSeconds * 10), 0, ushort.MaxValue)).Byte((byte)MathF.Ceiling(Math.Clamp(own.Air, 0, 1) * 255));
 
     public static OwnStatus ReadOwn(ref PacketReader reader) =>
-        new(reader.Int(), reader.UShort(), reader.Bool(), reader.Int(), reader.Bool(), reader.Byte() switch { 1 => true, 2 => false, _ => null }, reader.UShort() / 10f);
+        new(reader.Int(), reader.UShort(), reader.Bool(), reader.Int(), reader.Bool(), reader.Byte() switch { 1 => true, 2 => false, _ => null }, reader.UShort() / 10f, reader.Byte() / 255f);
 
     public static void Write(PacketWriter writer, in PlayerState state)
     {
+        bool water = float.IsFinite(state.WaterLevel);
         bool effects = state.Effects != EffectValues.None || state.EyeLift != 0;
         writer
         .Vector(state.Position).Vector(state.Velocity).Float(state.Yaw).Float(state.Pitch)
@@ -157,12 +159,17 @@ internal static class MessageFormat
         .Float(state.Modifiers.Speed).Float(state.Modifiers.Gravity).Float(state.Modifiers.Jump).Byte(state.Modifiers.AirJumps).Byte(state.AirJumpsUsed)
         .Byte(state.ActiveSlot).UShort(state.CooldownTicks).UShort(state.ReloadTicks).Float(state.RecoilShots).Byte(state.BurstLeft).UShort(state.SpinTicks)
         .Float(state.RecoilOffset.X).Float(state.RecoilOffset.Y).Float(state.RecoilGoal.X).Float(state.RecoilGoal.Y).Short(state.RecoilWait).Float(state.Heat).Float(state.AimShare)
-        .Float(state.ShieldRaised).Byte((byte)((state.ShieldLowered ? 1 : 0) | (state.ShieldKeyHeld ? 2 : 0)))
+        .Float(state.ShieldRaised).Byte((byte)((state.ShieldLowered ? 1 : 0) | (state.ShieldKeyHeld ? 2 : 0) | (water ? 4 : 0)))
         .Byte(state.Primary.Weapon).Short(state.Primary.Magazine).Short(state.Primary.Reserve).Byte(state.Primary.Mode)
         .Byte(state.Secondary.Weapon).Short(state.Secondary.Magazine).Short(state.Secondary.Reserve).Byte(state.Secondary.Mode)
         .Byte(state.Melee.Weapon).Byte((byte)state.Melee.Magazine)
         .Byte(state.Grenade1.Weapon).Byte((byte)state.Grenade1.Magazine).Byte(state.Grenade2.Weapon).Byte((byte)state.Grenade2.Magazine)
         .Byte(state.Grenade3.Weapon).Byte((byte)state.Grenade3.Magazine).Byte(state.Grenade4.Weapon).Byte((byte)state.Grenade4.Magazine);
+        if (water)
+        {
+            writer.Float(state.WaterLevel).Float(state.WaterSpeed);
+        }
+
         if (effects)
         {
             EffectValues values = state.Effects;
@@ -211,6 +218,11 @@ internal static class MessageFormat
         state.Grenade2 = new WeaponSlot(reader.Byte(), reader.Byte(), 0);
         state.Grenade3 = new WeaponSlot(reader.Byte(), reader.Byte(), 0);
         state.Grenade4 = new WeaponSlot(reader.Byte(), reader.Byte(), 0);
+        if ((shield & 4) != 0)
+        {
+            (state.WaterLevel, state.WaterSpeed) = (reader.Float(), reader.Float());
+        }
+
         if ((flags & 128) != 0)
         {
             (float speed, float gravity, float jump, float grip, float spread, float size) = (reader.Float(), reader.Float(), reader.Float(), reader.Float(), reader.Float(), reader.Float());
