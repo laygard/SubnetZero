@@ -38,7 +38,7 @@ Bis zu 32 Spieler, Bots zählen mit. In Taktik, Deathmatch, Gun Game, King of th
 
 ## Elf Maps, alle selbst gebaut
 
-<img src="docs/bilder/maps-de.jpg" alt="Wadi, Fischerdorf bei Nacht, Switch, Karawanserei, Freibad, Kraftwerk und Arena" width="100%">
+<img src="docs/bilder/maps-de.jpg" alt="Borgo, Güterhof, Pegelturm, Wadi, Fischerdorf, Karawanserei, Freibad, Kraftwerk, Arena und Switch" width="100%">
 
 In **Switch** kämpfst du als Winzling in einem aufgeschraubten Netzwerk-Switch, zwischen Chips und Kondensatoren. **Wadi** ist eine weiße Wüstenstadt an einem ausgetrockneten Fluss, mit zwei Zielen für den Taktik-Modus. **Borgo** ist eine italienische Stadt am Hang mit Kirchplatz, Keller und Palasthof, **Güterhof** ein Umschlagplatz zwischen Gleisen mit Stellwerk und Laderampe. Im **Pegelturm** steigt das Wasser: Wer unten bleibt, muss tauchen. Jede Map gibt es auch bei Nacht. Die kleine Testhalle ist Map Nummer elf.
 
