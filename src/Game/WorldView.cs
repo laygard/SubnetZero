@@ -127,7 +127,7 @@ public sealed partial class WorldView : Node3D
     private double m_NextImpactSound;
 
     /// <summary>Every file that is played here, for automatic tests.</summary>
-    public static IEnumerable<string> Sounds => m_ImpactSounds.Concat(Enum.GetValues<SurfaceKind>().Select(Footsteps.FilesOf)).Append(m_SheetSounds).Append(m_FallSounds).Append(m_Screams).SelectMany(files => files);
+    public static IEnumerable<string> Sounds => m_ImpactSounds.Concat(Enum.GetValues<SurfaceKind>().Select(Footsteps.FilesOf)).Append(m_SheetSounds).Append(m_FallSounds).Append(m_Screams).SelectMany(files => files).Concat(WaterSounds.Files);
 
     /// <summary>Read all the time, so changes in the menu are seen at once.</summary>
     public UserSettings Settings { get; set; } = new();
@@ -207,6 +207,7 @@ public sealed partial class WorldView : Node3D
         var fixtures = new MapFixtures(map, assets);
         m_Map.AddChild(fixtures);
         m_Impacts.UseMap(map, model.Surfaces, assets.Content, assets.Water, fixtures);
+        BuildFlood(map, assets, model.Surfaces);
         if (model.Root is Node3D root)
         {
             foreach (LoadStep step in assets.UseMapMaterials(root, map.Light.Wet))
@@ -305,6 +306,7 @@ public sealed partial class WorldView : Node3D
     {
         static Color Read(string color) => Color.FromHtml(color);
 
+        ShowAir(under: false);
         if (m_IsNight)
         {
             SetNightLight(light);

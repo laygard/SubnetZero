@@ -484,7 +484,7 @@ def check(boxes, size=(38, 32), ground=None):
     tree = BVHTree.FromPolygons(np.concatenate([p["positions"] for p in solid]).tolist(), np.concatenate([p["faces"] + o for p, o in zip(solid, offsets)]).tolist())
     deepest = 0.0
     for low, high, kind in boxes:
-        if kind in ("bench", "canopy", "round"):
+        if kind in ("bench", "canopy", "round", "rim"):
             continue  # open below, thinner than they feel, or without corners
         for name, (axis, sign) in {"-x": (0, -1), "+x": (0, 1), "+y": (1, 1), "-z": (2, -1), "+z": (2, 1)}.items():
             a, b = (axis + 1) % 3, (axis + 2) % 3

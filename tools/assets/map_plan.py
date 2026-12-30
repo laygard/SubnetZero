@@ -28,6 +28,8 @@ class Plan:
         self.levels, self.bodies = [], []
         # Pictures and materials that only this map needs, see scars.py
         self.pictures, self.materials = [], {}
+        # Rising water, see docs/MODS.md
+        self.water = None
 
     # ---------- Collision with a body ----------
 
@@ -193,11 +195,13 @@ class Plan:
         def vector(values):
             return "[" + ", ".join(number(v) for v in values) + "]"
 
-        known = {"border": "base:wall", "ground": "base:concrete", "stairs": "base:concrete", "bench": "base:crate", "canopy": "base:cover", "round": "base:metal"}
+        known = {"border": "base:wall", "ground": "base:concrete", "stairs": "base:concrete", "bench": "base:crate", "canopy": "base:cover", "round": "base:metal", "rim": "base:concrete"}
         boxes = [f'    {{"center": {vector((low + high) / 2)}, "size": {vector(high - low)}, "material": "{known.get(kind, kind)}", "visible": false}}' for low, high, kind in self.boxes]
         spawns = [f'    {{"position": {vector(s["position"])}, "yaw": {s["yaw"]}' + (f', "group": "{s["group"]}"' if "group" in s else "") + "}" for s in self.spawns]
         zones = [f'    {{"name": "{z["name"]}", "center": {vector(z["center"])}, "size": {vector(z["size"])}}}' for z in self.zones]
         parts = [f'  "id": "base:{self.name}"', f'  "nameKey": "map.{self.name}"', f'  "model": "assets/maps/{self.name}.glb"']
+        if self.water:
+            parts.append(f'  "water": {json.dumps(self.water)}')
         for key, rows in (("boxes", boxes), ("spawns", spawns), ("zones", zones)):
             parts.append(f'  "{key}": [\n' + ",\n".join(rows) + "\n  ]" if rows else f'  "{key}": []')
         return "{\n" + ",\n".join(parts) + "\n}\n"
@@ -266,6 +270,7 @@ class Walk:
         (hx, hz) = plan.size
         xs, zs = np.arange(math.ceil(-hx / CELL), math.floor(hx / CELL) + 1), np.arange(math.ceil(-hz / CELL), math.floor(hz / CELL) + 1)
         self.cells, self.nodes = {}, []
+        self.lows, self.highs = lows, highs
         for x in xs:
             for z in zs:
                 px, pz = x * CELL, z * CELL
@@ -295,6 +300,12 @@ class Walk:
                 climb = self.nodes[n][1] - y
                 if climb > 0.95 or climb < -3 or (diagonal and abs(climb) > 0.3):
                     continue
+                if abs(climb) > 0.55:
+                    # The ceiling of the storey below may lie in between.
+                    px, low, pz = self.nodes[n] if climb < 0 else self.nodes[node]
+                    top = max(y, self.nodes[n][1]) + 1.2
+                    if ((self.lows < (px + HALF, top, pz + HALF)) & (self.highs > (px - HALF, low + 0.01, pz - HALF))).all(1).any():
+                        continue
                 length = CELL * (1.4142 if diagonal else 1)
                 result.append((n, length * (1 + narrow) + (3 if climb > 0.55 else abs(climb)), length, climb))
         return result

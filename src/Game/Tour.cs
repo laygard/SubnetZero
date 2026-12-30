@@ -47,6 +47,17 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("cellar", new(-22.8f, -0.15f, -23.2f), new(-12, -0.7f, -24)),
             ("road", new(-31, 1.65f, 4), new(-42, 1, -4)),
         ],
+        ["pegelturm"] =
+        [
+            ("overview", new(46, 47, 62), new(0, 22, 4)),
+            ("bottom", new(-16.4f, 1.65f, 6), new(2, 3.2f, -6)),
+            ("pumps", new(-15.8f, 6.65f, -6.6f), new(-6, 5.6f, -15)),
+            ("shaft", new(9, 11.65f, 6.4f), new(-4, 9, -5)),
+            ("filters", new(4.6f, 11.65f, -7), new(14, 11, -14)),
+            ("control", new(-14.6f, 16.65f, -7.4f), new(-6, 16, -15)),
+            ("crane", new(-8.8f, 21.65f, 5.2f), new(3, 21.6f, -3)),
+            ("roof", new(15.4f, 26.65f, 14), new(-3, 27, -3)),
+        ],
         ["power_plant"] =
         [
             ("overview", new(30, 26, 40), new(-3, 0, -4)),
@@ -80,6 +91,19 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("cars", new(-25.6f, 1.75f, 12.6f), new(-30.2f, 0.7f, 11.6f)),
             ("van", new(-6.4f, 1.65f, 11.4f), new(-3.4f, 0.9f, 7.3f)),
             ("alley", new(-23, 3.25f, -1), new(-34, 2.6f, -2.8f)),
+        ],
+    };
+
+    /// <summary>Moments of the rising water on maps that have it, in seconds after the start.</summary>
+    private static readonly Dictionary<string, (string Name, double Clock, Godot.Vector3 From, Godot.Vector3 To)[]> WaterViews = new()
+    {
+        ["pegelturm"] =
+        [
+            ("water-warning", 50, new(-9.5f, 1.65f, -12.6f), new(1, 3, -17)),
+            ("water-stairs", 78, new(7.6f, 6.65f, -13.2f), new(-2, 3.4f, -16.6f)),
+            ("water-shaft", 226, new(9, 14.4f, 6.4f), new(-3, 11, -4)),
+            ("water-below", 226, new(-9, 11.2f, 6), new(2, 11.4f, -4)),
+            ("water-crane", 385, new(-9, 24, 5), new(3, 22, -3)),
         ],
     };
 
@@ -429,6 +453,16 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             m_Steps.Enqueue((0.5, () => screenshot("ghost-free")));
         }
 
+        if (WaterViews.ContainsKey(role))
+        {
+            // The own view: the warning first, then up to the neck and below the surface.
+            m_Steps.Enqueue((3, () => SetWaterClock(47)));
+            m_Steps.Enqueue((0.5, () => screenshot("own-warning")));
+            m_Steps.Enqueue((3, () => SetWaterClock(90)));
+            m_Steps.Enqueue((0.5, () => screenshot("own-below")));
+            m_Steps.Enqueue((1, () => SetWaterClock(0)));
+        }
+
         m_Steps.Enqueue((3, () =>
         {
             main.Session!.Hud.Visible = false;
@@ -444,6 +478,16 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
         foreach ((string name, Godot.Vector3 from, Godot.Vector3 to) in MapViews[role])
         {
             m_Steps.Enqueue((1, () => main.GetViewport().GetCamera3D().LookAtFromPosition(from, to, Godot.Vector3.Up)));
+            m_Steps.Enqueue((0.3, () => screenshot(name)));
+        }
+
+        foreach ((string name, double clock, Godot.Vector3 from, Godot.Vector3 to) in WaterViews.GetValueOrDefault(role, []))
+        {
+            m_Steps.Enqueue((1.5, () =>
+            {
+                SetWaterClock(clock);
+                main.GetViewport().GetCamera3D().LookAtFromPosition(from, to, Godot.Vector3.Up);
+            }));
             m_Steps.Enqueue((0.3, () => screenshot(name)));
         }
 
@@ -475,6 +519,12 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             m_Steps.Enqueue((0.3, () => screenshot($"night-{name}")));
         }
     }
+
+    private void SetWaterClock(double seconds) => main.Session!.Host!.Ask(server =>
+    {
+        server.SetWaterClock(seconds);
+        return true;
+    });
 
     /// <summary>By the same way as a host who changes the rules during the game.</summary>
     private void MakeNight() => main.Session!.Host!.Ask(server =>

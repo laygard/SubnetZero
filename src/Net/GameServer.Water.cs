@@ -50,7 +50,7 @@ public sealed partial class GameServer
     public WaterMoment? Water => m_Water;
 
     /// <summary>Jumps to a moment. For tests and pictures.</summary>
-    internal void SetWaterClock(double seconds) => m_WaterSeconds = seconds;
+    public void SetWaterClock(double seconds) => m_WaterSeconds = seconds;
 
     /// <summary>The highest the water stands from now on until in so many seconds.</summary>
     public float WaterWithin(float seconds)

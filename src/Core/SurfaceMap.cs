@@ -45,6 +45,9 @@ public sealed class SurfaceMap
 
     public int Count => m_Triangles.Count;
 
+    /// <summary>Height of water that covers the whole map, or null. It changes while the game runs.</summary>
+    public float? Flood { get; set; }
+
     /// <summary>Box around all parts of the collision.</summary>
     public static Aabb AreaOf(GameMap map)
     {
@@ -124,6 +127,11 @@ public sealed class SurfaceMap
     /// <param name="depth">Water that is higher than this above the point does not count.</param>
     public float? WaterAbove(Vector3 point, float depth)
     {
+        if (Flood is float flood && flood > point.Y)
+        {
+            return flood < point.Y + depth ? flood : null;
+        }
+
         foreach (float level in m_WaterLevels)
         {
             if (level > point.Y && level < point.Y + depth && IsWater(new Vector3(point.X, level, point.Z)))
@@ -140,6 +148,12 @@ public sealed class SurfaceMap
     {
         Vector3? result = null;
         float first = 1;
+        if (Flood is float flood && from.Y > flood && to.Y < flood)
+        {
+            first = (flood - from.Y) / (to.Y - from.Y);
+            result = Vector3.Lerp(from, to, first);
+        }
+
         foreach (float level in m_WaterLevels)
         {
             float share = (level - from.Y) / (to.Y - from.Y);
