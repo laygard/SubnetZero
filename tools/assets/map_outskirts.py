@@ -288,6 +288,11 @@ def booth(wide=2.4, deep=2.0, height=2.6, tint=(204, 206, 200)):
 
 
 def lamp_post(height=7.0, reach=1.4, tint=GALVANIZED, broken=False):
+    # The foot shows that it stands: without a shadow the plain tube seems to hang above dark asphalt.
+    mesh.lathe((0, -0.05, 0), (0, 1, 0), [(0, 0.3), (0.07, 0.3), (0.085, 0.28), (0.085, 0.01)], CONCRETE, (196, 190, 180), 12, False)
+    mesh.box((-0.19, 0.03, -0.19), (0.19, 0.055, 0.19), METAL, tint, 0.004, None, ("-y",))
+    for a, b in ((-1, -1), (-1, 1), (1, -1), (1, 1)):
+        mesh.lathe((a * 0.15, 0.05, b * 0.15), (0, 1, 0), [(0, 0.02), (0.025, 0.02), (0.025, 0.001)], METAL, DARK, 6, False, exact=True)
     mesh.lathe((0, 0, 0), (0, 1, 0), [(0, 0.13), (0.7, 0.13), (0.75, 0.075), (height, 0.05)], METAL, tint, 8, False)
     if broken:
         mesh.tube([(0, height, 0), (0.25, height + 0.1, 0), (0.7, height - 0.8, 0.1)], 0.035, METAL, tint, 6)
