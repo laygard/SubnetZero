@@ -388,7 +388,7 @@ def box_wagon(plan, x, z0, z1, tint=WAGON_BROWN, number="4", collide=True):
     body_low, body_high = np.array((x - half + 0.06, low, a + 0.05)), np.array((x + half - 0.06, high, b - 0.05))
     mesh.box((x - half, low - 0.22, a), (x + half, low, b), METAL, shade(tint, 0.62), 0, 2.4)
     # A dark core behind the joints of the boards
-    mesh.box(body_low + 0.03, body_high - 0.03, WOOD, shade(tint, 0.35), 0, None, ("-y", "+y"))
+    mesh.box(body_low + 0.03, body_high - (0.03, 0, 0.03), WOOD, shade(tint, 0.35), 0, None, ("-y",))
     for face in around(body_low, body_high):
         boards = 11
         for i in range(boards):
