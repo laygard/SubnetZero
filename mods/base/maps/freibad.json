@@ -323,6 +323,7 @@
     {"center": [-23.19, 0.775, 0.5], "size": [0.42, 1.55, 4.2], "material": "base:metal", "visible": false},
     {"center": [-16, 0.79, 3.2], "size": [2.4, 0.14, 2], "material": "base:tiles", "visible": false},
     {"center": [-15.1, 0.36, 3.2], "size": [0.6, 0.72, 1.8], "material": "base:tiles", "visible": false},
+    {"center": [-17, 0.36, 3.2], "size": [0.2, 0.72, 1.8], "material": "base:tiles", "visible": false},
     {"center": [-12.89, 1.35, -9.6], "size": [0.18, 2.7, 0.18], "material": "base:metal", "visible": false},
     {"center": [-12.89, 1.35, -2.6], "size": [0.18, 2.7, 0.18], "material": "base:metal", "visible": false},
     {"center": [-12.89, 1.35, 0.6], "size": [0.18, 2.7, 0.18], "material": "base:metal", "visible": false},
