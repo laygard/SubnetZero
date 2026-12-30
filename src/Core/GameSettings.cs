@@ -132,6 +132,9 @@ public sealed record GameSettings
     /// <summary>How many grenades every life begins with where weapons are free. 0 = there are none at all, also not in a shop.</summary>
     public int Grenades { get; init; } = 3;
 
+    /// <summary>Percent of the radius that exploding grenades and projectiles name themselves. What everybody sees grows with it.</summary>
+    public float ExplosionRadius { get; init; } = 100;
+
     /// <summary>Weapons nobody can get.</summary>
     public IReadOnlyList<string> BannedWeapons { get; init; } = [];
 
@@ -162,6 +165,7 @@ public sealed record GameSettings
             Bots = Math.Clamp(Bots, 0, Math.Clamp(MaxPlayers, 2, ushort.MaxValue)),
             BotSkill = Math.Clamp(BotSkill, 0, Core.BotSkill.Beginner),
             Grenades = Math.Clamp(Grenades, 0, 8),
+            ExplosionRadius = Math.Clamp(ExplosionRadius, 50f, 200f),
             TickRate = Math.Clamp(TickRate, 20, 128),
             SnapshotEveryTicks = Math.Clamp(SnapshotEveryTicks, 1, 8),
             MaxHealth = Math.Clamp(MaxHealth, 1, 10000),

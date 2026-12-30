@@ -41,6 +41,9 @@ public sealed record MatchInfo
     public int MapCount { get; init; }
     public bool RandomMaps { get; init; }
 
+    /// <summary>Of one of the <see cref="CommonRules"/>, also if it is the standard.</summary>
+    public double ValueOf(string id) => Changed.Where(entry => entry.Id == id).Select(entry => (double?)entry.Value).FirstOrDefault() ?? CommonRules.All.First(rule => rule.Id == id).Default;
+
     /// <param name="settings">With all rules already applied.</param>
     public static MatchInfo Of(GameSettings settings, GameModeInfo mode, bool night)
     {

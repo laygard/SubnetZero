@@ -68,7 +68,7 @@ public sealed partial class GameServer
         var bot = new Session(this, endPoint, 0, Protocol.RandomId(), NextPlayerId(), UniqueName(name))
         {
             Team = TeamForNewcomer(),
-            Brain = new BotBrain(m_Grid, m_Map, m_Weapons, BotSkill.For(Settings.BotSkill, number), m_Random.Next(1, 10000)) { HeadsOnly = Settings.HeadshotOnly, SavesRounds = Settings.TacticalReload },
+            Brain = new BotBrain(m_Grid, m_Map, m_Weapons, BotSkill.For(Settings.BotSkill, number), m_Random.Next(1, 10000)) { HeadsOnly = Settings.HeadshotOnly, SavesRounds = Settings.TacticalReload, BlastFactor = BlastFactor },
             BotNumber = number,
         };
         m_Sessions[endPoint] = bot;
@@ -118,6 +118,7 @@ public sealed partial class GameServer
             brain.Skill = BotSkill.For((Volatile.Read(ref m_NewSettings) ?? Settings).BotSkill, bot.BotNumber);
             brain.HeadsOnly = Settings.HeadshotOnly;
             brain.SavesRounds = Settings.TacticalReload;
+            brain.BlastFactor = BlastFactor;
             if (bot.ThinkingLife != bot.Life)
             {
                 bot.ThinkingLife = bot.Life;
