@@ -65,6 +65,31 @@ public sealed partial class GameServer
         {
             SendToAll(new SizeMessage(session.PlayerId, values.Size));
         }
+
+        ApplyForm(session, session.Effects.Values.LastOrDefault(running => running.Effect.Form is not null)?.Effect.Form);
+    }
+
+    /// <summary>Becomes something else for a while. Whoever a mode has disguised stays that, and what a mode does in the meantime wins.</summary>
+    private void ApplyForm(Session session, FormDescription? form)
+    {
+        bool own = session.Form is not null;
+        if (session.Costume is not null && !own)
+        {
+            return;
+        }
+
+        if (form is null || !session.Alive)
+        {
+            if (own)
+            {
+                SetDisguise(session, null, default);
+            }
+        }
+        else if (!own || session.Costume != new DisguiseMessage(session.PlayerId, form.Model, form.Size, form.Scale))
+        {
+            SetDisguise(session, form.Model, form.Size, form.Scale);
+            session.Form = session.Costume;
+        }
     }
 
     private void EndEffects(Session session)
@@ -148,6 +173,13 @@ public sealed partial class GameServer
     }
 
     /// <summary>Bots aim at a body of the usual size. For another one they get a place that is as much lower or higher.</summary>
-    private static Vector3 SeenPlace(in PlayerState state) =>
-        state.Effects.Size == 1 ? state.Position : state.Position + new Vector3(0, state.Height * 0.7f * (MathF.Min(state.Effects.Size, 1.4f) - 1), 0);
+    private static Vector3 SeenPlace(Session session)
+    {
+        PlayerState state = session.State;
+        return session.Form is DisguiseMessage form ? state.Position + new Vector3(0, MathF.Min((form.Size.Y * 0.5f) - (state.Height * 0.7f), state.Height * 0.28f), 0)
+            : state.Effects.Size == 1 ? state.Position : state.Position + new Vector3(0, state.Height * 0.7f * (MathF.Min(state.Effects.Size, 1.4f) - 1), 0);
+    }
+
+    /// <summary>What there is to see of somebody, from the ground on.</summary>
+    private static float SeenHeight(Session session) => session.Form?.Size.Y ?? session.State.Height;
 }

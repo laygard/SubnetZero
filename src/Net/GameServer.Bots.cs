@@ -131,7 +131,7 @@ public sealed partial class GameServer
             }
 
             List<BotEnemy> enemies = bot.Seen.Where(enemy => enemy.Alive)
-                .Select(enemy => new BotEnemy(enemy.PlayerId, SeenPlace(enemy.State), enemy.State.Crouching, HitTest.IsBehindShield(PoseOf(enemy), bot.State.EyePosition))).ToList();
+                .Select(enemy => new BotEnemy(enemy.PlayerId, SeenPlace(enemy), enemy.State.Crouching, HitTest.IsBehindShield(PoseOf(enemy), bot.State.EyePosition))).ToList();
             ChooseGoal(bot);
             BotCommand command = brain.Think(new BotView(time, bot.State, enemies, time < bot.BlindUntil));
             if (brain.WantsPath && paths > 0)
@@ -158,7 +158,7 @@ public sealed partial class GameServer
                 continue;
             }
 
-            Vector3 way = other.State.Position + new Vector3(0, other.State.Height * 0.6f, 0) - eye;
+            Vector3 way = other.State.Position + new Vector3(0, SeenHeight(other) * 0.6f, 0) - eye;
             float distance = way.Length();
             bool inView = distance < FeelMeters || (distance < BotSight && Vector3.Dot(view, way / distance) > limit);
             if (inView && (IsVisible(eye, other, 0.6f) || IsVisible(eye, other, 0.92f)))
@@ -170,7 +170,7 @@ public sealed partial class GameServer
 
     private bool IsVisible(Vector3 eye, Session target, float height)
     {
-        Vector3 way = target.State.Position + new Vector3(0, target.State.Height * height, 0) - eye;
+        Vector3 way = target.State.Position + new Vector3(0, SeenHeight(target) * height, 0) - eye;
         return m_Map.IsFreeLine(eye, way) && !m_Smokes.Any(smoke => smoke.EndTick > Tick && Crosses(eye, way, smoke));
     }
 

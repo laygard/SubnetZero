@@ -1,7 +1,8 @@
 """Builds the power-ups and curses: a glowing sign inside of a cage.
 
 Usage: python props_powerups.py <output folder> [--preview folder] [name ...]
-Good ones sit in a round cage of bright metal, bad ones in a black one with six corners and thorns. So the shape alone tells them apart, also without colors.
+Good ones sit in a round cage of bright metal, bad ones in a black one with six corners and thorns.
+Those that are drawn by lot show a question mark on a black coin in a golden ring. So the shape alone tells them apart, also without colors.
 """
 import math
 import os
@@ -18,6 +19,7 @@ RADIUS, HALF = 0.3, 0.33  # of the cage, the origin lies in the middle
 def materials():
     return surfaces() | {
         "silver": surface("silver", (0.55, 0.57, 0.6), 0.32, 1.0, 0.5, (0.8, 0.82, 0.85), bump=0.0002, bump_scale=250),
+        "gold": surface("gold", (0.6, 0.38, 0.08), 0.3, 1.0, 0.4, (0.8, 0.6, 0.25)),
         "black": surface("black", (0.035, 0.03, 0.04), 0.5, 0.7, 0.7, (0.2, 0.17, 0.22), bump=0.0008, bump_scale=90),
     }
 
@@ -111,6 +113,16 @@ def bad_cage(m):
     return parts
 
 
+def random_cage(m):
+    """A black coin with a golden rim inside of a larger ring. Nothing is in front of the sign."""
+    parts = moved([turned([(-0.014, 0.225), (0.014, 0.225)], m["black"], sides=64, bevel=0.003)], Matrix.Rotation(math.radians(90), 4, "X"))
+    parts += [ring((0, 0, 0), 0.25, 0.218, 0.06, m["gold"], 72), ring((0, 0, 0), RADIUS + 0.045, RADIUS + 0.018, 0.03, m["gold"], 72)]
+    for i in range(8):
+        a = math.radians(45 * i)
+        parts.append(bar([(r * math.cos(a), 0, r * math.sin(a)) for r in (0.245, RADIUS + 0.025)], 0.011, m["gold"]))
+    return parts
+
+
 def flat(points, material, thick=0.045):
     """A sign that stands upright, points are (x, z) in meters."""
     return moved([plate(points, thick, material, 0.007)], Matrix.Rotation(math.radians(-90), 4, "Z"))[0]
@@ -154,10 +166,21 @@ def spread(g):
     return [arrow(g, 0, 0.03, 0, 0.27, 0.04, 0.11), arrow(g, -0.1, 0.0, -38, 0.25, 0.04, 0.11), arrow(g, 0.1, 0.0, 38, 0.25, 0.04, 0.11)]
 
 
+def question(g):
+    """One on each side, so it can be read from both while it turns."""
+    parts = []
+    for turn in (0, 180):
+        arc = [(0.075 * math.cos(math.radians(a)), 0.068 + 0.075 * math.sin(math.radians(a))) for a in range(175, -46, -13)]
+        line = [(x, -0.024, z) for x, z in arc + [(0.012, -0.022), (0, -0.05), (0, -0.075)]]
+        dot = bar([(0, -0.024, -0.118), (0, -0.024, -0.152)], 0.022, g, 16)
+        parts += moved([bar(line, 0.021, g, 16), dot], Matrix.Rotation(math.radians(turn), 4, "Z"))
+    return parts
+
+
 KINDS = {
     "shield": (shield, good_cage, (0.0, 0.5, 1.0)), "health": (health, good_cage, (0.02, 0.9, 0.08)), "speed": (speed, good_cage, (1.0, 0.55, 0.0)),
     "damage": (damage, good_cage, (1.0, 0.07, 0.0)), "inverted": (inverted, bad_cage, (1.0, 0.0, 0.55)), "single_shot": (single_shot, bad_cage, (1.0, 0.0, 0.55)),
-    "spread": (spread, bad_cage, (1.0, 0.0, 0.55)),
+    "spread": (spread, bad_cage, (1.0, 0.0, 0.55)), "random": (question, random_cage, (0.45, 0.16, 1.0)),
 }
 
 

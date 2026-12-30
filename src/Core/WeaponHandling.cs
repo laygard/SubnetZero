@@ -283,6 +283,20 @@ public static class WeaponHandling
     /// <summary>Call once per input, after the movement. Returns the shot fired in this tick, if any.</summary>
     public static Shot? Step(ref PlayerState state, in PlayerInput input, WeaponCatalog weapons, MovementSettings movement, int tickRate)
     {
+        if (!state.Effects.Unarmed)
+        {
+            return StepArmed(ref state, input, weapons, movement, tickRate);
+        }
+
+        // A throw that has begun is given up, and the weapon from before comes back.
+        state.BurstLeft = 0;
+        state.QuickThrow = state.QuickThrow == QuickThrow.Drawing ? QuickThrow.Thrown : state.QuickThrow;
+        const InputButtons hands = InputButtons.Fire | InputButtons.Zoom | InputButtons.Reload | InputButtons.FireMode | InputButtons.ThrowGrenade;
+        return StepArmed(ref state, input with { Buttons = input.Buttons & ~hands, Slot = 0 }, weapons, movement, tickRate);
+    }
+
+    private static Shot? StepArmed(ref PlayerState state, in PlayerInput input, WeaponCatalog weapons, MovementSettings movement, int tickRate)
+    {
         if (state.CooldownTicks > 0)
         {
             state.CooldownTicks--;

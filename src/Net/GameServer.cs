@@ -675,7 +675,7 @@ public sealed partial class GameServer : IDisposable
     }
 
     private PlayerPose PoseOf(Session session) =>
-        new(session.PlayerId, session.State.Position, session.State.Crouching, session.Costume?.Size ?? default, session.State.Effects.Size, ShieldHandling.PoseOf(session.State, m_Weapons));
+        new(session.PlayerId, session.State.Position, session.State.Crouching, session.Costume?.Size ?? default, session.State.Effects.Size, session.Costume is null ? ShieldHandling.PoseOf(session.State, m_Weapons) : default);
 
     private void RecordHistory()
     {
@@ -906,15 +906,16 @@ public sealed partial class GameServer : IDisposable
     private float SecondsUntilRespawn(Session session) =>
         session.Alive || !m_Mode.Respawn || m_Phase != MatchPhase.Running || RespawnTickOf(session) <= Tick ? 0 : (RespawnTickOf(session) - Tick) * m_TickSeconds;
 
-    private void SetDisguise(Session session, string? model, System.Numerics.Vector3 size)
+    private void SetDisguise(Session session, string? model, System.Numerics.Vector3 size, float scale = 1)
     {
         if (model is null && session.Costume is null)
         {
             return;
         }
 
-        var message = new DisguiseMessage(session.PlayerId, model ?? "", size);
+        var message = new DisguiseMessage(session.PlayerId, model ?? "", size, scale);
         session.Costume = model is null ? null : message;
+        session.Form = null;
         SendToAll(message);
     }
 
@@ -1099,6 +1100,9 @@ public sealed partial class GameServer : IDisposable
         /// <summary>What everybody sees.</summary>
         public Cosmetics Shown = Cosmetics.Default;
         public DisguiseMessage? Costume;
+
+        /// <summary>The costume that belongs to an effect and ends with it.</summary>
+        public DisguiseMessage? Form;
         public readonly Dictionary<string, WornMessage> Worn = [];
         public readonly Dictionary<string, TimedEffect> Effects = [];
         public float DamageFactor = 1;
@@ -1325,6 +1329,8 @@ public sealed partial class GameServer : IDisposable
             server.Undress(this);
             server.EndEffects(this);
         }
+
+        public bool Disguised => Costume is not null;
 
         public void Disguise(string? model, System.Numerics.Vector3 size)
         {

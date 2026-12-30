@@ -50,6 +50,7 @@ public sealed partial class GameSession : Node3D
     private readonly Hud m_Hud;
     private DisguiseMessage? m_Disguise;
     private Node3D? m_OwnObject;
+    private CreatureMotion? m_OwnCreature;
     private readonly WaterSounds m_WaterSounds = new();
     private readonly Camera3D m_Camera = new() { Fov = 62, Near = 0.03f };
     private readonly ViewModel m_ViewModel = new();
@@ -721,7 +722,7 @@ public sealed partial class GameSession : Node3D
         }
 
         m_Camera.Fov = Mathf.Lerp(m_Camera.Fov, fov, Approach(28, delta));
-        ShowOwnDisguise(WorldView.ToGodot(m_Client.GetRenderPosition(alpha)));
+        ShowOwnDisguise(WorldView.ToGodot(m_Client.GetRenderPosition(alpha)), delta);
     }
 
     /// <summary>The same as everybody else sees, for the shadow and the legs.</summary>
@@ -737,7 +738,7 @@ public sealed partial class GameSession : Node3D
     }
 
     /// <summary>Whoever looks like an object sees it from behind instead of the own hands.</summary>
-    private void ShowOwnDisguise(Vector3 feet)
+    private void ShowOwnDisguise(Vector3 feet, float delta)
     {
         DisguiseMessage? disguise = m_Client.Alive ? m_Client.GetDisguise(m_Client.Session.PlayerId) : null;
         if (disguise != m_Disguise)
@@ -745,9 +746,14 @@ public sealed partial class GameSession : Node3D
             m_Disguise = disguise;
             m_OwnObject?.QueueFree();
             m_OwnObject = disguise is null ? null : m_Assets!.CreateModel(disguise.Model);
+            m_OwnCreature = null;
             if (m_OwnObject is not null)
             {
+                m_OwnObject.Scale = Vector3.One * disguise!.Scale;
+                m_OwnObject.Position = feet;
+                m_OwnObject.Rotation = new Vector3(0, m_Yaw, 0);
                 AddChild(m_OwnObject);
+                m_OwnCreature = CreatureMotion.Find(m_OwnObject);
             }
         }
 
@@ -758,14 +764,25 @@ public sealed partial class GameSession : Node3D
 
         if (m_OwnObject is not null)
         {
-            m_OwnObject.Position = feet;
-            m_OwnObject.Rotation = new Vector3(0, m_Yaw, 0);
+            m_OwnObject.Position = feet + new Vector3(0, m_OwnCreature is null ? 0 : disguise.Size.Y / 2, 0);
+            if (m_OwnCreature is null)
+            {
+                m_OwnObject.Rotation = new Vector3(0, m_Yaw, 0);
+            }
+            else
+            {
+                m_OwnCreature.Update(delta);
+            }
         }
 
-        Vector3 middle = feet + new Vector3(0, disguise.Size.Y + 0.35f, 0);
+        // From above the head, but not from above the ceiling. Something large needs more distance.
+        float knee = Mathf.Min(1, disguise.Size.Y), above = disguise.Size.Y + 0.35f - knee;
+        above = Mathf.Min(above, (m_Client.Map.FirstHit(new System.Numerics.Vector3(feet.X, feet.Y + knee, feet.Z), System.Numerics.Vector3.UnitY, above + 0.2f)?.Distance ?? above + 0.2f) - 0.2f);
+        Vector3 middle = feet + new Vector3(0, knee + Mathf.Max(0, above), 0);
         Vector3 back = m_Camera.Basis.Z;
+        float distance = Mathf.Max(ObjectCameraDistance, disguise.Size.Y * 1.9f);
         float room = m_Client.Map.FirstHit(
-            new System.Numerics.Vector3(middle.X, middle.Y, middle.Z), new System.Numerics.Vector3(back.X, back.Y, back.Z), ObjectCameraDistance + 0.2f)?.Distance ?? ObjectCameraDistance + 0.2f;
+            new System.Numerics.Vector3(middle.X, middle.Y, middle.Z), new System.Numerics.Vector3(back.X, back.Y, back.Z), distance + 0.2f)?.Distance ?? distance + 0.2f;
         m_Camera.Position = middle + (back * Mathf.Max(0.1f, room - 0.2f));
     }
 

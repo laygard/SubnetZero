@@ -939,7 +939,17 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
     /// <summary>One of each power-up side by side, the display with several effects, and somebody huge next to somebody tiny.</summary>
     private void PlanEffects(Action<string> screenshot)
     {
+        // Without a graphics card every picture takes long, so only those that are saved are drawn.
+        bool saves = Godot.RenderingServer.GetCurrentRenderingMethod() == "gl_compatibility";
         void Step(double seconds, Action action) => m_Steps.Enqueue((seconds, action));
+        void Picture(string name)
+        {
+            Step(0.25, () => Godot.RenderingServer.RenderLoopEnabled = true);
+            Step(0.25, () => screenshot(name));
+            Step(0.1, () => Godot.RenderingServer.RenderLoopEnabled = !saves);
+        }
+
+        Step(0.1, () => Godot.RenderingServer.RenderLoopEnabled = !saves);
 
         // A place with room around it, in front of the camera.
         Vector3 Stage() => main.Session!.Client.Map is { } map && new NavGrid(map).Places.Where(place => place.Y < 0.3f && map.IsFree(new Aabb(place + new Vector3(-3.5f, 0.05f, -3), place + new Vector3(3.5f, 4, 5)))).ToList() is { Count: > 0 } places
@@ -956,16 +966,16 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
         Step(2.5, () =>
         {
             stage = Stage();
-            string[] kinds = ["shield", "health", "speed", "damage", "inverted", "single_shot", "spread"];
+            string[] kinds = ["shield", "health", "speed", "damage", "inverted", "single_shot", "spread", "random"];
             for (int i = 0; i < kinds.Length; i++)
             {
-                var thing = new EntityDescription("box", $"base:assets/props/power_{kinds[i]}.glb", new Vector3(0.8f), "#ffffff", stage + new Vector3((i % 4 * 1.1f) - (i < 4 ? 1.65f : 1.1f), i < 4 ? 1.9f : 0.75f, 0), default, 0, 60) { Hovers = true };
+                var thing = new EntityDescription("box", $"base:assets/props/power_{kinds[i]}.glb", new Vector3(0.8f), "#ffffff", stage + new Vector3((i % 4 * 1.1f) - 1.65f, i < 4 ? 1.9f : 0.75f, 0), default, 0, 60) { Hovers = true };
                 OnServer(world => shown.Add(world.Spawn(thing)!));
             }
 
             LookAtPlace(stage + new Vector3(0, 1.3f, 0), new Vector3(0, 0.3f, 4.2f));
         });
-        Step(0.2, () => screenshot("power-ups"));
+        Picture("power-ups");
         Step(3, () =>
         {
             float[] sizes = [2.1f, 1, 0.45f];
@@ -983,7 +993,37 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
 
             LookAtPlace(stage + new Vector3(0, 1.6f, 0), new Vector3(0, 0.6f, 4.8f));
         });
-        Step(0.2, () => screenshot("sizes"));
+        Picture("sizes");
+
+        // A hen next to a giant one and somebody as always, then the view of who is one.
+        EffectDescription Hen(float scale, string color) => new(60, EffectValues.None with { Unarmed = true })
+            { Taken = 0, Label = $"power.{(scale > 2 ? "giant_hen" : "hen")}", Icon = "chicken", Color = "#ffe14d", Form = new FormDescription($"base:assets/props/chicken_{color}.glb", new Vector3(0.32f, 0.44f, 0.32f) * scale, scale) };
+        void Self(EffectDescription? effect) => OnServer(world => world.Players.First(player => player.Id == main.Session!.Client.Session.PlayerId).SetEffect("tour", effect));
+        Step(1, () =>
+        {
+            OnServer(world =>
+            {
+                List<IScriptPlayer> others = world.Players.Where(player => player.IsBot && player.Alive).Take(3).ToList();
+                for (int i = 0; i < others.Count; i++)
+                {
+                    others[i].Position = stage + new Vector3((i - 1) * 1.7f, 0, 0);
+                    others[i].SetEffect("tour", i == 1 ? new EffectDescription(60, EffectValues.None) { Taken = 0 } : Hen(i == 0 ? 5.2f : 1.3f, i == 0 ? "white" : "brown"));
+                }
+            });
+        });
+        Picture("hens");
+        foreach ((float scale, string name) in new[] { (1.3f, "own-hen"), (5.2f, "own-giant-hen") })
+        {
+            Step(1.5, () =>
+            {
+                m_ObjectCamera?.ClearCurrent();
+                main.Session!.Hud.Visible = true;
+                Self(Hen(scale, "black"));
+            });
+            Picture(name);
+        }
+
+        Step(0.5, () => Self(null));
         Step(1.5, () =>
         {
             m_ObjectCamera?.ClearCurrent();
@@ -996,7 +1036,8 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             Give("hits", "drunk", "drunk", "#ff8cf0", 14, "drunk");
             Give("power", "inverted", "inverted", "#ff3cd2", 7);
         });
-        Step(0.2, () => screenshot("hud"));
+        Picture("hud");
+        Step(0.1, () => Godot.RenderingServer.RenderLoopEnabled = true);
     }
 
     /// <summary>Towards the middle of the map, where mostly nothing is in the way.</summary>

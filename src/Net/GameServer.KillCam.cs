@@ -320,7 +320,8 @@ public sealed partial class GameServer
             if (visible && frames[i].Poses.TryGetValue(id, out ReplayPose pose))
             {
                 PlayerState state = pose.State;
-                disguise = pose.Costume ?? disguise;
+                // Whoever was a hen for a moment is shown as what it was in the end.
+                disguise = pose.Alive ? pose.Costume : disguise;
                 moments[i] = new PlayerSnapshot(id, state.Position, state.Yaw, state.Pitch, state.Crouching, pose.Alive, pose.Team, pose.Protected, state.Active.Weapon, pose.Alive && state.ReloadTicks > 0)
                 {
                     Shield = ShieldLook.Of(state, m_Weapons), Size = state.Effects.Size, Worn = pose.Worn,
