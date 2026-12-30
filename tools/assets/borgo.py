@@ -15,7 +15,7 @@ import map_edges as edges
 import map_kit as kit
 import scars
 import wadi
-from borgo_parts import (BEAM, BROWN, CREAM, GREEN, HONEY, OCHRE, OLIVE, PALE, ROSE, STONE, TERRACOTTA, Town, barrels, column, trough)
+from borgo_parts import (BEAM, BROWN, CREAM, GREEN, HONEY, OCHRE, OLIVE, PALE, ROSE, STONE, TERRACOTTA, Town, barrels, column, pitched, trough)
 from map_kit import WOOD, ground, mesh, random, shade
 from map_plan import Plan
 from map_scenery import PAVING, RUBBLE, SETTS, STUCCO, arch
@@ -45,7 +45,7 @@ def land():
         (20, 2, 33.6, 13.6, LOW, PAVING, shade(STONE, 0.86), rock),
         (-5, -5, 9, 4, MIDDLE, PAVING, square, rock),
         (15, -20, 33.6, 2, MIDDLE, PAVING, square, rock),
-    ])
+    ], step=1.9)
     for args in ((-33, 12.8, -26, 16, LOW, MIDDLE, "-z"), (-4.5, 11.5, -0.5, 14.7, LOW, MIDDLE, "-z"), (-24, -4.5, -19.5, -1.3, MIDDLE, HIGH, "-z"), (-14, -4.5, -10.5, -1.3, MIDDLE, HIGH, "-z"),
                  (0, -8.25, 4, -5, MIDDLE, HIGH, "-z"), (17, -24, 21, -20.8, MIDDLE, HIGH, "-z"), (28, -24, 31, -21.4, HIGH, GALLERY, "+z"), (20, 2.6, 23.2, 5.4, LOW, MIDDLE, "-x"),
                  (15, -16.85, 17, -12.1, MIDDLE, GALLERY, "-z"), (-15.8, -21.45, -14, -16.65, HIGH, LOGGIA, "+z"), (-12.25, -10.8, -10.5, -6, HIGH, LOGGIA, "-z"), (17.6, 11.7, 22.4, 13.6, MIDDLE, GALLERY, "+x")):
@@ -111,7 +111,7 @@ def bridge(x0, x1, tint, shutters, top=7.4):
         arch(plan, 2, 8, 11.5, MIDDLE + 2.1, under, d0, d1, STUCCO, tint)
     for x in np.arange(x0 + 0.9, x1 - 0.6, 0.75):
         mesh.rod((x, under - 0.05, 8), (x, under - 0.05, 11.5), 0.08, WOOD, shade(BEAM, random.uniform(0.7, 0.95)), 10, False)
-    harbour.pitched(x0, 7.8, x1, 11.7, top, wall=tint)
+    pitched(x0, 7.8, x1, 11.7, top, (250, 240, 228), tint)
     town.lamp((x0 + x1) / 2, under - 0.12, 9.75)
 
 
@@ -157,12 +157,12 @@ def cellar():
         town.lamp(x, slab - 0.14, z)
     for x, z in ((20.0, 8.0), (28.0, 8.0)):
         town.lamp(x, top - 0.34, z)
-    harbour.pitched(15.9, 2, 33.7, 14, top, wall=wall)
+    pitched(15.9, 2, 33.7, 14, top, (252, 240, 228), wall)
     # Table and chests of the parlour
     plan.solid((25.2, GALLERY, 8.6), (28.4, GALLERY + 0.9, 9.8), WOOD, shade(BEAM, 0.85), 0.03)
     plan.solid((20.4, GALLERY, 4.2), (21.6, GALLERY + 1.1, 5.4), WOOD, shade(BEAM, 0.75), 0.03)
     # Balcony over the courtyard
-    plan.solid((21.1, GALLERY - 0.3, 0.7), (27, GALLERY, 2), harbour.CONCRETE, STONE, 0.02)
+    plan.solid((21.1, GALLERY - 0.3, 0.7), (27, GALLERY, 2), STUCCO, STONE, 0.02)
     for x in (21.6, 24.05, 26.5):
         mesh.box((x - 0.12, GALLERY - 0.75, 0.95), (x + 0.12, GALLERY - 0.29, 2.02), harbour.CONCRETE, STONE, 0.05)
         plan.hidden((x - 0.12, GALLERY - 0.75, 0.95), (x + 0.12, GALLERY - 0.3, 2), "round")
@@ -179,7 +179,7 @@ def palace():
     town.coping(13.95, -17, 15.05, 1, 7.4)
     # The lane in front of it, between two houses
     for low, high in (((15, slab, -20), (33.6, GALLERY, -16.85)), ((30.3, slab, -16.85), (33.6, GALLERY, 2))):
-        plan.solid(low, high, harbour.CONCRETE, STONE, 0, 1.0)
+        plan.solid(low, high, STUCCO, STONE, 0, 1.0)
     plan.solid((28, HIGH, -21.4), (31, GALLERY, -20), RUBBLE, STONE, 0, skip=("-y",))
     plan.solid((15, MIDDLE, -16.85), (17, GALLERY - 0.3, -16.55), RUBBLE, STONE, 0, skip=("-y",))
     corners = [(x, -17.05) for x in (17.25, 20.5, 23.75, 27.0)] + [(30.46, z) for z in (-17.05, -13.4, -9.7, -6.0, -2.3, 1.4)]
@@ -211,8 +211,8 @@ def church_square():
     town.church(-36, -22, -31, -9, HIGH)
     town.bell_tower(-36, -9, -31.6, -4.5, HIGH)
     floor, slab = LOGGIA, LOGGIA - 0.32
-    plan.solid((-17.75, slab, -16.65), (-14.3, floor, -4.5), harbour.CONCRETE, STONE, 0, 1.0)
-    plan.solid((-17.75, slab, -22), (-15.86, floor, -16.65), harbour.CONCRETE, STONE, 0, 1.0)
+    plan.solid((-17.75, slab, -16.65), (-14.3, floor, -4.5), STUCCO, STONE, 0, 1.0)
+    plan.solid((-17.75, slab, -22), (-15.86, floor, -16.65), STUCCO, STONE, 0, 1.0)
     plan.wall(-14.3, -16.65, -14, -4.5, HIGH, 9.3, STUCCO, CREAM, [(-8.8, -6, 0, 2.6), (-12.9, -10.9, LOGGIA - HIGH, LOGGIA - HIGH + 2.4)], 0.02)
     town.portal(2, -8.8, -6, HIGH, HIGH + 2.6, -14.3, -14, CREAM)
     # Wall between the arcade and its stairs
@@ -227,7 +227,7 @@ def church_square():
         town.balustrade(-17.75, z0, -17.45, z1, floor)
     town.balustrade(-17.45, -22, -15.95, -21.78, floor)
     plan.solid((-17.9, 9.0, -22), (-14, 9.3, -4.5), WOOD, (214, 184, 150), 0, 1.0)
-    harbour.pitched(-17.9, -22, -14, -4.5, 9.3, wall=CREAM)
+    pitched(-17.9, -22, -14, -4.5, 9.3, (252, 240, 228), CREAM)
     for z in (-19, -10, -6.5):
         town.lamp(-16.6, slab, z)
     town.lamp(-16.0, 9.0, -11.6)
@@ -299,7 +299,7 @@ def main():
         return
     import borgo_look
     borgo_look.dress(plan, town)
-    plan.finish(folder, rays, large=1.5, narrow=5.0, amount=0.018, high=0.03)
+    plan.finish(folder, rays, large=2.4, narrow=5.0, amount=0.018, high=0.03)
 
 
 if __name__ == "__main__":

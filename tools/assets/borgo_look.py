@@ -9,16 +9,32 @@ import map_edges as edges
 import map_kit as kit
 import stones
 import wadi_parts as parts
-from borgo_parts import BEAM, BROWN, CREAM, GREEN, HONEY, IRON, OCHRE, OLIVE, PALE, ROSE, STONE, STRIPES, TERRACOTTA
+from borgo_parts import BEAM, BROWN, CREAM, GREEN, HONEY, IRON, OCHRE, OLIVE, PALE, ROSE, STONE, STRIPES, TERRACOTTA, far_home, pitched, thin
 from map_finish import Weather, countryside, fractal, landscape, mix, tuft
 from map_kit import CONCRETE, METAL, WOOD, around, ground, mesh, random, shade
 from map_scenery import GRASS, ROOF, RUBBLE, SETTS, STUCCO, cloth, gabled, leaf_cards, tree
 from plants import own_numbers
-from wadi_parts import Fronts, arch_ring, awning, door, lantern, lay_face, panel, window
+from wadi_parts import Fronts, arch_ring, awning, door, lantern, lay_face, panel
 
 LOW, MIDDLE, HIGH = 0.0, 1.6, 3.2
 TINTS = (OCHRE, HONEY, CREAM, PALE, ROSE, TERRACOTTA)
 WOODS = (GREEN, BROWN, OLIVE)
+
+
+class Sharp(kit.Face):
+    """Wall whose parts have no rounded edges. On windows nobody sees the difference, and there are hundreds of them."""
+
+    def box(self, a0, y0, a1, y1, out0, out1, material, tint=(255, 255, 255), bevel=0.0, step=None):
+        if out0 >= 0 and out1 - out0 < 0.05:
+            self.flat(a0, y0, a1, y1, out1, material, tint)  # bars between the panes
+        else:
+            super().box(a0, y0, a1, y1, out0, out1, material, tint, 0, step)
+
+
+def window(face, *args):
+    sharp = Sharp.__new__(Sharp)
+    sharp.__dict__.update(face.__dict__)
+    parts.window(sharp, *args)
 
 
 # ---------- Fronts ----------
@@ -57,20 +73,21 @@ def fronts(plan, town):
                 continue
             foot(plan, free, face, material)
             eaves(plan, free, face, material)
-            count, had = max(1, round(length / 2.35)), False
+            count, had = max(1, round(length / 2.85)), False
             for i in range(count):
                 a = face.start + (i + 0.5) * length / count + rng.uniform(-0.12, 0.12)
                 y, luck = floor(plan, face, a), rng.random()
-                if not had and luck < 0.5 and free.free(face, a, y + 0.02, 1.85, 2.6, 0.7):
+                if not had and luck < 0.38 and free.free(face, a, y + 0.02, 1.85, 2.6, 0.7):
                     tint = (BROWN, GREEN, (92, 58, 40), OLIVE)[int(rng.integers(0, 4))]
-                    door(face, a, y, 1.15, 2.25, tint, STONE)
+                    door(face, a, y, 1.15, 2.25, tint, STONE, studs=number % 4 == 0)
                     free.take(face, a, y, 1.8, 2.6)
                     had = True
                     if rng.random() < 0.6 and free.free(face, a + 1.2, y + 2.95, 0.3, 0.7, 0.6):
                         lantern(face, a + 1.2, y + 3.4)
                         free.take(face, a + 1.2, y + 2.8, 0.4, 0.7)
                 elif free.free(face, a, y + 1.02, 1.95, 1.45, 0.4):
-                    window(face, a, y + 1.12, 0.85, 1.2, shutters, True, "barred" if rng.random() < 0.45 else None)
+                    state = "barred" if rng.random() < 0.5 else str(rng.choice(("open", "shut")))
+                    window(face, a, y + 1.12, 0.85, 1.2, shutters, state != "barred", state)
                     free.take(face, a, y + 1.0, 1.9, 1.45)
                 for level in (y + 3.3, y + 5.7):
                     if face.top - level > 1.5 and free.free(face, a, level, 1.95, 1.45, 0.5):
@@ -78,7 +95,7 @@ def fronts(plan, town):
                         free.take(face, a, level, 1.9, 1.45)
                         if rng.random() < 0.3:
                             window_box(face, a, level + 0.02, rng)
-                    elif face.top - level > 0.8 and rng.random() < 0.5 and free.free(face, a, level, 0.7, 0.66, 0.3):
+                    elif face.top - level > 0.8 and rng.random() < 0.3 and free.free(face, a, level, 0.7, 0.66, 0.3):
                         parts.niche_window(face, a, level + 0.05, 0.42)
                         free.take(face, a, level, 0.7, 0.66)
     return free
@@ -117,9 +134,14 @@ def eaves(plan, free, face, material):
         return
     count = max(1, round((face.end - face.start) / 1.5))
     cuts = np.linspace(face.start, face.end, count + 1)
-    for a, b in zip(cuts, cuts[1:]):
-        if not free.solid([face.point(p, face.top - 0.15, 0.1) for p in (a + 0.05, b - 0.05)]).any():
-            face.box(a, face.top - 0.26, b, face.top - 0.02, -0.02, 0.1, CONCRETE, STONE, 0, 1.6)
+    start = None
+    for a, b in [*zip(cuts, cuts[1:]), (face.end, None)]:
+        open_ = b is not None and not free.solid([face.point(p, face.top - 0.15, 0.1) for p in (a + 0.05, b - 0.05)]).any()
+        if open_ and start is None:
+            start = a
+        elif not open_ and start is not None:
+            face.box(start, face.top - 0.26, a, face.top - 0.02, -0.02, 0.1, STUCCO, STONE, 0, 1.6)
+            start = None
 
 
 def marks_of_life(plan, free):
@@ -141,7 +163,9 @@ def marks_of_life(plan, free):
             continue
         face, a = found
         y = floor(plan, face, a)
+        first = len(mesh.pieces)
         harbour.flowers(face, a, y, wide, high, tint)
+        thin(first, 0.5)
         for s in (-0.12, 0.0, 0.14):
             edges.strand([face.point(a + s * (1 - t) + s * 4 * t * wide * 0.35, y + high * 0.8 * t, 0.03 + 0.02 * math.sin(t * 9 + s * 20)) for t in np.linspace(0, 1, 9)], 0.012, WOOD, (112, 92, 72), 5)
     for a, b in (((-4.4, 5.6, 19.4), (-0.6, 5.4, 19.4)), ((-4.4, 5.4, 16.6), (-0.6, 5.7, 16.6)), ((-32.9, 5.8, 15.0), (-26.1, 5.5, 15.0)), ((0.1, 7.7, -14.6), (3.9, 7.6, -14.6)), ((-3.9, 7.4, -18.4), (-0.1, 7.2, -18.4)), ((27.1, 5.4, 18.4), (31.9, 5.3, 18.4)), ((-25.9, 6.2, 3.4), (-19.1, 6.0, 3.4))):
@@ -193,7 +217,7 @@ def gate(side):
             mesh.box(p + (0, 0.06, -0.05), p + (side * 0.29, 3.0, 0.05), WOOD, shade(BROWN, random.uniform(1.1, 1.4)), 0)
         for h in (0.6, 2.4):
             mesh.box(hinge + (0, h, -0.07), hinge + (side * 2.1, h + 0.12, 0.07), METAL, IRON, 0)
-    inner.box(low, y - 0.5, high, y - 0.25, -0.05, 0.14, CONCRETE, STONE, 0.02, 1.2)
+    inner.box(low, y - 0.5, high, y - 0.25, -0.05, 0.14, STUCCO, STONE, 0.02, 1.2)
     for a in np.arange(low + 0.2, high - 0.8, 1.5):
         mesh.box((x0, y, a), (x1, y + 0.9, a + 0.85), RUBBLE, tone, 0.03, 0.9)
     lantern(inner, middle - half - 0.95, 3.6)
@@ -209,21 +233,24 @@ def parapet():
     """Balustrade on the edge of the hill, with the view over the valley."""
     z = 32.16
     posts = [x for x in np.arange(-35.9, 36.2, 3.12) if not -14.3 < x < -8.7]
-    turned = stones.moulded([(0, 0.075), (0.06, 0.05), (0.2, 0.095), (0.32, 0.085), (0.5, 0.042), (0.56, 0.07)], 1)
+    turned = stones.moulded([(0, 0.09), (0.06, 0.06), (0.2, 0.115), (0.32, 0.1), (0.5, 0.05), (0.56, 0.085)], 1)
     for x in posts:
         mesh.box((x - 0.2, -0.05, z - 0.02), (x + 0.2, 1.02, z + 0.38), CONCRETE, shade(STONE, random.uniform(0.9, 1.0)), 0.02, 0.7)
-        mesh.box((x - 0.25, 1.02, z - 0.05), (x + 0.25, 1.12, z + 0.43), CONCRETE, STONE, 0.02)
+        mesh.box((x - 0.25, 1.02, z - 0.05), (x + 0.25, 1.12, z + 0.43), STUCCO, STONE, 0.02)
     for i, (p, q) in enumerate(zip(posts, posts[1:])):
         if q - p > 4:
             continue
         mesh.box((p + 0.2, -0.05, z + 0.02), (q - 0.2, 0.2, z + 0.34), CONCRETE, shade(STONE, 0.95), 0.012, 0.8)
-        mesh.box((p + 0.2, 0.76, z), (q - 0.2, 0.92, z + 0.36), CONCRETE, STONE, 0.02, 0.8)
-        for k in range(9):
-            x = p + 0.2 + (q - p - 0.4) * (k + 0.5) / 9
+        mesh.box((p + 0.2, 0.76, z), (q - 0.2, 0.92, z + 0.36), STUCCO, STONE, 0.02, 0.8)
+        if i % 3 == 1:
+            mesh.box((p + 0.2, 0.15, z + 0.06), (q - 0.2, 0.8, z + 0.3), STUCCO, CREAM, 0, 0.9, ("-y", "+y"))
+            continue
+        for k in range(7):
+            x = p + 0.2 + (q - p - 0.4) * (k + 0.5) / 7
             if random.random() < 0.02:
                 continue
-            mesh.lathe((x, 0.2, z + 0.18), (0, 1, 0), turned, CONCRETE, shade(STONE, random.uniform(0.88, 1.02)), 10, False, exact=True)
-        if i % 5 == 2:
+            mesh.lathe((x, 0.2, z + 0.18), (0, 1, 0), turned, CONCRETE, shade(STONE, random.uniform(0.88, 1.02)), 8, False, exact=True)
+        if i % 6 == 2:
             urn(p, z + 0.18, 1.12)
 
 
@@ -240,21 +267,22 @@ def northern_street(plan):
     for x0, x1, top, tint, shutters in rows:
         low, high = np.array((x0, HIGH - 0.1, -42.0)), np.array((x1, top, -32.3))
         mesh.box(low, high, STUCCO, tint, 0.02, 1.2, ("-y", "-z"))
-        harbour.pitched(x0, -42, x1, -32.3, top, shade((255, 244, 232), random.uniform(0.86, 1.0)), tint, rise=0.36)
+        pitched(x0, -42, x1, -32.3, top, shade((255, 244, 232), random.uniform(0.86, 1.0)), tint)
         face, rng = lay_face(low, high, "+z"), own_numbers(x0, -37, 5)
         face.box(x0, HIGH - 0.05, x1, HIGH + 0.52, -0.02, 0.03, RUBBLE, shade(STONE, 0.94), 0, 1.6)
-        face.box(x0, top - 0.28, x1, top - 0.02, -0.02, 0.1, CONCRETE, STONE, 0, 1.6)
-        count = max(2, round((x1 - x0) / 2.3))
+        face.box(x0, top - 0.28, x1, top - 0.02, -0.02, 0.1, STUCCO, STONE, 0, 1.6)
+        count = max(2, round((x1 - x0) / 2.6))
         gate_at = int(rng.integers(0, count))
         for i in range(count):
             a = x0 + (i + 0.5) * (x1 - x0) / count
             if i == gate_at:
-                door(face, a, HIGH, 1.2, 2.3, BROWN if shutters == GREEN else GREEN, STONE)
+                door(face, a, HIGH, 1.2, 2.3, BROWN if shutters == GREEN else GREEN, STONE, studs=False)
                 if x1 - x0 > 5:
                     awning(face, a, HIGH + 3.1, 2.2, 1.0, *STRIPES[int(rng.integers(0, 3))])
                     plan.hidden(face.point(a - 1.15, HIGH + 2.45, 0), face.point(a + 1.15, HIGH + 3.12, 1.02), "canopy")
             else:
-                window(face, a, HIGH + 1.12, 0.85, 1.2, shutters, True, "barred" if rng.random() < 0.4 else None)
+                state = "barred" if rng.random() < 0.5 else "open"
+                window(face, a, HIGH + 1.12, 0.85, 1.2, shutters, state == "open", state)
             if top - HIGH > 5.0:
                 window(face, a, HIGH + 3.55, 0.82, 1.25, shutters, False)
                 if rng.random() < 0.5:
@@ -272,7 +300,7 @@ def northern_street(plan):
         for i in range(16):
             mesh.box((x0, HIGH - 0.2, -35 - (i + 1) * 0.5), (x1, HIGH + 0.16 * (i + 1), -35 - i * 0.5), CONCRETE, shade(STONE, random.uniform(0.84, 1.0)), 0, 2, ("-y", "-z"))
         edges.patch(x0 - 4, -52, x1 + 4, -43, HIGH + 2.55, SETTS, shade(STONE, 0.94), 3)
-        if x1 - x0 > 2.7:
+        if x1 - x0 > 9:
             harbour.chains((x0 + 0.1, -32.3), (x1 - 0.1, -32.3), HIGH)
         else:
             edges.picket_fence((x0 + 0.02, -32.3), (x1 - 0.02, -32.3), 1.15, HIGH, tint=(150, 110, 80), missing=0.05, broken=0.05)
@@ -303,15 +331,15 @@ def cypress(x, z, y, high, near=True):
     line = [(0, 0.1), (0.06, 0.55), (0.2, 0.95), (0.4, 1.0), (0.65, 0.78), (0.85, 0.42), (1.0, 0.03)]
     mesh.lathe((x, y, z), (0, 1, 0), [(0, 0.12), (high * 0.06, 0.1)], WOOD, (120, 100, 84), 6, False, exact=True)
     dark = (74, 96, 58) if near else (84, 104, 66)
-    mesh.lathe((x, y + high * 0.05, z), (rng.uniform(-0.02, 0.02), 1, 0), [(t * high * 0.95, r * radius * (0.86 if near else 1)) for t, r in line], GRASS, dark, 9 if near else 6, False, exact=True)
+    mesh.lathe((x, y + high * 0.05, z), (rng.uniform(-0.02, 0.02), 1, 0), [(t * high * 0.95, r * radius * (0.86 if near else 1)) for t, r in line], GRASS, dark, 9 if near else 5, False, exact=True)
     if not near:
         return
-    count = round(high * 42)
+    count = round(high * 18)
     share, turn = rng.random(count) ** 0.85, rng.uniform(0, 2 * math.pi, count)
     around_ = np.interp(share, [t for t, _ in line], [r for _, r in line]) * radius * rng.uniform(0.85, 1.12, count)
     way = np.stack([np.cos(turn), np.full(count, 0.5), np.sin(turn)], 1)
     places = np.array((x, y + high * 0.05, z)) + np.stack([np.cos(turn) * around_, share * high * 0.95, np.sin(turn) * around_], 1)
-    leaf_cards(places, way * 1.6, 0.42, (92, 118, 68), rng.uniform(0.6, 1.05, count), 0.4)
+    leaf_cards(places, way * 1.6, 0.52, (92, 118, 68), rng.uniform(0.6, 1.05, count), 0.4)
 
 
 def surroundings():
@@ -328,7 +356,7 @@ def surroundings():
         base = mix(base, (222, 206, 170), 0.85 * road)
         return base * (1 + 0.08 * fractal(x, z, 6, 68, 3))[..., None]
 
-    landscape((36.1, 32.5), 520, height_outside, color, 200, 50, 1.8)
+    landscape((36.1, 32.5), 520, height_outside, color, 160, 40, 1.8)
     edges.turf(70, GRASS, (0.13, 0.17, 0.055), 0.9)
     # Wall that carries the edge of the town, with buttresses
     mesh.box((-60, -9, 31.9), (60, -0.03, 32.62), RUBBLE, shade(STONE, 0.9), 0, 2.4, ("-y",))
@@ -344,17 +372,20 @@ def surroundings():
             (-46.8, -31, 10.4, 9, HIGH, 5.8, TERRACOTTA), (-58, -20.5, 9.5, 9.5, HIGH - 0.6, 6.4, HONEY), (-46.6, -7, 10, 9.5, MIDDLE, 6.6, OCHRE), (-46.4, 3, 10, 8.6, MIDDLE, 6.0, CREAM),
             (36.6, -32, 10, 9.4, HIGH, 5.4, CREAM), (36.6, -21.6, 10, 9.6, MIDDLE, 7.4, OCHRE), (36.6, -11, 10, 10, MIDDLE, 6.4, ROSE), (36.6, 0, 10, 11.4, MIDDLE, 6.0, PALE), (48.4, -26, 10, 10, HIGH, 6.2, TERRACOTTA), (48.4, -12, 10, 10, MIDDLE, 7, HONEY)]
     for i, (x, z, w, d, y, h, tint) in enumerate(rows):
-        gabled(x, z, x + w, z + d, y - 1, y + h, y + h + min(w, d) * 0.2, STUCCO, tint, along="x" if w > d else "z", shutters=WOODS[i % 3])
+        if abs(x + w / 2) > 45 or z < 12:
+            far_home(x, z, w, d, y, h, tint, WOODS[i % 3], own_numbers(x, z, 6), 1)
+        else:
+            gabled(x, z, x + w, z + d, y - 1, y + h, y + h + min(w, d) * 0.2, STUCCO, tint, along="x" if w > d else "z", shutters=WOODS[i % 3])
         if z in (12.6, 12.8, 12.4):
             face = lay_face((x, y, z), (x + w, y + h, z + d), "+z")
-            door(face, x + w * 0.4, 0, 1.2, 2.3, BROWN, STONE)
+            door(face, x + w * 0.4, 0, 1.2, 2.3, BROWN, STONE, studs=False)
     rng = own_numbers(3, -60, 2)
     for z, n, shift in ((-54, 9, 0), (-66, 8, 4), (-79, 7, -3), (-93, 5, 2)):
         for i in range(n):
             x = -56 + shift + i * 112 / n + rng.uniform(-2, 2)
             w, d, h = rng.uniform(7.5, 10.5), rng.uniform(7.5, 9.5), rng.uniform(5.4, 8.4)
             y = level(x + w / 2, z + d / 2)
-            gabled(x, z, x + w, z + d, y - 3, y + h, y + h + 1.7, STUCCO, TINTS[int(rng.integers(0, 6))], along="x" if w > d else "z", shutters=WOODS[i % 3])
+            far_home(x, z, w, d, y, h, TINTS[int(rng.integers(0, 6))], WOODS[i % 3], rng)
     # Towers of old families above the roofs
     for x, z, wide, high in ((-23, -60, 5.4, 27), (9, -71, 5.0, 33), (31, -57, 5.6, 24), (-43, -76, 5.0, 25), (54, -44, 5.0, 21)):
         y = level(x, z)
@@ -370,7 +401,7 @@ def surroundings():
     for x, z, high in ((-31, 38.5, 9.5), (-27.6, 39.6, 11), (-23.6, 38.8, 8.8), (5.5, 40, 10.4), (8.6, 38.6, 9.2), (27.8, 39, 10.8), (31.0, 40.2, 9.4), (-52, 35.5, 9), (47, 36, 10), (-40.2, 34.6, 10.5), (41.4, 34.8, 9.8)):
         cypress(x, z, level(x, z) - 0.2, high)
     for x, z in ((-14, 41), (-3, 44), (16, 42), (21.5, 45), (-19, 47), (36, 44), (-38, 45), (12, 50)):
-        tree(x, z, level(x, z) - 0.1, rng.uniform(4.4, 5.6), 2.2, (150, 164, 118), 0.2, 420, None)
+        tree(x, z, level(x, z) - 0.1, rng.uniform(4.4, 5.6), 2.2, (150, 164, 118), 0.2, 170, None)
     for i in range(34):
         x = -95 + i * 5.8
         z = 92 + 24 * math.sin(x / 38) + 0.12 * x
@@ -379,15 +410,15 @@ def surroundings():
                 cypress(x + rng.uniform(-0.5, 0.5), z + s, level(x, z + s) - 0.2, rng.uniform(6.5, 9.5), False)
     for x, z in ((-62, 74), (24, 78), (78, 96), (-24, 132), (112, 60), (-118, 88), (52, 150)):
         y = level(x, z)
-        gabled(x, z, x + 14, z + 9, y - 2, y + 5.6, y + 7.6, STUCCO, TINTS[int(rng.integers(0, 6))], along="x", shutters=GREEN)
-        gabled(x + 14.4, z + 1, x + 21, z + 8, y - 2, y + 3.6, y + 5.2, RUBBLE, STONE, along="x")
+        far_home(x, z, 14, 9, y, 5.6, TINTS[int(rng.integers(0, 6))], GREEN, rng)
+        gabled(x + 14.4, z + 1, x + 21, z + 8, y - 2, y + 3.6, y + 5.2, RUBBLE, STONE, along="x", windows=False)
         for k in range(5):
             cypress(x - 3 - k * 0.4 + rng.uniform(-1, 1), z - 3 + k * 3.6, level(x - 3, z + k * 3.6) - 0.2, rng.uniform(7, 11), False)
     trees = []
     for _ in range(4000):
         turn, far = rng.uniform(0, 2 * math.pi), rng.uniform(72, 230)
         x, z = math.cos(turn) * far, math.sin(turn) * far
-        if len(trees) < 190 and not (z < -30 and abs(x) < 66 and far < 112) and (fractal(np.array([x]), np.array([z]), 80, 67, 4)[0] > 0.12 or rng.random() < 0.06):
+        if len(trees) < 130 and not (z < -30 and abs(x) < 66 and far < 112) and (fractal(np.array([x]), np.array([z]), 80, 67, 4)[0] > 0.12 or rng.random() < 0.06):
             trees.append((x, level(x, z), z, rng.uniform(4.0, 7.5)))
     edges.thin_far_trees(trees, [(104, 118, 70), (132, 138, 92), (88, 104, 60)], rng, 0.0)
     # Rows of vines on the slope below the parapet
@@ -421,7 +452,7 @@ def weather(plan):
     core = {STUCCO: (214, 180, 144), RUBBLE: (236, 222, 200)}
     time.edges(lambda kind: core.get(kind, (214, 180, 144)), (STUCCO,), 0.6)
     time.dirt((250, 242, 228), 0.65, 0.8, 0.5, wall=0.4)
-    time.weeds(0.24, (134, 148, 82), 0.2)
+    time.weeds(0.13, (134, 148, 82), 0.2)
     time.scatter("joints", 44, (0.8, 1.7), alpha=0.9)
     time.scatter("blotch", 26, (1.6, 3.2), (236, 222, 196), 0.5)
     time.scatter("litter", 14, (1.0, 1.8), alpha=0.9)

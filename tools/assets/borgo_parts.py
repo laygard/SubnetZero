@@ -4,13 +4,13 @@ import math
 
 import numpy as np
 
-import fischerdorf as harbour
 import map_kit as kit
 import stones
 import wadi
 import wadi_parts as parts
+from geometry import quads as kit_quads
 from map_kit import CONCRETE, METAL, WOOD, around, mesh, random, shade
-from map_scenery import ROOF, RUBBLE, STUCCO, arch, hedge, leaf_cards
+from map_scenery import ROOF, RUBBLE, STUCCO, arch, gabled, hedge, leaf_cards
 from plants import own_numbers
 from wadi_parts import arch_ring, lay_face, opening, panel
 
@@ -20,6 +20,82 @@ GREEN, BROWN, OLIVE = (74, 104, 82), (124, 84, 56), (116, 122, 84)
 BEAM, IRON, SERPENTINE = (206, 168, 128), (50, 48, 48), (104, 122, 104)
 WARES = (((206, 62, 40), (226, 150, 52), (122, 150, 60), (240, 208, 92)), ((96, 52, 96), (150, 170, 76), (214, 74, 52)), ((226, 150, 52), (240, 208, 92), (190, 66, 60), (110, 140, 60)))
 STRIPES = (((168, 60, 46), (242, 232, 210)), ((88, 116, 82), (242, 232, 210)), ((214, 152, 70), (242, 232, 210)))
+
+
+def pitched(x0, z0, x1, z1, y, tint, wall, rise=0.36, over=0.32):
+    """Low roof of clay tiles. Only its lowest row and the ridge are single tiles, which is all that one sees from the streets."""
+    along = "x" if x1 - x0 >= z1 - z0 else "z"
+    half = min(x1 - x0, z1 - z0) / 2
+    gabled(x0, z0, x1, z1, y - 0.02, y, y + half * rise, STUCCO, wall, roof_tint=tint, along=along, overhang=over, windows=False, step=3.0)
+    middle, start, end = ((z0 + z1) / 2, x0, x1) if along == "x" else ((x0 + x1) / 2, z0, z1)
+
+    def at(place, height, out):
+        return np.array((place, height, middle + out) if along == "x" else (middle + out, height, place), dtype=float)
+
+    across, up = at(1, 0, -middle) - at(0, 0, -middle), kit.unit(np.array((0, 1.0, 0)))
+    turns = np.linspace(0, math.pi, 4)
+    count = round((end - start + 2 * over) / 0.4)
+    for side in (-1, 1):
+        for i in range(count):
+            if random.random() < 0.04:
+                continue
+            edge, long = half + over - 0.34, random.uniform(0.37, 0.44)
+            place = start - over + (i + 0.5) * (end - start + 2 * over) / count
+            foot = at(place, y + (half - edge) * rise + 0.12 + random.uniform(-0.012, 0.02), side * edge)
+            way = kit.unit(at(0, -rise, side * 1.0) - at(0, 0, 0))
+            ring = [across * math.cos(t) + up * math.sin(t) for t in turns]
+            tone = shade(tint, random.uniform(0.72, 1.0))
+            points = [foot + n * 0.165 for n in ring] + [foot + way * long + n * 0.18 for n in ring]
+            mesh.add(ROOF, points, ring * 2, kit_quads(np.arange(8).reshape(2, 4)), tone)
+            mesh.add(ROOF, points[4:], [way] * 4, [[0, 1, 2], [0, 2, 3]], shade(tone, 0.55))
+    for i in range(round((end - start + 2 * over) / 0.62)):
+        a, b = (at(start - over + i * 0.62 + d, y + half * rise + 0.1 + random.uniform(-0.01, 0.02), 0) for d in (0, 0.65))
+        mesh.lathe(a, b - a, [(0, 0.12), (np.linalg.norm(b - a), 0.135)], ROOF, shade(tint, random.uniform(0.75, 1.0)), 7, False, exact=True)
+    if half > 1.8 and random.random() < 0.6:
+        place = at(random.uniform(start + 1, end - 1), 0, random.uniform(-0.8, 0.8))
+        top = y + half * rise + 0.8
+        for low, high, size, stuff, tone in ((y, top, (0.3, 0.24), STUCCO, wall), (top, top + 0.09, (0.36, 0.3), CONCRETE, STONE), (top + 0.34, top + 0.4, (0.36, 0.3), ROOF, tint)):
+            mesh.box((place[0] - size[0], low, place[2] - size[1]), (place[0] + size[0], high, place[2] + size[1]), stuff, tone, 0)
+        for s in (-0.15, 0.15):
+            mesh.box((place[0] + s - 0.05, top + 0.09, place[2] - 0.22), (place[0] + s + 0.05, top + 0.34, place[2] + 0.22), ROOF, tint, 0)
+
+
+def thin(first, share, grow=1.0):
+    """Keeps only a part of the twigs that were added since a number, and makes the rest a little larger."""
+    for piece in mesh.pieces[first:]:
+        if piece["material"] != "leaves":
+            continue
+        cards = len(piece["positions"]) // 4
+        kept = np.sort(random.permutation(cards)[:max(1, round(cards * share))])
+        rows = (kept[:, None] * 4 + np.arange(4)).ravel()
+        for key in ("positions", "normals", "tint", "uv", "alpha"):
+            if piece[key] is not None:
+                piece[key] = piece[key][rows]
+        corners = piece["positions"].reshape(-1, 4, 3)
+        middle = corners.mean(1, keepdims=True)
+        piece["positions"] = (middle + (corners - middle) * grow).reshape(-1, 3)
+        start = np.arange(len(kept)) * 4
+        piece["faces"] = np.concatenate([np.stack([start, start + 1, start + 2], 1), np.stack([start, start + 2, start + 3], 1)])
+
+
+def far_home(x, z, w, d, y, h, tint, shutters, rng, foot=3.0):
+    """House of the surroundings with as few triangles as possible."""
+    along = "x" if w > d else "z"
+    gabled(x, z, x + w, z + d, y - foot, y + h, y + h + min(w, d) * 0.2, STUCCO, tint, along=along, windows=False, step=4.0)
+    for face in around(np.array((x, y, z)), np.array((x + w, y + h, z + d))):
+        middle = face.point((face.start + face.end) / 2, 0)
+        if middle @ face.normal > 0:
+            continue  # looks away from the town
+        count = max(1, round((face.end - face.start) / 2.8))
+        for level in np.arange(y + 1.0, y + h - 1.5, 2.8):
+            for i in range(count):
+                a = face.start + (i + 0.5) * (face.end - face.start) / count
+                if rng.random() < 0.12:
+                    continue
+                face.flat(a - 0.45, level, a + 0.45, level + 1.35, 0.03, "window" if rng.random() < 0.7 else STUCCO, (74, 84, 92))
+                for s in (-1, 1):
+                    p, q = sorted((a + s * 0.45, a + s * 0.92))
+                    face.flat(p, level, q, level + 1.35, 0.04, STUCCO, shade(shutters, rng.uniform(0.85, 1.1)))
 
 
 class Town:
@@ -33,9 +109,9 @@ class Town:
 
     def house(self, x0, z0, x1, z1, base, top, tint, shutters, material=STUCCO):
         """top: height of the eaves above zero."""
-        low, high = self.plan.solid((x0, base - 0.05, z0), (x1, top, z1), material, tint, 0.02, 1.0, skip=("-y",))
+        low, high = self.plan.solid((x0, base - 0.05, z0), (x1, top, z1), material, tint, 0.02, 2.4, skip=("-y",))
         self.houses.append((low, high, shutters, material, tint))
-        harbour.pitched(x0, z0, x1, z1, top, shade((255, 244, 232), random.uniform(0.86, 1.0)), tint if material == STUCCO else shade(STONE, 0.96), rise=0.36)
+        pitched(x0, z0, x1, z1, top, shade((255, 244, 232), random.uniform(0.86, 1.0)), tint if material == STUCCO else shade(STONE, 0.96), rise=0.36)
 
     def lamp(self, x, y, z):
         parts.ceiling_lamp(x, y, z)
@@ -61,16 +137,16 @@ class Town:
         """Parapet of plaster with posts and a coping of stone. It is closed, because it also stops shots."""
         low, up = self.plan.hidden((x0, y, z0), (x1, y + high, z1), RUBBLE)
         mesh.box((x0 + 0.03, y, z0 + 0.03), (x1 - 0.03, y + high - 0.09, z1 - 0.03), STUCCO, CREAM, 0, 1.0, ("-y",))
-        mesh.box((x0 - 0.02, y + high - 0.1, z0 - 0.02), (x1 + 0.02, y + high, z1 + 0.02), CONCRETE, STONE, 0.02, 1.0)
+        mesh.box((x0 - 0.02, y + high - 0.1, z0 - 0.02), (x1 + 0.02, y + high, z1 + 0.02), STUCCO, STONE, 0.02, 1.0)
         for face in around(low, up):
             length = face.end - face.start
             if length < 0.6:
                 continue
-            face.box(face.start, y, face.end, y + 0.12, -0.04, 0.0, CONCRETE, shade(STONE, 0.94), 0, 1.0)
+            face.box(face.start, y, face.end, y + 0.12, -0.04, 0.0, STUCCO, shade(STONE, 0.94), 0, 1.0)
             count = max(1, round(length / 1.7))
             for i in range(count + 1):
                 a = face.start + 0.1 + (length - 0.2) * i / count
-                face.box(a - 0.1, y + 0.12, a + 0.1, y + high - 0.1, -0.04, 0.0, CONCRETE, shade(STONE, random.uniform(0.9, 1.0)), 0)
+                face.box(a - 0.1, y + 0.12, a + 0.1, y + high - 0.1, -0.04, 0.0, STUCCO, shade(STONE, random.uniform(0.9, 1.0)), 0)
 
     def arcade(self, axis, a0, a1, slab, d0, d1):
         """Flat arch between two columns, below the beam of the floor above."""
@@ -91,6 +167,7 @@ class Town:
     def stall(self, x0, z0, x1, z1, y, number):
         """Market stall of the map Wadi, on any height."""
         pieces, boxes = len(mesh.pieces), len(self.plan.boxes)
+        wadi.fruit = lambda *args: parts.fruit(*args, count=4)
         wadi.stall(x0, z0, x1, z1, WARES[number % 3], STRIPES[number % 3], 2.5)
         for piece in mesh.pieces[pieces:]:
             piece["positions"] = piece["positions"] + (0, y, 0)
@@ -124,7 +201,7 @@ class Town:
                 mesh.add(ROOF, points, [normal] * 4, [[0, 1, 2], [0, 2, 3]], (250, 240, 230))
             # Cornices along the slopes
             for p, q in (((x1 - 0.02, side + 0.28, wall + s * 0.06), (x1 - 0.02, side + 1.55, middle + s * nave)), ((x1 - 0.02, high + 0.05, middle + s * (nave + 0.2)), (x1 - 0.02, ridge + 0.32, middle))):
-                mesh.beam(p, q, 0.42, 0.2, CONCRETE, STONE)
+                mesh.beam(p, q, 0.42, 0.2, STUCCO, STONE)
         # Dark bands of serpentine, thin as inlays
         for k in range(8):
             y = base + 0.95 + k * 0.72
@@ -133,13 +210,13 @@ class Town:
             y = side + 0.7 + k * 0.78
             upper.flat(middle - nave + 0.02, y, middle + nave - 0.02, y + 0.16, 0.004, STUCCO, shade(SERPENTINE, random.uniform(0.92, 1.06)), 1.2)
         for z in (z0 + 0.35, middle - nave, middle + nave, z1 - 0.35):
-            front.box(z - 0.3, base, z + 0.3, side - 0.2, -0.02, 0.12, CONCRETE, shade(PALE, 0.98), 0.02, 1.2)
-            front.box(z - 0.38, side - 0.5, z + 0.38, side - 0.2, -0.02, 0.2, CONCRETE, STONE, 0.02)
-            front.box(z - 0.36, base, z + 0.36, base + 0.35, -0.02, 0.14, CONCRETE, STONE, 0.02)
+            front.box(z - 0.3, base, z + 0.3, side - 0.2, -0.02, 0.12, STUCCO, shade(PALE, 0.98), 0.02, 1.2)
+            front.box(z - 0.38, side - 0.5, z + 0.38, side - 0.2, -0.02, 0.2, STUCCO, STONE, 0.02)
+            front.box(z - 0.36, base, z + 0.36, base + 0.35, -0.02, 0.14, STUCCO, STONE, 0.02)
         for z in (middle - nave + 0.3, middle + nave - 0.3):
-            upper.box(z - 0.28, side, z + 0.28, high, -0.02, 0.12, CONCRETE, shade(PALE, 0.98), 0.02, 1.2)
-        front.box(z0 - 0.05, side - 0.2, z1 + 0.05, side + 0.12, -0.02, 0.26, CONCRETE, STONE, 0.03, 1.4)
-        upper.box(middle - nave - 0.1, high - 0.12, middle + nave + 0.1, high + 0.12, -0.02, 0.24, CONCRETE, STONE, 0.03, 1.4)
+            upper.box(z - 0.28, side, z + 0.28, high, -0.02, 0.12, STUCCO, shade(PALE, 0.98), 0.02, 1.2)
+        front.box(z0 - 0.05, side - 0.2, z1 + 0.05, side + 0.12, -0.02, 0.26, STUCCO, STONE, 0.03, 1.4)
+        upper.box(middle - nave - 0.1, high - 0.12, middle + nave + 0.1, high + 0.12, -0.02, 0.24, STUCCO, STONE, 0.03, 1.4)
         self.church_door(front, middle, base, 1.9, 3.3)
         for z in (middle - 5.0, middle + 5.0):
             self.church_door(front, z, base, 1.15, 2.5)
@@ -149,19 +226,19 @@ class Town:
         for i in range(6):
             z = middle - 2.5 + i * 1.0
             for s in (-1, 1):
-                mesh.lathe(front.point(z + s * 0.44, base + 4.75, 0.08), (0, 1, 0), [(0, 0.075), (0.08, 0.055), (0.86, 0.05), (0.95, 0.08)], CONCRETE, STONE, 10, exact=True)
+                mesh.lathe(front.point(z + s * 0.44, base + 4.75, 0.08), (0, 1, 0), [(0, 0.075), (0.08, 0.055), (0.86, 0.05), (0.95, 0.08)], STUCCO, STONE, 10, exact=True)
             arch_ring(front, z, base + 5.7, 0.36, 0.13, -0.02, 0.1, STUCCO, STONE, 7)
         # Round window with twelve spokes
         center = upper.point(middle, side + 1.95, 0)
-        mesh.lathe(center, (1, 0, 0), [(0, 1.5), (0.1, 1.5), (0.16, 1.38), (0.16, 1.24), (0.05, 1.16)], CONCRETE, STONE, 48, False)
+        mesh.lathe(center, (1, 0, 0), [(0, 1.5), (0.1, 1.5), (0.16, 1.38), (0.16, 1.24), (0.05, 1.16)], STUCCO, STONE, 48, False)
         mesh.lathe(center + (0.012, 0, 0), (1, 0, 0), [(0, 1.2), (0.01, 1.2)], "window", (84, 92, 128), 48)
         for i in range(12):
             t = i * math.pi / 6
             way = np.array((0, math.sin(t), math.cos(t)))
-            mesh.rod(center + (0.05, 0, 0) + way * 0.26, center + (0.05, 0, 0) + way * 1.0, 0.035, CONCRETE, STONE, 8, False)
-            ring = [center + (0.05, 0, 0) + way * 0.98 + (np.array((0, math.sin(a), math.cos(a)))) * 0.24 for a in np.linspace(0, 2 * math.pi, 11)]
-            mesh.tube(ring, 0.024, CONCRETE, STONE, 6, 0.02)
-        mesh.lathe(center, (1, 0, 0), [(0, 0.3), (0.09, 0.3), (0.09, 0.18), (0.03, 0.15)], CONCRETE, STONE, 28, False)
+            mesh.rod(center + (0.05, 0, 0) + way * 0.26, center + (0.05, 0, 0) + way * 1.0, 0.035, STUCCO, STONE, 8, False)
+            ring = [center + (0.05, 0, 0) + way * 0.98 + (np.array((0, math.sin(a), math.cos(a)))) * 0.24 for a in np.linspace(0, 2 * math.pi, 9)]
+            mesh.tube(ring, 0.024, STUCCO, STONE, 5)
+        mesh.lathe(center, (1, 0, 0), [(0, 0.3), (0.09, 0.3), (0.09, 0.18), (0.03, 0.15)], STUCCO, STONE, 28, False)
         front.dirt(z0, z1, base, 0.6, 0.6)
         mesh.rod((x1 - 0.35, ridge + 0.2, middle), (x1 - 0.35, ridge + 1.5, middle), 0.035, METAL, IRON, 8)
         mesh.rod((x1 - 0.35, ridge + 1.1, middle - 0.32), (x1 - 0.35, ridge + 1.1, middle + 0.32), 0.03, METAL, IRON, 8)
@@ -171,14 +248,14 @@ class Town:
         half = width / 2
         for s in (-1, 1):
             for i in range(3):
-                face.box(a + s * (half + 0.13 + i * 0.13) - 0.065, base, a + s * (half + 0.13 + i * 0.13) + 0.065, base + height, -0.02, 0.05 + i * 0.03, CONCRETE, shade(STONE, 0.94 + 0.03 * i), 0.012)
+                face.box(a + s * (half + 0.13 + i * 0.13) - 0.065, base, a + s * (half + 0.13 + i * 0.13) + 0.065, base + height, -0.02, 0.05 + i * 0.03, STUCCO, shade(STONE, 0.94 + 0.03 * i), 0.012)
             p, q = sorted((a, a + s * half))
             face.box(p + 0.008, base + 0.03, q - 0.008, base + height - 0.12, 0.0, 0.04, WOOD, (150, 106, 72), 0)
             rows = 4
             for k in range(rows):
                 y0, y1 = base + 0.12 + k * (height - 0.3) / rows, base + 0.02 + (k + 1) * (height - 0.3) / rows
                 face.box(p + 0.12, y0, q - 0.12, y1, 0.035, 0.065, WOOD, (176, 128, 90), 0.012)
-        face.box(a - half - 0.5, base + height - 0.12, a + half + 0.5, base + height + 0.08, -0.02, 0.13, CONCRETE, STONE, 0.012)
+        face.box(a - half - 0.5, base + height - 0.12, a + half + 0.5, base + height + 0.08, -0.02, 0.13, STUCCO, STONE, 0.012)
         turns = np.linspace(0, math.pi, 17)
         panel(face, [(a - math.cos(t) * half, base + height + 0.08 + math.sin(t) * half) for t in turns], 0, 0.02, STUCCO, (92, 116, 140))
         for i in range(2):
@@ -197,11 +274,11 @@ class Town:
                 for i in range(rows):
                     wide = 0.3 if i % 2 else 0.42
                     p, q = (face.start - 0.02, face.start + wide) if s < m else (face.end - wide, face.end + 0.02)
-                    face.box(p, base + i * (top - base) / rows + 0.006, q, base + (i + 1) * (top - base) / rows - 0.006, -0.05, 0.035, CONCRETE, shade(STONE, random.uniform(0.86, 1.02)), 0)
+                    face.box(p, base + i * (top - base) / rows + 0.006, q, base + (i + 1) * (top - base) / rows - 0.006, -0.05, 0.035, STUCCO, shade(STONE, random.uniform(0.86, 1.02)), 0)
             for h in (4.4, 8.8, 13.1):
-                face.box(face.start - 0.1, base + h, face.end + 0.1, base + h + 0.25, -0.05, 0.14, CONCRETE, STONE, 0.02)
+                face.box(face.start - 0.1, base + h, face.end + 0.1, base + h + 0.25, -0.05, 0.14, STUCCO, STONE, 0.02)
             for h in (5.8, 10.2):
-                face.box(m - 0.3, base + h, m + 0.3, base + h + 1.6, -0.05, 0.03, CONCRETE, STONE, 0)
+                face.box(m - 0.3, base + h, m + 0.3, base + h + 1.6, -0.05, 0.03, STUCCO, STONE, 0)
                 face.box(m - 0.17, base + h + 0.12, m + 0.17, base + h + 1.48, 0.0, 0.036, "cloth", (30, 28, 28), 0)
         # Belfry: four corners, a slim column in every opening, arches above
         for sx in (-1, 1):
@@ -210,13 +287,13 @@ class Town:
                 mesh.box((x - 0.55, top, z - 0.55), (x + 0.55, top + 3.4, z + 0.55), RUBBLE, STONE, 0.02)
         for face in around(np.array((x0, top, z0)), np.array((x1, top + 3.4, z1))):
             m, a, b = (face.start + face.end) / 2, face.start + 1.1, face.end - 1.1
-            mesh.lathe(face.point(m, top, -0.3), (0, 1, 0), [(0, 0.2), (0.15, 0.14), (1.9, 0.12), (2.1, 0.22)], CONCRETE, STONE, 14)
+            mesh.lathe(face.point(m, top, -0.3), (0, 1, 0), [(0, 0.2), (0.15, 0.14), (1.9, 0.12), (2.1, 0.22)], STUCCO, STONE, 14)
             quarter = (b - a) / 4
             for p in (a + quarter, b - quarter):
                 turns = np.linspace(0, math.pi, 9)
                 for t0, t1 in zip(turns, turns[1:]):
                     panel(face, [(p - math.cos(t0) * quarter, top + 2.1 + math.sin(t0) * quarter), (p - math.cos(t1) * quarter, top + 2.1 + math.sin(t1) * quarter), (p - math.cos(t1) * quarter, top + 3.4), (p - math.cos(t0) * quarter, top + 3.4)], -0.5, -0.02, RUBBLE, STONE)
-            face.box(face.start - 0.16, top + 3.4, face.end + 0.16, top + 3.75, -0.6, 0.2, CONCRETE, STONE, 0.03)
+            face.box(face.start - 0.16, top + 3.4, face.end + 0.16, top + 3.75, -0.6, 0.2, STUCCO, STONE, 0.03)
         mesh.box((x0, top + 3.42, z0), (x1, top + 3.7, z1), STUCCO, STONE, 0)
         tip = np.array((cx, top + 6.4, cz))
         ring = [np.array((x, top + 3.75, z)) for x, z in ((x0 - 0.25, z0 - 0.25), (x1 + 0.25, z0 - 0.25), (x1 + 0.25, z1 + 0.25), (x0 - 0.25, z1 + 0.25))]
@@ -231,7 +308,7 @@ class Town:
         mesh.lathe((cx, top + 2.42, cz), (0, -1, 0), bell, METAL, (150, 122, 74), 28, False)
         clock = lay_face((x0, base, z0), (x1, top, z1), "+x")
         place = clock.point(cz, base + 7.6, 0)
-        mesh.lathe(place, (1, 0, 0), [(0, 0.86), (0.07, 0.86), (0.09, 0.78), (0.05, 0.76)], CONCRETE, STONE, 40, False)
+        mesh.lathe(place, (1, 0, 0), [(0, 0.86), (0.07, 0.86), (0.09, 0.78), (0.05, 0.76)], STUCCO, STONE, 40, False)
         mesh.lathe(place, (1, 0, 0), [(0.04, 0.77), (0.05, 0.77)], STUCCO, (248, 242, 226), 40)
         for i in range(12):
             t = i * math.pi / 6
@@ -243,14 +320,14 @@ class Town:
 
 def column(plan, x, z, y0, y1, radius):
     """Turned column of stone. Its box is a little slimmer than the round body."""
-    plan.hidden((x - radius * 0.9, y0, z - radius * 0.9), (x + radius * 0.9, y1, z + radius * 0.9), "round")
+    plan.hidden((x - radius * 0.97, y0, z - radius * 0.97), (x + radius * 0.97, y1, z + radius * 0.97), "round")
     r, high = radius, y1 - y0
-    base = stones.moulded([(0.1, r * 1.32), (0.15, r * 1.36), (0.2, r * 1.26), (0.24, r * 1.14), (0.29, r * 1.2), (0.33, r * 1.02)], 2)
+    base = stones.moulded([(0.1, r * 1.32), (0.15, r * 1.36), (0.2, r * 1.26), (0.24, r * 1.14), (0.29, r * 1.2), (0.33, r * 1.02)], 1)
     shaft = [(0.33 + (high - 0.75) * t, r * (1 - 0.14 * t ** 1.6)) for t in np.linspace(0, 1, 5)]
-    head = stones.moulded([(high - 0.42, r * 0.86), (high - 0.38, r * 0.98), (high - 0.35, r * 0.88), (high - 0.24, r * 0.98), (high - 0.13, r * 1.28)], 2)
-    mesh.lathe((x, y0, z), (0, 1, 0), base + shaft[1:] + head, CONCRETE, STONE, 22, False)
+    head = stones.moulded([(high - 0.42, r * 0.86), (high - 0.38, r * 0.98), (high - 0.35, r * 0.88), (high - 0.24, r * 0.98), (high - 0.13, r * 1.28)], 1)
+    mesh.lathe((x, y0, z), (0, 1, 0), base + shaft[1:] + head, STUCCO, STONE, 20, False, exact=True)
     for low, up, size in ((y0, y0 + 0.1, 1.34), (y1 - 0.13, y1, 1.36)):
-        mesh.box((x - r * size, low, z - r * size), (x + r * size, up, z + r * size), CONCRETE, shade(STONE, 0.97), 0.012)
+        mesh.box((x - r * size, low, z - r * size), (x + r * size, up, z + r * size), STUCCO, shade(STONE, 0.97), 0)
 
 
 def barrels(plan, x0, z0, x1, z1, y, high=2.45):
@@ -277,11 +354,11 @@ def barrels(plan, x0, z0, x1, z1, y, high=2.45):
             center = at(a, y + 0.14 + radius + row * radius * 1.76, b0)
             long = b1 - b0
             tint = shade((198, 150, 106), random.uniform(0.78, 1.05))
-            profile = [(long * t, radius * (0.83 + 0.17 * math.sin(math.pi * t) ** 0.8)) for t in np.linspace(0, 1, 9)]
-            mesh.lathe(center, way, profile, WOOD, tint, 24, False, exact=True)
-            for t in (0.03, 0.16, 0.3, 0.7, 0.84, 0.97):
+            profile = [(long * t, radius * (0.83 + 0.17 * math.sin(math.pi * t) ** 0.8)) for t in np.linspace(0, 1, 7)]
+            mesh.lathe(center, way, profile, WOOD, tint, 20, False, exact=True)
+            for t in (0.03, 0.24, 0.76, 0.97):
                 r = radius * (0.83 + 0.17 * math.sin(math.pi * t) ** 0.8) + 0.006
-                mesh.lathe(center + way * (long * t - 0.025), way, [(0, r), (0.05, r)], METAL, (92, 84, 78), 24, False, exact=True)
+                mesh.lathe(center + way * (long * t - 0.025), way, [(0, r), (0.05, r)], METAL, (92, 84, 78), 20, False, exact=True)
             for end, sign in ((0.03, -1), (long - 0.03, 1)):
                 mesh.lathe(center + way * end, way * sign, [(0, radius * 0.82), (0.004, radius * 0.82)], WOOD, shade(tint, 0.9), 24, exact=True)
                 mesh.lathe(center + way * end + (0, -radius * 0.45, 0), way * sign, [(0, 0.05), (0.03, 0.045)], WOOD, (120, 84, 58), 10, exact=True)
@@ -296,7 +373,9 @@ def trough(plan, x0, z0, x1, z1, y):
     for a, b, c, d in ((x0, z0, x1, z0 + 0.2), (x0, z1 - 0.2, x1, z1), (x0, z0 + 0.2, x0 + 0.2, z1 - 0.2), (x1 - 0.2, z0 + 0.2, x1, z1 - 0.2)):
         mesh.box((a, y + stone - 0.12, b), (c, y + stone, d), CONCRETE, STONE, 0.015)
     inner = (x0 + 0.12, z0 + 0.12, x1 - 0.12, z1 - 0.12)
+    first = len(mesh.pieces)
     hedge(plan, *inner, 0.46, y + stone - 0.06, (112, 142, 84), 0.4)
+    thin(first, 0.45)
     count = round((x1 - x0) * (z1 - z0) * 26)
     places = np.stack([random.uniform(inner[0], inner[2], count), np.full(count, y + stone + 0.41), random.uniform(inner[1], inner[3], count)], 1)
     tints = ((214, 58, 52), (226, 96, 120))[int(own_numbers(x0, z0, 3).integers(0, 2))]
