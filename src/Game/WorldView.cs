@@ -752,6 +752,17 @@ public sealed partial class WorldView : Node3D
         }
     }
 
+    /// <summary>For the pictures of the automatic tour.</summary>
+    public void Bleed(Vector3 place, Vector3 direction)
+    {
+        for (int i = 0; i < 3; i++)
+        {
+            m_Impacts.ShowBlood(place, direction, 1, 3, Eye);
+        }
+
+        m_Impacts.ShowPool(place - (direction * 0.4f) + (Vector3.Down * 1.2f));
+    }
+
     /// <summary>For the pictures of the automatic tour: bullets that go through wood and end behind it.</summary>
     public void Pierce(Vector3 eye, Vector3 target, float behind)
     {
@@ -1214,6 +1225,7 @@ public sealed partial class WorldView : Node3D
     {
         m_Time += delta;
         UpdateViewLight((float)delta);
+        KeepLeftovers();
         for (int i = m_Temporary.Count - 1; i >= 0; i--)
         {
             (Node3D node, double left) = m_Temporary[i];
@@ -1226,6 +1238,21 @@ public sealed partial class WorldView : Node3D
             {
                 m_Temporary[i] = (node, left - delta);
             }
+        }
+    }
+
+    /// <summary>What may lie around on this screen. Also for the map that was built a moment ago.</summary>
+    private void KeepLeftovers()
+    {
+        m_Impacts.Keep(Settings.DebrisStays, Settings.MarksStay, Settings.BloodStays);
+        if (m_Breaks is not null)
+        {
+            m_Breaks.Stays = Settings.DebrisStays;
+        }
+
+        if (m_Glass is not null)
+        {
+            m_Glass.Stays = Settings.ShardsStay;
         }
     }
 

@@ -19,6 +19,7 @@ public sealed partial class MarkLayer : MultiMeshInstance3D
     private readonly double m_GrowSeconds;
     private readonly Mark[] m_Marks;
     private double m_Now;
+    private bool m_Stays = true;
     private int m_Next;
 
     /// <param name="growSeconds">A new mark starts small and has its full size after this time.</param>
@@ -52,6 +53,27 @@ public sealed partial class MarkLayer : MultiMeshInstance3D
         CustomAabb = new Aabb(new Vector3(-500, -200, -500), new Vector3(1000, 400, 1000));
     }
 
+    /// <summary>Whether marks stay for their full time. Otherwise they fade soon, also those that are there already.</summary>
+    public bool Stays
+    {
+        get => m_Stays;
+        set
+        {
+            if (m_Stays == value)
+            {
+                return;
+            }
+
+            m_Stays = value;
+            for (int i = 0; !value && i < Multimesh.VisibleInstanceCount; i++)
+            {
+                m_Marks[i] = m_Marks[i] with { End = Math.Min(m_Marks[i].End, m_Now + FadeSeconds) };
+            }
+        }
+    }
+
+    private double LifeSeconds => m_Stays ? m_Seconds : Math.Min(m_Seconds, m_GrowSeconds + Leftovers.MarkSeconds);
+
     /// <param name="normal">Direction the surface faces.</param>
     public void Add(Vector3 position, Vector3 normal, float size, Color color)
     {
@@ -60,7 +82,7 @@ public sealed partial class MarkLayer : MultiMeshInstance3D
         // A quad looks along its positive Z axis.
         Basis basis = Basis.LookingAt(-normal, Mathf.Abs(normal.Y) > 0.9f ? Vector3.Right : Vector3.Up);
         basis = new Basis(normal, GD.Randf() * Mathf.Tau) * basis;
-        m_Marks[index] = new Mark(new Transform3D(basis, position + (normal * (Lift + (index % Lifts * 0.0002f)))), size, color, m_Now + m_Seconds);
+        m_Marks[index] = new Mark(new Transform3D(basis, position + (normal * (Lift + (index % Lifts * 0.0002f)))), size, color, m_Now, m_Now + LifeSeconds);
         Multimesh.VisibleInstanceCount = Math.Max(Multimesh.VisibleInstanceCount, index + 1);
         Show(index, m_GrowSeconds > 0 ? 0.25f : 1);
         Multimesh.SetInstanceColor(index, color);
@@ -104,7 +126,7 @@ public sealed partial class MarkLayer : MultiMeshInstance3D
                 Multimesh.SetInstanceColor(i, mark.Color with { A = mark.Color.A * (float)Math.Clamp(left / FadeSeconds, 0, 1) });
             }
 
-            double age = m_Seconds - left;
+            double age = m_Now - mark.Born;
             if (age < m_GrowSeconds + 0.1)
             {
                 float share = (float)Math.Clamp(age / m_GrowSeconds, 0, 1);
@@ -119,5 +141,5 @@ public sealed partial class MarkLayer : MultiMeshInstance3D
         Multimesh.SetInstanceTransform(index, new Transform3D(mark.Place.Basis.Scaled(Vector3.One * mark.Size * share), mark.Place.Origin));
     }
 
-    private readonly record struct Mark(Transform3D Place, float Size, Color Color, double End);
+    private readonly record struct Mark(Transform3D Place, float Size, Color Color, double Born, double End);
 }

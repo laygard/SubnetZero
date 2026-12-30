@@ -24,7 +24,8 @@ internal sealed partial class HoleBuilder
 
     /// <summary>The finished corners of all triangles, by material.</summary>
     /// <param name="Loose">Pieces that fly out of the wall first, as they lie in the end.</param>
-    public sealed record Shape(IReadOnlyList<Part> Parts, IReadOnlyList<Part> Loose, IReadOnlyList<Piece> Pieces);
+    /// <param name="Rubble">What lies on the ground from the beginning: the heap, dust and crumbs.</param>
+    public sealed record Shape(IReadOnlyList<Part> Parts, IReadOnlyList<Part> Loose, IReadOnlyList<Part> Rubble, IReadOnlyList<Piece> Pieces);
 
     public sealed record Part(Material Material, Vector3[] Places, Vector3[] Normals, Color[] Colors);
 
@@ -59,6 +60,7 @@ internal sealed partial class HoleBuilder
     private readonly float m_Ground;
     private readonly Dictionary<Material, (List<Vector3> Places, List<Vector3> Normals, List<Color> Colors)> m_Parts = [];
     private readonly Dictionary<Material, (List<Vector3> Places, List<Vector3> Normals, List<Color> Colors)> m_Loose = [];
+    private readonly Dictionary<Material, (List<Vector3> Places, List<Vector3> Normals, List<Color> Colors)> m_Rubble = [];
     private Dictionary<Material, (List<Vector3> Places, List<Vector3> Normals, List<Color> Colors)> m_Target;
 
     /// <param name="map">Without any holes.</param>
@@ -195,8 +197,10 @@ internal sealed partial class HoleBuilder
         }
 
         AddSoot();
+        m_Target = m_Rubble;
         AddRubble();
-        return new Shape(ToParts(m_Parts), ToParts(m_Loose), m_Pieces);
+        m_Target = m_Parts;
+        return new Shape(ToParts(m_Parts), ToParts(m_Loose), ToParts(m_Rubble), m_Pieces);
 
         static Part[] ToParts(Dictionary<Material, (List<Vector3> Places, List<Vector3> Normals, List<Color> Colors)> parts) =>
             [.. parts.Select(part => new Part(part.Key, [.. part.Value.Places], [.. part.Value.Normals], [.. part.Value.Colors]))];
