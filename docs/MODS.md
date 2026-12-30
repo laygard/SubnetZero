@@ -719,7 +719,7 @@ end)
 | `descriptionKey` | Text, der den Modus im Menü in ein bis zwei Sätzen erklärt |
 | `partyWeapons` | `false`, wenn Spaßwaffen nicht passen. Auch der Host kann sie dann nicht freigeben |
 | `grenades` | `false`: keine Granaten zu Beginn und keine Regel dafür im Menü. Ohne Angabe gibt es sie, wo Waffen frei wählbar oder käuflich sind. `true`: Das Skript verteilt sie selbst, die Zahl steht in `match.setting("grenades")` |
-| `startWeapons` | Waffen zu Beginn, wenn `freeWeapons` aus ist |
+| `startWeapons` | Waffen zu Beginn, wenn `freeWeapons` aus ist. Stehen für einen Platz zwei Waffen mit verschiedener `side` darin, bekommt jeder die seiner Seite |
 | `bots` | `false`, wenn Bots den Modus nicht spielen können. Der Host kann dann keine hinzufügen |
 | `character` | Alle tragen diese Figur, egal was sie gewählt haben |
 | `secret` | Niemand erfährt während des Matches, wer wen getroffen hat: keine Meldungen, keine Zahlen in der Spielerliste, und auch im Netzwerk wird nichts davon verschickt |

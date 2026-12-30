@@ -4,6 +4,7 @@
   "model": "assets/weapons/rifle_scoped.glb",
   "class": "rifle",
   "slot": 1,
+  "side": "defenders",
   "menuPosition": 7,
   "price": 3300,
   "armorPenetration": 0.84,

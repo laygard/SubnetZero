@@ -15,6 +15,14 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Keine Schatten | Gibt es nicht, nur „Niedrig“ und „Nah“ | Niemand soll durch eine Einstellung jemanden sehen, den andere nicht sehen. |
 | Kleinere Texturen | Die großen Stufen werden gar nicht erst geladen, bei Oberflächen und Modellen. Gilt ab dem nächsten Beitreten | Spart wirklich Speicher der Grafikkarte: in der Arena 603 statt 2232 MB auf der kleinsten Stufe. |
 
+## Phase 17: Waffen je Seite
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Eigene Waffen je Seite | Im Taktikmodus hat jede Seite Pistole, Maschinenpistole, Schrotflinte, Gewehre, Scharfschützengewehr und Maschinengewehr für sich. Alles andere teilen sich beide. Der Host kann es mit `side_weapons` abschalten, in anderen Modi gilt es nicht | Man erkennt am Umriss und am Klang, wer vor einem steht. Freie Modi sollen frei bleiben. |
+| Preise der Sturmgewehre | Boar R7 2700, Kestrel R5 2900 (vorher umgekehrt) | Die Angreifer haben mehr Schaden und mehr Rückstoß, die Verteidiger das ruhigere Gewehr. Kills gegen Kills lagen beide im Bot-Test gleichauf. |
+| Gewehre im Stil bekannter Vorbilder | Bauart ja, Namen, Hersteller und Zeichen nein | Man versteht die Waffe sofort, und nichts Geschütztes liegt im Repo. |
+
 ## Phase 16: Version 0.14.0
 
 | Thema | Entscheidung | Grund |

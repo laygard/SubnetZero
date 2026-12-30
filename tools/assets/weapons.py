@@ -1,5 +1,7 @@
 """Builds the weapon models of the base game. Own designs without real manufacturers.
 
+The rifles rifle_heavy and rifle_heavy_scoped come from weapons_wood_rifles.py.
+
 Usage: python weapons.py <output folder> [--preview folder] [--shapes] [weapon ...]
 With --shapes nothing is exported, only quick pictures are made.
 The origin is where the right hand holds the grip.
@@ -16,7 +18,7 @@ import weapons_more as more  # noqa: E402
 from weapon_parts import flat  # noqa: E402
 from weapons_heavy import mg_heavy, mg_light, mg_medium  # noqa: E402
 from weapons_pistols import pistol_auto, pistol_burst, pistol_dual, pistol_revolver, pistol_silenced, pistol_standard  # noqa: E402
-from weapons_rifles import rifle_allround, rifle_budget, rifle_budget_b, rifle_burst, rifle_heavy, rifle_scoped, rifle_silenced  # noqa: E402
+from weapons_rifles import rifle_allround, rifle_budget, rifle_budget_b, rifle_burst, rifle_scoped, rifle_silenced  # noqa: E402
 from weapons_shotguns import shotgun_auto, shotgun_pump, shotgun_sawed, shotgun_semi  # noqa: E402
 from weapons_smgs import smg_cheap, smg_compact, smg_fast, smg_large, smg_piercing, smg_silenced  # noqa: E402
 from weapons_snipers import sniper_auto, sniper_auto_b, sniper_heavy, sniper_lever, sniper_light  # noqa: E402
@@ -127,7 +129,7 @@ def charge(m):
 
 
 BUILDERS = [pistol_standard, pistol_revolver, pistol_burst, pistol_dual, pistol_silenced, pistol_auto, shotgun_pump, shotgun_sawed, shotgun_semi, shotgun_auto,
-            smg_compact, smg_cheap, smg_fast, smg_silenced, smg_large, smg_piercing, rifle_allround, rifle_heavy, rifle_budget, rifle_budget_b, rifle_burst, rifle_silenced, rifle_scoped,
+            smg_compact, smg_cheap, smg_fast, smg_silenced, smg_large, smg_piercing, rifle_allround, rifle_budget, rifle_budget_b, rifle_burst, rifle_silenced, rifle_scoped,
             sniper_light, sniper_heavy, sniper_auto, sniper_auto_b, sniper_lever, mg_light, mg_medium, mg_heavy, crossbow, grenade_launcher, flamethrower, taser, knife, machete, crowbar, axe, butter_knife, throwing_knife,
             grenade_frag, grenade_flash, grenade_smoke, *more.GRENADES, charge, *more.OBJECTS, *fun.WEAPONS, *fun.OBJECTS]
 WITHOUT_LEFT_HAND = [knife, machete, crowbar, axe, butter_knife, throwing_knife, grenade_frag, grenade_flash, grenade_smoke, *more.GRENADES, charge, *more.OBJECTS, *fun.WITHOUT_LEFT_HAND, *fun.OBJECTS]

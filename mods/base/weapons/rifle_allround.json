@@ -7,7 +7,7 @@
   "side": "defenders",
   "default": true,
   "menuPosition": 3,
-  "price": 2700,
+  "price": 2900,
   "armorPenetration": 0.775,
   "damage": 31,
   "headMultiplier": 4,

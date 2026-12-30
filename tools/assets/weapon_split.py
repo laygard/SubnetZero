@@ -55,7 +55,9 @@ MODELS = {
     "smg_large": ({"bolt": {"box": _knob(0.008, 0.0605, 0.0125)}, "magazine": {"box": (-0.034, 0.034, 0.06, 0.336, -0.04, 0.0268), "without": [(-0.03, 0.03, 0.06, 0.33, 0.019, 0.03)]}}, (-0.088, 0.092)),
     "smg_piercing": ({"magazine": _magazine(0.055, 0.14, -0.22, 0.012, -0.021)}, (0.002, 0.1143)),
     "rifle_allround": ({"bolt": {"box": _knob(0.066, 0.0625, 0.0145, -1)}, "magazine": _magazine(0.075, 0.19, -0.21, 0.012, -0.024)}, (0.012, 0.1103)),
-    "rifle_heavy": ({"bolt": {"box": _knob(0.0, 0.0665, 0.0145)}, "magazine": _magazine(0.07, 0.19, -0.18, 0.02, -0.004)}, (-0.058, 0.105)),
+    # Built by weapons_wood_rifles.py. The catch of the magazine and the trigger guard stay at the rifle.
+    "rifle_heavy": ({"bolt": {"box": (0.0, 0.06, 0.09, 0.21, 0.04, 0.08)}, "magazine": {"box": (-0.02, 0.02, 0.09, 0.26, -0.17, 0.03), "below": -0.02}}, (0.194, 0.0965)),
+    "rifle_heavy_scoped": ({"bolt": {"box": (0.0, 0.06, 0.09, 0.21, 0.04, 0.08)}, "magazine": {"box": (-0.02, 0.02, 0.09, 0.26, -0.17, 0.03), "below": -0.02}}, (-0.095, 0.1225)),
     "rifle_budget": ({"bolt": {"box": _knob(0.0725, 0.0655, 0.0135)}, "magazine": _magazine(0.075, 0.17, -0.2, 0.016, -0.004)}, (-0.078, 0.1002)),
     "rifle_budget_b": ({"magazine": _magazine(-0.215, -0.12, -0.19, -0.015, -0.045)}, (-0.066, 0.1105)),
     "rifle_burst": ({"magazine": _magazine(0.075, 0.16, -0.17, 0.012, -0.021)}, (0.022, 0.1173)),

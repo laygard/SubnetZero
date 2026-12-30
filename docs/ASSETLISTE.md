@@ -13,7 +13,8 @@ Ursprung am Griff, Lauf entlang -Z. Bis 30.000 Dreiecke in der Ich-Ansicht, dazu
 | Waffe | Art | Länge | Töne |
 |---|---|---|---|
 | Kestrel R5 | Sturmgewehr, Allrounder | ca. 0,85 m | Schuss, Nachladen |
-| Boar R7 | Sturmgewehr, schwerer, mit Holz | ca. 0,9 m | Schuss, Nachladen |
+| Boar R7 | Sturmgewehr der Angreifer, mit Holz | ca. 0,87 m | Schuss, Nachladen |
+| Lynx R8 | dasselbe mit Zielfernrohr an der Seite, schwarzer Kunststoff | ca. 0,92 m | Schuss, Nachladen |
 | Wasp 9 | kompakte Maschinenpistole | ca. 0,5 m | Schuss, Nachladen |
 | Beaver 12 | Pump-Action-Schrotflinte | ca. 1,0 m | Schuss, Durchladen, Patrone einlegen |
 | Horizon 50 | schweres Repetiergewehr mit Zielfernrohr | ca. 1,2 m | Schuss, Repetieren, Nachladen |

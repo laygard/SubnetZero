@@ -105,6 +105,7 @@ WEAPONS = {
     "smg_piercing": {"grip": pistol_grip(), "support": front_grip(0.17, -0.028)},
     "rifle_allround": {"grip": pistol_grip(), "support": front_grip(0.289, -0.005)},
     "rifle_heavy": {"grip": pistol_grip(trigger=(0.0418, -0.006)), "support": below(0.29)},
+    "rifle_heavy_scoped": {"grip": pistol_grip(trigger=(0.0418, -0.006)), "support": below(0.29)},
     "rifle_budget": {"grip": pistol_grip(), "support": below(0.275)},
     "rifle_budget_b": {"grip": pistol_grip(), "support": below(0.2)},
     "rifle_burst": {"grip": pistol_grip(), "support": below(0.285)},
