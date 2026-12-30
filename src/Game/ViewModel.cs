@@ -23,6 +23,7 @@ public sealed partial class ViewModel : Node3D
     private const float RaiseSeconds = 0.32f;
     private const float StepMeters = 2.1f;
     private const float NormalRunSpeed = 5.5f;
+    private const float FurthestBack = 0.17f;
 
     private static readonly Vector3 m_Hip = new(0.17f, -0.2f, -0.5f);
     private static readonly Vector3 m_HipTurn = new(0, 0.03f, 0);
@@ -38,6 +39,7 @@ public sealed partial class ViewModel : Node3D
     private CloseUp? m_ArmsCloseUp;
     private Node3D? m_Arms;
     private bool m_InFist;
+    private Vector3 m_Held = m_Hip;
     private ArmPose m_Arm;
     private Vector3? m_Forearm;
     private float m_Raise;
@@ -125,6 +127,8 @@ public sealed partial class ViewModel : Node3D
         m_Bent = arms is null ? null : new OwnArms(m_Model, weapon, hands, arms);
         // Arms of older mods only know the grip of a pistol. For them everything stays as it was.
         m_InFist = weapon.Slot == 3 && m_Bent?.KnowsBlades == true;
+        // The stock of a long weapon lies at the shoulder, so the hand in front is never further away than an arm is long.
+        m_Held = m_Hip + new Vector3(0, 0, m_Bent is null || hands?.Support is not HandPose support ? 0 : Mathf.Min(FurthestBack, OwnArms.TooFar(m_Hip + support.Place.Origin)));
 
         ShowCloseUp();
 
@@ -203,7 +207,7 @@ public sealed partial class ViewModel : Node3D
         float loose = 1 - (m_Aim * 0.85f);
 
         bool fist = m_InFist;
-        Vector3 position = fist ? Vector3.Zero : m_Hip.Lerp(AimPosition(frame.Weapon), m_Aim);
+        Vector3 position = fist ? Vector3.Zero : m_Held.Lerp(AimPosition(frame.Weapon), m_Aim);
         Vector3 turn = fist ? Vector3.Zero : m_HipTurn * (1 - m_Aim);
         Walk(state, delta, loose, ref position, ref turn);
         Sway(frame.Look, delta, loose, ref position, ref turn);
