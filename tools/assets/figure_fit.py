@@ -14,7 +14,7 @@ from character import *  # noqa: E402,F403
 from human import SIDES, Human, smooth  # noqa: E402
 from scipy.spatial import cKDTree  # noqa: E402
 
-BODY, SOFT = 33000, {"headgear": 5200, "bib": 1300, "bibhem": 700, "hem": 700, "mask": 2600, "scarf": 6000, "scarf_edge": 900, "vest": 6500, "headtop": 1500, "goggle_cap": 1800, "goggle_hat": 2200, "goggle_brim": 1500, "goggle_strap": 600, "goggle_frame": 700, "goggle_lens": 300, "strap_pack": 2000, "trim": 2600, "vest_trim": 2600, "strap_lid": 900, "strap_pocket": 900, "strap_side": 400, "cuff": 500, "goggle_seam": 260, "goggle_cup": 350, "goggle_tube": 300, "goggle_bow": 200, "goggle_boom": 120, "goggle_ribbon": 400}
+BODY, SOFT = 33000, {"headgear": 5200, "bib": 1300, "bibhem": 700, "hem": 700, "mask": 2600, "scarf": 6000, "scarf_edge": 900, "vest": 6500, "headtop": 1500, "goggle_cap": 1800, "goggle_hat": 2200, "goggle_brim": 1500, "goggle_strap": 600, "goggle_frame": 700, "goggle_lens": 300, "strap_pack": 2000, "trim": 2600, "vest_trim": 2600, "strap_lid": 900, "strap_pocket": 900, "strap_side": 400, "cuff": 900, "goggle_seam": 260, "goggle_cup": 350, "goggle_tube": 300, "goggle_bow": 200, "goggle_boom": 120, "goggle_ribbon": 400}
 SIDE = {"_l": "Left", "_r": "Right"}
 
 
@@ -417,6 +417,8 @@ def fit(source, hands):
             lighten(item, SOFT[name])
         if name in ("band_Left", "band_Right"):
             puff(item, 0.003)
+        if name == "cuff":
+            puff(item, 0.002)
         if name in ("scarf", "strap", "belt", "bib"):
             puff(item, 0.004)
         for group in [group for group in item.vertex_groups if group.name == "free"]:
