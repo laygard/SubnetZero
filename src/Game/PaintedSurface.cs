@@ -107,6 +107,8 @@ public static class PaintedSurface
         uniform bool has_relief = false;
         // The sheet knows how deep a place lies.
         uniform bool has_depth = false;
+        // How much deeper colored paint on the ground gets. In full light the tints of the maps look washed out next to pale stone.
+        uniform float deeper = 0.0;
 
         """ + Cells + """
         varying vec3 place;
@@ -126,6 +128,9 @@ public static class PaintedSurface
             vec4 paint = texture(albedo_map, UV);
             vec3 orm = texture(orm_map, UV).rgb;
             vec3 color = painted(paint.rgb, COLOR.rgb);
+            float strongest = max(color.r, max(color.g, color.b));
+            float colored = smoothstep(0.25, 0.5, (strongest - min(color.r, min(color.g, color.b))) / max(strongest, 0.001));
+            color = pow(color, vec3(1.0 + deeper * colored * smoothstep(0.6, 0.8, facing.y)));
             // The model carries no directions for the relief, so they come from the neighbouring pixels.
             vec2 relief = has_relief ? texture(normal_map, UV).xy * 2.0 - 1.0 : vec2(0.0);
             vec3 base = normalize(NORMAL);
@@ -238,6 +243,7 @@ public static class PaintedSurface
             material.RenderPriority = MarkLayer.PaintedOrder;
             Set("normal_map", normal);
             Set("orm_map", orm);
+            material.SetShaderParameter("deeper", name == "markings" ? 0.45f : 0);
             material.SetShaderParameter("has_relief", normal is not null);
             material.SetShaderParameter("has_depth", normal is not null && orm is not null);
             material.SetShaderParameter("rough", like?.Roughness ?? 1);
