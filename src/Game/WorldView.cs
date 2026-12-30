@@ -194,11 +194,16 @@ public sealed partial class WorldView : Node3D
         }
 
         SetLight(map.Light);
+        m_RoomLamps.Clear();
         foreach (MapLamp lamp in map.Light.Lamps)
         {
             // The same at every quality, nobody may see less in a room than others.
-            m_Map.AddChild(CreateLamp(new Vector3(lamp.Position[0], lamp.Position[1], lamp.Position[2]), lamp.Color, lamp.Energy, lamp.Range));
+            OmniLight3D light = CreateLamp(new Vector3(lamp.Position[0], lamp.Position[1], lamp.Position[2]), lamp.Color, lamp.Energy, lamp.Range);
+            m_Map.AddChild(light);
+            m_RoomLamps.Add(light);
         }
+
+        SetLampShadows(m_Quality);
 
         yield return LoadStep.Next;
         foreach (MapBox box in map.Boxes)
@@ -262,6 +267,7 @@ public sealed partial class WorldView : Node3D
             if (assets.Detail(map.Details[i]) is Node3D detail)
             {
                 m_Map.AddChild(detail);
+                LetLightOut(detail);
             }
 
             if (i % detailsPerStep == detailsPerStep - 1)
@@ -432,6 +438,7 @@ public sealed partial class WorldView : Node3D
             m_Environment.SsrEnabled = quality >= 2;
             m_Environment.VolumetricFogEnabled = quality >= 2;
             SetShadows(quality);
+            SetLampShadows(quality);
             SetFineness(quality >= 3);
             if (GetViewport() is Viewport viewport)
             {
