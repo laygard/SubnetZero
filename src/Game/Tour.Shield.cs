@@ -38,10 +38,13 @@ internal sealed partial class Tour
             self.Give("base:rifle_allround");
             model.Give("base:shield");
             self.Position = OpenPlace(self.Position);
-            main.Session!.Hud.Visible = false;
             model.Position = self.Position + (PlayerState.DirectionFromAngles(main.Session!.Client.SpawnYaw, 0) * ModelMeters);
         }));
-        Step(1, () => m_Poser!.Yaw = main.Session!.Client.SpawnYaw + MathF.PI);
+        Step(1, () =>
+        {
+            main.Session!.Hud.Visible = false;
+            m_Poser!.Yaw = main.Session.Client.SpawnYaw + MathF.PI;
+        });
         Around("front", 25);
         Around("side-left", 90);
         Around("side-right", -80);
