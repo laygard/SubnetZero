@@ -294,6 +294,7 @@ public sealed partial class WorldView : Node3D
     private void AddLight(int quality)
     {
         AddChild(m_Film);
+        AddChild(m_WaterTint);
         m_Environment = new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Sky,
@@ -329,10 +330,11 @@ public sealed partial class WorldView : Node3D
         AddChild(m_Fill);
         // The Compatibility renderer would let both suns shine on everything.
         m_HasViewSun = RenderingServer.GetCurrentRenderingMethod() != "gl_compatibility";
+        m_ViewSun.Visible = m_HasViewSun;
+        AddChild(m_ViewSun);
         if (m_HasViewSun)
         {
             m_Sun.LightCullMask = AllLayers & ~ViewLayer;
-            AddChild(m_ViewSun);
         }
     }
 
@@ -951,6 +953,7 @@ public sealed partial class WorldView : Node3D
         if (figure.Visible && !figure.IsDisguised)
         {
             Splash(figure);
+            StepOnGlass(figure);
             if (figure.Position.DistanceTo(Eye) < Footsteps.Distance && m_Assets!.AnyOf(Footsteps.LandingsOf(m_Impacts.StepsAt(figure.Position) ?? StepKind.Deep)) is AudioStream sound)
             {
                 m_Sounds.Play(figure.Position, sound, Footsteps.Distance, PitchOfLanding(fall), LevelOfLanding(fall), Footsteps.NearDistance);
@@ -961,6 +964,7 @@ public sealed partial class WorldView : Node3D
     private void PlayOwnLanding(PlayerFigure figure, float fall)
     {
         Splash(figure);
+        StepOnGlass(figure);
         if (m_Assets!.AnyOf(Footsteps.LandingsOf(m_Impacts.StepsAt(figure.Position) ?? StepKind.Deep)) is AudioStream sound)
         {
             PlayOwn(sound, PitchOfLanding(fall), LevelOfLanding(fall));
