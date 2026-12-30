@@ -380,7 +380,7 @@ Der Ladebildschirm zeigt dasselbe Foto bildschirmfüllend. Schärfer wird er mit
 
 ## Zerstörbare Dekoration
 
-Lose Dinge wie Stühle, Kisten oder Flaschen gehen durch Schüsse, Nahkampf und Explosionen kaputt. Zu Beginn jeder Runde ist alles wieder da. In Prop Hunt sind sie die Gegenstände, zwischen denen man sich versteckt.
+Lose Dinge wie Stühle, Kisten oder Flaschen bekommen durch Schüsse, Nahkampf und Explosionen Löcher, Dellen und Risse, fallen um, fliegen weg und gehen kaputt. Zu Beginn jeder Runde ist alles wieder da. In Prop Hunt sind sie die Gegenstände, zwischen denen man sich versteckt.
 
 **Jede Art** ist eine Datei in `decor/`:
 
@@ -401,9 +401,12 @@ Lose Dinge wie Stühle, Kisten oder Flaschen gehen durch Schüsse, Nahkampf und 
 |---|---|
 | `size` | Breite, Höhe und Tiefe in Metern, je 0,02 bis 5 (mit `solids` bis 10). Zählt für Treffer. Der Ursprung des Modells liegt unten in der Mitte, vorne ist -Z |
 | `health` | So viel Schaden hält es aus (gleiche Skala wie bei Spielern), ohne Angabe 40 |
-| `material` | `wood`, `metal`, `glass`, `plastic`, `ceramic`, `cardboard` oder `plant`. Bestimmt Geräusch und Splitter |
+| `material` | `wood`, `metal`, `glass`, `plastic`, `ceramic`, `cardboard` oder `plant`. Bestimmt Geräusch, Schäden und Bruchstücke. Metall zerbricht nicht, sondern bleibt verbeult liegen, außer es explodiert |
 | `color` | Farbe der Splitter, freiwillig |
 | `floats` | Es schwimmt: Anteil der Höhe, der dabei unter Wasser liegt, 0 bis 1. Ohne Angabe geht es unter. Was mehr als 1,3-mal so hoch wie breit ist, legt sich im Wasser hin, mit `"floatsUpright": true` nicht |
+| `kilos` | Gewicht, 0,05 bis 2000. Leichtes fliegt weit, Schweres bewegt sich kaum. Ohne Angabe schätzt das Spiel es aus Größe und Material |
+| `round` | `"x"`, `"y"` oder `"z"`: Um diese Achse ist es rund und kann rollen, zum Beispiel `"y"` für ein stehendes Fass |
+| `fastened` | `true` für Dinge, die festgeschraubt sind. Sie fallen nicht um und verschwinden, wenn sie kaputt sind |
 | `explosive` | Nur für Dinge, die beim Zerbrechen explodieren, zum Beispiel Gasflaschen |
 
 **Auf der Map** stehen sie in der Liste `decor`:
@@ -415,10 +418,12 @@ Lose Dinge wie Stühle, Kisten oder Flaschen gehen durch Schüsse, Nahkampf und 
 ]
 ```
 
-- `position` ist die Mitte der Unterseite. Steht etwas genau auf einem anderen Teil (hier auf dem Tisch, 0,74 m hoch), geht es mit ihm kaputt.
+- `position` ist die Mitte der Unterseite. Steht etwas genau auf einem anderen Teil (hier auf dem Tisch, 0,74 m hoch), fällt es herunter, sobald das andere Teil umfällt oder zerbricht. Glas und Keramik zerspringen dabei.
 - `sink` (optional) zeichnet ein Teil um so viele Meter tiefer, falls die Unterlage niedriger aussieht als ihre Kollision, etwa eine Kiste mit vertieftem Deckel. `python tools/assets/settle.py <Map>` misst das nach und trägt es ein.
 - Dekoration hält **niemanden auf und auch keine Kugeln**. Wäre sie fest, würde Dagegenlaufen in Prop Hunt jeden Versteckten verraten. Deckung gehört in `boxes`.
-- Höchstens 1000 Teile je Map. Über das Netz geht nur, was kaputt ist, etwa 8 Byte je Teil.
+- Höchstens 1000 Teile je Map. Über das Netz geht nur, was beschädigt, umgeworfen oder kaputt ist.
+- Schäden und Bruchstücke entstehen von selbst aus dem Modell. Es braucht dafür nur ein normales Material mit eigenen Texturkoordinaten. Durchscheinende Flächen bleiben, wie sie sind.
+- In Modi mit `stillDecor` wie Prop Hunt bewegt sich nichts, und Schäden sind nicht zu sehen. Dort sind Dinge ganz oder kaputt.
 - `tools/assets/decor.py` stellt fertige Gruppen wie Schreibtische und Lagerecken an die Wände der eigenen Maps und prüft dabei, ob alles richtig steht. Bei Freibad, Karawanserei, Fischerdorf, Wadi, Borgo und Güterhof nimmt es die geprüften Plätze aus `tools/assets/decor_places`.
 
 ### Fahrzeuge und andere feste Dinge
@@ -454,7 +459,7 @@ Mit `solids` wird aus der Dekoration etwas Festes, zum Beispiel ein Auto: Es ste
 | Ereignis | Felder |
 |---|---|
 | `DecorDamage` | `player` (leer bei Explosionen ohne Verursacher), `id`, `type`, `position`, `damage`, `weapon` (leer bei Gasflaschen und Skripten). `event.damage = 10` ändert, `event.cancel = true` verhindert |
-| `DecorBroken` | `player` (oder leer), `id`, `type`, `position` |
+| `DecorBroken` | `player` (oder leer), `id`, `type`, `position`. Kommt auch einmal für Metall, das danach als Wrack liegen bleibt |
 
 | Funktion | Bedeutung |
 |---|---|
@@ -753,7 +758,7 @@ end)
 | `secret` | Niemand erfährt während des Matches, wer wen getroffen hat: keine Meldungen, keine Zahlen in der Spielerliste, und auch im Netzwerk wird nichts davon verschickt |
 | `killCam` | `"death"`: Wer stirbt, sieht den Tod aus der Sicht des Schützen. `"roundEnd"`: nur der letzte Abschuss für alle, wenn alles entschieden ist. `"off"`: nie. Ohne Angabe gilt `death` in Modi mit `respawn` und sonst `roundEnd`. Mit `secret` gibt es während der Runde nie eine Wiederholung, auch wenn der Host sie einschaltet |
 | `corpses` | `false`, wenn das Skript selbst Leichen hinlegt wie in TTT. Sonst bleiben Gefallene eine Weile liegen. Das ist nur Dekoration auf jedem Rechner für sich: Skripte sehen sie nicht, und sie halten niemanden auf. `game.clear_field()` räumt sie weg |
-| `stillDecor` | `true`, wenn nichts auf dem Wasser treiben darf, wie in Prop Hunt. Sachen in Becken liegen dann unbewegt an der Oberfläche |
+| `stillDecor` | `true`, wenn lose Dinge weder treiben noch umfallen noch Schäden zeigen dürfen, wie in Prop Hunt. Sachen in Becken liegen dann unbewegt an der Oberfläche |
 | `still` | `true`: Explosionen bringen nichts zum Schwingen, weder Lampen noch Planen. Für Modi mit verkleideten Spielern, denn Bewegung verriete, was echt ist |
 | `rules` | Allgemeine Regeln, die in diesem Modus einen anderen Standard haben: `{ "respawn_time": 5 }`. Der Host kann sie weiter ändern |
 | `settings` | Zahlen, die der Host ändern kann: `{ "id": "round_time", "nameKey": "…", "default": 105, "min": 15, "max": 3600 }`. Sie erscheinen von selbst im Menü „Alle Regeln“. Die wichtigsten bekommen `"main": true` und stehen dann schon auf der letzten Seite vor dem Start, ohne diese Angabe sind es die ersten vier. Die kurze Erklärung dazu steht in der Sprachdatei unter demselben Schlüssel mit `_help` am Ende. Ohne sie bleibt die Erklärung leer. Namen der allgemeinen Regeln wie `max_health` oder `speed` sind schon vergeben. Eine Einstellung mit der Id `shop` (0 oder 1) lässt den Host wählen: Bei 1 gibt es Geld und Laden, bei 0 freie Waffenwahl. `shop`, `freeWeapons` und `drops` richten sich dann danach. Ohne eigene Einstellungen zeigt das Menü „Kills bis zum Sieg“ und „Zeit in Minuten“ |

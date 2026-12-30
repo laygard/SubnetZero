@@ -339,6 +339,9 @@ public sealed partial class WorldView : Node3D
             samples.GlobalTransform = eye.TranslatedLocal(new Vector3(0, 0, -1));
         }
 
+        MeshInstance3D damaged = DecorView.CreateSample();
+        m_Map.AddChild(damaged);
+        damaged.GlobalPosition = eye * new Vector3(0.05f, 0, -1);
         Node3D? glass = m_Glass?.CreateSamples();
         if (glass is not null)
         {
@@ -363,6 +366,7 @@ public sealed partial class WorldView : Node3D
         }
 
         samples?.QueueFree();
+        damaged.QueueFree();
         glass?.QueueFree();
         m_Impacts.HideSamples();
         HideFireSamples();
@@ -778,11 +782,50 @@ public sealed partial class WorldView : Node3D
     }
 
     /// <summary>Something has broken, and its parts lie around until the next round.</summary>
-    public void Litter(DecorPiece piece)
+    /// <param name="few">Only crumbs, because there are real parts as well.</param>
+    public void Litter(DecorPiece piece, bool few = false)
     {
         (int amount, Vector3 shape, Color color) = DecorView.RemainsOf(piece.Type);
+        (amount, shape) = few ? (amount / 2, shape * 0.35f) : (amount, shape);
         m_Impacts.Litter(ToGodot(piece.Center), 0.35f + (piece.Type.Extent.X * 0.7f), amount, shape, color);
     }
+
+    /// <summary>A shot or a blow has left a trace on a loose thing.</summary>
+    public void HitThing(DecorMaterial material, Vector3 place, Vector3 direction)
+    {
+        SurfaceKind kind = SurfaceOf(material);
+        m_Impacts.ShowDust(kind, place - (direction * 0.03f), (-direction + (Vector3.Up * 0.3f)).Normalized(), Eye);
+        PlayImpact(kind, place, thin: true);
+    }
+
+    /// <summary>A loose thing has hit the ground. Heavy ones sound deeper.</summary>
+    public void LandThing(DecorInfo type, Vector3 place, float speed)
+    {
+        const float loudest = 5;
+        float kilos = type.TumbleShape.Kilos;
+        SurfaceKind kind = SurfaceOf(type.Kind);
+        string[] files = type.Kind == DecorMaterial.Metal ? m_SheetSounds : type.Kind == DecorMaterial.Cardboard ? m_ThudSounds : m_ImpactSounds[(int)kind];
+        float distance = Mathf.Clamp(12 + (kilos * 0.7f), 12, 35), volume = Mathf.Clamp(speed / loudest, 0.12f, 1);
+        if (m_Time >= m_NextLanding && place.DistanceTo(Eye) < distance && m_Assets!.AnyOf(files) is AudioStream sound)
+        {
+            m_NextLanding = m_Time + ImpactPause;
+            m_Sounds.Play(place, sound, distance, (0.92f + (GD.Randf() * 0.12f)) * Mathf.Clamp(1.12f - (0.13f * Mathf.Log(1 + kilos)), 0.62f, 1.1f), volume);
+        }
+    }
+
+    private static readonly string[] m_ThudSounds = [.. Enumerable.Range(1, 3).Select(take => $"base:assets/sounds/land_earth_{take}.ogg")];
+    private double m_NextLanding;
+
+    private static SurfaceKind SurfaceOf(DecorMaterial material) => material switch
+    {
+        DecorMaterial.Wood => SurfaceKind.Wood,
+        DecorMaterial.Metal => SurfaceKind.Metal,
+        DecorMaterial.Glass => SurfaceKind.Glass,
+        DecorMaterial.Ceramic => SurfaceKind.Tiles,
+        DecorMaterial.Cardboard => SurfaceKind.Sand,
+        DecorMaterial.Plant => SurfaceKind.Grass,
+        _ => SurfaceKind.Plastic,
+    };
 
     public void Wade(Vector3 place)
     {

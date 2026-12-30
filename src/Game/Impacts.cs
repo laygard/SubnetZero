@@ -181,6 +181,9 @@ public sealed partial class Impacts : Node3D
     /// <summary>Glitter where glass is hit.</summary>
     public void ShowGlass(Vector3 point, Vector3 direction, Vector3 eye) => Burst(SurfaceKind.Glass, point, direction, eye);
 
+    /// <summary>Dust and splinters without a hole.</summary>
+    public void ShowDust(SurfaceKind kind, Vector3 point, Vector3 direction, Vector3 eye) => Burst(kind, point, direction, eye);
+
     /// <summary>Where a small thing comes to rest that flies in a direction and falls, or null if there is no ground.</summary>
     /// <param name="way">Without its height.</param>
     /// <param name="out">Windows sit a little inside the box of their wall. A ray from there would end where it starts, so it begins in front of the box.</param>

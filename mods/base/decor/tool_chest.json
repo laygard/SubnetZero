@@ -4,5 +4,6 @@
   "model": "assets/props/tool_chest.glb",
   "size": [0.685, 0.652, 0.407],
   "health": 60,
-  "material": "metal"
+  "material": "metal",
+  "kilos": 22
 }

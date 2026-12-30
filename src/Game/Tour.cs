@@ -304,6 +304,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
                     "leftovers" => PlanLeftovers,
                     "glass" => PlanGlass,
                     "blast" => PlanBlast,
+                    "damage" => PlanDamage,
                     "grenades" => PlanGrenades,
                     "speed" => PlanSpeed,
                     "plates" => PlanPlates,

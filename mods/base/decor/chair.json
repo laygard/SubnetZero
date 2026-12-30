@@ -5,5 +5,6 @@
   "size": [0.46, 0.86, 0.5],
   "health": 40,
   "material": "plastic",
-  "floats": 0.5
+  "floats": 0.5,
+  "kilos": 4.5
 }

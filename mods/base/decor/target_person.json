@@ -9,5 +9,6 @@
   ],
   "health": 100,
   "material": "cardboard",
-  "color": "#b48c5c"
+  "color": "#b48c5c",
+  "fastened": true
 }

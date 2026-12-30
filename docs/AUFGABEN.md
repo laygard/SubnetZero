@@ -76,6 +76,7 @@ Stand der Liste des Besitzers. **Ursache** ist im Code geprüft.
 | King of the Hill, fest und wandernd | Gebaut | Regeln |
 | Granatwerfer flacher und mit mehreren Granaten | Gebaut | Waffen |
 | Blut bis extrem | Gebaut | Grafik |
+| Gegenstände bekommen Schäden, fallen um, fliegen weg und zerbrechen in echte Teile | Gebaut, in Prop Hunt bleibt alles fest | Grafik |
 | Hülsen bleiben liegen | Gebaut, Dauer einstellbar | Grafik |
 | Capture the Flag | Gebaut | Regeln |
 | Infektion: Getroffene werden Zombies, der letzte Überlebende gewinnt | Gebaut, mit eigenen Figuren, Klauen und Klängen | Regeln |

@@ -4,5 +4,7 @@
   "model": "assets/props/candle_brass.glb",
   "size": [0.097, 0.362, 0.097],
   "health": 12,
-  "material": "metal"
+  "material": "metal",
+  "kilos": 0.7,
+  "round": "y"
 }

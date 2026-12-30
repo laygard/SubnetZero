@@ -450,7 +450,18 @@ public sealed partial class GameClient : IDisposable
     }
 
     /// <summary>Moves what floats to where it is in the picture. Once for every picture.</summary>
-    public void FloatDecor() => Decor.Float(m_State.WaterLevel, ViewTick() / Session.TickRate, Content.Modes[Session.ModeId].StillDecor);
+    public void FloatDecor()
+    {
+        double seconds = DecorSeconds;
+        Decor.Move(seconds, Map);
+        Decor.Float(m_State.WaterLevel, seconds, DecorStaysStill);
+    }
+
+    /// <summary>The moment that the picture shows of everything that floats or falls, on the clock of the server.</summary>
+    public double DecorSeconds => ViewTick() / Session.TickRate;
+
+    /// <summary>In this mode loose things never move and show no damage, or they would tell who is real.</summary>
+    public bool DecorStaysStill => Content.Modes[Session.ModeId].StillDecor;
 
     private double ViewTick() => Math.Max(0, (Now * Session.TickRate) + m_TickOffset - InterpolationTicks);
 
@@ -762,6 +773,16 @@ public sealed partial class GameClient : IDisposable
                 break;
             case DecorStateMessage state:
                 Decor.ApplyGone(state.Gone);
+                break;
+            case DecorPushedMessage pushed:
+                Decor.Follow(pushed.Push(Session.TickRate), Map, m_State.WaterLevel);
+                break;
+            case DecorHurtMessage hurt:
+                if (hurt.Index < Decor.Count && Decor[hurt.Index].Scar(hurt.Hit, hurt.Damage / (float)byte.MaxValue))
+                {
+                    m_Messages.Enqueue(message);
+                }
+
                 break;
             case BreachMessage breach:
                 if (breach.Index < Map.Breaches.Count)

@@ -17,13 +17,38 @@ public sealed partial class DecorView : Node3D
     private const int MaxBursts = 24;
     public const double WeightPerPiece = 15_000;
 
-    private readonly List<(DecorPiece Piece, Node3D Node)> m_Shown = [];
+    private sealed class Shown(DecorPiece piece, Node3D node)
+    {
+        public DecorPiece Piece { get; } = piece;
+        public Node3D Node { get; } = node;
+        public System.Numerics.Vector3 Position { get; set; } = piece.Position;
+        public System.Numerics.Quaternion Turn { get; set; } = piece.Rotation;
+        public bool WasPushed { get; set; } = piece.WasPushed;
+        public bool Moves { get; set; }
+        public int Wear { get; set; }
+        public float Damage { get; set; }
+
+        /// <summary>The materials it has now and those it had before it was damaged.</summary>
+        public List<(MeshInstance3D Mesh, int Surface, Material? Before, ShaderMaterial Look, Transform3D ToShape)> Looks { get; } = [];
+        public double HeardFrom { get; set; } = -1;
+        public int Heard { get; set; }
+    }
+
+    private readonly List<Shown> m_Shown = [];
     private readonly List<(Node3D Node, double Left)> m_Bursts = [];
     private readonly Dictionary<string, StandardMaterial3D> m_Materials = [];
     private static readonly StringName m_LayersName = "layers";
-    private readonly HashSet<DecorPiece> m_Afloat = [];
     private DecorField? m_Field;
     private int m_Version;
+
+    /// <summary>Something hits the ground or a wall while it falls.</summary>
+    public event Action<DecorPiece, TumbleImpact>? Landed;
+
+    /// <summary>It cannot get any worse, but stays there.</summary>
+    public event Action<DecorPiece>? Ruined;
+
+    /// <summary>In modes in which nothing moves, things are part of the light around them for good.</summary>
+    public bool IsStill { get; set; }
 
     public static string SoundOf(DecorInfo type) => $"base:assets/sounds/break_{type.Material}.wav";
 
@@ -64,9 +89,9 @@ public sealed partial class DecorView : Node3D
 
             if (i == m_Shown.Count)
             {
-                Node3D node = Create(field[i], assets, field.HasWater);
+                Node3D node = Create(field[i], assets, !IsStill && (field[i].Type.CanMove || (field.HasWater && field[i].Type.Floats > 0)));
                 AddChild(node);
-                m_Shown.Add((field[i], node));
+                m_Shown.Add(new Shown(field[i], node));
             }
 
             m_Shown[i].Node.Visible = !field[i].Gone;
@@ -75,31 +100,126 @@ public sealed partial class DecorView : Node3D
         }
     }
 
-    /// <summary>Once for every picture, after the field has moved what floats.</summary>
-    public void ShowFloating()
+    /// <summary>Once for every picture, after the field has moved what floats or falls.</summary>
+    /// <param name="seconds">On the clock of the server.</param>
+    public void ShowChanges(double seconds)
     {
-        foreach (int index in m_Field?.Floating ?? [])
+        for (int i = 0; i < m_Shown.Count; i++)
         {
-            if (index >= m_Shown.Count)
+            Shown shown = m_Shown[i];
+            DecorPiece piece = shown.Piece;
+            if (piece.Gone)
             {
                 continue;
             }
 
-            (DecorPiece piece, Node3D node) = m_Shown[index];
-            bool moved = m_Afloat.Contains(piece);
-            if (!piece.Afloat && !moved)
+            bool moves = piece.Afloat || piece.IsMoving;
+            if (moves != shown.Moves)
             {
-                continue;
+                shown.Moves = moves;
+                HoldBackLamps(shown.Node, !moves);
             }
 
-            if (piece.Afloat != moved)
+            if (moves || shown.Position != piece.Position || shown.Turn != piece.Rotation || shown.WasPushed != piece.WasPushed)
             {
-                HoldBackLamps(node, !piece.Afloat);
-                _ = piece.Afloat ? m_Afloat.Add(piece) : m_Afloat.Remove(piece);
+                Place(shown);
             }
 
-            Place(node, piece);
+            if (shown.Wear != piece.Wear)
+            {
+                ShowWear(shown);
+            }
+
+            if (piece.IsMoving)
+            {
+                Listen(shown, seconds);
+            }
         }
+    }
+
+    /// <summary>Calls out when something hits the ground on its way.</summary>
+    private void Listen(Shown shown, double seconds)
+    {
+        DecorPiece piece = shown.Piece;
+        if (shown.HeardFrom != piece.PushedAt)
+        {
+            (shown.HeardFrom, shown.Heard) = (piece.PushedAt, 0);
+        }
+
+        for (; shown.Heard < piece.Impacts.Count && piece.PushedAt + piece.Impacts[shown.Heard].Seconds <= seconds; shown.Heard++)
+        {
+            // Whoever joins or comes back from a menu does not hear everything at once.
+            if (seconds - piece.PushedAt - piece.Impacts[shown.Heard].Seconds < 0.25)
+            {
+                Landed?.Invoke(piece, piece.Impacts[shown.Heard]);
+            }
+        }
+    }
+
+    /// <summary>Holes, dents and cracks. Only what is damaged has a material of its own.</summary>
+    private void ShowWear(Shown shown)
+    {
+        DecorPiece piece = shown.Piece;
+        if (piece.Damage >= 1 && shown.Damage is > 0 and < 1)
+        {
+            Ruined?.Invoke(piece);
+        }
+
+        (shown.Wear, shown.Damage) = (piece.Wear, piece.Damage);
+        if (piece.Damage <= 0 && piece.Hits.Count == 0)
+        {
+            foreach ((MeshInstance3D mesh, int surface, Material? before, _, _) in shown.Looks)
+            {
+                mesh.SetSurfaceOverrideMaterial(surface, before);
+            }
+
+            shown.Looks.Clear();
+            return;
+        }
+
+        if (shown.Looks.Count == 0)
+        {
+            float seed = GD.Randf() * 50;
+            foreach (MeshInstance3D mesh in ModAssets.FindAll<MeshInstance3D>(shown.Node).Where(mesh => mesh.Mesh is not null && mesh.MaterialOverride is null))
+            {
+                Transform3D toShape = ToRoot(mesh, shown.Node).AffineInverse();
+                for (int i = 0; i < mesh.Mesh.GetSurfaceCount(); i++)
+                {
+                    if (mesh.GetActiveMaterial(i) is StandardMaterial3D original && DamagedSurface.Knows(original))
+                    {
+                        ShaderMaterial look = DamagedSurface.Create(original, piece.Type.Kind, mesh.Mesh.GetAabb(), seed);
+                        shown.Looks.Add((mesh, i, mesh.GetSurfaceOverrideMaterial(i), look, toShape));
+                        mesh.SetSurfaceOverrideMaterial(i, look);
+                    }
+                }
+            }
+        }
+
+        foreach ((_, _, _, ShaderMaterial look, Transform3D toShape) in shown.Looks)
+        {
+            DamagedSurface.Show(look, piece.Hits, piece.Damage, toShape);
+        }
+    }
+
+    private static Transform3D ToRoot(Node3D node, Node3D root)
+    {
+        Transform3D place = Transform3D.Identity;
+        for (Node3D? here = node; here is not null && here != root; here = here.GetParent() as Node3D)
+        {
+            place = here.Transform * place;
+        }
+
+        return place;
+    }
+
+    /// <summary>
+    /// A tiny damaged thing in front of the camera while the map is loading, so that the first shot at a thing does not have to wait for its shader.
+    /// </summary>
+    public static MeshInstance3D CreateSample()
+    {
+        var plain = new StandardMaterial3D();
+        var shape = new BoxMesh { Size = Vector3.One * 0.004f, Material = DamagedSurface.Create(plain, DecorMaterial.Metal, new Godot.Aabb(-Vector3.One, Vector3.One * 2), 0) };
+        return new MeshInstance3D { Mesh = shape, Layers = WorldView.MovingLayer };
     }
 
     /// <summary>
@@ -122,15 +242,23 @@ public sealed partial class DecorView : Node3D
         }
     }
 
+    private static void Place(Shown shown)
+    {
+        (shown.Position, shown.Turn, shown.WasPushed) = (shown.Piece.Position, shown.Piece.Rotation, shown.Piece.WasPushed);
+        Place(shown.Node, shown.Piece);
+    }
+
     private static void Place(Node3D node, DecorPiece piece)
     {
         System.Numerics.Quaternion turn = piece.Rotation;
-        node.Position = WorldView.ToGodot(piece.Position) - new Vector3(0, piece.Afloat ? 0 : piece.Sink, 0);
+        // Only where the map has put it, the ground is a little lower than the collision.
+        node.Position = WorldView.ToGodot(piece.Position) - new Vector3(0, piece.Afloat || piece.WasPushed ? 0 : piece.Sink, 0);
         node.Quaternion = new Quaternion(turn.X, turn.Y, turn.Z, turn.W);
     }
 
+    /// <param name="few">Only crumbs, because there are real parts as well.</param>
     /// <summary>Returns false if so much is flying around already that one more would not be noticed.</summary>
-    public bool Burst(DecorPiece piece, Vector3 direction)
+    public bool Burst(DecorPiece piece, Vector3 direction, bool few = false)
     {
         if (m_Bursts.Count >= MaxBursts)
         {
@@ -144,7 +272,7 @@ public sealed partial class DecorView : Node3D
         var parts = new CpuParticles3D
         {
             Position = WorldView.ToGodot(piece.Center),
-            Amount = amount,
+            Amount = few ? Math.Max(4, amount / 2) : amount,
             Lifetime = DebrisSeconds,
             OneShot = true,
             Explosiveness = 1,
@@ -163,7 +291,7 @@ public sealed partial class DecorView : Node3D
             ParticleFlagRotateY = true,
             ScaleAmountMin = 0.35f,
             ScaleAmountMax = 1.2f,
-            Mesh = new BoxMesh { Size = shape * EdgeOf(piece.Type), Material = MaterialOf(piece.Type) },
+            Mesh = new BoxMesh { Size = shape * EdgeOf(piece.Type) * (few ? 0.5f : 1), Material = MaterialOf(piece.Type) },
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         };
         AddChild(parts);
@@ -188,11 +316,11 @@ public sealed partial class DecorView : Node3D
         }
     }
 
-    private static Node3D Create(DecorPiece piece, ModAssets assets, bool water)
+    private static Node3D Create(DecorPiece piece, ModAssets assets, bool moves)
     {
         Vector3 size = WorldView.ToGodot(piece.Type.Extent);
         Node3D node;
-        if (assets.CreateModel(piece.Type.Model) is Node3D model)
+        if (assets.CreateModel(piece.Type.Model, keepsShapes: piece.Type.IsLoose) is Node3D model)
         {
             node = model;
         }
@@ -218,7 +346,7 @@ public sealed partial class DecorView : Node3D
         }
 
         LampCasters.Prepare(node);
-        if (water && piece.Type.Floats > 0)
+        if (moves)
         {
             // Otherwise the light of the surroundings would always keep it at its first place.
             foreach (MeshInstance3D mesh in ModAssets.FindAll<MeshInstance3D>(node).Where(mesh => mesh.GIMode == GeometryInstance3D.GIModeEnum.Static))
@@ -290,7 +418,6 @@ public sealed partial class DecorView : Node3D
 
     private void RemoveLast()
     {
-        m_Afloat.Remove(m_Shown[^1].Piece);
         m_Shown[^1].Node.QueueFree();
         m_Shown.RemoveAt(m_Shown.Count - 1);
     }

@@ -25,10 +25,12 @@ public sealed partial class ModAssets
 
     /// <summary>All models that are not there yet.</summary>
     /// <param name="prepare">As in <see cref="CreateModel"/>, but it runs in the background.</param>
-    public IEnumerable<LoadWork> ModelWork(IEnumerable<string?> references, Action<Node3D>? prepare = null) =>
+    /// <param name="keepsShapes">For things that break into parts later, see <see cref="SourcesOf"/>.</param>
+    public IEnumerable<LoadWork> ModelWork(IEnumerable<string?> references, Action<Node3D>? prepare = null, bool keepsShapes = false) =>
         references.OfType<string>().Where(reference => reference.Length > 0 && !m_Models.ContainsKey(reference)).Distinct().Select(reference => new LoadWork(WeightOf(reference), () =>
         {
-            Node3D? model = ReadModel(reference, detailed: false)?.Root;
+            ReadModelResult? read = ReadModel(reference, detailed: false, keepsShapes: keepsShapes);
+            Node3D? model = read?.Root;
             if (model is not null)
             {
                 prepare?.Invoke(model);
@@ -40,6 +42,11 @@ public sealed partial class ModAssets
                     if (!m_Models.TryAdd(reference, model))
                     {
                         model?.QueueFree();
+                    }
+
+                    if (keepsShapes && read is not null)
+                    {
+                        m_Parts[reference] = read.Parts;
                     }
                 },
                 () => Throw(model));

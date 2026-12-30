@@ -6,5 +6,6 @@
   "health": 35,
   "material": "cardboard",
   "floats": 0.3,
-  "floatsUpright": true
+  "floatsUpright": true,
+  "kilos": 6
 }

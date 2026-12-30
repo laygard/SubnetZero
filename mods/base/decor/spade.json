@@ -4,5 +4,6 @@
   "model": "assets/props/spade.glb",
   "size": [0.185, 1.196, 0.215],
   "health": 25,
-  "material": "metal"
+  "material": "metal",
+  "kilos": 1.8
 }

@@ -5,5 +5,7 @@
   "size": [0.11, 0.1, 0.09],
   "health": 5,
   "material": "ceramic",
-  "color": "#d8d3c6"
+  "color": "#d8d3c6",
+  "kilos": 0.35,
+  "round": "y"
 }

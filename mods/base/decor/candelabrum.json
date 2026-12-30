@@ -4,5 +4,6 @@
   "model": "assets/props/candelabrum.glb",
   "size": [0.409, 0.83, 0.365],
   "health": 20,
-  "material": "metal"
+  "material": "metal",
+  "kilos": 2.5
 }

@@ -57,7 +57,7 @@ internal static class DecorTests
     [Test]
     public static void ShotsBreakThingsButAreNotStoppedByThem()
     {
-        var things = new[] { Thing("base:carton", 0, 0, -3), Thing("base:locker", 0, 0, -5), Thing("base:locker", 0, 0, -12), Thing("base:locker", 3, 0, -3) };
+        var things = new[] { Thing("base:carton", 0, 0, -3), Thing("base:target_person", 0, 0, -5), Thing("base:target_person", 0, 0, -12), Thing("base:target_person", 3, 0, -3) };
         using TestMatch match = Start(things);
         TestPlayer shooter = Shooter(match, "base:pistol_revolver", pitch: -0.458f);
         Fire(match, shooter);
@@ -348,7 +348,7 @@ internal static class DecorTests
         return new Aabb(piece.Center - reach + new Vector3(0.002f), piece.Center + reach - new Vector3(0.002f));
     }
 
-    private static string Thing(string type, float x, float y, float z, float yaw = 0) => FormattableString.Invariant($$"""{ "type": "{{type}}", "position": [{{x}}, {{y}}, {{z}}], "yaw": {{yaw}} }""");
+    internal static string Thing(string type, float x, float y, float z, float yaw = 0) => FormattableString.Invariant($$"""{ "type": "{{type}}", "position": [{{x}}, {{y}}, {{z}}], "yaw": {{yaw}} }""");
 
     private static ModContent Content(IEnumerable<string> things, string script = "")
     {
@@ -356,11 +356,11 @@ internal static class DecorTests
         return mods.Add("test", ("maps/hall.json", $$"""{ "id": "test:hall", {{Hall}}, "decor": [{{string.Join(",\n", things)}}] }"""), ("scripts/main.lua", script)).Load("test");
     }
 
-    private static TestMatch Start(IEnumerable<string> things, GameSettings? settings = null, string script = "") => new(
+    internal static TestMatch Start(IEnumerable<string> things, GameSettings? settings = null, string script = "") => new(
         (settings ?? new GameSettings()) with { MapId = "test:hall", SpawnProtectionSeconds = 0, RespawnSeconds = 0.5f }, Content(things, script));
 
     /// <summary>A player in the middle of the hall who looks towards the wall.</summary>
-    private static TestPlayer Shooter(TestMatch match, string weapon, float pitch)
+    internal static TestPlayer Shooter(TestMatch match, string weapon, float pitch)
     {
         TestPlayer player = match.Players.FirstOrDefault() ?? match.Join("A");
         IScriptPlayer own = ((IScriptWorld)match.Server).Players[0];
@@ -373,7 +373,7 @@ internal static class DecorTests
         return player;
     }
 
-    private static void Fire(TestMatch match, TestPlayer player)
+    internal static void Fire(TestMatch match, TestPlayer player)
     {
         player.Buttons = InputButtons.Fire;
         match.Run(0.05);
@@ -381,7 +381,7 @@ internal static class DecorTests
         match.Run(0.15);
     }
 
-    private static bool Gone(TestMatch match, int index) => ((IScriptWorld)match.Server).Decor[index].Broken;
+    internal static bool Gone(TestMatch match, int index) => ((IScriptWorld)match.Server).Decor[index].Broken;
 
     private static void ExpectProblem(Action action, string expected)
     {

@@ -4,5 +4,7 @@
   "model": "assets/props/plant_tall.glb",
   "size": [0.75, 1.5, 0.75],
   "health": 40,
-  "material": "plant"
+  "material": "plant",
+  "kilos": 16,
+  "round": "y"
 }
