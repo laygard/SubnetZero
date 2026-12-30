@@ -270,7 +270,8 @@ internal static class FlagTests
             Console.WriteLine($"        {map}: {world.GetTeamScore(1)} : {world.GetTeamScore(2)} after {seconds:F0} s, taken {stolen}, returned {returned}, carried {carriedSeconds / 4} s, {world.Players.Sum(bot => bot.Kills)} kills");
             Check.That(log.Count == 0, string.Join("\n", log.Take(5)));
             captures += world.GetTeamScore(1) + world.GetTeamScore(2);
-            Check.That(stolen >= 4, $"{map}: bots play for the flags");
+            // Three flags are enough to win, so a quick team does not need to steal more often.
+            Check.That(stolen >= 4 || (stolen == 3 && Math.Max(world.GetTeamScore(1), world.GetTeamScore(2)) == 3), $"{map}: bots play for the flags, {stolen} taken");
         }
 
         Check.That(captures >= 7, $"only {captures} captures on all maps");

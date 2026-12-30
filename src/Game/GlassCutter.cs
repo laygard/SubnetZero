@@ -33,7 +33,7 @@ public static class GlassCutter
     /// <param name="holes">Gets the black panes between the others, where the glass was gone from the start.</param>
     internal static ImporterMesh? Cut(ImporterMesh shape, Transform3D place, IReadOnlyList<MapPane> panes, Paint[] paints, List<MapPane> holes)
     {
-        if (panes.Count == 0 || !Enumerable.Range(0, shape.GetSurfaceCount()).Any(index => IsGlass(shape.GetSurfaceMaterial(index)) || IsMark(shape.GetSurfaceMaterial(index)) || IsDark(shape.GetSurfaceMaterial(index))))
+        if (panes.Count == 0 || !Enumerable.Range(0, shape.GetSurfaceCount()).Any(index => IsGlass(shape.GetSurfaceMaterial(index)) || IsMark(shape.GetSurfaceMaterial(index)?.ResourceName) || IsDark(shape.GetSurfaceMaterial(index))))
         {
             return null;
         }
@@ -48,7 +48,7 @@ public static class GlassCutter
             Godot.Collections.Array arrays = shape.GetSurfaceArrays(surface).Duplicate();
             Mesh.PrimitiveType kind = shape.GetSurfacePrimitiveType(surface);
             changed |= kind == Mesh.PrimitiveType.Triangles
-                && ((IsGlass(material) && CutSurface(arrays, place, panes, cells, material!, paints)) || (IsMark(material) && CutMarks(arrays, place, panes, cells)) || (IsDark(material) && CutHoles(arrays, place, panes, cells, holes)));
+                && ((IsGlass(material) && CutSurface(arrays, place, panes, cells, material!, paints)) || (IsMark(material?.ResourceName) && CutMarks(arrays, place, panes, cells)) || (IsDark(material) && CutHoles(arrays, place, panes, cells, holes)));
             result.AddSurface(kind, arrays, null, null, material, shape.GetSurfaceName(surface), shape.GetSurfaceFormat(surface));
         }
 
@@ -58,7 +58,7 @@ public static class GlassCutter
     private static bool IsGlass(Material? material) => PaneFinder.IsGlass(material?.ResourceName);
 
     /// <summary>Bullet holes and dirt that are painted on a window would hang in the air as soon as it falls, so they end at its edge.</summary>
-    private static bool IsMark(Material? material) => material?.ResourceName is "decals" or "scars" or "wear" or "markings";
+    public static bool IsMark(string? name) => name is "decals" or "scars" or "wear" or "markings";
 
     /// <summary>The maps have these materials, too, where a pane is missing.</summary>
     private static bool IsDark(Material? material) => material?.ResourceName is "cloth" or "far";
