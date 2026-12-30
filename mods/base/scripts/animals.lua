@@ -6,6 +6,9 @@ local SHY = 2.2          -- meters they keep between themselves and players who 
 local COMES_BACK = 20    -- seconds until one that was hit comes back
 local CELL = 0.5         -- places on the ground have this distance
 local THINK = 0.1        -- seconds
+local FLIES, CLIMBS = 2.6, 3.1 -- meters per second of one that was hit
+local FREE_WAY = 6.5     -- meters it gets before it is gone
+local TURNS = { 0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3, 3.1 }
 local HEN = { size = { 0.3, 0.44, 0.36 }, walk = 0.42, run = 3.4, voice = "cluck", takes = 5 }
 local CHICK = { size = { 0.08, 0.13, 0.1 }, walk = 0.3, run = 1.9, voice = "peep", takes = 3, model = "assets/props/chick.glb" }
 local COLORS = { "white", "brown", "black" }
@@ -100,6 +103,21 @@ local function panic(animal, from, seconds)
     flee(animal, from)
 end
 
+--- Whoever touches a wall stays there in the air, so it takes the way that is free and closest to the wished one.
+local function way_up(place, dx, dz)
+    local best, farthest
+    for _, turn in ipairs(TURNS) do
+        local c, s = math.cos(turn), math.sin(turn)
+        local way = { (dx * c - dz * s) * FLIES, CLIMBS, (dx * s + dz * c) * FLIES }
+        local seen = game.raycast(place, way, FREE_WAY, true)
+        if not seen.hit then return way end
+        if not best or seen.distance > farthest then best, farthest = way, seen.distance end
+    end
+    local above = game.raycast(place, { 0, 1, 0 }, FREE_WAY, true)
+    if not above.hit or above.distance > farthest then return { 0, CLIMBS, 0 } end
+    return best
+end
+
 --- Feathers fly, the bird flaps away over the heads and is gone for a while.
 local function flutter_off(animal, from)
     local place = animal.entity:position()
@@ -119,7 +137,7 @@ local function flutter_off(animal, from)
         dx, dz, length = math.sin(turn), math.cos(turn), 1
     end
     animal.gone = game.time() + 1.5
-    animal.entity:set_velocity { dx / length * 2.6, 3.1, dz / length * 2.6 }
+    animal.entity:set_velocity(way_up(place, dx / length, dz / length))
 end
 
 -- ---------- One step of thinking ----------
