@@ -369,6 +369,18 @@
     {"center": [0, 6, -32.5], "size": [76, 18, 1], "material": "base:wall", "visible": false},
     {"center": [0, 6, 32.5], "size": [76, 18, 1], "material": "base:wall", "visible": false}
   ],
+  "scenery": [
+    {"type": "base:lorry", "position": [-14.5, 0.0, -46.5], "yaw": -86, "paint": "#364e6e"},
+    {"type": "base:lorry", "position": [-34.0, 0.0, -36.5], "yaw": 93, "paint": "#8a3226"},
+    {"type": "base:compact", "position": [12.4, 0.0, -47.4], "yaw": -0, "paint": "#384656"},
+    {"type": "base:compact", "position": [15.4, 0.0, -47.2], "yaw": 2, "paint": "#989895"},
+    {"type": "base:compact", "position": [18.4, 0.0, -47.6], "yaw": -1, "paint": "#6b2e28"},
+    {"type": "base:lorry", "position": [2.0, 0.0, 44.0], "yaw": 88, "paint": "#a57e30"},
+    {"type": "base:compact", "position": [-50.6, 0.0, -24.0], "yaw": -0, "paint": "#384656"},
+    {"type": "base:compact", "position": [-50.6, 0.0, -12.4], "yaw": 1, "paint": "#6b2e28"},
+    {"type": "base:van", "position": [-50.6, 0.0, 13.6], "yaw": 178, "paint": "#9d9e9b"},
+    {"type": "base:compact", "position": [-50.6, 0.0, 26.0], "yaw": -0, "paint": "#4d584e"}
+  ],
   "spawns": [
     {"position": [-5, 0, 25.6], "yaw": 0, "group": "attack"},
     {"position": [-3.2, 0, -25], "yaw": 180, "group": "defend"},

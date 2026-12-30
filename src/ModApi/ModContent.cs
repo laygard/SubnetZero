@@ -724,7 +724,7 @@ public sealed class ModContent
         HashSet<string> decorKinds = Decor.Select(decor => decor.Id).ToHashSet();
         foreach (GameMap map in Maps.Values)
         {
-            if (map.Decor.FirstOrDefault(thing => !decorKinds.Contains(thing.Type)) is MapDecor unknown)
+            if (map.Decor.Concat(map.Scenery).FirstOrDefault(thing => !decorKinds.Contains(thing.Type)) is MapDecor unknown)
             {
                 throw new ModException($"{map.Id}: the decoration '{unknown.Type}' does not exist");
             }

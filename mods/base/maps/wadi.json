@@ -518,6 +518,9 @@
     {"kind": "brick", "center": [-29.25, 1.2, -5.25], "size": [0.5, 2.4, 2.4]},
     {"kind": "wood", "center": [13.0, 2.65, -26.5], "size": [1.7, 0.3, 1.7]}
   ],
+  "scenery": [
+    {"type": "base:van", "position": [47.5, 0.0, -1.2], "yaw": -98, "paint": "#788385"}
+  ],
   "spawns": [
     {"position": [-36.6, 0, -9.4], "yaw": 270, "group": "attack"},
     {"position": [36.6, 0, -9.4], "yaw": 90, "group": "defend"},

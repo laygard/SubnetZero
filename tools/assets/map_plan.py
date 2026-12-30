@@ -14,6 +14,7 @@ import numpy as np
 import decals
 import leaf_sheet
 import map_kit as kit
+import scenery
 from map_kit import mesh
 
 CELL, HALF, TALL = 0.5, 0.4, 1.8
@@ -219,12 +220,15 @@ class Plan:
             light = re.search(r'^  "light": \{.*?\},?$', old, re.MULTILINE | re.DOTALL)
             decor = re.search(r'^  "decor": \[\n.*?^  \]', old, re.MULTILINE | re.DOTALL)
             breaches = re.search(r'^  "breaches": \[\n.*?^  \],?$', old, re.MULTILINE | re.DOTALL)
-            kept = {"breaches": breaches and breaches.group(0).rstrip(","), "light": light and light.group(0).rstrip(","), "decor": decor and decor.group(0)}
+            scene = re.search(r'^  "scenery": \[\n.*?^  \],$', old, re.MULTILINE | re.DOTALL)
+            kept = {"scenery": scene and scene.group(0), "breaches": breaches and breaches.group(0).rstrip(","), "light": light and light.group(0).rstrip(","), "decor": decor and decor.group(0)}
         text = self.text()
         if kept.get("light"):
             text = text.replace(f'"assets/maps/{self.name}.glb",\n', f'"assets/maps/{self.name}.glb",\n{kept["light"]},\n')
         if kept.get("breaches"):
             text = text.replace('\n  "spawns": [', f'\n{kept["breaches"]},\n  "spawns": [', 1)
+        if kept.get("scenery"):
+            text = text.replace('\n  "spawns": [', f'\n{kept["scenery"]}\n  "spawns": [', 1)
         if kept.get("decor"):
             text = text.removesuffix("\n}\n") + ",\n" + kept["decor"] + "\n}\n"
         json.loads(text)
@@ -234,7 +238,8 @@ class Plan:
     def finish(self, folder, samples=0, glb=True, **options):
         """folder: mods/base. Writes the map, checks the ways and builds the model. options: see map_finish.complete."""
         here = os.path.dirname(os.path.abspath(__file__))
-        self.save(os.path.join(folder, "maps", f"{self.name}.json"))
+        path = os.path.join(folder, "maps", f"{self.name}.json")
+        self.save(path)
         walk = Walk(self)
         walk.report()
         if self.places:
@@ -246,6 +251,7 @@ class Plan:
                 file.write('{\n  "map": "base:' + self.name + '",\n  "places": [\n' + ",\n".join("    " + json.dumps(p) for p in self.places) + "\n  ]\n}\n")
         if not glb:
             return
+        scenery.save(path)
         import bpy  # noqa: F401
         solid = [box for box in self.boxes if box[2] not in ("border", "ground", "stairs")]
         lowest = [box for box in self.boxes if box[2] in ("ground", "stairs")]

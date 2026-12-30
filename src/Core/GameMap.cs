@@ -125,6 +125,11 @@ public sealed class GameMap
     /// <summary>Cars and the like. Their collision is part of <see cref="Boxes"/>, their windows are the last entries of <see cref="Decor"/>.</summary>
     public IReadOnlyList<MapFixture> Fixtures { get; private init; } = [];
 
+    /// <summary>
+    /// Cars and the like where nobody gets to, only for the picture: they have no collision, stay whole and may stand in any direction.
+    /// </summary>
+    public IReadOnlyList<MapDecor> Scenery { get; private init; } = [];
+
     /// <summary>Where walls and ceilings can be blown open, in the order of the file.</summary>
     public IReadOnlyList<Breach> Breaches { get; private init; } = [];
 
@@ -281,16 +286,7 @@ public sealed class GameMap
             }
         }
 
-        var decor = new List<MapDecor>();
-        if (document.RootElement.TryGetProperty("decor", out JsonElement things))
-        {
-            foreach (JsonElement thing in things.EnumerateArray())
-            {
-                float degrees = thing.TryGetProperty("yaw", out JsonElement yaw) ? yaw.GetSingle() : 0;
-                decor.Add(new MapDecor(thing.GetProperty("type").GetString() ?? "", ReadVector(thing.GetProperty("position")), degrees * MathF.PI / 180f, thing.TryGetProperty("paint", out JsonElement paint) ? paint.GetString() : null));
-            }
-        }
-
+        List<MapDecor> decor = ReadThings(document.RootElement, "decor");
         if (decor.Count > DecorField.MaxPieces)
         {
             throw new InvalidDataException($"Map '{id}' has {decor.Count} pieces of decoration. {DecorField.MaxPieces} are possible.");
@@ -303,8 +299,24 @@ public sealed class GameMap
         return new GameMap(id, boxes, spawns, zones, decor, model, nameKey, light, water)
         {
             Breaches = ReadBreaches(id, document.RootElement),
+            Scenery = ReadThings(document.RootElement, "scenery"),
             Floors = document.RootElement.TryGetProperty("floors", out JsonElement floors) ? [.. floors.EnumerateArray().Select(floor => floor.GetSingle()).Order()] : [],
         };
+    }
+
+    private static List<MapDecor> ReadThings(JsonElement root, string name)
+    {
+        List<MapDecor> result = [];
+        if (root.TryGetProperty(name, out JsonElement things))
+        {
+            foreach (JsonElement thing in things.EnumerateArray())
+            {
+                float degrees = thing.TryGetProperty("yaw", out JsonElement yaw) ? yaw.GetSingle() : 0;
+                result.Add(new MapDecor(thing.GetProperty("type").GetString() ?? "", ReadVector(thing.GetProperty("position")), degrees * MathF.PI / 180f, thing.TryGetProperty("paint", out JsonElement paint) ? paint.GetString() : null));
+            }
+        }
+
+        return result;
     }
 
     private static List<Breach> ReadBreaches(string id, JsonElement root)
@@ -389,7 +401,7 @@ public sealed class GameMap
     {
         (Id, Boxes, Spawns, Zones, Decor, Model, NameKey, Light) = (original.Id, boxes, original.Spawns, original.Zones, original.Decor, original.Model, original.NameKey, original.Light);
         (EdgeMin, EdgeMax, Fixtures, Breaches) = (original.EdgeMin, original.EdgeMax, original.Fixtures, original.Breaches);
-        (Water, Floors) = (original.Water, original.Floors);
+        (Water, Floors, Scenery) = (original.Water, original.Floors, original.Scenery);
         (m_Original, Stages, m_Panes, m_Outskirts) = (original, stages, original.m_Panes, original.m_Outskirts);
     }
 
@@ -397,7 +409,7 @@ public sealed class GameMap
     /// <param name="find">Boards and density of a material.</param>
     public GameMap WithMaterials(Func<string, (float Boards, float Density)> find) =>
         new(Id, [.. Boxes.Select(box => box.Build == BoxBuild.Wall && find(box.Material) is (float boards, float density) ? box with { Boards = boards, Density = density } : box)],
-            Spawns, Zones, Decor, Model, NameKey, Light, Water) { Fixtures = Fixtures, Floors = Floors, Breaches = Breaches };
+            Spawns, Zones, Decor, Model, NameKey, Light, Water) { Fixtures = Fixtures, Floors = Floors, Breaches = Breaches, Scenery = Scenery };
 
     /// <summary>
     /// Decoration with solid parts becomes a piece of the map: it moves to the fixtures, its parts to the boxes and its panes
@@ -449,7 +461,7 @@ public sealed class GameMap
             throw new InvalidDataException($"Map '{Id}' has too much decoration together with the windows of its vehicles. {DecorField.MaxPieces} pieces are possible.");
         }
 
-        return new GameMap(Id, boxes, Spawns, Zones, [.. decor, .. panes], Model, NameKey, Light, Water) { Fixtures = fixtures, Floors = Floors, Breaches = Breaches };
+        return new GameMap(Id, boxes, Spawns, Zones, [.. decor, .. panes], Model, NameKey, Light, Water) { Fixtures = fixtures, Floors = Floors, Breaches = Breaches, Scenery = Scenery };
     }
 
     public bool IsFree(in Aabb bounds)

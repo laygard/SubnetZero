@@ -535,40 +535,6 @@ def boulder(x, z, w, d, h, y=0.0):
 
 # ---------- Surroundings of the play area ----------
 
-def lorry(x, z):
-    """Old lorry without a maker, its load covered by a cloth. It fills its box."""
-    body, rust = (112, 142, 134), (150, 96, 62)
-    plan.hidden((x - 1.1, 0, z - 3.3), (x + 1.1, 2.5, z + 3.3), "round")
-    mesh.box((x - 1.0, 0.55, z - 3.3), (x + 1.0, 0.75, z + 3.2), METAL, (58, 54, 50), 0.02, 1.2)
-    # Cab and bonnet at the southern end
-    mesh.box((x - 1.0, 0.7, z + 1.2), (x + 1.0, 1.5, z + 3.1), METAL, body, 0.1, 0.6)
-    mesh.box((x - 0.96, 1.45, z + 1.1), (x + 0.96, 2.4, z + 2.3), METAL, body, 0.14, 0.6)
-    for s in (-1, 1):
-        side = Face(np.array((x - 0.96, 1.45, z + 1.1)), np.array((x + 0.96, 2.4, z + 2.3)), "+x" if s > 0 else "-x")
-        side.flat(z + 1.3, 1.62, z + 2.1, 2.22, 0.008, "window", (110, 126, 130))
-        mesh.box((x + s * 1.0 - 0.02, 0.85, z + 2.9), (x + s * 0.7, 1.15, z + 3.16), METAL, (206, 204, 190), 0.04)
-    front = Face(np.array((x - 0.96, 1.45, z + 1.1)), np.array((x + 0.96, 2.4, z + 2.3)), "+z")
-    front.flat(x - 0.8, 1.66, x + 0.8, 2.24, 0.008, "window", (110, 126, 130))
-    grill = Face(np.array((x - 1.0, 0.7, z + 1.2)), np.array((x + 1.0, 1.5, z + 3.1)), "+z")
-    grill.decal("louvre", x, 1.12, 1.0, 0.55, out=0.012)
-    grill.box(x - 1.08, 0.5, x + 1.08, 0.68, -0.05, 0.16, METAL, (120, 112, 100), 0.02)
-    # Wooden sides and the covered load
-    mesh.box((x - 1.08, 0.78, z - 3.3), (x + 1.08, 0.86, z + 1.0), WOOD, BEAM, 0, 1)
-    for s in (-1, 1):
-        for i in range(3):
-            mesh.box((x + s * 1.04 - 0.03, 0.9 + i * 0.22, z - 3.3), (x + s * 1.04 + 0.03, 1.08 + i * 0.22, z + 1.0), WOOD, shade((176, 134, 96), random.uniform(0.85, 1.05)), 0, 1.4)
-    mesh.box((x - 0.98, 0.86, z - 3.22), (x + 0.98, 2.3, z + 0.94), "cloth", (178, 168, 128), 0.22, 0.5)
-    for i in range(3):
-        p = z - 2.6 + i * 1.4
-        mesh.tube([(x - 1.0, 1.5, p), (x - 0.99, 2.2, p), (x - 0.75, 2.34, p), (x + 0.75, 2.34, p), (x + 0.99, 2.2, p), (x + 1.0, 1.5, p)], 0.016, METAL, (120, 100, 70), 5, 0.1)
-    for s in (-1, 1):
-        for p in (z + 2.35, z - 1.4, z - 2.4):
-            mesh.lathe((x + s * 0.76, 0.46, p), (s, 0, 0), [(0, 0.3), (0.0, 0.46), (0.05, 0.47), (0.27, 0.47), (0.31, 0.42), (0.31, 0.25), (0.26, 0.22), (0.26, 0.04)], METAL, (44, 42, 40), 20, False)
-            mesh.lathe((x + s * 0.98, 0.46, p), (s, 0, 0), [(0, 0.24), (0.05, 0.2), (0.07, 0.05)], METAL, rust, 12)
-    side = Face(np.array((x - 1.0, 0.7, z + 1.2)), np.array((x + 1.0, 1.5, z + 3.1)), "+x")
-    side.decal("rust_1", z + 2.4, 1.15, 0.7, 0.6, alpha=0.9, out=0.01)
-
-
 def town():
     """Houses that shape the ways, and walls along the border."""
     # East: between the lorry yard and the inn
@@ -582,7 +548,6 @@ def town():
         plan.solid((28, 0, z0), (28.5, 2.6, z1), STUCCO, MUD, 0.05, skip=("-y",))
     for face, a, b in ((Face(np.array((28, 0, -24)), np.array((28.5, 2.6, 9)), "+x"), -24.6, -9.4), (Face(np.array((28, 0, -24)), np.array((28.5, 2.6, 9)), "+x"), 1.2, 9)):
         face.dirt(a, b, 0, 0.7, 0.8)
-    lorry(37.4, -17)
     crate(29.4, -13.4, 1.2)
     crate(29.3, -12.2, 0.9)
     low_wall(31, 9.5, 35, 10, 1.1)

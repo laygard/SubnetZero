@@ -7,6 +7,7 @@ import math
 import numpy as np
 
 import map_kit as kit
+import scenery
 from geometry import linear, quads, unit
 from map_kit import CONCRETE, METAL, WOOD, Face, mesh, shade
 from map_scenery import STUCCO
@@ -313,46 +314,9 @@ class Damage:
 # ---------- Behind the barriers ----------
 
 def car(x, z, yaw, tint, y=0.0, van=False):
-    """Parked car without a maker, for places nobody can reach. yaw 0: its front points to +x."""
+    """Parked car for places nobody can reach. yaw 0: its front points to +x."""
     t = math.radians(yaw)
-    way, side, up = np.array((math.cos(t), 0, math.sin(t))), np.array((-math.sin(t), 0, math.cos(t))), np.array((0.0, 1.0, 0.0))
-    base = np.array((x, y, z), dtype=float)
-
-    def hull(rings, material, tone):
-        """Body through several outlines (height, back, front, half width)."""
-        for (h0, b0, f0, w0), (h1, b1, f1, w1) in zip(rings, rings[1:]):
-            low = [base + way * p + side * s + up * h0 for p, s in ((b0, -w0), (f0, -w0), (f0, w0), (b0, w0))]
-            high = [base + way * p + side * s + up * h1 for p, s in ((b1, -w1), (f1, -w1), (f1, w1), (b1, w1))]
-            for i in range(4):
-                k = (i + 1) % 4
-                normal = unit(np.cross(low[k] - low[i], high[i] - low[i]))
-                normal = normal if normal @ ((low[i] + low[k]) / 2 - base - way * (b0 + f0) / 2 - up * h0) > 0 else -normal
-                mesh.add(material, [low[i], low[k], high[k], high[i]], [normal] * 4, [[0, 1, 2], [0, 2, 3]], tone)
-        h, back, front, w = rings[-1]
-        mesh.add(material, [base + way * p + side * s + up * h for p, s in ((back, -w), (front, -w), (front, w), (back, w))], [up] * 4, [[0, 1, 2], [0, 2, 3]], tone)
-
-    if van:
-        hull([(0.28, -2.2, 2.1, 0.82), (0.75, -2.25, 2.2, 0.9), (1.15, -2.24, 2.1, 0.9)], METAL, tint)
-        hull([(1.15, -2.22, 2.06, 0.89), (1.75, -2.18, 1.55, 0.84)], "window", (96, 108, 114))
-        hull([(1.75, -2.2, 1.6, 0.86), (2.0, -2.1, 1.4, 0.78)], METAL, (238, 234, 222))
-        posts = ((-2.2, -2.16), (-1.0, -0.98), (0.3, 0.3), (1.35, 1.0))
-        levels = 1.13, 1.77, 0.905, 0.855
-    else:
-        hull([(0.26, -1.95, 1.95, 0.74), (0.5, -2.02, 2.05, 0.82), (0.78, -2.0, 1.98, 0.82), (0.86, -1.94, 1.85, 0.78)], METAL, tint)
-        hull([(0.86, -1.42, 0.92, 0.74), (1.32, -1.05, 0.32, 0.62)], "window", (92, 104, 112))
-        hull([(1.31, -1.1, 0.38, 0.65), (1.4, -0.95, 0.2, 0.56)], METAL, tint)
-        posts = ((-1.42, -1.05), (-0.2, -0.25), (0.92, 0.32))
-        levels = 0.85, 1.33, 0.75, 0.63
-    for s in (-1, 1):
-        for p, q in posts:
-            mesh.beam(base + way * p + side * s * levels[2] + up * levels[0], base + way * q + side * s * levels[3] + up * levels[1], 0.07, 0.03, METAL, tint)
-        for p in (-1.25, 1.28):
-            mesh.lathe(base + way * p + side * s * 0.62 + up * 0.3, side * s, [(0, 0.3), (0.19, 0.3), (0.2, 0.17), (0.17, 0.16), (0.2, 0.03)], METAL, (52, 52, 52), 10, False)
-        front, back = (2.2, -2.25) if van else (2.03, -2.02)
-        mesh.lathe(base + way * (front - 0.05) + side * s * 0.62 + up * 0.62, way, [(0, 0.1), (0.05, 0.1), (0.07, 0.04)], METAL, (240, 238, 226), 8)
-        mesh.beam(base + way * (back - 0.01) + side * s * 0.66 + up * 0.56, base + way * (back - 0.01) + side * s * 0.66 + up * 0.72, 0.12, 0.04, METAL, (176, 46, 38))
-    for p in (1.98, -1.98) if not van else (2.16, -2.2):
-        mesh.beam(base + way * p - side * 0.8 + up * 0.42, base + way * p + side * 0.8 + up * 0.42, 0.1, 0.1, METAL, (186, 186, 180))
+    scenery.add("van" if van else "compact", (x, y, z), (math.cos(t), 0, math.sin(t)), tint)
 
 
 def cart(x, z, yaw, y=0.0, tint=(214, 178, 138)):

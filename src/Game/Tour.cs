@@ -37,6 +37,8 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("river", new(16, 1.65f, 13.6f), new(21, 0.6f, 30)),
             ("portal", new(-1.6f, 1.65f, 0.6f), new(-5.6f, 2.9f, -8)),
             ("tractor", new(-23.6f, 1.8f, -25.6f), new(-26.9f, 0.8f, -28.3f)),
+            ("lorry", new(32.6f, 1.65f, -11.4f), new(37.2f, 1.2f, -16.6f)),
+            ("lorry-back", new(34.2f, 1.65f, -24), new(37.4f, 1.2f, -17.4f)),
             ("mill", new(-20.4f, 1.65f, 1.7f), new(-15.5f, 1.1f, 6)),
             ("mill-loom", new(-12.7f, 1.65f, 2.2f), new(-17, 1, 6)),
             ("mill-door", new(-15.6f, 1.65f, 12.2f), new(-14, 1.2f, 6)),
@@ -80,6 +82,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("store", new(-17.6f, 1.65f, -18.4f), new(-33, 2, -7)),
             ("packing", new(-34.4f, 1.65f, 19), new(-20, 2.2f, 14)),
             ("signalbox", new(0.8f, 4.45f, 4), new(-7, 3.8f, -9)),
+            ("street", new(-20, 5.5f, -31), new(-18, 2, -50)),
         ],
         ["borgo"] =
         [
@@ -110,11 +113,15 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("control-below", new(3.9f, 1.65f, 7.2f), new(-2, 1.2f, -2.4f)),
             ("control-above", new(-2.4f, 4.25f, 7.2f), new(4, 3.7f, -2)),
             ("hall-door", new(-8, 1.65f, 5.6f), new(-15, 1.7f, 3.6f)),
+            ("street", new(-14, 5.5f, 29), new(-20, 2.5f, 48)),
+            ("car-park", new(20, 5.5f, 31), new(25, 0.8f, 53)),
         ],
         ["arena"] =
         [
             ("overview", new(16, 11, 22), new(-3, 0, -4)),
             ("gate", new(0, 1.65f, 6), new(0, 2.4f, -24)),
+            ("street", new(8, 5.5f, -19), new(17, 0.8f, -36)),
+            ("fence", new(18, 2.6f, 21), new(24, 1.2f, 25)),
         ],
         ["switch"] =
         [

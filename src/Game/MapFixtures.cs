@@ -15,7 +15,8 @@ public sealed partial class MapFixtures : Node3D
 
     private readonly List<Shape> m_Shapes = [];
 
-    public MapFixtures(GameMap map, ModAssets assets)
+    /// <param name="types">All kinds of decoration, for what stands beyond the border.</param>
+    public MapFixtures(GameMap map, ModAssets assets, IReadOnlyList<DecorInfo> types)
     {
         var known = new Dictionary<string, List<(Transform3D Place, TriangleMesh Mesh, (int End, SurfaceKind Kind)[] Kinds)>>();
         foreach (MapFixture fixture in map.Fixtures)
@@ -30,21 +31,45 @@ public sealed partial class MapFixtures : Node3D
                 known[fixture.Type.Id] = parts = [.. ShapesOf(model)];
             }
 
-            var place = new Transform3D(new Basis(Vector3.Up, fixture.Yaw), WorldView.ToGodot(fixture.Position));
             Vector3 size = WorldView.ToGodot(fixture.Type.Extent);
-            model.Transform = place;
-            if (fixture.Paint is string paint && fixture.Type.Paint is string before)
-            {
-                VehiclePaint.Apply(model, Color.FromHtml(before), Color.FromHtml(paint));
-            }
-
-            AddChild(model);
+            Transform3D place = Show(model, fixture.Type, fixture.Position, fixture.Yaw, fixture.Paint);
             foreach ((Transform3D inside, TriangleMesh mesh, (int End, SurfaceKind Kind)[] kinds) in parts)
             {
                 Transform3D whole = place * inside;
                 m_Shapes.Add(new Shape(whole, whole.AffineInverse(), place.Origin + (Vector3.Up * (size.Y / 2)), (size.Length() / 2) + 0.3f, mesh, kinds));
             }
         }
+
+        foreach (MapDecor thing in map.Scenery)
+        {
+            if (types.FirstOrDefault(type => type.Id == thing.Type) is not DecorInfo type || assets.CreateModel(type.Model) is not Node3D model)
+            {
+                continue;
+            }
+
+            Show(model, type, thing.Position, thing.Yaw, thing.Paint);
+            foreach (PaneInfo pane in type.Panes ?? [])
+            {
+                if (assets.CreateModel(pane.Model) is Node3D glass)
+                {
+                    glass.Position = new Vector3(pane.Position[0], pane.Position[1], pane.Position[2]);
+                    model.AddChild(glass);
+                }
+            }
+        }
+    }
+
+    private Transform3D Show(Node3D model, DecorInfo type, System.Numerics.Vector3 position, float yaw, string? paint)
+    {
+        var place = new Transform3D(new Basis(Vector3.Up, yaw), WorldView.ToGodot(position));
+        model.Transform = place;
+        if (paint is not null && type.Paint is string before)
+        {
+            VehiclePaint.Apply(model, Color.FromHtml(before), Color.FromHtml(paint));
+        }
+
+        AddChild(model);
+        return place;
     }
 
     /// <summary>First place on a vehicle that a way meets, or null. Windows do not count, they are things of their own.</summary>

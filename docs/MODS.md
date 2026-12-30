@@ -435,6 +435,8 @@ Mit `solids` wird aus der Dekoration etwas Festes, zum Beispiel ein Auto: Es ste
 
 `game.clear_field()` stellt die ganze Dekoration wieder her und entfernt, was Skripte dazugestellt haben.
 
+**Hinter der Grenze**, wo niemand hinkommt, stehen Fahrzeuge in der Liste `scenery` der Map, mit denselben Feldern wie in `decor`. Sie sind nur Bild: ohne Kollision, ihre Scheiben bleiben ganz, und `yaw` darf jeder Winkel sein.
+
 ## Materialien
 
 Oberflächen für die Quader von Maps, zum Beispiel `materials/rot.json`:
