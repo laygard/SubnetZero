@@ -4,6 +4,7 @@ using System.Linq;
 using System.Numerics;
 using System.Threading.Tasks;
 using SubnetZero.Core;
+using SubnetZero.ModApi;
 
 namespace SubnetZero.Net;
 
@@ -150,6 +151,38 @@ public sealed partial class GameServer
         if ((m_WholeGrid ?? m_Grid) is NavGrid whole)
         {
             UseWays(whole, m_Map);
+        }
+
+        foreach (Session session in m_Sessions.Values.Where(session => session.Alive))
+        {
+            StepOutOfWall(session);
+        }
+    }
+
+    /// <summary>Whoever stands in a hole when it closes is put to the nearer side of the wall.</summary>
+    private void StepOutOfWall(Session session)
+    {
+        Aabb body = PlayerState.BoundsAt(session.State.Position, session.State.Height);
+        if (m_Map.IsFree(body) || m_Map.Breaches.FirstOrDefault(breach => breach.Bounds.Overlaps(body)) is not Breach breach)
+        {
+            return;
+        }
+
+        Vector3 place = session.State.Position;
+        float nearer = place[breach.Axis] < breach.Center[breach.Axis] ? -1 : 1;
+        foreach (float side in new[] { nearer, -nearer })
+        {
+            float edge = side > 0 ? breach.Bounds.Max[breach.Axis] - body.Min[breach.Axis] : breach.Bounds.Min[breach.Axis] - body.Max[breach.Axis];
+            for (int step = 0; step < 6; step++)
+            {
+                Vector3 beside = place;
+                beside[breach.Axis] += edge + (side * (0.02f + (step * 0.08f)));
+                if (m_Map.IsFree(PlayerState.BoundsAt(beside, session.State.Height)))
+                {
+                    ((IScriptPlayer)session).Position = beside;
+                    return;
+                }
+            }
         }
     }
 

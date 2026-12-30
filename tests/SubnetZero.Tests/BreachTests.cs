@@ -112,9 +112,13 @@ internal static class BreachTests
         match.Run(0.3);
         Check.That(MathF.Abs(early.Client.State.Position.Z) > 1 && own.Position.Z * 2.5f < 0, $"on the other side: {own.Position}");
         Check.Near(early.Client.LargestCorrection, before, 0.02f, "correction");
+        own.Position = new Vector3(2, 0.01f, 0.05f);
+        match.Run(0.3);
         ((IScriptWorld)match.Server).ClearField();
         match.Run(0.5);
         Check.That(early.Client.Map.Stages.Count == 0 && early.Client.Map == early.Client.Map.Original, "whole again in the next round");
+        Check.That(early.Client.Map.IsFree(PlayerState.BoundsAt(own.Position, PlayerState.StandingHeight)) && own.Position.Z is > 0.3f and < 1.2f, $"nobody is stuck in the wall: {own.Position}");
+        Check.Near(early.Client.State.Position.Z, own.Position.Z, 0.05f, "the player sees the same");
 
         void Blow(Vector3 place)
         {
