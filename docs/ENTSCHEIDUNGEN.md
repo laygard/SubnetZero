@@ -25,8 +25,12 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Begehbare Gebäude: Bau | Das Haus wird wie bisher geschlossen gebaut, danach schneiden `tools/assets/rooms.py` und `*_rooms.py` Türen und Raum heraus | Außen bleibt alles, wie es war, und ein neuer Raum braucht nur eine kurze Beschreibung. |
 | Begehbare Gebäude: Eingänge | Jeder Raum hat zwei Türen, meist auch ein Fenster | Niemand sitzt fest, und kein Raum ist eine sichere Festung. |
 | Begehbare Gebäude: Licht | Lampen stehen in der Map und leuchten am Tag auf jeder Grafikstufe gleich | Niemand soll wegen seiner Einstellung drinnen weniger sehen. |
+| Liegenbleibende Effekte | Hülsen, Trümmer, Scherben, Einschusslöcher und Blutflecken lassen sich einzeln abschalten, dann sind sie nur einige Sekunden zu sehen. Löcher in Wänden und Risse im Glas bleiben | Jeder stellt es für seinen Bildschirm ein. Was das Spiel verändert, muss für alle gleich sein. |
 | Durch Holz schießen | Kisten sind hohl, die Kugel verliert Schaden an zwei Brettern | Eine Kiste ist Sichtschutz, aber keine sichere Deckung. |
 | Schritte | Aufnahmen echter Stiefel, je Boden eigene, unabhängig von den Einschüssen (`steps` neben `surface`) | Pflaster, Asphalt und Kies brechen gleich, klingen aber verschieden. |
+| Kill-Cam: Entfernung und Restleben | Beides steht im Ausschnitt vom Server und gilt für den Moment des Schusses | Man sieht, wie knapp es war, und erfährt nichts über das Leben danach. |
+| Flagge: langer Gleichstand | Fällt 150 Sekunden kein Punkt, verteidigt kein Bot mehr, bis der nächste fällt | Seltener Unentschieden: in je 44 Bot-Spielen 5 statt 13. Mehr Punkte je Spiel fallen dadurch nicht. |
+| Schild: Klang | Vier Aufnahmen von schwerem Metall, tiefer gespielt als Blech | Man hört, dass der Schild gehalten hat, und verwechselt es nicht mit einem Treffer. |
 
 ## Phase 15: Version 0.13.0
 

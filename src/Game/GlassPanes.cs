@@ -9,7 +9,7 @@ namespace SubnetZero.Game;
 
 /// <summary>
 /// All glass of a map that can break. Whole sheets are drawn together at once. A sheet with cracks or an empty frame is a small
-/// mesh of its own, and its shards are one more, which stay on the ground until the next round.
+/// mesh of its own, and its shards are one more, which stay on the ground until the next round or only for a moment.
 /// </summary>
 public sealed partial class GlassPanes : Node3D
 {
@@ -24,6 +24,9 @@ public sealed partial class GlassPanes : Node3D
 
     /// <summary>Nobody sees single shards from farther away.</summary>
     private const float HeapDistance = 55;
+
+    /// <summary>Shards lie flat, so this hides all of them.</summary>
+    private const float SinkDepth = 0.05f;
 
     /// <summary>Finds where something comes to rest that flies in a direction and falls, or null.</summary>
     /// <param name="out">The way out of a wall that it may start in, no longer than it can be deep.</param>
@@ -51,7 +54,13 @@ public sealed partial class GlassPanes : Node3D
         public readonly Vector3 Middle = middle;
         public readonly float Seconds = seconds;
         public float Age;
+
+        /// <summary>Seconds on the ground, counted only while shards have to leave.</summary>
+        public float Lying;
     }
+
+    /// <summary>Whether shards stay on the ground. Otherwise they sink into it soon, also those that lie there already.</summary>
+    public bool Stays { get; set; } = true;
 
     public GlassPanes(IReadOnlyList<MapPane> panes, GlassCutter.Paint[] paints, Ground ground)
     {
@@ -197,7 +206,31 @@ public sealed partial class GlassPanes : Node3D
                 heap.Age = FixedAge ?? (heap.Age + (float)delta);
                 heap.Material.SetShaderParameter("age", heap.Age > heap.Seconds ? 100 : heap.Age);
             }
+            else if (!Stays)
+            {
+                heap.Lying += (float)delta;
+                heap.Node.Position = Vector3.Down * SinkDepth * Leftovers.SunkAt(heap.Lying);
+            }
+            else if (heap.Lying > 0)
+            {
+                (heap.Lying, heap.Node.Position) = (0, Vector3.Zero);
+            }
         }
+
+        if (m_Heaps.Exists(heap => Leftovers.IsGoneAt(heap.Lying)))
+        {
+            RemoveSunk();
+        }
+    }
+
+    private void RemoveSunk()
+    {
+        foreach (Heap heap in m_Heaps.Where(heap => Leftovers.IsGoneAt(heap.Lying)))
+        {
+            heap.Node.QueueFree();
+        }
+
+        m_Heaps.RemoveAll(heap => Leftovers.IsGoneAt(heap.Lying));
     }
 
     /// <summary>One tiny window in all states, so that the graphics card knows everything before the first shot.</summary>

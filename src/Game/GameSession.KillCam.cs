@@ -13,7 +13,7 @@ namespace SubnetZero.Game;
 /// <param name="ScopeView">The killer looks through a scope.</param>
 /// <param name="Crosshair">False over the sights, which show it themselves.</param>
 public readonly record struct KillCamState(
-    bool Final, string Killer, byte KillerTeam, string Victim, byte VictimTeam, Weapon? Weapon, bool Headshot, float Progress, bool ScopeView, bool Crosshair);
+    bool Final, string Killer, byte KillerTeam, string Victim, byte VictimTeam, Weapon? Weapon, bool Headshot, int Health, float Distance, float Progress, bool ScopeView, bool Crosshair);
 
 /// <summary>The own death, or the last one of a match, through the eyes of the killer. The server has decided that it may be seen.</summary>
 public sealed partial class GameSession
@@ -258,6 +258,6 @@ public sealed partial class GameSession
         PlayerState view = clip.View;
         return new KillCamState(
             kill.Final, kill.KillerName, kill.KillerTeam, kill.VictimName, kill.VictimTeam, kill.Weapon < m_Client.Weapons.All.Count ? m_Client.Weapons[kill.Weapon] : null,
-            kill.Headshot, clip.Progress, view.Zoomed, Crosshair: true);
+            kill.Headshot, kill.KillerHealth, kill.Distance, clip.Progress, view.Zoomed, Crosshair: true);
     }
 }

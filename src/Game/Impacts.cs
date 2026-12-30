@@ -139,6 +139,28 @@ public sealed partial class Impacts : Node3D
         Clear();
     }
 
+    /// <summary>What stays where it fell or hit, as the player wants it. May be called all the time.</summary>
+    public void Keep(bool debris, bool marks, bool blood)
+    {
+        m_Chunks.Stays = debris;
+        m_Soot.Stays = marks;
+        m_Pools.Stays = blood;
+        foreach (MarkLayer layer in m_Holes.Values)
+        {
+            layer.Stays = marks;
+        }
+
+        foreach (MarkLayer layer in m_Breaks.Values)
+        {
+            layer.Stays = marks;
+        }
+
+        foreach (MarkLayer layer in m_Splashes)
+        {
+            layer.Stays = blood;
+        }
+    }
+
     /// <summary>The windows of the map.</summary>
     public GlassPanes? Glass { get; set; }
 

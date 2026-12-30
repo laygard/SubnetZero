@@ -19,6 +19,9 @@ local setting = match.setting
 local flags = {}
 local own_ends = false        -- the map has no sides, so the teams start around their flags
 
+local IMPATIENT = 150         -- seconds without a point until nobody stays at home any more
+local last_point = 0
+
 local function running() return match.current_phase() == "running" end
 local function other(team) return 3 - team end
 
@@ -147,6 +150,7 @@ local function capture(player)
     local team = player:team()
     change(other(team), "home", flags[other(team)].home)
     match.add_team_score(team, 1)
+    last_point = game.time()
     if setting("shop") == 1 then add_money(player, setting("flag_money")) end
     game.banner("flag.captured_" .. team .. "|" .. player:name(), 3)
     each(function(someone)
@@ -318,11 +322,13 @@ end
 
 local function direct_bots()
     local teams, count, attackers = { {}, {} }, { 0, 0 }, { 0, 0 }
+    -- Equal teams would only guard their flags until the time is over.
+    local impatient = game.time() - last_point > IMPATIENT
     each(function(player)
         local team = player:team()
         if not player:is_bot() or not teams[team] then return end
         count[team] = count[team] + 1
-        player.data.defends = count[team] % 3 == 0
+        player.data.defends = count[team] % 3 == 0 and not impatient
         if not player.data.defends then attackers[team] = attackers[team] + 1 end
         if player:alive() then table.insert(teams[team], player) end
     end)
@@ -377,6 +383,7 @@ game.on("MatchStart", function()
             if flags[team] == flag then flag.rally = rally_place(team) end
         end)
     end
+    last_point = game.time()
     match.phase("running", setting("flag_minutes") * 60)
 end)
 

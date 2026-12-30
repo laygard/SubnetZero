@@ -27,9 +27,10 @@ internal sealed partial class HoleBuilder
     private void AddPiece(Vector3 middle, Vector3 from, float delay, Action build)
     {
         Dictionary<Material, int> before = m_Loose.ToDictionary(part => part.Key, part => part.Value.Places.Count);
+        var around = m_Target;
         m_Target = m_Loose;
         build();
-        m_Target = m_Parts;
+        m_Target = around;
         m_Pieces.Add(new Piece(middle, from, delay, [.. m_Loose.Select(part => (part.Key, Start: before.GetValueOrDefault(part.Key), part.Value.Places.Count)).Where(slice => slice.Count > slice.Start).Select(slice => (slice.Key, slice.Start, slice.Count - slice.Start))]));
     }
 

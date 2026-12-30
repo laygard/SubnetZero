@@ -51,6 +51,12 @@ public sealed record KillClip
     public required byte Weapon { get; init; }
     public bool Headshot { get; init; }
 
+    /// <summary>What the killer had left right after the kill, 0 for somebody who was already dead.</summary>
+    public ushort KillerHealth { get; init; }
+
+    /// <summary>Meters from the killer to the victim.</summary>
+    public float Distance { get; init; }
+
     /// <summary>The last kill of a round or match, for everybody.</summary>
     public bool Final { get; init; }
 
@@ -80,6 +86,8 @@ public sealed record KillClip
         writer.Write(VictimTeam);
         writer.Write(Weapon);
         writer.Write((byte)((Headshot ? 1 : 0) | (Final ? 2 : 0)));
+        writer.Write(KillerHealth);
+        writer.Write(Distance);
         writer.Write((ushort)TickRate);
         writer.Write((byte)Step);
         writer.Write(FirstTick);
@@ -178,6 +186,8 @@ public sealed record KillClip
         byte victimTeam = reader.Byte();
         byte weapon = reader.Byte();
         byte flags = reader.Byte();
+        ushort health = reader.UShort();
+        float distance = reader.Float();
         int tickRate = reader.UShort();
         int step = reader.Byte();
         uint first = reader.UInt();
@@ -263,7 +273,7 @@ public sealed record KillClip
         return reader.Failed ? null : new KillClip
         {
             Killer = killer, Victim = victim, KillerName = killerName, VictimName = victimName, KillerTeam = killerTeam, VictimTeam = victimTeam,
-            Weapon = weapon, Headshot = (flags & 1) != 0, Final = (flags & 2) != 0, TickRate = tickRate, Step = step, FirstTick = first, KillTick = kill,
+            Weapon = weapon, KillerHealth = health, Distance = distance, Headshot = (flags & 1) != 0, Final = (flags & 2) != 0, TickRate = tickRate, Step = step, FirstTick = first, KillTick = kill,
             Views = views, Players = players, Things = flying, Events = events, Blasts = blasts,
         };
     }
