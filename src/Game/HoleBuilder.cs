@@ -44,7 +44,7 @@ internal sealed partial class HoleBuilder
     private static readonly StandardMaterial3D m_Solid = new() { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 0.95f, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
     private static readonly StandardMaterial3D m_Steel = new() { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 0.42f, Metallic = 0.75f, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
     private static readonly StandardMaterial3D m_Bare = new() { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 0.5f, Metallic = 0.6f };
-    private static readonly StandardMaterial3D m_Stain = new()
+    private static readonly Material m_Stain = WorldSurface.IsPossible ? PaintedSurface.CreateStain(null, srgbCorners: true) : new StandardMaterial3D
     {
         VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 1, SpecularMode = BaseMaterial3D.SpecularModeEnum.Disabled,
         Transparency = BaseMaterial3D.TransparencyEnum.Alpha, CullMode = BaseMaterial3D.CullModeEnum.Disabled,

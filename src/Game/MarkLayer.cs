@@ -23,12 +23,13 @@ public sealed partial class MarkLayer : MultiMeshInstance3D
     private int m_Next;
 
     /// <param name="growSeconds">A new mark starts small and has its full size after this time.</param>
-    public MarkLayer(Texture2D picture, int capacity, double seconds, float roughness = 1, double growSeconds = 0, Texture2D? normal = null)
+    /// <param name="stain">Only turns what is below darker, without a surface of its own.</param>
+    public MarkLayer(Texture2D picture, int capacity, double seconds, float roughness = 1, double growSeconds = 0, Texture2D? normal = null, bool stain = false)
     {
         m_Seconds = seconds;
         m_GrowSeconds = growSeconds;
         m_Marks = new Mark[capacity];
-        var material = new StandardMaterial3D
+        Material material = stain && WorldSurface.IsPossible ? PaintedSurface.CreateStain(picture) : new StandardMaterial3D
         {
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             VertexColorUseAsAlbedo = true,

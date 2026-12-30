@@ -1,19 +1,93 @@
+using System.Collections.Generic;
 using Godot;
 
 namespace SubnetZero.Game;
 
 /// <summary>
-/// The sheet with traces of time on the walls of a map (see wear_sheet() in tools/assets/decals.py). Where plaster came off,
-/// it only says where: what shows is the brick wall itself, with the same rows and colors as at the edge of a hole.
+/// The sheets with pictures that lie on the walls and grounds of a map: traces of time, signs, stains and painted lines (see
+/// tools/assets/decals.py and scars.py). Each sheet has 8 by 8 cells, and a cell is drawn in one of three ways:
+/// <list type="bullet">
+/// <item>Solid things such as posters are cut out and take the light like the wall. Mixed with the wall they would get hardly any of
+/// the light that comes back from the surroundings and would be black in the shade.</item>
+/// <item>Stains only turn the light of the wall below darker or into another color, so they fit in the sun and in the shade.</item>
+/// <item>What somebody can look through, such as wire, is mixed.</item>
+/// </list>
+/// Where plaster came off, the sheet only says where: what shows is the brick wall itself, with the same rows and colors as at
+/// the edge of a hole.
 /// </summary>
 public static class PaintedSurface
 {
     /// <summary>Name of the material in the models.</summary>
     public const string Name = "wear";
 
+    private const int Solid = 0, Stain = 1, Mixed = 2;
+
+    /// <summary>Cells that are not solid: column, row, width, height and how they are drawn.</summary>
+    private static readonly Dictionary<string, (int X, int Y, int Width, int Height, int Way)[]> m_Sheets = new()
+    {
+        // Fine cracks, damp, dust, blotch, plants in joints, streaks, drift
+        [Name] = [(2, 2, 2, 2, Stain), (4, 2, 2, 2, Stain), (4, 4, 4, 1, Stain), (3, 6, 1, 1, Stain), (3, 7, 3, 1, Stain), (6, 5, 2, 3, Stain), (0, 4, 4, 1, Stain)],
+        // Oil, puddle, crack, rust and leaks, dirt, tyres and scuffs, grime, moss and chips
+        ["decals"] = [(2, 0, 6, 2, Stain), (0, 2, 4, 2, Stain), (4, 3, 2, 1, Stain), (0, 5, 6, 1, Stain), (0, 6, 2, 2, Stain), (4, 6, 2, 2, Stain)],
+        // Wire, net and broken glass, algae and lime, splits, soot, rust and water that ran down, sand
+        ["scars"] = [(0, 0, 6, 2, Mixed), (0, 2, 4, 2, Stain), (0, 4, 2, 4, Stain), (2, 4, 2, 4, Stain), (4, 6, 4, 1, Stain)],
+        ["markings"] = [],
+    };
+
+    // How a cell is drawn, two bits each, one number for every row
+    private const string Cells = """
+        uniform int cells[8];
+
+        int way_of(vec2 uv) {
+            ivec2 cell = clamp(ivec2(floor(uv * 8.0)), ivec2(0), ivec2(7));
+            return (cells[cell.y] >> (cell.x * 2)) & 3;
+        }
+
+        // What has a color of its own keeps it, and the map only makes it brighter or darker.
+        vec3 painted(vec3 paint, vec3 corner) {
+            float most = max(paint.r, max(paint.g, paint.b));
+            float own = smoothstep(0.25, 0.5, (most - min(paint.r, min(paint.g, paint.b))) / max(most, 0.001));
+            return paint * mix(corner, vec3(dot(corner, vec3(0.2126, 0.7152, 0.0722))), own);
+        }
+
+        """;
+
+    private const string StainCode = """
+        shader_type spatial;
+        render_mode blend_mul, unshaded, fog_disabled, depth_draw_never, cull_disabled;
+
+        uniform sampler2D albedo_map : source_color, filter_linear_mipmap_anisotropic, repeat_disable, hint_default_white;
+        uniform bool srgb_corners = false;
+
+        """ + Cells + """
+        void fragment() {
+            vec4 paint = texture(albedo_map, UV);
+            vec3 corner = COLOR.rgb;
+            #ifdef ALONE
+            if (srgb_corners) {
+                corner = pow(corner, vec3(2.2));
+            }
+            #else
+            if (way_of(UV) != 1) {
+                discard;
+            }
+            #endif
+            // Walls and grounds give back about a quarter of the light.
+            vec3 share = painted(paint.rgb, corner) / 0.25;
+            // Dust and sand mostly have the color of what they lie on already, and they brighten it only a little.
+            float light = dot(share, vec3(0.2126, 0.7152, 0.0722));
+            share = mix(share, vec3(light), 0.65 * smoothstep(0.4, 1.2, light));
+            share *= min(1.0, 1.45 / max(max(share.r, share.g), max(share.b, 0.001)));
+            // Far away there is haze in front of the wall, and it stays bright.
+            float clear = exp(-max(0.0, length(VERTEX) - 20.0) / 160.0);
+            ALBEDO = mix(vec3(1.0), max(share, vec3(0.08)), paint.a * COLOR.a * clear);
+        }
+        """;
+
+    // {0}: more render modes
     private const string Code = """
         shader_type spatial;
-        render_mode depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
+        render_mode depth_draw_opaque, diffuse_burley, specular_schlick_ggx{0};
 
         uniform sampler2D albedo_map : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
         uniform sampler2D normal_map : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
@@ -28,7 +102,13 @@ public static class PaintedSurface
         // The same soft stains as on the walls around it
         uniform float stain_size = 13.0;
         uniform float stain_strength = 1.9;
+        uniform float rough = 1.0;
+        uniform float metal = 1.0;
+        uniform bool has_relief = false;
+        // The sheet knows how deep a place lies.
+        uniform bool has_depth = false;
 
+        """ + Cells + """
         varying vec3 place;
         varying vec3 facing;
 
@@ -42,20 +122,12 @@ public static class PaintedSurface
             return uv.x > 0.25 && uv.x < 0.75 && uv.y < 0.25;
         }
 
-        // These two and loss_3 are deep and have a hard edge.
-        bool is_hollow(vec2 uv) {
-            return shows_wall(uv) || (uv.x > 0.5 && uv.x < 0.75 && uv.y > 0.625 && uv.y < 0.875);
-        }
-
         void fragment() {
             vec4 paint = texture(albedo_map, UV);
             vec3 orm = texture(orm_map, UV).rgb;
-            // What has a color of its own keeps it, and the map only makes it brighter or darker.
-            float most = max(paint.r, max(paint.g, paint.b));
-            float own = smoothstep(0.25, 0.5, (most - min(paint.r, min(paint.g, paint.b))) / max(most, 0.001));
-            vec3 color = paint.rgb * mix(COLOR.rgb, vec3(dot(COLOR.rgb, vec3(0.2126, 0.7152, 0.0722))), own);
+            vec3 color = painted(paint.rgb, COLOR.rgb);
             // The model carries no directions for the relief, so they come from the neighbouring pixels.
-            vec2 relief = texture(normal_map, UV).xy * 2.0 - 1.0;
+            vec2 relief = has_relief ? texture(normal_map, UV).xy * 2.0 - 1.0 : vec2(0.0);
             vec3 base = normalize(NORMAL);
             vec3 side_x = cross(dFdy(VERTEX), base);
             vec3 side_y = cross(base, dFdx(VERTEX));
@@ -83,6 +155,7 @@ public static class PaintedSurface
             float turned = uv_x.x * uv_y.y - uv_x.y * uv_y.x;
             vec2 upwards = abs(turned) > 1e-12 ? vec2(uv_y.y * down_x.y - uv_x.y * down_y.y, uv_x.x * down_y.y - uv_y.x * down_x.y) / turned : vec2(0.0, -1.0);
             upwards /= max(length(upwards), 0.0001);
+            #ifdef BRICKS
             if (shows_wall(UV)) {
                 // The plaster above throws a shadow into the hollow, its broken edge is bright.
                 float above = texture(albedo_map, UV + upwards * 0.006).a;
@@ -97,57 +170,143 @@ public static class PaintedSurface
             } else {
                 NORMAL = raised;
             }
+            #else
+            NORMAL = raised;
+            #endif
             ALBEDO = color;
-            // See Create()
             #ifdef SOLID
-            if (!is_hollow(UV) || paint.a * COLOR.a < 0.5) {
+            if (way_of(UV) != 0) {
                 discard;
             }
+            // Something weak covers less instead of being half there.
+            ALPHA = paint.a * mix(0.55, 1.0, COLOR.a);
+            ALPHA_SCISSOR_THRESHOLD = 0.5;
+            ALPHA_ANTIALIASING_EDGE = 0.3;
+            ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(albedo_map, 0));
             #else
-            ALPHA = is_hollow(UV) ? 0.0 : paint.a * COLOR.a;
+            if (way_of(UV) != 2) {
+                discard;
+            }
+            ALPHA = paint.a * COLOR.a;
             #endif
-            ROUGHNESS = orm.g;
-            METALLIC = orm.b;
-            AO = orm.r;
+            ROUGHNESS = orm.g * rough;
+            METALLIC = orm.b * metal;
+            AO = has_depth ? orm.r : 1.0;
             AO_LIGHT_AFFECT = 0.3;
         }
         """;
 
-    private static Shader? m_Soft;
-    private static Shader? m_Solid;
+    /// <summary>Models are prepared by several threads at once while a map loads, so nobody touches this without the lock.</summary>
+    private static readonly Dictionary<(int Way, bool Bricks), Shader> m_Shaders = [];
+    private static Shader? m_Alone;
+    private static readonly System.Threading.Lock m_ShadersLock = new();
 
-    /// <summary>
-    /// Two materials that draw one after the other. Everything soft is blended with the wall. The hollows are as solid as the wall:
-    /// blended surfaces get hardly any of the light that comes back from the surroundings and would be black in the shade.
-    /// </summary>
-    /// <param name="bricks">What is behind the plaster.</param>
-    public static ShaderMaterial Create(Texture2D? albedo, Texture2D? normal, Texture2D? orm, StandardMaterial3D bricks, Texture2D stains)
-    {
-        ShaderMaterial soft = Create(m_Soft ??= new Shader { Code = Code }, albedo, normal, orm, bricks, stains);
-        soft.NextPass = Create(m_Solid ??= new Shader { Code = Code.Replace("shader_type spatial;", "shader_type spatial;\n#define SOLID", System.StringComparison.Ordinal) }, albedo, normal, orm, bricks, stains);
-        return soft;
-    }
+    /// <summary>Whether a material of a map model is one of the sheets.</summary>
+    public static bool Knows(string name) => m_Sheets.ContainsKey(name);
 
-    private static ShaderMaterial Create(Shader shader, Texture2D? albedo, Texture2D? normal, Texture2D? orm, StandardMaterial3D bricks, Texture2D stains)
+    /// <summary>One material for each way of drawing that the sheet needs. They are drawn one after the other.</summary>
+    /// <param name="name">Name of the material in the model.</param>
+    /// <param name="orm">Gloss and metal of the sheet, and with <paramref name="normal"/> its depth, too.</param>
+    /// <param name="bricks">What is behind the plaster. Only the traces of time need it.</param>
+    public static ShaderMaterial Create(string name, Texture2D? albedo, Texture2D? normal, Texture2D? orm, StandardMaterial3D? like, StandardMaterial3D bricks, Texture2D stains)
     {
-        var material = new ShaderMaterial { ResourceName = Name, Shader = shader };
-        foreach ((string name, Texture2D? picture) in new[]
+        var rows = new int[8];
+        bool mixed = false;
+        foreach ((int x, int y, int width, int height, int way) in m_Sheets[name])
         {
-            ("albedo_map", albedo), ("normal_map", normal), ("orm_map", orm), ("brick_albedo", bricks.AlbedoTexture), ("brick_normal", bricks.NormalTexture),
-            ("brick_orm", bricks.AOTexture), ("stain_map", stains),
-        })
-        {
-            if (picture is not null)
+            mixed |= way == Mixed;
+            for (int i = 0; i < width * height; i++)
             {
-                material.SetShaderParameter(name, picture);
+                rows[y + (i / width)] |= way << ((x + (i % width)) * 2);
             }
         }
 
-        material.SetShaderParameter("brick_scale", bricks.Uv1Scale.X);
-        material.SetShaderParameter("brick_tint", (HoleBuilder.BareBrick * bricks.AlbedoColor.SrgbToLinear()).LinearToSrgb());
-        material.SetShaderParameter("plaster", HoleBuilder.BarePlaster.LinearToSrgb());
-        // The simple walls of the Compatibility renderer have weaker stains.
-        material.SetShaderParameter("stain_strength", WorldSurface.IsPossible ? 1.9f : 1);
+        ShaderMaterial Pass(int way)
+        {
+            var material = new ShaderMaterial { ResourceName = name, Shader = ShaderFor(way, name == Name) };
+            material.SetShaderParameter("cells", rows);
+            Set("albedo_map", albedo);
+            if (way == Stain)
+            {
+                // Before smoke, water and glass, which may be in front of it.
+                material.RenderPriority = -10;
+                return material;
+            }
+
+            Set("normal_map", normal);
+            Set("orm_map", orm);
+            material.SetShaderParameter("has_relief", normal is not null);
+            material.SetShaderParameter("has_depth", normal is not null && orm is not null);
+            material.SetShaderParameter("rough", like?.Roughness ?? 1);
+            material.SetShaderParameter("metal", like?.Metallic ?? 1);
+            if (name == Name)
+            {
+                Set("brick_albedo", bricks.AlbedoTexture);
+                Set("brick_normal", bricks.NormalTexture);
+                Set("brick_orm", bricks.AOTexture);
+                Set("stain_map", stains);
+                material.SetShaderParameter("brick_scale", bricks.Uv1Scale.X);
+                material.SetShaderParameter("brick_tint", (HoleBuilder.BareBrick * bricks.AlbedoColor.SrgbToLinear()).LinearToSrgb());
+                material.SetShaderParameter("plaster", HoleBuilder.BarePlaster.LinearToSrgb());
+                // The simple walls of the Compatibility renderer have weaker stains.
+                material.SetShaderParameter("stain_strength", WorldSurface.IsPossible ? 1.9f : 1);
+            }
+
+            return material;
+
+            void Set(string parameter, Texture2D? picture)
+            {
+                if (picture is not null)
+                {
+                    material.SetShaderParameter(parameter, picture);
+                }
+            }
+        }
+
+        ShaderMaterial solid = Pass(Solid);
+        solid.NextPass = m_Sheets[name].Length > 0 ? Pass(Stain) : null;
+        if (mixed)
+        {
+            solid.NextPass!.NextPass = Pass(Mixed);
+        }
+
+        return solid;
+    }
+
+    /// <summary>A stain that is not on a sheet, such as soot. The color and opacity come from the picture and the corners.</summary>
+    public static ShaderMaterial CreateStain(Texture2D? picture, bool srgbCorners = false)
+    {
+        lock (m_ShadersLock)
+        {
+            m_Alone ??= new Shader { Code = StainCode.Replace("shader_type spatial;", "shader_type spatial;\n#define ALONE\n", System.StringComparison.Ordinal) };
+        }
+
+        var material = new ShaderMaterial { Shader = m_Alone, RenderPriority = -9 };
+        material.SetShaderParameter("srgb_corners", srgbCorners);
+        if (picture is not null)
+        {
+            material.SetShaderParameter("albedo_map", picture);
+        }
+
         return material;
+    }
+
+    private static Shader ShaderFor(int way, bool bricks)
+    {
+        lock (m_ShadersLock)
+        {
+            if (!m_Shaders.TryGetValue((way, bricks), out Shader? shader))
+            {
+                // Smooth edges come from the samples of MSAA, see Foliage.
+                string modes = way == Mixed ? ", cull_disabled" : WorldSurface.IsPossible ? ", alpha_to_coverage" : "";
+                string defines = "shader_type spatial;\n" + (way == Solid ? "#define SOLID\n" : "") + (bricks ? "#define BRICKS\n" : "");
+                m_Shaders[(way, bricks)] = shader = new Shader
+                {
+                    Code = way == Stain ? StainCode : Code.Replace("{0}", modes, System.StringComparison.Ordinal).Replace("shader_type spatial;", defines, System.StringComparison.Ordinal),
+                };
+            }
+
+            return shader;
+        }
     }
 }
