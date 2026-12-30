@@ -86,12 +86,17 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("office", new(9.1f, 16.65f, -9.4f), new(15.2f, 15.7f, -16)),
             ("quarters", new(-9.3f, 21.65f, -13), new(-15.4f, 20.7f, -15)),
         ],
+        ["testhall"] =
+        [
+            ("lockers", new(5.5f, 1.65f, -5.5f), new(0, 1.4f, -12)),
+        ],
         ["freight_yard"] =
         [
             ("overview", new(33, 28, 46), new(-3, 0, -2)),
             ("ramp", new(23.4f, 1.65f, 0.6f), new(28.6f, 2.2f, -14)),
             ("tracks", new(32.7f, 1.65f, 28), new(30.4f, 2, 0)),
             ("yard", new(9.8f, 1.65f, 17.6f), new(-6, 2.2f, -4)),
+            ("hatch", new(-10.6f, 1.65f, -6.4f), new(-15, 1.9f, -6.7f)),
             ("store", new(-17.6f, 1.65f, -18.4f), new(-33, 2, -7)),
             ("packing", new(-34.4f, 1.65f, 19), new(-20, 2.2f, 14)),
             ("signalbox", new(0.8f, 4.45f, 4), new(-7, 3.8f, -9)),
@@ -111,6 +116,8 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("palace", new(16.4f, 3.25f, 0.6f), new(28, 3.6f, -16)),
             ("cellar", new(22.6f, 1.65f, 10.8f), new(31.4f, 1, 4.6f)),
             ("cellar-rack", new(29.8f, 1.65f, 9.6f), new(24.6f, 1, 11.4f)),
+            ("cellar-door", new(29.7f, 1.65f, 9.8f), new(29.4f, 1.6f, 14)),
+            ("passage", new(8.6f, 3.25f, 9), new(16, 3.1f, 10.1f)),
             ("parlour", new(23.6f, 6.45f, 12.6f), new(29.6f, 5.7f, 6.6f)),
             ("parlour-stairs", new(19.6f, 5.6f, 12.9f), new(26, 5.2f, 11)),
             ("parlour-corner", new(27.4f, 6.45f, 5.4f), new(32.6f, 5.6f, 9.4f)),

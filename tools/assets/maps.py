@@ -154,6 +154,14 @@ def pillar(low, high):
     return parts
 
 
+def post(low, high):
+    """Steel leg that carries something, with plates at both ends."""
+    parts = [solid((low[0] + 0.02, low[1], low[2] + 0.02), (high[0] - 0.02, high[1], high[2] - 0.02), "base:trim", 0.008)]
+    for up in (low[1], high[1] - 0.015):
+        parts.append(solid((low[0], up, low[2]), (high[0], up + 0.015, high[2]), "base:trim", 0.004))
+    return parts
+
+
 def container(low, high, skin):
     """Freight container with ribbed walls and doors at one end."""
     frame = Frame(low, high)
@@ -336,6 +344,8 @@ def main():
             parts += building(low, high)
         elif kind == "container":
             parts += container(low, high, entry["material"])
+        elif kind == "trim":
+            parts += post(low, high)
         elif kind == "pillar":
             parts += pillar(low, high)
         else:

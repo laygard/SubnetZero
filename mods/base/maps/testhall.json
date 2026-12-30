@@ -23,7 +23,11 @@
     {"center": [-3, 0.45, 2], "size": [2.7, 0.9, 0.9], "material": "base:crate", "visible": false},
     {"center": [3, 0.45, -2], "size": [2.7, 0.9, 0.9], "material": "base:crate", "visible": false},
     {"center": [0, 1.5, 0], "size": [1, 3, 1], "material": "base:pillar", "visible": false},
-    {"center": [0, 2.2, -12], "size": [4, 1.4, 2], "material": "base:cover", "visible": false}
+    {"center": [0, 2.2, -12], "size": [4, 1.4, 2], "material": "base:cover", "visible": false},
+    {"center": [-1.94, 0.75, -12.94], "size": [0.12, 1.5, 0.12], "material": "base:trim", "visible": false},
+    {"center": [-1.94, 0.75, -11.06], "size": [0.12, 1.5, 0.12], "material": "base:trim", "visible": false},
+    {"center": [1.94, 0.75, -12.94], "size": [0.12, 1.5, 0.12], "material": "base:trim", "visible": false},
+    {"center": [1.94, 0.75, -11.06], "size": [0.12, 1.5, 0.12], "material": "base:trim", "visible": false}
   ],
   "breaches": [
     {"kind": "concrete", "center": [-4.0, 1.2, -8.95], "size": [0.5, 2.4, 2.4]},
