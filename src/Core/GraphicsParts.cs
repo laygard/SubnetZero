@@ -12,7 +12,7 @@ public sealed record GraphicsPart(string Id, int[] Presets, string[] Names)
 {
     public string NameKey => $"graphics.{Id}";
 
-    /// <summary>Has nothing to do with the quality, so it stays when another one is chosen.</summary>
+    /// <summary>A matter of taste and of the graphics card. What a player has chosen here stays when another quality is chosen.</summary>
     public bool IsFree { get; init; }
 
     /// <summary>Not possible with the simple renderer for old graphics cards.</summary>
@@ -40,12 +40,16 @@ public static class GraphicsParts
 
     // ---------- Resolution ----------
 
-    public static readonly GraphicsPart Upscaling = new("upscaling", [0, 0, 0, 0], [Off, "graphics.fsr_1", "graphics.fsr_2"]) { IsFree = true, IsDemanding = true };
+    public static readonly GraphicsPart Upscaling = new("upscaling", [0, 0, 2, 2], [Off, "graphics.fsr_1", "graphics.fsr_2"]) { IsFree = true, IsDemanding = true };
 
     /// <summary>See <see cref="ScaleOf"/>.</summary>
-    public static readonly GraphicsPart Scale = new("scale", [2, 2, 2, 2], ["graphics.scale_performance", "graphics.scale_balanced", "graphics.scale_quality", "graphics.scale_best", "graphics.scale_native"]) { IsFree = true };
+    public static readonly GraphicsPart Scale = new("scale", [2, 2, 4, 4], ["graphics.scale_performance", "graphics.scale_balanced", "graphics.scale_quality", "graphics.scale_best", "graphics.scale_native"]) { IsFree = true };
 
     public static readonly GraphicsPart Sharpness = new("sharpness", [1, 1, 1, 1], ["graphics.soft", Normal, "graphics.sharp"]) { IsFree = true };
+
+    /// <summary>Several samples of each edge below FSR 2, for things thinner than a pixel such as the wires of a fence. With fewer pixels than the screen it does not help.</summary>
+    public static readonly GraphicsPart Wires = new("wires", [0, 0, 0, 0], [Off, "graphics.only_msaa_2", "graphics.only_msaa_4"]) { IsFree = true };
+
     public static readonly GraphicsPart Edges = new("edges", [0, 2, 3, 3], [Off, "graphics.smaa", "graphics.msaa_2", "graphics.msaa_4", "graphics.msaa_8"]);
 
     // ---------- Shadows and light ----------
@@ -70,7 +74,7 @@ public static class GraphicsParts
 
     public static IReadOnlyList<GraphicsGroup> Groups { get; } =
     [
-        new("graphics.group_resolution", [Upscaling, Scale, Sharpness, Edges]),
+        new("graphics.group_resolution", [Upscaling, Scale, Sharpness, Wires, Edges]),
         new("graphics.group_light", [Shadows, ShadowReach, Corners, NearLight, BouncedLight, Reflections, Haze, Glow]),
         new("graphics.group_details", [Textures, Filter, Surfaces, Grass, Shapes, Film]),
     ];
@@ -96,10 +100,15 @@ public sealed record GraphicsChoice(int Quality, IReadOnlyDictionary<string, int
     public bool IsAdjusted => GraphicsParts.All.Any(part => !part.IsFree && this[part] != Preset(part));
 
     /// <summary>The level that belongs to the quality.</summary>
-    public int Preset(GraphicsPart part) => part.Presets[Math.Clamp(Quality, 0, GraphicsParts.Qualities - 1)];
+    public int Preset(GraphicsPart part) => part == GraphicsParts.Scale && this[GraphicsParts.Upscaling] == 1
+        // FSR 1 does nothing at full resolution.
+        ? part.Presets[0] : part.Presets[Math.Clamp(Quality, 0, GraphicsParts.Qualities - 1)];
 
-    /// <summary>FSR 2 smooths the edges itself. Doing it twice would only cost time and make the picture soft.</summary>
+    /// <summary>FSR 2 smooths the edges itself. SMAA as well would only make the picture soft, and MSAA has a setting of its own there.</summary>
     public bool SmoothsItself => this[GraphicsParts.Upscaling] == 2;
+
+    /// <summary>Whether <see cref="GraphicsParts.Wires"/> has an effect.</summary>
+    public bool CanSampleWires => SmoothsItself && GraphicsParts.ScaleOf(this[GraphicsParts.Scale]) >= 1;
 
     /// <summary>With another level. The one of the quality is not kept as a change, so it follows the quality again.</summary>
     public GraphicsChoice With(GraphicsPart part, int level)
@@ -114,7 +123,7 @@ public sealed record GraphicsChoice(int Quality, IReadOnlyDictionary<string, int
         return this with { Changes = changes };
     }
 
-    /// <summary>Another quality takes back what was changed by hand, except for what has nothing to do with it.</summary>
+    /// <summary>Another quality takes back what was changed by hand, except for the free parts.</summary>
     public GraphicsChoice WithQuality(int quality) => new(quality, Changes.Where(change => GraphicsParts.All.Any(part => part.IsFree && part.Id == change.Key)).ToDictionary());
 
     /// <summary>The file with the settings can be edited by hand or come from another version.</summary>

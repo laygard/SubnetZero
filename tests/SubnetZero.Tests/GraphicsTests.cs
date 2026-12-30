@@ -16,7 +16,6 @@ public static class GraphicsTests
             Check.That(part.Presets.Length == GraphicsParts.Qualities && part.Names.Length >= 2, $"{part.Id}: wrong number of levels");
             Check.That(part.Presets.All(level => level >= 0 && level < part.Names.Length), $"{part.Id}: level without a name");
             Check.That(part.Presets.SequenceEqual(part.Presets.Order()), $"{part.Id}: a higher quality has less");
-            Check.That(!part.IsFree || part.Presets.Distinct().Count() == 1, $"{part.Id}: depends on the quality");
         }
     }
 
@@ -31,7 +30,18 @@ public static class GraphicsTests
 
         GraphicsChoice high = changed.WithQuality(2);
         Check.That(!high.IsAdjusted && high[GraphicsParts.Grass] == 2, "another quality takes back the changes");
-        Check.That(high[GraphicsParts.Upscaling] == 2, "upscaling has nothing to do with the quality");
+        Check.That(high[GraphicsParts.Upscaling] == 2, "a chosen upscaling stays");
+    }
+
+    [Test]
+    public static void HighQualityComesWithUpscalingUntilThePlayerDecides()
+    {
+        var high = new GraphicsChoice(2);
+        Check.That(high.SmoothsItself && GraphicsParts.ScaleOf(high[GraphicsParts.Scale]) == 1, "not at full resolution");
+        Check.That(!new GraphicsChoice(1).SmoothsItself && !new GraphicsChoice(0).SmoothsItself, "lower qualities stay as they were");
+        GraphicsChoice without = high.With(GraphicsParts.Upscaling, 0);
+        Check.That(!without.SmoothsItself && !without.WithQuality(1).WithQuality(3).SmoothsItself && !without.Repaired().SmoothsItself, "switched on again");
+        Check.That(GraphicsParts.ScaleOf(high.With(GraphicsParts.Upscaling, 1)[GraphicsParts.Scale]) < 1, "FSR 1 without an effect");
     }
 
     [Test]

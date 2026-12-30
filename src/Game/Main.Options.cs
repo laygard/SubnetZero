@@ -78,6 +78,7 @@ public sealed partial class Main
         // Grey, with the reason in the place of the value.
         string? idle = part.IsDemanding && !WorldView.HasEverything ? "graphics.impossible"
             : (part == GraphicsParts.Scale || part == GraphicsParts.Sharpness) && (graphics[GraphicsParts.Upscaling] == 0 || !WorldView.HasEverything) ? "graphics.needs_fsr"
+            : part == GraphicsParts.Wires && (!graphics.CanSampleWires || !WorldView.HasEverything) ? "graphics.needs_native"
             : part == GraphicsParts.Edges && graphics.SmoothsItself && WorldView.HasEverything ? "graphics.done_by_fsr" : null;
         string name = Loca.Text(idle ?? part.Names[level]);
         MenuControl control = idle is not null ? new MenuControl(ControlKind.Link, name)
