@@ -31,7 +31,7 @@ internal sealed partial class Tour
             foreach (PlateInfo plate in type?.Plates ?? [])
             {
                 Vector3 place = position + DecorInfo.Turn(new Vector3(plate.Position[0], plate.Position[1], plate.Position[2]), yaw);
-                Vector3 eye = place + DecorInfo.Turn(new Vector3(far * 0.35f, far * 0.3f, plate.Rear ? far : -far), yaw);
+                Vector3 eye = FreeEye(place, yaw, plate.Rear);
                 m_Steps.Enqueue((0.4, () =>
                 {
                     main.GetViewport().GetCamera3D().LookAtFromPosition(WorldView.ToGodot(eye), WorldView.ToGodot(place), Godot.Vector3.Up);
@@ -55,5 +55,37 @@ internal sealed partial class Tour
         }
 
         m_Steps.Enqueue((0.1, () => Godot.RenderingServer.RenderLoopEnabled = true));
+
+        // Some vehicles stand close to a wall or to each other: then from further aside, and if that is not enough from nearer.
+        Vector3 FreeEye(Vector3 place, float yaw, bool rear)
+        {
+            Vector3 usual = Eye(19, 1);
+            foreach (float share in new[] { 1, 0.8f, 0.6f, 0.45f })
+            {
+                foreach (float angle in new float[] { 19, -19, 35, -35, 50, -50, 62, -62 })
+                {
+                    if (Sees(Eye(angle, share)))
+                    {
+                        return Eye(angle, share);
+                    }
+                }
+            }
+
+            Godot.GD.Print($"PLATES {map.Id}: nothing but {usual} for the plate at {place}");
+            return usual;
+
+            Vector3 Eye(float angle, float share)
+            {
+                (float sine, float cosine) = MathF.SinCos(angle * MathF.PI / 180);
+                return place + DecorInfo.Turn(new Vector3(sine * 1.06f, 0.3f, rear ? cosine * 1.06f : -cosine * 1.06f) * far * share, yaw);
+            }
+
+            // Both ends of the plate, from a little in front of it so that the own vehicle does not count.
+            bool Sees(Vector3 eye) => new[] { -0.26f, 0, 0.26f }.All(side =>
+            {
+                Vector3 start = place + DecorInfo.Turn(new Vector3(side, 0, rear ? 0.06f : -0.06f), yaw);
+                return map.IsFreeLine(start, (eye - start) * 1.1f);
+            });
+        }
     }
 }
