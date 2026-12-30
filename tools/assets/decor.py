@@ -22,6 +22,7 @@ LIMIT = 214  # pieces on one map
 # Vehicles stand along walls, where nobody has to pass: (type, position, turn). Only right angles, because they are solid.
 VEHICLES = {
     "power_plant": [("van", (21.5, 0, 17.3), 90), ("compact", (-16.1, 0, -12.5), 180), ("pickup", (16.1, 0, -14.0), 0), ("compact", (-6.1, 0, 0.4), 0)],
+    "freight_yard": [("van", (-9.3, 0, -26.2), 0), ("pickup", (20.4, 0, -30.4), 90), ("compact", (-33.4, 0, 30.6), 90)],
     "fischerdorf": [("pickup", (-30.9, 0, 9.2), 0), ("compact", (-30.9, 0, 14.0), 180), ("van", (-3.4, 0, 7.25), -90)],
 }
 
@@ -155,6 +156,11 @@ FLOATS = group(("buoy", -0.3, 0.32, 0, 0), ("buoy", 0.25, 0.34, 0, 80), ("buoy",
 HARBOUR = group(("barrel", -0.35, 0.36, 0, 0), ("crate_small", 0.35, 0.34, 0, 5), ("net_pile", 1.15, 0.5, 0, 0), ("oil_can", 0.35, 0.34, 0.45, 40))
 SHED = group(("toolbox", 0, 0.25, 0, 0), ("canister", 0.5, 0.25, 0, 15), ("buoy", -0.55, 0.35, 0, 0), ("wood_stool", 0.1, 0.8, 0, 30))
 TAVERN = group(("low_table", 0, 0.7, 0, 0), ("wood_stool", -0.68, 0.7, 0, 90), ("wood_stool", 0.7, 0.72, 0, 90), ("bottle", 0.12, 0.7, 0.4, 0), ("mug", -0.18, 0.62, 0.4, 0))
+STACK = group(("carton_stack", 0, 0.4, 0, 0), ("carton", 0.72, 0.35, 0, 20), ("carton", 0.7, 0.36, 0.33, -12))
+EMPTY = group(("pallet", 0, 0.65, 0, 0), ("crate", -0.02, 0.62, 0.15, 6))
+DRUM = group(("cable_drum", 0, 0.6, 0, 0), ("canister", 0.85, 0.3, 0, 15))
+TOOLS = group(("toolbox", 0, 0.25, 0, 5), ("oil_can", 0.42, 0.22, 0, 40), ("bucket", -0.5, 0.3, 0, 0))
+CONES = group(("cone", 0, 0.35, 0, 0), ("cone", 0.7, 0.4, 0, 30))
 SMALL = [group(("mug", 0, 0, 0, 0), ("bottle", 0.22, 0.03, 0, 0)), group(("jar_small", 0, 0, 0, 0)), group(("bottle", 0, 0, 0, 0), ("bottle", 0.12, 0.05, 0, 0))]
 RUBBISH = group(("trash_bin", 0, 0.38, 0, 0), ("carton", 0.65, 0.3, 0, -15), ("bottle", 0.45, 0.72, 0, 0))
 
@@ -185,6 +191,12 @@ AREAS = {
         ((16.4, 2.4, 33.3, 13.6, -1, 2), [barrels, STORE, empties, barrels]), ((16.4, 2.4, 33.3, 13.6, 4, 5), [TAVERN, POTS_CHAIR, STORE]), ((-36, 9, -25, 22, -1, 2), [MARKET, STORE, MARKET, POTS]),
         ((-26, -2, -19, 13, 1, 2), [MARKET, POTS, STORE]), ((14, -21, 34, 2, 1, 6), [POTS, TAVERN, JARS, POTS_CHAIR]), ((-36, -32, -10, -4, 3, 7), [POTS, POTS_CHAIR, TAVERN, JARS]),
         ((-36, 21, 36, 32, -1, 0.1), [barrels, POTS, TAVERN, STORE, MARKET]), ((-36, -32, 36, 32, -1, 7), [POTS, TAVERN, POTS_CHAIR, JARS, STORE]),
+    ],
+    "freight_yard": [
+        ((12.4, -20, 18.6, 0.6, -1, 0.1), [desk_at_wall, lockers(3), group(("water_cooler", 0, 0.25, 0, 0), ("waste_bin", 0.5, 0.25, 0, 0)), desk_at_wall, STACK]), ((-6, -3, 2, 5, 2, 3), [group(("stool", 0, 0.4, 0, 0), ("mug", 0, 0.4, 0.6, 0)), STACK]),
+        ((-38, 3.4, -17, 20.6, -1, 0.1), [STACK, EMPTY, group(("trolley", 0, 0.5, 0, 0)), STACK, RUBBISH]), ((-38, -22, -15, -1.4, -1, 3), [storage, EMPTY, STACK, group(("trolley", 0, 0.5, 0, 0), ("carton", 0.8, 0.3, 0, 10)), barrels]),
+        ((21, -20, 35, -7, 0.5, 2), [STACK, EMPTY, storage]), ((19, -32, 38, 32, -1, 0.1), [DRUM, barrels, EMPTY, gas, TOOLS, RUBBISH]), ((-16.6, -20, 12, 20.6, -1, 0.1), [EMPTY, barrels, RUBBISH, DRUM, TOOLS, CONES, empties]),
+        ((-38, -32, 38, 32, -1, 0.1), [barrels, EMPTY, RUBBISH, workshop, CONES, storage, gas, DRUM]),
     ],
     "fischerdorf": [
         ((6.4, 9.9, 14.6, 15.1, -1, 0.1), [SHED, FLOATS]), ((-17, 9, -7, 15, -1, 0.1), [CATCH]), ((-32, 6, 32, 9, -1, 0.1), [HARBOUR, CATCH, POTS, NETS]), ((-32, 9, 32, 17, -1, 0.1), [NETS, FLOATS, HARBOUR, CATCH]),

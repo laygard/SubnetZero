@@ -228,7 +228,7 @@ internal static class FlagTests
     public static void BotsStealReturnAndCapture()
     {
         int captures = 0;
-        foreach ((string map, int shop) in new[] { ("base:arena", 0), ("base:wadi", 1), ("base:borgo", 0), ("base:fischerdorf", 0), ("base:freibad", 0), ("base:switch", 0), ("base:karawanserei", 0), ("base:power_plant", 0) })
+        foreach ((string map, int shop) in new[] { ("base:arena", 0), ("base:wadi", 1), ("base:borgo", 0), ("base:freight_yard", 0), ("base:fischerdorf", 0), ("base:freibad", 0), ("base:switch", 0), ("base:karawanserei", 0), ("base:power_plant", 0) })
         {
             var log = new List<string>();
             using GameServer server = BotTests.Start(new GameSettings { ModeId = Mode, MapId = map, Bots = 10, Rules = new Dictionary<string, double> { ["shop"] = shop } }, log);

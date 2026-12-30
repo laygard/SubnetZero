@@ -298,7 +298,7 @@ internal static class DecorTests
     {
         ModContent content = TestMatch.BaseContent;
         foreach ((string id, int least, int most) in ((string, int, int)[])[("base:arena", 80, 150), ("base:testhall", 8, 40), ("base:power_plant", 150, 250),
-                     ("base:freibad", 130, 220), ("base:karawanserei", 130, 220), ("base:fischerdorf", 130, 220), ("base:switch", 130, 220), ("base:wadi", 130, 220), ("base:borgo", 130, 220)])
+                     ("base:freibad", 130, 220), ("base:karawanserei", 130, 220), ("base:fischerdorf", 130, 220), ("base:switch", 130, 220), ("base:wadi", 130, 220), ("base:borgo", 130, 220), ("base:freight_yard", 130, 220)])
         {
             GameMap map = content.Maps[id];
             int loose = map.LooseDecor.Count();
