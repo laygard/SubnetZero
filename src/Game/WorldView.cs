@@ -130,7 +130,7 @@ public sealed partial class WorldView : Node3D
     private double m_NextImpactSound;
 
     /// <summary>Every file that is played here, for automatic tests.</summary>
-    public static IEnumerable<string> Sounds => m_ImpactSounds.Concat(Enum.GetValues<StepKind>().SelectMany(kind => new[] { Footsteps.FilesOf(kind), Footsteps.LandingsOf(kind) })).Append(m_SheetSounds).Append(m_FallSounds).Append(m_Screams).SelectMany(files => files).Concat(WaterSounds.Files);
+    public static IEnumerable<string> Sounds => m_ImpactSounds.Concat(Enum.GetValues<StepKind>().SelectMany(kind => new[] { Footsteps.FilesOf(kind), Footsteps.LandingsOf(kind) })).Append(m_SheetSounds).Append(m_FallSounds).Append(m_Screams).Concat([m_GlassCrackSounds, m_GlassBreakSounds, m_CarGlassSounds, m_GlassStepSounds]).SelectMany(files => files).Concat(WaterSounds.Files);
 
     /// <summary>Read all the time, so changes in the menu are seen at once.</summary>
     public UserSettings Settings { get; set; } = new();
@@ -170,6 +170,7 @@ public sealed partial class WorldView : Node3D
         m_Assets = assets;
         m_GameMap = map;
         m_Breaks = null;
+        m_Glass = null;
         ClearField();
         m_Map.QueueFree();
         m_Map = new Node3D();
@@ -236,6 +237,7 @@ public sealed partial class WorldView : Node3D
 
         m_Breaks = new WallBreaks(map, model.Walls, model.Surfaces, id => assets.Wall(id, map.Light.Wet));
         m_Map.AddChild(m_Breaks);
+        AddGlass(map, model);
         job.Finish(WeightOfModel);
         yield return LoadStep.Next;
         ShowNightThings();
@@ -261,6 +263,13 @@ public sealed partial class WorldView : Node3D
             samples.GlobalTransform = eye.TranslatedLocal(new Vector3(0, 0, -1));
         }
 
+        Node3D? glass = m_Glass?.CreateSamples();
+        if (glass is not null)
+        {
+            m_Map.AddChild(glass);
+            glass.GlobalPosition = eye * new Vector3(0, 0, -1);
+        }
+
         m_Impacts.ShowSamples(eye * new Vector3(0, 0, -1));
         for (int i = 0, shown = 0; i < pictures; i++)
         {
@@ -277,6 +286,7 @@ public sealed partial class WorldView : Node3D
         }
 
         samples?.QueueFree();
+        glass?.QueueFree();
         m_Impacts.HideSamples();
     }
 
@@ -928,6 +938,7 @@ public sealed partial class WorldView : Node3D
         if (figure.Visible && !figure.IsDisguised)
         {
             Splash(figure);
+            StepOnGlass(figure);
             if (m_Impacts.StepsAt(figure.Position) is StepKind kind)
             {
                 PlayAny(Footsteps.FilesOf(kind), figure.Position, Footsteps.Distance, Footsteps.NearDistance);
@@ -940,6 +951,7 @@ public sealed partial class WorldView : Node3D
         if (figure.Visible && !figure.IsDisguised)
         {
             Splash(figure);
+            StepOnGlass(figure);
             if (figure.Position.DistanceTo(Eye) < Footsteps.Distance && m_Assets!.AnyOf(Footsteps.LandingsOf(m_Impacts.StepsAt(figure.Position) ?? StepKind.Deep)) is AudioStream sound)
             {
                 m_Sounds.Play(figure.Position, sound, Footsteps.Distance, PitchOfLanding(fall), LevelOfLanding(fall), Footsteps.NearDistance);
@@ -950,6 +962,7 @@ public sealed partial class WorldView : Node3D
     private void PlayOwnLanding(PlayerFigure figure, float fall)
     {
         Splash(figure);
+        StepOnGlass(figure);
         if (m_Assets!.AnyOf(Footsteps.LandingsOf(m_Impacts.StepsAt(figure.Position) ?? StepKind.Deep)) is AudioStream sound)
         {
             PlayOwn(sound, PitchOfLanding(fall), LevelOfLanding(fall));
@@ -1015,6 +1028,7 @@ public sealed partial class WorldView : Node3D
     private void PlayOwnStep(PlayerFigure figure)
     {
         Splash(figure);
+        StepOnGlass(figure);
         if (m_Impacts.StepsAt(figure.Position) is StepKind kind && m_Assets!.AnyOf(Footsteps.FilesOf(kind)) is AudioStream step)
         {
             PlayOwn(step, 0.94f + (GD.Randf() * 0.12f));
@@ -1118,7 +1132,7 @@ public sealed partial class WorldView : Node3D
         if (m_Time >= m_NextImpactSound && place.DistanceTo(Eye) < ImpactDistance)
         {
             m_NextImpactSound = m_Time + ImpactPause;
-            PlayAny(thin && kind == SurfaceKind.Metal ? m_SheetSounds : m_ImpactSounds[(int)kind], place, ImpactDistance);
+            PlayAny(thin && kind == SurfaceKind.Metal ? m_SheetSounds : kind == SurfaceKind.Glass ? m_GlassCrackSounds : m_ImpactSounds[(int)kind], place, ImpactDistance);
         }
     }
 

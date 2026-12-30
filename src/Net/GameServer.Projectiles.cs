@@ -86,6 +86,7 @@ public sealed partial class GameServer
             if (length >= 1e-4f && weapon.Projectile!.Radius <= 0)
             {
                 HurtDecor(projectile.Owner, projectile.Weapon, projectile.Last, hit.End, inFlight: true);
+                HurtPanes(weapon, projectile.Last, hit.End, inFlight: !projectile.Entity.HitWall);
             }
 
             AlarmEntities(projectile.Owner, projectile.Last, projectile.Entity.Position);

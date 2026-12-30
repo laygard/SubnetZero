@@ -139,6 +139,42 @@ public sealed partial class Impacts : Node3D
         Clear();
     }
 
+    /// <summary>The windows of the map.</summary>
+    public GlassPanes? Glass { get; set; }
+
+    /// <summary>Glitter where glass is hit.</summary>
+    public void ShowGlass(Vector3 point, Vector3 direction, Vector3 eye) => Burst(SurfaceKind.Glass, point, direction, eye);
+
+    /// <summary>Where a small thing comes to rest that flies in a direction and falls, or null if there is no ground.</summary>
+    /// <param name="way">Without its height.</param>
+    /// <param name="out">Windows sit a little inside the box of their wall. A ray from there would end where it starts, so it begins in front of the box.</param>
+    public Vector3? RestOf(Vector3 from, Vector3 way, Vector3 @out)
+    {
+        float length = way.Length();
+        if (m_Map is null)
+        {
+            return null;
+        }
+
+        Vector3 inside = from;
+        for (int i = 1; i <= 6 && m_Map.BoxAt(ToCore(from)) is not null; i++)
+        {
+            from = inside + (@out * i / 6);
+        }
+
+        if (m_Map.BoxAt(ToCore(from)) is not null)
+        {
+            return null;
+        }
+
+        if (length > 0.01f && Surface(from, way / length, length) is (Vector3 wall, _))
+        {
+            way *= Mathf.Clamp((from.DistanceTo(wall) - 0.04f) / length, 0, 1);
+        }
+
+        return Surface(from + way, Vector3.Down, 14) is (Vector3 ground, { Y: > 0.8f }) ? ground + (Vector3.Up * (0.004f + (GD.Randf() * 0.008f))) : null;
+    }
+
     /// <summary>The same map with other holes in its walls.</summary>
     public void UseState(GameMap map) => m_Map = map;
 
@@ -394,12 +430,20 @@ public sealed partial class Impacts : Node3D
             return splash is Vector3 only ? (SurfaceKind.Water, only) : null;
         }
 
+        PaneStage? glass = Glass?.StageAt(point);
+        if (glass == PaneStage.Broken)
+        {
+            // Through the empty frame into the dark
+            return splash is Vector3 dark ? (SurfaceKind.Water, dark) : null;
+        }
+
         if (KindAt(point, normal) is not SurfaceKind kind)
         {
             return splash is Vector3 other ? (SurfaceKind.Water, other) : null;
         }
 
-        if (point.DistanceTo(eye) < MarksDistance && m_Holes.TryGetValue(kind, out MarkLayer? holes))
+        // Glass that can break gets real cracks instead.
+        if (point.DistanceTo(eye) < MarksDistance && glass is null && m_Holes.TryGetValue(kind, out MarkLayer? holes))
         {
             holes.Add(point, normal, HoleSize * (0.8f + (GD.Randf() * 0.5f)) * (kind is SurfaceKind.Sand or SurfaceKind.Grass or SurfaceKind.Glass ? 1.7f : 1), Colors.White);
         }

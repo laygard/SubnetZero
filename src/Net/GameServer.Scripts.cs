@@ -598,6 +598,7 @@ public sealed partial class GameServer : IScriptWorld
 
         SendDecor(session);
         SendBreaches(session);
+        SendPanes(session);
         if (m_Actions.Count > 0)
         {
             SendTo(session, new ActionsMessage(m_Actions.ToList()));
