@@ -7,19 +7,23 @@
   "looks": [
     {
       "model": "assets/characters/operator_2.glb",
-      "arms": "assets/characters/operator_arms.glb"
+      "arms": "assets/characters/operator_2_arms.glb",
+      "gloves": "assets/characters/operator_arms.glb"
     },
     {
       "model": "assets/characters/operator_3.glb",
-      "arms": "assets/characters/operator_arms.glb"
+      "arms": "assets/characters/operator_3_arms.glb",
+      "gloves": "assets/characters/operator_arms.glb"
     },
     {
       "model": "assets/characters/operator_4.glb",
-      "arms": "assets/characters/operator_arms.glb"
+      "arms": "assets/characters/operator_4_arms.glb",
+      "gloves": "assets/characters/operator_arms.glb"
     },
     {
       "model": "assets/characters/operator_5.glb",
-      "arms": "assets/characters/operator_arms.glb"
+      "arms": "assets/characters/operator_5_arms.glb",
+      "gloves": "assets/characters/operator_arms.glb"
     }
   ],
   "teamMaterials": [

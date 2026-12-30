@@ -256,15 +256,17 @@ if vest!='-':
             pts.append(h[0]+h[1]*.0045); nor.append(h[1])
         ribbon('strap',smooth(pts,6,False),smooth(nor,6,False),.017)
 # ---- band
-tb=BVHTree.FromPolygons([tuple(q_) for q_ in co],[tuple(map(int,t)) for t in T]); band=mat('team',(226,98,34),.8)
+aw_=weights(body,{'LeftArm','RightArm','LeftForeArm','RightForeArm','LeftHand','RightHand'}); tb=BVHTree.FromPolygons([tuple(q_) for q_ in co],[tuple(map(int,t)) for t in T if aw_[t].min()>.35]); band=mat('team',(226,98,34),.8)
 for sd in('Left','Right'):
     A0,B0=J[sd+'Arm'],J[sd+'ForeArm']; ax=(B0-A0)/np.linalg.norm(B0-A0); u=np.cross(ax,[0,1,0]); u/=np.linalg.norm(u); w_=np.cross(ax,u); K=48; rr=[]
     ts=np.linspace(.32,.54,6)
     for t in ts:
         c0=A0+(B0-A0)*t; row=[]
         for i in range(K):
-            d=Vector(u*math.cos(2*math.pi*i/K)+w_*math.sin(2*math.pi*i/K)); h=tb.ray_cast(Vector(c0),d,.1); row.append((h[0]-Vector(c0)).length if h[0] else 0)
-        row=np.array(row); row[row==0]=np.median(row[row>0]); row=np.minimum(row,np.median(row)*1.3); row=np.maximum(row,np.convolve(np.pad(row,2,'wrap'),np.ones(5)/5,'valid')); rr.append((c0,row))
+            d=Vector(u*math.cos(2*math.pi*i/K)+w_*math.sin(2*math.pi*i/K)); h=tb.ray_cast(Vector(c0),d,.12); last=0
+            while h[0] is not None: last=(h[0]-Vector(c0)).length; h=tb.ray_cast(h[0]+d*1e-4,d,max(.001,.12-last))
+            row.append(last)
+        row=np.array(row); row[row==0]=np.median(row[row>0]); row=np.minimum(row,np.median(row)*1.55); row=np.array([row[(i+np.arange(-3,4))%K].max() for i in range(K)]); row=np.convolve(np.pad(row,3,'wrap'),np.ones(7)/7,'valid'); rr.append((c0,row))
     top_=np.max([r_ for _,r_ in rr],0); obj('band_'+sd,[c_+(u*math.cos(2*math.pi*i/K)+w_*math.sin(2*math.pi*i/K))*(.5*r_[i]+.5*top_[i]+.005) for c_,r_ in rr for i in range(K)],[(j*K+i,j*K+(i+1)%K,(j+1)*K+(i+1)%K,(j+1)*K+i) for j in range(5) for i in range(K)],band)
 me.polygons.foreach_set('use_smooth',[True]*len(me.polygons)); print('triangles',sum(len(f_.vertices)-2 for o in bpy.data.objects if o.type=='MESH' for f_ in o.data.polygons))
 bpy.ops.wm.save_as_mainfile(filepath=out)

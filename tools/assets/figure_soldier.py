@@ -1,4 +1,4 @@
-"""The defender: colors of the uniform, mask with free eyes and one of five faces.
+"""The defenders: mask with free eyes, one of five faces and for each of them his own clothes and gear, see KITS in figure_gear.py.
 
 Usage: python -I figure_soldier.py sol/s.glb <figure.blend> navy hell|mediterran|ostasiatisch|suedasiatisch|schwarz
 Run it in a folder with the models from grab3d.com as sol/s.glb (soldier), sol/man.glb and sol/hiker.glb, see ASSETS.md. Afterwards figure_fit.py.
@@ -9,9 +9,11 @@ import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); import headcloth as hc
+import figure_gear as gear
 src,out,team,look=sys.argv[-4:]
 LOOK=dict(goggles=None,hell=((208,160,136),(92,112,128),0),mediterran=((176,126,94),(84,58,34),0),ostasiatisch=((206,164,130),(46,30,20),1),suedasiatisch=((138,92,62),(44,28,18),0),schwarz=((84,54,38),(32,20,14),2))[look]
 EX,EZ=.0325,1.652
+KIT=gear.KITS[look]
 T=dict(navy=dict(ramp=[(0,(5,7,11)),(.25,(20,26,37)),(.5,(42,53,72)),(1,(120,134,156))],knit=(.012,.013,.016),lens=(.01,.012,.016),band=(.02,.12,.62)),
        tan=dict(ramp=[(0,(18,13,8)),(.25,(74,56,37)),(.5,(142,112,77)),(1,(222,200,164))],knit=(.045,.033,.022),lens=(.09,.035,.008),band=(.75,.12,.015)))[team]
 bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=src)
@@ -26,6 +28,7 @@ bm=bmesh.new(); bm.from_mesh(body.data); bmesh.ops.remove_doubles(bm,verts=bm.ve
 me=body.data; me.materials[0].name='uniform'
 if me.has_custom_normals: 
     bpy.context.view_layer.objects.active=body; bpy.ops.mesh.customdata_custom_splitnormals_clear()
+gi={g.index:g.name for g in body.vertex_groups}; aw=np.array([sum(g.weight for g in v.groups if gi[g.group].endswith(('Arm','Hand'))) for v in me.vertices]); hw=np.array([sum(g.weight for g in v.groups if gi[g.group] in('Head','neck','head_end','headfront')) for v in me.vertices])
 n=len(me.vertices); co=np.empty(n*3,'f'); me.vertices.foreach_get('co',co); co=co.reshape(-1,3)
 img=bpy.data.images['rig_basecolor']; W,H=img.size; px=np.empty(W*H*4,'f'); img.pixels.foreach_get(px); px=px.reshape(H,W,4)
 uv=np.empty(len(me.loops)*2,'f'); me.uv_layers.active.data.foreach_get('uv',uv); uv=uv.reshape(-1,2)
@@ -104,9 +107,23 @@ for f in me.polygons:
     ang=np.arctan2(pos[:,0],-(pos[:,1]-J['Head'][1])); knitmap[y,x]=1; shade[y,x]=1.0
 # colours of the side
 flat=px[:,:,:3]; lum=flat@np.array([.3,.59,.11]); xs=[k for k,_ in T['ramp']]; new=np.stack([np.interp(lum*1.25,xs,[c[i]/255 for _,c in T['ramp']]) for i in range(3)],-1)
+me.calc_loop_triangles(); TV=np.array([t.vertices[:] for t in me.loop_triangles]); TL=np.array([t.loops[:] for t in me.loop_triangles])
+helmet=(co[:,2]>1.5)&(np.hypot(co[:,0],co[:,1]-J['Head'][1])<.19)&(hw>.5)
+at,AT,aT,hT=gear.texels(W,uv,TV,TL,co.astype(float),aw,helmet.astype(float)); gear.dress(KIT,new,lum,at,AT,aT,hT); spot=gear.patch(at,AT,W,(aT>.6)&(AT[:,2]>1.22) if KIT['bare'] else (AT[:,2]>.55)&(AT[:,2]<.95)&(aT<.3))
+bare=np.zeros(n)
+if KIT['bare']:
+    old=set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=os.path.join(os.path.dirname(os.path.abspath(src)),'man.glb')); fresh=[o for o in bpy.data.objects if o not in old]
+    r2=next(o for o in fresh if o.type=='ARMATURE'); r2.animation_data_clear(); MJ={b.name:np.array(r2.matrix_world@b.head_local) for b in r2.data.bones}; mb=next(o for o in fresh if o.name.startswith('char')); mm=mb.data; mm.calc_loop_triangles()
+    mp=np.array([mb.matrix_world@v.co for v in mm.vertices]); mi=next(i for i in bpy.data.images if 'basecolor' in i.name and i.name!=img.name); q=np.empty(mi.size[0]*mi.size[1]*4,'f'); mi.pixels.foreach_get(q); mu=np.empty(len(mm.loops)*2,'f'); mm.uv_layers.active.data.foreach_get('uv',mu)
+    man=dict(points=mp,triangles=np.array([t.vertices[:] for t in mm.loop_triangles]),loops=np.array([t.loops[:] for t in mm.loop_triangles]),uv=mu.reshape(-1,2).astype(float),picture=q.reshape(mi.size[1],mi.size[0],4)[...,:3])
+    for o in fresh: bpy.data.objects.remove(o)
+    p,bare=gear.bare_forearms(p,aw,J,man,MJ); me.vertices.foreach_set('co',p.astype('f').ravel()); me.update()
+    at2,AT2,bT=gear.texels(W,uv,TV,TL,p,bare); s_=bT>.5; skin_at=(at2[0][s_],at2[1][s_]); new[skin_at]=gear.skin_color(AT2[s_],p,J,man,MJ,LOOK[0]); mask_=np.zeros((W,W),bool); mask_[skin_at]=True; skin_at=np.nonzero(gear.close_gaps(new,mask_))
 k=np.array(T['knit'])**(1/2.2); m_=knitmap>0; fm=facemap>0; new[fm]=facecol[fm]; new[m_]=k*shade[m_][:,None]; px[:,:,:3]=new; img.pixels.foreach_set(px.ravel().astype('f')); img.update(); img.pack()
 for name,val in(('rig_normal',(.5,.5,1)),('rig_metallic-rig_roughness',(1,.95,0))):
-    im=bpy.data.images[name]; w2,h2=im.size; q=np.empty(w2*h2*4,'f'); im.pixels.foreach_get(q); q=q.reshape(h2,w2,4); q[m_,:3]=val; im.pixels.foreach_set(q.ravel()); im.update(); im.pack()
+    im=bpy.data.images[name]; w2,h2=im.size; q=np.empty(w2*h2*4,'f'); im.pixels.foreach_get(q); q=q.reshape(h2,w2,4); q[m_,:3]=val
+    if KIT['bare']: q[skin_at[0],skin_at[1],:3]=(.5,.5,1) if name=='rig_normal' else (1,.62,0)
+    im.pixels.foreach_set(q.ravel()); im.update(); im.pack()
 tree=BVHTree.FromObject(body,bpy.context.evaluated_depsgraph_get())
 objs=[]
 def obj(name,v,f,m,smooth=True):
@@ -114,7 +131,7 @@ def obj(name,v,f,m,smooth=True):
     bm=bmesh.new(); bm.from_mesh(d); bmesh.ops.recalc_face_normals(bm,faces=bm.faces); bm.to_mesh(d); bm.free()
     d.polygons.foreach_set('use_smooth',[smooth]*len(d.polygons)); objs.append(o); return o
 # goggles: an outline in angle and height around the head
-cy=float(J['Head'][1])-.01; cz=1.641 if not LOOK else 1.722; AX=1.02; HZ=.031
+cy=float(J['Head'][1])-.01; cz=1.722; AX=1.02; HZ=.031
 def radius(a,z):
     d=Vector((math.sin(a),-math.cos(a),0)); hit=tree.ray_cast(Vector((0,cy,z))+d*.4,-d)[0]; return (hit-Vector((0,cy,z))).length if hit else .09
 base={}
@@ -132,9 +149,9 @@ def P3(a,z,o): r=R(a)+o; return (math.sin(a)*r,cy-math.cos(a)*r,cz+z)
 rubber=mat('goggle_frame',(.012,.012,.013),.55); lens=mat('goggle_lens',T['lens'],.06,.0,1); strap=mat('goggle_strap',tuple(x*1.6 for x in T['knit']),.9); band=mat('team',T['band'],.8)
 prof=[(1.10,-.012),(1.10,.008),(1.03,.017),(.94,.017),(.90,.012),(.90,.0)]
 v=[P3(a*k if abs(k-1)<.2 else a,z*(1+(k-1)*2.2),o) for k,o in prof for a,z in ring]; f=[(j*N+i,j*N+(i+1)%N,(j+1)*N+(i+1)%N,(j+1)*N+i) for j in range(len(prof)-1) for i in range(N)]
-if not LOOK: obj('goggle_frame',v,f,rubber)
+if KIT.get('goggles'): obj('goggle_frame',v,f,rubber)
 v=[P3(a*.93*k,z*.86*k,.012+.004*(1-k*k)) for k in np.linspace(1,.12,8) for a,z in ring]; f=[(j*N+i,j*N+(i+1)%N,(j+1)*N+(i+1)%N,(j+1)*N+i) for j in range(7) for i in range(N)]+[tuple(7*N+i for i in range(N))]
-if not LOOK: obj('goggle_lens',v,f,lens)
+if KIT.get('goggles'): obj('goggle_lens',v,f,lens)
 # strap around helmet, following what is there
 S=64; v=[];
 for i in range(S+1):
@@ -145,18 +162,19 @@ rr=np.array([q[1] for q in v]); rr=np.maximum(rr,np.convolve(np.pad(rr,3,'edge')
 pts=[]
 for (a,_,z0),r in zip(v,rr):
     for dz,dr in((-.0125,0),(.0125,0),(.0125,-.006),(-.0125,-.006)): pts.append((math.sin(a)*(r+dr),cy-math.cos(a)*(r+dr),z0+dz))
-if not LOOK: obj('goggle_strap',pts,[(4*i+k,4*i+(k+1)%4,4*i+4+(k+1)%4,4*i+4+k) for i in range(S) for k in range(4)],strap,False)
+if KIT.get('goggles'): obj('goggle_strap',pts,[(4*i+k,4*i+(k+1)%4,4*i+4+(k+1)%4,4*i+4+k) for i in range(S) for k in range(4)],strap,False)
 # band in the colour of the team on both upper arms
+armtree=BVHTree.FromPolygons([tuple(q_) for q_ in p],[tuple(map(int,t)) for t in TV if aw[t].min()>.35])
 for sd in('Left','Right'):
     A,B=J[sd+'Arm'],J[sd+'ForeArm']; ax=(B-A)/np.linalg.norm(B-A); u=np.cross(ax,[0,1,0]); u/=np.linalg.norm(u); w_=np.cross(ax,u); K=48; rows=[]
     for t in np.linspace(.34,.56,6):
         c=A+(B-A)*t; row=[]
         for i in range(K):
-            d=u*math.cos(2*math.pi*i/K)+w_*math.sin(2*math.pi*i/K); h=tree.ray_cast(Vector(c),Vector(d),.12)
+            d=u*math.cos(2*math.pi*i/K)+w_*math.sin(2*math.pi*i/K); h=armtree.ray_cast(Vector(c),Vector(d),.12)
             last=0; o=Vector(c)
-            while h[0] is not None: last=(h[0]-Vector(c)).length; o=h[0]+Vector(d)*1e-4; h=tree.ray_cast(o,Vector(d),max(.001,.1-last))
+            while h[0] is not None: last=(h[0]-Vector(c)).length; o=h[0]+Vector(d)*1e-4; h=armtree.ray_cast(o,Vector(d),max(.001,.12-last))
             row.append(last or .06)
-        row=np.array(row); row=np.minimum(row,np.median(row)*1.25); row=np.maximum(row,np.convolve(np.pad(row,2,'wrap'),np.ones(5)/5,'valid')); rows.append((c,row))
+        row=np.array(row); row=np.minimum(row,np.median(row)*1.55); row=np.array([row[(i+np.arange(-3,4))%K].max() for i in range(K)]); row=np.convolve(np.pad(row,3,'wrap'),np.ones(7)/7,'valid'); rows.append((c,row))
     top=np.max([r for _,r in rows],0); v=[c+(u*math.cos(2*math.pi*i/K)+w_*math.sin(2*math.pi*i/K))*(.5*r[i]+.5*top[i]+.005) for c,r in rows for i in range(K)]
     obj('band_'+sd,v,[(j*K+i,j*K+(i+1)%K,(j+1)*K+(i+1)%K,(j+1)*K+i) for j in range(5) for i in range(K)],band)
 if LOOK:   # the mask around the eyes is a part of its own, further out it dives below the painted cloth
@@ -179,9 +197,45 @@ if LOOK:   # the mask around the eyes is a part of its own, further out it dives
         a=math.atan2(p[i,0],-(p[i,1]-HY)); j=int(round((a%(2*math.pi))/(2*math.pi)*hc.A))%hc.A; ii=int(round((zs[0]-p[i,2])/(zs[0]-zs[-1])*149)); rr=math.hypot(p[i,0],p[i,1]-HY)
         if abs(a)<.85 and 1.0<=el[ii,j] and p[i,2]>OZ-.09 and rr>q[ii,j]-.0022: p[i,:2]=[math.sin(a)*(q[ii,j]-.0022),HY-math.cos(a)*(q[ii,j]-.0022)]
     me.vertices.foreach_set('co',p.astype('f').ravel()); me.update()
+# ---- what only this one wears
+hard=mat('shell',(.013,.014,.017),.5); glass=mat('lens',(.02,.05,.055),.08); web=mat('web',tuple((v/255)**2.2*.8 for v in KIT['colors'][2]),.85)
+G=gear.Gear(me.materials[0],spot,float(J['Head'][1]),EZ); gone=np.zeros(n,bool)
+if KIT['plates']<1:   # flatter pouches in front
+    f_=(aw<.3)&(np.abs(p[:,0])<.145)&(p[:,2]>1.0)&(p[:,2]<1.27)&(p[:,1]<-.165); fade=np.clip((.145-np.abs(p[:,0]))/.03,0,1)*np.clip((p[:,2]-1.0)/.03,0,1)*np.clip((1.27-p[:,2])/.02,0,1); p[f_,1]+=((-.165-p[:,1])*(1-KIT['plates'])*fade)[f_]
+if KIT.get('pack'):
+    f_=(aw<.3)&(np.abs(p[:,0])<.2)&(p[:,2]>1.02)&(p[:,2]<1.47)&(p[:,1]>.115); p[f_,1]=.115+(p[f_,1]-.115)*.35
+me.vertices.foreach_set('co',p.astype('f').ravel()); me.update(); tree=BVHTree.FromPolygons([tuple(q_) for q_ in p],[tuple(map(int,t)) for t in TV])
+if KIT['head']!='helmet':
+    okv=mask|opening; face_=BVHTree.FromPolygons([tuple(q_) for q_ in p],[tuple(map(int,t)) for t in TV if okv[t].all()]); nk=(p[:,2]<1.60)&(np.hypot(p[:,0],p[:,1]-J['neck'][1])<.105)&(p[:,2]>1.45); neck_=BVHTree.FromPolygons([tuple(q_) for q_ in p],[tuple(map(int,t)) for t in TV if nk[t].all()])
+    for o in [o for o in objs if o.name.startswith(('mask','hem'))]: objs.remove(o); bpy.data.objects.remove(o)
+    kn=hc.material('knit',tuple(255*(k_**(1/2.2)) for k_ in T['knit']),True); G.skull(face_,neck_,kn)
+    gone=helmet&~(okv&(p[:,1]<J['Head'][1]-.03))&(p[:,2]>1.555)
+    gone|=(np.abs(p[:,0])<.075)&(hw>.4)&~okv&(p[:,2]>1.525)&(p[:,2]<1.6)&(p[:,1]<J['Head'][1]-.04)
+    gone|=(np.abs(p[:,0])<.09)&(hw>.4)&(p[:,2]>1.515)&(p[:,2]<1.575)&(p[:,1]<J['Head'][1]-.02)
+    hat=KIT['hat']; hatmat=G.cloth
+    if hat!='light':
+        hatmat=hc.material('cap',hat)
+    if KIT['head']=='cap': G.cap(hatmat,web); top_=.016
+    elif KIT['head']=='boonie': G.boonie(hatmat,web); top_=.02
+    else: G.beanie(hc.material('scarf',hat,True)); top_=.018
+    if KIT.get('headset'): G.headset(hard,top_)
+elif KIT.get('night'): G.night_vision(tree,hard,glass)
+if KIT.get('pack'): G.pack(tree,G.cloth,web)
+if KIT['bare']:   # the sleeve is rolled up below the elbow
+    for sd in('Left','Right'):
+        a_,b_=J[sd+'ForeArm'],J[sd+'Hand']; F=gear.axes(a_,b_)
+        for t,r_,add in((.046,.0085,.0),(.060,.0095,.001),(.073,.0075,-.002)):
+            c_=a_+F[0]*t; ring=[]
+            for i in range(40):
+                w=2*math.pi*i/40; d=F[1]*math.cos(w)+F[2]*math.sin(w); h=armtree.ray_cast(Vector(c_+d*.1),Vector(-d),.1)[0]; ring.append((np.linalg.norm(np.array(h)-c_) if h else .05,d))
+            rr=np.array([q_[0] for q_ in ring]); rr=np.minimum(rr,np.median(rr)*1.2); rr=np.convolve(np.pad(rr,4,'wrap'),np.ones(9)/9,'valid'); G.tube('cuff',[c_+d*(x+add+.0012*math.sin(5*i)) for i,(x,(_,d)) in enumerate(zip(rr,ring))],r_,G.cloth,True)
+objs+=G.made
 g_=body.vertex_groups.new(name='free'); g_.add([int(i) for i in np.nonzero(~(mask|(near>0)))[0]],1,'REPLACE')
 d=body.modifiers.new('d','DECIMATE'); d.vertex_group='free'; d.ratio=44000/len(me.polygons)
-bpy.context.view_layer.objects.active=body; body.select_set(True); bpy.ops.object.modifier_apply(modifier='d'); print('triangles',len(body.data.polygons)+sum(len(f.vertices)-2 for o in objs for f in o.data.polygons))
+bpy.context.view_layer.objects.active=body; body.select_set(True)
+if gone.any():
+    bm=bmesh.new(); bm.from_mesh(me); bm.verts.ensure_lookup_table(); bmesh.ops.delete(bm,geom=[bm.verts[int(i)] for i in np.nonzero(gone)[0]],context='VERTS'); bm.to_mesh(me); bm.free()
+bpy.ops.object.modifier_apply(modifier='d'); print('triangles',len(body.data.polygons)+sum(len(f.vertices)-2 for o in objs for f in o.data.polygons))
 bpy.data.objects.remove(rig)
 body.data.polygons.foreach_set('use_smooth',[True]*len(body.data.polygons))
 bpy.ops.wm.save_as_mainfile(filepath=out)

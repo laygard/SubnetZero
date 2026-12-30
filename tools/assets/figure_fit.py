@@ -14,7 +14,7 @@ from character import *  # noqa: E402,F403
 from human import SIDES, Human, smooth  # noqa: E402
 from scipy.spatial import cKDTree  # noqa: E402
 
-BODY, SOFT = 33000, {"headgear": 5200, "bib": 1300, "bibhem": 700, "hem": 700, "mask": 2600, "scarf": 6000, "scarf_edge": 900, "vest": 6500}
+BODY, SOFT = 33000, {"headgear": 5200, "bib": 1300, "bibhem": 700, "hem": 700, "mask": 2600, "scarf": 6000, "scarf_edge": 900, "vest": 6500, "headtop": 1500, "goggle_cap": 1800, "goggle_hat": 2200, "goggle_brim": 1500, "goggle_strap": 600, "goggle_frame": 700, "goggle_lens": 300, "strap_pack": 2000, "strap_lid": 900, "strap_pocket": 900, "strap_side": 400, "cuff": 500, "goggle_seam": 260, "goggle_cup": 350, "goggle_tube": 300, "goggle_bow": 200, "goggle_boom": 120, "goggle_ribbon": 400}
 SIDE = {"_l": "Left", "_r": "Right"}
 
 
@@ -195,6 +195,8 @@ def covered(body, items, human):
     for i in np.nonzero((np.linalg.norm(points - middle, axis=1) < 0.2) & (points[:, 2] > human.bones["neck"][1][2] + 0.02))[0]:
         core = Vector((middle[0], middle[1], min(max(points[i, 2], middle[2] - 0.12), middle[2] + 0.03)))
         out = (Vector(points[i]) - core).normalized()
+        if "hiker" in sys.argv[2] and points[i, 1] < middle[1] - 0.02 and points[i, 2] < middle[2] + 0.06:
+            continue  # the hood of the jacket behind the neck
         hidden[i] = shell.ray_cast(Vector(points[i]) - out * 0.006, out, 0.05)[0] is not None
     # A border stays, so that no gap opens around the eyes.
     edges = array(body.data.edges, "vertices", 2, "i")
@@ -215,7 +217,7 @@ def base_color(material):
     return tuple(entry.default_value)[:3]
 
 
-def cut_arm(item, start, end, at, front):
+def cut_arm(item, start, end, at, front, inner=0.0):
     """A clean edge across the forearm. front: whether the part towards the hand goes."""
     way = (end - start) / np.linalg.norm(end - start)
     place = start + way * at
@@ -224,6 +226,17 @@ def cut_arm(item, start, end, at, front):
     near = [face for face in bm.faces if (face.calc_center_median() - Vector(place)).length < 0.3 and face.calc_center_median().x * end[0] > 0 and abs(face.calc_center_median().x) > 0.3]
     parts = [*near, *{edge for face in near for edge in face.edges}, *{point for face in near for point in face.verts}]
     bmesh.ops.bisect_plane(bm, geom=parts, plane_co=place, plane_no=way, clear_outer=front, clear_inner=not front)
+    if inner:
+        # The end of a wide sleeve is folded in towards the glove, otherwise one looks into a black hole.
+        for back, share in ((0.002, 0.6), (0.012, 1.0)):
+            rim = [edge for edge in bm.edges if edge.is_boundary and all((point.co - Vector(place)).length < 0.12 and abs((point.co - Vector(place)).dot(Vector(way))) < 0.012 for point in edge.verts)]
+            made = [point for point in bmesh.ops.extrude_edge_only(bm, edges=rim)["geom"] if isinstance(point, bmesh.types.BMVert)]
+            for point in made:
+                height = (point.co - Vector(place)).dot(Vector(way))
+                core = Vector(place) + Vector(way) * height
+                out = point.co - core
+                size = max(out.length, 1e-6)
+                point.co = core - Vector(way) * back + out * ((size + (min(inner, size) - size) * share) / size)
     bm.to_mesh(item.data)
     bm.free()
 
@@ -271,7 +284,7 @@ def fit(source, hands):
             far, near = tree.query(points, 12)
             near_share = 1 / (far + 0.004)
             mine = np.einsum("ij,ijk->ik", near_share / near_share.sum(1, keepdims=True), weights[near])
-            if item.name.startswith(("headgear", "hem", "mask", "goggle")):
+            if item.name.startswith(("headgear", "headtop", "hem", "mask", "goggle")):
                 # A mask turns with the head, only its lower end stays at the neck.
                 high = smooth(points[:, 2], joints["neck"][2] + 0.0, joints["neck"][2] + 0.07)[:, None]
                 only = np.zeros(len(names))
@@ -311,7 +324,7 @@ def fit(source, hands):
         _, start, end = human.bones["lower_arm" + tail]
         long = np.linalg.norm(end - start)
         t = (points - start) @ (end - start) / long
-        away |= (t > long + (0.004 if "--bare-arms" in sys.argv else -0.012)) & (weights[:, [i for i, name in enumerate(names) if name in (side + "Hand", side + "ForeArm")]].sum(1) > 0.5)
+        away |= (t > long + 0.004) & (weights[:, [i for i, name in enumerate(names) if name in (side + "Hand", side + "ForeArm")]].sum(1) > 0.5)
         # The last centimetres of the sleeve lie around the glove.
         hold = human.points[human.weights[:, human.names.index("lower_arm" + tail)] + human.weights[:, human.names.index("lower_arm_twist" + tail)] > 0.3]
         around = np.linalg.norm(hold - start - np.outer((hold - start) @ (end - start) / long, (end - start) / long), axis=1)
@@ -356,7 +369,18 @@ def fit(source, hands):
         _, start, end = human.bones["lower_arm" + tail]
         long = np.linalg.norm(end - start)
         bare = "--bare-arms" in sys.argv
-        cut_arm(body, start, end, long + (0.0 if bare else -0.016), True)
+        if not bare:
+            # The sleeve gets narrow at the wrist, a wide one gapes as soon as the hand bends.
+            points = array(body.data.vertices, "co")
+            way = (end - start) / long
+            along = (points - start) @ way
+            out = points - start - along[:, None] * way
+            size = np.linalg.norm(out, axis=1)
+            limit = 0.0355 + np.maximum(long - 0.012 - along, 0) * 0.25
+            mine = (points[:, 0] * end[0] > 0) & (along > long - 0.07) & (along < long + 0.03) & (size < 0.09) & (size > limit)
+            points[mine] = (start + along[:, None] * way + out * (limit / np.maximum(size, 1e-6))[:, None])[mine]
+            body.data.vertices.foreach_set("co", points.astype("f").ravel())
+        cut_arm(body, start, end, long + (0.0 if bare else -0.012), True, 0.0 if bare else 0.022)
         if bare:
             cut_arm(gloves, start, end, long - 0.022, False)
     sleeves = forearms(body)
@@ -470,14 +494,33 @@ def plain(name, color, rough, knit=False):
     return material
 
 
-def finish(items):
+def show_skin(body, items, middle):
+    """Face and bare arms get a material of their own, otherwise a skin for the clothes would paint them as well."""
+    names, weights = groups(body)
+    faces = body.data.polygons
+    middles = array(faces, "center")
+    corners = np.array([face.vertices[0] for face in faces])
+    share = lambda starts: weights[:, [i for i, name in enumerate(names) if name.startswith(starts)]].sum(1)[corners]  # noqa: E731
+    skin = (np.abs(middles[:, 2] - 1.652) < 0.026) & (np.abs(middles[:, 0]) < 0.066) & (share(("head",)) > 0.5) & (middles[:, 1] > middle + 0.04)
+    if any(item.name.startswith("scarf") for item in items):
+        skin |= share(("head",)) > 0.5
+    if "--bare-arms" in sys.argv:
+        skin |= share(("lower_arm", "hand")) > (0.9 if any(item.name.startswith("cuff") for item in items) else 0.3)
+    material = body.data.materials[0].copy()
+    material.name = "skin_"
+    body.data.materials.append(material)
+    faces.foreach_set("material_index", np.where(skin, len(body.data.materials) - 1, 0).astype("i"))
+
+
+def finish(items, middle):
     """Materials the game can read, one layer of picture places, one mesh."""
     made = {}
     for item in items:
         item.data.polygons.foreach_set("use_smooth", np.ones(len(item.data.polygons), bool))
         for slot in item.material_slots:
             name = slot.material.name.split(".")[0]
-            if name in ("knit", "mask", "scarf", "web", "team"):
+            name = {"goggle_frame": "shell", "goggle_lens": "lens", "goggle_strap": "web"}.get(name, name)
+            if item.name != "gloves" and name in ("knit", "mask", "scarf", "web", "team", "shell", "lens", "cap"):
                 if name not in made:
                     old = slot.material.node_tree.nodes["Principled BSDF"].inputs
                     made[name] = plain(name + "_", base_color(slot.material), old["Roughness"].default_value, name in ("knit", "mask", "scarf"))
@@ -495,7 +538,14 @@ def finish(items):
             item.data.uv_layers[0].data.foreach_set("uv", (uv * 11).astype("f").ravel())
         while len(layers) > 1:
             layers.remove(layers[1])
+    for item in items:
+        used = {face.material_index for face in item.data.polygons}
+        for i in reversed(range(len(item.material_slots))):
+            if i not in used:
+                item.data.materials.pop(index=i)
+    show_skin(next(item for item in items if item.name == "char1"), items, middle)
     body = join(items)
+    tidy(body)
     body.name = "body"
     for slot in body.material_slots:
         slot.material.name = slot.material.name.rstrip("_")
@@ -508,7 +558,10 @@ def main():
     bpy.ops.wm.open_mainfile(filepath=figure)
     human, items, sleeves = fit(source, os.path.abspath(option("--hands")))
     print({item.name: triangles(item) for item in items})
-    body = finish(items)
+    middle = human.bones["head"][1][1]
+    if "--bare-arms" in sys.argv:
+        show_skin(sleeves, items, middle)
+    body = finish(items, middle)
     shrink()
     print("body", triangles(body), "triangles", [slot.material.name for slot in body.material_slots])
     skeleton = motion.Body(human)
@@ -529,7 +582,7 @@ def main():
     bpy.ops.object.select_all(action="DESELECT")
     rig.select_set(True)
     body.select_set(True)
-    export(target, use_selection=True, export_animation_mode="NLA_TRACKS", export_force_sampling=True, export_optimize_animation_size=True, export_def_bones=False)
+    export(target, use_selection=True, export_image_quality=96, export_animation_mode="NLA_TRACKS", export_force_sampling=True, export_optimize_animation_size=True, export_def_bones=False)
     print(round(os.path.getsize(target) / 1e6, 2), "MB")
 
 
