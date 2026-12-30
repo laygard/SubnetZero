@@ -301,9 +301,10 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
             }
 
             (System.Numerics.Vector3[] points, int[] order) = TrianglesOf(arrays, mesh, model);
+            StepKind? steps = content.StepsOf(name);
             for (int i = 0; i + 2 < order.Length; i += 3)
             {
-                result.Add(points[order[i]], points[order[i + 1]], points[order[i + 2]], kind);
+                result.Add(points[order[i]], points[order[i + 1]], points[order[i + 2]], kind, steps);
             }
         });
         return result;
