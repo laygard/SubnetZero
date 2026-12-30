@@ -33,6 +33,7 @@ public sealed partial class GameSession : Node3D
         (KeyIds.Crouch, InputButtons.Crouch),
         (KeyIds.Walk, InputButtons.Walk),
         (KeyIds.Fire, InputButtons.Fire),
+        (KeyIds.ThrowGrenade, InputButtons.ThrowGrenade),
         (KeyIds.Aim, InputButtons.Zoom),
         (KeyIds.Reload, InputButtons.Reload),
         (KeyIds.Use, InputButtons.Use),
@@ -250,7 +251,10 @@ public sealed partial class GameSession : Node3D
                 SelectSlot(m_PreviousSlot);
                 break;
             // Remember short presses, so nothing is lost between two ticks. The wheel only knows short ones.
-            case KeyIds.Fire or KeyIds.Jump or KeyIds.FireMode or KeyIds.Shield:
+            case KeyIds.ThrowGrenade when WeaponHandling.GrenadeToThrow(m_Client.State) == 0:
+                m_Hud.ShowNotice(Loca.Text("game.no_grenade"));
+                break;
+            case KeyIds.ThrowGrenade or KeyIds.Fire or KeyIds.Jump or KeyIds.FireMode or KeyIds.Shield:
             case not null when wheel:
                 m_Tapped |= m_Keys.FirstOrDefault(entry => entry.Id == id).Button;
                 break;
@@ -295,6 +299,7 @@ public sealed partial class GameSession : Node3D
             m_Assets.CreateModel(weapon.Model)?.QueueFree();
         }
 
+        m_Client.WishGrenades([.. WishedGrenades()]);
         UpdateLook();
         SendKillCamWish();
     }
@@ -594,6 +599,19 @@ public sealed partial class GameSession : Node3D
         m_ChoiceCheckLeft = 0.5;
     }
 
+    /// <summary>Numbers of the wanted grenades. Kinds from mods that are not active here are left out.</summary>
+    public IEnumerable<byte> WishedGrenades() =>
+        m_Settings.Grenades.Where(id => m_Client.Weapons.All.Any(weapon => weapon.Id == id && weapon.IsGrenade)).Select(m_Client.Weapons.NumberOf);
+
+    /// <summary>One more of a kind at the start of a life, instead of the one chosen first.</summary>
+    public void WishGrenade(Weapon weapon)
+    {
+        GrenadeSet.Wish(m_Settings.Grenades, weapon.Id, weapon.Magazine);
+        m_Client.WishGrenades([.. WishedGrenades()]);
+        m_ChosenWeapon = m_Client.Weapons.NumberOf(weapon.Id);
+        m_ChoiceCheckLeft = 0.5;
+    }
+
     private void CheckWeaponChoice(double delta)
     {
         if (m_ChoiceCheckLeft <= 0 || (m_ChoiceCheckLeft -= delta) > 0)
@@ -607,7 +625,7 @@ public sealed partial class GameSession : Node3D
             1 => m_Client.State.Primary.Weapon,
             2 => m_Client.State.Secondary.Weapon,
             3 => m_Client.State.Melee.Weapon,
-            _ => m_ChosenWeapon,
+            _ => Enumerable.Range(WeaponHandling.FirstGrenadeSlot, WeaponHandling.LastSlot - WeaponHandling.FirstGrenadeSlot + 1).Any(slot => m_Client.State.SlotAt(slot).Weapon == m_ChosenWeapon) ? m_ChosenWeapon : WeaponSlot.NoWeapon,
         };
         if (held != m_ChosenWeapon)
         {
@@ -641,9 +659,15 @@ public sealed partial class GameSession : Node3D
         SelectSlot((byte)slot);
     }
 
-    /// <summary>The same key goes through all grenades that are carried.</summary>
+    /// <summary>First the one chosen last, then the same key goes through all grenades that are carried.</summary>
     private void SelectGrenade()
     {
+        if (ActiveSlot < WeaponHandling.FirstGrenadeSlot)
+        {
+            SelectSlot((byte)Math.Max(1, WeaponHandling.GrenadeToThrow(m_Client.State)));
+            return;
+        }
+
         int count = WeaponHandling.LastSlot - WeaponHandling.FirstGrenadeSlot + 1;
         int start = ActiveSlot >= WeaponHandling.FirstGrenadeSlot ? ActiveSlot - WeaponHandling.FirstGrenadeSlot : -1;
         for (int i = 1; i <= count; i++)

@@ -24,6 +24,10 @@ public sealed partial class Main
                     items.Add(new MenuItem(Loca.Text("shop.grenades"), HasMenuEntries(WeaponClass.Grenade) ? () => ShowWeaponClass("shop.grenades", WeaponClass.Grenade) : null));
                     items.Add(new MenuItem(Loca.Text("shop.equipment"), ShowEquipment));
                 }
+                else if (m_Session!.Client.StartGrenades > 0)
+                {
+                    items.Add(new MenuItem(Loca.Text("shop.grenades"), () => ShowWeaponClass("shop.grenades", WeaponClass.Grenade)));
+                }
 
                 return items;
             },
@@ -42,6 +46,10 @@ public sealed partial class Main
             columns.Add(new MenuColumn(Loca.Text("shop.grenades"), BuildClass(WeaponClass.Grenade)));
             columns.Add(new MenuColumn(Loca.Text("shop.equipment"), BuildEquipment()));
         }
+        else if (m_Session!.Client.StartGrenades > 0)
+        {
+            columns.Add(new MenuColumn(Loca.Text("shop.grenades"), BuildClass(WeaponClass.Grenade)));
+        }
 
         return new MenuGridContent(columns, selected, Loca.Text("loadouts.title"), BuildLoadoutTiles(), LoadoutKeys);
     }
@@ -54,7 +62,7 @@ public sealed partial class Main
                 () => Mode.Shop ? Loca.Text("shop.class_title", Loca.Text(titleKey).ToUpper(), Loca.Number(m_Session!.Client.Own.Money)) : Loca.Text(titleKey).ToUpper(),
                 () => BuildClass(weaponClass),
                 ShowWeaponMenu,
-                Note: () => Loca.Text("shop.grid_note")) { Grid = () => BuildShopGrid(column) },
+                Note: () => weaponClass == WeaponClass.Grenade && !Mode.Shop ? Loca.Text("grenades.note", m_Session!.Client.StartGrenades) : Loca.Text("shop.grid_note")) { Grid = () => BuildShopGrid(column) },
             sideMenu: true, mouse: true);
     }
 
@@ -226,6 +234,20 @@ public sealed partial class Main
         {
             string? problem = ShopAdvice.Problem(weapon, client.Weapons, client.State, client.Own, client.BannedWeapons, ModeText.IsOfOtherSide(weapon, client));
             return weapon.Price > 0 ? PricedItem(weapon.Id, name, weapon.Price, problem, PreviewOf(weapon)) : new MenuItem(name, null, PreviewOf(weapon));
+        }
+
+        if (weapon.IsGrenade)
+        {
+            // The menu stays open, because most people want more than one.
+            int count = GrenadeSet.Choose(m_Session.WishedGrenades(), client.StartGrenades, client.Weapons, client.BannedWeapons).Count(other => other == number);
+            return new MenuItem(count > 0 ? Loca.Text("grenades.count", name, count) : name, () =>
+            {
+                m_Session.WishGrenade(weapon);
+                m_Settings.Save();
+            }, PreviewOf(weapon))
+            {
+                Tile = new MenuTile(name, count > 0 ? $"{count}x" : "", count > 0 ? TileState.Chosen : TileState.Ready, IconOf(weapon.Id)),
+            };
         }
 
         bool chosen = client.State.Primary.Weapon == number || client.State.Secondary.Weapon == number || client.State.Melee.Weapon == number;

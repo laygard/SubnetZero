@@ -112,6 +112,12 @@ public sealed partial class Main
                 m_Session.ChooseWeapon(client.Weapons.NumberOf(weapon.Id));
             }
 
+            // The first one of the list matters most, and the last wish is the most important one.
+            foreach (Weapon grenade in Enumerable.Reverse(loadout).Select(id => client.Weapons.All.FirstOrDefault(weapon => weapon.Id == id)).OfType<Weapon>().Where(weapon => weapon.IsGrenade && client.StartGrenades > 0))
+            {
+                m_Session.WishGrenade(grenade);
+            }
+
             m_Settings.Save();
             return;
         }

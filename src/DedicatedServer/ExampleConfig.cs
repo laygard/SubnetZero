@@ -37,7 +37,7 @@ internal static class ExampleConfig
         [
             (nameof(GameSettings.Bots), "Not more than maxPlayers."),
             (nameof(GameSettings.BotsFillUp), "true: \"bots\" counts players and bots together, a bot leaves for everybody who joins."),
-            (nameof(GameSettings.BotSkill), "0 easy, 1 medium, 2 hard, 3 mixed, 4 hardcore."),
+            (nameof(GameSettings.BotSkill), "0 easy, 1 medium, 2 hard, 3 mixed, 4 hardcore, 5 noob (even weaker than easy)."),
         ]),
         ("Match",
         [
@@ -48,6 +48,7 @@ internal static class ExampleConfig
             (nameof(GameSettings.RespawnSeconds), ""),
             (nameof(GameSettings.SpawnProtectionSeconds), ""),
             (nameof(GameSettings.FriendlyFire), "Whether players can hurt their own team."),
+            (nameof(GameSettings.Grenades), "How many everybody has at the start of a life where weapons are free. 0 for none at all, also not in shops."),
             (nameof(GameSettings.FallDamage), "Factor for long falls, 0 for none."),
             (nameof(GameSettings.Traps), "How many surprises lie around, such as mines and presents. 0 for none."),
             (nameof(GameSettings.PowerUps), "How many power-ups and curses float over the map. 0 for none."),

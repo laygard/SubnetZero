@@ -455,7 +455,7 @@ public sealed partial class GameServer : IDisposable
         }
 
         // Compared with the last choice and not with the hands, because a script may have given something else.
-        bool wantsOther = m_Mode.FreeWeapons && session.Equipped != (session.WantedPrimary, session.WantedSecondary, session.WantedMelee);
+        bool wantsOther = m_Mode.FreeWeapons && session.Equipped != (session.WantedPrimary, session.WantedSecondary, session.WantedMelee, session.WantedGrenades);
         if (wantsOther && session.Alive && !session.HasFired && Tick - session.SpawnTick < LoadoutChangeSeconds * Settings.TickRate)
         {
             Equip(session);
@@ -713,13 +713,14 @@ public sealed partial class GameServer : IDisposable
 
     private void Equip(Session session)
     {
-        session.Equipped = (session.WantedPrimary, session.WantedSecondary, session.WantedMelee);
+        session.Equipped = (session.WantedPrimary, session.WantedSecondary, session.WantedMelee, session.WantedGrenades);
         session.Armor = 0;
         session.Helmet = false;
         session.Items.Clear();
         if (m_Mode.FreeWeapons)
         {
             WeaponHandling.Equip(ref session.State, m_Weapons, Allowed(session.WantedPrimary, 1), Allowed(session.WantedSecondary, 2), Allowed(session.WantedMelee, 3));
+            FillGrenades(session);
             RemoveBanned(session);
             return;
         }
@@ -731,6 +732,20 @@ public sealed partial class GameServer : IDisposable
         }
 
         RemoveBanned(session);
+    }
+
+    /// <summary>What is missing from the set of a life, or everything at its start.</summary>
+    private void FillGrenades(Session session)
+    {
+        foreach (IGrouping<byte, byte> kind in GrenadeSet.Choose(session.WantedGrenades, StartGrenades, m_Weapons, m_Banned).GroupBy(number => number))
+        {
+            int carried = Enumerable.Range(WeaponHandling.FirstGrenadeSlot, WeaponHandling.LastSlot - WeaponHandling.FirstGrenadeSlot + 1)
+                .Select(slot => session.State.SlotAt(slot)).Where(content => content.Weapon == kind.Key).Sum(content => content.Magazine);
+            for (int i = carried; i < kind.Count(); i++)
+            {
+                WeaponHandling.Give(ref session.State, m_Weapons, kind.Key);
+            }
+        }
     }
 
     private void Spawn(Session session)
@@ -1055,7 +1070,10 @@ public sealed partial class GameServer : IDisposable
         public byte WantedPrimary = byte.MaxValue;
         public byte WantedSecondary = byte.MaxValue;
         public byte WantedMelee = byte.MaxValue;
-        public (byte Primary, byte Secondary, byte Melee) Equipped;
+
+        /// <summary>Always replaced as a whole, never changed.</summary>
+        public byte[] WantedGrenades = [];
+        public (byte Primary, byte Secondary, byte Melee, byte[]? Grenades) Equipped;
         public byte WantedTeam;
         public bool MovedByHost;
         public ushort HeldActions;
@@ -1260,7 +1278,11 @@ public sealed partial class GameServer : IDisposable
 
         public void ResetInventory() => server.Equip(this);
 
-        public void Refill() => WeaponHandling.Refill(ref State, server.m_Weapons);
+        public void Refill()
+        {
+            WeaponHandling.Refill(ref State, server.m_Weapons);
+            server.FillGrenades(this);
+        }
 
         public void Relocate()
         {

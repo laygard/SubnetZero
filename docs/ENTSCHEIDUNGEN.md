@@ -30,6 +30,9 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Thema | Entscheidung | Grund |
 |---|---|---|
 | Stärke der Bots | Wirkt sofort und nicht erst in der nächsten Runde | Vorher behielten Bots im laufenden Spiel ihre alte Stärke. |
+| Granaten überall | Freie Waffenwahl: drei je Leben, einstellbar. Shop: kaufen. TTT: Rauch, Blend und Täuschung liegen herum. Nicht in Prop Hunt und Gun Game | Wunsch des Besitzers. Im TTT bleibt die tödliche Granate der Vorteil der Verräter. |
+| Granate mit einer Taste | `G`, Fallenlassen liegt auf `J` | `J` ist frei und liegt auf jeder Tastatur gleich. Weit genug weg, um die Waffe nicht aus Versehen zu verlieren. |
+| Schwächste Bots | „Pillermann“ hat intern die 5 | 0 bis 4 stehen schon in Einstellungen und Serverdateien und behalten ihre Bedeutung. |
 | Hardcore-Bots | Eigene Stufe, nicht Teil von „gemischt“ | Sie zielen meist auf den Kopf. Das soll niemand zufällig bekommen. |
 | Nur Kopftreffer | Gilt nur für Kugeln | Messer, Granaten und Geschosse bleiben sinnvoll. |
 | Taktisches Nachladen | Regel, normal aus. Patronen im weggeworfenen Magazin sind weg, leer dauert das Laden 12 % länger | Gilt nur für Magazine und Gurte. Ein letztes Magazin mit weniger Patronen als in der Waffe bleibt in der Tasche. |

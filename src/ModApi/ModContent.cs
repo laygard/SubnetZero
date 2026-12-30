@@ -97,6 +97,16 @@ public sealed record GameModeInfo
     /// <summary>False if the script lays down bodies of its own. Otherwise fallen players stay on the ground for a while, only as decoration.</summary>
     public bool Corpses { get; init; } = true;
 
+    /// <summary>Whether there are grenades. Without an answer they exist where weapons are bought or chosen freely.</summary>
+    public bool? Grenades { get; init; }
+
+    [JsonIgnore]
+    public bool HasGrenades => Grenades ?? (Shop || FreeWeapons || LetsHostChooseShop);
+
+    /// <summary>Whether everybody has some at the start of a life, as many as the rule "grenades" says.</summary>
+    [JsonIgnore]
+    public bool StartsWithGrenades => FreeWeapons && !Shop && HasGrenades;
+
     /// <summary>Weapons everybody starts with, if they are not chosen freely.</summary>
     public IReadOnlyList<string> StartWeapons { get; init; } = [];
 

@@ -332,8 +332,11 @@ internal static class SpecialWeaponTests
 
     private static void Throw(TestMatch match, TestPlayer player, string id, float pitch, double release = 0.1)
     {
-        Check.That(((IScriptWorld)match.Server).Players[0].Give(id), $"got {id}");
-        player.Slot = 4;
+        // Nothing happens if this kind belongs to the start of a life anyway.
+        ((IScriptWorld)match.Server).Players[0].Give(id);
+        match.Run(0.2);
+        // Some others are in the pockets from the start.
+        player.Slot = (byte)Enumerable.Range(WeaponHandling.FirstGrenadeSlot, 4).First(slot => player.Client.State.SlotAt(slot).Weapon == player.Client.Weapons.NumberOf(id));
         match.Run(0.6);
         player.Slot = 0;
         player.Pitch = pitch;

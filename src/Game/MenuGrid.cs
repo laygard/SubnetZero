@@ -37,7 +37,10 @@ public sealed partial class MenuGrid : PanelContainer
 {
     public const float TileWidth = 140;
     private const float MostTileHeight = 76;
-    private const float HeightForTiles = 620;
+
+    /// <summary>Smaller tiles have the picture beside the name.</summary>
+    private const float TallTile = 56;
+    private const float LeastTileHeight = 24;
     private const int Gap = 6;
 
     private readonly VBoxContainer m_Column = new() { MouseFilter = MouseFilterEnum.Ignore };
@@ -84,7 +87,7 @@ public sealed partial class MenuGrid : PanelContainer
         columns.AddThemeConstantOverride("separation", Gap);
         m_Column.AddChild(columns);
         int most = Math.Max(1, content.Columns.Max(column => column.Items.Count));
-        float height = Mathf.Min(MostTileHeight, (HeightForTiles / most) - Gap);
+        var classTiles = new List<GridTile>();
         for (int i = 0; i < content.Columns.Count; i++)
         {
             MenuColumn column = content.Columns[i];
@@ -96,7 +99,7 @@ public sealed partial class MenuGrid : PanelContainer
             for (int row = 0; row < column.Items.Count; row++)
             {
                 string key = selected && row < 9 ? $"{row + 1}" : "";
-                AddTile(list, column.Items[row], key, new Vector2(TileWidth, height), content.Selected != 0 && !selected, selected && marked == row + 1);
+                classTiles.Add(AddTile(list, column.Items[row], key, new Vector2(TileWidth, 0), content.Selected != 0 && !selected, selected && marked == row + 1));
             }
         }
 
@@ -118,19 +121,28 @@ public sealed partial class MenuGrid : PanelContainer
         if (note.Length > 0)
         {
             Label text = HudTheme.CreateLabel(18, HudTheme.Dim);
-            text.Text = note;
+            // Made for a narrow list. Here is more room to the side than below.
+            text.Text = note.Replace("\n\n", "   ").Replace('\n', ' ');
+            text.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            float width = (content.Columns.Count * (TileWidth + Gap)) - Gap;
+            text.CustomMinimumSize = new Vector2(width, HudTheme.Font.GetMultilineStringSize(text.Text, HorizontalAlignment.Left, width, 18).Y);
             m_Column.AddChild(text);
         }
 
+        // The tiles share what is left above the display of the health, which has to stay visible.
+        float free = GetViewportRect().Size.Y - Position.Y - HudVitals.Reserved - GetCombinedMinimumSize().Y;
+        float height = Mathf.Clamp(Mathf.Floor(free / most), LeastTileHeight, MostTileHeight);
+        classTiles.ForEach(tile => tile.CustomMinimumSize = new Vector2(TileWidth, height));
         ResetSize();
     }
 
-    private void AddTile(Container parent, MenuItem item, string key, Vector2 size, bool faded, bool marked)
+    private GridTile AddTile(Container parent, MenuItem item, string key, Vector2 size, bool faded, bool marked)
     {
         var tile = new GridTile(item, key, marked) { CustomMinimumSize = size, Modulate = new Color(1, 1, 1, faded ? 0.55f : 1) };
         tile.MouseEntered += () => Pointed?.Invoke(item);
         tile.Pressed += () => Chosen?.Invoke(item);
         parent.AddChild(tile);
+        return tile;
     }
 
     private void Empty()
@@ -207,6 +219,15 @@ public sealed partial class MenuGrid : PanelContainer
 
             if (tile.Icon?.Invoke() is Texture2D icon)
             {
+                if (Size.Y < TallTile)
+                {
+                    float left = key.Length > 0 ? 22 : 7;
+                    HudTheme.DrawFitted(this, icon, new Rect2(left, 3, (Size.X * 0.55f) - left, Size.Y - 22), picture);
+                    DrawFittedText(this, tile.Detail, new Vector2(Size.X * 0.57f, 16), (Size.X * 0.43f) - 6, 14, detail, HorizontalAlignment.Right);
+                    DrawFittedText(this, tile.Name, new Vector2(7, Size.Y - 6), Size.X - 14, 14, name);
+                    return;
+                }
+
                 HudTheme.DrawFitted(this, icon, new Rect2(12, 22, Size.X - 24, Mathf.Max(12, Size.Y - 48)), picture);
                 DrawFittedText(this, tile.Name, new Vector2(7, textTop), Size.X - 14, 15, name);
                 DrawFittedText(this, tile.Detail, new Vector2(30, 18), Size.X - 37, 15, detail, HorizontalAlignment.Right);
