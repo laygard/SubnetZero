@@ -281,6 +281,7 @@ Die Zeit beginnt mit jeder Runde neu, also mit `game.clear_field()`, und steht s
 | `hazeColor`, `haze` | Farbe und Stärke des Dunstes, 0 bis 5, ohne Angabe 1 |
 | `wet` | Nasse Stellen und Pfützen am Boden, 0 (Standard) ist trocken, 1 nach starkem Regen |
 | `lamps` | Bis zu 64 Lampen für Innenräume: `{ "position": [4, 2.6, 7], "color": "#ffe2b8", "energy": 1, "range": 7 }`. Sie leuchten durch Wände, `range` (1 bis 20) sollte also kurz dahinter enden |
+| `indoors` | `true` für eine Map, die fast ganz in einem Gebäude liegt. Dann gibt es auch bei hoher Grafik kein zurückgeworfenes Sonnenlicht, das drinnen nur dunkler macht, und alle sehen gleich viel |
 | `isNight` | `true` für eine Map, die von sich aus bei Nacht spielt |
 | `night` | Aussehen bei Nacht, siehe unten |
 

@@ -259,6 +259,7 @@ public sealed partial class WorldView : Node3D
     private void AddLight(int quality)
     {
         AddChild(m_Film);
+        AddChild(m_WaterTint);
         m_Environment = new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Sky,
@@ -294,10 +295,11 @@ public sealed partial class WorldView : Node3D
         AddChild(m_Fill);
         // The Compatibility renderer would let both suns shine on everything.
         m_HasViewSun = RenderingServer.GetCurrentRenderingMethod() != "gl_compatibility";
+        m_ViewSun.Visible = m_HasViewSun;
+        AddChild(m_ViewSun);
         if (m_HasViewSun)
         {
             m_Sun.LightCullMask = AllLayers & ~ViewLayer;
-            AddChild(m_ViewSun);
         }
     }
 
