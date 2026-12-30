@@ -167,10 +167,7 @@ def rifle_budget(parts, m):
     extra += [body([S(0.4525, 0.0755, 0.0925, 0.0088, 0.0015, 0.0165, 0.0012, 0.12), S(0.4785, 0.0755, 0.0925, 0.0088, 0.0015, 0.0165, 0.0012, -0.12)], m["receiver"]), ring((0, 0.4655, top - 0.0005), 0.0112, 0.0092, 0.0095, m["receiver"], 32), shift(upright(lathe([(0.088, 0.0034), (0.0995, 0.0034), (0.1002, 0.0011), (top, 0.001)], 0, m["steel"], sides=14)), y=0.4655)]
     # Rear sight at the end of the cover
     extra += [body([S(-0.0515, 0.0725, 0.0885, 0.0225, 0.003), S(-0.0115, 0.0745, 0.0885, 0.0225, 0.003)], m["receiver"], steps=3)]
-    extra += [plate([(-0.0465, 0.085), (-0.0165, 0.085), (-0.0205, 0.1025), (-0.0265, 0.1135), (-0.0355, 0.1135), (-0.0425, 0.1015)], 0.0026, m["receiver"], 0.0008, 2, x=side * 0.0098) for side in (-1, 1)]
-    leaf = body([S(-0.0325, 0.0855, top + 0.0058, 0.0128, 0.0058, 0.0128, 0.001), S(-0.0305, 0.0855, top + 0.0058, 0.0128, 0.0058, 0.0128, 0.001)], m["receiver"], steps=5, cap=0.0003)
-    extra.append(cut(leaf, bore(-0.05, -0.01, 0.0027, top, sides=24)))
-    extra.append(peg((0, -0.0315, 0.0925), 0.0028, 0.0262, m["steel"], sides=14))
+    extra += ghost_ring(-0.0315, 0.0885, top, m, "receiver", wings=0.0102)
     # Stock: hinge with its catch, two tubes that meet in the shoulder plate, a bent rod between them
     extra.append(body([S(-0.1, 0.0065, 0.0525, 0.0352, 0.0055), S(-0.052, 0.0055, 0.0542, 0.0372, 0.0055)], m["receiver"], steps=4))
     extra += [body([S(-0.1185, 0.0045, 0.0545, 0.0335, 0.0065), S(-0.0985, 0.0035, 0.0555, 0.0365, 0.0065)], m["receiver"], steps=4), shift(upright(lathe([(0.0005, 0.0058), (0.001, 0.0066), (0.0585, 0.0066), (0.059, 0.0058)], 0, m["steel"], sides=20)), x=0.0165, y=-0.1185), button(-0.1095, 0.0215, 0.0175, m, -1, 0.0105, 0.0125)]

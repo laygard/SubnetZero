@@ -25,6 +25,8 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Ausrüstungen (F3 bis F7) | Jede Waffe einer Seite nennt ihr Gegenstück (`counterpart`), Anzeige, Preis und Kauf nehmen immer das der eigenen Seite. Gespeichert bleibt, was man gewählt hat | Nach dem Seitenwechsel passt dieselbe Taste ohne Umstellen. |
 | Startwaffen im Modus | `startWeapons` darf Waffen beider Seiten nennen, jeder bekommt die seiner Seite | Ein Modus braucht dafür keine eigene Einstellung. |
 | Brandflasche | Angreifer werfen die Brandflasche (400), Verteidiger die Brandgranate | Man sieht am Wurf, woher das Feuer kommt. |
+| Bots und Feuer | Bots wählen zufällig unter ihren Granaten, Feuer öfter an Engstellen und an der bewachten Ladung, nie nahe an Mitspielern. Beim Kauf ersetzt es die Splittergranate | Vorher nahmen sie immer das erste Fach und warfen nie Feuer. Mehr Granaten als vorher sollen es nicht werden. |
+| Visiere | Hinten ein dünner Ring mit 14 mm Loch statt einer Platte, das Auge 13 cm dahinter. Mit Rotpunkt sind die Klappvisiere umgelegt | Korn und Ziel bleiben beim Zielen frei. |
 | Schrotflinten | Bleiben, wie sie sind | Abgesägt gegen halbautomatisch, die Seiten unterscheiden sich schon. |
 | Gewehre im Stil bekannter Vorbilder | Bauart ja, Namen, Hersteller und Zeichen nein | Man versteht die Waffe sofort, und nichts Geschütztes liegt im Repo. |
 
