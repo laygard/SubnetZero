@@ -1,6 +1,6 @@
 """Builds what no free scan exists for: carpets, cloth, yarn, a loom, church benches, the altar and a stand with candles.
 
-Usage: python -I room_models.py <folder with the unpacked models of Poly Haven> <folder mods/base> [name ...]
+Usage: python -I room_models.py <folder with the unpacked models of Poly Haven and polyhaven-rough_linen-*.jpg> <folder mods/base> [name ...]
 
 The patterns of the carpets are drawn knot by knot, with uneven dye and worn places. Wood and metal are cut out of the scanned pictures.
 All of it goes to assets/rooms/ and is used by the "details" of the maps. The origin is on the ground in the middle (on the wall at the
@@ -614,6 +614,68 @@ def loom(folder):
     yield "loom"
 
 
+TOWEL = (0.42, 0.62)
+HEM = 0.014
+
+
+def towel_material(folder):
+    """One picture of the whole kitchen towel: photographed linen with two woven stripes and a sewn hem all around."""
+    high = 1024
+    wide = round(high * TOWEL[0] / TOWEL[1] / 4) * 4
+    def photo(kind):
+        # The photo shows 0.4 m and repeats
+        image = np.asarray(Image.open(os.path.join(SOURCE, f"polyhaven-rough_linen-{kind}.jpg")).convert("RGB"), float)
+        rows, columns = (np.arange(high) * TOWEL[1] / high / 0.4 * image.shape[0]).astype(int), (np.arange(wide) * TOWEL[0] / wide / 0.4 * image.shape[1]).astype(int)
+        return image[rows % image.shape[0]][:, columns % image.shape[1]]
+    grey = photo("diffuse").mean(2)
+    grey = 1 + (grey / grey.mean() - 1) * 1.5
+    y, x = (np.mgrid[0:high, 0:wide] + 0.5) * (TOWEL[1] / high)
+    near, far = np.minimum(y, TOWEL[1] - y), np.minimum(np.minimum(x, TOWEL[0] - x), np.minimum(y, TOWEL[1] - y))
+    color = np.empty((high, wide, 3))
+    color[:] = (208, 201, 184)
+    for low, broad in ((0.045, 0.014), (0.066, 0.004), (0.035, 0.004)):
+        color[(near > low) & (near < low + broad)] = (58, 84, 128)
+    # The hem lies double, its edge throws a small shadow, and the thread goes in and out next to it.
+    step = np.clip(1 - np.abs(far - HEM) / 0.0012, 0, 1)
+    along = np.where(np.minimum(x, TOWEL[0] - x) < near, y, x)
+    stitch = (np.abs(far - HEM + 0.003) < 0.0006) & (along % 0.005 < 0.0032)
+    tone = grey * (1 - 0.22 * step) * (1 + noise((high, wide), 90, 0.035)) * np.where(stitch, 1.12, 1)
+    normal = (photo("nor_gl") - 127.5) * (0.8, 0.8, 1) + 127.5
+    dy, dx = np.gradient(np.clip((HEM - far) / 0.0015, -1, 1))
+    normal[..., 0] -= dx * 60
+    normal[..., 1] += dy * 60
+    orm = np.dstack([np.full((high, wide), 255.0), np.full((high, wide), 235.0), np.zeros((high, wide))])
+    return textures("towel", *(Image.fromarray(p.clip(0, 255).astype("uint8")) for p in (color * tone[..., None], normal, orm)), 0.92, folder)
+
+
+def towel_over_edge(shape):
+    """Lies 0.29 m on the table, bends around its edge and falls in folds that open towards the bottom. 3 mm thick at the hem, 1.5 mm elsewhere."""
+    bend, lying = 0.015, 0.29
+    turn = bend * math.pi / 2
+    def border(length, steps):
+        return np.concatenate([[0, HEM * 0.9, HEM * 1.1], np.linspace(HEM * 1.1, length - HEM * 1.1, steps + 1)[1:-1], [length - HEM * 1.1, length - HEM * 0.9, length]])
+    across = border(TOWEL[0], 24)
+    long = np.unique(np.concatenate([border(TOWEL[1], 20), lying + np.linspace(0, turn, 5)]).round(5))
+    x, way = np.meshgrid(across, long)
+    u, angle, over = x / TOWEL[0], np.clip((way - lying) / bend, 0, math.pi / 2), np.clip(way - lying - turn, 0, None)
+    share = over / over.max()
+    fold = (np.sin(u * 13 + 1) + 0.45 * np.sin(u * 23 + 2.2)) * share ** 1.2 * 0.016
+    y = np.where(way < lying, 0.0045 + 0.0025 * np.sin(u * 8 + way * 15), 0.0045 - bend * (1 - np.cos(angle)) - over) + np.where(way < lying, 0, 0.0025 * np.sin(u * 8 + lying * 15) * np.cos(angle))
+    # The edge of the table is at -0.012, and no fold goes back into it.
+    z = np.where(way < lying, lying - 0.012 - way, -0.012 - bend * np.sin(angle)) - fold - 0.010 * share
+    middle = np.dstack([(u - 0.5) * TOWEL[0] * (1 - 0.05 * share), y, z])
+    out = np.cross(np.gradient(middle, axis=1), np.gradient(middle, axis=0))
+    out /= np.linalg.norm(out, axis=2, keepdims=True)
+    far = np.minimum(np.minimum(x, TOWEL[0] - x), np.minimum(way, TOWEL[1] - way))
+    thick = np.where(far < HEM, 0.003, 0.0015)[..., None]
+    uvs = np.dstack([u, 1 - way / TOWEL[1]])
+    upper, lower = middle + out * thick / 2, middle - out * thick / 2
+    shape.grid(upper, uvs)
+    shape.grid(lower[:, ::-1], uvs[:, ::-1])
+    for a, b, uv in ((upper[0], lower[0], uvs[0]), (lower[-1], upper[-1], uvs[-1]), (lower[:, 0], upper[:, 0], uvs[:, 0]), (upper[:, -1], lower[:, -1], uvs[:, -1])):
+        shape.grid(np.stack([b, a]), np.stack([uv, uv]))
+
+
 def kitchen(folder):
     """Bread of a bakery: a row of loaves, a heap of rolls, a tray, plates and a string of garlic."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -682,15 +744,9 @@ def kitchen(folder):
         a, y = i * 1.9, -0.1 - i * 0.038
         garlic.lathe((math.cos(a) * 0.035, y, -0.045 - abs(math.sin(a)) * 0.025), [(-0.022, 0.001), (-0.018, 0.018), (0, 0.027), (0.016, 0.018), (0.034, 0.003)], "garlic", 8, meters=0.1)
     garlic.object("garlic", [made])
-    # Cloth over the edge of a table, 0.9 x 0.7 m
-    towel = Shape(cells)
-    v, u = np.mgrid[0:1:15j, 0:1:11j]
-    way = v * 0.62
-    over = np.clip(way - 0.3, 0, None)
-    points = np.dstack([(u - 0.5) * 0.42, np.where(over > 0, -over + 0.006, 0.006 + 0.004 * np.sin(u * 9 + v * 8)), np.where(over > 0, -0.012 - 0.02 * np.sin(u * 14 + 1) * over / 0.32 - 0.015, 0.3 - way - 0.012)])
-    uvs = np.array([[towel.uv("linen", a * 0.8, b) for a, b in zip(p, q)] for p, q in zip(u, v)])
-    towel.grid(points, uvs)
-    towel.object("towel", [made])
+    cloth = Shape(cells)
+    towel_over_edge(cloth)
+    cloth.object("towel", [towel_material(folder)])
     yield "kitchen"
 
 
