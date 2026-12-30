@@ -49,6 +49,7 @@ public sealed partial class WorldView
         {
             SetLight(m_GameMap.Light);
             SetBouncedLight();
+            ShowRoom(m_GameMap);
             ShowNightThings();
         }
     }
