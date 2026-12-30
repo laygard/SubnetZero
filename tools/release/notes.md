@@ -5,6 +5,7 @@
 - **Neuer Modus Infektion**: Zuerst jagen nur wenige Zombies. Wen sie treffen, der steht als Zombie wieder auf, und wer zuletzt übrig bleibt, gewinnt die Runde. Dazu gehören vier Zombie-Figuren
 - **Lustige Kopftreffer-Klänge**, wählbar unter Optionen, Allgemein
 - **Fanfare** für das Team, das eine Flagge erobert: sieben zur Wahl unter Optionen, Allgemein
+- **Kill-Streaks mit Ansage**: Double Kill bis Monster Kill für schnelle Treffer, Killing Spree bis Godlike für Serien ohne eigenen Tod. Unter Optionen, Allgemein lässt sich die Ansage abschalten oder nur als Text zeigen. Die Stimme ist künstlich erzeugt
 - **Alles bewegt sich**: Sonnenschirme, Markisen, Planen, Wäsche, Kabel, Zäune und Pflanzen schwingen im Wind, Explosionen drücken sie kurz weg. Bilder und Uhren hängen danach schief. Unter „Grafik“ lässt es sich einstellen
 - **Sachen schwimmen**: Im Pegelturm steigen Kisten und Möbel mit dem Wasser, im Freibad und im Hafen treiben Schwimmringe und Bojen
 - **Kill-Cam**: Eine farbige Linie zeigt den Weg der tödlichen Kugel, daneben steht der Schusswinkel
@@ -15,7 +16,7 @@
 - **Explosionen**: Fontänen aus echten Tropfen, und der Rauch an Land wird schneller dünn
 - **Hände**: Beim Nachladen des Granatwerfers ist die Trommel offen und zeigt die Granaten, im Trommelmagazin der Schrotflinte liegen Patronen. Pumpflinte und Messer liegen besser in der Hand
 - **Kaufmenü**: neue, größere und glattere Bilder der Waffen
-- **Borgo**: Geländer reichen bis an die Hauswand, keine Nähte mehr in den Wänden, eine Brüstung hat jetzt eine Öffnung
+- **Borgo**: Geländer reichen bis an die Hauswand, keine Nähte mehr in den Wänden und keine Lücken in den Brüstungen
 - Weiße leuchtende Kugeln an getroffenen Wänden und Containern sind weg, Einschusslöcher in Metall haben einen schmaleren Rand
 - Wer das Spiel schließt, während eine Map lädt, bekommt keinen Absturz mehr
 
@@ -24,6 +25,7 @@
 - **New mode Infection**: only a few zombies hunt at first. Whoever they hit gets up again as a zombie, and the last survivor wins the round. It comes with four zombie figures
 - **Funny headshot sounds**, to choose under Options, General
 - **A fanfare** for the team that captures a flag: seven to choose from under Options, General
+- **Kill streaks with an announcer**: Double Kill to Monster Kill for quick kills, Killing Spree to Godlike for kills without dying. Under Options, General it can be switched off or reduced to text. The voice is computed
 - **Everything moves**: parasols, awnings, tarps, laundry, cables, fences and plants swing in the wind, and explosions push them away for a moment. Pictures and clocks hang askew afterwards. There is a setting for it under "Graphics"
 - **Things float**: crates and furniture rise with the water in the tower, rings and buoys drift in the pool and the harbour
 - **Kill cam**: a coloured line shows the way of the deadly bullet, with the angle of the shot next to it
@@ -34,7 +36,7 @@
 - **Explosions**: fountains of real drops, and smoke on land gets thin sooner
 - **Hands**: the drum of the grenade launcher is open while reloading and shows its grenades, and there are shells in the drum magazine of the shotgun. The pump gun and the knives lie better in the hand
 - **Buy menu**: new, larger and smoother pictures of the weapons
-- **Borgo**: railings reach the walls, no more seams in the walls, one parapet has an opening now
+- **Borgo**: railings reach the walls, no more seams in the walls and no gaps in the parapets
 - White glowing balls on walls and containers that were hit are gone, bullet holes in metal have a narrower rim
 - Closing the game while a map loads no longer crashes it
 
