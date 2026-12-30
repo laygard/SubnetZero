@@ -154,10 +154,24 @@ internal static class BotTests
         var endings = new List<string>();
         string last = "";
         int richest = 0;
+        var throwing = new HashSet<int>();
+        var taken = new Dictionary<string, int>();
         for (double minutes = 0; minutes < 45 && world.Phase != "result"; minutes += 1 / 60.0)
         {
             Run(server, 1, () =>
             {
+                foreach (IScriptPlayer bot in world.Players)
+                {
+                    if (!bot.Alive || !bot.Weapon.StartsWith("base:grenade_", StringComparison.Ordinal))
+                    {
+                        throwing.Remove(bot.Id);
+                    }
+                    else if (throwing.Add(bot.Id))
+                    {
+                        taken[bot.Weapon] = taken.GetValueOrDefault(bot.Weapon) + 1;
+                    }
+                }
+
                 if (world.Phase != last)
                 {
                     if (world.Phase == "round_end")
@@ -173,7 +187,7 @@ internal static class BotTests
         }
 
         int planted = phases.GetValueOrDefault("planted");
-        Console.WriteLine($"        {world.GetTeamScore(1)} : {world.GetTeamScore(2)}, {phases.GetValueOrDefault("round_end")} rounds, charge placed {planted} times");
+        Console.WriteLine($"        {world.GetTeamScore(1)} : {world.GetTeamScore(2)}, {phases.GetValueOrDefault("round_end")} rounds, charge placed {planted} times, grenades: {string.Join(", ", taken.Select(entry => $"{entry.Key[13..]} {entry.Value}"))}");
         Check.That(log.Count == 0, string.Join("\n", log.Take(5)));
         Check.That(world.Phase == "result", $"the match ends, {world.GetTeamScore(1)} : {world.GetTeamScore(2)}");
         Check.That(planted >= 2, "the charge is used");
@@ -204,5 +218,53 @@ internal static class BotTests
             server.Step();
             eachTick?.Invoke();
         }
+    }
+
+    [Test]
+    public static void BotsThrowFireWhereItHelpsAndNeverAtTheirOwn()
+    {
+        WeaponCatalog weapons = TestMatch.BaseContent.Weapons;
+        const string floor = """{ "center": [0, -0.5, 0], "size": [44, 1, 44], "material": "floor" }""";
+        const string walls = """, { "center": [-1.6, 1.5, -15], "size": [0.4, 3, 8], "material": "concrete" }, { "center": [1.6, 1.5, -15], "size": [0.4, 3, 8], "material": "concrete" }""";
+        GameMap Map(string more) => GameMap.Parse("room", $$"""{ "boxes": [ {{floor}}{{more}} ], "spawns": [ { "position": [0, 0, 0], "yaw": 0 } ] }""");
+        var target = new Vector3(0, 0, -15);
+        PlayerState state = default;
+        WeaponHandling.Equip(ref state, weapons, weapons.NumberOf("base:rifle_heavy"), byte.MaxValue);
+        foreach (string id in new[] { "base:grenade_frag", "base:grenade_flash", "base:grenade_molotov" })
+        {
+            WeaponHandling.Give(ref state, weapons, weapons.NumberOf(id));
+        }
+
+        // Somebody is seen for a moment and gets out of sight. How often is which grenade taken?
+        Dictionary<string, int> Throws(GameMap map, Vector3[] friends, BotGoal? goal = null)
+        {
+            var grid = new NavGrid(map);
+            var counts = new Dictionary<string, int> { ["base:grenade_frag"] = 0, ["base:grenade_flash"] = 0, ["base:grenade_molotov"] = 0 };
+            for (int seed = 0; seed < 200; seed++)
+            {
+                var brain = new BotBrain(grid, map, weapons, BotSkill.Levels[^1] with { GrenadeShare = 1, GrenadeMissMeters = 0 }, seed) { Friends = friends, Goal = goal };
+                brain.Think(new BotView(1, state, [new BotEnemy(7, target, false)], false));
+                brain.Think(new BotView(1.02, state, [], false));
+                byte slot = brain.Think(new BotView(1.04, state, [], false)).Slot;
+                if (slot >= WeaponHandling.FirstGrenadeSlot)
+                {
+                    counts[weapons[state.SlotAt(slot).Weapon].Id]++;
+                }
+            }
+
+            return counts;
+        }
+
+        GameMap open = Map("");
+        Dictionary<string, int> usual = Throws(open, []);
+        Check.That(usual.Values.Sum() == 200 && usual.Values.All(count => count is > 40 and < 95), "all kinds: " + string.Join(", ", usual));
+        Dictionary<string, int> narrow = Throws(Map(walls), []);
+        Check.That(narrow["base:grenade_molotov"] > 95, "fire closes a narrow way: " + string.Join(", ", narrow));
+        Dictionary<string, int> guarded = Throws(open, [], new BotGoal(target + new Vector3(1, 0, 0), 2, Use: false, Hold: true));
+        Check.That(guarded["base:grenade_molotov"] > 95, "and drives away whoever is at the charge: " + string.Join(", ", guarded));
+        Dictionary<string, int> close = Throws(Map(walls), [target + new Vector3(0, 0, 4)]);
+        Check.That(close["base:grenade_molotov"] == 0 && close.Values.Sum() == 200, "not at team mates: " + string.Join(", ", close));
+        Dictionary<string, int> busy = Throws(open, [], new BotGoal(target, 1, Use: true));
+        Check.That(busy["base:grenade_molotov"] == 0, "not where the bot has to go: " + string.Join(", ", busy));
     }
 }

@@ -133,6 +133,8 @@ public sealed partial class GameServer
             List<BotEnemy> enemies = bot.Seen.Where(enemy => enemy.Alive)
                 .Select(enemy => new BotEnemy(enemy.PlayerId, SeenPlace(enemy.State), enemy.State.Crouching, HitTest.IsBehindShield(PoseOf(enemy), bot.State.EyePosition))).ToList();
             ChooseGoal(bot);
+            brain.Friends = m_Mode.HasTeams ? m_Sessions.Values.Where(other => other != bot && other.Alive && other.Team == bot.Team).Select(other => other.State.Position).ToList() : [];
+            brain.TeamGrenadeAt = m_Mode.HasTeams ? bots.Where(other => other.Team == bot.Team).Max(other => other.Brain!.GrenadeAt) : brain.GrenadeAt;
             BotCommand command = brain.Think(new BotView(time, bot.State, enemies, time < bot.BlindUntil));
             if (brain.WantsPath && paths > 0)
             {
