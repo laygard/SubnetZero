@@ -21,13 +21,15 @@ public sealed partial class Hud : Control
     private const float BlindSeconds = 0.4f;
     private const float FullArcShare = 0.4f;
     private const float StatusGap = 16;
+    private const float SmokeCover = 0.85f;
 
     private readonly UserSettings m_Settings;
     private readonly WeaponIcons m_Icons = new();
     private readonly SortedDictionary<string, string> m_ModTexts = [];
 
     // Covers the whole screen whatever the size of the display is.
-    private readonly ColorRect m_Smoke = new() { Color = new Color(0.66f, 0.67f, 0.68f, 0), MouseFilter = MouseFilterEnum.Ignore };
+    private readonly ColorRect m_Smoke = new() { Color = Colors.Transparent, MouseFilter = MouseFilterEnum.Ignore };
+    private float m_SmokeDensity;
     private readonly ColorRect m_Flash = new() { Color = new Color(1, 1, 1, 0), MouseFilter = MouseFilterEnum.Ignore };
     private readonly ColorRect m_Cover = new() { Color = Colors.Black, Visible = false, MouseFilter = MouseFilterEnum.Ignore };
     private readonly HudEdge m_Edge;
@@ -284,7 +286,7 @@ public sealed partial class Hud : Control
         m_Edge.ShowHealth(alive ? client.Health / (float)Math.Max(1, client.Session.MaxHealth) : 0);
         if (alive)
         {
-            m_Radar.Show(client, view, m_FlashLeft > BlindSeconds || m_Smoke.Color.A > 0.5f || m_Cover.Visible, m_Delta);
+            m_Radar.Show(client, view, m_FlashLeft > BlindSeconds || m_SmokeDensity > 0.5f || m_Cover.Visible, m_Delta);
             m_Vitals.Show(client.Own, client.Session.MaxHealth, m_Delta);
             m_Air.Show(client.Own.Air, m_Delta);
             m_Loadout.Show(client, mode.Shop, m_Delta);
@@ -326,7 +328,13 @@ public sealed partial class Hud : Control
     public void ShowFlash(float seconds) => m_FlashLeft = Mathf.Max(m_FlashLeft, seconds);
 
     /// <param name="density">0 to 1, how thick the smoke is around the eyes.</param>
-    public void ShowSmoke(float density) => m_Smoke.Color = m_Smoke.Color with { A = density };
+    /// <param name="color">What it looks like from inside.</param>
+    public void ShowSmoke(float density, Color color)
+    {
+        m_SmokeDensity = density;
+        // The cloud itself hides what is more than a step away. This is for what is closer than that.
+        m_Smoke.Color = color with { A = density * SmokeCover };
+    }
 
     public void ShowHitMarker(HitKind kind) => m_Middle.Mark(kind);
 

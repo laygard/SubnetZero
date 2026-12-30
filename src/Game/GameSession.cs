@@ -585,7 +585,7 @@ public sealed partial class GameSession : Node3D
         UpdateViewModel((float)delta, (float)(m_TickTime / tickSeconds));
         IReadOnlyList<PlayerSnapshot> players = m_Client.GetRemotePlayers();
         ushort watched = UpdateGhost(players, (float)delta);
-        m_Hud.ShowSmoke(m_World.SmokeAt(m_Camera.Position));
+        m_Hud.ShowSmoke(m_World.SmokeAt(m_Camera.Position), m_World.SmokeColor);
         if (m_Client.Own.Money < m_LastMoney && m_Client.Own.ShopOpen && m_Assets!.Sound("base:assets/sounds/buy.wav") is AudioStream bought)
         {
             Play(m_Feedback, bought);

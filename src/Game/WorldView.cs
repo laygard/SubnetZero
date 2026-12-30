@@ -425,6 +425,7 @@ public sealed partial class WorldView : Node3D
         if (m_IsNight)
         {
             SetNightLight(light);
+            KeepLightForSmoke();
             return;
         }
 
@@ -447,6 +448,7 @@ public sealed partial class WorldView : Node3D
         m_Environment.VolumetricFogDensity = 0.003f * light.Haze;
         m_Environment.VolumetricFogAlbedo = haze.Lerp(Colors.White, 0.5f);
         SetBouncedLight();
+        KeepLightForSmoke();
     }
 
     public void SetGraphics(GraphicsChoice graphics)
@@ -727,7 +729,7 @@ public sealed partial class WorldView : Node3D
 
     public void ShowSmoke(Vector3 position, float radius, float seconds)
     {
-        var cloud = new SmokeCloud(radius, seconds, light: SmokeLight) { Position = position };
+        var cloud = new SmokeCloud(radius, seconds, m_SmokeLight, OpenSkyAt(position + (Vector3.Up * 1.2f)), place => SunAt(position + place)) { Position = position };
         AddChild(cloud);
         m_Clouds.Add(cloud);
     }
@@ -764,6 +766,9 @@ public sealed partial class WorldView : Node3D
     }
 
     public bool HasSmoke => m_Clouds.Count > 0;
+
+    /// <summary>Of the last cloud. Two at once are nearly always close to each other.</summary>
+    public Color SmokeColor => m_Clouds.Count > 0 && IsInstanceValid(m_Clouds[^1]) ? m_Clouds[^1].Inside : Colors.Gray;
 
     /// <summary>0 to 1, how thick the smoke is at one place.</summary>
     public float SmokeAt(Vector3 position)

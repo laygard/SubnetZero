@@ -11,7 +11,7 @@ namespace SubnetZero.Game;
 
 /// <summary>
 /// Shows muzzle flashes, explosions and burning ground on a map, moment by moment, without a match. Start with:
-/// godot --fixed-fps 60 -- --fire folder --place map,x,y,z,yaw [--weapons id,id] [--blasts 8.5,5,0] [--burning 3.4] [--quality 0-3] [--size 960,540] [--parts glow=0]
+/// godot --fixed-fps 60 -- --fire folder --place map,x,y,z,yaw [--weapons id,id] [--blasts 8.5,5,0] [--burning 3.4] [--smokes 3.6 [--measure 1]] [--quality 0-3] [--size 960,540] [--parts glow=0]
 /// [--calm 3] [--moments 9,36] [--views "from x,y,z,to x,y,z,explosion x,y,z,radius,frames…;…"]
 /// [--hits upscaling=0/glow=0,reflections=0]: bullets, once for each group of changed parts
 /// </summary>
@@ -126,6 +126,11 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
             await Frames(60);
         }
 
+        foreach (float radius in Numbers(Value("--smokes")))
+        {
+            await ShowSmoke(ground, radius);
+        }
+
         foreach (float radius in Numbers(Value("--burning")))
         {
             m_World.ShowFire(ground, radius, 6, null);
@@ -136,6 +141,77 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
         }
 
         GetTree().Quit();
+    }
+
+    /// <summary>The cloud of a grenade while it grows, stands and passes, then from its edge and from its middle.</summary>
+    private async Task ShowSmoke(Vector3 ground, float radius)
+    {
+        const float seconds = 16;
+        string name = $"smoke-{radius.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
+        m_World.ShowSmoke(ground, radius, seconds);
+        int passed = 0;
+        foreach (int moment in new[] { 15, 40, 200 })
+        {
+            await Frames(moment - passed);
+            passed = moment;
+            await Draw($"{name}-{moment:000}");
+        }
+
+        Transform3D before = m_Camera.GlobalTransform;
+        Vector3 back = (before.Origin - ground) with { Y = 0 };
+        back = back.Normalized();
+        foreach ((string place, float share) in new[] { ("edge", 1.05f), ("middle", 0.2f) })
+        {
+            m_Camera.LookAtFromPosition(ground + (back * radius * share) + (Vector3.Up * 1.6f), ground - (back * 4) + (Vector3.Up * 1.5f));
+            await Frames(2);
+            await Draw($"{name}-{place}");
+            await Measure($"{name}-{place}");
+        }
+
+        // From the other side of the sun
+        m_Camera.LookAtFromPosition(ground - (back * 8) + (Vector3.Up * 1.6f), ground + (Vector3.Up * 1.4f));
+        await Frames(2);
+        await Draw($"{name}-behind");
+        m_Camera.GlobalTransform = before;
+        await Measure($"{name}-ahead");
+        await Frames((int)((seconds - 1.2f) * 60) - passed);
+        await Draw($"{name}-passing");
+        m_World.ClearField();
+        await Frames(5);
+    }
+
+    /// <summary>What the graphics card needs for a picture with and without everything that is in the air, only with "--measure 1" and a real card.</summary>
+    private async Task Measure(string name)
+    {
+        if (Value("--measure") is null)
+        {
+            return;
+        }
+
+        const int pictures = 90;
+        Rid view = m_View.GetViewportRid();
+        RenderingServer.ViewportSetMeasureRenderTime(view, true);
+        GetTree().Paused = true;
+        RenderingServer.RenderLoopEnabled = true;
+        Dictionary<bool, List<double>> times = new() { [true] = [], [false] = [] };
+        // In turns, because the speed of the card changes with its temperature.
+        for (int turn = 0; turn < 6; turn++)
+        {
+            bool shown = turn % 2 == 0;
+            m_World.ShowClouds(shown);
+            await Drawn(20);
+            for (int i = 0; i < pictures / 3; i++)
+            {
+                await Drawn(1);
+                times[shown].Add(RenderingServer.ViewportGetMeasuredRenderTimeGpu(view));
+            }
+        }
+
+        m_World.ShowClouds(true);
+        RenderingServer.RenderLoopEnabled = false;
+        GetTree().Paused = false;
+        double Middle(bool shown) => times[shown].Order().ElementAt(pictures / 2);
+        GD.Print(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Graphics card, {name}: {Middle(true):0.00} ms with smoke, {Middle(false):0.00} ms without"));
     }
 
     private async Task ShowWeapon(Weapon weapon)
