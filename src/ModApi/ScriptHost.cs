@@ -381,6 +381,17 @@ public sealed partial class ScriptHost
 
             return list;
         });
+        Game("team_places", arguments =>
+        {
+            LuaTable list = state.NewTable();
+            float radius = arguments.Length > 0 ? (float)Math.Clamp(LuaLibrary.Number(state, arguments, 0, "team_places"), 1, 50) : 3;
+            foreach (Vector3 place in state.WithoutTimeLimit(() => m_World.FindTeamPlaces(radius)))
+            {
+                list.Add(ToLua(mod, place));
+            }
+
+            return list;
+        });
         Game("marker", arguments =>
         {
             string id = $"{mod.Id}:{LuaLibrary.Text(state, arguments, 0, "marker")}";
@@ -392,9 +403,10 @@ public sealed partial class ScriptHost
 
             LuaTable values = LuaLibrary.Table(state, arguments, 1, "marker");
             string Words(string name) => values[name] is object text ? Trim(state.ToText(text)) : "";
+            IScriptPlayer? carrier = FindPlayer(mod, values["player"]);
             var marker = new MarkerDescription(
-                Vector(state, [values["position"]], 0, "marker"), (float)Math.Clamp(LuaConvert.ToNumber(values["radius"]) ?? 0, 0, 100),
-                values["color"] as string ?? "#ffffff", Words("label"), Words("status"));
+                carrier?.Position ?? Vector(state, [values["position"]], 0, "marker"), (float)Math.Clamp(LuaConvert.ToNumber(values["radius"]) ?? 0, 0, 100),
+                values["color"] as string ?? "#ffffff", Words("label"), Words("status")) { Player = carrier?.Id ?? 0 };
             return m_World.SetMarker(id, marker) ? null : throw state.Error("too many markers");
         });
         Game("places", arguments =>
@@ -546,6 +558,7 @@ public sealed partial class ScriptHost
         Command("add_kills", (player, arguments) => player.Kills += Math.Clamp(Whole(arguments, "add_kills"), -10000, 10000));
         Method("position", (player, _) => ToLua(mod, player.Position));
         Command("set_position", (player, arguments) => player.Position = Vector(state, arguments, 1, "set_position"));
+        Method("effect_left", (player, arguments) => player.EffectSecondsLeft($"{mod.Id}:{LuaLibrary.Text(state, arguments, 1, "effect_left")}"));
         Method("velocity", (player, _) => ToLua(mod, player.Velocity));
         Command("set_velocity", (player, arguments) => player.Velocity = Limit(Vector(state, arguments, 1, "set_velocity"), 60));
         Method("eye", (player, _) => ToLua(mod, player.Position + new Vector3(
@@ -580,7 +593,7 @@ public sealed partial class ScriptHost
             LuaTable? options = LuaLibrary.At(arguments, 2) as LuaTable;
             player.GoTo(
                 LuaLibrary.At(arguments, 1) is null ? null : Vector(state, arguments, 1, "go_to"),
-                (float)Math.Clamp(LuaConvert.ToNumber(options?["radius"]) ?? 1, 0.3, 50), LuaConvert.IsTrue(options?["use"]), LuaConvert.IsTrue(options?["hold"]));
+                (float)Math.Clamp(LuaConvert.ToNumber(options?["radius"]) ?? 1, 0.3, 50), LuaConvert.IsTrue(options?["use"]), LuaConvert.IsTrue(options?["hold"]), LuaConvert.IsTrue(options?["hurry"]));
         });
         Method("buy", (player, arguments) => player.Buy(LuaLibrary.Text(state, arguments, 1, "buy")));
         Command("reset_inventory", (player, _) => player.ResetInventory());
@@ -618,6 +631,30 @@ public sealed partial class ScriptHost
             string model = values["model"] as string ?? throw state.Error("'disguise' needs a model");
             player.Disguise(FileReference(mod, model), Vector3.Clamp(Vector(state, [values["size"]], 0, "disguise"), new Vector3(0.1f), new Vector3(5)));
         });
+        Command("wear", (player, arguments) =>
+        {
+            string part = LuaLibrary.Text(state, arguments, 1, "wear");
+            if (LuaLibrary.At(arguments, 2) is null)
+            {
+                player.Wear($"{mod.Id}:{part}", null);
+                return;
+            }
+
+            LuaTable values = LuaLibrary.Table(state, arguments, 2, "wear");
+            string model = values["model"] as string ?? throw state.Error("'wear' needs a model");
+            player.Wear($"{mod.Id}:{part}", new WornDescription(
+                FileReference(mod, model), values["color"] as string ?? "", values["bone"] as string ?? "chest",
+                values["position"] is null ? Vector3.Zero : Limit(Vector(state, [values["position"]], 0, "wear"), 5)));
+        });
+        Command("set_spawn_near", (player, arguments) =>
+            player.SpawnNear = LuaLibrary.At(arguments, 1) is null ? null : Vector(state, arguments, 1, "set_spawn_near"));
+        Command("effect", (player, arguments) =>
+        {
+            string id = $"{mod.Id}:{LuaLibrary.Text(state, arguments, 1, "effect")}";
+            player.SetEffect(id, LuaLibrary.At(arguments, 2) is null ? null : ReadEffect(mod, LuaLibrary.Table(state, arguments, 2, "effect")));
+        });
+        Command("detour", (player, arguments) => player.Detour(
+            Vector(state, arguments, 1, "detour"), Math.Clamp(arguments.Length > 2 ? LuaLibrary.Number(state, arguments, 2, "detour") : 6, 0.1, 60)));
         Command("cover", (player, arguments) => player.CoverScreen(
             LuaLibrary.Text(state, arguments, 1, "cover"), Math.Clamp(LuaLibrary.Number(state, arguments, 2, "cover"), 0, 600)));
         Command("message", (player, arguments) => player.Message(Short(state, arguments, 1, "message")));
@@ -636,6 +673,32 @@ public sealed partial class ScriptHost
             player.ShowMenu(number, title, texts);
         });
         return methods;
+    }
+
+    private EffectDescription ReadEffect(ModScript mod, LuaTable values)
+    {
+        LuaState state = mod.State;
+        float Number(string name, double standard, double low, double high) => (float)Math.Clamp(LuaConvert.ToNumber(values[name]) ?? standard, low, high);
+        string Choice(string name, IReadOnlyList<string> choices)
+        {
+            string text = values[name] as string ?? "";
+            return text.Length == 0 || choices.Contains(text) ? text : throw state.Error($"'{name}' of an effect must be one of: {string.Join(", ", choices)}");
+        }
+
+        return new EffectDescription(
+            Number("seconds", 10, 0.1, 600),
+            new EffectValues(
+                Number("speed", 1, 0, 5), Number("gravity", 1, -1, 5), Number("jump", 1, 0, 5), Number("grip", 1, 0.01, 5), Number("spread", 0, 0, 45),
+                Number("size", 1, EffectValues.MinSize, EffectValues.MaxSize), values["inverted"] is true, values["hopping"] is true, values["single_shot"] is true))
+        {
+            Label = Trim(values["label"] as string ?? ""),
+            Icon = Choice("icon", EffectDescription.Icons),
+            Color = values["color"] as string ?? "",
+            View = Choice("view", EffectDescription.Views),
+            Damage = Number("damage", 1, 0, 20),
+            Taken = Number("taken", 1, 0, 20),
+            Heal = Number("heal", 0, 0, 1000),
+        };
     }
 
     private LuaTable CreateEntityMethods(ModScript mod)
@@ -695,6 +758,7 @@ public sealed partial class ScriptHost
             Rotation = Read("rotation", Vector3.Zero),
             Bounce = (float)Math.Clamp(Number("bounce", 0), 0, 1),
             Senses = (float)Math.Clamp(Number("senses", 0), 0, 50),
+            Hovers = values["hovers"] is true,
         }));
         if (entity is null)
         {

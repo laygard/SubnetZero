@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace SubnetZero.Core;
 
@@ -31,6 +32,11 @@ public static class CommonRules
         Rule("tactical_reload", 0, 0, 1, (settings, value) => settings with { TacticalReload = value >= 0.5 }),
         Rule("fall_damage", m_Default.FallDamage, 0, 10, (settings, value) => settings with { FallDamage = (float)value }),
         Rule("traps", m_Default.Traps, 0, 40, (settings, value) => settings with { Traps = (int)value }),
+        Rule("power_ups", m_Default.PowerUps, 0, 40, (settings, value) => settings with { PowerUps = (int)value }),
+        Rule("power_up_time", m_Default.PowerUpSeconds, 3, 60, (settings, value) => settings with { PowerUpSeconds = (float)value }),
+        Rule("funny_hits", 0, 0, 1, (settings, value) => settings with { FunnyHits = value >= 0.5 }),
+        Rule("funny_hits_damage", m_Default.FunnyHitsDamage, 1, 100, (settings, value) => settings with { FunnyHitsDamage = (float)value }),
+        Rule("funny_hits_time", m_Default.FunnyHitsSeconds, 1, 30, (settings, value) => settings with { FunnyHitsSeconds = (float)value }),
         Rule("animals", 1, 0, 1, (settings, value) => settings with { Animals = value >= 0.5 }),
         Rule("speed", 100, 20, 400, (settings, value) => settings with { Movement = Faster(settings.Movement, (float)value / 100) }),
         Rule("gravity", 100, 10, 400, (settings, value) => settings with { Movement = settings.Movement with { Gravity = m_Default.Movement.Gravity * (float)value / 100 } }),
@@ -56,6 +62,10 @@ public static class CommonRules
 
         return settings;
     }
+
+    /// <summary>Whether the host has left this rule alone, under both of its names.</summary>
+    public static bool IsStandard(GameSettings settings, string id) => !settings.Rules.ContainsKey(id)
+        && m_Rules.Any(rule => rule.Info.Id == id && rule.Apply(settings, rule.Info.Default) == settings);
 
     private static MovementSettings Faster(MovementSettings movement, float factor) => movement with
     {

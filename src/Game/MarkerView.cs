@@ -37,8 +37,9 @@ public sealed partial class MarkerView : Node3D
         {
             Color color = HudTheme.MarkerColor(marker.Color);
             bool known = m_Shown.TryGetValue(marker.Id, out var shown);
-            if (known && shown.Marker.Position == marker.Position && shown.Marker.Radius == marker.Radius)
+            if (known && (shown.Marker.Position == marker.Position || marker.Player != 0) && shown.Marker.Player == marker.Player && shown.Marker.Radius == marker.Radius)
             {
+                shown.Node.Position = WorldView.ToGodot(marker.Position);
                 // A change of the owner fades over instead of flashing.
                 shown.Material.AlbedoColor = shown.Material.AlbedoColor.Lerp(color, 1 - Mathf.Exp(-ColorSpeed * delta));
                 continue;

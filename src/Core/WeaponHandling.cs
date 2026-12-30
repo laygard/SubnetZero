@@ -218,6 +218,13 @@ public static class WeaponHandling
 
         ref WeaponSlot slot = ref SlotOf(ref state, state.ActiveSlot);
         Weapon weapon = weapons[slot.Weapon];
+        if (state.Effects.SingleShot && HasMagazine(weapon) && slot.Magazine > 1)
+        {
+            // Nothing is lost, the rest only has to be loaded again.
+            slot.Reserve = (short)Math.Min(short.MaxValue, slot.Reserve + slot.Magazine - 1);
+            slot.Magazine = 1;
+        }
+
         UpdateReload(ref state, ref slot, weapon, input, tickRate, movement.TacticalReload);
         UpdateAim(ref state, weapon, input, tickRate);
         Recoil.Step(ref state, weapon, tickRate);
@@ -303,6 +310,11 @@ public static class WeaponHandling
             }
         }
 
+        if (weapon.Magazine > 0 && !weapon.IsThrown && !weapon.IsGrenade)
+        {
+            degrees += state.Effects.Spread;
+        }
+
         return MathF.Max(0, degrees) * MathF.PI / 180f;
     }
 
@@ -328,8 +340,11 @@ public static class WeaponHandling
     /// <summary>Whatever takes single rounds keeps those that are still inside.</summary>
     private static bool DropsMagazine(Weapon weapon) => weapon.ReloadStyle is ReloadStyle.Magazine or ReloadStyle.Belt;
 
+    private static bool HasMagazine(Weapon weapon) => weapon.Magazine > 1 && !weapon.IsThrown && !weapon.IsGrenade;
+
     private static void UpdateReload(ref PlayerState state, ref WeaponSlot slot, Weapon weapon, in PlayerInput input, int tickRate, float tactical)
     {
+        int size = state.Effects.SingleShot && HasMagazine(weapon) ? 1 : weapon.Magazine;
         bool loses = tactical > 0 && DropsMagazine(weapon);
         if (state.ReloadTicks > 0)
         {
@@ -340,7 +355,7 @@ public static class WeaponHandling
                     slot.Magazine = 0;
                 }
 
-                short amount = (short)Math.Min(weapon.Magazine - slot.Magazine, slot.Reserve);
+                short amount = (short)Math.Min(size - slot.Magazine, slot.Reserve);
                 slot.Magazine += amount;
                 slot.Reserve -= amount;
             }
@@ -349,7 +364,7 @@ public static class WeaponHandling
         }
 
         bool wanted = input.Buttons.HasFlag(InputButtons.Reload) || slot.Magazine == 0;
-        if (wanted && state.CooldownTicks == 0 && slot.Magazine < weapon.Magazine && slot.Reserve > (loses ? slot.Magazine : 0))
+        if (wanted && state.CooldownTicks == 0 && slot.Magazine < size && slot.Reserve > (loses ? slot.Magazine : 0))
         {
             // A last magazine with fewer rounds than the one in the weapon stays in the pouch.
             state.ReloadTicks = (ushort)ReloadTicksOf(weapon, slot.Magazine, tactical, tickRate);

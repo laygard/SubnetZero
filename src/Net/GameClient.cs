@@ -68,6 +68,9 @@ public sealed class GameClient : IDisposable
     private readonly Queue<GameEvent> m_Events = new();
     private readonly Dictionary<ushort, RosterEntry[]> m_RosterParts = [];
     private readonly Dictionary<ushort, DisguiseMessage> m_Disguises = [];
+    private readonly Dictionary<ushort, float> m_Sizes = [];
+    private readonly List<RunningEffect> m_Effects = [];
+    private readonly Dictionary<ushort, IReadOnlyList<WornMessage>> m_Worn = [];
     private readonly ModCache m_Cache;
     private readonly TransferOptions m_Transfer;
     private readonly ReliableStream m_Reliable = new();
@@ -149,7 +152,10 @@ public sealed class GameClient : IDisposable
     public IReadOnlyCollection<RemoteEntity> Entities => m_Entities.Values;
 
     /// <summary>Places that the mode has marked.</summary>
-    public IReadOnlyCollection<MarkerMessage> Markers => m_Markers.Values;
+    public IReadOnlyCollection<MarkerMessage> Markers => m_Markers.Values.Any(marker => marker.Player != 0) ? m_Markers.Values.Select(AtPlayer).ToList() : m_Markers.Values;
+
+    /// <summary>The same without those that the player carries around.</summary>
+    public IReadOnlyCollection<MarkerMessage> OtherMarkers => Markers.Where(marker => marker.Player != Session.PlayerId).ToList();
 
     /// <summary>The mode of this server, with what the host has chosen.</summary>
     public GameModeInfo Mode
@@ -326,7 +332,20 @@ public sealed class GameClient : IDisposable
     public void Buy(string id) => m_Reliable.Send(m_MessageWriter.Clear().Byte((byte)ClientMessageType.Buy).Text(id));
 
     /// <summary>What a player looks like instead of a person, or null.</summary>
+    /// <summary>1 for the usual size.</summary>
+    public float GetSize(ushort playerId) => m_Sizes.GetValueOrDefault(playerId, 1);
+
+    /// <summary>Timed effects on the own player, the first one first.</summary>
+    public IReadOnlyList<RunningEffect> Effects => m_Effects;
+
     public DisguiseMessage? GetDisguise(ushort playerId) => m_Disguises.GetValueOrDefault(playerId);
+
+    /// <summary>Models that a player carries on the body. A new list after each change.</summary>
+    public IReadOnlyList<WornMessage> GetWorn(ushort playerId) => m_Worn.GetValueOrDefault(playerId) ?? [];
+
+    private MarkerMessage AtPlayer(MarkerMessage marker) => marker.Player == 0 ? marker
+        : marker.Player == Session.PlayerId ? marker with { Position = m_State.Position }
+        : m_Remotes.TryGetValue(marker.Player, out RemotePlayer? player) ? marker with { Position = player.At(ViewTick()).Position } : marker;
 
     /// <summary>Drops the weapon in the hands.</summary>
     public void DropWeapon() => m_Reliable.Send(m_MessageWriter.Clear().Byte((byte)ClientMessageType.Drop));
@@ -346,7 +365,7 @@ public sealed class GameClient : IDisposable
 
         Weapon weapon = Weapons[shot.Weapon];
         List<PlayerPose> targets = GetRemotePlayers().Where(player => player.Alive && player.PlayerId != shooterId)
-            .Select(player => new PlayerPose(player.PlayerId, player.Position, player.Crouching, GetDisguise(player.PlayerId)?.Size ?? default)).ToList();
+            .Select(player => new PlayerPose(player.PlayerId, player.Position, player.Crouching, GetDisguise(player.PlayerId)?.Size ?? default, GetSize(player.PlayerId))).ToList();
         return shot.Directions(weapon.Pellets).Select(direction => HitTest.Trace(Map, shot.Origin, direction, weapon, targets).End).ToList();
     }
 
@@ -612,6 +631,38 @@ public sealed class GameClient : IDisposable
                 else
                 {
                     m_Disguises[disguise.PlayerId] = disguise;
+                }
+
+                break;
+            case SizeMessage size:
+                m_Sizes[size.PlayerId] = size.Size;
+                break;
+            case EffectMessage effect:
+                int place = m_Effects.FindIndex(running => running.Effect.Id == effect.Id);
+                var begun = new RunningEffect(effect, Stopwatch.GetTimestamp());
+                if (place < 0 && effect.Seconds > 0)
+                {
+                    m_Effects.Add(begun);
+                }
+                else if (place >= 0 && effect.Seconds > 0)
+                {
+                    m_Effects[place] = begun;
+                }
+                else if (place >= 0)
+                {
+                    m_Effects.RemoveAt(place);
+                }
+
+                break;
+            case WornMessage worn:
+                WornMessage[] things = [.. GetWorn(worn.PlayerId).Where(thing => thing.Part != worn.Part), .. worn.Model.Length > 0 ? new[] { worn } : []];
+                if (things.Length == 0)
+                {
+                    m_Worn.Remove(worn.PlayerId);
+                }
+                else
+                {
+                    m_Worn[worn.PlayerId] = things;
                 }
 
                 break;

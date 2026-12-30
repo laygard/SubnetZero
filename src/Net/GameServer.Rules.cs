@@ -46,6 +46,7 @@ public sealed partial class GameServer
             return;
         }
 
+        settings = m_Mode.Complete(settings);
         // Mode, map, port and tick rate stay. Everything else may change.
         Settings = CommonRules.Apply(settings, settings.Rules).Sanitized() with
         {
@@ -95,6 +96,11 @@ public sealed partial class GameServer
         m_ScriptSettings["max_health"] = Settings.MaxHealth;
         m_ScriptSettings["friendly_fire"] = Settings.FriendlyFire ? 1 : 0;
         m_ScriptSettings["traps"] = Settings.Traps;
+        m_ScriptSettings["power_ups"] = Settings.PowerUps;
+        m_ScriptSettings["power_up_time"] = Settings.PowerUpSeconds;
+        m_ScriptSettings["funny_hits"] = Settings.FunnyHits ? 1 : 0;
+        m_ScriptSettings["funny_hits_damage"] = Settings.FunnyHitsDamage;
+        m_ScriptSettings["funny_hits_time"] = Settings.FunnyHitsSeconds;
         m_ScriptSettings["animals"] = Settings.Animals ? 1 : 0;
         foreach (SettingInfo setting in m_Mode.Settings)
         {
@@ -231,6 +237,7 @@ public sealed partial class GameServer
         m_History.Clear();
         PrepareGrid();
         m_FairPlaces.Clear();
+        m_TeamPlaces = null;
         m_Decor = new DecorField(map, Content.Decor);
         m_Blasts.Clear();
         foreach (Entity entity in m_Entities.Values.ToList())

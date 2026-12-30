@@ -68,6 +68,8 @@ public sealed partial class GameSession : Node3D
     private System.Numerics.Vector2 m_RecoilBefore;
     private float m_Roll;
     private float m_RollShown;
+    private float m_Drunk;
+    private float m_DrunkTime;
     private Vector2 m_LookBefore;
     private (byte Weapon, FireMode Mode, string? Load) m_ShownMode;
     private byte m_Slot;
@@ -492,7 +494,7 @@ public sealed partial class GameSession : Node3D
             if (before.Crouching != m_Client.State.Crouching && !before.OnGround && !m_Client.State.OnGround)
             {
                 // Only the legs move, the eyes stay where they are.
-                m_EyeHeight = m_Client.State.Height - PlayerState.EyeBelowTop;
+                m_EyeHeight = m_Client.State.Height - PlayerState.EyeBelowTop + m_Client.State.EyeLift;
             }
 
             float climbed = m_Client.State.Position.Y - before.Position.Y;
@@ -525,7 +527,7 @@ public sealed partial class GameSession : Node3D
         m_World.ShowPlayers(players, m_Client, (float)delta, hidden: watched);
         ShowOwnBody((float)delta, (float)(m_TickTime / tickSeconds));
         m_World.ShowEntities(m_Client.Entities, m_Client, (float)delta);
-        m_World.ShowMarkers(m_Client.Markers, (float)delta);
+        m_World.ShowMarkers(m_Client.OtherMarkers, (float)delta);
         m_Decor.ShowField(m_Client.Decor, m_Assets!);
     }
 
@@ -635,7 +637,7 @@ public sealed partial class GameSession : Node3D
     {
         PlayerState state = m_Client.State;
         Weapon weapon = m_Client.ActiveWeapon;
-        m_EyeHeight = Mathf.Lerp(m_EyeHeight, state.Height - PlayerState.EyeBelowTop, Approach(18, delta));
+        m_EyeHeight = Mathf.Lerp(m_EyeHeight, state.Height - PlayerState.EyeBelowTop + state.EyeLift, Approach(18, delta));
         m_StepOffset = Mathf.Lerp(m_StepOffset, 0, Approach(14, delta));
         // The view climbs with the recoil, so the crosshair always shows where the next bullet goes. All of the movement comes from the rules.
         var recoil = System.Numerics.Vector2.Lerp(m_RecoilBefore, state.RecoilOffset, alpha);
@@ -647,6 +649,15 @@ public sealed partial class GameSession : Node3D
         // A scope begins with a slight approach while it comes to the eye.
         float aimFov = weapon.CanAim ? weapon.AimFov : NormalFov * 0.88f;
         float fov = state.Zoomed ? weapon.ZoomFov : Mathf.Lerp(NormalFov, aimFov, Mathf.SmoothStep(0, 1, state.AimShare));
+        // Everything turns around the crosshair, so aiming stays honest.
+        m_Drunk = Mathf.MoveToward(m_Drunk, m_Client.Effects.Any(running => running.Effect.View == "drunk") ? 1 : 0, delta * 1.5f);
+        if (m_Drunk > 0)
+        {
+            m_DrunkTime += delta;
+            m_Camera.Rotation += new Vector3(0, 0, m_Drunk * ((Mathf.Sin(m_DrunkTime * 1.7f) * 0.3f) + (Mathf.Sin(m_DrunkTime * 2.9f) * 0.1f)));
+            fov *= 1 + (m_Drunk * 0.16f * Mathf.Sin(m_DrunkTime * 2.3f));
+        }
+
         m_Camera.Fov = Mathf.Lerp(m_Camera.Fov, fov, Approach(28, delta));
         ShowOwnDisguise(WorldView.ToGodot(m_Client.GetRenderPosition(alpha)));
     }

@@ -118,9 +118,12 @@ internal static class MessageFormat
     public static OwnStatus ReadOwn(ref PacketReader reader) =>
         new(reader.Int(), reader.UShort(), reader.Bool(), reader.Int(), reader.Bool(), reader.Byte() switch { 1 => true, 2 => false, _ => null }, reader.UShort() / 10f);
 
-    public static void Write(PacketWriter writer, in PlayerState state) => writer
+    public static void Write(PacketWriter writer, in PlayerState state)
+    {
+        bool effects = state.Effects != EffectValues.None || state.EyeLift != 0;
+        writer
         .Vector(state.Position).Vector(state.Velocity).Float(state.Yaw).Float(state.Pitch)
-        .Byte((byte)((state.OnGround ? 1 : 0) | (state.Crouching ? 2 : 0) | (state.TriggerHeld ? 4 : 0) | (state.Zoomed ? 8 : 0) | (state.JumpHeld ? 16 : 0) | (state.Frozen ? 32 : 0) | (state.FireModeHeld ? 64 : 0)))
+        .Byte((byte)((state.OnGround ? 1 : 0) | (state.Crouching ? 2 : 0) | (state.TriggerHeld ? 4 : 0) | (state.Zoomed ? 8 : 0) | (state.JumpHeld ? 16 : 0) | (state.Frozen ? 32 : 0) | (state.FireModeHeld ? 64 : 0) | (effects ? 128 : 0)))
         .Float(state.Modifiers.Speed).Float(state.Modifiers.Gravity).Float(state.Modifiers.Jump).Byte(state.Modifiers.AirJumps).Byte(state.AirJumpsUsed)
         .Byte(state.ActiveSlot).UShort(state.CooldownTicks).UShort(state.ReloadTicks).Float(state.RecoilShots).Byte(state.BurstLeft).UShort(state.SpinTicks)
         .Float(state.RecoilOffset.X).Float(state.RecoilOffset.Y).Float(state.RecoilGoal.X).Float(state.RecoilGoal.Y).Short(state.RecoilWait).Float(state.Heat).Float(state.AimShare)
@@ -129,6 +132,13 @@ internal static class MessageFormat
         .Byte(state.Melee.Weapon).Byte((byte)state.Melee.Magazine)
         .Byte(state.Grenade1.Weapon).Byte((byte)state.Grenade1.Magazine).Byte(state.Grenade2.Weapon).Byte((byte)state.Grenade2.Magazine)
         .Byte(state.Grenade3.Weapon).Byte((byte)state.Grenade3.Magazine).Byte(state.Grenade4.Weapon).Byte((byte)state.Grenade4.Magazine);
+        if (effects)
+        {
+            EffectValues values = state.Effects;
+            writer.Float(values.Speed).Float(values.Gravity).Float(values.Jump).Float(values.Grip).Float(values.Spread).Float(values.Size)
+                .Byte((byte)((values.Inverted ? 1 : 0) | (values.Hopping ? 2 : 0) | (values.SingleShot ? 4 : 0))).Float(state.EyeLift);
+        }
+    }
 
     public static PlayerState ReadState(ref PacketReader reader)
     {
@@ -167,6 +177,14 @@ internal static class MessageFormat
         state.Grenade2 = new WeaponSlot(reader.Byte(), reader.Byte(), 0);
         state.Grenade3 = new WeaponSlot(reader.Byte(), reader.Byte(), 0);
         state.Grenade4 = new WeaponSlot(reader.Byte(), reader.Byte(), 0);
+        if ((flags & 128) != 0)
+        {
+            (float speed, float gravity, float jump, float grip, float spread, float size) = (reader.Float(), reader.Float(), reader.Float(), reader.Float(), reader.Float(), reader.Float());
+            byte what = reader.Byte();
+            state.Effects = new EffectValues(speed, gravity, jump, grip, spread, size, (what & 1) != 0, (what & 2) != 0, (what & 4) != 0);
+            state.EyeLift = reader.Float();
+        }
+
         return state;
     }
 

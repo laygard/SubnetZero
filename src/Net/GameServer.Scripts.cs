@@ -25,6 +25,7 @@ public sealed partial class GameServer : IScriptWorld
 
     private readonly Dictionary<string, MarkerMessage> m_Markers = [];
     private readonly Dictionary<(int, float, float), IReadOnlyList<Vector3>> m_FairPlaces = [];
+    private (float Radius, IReadOnlyList<Vector3> Places)? m_TeamPlaces;
 
     /// <summary>Those of them that notice shots.</summary>
     private readonly List<Entity> m_Alert = [];
@@ -138,7 +139,7 @@ public sealed partial class GameServer : IScriptWorld
     {
         (float distance, ushort player) = HitTest.Raycast(m_Map, origin, direction, range, m_Sessions.Values
             .Where(session => session.Alive && session != ignore)
-            .Select(session => new PlayerPose(session.PlayerId, session.State.Position, session.State.Crouching, session.Costume?.Size ?? default)).ToList());
+            .Select(session => new PlayerPose(session.PlayerId, session.State.Position, session.State.Crouching, session.Costume?.Size ?? default, session.State.Effects.Size)).ToList());
         return new ScriptHit(origin + (direction * distance), distance, m_Sessions.Values.FirstOrDefault(session => session.PlayerId == player));
     }
 
@@ -189,13 +190,33 @@ public sealed partial class GameServer : IScriptWorld
         return places;
     }
 
+    public IReadOnlyList<Vector3> FindTeamPlaces(float radius)
+    {
+        if (m_TeamPlaces is not { } known || known.Radius != radius)
+        {
+            m_Grid ??= new NavGrid(m_Map);
+            m_TeamPlaces = known = (radius, TeamPlaces.Find(m_Map, m_Grid, radius));
+        }
+
+        return known.Places;
+    }
+
     /// <summary>What is marked at the moment.</summary>
     public IReadOnlyCollection<MarkerMessage> Markers => m_Markers.Values;
 
     public bool SetMarker(string id, MarkerDescription marker)
     {
         var message = new MarkerMessage(
-            TextRules.Clean(id, 60), marker.Position, marker.Radius, TextRules.Clean(marker.Color, 9), marker.Label, marker.Status);
+            TextRules.Clean(id, 60), marker.Position, marker.Radius, TextRules.Clean(marker.Color, 9), marker.Label, marker.Status)
+        {
+            Player = marker.Player,
+        };
+        if (marker.Player != 0)
+        {
+            // Every computer knows where the player is. The place of the first moment is only for guests who do not see anybody yet.
+            message = message with { Position = m_Markers.GetValueOrDefault(message.Id) is { } same && same.Player == marker.Player ? same.Position : marker.Position };
+        }
+
         if (!m_Markers.TryGetValue(message.Id, out MarkerMessage? old) && m_Markers.Count >= MaxMarkers)
         {
             return false;
@@ -578,6 +599,16 @@ public sealed partial class GameServer : IScriptWorld
             {
                 SendTo(session, disguise);
             }
+
+            foreach (WornMessage worn in other.Worn.Values)
+            {
+                SendTo(session, worn);
+            }
+
+            if (other.State.Effects.Size != 1)
+            {
+                SendTo(session, new SizeMessage(other.PlayerId, other.State.Effects.Size));
+            }
         }
 
         m_Scripts.Raise("PlayerJoin", ("player", session), ("returned", session.Returned));
@@ -650,7 +681,7 @@ public sealed partial class GameServer : IScriptWorld
         public void SetPosition(Vector3 position) => Position = position;
 
         public EntityMessage Describe() => new(
-            Id, Description.Shape, Description.Model ?? "", Description.Size, TextRules.Clean(Description.Color, 9), Position, Description.Rotation);
+            Id, Description.Shape, Description.Model ?? "", Description.Size, TextRules.Clean(Description.Color, 9), Position, Description.Rotation) { Hovers = Description.Hovers };
 
         public void Remove()
         {
