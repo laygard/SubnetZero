@@ -230,6 +230,9 @@ def sandbags(low, high):
                 edge = (low if side < 0 else high)[y] - side * random.uniform(0.0, 0.035)
                 p[y], q[y] = min(edge, middle), max(edge, middle)
                 mesh.box(p, q, out.GRAVEL, shade(tone, random.uniform(0.74, 1.0)), 0.065, None, ("-y", ("+" if side < 0 else "-") + "xyz"[y]))
+                # From below one looks between two bags into the upper one.
+                mesh.add(out.GRAVEL, [(p[0], p[1], p[2]), (q[0], p[1], p[2]), (q[0], p[1], q[2]), (p[0], p[1], q[2])], [(0, -1, 0)] * 4, [[0, 1, 2], [0, 2, 3]], shade(tone, 0.45))
+                kit.keep()
     for face in sides(low, high):
         face.dirt(face.start, face.end, low[1], 0.3, 0.9, 0.004)
 
@@ -617,6 +620,7 @@ def main():
     rays = int(sys.argv[2]) if len(sys.argv) > 2 and sys.argv[2].isdigit() else 48
     for part in (land, ramp, walls, cover, starts, damage):
         part()
+    plan.joints()
     weather()
     plan.border()
     if "--plan" in sys.argv:

@@ -585,7 +585,7 @@ def liquid_tank(low, high):
 def freight_container(low, high, tint, number):
     """Freight container with ribbed walls and doors at one end."""
     x = 0 if high[0] - low[0] > high[2] - low[2] else 2
-    height = high[1] - low[1]
+    height, first = high[1] - low[1], len(mesh.pieces)
     inner = np.array((0.05, 0.05, 0.05))
     mesh.box(low + inner, high - inner, METAL, tint, 0.01, 0.9)
     dark = shade(tint, 0.9)
@@ -597,6 +597,7 @@ def freight_container(low, high, tint, number):
             mesh.box((cx, low[1], cz), (cx + 0.15, high[1], cz + 0.15), METAL, dark, 0.012, 0.9)
             for y in (low[1], high[1] - 0.13):
                 mesh.box((cx - 0.006, y, cz - 0.006), (cx + 0.156, y + 0.13, cz + 0.156), METAL, DARK, 0.01)
+    keep(first)
     for face in around(low, high):
         if face.axis != x:
             count = round((face.end - face.start - 0.4) / 0.28)
@@ -664,13 +665,14 @@ def generator_set(low, high, tint=YELLOW):
 def oil_transformer(low, high):
     """Large transformer that fills its box: fins on the long sides, a control box at the front."""
     x = 0 if high[0] - low[0] > high[2] - low[2] else 2
-    tint = (128, 148, 138)
+    tint, first = (128, 148, 138), len(mesh.pieces)
     mesh.box(low, (high[0], 0.2, high[2]), CONCRETE, (210, 206, 198), 0.02, 1.0, skip=("-y",))
     inner = np.full(3, 0.14)
     inner[1] = 0
     inner[x] = 0.06
     mesh.box(low + inner + (0, 0.18, 0), high - inner - (0, 0.05, 0), METAL, tint, 0.02, 0.8)
     mesh.box((low[0], high[1] - 0.16, low[2]), high, METAL, shade(tint, 0.9), 0.03, 0.8)
+    keep(first)
     for face in around(low, high):
         if face.axis != x:
             groups = 4

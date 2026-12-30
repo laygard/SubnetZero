@@ -18,7 +18,7 @@ import scars
 import stones
 from geometry import linear, quads, unit
 from map_finish import Weather, fractal, landscape, mix, tuft
-from map_kit import METAL, WOOD, around, ground, mesh, random, shade
+from map_kit import keep, METAL, WOOD, around, ground, mesh, random, shade
 from map_plan import Plan
 from map_scenery import PAVING, RUBBLE, STUCCO, cloth, palm
 from plants import bush, own_numbers
@@ -497,7 +497,8 @@ def pier(x0, z0, x1, z1, top, end):
     low, high = plan.hidden((x0, y, z0), (x1, top, z1), RUBBLE)
     stones.block(low, high, RUBBLE, STONE, 0.12, 0.85, 0.035)
     # The lower edge of the stones is uneven. This stands behind it and goes into the ground.
-    mesh.box((x0 + 0.08, y - 0.25, z0 + 0.08), (x1 - 0.08, y + 0.3, z1 - 0.08), RUBBLE, shade(STONE, 0.7), 0, None, ("-y", "+y"))
+    mesh.box((x0 + 0.06, y - 0.25, z0 + 0.06), (x1 - 0.06, y + 0.3, z1 - 0.06), RUBBLE, shade(STONE, 0.7), 0, None, ("-y", "+y"))
+    keep(hidden=True)
     for h in (y + 0.32, top - 0.42):
         for face in around(low, high):
             count = max(1, round((face.end - face.start) / 1.1))
@@ -1031,6 +1032,7 @@ def main():
     mesh.weld = True
     for part in (land, cellar, courtyard, northern_houses, street, southern_houses, terrace, river, yards, pavement, marks, dress, ends):
         part()
+    plan.joints()
     weather()
     plan.border()
     if "--plan" in sys.argv:

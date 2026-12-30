@@ -129,7 +129,7 @@ def house(x0, z0, x1, z1, height, tint=MUD, base=0.0, doors=(), windows=(), crow
 
 def on_roof(low, high, tint, bevel=0.05, step=None):
     """Wall on a flat roof. The edge of the roof is rounded, so the wall begins a little below it and stands out by a hair."""
-    plan.hidden(low, high, STUCCO)
+    plan.bodies.append((*plan.hidden(low, high, STUCCO), STUCCO, tint))
     mesh.box((low[0] - 0.003, low[1] - 0.06, low[2] - 0.003), (high[0] + 0.003, high[1], high[2] + 0.003), STUCCO, tint, bevel, step)
 
 
@@ -301,6 +301,7 @@ def portal():
     for x in (-8.2, -1.8):
         mesh.box((x - 0.35, 6.4, -9.4), (x + 0.35, 7.0, -4.6), STUCCO, PALE, 0.08, 1.2)
         dome(x, -5.2, 7.0, 0.42, TILES, TURQUOISE, 1.1)
+        mesh.lathe((x, 7.0, -5.2), (0, -1, 0), [(-0.002, 0.42), (0.0, 0.02)], TILES, TURQUOISE, 24, False)
     mesh.box((-8.5, 6.38, -5.0), (-1.5, 6.75, -4.55), STUCCO, PALE, 0.05, 1.2)
     # Wings of the wooden gate stand open against the walls of the passage.
     for x, s in ((-6.49, 1), (-3.51, -1)):
@@ -924,6 +925,7 @@ def main():
     scars.use(plan)
     for part in (land, inn, bazaar, cistern, river_bed, town, marks, decoration):
         part()
+    plan.joints()
     weather()
     plan.border()
     if "--plan" in sys.argv:

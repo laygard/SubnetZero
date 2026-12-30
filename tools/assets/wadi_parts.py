@@ -330,7 +330,7 @@ def parapet(x0, z0, x1, z1, y, tint, rng, high=0.45):
     """Edge of a flat roof with a coping that is not quite even, and rounded knobs at the corners."""
     for a, b, c, d in ((x0, z0, x1, z0 + 0.24), (x0, z1 - 0.24, x1, z1), (x0, z0 + 0.24, x0 + 0.24, z1 - 0.24), (x1 - 0.24, z0 + 0.24, x1, z1 - 0.24)):
         # The walls below have rounded edges. It reaches down behind them and is closed from below, or the sky would shine through a slit.
-        mesh.box((a - 0.003, y - 0.06, b - 0.003), (c + 0.003, y + high, d + 0.003), STUCCO, tint, 0.0, 2.4, ("+y",))
+        mesh.box((a - 0.003, y - 0.06, b - 0.003), (c + 0.003, y + high + 0.04, d + 0.003), STUCCO, tint, 0.0, 2.4, ("+y",))
         mesh.box((a - 0.05, y + high, b - 0.05), (c + 0.05, y + high + 0.09, d + 0.05), STUCCO, shade(WHITE, rng.uniform(0.93, 1.0)), 0, 2.4)
     for x in (x0 + 0.12, x1 - 0.12):
         for z in (z0 + 0.12, z1 - 0.12):
@@ -348,6 +348,8 @@ def roof(x0, z0, x1, z1, y, tint, seed=0):
     rng.shuffle(spots)
     x, z = spots[0]
     if wide > 5 and deep > 5:
+        # Not over the edge of the roof
+        x, z = min(max(x, x0 + 1.5), x1 - 1.5), min(max(z, z0 + 1.3), z1 - 1.3)
         low, high = np.array((x - 1.2, y, z - 1.0)), np.array((x + 1.2, y + 2.2, z + 1.0))
         mesh.box(low, high, STUCCO, tint, 0.03, 1.5, ("-y",))
         mesh.box(low + (-0.08, 2.2, -0.08), high + (0.08, 0.1, 0.08), STUCCO, WHITE, 0.03, 1.5)
@@ -573,6 +575,10 @@ def layered_rock(x, z, w, d, h, y, rng, light=(236, 220, 194), dark=(200, 180, 1
     mesh.add(ROCK, places.reshape(-1, 3), normal.reshape(-1, 3), around_it)
     mesh.pieces[-1]["faces"] = around_it
     mesh.pieces[-1]["tint"] = linear(np.clip(tone.reshape(-1, 3), 0, 255))
+    # Its layers fold over each other, and at some folds there are hairlines. A coarse core closes them.
+    core = (places[::max(1, sides // 12), 1:-3:3] - (x, 0, z)) * (0.86, 1, 0.86) + (x, 0, z)
+    mesh.add(ROCK, core.reshape(-1, 3), unit_rows((core - (x, y + h * 0.4, z)).reshape(-1, 3)), quads(np.arange(core.shape[0] * core.shape[1]).reshape(core.shape[:2])), shade(dark, 0.7))
+    kit.keep(hidden=True)
     # Sand has gathered around its foot, most of it on the side away from the wind.
     edge = places[:, 1]
     out = unit_rows(edge - (x, y, z))

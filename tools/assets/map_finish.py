@@ -24,7 +24,7 @@ def refine(large=0.7, narrow=2.2, groups=("map",), skip=PLAIN + SOFT):
     Walls and floors need many corners for soft light and stains, beams and frames only a few.
     """
     for piece in mesh.pieces:
-        if piece["group"] not in groups or piece["material"] in skip:
+        if piece["group"] not in groups or piece["material"] in skip or piece.get("coarse"):
             continue
         extent = np.sort(np.ptp(piece["positions"], axis=0))
         limit = large if extent[1] > 0.6 else narrow
@@ -68,7 +68,7 @@ def cull(boxes, groups=("map",)):
     before = mesh.triangle_count()
     for piece in mesh.pieces:
         # The uneven surface of hedges lies partly behind their box.
-        if piece["group"] not in groups or piece["material"] in PLAIN + SOFT + ("base:grass",):
+        if piece["group"] not in groups or piece["material"] in PLAIN + SOFT + ("base:grass",) or piece.get("keep"):
             continue
         faces, corners = piece["faces"], piece["positions"][piece["faces"]]
         normal = piece["normals"][faces].mean(1)
@@ -79,9 +79,10 @@ def cull(boxes, groups=("map",)):
         near = ((lows < high) & (highs > low)).all(1)
         if not near.any():
             continue
-        for k in range(4):
-            # The corners a little inside of the triangle, and its middle, seen from just in front of it
-            point = (middle if k == 3 else corners[:, k] * 0.94 + middle * 0.06) + normal * 0.035
+        for k in range(7):
+            # Its middle and the corners a little inside of the triangle, seen from just in front of it. Twice, because the last
+            # hand's breadth of a large one may be all that can be seen.
+            point = (middle if k == 6 else corners[:, k % 3] * (0.94, 0.99)[k // 3] + middle * (0.06, 0.01)[k // 3]) + normal * 0.035
             above, below = point[:, None] - lows[near][None], highs[near][None] - point[:, None]
             # What faces up may lie right at the lower side of a box: the ground under a wall.
             above[..., 1] = np.where((normal[:, 1:2] > 0.5) & (above[..., 1] > -0.1), 9, above[..., 1])
