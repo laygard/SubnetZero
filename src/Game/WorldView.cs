@@ -15,6 +15,8 @@ public sealed partial class WorldView : Node3D
     private const int MaxTemporary = 200;
     private const double FlashSeconds = 0.045;
     private const double PaintSeconds = 9;
+    private const double WeightPerBox = 8_000;
+    private const double WeightOfModel = 1_500_000;
 
     /// <summary>What everybody sees.</summary>
     public const uint WorldLayer = 1;
@@ -151,16 +153,19 @@ public sealed partial class WorldView : Node3D
         };
     }
 
+    /// <summary>What <see cref="Build"/> will take, compared to the files.</summary>
+    public static double WeightOf(GameMap map) => (map.Boxes.Count(box => box.Visible) * WeightPerBox) + WeightOfModel;
+
+    /// <summary>Replaces the old map, one step after the other.</summary>
     /// <param name="quality">0 = low, 1 = medium, 2 = high. Only changes effects, never what can be seen.</param>
-    public void Build(GameMap map, ModAssets assets, int quality)
+    public IEnumerable<LoadStep> Build(GameMap map, ModAssets assets, ModAssets.MapModel model, int quality, LoadingJob job)
     {
-        // A second call replaces the old map.
         m_Assets = assets;
         m_GameMap = map;
         ClearField();
         m_Map.QueueFree();
         m_Map = new Node3D();
-        (m_MapModel, m_NightThings) = (null, null);
+        (m_MapModel, m_NightThings) = (model, null);
         AddChild(m_Map);
         if (m_Environment is null)
         {
@@ -174,6 +179,7 @@ public sealed partial class WorldView : Node3D
             m_Map.AddChild(CreateLamp(new Vector3(lamp.Position[0], lamp.Position[1], lamp.Position[2]), lamp.Color, lamp.Energy, lamp.Range));
         }
 
+        yield return LoadStep.Next;
         foreach (MapBox box in map.Boxes)
         {
             if (!box.Visible)
@@ -190,23 +196,29 @@ public sealed partial class WorldView : Node3D
                 MaterialOverride = assets.Wall(box.Material, map.Light.Wet),
                 GIMode = GeometryInstance3D.GIModeEnum.Static,
             });
+            job.Finish(WeightPerBox);
+            yield return LoadStep.Next;
         }
 
-        // Walls have to stay exactly where the collision is, so a map gets no simpler shapes for the distance.
-        Node3D? model = assets.CreateModel(map.Model, detailed: true);
-        m_Impacts.UseMap(map, assets.SurfacesOf(map, model), assets.Content, assets.Water);
-        if (model is not null)
+        m_Impacts.UseMap(map, model.Surfaces, assets.Content, assets.Water);
+        if (model.Root is Node3D root)
         {
-            assets.UseMapMaterials(model, map.Light.Wet);
-            foreach (MeshInstance3D mesh in ModAssets.FindAll<MeshInstance3D>(model))
+            foreach (LoadStep step in assets.UseMapMaterials(root, map.Light.Wet))
+            {
+                yield return step;
+            }
+
+            foreach (MeshInstance3D mesh in ModAssets.FindAll<MeshInstance3D>(root))
             {
                 mesh.GIMode = GeometryInstance3D.GIModeEnum.Static;
             }
 
-            m_Map.AddChild(model);
-            m_MapModel = model;
+            yield return LoadStep.Next;
+            m_Map.AddChild(root);
         }
 
+        job.Finish(WeightOfModel);
+        yield return LoadStep.Next;
         ShowNightThings();
     }
 

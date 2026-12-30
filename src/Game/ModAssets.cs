@@ -12,7 +12,7 @@ namespace SubnetZero.Game;
 /// Turns the files of mods into models, materials and sounds while the game is running.
 /// Everything is loaded once and shared. Broken files are reported and replaced by simple shapes.
 /// </summary>
-public sealed class ModAssets(ModContent content) : IDisposable
+public sealed partial class ModAssets(ModContent content) : IDisposable
 {
     private readonly Dictionary<string, Node3D?> m_Models = [];
     private const float StainMeters = 13;
@@ -81,8 +81,7 @@ public sealed class ModAssets(ModContent content) : IDisposable
 
     /// <summary>A new copy of a model, or null if there is none or it cannot be read.</summary>
     /// <param name="prepare">Called once for the original, before the first copy.</param>
-    /// <param name="detailed">Without simpler shapes for the distance. Only the first call for a model decides.</param>
-    public Node3D? CreateModel(string? reference, Action<Node3D>? prepare = null, bool detailed = false)
+    public Node3D? CreateModel(string? reference, Action<Node3D>? prepare = null)
     {
         if (string.IsNullOrEmpty(reference))
         {
@@ -91,14 +90,9 @@ public sealed class ModAssets(ModContent content) : IDisposable
 
         if (!m_Models.TryGetValue(reference, out Node3D? model))
         {
-            model = ReadModel(reference);
+            model = ReadModel(reference, detailed: false)?.Root;
             if (model is not null)
             {
-                if (!detailed)
-                {
-                    AddDistantShapes(model);
-                }
-
                 prepare?.Invoke(model);
             }
 
@@ -173,18 +167,10 @@ public sealed class ModAssets(ModContent content) : IDisposable
     }
 
     /// <summary>Gives the surfaces of a map model the materials of the mods, wherever the names match.</summary>
-    public void UseMapMaterials(Node3D model, float wet = 0)
+    public IEnumerable<LoadStep> UseMapMaterials(Node3D model, float wet)
     {
-        if (RenderingServer.GetCurrentRenderingMethod() == "gl_compatibility")
-        {
-            foreach (MeshInstance3D mesh in FindAll<MeshInstance3D>(model))
-            {
-                UseSrgbCorners(mesh);
-            }
-        }
-
         var foliage = new Dictionary<string, ShaderMaterial>();
-        ForEachSurface(model, (mesh, index, name, original) =>
+        foreach ((MeshInstance3D mesh, int index, string name, StandardMaterial3D? original) in SurfacesIn(model))
         {
             if (content.Materials.ContainsKey(name))
             {
@@ -203,25 +189,22 @@ public sealed class ModAssets(ModContent content) : IDisposable
 
                 mesh.SetSurfaceOverrideMaterial(index, material);
             }
-        });
+
+            yield return LoadStep.Next;
+        }
     }
 
     /// <summary>
     /// Models store the colors of their corners linear. The Compatibility renderer multiplies them with the texture before it
     /// converts the result to linear, so there they would count twice: too dark and too strong. VertexColorIsSrgb has no effect in it.
     /// </summary>
-    private static void UseSrgbCorners(MeshInstance3D mesh)
+    private static ImporterMesh WithSrgbCorners(ImporterMesh old)
     {
-        if (mesh.Mesh is not ArrayMesh old)
-        {
-            return;
-        }
-
         const int colorIndex = (int)Mesh.ArrayType.Color;
-        var result = new ArrayMesh();
+        var result = new ImporterMesh();
         for (int i = 0; i < old.GetSurfaceCount(); i++)
         {
-            Godot.Collections.Array arrays = old.SurfaceGetArrays(i);
+            Godot.Collections.Array arrays = old.GetSurfaceArrays(i);
             if (arrays[colorIndex].VariantType == Variant.Type.PackedColorArray)
             {
                 Color[] colors = arrays[colorIndex].AsColorArray();
@@ -233,11 +216,10 @@ public sealed class ModAssets(ModContent content) : IDisposable
                 arrays[colorIndex] = colors;
             }
 
-            result.AddSurfaceFromArrays(old.SurfaceGetPrimitiveType(i), arrays);
-            result.SurfaceSetMaterial(i, old.SurfaceGetMaterial(i));
+            result.AddSurface(old.GetSurfacePrimitiveType(i), arrays, null, null, old.GetSurfaceMaterial(i), old.GetSurfaceName(i), old.GetSurfaceFormat(i));
         }
 
-        mesh.Mesh = result;
+        return result;
     }
 
     public void ApplySkin(Node3D model, SkinInfo? skin)
@@ -295,15 +277,16 @@ public sealed class ModAssets(ModContent content) : IDisposable
         return [.. copies.Values];
     }
 
-    /// <summary>Everything of a map that steps and bullets can touch, with its material. Call it before the materials are replaced.</summary>
-    public SurfaceMap SurfacesOf(GameMap map, Node3D? model)
+    /// <summary>Everything of a map that steps and bullets can touch, with its material.</summary>
+    private SurfaceMap SurfacesOf(GameMap map, ReadModelResult? read)
     {
         var result = new SurfaceMap(SurfaceMap.AreaOf(map));
-        if (model is null)
+        if (read is null)
         {
             return result;
         }
 
+        Node3D model = read.Root;
         ForEachSurface(model, (mesh, index, name, _) =>
         {
             if (content.SurfaceOf(name) is not SurfaceKind kind || mesh.Mesh is not ArrayMesh shape || shape.SurfaceGetPrimitiveType(index) != Mesh.PrimitiveType.Triangles)
@@ -311,7 +294,7 @@ public sealed class ModAssets(ModContent content) : IDisposable
                 return;
             }
 
-            Godot.Collections.Array arrays = shape.SurfaceGetArrays(index);
+            Godot.Collections.Array arrays = read.ArraysOf(shape, index);
             if (arrays.Count == 0)
             {
                 return;
@@ -327,13 +310,14 @@ public sealed class ModAssets(ModContent content) : IDisposable
     }
 
     /// <summary>Each separate part of all surfaces with this material, for example every single window.</summary>
-    public static List<Core.Aabb> PartsOf(Node3D model, string material)
+    private static List<Core.Aabb> PartsOf(ReadModelResult read, string material)
     {
         var result = new List<Core.Aabb>();
+        Node3D model = read.Root;
         ForEachSurface(model, (mesh, index, name, _) =>
         {
             if (name == material && mesh.Mesh is ArrayMesh shape && shape.SurfaceGetPrimitiveType(index) == Mesh.PrimitiveType.Triangles
-                && shape.SurfaceGetArrays(index) is { Count: > 0 } arrays)
+                && read.ArraysOf(shape, index) is { Count: > 0 } arrays)
             {
                 (System.Numerics.Vector3[] points, int[] order) = TrianglesOf(arrays, mesh, model);
                 result.AddRange(NightLamps.Islands(points, order));
@@ -365,13 +349,21 @@ public sealed class ModAssets(ModContent content) : IDisposable
 
     internal static void ForEachSurface(Node3D model, Action<MeshInstance3D, int, string, StandardMaterial3D?> action)
     {
+        foreach ((MeshInstance3D mesh, int index, string name, StandardMaterial3D? original) in SurfacesIn(model))
+        {
+            action(mesh, index, name, original);
+        }
+    }
+
+    private static IEnumerable<(MeshInstance3D Mesh, int Index, string Name, StandardMaterial3D? Original)> SurfacesIn(Node3D model)
+    {
         IEnumerable<MeshInstance3D> meshes = FindAll<MeshInstance3D>(model);
         foreach (MeshInstance3D mesh in model is MeshInstance3D self ? meshes.Prepend(self) : meshes)
         {
             for (int i = 0; i < (mesh.Mesh?.GetSurfaceCount() ?? 0); i++)
             {
                 Material? original = mesh.Mesh!.SurfaceGetMaterial(i);
-                action(mesh, i, original?.ResourceName ?? "", original as StandardMaterial3D);
+                yield return (mesh, i, original?.ResourceName ?? "", original as StandardMaterial3D);
             }
         }
     }
@@ -481,35 +473,39 @@ public sealed class ModAssets(ModContent content) : IDisposable
 
         if (!m_Textures.TryGetValue(reference, out Texture2D? texture))
         {
-            var image = new Image();
-            Error error = Read(reference) is not byte[] data ? Error.FileCantRead : Path.GetExtension(reference) switch
-            {
-                ".png" => image.LoadPngFromBuffer(data),
-                ".jpg" => image.LoadJpgFromBuffer(data),
-                ".ktx2" => image.LoadKtxFromBuffer(data),
-                _ => Error.FileUnrecognized,
-            };
-            if (error == Error.Ok)
-            {
-                if (!image.IsCompressed() && !image.HasMipmaps())
-                {
-                    image.GenerateMipmaps();
-                }
-
-                texture = ImageTexture.CreateFromImage(image);
-            }
-            else
-            {
-                GD.PushWarning($"{reference}: {error}");
-            }
-
+            texture = ReadTexture(reference);
             m_Textures[reference] = texture;
         }
 
         return texture;
     }
 
-    private Node3D? ReadModel(string reference)
+    private Texture2D? ReadTexture(string reference)
+    {
+        var image = new Image();
+        Error error = Read(reference) is not byte[] data ? Error.FileCantRead : Path.GetExtension(reference) switch
+        {
+            ".png" => image.LoadPngFromBuffer(data),
+            ".jpg" => image.LoadJpgFromBuffer(data),
+            ".ktx2" => image.LoadKtxFromBuffer(data),
+            _ => Error.FileUnrecognized,
+        };
+        if (error != Error.Ok)
+        {
+            GD.PushWarning($"{reference}: {error}");
+            return null;
+        }
+
+        if (!image.IsCompressed() && !image.HasMipmaps())
+        {
+            image.GenerateMipmaps();
+        }
+
+        return ImageTexture.CreateFromImage(image);
+    }
+
+    /// <summary>Touches nothing that is shared, so it may run in the background.</summary>
+    private ReadModelResult? ReadModel(string reference, bool detailed)
     {
         if (Read(reference) is not byte[] data)
         {
@@ -520,47 +516,65 @@ public sealed class ModAssets(ModContent content) : IDisposable
         var document = new GltfDocument();
         var state = new GltfState();
         Error error = document.AppendFromBuffer(data, "", state);
-        if (error != Error.Ok || document.GenerateScene(state) is not Node3D model)
+        if (error != Error.Ok)
+        {
+            GD.PushWarning($"{reference}: {error}");
+            return null;
+        }
+
+        // All of this happens before the shapes travel to the graphics card. Fetching them back from there would stop the picture.
+        List<ImporterMesh> shapes = [];
+        foreach (GltfMesh mesh in state.GetMeshes())
+        {
+            if (mesh.Mesh is null)
+            {
+                continue;
+            }
+
+            if (detailed && RenderingServer.GetCurrentRenderingMethod() == "gl_compatibility")
+            {
+                mesh.Mesh = WithSrgbCorners(mesh.Mesh);
+            }
+            else if (!detailed)
+            {
+                AddDistantShapes(mesh.Mesh);
+            }
+
+            shapes.Add(mesh.Mesh);
+        }
+
+        if (document.GenerateScene(state) is not Node3D model)
         {
             GD.PushWarning($"{reference}: {error}");
             return null;
         }
 
         AddMipmaps(model);
-        return model;
+        return new ReadModelResult(model, detailed ? shapes.DistinctBy(shape => shape.GetMesh().GetInstanceId()).ToDictionary(shape => shape.GetMesh().GetInstanceId()) : []);
     }
 
     /// <summary>
     /// Simpler shapes of heavy models. The engine takes them as soon as the difference is smaller than a pixel, so nobody sees a
     /// change, and nothing has to be faded. Disguised players use the same models as real things and cannot be told apart by it.
     /// </summary>
-    private static void AddDistantShapes(Node3D model)
+    private static void AddDistantShapes(ImporterMesh shape)
     {
         const int enough = 1500;
         const float mergedAngle = 60;
-        var done = new Dictionary<ulong, ArrayMesh>();
-        IEnumerable<MeshInstance3D> meshes = FindAll<MeshInstance3D>(model);
-        foreach (MeshInstance3D mesh in model is MeshInstance3D self ? meshes.Prepend(self) : meshes)
+        if (shape.GetBlendShapeCount() == 0 && Enumerable.Range(0, shape.GetSurfaceCount()).Sum(index => IndexCountOf(shape.GetSurfaceArrays(index))) >= enough * 3)
         {
-            if (mesh.Mesh is not ArrayMesh shape || shape.GetBlendShapeCount() > 0
-                || Enumerable.Range(0, shape.GetSurfaceCount()).Sum(shape.SurfaceGetArrayIndexLen) < enough * 3)
-            {
-                continue;
-            }
-
-            if (!done.TryGetValue(shape.GetInstanceId(), out ArrayMesh? lighter))
-            {
-                ImporterMesh source = ImporterMesh.FromMesh(shape);
-                source.GenerateLods(mergedAngle, 0, []);
-                lighter = source.GetMesh();
-                done[shape.GetInstanceId()] = lighter;
-            }
-
-            if (lighter is not null && lighter.GetSurfaceCount() == shape.GetSurfaceCount())
-            {
-                mesh.Mesh = lighter;
-            }
+            shape.GenerateLods(mergedAngle, 0, []);
         }
+    }
+
+    private static int IndexCountOf(Godot.Collections.Array arrays) => arrays.Count > 0 && arrays[(int)Mesh.ArrayType.Index].VariantType == Variant.Type.PackedInt32Array
+        ? arrays[(int)Mesh.ArrayType.Index].AsInt32Array().Length : 0;
+
+    /// <param name="Shapes">Only for maps: the shapes as they were read, by the instance id of the finished one.</param>
+    private sealed record ReadModelResult(Node3D Root, Dictionary<ulong, ImporterMesh> Shapes)
+    {
+        public Godot.Collections.Array ArraysOf(ArrayMesh shape, int index) =>
+            Shapes.TryGetValue(shape.GetInstanceId(), out ImporterMesh? source) ? source.GetSurfaceArrays(index) : shape.SurfaceGetArrays(index);
     }
 
     /// <summary>The engine only creates them for imported files, not for those loaded while the game is running.</summary>

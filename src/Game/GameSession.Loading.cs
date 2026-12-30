@@ -1,0 +1,236 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using SubnetZero.Core;
+using SubnetZero.ModApi;
+using SubnetZero.Net;
+
+namespace SubnetZero.Game;
+
+/// <summary>Builds the world in small steps, so that the picture goes on: before the first match and whenever the map changes.</summary>
+public sealed partial class GameSession
+{
+    private const double WeightOfRest = 400_000;
+
+    /// <summary>The first pictures of a new world take longer than the others. Nobody has to see that.</summary>
+    private const int HiddenPictures = 4;
+
+    /// <summary>A player who may only watch gets no place on the map.</summary>
+    private const double PatienceForStart = 2;
+
+    private LoadingJob? m_Job;
+    private BackgroundWork? m_Files;
+    private ModAssets.MapModel? m_NewModel;
+    private int m_PicturesLeft;
+    private double m_EnteredFor;
+    private bool m_IsPrepared;
+
+    /// <summary>True until the first picture of the map can be shown.</summary>
+    public bool IsLoading { get; private set; } = true;
+
+    /// <summary>The first time takes everything, later only the map is new.</summary>
+    public bool IsChangingMap { get; private set; }
+
+    /// <summary>Finished share of the work for the map, 0 to 1.</summary>
+    public float LoadingProgress => m_PicturesLeft > 0 ? 1 : m_Job?.Progress ?? 0;
+
+    /// <summary>Returns true while there is nothing to play yet.</summary>
+    private bool UpdateLoading(double delta)
+    {
+        bool connected = m_Client.Status == ClientStatus.Connected;
+        if (m_Job is not null && m_ShownMap != m_Client.Map)
+        {
+            // Changed again before it was finished.
+            StopLoading();
+        }
+
+        if (m_Job is null && (m_Client.CanBuildWorld || (connected && m_ShownMap != m_Client.Map)))
+        {
+            IsLoading = true;
+            IsChangingMap = connected;
+            m_PicturesLeft = 0;
+            m_ShownMap = m_Client.Map;
+            m_Hud.Visible = false;
+            // Nobody sees the half finished world, so it does not have to be drawn.
+            GetViewport().Disable3D = true;
+            m_Job = new LoadingJob(BuildWorld);
+        }
+
+        if (!IsLoading)
+        {
+            return false;
+        }
+
+        if (m_Job is null)
+        {
+            // First its picture behind the loading screen.
+            return m_PicturesLeft == 0 || !FinishLoading(delta);
+        }
+
+        if (connected)
+        {
+            StandStill(delta);
+        }
+
+        if (AdvanceJob(m_Job))
+        {
+            StopLoading();
+            m_Client.EnterWorld();
+            GetViewport().Disable3D = false;
+            m_PicturesLeft = HiddenPictures;
+            m_EnteredFor = 0;
+        }
+
+        return true;
+    }
+
+    private static bool AdvanceJob(LoadingJob job)
+    {
+        try
+        {
+            return job.Advance();
+        }
+        catch (Exception exception)
+        {
+            // Half a world is still better than a screen that never ends.
+            GD.PushError(exception.ToString());
+            return true;
+        }
+    }
+
+    /// <summary>The game already runs, but the loading screen stays until its picture is really there.</summary>
+    private bool FinishLoading(double delta)
+    {
+        m_EnteredFor += delta;
+        if (m_Client.Life != 0 || m_EnteredFor > PatienceForStart)
+        {
+            m_PicturesLeft--;
+        }
+
+        if (m_PicturesLeft > 0)
+        {
+            return true;
+        }
+
+        IsLoading = false;
+        IsChangingMap = false;
+        m_Hud.Visible = true;
+        return true;
+    }
+
+    /// <summary>The server has to hear something, or it takes this player for lost.</summary>
+    private void StandStill(double delta)
+    {
+        double tickSeconds = m_Client.TickSeconds;
+        m_TickTime = Math.Min(m_TickTime + delta, tickSeconds * MaxTicksPerFrame);
+        while (m_TickTime >= tickSeconds)
+        {
+            m_TickTime -= tickSeconds;
+            m_Client.Tick(InputButtons.None, m_Yaw, m_Pitch);
+        }
+
+        // Shots of the last map or from behind the loading screen.
+        while (m_Client.TryGetEvent(out _))
+        {
+        }
+    }
+
+    private void StopLoading()
+    {
+        m_Job?.Dispose();
+        m_Job = null;
+        m_Files?.Dispose();
+        m_Files = null;
+        if (m_NewModel?.Root is Node3D model && !model.IsInsideTree())
+        {
+            model.QueueFree();
+        }
+
+        m_NewModel = null;
+        if (IsInsideTree())
+        {
+            GetViewport().Disable3D = false;
+        }
+    }
+
+    private IEnumerable<LoadStep> BuildWorld(LoadingJob job)
+    {
+        bool first = !m_IsPrepared;
+        ModAssets assets = m_Assets ??= new ModAssets(m_Client.Content);
+        ModContent content = m_Client.Content;
+        GameMap map = m_Client.Map;
+        Loca.Mods = content;
+
+        List<LoadWork> files = [assets.MapWork(map, model => m_NewModel = model), .. assets.TextureWork(map), .. assets.ModelWork(Enumerable.Range(0, m_Client.Decor.Count).Select(index => m_Client.Decor[index].Type.Model))];
+        if (first)
+        {
+            // Loaded now, so that the picture does not stop when a weapon or a player appears for the first time.
+            files.AddRange(assets.ModelWork(content.Characters.Select(character => character.Model), PlayerFigure.SplitAnimations));
+            files.AddRange(assets.ModelWork(content.Characters.Select(character => character.Arms)));
+            files.AddRange(assets.ModelWork(content.Weapons.All.SelectMany(weapon => new[] { weapon.Model, weapon.Projectile?.Model })));
+        }
+
+        double field = m_Client.Decor.Count * DecorView.WeightPerPiece;
+        job.Plan(files.Sum(file => file.Weight) + WorldView.WeightOf(map) + field + WeightOfRest);
+        yield return LoadStep.Next;
+
+        m_Files = new BackgroundWork(files);
+        while (!m_Files.IsDone)
+        {
+            if (m_Files.TryStore(out double weight))
+            {
+                job.Finish(weight);
+                yield return LoadStep.Next;
+            }
+            else
+            {
+                yield return LoadStep.Wait;
+            }
+        }
+
+        if (m_NewModel is ModAssets.MapModel model)
+        {
+            foreach (LoadStep step in m_World.Build(map, assets, model, m_Settings.Quality, job))
+            {
+                yield return step;
+            }
+        }
+
+        m_Loose.Map = map;
+        m_Loose.Clear();
+        yield return LoadStep.Next;
+        foreach (LoadStep step in m_Decor.Build(m_Client.Decor, assets, job))
+        {
+            yield return step;
+        }
+
+        if (first)
+        {
+            m_Hud.UseAssets(assets);
+            WishWeapons();
+            m_ClientMods = new ClientMods(m_Client.Libraries, m_Settings.TrustedLibraries.ContainsKey, this, m_Client, problem => m_Hud.ShowNotice(Loca.Text("mods.problem", problem)));
+            yield return LoadStep.Next;
+            UpdateLook();
+            SendKillCamWish();
+            m_IsPrepared = true;
+        }
+
+        job.Finish(WeightOfRest);
+    }
+
+    /// <summary>The weapons that the player has chosen before, if this server has them.</summary>
+    private void WishWeapons()
+    {
+        foreach (string id in new[] { m_Settings.Primary, m_Settings.Secondary, m_Settings.Melee })
+        {
+            if (m_Client.Weapons.All.Any(weapon => weapon.Id == id))
+            {
+                byte number = m_Client.Weapons.NumberOf(id);
+                m_Client.WantedPrimary = m_Client.Weapons[number].Slot == 1 ? number : m_Client.WantedPrimary;
+                m_Client.WantedSecondary = m_Client.Weapons[number].Slot == 2 ? number : m_Client.WantedSecondary;
+                m_Client.WantedMelee = m_Client.Weapons[number].Slot == 3 ? number : m_Client.WantedMelee;
+            }
+        }
+    }
+}

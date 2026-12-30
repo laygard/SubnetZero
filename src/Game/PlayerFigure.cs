@@ -347,7 +347,7 @@ public sealed partial class PlayerFigure : Node3D
     }
 
     /// <summary>Separates every clip into one for the body and one for the arms, so both can run independently.</summary>
-    private static void SplitAnimations(Node3D model)
+    public static void SplitAnimations(Node3D model)
     {
         if (ModAssets.FindAll<AnimationPlayer>(model).FirstOrDefault() is not AnimationPlayer legs)
         {

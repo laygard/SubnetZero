@@ -139,6 +139,18 @@ public sealed partial class GameClient : IDisposable
     /// <summary>Recognizes this player when coming back after a lost connection.</summary>
     public ulong PlayerKey { get; init; }
 
+    /// <summary>
+    /// Whoever draws a world needs time to build it. Then the server only hears after <see cref="EnterWorld"/> that this player is ready,
+    /// so nobody stands around in the match and gets shot while still looking at a loading screen.
+    /// </summary>
+    public bool BuildsWorld { get; init; }
+
+    /// <summary>Everything from the server is there and <see cref="EnterWorld"/> can follow.</summary>
+    public bool CanBuildWorld => Status == ClientStatus.Loading && m_Content is not null;
+
+    /// <summary>What the server has said about itself, null before it has answered.</summary>
+    public SessionInfo? KnownSession => m_Session;
+
     public bool Alive { get; private set; }
     public byte Team { get; private set; }
 
@@ -550,7 +562,8 @@ public sealed partial class GameClient : IDisposable
                 m_ServerEndPoint);
         }
 
-        if (m_Download is not { Result.IsCompleted: true } download)
+        // With a content the world is being built, whatever the exchange with other players does.
+        if (m_Content is not null || m_Download is not { Result.IsCompleted: true } download)
         {
             return;
         }
@@ -585,6 +598,20 @@ public sealed partial class GameClient : IDisposable
         m_Content = content;
         m_Decor = new DecorField(m_Map, content.Decor);
         m_State.Modifiers = MovementModifiers.None;
+        if (!BuildsWorld)
+        {
+            EnterWorld();
+        }
+    }
+
+    /// <summary>The world is ready, the server may let this player in.</summary>
+    public void EnterWorld()
+    {
+        if (!CanBuildWorld)
+        {
+            return;
+        }
+
         Status = ClientStatus.Connected;
         if (m_Download is not null)
         {

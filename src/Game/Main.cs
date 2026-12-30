@@ -97,7 +97,11 @@ public sealed partial class Main : Node
         }
     }
 
-    public override void _ExitTree() => m_Scanner?.Dispose();
+    public override void _ExitTree()
+    {
+        m_Scanner?.Dispose();
+        BackgroundWork.StopAll();
+    }
 
     public override void _Process(double delta)
     {
@@ -650,7 +654,7 @@ public sealed partial class Main : Node
         (m_LastServer, m_LastPassword) = (server, password);
         // The computer of the host sends anyway. There is no use in doing it twice.
         var transfer = new TransferOptions(m_Settings.ShareMods && host is null);
-        m_Session = new GameSession(new GameClient(server, m_Settings.PlayerName, password, m_Cache, transfer: transfer) { PlayerKey = m_Settings.PlayerKey }, host, m_Settings);
+        m_Session = new GameSession(new GameClient(server, m_Settings.PlayerName, password, m_Cache, transfer: transfer) { PlayerKey = m_Settings.PlayerKey, BuildsWorld = true }, host, m_Settings);
         m_Session.MenuRequested += ShowScriptMenu;
         AddChild(m_Session);
         m_Background.Visible = false;

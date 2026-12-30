@@ -176,10 +176,12 @@ public sealed partial class GameSession : Node3D
         var layer = new CanvasLayer();
         AddChild(layer);
         layer.AddChild(m_Hud);
+        m_Hud.Visible = false;
     }
 
     public override void _ExitTree()
     {
+        StopLoading();
         m_Assets?.Dispose();
         m_ClientMods?.Dispose();
         m_Client.Dispose();
@@ -189,7 +191,7 @@ public sealed partial class GameSession : Node3D
     public override void _UnhandledInput(InputEvent @event)
     {
         // With a visible mouse the buttons belong to a menu.
-        if (!HasControl || (@event is InputEventMouseButton && Input.MouseMode != Input.MouseModeEnum.Captured) || HandleKillCamInput(@event) || HandleGhostInput(@event))
+        if (IsLoading || !HasControl || (@event is InputEventMouseButton && Input.MouseMode != Input.MouseModeEnum.Captured) || HandleKillCamInput(@event) || HandleGhostInput(@event))
         {
             return;
         }
@@ -260,43 +262,17 @@ public sealed partial class GameSession : Node3D
     public override void _Process(double delta)
     {
         m_Client.Poll();
+        if (UpdateLoading(delta))
+        {
+            return;
+        }
+
         if (m_Client.Status == ClientStatus.Connected)
         {
             UpdateGame(delta);
         }
 
         m_Hud.ShowState(m_Client, m_HostInfo, ShowScore || (HasControl && KeyInput.IsHeld(KeyIds.Score)), CurrentView(), MenuOpen, MenuOpen && !HasControl, DescribeGhost(), DescribeKillCam());
-    }
-
-    /// <summary>Everything that needs the content of the server's mods.</summary>
-    private void Prepare()
-    {
-        m_Assets = new ModAssets(m_Client.Content);
-        Loca.Mods = m_Client.Content;
-        m_Hud.UseAssets(m_Assets);
-        m_ShownMap = m_Client.Map;
-        m_World.Build(m_Client.Map, m_Assets, m_Settings.Quality);
-        m_Loose.Map = m_Client.Map;
-        m_ClientMods = new ClientMods(m_Client.Libraries, m_Settings.TrustedLibraries.ContainsKey, this, m_Client, problem => m_Hud.ShowNotice(Loca.Text("mods.problem", problem)));
-        foreach (string id in new[] { m_Settings.Primary, m_Settings.Secondary, m_Settings.Melee })
-        {
-            if (m_Client.Weapons.All.Any(weapon => weapon.Id == id))
-            {
-                byte number = m_Client.Weapons.NumberOf(id);
-                m_Client.WantedPrimary = m_Client.Weapons[number].Slot == 1 ? number : m_Client.WantedPrimary;
-                m_Client.WantedSecondary = m_Client.Weapons[number].Slot == 2 ? number : m_Client.WantedSecondary;
-                m_Client.WantedMelee = m_Client.Weapons[number].Slot == 3 ? number : m_Client.WantedMelee;
-            }
-        }
-
-        // Loaded now, so that the picture does not stop when a weapon appears for the first time.
-        foreach (Weapon weapon in m_Client.Weapons.All)
-        {
-            m_Assets.CreateModel(weapon.Model)?.QueueFree();
-        }
-
-        UpdateLook();
-        SendKillCamWish();
     }
 
     /// <summary>Tells everybody which character and skins this player has chosen.</summary>
@@ -450,18 +426,6 @@ public sealed partial class GameSession : Node3D
 
     private void UpdateGame(double delta)
     {
-        if (m_Assets is null)
-        {
-            Prepare();
-        }
-        else if (m_ShownMap != m_Client.Map)
-        {
-            m_ShownMap = m_Client.Map;
-            m_World.Build(m_Client.Map, m_Assets, m_Settings.Quality);
-            m_Loose.Map = m_Client.Map;
-            m_Loose.Clear();
-        }
-
         m_World.SetNight(m_Client.IsNight);
         if (m_ShownLife != m_Client.Life)
         {
