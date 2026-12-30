@@ -46,6 +46,8 @@ public sealed partial class HandStage(ModContent content, string folder, IReadOn
             Value("--shares")?.Split(',').Select(text => float.Parse(text, System.Globalization.CultureInfo.InvariantCulture)).ToArray() ?? [Resting, Aimed, 0.1f, 0.22f, 0.35f, 0.5f, 0.57f, 0.66f, 0.8f, 0.92f]);
     }
 
+    public override void _ExitTree() => m_Assets.Dispose();
+
     public override void _Ready()
     {
         Directory.CreateDirectory(folder);

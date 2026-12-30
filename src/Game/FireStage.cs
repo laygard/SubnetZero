@@ -33,6 +33,8 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
 
     private static float[] Numbers(string? text) => text is null ? [] : [.. text.Split(',').Select(part => float.Parse(part, System.Globalization.CultureInfo.InvariantCulture))];
 
+    public override void _ExitTree() => m_Assets.Dispose();
+
     public override void _Ready()
     {
         Directory.CreateDirectory(folder);

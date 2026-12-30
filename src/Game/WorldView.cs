@@ -163,6 +163,18 @@ public sealed partial class WorldView : Node3D
         };
     }
 
+    /// <summary>Whoever leaves while the map still loads: what <see cref="Build"/> has not hung up yet belongs to nobody. The engine must not close over it, that crashed.</summary>
+    public override void _ExitTree()
+    {
+        foreach (Node node in (Node[])[m_Map, m_Film, m_WaterTint, m_HandLight, m_Sun, m_Fill, m_ViewSun])
+        {
+            if (node.GetParent() is null)
+            {
+                node.Free();
+            }
+        }
+    }
+
     /// <summary>What <see cref="Build"/> will take, compared to the files.</summary>
     public static double WeightOf(GameMap map) => (map.Boxes.Count(box => box.Visible) * WeightPerBox) + WeightOfModel;
 
