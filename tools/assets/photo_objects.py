@@ -49,6 +49,10 @@ PACKED = {
     "sign_stand": ("CautionSign_WetFloor", "Caution_Sign", 420, 512, (0.28, 0.61, 0.3), None),
     "cable_drum": ("CableDrum", "CableDrum", 2000, 1024, (0.48, 0.8, 0.8), "Z"),
     "pallet": ("Wood_Pallet", "Wood_Pallet", 400, 1024, (1.2, 0.15, 0.8), None),
+    # Behind the borders of the maps, in the folder "details"
+    "dumpster": ("Dumpster", "Dumpster", 3700, 1024, (2.03, 1.37, 1.21), None),
+    "cement_mixer": ("Cement_Mixer", "Cement_Mixer", 3000, 1024, None, None),
+    "pallet_truck": ("PalletTruck", "PalletTruck", 2600, 1024, None, None),
     "trash_bin": ("Plastic_Trash_Bin", "PlasticTrashBin", 2300, 1024, (0.58, 1.04, 0.7), None, ("Lid", (0, -0.32, 0.53), -20)),
 }
 
@@ -189,7 +193,7 @@ def fit(meshes, made, name, original, triangles, box, turn, count, out):
     corners = numpy.array([vertex.co for vertex in whole.data.vertices])
     low, high = corners.min(0), corners.max(0)
     # Blender counts the height as the third number, the game as the second.
-    room = numpy.array((box[0], box[2], box[1] / count))
+    room = numpy.array((box[0], box[2], box[1] / count)) if box else high - low
     scale = room / (high - low)
     print(name, original, before, sum(len(face.vertices) - 2 for face in whole.data.polygons), "stretched", (scale / scale.mean()).round(2))
     fit = Matrix.Diagonal((*scale, 1)) @ Matrix.Translation((-(low[0] + high[0]) / 2, -(low[1] + high[1]) / 2, -low[2]))
@@ -238,6 +242,35 @@ def packed(source, out, name, original, prefix, triangles, size, box, turn, clos
             hinge = Vector(closed[1])
             mesh.matrix_world = Matrix.Translation(hinge) @ Matrix.Rotation(math.radians(closed[2]), 4, "X") @ Matrix.Translation(-hinge) @ mesh.matrix_world
         fit([thing for thing in bpy.data.objects if thing.type == "MESH"], made, name, original, triangles, box, turn, 1, out)
+
+
+def carton_stack(source, out):
+    """Three cartons on each other, in the box of the prop: 0.55 m wide, 0.45 m deep and 0.78 m high."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    original = "cardboard_box_01"
+    source = os.path.join(source, original)
+    bpy.ops.import_scene.gltf(filepath=os.path.join(source, f"{original}_1k.gltf"))
+    with tempfile.TemporaryDirectory() as folder:
+        made = material(source, "carton_stack", 1024, False, None, folder)
+        first = [thing for thing in bpy.data.objects if thing.type == "MESH"]
+        boxes = []
+        for index, (size, place, turn) in enumerate((((0.5, 0.41, 0.32), (0, 0, 0), 2), ((0.42, 0.35, 0.26), (0.03, 0.01, 0.32), 171), ((0.3, 0.26, 0.2), (-0.05, -0.02, 0.58), 16))):
+            thing = first[0].copy()
+            thing.data = first[0].data.copy()
+            bpy.context.collection.objects.link(thing)
+            bpy.context.view_layer.objects.active = thing
+            bpy.ops.object.select_all(action="DESELECT")
+            thing.select_set(True)
+            bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+            thing.data.transform(Matrix.Rotation(math.pi / 2, 4, "Z"))
+            corners = numpy.array([vertex.co for vertex in thing.data.vertices])
+            low, high = corners.min(0), corners.max(0)
+            thing.data.transform(Matrix.Translation(place) @ Matrix.Rotation(math.radians(turn), 4, "Z") @ Matrix.Diagonal((*(numpy.array(size) / (high - low)), 1))
+                                 @ Matrix.Translation((-(low[0] + high[0]) / 2, -(low[1] + high[1]) / 2, -low[2])))
+            boxes.append(thing)
+        for thing in first:
+            bpy.data.objects.remove(thing)
+        fit(boxes, made, "carton_stack", original, 3900, (0.55, 0.78, 0.45), None, 1, out)
 
 
 def flower_pot(source, out):
@@ -372,7 +405,9 @@ def main():
             convert_prop(source, os.path.join(out, "props"), name, *values)
     for name, values in PACKED.items():
         if not wanted or name in wanted:
-            packed(source, os.path.join(out, "props"), name, *values)
+            packed(source, os.path.join(out, "details" if name in ("dumpster", "cement_mixer", "pallet_truck") else "props"), name, *values)
+    if not wanted or "carton_stack" in wanted:
+        carton_stack(source, os.path.join(out, "props"))
     if not wanted or "flower_pot" in wanted:
         flower_pot(source, os.path.join(out, "props"))
     if not wanted or "plant" in wanted:

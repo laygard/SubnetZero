@@ -229,9 +229,9 @@ def sandbags(low, high):
                 p[1], q[1] = h0 - 0.012, h1 + (0.008 if row < rows - 1 else -random.uniform(0, 0.03))
                 edge = (low if side < 0 else high)[y] - side * random.uniform(0.0, 0.035)
                 p[y], q[y] = min(edge, middle), max(edge, middle)
-                mesh.box(p, q, out.GRAVEL, shade(tone, random.uniform(0.74, 1.0)), 0.065, None, ("-y", ("+" if side < 0 else "-") + "xyz"[y]))
+                mesh.box(p, q, "cloth", shade(tone, random.uniform(0.74, 1.0)), 0.065, None, ("-y", ("+" if side < 0 else "-") + "xyz"[y]))
                 # From below one looks between two bags into the upper one.
-                mesh.add(out.GRAVEL, [(p[0], p[1], p[2]), (q[0], p[1], p[2]), (q[0], p[1], q[2]), (p[0], p[1], q[2])], [(0, -1, 0)] * 4, [[0, 1, 2], [0, 2, 3]], shade(tone, 0.45))
+                mesh.add("cloth", [(p[0], p[1], p[2]), (q[0], p[1], p[2]), (q[0], p[1], q[2]), (p[0], p[1], q[2])], [(0, -1, 0)] * 4, [[0, 1, 2], [0, 2, 3]], shade(tone, 0.45))
                 kit.keep()
     for face in sides(low, high):
         face.dirt(face.start, face.end, low[1], 0.3, 0.9, 0.004)

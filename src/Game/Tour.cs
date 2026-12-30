@@ -115,6 +115,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("hall-door", new(-8, 1.65f, 5.6f), new(-15, 1.7f, 3.6f)),
             ("street", new(-14, 5.5f, 29), new(-20, 2.5f, 48)),
             ("car-park", new(20, 5.5f, 31), new(25, 0.8f, 53)),
+            ("container", new(35.5f, 1.9f, 23.5f), new(40.5f, 0.8f, 25.4f)),
         ],
         ["arena"] =
         [
@@ -127,6 +128,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("rails", new(14, 1.65f, 14), new(-6, 0.6f, 20)),
             ("weeds", new(4.6f, 0.8f, 6.7f), new(3.1f, 0.1f, 5.1f)),
             ("street", new(6, 1.65f, -21), new(5.5f, 0.4f, -28)),
+            ("container", new(23, 1.9f, 19), new(29.5f, 0.8f, 21.5f)),
         ],
         ["switch"] =
         [
