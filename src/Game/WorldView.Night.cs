@@ -14,11 +14,21 @@ public sealed partial class WorldView
     private const float DaySkyShare = 0.55f;
     private const float DayContrast = 1.12f;
     private const float DayCorners = 2.8f;
+    private const float NightCorners = 1.4f;
+    private const float BouncedCorners = 1.2f;
+    private const float BouncedEnergy = 3.5f;
+    private const float FillEnergy = 0.35f;
     private const float NightFlashRange = 9;
 
     /// <summary>The model of the map, for its lamps and windows.</summary>
     private ModAssets.MapModel? m_MapModel;
     private Node3D? m_NightThings;
+
+    /// <summary>Weak light of the sky against the direction of the sun, which goes everywhere and throws no shadow.</summary>
+    private readonly DirectionalLight3D m_Fill = new()
+    {
+        LightColor = new Color(0.78f, 0.87f, 1), LightSpecular = 0, LightVolumetricFogEnergy = 0, LightBakeMode = Light3D.BakeMode.Disabled, ShadowEnabled = false, Visible = false, SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly,
+    };
     private bool m_IsNight;
     private int m_Quality;
 
@@ -44,7 +54,17 @@ public sealed partial class WorldView
     }
 
     /// <summary>Bounced light replaces the even light of the shade and would leave rooms black at night, but only for those with high quality.</summary>
-    private void SetBouncedLight() => m_Environment!.SdfgiEnabled = m_Quality >= 2 && !m_IsNight;
+    private void SetBouncedLight()
+    {
+        bool bounced = m_Quality >= 2 && !m_IsNight;
+        m_Environment!.SdfgiEnabled = bounced;
+        // Little of it gets into narrow lanes. Without help nobody could be seen in their shade, while others with a lower quality see everything.
+        m_Environment.SdfgiEnergy = BouncedEnergy;
+        m_Environment.SsaoIntensity = m_IsNight ? NightCorners : bounced ? BouncedCorners : DayCorners;
+        m_Fill.Visible = bounced;
+        m_Fill.LightEnergy = FillEnergy;
+        m_Fill.Rotation = new Vector3(Mathf.DegToRad(-50), m_Sun.Rotation.Y + Mathf.Pi, 0);
+    }
 
     /// <summary>The sun becomes the moon, so shadows stay as soft and reach as far as by day.</summary>
     private void SetNightLight(MapLight light)
@@ -63,7 +83,7 @@ public sealed partial class WorldView
         // The colors of the maps are darker in even light than in the sun. Less contrast keeps players visible in the shade.
         m_Environment.AmbientLightEnergy = night.Ambient * 1.8f;
         m_Environment.AdjustmentContrast = 1;
-        m_Environment.SsaoIntensity = 1.4f;
+        m_Environment.SsaoIntensity = NightCorners;
         m_Environment.FogLightColor = haze;
         m_Environment.FogDensity = 0.0016f * night.Haze;
         // Only high quality has it. It must not swallow anybody in the distance.
