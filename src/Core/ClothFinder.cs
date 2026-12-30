@@ -62,7 +62,7 @@ public static class ClothFinder
     }
 
     /// <summary>Points at the same place get the same number.</summary>
-    private static int[] Places(Vector3[] points)
+    internal static int[] Places(Vector3[] points)
     {
         Dictionary<(int, int, int), int> known = [];
         var result = new int[points.Length];
@@ -82,7 +82,7 @@ public static class ClothFinder
     }
 
     /// <summary>Triangles that hang together, by the index of their first corner.</summary>
-    private static IEnumerable<List<int>> Islands(int[] places, int[] order)
+    internal static IEnumerable<List<int>> Islands(int[] places, int[] order)
     {
         int[] parents = [.. Enumerable.Range(0, places.Length)];
         for (int i = 0; i + 2 < order.Length; i += 3)

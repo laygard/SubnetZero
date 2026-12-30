@@ -98,6 +98,52 @@ internal static class WindTests
     }
 
     [Test]
+    public static void APictureHangsAskewUntilTheNextRound()
+    {
+        var picture = new Swing(9, 3, 0.3f) { Home = new Vector2(0.1f, 0) };
+        picture.Push(new Vector2(0.2f, 0));
+        for (int i = 0; i < 1200 && !picture.IsResting; i++)
+        {
+            picture.Step(1 / 60f);
+        }
+
+        Check.That(picture.IsResting && picture.Tilt == new Vector2(0.1f, 0), $"it stays askew: {picture.Tilt}");
+        picture.Stop();
+        Check.That(picture.Tilt == Vector2.Zero && picture.Home == Vector2.Zero, "straight again");
+    }
+
+    [Test]
+    public static void CablesSwingBetweenTheirHolds()
+    {
+        // Two spans that hang through, held at 0, 5 and 10 m
+        (Vector3[] points, _, int[] order) = Grid(20, 2, (u, v) => new Vector3(u * 10, 5 - (1.2f * (u * 2 % 1) * (1 - (u * 2 % 1))) + (v * 0.02f), 3 + (v * 0.01f)), Vector3.UnitY);
+        Cable cable = CableFinder.Find(points, order, out float[] sags).Single();
+        Check.That(MathF.Abs(cable.Way.Z) > 0.99f && MathF.Abs(cable.Sag - 0.3f) < 0.03f, $"{cable}");
+        for (int i = 0; i < points.Length; i++)
+        {
+            Check.That(i / 3 % 10 == 0 ? sags[i] < 0.001f : sags[i] > 0.05f, $"corner {i}: {sags[i]}");
+        }
+
+        (points, _, order) = Grid(20, 2, (u, v) => new Vector3(u * 10, 1 + (u * 3) + (v * 0.02f), v * 0.01f), Vector3.UnitY);
+        Check.That(CableFinder.Find(points, order, out sags).Count == 0 && sags.All(sag => sag == 0), "a handrail stays where it is");
+        Dictionary<string, int> expected = new() { ["arena"] = 3, ["borgo"] = 6, ["fischerdorf"] = 6, ["freibad"] = 2, ["karawanserei"] = 6, ["wadi"] = 8, ["power_plant"] = 3 };
+        foreach (string path in Directory.GetFiles(Path.Combine(TestMatch.ModsFolder, "base", "assets", "maps"), "*.glb").Order())
+        {
+            (points, _, order) = SurfaceOf(path, "base:metal");
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            List<Cable> cables = CableFinder.Find(points, order, out _);
+            string name = Path.GetFileNameWithoutExtension(path);
+            Console.WriteLine($"    {name}: {cables.Count} cables, {points.Length} points in {watch.ElapsedMilliseconds} ms");
+            if (Environment.GetEnvironmentVariable("SHOW_CLOTH") is not null)
+            {
+                cables.ForEach(found => Console.WriteLine($"      {found.Sag:0.00} at {found.Min:0.00} size {found.Max - found.Min:0.00}, {found.Triangles.Count}"));
+            }
+
+            Check.That(cables.Count >= expected.GetValueOrDefault(name), $"{name}: {cables.Count} cables");
+        }
+    }
+
+    [Test]
     public static void NothingMovesAroundDisguisedPlayers()
     {
         Check.That(TestMatch.BaseContent.Modes["base:prop_hunt"].Still, "movement would show who is real");
@@ -127,6 +173,12 @@ internal static class WindTests
     /// <summary>Reads what the tools of the game write: positions as floats, normals as floats or 16-bit numbers.</summary>
     private static List<ClothSheet> SheetsOf(string path)
     {
+        (Vector3[] points, Vector3[] normals, int[] order) = SurfaceOf(path, "cloth");
+        return ClothFinder.Find(points, normals, order, out _);
+    }
+
+    private static (Vector3[] Points, Vector3[] Normals, int[] Order) SurfaceOf(string path, string material)
+    {
         byte[] file = File.ReadAllBytes(path);
         int length = BitConverter.ToInt32(file, 12), start = 28 + length;
         using JsonDocument document = JsonDocument.Parse(file.AsMemory(20, length));
@@ -136,7 +188,7 @@ internal static class WindTests
         List<int> order = [];
         foreach (JsonElement part in root.GetProperty("meshes").EnumerateArray().SelectMany(mesh => mesh.GetProperty("primitives").EnumerateArray()))
         {
-            if (root.GetProperty("materials")[part.GetProperty("material").GetInt32()].GetProperty("name").GetString() == "cloth")
+            if (root.GetProperty("materials")[part.GetProperty("material").GetInt32()].GetProperty("name").GetString() == material)
             {
                 JsonElement attributes = part.GetProperty("attributes");
                 int first = points.Count;
@@ -146,7 +198,7 @@ internal static class WindTests
             }
         }
 
-        return ClothFinder.Find([.. points], [.. normals], [.. order], out _);
+        return ([.. points], [.. normals], [.. order]);
 
         Vector3[] Vectors(int accessor) => [.. Numbers(accessor).Chunk(3).Select(three => new Vector3((float)three[0], (float)three[1], (float)three[2]))];
 

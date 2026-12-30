@@ -27,7 +27,7 @@ public static class LampCasters
     /// <summary>Glass, pictures on walls and everything that moves or shines. None of it holds back light.</summary>
     private static readonly HashSet<string> m_Open =
     [
-        Foliage.Leaves, Foliage.Fronds, Foliage.Weeds, WaterSurface.Name, LandscapeSurface.Name, PaintedSurface.Name, WindowSurface.Name,
+        Foliage.Leaves, Foliage.Fronds, Foliage.Weeds, WaterSurface.Name, LandscapeSurface.Name, PaintedSurface.Name, WindowSurface.Name, CableSurface.Name,
         "decals", "markings", "scars", "pane", "lamp", "led", "monitor", "glow", "daylight", "wire",
     ];
 

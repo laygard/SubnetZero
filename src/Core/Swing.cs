@@ -19,6 +19,9 @@ public sealed class Swing(float pace, float damping, float limit)
 
     public Vector2 Tilt { get; private set; }
 
+    /// <summary>Where it comes to rest. A picture on its nail does not hang straight again.</summary>
+    public Vector2 Home { get; set; }
+
     public bool IsResting { get; private set; } = true;
 
     /// <summary>How far a chain of this length swings per second.</summary>
@@ -37,7 +40,7 @@ public sealed class Swing(float pace, float damping, float limit)
         for (float left = Math.Min(seconds, 1); left > 0 && !IsResting; left -= LongestStep)
         {
             float step = Math.Min(left, LongestStep);
-            m_Speed -= ((Tilt * pace * pace) + (m_Speed * damping)) * step;
+            m_Speed -= (((Tilt - Home) * pace * pace) + (m_Speed * damping)) * step;
             Tilt += m_Speed * step;
             if (Tilt.Length() > limit)
             {
@@ -45,12 +48,13 @@ public sealed class Swing(float pace, float damping, float limit)
                 m_Speed *= 0.5f;
             }
 
-            if (Tilt.Length() < Rest && m_Speed.Length() < Rest * pace)
+            if ((Tilt - Home).Length() < Rest && m_Speed.Length() < Rest * pace)
             {
-                Stop();
+                (Tilt, m_Speed, IsResting) = (Home, Vector2.Zero, true);
             }
         }
     }
 
-    public void Stop() => (Tilt, m_Speed, IsResting) = (Vector2.Zero, Vector2.Zero, true);
+    /// <summary>Back to how it was at first.</summary>
+    public void Stop() => (Tilt, Home, m_Speed, IsResting) = (Vector2.Zero, Vector2.Zero, Vector2.Zero, true);
 }

@@ -7,14 +7,16 @@ namespace SubnetZero.Game;
 
 /// <summary>
 /// Stiff things of a map that an explosion sets in motion: lamps on chains, clothes on hooks and lines, and the fields of a fence.
+/// Pictures and clocks on a wall hang askew afterwards, until the next round.
 /// Only things that belong to the map and that nobody can disguise as. The light of a lamp stays where it is.
 /// </summary>
 public sealed class SwingingThings
 {
     /// <param name="Pivot">Where it is held, in the model.</param>
     /// <param name="Push">Tilt in radians right beside an explosion.</param>
+    /// <param name="Askew">Hangs on a nail and turns by up to this angle, in radians.</param>
     /// <param name="OneAxis">Hangs on a line or stands in a row, so it only tilts to the front and to the back.</param>
-    private sealed record Thing(Node3D Node, Transform3D Rest, Vector3 Pivot, Swing Swing, float Push, bool OneAxis)
+    private sealed record Thing(Node3D Node, Transform3D Rest, Vector3 Pivot, Swing Swing, float Push, bool OneAxis, float Askew = 0)
     {
         public Vector3 Place => Rest * Pivot;
     }
@@ -36,6 +38,8 @@ public sealed class SwingingThings
             ("lamp_hanging", _) => new Thing(node, node.Transform, new Vector3(0, 1.356f, 0), new Swing(Swing.PaceOf(1.1f * size), 0.55f, 0.5f), 0.75f, false),
             ("chandelier_iron", _) => new Thing(node, node.Transform, new Vector3(0, 1.142f, 0), new Swing(Swing.PaceOf(0.9f * size), 0.5f, 0.35f), 0.5f, false),
             ("fabrics", "line_1" or "line_2") => new Thing(node, node.Transform, Vector3.Zero, new Swing(Swing.PaceOf(0.7f * size), 1.4f, 0.7f), 1.1f, true),
+            ("painting", _) => new Thing(node, node.Transform, new Vector3(0, 0.44f, 0), new Swing(9, 3, 0.3f), 0.25f, false, 0.16f),
+            ("clock_wall", _) => new Thing(node, node.Transform, new Vector3(0, 0.3f, 0), new Swing(11, 3, 0.45f), 0.3f, false, 0.3f),
             ("site_fence", not "foot") => new Thing(node, node.Transform, Vector3.Zero, new Swing(15, 4.5f, 0.07f), 0.11f, true),
             _ => null,
         };
@@ -79,6 +83,15 @@ public sealed class SwingingThings
             m_Coming.RemoveAt(i);
             // As the thing sees it: x to its side, y to its front
             Vector3 own = thing.Rest.Basis.Orthonormalized().Inverse() * push;
+            if (thing.Askew > 0)
+            {
+                // Flat on the wall it can only turn. Which way is chance, and nobody else has to see the same.
+                float turn = (GD.Randf() < 0.5f ? -1 : 1) * Mathf.Min(1, push.Length() * 1.6f);
+                thing.Swing.Home = new System.Numerics.Vector2(turn * thing.Askew * (float)GD.RandRange(0.5, 1), 0);
+                thing.Swing.Push(new System.Numerics.Vector2(turn * thing.Push, 0));
+                continue;
+            }
+
             thing.Swing.Push(new System.Numerics.Vector2(thing.OneAxis ? 0 : own.X, own.Z) * thing.Push);
         }
 
