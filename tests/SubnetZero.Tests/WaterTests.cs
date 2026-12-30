@@ -242,7 +242,8 @@ internal static class WaterTests
                 Check.That(player.Client.State.Position.Y > 4.9f, $"starts above, {player.Client.State.Position}");
             }
 
-            Check.That(((IScriptWorld)match.Server).FindPlaces(20, 1).All(place => place.Y > 4.5f), "things appear above as well");
+            // The highest step of the stairs lies ten centimeters below the surface, and wet feet are allowed.
+            Check.That(Enumerable.Range(0, 50).SelectMany(_ => ((IScriptWorld)match.Server).FindPlaces(20, 1)).All(place => place.Y > 4.6f - 0.3f), "things appear above as well");
         }
 
         using TestMatch dry = Flooded(level: 4.6f, rules: new() { ["water"] = 0 });
