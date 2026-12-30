@@ -51,6 +51,11 @@ public sealed partial class WallBreaks : Node3D
         }
     }
 
+    /// <summary>The material that covers most of what falls out of the wall.</summary>
+    private Material? SkinOf(int index) => m_Rings[index, 1]?.Mesh is ArrayMesh mesh && mesh.GetSurfaceCount() > 0
+        ? mesh.SurfaceGetMaterial(Enumerable.Range(0, mesh.GetSurfaceCount()).MaxBy(mesh.SurfaceGetArrayLen))
+        : null;
+
     /// <summary>Returns the numbers of all walls that look different now.</summary>
     public List<int> Show(IReadOnlyList<byte> stages)
     {
@@ -76,7 +81,7 @@ public sealed partial class WallBreaks : Node3D
             {
                 AddChild(m_Holes[i] = new MeshInstance3D
                 {
-                    Mesh = HoleBuilder.Create(m_Map.Breaches[i], (BreachStage)stage, m_Map, m_Surfaces, m_Wall, m_Away[i], i),
+                    Mesh = HoleBuilder.Create(m_Map.Breaches[i], (BreachStage)stage, m_Map, m_Surfaces, m_Wall, SkinOf(i), m_Away[i], i),
                     GIMode = GeometryInstance3D.GIModeEnum.Static,
                 });
             }

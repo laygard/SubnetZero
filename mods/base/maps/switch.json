@@ -220,6 +220,21 @@
     {"center": [0, 5.5, -24.5], "size": [64, 17, 1], "material": "base:wall", "visible": false},
     {"center": [0, 5.5, 24.5], "size": [64, 17, 1], "material": "base:wall", "visible": false}
   ],
+  "breaches": [
+    {"kind": "sheet", "center": [9.652, 1.4, -21.95], "size": [0.44, 2.4, 2.4]},
+    {"kind": "sheet", "center": [-11.003, 1.4, -21.95], "size": [0.44, 2.4, 2.4]},
+    {"kind": "sheet", "center": [-23.288, 1.2, 1.53], "size": [0.44, 2.4, 2.4]},
+    {"kind": "sheet", "center": [-29.56, 1.4, -8.166], "size": [2.4, 2.4, 0.44]},
+    {"kind": "sheet", "center": [7.74, 1.2, -14.436], "size": [2.4, 2.4, 0.44]},
+    {"kind": "sheet", "center": [-9.18, 1.2, -14.436], "size": [2.4, 2.4, 0.44]},
+    {"kind": "sheet", "center": [29.55, 1.4, -8.879], "size": [2.4, 2.4, 0.44]},
+    {"kind": "sheet", "center": [27.51, 1.4, -1.17], "size": [0.4, 2.4, 2.4]},
+    {"kind": "sheet", "center": [-9.652, 1.2, 0.62], "size": [0.44, 2.4, 2.4]},
+    {"kind": "sheet", "center": [13.27, 1.4, -8.879], "size": [2.4, 2.4, 0.44]},
+    {"kind": "sheet", "center": [-12.72, 1.4, -8.166], "size": [2.4, 2.4, 0.44]},
+    {"kind": "sheet", "center": [-21.46, 1.2, -1.326], "size": [2.4, 2.4, 0.44]},
+    {"kind": "sheet", "center": [-10.95, 1.2, -1.326], "size": [2.4, 2.4, 0.44]}
+  ],
   "spawns": [
     {"position": [-6.28, 0, 18.7], "yaw": 0, "group": "attack"},
     {"position": [-6.28, 0, 20.15], "yaw": 0, "group": "attack"},

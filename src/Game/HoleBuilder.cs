@@ -18,8 +18,12 @@ internal sealed class HoleBuilder
     /// <summary>How far the bricks lie behind the plaster.</summary>
     private const float PlasterDepth = 0.02f;
 
+    /// <summary>Corners of the edge from one tear in sheet metal to the next.</summary>
+    private const int PetalPoints = 4;
+
     private static readonly StandardMaterial3D m_Solid = new() { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 0.95f, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
     private static readonly StandardMaterial3D m_Steel = new() { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 0.42f, Metallic = 0.75f, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
+    private static readonly StandardMaterial3D m_Bare = new() { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 0.5f, Metallic = 0.6f };
     private static readonly StandardMaterial3D m_Stain = new()
     {
         VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 1, SpecularMode = BaseMaterial3D.SpecularModeEnum.Disabled,
@@ -31,6 +35,7 @@ internal sealed class HoleBuilder
     private readonly GameMap m_Map;
     private readonly SurfaceMap m_Surfaces;
     private readonly Func<string, Material> m_Wall;
+    private readonly Material? m_Skin;
     private readonly float m_Away;
     private readonly Random m_Random;
     private readonly WallLine m_Hole;
@@ -42,10 +47,11 @@ internal sealed class HoleBuilder
     /// <param name="map">Without any holes.</param>
     /// <param name="surfaces">What can be seen of the map while it is whole.</param>
     /// <param name="wall">Finds the material of a wall by its name.</param>
+    /// <param name="skin">What most of the wall is painted with.</param>
     /// <param name="away">1 or -1, the side where the parts fly.</param>
-    private HoleBuilder(Breach breach, BreachStage stage, GameMap map, SurfaceMap surfaces, Func<string, Material> wall, float away, int number)
+    private HoleBuilder(Breach breach, BreachStage stage, GameMap map, SurfaceMap surfaces, Func<string, Material> wall, Material? skin, float away, int number)
     {
-        (m_Breach, m_Stage, m_Map, m_Surfaces, m_Wall, m_Away) = (breach, stage, map, surfaces, wall, away < 0 ? -1 : 1);
+        (m_Breach, m_Stage, m_Map, m_Surfaces, m_Wall, m_Skin, m_Away) = (breach, stage, map, surfaces, wall, skin, away < 0 ? -1 : 1);
         m_Random = new Random((number * 977) + (int)stage);
         m_Hole = HoleOf(breach, stage);
         m_Edge = EdgeOf(breach, stage);
@@ -53,8 +59,8 @@ internal sealed class HoleBuilder
         m_Ground = -breach.HalfSize.Y;
     }
 
-    public static ArrayMesh Create(Breach breach, BreachStage stage, GameMap map, SurfaceMap surfaces, Func<string, Material> wall, float away, int number) =>
-        new HoleBuilder(breach, stage, map, surfaces, wall, away, number).Build();
+    public static ArrayMesh Create(Breach breach, BreachStage stage, GameMap map, SurfaceMap surfaces, Func<string, Material> wall, Material? skin, float away, int number) =>
+        new HoleBuilder(breach, stage, map, surfaces, wall, skin, away, number).Build();
 
     private static WallLine HoleOf(Breach breach, BreachStage stage)
     {
@@ -83,11 +89,26 @@ internal sealed class HoleBuilder
                 points.Add(hole.Middle + (Vector2.FromAngle(angle) * (reach + (small * (0.06f + (0.30f * wave) + (0.05f * random.NextSingle()))))));
             }
         }
+        else if (breach.Kind == BreachKind.Sheet)
+        {
+            // Every tear is a long pointed cut into the wall, and between two of them stands a petal.
+            int corners = PetalPoints * (stage == BreachStage.Open ? 13 : 8);
+            for (int i = 0; i < corners; i++)
+            {
+                bool tear = i % PetalPoints == 0;
+                float angle = (i + (tear ? (random.NextSingle() - 0.5f) * 1.5f : 0)) * Mathf.Tau / corners;
+                float reach = new[] { -0.07f, 0, 0.07f }.Max(off => Radius(hole, Vector2.FromAngle(angle + off)));
+                points.Add(hole.Middle + (Vector2.FromAngle(angle) * (reach + (small * (tear ? 0.06f + (0.17f * random.NextSingle()) : 0.015f * random.NextSingle())))));
+            }
+        }
         else
         {
+            // Concrete loses whole flakes, so the edge goes on in steps.
+            float flake = 0;
             foreach (Vector2 point in hole.Points)
             {
-                float loose = breach.Kind == BreachKind.Concrete ? small * (0.02f + (0.13f * random.NextSingle() * random.NextSingle())) : 0;
+                flake = random.NextSingle() < 0.4f ? 0.2f * random.NextSingle() * random.NextSingle() : flake;
+                float loose = breach.Kind == BreachKind.Concrete ? small * (0.02f + flake + (0.04f * random.NextSingle())) : 0;
                 points.Add(point + ((point - hole.Middle).Normalized() * loose));
             }
         }
@@ -259,14 +280,14 @@ internal sealed class HoleBuilder
             Vector3 outwards = Way(Vector2.Zero, side);
             foreach ((Vector2 a, Vector2 b, Vector2 c) in Between(m_Hole, m_Edge))
             {
-                AddTriangle(bricks, Deeper(a), Deeper(b), Deeper(c), outwards, Colors.White);
+                AddTriangle(bricks, Deeper(a), Deeper(b), Deeper(c), outwards, new Color(0.84f, 0.8f, 0.78f));
             }
 
             for (int i = 0; i < m_Edge.Points.Length; i++)
             {
                 Vector2 a = m_Edge.Points[i], b = m_Edge.Points[(i + 1) % m_Edge.Points.Length];
                 Vector3 inwards = Way(m_Edge.Middle - ((a + b) / 2), 0);
-                Color tone = Grey(0.8f + (m_Random.NextSingle() * 0.12f), 0.06f);
+                Color tone = Grey(0.46f + (m_Random.NextSingle() * 0.16f), 0.04f);
                 // The plaster is thicker than it looks from the front, and it crumbles towards the bricks.
                 AddQuad(m_Solid, At(a, Face(side, a)), At(b, Face(side, b)), Deeper(b + ((m_Edge.Middle - b).Normalized() * 0.012f)), Deeper(a + ((m_Edge.Middle - a).Normalized() * 0.012f)), inwards, tone);
             }
@@ -279,7 +300,7 @@ internal sealed class HoleBuilder
         {
             Vector2 a = m_Hole.Points[i], b = m_Hole.Points[(i + 1) % m_Hole.Points.Length];
             float front = Face(-1, a) + PlasterDepth, back = Face(1, a) - PlasterDepth;
-            AddQuad(m_Solid, At(a, front), At(b, front), At(b, back), At(a, back), Way(m_Hole.Middle - ((a + b) / 2), 0), Grey(0.5f, 0.05f));
+            AddQuad(m_Solid, At(a, front), At(b, front), At(b, back), At(a, back), Way(m_Hole.Middle - ((a + b) / 2), 0), Grey(0.33f, 0.04f));
         }
 
         // Bricks that stick out of it, two or more behind each other
@@ -330,82 +351,80 @@ internal sealed class HoleBuilder
 
     private void AddTornSheet()
     {
+        Vector2[] line = m_Edge.Points;
         // Inside of a hollow wall it is dark, with a frame in between.
-        float reach = m_Standing ? 0.42f : 0.2f;
-        float around = Finer(m_Hole.Points).Count;
+        for (int i = 0; i < line.Length; i++)
+        {
+            Vector2 a = line[i], b = line[(i + 1) % line.Length];
+            Vector3 inwards = Way(m_Edge.Middle - ((a + b) / 2), 0);
+            foreach (int side in new[] { -1, 1 })
+            {
+                AddQuad(m_Steel, At(a, Face(side, a)), At(b, Face(side, b)), At(b, Face(side, b) - (side * 0.012f)), At(a, Face(side, a) - (side * 0.012f)), inwards, Grey(0.5f, 0));
+            }
+
+            AddQuad(m_Solid, At(a, Face(-1, a) + 0.012f), At(b, Face(-1, b) + 0.012f), At(b, Face(1, b) - 0.012f), At(a, Face(1, a) - 0.012f), inwards, Grey(0.1f, 0.01f));
+        }
+
+        // Petals between the tears, thrown to the side where the blast went.
         foreach (int side in new[] { -1, 1 })
         {
-            for (int i = 0; i < m_Hole.Points.Length; i++)
+            for (int first = 0; first < line.Length; first += PetalPoints)
             {
-                Vector2 a = m_Hole.Points[i], b = m_Hole.Points[(i + 1) % m_Hole.Points.Length];
-                if (m_Standing && a.Y < m_Ground + 0.02f && b.Y < m_Ground + 0.02f)
-                {
-                    continue;
-                }
-
-                AddQuad(m_Steel, At(a, Face(side, a)), At(b, Face(side, b)), At(b, Face(side, b) - (side * 0.05f)), At(a, Face(side, a) - (side * 0.05f)), Way(m_Hole.Middle - ((a + b) / 2), 0), Grey(0.26f, 0));
+                Petal(side, first);
             }
         }
 
-        for (int i = 0; i < m_Hole.Points.Length; i++)
+        void Petal(int side, int first)
         {
-            Vector2 a = m_Hole.Points[i], b = m_Hole.Points[(i + 1) % m_Hole.Points.Length];
-            AddQuad(m_Solid, At(a, Face(-1, a) + 0.05f), At(b, Face(-1, b) + 0.05f), At(b, Face(1, b) - 0.05f), At(a, Face(1, a) - 0.05f), Way(m_Hole.Middle - ((a + b) / 2), 0), Grey(0.12f, 0.02f));
-        }
-
-        // Flaps between long tears, rolled up to the side where the blast went.
-        foreach (int side in new[] { -1, 1 })
-        {
-            int first = 0;
-            while (first < m_Hole.Points.Length)
-            {
-                int count = Math.Min(2 + m_Random.Next(4), m_Hole.Points.Length - first);
-                Flap(side, first, count, reach * (0.45f + (0.65f * m_Random.NextSingle())), 1.1f + (m_Random.NextSingle() * 1.7f));
-                first += count;
-            }
-        }
-
-        void Flap(int side, int first, int count, float length, float bend)
-        {
-            Vector2[] root = [.. Enumerable.Range(first, count + 1).Select(i => m_Hole.Points[i % m_Hole.Points.Length])];
-            if (m_Standing && root.All(point => point.Y < m_Ground + 0.03f))
+            Vector2[] root = [.. Enumerable.Range(first, PetalPoints + 1).Select(i => line[i % line.Length])];
+            Vector2 middle = (root[0] + root[^1]) / 2;
+            if (m_Standing && (middle.Y < m_Ground + 0.12f || m_Random.NextSingle() < 0.08f))
             {
                 return;
             }
 
-            Vector2 middle = (root[0] + root[^1]) / 2;
-            Vector2 way = (m_Hole.Middle - middle).Normalized();
-            float tip = (m_Random.NextSingle() - 0.5f) * 0.8f;
+            Vector2 way = (m_Edge.Middle - middle).Normalized();
+            float length = Mathf.Min(root[0].DistanceTo(root[^1]) * (0.55f + (0.75f * m_Random.NextSingle())), m_Standing ? 0.55f : 0.2f);
+            // The sheet in front has to pass through the wall, the other one can fold back completely.
+            float bend = side == (int)m_Away ? 1.2f + (m_Random.NextSingle() * 1.5f) : 1.15f + (m_Random.NextSingle() * 0.4f);
+            float tip = (m_Random.NextSingle() - 0.5f) * 0.9f, fold = 0.012f + (m_Random.NextSingle() * 0.03f);
             const int steps = 7;
             Vector3[]? before = null;
             Vector2 offset = Vector2.Zero;
-            float depth = 0, tone = 0.36f + (m_Random.NextSingle() * 0.16f);
+            float depth = 0;
             for (int step = 0; step <= steps; step++)
             {
                 float share = step / (float)steps;
-                float narrow = 1 - (share * share * 0.92f);
+                float narrow = 1 - (Mathf.Pow(share, 1.25f) * 0.94f);
                 Vector3[] now = [.. root.Select((point, i) =>
                 {
-                    Vector2 place = middle + ((point - middle) * narrow) + ((root[^1] - root[0]) * tip * share * 0.4f);
-                    // Waves, because metal never bends evenly
-                    float wave = Mathf.Sin((i * 1.9f) + (first * 0.7f)) * 0.018f * share;
+                    Vector2 place = middle + ((point - middle) * narrow) + ((root[^1] - root[0]) * tip * share * 0.5f);
+                    // Folds, because metal never bends evenly
+                    float wave = (i % 2 == 0 ? fold : -fold) * Mathf.Min(share * 2.5f, 1) * narrow;
                     return At(ToFloor(place + offset), Face(side, point) + depth + wave);
                 })];
                 if (before is not null)
                 {
+                    float last = (step - 1f) / steps;
+                    Vector2 along = way * Mathf.Cos(bend * share);
+                    float through = m_Away * Mathf.Sin(bend * share);
+                    // What was the outside of the wall keeps its paint and is burnt at the tip. The other face is bare.
+                    Vector3 painted = Way(-way * through * side, side * Mathf.Cos(bend * share)), lift = painted.Normalized() * 0.002f;
                     for (int i = 0; i + 1 < now.Length; i++)
                     {
-                        // Bare metal at the torn end, burnt paint near the wall
-                        AddQuad(m_Steel, before[i], before[i + 1], now[i + 1], now[i], Way(way, m_Away * -side), Grey(Mathf.Lerp(tone * 0.55f, tone * 1.3f, share), -0.01f));
+                        AddQuad(m_Skin ?? m_Steel, before[i] + lift, before[i + 1] + lift, now[i + 1] + lift, now[i] + lift, painted, Burnt(last), Burnt(last), Burnt(share), Burnt(share));
+                        AddQuad(m_Bare, before[i], before[i + 1], now[i + 1], now[i], -painted, Grey(0.27f + (0.16f * share) + Loose(0.05f), -0.006f));
                     }
                 }
 
                 before = now;
-                float angle = bend * (share + (0.5f / steps));
+                float angle = bend * Mathf.Min(0.3f + (0.8f * share), 1);
                 offset += way * Mathf.Cos(angle) * length / steps;
                 depth += m_Away * Mathf.Sin(angle) * length / steps;
             }
         }
+
+        static Color Burnt(float share) => Grey(1 - (0.65f * share), 0);
     }
 
     private void AddSplinters()
@@ -516,7 +535,7 @@ internal sealed class HoleBuilder
         foreach (int side in new[] { -1, 1 })
         {
             // The side of the explosion is blacker.
-            float dark = side == (int)m_Away ? 0.28f : 0.62f;
+            float dark = side == (int)m_Away ? 0.36f : 0.72f;
             var places = new (Vector3 Place, float Alpha)?[corners, rings + 1];
             for (int i = 0; i < corners; i++)
             {
@@ -550,14 +569,20 @@ internal sealed class HoleBuilder
 
     private void AddRubble()
     {
-        int count = (m_Stage == BreachStage.Open ? 75 : 16) * (m_Breach.Kind is BreachKind.Sheet or BreachKind.Wood ? 2 : 3) / 3;
+        bool heap = m_Standing && (m_Breach.Kind is BreachKind.Concrete or BreachKind.Brick);
+        if (heap)
+        {
+            AddHeap();
+        }
+
+        int count = (m_Stage == BreachStage.Open ? heap ? 130 : 75 : 16) * (m_Breach.Kind is BreachKind.Sheet or BreachKind.Wood ? 2 : 3) / 3;
         float width = m_Stage == BreachStage.Open ? m_Breach.HalfSize.X : 0.4f;
         for (int i = 0; i < count; i++)
         {
             // Most of it lies on the far side, a part falls back.
             float side = m_Random.NextSingle() < 0.68f ? m_Away : -m_Away;
             float far = Mathf.Pow(m_Random.NextSingle(), 1.7f) * (m_Stage == BreachStage.Open ? 2.1f : 1.1f);
-            float size = Mathf.Lerp(0.2f, 0.035f, Mathf.Pow(m_Random.NextSingle(), 0.45f)) * (far > 1.2f ? 0.6f : 1);
+            float size = Mathf.Lerp(heap ? 0.34f : 0.2f, 0.035f, Mathf.Pow(m_Random.NextSingle(), 0.4f)) * (far > 1.2f ? 0.5f : 1);
             var point = new Vector2(m_Hole.Middle.X + (width * (1 + (far * 0.35f)) * ((m_Random.NextSingle() + m_Random.NextSingle()) - 1)), m_Breach.IsCeiling ? (m_Random.NextSingle() - 0.5f) * 2.2f : 0.1f);
             Vector3 above = m_Breach.IsCeiling ? At(point, -m_Breach.HalfDepth - 0.1f) : At(point, side * (far + (m_Stage == BreachStage.Open ? 0 : m_Breach.HalfDepth + 0.05f)));
             // Inside of the wall itself the map without holes knows no ground, but it is as high as beside it.
@@ -568,7 +593,7 @@ internal sealed class HoleBuilder
                 continue;
             }
 
-            Vector3 place = new(above.X, ground, above.Z);
+            Vector3 place = new(above.X, ground + (heap ? HeapHeight(point.X, side * far) * (0.75f + (m_Random.NextSingle() * 0.4f)) : 0), above.Z);
             var turn = new Basis(Vector3.Up, m_Random.NextSingle() * Mathf.Tau);
             switch (m_Breach.Kind)
             {
@@ -586,7 +611,7 @@ internal sealed class HoleBuilder
                     AddBox(m_Solid, place + (Vector3.Up * 0.018f), turn, new Vector3(0.02f + (size * 0.35f), 0.022f, size * (2.5f + (m_Random.NextSingle() * 2.5f))), Fresh());
                     break;
                 default:
-                    AddStone(place + (Vector3.Up * size * 0.22f), turn, size, Grey(0.5f + (m_Random.NextSingle() * 0.22f), 0.03f));
+                    AddStone(place + (Vector3.Up * size * 0.22f), turn, size, m_Random.NextSingle());
                     break;
             }
         }
@@ -604,7 +629,52 @@ internal sealed class HoleBuilder
                 {
                     float size = 0.012f + (m_Random.NextSingle() * 0.026f);
                     AddStone(new Vector3(above.X, ground + (size * 0.25f), above.Z), new Basis(Vector3.Up, m_Random.NextSingle() * Mathf.Tau), size,
-                        m_Breach.Kind == BreachKind.Brick && m_Random.NextSingle() < 0.5f ? BrickTone() : Grey(0.55f + (m_Random.NextSingle() * 0.2f), 0.04f));
+                        m_Random.NextSingle(), m_Breach.Kind == BreachKind.Brick && m_Random.NextSingle() < 0.5f ? BrickTone() : null);
+                }
+            }
+        }
+    }
+
+    /// <summary>Low enough to walk through it, because it is only for the eyes.</summary>
+    private float HeapHeight(float along, float depth)
+    {
+        float x = (along - m_Hole.Middle.X) / (m_Breach.HalfSize.X * 0.95f), y = (depth - (m_Away * 0.3f)) / 0.95f;
+        float share = 1 - ((x * x) + (y * y));
+        return share <= 0 ? 0 : 0.17f * share * (0.75f + (0.25f * Mathf.Sin((along * 7) + m_Breach.Variant) * Mathf.Cos(depth * 6)));
+    }
+
+    /// <summary>Dust and crumbs that carry the larger pieces.</summary>
+    private void AddHeap()
+    {
+        const int corners = 30, rings = 7;
+        var places = new Vector3?[corners, rings + 1];
+        for (int i = 0; i < corners; i++)
+        {
+            Vector2 way = Vector2.FromAngle(i * Mathf.Tau / corners);
+            float reach = 0.9f + (m_Random.NextSingle() * 0.12f);
+            for (int ring = 0; ring <= rings; ring++)
+            {
+                float share = reach * ring / rings;
+                float along = m_Hole.Middle.X + (way.X * share * m_Breach.HalfSize.X * 0.95f), depth = (m_Away * 0.3f) + (way.Y * share * 0.95f);
+                Vector3 above = At(new Vector2(along, 0.1f), depth);
+                float? ground = Mathf.Abs(depth) < m_Breach.HalfDepth + 0.03f ? At(new Vector2(0, m_Ground), 0).Y : GroundBelow(above);
+                float height = ring == rings ? -0.02f : HeapHeight(along, depth) + (ring > 0 ? Loose(0.035f) : 0);
+                places[i, ring] = ground is float low ? new Vector3(above.X, low + height, above.Z) : null;
+            }
+        }
+
+        for (int i = 0; i < corners; i++)
+        {
+            for (int ring = 0; ring < rings; ring++)
+            {
+                int next = (i + 1) % corners;
+                if (places[i, ring] is Vector3 a && places[next, ring] is Vector3 b && places[next, ring + 1] is Vector3 c && places[i, ring + 1] is Vector3 d)
+                {
+                    float light = 0.3f + (m_Random.NextSingle() * 0.1f);
+                    Color tone = m_Breach.Kind == BreachKind.Brick ? new Color(light * 0.8f, light * 0.62f, light * 0.52f) : Grey(light * 2.2f, 0.01f);
+                    Material dust = m_Breach.Kind == BreachKind.Brick ? m_Solid : m_Wall("base:concrete");
+                    AddTriangle(dust, a, b, c, Vector3.Up, tone);
+                    AddTriangle(dust, a, c, d, Vector3.Up, tone * 0.93f);
                 }
             }
         }
@@ -613,7 +683,9 @@ internal sealed class HoleBuilder
     private float? GroundBelow(Vector3 above) =>
         m_Map.FirstHit(new System.Numerics.Vector3(above.X, above.Y, above.Z), -System.Numerics.Vector3.UnitY, m_Breach.IsCeiling ? 8 : (above.Y - At(new Vector2(0, m_Ground), 0).Y) + 0.6f) is (float distance, _) ? above.Y - distance : null;
 
-    private void AddStone(Vector3 middle, Basis turn, float size, Color color)
+    /// <param name="light">0 to 1</param>
+    /// <param name="color">Of anything but concrete and plaster.</param>
+    private void AddStone(Vector3 middle, Basis turn, float size, float light, Color? color = null)
     {
         // A block with eight random corners
         var corners = new Vector3[8];
@@ -623,7 +695,8 @@ internal sealed class HoleBuilder
             corners[i] = middle + (turn * (corner * new Vector3(0.62f, 0.36f, 0.46f) * size * (0.62f + (m_Random.NextSingle() * 0.5f))));
         }
 
-        AddBlock(m_Solid, corners, middle, color);
+        bool concrete = color is null && m_Breach.Kind == BreachKind.Concrete;
+        AddBlock(concrete ? m_Wall("base:concrete") : m_Solid, corners, middle, color ?? (concrete ? Grey(0.7f + (light * 0.28f), 0.01f) : Grey(0.33f + (light * 0.16f), 0.035f)));
     }
 
     private void AddScrap(Vector3 middle, Basis turn, float size)
@@ -714,8 +787,8 @@ internal sealed class HoleBuilder
 
     private Color BrickTone()
     {
-        float tone = 0.72f + (m_Random.NextSingle() * 0.42f);
-        return m_Random.NextSingle() < 0.12f ? Grey(0.62f * tone, 0.05f) : new Color(0.52f * tone, 0.27f * tone, 0.19f * tone);
+        float tone = 0.6f + (m_Random.NextSingle() * 0.42f);
+        return m_Random.NextSingle() < 0.12f ? Grey(0.44f * tone, 0.04f) : new Color(0.46f * tone, 0.26f * tone, 0.19f * tone);
     }
 
     private Color Fresh()

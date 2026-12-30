@@ -30,21 +30,31 @@ internal sealed partial class Tour
             }
         });
         List<int> chosen = [.. Enumerable.Range(0, map.Breaches.Count).GroupBy(index => (map.Breaches[index].Kind, map.Breaches[index].IsCeiling)).SelectMany(group => group.Take(most))];
-        foreach (int index in chosen)
+        string? kind = AutoTest.Argument("--kind");
+        foreach (int index in chosen.Where(index => kind is null || map.Breaches[index].Kind.ToString().Equals(kind, StringComparison.OrdinalIgnoreCase)))
         {
             Breach breach = map.Breaches[index];
             string name = $"{map.Id.Split(':')[^1]}-{index}-{breach.Kind.ToString().ToLowerInvariant()}{(breach.IsCeiling ? "-ceiling" : "")}";
             // From the side with more room
             float room = Free(1), other = Free(-1);
             float side = other > room ? -1 : 1, meters = Math.Clamp(MathF.Max(room, other) - 0.4f, 1.6f, 3.6f);
-            Step(1, () => Look(side));
-            Step(0.2, () => screenshot($"{name}-whole"));
-            Step(1, () => Blow(breach.Health * 0.6f));
-            Step(3, () => Look(side));
-            Step(0.2, () => screenshot($"{name}-cracked"));
-            Step(0.15, () => Blow(breach.Health * 0.6f));
-            Step(0.2, () => screenshot($"{name}-blast"));
-            Step(4, () => Look(side));
+            if (AutoTest.Argument("--short") is null)
+            {
+                Step(1, () => Look(side));
+                Step(0.2, () => screenshot($"{name}-whole"));
+                Step(1, () => Blow(breach.Health * 0.6f));
+                Step(3, () => Look(side));
+                Step(0.2, () => screenshot($"{name}-cracked"));
+                Step(0.15, () => Blow(breach.Health * 0.6f));
+                Step(0.2, () => screenshot($"{name}-blast"));
+                Step(4, () => Look(side));
+            }
+            else
+            {
+                Step(0.2, () => Blow(breach.Health * 1.2f));
+                Step(1.5, () => Look(side));
+            }
+
             Step(0.2, () => screenshot($"{name}-open"));
             Step(0.5, () => Look(-side));
             Step(0.2, () => screenshot($"{name}-back"));
