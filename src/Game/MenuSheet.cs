@@ -259,9 +259,6 @@ public sealed partial class SheetTab : Control
     private const int FontSize = 21;
 
     private readonly MenuTab m_Tab;
-    /// <summary>Room for the circle with the number.</summary>
-    private float Left => m_Tab.Step > 0 ? 40 : 0;
-
     private bool m_Hovered;
 
     public SheetTab(MenuTab tab)
@@ -274,6 +271,9 @@ public sealed partial class SheetTab : Control
     }
 
     public event Action? Pressed;
+
+    /// <summary>Room for the circle with the number.</summary>
+    private float Left => m_Tab.Step > 0 ? 40 : 0;
 
     public override void _GuiInput(InputEvent @event)
     {
@@ -290,9 +290,13 @@ public sealed partial class SheetTab : Control
     public override void _Draw()
     {
         bool open = m_Tab.Selected;
-        DrawRect(new Rect2(0, 0, Size.X, Size.Y), open ? HudTheme.Accent with { A = 0.16f } : new Color(1, 1, 1, m_Hovered ? 0.08f : 0.03f));
-        DrawRect(new Rect2(0, Size.Y - 3, Size.X, 3), open ? HudTheme.Accent : new Color(1, 1, 1, 0.10f));
-        DrawString(HudTheme.Font, new Vector2(Left, 30), m_Tab.Name, HorizontalAlignment.Center, Size.X - Left, FontSize, !m_Tab.Enabled ? HudTheme.Dim with { A = 0.5f } : open || m_Hovered ? HudTheme.Text : HudTheme.Dim);
+        // A step with an answer is in color, one that waits for its turn is white, one that cannot be opened yet is dark.
+        bool done = m_Tab.Done && !open;
+        bool waits = m_Tab is { Step: > 0, Enabled: true, Done: false } && !open;
+        DrawRect(new Rect2(0, 0, Size.X, Size.Y), open ? HudTheme.Accent with { A = 0.16f } : new Color(1, 1, 1, m_Hovered ? 0.12f : waits ? 0.07f : 0.03f));
+        DrawRect(new Rect2(0, Size.Y - 3, Size.X, 3), open ? HudTheme.Accent : done ? HudTheme.Accent with { A = 0.45f } : new Color(1, 1, 1, waits ? 0.45f : 0.10f));
+        Color name = !m_Tab.Enabled ? HudTheme.Dim with { A = 0.4f } : open || m_Hovered || waits ? HudTheme.Text : done ? HudTheme.Accent : HudTheme.Dim;
+        DrawString(HudTheme.Font, new Vector2(Left, 30), m_Tab.Name, HorizontalAlignment.Center, Size.X - Left, FontSize, name);
         if (m_Tab.Step == 0)
         {
             return;
@@ -300,15 +304,20 @@ public sealed partial class SheetTab : Control
 
         var middle = new Vector2(30, 22);
         var dark = new Color(0.06f, 0.07f, 0.08f);
-        bool filled = open || m_Tab.Done;
-        DrawCircle(middle, 13, filled ? HudTheme.Accent : new Color(1, 1, 1, 0.12f));
-        if (m_Tab.Done && !open)
+        bool filled = open || done;
+        DrawCircle(middle, 13, filled ? HudTheme.Accent : new Color(1, 1, 1, waits ? 0.06f : 0.08f));
+        if (waits)
+        {
+            DrawArc(middle, 12, 0, Mathf.Tau, 32, HudTheme.Text, 2, true);
+        }
+
+        if (done)
         {
             DrawPolyline([middle + new Vector2(-6, 0), middle + new Vector2(-2, 5), middle + new Vector2(6, -5)], dark, 3, true);
         }
         else
         {
-            DrawString(HudTheme.Font, middle + new Vector2(-13, 6), $"{m_Tab.Step}", HorizontalAlignment.Center, 26, 17, filled ? dark : HudTheme.Dim);
+            DrawString(HudTheme.Font, middle + new Vector2(-13, 6), $"{m_Tab.Step}", HorizontalAlignment.Center, 26, 17, filled ? dark : name);
         }
     }
 
