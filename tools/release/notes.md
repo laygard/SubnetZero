@@ -16,6 +16,7 @@
 - **Echtere Maps**: Bäume und Häuser in der Ferne, verwitterte Holzzäune, wärmere Farben im Wadi, runde Fässer, Tanks und Rohre
 - **Fahrzeuge** haben deutsche Kennzeichen aus Hannover und Umgebung, jedes ein anderes
 - **Räume**: Lampen werfen ab „Hoch“ Schatten, mehr Einrichtung in Büro und Pausenraum
+- **Mündungsfeuer und Explosionen**: jede Waffenart blitzt anders, Läufe rauchen nach langem Feuer, Explosionen haben Feuerball, Rauch und Staub je nach Boden
 - **Gesprengte Wände**: Blech reißt und biegt sich, Bretter brechen an verschiedenen Stellen
 - **Schild**: Beim Nachladen geht er zur Seite und schützt nicht, und du läufst langsamer. `H` bricht ab und hebt ihn wieder
 - Explosionen lassen auch Fenster um die Ecke reißen
@@ -39,6 +40,7 @@
 - **More realistic maps**: trees and houses far away, weathered wooden fences, warmer colours in the Wadi, round barrels, tanks and pipes
 - **Vehicles** carry German number plates from Hanover and around it, each a different one
 - **Rooms**: lamps throw shadows from "High" on, more furniture in the office and the break room
+- **Muzzle flashes and explosions**: every kind of weapon flashes differently, barrels smoke after long fire, explosions have a fireball, smoke and dust that fit the ground
 - **Blasted walls**: sheet metal tears and bends, boards break at different places
 - **Shield**: while reloading it goes to the side and covers nothing, and you walk slower. `H` breaks off and raises it again
 - Explosions also crack windows around the corner
