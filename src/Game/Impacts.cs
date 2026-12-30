@@ -115,13 +115,13 @@ public sealed partial class Impacts : Node3D
 
             if (MarkPictures.Hole(kind) is ImageTexture hole)
             {
-                m_Holes[kind] = new MarkLayer(hole, kind == SurfaceKind.Concrete ? 500 : 250, MarkSeconds, kind is SurfaceKind.Metal or SurfaceKind.Glass ? 0.35f : 1);
+                m_Holes[kind] = new MarkLayer(hole, kind == SurfaceKind.Concrete ? 500 : 250, MarkSeconds, kind is SurfaceKind.Metal or SurfaceKind.Glass ? 0.35f : 1, isOnGlass: kind == SurfaceKind.Glass);
                 AddChild(m_Holes[kind]);
             }
 
             if (BreakPictures.Of(kind) is (ImageTexture color, ImageTexture normal))
             {
-                m_Breaks[kind] = new MarkLayer(color, 120, MarkSeconds, kind == SurfaceKind.Metal ? 0.4f : 1, normal: normal);
+                m_Breaks[kind] = new MarkLayer(color, 120, MarkSeconds, kind == SurfaceKind.Metal ? 0.4f : 1, normal: normal, isOnGlass: kind == SurfaceKind.Glass);
                 AddChild(m_Breaks[kind]);
             }
         }

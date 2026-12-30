@@ -32,7 +32,7 @@ public static class GlassCutter
     /// <param name="paints">One for each sheet. It stays empty if the sheet is not in this shape.</param>
     internal static ImporterMesh? Cut(ImporterMesh shape, Transform3D place, IReadOnlyList<MapPane> panes, Paint[] paints)
     {
-        if (panes.Count == 0 || !Enumerable.Range(0, shape.GetSurfaceCount()).Any(index => IsGlass(shape.GetSurfaceMaterial(index)) || IsMark(shape.GetSurfaceMaterial(index))))
+        if (panes.Count == 0 || !Enumerable.Range(0, shape.GetSurfaceCount()).Any(index => IsGlass(shape.GetSurfaceMaterial(index)) || IsMark(shape.GetSurfaceMaterial(index)?.ResourceName)))
         {
             return null;
         }
@@ -47,7 +47,7 @@ public static class GlassCutter
             Godot.Collections.Array arrays = shape.GetSurfaceArrays(surface).Duplicate();
             Mesh.PrimitiveType kind = shape.GetSurfacePrimitiveType(surface);
             changed |= kind == Mesh.PrimitiveType.Triangles
-                && ((IsGlass(material) && CutSurface(arrays, place, panes, cells, material!, paints)) || (IsMark(material) && CutMarks(arrays, place, panes, cells)));
+                && ((IsGlass(material) && CutSurface(arrays, place, panes, cells, material!, paints)) || (IsMark(material?.ResourceName) && CutMarks(arrays, place, panes, cells)));
             result.AddSurface(kind, arrays, null, null, material, shape.GetSurfaceName(surface), shape.GetSurfaceFormat(surface));
         }
 
@@ -57,7 +57,7 @@ public static class GlassCutter
     private static bool IsGlass(Material? material) => PaneFinder.IsGlass(material?.ResourceName);
 
     /// <summary>Bullet holes and dirt that are painted on a window would hang in the air as soon as it falls, so they end at its edge.</summary>
-    private static bool IsMark(Material? material) => material?.ResourceName is "decals" or "scars" or "wear" or "markings";
+    public static bool IsMark(string? name) => name is "decals" or "scars" or "wear" or "markings";
 
     private static bool CutSurface(Godot.Collections.Array arrays, Transform3D place, IReadOnlyList<MapPane> panes, Dictionary<Vector3I, List<int>> cells, Material material, Paint[] paints)
     {

@@ -584,6 +584,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
 
         m_Steps.Enqueue((3, () =>
         {
+            Godot.RenderingServer.RenderLoopEnabled = true;
             m_Look = 0;
             Flood(-3);
         }));
@@ -644,7 +645,10 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
                 m_WaterClock = clock;
                 main.GetViewport().GetCamera3D().LookAtFromPosition(from, to, Godot.Vector3.Up);
             }));
+            // Without pictures the water is there after a moment, and the first picture shows it already.
+            m_Steps.Enqueue((onlySaved ? 2 : 0.1, () => Godot.RenderingServer.RenderLoopEnabled = true));
             m_Steps.Enqueue((0.3, () => screenshot(name)));
+            m_Steps.Enqueue((0.1, () => Godot.RenderingServer.RenderLoopEnabled = !onlySaved));
         }
 
         if (wanted != "all" && !DamageViews.GetValueOrDefault(role, []).Any(view => Wants(view.Name)))
@@ -656,6 +660,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
         {
             m_Steps.Enqueue((1.2, () =>
             {
+                Godot.RenderingServer.RenderLoopEnabled = true;
                 main.GetViewport().GetCamera3D().LookAtFromPosition(from, to, Godot.Vector3.Up);
                 main.Session!.Demolish(from, to);
                 DecorField things = main.Session.Client.Decor;

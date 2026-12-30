@@ -255,6 +255,11 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
                 mesh.SetSurfaceOverrideMaterial(index, Water.Material);
             }
 
+            if (GlassCutter.IsMark(name) && mesh.GetActiveMaterial(index) is Material mark)
+            {
+                mark.RenderPriority = MarkLayer.PaintedOrder;
+            }
+
             yield return LoadStep.Next;
         }
     }

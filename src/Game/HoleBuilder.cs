@@ -47,7 +47,7 @@ internal sealed partial class HoleBuilder
     private static readonly StandardMaterial3D m_Stain = new()
     {
         VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 1, SpecularMode = BaseMaterial3D.SpecularModeEnum.Disabled,
-        Transparency = BaseMaterial3D.TransparencyEnum.Alpha, CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+        Transparency = BaseMaterial3D.TransparencyEnum.Alpha, CullMode = BaseMaterial3D.CullModeEnum.Disabled, RenderPriority = MarkLayer.PaintedOrder,
     };
 
     private readonly Breach m_Breach;
