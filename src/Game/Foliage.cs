@@ -88,7 +88,9 @@ public static class Foliage
         }
         """;
 
+    /// <summary>Models are prepared by several threads at once while a map loads, so nobody touches this without the lock.</summary>
     private static readonly Dictionary<(bool Picture, bool Weeds), Shader> m_Shaders = [];
+    private static readonly System.Threading.Lock m_ShadersLock = new();
 
     public static bool Knows(string name) => name is Leaves or Fronds or Weeds;
 
@@ -98,15 +100,7 @@ public static class Foliage
         // Without a picture everything would be a white rectangle, blades are drawn as they are.
         bool weeds = name == Weeds;
         bool picture = name != Fronds && like?.AlbedoTexture is not null;
-        if (!m_Shaders.TryGetValue((picture, weeds), out Shader? shader))
-        {
-            // Smooth edges come from the samples of MSAA, which only the two real renderers mix by opacity.
-            bool smooth = picture && RenderingServer.GetCurrentRenderingMethod() != "gl_compatibility";
-            string defines = (picture ? "#define PICTURE\n" : "") + (weeds ? "#define WEEDS\n" : "") + (smooth ? "#define SMOOTH_EDGES\n" : "");
-            m_Shaders[(picture, weeds)] = shader = new Shader { Code = Code.Replace("{0}", smooth ? ", alpha_to_coverage" : "").Replace("{1}", defines) };
-        }
-
-        var material = new ShaderMaterial { ResourceName = name, Shader = shader };
+        var material = new ShaderMaterial { ResourceName = name, Shader = ShaderFor(picture, weeds) };
         if (picture)
         {
             material.SetShaderParameter("albedo_map", like!.AlbedoTexture);
@@ -114,5 +108,21 @@ public static class Foliage
 
         material.SetShaderParameter("swing", weeds ? 0.012f : picture ? 0.03f : 0.045f);
         return material;
+    }
+
+    private static Shader ShaderFor(bool picture, bool weeds)
+    {
+        lock (m_ShadersLock)
+        {
+            if (!m_Shaders.TryGetValue((picture, weeds), out Shader? shader))
+            {
+                // Smooth edges come from the samples of MSAA, which only the two real renderers mix by opacity.
+                bool smooth = picture && RenderingServer.GetCurrentRenderingMethod() != "gl_compatibility";
+                string defines = (picture ? "#define PICTURE\n" : "") + (weeds ? "#define WEEDS\n" : "") + (smooth ? "#define SMOOTH_EDGES\n" : "");
+                m_Shaders[(picture, weeds)] = shader = new Shader { Code = Code.Replace("{0}", smooth ? ", alpha_to_coverage" : "").Replace("{1}", defines) };
+            }
+
+            return shader;
+        }
     }
 }
