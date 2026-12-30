@@ -37,6 +37,14 @@ public sealed class DecorPiece
     /// <summary>What stands on it.</summary>
     public IReadOnlyList<DecorPiece> Carried => Load;
 
+    /// <summary>
+    /// Where somebody has to see it from the outside. A window is a little inside of the collision of its vehicle.
+    /// </summary>
+    public Vector3 SeenAt => Type.Outside is Vector3 way ? Center + (DecorInfo.Turn(way, Yaw) * PaneDepth) : Center;
+
+    /// <summary>A window is at most this far inside of the collision of its vehicle.</summary>
+    public const float PaneDepth = 0.4f;
+
     internal float Health { get; set; }
     internal List<DecorPiece> Load { get; } = [];
 

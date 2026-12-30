@@ -33,6 +33,7 @@ public sealed partial class GameSession : Node3D
         (KeyIds.Crouch, InputButtons.Crouch),
         (KeyIds.Walk, InputButtons.Walk),
         (KeyIds.Fire, InputButtons.Fire),
+        (KeyIds.ThrowGrenade, InputButtons.ThrowGrenade),
         (KeyIds.Aim, InputButtons.Zoom),
         (KeyIds.Reload, InputButtons.Reload),
         (KeyIds.Use, InputButtons.Use),
@@ -176,10 +177,12 @@ public sealed partial class GameSession : Node3D
         var layer = new CanvasLayer();
         AddChild(layer);
         layer.AddChild(m_Hud);
+        m_Hud.Visible = false;
     }
 
     public override void _ExitTree()
     {
+        StopLoading();
         m_Assets?.Dispose();
         m_ClientMods?.Dispose();
         m_Client.Dispose();
@@ -189,7 +192,7 @@ public sealed partial class GameSession : Node3D
     public override void _UnhandledInput(InputEvent @event)
     {
         // With a visible mouse the buttons belong to a menu.
-        if (!HasControl || (@event is InputEventMouseButton && Input.MouseMode != Input.MouseModeEnum.Captured) || HandleKillCamInput(@event) || HandleGhostInput(@event))
+        if (IsLoading || !HasControl || (@event is InputEventMouseButton && Input.MouseMode != Input.MouseModeEnum.Captured) || HandleKillCamInput(@event) || HandleGhostInput(@event))
         {
             return;
         }
@@ -250,7 +253,10 @@ public sealed partial class GameSession : Node3D
                 SelectSlot(m_PreviousSlot);
                 break;
             // Remember short presses, so nothing is lost between two ticks. The wheel only knows short ones.
-            case KeyIds.Fire or KeyIds.Jump or KeyIds.FireMode or KeyIds.Shield:
+            case KeyIds.ThrowGrenade when WeaponHandling.GrenadeToThrow(m_Client.State) == 0:
+                m_Hud.ShowNotice(Loca.Text("game.no_grenade"));
+                break;
+            case KeyIds.ThrowGrenade or KeyIds.Fire or KeyIds.Jump or KeyIds.FireMode or KeyIds.Shield:
             case not null when wheel:
                 m_Tapped |= m_Keys.FirstOrDefault(entry => entry.Id == id).Button;
                 break;
@@ -260,43 +266,17 @@ public sealed partial class GameSession : Node3D
     public override void _Process(double delta)
     {
         m_Client.Poll();
+        if (UpdateLoading(delta))
+        {
+            return;
+        }
+
         if (m_Client.Status == ClientStatus.Connected)
         {
             UpdateGame(delta);
         }
 
         m_Hud.ShowState(m_Client, m_HostInfo, ShowScore || (HasControl && KeyInput.IsHeld(KeyIds.Score)), CurrentView(), MenuOpen, MenuOpen && !HasControl, DescribeGhost(), DescribeKillCam());
-    }
-
-    /// <summary>Everything that needs the content of the server's mods.</summary>
-    private void Prepare()
-    {
-        m_Assets = new ModAssets(m_Client.Content);
-        Loca.Mods = m_Client.Content;
-        m_Hud.UseAssets(m_Assets);
-        m_ShownMap = m_Client.Map;
-        m_World.Build(m_Client.Map, m_Assets, m_Settings.Quality);
-        m_Loose.Map = m_Client.Map;
-        m_ClientMods = new ClientMods(m_Client.Libraries, m_Settings.TrustedLibraries.ContainsKey, this, m_Client, problem => m_Hud.ShowNotice(Loca.Text("mods.problem", problem)));
-        foreach (string id in new[] { m_Settings.Primary, m_Settings.Secondary, m_Settings.Melee })
-        {
-            if (m_Client.Weapons.All.Any(weapon => weapon.Id == id))
-            {
-                byte number = m_Client.Weapons.NumberOf(id);
-                m_Client.WantedPrimary = m_Client.Weapons[number].Slot == 1 ? number : m_Client.WantedPrimary;
-                m_Client.WantedSecondary = m_Client.Weapons[number].Slot == 2 ? number : m_Client.WantedSecondary;
-                m_Client.WantedMelee = m_Client.Weapons[number].Slot == 3 ? number : m_Client.WantedMelee;
-            }
-        }
-
-        // Loaded now, so that the picture does not stop when a weapon appears for the first time.
-        foreach (Weapon weapon in m_Client.Weapons.All)
-        {
-            m_Assets.CreateModel(weapon.Model)?.QueueFree();
-        }
-
-        UpdateLook();
-        SendKillCamWish();
     }
 
     /// <summary>Tells everybody which character and skins this player has chosen.</summary>
@@ -450,18 +430,6 @@ public sealed partial class GameSession : Node3D
 
     private void UpdateGame(double delta)
     {
-        if (m_Assets is null)
-        {
-            Prepare();
-        }
-        else if (m_ShownMap != m_Client.Map)
-        {
-            m_ShownMap = m_Client.Map;
-            m_World.Build(m_Client.Map, m_Assets, m_Settings.Quality);
-            m_Loose.Map = m_Client.Map;
-            m_Loose.Clear();
-        }
-
         m_World.SetNight(m_Client.IsNight);
         if (m_ShownLife != m_Client.Life)
         {
@@ -594,6 +562,19 @@ public sealed partial class GameSession : Node3D
         m_ChoiceCheckLeft = 0.5;
     }
 
+    /// <summary>Numbers of the wanted grenades. Kinds from mods that are not active here are left out.</summary>
+    public IEnumerable<byte> WishedGrenades() =>
+        m_Settings.Grenades.Where(id => m_Client.Weapons.All.Any(weapon => weapon.Id == id && weapon.IsGrenade)).Select(m_Client.Weapons.NumberOf);
+
+    /// <summary>One more of a kind at the start of a life, instead of the one chosen first.</summary>
+    public void WishGrenade(Weapon weapon)
+    {
+        GrenadeSet.Wish(m_Settings.Grenades, weapon.Id, weapon.Magazine);
+        m_Client.WishGrenades([.. WishedGrenades()]);
+        m_ChosenWeapon = m_Client.Weapons.NumberOf(weapon.Id);
+        m_ChoiceCheckLeft = 0.5;
+    }
+
     private void CheckWeaponChoice(double delta)
     {
         if (m_ChoiceCheckLeft <= 0 || (m_ChoiceCheckLeft -= delta) > 0)
@@ -607,7 +588,7 @@ public sealed partial class GameSession : Node3D
             1 => m_Client.State.Primary.Weapon,
             2 => m_Client.State.Secondary.Weapon,
             3 => m_Client.State.Melee.Weapon,
-            _ => m_ChosenWeapon,
+            _ => Enumerable.Range(WeaponHandling.FirstGrenadeSlot, WeaponHandling.LastSlot - WeaponHandling.FirstGrenadeSlot + 1).Any(slot => m_Client.State.SlotAt(slot).Weapon == m_ChosenWeapon) ? m_ChosenWeapon : WeaponSlot.NoWeapon,
         };
         if (held != m_ChosenWeapon)
         {
@@ -641,9 +622,15 @@ public sealed partial class GameSession : Node3D
         SelectSlot((byte)slot);
     }
 
-    /// <summary>The same key goes through all grenades that are carried.</summary>
+    /// <summary>First the one chosen last, then the same key goes through all grenades that are carried.</summary>
     private void SelectGrenade()
     {
+        if (ActiveSlot < WeaponHandling.FirstGrenadeSlot)
+        {
+            SelectSlot((byte)Math.Max(1, WeaponHandling.GrenadeToThrow(m_Client.State)));
+            return;
+        }
+
         int count = WeaponHandling.LastSlot - WeaponHandling.FirstGrenadeSlot + 1;
         int start = ActiveSlot >= WeaponHandling.FirstGrenadeSlot ? ActiveSlot - WeaponHandling.FirstGrenadeSlot : -1;
         for (int i = 1; i <= count; i++)

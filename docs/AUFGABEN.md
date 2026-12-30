@@ -64,6 +64,9 @@ Stand der Liste des Besitzers. **Ursache** ist im Code geprüft.
 | Neue Map im Stil der Klassiker | Gebaut: Wadi. Borgo und Güterhof warten auf das Ok zum Grundriss | Maps |
 | Stärke der Bots wirkte verdreht | Behoben: gilt jetzt sofort, auch für Bots im laufenden Spiel | Bots |
 | Bots Hardcore | Gebaut | Bots |
+| Bots „Pillermann“, schwächer als leicht | Gebaut | Bots |
+| Granaten in allen Modi außer Prop Hunt und Gun Game | Gebaut: Seite im Waffenmenü und Regel | Regeln |
+| Granate sofort werfen mit `G` | Gebaut, Fallenlassen liegt jetzt auf `J` | Waffen |
 | Nur Kopftreffer | Gebaut: Regel und Voreinstellung | Regeln |
 | Taktisches Nachladen | Gebaut: Regel, normal aus | Regeln |
 | Nacht für jede Map | Gebaut: Regel „Tageszeit“ und Voreinstellung | Regeln |

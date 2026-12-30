@@ -98,6 +98,7 @@ public sealed partial class Impacts : Node3D
     private GameMap? m_Map;
     private SurfaceMap? m_Surfaces;
     private ModContent? m_Content;
+    private MapFixtures? m_Fixtures;
 
     public Impacts()
     {
@@ -128,8 +129,9 @@ public sealed partial class Impacts : Node3D
         }
     }
 
-    public void UseMap(GameMap map, SurfaceMap surfaces, ModContent content, WaterSurface water)
+    public void UseMap(GameMap map, SurfaceMap surfaces, ModContent content, WaterSurface water, MapFixtures fixtures)
     {
+        m_Fixtures = fixtures;
         (m_Map, m_Surfaces, m_Content, m_Water) = (map, surfaces, content, water);
         Clear();
     }
@@ -170,7 +172,39 @@ public sealed partial class Impacts : Node3D
 
     /// <summary>Material below the feet. Water counts if it is at least ankle-deep.</summary>
     public SurfaceKind GroundAt(Vector3 feet) =>
-        m_Surfaces?.WaterAbove(ToCore(feet) + new System.Numerics.Vector3(0, 0.06f, 0), 1.6f) is null ? KindAt(feet, Vector3.Up) ?? SurfaceKind.Concrete : SurfaceKind.Water;
+        m_Surfaces?.WaterAbove(ToCore(feet) + new System.Numerics.Vector3(0, 0.06f, 0), 1.6f) is null ? KindAt(feet, Vector3.Up) ?? (m_Map?.BoxAt(ToCore(feet)) is { Build: not BoxBuild.Wall } ? SurfaceKind.Metal : SurfaceKind.Concrete) : SurfaceKind.Water;
+
+    /// <summary>
+    /// Holes in the vehicle on the way of a bullet: where it goes in and, if it was strong enough, where it comes out.
+    /// Returns what it has hit first, or null if there is no vehicle.
+    /// </summary>
+    public (SurfaceKind Kind, Vector3 Place)? ShowPassed(Vector3 from, Vector3 to, Vector3 eye)
+    {
+        // The metal may be a little behind the collision that has stopped the bullet.
+        Vector3 direction = (to - from).Normalized();
+        if (m_Fixtures?.Hit(from, to + (direction * DecorPiece.PaneDepth)) is not (Vector3 point, Vector3 normal, SurfaceKind kind))
+        {
+            return null;
+        }
+
+        Pierce(point, normal, kind);
+        Burst(kind, point + (normal * 0.02f), (normal + (direction.Bounce(normal) * 0.6f)).Normalized(), eye);
+        if (m_Fixtures?.Hit(to, from) is (Vector3 back, Vector3 outside, SurfaceKind other) && back.DistanceTo(point) > 0.3f)
+        {
+            Pierce(back, outside, other);
+            Burst(other, back + (outside * 0.02f), direction, eye);
+        }
+
+        return (kind, point);
+
+        void Pierce(Vector3 place, Vector3 side, SurfaceKind what)
+        {
+            if (place.DistanceTo(eye) < MarksDistance && m_Holes.TryGetValue(what, out MarkLayer? holes))
+            {
+                holes.Add(place, side, HoleSize * (0.55f + (GD.Randf() * 0.3f)), Colors.White);
+            }
+        }
+    }
 
     /// <summary>Shows where a bullet has ended. Returns what it has hit and where, or null if it was a player or nothing.</summary>
     /// <param name="eye">Where the picture is seen from.</param>
@@ -191,6 +225,12 @@ public sealed partial class Impacts : Node3D
         Vector3 direction = (to - from).Normalized();
         // Starts shortly before the end. In front of it there may be thin walls that the bullet went through.
         Vector3 start = to - (direction * Mathf.Min(0.4f, from.DistanceTo(to)));
+        if (m_Map.BoxAt(ToCore(to)) is { Build: not BoxBuild.Wall })
+        {
+            // Holes in vehicles are already there.
+            return splash is Vector3 before ? (SurfaceKind.Water, before) : null;
+        }
+
         if (Surface(start, direction, 0.7f) is not (Vector3 point, Vector3 normal) || point.DistanceTo(to) > 0.25f)
         {
             return splash is Vector3 only ? (SurfaceKind.Water, only) : null;
@@ -430,6 +470,11 @@ public sealed partial class Impacts : Node3D
             return seen;
         }
 
+        if (m_Map?.BoxAt(ToCore(point)) is { Build: not BoxBuild.Wall })
+        {
+            return m_Fixtures?.Hit(point + (normal * 0.05f), point - (normal * 0.05f))?.Kind;
+        }
+
         return m_Map?.BoxAt(ToCore(point)) is MapBox box && (box.Visible || m_Surfaces is not { Count: > 0 })
             ? m_Content!.Materials.TryGetValue(box.Material, out MaterialInfo? info) ? info.Kind : SurfaceKind.Concrete : null;
     }
@@ -445,8 +490,22 @@ public sealed partial class Impacts : Node3D
         }
     }
 
-    private (Vector3 Point, Vector3 Normal)? Surface(Vector3 start, Vector3 direction, float range) =>
-        m_Map!.FirstHit(ToCore(start), ToCore(direction), range) is (float distance, System.Numerics.Vector3 side) ? (start + (direction * distance), WorldView.ToGodot(side)) : null;
+    /// <summary>The nearest surface that can be seen. For a vehicle this is its metal, which is a little behind its collision.</summary>
+    private (Vector3 Point, Vector3 Normal)? Surface(Vector3 start, Vector3 direction, float range)
+    {
+        if (m_Map!.FirstHit(ToCore(start), ToCore(direction), range) is not (float distance, System.Numerics.Vector3 side))
+        {
+            return null;
+        }
+
+        Vector3 point = start + (direction * distance);
+        if (m_Map.BoxAt(ToCore(point)) is { Build: not BoxBuild.Wall })
+        {
+            return m_Fixtures?.Hit(start, start + (direction.Normalized() * (range + 0.1f))) is (Vector3 metal, Vector3 away, _) ? (metal, away) : null;
+        }
+
+        return (point, WorldView.ToGodot(side));
+    }
 
     /// <summary>Large marks get smaller until nothing of them hangs over an edge.</summary>
     private void AddFitting(MarkLayer layer, Vector3 point, Vector3 normal, float size, Color color)

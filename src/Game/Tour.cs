@@ -53,6 +53,9 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("site-a", new(17.5f, 4.4f, -4), new(27, 0.6f, -14)),
             ("site-b", new(-17, 5, -3), new(-29, 0, -15)),
             ("middle", new(-10.5f, 2.2f, 17), new(-3, 1, -6)),
+            ("van", new(26.2f, 1.7f, 21.5f), new(21.3f, 0.9f, 17.2f)),
+            ("compact", new(-19.6f, 1.6f, -9.2f), new(-16.2f, 0.7f, -12.4f)),
+            ("pickup", new(19.6f, 1.7f, -18.2f), new(16.2f, 0.7f, -14.1f)),
         ],
         ["arena"] =
         [
@@ -74,6 +77,8 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("square", new(-3, 4.85f, -11.8f), new(8, 6.4f, -20)),
             ("chickens", new(9.5f, 4.7f, -12), new(19, 3.1f, -14.6f)),
             ("beach", new(25, 1.65f, 9), new(36, 1, 12.5f)),
+            ("cars", new(-25.6f, 1.75f, 12.6f), new(-30.2f, 0.7f, 11.6f)),
+            ("van", new(-6.4f, 1.65f, 11.4f), new(-3.4f, 0.9f, 7.3f)),
             ("alley", new(-23, 3.25f, -1), new(-34, 2.6f, -2.8f)),
         ],
     };
@@ -84,6 +89,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
         ["freibad"] = [("damage-wall", new(-11.2f, 1.6f, 2), new(-14.6f, 1.3f, 2)), ("damage-water", new(-6.5f, 1.6f, 8.6f), new(-3.5f, -0.3f, 4))],
         ["karawanserei"] = [("damage-wall", new(-1.6f, 1.6f, -3), new(-5.6f, 1.3f, -8))],
         ["switch"] = [("damage-parts", new(-7, 1.6f, 4.6f), new(-4.4f, 1.3f, 1.2f)), ("damage-crate", new(-3, 1.5f, 16.6f), new(-6.2f, 0.7f, 14))],
+        ["power_plant"] = [("damage-car", new(-19.2f, 1.6f, -13.2f), new(-16.9f, 0.85f, -12.6f))],
     };
 
     private readonly List<Extra> m_Extras = [];
@@ -108,6 +114,11 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
     /// <summary>Returns true when everything has been shown.</summary>
     public bool Update(double delta, Action<string> screenshot)
     {
+        if (main.Session is null && main.Connecting.Visible)
+        {
+            return false;
+        }
+
         if (main.Session is null)
         {
             if (!m_MenusPlanned)
@@ -139,6 +150,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
                     "effects" => PlanEffects,
                     "killcam" => PlanKillCam,
                     "shield" => PlanShield,
+                    "grenades" => PlanGrenades,
                     _ when MapViews.ContainsKey(role) => PlanMap,
                     _ => Plan,
                 };
@@ -150,7 +162,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
 
         GameSession session = main.Session;
         session.InputOverride ??= Drive;
-        if (session.Client.Status != ClientStatus.Connected)
+        if (!main.IsPlaying)
         {
             return false;
         }
@@ -441,6 +453,11 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             {
                 main.GetViewport().GetCamera3D().LookAtFromPosition(from, to, Godot.Vector3.Up);
                 main.Session!.Demolish(from, to);
+                DecorField things = main.Session.Client.Decor;
+                foreach (int pane in Enumerable.Range(0, things.Count).Where(i => things[i].Type.Outside is not null && WorldView.ToGodot(things[i].Center).DistanceTo(to) < 1).Take(2))
+                {
+                    things.MarkGone(pane);
+                }
             }));
             m_Steps.Enqueue((0.3, () =>
             {

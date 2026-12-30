@@ -14,6 +14,7 @@ public sealed partial class DecorView : Node3D
 {
     private const double DebrisSeconds = 1.3;
     private const int MaxBursts = 24;
+    public const double WeightPerPiece = 15_000;
 
     private readonly List<(DecorPiece Piece, Node3D Node)> m_Shown = [];
     private readonly List<(Node3D Node, double Left)> m_Bursts = [];
@@ -29,11 +30,17 @@ public sealed partial class DecorView : Node3D
     /// <summary>Follows what the client knows. Does nothing as long as nothing changes.</summary>
     public void ShowField(DecorField field, ModAssets assets)
     {
-        if (m_Field == field && m_Version == field.Version)
+        if (m_Field != field || m_Version != field.Version)
         {
-            return;
+            foreach (LoadStep _ in Build(field, assets, null))
+            {
+            }
         }
+    }
 
+    /// <summary>The same in small steps, while loading.</summary>
+    public IEnumerable<LoadStep> Build(DecorField field, ModAssets assets, LoadingJob? job)
+    {
         m_Field = field;
         m_Version = field.Version;
         while (m_Shown.Count > field.Count)
@@ -60,6 +67,8 @@ public sealed partial class DecorView : Node3D
             }
 
             m_Shown[i].Node.Visible = !field[i].Gone;
+            job?.Finish(WeightPerPiece);
+            yield return LoadStep.Next;
         }
     }
 
@@ -140,6 +149,15 @@ public sealed partial class DecorView : Node3D
                 Position = new Vector3(0, size.Y / 2, 0),
                 MaterialOverride = new StandardMaterial3D { AlbedoColor = ColorOf(piece.Type), Roughness = 0.7f },
             });
+        }
+
+        if (piece.Type.Outside is not null)
+        {
+            // Every car has many windows, and their shadow would hardly be seen.
+            foreach (MeshInstance3D pane in ModAssets.FindAll<MeshInstance3D>(node))
+            {
+                pane.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            }
         }
 
         node.Position = WorldView.ToGodot(piece.Position);

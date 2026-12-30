@@ -120,10 +120,22 @@ public static class HitTest
         float thickness = float.MaxValue;
         foreach (MapBox box in map.Boxes)
         {
-            if (box.Bounds.Intersect(origin, direction) is (float near, float far) && far > from && MathF.Max(near, from) < nearest)
+            if (box.Bounds.Intersect(origin, direction) is not (float near, float far) || far <= from)
+            {
+                continue;
+            }
+
+            float shell = box.Shell;
+            if (shell > 0)
+            {
+                // Only the two sides count, there is air between them. Whoever is past the first one meets the second one next.
+                (near, far) = near + shell > from ? (near, MathF.Min(near + shell, far)) : (MathF.Max(far - shell, near + shell), far);
+            }
+
+            if (far > from && MathF.Max(near, from) < nearest)
             {
                 nearest = MathF.Max(near, from);
-                thickness = far - nearest;
+                thickness = box.Build == BoxBuild.Block ? float.MaxValue : far - nearest;
             }
         }
 

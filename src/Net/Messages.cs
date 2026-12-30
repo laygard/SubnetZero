@@ -162,7 +162,8 @@ internal static class MessageFormat
         .Byte(state.Secondary.Weapon).Short(state.Secondary.Magazine).Short(state.Secondary.Reserve).Byte(state.Secondary.Mode)
         .Byte(state.Melee.Weapon).Byte((byte)state.Melee.Magazine)
         .Byte(state.Grenade1.Weapon).Byte((byte)state.Grenade1.Magazine).Byte(state.Grenade2.Weapon).Byte((byte)state.Grenade2.Magazine)
-        .Byte(state.Grenade3.Weapon).Byte((byte)state.Grenade3.Magazine).Byte(state.Grenade4.Weapon).Byte((byte)state.Grenade4.Magazine);
+        .Byte(state.Grenade3.Weapon).Byte((byte)state.Grenade3.Magazine).Byte(state.Grenade4.Weapon).Byte((byte)state.Grenade4.Magazine)
+        .Byte(state.ChosenGrenade).Byte((byte)(state.HandSlot | ((int)state.QuickThrow << 2) | (state.ThrowKeyHeld ? 16 : 0)));
         if (effects)
         {
             EffectValues values = state.Effects;
@@ -211,6 +212,9 @@ internal static class MessageFormat
         state.Grenade2 = new WeaponSlot(reader.Byte(), reader.Byte(), 0);
         state.Grenade3 = new WeaponSlot(reader.Byte(), reader.Byte(), 0);
         state.Grenade4 = new WeaponSlot(reader.Byte(), reader.Byte(), 0);
+        state.ChosenGrenade = reader.Byte();
+        byte quick = reader.Byte();
+        (state.HandSlot, state.QuickThrow, state.ThrowKeyHeld) = ((byte)(quick & 3), (QuickThrow)((quick >> 2) & 3), (quick & 16) != 0);
         if ((flags & 128) != 0)
         {
             (float speed, float gravity, float jump, float grip, float spread, float size) = (reader.Float(), reader.Float(), reader.Float(), reader.Float(), reader.Float(), reader.Float());

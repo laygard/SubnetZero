@@ -554,15 +554,18 @@ def join(parts, weighted=False, clean=False):
     return result
 
 
-def bake(item, name, size):
-    """Turns the procedural surfaces into three pictures shared by all materials of the object."""
+def bake(item, name, size, unfold=True):
+    """Turns the procedural surfaces into three pictures shared by all materials of the object. Without unfold it keeps the shapes of its texture coordinates."""
     bpy.ops.object.select_all(action="DESELECT")
     item.select_set(True)
     bpy.context.view_layer.objects.active = item
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=0.003, margin_method="FRACTION")
-    bpy.ops.uv.pack_islands(margin=0.004, margin_method="FRACTION", rotate=True)
+    if unfold:
+        bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=0.003, margin_method="FRACTION")
+    else:
+        bpy.ops.uv.select_all(action="SELECT")
+    bpy.ops.uv.pack_islands(margin=0.004 if unfold else 0.0012, margin_method="FRACTION", rotate=True)
     bpy.ops.object.mode_set(mode="OBJECT")
     scene = bpy.context.scene
     scene.render.bake.margin = 6

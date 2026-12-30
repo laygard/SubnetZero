@@ -9,6 +9,7 @@ Source and license of every file that is not code.
 | `tools/assets/motion.npz` | Mesh2Motion | https://github.com/Mesh2Motion/mesh2motion-app, commit `342da14956893dab0d2a4687588c2ce09f423e01`, details below | CC0 |
 | `mods/base/maps/*.json`, `mods/base/decor/*.json` | SubnetZero | made for this project | CC0 |
 | `src/Game/title.jpg`, `src/Game/logo.png` | SubnetZero | made for this project, rendered from our own models. The letters of the logo are drawn with the font Anton (OFL) | CC0 |
+| `src/Game/anton.ttf` | The Anton Project Authors | https://github.com/google/fonts/tree/main/ofl/anton, license in `src/Game/anton-OFL.txt` | SIL Open Font License 1.1 |
 | `mods/fun/assets/**` | SubnetZero | made for this project with `tools/assets` | CC0 |
 | `mods/examples/*/assets/**`, `mods/examples/example_map/maps/*.json` | SubnetZero | made for this project with `tools/assets` | CC0 |
 

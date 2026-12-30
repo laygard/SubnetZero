@@ -5,6 +5,7 @@
   "teams": 2,
   "respawn": true,
   "freeWeapons": false,
+  "grenades": false,
   "script": "gamemodes/gungame.lua",
   "settings": [
     { "id": "round_minutes", "nameKey": "setting.round_minutes", "default": 20, "min": 0, "max": 1440 },

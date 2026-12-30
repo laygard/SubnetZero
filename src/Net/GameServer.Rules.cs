@@ -95,6 +95,7 @@ public sealed partial class GameServer
         m_ScriptSettings["respawn_time"] = Settings.RespawnSeconds;
         m_ScriptSettings["max_health"] = Settings.MaxHealth;
         m_ScriptSettings["friendly_fire"] = Settings.FriendlyFire ? 1 : 0;
+        m_ScriptSettings["grenades"] = Settings.Grenades;
         m_ScriptSettings["traps"] = Settings.Traps;
         m_ScriptSettings["power_ups"] = Settings.PowerUps;
         m_ScriptSettings["power_up_time"] = Settings.PowerUpSeconds;
@@ -115,7 +116,7 @@ public sealed partial class GameServer
 
         // Everybody always has something for close combat.
         byte always = m_Weapons.Fitting(byte.MaxValue, 3);
-        m_Banned = m_Weapons.All.Where(weapon => m_Mode.Bans(weapon, Settings.BannedWeapons, Settings.AllowedWeapons)).Select(weapon => m_Weapons.NumberOf(weapon.Id)).Where(number => number != always).ToHashSet();
+        m_Banned = m_Weapons.All.Where(weapon => m_Mode.Bans(weapon, Settings.BannedWeapons, Settings.AllowedWeapons) || (weapon.IsGrenade && Settings.Grenades == 0)).Select(weapon => m_Weapons.NumberOf(weapon.Id)).Where(number => number != always).ToHashSet();
     }
 
     /// <summary>The same for everybody. Clients only draw what the server says.</summary>
@@ -187,8 +188,11 @@ public sealed partial class GameServer
     private RulesMessage DescribeRules()
     {
         m_ToldNight = IsNight;
-        return new(m_Map.Id, Settings.MaxHealth, Movement, m_Banned.ToList(), m_ToldNight, m_Mode.Shop);
+        return new(m_Map.Id, Settings.MaxHealth, Movement, m_Banned.ToList(), m_ToldNight, m_Mode.Shop, (byte)StartGrenades);
     }
+
+    /// <summary>How many grenades everybody has at the start of a life.</summary>
+    private int StartGrenades => m_Mode.StartsWithGrenades ? Settings.Grenades : 0;
 
     /// <summary>The wanted weapon, or another one for the same slot if it is not allowed.</summary>
     private byte Allowed(byte wanted, int slot)
