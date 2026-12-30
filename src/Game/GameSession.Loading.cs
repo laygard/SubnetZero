@@ -37,8 +37,14 @@ public sealed partial class GameSession
     /// <summary>The first time takes everything, later only the map is new.</summary>
     public bool IsChangingMap { get; private set; }
 
+    /// <summary>The world stands, but the player first reads what is played here. Until <see cref="Enter"/> the server lets nobody shoot at them.</summary>
+    public bool WaitsForPlayer { get; private set; }
+
+    /// <summary>Whether it waits for the player at all before the first match.</summary>
+    public bool AsksFirst { get; init; }
+
     /// <summary>Finished share of the work for the map, 0 to 1.</summary>
-    public float LoadingProgress => m_Job?.Progress ?? (m_Entered ? 1 : 0);
+    public float LoadingProgress => m_Job?.Progress ?? (m_Entered || WaitsForPlayer ? 1 : 0);
 
     /// <summary>The world stands, the graphics card draws it for the first time. At the very first start that takes several seconds without a new picture.</summary>
     public bool IsPreparingGraphics { get; private set; }
@@ -53,7 +59,7 @@ public sealed partial class GameSession
             StopLoading();
         }
 
-        if (m_Job is null && (m_Client.CanBuildWorld || (connected && m_ShownMap != m_Client.Map.Original)))
+        if (m_Job is null && ((m_Client.CanBuildWorld && !WaitsForPlayer) || (connected && m_ShownMap != m_Client.Map.Original)))
         {
             IsLoading = true;
             IsChangingMap = connected;
@@ -85,14 +91,32 @@ public sealed partial class GameSession
         if (AdvanceJob(m_Job))
         {
             StopLoading();
-            m_Client.EnterWorld();
-            m_Entered = true;
-            m_PicturesLeft = HiddenPictures;
-            m_World.OneFigurePerPicture = true;
-            m_EnteredFor = 0;
+            if (AsksFirst && !connected)
+            {
+                WaitsForPlayer = true;
+                // Covered by the screen with the rules, for as long as somebody reads.
+                GetViewport().Disable3D = true;
+            }
+            else
+            {
+                Enter();
+            }
         }
 
         return true;
+    }
+
+    /// <summary>Lets the player into the finished world.</summary>
+    /// <param name="team">Where to begin, 0 if the server should decide.</param>
+    public void Enter(byte team = 0)
+    {
+        WaitsForPlayer = false;
+        GetViewport().Disable3D = false;
+        m_Client.EnterWorld(team);
+        m_Entered = true;
+        m_PicturesLeft = HiddenPictures;
+        m_World.OneFigurePerPicture = true;
+        m_EnteredFor = 0;
     }
 
     private static bool AdvanceJob(LoadingJob job)

@@ -526,6 +526,7 @@ public sealed partial class GameServer : IScriptWorld
             switch ((ClientMessageType)message.Byte())
             {
                 case ClientMessageType.Ready when !session.Ready:
+                    ChooseFirstTeam(session, message.Byte());
                     Welcome(session);
                     break;
                 case ClientMessageType.Cosmetics:

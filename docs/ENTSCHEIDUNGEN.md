@@ -53,6 +53,9 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Wo | In der Serverliste neben dem gewählten Spiel und noch einmal auf dem Ladebildschirm | Vor dem Beitreten hilft es bei der Wahl, beim Laden hat man Zeit zum Lesen. |
 | Was | Nur, was im Modus auf dieser Map zählt. Power-ups und Fallen stehen immer da, auch wenn sie aus sind, alles Übrige nur, wenn der Host es geändert hat | Alle Regeln wären über vierzig Zeilen. |
 | Im Netz | Nur die Abweichungen vom Standard, am Ende der vorhandenen Pakete. Die Protokollversion bleibt | Wer den Teil nicht kennt, hört vorher auf zu lesen. Wer ihn vermisst, zeigt nur Map und Modus. |
+| OK und Teamwahl | Nach dem Laden bleibt der Bildschirm bis OK stehen, dann folgt in Modi mit Teams die Wahl. Beim Mapwechsel und nach einem Wechsel der Mods nicht | Man soll in Ruhe lesen können. Im laufenden Match würden sonst alle auf einen warten. |
+| Während jemand liest | Der Server lässt ihn erst nach der Wahl hinein, sein Platz ist aber belegt | Niemand steht ungeschützt herum, und das Spiel der anderen läuft weiter. |
+| Volles Team | Wählbar, wenn dort ein Bot ist: der wechselt mit seinem nächsten Leben. Sonst nur bei gleich vielen oder weniger Spielern | Mit Bots hätte sonst fast jeder nur ein Team zur Wahl. |
 
 ## Phase 17: Teams ausgleichen
 

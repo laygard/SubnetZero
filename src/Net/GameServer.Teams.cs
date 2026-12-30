@@ -43,6 +43,15 @@ public sealed partial class GameServer
     private bool MayChangeTo(byte team, Session session) =>
         team is 1 or 2 && team != session.Team && (!Settings.BalanceTeams || TeamSize(team) < TeamSize(session.Team));
 
+    /// <summary>Before the first life, so nobody has to die for it. 0 leaves the choice to the server.</summary>
+    private void ChooseFirstTeam(Session session, byte team)
+    {
+        if (m_Mode.HasTeams && team != session.Team && FirstTeam.IsOpen(GetRoster(), session.PlayerId, team, Settings.BalanceTeams))
+        {
+            ChangeTeam(session, team);
+        }
+    }
+
     private void ChangeTeam(Session session, byte team)
     {
         session.Team = team;

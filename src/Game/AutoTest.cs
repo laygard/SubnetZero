@@ -91,6 +91,9 @@ public sealed partial class AutoTest : Node
         Skins = m_Tour is null ? [] : new() { ["base:pistol_revolver"] = "example_skin:revolver_gold" },
     };
 
+    /// <summary>Only one test looks at the rules before the first match. The others play at once.</summary>
+    public bool AnswersQuestions => m_Role == "infos";
+
     public static AutoTest? FromCommandLine(Main main)
     {
         string[] arguments = OS.GetCmdlineUserArgs();
@@ -128,7 +131,7 @@ public sealed partial class AutoTest : Node
     public override void _Process(double delta)
     {
         m_Time += delta;
-        if (m_Time > (m_Tour is null && m_Role is not ("manage" or "loading") ? TimeoutSeconds : m_Role == "speed" ? SpeedTimeoutSeconds : TourTimeoutSeconds))
+        if (m_Time > (m_Tour is null && m_Role is not ("manage" or "loading" or "infos") ? TimeoutSeconds : m_Role == "speed" ? SpeedTimeoutSeconds : TourTimeoutSeconds))
         {
             Finish(false, $"timeout; other moved: {m_SawOtherMove}, was hit: {m_WasHit}, menu: {m_Main.Menu.ShownText}, connecting: {m_Main.Connecting.ShownText}");
             return;

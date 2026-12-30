@@ -57,6 +57,16 @@ public sealed partial class AutoTest
             (() => Press(Godot.Key.Escape), () => m_Main.Menu.IsOpen, "back"),
             (m_Main.ShowFindMenu, () => m_Main.Menu.ShownText.Contains("Feierabend"), "list-again"),
             (() => SelectLine("Feierabend"), () => m_Main.Session?.Client.KnownSession is not null && screen().Contains(Shown("rules.power_ups", "6")) && screen().Contains(Shown("rules.speed", "120")), "loading"),
+            // Stays there until the player has read it. The server does not let anybody shoot at them so long.
+            (() => { }, () => screen().Contains($"[{Loca.Text("connect.ok")}]") && m_Main.Session?.WaitsForPlayer == true, "rules"),
+            (() => m_NextModStep = m_Time + 3, () => screen().Contains($"[{Loca.Text("connect.ok")}]") && m_Main.Session!.Client.Life == 0, "rules-stay"),
+            (() => Press(Godot.Key.Enter), () => screen().Contains($"[{Loca.Text("connect.attackers")}]"), "team"),
+            (() => m_Main.Connecting.Answer(0), () => m_Main.IsPlaying && m_Main.Session!.Client.Team == m_Main.Session.Client.AttackingTeam, "team-chosen"),
+            (m_Main.CloseGame, () => m_Main.Menu.IsOpen, "left"),
+            (m_Main.ShowFindMenu, () => m_Main.Menu.ShownText.Contains("Standard"), "list-solo"),
+            (() => SelectLine("Standard"), () => screen().Contains($"[{Loca.Text("connect.ok")}]"), "rules-solo"),
+            // Without teams there is nothing to choose.
+            (() => m_Main.Connecting.Answer(0), () => m_Main.IsPlaying, "playing-solo"),
         ];
     }
 
@@ -71,7 +81,7 @@ public sealed partial class AutoTest
         m_InfoSteps ??= PlanInfos();
         if (m_InfoStep == m_InfoSteps.Count * 2)
         {
-            EndInfos(true, "rules of every server in the list, before the password and while the map loads");
+            EndInfos(true, "rules of every server in the list, before the password and while the map loads, OK and the choice of a team");
             return;
         }
 
@@ -79,8 +89,8 @@ public sealed partial class AutoTest
         if (m_InfoStep % 2 == 0)
         {
             m_InfoStep++;
-            act();
             m_PhaseStart = m_Time;
+            act();
             return;
         }
 
@@ -88,7 +98,7 @@ public sealed partial class AutoTest
         {
             // The search and the connection take a moment.
             m_NextModStep = m_Time + 0.2;
-            if (m_Time > m_PhaseStart + 20)
+            if (m_Time > m_PhaseStart + 40)
             {
                 EndInfos(false, $"{name}: {m_Main.Menu.ShownText}\n{m_Main.Menu.PreviewText}\n{m_Main.Connecting.ShownText}");
             }

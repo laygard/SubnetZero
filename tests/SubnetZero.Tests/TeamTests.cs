@@ -204,4 +204,57 @@ public static class TeamTests
             match.RunUntil(() => Sizes(match) == (1, 1) && world.Phase == phase, 15, $"{mode}: 1 against 1, and it begins again");
         }
     }
+
+    /// <summary>Loads everything like the real game and stays in front of the door.</summary>
+    private static GameClient Read(TestMatch match, string name)
+    {
+        var client = new GameClient(match.EndPoint, name, "", match.Cache) { BuildsWorld = true };
+        match.Players.Add(new TestPlayer(client));
+        match.RunUntil(() => client.CanBuildWorld && client.Roster.Any(entry => entry.PlayerId == client.Session.PlayerId), 4, $"{name} has loaded everything");
+        return client;
+    }
+
+    [Test]
+    public static void WhoeverJoinsReadsInPeaceAndChoosesATeam()
+    {
+        using var match = new TestMatch(Settings("base:team_deathmatch") with { Bots = 4, BotsFillUp = false });
+        match.Join("A");
+        match.RunUntil(() => match.Server.BotCount == 4, 8, "bots");
+        GameClient reader = Read(match, "B");
+        uint tick = match.Server.Tick;
+        match.Run(8);
+        Check.That(reader.CanBuildWorld && match.Server.Tick > tick && All(match).All(player => player.Id != reader.Session.PlayerId), "the match goes on without the reader, who is not in it yet");
+        Check.That(reader.AttackingTeam == 2, "knows which side attacks");
+        byte other = (byte)(3 - match.Server.GetRoster().Single(entry => entry.PlayerId == reader.Session.PlayerId).Team);
+        Check.That(reader.CanStartIn(1) && reader.CanStartIn(2), "a bot can make room in both teams");
+        reader.EnterWorld(other);
+        match.RunUntil(() => reader.Alive, 3, "plays");
+        Check.That(reader.Team == other && reader.Life == 1, "in the wanted team, from the first life on");
+        match.RunUntil(() =>
+        {
+            foreach (IScriptPlayer bot in All(match).Where(player => player.IsBot && player.Alive))
+            {
+                bot.Hurt(1000, null);
+            }
+
+            return Math.Abs(Sizes(match).Blue - Sizes(match).Red) < 2;
+        }, 8, "bots make it equal");
+        Check.That(reader.Team == other, "and the player stays");
+    }
+
+    [Test]
+    public static void TheLargerTeamIsClosedForNewPlayers()
+    {
+        foreach (bool balanced in new[] { true, false })
+        {
+            using var match = new TestMatch(Settings("base:team_deathmatch") with { BalanceTeams = balanced });
+            byte full = match.Join("A").Client.Team;
+            GameClient reader = Read(match, "B");
+            Check.That(reader.CanStartIn(full) != balanced && reader.CanStartIn((byte)(3 - full)), $"balanced {balanced}: shown");
+            // The server does not trust what the client has shown.
+            reader.EnterWorld(full);
+            match.RunUntil(() => reader.Alive, 3, "plays");
+            Check.That((reader.Team == full) != balanced, $"balanced {balanced}: decided");
+        }
+    }
 }
