@@ -36,6 +36,7 @@ public sealed record KillClip
 
     /// <summary>Centimeters, for everything but the camera itself.</summary>
     private const float PlaceScale = 100;
+    private const float SizeScale = 80;
 
     public required ushort Killer { get; init; }
     public required ushort Victim { get; init; }
@@ -108,14 +109,32 @@ public sealed record KillClip
                 WriteVector(writer, disguise.Size);
             }
 
+            // The things stay the same most of the time, so every moment only says which of the sets it was.
+            List<IReadOnlyList<WornMessage>> worn = [.. player.Moments.Select(moment => moment?.Worn ?? []).Where(things => things.Count > 0).Distinct().Take(byte.MaxValue)];
+            writer.Write((byte)worn.Count);
+            foreach (IReadOnlyList<WornMessage> things in worn)
+            {
+                writer.Write((byte)things.Count);
+                foreach (WornMessage thing in things)
+                {
+                    WriteText(writer, thing.Part);
+                    WriteText(writer, thing.Model);
+                    WriteText(writer, thing.Color);
+                    WriteText(writer, thing.Bone);
+                    WriteVector(writer, thing.Position);
+                }
+            }
+
             WriteRuns(writer, player.Moments, moment =>
             {
                 WritePlace(writer, moment.Position);
                 writer.Write(PackAngle(moment.Yaw));
                 writer.Write(PackAngle(moment.Pitch));
-                writer.Write((byte)((moment.Crouching ? 1 : 0) | (moment.Alive ? 2 : 0) | (moment.Protected ? 4 : 0) | (moment.Team << 3)));
+                writer.Write((byte)((moment.Crouching ? 1 : 0) | (moment.Alive ? 2 : 0) | (moment.Protected ? 4 : 0) | (moment.Team << 3) | (moment.Reloading ? 128 : 0)));
                 writer.Write(moment.Weapon);
                 WriteShield(writer, moment.Shield);
+                writer.Write((byte)Math.Clamp(MathF.Round(moment.Size * SizeScale), 1, byte.MaxValue));
+                writer.Write((byte)(worn.IndexOf(moment.Worn) + 1));
             });
         }
 
@@ -188,19 +207,34 @@ public sealed record KillClip
             ushort id = reader.UShort();
             string model = reader.Text();
             DisguiseMessage? disguise = model.Length == 0 ? null : new DisguiseMessage(id, model, reader.Vector());
+            var worn = new List<IReadOnlyList<WornMessage>> { Array.Empty<WornMessage>() };
+            for (int sets = reader.Byte(); sets > 0 && !reader.Failed; sets--)
+            {
+                var things = new List<WornMessage>();
+                for (int more = reader.Byte(); more > 0 && !reader.Failed; more--)
+                {
+                    things.Add(new WornMessage(id, reader.Text(), reader.Text(), TextRules.Clean(reader.Text(), 9), reader.Text(), reader.Vector()));
+                }
+
+                worn.Add(things);
+            }
+
             var moments = new PlayerSnapshot?[count];
             foreach (int i in ReadRuns(ref reader, count))
             {
                 Vector3 place = ReadPlace(ref reader);
                 (float yaw, float pitch) = (reader.Short() / AngleScale, reader.Short() / AngleScale);
                 byte state = reader.Byte();
-                moments[i] = new PlayerSnapshot(id, place, yaw, pitch, (state & 1) != 0, (state & 2) != 0, (byte)(state >> 3), (state & 4) != 0, reader.Byte()) { Shield = ReadShield(ref reader) };
+                moments[i] = new PlayerSnapshot(id, place, yaw, pitch, (state & 1) != 0, (state & 2) != 0, (byte)((state >> 3) & 15), (state & 4) != 0, reader.Byte(), (state & 128) != 0)
+                {
+                    Shield = ReadShield(ref reader), Size = reader.Byte() / SizeScale, Worn = reader.Byte() is byte set && set < worn.Count ? worn[set] : [],
+                };
             }
 
             players.Add(new KillClipPlayer(id, disguise, moments));
         }
 
-        var things = new List<KillClipThing>();
+        var flying = new List<KillClipThing>();
         for (int left = reader.Byte(); left > 0 && !reader.Failed; left--)
         {
             byte number = reader.Byte();
@@ -211,7 +245,7 @@ public sealed record KillClip
                 places[i] = ReadPlace(ref reader);
             }
 
-            things.Add(new KillClipThing(number, rotation, places));
+            flying.Add(new KillClipThing(number, rotation, places));
         }
 
         var events = new List<(uint, GameEvent)>();
@@ -230,7 +264,7 @@ public sealed record KillClip
         {
             Killer = killer, Victim = victim, KillerName = killerName, VictimName = victimName, KillerTeam = killerTeam, VictimTeam = victimTeam,
             Weapon = weapon, Headshot = (flags & 1) != 0, Final = (flags & 2) != 0, TickRate = tickRate, Step = step, FirstTick = first, KillTick = kill,
-            Views = views, Players = players, Things = things, Events = events, Blasts = blasts,
+            Views = views, Players = players, Things = flying, Events = events, Blasts = blasts,
         };
     }
 

@@ -135,16 +135,8 @@ public sealed partial class Main
 
         m_Settings.Save();
         host.ChangeSettings(HostSettings());
-        try
-        {
-            // By name: without it the next map of a rotation would follow.
-            host.Ask(server => server.StartMap(server.MapId));
-        }
-        catch (ObjectDisposedException)
-        {
-            // The server has just stopped. The reason is shown in a moment.
-        }
-
+        // By name: without it the next map of a rotation would follow.
+        StartMap(server => server.StartMap(server.MapId));
         CloseMenu();
     }
 
@@ -167,7 +159,7 @@ public sealed partial class Main
         () => Loca.Text("bots.note")));
 
     /// <summary>From weak to strong, and a mixture at the end.</summary>
-    private static readonly (int Level, string Key)[] m_Skills = [(0, "bots.easy"), (1, "bots.medium"), (2, "bots.hard"), (BotSkill.Hardcore, "bots.hardcore"), (BotSkill.Mixed, "bots.mixed")];
+    private static readonly (int Level, string Key)[] m_Skills = [(BotSkill.Beginner, "bots.beginner"), (0, "bots.easy"), (1, "bots.medium"), (2, "bots.hard"), (BotSkill.Hardcore, "bots.hardcore"), (BotSkill.Mixed, "bots.mixed")];
 
     private string SkillName() => Loca.Text(m_Skills.First(skill => skill.Level == m_Settings.HostBotSkill).Key);
 
@@ -187,7 +179,7 @@ public sealed partial class Main
     }
 
     /// <summary>What belongs to the player, and what is only for fun. All other common rules are technical.</summary>
-    private static readonly string[] m_PlayerRules = ["max_health", "headshot_only", "tactical_reload", "respawn_time", "kill_cam", "kill_cam_time", "spawn_protection", "fall_damage", "speed", "jump"];
+    private static readonly string[] m_PlayerRules = ["max_health", "headshot_only", "tactical_reload", "respawn_time", "grenades", "kill_cam", "kill_cam_time", "spawn_protection", "fall_damage", "speed", "jump"];
 
     private static readonly string[] m_FunRules = ["time_of_day", "breakable_walls", "gravity", "gravity_change", "traps", "power_ups", "power_up_time", "funny_hits", "funny_hits_damage", "funny_hits_time", "animals"];
 
@@ -227,7 +219,7 @@ public sealed partial class Main
     ]);
 
     private List<MenuItem> CommonRuleItems(Func<string, bool> wanted) =>
-        m_Content!.Modes[m_Settings.HostMode].CommonSettings.Where(rule => rule.Id != FriendlyFire && wanted(rule.Id)).Select(rule => RuleItem(rule, ChangedRules().Values)).ToList();
+        m_Content!.Modes[m_Settings.HostMode].CommonSettings.Where(rule => rule.Id != FriendlyFire && (rule.Id != "grenades" || m_Content.Modes[m_Settings.HostMode].HasGrenades) && wanted(rule.Id)).Select(rule => RuleItem(rule, ChangedRules().Values)).ToList();
 
     private void OpenRules(string tab, Func<IReadOnlyList<MenuItem>> build)
     {
@@ -480,20 +472,6 @@ public sealed partial class Main
             MapRotation = [.. m_Settings.HostMaps],
             RandomMapOrder = m_Settings.HostRandomMaps,
         };
-    }
-
-    public void StartHosting()
-    {
-        m_Settings.Save();
-        try
-        {
-            ServerHost host = ServerHost.Start(HostSettings(), m_Content!, log: text => GD.Print(text), trustedLibraries: m_Settings.TrustedLibraries.Keys);
-            StartSession(new IPEndPoint(IPAddress.Loopback, host.Port), m_HostPassword, host);
-        }
-        catch (Exception exception) when (exception is SocketException or IOException or ModException)
-        {
-            m_Notice = Loca.Text("host.failed", exception.Message);
-        }
     }
 
     private GameModeInfo Mode => m_Session!.Client.Mode;

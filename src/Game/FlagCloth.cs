@@ -8,7 +8,7 @@ namespace SubnetZero.Game;
 /// </summary>
 public static class FlagCloth
 {
-    private const string Cloth = "cloth";
+    internal const string Cloth = "cloth";
     private const string Paint = "team";
 
     private const string Code = """
@@ -50,6 +50,18 @@ public static class FlagCloth
 
     private static Shader? m_Shader;
 
+    /// <summary>
+    /// The colors of the display are bright, and warm light makes them even lighter: a red would look like orange in the sun. So a dyed sheet is
+    /// darker and fuller, and a red has less yellow in it. The orange of the palette for color blind people stays orange.
+    /// </summary>
+    private static Color Dyed(Color color)
+    {
+        color.ToHsv(out float hue, out float saturation, out float value);
+        float red = Mathf.Wrap(hue, -0.5f, 0.5f);
+        bool isRed = Mathf.Abs(red) < 0.05f;
+        return Color.FromHsv(isRed ? 0.985f : hue, Mathf.Min(0.95f, saturation * (isRed ? 1.45f : 1.35f)), value * (isRed ? 0.6f : 0.72f));
+    }
+
     /// <summary>Paints a copy of a model. Nothing happens to models without these materials.</summary>
     /// <param name="color">Like the color of a marker, so "team_1" follows the choice of the player. Empty leaves it as it is.</param>
     public static void Dress(Node3D model, string color)
@@ -59,7 +71,7 @@ public static class FlagCloth
             return;
         }
 
-        Color tint = HudTheme.MarkerColor(color);
+        Color tint = Dyed(HudTheme.MarkerColor(color));
         foreach (StandardMaterial3D paint in ModAssets.OwnMaterials(model, [Paint]))
         {
             paint.AlbedoColor = tint;
@@ -74,8 +86,7 @@ public static class FlagCloth
 
             var material = new ShaderMaterial { ResourceName = name, Shader = m_Shader ??= new Shader { Code = Code } };
             material.SetShaderParameter("mask", original?.AlbedoTexture ?? new GradientTexture1D { Gradient = new Gradient { Colors = [Colors.Black, Colors.Black] } });
-            // The colors of the display are bright, as a sheet in the sun they would be pale.
-            material.SetShaderParameter("tint", tint.Darkened(0.12f));
+            material.SetShaderParameter("tint", tint);
             material.SetShaderParameter("phase", GD.Randf() * Mathf.Tau);
             mesh.SetSurfaceOverrideMaterial(index, material);
             // It leaves its calculated borders while it waves.

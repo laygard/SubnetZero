@@ -190,11 +190,10 @@ public sealed partial class Hud : Control
         m_Feed.Shown = killCam is null;
         if (!connected)
         {
-            m_Banner.Text = m_Phase.Text = m_MarkerStatus.Text = m_SecondStatus.Text = m_Controls.Text = "";
+            m_Center.Text = m_Banner.Text = m_Phase.Text = m_MarkerStatus.Text = m_SecondStatus.Text = m_Controls.Text = "";
             m_Markers.Show([], view, false);
             m_ModLines.Visible = false;
             m_Radar.Shown = m_Effects.Shown = m_Vitals.Shown = m_Loadout.Shown = m_Ghost.Shown = m_KillCam.Shown = false;
-            m_Center.Text = LoadingText(client);
             m_Middle.Show(client, view, false);
             return;
         }
@@ -357,21 +356,6 @@ public sealed partial class Hud : Control
     private static string ControlsKey(GameClient client) => client.Mode.Shop ? "game.controls_shop"
         : !client.Mode.FreeWeapons ? client.Session.HasTeams ? "game.controls_fixed_teams" : "game.controls_fixed"
         : client.Session.HasTeams ? "game.controls" : "game.controls_solo";
-
-    private static string LoadingText(GameClient client)
-    {
-        if (client.Status != ClientStatus.Loading)
-        {
-            return Loca.Text("game.connecting");
-        }
-
-        (string mod, long received, long total) = client.Progress;
-        const double megabyte = 1024 * 1024;
-        return total == 0 ? Loca.Text("game.loading")
-            : Loca.Text(
-                "game.loading_mods", mod, (received / megabyte).ToString("0.0"), (total / megabyte).ToString("0.0"), received * 100 / total,
-                client.LoadingSecondsLeft is double left ? Math.Ceiling(left) : "?");
-    }
 
     private string CenterText(GameClient client, bool ghost)
     {

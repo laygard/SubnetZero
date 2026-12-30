@@ -83,10 +83,10 @@ public static class HitTest
     public static bool IsBehindShield(in PlayerPose target, Vector3 from)
     {
         float height = target.Crouching ? PlayerState.CrouchingHeight : PlayerState.StandingHeight;
-        Vector3 way = target.Position + new Vector3(0, height * 0.6f, 0) - from;
+        Vector3 way = target.Position + new Vector3(0, height * 0.6f * target.Scale, 0) - from;
         float distance = way.Length();
-        return target.Shield.Info is ShieldInfo info && distance > 0.01f
-            && ShieldPlace.Of(target.Shield, target.Position, target.Crouching).Intersect(info, from, way / distance) is (float near, _) && near < distance;
+        return distance > 0.01f
+            && ShieldPlace.Intersect(target.Shield, target.Position, target.Crouching, target.Scale, from, way / distance) is (float near, _) && near < distance;
     }
 
     private static (PlayerPose Carrier, float Distance, Vector2 Point)? FindShield(
@@ -95,8 +95,8 @@ public static class HitTest
         (PlayerPose, float, Vector2)? result = null;
         foreach (PlayerPose target in targets)
         {
-            if (target.Shield.Info is ShieldInfo info && target.Size == Vector3.Zero
-                && ShieldPlace.Of(target.Shield, target.Position, target.Crouching).Intersect(info, origin, direction) is (float near, Vector2 point) && near >= from && near < to)
+            if (target.Size == Vector3.Zero
+                && ShieldPlace.Intersect(target.Shield, target.Position, target.Crouching, target.Scale, origin, direction) is (float near, Vector2 point) && near >= from && near < to)
             {
                 to = near;
                 result = (target, near, point);

@@ -1,0 +1,23 @@
+using System;
+using System.Threading.Tasks;
+using SubnetZero.ModApi;
+using SubnetZero.Core;
+
+namespace SubnetZero.Game;
+
+/// <summary>Holes, stains and grain are calculated, which takes half a second. That happens once, in the background, while the player is still in the menu.</summary>
+public static class SharedPictures
+{
+    private static Task? m_Task;
+
+    public static Task Prepare() => m_Task ??= Task.Run(() =>
+    {
+        foreach (SurfaceKind kind in Enum.GetValues<SurfaceKind>())
+        {
+            BreakPictures.Of(kind);
+            MarkPictures.Hole(kind);
+        }
+
+        WorldSurface.PrepareGrain();
+    });
+}

@@ -37,6 +37,8 @@ internal sealed partial class Tour
             IScriptPlayer self = players.First(player => player.Id == main.Session!.Client.Session.PlayerId), model = players.First(player => player != self);
             self.Give("base:rifle_allround");
             model.Give("base:shield");
+            self.Position = OpenPlace(self.Position);
+            main.Session!.Hud.Visible = false;
             model.Position = self.Position + (PlayerState.DirectionFromAngles(main.Session!.Client.SpawnYaw, 0) * ModelMeters);
         }));
         Step(1, () => m_Poser!.Yaw = main.Session!.Client.SpawnYaw + MathF.PI);
@@ -55,6 +57,23 @@ internal sealed partial class Tour
         Around("knife", 15);
         Step(1, () => m_Poser!.Slot = 1);
         Around("both-hands", -50);
+        Step(0.4, () => m_Poser!.Slot = 2);
+        Around("pistol", -40);
+        Step(0.3, () => m_Poser!.Buttons = InputButtons.Fire);
+        Step(0.2, () => m_Poser!.Buttons = InputButtons.None);
+        Step(0.3, () => m_Poser!.Buttons = InputButtons.Reload);
+        Step(0.4, () => m_Poser!.Buttons = InputButtons.None);
+        Around("reload", 150, 1.5f, 2);
+        Step(2.5, () => { });
+
+        // Shield and hits belong together at every size.
+        foreach ((string name, float size) in new[] { ("giant", 2f), ("dwarf", 0.45f) })
+        {
+            Step(1.2, () => Ask(players => players.First(player => player.Id != main.Session!.Client.Session.PlayerId).SetEffect("size", new EffectDescription(60, EffectValues.None with { Size = size }) { Taken = 0 })));
+            Around(name, 30, 1.6f, 4.5f);
+        }
+
+        Step(1.2, () => Ask(players => players.First(player => player.Id != main.Session!.Client.Session.PlayerId).SetEffect("size", new EffectDescription(0.1, EffectValues.None) { Taken = 0 })));
 
         // The own rifle leaves its marks.
         Step(0.6, () => (m_AimAtOthers, m_Slot, m_Poser!.Slot) = (true, 1, 2));
@@ -79,6 +98,14 @@ internal sealed partial class Tour
             m_Poser!.Slot = 1;
         });
         Shoot("own", 1, () => { });
+        Step(0.2, () => m_Buttons = InputButtons.Fire);
+        Step(0.3, () => m_Buttons = InputButtons.None);
+        Step(0.2, () => m_Buttons = InputButtons.Reload);
+        Shoot("own-reload-1", 0.3, () => m_Buttons = InputButtons.None);
+        Shoot("own-reload-2", 0.3, () => { });
+        Shoot("own-reload-3", 0.3, () => { });
+        Shoot("own-knife", 2, () => m_Slot = 3);
+        Step(1, () => m_Slot = 2);
         Shoot("own-down", 0.6, () => m_Look = -0.5f);
         Step(0.4, () => (m_Look, m_Buttons) = (null, InputButtons.Shield));
         Shoot("own-lowered", 1, () => m_Buttons = InputButtons.None);
@@ -91,6 +118,15 @@ internal sealed partial class Tour
         Step(0, () => screenshot("own-blow"));
         Step(0.5, () => m_Buttons = InputButtons.None);
         Step(0, () => m_Poser!.Dispose());
+    }
+
+    /// <summary>The place with the most room around it, so that no wall stands in front of the camera.</summary>
+    private Vector3 OpenPlace(Vector3 otherwise)
+    {
+        GameMap map = main.Session!.Client.Map;
+        float RoomAt(Vector3 place) => Enumerable.Range(0, 16)
+            .Min(i => map.FirstHit(place + new Vector3(0, 0.7f, 0), PlayerState.DirectionFromAngles(i * MathF.Tau / 16, 0), 9) is (float far, _) ? far : 9);
+        return new NavGrid(map).Places.Where(place => place.Y < 0.3f).Append(otherwise).MaxBy(RoomAt);
     }
 
     private void Ask(Action<System.Collections.Generic.IReadOnlyList<IScriptPlayer>> change) => main.Session!.Host!.Ask(server =>

@@ -54,6 +54,7 @@ public sealed partial class ViewModel : Node3D
     private float m_Bump;
     private Vector2 m_Sway;
     private float m_FreeHand;
+    private float m_AtWeapon;
     private float m_BlowAge = 10;
     private bool m_OtherSide;
     private float m_ThrowAge = 10;
@@ -74,6 +75,9 @@ public sealed partial class ViewModel : Node3D
 
     /// <summary>For a shield on the other arm: the weapon moves to the side by this, and the left hand is not on it.</summary>
     public Vector3? Beside { get; set; }
+
+    /// <summary>The shield on the other arm.</summary>
+    public ShieldModel? Shield { get; set; }
 
     public override void _Ready()
     {
@@ -203,7 +207,10 @@ public sealed partial class ViewModel : Node3D
         Walk(state, delta, loose, ref position, ref turn);
         Sway(frame.Look, delta, loose, ref position, ref turn);
         Kick(delta, ref position, ref turn);
-        position += Beside ?? Vector3.Zero;
+        // With a shield the weapon is reloaded behind it, where the other hand can reach it.
+        float cover = Beside is null ? 0 : LeavesShield(state, frame);
+        position += (Beside ?? Vector3.Zero) + (new Vector3(-0.17f, -0.02f, 0.14f) * cover);
+        m_AtWeapon = cover;
         float raise = m_Raise * m_Raise;
         position.Y -= raise * 0.3f;
         turn.X -= raise * 0.9f;
@@ -450,6 +457,21 @@ public sealed partial class ViewModel : Node3D
 
     // ---------- Arms ----------
 
+    /// <summary>0 while the left hand holds the shield, 1 while it is at the weapon. Meanwhile the shield hangs on the arm.</summary>
+    private static float LeavesShield(in PlayerState state, in ViewFrame frame)
+    {
+        if (state.ReloadTicks == 0 || frame.Weapon.IsGrenade)
+        {
+            return 0;
+        }
+
+        float total = Mathf.Max(1, WeaponHandling.ReloadTicksOf(frame.Weapon, state.Active.Magazine, frame.Tactical, frame.TickRate));
+        return FromShield(Mathf.Clamp(1 - ((state.ReloadTicks - frame.Alpha) / total), 0, 1));
+    }
+
+    /// <param name="now">Share of the reload.</param>
+    internal static float FromShield(float now) => Mathf.SmoothStep(0, 1, Mathf.Min(now / 0.1f, (1 - now) / 0.12f));
+
     private void ShowHands()
     {
         if (m_Bent is null || m_Moves is null)
@@ -458,7 +480,12 @@ public sealed partial class ViewModel : Node3D
         }
 
         HandPose? left = m_Moves.Left;
-        if (left is not null && m_FreeHand > 0)
+        if (Shield is not null && Beside is not null)
+        {
+            Transform3D shield = m_Model!.GlobalTransform.AffineInverse() * Shield.GlobalTransform;
+            left = m_Bent.IsStiff ? null : HandPose.At(Shield.Hands?.Support?.Moved(shield), left, m_AtWeapon);
+        }
+        else if (left is not null && m_FreeHand > 0)
         {
             // The hand that has nothing to do goes down.
             Transform3D eyes = Eyes;

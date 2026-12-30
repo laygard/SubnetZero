@@ -43,6 +43,20 @@ public static class ShieldTests
     }
 
     [Test]
+    public static void TheShieldGrowsAndShrinksWithItsOwner()
+    {
+        TraceResult At(float height, float scale) => HitTest.Trace(m_Map, new Vector3(0.1f * scale, height * scale, -12), Vector3.UnitZ, m_Weapons[m_Weapons.NumberOf(Rifle)], [Carrier(0, false, 1) with { Scale = scale }]);
+        foreach (float scale in new[] { 0.45f, 2f })
+        {
+            Check.That(At(1.2f, scale) is { PlayerId: 0, ShieldOf: 7 } plate && Math.Abs(plate.ShieldPoint.Y - At(1.2f, 1).ShieldPoint.Y) < 0.001f, $"the same place of the plate at {scale}");
+            Check.That(At(1.65f, scale) is { ShieldOf: 7 } head && m_Info.IsWindow(head.ShieldPoint), $"the head is behind the glass at {scale}");
+            Check.That(At(0.3f, scale) is { PlayerId: 7, Zone: HitZone.Legs }, $"the legs are open at {scale}");
+            float front = At(1.2f, scale).End.Z;
+            Check.That(Math.Abs(front - (At(1.2f, 1).End.Z * scale)) < 0.02f, $"as far in front of the body as it looks at {scale}, {front}");
+        }
+    }
+
+    [Test]
     public static void ExplosionsAreWeakerFromTheFront()
     {
         int Hurt(bool shield, float side)

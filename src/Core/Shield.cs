@@ -106,6 +106,18 @@ public readonly record struct ShieldPlace(Vector3 Center, Vector3 Right, Vector3
 
     public static ShieldPlace Of(in ShieldPose pose, Vector3 feet, bool crouching) => Of(pose.Info!, feet, crouching, pose.Yaw, pose.Pitch, pose.Raised);
 
+    /// <summary>Where a line enters the shield of somebody of any size, or null. Everything grows from the feet, like the figure. The direction has the length 1.</summary>
+    /// <param name="scale">Size of its owner.</param>
+    public static (float Distance, Vector2 Point)? Intersect(in ShieldPose pose, Vector3 feet, bool crouching, float scale, Vector3 origin, Vector3 direction)
+    {
+        if (pose.Info is not ShieldInfo info || scale <= 0)
+        {
+            return null;
+        }
+
+        return Of(pose, default, crouching).Intersect(info, (origin - feet) / scale, direction) is (float near, Vector2 point) ? (near * scale, point) : null;
+    }
+
     /// <summary>Where a line enters the shield, or null. Which side it comes from does not matter.</summary>
     /// <param name="Point">From the middle to the right and up.</param>
     public (float Distance, Vector2 Point)? Intersect(ShieldInfo info, Vector3 origin, Vector3 direction)

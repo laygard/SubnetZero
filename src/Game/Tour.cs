@@ -114,6 +114,11 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
     /// <summary>Returns true when everything has been shown.</summary>
     public bool Update(double delta, Action<string> screenshot)
     {
+        if (main.Session is null && main.Connecting.Visible)
+        {
+            return false;
+        }
+
         if (main.Session is null)
         {
             if (!m_MenusPlanned)
@@ -145,6 +150,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
                     "effects" => PlanEffects,
                     "killcam" => PlanKillCam,
                     "shield" => PlanShield,
+                    "grenades" => PlanGrenades,
                     _ when MapViews.ContainsKey(role) => PlanMap,
                     _ => Plan,
                 };
@@ -156,7 +162,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
 
         GameSession session = main.Session;
         session.InputOverride ??= Drive;
-        if (session.Client.Status != ClientStatus.Connected)
+        if (!main.IsPlaying)
         {
             return false;
         }

@@ -130,6 +130,9 @@ public sealed partial class GameClient : IDisposable
     /// <summary>Numbers of weapons that are not allowed on this server.</summary>
     public IReadOnlyList<byte> BannedWeapons { get; private set; } = [];
 
+    /// <summary>How many grenades a life begins with. 0 in modes where they are bought or do not exist.</summary>
+    public int StartGrenades { get; private set; }
+
     /// <summary>Decided by the server, so that nobody sees more than others.</summary>
     public bool IsNight { get; private set; }
 
@@ -138,6 +141,18 @@ public sealed partial class GameClient : IDisposable
 
     /// <summary>Recognizes this player when coming back after a lost connection.</summary>
     public ulong PlayerKey { get; init; }
+
+    /// <summary>
+    /// Whoever draws a world needs time to build it. Then the server only hears after <see cref="EnterWorld"/> that this player is ready,
+    /// so nobody stands around in the match and gets shot while still looking at a loading screen.
+    /// </summary>
+    public bool BuildsWorld { get; init; }
+
+    /// <summary>Everything from the server is there and <see cref="EnterWorld"/> can follow.</summary>
+    public bool CanBuildWorld => Status == ClientStatus.Loading && m_Content is not null;
+
+    /// <summary>What the server has said about itself, null before it has answered.</summary>
+    public SessionInfo? KnownSession => m_Session;
 
     public bool Alive { get; private set; }
     public byte Team { get; private set; }
@@ -347,6 +362,10 @@ public sealed partial class GameClient : IDisposable
         : marker.Player == Session.PlayerId ? marker with { Position = m_State.Position }
         : m_Remotes.TryGetValue(marker.Player, out RemotePlayer? player) ? marker with { Position = player.At(ViewTick()).Position } : marker;
 
+    /// <summary>The most important first, see <see cref="GrenadeSet"/>. The server decides whether it still counts for this life.</summary>
+    public void WishGrenades(IReadOnlyCollection<byte> numbers) =>
+        m_Reliable.Send(m_MessageWriter.Clear().Byte((byte)ClientMessageType.Grenades).Byte((byte)Math.Min(numbers.Count, GrenadeSet.Most)).Bytes([.. numbers.Take(GrenadeSet.Most)]));
+
     /// <summary>Drops the weapon in the hands.</summary>
     public void DropWeapon() => m_Reliable.Send(m_MessageWriter.Clear().Byte((byte)ClientMessageType.Drop));
 
@@ -357,7 +376,8 @@ public sealed partial class GameClient : IDisposable
 
     /// <summary>Where the pellets of a shot end on this computer's screen. Only for drawing.</summary>
     /// <param name="players">Where everybody is, if it is not what happens right now.</param>
-    public IReadOnlyList<TraceResult> TraceForDisplay(Shot shot, ushort shooterId, IReadOnlyList<PlayerSnapshot>? players = null)
+    /// <param name="disguiseOf">Belongs to the players of another time.</param>
+    public IReadOnlyList<TraceResult> TraceForDisplay(Shot shot, ushort shooterId, IReadOnlyList<PlayerSnapshot>? players = null, Func<ushort, DisguiseMessage?>? disguiseOf = null)
     {
         if (shot.Weapon >= Weapons.All.Count)
         {
@@ -366,7 +386,7 @@ public sealed partial class GameClient : IDisposable
 
         Weapon weapon = Weapons[shot.Weapon];
         List<PlayerPose> targets = (players ?? GetRemotePlayers()).Where(player => player.Alive && player.PlayerId != shooterId)
-            .Select(player => new PlayerPose(player.PlayerId, player.Position, player.Crouching, GetDisguise(player.PlayerId)?.Size ?? default, GetSize(player.PlayerId), player.Shield.PoseOf(Weapons, player.Yaw, player.Pitch))).ToList();
+            .Select(player => new PlayerPose(player.PlayerId, player.Position, player.Crouching, (disguiseOf ?? GetDisguise)(player.PlayerId)?.Size ?? default, disguiseOf is null ? GetSize(player.PlayerId) : player.Size, player.Shield.PoseOf(Weapons, player.Yaw, player.Pitch))).ToList();
         if (players is null && Alive && shooterId != Session.PlayerId && ShieldHandling.Of(m_State, Weapons) is not null)
         {
             // So one can see what hits the own shield.
@@ -550,7 +570,8 @@ public sealed partial class GameClient : IDisposable
                 m_ServerEndPoint);
         }
 
-        if (m_Download is not { Result.IsCompleted: true } download)
+        // With a content the world is being built, whatever the exchange with other players does.
+        if (m_Content is not null || m_Download is not { Result.IsCompleted: true } download)
         {
             return;
         }
@@ -585,6 +606,20 @@ public sealed partial class GameClient : IDisposable
         m_Content = content;
         m_Decor = new DecorField(m_Map, content.Decor);
         m_State.Modifiers = MovementModifiers.None;
+        if (!BuildsWorld)
+        {
+            EnterWorld();
+        }
+    }
+
+    /// <summary>The world is ready, the server may let this player in.</summary>
+    public void EnterWorld()
+    {
+        if (!CanBuildWorld)
+        {
+            return;
+        }
+
         Status = ClientStatus.Connected;
         if (m_Download is not null)
         {
@@ -603,6 +638,7 @@ public sealed partial class GameClient : IDisposable
                 BannedWeapons = rules.Banned;
                 IsNight = rules.Night;
                 m_Shop = rules.Shop;
+                StartGrenades = rules.Grenades;
                 if (Map.Id != rules.MapId && Content.Maps.TryGetValue(rules.MapId, out GameMap? map))
                 {
                     // Whoever draws the world notices the change by comparing the map.

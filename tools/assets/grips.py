@@ -118,6 +118,11 @@ WEAPONS = {
     "flamethrower": {"grip": pistol_grip(trigger=(0.0418, -0.005)), "support": front_grip(0.3455, -0.018)},
     "knife": BLADE, "machete": BLADE, "crowbar": BLADE, "axe": BLADE, "butter_knife": BLADE, "throwing_knife": BLADE,
 }
+# The shield: a fist around the upright handle on its back, and the other hand pushes at its edge.
+WEAPONS["shield"] = {
+    "grip": grab((0.265, -0.02, -0.02), (-0.55, 0.0, 0.83), (0, 1, 0), FLAT, {**PADS, **PALM}, (0.42, -0.32, -0.22)),
+    "support": {**front_grip(0.0, elbow=(-0.18, -0.30, -0.10)), "point": (0.03, -0.059, 0.1), "along": (-0.1, 0.97, 0.2)},
+}
 # Grenades lie in the hand with the lever below the thumb.
 BALL = {"grip": grab((0, 0, -0.012), (-0.10, 0.96, 0.25), (-1, 0.05, 0), HOOK, {**PADS, "index_1": 0.4, **FIRST, **PALM}, None)}
 WEAPONS.update({f"grenade_{kind}": BALL for kind in ("frag", "flash", "smoke", "fire", "sticky", "decoy")})

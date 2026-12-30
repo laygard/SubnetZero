@@ -44,7 +44,37 @@ public sealed class KillClipPlayback
 
     private double TickNow => m_Clip.FirstTick + (Frame * m_Clip.Step);
 
+    /// <summary>A picture that takes longer than this is a stutter. The replay waits for it instead of jumping over the shot.</summary>
+    private const double LongestStep = 0.1;
+    private const double CatchUp = 1.4;
+
+    private double? m_Began;
+    private double m_Before;
+
+    /// <summary>Seconds that the replay may be late, less than the server waits.</summary>
+    public double Patience { get; init; } = 0.35;
+
     public void Advance(float seconds) => Seconds += Math.Max(0, seconds);
+
+    /// <summary>
+    /// Goes on with the time on the wall. After a stutter it continues where it was and catches up a little faster than usual, because the
+    /// server does not wait for long. Only very far behind it jumps.
+    /// </summary>
+    /// <param name="now">Any clock, in seconds.</param>
+    public void Follow(double now)
+    {
+        if (m_Began is null)
+        {
+            (m_Began, m_Before) = (now - Seconds, now);
+            return;
+        }
+
+        double due = now - m_Began.Value;
+        double step = Math.Min(now - m_Before, LongestStep);
+        m_Before = now;
+        double next = due - Seconds - step > 0.01 ? Math.Min(Seconds + (step * CatchUp), due) : due;
+        Seconds = (float)Math.Max(Seconds, Math.Max(next, due - Patience));
+    }
 
     /// <summary>The state of the killer, as far as it can be seen.</summary>
     public PlayerState View
@@ -113,6 +143,7 @@ public sealed class KillClipPlayback
                     Position = Vector3.Lerp(earlier.Position, later.Position, blend),
                     Yaw = earlier.Yaw + (MathF.IEEERemainder(later.Yaw - earlier.Yaw, MathF.Tau) * blend),
                     Pitch = earlier.Pitch + ((later.Pitch - earlier.Pitch) * blend),
+                    Size = earlier.Size + ((later.Size - earlier.Size) * blend),
                     Shield = earlier.Shield with { Raised = earlier.Shield.Raised + ((later.Shield.Raised - earlier.Shield.Raised) * blend) },
                 });
             }

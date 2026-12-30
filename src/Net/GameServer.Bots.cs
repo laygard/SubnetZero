@@ -75,6 +75,10 @@ public sealed partial class GameServer
         bot.WantedPrimary = RandomWeapon(1);
         bot.WantedSecondary = RandomWeapon(2);
         bot.WantedMelee = RandomWeapon(3);
+        // Only what they know how to use: smoke and decoys would be wasted.
+        byte[] grenades = [.. m_Weapons.All.Where(weapon => weapon.Grenade is { Effect: not (GrenadeEffect.Smoke or GrenadeEffect.Decoy) } && !weapon.Party).Select(weapon => m_Weapons.NumberOf(weapon.Id))];
+        m_Random.Shuffle(grenades);
+        bot.WantedGrenades = grenades;
         bot.Cosmetics = new Cosmetics((byte)m_Random.Next(Math.Clamp(Content.Characters.Count, 1, byte.MaxValue)), []);
 
         m_RosterChanged = true;

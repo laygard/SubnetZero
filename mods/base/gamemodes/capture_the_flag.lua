@@ -196,15 +196,61 @@ local function follow(bot, place, role, radius)
     bot:go_to(data.post, { radius = radius, hold = true })
 end
 
--- Not everybody takes the shortest way. A detour belongs to one life.
-local function attack(bot, goal)
+local WAVE_SHARE = 0.7        -- of all attackers have to be there before they leave
+local WAVE_WAIT = 6           -- seconds, then they leave anyway
+local RALLY_TRIES, RALLY_LOOKS, RALLY_FAR, EYES = 150, 15, 16, 1.5
+local DETOURS = 0.45          -- of the waves do not take the shortest way
+
+local function attack(bot, goal, takes)
     local data = bot.data
     if data.detour and flat_distance(bot:position(), data.detour) < 5 then data.detour = nil end
     if data.detour then
         bot:go_to(data.detour, { radius = 3, hold = true, hurry = data.runs })
     else
-        -- Some run through without looking around. The last meters are no place for a long fight for anybody.
-        bot:go_to(goal, { radius = 0.4, hold = true, hurry = data.runs or flat_distance(bot:position(), goal) < 18 })
+        -- Some waves run through without looking around. The last meters are no place for a long fight for whoever takes the flag.
+        local near = flat_distance(bot:position(), goal) < 18
+        bot:go_to(goal, { radius = 0.4, hold = true, hurry = takes and near or data.runs and not near })
+    end
+end
+
+-- One after the other they would only die one after the other. So they meet at home and leave together.
+local waves = {}
+
+-- Nobody waits where the others could see him from their flag.
+local function rally_place(team)
+    local home, danger = flags[team].home, flags[other(team)].home
+    local near = {}
+    for _, place in ipairs(game.places(RALLY_TRIES, 1)) do
+        local way = flat_distance(place, home)
+        if way > 2 and way < RALLY_FAR then table.insert(near, { place = place, way = way }) end
+    end
+    table.sort(near, function(a, b) return a.way < b.way end)
+    for i = 1, math.min(#near, RALLY_LOOKS) do
+        local place = near[i].place
+        local x, y, z = danger.x - place.x, danger.y - place.y, danger.z - place.z
+        local length = math.sqrt(x * x + y * y + z * z)
+        if game.raycast({ place.x, place.y + EYES, place.z }, { x / length, y / length, z / length }, length).hit then return place end
+    end
+    return home
+end
+
+local function gather(team, waiting, attackers)
+    if #waiting == 0 then
+        waves[team] = nil
+        return
+    end
+    waves[team] = waves[team] or game.time()
+    if #waiting < math.ceil(attackers * WAVE_SHARE) and game.time() - waves[team] < WAVE_WAIT then
+        for _, bot in ipairs(waiting) do bot:go_to(post(bot, flags[team].rally or flags[team].home, "gather", 0, 2), { radius = 1.5, hold = true }) end
+        return
+    end
+    waves[team] = nil
+    -- Not always the shortest way, but all of them the same one.
+    local detour = math.random() < DETOURS and game.places(1, 0)[1] or nil
+    local runs = math.random() < 0.6
+    for _, bot in ipairs(waiting) do
+        bot.data.goes, bot.data.detour, bot.data.runs = true, detour, runs
+        attack(bot, flags[other(team)].home)
     end
 end
 
@@ -225,7 +271,7 @@ local function nearest(bots, place, count)
     return chosen
 end
 
-local function direct_team(team, bots)
+local function direct_team(team, bots, attackers)
     local own, theirs = flags[team], flags[other(team)]
     local size = #bots
     for i = #bots, 1, -1 do
@@ -238,35 +284,47 @@ local function direct_team(team, bots)
     if own.state == "dropped" then
         for _, bot in ipairs(nearest(bots, own.place, math.ceil(size / 3))) do bot:go_to(own.place, { radius = 0.4, hold = true, hurry = true }) end
     elseif own.state == "carried" then
-        for _, bot in ipairs(nearest(bots, own.place, math.ceil(size / 2))) do follow(bot, own.place, "chase", 1.5) end
+        for _, bot in ipairs(nearest(bots, own.place, math.ceil(size / 3))) do follow(bot, own.place, "chase", 1.5) end
     end
     if theirs.state == "dropped" then
         for _, bot in ipairs(nearest(bots, theirs.place, math.ceil(size / 3))) do bot:go_to(theirs.place, { radius = 0.4, hold = true, hurry = true }) end
     elseif theirs.state == "carried" then
-        for _, bot in ipairs(nearest(bots, theirs.place, math.ceil(size / 3))) do follow(bot, theirs.place, "escort", 4) end
+        for _, bot in ipairs(nearest(bots, theirs.place, math.ceil(size / 2))) do follow(bot, theirs.place, "escort", 4) end
+    end
+    -- Two go for the flag, the others keep its owners busy.
+    local thieves = {}
+    if theirs.state == "home" then
+        local going = {}
+        for _, bot in ipairs(bots) do
+            if bot.data.goes and not bot.data.defends then table.insert(going, bot) end
+        end
+        for _, bot in ipairs(nearest(going, theirs.home, 2)) do thieves[bot.id] = true end
     end
     -- By their number and not by their place in the list, so that nobody changes its mind all the time.
+    local waiting = {}
     for _, bot in ipairs(bots) do
         if bot.data.defends then
             bot:go_to(post(bot, own.home, "guard", 2, 8), { radius = 2, hold = true })
         elseif theirs.state == "home" then
-            attack(bot, theirs.home)
+            if bot.data.goes then attack(bot, theirs.home, thieves[bot.id]) else table.insert(waiting, bot) end
         else
             bot:go_to(post(bot, theirs.home, "ambush", 3, 9), { radius = 2, hold = true })
         end
     end
+    gather(team, waiting, attackers)
 end
 
 local function direct_bots()
-    local teams, count = { {}, {} }, { 0, 0 }
+    local teams, count, attackers = { {}, {} }, { 0, 0 }, { 0, 0 }
     each(function(player)
         local team = player:team()
         if not player:is_bot() or not teams[team] then return end
         count[team] = count[team] + 1
         player.data.defends = count[team] % 3 == 0
+        if not player.data.defends then attackers[team] = attackers[team] + 1 end
         if player:alive() then table.insert(teams[team], player) end
     end)
-    for team = 1, 2 do direct_team(team, teams[team]) end
+    for team = 1, 2 do direct_team(team, teams[team], attackers[team]) end
 end
 
 -- ---------- Match ----------
@@ -310,6 +368,13 @@ game.on("MatchStart", function()
         player:set_money(0)
         player:hud("flag", "")
     end)
+    -- Searching takes a moment, so not everything at once.
+    for team = 1, 2 do
+        local flag = flags[team]
+        game.after(team * 0.3, function()
+            if flags[team] == flag then flag.rally = rally_place(team) end
+        end)
+    end
     match.phase("running", setting("flag_minutes") * 60)
 end)
 
@@ -377,9 +442,7 @@ game.on("PlayerJoin", function(event) set_side(event.player) end)
 game.on("PlayerSpawn", function(event)
     local player = event.player
     let_go(player)
-    player.data.detour = nil
-    player.data.runs = math.random() < 0.6
-    if player:is_bot() and math.random() < 0.45 then player.data.detour = game.places(1, 0)[1] end
+    player.data.detour, player.data.goes = nil, nil
     if setting("shop") == 0 then return end
     add_money(player, setting("life_money"))
     player:set_shop(true)

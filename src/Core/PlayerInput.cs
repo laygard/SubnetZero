@@ -21,6 +21,9 @@ public enum InputButtons : ushort
 
     /// <summary>Raises or lowers the shield.</summary>
     Shield = 4096,
+
+    /// <summary>Throws the chosen grenade, whatever is in the hands, and goes back to that afterwards.</summary>
+    ThrowGrenade = 8192,
 }
 
 /// <summary>

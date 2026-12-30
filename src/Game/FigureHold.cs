@@ -27,6 +27,19 @@ public sealed partial class FigureHold : SkeletonModifier3D
     private float m_ReloadAge = -1;
     private float m_Share;
 
+    /// <summary>The weapon has to get past the edge of the raised shield. Beside a lowered one the arm is bent, because no other hand holds it up.</summary>
+    private static readonly Vector3 m_PastShield = new(0.2f, 0, 0.02f), m_BesideShield = new(0.07f, -0.05f, 0.15f);
+
+    /// <summary>Behind the shield the other hand can reach the weapon.</summary>
+    private static readonly Vector3 m_BehindShield = new(-0.02f, -0.1f, 0.17f);
+
+    private static readonly Vector3 m_ShieldElbow = new(-0.75f, -0.6f, 0.2f), m_EdgeElbow = new(0.7f, -0.7f, 0.2f);
+
+    private Node3D? m_Figure;
+    private ShieldModel? m_Shield;
+    private float m_Raised;
+    private bool m_OnlyShield;
+
     /// <summary>0 while the arms do something else, for example throw.</summary>
     public float Strength { get; set; } = 1;
 
@@ -75,22 +88,52 @@ public sealed partial class FigureHold : SkeletonModifier3D
         }
     }
 
+    /// <summary>A shield is on the left arm, or null. The hands follow it wherever the rules put it.</summary>
+    /// <param name="figure">The parent of the shield.</param>
+    /// <param name="raised">0 to 1.</param>
+    /// <param name="alone">Nothing else is in the hands.</param>
+    public void Carry(Node3D figure, ShieldModel? shield, float raised, bool alone) => (m_Figure, m_Shield, m_Raised, m_OnlyShield) = (figure, shield, raised, alone);
+
     public override void _ProcessModificationWithDelta(double delta)
+    {
+        Skeleton3D skeleton = GetSkeleton();
+        m_Right ??= Limb.Find(skeleton, "_r");
+        m_Left ??= Limb.Find(skeleton, "_l");
+        WeaponHands? shield = m_Shield is not null && IsInstanceValid(m_Shield) ? m_Shield.Hands : null;
+        if (shield is null)
+        {
+            HoldWeapon(skeleton, null, (float)delta);
+            return;
+        }
+
+        Transform3D body = skeleton.GlobalTransform.AffineInverse() * m_Figure!.GlobalTransform;
+        Transform3D place = body * m_Shield!.Transform;
+        if (m_OnlyShield)
+        {
+            Bend(skeleton, m_Right, place, shield.Grip, body.Basis * m_EdgeElbow);
+        }
+
+        if (shield.Support is HandPose left && (m_OnlyShield || !HoldWeapon(skeleton, left.Moved(place), (float)delta)))
+        {
+            Bend(skeleton, m_Left, place, left, body.Basis * m_ShieldElbow);
+        }
+    }
+
+    /// <summary>Returns false if there is nothing that can be held.</summary>
+    /// <param name="atShield">What the left hand holds instead of the weapon, in the space of the skeleton.</param>
+    private bool HoldWeapon(Skeleton3D skeleton, HandPose? atShield, float delta)
     {
         if (m_Hands is null || m_Moves is null || m_Model is null || !IsInstanceValid(m_Model) || Strength <= 0)
         {
-            return;
+            return false;
         }
 
-        Skeleton3D skeleton = GetSkeleton();
         int weapon = skeleton.FindBone("weapon");
         if (weapon < 0)
         {
-            return;
+            return false;
         }
 
-        m_Right ??= Limb.Find(skeleton, "_r");
-        m_Left ??= Limb.Find(skeleton, "_l");
         // The body leans, but the weapon still shows where the player looks.
         Basis looks = skeleton.GetBoneGlobalPose(weapon).Basis;
         if (m_Style.Lean != 0 && skeleton.FindBone("chest") is int chest and >= 0)
@@ -99,19 +142,24 @@ public sealed partial class FigureHold : SkeletonModifier3D
             skeleton.SetBoneGlobalPose(chest, new Transform3D(new Basis(Vector3.Right, -m_Style.Lean) * pose.Basis, pose.Origin));
         }
 
-        Reload((float)delta);
+        Reload(delta);
         // The bone points somewhere else than the weapon, which hangs on it without its direction.
         m_Axes = skeleton.GetBoneGlobalRest(weapon).Basis.GetRotationQuaternion();
         Transform3D bone = skeleton.GetBoneGlobalPose(weapon);
         var turned = new Basis((looks.GetRotationQuaternion() * m_Axes.Inverse()).Normalized());
-        var held = new Transform3D(turned, bone.Origin + (turned * m_Shift));
+        float free = atShield is null ? 1 : m_Moves.IsReloading ? ViewModel.FromShield(m_Share) : 0;
+        Vector3 beside = atShield is null ? Vector3.Zero : m_BesideShield.Lerp(m_PastShield, m_Raised).Lerp(m_BehindShield, free);
+        var held = new Transform3D(turned, bone.Origin + (turned * (m_Shift + beside)));
         held *= new Transform3D(Basis.FromEuler(m_Moves.Turn * 0.6f), m_Moves.Place * 0.6f);
         skeleton.SetBoneGlobalPose(weapon, new Transform3D(held.Basis * new Basis(m_Axes), held.Origin));
         Bend(skeleton, m_Right, held, m_Moves.Right, m_Style.ElbowRight);
-        if (m_Moves.Left is HandPose left)
+        HandPose? left = atShield is null ? m_Moves.Left : HandPose.At(atShield.Moved(held.AffineInverse()), m_Moves.Left, free);
+        if (left is not null)
         {
-            Bend(skeleton, m_Left, held, left, m_Style.ElbowLeft);
+            Bend(skeleton, m_Left, held, left, atShield is null ? m_Style.ElbowLeft : m_ShieldElbow.Lerp(m_Style.ElbowLeft, free));
         }
+
+        return true;
     }
 
     private void Reload(float delta)

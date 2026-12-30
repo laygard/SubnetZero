@@ -196,6 +196,8 @@ public static class WorldSurface
         return material;
     }
 
+    public static void PrepareGrain() => m_Grain ??= CreateGrain();
+
     public static void SetQuality(int quality)
     {
         m_Quality = quality;

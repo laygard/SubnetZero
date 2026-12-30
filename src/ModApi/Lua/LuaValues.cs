@@ -174,7 +174,7 @@ public sealed class LuaTable
             }
         }
 
-        m_KeyOrder = null;
+        // The order stays: another walk through the same table may still be on its way, for example a loop around this one.
         return null;
     }
 
