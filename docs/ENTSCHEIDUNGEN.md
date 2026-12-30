@@ -12,6 +12,7 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Schwimmen: Ladung | Auf Tischen und Paletten fährt alles mit, auch was sonst untergeht. Ist die Ladung zu groß, bleibt beides am Boden | Leichter zu lesen als ein Tisch, der unter seinen Tassen wegtreibt. |
 | Schwimmen: Prop Hunt | Alles bleibt stehen (`stillDecor`) | Eine treibende Kiste wäre sicher echt. |
 | Schwimmen: Schatten | Treibende Sachen werfen im Licht von Lampen keinen Schatten, in der Sonne schon | Sonst müsste die Grafikkarte die Schatten jeder Lampe in jedem Bild neu zeichnen. |
+| Fanfare | Nur das Team, das die Flagge erobert, hört sie, und jeder wählt seine unter Optionen, Allgemein. Die Gegner hören weiter den fallenden Ton. „Aus“ ist der kurze Ton von früher | Wunsch des Besitzers. Ein Punkt muss auch ohne Fanfare zu hören sein, und wer ihn gemacht hat, soll am Klang zu erkennen sein. |
 | Nachladezeit | Regel in Prozent, 50 bis 200, normal 90. Die Werte der Waffen bleiben, wie sie sind. Hände, Klang und Anzeige richten sich danach | Wunsch des Besitzers: etwas kürzer und einstellbar. Als Regel des Hosts gilt sie für alle gleich, und das Verhältnis der Waffen zueinander bleibt. |
 
 ## Phase 17: Version 0.15.0

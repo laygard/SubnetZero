@@ -121,6 +121,9 @@ public sealed class UserSettings
     /// <summary>One of <see cref="HeadshotSounds.Choices"/>.</summary>
     public string HeadshotSound { get; set; } = HeadshotSounds.Standard;
 
+    /// <summary>One of <see cref="FanfareSounds.Choices"/>.</summary>
+    public string FanfareSound { get; set; } = FanfareSounds.Standard;
+
     /// <summary>How many of 100 deaths look or sound less serious.</summary>
     public int FunnyFallPercent { get; set; } = 15;
     public int ScreamPercent { get; set; } = 15;
@@ -226,6 +229,7 @@ public sealed class UserSettings
         settings.Graphics = settings.Graphics.Repaired();
         settings.KillCam = Math.Clamp(settings.KillCam, 0, 2);
         settings.HeadshotSound = HeadshotSounds.Repaired(settings.HeadshotSound);
+        settings.FanfareSound = FanfareSounds.Repaired(settings.FanfareSound);
         settings.Blood = Math.Clamp(settings.Blood, 0, 4);
         settings.CorpseSeconds = Math.Clamp(settings.CorpseSeconds, 0, 300);
         settings.CaseSeconds = Math.Clamp(settings.CaseSeconds, 0, 300);
