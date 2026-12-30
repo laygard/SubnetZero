@@ -89,7 +89,11 @@ def cull(boxes, groups=("map",)):
             # What faces up may lie right at the lower side of a box: the ground under a wall.
             above[..., 1] = np.where((normal[:, 1:2] > 0.5) & (above[..., 1] > -0.1), 9, above[..., 1])
             depth = np.minimum(above, below).min(2)
-            inside = (((depth > least[near]) & (depth < 0.05)) | (depth > 0.16)).any(1)
+            # The way out of the box straight ahead. Where it is short, the triangle is a side that stands back in its own box and can
+            # be seen, not one that touches the next body.
+            ahead = np.where(normal[:, None] > 0, highs[near][None] - point[:, None], point[:, None] - lows[near][None])
+            leave = np.where(np.abs(normal[:, None]) > 0.5, ahead, 9).min(2)
+            inside = (((depth > least[near]) & (depth < 0.05) & (leave > 0.1)) | (depth > 0.16)).any(1)
             hidden &= inside
         if hidden.any():
             keep = faces[~hidden]
