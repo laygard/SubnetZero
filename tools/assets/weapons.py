@@ -58,6 +58,7 @@ def surfaces():
         "white": surface("stripe", (0.55, 0.55, 0.5), 0.5, 0.0),
         "red": surface("mark", (0.6, 0.02, 0.01), 0.4, 0.0),
         "dark": surface("metal", (0.006, 0.006, 0.007), 0.8, 0.2),
+        "bead": surface("stripe", (0.88, 0.87, 0.8), 0.55, 0.0),
         "mark_light": surface("metal", (0.2, 0.2, 0.2), 0.6, 0.4),
         "brass": surface("brass", (0.55, 0.36, 0.12), 0.3, 1.0, 0.4, (0.8, 0.6, 0.3), bump=0.00004, bump_scale=700, rounding=0.0005),
         "paint": surface("body", (0.32, 0.03, 0.02), 0.5, 0.2, 0.9, (0.4, 0.4, 0.41), bump=0.0001, bump_scale=500, rounding=0.0006),
