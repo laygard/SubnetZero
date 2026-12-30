@@ -38,7 +38,7 @@ public sealed partial class WallBreaks : Node3D
         for (int i = 0; i < count; i++)
         {
             WallCutter.Skin? skin = i < walls.Skins.Length ? walls.Skins[i] : null;
-            HoleBuilder.Paint? paint = skin is null ? null : new(wall(skin.Name), skin.Tint);
+            HoleBuilder.Paint? paint = skin is null ? null : new(wall(skin.Name), WorldSurface.IsPossible ? skin.Tint : skin.Tint.SrgbToLinear());
             foreach (byte stage in new byte[] { 1, 2 })
             {
                 foreach (bool forward in new[] { true, false })

@@ -783,13 +783,7 @@
     { "kind": "brick", "center": [-8.35, 11.2, -11.5], "size": [0.3, 2.4, 2.4] },
     { "kind": "brick", "center": [8.35, 11.2, 11.5], "size": [0.3, 2.4, 2.4] },
     { "kind": "brick", "center": [-8.35, 21.2, -13.3], "size": [0.3, 2.4, 2.4] },
-    { "kind": "brick", "center": [8.35, 21.2, 9.7], "size": [0.3, 2.4, 2] },
-    { "kind": "concrete", "center": [12.5, 4.8, -12], "size": [2.2, 0.4, 2.2] },
-    { "kind": "concrete", "center": [-12.5, 4.8, 12], "size": [2.2, 0.4, 2.2] },
-    { "kind": "concrete", "center": [5, 14.8, -9.2], "size": [2.2, 0.4, 2.2] },
-    { "kind": "concrete", "center": [-5, 14.8, 9.2], "size": [2.2, 0.4, 2.2] },
-    { "kind": "concrete", "center": [15, 24.8, 12.6], "size": [2.2, 0.4, 2.2] },
-    { "kind": "concrete", "center": [-15, 24.8, -12.6], "size": [2.2, 0.4, 2.2] }
+    { "kind": "brick", "center": [8.35, 21.2, 9.7], "size": [0.3, 2.4, 2] }
   ],
   "spawns": [
     {"position": [-16.6, 0, -3.3], "yaw": 270, "group": "attack"},

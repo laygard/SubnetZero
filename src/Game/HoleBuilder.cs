@@ -890,7 +890,9 @@ internal sealed partial class HoleBuilder
             arrays.Resize((int)Mesh.ArrayType.Max);
             arrays[(int)Mesh.ArrayType.Vertex] = places;
             arrays[(int)Mesh.ArrayType.Normal] = normals;
-            arrays[(int)Mesh.ArrayType.Color] = colors;
+            // The pictures of walls expect them as models have them, see ModAssets.WithSrgbCorners.
+            bool simple = !WorldSurface.IsPossible && material is StandardMaterial3D { VertexColorIsSrgb: false };
+            arrays[(int)Mesh.ArrayType.Color] = simple ? Array.ConvertAll(colors, color => color.LinearToSrgb()) : colors;
             mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
             mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, material);
         }

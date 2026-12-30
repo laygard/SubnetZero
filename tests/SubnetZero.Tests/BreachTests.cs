@@ -235,7 +235,7 @@ internal static class BreachTests
     [Test]
     public static void WaysThroughHolesAlwaysHaveGroundBelow()
     {
-        foreach (string id in new[] { "base:pegelturm", "base:borgo" })
+        foreach (string id in new[] { "base:pegelturm", "base:borgo", "base:freight_yard" })
         {
             GameMap whole = TestMatch.BaseContent.Maps[id];
             GameMap open = whole.WithStages([.. whole.Breaches.Select(_ => (byte)2)]);
