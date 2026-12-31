@@ -282,13 +282,15 @@ public sealed partial class Main : Node
         }
     }
 
+    /// <summary>The folder with the base game: next to the program, or in the repository.</summary>
+    internal static string? ShippedMods => ModContent.FindModsFolder(OS.HasFeature("editor") ? ProjectSettings.GlobalizePath("res://") : Path.GetDirectoryName(OS.GetExecutablePath())!);
+
     /// <summary>Finds the folders for mods and loads the switched on ones. Without the base game nothing works.</summary>
     private void LoadInstalledMods()
     {
         string user = ProjectSettings.GlobalizePath(UserModsFolder);
         Directory.CreateDirectory(user);
-        string start = OS.HasFeature("editor") ? ProjectSettings.GlobalizePath("res://") : Path.GetDirectoryName(OS.GetExecutablePath())!;
-        string? shipped = ModContent.FindModsFolder(start);
+        string? shipped = ShippedMods;
         m_ModRoots = shipped is null ? [user] : [shipped, Path.Combine(shipped, "examples"), user];
         string code = ProjectSettings.GlobalizePath(UserCodeFolder);
         Directory.CreateDirectory(code);
