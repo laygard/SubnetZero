@@ -93,7 +93,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
         ],
         ["range"] =
         [
-            ("menu", new(-9.5f, 1.6f, 36.5f), new(-2, 1.1f, 10)),
+            ("menu", new(-10, 1.6f, 36.4f), new(-6, 1.35f, 10)),
         ],
         ["testhall"] =
         [
