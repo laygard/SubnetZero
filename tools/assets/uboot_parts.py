@@ -478,8 +478,9 @@ def steam(plan, points, r=0.32, tint=(190, 184, 168)):
     for end, inner in ((points[0], points[1]), (points[-1], points[-2])):
         # Collar where the pipe goes into a wall, a ceiling or a machine
         way = (inner - end) / np.linalg.norm(inner - end)
+        wide = min(r * 1.45, r * 0.8 + 0.12)
         start = 0.15 if abs(way[1]) > 0.9 and end[1] > inner[1] else 0
-        mesh.lathe(end + way * start, way, [(0, r), (0, r * 1.45), (0.035, r * 1.45), (0.035, r * 1.12), (0.09, r * 1.12), (0.09, r)], METAL, STEEL, 24, caps=False, exact=True)
+        mesh.lathe(end + way * start, way, [(0, r), (0, wide), (0.035, wide), (0.035, r * 1.12), (0.09, r * 1.12), (0.09, r)], METAL, STEEL, 24, caps=False, exact=True)
     for p, q in zip(points, points[1:]):
         way = (q - p) / np.linalg.norm(q - p)
         long = float(np.linalg.norm(q - p))
@@ -836,7 +837,7 @@ CREAM, PALE = (204, 192, 156), (160, 174, 168)
 
 def roof_above(plan, point):
     """Height of the ceiling above a place."""
-    for h in np.arange(point[1] + 0.06, point[1] + 4, 0.05):
+    for h in np.arange(point[1] + 0.06, point[1] + 6, 0.05):
         for low, high, *_ in plan.boxes:
             if low[0] < point[0] < high[0] and low[2] < point[2] < high[2] and low[1] < h < high[1]:
                 return float(low[1])
@@ -963,6 +964,6 @@ def instruments(face, a, y, tall, half, kind, tint):
                 dial(face, a + half * (0.28 + 0.42 * k), y + 1.66 + r * 0.17, 0.058, -100 + 40 * (r * 2 + k))
     for k in range(4):
         x = a + (k - 1.5) * 0.09
-        face.tube([(x, y + tall - 0.04, -0.17), (x + (k - 1.5) * 0.02, y + tall + 0.1, -0.18), (x + (k - 1.5) * 0.04, y + tall + 0.23, -0.2)], 0.02, (BLACK, GRAPHITE, (120, 118, 108), BLACK)[k], sides=10)
-        for p, up in ((face.point(x, y + tall, -0.17), 1), (face.point(x + (k - 1.5) * 0.04, y + tall + 0.2, -0.195), -1)):
+        face.tube([(x, y + tall - 0.04, -0.17), (x, y + tall + 0.23, -0.17)], 0.02, (BLACK, GRAPHITE, (120, 118, 108), BLACK)[k], sides=10)
+        for p, up in ((face.point(x, y + tall, -0.17), 1), (face.point(x, y + tall + 0.2, -0.17), -1)):
             drum(p, (0, up, 0), [(0, 0.034), (0.018, 0.034), (0.018, 0.028), (0.04, 0.026), (0.044, 0.02)], CHROME, 14)

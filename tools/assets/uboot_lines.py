@@ -106,8 +106,9 @@ def valve_wall(plan, low, high):
     """Board full of pipes, valves and manometers between two thick headers, in a steel frame. Both sides look alike."""
     size = high - low
     axis = 0 if size[0] > size[2] else 2
-    plan.boxes.append((low, high, "round"))
     way, out = np.eye(3)[axis], np.eye(3)[2 - axis]
+    # Close enough to the sheet that a shot between the pipes hits it
+    plan.boxes.append((low + out * 0.08, high - out * 0.08, "round"))
     middle, half, thin = (low + high) / 2, size[axis] / 2, size[2 - axis] / 2
     base = np.array((middle[0], low[1], middle[2]))
     mesh.box(base - way * half - out * thin, base + way * half + out * thin + UP * 0.14, METAL, GRAPHITE, 0.012, 0.95)
