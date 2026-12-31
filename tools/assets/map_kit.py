@@ -89,6 +89,27 @@ class Face:
         light = 0 if name in ("shutter", "closed", "door", "door_glass") else 0.1 + 0.3 * float(np.modf(abs(math.sin(along * 12.9 + y * 78.2 + self.plane * 37.7)) * 43758.5)[0])
         mesh.sheet(self.point(a0 if self.way > 0 else a1, y - height * below, out), self.right, (0, 1, 0), a1 - a0, height * (1 + below + above), "window", tint, uv=window_sheet.place(name, flip), alpha=light)
 
+    def shutter_wing(self, hinge, end, y, height, out, angle, tint, material, thick=0.034):
+        """Wing of a shutter: a board whose front is the picture with slats and iron bands. angle: how far it stands away from the wall."""
+        way, wide = 1 if end > hinge else -1, abs(end - hinge)
+        c, s = math.cos(angle), math.sin(angle)
+        side = np.array([1.0 if i == self.along else 0.0 for i in range(3)]) * way
+
+        def at(along, up, depth):
+            return self.point(hinge + way * (along * c - depth * s), y + up, out + along * s + depth * c)
+
+        front, outer = self.normal * c - side * s, side * c + self.normal * s
+        rim = [at(a, b, d) for d in (0, thick) for a, b in ((0, 0), (wide, 0), (wide, height), (0, height))]
+        for i, normal in enumerate(((0, -1, 0), outer, (0, 1, 0), -outer)):
+            k = (i + 1) % 4
+            mesh.add(material, [rim[i], rim[k], rim[k + 4], rim[i + 4]], [normal] * 4, [[0, 1, 2], [0, 2, 3]], shade(tint, 0.88))
+        if angle or out > 0.06:
+            # Otherwise the wall or the window right behind it hides its back.
+            mesh.add(material, rim[:4], [-front] * 4, [[0, 1, 2], [0, 2, 3]], shade(tint, 0.8))
+        # The iron bands are at the left edge of the picture. No opacity: this is no glass.
+        u0, v0, u1, v1 = window_sheet.place("shutter")
+        mesh.add("window", rim[4:], [front] * 4, [[0, 1, 2], [0, 2, 3]], tint, uv=[(u0, v1), (u1, v1), (u1, v0), (u0, v0)], alpha=0)
+
     def picture_glass(self, name, along, y, width, height, tint, out=0.036, flip=False):
         """Real glass in front of the dark panes of a picture, so that they break like all others."""
         low, high = {"clear": (0.065, 0.955), "blind": (0.065, 0.4), "lace": (0.6, 0.955), "ajar": (0.065, 0.955)}[name]

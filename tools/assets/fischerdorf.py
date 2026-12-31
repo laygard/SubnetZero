@@ -125,40 +125,9 @@ def shuttered(face, a, y, width=0.95, height=1.35, tint=SEA_GREEN, lit=False, sh
 
 
 def slab(face, hinge, end, y, height, out, angle, tint):
-    """One wing of a shutter: a frame with slats. angle: how far it stands away from the wall."""
-    way = 1 if end > hinge else -1
-    wide = abs(end - hinge)
-    c, s_ = math.cos(angle), math.sin(angle)
-
-    def at(along, up, depth):
-        return face.point(hinge + way * (along * c - depth * s_), up, out + along * s_ + depth * c)
-
-    normal = face.normal * c - way * s_ * np.array([1.0 if i == face.along else 0.0 for i in range(3)])
-    thick = 0.032
-
-    def board(p, q, low, high, front, tone):
-        points = [at(p, low, front), at(q, low, front), at(q, high, front), at(p, high, front)]
-        mesh.add(WOOD, points, [normal] * 4, [[0, 1, 2], [0, 2, 3]], tone)
-
-    for p, q, low, high in ((0, 0.055, y, y + height), (wide - 0.055, wide, y, y + height), (0.055, wide - 0.055, y, y + 0.07), (0.055, wide - 0.055, y + height - 0.07, y + height), (0.055, wide - 0.055, y + height * 0.5 - 0.03, y + height * 0.5 + 0.03)):
-        board(p, q, low, high, thick, tint)
-    count = 10
-    for i in range(count):
-        if random.random() < 0.05:
-            continue
-        low = y + 0.075 + i * (height - 0.15) / count
-        high = low + (height - 0.15) / count * 0.92
-        points = [at(0.055, low, thick - 0.006), at(wide - 0.055, low, thick - 0.006), at(wide - 0.055, high, 0.008), at(0.055, high, 0.008)]
-        mesh.add(WOOD, points, [unit(normal + (0, 0.45, 0))] * 4, [[0, 1, 2], [0, 2, 3]], shade(tint, 0.93))
-    # Back and edges. All sides are closed, from below one would look through a hollow wing into the sky.
-    back = [at(0, y, 0), at(wide, y, 0), at(wide, y + height, 0), at(0, y + height, 0)]
-    mesh.add(WOOD, back, [-normal] * 4, [[0, 1, 2], [0, 2, 3]], shade(tint, 0.8))
-    front, middle = [p + normal * thick for p in back], sum(back) / 4
-    outward = [unit(p - middle - np.array((0, (p - middle)[1] * (1 - wide / height), 0))) for p in back]
-    around_it = [[i, (i + 1) % 4, 4 + (i + 1) % 4] for i in range(4)] + [[i, 4 + (i + 1) % 4, 4 + i] for i in range(4)]
-    mesh.add(WOOD, back + front, outward * 2, around_it, shade(tint, 0.9))
-    # Seen between the slats: a dark tray behind them
-    mesh.add(WOOD, [p - o * 0.004 + normal * 0.003 for p, o in zip(back + front, outward * 2)], [unit(normal - o * 0.5) for o in outward] * 2, [[0, 1, 2], [0, 2, 3]] + around_it, shade(tint, 0.55))
+    """One wing of a shutter. angle: how far it stands away from the wall."""
+    random.random(10)  # Each slat took one when it was a part of its own. So everything built after it stays where it is.
+    face.shutter_wing(hinge, end, y, height, out, angle, tint, WOOD)
 
 
 def front_door(face, a, base, width=1.05, height=2.15, tint=BLUE):
@@ -166,7 +135,13 @@ def front_door(face, a, base, width=1.05, height=2.15, tint=BLUE):
     for i in range(5):
         p, q = a - width / 2 + width * i / 5, a - width / 2 + width * (i + 1) / 5
         face.box(p + 0.005, base + 0.02, q - 0.005, base + height, 0.04, 0.075, WOOD, shade(tint, random.uniform(0.88, 1.05)), 0)
-    face.box(a + width * 0.3, base + 1.0, a + width * 0.36, base + 1.16, 0.07, 0.11, METAL, (190, 160, 90), 0)
+    # Long hinges with nails, and a handle on its plate
+    for h in (0.3, height - 0.35):
+        face.box(a - width / 2 + 0.01, base + h, a + width * 0.24, base + h + 0.045, 0.07, 0.081, METAL, (74, 66, 60), 0)
+        for k in range(4):
+            mesh.lathe(face.point(a - width / 2 + 0.1 + k * width * 0.19, base + h + 0.022, 0.08), face.normal, [(0, 0.011), (0.007, 0.003)], METAL, (96, 86, 78), 6, False, exact=True)
+    face.box(a + width * 0.36, base + 0.94, a + width * 0.36 + 0.045, base + 1.16, 0.07, 0.081, METAL, (190, 160, 90), 0)
+    face.tube([(a + width * 0.36 + 0.022, base + 1.09, 0.078), (a + width * 0.36 + 0.022, base + 1.09, 0.13), (a + width * 0.36 - 0.1, base + 1.085, 0.13)], 0.009, (190, 160, 90), sides=6, bend=0.015)
     face.box(a - width / 2, base, a + width / 2, base + 0.06, 0.05, 0.12, CONCRETE, STONE, 0)
 
 

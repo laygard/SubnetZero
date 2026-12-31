@@ -22,40 +22,17 @@ PAINT = STUCCO  # The wood of the game is so dark that no paint would show on it
 STRIPES = ((BLUE, LINEN), ((196, 84, 58), LINEN), ((222, 164, 74), LINEN), ((84, 134, 128), LINEN))
 
 
-def slab(*args, near=True):
-    """Wing of a shutter in bright paint. High above the street its slats are only drawn as shadows."""
-    face, hinge, end, y, height, out, angle, tint = args
-    if not near and angle == 0:
-        a, b = sorted((hinge, end))
-        face.box(a + 0.006, y, b - 0.006, y + height, 0.0, out + 0.03, PAINT, tint, 0)
-        for i in range(6):
-            low = y + 0.1 + (height - 0.2) * i / 6
-            face.flat(a + 0.06, low, b - 0.06, low + (height - 0.2) * 0.07, out + 0.0325, "cloth", shade(tint, 0.38))
-        return
+def slab(face, hinge, end, y, height, out, angle, tint, near=True):
+    """Wing of a shutter in bright paint."""
+    # As many random numbers as when each slat was a part of its own. So everything built after it stays where it is.
     if angle:
-        first = len(mesh.pieces)
-        harbour.slab(*args)
-        for piece in mesh.pieces[first:]:
-            piece["material"] = PAINT
-        return
-    # Frame and slats that lean, each of them only as many sides as one can see
-    a, b = sorted((hinge, end))
-    a, b, front = a + 0.005, b - 0.005, out + 0.034
-    for p, q, r, t in ((a, y, a + 0.05, y + height), (b - 0.05, y, b, y + height), (a + 0.05, y, b - 0.05, y + 0.07), (a + 0.05, y + height - 0.07, b - 0.05, y + height)):
-        face.flat(p, q, r, t, front, PAINT, shade(tint, random.uniform(0.93, 1.05)))
-    for p, way in ((a, -1), (b, 1)):
-        side = np.zeros(3)
-        side[face.along] = way
-        mesh.add(PAINT, [face.point(p, y, 0), face.point(p, y, front), face.point(p, y + height, front), face.point(p, y + height, 0)], [side] * 4, [[0, 1, 2], [0, 2, 3]], shade(tint, 0.88))
-    mesh.add(PAINT, [face.point(a, y + height, 0), face.point(b, y + height, 0), face.point(b, y + height, front), face.point(a, y + height, front)], [(0, 1, 0)] * 4, [[0, 1, 2], [0, 2, 3]], tint)
-    face.flat(a + 0.05, y + 0.07, b - 0.05, y + height - 0.07, out + 0.006, "cloth", shade(tint, 0.3))
-    count = 6
-    for i in range(count):
-        if random.random() < 0.05:
-            continue
-        low = y + 0.075 + i * (height - 0.15) / count
-        high = low + (height - 0.15) / count * 0.86
-        mesh.add(PAINT, [face.point(a + 0.05, low, front - 0.004), face.point(b - 0.05, low, front - 0.004), face.point(b - 0.05, high, out + 0.01), face.point(a + 0.05, high, out + 0.01)], [unit(face.normal + (0, 0.45, 0))] * 4, [[0, 1, 2], [0, 2, 3]], shade(tint, random.uniform(0.86, 0.98)))
+        random.random(10)
+    elif near:
+        random.random(4)
+        for _ in range(6):
+            if random.random() >= 0.05:
+                random.random()
+    face.shutter_wing(hinge, end, y, height, out, angle, tint, PAINT)
 
 
 class Fronts:
@@ -157,7 +134,7 @@ def window(face, a, y, width=0.85, height=1.15, tint=BLUE, near=True, state=None
     tint = shade(tint, random.uniform(0.85, 1.08))
     if state == "shut":
         for s in (-1, 1):
-            slab(face, a + s * half, a, y, height, 0.025, 0.0, tint, near=near)
+            slab(face, a + s * half, a, y, height, 0.025, 0.0, tint, near)
     else:
         face.flat(a - half, y, a + half, y + height, 0.012, "window", shade((92, 104, 112), random.uniform(0.6, 1.2)))
         for p, q, r, t in ((a - 0.022, y, a + 0.022, y + height), (a - half, y + height * 0.6, a + half, y + height * 0.6 + 0.04), (a - half, y, a - half + 0.05, y + height), (a + half - 0.05, y, a + half, y + height), (a - half, y, a + half, y + 0.05), (a - half, y + height - 0.05, a + half, y + height)):
@@ -179,7 +156,7 @@ def window(face, a, y, width=0.85, height=1.15, tint=BLUE, near=True, state=None
             if random.random() < 0.06:
                 continue
             hinge = a + s * (half + 0.02)
-            slab(face, hinge, hinge + s * half, y, height, out + 0.005, 0.0 if near else float(random.choice((0.0, 0.0, 0.0, 0.7))), tint, near=near)
+            slab(face, hinge, hinge + s * half, y, height, out + 0.005, 0.0 if near else float(random.choice((0.0, 0.0, 0.0, 0.7))), tint, near)
     for s in (-1, 1):
         if random.random() < 0.8:
             face.decal(str(random.choice(["streak_1", "streak_2"])), a + s * half, y - 0.6, 0.3, random.uniform(0.7, 1.0), (214, 196, 166), random.uniform(0.35, 0.8), 0.005, sheet="wear")
