@@ -249,9 +249,11 @@ public sealed partial class WorldView
             return "the rays know nothing of the map";
         }
 
-        List<MeshInstance3D> missing = [.. ModAssets.FindAll<MeshInstance3D>(m_Map).Where(node => node.IsVisibleInTree() && scene.Misses(node))];
+        // A wall that has just broken is told about in a moment.
+        HashSet<MeshInstance3D> soon = [.. m_NewNodes.Select(fresh => fresh.Node)];
+        List<MeshInstance3D> missing = [.. ModAssets.FindAll<MeshInstance3D>(m_Map).Where(node => node.IsVisibleInTree() && !soon.Contains(node) && scene.Misses(node))];
         int triangles = scene.StillTriangles;
-        return missing.Count > 0 ? $"{missing.Count} parts of the map, such as {missing[0].GetPath()}" : triangles < 100 ? $"walls and floors, there are only {triangles} triangles" : null;
+        return missing.Count > 0 ? $"{missing.Count} parts of the map, such as {missing[0].GetPath()} of {missing[0].GetParent().GetType().Name}" : triangles < 100 ? $"walls and floors, there are only {triangles} triangles" : null;
     }
 
     /// <summary>Whether it should have some.</summary>
