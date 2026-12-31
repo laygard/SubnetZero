@@ -79,13 +79,13 @@ public sealed partial class SightGlass : CanvasLayer
                         (1.0 - smoothstep(thin - pixel * 0.5, thin + pixel * 0.5, near.y)) * step(abs(at.x), 0.022) * step(-0.5, at.y) * step(at.y, -0.06));
                 }
                 color *= 1.0 - 0.92 * clamp(max(max(side, down), max(bars, marks)), 0.0, 1.0);
-                float dot_ = 1.0 - smoothstep(max(0.011, pixel) - pixel * 0.5, max(0.011, pixel) + pixel * 0.5, out_there);
+                float dot_ = 1.0 - smoothstep(max(0.014, pixel * 1.1) - pixel * 0.5, max(0.014, pixel * 1.1) + pixel * 0.5, out_there);
                 color = mix(color, vec3(1.0, 0.1, 0.05), dot_);
                 COLOR = vec4(color, inside * shown);
             } else {
                 // Thin glass with a coating that throws back a little red, so what is behind it looks a trace more blue.
                 float rim = smoothstep(0.55, 1.0, edge);
-                float size = max(0.034, pixel * 1.6);
+                float size = max(0.042, pixel * 1.6);
                 float core = 1.0 - smoothstep(size - pixel, size + pixel * 0.5, out_there);
                 float halo = exp(-pow(out_there / (size * 2.2), 2.0)) * 0.4;
                 float light = clamp(core + halo, 0.0, 1.0) * inside;
