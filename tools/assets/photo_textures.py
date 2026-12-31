@@ -68,7 +68,11 @@ BRIGHT_HOLLOWS = ("snow", "snow_slopes")
 CALM = {"snow": (1.0, 0.6), "dry_ground_photo": (0.5, 0.65), "asphalt_photo": (0.35, 0.65), "asphalt_old_photo": (0.6, 0.8), "ballast_photo": (0.6, 1.0)}
 # So smooth or so far away that half the size of the normals shows the same
 SMOOTH = ("cladding_photo", "metal_photo", "floor_photo", "floor_old_photo", "plaster_photo", "concrete_photo", "concrete_old_photo", "roof_tiles_photo", "rock_photo")
-RELIEF = ("brick_photo", "setts_photo", "roof_tiles_photo", "rubble_photo", "paving_photo", "ballast_photo")
+RELIEF = ("brick_photo", "setts_photo", "roof_tiles_photo", "rubble_photo", "paving_photo", "ballast_photo", "slabs_photo", "rock_photo", "sandstone_photo")
+# Their picture of the heights is empty. Slopes and shadows tell the heights as well.
+WITHOUT_HEIGHTS = ("sandstone_photo",)
+# Joints that are too narrow to be seen while standing. They become deeper than everything else, the surface keeps the upper half.
+DEEP_JOINTS = ("sandstone_photo", "slabs_photo")
 
 
 def to_linear(image):
@@ -142,6 +146,55 @@ def encode(picture, path, color, folder):
     shutil.move(finished, path)
 
 
+def stretch(height):
+    low, high = np.percentile(height, (0.5, 99.5))
+    return np.clip((height - low) / (high - low), 0, 1)
+
+
+def joints_of(normal):
+    """0 to 1: long straight lines with steep sides."""
+    steps = np.fft.fftfreq(1024)
+    right, down = np.meshgrid(steps, steps)
+    steep = np.fft.fft2(np.hypot(normal[..., 0], normal[..., 1]))
+
+    def soft(wide, high):
+        return np.fft.ifft2(steep * np.exp(-2 * np.pi ** 2 * ((right * wide) ** 2 + (down * high) ** 2))).real
+
+    lines = [soft(22, 2.5) - soft(22, 10), soft(2.5, 22) - soft(10, 22)]
+    share = np.clip((np.maximum(*[line / line.std() for line in lines]) - 2.2) / 1.6, 0, 1)
+    return share * share * (3 - 2 * share)
+
+
+def heights_of(files, name):
+    height = plain_heights_of(files, name)
+    if name in DEEP_JOINTS:
+        normal = np.asarray(Image.open(files["nor_gl"]).convert("RGB").resize((1024, 1024), Image.BOX), dtype=float) / 127.5 - 1
+        height = (0.5 + 0.5 * height) * (1 - joints_of(normal))
+    return height
+
+
+def plain_heights_of(files, name):
+    if name not in WITHOUT_HEIGHTS:
+        return stretch(np.asarray(Image.open(files["displacement"]).convert("L").resize((1024, 1024), Image.BOX), dtype=float) / 255)
+
+    def small(kind):
+        return np.asarray(Image.open(files[kind]).convert("RGB").resize((1024, 1024), Image.BOX), dtype=float)
+
+    # The slopes of a picture that repeats give its heights (Frankot and Chellappa). Wide swells are only the sum of small mistakes.
+    steps = np.fft.fftfreq(1024) * 2 * np.pi
+    right, down = np.meshgrid(steps, steps)
+    length = np.hypot(right, down)
+    normal = small("nor_gl") / 127.5 - 1
+    up = np.maximum(normal[..., 2], 0.15)
+    slope_right, slope_down = -normal[..., 0] / up, normal[..., 1] / up
+    waves = -1j * right * np.fft.fft2(slope_right - slope_right.mean()) - 1j * down * np.fft.fft2(slope_down - slope_down.mean())
+    waves = waves / np.maximum(length, 1e-9) ** 2 * (1 - np.exp(-(length * 1024 / (2 * np.pi * 14)) ** 2))
+    fine = np.fft.ifft2(waves).real
+    # What lies deep, such as joints, is dark in the picture of the shadows.
+    shade = np.fft.ifft2(np.fft.fft2(small("arm")[..., 0]) * np.exp(-((length * 1.5) ** 2) / 2)).real
+    return stretch(np.clip(fine / fine.std(), -3, 3) * 0.35 + np.clip((shade - shade.mean()) / shade.std(), -5, 1.5))
+
+
 def main():
     source, target = sys.argv[1:3]
     os.makedirs(target, exist_ok=True)
@@ -163,10 +216,7 @@ def main():
                 orm[..., 0] = np.clip(orm[..., 0] / orm[..., 0].mean() * 0.94, 0, 1)
             encode(orm, os.path.join(target, f"{name}_orm.ktx2"), False, folder)
             if name in RELIEF:
-                height = np.asarray(Image.open(files["displacement"]).convert("L").resize((1024, 1024), Image.BOX), dtype=float) / 255
-                low, high = np.percentile(height, (0.5, 99.5))
-                height = np.clip((height - low) / (high - low), 0, 1)
-                Image.fromarray((height * 255 + 0.5).astype(np.uint8)).save(os.path.join(target, f"{name}_height.jpg"), quality=90)
+                Image.fromarray((heights_of(files, name) * 255 + 0.5).astype(np.uint8)).save(os.path.join(target, f"{name}_height.jpg"), quality=90)
             print(name, "roughness", orm[..., 1].mean().round(2), "bytes", sum(os.path.getsize(os.path.join(target, file)) for file in os.listdir(target) if file.startswith(name)), flush=True)
 
 

@@ -821,6 +821,8 @@
   "graphics.bounced_light_help": "Sunlight is thrown back by walls and grounds (SDFGI). Makes a big difference. Always off at night. One of the most expensive settings.",
   "graphics.rays": "Ray tracing: {0}",
   "graphics.rays_help": "Real rays of light on the graphics card: sunlight is thrown back by walls and grounds, corners and undersides get as dark as they should. Replaces bounced light, near light and dark corners. Only outside by day, and only with graphics cards that can trace rays.",
+  "graphics.room_mirrors": "Rooms in reflections: {0}",
+  "graphics.room_mirrors_help": "In the water tower and the submarine smooth floors, pipes and paint mirror the whole room, even what is not in the picture. Other players do not show up in it.",
   "graphics.ray_mirrors": "Ray traced reflections: {0}",
   "graphics.ray_mirrors_help": "Smooth surfaces also mirror what is not in the picture. Only works with ray tracing.",
   "graphics.reflections": "Reflections: {0}",

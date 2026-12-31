@@ -42,6 +42,22 @@ internal static class RoomLightTests
         Check.That(RoomLight.Windows(GameMap.Parse("room", Room).WithPanes(() => [turned])).Count == 0, "painted glass outside");
     }
 
+    private static bool IsIn(RoomMirror room, Vector3 place) => Vector3.Clamp(place, room.Bounds.Min, room.Bounds.Max) == place;
+
+    [Test]
+    public static void RoomsAreFoundByTheirLamps()
+    {
+        foreach (GameMap map in TestMatch.BaseContent.Maps.Values.Where(map => map.Light.Indoors))
+        {
+            List<RoomMirror> rooms = RoomMirror.Find(map);
+            Console.WriteLine($"    {map.Id}: {rooms.Count} rooms for {map.Light.Lamps.Count} lamps: {string.Join(", ", rooms.Select(room => room.Bounds.Max - room.Bounds.Min).Select(size => $"{size.X:0.0} x {size.Y:0.0} x {size.Z:0.0}"))}");
+            Check.That(rooms.Count is > 2 and <= RoomMirror.Most, $"{map.Id}: {rooms.Count} rooms");
+            Check.That(rooms.All(room => IsIn(room, room.Eye) && map.IsFree(new Aabb(room.Eye, room.Eye))), $"{map.Id}: a room is looked at from inside a wall");
+            int seen = map.Light.Lamps.Count(lamp => rooms.Any(room => IsIn(room, new Vector3(lamp.Position[0], lamp.Position[1] - 0.5f, lamp.Position[2]))));
+            Check.That(seen > map.Light.Lamps.Count * 0.7f, $"{map.Id}: only {seen} lamps are in a room");
+        }
+    }
+
     [Test]
     public static void TheMapsHaveRoomsWithDaylight()
     {

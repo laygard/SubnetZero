@@ -67,6 +67,7 @@ public sealed partial class WorldView
         m_Impacts.UseState(map);
         foreach (int index in m_Breaks.Show(map.Stages))
         {
+            RenewMirrors(ToGodot(map.Breaches[index].Center));
             foreach ((int breach, Node3D node) in m_OnBreaches)
             {
                 if (breach == index && IsInstanceValid(node))

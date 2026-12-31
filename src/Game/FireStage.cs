@@ -12,7 +12,7 @@ namespace SubnetZero.Game;
 /// <summary>
 /// Shows muzzle flashes, explosions and burning ground on a map, moment by moment, without a match. Start with:
 /// godot --fixed-fps 60 -- --fire folder --place map,x,y,z,yaw [--weapons id,id] [--blasts 8.5,5,0] [--burning 3.4] [--smokes 3.6 [--measure 1]] [--quality 0-3] [--size 960,540] [--parts glow=0]
-/// [--stay 1] [--calm 3] [--weather 1|2] [--flash 3] [--moments 9,36] [--views "from x,y,z,to x,y,z,explosion x,y,z,radius,frames…;…"], a single number instead of an explosion: so many bullet holes
+/// [--compare rays=1/rays=2] [--stay 1] [--calm 3] [--weather 1|2] [--flash 3] [--moments 9,36] [--views "from x,y,z,to x,y,z,explosion x,y,z,radius,frames…;…"], a single number instead of an explosion: so many bullet holes
 /// [--map-views overview,street]: places, or how many of them, from <see cref="Tour.MapViews"/>
 /// [--turning 3]: one picture of a view that turns by so many degrees each time
 /// [--compare soft_lamps=1/soft_lamps=2]: each of these places once more with other parts, without loading again
@@ -233,6 +233,14 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
             m_Camera.Fov = at.Length > 6 ? at[6] : 75;
             await Frames(2);
             await Draw($"{map}-look{number}");
+            foreach (string parts in Value("--compare")?.Split('/') ?? [])
+            {
+                m_World.SetGraphics(Graphics(parts));
+                await Frames(2);
+                await Draw($"{map}-look{number}-{parts.Replace(',', '-').Replace("=", "")}");
+            }
+
+            m_World.SetGraphics(Graphics(Value("--parts")));
         }
 
         foreach (float radius in Numbers(Value("--blasts")))
@@ -574,6 +582,18 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
             }
 
             await Drawn(int.Parse(Value("--ray-pictures") ?? "24", System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        await Frames(2);
+        if (m_World.MirrorPictures > 0)
+        {
+            // The engine looks at one room after the other, and only at those in view. A tiny view is enough for that.
+            Vector2I size = m_View.Size;
+            m_View.Size = size / 10;
+            m_View.RenderTargetUpdateMode = SubViewport.UpdateMode.Always;
+            RenderingServer.RenderLoopEnabled = true;
+            await Drawn(m_World.MirrorPictures);
+            m_View.Size = size;
         }
 
         // Time stands still, otherwise the picture would be one of a later moment.

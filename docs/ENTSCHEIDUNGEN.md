@@ -2,6 +2,15 @@
 
 Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 
+## Phase 23: Version 0.21.0
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Räume in Spiegelungen | Nur auf Maps, die ganz drinnen liegen. Jeder Raum wird einmal aufgenommen, neu nur nach einer Sprengung, bei Nacht oder Alarm. Eigener Schalter, ab Werk aus | Dort spiegelt die Engine sonst den Himmel, wo das Bild aufhört. Was es an Bildrate kostet, muss erst auf einer echten Grafikkarte gemessen werden. |
+| Räume in Spiegelungen | Spieler sind darin nicht zu sehen, und das gleichmäßige Licht bleibt, wie es ist | Niemand soll mehr sehen als ohne den Schalter. |
+| Tiefe in verstreuten Oberflächen | Wo zwei Ausschnitte desselben Bildes ineinander übergehen, ist die Fläche flach | Sonst springt die Tiefe an dieser Stelle. |
+| Fugen auf Sandstein und Steinplatten | Sie sind tiefer und dunkler, als das Foto sie zeigt | Die echte Tiefe war aus Stehhöhe kaum zu sehen und kostet trotzdem Bildrate. |
+
 ## Phase 22: Version 0.20.0
 
 | Thema | Entscheidung | Grund |
