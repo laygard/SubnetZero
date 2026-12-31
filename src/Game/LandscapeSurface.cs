@@ -83,11 +83,12 @@ public static class LandscapeSurface
                 bump = mix(bump, edges, rocky);
             }
 
-            // Grass stays green in the hollows and turns yellow on the bumps, shrubs stand together in dark spots.
+            // Grass stays green in the hollows and turns yellow on the bumps, shrubs stand together in dark spots. Under snow one sees only the bumps.
             float hollow = relief(place.xz);
             vec2 slope = vec2(relief(place.xz + vec2(3.0, 0.0)), relief(place.xz + vec2(0.0, 3.0))) - hollow;
             float meadow = land * (1.0 - tree) * smoothstep(0.55, 0.8, out_side.y);
-            float shrubs = smoothstep(0.62, 0.8, texture(stain_map, place.xz / 47.0 + 0.21).g * (0.55 + 0.6 * bare)) * meadow;
+            float grass = meadow * (1.0 - winter);
+            float shrubs = smoothstep(0.62, 0.8, texture(stain_map, place.xz / 47.0 + 0.21).g * (0.55 + 0.6 * bare)) * grass;
 
             // Its own colors only a little, the model knows better what grows there.
             paint = mix(vec3(dot(paint, vec3(0.2126, 0.7152, 0.0722))), paint, 0.45);
@@ -95,7 +96,7 @@ public static class LandscapeSurface
             paint = mix(paint, 1.0 + (paint - 1.0) * 0.4, step(vec3(1.0), paint));
             float pale = smoothstep(0.3, 0.7, brightness);
             ALBEDO = tone * mix(vec3(1.0), clamp(paint, 0.0, 1.6) * (1.0 - 0.36 * pale), land);
-            ALBEDO *= mix(vec3(1.0), mix(vec3(0.72, 0.84, 0.66), vec3(1.14, 1.05, 0.88), smoothstep(2.6, 5.0, hollow)), meadow * 0.8);
+            ALBEDO *= mix(vec3(1.0), mix(vec3(0.72, 0.84, 0.66), vec3(1.14, 1.05, 0.88), smoothstep(2.6, 5.0, hollow)), grass * 0.8);
             ALBEDO *= mix(vec3(1.0), vec3(0.42, 0.52, 0.38), shrubs * 0.8);
             // Between the twigs one sees leaves, not a dark body.
             ALBEDO *= mix(vec3(1.0), vec3(2.0, 2.3, 1.7), tree);
