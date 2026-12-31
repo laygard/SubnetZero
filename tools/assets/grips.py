@@ -131,7 +131,7 @@ WEAPONS = {
     "sniper_heavy": {"grip": pistol_grip(trigger=(0.0418, -0.01)), "support": below(0.295)},
     "sniper_auto": {"grip": pistol_grip(), "support": below(0.285)},
     "sniper_auto_b": {"grip": pistol_grip(), "support": below(0.31)},
-    "sniper_lever": {"grip": stock_wrist((0.0188, -0.012), y=-0.05, z=0.0, down=20), "support": below(0.24)},
+    "sniper_lever": {"grip": stock_wrist((0.0188, -0.012), y=-0.10, z=-0.004, down=26, span=0.058, web=(0.014, -0.10, 0.028), thumb_at=np.array([-0.017, -0.112, 0.016])), "support": below(0.24)},
     "mg_light": {"grip": pistol_grip(), "support": below(0.265)},
     "mg_medium": {"grip": pistol_grip(trigger=(0.041, -0.018)), "support": front_grip(0.254, -0.036)},
     "mg_heavy": {"grip": pistol_grip(trigger=(0.041, -0.02), elbow=(0.12, -0.24, 0.0)), "support": "carry"},
