@@ -49,11 +49,13 @@ public sealed partial class RayLight : CompositorEffect
     private Rid m_Looks;
     private Rid m_Sky;
     private Rid m_White;
-    private int m_KnownVersion = -1;
+    private RayScene? m_KnownWorld;
+    private int m_KnownLooks;
     private Transform3D? m_Before;
     private Vector4 m_EyeBefore;
     private uint m_Pictures;
     private bool m_Failed;
+    private bool m_Rests;
 
     public RayLight()
     {
@@ -121,6 +123,10 @@ public sealed partial class RayLight : CompositorEffect
             // Real rays instead of the even light. Other pictures, such as in menus, have none.
             if (ray_size.z > 0.0 && abs(VIEWPORT_SIZE.x - ray_size.x) + abs(VIEWPORT_SIZE.y - ray_size.y) < 2.5) {
                 vec4 ray_shine = textureLod(ray_light, SCREEN_UV, 0.0);
+        #ifdef CROWDED
+                // Rays go through leaves, so nobody else knows that they take the light away from each other.
+                ray_shine.rgb *= mix(1.0, 0.72, CROWDED);
+        #endif
                 IRRADIANCE = vec4(ray_shine.rgb, ray_shine.a * ray_size.z);
                 vec4 ray_image = textureLod(ray_mirror, SCREEN_UV, 0.0);
                 RADIANCE = vec4(ray_image.rgb, ray_image.a * ray_size.w);
@@ -288,6 +294,18 @@ public sealed partial class RayLight : CompositorEffect
         m_Failed = true;
     }
 
+    /// <summary>Gives the memory for the pictures and the map back. The next picture is the last one that calls the effect.</summary>
+    public void Rest()
+    {
+        Memory.Enabled = false;
+        m_Rests = true;
+        Results = default;
+        m_KnownWorld = null;
+        Scene?.Release();
+        Scene = null;
+        Restart();
+    }
+
     /// <summary>Forgets the pictures before.</summary>
     public void Restart()
     {
@@ -299,6 +317,14 @@ public sealed partial class RayLight : CompositorEffect
 
     public override void _RenderCallback(int effectCallbackType, RenderData renderData)
     {
+        if (m_Rests)
+        {
+            m_Rests = false;
+            Enabled = false;
+            (renderData.GetRenderSceneBuffers() as RenderSceneBuffersRD)?.ClearContext(m_Own);
+            return;
+        }
+
         if (m_Failed || m_Device is null || Scene is not { IsReady: true } world || !Results.Light.IsValid || renderData.GetRenderSceneBuffers() is not RenderSceneBuffersRD buffers || renderData.GetRenderSceneData() is not RenderSceneData scene)
         {
             return;
@@ -391,13 +417,12 @@ public sealed partial class RayLight : CompositorEffect
     /// <summary>One color for each material: the picture seen from so far away that only one pixel is left.</summary>
     private void PrepareLooks(RayScene world)
     {
-        if (m_KnownVersion == world.Version)
+        if (m_KnownWorld != world)
         {
-            return;
+            (m_KnownWorld, m_KnownLooks) = (world, 0);
         }
 
-        m_KnownVersion = world.Version;
-        for (int i = 0; i < world.Looks.Count; i++)
+        for (int i = m_KnownLooks; i < world.Looks.Count; i++)
         {
             (Color tint, Texture2D? picture, Color glow, float thin) = world.Looks[i];
             Rid known = picture is null ? default : RenderingServer.TextureGetRdTexture(picture.GetRid(), true);
@@ -407,6 +432,8 @@ public sealed partial class RayLight : CompositorEffect
             MemoryMarshal.Write(numbers.AsSpan(16), new Vector4(shine.R, shine.G, shine.B, thin));
             Run(-1, m_Average, new Vector2I(1, 1), numbers, Picture(0, known.IsValid ? known : m_White, m_Smooth), Buffer(1, m_Looks));
         }
+
+        m_KnownLooks = world.Looks.Count;
     }
 
     private static Vector4 Row(Transform3D space, int row) => new(space.Basis.X[row], space.Basis.Y[row], space.Basis.Z[row], space.Origin[row]);

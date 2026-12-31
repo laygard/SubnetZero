@@ -21,6 +21,9 @@ public sealed partial class Undergrowth : Node3D
         shader_type spatial;
         render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_lambert, specular_schlick_ggx;
 
+        // See RayLight
+        #define CROWDED leaf
+
         """ + Wind.Code + """
         // How far away the last piece disappears, 0 for never
         uniform float reach = 0.0;

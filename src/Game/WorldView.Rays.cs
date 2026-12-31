@@ -8,9 +8,6 @@ namespace SubnetZero.Game;
 /// <summary>Light and mirrors of real rays, see <see cref="RayLight"/>.</summary>
 public sealed partial class WorldView
 {
-    /// <summary>In seconds. Between them only things that are known already are followed.</summary>
-    private const float LookAroundTime = 1;
-
     /// <summary>In pictures after another sky was hung up. The engine needs a few for it.</summary>
     private const int SkyTime = 4;
 
@@ -37,7 +34,6 @@ public sealed partial class WorldView
     private Vector2I m_RaySize;
     private Node3D? m_RayMap;
     private Sky? m_RaySky;
-    private float m_LookAround;
     private uint? m_SkyDue;
     private Vector4 m_RayShares;
 
@@ -64,6 +60,12 @@ public sealed partial class WorldView
         while (m_NewNodes.TryPeek(out (MeshInstance3D Node, ulong Since) first) && Engine.GetProcessFrames() > first.Since + 2)
         {
             MeshInstance3D node = m_NewNodes.Dequeue().Node;
+            if (m_Rays.Scene is RayScene known && GodotObject.IsInstanceValid(node) && ((m_Breaks?.IsAncestorOf(node) ?? false) || (Loose?.IsAncestorOf(node) ?? false)))
+            {
+                // Only broken walls and loose things add something new.
+                known.Take([node], _ => true);
+            }
+
             for (int i = 0; GodotObject.IsInstanceValid(node) && i < (node.Mesh?.GetSurfaceCount() ?? 0); i++)
             {
                 if (node.GetActiveMaterial(i) is BaseMaterial3D material)
@@ -113,9 +115,9 @@ public sealed partial class WorldView
         bool isOn = m_Environment is not null && HasRays;
         if (!isOn)
         {
-            if (m_Rays.Enabled)
+            if (m_RaySize != default)
             {
-                m_Rays.Enabled = m_Rays.Memory.Enabled = false;
+                PutRaysAway();
             }
 
             ShareRays(default);
@@ -197,31 +199,16 @@ public sealed partial class WorldView
             m_RayMap = m_Map;
             m_Rays.Scene?.Release();
             m_Rays.Scene = null;
-            m_LookAround = 0;
-        }
-
-        m_LookAround -= delta;
-        if (m_Rays.Scene is not null && m_LookAround <= 0)
-        {
-            // Only broken walls and loose things add something new.
-            m_LookAround = LookAroundTime;
-            foreach (Node? node in (Node?[])[m_Breaks, Loose])
-            {
-                if (node is not null)
-                {
-                    m_Rays.Scene.Take(node, _ => true);
-                }
-            }
         }
 
         if (m_Rays.Scene is null)
         {
             m_Rays.Scene = new RayScene(RenderingServer.GetRenderingDevice(), m_Rays.Hit);
             HashSet<Node> walls = m_MapModel is null ? [] : [.. m_MapModel.Walls.Rings.Cast<Node>().Where(ring => ring is not null)];
-            m_Rays.Scene.Take(m_Map, node => node.GIMode != GeometryInstance3D.GIModeEnum.Static || walls.Contains(node) || (m_Breaks?.IsAncestorOf(node) ?? false) || (m_Things?.IsAncestorOf(node) ?? false));
+            m_Rays.Scene.Take(ModAssets.FindAll<MeshInstance3D>(m_Map!), node => node.GIMode != GeometryInstance3D.GIModeEnum.Static || walls.Contains(node) || (m_Breaks?.IsAncestorOf(node) ?? false) || (m_Things?.IsAncestorOf(node) ?? false));
             if (Loose is not null)
             {
-                m_Rays.Scene.Take(Loose, _ => true);
+                m_Rays.Scene.Take(ModAssets.FindAll<MeshInstance3D>(Loose), _ => true);
             }
         }
 
@@ -256,7 +243,18 @@ public sealed partial class WorldView
         m_SkyMean = small.GetPixel(0, 0);
     }
 
-    private void ReplaceRayPictures(Vector2I size)
+    /// <summary>Until somebody wants rays again, their memory on the graphics card belongs to everything else.</summary>
+    private void PutRaysAway()
+    {
+        RenderingServer.GlobalShaderParameterSet(RayLight.SizeName, default(Vector4));
+        LeaveRayPictures();
+        (m_RayLightPicture.TextureRdRid, m_RayMirrorPicture.TextureRdRid) = (default, default);
+        (m_RaySize, m_RayMap) = (default, null);
+        m_Rays.Rest();
+    }
+
+    /// <summary>The last pictures may still be read for a moment.</summary>
+    private void LeaveRayPictures()
     {
         foreach (Rid old in (Rid[])[m_Rays.Results.Light, m_Rays.Results.Mirror])
         {
@@ -265,7 +263,11 @@ public sealed partial class WorldView
                 m_OldRayPictures.Add((old, 3));
             }
         }
+    }
 
+    private void ReplaceRayPictures(Vector2I size)
+    {
+        LeaveRayPictures();
         m_RaySize = size;
         m_Rays.Restart();
         m_Rays.Results = (m_Rays.CreateResult(size), m_Rays.CreateResult(size));
@@ -284,14 +286,14 @@ public sealed partial class WorldView
             GetTree().NodeAdded -= Meet;
         }
 
-        if (m_RaySize == default)
+        if (m_RaySize != default)
         {
-            return;
+            RenderingServer.GlobalShaderParameterSet(RayLight.SizeName, default(Vector4));
+            (m_RayLightPicture.TextureRdRid, m_RayMirrorPicture.TextureRdRid) = (default, default);
+            m_OldRayPictures.AddRange([(light, 0), (mirror, 0)]);
         }
 
-        RenderingServer.GlobalShaderParameterSet(RayLight.SizeName, default(Vector4));
-        (m_RayLightPicture.TextureRdRid, m_RayMirrorPicture.TextureRdRid) = (default, default);
-        foreach (Rid old in (Rid[])[light, mirror, .. m_OldRayPictures.Select(old => old.Picture)])
+        foreach ((Rid old, _) in m_OldRayPictures)
         {
             RenderingServer.GetRenderingDevice().FreeRid(old);
         }

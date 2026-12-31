@@ -24,6 +24,11 @@ public static class Foliage
         render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_lambert, specular_schlick_ggx{0};
 
         {1}
+        #ifndef WEEDS
+        // See RayLight
+        #define CROWDED 1.0
+        #endif
+
         """ + Wind.Code + """
 
         #ifdef PICTURE
