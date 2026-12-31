@@ -163,6 +163,7 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
 
     /// <summary>The bricks inside of every wall, whether a hole or missing plaster shows them.</summary>
     private const string Bricks = "base:brick";
+    private const float FinePartMeters = 32;
 
     /// <summary>Colors of single bricks of the wall, so that loose ones look as if they came out of it. The first one who asks reads the picture, better not the main thread.</summary>
     public Lazy<Color[]> BrickTones(GameMap map)
@@ -374,6 +375,21 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
 
         model.Transform = new Transform3D(new Basis(Vector3.Up, detail.Yaw) * new Basis(Vector3.Right, detail.Lean) * Basis.FromScale(new Vector3(detail.Stretch, 1, 1) * detail.Scale), WorldView.ToGodot(detail.Position));
         return model;
+    }
+
+    /// <summary>Parts of the map that stand many times are details. Where their materials have names of the map, they look like the map.</summary>
+    public void UseMapMaterials(Node3D detail, GameMap map, float wet)
+    {
+        foreach ((MeshInstance3D mesh, int index, string name, _) in SurfacesIn(detail))
+        {
+            string look = map.LookOf(name);
+            if (name.Contains(':') && content.Materials.ContainsKey(look))
+            {
+                mesh.SetSurfaceOverrideMaterial(index, Wall(look, wet));
+                // Bolts and dials nobody sees from there. The body of the machine belongs to the map and stays.
+                mesh.VisibilityRangeEnd = FinePartMeters;
+            }
+        }
     }
 
     /// <summary>A copy of one part of a model. The part is kept by itself, so that a hundred small things do not copy the whole model a hundred times.</summary>
@@ -853,7 +869,11 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
             {
                 mesh.Mesh = keepsShapes ? BoardGrain.Add(mesh.Mesh) : mesh.Mesh;
                 mesh.Mesh = bends ? SheetMetal.Refine(mesh.Mesh) : mesh.Mesh;
-                AddDistantShapes(mesh.Mesh);
+                // Parts of a map that wear its materials disappear before a simpler shape would pay off, and dials have to stay round.
+                if (mesh.Mesh.GetSurfaceCount() == 0 || mesh.Mesh.GetSurfaceMaterial(0) is not Material first || !content.Materials.ContainsKey(first.ResourceName))
+                {
+                    AddDistantShapes(mesh.Mesh);
+                }
             }
 
             shapes.Add(mesh.Mesh);

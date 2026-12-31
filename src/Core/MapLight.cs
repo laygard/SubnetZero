@@ -105,6 +105,9 @@ public sealed record MapLight
     /// </summary>
     public bool Indoors { get; init; }
 
+    /// <summary>True if all lamps turn red and a siren sounds as soon as a charge ticks.</summary>
+    public bool RedAlert { get; init; }
+
     /// <summary>What comes from the sky unless the host wants something else.</summary>
     [JsonConverter(typeof(JsonStringEnumConverter<Weather>))]
     public Weather Weather { get; init; }

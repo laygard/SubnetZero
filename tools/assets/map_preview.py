@@ -157,7 +157,7 @@ def lamps(folder, name):
     for number, lamp in enumerate(places):
         x, y, z = lamp["position"]
         light = bpy.data.objects.new(f"lamp {number}", bpy.data.lights.new(f"lamp {number}", "POINT"))
-        light.location, light.data.energy, light.data.color, light.data.shadow_soft_size = (x, -z, y), 60, (1, 0.82, 0.58), 0.12
+        light.location, light.data.energy, light.data.color, light.data.shadow_soft_size = (x, -z, y), 60 * lamp.get("energy", 1), [(int(lamp.get("color", "#ffdcae")[i:i + 2], 16) / 255) ** 2.2 for i in (1, 3, 5)], 0.12
         bpy.context.scene.collection.objects.link(light)
 
 

@@ -40,3 +40,15 @@ Alles steht unter **Optionen → Grafik**. Auf „Hoch“ und „Ultra“ ist es
 | 20 | Durch die Räume von Güterhof, Kraftwerk und Borgo gehen | Möbel und Heizkörper stehen richtig, nichts steckt in der Wand, nichts versperrt den Weg |
 | 21 | Auf dem Freibad und dem Fischerdorf auf die Hügel schauen, auf „Hoch“ und „Ultra“ | Wälder, Hecken und Wiesen stehen auf dem Boden, und die Bildrate bleibt wie in 0.18.0 |
 | 22 | Ein Turnier zu Ende spielen | Die Tabelle steht in der Reihenfolge des Turnierbaums |
+
+## Drei neue Maps
+
+| Nr. | Schritt | Erwartet |
+|:---:|---|---|
+| 23 | U-Boot im Taktik-Modus: eine Ladung legen | Rotes Blinklicht und Sirene laufen, bis die Runde vorbei ist |
+| 24 | Im U-Boot einen roten Alarmknopf drücken, dann noch einmal | Der Alarm geht für alle an und wieder aus |
+| 25 | Im U-Boot den Dauer-Alarm als Regel einschalten | Es gibt nur rote Notbeleuchtung, und der Alarm hört nicht auf |
+| 26 | Durch die Kriechgänge des U-Boots gehen, auch mit Bots | Man passt nur geduckt durch, kein Bot bleibt hängen |
+| 27 | Im Skigebiet draußen laufen, mit „Trocken“ und mit „Gewitter“ | Es schneit leicht, bei Gewitter stark und ohne Blitze. Die Schritte klingen nach Schnee |
+| 28 | In der Flugzeughalle in die Kabine und auf die Tragfläche gehen | Man kommt überall hin, sieht durch die Fenster, und nichts versperrt den Weg |
+| 29 | Auf allen drei Maps mit „Alles auf Maximum“ und FSR spielen | Die Bildrate ist etwa so gut wie auf dem Kraftwerk |

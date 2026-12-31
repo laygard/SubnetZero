@@ -62,6 +62,9 @@ public sealed partial class GameSession : Node3D
     private float m_AnimalRoom;
     private float m_AnimalTilt;
     private readonly WaterSounds m_WaterSounds = new();
+
+    /// <summary>Name that the tactical mode gives the time in which a charge ticks.</summary>
+    private const string ChargePhase = "planted";
     private readonly Camera3D m_Camera = new() { Fov = 62, Near = 0.03f };
     private readonly ViewModel m_ViewModel = new();
     private readonly LooseParts m_Loose;
@@ -650,6 +653,9 @@ public sealed partial class GameSession : Node3D
     {
         PlayerState state = m_Client.State;
         m_World.ShowFlood(state.WaterLevel, m_Client.Water, (GetViewport().GetCamera3D() ?? m_Camera).GlobalPosition, delta);
+        bool alert = m_Client.Alarm && m_Client.Map.Light.RedAlert;
+        m_World.ShowAlert(alert, delta, m_Client.AlarmAlways);
+        m_WaterSounds.SoundAlert(m_Assets!, alert, m_Client.AlarmAlways);
         m_WaterSounds.Update(m_Assets!, state, m_Client.Alive, m_World.IsUnderWater, m_Client.Own.Air, m_Client.Water, delta);
     }
 

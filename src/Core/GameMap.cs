@@ -299,6 +299,12 @@ public sealed class GameMap
     /// <summary>Heights of the storeys from low to high, for a plan of each one. Empty on maps that lie mostly on one level.</summary>
     public IReadOnlyList<float> Floors { get; private init; } = [];
 
+    /// <summary>There are ways through which one only gets crouching, and bots use them. Costs time while loading, therefore only where a map says so.</summary>
+    public bool HasCrawlways { get; private init; }
+
+    /// <summary>Buttons that switch the red alarm on and off, for maps with <see cref="MapLight.RedAlert"/>.</summary>
+    public IReadOnlyList<Vector3> AlarmButtons { get; private init; } = [];
+
     /// <summary>The storey somebody at this height is on, or null if the map has only one plan.</summary>
     public float? FloorAt(float height)
     {
@@ -449,6 +455,8 @@ public sealed class GameMap
             Things = Counted(id, [.. ReadThings(id, document.RootElement, boxes), .. FindFences(details)]),
             Scenery = ReadThings(document.RootElement, "scenery"),
             Floors = document.RootElement.TryGetProperty("floors", out JsonElement floors) ? [.. floors.EnumerateArray().Select(floor => floor.GetSingle()).Order()] : [],
+            AlarmButtons = document.RootElement.TryGetProperty("alarmButtons", out JsonElement buttons) ? [.. buttons.EnumerateArray().Select(ReadVector)] : [],
+            HasCrawlways = document.RootElement.TryGetProperty("crawlways", out JsonElement crawlways) && crawlways.GetBoolean(),
         };
     }
 
@@ -691,7 +699,7 @@ public sealed class GameMap
     {
         (Id, Boxes, Spawns, Zones, Decor, Model, NameKey, Light) = (original.Id, boxes, original.Spawns, original.Zones, original.Decor, original.Model, original.NameKey, original.Light);
         (EdgeMin, EdgeMax, Fixtures, Breaches) = (original.EdgeMin, original.EdgeMax, original.Fixtures, original.Breaches);
-        (Water, Floors, Scenery, Pools) = (original.Water, original.Floors, original.Scenery, original.Pools);
+        (Water, Floors, Scenery, Pools, HasCrawlways, AlarmButtons) = (original.Water, original.Floors, original.Scenery, original.Pools, original.HasCrawlways, original.AlarmButtons);
         (Looks, Overlays, Details, Lawn, Forest) = (original.Looks, original.Overlays, original.Details, original.Lawn, original.Forest);
         (m_Original, Stages, m_Panes, m_Outskirts) = (original, stages, original.m_Panes, original.m_Outskirts);
         (Things, Places) = (original.Things, places);
@@ -701,7 +709,7 @@ public sealed class GameMap
     /// <param name="find">Boards and density of a material.</param>
     public GameMap WithMaterials(Func<string, (float Boards, float Density)> find) =>
         new(Id, [.. Boxes.Select(box => box.Build == BoxBuild.Wall && find(box.Material) is (float boards, float density) ? box with { Boards = boards, Density = density } : box)],
-            Spawns, Zones, Decor, Model, NameKey, Light, Water) { Fixtures = Fixtures, Looks = Looks, Overlays = Overlays, Details = Details, Lawn = Lawn, Forest = Forest, Floors = Floors, Breaches = Breaches, Scenery = Scenery, Pools = Pools, Things = Things };
+            Spawns, Zones, Decor, Model, NameKey, Light, Water) { Fixtures = Fixtures, Looks = Looks, Overlays = Overlays, Details = Details, Lawn = Lawn, Forest = Forest, Floors = Floors, Breaches = Breaches, Scenery = Scenery, Pools = Pools, HasCrawlways = HasCrawlways, AlarmButtons = AlarmButtons, Things = Things };
 
     /// <summary>
     /// Decoration with solid parts becomes a piece of the map: it moves to the fixtures, its parts to the boxes and its panes
@@ -758,7 +766,7 @@ public sealed class GameMap
             throw new InvalidDataException($"Map '{Id}' has too much decoration together with the windows of its vehicles. {DecorField.MaxPieces} pieces are possible.");
         }
 
-        return new GameMap(Id, boxes, Spawns, Zones, [.. decor, .. panes], Model, NameKey, Light, Water) { Fixtures = fixtures, Looks = Looks, Overlays = Overlays, Details = Details, Lawn = Lawn, Forest = Forest, Floors = Floors, Breaches = Breaches, Scenery = Scenery, Pools = Pools, Things = Counted(Id, things) };
+        return new GameMap(Id, boxes, Spawns, Zones, [.. decor, .. panes], Model, NameKey, Light, Water) { Fixtures = fixtures, Looks = Looks, Overlays = Overlays, Details = Details, Lawn = Lawn, Forest = Forest, Floors = Floors, Breaches = Breaches, Scenery = Scenery, Pools = Pools, HasCrawlways = HasCrawlways, AlarmButtons = AlarmButtons, Things = Counted(Id, things) };
     }
 
     /// <summary>One byte travels over the network for each of them.</summary>

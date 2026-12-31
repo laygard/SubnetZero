@@ -155,7 +155,7 @@ public sealed partial class Main
 
         items.Add(new MenuItem(Loca.Text(rules.Count > 0 ? "host.rules_changed" : "host.rules", rules.Count), ShowRules) { Help = HelpOf("host.rules") });
         items.Add(Heading(Loca.Text("create.group_map", mapName)));
-        items.AddRange(CommonRuleItems(id => id == "time_of_day" || (id == "water" && map.Water is not null)));
+        items.AddRange(CommonRuleItems(id => id == "time_of_day" || (id == "water" && map.Water is not null) || (id == "permanent_alarm" && map.Light.RedAlert)));
         items.Add(Heading(Loca.Text("create.group_players")));
         if (mode.Bots)
         {

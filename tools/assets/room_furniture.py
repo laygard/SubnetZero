@@ -1314,3 +1314,7 @@ ROOMS = {
     "flugzeughalle": [hangar_cabin(), hangar_workshop(), hangar_paint_shop(), hangar_store(), hangar_hall()],
     "freibad": [changing_rooms(), pump_house(), kiosk()],
 }
+
+import uboot_rooms  # noqa: E402  (uses what stands above)
+
+ROOMS["uboot"] = uboot_rooms.submarine()

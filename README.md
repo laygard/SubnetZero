@@ -39,11 +39,11 @@ The game is not signed, so Windows warns at the first start: **More info**, then
 
 Up to 32 players, including bots. They fill empty places in tactical, deathmatch, gun game, king of the hill, capture the flag and infection. The host can change everything, from the starting money to gravity, or pick a preset such as "Low Gravity", "Night" or "Funny hits", where every hit does something: the victim grows huge, slides as if on ice or talks like a chicken. After a death the kill cam shows how it happened.
 
-## Eleven maps, all our own
+## Fourteen maps, all our own
 
 <img src="docs/bilder/maps-en.jpg" alt="Borgo, Freight yard, Water Tower, Wadi, Fishing village, Caravanserai, Lido, Power plant, Arena and Switch" width="100%">
 
-In **Switch** you fight as a tiny figure inside of an open network switch, between chips and capacitors. **Wadi** is a white desert town at a dry river, with two sites for tactical. **Borgo** is an Italian hill town with a church square, a cellar and a palace yard, **Freight yard** a depot between railway tracks with a signal box and a loading platform. In the **Water Tower** the water rises: stay below and you have to dive. Every map also exists at night. The small test hall is map number eleven.
+In **Switch** you fight as a tiny figure inside of an open network switch, between chips and capacitors. **Wadi** is a white desert town at a dry river, with two sites for tactical. **Borgo** is an Italian hill town with a church square, a cellar and a palace yard, **Freight yard** a depot between railway tracks with a signal box and a loading platform. In the **Water Tower** the water rises: stay below and you have to dive. In the **Submarine** you fight on three decks and in crawlways while the alarm howls, the **Ski resort** has a mountain hotel with pistes and a warm outdoor bath, and in the **Aircraft hangar** a half-built airliner can be entered. Every map also exists at night. The small test hall is map number fourteen.
 
 Chairs, crates and gas bottles break, windows shatter, and the pool splashes. If the way through the door is too long, blast a way through the wall in many places. In prop hunt one of the boxes may be the person next to you. Parked cars give cover, but only behind the engine and the wheels: sheet metal stops nothing. And the fishing village has chickens that want nothing to do with your war.
 

@@ -44,6 +44,7 @@ public sealed partial class WorldView
     {
         LightColor = new Color(0.78f, 0.87f, 1), LightSpecular = 0, LightVolumetricFogEnergy = 0, LightBakeMode = Light3D.BakeMode.Disabled, ShadowEnabled = false, Visible = false, SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly,
     };
+    private const float NightAmbient = 1.8f;
     private bool m_IsNight;
     private GraphicsChoice m_Graphics = new(1);
 
@@ -101,7 +102,7 @@ public sealed partial class WorldView
         m_Environment.AmbientLightSkyContribution = 0.1f;
         m_Environment.AmbientLightColor = new Color(0.56f, 0.65f, 0.85f);
         // The colors of the maps are darker in even light than in the sun. Less contrast keeps players visible in the shade.
-        m_Environment.AmbientLightEnergy = night.Ambient * 1.8f;
+        m_Environment.AmbientLightEnergy = night.Ambient * NightAmbient;
         m_Environment.AdjustmentContrast = 1;
         m_Environment.SsaoIntensity = NightCorners;
         m_Environment.FogLightColor = haze;

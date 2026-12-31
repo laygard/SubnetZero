@@ -44,7 +44,7 @@ def furnish(folder, name, kinds):
     def is_ours(what, position):
         return any(inside(area, position) for area in areas) or any(what == kind and all(abs(a - b) < reach for a, b, reach in zip(position, there, (0.02, 0.15, 0.02))) for kind, there in ours)
 
-    details = [thing for thing in data.get("details", []) if not is_ours(thing["model"], thing["position"])]
+    details = [thing for thing in data.get("details", []) if thing["model"].endswith("_machines.glb") or not is_ours(thing["model"], thing["position"])]
     old = [thing for thing in data["decor"] if not is_ours(thing["type"].removeprefix("base:"), thing["position"])]
     placer = Placer(data, kinds, name)
     placer.pieces = [(thing["type"].removeprefix("base:"), tuple(thing["position"]), thing.get("yaw", 0)) for thing in old]

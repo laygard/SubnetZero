@@ -130,18 +130,27 @@ public sealed partial class WorldView
         if (share != before)
         {
             m_SoftShares[index] = share;
-            OmniLight3D lamp = m_RoomLamps[index];
             float left = 1 - (PointLoss * share);
-            lamp.LightEnergy = m_LampEnergies[index] * left;
             // Glossy ceilings only shine because of it, the area looks away from them.
-            lamp.LightSpecular = LampSpecular / left;
+            m_RoomLamps[index].LightSpecular = LampSpecular / left;
             // The light that walls throw back stays the same.
-            lamp.LightIndirectEnergy = 1 / left;
-            area.LightEnergy = m_LampEnergies[index] * AreaShare * share;
+            m_RoomLamps[index].LightIndirectEnergy = 1 / left;
             area.Visible = share > 0;
+            ShareLampLight(index);
         }
 
         return wanted || share > 0;
+    }
+
+    /// <summary>Divides the energy of a lamp between its point and its area.</summary>
+    private void ShareLampLight(int index)
+    {
+        float share = m_SoftShares[index];
+        m_RoomLamps[index].LightEnergy = m_LampEnergies[index] * (1 - (PointLoss * share));
+        if (m_SoftLamps[index] is AreaLight3D area)
+        {
+            area.LightEnergy = m_LampEnergies[index] * AreaShare * share;
+        }
     }
 
     /// <summary>The nearest windows let the day in.</summary>

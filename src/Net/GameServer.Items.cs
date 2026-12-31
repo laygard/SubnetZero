@@ -32,6 +32,7 @@ public sealed partial class GameServer
         // A new round. What was seen in the old one must not come back.
         ForgetKills();
         ResetWater();
+        SetAlarm(false);
         m_Drops.Clear();
         m_Grenades.Clear();
         m_Smokes.Clear();
@@ -318,6 +319,11 @@ public sealed partial class GameServer
 
         m_Scripts.Raise(held ? "UsePressed" : "UseReleased", ("player", session));
         if (!held)
+        {
+            return;
+        }
+
+        if (PressAlarm(session))
         {
             return;
         }

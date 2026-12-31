@@ -3,6 +3,7 @@
 Usage: python textures.py <output folder>
 Writes <name>_albedo.jpg, <name>_normal.jpg and <name>_orm.jpg (occlusion, roughness, metal), all seamless.
 """
+import math
 import os
 import sys
 
@@ -458,6 +459,24 @@ def ballast(folder):
     save(folder, "ballast", base, height + 0.012 * fine, 0.93 - 0.05 * tone, depth=0.055, meters=2.0)
 
 
+def tread(folder):
+    """Steel plate with raised grains in both directions, as on the decks of ships."""
+    meters, count = 1.2, 40
+    x, y = np.meshgrid((np.arange(SIZE) + 0.5) / SIZE * count, (np.arange(SIZE) + 0.5) / SIZE * count)
+    column, row = np.floor(x), np.floor(y)
+    # Every other grain is turned by a quarter.
+    turn = np.where((column + row) % 2 == 0, 1, -1) * math.pi / 4
+    dx, dy = x - column - 0.5, y - row - 0.5
+    along, across = dx * np.cos(turn) + dy * np.sin(turn), -dx * np.sin(turn) + dy * np.cos(turn)
+    grain = smoothstep(1.0, 0.45, np.sqrt((along / 0.47) ** 2 + (across / 0.17) ** 2))
+    soft, fine = noise(911, 1.4, 1, 24), noise(912, 0.6, 20)
+    worn = smoothstep(0.35, 0.8, soft)
+    base = np.array((0.62, 0.63, 0.64)) * (0.86 + 0.1 * soft + 0.05 * fine)[..., None]
+    base = mix(base, np.array((0.84, 0.85, 0.86)) * np.ones_like(base), (grain * (0.35 + 0.12 * worn))[..., None])
+    base = mix(base, np.array((0.42, 0.41, 0.4)) * np.ones_like(base), ((1 - grain) * (0.3 - 0.1 * worn))[..., None])
+    save(folder, "tread", base, grain * 0.9 + 0.1 * soft, 0.5 - 0.06 * grain + 0.06 * (1 - worn), 0.3, depth=0.0022, meters=meters)
+
+
 def rubble(folder):
     """Masonry of field stones in rough layers with light, partly washed out mortar. Two and a half meters."""
     random = np.random.default_rng(201)
@@ -612,6 +631,7 @@ if __name__ == "__main__":
     setts(target)
     ballast(target)
     rubble(target)
+    tread(target)
     tiles(target)
     grass(target)
     roof_tiles(target)

@@ -66,6 +66,9 @@ class Plan:
         self.pictures, self.materials = [], {}
         # Heights of the storeys, for a radar that shows one at a time
         self.floors = None
+        self.crawlways = False
+        # Middle of every button for the red alarm
+        self.alarm_buttons = []
         # Rising water, see docs/MODS.md
         self.water = None
 
@@ -292,6 +295,10 @@ class Plan:
         parts = [f'  "id": "base:{self.name}"', f'  "nameKey": "map.{self.name}"', f'  "model": "assets/maps/{self.name}.glb"']
         if self.floors:
             parts.append(f'  "floors": {json.dumps(self.floors)}')
+        if self.crawlways:
+            parts.append('  "crawlways": true')
+        if self.alarm_buttons:
+            parts.append(f'  "alarmButtons": {json.dumps(self.alarm_buttons)}')
         if self.water:
             parts.append(f'  "water": {json.dumps(self.water)}')
         for key, rows in (("boxes", boxes), ("spawns", spawns), ("zones", zones)):

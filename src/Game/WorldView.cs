@@ -197,6 +197,7 @@ public sealed partial class WorldView : Node3D
         m_Glass = null;
         ClearField();
         m_Swinging.Clear();
+        ForgetAlert();
         m_Map.QueueFree();
         m_Map = new Node3D();
         (m_MapModel, m_NightThings) = (model, null);
@@ -339,6 +340,7 @@ public sealed partial class WorldView : Node3D
             // The same at every quality, a plant must not hide anybody for some players only.
             if (assets.Detail(map.Details[i]) is Node3D detail)
             {
+                assets.UseMapMaterials(detail, map, map.Light.Wet);
                 m_Map.AddChild(detail);
                 m_Swinging.Add(detail, map.Details[i]);
                 things.Take(i, detail);

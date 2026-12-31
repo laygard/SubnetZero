@@ -299,7 +299,7 @@ internal static class DecorTests
         ModContent content = TestMatch.BaseContent;
         // Maps with furnished rooms hold more
         foreach ((string id, int least, int most) in ((string, int, int)[])[("base:arena", 80, 150), ("base:testhall", 8, 40), ("base:power_plant", 150, 360),
-                     ("base:freibad", 130, 360), ("base:karawanserei", 130, 360), ("base:fischerdorf", 130, 360), ("base:switch", 130, 220), ("base:wadi", 130, 360), ("base:pegelturm", 130, 360), ("base:borgo", 130, 360), ("base:freight_yard", 130, 360), ("base:skigebiet", 130, 360), ("base:flugzeughalle", 130, 360)])
+                     ("base:freibad", 130, 360), ("base:karawanserei", 130, 360), ("base:fischerdorf", 130, 360), ("base:switch", 130, 220), ("base:wadi", 130, 360), ("base:pegelturm", 130, 360), ("base:borgo", 130, 360), ("base:freight_yard", 130, 360), ("base:skigebiet", 130, 360), ("base:flugzeughalle", 130, 360), ("base:uboot", 130, 360)])
         {
             GameMap map = content.Maps[id];
             int loose = map.LooseDecor.Count();

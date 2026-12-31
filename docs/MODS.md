@@ -263,6 +263,10 @@ Mit `armor` schützt sie. Ohne ist es ein einfacher Gegenstand, den Skripte mit 
 
 **Mehrere Stockwerke:** Das Radar zeigt sonst überall den tiefsten Boden. Liegen ganze Stockwerke übereinander, stehen ihre Höhen in `floors`, zum Beispiel `"floors": [0, 5, 10]`. Dann zeigt es immer das Stockwerk, auf dem man gerade ist.
 
+**Kriechgänge:** Gänge unter 1,8 m Höhe gehen nur geduckt (mindestens 1,35 m hoch, 1,2 m breit). Mit `"crawlways": true` benutzen auch Bots sie.
+
+**Alarm:** Auf Maps mit `redAlert` im Licht blinken die Lampen rot, und eine Hupe läuft, solange die Ladung tickt. `"alarmButtons": [[35.3, 4.5, 3.4]]` nennt die Mitte jedes Knopfes an der Wand, mit dem man den Alarm für alle an- und ausschaltet. Den Knopf selbst zeigt das Modell der Map. Mit der Regel `permanent_alarm` läuft der Alarm auf solchen Maps das ganze Match, nur ein Teil der Lampen bleibt als rote Notbeleuchtung an, und die Knöpfe schalten nichts ab.
+
 **Steigendes Wasser** steht in `water`. Es bedeckt immer die ganze Map, es zählt also nur die Höhe:
 
 ```json
@@ -349,6 +353,7 @@ Ziegel (`brick`) brechen entlang der Fugen: eine Reihe ist 7 cm hoch, ein Ziegel
 | `fires` | Bis zu 8 Feuer, die immer brennen, etwa im Kamin: `{ "position": [4, 2.5, 7], "radius": 0.3 }`. Sie knistern, tun aber niemandem weh. Ihr Licht kommt aus einem Eintrag in `lamps` an derselben Stelle |
 | `sounds` | Bis zu 8 Geräusche, die immer an einer Stelle zu hören sind, etwa eine Maschine: `{ "file": "base:assets/sounds/lift.ogg", "position": [3, 5, 2], "range": 18, "volume": 0.5 }`. `range` ist die Entfernung in Metern, ab der nichts mehr zu hören ist. Die Aufnahme muss ohne Sprung an ihren eigenen Anfang passen |
 | `indoors` | `true` für eine Map, die fast ganz in einem Gebäude liegt. Dann gibt es auch bei hoher Grafik kein zurückgeworfenes Sonnenlicht, das drinnen nur dunkler macht, und alle sehen gleich viel |
+| `redAlert` | `true` für eine Map, deren Lampen rot werden, sobald eine Ladung tickt (Phase `planted` im Taktik-Modus). Dazu läuft die ganze Zeit der Alarm aus einem U-Boot. Das Glas der Lampen färbt sich mit, wenn sein Material mit `lamp_` anfängt |
 | `isNight` | `true` für eine Map, die von sich aus bei Nacht spielt |
 | `night` | Aussehen bei Nacht, siehe unten |
 
@@ -386,7 +391,7 @@ Mit `night` innerhalb von `light` passt man das an. Alle Angaben sind freiwillig
 
 Das Kraftwerk hat ein eigenes Skript, `tools/assets/power_plant.py`. Es zeigt, wie man ein Modell von Hand ausbaut, und prüft dabei, ob es zu den Quadern passt. Schilder und Markierungen zeichnet `tools/assets/decals.py`. `tools/assets/map_preview.py` macht Bilder einer Map ohne das Spiel.
 
-Freibad, Karawanserei, Fischerdorf, Wadi, Pegelturm, Borgo, Güterhof, Skigebiet, Flugzeughalle, Switch und Arena entstehen ganz aus einem Skript (`tools/assets/freibad.py`, `karawanserei.py`, `fischerdorf.py`, `wadi.py` mit `wadi_parts.py`, `pegelturm.py`, `borgo.py`, `freight_yard.py`, `skigebiet.py` und `flugzeughalle.py` mit ihren Dateien `_parts.py` und `_look.py`, `switch.py`, `arena.py`). Dabei beschreibt `map_plan.py` Kollision und Aussehen in einem Schritt, zum Beispiel `plan.wall(…)` mit Türen oder `plan.stairs(…)`, und berechnet Laufwege und Zeiten zu den Zielen. Mit `--plan bild.png` bekommt man in wenigen Sekunden einen Grundriss. Ränder, über die man hinwegsieht (Zäune, eingestürzte Mauern, Seile), und alles, was dahinter steht, kommen aus `map_edges.py`, Schäden wie Risse, Einschusslöcher und Rost aus `scars.py`. `edges.drop_unseen(plan)` lässt weg, was niemand sehen kann.
+Freibad, Karawanserei, Fischerdorf, Wadi, Pegelturm, Borgo, Güterhof, Skigebiet, Flugzeughalle, U-Boot, Switch und Arena entstehen ganz aus einem Skript (`tools/assets/freibad.py`, `karawanserei.py`, `fischerdorf.py`, `wadi.py` mit `wadi_parts.py`, `pegelturm.py`, `borgo.py`, `freight_yard.py`, `skigebiet.py`, `flugzeughalle.py` und `uboot.py` mit ihren Dateien `_parts.py` und `_look.py`, `switch.py`, `arena.py`). Dabei beschreibt `map_plan.py` Kollision und Aussehen in einem Schritt, zum Beispiel `plan.wall(…)` mit Türen oder `plan.stairs(…)`, und berechnet Laufwege und Zeiten zu den Zielen. Mit `--plan bild.png` bekommt man in wenigen Sekunden einen Grundriss. Ränder, über die man hinwegsieht (Zäune, eingestürzte Mauern, Seile), und alles, was dahinter steht, kommen aus `map_edges.py`, Schäden wie Risse, Einschusslöcher und Rost aus `scars.py`. `edges.drop_unseen(plan)` lässt weg, was niemand sehen kann.
 
 Den letzten Schliff gibt allen großen Maps `map_finish.py`: feinere Netze, leicht unebene Linien, abgeplatzte Kanten, Schmutz, Sandwehen und Unkraut an den Wandfüßen, eine Landschaft ohne Kachelmuster und weiches Licht in den Ecken. Die Zahl hinter dem Ordner ist die Qualität dieses Lichts, mit `0` ist ein Versuch schnell fertig. Eine große Map sollte unter 450.000 Dreiecken und 18 MB bleiben. `check_backs.py` sucht Flächen, die man nur von hinten sieht: Das Spiel zeichnet sie nicht, dort wäre ein Loch. `check_slits.py` sucht schmale Spalte zwischen zwei Teilen, durch die der Himmel scheint. Bei offenen Fensterläden meldet es auch die Lücken zwischen den Lamellen, die sind gewollt.
 
@@ -855,7 +860,7 @@ Fertige Regelsätze liegen in `presets/`:
 { "id": "meine_mod:schnell", "nameKey": "preset.schnell", "mode": "base:tactical", "rules": { "win_rounds": 3 }, "bannedWeapons": [] }
 ```
 
-Ohne `mode` passt eine Voreinstellung zu allen Modi. `rules` nimmt die Einstellungen des Modus und die allgemeinen: `max_health`, `respawn_time`, `spawn_protection`, `friendly_fire`, `balance_teams`, `fall_damage`, `time_of_day`, `weather`, `speed`, `gravity`, `jump`, `kill_cam` (0 aus, 1 wie der Modus es will, 2 immer), `kill_cam_time`, `mod_speed` und `mod_wait`.
+Ohne `mode` passt eine Voreinstellung zu allen Modi. `rules` nimmt die Einstellungen des Modus und die allgemeinen: `max_health`, `respawn_time`, `spawn_protection`, `friendly_fire`, `balance_teams`, `fall_damage`, `time_of_day`, `permanent_alarm`, `weather`, `speed`, `gravity`, `jump`, `kill_cam` (0 aus, 1 wie der Modus es will, 2 immer), `kill_cam_time`, `mod_speed` und `mod_wait`.
 
 ### Geheimnisse
 
