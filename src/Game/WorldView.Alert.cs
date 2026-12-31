@@ -57,9 +57,17 @@ public sealed partial class WorldView
         float swell = Mathf.Lerp(1, Mathf.Lerp(AlertDark, AlertBright, wave), m_Alert);
         for (int i = 0; i < m_RoomLamps.Count; i++)
         {
-            m_RoomLamps[i].LightColor = Color.FromHtml(m_GameMap.Light.Lamps[i].Color).Lerp(m_AlertColor, m_Alert);
+            Color color = Color.FromHtml(m_GameMap.Light.Lamps[i].Color).Lerp(m_AlertColor, m_Alert);
+            m_RoomLamps[i].LightColor = color;
+            // With soft lamps the near ones shine from their whole tube.
+            if (m_SoftLamps[i] is AreaLight3D area)
+            {
+                area.LightColor = color;
+            }
+
             float left = m_EmergencyLamps.Contains(i) ? Mathf.Lerp(EmergencyDark, EmergencyBright, wave) : EmergencyRest;
-            m_RoomLamps[i].LightEnergy = m_GameMap.Light.Lamps[i].Energy * Mathf.Lerp(swell, left, m_Emergency * m_Alert);
+            m_LampEnergies[i] = m_GameMap.Light.Lamps[i].Energy * Mathf.Lerp(swell, left, m_Emergency * m_Alert);
+            ShareLampLight(i);
         }
 
         m_Environment!.AmbientLightEnergy = CalmAmbient * Mathf.Lerp(1, EmergencyAmbient, m_Emergency * m_Alert);

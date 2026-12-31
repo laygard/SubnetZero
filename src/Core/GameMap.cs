@@ -27,10 +27,11 @@ public enum BoxBuild : byte
 /// <param name="Build">Anything but <see cref="BoxBuild.Wall"/> belongs to a vehicle or something like it.</param>
 /// <param name="Boards">Thickness of the boards around a hollow wall, such as a wooden crate, or 0 if it is solid.</param>
 /// <param name="Density">Meters of an ordinary wall that one meter of it counts for.</param>
-public sealed record MapBox(Aabb Bounds, string Material, bool Visible, BoxBuild Build = BoxBuild.Wall, float Boards = 0, float Density = 1)
+/// <param name="ShellShare">Less than 1 for a piece of something that lies askew, see <see cref="MapThing.AddBoxes"/>.</param>
+public sealed record MapBox(Aabb Bounds, string Material, bool Visible, BoxBuild Build = BoxBuild.Wall, float Boards = 0, float Density = 1, float ShellShare = 1)
 {
     /// <summary>Meters of a wall that one side of a hollow part counts for, or 0.</summary>
-    public float Shell => Build switch
+    public float Shell => ShellShare * Build switch
     {
         BoxBuild.Sheet => 0.035f,
         BoxBuild.Glass => 0.012f,
@@ -60,7 +61,11 @@ public sealed record MapOverlay(string Look, Vector3 Position, Vector2 Size, flo
 /// do not know of it. Everybody sees it, at every quality.
 /// </summary>
 /// <param name="Part">Name of one part of the model, or empty for the whole model.</param>
-public sealed record MapDetail(string Model, string Part, Vector3 Position, float Yaw, float Scale, float Lean = 0, float Stretch = 1);
+public sealed record MapDetail(string Model, string Part, Vector3 Position, float Yaw, float Scale, float Lean = 0, float Stretch = 1)
+{
+    /// <summary>It leans first and is turned afterwards.</summary>
+    public Quaternion Turn => Quaternion.CreateFromAxisAngle(Vector3.UnitY, Yaw) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, Lean);
+}
 
 /// <summary>Blades of grass that grow out of the ground of a map. Only for the eyes, everybody sees them at the same height.</summary>
 /// <param name="Picture">Where grass grows, how high and in which color, written by tools/assets/lawn.py.</param>
@@ -77,7 +82,7 @@ public sealed record MapLawn(string Picture, string Look, float Reach)
 public sealed record MapForest(string Look, IReadOnlyList<MapTree> Trees)
 {
     /// <summary>So many fit on a map.</summary>
-    public const int Most = 2000;
+    public const int Most = 6000;
 }
 
 /// <param name="Position">Where the trunk leaves the ground.</param>
@@ -94,6 +99,7 @@ public readonly record struct MapTree(Vector3 Position, float Size, int Kind, fl
 public sealed class GameMap
 {
     public const int MaxOverlays = 64;
+    public const int MaxThings = 255;
 
     public const int MaxDetails = 600;
 
@@ -248,7 +254,13 @@ public sealed class GameMap
     /// <summary>One for each of <see cref="Breaches"/>, or empty if everything is whole.</summary>
     public IReadOnlyList<byte> Stages { get; private init; } = [];
 
-    /// <summary>The same map before anything was blown open. Two states of a match have the same one.</summary>
+    /// <summary>Crates, vehicles, parasols and fences that explosions push around.</summary>
+    public IReadOnlyList<MapThing> Things { get; private init; } = [];
+
+    /// <summary>Where they are, one for each of <see cref="Things"/>, or empty if all of them are at home.</summary>
+    public IReadOnlyList<ThingPlace> Places { get; private init; } = [];
+
+    /// <summary>The same map before anything was blown open or pushed away. Two states of a match have the same one.</summary>
     public GameMap Original => m_Original ?? this;
 
     private readonly GameMap? m_Original;
@@ -440,6 +452,7 @@ public sealed class GameMap
             Lawn = ReadLawn(id, document.RootElement),
             Forest = ReadForest(id, document.RootElement),
             Breaches = ReadBreaches(id, document.RootElement),
+            Things = Counted(id, [.. ReadThings(id, document.RootElement, boxes), .. FindFences(details)]),
             Scenery = ReadThings(document.RootElement, "scenery"),
             Floors = document.RootElement.TryGetProperty("floors", out JsonElement floors) ? [.. floors.EnumerateArray().Select(floor => floor.GetSingle()).Order()] : [],
             AlarmButtons = document.RootElement.TryGetProperty("alarmButtons", out JsonElement buttons) ? [.. buttons.EnumerateArray().Select(ReadVector)] : [],
@@ -504,6 +517,84 @@ public sealed class GameMap
         return result;
     }
 
+    /// <summary>Panels of a construction fence and what they stand in are details. Those of the same place belong together.</summary>
+    private const string FencePanel = "/site_fence.glb";
+
+    /// <summary>How wide, high and thick a panel is, and how high its lower edge is above the ground.</summary>
+    private static readonly Vector3 m_FenceSize = new(3.48f, 1.97f, 0.06f);
+    private const float FenceGap = 0.03f;
+    private static readonly Vector3 m_FootSize = new(0.24f, 0.13f, 0.72f);
+
+    private static List<MapThing> ReadThings(string id, JsonElement root, IReadOnlyList<MapBox> boxes)
+    {
+        List<MapThing> things = [];
+        if (!root.TryGetProperty("things", out JsonElement list))
+        {
+            return things;
+        }
+
+        HashSet<int> taken = [];
+        foreach (JsonElement entry in list.EnumerateArray())
+        {
+            if (!Enum.TryParse(entry.GetProperty("kind").GetString(), ignoreCase: true, out ThingKind kind) || kind is not (ThingKind.Crate or ThingKind.Parasol))
+            {
+                throw new InvalidDataException($"Map '{id}': a movable thing needs a 'kind': crate or parasol.");
+            }
+
+            if (!Enum.TryParse(entry.TryGetProperty("material", out JsonElement name) ? name.GetString() : "wood", ignoreCase: true, out DecorMaterial material) || !Enum.IsDefined(material))
+            {
+                throw new InvalidDataException($"Map '{id}': the 'material' of a movable thing does not exist.");
+            }
+
+            Vector3 center = ReadVector(entry.GetProperty("center")), half = ReadVector(entry.GetProperty("size")) / 2, spare = new(0.01f);
+            var bounds = new Aabb(center - half, center + half);
+            Aabb around = new(bounds.Min - spare, bounds.Max + spare);
+            List<int> own = [.. Enumerable.Range(0, boxes.Count).Where(index => Vector3.Min(boxes[index].Bounds.Min, around.Min) == around.Min && Vector3.Max(boxes[index].Bounds.Max, around.Max) == around.Max)];
+            if (own.Count == 0 || own.Exists(index => !taken.Add(index)) || MathF.Min(half.X, MathF.Min(half.Y, half.Z)) < 0.1f || half.Length() > 5)
+            {
+                throw new InvalidDataException($"Map '{id}': the movable thing at {center} needs a box of its own inside of it.");
+            }
+
+            things.Add(new MapThing(kind, bounds, material, own).Weighed(boxes));
+        }
+
+        return things;
+    }
+
+    private static IEnumerable<MapThing> FindFences(List<MapDetail> details)
+    {
+        // Two panels share a clamp, and the one that is the first in the list takes it along.
+        HashSet<int> clamps = [.. Enumerable.Range(0, details.Count).Where(i => details[i].Model.EndsWith(FencePanel, StringComparison.Ordinal) && details[i].Part == "clamp")];
+        for (int i = 0; i < details.Count; i++)
+        {
+            MapDetail panel = details[i];
+            if (!panel.Model.EndsWith(FencePanel, StringComparison.Ordinal) || !panel.Part.StartsWith("panel", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            Vector3 size = m_FenceSize * new Vector3(panel.Stretch, 1, 1) * panel.Scale;
+            Quaternion turn = panel.Turn;
+            Vector3 center = panel.Position + Vector3.Transform(new Vector3(0, (size.Y / 2) + FenceGap, 0), turn);
+            Vector3 reach = (Vector3.Abs(Vector3.Transform(Vector3.UnitX, turn)) * size.X) + (Vector3.Abs(Vector3.Transform(Vector3.UnitY, turn)) * size.Y) + (Vector3.Abs(Vector3.Transform(Vector3.UnitZ, turn)) * size.Z);
+            int[] own = [i, .. Enumerable.Range(0, details.Count).Where(other => details[other].Model == panel.Model && details[other].Part.StartsWith("tarp", StringComparison.Ordinal) && Vector3.DistanceSquared(details[other].Position, panel.Position) < 0.01f)
+                .Concat(clamps.Where(clamp => MathF.Abs(Vector3.Distance(details[clamp].Position, panel.Position) - (size.X / 2)) < 0.15f).ToList())];
+            clamps.ExceptWith(own);
+            yield return new MapThing(ThingKind.Fence, new Aabb(center - (reach / 2), center + (reach / 2)), DecorMaterial.Metal, [], -1, own) { Slant = turn }.Weighed([], size);
+        }
+
+        for (int i = 0; i < details.Count; i++)
+        {
+            MapDetail foot = details[i];
+            if (foot.Model.EndsWith(FencePanel, StringComparison.Ordinal) && foot.Part == "foot")
+            {
+                Vector3 size = m_FootSize * foot.Scale, center = foot.Position + Vector3.Transform(new Vector3(0, size.Y / 2, 0), foot.Turn);
+                Vector3 reach = (Vector3.Abs(Vector3.Transform(Vector3.UnitX, foot.Turn)) * size.X) + (Vector3.Abs(Vector3.Transform(Vector3.UnitY, foot.Turn)) * size.Y) + (Vector3.Abs(Vector3.Transform(Vector3.UnitZ, foot.Turn)) * size.Z);
+                yield return new MapThing(ThingKind.Foot, new Aabb(center - (reach / 2), center + (reach / 2)), DecorMaterial.Ceramic, [], -1, [i]) { Slant = foot.Turn }.Weighed([], size);
+            }
+        }
+    }
+
     private static List<Breach> ReadBreaches(string id, JsonElement root)
     {
         List<Breach> breaches = [];
@@ -542,11 +633,19 @@ public sealed class GameMap
     /// also in another thread.
     /// </summary>
     /// <param name="stages">One for each of <see cref="Breaches"/>. Missing ones are whole.</param>
-    public GameMap WithStages(IReadOnlyList<byte> stages)
+    public GameMap WithStages(IReadOnlyList<byte> stages) => With(stages, Places);
+
+    /// <summary>The map with some of its large things somewhere else. The holes in its walls stay.</summary>
+    /// <param name="places">One for each of <see cref="Things"/>.</param>
+    public GameMap WithPlaces(IReadOnlyList<ThingPlace> places) => With(Stages, places);
+
+    private GameMap With(IReadOnlyList<byte> stages, IReadOnlyList<ThingPlace> places)
     {
         GameMap original = Original;
         List<Breach> broken = [.. original.Breaches.Where((_, index) => index < stages.Count && stages[index] != 0)];
-        if (broken.Count == 0)
+        HashSet<int> away = [.. original.Things.Where((_, index) => index < places.Count && places[index].Where != ThingWhere.Home).SelectMany(thing => thing.Boxes)];
+        bool moved = places.Any(place => place.Where != ThingWhere.Home);
+        if (broken.Count == 0 && !moved)
         {
             return original;
         }
@@ -554,8 +653,14 @@ public sealed class GameMap
         List<Aabb> holes = [.. original.Breaches.SelectMany((breach, index) => index < stages.Count ? breach.Openings((BreachStage)Math.Min(stages[index], (byte)BreachStage.Open)) : [])];
         List<MapBox> boxes = [];
         List<Aabb> rest = [], next = [];
-        foreach (MapBox box in original.Boxes)
+        for (int i = 0; i < original.Boxes.Count; i++)
         {
+            MapBox box = original.Boxes[i];
+            if (away.Contains(i))
+            {
+                continue;
+            }
+
             // Nearly all of them stay as they are.
             if (box.Build != BoxBuild.Wall || !broken.Exists(breach => breach.Bounds.Overlaps(box.Bounds)))
             {
@@ -579,23 +684,32 @@ public sealed class GameMap
             boxes.AddRange(rest.Select(part => box with { Bounds = part }));
         }
 
-        return new GameMap(original, boxes, [.. original.Breaches.Select((_, index) => index < stages.Count ? stages[index] : (byte)0)]);
+        for (int i = 0; i < original.Things.Count && i < places.Count; i++)
+        {
+            if (places[i].Where == ThingWhere.Moved)
+            {
+                original.Things[i].AddBoxes(original.Boxes, places[i].Pose, boxes);
+            }
+        }
+
+        return new GameMap(original, boxes, broken.Count == 0 ? [] : [.. original.Breaches.Select((_, index) => index < stages.Count ? stages[index] : (byte)0)], moved ? [.. places] : []);
     }
 
-    private GameMap(GameMap original, IReadOnlyList<MapBox> boxes, IReadOnlyList<byte> stages)
+    private GameMap(GameMap original, IReadOnlyList<MapBox> boxes, IReadOnlyList<byte> stages, IReadOnlyList<ThingPlace> places)
     {
         (Id, Boxes, Spawns, Zones, Decor, Model, NameKey, Light) = (original.Id, boxes, original.Spawns, original.Zones, original.Decor, original.Model, original.NameKey, original.Light);
         (EdgeMin, EdgeMax, Fixtures, Breaches) = (original.EdgeMin, original.EdgeMax, original.Fixtures, original.Breaches);
         (Water, Floors, Scenery, Pools, HasCrawlways, AlarmButtons) = (original.Water, original.Floors, original.Scenery, original.Pools, original.HasCrawlways, original.AlarmButtons);
         (Looks, Overlays, Details, Lawn, Forest) = (original.Looks, original.Overlays, original.Details, original.Lawn, original.Forest);
         (m_Original, Stages, m_Panes, m_Outskirts) = (original, stages, original.m_Panes, original.m_Outskirts);
+        (Things, Places) = (original.Things, places);
     }
 
     /// <summary>Tells the collision what its materials are made of. Server and clients read the same files, so nothing has to be sent.</summary>
     /// <param name="find">Boards and density of a material.</param>
     public GameMap WithMaterials(Func<string, (float Boards, float Density)> find) =>
         new(Id, [.. Boxes.Select(box => box.Build == BoxBuild.Wall && find(box.Material) is (float boards, float density) ? box with { Boards = boards, Density = density } : box)],
-            Spawns, Zones, Decor, Model, NameKey, Light, Water) { Fixtures = Fixtures, Looks = Looks, Overlays = Overlays, Details = Details, Lawn = Lawn, Forest = Forest, Floors = Floors, Breaches = Breaches, Scenery = Scenery, Pools = Pools, HasCrawlways = HasCrawlways, AlarmButtons = AlarmButtons };
+            Spawns, Zones, Decor, Model, NameKey, Light, Water) { Fixtures = Fixtures, Looks = Looks, Overlays = Overlays, Details = Details, Lawn = Lawn, Forest = Forest, Floors = Floors, Breaches = Breaches, Scenery = Scenery, Pools = Pools, HasCrawlways = HasCrawlways, AlarmButtons = AlarmButtons, Things = Things };
 
     /// <summary>
     /// Decoration with solid parts becomes a piece of the map: it moves to the fixtures, its parts to the boxes and its panes
@@ -612,6 +726,7 @@ public sealed class GameMap
         List<MapBox> boxes = [.. Boxes];
         List<MapDecor> decor = [], panes = [];
         List<MapFixture> fixtures = [];
+        List<MapThing> things = [.. Things];
         foreach (MapDecor entry in Decor)
         {
             if (!solid.TryGetValue(entry.Type, out DecorInfo? type))
@@ -632,6 +747,7 @@ public sealed class GameMap
             }
 
             fixtures.Add(new MapFixture(type, entry.Position, entry.Yaw, entry.Paint));
+            int first = boxes.Count;
             foreach (SolidInfo part in type.Solids!)
             {
                 Vector3 middle = entry.Position + DecorInfo.Turn(new Vector3(part.Center[0], part.Center[1], part.Center[2]), entry.Yaw);
@@ -639,6 +755,9 @@ public sealed class GameMap
                 boxes.Add(new MapBox(new Aabb(middle - half, middle + half), "", false, part.Build));
             }
 
+            Vector3 space = Vector3.Abs(DecorInfo.Turn(type.Extent, entry.Yaw)) / 2;
+            things.Add(new MapThing(ThingKind.Vehicle, new Aabb(entry.Position - (space with { Y = 0 }), entry.Position + space + new Vector3(0, space.Y, 0)), DecorMaterial.Metal,
+                [.. Enumerable.Range(first, boxes.Count - first)], fixtures.Count - 1).Weighed(boxes));
             panes.AddRange((type.Panes ?? []).Select(pane => new MapDecor(type.PaneId(pane), entry.Position + DecorInfo.Turn(new Vector3(pane.Position[0], pane.Position[1], pane.Position[2]), entry.Yaw), entry.Yaw)));
         }
 
@@ -647,8 +766,12 @@ public sealed class GameMap
             throw new InvalidDataException($"Map '{Id}' has too much decoration together with the windows of its vehicles. {DecorField.MaxPieces} pieces are possible.");
         }
 
-        return new GameMap(Id, boxes, Spawns, Zones, [.. decor, .. panes], Model, NameKey, Light, Water) { Fixtures = fixtures, Looks = Looks, Overlays = Overlays, Details = Details, Lawn = Lawn, Forest = Forest, Floors = Floors, Breaches = Breaches, Scenery = Scenery, Pools = Pools, HasCrawlways = HasCrawlways, AlarmButtons = AlarmButtons };
+        return new GameMap(Id, boxes, Spawns, Zones, [.. decor, .. panes], Model, NameKey, Light, Water) { Fixtures = fixtures, Looks = Looks, Overlays = Overlays, Details = Details, Lawn = Lawn, Forest = Forest, Floors = Floors, Breaches = Breaches, Scenery = Scenery, Pools = Pools, HasCrawlways = HasCrawlways, AlarmButtons = AlarmButtons, Things = Counted(Id, things) };
     }
+
+    /// <summary>One byte travels over the network for each of them.</summary>
+    private static List<MapThing> Counted(string id, List<MapThing> things) => things.Count <= MaxThings ? things
+        : throw new InvalidDataException($"Map '{id}' has {things.Count} movable things, vehicles and fields of a fence. {MaxThings} are possible.");
 
     public bool IsFree(in Aabb bounds)
     {

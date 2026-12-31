@@ -1,0 +1,11 @@
+{
+  "id": "base:football",
+  "nameKey": "prop.football",
+  "model": "assets/props/football.glb",
+  "size": [0.22, 0.222, 0.221],
+  "health": 15,
+  "material": "plastic",
+  "floats": 0.12,
+  "kilos": 0.43,
+  "round": "y"
+}

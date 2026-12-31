@@ -39,6 +39,7 @@ public sealed partial class GameServer
         m_Projectiles.Clear();
         m_Fires.Clear();
         ResetDecor();
+        ResetThings();
         ResetBreaches();
         m_Panes.Reset();
         SendToAll(new FieldClearedMessage());
@@ -79,6 +80,7 @@ public sealed partial class GameServer
         BlastDecor(origin, radius, damage, owner, weapon);
         // Before the walls, so that a new hole does not let the same explosion through.
         BlastPanes(origin, radius, damage);
+        BlastThings(origin, radius, damage);
         BlastBreaches(origin, radius, damage, owner);
     }
 

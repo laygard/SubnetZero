@@ -50,7 +50,7 @@ def glass_window(face, along, y, width, height, rng, near=True, distant=False, f
         middle, tone = along + side * (width * 0.75 + 0.13), rng.uniform(0.75, 1.0)
         if near:
             face.box(middle - width / 4, y - 0.02, middle + width / 4, top + 0.02, 0, 0.045, WOOD, shade(shutters, tone), 0)
-        face.picture("shutter", middle, y - 0.02, width * 0.5, height + 0.04, shade(shutters, tone), 0.048, side > 0)
+        face.picture("shutter", middle, y - 0.02, width * 0.5, height + 0.04, shade(shutters, tone), 0.048, side * face.way < 0)
     if distant:
         return
     # Rain washes the dust from the sill down the wall.

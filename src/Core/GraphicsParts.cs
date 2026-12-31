@@ -60,12 +60,26 @@ public static class GraphicsParts
     /// <summary>Short shadows where things touch the ground, too fine for the shadows of the sun. Off at every quality until they have been seen on all maps.</summary>
     public static readonly GraphicsPart ContactShadows = new("contact_shadows", [0, 0, 0, 0], [Off, "common.on"]) { IsDemanding = true };
 
+    /// <summary>
+    /// Lamps in rooms shine with their whole area instead of from one point, at the finest level daylight comes in through the windows as well.
+    /// Rooms are as bright as before with it, only in other places.
+    /// </summary>
+    public static readonly GraphicsPart SoftLamps = new("soft_lamps", [0, 0, 1, 2], [Off, "graphics.lamps", "graphics.lamps_and_windows"]) { IsDemanding = true };
+
     public static readonly GraphicsPart Corners = new("corners", [0, 1, 1, 2], [Off, Normal, Fine]);
     public static readonly GraphicsPart NearLight = new("near_light", [0, 0, 1, 2], [Off, Normal, Fine]) { IsDemanding = true };
     public static readonly GraphicsPart BouncedLight = new("bounced_light", [0, 0, 1, 2], [Off, Normal, Fine]) { IsDemanding = true };
     public static readonly GraphicsPart Reflections = new("reflections", [0, 0, 1, 2], [Off, Normal, Fine]) { IsDemanding = true };
     public static readonly GraphicsPart Haze = new("haze", [0, 0, 1, 2], [Off, Normal, Fine]) { IsDemanding = true };
     public static readonly GraphicsPart Glow = new("glow", [0, 1, 1, 1], [Off, "common.on"]);
+
+    // ---------- Blur ----------
+
+    /// <summary>Only what is closer to the eye than the sights: the back of the own weapon. Nothing that matters is ever out of focus.</summary>
+    public static readonly GraphicsPart AimBlur = new("aim_blur", [0, 0, 1, 1], [Off, "common.on"]) { IsFree = true, IsDemanding = true };
+
+    /// <summary>While looking around. Never the own weapon, and nobody who is followed with the eyes.</summary>
+    public static readonly GraphicsPart MotionBlur = new("motion_blur", [0, 0, 1, 1], [Off, "graphics.little", "graphics.strong"]) { IsFree = true, IsDemanding = true };
 
     // ---------- Details ----------
 
@@ -87,7 +101,8 @@ public static class GraphicsParts
     public static IReadOnlyList<GraphicsGroup> Groups { get; } =
     [
         new("graphics.group_resolution", [Upscaling, Scale, Sharpness, Wires, Edges]),
-        new("graphics.group_light", [Shadows, ShadowReach, ContactShadows, Corners, NearLight, BouncedLight, Reflections, Haze, Glow]),
+        new("graphics.group_light", [Shadows, ShadowReach, ContactShadows, SoftLamps, Corners, NearLight, BouncedLight, Reflections, Haze, Glow]),
+        new("graphics.group_blur", [AimBlur, MotionBlur]),
         new("graphics.group_details", [Textures, Filter, Surfaces, Grass, Wind, Rain, Lightning, Shapes, Film]),
     ];
 

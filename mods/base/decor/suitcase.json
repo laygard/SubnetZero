@@ -1,0 +1,10 @@
+{
+  "id": "base:suitcase",
+  "nameKey": "prop.suitcase",
+  "model": "assets/props/suitcase.glb",
+  "size": [0.694, 0.569, 0.239],
+  "health": 35,
+  "material": "cardboard",
+  "floats": 0.35,
+  "kilos": 5
+}

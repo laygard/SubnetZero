@@ -1,0 +1,10 @@
+{
+  "id": "base:sofa_leather",
+  "nameKey": "prop.sofa_leather",
+  "model": "assets/props/sofa_leather.glb",
+  "size": [1.81, 0.71, 0.82],
+  "health": 150,
+  "material": "wood",
+  "floats": 0.6,
+  "kilos": 55
+}

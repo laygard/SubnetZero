@@ -32,7 +32,8 @@ internal static class DecorMoveTests
                 longest = Math.Max(longest, i > 0 ? Stopwatch.GetElapsedTime(started).TotalMilliseconds : 0);
                 float low = path.End.Center.Y - shape.ReachOf(path.End.Turn, Vector3.UnitY);
                 Check.That(MathF.Abs(low) < 0.03f, $"{type.Id} ends {low:0.000} m above the ground after {path.Seconds:0.0} s");
-                Check.That(!path.IsLost && path.Farthest < 14, $"{type.Id} goes {path.Farthest:0.0} m far");
+                // The fastest throw is 8.5 m/s, and after 2.2 s nothing rolls freely any more.
+                Check.That(!path.IsLost && path.Farthest < 17, $"{type.Id} goes {path.Farthest:0.0} m far");
                 // Something that lies flat: its middle is not higher than on the side it could stand on.
                 Check.That(path.End.Center.Y < (MathF.Max(shape.Size.X, MathF.Max(shape.Size.Y, shape.Size.Z)) / 2) + 0.03f, $"{type.Id} stands on a corner: {path.End} after {path.Seconds} s, {path.VelocityAt(path.Seconds - 0.05f)} {path.SpinAt(path.Seconds - 0.05f)}");
                 if (path.Seconds > 5.5f)

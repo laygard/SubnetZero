@@ -2,6 +2,22 @@
 
 Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 
+## Phase 21: Version 0.19.0
+
+### Große Kisten, Fahrzeuge, Sonnenschirme und Bauzäune
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Wer rechnet | Der Server rechnet Weg und Endlage im Hintergrund und schickt beides einmal. Jeder Rechner spielt denselben Weg ab und landet genau auf der Endlage | Alle sehen dasselbe, auch wer später kommt, und während des Flugs braucht es keinen Netzverkehr. |
+| Im Flug | Keine Kollision, erst am Ende ist die Sache wieder fest. Wer dort steht, kommt direkt daneben heraus | Bewegliche Kollision müsste jeder Client im selben Schritt vorhersagen. So klemmt niemand. |
+| Wege | Vor jedem Stoß wird geprüft: Alle Plätze bleiben erreichbar, kein Startpunkt wird verdeckt. Sonst wird der Stoß schwächer, und zur Not bleibt die Sache stehen | Bots und Spieler sollen nie eingesperrt sein. |
+| Schräge Deckung | Eine gedrehte Kiste besteht für Kugeln und Spieler aus schmalen geraden Quadern | Bewegung, Schüsse und Wegesuche kennen nur gerade Quader und bleiben, wie sie sind. |
+| Nur Explosionen | Schüsse und Spieler schieben nichts. Direkt neben einer Granate fliegt alles mit mindestens rund 4 m/s los, Fahrzeuge höchstens mit 5,8 m/s. Steht eine Wand im Weg oder ginge ein Weg zu, probiert der Server andere Richtungen | Deckung soll sich nicht nebenbei auflösen. |
+| Bild | Kisten und Sonnenschirme werden beim Laden aus dem Modell der Map geschnitten. Die Map-Datei nennt nur Mitte und Größe | Die Modelle müssen nicht neu gebaut werden. |
+| Schäden an Fahrzeugen | Dellen entstehen im Shader aus der Liste der Treffer. Nur beschädigte Fahrzeuge bekommen ihn. Um Räder und Kennzeichen herum bleibt das Blech gerade | Alle sehen dieselben Dellen, und heile Fahrzeuge kosten nichts. |
+| Prop Hunt | Alles bleibt fest, auch Reifen. Es gilt `stillDecor` | Bewegung würde verraten, wer echt ist. |
+| Licht | Diese Sachen halten auf hoher Grafik kein gestreutes Licht mehr ab | Fest eingerechnet, wäre an ihrem alten Platz ein dunkler Fleck. |
+
 ## Phase 20: Version 0.18.0
 
 | Thema | Entscheidung | Grund |

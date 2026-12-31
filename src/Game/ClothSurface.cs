@@ -145,7 +145,24 @@ public static class ClothSurface
         """;
 
     /// <summary>For <see cref="ShaderPrograms"/>.</summary>
-    public static System.Collections.Generic.IEnumerable<string> Programs => [Code];
+    public static System.Collections.Generic.IEnumerable<string> Programs => [Code, m_LooseCode];
+
+    /// <summary>For a parasol that moves. Its shape and its weights are in the space of the map, as in <see cref="WorldSurface"/>.</summary>
+    private static readonly string m_LooseCode = ShaderPrograms.Change(Code,
+        ("place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;", "place = VERTEX;"),
+        ("facing = normalize(mat3(MODEL_MATRIX) * NORMAL);", "facing = NORMAL;"),
+        ("blast_wind(place)", "blast_wind((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz)"),
+        ("VERTEX += to_model(moved, MODEL_MATRIX);", "VERTEX += moved;"),
+        ("NORMAL = normalize((VIEW_MATRIX * vec4(bent, 0.0)).xyz);", "NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(bent, 0.0)).xyz);"));
+
+    public static ShaderMaterial Loosen(ShaderMaterial material)
+    {
+        var copy = (ShaderMaterial)material.Duplicate();
+        copy.Shader = ShaderPrograms.Get(m_LooseCode);
+        return copy;
+    }
+
+    public static bool Is(ShaderMaterial material) => m_Shader is not null && material.Shader == m_Shader;
 
     private static Shader? m_Shader;
 

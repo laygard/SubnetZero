@@ -1,0 +1,10 @@
+{
+  "id": "base:sofa_old",
+  "nameKey": "prop.sofa_old",
+  "model": "assets/props/sofa_old.glb",
+  "size": [2.3, 0.95, 0.85],
+  "health": 170,
+  "material": "wood",
+  "floats": 0.55,
+  "kilos": 70
+}

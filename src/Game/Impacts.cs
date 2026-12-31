@@ -242,6 +242,20 @@ public sealed partial class Impacts : Node3D
         return Surface(from + way, Vector3.Down, 14) is (Vector3 ground, { Y: > 0.8f }) ? ground + (Vector3.Up * (0.004f + (GD.Randf() * 0.008f))) : null;
     }
 
+    /// <summary>Vehicles and everything that was moved. Their collision is only roughly where their picture is.</summary>
+    private bool HasOwnShape(Vector3 point) => m_Map?.BoxAt(ToCore(point)) is MapBox box && (box.Build != BoxBuild.Wall || m_Fixtures?.IsMovedAt(point) == true);
+
+    /// <summary>Something large leaves its place. What was on it goes, soot on the ground stays.</summary>
+    public void Leave(Godot.Aabb space)
+    {
+        foreach (MarkLayer layer in (MarkLayer[])[.. m_Holes.Values, .. m_Breaks.Values, .. m_Old.Select(old => old.Layer), .. m_Splashes, m_Soot])
+        {
+            layer.Remove(space);
+        }
+
+        m_Chunks.Drop(space, from => Surface(from, Vector3.Down, 9)?.Point);
+    }
+
     /// <summary>The same map with other holes in its walls.</summary>
     public void UseState(GameMap map) => m_Map = map;
 
@@ -433,7 +447,7 @@ public sealed partial class Impacts : Node3D
         float length = from.DistanceTo(to), nearest = float.MaxValue;
         foreach (MapBox box in m_Map?.Boxes ?? [])
         {
-            if (box.Boards <= 0 || box.Bounds.Intersect(ToCore(from), ToCore(direction)) is not (float near, float far) || near <= 0 || far >= length - 0.02f)
+            if (box.Boards <= 0 || (box.ShellShare < 1 && m_Fixtures?.IsMovedAt(WorldView.ToGodot((box.Bounds.Min + box.Bounds.Max) / 2)) == true) || box.Bounds.Intersect(ToCore(from), ToCore(direction)) is not (float near, float far) || near <= 0 || far >= length - 0.02f)
             {
                 continue;
             }
@@ -500,7 +514,7 @@ public sealed partial class Impacts : Node3D
         Vector3 direction = (to - from).Normalized();
         // Starts shortly before the end. In front of it there may be thin walls that the bullet went through.
         Vector3 start = to - (direction * Mathf.Min(0.4f, from.DistanceTo(to)));
-        if (m_Map.BoxAt(ToCore(to)) is { Build: not BoxBuild.Wall })
+        if (HasOwnShape(to))
         {
             // Holes in vehicles are already there.
             return splash is Vector3 before ? (SurfaceKind.Water, before) : null;
@@ -788,12 +802,12 @@ public sealed partial class Impacts : Node3D
     /// <summary>Null where nothing can be seen, such as at the border of a map.</summary>
     private SurfaceKind? KindAt(Vector3 point, Vector3 normal)
     {
-        if (m_Surfaces?.At(ToCore(point), ToCore(normal)) is SurfaceKind seen)
+        if (m_Surfaces?.At(ToCore(point), ToCore(normal)) is SurfaceKind seen && m_Fixtures?.IsGoneFrom(point) != true && !HasOwnShape(point))
         {
             return seen;
         }
 
-        if (m_Map?.BoxAt(ToCore(point)) is { Build: not BoxBuild.Wall })
+        if (HasOwnShape(point))
         {
             return m_Fixtures?.Hit(point + (normal * 0.05f), point - (normal * 0.05f))?.Kind;
         }
@@ -822,7 +836,7 @@ public sealed partial class Impacts : Node3D
         }
 
         Vector3 point = start + (direction * distance);
-        if (m_Map.BoxAt(ToCore(point)) is { Build: not BoxBuild.Wall })
+        if (HasOwnShape(point))
         {
             return m_Fixtures?.Hit(start, start + (direction.Normalized() * (range + 0.1f))) is (Vector3 metal, Vector3 away, _) ? (metal, away) : null;
         }
@@ -893,7 +907,7 @@ public sealed partial class Impacts : Node3D
     {
         const float reach = 0.24f;
         float slope = direction.Dot(normal);
-        if (m_Surfaces is null || Mathf.Abs(slope) < 0.05f || m_Map!.BoxAt(ToCore(point)) is { Build: not BoxBuild.Wall })
+        if (m_Surfaces is null || Mathf.Abs(slope) < 0.05f || HasOwnShape(point))
         {
             return (point, kind);
         }
@@ -901,14 +915,14 @@ public sealed partial class Impacts : Node3D
         Vector3 back = slope < 0 ? -direction : direction;
         float range = Mathf.Min(reach / Mathf.Abs(slope), 0.6f);
         // Not beyond another wall that the bullet came through
-        range = m_Map.FirstHit(ToCore(point + (normal * 0.02f)), ToCore(back), range) is (float distance, _) ? Mathf.Max(0, distance) : range;
-        return m_Surfaces.Front(ToCore(point), ToCore(back), range) is var (place, side, _, front) && WorldView.ToGodot(side).Dot(normal) > 0.5f
+        range = m_Map!.FirstHit(ToCore(point + (normal * 0.02f)), ToCore(back), range) is (float distance, _) ? Mathf.Max(0, distance) : range;
+        return m_Surfaces.Front(ToCore(point), ToCore(back), range) is var (place, side, _, front) && WorldView.ToGodot(side).Dot(normal) > 0.5f && m_Fixtures?.IsGoneFrom(WorldView.ToGodot(place)) != true
             ? (WorldView.ToGodot(place), front) : (point, kind);
     }
 
     /// <summary>The same place on the picture of the map, or null for things that are not part of it.</summary>
     private (Vector3 Point, Vector3 Normal, Vector3 Grain)? Seat(Vector3 point, Vector3 normal) =>
-        m_Map?.BoxAt(ToCore(point)) is not { Build: not BoxBuild.Wall } && m_Surfaces?.Rest(ToCore(point), ToCore(normal), 0.06f, 0.12f) is var (place, side, grain, _)
+        !HasOwnShape(point) && m_Surfaces?.Rest(ToCore(point), ToCore(normal), 0.06f, 0.12f) is var (place, side, grain, _)
         && WorldView.ToGodot(side).Dot(normal) > 0.2f ? (WorldView.ToGodot(place), WorldView.ToGodot(side), WorldView.ToGodot(grain)) : null;
 
     /// <summary>Large marks get smaller until nothing of them hangs over an edge.</summary>

@@ -47,6 +47,11 @@ public static class LandscapeSurface
             bump = unpack(mix(texture(bumps, uv).rgb, texture(bumps, other).rgb, choice));
         }
 
+        // Bumps and hollows of a hillside, which the model is too coarse for: the larger ones 40 m wide, the smaller ones 12 m.
+        float relief(vec2 spot) {
+            return texture(stain_map, spot / 290.0 + 0.13).g * 5.0 + texture(stain_map, spot / 83.0 + 0.6).r * 1.1;
+        }
+
         void fragment() {
             vec3 out_side = normalize(facing);
             vec3 tone = COLOR.rgb;
@@ -75,12 +80,20 @@ public static class LandscapeSurface
                 bump = mix(bump, edges, rocky);
             }
 
+            // Grass stays green in the hollows and turns yellow on the bumps, shrubs stand together in dark spots.
+            float hollow = relief(place.xz);
+            vec2 slope = vec2(relief(place.xz + vec2(3.0, 0.0)), relief(place.xz + vec2(0.0, 3.0))) - hollow;
+            float meadow = land * (1.0 - tree) * smoothstep(0.55, 0.8, out_side.y);
+            float shrubs = smoothstep(0.62, 0.8, texture(stain_map, place.xz / 47.0 + 0.21).g * (0.55 + 0.6 * bare)) * meadow;
+
             // Its own colors only a little, the model knows better what grows there.
             paint = mix(vec3(dot(paint, vec3(0.2126, 0.7152, 0.0722))), paint, 0.45);
             // Bright stones on all hills at once would be the pattern one sees first, and pale sand would be white in the sun.
             paint = mix(paint, 1.0 + (paint - 1.0) * 0.4, step(vec3(1.0), paint));
             float pale = smoothstep(0.3, 0.7, brightness);
             ALBEDO = tone * mix(vec3(1.0), clamp(paint, 0.0, 1.6) * (1.0 - 0.36 * pale), land);
+            ALBEDO *= mix(vec3(1.0), mix(vec3(0.72, 0.84, 0.66), vec3(1.14, 1.05, 0.88), smoothstep(2.6, 5.0, hollow)), meadow * 0.8);
+            ALBEDO *= mix(vec3(1.0), vec3(0.42, 0.52, 0.38), shrubs * 0.8);
             // Between the twigs one sees leaves, not a dark body.
             ALBEDO *= mix(vec3(1.0), vec3(2.0, 2.3, 1.7), tree);
             // Dry grass and ripe fields only glow in the sun. Below rain clouds they are wet, dull and darker.
@@ -90,6 +103,7 @@ public static class LandscapeSurface
             vec3 right = abs(out_side.x) > 0.99 ? vec3(0.0, 0.0, 1.0) : normalize(vec3(1.0, 0.0, 0.0) - out_side * out_side.x);
             vec3 up = cross(out_side, right);
             vec3 bent = normalize(out_side * bump.z + (right * bump.x + up * bump.y) * land);
+            bent = normalize(bent - vec3(slope.x, 0.0, slope.y) * 0.3 * meadow);
             NORMAL = normalize((VIEW_MATRIX * vec4(bent, 0.0)).xyz);
             ROUGHNESS = 1.0;
         }

@@ -192,6 +192,9 @@ def palace():
     slab = GALLERY - 0.3
     plan.wall(14, -17, 15, 1, MIDDLE - 0.05, 7.4, STUCCO, OCHRE, [(-2.7, 0.7, 0.05, 2.75)], 0.02)
     town.portal(2, -2.7, 0.7, MIDDLE, MIDDLE + 2.7, 14, 15, OCHRE)
+    # The wall goes on below its openings: the pavement covers its plaster there.
+    for x0, z0, x1, z1 in ((14, -2.7, 15, 0.7), (17, 2, 19, 2.4), (16, 9.5, 16.4, 11.3)):
+        edges.patch(x0, z0, x1, z1, MIDDLE + 0.012, PAVING, shade(STONE, 0.94))
     town.coping(13.95, -17, 15.05, 1, 7.4)
     # The lane in front of it, between two houses
     for low, high in (((15, slab, -20), (33.6, GALLERY, -16.85)), ((30.3, slab, -16.85), (33.6, GALLERY, 2))):

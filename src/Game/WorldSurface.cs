@@ -323,7 +323,84 @@ public static class WorldSurface
         """;
 
     /// <summary>For <see cref="ShaderPrograms"/>.</summary>
-    public static IEnumerable<string> Programs => [Code];
+    public static IEnumerable<string> Programs => [Code, m_LooseCode];
+
+    /// <summary>
+    /// For something that was cut out of the map and moves. Its shape is still in the space of the map, so the pictures stay where they were
+    /// on it. Only light and rain ask where it is now.
+    /// </summary>
+    private static readonly string m_LooseCode = ShaderPrograms.Change(Code,
+        ("varying vec3 place;", """
+        uniform int hit_count = 0;
+        // Place and strength of explosions, and their way
+        uniform vec4 hit_at[12];
+        uniform vec4 hit_way[12];
+
+        varying vec3 place;
+        """),
+        ("ALBEDO = color;", """
+            float soot = 0.0;
+            for (int i = 0; i < hit_count; i++) {
+                float reach = 0.35 + 1.1 * hit_at[i].w;
+                float side = smoothstep(-0.3, 0.4, -dot(base, hit_way[i].xyz));
+                float cloud = 1.0 - smoothstep(0.1, 1.0, length(place - hit_at[i].xyz) / reach + (soil.r - 0.8) * 1.6 + (patches - 0.8) * 1.2);
+                soot = max(soot, cloud * side * (0.3 + 0.62 * hit_at[i].w));
+            }
+            color = mix(color, vec3(0.014, 0.012, 0.011) + color * 0.06, soot);
+            shine = mix(shine, 0.93, soot);
+            surface.b *= 1.0 - soot;
+            ALBEDO = color;
+            """),
+        ("place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;", "place = VERTEX;"),
+        ("facing = normalize(mat3(MODEL_MATRIX) * NORMAL);", "facing = NORMAL;"),
+        ("vec3 view = normalize(place - CAMERA_POSITION_WORLD);", """
+            vec3 here = (MODEL_MATRIX * vec4(place, 1.0)).xyz;
+            vec3 upright = normalize(mat3(MODEL_MATRIX) * base);
+            vec3 view = normalize((here - CAMERA_POSITION_WORLD) * mat3(MODEL_MATRIX));
+            """),
+        ("smoothstep(0.86, 0.985, base.y)", "smoothstep(0.86, 0.985, upright.y)"),
+        ("vec3 spot = place + base * 0.3;", "vec3 spot = here + upright * 0.3;"),
+        ("ring_light(lean, place, CAMERA_POSITION_WORLD)", "ring_light(lean, here, CAMERA_POSITION_WORLD)"),
+        ("cloud_mirror(place - CAMERA_POSITION_WORLD, lean.xy)", "cloud_mirror(here - CAMERA_POSITION_WORLD, lean.xy)"),
+        ("NORMAL = normalize((VIEW_MATRIX * vec4(normalize(normal), 0.0)).xyz);", "NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(normalize(normal), 0.0)).xyz);"));
+
+    /// <summary>The same surface on something that moves.</summary>
+    public static ShaderMaterial Loosen(ShaderMaterial material)
+    {
+        ShaderMaterial copy = Copy(material);
+        copy.Shader = m_Loose ??= ShaderPrograms.Get(m_LooseCode);
+        return copy;
+    }
+
+    private static Shader? m_Loose;
+
+    public static bool IsLoose(ShaderMaterial material) => m_Loose is not null && material.Shader == m_Loose;
+
+    /// <summary>Where explosions have hit something that moves, as seen from its place at home.</summary>
+    public static void Blacken(ShaderMaterial material, MapThing thing, IReadOnlyList<DecorHit> hits)
+    {
+        var places = new Vector4[ThingPiece.MaxHits];
+        var ways = new Vector4[ThingPiece.MaxHits];
+        for (int i = 0; i < Mathf.Min(hits.Count, places.Length); i++)
+        {
+            Vector3 at = WorldView.ToGodot(hits[i].At + thing.Pivot), way = WorldView.ToGodot(hits[i].Way);
+            places[i] = new Vector4(at.X, at.Y, at.Z, hits[i].Strength);
+            ways[i] = new Vector4(way.X, way.Y, way.Z, 0);
+        }
+
+        material.SetShaderParameter("hit_at", places);
+        material.SetShaderParameter("hit_way", ways);
+        material.SetShaderParameter("hit_count", Mathf.Min(hits.Count, places.Length));
+    }
+
+    public static ShaderMaterial Copy(ShaderMaterial material)
+    {
+        var copy = (ShaderMaterial)material.Duplicate();
+        m_All.Add(new System.WeakReference<ShaderMaterial>(copy));
+        return copy;
+    }
+
+    public static bool Is(ShaderMaterial material) => m_Shader is not null && material.Shader == m_Shader;
 
     private static readonly List<System.WeakReference<ShaderMaterial>> m_All = [];
     private static Shader? m_Shader;

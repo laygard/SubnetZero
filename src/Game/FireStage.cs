@@ -12,8 +12,10 @@ namespace SubnetZero.Game;
 /// <summary>
 /// Shows muzzle flashes, explosions and burning ground on a map, moment by moment, without a match. Start with:
 /// godot --fixed-fps 60 -- --fire folder --place map,x,y,z,yaw [--weapons id,id] [--blasts 8.5,5,0] [--burning 3.4] [--smokes 3.6 [--measure 1]] [--quality 0-3] [--size 960,540] [--parts glow=0]
-/// [--calm 3] [--weather 1|2] [--flash 3] [--moments 9,36] [--views "from x,y,z,to x,y,z,explosion x,y,z,radius,frames…;…"], a single number instead of an explosion: so many bullet holes
+/// [--stay 1] [--calm 3] [--weather 1|2] [--flash 3] [--moments 9,36] [--views "from x,y,z,to x,y,z,explosion x,y,z,radius,frames…;…"], a single number instead of an explosion: so many bullet holes
 /// [--map-views overview,street]: places, or how many of them, from <see cref="Tour.MapViews"/>
+/// [--turning 3]: one picture of a view that turns by so many degrees each time
+/// [--compare soft_lamps=1/soft_lamps=2]: each of these places once more with other parts, without loading again
 /// [--hits upscaling=0/glow=0,reflections=0]: bullets, once for each group of changed parts
 /// </summary>
 public sealed partial class FireStage(ModContent content, string folder) : Node
@@ -53,15 +55,22 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
         m_View.AddChild(m_World);
         string[] place = (Value("--place") ?? "base:arena,0,1.7,0,0").Split(',');
         GameMap map = content.Maps[place[0]];
+        (m_Map, m_Field) = (map, new ThingField(map));
         ModAssets.MapModel? model = null;
         m_Assets.MapWork(map, read => model = read).Run().Store();
         foreach (LoadStep _ in m_World.Build(map, m_Assets, model!, Graphics(Value("--parts")), new LoadingJob(_ => [])))
         {
         }
 
-        DecorView things = new();
-        m_View.AddChild(things);
-        things.ShowField(new DecorField(map, content.Decor), m_Assets);
+        // With "--decor" the furniture and everything else that can break stands there too.
+        if (Array.IndexOf(OS.GetCmdlineUserArgs(), "--decor") >= 0)
+        {
+            var decor = new DecorView();
+            m_View.AddChild(decor);
+            foreach (LoadStep _ in decor.Build(new DecorField(map, content.Decor), m_Assets, null))
+            {
+            }
+        }
 
         float[] numbers = Numbers(string.Join(',', place.Skip(1)));
         m_Camera.Position = new Vector3(numbers[0], numbers[1], numbers[2]);
@@ -75,9 +84,57 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
         Run();
     }
 
+    private ThingField? m_Field;
+    private double m_Seconds;
+
+    public override void _Process(double delta)
+    {
+        m_Seconds += delta;
+        m_Field!.Move(m_Seconds);
+        m_World.ShowThings(m_Field, m_Seconds);
+        m_World.ShowWalls(m_Map!.WithPlaces(m_Field.Places));
+    }
+
+    private GameMap? m_Map;
+
+    /// <summary>What the server does with the large things around an explosion.</summary>
+    private void Push(Vector3 center, float radius)
+    {
+        System.Numerics.Vector3 origin = WorldView.ToCore(center);
+        List<ThingPush> pushes = [];
+        for (int i = 0; i < m_Field!.Count; i++)
+        {
+            MapThing thing = m_Field[i].Thing;
+            System.Numerics.Vector3 near = ThingBlast.NearestPoint(thing, m_Field[i].Pose, origin), way = (thing.Bounds.Min + thing.Bounds.Max) / 2;
+            float share = ThingBlast.ShareAt(System.Numerics.Vector3.Distance(near, origin), radius);
+            if (share > 0.08f)
+            {
+                m_Field[i].Scar(new DecorHit(DecorHitKind.Blast, near - thing.Pivot, System.Numerics.Vector3.Normalize(way - origin), Math.Min(1, share)), (byte)(share > 0.7f ? 15 : 0));
+            }
+
+            // With "--stay 1" they only get their damage.
+            if (Value("--stay") is null && ThingBlast.On(thing, m_Field[i].Pose, i, origin, radius, 100) is ThingPush push)
+            {
+                pushes.Add(push);
+            }
+        }
+
+        foreach ((ThingPush push, TumblePath path, System.Numerics.Quaternion turn) in ThingPlan.Make(m_Map!, m_Field.Ends, pushes, null, float.NegativeInfinity).Ways)
+        {
+            m_Field.Begin(new DecorPush(push.Index, m_Seconds, push.Velocity, push.Spin, path.End.Center, turn, path.Seconds, false), path);
+        }
+    }
+
     private async void Run()
     {
         await Frames(5);
+        // The view would be drawn even with the loop off, and waiting for lamps takes minutes then without a graphics card.
+        m_View.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled;
+        if (Value("--turning") is string degrees)
+        {
+            await ShowTurn(Numbers(degrees)[0]);
+        }
+
         foreach (string id in Value("--weapons")?.Split(',') ?? [])
         {
             await ShowWeapon(content.Weapons.All.First(weapon => weapon.Id == id));
@@ -105,6 +162,7 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
             float[] n = Numbers(view);
             string name = $"view-{n[0]:0}-{n[2]:0}";
             m_World.ClearField();
+            m_Field!.Reset();
             m_Camera.LookAtFromPosition(new Vector3(n[0], n[1], n[2]), new Vector3(n[3], n[4], n[5]));
             for (int i = 0; n.Length == 7 && i < n[6]; i++)
             {
@@ -129,6 +187,7 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
             if (n.Length > 9)
             {
                 m_World.ShowExplosion(new Vector3(n[6], n[7], n[8]), n[9]);
+                Push(new Vector3(n[6], n[7], n[8]), n[9]);
                 int gone = 0;
                 foreach (float moment in n.Skip(10))
                 {
@@ -146,7 +205,8 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
         {
             m_World.ClearField();
             m_Camera.LookAtFromPosition(from, to);
-            await Frames(2);
+            // Lamps near a new place come on slowly.
+            await Frames(75);
             await Draw($"{map}-{name}");
             for (int i = 1; i < int.Parse(Value("--alert") ?? "0", System.Globalization.CultureInfo.InvariantCulture); i++)
             {
@@ -155,6 +215,25 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
                 await Frames(1);
                 await Draw($"{map}-{name}-alert-{i:00}");
             }
+
+            foreach (string parts in Value("--compare")?.Split('/') ?? [])
+            {
+                m_World.SetGraphics(Graphics(parts));
+                await Frames(75);
+                await Draw($"{map}-{name}-{parts.Replace(',', '-').Replace("=", "")}");
+            }
+
+            m_World.SetGraphics(Graphics(Value("--parts")));
+        }
+
+        // [--looks 1,1.6,2,4,0,2/...]: from x, y, z to x, y, z
+        foreach ((string look, int number) in (Value("--looks") ?? "").Split('/', StringSplitOptions.RemoveEmptyEntries).Select((look, number) => (look, number)))
+        {
+            float[] at = [.. Numbers(look)];
+            m_World.ClearField();
+            m_Camera.LookAtFromPosition(new Vector3(at[0], at[1], at[2]), new Vector3(at[3], at[4], at[5]));
+            await Frames(2);
+            await Draw($"{map}-look{number}");
         }
 
         foreach (float radius in Numbers(Value("--blasts")))
@@ -237,6 +316,7 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
         Rid view = m_View.GetViewportRid();
         RenderingServer.ViewportSetMeasureRenderTime(view, true);
         GetTree().Paused = true;
+        m_View.RenderTargetUpdateMode = SubViewport.UpdateMode.Always;
         RenderingServer.RenderLoopEnabled = true;
         Dictionary<bool, List<double>> times = new() { [true] = [], [false] = [] };
         // In turns, because the speed of the card changes with its temperature.
@@ -264,6 +344,7 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
     {
         Rid view = m_View.GetViewportRid();
         RenderingServer.ViewportSetMeasureRenderTime(view, true);
+        m_View.RenderTargetUpdateMode = SubViewport.UpdateMode.Always;
         RenderingServer.RenderLoopEnabled = true;
         // The first ones still belong to what was before.
         await Frames(3);
@@ -276,6 +357,23 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
 
         RenderingServer.RenderLoopEnabled = false;
         GD.Print(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"TIME {name}: {sum / pictures:0.0} ms"));
+    }
+
+    /// <summary>One picture while the view turns, by so many degrees in every picture, and one that stands still.</summary>
+    private async Task ShowTurn(float degrees)
+    {
+        await Draw("still");
+        RenderingServer.RenderLoopEnabled = true;
+        for (int i = 0; i < 6; i++)
+        {
+            await Drawn(1);
+            m_Camera.RotateY(Mathf.DegToRad(degrees));
+        }
+
+        await Drawn(1);
+        m_View.GetTexture().GetImage().SaveJpg($"{folder}/turning.jpg", 0.92f);
+        m_Camera.RotateY(Mathf.DegToRad(-6 * degrees));
+        RenderingServer.RenderLoopEnabled = false;
     }
 
     private async Task ShowWeapon(Weapon weapon)
@@ -293,6 +391,7 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
             {
                 view.Update(new ViewFrame(state, weapon, 60, 0, Vector2.Zero, false), 1f / 60);
                 m_World.ShowBarrel(view.Muzzle, view.Heat, 1f / 60);
+                m_World.ShowAim(view.Aimed, view.SightDistance);
                 await Frames(1);
             }
         }
@@ -349,6 +448,7 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
         string name = parts.Length == 0 ? "hits" : "hits-" + parts.Replace(',', '-').Replace("=", "");
         m_World.ClearField();
         m_World.SetGraphics(Graphics(parts));
+        m_View.RenderTargetUpdateMode = SubViewport.UpdateMode.Always;
         RenderingServer.RenderLoopEnabled = true;
         await Drawn(45);
         int before = CountWhite($"{name}-000");
@@ -418,11 +518,14 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
     {
         // Time stands still, otherwise the picture would be one of a later moment.
         GetTree().Paused = true;
+        m_View.RenderTargetUpdateMode = SubViewport.UpdateMode.Always;
         RenderingServer.RenderLoopEnabled = true;
         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         m_View.GetTexture().GetImage().SaveJpg($"{folder}/{name}.jpg", 0.92f);
         RenderingServer.RenderLoopEnabled = false;
+        // Without a graphics card everything between two pictures would take minutes.
+        m_View.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled;
         GetTree().Paused = false;
     }
 }
