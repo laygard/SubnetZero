@@ -246,6 +246,12 @@ public sealed partial class Hud : Control
 
         if (killCam is KillCamState replay)
         {
+            // Nothing of the own life may fade behind the texts of the replay.
+            foreach (HudPart part in new HudPart[] { m_Radar, m_Vitals, m_Effects, m_Air, m_Flood, m_Loadout, m_Ghost, m_Feed, m_Streak })
+            {
+                part.Vanish();
+            }
+
             m_KillCam.Show(replay);
             m_Middle.ShowReplay(replay);
             m_Markers.Show([], view, false);
