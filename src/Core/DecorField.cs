@@ -70,7 +70,7 @@ public sealed partial class DecorPiece
     /// <summary>
     /// Where somebody has to see it from the outside. A window is a little inside of the collision of its vehicle.
     /// </summary>
-    public Vector3 SeenAt => Type.Outside is Vector3 way ? Center + (DecorInfo.Turn(way, Yaw) * PaneDepth) : Center;
+    public Vector3 SeenAt => Type.Outside is Vector3 way ? Center + (Vector3.Transform(way, Rotation) * PaneDepth) : Center;
 
     /// <summary>A window is at most this far inside of the collision of its vehicle.</summary>
     public const float PaneDepth = 0.4f;

@@ -190,28 +190,28 @@ public sealed partial class DecorPiece
         CenterOffset(turn, out Vector3 three);
         return (Vector3.Lerp(first + one, second + two, share) - three, turn);
     }
+}
 
-    /// <summary>A way that everybody calculates alone, bent so that it ends where the server says.</summary>
-    private sealed class Flight(DecorPush push, TumblePath path)
+/// <summary>A way that everybody calculates alone, bent so that it ends where the server says.</summary>
+internal sealed class Flight(DecorPush push, TumblePath path)
+{
+    private readonly Vector3 m_Missing = push.End - path.End.Center;
+    private readonly Quaternion m_Turned = push.EndTurn * Quaternion.Conjugate(path.End.Turn);
+
+    public DecorPush Push { get; } = push;
+    public TumblePath Path { get; } = path;
+
+    public (Vector3 Center, Quaternion Turn) At(float seconds)
     {
-        private readonly Vector3 m_Missing = push.End - path.End.Center;
-        private readonly Quaternion m_Turned = push.EndTurn * Quaternion.Conjugate(path.End.Turn);
-
-        public DecorPush Push { get; } = push;
-        public TumblePath Path { get; } = path;
-
-        public (Vector3 Center, Quaternion Turn) At(float seconds)
+        if (seconds >= Push.Duration)
         {
-            if (seconds >= Push.Duration)
-            {
-                return (Push.End, Push.EndTurn);
-            }
-
-            float share = seconds / Push.Duration;
-            share *= share;
-            (Vector3 center, Quaternion turn) = Path.At(seconds);
-            return (center + (m_Missing * share), Quaternion.Normalize(Quaternion.Slerp(Quaternion.Identity, m_Turned, share) * turn));
+            return (Push.End, Push.EndTurn);
         }
+
+        float share = seconds / Push.Duration;
+        share *= share;
+        (Vector3 center, Quaternion turn) = Path.At(seconds);
+        return (center + (m_Missing * share), Quaternion.Normalize(Quaternion.Slerp(Quaternion.Identity, m_Turned, share) * turn));
     }
 }
 
@@ -322,6 +322,35 @@ public sealed partial class DecorField
             }
 
             m_Balls[index] = new Vector4(piece.Center, piece.Radius);
+        }
+    }
+
+    /// <summary>The windows of vehicles that were pushed go with them.</summary>
+    public void Carry(ThingField things, GameMap map)
+    {
+        int first = m_FromMap - map.Fixtures.Sum(fixture => fixture.Type.Panes?.Count ?? 0);
+        int[] starts = new int[map.Fixtures.Count];
+        for (int i = 0; i < starts.Length; i++)
+        {
+            starts[i] = first;
+            first += map.Fixtures[i].Type.Panes?.Count ?? 0;
+        }
+
+        for (int i = 0; i < things.Count; i++)
+        {
+            MapThing thing = things[i].Thing;
+            if (thing.Fixture < 0 || !things[i].WasPushed)
+            {
+                continue;
+            }
+
+            ThingPose pose = things[i].Pose;
+            for (int pane = starts[thing.Fixture]; pane < starts[thing.Fixture] + (map.Fixtures[thing.Fixture].Type.Panes?.Count ?? 0); pane++)
+            {
+                DecorPiece piece = m_Pieces[pane];
+                piece.MoveTo(thing.Place(pose, piece.Home), pose.Turn * Quaternion.CreateFromAxisAngle(Vector3.UnitY, piece.HomeYaw), false);
+                m_Balls[pane] = new Vector4(piece.Center, piece.Radius);
+            }
         }
     }
 
@@ -476,6 +505,15 @@ public sealed partial class DecorField
     /// <summary>Everything stands where the map has put it.</summary>
     private void PutBack()
     {
+        for (int i = 0; i < m_Pieces.Count; i++)
+        {
+            if (m_Pieces[i].Type.Outside is not null && m_Pieces[i].Position != m_Pieces[i].Home)
+            {
+                m_Pieces[i].MoveTo(m_Pieces[i].Home, Quaternion.CreateFromAxisAngle(Vector3.UnitY, m_Pieces[i].HomeYaw), false);
+                m_Balls[i] = new Vector4(m_Pieces[i].Center, m_Pieces[i].Radius);
+            }
+        }
+
         if (!m_AnyPushed)
         {
             return;

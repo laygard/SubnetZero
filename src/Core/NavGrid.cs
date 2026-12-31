@@ -34,6 +34,7 @@ public sealed class NavGrid
     private readonly bool[] m_Edge;
     private readonly List<(int Node, float Cost)[]> m_Links = [];
     private readonly bool[] m_Reachable;
+    private readonly List<int> m_Starts = [];
 
     // Reused for every search.
     private readonly float[] m_Costs;
@@ -61,6 +62,107 @@ public sealed class NavGrid
 
     /// <summary>Everything that can be reached from a starting point.</summary>
     public IReadOnlyList<Vector3> Places { get; }
+
+    // Whether one gets from there to a starting point. Only calculated when somebody asks.
+    private bool[]? m_Returns;
+
+    /// <summary>What a change of the map has done to the ways.</summary>
+    /// <param name="before">The ways before that.</param>
+    /// <returns>How many places are still there but out of reach, and how many one can get into but not out of.</returns>
+    public (int Lost, int Traps) CompareWith(NavGrid before)
+    {
+        bool[] returns = Returns, backBefore = before.Returns;
+        int lost = 0, traps = 0;
+        for (int i = 0; i < m_Nodes.Count; i++)
+        {
+            int old = before.SamePlace(m_Nodes[i]);
+            if (!m_Reachable[i])
+            {
+                lost += old >= 0 && before.m_Reachable[old] ? 1 : 0;
+            }
+            else if (!returns[i] && (old < 0 || !before.m_Reachable[old] || backBefore[old]))
+            {
+                traps++;
+            }
+        }
+
+        return (lost, traps);
+    }
+
+    /// <summary>False for somebody who stands where no way leads back to a starting point.</summary>
+    public bool CanReturn(Vector3 position)
+    {
+        int node = SamePlace(position);
+        return node < 0 || Returns[node];
+    }
+
+    /// <summary>The closest place from which one gets everywhere.</summary>
+    public Vector3? NearestOpenPlace(Vector3 position)
+    {
+        Vector3? best = null;
+        float closest = float.MaxValue;
+        for (int i = 0; i < m_Nodes.Count; i++)
+        {
+            float distance = Vector3.DistanceSquared(m_Nodes[i], position);
+            if (distance < closest && m_Reachable[i] && Returns[i] && !m_Tight[i])
+            {
+                (best, closest) = (m_Nodes[i], distance);
+            }
+        }
+
+        return best;
+    }
+
+    private bool[] Returns
+    {
+        get
+        {
+            if (m_Returns is not null)
+            {
+                return m_Returns;
+            }
+
+            var back = new List<int>[m_Nodes.Count];
+            for (int i = 0; i < m_Links.Count; i++)
+            {
+                foreach ((int next, _) in m_Links[i])
+                {
+                    (back[next] ??= []).Add(i);
+                }
+            }
+
+            var returns = new bool[m_Nodes.Count];
+            // Only the first one counts, so that a starting point that is walled in is noticed.
+            var open = new Stack<int>(m_Starts.Take(1));
+            m_Starts.Take(1).ToList().ForEach(start => returns[start] = true);
+            while (open.TryPop(out int node))
+            {
+                foreach (int previous in back[node] ?? [])
+                {
+                    if (!returns[previous])
+                    {
+                        returns[previous] = true;
+                        open.Push(previous);
+                    }
+                }
+            }
+
+            return m_Returns = returns;
+        }
+    }
+
+    private int SamePlace(Vector3 position)
+    {
+        foreach (int node in At(position))
+        {
+            if (MathF.Abs(m_Nodes[node].Y - position.Y) < PlayerState.StepHeight)
+            {
+                return node;
+            }
+        }
+
+        return -1;
+    }
 
     /// <summary>Way from one point to another as a list of corners, or null if there is none.</summary>
     public List<Vector3>? FindPath(Vector3 from, Vector3 to)
@@ -347,6 +449,11 @@ public sealed class NavGrid
         foreach (SpawnPoint spawn in spawns)
         {
             int node = Nearest(spawn.Position);
+            if (node >= 0)
+            {
+                m_Starts.Add(node);
+            }
+
             if (node >= 0 && !reachable[node])
             {
                 reachable[node] = true;

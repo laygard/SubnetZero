@@ -262,6 +262,7 @@ public sealed partial class GameServer
         m_TeamPlaces = null;
         m_Decor = new DecorField(map, Content.Decor);
         m_Breaches = new BreachField(map);
+        ChangeThings(map);
         m_Panes = new PaneField(map);
         m_NextGrid = null;
         m_WholeGrid = null;

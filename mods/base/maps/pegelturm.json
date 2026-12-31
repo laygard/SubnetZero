@@ -1087,6 +1087,12 @@
     { "kind": "brick", "center": [-8.35, 21.2, -13.2], "size": [0.3, 2.4, 2.4] },
     { "kind": "brick", "center": [8.35, 21.2, 9.7], "size": [0.3, 2.4, 2] }
   ],
+  "things": [
+    {"kind": "crate", "center": [9.65, 10.55, -6.5], "size": [1.4, 1.1, 2.4], "material": "wood"},
+    {"kind": "crate", "center": [-9.65, 10.55, 6.5], "size": [1.4, 1.1, 2.4], "material": "wood"},
+    {"kind": "crate", "center": [9.45, 20.55, -4.65], "size": [2.2, 1.1, 1.2], "material": "wood"},
+    {"kind": "crate", "center": [-9.45, 20.55, 4.65], "size": [2.2, 1.1, 1.2], "material": "wood"}
+  ],
   "spawns": [
     {"position": [-16.6, 0, -3.3], "yaw": 270, "group": "attack"},
     {"position": [16.6, 0, 3.3], "yaw": 90, "group": "defend"},
