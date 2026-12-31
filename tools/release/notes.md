@@ -7,7 +7,7 @@
 
 **English**
 
-- **Awards of the evening**: at the end the host shows everybody funny titles, for example for hitting yourself most often or for the longest way, and the champion last. All matches count, even when the map or the mode changes. Look under "Manage game"
+- **Awards of the evening**: at the end the host shows everybody funny titles, for example for hitting yourself most often or for the longest way, and the champion last. All matches count, even when the map or the mode changes. Look under "Manage the game"
 - **Freibad**: the cloth of the beach chairs is no longer black
 
 ## Download
