@@ -225,10 +225,11 @@ def on_top_knob(points):
 
 
 def on_bolt(points):
-    """Right hand at the handle of a bolt-action rifle: the ball lies between the first two fingers and the thumb."""
+    """Right hand at the handle of a bolt-action rifle: the ball lies between the first two fingers and the thumb.
+    The forearm comes from below, the back of the hand is outside: the player does not look into the palm."""
     ball = points[points[:, 0] > points[:, 0].max() - 0.016].mean(0)
     pads = {"index_2": 0.9, "index_3": 0.6, "middle_2": 0.9, "middle_3": 0.5, "palm_front": 0.4, "thumb_3": 0.8}
-    return grab(ball, (-0.35, 0.90, 0.25), (-0.72, -0.15, 0.67), [42, 0, 64, 30, 46, 0, 68, 32, 54, 0, 72, 34, 60, 0, 74, 36, 15, 0, 20, 15], pads, (0.24, -0.26, -0.12), reach=0.022, ahead=0.086, stiff=4)
+    return grab(ball, (-0.34, 0.74, 0.58), (-0.97, -0.20, -0.10), [42, 0, 64, 30, 46, 0, 68, 32, 54, 0, 72, 34, 60, 0, 74, 36, 15, 0, 20, 15], pads, (0.20, -0.30, -0.26), reach=0.022, ahead=0.086, stiff=4)
 
 
 def on_slide(points):
