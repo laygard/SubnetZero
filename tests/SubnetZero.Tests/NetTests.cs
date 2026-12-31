@@ -373,6 +373,13 @@ public static class NetTests
     [Test]
     public static void SearchFindsSeveralServersWithinTwoSeconds()
     {
+        // Only the search counts here, not how long the system takes to list its adapters. Windows sometimes needs seconds for that.
+        long asked = Stopwatch.GetTimestamp();
+        while (NetworkWatch.Shared.Get(TimeSpan.FromSeconds(60)).Count == 0 && Stopwatch.GetElapsedTime(asked).TotalSeconds < 20)
+        {
+            Thread.Sleep(5);
+        }
+
         using var scanner = new LanDiscoveryScanner();
         ServerHost first = ServerHost.Start(new GameSettings { ServerName = "Eins", MaxPlayers = 8, PowerUps = 4 }, TestMatch.BaseContent);
         using ServerHost second = ServerHost.Start(new GameSettings { ServerName = "Zwei", Password = "x" }, TestMatch.BaseContent);
@@ -396,6 +403,35 @@ public static class NetTests
         Check.That(found[1].Info is { Name: "Zwei", HasPassword: true } && found[1].IsCompatible, "details of the second");
         first.Dispose();
         Wait(() => found.Count == 1, 6, "stopped server disappears");
+    }
+
+    /// <summary>Windows sometimes takes seconds to list the adapters. The picture must not stand still for that long.</summary>
+    [Test]
+    public static void SlowAdaptersDoNotHoldUpTheSearch()
+    {
+        using var answer = new ManualResetEventSlim();
+        var watch = new NetworkWatch(() =>
+        {
+            answer.Wait();
+            return [new LocalNetwork(IPAddress.Parse("127.0.0.2"), 8)];
+        });
+        using var scanner = new LanDiscoveryScanner(watch: watch);
+        using ServerHost host = ServerHost.Start(new GameSettings { ServerName = "Slow" }, TestMatch.BaseContent);
+        long started = Stopwatch.GetTimestamp();
+        while (scanner.Servers.All(server => server.Info.Name != "Slow"))
+        {
+            Check.That(Stopwatch.GetElapsedTime(started).TotalSeconds < 2, "a server on this computer is found before the adapters are known");
+            scanner.Poll();
+            Thread.Sleep(5);
+        }
+
+        Check.That(watch.Get(TimeSpan.Zero).Count == 0, "the adapters are still unknown");
+        answer.Set();
+        while (watch.Get(TimeSpan.FromSeconds(60)).Count == 0)
+        {
+            Check.That(Stopwatch.GetElapsedTime(started).TotalSeconds < 10, "the adapters are known as soon as the system answers");
+            Thread.Sleep(5);
+        }
     }
 
     [Test]
