@@ -106,6 +106,19 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("forest", new(37, 3.65f, 8), new(37, 5, -24)),
             ("summit", new(0, 6.45f, -23), new(-8, 10, -60)),
         ],
+        ["flugzeughalle"] =
+        [
+            ("overview", new(-19.6f, 8.6f, 6.4f), new(6, 2.4f, -3)),
+            ("wing", new(6.2f, 4.45f, -12), new(-8, 3.6f, -2)),
+            ("cabin", new(-14, 4.45f, 0), new(14, 3.9f, 0)),
+            ("below", new(-17.5f, 1.65f, 1.6f), new(4, 1.6f, -1)),
+            ("nose", new(19.6f, 1.65f, -9), new(9, 4.2f, 0)),
+            ("workshop", new(12.6f, 1.65f, 20.6f), new(-2, 1.2f, 13)),
+            ("engine", new(-9.4f, 1.65f, -12), new(-3, 1.4f, -7.4f)),
+            ("paint", new(-11.4f, 1.65f, 20), new(-18, 1.2f, 11)),
+            ("store", new(12, 1.65f, -17.4f), new(-6, 1.3f, -20)),
+            ("start", new(-28.6f, 1.65f, 9), new(-20, 3, -6)),
+        ],
         ["freight_yard"] =
         [
             ("overview", new(33, 28, 46), new(-3, 0, -2)),

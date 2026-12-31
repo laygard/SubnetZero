@@ -122,6 +122,10 @@ SOURCES = {
     "thunder_powerful.ogg": (FIELD + "thunder-powerful-242013.ogg", "Samulis", freesound(242013)),
     "thunder_isolated.ogg": (FIELD + "distant-thunder-isolated-414064.ogg", "dr19", freesound(414064)),
     "thunder_long.ogg": (FIELD + "long-thunder-edited-195436.ogg", "Littlebrojay", freesound(195436)),
+    # No copy of these is known: download them from their page into the folder first, under the name that stands here.
+    "winter_wind.mp3": (freesound(688841), "Elanor1995", freesound(688841)),
+    "howling_wind.mp3": (freesound(405601), "DBlover", freesound(405601)),
+    "ski_lift.mp3": (freesound(213382), "simeonleeder", freesound(213382)),
     "thunder_mountain.ogg": (FIELD + "thunderclap-on-the-mountain-of-the-high-atlas-in-morocco-155147.ogg", "felix.blume", freesound(155147)),
     "register.ogg": (IRINEU + "economia/caixa.ogg", "Zott820", freesound(209578)),
 }
@@ -297,6 +301,9 @@ LOOPS = {
     "rain_heavy": ("ogg", "rain_close", 0, 9, 90, -20),
     "rain_roof": ("ogg", "rain_on_roof", 1, 15, 60, -21),
     "fire": ("wav", "roar", 6, 3, 50, -19),
+    "wind_winter": ("ogg", "winter_wind", 60, 40, 60, -22),
+    "wind_blizzard": ("ogg", "howling_wind", 25, 40, 60, -20),
+    "lift": ("ogg", "ski_lift", 48, 13, 50, -20),
     "underwater": ("ogg", "below", 20, 8, 40, -22),
 }
 

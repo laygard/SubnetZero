@@ -224,6 +224,29 @@ public sealed partial class WorldView : Node3D
             m_Map.AddChild(flames);
         }
 
+        foreach (MapSound sound in map.Light.Sounds)
+        {
+            if (assets.Sound(sound.File) is not AudioStream recording)
+            {
+                continue;
+            }
+
+            if (recording is AudioStreamOggVorbis endless)
+            {
+                endless.Loop = true;
+            }
+
+            m_Map.AddChild(new AudioStreamPlayer3D
+            {
+                Stream = recording,
+                Position = new Vector3(sound.Position[0], sound.Position[1], sound.Position[2]),
+                MaxDistance = sound.Range,
+                UnitSize = sound.Range / 5,
+                VolumeDb = Mathf.LinearToDb(Mathf.Max(sound.Volume, 0.001f)),
+                Autoplay = true,
+            });
+        }
+
         yield return LoadStep.Next;
         foreach (MapBox box in map.Boxes)
         {

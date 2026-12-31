@@ -29,6 +29,22 @@ public sealed record MapFire
     public float Radius { get; init; } = 0.3f;
 }
 
+/// <summary>A machine, a stream or something else that is heard all the time at one place. The recording has to fit to its own beginning.</summary>
+public sealed record MapSound
+{
+    /// <summary>The file with the id of its mod, such as "base:assets/sounds/lift.ogg".</summary>
+    public string File { get; init; } = "";
+
+    /// <summary>x, y and z in metres.</summary>
+    public IReadOnlyList<float> Position { get; init; } = [];
+
+    /// <summary>In metres, farther away nothing is heard.</summary>
+    public float Range { get; init; } = 18;
+
+    /// <summary>1 is as loud as the file.</summary>
+    public float Volume { get; init; } = 0.5f;
+}
+
 /// <summary>
 /// Weather and time of day of a map. Everything is optional.
 /// The limits keep a map from becoming so dark, bright or foggy that nobody can be seen.
@@ -37,6 +53,7 @@ public sealed record MapLight
 {
     public const int MaxLamps = 64;
     public const int MaxFires = 8;
+    public const int MaxSounds = 8;
 
     private static readonly JsonSerializerOptions m_Options = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, RespectNullableAnnotations = true };
 
@@ -80,6 +97,7 @@ public sealed record MapLight
 
     public IReadOnlyList<MapLamp> Lamps { get; init; } = [];
     public IReadOnlyList<MapFire> Fires { get; init; } = [];
+    public IReadOnlyList<MapSound> Sounds { get; init; } = [];
 
     /// <summary>
     /// True for a map that lies almost completely inside of a building. Bounced light is then left out at every quality:
@@ -133,6 +151,11 @@ public sealed record MapLight
         if (Fires.Count > MaxFires || Fires.Any(fire => fire.Position.Count != 3 || !fire.Position.All(float.IsFinite) || !(fire.Radius is >= 0.1f and <= 1)))
         {
             return $"'fires' can be up to {MaxFires}, each with a 'position' of three numbers and a 'radius' between 0.1 and 1";
+        }
+
+        if (Sounds.Count > MaxSounds || Sounds.Any(sound => sound.Position.Count != 3 || !sound.Position.All(float.IsFinite) || !(sound.Range is >= 1 and <= 60) || !(sound.Volume is >= 0 and <= 1)))
+        {
+            return $"'sounds' can be up to {MaxSounds}, each with a 'position' of three numbers, a 'range' between 1 and 60 and a 'volume' between 0 and 1";
         }
 
         return FindProblem(Lamps) ?? (Night?.FindProblem() is string problem ? $"night: {problem}" : null);

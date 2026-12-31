@@ -123,10 +123,13 @@ Pitch, strength and echo are changed, and some weapons are mixed from two record
 | `headshot_horn` | wildebrasje | https://freesound.org/s/126408/ | RezAIT00/rezsfx |
 | `headshot_goat` | beskhu | https://freesound.org/s/273911/ | RezAIT00/rezsfx |
 | `level_down`, `level_up`, `trap_gift` | frubu | https://freesound.org/s/161552/ | RezAIT00/rezsfx |
+| `lift` | simeonleeder | https://freesound.org/s/213382/ | freesound.org |
 | `radio` | SEF7 | https://freesound.org/s/701326/ | Warexpor/DarkwoodMP-YokWare |
 | `rain_heavy` | macdaddyno1 | https://freesound.org/s/382582/ | RezAIT00/rezsfx |
 | `rain_open` | timgormly | https://freesound.org/s/157433/ | RezAIT00/rezsfx |
 | `rain_roof` | edsward (now edschaefer) | https://freesound.org/s/397409/ | RezAIT00/rezsfx |
+| `wind_winter` | Elanor1995 | https://freesound.org/s/688841/ | freesound.org |
+| `wind_blizzard` | DBlover | https://freesound.org/s/405601/ | freesound.org |
 | `round_attack`, `round_defend` | germanio | https://freesound.org/s/369912/ | RezAIT00/rezsfx |
 | `round_attack`, `round_defend` | johnthewizar | https://freesound.org/s/264787/ | RezAIT00/rezsfx |
 | `thunder_far_1` | dr19 | https://freesound.org/s/414064/ | RezAIT00/rezsfx |
