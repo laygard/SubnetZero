@@ -87,8 +87,13 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("office", new(9.1f, 16.65f, -9.4f), new(15.2f, 15.7f, -16)),
             ("quarters", new(-9.3f, 21.65f, -13), new(-15.4f, 20.7f, -15)),
         ],
+        ["range"] =
+        [
+            ("menu", new(-9.5f, 1.6f, 36.5f), new(-2, 1.1f, 10)),
+        ],
         ["testhall"] =
         [
+            ("menu", new(8.6f, 1.9f, -2.2f), new(-1, 1.2f, -12)),
             ("lockers", new(5.5f, 1.65f, -5.5f), new(0, 1.4f, -12)),
         ],
         ["freight_yard"] =

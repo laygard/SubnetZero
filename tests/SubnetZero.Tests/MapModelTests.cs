@@ -30,6 +30,18 @@ internal static class MapModelTests
         }
     }
 
+    /// <summary>Without them the choice of maps falls back to a plan from above, and the loading screen to the title picture.</summary>
+    [Test]
+    public static void EveryMapHasItsPhotosForTheMenu()
+    {
+        foreach (GameMap map in TestMatch.BaseContent.Maps.Values.Where(map => map.Model is not null))
+        {
+            string start = map.Model![..^Path.GetExtension(map.Model)!.Length];
+            Check.That(TestMatch.BaseContent.Exists($"{start}.jpg"), $"{map.Id} has a photo for the choice of maps");
+            Check.That(TestMatch.BaseContent.Exists($"{start}_wide.jpg"), $"{map.Id} has a large photo for the loading screen");
+        }
+    }
+
     private static void CheckModel(GameMap map)
     {
         // Where somebody can stand, by cells of one meter. A part only matters if a player can get close to it.
