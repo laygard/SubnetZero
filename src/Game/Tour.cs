@@ -31,6 +31,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("lawn", new(-1.6f, 1.0f, 13.2f), new(-3.4f, 0.2f, 16.6f)),
             ("tree", new(3.6f, 1.65f, 11.4f), new(8, 4.2f, 17)),
             ("hedge", new(-15.2f, 1.65f, 13.4f), new(-20.5f, 0.7f, 17.6f)),
+            ("menu", new(-11.4f, 1.65f, 8), new(5, 0.2f, -6)),
         ],
         ["karawanserei"] =
         [
@@ -52,6 +53,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("store", new(19.3f, 1.65f, -21.2f), new(15.6f, 1.1f, -15)),
             ("store-rack", new(14.8f, 1.65f, -9.9f), new(19, 1.1f, -14)),
             ("store-window", new(9.8f, 1.65f, -15.6f), new(14.4f, 1.4f, -17.6f)),
+            ("menu", new(-1.6f, 1.65f, 0.6f), new(-5.6f, 2.9f, -8)),
         ],
         ["wadi"] =
         [
@@ -71,6 +73,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("dyer-pool", new(-11.8f, 1.65f, 13.1f), new(-7.5f, 0.8f, 18)),
             ("dyer-back", new(-6.2f, 1.65f, 19.3f), new(-11.6f, 1.3f, 14)),
             ("dyer-door", new(-14.2f, 1.65f, 12.6f), new(-12, 1.2f, 16.8f)),
+            ("menu", new(-26, 1.65f, -2.5f), new(0, 1.8f, -1.5f)),
         ],
         ["pegelturm"] =
         [
@@ -86,6 +89,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("laboratory", new(-9.2f, 11.65f, -9.6f), new(-15.4f, 10.7f, -16)),
             ("office", new(9.1f, 16.65f, -9.4f), new(15.2f, 15.7f, -16)),
             ("quarters", new(-9.3f, 21.65f, -13), new(-15.4f, 20.7f, -15)),
+            ("menu", new(9, 11.65f, 6.4f), new(-4, 9, -5)),
         ],
         ["range"] =
         [
@@ -112,6 +116,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("street", new(-20, 5.5f, -31), new(-18, 2, -50)),
             ("houses", new(-39, 4, 6), new(-60, 4, -10)),
             ("fence", new(30.6f, 1.65f, 26.5f), new(33, 1.2f, 32.4f)),
+            ("menu", new(23.4f, 1.65f, 0.6f), new(28.6f, 2.2f, -14)),
         ],
         ["borgo"] =
         [
@@ -139,6 +144,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("parlour-corner", new(27.4f, 6.45f, 5.4f), new(32.6f, 5.6f, 9.4f)),
             ("valley", new(6, 1.65f, 23), new(-18, 1, 36)),
             ("houses", new(-12, 12, -20), new(-6, 9, -52)),
+            ("menu", new(-20, 4.85f, -6.4f), new(-31, 6.4f, -17)),
         ],
         ["power_plant"] =
         [
@@ -164,6 +170,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("street", new(-14, 5.5f, 29), new(-20, 2.5f, 48)),
             ("car-park", new(20, 5.5f, 31), new(25, 0.8f, 53)),
             ("container", new(35.5f, 1.9f, 23.5f), new(40.5f, 0.8f, 25.4f)),
+            ("menu", new(12, 5, 24), new(-6, 3, -6)),
         ],
         ["arena"] =
         [
@@ -179,6 +186,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("weeds", new(4.6f, 0.8f, 6.7f), new(3.1f, 0.1f, 5.1f)),
             ("street", new(6, 1.65f, -21), new(5.5f, 0.4f, -28)),
             ("container", new(23, 1.9f, 19), new(29.5f, 0.8f, 21.5f)),
+            ("menu", new(16, 6, 20), new(-3, 0, -6)),
         ],
         ["switch"] =
         [
@@ -186,6 +194,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("board", new(-9, 1.65f, 15.2f), new(9, 1.6f, -4)),
             ("site-a", new(-13.5f, 1.85f, -12.4f), new(-26, 1.2f, -20)),
             ("sockets", new(-27.5f, 1.65f, 20), new(0, 1.5f, 19.7f)),
+            ("menu", new(30, 20, 40), new(-2, -2, -4)),
         ],
         ["fischerdorf"] =
         [
@@ -214,6 +223,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("church", new(9.2f, 4.8f, -21.8f), new(2, 5, -25.2f)),
             ("church-altar", new(0.8f, 4.8f, -21.9f), new(8, 5, -25)),
             ("church-door", new(4.8f, 4.8f, -17.6f), new(5.1f, 5, -24)),
+            ("menu", new(-2, 4.85f, -13), new(18, 5, -16)),
         ],
     };
 
