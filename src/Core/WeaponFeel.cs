@@ -102,6 +102,12 @@ public sealed record AimInfo
 
     /// <summary>A glowing point in the middle of the optic.</summary>
     public bool Dot { get; init; }
+
+    /// <summary>
+    /// Radius in meters of the glass at <see cref="Sight"/>. A weapon with a scope then shows its larger picture only in there, and the dot
+    /// lies on the target instead of on the glass. Without it a scope fills the whole screen.
+    /// </summary>
+    public float? Lens { get; init; }
 }
 
 /// <summary>Values that hardly any weapon has to name, because they follow from its class.</summary>

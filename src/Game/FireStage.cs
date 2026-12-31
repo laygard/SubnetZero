@@ -12,6 +12,7 @@ namespace SubnetZero.Game;
 /// <summary>
 /// Shows muzzle flashes, explosions and burning ground on a map, moment by moment, without a match. Start with:
 /// godot --fixed-fps 60 -- --fire folder --place map,x,y,z,yaw [--weapons id,id] [--blasts 8.5,5,0] [--burning 3.4] [--smokes 3.6 [--measure 1]] [--quality 0-3] [--size 960,540] [--parts glow=0]
+/// [--only-sights 1]: of each weapon only what one sees while aiming, [--sight-cost 1]: and what that costs, only with a real card
 /// [--compare rays=1/rays=2] [--stay 1] [--calm 3] [--weather 1|2] [--flash 3] [--moments 9,36] [--views "from x,y,z,to x,y,z,explosion x,y,z,radius,frames…;…"], a single number instead of an explosion: so many bullet holes
 /// [--map-views overview,street]: places, or how many of them, from <see cref="Tour.MapViews"/>
 /// [--turning 3]: one picture of a view that turns by so many degrees each time
@@ -132,6 +133,12 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
             await ShowTurn(Numbers(degrees)[0]);
         }
 
+        bool early = Value("--weapons") is not null;
+        if (early)
+        {
+            await ShowPeople();
+        }
+
         foreach (string id in Value("--weapons")?.Split(',') ?? [])
         {
             await ShowWeapon(content.Weapons.All.First(weapon => weapon.Id == id));
@@ -195,7 +202,11 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
             }
         }
 
-        await ShowPeople();
+        if (!early)
+        {
+            await ShowPeople();
+        }
+
         // The places that the tours of the maps show too, but without a match. So it also works where a picture takes long.
         string map = (Value("--place") ?? "base:arena").Split(',')[0].Split(':')[1];
         string shown = Value("--map-views") ?? "";
@@ -426,6 +437,47 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
         RenderingServer.RenderLoopEnabled = false;
     }
 
+    /// <summary>What the graphics card needs while aiming with a scope whose glass is real, with one that fills the screen, and from the hip.</summary>
+    private async Task MeasureSights(string name, ViewModel view, Action<bool, bool> sights, Func<int, Task> hold)
+    {
+        if (Value("--sight-cost") is null)
+        {
+            return;
+        }
+
+        const int turns = 4, pictures = 25;
+        Rid[] views = [m_View.GetViewportRid(), m_World.SightGlass.PictureView];
+        Array.ForEach(views, one => RenderingServer.ViewportSetMeasureRenderTime(one, true));
+        string[] ways = ["hip", "full screen", "glass"];
+        List<double>[] times = [[], [], []], glass = [[], [], []];
+        m_View.RenderTargetUpdateMode = SubViewport.UpdateMode.Always;
+        RenderingServer.RenderLoopEnabled = true;
+        // In turns, because the speed of the card changes with its temperature.
+        for (int i = 0; i < turns * ways.Length; i++)
+        {
+            int way = i % ways.Length;
+            sights(way > 0, way == 2);
+            await hold(20);
+            for (int picture = 0; picture < pictures; picture++)
+            {
+                await hold(1);
+                double inside = way == 2 && view.Glass is { ZoomFov: > 0 } ? RenderingServer.ViewportGetMeasuredRenderTimeGpu(views[1]) : 0;
+                glass[way].Add(inside);
+                times[way].Add(RenderingServer.ViewportGetMeasuredRenderTimeGpu(views[0]) + inside);
+            }
+        }
+
+        RenderingServer.RenderLoopEnabled = false;
+        m_View.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled;
+        sights(true, true);
+        await hold(20);
+        double Middle(List<double> all) => all.Order().ElementAt(all.Count / 2);
+        for (int way = 0; way < ways.Length; way++)
+        {
+            GD.Print(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"SIGHTS {name}, {ways[way]}: {Middle(times[way]):0.00} ms, of that {Middle(glass[way]):0.00} ms in the glass"));
+        }
+    }
+
     private async Task ShowWeapon(Weapon weapon)
     {
         string name = weapon.Id.Split(':')[1];
@@ -434,6 +486,7 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
         var view = new ViewModel();
         m_Camera.AddChild(view);
         view.Equip(m_Assets, weapon, null, m_Assets.CreateArms(look), look.Gloves ?? look.Arms, sharp: true);
+        m_World.PrepareViewModel(view);
         var state = new PlayerState { OnGround = true, ActiveSlot = 1, Primary = new WeaponSlot(number, (short)weapon.Magazine, 100) };
         async Task Hold(int frames)
         {
@@ -442,6 +495,9 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
                 view.Update(new ViewFrame(state, weapon, 60, 0, Vector2.Zero, false), 1f / 60);
                 m_World.ShowBarrel(view.Muzzle, view.Heat, 1f / 60);
                 m_World.ShowAim(view.Aimed, view.SightDistance);
+                // As in a match
+                m_Camera.Fov = Mathf.Lerp(62, weapon.CanAim ? weapon.AimFov : state.Zoomed && !view.ShowsGlass ? weapon.ZoomFov : 62 * 0.88f, state.AimShare);
+                m_World.ShowSight(m_Camera, view.Glass);
                 await Frames(1);
             }
         }
@@ -461,6 +517,15 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
         await Draw($"{name}-smoke");
         state.AimShare = 1;
         await Hold(60);
+        await Draw($"{name}-sights");
+        await MeasureSights(name, view, (aims, real) => (state.AimShare, state.Zoomed, view.HasRealScopes) = (aims ? 1 : 0, aims, real), Hold);
+        if (Value("--only-sights") is not null)
+        {
+            view.QueueFree();
+            m_World.ShowSight(m_Camera, null);
+            return;
+        }
+
         Shoot();
         await Hold(1);
         await Draw($"{name}-aimed");
@@ -475,6 +540,8 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
         await Hold(30);
         await Draw($"{name}-hot");
         view.QueueFree();
+        m_World.ShowSight(m_Camera, null);
+        m_Camera.Fov = 75;
 
         // The same weapon in the hands of somebody else, from the side
         Vector3 there = m_Camera.GlobalTransform * new Vector3(0, -0.1f, -1.3f);

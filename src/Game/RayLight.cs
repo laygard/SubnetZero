@@ -67,6 +67,11 @@ public sealed partial class RayLight : CompositorEffect
         Memory = new RayMemory(this);
     }
 
+    /// <summary>For a second picture of the same world. It has the light, the map and the programs of the first one, and its own memory.</summary>
+    public RayLight(RayLight lead) : this() => m_Lead = lead;
+
+    private readonly RayLight? m_Lead;
+
     /// <summary>Keeps every finished picture, so that mirrors can show what was in it.</summary>
     public RayMemory Memory { get; }
 
@@ -131,10 +136,17 @@ public sealed partial class RayLight : CompositorEffect
     public static readonly StringName RoughName = "ray_rough";
     public static readonly StringName LightName = "ray_light";
     public static readonly StringName MirrorName = "ray_mirror";
+    /// <summary>The same three for the glass of a scope.</summary>
+    public static readonly StringName LensSizeName = "ray_lens_size";
+    public static readonly StringName LensLightName = "ray_lens_light";
+    public static readonly StringName LensMirrorName = "ray_lens_mirror";
 
     private const string Declaration = """
         global uniform sampler2D ray_light : filter_linear, repeat_disable;
         global uniform sampler2D ray_mirror : filter_linear, repeat_disable;
+        global uniform sampler2D ray_lens_light : filter_linear, repeat_disable;
+        global uniform sampler2D ray_lens_mirror : filter_linear, repeat_disable;
+        global uniform vec4 ray_lens_size;
         global uniform vec4 ray_size;
         global uniform float ray_even;
         global uniform float ray_rough;
@@ -143,9 +155,11 @@ public sealed partial class RayLight : CompositorEffect
 
     private const string Use = """
 
-            // Real rays instead of the even light. Other pictures, such as in menus, have none.
-            if (ray_size.z > 0.0 && abs(VIEWPORT_SIZE.x - ray_size.x) + abs(VIEWPORT_SIZE.y - ray_size.y) < 2.5) {
-                vec4 ray_shine = textureLod(ray_light, SCREEN_UV, 0.0);
+            // Real rays instead of the even light, on the screen and in the glass of a scope. Other pictures, such as in menus, have none.
+            bool ray_in_lens = ray_lens_size.z > 0.0 && abs(VIEWPORT_SIZE.x - ray_lens_size.x) + abs(VIEWPORT_SIZE.y - ray_lens_size.y) < 0.5;
+            if (ray_in_lens || (ray_size.z > 0.0 && abs(VIEWPORT_SIZE.x - ray_size.x) + abs(VIEWPORT_SIZE.y - ray_size.y) < 2.5)) {
+                vec4 ray_shares = ray_in_lens ? ray_lens_size : ray_size;
+                vec4 ray_shine = ray_in_lens ? textureLod(ray_lens_light, SCREEN_UV, 0.0) : textureLod(ray_light, SCREEN_UV, 0.0);
         #ifdef CROWDED
                 // Rays go through leaves, so nobody else knows that they take the light away from each other.
                 ray_shine.rgb *= mix(1.0, 0.72, CROWDED);
@@ -156,11 +170,11 @@ public sealed partial class RayLight : CompositorEffect
                 float ray_over = ray_bright / (ray_even * 1.2);
                 ray_shine.rgb = mix(vec3(ray_bright), ray_shine.rgb, 0.65) / sqrt(1.0 + ray_over * ray_over);
         #endif
-                IRRADIANCE = vec4(ray_shine.rgb, ray_shine.a * ray_size.z);
-                vec4 ray_image = textureLod(ray_mirror, SCREEN_UV, 0.0);
+                IRRADIANCE = vec4(ray_shine.rgb, ray_shine.a * ray_shares.z);
+                vec4 ray_image = ray_in_lens ? textureLod(ray_lens_mirror, SCREEN_UV, 0.0) : textureLod(ray_mirror, SCREEN_UV, 0.0);
                 // Inside no sky shines on anything, so worn and smooth places of one floor must not differ in where their shine comes from.
                 float ray_whole = mix(ray_image.a, 1.0, ray_rough);
-                RADIANCE = vec4(mix(ray_shine.rgb, ray_image.rgb, ray_image.a / max(ray_whole, 0.001)), ray_whole * ray_size.w);
+                RADIANCE = vec4(mix(ray_shine.rgb, ray_image.rgb, ray_image.a / max(ray_whole, 0.001)), ray_whole * ray_shares.w);
             }
         }
         """;
@@ -212,10 +226,24 @@ public sealed partial class RayLight : CompositorEffect
             return !m_Failed;
         }
 
-        if (!IsPossible)
+        if (!IsPossible || m_Lead?.Prepare() == false)
         {
             m_Failed = true;
             return false;
+        }
+
+        if (m_Lead is not null)
+        {
+            m_Device = m_Lead.m_Device!;
+            (m_Trace, m_Gather, m_Spread, m_Remember, m_Smooth, m_Sharp) = (m_Lead.m_Trace, m_Lead.m_Gather, m_Lead.m_Spread, m_Lead.m_Remember, m_Lead.m_Smooth, m_Lead.m_Sharp);
+            foreach ((Rid shader, Rid pipeline) in m_Lead.m_Pipelines)
+            {
+                m_Pipelines[shader] = pipeline;
+            }
+
+            m_Numbers = Own(m_Device.UniformBufferCreate((uint)m_Bytes.Length));
+            m_LampList = Own(m_Device.StorageBufferCreate(MostLamps * 32));
+            return true;
         }
 
         m_Device = RenderingServer.GetRenderingDevice();
@@ -308,8 +336,7 @@ public sealed partial class RayLight : CompositorEffect
     {
         Enabled = false;
         Memory.Enabled = false;
-        Scene?.Release();
-        Scene = null;
+        LeaveScene();
         if (m_Device is not null)
         {
             // The sets and pipelines disappear together with what they are made of.
@@ -333,9 +360,27 @@ public sealed partial class RayLight : CompositorEffect
         m_Rests = true;
         Results = default;
         m_KnownWorld = null;
-        Scene?.Release();
-        Scene = null;
+        LeaveScene();
         Restart();
+    }
+
+    private void LeaveScene()
+    {
+        if (m_Lead is null)
+        {
+            Scene?.Release();
+        }
+
+        Scene = null;
+    }
+
+    private void FollowLead(RayLight lead)
+    {
+        (Scene, m_Looks, m_Sky) = (lead.Scene, lead.m_Looks, lead.m_Sky);
+        (SunWay, SunLight, EvenLight, SkyLight, MeanLight, Strength, Least) = (lead.SunWay, lead.SunLight, lead.EvenLight, lead.SkyLight, lead.MeanLight, lead.Strength, lead.Least);
+        (LampTint, Bounces, HasMirrors, Coarseness) = (lead.LampTint, lead.Bounces, lead.HasMirrors, lead.Coarseness);
+        Lamps.Clear();
+        Lamps.AddRange(lead.Lamps);
     }
 
     /// <summary>Forgets the pictures before.</summary>
@@ -357,6 +402,11 @@ public sealed partial class RayLight : CompositorEffect
             return;
         }
 
+        if (m_Lead is not null)
+        {
+            FollowLead(m_Lead);
+        }
+
         if (m_Failed || m_Device is null || Scene is not { IsReady: true } world || !Results.Light.IsValid || renderData.GetRenderSceneBuffers() is not RenderSceneBuffersRD buffers || renderData.GetRenderSceneData() is not RenderSceneData scene)
         {
             return;
@@ -369,7 +419,11 @@ public sealed partial class RayLight : CompositorEffect
         }
 
         world.Update();
-        PrepareLooks(world);
+        if (m_Lead is null)
+        {
+            PrepareLooks(world);
+        }
+
         CreateTextures(buffers, size);
         Transform3D now = scene.GetCamTransform(), before = (m_Before ?? now).AffineInverse();
         Projection lens = scene.GetCamProjection();

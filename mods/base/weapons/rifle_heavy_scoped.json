@@ -26,6 +26,7 @@
   "spreadRunning": 3,
   "spreadInAir": 8,
   "zoomFov": 38,
+  "aim": {"lens": 0.0142},
   "zoomSpread": 0.09,
   "zoomSpeedFactor": 0.65,
   "recoilRecoveryPerSecond": 7,

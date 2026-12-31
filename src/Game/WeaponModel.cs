@@ -170,6 +170,9 @@ public sealed partial class WeaponModel : Node3D
     /// <summary>The model itself, without hands and additions.</summary>
     public Node3D? Body => m_Model;
 
+    /// <summary>How the model has moved away from its rest, for example during a trick.</summary>
+    public Transform3D BodyPlace => m_Model is null ? Transform3D.Identity : m_Model.Transform * m_ModelPlace.AffineInverse();
+
     /// <summary>In the first person the whole weapon already moves with the arms.</summary>
     public bool KicksItself { get; set; } = true;
 

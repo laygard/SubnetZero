@@ -10,7 +10,55 @@ public sealed partial class WorldView
     private const float CalmWhileAiming = 0.7f;
 
     private readonly LensBlur m_Lens = new();
+    private readonly SightGlass m_SightGlass = new();
     private float m_AimBlur;
+
+    /// <summary>What can be seen in the glass of the own sight. Has to be called for every picture.</summary>
+    public void ShowSight(Camera3D camera, SightView? sight)
+    {
+        m_SightGlass.Show(camera, sight, m_Environment, m_Graphics[GraphicsParts.Upscaling] == 0 || !HasEverything ? 1 : GraphicsParts.ScaleOf(m_Graphics[GraphicsParts.Scale]));
+        FollowSun(camera);
+    }
+
+    /// <summary>
+    /// The same sun once more for the glass of a scope, with half as many stages of shadows. Each stage draws everything that throws a
+    /// shadow again, and the narrow view through a scope hardly needs them.
+    /// </summary>
+    private readonly DirectionalLight3D m_LensSun = new() { Layers = LensSunLayer, Visible = false };
+
+    private void FollowSun(Camera3D camera)
+    {
+        m_LensSun.Visible = m_SightGlass.IsDrawn && m_Sun.Visible;
+        if (!m_LensSun.Visible)
+        {
+            return;
+        }
+
+        if ((camera.CullMask & LensSunLayer) != 0)
+        {
+            camera.CullMask &= ~LensSunLayer;
+        }
+
+        m_LensSun.GlobalBasis = m_Sun.GlobalBasis;
+        (m_LensSun.LightColor, m_LensSun.LightEnergy, m_LensSun.LightAngularDistance, m_LensSun.LightCullMask, m_LensSun.SkyMode) = (m_Sun.LightColor, m_Sun.LightEnergy, m_Sun.LightAngularDistance, m_Sun.LightCullMask, m_Sun.SkyMode);
+        (m_LensSun.ShadowEnabled, m_LensSun.ShadowCasterMask, m_LensSun.ShadowBlur, m_LensSun.ShadowBias, m_LensSun.ShadowNormalBias, m_LensSun.ShadowOpacity) = (m_Sun.ShadowEnabled, m_Sun.ShadowCasterMask, m_Sun.ShadowBlur, m_Sun.ShadowBias, m_Sun.ShadowNormalBias, m_Sun.ShadowOpacity);
+        (m_LensSun.DirectionalShadowMaxDistance, m_LensSun.DirectionalShadowFadeStart, m_LensSun.DirectionalShadowBlendSplits) = (m_Sun.DirectionalShadowMaxDistance, m_Sun.DirectionalShadowFadeStart, m_Sun.DirectionalShadowBlendSplits);
+        m_LensSun.DirectionalShadowMode = AutoTest.Switch("--lens-all-shadows") ? m_Sun.DirectionalShadowMode : DirectionalLight3D.ShadowMode.Parallel2Splits;
+        m_LensSun.DirectionalShadowSplit1 = m_LensSun.DirectionalShadowMode == m_Sun.DirectionalShadowMode ? m_Sun.DirectionalShadowSplit1 : 0.35f;
+        (m_LensSun.DirectionalShadowSplit2, m_LensSun.DirectionalShadowSplit3) = (m_Sun.DirectionalShadowSplit2, m_Sun.DirectionalShadowSplit3);
+    }
+
+    /// <summary>While loading: what the glass of a scope needs is made now, or the first aimed shot would have to wait for it.</summary>
+    private void PrepareSight(bool isOn)
+    {
+        if (GetViewport().GetCamera3D() is Camera3D camera && HasEverything && m_Graphics[GraphicsParts.Scopes] > 0)
+        {
+            const float away = 0.1f;
+            ShowSight(camera, isOn ? new SightView(camera.GlobalTransform.TranslatedLocal(new Vector3(0, 0, -away)), 0.014f, away, camera.Fov / 2, 1) : null);
+        }
+    }
+
+    public SightGlass SightGlass => m_SightGlass;
 
     /// <summary>Has to be called for every picture in which somebody aims.</summary>
     /// <param name="aim">0 to 1, how far the sights are at the eye.</param>

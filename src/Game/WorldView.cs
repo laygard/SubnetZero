@@ -34,6 +34,9 @@ public sealed partial class WorldView : Node3D
 
     /// <summary>What only throws shadows of lamps in rooms.</summary>
     public const uint LampLayer = 16;
+    /// <summary>The sun that everybody sees, and the one that only shines in the glass of a scope.</summary>
+    public const uint SunLayer = 128;
+    public const uint LensSunLayer = 64;
     private const uint AllLayers = 0xFFFFF;
 
     /// <summary>What pictures on the ground may color: all but the own hands and weapon.</summary>
@@ -98,6 +101,7 @@ public sealed partial class WorldView : Node3D
     private Godot.Environment? m_Environment;
     private readonly DirectionalLight3D m_Sun = new()
     {
+        Layers = SunLayer,
         ShadowEnabled = true,
         ShadowCasterMask = AllLayers & ~LampLayer,
         LightAngularDistance = 0.5f,
@@ -107,6 +111,7 @@ public sealed partial class WorldView : Node3D
     /// <summary>The same sun for what is only close to the camera. It has no shadows, <see cref="UpdateViewLight"/> switches it off in the shade.</summary>
     private readonly DirectionalLight3D m_ViewSun = new()
     {
+        Layers = ViewLayer,
         LightCullMask = ViewLayer,
         SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly,
         LightBakeMode = Light3D.BakeMode.Disabled,
@@ -177,7 +182,7 @@ public sealed partial class WorldView : Node3D
     {
         m_Lens.Release();
         ReleaseRays();
-        foreach (Node node in (Node[])[m_Map, m_Film, m_WaterTint, m_HandLight, m_Sun, m_Fill, m_ViewSun])
+        foreach (Node node in (Node[])[m_Map, m_Film, m_WaterTint, m_SightGlass, m_HandLight, m_Sun, m_LensSun, m_Fill, m_ViewSun])
         {
             if (node.GetParent() is null)
             {
@@ -439,6 +444,7 @@ public sealed partial class WorldView : Node3D
                 groups[visible].ForEach(mesh => mesh.Visible = true);
             }
 
+            PrepareSight(isOn: i >= pictures - 2);
             ulong start = Time.GetTicksMsec();
             yield return LoadStep.Wait;
             isSlow = Time.GetTicksMsec() - start > SlowPicture * 1000;
@@ -446,6 +452,7 @@ public sealed partial class WorldView : Node3D
             ShaderWarmUp.Mark("picture " + i);
         }
 
+        PrepareSight(isOn: false);
         samples?.QueueFree();
         damaged.QueueFree();
         glass?.QueueFree();
@@ -509,7 +516,9 @@ public sealed partial class WorldView : Node3D
         };
         SetGraphics(graphics);
         AddChild(new WorldEnvironment { Environment = m_Environment, Compositor = new Compositor { CompositorEffects = [m_Rays, m_Rays.Memory, m_Lens] } });
+        AddChild(m_SightGlass);
         AddChild(m_Sun);
+        AddChild(m_LensSun);
         AddChild(m_Fill);
         // The Compatibility renderer would let both suns shine on everything.
         m_HasViewSun = RenderingServer.GetCurrentRenderingMethod() != "gl_compatibility";

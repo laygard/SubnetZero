@@ -148,6 +148,7 @@ public sealed partial class WorldView
             }
 
             ShareRays(default);
+            UpdateLensRays();
             return;
         }
 
@@ -201,6 +202,7 @@ public sealed partial class WorldView
         }
 
         ShareRays(m_Rays.HasResult && m_KnowsSky ? new Vector4(m_RaySize.X, m_RaySize.Y, 1 - (isInside || m_IsNight ? LeastLightInside : LeastLight), m_Rays.HasMirrors ? 1 : 0) : default);
+        UpdateLensRays();
     }
 
     /// <summary>All lamps that shine now. Near ones may share their light with an area, but walls throw back all of it.</summary>
@@ -342,6 +344,7 @@ public sealed partial class WorldView
         LeaveRayPictures();
         (m_RayLightPicture.TextureRdRid, m_RayMirrorPicture.TextureRdRid) = (default, default);
         (m_RaySize, m_RayMap) = (default, null);
+        PutLensRaysAway();
         m_Rays.Rest();
     }
 
@@ -370,6 +373,7 @@ public sealed partial class WorldView
 
     private void ReleaseRays()
     {
+        ReleaseLensRays();
         (Rid light, Rid mirror) = m_Rays.Results;
         m_Rays.Release();
         if (m_IsWatching)

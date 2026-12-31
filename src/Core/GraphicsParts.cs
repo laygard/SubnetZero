@@ -86,7 +86,10 @@ public static class GraphicsParts
     public static readonly GraphicsPart Haze = new("haze", [0, 0, 1, 2], [Off, Normal, Fine]) { IsDemanding = true };
     public static readonly GraphicsPart Glow = new("glow", [0, 1, 1, 1], [Off, "common.on"]);
 
-    // ---------- Blur ----------
+    // ---------- Sights and blur ----------
+
+    /// <summary>A scope shows its larger picture on the whole screen or only in its glass. The second one draws the world twice while aiming.</summary>
+    public static readonly GraphicsPart Scopes = new("scopes", [1, 1, 1, 1], ["graphics.scope_screen", "graphics.scope_glass"]) { IsFree = true };
 
     /// <summary>Only what is closer to the eye than the sights: the back of the own weapon. Nothing that matters is ever out of focus.</summary>
     public static readonly GraphicsPart AimBlur = new("aim_blur", [0, 0, 1, 1], [Off, "common.on"]) { IsFree = true, IsDemanding = true };
@@ -124,7 +127,7 @@ public static class GraphicsParts
     [
         new("graphics.group_resolution", [Upscaling, Scale, Sharpness, Wires, Edges]),
         new("graphics.group_light", [Shadows, ShadowReach, ContactShadows, SoftLamps, Corners, NearLight, BouncedLight, Reflections, RoomMirrors, Rays, RayMirrors, Haze, Glow]),
-        new("graphics.group_blur", [AimBlur, MotionBlur]),
+        new("graphics.group_blur", [Scopes, AimBlur, MotionBlur]),
         new("graphics.group_details", [Textures, Filter, Surfaces, Aging, Figures, Grass, Wind, Rain, Lightning, Shapes, Film, Mood]),
     ];
 
