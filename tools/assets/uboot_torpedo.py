@@ -183,20 +183,25 @@ def beam(x, low, high, axis):
 
 def rack(plan, low, high):
     """Torpedoes side by side and above each other in their saddles, their noses towards the bow."""
-    # Noses and tails are slimmer than the cradle
-    plan.hidden(low + (0.22, 0, 0), high - (0.7, 0, 0), "round")
-    plan.hidden(low + (0, 0, 0.1), high - (0, 0, 0.1), "round")
-    plan.hidden(low, (high[0], low[1] + 0.2, high[2]), "round")
     y, deep, tall, long = low[1], high[2] - low[2], high[1] - low[1], high[0] - low[0]
     count, layers = max(1, round(deep / 0.72)), max(1, round((tall - 0.3) / 0.8))
     wide = (deep - 0.12) / count
     r = min(wide / 2 - 0.03, 0.31)
     rise = (tall - 0.16) / layers
+    # The collision follows the bodies: nobody gets through between them, but shots hit what one sees
+    edge = 0.06 + wide / 2 - r
+    plan.hidden((low[0] + 0.12, y, low[2] + edge + 0.3 * r), (high[0] - 0.75, high[1], high[2] - edge - 0.3 * r), "round")
+    plan.hidden((low[0] + 0.3, y, low[2]), (high[0] - 0.9, y + 0.2, high[2]), "round")
+    for layer in range(layers):
+        h = y + 0.16 + (layer + 0.5) * rise
+        for x0, x1, tall_part, wide_part in ((0.3, TAIL + 0.1, 0.42, 0.93), (0.05, 0.1, 0.35, 0.45)):
+            plan.hidden((low[0] + x0, h - r * tall_part, low[2] + 0.06 + wide / 2 - r * wide_part), (high[0] - x1, h + r * tall_part, high[2] - 0.06 - wide / 2 + r * wide_part), "round")
     stands = np.linspace(0.85, long - TAIL - 0.55, 3)
     for z in (low[2] + 0.05, high[2] - 0.05):
         mesh.box((low[0] + 0.3, y, z - 0.05), (high[0] - 0.9, y + 0.1, z + 0.05), METAL, shade(FRAME, 0.7), 0.01)
     for x in stands:
         for z in (low[2], high[2] - 0.1):
+            plan.hidden((low[0] + x - 0.05, y, z), (low[0] + x + 0.05, high[1], z + 0.1), "round")
             beam(low[0] + x, (0, y + 0.1, z), (0, high[1], z + 0.1), 1)
             mesh.box((low[0] + x - 0.1, y + 0.1, z - 0.0), (low[0] + x + 0.1, y + 0.116, z + 0.1), METAL, FRAME, 0.004)
         for layer in range(layers):
@@ -211,4 +216,5 @@ def rack(plan, low, high):
     for layer in range(1, layers):
         h = y + 0.16 + layer * rise
         for z, side in ((low[2], -1), (high[2], 1)):
-            mesh.tube([(low[0] + stands[0] - 0.12, h, z + side * 0.02), (low[0] + stands[-1] + 0.12, h, z + side * 0.02)], 0.02, METAL, (214, 172, 52), 10, caps=True)
+            plan.hidden((low[0] + stands[0] - 0.12, h - 0.03, z - side * 0.05 - 0.05), (low[0] + stands[-1] + 0.12, h + 0.03, z - side * 0.05 + 0.05), "round")
+            mesh.tube([(low[0] + stands[0] - 0.12, h, z - side * 0.05), (low[0] + stands[-1] + 0.12, h, z - side * 0.05)], 0.02, METAL, (214, 172, 52), 10, caps=True)

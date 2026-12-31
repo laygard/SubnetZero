@@ -19,7 +19,7 @@ public sealed partial class WorldView
     private const float EmergencyBright = 1.5f;
     // Red carries less light than white, so there has to be more of it to see somebody in dark clothes.
     private static readonly (float Dark, float Bright) m_AlertAmbient = (0.65f, 1);
-    private static readonly (float Dark, float Bright) m_EmergencyAmbient = (0.5f, 0.8f);
+    private static readonly (float Dark, float Bright) m_EmergencyAmbient = (0.66f, 0.9f);
     private const string RedMaterial = "lamp_red";
     private const string LampMaterial = "lamp_";
 
