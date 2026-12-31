@@ -17,6 +17,9 @@ public enum ThingKind : byte
 
     /// <summary>One panel of a construction fence. It has no collision, because it stands beyond the border.</summary>
     Fence,
+
+    /// <summary>The concrete under such a fence.</summary>
+    Foot,
 }
 
 /// <summary>How a thing lies: its center of mass, and how it is turned compared to its place at home.</summary>
@@ -97,6 +100,8 @@ public sealed record MapThing(ThingKind Kind, Aabb Bounds, DecorMaterial Materia
                 return this with { Pivot = pivot, Shape = new TumbleShape(new Vector3(wide * 1.4f, 2.4f, wide * 1.4f), -1, 32, 0.15f, [.. tips]) };
             }
 
+            case ThingKind.Foot:
+                return this with { Pivot = middle, Shape = new TumbleShape(extent, -1, 28, 0.06f, [.. CornersOf(extent / 2).Select(corner => Vector3.Transform(corner, Slant))]) };
             case ThingKind.Fence:
                 return this with { Pivot = middle, Shape = new TumbleShape(extent, -1, 28, 0.2f, [.. CornersOf(extent / 2).Select(corner => Vector3.Transform(corner, Slant))]) };
             default:

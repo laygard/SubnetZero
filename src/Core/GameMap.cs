@@ -509,12 +509,13 @@ public sealed class GameMap
         return result;
     }
 
-    /// <summary>Panels of a construction fence are details. Those of the same place belong together.</summary>
+    /// <summary>Panels of a construction fence and what they stand in are details. Those of the same place belong together.</summary>
     private const string FencePanel = "/site_fence.glb";
 
     /// <summary>How wide, high and thick a panel is, and how high its lower edge is above the ground.</summary>
     private static readonly Vector3 m_FenceSize = new(3.48f, 1.97f, 0.06f);
     private const float FenceGap = 0.03f;
+    private static readonly Vector3 m_FootSize = new(0.24f, 0.13f, 0.72f);
 
     private static List<MapThing> ReadThings(string id, JsonElement root, IReadOnlyList<MapBox> boxes)
     {
@@ -554,6 +555,8 @@ public sealed class GameMap
 
     private static IEnumerable<MapThing> FindFences(List<MapDetail> details)
     {
+        // Two panels share a clamp, and the one that is the first in the list takes it along.
+        HashSet<int> clamps = [.. Enumerable.Range(0, details.Count).Where(i => details[i].Model.EndsWith(FencePanel, StringComparison.Ordinal) && details[i].Part == "clamp")];
         for (int i = 0; i < details.Count; i++)
         {
             MapDetail panel = details[i];
@@ -566,8 +569,21 @@ public sealed class GameMap
             Quaternion turn = panel.Turn;
             Vector3 center = panel.Position + Vector3.Transform(new Vector3(0, (size.Y / 2) + FenceGap, 0), turn);
             Vector3 reach = (Vector3.Abs(Vector3.Transform(Vector3.UnitX, turn)) * size.X) + (Vector3.Abs(Vector3.Transform(Vector3.UnitY, turn)) * size.Y) + (Vector3.Abs(Vector3.Transform(Vector3.UnitZ, turn)) * size.Z);
-            int[] own = [i, .. Enumerable.Range(0, details.Count).Where(other => details[other].Model == panel.Model && details[other].Part.StartsWith("tarp", StringComparison.Ordinal) && Vector3.DistanceSquared(details[other].Position, panel.Position) < 0.01f)];
+            int[] own = [i, .. Enumerable.Range(0, details.Count).Where(other => details[other].Model == panel.Model && details[other].Part.StartsWith("tarp", StringComparison.Ordinal) && Vector3.DistanceSquared(details[other].Position, panel.Position) < 0.01f)
+                .Concat(clamps.Where(clamp => MathF.Abs(Vector3.Distance(details[clamp].Position, panel.Position) - (size.X / 2)) < 0.15f).ToList())];
+            clamps.ExceptWith(own);
             yield return new MapThing(ThingKind.Fence, new Aabb(center - (reach / 2), center + (reach / 2)), DecorMaterial.Metal, [], -1, own) { Slant = turn }.Weighed([], size);
+        }
+
+        for (int i = 0; i < details.Count; i++)
+        {
+            MapDetail foot = details[i];
+            if (foot.Model.EndsWith(FencePanel, StringComparison.Ordinal) && foot.Part == "foot")
+            {
+                Vector3 size = m_FootSize * foot.Scale, center = foot.Position + Vector3.Transform(new Vector3(0, size.Y / 2, 0), foot.Turn);
+                Vector3 reach = (Vector3.Abs(Vector3.Transform(Vector3.UnitX, foot.Turn)) * size.X) + (Vector3.Abs(Vector3.Transform(Vector3.UnitY, foot.Turn)) * size.Y) + (Vector3.Abs(Vector3.Transform(Vector3.UnitZ, foot.Turn)) * size.Z);
+                yield return new MapThing(ThingKind.Foot, new Aabb(center - (reach / 2), center + (reach / 2)), DecorMaterial.Ceramic, [], -1, [i]) { Slant = foot.Turn }.Weighed([], size);
+            }
         }
     }
 

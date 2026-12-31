@@ -202,7 +202,7 @@ public sealed class ThingField
             }
         }
 
-        if (thing.Kind == ThingKind.Fence)
+        if (thing.Kind is ThingKind.Fence or ThingKind.Foot)
         {
             // The floor of a map ends at its border, and behind that it stands on what is only drawn.
             solid.Add(TumbleObstacle.Of(new Aabb(new Vector3(-500, thing.Bounds.Min.Y - 2, -500), new Vector3(500, thing.Bounds.Min.Y - 0.02f, 500))));
