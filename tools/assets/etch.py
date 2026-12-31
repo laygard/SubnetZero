@@ -99,6 +99,27 @@ class Side:
         tile = 128 - (1 - np.minimum(*cuts) ** 0.8) * depth / DEEPEST * 128
         self.depth.paste(Image.fromarray(np.clip(tile, 0, 255).astype("u1")), (x0, y0), mask.crop((x0, y0, x1, y1)))
 
+    def scroll(self, y, v, radius, start=0.0, turns=1.6, side=1, width=0.0004, depth=0.00025):
+        """Curl of an old hand engraving with small leaves outside."""
+        points = []
+        for i in range(37):
+            t = i / 36
+            a, r = math.radians(start) + side * turns * 2 * math.pi * t, radius * (1 - 0.86 * t)
+            points.append((y + r * math.cos(a), v + r * math.sin(a)))
+            if i % 4 == 0 and i < 24:
+                b = a - side * 0.5
+                self.line([points[-1], (y + r * 1.32 * math.cos(b), v + r * 1.32 * math.sin(b))], width * 0.8, depth)
+        self.line(points, width, depth)
+
+    def grind(self, y0, y1, v0, v1, rng, density=2600, turn=1.45):
+        """Marks of a grinding belt across a blade, all in nearly the same direction."""
+        for _ in range(round((y1 - y0) * density)):
+            y, v, a, size = rng.uniform(y0, y1), rng.uniform(v0, v1), rng.normal(turn, 0.05), rng.uniform(0.003, 0.012)
+            points = [self.dot(y + size * t * math.cos(a), v + size * t * math.sin(a)) for t in (-0.5, 0.5)]
+            strength, level = int(rng.uniform(20, 150)), self._level(rng.uniform(0.00002, 0.00012))
+            self._draw("bare", lambda pen: pen.line(points, fill=strength, width=1))
+            self._draw("depth", lambda pen: pen.line(points, fill=level, width=1))
+
     def scratches(self, count, rng, length=(0.002, 0.016), along=0.35):
         """Thin bright lines that come from slings, tables and other weapons."""
         for _ in range(count):

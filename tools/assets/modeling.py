@@ -496,7 +496,9 @@ def surface(name, color, roughness, metallic, wear=0.0, wear_color=(0.5, 0.5, 0.
     corner = nodes.new("ShaderNodeAmbientOcclusion")
     corner.samples = 12
     corner.inputs["Distance"].default_value = 0.006
-    dirt = math_node("MULTIPLY", math_node("SUBTRACT", 1.0, corner.outputs["AO"]), math_node("MULTIPLY_ADD", large.outputs[0], 1.5, 0.05))
+    # In the close pictures only narrow corners are dirty: below the teeth of a rail it looked like creased leather.
+    hidden = math_node("SUBTRACT", 0.66 if etched else 1.0, corner.outputs["AO"])
+    dirt = math_node("MULTIPLY", math_node("MAXIMUM", hidden, 0.0), math_node("MULTIPLY_ADD", large.outputs[0], 1.5, 0.05))
     if etched:
         # Dirt and old oil stay in what is cut in.
         dirt = math_node("ADD", dirt, math_node("MULTIPLY", math_node("MULTIPLY", sunk, 0.8), math_node("SUBTRACT", 1.0, etched[1])))

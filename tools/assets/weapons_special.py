@@ -265,10 +265,17 @@ def machete(m):
     """Broad blade with a ground edge and a groove, wooden scales with brass rivets."""
     edge = [(0.459, 0.0035), (0.452, -0.0145), (0.4325, -0.0305), (0.4, -0.0382), (0.34, -0.0372), (0.24, -0.0282), (0.14, -0.0205), (0.078, -0.0185)]
     back = [(0.058, -0.004), (0.058, 0.0165), (0.15, 0.0182), (0.3, 0.0215), (0.395, 0.0255), (0.438, 0.0205)]
-    blade = _ground(m["steel"], back, edge, 0.0016, 0.0125)
+    blade = _ground(m["park"], back, edge, 0.0016, 0.0125)
     cut(blade, *[slot(0.21, 0.0085, 0.2, 0.0048, x=side * 0.0054, depth=0.0086) for side in (-1, 1)], slot(0.418, 0.0085, 0.0075, 0.0075, depth=0.02))
+    _dark_blade(blade, m)
     rows = [S(-0.0885, -0.0275, 0.0085, 0.0215, 0.0085), S(-0.074, -0.0282, 0.0165, 0.0258, 0.0112), S(-0.055, -0.0185, 0.0185, 0.0262, 0.0118), S(-0.02, -0.0158, 0.0165, 0.0258, 0.0118), S(0.015, -0.0175, 0.0178, 0.0262, 0.0118), S(0.045, -0.0158, 0.0178, 0.0252, 0.0112), S(0.0645, -0.0192, 0.0182, 0.0225, 0.0098)]
     return [blade, _handle(m, rows, "wood", ((0.04, 0.0), (-0.004, 0.0), (-0.05, 0.0)), 0.0122), body([S(0.063, -0.0215, 0.0205, 0.0165, 0.003), S(0.0695, -0.0205, 0.0195, 0.0125, 0.003)], m["steel"], steps=3)], (0, 0.45, 0.0), None
+
+
+def _dark_blade(blade, m):
+    """Black finish against reflections, only the bevel that was ground afterwards is bright."""
+    paint(blade, m["steel"], lambda p, n: 0.3 < abs(n.x) < 0.9985)
+    return blade
 
 
 def _ground(material, back, edge, half, height):
@@ -344,8 +351,9 @@ def knife(m):
     """Field knife: ground blade with a groove, small teeth at the rear of the back, rough handle."""
     edge = [(0.2365, -0.0035), (0.2255, -0.0088), (0.2075, -0.0128), (0.18, -0.0152), (0.13, -0.0162), (0.076, -0.0158)]
     back = [(0.056, -0.0035), (0.056, 0.0142), (0.13, 0.0142), (0.176, 0.0135), (0.205, 0.0078), (0.226, 0.0012)]
-    blade = _ground(m["steel"], back, edge, 0.0021, 0.0112)
+    blade = _ground(m["park"], back, edge, 0.0021, 0.0112)
     cut(blade, *[slot(0.115, 0.0065, 0.09, 0.0042, x=side * 0.0058, depth=0.0088) for side in (-1, 1)], *[prism([(0.066 + i * 0.0055, 0.016), (0.0685 + i * 0.0055, 0.0118), (0.0702 + i * 0.0055, 0.016)], 0.02, m["steel"]) for i in range(7)])
+    _dark_blade(blade, m)
     rows = [S(-0.066, -0.0125, 0.0125, 0.0205, 0.0085), S(-0.056, -0.0142, 0.0148, 0.0238, 0.0108), S(-0.03, -0.0138, 0.0135, 0.0242, 0.0112), S(-0.008, -0.0162, 0.0142, 0.0252, 0.0118), S(0.014, -0.0138, 0.0145, 0.0242, 0.0112), S(0.034, -0.0162, 0.0142, 0.0238, 0.0108), S(0.0485, -0.0138, 0.0135, 0.0215, 0.0098)]
     handle = body(rows, m["polymer"], 3, 5, 0.0015)
     paint(handle, m["checker_dark"], lambda p, n: -0.05 < p.y < 0.036 and abs(n.y) < 0.5, y=(-0.05, 0.036))
