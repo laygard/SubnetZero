@@ -18,7 +18,8 @@ public sealed partial class WorldView
     private const float LeastLightInside = 0.4f;
 
     /// <summary>See <see cref="RayLight.Least"/>. Dark walls throw back so little that nobody would be seen in front of them.</summary>
-    private const float DarkestInside = 0.75f;
+    private const float DarkestInside = 1.1f;
+    private const float DarkestAtNight = 0.75f;
     private const float DarkestOutside = 0.45f;
 
     /// <summary>See <see cref="RayLight.Strength"/>. By day outside, at night, and in maps without any outside. Measured so that a picture is as bright as without rays.</summary>
@@ -184,7 +185,7 @@ public sealed partial class WorldView
         m_Rays.MeanLight = (mean * (isInside || m_IsNight ? LastWallLightInside : LastWallLight)) + (m_Rays.SunLight * (m_Rays.Bounces > 1 ? LastWallSunFine : LastWallSun));
         m_Rays.SunLight *= m_IsNight ? 1 : RaySunStrength;
         m_Rays.Strength = isInside ? m_InsideStrength : m_IsNight ? m_NightStrength : DayStrength;
-        m_Rays.Least = mean * (isInside || m_IsNight ? DarkestInside : DarkestOutside);
+        m_Rays.Least = mean * (isInside ? DarkestInside : m_IsNight ? DarkestAtNight : DarkestOutside);
         ListLamps();
         m_Rays.Coarseness = GetViewport().MeshLodThreshold;
         m_Rays.HasMirrors = m_Graphics[GraphicsParts.RayMirrors] > 0;
