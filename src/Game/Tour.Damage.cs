@@ -56,7 +56,8 @@ internal sealed partial class Tour
                 ids = Ask(server => row.Select((type, column) => server.AddDecor($"base:{type}", PlaceOf(column), yaw) ?? -1).ToList());
                 Look(new Vector3(0.3f, 1.25f, z + 3.6f), new Vector3(0, 0.4f, z));
             });
-            Step(0.8, () => Shoot(3, 0.35f));
+            Step(1, () => screenshot($"{name}-0-new"));
+            Step(0.3, () => Shoot(3, 0.35f));
             Step(1.2, () => screenshot($"{name}-1-holes"));
             Step(0.3, () => Shoot(4, 0.78f));
             Step(1.2, () => screenshot($"{name}-2-worn"));
