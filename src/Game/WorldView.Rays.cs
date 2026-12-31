@@ -48,6 +48,9 @@ public sealed partial class WorldView
     private readonly Texture2Drd m_RayLightPicture = new();
     private readonly Texture2Drd m_RayMirrorPicture = new();
     private readonly List<(Rid Picture, int Left)> m_OldRayPictures = [];
+
+    /// <summary>Maps of before. The graphics card may still be busy with the last picture of them.</summary>
+    private readonly List<(RayScene Scene, int Left)> m_OldRayScenes = [];
     private Vector2I m_RaySize;
     private Node3D? m_RayMap;
     private Sky? m_RaySky;
@@ -137,6 +140,7 @@ public sealed partial class WorldView
             m_OldRayPictures.RemoveAt(i);
         }
 
+        ForgetOldScenes();
         if (m_IsWatching)
         {
             WatchNodes();
@@ -156,6 +160,12 @@ public sealed partial class WorldView
 
         WatchNodes();
         FollowMap(delta);
+        m_Rays.IsHeld = !m_IsWhole || HasOldThings || GetViewport().Disable3D || m_Rays.Scene is not { IsReady: true };
+        if (m_Rays.IsHeld)
+        {
+            m_Rays.Restart();
+        }
+
         FollowSky();
         Vector2I size = (Vector2I)((Vector2)GetViewport().GetVisibleRect().Size * GetViewport().Scaling3DScale);
         if (GetViewport() is Window window)
@@ -291,17 +301,16 @@ public sealed partial class WorldView
         if (m_RayMap != m_Map)
         {
             m_RayMap = m_Map;
-            m_Rays.Scene?.Release();
-            m_Rays.Scene = null;
+            LeaveRayScene();
+        }
+
+        if (!m_IsWhole || HasOldThings)
+        {
+            return;
         }
 
         if (m_Rays.Scene is null)
         {
-            if (!m_IsWhole || HasOldThings)
-            {
-                return;
-            }
-
             m_Rays.Scene = new RayScene(RenderingServer.GetRenderingDevice(), m_Rays.Hit);
             HashSet<Node> walls = m_MapModel is null ? [] : [.. m_MapModel.Walls.Rings.Cast<Node>().Where(ring => ring is not null)];
             m_Rays.Scene.Take(MapForRays(), node => node.GIMode != GeometryInstance3D.GIModeEnum.Static || node == m_Flood || walls.Contains(node) || (m_Breaks?.IsAncestorOf(node) ?? false) || (m_Things?.IsAncestorOf(node) ?? false));
@@ -349,7 +358,35 @@ public sealed partial class WorldView
         LeaveRayPictures();
         (m_RayLightPicture.TextureRdRid, m_RayMirrorPicture.TextureRdRid) = (default, default);
         (m_RaySize, m_RayMap) = (default, null);
+        LeaveRayScene();
         m_Rays.Rest();
+    }
+
+    /// <summary>From now on no ray is sent into it, and a moment later it is gone.</summary>
+    private void LeaveRayScene()
+    {
+        m_Rays.IsHeld = true;
+        if (m_Rays.Scene is RayScene old)
+        {
+            m_OldRayScenes.Add((old, 4));
+            m_Rays.Scene = null;
+        }
+    }
+
+    private void ForgetOldScenes()
+    {
+        for (int i = m_OldRayScenes.Count - 1; i >= 0; i--)
+        {
+            (RayScene scene, int left) = m_OldRayScenes[i];
+            if (left > 0)
+            {
+                m_OldRayScenes[i] = (scene, left - 1);
+                continue;
+            }
+
+            scene.Release();
+            m_OldRayScenes.RemoveAt(i);
+        }
     }
 
     /// <summary>The last pictures may still be read for a moment.</summary>
@@ -378,6 +415,8 @@ public sealed partial class WorldView
     private void ReleaseRays()
     {
         (Rid light, Rid mirror) = m_Rays.Results;
+        m_OldRayScenes.ForEach(old => old.Scene.Release());
+        m_OldRayScenes.Clear();
         m_Rays.Release();
         if (m_IsWatching)
         {

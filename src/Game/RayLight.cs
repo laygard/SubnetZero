@@ -78,6 +78,9 @@ public sealed partial class RayLight : CompositorEffect
 
     public RayScene? Scene { get; set; }
 
+    /// <summary>No ray is sent, but the engine prepares everything as if. While a map is loaded nothing around is what it seems.</summary>
+    public bool IsHeld { get; set; } = true;
+
     /// <summary>Where the sun stands, and its light on a surface that faces it.</summary>
     public Vector3 SunWay { get; set; } = Vector3.Up;
     public Color SunLight { get; set; }
@@ -359,7 +362,7 @@ public sealed partial class RayLight : CompositorEffect
             return;
         }
 
-        if (m_Failed || m_Device is null || Scene is not { IsReady: true } world || !Results.Light.IsValid || renderData.GetRenderSceneBuffers() is not RenderSceneBuffersRD buffers || renderData.GetRenderSceneData() is not RenderSceneData scene)
+        if (m_Failed || m_Device is null || IsHeld || Scene is not { IsReady: true } world || !Results.Light.IsValid || renderData.GetRenderSceneBuffers() is not RenderSceneBuffersRD buffers || renderData.GetRenderSceneData() is not RenderSceneData scene)
         {
             return;
         }
@@ -370,13 +373,24 @@ public sealed partial class RayLight : CompositorEffect
             return;
         }
 
-        world.Update();
-        PrepareLooks(world);
-        CreateTextures(buffers, size);
-        Transform3D now = scene.GetCamTransform(), before = (m_Before ?? now).AffineInverse();
+        Transform3D now = scene.GetCamTransform();
         Projection lens = scene.GetCamProjection();
         // The projection already has the reversed depth and the flipped height of the graphics card.
         var eye = new Vector4(1 / lens.X.X, 1 / Mathf.Abs(lens.Y.Y), lens.Z.Z, lens.W.Z);
+        if (!now.IsFinite() || !eye.IsFinite() || !SunWay.IsFinite())
+        {
+            return;
+        }
+
+        world.Update();
+        if (!world.IsBuilt)
+        {
+            return;
+        }
+
+        PrepareLooks(world);
+        CreateTextures(buffers, size);
+        Transform3D before = (m_Before ?? now).AffineInverse();
         int lamps = Mathf.Min(Lamps.Count, MostLamps);
         float shining = 0;
         if (lamps > 0)
@@ -618,6 +632,14 @@ public sealed partial class RayLight : CompositorEffect
         // See RayScene
         const uint SOLID = 1u;
         const uint WATER = 2u;
+        // Everything is solid for a ray, so the first step already finds the end. No fault may keep the graphics card here.
+        const int MOST_STEPS = 16;
+
+        // A ray from nowhere or without a direction is not allowed, and may never come back.
+        bool is_sound(vec3 from, vec3 way) {
+            float size = dot(way, way);
+            return size > 0.5 && size < 2.0 && all(lessThan(abs(from), vec3(100000.0)));
+        }
 
         uint state;
         float random() {
@@ -653,21 +675,25 @@ public sealed partial class RayLight : CompositorEffect
         struct Found { bool any; float distance; vec3 normal; vec3 color; vec3 glow; float thin; bool is_lamp; };
 
         Found send(vec3 from, vec3 way) {
-            rayQueryEXT ray;
-            rayQueryInitializeEXT(ray, world, gl_RayFlagsOpaqueEXT | gl_RayFlagsCullBackFacingTrianglesEXT, SOLID, from, 0.0, way, FAR);
-            while (rayQueryProceedEXT(ray)) {
-            }
             Found found;
-            found.any = rayQueryGetIntersectionTypeEXT(ray, true) == gl_RayQueryCommittedIntersectionTriangleEXT;
+            found.any = false;
             found.distance = FAR;
             found.normal = -way;
             found.color = vec3(0.0);
             found.glow = vec3(0.0);
             found.thin = 0.0;
             found.is_lamp = false;
+            if (!is_sound(from, way)) {
+                return found;
+            }
+            rayQueryEXT ray;
+            rayQueryInitializeEXT(ray, world, gl_RayFlagsOpaqueEXT | gl_RayFlagsCullBackFacingTrianglesEXT, SOLID, from, 0.0, way, FAR);
+            for (int i = 0; i < MOST_STEPS && rayQueryProceedEXT(ray); i++) {
+            }
+            found.any = rayQueryGetIntersectionTypeEXT(ray, true) == gl_RayQueryCommittedIntersectionTriangleEXT;
             if (found.any) {
                 found.distance = rayQueryGetIntersectionTEXT(ray, true);
-                uvec2 face = faces[rayQueryGetIntersectionInstanceCustomIndexEXT(ray, true) + rayQueryGetIntersectionPrimitiveIndexEXT(ray, true)];
+                uvec2 face = faces[min(rayQueryGetIntersectionInstanceCustomIndexEXT(ray, true) + rayQueryGetIntersectionPrimitiveIndexEXT(ray, true), faces.length() - 1)];
                 vec3 normal = normalize(mat3(rayQueryGetIntersectionObjectToWorldEXT(ray, true)) * facing_of(face.x));
                 found.normal = dot(normal, way) > 0.0 ? -normal : normal;
                 Look look = looks[face.y >> 24u];
@@ -680,17 +706,20 @@ public sealed partial class RayLight : CompositorEffect
         }
 
         bool reaches_sun(vec3 from) {
-            rayQueryEXT ray;
             vec3 way = normalize(values.sun.xyz + anywhere() * 0.012);
+            if (!is_sound(from, way)) {
+                return false;
+            }
+            rayQueryEXT ray;
             rayQueryInitializeEXT(ray, world, gl_RayFlagsOpaqueEXT | gl_RayFlagsTerminateOnFirstHitEXT | gl_RayFlagsCullBackFacingTrianglesEXT, SOLID, from, 0.0, way, FAR);
-            while (rayQueryProceedEXT(ray)) {
+            for (int i = 0; i < MOST_STEPS && rayQueryProceedEXT(ray); i++) {
             }
             return rayQueryGetIntersectionTypeEXT(ray, true) == gl_RayQueryCommittedIntersectionNoneEXT;
         }
 
         // One of the lamps, the brighter it is here the more often, and only if nothing stands in front of it
         vec3 from_lamps(vec3 at, vec3 normal) {
-            int count = int(values.shine.w);
+            int count = clamp(int(values.shine.w), 0, 128);
             float sum = 0.0;
             float chosen_share = 0.0;
             vec3 chosen_light = vec3(0.0);
@@ -719,9 +748,12 @@ public sealed partial class RayLight : CompositorEffect
             }
             // Its own body stands around it.
             float distance = length(chosen_way);
+            if (!is_sound(at, chosen_way / distance)) {
+                return vec3(0.0);
+            }
             rayQueryEXT ray;
             rayQueryInitializeEXT(ray, world, gl_RayFlagsOpaqueEXT | gl_RayFlagsTerminateOnFirstHitEXT | gl_RayFlagsCullBackFacingTrianglesEXT, SOLID, at, 0.0, chosen_way / distance, max(distance - 0.35, 0.001));
-            while (rayQueryProceedEXT(ray)) {
+            for (int i = 0; i < MOST_STEPS && rayQueryProceedEXT(ray); i++) {
             }
             return rayQueryGetIntersectionTypeEXT(ray, true) == gl_RayQueryCommittedIntersectionNoneEXT ? chosen_light * sum / chosen_share : vec3(0.0);
         }
@@ -734,7 +766,7 @@ public sealed partial class RayLight : CompositorEffect
         vec3 light_along(vec3 from, vec3 way, Found found, bool is_image) {
             vec3 sum = vec3(0.0);
             vec3 left = vec3(1.0);
-            int bounces = int(values.sun_light.w);
+            int bounces = clamp(int(values.sun_light.w), 1, 2);
             for (int i = 0; i < bounces; i++) {
                 if (!found.any) {
                     return sum + left * from_outside(way);
@@ -763,14 +795,18 @@ public sealed partial class RayLight : CompositorEffect
         // How far it is to the surface of water, or nothing below zero
         float water_along(vec3 from, vec3 way, float most, out vec3 normal) {
             normal = vec3(0.0, 1.0, 0.0);
+            // The far end of a ray must not be in front of its start.
+            if (!(most > 0.05) || !is_sound(from, way)) {
+                return -1.0;
+            }
             rayQueryEXT ray;
             rayQueryInitializeEXT(ray, world, gl_RayFlagsOpaqueEXT, WATER, from, 0.05, way, most);
-            while (rayQueryProceedEXT(ray)) {
+            for (int i = 0; i < MOST_STEPS && rayQueryProceedEXT(ray); i++) {
             }
             if (rayQueryGetIntersectionTypeEXT(ray, true) != gl_RayQueryCommittedIntersectionTriangleEXT) {
                 return -1.0;
             }
-            normal = facing_of(faces[rayQueryGetIntersectionInstanceCustomIndexEXT(ray, true) + rayQueryGetIntersectionPrimitiveIndexEXT(ray, true)].x);
+            normal = facing_of(faces[min(rayQueryGetIntersectionInstanceCustomIndexEXT(ray, true) + rayQueryGetIntersectionPrimitiveIndexEXT(ray, true), faces.length() - 1)].x);
             if (abs(normal.y) > 0.9 && way.y >= 0.0) {
                 // From below it is no mirror.
                 return -1.0;
