@@ -147,6 +147,8 @@ def aircraft():
         plan.hidden((x - 0.15, UP - 0.4, -2.2), (x + 0.15, UP + 2.6, 2.2), "round")
         end_wall(x + way * 0.1, way)
     plan.hidden((-15.3, UP + 2.6, -2.2), (15.3, UP + 2.9, 2.2), "canopy")
+    # Fills the round roof, so that nothing vanishes into it from a seat or from above
+    plan.hidden((-15.3, UP + 2.9, -1.3), (15.3, UP + 3.4, 1.3), "canopy")
     # Lockers above the seats
     for side in (-1, 1):
         plan.hidden((3.6, 5.05, side * 0.95), (9.2, 5.4, side * 1.9), "round")

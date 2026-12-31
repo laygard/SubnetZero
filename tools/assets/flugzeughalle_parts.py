@@ -417,6 +417,11 @@ def nose_gear(plan, x):
         wheel(x, 0.4, s * 0.24, s, 0.4, 0.22)
         mesh.beam((x - 0.75, 1.42, s * 0.46), (x + 0.75, 1.5, s * 0.46), 0.5, 0.025, METAL, shade(PRIMER[1], 1.0))
     mesh.box((x - 0.8, 1.5, -0.42), (x + 0.8, 1.66, 0.42), METAL, (30, 44, 42), 0)
+    # Lamps for landing and rolling
+    for z, y, r in ((-0.15, 1.12, 0.075), (0.15, 1.12, 0.075), (0.0, 0.86, 0.055)):
+        mesh.lathe((x + 0.06, y, z), (1, 0, 0), [(0, 0.02), (0.03, r * 0.7), (0.1, r), (0.115, r), (0.112, r * 0.9)], METAL, (176, 180, 184), 18)
+        mesh.lathe((x + 0.06, y, z), (1, 0, 0), [(0.1, r * 0.9), (0.108, 0.005)], METAL, (236, 240, 244), 18)
+    mesh.beam((x + 0.07, 1.12, -0.16), (x + 0.07, 1.12, 0.16), 0.04, 0.04, METAL, PAINTED)
     # Red pin with its flag, so that the leg cannot fold
     mesh.box((x - 0.012, 0.62, 0.1), (x + 0.012, 1.0, 0.16), "cloth", (190, 40, 34), 0)
 
@@ -491,6 +496,20 @@ def wing(plan, x0, x1, z0, z1, y, tip):
         loft(sections, METAL, [shade(PAINTED, 0.94)])
         for piece in mesh.pieces[first:]:
             piece["positions"] = piece["positions"] + (0, 0, z)
+    # Behind the raised back edge lies what moves the flaps: a green shaft with its gears, pipes and a strip full of holes
+    lime = (112, 176, 44)
+    mesh.rod((x0 + 0.62, y - 0.3, z0 + 0.1), (x0 + 0.62, y - 0.3, z1 - 0.1), 0.028, METAL, lime, 10)
+    for off, down, r, tint in ((0.5, 0.24, 0.012, (206, 210, 212)), (0.45, 0.245, 0.009, (172, 74, 58)), (0.76, 0.26, 0.014, (40, 42, 46))):
+        mesh.rod((x0 + off, y - down, z0 + 0.1), (x0 + off, y - down, z1 - 0.1), r, METAL, tint, 6, False)
+    mesh.box((x0 + 0.2, y - 0.33, z0 + 0.06), (x0 + 0.215, y - 0.16, z1 - 0.06), METAL, (206, 210, 206), 0)
+    for z in np.arange(z0 + 0.2, z1 - 0.1, 0.3):
+        for way in (-1, 1):
+            mesh.lathe((x0 + (0.2 if way < 0 else 0.215), y - 0.25, z), (way, 0, 0), [(0.002, 0.034), (0.003, 0.002)], METAL, (30, 34, 32), 10)
+    for z in np.arange(z0 + 0.55, z1 - 0.3, 1.15):
+        mesh.lathe((x0 + 0.62, y - 0.3, z - 0.09), (0, 0, 1), [(0, 0.03), (0, 0.065), (0.05, 0.075), (0.13, 0.075), (0.18, 0.05), (0.18, 0.03)], METAL, shade(lime, 0.85), 14)
+        mesh.beam((x0 + 0.62, y - 0.3, z), (x0 + 0.66, y - 0.1, z), 0.07, 0.03, METAL, (196, 200, 188))
+        mesh.beam((x0 + 0.6, y - 0.32, z + 0.14), (x0 + 0.21, y - 0.22, z + 0.14), 0.035, 0.035, METAL, (214, 216, 216))
+        mesh.box((x0 + 0.7, y - 0.37, z - 0.3), (x0 + 0.84, y - 0.2, z - 0.12), METAL, (156, 162, 156), 0.012, 0.9)
     for z in np.arange(z0 + 0.05, z1 - 0.5, 2.7):
         mesh.box((x1 - 0.42, y - 0.001, z + 0.02), (x1 - 0.405, y + 0.003, min(z + 2.66, z1 - 0.02)), METAL, (62, 68, 66), 0)
     # The open end shows the box of the wing with its ribs.
@@ -611,6 +630,8 @@ def engine(low, high, axis=0, bare=False):
         p, half = around_core(share, turn, 0.54), np.array((size[0] * long * 0.4, size[1] * r, size[2] * r) if axis == 0 else (size[2] * r, size[1] * r, size[0] * long * 0.4))
         mesh.box(p - half, p + half, METAL, (156, 162, 156), 0.015, 0.8)
         mesh.lathe(p + way * half[axis], way, [(0, r * 0.08), (r * 0.14, r * 0.08), (r * 0.15, 0.01)], METAL, (112, 118, 120), 14)
+    if bare:
+        low_turbine(start, way, long, r, around_core, tints)
     # Stand on wheels
     foot = low[1]
     for s in (-0.8, 0.8):
@@ -627,6 +648,51 @@ def engine(low, high, axis=0, bare=False):
         b = start + way * long * share - side * r * 0.8
         a[1] = b[1] = foot + 0.2
         mesh.beam(a, b, 0.09, 0.1, METAL, YELLOW)
+
+
+def low_turbine(start, way, long, r, around_core, tints):
+    """What shows only without the covers: vanes behind the fan, the wide case of the last turbine in its cage of cooling pipes, the frame with the dome at its end, the bright pipes for hot air."""
+    for k in range(12):
+        t = 2 * math.pi * k / 12 + 0.13
+        mesh.beam(around_core(0.36, t, 0.5), around_core(0.345, t, 0.95), long * 0.05, r * 0.035, METAL, (176, 180, 176))
+    # Case of the turbine: a flange with bolts on both ends, pipes around it between them
+    case = [(0.7, 0.4), (0.715, 0.58), (0.72, 0.66), (0.735, 0.66), (0.736, 0.6), (0.88, 0.7), (0.881, 0.76), (0.896, 0.76), (0.897, 0.71), (0.985, 0.7), (0.99, 0.72), (0.997, 0.72), (0.997, 0.67)]
+    mesh.lathe(start, way, [(long * a, r * b) for a, b in case], METAL, (150, 136, 120), 40, False)
+    mesh.lathe(start, way, [(long * 0.9, r * 0.66), (long * 0.997, r * 0.67)], METAL, (112, 100, 90), 40, False, True)
+    for share, far, count in ((0.735, 0.63, 30), (0.896, 0.735, 34)):
+        for k in range(count):
+            mesh.lathe(around_core(share, 2 * math.pi * k / count, far), way, [(0.0, 0.012), (0.022, 0.012), (0.022, 0.002)], METAL, (206, 208, 208), 6)
+    for k in range(6):
+        share = 0.752 + 0.021 * k
+        mesh.tube([around_core(share, t, 0.655 + 0.0145 * k) for t in np.linspace(-1.25, 4.4, 34)], 0.017, METAL, (126, 122, 118), sides=7, bend=0.02)
+    for t in (-0.5, 1.0, 2.5, 3.9):
+        mesh.beam(around_core(0.735, t, 0.68), around_core(0.89, t, 0.775), r * 0.1, r * 0.03, METAL, (188, 190, 188))
+    # Frame at the end: vanes that lean, and the dome with its bolts
+    mesh.lathe(start, way, [(long * 0.9, 0.02), (long * 0.901, r * 0.68)], METAL, (30, 28, 28), 32)
+    for k in range(16):
+        t = 2 * math.pi * k / 16
+        mesh.beam(around_core(0.955, t, 0.4), around_core(0.955, t + 0.16, 0.68), long * 0.06, r * 0.022, METAL, (168, 152, 134))
+    mesh.lathe(start, way, [(long * 0.91, r * 0.44), (long * 0.985, r * 0.44), (long * 0.99, r * 0.41), (long * 1.0, r * 0.26), (long * 1.003, r * 0.1), (long * 1.003, 0.005)], METAL, (158, 146, 134), 32)
+    for k in range(20):
+        mesh.lathe(around_core(0.986, 2 * math.pi * k / 20, 0.425), way, [(0.0, 0.01), (0.018, 0.01), (0.018, 0.002)], METAL, (212, 212, 210), 6)
+    # Two bright pipes for hot air climb around the core and meet below
+    for turn, far in ((0.0, 0.62), (math.pi, 0.6)):
+        s = 1 if turn == 0 else -1
+        path = [around_core(0.69, math.pi / 2 - s * 0.2, 0.5), around_core(0.69, math.pi / 2 - s * 0.5, far), around_core(0.68, math.pi / 2 - s * 1.2, far), around_core(0.67, math.pi / 2 - s * 1.9, far), around_core(0.6, math.pi / 2 - s * 2.5, far - 0.03), around_core(0.47, math.pi / 2 - s * 2.6, 0.5)]
+        mesh.tube(path, 0.05, METAL, (208, 210, 210), sides=12, bend=0.09)
+        for p in path[1:4]:
+            mesh.lathe(p - way * 0.0, way, [(-0.012, 0.056), (0.012, 0.056)], METAL, (168, 170, 168), 12)
+    # Thin pipes with their clamps cross the whole core
+    for k in range(26):
+        t, a = random.uniform(0, 2 * math.pi), random.uniform(0.4, 0.5)
+        b, far, bent = a + random.uniform(0.12, 0.22), random.uniform(0.5, 0.57), random.choice((-0.6, -0.35, 0.35, 0.6))
+        mesh.tube([around_core(a, t, 0.44), around_core(a + 0.02, t, far), around_core((a + b) / 2, t, far), around_core((a + b) / 2, t + bent, far), around_core(b, t + bent, far), around_core(b + 0.01, t + bent, 0.44)], random.choice((0.007, 0.009, 0.013)), METAL, tints[k % 6], sides=6, bend=0.025)
+        mesh.box(around_core(b, t + bent, far) - 0.018, around_core(b, t + bent, far) + 0.018, METAL, (196, 198, 198), 0.004)
+    # Red covers keep dirt out of open ends until the engine hangs in its place
+    for share, t, far in ((0.71, 0.9, 0.7), (0.8, 2.0, 0.76), (0.44, 2.6, 0.55), (0.52, -0.3, 0.57), (0.3, 1.9, 0.96)):
+        p = around_core(share, t, far)
+        out = unit(p - around_core(share, t, 0.0))
+        mesh.lathe(p - out * 0.03, out, [(0, 0.045), (0.05, 0.045), (0.056, 0.038), (0.056, 0.002)], METAL, (196, 32, 30), 14)
 
 
 # ---------- Platforms and stands ----------
@@ -884,19 +950,22 @@ def roof(x0, z0, x1, z1, low, high, skylights, gap=5.0):
         mesh.box((x0, high - 0.14, z - 0.04), (x1, high, z + 0.04), METAL, shade(STEEL_WHITE, 0.92), 0)
 
 
+CRANE = (176, 34, 30)
+
+
 def crane(x, z0, z1, y, hook_z, hook_y):
     """Bridge crane below the roof, with a trolley and a hook."""
     for off in (-0.7, 0.7):
-        mesh.box((x + off - 0.16, y, z0), (x + off + 0.16, y + 0.62, z1), METAL, YELLOW, 0.01, 2.4)
+        mesh.box((x + off - 0.16, y, z0), (x + off + 0.16, y + 0.62, z1), METAL, CRANE, 0.01, 2.4)
         for z in np.arange(z0 + 1, z1, 1.6):
-            mesh.box((x + off - 0.18, y + 0.04, z - 0.02), (x + off + 0.18, y + 0.58, z + 0.02), METAL, shade(YELLOW, 0.86), 0)
+            mesh.box((x + off - 0.18, y + 0.04, z - 0.02), (x + off + 0.18, y + 0.58, z + 0.02), METAL, shade(CRANE, 0.86), 0)
     for z in (z0 + 0.2, z1 - 0.2):
-        mesh.box((x - 1.3, y - 0.06, z - 0.2), (x + 1.3, y + 0.34, z + 0.2), METAL, shade(YELLOW, 0.9), 0.01)
+        mesh.box((x - 1.3, y - 0.06, z - 0.2), (x + 1.3, y + 0.34, z + 0.2), METAL, shade(CRANE, 0.9), 0.01)
     mesh.box((x - 0.86, y + 0.62, hook_z - 0.6), (x + 0.86, y + 0.98, hook_z + 0.6), METAL, (66, 70, 76), 0.02)
     mesh.lathe((x - 0.4, y + 0.98, hook_z), (1, 0, 0), [(0, 0.2), (0.8, 0.2)], METAL, (150, 60, 48), 18)
     for a, b in ((-0.12, -0.05), (0.12, -0.05), (-0.12, 0.05), (0.12, 0.05)):
         mesh.rod((x + a, hook_y + 0.5, hook_z + b), (x + a, y + 0.62, hook_z + b), 0.008, METAL, DARK, 5, False)
-    mesh.box((x - 0.2, hook_y + 0.22, hook_z - 0.1), (x + 0.2, hook_y + 0.56, hook_z + 0.1), METAL, YELLOW, 0.03)
+    mesh.box((x - 0.2, hook_y + 0.22, hook_z - 0.1), (x + 0.2, hook_y + 0.56, hook_z + 0.1), METAL, CRANE, 0.03)
     hook = [np.array((x + 0.1 * math.sin(t), hook_y + 0.02 - 0.1 * math.cos(t) + 0.1, hook_z)) for t in np.linspace(math.pi * 1.05, -math.pi * 0.45, 10)]
     mesh.tube([np.array((x, hook_y + 0.24, hook_z))] + hook, 0.026, METAL, (70, 72, 76), sides=8, bend=0.02)
 
