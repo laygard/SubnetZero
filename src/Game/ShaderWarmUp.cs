@@ -27,6 +27,13 @@ public sealed partial class ShaderWarmUp : Node
     /// <summary>Reflections and the like need a few pixels.</summary>
     private const int Pixels = 128;
 
+    /// <summary>If all begin together, a picture that needs one of them waits behind the others.</summary>
+    private const int ShadersAtOnce = 6;
+
+    /// <summary>Shares of the time before anything is loaded, about as measured. The rest is for the kinds of materials.</summary>
+    private const double ShareOfEffects = 0.4;
+    private const double ShareOfShaders = 0.4;
+
     /// <summary>Something of the engine that any of its threads may call.</summary>
     private static readonly RefCounted m_Marker = new();
 
@@ -57,7 +64,8 @@ public sealed partial class ShaderWarmUp : Node
     /// them and waits for that in the same picture. So it has to see the effects before anything is loaded.
     /// </summary>
     /// <param name="graphics">What is switched on.</param>
-    public IEnumerable<LoadStep> LearnEffects(Viewport like, GraphicsChoice graphics)
+    /// <param name="finish">Hears of every share of the work that is finished. All of them together are 1.</param>
+    public IEnumerable<LoadStep> LearnEffects(Viewport like, GraphicsChoice graphics, System.Action<double> finish)
     {
         if (m_KnowsEffects || !WorldView.HasEverything)
         {
@@ -101,6 +109,7 @@ public sealed partial class ShaderWarmUp : Node
                 yield return step;
             }
 
+            finish(ShareOfEffects / effects.Count(effect => effect.IsOn));
             Mark("knows effect " + i);
         }
 
@@ -112,21 +121,32 @@ public sealed partial class ShaderWarmUp : Node
         }
         else
         {
-            m_Shaders = new BackgroundWork(shaders);
-            while (!m_Shaders.IsDone)
+            foreach (LoadWork[] few in shaders.Chunk(ShadersAtOnce))
             {
-                Seconds = SecondsSince(start);
-                if (!m_Shaders.TryStore(out _))
+                m_Shaders = new BackgroundWork(few);
+                while (!m_Shaders.IsDone)
                 {
-                    yield return LoadStep.Wait;
+                    Seconds = SecondsSince(start);
+                    if (!m_Shaders.TryStore(out _))
+                    {
+                        yield return LoadStep.Wait;
+                    }
                 }
+
+                foreach (LoadStep step in WaitForThreads(start))
+                {
+                    yield return step;
+                }
+
+                finish(ShareOfShaders * few.Length / shaders.Count);
             }
 
             Mark("read shaders");
-            foreach (LoadStep step in WaitForThreads(start).Concat(ShaderPrograms.PrepareKinds()))
+            foreach (LoadStep step in ShaderPrograms.PrepareKinds())
             {
                 Seconds = SecondsSince(start);
                 yield return step;
+                finish((1 - ShareOfEffects - ShareOfShaders) / ShaderPrograms.Kinds);
             }
 
             Mark("knows shaders");
