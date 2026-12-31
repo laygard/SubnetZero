@@ -170,8 +170,8 @@ CONES = group(("cone", 0, 0.35, 0, 0), ("cone", 0.7, 0.4, 0, 30))
 SMALL = [group(("mug", 0, 0, 0, 0), ("bottle", 0.22, 0.03, 0, 0)), group(("jar_small", 0, 0, 0, 0)), group(("bottle", 0, 0, 0, 0), ("bottle", 0.12, 0.05, 0, 0))]
 RUBBISH = group(("trash_bin", 0, 0.38, 0, 0), ("carton", 0.65, 0.3, 0, -15), ("bottle", 0.45, 0.72, 0, 0))
 
-WINTER = [group(("barrel", -0.35, 0.36, 0, 0), ("pail_wood", 0.3, 0.3, 0, 20), ("spade", 0.7, 0.2, 0, 0)), group(("crate_small", -0.3, 0.32, 0, 0), ("lantern_wood", -0.3, 0.32, 0.45, 20), ("sack", 0.35, 0.34, 0, 0)),
-          group(("milk_can", -0.3, 0.3, 0, 0), ("milk_can", 0.1, 0.28, 0, 40), ("basket", 0.7, 0.34, 0, 0)), group(("sack", -0.35, 0.34, 0, 0), ("sack", 0.25, 0.36, 0, 40), ("spade", 0.75, 0.2, 0, 0))]
+WINTER = [group(("sled", 0, 0.62, 0, 8)), group(("sled", -0.3, 0.62, 0, -6), ("cement_bag", 0.45, 0.34, 0, 0)), group(("barrel", -0.35, 0.36, 0, 0), ("pail_wood", 0.3, 0.3, 0, 20), ("spade", 0.7, 0.2, 0, 0)), group(("crate_small", -0.3, 0.32, 0, 0), ("lantern_wood", -0.3, 0.32, 0.45, 20), ("cement_bag", 0.35, 0.34, 0, 0)),
+          group(("milk_can", -0.3, 0.3, 0, 0), ("milk_can", 0.1, 0.28, 0, 40), ("basket", 0.7, 0.34, 0, 0)), group(("cement_bag", -0.35, 0.34, 0, 0), ("cement_bag", 0.25, 0.36, 0, 40), ("spade", 0.75, 0.2, 0, 0))]
 SKI_CAFE = group(("table_small", 0, 0.8, 0, 0), ("chair_painted", -0.75, 0.75, 0, -85), ("chair_painted", 0.75, 0.8, 0, 95), ("mug", 0.1, 0.75, 0.55, 0), ("mug", -0.12, 0.85, 0.55, 30))
 PICNIC = group(("picnic_table", 0, 1.35, 0, 0), ("mug", 0.2, 1.1, 0.74, 20), ("mug", -0.25, 1.7, 0.74, 80), ("bottle", 0.05, 1.5, 0.74, 0))
 

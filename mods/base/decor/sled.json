@@ -1,0 +1,11 @@
+{
+  "id": "base:sled",
+  "nameKey": "prop.sled",
+  "model": "assets/props/sled.glb",
+  "size": [0.71, 0.47, 1.09],
+  "health": 50,
+  "material": "wood",
+  "color": "#a97a48",
+  "floats": 0.6,
+  "kilos": 6
+}
