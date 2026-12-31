@@ -127,6 +127,8 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
     private async void Run()
     {
         await Frames(5);
+        // The view would be drawn even with the loop off, and waiting for lamps takes minutes then without a graphics card.
+        m_View.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled;
         if (Value("--turning") is string degrees)
         {
             await ShowTurn(Numbers(degrees)[0]);
