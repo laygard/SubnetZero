@@ -1081,6 +1081,136 @@ def tank_yard():
             mesh.beam((42, y, z), (44, y, z), 0.25, 0.2, METAL, STEEL)
 
 
+def coal_silos(x=-58.0, places=(-14.0, -3.5, 7.0), radius=4.6, high=19.2):
+    """Three silos of concrete, poured ring by ring, with the gallery of the conveyor on top and chutes that fill the wagons."""
+    rng = np.random.default_rng(44)
+    concrete, frame = (255, 251, 242), (104, 112, 116)
+
+    def bar(a, b, thick=0.085, tint=YELLOW):
+        # Thinner ones would flicker from so far away.
+        mesh.beam(np.array(a, dtype=float), np.array(b, dtype=float), thick, thick, METAL, tint)
+
+    def railing(points):
+        for a, b in zip(points, points[1:]):
+            for h in (0.55, 1.1):
+                bar(np.array(a) + (0, h, 0), np.array(b) + (0, h, 0))
+        for a in points:
+            bar(a, np.array(a) + (0, 1.1, 0))
+
+    for index, z in enumerate(places):
+        mesh.lathe((x, 0, z), (0, 1, 0), [(0, radius + 0.35), (0.9, radius + 0.35), (1.0, radius + 0.25), (1.0, radius)], CONCRETE, shade(concrete, 0.86), 40, False, exact=True)
+        rings = 14
+        for k in range(rings):
+            low, up = 1.0 + (high - 1.0) * k / rings, 1.0 + (high - 1.0) * (k + 1) / rings
+            # With the edge that the form has left. Corners behind it would get no light, so it is one piece with the wall.
+            mesh.lathe((x, 0, z), (0, 1, 0), [(low, radius + 0.03), (low + 0.1, radius), (up - 0.06, radius), (up, radius + 0.03)], CONCRETE, shade(concrete, rng.uniform(0.93, 1.0)), 40, False, exact=True)
+        mesh.lathe((x, 0, z), (0, 1, 0), [(high - 0.35, radius), (high, radius + 0.4), (high + 0.4, radius + 0.4), (high + 0.4, 0.05)], CONCRETE, shade(concrete, 0.94), 40, False, exact=True)
+        top = high + 0.4
+        # Rail around the roof, open where the gallery stands
+        for a0, a1 in ((-1.05, 1.05), (math.pi - 1.05, math.pi + 1.05)):
+            railing([(x + math.cos(t) * (radius + 0.25), top, z + math.sin(t) * (radius + 0.25)) for t in np.linspace(a0, a1, 7)])
+        # Rain runs down from the edge of the roof, coal dust gathers around the chute.
+        for _ in range(8):
+            t = rng.uniform(-1.25, 1.25)
+            way, tall = np.array((math.cos(t), 0, math.sin(t))), rng.uniform(4.5, 9.0)
+            out.stick(str(rng.choice(["streak_1", "streak_2"])), np.array((x, high - 0.3 - tall / 2, z)) + way * (radius + 0.06), way, rng.uniform(1.0, 1.7), tall, (128, 122, 114), rng.uniform(0.35, 0.7), "wear")
+        for t in (-0.75, 0.62):
+            way = np.array((math.cos(t), 0, math.sin(t)))
+            out.stick(str(rng.choice(["leak_1", "leak_2"])), np.array((x, 3.6, z)) + way * (radius + 0.06), way, 1.8, 4.4, alpha=0.6)
+        # Steel bin on the wall, a slide, and the chute above the track
+        side = x + radius
+        mesh.box((side - 0.4, 8.2, z - 0.9), (side + 1.5, 10.4, z + 0.9), METAL, (118, 122, 118), 0.03)
+        for h in (8.3, 9.25, 10.2):
+            mesh.box((side - 0.3, h, z - 0.97), (side + 1.57, h + 0.12, z + 0.97), METAL, frame, 0)
+        mesh.beam((side + 0.9, 8.3, z), (side + 4.2, 5.4, z), 1.0, 0.8, METAL, (118, 122, 118))
+        mesh.box((side + 3.75, 4.5, z - 0.6), (side + 4.75, 5.5, z + 0.6), METAL, frame, 0.02)
+        mesh.lathe((side + 1.5, 9.3, z + 0.35), (1, 0, 0), [(0, 0.3), (0.7, 0.3), (0.75, 0.22)], METAL, (74, 98, 112), 12, exact=True)
+        # Door of the level below the bin
+        face = Face(np.array((x - 1, 0.0, z - 1)), np.array((side + 0.18, 4.0, z + 1)), "+x")
+        face.box(z - 1.25, 0, z + 1.25, 3.4, -0.6, 0.0, CONCRETE, shade(concrete, 0.9), 0.03)
+        face.box(z - 0.95, 0.1, z + 0.95, 3.0, 0, 0.05, METAL, (92, 108, 104), 0)
+        for h in np.arange(0.4, 3.0, 0.32):
+            face.box(z - 0.95, h, z + 0.95, h + 0.05, 0.05, 0.08, METAL, (74, 88, 86), 0)
+        out.stick(str(index + 1), (side + 0.11, 13.4, z), (1, 0, 0), 1.9, 2.6, (236, 232, 222), 0.85, "markings")
+    # Platform along the chutes
+    x0, x1, z0, z1, deck = x + radius + 0.55, x + radius + 2.1, places[0] - 3.2, places[-1] + 3.2, 6.8
+    mesh.box((x0, deck - 0.1, z0), (x1, deck, z1), METAL, GALVANIZED, 0)
+    for edge in (x0, x1):
+        mesh.box((edge - 0.08, deck - 0.36, z0), (edge + 0.08, deck - 0.1, z1), METAL, frame, 0)
+    railing([(x1, deck, z) for z in np.linspace(z0, z1, 11)])
+    railing([(x0, deck, z0), (x1, deck, z0)])
+    for z in np.linspace(z0 + 0.3, z1 - 0.3, 6):
+        mesh.box((x1 - 0.13, 0, z - 0.13), (x1 + 0.13, deck - 0.3, z + 0.13), METAL, frame, 0)
+        mesh.box((x1 - 0.3, 0, z - 0.3), (x1 + 0.3, 0.35, z + 0.3), CONCRETE, concrete, 0)
+        mesh.beam((x1, deck - 1.5, z), (x0, deck - 0.3, z), 0.12, 0.12, METAL, frame)
+    # Ladders with hoops, from the ground to the platform and up to the roof
+    for ladder, low, up, out_ in ((places[0] - 2.4, 0.2, deck, x1 + 0.12), (places[1] + 3.1, deck, high + 0.4, x + math.sqrt(radius ** 2 - 3.1 ** 2) + 0.42)):
+        for dz in (-0.25, 0.25):
+            bar((out_, low, ladder + dz), (out_, up + 1.0, ladder + dz), 0.07, GALVANIZED)
+        for h in np.arange(low + 0.3, up + 0.9, 0.45):
+            bar((out_, h, ladder - 0.25), (out_, h, ladder + 0.25), 0.045, GALVANIZED)
+        for h in np.arange(low + 2.4, up + 0.8, 1.3):
+            hoop = [(out_ + 0.7 * math.sin(a), h, ladder - 0.38 * math.cos(a)) for a in np.linspace(0, math.pi, 7)]
+            for a, b in zip(hoop, hoop[1:]):
+                bar(a, b, 0.06)
+        for t in (0, math.pi / 2, math.pi):
+            a = (out_ + 0.7 * math.sin(t), low + 2.4, ladder - 0.38 * math.cos(t))
+            bar(a, (a[0], up + 0.7, a[2]), 0.05)
+    # Gallery with a row of windows, and the house of the drive above the first silo
+    base, roof = high + 0.4, high + 3.6
+    g0, g1 = np.array((x - 1.9, base + 0.3, places[0] - 3.4)), np.array((x + 1.9, roof, places[-1] + 4.4))
+    mesh.box(g0 - (0.1, 0.3, 0.1), (g1[0] + 0.1, base + 0.3, g1[2] + 0.1), METAL, frame, 0)
+    mesh.box(g0, g1, CLADDING, (186, 178, 156), 0, 4)
+    h0, h1 = np.array((x - 2.5, base + 0.3, places[0] - 3.0)), np.array((x + 2.5, high + 8.2, places[0] + 3.0))
+    mesh.box(h0, h1, CLADDING, (172, 176, 170), 0, 4)
+    for low, up in ((g0, g1), (h0, h1)):
+        wide, ridge = (up[0] - low[0]) / 2 + 0.3, up[1] + 0.75
+        a, b = low[2] - 0.3, up[2] + 0.3
+        for sign in (-1, 1):
+            corner = [(x, ridge, a), (x, ridge, b), (x + sign * wide, up[1] - 0.05, b), (x + sign * wide, up[1] - 0.05, a)]
+            n = np.array((sign * 0.8, wide, 0)) / math.hypot(0.8, wide)
+            mesh.add(CLADDING, corner, [n] * 4, [[0, 1, 2], [0, 2, 3]], (118, 122, 122))
+            mesh.add(CLADDING, corner, [-n] * 4, [[0, 1, 2], [0, 2, 3]], (92, 96, 96))
+            mesh.box((x + sign * wide - 0.07, up[1] - 0.17, a), (x + sign * wide + 0.07, up[1] - 0.03, b), METAL, frame, 0)
+        for end, way in ((low[2] - 0.01, -1), (up[2] + 0.01, 1)):
+            mesh.add(CLADDING, [(low[0], up[1] - 0.02, end), (up[0], up[1] - 0.02, end), (x, ridge - 0.02, end)], [(0, 0, way)] * 3, [[0, 1, 2]], (180, 176, 160))
+    front = Face(g0, g1, "+x")
+    for a in np.arange(places[0] + 4.4, g1[2] - 1.0, 2.35):
+        front.box(a - 0.75, base + 1.35, a + 0.75, base + 2.5, 0, 0.07, METAL, frame, 0)
+        for k in range(3):
+            front.box(a - 0.68 + k * 0.47, base + 1.42, a - 0.26 + k * 0.47, base + 2.43, 0.05, 0.08, "cloth" if rng.random() < 0.2 else METAL, (20, 21, 22) if rng.random() < 0.3 else (58, 70, 78), 0)
+        front.decal(str(rng.choice(["leak_1", "leak_2", "rust_1"])), a + 0.3, base + 0.85, 1.0, 1.1, alpha=0.7, out=0.01)
+    tall = Face(h0, h1, "+x")
+    for a in (-1.5, 1.5):
+        tall.box(places[0] + a - 0.8, high + 5.0, places[0] + a + 0.8, high + 6.6, 0, 0.07, METAL, frame, 0)
+        for k in range(6):
+            tall.box(places[0] + a - 0.7, high + 5.1 + k * 0.24, places[0] + a + 0.7, high + 5.2 + k * 0.24, 0.07, 0.12, METAL, (70, 76, 78), 0)
+        tall.decal("rust_1", places[0] + a, high + 3.9, 1.6, 2.0, alpha=0.7, out=0.01)
+    # Filter for the dust, with its pipe
+    mesh.box((x + 2.5, high + 2.1, places[0] - 1.0), (x + 3.7, high + 4.0, places[0] + 1.0), METAL, (150, 156, 156), 0.03)
+    mesh.tube([(x + 3.1, high + 4.0, places[0]), (x + 3.1, high + 9.6, places[0])], 0.24, METAL, GALVANIZED, 12, flanges=1.8, exact=True)
+    # Sloping conveyor that comes from the heap of coal
+    a, b = np.array((x, 1.6, places[-1] + 38.0)), np.array((x, base + 1.7, g1[2] - 0.2))
+    mesh.beam(a, b, 2.5, 2.3, CLADDING, (178, 172, 154))
+    way = (b - a) / np.linalg.norm(b - a)
+    up = np.array((0, way[1] * 0 + math.hypot(way[0], way[2]), -way[1] * np.sign(way[2])))
+    for sign in (-1, 1):
+        for level in (-1.2, 1.2):
+            mesh.beam(a + up * level + (sign * 1.27, 0, 0), b + up * level + (sign * 1.27, 0, 0), 0.14, 0.2, METAL, frame)
+    for t in np.linspace(0.06, 0.97, 13):
+        p = a + (b - a) * t
+        for sign in (-1, 1):
+            mesh.beam(p - up * 1.2 + (sign * 1.29, 0, 0), p + up * 1.2 + (sign * 1.29, 0, 0), 0.12, 0.1, METAL, frame)
+    for t in (0.3, 0.55, 0.8):
+        p = a + (b - a) * t - up * 1.25
+        for sign in (-1, 1):
+            mesh.beam((x + sign * 2.2, 0, p[2]), (x + sign * 1.1, p[1], p[2]), 0.35, 0.35, METAL, frame)
+        for h in np.arange(3.0, p[1] - 1.5, 3.6):
+            s0, s1 = 2.2 - 1.1 * h / p[1], 2.2 - 1.1 * min(h + 3.0, p[1]) / p[1]
+            mesh.beam((x - s0, h, p[2]), (x + s0, h, p[2]), 0.18, 0.18, METAL, frame)
+            mesh.beam((x - s0, h, p[2]), (x + s1, min(h + 3.0, p[1]), p[2]), 0.13, 0.13, METAL, frame)
+
+
 def railway():
     """Siding with coal wagons in the west, silos and a heap of coal behind it."""
     for x, middle, length in ((-43.2, 4, 190), (-48.4, -6, 210)):
@@ -1096,13 +1226,10 @@ def railway():
         # Stop at the end of the siding
         mesh.box((-0.4, 0.3, -1.3), (0.2, 1.5, 1.3), CONCRETE, (206, 200, 190), 0.03)
         out.stick("hazard", (0.206, 1.05, 0), (1, 0, 0), 2.5, 0.5, sheet="markings")
-    for z in (-14, -3.5, 7):
-        mesh.lathe((-58, 0, z), (0, 1, 0), [(0, 4.6), (17, 4.6), (20.5, 0.8), (20.5, 0.6), (21.3, 0.6)], CONCRETE, (236, 230, 220), 26)
-        for _ in range(4):
-            t = out.rng.uniform(-0.9, 0.9)
-            way = np.array((math.cos(t), 0, math.sin(t)))
-            out.stick(str(out.rng.choice(["loss_3", "streak_1", "streak_2"])), np.array((-58, out.rng.uniform(3, 14), z)) + way * 4.66, way, 2.6, 3.4, (150, 142, 132), 0.9, "wear")
-    mesh.box((-60, 20.8, -16), (-56, 23.4, 9), CLADDING, (186, 176, 150), 0, 5)
+    coal_silos()
+    for _ in range(12):
+        # As many numbers as the silos took before, so that everything after them stays where it is
+        out.rng.uniform(-0.9, 0.9), out.rng.choice(3), out.rng.uniform(3, 14)
     out.heap(-60, 27, 15, 22, 5.5, (44, 43, 46), 0, bars=0)
     out.heap(-62, 46, 12, 15, 4.0, (50, 48, 50), 0, bars=0)
 

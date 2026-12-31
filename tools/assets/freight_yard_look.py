@@ -9,7 +9,8 @@ import map_kit as kit
 import map_outskirts as out
 from freight_yard_parts import RED_BRICK, SLAB, WAGON_BROWN, WAGON_GREY, box_wagon, rails, tank_wagon
 from map_finish import Weather, canopy, countryside, far_trees, fractal, landscape, mix
-from map_kit import ASPHALT, BRICK, CLADDING, CONCRETE, DARK, FLOOR, GALVANIZED, METAL, PLASTER, WOOD, Face, around, ground, line, mesh, random, shade
+from geometry import unit
+from map_kit import ASPHALT, BLACK, BRICK, CLADDING, CONCRETE, DARK, FLOOR, GALVANIZED, METAL, PLASTER, STEEL, WOOD, Face, around, ground, line, mesh, random, shade
 from map_scenery import SETTS, STUCCO
 from plants import own_numbers, tree
 
@@ -134,6 +135,151 @@ def railway():
         mesh.lathe((x, 3.85, z - 0.11), (0, 0, -1), [(0, 0.075), (0.01, 0.01)], "lamp", (255, 60, 40), 12, False)
 
 
+def gantry_crane(z, tint, legs=(61.4, 81.0), ends=(50.0, 90.0), high=17.0):
+    """Gantry crane for containers: two girders on four legs that run on rails, a trolley with its winch, the cab and the spreader below."""
+    dark, rail, hot = shade(tint, 0.82), (104, 92, 82), (206, 160, 52)
+
+    def girder(a, b, w0, h0, w1, h1, color):
+        """Box girder that changes its section on the way."""
+        a, b = np.array(a, dtype=float), np.array(b, dtype=float)
+        way = unit(b - a)
+        side = unit(np.cross(way, (0, 1, 0) if abs(way[1]) < 0.7 else (1, 0, 0)))
+        up = np.cross(side, way)
+        near, far = ([p + side * w / 2 * i + up * h / 2 * j for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for p, w, h in ((a, w0, h0), (b, w1, h1)))
+        for k in range(4):
+            m = (k + 1) % 4
+            corners = [near[k], near[m], far[m], far[k]]
+            normal = unit(sum(corners) / 4 - (a + b) / 2 - way * (sum(corners) / 4 - (a + b) / 2).dot(way))
+            mesh.add(METAL, corners, [normal] * 4, [[0, 1, 2], [0, 2, 3]], color)
+        for points, normal in ((near, -way), (far, way)):
+            mesh.add(METAL, points, [normal] * 4, [[0, 1, 2], [0, 2, 3]], color)
+
+    def railing(a, b, step=2.0):
+        """Thicker than real ones, because thinner bars flicker from so far away."""
+        a, b = np.array(a, dtype=float), np.array(b, dtype=float)
+        for h in (0.55, 1.1):
+            mesh.beam(a + (0, h, 0), b + (0, h, 0), 0.085, 0.085, METAL, hot)
+        for t in np.linspace(0, 1, max(2, round(np.linalg.norm(b - a) / step) + 1)):
+            p = a + (b - a) * t
+            mesh.beam(p, p + (0, 1.1, 0), 0.085, 0.085, METAL, hot)
+
+    top = high + 1.7
+    for sign in (-1, 1):
+        g = z + sign * 2.6
+        # Girder, lower at both ends, with the plates it is welded from
+        girder((legs[0] - 3, high + 0.85, g), (legs[1] + 3, high + 0.85, g), 0.9, 1.7, 0.9, 1.7, tint)
+        for a, b in ((legs[0] - 3, ends[0]), (legs[1] + 3, ends[1])):
+            girder((a, high + 0.85, g), (b, high + 1.25, g), 0.9, 1.7, 0.9, 0.9, tint)
+        for x in np.arange(legs[0] - 3, legs[1] + 3.1, 2.2):
+            mesh.box((x - 0.04, high + 0.02, g - 0.49), (x + 0.04, top - 0.02, g + 0.49), METAL, dark, 0)
+        mesh.box((ends[0], top, g - 0.52), (ends[1], top + 0.05, g + 0.52), METAL, dark, 0)
+        mesh.box((ends[0] + 0.3, top + 0.05, g - 0.05), (ends[1] - 0.3, top + 0.18, g + 0.05), METAL, rail, 0)
+        # Walkway along its outer side
+        far = g + sign * 1.25
+        mesh.box((ends[0] + 0.5, top - 0.08, min(g + sign * 0.5, far)), (ends[1] - 0.5, top - 0.02, max(g + sign * 0.5, far)), METAL, GALVANIZED, 0)
+        railing((ends[0] + 0.5, top, far), (ends[1] - 0.5, top, far))
+        for x in np.arange(ends[0] + 2, ends[1] - 1, 4.4):
+            mesh.beam((x, high + 0.7, g + sign * 0.45), (x, top - 0.08, far), 0.08, 0.08, METAL, dark)
+        for x in (legs[0] - 6, 71.2, legs[1] + 5):
+            # Floodlights
+            mesh.box((x - 0.35, high - 0.4, g - 0.25), (x + 0.35, high - 0.1, g + 0.25), METAL, DARK, 0)
+            mesh.box((x - 0.3, high - 0.42, g - 0.2), (x + 0.3, high - 0.4, g + 0.2), METAL, (226, 226, 214), 0)
+    for x in (ends[0] + 0.25, ends[1] - 0.25):
+        mesh.box((x - 0.25, high + 0.85, z - 2.6), (x + 0.25, high + 1.6, z + 2.6), METAL, dark, 0)
+        for sign in (-1, 1):
+            mesh.box((x - 0.3, top, z + sign * 2.6 - 0.35), (x + 0.3, top + 0.75, z + sign * 2.6 + 0.35), METAL, (190, 60, 44), 0)
+    for x in legs:
+        for sign in (-1, 1):
+            foot, head = np.array((x, 1.9, z + sign * 5.6)), np.array((x, high, z + sign * 2.6))
+            girder(foot, head, 0.75, 0.75, 1.0, 1.25, tint)
+            for t in (0.3, 0.65):
+                p, w = foot + (head - foot) * t, 0.44 + 0.13 * t
+                mesh.box(p - (w, 0.06, w + 0.12 * t), p + (w, 0.06, w + 0.12 * t), METAL, dark, 0)
+            mesh.box(head - (0.75, 0.12, 0.9), head + (0.75, 0.0, 0.9), METAL, dark, 0)
+            # Bogie with four wheels on the rail
+            for dz in (-1.25, 1.25):
+                c = np.array((x, 0.0, z + sign * 5.6 + dz))
+                mesh.box(c + (-0.32, 0.55, -1.05), c + (0.32, 1.0, 1.05), METAL, dark, 0)
+                for k in (-0.6, 0.6):
+                    mesh.lathe(c + (-0.14, 0.5, k), (1, 0, 0), [(0, 0.4), (0.05, 0.4), (0.05, 0.34), (0.28, 0.34)], METAL, STEEL, 16, exact=True)
+                mesh.lathe(c + (0.32, 0.8, 0.5), (1, 0, 0), [(0, 0.2), (0.5, 0.2), (0.52, 0.16)], METAL, (74, 98, 112), 10, exact=True)
+            mesh.box((x - 0.22, 1.0, z + sign * 5.6 - 1.7), (x + 0.22, 1.5, z + sign * 5.6 + 1.7), METAL, tint, 0)
+            mesh.box((x - 0.36, 0.35, z + sign * 7.95 - 0.2), (x + 0.36, 1.1, z + sign * 7.95 + 0.2), METAL, (214, 178, 44), 0)
+        girder((x, 1.95, z - 6.6), (x, 1.95, z + 6.6), 0.7, 0.9, 0.7, 0.9, tint)
+        girder((x, 10.4, z - 3.9), (x, 10.4, z + 3.9), 0.5, 0.7, 0.5, 0.7, tint)
+        mesh.box((x - 0.12, 0, z - 30), (x + 0.12, 0.1, z + 30), METAL, rail, 0)
+        for sign in (-1, 1):
+            mesh.beam((x, 10.7, z), (x, high - 0.1, z + sign * 2.2), 0.28, 0.28, METAL, tint)
+    # Way up: ladder with hoops and platforms between
+    x = legs[0] - 0.75
+    for low, up, side in ((2.4, 10.4, 1), (10.4, top, -1)):
+        lz = z + side * 1.1
+        for dz in (-0.25, 0.25):
+            mesh.beam((x, low, lz + dz), (x, up + 1.0, lz + dz), 0.05, 0.05, METAL, GALVANIZED)
+        for h in np.arange(low + 0.3, up + 0.9, 0.6):
+            mesh.beam((x, h, lz - 0.25), (x, h, lz + 0.25), 0.035, 0.035, METAL, GALVANIZED)
+        for h in np.arange(low + 2.4, up + 0.9, 1.5):
+            hoop = [(x - 0.7 * math.sin(a), h, lz - 0.38 * math.cos(a)) for a in np.linspace(0, math.pi, 7)]
+            for p, q in zip(hoop, hoop[1:]):
+                mesh.beam(p, q, 0.05, 0.03, METAL, hot)
+        mesh.box((x - 1.1, up - 0.05, z - 1.9), (x + 0.4, up, z + 1.9), METAL, GALVANIZED, 0)
+        railing((x - 1.05, up, z - 1.9), (x - 1.05, up, z + 1.9), 1.3)
+    # Drum with the cable that feeds it
+    mesh.lathe((legs[1] + 0.4, 3.9, z), (1, 0, 0), [(0, 1.35), (0.05, 1.35), (0.05, 0.7), (0.4, 0.7), (0.4, 1.35), (0.45, 1.35)], METAL, (150, 154, 156), 24, exact=True)
+    mesh.lathe((legs[1] + 0.45, 3.9, z), (1, 0, 0), [(0, 1.05), (0.34, 1.05)], METAL, BLACK, 20, False, exact=True)
+    # Trolley: frame on wheels, winch, motors, and a house for the switches
+    c = 69.0
+    for sign in (-1, 1):
+        mesh.box((c - 3.2, top + 0.45, z + sign * 2.6 - 0.25), (c + 3.2, top + 0.9, z + sign * 2.6 + 0.25), METAL, (70, 84, 96), 0)
+        for dx in (-2.5, 2.5):
+            mesh.lathe((c + dx, top + 0.45, z + sign * 2.6 - 0.12), (0, 0, 1), [(0, 0.3), (0.24, 0.3)], METAL, STEEL, 14, exact=True)
+        railing((c - 3.2, top + 0.95, z + sign * 3.1), (c + 3.2, top + 0.95, z + sign * 3.1), 1.6)
+    for dx in (-3.0, -0.2, 1.4, 3.0):
+        mesh.box((c + dx - 0.2, top + 0.45, z - 2.6), (c + dx + 0.2, top + 0.88, z + 2.6), METAL, (70, 84, 96), 0)
+    mesh.box((c - 3.2, top + 0.88, z - 3.1), (c + 3.2, top + 0.93, z + 3.1), METAL, GALVANIZED, 0)
+    mesh.box((c - 3.0, top + 0.93, z - 2.3), (c - 0.5, top + 3.1, z + 2.3), CLADDING, (206, 208, 204), 0)
+    mesh.box((c - 3.15, top + 3.1, z - 2.45), (c - 0.35, top + 3.22, z + 2.45), METAL, (120, 126, 130), 0)
+    for sign in (-1, 1):
+        house = Face(np.array((c - 3.0, top + 0.93, z - 2.3)), np.array((c - 0.5, top + 3.1, z + 2.3)), "+z" if sign > 0 else "-z")
+        house.box(c - 2.7, top + 1.0, c - 1.9, top + 2.8, 0, 0.05, METAL, (92, 104, 112), 0)
+        for k in range(6):
+            house.box(c - 1.6, top + 1.7 + k * 0.17, c - 0.8, top + 1.78 + k * 0.17, 0, 0.06, METAL, DARK, 0)
+        # Winch: grooved drum, gear box, motor, brake
+        d = z + sign * 1.3
+        mesh.lathe((c + 1.5, top + 1.75, d - 0.85), (0, 0, 1), [(0, 0.62), (0.08, 0.62), *((0.12 + k * 0.1, 0.46 + 0.04 * (k % 2)) for k in range(15)), (1.6, 0.62), (1.68, 0.62)], METAL, (146, 138, 124), 18, exact=True)
+        mesh.box((c + 0.9, top + 0.93, d - sign * 1.0 - 0.14), (c + 2.1, top + 2.2, d - sign * 1.0 + 0.14), METAL, (76, 104, 92), 0)
+        mesh.lathe((c + 2.45, top + 1.35, d - 0.5), (0, 0, 1), [(0, 0.3), (0.1, 0.34), (0.9, 0.34), (1.0, 0.26)], METAL, (74, 98, 112), 14, exact=True)
+    # Cab of the driver, that looks down through its slanted front
+    k0, k1 = np.array((c - 4.6, 14.2, z - 1.2)), np.array((c - 2.6, high - 0.35, z + 1.2))
+    mesh.box((k0[0], k0[1], k0[2]), (k1[0], k0[1] + 0.18, k1[2]), METAL, DARK, 0)
+    mesh.box((k0[0] - 0.15, k1[1] - 0.2, k0[2] - 0.1), (k1[0] + 0.1, k1[1], k1[2] + 0.1), METAL, (214, 212, 204), 0)
+    mesh.box((k1[0] - 0.75, k0[1], k0[2]), (k1[0], k1[1] - 0.2, k1[2]), METAL, (214, 212, 204), 0)
+    for sx in (k0[0] + 0.05, k1[0] - 0.8):
+        for sz in (k0[2] + 0.05, k1[2] - 0.05):
+            mesh.beam((sx, k0[1], sz), (sx, k1[1], sz), 0.1, 0.1, METAL, (190, 188, 180))
+    mesh.box(k0 + (0.06, 0.18, 0.06), (k1[0] - 0.75, k1[1] - 0.2, k1[2] - 0.06), "window", (70, 80, 88), 0)
+    for dx in (-4.3, -2.9):
+        for sign in (-1, 1):
+            mesh.beam((c + dx, k1[1], z + sign * 0.9), (c + dx, top + 0.6, z + sign * 0.9), 0.14, 0.14, METAL, (70, 84, 96))
+    # Ropes, head block with its sheaves, and the spreader that takes hold of the corners of a container
+    s = c + 1.5
+    for dx in (-0.7, 0.7):
+        for dz in (-1.7, -0.9, 0.9, 1.7):
+            mesh.beam((s + dx * 0.7, 10.3, z + dz), (s + dx, top + 0.6, z + dz), 0.06, 0.06, METAL, DARK)
+    mesh.box((s - 0.7, 9.85, z - 2.0), (s + 0.7, 10.15, z + 2.0), METAL, hot, 0)
+    for dx in (-0.45, 0.45):
+        for dz in (-1.3, 1.3):
+            mesh.lathe((s + dx - 0.07, 10.3, z + dz), (1, 0, 0), [(0, 0.36), (0.03, 0.36), (0.07, 0.3), (0.11, 0.36), (0.14, 0.36)], METAL, DARK, 14, exact=True)
+    mesh.box((s - 0.4, 9.45, z - 1.6), (s + 0.4, 9.85, z + 1.6), METAL, (190, 74, 44), 0)
+    for dx in (-0.45, 0.45):
+        mesh.box((s + dx - 0.13, 9.2, z - 3.0), (s + dx + 0.13, 9.5, z + 3.0), METAL, (190, 74, 44), 0)
+    for dz in (-3.0, 3.0):
+        mesh.box((s - 1.22, 9.15, z + dz - 0.15), (s + 1.22, 9.5, z + dz + 0.15), METAL, (190, 74, 44), 0)
+        for dx in (-1.15, 1.15):
+            mesh.box((s + dx - 0.09, 8.95, z + dz - 0.09), (s + dx + 0.09, 9.15, z + dz + 0.09), METAL, STEEL, 0)
+            mesh.beam((s + dx, 9.3, z + dz), (s + dx * 1.35, 8.75, z + dz * 1.05), 0.2, 0.05, METAL, hot)
+
+
 def terminal():
     """Containers and a gantry crane behind the tracks."""
     out.yard(60, -110, 130, 110, FLOOR, (206, 202, 194), -0.015, 8, seed=13)
@@ -145,19 +291,7 @@ def terminal():
                     with out.placed(x, z, 90 + random.uniform(-0.6, 0.6), level * 2.6):
                         far_container(shade(tints[int(random.integers(0, 7))], random.uniform(0.85, 1.08)))
     for z, tint in ((-24, (196, 148, 48)), (36, (66, 104, 146))):
-        for x in (61.4, 81):
-            for dz in (-5, 5):
-                mesh.beam((x, 0, z + dz), (x, 17, z + dz * 0.55), 0.8, 0.8, METAL, tint)
-            mesh.box((x - 0.6, 0.3, z - 6), (x + 0.6, 1.3, z + 6), METAL, shade(tint, 0.9), 0)
-            mesh.box((x - 0.5, 9, z - 4.2), (x + 0.5, 9.7, z + 4.2), METAL, tint, 0)
-        for dz in (-2.6, 2.6):
-            mesh.box((50, 17, z + dz - 0.5), (90, 18.7, z + dz + 0.5), METAL, tint, 0)
-        mesh.box((66, 18.7, z - 3), (70, 20.8, z + 3), METAL, (214, 212, 204), 0)
-        mesh.box((66.6, 14.6, z - 1.2), (68.6, 16.9, z + 1.2), "window", (70, 80, 88), 0)
-        for dx in (-1, 1):
-            for dz in (-1.0, 1.0):
-                mesh.rod((71.5 + dx * 0.8, 9.6, z + dz * 2.4), (71.5 + dx * 0.8, 17, z + dz * 2.4), 0.03, METAL, DARK, 4, False)
-        mesh.box((70.2, 9.3, z - 3), (72.8, 9.7, z + 3), METAL, (206, 160, 52), 0)
+        gantry_crane(z, tint)
     for z in (-76, 78):
         out.works_hall(62, z - 16, 118, z + 16, 9, CLADDING, (176, 188, 194), "-x" + ("+z" if z < 0 else "-z"), 7.0, "flat", 0.06, 0.02, (1, 3))
 
