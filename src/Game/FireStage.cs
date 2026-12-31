@@ -215,6 +215,16 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
             m_World.SetGraphics(Graphics(Value("--parts")));
         }
 
+        // [--looks 1,1.6,2,4,0,2/...]: from x, y, z to x, y, z
+        foreach ((string look, int number) in (Value("--looks") ?? "").Split('/', StringSplitOptions.RemoveEmptyEntries).Select((look, number) => (look, number)))
+        {
+            float[] at = [.. Numbers(look)];
+            m_World.ClearField();
+            m_Camera.LookAtFromPosition(new Vector3(at[0], at[1], at[2]), new Vector3(at[3], at[4], at[5]));
+            await Frames(2);
+            await Draw($"{map}-look{number}");
+        }
+
         foreach (float radius in Numbers(Value("--blasts")))
         {
             m_World.ShowExplosion(ground, radius);
