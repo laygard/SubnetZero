@@ -382,7 +382,11 @@
     {"kind": "concrete", "center": [8, 1.12, -11.7], "size": [0.5, 2.24, 2.4]},
     {"kind": "brick", "center": [-13, 1.25, 14.65], "size": [0.5, 2.5, 2.4]},
     {"kind": "brick", "center": [-11.2, 1.25, 16.25], "size": [2.3, 2.5, 0.5]},
-    {"kind": "concrete", "center": [-8, 1.12, 12.3], "size": [0.5, 2.24, 2.4]}
+    {"kind": "concrete", "center": [-8, 1.12, 12.3], "size": [0.5, 2.24, 2.4]},
+    {"kind": "brick", "center": [-16.25, 1.25, -8.4], "size": [0.5, 2.5, 2.3]},
+    {"kind": "brick", "center": [11.2, 1.25, -16.25], "size": [2.3, 2.5, 0.5]},
+    {"kind": "brick", "center": [16.25, 1.25, 11.2], "size": [0.5, 2.5, 2.3]},
+    {"kind": "brick", "center": [-8.3, 1.25, 16.25], "size": [2.3, 2.5, 0.5]}
   ],
   "scenery": [
     {"type": "base:wreck", "position": [10.4, 0.0, -27.0], "yaw": -118},

@@ -186,7 +186,7 @@ Offene Türen zeigen dir, wo es hineingeht. Durch die Scheiben kannst du schieß
 
 ### Wände sprengen und durch Holz schießen
 
-- An vielen Stellen brechen Wände und manche Decken durch Explosionen auf: erst Risse und ein Guckloch, dann ein Durchgang. Blech und Holz halten weniger aus als Beton. In der nächsten Runde ist alles wieder ganz.
+- An vielen Stellen brechen Wände und manche Decken durch Explosionen auf: erst Risse und ein Guckloch, dann ein Durchgang. Blech und Holz halten weniger aus als Beton. In der nächsten Runde ist alles wieder ganz. In Prop Hunt bleiben alle Wände stehen.
 - Kugeln gehen durch Holzkisten und verlieren dabei Schaden. Schwache Waffen bleiben stecken.
 - Der Host schaltet das Sprengen unter **Regeln** mit „Zerstörbare Wände“ ab.
 

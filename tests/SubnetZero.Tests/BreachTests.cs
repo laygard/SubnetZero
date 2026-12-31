@@ -151,6 +151,14 @@ internal static class BreachTests
             Check.That(player.Client.Map.Stages.Count == 0, "nothing breaks if the host does not want it");
         }
 
+        using (var match = new TestMatch(new GameSettings { MapId = "test:hall", ModeId = "base:prop_hunt" }, Content(Hall("sheet"))))
+        {
+            TestPlayer player = match.Join("A");
+            match.Server.Explode(new Vector3(2, 0.5f, 0.6f), 8.5f, 500, null);
+            match.Run(0.3);
+            Check.That(player.Client.Map.Stages.Count == 0, "nothing breaks in prop hunt");
+        }
+
         string shielded = Hall("sheet").Replace("\"breaches\"", "\"unused\": 0, \"breaches\"").Replace("\"boxes\": [", "\"boxes\": [ { \"center\": [2, 1.5, 1], \"size\": [8, 3, 0.2], \"material\": \"base:wall\" },");
         using var other = new TestMatch(new GameSettings { MapId = "test:hall" }, Content(shielded));
         TestPlayer guest = other.Join("A");
