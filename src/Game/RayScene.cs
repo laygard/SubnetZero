@@ -33,8 +33,16 @@ public sealed class RayScene
     /// <summary>Shapes that the game made itself. Asking the engine for one means waiting until the graphics card has nothing left to do, several times.</summary>
     private static readonly ConditionalWeakTable<Mesh, List<(Vector3[] Places, Color[] Tints)>> m_Made = [];
 
-    /// <summary>A shape of the engine, copied but not converted yet.</summary>
-    private sealed record Raw(Vector3[] Places, int[] Order, Color[]? Tints, int Look, Transform3D Space);
+    /// <summary>The same for shapes from files, which are still in the main memory, and for what was cut out of them.</summary>
+    private static readonly ConditionalWeakTable<Mesh, Func<int, Godot.Collections.Array>> m_Sources = [];
+
+    /// <summary>How many shapes are converted at once.</summary>
+    private const int MostAtOnce = 12;
+
+    /// <summary>A surface of a shape. Opening it takes a while, so that belongs into the background.</summary>
+    private sealed record Raw(Func<Corners> Open, int Look, Transform3D Space);
+
+    private sealed record Corners(Vector3[] Places, int[] Order, Color[]? Tints);
 
     /// <summary>What the graphics card gets: corners, three numbers per triangle, and what each triangle looks like.</summary>
     private sealed record Shape(float[] Places, int[] Order, uint[] Faces);
@@ -64,7 +72,7 @@ public sealed class RayScene
     private int m_FacesWritten;
     private int m_FacesFit;
     private readonly Rid m_World;
-    private Task<Shape>? m_Work;
+    private Task<Shape[]>? m_Work;
     private Rid m_BodyTree;
     private int m_Next;
     private bool m_IsChanged;
@@ -92,6 +100,17 @@ public sealed class RayScene
 
     /// <summary>Remembers the surfaces of a shape that was made just now, three corners for each triangle.</summary>
     public static void Keep(ArrayMesh made, List<(Vector3[] Places, Color[] Tints)> surfaces) => m_Made.AddOrUpdate(made, surfaces);
+
+    /// <summary>How much of the world never moves: walls, floors and ceilings.</summary>
+    public int StillTriangles { get; private set; }
+
+    /// <summary>Whether something should be here and nobody has ever told about it.</summary>
+    public bool Misses(MeshInstance3D node) =>
+        node.Mesh is Mesh mesh && (node.Layers & (WorldView.WorldLayer | WorldView.MovingLayer)) != 0 && node.CastShadow != GeometryInstance3D.ShadowCastingSetting.ShadowsOnly
+        && !m_KnownNodes.Contains(node.GetInstanceId()) && Enumerable.Range(0, mesh.GetSurfaceCount()).Any(i => IsSolid(node.GetActiveMaterial(i)));
+
+    /// <summary>Remembers where the surfaces of a shape can be read without asking the graphics card.</summary>
+    public static void Keep(Mesh mesh, Func<int, Godot.Collections.Array> surfaces) => m_Sources.AddOrUpdate(mesh, surfaces);
 
     /// <summary>Everything of it that is seen and not known yet.</summary>
     /// <param name="moves">Whether it can move or disappear.</param>
@@ -131,7 +150,11 @@ public sealed class RayScene
         }
         else if (m_Work.IsCompleted)
         {
-            Build(m_Work.Result);
+            foreach (Shape shape in m_Work.Result)
+            {
+                Build(shape);
+            }
+
             m_Work = null;
         }
 
@@ -209,21 +232,24 @@ public sealed class RayScene
                 if (raw.Count > 0)
                 {
                     m_New.Add((piece, raw));
-                    break;
+                    if (m_New.Count == MostAtOnce)
+                    {
+                        break;
+                    }
                 }
             }
         }
 
         if (m_New.Count > 0)
         {
-            (_, List<Raw> raw) = m_New[0];
-            m_Work = Task.Run(() => Convert(raw));
+            List<Raw>[] shapes = [.. m_New.Select(piece => piece.Raw)];
+            m_Work = Task.Run(() => System.Array.ConvertAll(shapes, Convert));
         }
         else if (m_Unread.Count == 0 && m_Still.Count > 0)
         {
             List<Raw> raw = [.. m_Still];
             m_Still.Clear();
-            m_Work = Task.Run(() => Convert(raw));
+            m_Work = Task.Run(() => (Shape[])[Convert(raw)]);
         }
         else if (m_Unread.Count == 0)
         {
@@ -259,24 +285,39 @@ public sealed class RayScene
                 continue;
             }
 
+            bool isTinted = material is not BaseMaterial3D { VertexColorUseAsAlbedo: false };
+            Func<Corners> open;
             if (made is not null)
             {
                 (Vector3[] corners, Color[] colors) = made[i];
-                yield return new Raw(corners, [.. Enumerable.Range(0, corners.Length / 3 * 3)], material is BaseMaterial3D { VertexColorUseAsAlbedo: false } ? null : colors, LookOf(material), space);
-                continue;
+                open = () => new Corners(corners, [.. Enumerable.Range(0, corners.Length / 3 * 3)], isTinted ? colors : null);
             }
-
-            Godot.Collections.Array arrays = mesh.SurfaceGetArrays(i);
-            Vector3[] places = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
-            int[] order = arrays[(int)Mesh.ArrayType.Index].VariantType == Variant.Type.Nil ? [] : arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
-            if (order.Length == 0)
+            else if (m_Sources.TryGetValue(mesh, out Func<int, Godot.Collections.Array>? source))
             {
-                order = [.. Enumerable.Range(0, places.Length / 3 * 3)];
+                int surface = i;
+                open = () => Open(source(surface), isTinted);
+            }
+            else
+            {
+                Godot.Collections.Array arrays = mesh is PrimitiveMesh simple ? simple.GetMeshArrays() : mesh.SurfaceGetArrays(i);
+                open = () => Open(arrays, isTinted);
             }
 
-            Color[]? tints = arrays[(int)Mesh.ArrayType.Color].VariantType == Variant.Type.Nil || material is BaseMaterial3D { VertexColorUseAsAlbedo: false } ? null : arrays[(int)Mesh.ArrayType.Color].AsColorArray();
-            yield return new Raw(places, order, tints?.Length == places.Length ? tints : null, LookOf(material), space);
+            yield return new Raw(open, LookOf(material), space);
         }
+    }
+
+    private static Corners Open(Godot.Collections.Array arrays, bool isTinted)
+    {
+        Vector3[] places = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+        int[] order = arrays[(int)Mesh.ArrayType.Index].VariantType == Variant.Type.Nil ? [] : arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
+        if (order.Length == 0)
+        {
+            order = [.. Enumerable.Range(0, places.Length / 3 * 3)];
+        }
+
+        Color[]? tints = !isTinted || arrays[(int)Mesh.ArrayType.Color].VariantType == Variant.Type.Nil ? null : arrays[(int)Mesh.ArrayType.Color].AsColorArray();
+        return new Corners(places, order, tints?.Length == places.Length ? tints : null);
     }
 
     /// <summary>Light goes through leaves, blades and panes, at least mostly.</summary>
@@ -320,14 +361,15 @@ public sealed class RayScene
 
     // ---------- Converting ----------
 
-    private static Shape Convert(List<Raw> all)
+    private static Shape Convert(List<Raw> surfaces)
     {
+        List<(Vector3[] Places, int[] Order, Color[]? Tints, int Look, Transform3D Space)> all = [.. surfaces.Select(raw => (raw.Open(), raw)).Select(entry => (entry.Item1.Places, entry.Item1.Order, entry.Item1.Tints, entry.raw.Look, entry.raw.Space))];
         int corners = all.Sum(raw => raw.Places.Length), numbers = all.Sum(raw => raw.Order.Length);
         var places = new float[corners * 3];
         var order = new int[numbers];
         var faces = new uint[numbers / 3 * 2];
         int corner = 0, number = 0;
-        foreach (Raw raw in all)
+        foreach ((Vector3[] Places, int[] Order, Color[]? Tints, int Look, Transform3D Space) raw in all)
         {
             for (int i = 0; i < raw.Places.Length; i++)
             {
@@ -390,6 +432,7 @@ public sealed class RayScene
         }
         else
         {
+            StillTriangles += shape.Order.Length / 3;
             m_Instances.Add(Instance((tree, first), Transform3D.Identity, twoSided: true));
             m_IsChanged = true;
         }
@@ -560,6 +603,6 @@ public sealed class RayScene
             order.AddRange([top, top + i, top + i + 1, 0, i + 1, i]);
         }
 
-        return Convert([new Raw([.. places], [.. order], [.. places.Select(_ => new Color(0.35f, 0.33f, 0.3f))], look, Transform3D.Identity)]);
+        return Convert([new Raw(() => new Corners([.. places], [.. order], [.. places.Select(_ => new Color(0.35f, 0.33f, 0.3f))]), look, Transform3D.Identity)]);
     }
 }

@@ -110,7 +110,7 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
 
         if (!m_Models.TryGetValue(reference, out Node3D? model))
         {
-            ReadModelResult? read = ReadModel(reference, detailed: false, keepsShapes: keepsShapes);
+            ReadModelResult? read = ReadModel(reference, detailed: false, keepsShapes: keepsShapes, standsAround: true);
             model = read?.Root;
             if (keepsShapes && read is not null)
             {
@@ -881,7 +881,7 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
     /// <summary>Touches nothing that is shared, so it may run in the background.</summary>
     /// <param name="map">Cuts its breakable walls out of the model.</param>
     /// <param name="keepsShapes">For things that break into parts later.</param>
-    private ReadModelResult? ReadModel(string reference, bool detailed, GameMap? map = null, bool keepsShapes = false)
+    private ReadModelResult? ReadModel(string reference, bool detailed, GameMap? map = null, bool keepsShapes = false, bool standsAround = false)
     {
         if (Read(reference) is not byte[] data)
         {
@@ -1050,6 +1050,14 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
             {
                 parts.AddRange(Enumerable.Range(0, shape.GetSurfaceCount()).Where(index => shape.GetSurfacePrimitiveType(index) == Mesh.PrimitiveType.Triangles)
                     .Select(index => new ModelPart(new ShardCutter.Source(shape.GetSurfaceArrays(index), PlaceOf(node)), shape.GetSurfaceMaterial(index))));
+            }
+        }
+
+        if ((map is not null || standsAround) && RayLight.IsPossible)
+        {
+            foreach (ImporterMesh shape in state.GetMeshes().Select(mesh => mesh.Mesh).Concat(loose.Values.Select(mesh => mesh.Mesh)).OfType<ImporterMesh>())
+            {
+                RayScene.Keep(shape.GetMesh(), shape.GetSurfaceArrays);
             }
         }
 

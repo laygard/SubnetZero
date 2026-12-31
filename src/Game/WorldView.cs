@@ -206,6 +206,7 @@ public sealed partial class WorldView : Node3D
         m_Swinging.Clear();
         ForgetAlert();
         m_Map.QueueFree();
+        m_IsWhole = false;
         m_Map = new Node3D();
         (m_MapModel, m_NightThings) = (model, null);
         AddChild(m_Map);
@@ -386,6 +387,7 @@ public sealed partial class WorldView : Node3D
         job.Finish(WeightOfModel);
         yield return LoadStep.Next;
         ShowNightThings();
+        m_IsWhole = true;
     }
 
     /// <summary>
@@ -399,6 +401,8 @@ public sealed partial class WorldView : Node3D
     {
         List<List<GeometryInstance3D>> groups = [.. ModAssets.FindAll<MeshInstance3D>(m_Map).Where(mesh => mesh.Visible && mesh.Mesh is not null)
             .GroupBy(mesh => (mesh.MaterialOverride ?? mesh.GetActiveMaterial(0))?.GetInstanceId() ?? 0).Select(group => group.ToList<GeometryInstance3D>())];
+        // The rays leave out what is hidden.
+        m_IsWhole = false;
         groups.ForEach(group => group.ForEach(mesh => mesh.Visible = false));
         bool isSlow = false;
         // Small samples of what only appears later, right in front of the camera
@@ -453,6 +457,7 @@ public sealed partial class WorldView : Node3D
         damaged.QueueFree();
         glass?.QueueFree();
         HideEffectSamples();
+        m_IsWhole = true;
     }
 
     private void ShowEffectSamples(Vector3 place)
