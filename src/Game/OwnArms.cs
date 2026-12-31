@@ -16,6 +16,10 @@ public sealed class OwnArms
     private const string UpperArm = "upper_arm";
     private const float EndRadius = 0.065f;
 
+    /// <summary>Distance of the elbow from the line between shoulder and wrist: up to the first one an arm is shown straight, from the second one on it is bent.</summary>
+    private const float StretchedBeside = 0.06f;
+    private const float BentBeside = 0.13f;
+
     /// <summary>From the shoulder to the wrist with an elbow that is still a little bent.</summary>
     private const float Reach = 0.535f;
 
@@ -220,6 +224,7 @@ public sealed class OwnArms
             shoulder = Lean(eyes, rest, wrist, (UpperLength + length) * ArmBend.Straight);
             upper = Mathf.Max(UpperLength, (wrist.DistanceTo(shoulder) / ArmBend.Straight) - length + 0.001f);
             elbow = ArmBend.Elbow(ref shoulder, wrist, upper, length, pole);
+            (elbow, upper) = Straightened(shoulder, elbow, wrist);
         }
 
         (limb.Shoulder, limb.Elbow) = (shoulder, elbow);
@@ -229,8 +234,8 @@ public sealed class OwnArms
         Put(skeleton, limb.Lower, lower, wrist + (lower * limb.Forearm));
         if (limb.Twist >= 0)
         {
-            Quaternion half = lower.Slerp(hand, 0.4f);
-            Put(skeleton, limb.Twist, half, wrist + (half * (skeleton.GetBoneGlobalRest(limb.Twist).Origin - limb.Wrist)));
+            // Half of the sleeve belongs to this bone. If it followed the hand, the forearm would be curved.
+            Put(skeleton, limb.Twist, lower, wrist + (lower * (skeleton.GetBoneGlobalRest(limb.Twist).Origin - limb.Wrist)));
         }
 
         limb.BendFingers(skeleton, hand, wrist, pose.Fingers);
@@ -246,6 +251,17 @@ public sealed class OwnArms
             Vector3 way = (shoulder - elbow).Normalized();
             limb.Upper.Transform = new Transform3D(new Basis(ArmBend.Arc(Vector3.Up, way)) * Basis.FromScale(new Vector3(1, stretched, 1)), elbow + (way * upper / 2));
         }
+    }
+
+    /// <summary>A stretched arm still bends a little at the elbow, and close to the eyes that looks like a hose. So it becomes a straight line, and the
+    /// upper arm a little shorter. An arm that is really bent stays as it is.</summary>
+    private static (Vector3 Elbow, float Upper) Straightened(Vector3 shoulder, Vector3 elbow, Vector3 wrist)
+    {
+        Vector3 whole = (shoulder - wrist).Normalized(), forearm = elbow - wrist;
+        float beside = (forearm - (whole * forearm.Dot(whole))).Length();
+        Vector3 way = whole.Slerp(forearm.Normalized(), Mathf.SmoothStep(StretchedBeside, BentBeside, beside));
+        elbow = wrist + (way * forearm.Length());
+        return (elbow, elbow.DistanceTo(shoulder));
     }
 
     /// <summary>How far a weapon has to come back so that the left hand reaches it with a real arm.</summary>
