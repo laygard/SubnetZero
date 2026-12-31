@@ -41,6 +41,9 @@ public sealed partial class LensBlur : CompositorEffect
     private Rid m_BlurSet;
     private Rid m_CopySet;
     private (Rid Color, Rid Depth, Rid Velocity, Rid Copy) m_SetsFor;
+    private (Rid Color, Rid Copy) m_Checked;
+    private bool m_IsWritable;
+    private bool m_HasReported;
     private Transform3D? m_Before;
     private uint m_Pictures;
     private bool m_Failed;
@@ -93,7 +96,13 @@ public sealed partial class LensBlur : CompositorEffect
 
         // With FSR 2 the engine knows how everything moves. Otherwise only the movement of the camera counts.
         bool knowsMovement = buffers.HasTexture(m_Buffers, m_Velocity);
-        CreateSets((buffers.GetColorTexture(), buffers.GetDepthTexture(), knowsMovement ? buffers.GetVelocityTexture() : m_Nothing, buffers.GetTexture(m_Own, m_Copy)));
+        (Rid Color, Rid Depth, Rid Velocity, Rid Copy) pictures = (buffers.GetColorTexture(), buffers.GetDepthTexture(), knowsMovement ? buffers.GetVelocityTexture() : m_Nothing, buffers.GetTexture(m_Own, m_Copy));
+        if (!IsWritable(pictures.Color, pictures.Copy, size))
+        {
+            return;
+        }
+
+        CreateSets(pictures);
 
         Projection eye = scene.GetCamProjection();
         // From the view of this picture to the one before.
@@ -198,6 +207,33 @@ public sealed partial class LensBlur : CompositorEffect
         using var view = new RDTextureView();
         m_Nothing = m_Device.TextureCreate(format, view);
         return true;
+    }
+
+    /// <summary>Now and then the engine has a picture that nobody may write to, mostly while a map changes. Then this one stays sharp.</summary>
+    private bool IsWritable(Rid color, Rid copy, Vector2I size)
+    {
+        if (m_Checked == (color, copy))
+        {
+            return m_IsWritable;
+        }
+
+        m_Checked = (color, copy);
+        m_IsWritable = true;
+        foreach ((string name, Rid picture) in new[] { ("color", color), ("copy", copy) })
+        {
+            using RDTextureFormat? format = m_Device!.TextureIsValid(picture) ? m_Device.TextureGetFormat(picture) : null;
+            if (format is null || !format.UsageBits.HasFlag(RenderingDevice.TextureUsageBits.StorageBit))
+            {
+                m_IsWritable = false;
+                if (!m_HasReported)
+                {
+                    m_HasReported = true;
+                    GD.Print($"No blur for a picture of {size.X} x {size.Y}: {name} is {(format is null ? "missing" : $"{format.Width} x {format.Height}, {format.Format}, {format.UsageBits}")}");
+                }
+            }
+        }
+
+        return m_IsWritable;
     }
 
     /// <summary>The engine makes new pictures if the size changes, and removes sets of old ones by itself.</summary>
