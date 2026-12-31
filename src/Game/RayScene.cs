@@ -50,7 +50,8 @@ public sealed class RayScene
     private readonly System.Collections.Generic.Dictionary<ulong, (Rid Tree, uint Face)> m_Trees = [];
     private readonly System.Collections.Generic.Dictionary<ulong, int> m_Looks = [];
     private readonly List<uint> m_Faces = [];
-    private readonly Array<RDAccelerationStructureInstance> m_Instances = [];
+    private readonly List<RDAccelerationStructureInstance> m_Instances = [];
+    private readonly Array<RDAccelerationStructureInstance> m_Seen = [];
     private readonly List<RDAccelerationStructureInstance> m_Bodies = [];
     private readonly long m_Hit;
     private readonly Rid m_World;
@@ -139,7 +140,17 @@ public sealed class RayScene
         if (m_IsChanged && !m_AreFacesChanged)
         {
             m_IsChanged = false;
-            m_Device.TlasBuild(m_World, m_Instances);
+            // Whoever is hidden stays out completely. Mesa 25 reads memory that is not its own when some have no mask.
+            m_Seen.Clear();
+            foreach (RDAccelerationStructureInstance instance in m_Instances)
+            {
+                if (instance.Mask != 0)
+                {
+                    m_Seen.Add(instance);
+                }
+            }
+
+            m_Device.TlasBuild(m_World, m_Seen);
         }
     }
 
