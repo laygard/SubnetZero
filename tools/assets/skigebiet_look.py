@@ -390,3 +390,7 @@ def dress(plan):
     village()
     mesh.group = "map"
     edges.drop_unseen(plan)
+    # The same photo is behind both, so one material is enough.
+    for piece in mesh.pieces:
+        if piece["material"] == "base:crate":
+            piece["material"] = TIMBER

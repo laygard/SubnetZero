@@ -8,6 +8,7 @@ from freight_yard_parts import cuts, glazing
 from geometry import quads, unit
 from houses import glass_window
 from map_kit import CONCRETE, DARK, GALVANIZED, METAL, WHITE, Face, around, mesh, random, shade
+from leaf_sheet import window
 from map_scenery import RUBBLE, STUCCO
 from plants import BARE, conifer, own_numbers, tree
 
@@ -539,28 +540,33 @@ def ski_wall(plan, x0, z0, x1, z1, y, high=2.6):
 
 # ---------- Trees ----------
 
-def fir(x, z, y, height, near=True, tint=(74, 104, 74)):
-    """Spruce with snow on its branches: the same branches a second time, white and a little higher."""
+def fir(x, z, y, height, near=True, tint=(224, 236, 222)):
+    """Spruce with snow on its branches. The pictures come from photo_winter.py: green twigs, and two kinds that carry snow."""
     rng = own_numbers(x, z, 31)
     radius = height * rng.uniform(0.23, 0.3)
-    count = round((250 if near else 130) * (height / 9) ** 0.5)
-    conifer(x, z, y, height, radius, shade(tint, rng.uniform(0.85, 1.1)), count)
+    count = round((330 if near else 170) * (height / 9) ** 0.5)
     first = len(mesh.pieces)
-    conifer(x, z, y + 0.10, height, radius * 0.97, (248, 252, 255), count)
-    # Only one trunk
-    mesh.pieces[first:] = [p for p in mesh.pieces[first:] if p["material"] == "leaves"]
-    for piece in mesh.pieces[first:]:
-        cards = piece["positions"].reshape(-1, 4, 3)
-        kept = np.flatnonzero(rng.random(len(cards)) < 0.55)
-        rows = (kept[:, None] * 4 + np.arange(4)).ravel()
-        for key in ("positions", "normals", "tint", "uv", "alpha"):
-            if piece[key] is not None:
-                piece[key] = piece[key][rows]
-        start = np.arange(len(kept)) * 4
-        piece["faces"] = np.concatenate([np.stack([start, start + 1, start + 2], 1), np.stack([start, start + 2, start + 3], 1)])
-        piece["normals"] = piece["normals"] * 0.4 + (0, 0.6, 0)
-        piece["normals"] /= np.linalg.norm(piece["normals"], axis=1, keepdims=True)
+    conifer(x, z, y, height, radius, shade(tint, rng.uniform(0.85, 1.1)), count, (120, 106, 96))
+    own = [p for p in mesh.pieces[first:] if p["material"] == "leaves"]
+    second = len(mesh.pieces)
+    conifer(x, z, y, height, radius, (252, 253, 255), count)
+    white = [p for p in mesh.pieces[second:] if p["material"] == "leaves"]
+    del mesh.pieces[second:]
+    left, top = window("needle")[:2]
+    for piece, pale in zip(own, white):
+        cards = len(piece["positions"]) // 4
+        # The sun and the wind have cleared some of the branches, mostly low ones.
+        level = (piece["positions"][::4, 1] - y) / height
+        snowy = np.flatnonzero(rng.random(cards) < 0.52 + 0.3 * level)
+        rows = (snowy[:, None] * 4 + np.arange(4)).ravel()
+        kind = np.repeat(rng.random(len(snowy)) < 0.5, 4)
+        moved = [(window(name)[0] - left, window(name)[1] - top) for name in ("small", "bush")]
+        piece["uv"][rows] += np.where(kind[:, None], moved[0], moved[1])
+        # Snow does not get as dark inside of the tree as needles do.
+        piece["tint"][rows] = pale["tint"][rows] * 0.65 + 0.35 * pale["tint"].max()
+        piece["normals"][rows] = piece["normals"][rows] * 0.55 + np.array((0, 0.45, 0))
+        piece["normals"][rows] /= np.linalg.norm(piece["normals"][rows], axis=1, keepdims=True)
 
 
 def bare_tree(x, z, y, height):
-    tree(x, z, y, height, height * 0.36, (222, 230, 238), 0.17, 60, size=1.1)
+    tree(x, z, y, height, height * 0.36, (250, 250, 250), 0.17, 60, size=1.1)
