@@ -10,15 +10,25 @@ from map_kit import BLACK, DARK, METAL, STEEL, WHITE, around, mesh, random, shad
 HULL, CHROME, SCARLET, GRAPHITE = (84, 90, 98), (206, 210, 214), (158, 36, 28), (58, 62, 68)
 SEA, IVORY, BRASS, OLIVE = (92, 124, 118), (214, 208, 188), (196, 158, 84), (104, 112, 84)
 WOOD, LEATHER, LINEN, NAVY = "base:crate", (110, 46, 38), (208, 208, 200), (58, 72, 104)
-SCREENS = {"-x": ("-x", "+z"), "+x": ("+x", "+z")}
 
 
-def ring(center, axis, radius, thick, tint=CHROME):
+class Whole(kit.Face):
+    """Side of a thing that stands free: its boxes keep their backs."""
+
+    def box(self, a0, y0, a1, y1, out0, out1, material, tint=WHITE, bevel=0.01, step=None):
+        mesh.box(self.point(a0, y0, out0), self.point(a1, y1, out1), material, tint, bevel if bevel > 0.006 else 0, step)
+
+
+def front(low, high, side):
+    return Whole(low, high, side)
+
+
+def ring(center, axis, radius, thick, tint=CHROME, detail=None):
     """Smooth ring around an axis."""
     center, axis = np.array(center, dtype=float), np.array(axis, dtype=float)
     side = np.cross(axis, (0, 0, 1) if abs(axis[2]) < 0.9 else (1, 0, 0))
     other = np.cross(axis, side)
-    n, m = (33, 7) if radius > 0.28 else (25, 6)
+    n, m = detail or ((33, 7) if radius > 0.28 else (25, 6))
     a, b = np.linspace(0, 2 * math.pi, n), np.linspace(0, 2 * math.pi, m)
     out = np.cos(a)[:, None] * side + np.sin(a)[:, None] * other
     normals = (np.cos(b)[None, :, None] * out[:, None] + np.sin(b)[None, :, None] * axis).reshape(-1, 3)
@@ -26,8 +36,8 @@ def ring(center, axis, radius, thick, tint=CHROME):
     mesh.add(METAL, points, normals, quads(np.arange(n * m).reshape(n, m)), tint)
 
 
-def wheel(center, axis, radius, tint=SCARLET):
-    ring(center, axis, radius, 0.022, tint)
+def wheel(center, axis, radius, tint=SCARLET, detail=None):
+    ring(center, axis, radius, 0.022, tint, detail)
     center, axis = np.array(center, dtype=float), np.array(axis, dtype=float)
     side = np.cross(axis, (0, 1, 0) if abs(axis[1]) < 0.9 else (1, 0, 0))
     for d in (side, np.cross(axis, side)):
@@ -35,8 +45,8 @@ def wheel(center, axis, radius, tint=SCARLET):
     mesh.rod(center - axis * 0.08, center + axis * 0.04, 0.04, METAL, STEEL, 10)
 
 
-def drum(center, axis, profile, tint, sides=36):
-    mesh.lathe(center, axis, profile, METAL, tint, sides)
+def drum(center, axis, profile, tint, sides=36, exact=False):
+    mesh.lathe(center, axis, profile, METAL, tint, sides, exact=exact)
 
 
 def bolts(center, axis, radius, count, size=0.028, tint=CHROME):
@@ -45,18 +55,18 @@ def bolts(center, axis, radius, count, size=0.028, tint=CHROME):
     other = np.cross(axis, side)
     for a in np.linspace(0, 2 * math.pi, count, endpoint=False):
         p = center + (side * math.cos(a) + other * math.sin(a)) * radius
-        mesh.lathe(p, axis, [(0, size), (size * 1.2, size)], METAL, tint, 6, exact=True)
+        mesh.lathe(p, axis, [(0, size), (size * 0.9, size), (size * 1.2, 0.0)], METAL, tint, 5, caps=False, exact=True)
 
 
 def tube(plan, x, z, number, top):
     """Missile tube through all decks."""
     for half, deep in ((1.18, 0.4), (0.4, 1.18), (1.08, 0.68), (0.68, 1.08), (0.89, 0.89)):
         plan.hidden((x - half, 0, z - deep), (x + half, top, z + deep), "round")
-    drum((x, 0, z), (0, 1, 0), [(0, 1.23), (0.22, 1.23), (0.27, 1.2), (top, 1.2)], SCARLET, 48)
+    drum((x, 0, z), (0, 1, 0), [(0, 1.23), (0.22, 1.23), (0.27, 1.2), (top, 1.2)], SCARLET, 48, True)
     for y in (1.55, 4.85, 7.9):
-        drum((x, y, z), (0, 1, 0), [(0, 1.225), (0.13, 1.225)], shade(SCARLET, 0.72), 48)
-        bolts((x, y + 0.13, z), (0, 1, 0), 1.205, 16, 0.016)
-    drum((x, top - 0.5, z), (0, 1, 0), [(0, 1.2), (0.12, 1.34), (0.5, 1.34)], GRAPHITE, 48)
+        drum((x, y, z), (0, 1, 0), [(0, 1.225), (0.13, 1.225)], shade(SCARLET, 0.72), 48, True)
+        bolts((x, y + 0.13, z), (0, 1, 0), 1.205, 12, 0.018)
+    drum((x, top - 0.5, z), (0, 1, 0), [(0, 1.2), (0.12, 1.34), (0.5, 1.34)], GRAPHITE, 48, True)
     side = -1 if z > 0 else 1
     # Towards the middle of the hall: hatch with a hand wheel, towards the hull the cables
     for y in (0.95, 4.1):
@@ -132,7 +142,7 @@ def torpedo_doors(x, y0=0.0):
 def console(plan, low, high, side, screens="monitor"):
     """Desk with switches and a slanted board with screens behind it. side: where the crew sits, "-x" and so on."""
     plan.boxes.append((low, high, "round"))
-    face = next(f for f in around(low, high) if f.sign == (1 if side[0] == "+" else -1) and f.axis == {"x": 0, "z": 2}[side[1]])
+    face = front(low, high, side)
     deep = (high - low)[face.axis]
     y0, y1 = low[1], high[1]
     top, back = y0 + 0.74, max(deep * 0.45, 0.36)
@@ -175,7 +185,7 @@ def console(plan, low, high, side, screens="monitor"):
     face.tube([(a0 + 0.06, top - 0.09, 0.035), (a1 - 0.06, top - 0.09, 0.035)], 0.014, CHROME, sides=8)
 
 
-def table(plan, low, high, look=WOOD, tint=(176, 120, 84), cloth=None):
+def table(plan, low, high, look=WOOD, tint=(220, 180, 142), cloth=None):
     """Table on chrome legs, bolted to the deck."""
     plan.boxes.append((low, high, "canopy"))
     y = high[1]
@@ -195,7 +205,7 @@ def mess_table(plan, low, high):
     plan.boxes.append((low, (high[0], low[1] + 0.8, high[2]), "canopy"))
     z = (low[2] + high[2]) / 2
     y = low[1]
-    mesh.box((low[0], y + 0.75, z - 0.3), (high[0], y + 0.8, z + 0.3), WOOD, (184, 128, 92), 0.015, 0.95)
+    mesh.box((low[0], y + 0.75, z - 0.3), (high[0], y + 0.8, z + 0.3), WOOD, (226, 186, 148), 0.015, 0.95)
     mesh.box((low[0] - 0.005, y + 0.755, z - 0.305), (high[0] + 0.005, y + 0.788, z + 0.305), METAL, CHROME, 0.004)
     for x in (low[0] + 0.4, high[0] - 0.4):
         mesh.rod((x, y, z), (x, y + 0.75, z), 0.04, METAL, CHROME, 14, False)
@@ -209,7 +219,7 @@ def mess_table(plan, low, high):
 def bunks(plan, low, high, side):
     """Three beds one above the other, each with a mattress, blanket, pillow, curtain and lamp. Open towards side."""
     plan.boxes.append((low, high, "canopy"))
-    face = next(f for f in around(low, high) if f.sign == (1 if side[0] == "+" else -1) and f.axis == {"x": 0, "z": 2}[side[1]])
+    face = front(low, high, side)
     deep, y0 = (high - low)[face.axis], low[1]
     count = max(1, round((face.end - face.start) / 1.7))
     face.box(face.start, y0, face.end, high[1], -deep, -deep + 0.03, METAL, IVORY, 0, 0.95)
@@ -385,7 +395,7 @@ def tanks(plan, low, high, tint=(70, 110, 150)):
 def galley(plan, low, high, side):
     """Steel counter with a stove, a sink and drawers."""
     plan.boxes.append((low, high, "base:metal"))
-    face = next(f for f in around(low, high) if f.sign == (1 if side[0] == "+" else -1) and f.axis == {"x": 0, "z": 2}[side[1]])
+    face = front(low, high, side)
     deep, y0, y1 = (high - low)[face.axis], low[1], high[1]
     face.box(face.start, y0, face.end, y0 + 0.1, -deep, -0.05, METAL, BLACK, 0)
     face.box(face.start, y0 + 0.1, face.end, y1 - 0.04, -deep, -0.02, METAL, (184, 188, 190), 0.01, 0.95)
@@ -410,7 +420,7 @@ def galley(plan, low, high, side):
 def bed(plan, low, high):
     """Bed of the captain, wood with a blanket."""
     plan.boxes.append((low, high, "canopy"))
-    mesh.box(low, (high[0], low[1] + 0.34, high[2]), WOOD, (150, 92, 62), 0.02, 0.95)
+    mesh.box(low, (high[0], low[1] + 0.34, high[2]), WOOD, (196, 150, 116), 0.02, 0.95)
     mesh.box((low[0] + 0.03, low[1] + 0.3, low[2] + 0.03), (high[0] - 0.03, high[1] - 0.06, high[2] - 0.03), "cloth", LINEN, 0.07)
     mesh.box((low[0] + 0.6, low[1] + 0.36, low[2] + 0.01), (high[0] - 0.02, high[1] - 0.015, high[2] - 0.01), "cloth", (88, 34, 36), 0.08, 0.5)
     for z in (0.3, 0.72):
@@ -418,11 +428,11 @@ def bed(plan, low, high):
         mesh.box((low[0] + 0.08, high[1] - 0.09, c - 0.36), (low[0] + 0.5, high[1] + 0.05, c + 0.36), "cloth", (230, 228, 220), 0.06)
 
 
-def wood_cabinet(plan, low, high, side, tint=(142, 84, 56)):
+def wood_cabinet(plan, low, high, side, tint=(196, 150, 116)):
     """Wardrobe or bookshelf made of dark wood with brass fittings."""
     plan.boxes.append((low, high, "base:crate"))
     mesh.box(low, high, WOOD, tint, 0.015, 0.95)
-    face = next(f for f in around(low, high) if f.sign == (1 if side[0] == "+" else -1) and f.axis == {"x": 0, "z": 2}[side[1]])
+    face = front(low, high, side)
     count = max(1, round((face.end - face.start) / 0.5))
     for i in range(count):
         a0, a1 = face.start + i * (face.end - face.start) / count + 0.02, face.start + (i + 1) * (face.end - face.start) / count - 0.02
@@ -436,7 +446,7 @@ def wood_cabinet(plan, low, high, side, tint=(142, 84, 56)):
 
 def workbench(plan, low, high, side):
     plan.boxes.append((low, high, "base:metal"))
-    face = next(f for f in around(low, high) if f.sign == (1 if side[0] == "+" else -1) and f.axis == {"x": 0, "z": 2}[side[1]])
+    face = front(low, high, side)
     deep, y0, y1 = (high - low)[face.axis], low[1], high[1]
     back = face.normal * 0.04
     mesh.box(np.maximum(low, low - back), np.minimum(high, high - back) - (0, 0.08, 0), METAL, (60, 84, 112), 0.012, 0.95)

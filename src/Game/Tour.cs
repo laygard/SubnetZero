@@ -96,7 +96,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("hall", new(-15.2f, 4.85f, 3.4f), new(-27, 4.6f, -1.5f)),
             ("hall-below", new(-1.2f, 1.65f, 1.4f), new(-20, 3.2f, -0.6f)),
             ("control", new(16.9f, 4.85f, -1.8f), new(6, 4.3f, 1.4f)),
-            ("reactor", new(6.4f, 1.65f, 6.4f), new(18, 1.7f, -1)),
+            ("reactor", new(8.6f, 1.65f, 7.4f), new(18, 1.7f, -1)),
             ("torpedoes", new(-36.4f, 1.65f, 5.6f), new(-45, 1.7f, -1)),
             ("turbines", new(25, 4.85f, -5.6f), new(33, 1.2f, 6)),
             ("mess", new(-18.6f, 4.85f, -10.6f), new(-28, 4.0f, -11)),

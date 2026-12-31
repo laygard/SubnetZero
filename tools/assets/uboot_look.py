@@ -12,16 +12,16 @@ PLATE, TILES, RUBBER = "base:tread", "base:tiles", "base:floor"
 STEELS = (150, 156, 164)
 # Floor, bands of the walls from below: (up to, material, tint), ceiling
 STYLES = {
-    "dark": ((PLATE, STEELS), [(1.05, METAL, GRAPHITE), (1.11, METAL, CHROME), (99, METAL, HULL)], (METAL, shade(HULL, 0.8))),
-    "torpedo": ((PLATE, STEELS), [(1.05, METAL, (66, 84, 82)), (1.11, METAL, CHROME), (99, METAL, (172, 178, 170))], (METAL, (150, 156, 150))),
-    "missile": ((PLATE, (132, 138, 146)), [(1.05, METAL, GRAPHITE), (1.11, METAL, CHROME), (99, METAL, (74, 80, 90))], (METAL, (62, 68, 78))),
-    "crew": ((RUBBER, (112, 128, 124)), [(1.1, METAL, (92, 118, 116)), (1.16, METAL, CHROME), (99, METAL, (206, 204, 190))], (METAL, (214, 212, 202))),
-    "wood": ((RUBBER, (120, 66, 56)), [(0.14, WOOD, (96, 56, 40)), (1.02, WOOD, (150, 92, 62)), (1.09, WOOD, (110, 64, 44)), (99, METAL, (206, 196, 170))], (METAL, (216, 208, 188))),
+    "dark": ((PLATE, STEELS), [(1.05, METAL, GRAPHITE), (1.11, METAL, CHROME), (99, METAL, HULL)], (METAL, (92, 98, 108))),
+    "torpedo": ((PLATE, STEELS), [(1.05, METAL, (66, 84, 82)), (1.11, METAL, CHROME), (99, METAL, (172, 178, 170))], (METAL, (196, 200, 194))),
+    "missile": ((PLATE, (176, 182, 190)), [(1.05, METAL, GRAPHITE), (1.11, METAL, CHROME), (99, METAL, (74, 80, 90))], (METAL, (112, 120, 132))),
+    "crew": ((RUBBER, (168, 184, 178)), [(1.1, METAL, (92, 118, 116)), (1.16, METAL, CHROME), (99, METAL, (206, 204, 190))], (METAL, (214, 212, 202))),
+    "wood": ((RUBBER, (210, 150, 128)), [(0.14, WOOD, (140, 104, 82)), (1.02, WOOD, (198, 152, 118)), (1.09, WOOD, (160, 120, 92)), (99, METAL, (206, 196, 170))], (METAL, (216, 208, 188))),
     "tiles": ((TILES, (206, 214, 214)), [(2.05, TILES, (222, 230, 230)), (2.12, METAL, CHROME), (99, METAL, (210, 216, 214))], (METAL, (206, 212, 210))),
     "pool": ((TILES, (214, 222, 220)), [(2.05, TILES, (132, 186, 194)), (2.15, TILES, (40, 84, 120)), (99, METAL, (206, 216, 216))], (METAL, (200, 212, 214))),
-    "control": ((RUBBER, (84, 90, 98)), [(1.05, METAL, (48, 52, 58)), (1.12, METAL, CHROME), (99, METAL, (76, 82, 92))], (METAL, (60, 66, 74))),
-    "reactor": ((PLATE, (168, 172, 170)), [(1.05, METAL, (150, 118, 40)), (1.13, METAL, BLACK), (99, METAL, (186, 190, 180))], (METAL, (150, 156, 150))),
-    "engine": ((PLATE, (150, 154, 156)), [(1.05, METAL, (64, 92, 84)), (1.11, METAL, CHROME), (99, METAL, (168, 178, 168))], (METAL, (146, 154, 148))),
+    "control": ((RUBBER, (84, 90, 98)), [(1.05, METAL, (48, 52, 58)), (1.12, METAL, CHROME), (99, METAL, (76, 82, 92))], (METAL, (96, 102, 112))),
+    "reactor": ((PLATE, (168, 172, 170)), [(1.05, METAL, (150, 118, 40)), (1.13, METAL, BLACK), (99, METAL, (186, 190, 180))], (METAL, (196, 200, 194))),
+    "engine": ((PLATE, (150, 154, 156)), [(1.05, METAL, (64, 92, 84)), (1.11, METAL, CHROME), (99, METAL, (168, 178, 168))], (METAL, (192, 200, 194))),
     "crawl": ((PLATE, (150, 150, 146)), [(99, METAL, (150, 138, 104))], (METAL, (128, 118, 92))),
 }
 
@@ -133,7 +133,7 @@ def door_leaf(face, along, base, side, wide=1.0, tall=2.05, tint=HULL):
             face.box(c + s * (wide / 2 - 0.06) - 0.035, base + y - 0.02, c + s * (wide / 2 - 0.06) + 0.035, base + y + 0.02, 0.09, 0.135, METAL, CHROME, 0.006)
 
 
-def cove(x0, x1, wall, y0, y1, reach, tint, ribs=2.4):
+def cove(x0, x1, wall, y0, y1, reach, tint, ribs=2.4, plan=None):
     """Round transition from the wall to the ceiling, along x, with frames of the hull below it. wall: its z, the room lies towards 0."""
     side = -1 if wall > 0 else 1
     turn = np.linspace(0, math.pi / 2, 11)
@@ -151,14 +151,34 @@ def cove(x0, x1, wall, y0, y1, reach, tint, ribs=2.4):
         for a, b, m in ((0, 1, (-1, 0, 0)), (1, 2, None), (2, 3, (1, 0, 0))):
             pts = np.concatenate([rows[a], rows[b]])
             mesh.add(METAL, pts, np.tile(normal, (2, 1)) if m is None else np.tile(m, (22, 1)), quads(np.arange(22).reshape(2, 11)), shade(tint, 1.25))
+        # The frame goes on down the wall to the deck, unless there is a door.
+        deck = max((h for h in (0.0, 3.2, 6.4, 9.6) if h < y0 - 1.0), default=0.0)
+        face = Face((x0, deck, wall), (x1, y0, wall), "+z" if side > 0 else "-z")
+        if ribs == 2.4 and x1 - x0 > 25:
+            continue
+        if free(plan, face, x, deck + 1.2, 0.3, 1.15):
+            rib(face, x, deck, y0, shade(tint, 1.25))
+
+
+def free(plan, face, along, y, half, tall):
+    """Whether a wall goes on behind this place and nothing stands in front of it."""
+    for a in (along - half, along, along + half):
+        for h in (y - tall, y, y + tall):
+            if not solid(plan, face.point(a, h, -0.06)) or solid(plan, face.point(a, h, 0.12)):
+                return False
+    return True
+
+
+def solid(plan, point):
+    if len(plan.boxes) != getattr(plan, "counted", 0):
+        plan.counted = len(plan.boxes)
+        plan.bounds = np.array([b[0] for b in plan.boxes]), np.array([b[1] for b in plan.boxes])
+    lows, highs = plan.bounds
+    return bool(((lows < point) & (highs > point)).all(1).any())
 
 
 def rib(face, along, y0, y1, tint):
     face.box(along - 0.05, y0, along + 0.05, y1, 0, 0.09, METAL, tint, 0.006, 1.2)
-
-
-def end_cap(x, side, z0, z1, y0, y1, reach, tint):
-    """Fills the gap that a round ceiling leaves at a flat end wall: nothing to do, the walls reach up to the ceiling."""
 
 
 def rail(low, high):
@@ -201,8 +221,8 @@ class Lights:
         """Round caged lamp on a wall."""
         material, tone = self.COLORS[color]
         c = face.point(along, y, 0)
-        drum(c, face.normal, [(0, 0.15), (0.04, 0.15), (0.05, 0.12)], GRAPHITE, 28)
-        mesh.lathe(c + face.normal * 0.04, face.normal, [(0, 0.105), (0.04, 0.095), (0.07, 0.06), (0.08, 0.01)], material, WHITE, 24)
+        drum(c, face.normal, [(0, 0.15), (0.04, 0.15), (0.05, 0.12)], GRAPHITE, 20)
+        mesh.lathe(c + face.normal * 0.04, face.normal, [(0, 0.105), (0.04, 0.095), (0.07, 0.06), (0.08, 0.01)], material, WHITE, 20)
         ring(c + face.normal * 0.05, face.normal, 0.125, 0.012)
         for turn in (0, 1):
             d = face.right * 0.12 if turn else np.array((0, 0.12, 0))
@@ -229,3 +249,106 @@ def pipes(a, b, up, rows, spread=(0, 0, 1)):
         low = np.minimum(p - size, p - size + spread * place) - (0, 0.02 + up, 0)
         high = np.maximum(p + size, p + size + spread * place)
         mesh.box(low, high - (0, up * 0, 0), METAL, GRAPHITE, 0.004)
+
+
+# ---------- What is mounted on the walls ----------
+
+def switch_box(face, a, y, tint):
+    face.box(a - 0.24, y - 0.32, a + 0.24, y + 0.32, 0, 0.1, METAL, tint, 0.014)
+    face.box(a - 0.2, y - 0.28, a + 0.2, y + 0.28, 0.09, 0.115, METAL, shade(tint, 1.12), 0.01)
+    for i in range(3):
+        face.box(a - 0.14 + i * 0.11, y + 0.1, a - 0.08 + i * 0.11, y + 0.19, 0.11, 0.135, METAL, BLACK, 0)
+        face.box(a - 0.125 + i * 0.11, y + 0.215, a - 0.095 + i * 0.11, y + 0.245, 0.11, 0.125, ("led", "lamp_red", "led")[i], WHITE, 0)
+    face.decal(("voltage", "switches", "warning")[int(a * 7) % 3], a, y - 0.1, 0.22, 0.22, out=0.118)
+    for s in (-0.12, 0.0, 0.12):
+        face.tube([(a + s, y + 0.32, 0.045), (a + s, y + 0.75, 0.045)], 0.014, (BLACK, BRASS, GRAPHITE)[int(s * 8 + 1)], sides=8)
+
+
+def gauges(face, a, y, tint):
+    """Board with round dials."""
+    face.box(a - 0.36, y - 0.22, a + 0.36, y + 0.22, 0, 0.035, METAL, tint, 0.012)
+    for i in range(3):
+        spot = a - 0.23 + i * 0.23
+        turned(face.point(spot, y + 0.06, 0.03), face.normal, [(0, 0.1), (0.035, 0.1), (0.035, 0.086)], CHROME, 16)
+        face.decal("gauge", spot, y + 0.06, 0.17, 0.17, out=0.068)
+        face.box(spot - 0.06, y - 0.15, spot + 0.06, y - 0.1, 0.03, 0.042, METAL, IVORY, 0)
+    for s in (-0.2, 0.2):
+        face.tube([(a + s, y - 0.22, 0.03), (a + s, y - 0.7, 0.03)], 0.012, BRASS, sides=8)
+
+
+def turned(center, axis, profile, tint, sides):
+    """Small round part with no more sides than named and no back."""
+    mesh.lathe(center, axis, profile, METAL, tint, sides, caps=False, exact=True)
+
+
+def valve(face, a, y, tint):
+    """Upright pipe with a shut-off wheel."""
+    base, top = y - 1.35, y + 1.2
+    face.tube([(a, base, 0.055), (a, top, 0.055)], 0.045, tint, sides=14, flanges=0)
+    for h in (y - 0.3, y + 0.3):
+        turned(face.point(a, h, 0.055), (0, 1, 0), [(0, 0.045), (0, 0.075), (0.05, 0.075), (0.05, 0.045)], CHROME, 10)
+    turned(face.point(a, y - 0.12, 0.055), (0, 1, 0), [(0, 0.04), (0.04, 0.078), (0.2, 0.078), (0.24, 0.04)], tint, 12)
+    wheel(face.point(a, y, 0.09), face.normal, 0.12, detail=(15, 5))
+
+
+def conduits(face, a, y, tint):
+    base, top = y - 1.35, y + 1.25
+    for i, (r, tone) in enumerate(((0.03, CHROME), (0.022, BRASS), (0.035, tint), (0.018, BLACK), (0.026, SCARLET))):
+        p = a - 0.17 + i * 0.085
+        face.tube([(p, base, r + 0.015), (p, top, r + 0.015)], r, tone, sides=10)
+    for h in (y - 0.9, y, y + 0.8):
+        face.box(a - 0.23, h, a + 0.23, h + 0.035, 0, 0.085, METAL, GRAPHITE, 0.004)
+
+
+def intercom(face, a, y, tint):
+    face.box(a - 0.1, y - 0.17, a + 0.1, y + 0.17, 0, 0.07, METAL, GRAPHITE, 0.02)
+    face.box(a - 0.07, y - 0.12, a - 0.02, y + 0.12, 0.06, 0.115, METAL, BLACK, 0)
+    for i in range(3):
+        face.box(a + 0.02, y - 0.09 + i * 0.07, a + 0.07, y - 0.05 + i * 0.07, 0.065, 0.078, "led" if i == 2 else METAL, IVORY, 0)
+    face.tube([(a - 0.045, y - 0.12, 0.09), (a - 0.03, y - 0.34, 0.06), (a + 0.05, y - 0.3, 0.04), (a + 0.05, y - 0.15, 0.04)], 0.008, BLACK, sides=4)
+
+
+def cooling(face, a, y, tint):
+    """Outlet of the air conditioning."""
+    kit.louvre(face, a, y + 0.38, 0.62, 0.36, shade(tint, 1.15), 0)
+
+
+def sign(face, a, y, tint):
+    face.box(a - 0.16, y - 0.16, a + 0.16, y + 0.16, 0, 0.012, METAL, (226, 224, 214), 0)
+    face.decal(str(random.choice(["extinguisher", "helmet", "no_fire", "hot", "exit"])), a, y, 0.27, 0.27, out=0.016)
+
+
+def handhold(face, a, y, tint):
+    face.tube([(a - 0.45, y - 0.1, 0.0), (a - 0.45, y - 0.1, 0.075), (a + 0.45, y - 0.1, 0.075), (a + 0.45, y - 0.1, 0.0)], 0.018, CHROME, sides=8)
+
+
+MACHINE = (switch_box, gauges, valve, conduits, conduits, valve, switch_box, sign, intercom, cooling, gauges)
+CREW = (sign, intercom, cooling, conduits, handhold, handhold)
+KINDS = {"torpedo": MACHINE, "missile": MACHINE, "engine": MACHINE, "reactor": MACHINE, "control": (switch_box, gauges, gauges, conduits, intercom, cooling, switch_box), "dark": (valve, conduits, gauges, handhold, switch_box), "crew": CREW,
+         "wood": (intercom, cooling, handhold, sign), "tiles": (cooling, sign, handhold, valve), "pool": (cooling, handhold, sign, valve)}
+
+
+def fittings(plan, rooms):
+    """Fills the walls of every room with boards, valves and cables, wherever a wall is free."""
+    tints = {"torpedo": (150, 162, 156), "missile": (96, 104, 116), "control": (92, 100, 112), "dark": (96, 104, 114), "reactor": (170, 172, 160), "engine": (120, 144, 132)}
+    placed = 0
+    for x0, z0, x1, z1, y0, y1, name in rooms:
+        for deck in (0.0, 3.2, 6.4, 9.6):
+            if not (y0 - 0.02 <= deck or deck - y0 < 0.3) or deck < y0 - 0.02 or deck > y1 - 2:
+                continue
+            for low, high, side in (((x0, deck, z0), (x0, y1, z1), "+x"), ((x1, deck, z0), (x1, y1, z1), "-x"), ((x0, deck, z0), (x1, y1, z0), "+z"), ((x0, deck, z1), (x1, y1, z1), "-z")):
+                face, last = Face(low, high, side), []
+                for a in np.arange(face.start + 0.6, face.end - 0.4, 0.42):
+                    build = KINDS[name][int(random.integers(len(KINDS[name])))]
+                    half = {"gauges": 0.46, "handhold": 0.55, "cooling": 0.42, "switch_box": 0.34}.get(build.__name__, 0.3)
+                    if last and a - half < last[-1] + 0.12:
+                        continue
+                    if not free(plan, face, a, deck + 1.35, half, 1.2) or random.random() < (0.25 if KINDS[name] is MACHINE else 0.45):
+                        continue
+                    # A deck must be below, not just the next wall.
+                    if not solid(plan, face.point(a, deck - 0.05, 0.3)):
+                        continue
+                    build(face, a, deck + 1.45, tints.get(name, (190, 192, 184)))
+                    last.append(a + half)
+                    placed += 1
+    print(f"   {placed} fittings on the walls")

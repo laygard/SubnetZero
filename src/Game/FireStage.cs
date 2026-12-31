@@ -59,6 +59,10 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
         {
         }
 
+        DecorView things = new();
+        m_View.AddChild(things);
+        things.ShowField(new DecorField(map, content.Decor), m_Assets);
+
         float[] numbers = Numbers(string.Join(',', place.Skip(1)));
         m_Camera.Position = new Vector3(numbers[0], numbers[1], numbers[2]);
         m_Camera.RotationDegrees = new Vector3(0, numbers[3], 0);

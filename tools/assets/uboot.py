@@ -30,7 +30,7 @@ ROOMS = [
     (-28.8, -13, -17.6, -8.2, H, TOP, "wood"), (-17.2, -13, -6.4, -8.2, H - 0.25, TOP, "tiles"), (-6, -13, 3.8, -8.2, H, TOP, "wood"),
     (-19, -13, -3, -8.2, 0, H - 0.25, "engine"), (-28.8, 8.2, -15.2, 13, 0, H - 0.25, "crew"), (-14.8, 8.2, -4.2, 13, 0, H - 0.25, "crew"), (-3.8, 8.2, 3.8, 13, 0, H - 0.25, "engine"),
     (-19, 8.2, -4.2, 13, H, TOP, "pool"), (-3.8, 8.2, 3.8, 13, H, TOP, "crew"),
-    (1.2, -7.8, 3.8, 7.8, 0, HULL, "dark"),
+    (1.2, -7.8, 3.8, 7.8, 0, TOP - 0.25, "dark"),
     (4.2, -7.8, 17.8, 7.8, H, TOP, "control"), (4.2, -13, 17.8, -8.2, H, TOP, "control"), (4.2, 8.2, 17.8, 13, H - 0.25, TOP, "control"),
     (4.2, -8, 23.8, 13, 0, H - 0.25, "reactor"), (18.2, -7.8, 23.8, 13, H - 0.25, TOP, "reactor"), (18.2, -13, 23.8, -8.2, H, TOP, "engine"),
     (24.2, -13, 34.8, 13, 0, TOP, "engine"), (35.2, -8, 45, 8, H, TOP, "engine"),
@@ -285,7 +285,7 @@ def furnish():
     # Control room
     for x in (9, 12.2):
         parts.periscope(p, *at(x, -1.1, x + 0.8, -0.3, H, 2.4), TOP - 0.25)
-    parts.table(p, *at(9.6, 2, 12.4, 3.6, H), "base:crate", (120, 76, 52))
+    parts.table(p, *at(9.6, 2, 12.4, 3.6, H), "base:crate", (196, 156, 122))
     parts.console(p, *at(6.4, -2, 7.4, 0.8, H, 1.2), "+x")
     parts.console(p, *at(9.4, -5.8, 12, -4.9, H, 1.2), "+z")
     parts.console(p, *at(16.7, 2.4, 17.7, 5.4, H, 1.2), "-x")
@@ -305,10 +305,10 @@ def furnish():
     tower.cabinets(*at(5.6, 6, 7, 7.6, 0, 2.4), (168, 176, 168))
     parts.workbench(p, *at(19, -12.8, 21.4, -11.9, H), "+z")
     # Upper deck
-    parts.table(p, *at(4.4, 3, 7, 4.6, TOP, 0.9), "base:crate", (142, 86, 58))
+    parts.table(p, *at(4.4, 3, 7, 4.6, TOP, 0.9), "base:crate", (204, 164, 128))
     parts.wood_cabinet(p, *at(3, 6.8, 5, 7.8, TOP, 2.0), "-z")
     parts.bed(p, *at(2, -7.6, 4.2, -5.4, TOP, 0.6))
-    parts.table(p, *at(4.8, -3.4, 6.6, -2.2, TOP, 0.8), "base:crate", (120, 70, 46))
+    parts.table(p, *at(4.8, -3.4, 6.6, -2.2, TOP, 0.8), "base:crate", (190, 146, 112))
     parts.wood_cabinet(p, *at(8.6, -7.8, 10.6, -7, TOP, 2.0), "+z")
     parts.periscope(p, *at(12.6, -1.1, 13.4, -0.3, TOP, 2.4), HULL - 0.25)
     parts.console(p, *at(20.8, 4.6, 21.8, 6.8, TOP), "-x")
@@ -349,7 +349,9 @@ def pool(x0, z0, x1, z1):
 # ---------- Ceilings, pipes and light ----------
 
 def ceilings():
-    c = look.cove
+    def c(*a):
+        look.cove(*a, plan=plan)
+
     dark, pale, green = shade(STYLES["missile"][2][1], 1.1), (158, 166, 160), (154, 164, 154)
     for z in (-7.8, 7.8):
         c(-28.8, 0.8, z, 7.3, HULL, 2.2, dark)
@@ -386,6 +388,7 @@ def ceilings():
 
 
 def lamps():
+    """All lamps. Decks are full of corners, therefore every lamp reaches farther than one would think."""
     t = plan.lights.tube
     for x in (-24.4, -15.2, -6):
         for z in (-1.6, 1.6):
@@ -423,6 +426,9 @@ def lamps():
     # Dim lamps in the crawlways
     for x, y, z in ((2.6, -0.5, -4.4), (0, LOWDUCT - 0.35, -11.6), (15, LOWDUCT - 0.35, -9), (-25, H + LOWDUCT - 0.35, 10.4)):
         plan.lights.lamps.append({"position": [x, round(y, 2), z], "color": "#ffb060", "range": 6, "energy": 1.1})
+    for lamp in plan.lights.lamps:
+        lamp["range"] = round(lamp["range"] * 1.25, 1)
+        lamp["energy"] = min(4.0, round(lamp["energy"] * (1.5 if lamp["color"] == "#ff3a26" else 1.9), 2))
 
 
 def service():
@@ -468,7 +474,7 @@ def marks():
 
 def light(path):
     """Writes the light of the map into its file, where map_plan.save keeps it."""
-    values = {"skyLight": 0.2, "indoors": True, "hasWeather": False, "sunEnergy": 0, "ambient": 0.75, "zenithColor": "#0a1016", "horizonColor": "#141c24", "clouds": 1,
+    values = {"skyLight": 0.45, "indoors": True, "hasWeather": False, "sunEnergy": 0, "ambient": 1.25, "zenithColor": "#1c2a38", "horizonColor": "#2a3642", "clouds": 1,
               "hazeColor": "#5a6a80", "haze": 0.6, "night": {"autoLamps": False, "ambient": 0.6, "stars": 0}, "lamps": plan.lights.lamps}
     with open(path, encoding="utf-8") as file:
         text = file.read()
@@ -511,7 +517,8 @@ def main():
     ceilings()
     lamps()
     service()
-    plan.finish(folder, rays, large=2.4, narrow=5.0, amount=0.0, high=0.0, dark=0.62)
+    look.fittings(plan, ROOMS)
+    plan.finish(folder, rays, large=3.2, narrow=6.0, amount=0.0, high=0.0, dark=0.62)
     light(f"{folder}/maps/uboot.json")
 
 

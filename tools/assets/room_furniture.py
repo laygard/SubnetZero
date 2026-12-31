@@ -963,3 +963,7 @@ ROOMS = {
     "power_plant": [control_building(), turbine_hall(), boiler_house()],
     "freibad": [changing_rooms(), pump_house(), kiosk()],
 }
+
+import uboot_rooms  # noqa: E402  (uses what stands above)
+
+ROOMS["uboot"] = uboot_rooms.submarine()

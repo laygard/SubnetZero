@@ -457,9 +457,9 @@ def tread(folder):
     soft, fine = noise(911, 1.4, 1, 24), noise(912, 0.6, 20)
     worn = smoothstep(0.35, 0.8, soft)
     base = np.array((0.62, 0.63, 0.64)) * (0.86 + 0.1 * soft + 0.05 * fine)[..., None]
-    base = mix(base, np.array((0.84, 0.85, 0.86)) * np.ones_like(base), (grain * (0.3 + 0.5 * worn))[..., None])
-    base = mix(base, np.array((0.42, 0.41, 0.4)) * np.ones_like(base), ((1 - grain) * 0.35 * (1 - worn))[..., None])
-    save(folder, "tread", base, grain * 0.9 + 0.1 * soft, 0.52 - 0.16 * grain * worn + 0.12 * (1 - worn), 0.35, depth=0.0022, meters=meters)
+    base = mix(base, np.array((0.84, 0.85, 0.86)) * np.ones_like(base), (grain * (0.35 + 0.12 * worn))[..., None])
+    base = mix(base, np.array((0.42, 0.41, 0.4)) * np.ones_like(base), ((1 - grain) * (0.3 - 0.1 * worn))[..., None])
+    save(folder, "tread", base, grain * 0.9 + 0.1 * soft, 0.5 - 0.06 * grain + 0.06 * (1 - worn), 0.3, depth=0.0022, meters=meters)
 
 
 def rubble(folder):
