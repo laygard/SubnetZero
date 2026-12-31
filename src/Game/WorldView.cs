@@ -101,7 +101,7 @@ public sealed partial class WorldView : Node3D
         ShadowEnabled = true,
         ShadowCasterMask = AllLayers & ~LampLayer,
         LightAngularDistance = 0.5f,
-        ShadowBlur = 1.2f,
+        ShadowBlur = SunBlur,
     };
 
     /// <summary>The same sun for what is only close to the camera. It has no shadows, <see cref="UpdateViewLight"/> switches it off in the shade.</summary>
@@ -442,11 +442,13 @@ public sealed partial class WorldView : Node3D
         m_Sun.LightEnergy = light.SunEnergy * SunStrength;
         (m_ViewSun.Rotation, m_ViewSun.LightColor) = (m_Sun.Rotation, m_Sun.LightColor);
         HoleSurface.SetSun(m_Sun.Basis.Z);
-        // A closed sky makes soft shadows.
-        m_Sun.LightAngularDistance = m_Weather != Weather.Dry ? 2 : 0.3f + (light.Clouds * 0.5f);
+        // A closed sky makes soft shadows. An angle would do that better, but looking for it twice in every point costs more than all of the rain.
+        bool closed = HasSoftSun;
+        m_Sun.LightAngularDistance = closed ? 0 : 0.3f + (light.Clouds * 0.5f);
+        m_Sun.ShadowBlur = closed ? CloudBlur : SunBlur;
         Color haze = Read(light.HazeColor);
         Texture2D? photo = light.Sky is null ? null : m_Assets!.Picture(light.Sky);
-        m_Environment.Sky = photo is null ? CloudySky.Create(Read(light.ZenithColor), Read(light.HorizonColor), light.Clouds, gloom: m_Weather switch { Weather.Rain => 0.62f, Weather.Storm => 0.4f, _ => 1 }) : PhotoSky.Create(photo, light.SunYaw, light.SunHeight, haze, light.SkyLight);
+        m_Environment.Sky = photo is null ? CloudySky.Create(Read(light.ZenithColor), Read(light.HorizonColor), light.Clouds, gloom: m_Weather switch { Weather.Rain => 0.58f, Weather.Storm => 0.2f, _ => 1 }) : PhotoSky.Create(photo, light.SunYaw, light.SunHeight, haze, light.SkyLight);
         m_Environment.AmbientLightColor = new Color(0.72f, 0.7f, 0.66f).Lerp(Read(light.HorizonColor), m_Weather != Weather.Dry ? 0.6f : 0.25f);
         m_Environment.AmbientLightEnergy = light.Ambient;
         m_Environment.FogLightColor = haze;

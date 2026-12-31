@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Runtime.InteropServices;
 using Godot;
 using SubnetZero.Core;
@@ -43,7 +44,7 @@ public static class Rain
         }
 
         // One drop after the other in every cell, each at another place
-        vec2 one_ring(vec2 spot, float rate, int layer) {
+        vec3 one_ring(vec2 spot, float rate, int layer) {
             ivec2 cell = ivec2(floor(spot));
             float moment = TIME * rate + rain_random(ivec3(cell, layer)).x;
             vec3 chance = rain_random(ivec3(cell, layer + 8 * int(floor(moment))));
@@ -53,22 +54,36 @@ public static class Rain
             float far = length(way);
             float gap = (far - age * 0.31) * 34.0;
             float wave = sin(gap) * smoothstep(5.5, 1.0, abs(gap)) * (1.0 - age) * (1.0 - age) * smoothstep(0.0, 0.05, age);
-            return way / max(far, 0.01) * wave * step(chance.z, rain.x);
+            return vec3(way / max(far, 0.01), 1.0) * wave * step(chance.z, rain.x);
         }
 
-        vec2 rings(vec2 spot) {
+        // The slope of the water and how high it stands
+        vec3 rings(vec2 spot) {
             const mat2 turn = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8));
             return one_ring(spot * 2.3, 1.7, 1) + one_ring(turn * spot * 3.1 + 0.37, 2.1, 2) + one_ring(turn * turn * spot * 4.3 + 0.71, 2.6, 3);
         }
 
         // Closed clouds are almost equally bright everywhere, so a mirror of them would hide the rings. In truth they are much brighter
         // high up, and the side of a wave that leans away from the eye shows more of that.
-        float ring_light(vec2 lean, vec3 spot, vec3 eye) {
+        float ring_light(vec3 lean, vec3 spot, vec3 eye) {
             vec2 away = normalize(spot.xz - eye.xz + vec2(0.0001));
-            return 1.0 + clamp(dot(lean, away) * 2.6 + length(lean) * 0.5, -0.45, 0.9);
+            return 1.0 + clamp(dot(lean.xy, away) * 1.3 + lean.z * 2.6, -0.5, 0.9);
         }
 
         """;
+
+    /// <summary>Leaves out a part of the rain to measure what it costs, as in "--rain-without drops,sky". Only for measuring.</summary>
+    public static bool Without(string part) => Left.Contains(part);
+
+    /// <summary>See <see cref="Without"/>.</summary>
+    public static string[] Left { get; set; } = ReadWithout();
+
+    private static string[] ReadWithout()
+    {
+        string[] arguments = OS.GetCmdlineUserArgs();
+        int index = Array.IndexOf(arguments, "--rain-without");
+        return index >= 0 && index + 1 < arguments.Length ? arguments[index + 1].Split(',') : [];
+    }
 
     private static readonly StringName m_Rain = "rain";
     private static readonly StringName m_Area = "rain_area";
@@ -95,12 +110,12 @@ public static class Rain
         old?.Dispose();
     }
 
-    public static void Set(Weather weather) => RenderingServer.GlobalShaderParameterSet(m_Rain, weather switch
+    /// <summary>The last two numbers take the ground and the water out of it, see <see cref="Without"/>.</summary>
+    public static void Set(Weather weather)
     {
-        Weather.Rain => new Vector4(0.65f, 0.72f, 0, 0),
-        Weather.Storm => new Vector4(1, 0.88f, 0, 0),
-        _ => Vector4.Zero,
-    });
+        (float heavy, float wet) = weather switch { Weather.Rain => (0.75f, 0.78f), Weather.Storm => (1, 0.94f), _ => (0f, 0f) };
+        RenderingServer.GlobalShaderParameterSet(m_Rain, new Vector4(heavy, wet, Without("ground") ? 1 : 0, Without("water") ? 1 : 0));
+    }
 
     /// <summary>Lightning behind the clouds, for the sky.</summary>
     /// <param name="light">Its brightness right now.</param>

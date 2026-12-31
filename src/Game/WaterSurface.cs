@@ -73,12 +73,13 @@ public sealed class WaterSurface
                 sum += way / max(far, 0.02) * cos(gap * 15.0) * strength * 0.42;
                 foam += smoothstep(0.45, 1.6, strength * (0.6 + 0.4 * sin(far * 31.0 + atan(way.y, way.x) * 9.0)));
             }
-            if (rain.x > 0.0) {
+            if (rain.x > 0.0 && rain.w < 0.5) {
                 // Below a roof there is nothing to calculate.
                 float clear = (1.0 - smoothstep(10.0, 26.0, length(VERTEX))) * under_sky(world_place);
                 if (clear > 0.0) {
-                    vec2 lean = rings(place) * clear * 0.32;
-                    sum += lean;
+                    // Larger ones than in a puddle, the water is deep.
+                    vec3 lean = rings(place * 0.62) * clear * 0.28;
+                    sum += lean.xy;
                     drops = ring_light(lean, world_place, CAMERA_POSITION_WORLD);
                 }
             }

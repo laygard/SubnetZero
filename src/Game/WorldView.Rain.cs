@@ -10,6 +10,10 @@ public sealed partial class WorldView
     private const float FlashSun = 1.5f;
     private const float FlashShade = 0.8f;
 
+    /// <summary>How soft the shadows of the sun are, and those below closed clouds.</summary>
+    private const float SunBlur = 1.2f;
+    private const float CloudBlur = 3;
+
     private static readonly Color m_FlashColor = new(0.8f, 0.87f, 1);
 
     private readonly RainView m_RainView = new();
@@ -27,8 +31,10 @@ public sealed partial class WorldView
     /// <summary>Time of the server, see <see cref="Net.GameClient.WorldSeconds"/>.</summary>
     public double WorldSeconds { get; set; }
 
+    private bool HasSoftSun => m_Weather != Weather.Dry && !Rain.Without("shadows");
+
     /// <summary>The light of the map as the weather makes it.</summary>
-    private MapLight LightOfNow => RainLight.Of(m_GameMap?.Light ?? new MapLight(), m_Weather);
+    private MapLight LightOfNow => Rain.Without("sky") ? RainLight.Of(m_GameMap?.Light ?? new MapLight(), m_Weather) with { Sky = m_GameMap?.Light.Sky } : RainLight.Of(m_GameMap?.Light ?? new MapLight(), m_Weather);
 
     /// <summary>Can change at any time. Nothing happens if it is already like that.</summary>
     public void SetWeather(Weather weather)

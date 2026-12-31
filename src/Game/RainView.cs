@@ -37,9 +37,10 @@ public sealed partial class RainView : Node3D
             vec3 way = normalize(fall);
             float far = distance(spot, eye);
             // As long as it falls while a picture is taken
-            float tall = 0.16 + 0.22 * chance + far * 0.006;
+            float tall = (0.16 + 0.22 * chance + far * 0.006) * mix(0.9, 1.45, smoothstep(0.75, 1.0, rain.x));
             vec3 side = normalize(cross(way, spot - eye));
-            float pixel = 2.0 * far / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
+            // As wide on a fine screen as on a coarse one, nobody should see less through the rain.
+            float pixel = 2.0 * far / (abs(PROJECTION_MATRIX[1][1]) * min(VIEWPORT_SIZE.y, 800.0));
             float wide = 0.004;
             // Below a pixel a line falls apart into dots.
             float shown = max(wide, pixel * 1.25);
@@ -152,7 +153,7 @@ public sealed partial class RainView : Node3D
 
     private void Update()
     {
-        Visible = m_Weather != Weather.Dry;
+        Visible = m_Weather != Weather.Dry && !Rain.Without("drops");
         if (!Visible || m_Level < 0)
         {
             return;
@@ -167,7 +168,7 @@ public sealed partial class RainView : Node3D
         }
 
         // Fewer drops are a little stronger, so that it looks like the same rain.
-        float heavy = (m_Weather == Weather.Storm ? 1 : 0.7f) * (m_Level switch { 0 => 1.35f, 1 => 1.15f, _ => 1 });
+        float heavy = (m_Weather == Weather.Storm ? 1.1f : 0.85f) * (m_Level switch { 0 => 1.35f, 1 => 1.15f, _ => 1 });
         ((ShaderMaterial)m_Drops.MaterialOverride).SetShaderParameter("strength", 0.44f * heavy);
         ((ShaderMaterial)m_Splashes.MaterialOverride).SetShaderParameter("strength", 0.6f * heavy);
     }
