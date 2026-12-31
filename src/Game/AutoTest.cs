@@ -83,7 +83,7 @@ public sealed partial class AutoTest : Node
             "killcam" => new() { ["base:deathmatch"] = new() { Values = new() { ["kill_cam_time"] = 6, ["respawn_time"] = 16 } } },
             "shield" => new() { ["base:deathmatch"] = new() { Values = new() { ["max_health"] = 500 } } },
             // Two short waves, the second with a leader, and enough health to see both.
-            "waves" => new() { ["base:waves"] = new() { Values = new() { ["waves"] = 2, ["waves_boss"] = 2, ["waves_enemies"] = 2, ["waves_helpers"] = 3, ["waves_health"] = 30, ["waves_pause"] = 30, ["max_health"] = 900 } } },
+            "waves" => new() { ["base:waves"] = new() { Values = new() { ["waves"] = 2, ["waves_boss"] = 2, ["waves_enemies"] = 2, ["waves_helpers"] = 3, ["waves_health"] = 30, ["waves_pause"] = 30, ["max_health"] = 10000 } } },
             // Six players, so two of them have no opponent at first. Bots fight as well, otherwise there would be nothing to watch.
             "duel" => new() { ["base:duel"] = new() { Values = new() { ["duel_wins"] = 1, ["duel_final_wins"] = 2, ["duel_bots"] = 0, ["duel_signup"] = 12, ["duel_pause"] = 12, ["duel_ready"] = 12, ["duel_reveal"] = 1 } } },
             "ttt" => new() { ["base:ttt"] = new() { Values = new() { ["prepare_time"] = 12 } } },

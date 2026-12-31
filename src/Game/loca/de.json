@@ -2,6 +2,8 @@
   "common.back": "Zurück",
   "common.close": "Schließen",
   "common.next_page": "Nächste Seite",
+  "common.more_digits": "Zifferntasten für die nächsten {0}",
+  "common.first_digits": "Zifferntasten wieder von vorn",
   "common.empty": "(keins)",
   "common.on": "An",
   "common.off": "Aus",

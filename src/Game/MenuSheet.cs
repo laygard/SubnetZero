@@ -67,28 +67,39 @@ public sealed record MenuTab(string Name, bool Selected, Action Open)
 
 /// <summary>Everything a sheet shows at one moment.</summary>
 /// <param name="Digits">Digit of each entry, or -1 for those that have none at the moment.</param>
-public sealed record SheetContent(string Title, IReadOnlyList<MenuTab> Tabs, IReadOnlyList<MenuItem> Items, IReadOnlyList<int> Digits, string Back, string Note, bool Cards, bool Bare);
+/// <param name="More">What the key 9 does while there are more entries than digits, otherwise empty.</param>
+public sealed record SheetContent(string Title, IReadOnlyList<MenuTab> Tabs, IReadOnlyList<MenuItem> Items, IReadOnlyList<int> Digits, string Back, string More, string Note, bool Cards, bool Bare);
 
 /// <summary>A menu page as a sheet: tabs on top, below them one line for each setting with its control on the right, or cards with pictures.</summary>
 public sealed partial class MenuSheet : PanelContainer
 {
     public const float SheetWidth = 980;
     private const float InnerWidth = SheetWidth - 48;
-    public const int CardColumns = 3;
+    private const int CardGap = 12;
 
-    /// <summary>With these heights three or four rows of cards fit without scrolling.</summary>
+    /// <summary>Number of the entry for key 9, as -1 is the one for the way back.</summary>
+    public const int MoreNumber = -2;
+
     private const float CardHeight = 178;
-    private const float LowCardHeight = 130;
+
+    /// <summary>Cards get lower until all rows fit, but not lower than this.</summary>
+    private const float LeastCardHeight = 112;
 
     private readonly VBoxContainer m_Column = new() { MouseFilter = MouseFilterEnum.Ignore };
     private readonly HBoxContainer m_Tabs = new() { MouseFilter = MouseFilterEnum.Ignore };
     private readonly ScrollContainer m_Scroll = new() { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, MouseFilter = MouseFilterEnum.Pass };
     private readonly VBoxContainer m_List = new() { MouseFilter = MouseFilterEnum.Pass, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-    private readonly GridContainer m_Cards = new() { Columns = CardColumns, MouseFilter = MouseFilterEnum.Pass };
+    private readonly GridContainer m_Cards = new() { MouseFilter = MouseFilterEnum.Pass };
+    private readonly ScrollCue m_Cue;
+    private readonly MarginContainer m_Middle = new() { MouseFilter = MouseFilterEnum.Ignore };
+
+    /// <summary>The way back and the key 9 next to it.</summary>
+    private readonly HBoxContainer m_Bottom = new() { MouseFilter = MouseFilterEnum.Ignore };
     private readonly Label m_Title = HudTheme.CreateLabel(30);
     private readonly Label m_Note = HudTheme.CreateLabel(18, HudTheme.Dim);
     private readonly List<SheetEntry> m_Entries = [];
     private SheetEntry? m_Back;
+    private SheetLine? m_More;
     private string m_Shape = "";
     private string m_TabsShown = "";
 
@@ -99,12 +110,16 @@ public sealed partial class MenuSheet : PanelContainer
         m_Column.AddThemeConstantOverride("separation", 14);
         m_Tabs.AddThemeConstantOverride("separation", 6);
         m_List.AddThemeConstantOverride("separation", 4);
-        m_Cards.AddThemeConstantOverride("h_separation", 12);
-        m_Cards.AddThemeConstantOverride("v_separation", 12);
+        m_Cards.AddThemeConstantOverride("h_separation", CardGap);
+        m_Cards.AddThemeConstantOverride("v_separation", CardGap);
         m_Note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         m_Note.CustomMinimumSize = new Vector2(InnerWidth, 0);
         AddChild(m_Column);
-        foreach (Control part in (Control[])[m_Title, m_Tabs, m_Scroll, Slot, m_Note])
+        m_Bottom.AddThemeConstantOverride("separation", CardGap);
+        m_Cue = new ScrollCue(m_Scroll);
+        m_Middle.AddChild(m_Scroll);
+        m_Middle.AddChild(m_Cue);
+        foreach (Control part in (Control[])[m_Title, m_Tabs, m_Middle, m_Bottom, Slot, m_Note])
         {
             m_Column.AddChild(part);
         }
@@ -114,6 +129,9 @@ public sealed partial class MenuSheet : PanelContainer
         both.AddChild(m_Cards);
         m_Scroll.AddChild(both);
     }
+
+    /// <summary>More than twelve cards would not fit below each other in rows of three.</summary>
+    public static int CardColumnsFor(int count) => count > 12 ? 4 : 3;
 
     /// <summary>Place for the field where texts are typed.</summary>
     public VBoxContainer Slot { get; } = new() { MouseFilter = MouseFilterEnum.Ignore };
@@ -139,7 +157,7 @@ public sealed partial class MenuSheet : PanelContainer
     public void Show(SheetContent content, int? marked, float mostHeight)
     {
         Visible = true;
-        string shape = $"{content.Title}|{content.Items.Count}|{content.Cards}|{content.Bare}|{HudTheme.Accent}|{HudTheme.Contrast}|{HudTheme.Opacity}|{string.Join(',', content.Items.Select(item => item.Control?.Kind))}";
+        string shape = $"{content.Title}|{content.Items.Count}|{content.Cards}|{content.Bare}|{content.More.Length > 0}|{HudTheme.Accent}|{HudTheme.Contrast}|{HudTheme.Opacity}|{string.Join(',', content.Items.Select(item => item.Control?.Kind))}";
         if (shape != m_Shape)
         {
             m_Shape = shape;
@@ -152,20 +170,41 @@ public sealed partial class MenuSheet : PanelContainer
         }
 
         m_Back!.Update(new MenuItem(content.Back, () => { }), 0, marked == -1);
+        m_More?.Update(new MenuItem(content.More, () => { }), 9, marked == MoreNumber);
         ShowTabs(content.Tabs);
         m_Title.Visible = !content.Bare;
         m_Title.Text = content.Title;
         m_Note.Text = content.Note;
         m_Note.Visible = content.Note.Length > 0;
-        float full = content.Cards ? m_Cards.GetCombinedMinimumSize().Y : m_List.GetCombinedMinimumSize().Y;
         float others = 0;
-        foreach (Control part in m_Column.GetChildren().OfType<Control>().Where(part => part.Visible && part != m_Scroll))
+        foreach (Control part in m_Column.GetChildren().OfType<Control>().Where(part => part.Visible && part != m_Middle))
         {
             others += part.GetCombinedMinimumSize().Y + 14;
         }
 
-        m_Scroll.CustomMinimumSize = new Vector2(InnerWidth, Mathf.Clamp(full, 0, Mathf.Max(200, mostHeight - others - 56)));
+        float room = Mathf.Max(200, mostHeight - others - 56);
+        if (content.Cards)
+        {
+            SizeCards(room);
+        }
+
+        float full = content.Cards ? m_Cards.GetCombinedMinimumSize().Y : m_List.GetCombinedMinimumSize().Y;
+        m_Scroll.CustomMinimumSize = new Vector2(InnerWidth, Mathf.Min(full, room));
         ResetSize();
+    }
+
+    private void SizeCards(float room)
+    {
+        int columns = m_Cards.Columns;
+        int rows = Mathf.Max(1, (m_Entries.Count + columns - 1) / columns);
+        // A little is left for the bar at the side.
+        var card = new Vector2(
+            Mathf.Floor((InnerWidth - 12 - ((columns - 1) * CardGap)) / columns),
+            Mathf.Floor(Mathf.Clamp((room - ((rows - 1) * CardGap)) / rows, LeastCardHeight, CardHeight)));
+        foreach (SheetEntry entry in m_Entries)
+        {
+            entry.CustomMinimumSize = card;
+        }
     }
 
     /// <summary>Brings an entry into view, for the arrow keys.</summary>
@@ -184,6 +223,7 @@ public sealed partial class MenuSheet : PanelContainer
         m_Title.AddThemeColorOverride("font_color", HudTheme.Text);
         m_List.Visible = !content.Cards;
         m_Cards.Visible = content.Cards;
+        m_Cards.Columns = CardColumnsFor(content.Items.Count);
         for (int i = 0; i < content.Items.Count; i++)
         {
             int number = i;
@@ -195,7 +235,7 @@ public sealed partial class MenuSheet : PanelContainer
                 continue;
             }
 
-            SheetEntry entry = content.Cards ? new SheetCard { Height = content.Items.Count > CardColumns * 3 ? LowCardHeight : CardHeight } : content.Bare ? new SheetTitleLine() : new SheetLine();
+            SheetEntry entry = content.Cards ? new SheetCard() : content.Bare ? new SheetTitleLine() : new SheetLine();
             entry.MouseEntered += () => Pointed?.Invoke(number);
             entry.Pressed += () => Chosen?.Invoke(number);
             entry.Changed += action => Used?.Invoke(action);
@@ -206,8 +246,15 @@ public sealed partial class MenuSheet : PanelContainer
         m_Back = content.Bare ? new SheetTitleLine { IsSmall = true } : new SheetLine();
         m_Back.MouseEntered += () => Pointed?.Invoke(-1);
         m_Back.Pressed += () => Chosen?.Invoke(-1);
-        m_Column.AddChild(m_Back);
-        m_Column.MoveChild(m_Back, m_Scroll.GetIndex() + 1);
+        m_Bottom.AddChild(m_Back);
+        if (content.More.Length > 0 && !content.Bare)
+        {
+            m_More = new SheetLine();
+            m_More.MouseEntered += () => Pointed?.Invoke(MoreNumber);
+            m_More.Pressed += () => Chosen?.Invoke(MoreNumber);
+            m_Bottom.AddChild(m_More);
+        }
+
         m_Scroll.ScrollVertical = 0;
     }
 
@@ -244,12 +291,55 @@ public sealed partial class MenuSheet : PanelContainer
         }
 
         m_Entries.Clear();
-        if (m_Back is not null)
+        foreach (Node child in m_Bottom.GetChildren())
         {
-            m_Column.RemoveChild(m_Back);
-            m_Back.QueueFree();
-            m_Back = null;
+            m_Bottom.RemoveChild(child);
+            child.QueueFree();
         }
+
+        m_Back = null;
+        m_More = null;
+    }
+}
+
+/// <summary>Lies over a list and shows with a shade and an arrow that it goes on above or below.</summary>
+public sealed partial class ScrollCue : Control
+{
+    private const float Shade = 40;
+
+    private readonly ScrollContainer m_List;
+
+    public ScrollCue(ScrollContainer list)
+    {
+        m_List = list;
+        MouseFilter = MouseFilterEnum.Ignore;
+        list.GetVScrollBar().ValueChanged += _ => QueueRedraw();
+        list.GetVScrollBar().Changed += QueueRedraw;
+    }
+
+    public override void _Draw()
+    {
+        VScrollBar bar = m_List.GetVScrollBar();
+        if (bar.Value > 2)
+        {
+            DrawCue(0, 1);
+        }
+
+        if (bar.MaxValue - bar.Page - bar.Value > 2)
+        {
+            DrawCue(Size.Y, -1);
+        }
+    }
+
+    /// <param name="inside">Direction into the list: 1 is down.</param>
+    private void DrawCue(float edge, int inside)
+    {
+        var dark = new Color(0.03f, 0.04f, 0.05f, 0.95f);
+        Color clear = dark with { A = 0 };
+        float end = edge + (inside * Shade);
+        DrawPolygon([new Vector2(0, edge), new Vector2(Size.X, edge), new Vector2(Size.X, end), new Vector2(0, end)], [dark, dark, clear, clear]);
+        var tip = new Vector2(Size.X / 2, edge + (inside * 6));
+        DrawPolyline([tip + new Vector2(-16, inside * 11), tip, tip + new Vector2(16, inside * 11)], HudTheme.Accent, 4, true);
     }
 }
 
@@ -714,14 +804,11 @@ public sealed partial class SheetCard : SheetEntry
 {
     public SheetCard() => ClipContents = true;
 
-    public float Height
-    {
-        init => CustomMinimumSize = new Vector2(300, value);
-    }
-
     public override void _Draw()
     {
         var area = new Rect2(Vector2.Zero, Size);
+        // The name needs the whole width then, so the key moves up next to the picture.
+        bool narrow = Size.X < 260;
         DrawRect(area, new Color(0.10f, 0.12f, 0.14f));
         if (Item.Preview?.Symbol is string symbol)
         {
@@ -752,8 +839,8 @@ public sealed partial class SheetCard : SheetEntry
         }
 
         DrawRect(new Rect2(0, Size.Y - 44, Size.X, 44), new Color(0.03f, 0.04f, 0.05f, 0.82f));
-        MenuGrid.DrawFittedText(this, Item.Preview?.Title ?? Item.Text, new Vector2(14, Size.Y - 14), Size.X - 60, 21, Enabled ? HudTheme.Text : HudTheme.Dim);
-        DrawKey(new Vector2(Size.X - 38, Size.Y - 35));
+        MenuGrid.DrawFittedText(this, Item.Preview?.Title ?? Item.Text, new Vector2(14, Size.Y - 14), Size.X - (narrow ? 24 : 60), narrow ? 18 : 21, Enabled ? HudTheme.Text : HudTheme.Dim);
+        DrawKey(narrow ? new Vector2(Size.X - 32, Size.Y - 76) : new Vector2(Size.X - 38, Size.Y - 35));
         if (Item.Chosen && Enabled)
         {
             DrawRect(new Rect2(0, 0, Size.X, 5), HudTheme.Accent);

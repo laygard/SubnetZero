@@ -16,6 +16,8 @@ public sealed partial class HudVitals : HudPart
     public const float Reserved = 28 + 104 + 12;
 
     private const int Blocks = 20;
+    private const float BlocksStart = 146;
+    private const float BlocksEnd = 350;
     private static readonly Vector2 m_PartSize = new(372, 104);
 
     private readonly Label m_Health;
@@ -24,6 +26,7 @@ public sealed partial class HudVitals : HudPart
     private float m_Lost = 1;
     private float m_ArmorShare;
     private bool m_Helmet;
+    private float m_Left = BlocksStart;
 
     public HudVitals()
     {
@@ -39,8 +42,10 @@ public sealed partial class HudVitals : HudPart
         m_ArmorShare = Math.Clamp(own.Armor / (float)Core.Protection.FullArmor, 0, 1);
         m_Helmet = own.Helmet;
         Set(m_Health, $"{Math.Max(0, own.Health)}", ColorOf(m_Share));
+        // Modes with a lot of health need more room for the number.
+        m_Left = Math.Clamp(m_Health.Position.X + m_Health.GetMinimumSize().X + 12, BlocksStart, BlocksEnd - 80);
         Set(m_Armor, $"{own.Armor}", own.Armor > 0 ? HudTheme.Armor : HudTheme.Dim);
-        Redraw((m_Share, m_Lost, m_ArmorShare, m_Helmet));
+        Redraw((m_Share, m_Lost, m_ArmorShare, m_Helmet, m_Left));
     }
 
     private static Color ColorOf(float share) => share <= CriticalShare ? HudTheme.Critical : share <= LowShare ? HudTheme.Low : HudTheme.Text;
@@ -52,7 +57,7 @@ public sealed partial class HudVitals : HudPart
         Color health = ColorOf(m_Share);
         DrawRect(new Rect2(27, 19, 8, 26), health);
         DrawRect(new Rect2(18, 28, 26, 8), health);
-        HudTheme.DrawBlocks(this, new Rect2(146, 23, 204, 18), Blocks, m_Share, health, m_Lost);
+        HudTheme.DrawBlocks(this, new Rect2(m_Left, 23, BlocksEnd - m_Left, 18), Blocks, m_Share, health, m_Lost);
 
         Color armor = m_ArmorShare > 0 ? HudTheme.Armor : HudTheme.Dim with { A = 0.5f };
         DrawColoredPolygon([new Vector2(31, 66), new Vector2(42, 70), new Vector2(41, 82), new Vector2(31, 91), new Vector2(21, 82), new Vector2(20, 70)], armor);

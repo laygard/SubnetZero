@@ -413,6 +413,8 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
         if (role is "infection" or "waves" or "duel")
         {
             Show("menu-modes", main.ShowModes, main.Content.Modes.Keys.ToList().IndexOf($"base:{role}") + 1);
+            m_MenuSteps.Enqueue((0.2, () => main.Menu.Select(9)));
+            m_MenuSteps.Enqueue((0.5, () => screenshot("menu-modes-digits")));
             Show("menu-settings", main.ShowHostSettings, 1);
             return;
         }
