@@ -1,3 +1,4 @@
+using System;
 using Godot;
 
 namespace SubnetZero.Game;
@@ -40,9 +41,10 @@ public sealed partial class Blast : Node3D
 
     /// <param name="radius">Reach of the explosion.</param>
     /// <param name="dust">Color of what it tears out of the ground, or nothing in the air.</param>
-    /// <param name="light">Brightness of smoke, less at night.</param>
+    /// <param name="light">Brightness of water and fire, less at night.</param>
+    /// <param name="sun">Share of the sun that gets to a place near the explosion.</param>
     /// <param name="water">Height of the water above it, a little below 0 if it floats, or nothing on land.</param>
-    public void Explode(Vector3 position, float radius, Color? dust, float light, float lightReach, float? water)
+    public void Explode(Vector3 position, float radius, Color? dust, float light, float lightReach, float? water, Func<Vector3, float> sun)
     {
         Start(position, new Color(1, 0.62f, 0.3f), 13, radius * 2.2f * lightReach);
         float size = Mathf.Min(radius * 0.34f, 6.5f);
@@ -66,16 +68,19 @@ public sealed partial class Blast : Node3D
         }
 
         ShowStar(size * 1.5f, 0.05f);
-        m_Fire.Add(new Puff(Vector3.Up * size * 0.32f, Vector3.Up * size * 0.5f, size * 1.35f, 0.45f, 1.15f, 0.06f, 0.98f, 1, Colors.White * light, 5, 2.5f, 0.5f, FadeFrom: water is null ? 0.2f : 0.03f, Spin: 0.12f, FadeTo: water is null ? 0.58f : 0.22f));
+        // The two halves of the cloud are enough, see the shadow of a wall falls on one of them.
+        float low = sun(position + (Vector3.Up * 0.4f)), high = sun(position + (Vector3.Up * size));
+        Color fire = (Colors.White * light) with { A = (low + high) / 2 };
+        m_Fire.Add(new Puff(Vector3.Up * size * 0.32f, Vector3.Up * size * 0.5f, size * 1.35f, 0.45f, 1.15f, 0.06f, 0.98f, 1, fire, 5, 2.5f, 0.5f, FadeFrom: water is null ? 0.2f : 0.03f, Spin: 0.12f, FadeTo: water is null ? 0.58f : 0.22f));
         for (int i = 0; water is null && i < 7; i++)
         {
             Vector3 way = new Vector3(0, 0, 1).Rotated(Vector3.Up, (i + GD.Randf()) * Mathf.Tau / 7) + (Vector3.Up * (0.15f + (GD.Randf() * 0.95f)));
             m_Fire.Add(new Puff(
                 way * size * 0.26f, way * size * (1.4f + (GD.Randf() * 1.6f)), size * (0.5f + (GD.Randf() * 0.35f)), 0.7f, 0.65f + (GD.Randf() * 0.35f),
-                0.1f + (GD.Randf() * 0.08f), 0.98f, 1, Colors.White * light, 5, 5, 0.6f, GD.Randf() * 0.04f, 0.26f, GD.Randf() - 0.5f, 0.76f));
+                0.1f + (GD.Randf() * 0.08f), 0.98f, 1, fire, 5, 5, 0.6f, GD.Randf() * 0.04f, 0.26f, GD.Randf() - 0.5f, 0.76f));
         }
 
-        Color earth = (dust ?? new Color(0.5f, 0.47f, 0.43f)) * light;
+        Color earth = (dust ?? new Color(0.5f, 0.47f, 0.43f));
         for (int i = 0; water is null && i < 10; i++)
         {
             bool isLow = i % 2 == 0;
@@ -84,7 +89,7 @@ public sealed partial class Blast : Node3D
             float seconds = 1.15f + (GD.Randf() * (Seconds - 1.2f));
             m_Smoke.Add(new Puff(
                 way * size * 0.3f, way * size * (2.2f + (GD.Randf() * 1.6f)), size * (0.65f + (GD.Randf() * 0.35f)), 1.2f, seconds,
-                GD.Randf() * 0.4f, 0.95f, isLow ? 0.65f : 0.45f, (isLow ? earth * 2 : earth.Lerp(new Color(0.42f, 0.41f, 0.4f) * light, 0.6f) * 2) with { A = 1 }, 0, 3.4f, 0.35f, 0.03f, 0.15f, (GD.Randf() - 0.5f) * 0.8f, 0.9f));
+                GD.Randf() * 0.4f, 0.95f, isLow ? 0.65f : 0.45f, (isLow ? earth * 2 : earth.Lerp(new Color(0.42f, 0.41f, 0.4f), 0.6f) * 2) with { A = isLow ? low : high }, 0, 3.4f, 0.35f, 0.03f, 0.15f, (GD.Randf() - 0.5f) * 0.8f, 0.9f));
         }
 
         if (radius > 10)
@@ -93,7 +98,7 @@ public sealed partial class Blast : Node3D
             for (int i = 0; i < 4; i++)
             {
                 Vector3 way = new Vector3(0.3f, 1, 0).Rotated(Vector3.Up, i * Mathf.Tau / 4);
-                m_Fire.Add(new Puff(way * size * 0.45f, way * size * 1.8f, size * 0.9f, 0.6f, 1.3f, 0.12f, 0.98f, 1, Colors.White * light, 5, 2.5f, 1, 0.07f + (i * 0.03f), 0.35f));
+                m_Fire.Add(new Puff(way * size * 0.45f, way * size * 1.8f, size * 0.9f, 0.6f, 1.3f, 0.12f, 0.98f, 1, fire, 5, 2.5f, 1, 0.07f + (i * 0.03f), 0.35f));
             }
         }
 
@@ -122,14 +127,14 @@ public sealed partial class Blast : Node3D
     }
 
     /// <summary>A bang without destruction: white light, a little smoke, no fire.</summary>
-    public void Bang(Vector3 position, float light, float lightReach)
+    public void Bang(Vector3 position, float lightReach, float sun)
     {
         Start(position, new Color(0.95f, 0.97f, 1), 16, 14 * lightReach);
         ShowStar(2.6f, 0.07f);
         for (int i = 0; i < 6; i++)
         {
             Vector3 way = new(GD.Randf() - 0.5f, GD.Randf() * 0.7f, GD.Randf() - 0.5f);
-            m_Smoke.Add(new Puff(way * 0.3f, way * 3.5f, 0.5f + (GD.Randf() * 0.3f), 1.2f, 0.8f + (GD.Randf() * 0.5f), GD.Randf() * 0.4f, 0.9f, 1.2f, Colors.White * (1.75f * light), 0, 4, 0.5f, 0.02f, 0.2f));
+            m_Smoke.Add(new Puff(way * 0.3f, way * 3.5f, 0.5f + (GD.Randf() * 0.3f), 1.2f, 0.8f + (GD.Randf() * 0.5f), GD.Randf() * 0.4f, 0.9f, 1.2f, (Colors.White * 1.75f) with { A = sun }, 0, 4, 0.5f, 0.02f, 0.2f));
         }
 
         Step(0.001f);

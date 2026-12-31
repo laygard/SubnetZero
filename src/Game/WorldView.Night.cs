@@ -47,8 +47,8 @@ public sealed partial class WorldView
     private bool m_IsNight;
     private GraphicsChoice m_Graphics = new(1);
 
-    /// <summary>Smoke has no shade of its own, by moonlight it would shine.</summary>
-    private float SmokeLight => m_IsNight ? 0.32f : 1;
+    /// <summary>Spray has no shade of its own, by moonlight it would shine.</summary>
+    private float WaterLight => m_IsNight ? 0.32f : 1;
 
     /// <summary>Can change at any time. Nothing happens if it is already like that.</summary>
     public void SetNight(bool night)

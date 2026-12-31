@@ -181,7 +181,7 @@ public sealed partial class GameSession
         List<RemoteEntity> entities = [.. m_Client.Entities.Where(entity => entity.BornTick < clip.Clip.FirstTick && !IsFlying(entity)), .. clip.Things];
         m_World.ShowEntities(entities, m_Client, delta);
         m_World.ShowMarkers([], delta);
-        m_Hud.ShowSmoke(m_World.SmokeAt(m_Camera.Position));
+        m_Hud.ShowSmoke(m_World.SmokeAt(m_Camera.Position), m_World.SmokeColor);
     }
 
     private static bool IsFlying(RemoteEntity entity) => entity.Description.Shape == "sphere";
