@@ -40,9 +40,19 @@ def _carbine(name, guard, front=0.1675):
         side.line([(-0.172, 0.0445), (-0.2, 0.0445)], 0.0005, 0.0003)
         # Hand guard: joint of both halves
         side.line([(0.168, 0.0385), (guard, 0.0385)], 0.0004, 0.0004)
-    left.panel(0.028, 0.118, 0.0465, 0.0655, 0.004, -0.0006, 0.0005)
-    left.panel(-0.092, 0.012, 0.0475, 0.0655, 0.004, 0.00045, 0.0003)
-    left.text("R5  FLAT TOP  7075", -0.04, 0.0565, 0.0021, 0.0002, 0.35)
+    left.panel(0.0385, 0.122, 0.0465, 0.0655, 0.004, -0.0006, 0.0005)
+    # Large white name on the receiver, like a maker would do it
+    left.text("NIGHT WEAPON SYSTEM" if name == "rifle_silenced" else "SUBNET WEAPON SYSTEM", -0.0285, 0.0585, 0.0056, 0.00022, 1.0)
+    left.text("R5  FLAT TOP  7075-T6", -0.0605, 0.0487, 0.0019, 0.0002, 0.35)
+    rng = np.random.default_rng(zlib.crc32(name.encode()) + 7)
+    for side in (left, right):
+        side.gouges(26, rng, (-0.1, 0.145), (-0.03, 0.076))
+        side.gouges(10, rng, (0.15, 0.45), (0.03, 0.08))
+        side.gouges(9, rng, (0.07, 0.14), (-0.17, -0.03), (0.004, 0.022))
+    top.gouges(12, rng, (-0.12, 0.35), (-0.012, 0.012), (0.002, 0.007))
+    # Somebody has marked this one with a wax pencil on the well of the magazine.
+    if name == "rifle_allround":
+        left.chalk([[(0.1265, 0.0035), (0.1315, -0.002), (0.1318, -0.0135), (0.1275, -0.0195), (0.1222, -0.0145), (0.1218, -0.003), (0.1262, 0.0042), (0.1295, 0.003)], [(0.1115, 0.0045), (0.1172, -0.0098), (0.1165, -0.0112), (0.102, -0.0098)], [(0.1072, -0.0035), (0.108, -0.0215)]], 0.0015, (28, 92, 196), rng)
     left.disc(0.127, 0.0425, 0.0034, 0.0002)
     left.text("K", 0.127, 0.0425, 0.0034, 0.00002)
     left.ring(0.127, 0.0425, 0.0034, 0.0003, 0.0002)
@@ -140,6 +150,10 @@ def _pistol(name, y0=-0.058, y1=0.128, high=0.0612, port=(0.010, 0.047), rear=-0
             back.line([(side * 0.0072, low + 0.0035 + i * 0.0022), (side * 0.0118, low + 0.0035 + i * 0.0022)], 0.0005, 0.0003)
     for i in range(6):
         back.line([(-0.0088, high + 0.0008 + i * 0.0009), (0.0088, high + 0.0008 + i * 0.0009)], 0.00025, 0.0002)
+    rng = np.random.default_rng(zlib.crc32(name.encode()) + 7)
+    for side in (left, right):
+        side.gouges(16, rng, (y0, y1 + reach), (0.02, high), (0.002, 0.01), (0.00015, 0.00036))
+    top.gouges(6, rng, (y0, y1), (-0.01, 0.01), (0.002, 0.006), (0.00015, 0.0003))
     return e
 
 
@@ -254,9 +268,26 @@ _PLACED = {
 }
 
 
+# Marks of a wax pencil in a field of one by one, as seen from the left side
+_CHALK = {
+    "tally": [[(0.05, 0.95), (0.0, 0.05)], [(0.3, 1.0), (0.27, 0.0)], [(0.55, 0.96), (0.52, 0.04)], [(0.8, 1.0), (0.78, 0.02)], [(-0.12, 0.3), (0.4, 0.45), (1.0, 0.78)]],
+    "cross": [[(0.0, 1.0), (0.45, 0.5), (1.0, 0.0)], [(0.95, 0.96), (0.5, 0.48), (0.05, 0.02)]],
+    "arrow": [[(1.0, 0.45), (0.5, 0.52), (0.0, 0.5)], [(0.34, 0.9), (0.0, 0.5), (0.36, 0.12)]],
+    "seven": [[(0.1, 0.9), (0.8, 1.0)], [(0.8, 1.0), (0.45, 0.5), (0.35, 0.0)], [(0.25, 0.48), (0.75, 0.55)]],
+}
+_BLUE, _WHITE, _YELLOW, _RED = (28, 92, 196), (205, 205, 196), (206, 158, 30), (170, 34, 26)
+for _name, *_mark in (("rifle_burst", "arrow", 10.6, 0.2, 2.2, _WHITE), ("mg_light", "tally", -7, 5.4, 2.0, _WHITE), ("shotgun_auto", "cross", 13.4, 5.0, 1.7, _YELLOW), ("smg_large", "seven", -7.8, 5.2, 1.7, _YELLOW), ("sniper_heavy", "tally", 10.4, 1.5, 2.0, _RED),
+                      ("rifle_budget_b", "cross", -26, 4.6, 2.2, _BLUE), ("mg_medium", "seven", -9, 5.0, 2.4, _YELLOW), ("sniper_auto", "tally", 12.2, 1.0, 1.8, _BLUE)):
+    _PLACED[_name].append(("chalk", *_mark))
+
+
 def _place(e, name, ports):
     left, right, _, _ = e.sides()
     for kind, *values in _PLACED.get(name, ()):
+        if kind == "chalk":
+            shape, y, z, size, color = values
+            left.chalk([[(y / 100 - (a - 0.5) * size / 100, z / 100 + (b - 0.5) * size / 100) for a, b in stroke] for stroke in _CHALK[shape]], 0.0016, color, np.random.default_rng(3))
+            continue
         if kind == "text":
             words, y, z, size, paint = values
             left.text(words, y / 100, z / 100, size / 1000, 0.00022, paint)
@@ -302,15 +333,23 @@ def _general(name, low, high):
     left, right, top, _ = e.sides()
     title, calibre = ENGRAVED.get(name, (None, None))
     marks = list(weapon_parts.MARKS)
+    # What is written on the rail or above does not belong on the trigger guard below.
+    top.near = min((mark[3] - 0.004 for mark in marks if mark[0] == "rail"), default=0.0)
     ports = [mark[1:] for mark in marks if mark[0] == "port"]
     _place(e, name, ports)
+    # Single deep scratches, more on small weapons that are carried in the belt
+    rng = np.random.default_rng(zlib.crc32(name.encode()) + 7)
+    area = (left.y1 - left.y0) * (left.high - left.low)
+    for side in (left, right):
+        side.gouges(round(min(90, max(24, area * 900))), rng, length=(0.003, 0.012 if area < 0.06 else 0.016))
+    top.gouges(round((left.y1 - left.y0) * 45), rng, v=(-0.012, 0.012), length=(0.002, 0.007))
     seen = 1
     for kind, *mark in marks:
         if kind == "number":
             y, z, size, dark = mark
-            paint = 0.0 if dark else 0.6
+            paint = 0.0 if dark else 0.95
             if title:
-                left.text(f"\u00d8 {title}", y, z + size * 0.42, size * 0.56, 0.00024, paint)
+                left.text(f"\u00d8 {title}", y, z + size * 0.46, size * 0.68, 0.00024, paint)
                 left.text(f"SUBNETZERO WORKS   {calibre if calibre.startswith('CAL') else 'CAL ' + calibre}", y, z - size * 0.17, size * 0.25, 0.0002, paint * 0.8)
                 left.text(serial(name), y, z - size * 0.65, size * 0.34, 0.00022, paint)
             else:
@@ -323,11 +362,21 @@ def _general(name, low, high):
             y0, y1, z0, z1, seam = mark
             if y1 - seam > 0.01:
                 right.text(calibre, (seam + y1) / 2, (z0 + z1) / 2 - (z1 - z0) * 0.1, 0.0016, 0.00018, 0.3)
+        elif kind == "scope":
+            turret, dial, *_ = mark
+            top.text("UP", turret, 0.0, 0.0034, 0.0002, 0.9, turn=-90)
+            for i in range(24):
+                a, size = math.radians(i * 15), 0.0016 if i % 3 == 0 else 0.0009
+                top.line([(turret + 0.0096 * math.cos(a), 0.0096 * math.sin(a)), (turret + (0.0096 - size) * math.cos(a), (0.0096 - size) * math.sin(a))], 0.0003, 0.0002, 0.85)
+            for i, words in enumerate(("4", "6", "8")):
+                top.text(words, dial - 0.0085, (i - 1) * 0.0075, 0.0028, 0.0002, 0.9, turn=-90)
         elif kind == "rail":
             y0, y1, _ = mark
             count = max(1, round((y1 - y0) / 0.01))
             step = (y1 - y0 - 0.0048) / max(count - 1, 1)
             for i in range(0, count, 2):
+                if any(a - 0.004 < y0 + i * step < b for kind_, _, _, a, b in (m for m in marks if m[0] == "scope")):
+                    continue  # it would be written on the tube above
                 top.text(f"T{seen + i}", y0 + i * step + 0.0024, 0.0, 0.0026, 0.00016, 0.85, turn=-90)
             seen += count
     if name in _EXTRA:

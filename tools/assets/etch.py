@@ -23,6 +23,7 @@ class Side:
         self.view, self.y0, self.y1, self.low, self.high = view, y0, y1, low, high
         size = (round((y1 - y0) * SCALE), round((high - low) * SCALE))
         self.depth, self.paint, self.bare = (Image.new("L", size, value) for value in (128, 0, 0))
+        self.tint = None  # colors that lie on top, only where something was drawn with chalk or color
 
     def dot(self, y, v):
         """Place in the picture. On the left side the muzzle is on the left hand of whoever looks at it."""
@@ -139,6 +140,54 @@ class Side:
             strength, level = int(rng.uniform(20, 150)), self._level(rng.uniform(0.00002, 0.00012))
             self._draw("bare", lambda pen: pen.line(points, fill=strength, width=1))
             self._draw("depth", lambda pen: pen.line(points, fill=level, width=1))
+
+    def _tint(self):
+        self.tint = self.tint or Image.new("RGBA", self.depth.size, (0, 0, 0, 0))
+        return self.tint
+
+    def chalk(self, strokes, width, color, rng, strength=0.85):
+        """Freehand marks of a wax pencil: strokes are lists of places, the line is grainy and thinner at its ends."""
+        mask = Image.new("L", self.depth.size, 0)
+        pen = ImageDraw.Draw(mask)
+        for stroke in strokes:
+            # A round curve through the places
+            ends = [stroke[0], *stroke, stroke[-1]]
+            for a, b, c, d in zip(ends, ends[1:], ends[2:], ends[3:]):
+                for i in range(60):
+                    t = i / 60
+                    y, v = (0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t ** 3) for k in (0, 1))
+                    px, py = self.dot(y, v)
+                    r = width * SCALE / 2 * rng.uniform(0.75, 1.1)
+                    pen.ellipse((px - r, py - r, px + r, py + r), fill=255)
+        box = mask.getbbox()
+        part = np.asarray(mask.crop(box), "f4") / 255
+        grain = Image.fromarray((rng.uniform(0, 1, part.shape) * 255).astype("u1")).filter(ImageFilter.GaussianBlur(1.3))
+        grain = np.asarray(grain, "f4") / 255
+        grain = np.clip((grain - grain.mean()) / grain.std() * 0.45 + 0.75, 0, 1)
+        layer = Image.new("RGBA", mask.size, (*color, 0))
+        layer.putalpha(Image.new("L", mask.size, 0))
+        layer.paste(Image.merge("RGBA", [*(Image.new("L", part.shape[::-1], c) for c in color), Image.fromarray((part * grain * strength * 255).astype("u1"))]), box[:2])
+        self._tint().alpha_composite(layer)
+
+    def gouges(self, count, rng, y=None, v=None, length=(0.003, 0.016), width=(0.00018, 0.0005)):
+        """Single deep scratches down to the bare metal: ragged, wide in the middle, each in its own direction."""
+        for _ in range(count):
+            cy, cv = rng.uniform(*(y or (self.y0, self.y1))), rng.uniform(*(v or (self.low, self.high)))
+            a = rng.normal(0.25, 0.75)
+            size, wide = rng.uniform(*length) * rng.uniform(0.35, 1), rng.uniform(*width)
+            bend, steps = rng.normal(0, 0.35), max(8, int(size * 5000))
+            shift = 0.0
+            for i in range(steps):
+                t = i / (steps - 1)
+                shift = shift * 0.8 + rng.normal(0, 0.00004)
+                if rng.uniform(0, 1) < 0.1:
+                    continue  # jumped over the surface
+                b = a + bend * (t - 0.5)
+                px, py = self.dot(cy + size * (t - 0.5) * math.cos(b) - shift * math.sin(b), cv + size * (t - 0.5) * math.sin(b) + shift * math.cos(b))
+                r = wide * SCALE / 2 * (math.sin(math.pi * (0.06 + 0.88 * t)) ** 0.7) * rng.uniform(0.6, 1.2)
+                spot = (px - r, py - r, px + r, py + r)
+                ImageDraw.Draw(self.bare).ellipse(spot, fill=int(rng.uniform(170, 255)))
+                ImageDraw.Draw(self.depth).ellipse(spot, fill=self._level(0.0001))
 
     def scratches(self, count, rng, length=(0.002, 0.016), along=0.35):
         """Thin bright lines that come from slings, tables and other weapons."""

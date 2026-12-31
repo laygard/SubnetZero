@@ -50,9 +50,11 @@ def _receivers(m, finish):
     # Charging handle: a flat T behind the receiver with its latch on the left
     parts += [body([S(-0.1225, 0.0668, 0.0738, 0.014, 0.002), S(-0.104, 0.0668, 0.0738, 0.0125, 0.002)], m["metal"], cap=0.001),
               plate_flat([(-0.0215, -0.1165), (-0.0205, -0.1215), (0.0205, -0.1215), (0.0215, -0.1165), (0.0125, -0.1085), (-0.0125, -0.1085)], 0.0668, 0.0738, m["metal"])]
-    # Latch with a hooked end, its pin and fine teeth for the finger
-    latch = plate_flat([(-0.0204, -0.1088), (-0.0248, -0.1092), (-0.0258, -0.111), (-0.0258, -0.1215), (-0.0246, -0.1228), (-0.0212, -0.1222), (-0.0204, -0.119)], 0.0672, 0.0734, m["park"], 0.0008)
-    parts += [latch, peg((-0.0225, -0.1158, 0.0703), 0.0011, 0.0072, m["steel"], axis="Z", sides=14)] + [box((-0.0261, -0.1207 + i * 0.00115, 0.0703), (0.0009, 0.0006, 0.0052), m["park"], 0.00015, 0, 1) for i in range(8)]
+    # Long latch for the left hand: bare steel, cut crosswise where the finger pulls, with a step and its pin
+    parts += [plate_flat([(-0.0204, -0.1085), (-0.0262, -0.1088), (-0.0345, -0.1118), (-0.036, -0.1135), (-0.036, -0.1225), (-0.0345, -0.124), (-0.0262, -0.124), (-0.0212, -0.1226), (-0.0204, -0.119)], 0.0668, 0.0738, m["bright"], 0.0009),
+              plate_flat([(-0.0238, -0.1108), (-0.0262, -0.1106), (-0.0338, -0.1132), (-0.0346, -0.1144), (-0.0346, -0.1216), (-0.0336, -0.1227), (-0.0268, -0.1227), (-0.0238, -0.1214)], 0.0724, 0.0752, m["knurl"], 0.0005),
+              plate_flat([(-0.0352, -0.1142), (-0.0366, -0.1146), (-0.0366, -0.1214), (-0.0352, -0.1218)], 0.0676, 0.0732, m["knurl"], 0.0003),
+              peg((-0.0221, -0.1135, 0.0703), 0.0013, 0.0082, m["steel"], axis="Z", sides=18)]
     # Grip with a nose between the fingers
     parts += [grip(m, "polymer", 0.0175, 0.103, 21, 0.0285, 0.0405, None, beaver=False), body([S(0.0075, -0.0262, -0.0195, 0.0125, 0.0028, lean=0.0), S(0.0155, -0.0252, -0.0208, 0.0095, 0.002)], m["polymer"], 2, cap=0.0012), trigger_set(0.0175, 0.0128, m, "metal", reach=0.0632, thick=0.0024, guard_width=0.0118)]
     return parts
@@ -127,22 +129,22 @@ def _rear_sight(m, y):
     return parts
 
 
-def _cover(y0, y1, half, z, roll, m):
+def _cover(y0, y1, half, z, roll, m, material="polymer"):
     """Ribbed cover of hard rubber that is pushed over a rail. half is the distance of the rail from the axis."""
-    parts = [body([S(y0, -0.0135, 0.0135, 0.0078, 0.0026), S(y1, -0.0135, 0.0135, 0.0078, 0.0026)], m["polymer"], steps=3, cap=0.0016)]
-    count = round((y1 - y0 - 0.012) / 0.0062)
+    parts = [body([S(y0, -0.0135, 0.0135, 0.0078, 0.0026), S(y1, -0.0135, 0.0135, 0.0078, 0.0026)], m[material], steps=3, cap=0.0016)]
+    count = round((y1 - y0 - 0.012) / 0.0048)
     for i in range(count):
-        parts.append(box((0.0041, y0 + 0.009 + i * (y1 - y0 - 0.018) / (count - 1), 0), (0.0018, 0.0031, 0.0215), m["polymer"], 0.0007, 0, 1))
+        parts.append(box((0.0041, y0 + 0.009 + i * (y1 - y0 - 0.018) / (count - 1), 0), (0.0018, 0.0026, 0.0215), m[material], 0.0007, 0, 1))
     return move(parts, Matrix.Translation((0, 0, z)) @ Matrix.Rotation(math.radians(roll), 4, "Y") @ Matrix.Translation((half + 0.0052, 0, 0)))
 
 
-def _rail_guard(m, y0, y1, covers):
+def _rail_guard(m, y0, y1, covers, rubber="polymer"):
     """Handguard with a rail on every side and round holes between them. covers: (roll, start, end) of the ribbed covers, 0 is right, 90 below."""
     parts = [tube_guard(y0, y1, 0.0198, AXIS, m["metal"], 8, 0.0168, [(a, y0 + 0.022, y1 - 0.022, max(4, round((y1 - y0 - 0.044) / 0.022)), 0.0092, 0.0092) for a in (45, 135, 225, 315)])]
     for roll in (0, 90, 180, 270):
         parts.append(move(rail(y0 + 0.002, y1 - 0.002, 0.0198, m["metal"]), Matrix.Translation((0, 0, AXIS)) @ Matrix.Rotation(math.radians(roll), 4, "Y")))
     for roll, a, b in covers:
-        parts += _cover(a, b, 0.0198, AXIS, roll, m)
+        parts += _cover(a, b, 0.0198, AXIS, roll, m, rubber)
     return parts
 
 
@@ -150,10 +152,14 @@ def rifle_allround(m):
     """Carbine with a rail handguard, the front sight on the barrel, a rear sight with a hole and a sliding stock."""
     metal = m["metal"]
     parts = _receivers(m, metal) + [_steel_magazine(m)] + _sliding_stock(m) + _rear_sight(m, -0.0745)
-    # Slip ring that holds the handguard: a cone with grooves
-    grooves = [point for i in range(6) for point in ((0.1535 + i * 0.00175, 0.0232 - i * 0.00032), (0.1541 + i * 0.00175, 0.0226 - i * 0.00032), (0.1545 + i * 0.00175, 0.0226 - i * 0.00032), (0.1551 + i * 0.00175, 0.0231 - i * 0.00032))]
-    parts.append(lathe([(0.1512, 0.0205), (0.1524, 0.0232), *grooves, (0.166, 0.0205)], AXIS, m["park"], sides=48))
-    parts += _rail_guard(m, 0.1655, 0.3375, ((0, 0.176, 0.329), (180, 0.176, 0.329), (90, 0.176, 0.329)))
+    # Clamp that holds the handguard on the nut of the barrel, with large screws on both sides
+    clamp = body([S(0.1512, 0.0335, 0.0768, 0.0405, 0.006), S(0.1522, 0.0325, 0.0768, 0.0425, 0.007), S(0.1695, 0.0325, 0.0768, 0.0425, 0.007), S(0.1705, 0.0335, 0.0768, 0.0405, 0.006)], m["park"], steps=5)
+    cut(clamp, *[slot(0.161, 0.0329, 0.004, 0.006, r=0.0012)])
+    parts.append(clamp)
+    for side in (-1, 1):
+        for z in (0.0655, 0.0535, 0.0415):
+            parts += cap_screw(0.1608, z, 0.0212, m, 0.0038, side)
+    parts += _rail_guard(m, 0.1655, 0.3375, ((0, 0.176, 0.329), (180, 0.176, 0.329), (90, 0.176, 0.329)), "earth")
     parts.append(lathe([(0.3375, 0.0186), (0.3395, 0.0196), (0.342, 0.0196), (0.343, 0.0178)], AXIS, m["park"], sides=32))
     # Barrel with the step for a launcher
     parts += [barrel([(0.14, 0.012), (0.34, 0.0098), (0.3995, 0.0096), (0.4, 0.0082), (0.446, 0.0082), (0.4465, 0.0096), (0.522, 0.0096)], AXIS, m["park"], 0.003, sides=32), lathe([(0.52, 0.0102), (0.5235, 0.0102)], AXIS, m["park"], sides=24)]

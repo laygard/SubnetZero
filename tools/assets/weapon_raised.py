@@ -9,6 +9,7 @@ import statistics
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
+import weapon_details
 import weapon_parts
 from weapon_parts import lathe, loft, move
 
@@ -52,7 +53,13 @@ def find(name, item, finishes):
     ports = [mark[1:] for mark in weapon_parts.MARKS if mark[0] == "port"]
     found = []
 
+    # Half length and half height of everything that is written there
+    words = [(y, z, size * 3.4, size * 1.1) for y, z, size, *_ in (mark[1:] for mark in weapon_parts.MARKS if mark[0] == "number")]
+    words += [(y / 100, z / 100, len(text) * size * 0.00038, size * 0.001) for text, y, z, size, _ in (values[1:] for values in weapon_details._PLACED.get(name, ()) if values[0] == "text")]
+
     def surface(side, y, z):
+        if any(abs(y - a) < long and abs(z - b) < tall for a, b, long, tall in words):
+            return None
         if side > 0 and any(a - 0.006 < y < b + 0.006 and c - 0.014 < z < d + 0.006 for a, b, c, d, _ in ports):
             return None
         place, normal, face, _ = tree.ray_cast(Vector((side * 0.25, y, z)), Vector((-side, 0, 0)))
@@ -120,6 +127,9 @@ def build(found, m):
     for kind, places, size, finish in found:
         if kind == "screw":
             place, normal = places
+            if size >= 0.002:
+                parts += weapon_parts.cap_screw(place.y, place.z, abs(place.x), m, size * 0.9, 1 if place.x > 0 else -1, 0.0022)
+                continue
             head = lathe([(-0.003, size), (0.0007, size), (0.0012, size * 0.82), (0.0012, size * 0.5), (0.0001, size * 0.48)], 0, m[finish], sides=16)
             hole = lathe([(0.0001, size * 0.5), (0.0003, size * 0.5)], 0, m["dark"], sides=6)
             parts += move([head, hole], Matrix.Translation(place) @ Vector((0, 1, 0)).rotation_difference(normal).to_matrix().to_4x4())

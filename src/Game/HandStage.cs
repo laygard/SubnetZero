@@ -55,7 +55,7 @@ public sealed partial class HandStage(ModContent content, string folder, IReadOn
         {
             // --close: only the view of the player, as sharp as on the screen
             bool close = OS.GetCmdlineUserArgs().Contains("--close");
-            var view = new SubViewport { Size = close ? new Vector2I(1920, 1080) : OS.GetCmdlineUserArgs().Contains("--large") ? new Vector2I(1440, 900) : new Vector2I(480, 300), Msaa3D = close ? Viewport.Msaa.Msaa4X : Viewport.Msaa.Disabled, OwnWorld3D = i < 2, RenderTargetUpdateMode = pictures && (i == 0 || !close) ? SubViewport.UpdateMode.Always : SubViewport.UpdateMode.Disabled };
+            var view = new SubViewport { Size = OS.GetCmdlineUserArgs().Contains("--fine") ? new Vector2I(3840, 2160) : close ? new Vector2I(1920, 1080) : OS.GetCmdlineUserArgs().Contains("--large") ? new Vector2I(1440, 900) : new Vector2I(480, 300), Msaa3D = close ? Viewport.Msaa.Msaa4X : Viewport.Msaa.Disabled, OwnWorld3D = i < 2, RenderTargetUpdateMode = pictures && (i == 0 || !close) ? SubViewport.UpdateMode.Always : SubViewport.UpdateMode.Disabled };
             AddChild(view);
             m_Views.Add(view);
             if (i > 1)
@@ -69,6 +69,15 @@ public sealed partial class HandStage(ModContent content, string folder, IReadOn
             m_Head = i == 0 ? camera : m_Head;
             if (i < 2)
             {
+                // --sky: metal has something to reflect, like outside on a map
+                var sky = new Sky { RadianceSize = Sky.RadianceSizeEnum.Size256, SkyMaterial = new ProceduralSkyMaterial { SkyTopColor = new Color(0.16f, 0.27f, 0.45f), SkyHorizonColor = new Color(0.72f, 0.72f, 0.7f), SkyCurve = 0.12f, GroundHorizonColor = new Color(0.34f, 0.3f, 0.25f), GroundBottomColor = new Color(0.09f, 0.08f, 0.07f) } };
+                if (OS.GetCmdlineUserArgs().Contains("--sky"))
+                {
+                    view.AddChild(new WorldEnvironment { Environment = new Godot.Environment { BackgroundMode = Godot.Environment.BGMode.Sky, Sky = sky, AmbientLightSource = Godot.Environment.AmbientSource.Sky, ReflectedLightSource = Godot.Environment.ReflectionSource.Sky, TonemapMode = Godot.Environment.ToneMapper.Agx, SsaoEnabled = true } });
+                    view.AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-38, -62, 0), LightEnergy = 1.8f, LightColor = new Color(1, 0.93f, 0.82f), ShadowEnabled = true });
+                    continue;
+                }
+
                 view.AddChild(new WorldEnvironment { Environment = new Godot.Environment { BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color(0.55f, 0.6f, 0.65f), AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = Colors.White, AmbientLightEnergy = 0.7f } });
                 view.AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-50, 35, 0), LightEnergy = 1.5f, ShadowEnabled = true });
             }
@@ -171,7 +180,7 @@ public sealed partial class HandStage(ModContent content, string folder, IReadOn
                 await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                 for (int i = 0; i < (OS.GetCmdlineUserArgs().Contains("--close") ? 1 : m_Views.Count); i++)
                 {
-                    m_Views[i].GetTexture().GetImage().SaveJpg($"{folder}/{weapon.Id.Replace(':', '_')}-{Moment(share)}-{i}.jpg", 0.9f);
+                    m_Views[i].GetTexture().GetImage().SaveJpg($"{folder}/{weapon.Id.Replace(':', '_')}-{Moment(share)}-{i}.jpg", OS.GetCmdlineUserArgs().Contains("--fine") ? 0.97f : 0.9f);
                 }
 
                 RenderingServer.RenderLoopEnabled = false;
