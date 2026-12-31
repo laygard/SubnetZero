@@ -16,7 +16,11 @@ namespace SubnetZero.Net;
 /// </summary>
 public sealed partial class GameServer : IDisposable
 {
-    private const double SessionTimeoutSeconds = 12;
+    /// <summary>Other graphics in the middle of a match can stop the picture for 14 s the first time, because the card has to translate everything.</summary>
+    private const double SessionTimeoutSeconds = 25;
+
+    /// <summary>Whoever plays on the computer of the server has no connection that could break off. A slow picture must not end the match.</summary>
+    private const double SameComputerTimeoutSeconds = 180;
     private const double HandshakeTimeoutSeconds = 10;
     private const int MaxPendingHandshakes = 256;
     private const int MaxPacketsPerTick = 20000;
@@ -735,7 +739,11 @@ public sealed partial class GameServer : IDisposable
 
     /// <summary>Building the world for the first time can stop a slow computer for several seconds.</summary>
     private static double TimeoutOf(Session session) =>
-        Math.Max(Protocol.PatienceForTests, Stopwatch.GetElapsedTime(session.Joined).TotalSeconds < Protocol.StartSeconds ? Protocol.StartSeconds : SessionTimeoutSeconds);
+        Math.Max(Protocol.PatienceForTests, PatienceWith(session.EndPoint.Address, Stopwatch.GetElapsedTime(session.Joined).TotalSeconds));
+
+    /// <summary>For how many seconds somebody may be silent.</summary>
+    internal static double PatienceWith(IPAddress address, double secondsSinceJoined) =>
+        IPAddress.IsLoopback(address) ? SameComputerTimeoutSeconds : secondsSinceJoined < Protocol.StartSeconds ? Protocol.StartSeconds : SessionTimeoutSeconds;
 
     private void Equip(Session session)
     {

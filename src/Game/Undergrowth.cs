@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using SubnetZero.Core;
 
@@ -63,7 +64,7 @@ public sealed partial class Undergrowth : Node3D
     /// <summary>For <see cref="ShaderPrograms"/>.</summary>
     public static IEnumerable<string> Programs => [Code];
 
-    private enum Piece
+    public enum Piece
     {
         Leaf,
         Stone,
@@ -75,23 +76,38 @@ public sealed partial class Undergrowth : Node3D
     /// <summary>Only the two real renderers have the strength for it.</summary>
     public static bool IsPossible => WorldSurface.IsPossible;
 
-    public static Undergrowth Create(GameMap map, RainCover cover)
+    /// <summary>Where everything grows and lies, sixteen numbers for each piece.</summary>
+    public sealed record Plan(IReadOnlyList<Litter> Ground, IReadOnlyList<Ivy> Walls);
+
+    /// <summary>What lies on one square of the ground.</summary>
+    public readonly record struct Litter(Piece Piece, Vector2I Chunk, float[] Numbers);
+
+    /// <summary>One plant on a wall, the corners of its stems lie three by three.</summary>
+    public readonly record struct Ivy(MapClimber Climber, float[] Leaves, Vector3[] Stems);
+
+    /// <summary>Takes about a second, so it runs in the background. Null if nothing grows there.</summary>
+    public static Plan? PlanFor(GameMap map, RainCover cover) =>
+        !IsPossible || (map.Growth.Litter <= 0 && map.Growth.Climbers.Count == 0) ? null : new Plan(map.Growth.Litter > 0 ? Scatter(map, cover) : [], [.. map.Growth.Climbers.Select(Climb)]);
+
+    public static Undergrowth Create(Plan plan)
     {
         var result = new Undergrowth();
-        if (map.Growth.Litter > 0)
+        foreach (Litter litter in plan.Ground)
         {
-            result.Scatter(map, cover);
+            MultiMeshInstance3D view = result.Show(MeshOf(litter.Piece), litter.Numbers, new Vector3(litter.Chunk.X, 0, litter.Chunk.Y) * ChunkSize);
+            // Counted from the middle of the square, its corners are a bit further away.
+            view.VisibilityRangeEnd = Reach + (ChunkSize * 0.75f);
         }
 
-        foreach (MapClimber climber in map.Growth.Climbers)
+        foreach (Ivy ivy in plan.Walls)
         {
-            result.Climb(climber);
+            result.Hang(ivy);
         }
 
         return result;
     }
 
-    private void Scatter(GameMap map, RainCover cover)
+    private static List<Litter> Scatter(GameMap map, RainCover cover)
     {
         const float cell = 0.5f;
         var random = new Random(11);
@@ -141,12 +157,7 @@ public sealed partial class Undergrowth : Node3D
             }
         }
 
-        foreach (((Piece piece, Vector2I chunk), List<float> numbers) in chunks)
-        {
-            var place = new Vector3(chunk.X * ChunkSize, 0, chunk.Y * ChunkSize);
-            MultiMeshInstance3D view = Show(MeshOf(piece), numbers, place);
-            view.VisibilityRangeEnd = Reach + (ChunkSize * 1.5f);
-        }
+        return [.. chunks.Select(entry => new Litter(entry.Key.Item1, entry.Key.Item2, [.. entry.Value]))];
     }
 
     private static bool IsOutside(RainCover cover, System.Numerics.Vector3 at)
@@ -192,10 +203,10 @@ public sealed partial class Undergrowth : Node3D
         color.R, color.G, color.B, luck,
     ]);
 
-    private MultiMeshInstance3D Show(Mesh mesh, List<float> numbers, Vector3 place)
+    private MultiMeshInstance3D Show(Mesh mesh, float[] numbers, Vector3 place)
     {
-        var pieces = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = mesh, InstanceCount = numbers.Count / NumbersPerPiece };
-        pieces.Buffer = [.. numbers];
+        var pieces = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = mesh, InstanceCount = numbers.Length / NumbersPerPiece };
+        pieces.Buffer = numbers;
         var view = new MultiMeshInstance3D { Multimesh = pieces, Position = place, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, GIMode = GeometryInstance3D.GIModeEnum.Disabled };
         AddChild(view);
         return view;
@@ -205,20 +216,23 @@ public sealed partial class Undergrowth : Node3D
 
     private const float StemStep = 0.05f;
 
+    /// <summary>In meters. Beyond that a leaf is a few pixels wide.</summary>
+    private const float NearIvy = 14;
+
+    /// <summary>In meters, how far a leaf moves in the wind.</summary>
+    private const float Tremble = 0.006f;
+
     private static readonly Color[] m_IvyColors = [new("#2f4a1c"), new("#3a5722"), new("#28401a"), new("#4b6a2a"), new("#5b7431"), new("#6b5a26")];
 
     /// <summary>Stems wander up the wall, split, and carry leaves on both sides.</summary>
-    private void Climb(MapClimber climber)
+    private static Ivy Climb(MapClimber climber)
     {
         var random = new Random(climber.Seed);
         float Any(float from, float to) => from + ((to - from) * random.NextSingle());
         var outward = new Vector3(-MathF.Sin(climber.Yaw), 0, -MathF.Cos(climber.Yaw));
         Vector3 along = Vector3.Up.Cross(outward);
         var leaves = new List<float>();
-        var stems = new SurfaceTool();
-        stems.Begin(Mesh.PrimitiveType.Triangles);
-        stems.SetColor(new Color("#4a3a28").SrgbToLinear());
-        stems.SetNormal(outward);
+        var stems = new List<Vector3>();
         var ways = new Stack<(Vector2 At, float Angle, float Left)>();
         int count = Math.Max(2, (int)(climber.Width * 7));
         for (int i = 0; i < count; i++)
@@ -246,10 +260,7 @@ public sealed partial class Undergrowth : Node3D
                 Vector3 Place(Vector2 spot, float off) => (along * spot.X) + (Vector3.Up * spot.Y) + (outward * off);
                 float thick = 0.003f + (0.007f * MathF.Max(0, 1 - high) * MathF.Min(1, left));
                 Vector2 side = (at - before).Orthogonal().Normalized() * thick;
-                foreach (Vector3 corner in (Vector3[])[Place(before - side, 0.012f), Place(before + side, 0.012f), Place(at + side, 0.012f), Place(before - side, 0.012f), Place(at + side, 0.012f), Place(at - side, 0.012f)])
-                {
-                    stems.AddVertex(corner);
-                }
+                stems.AddRange([Place(before - side, 0.012f), Place(before + side, 0.012f), Place(at + side, 0.012f), Place(before - side, 0.012f), Place(at + side, 0.012f), Place(at - side, 0.012f)]);
 
                 if (left > 0.4f && random.NextSingle() < 0.045f)
                 {
@@ -271,9 +282,27 @@ public sealed partial class Undergrowth : Node3D
             }
         }
 
-        var place = new Vector3(climber.Position.X, climber.Position.Y, climber.Position.Z);
-        MultiMeshInstance3D view = Show(m_IvyLeaf ??= WithMaterial(LeafShape(m_Lobes), 0, 1, 0.006f), leaves, place);
-        view.CastShadow = GeometryInstance3D.ShadowCastingSetting.On;
+        return new Ivy(climber, [.. leaves], [.. stems]);
+    }
+
+    private void Hang(Ivy ivy)
+    {
+        var place = new Vector3(ivy.Climber.Position.X, ivy.Climber.Position.Y, ivy.Climber.Position.Z);
+        var outward = new Vector3(-MathF.Sin(ivy.Climber.Yaw), 0, -MathF.Cos(ivy.Climber.Yaw));
+        Show(m_IvyLeaf ??= WithMaterial(LeafShape(m_Lobes), 0, 1, Tremble), ivy.Leaves, place).VisibilityRangeEnd = NearIvy;
+        // The sun draws every leaf up to four times, and nobody sees the lobes in a shadow or from afar.
+        ArrayMesh simple = m_FarIvyLeaf ??= WithMaterial(KiteShape(), 0, 1, Tremble);
+        Show(simple, ivy.Leaves, place).VisibilityRangeBegin = NearIvy;
+        Show(simple, ivy.Leaves, place).CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly;
+        using var stems = new SurfaceTool();
+        stems.Begin(Mesh.PrimitiveType.Triangles);
+        stems.SetColor(new Color("#4a3a28").SrgbToLinear());
+        stems.SetNormal(outward);
+        foreach (Vector3 corner in ivy.Stems)
+        {
+            stems.AddVertex(corner);
+        }
+
         AddChild(new MeshInstance3D { Mesh = stems.Commit(), Position = place, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = new StandardMaterial3D { VertexColorUseAsAlbedo = true, Roughness = 0.95f, CullMode = BaseMaterial3D.CullModeEnum.Disabled } });
     }
 
@@ -281,6 +310,7 @@ public sealed partial class Undergrowth : Node3D
 
     private static ArrayMesh? m_Leaf;
     private static ArrayMesh? m_IvyLeaf;
+    private static ArrayMesh? m_FarIvyLeaf;
     private static ArrayMesh? m_Stone;
     private static ArrayMesh? m_Blades;
 
@@ -327,6 +357,10 @@ public sealed partial class Undergrowth : Node3D
         order.AddRange([last, last + 1, tip, last, tip, last + 2]);
         return Build(points, order, point => new Vector3(-point.X * 0.9f, 1, 0).Normalized(), point => new Vector2(MathF.Abs(point.X) * 2, 1));
     }
+
+    /// <summary>A leaf of only two triangles, about as large as the one with lobes.</summary>
+    private static ArrayMesh KiteShape() => Build([new(0, 0, -0.5f), new(-0.46f, 0.15f, -0.2f), new(0.46f, 0.15f, -0.2f), new(0, 0.09f, 0.5f)], [0, 1, 3, 0, 3, 2],
+        point => new Vector3(-point.X * 0.9f, 1, 0).Normalized(), point => new Vector2(MathF.Abs(point.X) * 2, 1));
 
     private static ArrayMesh StoneShape()
     {

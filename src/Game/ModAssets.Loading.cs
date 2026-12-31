@@ -22,7 +22,7 @@ public sealed partial class ModAssets
     /// <param name="Things">Crates and parasols that can fly away, by their number in <see cref="GameMap.Things"/> and in the space of the map.</param>
     /// <param name="Cover">Where rain is held back.</param>
     /// <param name="Casters">Walls and ceilings once more, only for the shadows of lamps in rooms.</param>
-    public sealed record MapModel(Node3D? Root, SurfaceMap Surfaces, IReadOnlyList<Core.Aabb> Lamps, IReadOnlyList<Core.Aabb> Windows, WallCutter.Parts Walls, GlassCutter.Paint[] Glass, IReadOnlyList<MapPane> Holes, IReadOnlyList<ArrayMesh> Casters, RainCover Cover, IReadOnlyList<OldShot> Shots, IReadOnlyDictionary<int, ArrayMesh> Things);
+    public sealed record MapModel(Node3D? Root, SurfaceMap Surfaces, IReadOnlyList<Core.Aabb> Lamps, IReadOnlyList<Core.Aabb> Windows, WallCutter.Parts Walls, GlassCutter.Paint[] Glass, IReadOnlyList<MapPane> Holes, IReadOnlyList<ArrayMesh> Casters, RainCover Cover, IReadOnlyList<OldShot> Shots, IReadOnlyDictionary<int, ArrayMesh> Things, Undergrowth.Plan? Growth);
 
     /// <summary>All models that are not there yet.</summary>
     /// <param name="prepare">As in <see cref="CreateModel"/>, but it runs in the background.</param>
@@ -58,8 +58,9 @@ public sealed partial class ModAssets
     {
         ReadModelResult? read = string.IsNullOrEmpty(map.Model) ? null : ReadModel(map.Model, detailed: true, map);
         RainCover cover = RainCover.Of(map);
+        System.Threading.Tasks.Task<Undergrowth.Plan?> growth = System.Threading.Tasks.Task.Run(() => Undergrowth.PlanFor(map, cover));
         var model = new MapModel(read?.Root, SurfacesOf(map, read, cover), read is null ? [] : PartsOf(read, "lamp"), read is null ? [] : PartsOf(read, "window"),
-            WallCutter.Parts.None, read?.Glass ?? [], read?.Holes ?? [], read?.Casters ?? [], cover, read?.Shots ?? [], read?.Things ?? []);
+            WallCutter.Parts.None, read?.Glass ?? [], read?.Holes ?? [], read?.Casters ?? [], cover, read?.Shots ?? [], read?.Things ?? [], growth.Result);
         // Only now, everything before looks at the whole walls.
         model = read is null || map.Breaches.Count == 0 ? model : model with { Walls = WallCutter.AddRings(read.Root, map, read.Pieces, content.Materials.ContainsKey) };
         return new LoadResult(() => done(model), () => Throw(model.Root));
