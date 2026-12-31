@@ -92,8 +92,9 @@ public sealed partial class LensBlur : CompositorEffect
         }
 
         // With FSR 2 the engine knows how everything moves. Otherwise only the movement of the camera counts.
+        // Without "false" the engine gives the picture with several samples, if there is one. Nobody can write to that.
         bool knowsMovement = buffers.HasTexture(m_Buffers, m_Velocity);
-        CreateSets((buffers.GetColorTexture(), buffers.GetDepthTexture(), knowsMovement ? buffers.GetVelocityTexture() : m_Nothing, buffers.GetTexture(m_Own, m_Copy)));
+        CreateSets((buffers.GetColorTexture(false), buffers.GetDepthTexture(false), knowsMovement ? buffers.GetVelocityTexture(false) : m_Nothing, buffers.GetTexture(m_Own, m_Copy)));
 
         Projection eye = scene.GetCamProjection();
         // From the view of this picture to the one before.
