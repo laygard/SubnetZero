@@ -770,6 +770,7 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
             }
             else if (!detailed)
             {
+                mesh.Mesh = keepsShapes ? BoardGrain.Add(mesh.Mesh) : mesh.Mesh;
                 AddDistantShapes(mesh.Mesh);
             }
 

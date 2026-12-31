@@ -41,6 +41,8 @@ public static class DamagedSurface
         uniform int kind = 0;
         // What is under the paint or in the middle of a board
         uniform vec3 raw : source_color = vec3(0.6);
+        // Whether the model itself shows its back, as a cloth does. Of all other things one only sees it through a hole.
+        uniform bool shows_back = false;
         // Also on the inside, for parts that have broken off
         uniform bool raw_inside = false;
         uniform vec3 middle = vec3(0.0, 0.5, 0.0);
@@ -56,6 +58,9 @@ public static class DamagedSurface
 
         varying vec3 place;
         varying vec3 facing;
+        // See BoardGrain
+        varying flat vec4 board;
+        varying flat vec2 board_length;
 
         float hash(vec3 p) {
             p = fract(p * vec3(0.1031, 0.1030, 0.0973) + 0.137);
@@ -108,6 +113,8 @@ public static class DamagedSurface
         void vertex() {
             place = VERTEX;
             facing = NORMAL;
+            board = CUSTOM0;
+            board_length = CUSTOM1.xy;
             VERTEX += crumple(VERTEX);
             if (kind == METAL && damage > 0.35) {
                 // The inner side of a can keeps away from the outer one, or it would come through where the triangles are large.
@@ -141,6 +148,26 @@ public static class DamagedSurface
             vec3 slope = vec3(0.0);
             bool sheet = kind == METAL || kind == PLASTIC || kind == CARDBOARD;
             float small = clamp(size / 0.3, 0.45, 1.0);
+
+            // Every board has a direction of its own: v runs along its grain and u across.
+            vec3 fibres = board.xyz;
+            float u = 0.0;
+            float v = 0.0;
+            float fibre = 0.0;
+            float end_grain = 0.0;
+            vec3 sideways = vec3(0.0);
+            if (kind == WOOD) {
+                if (dot(fibres, fibres) < 0.25) {
+                    fibres = abs(out_side.y) < 0.7 ? vec3(0.0, 1.0, 0.0) : grain.y > 0.5 ? vec3(1.0, 0.0, 0.0) : grain;
+                }
+                vec3 flat_side = abs(out_side - fibres * dot(out_side, fibres));
+                flat_side = flat_side.x > flat_side.y && flat_side.x > flat_side.z ? vec3(1.0, 0.0, 0.0) : flat_side.y > flat_side.z ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0);
+                sideways = normalize(cross(flat_side, fibres) + vec3(0.00001));
+                end_grain = smoothstep(0.7, 0.85, abs(dot(out_side, fibres)));
+                u = dot(place, sideways);
+                v = dot(place, fibres);
+                fibre = noise(vec3(u * 420.0, v * 16.0, board.w * 90.0 + seed));
+            }
 
             for (int i = 0; i < hit_count; i++) {
                 vec3 way = hit_way[i].xyz;
@@ -194,12 +221,19 @@ public static class DamagedSurface
                     slope += outward * (leaves ? -1.0 : 1.0) * exp(-distance * distance / (dent * dent)) * distance / dent * 1.5 * straight;
                 } else if (kind == WOOD) {
                     dark = max(dark, (1.0 - smoothstep(radius * 0.8, radius * 1.25, ragged)) * straight);
-                    // Wood splits along its grain.
-                    float lengthways = dot(aside, grain);
-                    float split = length(aside - grain * lengthways * 0.72) / reach;
-                    float fibre = noise((place - grain * dot(place, grain) * 0.93) * 260.0 + seed);
-                    bare = max(bare, (1.0 - smoothstep(radius * 1.6, radius * 4.6, split + (fibre - 0.35) * 0.03 * small)) * straight);
-                    slope += outward * exp(-distance * distance / 0.0004) * (fibre - 0.3) * 1.4 * straight;
+                    // Slivers of different length are torn out along the grain.
+                    float worn = smoothstep(0.3, 1.0, damage);
+                    float across = dot(aside, sideways);
+                    float strip = across / (0.0055 * small) + 0.5;
+                    vec3 chance = hash3(vec3(floor(strip), float(i) * 7.0, seed + (leaves ? 3.0 : 0.0)));
+                    float tip = 1.0 - abs(fract(strip) - 0.5) * 1.6;
+                    float torn = (0.016 + (0.03 + 0.06 * worn) * chance.x) * tip * max(0.0, 1.0 - abs(across) / ((0.012 + 0.01 * worn) * reach)) * small;
+                    float off = abs(dot(aside, fibres) - (chance.y - 0.5) * 0.02 * small);
+                    if (worn > 0.05 && off < torn * worn * 0.8 * straight) {
+                        discard;
+                    }
+                    bare = max(bare, (1.0 - smoothstep(torn * 1.3, torn * 1.7 + 0.002, off)) * step(0.0005, torn) * straight);
+                    slope += sideways * (fibre - 0.5) * 1.2 * (1.0 - smoothstep(0.0, 0.05, distance)) * straight;
                 } else if (kind == CERAMIC || kind == PLASTIC) {
                     float hole = radius * (kind == CERAMIC ? 1.7 : 1.0) * mix(0.7, 1.0, small);
                     float turn = atan(dot(aside, normalize(cross(way, vec3(0.31, 0.9, 0.3)))), dot(aside, normalize(cross(way, cross(way, vec3(0.31, 0.9, 0.3))))));
@@ -263,26 +297,59 @@ public static class DamagedSurface
                 }
             } else if (kind == WOOD) {
                 float worn = smoothstep(0.3, 1.0, damage);
-                float lengthways = dot(place, grain);
-                vec3 thin = place - grain * lengthways;
-                // Long cracks along the grain, a little crooked
-                vec3 crooked = thin + (vec3(noise(place * 7.0 + seed), noise(place * 7.0 + seed + 3.0), noise(place * 7.0 + seed + 6.0)) - 0.5) * 0.03;
-                float line = abs(noise(crooked * 19.0 + grain * lengthways * 0.8 + seed) - 0.5);
-                float blur = fwidth(line);
-                float where = noise(place * 5.0 / clamp(size * 2.0, 0.2, 1.0) + seed + 9.0);
-                float wide = 0.02 * worn;
-                float open = (1.0 - smoothstep(wide * 0.5, wide + blur, line)) * clamp(wide * 2.0 / max(blur, 0.0001), 0.0, 1.0) * smoothstep(0.78 - worn * 0.35, 0.86 - worn * 0.35, where) * step(0.01, worn);
-                dark = max(dark, open);
-                bare = max(bare, (1.0 - smoothstep(0.01, 0.06 * worn + 0.011, line + (fine - 0.5) * 0.03)) * step(0.01, open + smoothstep(0.76 - worn * 0.35, 0.86 - worn * 0.35, where) * worn));
-                // Corners and edges break off.
-                vec3 rim = abs(place - middle) / max(half_size, vec3(0.02));
-                float outer = max(rim.x * rim.y, max(rim.y * rim.z, rim.x * rim.z));
-                float bite = outer + (coarse - 0.5) * 0.12 + (noise(place * 9.0 + seed) - 0.5) * 0.55;
-                float limit = 1.32 - 0.36 * smoothstep(0.5, 1.0, damage);
-                if (damage > 0.5 && bite > limit) {
-                    discard;
+                float broken = smoothstep(0.45, 1.0, damage);
+                // Straight cracks along the grain that open like a wedge
+                float lane_width = 0.026 * mix(0.6, 1.0, small);
+                float lane = floor(u / lane_width + board.w * 31.0);
+                float part_length = 0.36 * mix(0.45, 1.0, small);
+                float part = v / part_length + hash(vec3(lane, board.w * 57.0, seed));
+                vec3 chance = hash3(vec3(lane, floor(part), board.w * 57.0 + seed));
+                float half_crack = part_length * (0.18 + 0.3 * chance.y);
+                float from_middle = abs(fract(part) - 0.5) * part_length / half_crack;
+                float steps = v / 0.028 + chance.x * 9.0;
+                float jog = mix(hash(vec3(floor(steps), lane, 3.0)), hash(vec3(floor(steps) + 1.0, lane, 3.0)), fract(steps)) - 0.5;
+                float beside = abs((fract(u / lane_width + board.w * 31.0) - 0.3 - 0.4 * chance.z) * lane_width + jog * 0.003);
+                float there = step(chance.x, 0.08 + 0.34 * worn) * step(from_middle, 1.0) * step(0.001, worn) * (1.0 - end_grain);
+                float opening = (0.0006 + 0.0016 * worn * chance.z) * (1.0 - from_middle * from_middle);
+                float pixel = max(fwidth(u), 0.00005);
+                dark = max(dark, (1.0 - smoothstep(opening, opening + pixel, beside)) * clamp(opening * 2.0 / pixel, 0.0, 1.0) * there);
+                bare = max(bare, (1.0 - smoothstep(opening + 0.0002, opening + 0.0006 + 0.003 * worn * fibre * chance.z, beside)) * there * (0.25 + 0.5 * chance.z));
+
+                // The ends of boards are broken off in long, pointed splinters. What stands on the ground keeps its feet.
+                float to_end = board_length.y - abs(v - board_length.x);
+                float which = v > board_length.x ? 1.0 : 2.0;
+                bool foot = abs(fibres.y) > 0.6 && place.y < middle.y;
+                if (board_length.y > 0.0 && broken > 0.0 && !foot) {
+                    vec3 fate = hash3(vec3(board.w * 91.0, which, seed));
+                    float strip = u / 0.0075 + fate.z * 5.0;
+                    float needle = u / 0.0024;
+                    float length_here = 0.2 + 0.8 * hash(vec3(floor(strip), which, board.w * 91.0 + seed));
+                    length_here *= 1.0 - 0.55 * abs(fract(strip) * 2.0 - 1.0);
+                    length_here += 0.12 * hash(vec3(floor(needle), which, board.w * 77.0));
+                    float gone = step(1.0 - 0.7 * broken, fate.x) * broken * (0.025 + 0.1 * fate.y) * min(1.0, board_length.y / 0.3) * length_here;
+                    if (to_end < gone) {
+                        discard;
+                    }
+                    bare = max(bare, (1.0 - smoothstep(gone + 0.002, gone + 0.006 + 0.025 * fibre, to_end)) * step(0.0001, gone));
                 }
-                bare = max(bare, smoothstep(limit - 0.05, limit - 0.01, bite) * step(0.5, damage) * 0.75);
+
+                // Long chips are gone from the outer edges: straight, and thinner towards one end.
+                vec3 inside = half_size - abs(place - middle);
+                float nearest = min(inside.x, min(inside.y, inside.z));
+                float farthest = max(inside.x, max(inside.y, inside.z));
+                float to_edge = inside.x + inside.y + inside.z - nearest - farthest;
+                if (broken > 0.0 && nearest < 0.012) {
+                    vec3 edge = step(vec3(farthest - 0.00001), inside);
+                    float run = dot(place, edge) / (0.15 * mix(0.5, 1.0, small)) + dot(sign(place - middle) * (1.0 - edge), vec3(1.3, 2.7, 5.1));
+                    vec3 fate = hash3(vec3(floor(run), dot(edge, vec3(1.0, 2.0, 3.0)), dot(sign(place - middle) * (1.0 - edge), vec3(1.0, 3.0, 9.0)) + seed));
+                    float taper = fate.z > 0.5 ? fract(run) : 1.0 - fract(run);
+                    float gone = step(fate.x, 0.75 * broken) * broken * small * (0.008 + 0.022 * fate.y) * taper * step(taper, 0.94);
+                    gone *= 0.85 + 0.3 * hash(vec3(floor(dot(place, edge) / 0.012), fate.x, 1.0));
+                    if (to_edge < gone) {
+                        discard;
+                    }
+                    bare = max(bare, (1.0 - smoothstep(gone + 0.001, gone + 0.003 + 0.006 * fibre, to_edge)) * step(0.0001, gone));
+                }
             } else if (kind == CERAMIC || kind == PLASTIC) {
                 if (damage > 0.3) {
                     // The thing is cracked into cells, and those around the first hit fall out.
@@ -352,10 +419,18 @@ public static class DamagedSurface
             if (raw_inside && !FRONT_FACING) {
                 bare = 1.0;
             }
+            if (kind == WOOD) {
+                // Torn wood shows its fibres.
+                under *= 0.72 + 0.45 * fibre;
+                if (!raw_inside && !shows_back && !FRONT_FACING) {
+                    bare = 1.0;
+                    dark = max(dark, 0.45);
+                }
+            }
             color.rgb = mix(color.rgb, under, clamp(bare, 0.0, 1.0));
             rough_here = mix(rough_here, under_rough, bare);
             metal_here = mix(metal_here, under_metal, bare);
-            if (!raw_inside && !FRONT_FACING && kind == METAL) {
+            if (!raw_inside && !shows_back && !FRONT_FACING && kind == METAL) {
                 // Through a hole one looks into the dark.
                 dark = max(dark, 0.65);
             }
@@ -433,6 +508,7 @@ public static class DamagedSurface
         material.SetShaderParameter("kind", (int)kind);
         material.SetShaderParameter("raw", raw);
         material.SetShaderParameter("raw_inside", part);
+        material.SetShaderParameter("shows_back", original.CullMode == BaseMaterial3D.CullModeEnum.Disabled);
         material.SetShaderParameter("middle", bounds.GetCenter());
         material.SetShaderParameter("half_size", size / 2);
         material.SetShaderParameter("grain", size.X >= size.Y && size.X >= size.Z ? Vector3.Right : size.Y >= size.Z ? Vector3.Up : Vector3.Back);
