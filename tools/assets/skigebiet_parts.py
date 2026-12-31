@@ -96,9 +96,27 @@ def slope(plan, x0, z0, x1, z1, bottom, top, towards, material=SNOW, tint=FRESH)
     blanket(np.stack([x, y, z], -1), tint, material)
 
 
+# Rooms one can walk in, up to their eaves: x0, z0, x1, z1, height
+ROOMS = [(-26, -12, -6, 10, 9.0), (-2, -8, 8, 6, 7.0), (13, -22.4, 27.4, -9, 8.6)]
+
+
+def keep_out(pieces, x0, z0, x1, z1):
+    """Eaves of a house that touches a room would come through its wall. What does is pushed back into the wall."""
+    for low_x, low_z, high_x, high_z, top in ROOMS:
+        if (low_x, low_z) == (x0, z0) or (high_x, high_z) == (x1, z1):
+            continue
+        for piece in pieces:
+            place = piece["positions"]
+            inside = (place[:, 0] > low_x) & (place[:, 0] < high_x) & (place[:, 2] > low_z) & (place[:, 2] < high_z) & (place[:, 1] < top + 0.6)
+            # To the wall that this house stands at
+            gaps = {(0, low_x): x1 - low_x, (0, high_x): high_x - x0, (2, low_z): z1 - low_z, (2, high_z): high_z - z0}
+            axis, wall = min(gaps, key=lambda side: abs(gaps[side]))
+            place[inside, axis] = wall + (0.1 if wall in (low_x, low_z) else -0.1)
+
+
 def snow_roof(x0, z0, x1, z1, y, along, rise=0.34, over=0.7, deep=0.32, wall=TIMBER, wall_tint=BROWN, boards=BROWN, icicles=True):
     """Pitched roof with wide eaves under a thick layer of snow. y: upper edge of the walls."""
-    rng = own_numbers(x0 + x1, z0 + z1, 21)
+    rng, before = own_numbers(x0 + x1, z0 + z1, 21), len(mesh.pieces)
     s0, s1, a0, a1 = (z0, z1, x0, x1) if along == "x" else (x0, x1, z0, z1)
     middle, half = (s0 + s1) / 2, (s1 - s0) / 2
     ridge = y + half * rise
@@ -144,6 +162,7 @@ def snow_roof(x0, z0, x1, z1, y, along, rise=0.34, over=0.7, deep=0.32, wall=TIM
                     place = at(a + rng.uniform(-0.12, 0.12), low + 0.05, middle + side * (half + over + 0.03))
                     long = rng.uniform(0.12, 0.55)
                     mesh.lathe(place, (0, -1, 0), [(0, 0.028), (long * 0.5, 0.017), (long, 0.002)], "base:ice", WHITE, 5, False, exact=True)
+    keep_out(mesh.pieces[before:], x0, z0, x1, z1)
     return ridge
 
 
