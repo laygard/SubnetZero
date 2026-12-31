@@ -10,6 +10,7 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Gemeinsam gegen Bots: Härte | Je Welle 20 % mehr Gegner, dazu mehr Leben, mehr Schaden, bessere Waffen und besseres Können. In den ersten Wellen eine Stufe unter der Wahl des Hosts, am Ende bei einigen eine darüber | Ausprobiert mit Bots auf beiden Seiten auf allen Maps: Mittlere Bots schaffen von selbst zwei bis drei Wellen. |
 | Gemeinsam gegen Bots: Helfer | Zählen bei der Größe der Welle halb. Reichen die Plätze des Servers nicht, sind immer mehr Bots Gegner als Verteidiger da sind | Mit 13 Helfern auf 16 Plätzen kamen auf dem Laptop schon in Welle 1 etwa 36 Gegner, aber nur zwei gleichzeitig. |
 | Gemeinsam gegen Bots: Tod | Nach 15 s zurück, solange jemand steht. Verlorene Wellen kommen noch einmal, dreimal insgesamt | Zu zweit soll niemand lange zuschauen, und ein Fehler beendet nicht den Abend. |
+| Bilder in der CI | Fehlt ein Bild, wird der Lauf rot. Mittlere und hohe Grafik zeigen je Map zwei Orte ohne laufendes Spiel, ganze Spiele laufen nur mit einfacher Grafik | Ohne Grafikkarte braucht ein Bild viele Sekunden. Mit laufendem Spiel kam auf mittel und hoch nie eines zustande, und der Lauf galt trotzdem als grün. |
 
 ## Phase 18: Version 0.16.0
 
