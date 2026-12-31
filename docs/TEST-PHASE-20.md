@@ -10,3 +10,9 @@
 | 4 | Esc drücken | Die Auszeichnungen sind weg, das normale Ergebnis steht da |
 | 5 | Das Spiel beim Host ganz schließen, neu starten und wieder ein Spiel erstellen | Die Zahlen des Abends sind noch da |
 | 6 | „Neuen Abend beginnen“ wählen und bestätigen | Alles beginnt bei null |
+
+## Maps
+
+| Nr. | Schritt | Erwartet |
+|:---:|---|---|
+| 7 | Im Freibad die Liegestühle auf der Wiese ansehen, in der Sonne und im Schatten | Der Stoff hat seine Farbe und ist nirgends schwarz |
