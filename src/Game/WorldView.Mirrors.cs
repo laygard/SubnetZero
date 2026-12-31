@@ -20,6 +20,12 @@ public sealed partial class WorldView
     /// <summary>Dust and pieces are gone by then.</summary>
     private const float MirrorDelay = 1.5f;
 
+    /// <summary>
+    /// A room is darker than the sky that was there before. This makes up for it, so that rooms are about as bright as without: nobody may
+    /// see much less. "--mirror-strength 1" tries another one.
+    /// </summary>
+    private static readonly float m_MirrorStrength = float.TryParse(AutoTest.Argument("--mirror-strength"), System.Globalization.CultureInfo.InvariantCulture, out float strength) ? strength : 1.6f;
+
     private readonly List<(ReflectionProbe Probe, float Due)> m_Mirrors = [];
     private GameMap? m_MirrorMap;
     private bool m_MirrorNight;
@@ -88,6 +94,7 @@ public sealed partial class WorldView
                 Position = middle,
                 Size = max - min + (Vector3.One * MirrorMargin * 2),
                 OriginOffset = ToGodot(room.Eye) - middle,
+                Intensity = m_MirrorStrength,
                 BoxProjection = true,
                 BlendDistance = MirrorMargin,
                 // The even light stays as it is, so nobody sees more or less in a room.
