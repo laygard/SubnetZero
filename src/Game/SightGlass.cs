@@ -22,6 +22,9 @@ public sealed partial class SightGlass : CanvasLayer
 
     /// <summary>Its picture appears on the last part of the way to the eye.</summary>
     private const float From = 0.6f, Until = 0.95f;
+
+    /// <summary>And is calculated a little earlier, because rays need a few pictures until their light is calm.</summary>
+    private const float Ahead = 0.25f;
     private const int SizeStep = 64, Smallest = 192, Largest = 1024;
 
     private const string Code = """
@@ -96,8 +99,8 @@ public sealed partial class SightGlass : CanvasLayer
         }
         """;
 
-    private readonly SubViewport m_View = new() { Size = new Vector2I(Smallest, Smallest), RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled, PositionalShadowAtlasSize = 0 };
-    private readonly Camera3D m_Eye = new() { Current = true, CullMask = WorldView.OverlayLayers & ~WorldView.LampLayer };
+    private readonly SubViewport m_View = new() { Size = new Vector2I(Smallest, Smallest), RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled, PositionalShadowAtlasSize = 2048 };
+    private readonly Camera3D m_Eye = new() { Current = true, CullMask = WorldView.OverlayLayers & ~WorldView.LampLayer & ~WorldView.SunLayer };
     private readonly ShaderMaterial m_Material = new() { Shader = ShaderPrograms.Get(Code) };
     private readonly ColorRect m_Area;
     private Godot.Environment? m_Air;
@@ -112,7 +115,16 @@ public sealed partial class SightGlass : CanvasLayer
         AddChild(m_Area);
         AddChild(m_View);
         m_View.AddChild(m_Eye);
+        // Without one of its own it would run the effects of the large picture.
+        m_Eye.Compositor = new Compositor();
     }
+
+    /// <summary>Whether the scope calculates a picture of the world right now.</summary>
+    public bool IsDrawn { get; private set; }
+
+    public Vector2I PictureSize => m_View.Size;
+
+    public void SetEffects(Godot.Collections.Array<CompositorEffect> effects) => m_Eye.Compositor.CompositorEffects = effects;
 
     /// <summary>Of the picture in a scope, for measuring what it costs.</summary>
     public Rid PictureView => m_View.GetViewportRid();
@@ -123,9 +135,10 @@ public sealed partial class SightGlass : CanvasLayer
     {
         float shown = sight is SightView near ? Mathf.SmoothStep(From, Until, near.Share) : 0;
         Visible = shown > 0 && camera is not null;
-        bool magnifies = Visible && sight!.Value.ZoomFov > 0;
+        bool magnifies = camera is not null && sight is SightView { ZoomFov: > 0, Share: > Ahead };
+        IsDrawn = magnifies;
         m_View.RenderTargetUpdateMode = magnifies ? SubViewport.UpdateMode.Always : SubViewport.UpdateMode.Disabled;
-        if (!Visible || camera is null || sight is not SightView glass)
+        if (!(Visible || magnifies) || camera is null || sight is not SightView glass)
         {
             return;
         }
@@ -136,7 +149,8 @@ public sealed partial class SightGlass : CanvasLayer
         Vector3 middle = place.Origin;
         if (middle.Z > -camera.Near)
         {
-            Visible = false;
+            Visible = IsDrawn = false;
+            m_View.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled;
             return;
         }
 
@@ -181,7 +195,7 @@ public sealed partial class SightGlass : CanvasLayer
         m_View.Msaa3D = like.Msaa3D;
         m_View.ScreenSpaceAA = like.Msaa3D == Viewport.Msaa.Disabled ? Viewport.ScreenSpaceAAEnum.Smaa : Viewport.ScreenSpaceAAEnum.Disabled;
         m_View.AnisotropicFilteringLevel = like.AnisotropicFilteringLevel;
-        m_View.MeshLodThreshold = like.MeshLodThreshold;
+        m_View.MeshLodThreshold = like.MeshLodThreshold * 1.5f;
         if (air is null)
         {
             return;
@@ -191,15 +205,13 @@ public sealed partial class SightGlass : CanvasLayer
         {
             m_AirOf = air;
             m_Air = (Godot.Environment)air.Duplicate();
-            (m_Air.SdfgiEnabled, m_Air.SsilEnabled, m_Air.SsrEnabled, m_Air.VolumetricFogEnabled, m_Air.GlowEnabled) = (false, false, false, false, false);
+            // Dark corners are measured in the picture. In a larger one they would be larger, too, and everything in it a little darker.
+            (m_Air.SdfgiEnabled, m_Air.SsilEnabled, m_Air.SsaoEnabled, m_Air.SsrEnabled, m_Air.VolumetricFogEnabled, m_Air.GlowEnabled) = (false, false, false, false, false, false);
             m_Eye.Environment = m_Air;
-            // Without one of its own it would run the effects of the large picture.
-            m_Eye.Compositor = new Compositor();
         }
 
         // Lightning, the alarm and the weather change these at any time.
         m_Air.Sky = air.Sky;
-        m_Air.SsaoEnabled = air.SsaoEnabled;
         (m_Air.AmbientLightColor, m_Air.AmbientLightEnergy, m_Air.AmbientLightSkyContribution) = (air.AmbientLightColor, air.AmbientLightEnergy, air.AmbientLightSkyContribution);
         (m_Air.FogLightColor, m_Air.FogDensity, m_Air.FogAerialPerspective, m_Air.FogLightEnergy, m_Air.FogEnabled) = (air.FogLightColor, air.FogDensity, air.FogAerialPerspective, air.FogLightEnergy, air.FogEnabled);
         (m_Air.AdjustmentContrast, m_Air.AdjustmentBrightness, m_Air.AdjustmentSaturation, m_Air.TonemapExposure) = (air.AdjustmentContrast, air.AdjustmentBrightness, air.AdjustmentSaturation, air.TonemapExposure);

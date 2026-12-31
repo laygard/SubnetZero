@@ -44,6 +44,18 @@ ray_mirror={
 "type": "sampler2D",
 "value": ""
 }
+ray_lens_size={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+ray_lens_light={
+"type": "sampler2D",
+"value": ""
+}
+ray_lens_mirror={
+"type": "sampler2D",
+"value": ""
+}
 figure_detail={
 "type": "float",
 "value": 1.0
