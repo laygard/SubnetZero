@@ -12,9 +12,9 @@ namespace SubnetZero.Game;
 /// </summary>
 public static class ShardCutter
 {
-    /// <summary>One part. Its shape lies around the middle, and Center says where that is on the whole model.</summary>
+    /// <summary>One part. Its shape lies around the point where it balances, and Center says where that is on the whole model.</summary>
     /// <param name="Surfaces">Number of the surface each part of the shape comes from, or -1 for a fresh break.</param>
-    /// <param name="Tips">Corners that stick out the most, around the middle. A bent shard touches the ground with one of them.</param>
+    /// <param name="Tips">Corners that stick out the most, seen from there. It falls and lies on them.</param>
     public sealed record Shard(ArrayMesh Shape, IReadOnlyList<int> Surfaces, Vector3 Center, Vector3 Size, float Share, Vector3[] Tips);
 
     /// <summary>One surface of the model.</summary>
@@ -182,7 +182,7 @@ public static class ShardCutter
         foreach (Dictionary<int, Builder> part in loose.Select(part => (Part: part, Size: BoundsOf(part).Size)).Where(entry => entry.Size.Length() > 0.025f).OrderByDescending(entry => entry.Size.Length()).Take(MostParts).Select(entry => entry.Part))
         {
             Godot.Aabb bounds = BoundsOf(part);
-            Vector3 middle = bounds.GetCenter(), size = bounds.Size;
+            Vector3 middle = WeightOf(part), size = bounds.Size;
             var shape = new ArrayMesh();
             List<int> surfaces = [];
             foreach ((int surface, Builder builder) in part)
@@ -197,6 +197,24 @@ public static class ShardCutter
         }
 
         return shards.ConvertAll(shard => shard with { Share = shard.Share / whole });
+    }
+
+    /// <summary>Where it would balance, if its surface is equally heavy everywhere.</summary>
+    private static Vector3 WeightOf(Dictionary<int, Builder> part)
+    {
+        Vector3 sum = Vector3.Zero;
+        float whole = 0;
+        foreach (List<Vector3> places in part.Values.Select(builder => builder.Places))
+        {
+            for (int i = 0; i + 2 < places.Count; i += 3)
+            {
+                float area = (places[i + 1] - places[i]).Cross(places[i + 2] - places[i]).Length();
+                sum += (places[i] + places[i + 1] + places[i + 2]) * (area / 3);
+                whole += area;
+            }
+        }
+
+        return whole > 0 ? sum / whole : BoundsOf(part).GetCenter();
     }
 
     private static Godot.Aabb BoundsOf(Dictionary<int, Builder> part)
