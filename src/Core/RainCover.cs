@@ -164,6 +164,36 @@ public sealed class RainCover
     /// <summary>Whether rain falls on a point.</summary>
     public bool IsOpen(Vector3 point) => point.Y + Tolerance > HeightAt(point.X, point.Z);
 
+    /// <summary>
+    /// Whether a place lies in a room, also below a hole in its roof. There is a wall or a roof in every direction, and in most of them the roof comes first.
+    /// </summary>
+    public bool IsRoom(GameMap map, Vector3 ground)
+    {
+        const int directions = 16, fewestRoofs = 7;
+        const float farthest = 7, head = 1.5f, breast = 1.3f;
+        int roofs = 0;
+        for (int i = 0; i < directions; i++)
+        {
+            (float z, float x) = MathF.SinCos(i * MathF.Tau / directions);
+            float away = 0;
+            while (away <= farthest && HeightAt(ground.X + (x * away), ground.Z + (z * away)) < ground.Y + head)
+            {
+                away += Cell;
+            }
+
+            if (away > farthest)
+            {
+                return false;
+            }
+
+            // Somebody can stand below a roof, but not in a wall
+            var below = new Vector3(ground.X + (x * away), ground.Y + breast, ground.Z + (z * away));
+            roofs += map.FirstHit(below, -Vector3.UnitY, 2) is (> 0.9f, _) ? 1 : 0;
+        }
+
+        return roofs >= fewestRoofs;
+    }
+
     /// <summary>How much of the sky is free around a listener: 1 in the middle of a square, 0 deep inside of a building.</summary>
     public float ShareAround(Vector3 ear)
     {

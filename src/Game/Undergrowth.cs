@@ -148,7 +148,7 @@ public sealed partial class Undergrowth : Node3D
                     {
                         var at = new System.Numerics.Vector3(x + (random.NextSingle() * cell), ground + 1.3f, z + (random.NextSingle() * cell));
                         // Not inside of walls, not on top of crates and not in rooms
-                        if (map.FirstHit(at, -System.Numerics.Vector3.UnitY, 2) is not (float down, System.Numerics.Vector3 normal) || normal.Y < 0.9f || down < 0.9f || !IsOutside(cover, at with { Y = at.Y - down }))
+                        if (map.FirstHit(at, -System.Numerics.Vector3.UnitY, 2) is not (float down, System.Numerics.Vector3 normal) || normal.Y < 0.9f || down < 0.9f || !IsOutside(map, cover, at with { Y = at.Y - down }))
                         {
                             continue;
                         }
@@ -163,11 +163,14 @@ public sealed partial class Undergrowth : Node3D
         return [.. chunks.Select(entry => new Litter(entry.Key.Item1, entry.Key.Item2, [.. entry.Value]))];
     }
 
-    private static bool IsOutside(RainCover cover, System.Numerics.Vector3 at)
+    /// <summary>The wind carries leaves a step below an awning or through a door, but nobody lets them lie in a room, even with a hole in its roof.</summary>
+    private static bool IsOutside(GameMap map, RainCover cover, System.Numerics.Vector3 at)
     {
         const float step = 0.9f;
-        return cover.IsOpen(at) || cover.IsOpen(at + new System.Numerics.Vector3(step, 0, 0)) || cover.IsOpen(at - new System.Numerics.Vector3(step, 0, 0))
-            || cover.IsOpen(at + new System.Numerics.Vector3(0, 0, step)) || cover.IsOpen(at - new System.Numerics.Vector3(0, 0, step));
+        return IsFree(at) || IsFree(at + new System.Numerics.Vector3(step, 0, 0)) || IsFree(at - new System.Numerics.Vector3(step, 0, 0))
+            || IsFree(at + new System.Numerics.Vector3(0, 0, step)) || IsFree(at - new System.Numerics.Vector3(0, 0, step));
+
+        bool IsFree(System.Numerics.Vector3 place) => cover.IsOpen(place) && !cover.IsRoom(map, place);
     }
 
     /// <summary>0 to 1, in soft patches of about two meters.</summary>
