@@ -423,7 +423,7 @@ def bench(plan, x0, z0, x1, z1, y, high=1.1, tint=HONEY, snowy=True, cushions=No
 def boulder(plan, x0, z0, x1, z1, y, high, turn=0.4):
     """Rock with snow on its top. It stands in the way, so it fills its place."""
     plan.hidden((x0, y, z0), (x1, y + high, z1), "rim")
-    rock((x0 + x1) / 2, y - 0.12, (z0 + z1) / 2, ((x1 - x0) * 0.56, high + 0.12, (z1 - z0) * 0.56), turn)
+    rock((x0 + x1) / 2, y - 0.12, (z0 + z1) / 2, ((x1 - x0) * 0.52, high + 0.12, (z1 - z0) * 0.52), turn)
 
 
 def rock(x, y, z, size, turn, tint=(206, 206, 210)):

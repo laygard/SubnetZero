@@ -326,6 +326,7 @@ Ziegel (`brick`) brechen entlang der Fugen: eine Reihe ist 7 cm hoch, ein Ziegel
 | `snow` | Für eine Map im Winter: Dort schneit es, statt zu regnen, bei `storm` als Schneesturm ohne Blitze, und der Wind ist zu hören. Die Zahl sagt, wie viele Flocken auch bei `dry` fallen, von 0.05 (einzelne) bis 1. 0 (Standard) ist eine Map mit Regen |
 | `hasWeather` | `false` für einen Ort ohne Himmel. Dort regnet es auch dann nicht, wenn der Host es will |
 | `lamps` | Bis zu 64 Lampen für Innenräume: `{ "position": [4, 2.6, 7], "color": "#ffe2b8", "energy": 1, "range": 7 }`. Sie leuchten durch Wände, `range` (1 bis 20) sollte also kurz dahinter enden |
+| `fires` | Bis zu 8 Feuer, die immer brennen, etwa im Kamin: `{ "position": [4, 2.5, 7], "radius": 0.3 }`. Sie knistern, tun aber niemandem weh. Ihr Licht kommt aus einem Eintrag in `lamps` an derselben Stelle |
 | `indoors` | `true` für eine Map, die fast ganz in einem Gebäude liegt. Dann gibt es auch bei hoher Grafik kein zurückgeworfenes Sonnenlicht, das drinnen nur dunkler macht, und alle sehen gleich viel |
 | `isNight` | `true` für eine Map, die von sich aus bei Nacht spielt |
 | `night` | Aussehen bei Nacht, siehe unten |

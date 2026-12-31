@@ -217,6 +217,12 @@ public sealed partial class WorldView : Node3D
         }
 
         SetLampShadows(m_Graphics[GraphicsParts.Shadows]);
+        foreach (MapFire fire in map.Light.Fires)
+        {
+            FirePatch flames = FirePatch.OfMap(fire.Radius, assets.Sound("base:assets/sounds/fire.wav"));
+            flames.Position = new Vector3(fire.Position[0], fire.Position[1], fire.Position[2]);
+            m_Map.AddChild(flames);
+        }
 
         yield return LoadStep.Next;
         foreach (MapBox box in map.Boxes)

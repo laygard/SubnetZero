@@ -65,7 +65,8 @@ public static class CoreTests
         Check.Near(evening.SunHeight, 12, 0.001f, "height of the sun");
         Check.Near(evening.Ambient, new MapLight().Ambient, 0.001f, "what is missing stays normal");
         Check.That(With(""", "light": { "lamps": [{ "position": [1, 2, 3], "energy": 0.8 }] }""").Light.Lamps is [{ Energy: 0.8f }], "a lamp");
-        foreach (string wrong in new[] { "\"haze\": 50", "\"ambient\": 0", "\"sunColor\": \"red\"", "\"sunColor\": null", "\"lamps\": [{ \"position\": [1, 2] }]", "\"lamps\": [{ \"position\": [1, 2, 3], \"range\": 90 }]" })
+        Check.That(With(""", "light": { "fires": [{ "position": [1, 2, 3] }] }""").Light.Fires is [{ Radius: 0.3f }], "a fire");
+        foreach (string wrong in new[] { "\"haze\": 50", "\"ambient\": 0", "\"sunColor\": \"red\"", "\"sunColor\": null", "\"lamps\": [{ \"position\": [1, 2] }]", "\"fires\": [{ \"position\": [1, 2, 3], \"radius\": 9 }]", "\"lamps\": [{ \"position\": [1, 2, 3], \"range\": 90 }]" })
         {
             bool refused = false;
             try

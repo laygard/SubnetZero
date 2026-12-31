@@ -19,6 +19,16 @@ public sealed record MapLamp
     public float Range { get; init; } = 7;
 }
 
+/// <summary>A fire that burns all the time, in a fireplace or a barrel. It hurts nobody, and it needs a lamp for its light.</summary>
+public sealed record MapFire
+{
+    /// <summary>x, y and z in metres, where the flames begin.</summary>
+    public IReadOnlyList<float> Position { get; init; } = [];
+
+    /// <summary>In metres, the flames are about four times as high.</summary>
+    public float Radius { get; init; } = 0.3f;
+}
+
 /// <summary>
 /// Weather and time of day of a map. Everything is optional.
 /// The limits keep a map from becoming so dark, bright or foggy that nobody can be seen.
@@ -26,6 +36,7 @@ public sealed record MapLamp
 public sealed record MapLight
 {
     public const int MaxLamps = 64;
+    public const int MaxFires = 8;
 
     private static readonly JsonSerializerOptions m_Options = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, RespectNullableAnnotations = true };
 
@@ -68,6 +79,7 @@ public sealed record MapLight
     public float Snow { get; init; }
 
     public IReadOnlyList<MapLamp> Lamps { get; init; } = [];
+    public IReadOnlyList<MapFire> Fires { get; init; } = [];
 
     /// <summary>
     /// True for a map that lies almost completely inside of a building. Bounced light is then left out at every quality:
@@ -116,6 +128,11 @@ public sealed record MapLight
             {
                 return $"'{name}' must be a color such as #ffcc88";
             }
+        }
+
+        if (Fires.Count > MaxFires || Fires.Any(fire => fire.Position.Count != 3 || !fire.Position.All(float.IsFinite) || !(fire.Radius is >= 0.1f and <= 1)))
+        {
+            return $"'fires' can be up to {MaxFires}, each with a 'position' of three numbers and a 'radius' between 0.1 and 1";
         }
 
         return FindProblem(Lamps) ?? (Night?.FindProblem() is string problem ? $"night: {problem}" : null);

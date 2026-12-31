@@ -1,0 +1,9 @@
+{
+  "id": "base:generator",
+  "nameKey": "prop.generator",
+  "model": "assets/props/generator.glb",
+  "size": [0.81, 0.58, 0.56],
+  "health": 120,
+  "material": "metal",
+  "kilos": 42
+}

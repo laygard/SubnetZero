@@ -133,6 +133,8 @@ def hotel():
     shell(plan, x0, z0 + 0.4, x0 + 0.4, z1 - 0.4, 2, 9, [(-1.4, 1, 0, 2.4), (5, 6.8, 0.95, 2.1)], {"-x": WALLS, "+x": ROOM}, closed=[(-8.8, -6.4, 3.9, 5.4), (-4.6, -2.2, 3.9, 5.4), (1.8, 4.2, 3.9, 5.4), (5.8, 8.2, 3.9, 5.4)], snow=False)
     shell(plan, x1 - 0.4, z0 + 0.4, x1, z1 - 0.4, 2, 9, [(-3.6, -1.4, 0, 2.4), (-7.4, -5.4, 3.75, 5)], {"+x": WALLS, "-x": inside}, closed=[(-10.6, -8.6, 3.75, 5), (1.2, 3.6, 3.9, 5.4), (5.0, 7.4, 3.9, 5.4)], snow=False)
     ceiling(x0 + 0.4, z0 + 0.4, x1 - 0.4, z1 - 0.4, 8.8, "x")
+    # Somebody who jumps on the railing of the gallery reaches this beam
+    plan.hidden((-19.6, 8.5, -8.3), (-9.4, 8.8, -7.9), "canopy")
     ridge = snow_roof(x0, z0, x1, z1, 9.0, "z", 0.36, 1.0, 0.4)
     chimney(-20.7, -3.8, 10, ridge + 0.6)
     deck(-19.6, z0 + 0.4, x1 - 0.4, -8, TOP, "z")
@@ -167,7 +169,8 @@ def fireplace(x0, z0, x1, z1):
             way = np.array((math.sin(turn) * 0.3, 0.02 * k, math.cos(turn) * 0.3))
             place = np.array((x, 2.55 + 0.1 * (k == 2), middle + dz * 0.5))
             mesh.rod(place - way, place + way, 0.06, BARE, (70, 52, 42), 7)
-        mesh.box((x - 0.22, 2.46, middle - 0.36), (x + 0.22, 2.5, middle + 0.36), "lamp", (255, 128, 44), 0)
+        # The flames above it are in "fires" of the light of the map
+        mesh.box((x - 0.24, 2.46, middle - 0.42), (x + 0.24, 2.49, middle + 0.42), BARE, (34, 28, 26), 0)
         front = x1 - 0.05 if s > 0 else x0 + 0.05
         for z in np.linspace(z0 + 0.38, z1 - 0.38, 7):
             mesh.rod((front, 2.45, z), (front, 2.75, z), 0.012, METAL, DARK, 5, False)

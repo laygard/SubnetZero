@@ -1,0 +1,10 @@
+{
+  "id": "base:chalkboard",
+  "nameKey": "prop.chalkboard",
+  "model": "assets/props/chalkboard.glb",
+  "size": [0.7, 1.15, 0.58],
+  "health": 30,
+  "material": "wood",
+  "floats": 0.55,
+  "kilos": 7
+}

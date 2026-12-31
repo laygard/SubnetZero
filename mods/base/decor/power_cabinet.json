@@ -1,0 +1,9 @@
+{
+  "id": "base:power_cabinet",
+  "nameKey": "prop.power_cabinet",
+  "model": "assets/props/power_cabinet.glb",
+  "size": [0.92, 1.12, 0.43],
+  "health": 160,
+  "material": "metal",
+  "kilos": 85
+}

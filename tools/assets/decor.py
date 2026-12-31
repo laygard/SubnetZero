@@ -172,6 +172,7 @@ RUBBISH = group(("trash_bin", 0, 0.38, 0, 0), ("carton", 0.65, 0.3, 0, -15), ("b
 WINTER = [group(("barrel", -0.35, 0.36, 0, 0), ("pail_wood", 0.3, 0.3, 0, 20), ("spade", 0.7, 0.2, 0, 0)), group(("crate_small", -0.3, 0.32, 0, 0), ("lantern_wood", -0.3, 0.32, 0.45, 20), ("sack", 0.35, 0.34, 0, 0)),
           group(("milk_can", -0.3, 0.3, 0, 0), ("milk_can", 0.1, 0.28, 0, 40), ("basket", 0.7, 0.34, 0, 0)), group(("sack", -0.35, 0.34, 0, 0), ("sack", 0.25, 0.36, 0, 40), ("spade", 0.75, 0.2, 0, 0))]
 SKI_CAFE = group(("table_small", 0, 0.8, 0, 0), ("chair_painted", -0.75, 0.75, 0, -85), ("chair_painted", 0.75, 0.8, 0, 95), ("mug", 0.1, 0.75, 0.55, 0), ("mug", -0.12, 0.85, 0.55, 30))
+PICNIC = group(("picnic_table", 0, 1.35, 0, 0), ("mug", 0.2, 1.1, 0.74, 20), ("mug", -0.25, 1.7, 0.74, 80), ("bottle", 0.05, 1.5, 0.74, 0))
 
 # For every map: (x0, z0, x1, z1, lowest, highest) and the groups that fit there. The first area that holds a place counts.
 AREAS = {
@@ -211,8 +212,8 @@ AREAS = {
     ],
     "skigebiet": [
         ((-26, -12, -6, 10, 1, 6), [STORE]), ((-2, -8, 8, 6, 1, 3), [TOOLS]), ((13, -22.4, 34.4, 10, 1, 3), [group(("bucket", 0, 0.3, 0, 0))]),
-        ((-40, -34, 40, -22, 4, 5.5), [*WINTER, SKI_CAFE, STACK, RUBBISH, gas]), ((-40, -22, 40, 10, 1, 3), [*WINTER, storage, RUBBISH, TOOLS, barrels, STACK]),
-        ((-40, 10, 40, 34, -1, 0.2), [SKI_CAFE, *WINTER, RUBBISH, storage, STACK]), ((-40, -34, 40, 34, -1, 6), SMALL),
+        ((-40, -34, 40, -22, 4, 5.5), [PICNIC, *WINTER, SKI_CAFE, PICNIC, STACK, RUBBISH, gas]), ((-40, -22, 40, 10, 1, 3), [*WINTER, storage, RUBBISH, TOOLS, barrels, STACK]),
+        ((-40, 10, 40, 34, -1, 0.2), [PICNIC, SKI_CAFE, *WINTER, RUBBISH, storage, STACK]), ((-40, -34, 40, 34, -1, 6), SMALL),
     ],
     "freight_yard": [
         ((12.4, -20, 18.6, 0.6, -1, 0.1), [desk_at_wall, lockers(3), group(("water_cooler", 0, 0.25, 0, 0), ("waste_bin", 0.5, 0.25, 0, 0)), desk_at_wall, STACK]), ((-6, -3, 2, 5, 2, 3), [group(("stool", 0, 0.4, 0, 0), ("mug", 0, 0.4, 0.6, 0)), STACK]),

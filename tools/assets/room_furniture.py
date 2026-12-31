@@ -965,11 +965,22 @@ def hotel_hall():
     set_table(room, -23.0, y + 0.4, -3.8, EAST, ("tea_set", 0.05, 0.02, 8), ("mug", -0.33, 0.1, 40))
     room.put("chair_gothic", (-24.4, y, -3.4), EAST - 8)
     room.put("chair_gothic", (-24.05, y, -4.75), EAST + 14)
-    room.put("chair_gothic", (-23.0, y, -5.6), SOUTH + 6)
-    room.put("low_table", (-18.4, y, -5.6), 4)
-    set_table(room, -18.4, y + 0.4, -5.6, NORTH, ("wine_red", 0.1, 0.05, 0), ("goblet", -0.15, 0.08, 0), ("goblet", 0.3, -0.12, 70))
-    room.put("chair_painted", (-17.4, y, -5.5), WEST + 10)
-    room.put("chair_painted", (-18.5, y, -6.6), SOUTH - 9)
+    room.put("armchair", (-22.9, y, -5.75), SOUTH + 8)
+    room.put("low_table", (-18.4, y, -5.6), 90)
+    set_table(room, -18.4, y + 0.4, -5.6, EAST, ("wine_red", 0.1, 0.05, 0), ("goblet", -0.15, 0.08, 0), ("goblet", 0.3, -0.12, 70))
+    room.put("sofa_leather", (-17.0, y, -5.6), WEST + 2)
+    room.put("armchair", (-18.6, y, -7.1), SOUTH - 12)
+    # Two more places to sit, one on each side of the open middle
+    room.fix("carpet_teal/floor", (-12.1, y + 0.02, 0.6), 88, 1.1)
+    room.put("sofa_old", (-13.1, y, 0.6), EAST + 1)
+    room.put("low_table", (-11.9, y, 0.6), 92)
+    set_table(room, -11.9, y + 0.4, 0.6, EAST, ("books_pile", -0.3, 0, 14), ("tea_set", 0.18, 0.02, 0))
+    room.put("plant_tall", (-13.1, y, -1.2), 0)
+    room.fix("carpet_blue/floor", (-21.7, y + 0.02, 1.7), 86, 1.0)
+    room.put("sofa_old", (-20.4, y, 1.6), WEST - 1)
+    room.put("low_table", (-21.7, y, 1.6), 90)
+    set_table(room, -21.7, y + 0.4, 1.6, EAST, ("mug", 0.2, 0.05, 40), ("books_pile", -0.2, 0, 80))
+    room.put("armchair", (-23.0, y, 2.2), EAST - 14)
     # Wood for the night
     room.put("basket", (-19.3, y, -4.6), 0)
     room.put("pail_wood", (-19.4, y, -3.1), 30)
@@ -990,6 +1001,10 @@ def hotel_hall():
     room.put("chest_wood", (-16.5, y, 5.0), 82)
     room.put("chest_wood", (-16.5, y + 0.349, 5.0), 88)
     room.put("carton", (-16.55, y, 5.85), 12)
+    room.put("suitcase", (-14.75, y, 3.95), 8)
+    room.put("suitcase", (-13.7, y, 3.8), -24)
+    room.put("suitcase", (-16.6, y, 4.05), 80)
+    room.put("chalkboard", (-19.0, y, 5.2), 160)
     # Breakfast tables in the south west
     for x, z, turn in ((-24.0, 6.6, 0), (-20.3, 7.6, 90), (-23.2, 8.7, 0)):
         room.put("table_wood", (x, y, z), turn)
@@ -1017,7 +1032,8 @@ def hotel_hall():
         room.put("table_small", (-7.0, up, z), turn)
         set_table(room, -7.0, up + 0.55, z, WEST, ("books_pile", 0.08, 0, 20), ("mug", -0.2, 0.05, 0))
     room.put("bookcase", (-15.6, up, -11.3), SOUTH)
-    room.put("chair_painted", (-14.2, up, -11.2), 172)
+    room.put("armchair", (-14.2, up, -11.0), 172)
+    room.put("sofa_leather", (-9.4, up, -11.1), SOUTH)
     room.put("bookcase", (-11.5, up, -11.3), SOUTH)
     room.put("plant_tall", (-6.95, up, -11.1), 0)
     room.fix("carpet_blue/floor", (-14.2, up + 0.02, -9.7), 90, 1.0)
@@ -1026,7 +1042,7 @@ def hotel_hall():
     # Iron chandeliers in the hall, lanterns below the gallery and at the walls
     for x, z, turn in ((-15.4, -4.6, 20), (-15.4, 2.4, 50), (-22.6, 4.6, 5)):
         room.fix("chandelier_iron", (x, 6.8, z), turn, 1.75)
-        room.light((x, 6.5, z), 10, 2.6)
+        room.light((x, 6.5, z), 12, 3.4)
     for x, z in ((-14.6, -9.9), (-8.0, -6.6)):
         room.fix("lamp_hanging", (x, 3.42, z), 0, 0.85)
         room.light((x, 3.3, z), 6, 1.6)

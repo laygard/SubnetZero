@@ -154,7 +154,7 @@ public static class Effects
     };
 }
 
-/// <summary>Burning ground of a fire grenade.</summary>
+/// <summary>Burning ground of a fire grenade, or a fire that belongs to a map.</summary>
 public sealed partial class FirePatch : Node3D
 {
     private const float FadeSeconds = 0.8f;
@@ -164,6 +164,7 @@ public sealed partial class FirePatch : Node3D
     private readonly (Vector3 Place, float Size, float Phase, float Speed)[] m_Tongues;
     private readonly OmniLight3D m_Light;
     private readonly AudioStreamPlayer3D? m_Sound;
+    private float m_Loudness = -4;
     private float m_Left;
     private float m_Age;
 
@@ -195,11 +196,33 @@ public sealed partial class FirePatch : Node3D
         AddChild(m_Light);
         if (sound is not null)
         {
-            m_Sound = new AudioStreamPlayer3D { Stream = sound, MaxDistance = 25, UnitSize = 4, VolumeDb = -4 };
+            m_Sound = new AudioStreamPlayer3D { Stream = sound, MaxDistance = 25, UnitSize = 4, VolumeDb = -40 };
             AddChild(m_Sound);
             m_Sound.Finished += () => m_Sound.Play();
             m_Sound.Ready += () => m_Sound.Play();
         }
+    }
+
+    /// <summary>A fire that never goes out. The lamp of the map gives its light, so that it also reaches the walls.</summary>
+    public static FirePatch OfMap(float radius, AudioStream? sound)
+    {
+        var fire = new FirePatch(radius, float.PositiveInfinity, sound);
+        fire.m_Light.Visible = false;
+        fire.m_Age = 1;
+        for (int i = 0; i < fire.m_Tongues.Length; i++)
+        {
+            // Close together, so they are high for their place
+            fire.m_Tongues[i].Size *= 1.7f;
+            fire.m_Tongues[i].Phase = i / (float)fire.m_Tongues.Length;
+        }
+
+        if (fire.m_Sound is not null)
+        {
+            fire.m_Sound.MaxDistance = 12;
+            fire.m_Loudness = -14;
+        }
+
+        return fire;
     }
 
     public float Radius { get; }
@@ -218,7 +241,7 @@ public sealed partial class FirePatch : Node3D
         m_Light.LightEnergy = share * (2.4f + (0.5f * MathF.Sin(m_Age * 17)) + (0.4f * MathF.Sin(m_Age * 29)));
         if (m_Sound is not null)
         {
-            m_Sound.VolumeDb = -4 - ((1 - share) * 40);
+            m_Sound.VolumeDb = m_Loudness - ((1 - share) * 40);
         }
 
         if (IsOver)
