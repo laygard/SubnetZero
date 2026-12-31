@@ -1,4 +1,5 @@
 using Godot;
+using SubnetZero.Core;
 
 namespace SubnetZero.Game;
 
@@ -16,7 +17,17 @@ public sealed partial class WorldView
 
     private void UpdateLensRays()
     {
-        bool isOn = m_RayShares.Z > 0 && m_SightGlass.IsDrawn;
+        // Long before anybody aims, so that nobody waits for it then.
+        if (m_LensRays is null && m_RayShares.Z > 0 && m_Graphics[GraphicsParts.Scopes] > 0)
+        {
+            m_LensRays = new RayLight(m_Rays);
+            if (m_LensRays.Prepare())
+            {
+                m_SightGlass.SetEffects([m_LensRays, m_LensRays.Memory]);
+            }
+        }
+
+        bool isOn = m_RayShares.Z > 0 && m_LensRays is not null && m_SightGlass.IsDrawn;
         if (!isOn)
         {
             if (m_LensRays is not null)
@@ -28,16 +39,7 @@ public sealed partial class WorldView
             return;
         }
 
-        if (m_LensRays is null)
-        {
-            m_LensRays = new RayLight(m_Rays);
-            if (m_LensRays.Prepare())
-            {
-                m_SightGlass.SetEffects([m_LensRays, m_LensRays.Memory]);
-            }
-        }
-
-        if (!m_LensRays.Prepare())
+        if (!m_LensRays!.Prepare())
         {
             return;
         }
