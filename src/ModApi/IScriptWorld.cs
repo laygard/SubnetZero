@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using SubnetZero.Core;
 
@@ -209,6 +211,37 @@ public sealed record BracketDescription(IReadOnlyList<BracketPlayer> Players, IR
     public const int MostPlayers = 128;
     public const int MostDuels = MostPlayers - 1;
     public const int MostWins = 15;
+
+    /// <summary>How far everybody has come, by id: 1 for the winner, 2 for the other one of the final, 3 for both who lost right before it, then 5 and so on.</summary>
+    public IReadOnlyDictionary<ushort, int> Places()
+    {
+        // The last round of everybody, and one more for who has won that one as well.
+        var reached = new int[Players.Count];
+        void Reach(byte player, int round)
+        {
+            if (player > 0 && player <= reached.Length)
+            {
+                reached[player - 1] = Math.Max(reached[player - 1], round);
+            }
+        }
+
+        foreach (BracketDuel duel in Duels)
+        {
+            Reach(duel.First, duel.Round + (duel.Winner == 1 ? 1 : 0));
+            Reach(duel.Second, duel.Round + (duel.Winner == 2 ? 1 : 0));
+        }
+
+        var places = new Dictionary<ushort, int>();
+        for (int i = 0; i < reached.Length; i++)
+        {
+            if (Players[i].Id != 0)
+            {
+                places[Players[i].Id] = 1 + reached.Count(other => other > reached[i]);
+            }
+        }
+
+        return places;
+    }
 }
 
 /// <param name="Id">0 if the player has left.</param>
