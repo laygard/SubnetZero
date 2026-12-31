@@ -123,15 +123,18 @@ def hide_backs(material):
 
 
 def furnish(folder, name):
-    """Puts the loose decoration of a map into the picture."""
+    """Puts the loose decoration and the fixed details of a map into the picture."""
     with open(os.path.join(folder, "maps", f"{name}.json"), encoding="utf-8") as file:
-        pieces = json.load(file).get("decor", [])
+        data = json.load(file)
+    pieces = [(f"assets/props/{piece['type'].split(':')[1]}.glb", "", piece) for piece in data.get("decor", [])]
+    pieces += [(piece["model"], piece.get("part", ""), piece) for piece in data.get("details", [])]
     kinds = {}
-    for piece in pieces:
-        kind = piece["type"].split(":")[1]
+    for kind, part, piece in pieces:
+        if not os.path.exists(os.path.join(folder, kind)):
+            continue
         if kind not in kinds:
             before = set(bpy.data.objects)
-            bpy.ops.import_scene.gltf(filepath=os.path.abspath(os.path.join(folder, "assets", "props", f"{kind}.glb")))
+            bpy.ops.import_scene.gltf(filepath=os.path.abspath(os.path.join(folder, kind)))
             kinds[kind] = [item for item in bpy.data.objects if item not in before and item.type == "MESH"]
             for item in kinds[kind]:
                 item.data.transform(item.matrix_world)
@@ -139,7 +142,10 @@ def furnish(folder, name):
                 item.matrix_world.identity()
         x, y, z = piece["position"]
         for item in kinds[kind]:
+            if part and item.name.split(".")[0] != part:
+                continue
             copy = bpy.data.objects.new(kind, item.data)
+            copy.scale = [piece.get("scale", 1)] * 3
             copy.location, copy.rotation_euler = (x, -z, y), (0, 0, math.radians(piece.get("yaw", 0)))
             bpy.context.scene.collection.objects.link(copy)
 
@@ -151,7 +157,7 @@ def lamps(folder, name):
     for number, lamp in enumerate(places):
         x, y, z = lamp["position"]
         light = bpy.data.objects.new(f"lamp {number}", bpy.data.lights.new(f"lamp {number}", "POINT"))
-        light.location, light.data.energy, light.data.color, light.data.shadow_soft_size = (x, -z, y), 60, (1, 0.82, 0.58), 0.12
+        light.location, light.data.energy, light.data.color, light.data.shadow_soft_size = (x, -z, y), 60 * lamp.get("energy", 1), [(int(lamp.get("color", "#ffdcae")[i:i + 2], 16) / 255) ** 2.2 for i in (1, 3, 5)], 0.12
         bpy.context.scene.collection.objects.link(light)
 
 

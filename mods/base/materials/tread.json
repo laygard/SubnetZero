@@ -1,0 +1,8 @@
+{
+  "id": "base:tread",
+  "surface": "metal",
+  "albedo": "assets/textures/tread_albedo.jpg",
+  "normal": "assets/textures/tread_normal.jpg",
+  "orm": "assets/textures/tread_orm.jpg",
+  "meters": 1.2
+}

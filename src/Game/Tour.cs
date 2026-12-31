@@ -91,6 +91,21 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
         [
             ("lockers", new(5.5f, 1.65f, -5.5f), new(0, 1.4f, -12)),
         ],
+        ["uboot"] =
+        [
+            ("hall", new(-15.2f, 4.85f, 3.4f), new(-27, 4.6f, -1.5f)),
+            ("hall-below", new(-1.2f, 1.65f, 1.4f), new(-20, 3.2f, -0.6f)),
+            ("control", new(16.9f, 4.85f, -1.8f), new(6, 4.3f, 1.4f)),
+            ("reactor", new(6.4f, 1.65f, 6.4f), new(18, 1.7f, -1)),
+            ("torpedoes", new(-36.4f, 1.65f, 5.6f), new(-45, 1.7f, -1)),
+            ("turbines", new(25, 4.85f, -5.6f), new(33, 1.2f, 6)),
+            ("mess", new(-18.6f, 4.85f, -10.6f), new(-28, 4.0f, -11)),
+            ("pool", new(-5, 4.85f, 9.2f), new(-16, 3.6f, 11.6f)),
+            ("bunks", new(-16.2f, 1.65f, 10.6f), new(-26, 1.2f, 10.6f)),
+            ("captain", new(10.8f, 8.05f, -1.4f), new(3, 7, -6)),
+            ("tower", new(21.4f, 11.25f, -1.6f), new(10, 10.4f, 0)),
+            ("engine", new(44, 4.85f, 5.6f), new(35, 4.3f, -2)),
+        ],
         ["freight_yard"] =
         [
             ("overview", new(33, 28, 46), new(-3, 0, -2)),
