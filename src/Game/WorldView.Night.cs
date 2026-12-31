@@ -105,6 +105,7 @@ public sealed partial class WorldView
         m_Environment.AdjustmentContrast = 1;
         m_Environment.SsaoIntensity = NightCorners;
         m_Environment.FogLightColor = haze;
+        m_Environment.FogAerialPerspective = 0;
         m_Environment.FogDensity = 0.0016f * night.Haze;
         // Only high quality has it. It must not swallow anybody in the distance.
         m_Environment.VolumetricFogDensity = 0.003f * night.Haze;

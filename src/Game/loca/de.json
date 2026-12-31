@@ -824,7 +824,7 @@
   "graphics.aim_blur": "Unschärfe beim Zielen: {0}",
   "graphics.aim_blur_help": "Beim Zielen über Kimme und Korn wird der hintere Teil der eigenen Waffe unscharf, wie bei einem echten Auge. Das Ziel und das Visier bleiben immer scharf.",
   "graphics.motion_blur": "Bewegungsunschärfe: {0}",
-  "graphics.motion_blur_help": "Die Umgebung verwischt leicht, wenn du dich schnell umsiehst. Die eigene Waffe und alles, was du mit dem Blick verfolgst, bleiben scharf. Ohne FSR 2.2 kostet das mehr Leistung.",
+  "graphics.motion_blur_help": "Die Umgebung verwischt leicht, wenn du dich schnell umsiehst. Die eigene Waffe bleibt scharf, mit FSR 2.2 auch alles, was du mit dem Blick verfolgst.",
   "graphics.textures": "Texturen: {0}",
   "graphics.textures_help": "Auflösung der Bilder auf Wänden, Böden und Gegenständen. Weniger hilft, wenn der Grafikkarte der Speicher ausgeht. Gilt ab dem nächsten Beitreten.",
   "graphics.filter": "Texturfilter: {0}",

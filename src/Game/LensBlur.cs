@@ -172,9 +172,16 @@ public sealed partial class LensBlur : CompositorEffect
         }
 
         m_Device = RenderingServer.GetRenderingDevice();
+        if (m_Device is null)
+        {
+            // Without a picture, as on a server for tests
+            m_Failed = true;
+            return false;
+        }
+
         using var source = new RDShaderSource { SourceCompute = Code };
-        using RDShaderSpirV? code = m_Device?.ShaderCompileSpirVFromSource(source);
-        if (m_Device is null || code is null || code.CompileErrorCompute.Length > 0)
+        using RDShaderSpirV? code = m_Device.ShaderCompileSpirVFromSource(source);
+        if (code is null || code.CompileErrorCompute.Length > 0)
         {
             GD.PushError($"The blur of the lens does not work here: {code?.CompileErrorCompute}");
             m_Device = null;

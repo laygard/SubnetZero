@@ -471,6 +471,8 @@ public sealed partial class WorldView : Node3D
 
         m_Environment!.AmbientLightSkyContribution = DaySkyShare;
         m_Environment.AdjustmentContrast = DayContrast;
+        // What is far away takes on the color of the sky behind it. The same on all levels, because it changes how well one sees.
+        m_Environment.FogAerialPerspective = 0.4f;
         m_Sun.RotationDegrees = new Vector3(-light.SunHeight, light.SunYaw, 0);
         m_Sun.LightColor = Read(light.SunColor);
         m_Sun.LightEnergy = light.SunEnergy * SunStrength;

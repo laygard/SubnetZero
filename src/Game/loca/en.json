@@ -824,7 +824,7 @@
   "graphics.aim_blur": "Blur while aiming: {0}",
   "graphics.aim_blur_help": "When you aim over the sights, the back of your own weapon is out of focus, as with a real eye. The target and the sights always stay sharp.",
   "graphics.motion_blur": "Motion blur: {0}",
-  "graphics.motion_blur_help": "The surroundings smear slightly when you look around quickly. Your own weapon and whatever you follow with your eyes stay sharp. Without FSR 2.2 it costs more performance.",
+  "graphics.motion_blur_help": "The surroundings smear a little when you look around quickly. Your own weapon stays sharp, and with FSR 2.2 so does everything you follow with your eyes.",
   "graphics.textures": "Textures: {0}",
   "graphics.textures_help": "Resolution of the pictures on walls, grounds and things. Less helps if the graphics card runs out of memory. Applies when you join the next game.",
   "graphics.filter": "Texture filter: {0}",
