@@ -60,3 +60,11 @@ Woher du das Spiel bekommst, steht in der [Anleitung zu Phase 1](TEST-PHASE-1.md
 | 27 | Zu zweit: einer steht hinter der Wolke, der andere schaut hin, erst auf „Niedrig“, dann auf „Ultra“ | Auf beiden Stufen verdeckt die Wolke gleich viel |
 | 28 | Mit „Alles auf Maximum“ und FSR direkt vor der Wolke stehen und auf die Bildrate achten | Sie sinkt nur wenig |
 | 29 | Eine Splittergranate in die Sonne und eine in den Schatten werfen | Der Rauch der Explosion ist dunkelgrau und nicht schwarz, im Schatten dunkler als in der Sonne |
+
+## Erster Start
+
+| Nr. | Schritt | Erwartet |
+|:---:|---|---|
+| 30 | Das Spiel nach der Installation zum allerersten Mal starten und ein Spiel erstellen | Der Ladebildschirm sagt, dass die Grafikkarte vorbereitet wird, und bewegt sich weiter. Er steht nie länger als etwa zwei Sekunden still |
+| 31 | Während dieses ersten Ladens abbrechen oder das Fenster schließen | Das Spiel reagiert sofort |
+| 32 | Danach noch einmal starten | Das Laden geht so schnell wie gewohnt, ohne den Hinweis |
