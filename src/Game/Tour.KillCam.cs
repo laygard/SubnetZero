@@ -32,6 +32,11 @@ internal sealed partial class Tour
             player.Frozen = true;
             player.SetEffect("tour", new EffectDescription(600, EffectValues.None) { Taken = 0 });
         })));
+        // Right at the beginning, when what belongs to the own life has just gone.
+        Step(0, () => main.Session!.Client.NextKillClip = Aimed("base:rifle_scoped"));
+        Step(0, () => m_WaitUntil = () => main.Session!.KillCam is not null);
+        Step(0, () => screenshot("begin"));
+        Step(0, () => m_WaitUntil = () => main.Session!.KillCam is null);
         foreach (string weapon in new[] { "base:rifle_scoped", "base:pistol_standard", "base:mg_light" })
         {
             Step(0, () => main.Session!.Client.NextKillClip = Aimed(weapon));
