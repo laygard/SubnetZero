@@ -108,6 +108,19 @@ public static class ModeSymbol
                 Ring(0, 0.12f, 0.42f);
                 Dot(0, 0.12f, 0.12f);
                 break;
+            case "base:duel":
+                // A small tree with its winner
+                foreach (int side in new[] { -1, 1 })
+                {
+                    Line((side * 1.1f, -0.75f), (side * 0.6f, -0.75f), (side * 0.6f, 0.15f), (side * 1.1f, 0.15f));
+                    Line((side * 0.6f, -0.3f), (0, -0.3f));
+                    Dot(side * 1.1f, -0.75f, 0.14f);
+                    Dot(side * 1.1f, 0.15f, 0.14f);
+                }
+
+                Line((0, -0.3f), (0, 0.45f));
+                Dot(0, 0.65f, 0.24f);
+                break;
             case "base:waves":
                 // A shield, and what comes towards it from both sides
                 Line((0, -0.9f), (0.55f, -0.65f), (0.55f, 0.1f), (0.35f, 0.55f), (0, 0.9f), (-0.35f, 0.55f), (-0.55f, 0.1f), (-0.55f, -0.65f), (0, -0.9f));

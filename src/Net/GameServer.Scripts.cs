@@ -249,6 +249,21 @@ public sealed partial class GameServer : IScriptWorld
         }
     }
 
+    private BracketDescription? m_Bracket;
+
+    public void SetBracket(BracketDescription? bracket)
+    {
+        // Scripts may call it all the time, only changes are worth a message.
+        if (bracket is null ? m_Bracket is null : m_Bracket is not null && bracket.Open == m_Bracket.Open
+            && bracket.Players.SequenceEqual(m_Bracket.Players) && bracket.Duels.SequenceEqual(m_Bracket.Duels))
+        {
+            return;
+        }
+
+        m_Bracket = bracket;
+        SendToAll(new BracketMessage(bracket ?? new BracketDescription([], [], false)));
+    }
+
     /// <summary>Where things float at the moment, for tests that run faster than a client.</summary>
     internal IReadOnlyList<Vector3> HoveringPlaces => m_Entities.Values.Where(entity => entity.Description.Hovers).Select(entity => entity.Position).ToList();
 
@@ -645,6 +660,11 @@ public sealed partial class GameServer : IScriptWorld
         foreach (MarkerMessage marker in m_Markers.Values)
         {
             SendTo(session, marker);
+        }
+
+        if (m_Bracket is not null)
+        {
+            SendTo(session, new BracketMessage(m_Bracket));
         }
 
         foreach (Session other in m_Sessions.Values.Where(other => other.Shown != Cosmetics.Default))

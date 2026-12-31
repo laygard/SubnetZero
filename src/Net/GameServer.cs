@@ -1209,7 +1209,11 @@ public sealed partial class GameServer : IDisposable
             }
         }
 
-        float IScriptPlayer.Yaw => State.Yaw;
+        float IScriptPlayer.Yaw
+        {
+            get => State.Yaw;
+            set => State.Yaw = SpawnYaw = value;
+        }
 
         float IScriptPlayer.Pitch => State.Pitch;
 

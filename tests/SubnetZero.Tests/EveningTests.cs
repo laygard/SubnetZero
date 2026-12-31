@@ -119,6 +119,45 @@ internal static class EveningTests
         Check.That(ben.Client.Match is { Phase: MatchPhase.Result, SecondsLeft: > 10 } && !match.Server.ShowsEveningAfterMatch, "the next match waits, and only this once");
     }
 
+    /// <summary>A tournament ends by its own script, with several duels, a ring that hurts and a tree on the screen before.</summary>
+    [Test]
+    public static void ATournamentIsOneMatchAndTheAwardsComeAfterItsWinner()
+    {
+        var rules = new Dictionary<string, double> { ["duel_signup"] = 3, ["duel_pause"] = 3, ["duel_ready"] = 1, ["duel_wins"] = 1, ["duel_final_wins"] = 1 };
+        using var match = new TestMatch(TestMatch.Defaults with { ModeId = "base:duel", Bots = 0, Rules = rules, ResultSeconds = 1, EveningSeconds = 15 });
+        IScriptWorld world = match.Server;
+        TestPlayer[] players = [match.Join("Anna", key: 1), match.Join("Ben", key: 2), match.Join("Caro", key: 3)];
+        IScriptPlayer anna = world.Players.Single(player => player.Name == "Anna");
+        match.RunUntil(() => world.Phase == "duel_tree", 12, "the tree");
+        Check.That(match.Server.ShowEvening(afterMatch: true), "ordered during the tournament");
+        // Anna wins all of hers. The duel between the others is lost to nobody, as if by the ring. That is no fall.
+        for (int duel = 0; duel < 2; duel++)
+        {
+            match.RunUntil(() => world.Phase == "duel", 20, "a duel");
+            IScriptPlayer loser = world.Players.Last(player => player.Alive && player != anna);
+            loser.Hurt(5000, anna.Alive ? anna : null);
+            match.RunUntil(() => world.Phase == "duel_over", 2, "it is decided");
+            Check.That(match.Server.Evening.Matches == 0, "a duel is no match");
+        }
+
+        var messages = new List<ServerMessage>();
+        match.RunUntil(() =>
+        {
+            while (players[2].Client.TryGetMessage(out ServerMessage? message))
+            {
+                messages.Add(message!);
+            }
+
+            return messages.OfType<EveningAwardsMessage>().Any();
+        }, 25, "the awards arrive");
+        EveningMessage table = messages.OfType<EveningMessage>().Single();
+        Check.That(table is { Matches: 1, Rows.Count: 3 } && table.Rows[0] is { Name: "Anna", Wins: 1, Matches: 1, Deaths: 0 } && table.Rows.Skip(1).All(row => row is { Wins: 0, Matches: 1, Deaths: 1 }), string.Join("; ", table.Rows));
+        Check.That(messages.OfType<EveningAwardsMessage>().Single().Awards[^1] is { Kind: AwardKind.Champion, Name: "Anna" }, "the winner of the tournament is the champion");
+        Check.That(match.Server.Evening.Count(true).Values.All(tally => tally[Deed.Falls] == 0 && tally[Deed.Drownings] == 0), "nobody has fallen");
+        match.Run(2);
+        Check.That(players[2].Client.Match is { Phase: MatchPhase.Result, SecondsLeft: > 8 }, "the next tournament waits");
+    }
+
     [Test]
     public static void BotsAndOtherModesDoNotEndTheEvening()
     {

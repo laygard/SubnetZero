@@ -12,7 +12,7 @@
 
 Terrorists against a counter-terror unit: every round you buy weapons, make a plan with your team and go in. And when nobody wants to plan any more, there are the party modes. All on your own network, without an account and without the internet.
 
-> **Early prototype.** You can host, find each other on the LAN and play all ten modes. Maps, characters and weapons are still being refined.
+> **Early prototype.** You can host, find each other on the LAN and play all eleven modes. Maps, characters and weapons are still being refined.
 
 ## Playing in three steps
 
@@ -22,7 +22,7 @@ Terrorists against a counter-terror unit: every round you buy weapons, make a pl
 
 The game is not signed, so Windows warns at the first start: **More info**, then **Run anyway**. No server in the list? Everybody has to be in the same network, not in a guest Wi-Fi. More in the [player guide](docs/SPIELANLEITUNG.md) (German).
 
-## Ten modes
+## Eleven modes
 
 | | |
 |---|---|
@@ -33,6 +33,7 @@ The game is not signed, so Windows warns at the first start: **More info**, then
 | **Capture the Flag** | Steal the flag and get it home in one piece. With bots. |
 | **Infection** | Whoever is hit joins the zombies. The last survivor wins. With bots, best with many players. |
 | **Together against bots** | Hold one place together while every wave gets harder. From 1 player, great for two. |
+| **1 vs 1** | A tournament of short duels in a ring, everybody else watches. From 2 players, with bots. |
 | **TTT** | Who is the traitor? From 3 players, without bots. |
 | **Prop Hunt** | Hide as a waste bin, a chair or a potted plant. From 2 players, without bots. |
 

@@ -51,6 +51,12 @@ public sealed partial class HudMatch : HudPart
         bool result = match.Phase == MatchPhase.Result;
         // Even a number that never changes would make players think about it.
         bool open = !mode.Secret && !result;
+        if (open && client.Bracket is BracketDescription bracket)
+        {
+            ShowDuel(bracket, client, low);
+            return;
+        }
+
         int own = client.Roster.FirstOrDefault(entry => entry.PlayerId == client.Session.PlayerId).Kills;
         int best = client.Roster.Select(entry => (int)entry.Kills).DefaultIfEmpty().Max();
         string time = match.SecondsLeft > 0 ? $"{match.SecondsLeft / 60}:{match.SecondsLeft % 60:00}" : "-:--";
@@ -61,6 +67,22 @@ public sealed partial class HudMatch : HudPart
         m_SecondName.Text = open ? Loca.Text(!m_Teams ? "hud.best" : mode.TeamNames.Count == 2 ? mode.TeamNames[1] : "team.red") : "";
         m_Goal.Text = result ? Loca.Text("result.next", match.SecondsLeft) : open && match.Goal > 0 ? Loca.Text("game.goal", match.Goal) : "";
         m_Living = result ? null : LivingPlayers.Count(mode, client.Roster, client.GetRemotePlayers(), client.Session.PlayerId, client.Alive);
+        m_FirstName.Visible = m_SecondName.Visible = m_Goal.Visible = !low;
+        Redraw((m_Living, m_Teams, m_Low));
+    }
+
+    /// <summary>In a tournament only the two who fight count. In between there is nothing to show but the time.</summary>
+    private void ShowDuel(BracketDescription bracket, GameClient client, bool low)
+    {
+        var live = HudBracket.Live(bracket, client.Roster);
+        MatchState match = client.Match;
+        Set(m_Time, match.SecondsLeft > 0 ? $"{match.SecondsLeft / 60}:{match.SecondsLeft % 60:00}" : "-:--", match.SecondsLeft is > 0 and <= HurrySeconds && live is not null ? HudTheme.Low : HudTheme.Text);
+        Set(m_First, live is null ? "" : $"{live.Value.Duel.FirstWins}", HudTheme.TeamColor(1));
+        Set(m_Second, live is null ? "" : $"{live.Value.Duel.SecondWins}", HudTheme.TeamColor(2));
+        m_FirstName.Text = live?.First ?? "";
+        m_SecondName.Text = live?.Second ?? "";
+        m_Goal.Text = "";
+        m_Living = null;
         m_FirstName.Visible = m_SecondName.Visible = m_Goal.Visible = !low;
         Redraw((m_Living, m_Teams, m_Low));
     }

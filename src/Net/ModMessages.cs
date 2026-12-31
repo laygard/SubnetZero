@@ -4,6 +4,7 @@ using System.Linq;
 using System.Numerics;
 using System.Text;
 using SubnetZero.Core;
+using SubnetZero.ModApi;
 
 namespace SubnetZero.Net;
 
@@ -51,6 +52,9 @@ public sealed record MarkerMessage(string Id, Vector3 Position, float Radius, st
 }
 
 public sealed record MarkerRemovedMessage(string Id) : ServerMessage;
+
+/// <summary>The tree of a tournament, see <see cref="ModApi.BracketDescription"/>. Without duels there is none.</summary>
+public sealed record BracketMessage(BracketDescription Bracket) : ServerMessage;
 
 public sealed record CosmeticsMessage(ushort PlayerId, Cosmetics Cosmetics) : ServerMessage;
 
@@ -301,6 +305,9 @@ internal static class ModMessageFormat
             case MarkerMessage marker:
                 writer.Byte(26).Text(marker.Id).Vector(marker.Position).Float(marker.Radius).Text(marker.Color).Text(Short(marker.Label)).Text(Short(marker.Status)).UShort(marker.Player);
                 break;
+            case BracketMessage tree:
+                BracketFormat.Write(writer.Byte(72), tree.Bracket);
+                break;
             case MarkerRemovedMessage removed:
                 writer.Byte(27).Text(removed.Id);
                 break;
@@ -459,6 +466,9 @@ internal static class ModMessageFormat
             case 26:
                 message = new MarkerMessage(
                     reader.Text(), reader.Vector(), reader.Float(), TextRules.Clean(reader.Text(), 9), TextRules.Clean(reader.Text(), MaxText), TextRules.Clean(reader.Text(), MaxText)) { Player = reader.UShort() };
+                break;
+            case 72:
+                message = new BracketMessage(BracketFormat.Read(ref reader));
                 break;
             case 27:
                 message = new MarkerRemovedMessage(reader.Text());
