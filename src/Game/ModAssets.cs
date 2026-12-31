@@ -391,7 +391,12 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
                 }
                 else if (reference.Contains("/fittings.", StringComparison.Ordinal) || reference.Contains("/wall_things.", StringComparison.Ordinal))
                 {
-                    LimitSight(mesh);
+                    LimitSight(mesh, 60);
+                }
+                else if (reference.Contains("/plants/", StringComparison.Ordinal))
+                {
+                    // Nobody should see grass appear on an open place.
+                    LimitSight(mesh, 110);
                 }
             }
 
@@ -401,10 +406,9 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
         return model?.Duplicate() as Node3D;
     }
 
-    /// <summary>What hangs on walls is not drawn from where it would only be a few pixels, and flat things cast no shadow.</summary>
-    private static void LimitSight(MeshInstance3D mesh)
+    /// <summary>Small things on walls and on the ground are not drawn from where it would only be a few pixels, and flat things cast no shadow.</summary>
+    private static void LimitSight(MeshInstance3D mesh, float sightPerMeter)
     {
-        const float sightPerMeter = 60;
         Vector3 size = mesh.GetAabb().Size;
         mesh.VisibilityRangeEnd = Math.Clamp(size.Length() * sightPerMeter, 15, 120);
         if (size.Z < 0.08f)

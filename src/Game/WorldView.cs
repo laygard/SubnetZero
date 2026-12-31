@@ -303,6 +303,7 @@ public sealed partial class WorldView : Node3D
         }
 
         const int detailsPerStep = 40;
+        m_OnBreaches.Clear();
         for (int i = 0; i < map.Details.Count; i++)
         {
             // The same at every quality, a plant must not hide anybody for some players only.
@@ -311,6 +312,7 @@ public sealed partial class WorldView : Node3D
                 m_Map.AddChild(detail);
                 m_Swinging.Add(detail, map.Details[i]);
                 things.Take(i, detail);
+                TakeFromWall(map, map.Details[i], detail);
                 LetLightOut(detail);
                 if (m_RoomLamps.Any(lamp => lamp.Position.DistanceTo(detail.Position) < lamp.OmniRange + 2))
                 {

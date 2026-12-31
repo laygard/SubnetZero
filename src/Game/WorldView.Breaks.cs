@@ -18,6 +18,23 @@ public sealed partial class WorldView
 
     private WallBreaks? m_Breaks;
 
+    /// <summary>Skirtings and ducts on walls that can be blown up, with the number of the wall.</summary>
+    private readonly List<(int Breach, Node3D Node)> m_OnBreaches = [];
+
+    /// <summary>What sits on a piece of wall goes with it.</summary>
+    private void TakeFromWall(GameMap map, MapDetail detail, Node3D node)
+    {
+        for (int i = 0; i < map.Breaches.Count; i++)
+        {
+            Core.Aabb wall = map.Breaches[i].Bounds;
+            System.Numerics.Vector3 reach = new(0.08f), place = detail.Position;
+            if (detail.Model.Contains("/fittings.", System.StringComparison.Ordinal) && System.Numerics.Vector3.Min(place, wall.Min - reach) == wall.Min - reach && System.Numerics.Vector3.Max(place, wall.Max + reach) == wall.Max + reach)
+            {
+                m_OnBreaches.Add((i, node));
+            }
+        }
+    }
+
     /// <summary>Three takes of a hole, and at the end the one where the wall only gets cracks.</summary>
     private static string[] BreakSounds(string wall) => [.. new[] { "1", "2", "3", "crack" }.Select(take => $"base:assets/sounds/wall_{wall}_{take}.ogg")];
 
@@ -50,6 +67,14 @@ public sealed partial class WorldView
         m_Impacts.UseState(map);
         foreach (int index in m_Breaks.Show(map.Stages))
         {
+            foreach ((int breach, Node3D node) in m_OnBreaches)
+            {
+                if (breach == index && IsInstanceValid(node))
+                {
+                    node.Visible = index >= map.Stages.Count || (BreachStage)map.Stages[index] != BreachStage.Open;
+                }
+            }
+
             if (index < map.Stages.Count && map.Stages[index] != 0)
             {
                 // What was on the wall must not stay in the air.
