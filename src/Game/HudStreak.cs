@@ -19,7 +19,7 @@ public sealed partial class HudStreak : HudPart
     public HudStreak()
     {
         // Above the crosshair and below everything that the mode shows at the top.
-        Place(LayoutPreset.CenterTop, new Vector2(-m_PartSize.X / 2, 268), m_PartSize);
+        Place(LayoutPreset.CenterTop, new Vector2(-m_PartSize.X / 2, 288), m_PartSize);
         PivotOffset = m_PartSize / 2;
         m_Text = AddText(LetterSize, m_PartSize.X / 2, 0, HorizontalAlignment.Center, Colors.White, outline: true);
     }

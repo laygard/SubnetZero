@@ -58,8 +58,16 @@ internal sealed partial class Tour
         Step(0.1, () => screenshot("leader"));
         OwnView();
         Step(0.2, () => screenshot("leader-own"));
+        // Either the first try is lost or everything is won, both have a text of their own.
+        WaitFor(client => client.Phase is "wave_lost" or "result");
+        Step(0.6, () => { });
+        Step(0.2, () => screenshot("over"));
         Step(0.1, () => m_WaitForPhase = "result");
         Step(0.5, () => { });
         Step(0.2, () => screenshot("end"));
+        // The reason of the result must be gone in the next match.
+        Step(0.1, () => m_WaitForPhase = "break");
+        Step(1, () => { });
+        Step(0.2, () => screenshot("next"));
     }
 }
