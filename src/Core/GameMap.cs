@@ -82,7 +82,7 @@ public sealed record MapLawn(string Picture, string Look, float Reach)
 public sealed record MapForest(string Look, IReadOnlyList<MapTree> Trees)
 {
     /// <summary>So many fit on a map.</summary>
-    public const int Most = 2000;
+    public const int Most = 6000;
 }
 
 /// <param name="Position">Where the trunk leaves the ground.</param>

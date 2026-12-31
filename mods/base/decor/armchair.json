@@ -1,0 +1,10 @@
+{
+  "id": "base:armchair",
+  "nameKey": "prop.armchair",
+  "model": "assets/props/armchair.glb",
+  "size": [0.8, 1.02, 0.74],
+  "health": 90,
+  "material": "wood",
+  "floats": 0.6,
+  "kilos": 22
+}

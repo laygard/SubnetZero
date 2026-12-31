@@ -1,7 +1,8 @@
 """Places the loose decoration on the maps of the base game and writes it into their files.
 
 Usage: python decor.py <folder mods/base> [map ...]
-Without names it does all maps.
+       python decor.py <folder mods/base> --more [map ...]
+Without names it does all maps. "--more" only adds the larger things of MORE to what is there, after furnish.py.
 Scenes such as a desk or a storage corner are described once and set up at a wall. Every piece is checked: it has to
 stand on something and must not touch walls, other pieces, starting points or the middle of a target area.
 The result is the same every time.
@@ -216,6 +217,28 @@ AREAS = {
     ],
 }
 
+PICNIC = group(("picnic_table", 0, 1.5, 0, 0), ("football", 1.4, 0.8, 0, 0))
+GARDEN = group(("planter_wood", 0, 0.42, 0, 0), ("watering_can", 0.75, 0.35, 0, 40), ("compost", -0.85, 0.28, 0, 6))
+PLANTER = group(("planter_wood", 0, 0.42, 0, 0), ("watering_can", -0.7, 0.35, 0, -60))
+MENU = group(("chalkboard", 0, 0.5, 0, 0))
+SEATS = group(("chair_plastic", -0.4, 0.45, 0, 12), ("chair_plastic", 0.42, 0.5, 0, -14))
+POWER = group(("generator", 0, 0.42, 0, 0))
+LUGGAGE = group(("suitcase", -0.1, 0.25, 0, 0), ("suitcase", 0.68, 0.28, 0, 14))
+KICK = group(("football", 0, 0.5, 0, 40))
+COMPOST = group(("compost", -0.38, 0.3, 0, 0), ("compost", 0.4, 0.32, 0, -8))
+MORE_KINDS = {"picnic_table", "planter_wood", "watering_can", "compost", "chalkboard", "chair_plastic", "generator", "suitcase", "football"}
+# Larger things, set up last where there is still much room: (group, how many, area as above)
+EVERYWHERE = (-60, -60, 60, 60, -3, 9)
+MORE = {
+    "borgo": [(GARDEN, 2, EVERYWHERE), (PLANTER, 3, EVERYWHERE), (MENU, 3, EVERYWHERE), (LUGGAGE, 1, EVERYWHERE), (KICK, 2, EVERYWHERE)],
+    "fischerdorf": [(GARDEN, 1, EVERYWHERE), (PLANTER, 2, EVERYWHERE), (MENU, 2, EVERYWHERE), (SEATS, 2, EVERYWHERE), (KICK, 2, EVERYWHERE)],
+    "freibad": [(PICNIC, 3, (-20, 10, 20, 29, -1, 1)), (SEATS, 4, EVERYWHERE), (MENU, 1, (3, 6, 20, 17, -1, 0.1)), (KICK, 3, EVERYWHERE), (GARDEN, 1, EVERYWHERE)],
+    "karawanserei": [(SEATS, 3, EVERYWHERE), (POWER, 2, EVERYWHERE), (LUGGAGE, 2, EVERYWHERE), (KICK, 2, EVERYWHERE)],
+    "wadi": [(SEATS, 3, EVERYWHERE), (POWER, 2, EVERYWHERE), (PLANTER, 1, EVERYWHERE), (KICK, 2, EVERYWHERE)],
+    "freight_yard": [(LUGGAGE, 3, (21, -20, 35, 20, 0.5, 2)), (POWER, 3, EVERYWHERE), (PICNIC, 1, (-14, -20, 12, 26, -1, 1)), (SEATS, 2, EVERYWHERE), (COMPOST, 2, EVERYWHERE)],
+    "pegelturm": [(POWER, 3, EVERYWHERE), (SEATS, 1, (-18, -18, 18, 18, 24, 26))],
+}
+
 
 class Placer:
     def __init__(self, data, kinds, seed):
@@ -405,6 +428,55 @@ def outside(folder, name, kinds):
     return path, placer
 
 
+def more(folder, name, kinds):
+    """Adds the things of MORE. What it has added before goes first, everything else stays as it is."""
+    from furnish import clear_of
+    from room_furniture import ROOMS
+    path = os.path.join(folder, "maps", f"{name}.json")
+    with open(path, encoding="utf-8") as file:
+        text = file.read()
+    data = json.loads(text)
+    rooms = [room.area for room in ROOMS.get(name, [])]
+
+    def in_room(position):
+        return any(all(a - 0.01 <= p <= b + 0.01 for a, p, b in zip(low, position, high)) for low, high in rooms)
+
+    kept = [thing for thing in data["decor"] if thing["type"].removeprefix("base:") not in MORE_KINDS or in_room(thing["position"])]
+    placer = Placer(data, kinds, name)
+    placer.rng = random.Random(name + " more")
+    placer.pieces = [(thing["type"].removeprefix("base:"), tuple(thing["position"]), thing.get("yaw", 0)) for thing in kept]
+    free = [clear_of(breach) for breach in data.get("breaches", [])]
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "decor_places", f"{name}.json"), encoding="utf-8") as file:
+        places = [place for place in json.load(file)["places"] if not in_room(place["position"])]
+    placer.rng.shuffle(places)
+    for build, wanted, (x0, z0, x1, z1, lowest, highest) in MORE[name]:
+        made = []
+        # A table for picnics stands in the open, all other places are at walls.
+        open_ground = [{"position": [x, 0, z]} for x in range(x0 + 1, x1, 3) for z in range(z0 + 1, z1, 3)] if build is PICNIC else []
+        placer.rng.shuffle(open_ground)
+        for place in open_ground or places:
+            x, y, z = place["position"]
+            if len(made) == wanted:
+                break
+            if not (x0 <= x <= x1 and z0 <= z <= z1 and lowest <= y <= highest) or any(math.hypot(x - a, z - b) < 7 for a, b in made):
+                continue
+            count = len(placer.pieces)
+            placer.spot(place, [build])
+            new = placer.pieces[count:]
+            bounds = [placer.bounds(*thing) for thing in new]
+            blocked = any(all(low[i] < b[i] and high[i] > a[i] for i in range(3)) for low, high in bounds for a, b in free)
+            if not new or new[0][0] != build.__name__ or blocked:
+                del placer.pieces[count:]
+                continue
+            made.append((x, z))
+        print(f"{name}: {build.__name__} {len(made)} of {wanted}")
+    lines = [json.dumps(thing) for thing in kept] + [json.dumps({"type": f"base:{kind}", "position": list(position), "yaw": turn}) for kind, position, turn in placer.pieces[len(kept):]]
+    text = re.sub(r',\n  "decor": \[.*?\n  \]', lambda _: ',\n  "decor": [\n    ' + ",\n    ".join(lines) + "\n  ]", text, flags=re.DOTALL)
+    json.loads(text)
+    with open(path, "w", encoding="utf-8", newline="\n") as file:
+        file.write(text)
+
+
 def main():
     folder = sys.argv[1]
     kinds = {}
@@ -412,6 +484,10 @@ def main():
         with open(os.path.join(folder, "decor", name), encoding="utf-8") as file:
             kind = json.load(file)
             kinds[kind["id"]] = kind
+    if sys.argv[2:3] == ["--more"]:
+        for name in sys.argv[3:] or MORE:
+            more(folder, name, kinds)
+        return
     plans = {
         # The arena looks the same from all four sides.
         "arena": ([(build, *turned, facing + 90 * quarter) for quarter in range(4) for build, x, z, facing in ARENA_QUARTER for turned in [[(x, z), (z, -x), (-x, -z), (-z, x)][quarter]]], 0.35),
