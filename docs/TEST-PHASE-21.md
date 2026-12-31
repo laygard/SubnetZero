@@ -16,3 +16,27 @@ Woher du das Spiel bekommst, steht in der [Anleitung zu Phase 1](TEST-PHASE-1.md
 | 8 | Zu zweit spielen und die umgekippten Sachen vergleichen, dann einen dritten Rechner beitreten lassen | Alles liegt bei allen gleich |
 | 9 | Eine neue Runde abwarten | Alles steht wieder an seinem Platz und ist heil |
 | 10 | Dasselbe in Prop Hunt | Nichts bewegt sich, und kein Reifen wird platt |
+
+## Licht und Unschärfe
+
+Alles steht unter **Optionen → Grafik**. Auf „Hoch“ und „Ultra“ ist es von allein an.
+
+| Nr. | Schritt | Erwartet |
+|:---:|---|---|
+| 11 | Auf dem Güterhof in Packhalle, Büro und Pausenraum gehen, dabei „Weiches Licht in Räumen“ auf „Aus“ und wieder zurück stellen | Mit Raumlicht sind Schatten unter Regalen und Kisten weich, und der Boden unter den Röhren ist heller als die Decke. Der Raum ist insgesamt nicht dunkler |
+| 12 | Von einem Raum in den nächsten laufen, auf dem Kraftwerk und dem Pegelturm | Das Licht wechselt langsam, nichts blinkt oder springt |
+| 13 | Am Tag in einen Raum mit Fenstern gehen, „Lampen und Fenster“ gewählt | An den Fenstern ist es etwas heller, in der Farbe des Himmels. Nachts nicht |
+| 14 | Mit einem Gewehr zielen | Was dicht vor dem Auge liegt, ist unscharf. Visier, Fadenkreuz und alles dahinter bleiben scharf |
+| 15 | Mit „Bewegungsunschärfe“ auf „Stark“ schnell drehen, dann stehen bleiben | Die Umgebung verwischt nur beim Drehen, die eigene Waffe nie |
+| 16 | Sterben und die Kill-Cam ansehen, danach wieder einsteigen | Beim Wechsel der Kamera verwischt nichts |
+| 17 | Mit FSR 2.2 auf „Ultra“ die Schattenkanten draußen ansehen, still und in Bewegung | Sie sind weich und flimmern nicht |
+
+## Wände, Möbel und Umgebung
+
+| Nr. | Schritt | Erwartet |
+|:---:|---|---|
+| 18 | Auf drei Maps je eine neue Sprengstelle öffnen und durchgehen | Das Loch ist frei, an seinem Rand hängt nichts in der Luft, auch keine Rohre oder Leisten |
+| 19 | Dieselbe Stelle in Prop Hunt suchen | Es gibt sie dort nicht |
+| 20 | Durch die Räume von Güterhof, Kraftwerk und Borgo gehen | Möbel und Heizkörper stehen richtig, nichts steckt in der Wand, nichts versperrt den Weg |
+| 21 | Auf dem Freibad und dem Fischerdorf auf die Hügel schauen, auf „Hoch“ und „Ultra“ | Wälder, Hecken und Wiesen stehen auf dem Boden, und die Bildrate bleibt wie in 0.18.0 |
+| 22 | Ein Turnier zu Ende spielen | Die Tabelle steht in der Reihenfolge des Turnierbaums |

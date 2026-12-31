@@ -174,6 +174,7 @@ public sealed partial class WorldView : Node3D
     /// <summary>Whoever leaves while the map still loads: what <see cref="Build"/> has not hung up yet belongs to nobody. The engine must not close over it, that crashed.</summary>
     public override void _ExitTree()
     {
+        m_Lens.Release();
         foreach (Node node in (Node[])[m_Map, m_Film, m_WaterTint, m_HandLight, m_Sun, m_Fill, m_ViewSun])
         {
             if (node.GetParent() is null)
@@ -216,6 +217,7 @@ public sealed partial class WorldView : Node3D
             m_RoomLampPlaces.Add(new System.Numerics.Vector3(lamp.Position[0], lamp.Position[1], lamp.Position[2]));
         }
 
+        AddSoftLights(map, model.Lamps);
         SetLampShadows(m_Graphics[GraphicsParts.Shadows]);
 
         yield return LoadStep.Next;
@@ -456,7 +458,7 @@ public sealed partial class WorldView : Node3D
             VolumetricFogSkyAffect = 0,
         };
         SetGraphics(graphics);
-        AddChild(new WorldEnvironment { Environment = m_Environment });
+        AddChild(new WorldEnvironment { Environment = m_Environment, Compositor = new Compositor { CompositorEffects = [m_Lens] } });
         AddChild(m_Sun);
         AddChild(m_Fill);
         // The Compatibility renderer would let both suns shine on everything.
@@ -486,15 +488,14 @@ public sealed partial class WorldView : Node3D
 
         m_Environment!.AmbientLightSkyContribution = DaySkyShare;
         m_Environment.AdjustmentContrast = DayContrast;
+        // What is far away takes on the color of the sky behind it. The same on all levels, because it changes how well one sees.
+        m_Environment.FogAerialPerspective = 0.4f;
         m_Sun.RotationDegrees = new Vector3(-light.SunHeight, light.SunYaw, 0);
         m_Sun.LightColor = Read(light.SunColor);
         m_Sun.LightEnergy = light.SunEnergy * SunStrength;
         (m_ViewSun.Rotation, m_ViewSun.LightColor) = (m_Sun.Rotation, m_Sun.LightColor);
         HoleSurface.SetSun(m_Sun.Basis.Z);
-        // A closed sky makes soft shadows. An angle would do that better, but looking for it twice in every point costs more than all of the rain.
-        bool closed = HasSoftSun;
-        m_Sun.LightAngularDistance = closed ? 0 : 0.3f + (light.Clouds * 0.5f);
-        m_Sun.ShadowBlur = closed ? CloudBlur : SunBlur;
+        SetSunSoftness();
         Color haze = Read(light.HazeColor);
         Texture2D? photo = light.Sky is null ? null : m_Assets!.Picture(light.Sky);
         m_Environment.Sky = photo is null ? CloudySky.Create(Read(light.ZenithColor), Read(light.HorizonColor), light.Clouds, gloom: m_Weather switch { Weather.Rain => 0.58f, Weather.Storm => 0.2f, _ => 1 }) : PhotoSky.Create(photo, light.SunYaw, light.SunHeight, haze, light.SkyLight);
@@ -535,6 +536,7 @@ public sealed partial class WorldView : Node3D
         // The blur is noise, which stays visible as a pattern of dots.
         m_Sun.ShadowContactShadowsBlur = 0;
         SetFineness(graphics);
+        PrepareLens(graphics);
         if (GetViewport() is Viewport viewport)
         {
             SetResolution(viewport, graphics);
@@ -597,16 +599,38 @@ public sealed partial class WorldView : Node3D
         RenderingServer.EnvironmentSetVolumetricFogVolumeSize(haze ? 128 : 64, haze ? 96 : 64);
     }
 
+    /// <summary>How far the engine looks around for each quality of shadows. More samples also mean a wider blur there.</summary>
+    private static readonly float[] m_FilterRadius = [1, 1.5f, 2, 2, 3, 4];
+
+    /// <summary>Makes up for the narrower blur of fewer samples.</summary>
+    private float m_SunFilterScale = 1;
+
+    /// <summary>
+    /// A closed sky makes soft shadows. An angle would do that better, but looking for it twice in every point costs more than all of the rain.
+    /// With an angle the engine does not care for the radius of the filter.
+    /// </summary>
+    private void SetSunSoftness()
+    {
+        bool closed = HasSoftSun;
+        m_Sun.LightAngularDistance = closed ? 0 : m_IsNight ? 0.9f : 0.3f + (LightOfNow.Clouds * 0.5f);
+        m_Sun.ShadowBlur = closed ? CloudBlur * m_SunFilterScale : SunBlur;
+    }
+
     /// <summary>
     /// No visible changes while walking: the shadows reach over the whole map, each stage fades into the next one,
     /// and what is left at the end fades away slowly.
     /// </summary>
     private void SetShadows(int sharpness, int reach)
     {
-        RenderingServer.DirectionalSoftShadowFilterSetQuality(sharpness switch
-        {
-            0 => RenderingServer.ShadowQuality.SoftVeryLow, 1 => RenderingServer.ShadowQuality.SoftMedium, 2 => RenderingServer.ShadowQuality.SoftHigh, _ => RenderingServer.ShadowQuality.SoftUltra,
-        });
+        int usual = sharpness switch { 0 => 1, 1 => 3, 2 => 4, _ => 5 };
+        // FSR 2 looks at many pictures in a row, and the samples are other ones in each of them. A few are as smooth there as many are here.
+        int filter = AutoTest.Argument("--sun-filter") is string number ? int.Parse(number, System.Globalization.CultureInfo.InvariantCulture)
+            : HasEverything && m_Graphics.SmoothsItself ? Mathf.Min(usual, 3) : usual;
+        RenderingServer.DirectionalSoftShadowFilterSetQuality((RenderingServer.ShadowQuality)filter);
+        // For the soft shadows of lamps, which most people see through FSR 2 as well
+        RenderingServer.PositionalSoftShadowFilterSetQuality(sharpness < 2 || m_Graphics.SmoothsItself ? RenderingServer.ShadowQuality.SoftLow : RenderingServer.ShadowQuality.SoftMedium);
+        m_SunFilterScale = m_FilterRadius[usual] / m_FilterRadius[filter];
+        SetSunSoftness();
         m_Sun.DirectionalShadowMaxDistance = reach switch { 0 => 70, 1 => 120, _ => 160 };
         m_Sun.DirectionalShadowMode = sharpness == 0 ? DirectionalLight3D.ShadowMode.Parallel2Splits : DirectionalLight3D.ShadowMode.Parallel4Splits;
         // The first stages end at about 9, 24 and 58 m, so that near shadows are as sharp as before. With only two stages the first one takes more.
@@ -1385,6 +1409,8 @@ public sealed partial class WorldView : Node3D
         m_Swinging.Step((float)delta);
         UpdateViewLight((float)delta);
         UpdateLampShadows((float)delta);
+        UpdateWindows((float)delta);
+        UpdateLens((float)delta);
         UpdateFire((float)delta);
         UpdateRain((float)delta);
         KeepLeftovers();

@@ -2,19 +2,23 @@
 
 **Deutsch**
 
-- **Neuer Modus 1 gegen 1 mit Turnierbaum**: Kurze Duelle in einem Ring auf der Map, beide mit derselben Waffe. Der Ring wird kleiner, wer gewinnt, kommt im Turnierbaum weiter. Alle anderen schauen durch die Augen der beiden zu
-- **Auszeichnungen des Abends**: Am Ende zeigt der Host allen lustige Titel, zum Beispiel für die meisten Treffer gegen sich selbst oder den weitesten Weg, und zuletzt den Champion. Gezählt wird über alle Matches, auch wenn Map oder Modus wechseln. Zu finden unter „Spiel verwalten“
-- **Freibad**: Der Stoff der Liegestühle ist nicht mehr schwarz
-- **Laden**: Der Ladebalken läuft beim ersten Start gleichmäßig durch und zeigt immer Prozent
-- **Menü**: Die Auswahl der Modi zeigt alle 13 auf einen Blick
+- **Große Sachen fliegen weg**: Kisten, Autos, Sonnenschirme und Bauzäune kippen um oder rutschen weg, wenn daneben etwas explodiert. Danach geben sie dort Deckung, wo sie liegen. In Prop Hunt bleibt alles stehen
+- **Autos**: Sie bekommen Dellen, Ruß und platte Reifen
+- **Mehr Wände zum Sprengen**: 41 neue Stellen auf zehn Maps
+- **Weicheres Licht in Räumen**: Lampen und Fenster werfen weiche Schatten
+- **Unschärfe**: Beim Zielen ist unscharf, was dicht vor dem Auge liegt, und bei schnellen Drehungen verwischt die Umgebung. Beides lässt sich unter „Optionen“ und „Grafik“ einzeln abschalten
+- **Schönere Maps**: Heizkörper, Rohre, Kabel und Leisten an den Wänden, neue Möbel wie Sofas und Öfen, dazu Wälder, Hecken und unebene Wiesen auf den Hügeln um sechs Maps. In der Ferne liegt weniger grauer Dunst
+- **Turnier**: Die Tabelle am Ende ist danach sortiert, wie weit jeder gekommen ist
 
 **English**
 
-- **New mode one on one with a tournament tree**: short duels in a ring on the map, both with the same weapon. The ring gets smaller, and the winner moves on in the tree. Everybody else watches through the eyes of the two
-- **Awards of the evening**: at the end the host shows everybody funny titles, for example for hitting yourself most often or for the longest way, and the champion last. All matches count, even when the map or the mode changes. Look under "Manage the game"
-- **Freibad**: the cloth of the beach chairs is no longer black
-- **Loading**: on the first start the bar moves evenly and always shows percent
-- **Menu**: the choice of modes shows all 13 at a glance
+- **Large things fly away**: crates, cars, parasols and fences tip over or slide when something explodes next to them. Afterwards they give cover where they lie. In Prop Hunt everything stays in place
+- **Cars**: they get dents, soot and flat tires
+- **More walls to blow up**: 41 new places on ten maps
+- **Softer light in rooms**: lamps and windows cast soft shadows
+- **Blur**: while aiming, what is close to the eye is blurred, and the surroundings blur when you turn quickly. Both can be turned off under "Options" and "Graphics"
+- **Nicer maps**: radiators, pipes, cables and skirtings on the walls, new furniture such as sofas and stoves, and woods, hedges and uneven meadows on the hills around six maps. There is less grey haze in the distance
+- **Tournament**: the table at the end is sorted by how far everybody came
 
 ## Download
 

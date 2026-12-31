@@ -14,6 +14,8 @@ namespace SubnetZero.Game;
 /// godot --fixed-fps 60 -- --fire folder --place map,x,y,z,yaw [--weapons id,id] [--blasts 8.5,5,0] [--burning 3.4] [--smokes 3.6 [--measure 1]] [--quality 0-3] [--size 960,540] [--parts glow=0]
 /// [--stay 1] [--calm 3] [--weather 1|2] [--flash 3] [--moments 9,36] [--views "from x,y,z,to x,y,z,explosion x,y,z,radius,frames…;…"], a single number instead of an explosion: so many bullet holes
 /// [--map-views overview,street]: places, or how many of them, from <see cref="Tour.MapViews"/>
+/// [--turning 3]: one picture of a view that turns by so many degrees each time
+/// [--compare soft_lamps=1/soft_lamps=2]: each of these places once more with other parts, without loading again
 /// [--hits upscaling=0/glow=0,reflections=0]: bullets, once for each group of changed parts
 /// </summary>
 public sealed partial class FireStage(ModContent content, string folder) : Node
@@ -125,6 +127,11 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
     private async void Run()
     {
         await Frames(5);
+        if (Value("--turning") is string degrees)
+        {
+            await ShowTurn(Numbers(degrees)[0]);
+        }
+
         foreach (string id in Value("--weapons")?.Split(',') ?? [])
         {
             await ShowWeapon(content.Weapons.All.First(weapon => weapon.Id == id));
@@ -195,8 +202,17 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
         {
             m_World.ClearField();
             m_Camera.LookAtFromPosition(from, to);
-            await Frames(2);
+            // Lamps near a new place come on slowly.
+            await Frames(75);
             await Draw($"{map}-{name}");
+            foreach (string parts in Value("--compare")?.Split('/') ?? [])
+            {
+                m_World.SetGraphics(Graphics(parts));
+                await Frames(75);
+                await Draw($"{map}-{name}-{parts.Replace(',', '-').Replace("=", "")}");
+            }
+
+            m_World.SetGraphics(Graphics(Value("--parts")));
         }
 
         foreach (float radius in Numbers(Value("--blasts")))
@@ -322,6 +338,23 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
         GD.Print(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"TIME {name}: {sum / pictures:0.0} ms"));
     }
 
+    /// <summary>One picture while the view turns, by so many degrees in every picture, and one that stands still.</summary>
+    private async Task ShowTurn(float degrees)
+    {
+        await Draw("still");
+        RenderingServer.RenderLoopEnabled = true;
+        for (int i = 0; i < 6; i++)
+        {
+            await Drawn(1);
+            m_Camera.RotateY(Mathf.DegToRad(degrees));
+        }
+
+        await Drawn(1);
+        m_View.GetTexture().GetImage().SaveJpg($"{folder}/turning.jpg", 0.92f);
+        m_Camera.RotateY(Mathf.DegToRad(-6 * degrees));
+        RenderingServer.RenderLoopEnabled = false;
+    }
+
     private async Task ShowWeapon(Weapon weapon)
     {
         string name = weapon.Id.Split(':')[1];
@@ -337,6 +370,7 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
             {
                 view.Update(new ViewFrame(state, weapon, 60, 0, Vector2.Zero, false), 1f / 60);
                 m_World.ShowBarrel(view.Muzzle, view.Heat, 1f / 60);
+                m_World.ShowAim(view.Aimed, view.SightDistance);
                 await Frames(1);
             }
         }

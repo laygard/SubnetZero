@@ -971,6 +971,7 @@ public sealed partial class GameSession : Node3D
         ShowOwnShield(state, hidden, delta);
         m_ViewModel.Update(new ViewFrame(state, m_Client.ActiveWeapon, m_Client.Session.TickRate, alpha, turned, hidden, m_Client.Session.Movement), delta);
         m_World.ShowBarrel(m_ViewModel.Muzzle, m_ViewModel.Heat, delta);
+        m_World.ShowAim(m_ViewModel.Aimed, m_ViewModel.SightDistance);
     }
 
     private Node3D? CreateArms(Cosmetics look, ushort playerId, byte team, out string? model)
