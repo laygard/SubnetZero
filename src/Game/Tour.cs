@@ -313,6 +313,8 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
     private bool m_AimAtOthers;
     private bool m_LookAtHill;
     private int m_Figure;
+    private double m_RayPatience = 150;
+    private int m_PicturesOfRays;
     private Godot.Camera3D? m_ObjectCamera;
     private string m_WaitForPhase = "";
     private Func<GameClient, bool>? m_WaitFor;
@@ -388,6 +390,20 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
         GameSession session = main.Session;
         session.InputOverride ??= Drive;
         if (!main.IsPlaying)
+        {
+            return false;
+        }
+
+        // Without a graphics card it takes many pictures until rays know the map and there is no noise left.
+        if (session.WaitsForRays)
+        {
+            m_PicturesOfRays = 0;
+            if ((m_RayPatience -= delta) > 0)
+            {
+                return false;
+            }
+        }
+        else if (m_PicturesOfRays++ < 16)
         {
             return false;
         }

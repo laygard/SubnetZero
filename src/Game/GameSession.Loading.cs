@@ -28,6 +28,9 @@ public sealed partial class GameSession
 
     /// <summary>Before those the map appears in so many parts.</summary>
     private const int RevealingPictures = 10;
+
+    /// <summary>So many seconds the loading screen waits for the rays at most. After that they come in during the match.</summary>
+    private const float RayPatience = 10;
     private const double WeightPerPicture = 500_000;
 
     /// <summary>A player who may only watch gets no place on the map.</summary>
@@ -314,6 +317,12 @@ public sealed partial class GameSession
         foreach (LoadStep step in m_World.Reveal(RevealingPictures, share => job.Finish(weightOfPipelines * share), () => job.Finish(WeightPerPicture)))
         {
             yield return step;
+        }
+
+        // Rays read the whole map first. That takes a moment, which nobody should notice in a match.
+        for (ulong start = Time.GetTicksMsec(); m_World.WantsRays && !m_World.KnowsRayMap && Time.GetTicksMsec() - start < RayPatience * 1000;)
+        {
+            yield return LoadStep.Wait;
         }
 
         m_World.WarmUp.RememberCard();

@@ -93,6 +93,14 @@ public sealed class RayScene
     /// <summary>Remembers the surfaces of a shape that was made just now, three corners for each triangle.</summary>
     public static void Keep(ArrayMesh made, List<(Vector3[] Places, Color[] Tints)> surfaces) => m_Made.AddOrUpdate(made, surfaces);
 
+    /// <summary>How much of the world never moves: walls, floors and ceilings.</summary>
+    public int StillTriangles { get; private set; }
+
+    /// <summary>Whether something should be here and nobody has ever told about it.</summary>
+    public bool Misses(MeshInstance3D node) =>
+        node.Mesh is Mesh mesh && (node.Layers & (WorldView.WorldLayer | WorldView.MovingLayer)) != 0 && node.CastShadow != GeometryInstance3D.ShadowCastingSetting.ShadowsOnly
+        && !m_KnownNodes.Contains(node.GetInstanceId()) && Enumerable.Range(0, mesh.GetSurfaceCount()).Any(i => IsSolid(node.GetActiveMaterial(i)));
+
     /// <summary>Everything of it that is seen and not known yet.</summary>
     /// <param name="moves">Whether it can move or disappear.</param>
     public void Take(IEnumerable<MeshInstance3D> nodes, Func<MeshInstance3D, bool> moves)
@@ -390,6 +398,7 @@ public sealed class RayScene
         }
         else
         {
+            StillTriangles += shape.Order.Length / 3;
             m_Instances.Add(Instance((tree, first), Transform3D.Identity, twoSided: true));
             m_IsChanged = true;
         }
