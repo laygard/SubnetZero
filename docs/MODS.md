@@ -70,7 +70,7 @@ Alle Werte stehen in den Dateien unter [`mods/base/weapons`](../mods/base/weapon
 
 **Bild im Kaufmenü:** ein weißer Umriss als `.png` mit demselben Namen neben dem Modell, Lauf nach rechts, mit durchsichtigen Lücken zwischen den Teilen. Ohne Bild fotografiert das Spiel das Modell selbst, das dauert beim ersten Öffnen einen Moment. `tools/assets/weapon_icons.py` erzeugt die Bilder und muss nach jeder Änderung am Modell noch einmal laufen.
 
-**Scharfe Bilder für die eigene Hand:** Neben `waffe.glb` dürfen `waffe_close_albedo.jpg`, `waffe_close_normal.jpg` und `waffe_close_orm.jpg` liegen, mit derselben Aufteilung wie die Bilder im Modell, aber größer. Das Spiel lädt sie ab mittlerer Grafik im Hintergrund nach, und nur für die Waffe, die man gerade selbst hält. Alle drei müssen vorhanden sein. Dasselbe gilt für die Arme einer Figur (`arme_close_albedo.jpg` und so weiter neben `arme.glb`).
+**Scharfe Bilder für die eigene Hand:** Neben `waffe.glb` dürfen `waffe_close_albedo.jpg`, `waffe_close_normal.jpg` und `waffe_close_orm.jpg` liegen, mit derselben Aufteilung wie die Bilder im Modell, aber größer: bis 4096 × 4096, Breite und Höhe durch 4 teilbar. Bilder über 2048 × 2048 packt das Spiel beim Laden selbst für die Grafikkarte, sie belegen dann je rund 22 MB; kann die Karte das nicht, werden sie auf 2048 verkleinert. Das Spiel lädt sie ab mittlerer Grafik im Hintergrund nach, und nur für die Waffe, die man gerade selbst hält. Alle drei müssen vorhanden sein. Dasselbe gilt für die Arme einer Figur (`arme_close_albedo.jpg` und so weiter neben `arme.glb`).
 
 **Modell** (`"model"`, `.glb`): Ursprung am Griff, Lauf entlang -Z, Y nach oben, Einheit Meter. Zwei leere Objekte dienen als Ankerpunkte:
 
@@ -613,7 +613,7 @@ Ausgewählt werden Figuren und Skins im Spiel über **Esc → Aussehen**.
 
 ## Bilder und Speicher
 
-Das Spiel kann Bilder nicht selbst für die Grafikkarte komprimieren, das kann nur der Godot-Editor. PNG und JPG belegen deshalb unkomprimiert Grafikspeicher: 1024 × 1024 etwa 5 MB, 2048 × 2048 etwa 21 MB.
+Bis auf die großen Bilder der eigenen Waffe (`…_close_…`) packt das Spiel Bilder nicht für die Grafikkarte. PNG und JPG belegen deshalb unkomprimiert Grafikspeicher: 1024 × 1024 etwa 5 MB, 2048 × 2048 etwa 21 MB.
 
 - Bis 1024 × 1024 sind PNG und JPG in Ordnung.
 - Für größere Bilder nimm **KTX2 mit Basis Universal** (zum Beispiel mit `toktx --t2 --encode uastc --genmipmap`). Das belegt nur ein Viertel davon.

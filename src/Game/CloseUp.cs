@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using SubnetZero.Core;
@@ -24,7 +23,13 @@ public sealed class CloseUp
     {
         // Older graphics cards cannot read packed pictures.
         bool packs = RenderingServer.HasOsFeature("bptc") && RenderingServer.HasOsFeature("rgtc");
-        m_Reading = BackgroundWork.Start(() => files.Select((file, index) => Read(file, index == 1, packs)).ToArray());
+        m_Reading = BackgroundWork.Start(() =>
+        {
+            var images = new Image?[files.Count];
+            // Packing takes about half a second for each of them.
+            Parallel.For(0, files.Count, index => images[index] = Read(files[index], index == 1, packs));
+            return images;
+        });
     }
 
     /// <summary>One step per frame, because each picture also has to travel to the graphics card. True as soon as all are there.</summary>
