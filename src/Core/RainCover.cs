@@ -18,7 +18,11 @@ public sealed class RainCover
     /// <summary>A point may lie this far below the surface it belongs to.</summary>
     private const float Tolerance = 0.35f;
 
+    /// <summary>In a room the foot of its walls stays this clean below a hole in the roof.</summary>
+    private const float NearInRooms = 0.4f;
+
     private readonly float[] m_Heights;
+    private GameMap? m_Map;
 
     /// <param name="min">Corner of the area with the lowest x and z.</param>
     public RainCover(Vector2 min, Vector2 max)
@@ -42,7 +46,7 @@ public sealed class RainCover
     /// <summary>From the collision alone. The walls around the map that nobody sees do not count.</summary>
     public static RainCover Of(GameMap map)
     {
-        var cover = new RainCover(new Vector2(map.EdgeMin.X, map.EdgeMin.Z), new Vector2(map.EdgeMax.X, map.EdgeMax.Z));
+        var cover = new RainCover(new Vector2(map.EdgeMin.X, map.EdgeMin.Z), new Vector2(map.EdgeMax.X, map.EdgeMax.Z)) { m_Map = map };
         foreach (MapBox box in map.Boxes)
         {
             cover.Add(box.Bounds);
@@ -119,12 +123,22 @@ public sealed class RainCover
         // Steps and edges of the ground must not be seen as lines on a wall.
         ground = Mean(Mean(ground, 1, 1, 0), 1, 0, 1);
         var all = new (float, float)[walls.Length];
+        var rooms = new bool?[walls.Length];
         for (int i = 0; i < all.Length; i++)
         {
-            all[i] = (ground[i], walls[i]);
+            // From above the edge of a roof looks like a wall. In a room dirt and moss would lie along it as a straight band.
+            all[i] = (ground[i], walls[i] > 0 && IsOpenRoom(i, ground[i], rooms) ? walls[i] * NearInRooms : walls[i]);
         }
 
         return all;
+    }
+
+    /// <summary>Looks only once for four cells, together they are no wider than a wall.</summary>
+    private bool IsOpenRoom(int cell, float ground, bool?[] known)
+    {
+        (int row, int column) = Math.DivRem(cell, Width);
+        var place = new Vector3(Min.X + ((column + 0.5f) * Cell), ground, Min.Y + ((row + 0.5f) * Cell));
+        return m_Map is not null && IsOpen(place) && (known[(row / 2 * 2 * Width) + (column / 2 * 2)] ??= IsRoom(m_Map, place));
     }
 
     private const float GroundReach = 1.2f;
@@ -171,7 +185,7 @@ public sealed class RainCover
     {
         const int directions = 16, fewestRoofs = 7;
         const float farthest = 7, head = 1.5f, breast = 1.3f;
-        int roofs = 0;
+        Span<Vector3> hits = stackalloc Vector3[directions];
         for (int i = 0; i < directions; i++)
         {
             (float z, float x) = MathF.SinCos(i * MathF.Tau / directions);
@@ -186,9 +200,14 @@ public sealed class RainCover
                 return false;
             }
 
-            // Somebody can stand below a roof, but not in a wall
-            var below = new Vector3(ground.X + (x * away), ground.Y + breast, ground.Z + (z * away));
-            roofs += map.FirstHit(below, -Vector3.UnitY, 2) is (> 0.9f, _) ? 1 : 0;
+            hits[i] = new Vector3(ground.X + (x * away), ground.Y + breast, ground.Z + (z * away));
+        }
+
+        // Somebody can stand below a roof, but not in a wall
+        int roofs = 0;
+        foreach (Vector3 hit in hits)
+        {
+            roofs += map.FirstHit(hit, -Vector3.UnitY, 2) is (> 0.9f, _) ? 1 : 0;
         }
 
         return roofs >= fewestRoofs;
