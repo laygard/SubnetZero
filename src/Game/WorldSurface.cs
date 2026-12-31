@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Godot;
+using SubnetZero.Core;
 using SubnetZero.ModApi;
 
 namespace SubnetZero.Game;
@@ -41,6 +42,8 @@ public static class WorldSurface
         uniform float worn_share = 0.0;
         // 0 to 1, how much of the ground is wet
         uniform float wet = 0.0;
+        // 1 for a lawn, which soaks up almost all of the rain
+        uniform float drinks = 0.0;
         // 0 low, 1 medium, 2 high
         uniform int quality = 1;
 
@@ -283,7 +286,8 @@ public static class WorldSurface
                 float damp = smoothstep(0.30 - water * 0.30, 0.42 - water * 0.30, low) * level_ground;
                 float film = smoothstep(0.37 - water * 0.30, 0.42 - water * 0.30, low) * level_ground;
                 // Puddles of rain have a clear edge, and between them it is only damp.
-                film = mix(film, smoothstep(0.415 - water * 0.30, 0.43 - water * 0.30, low) * level_ground, falls);
+                float shore = 0.415 - water * 0.30 + drinks * 0.15;
+                film = mix(film, smoothstep(shore, shore + 0.015, low) * level_ground, falls);
                 color *= mix(1.0, mix(0.55, 0.88, falls), damp);
                 // One only sees the sky in a puddle whose ground is dark.
                 color *= 1.0 - mix(0.6, 0.8, bright) * falls * film;
@@ -360,6 +364,7 @@ public static class WorldSurface
         }
 
         material.SetShaderParameter("wet", wet);
+        material.SetShaderParameter("drinks", info.Kind == SurfaceKind.Grass ? 1 : 0);
         material.SetShaderParameter("quality", m_Quality);
         m_All.RemoveAll(entry => !entry.TryGetTarget(out ShaderMaterial? old) || !GodotObject.IsInstanceValid(old));
         m_All.Add(new System.WeakReference<ShaderMaterial>(material));
