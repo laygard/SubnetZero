@@ -248,6 +248,8 @@ def furnish():
     tower.cabinets(*at(-34, 8, -31.6, 9.4, 0, 2.4), (150, 164, 160))
     parts.tanks(p, *at(-31.2, -10.4, -29.4, -8.6, 0, 2.4))
     kit.steel_crate(*crate(-32.2, -10, -31, -9, H, 1.1), OLIVE)
+    parts.rack(p, *at(-42.4, -7.9, -39.6, -6.5, 0))
+    parts.rack(p, *at(-39.4, 6.5, -36.6, 7.9, 0))
     # Missile hall
     for i, (x, z) in enumerate(TUBES):
         parts.tube(p, x, z, (10 if z < 0 else 20) + i // 2 + 1, HULL)
@@ -325,6 +327,8 @@ def furnish():
     tower.cabinets(*at(29.6, -10, 31.4, -8.6, H, 2.4), (150, 164, 150))
     parts.console(p, *at(27.4, 8.4, 29.6, 9.3, H), "+z")
     parts.tanks(p, *at(31.6, 11.4, 33.6, 13, H, 2.4), (150, 60, 44))
+    parts.tanks(p, *at(40.6, -7.6, 43, -6.4, H, 2.1), (150, 60, 44))
+    parts.tanks(p, *at(38.4, 6.4, 40.8, 7.6, H, 2.1))
     parts.console(p, *at(36.8, -3.4, 37.8, -1.6, H), "+x")
     parts.console(p, *at(36.8, 2, 37.8, 3.8, H), "+x")
 
@@ -518,7 +522,8 @@ def main():
     lamps()
     service()
     look.fittings(plan, ROOMS)
-    plan.finish(folder, rays, large=3.2, narrow=6.0, amount=0.0, high=0.0, dark=0.62)
+    look.overhead(plan, ROOMS + [(-28.8, -7.8, 0.8, 7.8, 0, H - 0.25, "missile"), (-7.6, 4.7, 0.8, 7.8, H, TOP - 0.25, "missile")])
+    plan.finish(folder, rays, large=4.0, narrow=8.0, amount=0.0, high=0.0, dark=0.62)
     light(f"{folder}/maps/uboot.json")
 
 

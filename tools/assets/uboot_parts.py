@@ -62,11 +62,11 @@ def tube(plan, x, z, number, top):
     """Missile tube through all decks."""
     for half, deep in ((1.18, 0.4), (0.4, 1.18), (1.08, 0.68), (0.68, 1.08), (0.89, 0.89)):
         plan.hidden((x - half, 0, z - deep), (x + half, top, z + deep), "round")
-    drum((x, 0, z), (0, 1, 0), [(0, 1.23), (0.22, 1.23), (0.27, 1.2), (top, 1.2)], SCARLET, 48, True)
+    drum((x, 0, z), (0, 1, 0), [(0, 1.23), (0.22, 1.23), (0.27, 1.2), (top, 1.2)], SCARLET, 40, True)
     for y in (1.55, 4.85, 7.9):
-        drum((x, y, z), (0, 1, 0), [(0, 1.225), (0.13, 1.225)], shade(SCARLET, 0.72), 48, True)
-        bolts((x, y + 0.13, z), (0, 1, 0), 1.205, 12, 0.018)
-    drum((x, top - 0.5, z), (0, 1, 0), [(0, 1.2), (0.12, 1.34), (0.5, 1.34)], GRAPHITE, 48, True)
+        drum((x, y, z), (0, 1, 0), [(0, 1.225), (0.13, 1.225)], shade(SCARLET, 0.72), 40, True)
+        bolts((x, y + 0.13, z), (0, 1, 0), 1.205, 10, 0.018)
+    drum((x, top - 0.5, z), (0, 1, 0), [(0, 1.2), (0.12, 1.34), (0.5, 1.34)], GRAPHITE, 40, True)
     side = -1 if z > 0 else 1
     # Towards the middle of the hall: hatch with a hand wheel, towards the hull the cables
     for y in (0.95, 4.1):
@@ -335,7 +335,7 @@ def battery(plan, low, high):
                 edge = i in (0, nx - 1) or j in (0, nz - 1)
                 if not edge and k == 0:
                     continue
-                mesh.box(a, b, METAL, shade((52, 60, 66), random.uniform(0.9, 1.15)), 0.012, None, ("-y",))
+                mesh.box(a, b, METAL, shade((52, 60, 66), random.uniform(0.9, 1.15)), 0, None, ("-y",))
                 m = (a + b) / 2
                 for s, tint in ((-0.1, SCARLET), (0.1, (50, 80, 130))):
                     mesh.rod((m[0] + s, b[1], m[2]), (m[0] + s, b[1] + 0.05, m[2]), 0.022, METAL, tint, 10)
@@ -383,7 +383,7 @@ def tanks(plan, low, high, tint=(70, 110, 150)):
         for j in range(nz):
             x, z = low[0] + size[0] * (i + 0.5) / nx, low[2] + size[2] * (j + 0.5) / nz
             w = min(size[0] / nx, size[2] / nz) / 2 - 0.008
-            drum((x, y + 0.1, z), (0, 1, 0), [(0, w * 0.9), (0.04, w), (size[1] - 0.62, w), (size[1] - 0.45, w * 0.8), (size[1] - 0.35, w * 0.35), (size[1] - 0.28, w * 0.3)], shade(tint, random.uniform(0.9, 1.08)), 32)
+            drum((x, y + 0.1, z), (0, 1, 0), [(0, w * 0.9), (0.04, w), (size[1] - 0.62, w), (size[1] - 0.45, w * 0.8), (size[1] - 0.35, w * 0.35), (size[1] - 0.28, w * 0.3)], shade(tint, random.uniform(0.9, 1.08)), 20, True)
             mesh.rod((x, y + size[1] - 0.2, z), (x, y + size[1] - 0.06, z), 0.03, METAL, BRASS, 12)
     for h in (0.6, size[1] - 0.9):
         for z in (low[2], high[2] - 0.03):

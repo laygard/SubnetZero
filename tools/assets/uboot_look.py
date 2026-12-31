@@ -53,16 +53,16 @@ def skin(boxes, rooms):
                     if axis == 1:
                         material, tint = floor if sign > 0 else ceiling
                         if sign > 0:
-                            mesh.sheet((p[0], plane, q[2]), (1, 0, 0), (0, 0, -1), q[0] - p[0], q[2] - p[2], material, tint, 2.4)
+                            mesh.sheet((p[0], plane, q[2]), (1, 0, 0), (0, 0, -1), q[0] - p[0], q[2] - p[2], material, tint, 3.2)
                         else:
-                            mesh.sheet((p[0], plane, p[2]), (1, 0, 0), (0, 0, 1), q[0] - p[0], q[2] - p[2], material, tint, 2.4)
+                            mesh.sheet((p[0], plane, p[2]), (1, 0, 0), (0, 0, 1), q[0] - p[0], q[2] - p[2], material, tint, 3.2)
                         continue
                     face = Face(p, q, name)
                     level = p[1]
                     for top, material, tint in bands:
                         end = min(q[1], base + top)
                         if end > level + 0.002:
-                            face.flat(face.start, level, face.end, end, 0, material, tint, 2.4)
+                            face.flat(face.start, level, face.end, end, 0, material, tint, 3.2)
                             level = end
 
 
@@ -241,21 +241,24 @@ def pipes(a, b, up, rows, spread=(0, 0, 1)):
     for r, tint in rows:
         place += r
         p, q = a + spread * place - (0, r + up, 0), b + spread * place - (0, r + up, 0)
-        mesh.tube([p, q], r, METAL, tint, 14, flanges=3.6 if r > 0.05 else 0)
+        length = float(np.linalg.norm(q - p))
+        mesh.lathe(p, way, [(0, r), (length, r)], METAL, tint, 14 if r > 0.05 else 9, exact=True)
+        for at in np.arange(1.8, length - 0.2, 3.6) if r > 0.05 else ():
+            mesh.lathe(p + way * (at - 0.03), way, [(0, r), (0, r * 1.4), (0.06, r * 1.4), (0.06, r)], METAL, tint, 14, caps=False, exact=True)
         place += r + 0.025
     for d in np.arange(0.6, np.linalg.norm(b - a), 1.8):
         p = a + way * d
         size = np.abs(way) * 0.025 + np.abs(spread) * 0
         low = np.minimum(p - size, p - size + spread * place) - (0, 0.02 + up, 0)
         high = np.maximum(p + size, p + size + spread * place)
-        mesh.box(low, high - (0, up * 0, 0), METAL, GRAPHITE, 0.004)
+        mesh.box(low, high - (0, up * 0, 0), METAL, GRAPHITE, 0)
 
 
 # ---------- What is mounted on the walls ----------
 
 def switch_box(face, a, y, tint):
-    face.box(a - 0.24, y - 0.32, a + 0.24, y + 0.32, 0, 0.1, METAL, tint, 0.014)
-    face.box(a - 0.2, y - 0.28, a + 0.2, y + 0.28, 0.09, 0.115, METAL, shade(tint, 1.12), 0.01)
+    face.box(a - 0.24, y - 0.32, a + 0.24, y + 0.32, 0, 0.1, METAL, tint, 0)
+    face.box(a - 0.2, y - 0.28, a + 0.2, y + 0.28, 0.09, 0.115, METAL, shade(tint, 1.12), 0)
     for i in range(3):
         face.box(a - 0.14 + i * 0.11, y + 0.1, a - 0.08 + i * 0.11, y + 0.19, 0.11, 0.135, METAL, BLACK, 0)
         face.box(a - 0.125 + i * 0.11, y + 0.215, a - 0.095 + i * 0.11, y + 0.245, 0.11, 0.125, ("led", "lamp_red", "led")[i], WHITE, 0)
@@ -297,11 +300,11 @@ def conduits(face, a, y, tint):
         p = a - 0.17 + i * 0.085
         face.tube([(p, base, r + 0.015), (p, top, r + 0.015)], r, tone, sides=10)
     for h in (y - 0.9, y, y + 0.8):
-        face.box(a - 0.23, h, a + 0.23, h + 0.035, 0, 0.085, METAL, GRAPHITE, 0.004)
+        face.box(a - 0.23, h, a + 0.23, h + 0.035, 0, 0.085, METAL, GRAPHITE, 0)
 
 
 def intercom(face, a, y, tint):
-    face.box(a - 0.1, y - 0.17, a + 0.1, y + 0.17, 0, 0.07, METAL, GRAPHITE, 0.02)
+    face.box(a - 0.1, y - 0.17, a + 0.1, y + 0.17, 0, 0.07, METAL, GRAPHITE, 0)
     face.box(a - 0.07, y - 0.12, a - 0.02, y + 0.12, 0.06, 0.115, METAL, BLACK, 0)
     for i in range(3):
         face.box(a + 0.02, y - 0.09 + i * 0.07, a + 0.07, y - 0.05 + i * 0.07, 0.065, 0.078, "led" if i == 2 else METAL, IVORY, 0)
@@ -343,7 +346,7 @@ def fittings(plan, rooms):
                     half = {"gauges": 0.46, "handhold": 0.55, "cooling": 0.42, "switch_box": 0.34}.get(build.__name__, 0.3)
                     if last and a - half < last[-1] + 0.12:
                         continue
-                    if not free(plan, face, a, deck + 1.35, half, 1.2) or random.random() < (0.25 if KINDS[name] is MACHINE else 0.45):
+                    if not free(plan, face, a, deck + 1.35, half, 1.2) or random.random() < (0.32 if KINDS[name] is MACHINE else 0.45):
                         continue
                     # A deck must be below, not just the next wall.
                     if not solid(plan, face.point(a, deck - 0.05, 0.3)):
@@ -352,3 +355,52 @@ def fittings(plan, rooms):
                     last.append(a + half)
                     placed += 1
     print(f"   {placed} fittings on the walls")
+
+
+# ---------- What hangs below the decks ----------
+
+def overhead(plan, rooms):
+    """Beams across the ceiling of every room and pipes through them, as far as a deck is above. All of it is flat, so nobody bumps into it."""
+    count = 0
+    for x0, z0, x1, z1, y0, y1, name in rooms:
+        if name in ("tiles", "pool") or (name == "missile" and y1 > 9):
+            continue
+        tint = shade(STYLES[name][2][1], 0.72)
+        size = (x1 - x0, z1 - z0)
+        along = 0 if size[0] >= size[1] else 1
+        starts, ends = (x0, z0), (x1, z1)
+
+        def place(a, c, y):
+            return np.array((a, y, c) if along == 0 else (c, y, a))
+
+        def runs(line, fixed):
+            """Pieces of a line below the deck: whether something is above and nothing in the way."""
+            piece = []
+            for value in line:
+                spot = place(fixed, value, y1) if line is across else place(value, fixed, y1)
+                if solid(plan, spot + (0, 0.06, 0)) and not solid(plan, spot - (0, 0.07, 0)):
+                    piece.append(value)
+                    continue
+                if len(piece) > 4:
+                    yield piece[0], piece[-1]
+                piece = []
+            if len(piece) > 4:
+                yield piece[0], piece[-1]
+
+        across = np.arange(starts[1 - along] + 0.02, ends[1 - along], 0.2)
+        length = np.arange(starts[along] + 0.02, ends[along], 0.2)
+        for a in np.arange(starts[along] + 1.0, ends[along] - 0.3, 1.9):
+            for c0, c1 in runs(across, a):
+                for deep, half in ((0.105, 0.022), (0.12, 0.06)):
+                    p, q = place(a - half, c0, y1 - deep), place(a + half, c1, y1 - (0 if half < 0.05 else 0.105))
+                    mesh.box(np.minimum(p, q), np.maximum(p, q), METAL, tint, 0)
+                count += 1
+        wide = size[1 - along]
+        for share in ((0.3, 0.72) if wide > 4 else (0.3,)):
+            c = starts[1 - along] + wide * share
+            for a0, a1 in runs(length, c):
+                tones = ((0.036, CHROME), (0.026, SCARLET if share < 0.5 else BRASS), (0.032, SEA), (0.018, BLACK), (0.018, BLACK))
+                for r, tone in tones:
+                    mesh.lathe(place(a0, c, y1 - 0.055), place(a1, c, 0) - place(a0, c, 0), [(0, r), (a1 - a0, r)], METAL, tone, 8 if r < 0.03 else 10, caps=False, exact=True)
+                    c += r + 0.045
+    print(f"   {count} beams below the decks")
