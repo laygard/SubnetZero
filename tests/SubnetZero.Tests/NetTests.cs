@@ -137,6 +137,15 @@ public static class NetTests
     }
 
     [Test]
+    public static void ASlowPictureDoesNotEndTheMatch()
+    {
+        const double measured = 14, longAgo = 1000;
+        Check.That(GameServer.PatienceWith(IPAddress.Loopback, longAgo) > 60, "the player at the computer of the server stays");
+        Check.That(GameServer.PatienceWith(IPAddress.Parse("192.168.0.7"), longAgo) is > measured and < 40, "somebody else stays for as long as a picture took at the first time, but not for ever");
+        Check.That(GameServer.PatienceWith(IPAddress.Parse("192.168.0.7"), 1) >= 40, "who has just joined still builds the map");
+    }
+
+    [Test]
     public static void OtherVersionsGetAReason()
     {
         using var match = new TestMatch();

@@ -14,6 +14,7 @@ namespace SubnetZero.Game;
 public static class ShaderPrograms
 {
     private static readonly Dictionary<string, Shader> m_Shaders = [];
+    private static readonly Dictionary<ulong, string> m_Sources = [];
     private static readonly HashSet<string> m_Missed = [];
     private static readonly List<StandardMaterial3D> m_Samples = [];
     private static readonly System.Threading.Lock m_Lock = new();
@@ -99,6 +100,7 @@ public static class ShaderPrograms
             {
                 m_Waiting.Remove(code, out shader);
                 m_Shaders[code] = shader = m_Held.Hold(shader ?? new Shader { Code = RayLight.Receive(code) });
+                m_Sources[shader.GetInstanceId()] = code;
                 if (m_IsPrepared && !m_Listed.Contains(code))
                 {
                     Miss("shader: " + string.Join(' ', code.Split('\n').Select(line => line.Trim()).Where(line => line.Length > 0).Take(6)));
@@ -106,6 +108,15 @@ public static class ShaderPrograms
             }
 
             return shader;
+        }
+    }
+
+    /// <summary>What the shader was asked for with. Its own code has more in it as soon as the card can send rays, see <see cref="RayLight.Receive"/>.</summary>
+    public static string CodeOf(Shader shader)
+    {
+        lock (m_Lock)
+        {
+            return m_Sources.GetValueOrDefault(shader.GetInstanceId()) ?? shader.Code;
         }
     }
 

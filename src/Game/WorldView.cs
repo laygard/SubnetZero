@@ -322,9 +322,9 @@ public sealed partial class WorldView : Node3D
         }
 
         m_Undergrowth = null;
-        if (Undergrowth.IsPossible && (map.Growth.Litter > 0 || map.Growth.Climbers.Count > 0))
+        if (model.Growth is Undergrowth.Plan growth)
         {
-            m_Map.AddChild(m_Undergrowth = Undergrowth.Create(map, model.Cover));
+            m_Map.AddChild(m_Undergrowth = Undergrowth.Create(growth));
             m_Undergrowth.Visible = graphics[GraphicsParts.Grass] > 0;
             yield return LoadStep.Next;
         }
