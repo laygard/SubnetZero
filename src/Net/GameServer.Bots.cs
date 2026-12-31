@@ -34,17 +34,23 @@ public sealed partial class GameServer
     /// <summary>Keeps bots even if nobody is there to see them.</summary>
     public bool BotsWithoutPlayers { get; set; }
 
-    /// <summary>Adds or removes at most one bot at a time, so the teams stay balanced in between.</summary>
+    // For modes that need their bots at once. All in the same tick would take too long.
+    private const int OwnBotsAtOnce = 4;
+
+    /// <summary>Adds or removes at most one bot at a time, so the teams stay balanced in between. Modes with bots of their own choose the sides themselves.</summary>
     private void ManageBots()
     {
         int players = PlayerCount;
         int wanted = players == 0 && !BotsWithoutPlayers ? 0
-            : Settings.BotsFillUp ? Math.Max(0, Settings.Bots - players) : Settings.Bots;
+            : m_Mode.OwnBots(setting => m_ScriptSettings[setting.Id]) ?? (Settings.BotsFillUp ? Math.Max(0, Settings.Bots - players) : Settings.Bots);
         wanted = m_Mode.Bots ? Math.Min(wanted, Settings.MaxPlayers - players) : 0;
         int bots = BotCount;
         if (bots < wanted)
         {
-            AddBot();
+            for (int i = 0; i < (m_Mode.BotSettings.Count > 0 ? Math.Min(OwnBotsAtOnce, wanted - bots) : 1); i++)
+            {
+                AddBot();
+            }
         }
         else if (bots > wanted)
         {
@@ -115,7 +121,7 @@ public sealed partial class GameServer
 
             BotBrain brain = bot.Brain!;
             // The host may have changed it in the meantime. That should not wait for the next round like other rules.
-            brain.Skill = BotSkill.For((Volatile.Read(ref m_NewSettings) ?? Settings).BotSkill, bot.BotNumber);
+            brain.Skill = BotSkill.For(bot.WantedSkill ?? (Volatile.Read(ref m_NewSettings) ?? Settings).BotSkill, bot.BotNumber);
             brain.HeadsOnly = Settings.HeadshotOnly;
             brain.SavesRounds = Settings.TacticalReload;
             brain.BlastFactor = BlastFactor;

@@ -23,6 +23,7 @@ public static class LandscapeSurface
         uniform sampler2D stain_map : filter_linear_mipmap, repeat_enable, hint_default_white;
         uniform float scale = 0.0111;
         uniform float rock_scale = 0.0111;
+        global uniform vec4 rain;
 
         varying vec3 place;
         varying vec3 facing;
@@ -82,6 +83,10 @@ public static class LandscapeSurface
             ALBEDO = tone * mix(vec3(1.0), clamp(paint, 0.0, 1.6) * (1.0 - 0.36 * pale), land);
             // Between the twigs one sees leaves, not a dark body.
             ALBEDO *= mix(vec3(1.0), vec3(2.0, 2.3, 1.7), tree);
+            // Dry grass and ripe fields only glow in the sun. Below rain clouds they are wet, dull and darker.
+            float gloom = smoothstep(0.0, 1.0, rain.x);
+            float grey = dot(ALBEDO, vec3(0.2126, 0.7152, 0.0722));
+            ALBEDO = mix(ALBEDO, vec3(0.9, 1.0, 0.96) * grey, 0.6 * gloom) * (1.0 - 0.4 * gloom * smoothstep(0.03, 0.2, grey));
             vec3 right = abs(out_side.x) > 0.99 ? vec3(0.0, 0.0, 1.0) : normalize(vec3(1.0, 0.0, 0.0) - out_side * out_side.x);
             vec3 up = cross(out_side, right);
             vec3 bent = normalize(out_side * bump.z + (right * bump.x + up * bump.y) * land);
@@ -90,13 +95,16 @@ public static class LandscapeSurface
         }
         """;
 
+    /// <summary>For <see cref="ShaderPrograms"/>.</summary>
+    public static System.Collections.Generic.IEnumerable<string> Programs => [Code];
+
     private static Shader? m_Shader;
 
     /// <param name="ground">Grass and earth from above.</param>
     /// <param name="rock">What the steep places show.</param>
     public static ShaderMaterial Create((Texture2D? Albedo, Texture2D? Normal, MaterialInfo Info) ground, (Texture2D? Albedo, Texture2D? Normal, MaterialInfo Info) rock, Texture2D stains)
     {
-        m_Shader ??= new Shader { Code = Code };
+        m_Shader ??= ShaderPrograms.Get(Code);
         var material = new ShaderMaterial { ResourceName = Name, Shader = m_Shader };
         foreach ((string name, Texture2D? picture) in new[] { ("albedo_map", ground.Albedo), ("normal_map", ground.Normal), ("rock_albedo", rock.Albedo), ("rock_normal", rock.Normal), ("stain_map", stains) })
         {

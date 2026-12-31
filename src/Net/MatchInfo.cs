@@ -27,6 +27,7 @@ public sealed record MatchInfo
     public int KillLimit { get; init; }
     public int TimeLimitSeconds { get; init; }
     public bool Night { get; init; }
+    public Weather Weather { get; init; }
 
     /// <summary>Weapons that the host has forbidden, without those that the mode never allows.</summary>
     public int BannedWeapons { get; init; }
@@ -45,19 +46,21 @@ public sealed record MatchInfo
     public double ValueOf(string id) => Changed.Where(entry => entry.Id == id).Select(entry => (double?)entry.Value).FirstOrDefault() ?? CommonRules.All.First(rule => rule.Id == id).Default;
 
     /// <param name="settings">With all rules already applied.</param>
-    public static MatchInfo Of(GameSettings settings, GameModeInfo mode, bool night)
+    public static MatchInfo Of(GameSettings settings, GameModeInfo mode, bool night, Weather weather = Weather.Dry)
     {
         IEnumerable<(SettingInfo Rule, double Value)> own = mode.Settings.OrderByDescending(rule => mode.MainSettings.Contains(rule))
             .Select(rule => (rule, Math.Clamp(settings.Rules.GetValueOrDefault(rule.Id, rule.Default), rule.Min, rule.Max)));
         IEnumerable<(SettingInfo Rule, double Value)> common = mode.CommonSettings.Where(rule => !m_Technical.Contains(rule.Id)).Select(rule => (rule, CommonRules.ValueOf(settings, rule.Id)));
+        int? ownBots = mode.OwnBots(rule => settings.Rules.GetValueOrDefault(rule.Id, rule.Default));
         return new MatchInfo
         {
-            Bots = mode.Bots ? settings.Bots : 0,
-            BotsFillUp = settings.BotsFillUp,
+            Bots = !mode.Bots ? 0 : ownBots ?? settings.Bots,
+            BotsFillUp = settings.BotsFillUp && ownBots is null,
             BotSkill = settings.BotSkill,
             KillLimit = settings.KillLimit,
             TimeLimitSeconds = settings.TimeLimitSeconds,
             Night = night,
+            Weather = weather,
             BannedWeapons = settings.BannedWeapons.Except(mode.BannedWeapons).Count(),
             Changed = [.. own.Concat(common).Where(entry => double.IsFinite(entry.Value) && Math.Abs(entry.Value - entry.Rule.Default) > 0.001).Select(entry => (entry.Rule.Id, entry.Value))],
             Maps = settings.MapRotation,
@@ -75,7 +78,7 @@ public sealed record MatchInfo
         }
 
         writer.UShort((ushort)Math.Clamp(Bots, 0, ushort.MaxValue)).Byte((byte)BotSkill)
-            .Byte((byte)((BotsFillUp ? 1 : 0) | (Night ? 2 : 0) | (RandomMaps ? 4 : 0)))
+            .Byte((byte)((BotsFillUp ? 1 : 0) | (Night ? 2 : 0) | (RandomMaps ? 4 : 0) | ((int)Weather << 3)))
             .Int(KillLimit).Int(TimeLimitSeconds).Byte((byte)Math.Min(BannedWeapons, byte.MaxValue)).Byte((byte)Math.Min(MapCount, byte.MaxValue));
         // Room for the number of maps
         limit--;
@@ -96,7 +99,7 @@ public sealed record MatchInfo
         byte flags = reader.Byte();
         var info = new MatchInfo
         {
-            Bots = bots, BotSkill = Math.Min((int)skill, Core.BotSkill.Beginner), BotsFillUp = (flags & 1) != 0, Night = (flags & 2) != 0, RandomMaps = (flags & 4) != 0,
+            Bots = bots, BotSkill = Math.Min((int)skill, Core.BotSkill.Beginner), BotsFillUp = (flags & 1) != 0, Night = (flags & 2) != 0, RandomMaps = (flags & 4) != 0, Weather = (Weather)Math.Min((flags >> 3) & 3, (int)Weather.Storm),
             KillLimit = Math.Max(0, reader.Int()), TimeLimitSeconds = Math.Max(0, reader.Int()), BannedWeapons = reader.Byte(), MapCount = reader.Byte(),
         };
         var changed = new List<(string, double)>();

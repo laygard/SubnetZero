@@ -60,9 +60,12 @@ public sealed partial class Main
         CloseMenu();
     }
 
+    private MenuItem BotSkillItem() => ChoiceItem("bots.skill", m_Skills.Select(skill => Loca.Text(skill.Key)).ToList(), Array.FindIndex(m_Skills, skill => skill.Level == m_Settings.HostBotSkill), index => m_Settings.HostBotSkill = m_Skills[index].Level);
+
     private void ShowBots() => OpenMenu(new MenuPage(
         () => Loca.Text("bots.title"),
-        () =>
+        // Where the mode decides how many there are, only their skill is left.
+        () => HostedMode.BotSettings.Count > 0 ? [BotSkillItem()] :
         [
             new MenuItem(Loca.Text("bots.count", m_Settings.HostBots), () => m_Menu.Edit(m_Settings.HostBots.ToString(), 3, text =>
             {
@@ -72,11 +75,11 @@ public sealed partial class Main
                 }
             })) { Control = new MenuControl(ControlKind.Slider, $"{m_Settings.HostBots}") { Share = m_Settings.HostBots / 32f, Slide = share => ChangeBots((int)MathF.Round(share * 32) - m_Settings.HostBots), Turn = ChangeBots }, Help = HelpOf("bots.count") },
             ToggleItem("bots.fill", m_Settings.HostBotsFillUp, value => m_Settings.HostBotsFillUp = value),
-            ChoiceItem("bots.skill", m_Skills.Select(skill => Loca.Text(skill.Key)).ToList(), Array.FindIndex(m_Skills, skill => skill.Level == m_Settings.HostBotSkill), index => m_Settings.HostBotSkill = m_Skills[index].Level),
+            BotSkillItem(),
         ],
         CloseHostPage,
         null,
-        () => Loca.Text("bots.note")));
+        () => HostedMode.BotSettings.Count > 0 ? Loca.Text("bots.note_mode") : Loca.Text("bots.note")));
 
     /// <summary>From weak to strong, and a mixture at the end.</summary>
     private static readonly (int Level, string Key)[] m_Skills = [(BotSkill.Beginner, "bots.beginner"), (0, "bots.easy"), (1, "bots.medium"), (2, "bots.hard"), (BotSkill.Hardcore, "bots.hardcore"), (BotSkill.Mixed, "bots.mixed")];

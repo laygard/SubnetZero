@@ -6,5 +6,6 @@
   "health": 30,
   "material": "plastic",
   "color": "#d0561c",
-  "floats": 0.35
+  "floats": 0.35,
+  "kilos": 1.8
 }

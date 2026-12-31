@@ -58,6 +58,11 @@ public interface IScriptPlayer
     /// <param name="hurry">Together with hold: runs there whatever happens and only shoots on the way.</param>
     void GoTo(Vector3? position, float radius, bool use, bool hold, bool hurry);
 
+    /// <summary>How well a bot plays, with the numbers of <see cref="GameSettings.BotSkill"/>. Null for what the host has chosen. Does nothing for real players.</summary>
+    void SetSkill(int? level)
+    {
+    }
+
     /// <summary>Buys something as if the player had chosen it in the menu.</summary>
     bool Buy(string id);
 

@@ -86,6 +86,9 @@ public sealed partial class Impacts : Node3D
     private readonly Dictionary<SurfaceKind, BurstPool[]> m_Bursts = [];
     private readonly Dictionary<SurfaceKind, MarkLayer> m_Holes = [];
     private readonly Dictionary<SurfaceKind, MarkLayer> m_Breaks = [];
+
+    /// <summary>Holes that the map has from the start. Only what tears down their wall takes them away.</summary>
+    private readonly List<(MarkLayer Layer, SeatedHole[] Holes)> m_Old = [];
     private readonly Dictionary<(int, int, int, int), float> m_Wear = [];
     private readonly ChunkLayer m_Chunks = new(700);
     private readonly MarkLayer m_Soot = new(MarkPictures.Scorch, 40, MarkSeconds, stain: true);
@@ -120,16 +123,17 @@ public sealed partial class Impacts : Node3D
                 AddChild(pool);
             }
 
-            if (MarkPictures.Hole(kind) is ImageTexture hole)
+            MarkLayer? holes = kind == SurfaceKind.Glass ? new MarkLayer(MarkPictures.GlassHole, 250, MarkSeconds, 0.35f, isOnGlass: true)
+                : HolePictures.Of(kind) is HolePicture hole ? new MarkLayer(hole, kind == SurfaceKind.Concrete ? 500 : 250, MarkSeconds, hasGrain: kind == SurfaceKind.Wood, spacing: 0.3f) : null;
+            MarkLayer? breaks = BreakPictures.SurfaceOf(kind) is HolePicture broken ? new MarkLayer(broken, 120, MarkSeconds, hasGrain: kind == SurfaceKind.Wood, spacing: 0.45f)
+                : BreakPictures.Of(kind) is (ImageTexture color, ImageTexture normal) ? new MarkLayer(color, 120, MarkSeconds, normal: normal) : null;
+            foreach ((MarkLayer? layer, Dictionary<SurfaceKind, MarkLayer> layers) in new[] { (holes, m_Holes), (breaks, m_Breaks) })
             {
-                m_Holes[kind] = new MarkLayer(hole, kind == SurfaceKind.Concrete ? 500 : 250, MarkSeconds, kind is SurfaceKind.Metal or SurfaceKind.Glass ? 0.35f : 1, isOnGlass: kind == SurfaceKind.Glass);
-                AddChild(m_Holes[kind]);
-            }
-
-            if (BreakPictures.Of(kind) is (ImageTexture color, ImageTexture normal))
-            {
-                m_Breaks[kind] = new MarkLayer(color, 120, MarkSeconds, kind == SurfaceKind.Metal ? 0.4f : 1, normal: normal, isOnGlass: kind == SurfaceKind.Glass);
-                AddChild(m_Breaks[kind]);
+                if (layer is not null)
+                {
+                    layers[kind] = layer;
+                    AddChild(layer);
+                }
             }
         }
 
@@ -146,10 +150,22 @@ public sealed partial class Impacts : Node3D
         new(new BurstLook(color with { A = 0.75f }, Vector3.One * 0.75f, 18, 1.3f, 3, 11, 20, -9, Soft: true), 3),
     ];
 
-    public void UseMap(GameMap map, SurfaceMap surfaces, ModContent content, WaterSurface water, MapFixtures fixtures)
+    public void UseMap(GameMap map, SurfaceMap surfaces, ModContent content, WaterSurface water, MapFixtures fixtures, IReadOnlyList<OldShot> old)
     {
         m_Fixtures = fixtures;
         (m_Map, m_Surfaces, m_Content, m_Water) = (map, surfaces, content, water);
+        m_Old.ForEach(layer => layer.Layer.QueueFree());
+        m_Old.Clear();
+        foreach (IGrouping<SurfaceKind, OldShot> shots in old.GroupBy(shot => surfaces.At(ToCore(shot.Place), ToCore(shot.Normal)) ?? SurfaceKind.Concrete))
+        {
+            if (HolePictures.Of(shots.Key) is HolePicture picture)
+            {
+                var layer = new MarkLayer(picture, shots.Count(), double.MaxValue, hasGrain: shots.Key == SurfaceKind.Wood);
+                m_Old.Add((layer, [.. shots.Select(shot => Seated(shots.Key, shot.Place, shot.Normal, shot.Size * HolePictures.SizeOf(shots.Key)))]));
+                AddChild(layer);
+            }
+        }
+
         Clear();
     }
 
@@ -180,6 +196,9 @@ public sealed partial class Impacts : Node3D
 
     /// <summary>Glitter where glass is hit.</summary>
     public void ShowGlass(Vector3 point, Vector3 direction, Vector3 eye) => Burst(SurfaceKind.Glass, point, direction, eye);
+
+    /// <summary>Dust and splinters without a hole.</summary>
+    public void ShowDust(SurfaceKind kind, Vector3 point, Vector3 direction, Vector3 eye) => Burst(kind, point, direction, eye);
 
     /// <summary>Where a small thing comes to rest that flies in a direction and falls, or null if there is no ground.</summary>
     /// <param name="way">Without its height.</param>
@@ -232,7 +251,7 @@ public sealed partial class Impacts : Node3D
     /// <param name="below">Where to begin to look for the ground below a piece.</param>
     public void Forget(Godot.Aabb place, Godot.Aabb wall, Func<Vector3, Vector3> below)
     {
-        foreach (MarkLayer layer in (MarkLayer[])[.. m_Holes.Values, .. m_Splashes])
+        foreach (MarkLayer layer in (MarkLayer[])[.. m_Holes.Values, .. m_Old.Select(old => old.Layer), .. m_Splashes])
         {
             layer.Remove(place);
         }
@@ -317,6 +336,20 @@ public sealed partial class Impacts : Node3D
 
         m_Chunks.Clear();
         m_Wear.Clear();
+        ShowOldShots();
+    }
+
+    /// <summary>With every new round the walls are whole again, and so are the holes in them.</summary>
+    private void ShowOldShots()
+    {
+        foreach ((MarkLayer layer, SeatedHole[] holes) in m_Old)
+        {
+            layer.Clear();
+            foreach (SeatedHole hole in holes)
+            {
+                layer.Add(hole.Place, hole.Normal, hole.Size, Colors.White, hole.Grain);
+            }
+        }
     }
 
     public override void _Process(double delta) => m_Water?.Advance((float)delta);
@@ -416,7 +449,7 @@ public sealed partial class Impacts : Node3D
                     continue;
                 }
 
-                SurfaceKind kind = KindAt(place, normal) ?? SurfaceKind.Wood;
+                (place, SurfaceKind kind) = Drawn(place, normal, direction, KindAt(place, normal) ?? SurfaceKind.Wood);
                 // It tears out more than it pushes in.
                 AddHole(place, normal, kind, enters ? 0.8f + (GD.Randf() * 0.3f) : 1.2f + (GD.Randf() * 0.6f), eye);
                 Burst(kind, place + (normal * 0.02f), enters ? (normal + (direction.Bounce(normal) * 0.6f)).Normalized() : direction, eye);
@@ -444,7 +477,7 @@ public sealed partial class Impacts : Node3D
     {
         if (place.DistanceTo(eye) < MarksDistance && m_Holes.TryGetValue(kind, out MarkLayer? holes))
         {
-            holes.Add(place, normal, HoleSize * size, Colors.White);
+            AddSeated(holes, kind, place, normal, HoleSize * size * HolePictures.SizeOf(kind));
         }
     }
 
@@ -490,13 +523,18 @@ public sealed partial class Impacts : Node3D
             return splash is Vector3 other ? (SurfaceKind.Water, other) : null;
         }
 
-        // Glass that can break gets real cracks instead.
-        if (point.DistanceTo(eye) < MarksDistance && glass is null && m_Holes.TryGetValue(kind, out MarkLayer? holes))
+        if (glass is null)
         {
-            holes.Add(point, normal, HoleSize * (0.8f + (GD.Randf() * 0.5f)) * (kind is SurfaceKind.Sand or SurfaceKind.Grass or SurfaceKind.Glass ? 1.7f : 1), Colors.White);
+            (point, kind) = Drawn(point, normal, direction, kind);
         }
 
         WearOff(kind, point, normal, 1);
+        // Glass that can break gets real cracks instead.
+        if (point.DistanceTo(eye) < MarksDistance && glass is null && m_Holes.TryGetValue(kind, out MarkLayer? holes))
+        {
+            AddSeated(holes, kind, point, normal, HoleSize * (0.8f + (GD.Randf() * 0.5f)) * HolePictures.SizeOf(kind));
+        }
+
         if (splash is Vector3 hit)
         {
             return (SurfaceKind.Water, hit);
@@ -526,7 +564,13 @@ public sealed partial class Impacts : Node3D
             return;
         }
 
-        AddFitting(layer, point, normal, Size * (0.9f + (GD.Randf() * 0.25f)), Tone(1));
+        float size = AddFitting(layer, point, normal, Size * (0.9f + (GD.Randf() * 0.25f)), Tone(1), kind);
+        if (kind != SurfaceKind.Metal && m_Holes.TryGetValue(kind, out MarkLayer? holes))
+        {
+            // The broken place is where they were. Sheet metal only gets dents around them.
+            holes.RemoveAround(point, size * 0.3f);
+        }
+
         Scatter(kind, point, normal, 2 + (int)(Size * 7), Size);
     }
 
@@ -618,11 +662,11 @@ public sealed partial class Impacts : Node3D
                 continue;
             }
 
-            if (KindAt(point, normal) is SurfaceKind kind && m_Breaks.TryGetValue(kind, out MarkLayer? broken))
+            if (KindAt(point, normal) is SurfaceKind behind && Drawn(point, normal, direction, behind) is (Vector3 seen, SurfaceKind kind) && m_Breaks.TryGetValue(kind, out MarkLayer? broken))
             {
                 float share = 1.1f - (middle.DistanceTo(point) / reach * 0.7f);
-                AddFitting(broken, point, normal, Mathf.Clamp(reach * share, 0.35f, 1.6f), Tone(1) * BurntTone);
-                Scatter(kind, point, normal, 5 + (int)(9 * share), reach);
+                AddFitting(broken, seen, normal, Mathf.Clamp(reach * share, 0.35f, 1.6f), Tone(1) * BurntTone, kind);
+                Scatter(kind, seen, normal, 5 + (int)(9 * share), reach);
             }
 
             AddFitting(m_Soot, point, normal, reach * 2 * (1.15f - (middle.DistanceTo(point) / reach * 0.6f)), Colors.White);
@@ -694,7 +738,7 @@ public sealed partial class Impacts : Node3D
             Vector3 aside = (direction + new Vector3(GD.Randf() - 0.5f, (GD.Randf() * 0.8f) - 0.5f, GD.Randf() - 0.5f) * 1.3f).Normalized();
             if (Surface(point, aside, 5) is (Vector3 place, Vector3 away))
             {
-                AddFitting(m_Splashes[GD.Randi() % (uint)m_Splashes.Length], place, away, (0.3f + (0.5f * GD.Randf())) * power * (level - 1) * 0.6f, BloodTone());
+                AddFitting(m_Splashes[GD.Randi() % (uint)m_Splashes.Length], Drawn(place, away, aside).Point, away, (0.3f + (0.5f * GD.Randf())) * power * (level - 1) * 0.6f, BloodTone());
             }
         }
 
@@ -703,7 +747,7 @@ public sealed partial class Impacts : Node3D
         if (Surface(point, direction, range) is (Vector3 wall, Vector3 normal))
         {
             float size = (level == 1 ? 0.3f : 0.55f) * power * (0.7f + (0.5f * point.DistanceTo(wall) / range));
-            AddFitting(m_Splashes[GD.Randi() % (uint)m_Splashes.Length], wall, normal, size, BloodTone());
+            AddFitting(m_Splashes[GD.Randi() % (uint)m_Splashes.Length], Drawn(wall, normal, direction).Point, normal, size, BloodTone());
         }
 
         if (level > 1 && Surface(point + (direction * 0.3f), Vector3.Down, 3) is (Vector3 ground, Vector3 up))
@@ -786,9 +830,102 @@ public sealed partial class Impacts : Node3D
         return (point, WorldView.ToGodot(side));
     }
 
-    /// <summary>Large marks get smaller until nothing of them hangs over an edge.</summary>
-    private void AddFitting(MarkLayer layer, Vector3 point, Vector3 normal, float size, Color color)
+    /// <summary>
+    /// A single hole lies on what is drawn, not on the box of the collision. In front of the folds of sheet metal it would float and
+    /// throw a shadow. At an edge it moves inwards by as much as it would hang over.
+    /// </summary>
+    private SeatedHole Seated(SurfaceKind kind, Vector3 point, Vector3 normal, float size)
     {
+        if (Seat(point, normal) is not (Vector3 first, Vector3 turned, Vector3 boards))
+        {
+            return new SeatedHole(point, normal, null, size);
+        }
+
+        // Only the hole itself and what is broken around it, the rest of the picture is nearly empty. Splinters reach far along the boards.
+        float half = size * 0.27f, reach = kind == SurfaceKind.Wood ? size * 0.43f : half;
+        // A ridge that is only a little higher would already cover a flat hole in sheet metal.
+        (float ahead, float behind) = kind == SurfaceKind.Metal ? (0.004f, 0.012f) : (0.05f, 0.05f);
+        var best = new SeatedHole(first, turned, boards, size);
+        int most = FreeSides(best);
+        // The narrow slope at the edge of a fold or a panel is no place for a hole either, so it may move to every side.
+        Vector3 across = normal.Cross(boards).Normalized();
+        for (int i = 0; i < 8 && most < 4; i++)
+        {
+            Vector3 way = (i % 4) switch { 0 => boards * reach, 1 => boards * -reach, 2 => across * half, _ => across * -half };
+            if (Seat(first + (way * (i < 4 ? 0.5f : 1.1f)), normal) is (Vector3 place, Vector3 side, Vector3 grain))
+            {
+                var other = new SeatedHole(place, side, grain, size);
+                if (FreeSides(other) is int sides && sides > most)
+                {
+                    (best, most) = (other, sides);
+                }
+            }
+        }
+
+        return best;
+
+        int FreeSides(SeatedHole hole)
+        {
+            Vector3 along = hole.Grain!.Value;
+            Vector3 up = hole.Normal.Cross(along);
+            return new[] { along * reach, along * -reach, up * half, up * -half }.Count(way => m_Surfaces!.Rest(ToCore(hole.Place + way), ToCore(hole.Normal), ahead, behind) is not null);
+        }
+    }
+
+    private void AddSeated(MarkLayer layer, SurfaceKind kind, Vector3 point, Vector3 normal, float size)
+    {
+        SeatedHole hole = Seated(kind, point, normal, size);
+        layer.Add(hole.Place, hole.Normal, hole.Size, Colors.White, hole.Grain);
+    }
+
+    private readonly record struct SeatedHole(Vector3 Place, Vector3 Normal, Vector3? Grain, float Size);
+
+    /// <summary>Bare metal is solid and must not stand in front of a fold, all others only color what is below.</summary>
+    private static float RoomOf(SurfaceKind kind) => kind == SurfaceKind.Metal ? 0.012f : 0.05f;
+
+    /// <summary>
+    /// Doors, frames and signs are often drawn up to 20 cm in front of the wall that stops the bullets. A mark on that wall would be hidden
+    /// behind them, so it belongs where the way of the bullet meets the picture.
+    /// </summary>
+    /// <param name="direction">Where the bullet goes, or comes out.</param>
+    /// <param name="kind">Of the collision, which stays if nothing is in front of it.</param>
+    private (Vector3 Point, SurfaceKind Kind) Drawn(Vector3 point, Vector3 normal, Vector3 direction, SurfaceKind kind = SurfaceKind.Concrete)
+    {
+        const float reach = 0.24f;
+        float slope = direction.Dot(normal);
+        if (m_Surfaces is null || Mathf.Abs(slope) < 0.05f || m_Map!.BoxAt(ToCore(point)) is { Build: not BoxBuild.Wall })
+        {
+            return (point, kind);
+        }
+
+        Vector3 back = slope < 0 ? -direction : direction;
+        float range = Mathf.Min(reach / Mathf.Abs(slope), 0.6f);
+        // Not beyond another wall that the bullet came through
+        range = m_Map.FirstHit(ToCore(point + (normal * 0.02f)), ToCore(back), range) is (float distance, _) ? Mathf.Max(0, distance) : range;
+        return m_Surfaces.Front(ToCore(point), ToCore(back), range) is var (place, side, _, front) && WorldView.ToGodot(side).Dot(normal) > 0.5f
+            ? (WorldView.ToGodot(place), front) : (point, kind);
+    }
+
+    /// <summary>The same place on the picture of the map, or null for things that are not part of it.</summary>
+    private (Vector3 Point, Vector3 Normal, Vector3 Grain)? Seat(Vector3 point, Vector3 normal) =>
+        m_Map?.BoxAt(ToCore(point)) is not { Build: not BoxBuild.Wall } && m_Surfaces?.Rest(ToCore(point), ToCore(normal), 0.06f, 0.12f) is var (place, side, grain, _)
+        && WorldView.ToGodot(side).Dot(normal) > 0.2f ? (WorldView.ToGodot(place), WorldView.ToGodot(side), WorldView.ToGodot(grain)) : null;
+
+    /// <summary>Large marks get smaller until nothing of them hangs over an edge.</summary>
+    /// <param name="kind">Of a broken place, nothing for stains.</param>
+    /// <returns>Its size, 0 if there is no room.</returns>
+    private float AddFitting(MarkLayer layer, Vector3 point, Vector3 normal, float size, Color color, SurfaceKind? kind = null)
+    {
+        Vector3? grain = null;
+        bool isFlat = false;
+        if (kind is not null && Seat(point, normal) is (Vector3 place, Vector3 side, Vector3 boards))
+        {
+            (point, normal, grain, isFlat) = (place, side, boards, kind == SurfaceKind.Metal);
+        }
+
+        // What stands in front of its collision ends where its picture ends.
+        float room = RoomOf(isFlat ? SurfaceKind.Metal : SurfaceKind.Concrete);
+        isFlat |= Surface(point + (normal * 0.05f), -normal, 0.1f) is null;
         Vector3 across = Mathf.Abs(normal.Y) > 0.9f ? Vector3.Right : Vector3.Up;
         Vector3 along = normal.Cross(across);
         for (int i = 0; i < 4; i++, size *= 0.65f)
@@ -796,12 +933,15 @@ public sealed partial class Impacts : Node3D
             float half = size * 0.42f;
             if (Behind(across * half) && Behind(across * -half) && Behind(along * half) && Behind(along * -half))
             {
-                layer.Add(point, normal, size, color);
-                return;
+                layer.Add(point, normal, size, color, grain);
+                return size;
             }
         }
 
-        bool Behind(Vector3 offset) => Surface(point + offset + (normal * 0.1f), -normal, 0.2f) is not null;
+        return 0;
+
+        bool Behind(Vector3 offset) => isFlat ? m_Surfaces!.Rest(ToCore(point + offset), ToCore(normal), room, room) is not null
+            : Surface(point + offset + (normal * 0.1f), -normal, 0.2f) is not null;
     }
 
     private static System.Numerics.Vector3 ToCore(Vector3 value) => new(value.X, value.Y, value.Z);

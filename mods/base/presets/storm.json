@@ -1,0 +1,7 @@
+{
+  "id": "base:storm",
+  "nameKey": "preset.storm",
+  "rules": {
+    "weather": 3
+  }
+}

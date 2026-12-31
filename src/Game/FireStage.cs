@@ -11,8 +11,9 @@ namespace SubnetZero.Game;
 
 /// <summary>
 /// Shows muzzle flashes, explosions and burning ground on a map, moment by moment, without a match. Start with:
-/// godot --fixed-fps 60 -- --fire folder --place map,x,y,z,yaw [--weapons id,id] [--blasts 8.5,5,0] [--burning 3.4] [--quality 0-3] [--size 960,540] [--parts glow=0]
-/// [--calm 3] [--moments 9,36] [--views "from x,y,z,to x,y,z,explosion x,y,z,radius,frames…;…"]
+/// godot --fixed-fps 60 -- --fire folder --place map,x,y,z,yaw [--weapons id,id] [--blasts 8.5,5,0] [--burning 3.4] [--smokes 3.6 [--measure 1]] [--quality 0-3] [--size 960,540] [--parts glow=0]
+/// [--calm 3] [--weather 1|2] [--flash 3] [--moments 9,36] [--views "from x,y,z,to x,y,z,explosion x,y,z,radius,frames…;…"], a single number instead of an explosion: so many bullet holes
+/// [--map-views overview,street]: places, or how many of them, from <see cref="Tour.MapViews"/>
 /// [--hits upscaling=0/glow=0,reflections=0]: bullets, once for each group of changed parts
 /// </summary>
 public sealed partial class FireStage(ModContent content, string folder) : Node
@@ -62,6 +63,9 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
         m_Camera.Position = new Vector3(numbers[0], numbers[1], numbers[2]);
         m_Camera.RotationDegrees = new Vector3(0, numbers[3], 0);
         m_World.SetNight(Value("--night") is not null);
+        m_World.SetWeather((Weather)int.Parse(Value("--weather") ?? "0", System.Globalization.CultureInfo.InvariantCulture));
+        // With "--flash 3" the third lightning stands in the sky.
+        m_World.WorldSeconds = Value("--flash") is string number ? StormPlan.Of(int.Parse(number, System.Globalization.CultureInfo.InvariantCulture)).Second + 0.03 : 0;
         RenderingServer.RenderLoopEnabled = false;
         Run();
     }
@@ -97,8 +101,26 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
             string name = $"view-{n[0]:0}-{n[2]:0}";
             m_World.ClearField();
             m_Camera.LookAtFromPosition(new Vector3(n[0], n[1], n[2]), new Vector3(n[3], n[4], n[5]));
-            await Frames(2);
+            for (int i = 0; n.Length == 7 && i < n[6]; i++)
+            {
+                Shoot(((i % 4) - 1.5f) * 0.2f, (((i / 4) % 2) - 0.5f) * 0.24f);
+            }
+
+            await Frames(n.Length == 7 ? 150 : 2);
             await Draw($"{name}-000");
+            if (Value("--time") is string pictures)
+            {
+                int count = int.Parse(pictures, System.Globalization.CultureInfo.InvariantCulture);
+                Weather weather = (Weather)int.Parse(Value("--weather") ?? "0", System.Globalization.CultureInfo.InvariantCulture);
+                foreach (string without in (string[])["dry", "", "drops", "sky", "shadows", "ground", "water", "dry"])
+                {
+                    m_World.SetWeather(Weather.Dry);
+                    Rain.Left = [without];
+                    m_World.SetWeather(without == "dry" ? Weather.Dry : weather);
+                    await Measure($"{name} {(without == "dry" ? "dry" : without == "" ? "with everything" : $"without {without}")}", count);
+                }
+            }
+
             if (n.Length > 9)
             {
                 m_World.ShowExplosion(new Vector3(n[6], n[7], n[8]), n[9]);
@@ -110,6 +132,17 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
                     await Draw($"{name}-{gone:000}");
                 }
             }
+        }
+
+        // The places that the tours of the maps show too, but without a match. So it also works where a picture takes long.
+        string map = (Value("--place") ?? "base:arena").Split(',')[0].Split(':')[1];
+        string shown = Value("--map-views") ?? "";
+        foreach ((string name, Vector3 from, Vector3 to) in shown == "" ? [] : int.TryParse(shown, out int first) ? Tour.MapViews[map].Take(first) : Tour.MapViews[map].Where(view => shown.Split(',').Contains(view.Name)))
+        {
+            m_World.ClearField();
+            m_Camera.LookAtFromPosition(from, to);
+            await Frames(2);
+            await Draw($"{map}-{name}");
         }
 
         foreach (float radius in Numbers(Value("--blasts")))
@@ -126,6 +159,11 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
             await Frames(60);
         }
 
+        foreach (float radius in Numbers(Value("--smokes")))
+        {
+            await ShowSmoke(ground, radius);
+        }
+
         foreach (float radius in Numbers(Value("--burning")))
         {
             m_World.ShowFire(ground, radius, 6, null);
@@ -136,6 +174,96 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
         }
 
         GetTree().Quit();
+    }
+
+    /// <summary>The cloud of a grenade while it grows, stands and passes, then from its edge and from its middle.</summary>
+    private async Task ShowSmoke(Vector3 ground, float radius)
+    {
+        const float seconds = 16;
+        string name = $"smoke-{radius.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
+        m_World.ShowSmoke(ground, radius, seconds);
+        int passed = 0;
+        foreach (int moment in new[] { 15, 40, 200 })
+        {
+            await Frames(moment - passed);
+            passed = moment;
+            await Draw($"{name}-{moment:000}");
+        }
+
+        Transform3D before = m_Camera.GlobalTransform;
+        Vector3 back = (before.Origin - ground) with { Y = 0 };
+        back = back.Normalized();
+        foreach ((string place, float share) in new[] { ("edge", 1.05f), ("middle", 0.2f) })
+        {
+            m_Camera.LookAtFromPosition(ground + (back * radius * share) + (Vector3.Up * 1.6f), ground - (back * 4) + (Vector3.Up * 1.5f));
+            await Frames(2);
+            await Draw($"{name}-{place}");
+            await Measure($"{name}-{place}");
+        }
+
+        // From the other side of the sun
+        m_Camera.LookAtFromPosition(ground - (back * 8) + (Vector3.Up * 1.6f), ground + (Vector3.Up * 1.4f));
+        await Frames(2);
+        await Draw($"{name}-behind");
+        m_Camera.GlobalTransform = before;
+        await Measure($"{name}-ahead");
+        await Frames((int)((seconds - 1.2f) * 60) - passed);
+        await Draw($"{name}-passing");
+        m_World.ClearField();
+        await Frames(5);
+    }
+
+    /// <summary>What the graphics card needs for a picture with and without everything that is in the air, only with "--measure 1" and a real card.</summary>
+    private async Task Measure(string name)
+    {
+        if (Value("--measure") is null)
+        {
+            return;
+        }
+
+        const int pictures = 90;
+        Rid view = m_View.GetViewportRid();
+        RenderingServer.ViewportSetMeasureRenderTime(view, true);
+        GetTree().Paused = true;
+        RenderingServer.RenderLoopEnabled = true;
+        Dictionary<bool, List<double>> times = new() { [true] = [], [false] = [] };
+        // In turns, because the speed of the card changes with its temperature.
+        for (int turn = 0; turn < 6; turn++)
+        {
+            bool shown = turn % 2 == 0;
+            m_World.ShowClouds(shown);
+            await Drawn(20);
+            for (int i = 0; i < pictures / 3; i++)
+            {
+                await Drawn(1);
+                times[shown].Add(RenderingServer.ViewportGetMeasuredRenderTimeGpu(view));
+            }
+        }
+
+        m_World.ShowClouds(true);
+        RenderingServer.RenderLoopEnabled = false;
+        GetTree().Paused = false;
+        double Middle(bool shown) => times[shown].Order().ElementAt(pictures / 2);
+        GD.Print(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Graphics card, {name}: {Middle(true):0.00} ms with smoke, {Middle(false):0.00} ms without"));
+    }
+
+    /// <summary>What a picture costs, with "--time 5" on average of five: dry, with rain, and without each part of the rain. Without a graphics card only good for comparing.</summary>
+    private async Task Measure(string name, int pictures)
+    {
+        Rid view = m_View.GetViewportRid();
+        RenderingServer.ViewportSetMeasureRenderTime(view, true);
+        RenderingServer.RenderLoopEnabled = true;
+        // The first ones still belong to what was before.
+        await Frames(3);
+        double sum = 0;
+        for (int i = 0; i < pictures; i++)
+        {
+            await Frames(1);
+            sum += RenderingServer.ViewportGetMeasuredRenderTimeGpu(view);
+        }
+
+        RenderingServer.RenderLoopEnabled = false;
+        GD.Print(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"TIME {name}: {sum / pictures:0.0} ms"));
     }
 
     private async Task ShowWeapon(Weapon weapon)

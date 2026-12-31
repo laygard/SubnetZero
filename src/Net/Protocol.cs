@@ -41,10 +41,13 @@ public static class Protocol
     public const ushort Magic = 0x5A53;
 
     /// <summary>Increase whenever a packet layout or the simulation changes.</summary>
-    public const ushort Version = 20;
+    public const ushort Version = 21;
 
     /// <summary>How long after joining a connection may be silent. Later the limit is much lower.</summary>
     internal const double StartSeconds = 40;
+
+    /// <summary>For tests that draw without a graphics card: a connection may at least be silent for this long, because one picture can take many seconds.</summary>
+    public static double PatienceForTests { get; set; }
 
     public const int DefaultGamePort = 47771;
     public const int DiscoveryPort = 47770;

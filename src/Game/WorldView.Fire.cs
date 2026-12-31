@@ -63,7 +63,7 @@ public sealed partial class WorldView
         cloud.Position = position;
         for (int i = 0; i < 2; i++)
         {
-            cloud.Add(ShotSmoke(Vector3.Zero, forward, look.Smoke, 0.62f));
+            cloud.Add(ShotSmoke(Vector3.Zero, forward, look.Smoke, 0.62f, SunAt(position)));
         }
 
         cloud.Step(0.001f);
@@ -76,7 +76,7 @@ public sealed partial class WorldView
         MuzzleLook look = MuzzleLook.Of(weapon);
         if (weapon.FlashSize > 0)
         {
-            m_OwnBarrelSmoke.Add(ShotSmoke(position, forward, look.Smoke, 0.5f));
+            m_OwnBarrelSmoke.Add(ShotSmoke(position, forward, look.Smoke, 0.5f, m_SunShare));
             ThrowSparks(position, forward, look);
         }
     }
@@ -100,7 +100,7 @@ public sealed partial class WorldView
         if (m_NextWisp <= 0)
         {
             m_NextWisp = 0.07f;
-            m_OwnBarrelSmoke.Add(new Puff(place, Vector3.Up * 0.12f, 0.05f, 3.2f, 0.9f, GD.Randf() * 0.4f, 0.95f, 0.75f * heat, Colors.White * (2.1f * SmokeLight), 0, 1, 0.22f, 0, 0.1f, GD.Randf() - 0.5f));
+            m_OwnBarrelSmoke.Add(new Puff(place, Vector3.Up * 0.12f, 0.05f, 3.2f, 0.9f, GD.Randf() * 0.4f, 0.95f, 0.75f * heat, (Colors.White * 2) with { A = m_SunShare }, 0, 1, 0.22f, 0, 0.1f, GD.Randf() - 0.5f));
         }
     }
 
@@ -112,7 +112,7 @@ public sealed partial class WorldView
         float reach = m_IsNight ? 1.6f : 1;
         if (radius <= 0)
         {
-            blast.Bang(position, SmokeLight, reach);
+            blast.Bang(position, reach, SunAt(position));
             m_BlastSparks.Play(position, Vector3.Up, 0.35f);
             m_Haze.Wave(position, 2.5f, 0.14f);
             return;
@@ -127,7 +127,7 @@ public sealed partial class WorldView
         m_Blasts.RemoveAll(old => m_Time - old.Time > HitMemory);
         m_Blasts.Add((position, radius, m_Time));
         BlastGround ground = m_Impacts.ShowExplosion(position, radius);
-        blast.Explode(position, radius, ground.Dust, SmokeLight, reach, ground.Water);
+        blast.Explode(position, radius, ground.Dust, WaterLight, reach, ground.Water, SunAt);
         if (ground.Water is not > BlastGround.Deep)
         {
             m_BlastSparks.Play(position + (Vector3.Up * 0.1f), Vector3.Up, Mathf.Clamp(radius / 8, 0.6f, 1.6f));
@@ -136,12 +136,12 @@ public sealed partial class WorldView
         }
     }
 
-    private Puff ShotSmoke(Vector3 place, Vector3 forward, float amount, float thickness)
+    private Puff ShotSmoke(Vector3 place, Vector3 forward, float amount, float thickness, float sun)
     {
         Vector3 aside = new Vector3(GD.Randf() - 0.5f, GD.Randf() - 0.3f, GD.Randf() - 0.5f) * 0.6f;
         return new Puff(
             place + (forward * 0.05f), (forward * (1.6f + (GD.Randf() * 1.4f)) * Mathf.Sqrt(amount)) + aside, 0.17f * Mathf.Sqrt(amount), 2.6f, 0.5f + (GD.Randf() * 0.4f),
-            GD.Randf() * 0.4f, 0.95f, thickness * Mathf.Min(1.6f, Mathf.Sqrt(amount) * 1.2f), Colors.White * (2 * SmokeLight), 0, 6, 0.25f, 0, 0.05f, GD.Randf() - 0.5f);
+            GD.Randf() * 0.4f, 0.95f, thickness * Mathf.Min(1.6f, Mathf.Sqrt(amount) * 1.2f), (Colors.White * 1.9f) with { A = sun }, 0, 6, 0.25f, 0, 0.05f, GD.Randf() - 0.5f);
     }
 
     private void ThrowSparks(Vector3 position, Vector3 forward, MuzzleLook look)
@@ -203,15 +203,19 @@ public sealed partial class WorldView
         m_PowderSparks.ShowSample(place);
         m_BlastSparks.ShowSample(place);
         m_Haze.Heat(place, 0.01f, 0, 60);
+        AddChild(m_SmokeSample = new SmokeCloud(0.01f, 60, m_SmokeLight, 1, _ => 1) { Position = place });
         AddChild(m_FireSample = new FirePatch(0.0001f, 60, null) { Position = place });
     }
 
     private FirePatch? m_FireSample;
+    private SmokeCloud? m_SmokeSample;
 
     private void HideFireSamples()
     {
         m_FireSample?.QueueFree();
         m_FireSample = null;
+        m_SmokeSample?.QueueFree();
+        m_SmokeSample = null;
         m_PowderSparks.HideSample();
         m_BlastSparks.HideSample();
         ClearFire();

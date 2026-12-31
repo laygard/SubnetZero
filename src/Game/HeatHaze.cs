@@ -48,6 +48,9 @@ public sealed partial class HeatHaze : CanvasLayer
         }
         """;
 
+    /// <summary>For <see cref="ShaderPrograms"/>.</summary>
+    public static IEnumerable<string> Programs => [Code];
+
     private sealed class Source
     {
         public Vector3 Place;
@@ -55,7 +58,7 @@ public sealed partial class HeatHaze : CanvasLayer
         public bool IsWave;
     }
 
-    private readonly ShaderMaterial m_Material = new() { Shader = new Shader { Code = Code } };
+    private readonly ShaderMaterial m_Material = new() { Shader = ShaderPrograms.Get(Code) };
     private readonly List<Source> m_Sources = [];
     private readonly Vector4[] m_Spots = new Vector4[Most];
     private readonly Vector4[] m_Rings = new Vector4[Most];

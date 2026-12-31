@@ -5,5 +5,6 @@
   "size": [0.24, 0.066, 0.107],
   "health": 15,
   "material": "wood",
-  "floats": 0.45
+  "floats": 0.45,
+  "kilos": 0.5
 }

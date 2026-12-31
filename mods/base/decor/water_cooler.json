@@ -5,5 +5,6 @@
   "size": [0.32, 1.2, 0.36],
   "health": 45,
   "material": "plastic",
-  "color": "#8fb6cc"
+  "color": "#8fb6cc",
+  "kilos": 14
 }

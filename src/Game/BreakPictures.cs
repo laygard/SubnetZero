@@ -18,44 +18,40 @@ public static class BreakPictures
 
     private static readonly ConcurrentDictionary<SurfaceKind, (ImageTexture Color, ImageTexture Normal)?> m_All = [];
 
+    /// <summary>Broken tiles and torn plastic, where another material comes to light. For all others see <see cref="SurfaceOf"/>.</summary>
     public static (ImageTexture Color, ImageTexture Normal)? Of(SurfaceKind kind) => m_All.GetOrAdd(kind, Create);
+
+    private static readonly ConcurrentDictionary<SurfaceKind, HolePicture?> m_Surfaces = [];
+
+    /// <summary>The same for <see cref="HoleSurface"/>: only brighter or darker than the wall around it. Null for what has a color of its own.</summary>
+    public static HolePicture? SurfaceOf(SurfaceKind kind) => m_Surfaces.GetOrAdd(kind, kind => kind switch
+    {
+        SurfaceKind.Concrete or SurfaceKind.Metal => HolePictures.CreateBroken(kind),
+        SurfaceKind.Wood => CreateSurface((x, y) => Splinters(y, x), 0.36f),
+        SurfaceKind.Sand or SurfaceKind.Grass => CreateSurface(Crater, 0.20f),
+        _ => null,
+    });
+
+    private static HolePicture CreateSurface(Painter paint, float middle)
+    {
+        byte[] surface = new byte[Size * Size * 4];
+        (Color[] colors, Vector3[] normals) = Draw(paint);
+        for (int i = 0; i < colors.Length; i++)
+        {
+            Color color = colors[i];
+            float tone = Mathf.Lerp(1, color.Luminance / middle, color.A);
+            (surface[i * 4], surface[(i * 4) + 1], surface[(i * 4) + 2], surface[(i * 4) + 3]) = HolePictures.Pack(Vector3.Back.Lerp(normals[i], Mathf.SmoothStep(0, 0.4f, color.A)).Normalized(), tone);
+        }
+
+        return new HolePicture(HolePictures.Finish(Size, surface), null, 1);
+    }
 
     private static (ImageTexture Color, ImageTexture Normal)? Create(SurfaceKind kind) => kind switch
     {
-        SurfaceKind.Concrete => Create(Plaster),
-        SurfaceKind.Wood => Create(Splinters),
-        SurfaceKind.Metal => Create(Dents),
         SurfaceKind.Tiles => Create(BrokenTiles),
         SurfaceKind.Plastic => Create(Shell),
-        SurfaceKind.Sand or SurfaceKind.Grass => Create(Crater),
         _ => null,
     };
-
-    /// <summary>The upper layer has come off. Below it there are stones in grey mortar.</summary>
-    private static (Color Color, float Height) Plaster(float x, float y)
-    {
-        float edge = 0.66f + (0.34f * Fractal(x * 2.2f, y * 2.2f, 1)) + (0.10f * Fractal(x * 9, y * 9, 2)) - 0.16f;
-        float inside = edge - Mathf.Sqrt((x * x) + (y * y));
-        if (inside < -0.05f)
-        {
-            // Fine cracks run on through the plaster.
-            float crack = Mathf.Abs(Fractal(x * 3.1f, y * 3.1f, 3) - 0.5f);
-            float reach = Mathf.Clamp(1 + ((inside + 0.05f) * 3.2f), 0, 1);
-            return (new Color(0.1f, 0.09f, 0.08f, crack < 0.012f ? 0.75f * reach : 0), crack < 0.012f ? -0.12f * reach : 0);
-        }
-
-        float grain = Fractal(x * 26, y * 26, 4);
-        if (inside < 0.035f)
-        {
-            // The broken edge is bright and stands up a little.
-            return (new Color(0.80f, 0.77f, 0.72f, Mathf.SmoothStep(-0.05f, -0.01f, inside)), -0.35f * Mathf.SmoothStep(-0.03f, 0.035f, inside));
-        }
-
-        float stone = Fractal(x * 7, y * 7, 5);
-        float tone = 0.34f + (0.20f * grain) + (stone > 0.56f ? 0.13f : 0);
-        float shade = Mathf.Lerp(0.6f, 1, Mathf.SmoothStep(0.035f, 0.14f, inside));
-        return (new Color(tone * 1.04f * shade, tone * 0.98f * shade, tone * 0.90f * shade, 1), -0.55f - (0.25f * grain) + (stone > 0.56f ? 0.18f : 0));
-    }
 
     /// <summary>Long pale fibers around a dark hole.</summary>
     private static (Color Color, float Height) Splinters(float x, float y)
@@ -70,22 +66,10 @@ public static class BreakPictures
             return (new Color(0.5f, 0.35f, 0.2f, 0), 0);
         }
 
-        float hole = Mathf.SmoothStep(0.55f, 0.8f, inside + (0.25f * (fiber - 0.5f)));
+        float hole = Mathf.SmoothStep(0.72f, 0.92f, inside + (0.25f * (fiber - 0.5f)));
         Color pale = new(0.68f + (0.16f * fiber), 0.50f + (0.14f * fiber), 0.30f + (0.10f * fiber));
         Color color = pale.Darkened(0.3f * (1 - fiber)).Lerp(new Color(0.06f, 0.04f, 0.025f), hole);
         return (color with { A = Mathf.SmoothStep(0, 0.06f, inside) }, (-0.25f * inside) - (0.35f * fiber) - (0.6f * hole));
-    }
-
-    /// <summary>Bent sheet: mostly structure, bare metal where the paint is gone.</summary>
-    private static (Color Color, float Height) Dents(float x, float y)
-    {
-        float distance = Mathf.Sqrt((x * x) + (y * y));
-        float dent = Mathf.SmoothStep(0.96f, 0.1f, distance + (0.14f * (Fractal(x * 3, y * 3, 21) - 0.5f)));
-        float bare = Mathf.SmoothStep(0.42f, 0.5f, (dent * 0.75f) + (0.36f * (Fractal(x * 8, y * 8, 22) - 0.5f)));
-        float scratch = Fractal((x * 3) + (y * 40), (y * 2) - (x * 2), 23);
-        float tone = 0.42f + (0.22f * scratch);
-        Color color = new Color(0.10f, 0.10f, 0.105f).Lerp(new Color(tone, tone, tone * 1.02f), bare);
-        return (color with { A = Mathf.Max(0.30f * dent, 0.94f * bare) }, -0.95f * dent * dent);
     }
 
     /// <summary>Some tiles are gone, others have cracks.</summary>
@@ -148,9 +132,9 @@ public static class BreakPictures
         return (color with { A = 0.92f * Mathf.SmoothStep(0.94f, 0.66f, distance + (0.12f * grain)) }, (-0.9f * hollow) + (0.45f * rim) + (0.12f * grain));
     }
 
-    private static (ImageTexture Color, ImageTexture Normal) Create(Painter paint)
+    private static (Color[] Colors, Vector3[] Normals) Draw(Painter paint)
     {
-        byte[] colors = new byte[Size * Size * 4];
+        var colors = new Color[Size * Size];
         float[] heights = new float[Size * Size];
         for (int row = 0; row < Size; row++)
         {
@@ -160,22 +144,33 @@ public static class BreakPictures
                 (Color color, float height) = paint(x, y);
                 // Nothing may touch the edge of the picture, there it would be cut off.
                 float free = Mathf.SmoothStep(0.99f, 0.94f, Mathf.Max(Mathf.Abs(x), Mathf.Abs(y)));
-                int at = ((row * Size) + column) * 4;
-                (colors[at], colors[at + 1], colors[at + 2], colors[at + 3]) = (ToByte(color.R), ToByte(color.G), ToByte(color.B), ToByte(color.A * free));
+                colors[(row * Size) + column] = color with { A = color.A * free };
                 heights[(row * Size) + column] = height * free;
             }
         }
 
-        byte[] normals = new byte[Size * Size * 3];
+        var normals = new Vector3[Size * Size];
         for (int row = 0; row < Size; row++)
         {
             for (int column = 0; column < Size; column++)
             {
                 float At(int c, int r) => heights[(Math.Clamp(r, 0, Size - 1) * Size) + Math.Clamp(c, 0, Size - 1)];
-                Vector3 normal = new Vector3((At(column - 1, row) - At(column + 1, row)) * 3.2f, (At(column, row + 1) - At(column, row - 1)) * 3.2f, 1).Normalized();
-                int at = ((row * Size) + column) * 3;
-                (normals[at], normals[at + 1], normals[at + 2]) = (ToByte((normal.X * 0.5f) + 0.5f), ToByte((normal.Y * 0.5f) + 0.5f), ToByte((normal.Z * 0.5f) + 0.5f));
+                normals[(row * Size) + column] = new Vector3((At(column - 1, row) - At(column + 1, row)) * 3.2f, (At(column, row + 1) - At(column, row - 1)) * 3.2f, 1).Normalized();
             }
+        }
+
+        return (colors, normals);
+    }
+
+    private static (ImageTexture Color, ImageTexture Normal) Create(Painter paint)
+    {
+        (Color[] drawn, Vector3[] leaning) = Draw(paint);
+        byte[] colors = new byte[Size * Size * 4], normals = new byte[Size * Size * 3];
+        for (int i = 0; i < drawn.Length; i++)
+        {
+            (Color color, Vector3 normal) = (drawn[i], leaning[i]);
+            (colors[i * 4], colors[(i * 4) + 1], colors[(i * 4) + 2], colors[(i * 4) + 3]) = (ToByte(color.R), ToByte(color.G), ToByte(color.B), ToByte(color.A));
+            (normals[i * 3], normals[(i * 3) + 1], normals[(i * 3) + 2]) = (ToByte((normal.X * 0.5f) + 0.5f), ToByte((normal.Y * 0.5f) + 0.5f), ToByte((normal.Z * 0.5f) + 0.5f));
         }
 
         return (Finish(Image.CreateFromData(Size, Size, false, Image.Format.Rgba8, colors), false), Finish(Image.CreateFromData(Size, Size, false, Image.Format.Rgb8, normals), true));
@@ -188,7 +183,7 @@ public static class BreakPictures
     }
 
     /// <summary>Several layers of soft noise, 0 to 1.</summary>
-    private static float Fractal(float x, float y, int seed)
+    internal static float Fractal(float x, float y, int seed)
     {
         float sum = 0, strength = 0.5f;
         for (int i = 0; i < 4; i++)
@@ -208,7 +203,7 @@ public static class BreakPictures
         return Mathf.Lerp(Mathf.Lerp(Random(column, row, seed), Random(column + 1, row, seed), u), Mathf.Lerp(Random(column, row + 1, seed), Random(column + 1, row + 1, seed), u), v);
     }
 
-    private static float Random(int column, int row, int seed)
+    internal static float Random(int column, int row, int seed)
     {
         uint value = ((uint)column * 374761393u) + ((uint)row * 668265263u) + ((uint)seed * 2246822519u);
         value = (value ^ (value >> 13)) * 1274126177u;

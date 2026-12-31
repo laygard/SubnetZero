@@ -13,6 +13,9 @@ public sealed partial class GameSession
 {
     private const double WeightOfRest = 400_000;
 
+    /// <summary>On a new graphics card the shaders take nearly a third of the whole time.</summary>
+    private const double ShadersPerWorld = 0.45;
+
     /// <summary>The first pictures of a new world take longer than the others. Nobody has to see that.</summary>
     private const int HiddenPictures = 3;
 
@@ -46,8 +49,14 @@ public sealed partial class GameSession
     /// <summary>Finished share of the work for the map, 0 to 1.</summary>
     public float LoadingProgress => m_Job?.Progress ?? (m_Entered || WaitsForPlayer ? 1 : 0);
 
-    /// <summary>The world stands, the graphics card draws it for the first time. At the very first start that takes several seconds without a new picture.</summary>
+    /// <summary>The world stands, the graphics card gets to know it.</summary>
     public bool IsPreparingGraphics { get; private set; }
+
+    /// <summary>That takes unusually long, because it has never happened on this computer before.</summary>
+    public bool TakesLonger => m_World.WarmUp.IsLong || (m_World.WarmUp.IsNewCard && !WaitsForPlayer);
+
+    /// <summary>For how long the graphics card has been at it.</summary>
+    public int PreparingSeconds => (int)m_World.WarmUp.Seconds;
 
     /// <summary>Returns true while there is nothing to play yet.</summary>
     private bool UpdateLoading(double delta)
@@ -205,7 +214,7 @@ public sealed partial class GameSession
         GameMap map = m_Client.Map.Original;
         Loca.Mods = content;
 
-        List<LoadWork> files = [assets.MapWork(map, model => m_NewModel = model), .. assets.LawnWork(map, sown => m_World.Sown = sown), .. assets.TextureWork(map), .. assets.ModelWork(map.Details.Select(detail => detail.Model), ModAssets.PrepareDetail), .. assets.ModelWork(Enumerable.Range(0, m_Client.Decor.Count).Select(index => m_Client.Decor[index].Type.Model).Concat(ParkedModels(map, content)))];
+        List<LoadWork> files = [assets.MapWork(map, model => m_NewModel = model), .. assets.LawnWork(map, sown => m_World.Sown = sown), .. assets.TextureWork(map), .. assets.ModelWork(map.Details.Select(detail => detail.Model), ModAssets.PrepareDetail), .. assets.ModelWork(Enumerable.Range(0, m_Client.Decor.Count).Select(index => m_Client.Decor[index].Type).Where(type => type.IsLoose).Select(type => type.Model), keepsShapes: true), .. assets.ModelWork(Enumerable.Range(0, m_Client.Decor.Count).Select(index => m_Client.Decor[index].Type).Where(type => !type.IsLoose).Select(type => type.Model).Concat(ParkedModels(map, content)))];
         if (first)
         {
             // Loaded now, so that the picture does not stop when a weapon or a player appears for the first time.
@@ -215,8 +224,30 @@ public sealed partial class GameSession
         }
 
         double field = m_Client.Decor.Count * DecorView.WeightPerPiece;
-        job.Plan(files.Sum(file => file.Weight) + WorldView.WeightOf(map) + field + WeightOfRest + (RevealingPictures * WeightPerPicture));
+        double weightOfWorld = files.Sum(file => file.Weight) + WorldView.WeightOf(map) + field + WeightOfRest + (RevealingPictures * WeightPerPicture);
+        double weightOfShaders = first && m_World.WarmUp.IsNewCard ? weightOfWorld * ShadersPerWorld : 0;
+        job.Plan(weightOfWorld + weightOfShaders);
         yield return LoadStep.Next;
+
+        if (first)
+        {
+            // Before there is anything that the engine would have to translate once more.
+            m_World.AddLight(m_Settings.Graphics);
+            double left = weightOfShaders;
+            void Learned(double share)
+            {
+                left -= weightOfShaders * share;
+                job.Finish(weightOfShaders * share);
+            }
+
+            foreach (LoadStep step in m_World.WarmUp.LearnEffects(GetViewport(), m_Settings.Graphics, Learned))
+            {
+                yield return step;
+            }
+
+            // Less was left to do if an earlier loading was cancelled.
+            job.Finish(left);
+        }
 
         m_Files = new BackgroundWork(files);
         while (!m_Files.IsDone)
@@ -243,6 +274,8 @@ public sealed partial class GameSession
         m_Loose.Map = map;
         m_Loose.Clear();
         yield return LoadStep.Next;
+        m_Shards.Clear();
+        m_Decor.IsStill = m_Client.DecorStaysStill;
         foreach (LoadStep step in m_Decor.Build(m_Client.Decor, assets, job))
         {
             yield return step;
@@ -270,12 +303,13 @@ public sealed partial class GameSession
 
         // Before the server lets the player in: nobody should be shot while the graphics card is still busy.
         LookAcross(map);
-        GetViewport().Disable3D = false;
         foreach (LoadStep step in m_World.Reveal(RevealingPictures))
         {
             job.Finish(WeightPerPicture);
             yield return step;
         }
+
+        m_World.WarmUp.RememberCard();
     }
 
     /// <summary>Vehicles that stand on the map or behind its border, and their windows. They are the largest models after the map itself.</summary>

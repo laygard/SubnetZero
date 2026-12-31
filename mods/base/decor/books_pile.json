@@ -4,5 +4,6 @@
   "model": "assets/props/books_pile.glb",
   "size": [0.303, 0.105, 0.373],
   "health": 20,
-  "material": "cardboard"
+  "material": "cardboard",
+  "kilos": 2.5
 }

@@ -4,5 +4,6 @@
   "model": "assets/props/towels.glb",
   "size": [0.46, 0.42, 0.34],
   "health": 20,
-  "material": "cardboard"
+  "material": "cardboard",
+  "kilos": 1.5
 }

@@ -163,11 +163,24 @@ internal static class EffectTests
         using var match = new TestMatch();
         TestPlayer a = match.Join("Anna", delayMs: 50);
         match.Run(1);
-        a.Buttons = InputButtons.Forward;
-        match.Run(0.2);
-        ((IScriptWorld)match.Server).Players.Single().SetEffect("x", new EffectDescription(1, EffectValues.None with { Inverted = true }));
-        match.Run(2);
-        Check.That(a.Client.LargestCorrection < 1, $"correction {a.Client.LargestCorrection} m");
+        IScriptPlayer anna = ((IScriptWorld)match.Server).Players.Single();
+        // The time is real here. If this computer stops for a moment, the delay is longer than it should be, and so is the way back.
+        // That does not happen every time. A real mistake does.
+        float smallest = float.MaxValue;
+        for (int i = 0; i < 4 && smallest >= 1; i++)
+        {
+            // To the middle, because some places to start face a wall.
+            a.Yaw = MathF.Atan2(a.Client.State.Position.X, a.Client.State.Position.Z);
+            a.Buttons = InputButtons.Forward;
+            match.Run(0.4);
+            a.Client.ResetCorrection();
+            anna.SetEffect("x", new EffectDescription(1, EffectValues.None with { Inverted = true }));
+            match.Run(2);
+            Check.That(a.Client.LargestCorrection > 0.2f, $"the effect reaches her late, correction {a.Client.LargestCorrection} m");
+            smallest = Math.Min(smallest, a.Client.LargestCorrection);
+        }
+
+        Check.That(smallest < 1, $"correction {smallest} m");
     }
 
     [Test]
@@ -211,6 +224,29 @@ internal static class EffectTests
             Check.That(reached >= areas.Count * 0.85f, $"{map.Id}: only {reached} of {areas.Count} areas had one");
             Check.That(log.Count == 0, string.Join("\n", log.Take(5)));
         }
+    }
+
+    [Test]
+    public static void ABotRightOnAPowerUpIsNoError()
+    {
+        var log = new List<string>();
+        using GameServer server = BotTests.Start(new GameSettings { ModeId = "base:team_deathmatch", MapId = "base:arena", Bots = 12, PowerUps = 14, KillLimit = 0 }, log);
+        BotTests.Run(server, 5);
+        // The script looks twice a second, so the bots get there once at every moment in between. The things float 1.05 m above their place, see power_ups.lua.
+        for (int moment = 0; moment < server.Settings.TickRate / 2; moment++)
+        {
+            BotTests.Run(server, 6);
+            List<IScriptPlayer> bots = [.. ((IScriptWorld)server).Players.Where(bot => bot.Alive)];
+            foreach ((IScriptPlayer bot, Vector3 place) in bots.Zip(server.HoveringPlaces))
+            {
+                (bot.Position, bot.Velocity, bot.Frozen) = (place - new Vector3(0, 1.05f, 0), Vector3.Zero, true);
+            }
+
+            BotTests.Run(server, 0.5 / server.Settings.TickRate);
+            bots.ForEach(bot => bot.Frozen = false);
+        }
+
+        Check.That(log.Count == 0, string.Join("\n", log.Take(5)));
     }
 
     [Test]

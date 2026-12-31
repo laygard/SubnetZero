@@ -51,6 +51,9 @@ public static class FlagCloth
         }
         """;
 
+    /// <summary>For <see cref="ShaderPrograms"/>.</summary>
+    public static System.Collections.Generic.IEnumerable<string> Programs => [Code];
+
     private static Shader? m_Shader;
 
     /// <summary>
@@ -87,7 +90,7 @@ public static class FlagCloth
                 return;
             }
 
-            var material = new ShaderMaterial { ResourceName = name, Shader = m_Shader ??= new Shader { Code = Code } };
+            var material = new ShaderMaterial { ResourceName = name, Shader = m_Shader ??= ShaderPrograms.Get(Code) };
             material.SetShaderParameter("mask", original?.AlbedoTexture ?? new GradientTexture1D { Gradient = new Gradient { Colors = [Colors.Black, Colors.Black] } });
             material.SetShaderParameter("tint", tint);
             material.SetShaderParameter("phase", GD.Randf() * Mathf.Tau);

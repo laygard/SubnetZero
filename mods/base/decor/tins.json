@@ -4,5 +4,6 @@
   "model": "assets/props/tins.glb",
   "size": [0.332, 0.148, 0.245],
   "health": 20,
-  "material": "metal"
+  "material": "metal",
+  "kilos": 1.5
 }

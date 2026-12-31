@@ -97,6 +97,14 @@ public sealed record GameModeInfo
     /// <summary>False if bots cannot play this mode. The host cannot add any then.</summary>
     public bool Bots { get; init; } = true;
 
+    /// <summary>Settings whose sum is the number of bots, for modes that are played against them. The usual number of the host then does not count.</summary>
+    public IReadOnlyList<string> BotSettings { get; init; } = [];
+
+    /// <summary>How many bots the mode wants for itself, or null if the host decides that as usual.</summary>
+    /// <param name="valueOf">The value of a setting.</param>
+    public int? OwnBots(Func<SettingInfo, double> valueOf) =>
+        BotSettings.Count == 0 ? null : (int)Settings.Where(setting => BotSettings.Contains(setting.Id)).Sum(setting => Math.Clamp(valueOf(setting), setting.Min, setting.Max));
+
     /// <summary>Whether kills stay a secret while the match runs: no messages, no numbers in the list of players.</summary>
     public bool Secret { get; init; }
 
@@ -784,6 +792,11 @@ public sealed class ModContent
             if (missing is not null)
             {
                 throw new ModException($"{mode.Id}: the weapon '{missing}' does not exist");
+            }
+
+            if (mode.BotSettings.FirstOrDefault(id => mode.Settings.All(setting => setting.Id != id)) is string absent)
+            {
+                throw new ModException($"{mode.Id}: 'botSettings' names '{absent}', which is not one of its settings");
             }
 
             if (mode.TeamNames.Count is not (0 or 2))

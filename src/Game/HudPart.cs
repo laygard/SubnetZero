@@ -20,6 +20,13 @@ public abstract partial class HudPart : Control
     /// <summary>Whether the player should see it. The change takes a moment.</summary>
     public bool Shown { get; set; }
 
+    /// <summary>Gone at once instead of fading.</summary>
+    public void Vanish()
+    {
+        Shown = Visible = false;
+        Modulate = Modulate with { A = 0 };
+    }
+
     public override void _Process(double delta)
     {
         float opacity = Mathf.MoveToward(Modulate.A, Shown ? 1 : 0, (float)delta * FadePerSecond);

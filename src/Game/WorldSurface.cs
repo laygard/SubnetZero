@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Godot;
+using SubnetZero.Core;
 using SubnetZero.ModApi;
 
 namespace SubnetZero.Game;
@@ -15,6 +16,7 @@ public static class WorldSurface
         shader_type spatial;
         render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
 
+        """ + Rain.Code + """
         uniform vec4 tint : source_color = vec4(1.0);
         uniform sampler2D albedo_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
         uniform sampler2D normal_map : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -40,6 +42,8 @@ public static class WorldSurface
         uniform float worn_share = 0.0;
         // 0 to 1, how much of the ground is wet
         uniform float wet = 0.0;
+        // 1 for a lawn, which soaks up almost all of the rain
+        uniform float drinks = 0.0;
         // 0 low, 1 medium, 2 high
         uniform int quality = 1;
 
@@ -76,6 +80,15 @@ public static class WorldSurface
                 return vec3(n.x, 0.0, -n.y) + vec3(0.0, base.y, 0.0) * n.z + vec3(base.x, 0.0, base.z);
             }
             return vec3(n.x, n.y, 0.0) + vec3(0.0, 0.0, base.z) * n.z + vec3(base.x, base.y, 0.0);
+        }
+
+        // How much a puddle mirrors where the eye meets the clouds in it. The engine only knows a blurred sky for that, which is the same grey
+        // everywhere, and the puddle would look like dry stone. Stronger than real water, because the pictures are not as bright as a real sky.
+        float cloud_mirror(vec3 look, vec2 lean) {
+            vec3 up = normalize(vec3(look.x, -look.y, look.z)) + vec3(lean.x, 0.0, lean.y) * 0.5;
+            vec2 at = up.xz / (max(up.y, 0.0) + 0.22);
+            float cloud = textureLod(stain_map, at * 0.16 + 0.21, 0.0).r * 0.7 + textureLod(stain_map, at * 0.43 + 0.57, 0.0).r * 0.3;
+            return mix(0.62, 1.15, smoothstep(0.74, 0.96, cloud));
         }
 
         vec3 unpack(vec3 n) {
@@ -248,17 +261,53 @@ public static class WorldSurface
 
             // Wet ground: first dark, then a flat film of water in the lower places.
             float level_ground = smoothstep(0.86, 0.985, base.y);
-            if (wet > 0.0 && level_ground > 0.0) {
-                float pool = texture(stain_map, place.xz / 19.0 + 0.13).r * 0.62 + texture(stain_map, place.xz / 6.1 + 0.71).r * 0.38;
+            float water = wet;
+            float falls = 0.0;
+            float bright = 0.0;
+            if (rain.x > 0.0 && rain.z < 0.5) {
+                // The edge below a roof is not a straight line, wind and splashes blur it.
+                vec3 spot = place + base * 0.3;
+                spot.xz += (soil.rg - 0.5) * 0.5;
+                falls = under_sky(spot);
+                water = mix(wet, max(wet, rain.y), falls);
+                // Stone and earth soak it up and get dark, paint and metal only shine.
+                float soaks = falls * smoothstep(0.1, 0.45, shine) * (1.0 - surface.b * metal);
+                float runs = mix(0.45 + 0.4 * patches, 1.0, level_ground);
+                // What is dark already hardly gets darker.
+                bright = smoothstep(0.08, 0.4, dot(color, vec3(0.3, 0.6, 0.1)));
+                color *= 1.0 - mix(0.26, 0.56, bright) * soaks * runs;
+                // From 0.7 on the graphics card does not look for what is mirrored. That is only worth its time in the puddles.
+                shine = mix(shine, min(shine, max(shine * 0.7, 0.72)), falls * runs);
+            }
+            if (water > 0.0 && level_ground > 0.0) {
+                // Rain gathers in more and smaller puddles than what stands there anyway.
+                float pool = mix(texture(stain_map, place.xz / 19.0 + 0.13).r, texture(stain_map, place.xz / 6.1 + 0.71).r, mix(0.38, 0.6, falls));
                 float low = 1.0 - pool + (1.0 - ao) * 0.10;
-                float damp = smoothstep(0.30 - wet * 0.30, 0.42 - wet * 0.30, low) * level_ground;
-                float film = smoothstep(0.37 - wet * 0.30, 0.42 - wet * 0.30, low) * level_ground;
-                color *= mix(1.0, 0.55, damp);
-                shine = mix(shine, shine * 0.55, damp);
-                shine = mix(shine, 0.07, film);
+                float damp = smoothstep(0.30 - water * 0.30, 0.42 - water * 0.30, low) * level_ground;
+                float film = smoothstep(0.37 - water * 0.30, 0.42 - water * 0.30, low) * level_ground;
+                // Puddles of rain have a clear edge, and between them it is only damp.
+                float shore = 0.415 - water * 0.30 + drinks * 0.15;
+                film = mix(film, smoothstep(shore, shore + 0.015, low) * level_ground, falls);
+                color *= mix(1.0, mix(0.55, 0.88, falls), damp);
+                // One only sees the sky in a puddle whose ground is dark.
+                color *= 1.0 - mix(0.6, 0.8, bright) * falls * film;
+                shine = mix(shine, shine * 0.55, damp * (1.0 - falls));
+                shine = mix(shine, mix(0.07, 0.03, falls), film);
                 // Water reflects half as much as stone or glass.
-                shiny = mix(shiny, 0.24, film);
-                normal = mix(normal, base, film * 0.94);
+                shiny = mix(shiny, 0.24, film * (1.0 - falls));
+                normal = mix(normal, base, film * mix(0.94, 1.0, falls));
+                if (falls * film > 0.01) {
+                    // Far away the rings are smaller than a pixel. There the water is only a little rougher.
+                    float clear = 1.0 - smoothstep(9.0, 20.0, far);
+                    shine = mix(shine, 0.16, falls * film * (1.0 - clear));
+                    vec3 lean = vec3(0.0);
+                    if (clear > 0.0) {
+                        lean = rings(place.xz) * falls * film * clear * 0.4;
+                        normal += vec3(lean.x, 0.0, lean.y);
+                        color *= ring_light(lean, place, CAMERA_POSITION_WORLD);
+                    }
+                    shiny = mix(shiny, cloud_mirror(place - CAMERA_POSITION_WORLD, lean.xy), falls * film);
+                }
                 ao = mix(ao, 1.0, film);
             }
 
@@ -273,6 +322,9 @@ public static class WorldSurface
         }
         """;
 
+    /// <summary>For <see cref="ShaderPrograms"/>.</summary>
+    public static IEnumerable<string> Programs => [Code];
+
     private static readonly List<System.WeakReference<ShaderMaterial>> m_All = [];
     private static Shader? m_Shader;
     private static ImageTexture? m_Grain;
@@ -286,7 +338,7 @@ public static class WorldSurface
     /// <param name="info">Depth of the picture and whether it may be scattered.</param>
     public static ShaderMaterial Create(StandardMaterial3D like, Texture2D stains, Texture2D? height, MaterialInfo info, float wet, StandardMaterial3D? worn = null)
     {
-        m_Shader ??= new Shader { Code = Code };
+        m_Shader ??= ShaderPrograms.Get(Code);
         var material = new ShaderMaterial { ResourceName = like.ResourceName, Shader = m_Shader };
         material.SetShaderParameter("tint", like.AlbedoColor);
         foreach ((string name, Texture2D? picture) in new[] { ("albedo_map", like.AlbedoTexture), ("normal_map", like.NormalTexture), ("orm_map", like.AOTexture), ("height_map", height) })
@@ -315,6 +367,7 @@ public static class WorldSurface
         }
 
         material.SetShaderParameter("wet", wet);
+        material.SetShaderParameter("drinks", info.Kind == SurfaceKind.Grass ? 1 : 0);
         material.SetShaderParameter("quality", m_Quality);
         m_All.RemoveAll(entry => !entry.TryGetTarget(out ShaderMaterial? old) || !GodotObject.IsInstanceValid(old));
         m_All.Add(new System.WeakReference<ShaderMaterial>(material));

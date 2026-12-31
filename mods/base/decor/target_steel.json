@@ -9,5 +9,6 @@
   ],
   "health": 100,
   "material": "metal",
-  "color": "#d8a21c"
+  "color": "#d8a21c",
+  "fastened": true
 }

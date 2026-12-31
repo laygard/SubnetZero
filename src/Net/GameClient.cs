@@ -139,6 +139,10 @@ public sealed partial class GameClient : IDisposable
 
     /// <summary>Decided by the server, so that nobody sees more than others.</summary>
     public bool IsNight { get; private set; }
+    public Weather Weather { get; private set; }
+
+    /// <summary>Seconds since the start of the server at the moment that is on the screen, for everything that all players have to see at once.</summary>
+    public double WorldSeconds => ViewTick() / Session.TickRate;
 
     /// <summary>What the water of the map does. How high it is stands in <see cref="State"/>.</summary>
     public WaterPhase Water { get; private set; }
@@ -299,7 +303,7 @@ public sealed partial class GameClient : IDisposable
         }
         else if (Status != ClientStatus.Disconnected)
         {
-            double timeout = Now - m_Joined < Protocol.StartSeconds ? Protocol.StartSeconds : ConnectionTimeoutSeconds;
+            double timeout = Math.Max(Protocol.PatienceForTests, Now - m_Joined < Protocol.StartSeconds ? Protocol.StartSeconds : ConnectionTimeoutSeconds);
             if (Now - m_LastHeard > timeout)
             {
                 Disconnect(DisconnectReason.ConnectionLost);
@@ -446,7 +450,18 @@ public sealed partial class GameClient : IDisposable
     }
 
     /// <summary>Moves what floats to where it is in the picture. Once for every picture.</summary>
-    public void FloatDecor() => Decor.Float(m_State.WaterLevel, ViewTick() / Session.TickRate, Content.Modes[Session.ModeId].StillDecor);
+    public void FloatDecor()
+    {
+        double seconds = DecorSeconds;
+        Decor.Move(seconds, Map);
+        Decor.Float(m_State.WaterLevel, seconds, DecorStaysStill);
+    }
+
+    /// <summary>The moment that the picture shows of everything that floats or falls, on the clock of the server.</summary>
+    public double DecorSeconds => ViewTick() / Session.TickRate;
+
+    /// <summary>In this mode loose things never move and show no damage, or they would tell who is real.</summary>
+    public bool DecorStaysStill => Content.Modes[Session.ModeId].StillDecor;
 
     private double ViewTick() => Math.Max(0, (Now * Session.TickRate) + m_TickOffset - InterpolationTicks);
 
@@ -664,6 +679,7 @@ public sealed partial class GameClient : IDisposable
                 m_Session = Session with { MapId = rules.MapId, MaxHealth = rules.MaxHealth, Movement = rules.Movement, Match = rules.Match };
                 BannedWeapons = rules.Banned;
                 IsNight = rules.Night;
+                Weather = rules.Weather;
                 m_Shop = rules.Shop;
                 StartGrenades = rules.Grenades;
                 if (Map.Id != rules.MapId && Content.Maps.TryGetValue(rules.MapId, out GameMap? map))
@@ -757,6 +773,16 @@ public sealed partial class GameClient : IDisposable
                 break;
             case DecorStateMessage state:
                 Decor.ApplyGone(state.Gone);
+                break;
+            case DecorPushedMessage pushed:
+                Decor.Follow(pushed.Push(Session.TickRate), Map, m_State.WaterLevel);
+                break;
+            case DecorHurtMessage hurt:
+                if (hurt.Index < Decor.Count && Decor[hurt.Index].Scar(hurt.Hit, hurt.Damage / (float)byte.MaxValue))
+                {
+                    m_Messages.Enqueue(message);
+                }
+
                 break;
             case BreachMessage breach:
                 if (breach.Index < Map.Breaches.Count)

@@ -4,5 +4,6 @@
   "model": "assets/props/lantern_oil.glb",
   "size": [0.122, 0.294, 0.097],
   "health": 20,
-  "material": "metal"
+  "material": "metal",
+  "kilos": 1
 }

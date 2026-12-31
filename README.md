@@ -12,7 +12,7 @@
 
 Terrorists against a counter-terror unit: every round you buy weapons, make a plan with your team and go in. And when nobody wants to plan any more, there are the party modes. All on your own network, without an account and without the internet.
 
-> **Early prototype.** You can host, find each other on the LAN and play all nine modes. Maps, characters and weapons are still being refined.
+> **Early prototype.** You can host, find each other on the LAN and play all ten modes. Maps, characters and weapons are still being refined.
 
 ## Playing in three steps
 
@@ -22,7 +22,7 @@ Terrorists against a counter-terror unit: every round you buy weapons, make a pl
 
 The game is not signed, so Windows warns at the first start: **More info**, then **Run anyway**. No server in the list? Everybody has to be in the same network, not in a guest Wi-Fi. More in the [player guide](docs/SPIELANLEITUNG.md) (German).
 
-## Nine modes
+## Ten modes
 
 | | |
 |---|---|
@@ -32,6 +32,7 @@ The game is not signed, so Windows warns at the first start: **More info**, then
 | **King of the Hill** | Hold the hill before it moves on. With bots. |
 | **Capture the Flag** | Steal the flag and get it home in one piece. With bots. |
 | **Infection** | Whoever is hit joins the zombies. The last survivor wins. With bots, best with many players. |
+| **Together against bots** | Hold one place together while every wave gets harder. From 1 player, great for two. |
 | **TTT** | Who is the traitor? From 3 players, without bots. |
 | **Prop Hunt** | Hide as a waste bin, a chair or a potted plant. From 2 players, without bots. |
 
@@ -77,7 +78,7 @@ Playing and telling us what is wrong helps most: just open an [issue](https://gi
 
 - [Player guide](docs/SPIELANLEITUNG.md), [Server](docs/SERVER.md), [Guide for mods](docs/MODS.md), [Weapons](docs/WAFFEN.md)
 - [Concept](docs/SubnetZero-Konzept.md), [Build specification](docs/SubnetZero-Bauauftrag.md), [Decisions](docs/ENTSCHEIDUNGEN.md)
-- Test guides: [phase 1](docs/TEST-PHASE-1.md), [phase 2](docs/TEST-PHASE-2.md), [phase 3](docs/TEST-PHASE-3.md), [phase 4](docs/TEST-PHASE-4.md), [phase 5](docs/TEST-PHASE-5.md), [phase 6](docs/TEST-PHASE-6.md), [phase 7](docs/TEST-PHASE-7.md), [phase 8](docs/TEST-PHASE-8.md), [phase 9](docs/TEST-PHASE-9.md), [phase 11](docs/TEST-PHASE-11.md), [phase 12](docs/TEST-PHASE-12.md), [phase 13](docs/TEST-PHASE-13.md), [phase 15](docs/TEST-PHASE-15.md), [phase 16](docs/TEST-PHASE-16.md), [phase 17](docs/TEST-PHASE-17.md), [phase 18](docs/TEST-PHASE-18.md)
+- Test guides: [phase 1](docs/TEST-PHASE-1.md), [phase 2](docs/TEST-PHASE-2.md), [phase 3](docs/TEST-PHASE-3.md), [phase 4](docs/TEST-PHASE-4.md), [phase 5](docs/TEST-PHASE-5.md), [phase 6](docs/TEST-PHASE-6.md), [phase 7](docs/TEST-PHASE-7.md), [phase 8](docs/TEST-PHASE-8.md), [phase 9](docs/TEST-PHASE-9.md), [phase 11](docs/TEST-PHASE-11.md), [phase 12](docs/TEST-PHASE-12.md), [phase 13](docs/TEST-PHASE-13.md), [phase 15](docs/TEST-PHASE-15.md), [phase 16](docs/TEST-PHASE-16.md), [phase 17](docs/TEST-PHASE-17.md), [phase 18](docs/TEST-PHASE-18.md), [phase 19](docs/TEST-PHASE-19.md)
 
 </details>
 

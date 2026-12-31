@@ -21,13 +21,19 @@ public sealed partial class Hud : Control
     private const float BlindSeconds = 0.4f;
     private const float FullArcShare = 0.4f;
     private const float StatusGap = 16;
+    private const float BannerTop = 182;
+    private const float ResultTop = 146;
+    private const float TableTop = -330;
+    private const float TableGap = 8;
+    private const float SmokeCover = 0.85f;
 
     private readonly UserSettings m_Settings;
     private readonly WeaponIcons m_Icons = new();
     private readonly SortedDictionary<string, string> m_ModTexts = [];
 
     // Covers the whole screen whatever the size of the display is.
-    private readonly ColorRect m_Smoke = new() { Color = new Color(0.66f, 0.67f, 0.68f, 0), MouseFilter = MouseFilterEnum.Ignore };
+    private readonly ColorRect m_Smoke = new() { Color = Colors.Transparent, MouseFilter = MouseFilterEnum.Ignore };
+    private float m_SmokeDensity;
     private readonly ColorRect m_Flash = new() { Color = new Color(1, 1, 1, 0), MouseFilter = MouseFilterEnum.Ignore };
     private readonly ColorRect m_Cover = new() { Color = Colors.Black, Visible = false, MouseFilter = MouseFilterEnum.Ignore };
     private readonly HudEdge m_Edge;
@@ -61,6 +67,7 @@ public sealed partial class Hud : Control
     private Label m_ModLines = null!;
     private Label m_Score = null!;
     private string m_BannerText = "";
+    private string m_ResultBanner = "";
     private double m_BannerLeft;
     private float m_FlashLeft;
     private double m_CoverLeft;
@@ -135,16 +142,16 @@ public sealed partial class Hud : Control
 
         m_Status = Place(15, LayoutPreset.TopLeft, new Vector2(30, 318), color: HudTheme.Dim);
         m_Host = Place(20, LayoutPreset.TopLeft, new Vector2(30, 344));
-        m_Phase = Place(22, LayoutPreset.CenterTop, new Vector2(0, 134), HorizontalAlignment.Center, HudTheme.Accent);
-        m_MarkerStatus = Place(22, LayoutPreset.CenterTop, new Vector2(0, 134), HorizontalAlignment.Center, Colors.White);
-        m_SecondStatus = Place(22, LayoutPreset.CenterTop, new Vector2(StatusGap, 134), color: Colors.White);
-        m_Banner = Place(38, LayoutPreset.CenterTop, new Vector2(0, 162), HorizontalAlignment.Center);
+        m_Phase = Place(22, LayoutPreset.CenterTop, new Vector2(0, 146), HorizontalAlignment.Center, HudTheme.Accent);
+        m_MarkerStatus = Place(22, LayoutPreset.CenterTop, new Vector2(0, 146), HorizontalAlignment.Center, Colors.White);
+        m_SecondStatus = Place(22, LayoutPreset.CenterTop, new Vector2(StatusGap, 146), color: Colors.White);
+        m_Banner = Place(38, LayoutPreset.CenterTop, new Vector2(0, BannerTop), HorizontalAlignment.Center);
         m_Center = Place(26, LayoutPreset.Center, new Vector2(0, 120), HorizontalAlignment.Center);
         m_Controls = Place(17, LayoutPreset.CenterBottom, new Vector2(0, -212), HorizontalAlignment.Center);
         // Ends above the messages in the middle and grows upwards, so that both can be as wide as they like.
         m_ModLines = Place(20, LayoutPreset.CenterLeft, new Vector2(28, 106));
         m_ModLines.GrowVertical = GrowDirection.Begin;
-        m_Score = Place(22, LayoutPreset.Center, new Vector2(0, -330), HorizontalAlignment.Center);
+        m_Score = Place(22, LayoutPreset.Center, new Vector2(0, TableTop), HorizontalAlignment.Center);
         // The columns of the table need letters of the same width.
         m_Score.AddThemeFontOverride("font", TextMenu.MenuFont);
         m_Score.HorizontalAlignment = HorizontalAlignment.Left;
@@ -183,7 +190,8 @@ public sealed partial class Hud : Control
 
     /// <param name="ghost">Null while the player is alive or has just died.</param>
     /// <param name="fullMenu">A menu for which the game stops, so nothing else has to be seen.</param>
-    public void ShowState(GameClient client, string hostInfo, bool showScore, in HudView view, bool menuOpen, bool fullMenu, GhostState? ghost, KillCamState? killCam = null)
+    /// <param name="highMenu">A menu that begins right below the score.</param>
+    public void ShowState(GameClient client, string hostInfo, bool showScore, in HudView view, bool menuOpen, bool fullMenu, bool highMenu, GhostState? ghost, KillCamState? killCam = null)
     {
         bool connected = client.Status == ClientStatus.Connected;
         bool playing = connected && client.Match.Phase == MatchPhase.Running;
@@ -195,8 +203,19 @@ public sealed partial class Hud : Control
         bool table = connected && (showScore || !playing) && !menuOpen && killCam is null;
         m_Score.Visible = table;
         m_Match.Shown = connected && killCam is null;
+        if (killCam is not null)
+        {
+            // The bar of the replay stands in the same place, so there is no time to fade.
+            m_Match.Vanish();
+        }
+        else
+        {
+            m_KillCam.Vanish();
+        }
+
         m_KillCam.Shown = connected && killCam is not null && !menuOpen;
-        m_Feed.Shown = killCam is null;
+        // It would shine through the values of the weapon.
+        m_Feed.Shown = killCam is null && !highMenu;
         m_Streak.Shown = playing && killCam is null && !table && !menuOpen;
         if (!connected)
         {
@@ -222,18 +241,24 @@ public sealed partial class Hud : Control
         m_ModLines.Text = menuOpen || !playing ? "" : string.Join('\n', m_ModTexts.Values);
         m_ModLines.Visible = m_ModLines.Text.Length > 0;
         m_Controls.Text = m_ControlsLeft > 0 && playing && client.Alive && !client.State.Effects.Unarmed && !menuOpen ? Loca.Text(ControlsKey(client)) : "";
-        m_Match.Show(client);
+        m_Match.Show(client, highMenu);
         ShowOwn(client, view, playing && killCam is null, menuOpen, ghost);
 
         if (killCam is KillCamState replay)
         {
+            // Nothing of the own life may fade behind the texts of the replay.
+            foreach (HudPart part in new HudPart[] { m_Radar, m_Vitals, m_Effects, m_Air, m_Flood, m_Loadout, m_Ghost, m_Feed, m_Streak })
+            {
+                part.Vanish();
+            }
+
             m_KillCam.Show(replay);
             m_Middle.ShowReplay(replay);
             m_Markers.Show([], view, false);
             m_Phase.Text = m_MarkerStatus.Text = m_Controls.Text = m_Center.Text = "";
             m_ModLines.Visible = false;
             // The result stands below the bar.
-            m_Banner.Text = !playing ? FormatResult(client) : m_BannerLeft > 0 ? m_BannerText : "";
+            ShowBannerText(client, playing);
             return;
         }
 
@@ -244,7 +269,7 @@ public sealed partial class Hud : Control
         // What the mode says about a place stands where its phase would be.
         ShowStatus(playing && !menuOpen && m_Phase.Text.Length == 0 ? [.. client.Markers.Where(entry => entry.Status.Length > 0).OrderBy(entry => entry.Id, StringComparer.Ordinal).Take(2)] : []);
         m_Markers.Show(client.OtherMarkers, view, playing && !table && !menuOpen);
-        m_Banner.Text = !playing ? FormatResult(client) : m_BannerLeft > 0 ? m_BannerText : "";
+        ShowBannerText(client, playing);
         m_Center.Text = playing && !table && !menuOpen ? CenterText(client, ghost is not null) : "";
     }
 
@@ -284,7 +309,7 @@ public sealed partial class Hud : Control
         m_Edge.ShowHealth(alive ? client.Health / (float)Math.Max(1, client.Session.MaxHealth) : 0);
         if (alive)
         {
-            m_Radar.Show(client, view, m_FlashLeft > BlindSeconds || m_Smoke.Color.A > 0.5f || m_Cover.Visible, m_Delta);
+            m_Radar.Show(client, view, m_FlashLeft > BlindSeconds || m_SmokeDensity > 0.5f || m_Cover.Visible, m_Delta);
             m_Vitals.Show(client.Own, client.Session.MaxHealth, m_Delta);
             m_Air.Show(client.Own.Air, m_Delta);
             m_Loadout.Show(client, mode.Shop, m_Delta);
@@ -326,7 +351,13 @@ public sealed partial class Hud : Control
     public void ShowFlash(float seconds) => m_FlashLeft = Mathf.Max(m_FlashLeft, seconds);
 
     /// <param name="density">0 to 1, how thick the smoke is around the eyes.</param>
-    public void ShowSmoke(float density) => m_Smoke.Color = m_Smoke.Color with { A = density };
+    /// <param name="color">What it looks like from inside.</param>
+    public void ShowSmoke(float density, Color color)
+    {
+        m_SmokeDensity = density;
+        // The cloud itself hides what is more than a step away. This is for what is closer than that.
+        m_Smoke.Color = color with { A = density * SmokeCover };
+    }
 
     public void ShowHitMarker(HitKind kind) => m_Middle.Mark(kind);
 
@@ -386,12 +417,45 @@ public sealed partial class Hud : Control
         return m_NoticeLeft > 0 ? m_Notice : client.Alive && client.Protected ? Loca.Text("game.protected") : "";
     }
 
+    /// <summary>After the match nothing else stands below the score. The table begins below the text, however many lines that has.</summary>
+    private void ShowBannerText(GameClient client, bool playing)
+    {
+        m_Banner.Text = BannerText(client, playing);
+        float top = playing ? BannerTop : ResultTop;
+        m_Banner.OffsetTop = m_Banner.OffsetBottom = top;
+        float lowest = m_Banner.Text.Length > 0 ? top + m_Banner.GetCombinedMinimumSize().Y + TableGap - (m_Parts.Size.Y / 2) : TableTop;
+        m_Score.OffsetTop = m_Score.OffsetBottom = Mathf.Max(TableTop, lowest);
+    }
+
+    private string BannerText(GameClient client, bool playing)
+    {
+        if (!playing)
+        {
+            m_ResultBanner = m_BannerText;
+        }
+        else if (m_ResultBanner.Length > 0)
+        {
+            // What explained the result does not belong to the next match, a new banner does.
+            m_BannerLeft = m_BannerText == m_ResultBanner ? 0 : m_BannerLeft;
+            m_ResultBanner = "";
+        }
+
+        string banner = m_BannerLeft > 0 ? m_BannerText : "";
+        // Against bots the script knows why it is over, for example that everybody is down.
+        return playing ? banner : client.Mode.BotSettings.Count > 0 && banner.Length > 0 ? $"{FormatResult(client)}\n{banner}" : FormatResult(client);
+    }
+
     private static string FormatResult(GameClient client)
     {
         ushort winner = client.Match.Winner;
         if (winner == 0)
         {
             return Loca.Text("result.draw");
+        }
+
+        if (client.Mode.BotSettings.Count > 0)
+        {
+            return Loca.Text(winner == 1 ? "result.together_won" : "result.together_lost");
         }
 
         return client.Session.HasTeams && !client.Mode.PlayerWins

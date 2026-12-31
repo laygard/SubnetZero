@@ -4,5 +4,6 @@
   "model": "assets/props/sack.glb",
   "size": [0.52, 0.56, 0.5],
   "health": 40,
-  "material": "cardboard"
+  "material": "cardboard",
+  "kilos": 22
 }

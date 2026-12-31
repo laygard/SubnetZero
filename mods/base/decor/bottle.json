@@ -5,5 +5,7 @@
   "size": [0.09, 0.28, 0.09],
   "health": 5,
   "material": "glass",
-  "color": "#2f6b3c"
+  "color": "#2f6b3c",
+  "kilos": 0.8,
+  "round": "y"
 }

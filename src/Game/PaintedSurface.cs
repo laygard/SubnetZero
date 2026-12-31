@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 namespace SubnetZero.Game;
@@ -61,7 +62,15 @@ public static class PaintedSurface
         uniform sampler2D albedo_map : source_color, filter_linear_mipmap_anisotropic, repeat_disable, hint_default_white;
         uniform bool srgb_corners = false;
 
-        """ + Cells + """
+        """ + Cells + Rain.Code + """
+        varying vec3 place;
+        varying float level_ground;
+
+        void vertex() {
+            place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+            level_ground = smoothstep(0.8, 0.95, normalize(mat3(MODEL_MATRIX) * NORMAL).y);
+        }
+
         void fragment() {
             vec4 paint = texture(albedo_map, UV);
             vec3 corner = COLOR.rgb;
@@ -82,6 +91,10 @@ public static class PaintedSurface
             share *= min(1.0, 1.45 / max(max(share.r, share.g), max(share.b, 0.001)));
             // Far away there is haze in front of the wall, and it stays bright.
             float clear = exp(-max(0.0, length(VERTEX) - 20.0) / 160.0);
+            // They would lie on top of the mirror of a puddle like a dull film, and wet ground is dark by itself.
+            if (rain.x > 0.0 && level_ground > 0.0) {
+                clear *= 1.0 - 0.75 * level_ground * under_sky(place + vec3(0.0, 0.3, 0.0));
+            }
             ALBEDO = mix(vec3(1.0), max(share, vec3(0.08)), paint.a * COLOR.a * clear);
         }
         """;
@@ -203,12 +216,6 @@ public static class PaintedSurface
         }
         """;
 
-    /// <summary>Models are prepared by several threads at once while a map loads, so nobody touches this without the lock.</summary>
-    private static readonly Dictionary<(int Way, bool Bricks), Shader> m_Shaders = [];
-    private static Shader? m_Alone;
-    private static readonly System.Threading.Lock m_ShadersLock = new();
-    private static readonly ThreadShared m_ShadersHeld = new();
-
     /// <summary>Whether a material of a map model is one of the sheets.</summary>
     public static bool Knows(string name) => m_Sheets.ContainsKey(name);
 
@@ -231,7 +238,7 @@ public static class PaintedSurface
 
         ShaderMaterial Pass(int way)
         {
-            var material = new ShaderMaterial { ResourceName = name, Shader = ShaderFor(way, name == Name) };
+            var material = new ShaderMaterial { ResourceName = name, Shader = ShaderPrograms.Get(ProgramFor(way, name == Name)) };
             material.SetShaderParameter("cells", rows);
             Set("albedo_map", albedo);
             if (way == Stain)
@@ -287,12 +294,7 @@ public static class PaintedSurface
     /// <summary>A stain that is not on a sheet, such as soot. The color and opacity come from the picture and the corners.</summary>
     public static ShaderMaterial CreateStain(Texture2D? picture, bool srgbCorners = false)
     {
-        lock (m_ShadersLock)
-        {
-            m_Alone ??= m_ShadersHeld.Hold(new Shader { Code = StainCode.Replace("shader_type spatial;", "shader_type spatial;\n#define ALONE\n", System.StringComparison.Ordinal) });
-        }
-
-        var material = new ShaderMaterial { Shader = m_Alone, RenderPriority = -9 };
+        var material = new ShaderMaterial { Shader = ShaderPrograms.Get(Alone), RenderPriority = -9 };
         material.SetShaderParameter("srgb_corners", srgbCorners);
         if (picture is not null)
         {
@@ -302,21 +304,15 @@ public static class PaintedSurface
         return material;
     }
 
-    private static Shader ShaderFor(int way, bool bricks)
-    {
-        lock (m_ShadersLock)
-        {
-            if (!m_Shaders.TryGetValue((way, bricks), out Shader? shader))
-            {
-                string modes = way == Mixed ? ", cull_disabled" : "";
-                string defines = "shader_type spatial;\n" + (way == Solid ? "#define SOLID\n" : "") + (bricks ? "#define BRICKS\n" : "");
-                m_Shaders[(way, bricks)] = shader = m_ShadersHeld.Hold(new Shader
-                {
-                    Code = way == Stain ? StainCode : Code.Replace("{0}", modes, System.StringComparison.Ordinal).Replace("shader_type spatial;", defines, System.StringComparison.Ordinal),
-                });
-            }
+    /// <summary>For <see cref="ShaderPrograms"/>.</summary>
+    public static IEnumerable<string> Programs => new[] { Solid, Mixed, Stain }.SelectMany(way => new[] { ProgramFor(way, true), ProgramFor(way, false) }).Append(Alone);
 
-            return shader;
-        }
+    private static string Alone => StainCode.Replace("shader_type spatial;", "shader_type spatial;\n#define ALONE\n", System.StringComparison.Ordinal);
+
+    private static string ProgramFor(int way, bool bricks)
+    {
+        string modes = way == Mixed ? ", cull_disabled" : "";
+        string defines = "shader_type spatial;\n" + (way == Solid ? "#define SOLID\n" : "") + (bricks ? "#define BRICKS\n" : "");
+        return way == Stain ? StainCode : Code.Replace("{0}", modes, System.StringComparison.Ordinal).Replace("shader_type spatial;", defines, System.StringComparison.Ordinal);
     }
 }

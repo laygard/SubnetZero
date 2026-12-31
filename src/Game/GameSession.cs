@@ -48,6 +48,12 @@ public sealed partial class GameSession : Node3D
     private readonly UserSettings m_Settings;
     private readonly WorldView m_World = new();
     private readonly DecorView m_Decor = new();
+    private readonly ShardPile m_Shards = new();
+
+    /// <summary>More hits on loose things in one picture come from a list for somebody who has just joined.</summary>
+    private const int MostHitsShown = 6;
+    private int m_HitsShown;
+    private (System.Numerics.Vector3 Position, float Radius, ulong Time) m_Blast;
     private readonly Hud m_Hud;
     private DisguiseMessage? m_Disguise;
     private Node3D? m_OwnObject;
@@ -174,6 +180,9 @@ public sealed partial class GameSession : Node3D
 
     public bool MenuOpen { get; set; }
 
+    /// <summary>The open menu leaves only a narrow stripe at the top.</summary>
+    public bool MenuIsHigh { get; set; }
+
     /// <summary>For pictures from another camera, in which the weapon and arms of the own view would hang in the air.</summary>
     public bool HidesHands { get; set; }
 
@@ -197,6 +206,9 @@ public sealed partial class GameSession : Node3D
     {
         AddChild(m_World);
         AddChild(m_Decor);
+        AddChild(m_Shards);
+        m_Decor.Ruined += piece => PlayAt(DecorView.SoundOf(piece.Type), piece.Center, DecorView.DistanceOf(piece.Type));
+        m_Decor.Landed += (piece, impact) => m_World.LandThing(piece.Type, WorldView.ToGodot(impact.Place), impact.Speed);
         AddChild(m_Loose);
         AddChild(m_Camera);
         AddChild(m_WaterSounds);
@@ -317,7 +329,7 @@ public sealed partial class GameSession : Node3D
             UpdateGame(delta);
         }
 
-        m_Hud.ShowState(m_Client, m_HostInfo, ShowScore || (HasControl && KeyInput.IsHeld(KeyIds.Score)), CurrentView(), MenuOpen, MenuOpen && !HasControl, DescribeGhost(), DescribeKillCam());
+        m_Hud.ShowState(m_Client, m_HostInfo, ShowScore || (HasControl && KeyInput.IsHeld(KeyIds.Score)), CurrentView(), MenuOpen, MenuOpen && !HasControl, MenuOpen && MenuIsHigh, DescribeGhost(), DescribeKillCam());
     }
 
     /// <summary>Tells everybody which character and skins this player has chosen.</summary>
@@ -362,6 +374,7 @@ public sealed partial class GameSession : Node3D
 
     private void ShowMessages()
     {
+        m_HitsShown = 0;
         while (m_Client.TryGetMessage(out ServerMessage? message))
         {
             switch (message)
@@ -414,10 +427,19 @@ public sealed partial class GameSession : Node3D
                         break;
                     }
 
-                    m_World.Litter(piece);
-                    if (m_Decor.Burst(piece, WorldView.ToGodot(broken.Direction)))
+                    bool parts = m_Shards.Break(piece, WorldView.ToGodot(broken.Direction), BlastAt(piece.Center), m_Client.Map, m_Assets!);
+                    m_World.Litter(piece, parts);
+                    if (m_Decor.Burst(piece, WorldView.ToGodot(broken.Direction), parts))
                     {
                         PlayAt(DecorView.SoundOf(piece.Type), piece.Center, DecorView.DistanceOf(piece.Type));
+                    }
+
+                    break;
+                case DecorHurtMessage hurt when hurt.Index < m_Client.Decor.Count:
+                    if (hurt.Hit is DecorHit hit && hit.Kind != DecorHitKind.Blast && m_HitsShown++ < MostHitsShown)
+                    {
+                        DecorPiece damaged = m_Client.Decor[hurt.Index];
+                        m_World.HitThing(damaged.Type.Kind, WorldView.ToGodot(damaged.ToMap(hit.At)), WorldView.ToGodot(damaged.WayToMap(hit.Way)));
                     }
 
                     break;
@@ -429,6 +451,7 @@ public sealed partial class GameSession : Node3D
                     break;
                 case FieldClearedMessage:
                     m_World.ClearField();
+                    m_Shards.Clear();
                     break;
                 case MenuMessage menu:
                     MenuRequested?.Invoke(menu);
@@ -453,9 +476,14 @@ public sealed partial class GameSession : Node3D
         }
     }
 
+    /// <summary>How strong the explosion was there that a moment ago has reached this place, from 0 to 1.</summary>
+    private float BlastAt(System.Numerics.Vector3 place) => m_Blast.Radius <= 0 || Time.GetTicksMsec() - m_Blast.Time > 200 ? 0
+        : Math.Clamp(1.15f - (System.Numerics.Vector3.Distance(place, m_Blast.Position) / m_Blast.Radius), 0, 1);
+
     private void ShowExplosion(System.Numerics.Vector3 position, float radius)
     {
         m_World.ShowExplosion(WorldView.ToGodot(position), radius);
+        m_Blast = (position, radius, Time.GetTicksMsec());
         if (m_Assets!.AnyOf(radius > 0 ? m_ExplosionSounds : m_FlashSounds) is AudioStream bang)
         {
             m_World.PlayAt(WorldView.ToGodot(position), bang, 120);
@@ -499,6 +527,8 @@ public sealed partial class GameSession : Node3D
     private void UpdateGame(double delta)
     {
         m_World.SetNight(m_Client.IsNight);
+        m_World.SetWeather(m_Client.Weather);
+        m_World.WorldSeconds = m_Client.WorldSeconds;
         m_World.FeelsBlasts = !Mode.Still;
         if (m_ShownLife != m_Client.Life)
         {
@@ -585,7 +615,7 @@ public sealed partial class GameSession : Node3D
         UpdateViewModel((float)delta, (float)(m_TickTime / tickSeconds));
         IReadOnlyList<PlayerSnapshot> players = m_Client.GetRemotePlayers();
         ushort watched = UpdateGhost(players, (float)delta);
-        m_Hud.ShowSmoke(m_World.SmokeAt(m_Camera.Position));
+        m_Hud.ShowSmoke(m_World.SmokeAt(m_Camera.Position), m_World.SmokeColor);
         if (m_Client.Own.Money < m_LastMoney && m_Client.Own.ShopOpen && m_Assets!.Sound("base:assets/sounds/buy.wav") is AudioStream bought)
         {
             Play(m_Feedback, bought);
@@ -603,7 +633,8 @@ public sealed partial class GameSession : Node3D
     {
         m_Client.FloatDecor();
         m_Decor.ShowField(m_Client.Decor, m_Assets!);
-        m_Decor.ShowFloating();
+        m_Decor.ShowChanges(m_Client.DecorSeconds);
+        m_Shards.Stays = m_Settings.DebrisStays;
     }
 
     private void ShowWater(float delta)

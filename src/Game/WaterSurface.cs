@@ -15,6 +15,7 @@ public sealed class WaterSurface
         shader_type spatial;
         render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specular_schlick_ggx;
 
+        """ + Rain.Code + """
         const int RINGS = 24;
         uniform vec3 shallow : source_color = vec3(0.34, 0.68, 0.74);
         uniform vec3 deep : source_color = vec3(0.05, 0.25, 0.34);
@@ -26,7 +27,7 @@ public sealed class WaterSurface
         // Light inside of a building. Without it the surface would mirror the sky, and each renderer in its own way.
         instance uniform vec4 room : source_color = vec4(0.0);
         // x, z, start time, strength
-        uniform vec4 rings[RINGS];
+        uniform vec4 waves_of[RINGS];
 
         varying vec3 world_place;
 
@@ -57,19 +58,30 @@ public sealed class WaterSurface
             sum += slope(place, vec2(0.28, -0.96), 6.1, 2.1, 0.022);
             sum += slope(place + sum * 2.0, vec2(-0.96, -0.28), 9.7, 2.9, 0.018);
             float foam = 0.0;
+            float drops = 1.0;
             for (int i = 0; i < RINGS; i++) {
-                float age = clock - rings[i].z;
-                if (rings[i].w <= 0.0 || age < 0.0 || age > 5.0) {
+                float age = clock - waves_of[i].z;
+                if (waves_of[i].w <= 0.0 || age < 0.0 || age > 5.0) {
                     continue;
                 }
-                vec2 way = place - rings[i].xy;
+                vec2 way = place - waves_of[i].xy;
                 float far = length(way);
                 float front = 0.12 + age * 1.5;
                 float gap = far - front;
                 float wide = 0.16 + age * 0.22;
-                float strength = rings[i].w * exp(-age * 0.8) * exp(-(gap * gap) / (wide * wide));
+                float strength = waves_of[i].w * exp(-age * 0.8) * exp(-(gap * gap) / (wide * wide));
                 sum += way / max(far, 0.02) * cos(gap * 15.0) * strength * 0.42;
                 foam += smoothstep(0.45, 1.6, strength * (0.6 + 0.4 * sin(far * 31.0 + atan(way.y, way.x) * 9.0)));
+            }
+            if (rain.x > 0.0 && rain.w < 0.5) {
+                // Below a roof there is nothing to calculate.
+                float clear = (1.0 - smoothstep(10.0, 26.0, length(VERTEX))) * under_sky(world_place);
+                if (clear > 0.0) {
+                    // Larger ones than in a puddle, the water is deep.
+                    vec3 lean = rings(place * 0.62) * clear * 0.28;
+                    sum += lean.xy;
+                    drops = ring_light(lean, world_place, CAMERA_POSITION_WORLD);
+                }
             }
             vec3 up = normalize(vec3(-sum.x, 1.0, -sum.y));
             NORMAL = normalize((VIEW_MATRIX * vec4(up, 0.0)).xyz);
@@ -77,6 +89,7 @@ public sealed class WaterSurface
             float flat_view = pow(1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 3.0);
             float bright = light_lines(place + sum * 1.5) * (1.0 - flat_view);
             ALBEDO = mix(mix(shallow, deep, flat_view), mix(vec3(0.045, 0.115, 0.105), vec3(0.02, 0.06, 0.062), flat_view), murk) + vec3(0.55, 0.62, 0.55) * bright * (1.0 - murk * 0.9) + vec3(foam * 0.28);
+            ALBEDO *= drops;
             ROUGHNESS = mix(0.05, 0.5, clamp(foam, 0.0, 1.0));
             SPECULAR = 0.6;
             if (room.a > 0.0) {
@@ -87,16 +100,19 @@ public sealed class WaterSurface
                 EMISSION = ALBEDO * room.rgb * glow;
                 ALBEDO *= 0.15;
             }
-            ALPHA = clamp(mix(mix(0.38, 0.88, flat_view), mix(0.8, 0.95, flat_view), murk) + bright * 0.18 * (1.0 - murk) + foam * 0.35, 0.0, 0.96);
+            ALPHA = clamp(mix(mix(0.38, 0.88, flat_view), mix(0.8, 0.95, flat_view), murk) + bright * 0.18 * (1.0 - murk) + foam * 0.35 + abs(drops - 1.0) * 0.5, 0.0, 0.96);
         }
         """;
+
+    /// <summary>For <see cref="ShaderPrograms"/>.</summary>
+    public static System.Collections.Generic.IEnumerable<string> Programs => [Code];
 
     private readonly Vector4[] m_Rings = new Vector4[Rings];
     private float m_Clock = 10;
     private int m_Next;
     private float m_Quiet = 10;
 
-    public ShaderMaterial Material { get; } = new() { ResourceName = Name, Shader = new Shader { Code = Code } };
+    public ShaderMaterial Material { get; } = new() { ResourceName = Name, Shader = ShaderPrograms.Get(Code) };
 
     /// <param name="strength">1 for a step, 5 for an explosion.</param>
     /// <param name="age">Seconds since it began, for pictures.</param>
@@ -105,7 +121,7 @@ public sealed class WaterSurface
         m_Rings[m_Next] = new Vector4(place.X, place.Z, m_Clock - age, strength);
         m_Next = (m_Next + 1) % Rings;
         m_Quiet = 0;
-        Material.SetShaderParameter("rings", m_Rings);
+        Material.SetShaderParameter("waves_of", m_Rings);
         Material.SetShaderParameter("clock", m_Clock);
     }
 

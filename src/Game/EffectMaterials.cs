@@ -8,7 +8,7 @@ namespace SubnetZero.Game;
 /// </summary>
 internal static class EffectMaterials
 {
-    private const string Depth = """
+    internal const string Depth = """
         uniform sampler2D depth_picture : hint_depth_texture, filter_nearest, repeat_disable;
 
         // Meters between this point and what is behind it, so that nothing is cut off along a hard line.
@@ -48,6 +48,12 @@ internal static class EffectMaterials
         // Burnt-out fire turns from black to this gray.
         uniform float ash = 0.0;
         uniform vec2 ash_moments = vec2(0.55, 0.85);
+        // Smoke takes the light of the place. Then the alpha of the color is the share of the sun that gets there.
+        uniform float shaded = 0.0;
+        uniform vec3 to_sun = vec3(0.0, 1.0, 0.0);
+        uniform vec3 sun_light = vec3(1.0);
+        uniform vec3 sky_light = vec3(0.5);
+        uniform vec3 ground_light = vec3(0.3);
         varying flat vec4 state;
         varying float own;
 
@@ -73,6 +79,19 @@ internal static class EffectMaterials
             return texture(picture, (vec2(mod(number, cells.x), floor(number / cells.x)) + clamp(place, 0.01, 0.99)) / cells);
         }
 
+        // Every picture is the front of a ball of smoke, uneven where the smoke is.
+        vec3 light_on(vec2 place, float turn, float bright, float share, mat4 view) {
+            vec2 flat_way = vec2(place.x - 0.5, 0.5 - place.y) * 1.9;
+            float c = cos(turn), s = sin(turn);
+            flat_way = vec2(flat_way.x * c - flat_way.y * s, flat_way.x * s + flat_way.y * c);
+            vec3 front = normalize(vec3(flat_way, sqrt(max(0.06, 1.0 - dot(flat_way, flat_way)))));
+            float lit = dot(front, (view * vec4(to_sun, 0.0)).xyz) * 0.5 + 0.5;
+            float high = dot(front, (view * vec4(0.0, 1.0, 0.0, 0.0)).xyz) * 0.5 + 0.5;
+            // The folds are dark in the picture already, in the sun they are deeper than in the shade.
+            float fold = mix(1.0, smoothstep(0.1, 0.62, bright), 0.5);
+            return sun_light * share * (0.12 + 0.88 * lit * lit) * fold * 0.8 + mix(ground_light, sky_light, high) * 0.85;
+        }
+
         void fragment() {
             float number = clamp(state.x, 0.0, 1.0) * (cells.x * cells.y - 1.0);
             float first = floor(number);
@@ -84,10 +103,19 @@ internal static class EffectMaterials
                 shown *= smoothstep(0.02, root, 1.0 - UV.y);
             }
             float heat = smoothstep(0.35, 1.0, max(color.r, color.g));
-            color.rgb = mix(color.rgb, max(color.rgb, vec3(ash * color.a)), smoothstep(ash_moments.x, ash_moments.y, state.x));
+            vec3 light = shaded > 0.0 ? light_on(UV, state.y, color.r / max(color.a, 0.001), COLOR.a, VIEW_MATRIX) : vec3(1.0);
+            vec3 burnt = vec3(0.0);
+            if (shaded > 0.5) {
+                color.rgb *= light;
+            } else if (shaded > 0.0) {
+                // Fire is as bright as it is, the smoke around it is not black but dark gray in the light of the day.
+                burnt = light * ash * color.a * (1.0 - smoothstep(0.02, 0.2, color.r - color.b)) * (0.75 + 0.5 * smoothstep(0.0, 0.12, color.b));
+            } else {
+                color.rgb = mix(color.rgb, max(color.rgb, vec3(ash * color.a)), smoothstep(ash_moments.x, ash_moments.y, state.x));
+            }
             // Thin pictures can be made thicker, but never more than solid.
             shown = min(shown, 1.0 / max(color.a, 0.001));
-            ALBEDO = color.rgb * COLOR.rgb * (1.0 + state.w * heat) * shown;
+            ALBEDO = (color.rgb * COLOR.rgb * (1.0 + state.w * heat) + burnt) * shown;
             ALPHA = color.a * shown;
         }
         """;
@@ -124,6 +152,9 @@ internal static class EffectMaterials
         }
         """;
 
+    /// <summary>For <see cref="ShaderPrograms"/>.</summary>
+    public static System.Collections.Generic.IEnumerable<string> Programs => [PuffCode, FlashCode];
+
     private static Shader? m_PuffShader;
     private static Shader? m_FlashShader;
     private static ShaderMaterial? m_Explosion;
@@ -136,9 +167,9 @@ internal static class EffectMaterials
     private static ShaderMaterial? m_OwnFlash;
 
     /// <summary>A ball of fire that turns into black smoke.</summary>
-    public static ShaderMaterial Explosion => m_Explosion ??= Puffs("explosion", 5, 5, 0.6f, ash: 0.13f);
+    public static ShaderMaterial Explosion => m_Explosion ??= Puffs("explosion", 5, 5, 0.6f, ash: 0.13f, shaded: 0.5f);
 
-    public static ShaderMaterial Smoke => m_Smoke ??= Puffs("smoke", 8, 8, 0.4f);
+    public static ShaderMaterial Smoke => m_Smoke ??= Puffs("smoke", 8, 8, 0.4f, shaded: 1);
 
     /// <summary>Water in the air: white all through, without the dark folds of smoke.</summary>
     public static ShaderMaterial Spray => m_Spray ??= CreateSpray();
@@ -147,7 +178,7 @@ internal static class EffectMaterials
     public static ShaderMaterial Fountain => m_Fountain ??= CreateFountain();
 
     /// <summary>Of the own barrel: never where the player aims.</summary>
-    public static ShaderMaterial OwnSmoke => m_OwnSmoke ??= Puffs("smoke", 8, 8, 0.1f, clear: true);
+    public static ShaderMaterial OwnSmoke => m_OwnSmoke ??= Puffs("smoke", 8, 8, 0.1f, clear: true, shaded: 1);
 
     /// <summary>Stand on the ground.</summary>
     public static ShaderMaterial Flames => m_Flames ??= Puffs("flames", 8, 4, 0.15f, upright: true);
@@ -159,16 +190,29 @@ internal static class EffectMaterials
 
     public static ShaderMaterial OwnFlash => m_OwnFlash ??= CreateFlash(clear: true);
 
-    private static ShaderMaterial Puffs(string picture, int columns, int rows, float softness, bool upright = false, bool clear = false, float ash = 0)
+    private static ShaderMaterial Puffs(string picture, int columns, int rows, float softness, bool upright = false, bool clear = false, float ash = 0, float shaded = 0)
     {
-        var material = new ShaderMaterial { Shader = m_PuffShader ??= new Shader { Code = PuffCode } };
+        var material = new ShaderMaterial { Shader = m_PuffShader ??= ShaderPrograms.Get(PuffCode) };
         material.SetShaderParameter("picture", Picture(picture));
         material.SetShaderParameter("cells", new Vector2(columns, rows));
         material.SetShaderParameter("softness", softness);
         material.SetShaderParameter("ash", ash);
+        material.SetShaderParameter("shaded", shaded);
         material.SetShaderParameter("upright", upright ? 1f : 0f);
         material.SetShaderParameter("clear_middle", clear ? 1f : 0f);
         return material;
+    }
+
+    /// <summary>For all smoke and for the burnt part of explosions.</summary>
+    public static void SetLight(SmokeLight light)
+    {
+        foreach (ShaderMaterial material in (ShaderMaterial[])[Smoke, OwnSmoke, Explosion])
+        {
+            material.SetShaderParameter("to_sun", light.ToSun);
+            material.SetShaderParameter("sun_light", light.Sun);
+            material.SetShaderParameter("sky_light", light.Sky);
+            material.SetShaderParameter("ground_light", light.Ground);
+        }
     }
 
     /// <param name="aim">0 from the hip, 1 through the sights: then more of the middle stays free.</param>
@@ -180,7 +224,7 @@ internal static class EffectMaterials
 
     private static ShaderMaterial CreateFlash(bool clear)
     {
-        var material = new ShaderMaterial { Shader = m_FlashShader ??= new Shader { Code = FlashCode } };
+        var material = new ShaderMaterial { Shader = m_FlashShader ??= ShaderPrograms.Get(FlashCode) };
         material.SetShaderParameter("picture", Picture("muzzle"));
         material.SetShaderParameter("clear_middle", clear ? 1f : 0f);
         return material;

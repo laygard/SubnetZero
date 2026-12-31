@@ -4,5 +4,6 @@
   "model": "assets/props/milk_jug.glb",
   "size": [0.276, 0.211, 0.168],
   "health": 12,
-  "material": "ceramic"
+  "material": "ceramic",
+  "kilos": 0.8
 }

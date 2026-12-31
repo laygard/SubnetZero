@@ -15,9 +15,11 @@ public static class SharedPictures
         foreach (SurfaceKind kind in Enum.GetValues<SurfaceKind>())
         {
             BreakPictures.Of(kind);
-            MarkPictures.Hole(kind);
+            BreakPictures.SurfaceOf(kind);
+            HolePictures.Of(kind);
         }
 
+        _ = MarkPictures.GlassHole;
         WorldSurface.PrepareGrain();
     });
 }

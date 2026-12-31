@@ -605,6 +605,8 @@ public sealed partial class ScriptHost
                 LuaLibrary.At(arguments, 1) is null ? null : Vector(state, arguments, 1, "go_to"),
                 (float)Math.Clamp(LuaConvert.ToNumber(options?["radius"]) ?? 1, 0.3, 50), LuaConvert.IsTrue(options?["use"]), LuaConvert.IsTrue(options?["hold"]), LuaConvert.IsTrue(options?["hurry"]));
         });
+        Command("set_skill", (player, arguments) =>
+            player.SetSkill(LuaLibrary.At(arguments, 1) is null ? null : Math.Clamp(Whole(arguments, "set_skill"), 0, BotSkill.Beginner)));
         Method("buy", (player, arguments) => player.Buy(LuaLibrary.Text(state, arguments, 1, "buy")));
         Command("reset_inventory", (player, _) => player.ResetInventory());
         Command("set_loadout", (player, arguments) =>
