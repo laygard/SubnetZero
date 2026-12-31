@@ -1139,16 +1139,34 @@ def hangar_cabin():
     y = 2.8
     room.put("cable_drum", (-14.4, y, 1.2), 90)
     room.put("carton", (-14.5, y, 0.35), 12)
+    room.put("carton_stack", (-14.4, y, -1.3), 90)
     room.put("toolbox", (-11.2, y, 1.6), NORTH)
+    room.put("tool_cart", (-9.9, y, 1.45), NORTH)
+    room.put("canister", (-10.7, y, 1.6), 20)
+    room.put("bucket", (-8.6, y, 1.55), 0)
     room.put("carton_stack", (-6.0, y, 1.4), NORTH)
-    room.put("carton", (-5.2, y, 1.5), 8)
-    room.put("ladder", (1.6, y, 1.4), NORTH)
-    room.put("bucket", (2.3, y, 1.6), 0)
+    room.put("carton", (-5.45, y, 1.0), 8)
+    room.put("cable_drum", (-3.0, y, -1.35), 0)
+    room.put("toolbox", (-3.0, y, 1.6), NORTH)
+    room.put("tins", (-2.3, y, 1.6), NORTH)
     room.put("crate_army", (0.2, y, 1.5), NORTH)
     room.put("crate_army", (0.25, y + 0.3, 1.5), NORTH + 6)
-    room.put("toolbox", (11.0, y, -1.6), SOUTH)
+    room.put("ladder", (-1.4, y, 1.4), NORTH)
+    room.put("carton", (1.3, y, -1.5), 14)
+    room.put("carton", (1.9, y, -1.55), -8)
+    room.put("bucket", (3.2, y, -1.6), 0)
+    # Kitchen: what is there already stands on top of it
+    room.put("carton", (9.25, y + 1.1, 1.45), 6)
+    room.put("carafe", (9.3, y + 1.1, 0.95), 30)
+    for i, z in enumerate((0.5, 0.62, 0.74)):
+        room.put("mug", (9.2 + 0.05 * (i % 2), y + 1.1, z), 40 * i)
+    room.put("toolbox", (10.3, y, -1.6), SOUTH)
+    room.put("oil_can", (13.3, y, -1.6), 40)
+    room.put("canister", (13.7, y, -1.55), 10)
+    room.put("cable_drum", (14.3, y, 0.6), 90)
+    room.put("carton", (14.3, y, -1.3), -12)
     room.put("broom", (14.6, y, -0.6), WEST)
-    room.put("extinguisher", (14.6, y, 1.0), WEST)
+    room.put("extinguisher", (14.6, y, 1.35), WEST)
     for x in (-12.6, -7.0, -1.2, 4.9, 7.6, 10.6, 13.4):
         if not 3.5 < x < 9:
             room.fix("lamp_caged", (x, 5.66, 0), 90, 0.8)
@@ -1212,6 +1230,36 @@ def hangar_paint_shop():
     return room
 
 
+def hangar_hall():
+    """Between the aircraft and the walls: what is needed for the work stands on both sides of the marked ways."""
+    room = Furnished("hall", (-20.5, -0.05, -15.9), (20.5, 4.75, 9.3))
+    y = 0.0
+    for i, x in enumerate((-13.4, -12.4)):
+        shelf(room, x, y, -15.7, SOUTH, i % 2)
+    room.put("tool_chest", (-6.6, y, -15.6), SOUTH)
+    room.put("toolbox", (-6.6, y + 0.652, -15.6), SOUTH + 8)
+    room.put("tool_cart", (-5.2, y, -15.4), SOUTH)
+    room.put("gas_bottle", (13.2, y, -15.0), 0)
+    room.put("gas_bottle", (13.2, y, -14.6), 40)
+    room.put("cable_drum", (3.2, y, -15.3), 0)
+    room.put("carton_stack", (4.6, y, -15.5), SOUTH)
+    room.put("hand_truck", (5.6, y, -15.5), SOUTH)
+    room.put("generator", (12.0, y, -15.4), SOUTH)
+    room.put("canister", (12.9, y, -15.6), 15)
+    room.put("waste_bin", (-20.2, y, -10.8), EAST)
+    room.put("bench_painted", (-20.2, y, 4.4), EAST)
+    room.put("water_cooler", (-20.3, y, 3.0), EAST)
+    room.put("locker", (-20.3, y, -12.4), EAST)
+    room.put("locker", (-20.3, y, -11.95), EAST)
+    room.put("locker", (-20.3, y, -11.5), EAST)
+    room.put("barrel", (20.1, y, -13.4), 0)
+    room.put("barrel", (20.1, y, -12.7), 30)
+    room.put("pallet", (19.8, y, -5.4), 90)
+    room.put("carton_stack", (19.8, y + 0.15, -5.4), WEST)
+    room.put("extinguisher_stand", (20.2, y, 0.2), WEST)
+    return room
+
+
 def hangar_store():
     room = Furnished("store of parts", (-13.9, -0.05, -21.95), (13.55, 4.75, -16.45))
     y = 0.0
@@ -1228,6 +1276,15 @@ def hangar_store():
     room.put("crate_small", (-12.9, y, -16.9), NORTH + 6)
     room.put("pallet", (4.6, y, -17.2), 4)
     room.put("carton", (4.4, y + 0.15, -17.2), 14)
+    # Goods that came in and wait on their pallets, next to the wall
+    for x, turn in ((-7.0, 3), (-5.6, -4), (2.6, 90), (6.4, 2)):
+        room.put("pallet", (x, y, -17.15), turn)
+        room.put("carton_stack", (x - 0.15, y + 0.15, -17.15), turn + 90)
+    room.put("trolley", (4.6, y, -20.9), 80)
+    room.put("crate_army", (12.4, y, -21.4), SOUTH)
+    room.put("crate_army", (12.4, y + 0.3, -21.4), SOUTH + 4)
+    room.put("tires", (8.4, y, -21.3), 0)
+    room.put("cable_drum", (-13.2, y, -18.6), 90)
     for x in (-10.6, -3.6, 3.6, 10.6):
         for z in (-17.6, -20.7):
             room.fix("lamp_caged", (x, 4.72, z), 90, 0.8)
@@ -1244,6 +1301,6 @@ ROOMS = {
     "freight_yard": [yard_office(), signal_box(), packing_hall(), store_hall()],
     "power_plant": [control_building(), turbine_hall(), boiler_house()],
     "skigebiet": [hotel_hall(), cable_station(), ski_changing_rooms(), outdoor_bath()],
-    "flugzeughalle": [hangar_cabin(), hangar_workshop(), hangar_paint_shop(), hangar_store()],
+    "flugzeughalle": [hangar_cabin(), hangar_workshop(), hangar_paint_shop(), hangar_store(), hangar_hall()],
     "freibad": [changing_rooms(), pump_house(), kiosk()],
 }

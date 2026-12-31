@@ -19,8 +19,7 @@ JIG, PLATFORM = (52, 96, 150), (226, 172, 36)
 STEEL_WHITE = (212, 216, 214)
 MIDDLE_Y, RADIUS, INNER = 3.9, 2.42, 2.28
 LOWEST = 2.4
-# From here to there the cabin is finished: ten windows
-FINISHED = (3.555, 8.855)
+FINISHED = cabin.FINISHED
 
 
 # ---------- The body of the aircraft ----------
@@ -108,11 +107,11 @@ def hull(x0, x1, openings, bay=1.0, doors=()):
                 ways.append((0, math.sin(angle), side * math.cos(angle)))
 
         for angle in joints[1:-1]:
-            for x in np.arange(x0 + 0.05, x1, 0.11):
+            for x in np.arange(x0 + 0.05, x1, 0.16):
                 for off in (-0.012, 0.012):
                     add(x, angle + off)
         for x in np.arange(x0, x1 + 0.01, bay * 2):
-            for angle in np.arange(foot + 0.03, top, 0.05):
+            for angle in np.arange(foot + 0.03, top, 0.065):
                 for off in (-0.03, 0.03):
                     add(x + off, angle)
         rivets(places, ways)
@@ -129,7 +128,7 @@ def hull(x0, x1, openings, bay=1.0, doors=()):
             for p, q in spans:
                 patch(x - 0.006, x + 0.006, p, q, side, RADIUS + 0.002, METAL, (34, 74, 64))
         for x in windows:
-            done = FINISHED[0] < x < FINISHED[1]
+            done = cabin.is_finished(x, side)
             paper = None if done or random.random() > 0.3 else shade(PAPER, random.uniform(0.9, 1.0))
             cabin.window(x, side, done, shade(TAPE, random.uniform(0.92, 1.04)), paper)
         lining(x0, x1, holes, windows, side)
@@ -190,7 +189,7 @@ def lining(x0, x1, holes, windows, side):
     marks = sorted({x0, x1, start, end, *np.round(frames, 4), *(v for h in holes for v in h[:2])})
     low, high = cabin.EYE - 0.12, cabin.EYE + 0.12
     for a, b in zip(marks, marks[1:]):
-        if b - a < 0.01 or start <= (a + b) / 2 <= end:
+        if b - a < 0.01 or cabin.is_finished((a + b) / 2, side):
             continue
         here = [x for x in windows if a < x < b]
         inside = [h for h in holes if h[0] < (a + b) / 2 < h[1]] + ([(a, b, low, high)] if here else [])
@@ -207,9 +206,10 @@ def lining(x0, x1, holes, windows, side):
             if not any(h[2] - 0.03 < angle < h[3] + 0.03 for h in inside):
                 patch(a, b, angle - 0.004, angle + 0.004, side, INNER - 0.003, "cloth", shade(tint, 0.6), False)
     for x in frames:
-        if start - 0.1 < x < end + 0.1:
+        if start - 0.1 < x < end + 0.1 and not cabin.beside_gap(x, side):
             continue
-        spans = [(foot, top)]
+        high = turn_of(4.9, INNER) if start < x < end else top
+        spans = [(foot, high)]
         for h in holes:
             if h[0] - 0.05 < x < h[1] + 0.05:
                 spans = [s for p, q in spans for s in ((p, min(q, h[2])), (max(p, h[3]), q)) if s[1] - s[0] > 0.05]
@@ -219,11 +219,17 @@ def lining(x0, x1, holes, windows, side):
     ends = [on_hull(x, math.radians(54), INNER - 0.2, side) for x in np.arange(x0 + 0.2, start - 0.1, 0.9)]
     mesh.tube(ends, 0.085, METAL, (206, 210, 214), sides=9, bend=0.03)
     for angle in np.radians((-8, 14, 30, 46, 62, 80)):
+        runs = []
         for a, b in zip(marks, marks[1:]):
             m = (a + b) / 2
-            if b - a > 0.02 and not start <= m <= end and not any(h[0] < m < h[1] and h[2] - 0.03 < angle < h[3] + 0.03 for h in holes):
-                p, q = on_hull(a, angle, INNER - 0.03, side), on_hull(b, angle, INNER - 0.03, side)
-                mesh.beam(p, q, 0.03, 0.04, METAL, shade(PRIMER[2], 0.85))
+            if (start <= m <= end and (angle > 0.4 or cabin.is_finished(m, side))) or any(h[0] < m < h[1] and h[2] - 0.03 < angle < h[3] + 0.03 for h in holes):
+                continue
+            if runs and abs(runs[-1][1] - a) < 0.001:
+                runs[-1][1] = b
+            else:
+                runs.append([a, b])
+        for a, b in runs:
+            mesh.beam(on_hull(a, angle, INNER - 0.03, side), on_hull(b, angle, INNER - 0.03, side), 0.03, 0.04, METAL, shade(PRIMER[2], 0.85))
     # Bundles of cables under the roof, and one along the floor
     for k, angle in enumerate(np.radians((68, 71, 74, 76))):
         ends = [on_hull(x, angle, INNER - 0.12, side) for x in np.arange(x0 + 0.3, x1 - 0.2, 2.12)]
@@ -367,8 +373,8 @@ def wheel(x, y, z, s, r, wide):
     for groove in (-0.42, 0.0, 0.42):
         tyre += [(half * (groove - 0.09), r), (half * (groove - 0.07), r * 0.975), (half * (groove + 0.07), r * 0.975), (half * (groove + 0.09), r)]
     tyre += [(half * 0.72, r * 0.985), (half, r * 0.9), (half, r * 0.6)]
-    mesh.lathe((x, y, z), (0, 0, s), tyre, METAL, (36, 36, 38), 30, False)
-    mesh.lathe((x, y, z), (0, 0, s), [(half * 0.96, r * 0.6), (half * 0.5, r * 0.52), (half * 0.35, r * 0.3), (half * 0.7, r * 0.26), (half * 0.75, 0.01)], METAL, (214, 216, 214), 26)
+    mesh.lathe((x, y, z), (0, 0, s), tyre, METAL, (36, 36, 38), 36, False, exact=True)
+    mesh.lathe((x, y, z), (0, 0, s), [(half * 0.96, r * 0.6), (half * 0.5, r * 0.52), (half * 0.35, r * 0.3), (half * 0.7, r * 0.26), (half * 0.75, 0.01)], METAL, (214, 216, 214), 30, exact=True)
     for k in range(9):
         t = 2 * math.pi * k / 9
         mesh.lathe((x + math.cos(t) * r * 0.42, y + math.sin(t) * r * 0.42, z + s * half * 0.4), (0, 0, s), [(0, r * 0.05), (0.03, r * 0.05), (0.03, 0.002)], METAL, (96, 100, 104), 6)
@@ -601,13 +607,14 @@ def engine(low, high, axis=0, bare=False):
         mesh.lathe(start, way, [(long * share, r * 0.4), (long * share, r * 0.43), (long * (share + 0.008), r * 0.43), (long * (share + 0.008), r * 0.4)], METAL, (142, 146, 146), 32)
     # Pipes and cables run along the core and around it, the gearbox hangs below
     tints = ((206, 210, 212), (184, 160, 108), (150, 154, 158), (206, 176, 84), (40, 42, 46), (172, 74, 58))
-    for k in range(20):
-        turn = 2 * math.pi * k / 20 + random.uniform(-0.1, 0.1)
+    count = 12 if bare else 7
+    for k in range(count):
+        turn = 2 * math.pi * k / count + random.uniform(-0.1, 0.1)
         a, b = behind + random.uniform(0.02, 0.1), random.uniform(0.7, 0.86)
         bent = random.uniform(-0.5, 0.5)
         path = [around_core(a, turn, 0.47), around_core(a + 0.03, turn, 0.52), around_core((a + b) / 2, turn + bent * 0.3, 0.49), around_core((a + b) / 2 + 0.03, turn + bent, 0.5), around_core(b, turn + bent, 0.53), around_core(b + 0.02, turn + bent, 0.45)]
         mesh.tube(path, random.uniform(0.01, 0.028), METAL, tints[k % 6], sides=7, bend=0.03)
-    for k in range(5):
+    for k in range(5 if bare else 2):
         share, first = behind + 0.12 + 0.065 * k, random.uniform(0, 3)
         mesh.tube([around_core(share + 0.012 * math.sin(3 * t), t, 0.475 + 0.012 * k) for t in np.linspace(first, first + random.uniform(2.6, 5.4), 10)], 0.014 + 0.004 * (k % 3), METAL, tints[(k + 2) % 6], sides=6, bend=0.1)
     for share, turn, size in ((behind + 0.1, -1.57, (0.16, 0.17, 0.24)), (behind + 0.2, -1.75, (0.12, 0.14, 0.17)), (behind + 0.16, -0.7, (0.1, 0.1, 0.1)), (behind + 0.13, 3.4, (0.13, 0.09, 0.12)), (behind + 0.24, 0.5, (0.11, 0.08, 0.1))):
@@ -645,7 +652,7 @@ def low_turbine(start, way, long, r, around_core, tints):
     mesh.lathe(start, way, [(long * 0.9, r * 0.66), (long * 0.997, r * 0.67)], METAL, (112, 100, 90), 40, False, True)
     for share, far, count in ((0.735, 0.63, 30), (0.896, 0.735, 34)):
         for k in range(count):
-            mesh.lathe(around_core(share, 2 * math.pi * k / count, far), way, [(0.0, 0.012), (0.022, 0.012), (0.022, 0.002)], METAL, (206, 208, 208), 6)
+            mesh.lathe(around_core(share, 2 * math.pi * k / count, far), way, [(0.0, 0.012), (0.022, 0.012), (0.022, 0.002)], METAL, (206, 208, 208), 6, exact=True)
     for k in range(6):
         share = 0.752 + 0.021 * k
         mesh.tube([around_core(share, t, 0.655 + 0.0145 * k) for t in np.linspace(-1.25, 4.4, 13)], 0.017, METAL, (126, 122, 118), sides=6, bend=0.12)
@@ -658,7 +665,7 @@ def low_turbine(start, way, long, r, around_core, tints):
         mesh.beam(around_core(0.955, t, 0.4), around_core(0.955, t + 0.16, 0.68), long * 0.06, r * 0.022, METAL, (168, 152, 134))
     mesh.lathe(start, way, [(long * 0.91, r * 0.44), (long * 0.985, r * 0.44), (long * 0.99, r * 0.41), (long * 1.0, r * 0.26), (long * 1.003, r * 0.1), (long * 1.003, 0.005)], METAL, (158, 146, 134), 32)
     for k in range(20):
-        mesh.lathe(around_core(0.986, 2 * math.pi * k / 20, 0.425), way, [(0.0, 0.01), (0.018, 0.01), (0.018, 0.002)], METAL, (212, 212, 210), 6)
+        mesh.lathe(around_core(0.986, 2 * math.pi * k / 20, 0.425), way, [(0.0, 0.01), (0.018, 0.01), (0.018, 0.002)], METAL, (212, 212, 210), 6, exact=True)
     # Two bright pipes for hot air climb around the core and meet below
     for turn, far in ((0.0, 0.62), (math.pi, 0.6)):
         s = 1 if turn == 0 else -1
@@ -688,6 +695,82 @@ def grating(x0, z0, x1, z1, y, tint=(150, 154, 156)):
         mesh.box(low, high, METAL, PLATFORM, 0.006, 1.2)
     for x in np.arange(x0 + 0.8, x1 - 0.3, 0.8):
         mesh.box((x - 0.03, y - 0.2, z0 + 0.06), (x + 0.03, y - 0.05, z1 - 0.06), METAL, shade(PLATFORM, 0.8), 0)
+
+
+def pipes_on_wall(face, a, b, y=3.3):
+    """A duct for cables with pipes above it, all along a wall and higher than its doors."""
+    face.box(a, y, b, y + 0.1, 0, 0.07, METAL, (206, 210, 212), 0)
+    for k, tint in enumerate(((84, 128, 168), (206, 176, 84), (150, 156, 160))):
+        face.box(a, y + 0.35 + 0.13 * k, b, y + 0.41 + 0.13 * k, 0.03, 0.09, METAL, tint, 0)
+    for x in np.arange(a + 0.6, b, 2.2):
+        face.box(x - 0.025, y + 0.28, x + 0.025, y + 0.74, 0, 0.1, METAL, (98, 106, 112), 0)
+
+
+def life_on_wall(face, a, b, base=0.0, seed=0):
+    """What hangs on a wall of a factory: cabinets, boards with plans, signs, hoses, shelves with small boxes."""
+    luck = np.random.default_rng(seed)
+    y = base + 3.3
+    x = a + luck.uniform(0.3, 0.8)
+    order = list(luck.permutation(7))
+    while x < b - 0.7:
+        kind = order.pop(0)
+        order.append(kind)
+        if kind == 0 and x + 1.8 < b:
+            # Board with drawings and notes
+            face.box(x, base + 1.15, x + 1.7, base + 2.25, 0, 0.03, METAL, (180, 184, 188), 0)
+            face.box(x + 0.03, base + 1.18, x + 1.67, base + 2.22, 0.03, 0.033, PLASTER, (236, 238, 238), 0)
+            for i in range(9):
+                p, q = x + 0.08 + 0.53 * (i % 3) + luck.uniform(0, 0.08), base + 1.24 + 0.32 * (i // 3) + luck.uniform(0, 0.03)
+                tint = ((250, 250, 244), (250, 250, 244), (176, 206, 232), (244, 224, 130), (232, 180, 170))[int(luck.integers(0, 5))]
+                w, h = luck.uniform(0.2, 0.38), luck.uniform(0.18, 0.26)
+                face.box(p, q, p + w, q + h, 0.033, 0.036, PLASTER, tint, 0)
+                for k in range(2):
+                    face.box(p + 0.02, q + 0.06 + 0.06 * k, p + w * luck.uniform(0.5, 0.9), q + 0.07 + 0.06 * k, 0.036, 0.037, METAL, (84, 92, 110), 0)
+            x += 2.2
+        elif kind == 1 and x + 1.0 < b:
+            # Cabinet for power with its cable to the duct
+            face.box(x, base + 1.0, x + 0.8, base + 2.1, 0, 0.12, METAL, (196, 200, 198), 0.01)
+            face.box(x + 0.03, base + 1.03, x + 0.77, base + 2.07, 0.12, 0.128, METAL, (206, 210, 208), 0.003)
+            face.box(x + 0.7, base + 1.5, x + 0.73, base + 1.62, 0.128, 0.145, METAL, (52, 56, 60), 0)
+            face.box(x + 0.36, base + 2.1, x + 0.42, y, 0.01, 0.06, METAL, (60, 64, 68), 0)
+            face.decal("panel", x + 0.36, base + 1.75, 0.34, 0.34, out=0.13)
+            x += 1.3
+        elif kind == 2:
+            face.decal("extinguisher", x + 0.2, base + 2.1, 0.3, 0.3)
+            face.box(x + 0.04, base + 0.9, x + 0.36, base + 1.7, 0, 0.13, METAL, (186, 40, 34), 0.012)
+            x += 0.9
+        elif kind == 3 and x + 1.5 < b:
+            # Shelf with boxes for screws
+            for row in range(3):
+                q = base + 1.2 + 0.34 * row
+                face.box(x, q - 0.025, x + 1.36, q, 0, 0.13, METAL, (150, 156, 160), 0)
+                for i in range(6):
+                    if luck.random() < 0.88:
+                        face.box(x + 0.02 + 0.225 * i, q, x + 0.22 + 0.225 * i, q + 0.17, 0.01, 0.128, METAL, ((52, 96, 160), (52, 96, 160), (196, 52, 40), (226, 176, 40))[int(luck.integers(0, 4))], 0)
+            x += 1.8
+        elif kind == 4:
+            # Reel for compressed air, its hose hangs down
+            m = face.point(x + 0.35, base + 2.3, 0.02)
+            mesh.lathe(m, face.normal, [(0, 0.1), (0.02, 0.27), (0.03, 0.27), (0.03, 0.2), (0.1, 0.2), (0.1, 0.27), (0.11, 0.27), (0.12, 0.05)], METAL, (206, 60, 44), 20, exact=True)
+            hose = [face.point(x + 0.15, base + 2.3, 0.08), face.point(x + 0.14, base + 1.5, 0.08), face.point(x + 0.24, base + 1.2, 0.09), face.point(x + 0.36, base + 1.4, 0.08)]
+            mesh.tube(hose, 0.014, METAL, (44, 90, 160), sides=6, bend=0.1)
+            x += 1.1
+        elif kind == 5 and x + 1.2 < b:
+            # Tools on a board
+            face.box(x, base + 1.15, x + 1.1, base + 2.0, 0, 0.02, METAL, (76, 104, 140), 0)
+            for i in range(9):
+                p, h = x + 0.08 + 0.11 * i, luck.uniform(0.18, 0.5)
+                tint = ((206, 210, 212), (196, 52, 40), (226, 176, 40), (60, 64, 68))[int(luck.integers(0, 4))]
+                face.box(p, base + 1.9 - h, p + 0.03, base + 1.9, 0.02, 0.045, METAL, tint, 0)
+                face.box(p - 0.015, base + 1.84, p + 0.045, base + 1.9, 0.02, 0.05, METAL, (150, 156, 160), 0)
+            x += 1.6
+        elif kind == 6 and x + 0.8 < b:
+            # Signs: what one has to wear here, and a warning
+            for i, tint in enumerate(((36, 92, 170), (36, 92, 170), (232, 190, 40))):
+                face.box(x, base + 1.35 + 0.34 * i, x + 0.3, base + 1.65 + 0.34 * i, 0, 0.008, METAL, tint, 0)
+                face.box(x + 0.09, base + 1.42 + 0.34 * i, x + 0.21, base + 1.58 + 0.34 * i, 0.008, 0.01, METAL, WHITE if i < 2 else (30, 32, 34), 0)
+            x += 0.9
+        x += luck.uniform(0.3, 1.0)
 
 
 def platform(plan, x0, z0, x1, z1, y, legs=()):
@@ -811,7 +894,11 @@ def cart_of_tools(plan, x0, z0, x1, z1, y=0.0, high=1.1, tint=(168, 46, 38)):
 
 # ---------- The hall ----------
 
-def partition(plan, x0, z0, x1, z1, high, openings=(), closed=(), material=PLASTER, tint=(222, 224, 220), skins=None, metal=(98, 106, 112)):
+# Middles of the walls that can be blown up (x, z). Nothing may hang there.
+WEAK = [(-20.8, 6.3), (-20.8, -7.5), (20.8, -2.2), (20.8, 12.8), (-4, -16.2), (-6.2, 15.8), (1, 9.6), (14.8, 15.2), (-10.2, 14.2)]
+
+
+def partition(plan, x0, z0, x1, z1, high, openings=(), closed=(), material=PLASTER, tint=(222, 224, 220), skins=None, metal=(98, 106, 112), busy=True):
     """Inner wall. openings: (from, to, bottom, top), closed: windows out of reach that nobody gets through."""
     holes = [*openings, *closed]
     plan.wall(x0, z0, x1, z1, 0, high, material, tint, holes, 0, 1.6)
@@ -837,6 +924,13 @@ def partition(plan, x0, z0, x1, z1, high, openings=(), closed=(), material=PLAST
                     face.mark("hazard", p, 0.8, 0.1, 1.5, WHITE, 1, 0.04)
         for a, b, _, _ in cuts(face.start, face.end, 0, 0.12, holes):
             face.box(a, 0, b, 0.12, 0, 0.02, METAL, DARK, 0)
+        if busy and face.end - face.start > 4:
+            pipes_on_wall(face, face.start + 0.1, face.end - 0.1)
+        weak = [(w[0 if axis == 0 else 1] - 1.0, w[0 if axis == 0 else 1] + 1.0) for w in WEAK if x0 - 0.1 < w[0] < x1 + 0.1 and z0 - 0.1 < w[1] < z1 + 0.1]
+        edges = [face.start, *(v for h in sorted([*[o[:2] for o in openings], *weak]) for v in h), face.end]
+        for k, (a, b) in enumerate(zip(edges[::2], edges[1::2])):
+            if busy and b - a > 1.6:
+                life_on_wall(face, a + 0.25, b - 0.25, seed=int(abs(face.plane * 100 + a * 10)) + k)
     for a, b, c, d in holes:
         if (a, b, c, d) in closed:
             glazing(axis, middle, a, b, c, d, 1.0, 1.0, 0.0)
@@ -956,6 +1050,6 @@ def crane(x, z0, z1, y, hook_z, hook_y):
 
 def bay_lamp(x, y, z):
     """Round lamp of a high hall."""
-    mesh.lathe((x, y, z), (0, 1, 0), [(0, 0.3), (0.02, 0.31), (0.16, 0.2), (0.2, 0.1), (0.4, 0.09), (0.4, 0.01)], METAL, (196, 200, 202), 18)
-    mesh.lathe((x, y - 0.004, z), (0, -1, 0), [(0, 0.27), (0.004, 0.01)], "lamp", WHITE, 18)
+    mesh.lathe((x, y, z), (0, 1, 0), [(0, 0.3), (0.02, 0.31), (0.16, 0.2), (0.2, 0.1), (0.4, 0.09), (0.4, 0.01)], METAL, (196, 200, 202), 16, exact=True)
+    mesh.lathe((x, y - 0.004, z), (0, -1, 0), [(0, 0.27), (0.004, 0.01)], "lamp", WHITE, 16, exact=True)
     mesh.rod((x, y + 0.4, z), (x, y + 1.0, z), 0.012, METAL, DARK, 5, False)

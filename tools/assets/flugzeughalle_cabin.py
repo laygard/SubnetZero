@@ -5,7 +5,7 @@ import math
 import numpy as np
 
 from geometry import quads, unit
-from map_kit import METAL, WHITE, mesh, random, shade
+from map_kit import METAL, WHITE, YELLOW, mesh, random, shade
 
 PLASTIC, CLOTH = "base:plastic", "cloth"
 MIDDLE_Y, RADIUS, INNER = 3.9, 2.42, 2.28
@@ -19,6 +19,19 @@ GLASS = (0.125, 0.18)
 CREAM, SOFT, GAP, STEEL = (244, 244, 240), (226, 228, 228), (70, 74, 78), (176, 182, 188)
 SEAM = (150, 152, 152)
 NAVY, LEATHER = (44, 56, 84), (34, 42, 62)
+
+
+# From here to there the cabin is finished: ten windows. In some places a panel is still missing, or is off again.
+FINISHED = (3.555, 8.855)
+MISSING = {-1: [(6.735, 7.265)], 1: [(8.325, 8.855)]}
+
+
+def is_finished(x, side):
+    return FINISHED[0] <= x <= FINISHED[1] and not any(a < x < b for a, b in MISSING[side])
+
+
+def beside_gap(x, side):
+    return any(a - 0.02 < x < b + 0.02 for a, b in MISSING[side])
 
 
 def turn(y, radius):
@@ -59,7 +72,7 @@ def on_wall(x, points, radius, side):
 def around_window(x, half, low, high, side, radius, size, material, tint, outward):
     """Piece of a wall from low to high with the oval of a window cut out."""
     corners = [math.atan2(q * radius, p) for p in (-half, half) for q in (low - EYE, high - EYE)]
-    turns = np.array(sorted({*np.round(np.linspace(-math.pi, math.pi, 20, False), 4), *np.round(corners, 4)}))
+    turns = np.array(sorted({*np.round(np.linspace(-math.pi, math.pi, 16, False), 4), *np.round(corners, 4)}))
     inner = rim(size, turns)
     grow = np.minimum(half / np.maximum(np.abs(inner[:, 0]), 1e-6), np.where(inner[:, 1] > 0, high - EYE, EYE - low) * radius / np.maximum(np.abs(inner[:, 1]), 1e-6))
     points = np.concatenate([on_wall(x, inner, radius, side), on_wall(x, inner * grow[:, None], radius, side)])
@@ -69,7 +82,7 @@ def around_window(x, half, low, high, side, radius, size, material, tint, outwar
 
 def reveal(x, side, rings, material, tints):
     """Deep frame of a window. rings: (radius, half width, half height) from the cabin to the skin."""
-    turns = np.linspace(-math.pi, math.pi, 20, False)
+    turns = np.linspace(-math.pi, math.pi, 16, False)
     lines = [on_wall(x, rim(r[1:], turns), r[0], side) for r in rings]
     for a, b, tint in zip(lines, lines[1:], tints):
         along = np.roll(a, -1, 0) - np.roll(a, 1, 0)
@@ -81,7 +94,7 @@ def reveal(x, side, rings, material, tints):
 
 
 def ring_on_skin(x, side, radius, small, large, material, tint, outward):
-    turns = np.linspace(-math.pi, math.pi, 20, False)
+    turns = np.linspace(-math.pi, math.pi, 16, False)
     points = np.concatenate([on_wall(x, rim(small, turns), radius, side), on_wall(x, rim(large, turns), radius, side)])
     mesh.add(material, points, (points - (0, MIDDLE_Y, 0)) * (0, 1, 1) / radius * (1 if outward else -1), loop_faces(len(turns)), tint)
 
@@ -141,6 +154,8 @@ def finished_wall(cells, joints, windows, holes, side):
     top, knee = turn(5.075, PANEL), turn(3.3, PANEL)
     for a, b in cells:
         middle = (a + b) / 2
+        if not is_finished(middle, side):
+            continue
         spans = [(knee, top)]
         foot = True
         for h in holes:
@@ -169,6 +184,136 @@ def finished_wall(cells, joints, windows, holes, side):
                 wall_piece(a + 0.05, b - 0.05, turn(2.86 + 0.032 * k, DADO), turn(2.876 + 0.032 * k, DADO), side, DADO - 0.003, PLASTIC, (52, 56, 60))
 
 
+def little_things(cells, windows, holes, side):
+    """What makes a wall look used: numbers of the rows, sockets, notes, tape, film that nobody has peeled off yet."""
+    for i, (a, b) in enumerate(cells):
+        if not is_finished((a + b) / 2, side) or any(h[0] - 0.1 < b and a < h[1] + 0.1 for h in holes):
+            continue
+        # The lower half has its own, darker cover with a seam above it
+        wall_piece(a + 0.012, b - 0.012, turn(3.315, PANEL), turn(3.68, PANEL), side, PANEL - 0.003, PLASTIC, (196, 204, 214))
+        wall_piece(a + 0.012, b - 0.012, turn(3.68, PANEL), turn(3.692, PANEL), side, PANEL - 0.005, PLASTIC, (132, 144, 160))
+        ring_on_wall = [(p, q) for p, q in ((a + 0.05, a + 0.2), (a + 0.33, a + 0.48))]
+        if i % 2 == 0:
+            p, q = ring_on_wall[int(random.integers(0, 2))]
+            wall_piece(p, q, turn(3.05, DADO), turn(3.18, DADO), side, DADO - 0.012, PLASTIC, (206, 210, 212))
+            wall_piece(p + 0.02, p + 0.07, turn(3.08, DADO), turn(3.15, DADO), side, DADO - 0.015, PLASTIC, (58, 62, 68))
+            wall_piece(p + 0.09, q - 0.02, turn(3.1, DADO), turn(3.13, DADO), side, DADO - 0.015, PLASTIC, (120, 126, 132))
+        # Plate with the number of the row above the window, a hook for a coat below the lockers
+        wall_piece(a + 0.2, b - 0.2, turn(4.62, PANEL), turn(4.67, PANEL), side, PANEL - 0.004, PLASTIC, (120, 130, 144))
+        hook = at(a + 0.06, turn(4.74, PANEL), PANEL - 0.004, side)
+        mesh.box(hook - (0.018, 0.03, 0.012), hook + (0.018, 0.02, 0.012), PLASTIC, (150, 156, 162), 0.004)
+        luck = random.random()
+        if luck < 0.3:
+            # Notes of the workers, held by yellow tape
+            x, y = a + random.uniform(0.02, 0.1), random.uniform(4.42, 4.5)
+            wall_piece(x, x + 0.15, turn(y, PANEL), turn(y + 0.19, PANEL), side, PANEL - 0.005, PLASTIC, (250, 250, 246))
+            for k in range(5):
+                wall_piece(x + 0.015, x + random.uniform(0.07, 0.135), turn(y + 0.03 + 0.03 * k, PANEL), turn(y + 0.036 + 0.03 * k, PANEL), side, PANEL - 0.006, PLASTIC, (90, 94, 104))
+            wall_piece(x + 0.045, x + 0.105, turn(y + 0.17, PANEL), turn(y + 0.21, PANEL), side, PANEL - 0.007, PLASTIC, (226, 196, 48))
+        elif luck < 0.6:
+            y = random.uniform(4.76, 4.9)
+            wall_piece(a + 0.03, a + random.uniform(0.2, 0.45), turn(y, PANEL), turn(y + 0.045, PANEL), side, PANEL - 0.005, PLASTIC, (226, 196, 48))
+        elif luck < 0.8:
+            wall_piece(a + 0.015, b - 0.015, turn(4.42, PANEL), turn(4.95, PANEL), side, PANEL - 0.004, PLASTIC, (150, 190, 222))
+
+
+def rounded(low, high, tint, material=CLOTH, turned=0.0):
+    """Soft block such as a pillow, a bag or a folded blanket."""
+    low, high = np.array(low, dtype=float), np.array(high, dtype=float)
+    mesh.box(np.minimum(low, high), np.maximum(low, high), material, tint, min(0.03, abs(high - low).min() * 0.35))
+
+
+def open_locker(a, b, side, door):
+    """Locker whose door stands up: what lies inside is there to be seen."""
+    hinge = np.array((5.69, 1.1))
+    turned = math.radians(72)
+    lifted = []
+    for y, z in door:
+        dy, dz = y - hinge[0], z - hinge[1]
+        lifted.append((hinge[0] + dy * math.cos(turned) - dz * math.sin(turned), hinge[1] + dy * math.sin(turned) + dz * math.cos(turned)))
+    for shift, tint in ((0.0, CREAM), (0.02, SOFT)):
+        curved(a + 0.01, b - 0.01, [(y + shift, z) for y, z in lifted], side, PLASTIC, tint, (4.0 if shift == 0 else 6.6, 0.6))
+    curved(a, b, [(5.07, 0.93), (5.07, 1.72)], side, PLASTIC, (206, 208, 208), (6.0, 1.3))
+    curved(a, b, [(5.07, 1.72), (5.3, 1.68), (5.5, 1.5), (5.66, 1.25), (5.69, 1.1)], side, PLASTIC, (186, 190, 192), (5.2, 0.9))
+    curved(a, b, [(5.03, 0.985), (5.04, 0.935), (5.075, 0.92)], side, PLASTIC, CREAM)
+    for x, way in ((a + 0.002, 1.0), (b - 0.002, -1.0)):
+        line = [(5.35, 1.25), *door, (5.66, 1.25), (5.5, 1.5), (5.3, 1.68), (5.07, 1.72)]
+        mesh.add(PLASTIC, [(x, y, side * z) for y, z in line], [(way, 0, 0)] * len(line), [[0, i, i + 1] for i in range(1, len(line) - 1)] + [[0, len(line) - 1, 1]], (176, 180, 184))
+    x = a + 0.06
+    tints = ((172, 56, 44), (54, 78, 120), (214, 206, 186), (60, 66, 72), (92, 128, 96), (206, 176, 84), (226, 226, 222))
+    while x < b - 0.24:
+        long, high = random.uniform(0.16, 0.36), random.uniform(0.1, 0.3)
+        long = min(long, b - 0.05 - x)
+        tint = tints[int(random.integers(0, 7))]
+        rounded((x, 5.072, side * random.uniform(0.97, 1.03)), (x + long, 5.072 + high, side * 1.45), tint)
+        if high > 0.18:
+            mesh.beam((x + long * 0.3, 5.072 + high * 0.6, side * 0.965), (x + long * 0.7, 5.072 + high * 0.6, side * 0.965), 0.025, 0.02, CLOTH, shade(tint, 0.6))
+        elif random.random() < 0.7:
+            rounded((x + 0.02, 5.075 + high, side * 1.02), (x + long - 0.02, 5.075 + high + 0.08, side * 1.4), tints[int(random.integers(0, 7))])
+        x += long + random.uniform(0.02, 0.08)
+
+
+def divider(plan, x, side):
+    """Thin wall behind the last row, with a curtain that is pushed aside and a pocket for papers."""
+    plan.hidden((x - 0.03, FLOOR, side * 0.62), (x + 0.03, 5.03, side * 2.02), "round")
+    line = [(FLOOR, 0.62), (5.03, 0.62)]
+    angles = np.linspace(turn(5.03, PANEL), turn(FLOOR, PANEL), 14)
+    outline = [(y, z) for y, z in line] + [(MIDDLE_Y + math.sin(a) * PANEL, math.cos(a) * PANEL) for a in angles]
+    for way in (-1.0, 1.0):
+        points = [(x + way * 0.025, 3.9, side * 1.2)] + [(x + way * 0.025, y, side * z) for y, z in outline]
+        mesh.add(PLASTIC, points, [(way, 0, 0)] * len(points), [[0, i, i + 1] for i in range(1, len(outline))] + [[0, len(outline), 1]], (92, 112, 146))
+        for y in (3.55, 4.5):
+            mesh.box((x + way * 0.025 - 0.003, y, min(side * 0.66, side * 2.0)), (x + way * 0.025 + 0.003, y + 0.012, max(side * 0.66, side * 2.0)), METAL, (200, 204, 208), 0)
+    mesh.box((x - 0.032, FLOOR, side * 0.62 - 0.014), (x + 0.032, 5.03, side * 0.62 + 0.014), METAL, (206, 210, 214), 0.005)
+    # Papers in a pocket on the side of the seats, and a first aid box
+    mesh.box((x - 0.06, 3.7, side * 1.25 - 0.16), (x - 0.028, 3.92, side * 1.25 + 0.16), PLASTIC, (60, 66, 76), 0.006)
+    for k, tint in enumerate(((226, 226, 220), (186, 56, 44), (64, 110, 160))):
+        z = side * 1.25 - 0.1 + 0.1 * k
+        mesh.box((x - 0.052, 3.75, z - 0.045), (x - 0.036, 3.99 + 0.02 * k, z + 0.045), PLASTIC, tint, 0)
+    mesh.box((x - 0.09, 4.1, side * 1.62 - 0.12), (x - 0.028, 4.34, side * 1.62 + 0.12), PLASTIC, (232, 234, 232), 0.012)
+    for w, h in ((0.05, 0.016), (0.016, 0.05)):
+        mesh.box((x - 0.0935, 4.22 - h, side * 1.62 - w), (x - 0.089, 4.22 + h, side * 1.62 + w), PLASTIC, (40, 140, 84), 0)
+    # Curtain: folds next to the way through, its rail below the ceiling
+    mesh.rod((x + 0.07, 5.0, side * 0.64), (x + 0.07, 5.0, -side * 0.62), 0.011, METAL, STEEL, 8)
+    folds = np.linspace(0, 1, 33)
+    points = np.array([[(x + 0.07 + 0.028 * math.sin(f * 44) * (1 if y > 3.3 else 1.25), y, side * (0.64 - (0.13 + 0.03 * (y < 3.6)) * f)) for y in (4.98, 4.0, 3.2, 2.86)] for f in folds])
+    normal = np.cross(np.gradient(points, axis=0), np.gradient(points, axis=1))
+    normal /= np.linalg.norm(normal, axis=2, keepdims=True)
+    for way in (1, -1):
+        mesh.add(CLOTH, points.reshape(-1, 3), way * normal.reshape(-1, 3), quads(np.arange(33 * 4).reshape(33, 4)), (52, 72, 116))
+
+
+def leaning_panels(plan, x, side, count, high=1.35):
+    """Panels that have been taken off or are not up yet lean against the frames, in blue film and with yellow tape."""
+    long = 0.98
+    plan.hidden((x, FLOOR, side * 1.5), (x + long, FLOOR + 1.0, side * 1.95), "round")
+    for k in range(count):
+        foot, top = side * (1.42 - 0.05 * k), side * (1.9 - 0.05 * k)
+        shift = random.uniform(-0.05, 0.05)
+        a, b = np.array((x + shift, FLOOR + 0.02, foot)), np.array((x + shift, FLOOR + 0.02 + high, top))
+        tint = ((236, 236, 232), (150, 190, 222), (214, 208, 188))[k % 3]
+        mesh.beam((a + (long / 2, 0, 0)), (b + (long / 2, 0, 0)), long, 0.022, PLASTIC, tint)
+        into = unit(np.cross(b - a, (1.0, 0, 0)))
+        into = into if into[2] * side < 0 else -into
+        if k == count - 1:
+            for p in (0.25, 0.75):
+                c, d = a + (b - a) * (p - 0.02) + into * 0.0135, a + (b - a) * (p + 0.02) + into * 0.0135
+                mesh.add(PLASTIC, [c, c + (long, 0, 0), d + (long, 0, 0), d], [into] * 4, [[0, 1, 2], [0, 2, 3]], (226, 196, 48))
+
+
+def work_lamp(x, z, yaw):
+    """Lamp on three legs that lights the work."""
+    foot = np.array((x, FLOOR, z))
+    for k in range(3):
+        t = yaw + 2 * math.pi * k / 3
+        mesh.rod(foot + (0.32 * math.cos(t), 0.01, 0.32 * math.sin(t)), foot + (0, 0.7, 0), 0.012, METAL, YELLOW, 7)
+    mesh.rod(foot + (0, 0.55, 0), foot + (0, 1.3, 0), 0.014, METAL, YELLOW, 8)
+    way = np.array((math.cos(yaw), -0.15, math.sin(yaw)))
+    head = foot + (0, 1.38, 0)
+    mesh.beam(head - way * 0.04, head + way * 0.04, 0.3, 0.2, METAL, (52, 56, 60))
+    mesh.beam(head + way * 0.04, head + way * 0.045, 0.26, 0.16, "lamp", WHITE)
+
+
 def above_seats(x0, x1, side):
     """Lockers with round doors, the strip with lamps and air nozzles below them, and hidden light above and below."""
     wall = math.cos(turn(5.06, PANEL)) * PANEL
@@ -181,13 +326,18 @@ def above_seats(x0, x1, side):
     long = (x1 - x0) / modules
     for k in range(modules):
         a, b = x0 + long * k, x0 + long * (k + 1)
-        curved(a + 0.005, b - 0.005, door, side, PLASTIC, CREAM)
+        opened = (side, k) in ((-1, 1), (1, 3), (1, 0))
+        if opened:
+            open_locker(a, b, side, door)
+        else:
+            curved(a + 0.005, b - 0.005, door, side, PLASTIC, CREAM)
         curved(a - 0.005, a + 0.005, [(y, z + 0.012) for y, z in door], side, PLASTIC, GAP)
-        # Lower edge of the door, handle in its round hollow, number of the row
-        curved(a + 0.01, b - 0.01, [(5.088, 0.9035), (5.094, 0.901)], side, PLASTIC, GAP)
         m = (a + b) / 2
-        curved(m - 0.075, m + 0.075, [(5.115, 0.8935), (5.15, 0.882), (5.185, 0.874)], side, PLASTIC, (150, 156, 160))
-        curved(m - 0.06, m + 0.06, [(5.13, 0.884), (5.16, 0.872), (5.168, 0.874)], side, METAL, (206, 210, 214))
+        if not opened:
+            # Lower edge of the door, handle in its round hollow, number of the row
+            curved(a + 0.01, b - 0.01, [(5.088, 0.9035), (5.094, 0.901)], side, PLASTIC, GAP)
+            curved(m - 0.075, m + 0.075, [(5.115, 0.8935), (5.15, 0.882), (5.185, 0.874)], side, PLASTIC, (150, 156, 160))
+            curved(m - 0.06, m + 0.06, [(5.13, 0.884), (5.16, 0.872), (5.168, 0.874)], side, METAL, (206, 210, 214))
         # Three lamps and three nozzles for every row, the sign in between
         mesh.box((a + 0.03, 5.022, side * 1.42 - 0.17), (b - 0.03, 5.031, side * 1.42 + 0.17), PLASTIC, SOFT, 0.003)
         for i in range(3):
@@ -311,17 +461,18 @@ def pillow(line, z, wide, material, tint, dish=0.0):
         mesh.add(material, points[i, :14], [way] * 14, [[0, k, k + 1] for k in range(1, 13)], tint)
 
 
-def seat_row(plan, x, z0, z1):
-    """Three seats that face the nose, on a frame of tubes: slim backs, folded tables, belts, arm rests."""
+def seat_row(plan, x, z0, z1, wrapped=False):
+    """Three seats that face the nose, on a frame of tubes: slim backs, folded tables, belts, arm rests. wrapped: still in the foil they came in."""
+    cloth, leather, stuff = ((206, 214, 220), (196, 206, 214), PLASTIC) if wrapped else (NAVY, LEATHER, CLOTH)
     plan.hidden((x - 0.1, FLOOR, z0), (x + 0.4, FLOOR + 0.46, z1), "bench")
     plan.hidden((x - 0.32, FLOOR, z0), (x - 0.04, FLOOR + 1.16, z1), "bench")
     y, place = FLOOR, (z1 - z0) / 3
     for i in range(3):
         z = z0 + place * (i + 0.5)
         wide = place - 0.045
-        pillow([(x - 0.07, y + 0.39, 0.06), (x - 0.05, y + 0.39, 0.1), (x + 0.1, y + 0.385, 0.12), (x + 0.28, y + 0.4, 0.125), (x + 0.37, y + 0.395, 0.1), (x + 0.4, y + 0.37, 0.05)], z, wide, CLOTH, NAVY, 0.012)
-        pillow([(x - 0.045, y + 0.42, 0.05), (x - 0.05, y + 0.46, 0.085), (x - 0.07, y + 0.58, 0.1), (x - 0.115, y + 0.74, 0.08), (x - 0.155, y + 0.88, 0.075), (x - 0.165, y + 0.9, 0.05)][::-1], z, wide, CLOTH, NAVY, 0.012)
-        pillow([(x - 0.155, y + 0.9, 0.05), (x - 0.155, y + 0.92, 0.085), (x - 0.172, y + 1.0, 0.095), (x - 0.19, y + 1.1, 0.085), (x - 0.197, y + 1.135, 0.06), (x - 0.2, y + 1.15, 0.03)][::-1], z, wide - 0.05, CLOTH, LEATHER, 0.014)
+        pillow([(x - 0.07, y + 0.39, 0.06), (x - 0.05, y + 0.39, 0.1), (x + 0.1, y + 0.385, 0.12), (x + 0.28, y + 0.4, 0.125), (x + 0.37, y + 0.395, 0.1), (x + 0.4, y + 0.37, 0.05)], z, wide, stuff, cloth, 0.012)
+        pillow([(x - 0.045, y + 0.42, 0.05), (x - 0.05, y + 0.46, 0.085), (x - 0.07, y + 0.58, 0.1), (x - 0.115, y + 0.74, 0.08), (x - 0.155, y + 0.88, 0.075), (x - 0.165, y + 0.9, 0.05)][::-1], z, wide, stuff, cloth, 0.012)
+        pillow([(x - 0.155, y + 0.9, 0.05), (x - 0.155, y + 0.92, 0.085), (x - 0.172, y + 1.0, 0.095), (x - 0.19, y + 1.1, 0.085), (x - 0.197, y + 1.135, 0.06), (x - 0.2, y + 1.15, 0.03)][::-1], z, wide - 0.05, stuff, leather, 0.014)
         # Shell of the back with table, latch, pocket and screen
         def behind(low, high, half, out, material, tint):
             def back(h):
@@ -332,6 +483,27 @@ def seat_row(plan, x, z0, z1):
         behind(0.6, 0.86, wide / 2 - 0.045, 0.02, PLASTIC, (186, 190, 194))
         behind(0.835, 0.855, 0.03, 0.026, PLASTIC, (60, 64, 70))
         behind(0.43, 0.56, wide / 2 - 0.05, 0.024, CLOTH, (52, 60, 80))
+        if wrapped:
+            for h in (0.62, 0.84):
+                mesh.box((x - 0.23 - (h - 0.62) * 0.24, y + h, z - wide / 2 - 0.004), (x - 0.02 - (h - 0.62) * 0.24, y + h + 0.045, z + wide / 2 + 0.004), PLASTIC, (226, 196, 48), 0.004)
+            continue
+        # A card with instructions and a paper stick out of the pocket
+        for off, high, tint in ((-0.07, 0.6, (232, 234, 232)), (0.06, 0.62, ((186, 56, 44), (64, 110, 160), (226, 176, 60), (90, 140, 96))[int(random.integers(0, 4))])):
+            back = x - 0.135 - (high - 0.5) * 0.24 - 0.028
+            points = [(back + 0.03, y + 0.52, z + off - 0.055), (back + 0.03, y + 0.52, z + off + 0.055), (back, y + high, z + off + 0.055), (back, y + high, z + off - 0.055)]
+            mesh.add(PLASTIC, points, [unit(np.array((-1.0, -0.24, 0)))] * 4, [[0, 1, 2], [0, 2, 3]], tint)
+            mesh.box((back - 0.002, y + high - 0.045, z + off - 0.045), (back + 0.002, y + high - 0.02, z + off + 0.045), PLASTIC, (60, 70, 90), 0)
+        # White cloth on the head rest; on some seats a pillow, a blanket or a paper waits
+        mesh.box((x - 0.262, y + 1.02, z - 0.13), (x - 0.13, y + 1.158, z + 0.13), CLOTH, (226, 228, 228), 0.03)
+        luck = random.random()
+        if luck < 0.22:
+            pillow([(x + 0.02, y + 0.47, 0.03), (x + 0.05, y + 0.5, 0.09), (x + 0.12, y + 0.5, 0.12), (x + 0.2, y + 0.5, 0.09), (x + 0.24, y + 0.47, 0.03)], z, wide - 0.06, CLOTH, (232, 232, 226))
+        elif luck < 0.42:
+            for k in range(3):
+                rounded((x + 0.03, y + 0.45 + 0.03 * k, z - 0.13), (x + 0.27, y + 0.48 + 0.03 * k, z + 0.13), ((150, 60, 52), (70, 98, 150))[int(z > 0)])
+        elif luck < 0.56:
+            mesh.box((x + 0.05, y + 0.452, z - 0.1), (x + 0.26, y + 0.462, z + 0.05), PLASTIC, (232, 232, 226), 0)
+            mesh.box((x + 0.07, y + 0.462, z - 0.08), (x + 0.15, y + 0.4635, z + 0.03), PLASTIC, (84, 120, 160), 0)
         # Belt over the cushion with its buckle
         for s in (-1, 1):
             mesh.tube([np.array(p) for p in ((x + 0.0, y + 0.445, z + s * wide * 0.44), (x + 0.08, y + 0.458, z + s * wide * 0.3), (x + 0.16, y + 0.456, z + s * 0.03))], 0.011, CLOTH, (120, 126, 136), sides=5, bend=0.03)
@@ -362,6 +534,7 @@ def finish(x0, x1, sides, openings, doors):
         holes = [h[1:] for h in openings if h[0] == side]
         marks = sorted({*(round(v, 4) for c in cells for v in c), *(v for h in holes for v in h[:2] if x0 < v < x1)})
         finished_wall([(a, b) for a, b in zip(marks, marks[1:]) if b - a > 0.004], [c[0] for c in cells], sides[side], holes, side)
+        little_things(cells, sides[side], holes, side)
         above_seats(x0, x1, side)
         for x, way in ((x0, -1.0), (x1, 1.0)):
             cut_edges(x, way, side, holes)

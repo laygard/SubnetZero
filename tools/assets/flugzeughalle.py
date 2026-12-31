@@ -11,7 +11,7 @@ import numpy as np
 
 import map_kit as kit
 import scars
-from flugzeughalle_cabin import seat_row
+from flugzeughalle_cabin import divider, leaning_panels, seat_row, work_lamp
 from flugzeughalle_parts import (closed_door, leg, stencil, wheel, FILM, JIG, PLATFORM, STEEL_WHITE, bay_lamp, cabin_floor, cart_of_tools, crane, end_wall, engine, guard, hangar_door, hull, jig, nose, outer_wall, partition, pane,
                                  platform, roof, stair_side, tail, wing, workbench)
 import map_edges as edges
@@ -56,9 +56,9 @@ def walls():
     partition(plan, 13.6, -16, 14, -10.6, 5, tint=WHITE_WALL, skins=skin)
     # Booth for the paint
     white = {"all": [(0.12, 4.9, METAL, (232, 235, 236))]}
-    partition(plan, -18, 8, -10, 8.4, 5, [(-16.6, -14.2, 0, 2.4)], tint=WHITE_WALL, skins=white)
-    partition(plan, -10.4, 8.4, -10, 17, 5, [(9.4, 11.2, 0, 2.3)], tint=WHITE_WALL, skins=white)
-    partition(plan, -14.4, 3.6, -14, 8, 5, tint=WHITE_WALL, skins=white)
+    partition(plan, -18, 8, -10, 8.4, 5, [(-16.6, -14.2, 0, 2.4)], tint=WHITE_WALL, skins=white, busy=False)
+    partition(plan, -10.4, 8.4, -10, 17, 5, [(9.4, 11.2, 0, 2.3)], tint=WHITE_WALL, skins=white, busy=False)
+    partition(plan, -14.4, 3.6, -14, 8, 5, tint=WHITE_WALL, skins=white, busy=False)
     office()
 
 
@@ -158,10 +158,21 @@ def aircraft():
     # In the cabin: a galley that waits for its place, and seats still in their foil
     load(plan, -9, -1.8, -8, -0.3, UP, 1.1, "wood")
     galley(8.95, 0.3, 9.85, 1.8)
-    for x in (4.3, 5.2, 7.2, 8.1):
+    for x in (4.15, 4.95, 6.5, 7.3, 8.1):
         seat_row(plan, x, -1.84, -0.6)
-    for x in (5.7, 6.75, 7.8):
+    for x in (5.5, 6.3, 7.1, 7.9):
         seat_row(plan, x, 0.6, 1.84)
+    divider(plan, 8.95, -1)
+    # Between the raw frames: seats in their foil, panels that are not up yet, lamps for the work
+    seat_row(plan, 11.3, -1.84, -0.6, True)
+    seat_row(plan, 12.1, -1.84, -0.6, True)
+    seat_row(plan, -4.6, 0.6, 1.84, True)
+    leaning_panels(plan, 10.4, 1, 4)
+    leaning_panels(plan, 1.0, 1, 3)
+    leaning_panels(plan, -11.6, -1, 5)
+    for x, z, yaw in ((9.75, -1.35, 0.6), (2.75, -1.45, 2.6), (-6.3, -1.4, 0.4), (-12.4, 1.4, 5.4)):
+        plan.hidden((x - 0.12, UP, z - 0.12), (x + 0.12, UP + 1.45, z + 0.12), "round")
+        work_lamp(x, z, yaw)
     # Stands below the body
     for low, high in (((-11.6, -1.4), (-9.4, 1.4)), ((9.6, -1.4), (11.8, 1.4)), ((-5.4, -1.2), (-3.6, 1.2)), ((5, -1.2), (6.8, 1.2))):
         jig(plan, low[0], low[1], high[0], high[1], 2.4)
