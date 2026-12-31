@@ -2,6 +2,8 @@
   "common.back": "Back",
   "common.close": "Close",
   "common.next_page": "Next page",
+  "common.more_digits": "Number keys for the next {0}",
+  "common.first_digits": "Number keys from the start again",
   "common.empty": "(none)",
   "common.on": "On",
   "common.off": "Off",

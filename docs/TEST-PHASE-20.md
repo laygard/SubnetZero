@@ -31,3 +31,12 @@ Woher du das Spiel bekommst, steht in der [Anleitung zu Phase 1](TEST-PHASE-1.md
 | Nr. | Schritt | Erwartet |
 |:---:|---|---|
 | 15 | Im Freibad die Liegestühle auf der Wiese ansehen, in der Sonne und im Schatten | Der Stoff hat seine Farbe und ist nirgends schwarz |
+
+## Menü
+
+| Nr. | Schritt | Erwartet |
+|:---:|---|---|
+| 16 | „Spiel erstellen“, dann „Zuerst den Modus“ öffnen, danach im Spiel „Spiel verwalten“ und „Modus sofort wechseln“ | Alle 13 Modi sind ohne Rollen zu sehen. Unten steht, was die Taste 9 macht |
+| 17 | Die Taste 9 drücken | Die Ziffern 1 bis 5 stehen jetzt an den letzten fünf Modi |
+| 18 | Eine lange Liste öffnen, etwa die Grafik, und rollen | Ein Pfeil zeigt oben und unten, wo es weitergeht |
+| 19 | Mit 10000 Leben spielen | Die Zahl berührt den Balken nicht |
