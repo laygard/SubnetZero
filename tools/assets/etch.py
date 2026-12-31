@@ -111,6 +111,22 @@ class Side:
                 self.line([points[-1], (y + r * 1.32 * math.cos(b), v + r * 1.32 * math.sin(b))], width * 0.8, depth)
         self.line(points, width, depth)
 
+    def worn(self, points, width, rng, strength=0.75):
+        """Edge that has lost its finish: many short bare spots along a line, dense in the middle."""
+        for (ya, va), (yb, vb) in zip(points, points[1:]):
+            length = math.hypot(yb - ya, vb - va)
+            for _ in range(round(length * 9000)):
+                t, off = rng.uniform(0, 1), rng.normal(0, width / 2.6)
+                # Some stretches are touched more often than others.
+                often = 0.5 + 0.5 * math.sin(t * length * 170 + ya * 900) * math.sin(t * length * 61 + 2)
+                if rng.uniform(0, 1) > 0.25 + 0.75 * often:
+                    continue
+                y, v = ya + (yb - ya) * t, va + (vb - va) * t + off
+                size = rng.uniform(0.0003, 0.0022)
+                a, b = self.dot(y - size * (yb - ya) / length, v - size * (vb - va) / length), self.dot(y + size * (yb - ya) / length, v + size * (vb - va) / length)
+                level = int(255 * strength * rng.uniform(0.35, 1) * math.exp(-((off / width) ** 2)))
+                self._draw("bare", lambda pen: pen.line([a, b], fill=level, width=int(rng.choice((1, 2, 3)))))
+
     def grind(self, y0, y1, v0, v1, rng, density=2600, turn=1.45):
         """Marks of a grinding belt across a blade, all in nearly the same direction."""
         for _ in range(round((y1 - y0) * density)):

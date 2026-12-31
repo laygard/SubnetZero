@@ -1,6 +1,7 @@
 """What is engraved, stamped and pressed into the single weapons, see etch.py. Drawn after photographs of real ones of the same kind,
 but every name, number and sign is invented. Places are those of the builders in meters.
 """
+import math
 import zlib
 
 import numpy as np
@@ -179,8 +180,8 @@ def _axe(e):
 def _stamped(name, wood=False, leaf=True):
     """The three relatives with a receiver of pressed sheet: rings around the rivets, assembly numbers, scale of the rear sight."""
     def draw(e):
-        left, right, top, _ = e.sides()
-        digits = serial(name)[3:]
+        left, right, top, back = e.sides()
+        digits, rng = serial(name)[3:], np.random.default_rng(11)
         for side in (left, right):
             for y, z in ((0.21, 0.0465), (0.1915, 0.0465), (0.21, 0.0335), (0.1565, 0.0255), (0.0945, 0.0315), (0.0925, 0.0195), (0.0762, 0.0232), (-0.0168, 0.0295), (0.034, 0.0165), (-0.0438, 0.042)):
                 side.ring(y, z, 0.0044, 0.0003, 0.0004)
@@ -190,13 +191,30 @@ def _stamped(name, wood=False, leaf=True):
             if wood:
                 side.ring(-0.205, 0.004, 0.0062, 0.0005, 0.0004)
                 side.text("3/6", -0.205, 0.004, 0.0028, 0.0004)
+            # Where hands, magazines and slings rub: lower edge of the receiver, edge of the cover, around the well
+            side.worn([(-0.055, 0.0062), (0.0, 0.0095), (0.095, 0.0125)], 0.0011, rng)
+            side.worn([(0.1, 0.0135), (0.165, 0.017), (0.215, 0.0195)], 0.0014, rng)
+            side.worn([(-0.045, 0.0495), (0.19, 0.0505)], 0.0008, rng, 0.6)
+            side.worn([(0.218, 0.022), (0.218, 0.056)], 0.0008, rng)
+        # The lever has scratched an arc into the right side.
+        for radius in (0.098, 0.101, 0.1035):
+            right.worn([(0.004 + radius * math.cos(a), 0.0365 + radius * math.sin(a)) for a in (math.radians(d) for d in range(-9, 13, 3))], 0.0005, rng, 0.9)
+        # Slope at the rear end of the cover, right in front of the eyes: number, groove around the button, worn all over
+        back.text(digits, 0.0, 0.0765, 0.0032, 0.0003)
+        frame = [(-0.0085, 0.0565), (-0.0085, 0.0715), (0.0085, 0.0715), (0.0085, 0.0565), (-0.0085, 0.0565)]
+        back.line(frame, 0.0007, 0.0004)
+        back.worn(frame, 0.0012, rng)
+        back.worn([(-0.0125, 0.079), (0.0125, 0.079)], 0.0012, rng)
+        for _ in range(90):
+            x, z, a, size = rng.uniform(-0.017, 0.017), rng.uniform(0.05, 0.08), rng.normal(1.3, 0.7), rng.uniform(0.0008, 0.006)
+            back.line([(x, z), (x + size * math.cos(a), z + size * math.sin(a))], 0.0001, rng.uniform(0.00004, 0.00015))
         left.text(digits, 0.2095, 0.057, 0.0032, 0.0003, 0.3)
-        left.text(digits, 0.0, 0.0755, 0.0028, 0.00025, 0.4)
+        left.text(digits, 0.004, 0.0755, 0.0032, 0.00025, 0.5)
         left.text("SUBNETZERO WORKS", 0.135, 0.0415, 0.0019, 0.0002, 0.5)
         right.text("AUTO", 0.1175, 0.0445, 0.0022, 0.00025, 0.7)
         right.text("SEMI", 0.1175, 0.032, 0.0022, 0.00025, 0.7)
         right.text(digits, 0.155, 0.058, 0.0024, 0.0002, 0.3)
-        top.text(digits, 0.02, 0.0, 0.0034, 0.00025, 0.35, turn=-90)
+        top.text(digits, 0.004, 0.0, 0.0034, 0.00025, 0.35, turn=-90)
         if leaf:
             for i in range(8):
                 y = 0.2105 + i * 0.0047
@@ -264,7 +282,7 @@ def _place(e, name, ports):
 
 # What single weapons carry besides the letters that their builder has placed.
 _EXTRA = {
-    "knife": lambda e: _blade(e, 0.056, 0.236, -0.016, 0.014, (("SZ", 0.0665, 0.001, 0.004), ("FIELD  420", 0.142, -0.0015, 0.003)), True),
+    "knife": lambda e: _blade(e, 0.056, 0.236, -0.016, 0.014, (("SZ", 0.0665, 0.001, 0.004), ("FIELD  420", 0.142, 0.0014, 0.0024)), True),
     "machete": lambda e: _blade(e, 0.07, 0.459, -0.038, 0.0255, (("SUBNETZERO WORKS", 0.13, -0.002, 0.004), ("SZ  18 IN", 0.36, -0.004, 0.005)), True),
     "butter_knife": lambda e: _blade(e, 0.075, 0.194, -0.0128, 0.0093, (("CANTEEN 7", 0.12, -0.001, 0.0026), ("STAINLESS", 0.15, -0.001, 0.0017))),
     "throwing_knife": lambda e: _blade(e, 0.04, 0.158, -0.015, 0.015, (("SZ", 0.1, 0.0, 0.004), ("3/6", 0.055, 0.0, 0.0024))),

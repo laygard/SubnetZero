@@ -390,7 +390,7 @@ def surface(name, color, roughness, metallic, wear=0.0, wear_color=(0.5, 0.5, 0.
             drawing.image, drawing.extension = picture, "REPEAT"
             links.new(flat.outputs[0], drawing.inputs[0])
             channel, sign = {"left": (0, -1.0), "right": (0, 1.0), "top": (2, 1.0), "back": (1, -1.0)}[view]
-            looks = math_node("GREATER_THAN", math_node("MULTIPLY", facing.outputs[channel], sign), 0.72)
+            looks = math_node("GREATER_THAN", math_node("MULTIPLY", facing.outputs[channel], sign), 0.68)
             third = place.outputs[2] if view == "top" else math_node("MULTIPLY", place.outputs[1], -1.0) if view == "back" else math_node("ABSOLUTE", place.outputs[0])
             looks = math_node("MULTIPLY", looks, math_node("MULTIPLY", math_node("GREATER_THAN", third, near), math_node("LESS_THAN", third, far)))
             etched = blend(etched, drawing.outputs[0], looks)
@@ -414,6 +414,15 @@ def surface(name, color, roughness, metallic, wear=0.0, wear_color=(0.5, 0.5, 0.
         pore = node("ShaderNodeTexNoise", Scale=1.0, Detail=3.0, Roughness=0.7)
         links.new(pores.outputs[0], pore.inputs["Vector"])
         pore = math_node("MULTIPLY", math_node("MAXIMUM", math_node("SUBTRACT", pore.outputs[0], 0.52), 0.0), 5.0)
+        if etched:
+            # Close to the eyes also the fine dark fibres between the rings
+            fibres = nodes.new("ShaderNodeMapping")
+            fibres.inputs["Scale"].default_value = (scale * 85, scale * 2.2, scale * 85)
+            links.new(position, fibres.inputs["Vector"])
+            fibre = node("ShaderNodeTexNoise", Scale=1.0, Detail=2.0, Roughness=0.6)
+            links.new(fibres.outputs[0], fibre.inputs["Vector"])
+            pore = math_node("ADD", pore, math_node("MULTIPLY", math_node("MAXIMUM", math_node("SUBTRACT", fibre.outputs[0], 0.5), 0.0), 4.0))
+            lines = math_node("MULTIPLY", lines, 1.5)
         cloud = math_node("MULTIPLY_ADD", warp.outputs[0], 1.6, -0.45)
         base = blend(base, second, math_node("MINIMUM", math_node("MAXIMUM", math_node("ADD", math_node("ADD", math_node("MULTIPLY", lines, 0.5), math_node("MULTIPLY", pore, 0.45)), math_node("MULTIPLY", cloud, 0.45)), 0.0), 1.0))
         height = math_node("SUBTRACT", 1.0, math_node("ADD", math_node("MULTIPLY", pore, 0.7), math_node("MULTIPLY", lines, 0.15)))

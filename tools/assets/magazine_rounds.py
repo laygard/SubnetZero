@@ -31,8 +31,8 @@ WEAPONS = {
     "rifle_heavy": SHORT, "rifle_heavy_scoped": SHORT, "mg_light": RIFLE,
     "sniper_light": LARGE, "sniper_auto": LARGE, "sniper_auto_b": LARGE, "sniper_heavy": HUGE,
 }
-# What lies in there already, by its material.
-READY = {"mg_medium": ("brass",), "mg_heavy": ("brass",), "shotgun_auto": ("shell_red", "shell_brass")}
+# What lies in there already, by its material. "mark" are the shells behind the window of the drum.
+READY = {"mg_medium": ("brass",), "mg_heavy": ("brass",), "shotgun_auto": ("shell_red", "shell_brass", "mark")}
 
 # The builder has thrown away most of the uppermost walls of these, because they are hidden in the weapon: back and front (ahead, up) of the
 # opening, and of the row of corners below it.
@@ -363,7 +363,11 @@ def fill(name):
         print(f"{name}: opening {wide * 2000:.1f} x {half * 2000:.1f} mm at {np.round(middle, 4).tolist()}, up {np.round(up, 2).tolist()}")
     mesh["primitives"] = mesh["primitives"] + model.written(fixed)
     if full:
-        model.child("rounds", model.written(full))
+        # What shows through holes and windows in the side is gone as well when nothing is left.
+        old = next((model.document["meshes"][node["mesh"]]["primitives"] for node in model.nodes if node.get("name") == "rounds"), [])
+        behind = [p for p in mesh["primitives"] if model.name_of(p) == "brass"]
+        mesh["primitives"] = [p for p in mesh["primitives"] if p not in behind]
+        model.child("rounds", model.written(full) + behind + [p for p in old if not model.name_of(p).startswith(MADE)])
     model.child("follower", model.written(empty))
     model.save()
 

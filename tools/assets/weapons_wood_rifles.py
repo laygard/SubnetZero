@@ -15,6 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy  # noqa: E402
 import bmesh  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
+from mathutils.bvhtree import BVHTree  # noqa: E402
 
 import weapon_details  # noqa: E402
 import weapon_parts  # noqa: E402
@@ -104,6 +105,25 @@ def source(path, m):
     return result
 
 
+def pressed_ribs(cover, places, material, width=0.0052, height=0.0011, reach=62):
+    """Ribs across the cover that make its thin sheet stiff. They follow its shape, which is taken from the source."""
+    tree = BVHTree.FromPolygons([v.co for v in cover.data.vertices], [tuple(face.vertices) for face in cover.data.polygons])
+    middle, items = 0.056, []
+    for y in places:
+        rings = []
+        for i in range(23):
+            t = -1 + 2 * i / 22
+            way = Vector((math.sin(math.radians(reach * t)), 0, math.cos(math.radians(reach * t))))
+            hit = tree.ray_cast(Vector((0, y, middle)) + way * 0.07, -way)[0]
+            if hit is None:
+                continue
+            # Both ends run out flat.
+            end = min(1.0, (1 - abs(t)) * 5) ** 0.5
+            rings.append([hit + way * (height * max(end, 0.05) * math.sin(a) - 0.0003) + Vector((0, width / 2 * (0.35 + 0.65 * end) * math.cos(a), 0)) for a in (math.pi * k / 8 for k in range(9))])
+        items.append(loft(rings, material, "rib"))
+    return items
+
+
 def common(parts, m, black):
     """What both rifles have in addition to the source."""
     for part in MAGAZINE + BOLT:
@@ -119,7 +139,7 @@ def common(parts, m, black):
     # Steel plate at the end of the stock, black rubber at the plastic one
     paint(parts["Plane.010"], m["rubber" if black else "receiver"], lambda p, n: p.y < -0.2 and n.y < -0.85)
     # Bore, seen from the front
-    return [lathe([(0.560, 0.0066), (0.5985, 0.0066), (0.5988, 0.0042), (0.5950, 0.0039), (0.5600, 0.0039)], AXIS, m["dark"], sides=20), sling_eye(-0.215, -0.0635, m, turn=-22)]
+    return [*pressed_ribs(parts["Cube.010"], [0.03 + i * 0.0225 for i in range(7)], m["cover"]), lathe([(0.560, 0.0066), (0.5985, 0.0066), (0.5988, 0.0042), (0.5950, 0.0039), (0.5600, 0.0039)], AXIS, m["dark"], sides=20), sling_eye(-0.215, -0.0635, m, turn=-22)]
 
 
 def rifle_heavy(parts, m):
