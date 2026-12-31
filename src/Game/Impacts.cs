@@ -560,9 +560,9 @@ public sealed partial class Impacts : Node3D
         }
 
         float size = AddFitting(layer, point, normal, Size * (0.9f + (GD.Randf() * 0.25f)), Tone(1), kind);
-        if (m_Holes.TryGetValue(kind, out MarkLayer? holes))
+        if (kind != SurfaceKind.Metal && m_Holes.TryGetValue(kind, out MarkLayer? holes))
         {
-            // The broken place is where they were.
+            // The broken place is where they were. Sheet metal only gets dents around them.
             holes.RemoveAround(point, size * 0.3f);
         }
 
@@ -831,25 +831,40 @@ public sealed partial class Impacts : Node3D
     /// </summary>
     private SeatedHole Seated(SurfaceKind kind, Vector3 point, Vector3 normal, float size)
     {
-        if (Seat(point, normal) is not (Vector3 place, Vector3 side, Vector3 grain))
+        if (Seat(point, normal) is not (Vector3 first, Vector3 turned, Vector3 boards))
         {
             return new SeatedHole(point, normal, null, size);
         }
 
-        // Only the hole itself and what is broken around it, the rest of the picture is nearly empty.
-        float half = size * 0.27f, room = RoomOf(kind);
-        Vector3 across = side.Cross(grain), shift = Vector3.Zero;
-        foreach (Vector3 way in new[] { grain, -grain, across, -across })
+        // Only the hole itself and what is broken around it, the rest of the picture is nearly empty. Splinters reach far along the boards.
+        float half = size * 0.27f, reach = kind == SurfaceKind.Wood ? size * 0.43f : half;
+        // A ridge that is only a little higher would already cover a flat hole in sheet metal.
+        (float ahead, float behind) = kind == SurfaceKind.Metal ? (0.004f, 0.012f) : (0.05f, 0.05f);
+        var best = new SeatedHole(first, turned, boards, size);
+        int most = FreeSides(best);
+        // The narrow slope at the edge of a fold or a panel is no place for a hole either, so it may move to every side.
+        Vector3 across = normal.Cross(boards).Normalized();
+        for (int i = 0; i < 8 && most < 4; i++)
         {
-            shift -= m_Surfaces!.Rest(ToCore(place + (way * half)), ToCore(side), room, room) is null ? way * half : Vector3.Zero;
+            Vector3 way = (i % 4) switch { 0 => boards * reach, 1 => boards * -reach, 2 => across * half, _ => across * -half };
+            if (Seat(first + (way * (i < 4 ? 0.5f : 1.1f)), normal) is (Vector3 place, Vector3 side, Vector3 grain))
+            {
+                var other = new SeatedHole(place, side, grain, size);
+                if (FreeSides(other) is int sides && sides > most)
+                {
+                    (best, most) = (other, sides);
+                }
+            }
         }
 
-        if (shift != Vector3.Zero && Seat(place + shift, normal) is (Vector3 inside, Vector3 other, Vector3 boards))
-        {
-            (place, side, grain) = (inside, other, boards);
-        }
+        return best;
 
-        return new SeatedHole(place, side, grain, size);
+        int FreeSides(SeatedHole hole)
+        {
+            Vector3 along = hole.Grain!.Value;
+            Vector3 up = hole.Normal.Cross(along);
+            return new[] { along * reach, along * -reach, up * half, up * -half }.Count(way => m_Surfaces!.Rest(ToCore(hole.Place + way), ToCore(hole.Normal), ahead, behind) is not null);
+        }
     }
 
     private void AddSeated(MarkLayer layer, SurfaceKind kind, Vector3 point, Vector3 normal, float size)
