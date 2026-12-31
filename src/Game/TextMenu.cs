@@ -152,7 +152,7 @@ public sealed partial class TextMenu : Control
 
         AddChild(m_Sheet);
         m_Sheet.Pointed += number => MarkEntry(number);
-        m_Sheet.Chosen += number => WhenFree(number < 0 ? m_Page!.Back : m_Items[number].Action ?? (() => { }));
+        m_Sheet.Chosen += number => WhenFree(ActionOf(number));
         m_Sheet.Used += WhenFree;
         m_Panel.AddChild(m_Column);
         m_Lines.AddThemeConstantOverride("separation", 4);
@@ -323,6 +323,10 @@ public sealed partial class TextMenu : Control
         Refresh();
     }
 
+    /// <param name="number">Of an entry on a sheet, below 0 for the lines under them.</param>
+    private Action ActionOf(int number) =>
+        number == MenuSheet.MoreNumber ? () => Select(ItemsPerPage) : number < 0 ? m_Page!.Back : m_Items[number].Action ?? (() => { });
+
     /// <summary>Arrows, Enter, Tab and Backspace on a sheet.</summary>
     private bool UseSheetKey(Key key)
     {
@@ -351,7 +355,7 @@ public sealed partial class TextMenu : Control
                 WhenFree(() => turn(key == Key.Left ? -1 : 1));
                 return true;
             case Key.Enter or Key.KpEnter when m_Entry is int chosen && chosen < count:
-                WhenFree(chosen < 0 ? m_Page!.Back : m_Items[chosen].Action ?? (() => { }));
+                WhenFree(ActionOf(chosen));
                 return true;
             case Key.Backspace or Key.Delete when m_Entry is int changed && changed >= 0 && changed < count && m_Items[changed].Reset is Action reset:
                 WhenFree(reset);
@@ -377,9 +381,10 @@ public sealed partial class TextMenu : Control
             return key is Key.Up or Key.Left ? count - 1 : 0;
         }
 
-        int next = now + key switch { Key.Up => -MenuSheet.CardColumns, Key.Down => MenuSheet.CardColumns, Key.Left => -1, _ => 1 };
+        int columns = MenuSheet.CardColumnsFor(count);
+        int next = now + key switch { Key.Up => -columns, Key.Down => columns, Key.Left => -1, _ => 1 };
         // From a full row above a shorter last one, down leads to its last card.
-        bool isLastRow = now / MenuSheet.CardColumns == (count - 1) / MenuSheet.CardColumns;
+        bool isLastRow = now / columns == (count - 1) / columns;
         return next < 0 ? -1 : next < count ? next : key == Key.Down && !isLastRow ? count - 1 : -1;
     }
 
@@ -401,7 +406,7 @@ public sealed partial class TextMenu : Control
     }
 
     /// <summary>The sheet instead of the list. False while the player looks around at the same time.</summary>
-    private bool ShowSheet(IReadOnlyList<MenuItem> items, int digits, string title, string back, string note)
+    private bool ShowSheet(IReadOnlyList<MenuItem> items, int digits, string title, string back, string more, string note)
     {
         m_Items = items;
         if (m_Page!.Grid is not null || Input.MouseMode == Input.MouseModeEnum.Captured)
@@ -422,7 +427,7 @@ public sealed partial class TextMenu : Control
 
         IReadOnlyList<MenuTab> tabs = m_Page.Tabs?.Invoke() ?? [];
         float top = m_Page.Bare ? 230 : m_Corner.Y;
-        m_Sheet.Show(new SheetContent(title, tabs, items, numbers, back, note, m_Page.Cards, m_Page.Bare), m_Entry, Size.Y - top - 40);
+        m_Sheet.Show(new SheetContent(title, tabs, items, numbers, back, more, note, m_Page.Cards, m_Page.Bare), m_Entry, Size.Y - top - 40);
         m_Sheet.Position = m_Page.Bare ? new Vector2(m_Corner.X, Size.Y - m_Sheet.GetCombinedMinimumSize().Y - 40) : m_Corner;
         MenuItem? marked = m_Entry is int number && number >= 0 && number < items.Count ? items[number] : null;
         MenuPreview? preview = marked?.Preview ?? m_Page.Preview?.Invoke() ?? (m_Page.Bare ? null : items.FirstOrDefault(item => item.Chosen)?.Preview);
@@ -637,7 +642,9 @@ public sealed partial class TextMenu : Control
 
         // Rebuilding while the mouse button is down would swallow clicks, so only do it when something changed.
         string shown = string.Join('\n', [title, .. lines.Select(line => $"{line.Text}|{line.Action is not null}"), back, note]);
-        bool grid = ShowGrid(title, note) || ShowSheet(all, paged ? visibleCount : ItemsPerPage, title, m_Page.BackText?.Invoke() ?? Loca.Text("common.back"), note);
+        int later = items.Count - m_FirstItem - visibleCount;
+        string more = !paged ? "" : later > 0 ? Loca.Text("common.more_digits", Math.Min(later, visibleCount)) : Loca.Text("common.first_digits");
+        bool grid = ShowGrid(title, note) || ShowSheet(all, paged ? visibleCount : ItemsPerPage, title, m_Page.BackText?.Invoke() ?? Loca.Text("common.back"), more, note);
         if (shown == m_Shown)
         {
             if (!grid)

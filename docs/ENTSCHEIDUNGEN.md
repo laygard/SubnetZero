@@ -2,6 +2,23 @@
 
 Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 
+## Phase 20: Version 0.18.0
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Auszeichnungen des Abends, Zählung | Auf dem Server (`Evening`), über alle Matches, Maps und Modi. Beim Host liegt der Stand in `evening.json`, nach 6 Stunden Pause beginnt ein neuer Abend | Ein Wechsel des Modus startet den Server neu, und auch nach einem Neustart des Spiels soll nichts fehlen. |
+| Auszeichnungen, wer zählt | Nur Menschen, wiedererkannt an derselben Kennung wie nach einer verlorenen Verbindung | Titel für Bots interessieren niemanden, und ein neuer Name ändert nichts. |
+| Auszeichnungen, Vergabe | Ein Titel geht immer an den höchsten Wert. Erst bekommt jeder einen, dann gibt es zweite, höchstens 12. Wer nichts hat, bekommt „Dabei sein ist alles“ | Alle sollen vorkommen, ohne dass ein Titel gelogen ist. |
+| Auszeichnungen, Zeitpunkt | Der Host zeigt sie, sofort oder nach dem laufenden Match. Dann wartet das nächste Match `EveningSeconds` (60 s) | Nur der Host weiß, wann der Abend zu Ende ist. |
+| Auszeichnungen in geheimen Modi | Das laufende Match zählt erst an seinem Ende mit | Sonst verriete die Tabelle, wer in TTT getötet hat. |
+| 1 gegen 1: Ort | Ein Ring von 25 m auf den vorhandenen Maps, für jedes Duell an einer anderen Stelle. Er wird ab 40 % der Zeit kleiner | Zwei Spieler suchen sich auf einer ganzen Map zu lange, und die anderen schauen dabei zu. Bots brauchen darin im Schnitt 5 bis 13 s je Runde. |
+| 1 gegen 1: ein Duell nach dem anderen | Nie zwei gleichzeitig | Zuschauen gehört dazu, und zwei Duelle auf einer Map stören sich. |
+| 1 gegen 1: Waffen | Beide bekommen dieselbe, jede Runde eine andere, dazu die üblichen Granaten. Eigene Wahl ist einstellbar | Es soll das Können entscheiden, und jede Runde ist anders. |
+| 1 gegen 1: Auslosung | Mitspieler treffen zuerst auf Bots. Freilose bekommen zuerst Bots | Alle sollen spielen, und die Duelle unter Freunden kommen am Schluss. |
+| 1 gegen 1: nur Bots | Wird ausgelost, solange ein Mensch da ist | Niemand will nach dem Ausscheiden Bots abwarten. |
+| 1 gegen 1: Zuschauen | Nur aus den Augen der beiden, keine freie Kamera | Alle sitzen im selben Raum, von oben sieht man zu viel. |
+| 1 gegen 1: Kommen und Gehen | Wer geht, verliert das Duell. Wer kommt, übernimmt einen frei gewordenen Platz oder spielt gegen ein Freilos, sonst wartet er auf das nächste Turnier | Der Baum bleibt gültig, und niemand wartet länger als nötig. |
+
 ## Phase 19: Version 0.17.0
 
 | Thema | Entscheidung | Grund |

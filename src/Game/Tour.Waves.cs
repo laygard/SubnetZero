@@ -40,6 +40,9 @@ internal sealed partial class Tour
         });
 
         Step(0.1, () => m_WaitForPhase = "break");
+        Step(0.2, main.ShowModeChange);
+        Step(0.5, () => screenshot("change-mode"));
+        Step(0.1, main.CloseMenu);
         Step(1.5, () => (m_Slot, m_LookAtHill) = (1, true));
         Step(0.2, () => screenshot("break"));
         Step(0.3, () => main.Session!.ShowScore = true);

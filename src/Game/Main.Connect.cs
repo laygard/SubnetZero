@@ -102,8 +102,10 @@ public sealed partial class Main
         m_Settings.Save();
         StopSearch();
         (GameSettings settings, ModContent content, List<string> trusted) = (HostSettings(), m_Content!, [.. m_Settings.TrustedLibraries.Keys]);
+        string? eveningFile = m_KeepsEvening ? ProjectSettings.GlobalizePath(EveningFile) : null;
         m_Destination = new Destination("", m_Settings.HostName, settings.MapId, settings.ModeId, MaxPlayers: settings.MaxPlayers, IsOwn: true);
-        Open(new Opening(null, m_HostPassword, Task.Run(() => ServerHost.Start(settings, content, log: text => GD.Print(text), trustedLibraries: trusted)), null));
+        Open(new Opening(null, m_HostPassword, Task.Run(() => ServerHost.Start(settings, content, log: text => GD.Print(text), trustedLibraries: trusted,
+            evening: new Evening(eveningFile, text => GD.Print(text)))), null));
     }
 
     /// <summary>The server goes on with other mods.</summary>
@@ -228,7 +230,7 @@ public sealed partial class Main
 
             return view with
             {
-                Stage = ConnectStage.Map, Share = share, StageText = Loca.Text(m_Session.WaitsForPlayer ? "connect.ready" : m_Session.TakesLonger ? "connect.preparing_first" : m_Session.IsPreparingGraphics ? "connect.preparing" : "connect.building"), StageDetails = m_Session.TakesLonger && m_Session.PreparingSeconds > 0 ? Loca.Text("connect.seconds", m_Session.PreparingSeconds) : Loca.Text("connect.percent", (int)(share * 100)),
+                Stage = ConnectStage.Map, Share = share, StageText = Loca.Text(m_Session.WaitsForPlayer ? "connect.ready" : m_Session.TakesLonger ? "connect.preparing_first" : m_Session.IsPreparingGraphics ? "connect.preparing" : "connect.building"), StageDetails = Loca.Text("connect.percent", (int)(share * 100)),
                 ModsResult = loaded == 0 ? Loca.Text("connect.mods_here") : Loca.Text("connect.mods_loaded", Megabytes(loaded)),
             };
         }

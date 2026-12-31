@@ -8,6 +8,9 @@ namespace SubnetZero.Game;
 public sealed partial class AutoTest
 {
     private int m_CreateStep;
+
+    /// <summary>How often the page was turned in search of an entry. There are more modes than fit on one.</summary>
+    private int m_PagesTurned;
     private List<(Action Do, Func<bool> Is, string Name)>? m_CreateSteps;
 
     private string Shown => m_Main.Menu.ShownText;
@@ -18,7 +21,7 @@ public sealed partial class AutoTest
         bool On(string title) => Shown.StartsWith(Loca.Text(title), StringComparison.Ordinal);
         // A grey entry ends with "False".
         bool Grey(string kind, string name) => Array.Exists(Shown.Split('\n'), line => line.Contains(Loca.Text($"{kind}.{name}")) && line.EndsWith("False", StringComparison.Ordinal));
-        void Choose(string kind, string name) => SelectLine(Loca.Text($"{kind}.{name}"));
+        void Choose(string kind, string name) => m_PagesTurned = SelectLine(Loca.Text($"{kind}.{name}")) ? 0 : m_PagesTurned + 1;
         // Texts of the base mod, not of the game itself.
         static string Setting(string name) => Loca.Text($"setting.{name}");
         return
@@ -68,9 +71,16 @@ public sealed partial class AutoTest
         if (m_CreateStep++ % 2 == 0)
         {
             act();
+            if (m_PagesTurned is > 0 and < 4)
+            {
+                // Once more on the next page.
+                m_CreateStep--;
+            }
+
             return;
         }
 
+        m_PagesTurned = 0;
         Screenshot(name);
         if (!check())
         {

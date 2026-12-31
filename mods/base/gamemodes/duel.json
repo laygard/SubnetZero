@@ -1,0 +1,24 @@
+{
+  "id": "base:duel",
+  "nameKey": "mode.duel",
+  "descriptionKey": "mode.duel.description",
+  "teams": 0,
+  "respawn": false,
+  "freeWeapons": true,
+  "killCam": "roundEnd",
+  "script": "gamemodes/duel.lua",
+  "settings": [
+    { "id": "duel_wins", "main": true, "nameKey": "setting.duel_wins", "default": 2, "min": 1, "max": 15 },
+    { "id": "duel_final_wins", "main": true, "nameKey": "setting.duel_final_wins", "default": 3, "min": 1, "max": 15 },
+    { "id": "duel_time", "nameKey": "setting.duel_time", "default": 60, "min": 15, "max": 600 },
+    { "id": "duel_weapons", "main": true, "nameKey": "setting.duel_weapons", "default": 1, "min": 0, "max": 1, "choices": ["duel.weapons_own", "duel.weapons_same"] },
+    { "id": "duel_bots", "main": true, "nameKey": "setting.duel_bots", "default": 1, "min": 0, "max": 1, "choices": ["duel.bots_play", "duel.bots_draw"] },
+    { "id": "duel_radius", "nameKey": "setting.duel_radius", "default": 25, "min": 8, "max": 60 },
+    { "id": "duel_shrink", "nameKey": "setting.duel_shrink", "default": 1, "min": 0, "max": 1 },
+    { "id": "duel_outside", "nameKey": "setting.duel_outside", "default": 10, "min": 1, "max": 100 },
+    { "id": "duel_reveal", "nameKey": "setting.duel_reveal", "default": 20, "min": 0, "max": 600 },
+    { "id": "duel_ready", "nameKey": "setting.duel_ready", "default": 4, "min": 1, "max": 30 },
+    { "id": "duel_pause", "nameKey": "setting.duel_pause", "default": 6, "min": 3, "max": 60 },
+    { "id": "duel_signup", "nameKey": "setting.duel_signup", "default": 15, "min": 3, "max": 300 }
+  ]
+}

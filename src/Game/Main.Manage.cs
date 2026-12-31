@@ -27,6 +27,7 @@ public sealed partial class Main
                     AskHost(server => server.Say(text));
                 }
             })),
+            new MenuItem(Loca.Text("evening.menu"), ShowEveningMenu),
             new MenuItem(Loca.Text("statistics.title"), ShowStatistics),
             new MenuItem(Loca.Text("main.mods"), () => ShowModsMenu()),
         ],
@@ -107,7 +108,7 @@ public sealed partial class Main
         ShowManage) { Cards = true });
 
     /// <summary>If the new mode cannot be played on this map, the question for another one follows.</summary>
-    private void ShowModeChange() => OpenMenu(new MenuPage(
+    internal void ShowModeChange() => OpenMenu(new MenuPage(
         () => Loca.Text("manage.mode").ToUpper(),
         () => ModeCards(null, m_Session!.Client.Session.ModeId, mode =>
         {

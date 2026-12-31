@@ -16,7 +16,8 @@ public interface IScriptPlayer
     int Deaths { get; set; }
     Vector3 Position { get; set; }
     Vector3 Velocity { get; set; }
-    float Yaw { get; }
+    /// <summary>In radians. Players only take it over from the server at the start of a life.</summary>
+    float Yaw { get; set; }
     float Pitch { get; }
     bool OnGround { get; }
     bool Crouching { get; }
@@ -199,6 +200,27 @@ public sealed record MarkerDescription(Vector3 Position, float Radius, string Co
     public ushort Player { get; init; }
 }
 
+/// <summary>The tree of a tournament, for everybody.</summary>
+/// <param name="Players">Everybody in it, also those who have left.</param>
+/// <param name="Duels">Round by round, each round from the top to the bottom. The first round has a power of two of them, every other one half of the one before.</param>
+/// <param name="Open">Whether it covers the screen now. Otherwise players see it when they hold the key for the score.</param>
+public sealed record BracketDescription(IReadOnlyList<BracketPlayer> Players, IReadOnlyList<BracketDuel> Duels, bool Open)
+{
+    public const int MostPlayers = 128;
+    public const int MostDuels = MostPlayers - 1;
+    public const int MostWins = 15;
+}
+
+/// <param name="Id">0 if the player has left.</param>
+public sealed record BracketPlayer(ushort Id, string Name);
+
+/// <param name="Round">1 for the first one.</param>
+/// <param name="First">Place in the list of players, from 1. 0 if it is not known yet.</param>
+/// <param name="Bye">The first one goes on without an opponent.</param>
+/// <param name="Winner">1 or 2, 0 as long as it is open.</param>
+/// <param name="Live">This one is fought at the moment.</param>
+public sealed record BracketDuel(byte Round, byte First, byte Second, byte FirstWins, byte SecondWins, byte Winner, bool Bye, bool Live);
+
 public interface IScriptEntity
 {
     ushort Id { get; }
@@ -265,6 +287,11 @@ public interface IScriptWorld
     bool SetMarker(string id, MarkerDescription marker);
 
     void RemoveMarker(string id);
+
+    /// <summary>Shows the tree of a tournament. Null takes it away.</summary>
+    void SetBracket(BracketDescription? bracket)
+    {
+    }
 
     void PlaySoundAt(string file, Vector3 position, float distance);
 
