@@ -632,8 +632,7 @@ public sealed partial class RayLight : CompositorEffect
         // See RayScene
         const uint SOLID = 1u;
         const uint WATER = 2u;
-        // Everything is solid for a ray, so the first step already finds the end. No fault may keep the graphics card here.
-        const int MOST_STEPS = 16;
+        // Everything is solid for a ray, so a single step always finds the end. A loop around it could keep the graphics card forever.
 
         // A ray from nowhere or without a direction is not allowed, and may never come back.
         bool is_sound(vec3 from, vec3 way) {
@@ -688,8 +687,7 @@ public sealed partial class RayLight : CompositorEffect
             }
             rayQueryEXT ray;
             rayQueryInitializeEXT(ray, world, gl_RayFlagsOpaqueEXT | gl_RayFlagsCullBackFacingTrianglesEXT, SOLID, from, 0.0, way, FAR);
-            for (int i = 0; i < MOST_STEPS && rayQueryProceedEXT(ray); i++) {
-            }
+            rayQueryProceedEXT(ray);
             found.any = rayQueryGetIntersectionTypeEXT(ray, true) == gl_RayQueryCommittedIntersectionTriangleEXT;
             if (found.any) {
                 found.distance = rayQueryGetIntersectionTEXT(ray, true);
@@ -712,8 +710,7 @@ public sealed partial class RayLight : CompositorEffect
             }
             rayQueryEXT ray;
             rayQueryInitializeEXT(ray, world, gl_RayFlagsOpaqueEXT | gl_RayFlagsTerminateOnFirstHitEXT | gl_RayFlagsCullBackFacingTrianglesEXT, SOLID, from, 0.0, way, FAR);
-            for (int i = 0; i < MOST_STEPS && rayQueryProceedEXT(ray); i++) {
-            }
+            rayQueryProceedEXT(ray);
             return rayQueryGetIntersectionTypeEXT(ray, true) == gl_RayQueryCommittedIntersectionNoneEXT;
         }
 
@@ -753,8 +750,7 @@ public sealed partial class RayLight : CompositorEffect
             }
             rayQueryEXT ray;
             rayQueryInitializeEXT(ray, world, gl_RayFlagsOpaqueEXT | gl_RayFlagsTerminateOnFirstHitEXT | gl_RayFlagsCullBackFacingTrianglesEXT, SOLID, at, 0.0, chosen_way / distance, max(distance - 0.35, 0.001));
-            for (int i = 0; i < MOST_STEPS && rayQueryProceedEXT(ray); i++) {
-            }
+            rayQueryProceedEXT(ray);
             return rayQueryGetIntersectionTypeEXT(ray, true) == gl_RayQueryCommittedIntersectionNoneEXT ? chosen_light * sum / chosen_share : vec3(0.0);
         }
 
@@ -801,8 +797,7 @@ public sealed partial class RayLight : CompositorEffect
             }
             rayQueryEXT ray;
             rayQueryInitializeEXT(ray, world, gl_RayFlagsOpaqueEXT, WATER, from, 0.05, way, most);
-            for (int i = 0; i < MOST_STEPS && rayQueryProceedEXT(ray); i++) {
-            }
+            rayQueryProceedEXT(ray);
             if (rayQueryGetIntersectionTypeEXT(ray, true) != gl_RayQueryCommittedIntersectionTriangleEXT) {
                 return -1.0;
             }
