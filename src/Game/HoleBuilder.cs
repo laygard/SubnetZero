@@ -433,7 +433,8 @@ internal sealed partial class HoleBuilder
     private void AddTornSheet()
     {
         Vector2[] line = m_Edge.Points;
-        // A thin dull cut, and between the two sheets the dusty filling of the wall. Bright metal here would be a shining outline.
+        // A thin dull cut, and between the two sheets the torn wool that keeps the cold out. Bright metal here would be a shining outline,
+        // and one flat dark face looks like a missing texture.
         const float sheet = 0.003f;
         for (int i = 0; i < line.Length; i++)
         {
@@ -444,7 +445,7 @@ internal sealed partial class HoleBuilder
                 AddQuad(m_Solid, At(a, Face(side, a)), At(b, Face(side, b)), At(b, Face(side, b) - (side * sheet)), At(a, Face(side, a) - (side * sheet)), inwards, Grey(0.17f, 0));
             }
 
-            AddQuad(m_Materials.Grain, At(a, Face(-1, a) + sheet), At(b, Face(-1, b) + sheet), At(b, Face(1, b) - sheet), At(a, Face(1, a) - sheet), inwards, new Color(0.022f, 0.023f, 0.026f));
+            Fill(a, b, inwards);
         }
 
         // Petals between the tears, thrown to the side where the blast went.
@@ -454,6 +455,30 @@ internal sealed partial class HoleBuilder
             {
                 Petal(side, first);
             }
+        }
+
+        void Fill(Vector2 a, Vector2 b, Vector3 inwards)
+        {
+            int along = Math.Max(1, Mathf.CeilToInt((b - a).Length() / 0.045f)), through = Math.Clamp(Mathf.CeilToInt(((Face(1, a) - Face(-1, a)) / 0.045f) + 0.5f), 2, 8);
+            for (int i = 0; i < along; i++)
+            {
+                for (int k = 0; k < through; k++)
+                {
+                    Vector3 one = Wool(i, k), two = Wool(i + 1, k), three = Wool(i + 1, k + 1), four = Wool(i, k + 1);
+                    AddQuad(m_Materials.Grain, one, two, three, four, inwards, Tone(one), Tone(two), Tone(three), Tone(four));
+                }
+            }
+
+            // At the sheets it ends where they do, in between it is torn out deeper in some places. The same place gets the same depth from both sides.
+            Vector3 Wool(int i, int k)
+            {
+                Vector2 point = a.Lerp(b, i / (float)along), away = (point - m_Edge.Middle).Normalized();
+                float depth = Mathf.Lerp(Face(-1, point) + sheet, Face(1, point) - sheet, k / (float)through);
+                bool ends = k == 0 || k == through || (m_Standing && point.Y < m_Ground + 0.05f);
+                return At(point + (away * (ends ? 0 : 0.014f + (0.012f * Fracture.Noise(At(point, depth) * 5.5f)) + (0.004f * Fracture.Noise(At(point, depth) * 19)))), depth);
+            }
+
+            static Color Tone(Vector3 place) => (new Color(0.44f, 0.405f, 0.335f) * (0.8f + (0.35f * Fracture.Noise(place * 21)))) with { A = 1 };
         }
 
         void Petal(int side, int first)
@@ -611,7 +636,7 @@ internal sealed partial class HoleBuilder
             Color Painted(Vector2 point) => ((m_Skin?.Tint ?? Colors.White) * (1 - (0.25f * Sooty(point)))).Lerp(Grey(0.5f, 0), 0.4f * Worn(point)) with { A = 1 };
 
             // Bluish like zinc. In the warm light of the sun a neutral grey would look like cardboard.
-            Color Bare(Vector2 point) => (new Color(0.24f, 0.29f, 0.355f) * (1 - (0.35f * Sooty(point)) + (0.25f * Worn(point)))) with { A = 1 };
+            Color Bare(Vector2 point) => (new Color(0.34f, 0.395f, 0.46f) * (1 - (0.35f * Sooty(point)) + (0.25f * Worn(point)))) with { A = 1 };
         }
 
         static float Median(IEnumerable<float> values)
