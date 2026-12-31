@@ -245,14 +245,14 @@ def furnish():
     p, at = plan, plan.at
     # Bow
     parts.torpedo_doors(-45)
-    for z in (-3, 1.6):
-        parts.rack(p, *at(-43.6, z, -41.6 + 0.6, z + 1.4, 0))
+    for z in (-3.9, 0.9):
+        parts.rack(p, *at(-43.6, z, -37.4, z + 3.0, 0, 4.2))
+    for z in (-7.9, 5.6):
+        parts.rack(p, *at(-43.6, z, -37.8, z + 2.3, 0, 3.4))
     tower.cabinets(*at(-31.4, 1.6, -30.4, 3.6, 0, 2.4), (150, 164, 160))
     tower.cabinets(*at(-34, 8, -31.6, 9.4, 0, 2.4), (150, 164, 160))
     parts.tanks(p, *at(-31.2, -10.4, -29.4, -8.6, 0, 2.4))
     kit.steel_crate(*crate(-32.2, -10, -31, -9, H, 1.1), OLIVE)
-    parts.rack(p, *at(-42.4, -7.9, -39.6, -6.5, 0))
-    parts.rack(p, *at(-39.4, 6.5, -36.6, 7.9, 0))
     # Missile hall
     for i, (x, z) in enumerate(TUBES):
         parts.tube(p, x, z, (10 if z < 0 else 20) + i // 2 + 1, HULL)
@@ -299,14 +299,32 @@ def furnish():
     parts.console(p, *at(8, -12.8, 11, -11.8, H, 1.2), "+z")
     tower.cabinets(*at(12.2, -13, 14, -11.8, H, 2.0), (82, 90, 102))
     parts.console(p, *at(12, 8.2, 14, 9, H, 1.2), "+z")
+    cream = parts.CREAM
+    parts.panels(p, *at(10.7, -7.75, 13.0, -7.2, H, 2.25), "+z", cream)
+    parts.panels(p, *at(11.4, 7.2, 17.6, 7.75, H, 2.25), "-z", cream)
+    parts.panels(p, *at(4.25, -2.1, 4.8, 3.1, H, 2.25), "+x", cream)
+    parts.panels(p, *at(17.2, -5.4, 17.75, -0.3, H, 2.25), "-x", cream)
+    parts.panels(p, *at(4.25, 2.5, 4.8, 5.4, 0, 2.25), "+x")
+    parts.panels(p, *at(44.4, -1.2, 44.95, 1.2, H, 2.25), "-x")
+    # Islands of cabinets, so that the room has aisles instead of an open floor
+    for x0, x1, z in ((7.9, 13.0, -3.3), (11.9, 15.5, 4.5), (6.5, 8.6, 4.5)):
+        parts.panels(p, *at(x0, z, x1, z + 0.55, H, 2.25), "-z", cream)
+        parts.panels(p, *at(x0, z + 0.55, x1, z + 1.1, H, 2.25), "+z", cream)
+    parts.panels(p, *at(14.5, -4.6, 15.05, -0.5, H, 2.25), "-x", cream)
+    parts.panels(p, *at(15.05, -4.6, 15.6, -0.5, H, 2.25), "+x", cream)
     # Reactor
     parts.reactor(p, *at(17.6, -5.2, 21, -1.8, 0, 2.9))
     parts.reactor(p, *at(19.4, 6.6, 22.4, 9.6, 0, 5.0))
     tower.manifold(*at(6.6, -6, 9, -4.4, 0, 2.4))
     parts.console(p, *at(7, 1, 8, 3.6, 0), "+x")
-    parts.pump(p, *at(11.4, -1.6, 14, -0.6, 0))
-    parts.pump(p, *at(16.6, 1.6, 17.6, 4.2, 0), (92, 116, 140))
-    kit.steel_crate(*crate(10.4, 8.4, 13, 9.4, 0, 1.1), (190, 150, 50))
+    parts.exchanger(p, *at(10.4, -5.7, 14.6, -3.7, 0, 2.3))
+    parts.pump(p, *at(10.4, -2.3, 14.6, -0.5, 0, 2.2))
+    parts.exchanger(p, *at(16.0, 0.4, 17.7, 4.6, 0, 2.3), (92, 116, 140))
+    parts.exchanger(p, *at(19.4, 0.2, 23.0, 1.9, 0, 2.3), (170, 112, 60))
+    parts.pump(p, *at(9.6, 4.9, 14.6, 6.5, 0, 2.2), (92, 116, 140))
+    parts.panels(p, *at(9.0, 7.75, 14.6, 8.3, 0, 2.25), "-z")
+    parts.pump(p, *at(9.2, 8.35, 11.8, 9.75, 0, 2.0))
+    parts.pump(p, *at(12.0, 8.35, 14.6, 9.75, 0, 2.0), (150, 60, 44))
     tower.cabinets(*at(5.6, 6, 7, 7.6, 0, 2.4), (168, 176, 168))
     parts.workbench(p, *at(19, -12.8, 21.4, -11.9, H), "+z")
     # Upper deck
@@ -323,20 +341,49 @@ def furnish():
     parts.console(p, *at(14.6, -3.2, 16.6, -2.4, HULL), "+z")
     # Stern
     tower.manifold(*at(26.6, -1.5, 27.4, 3.4, 0, 5.0))
-    parts.turbine(p, *at(26, 3.4, 32.4, 6, 0, 3.8))
+    parts.turbine(p, *at(25.9, 2.95, 29.9, 7.6, 0, 5.1))
+    parts.pump(p, *at(30.2, 4.5, 34.2, 7.4, 0, 2.7))
     parts.turbine(p, *at(26.6, -9.6, 33, -6.4, 0, 2.6))
-    parts.pump(p, *at(25.6, 9.4, 27, 11.4, 0))
+    parts.pump(p, *at(26.6, -12.9, 29.6, -11.2, 0, 2.2), (92, 116, 140))
+    parts.pump(p, *at(29.9, -12.9, 32.9, -11.2, 0, 2.2))
+    parts.pump(p, *at(29.4, -4.2, 33.8, -2.0, 0, 2.4), (150, 60, 44))
+    parts.diesel(p, *at(26, 9.1, 32.3, 12.0, 0), ceiling=H - 0.25)
+    parts.pump(p, *at(26, -9.6, 29.4, -7.2, H, 2.4), (150, 164, 150))
+    tower.cabinets(*at(28, 11.8, 31.2, 12.9, H, 2.2), (150, 164, 150))
     parts.workbench(p, *at(26, -12.8, 28.6, -11.8, H), "+z")
-    tower.cabinets(*at(29.6, -10, 31.4, -8.6, H, 2.4), (150, 164, 150))
+    tower.cabinets(*at(30, -9.8, 33.4, -8.2, H, 2.4), (150, 164, 150))
     parts.console(p, *at(27.4, 8.4, 29.6, 9.3, H), "+z")
     parts.tanks(p, *at(31.6, 11.4, 33.6, 13, H, 2.4), (150, 60, 44))
+    parts.steam(p, [(27.4, 5.0, 4.6), (27.4, 5.75, 4.6), (34.8, 5.75, 4.6)])
+    parts.steam(p, [(28.6, 5.0, 6.2), (28.6, 5.75, 6.2), (28.6, 5.75, 7.8)], 0.26)
+    parts.steam(p, [(24.2, 5.75, 3.6), (26.4, 5.75, 3.6), (26.4, 4.6, 3.6)], 0.26)
+    parts.steam(p, [(24.2, 5.72, -5.6), (34.8, 5.72, -5.6)], 0.24)
+    parts.steam(p, [(24.2, 5.6, -7.0), (34.8, 5.6, -7.0)], 0.32, (150, 164, 156))
+    parts.steam(p, [(33.9, 0, -3.9), (33.9, 5.72, -3.9), (33.9, 5.72, -5.6)], 0.24)
+    # Reactor: coolant pipes from the vessels through the room
+    parts.steam(p, [(4.2, 2.58, -3.4), (17.9, 2.58, -3.4)], 0.2)
+    parts.steam(p, [(4.2, 2.6, 5.9), (19.8, 2.6, 5.9)], 0.18, (150, 60, 44))
+    parts.steam(p, [(8.4, 2.6, -8), (8.4, 2.6, 13)], 0.16, (92, 116, 140))
+    parts.steam(p, [(14.8, 2.6, -8), (14.8, 2.6, 11)], 0.16)
+    parts.pump(p, *at(16.4, 10.6, 19.2, 12.0, 0, 2.2), (150, 60, 44))
+    parts.pump(p, *at(20.2, -7.8, 23.2, -6.5, 0, 2.2), (92, 116, 140))
+    # Missile hall: air and hydraulics along the hull and across below the ceiling
+    for z in (-6.9, 6.9):
+        end = 0.8 if z < 0 else -14.6  # above the stairs heads need the room
+        parts.steam(p, [(-28.8, 8.2, z), (end, 8.2, z)], 0.24, (74, 96, 116))
+        parts.steam(p, [(-28.8, 8.75, z * 0.86), (end, 8.75, z * 0.86)], 0.16, (150, 60, 44))
+    for x in (-26.4, -20.4, -15.4):
+        parts.steam(p, [(x, 7.2, -7.8), (x, 9.15, -7.0), (x, 9.15, 7.0), (x, 7.2, 7.8)], 0.17, (170, 176, 178))
+    parts.panels(p, *at(24.7, -2.4, 27.8, -1.85, H, 2.25), "-z")
+    parts.panels(p, *at(28.3, -5.3, 33.7, -4.75, H, 2.25), "-z")
+    parts.exchanger(p, *at(29.6, 8.6, 33.8, 10.2, H, 2.2), (170, 112, 60))
     # Engine room: two diesel generators, narrow ways between them, machines up to the hull
     parts.diesel(p, *at(36.6, -3.7, 42.9, -0.8, H))
     parts.diesel(p, *at(36.6, 0.8, 42.9, 3.7, H))
     parts.tanks(p, *at(37, 5.3, 39.8, 7.75, H, 2.3))
     parts.tanks(p, *at(40, 5.3, 42.8, 7.75, H, 2.3), (150, 60, 44))
     tower.cabinets(*at(40.4, -7.8, 43.2, -5.3, H, 2.3), (120, 144, 132))
-    parts.pump(p, *at(37, -7.7, 40.2, -5.3, H, 2.6), (92, 116, 140))
+    parts.exchanger(p, *at(37, -7.7, 40.2, -5.3, H, 2.6), (92, 116, 140))
     parts.console(p, *at(43.95, -3.4, 44.95, -1.4, H), "-x")
     parts.console(p, *at(43.95, 1.4, 44.95, 3.4, H), "-x")
 
@@ -477,6 +524,13 @@ def service():
     a((24.2, TOP, -3.4), (34.8, TOP, -3.4), 0.05, [(0.16, IVORY), red, steel, blue])
     a((24.2, TOP, 6.4), (34.8, TOP, 6.4), 0.05, [(0.16, IVORY), green, steel])
     a((35.2, TOP, -1.2), (45, TOP, -1.2), 0.03, [red, steel, green, blue, black])
+    # Low bundles over the ways, as tight as in a real boat
+    for x0, x1, z, top, rows in ((35.2, 45, -4.9, TOP, [(0.13, (188, 182, 168)), blue, steel, black, black, black]), (35.2, 45, 4.1, TOP, [(0.13, (188, 182, 168)), red, green, steel, black, black]), (35.2, 45, -7.3, TOP, [green, steel, steel, brass]), (35.2, 45, 6.6, TOP, [blue, steel, red, brass]),
+                                 (4.2, 17.8, -5.4, TOP - 0.25, [(0.1, (170, 166, 150)), steel, brass, black, black, black, blue]), (4.2, 17.8, 1.0, TOP - 0.25, [(0.1, (170, 166, 150)), steel, black, black, brass]), (4.2, 17.8, 3.6, TOP - 0.25, [black, black, black, steel, blue, brass]),
+                                 (4.2, 17.8, -7.6, TOP - 0.25, [steel, steel, green, red]), (4.2, 17.8, 6.3, TOP - 0.25, [red, steel, steel, green])):
+        a((x0, top, z), (x1, top, z), 0.05 if top == TOP else 0.02, rows)
+        wide, thick = sum(2 * r + 0.025 for r, _ in rows), max(r for r, _ in rows) * 2
+        plan.hidden((x0, top - thick - 0.07, z), (x1, top, z + wide), "canopy")
     a((1.2, HULL, -6), (23.8, HULL, -6), 0.03, [steel, brass, black])
     a((7, ROOF, 1.6), (22.8, ROOF, 1.6), 0.02, [steel, brass, black])
 
@@ -510,7 +564,7 @@ def marks():
     p.crawlways = True
     for i in range(3):
         for k in range(6):
-            p.spawn(-40 + i * 1.9, -5 + k * 2, 270, "attack", 0)
+            p.spawn(-43.6 + k * 1.35, (i - 1) * 4.75, 270, "attack", 0)
             p.spawn(37.2 + k * 1.3, (i - 1) * 4.45, 90, "defend", H)
     for x, y, z in ((-30.5, 0, 11), (-30.6, H, -3), (-27.6, 0, 11.6), (-24.6, H, -12), (-15, H, 5), (-1.4, 0, 0), (-10.6, H, 9), (-16, 0, -10.6), (2.5, H, 5), (16.4, 0, 9.6), (7, H, -11), (16.6, H, 10),
                     (26, 0, 0), (29, H, 11), (5, TOP, -4), (22, TOP, -5)):

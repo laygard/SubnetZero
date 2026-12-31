@@ -163,6 +163,7 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
 
     /// <summary>The bricks inside of every wall, whether a hole or missing plaster shows them.</summary>
     private const string Bricks = "base:brick";
+    private const float FinePartMeters = 32;
 
     /// <summary>Colors of single bricks of the wall, so that loose ones look as if they came out of it. The first one who asks reads the picture, better not the main thread.</summary>
     public Lazy<Color[]> BrickTones(GameMap map)
@@ -349,6 +350,8 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
             if (name.Contains(':') && content.Materials.ContainsKey(look))
             {
                 mesh.SetSurfaceOverrideMaterial(index, Wall(look, wet));
+                // Bolts and dials nobody sees from there. The body of the machine belongs to the map and stays.
+                mesh.VisibilityRangeEnd = FinePartMeters;
             }
         }
     }

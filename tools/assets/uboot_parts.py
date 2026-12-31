@@ -30,7 +30,9 @@ fine_mesh, fine_places = Mesh(), []
 
 @contextlib.contextmanager
 def fine(name, origin, yaw=0):
-    """Everything built inside goes into the part "name" of the detail model instead of into the map. Only the first copy is kept."""
+    """Everything built inside goes into the part "name" of the detail model instead of into the map. Only the first copy is kept.
+
+    yaw: in degrees, the direction in which it is built this time."""
     start = len(mesh.pieces)
     yield
     made = mesh.pieces[start:]
@@ -38,7 +40,8 @@ def fine(name, origin, yaw=0):
     fine_places.append({"model": FINE_MODEL, "part": name, "position": [round(float(v), 3) for v in origin], "yaw": yaw})
     if not any(piece["group"] == name for piece in fine_mesh.pieces):
         for piece in made:
-            fine_mesh.pieces.append(piece | {"group": name, "positions": piece["positions"] - np.array(origin, dtype=float)})
+            turn = np.array(((math.cos(math.radians(yaw)), 0, -math.sin(math.radians(yaw))), (0, 1, 0), (math.sin(math.radians(yaw)), 0, math.cos(math.radians(yaw)))))
+            fine_mesh.pieces.append(piece | {"group": name, "positions": (piece["positions"] - np.array(origin, dtype=float)) @ turn.T, "normals": piece["normals"] @ turn.T})
 
 
 def write_fine(folder, materials):
@@ -103,15 +106,19 @@ def tube(plan, x, z, number, top):
     drum((x, 0, z), (0, 1, 0), [(0, 1.23), (0.22, 1.23), (0.27, 1.2), (top, 1.2)], SCARLET, 40, True)
     for y in (1.55, 4.85, 7.9):
         drum((x, y, z), (0, 1, 0), [(0, 1.225), (0.13, 1.225)], shade(SCARLET, 0.72), 40, True)
-        bolts((x, y + 0.13, z), (0, 1, 0), 1.205, 10, 0.018)
     drum((x, top - 0.5, z), (0, 1, 0), [(0, 1.2), (0.12, 1.34), (0.5, 1.34)], GRAPHITE, 40, True)
     side = -1 if z > 0 else 1
     # Towards the middle of the hall: hatch with a hand wheel, towards the hull the cables
-    for y in (0.95, 4.1):
-        c = np.array((x, y, z + side * 1.16))
-        drum(c, (0, 0, side), [(0, 0.36), (0.1, 0.36), (0.12, 0.3)], shade(SCARLET, 0.8), 32)
-        ring(c + (0, 0, side * 0.09), (0, 0, side), 0.335, 0.018)
-        wheel(c + (0, 0, side * 0.13), (0, 0, side), 0.17, CHROME)
+    with fine("tube", (x, 0, z), 180 if side < 0 else 0):
+        for y in (1.55, 4.85, 7.9):
+            bolts((x, y + 0.13, z), (0, 1, 0), 1.205, 24, 0.022)
+            bolts((x, y, z), (0, -1, 0), 1.205, 24, 0.022)
+        for y in (0.95, 4.1):
+            c = np.array((x, y, z + side * 1.16))
+            drum(c, (0, 0, side), [(0, 0.36), (0.1, 0.36), (0.12, 0.3)], shade(SCARLET, 0.8), 32)
+            ring(c + (0, 0, side * 0.09), (0, 0, side), 0.335, 0.018)
+            bolts(c + (0, 0, side * 0.1), (0, 0, side), 0.29, 12, 0.014)
+            wheel(c + (0, 0, side * 0.13), (0, 0, side), 0.17, CHROME)
     for a in (-0.2, 0.0, 0.2):
         turn = math.pi / 2 * -side + a
         p = (x + 1.235 * math.cos(turn), z + 1.235 * math.sin(turn))
@@ -139,29 +146,69 @@ def digits(number, center, radius, turn, tall):
         mesh.add("markings", points, normals, quads(np.arange(columns * 2).reshape(columns, 2)), (236, 232, 220), np.array(uv), 0.95)
 
 
+def torpedo(center, long, r, tint):
+    """Its smooth body for the map, everything small on it as a detail. center: the tip of the nose, towards -x."""
+    c = np.array(center, dtype=float)
+    mesh.lathe(c, (1, 0, 0), [(0.02, r * 0.4), (0.14, r * 0.78), (0.32, r * 0.97), (long - 0.75, r * 0.97), (long - 0.3, r * 0.42)], METAL, tint, 14, exact=True)
+    with fine(f"torpedo_{round(long * 100)}_{round(r * 100)}_{tint[0]}", c):
+        drum(c, (1, 0, 0), [(0.0, 0.03), (0.03, r * 0.5), (0.12, r * 0.8), (0.3, r), (0.62, r)], SCARLET, 32)
+        drum(c, (1, 0, 0), [(0.62, r), (long - 0.75, r), (long - 0.3, r * 0.45), (long - 0.1, r * 0.3)], tint, 32)
+        for x in (0.62, 1.4, long * 0.55, long - 0.85):
+            drum(c + (x, 0, 0), (1, 0, 0), [(0, r + 0.006), (0.05, r + 0.006)], CHROME, 32)
+            bolts(c + (x + 0.05, 0, 0), (1, 0, 0), r - 0.01, 8, 0.008)
+        # Four fins that taper backwards, and two small screws one behind the other
+        for a in range(4):
+            d = np.array((0, (1, 0, -1, 0)[a], (0, 1, 0, -1)[a]), dtype=float)
+            flat = np.cross((1, 0, 0), d)
+            corners = [c + (long - x, 0, 0) + d * r * h for x, h in ((0.78, 0.6), (0.5, 0.98), (0.26, 0.98), (0.2, 0.3))]
+            for s in (-1, 1):
+                mesh.add(METAL, [p + flat * 0.006 * s for p in corners], np.tile(flat * s, (4, 1)), [[0, 1, 2], [0, 2, 3]], GRAPHITE)
+        for k, turn in ((0.16, 0.0), (0.07, 0.4)):
+            drum(c + (long - k - 0.03, 0, 0), (1, 0, 0), [(0, r * 0.2), (0.07, r * 0.17)], (150, 118, 62), 16)
+            for a in range(5):
+                b = a * math.tau / 5 + turn
+                d, across = np.array((0, math.cos(b), math.sin(b))), np.array((0.35 if turn else -0.35, -math.sin(b), math.cos(b)))
+                middle = c + (long - k, 0, 0)
+                blade = [middle + d * r * u + across * r * v for u, v in ((0.12, -0.08), (0.12, 0.08), (0.42, 0.17), (0.6, 0.09), (0.6, -0.06), (0.42, -0.15))]
+                side = kit.unit(np.cross(d, across))
+                for s in (-1, 1):
+                    mesh.add(METAL, [p + side * 0.003 * s for p in blade], np.tile(side * s, (6, 1)), [[0, 1, 2], [0, 2, 5], [2, 3, 4], [2, 4, 5]], (150, 118, 62))
+
+
 def rack(plan, low, high, tint=OLIVE):
-    """Two torpedoes in a cradle, their noses towards the bow."""
-    plan.boxes.append((low, high, "round"))
-    y, deep = low[1], high[2] - low[2]
+    """Torpedoes side by side and above each other in a cradle, their noses towards the bow."""
+    # Noses and tails are slimmer than the cradle
+    plan.hidden(low + (0.22, 0, 0), high - (0.7, 0, 0), "round")
+    plan.hidden(low + (0, 0, 0.2), high - (0, 0, 0.2), "round")
+    plan.hidden(low, (high[0], low[1] + 0.2, high[2]), "round")
+    y, deep, tall, long = low[1], high[2] - low[2], high[1] - low[1], high[0] - low[0]
+    count, layers = max(1, round(deep / 0.72)), max(1, int((tall - 0.3) / 0.8))
+    wide = deep / count
+    r = min(wide / 2 - 0.045, 0.32)
+    rise = (tall - 0.16) / layers
     for z in (low[2] + 0.06, high[2] - 0.06):
         mesh.box((low[0], y, z - 0.06), (high[0], y + 0.16, z + 0.06), METAL, GRAPHITE, 0.01)
-    for x in np.linspace(low[0] + 0.35, high[0] - 0.35, 4):
-        mesh.box((x - 0.07, y + 0.1, low[2]), (x + 0.07, y + 0.42, high[2]), METAL, GRAPHITE, 0.012)
-        for z in (low[2] + 0.03, high[2] - 0.03, (low[2] + high[2]) / 2):
-            mesh.box((x - 0.05, y + 0.4, z - 0.03), (x + 0.05, y + 0.86, z + 0.03), METAL, CHROME, 0.008)
-    long, r = high[0] - low[0], deep / 4 - 0.02
-    for z in (low[2] + deep / 4, high[2] - deep / 4):
-        c = np.array((low[0], y + 0.44 + r, z))
-        drum(c, (1, 0, 0), [(0.0, 0.03), (0.03, r * 0.5), (0.12, r * 0.8), (0.3, r)], SCARLET, 32)
-        drum(c, (1, 0, 0), [(0.3, r), (long - 0.75, r), (long - 0.3, r * 0.45), (long - 0.1, r * 0.3)], tint, 32)
-        for x in (0.32, 0.95, long - 0.85):
-            drum(c + (x, 0, 0), (1, 0, 0), [(0, r + 0.006), (0.05, r + 0.006)], CHROME, 32)
-        for a in range(4):
-            d = np.array((0, math.cos(a * math.pi / 2 + 0.78), math.sin(a * math.pi / 2 + 0.78)))
-            mesh.beam(c + (long - 0.62, 0, 0) + d * r * 0.62, c + (long - 0.3, 0, 0) + d * r * 0.62, 0.012, r * 0.72, METAL, GRAPHITE) if a % 2 else mesh.beam(c + (long - 0.62, 0, 0) + d * r * 0.62, c + (long - 0.3, 0, 0) + d * r * 0.62, r * 0.72, 0.012, METAL, GRAPHITE)
-        for a in range(6):
-            d = np.array((0, math.cos(a * math.pi / 3), math.sin(a * math.pi / 3)))
-            mesh.beam(c + (long - 0.17, 0, 0), c + (long - 0.13, 0, 0) + d * r * 0.8, 0.07, 0.014, METAL, BRASS)
+    stands = np.linspace(low[0] + 0.45, high[0] - 0.9, max(3, round(long / 1.7)))
+    for x in stands:
+        for layer in range(layers):
+            h = y + 0.16 + layer * rise
+            mesh.box((x - 0.07, h, low[2]), (x + 0.07, h + rise * 0.5 - r + 0.03, high[2]), METAL, GRAPHITE, 0.012)
+        for z in (low[2] + 0.03, high[2] - 0.03):
+            mesh.box((x - 0.05, y + 0.1, z - 0.03), (x + 0.05, high[1], z + 0.03), METAL, (206, 164, 48) if layers > 1 else CHROME, 0.008)
+        if layers > 1:
+            mesh.box((x - 0.05, high[1] - 0.08, low[2]), (x + 0.05, high[1], high[2]), METAL, (206, 164, 48), 0.008)
+    for layer in range(1, layers) if layers > 1 else ():
+        # Rails along both sides, on which the crew rolls them forward
+        h = y + 0.16 + layer * rise
+        for z in (low[2], high[2] - 0.05):
+            mesh.box((low[0] + 0.04, h - 0.21, z), (high[0] - 0.7, h + 0.21, z + 0.05), METAL, (128, 134, 130), 0.01)
+    for layer in range(layers):
+        for i in range(count):
+            z = low[2] + wide * (i + 0.5)
+            torpedo((low[0], y + 0.16 + (layer + 0.5) * rise, z), long, r, ((92, 104, 76), (70, 92, 78), (112, 116, 104))[(i + layer) % 3] if layers > 1 else tint)
+        for x in stands[::2]:
+            for z in (low[2] + 0.02, high[2] - 0.05):
+                mesh.rod((x, y + 0.16 + (layer + 0.5) * rise - r, z + 0.015), (x, y + 0.16 + (layer + 0.5) * rise + r, z + 0.015), 0.018, METAL, SCARLET, 8)
 
 
 def torpedo_doors(x, y0=0.0):
@@ -348,6 +395,30 @@ def turbine(plan, low, high):
         size = np.interp(a, [p[0] for p in parts], [p[1] for p in parts]) * r
         drum(c + (a * long - 0.05, 0, 0), (1, 0, 0), [(0, size + 0.025), (0.1, size + 0.025)], CHROME, 48)
         bolts(c + (a * long + 0.05, 0, 0), (1, 0, 0), size + 0.005, 26, 0.016)
+    with fine(f"turbine_{round(long * 10)}_{round(r * 100)}", c + (long / 2, 0, 0)):
+        for x, way, rim in ((0.24, -1, 0.84), (0.94, 1, 0.84)):
+            # Cover of the casing: bolts, ribs from the shaft outwards and two manholes
+            face = c + (x * long, 0, 0)
+            bolts(face, (way, 0, 0), r * 0.9, 36, 0.024)
+            inner = 0.74
+            for k in range(12):
+                b = k * math.tau / 12 + 0.13
+                d = np.array((0, math.sin(b), math.cos(b)))
+                mesh.beam(face + (way * 0.02, 0, 0) + d * r * inner, face + (way * 0.02, 0, 0) + d * r * 0.86, 0.05, 0.05, METAL, shade(SEA, 0.85))
+        for x, way in ((0.0, -1), (1.0, 1)):
+            face = c + (x * long, 0, 0)
+            size = r * (0.5 if way < 0 else 0.4)
+            drum(face - (way * 0.02, 0, 0), (way, 0, 0), [(0, size * 0.9), (0.05, size * 0.9), (0.06, size * 0.6), (0.12, size * 0.56), (0.13, size * 0.2)], GRAPHITE, 40)
+            bolts(face + (way * 0.03, 0, 0), (way, 0, 0), size * 0.76, 16, 0.022)
+        # Ribs around the casing between its flanges
+        for x in np.arange(0.62, 0.92, 0.055):
+            drum(c + (x * long, 0, 0), (1, 0, 0), [(0, r * 0.955), (0, r * 0.985), (0.03, r * 0.985), (0.03, r * 0.955)], shade(SEA, 0.88), 48)
+        for x, b in ((0.35, 0.5), (0.35, 2.6), (0.76, 1.05), (0.76, 2.1)):
+            d = np.array((0, math.sin(b), math.cos(b)))
+            p = c + (x * long, 0, 0) + d * r * 0.95
+            drum(p, d, [(0, 0.24), (0.09, 0.24), (0.1, 0.2), (0.12, 0.08)], shade(SEA, 0.8), 32)
+            bolts(p + d * 0.09, d, 0.21, 12, 0.018)
+            ring(p + d * 0.15, d, 0.09, 0.012)
     for s in (-1, 1):
         mesh.box((low[0] + 0.24 * long, base + r - 0.07, z + s * r * 0.9 - 0.05), (low[0] + 0.94 * long, base + r + 0.07, z + s * r * 0.9 + 0.05), METAL, shade(SEA, 0.75), 0.012)
         for a in np.arange(0.28, 0.93, 0.06):
@@ -356,6 +427,56 @@ def turbine(plan, low, high):
         if face.axis == 2:
             for i, a in enumerate(np.arange(face.start + 0.5, face.end - 0.3, 0.9)):
                 face.decal(("gauge", "louvre", "switches")[i % 3], a, y + 0.42, 0.32, 0.32, out=0.012)
+
+
+def exchanger(plan, low, high, tint=(150, 160, 156)):
+    """Heat exchanger: a lying vessel with bolted covers on two saddles, along the longer side."""
+    size, y = high - low, low[1]
+    axis = 0 if size[0] >= size[2] else 2
+    way, side, c = np.eye(3)[axis], np.eye(3)[2 - axis], (low + high) / 2
+    long, r = size[axis], min(size[2 - axis], size[1] - 0.35) / 2
+    c[1], c[axis] = high[1] - r - 0.12, low[axis]
+    for wide, up in ((1.0, 0.4), (0.74, 0.74), (0.4, 1.0)):
+        a, b = low.copy(), high.copy()
+        a[2 - axis], b[2 - axis] = c[2 - axis] - r * wide, c[2 - axis] + r * wide
+        a[1], b[1] = c[1] - r * up, c[1] + r * up
+        plan.hidden(a, b, "round")
+    a, b = low.copy(), high.copy()
+    a[2 - axis], b[2 - axis], b[1] = c[2 - axis] - r * 0.8, c[2 - axis] + r * 0.8, c[1]
+    plan.hidden(a, b, "round")
+    drum(c, way, [(0, r * 0.3), (0.05, r * 0.62), (0.22, r * 0.86), (0.3, r * 0.9), (0.3, r), (0.4, r), (0.4, r * 0.93), (long - 0.4, r * 0.93), (long - 0.4, r), (long - 0.3, r), (long - 0.3, r * 0.9), (long - 0.22, r * 0.86), (long - 0.05, r * 0.62), (long, r * 0.3)], tint, 40)
+    for share in (0.2, 0.5, 0.8):
+        p = c + way * long * share
+        half = side * r * 0.78 + way * 0.11
+        mesh.box(p - half - (0, p[1] - y, 0), p + half - (0, r * 0.5, 0), METAL, GRAPHITE, 0.02, 0.95)
+    turn = 0 if axis == 0 else 90
+    with fine(f"exchanger_{round(long * 10)}_{round(r * 100)}_{tint[0]}", c + way * long / 2, turn):
+        for a in (0.4, long - 0.4):
+            bolts(c + way * a, way * (1 if a < 1 else -1), r * 0.965, 28, 0.02)
+        for share in (0.2, 0.35, 0.5, 0.65, 0.8):
+            drum(c + way * (long * share - 0.03), way, [(0, r * 0.94), (0.0, r * 0.955), (0.06, r * 0.955), (0.06, r * 0.94)], STEEL, 40)
+        for share, height in ((0.28, 0.0), (0.72, 0.0)):
+            p = c + way * long * share + (0, r * 0.88, 0)
+            drum(p, (0, 1, 0), [(0, 0.16), (0.08, 0.16), (0.08, 0.23), (0.13, 0.23), (0.13, 0.2)], CHROME, 28)
+            bolts(p + (0, 0.13, 0), (0, 1, 0), 0.2, 8, 0.016)
+        for s in (-1, 1):
+            p = c + way * long * 0.5 + side * s * r * 0.92
+            drum(p, side * s, [(0, 0.07), (0.05, 0.07), (0.05, 0.11), (0.08, 0.11)], BRASS, 20)
+            dial(Whole(p - 0.01, p + 0.01, ("+" if s > 0 else "-") + "xyz"[2 - axis]), p[axis] + 0.35, p[1] + 0.0, 0.1, 40, -0.03)
+            mesh.tube([p + way * 0.7, p + way * 0.7 + side * s * 0.09, p + way * 0.7 + side * s * 0.09 - (0, r, 0)], 0.03, METAL, BRASS, 12)
+
+
+def steam(plan, points, r=0.32, tint=(190, 184, 168)):
+    """Thick wrapped pipe with bends, flanges and straps. points: its corners."""
+    points = [np.array(p, dtype=float) for p in points]
+    mesh.tube(points, r, METAL, tint, 22, r * 1.6)
+    for p, q in zip(points, points[1:]):
+        way = (q - p) / np.linalg.norm(q - p)
+        long = float(np.linalg.norm(q - p))
+        reach = np.abs(way) * 0 + (1 - np.abs(way)) * r * 0.8
+        plan.hidden(np.minimum(p, q) - reach, np.maximum(p, q) + reach, "canopy")
+        for a in np.arange(r * 2.4, long - r * 1.5, 1.5):
+            mesh.lathe(p + way * a, way, [(0, r), (0, r * 1.18), (0.05, r * 1.18), (0.05, r)], METAL, STEEL, 22, caps=False, exact=True)
 
 
 def battery(plan, low, high):
@@ -391,7 +512,6 @@ def battery(plan, low, high):
 
 def pump(plan, low, high, tint=SEA):
     """Motor and pump on one shaft, lying along the longer side."""
-    plan.boxes.append((low, high, "round"))
     size, axis = high - low, 0 if high[0] - low[0] >= high[2] - low[2] else 2
     way, y = np.eye(3)[axis], low[1]
     long, deep = size[axis], size[2 - axis]
@@ -399,15 +519,63 @@ def pump(plan, low, high, tint=SEA):
     r = min(deep / 2 - 0.05, (size[1] - 0.3) / 2)
     c = (low + high) / 2
     c[1], c[axis] = y + 0.26 + r, low[axis]
-    drum(c, way, [(0.05 * long, r * 0.5), (0.08 * long, r * 0.86), (0.5 * long, r * 0.86), (0.53 * long, r * 0.45), (0.6 * long, r * 0.3)], tint, 40)
-    for a in np.linspace(0, 2 * math.pi, 24, endpoint=False):
-        side = np.eye(3)[2 - axis]
-        d = side * math.cos(a) + np.array((0, 1, 0)) * math.sin(a)
-        mesh.beam(c + way * 0.1 * long + d * r * 0.88, c + way * 0.48 * long + d * r * 0.88, 0.014, r * 0.1, METAL, shade(tint, 0.85)) if abs(math.cos(a)) < 0.7 else mesh.beam(c + way * 0.1 * long + d * r * 0.88, c + way * 0.48 * long + d * r * 0.88, r * 0.1, 0.014, METAL, shade(tint, 0.85))
-    drum(c, way, [(0.6 * long, r * 0.4), (0.62 * long, r), (0.86 * long, r), (0.9 * long, r * 0.6), (0.99 * long, r * 0.5)], SCARLET, 40)
-    drum(c, way, [(0.93 * long, r * 0.66), (0.98 * long, r * 0.66)], CHROME, 32)
+    plan.hidden(low, (high[0], y + 0.3, high[2]), "round")
+    for wide_part, up in ((0.98, 0.42), (0.74, 0.74), (0.5, 0.9)):
+        a, b = low.copy(), high.copy()
+        a[2 - axis], b[2 - axis] = c[2 - axis] - r * wide_part, c[2 - axis] + r * wide_part
+        a[1], b[1] = max(y, c[1] - r * up), c[1] + r * up
+        plan.hidden(a, b, "round")
+    a, b = low.copy(), high.copy()
+    a[2 - axis], b[2 - axis] = c[2 - axis] - r * 0.34, c[2 - axis] + r * 0.34
+    plan.hidden(a, b, "round")
+    drum(c, way, [(0.03 * long, r * 0.5), (0.05 * long, r * 0.84), (0.5 * long, r * 0.84), (0.53 * long, r * 0.6), (0.56 * long, r * 0.3), (0.6 * long, r * 0.3)], tint, 40)
+    drum(c, way, [(0.6 * long, r * 0.4), (0.62 * long, r * 0.94), (0.68 * long, r), (0.82 * long, r), (0.88 * long, r * 0.8), (0.92 * long, r * 0.5), (0.99 * long, r * 0.5)], SCARLET, 40)
     top = c + way * 0.74 * long
-    mesh.rod(top, (top[0], high[1], top[2]), r * 0.34, METAL, CHROME, 20)
+    mesh.rod(top, (top[0], high[1], top[2]), r * 0.3, METAL, CHROME, 24)
+    side, up = np.eye(3)[2 - axis], np.array((0, 1.0, 0))
+    with fine(f"pump_{round(long * 20)}_{round(r * 20)}_{tint[0]}", c + way * long / 2, 0 if axis == 0 else 90):
+        # Cooling ribs around the motor, open at the feet and below the box of the cables
+        for a in np.linspace(0, 2 * math.pi, 44, endpoint=False):
+            d = side * math.cos(a) + up * math.sin(a)
+            if d[1] < -0.82 or d[1] > 0.93:
+                continue
+            across, p, q = np.cross(way, d) * 0.007, c + way * 0.1 * long + d * r * 0.83, c + way * 0.46 * long + d * r * 0.83
+            out = d * r * 0.1
+            for s in (-1, 1):
+                mesh.add(METAL, [p + across * s, q + across * s, q + across * s + out, p + across * s + out], np.tile(np.cross(way, d) * s, (4, 1)), [[0, 1, 2], [0, 2, 3]], shade(tint, 0.92))
+            mesh.add(METAL, [p - across + out, q - across + out, q + across + out, p + across + out], np.tile(d, (4, 1)), [[0, 1, 2], [0, 2, 3]], shade(tint, 1.08))
+        for a in (0.07, 0.47):
+            drum(c + way * a * long, way, [(0, r * 0.86), (0, r * 0.95), (0.035, r * 0.95), (0.035, r * 0.86)], shade(tint, 0.8), 40)
+            bolts(c + way * (a * long + (0.035 if a < 0.2 else 0)), way * (1 if a < 0.2 else -1), r * 0.9, 12, 0.014)
+        # Hood of the fan with its slots
+        end = c + way * 0.03 * long
+        for k in range(3):
+            ring(end - way * 0.004, way, r * (0.16 + 0.13 * k), 0.008, BLACK, (33, 5))
+        # Box where the cable comes in, and the cable
+        box = c + way * 0.3 * long + up * r * 0.9
+        mesh.box(box - way * 0.17 - side * 0.13, box + way * 0.17 + side * 0.13 + up * 0.14, METAL, GRAPHITE, 0.015)
+        mesh.tube([box + side * 0.12 + up * 0.07, box + side * r * 0.75 - up * 0.1, box + side * r * 1.04 - up * r * 0.9, box + side * r * 1.04 - up * r * 1.85], 0.022, METAL, BLACK, 10)
+        # Coupling behind a yellow guard
+        drum(c + way * 0.53 * long, way, [(0, r * 0.34), (0.07 * long, r * 0.34)], (214, 172, 48), 28)
+        # Housing of the pump: bolted halves, flanges, drain, manometer
+        for a in (0.66, 0.83):
+            drum(c + way * a * long, way, [(0, r * 0.9), (0, r * 1.02), (0.03, r * 1.02), (0.03, r * 0.9)], shade(SCARLET, 0.8), 40)
+            bolts(c + way * (a * long + (0.03 if a > 0.7 else 0)), way * (1 if a > 0.7 else -1), r * 0.965, 18, 0.016)
+        for a in (0.93, 0.965):
+            drum(c + way * a * long, way, [(0, r * 0.48), (0, r * 0.68), (0.028, r * 0.68), (0.028, r * 0.48)], CHROME, 32)
+        bolts(c + way * (0.965 * long + 0.028), way, r * 0.6, 10, 0.016)
+        neck = np.array((top[0], c[1] + r * 0.98, top[2]))
+        drum(neck, up, [(0, r * 0.3), (0, r * 0.44), (0.035, r * 0.44), (0.035, r * 0.3)], CHROME, 28)
+        bolts(neck + up * 0.035, up, r * 0.38, 8, 0.014)
+        gauge = c + way * 0.74 * long + side * r * 0.62 + up * r * 0.79
+        mesh.rod(gauge, gauge + up * 0.12, 0.012, METAL, BRASS, 10)
+        drum(gauge + up * 0.18 - side * 0.02, side, [(0, 0.05), (0, 0.065), (0.04, 0.065), (0.04, 0.055)], BRASS, 20)
+        drum(gauge + up * 0.18 - side * 0.02, side, [(0.03, 0.056), (0.036, 0.056)], IVORY, 20)
+        for a in (0.12, 0.44, 0.65, 0.84):
+            for s in (-1, 1):
+                foot = c + way * a * long + side * s * r * 0.55
+                foot[1] = y + 0.24
+                mesh.box(foot - way * 0.05 - side * 0.09, foot + way * 0.05 + side * 0.09 + up * (0.02 + r * 0.32), METAL, shade(tint, 0.7) if a < 0.5 else shade(SCARLET, 0.7), 0.01)
 
 
 def tanks(plan, low, high, tint=(70, 110, 150)):
@@ -419,6 +587,8 @@ def tanks(plan, low, high, tint=(70, 110, 150)):
     mesh.box(low, (high[0], y + 0.1, high[2]), METAL, GRAPHITE, 0.01)
     for i in range(nx):
         for j in range(nz):
+            if 0 < i < nx - 1 and 0 < j < nz - 1:
+                continue  # nobody sees it
             x, z = low[0] + size[0] * (i + 0.5) / nx, low[2] + size[2] * (j + 0.5) / nz
             w = min(size[0] / nx, size[2] / nz) / 2 - 0.008
             drum((x, y + 0.1, z), (0, 1, 0), [(0, w * 0.9), (0.04, w), (size[1] - 0.62, w), (size[1] - 0.45, w * 0.8), (size[1] - 0.35, w * 0.35), (size[1] - 0.28, w * 0.3)], shade(tint, random.uniform(0.9, 1.08)), 20, True)
@@ -528,7 +698,7 @@ def sauna(plan, low, high):
 ENGINE, MOTOR = (118, 140, 126), (204, 112, 46)
 
 
-def diesel(plan, low, high, yaw=0):
+def diesel(plan, low, high, yaw=0, ceiling=TOP):
     """V engine with fourteen cylinders and its generator along x, up to the ceiling. low, high: the skid and the exhaust."""
     y, z, w = low[1], (low[2] + high[2]) / 2, (high[2] - low[2]) / 2
     flip = -1 if yaw else 1
@@ -547,10 +717,12 @@ def diesel(plan, low, high, yaw=0):
         plan.hidden(at(a0, u0, o0), at(a1, u1, o1), "round")
 
     solid(-half, 0, -w, half, 0.36, w)
-    solid(-half, 0.3, -1.3, split + 0.1, 2.1, 1.3)
+    solid(-half + 0.08, 0.3, -1.14, split, 1.22, 1.14)
+    solid(-half + 0.3, 1.15, -1.3, split, 2.1, 1.3)
     solid(-half + 0.2, 2.05, -0.42, split, 2.72, 0.42)
-    solid(split, 0.3, -1.12, half - 0.05, 2.1, 1.12)
-    solid(split, 2.05, -0.72, half - 0.05, 2.5, 0.72)
+    solid(split, 0.9, -1.13, half - 0.12, 1.82, 1.13)
+    solid(split, 0.5, -0.84, half - 0.12, 2.18, 0.84)
+    solid(split, 0.3, -0.5, half - 0.12, 2.5, 0.5)
     block(-half, 0, -w, half, 0.34, w, GRAPHITE, 0.02)
     block(-half + 0.25, 0.3, -1.08, split, 1.22, 1.08, ENGINE, 0.05)
     block(-half + 0.45, 1.2, -1.22, split - 0.1, 1.98, -0.44, shade(ENGINE, 0.92), 0.05)
@@ -560,9 +732,9 @@ def diesel(plan, low, high, yaw=0):
     drum(at(-half + 0.75, 2.36, 0), axis, [(0, 0.12), (0.05, 0.27), (split + half - 1.0, 0.27), (split + half - 0.95, 0.12)], (176, 170, 158), 28)
     drum(at(split - 0.02, 1.36, 0), axis, [(0, 0.98), (0.05, 1.04), (0.2, 1.04), (0.22, 0.9), (0.3, 0.9), (0.34, 1.09), (0.44, 1.12), (1.8, 1.12), (1.92, 1.0), (2.02, 0.62), (2.1, 0.6)], MOTOR, 48)
     for a in (-half + 1.5, split - 0.55):
-        drum(at(a, 2.3, 0), (0, 1, 0), [(0, 0.2), (0.33, 0.2), (0.34, 0.27), (0.42, 0.27), (0.43, 0.2), (TOP - y - 2.3, 0.2)], (190, 184, 170), 24)
+        drum(at(a, 2.3, 0), (0, 1, 0), [(0, 0.2), (0.33, 0.2), (0.34, 0.27), (0.42, 0.27), (0.43, 0.2), (ceiling - y - 2.3, 0.2)], (190, 184, 170), 24)
 
-        plan.hidden(at(a - 0.26, 2.5, -0.26), (at(a + 0.26, 0, 0)[0], TOP, z + 0.26), "canopy")
+        plan.hidden(at(a - 0.26, 2.5, -0.26), (at(a + 0.26, 0, 0)[0], ceiling, z + 0.26), "canopy")
 
     with fine("diesel", origin, yaw):
         count = 7
@@ -629,4 +801,115 @@ def diesel(plan, low, high, yaw=0):
             block(split + 0.85, 1.05, s * 1.05, split + 1.5, 1.62, s * 1.24, GRAPHITE, 0.03)
             for k in range(4):
                 a = split + 0.95 + k * 0.15
-                mesh.tube([at(a, 1.62, s * 1.17), at(a, 2.3, s * 1.2), at(a, 2.62, s * 1.12), at(a, 3.12, s * 1.12)], 0.03, METAL, BLACK, 12)
+                mesh.tube([at(a, 1.62, s * 1.17), at(a, 2.3, s * 1.2), at(a, 2.55, s * 1.12), at(a, 2.93, s * 1.12)], 0.03, METAL, BLACK, 12)
+
+
+# ---------- Walls full of instruments ----------
+
+CREAM, PALE = (206, 194, 152), (160, 174, 168)
+
+
+def panels(plan, low, high, side, tint=PALE):
+    """Cabinets as high as a door side by side, their fronts full of dials, lamps and switches. side: where one looks at them from."""
+    plan.boxes.append((low, high, "round"))
+    face = front(low, high, side)
+    deep, y, tall = (high - low)[face.axis], low[1], high[1] - low[1]
+    a0, a1 = sorted((face.start, face.end))
+    mesh.box(low, (high[0], y + 0.1, high[2]), METAL, BLACK, 0)
+    count = max(1, round((a1 - a0) / 0.9))
+    wide = (a1 - a0) / count
+    turn = round(math.degrees(math.atan2(face.normal[0], face.normal[2])))
+    for i in range(count):
+        a = a0 + (i + 0.5) * wide
+        face.box(a - wide / 2 + 0.006, y + 0.08, a + wide / 2 - 0.006, high[1], -deep, -0.035, METAL, tint, 0.014, 0.95)
+        kind = (i * 2 + round(abs(a0))) % 3
+        with fine(f"panel_{kind}_{tint[0]}", face.point(a, y, 0), turn):
+            instruments(face, a, y, tall, 0.38, kind, tint)
+
+
+def dial(face, a, y, r, turn, out=-0.02):
+    c = face.point(a, y, out)
+    drum(c, face.normal, [(0, r + 0.014), (0.022, r + 0.014), (0.026, r), (0.012, r)], (44, 46, 48), 18 if r < 0.1 else 32, True)
+    drum(c, face.normal, [(0, r), (0.014, r)], (232, 230, 216), 18 if r < 0.1 else 32, True)
+    up, right = np.array((0, 1.0, 0)), face.right
+    for k in range(7):
+        b = math.radians(-120 + k * 40)
+        d = up * math.cos(b) + right * math.sin(b)
+        mesh.beam(c + face.normal * 0.0155 + d * r * 0.76, c + face.normal * 0.0155 + d * r * 0.92, r * 0.05, 0.001, METAL, BLACK)
+    b = math.radians(turn)
+    d = up * math.cos(b) + right * math.sin(b)
+    mesh.beam(c + face.normal * 0.018 - d * r * 0.2, c + face.normal * 0.018 + d * r * 0.8, r * 0.05, 0.002, METAL, SCARLET)
+    mesh.lathe(c + face.normal * 0.014, face.normal, [(0, r * 0.13), (0.008, r * 0.13)], METAL, BLACK, 12, exact=True)
+
+
+def instruments(face, a, y, tall, half, kind, tint):
+    """Front of one cabinet, 2 m of dials, switches, lamps and a small screen, with the cables that leave at the top."""
+    rng = np.random.default_rng(41 + kind)
+    skip = shade(tint, 1.1)
+
+    def plate(a0, y0, a1, y1, tone, out=-0.02):
+        face.box(a0, y0, a1, y1, -0.045, out, METAL, tone, 0.008)
+        for x in (a0 + 0.018, a1 - 0.018):
+            for h in (y0 + 0.018, y1 - 0.018):
+                mesh.lathe(face.point(x, h, out), face.normal, [(0, 0.007), (0.004, 0.006)], METAL, CHROME, 6, exact=True)
+
+    def switches(y0, rows, columns):
+        for r in range(rows):
+            for k in range(columns):
+                x, h = a + (k + 0.5 - columns / 2) * 2 * half * 0.9 / columns, y0 + r * 0.075
+                pick = rng.random()
+                if pick < 0.3:
+                    mesh.lathe(face.point(x, h, -0.02), face.normal, [(0, 0.02), (0.02, 0.018), (0.024, 0.012)], METAL, BLACK, 14)
+                    face.box(x - 0.003, h, x + 0.003, h + 0.016, 0.0, 0.006, METAL, IVORY, 0)
+                elif pick < 0.62:
+                    face.box(x - 0.013, h - 0.013, x + 0.013, h + 0.013, -0.02, -0.006, ("led", "lamp_red", "lamp_warm", METAL)[int(rng.integers(4))], IVORY, 0)
+                else:
+                    mesh.lathe(face.point(x, h, -0.02), face.normal, [(0, 0.012), (0.006, 0.012)], METAL, CHROME, 10, exact=True)
+                    p = face.point(x, h, -0.014)
+                    mesh.rod(p, p + face.normal * 0.026 + np.array((0, 0.014 if rng.random() < 0.6 else -0.014, 0)), 0.005, METAL, CHROME, 8)
+                face.box(x - 0.018, h + 0.027, x + 0.018, h + 0.035, -0.02, -0.018, METAL, BLACK if tint[0] > 180 else IVORY, 0)
+
+    # Lower door with a grille and a handle
+    plate(a - half, y + 0.14, a + half, y + 0.84, skip)
+    for k in range(7):
+        face.box(a - half * 0.7, y + 0.2 + k * 0.034, a + half * 0.7, y + 0.215 + k * 0.034, -0.02, -0.008, METAL, shade(tint, 0.62), 0)
+    face.tube([(a + half * 0.72, y + 0.56, -0.02), (a + half * 0.72, y + 0.57, 0.02), (a + half * 0.72, y + 0.71, 0.02), (a + half * 0.72, y + 0.72, -0.02)], 0.009, CHROME, sides=8)
+    if kind == 0:
+        plate(a - half, y + 0.88, a + half, y + 1.2, shade(tint, 0.9))
+        switches(y + 0.94, 3, 8)
+        plate(a - half, y + 1.23, a + half, y + tall - 0.05, skip)
+        for r, (h, size) in enumerate(((1.42, 0.12), (1.78, 0.12))):
+            for k in range(2):
+                dial(face, a + (k - 0.5) * half * 1.0, y + h, size, -110 + 53 * (r * 2 + k))
+        for k in range(4):
+            dial(face, a + (k - 1.5) * half * 0.48, y + tall - 0.2, 0.055, -90 + 60 * k)
+    elif kind == 1:
+        plate(a - half, y + 0.88, a + half, y + 1.12, shade(tint, 0.9))
+        switches(y + 0.94, 2, 9)
+        plate(a - half, y + 1.15, a + half * 0.1, y + 1.62, GRAPHITE)
+        face.box(a - half * 0.9, y + 1.21, a, y + 1.57, -0.02, -0.012, "screen", WHITE, 0)
+        plate(a + half * 0.14, y + 1.15, a + half, y + 1.62, skip)
+        for k in range(2):
+            dial(face, a + half * 0.57, y + 1.27 + k * 0.22, 0.085, 40 - 90 * k)
+        plate(a - half, y + 1.65, a + half, y + tall - 0.05, skip)
+        for r in range(2):
+            for k in range(4):
+                dial(face, a + (k - 1.5) * half * 0.48, y + 1.78 + r * 0.2, 0.068, -120 + 37 * (k + r * 3))
+    else:
+        for k in range(2):
+            x0, x1 = (a - half, a - 0.012) if k == 0 else (a + 0.012, a + half)
+            plate(x0, y + 0.88, x1, y + 1.5, skip if k else shade(tint, 0.9))
+            c = face.point((x0 + x1) / 2, y + 1.32, -0.02)
+            ring(c + face.normal * 0.035, face.normal, 0.075, 0.011, BLACK if k else SCARLET)
+            mesh.rod(c, c + face.normal * 0.05, 0.016, METAL, CHROME, 12)
+            for d in (np.array((0, 0.075, 0)), face.right * 0.075):
+                mesh.rod(c + face.normal * 0.035 - d, c + face.normal * 0.035 + d, 0.007, METAL, CHROME, 8)
+        switches(y + 0.95, 3, 8)
+        plate(a - half, y + 1.53, a + half, y + tall - 0.05, skip)
+        dial(face, a - half * 0.45, y + 1.84, 0.17, 65)
+        for r in range(3):
+            for k in range(2):
+                dial(face, a + half * (0.28 + 0.42 * k), y + 1.66 + r * 0.17, 0.058, -100 + 40 * (r * 2 + k))
+    for k in range(4):
+        x = a + (k - 1.5) * 0.09
+        face.tube([(x, y + tall - 0.04, -0.18), (x, y + tall + 0.3, -0.2), (x, y + tall + 0.62, -0.24)], 0.02, (BLACK, GRAPHITE, (120, 118, 108), BLACK)[k], sides=10)

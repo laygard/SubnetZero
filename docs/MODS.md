@@ -330,7 +330,7 @@ Ziegel (`brick`) brechen entlang der Fugen: eine Reihe ist 7 cm hoch, ein Ziegel
 | `hasWeather` | `false` für einen Ort ohne Himmel. Dort regnet es auch dann nicht, wenn der Host es will |
 | `lamps` | Bis zu 64 Lampen für Innenräume: `{ "position": [4, 2.6, 7], "color": "#ffe2b8", "energy": 1, "range": 7 }`. Sie leuchten durch Wände, `range` (1 bis 20) sollte also kurz dahinter enden |
 | `indoors` | `true` für eine Map, die fast ganz in einem Gebäude liegt. Dann gibt es auch bei hoher Grafik kein zurückgeworfenes Sonnenlicht, das drinnen nur dunkler macht, und alle sehen gleich viel |
-| `redAlert` | `true` für eine Map, deren Lampen rot werden, sobald eine Ladung tickt (Phase `planted` im Taktik-Modus). Dazu heult einmal die Sirene. Das Glas der Lampen färbt sich mit, wenn sein Material mit `lamp_` anfängt |
+| `redAlert` | `true` für eine Map, deren Lampen rot werden, sobald eine Ladung tickt (Phase `planted` im Taktik-Modus). Dazu läuft die ganze Zeit der Alarm aus einem U-Boot. Das Glas der Lampen färbt sich mit, wenn sein Material mit `lamp_` anfängt |
 | `isNight` | `true` für eine Map, die von sich aus bei Nacht spielt |
 | `night` | Aussehen bei Nacht, siehe unten |
 

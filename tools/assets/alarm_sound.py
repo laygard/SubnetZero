@@ -1,6 +1,9 @@
-"""Alarm of the submarine as long as the charge ticks: a horn that sounds each time the red lamps flash, see WorldView.Alert.cs.
+"""Alarm of the submarine as long as the charge ticks, cut from an old recording so that it goes round without a seam.
 
-Usage: python alarm_sound.py ../../mods/base/assets/sounds"""
+The recording comes from the tape "45 Submarine Effects" of the USC sound effect archive (CC0 1.0),
+https://archive.org/details/GOLD_TAPE_45_Submarine_Effects, saved as .wav in the folder that is named first.
+
+Usage: python alarm_sound.py folder_with_recordings ../../mods/base/assets/sounds"""
 import os
 import sys
 
@@ -9,33 +12,32 @@ import soundfile
 
 from weapon_sounds import RATE, band
 
-PULSES_PER_SECOND, PULSES = 1.1, 4
+# name: recording, start and end in seconds, seconds that fade from the end into the beginning, lowest and highest frequency
+CUTS = {
+    "alarm": ("uboot-klang-alarm-kurze-stoesse.wav", 3.12, 11.0, 0.12, 180, 6500),
+}
 
 
-def horn():
-    """A row of pulses whose echo runs on from the end into the beginning, so nobody hears where it starts again."""
-    rng = np.random.default_rng(941)
-    total = round(PULSES / PULSES_PER_SECOND * RATE)
-    result = np.zeros(total)
-    for k in range(PULSES):
-        t = np.arange(int(0.52 * RATE)) / RATE
-        # The membrane needs a moment for its full pitch and sinks at the end.
-        pitch = 392 * (1 - 0.16 * np.exp(-t / 0.035) - 0.05 * np.clip((t - 0.42) / 0.1, 0, 1))
-        phase = np.cumsum(pitch) / RATE
-        tone = sum(np.sin(2 * np.pi * n * phase * d + n) / n ** 0.75 for n in range(1, 15) for d in (1, 1.006))
-        tone = np.tanh(tone * 0.7) * (1 + 0.25 * np.sin(2 * np.pi * 49 * t))
-        tone *= np.minimum(1, t / 0.012) * np.clip((0.52 - t) / 0.05, 0, 1)
-        start = round(k * total / PULSES)
-        result[start:start + len(tone)] += tone
-    result = band(np.tile(result, 3), 260, 3600)[total:2 * total]
-    # Steel rooms: a dense echo of a good second
-    t = np.arange(int(1.3 * RATE)) / RATE
-    echo = band(rng.standard_normal(len(t)) * np.exp(-t / 0.28), 200, 2600)
-    echo = np.concatenate([echo, np.zeros(max(0, total - len(echo)))])[:total]
-    wet = np.fft.irfft(np.fft.rfft(result) * np.fft.rfft(echo), total)
-    result = result / np.abs(result).max() + 0.55 * wet / np.abs(wet).max()
-    return result / np.abs(result).max() * 0.6
+def loop(data, start, end, fade, low, high):
+    """Cuts a piece and lets its end run into its own beginning. Both ends move to where the sound is most alike."""
+    a, n = int(start * RATE), int(fade * RATE)
+    data = band(data, low, high)
+    envelope = np.convolve(np.abs(data), np.ones(480) / 480, "same")
+    first = envelope[a - n:a + RATE // 2:48]
+    spots = range(int((end - 0.8) * RATE), int((end + 0.6) * RATE), 480)
+    best = min((b for b in spots if b + RATE // 2 < len(data)), key=lambda b: float(((envelope[b - n:b + RATE // 2:48] - first) ** 2).sum()), default=int(end * RATE))
+    piece = data[a:best].copy()
+    ramp = np.sin(np.linspace(0, np.pi / 2, n))
+    piece[-n:] = piece[-n:] * ramp[::-1] + data[a - n:a] * ramp
+    rms = np.sqrt((piece ** 2).mean())
+    piece = np.tanh(piece * 0.16 / rms)
+    return piece * 0.75 / np.abs(piece).max()
 
 
 if __name__ == "__main__":
-    soundfile.write(os.path.join(sys.argv[1], "alarm.ogg"), horn(), RATE, format="OGG", subtype="VORBIS")
+    for name, (source, *cut) in CUTS.items():
+        sound, rate = soundfile.read(os.path.join(sys.argv[1], source))
+        assert rate == RATE, f"{source} has {rate} Hz instead of {RATE}"
+        result = loop(sound, *cut)
+        soundfile.write(os.path.join(sys.argv[2], f"{name}.ogg"), result, RATE, format="OGG", subtype="VORBIS")
+        print(name, round(len(result) / RATE, 2), "s")

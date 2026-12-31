@@ -6,7 +6,7 @@ import numpy as np
 import map_kit as kit
 from geometry import quads
 from map_kit import BLACK, METAL, WHITE, Face, mesh, random, shade
-from uboot_parts import BRASS, CHROME, GRAPHITE, HULL, IVORY, SCARLET, SEA, WOOD, bolts, drum, ring, wheel
+from uboot_parts import BRASS, CHROME, GRAPHITE, HULL, IVORY, SCARLET, SEA, WOOD, bolts, drum, fine, ring, wheel
 
 PLATE, TILES, RUBBER = "base:tread", "base:tiles", "base:floor"
 STEELS = (150, 156, 164)
@@ -297,12 +297,17 @@ def turned(center, axis, profile, tint, sides):
 
 def valve(face, a, y, tint):
     """Upright pipe with a shut-off wheel."""
+    with fine(f"valve_{tint[0]}_{tint[2]}", face.point(a, y, 0), round(math.degrees(math.atan2(face.normal[0], face.normal[2])))):
+        shut_off(face, a, y, tint)
+
+
+def shut_off(face, a, y, tint):
     base, top = y - 1.35, y + 1.2
     face.tube([(a, base, 0.055), (a, top, 0.055)], 0.045, tint, sides=14, flanges=0)
     for h in (y - 0.3, y + 0.3):
         turned(face.point(a, h, 0.055), (0, 1, 0), [(0, 0.045), (0, 0.075), (0.05, 0.075), (0.05, 0.045)], CHROME, 10)
     turned(face.point(a, y - 0.12, 0.055), (0, 1, 0), [(0, 0.04), (0.04, 0.078), (0.2, 0.078), (0.24, 0.04)], tint, 12)
-    wheel(face.point(a, y, 0.09), face.normal, 0.12, detail=(15, 5))
+    wheel(face.point(a, y, 0.09), face.normal, 0.12)
 
 
 def conduits(face, a, y, tint):

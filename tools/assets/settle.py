@@ -76,6 +76,8 @@ def settle(name):
     for kind in ("details", "decor"):
         for number, thing in enumerate(data.get(kind, [])):
             info = thing
+            if thing.get("model", "").endswith("_machines.glb"):
+                continue  # parts of machines sit where they belong
             if kind == "decor":
                 with open(os.path.join(BASE, "decor", thing["type"].split(":")[1] + ".json"), encoding="utf-8") as file:
                     info = json.load(file)

@@ -25,7 +25,7 @@ public sealed partial class WaterSounds : Node
 
     private readonly AudioStreamPlayer m_Siren = new() { VolumeDb = -7 };
     // Quiet enough that steps and the ticking charge stay audible.
-    private readonly AudioStreamPlayer m_Horn = new() { VolumeDb = -17 };
+    private readonly AudioStreamPlayer m_Horn = new() { VolumeDb = -15 };
     private readonly AudioStreamPlayer m_Below = new() { VolumeDb = -10 };
     private readonly AudioStreamPlayer m_Own = new() { VolumeDb = -5 };
     private double m_NextStroke;
@@ -99,12 +99,11 @@ public sealed partial class WaterSounds : Node
         }
     }
 
-    /// <summary>On a map whose lamps turn red a siren starts, and a horn sounds with every flash until it is over.</summary>
+    /// <summary>On a map whose lamps turn red the horn sounds again and again until the alarm is over.</summary>
     public void SoundAlert(ModAssets assets, bool on)
     {
         if (on && !m_Alert)
         {
-            Play(m_Siren, assets.Sound(Siren));
             if (assets.Sound(Alarm) is AudioStreamOggVorbis horn)
             {
                 horn.Loop = true;
@@ -113,7 +112,6 @@ public sealed partial class WaterSounds : Node
         }
         else if (!on && m_Alert)
         {
-            m_Siren.Stop();
             m_Horn.Stop();
         }
 

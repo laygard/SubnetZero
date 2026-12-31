@@ -11,16 +11,12 @@ def torpedo_room():
         room.put("locker", (-44.7, y, z), EAST)
     room.put("tool_chest", (-44.7, y, 5.2), EAST)
     room.put("toolbox", (-44.7, y + 0.652, 5.2), EAST + 8)
-    room.put("tool_cart", (-43.8, y, 7.55), NORTH)
-    for x, turn in ((-41.6, 3), (-40.6, -4)):
-        room.put("crate_army", (x, y, 7.6), turn)
-    room.put("crate_army", (-41.62, y + 0.3, 7.6), -2)
+    room.put("tool_cart", (-36.5, y, 7.55), NORTH)
+    room.put("crate_army", (-36.9, y, 6.6), 90)
+    room.put("crate_army", (-36.9, y + 0.3, 6.6), 94)
     room.put("extinguisher_stand", (-44.6, y, 7.1), EAST)
-    room.put("barrel", (-43.4, y, -7.55), 0)
     room.put("gas_bottle", (-37.4, y, -7.7), 0)
     room.put("gas_bottle", (-37.0, y, -7.7), 60)
-    room.put("crate_plastic", (-38.3, y, -7.65), 5)
-    room.put("crate_plastic", (-38.3, y + 0.254, -7.65), -6)
     room.put("broom", (-36.2, y, -7.75), SOUTH)
     room.put("oil_can", (-44.6, y, 6.2), 40)
     return room
@@ -230,11 +226,8 @@ def control_room():
     for x, z, turn in ((10.0, -4.4, 172), (11.4, -4.45, 190), (16.2, 3.2, WEST + 6), (16.2, 4.7, WEST - 8)):
         room.put("office_chair", (x, y, z), (turn + 180 + 180) % 360 - 180)
     room.put("extinguisher_stand", (4.5, y, -6.0), EAST)
-    room.put("waste_bin", (12.9, y, -7.55), 0)
     room.put("locker", (7.2, y, 7.5), NORTH)
     room.put("locker", (7.62, y, 7.5), NORTH)
-    room.prop("clock_wall", (12.4, y + 2.1, 7.78), NORTH, 1.3)
-    room.prop("clock_wall", (12.9, y + 2.1, 7.78), NORTH, 1.3)
     return room
 
 
@@ -330,7 +323,6 @@ def turbine_hall():
     room.put("locker", (33.4, MAIN, -12.7), SOUTH)
     room.put("locker", (33.82, MAIN, -12.7), SOUTH)
     room.put("office_chair", (28.5, MAIN, 9.9), 175)
-    room.put("canister", (30.4, MAIN, 12.75), 0)
     return room
 
 
@@ -341,8 +333,6 @@ def engine_room():
         room.put("locker", (44.7, y, z), WEST)
     room.put("tool_chest", (43.9, y, -7.7), SOUTH)
     room.put("tool_cart", (43.9, y, 7.6), 0)
-    room.put("crate_army", (43.3, y, 6.9), 90)
-    room.put("crate_army", (43.3, y + 0.3, 6.9), 95)
     room.put("barrel", (35.6, y, 7.65), 0)
     room.put("canister", (35.5, y, -7.7), 0)
     room.put("canister", (36.0, y, -7.75), 6)
