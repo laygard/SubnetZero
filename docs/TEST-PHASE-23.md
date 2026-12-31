@@ -29,3 +29,4 @@ Alles steht unter **Optionen → Grafik**.
 | 9 | Mit mehreren Waffen laufen, zielen und nachladen | Die Ärmel sind schmal, und beim Nachladen hängt kein Teil des Magazins in der Luft |
 | 10 | Mit beiden Scharfschützengewehren schießen und durchladen | Die Hand hält die Kugel am Riegel und bewegt sich mit ihr |
 | 11 | Sich mit eingeschalteter Kill-Cam treffen lassen | Name, Waffe und Entfernung stehen sauber untereinander |
+| 12 | Mit vollem und mit leerem Magazin nachladen | Im vollen Magazin liegen Patronen, im leeren keine |

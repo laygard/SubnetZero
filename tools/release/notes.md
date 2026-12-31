@@ -6,6 +6,7 @@
 - **Tiefe in Wänden und Böden**: Fugen von Steinplatten und Sandstein und die Risse im Fels sind wirklich vertieft
 - **Spiegelungen in Räumen**: Auf Pegelturm und U-Boot spiegeln glatte Flächen den Raum statt des Himmels. Am Anfang aus, der Schalter heißt „Räume spiegeln“ und steht unter „Optionen“ und „Grafik“
 - **Figuren und Hände**: Der Hals ist nicht mehr zu lang, die Ärmel sind schmaler, und bei den Scharfschützengewehren greift die Hand richtig an den Riegel. Beim Nachladen bleibt kein Rest des Magazins mehr in der Luft hängen
+- **Patronen in den Magazinen**: Man sieht, ob noch etwas drin ist
 - **Krüge, Töpfe und Körbe** sind rund, und die Map-Auswahl hat hellere Bilder
 - **Behoben**: Mit Raytracing stockt das Bild nicht mehr, wenn eine Wand bricht. In der Kill-Cam überlappen die Zeilen nicht mehr
 
@@ -15,6 +16,7 @@
 - **Depth in walls and grounds**: the joints of slabs and sandstone and the cracks in rock are really sunk in
 - **Rooms in reflections**: in the water tower and the submarine smooth surfaces mirror the room instead of the sky. Off at first, the switch is called "Rooms in reflections" and can be found under "Options" and "Graphics"
 - **Figures and hands**: necks are no longer too long, sleeves are slimmer, and the hand grips the bolt of the sniper rifles properly. No piece of the magazine stays in the air while reloading
+- **Cartridges in the magazines**: you can see whether something is left
 - **Jugs, pots and baskets** are round, and the choice of maps has brighter pictures
 - **Fixed**: with ray tracing the picture no longer stops for a moment when a wall breaks. The lines in the kill cam no longer overlap
 
