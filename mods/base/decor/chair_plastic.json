@@ -1,0 +1,10 @@
+{
+  "id": "base:chair_plastic",
+  "nameKey": "prop.chair_plastic",
+  "model": "assets/props/chair_plastic.glb",
+  "size": [0.62, 0.86, 0.61],
+  "health": 30,
+  "material": "plastic",
+  "floats": 0.5,
+  "kilos": 2.6
+}

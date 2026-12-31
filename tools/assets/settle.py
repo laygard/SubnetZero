@@ -21,7 +21,7 @@ LEAST, MOST = 0.004, 0.06
 # On another thing the gap grows by as much as that one was lowered, and by the ones below it.
 STACKED = 0.16
 # These have their own place in the air or in the ground.
-KEPT = ("weed", "site_fence", "lamp", "chandelier", "coat", "painting", "clock", "garlic", "wall", "fruit_bowls")
+KEPT = ("weed", "site_fence", "lamp", "chandelier", "coat", "painting", "clock", "garlic", "wall", "fittings", "fruit_bowls")
 
 
 def turned(node):

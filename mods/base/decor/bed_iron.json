@@ -1,0 +1,9 @@
+{
+  "id": "base:bed_iron",
+  "nameKey": "prop.bed_iron",
+  "model": "assets/props/bed_iron.glb",
+  "size": [0.91, 1.1, 2.0],
+  "health": 120,
+  "material": "metal",
+  "kilos": 30
+}
