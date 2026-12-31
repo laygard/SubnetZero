@@ -324,7 +324,9 @@ public sealed partial class WorldView : Node3D
     /// once more, so the new map shows itself material by material, still behind the loading screen.
     /// </summary>
     /// <param name="pictures">How many pictures it takes.</param>
-    public IEnumerable<LoadStep> Reveal(int pictures)
+    /// <param name="known">Hears how much more the graphics card knows. All of it together is 1.</param>
+    /// <param name="shown">After every picture.</param>
+    public IEnumerable<LoadStep> Reveal(int pictures, Action<double> known, Action shown)
     {
         List<List<GeometryInstance3D>> groups = [.. ModAssets.FindAll<MeshInstance3D>(m_Map).Where(mesh => mesh.Visible && mesh.Mesh is not null)
             .GroupBy(mesh => (mesh.MaterialOverride ?? mesh.GetActiveMaterial(0))?.GetInstanceId() ?? 0).Select(group => group.ToList<GeometryInstance3D>())];
@@ -351,7 +353,7 @@ public sealed partial class WorldView : Node3D
 
         ShowEffectSamples(eye * new Vector3(0, 0, -1));
         // Until here nothing of it was drawn.
-        foreach (LoadStep step in WarmUp.Run(GetViewport(), m_Environment?.Sky))
+        foreach (LoadStep step in WarmUp.Run(GetViewport(), m_Environment?.Sky, known))
         {
             yield return step;
         }
@@ -360,18 +362,19 @@ public sealed partial class WorldView : Node3D
         HideEffectSamples();
         GetViewport().Disable3D = false;
         ShowEffectSamples(eye * new Vector3(0, 0, -1));
-        for (int i = 0, shown = 0; i < pictures; i++)
+        for (int i = 0, visible = 0; i < pictures; i++)
         {
             // The first one only has sky and light. Without a real graphics card every picture takes long, then two have to be enough.
             i = isSlow ? pictures - 1 : i;
-            for (int end = groups.Count * i / (pictures - 1); shown < end; shown++)
+            for (int end = groups.Count * i / (pictures - 1); visible < end; visible++)
             {
-                groups[shown].ForEach(mesh => mesh.Visible = true);
+                groups[visible].ForEach(mesh => mesh.Visible = true);
             }
 
             ulong start = Time.GetTicksMsec();
             yield return LoadStep.Wait;
             isSlow = Time.GetTicksMsec() - start > SlowPicture * 1000;
+            shown();
             ShaderWarmUp.Mark("picture " + i);
         }
 

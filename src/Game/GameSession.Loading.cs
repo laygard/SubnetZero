@@ -13,8 +13,15 @@ public sealed partial class GameSession
 {
     private const double WeightOfRest = 400_000;
 
-    /// <summary>On a new graphics card the shaders take nearly a third of the whole time.</summary>
-    private const double ShadersPerWorld = 0.45;
+    /// <summary>
+    /// How long the shaders take on a new graphics card, compared to everything that is loaded and built. First they are translated
+    /// for any card, then for this one. That lasts most of the time, so the bar needs the room for it.
+    /// </summary>
+    private const double ShadersPerWorld = 2.5;
+    private const double PipelinesPerWorld = 4;
+
+    /// <summary>The same on a card that is known. Only the first visit to a map takes a moment.</summary>
+    private const double UsualPipelinesPerWorld = 0.15;
 
     /// <summary>The first pictures of a new world take longer than the others. Nobody has to see that.</summary>
     private const int HiddenPictures = 3;
@@ -226,7 +233,8 @@ public sealed partial class GameSession
         double field = m_Client.Decor.Count * DecorView.WeightPerPiece;
         double weightOfWorld = files.Sum(file => file.Weight) + WorldView.WeightOf(map) + field + WeightOfRest + (RevealingPictures * WeightPerPicture);
         double weightOfShaders = first && m_World.WarmUp.IsNewCard ? weightOfWorld * ShadersPerWorld : 0;
-        job.Plan(weightOfWorld + weightOfShaders);
+        double weightOfPipelines = weightOfWorld * (weightOfShaders > 0 ? PipelinesPerWorld : UsualPipelinesPerWorld);
+        job.Plan(weightOfWorld + weightOfShaders + weightOfPipelines);
         yield return LoadStep.Next;
 
         if (first)
@@ -303,9 +311,8 @@ public sealed partial class GameSession
 
         // Before the server lets the player in: nobody should be shot while the graphics card is still busy.
         LookAcross(map);
-        foreach (LoadStep step in m_World.Reveal(RevealingPictures))
+        foreach (LoadStep step in m_World.Reveal(RevealingPictures, share => job.Finish(weightOfPipelines * share), () => job.Finish(WeightPerPicture)))
         {
-            job.Finish(WeightPerPicture);
             yield return step;
         }
 

@@ -34,6 +34,15 @@ public sealed partial class ShaderWarmUp : Node
     private const double ShareOfEffects = 0.4;
     private const double ShareOfShaders = 0.4;
 
+    /// <summary>As measured on a real graphics card at the very first start.</summary>
+    private const double PipelinesPerShaders = 1.7;
+
+    /// <summary>In seconds, for the first visit to a map.</summary>
+    private const double ShortestGuess = 4;
+
+    /// <summary>How far the bar gets in the guessed time. If it takes longer, the rest goes slower and slower.</summary>
+    private const double ShareInTime = 0.9;
+
     /// <summary>Something of the engine that any of its threads may call.</summary>
     private static readonly RefCounted m_Marker = new();
 
@@ -47,6 +56,7 @@ public sealed partial class ShaderWarmUp : Node
     private const string KnownCardFile = "user://shader_cache/known_card.txt";
     private long m_Task = -1;
     private bool m_KnowsEffects;
+    private double m_ShaderSeconds;
 
     /// <summary>True as soon as it takes longer than usual, which only happens at the first start and after an update of the driver.</summary>
     public bool IsLong => Seconds > NoticedSeconds;
@@ -149,6 +159,7 @@ public sealed partial class ShaderWarmUp : Node
                 finish((1 - ShareOfEffects - ShareOfShaders) / ShaderPrograms.Kinds);
             }
 
+            m_ShaderSeconds = SecondsSince(start);
             Mark("knows shaders");
         }
 
@@ -157,7 +168,24 @@ public sealed partial class ShaderWarmUp : Node
 
     /// <summary>Goes on until the engine has translated everything that exists now.</summary>
     /// <param name="sky">Every map may have another one.</param>
-    public IEnumerable<LoadStep> Run(Viewport like, Sky? sky)
+    /// <param name="finish">Hears of every share of the work that is finished. All of them together are 1.</param>
+    public IEnumerable<LoadStep> Run(Viewport like, Sky? sky, System.Action<double> finish)
+    {
+        double told = 0;
+        foreach (LoadStep step in Translate(like, sky))
+        {
+            // The engine does not say how far it is, but this takes about as long in relation to the shaders on every computer.
+            double time = Seconds / Mathf.Max(ShortestGuess, m_ShaderSeconds * PipelinesPerShaders);
+            double share = time < 1 ? time * ShareInTime : 1 - ((1 - ShareInTime) / time);
+            finish(Mathf.Max(0, share - told));
+            told = Mathf.Max(told, share);
+            yield return step;
+        }
+
+        finish(1 - told);
+    }
+
+    private IEnumerable<LoadStep> Translate(Viewport like, Sky? sky)
     {
         if (!WorldView.HasEverything)
         {

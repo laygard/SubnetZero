@@ -132,7 +132,7 @@ public sealed partial class AutoTest
                 m_LoadingStep++;
                 break;
             case 9 when IsBackInMenu():
-                if (ModApi.ModContent.FindModsFolder(ProjectSettings.GlobalizePath("res://")) is string mods)
+                if (Main.ShippedMods is string mods)
                 {
                     ShaderPrograms.NoteModels(System.IO.Path.Combine(mods, "base"));
                 }
