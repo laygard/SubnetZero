@@ -69,6 +69,13 @@ class Face:
         origin = self.point(along, y - height / 2, out) - self.right * width / 2
         mesh.sheet(origin, self.right, (0, 1, 0), width, height, sheet, tint, uv=(u1, v0, u0, v1) if flip else (u0, v0, u1, v1), alpha=alpha)
 
+    def curtain(self, a0, y0, a1, y1, out, tint):
+        """Curtain in a window, with folds and as dark as a room makes it. A bright and flat one looks like a white patch."""
+        a0, a1 = min(a0, a1), max(a0, a1)
+        count = max(2, round((a1 - a0) / 0.06))
+        for i in range(count):
+            self.flat(a0 + (a1 - a0) * i / count, y0, a0 + (a1 - a0) * (i + 1) / count, y1, out, "cloth", shade(tint, 0.34 if i % 2 else 0.46))
+
     def picture(self, name, along, y, width, height, tint=WHITE, out=0.03, flip=False):
         """Whole window, shutter or door as a picture, see window_sheet.py. y is the lower edge, and the size is the one of the opening."""
         if name in ("shutter", "closed", "door", "door_glass"):

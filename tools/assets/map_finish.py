@@ -128,6 +128,35 @@ def warp(amount=0.02, size=4.5, high=0.03, groups=("map",), skip=PLAIN):
         piece["positions"] = p + move * (amount + high * up) * 1.6 + fine * (0.22 * amount + 0.35 * high * up)
 
 
+def cling(out=0.004, reach=0.12):
+    """Lays the pictures at corners onto the walls again. warp() moves both, but in between their corners a wall has other bends, and
+    what stands out beyond it frays against the sky. What finds no wall behind it is taken away."""
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    pictures = [p for p in mesh.pieces if p.get("cling")]
+    if not pictures:
+        return
+    flat = PLAIN + SOFT + ("decals", "markings", "wear", "scars", "weeds", "far", "cloth", "window")
+    walls = [p for p in mesh.pieces if p["group"] == "map" and p["material"] not in flat]
+    starts = np.cumsum([0] + [len(p["positions"]) for p in walls])
+    tree = BVHTree.FromPolygons(np.concatenate([p["positions"] for p in walls]).tolist(), np.concatenate([p["faces"] + s for p, s in zip(walls, starts)]).tolist())
+    lost = 0
+    for piece in pictures:
+        found = np.zeros(len(piece["positions"]), dtype=bool)
+        for i, (point, normal) in enumerate(zip(piece["positions"], piece["normals"])):
+            hit = tree.ray_cast(Vector(point + normal * reach / 2), Vector(-normal), reach)
+            if hit[0] is None:
+                # Right at the end of a wall the ray may just miss it.
+                hit = tree.find_nearest(Vector(point), 0.05)
+            if hit[0] is not None:
+                piece["positions"][i], found[i] = np.array(hit[0]) + normal * out, True
+        good = found[piece["faces"]].all(1)
+        lost += int((~good).sum())
+        piece["faces"] = piece["faces"][good]
+    mesh.pieces = [p for p in mesh.pieces if len(p["faces"])]
+    print(f"   {len(pictures)} pictures at corners laid onto their walls, {lost} triangles without a wall taken away")
+
+
 # ---------- Light ----------
 
 def bake(samples=96, dark=0.42, power=0.7):
@@ -219,6 +248,7 @@ class Weather:
         self.boxes = [b for b in boxes if b[2] != "border"]
         self.lows, self.highs = np.array([b[0] for b in self.boxes]), np.array([b[1] for b in self.boxes])
         self.size, self.random = size, np.random.default_rng(seed)
+        self.drawn = None
 
     def is_solid(self, x, y, z):
         p = np.array((x, y, z))
@@ -335,19 +365,49 @@ class Weather:
             for name_x, axis in ((sx, 0), (sz, 2)):
                 side = ("+" if name_x > 0 else "-") + "xz"[axis // 2]
                 face = kit.Face(np.array((x, ground, z)), np.array((x, top, z)), side)
+                # Above a door the wall goes on beyond the corner, so there is none up there.
+                beyond = (x - sx * 0.06, z + sz * 0.06) if axis == 0 else (x + sx * 0.06, z - sz * 0.06)
+                end = next((h for h in np.arange(ground + 0.3, top, 0.1) if self.is_solid(beyond[0], h, beyond[1])), top)
                 y = ground
                 while y < min(top, ground + 5) - 0.5:
                     length = min(self.random.uniform(0.8, 1.9), top - y)
                     wide = self.random.uniform(0.2, 0.34)
-                    # The left side of the picture belongs at the corner.
-                    inward = -(sz if axis == 0 else sx)
-                    flip = inward * face.way < 0
                     if self.random.random() < 0.75:
                         # The numbers are drawn for whole corners too, so that all other places stay the same.
                         name, tone = str(self.random.choice(["edge_1", "edge_2"])), self.random.uniform(0.88, 1.0)
-                        if broken:
-                            face.decal(name, (z if axis == 0 else x) + inward * wide / 2, y + length / 2, wide, length, kit.shade(tint, tone), 1, 0.0075, flip, "wear")
+                        high = min(length, end - y)
+                        if broken and high > 0.3:
+                            self.around_corner(face, name, z if axis == 0 else x, -(sz if axis == 0 else sx), y, wide, high, kit.shade(tint, tone), self.cut(x, z, axis))
                     y += length * self.random.uniform(0.8, 1.3)
+
+    def cut(self, x, z, axis):
+        """How much of a corner is cut off for the round edge of its box, seen on the side that looks along the axis."""
+        if self.drawn is None:
+            self.drawn = np.concatenate([p["positions"] for p in mesh.pieces if p["group"] == "map" and p["material"] not in PLAIN + SOFT])
+            self.drawn = self.drawn[np.argsort(self.drawn[:, 0])]
+        first, last = np.searchsorted(self.drawn[:, 0], (x - 0.09, x + 0.09))
+        near = np.abs(self.drawn[first:last] - (x, 0, z))
+        on = near[(near[:, axis] < 0.001) & (near[:, 2 - axis] < 0.09), 2 - axis]
+        return float(on.min()) if len(on) else 0.0
+
+    def around_corner(self, face, name, corner, inward, y, wide, high, tint, cut, out=0.0075):
+        """Picture of broken plaster whose left side lies at a corner. It bends with the round edge: a flat one would stand out beyond
+        the corner and fray against the sky."""
+        u0, v0, u1, v1 = kit.decals.window(kit.SHEETS["wear"], name)
+        across = np.eye(3)[2 - face.axis] * -inward
+        # Distance from the corner, distance from the wall and where the surface looks
+        columns = [(0.004, out, face.normal), (wide, out, face.normal)]
+        if cut > 0.004:
+            columns = [(cut / 2, -cut / 2, unit(face.normal + across)), (cut + 0.002, out, face.normal), (wide, out, face.normal)]
+        if inward * face.way < 0:
+            columns.reverse()
+        # As many rows as the wall has, which is not quite straight
+        rows = np.linspace(0, 1, max(2, round(high / 0.4) + 1))
+        points = [face.point(corner + inward * d, y + high * h, o) for d, o, _ in columns for h in rows]
+        uv = [(u0 + (u1 - u0) * d / wide, v1 + (v0 - v1) * h) for d, _, _ in columns for h in rows]
+        normals = [n for _, _, n in columns for _ in rows]
+        mesh.add("wear", points, normals, quads(np.arange(len(points)).reshape(len(columns), -1)), tint, np.array(uv), 1.0)
+        mesh.pieces[-1]["cling"] = True
 
     def scatter(self, name, count, sizes, tint=(255, 255, 255), alpha=0.8, sheet="wear", where=None):
         """Pictures on the open ground. where: function (x, z, y) that says whether a place fits."""
@@ -493,5 +553,6 @@ def complete(boxes, samples=48, large=0.85, narrow=2.2, amount=0.02, size=4.5, h
     cull(boxes)
     tone()
     warp(amount, size, high)
+    cling()
     if samples:
         bake(samples, dark, power)

@@ -7,7 +7,7 @@ using System.Runtime.InteropServices;
 namespace SubnetZero.Core;
 
 /// <summary>One thing on the map during a match.</summary>
-public sealed class DecorPiece
+public sealed partial class DecorPiece
 {
     private readonly Aabb m_Shape;
     private Quaternion m_Back;
@@ -15,6 +15,7 @@ public sealed class DecorPiece
     internal DecorPiece(DecorInfo type, Vector3 position, float yaw, float sink = 0)
     {
         (Type, Rest, RestYaw, Sink, Health) = (type, position, yaw, sink, type.Health);
+        (Home, HomeYaw) = (position, yaw);
         Vector3 size = type.Extent;
         m_Shape = new Aabb(new Vector3(-size.X / 2, 0, -size.Z / 2), new Vector3(size.X / 2, size.Y, size.Z / 2));
         Radius = size.Length() / 2;
@@ -24,9 +25,9 @@ public sealed class DecorPiece
     public DecorInfo Type { get; }
 
     /// <summary>Where it stands when no water moves it.</summary>
-    public Vector3 Rest { get; }
+    public Vector3 Rest { get; private set; }
 
-    public float RestYaw { get; }
+    public float RestYaw { get; private set; }
 
     /// <summary>The middle of its lower side at this moment.</summary>
     public Vector3 Position { get; private set; }
@@ -74,7 +75,8 @@ public sealed class DecorPiece
     /// <summary>A window is at most this far inside of the collision of its vehicle.</summary>
     public const float PaneDepth = 0.4f;
 
-    internal float Health { get; set; }
+    /// <summary>Damage it still survives. Clients do not know it.</summary>
+    public float Health { get; internal set; }
     internal List<DecorPiece> Load { get; } = [];
 
     /// <summary>What it floats on, if it does not float by itself.</summary>
@@ -124,7 +126,7 @@ public sealed class DecorPiece
 /// Pieces never stop players: only the real ones could do that, so whoever is disguised as one would be found by walking against everything.
 /// They do not stop bullets either, so that the clients can predict shots without knowing what is broken already.
 /// </summary>
-public sealed class DecorField
+public sealed partial class DecorField
 {
     public const int MaxPieces = 1000;
 
@@ -183,9 +185,11 @@ public sealed class DecorField
         m_Balls.RemoveRange(m_FromMap, m_Balls.Count - m_FromMap);
         foreach (DecorPiece piece in m_Pieces)
         {
-            (piece.Gone, piece.Health) = (false, piece.Type.Health);
+            piece.Gone = false;
+            piece.Heal();
         }
 
+        PutBack();
         Version++;
     }
 
@@ -214,7 +218,8 @@ public sealed class DecorField
     public bool Hurt(int index, float damage) => !m_Pieces[index].Gone && (m_Pieces[index].Health -= damage) <= 0;
 
     /// <summary>Takes away a piece together with everything that stands on it. Returns the numbers, beginning at the bottom.</summary>
-    public List<int> Take(int index)
+    /// <param name="alone">Leaves what stands on it. Somebody has to let it fall then.</param>
+    public List<int> Take(int index, bool alone = false)
     {
         var taken = new List<int>();
         var open = new Queue<DecorPiece>([m_Pieces[index]]);
@@ -224,7 +229,7 @@ public sealed class DecorField
             {
                 piece.Gone = true;
                 taken.Add(m_Pieces.IndexOf(piece));
-                foreach (DecorPiece other in piece.Load)
+                foreach (DecorPiece other in alone ? [] : piece.Load)
                 {
                     // What has floated away does not stand on it any more.
                     if (!other.Afloat || other.Raft == piece)
@@ -241,8 +246,7 @@ public sealed class DecorField
 
     public void Restore(int index)
     {
-        DecorPiece piece = m_Pieces[index];
-        (piece.Gone, piece.Health) = (false, piece.Type.Health);
+        ComeBack(index);
         Version++;
     }
 
@@ -287,7 +291,13 @@ public sealed class DecorField
     {
         for (int i = 0; i < m_Pieces.Count; i++)
         {
-            m_Pieces[i].Gone = i / 8 < bits.Length && (bits[i / 8] & (1 << (i % 8))) != 0;
+            bool gone = i / 8 < bits.Length && (bits[i / 8] & (1 << (i % 8))) != 0;
+            if (!gone && m_Pieces[i].Gone)
+            {
+                ComeBack(i);
+            }
+
+            m_Pieces[i].Gone = gone;
         }
 
         Version++;
@@ -319,6 +329,35 @@ public sealed class DecorField
             return;
         }
 
+        PlanFloating();
+        foreach (int index in m_Floating)
+        {
+            DecorPiece piece = m_Pieces[index];
+            if (piece.IsMoving)
+            {
+                continue;
+            }
+
+            if (piece.Plan is FloatPlan plan)
+            {
+                (Vector3 position, Quaternion turn, bool afloat) = plan.At(still ? float.NegativeInfinity : flood, seconds, still);
+                (position, turn) = piece.Eased(position, turn, afloat, seconds);
+                piece.MoveTo(position, turn, afloat);
+            }
+            else if (piece.Raft is DecorPiece raft)
+            {
+                Quaternion change = raft.Rotation * Quaternion.CreateFromAxisAngle(Vector3.UnitY, -raft.RestYaw);
+                piece.MoveTo(raft.Position + Vector3.Transform(piece.Rest - raft.Rest, change), change * Quaternion.CreateFromAxisAngle(Vector3.UnitY, piece.RestYaw), raft.Afloat);
+            }
+
+            m_Balls[index] = new Vector4(piece.Center, piece.Radius);
+        }
+    }
+
+    /// <summary>Decides once for the whole map how things float. It has to happen while everything is still at its first place.</summary>
+    [System.Diagnostics.CodeAnalysis.MemberNotNull(nameof(m_Floating))]
+    private void PlanFloating()
+    {
         if (m_Floating is null)
         {
             m_Floating = [];
@@ -342,23 +381,6 @@ public sealed class DecorField
             {
                 LetFloat(i);
             }
-        }
-
-        foreach (int index in m_Floating)
-        {
-            DecorPiece piece = m_Pieces[index];
-            if (piece.Plan is FloatPlan plan)
-            {
-                (Vector3 position, Quaternion turn, bool afloat) = plan.At(still ? float.NegativeInfinity : flood, seconds, still);
-                piece.MoveTo(position, turn, afloat);
-            }
-            else if (piece.Raft is DecorPiece raft)
-            {
-                Quaternion change = raft.Rotation * Quaternion.CreateFromAxisAngle(Vector3.UnitY, -raft.RestYaw);
-                piece.MoveTo(raft.Position + Vector3.Transform(piece.Rest - raft.Rest, change), change * Quaternion.CreateFromAxisAngle(Vector3.UnitY, piece.RestYaw), raft.Afloat);
-            }
-
-            m_Balls[index] = new Vector4(piece.Center, piece.Radius);
         }
     }
 
@@ -397,7 +419,7 @@ public sealed class DecorField
         else if (CanFloat(piece))
         {
             float top = piece.Rest.Y + piece.Type.Extent.Y;
-            piece.Plan = FloatPlan.Create(piece, m_Map, m_Solid, m_Plans, MathF.Max(0, Top(piece) - top));
+            piece.HomePlan = piece.Plan = FloatPlan.Create(piece, m_Map, m_Solid, m_Plans, MathF.Max(0, Top(piece) - top));
             m_Plans.Add(piece.Plan);
             m_Floating!.Add(index);
             foreach (DecorPiece load in piece.Load.Where(IsFromMap))
@@ -411,7 +433,7 @@ public sealed class DecorField
 
     private void Ride(DecorPiece piece, DecorPiece raft)
     {
-        piece.Raft = raft;
+        piece.HomeRaft = piece.Raft = raft;
         m_Floating!.Add(m_Pieces.IndexOf(piece));
         foreach (DecorPiece load in piece.Load.Where(IsFromMap))
         {

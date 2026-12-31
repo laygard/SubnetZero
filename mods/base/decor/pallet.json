@@ -6,5 +6,6 @@
   "health": 60,
   "material": "wood",
   "color": "#a98a5f",
-  "floats": 0.6
+  "floats": 0.6,
+  "kilos": 20
 }

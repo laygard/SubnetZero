@@ -159,7 +159,7 @@ public sealed partial class Main
         items.Add(Heading(Loca.Text("create.group_players")));
         if (mode.Bots)
         {
-            items.Add(BotsItem());
+            items.Add(mode.BotSettings.Count > 0 ? BotSkillItem() : BotsItem());
         }
 
         items.AddRange([PlayersItem(), HostNameItem(), PasswordItem()]);

@@ -91,9 +91,9 @@ public sealed partial class GameServer : IScriptWorld
         m_Left.Clear();
         ClearField();
         ApplySettings();
-        ThrowTimeOfDay();
+        ThrowSky();
         ChooseNextMap();
-        TellTimeOfDay();
+        TellSky();
         foreach (Session session in m_Sessions.Values)
         {
             session.MovedByHost = false;
@@ -280,11 +280,15 @@ public sealed partial class GameServer : IScriptWorld
         return found;
     }
 
-    /// <summary>A zone is small, so every place is looked at once. There may be fewer than wanted.</summary>
+    /// <summary>
+    /// A zone is small, so every place is looked at once. There may be fewer than wanted. A player finds hold with one foot on the edge
+    /// of a box, but what a script puts there may be small and would stand in the air beside it.
+    /// </summary>
     private List<Vector3> FindPlacesIn(string name, int count, float distance)
     {
         List<Aabb> zones = m_Map.Zones.Where(zone => zone.Name == name).Select(zone => zone.Bounds).ToList();
-        Vector3[] places = m_Grid!.Places.Where(place => zones.Any(zone => Vector3.Clamp(place, zone.Min, zone.Max) == place)).ToArray();
+        Vector3[] places = m_Grid!.Places
+            .Where(place => zones.Any(zone => Vector3.Clamp(place, zone.Min, zone.Max) == place) && HasGroundAround(place)).ToArray();
         m_Random.Shuffle(places);
         var found = new List<Vector3>();
         foreach (Vector3 place in places)
@@ -301,6 +305,14 @@ public sealed partial class GameServer : IScriptWorld
         }
 
         return found;
+
+        // As far as half the distance to the next place, so that one can also walk from one to the other.
+        bool HasGroundAround(Vector3 place)
+        {
+            const float around = NavGrid.CellSize / 2;
+            return new[] { -around, around }.All(x => new[] { -around, around }.All(z =>
+                !m_Map.IsFree(new Aabb(place + new Vector3(x - 0.05f, -0.3f, z - 0.05f), place + new Vector3(x + 0.05f, 0, z + 0.05f)))));
+        }
     }
 
     void IScriptWorld.PlaySoundAt(string file, Vector3 position, float distance) => SendToAll(new SoundAtMessage(file, position, distance));
@@ -432,6 +444,12 @@ public sealed partial class GameServer : IScriptWorld
 
         foreach (Entity entity in m_Alert.ToList())
         {
+            // A script may have taken it away because of the one before.
+            if (!entity.Exists)
+            {
+                continue;
+            }
+
             Vector3 way = to - from;
             float share = way.LengthSquared() < 1e-6f ? 0 : Math.Clamp(Vector3.Dot(entity.Position - from, way) / way.LengthSquared(), 0, 1);
             Vector3 nearest = from + (way * share);
@@ -487,6 +505,11 @@ public sealed partial class GameServer : IScriptWorld
             else if (entity.Touching.Add(session.PlayerId))
             {
                 m_Scripts.Raise("EntityTouched", ("entity", entity), ("player", session));
+                // Taken away by a script: nobody else can touch it in this tick.
+                if (!entity.Exists)
+                {
+                    return;
+                }
             }
         }
 

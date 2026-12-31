@@ -120,8 +120,17 @@ Pitch, strength and echo are changed, and some weapons are mixed from two record
 | `headshot_goat` | beskhu | https://freesound.org/s/273911/ | RezAIT00/rezsfx |
 | `level_down`, `level_up`, `trap_gift` | frubu | https://freesound.org/s/161552/ | RezAIT00/rezsfx |
 | `radio` | SEF7 | https://freesound.org/s/701326/ | Warexpor/DarkwoodMP-YokWare |
+| `rain_heavy` | macdaddyno1 | https://freesound.org/s/382582/ | RezAIT00/rezsfx |
+| `rain_open` | timgormly | https://freesound.org/s/157433/ | RezAIT00/rezsfx |
+| `rain_roof` | edsward (now edschaefer) | https://freesound.org/s/397409/ | RezAIT00/rezsfx |
 | `round_attack`, `round_defend` | germanio | https://freesound.org/s/369912/ | RezAIT00/rezsfx |
 | `round_attack`, `round_defend` | johnthewizar | https://freesound.org/s/264787/ | RezAIT00/rezsfx |
+| `thunder_far_1` | dr19 | https://freesound.org/s/414064/ | RezAIT00/rezsfx |
+| `thunder_far_2` | Littlebrojay | https://freesound.org/s/195436/ | RezAIT00/rezsfx |
+| `thunder_far_3` | felix.blume | https://freesound.org/s/155147/ | RezAIT00/rezsfx |
+| `thunder_near_1`, `thunder_near_3` | Samulis | https://freesound.org/s/242013/ | RezAIT00/rezsfx |
+| `thunder_near_1`, `thunder_near_3` | sophoclesarvanitis | https://freesound.org/s/394070/ | RezAIT00/rezsfx |
+| `thunder_near_2` | supercell10 | https://freesound.org/s/336314/ | RezAIT00/rezsfx |
 | `zombie/groan_*`, `zombie/turn_*`, `zombie/swing_*` (with the own swing of the knife) | artisticdude | https://opengameart.org/content/zombies-sound-pack | RezAIT00/rezsfx |
 | `round_defend` | cabled_mess | https://freesound.org/s/369428/ | RezAIT00/rezsfx |
 | `scream_*` | GreatNate98 | https://freesound.org/s/353086/ | RezAIT00/rezsfx |

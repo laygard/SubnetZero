@@ -12,6 +12,23 @@ namespace SubnetZero.Tests;
 /// <summary>The animals of the base game: they stay where they belong, flee from shots and are in nobody's way.</summary>
 internal static class ChickenTests
 {
+    /// <summary>A place counts as free as soon as a player finds any hold there, but a hen is small and would stand in the air beside the edge.</summary>
+    [Test]
+    public static void EveryPlaceForChickensHasGroundBelowTheMiddle()
+    {
+        using TestMatch match = Start();
+        GameMap map = TestMatch.BaseContent.Maps["base:fischerdorf"];
+        IReadOnlyList<Vector3> places = ((IScriptWorld)match.Server).FindPlaces(2000, 0, "chickens");
+        Check.That(places.Count is > 400 and < 2000, $"{places.Count} places");
+        // They also walk from one to the next.
+        foreach (Vector3 place in places.SelectMany(place => new[] { place, place + new Vector3(0.24f, 0, 0), place - new Vector3(0.24f, 0, 0), place + new Vector3(0, 0, 0.24f), place - new Vector3(0, 0, 0.24f) }))
+        {
+            Check.That(!map.IsFree(new Aabb(place - new Vector3(0.05f, 0.5f, 0.05f), place + new Vector3(0.05f, 0, 0.05f))), $"no ground at {place}");
+        }
+
+        Console.WriteLine($"        {places.Count} places");
+    }
+
     [Test]
     public static void ChickensStayInTheirZoneOnFreeGround()
     {

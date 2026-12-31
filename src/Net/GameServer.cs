@@ -73,7 +73,7 @@ public sealed partial class GameServer : IDisposable
         m_HistoryTicks = (int)MathF.Ceiling(Settings.MaxRewindSeconds * Settings.TickRate) + 2;
         m_ScriptSettings = [];
         ApplyRules();
-        ThrowTimeOfDay();
+        ThrowSky();
         PrepareGrid();
         m_Decor = new DecorField(m_Map, content.Decor);
         m_Breaches = new BreachField(m_Map);
@@ -135,6 +135,7 @@ public sealed partial class GameServer : IDisposable
         UpdateEffects();
         UpdateWater();
         m_Decor.Float(WaterLevel, Tick * (double)m_TickSeconds, m_Mode.StillDecor);
+        m_Decor.Move(DecorSeconds, m_Map);
         ThinkBots();
         WatchTeams();
         foreach (Session session in m_Sessions.Values)
@@ -1137,6 +1138,9 @@ public sealed partial class GameServer : IDisposable
         public System.Numerics.Vector3? SpawnNear;
         public BotBrain? Brain;
         public int BotNumber;
+
+        /// <summary>What a script wants instead of the setting of the host.</summary>
+        public int? WantedSkill;
         public uint ThinkingLife;
         public double BlindUntil;
         public uint BurnEndTick;
@@ -1319,6 +1323,8 @@ public sealed partial class GameServer : IDisposable
                 WantedGoal = position is System.Numerics.Vector3 place ? new BotGoal(server.m_Grid!.NearestPlace(place) ?? place, radius, use, hold, hurry) : null;
             }
         }
+
+        public void SetSkill(int? level) => WantedSkill = level;
 
         public void Detour(System.Numerics.Vector3 position, double seconds) => server.Detour(this, position, seconds);
 

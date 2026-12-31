@@ -402,6 +402,11 @@ public sealed partial class Hud : Control
             return Loca.Text("result.draw");
         }
 
+        if (client.Mode.BotSettings.Count > 0)
+        {
+            return Loca.Text(winner == 1 ? "result.together_won" : "result.together_lost");
+        }
+
         return client.Session.HasTeams && !client.Mode.PlayerWins
             ? Loca.Text(winner == 1 ? "result.blue" : "result.red")
             : Loca.Text("result.player", client.Roster.FirstOrDefault(entry => entry.PlayerId == winner).Name ?? "?");

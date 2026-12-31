@@ -164,7 +164,7 @@ def window(face, a, y, width=0.85, height=1.15, tint=BLUE, near=True, state=None
             face.box(p, q, r, t, 0.01, 0.04, PAINT, tint, 0)
         if random.random() < 0.4:
             edge = random.choice((-1, 1)) * half
-            face.flat(a + edge, y + 0.05, a + edge * random.uniform(0.1, 0.5), y + height, 0.0145, "cloth", (206, 196, 176))
+            face.curtain(a + edge, y + 0.05, a + edge * random.uniform(0.1, 0.5), y + height, 0.0145, (206, 196, 176))
         elif random.random() < 0.25:
             face.decal("shatter", a, y + height * 0.4, width * 0.8, height * 0.6, out=0.0155, sheet="scars")
     if state == "barred":

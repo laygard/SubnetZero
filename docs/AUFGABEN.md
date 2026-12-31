@@ -72,12 +72,15 @@ Stand der Liste des Besitzers. **Ursache** ist im Code geprüft.
 | Nachladen etwas kürzer und einstellbar | Gebaut: Regel „Nachladezeit“, normal 90 % | Regeln |
 | Explosionsradius der Granaten einstellbar | Gebaut: Regel „Explosionsradius“, normal 100 % | Regeln |
 | Nacht für jede Map | Gebaut: Regel „Tageszeit“ und Voreinstellung | Regeln |
+| Regen und Gewitter für jede Map | Gebaut: Regel „Wetter“ und Voreinstellung | Regeln |
 | King of the Hill, fest und wandernd | Gebaut | Regeln |
 | Granatwerfer flacher und mit mehreren Granaten | Gebaut | Waffen |
 | Blut bis extrem | Gebaut | Grafik |
+| Gegenstände bekommen Schäden, fallen um, fliegen weg und zerbrechen in echte Teile | Gebaut, in Prop Hunt bleibt alles fest | Grafik |
 | Hülsen bleiben liegen | Gebaut, Dauer einstellbar | Grafik |
 | Capture the Flag | Gebaut | Regeln |
 | Infektion: Getroffene werden Zombies, der letzte Überlebende gewinnt | Gebaut, mit eigenen Figuren, Klauen und Klängen | Regeln |
+| Gemeinsam gegen Bots: eine Stellung halten, jede Welle wird härter | Gebaut | Regeln |
 | Power-ups und Flüche | Gebaut: Regel „Power-ups und Flüche“ und Voreinstellung | Regeln |
 | Verrückte Treffer: wenig Schaden, lustige Effekte | Gebaut: Regel und Voreinstellung | Regeln |
 | Kill-Cam und Schild | Gebaut | Regeln |

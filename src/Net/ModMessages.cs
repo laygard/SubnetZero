@@ -71,8 +71,9 @@ public sealed record ChatMessage(string Text) : ServerMessage;
 
 /// <param name="Banned">Numbers of weapons that nobody can get.</param>
 /// <param name="Night">Whether it is night. Everybody has to see the same.</param>
+/// <param name="Weather">Whether it rains, the same for everybody as well.</param>
 /// <param name="Shop">Whether weapons are bought. Only counts in modes that leave it to the host.</param>
-public sealed record RulesMessage(string MapId, int MaxHealth, MovementSettings Movement, IReadOnlyList<byte> Banned, bool Night, bool Shop, byte Grenades = 0) : ServerMessage
+public sealed record RulesMessage(string MapId, int MaxHealth, MovementSettings Movement, IReadOnlyList<byte> Banned, bool Night, Weather Weather, bool Shop, byte Grenades = 0) : ServerMessage
 {
     public MatchInfo? Match { get; init; }
 }
@@ -105,6 +106,22 @@ public sealed record DecorAddedMessage(ushort Type, Vector3 Position, float Yaw)
 /// <summary>What is missing without anything to see, for guests who come late and after changes by scripts.</summary>
 /// <param name="Gone">One bit for each piece.</param>
 public sealed record DecorStateMessage(byte[] Gone) : ServerMessage;
+
+/// <summary>One piece of the decoration gets another trace or looks more damaged than before.</summary>
+/// <param name="Damage">0 for new and 255 for ruined.</param>
+/// <param name="Hit">Null if only the damage has changed.</param>
+public sealed record DecorHurtMessage(ushort Index, byte Damage, DecorHit? Hit) : ServerMessage;
+
+/// <summary>One piece of the decoration falls, or lies somewhere else already. See <see cref="DecorPush"/>.</summary>
+public sealed record DecorPushedMessage(ushort Index, uint Tick, Vector3 Velocity, Vector3 Spin, Vector3 End, System.Numerics.Quaternion EndTurn, float Duration, bool Afloat) : ServerMessage
+{
+    public DecorPushedMessage(in DecorPush push, uint tick)
+        : this((ushort)push.Index, tick, push.Velocity, push.Spin, push.End, push.EndTurn, push.Duration, push.Afloat)
+    {
+    }
+
+    public DecorPush Push(int tickRate) => new(Index, Tick / (double)tickRate, Velocity, Spin, End, EndTurn, Duration, Afloat);
+}
 
 /// <summary>A wall gets cracks or falls.</summary>
 /// <param name="Direction">Where the parts fly.</param>
@@ -219,7 +236,7 @@ internal static class ModMessageFormat
                 break;
             case RulesMessage rules:
                 MessageFormat.Write(writer.Byte(18).Text(rules.MapId).Int(rules.MaxHealth), rules.Movement);
-                writer.Byte((byte)rules.Banned.Count).Bytes(rules.Banned.ToArray()).Bool(rules.Night).Bool(rules.Shop).Byte(rules.Grenades);
+                writer.Byte((byte)rules.Banned.Count).Bytes(rules.Banned.ToArray()).Bool(rules.Night).Byte((byte)rules.Weather).Bool(rules.Shop).Byte(rules.Grenades);
                 rules.Match?.Write(writer, ReliableStream.MaxMessageSize);
                 break;
             case DisguiseMessage disguise:
@@ -242,6 +259,26 @@ internal static class ModMessageFormat
                 break;
             case DecorStateMessage state:
                 writer.Byte(25).Byte((byte)state.Gone.Length).Bytes(state.Gone);
+                break;
+            case DecorHurtMessage hurt:
+                writer.Byte(66).UShort(hurt.Index).Byte(hurt.Damage).Byte(hurt.Hit is DecorHit one ? (byte)(one.Kind + 1) : (byte)0);
+                if (hurt.Hit is DecorHit trace)
+                {
+                    writer.Short(Small(trace.At.X * DecorHit.UnitsPerMeter)).Short(Small(trace.At.Y * DecorHit.UnitsPerMeter)).Short(Small(trace.At.Z * DecorHit.UnitsPerMeter));
+                    writer.Bytes(PackDirection(trace.Way)).Byte((byte)Math.Clamp(trace.Strength * byte.MaxValue, 0, byte.MaxValue));
+                }
+
+                break;
+            case DecorPushedMessage pushed:
+                writer.Byte(67).UShort(pushed.Index).UInt(pushed.Tick).Vector(pushed.End);
+                writer.Short(Turn(pushed.EndTurn.X)).Short(Turn(pushed.EndTurn.Y)).Short(Turn(pushed.EndTurn.Z)).Short(Turn(pushed.EndTurn.W));
+                writer.UShort((ushort)Math.Clamp(MathF.Round(pushed.Duration * DecorPush.DurationUnits), 0, ushort.MaxValue)).Bool(pushed.Afloat);
+                if (pushed.Duration > 0)
+                {
+                    writer.Short(Small(pushed.Velocity.X * DecorPush.SpeedUnits)).Short(Small(pushed.Velocity.Y * DecorPush.SpeedUnits)).Short(Small(pushed.Velocity.Z * DecorPush.SpeedUnits));
+                    writer.Short(Small(pushed.Spin.X * DecorPush.SpeedUnits)).Short(Small(pushed.Spin.Y * DecorPush.SpeedUnits)).Short(Small(pushed.Spin.Z * DecorPush.SpeedUnits));
+                }
+
                 break;
             case BreachMessage breach:
                 writer.Byte(60).Byte(breach.Index).Byte(breach.Stage).Bytes(PackDirection(breach.Direction));
@@ -357,7 +394,7 @@ internal static class ModMessageFormat
                 message = new ChatMessage(TextRules.Clean(reader.Text(), MaxText));
                 break;
             case 18:
-                message = new RulesMessage(reader.Text(), reader.Int(), MessageFormat.ReadMovement(ref reader), reader.Bytes(reader.Byte()), reader.Bool(), reader.Bool(), reader.Byte()) { Match = MatchInfo.Read(ref reader) };
+                message = new RulesMessage(reader.Text(), reader.Int(), MessageFormat.ReadMovement(ref reader), reader.Bytes(reader.Byte()), reader.Bool(), (Weather)Math.Min(reader.Byte(), (byte)Weather.Storm), reader.Bool(), reader.Byte()) { Match = MatchInfo.Read(ref reader) };
                 break;
             case 19:
                 message = new DisguiseMessage(reader.UShort(), reader.Text(), reader.Vector(), Math.Clamp(reader.Float(), ModApi.FormDescription.MinScale, ModApi.FormDescription.MaxScale));
@@ -379,6 +416,17 @@ internal static class ModMessageFormat
                 break;
             case 25:
                 message = new DecorStateMessage(reader.Bytes(reader.Byte()));
+                break;
+            case 66:
+                (ushort hurtIndex, byte hurtDamage, byte kind) = (reader.UShort(), reader.Byte(), reader.Byte());
+                message = new DecorHurtMessage(hurtIndex, hurtDamage, kind == 0 ? null : new DecorHit((DecorHitKind)Math.Min(kind - 1, (int)DecorHitKind.Blast), ReadSmall(ref reader, DecorHit.UnitsPerMeter), UnpackDirection(reader.Bytes(3)), reader.Byte() / (float)byte.MaxValue));
+                break;
+            case 67:
+                (ushort pushedIndex, uint tick, Vector3 end) = (reader.UShort(), reader.UInt(), reader.Vector());
+                var turn = new System.Numerics.Quaternion(reader.Short() / DecorPush.TurnUnits, reader.Short() / DecorPush.TurnUnits, reader.Short() / DecorPush.TurnUnits, reader.Short() / DecorPush.TurnUnits);
+                (float duration, bool afloat) = (reader.UShort() / DecorPush.DurationUnits, reader.Bool());
+                turn = turn.LengthSquared() > 0.5f ? System.Numerics.Quaternion.Normalize(turn) : System.Numerics.Quaternion.Identity;
+                message = new DecorPushedMessage(pushedIndex, tick, duration > 0 ? ReadSmall(ref reader, DecorPush.SpeedUnits) : default, duration > 0 ? ReadSmall(ref reader, DecorPush.SpeedUnits) : default, end, turn, duration, afloat);
                 break;
             case 60:
                 message = new BreachMessage(reader.Byte(), reader.Byte(), UnpackDirection(reader.Bytes(3)));
@@ -441,6 +489,12 @@ internal static class ModMessageFormat
     private static byte PackShare(float value) => (byte)Math.Clamp((int)MathF.Round((value + 1) * 127.5f), 0, 255);
 
     private static float UnpackShare(byte value) => (value / 127.5f) - 1;
+
+    private static short Turn(float share) => (short)Math.Clamp(MathF.Round(share * DecorPush.TurnUnits), -short.MaxValue, short.MaxValue);
+
+    private static short Small(float value) => (short)Math.Clamp(MathF.Round(value), -short.MaxValue, short.MaxValue);
+
+    private static Vector3 ReadSmall(ref PacketReader reader, float units) => new Vector3(reader.Short(), reader.Short(), reader.Short()) / units;
 
     private static byte[] PackDirection(Vector3 direction) => [Pack(direction.X), Pack(direction.Y), Pack(direction.Z)];
 

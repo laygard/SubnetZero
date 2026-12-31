@@ -5,5 +5,7 @@
   "size": [0.6, 0.9, 0.6],
   "health": 110,
   "material": "metal",
-  "color": "#23405f"
+  "color": "#23405f",
+  "kilos": 20,
+  "round": "y"
 }

@@ -1,0 +1,94 @@
+using System.Collections.Generic;
+using Godot;
+using SubnetZero.Core;
+
+namespace SubnetZero.Game;
+
+/// <summary>Rain and storm: closed clouds, wet ground, drops, lightning. The same for everybody, only the number of drops is a matter of quality.</summary>
+public sealed partial class WorldView
+{
+    private const float FlashSun = 1.5f;
+    private const float FlashShade = 0.8f;
+
+    private static readonly Color m_FlashColor = new(0.8f, 0.87f, 1);
+
+    private readonly RainView m_RainView = new();
+    private readonly RainSounds m_RainSounds = new();
+    private Weather m_Weather;
+    private RainCover? m_Cover;
+
+    /// <summary>What the lightning adds to, see <see cref="KeepCalmLight"/>.</summary>
+    private (float Sun, Color SunColor, float Shade) m_CalmLight;
+    private float m_FlashLight;
+
+    /// <summary>Files for automatic tests and for loading ahead.</summary>
+    public static IEnumerable<string> RainFiles => RainSounds.Files;
+
+    /// <summary>Time of the server, see <see cref="Net.GameClient.WorldSeconds"/>.</summary>
+    public double WorldSeconds { get; set; }
+
+    /// <summary>The light of the map as the weather makes it.</summary>
+    private MapLight LightOfNow => RainLight.Of(m_GameMap?.Light ?? new MapLight(), m_Weather);
+
+    /// <summary>Can change at any time. Nothing happens if it is already like that.</summary>
+    public void SetWeather(Weather weather)
+    {
+        if (m_Weather == weather)
+        {
+            return;
+        }
+
+        m_Weather = weather;
+        Rain.Set(weather);
+        if (m_GameMap is not null)
+        {
+            SetLight();
+        }
+
+        ShowRain();
+    }
+
+    private void UseCover(RainCover cover)
+    {
+        m_Cover = cover;
+        Rain.SetCover(cover);
+    }
+
+    /// <summary>Drops have no color, they carry the light of the sky.</summary>
+    private void ShowRain() => m_RainView.Show(m_Weather, m_IsNight ? new Color(0.13f, 0.16f, 0.22f) : m_Weather == Weather.Storm ? new Color(0.5f, 0.54f, 0.58f) : new Color(0.62f, 0.66f, 0.69f));
+
+    /// <summary>After everything that sets the light of the map.</summary>
+    private void KeepCalmLight()
+    {
+        m_CalmLight = (m_Sun.LightEnergy, m_Sun.LightColor, m_Environment!.AmbientLightEnergy);
+        m_FlashLight = 0;
+    }
+
+    private void UpdateRain(float delta)
+    {
+        if (m_Assets is not null)
+        {
+            m_RainSounds.Update(m_Assets, m_Cover, m_Weather, Eye, WorldSeconds, Settings.RainVolume, delta);
+        }
+
+        if (m_Environment is null || (m_Weather != Weather.Storm && m_FlashLight == 0))
+        {
+            return;
+        }
+
+        Lightning flash = StormPlan.Around(WorldSeconds);
+        float light = m_Weather == Weather.Storm ? flash.At(WorldSeconds, calm: m_Graphics[GraphicsParts.Lightning] == 0) : 0;
+        light = light < 0.004f ? 0 : light;
+        if (light == m_FlashLight)
+        {
+            return;
+        }
+
+        m_FlashLight = light;
+        Rain.Flash(flash, light);
+        // The sun or the moon lends its shadows, so no room gets light through its walls.
+        m_Sun.LightEnergy = m_CalmLight.Sun + (light * FlashSun);
+        m_Sun.LightColor = m_CalmLight.SunColor.Lerp(m_FlashColor, Mathf.Min(1, light * 1.5f));
+        m_Environment.AmbientLightEnergy = m_CalmLight.Shade + (light * FlashShade);
+    }
+}

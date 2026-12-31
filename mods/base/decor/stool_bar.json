@@ -4,5 +4,6 @@
   "model": "assets/props/stool_bar.glb",
   "size": [0.301, 0.75, 0.303],
   "health": 50,
-  "material": "metal"
+  "material": "metal",
+  "kilos": 6
 }

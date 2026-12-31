@@ -2,6 +2,14 @@
 
 Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 
+## Phase 19: Version 0.17.0
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Gemeinsam gegen Bots: Zahl der Bots | Bestimmt der Modus („Höchstens gleichzeitig“ und „Bots auf eurer Seite“), nicht das Bot-Menü. Der Host wählt nur, wie gut sie spielen | Die Größe der Welle folgt aus der Zahl der Spieler. Zwei Stellen für dieselbe Zahl würden sich widersprechen. |
+| Gemeinsam gegen Bots: Härte | Je Welle 20 % mehr Gegner, dazu mehr Leben, mehr Schaden, bessere Waffen und besseres Können. In den ersten Wellen eine Stufe unter der Wahl des Hosts, am Ende bei einigen eine darüber | Ausprobiert mit Bots auf beiden Seiten auf allen Maps: Mittlere Bots schaffen von selbst zwei bis drei Wellen. |
+| Gemeinsam gegen Bots: Tod | Nach 15 s zurück, solange jemand steht. Verlorene Wellen kommen noch einmal, dreimal insgesamt | Zu zweit soll niemand lange zuschauen, und ein Fehler beendet nicht den Abend. |
+
 ## Phase 18: Version 0.16.0
 
 | Thema | Entscheidung | Grund |

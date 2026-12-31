@@ -6,5 +6,7 @@
   "health": 30,
   "material": "metal",
   "color": "#8f2a22",
-  "explosive": { "radius": 3.5, "damage": 45 }
+  "explosive": { "radius": 3.5, "damage": 45 },
+  "kilos": 14,
+  "round": "y"
 }

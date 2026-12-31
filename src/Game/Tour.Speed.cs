@@ -9,18 +9,25 @@ namespace SubnetZero.Game;
 
 /// <summary>
 /// Measures what every graphics setting costs. "--map base:freibad" chooses the place, "--views 2" how many views of it or "--views fence,road" which ones, "--parts"
-/// also takes each setting by itself, "--only high" measures only that level, and "--lamp-shadows 0" goes without the shadows of lamps in rooms. Only useful with a real graphics card.
+/// also takes each setting by itself, "--only high" measures only that level, and "--lamp-shadows 0" goes without the shadows of lamps in rooms.
+/// "--weather 0,1,2,0" measures everything dry, in the rain, in a storm and dry once more. Only useful with a real graphics card.
 /// </summary>
 internal sealed partial class Tour
 {
     private const double SettleSeconds = 0.8;
     private const double MeasureSeconds = 0.8;
+    private const double WeatherMeasureSeconds = 4;
 
     private void PlanSpeed(Action<string> screenshot)
     {
         string map = (AutoTest.Argument("--map") ?? "base:arena").Split(':')[^1];
         string wanted = AutoTest.Argument("--views") ?? "3";
-        (string Name, Godot.Vector3 From, Godot.Vector3 To)[] views = int.TryParse(wanted, CultureInfo.InvariantCulture, out int most) ? [.. MapViews[map].Take(most)] : [.. MapViews[map].Where(view => wanted.Split(',').Contains(view.Name))];
+        IEnumerable<(string Name, double? Clock, Godot.Vector3 From, Godot.Vector3 To)> all = MapViews[map].Select(view => (view.Name, (double?)null, view.From, view.To));
+        (string Name, double? Clock, Godot.Vector3 From, Godot.Vector3 To)[] views = int.TryParse(wanted, CultureInfo.InvariantCulture, out int most) ? [.. all.Take(most)]
+            : [.. all.Concat(WaterViews.GetValueOrDefault(map, []).Select(view => (view.Name, (double?)view.Clock, view.From, view.To))).Where(view => wanted.Split(',').Contains(view.Name))];
+        Weather[] weathers = [.. (AutoTest.Argument("--weather") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(number => (Weather)int.Parse(number, CultureInfo.InvariantCulture))];
+        // Between two flashes of lightning it is as bright as in the rain, a storm takes longer to be measured.
+        double measured = weathers.Length > 0 ? WeatherMeasureSeconds : MeasureSeconds;
         List<(string Name, GraphicsChoice Graphics)> choices = SpeedChoices(AutoTest.Switch("--parts"));
         if (AutoTest.Argument("--only") is string only)
         {
@@ -52,35 +59,58 @@ internal sealed partial class Tour
             Godot.RenderingServer.ViewportSetMeasureRenderTime(viewport, true);
             Godot.GD.Print($"SPEED {map}, {main.GetViewport().GetVisibleRect().Size} on {Godot.DisplayServer.WindowGetSize()}, {Godot.RenderingServer.GetVideoAdapterName()}");
         }));
-        foreach ((string name, GraphicsChoice graphics) in choices)
+        void Measure(string title)
         {
-            List<string> results = [];
-            foreach ((string view, Godot.Vector3 from, Godot.Vector3 to) in views)
+            foreach ((string name, GraphicsChoice graphics) in choices)
             {
-                m_Steps.Enqueue((SettleSeconds, () =>
+                List<string> results = [];
+                foreach ((string view, double? clock, Godot.Vector3 from, Godot.Vector3 to) in views)
                 {
-                    main.Session!.SetGraphics(graphics);
-                    main.GetViewport().GetCamera3D().LookAtFromPosition(from, to, Godot.Vector3.Up);
-                }));
-                m_Steps.Enqueue((MeasureSeconds, () =>
-                {
-                    times.Clear();
-                    cardTimes.Clear();
-                    shadows.Clear();
-                    last = Stopwatch.GetTimestamp();
-                    main.GetTree().ProcessFrame += Note;
-                }));
-                m_Steps.Enqueue((0.2, () =>
-                {
-                    main.GetTree().ProcessFrame -= Note;
-                    results.Add(times.Count == 0 ? $"{view}: nothing" : string.Create(CultureInfo.InvariantCulture, $"{view}: {1000 / times.Average():0} fps, card {cardTimes.Average():0.00} ms, slowest {times.Max():0.0} ms, shadows {shadows.Average():0.00} to {shadows.Max():0.00} M triangles"));
-                    screenshot($"{name}-{view}");
-                }));
-            }
+                    m_Steps.Enqueue((SettleSeconds, () =>
+                    {
+                        m_WaterClock = clock;
+                        main.Session!.SetGraphics(graphics);
+                        main.GetViewport().GetCamera3D().LookAtFromPosition(from, to, Godot.Vector3.Up);
+                    }));
+                    m_Steps.Enqueue((measured, () =>
+                    {
+                        times.Clear();
+                        cardTimes.Clear();
+                        shadows.Clear();
+                        last = Stopwatch.GetTimestamp();
+                        main.GetTree().ProcessFrame += Note;
+                    }));
+                    m_Steps.Enqueue((0.2, () =>
+                    {
+                        main.GetTree().ProcessFrame -= Note;
+                        results.Add(times.Count == 0 ? $"{view}: nothing" : string.Create(CultureInfo.InvariantCulture, $"{view}: {1000 / times.Average():0} fps, card {cardTimes.Average():0.00} ms, slowest {times.Max():0.0} ms, shadows {shadows.Average():0.00} to {shadows.Max():0.00} M triangles"));
+                        screenshot($"{title}{name}-{view}");
+                    }));
+                }
 
-            m_Steps.Enqueue((0, () => Godot.GD.Print($"SPEED {name} | {string.Join(" | ", results)}")));
+                m_Steps.Enqueue((0, () => Godot.GD.Print($"SPEED {title}{name} | {string.Join(" | ", results)}")));
+            }
+        }
+
+        if (weathers.Length == 0)
+        {
+            Measure("");
+        }
+
+        for (int i = 0; i < weathers.Length; i++)
+        {
+            Weather weather = weathers[i];
+            m_Steps.Enqueue((3, () => ChooseWeather(weather)));
+            Measure($"{i + 1}-{weather.ToString().ToLowerInvariant()}-");
         }
     }
+
+    private void ChooseWeather(Weather weather) => main.Session!.Host!.Ask(server =>
+    {
+        server.ChangeSettings(server.Settings with { Weather = WeatherChoice.Dry + (int)weather });
+        server.ApplySettings();
+        return true;
+    });
 
     private static List<(string Name, GraphicsChoice Graphics)> SpeedChoices(bool parts)
     {
@@ -95,6 +125,9 @@ internal sealed partial class Tour
                 choices.Add(($"high-fsr{upscaling}-{GraphicsParts.ScaleOf(scale) * 100:0}", new GraphicsChoice(2).With(GraphicsParts.Upscaling, upscaling).With(GraphicsParts.Scale, scale)));
             }
         }
+
+        // As many players have it
+        choices.Add(("ultra-fsr2-67", new GraphicsChoice(3).With(GraphicsParts.Upscaling, 2).With(GraphicsParts.Scale, 2)));
 
         // What the wires of fences need below FSR 2
         choices.AddRange(((int[])[1, 2]).Select(wires => ($"high-fsr2-100-wires-{wires}", new GraphicsChoice(2).With(GraphicsParts.Wires, wires))));

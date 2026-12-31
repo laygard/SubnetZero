@@ -17,6 +17,8 @@ public sealed partial class MarkLayer : MultiMeshInstance3D
 
     private readonly double m_Seconds;
     private readonly double m_GrowSeconds;
+    private readonly bool m_HasGrain;
+    private readonly float m_Spacing;
     /// <summary>
     /// What is painted on a solid thing comes before everything else that is transparent. The engine sorts by the middle of
     /// each part, and a stripe on the ground of a lake would often be drawn on top of the water.
@@ -24,7 +26,7 @@ public sealed partial class MarkLayer : MultiMeshInstance3D
     public const int PaintedOrder = -2;
 
     /// <summary>Bullet holes and stains lie on top of what is painted.</summary>
-    private const int MarkOrder = -1;
+    internal const int MarkOrder = -1;
 
     private readonly Mark[] m_Marks;
     private double m_Now;
@@ -35,22 +37,41 @@ public sealed partial class MarkLayer : MultiMeshInstance3D
     /// <param name="isOnGlass">Glass is transparent itself and must not cover its own marks.</param>
     /// <param name="stain">Only turns what is below darker, without a surface of its own.</param>
     public MarkLayer(Texture2D picture, int capacity, double seconds, float roughness = 1, double growSeconds = 0, Texture2D? normal = null, bool isOnGlass = false, bool stain = false)
+        : this(stain && WorldSurface.IsPossible ? PaintedSurface.CreateStain(picture) : new StandardMaterial3D
+            {
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                RenderPriority = isOnGlass ? 0 : MarkOrder,
+                VertexColorUseAsAlbedo = true,
+                AlbedoTexture = picture,
+                Roughness = roughness,
+                NormalEnabled = normal is not null,
+                NormalTexture = normal,
+                NormalScale = 1.6f,
+                TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
+            }, capacity, seconds, growSeconds)
+    {
+    }
+
+    /// <summary>Holes and broken places that take the color and the light of what they are in.</summary>
+    /// <param name="hasGrain">On walls the picture lies as it is, such as torn fibers. All others are turned by chance.</param>
+    /// <param name="spacing">Share of its size. A new mark replaces those that are closer, because each one would make the wall brighter and darker once more.</param>
+    public MarkLayer(HolePicture picture, int capacity, double seconds, bool hasGrain = false, float spacing = 0)
+        : this(HoleSurface.Create(picture.Surface, picture.Cells), capacity, seconds, 0)
+    {
+        m_HasGrain = hasGrain;
+        m_Spacing = spacing;
+        if (picture.Bare is not null)
+        {
+            // The same marks once more
+            AddChild(new MultiMeshInstance3D { Multimesh = Multimesh, MaterialOverride = HoleSurface.CreateBare(picture.Surface, picture.Bare, picture.Cells), CastShadow = ShadowCastingSetting.Off, GIMode = GIModeEnum.Disabled, CustomAabb = CustomAabb });
+        }
+    }
+
+    private MarkLayer(Material material, int capacity, double seconds, double growSeconds)
     {
         m_Seconds = seconds;
         m_GrowSeconds = growSeconds;
         m_Marks = new Mark[capacity];
-        Material material = stain && WorldSurface.IsPossible ? PaintedSurface.CreateStain(picture) : new StandardMaterial3D
-        {
-            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-            RenderPriority = isOnGlass ? 0 : MarkOrder,
-            VertexColorUseAsAlbedo = true,
-            AlbedoTexture = picture,
-            Roughness = roughness,
-            NormalEnabled = normal is not null,
-            NormalTexture = normal,
-            NormalScale = 1.6f,
-            TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
-        };
         // The colors have to be switched on before the number is set.
         Multimesh = new MultiMesh
         {
@@ -89,11 +110,16 @@ public sealed partial class MarkLayer : MultiMeshInstance3D
     /// <param name="normal">Direction the surface faces.</param>
     public void Add(Vector3 position, Vector3 normal, float size, Color color)
     {
+        if (m_Spacing > 0)
+        {
+            RemoveAround(position, size * m_Spacing);
+        }
+
         int index = m_Next;
         m_Next = (m_Next + 1) % m_Marks.Length;
         // A quad looks along its positive Z axis.
         Basis basis = Basis.LookingAt(-normal, Mathf.Abs(normal.Y) > 0.9f ? Vector3.Right : Vector3.Up);
-        basis = new Basis(normal, GD.Randf() * Mathf.Tau) * basis;
+        basis = new Basis(normal, m_HasGrain ? ((GD.Randf() - 0.5f) * 0.12f) + (GD.Randi() % 2 * Mathf.Pi) : GD.Randf() * Mathf.Tau) * basis;
         m_Marks[index] = new Mark(new Transform3D(basis, position + (normal * (Lift + (index % Lifts * 0.0002f)))), size, color, m_Now, m_Now + LifeSeconds);
         Multimesh.VisibleInstanceCount = Math.Max(Multimesh.VisibleInstanceCount, index + 1);
         Show(index, m_GrowSeconds > 0 ? 0.25f : 1);
@@ -108,10 +134,26 @@ public sealed partial class MarkLayer : MultiMeshInstance3D
             Mark mark = m_Marks[i];
             if (mark.Size > 0 && place.Grow(mark.Size * 0.35f).HasPoint(mark.Place.Origin))
             {
-                m_Marks[i] = mark with { Size = 0, End = double.MinValue };
-                Multimesh.SetInstanceTransform(i, new Transform3D(Basis.FromScale(Vector3.One * 0.0001f), mark.Place.Origin));
+                Hide(i);
             }
         }
+    }
+
+    public void RemoveAround(Vector3 place, float distance)
+    {
+        for (int i = 0; i < Multimesh.VisibleInstanceCount; i++)
+        {
+            if (m_Marks[i].Size > 0 && m_Marks[i].Place.Origin.DistanceSquaredTo(place) < distance * distance)
+            {
+                Hide(i);
+            }
+        }
+    }
+
+    private void Hide(int index)
+    {
+        m_Marks[index] = m_Marks[index] with { Size = 0, End = double.MinValue };
+        Multimesh.SetInstanceTransform(index, new Transform3D(Basis.FromScale(Vector3.One * 0.0001f), m_Marks[index].Place.Origin));
     }
 
     public void Clear()

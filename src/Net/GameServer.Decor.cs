@@ -7,7 +7,7 @@ using SubnetZero.ModApi;
 
 namespace SubnetZero.Net;
 
-/// <summary>Loose decoration that breaks. The server alone decides when.</summary>
+/// <summary>Loose decoration that gets damaged, falls over and breaks. The server alone decides when.</summary>
 public sealed partial class GameServer
 {
     /// <summary>Share of the force a bullet keeps for the next piece. Players behind it get the full damage.</summary>
@@ -102,7 +102,8 @@ public sealed partial class GameServer
 
             if (!inFlight || distance > 0)
             {
-                DamageDecor(index, shooter, info.Id, force * info.DamageShareAt(distance), direction);
+                float points = force * info.DamageShareAt(distance);
+                DamageDecor(index, shooter, info.Id, points, direction, new Strike(info.Class == WeaponClass.Melee ? DecorHitKind.Blow : DecorHitKind.Bullet, from + (direction * distance), direction * (points * PushPerPoint), MathF.Min(1, points / 60)));
                 force *= ForceKeptPerPiece;
             }
         }
@@ -118,12 +119,14 @@ public sealed partial class GameServer
             float distance = way.Length();
             if (distance < radius && !m_Decor[i].Gone && m_Map.IsFreeLine(origin, way))
             {
-                DamageDecor(i, owner, weaponId, damage * MathF.Min(1, (1 - (distance / radius)) * 1.25f), distance < 0.05f ? Vector3.UnitY : way / distance);
+                float share = MathF.Min(1, (1 - (distance / radius)) * 1.25f);
+                Vector3 direction = distance < 0.05f ? Vector3.UnitY : way / distance;
+                DamageDecor(i, owner, weaponId, damage * share, direction, BlastOn(m_Decor[i], direction, share, damage));
             }
         }
     }
 
-    private void DamageDecor(int index, Session? attacker, string? weaponId, float points, Vector3 direction)
+    private void DamageDecor(int index, Session? attacker, string? weaponId, float points, Vector3 direction, Strike? strike = null)
     {
         if (!Exists(index))
         {
@@ -145,15 +148,44 @@ public sealed partial class GameServer
             points = (float)changed.Value;
         }
 
-        if (m_Decor.Hurt(index, points))
+        if (!DecorMoves || !IsLoose(index))
         {
-            BreakDecor(index, attacker, direction);
+            if (m_Decor.Hurt(index, points))
+            {
+                BreakDecor(index, attacker, direction);
+            }
+
+            return;
+        }
+
+        bool whole = m_Decor[index].Health > 0, over = m_Decor.Hurt(index, points);
+        if (over && !m_Decor[index].Type.StaysAsWreck)
+        {
+            BreakDecor(index, attacker, direction, alone: true);
+            return;
+        }
+
+        MarkDecor(index, strike);
+        if (strike is Strike hit)
+        {
+            PushDecor(index, hit);
+        }
+
+        if (over && whole && m_Scripts.HasHandlers("DecorBroken"))
+        {
+            m_Scripts.Raise("DecorBroken", ("player", attacker), ("id", index), ("type", m_Decor[index].Type.Id), ("position", m_Decor[index].Position));
         }
     }
 
-    private bool BreakDecor(int index, Session? attacker, Vector3 direction)
+    /// <param name="alone">What stands on it falls down instead of breaking with it.</param>
+    private bool BreakDecor(int index, Session? attacker, Vector3 direction, bool alone = false)
     {
-        List<(int Index, DecorPiece Piece)> broken = m_Decor.Take(index).ConvertAll(id => (id, m_Decor[id]));
+        if (alone)
+        {
+            DropLoad(index, Vector3.Zero);
+        }
+
+        List<(int Index, DecorPiece Piece)> broken = m_Decor.Take(index, alone).ConvertAll(id => (id, m_Decor[id]));
         foreach ((int id, DecorPiece piece) in broken)
         {
             SendToAll(new DecorBrokenMessage((ushort)id, direction));
@@ -193,6 +225,8 @@ public sealed partial class GameServer
             m_DecorChanged = false;
             SendToAll(new DecorStateMessage(m_Decor.DescribeGone()));
         }
+
+        MoveDecor();
     }
 
     /// <summary>The clients do the same when they hear that the field is cleared.</summary>
@@ -200,6 +234,9 @@ public sealed partial class GameServer
     {
         m_Decor.Reset();
         m_Blasts.Clear();
+        m_Pushes.Clear();
+        m_PushOrder.Clear();
+        m_Falls.Clear();
         m_DecorChanged = false;
     }
 
@@ -208,7 +245,7 @@ public sealed partial class GameServer
     {
         foreach (DecorPiece piece in m_Decor.Added)
         {
-            SendTo(session, new DecorAddedMessage((ushort)Content.Decor.ToList().IndexOf(piece.Type), piece.Position, piece.Yaw));
+            SendTo(session, new DecorAddedMessage((ushort)Content.Decor.ToList().IndexOf(piece.Type), piece.Home, piece.HomeYaw));
         }
 
         byte[] gone = m_Decor.DescribeGone();
@@ -216,6 +253,8 @@ public sealed partial class GameServer
         {
             SendTo(session, new DecorStateMessage(gone));
         }
+
+        SendWear(session);
     }
 
     private sealed record Blast(Vector3 Position, BlastInfo Info, Session? Owner, uint DueTick);

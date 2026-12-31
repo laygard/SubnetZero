@@ -1,11 +1,31 @@
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using SubnetZero.Core;
 
 namespace SubnetZero.Tests;
 
 public static class GraphicsTests
 {
+    /// <summary>Such texts are put in front of others. Without an end of the line both become one, and the shader is not drawn at all.</summary>
+    [Test]
+    public static void EveryDefineForAShaderEndsItsLine()
+    {
+        string game = Path.Combine(Path.GetDirectoryName(TestMatch.ModsFolder)!, "src", "Game");
+        int found = 0;
+        foreach (string file in Directory.GetFiles(game, "*.cs"))
+        {
+            foreach (Match text in Regex.Matches(File.ReadAllText(file), "\"[^\"\\r\\n]*#define[^\"\\r\\n]*\""))
+            {
+                found++;
+                Check.That(text.Value.EndsWith("\\n\"", System.StringComparison.Ordinal), $"{Path.GetFileName(file)}: {text.Value} needs \\n at the end");
+            }
+        }
+
+        Check.That(found > 5, $"only {found} found");
+    }
+
     [Test]
     public static void EveryPartHasALevelForEveryQuality()
     {

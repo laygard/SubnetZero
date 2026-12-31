@@ -4,5 +4,6 @@
   "model": "assets/props/tool_cart.glb",
   "size": [1.083, 0.82, 0.64],
   "health": 80,
-  "material": "metal"
+  "material": "metal",
+  "kilos": 35
 }

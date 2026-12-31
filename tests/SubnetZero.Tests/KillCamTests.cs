@@ -22,7 +22,8 @@ internal static class KillCamTests
         foreach (GameModeInfo mode in content.Modes.Values)
         {
             Check.That(!KillCamRules.WhilePlaying(mode, KillCamRules.Off) && !KillCamRules.AtTheEnd(mode, KillCamRules.Off), $"{mode.Id} off");
-            Check.That(KillCamRules.WhilePlaying(mode, KillCamRules.AsMode) == (mode.Respawn && mode.KillCam != KillCamUse.RoundEnd), $"{mode.Id}: only where everybody comes back at once");
+            // Where all play together against bots, nobody can tell an opponent what the picture shows.
+            Check.That(KillCamRules.WhilePlaying(mode, KillCamRules.AsMode) == ((mode.Respawn || mode.BotSettings.Count > 0) && mode.KillCam != KillCamUse.RoundEnd), $"{mode.Id}: only where everybody comes back at once");
         }
 
         Check.That(KillCamRules.WhilePlaying(content.Modes["base:tactical"], KillCamRules.Always), "the host may allow it for the tactical mode");

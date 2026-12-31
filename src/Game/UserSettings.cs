@@ -37,6 +37,9 @@ public sealed class UserSettings
     /// <summary>0 to 1, of everything.</summary>
     public float Volume { get; set; } = 0.8f;
 
+    /// <summary>0 to 1, of rain and thunder compared to everything else.</summary>
+    public float RainVolume { get; set; } = 0.8f;
+
     /// <summary>Degrees from top to bottom, without aiming.</summary>
     public float FieldOfView { get; set; } = 62;
 
@@ -291,6 +294,7 @@ public sealed class UserSettings
     private void LimitDisplay()
     {
         Volume = Limit(Volume, 0, 1, 0.8f);
+        RainVolume = Limit(RainVolume, 0, 1, 0.8f);
         FieldOfView = Limit(FieldOfView, 50, 85, 62);
         MaxFps = MaxFps <= 0 ? 0 : Math.Clamp(MaxFps, 30, 1000);
         HudScale = Limit(HudScale, 0.7f, 1.4f, 1);

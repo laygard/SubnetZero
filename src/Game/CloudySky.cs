@@ -15,6 +15,10 @@ public static class CloudySky
         uniform float energy = 1.0;
         uniform float night = 0.0;
         uniform float stars = 0.0;
+        // Brightness of the clouds, below 1 for those that rain
+        uniform float gloom = 1.0;
+        // Lightning: direction, brightness, and its shape. 1 more means that one sees the bolt itself.
+        global uniform vec4 storm;
 
         // With whole numbers on purpose. The usual one with fract() multiplies rounding errors by thousands, and a graphics
         // card may round differently for each corner of a cell. Clouds then break off at straight lines.
@@ -63,6 +67,29 @@ public static class CloudySky
             return step(0.86, chance) * smoothstep(size, 0.0, away) * (0.25 + 0.75 * pow(random(cell, 5u), 3.0));
         }
 
+        // A crooked line from the clouds to the ground with two branches
+        float bolt(vec3 way) {
+            float ahead = dot(way.xz, storm.xy);
+            if (ahead < 0.5 || way.y > 0.62 || way.y < -0.02) {
+                return 0.0;
+            }
+            float across = (way.x * -storm.y + way.z * storm.x) / ahead;
+            float height = way.y / ahead;
+            float shape = storm.w * 71.3;
+            float path = (noise(vec2(height * 7.0, shape)) - 0.5) * 0.22 + (noise(vec2(height * 29.0, shape + 3.0)) - 0.5) * 0.06 + (noise(vec2(height * 90.0, shape + 7.0)) - 0.5) * 0.018;
+            float light = 0.0016 / (abs(across - path) + 0.0009);
+            for (int i = 0; i < 2; i++) {
+                float from = 0.42 - float(i) * 0.17;
+                float below = from - height;
+                if (below > 0.0 && below < 0.2) {
+                    float side = (i == 0 ? 0.7 : -0.8) * below + (noise(vec2(height * 41.0, shape + 11.0 + float(i))) - 0.5) * 0.05 * min(1.0, below * 20.0);
+                    float start = (noise(vec2(from * 7.0, shape)) - 0.5) * 0.22 + (noise(vec2(from * 29.0, shape + 3.0)) - 0.5) * 0.06;
+                    light += 0.0007 / (abs(across - start - side) + 0.0009) * (1.0 - below * 5.0);
+                }
+            }
+            return max(0.0, light - 0.02) * 9.0 * smoothstep(0.62, 0.4, height);
+        }
+
         void sky() {
             float up = max(EYEDIR.y, 0.0);
             vec3 color = mix(horizon, zenith, pow(up, 0.5));
@@ -81,7 +108,10 @@ public static class CloudySky
                 float towards_sun = layers(place + to_sun.xz * 0.16);
                 float bright = clamp(0.62 + (thickness - towards_sun) * 2.2, 0.35, 1.0);
                 vec3 cloud = mix(vec3(0.5, 0.54, 0.6), vec3(1.0, 0.98, 0.94), bright) + sun_color * pow(near_sun, 24.0) * 0.25;
-                color = mix(color, cloud * mix(0.05, 1.0, day), clouds * 0.9);
+                color = mix(color, cloud * gloom * mix(0.05, 1.0, day), clouds * 0.9);
+                // The clouds glow from behind around the place where it flashes.
+                float at_flash = max(dot(normalize(EYEDIR.xz), storm.xy), 0.0);
+                color += vec3(0.72, 0.8, 1.0) * storm.z * (0.12 + 0.9 * pow(at_flash, 6.0) * exp(-EYEDIR.y * 2.2)) * (0.45 + 0.75 * bright);
             }
 
             color += sun_color * smoothstep(0.99985, 0.99995, near_sun) * 12.0 * (1.0 - clouds) * day;
@@ -93,6 +123,10 @@ public static class CloudySky
                 color = mix(color, sun_color * mix(1.5, 0.7, smoothstep(0.42, 0.6, spots)), moon * (1.0 - clouds * 0.8));
             }
 
+            if (storm.z > 0.0 && storm.w >= 1.0 && !AT_CUBEMAP_PASS) {
+                color += vec3(0.85, 0.9, 1.0) * bolt(EYEDIR) * storm.z;
+            }
+
             color = mix(color, mix(horizon * 0.75, ground * mix(0.05, 1.0, day), 0.6), 1.0 - smoothstep(-0.12, 0.0, EYEDIR.y));
             COLOR = color * energy;
         }
@@ -101,7 +135,8 @@ public static class CloudySky
     /// <param name="clouds">0 is a clear sky, 1 a closed one.</param>
     /// <param name="night">With a moon instead of the sun.</param>
     /// <param name="stars">0 for none and no moon either, 1 for a clear night.</param>
-    public static Sky Create(Color zenith, Color horizon, float clouds, bool night = false, float stars = 0)
+    /// <param name="gloom">Brightness of the clouds.</param>
+    public static Sky Create(Color zenith, Color horizon, float clouds, bool night = false, float stars = 0, float gloom = 1)
     {
         var material = new ShaderMaterial { Shader = new Shader { Code = Code } };
         material.SetShaderParameter("zenith", zenith);
@@ -109,6 +144,7 @@ public static class CloudySky
         material.SetShaderParameter("cover", clouds);
         material.SetShaderParameter("night", night ? 1f : 0f);
         material.SetShaderParameter("stars", stars);
+        material.SetShaderParameter("gloom", gloom);
         return new Sky { SkyMaterial = material, RadianceSize = Sky.RadianceSizeEnum.Size256, ProcessMode = Sky.ProcessModeEnum.Quality };
     }
 }

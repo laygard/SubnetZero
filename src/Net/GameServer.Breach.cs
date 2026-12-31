@@ -113,7 +113,7 @@ public sealed partial class GameServer
         {
             if (Exists(i) && IsLoose(i) && m_Decor[i].Type.Explosive is null && hit.Overlaps(new Aabb(m_Decor[i].Center, m_Decor[i].Center)))
             {
-                DamageDecor(i, attacker, null, points, direction);
+                DamageDecor(i, attacker, null, points, direction, new Strike(DecorHitKind.Blast, m_Decor[i].Center + new Vector3(0, 0.1f, 0), direction * m_Decor[i].Type.TumbleShape.Kilos * 2.5f, 0.4f));
             }
         }
     }

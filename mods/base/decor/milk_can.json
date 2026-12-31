@@ -4,5 +4,7 @@
   "model": "assets/props/milk_can.glb",
   "size": [0.315, 0.46, 0.313],
   "health": 40,
-  "material": "metal"
+  "material": "metal",
+  "kilos": 5,
+  "round": "y"
 }

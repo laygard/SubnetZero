@@ -322,10 +322,18 @@ Ziegel (`brick`) brechen entlang der Fugen: eine Reihe ist 7 cm hoch, ein Ziegel
 | `skyLight` | Wie stark der fotografierte Himmel die Map beleuchtet, ohne Angabe 1. Darunter werden die Schatten dunkler, der sichtbare Himmel bleibt gleich |
 | `hazeColor`, `haze` | Farbe und Stärke des Dunstes, 0 bis 5, ohne Angabe 1 |
 | `wet` | Nasse Stellen und Pfützen am Boden, 0 (Standard) ist trocken, 1 nach starkem Regen |
+| `weather` | Was ohne andere Vorgabe des Hosts vom Himmel kommt: `dry` (Standard), `rain` oder `storm` |
+| `hasWeather` | `false` für einen Ort ohne Himmel. Dort regnet es auch dann nicht, wenn der Host es will |
 | `lamps` | Bis zu 64 Lampen für Innenräume: `{ "position": [4, 2.6, 7], "color": "#ffe2b8", "energy": 1, "range": 7 }`. Sie leuchten durch Wände, `range` (1 bis 20) sollte also kurz dahinter enden |
 | `indoors` | `true` für eine Map, die fast ganz in einem Gebäude liegt. Dann gibt es auch bei hoher Grafik kein zurückgeworfenes Sonnenlicht, das drinnen nur dunkler macht, und alle sehen gleich viel |
 | `isNight` | `true` für eine Map, die von sich aus bei Nacht spielt |
 | `night` | Aussehen bei Nacht, siehe unten |
+
+**Regen und Gewitter:** Der Host wählt mit der Regel `weather`: 0 wie die Map, 1 trocken, 2 Regen, 3 Gewitter, 4 Zufall je Match. Jede Map funktioniert ohne eigene Angaben:
+
+- Wolken, graues Licht, Dunst und nasse Böden stellt das Spiel selbst ein, auch bei Nacht. Eigene Angaben zur Sonne gelten nur, wenn es trocken ist.
+- Unter allem, was Kollision hat oder im Modell steht, bleibt es trocken, auch unter Vordächern und Markisen. Pflanzen halten keinen Regen ab.
+- Wo Regen hinkommt, wird aus der obersten Fläche an jeder Stelle berechnet. Unter einem Dach mit einem offenen Stockwerk darüber regnet es also nicht hinein.
 
 **Nacht:** Der Host wählt mit der Regel `time_of_day`: 0 wie die Map, 1 Tag, 2 Nacht, 3 Zufall je Match. Jede Map funktioniert ohne eigene Angaben:
 
@@ -372,7 +380,7 @@ Der Ladebildschirm zeigt dasselbe Foto bildschirmfüllend. Schärfer wird er mit
 
 ## Zerstörbare Dekoration
 
-Lose Dinge wie Stühle, Kisten oder Flaschen gehen durch Schüsse, Nahkampf und Explosionen kaputt. Zu Beginn jeder Runde ist alles wieder da. In Prop Hunt sind sie die Gegenstände, zwischen denen man sich versteckt.
+Lose Dinge wie Stühle, Kisten oder Flaschen bekommen durch Schüsse, Nahkampf und Explosionen Löcher, Dellen und Risse, fallen um, fliegen weg und gehen kaputt. Zu Beginn jeder Runde ist alles wieder da. In Prop Hunt sind sie die Gegenstände, zwischen denen man sich versteckt.
 
 **Jede Art** ist eine Datei in `decor/`:
 
@@ -393,9 +401,12 @@ Lose Dinge wie Stühle, Kisten oder Flaschen gehen durch Schüsse, Nahkampf und 
 |---|---|
 | `size` | Breite, Höhe und Tiefe in Metern, je 0,02 bis 5 (mit `solids` bis 10). Zählt für Treffer. Der Ursprung des Modells liegt unten in der Mitte, vorne ist -Z |
 | `health` | So viel Schaden hält es aus (gleiche Skala wie bei Spielern), ohne Angabe 40 |
-| `material` | `wood`, `metal`, `glass`, `plastic`, `ceramic`, `cardboard` oder `plant`. Bestimmt Geräusch und Splitter |
+| `material` | `wood`, `metal`, `glass`, `plastic`, `ceramic`, `cardboard` oder `plant`. Bestimmt Geräusch, Schäden und Bruchstücke. Metall zerbricht nicht, sondern bleibt verbeult liegen, außer es explodiert |
 | `color` | Farbe der Splitter, freiwillig |
 | `floats` | Es schwimmt: Anteil der Höhe, der dabei unter Wasser liegt, 0 bis 1. Ohne Angabe geht es unter. Was mehr als 1,3-mal so hoch wie breit ist, legt sich im Wasser hin, mit `"floatsUpright": true` nicht |
+| `kilos` | Gewicht, 0,05 bis 2000. Leichtes fliegt weit, Schweres bewegt sich kaum. Ohne Angabe schätzt das Spiel es aus Größe und Material |
+| `round` | `"x"`, `"y"` oder `"z"`: Um diese Achse ist es rund und kann rollen, zum Beispiel `"y"` für ein stehendes Fass |
+| `fastened` | `true` für Dinge, die festgeschraubt sind. Sie fallen nicht um und verschwinden, wenn sie kaputt sind |
 | `explosive` | Nur für Dinge, die beim Zerbrechen explodieren, zum Beispiel Gasflaschen |
 
 **Auf der Map** stehen sie in der Liste `decor`:
@@ -407,10 +418,12 @@ Lose Dinge wie Stühle, Kisten oder Flaschen gehen durch Schüsse, Nahkampf und 
 ]
 ```
 
-- `position` ist die Mitte der Unterseite. Steht etwas genau auf einem anderen Teil (hier auf dem Tisch, 0,74 m hoch), geht es mit ihm kaputt.
+- `position` ist die Mitte der Unterseite. Steht etwas genau auf einem anderen Teil (hier auf dem Tisch, 0,74 m hoch), fällt es herunter, sobald das andere Teil umfällt oder zerbricht. Glas und Keramik zerspringen dabei.
 - `sink` (optional) zeichnet ein Teil um so viele Meter tiefer, falls die Unterlage niedriger aussieht als ihre Kollision, etwa eine Kiste mit vertieftem Deckel. `python tools/assets/settle.py <Map>` misst das nach und trägt es ein.
 - Dekoration hält **niemanden auf und auch keine Kugeln**. Wäre sie fest, würde Dagegenlaufen in Prop Hunt jeden Versteckten verraten. Deckung gehört in `boxes`.
-- Höchstens 1000 Teile je Map. Über das Netz geht nur, was kaputt ist, etwa 8 Byte je Teil.
+- Höchstens 1000 Teile je Map. Über das Netz geht nur, was beschädigt, umgeworfen oder kaputt ist.
+- Schäden und Bruchstücke entstehen von selbst aus dem Modell. Es braucht dafür nur ein normales Material mit eigenen Texturkoordinaten. Durchscheinende Flächen bleiben, wie sie sind.
+- In Modi mit `stillDecor` wie Prop Hunt bewegt sich nichts, und Schäden sind nicht zu sehen. Dort sind Dinge ganz oder kaputt.
 - `tools/assets/decor.py` stellt fertige Gruppen wie Schreibtische und Lagerecken an die Wände der eigenen Maps und prüft dabei, ob alles richtig steht. Bei Freibad, Karawanserei, Fischerdorf, Wadi, Borgo und Güterhof nimmt es die geprüften Plätze aus `tools/assets/decor_places`.
 
 ### Fahrzeuge und andere feste Dinge
@@ -446,7 +459,7 @@ Mit `solids` wird aus der Dekoration etwas Festes, zum Beispiel ein Auto: Es ste
 | Ereignis | Felder |
 |---|---|
 | `DecorDamage` | `player` (leer bei Explosionen ohne Verursacher), `id`, `type`, `position`, `damage`, `weapon` (leer bei Gasflaschen und Skripten). `event.damage = 10` ändert, `event.cancel = true` verhindert |
-| `DecorBroken` | `player` (oder leer), `id`, `type`, `position` |
+| `DecorBroken` | `player` (oder leer), `id`, `type`, `position`. Kommt auch einmal für Metall, das danach als Wrack liegen bleibt |
 
 | Funktion | Bedeutung |
 |---|---|
@@ -606,7 +619,7 @@ end)
 | `UsePressed`, `UseReleased` | `player` (Taste zum Benutzen, sonst `E`) |
 | `ZoneEntered`, `ZoneLeft` | `player`, `zone` |
 | `ActionPressed`, `ActionReleased` | `player`, `action` (vollständige Id wie `meine_mod:haken`, die auch `game.action` zurückgibt) |
-| `EntityTouched` | `entity`, `player` (leer bei Boden oder Wand) |
+| `EntityTouched` | `entity` (leer, wenn das Objekt einem anderen Mod gehört, ebenso bei `EntityAlarmed`), `player` (leer bei Boden oder Wand) |
 | `EntityAlarmed` | `entity`, `player` (leer, wenn niemand schuld war), `position` (nächster Punkt auf dem Weg der Kugel oder Mitte der Explosion), `distance`, `hit` (wahr, wenn die Kugel durch das Objekt ging oder es im Umkreis der Explosion liegt). Nur für Objekte mit `senses`. Dauerfeuer zählt höchstens viermal pro Sekunde, Treffer immer |
 | `Tick` | `time`. Läuft 64-mal pro Sekunde, meistens reicht `game.every` |
 
@@ -667,7 +680,7 @@ Objekte haben `id`, `position()`, `set_position(p)`, `velocity()`, `set_velocity
 
 ### match
 
-`match.phase(name, sekunden)`, `match.current_phase()`, `match.finish(sieger)`, `match.restart()`, `match.teams()`, `match.team_score(team)`, `match.add_team_score(team, punkte)`, `match.goal(zahl)` (Anzeige neben dem Punktestand), `match.attackers(team)` (dieses Team greift an, die Figuren folgen) und `match.setting(name)` mit `kill_limit`, `time_limit`, `respawn_time`, `max_health`, `friendly_fire` und allen Einstellungen des Modus.
+`match.phase(name, sekunden)`, `match.current_phase()`, `match.finish(sieger)`, `match.restart()`, `match.teams()`, `match.team_score(team)`, `match.add_team_score(team, punkte)`, `match.goal(zahl)` (Anzeige neben dem Punktestand), `match.attackers(team)` (dieses Team greift an, die Figuren folgen) und `match.setting(name)` mit `kill_limit`, `time_limit`, `respawn_time`, `max_health`, `friendly_fire`, `bot_skill` (was der Host gewählt hat: 0 leicht, 1 mittel, 2 schwer, 3 gemischt, 4 Hardcore, 5 Anfänger) und allen Einstellungen des Modus.
 
 - `match.teams()` ist 0 oder 2. Die Teams haben die Nummern 1 (Blau) und 2 (Rot).
 - `match.finish(sieger)` nimmt die Id eines Spielers, bei zwei Teams die Nummer des Teams, 0 heißt unentschieden.
@@ -680,6 +693,7 @@ Objekte haben `id`, `position()`, `set_position(p)`, `velocity()`, `set_velocity
 - **Ändern:** `set_team(t)`, `set_health(h)`, `hurt(schaden, angreifer)`, `respawn()`, `add_kills(n)`, `set_position(p)`, `set_velocity(v)`, `give(waffe)`
 - **Ausrüstung und Geld:** `money()`, `set_money(n)`, `armor()`, `set_armor(n)`, `helmet()`, `set_helmet(b)`, `has_item(id)`, `give_item(id)`, `take_item(id)`, `set_shop(offen)`, `refill()` (Munition auffüllen, bei freier Waffenwahl auch die Granaten vom Start), `reset_inventory()`
 - **Rolle:** `set_loadout({ "base:zombie_claws" })` gibt ab dem nächsten Leben genau diese Waffen, ohne Granaten und ohne eigene Wahl, `set_loadout(nil)` hebt es auf. `set_figure(id)` gibt eine andere Figur, `set_figure(nil)` die normale. Beides gilt, bis das Skript es ändert, auch über den Tod hinaus.
+- **Können eines Bots:** `set_skill(2)` lässt nur diesen Bot so gut spielen, mit den Zahlen von `bot_skill`. `set_skill(nil)` nimmt wieder, was der Host gewählt hat.
 - **Runden:** `set_frozen(b)`, `set_spawn_group(name)`, `set_spawn_near(position)` (startet auf Maps ohne diese Gruppe in der Nähe, `nil` überall), `relocate()` (neuer Startpunkt, Ausrüstung bleibt), `bench()` (setzt aus), `using()` (hält `E`)
 - **Bewegung:** `set_movement{ speed = 1.2, gravity = 0.5, jump = 1.5, air_jumps = 1 }`. Gilt bis zum nächsten Leben.
 - **Verkleiden:** `disguised()` sagt, ob jemand gerade anders aussieht. `disguise{ model = "assets/props/kiste.glb", size = { 0.9, 0.9, 0.9 } }`. Alle sehen das Modell statt der Figur, Treffer zählen nach der Größe, der Spieler selbst sieht sich von hinten. `disguise(nil)` beendet es, ein neuer Start auch. Der Ursprung des Modells liegt am Boden.
@@ -738,17 +752,18 @@ end)
 | `bots` | `false`, wenn Bots den Modus nicht spielen können. Der Host kann dann keine hinzufügen |
 | `teamChoice` | `false`, wenn bei zwei Teams das Skript die Spieler verteilt. Dann fragt das Spiel beim Beitreten nicht nach dem Team, niemand kann wechseln, und der Ausgleich der Teams ist aus |
 | `teamNames` | Zwei Textschlüssel für die Namen der Teams: `["infection.survivors", "infection.zombies"]`. Ohne Angabe heißen sie wie immer |
+| `botSettings` | Für Modi, in denen alle zusammen gegen Bots spielen: die Einstellungen, deren Summe die Zahl der Bots ist, wie `["waves_at_once", "waves_helpers"]`. Die Zahl des Hosts gilt dann nicht, im Menü wählt er nur, wie gut sie spielen. Gewinnt Team 1, heißt es am Ende „Geschafft!“ |
 | `playerWins` | `true`: Trotz zweier Teams gewinnt am Ende ein einzelner Spieler. `match.finish` bekommt seine `id` |
 | `character` | Alle tragen diese Figur, egal was sie gewählt haben |
 | `secret` | Niemand erfährt während des Matches, wer wen getroffen hat: keine Meldungen, keine Zahlen in der Spielerliste, und auch im Netzwerk wird nichts davon verschickt |
 | `killCam` | `"death"`: Wer stirbt, sieht den Tod aus der Sicht des Schützen. `"roundEnd"`: nur der letzte Abschuss für alle, wenn alles entschieden ist. `"off"`: nie. Ohne Angabe gilt `death` in Modi mit `respawn` und sonst `roundEnd`. Mit `secret` gibt es während der Runde nie eine Wiederholung, auch wenn der Host sie einschaltet |
 | `corpses` | `false`, wenn das Skript selbst Leichen hinlegt wie in TTT. Sonst bleiben Gefallene eine Weile liegen. Das ist nur Dekoration auf jedem Rechner für sich: Skripte sehen sie nicht, und sie halten niemanden auf. `game.clear_field()` räumt sie weg |
-| `stillDecor` | `true`, wenn nichts auf dem Wasser treiben darf, wie in Prop Hunt. Sachen in Becken liegen dann unbewegt an der Oberfläche |
+| `stillDecor` | `true`, wenn lose Dinge weder treiben noch umfallen noch Schäden zeigen dürfen, wie in Prop Hunt. Sachen in Becken liegen dann unbewegt an der Oberfläche |
 | `still` | `true`: Explosionen bringen nichts zum Schwingen, weder Lampen noch Planen. Für Modi mit verkleideten Spielern, denn Bewegung verriete, was echt ist |
 | `rules` | Allgemeine Regeln, die in diesem Modus einen anderen Standard haben: `{ "respawn_time": 5 }`. Der Host kann sie weiter ändern |
 | `settings` | Zahlen, die der Host ändern kann: `{ "id": "round_time", "nameKey": "…", "default": 105, "min": 15, "max": 3600 }`. Sie erscheinen von selbst im Menü „Alle Regeln“. Die wichtigsten bekommen `"main": true` und stehen dann schon auf der letzten Seite vor dem Start, ohne diese Angabe sind es die ersten vier. Die kurze Erklärung dazu steht in der Sprachdatei unter demselben Schlüssel mit `_help` am Ende. Ohne sie bleibt die Erklärung leer. Namen der allgemeinen Regeln wie `max_health` oder `speed` sind schon vergeben. Eine Einstellung mit der Id `shop` (0 oder 1) lässt den Host wählen: Bei 1 gibt es Geld und Laden, bei 0 freie Waffenwahl. `shop`, `freeWeapons` und `drops` richten sich dann danach. Ohne eigene Einstellungen zeigt das Menü „Kills bis zum Sieg“ und „Zeit in Minuten“ |
 
-Vorlage ist [`deathmatch.lua`](../mods/base/gamemodes/deathmatch.lua), ein Modus mit eigener Waffenreihenfolge ist [`gungame.lua`](../mods/base/gamemodes/gungame.lua), geheime Rollen, Leichen und Läden zeigt [`ttt.lua`](../mods/base/gamemodes/ttt.lua), Verkleidungen [`prop_hunt.lua`](../mods/base/gamemodes/prop_hunt.lua), markierte Stellen und Bots, die sie halten, [`king_of_the_hill.lua`](../mods/base/gamemodes/king_of_the_hill.lua), Rollen, die im Spiel wechseln, eigene Waffen und Figuren dafür [`infection.lua`](../mods/base/gamemodes/infection.lua), Dinge zum Tragen und Bots mit verschiedenen Aufgaben [`capture_the_flag.lua`](../mods/base/gamemodes/capture_the_flag.lua), ein ausführliches Beispiel mit Runden und Geld ist [`tactical.lua`](../mods/base/gamemodes/tactical.lua), ein kleiner eigener Modus liegt in [`example_mode`](../mods/examples/example_mode/gamemodes/hot_crate.lua).
+Vorlage ist [`deathmatch.lua`](../mods/base/gamemodes/deathmatch.lua), ein Modus mit eigener Waffenreihenfolge ist [`gungame.lua`](../mods/base/gamemodes/gungame.lua), geheime Rollen, Leichen und Läden zeigt [`ttt.lua`](../mods/base/gamemodes/ttt.lua), Verkleidungen [`prop_hunt.lua`](../mods/base/gamemodes/prop_hunt.lua), markierte Stellen und Bots, die sie halten, [`king_of_the_hill.lua`](../mods/base/gamemodes/king_of_the_hill.lua), Rollen, die im Spiel wechseln, eigene Waffen und Figuren dafür [`infection.lua`](../mods/base/gamemodes/infection.lua), Wellen von Bots, die immer stärker werden [`waves.lua`](../mods/base/gamemodes/waves.lua), Dinge zum Tragen und Bots mit verschiedenen Aufgaben [`capture_the_flag.lua`](../mods/base/gamemodes/capture_the_flag.lua), ein ausführliches Beispiel mit Runden und Geld ist [`tactical.lua`](../mods/base/gamemodes/tactical.lua), ein kleiner eigener Modus liegt in [`example_mode`](../mods/examples/example_mode/gamemodes/hot_crate.lua).
 
 ### Zeitlich begrenzte Effekte
 
@@ -816,7 +831,7 @@ Fertige Regelsätze liegen in `presets/`:
 { "id": "meine_mod:schnell", "nameKey": "preset.schnell", "mode": "base:tactical", "rules": { "win_rounds": 3 }, "bannedWeapons": [] }
 ```
 
-Ohne `mode` passt eine Voreinstellung zu allen Modi. `rules` nimmt die Einstellungen des Modus und die allgemeinen: `max_health`, `respawn_time`, `spawn_protection`, `friendly_fire`, `balance_teams`, `fall_damage`, `time_of_day`, `speed`, `gravity`, `jump`, `kill_cam` (0 aus, 1 wie der Modus es will, 2 immer), `kill_cam_time`, `mod_speed` und `mod_wait`.
+Ohne `mode` passt eine Voreinstellung zu allen Modi. `rules` nimmt die Einstellungen des Modus und die allgemeinen: `max_health`, `respawn_time`, `spawn_protection`, `friendly_fire`, `balance_teams`, `fall_damage`, `time_of_day`, `weather`, `speed`, `gravity`, `jump`, `kill_cam` (0 aus, 1 wie der Modus es will, 2 immer), `kill_cam_time`, `mod_speed` und `mod_wait`.
 
 ### Geheimnisse
 

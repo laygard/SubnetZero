@@ -74,6 +74,13 @@ public static class GraphicsParts
     public static readonly GraphicsPart Surfaces = new("surfaces", [0, 1, 2, 2], [Low, Medium, High]) { IsDemanding = true };
     public static readonly GraphicsPart Grass = new("grass", [0, 1, 2, 2], [Off, "graphics.less", "graphics.full"]) { IsDemanding = true };
     public static readonly GraphicsPart Wind = new("wind", [2, 2, 2, 2], [Off, "graphics.less", "graphics.full"]) { IsFree = true };
+
+    /// <summary>How many drops fall and splash. How far one sees and how wet everything is are the same at every level.</summary>
+    public static readonly GraphicsPart Rain = new("rain", [0, 1, 2, 2], ["graphics.less", Normal, "graphics.full"]);
+
+    /// <summary>Whether lightning flickers or glows softly once. Both light up the map as much.</summary>
+    public static readonly GraphicsPart Lightning = new("lightning", [1, 1, 1, 1], ["graphics.calm", "graphics.flicker"]) { IsFree = true };
+
     public static readonly GraphicsPart Shapes = new("shapes", [2, 2, 2, 2], [Low, Medium, High]);
     public static readonly GraphicsPart Film = new("film", [0, 1, 1, 1], [Off, "common.on"]);
 
@@ -81,7 +88,7 @@ public static class GraphicsParts
     [
         new("graphics.group_resolution", [Upscaling, Scale, Sharpness, Wires, Edges]),
         new("graphics.group_light", [Shadows, ShadowReach, ContactShadows, Corners, NearLight, BouncedLight, Reflections, Haze, Glow]),
-        new("graphics.group_details", [Textures, Filter, Surfaces, Grass, Wind, Shapes, Film]),
+        new("graphics.group_details", [Textures, Filter, Surfaces, Grass, Wind, Rain, Lightning, Shapes, Film]),
     ];
 
     public static IEnumerable<GraphicsPart> All => Groups.SelectMany(group => group.Parts);

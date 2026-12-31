@@ -126,7 +126,7 @@ public sealed partial class WorldView : Node3D
     private double m_NextImpactSound;
 
     /// <summary>Every file that is played here, for automatic tests.</summary>
-    public static IEnumerable<string> Sounds => m_ImpactSounds.Concat(Enum.GetValues<StepKind>().SelectMany(kind => new[] { Footsteps.FilesOf(kind), Footsteps.LandingsOf(kind) })).Append(m_SheetSounds).Append(m_ShieldSounds).Append(m_FallSounds).Append(m_Screams).Concat([m_GlassCrackSounds, m_GlassBreakSounds, m_CarGlassSounds, m_GlassStepSounds]).SelectMany(files => files).Concat(WaterSounds.Files)
+    public static IEnumerable<string> Sounds => m_ImpactSounds.Concat(Enum.GetValues<StepKind>().SelectMany(kind => new[] { Footsteps.FilesOf(kind), Footsteps.LandingsOf(kind) })).Append(m_SheetSounds).Append(m_ShieldSounds).Append(m_FallSounds).Append(m_Screams).Concat([m_GlassCrackSounds, m_GlassBreakSounds, m_CarGlassSounds, m_GlassStepSounds]).SelectMany(files => files).Concat(RainFiles).Concat(WaterSounds.Files)
         .Concat(m_BreakLooks.Values.SelectMany(look => BreakSounds(look.Sound)));
 
     /// <summary>Read all the time, so changes in the menu are seen at once.</summary>
@@ -151,7 +151,7 @@ public sealed partial class WorldView : Node3D
     public override void _Ready()
     {
         SoundBank.PrepareOutput();
-        foreach (Node node in (Node[])[m_Impacts, m_Corpses, m_Sounds, m_OwnSteps, m_Markers])
+        foreach (Node node in (Node[])[m_Impacts, m_Corpses, m_Sounds, m_OwnSteps, m_Markers, m_RainView, m_RainSounds])
         {
             AddChild(node);
         }
@@ -201,7 +201,8 @@ public sealed partial class WorldView : Node3D
             AddLight(graphics);
         }
 
-        SetLight(map.Light);
+        UseCover(model.Cover);
+        SetLight();
         m_RoomLamps.Clear();
         m_RoomLampPlaces.Clear();
         m_ShadowLamps = [];
@@ -240,7 +241,7 @@ public sealed partial class WorldView : Node3D
 
         var fixtures = new MapFixtures(map, assets, assets.Content.Decor);
         m_Map.AddChild(fixtures);
-        m_Impacts.UseMap(map, model.Surfaces, assets.Content, assets.Water, fixtures);
+        m_Impacts.UseMap(map, model.Surfaces, assets.Content, assets.Water, fixtures, model.Shots);
         BuildFlood(map, assets, model.Surfaces);
         if (model.Root is Node3D root)
         {
@@ -338,6 +339,9 @@ public sealed partial class WorldView : Node3D
             samples.GlobalTransform = eye.TranslatedLocal(new Vector3(0, 0, -1));
         }
 
+        MeshInstance3D damaged = DecorView.CreateSample();
+        m_Map.AddChild(damaged);
+        damaged.GlobalPosition = eye * new Vector3(0.05f, 0, -1);
         Node3D? glass = m_Glass?.CreateSamples();
         if (glass is not null)
         {
@@ -362,6 +366,7 @@ public sealed partial class WorldView : Node3D
         }
 
         samples?.QueueFree();
+        damaged.QueueFree();
         glass?.QueueFree();
         m_Impacts.HideSamples();
         HideFireSamples();
@@ -417,8 +422,9 @@ public sealed partial class WorldView : Node3D
     }
 
     /// <summary>Every map brings its own weather.</summary>
-    private void SetLight(MapLight light)
+    private void SetLight()
     {
+        MapLight light = LightOfNow;
         static Color Read(string color) => Color.FromHtml(color);
 
         ShowAir(under: false);
@@ -426,6 +432,7 @@ public sealed partial class WorldView : Node3D
         {
             SetNightLight(light);
             KeepLightForSmoke();
+            KeepCalmLight();
             return;
         }
 
@@ -435,12 +442,13 @@ public sealed partial class WorldView : Node3D
         m_Sun.LightColor = Read(light.SunColor);
         m_Sun.LightEnergy = light.SunEnergy * SunStrength;
         (m_ViewSun.Rotation, m_ViewSun.LightColor) = (m_Sun.Rotation, m_Sun.LightColor);
+        HoleSurface.SetSun(m_Sun.Basis.Z);
         // A closed sky makes soft shadows.
-        m_Sun.LightAngularDistance = 0.3f + (light.Clouds * 0.5f);
+        m_Sun.LightAngularDistance = m_Weather != Weather.Dry ? 2 : 0.3f + (light.Clouds * 0.5f);
         Color haze = Read(light.HazeColor);
         Texture2D? photo = light.Sky is null ? null : m_Assets!.Picture(light.Sky);
-        m_Environment.Sky = photo is null ? CloudySky.Create(Read(light.ZenithColor), Read(light.HorizonColor), light.Clouds) : PhotoSky.Create(photo, light.SunYaw, light.SunHeight, haze, light.SkyLight);
-        m_Environment.AmbientLightColor = new Color(0.72f, 0.7f, 0.66f).Lerp(Read(light.HorizonColor), 0.25f);
+        m_Environment.Sky = photo is null ? CloudySky.Create(Read(light.ZenithColor), Read(light.HorizonColor), light.Clouds, gloom: m_Weather switch { Weather.Rain => 0.62f, Weather.Storm => 0.4f, _ => 1 }) : PhotoSky.Create(photo, light.SunYaw, light.SunHeight, haze, light.SkyLight);
+        m_Environment.AmbientLightColor = new Color(0.72f, 0.7f, 0.66f).Lerp(Read(light.HorizonColor), m_Weather != Weather.Dry ? 0.6f : 0.25f);
         m_Environment.AmbientLightEnergy = light.Ambient;
         m_Environment.FogLightColor = haze;
         m_Environment.FogDensity = 0.0016f * light.Haze;
@@ -449,6 +457,7 @@ public sealed partial class WorldView : Node3D
         m_Environment.VolumetricFogAlbedo = haze.Lerp(Colors.White, 0.5f);
         SetBouncedLight();
         KeepLightForSmoke();
+        KeepCalmLight();
     }
 
     public void SetGraphics(GraphicsChoice graphics)
@@ -462,6 +471,7 @@ public sealed partial class WorldView : Node3D
         WorldSurface.SetQuality(graphics[GraphicsParts.Surfaces]);
         m_Grass?.SetLevel(graphics[GraphicsParts.Grass]);
         Wind.SetLevel(graphics[GraphicsParts.Wind]);
+        m_RainView.SetLevel(graphics[GraphicsParts.Rain]);
         m_Film.Visible = graphics[GraphicsParts.Film] > 0;
         m_Environment.SsaoEnabled = graphics[GraphicsParts.Corners] > 0;
         m_Environment.GlowEnabled = graphics[GraphicsParts.Glow] > 0;
@@ -778,11 +788,50 @@ public sealed partial class WorldView : Node3D
     }
 
     /// <summary>Something has broken, and its parts lie around until the next round.</summary>
-    public void Litter(DecorPiece piece)
+    /// <param name="few">Only crumbs, because there are real parts as well.</param>
+    public void Litter(DecorPiece piece, bool few = false)
     {
         (int amount, Vector3 shape, Color color) = DecorView.RemainsOf(piece.Type);
+        (amount, shape) = few ? (amount / 2, shape * 0.35f) : (amount, shape);
         m_Impacts.Litter(ToGodot(piece.Center), 0.35f + (piece.Type.Extent.X * 0.7f), amount, shape, color);
     }
+
+    /// <summary>A shot or a blow has left a trace on a loose thing.</summary>
+    public void HitThing(DecorMaterial material, Vector3 place, Vector3 direction)
+    {
+        SurfaceKind kind = SurfaceOf(material);
+        m_Impacts.ShowDust(kind, place - (direction * 0.03f), (-direction + (Vector3.Up * 0.3f)).Normalized(), Eye);
+        PlayImpact(kind, place, thin: true);
+    }
+
+    /// <summary>A loose thing has hit the ground. Heavy ones sound deeper.</summary>
+    public void LandThing(DecorInfo type, Vector3 place, float speed)
+    {
+        const float loudest = 5;
+        float kilos = type.TumbleShape.Kilos;
+        SurfaceKind kind = SurfaceOf(type.Kind);
+        string[] files = type.Kind == DecorMaterial.Metal ? m_SheetSounds : type.Kind == DecorMaterial.Cardboard ? m_ThudSounds : m_ImpactSounds[(int)kind];
+        float distance = Mathf.Clamp(12 + (kilos * 0.7f), 12, 35), volume = Mathf.Clamp(speed / loudest, 0.12f, 1);
+        if (m_Time >= m_NextLanding && place.DistanceTo(Eye) < distance && m_Assets!.AnyOf(files) is AudioStream sound)
+        {
+            m_NextLanding = m_Time + ImpactPause;
+            m_Sounds.Play(place, sound, distance, (0.92f + (GD.Randf() * 0.12f)) * Mathf.Clamp(1.12f - (0.13f * Mathf.Log(1 + kilos)), 0.62f, 1.1f), volume);
+        }
+    }
+
+    private static readonly string[] m_ThudSounds = [.. Enumerable.Range(1, 3).Select(take => $"base:assets/sounds/land_earth_{take}.ogg")];
+    private double m_NextLanding;
+
+    private static SurfaceKind SurfaceOf(DecorMaterial material) => material switch
+    {
+        DecorMaterial.Wood => SurfaceKind.Wood,
+        DecorMaterial.Metal => SurfaceKind.Metal,
+        DecorMaterial.Glass => SurfaceKind.Glass,
+        DecorMaterial.Ceramic => SurfaceKind.Tiles,
+        DecorMaterial.Cardboard => SurfaceKind.Sand,
+        DecorMaterial.Plant => SurfaceKind.Grass,
+        _ => SurfaceKind.Plastic,
+    };
 
     public void Wade(Vector3 place)
     {
@@ -1260,6 +1309,7 @@ public sealed partial class WorldView : Node3D
         UpdateViewLight((float)delta);
         UpdateLampShadows((float)delta);
         UpdateFire((float)delta);
+        UpdateRain((float)delta);
         KeepLeftovers();
         for (int i = m_Temporary.Count - 1; i >= 0; i--)
         {

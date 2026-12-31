@@ -167,7 +167,8 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("road", new(8, 5.5f, -19), new(17, 0.8f, -36)),
             ("fence", new(20.5f, 1.65f, 5), new(25, 1.1f, 1)),
             ("tarp", new(2.5f, 1.65f, 20.5f), new(1.2f, 1.1f, 25)),
-            ("yard", new(-13, 1.65f, 12), new(4, 1.2f, -6)),
+            ("yard", new(-12, 1.65f, 12), new(4, 1.2f, -6)),
+            ("bricks", new(-9.6f, 1.65f, 14.5f), new(-13, 1.6f, 11.5f)),
             ("wall", new(5.5f, 1.65f, 9), new(-2, 1.2f, 1)),
             ("rails", new(14, 1.65f, 14), new(-6, 0.6f, 20)),
             ("weeds", new(4.6f, 0.8f, 6.7f), new(3.1f, 0.1f, 5.1f)),
@@ -293,6 +294,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
                     "ttt" => PlanTtt,
                     "prophunt" => PlanPropHunt,
                     "infection" => PlanInfection,
+                    "waves" => PlanWaves,
                     "hill" => PlanHill,
                     "flag" => PlanFlag,
                     "effects" => PlanEffects,
@@ -302,6 +304,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
                     "leftovers" => PlanLeftovers,
                     "glass" => PlanGlass,
                     "blast" => PlanBlast,
+                    "damage" => PlanDamage,
                     "grenades" => PlanGrenades,
                     "speed" => PlanSpeed,
                     "plates" => PlanPlates,
@@ -390,7 +393,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
     /// <summary>The pages with pictures, before a match is running.</summary>
     private void PlanMenus(Action<string> screenshot)
     {
-        if ((role is not ("tour" or "infection")) || isShort)
+        if ((role is not ("tour" or "infection" or "waves")) || isShort)
         {
             return;
         }
@@ -405,9 +408,9 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             m_MenuSteps.Enqueue((0.5, () => screenshot(name)));
         }
 
-        if (role == "infection")
+        if (role is "infection" or "waves")
         {
-            Show("menu-modes", main.ShowModes, main.Content.Modes.Keys.ToList().IndexOf("base:infection") + 1);
+            Show("menu-modes", main.ShowModes, main.Content.Modes.Keys.ToList().IndexOf($"base:{role}") + 1);
             Show("menu-settings", main.ShowHostSettings, 1);
             return;
         }
