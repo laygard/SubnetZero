@@ -654,10 +654,37 @@
     {"kind": "brick", "center": [32.05, 1.2, -12.25], "size": [2.4, 2.4, 0.5]},
     {"kind": "brick", "center": [26.45, 1.15, 16.45], "size": [0.5, 2.3, 2.0]},
     {"kind": "brick", "center": [-29.25, 1.2, -5.05], "size": [0.5, 2.4, 2.2]},
-    {"kind": "wood", "center": [13.0, 2.65, -26.5], "size": [1.7, 0.3, 1.7]}
+    {"kind": "wood", "center": [13.0, 2.65, -26.5], "size": [1.7, 0.3, 1.7]},
+    {"kind": "brick", "center": [-8.5, 1.15, 5.65], "size": [2, 2.3, 0.44]},
+    {"kind": "brick", "center": [21.25, 1.06, -18.5], "size": [0.58, 2.12, 1.5]},
+    {"kind": "wood", "center": [16.75, 2.65, -27], "size": [1.7, 0.3, 1.7]}
   ],
   "scenery": [
     {"type": "base:van", "position": [47.5, 0.0, -1.2], "yaw": -98, "paint": "#788385"}
+  ],
+  "things": [
+    {"kind": "crate", "center": [-20.6, -1.3, -22.7], "size": [1, 1, 1], "material": "wood"},
+    {"kind": "crate", "center": [-6.4, -1.25, -24.4], "size": [1.1, 1.1, 1.1], "material": "plant"},
+    {"kind": "crate", "center": [2.1, 0.6, -20.2], "size": [1.2, 1.2, 1.2], "material": "plant"},
+    {"kind": "crate", "center": [5.4, 0.45, -25.3], "size": [0.9, 0.9, 0.9], "material": "wood"},
+    {"kind": "crate", "center": [17.6, 0.6, -23.2], "size": [1.2, 1.2, 1.2], "material": "plant"},
+    {"kind": "crate", "center": [16.4, 0.6, -14.4], "size": [1.2, 1.2, 1.2], "material": "plant"},
+    {"kind": "crate", "center": [17.5, 0.45, -14.3], "size": [0.9, 0.9, 0.9], "material": "wood"},
+    {"kind": "crate", "center": [11.4, 0.6, -26.6], "size": [1.2, 1.2, 1.2], "material": "wood"},
+    {"kind": "crate", "center": [-12.3, 0.6, 0.9], "size": [1.2, 1.2, 1.2], "material": "plant"},
+    {"kind": "crate", "center": [-11.1, 0.45, 0.5], "size": [0.9, 0.9, 0.9], "material": "plant"},
+    {"kind": "crate", "center": [6.6, 0.6, 4.6], "size": [1.2, 1.2, 1.2], "material": "plant"},
+    {"kind": "crate", "center": [24.4, 0.9, -5.6], "size": [1.8, 1.8, 1.8], "material": "plant"},
+    {"kind": "crate", "center": [9.4, 1.8, 9.8], "size": [1.2, 1.2, 1.2], "material": "wood"},
+    {"kind": "crate", "center": [18.8, 1.8, 17.2], "size": [1.2, 1.2, 1.2], "material": "wood"},
+    {"kind": "crate", "center": [17.6, 1.65, 17.4], "size": [0.9, 0.9, 0.9], "material": "wood"},
+    {"kind": "crate", "center": [17.8, 1.8, 10.6], "size": [1.2, 1.2, 1.2], "material": "plant"},
+    {"kind": "crate", "center": [-30, 0.6, -14], "size": [1.2, 1.2, 1.2], "material": "plant"},
+    {"kind": "crate", "center": [-28.2, 0.9, -28.6], "size": [1.8, 1.8, 1.8], "material": "wood"},
+    {"kind": "crate", "center": [-34.6, 0.6, 14.4], "size": [1.2, 1.2, 1.2], "material": "plant"},
+    {"kind": "crate", "center": [28.2, 0.6, -19.6], "size": [1.2, 1.2, 1.2], "material": "wood"},
+    {"kind": "crate", "center": [35.6, 0.9, -16.8], "size": [1.8, 1.8, 1.8], "material": "plant"},
+    {"kind": "crate", "center": [36.6, 0.6, 17.6], "size": [1.2, 1.2, 1.2], "material": "wood"}
   ],
   "spawns": [
     {"position": [-36.6, 0, -9.4], "yaw": 270, "group": "attack"},

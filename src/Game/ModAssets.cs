@@ -237,6 +237,50 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
         return material;
     }
 
+    /// <summary>Gives what was cut out of the map the same materials, but so that the pictures move along with it.</summary>
+    public IEnumerable<LoadStep> UseThingMaterials(Node3D things, GameMap map)
+    {
+        foreach (LoadStep step in UseMapMaterials(things, map))
+        {
+            yield return step;
+        }
+
+        Dictionary<Material, Material> loose = [];
+        foreach (MeshInstance3D mesh in FindAll<MeshInstance3D>(things))
+        {
+            for (int i = 0; i < mesh.Mesh.GetSurfaceCount(); i++)
+            {
+                if (mesh.GetSurfaceOverrideMaterial(i) is Material still)
+                {
+                    if (!loose.TryGetValue(still, out Material? moving))
+                    {
+                        loose[still] = moving = OnTheShape(still);
+                    }
+
+                    mesh.SetSurfaceOverrideMaterial(i, moving);
+                }
+            }
+        }
+    }
+
+    /// <summary>A material whose pictures are laid on from outside, but so that they stay on the thing when it moves.</summary>
+    public static Material OnTheShape(Material still)
+    {
+        switch (still)
+        {
+            case ShaderMaterial wall when WorldSurface.Is(wall):
+                return WorldSurface.Loosen(wall);
+            case ShaderMaterial cloth when ClothSurface.Is(cloth):
+                return ClothSurface.Loosen(cloth);
+            case StandardMaterial3D { Uv1WorldTriplanar: true } simple:
+                var copy = (StandardMaterial3D)simple.Duplicate();
+                copy.Uv1WorldTriplanar = false;
+                return copy;
+            default:
+                return still;
+        }
+    }
+
     /// <summary>Gives the surfaces of a map model the materials of the mods, wherever the names match.</summary>
     public IEnumerable<LoadStep> UseMapMaterials(Node3D model, GameMap map)
     {
@@ -786,6 +830,7 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
 
         // All of this happens before the shapes travel to the graphics card. Fetching them back from there would stop the picture.
         List<ImporterMesh> shapes = [];
+        bool bends = !detailed && content.Decor.Any(type => type.Solids is { Count: > 0 } && type.Model == reference);
         foreach (GltfMesh mesh in state.GetMeshes())
         {
             if (mesh.Mesh is null)
@@ -800,6 +845,7 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
             else if (!detailed)
             {
                 mesh.Mesh = keepsShapes ? BoardGrain.Add(mesh.Mesh) : mesh.Mesh;
+                mesh.Mesh = bends ? SheetMetal.Refine(mesh.Mesh) : mesh.Mesh;
                 AddDistantShapes(mesh.Mesh);
             }
 
@@ -823,13 +869,28 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
             }
         }
 
+        // Crates and parasols that can fly away. Before the walls, so that no wall takes a part of them along.
+        ThingCutter.Finds? finds = map is { Things.Count: > 0 } ? new ThingCutter.Finds(map) : null;
+        foreach (IGrouping<int, GltfNode> users in finds is null ? [] : nodes.Where(node => node.Mesh >= 0).GroupBy(node => node.Mesh).Where(users => users.Count() == 1))
+        {
+            GltfMesh mesh = state.GetMeshes()[users.Key];
+            if (mesh.Mesh is ImporterMesh full && ThingCutter.Cut(full, PlaceOf(users.First()), finds!) is ImporterMesh rest)
+            {
+                uncut[rest] = full;
+                mesh.Mesh = rest;
+                shapes.Remove(full);
+                shapes.Add(rest);
+            }
+        }
+
+        Dictionary<int, GltfMesh> loose = finds is null ? [] : ThingCutter.Join(finds).ToDictionary(entry => entry.Key, entry => new GltfMesh { Mesh = entry.Value });
         foreach (IGrouping<int, GltfNode> users in lines.Count == 0 ? [] : nodes.Where(node => node.Mesh >= 0).GroupBy(node => node.Mesh))
         {
             // A shape that is there several times would be open everywhere, so it stays whole.
             GltfMesh mesh = state.GetMeshes()[users.Key];
             if (users.Count() == 1 && mesh.Mesh is ImporterMesh whole && WallCutter.Cut(whole, PlaceOf(users.First()), lines, pieces) is ImporterMesh cut)
             {
-                uncut[cut] = whole;
+                uncut[cut] = uncut.GetValueOrDefault(whole, whole);
                 mesh.Mesh = cut;
                 shapes.Remove(whole);
                 shapes.Add(cut);
@@ -854,18 +915,21 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
 
         // Last, because every cut makes new shapes.
         List<(GltfMesh Mesh, Transform3D Place)> single = [.. map is null || !WorldSurface.IsPossible ? [] : nodes.Where(node => node.Mesh >= 0).GroupBy(node => node.Mesh)
-            .Where(users => users.Count() == 1 && state.GetMeshes()[users.Key].Mesh is not null).Select(users => (state.GetMeshes()[users.Key], PlaceOf(users.First())))];
+            .Where(users => users.Count() == 1 && state.GetMeshes()[users.Key].Mesh is not null).Select(users => (state.GetMeshes()[users.Key], PlaceOf(users.First()))),
+            .. loose.Values.Where(_ => WorldSurface.IsPossible).Select(mesh => (mesh, Transform3D.Identity))];
         foreach (Func<IReadOnlyList<(ImporterMesh, Transform3D)>, Dictionary<ImporterMesh, ImporterMesh>> loosen in new[] { CableSurface.Cut, ClothWeights.Add })
         {
             Dictionary<ImporterMesh, ImporterMesh> moving = loosen([.. single.Select(user => (user.Mesh.Mesh, user.Place))]);
             foreach ((GltfMesh mesh, _) in single)
             {
-                if (mesh.Mesh is ImporterMesh stiff && moving.TryGetValue(stiff, out ImporterMesh? loose))
+                if (mesh.Mesh is ImporterMesh stiff && moving.TryGetValue(stiff, out ImporterMesh? swaying))
                 {
-                    uncut[loose] = uncut.GetValueOrDefault(stiff, stiff);
-                    mesh.Mesh = loose;
-                    shapes.Remove(stiff);
-                    shapes.Add(loose);
+                    mesh.Mesh = swaying;
+                    if (shapes.Remove(stiff))
+                    {
+                        uncut[swaying] = uncut.GetValueOrDefault(stiff, stiff);
+                        shapes.Add(swaying);
+                    }
                 }
             }
         }
@@ -899,7 +963,7 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
             }
         }
 
-        return new ReadModelResult(model, detailed ? shapes.DistinctBy(shape => shape.GetMesh().GetInstanceId()).ToDictionary(shape => shape.GetMesh().GetInstanceId(), shape => uncut.GetValueOrDefault(shape, shape)) : [], pieces, paints, holes, casters, parts, shots);
+        return new ReadModelResult(model, detailed ? shapes.DistinctBy(shape => shape.GetMesh().GetInstanceId()).ToDictionary(shape => shape.GetMesh().GetInstanceId(), shape => uncut.GetValueOrDefault(shape, shape)) : [], pieces, paints, holes, casters, parts, shots, loose.ToDictionary(entry => entry.Key, entry => entry.Value.Mesh.GetMesh()));
 
         Transform3D PlaceOf(GltfNode node)
         {
@@ -935,7 +999,8 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
     /// <param name="Glass">Colors of the glass that can break.</param>
     /// <param name="Casters">Only for the shadows of lamps in rooms.</param>
     /// <param name="Parts">Only if somebody has asked for them.</param>
-    private sealed record ReadModelResult(Node3D Root, Dictionary<ulong, ImporterMesh> Shapes, List<WallCutter.Piece> Pieces, GlassCutter.Paint[] Glass, List<MapPane> Holes, List<ArrayMesh> Casters, List<ModelPart> Parts, List<OldShot> Shots)
+    /// <param name="Things">The crates and parasols of a map, by their number.</param>
+    private sealed record ReadModelResult(Node3D Root, Dictionary<ulong, ImporterMesh> Shapes, List<WallCutter.Piece> Pieces, GlassCutter.Paint[] Glass, List<MapPane> Holes, List<ArrayMesh> Casters, List<ModelPart> Parts, List<OldShot> Shots, Dictionary<int, ArrayMesh> Things)
     {
         public Godot.Collections.Array ArraysOf(ArrayMesh shape, int index) =>
             Shapes.TryGetValue(shape.GetInstanceId(), out ImporterMesh? source) ? source.GetSurfaceArrays(index) : shape.SurfaceGetArrays(index);

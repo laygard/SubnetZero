@@ -80,6 +80,32 @@ internal static class MapModelTests
         Check.That(triangles is > 1000 and < 450_000, $"{map.Id}: {triangles} triangles");
     }
 
+    /// <summary>The game cuts crates and parasols out of the model when it loads a map. Whoever builds a model again must not move them.</summary>
+    [Test]
+    public static void ThingsThatCanMoveAreInTheModels()
+    {
+        foreach (GameMap map in TestMatch.BaseContent.Maps.Values.Where(map => map.Model is not null))
+        {
+            byte[] data = File.ReadAllBytes(TestMatch.BaseContent.Locate(map.Model!));
+            int length = BitConverter.ToInt32(data, 12);
+            using JsonDocument document = JsonDocument.Parse(data.AsMemory(20, length));
+            JsonElement root = document.RootElement;
+            Vector3[] points = [.. root.GetProperty("meshes").EnumerateArray().SelectMany(mesh => mesh.GetProperty("primitives").EnumerateArray())
+                .SelectMany(part => Positions(root, data, 20 + length + 8, part.GetProperty("attributes").GetProperty("POSITION").GetInt32()))];
+            foreach (MapThing thing in map.Things.Where(thing => thing.Kind is ThingKind.Crate or ThingKind.Parasol))
+            {
+                Vector3 spare = new(0.08f), low = new(float.MaxValue), high = new(float.MinValue);
+                foreach (Vector3 point in points.Where(point => Vector3.Clamp(point, thing.Bounds.Min - spare, thing.Bounds.Max + spare) == point))
+                {
+                    (low, high) = (Vector3.Min(low, point), Vector3.Max(high, point));
+                }
+
+                Vector3 share = (high - low) / thing.Size;
+                Check.That(MathF.Min(share.X, MathF.Min(share.Y, share.Z)) > 0.85f, $"{map.Id}: the {thing.Kind} at {thing.Pivot} fills {share} of its space in the model");
+            }
+        }
+    }
+
     private static Vector3[] Positions(JsonElement root, byte[] data, int body, int number)
     {
         JsonElement accessor = root.GetProperty("accessors")[number];

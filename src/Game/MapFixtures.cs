@@ -11,13 +11,29 @@ namespace SubnetZero.Game;
 /// </summary>
 public sealed partial class MapFixtures : Node3D
 {
-    private readonly record struct Shape(Transform3D Place, Transform3D Back, Vector3 Middle, float Radius, TriangleMesh Mesh, (int End, SurfaceKind Kind)[] Kinds);
+    /// <param name="Thing">Which of the <see cref="GameMap.Things"/> it belongs to.</param>
+    /// <param name="Home">Its place as the map was built, and <paramref name="Place"/> where it is now.</param>
+    /// <param name="Counts">Crates are a part of the map until they move.</param>
+    private readonly record struct Shape(int Thing, Transform3D Home, Vector3 HomeMiddle, Transform3D Place, Transform3D Back, Vector3 Middle, float Radius, TriangleMesh Mesh, (int End, SurfaceKind Kind)[] Kinds, bool Counts)
+    {
+        public static Shape At(int thing, Transform3D place, Vector3 middle, float radius, TriangleMesh mesh, (int End, SurfaceKind Kind)[] kinds, bool counts = true) =>
+            new(thing, place, middle, place, place.AffineInverse(), middle, radius, mesh, kinds, counts);
+
+        public Shape Moved(Transform3D motion, bool counts) => this with { Place = motion * Home, Back = (motion * Home).AffineInverse(), Middle = motion * HomeMiddle, Counts = counts };
+    }
+
+    private static readonly StringName PlateMark = "plate";
+    private readonly Dictionary<int, Node3D> m_Models = [];
+    private readonly Dictionary<int, (Transform3D Motion, MapThing Thing)> m_Away = [];
+    private readonly IReadOnlyList<MapThing> m_Things;
 
     private readonly List<Shape> m_Shapes = [];
 
     /// <param name="types">All kinds of decoration, for what stands beyond the border.</param>
     public MapFixtures(GameMap map, ModAssets assets, IReadOnlyList<DecorInfo> types)
     {
+        (m_Things, m_Fixtures) = (map.Things, map.Fixtures);
+        int[] things = [.. map.Fixtures.Select((_, index) => map.Things.ToList().FindIndex(thing => thing.Fixture == index))];
         var known = new Dictionary<string, List<(Transform3D Place, TriangleMesh Mesh, (int End, SurfaceKind Kind)[] Kinds)>>();
         // In a fixed order, so that every computer writes the same numbers.
         DecorInfo?[] behind = [.. map.Scenery.Select(thing => types.FirstOrDefault(type => type.Id == thing.Type))];
@@ -32,6 +48,7 @@ public sealed partial class MapFixtures : Node3D
                 continue;
             }
 
+            m_Models[turn] = model;
             if (!known.TryGetValue(fixture.Type.Id, out var parts))
             {
                 known[fixture.Type.Id] = parts = [.. ShapesOf(model)];
@@ -42,13 +59,13 @@ public sealed partial class MapFixtures : Node3D
             foreach ((Transform3D inside, TriangleMesh mesh, (int End, SurfaceKind Kind)[] kinds) in parts)
             {
                 Transform3D whole = place * inside;
-                m_Shapes.Add(new Shape(whole, whole.AffineInverse(), place.Origin + (Vector3.Up * (size.Y / 2)), (size.Length() / 2) + 0.3f, mesh, kinds));
+                m_Shapes.Add(Shape.At(things[turn], whole, place.Origin + (Vector3.Up * (size.Y / 2)), (size.Length() / 2) + 0.3f, mesh, kinds));
             }
 
             // Bullets leave their holes on the plate, not behind it.
             if (AddPlates(model, fixture.Type, assets, numbers[turn])?.GenerateTriangleMesh() is TriangleMesh sheet)
             {
-                m_Shapes.Add(new Shape(place, place.AffineInverse(), place.Origin + (Vector3.Up * (size.Y / 2)), (size.Length() / 2) + 0.3f, sheet, []));
+                m_Shapes.Add(Shape.At(things[turn], place, place.Origin + (Vector3.Up * (size.Y / 2)), (size.Length() / 2) + 0.3f, sheet, []));
             }
         }
 
@@ -80,6 +97,7 @@ public sealed partial class MapFixtures : Node3D
             return null;
         }
 
+        sheet.SetMeta(PlateMark, true);
         model.AddChild(sheet);
         return sheet.Mesh;
     }
@@ -97,7 +115,77 @@ public sealed partial class MapFixtures : Node3D
         return place;
     }
 
-    /// <summary>First place on a vehicle that a way meets, or null. Windows do not count, they are things of their own.</summary>
+    /// <summary>What shows one of <see cref="GameMap.Fixtures"/>.</summary>
+    public Node3D? ModelOf(int fixture) => m_Models.GetValueOrDefault(fixture);
+
+    /// <summary>A crate or a parasol. Its picture counts for holes as soon as it lies somewhere else.</summary>
+    public void AddThing(int index, MapThing thing, ArrayMesh shape)
+    {
+        if (shape.GenerateTriangleMesh() is TriangleMesh mesh)
+        {
+            Vector3 size = WorldView.ToGodot(thing.Size);
+            SurfaceKind kind = thing.Material switch { DecorMaterial.Metal => SurfaceKind.Metal, DecorMaterial.Plant => SurfaceKind.Sand, _ => SurfaceKind.Wood };
+            m_Shapes.Add(Shape.At(index, Transform3D.Identity, WorldView.ToGodot((thing.Bounds.Min + thing.Bounds.Max) / 2), (size.Length() / 2) + 0.3f, mesh, [(int.MaxValue, kind)], counts: false));
+        }
+    }
+
+    /// <param name="index">One of <see cref="GameMap.Things"/>.</param>
+    /// <param name="motion">From its place at home to where it is now.</param>
+    public void Move(int index, Transform3D motion, bool away)
+    {
+        if (away)
+        {
+            m_Away[index] = (motion, m_Things[index]);
+        }
+        else
+        {
+            m_Away.Remove(index);
+        }
+
+        for (int i = 0; i < m_Shapes.Count; i++)
+        {
+            if (m_Shapes[i].Thing == index)
+            {
+                m_Shapes[i] = m_Shapes[i].Moved(motion, away || m_Things[index].Fixture >= 0);
+            }
+        }
+    }
+
+    /// <summary>Whether something that was moved lies at this place. Its collision only consists of steps, so its picture counts.</summary>
+    public bool IsMovedAt(Vector3 place)
+    {
+        foreach ((Transform3D motion, MapThing thing) in m_Away.Values)
+        {
+            if (Near(thing, motion.AffineInverse() * place, 0.3f))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Whether something stood here that is somewhere else now.</summary>
+    public bool IsGoneFrom(Vector3 place)
+    {
+        foreach ((_, MapThing thing) in m_Away.Values)
+        {
+            if (thing.Fixture < 0 && Near(thing, place, 0.04f))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool Near(MapThing thing, Vector3 atHome, float spare)
+    {
+        Vector3 low = WorldView.ToGodot(thing.Bounds.Min), high = WorldView.ToGodot(thing.Bounds.Max);
+        return atHome.X > low.X - spare && atHome.X < high.X + spare && atHome.Y > low.Y + (spare < 0.1f ? 0.03f : -spare) && atHome.Y < high.Y + spare && atHome.Z > low.Z - spare && atHome.Z < high.Z + spare;
+    }
+
+    /// <summary>First place on a vehicle, or on something else that was moved, that a way meets, or null. Windows do not count, they are things of their own.</summary>
     public (Vector3 Point, Vector3 Normal, SurfaceKind Kind)? Hit(Vector3 from, Vector3 to)
     {
         float length = from.DistanceTo(to);
@@ -110,6 +198,11 @@ public sealed partial class MapFixtures : Node3D
         (Vector3, Vector3, SurfaceKind)? result = null;
         foreach (Shape shape in m_Shapes)
         {
+            if (!shape.Counts)
+            {
+                continue;
+            }
+
             float ahead = Mathf.Clamp((shape.Middle - from).Dot(direction), 0, length);
             if ((from + (direction * ahead)).DistanceTo(shape.Middle) > shape.Radius)
             {
@@ -171,4 +264,69 @@ public sealed partial class MapFixtures : Node3D
         "lens" or "glass" => SurfaceKind.Glass,
         _ => SurfaceKind.Metal,
     };
+
+    private sealed record Wreck(List<(MeshInstance3D Mesh, int Surface, Material? Before, ShaderMaterial Look, Transform3D ToShape)> Looks);
+
+    private readonly Dictionary<int, Wreck> m_Wrecks = [];
+    private readonly IReadOnlyList<MapFixture> m_Fixtures;
+
+    /// <summary>Dents, soot and flat tires. Returns how the vehicle stands now, compared to one with air in its tires.</summary>
+    public Transform3D ShowWear(ThingPiece piece)
+    {
+        int index = piece.Thing.Fixture;
+        if (!m_Models.TryGetValue(index, out Node3D? model))
+        {
+            return Transform3D.Identity;
+        }
+
+        if (piece.Hits.Count == 0 && piece.FlatTires == 0)
+        {
+            if (m_Wrecks.Remove(index, out Wreck? old))
+            {
+                foreach ((MeshInstance3D mesh, int surface, Material? before, _, _) in old.Looks)
+                {
+                    mesh.SetSurfaceOverrideMaterial(surface, before);
+                }
+            }
+
+            return Transform3D.Identity;
+        }
+
+        DecorInfo type = m_Fixtures[index].Type;
+        List<WheelInfo> wheels = WheelInfo.Of(type);
+        if (!m_Wrecks.TryGetValue(index, out Wreck? wreck))
+        {
+            m_Wrecks[index] = wreck = new Wreck([]);
+            foreach (MeshInstance3D mesh in ModAssets.FindAll<MeshInstance3D>(model).Concat(model is MeshInstance3D self ? [self] : []).Where(mesh => mesh.Mesh is not null && !mesh.HasMeta(PlateMark)))
+            {
+                Transform3D toShape = DecorView.ToRoot(mesh, model).AffineInverse();
+                for (int i = 0; i < mesh.Mesh.GetSurfaceCount(); i++)
+                {
+                    if (WreckedSurface.Create(mesh.GetActiveMaterial(i), type, toShape, index) is ShaderMaterial look)
+                    {
+                        wreck.Looks.Add((mesh, i, mesh.GetSurfaceOverrideMaterial(i), look, toShape));
+                    }
+                }
+            }
+        }
+
+        // From the axes of the map, with the middle of its weight as origin, to the model
+        Transform3D toModel = PlaceOf(m_Fixtures[index]).AffineInverse();
+        Vector3 pivot = WorldView.ToGodot(piece.Thing.Pivot);
+        foreach ((MeshInstance3D mesh, int surface, _, ShaderMaterial look, Transform3D toShape) in wreck.Looks)
+        {
+            Transform3D way = toShape * toModel;
+            WreckedSurface.Show(look, [.. piece.Hits.Select(hit => (way * (WorldView.ToGodot(hit.At) + pivot), (way.Basis * WorldView.ToGodot(hit.Way)).Normalized(), hit.Strength))], piece.FlatTires, wheels);
+            // The glass of the lamps only breaks near an explosion.
+            bool stays = look.GetShaderParameter("gone").AsBool() && !piece.Hits.Any(hit => hit.Strength > 0.45f);
+            if (!stays)
+            {
+                mesh.SetSurfaceOverrideMaterial(surface, look);
+            }
+        }
+
+        return WreckedSurface.LeanOf(wheels, piece.FlatTires);
+    }
+
+    private static Transform3D PlaceOf(MapFixture fixture) => new(new Basis(Vector3.Up, fixture.Yaw), WorldView.ToGodot(fixture.Position));
 }

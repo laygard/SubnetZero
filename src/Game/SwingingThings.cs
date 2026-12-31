@@ -24,8 +24,21 @@ public sealed class SwingingThings
     private readonly List<Thing> m_Things = [];
     private readonly List<(Thing Thing, Vector3 Push, float Wait)> m_Coming = [];
 
+    /// <summary>What lies around somewhere. It does not swing until it is back.</summary>
+    private readonly HashSet<Node3D> m_Away = [];
+
+    /// <summary>Something else moves this now, or not any more.</summary>
+    public void Hold(Node3D node, bool away)
+    {
+        if (away ? m_Away.Add(node) : m_Away.Remove(node))
+        {
+            m_Things.Find(thing => thing.Node == node)?.Swing.Stop();
+        }
+    }
+
     public void Clear()
     {
+        m_Away.Clear();
         m_Things.Clear();
         m_Coming.Clear();
     }
@@ -97,7 +110,7 @@ public sealed class SwingingThings
 
         foreach (Thing thing in m_Things)
         {
-            if (thing.Swing.IsResting || !GodotObject.IsInstanceValid(thing.Node))
+            if (thing.Swing.IsResting || m_Away.Contains(thing.Node) || !GodotObject.IsInstanceValid(thing.Node))
             {
                 continue;
             }
@@ -114,7 +127,7 @@ public sealed class SwingingThings
         foreach (Thing thing in m_Things)
         {
             thing.Swing.Stop();
-            if (GodotObject.IsInstanceValid(thing.Node))
+            if (GodotObject.IsInstanceValid(thing.Node) && !m_Away.Contains(thing.Node))
             {
                 Show(thing);
             }

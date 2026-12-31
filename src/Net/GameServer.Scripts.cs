@@ -646,6 +646,7 @@ public sealed partial class GameServer : IScriptWorld
 
         SendDecor(session);
         SendBreaches(session);
+        SendThings(session);
         SendPanes(session);
         if (m_Actions.Count > 0)
         {

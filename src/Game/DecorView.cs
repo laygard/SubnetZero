@@ -69,6 +69,11 @@ public sealed partial class DecorView : Node3D
     /// <summary>The same in small steps, while loading.</summary>
     public IEnumerable<LoadStep> Build(DecorField field, ModAssets assets, LoadingJob? job)
     {
+        if (m_Field != field)
+        {
+            m_Settled.Clear();
+        }
+
         m_Field = field;
         m_Version = field.Version;
         while (m_Shown.Count > field.Count)
@@ -201,7 +206,7 @@ public sealed partial class DecorView : Node3D
         }
     }
 
-    private static Transform3D ToRoot(Node3D node, Node3D root)
+    internal static Transform3D ToRoot(Node3D node, Node3D root)
     {
         Transform3D place = Transform3D.Identity;
         for (Node3D? here = node; here is not null && here != root; here = here.GetParent() as Node3D)
@@ -226,9 +231,9 @@ public sealed partial class DecorView : Node3D
     /// Whatever moves in the light of a lamp makes the engine draw the shadows of that lamp again in every picture. So things
     /// throw no shadow there as long as they float, only in the sun.
     /// </summary>
-    private static void HoldBackLamps(Node3D node, bool on)
+    internal static void HoldBackLamps(Node3D node, bool on)
     {
-        foreach (MeshInstance3D mesh in ModAssets.FindAll<MeshInstance3D>(node))
+        foreach (MeshInstance3D mesh in ModAssets.FindAll<MeshInstance3D>(node).Concat(node is MeshInstance3D self ? [self] : []).ToList())
         {
             if (on && mesh.HasMeta(m_LayersName))
             {
@@ -242,10 +247,30 @@ public sealed partial class DecorView : Node3D
         }
     }
 
-    private static void Place(Shown shown)
+    /// <summary>The windows of vehicles go down with them when a tire has no air.</summary>
+    private readonly Dictionary<DecorPiece, Transform3D> m_Settled = [];
+
+    /// <param name="change">From where the server knows them to where they are seen.</param>
+    public void Settle(IEnumerable<DecorPiece> panes, Transform3D change)
+    {
+        foreach (DecorPiece pane in panes)
+        {
+            m_Settled[pane] = change;
+            if (m_Shown.Find(shown => shown.Piece == pane) is Shown shown)
+            {
+                Place(shown);
+            }
+        }
+    }
+
+    private void Place(Shown shown)
     {
         (shown.Position, shown.Turn, shown.WasPushed) = (shown.Piece.Position, shown.Piece.Rotation, shown.Piece.WasPushed);
         Place(shown.Node, shown.Piece);
+        if (m_Settled.TryGetValue(shown.Piece, out Transform3D change))
+        {
+            shown.Node.Transform = change * shown.Node.Transform;
+        }
     }
 
     private static void Place(Node3D node, DecorPiece piece)

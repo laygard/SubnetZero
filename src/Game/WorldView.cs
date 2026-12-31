@@ -219,8 +219,10 @@ public sealed partial class WorldView : Node3D
         SetLampShadows(m_Graphics[GraphicsParts.Shadows]);
 
         yield return LoadStep.Next;
-        foreach (MapBox box in map.Boxes)
+        List<(int Box, MeshInstance3D Node)> crates = [];
+        for (int i = 0; i < map.Boxes.Count; i++)
         {
+            MapBox box = map.Boxes[i];
             if (!box.Visible)
             {
                 continue;
@@ -228,13 +230,15 @@ public sealed partial class WorldView : Node3D
 
             Vector3 min = ToGodot(box.Bounds.Min);
             Vector3 max = ToGodot(box.Bounds.Max);
-            m_Map.AddChild(new MeshInstance3D
+            var plain = new MeshInstance3D
             {
                 Mesh = new BoxMesh { Size = max - min },
                 Position = (min + max) / 2f,
                 MaterialOverride = assets.Wall(map.LookOf(box.Material), map.Light.Wet),
                 GIMode = GeometryInstance3D.GIModeEnum.Static,
-            });
+            };
+            m_Map.AddChild(plain);
+            crates.Add((i, plain));
             job.Finish(WeightPerBox);
             yield return LoadStep.Next;
         }
@@ -242,6 +246,12 @@ public sealed partial class WorldView : Node3D
         var fixtures = new MapFixtures(map, assets, assets.Content.Decor);
         m_Map.AddChild(fixtures);
         m_Impacts.UseMap(map, model.Surfaces, assets.Content, assets.Water, fixtures, model.Shots);
+        var things = new ThingView(map, model.Things, fixtures, m_Swinging);
+        things.Left += (_, space) => m_Impacts.Leave(new Godot.Aabb(ToGodot(space.Min), ToGodot(space.Max - space.Min)).Grow(0.05f) is var around ? new Godot.Aabb(around.Position + (Vector3.Up * 0.08f), around.Size - (Vector3.Up * 0.08f)) : default);
+        things.Landed += (thing, impact) => LandLarge(thing, ToGodot(impact.Place), impact.Speed);
+        crates.ForEach(crate => things.TakeBox(crate.Box, crate.Node));
+        things.Settled += (fixture, change) => VehicleSettled?.Invoke(fixture, change);
+        m_Map.AddChild(m_Things = things);
         BuildFlood(map, assets, model.Surfaces);
         if (model.Root is Node3D root)
         {
@@ -255,6 +265,12 @@ public sealed partial class WorldView : Node3D
                 mesh.GIMode = GeometryInstance3D.GIModeEnum.Static;
             }
 
+            foreach (LoadStep step in assets.UseThingMaterials(things, map))
+            {
+                yield return step;
+            }
+
+            things.Prepare();
             WallBreaks.PrepareLight(map, model.Walls);
             yield return LoadStep.Next;
             m_Map.AddChild(root);
@@ -292,6 +308,7 @@ public sealed partial class WorldView : Node3D
             {
                 m_Map.AddChild(detail);
                 m_Swinging.Add(detail, map.Details[i]);
+                things.Take(i, detail);
                 LetLightOut(detail);
                 if (m_RoomLamps.Any(lamp => lamp.Position.DistanceTo(detail.Position) < lamp.OmniRange + 2))
                 {
@@ -846,12 +863,31 @@ public sealed partial class WorldView : Node3D
     }
 
     /// <summary>A loose thing has hit the ground. Heavy ones sound deeper.</summary>
-    public void LandThing(DecorInfo type, Vector3 place, float speed)
+    public void LandThing(DecorInfo type, Vector3 place, float speed) => Land(type.Kind, type.TumbleShape.Kilos, place, speed);
+
+    /// <summary>A crate or a car falls down and stirs up dust.</summary>
+    private void LandLarge(MapThing thing, Vector3 place, float speed)
+    {
+        Land(thing.Material, thing.Shape.Kilos, place, speed);
+        if (speed > 1.5f)
+        {
+            m_Impacts.ShowDust(SurfaceKind.Concrete, place + (Vector3.Up * 0.1f), Vector3.Up, Eye);
+        }
+    }
+
+    private ThingView? m_Things;
+
+    /// <summary>See <see cref="ThingView.Settled"/>.</summary>
+    public event Action<int, Transform3D>? VehicleSettled;
+
+    /// <summary>Large things follow what the client knows.</summary>
+    public void ShowThings(ThingField field, double seconds) => m_Things?.Show(field, seconds);
+
+    private void Land(DecorMaterial material, float kilos, Vector3 place, float speed)
     {
         const float loudest = 5;
-        float kilos = type.TumbleShape.Kilos;
-        SurfaceKind kind = SurfaceOf(type.Kind);
-        string[] files = type.Kind == DecorMaterial.Metal ? m_SheetSounds : type.Kind == DecorMaterial.Cardboard ? m_ThudSounds : m_ImpactSounds[(int)kind];
+        SurfaceKind kind = SurfaceOf(material);
+        string[] files = material == DecorMaterial.Metal ? m_SheetSounds : material == DecorMaterial.Cardboard ? m_ThudSounds : m_ImpactSounds[(int)kind];
         float distance = Mathf.Clamp(12 + (kilos * 0.7f), 12, 35), volume = Mathf.Clamp(speed / loudest, 0.12f, 1);
         if (m_Time >= m_NextLanding && place.DistanceTo(Eye) < distance && m_Assets!.AnyOf(files) is AudioStream sound)
         {

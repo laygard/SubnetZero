@@ -69,7 +69,7 @@ public readonly record struct TumbleImpact(float Seconds, float Speed, Vector3 P
 /// <summary>Everything that happens to a thing from a push until it lies still.</summary>
 public sealed class TumblePath
 {
-    internal const float PoseSeconds = 0.02f;
+    public const float PoseSeconds = 0.02f;
 
     internal List<(Vector3 Center, Quaternion Turn)> Poses { get; } = [];
     internal List<TumbleImpact> Hits { get; } = [];
