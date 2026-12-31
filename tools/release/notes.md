@@ -7,7 +7,7 @@
 - **Regen und Gewitter** auf jeder Map: Der Host wählt in den Regeln unter „Wetter“. Boden und Wände werden nass, unter Dächern bleibt es trocken, und der Donner folgt dem Blitz
 - **Rauch** ist dichter und körniger, liegt am Boden auf und bekommt Licht und Schatten der Umgebung ab. Er verdeckt genauso viel wie vorher
 - **Einschusslöcher** nehmen Farbe und Licht der Fläche an, in der sie sitzen
-- **Erster Start**: Das Laden steht nicht mehr eine halbe Minute still, während sich die Grafikkarte vorbereitet. Der Ladebildschirm sagt, was passiert
+- **Erster Start**: Das Laden steht nicht mehr eine halbe Minute still, während sich die Grafikkarte vorbereitet. Der längste Halt war auf einem Laptop mit RTX 3080 noch etwa zwei Sekunden lang. Der Ladebildschirm sagt, was passiert
 - **Maps**: keine dünnen dunklen Streifen mehr in der Luft, lose Ziegel und kleine Teile haben wieder alle Seiten. In Borgo ist das Fenster neben dem Tisch weg
 
 **English**
@@ -17,7 +17,7 @@
 - **Rain and thunderstorms** on every map: the host chooses under "Weather" in the rules. Grounds and walls get wet, it stays dry below roofs, and thunder follows the lightning
 - **Smoke** is denser and lumpier, sits on the ground and takes the light and shadows around it. It hides as much as before
 - **Bullet holes** take the color and light of the surface they are in
-- **First start**: loading no longer stands still for half a minute while the graphics card gets ready. The loading screen says what is going on
+- **First start**: loading no longer stands still for half a minute while the graphics card gets ready. The longest stop was about two seconds on a laptop with an RTX 3080. The loading screen says what is going on
 - **Maps**: no more thin dark stripes in the air, loose bricks and small parts have all their sides again. The window beside the table in Borgo is gone
 
 ## Download
