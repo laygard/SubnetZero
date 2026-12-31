@@ -14,6 +14,11 @@ public sealed partial class WorldView
     private const float SunBlur = 1.2f;
     private const float CloudBlur = 3;
 
+    /// <summary>For <see cref="MapLight.EvenShadows"/>.</summary>
+    private const float EvenBlur = 1.6f;
+    private const float EvenNormalBias = 0.8f;
+    private const float UsualNormalBias = 2;
+
     private static readonly Color m_FlashColor = new(0.8f, 0.87f, 1);
 
     private readonly RainView m_RainView = new();
@@ -37,7 +42,7 @@ public sealed partial class WorldView
     /// <summary>Snow falls without lightning.</summary>
     private bool HasLightning => m_Weather == Weather.Storm && Snow == 0;
 
-    private bool HasSoftSun => m_Weather != Weather.Dry && !Rain.Without("shadows");
+    private bool HasSoftSun => m_GameMap?.Light.EvenShadows == true || (m_Weather != Weather.Dry && !Rain.Without("shadows"));
 
     /// <summary>The light of the map as the weather makes it.</summary>
     private MapLight LightOfNow => Rain.Without("sky") ? RainLight.Of(m_GameMap?.Light ?? new MapLight(), m_Weather) with { Sky = m_GameMap?.Light.Sky } : RainLight.Of(m_GameMap?.Light ?? new MapLight(), m_Weather);

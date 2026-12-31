@@ -105,6 +105,12 @@ public sealed record MapLight
     /// </summary>
     public bool Indoors { get; init; }
 
+    /// <summary>
+    /// True if all shadows of the sun shall have equally soft edges. Otherwise they become softer with the distance to what throws them,
+    /// which the graphics card has to look for in every point, in a large hall also in all those that never see the sun.
+    /// </summary>
+    public bool EvenShadows { get; init; }
+
     /// <summary>True if all lamps turn red and a siren sounds as soon as a charge ticks.</summary>
     public bool RedAlert { get; init; }
 
