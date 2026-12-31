@@ -454,6 +454,7 @@ public sealed partial class ViewModel : Node3D
             }
 
             HandsAreQuiet = false;
+            model.HasRounds = !empty;
             model.HeldOpen = empty && weapon.Slot == 2 && weapon.Cycle == WeaponCycle.Self && weapon.Class == WeaponClass.Pistol;
             if (model.Round is not null)
             {

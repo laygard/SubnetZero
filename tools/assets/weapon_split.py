@@ -65,13 +65,13 @@ MODELS = {
     "rifle_silenced": ({"magazine": _magazine(0.075, 0.18, -0.2, 0.012, -0.024)}, (-0.0745, 0.122)),
     "rifle_scoped": ({"bolt": {"box": _knob(0.075, 0.0665, 0.0135, -1)}, "magazine": _magazine(0.075, 0.17, -0.15, 0.016, -0.001)}, (-0.115, 0.1165)),
     "sniper_light": ({"bolt": {"box": (-0.012, 0.07, -0.11, 0.002, 0.005, 0.07), "without": [(0.0, 0.03, -0.09, -0.06, 0.058, 0.07)]}, "magazine": {"box": (-0.0135, 0.0135, 0.03, 0.102, -0.035, 0.011), "below": -0.0045}}, (-0.128, 0.1055)),
-    "sniper_heavy": ({"bolt": {"box": (-0.014, 0.08, -0.14, -0.004, -0.003, 0.0705), "without": [(0.015, 0.03, -0.05, -0.04, 0.03, 0.045)]}, "magazine": _magazine(0.058, 0.142, -0.11, -0.006, -0.019)}, (-0.142, 0.1225)),
+    "sniper_heavy": ({"bolt": {"box": (-0.014, 0.08, -0.14, -0.004, -0.003, 0.0705), "without": [(0.015, 0.03, -0.05, -0.04, 0.03, 0.045)]}, "magazine": _magazine(0.058, 0.144, -0.11, -0.006, -0.019)}, (-0.142, 0.1225)),
     "sniper_auto": ({"bolt": {"box": _knob(0.092, 0.0685, 0.0145, -1)}, "magazine": _magazine(0.07, 0.18, -0.17, 0.008, -0.018)}, (-0.138, 0.127)),
     "sniper_auto_b": ({"bolt": {"box": _knob(0.092, 0.0685, 0.0145, -1)}, "magazine": _magazine(0.07, 0.18, -0.16, 0.008, -0.018)}, (-0.132, 0.1295)),
     "sniper_lever": ({"lever": {"box": (-0.0062, 0.0062, -0.125, 0.07, -0.09, 0.0125), "without": [(-0.005, 0.005, 0.012, 0.03, -0.02, 0.013)]}}, (-0.104, 0.1085)),
     "mg_light": ({"bolt": {"box": _knob(0.042, 0.0695, 0.0155)}, "magazine": {"box": (-0.07, 0.07, 0.076, 0.146, -0.164, 0.0145), "without": [(-0.01, 0.01, 0.07, 0.081, -0.02, 0.013)]}}, (-0.092, 0.106)),
     "mg_medium": ({"cover": {"box": (-0.0275, 0.0275, -0.0945, 0.1475, 0.0755, 0.14), "without": [(-0.03, 0.03, 0.147, 0.17, 0.07, 0.09)]}, "bolt": {"box": _knob(0.102, 0.0285, 0.0195, 1, 0.04)}, "magazine": {"box": (-0.07, 0.03, 0.024, 0.202, -0.135, 0.072), "without": [(-0.0138, 0.03, 0.02, 0.17, -0.01, 0.08), (-0.028, 0.03, 0.02, 0.17, 0.0036, 0.0535), (-0.0265, 0.0265, 0.02, 0.17, 0.0575, 0.0595)]}}, (-0.043, 0.1265)),
-    "mg_heavy": ({"magazine": {"box": (-0.142, -0.022, -0.17, 0.045, -0.145, 0.043), "without": [(-0.05, -0.02, -0.16, 0.03, -0.008, 0.0125)]}, "spinning": {"box": (-0.046, 0.046, 0.0995, 0.67, -0.0115, 0.0815)}}, None),
+    "mg_heavy": ({"magazine": {"box": (-0.142, -0.022, -0.17, 0.045, -0.145, 0.043), "without": [(-0.05, -0.02, -0.12, 0.03, -0.008, 0.0125)]}, "spinning": {"box": (-0.046, 0.046, 0.0995, 0.67, -0.0115, 0.0815)}}, None),
     "crossbow": ({"round": {"box": (-0.013, 0.013, -0.02, 0.4, 0.0505, 0.075), "without": [(-0.013, 0.013, -0.025, 0.035, 0.0625, 0.076)]}}, (-0.142, 0.1155)),
     "grenade_launcher": ({"cylinder": {"box": (-0.0535, 0.0535, 0.04, 0.195, -0.03, 0.078)}}, (0.082, 0.1228)),
     "flamethrower": ({"magazine": {"box": (-0.07, 0.07, 0.07, 0.2525, -0.083, -0.0118)}}, (-0.085, 0.086)),
@@ -141,8 +141,9 @@ def split(path, report=print, again=False):
     document, binary = _read(path)
     nodes = document["nodes"]
     body = next(node for node in nodes if node.get("name") == name)
+    changed = _drop_leftovers(document, body)
+    nodes = document["nodes"]
     known = {node.get("name") for node in nodes}
-    changed = False
     if eye is not None and "sight" not in known:
         nodes.append({"name": "sight", "translation": [0, eye[1], -eye[0]]})
         body.setdefault("children", []).append(len(nodes) - 1)
@@ -151,8 +152,29 @@ def split(path, report=print, again=False):
         _split_mesh(document, binary, body, parts, name, report)
         changed = True
     if changed:
+        _drop_unused(document, binary)
         document["buffers"][0]["byteLength"] = len(binary) + (-len(binary) % 4)
         _write(path, document, binary)
+
+
+def _drop_leftovers(document, body):
+    """Shapes that a builder made but did not use are exported next to the weapon. They would hang in the air as soon as a part moves away."""
+    nodes, roots = document["nodes"], document["scenes"][0]["nodes"]
+    left = [i for i in roots if "mesh" in nodes[i] and nodes[i] is not body]
+    if not left:
+        return False
+    meshes = {nodes[i]["mesh"] for i in left}
+    place = {old: new for new, old in enumerate(i for i in range(len(nodes)) if i not in left)}
+    mesh = {old: new for new, old in enumerate(i for i in range(len(document["meshes"])) if i not in meshes)}
+    document["scenes"][0]["nodes"] = [place[i] for i in roots if i in place]
+    document["nodes"] = kept = [nodes[i] for i in place]
+    document["meshes"] = [document["meshes"][i] for i in mesh]
+    for node in kept:
+        if "mesh" in node:
+            node["mesh"] = mesh[node["mesh"]]
+        if "children" in node:
+            node["children"] = [place[i] for i in node["children"]]
+    return True
 
 
 def _split_mesh(document, binary, body, parts, name, report):

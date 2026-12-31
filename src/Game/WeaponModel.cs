@@ -25,6 +25,8 @@ public sealed partial class WeaponModel : Node3D
     private readonly MovingPart? m_Bolt;
     private readonly MovingPart? m_Pump;
     private readonly MovingPart? m_Lever;
+    private readonly Node3D? m_Rounds;
+    private readonly Node3D? m_Follower;
     private readonly MovingPart? m_Cylinder;
     private readonly MovingPart? m_Barrels;
     private readonly MovingPart? m_Spinning;
@@ -75,6 +77,9 @@ public sealed partial class WeaponModel : Node3D
             m_Round = PartOf("round");
             m_Cover = PartOf("cover");
             Magazine = PartOf("magazine");
+            m_Rounds = m_Model.FindChild("rounds", true, false) as Node3D;
+            m_Follower = m_Model.FindChild("follower", true, false) as Node3D;
+            HasRounds = true;
         }
 
         Aabb whole = m_Model is null ? new Aabb(new Vector3(0, 0, -0.5f), new Vector3(0, 0.07f, 0.55f)) : BoundsOf(m_Model);
@@ -138,6 +143,18 @@ public sealed partial class WeaponModel : Node3D
             grenade.Rotation = new Vector3(-Mathf.Pi / 2, 0, 0);
             drum.Node.AddChild(grenade);
             m_Loaded.Add(grenade);
+        }
+    }
+
+    /// <summary>Whether cartridges lie in the magazine. Without them the plate below them has come up to its opening.</summary>
+    public bool HasRounds
+    {
+        get;
+        set
+        {
+            field = value;
+            m_Rounds?.Visible = value;
+            m_Follower?.Visible = !value;
         }
     }
 

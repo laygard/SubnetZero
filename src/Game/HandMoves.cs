@@ -138,6 +138,7 @@ public sealed class HandMoves
         {
             magazine.Move(Vector3.Zero);
             magazine.Node.Visible = !magazine.IsGenerated;
+            m_Model.HasRounds = true;
         }
 
         if (m_Cartridge is not null)
@@ -281,6 +282,8 @@ public sealed class HandMoves
         }
 
         magazine.Place(place);
+        // The old one is out of sight before the new one comes.
+        m_Model.HasRounds = !FromEmpty || now > (moments.Out + fetched) / 2;
         magazine.Node.Visible = !magazine.IsGenerated || (now > moments.Catch && now < moments.In);
         if (falls)
         {
@@ -436,6 +439,7 @@ public sealed class HandMoves
         if (m_Model.Magazine is MovingPart magazine)
         {
             float share = Mathf.Clamp((now - 0.05f) / 0.05f, 0, 1);
+            m_Model.HasRounds = !FromEmpty || now > 0.2f;
             magazine.Move(now < 0.1f ? new Vector3(0, -0.1f, 0.03f) * share * share : Vector3.Zero);
             if (passed(0.1f))
             {
