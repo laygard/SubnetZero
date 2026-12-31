@@ -30,7 +30,7 @@ public sealed partial class AutoTest
             m_Gaps.Add((now - m_LastFrame) / 1000.0);
             if (m_Gaps[^1] > NoticedMilliseconds)
             {
-                GD.Print($"LOADING frame of {m_Gaps[^1]:0} ms at {(now / 1000000.0) - m_PhaseStart:0.00} s, {m_Main.Session?.Client.Status}, {(m_Main.Session?.LoadingProgress ?? 0) * 100:0} %");
+                GD.Print($"LOADING frame of {m_Gaps[^1]:0} ms at {(now / 1000000.0) - m_PhaseStart:0.00} s, {m_Main.Session?.Client.Status}, {(m_Main.Session?.LoadingProgress ?? 0) * 100:0.0} %{(m_Main.Session?.IsPreparingGraphics == true ? ", graphics" : "")}");
             }
         }
 
@@ -43,11 +43,20 @@ public sealed partial class AutoTest
             Screenshot(m_LoadingStep == 1 ? "map" : "change");
         }
 
+        if (m_Main.Session?.PreparingSeconds is 5 && m_LoadingStep is 1)
+        {
+            Screenshot("first");
+        }
+
         switch (m_LoadingStep)
         {
             case 0 when m_Time > 1.5 && Argument("--join") is not null:
                 // Only this one connection.
                 (m_LoadingStep, m_CancelRound) = (5, m_CancelPoints.Length);
+                break;
+            case 0 when m_Time > 1.5 && Switch("--cancel"):
+                // Without two whole maps before that.
+                m_LoadingStep = 5;
                 break;
             case 0 when m_Time > 1.5:
                 BeginLoadingStep();
@@ -136,6 +145,8 @@ public sealed partial class AutoTest
         ("at the beginning of the files", main => main.Session is { Client.CanBuildWorld: true }),
         ("in the middle of the files", main => main.Session is { LoadingProgress: > 0.4f }),
         ("at the end", main => main.Session is { LoadingProgress: > 0.95f }),
+        // Where it takes less than a second there is nothing to cancel.
+        ("while the graphics card gets ready", main => main.Session is { IsPreparingGraphics: true } session && (session.PreparingSeconds >= 1 || session.Client.Status == ClientStatus.Connected)),
         ("behind the first picture", main => main.Session is { IsLoading: true, Client.Status: ClientStatus.Connected }),
     ];
 

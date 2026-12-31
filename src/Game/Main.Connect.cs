@@ -228,7 +228,7 @@ public sealed partial class Main
 
             return view with
             {
-                Stage = ConnectStage.Map, Share = share, StageText = Loca.Text(m_Session.WaitsForPlayer ? "connect.ready" : m_Session.IsPreparingGraphics ? "connect.preparing" : "connect.building"), StageDetails = Loca.Text("connect.percent", (int)(share * 100)),
+                Stage = ConnectStage.Map, Share = share, StageText = Loca.Text(m_Session.WaitsForPlayer ? "connect.ready" : m_Session.IsFirstOnThisCard ? "connect.preparing_first" : m_Session.IsPreparingGraphics ? "connect.preparing" : "connect.building"), StageDetails = m_Session.IsFirstOnThisCard ? Loca.Text("connect.seconds", m_Session.PreparingSeconds) : Loca.Text("connect.percent", (int)(share * 100)),
                 ModsResult = loaded == 0 ? Loca.Text("connect.mods_here") : Loca.Text("connect.mods_loaded", Megabytes(loaded)),
             };
         }

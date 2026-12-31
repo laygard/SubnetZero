@@ -117,6 +117,10 @@ public sealed partial class WorldView : Node3D
     private PlayerFigure? m_Self;
     private PlayerFigure? m_OwnLegs;
     private readonly FilmLook m_Film = new();
+
+    /// <summary>Makes the graphics card ready for a new map.</summary>
+    public ShaderWarmUp WarmUp { get; } = new();
+
     private bool m_HasViewSun;
     /// <summary>Strong sun and calm shade look more like a real day than an even light.</summary>
     private const float SunStrength = 1.35f;
@@ -196,11 +200,7 @@ public sealed partial class WorldView : Node3D
         m_Map = new Node3D();
         (m_MapModel, m_NightThings) = (model, null);
         AddChild(m_Map);
-        if (m_Environment is null)
-        {
-            AddLight(graphics);
-        }
-
+        AddLight(graphics);
         SetLight(map.Light);
         m_RoomLamps.Clear();
         m_RoomLampPlaces.Clear();
@@ -345,6 +345,13 @@ public sealed partial class WorldView : Node3D
             glass.GlobalPosition = eye * new Vector3(0, 0, -1);
         }
 
+        // Until here nothing of it was drawn.
+        foreach (LoadStep step in WarmUp.Run(GetViewport()))
+        {
+            yield return step;
+        }
+
+        GetViewport().Disable3D = false;
         m_Impacts.ShowSamples(eye * new Vector3(0, 0, -1));
         ShowFireSamples(eye * new Vector3(0, 0, -1));
         for (int i = 0, shown = 0; i < pictures; i++)
@@ -359,6 +366,7 @@ public sealed partial class WorldView : Node3D
             ulong start = Time.GetTicksMsec();
             yield return LoadStep.Wait;
             isSlow = Time.GetTicksMsec() - start > SlowPicture * 1000;
+            ShaderWarmUp.Mark("picture " + i);
         }
 
         samples?.QueueFree();
@@ -368,8 +376,15 @@ public sealed partial class WorldView : Node3D
     }
 
     /// <summary>Light that is calculated live, so maps from mods look right without any preparation in the editor.</summary>
-    private void AddLight(GraphicsChoice graphics)
+    /// <param name="graphics">What the player has chosen.</param>
+    public void AddLight(GraphicsChoice graphics)
     {
+        if (m_Environment is not null)
+        {
+            return;
+        }
+
+        AddChild(WarmUp);
         AddChild(m_Film);
         AddChild(m_WaterTint);
         AddChild(m_HandLight);
@@ -506,7 +521,15 @@ public sealed partial class WorldView : Node3D
         // FSR 2 only needs help with what is thinner than a pixel.
         int samples = smoothsItself && graphics.CanSampleWires && graphics[GraphicsParts.Wires] > 0 ? graphics[GraphicsParts.Wires] + 1 : edges;
         viewport.Msaa3D = samples switch { 2 => Viewport.Msaa.Msaa2X, 3 => Viewport.Msaa.Msaa4X, 4 => Viewport.Msaa.Msaa8X, _ => Viewport.Msaa.Disabled };
+        // The engine prepares all materials for the number from the project, no matter what the picture really has. Another one would mean
+        // that everything is prepared twice, the second time while somebody waits for the picture.
+        if (ProjectSettings.GetSetting(SamplesSetting).AsInt32() != (int)viewport.Msaa3D)
+        {
+            ProjectSettings.SetSetting(SamplesSetting, (int)viewport.Msaa3D);
+        }
     }
+
+    private const string SamplesSetting = "rendering/anti_aliasing/quality/msaa_3d";
 
     /// <summary>
     /// The finest levels: reflections, corners and bounced light in full resolution and with more rays. The same light as
