@@ -20,8 +20,9 @@ public sealed partial class WorldView
     /// <summary>How much of the light outside the last wall gets that a ray reaches.</summary>
     private const float LastWallLight = 0.4f;
 
-    /// <summary>And how much of the light of the sun, which by then was thrown back several times.</summary>
-    private const float LastWallSun = 0.5f;
+    /// <summary>And how much of the light of the sun, which by then was thrown back several times. After the first wall it is less, or "normal" would be brighter than "fine".</summary>
+    private const float LastWallSun = 0.12f;
+    private const float LastWallSunFine = 0.5f;
 
     /// <summary>Stronger than real, as only the first walls are followed. Otherwise nobody would be seen in the shade of a sunny street. Rain is not affected.</summary>
     private const float RaySunStrength = 3;
@@ -143,9 +144,9 @@ public sealed partial class WorldView
         m_Rays.SunLight = m_Sun.Visible ? sun : Colors.Black;
         m_Rays.EvenLight = even * (1 - share) * energy;
         m_Rays.SkyLight = share * energy;
-        m_Rays.MeanLight = (mean * LastWallLight) + (m_Rays.SunLight * LastWallSun);
-        m_Rays.SunLight *= RaySunStrength;
         m_Rays.Bounces = m_Graphics[GraphicsParts.Rays] > 1 ? 2 : 1;
+        m_Rays.MeanLight = (mean * LastWallLight) + (m_Rays.SunLight * (m_Rays.Bounces > 1 ? LastWallSunFine : LastWallSun));
+        m_Rays.SunLight *= RaySunStrength;
         m_Rays.Coarseness = GetViewport().MeshLodThreshold;
         m_Rays.HasMirrors = m_Graphics[GraphicsParts.RayMirrors] > 0;
         if (!m_Rays.Enabled)
