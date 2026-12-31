@@ -139,6 +139,9 @@ class Map:
         self.eyes = np.array(sorted({tuple(eye) for eye in np.asarray([e[:3] for e in eyes(data)], float).round(2).tolist()}))
         self.walls = [self.breach(b) for b in data.get("breaches", [])]
         self.taken = list(self.walls)
+        # Crates and other large things that an explosion throws away carry nothing.
+        self.things = [(np.array(t["center"], float) - np.array(t["size"], float) / 2 - 0.05, np.array(t["center"], float) + np.array(t["size"], float) / 2 + 0.05) for t in data.get("things", [])]
+        self.taken += self.things
         self.rooms = [(room.name, np.array(room.area[0], float), np.array(room.area[1], float)) for room in ROOMS.get(name, [])]
         self.models, self.trims = {}, {}
         # Somebody who stands is seen at 0.5 m and at 1.65 m.
@@ -283,7 +286,8 @@ def ceiling_above(world, spot, normal, out=0.08):
 def walls_of(world):
     result = []
     for owner, (low, high) in enumerate(world.boxes):
-        if world.looks[owner] in LOOSE or high[1] - low[1] < 1.9:
+        middle = (low + high) / 2
+        if world.looks[owner] in LOOSE or high[1] - low[1] < 1.9 or any((middle > a).all() and (middle < b).all() for a, b in world.things):
             continue
         for axis in (0, 2):
             if high[2 - axis] - low[2 - axis] >= 0.8:
