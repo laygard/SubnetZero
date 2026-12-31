@@ -149,6 +149,7 @@ internal static class WeatherTests
             var outward = new Vector3(-MathF.Sin(climber.Yaw), 0, -MathF.Cos(climber.Yaw));
             Vector3 middle = climber.Position + new Vector3(0, climber.Height * 0.6f, 0) + (outward * 0.5f);
             Check.That(map.FirstHit(middle, -outward, 1) is (float far, _) && MathF.Abs(far - 0.5f) < 0.2f, $"{id}: a wall behind the ivy at {climber.Position}");
+            Check.That(map.FirstHit(middle, -Vector3.UnitY, (climber.Height * 0.6f) + 0.5f) is not null, $"{id}: somebody can stand in front of the ivy at {climber.Position}");
         }
     }
 

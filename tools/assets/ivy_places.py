@@ -55,6 +55,12 @@ def patch(tree, walls, foot, out, along, wide, things):
     return front, HIGHEST
 
 
+def walkable(plan, foot, out):
+    """Outside the borders there is only a picture of the ground, nobody sees the walls there"""
+    x, z = foot.x + out.x * 0.6, foot.z + out.z * 0.6
+    return any(abs(x - box["center"][0]) <= box["size"][0] / 2 and abs(z - box["center"][2]) <= box["size"][2] / 2 and abs(box["center"][1] + box["size"][1] / 2 - foot.y) < 0.4 for box in plan["boxes"])
+
+
 def places(folder, plan, wanted, away):
     tree, walls = solid(os.path.join(folder, plan["model"]))
     things = [Vector(entry["position"]) for key in ("details", "decor") for entry in plan.get(key, []) if not re.search("weed|fern|tuft|straw|stones|litter", entry.get("part", "") + entry.get("model", ""))]
@@ -82,6 +88,8 @@ def places(folder, plan, wanted, away):
                 if ground[0] is None or ground[1].y < 0.9:
                     continue
                 foot = Vector((spot.x, ground[0].y, spot.z))
+                if not walkable(plan, foot, out):
+                    continue
                 near = min(((start - foot).length for start in starts), default=99)
                 if near > 26 or tree.ray_cast(foot + out * 0.7 + Vector((0, 1, 0)), Vector((0, 1, 0)), 40)[0] is not None:
                     continue
