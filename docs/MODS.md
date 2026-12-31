@@ -519,6 +519,7 @@ Oberflächen für die Quader von Maps, zum Beispiel `materials/rot.json`:
 | `color` | Farbe. Zusammen mit `albedo` tönt sie das Bild |
 | `albedo`, `normal`, `orm` | Bilder für Farbe, Struktur und Oberfläche. `orm` enthält Schatten in Spalten (Rot), Rauheit (Grün) und Metall (Blau), wie bei glTF |
 | `height`, `depth` | Graues Bild der Höhen (Weiß ist oben) und der Abstand zwischen Schwarz und Weiß in Metern, höchstens 0.2. Fugen haben damit bei hoher Grafik echte Tiefe |
+| `joints` | 0 bis 1: So dunkel wird die untere Hälfte von `height`, damit man Fugen auch im Stehen sieht. Ohne Angabe 0 |
 | `roughness`, `metallic` | 0 bis 1, Standard 0.9 und 0. Zählen nur ohne `orm` |
 | `meters` | So viele Meter deckt eine Wiederholung des Bildes ab, Standard 2 |
 | `scatter` | `true` mischt das Bild mit sich selbst an anderen Stellen, damit man die Wiederholung nicht sieht. Nur für Oberflächen ohne Muster, also nicht für Ziegel |

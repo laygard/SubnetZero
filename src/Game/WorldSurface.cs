@@ -40,6 +40,7 @@ public static class WorldSurface
         uniform sampler2D worn_orm : filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
         uniform float worn_scale = 0.5;
         uniform float worn_share = 0.0;
+        uniform float joints = 0.0;
         // 0 to 1, how much of the ground is wet
         uniform float wet = 0.0;
         // 1 for a lawn, which soaks up almost all of the rain
@@ -274,6 +275,10 @@ public static class WorldSurface
                     n = normalize(vec3(n.xy + g.xy * grain * near * (1.0 - 0.8 * orm.b * metal), n.z));
                 }
                 n = turned ? vec3(n.y, -n.x, n.z) : n;
+                if (joints > 0.0 && quality > 0) {
+                    // Little light gets into joints. They are the lower half of the heights.
+                    paint *= 1.0 - joints * (1.0 - smoothstep(0.1, 0.5, textureGrad(height_map, uv, dx, dy).r));
+                }
                 color += paint * share;
                 surface += orm * share;
                 normal += to_world(n, axis, base) * share;
@@ -503,6 +508,7 @@ public static class WorldSurface
         material.SetShaderParameter("rough", like.Roughness);
         material.SetShaderParameter("metal", like.Metallic);
         material.SetShaderParameter("depth", height is null ? 0 : info.Depth);
+        material.SetShaderParameter("joints", height is null ? 0 : Mathf.Clamp(info.Joints, 0, 1));
         material.SetShaderParameter("scatter", info.Scatter);
         material.SetShaderParameter("stain", info.Stain);
         material.SetShaderParameter("grain", 0.2f * Mathf.Clamp(info.Grain, 0, 1));

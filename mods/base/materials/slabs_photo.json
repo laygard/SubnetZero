@@ -5,6 +5,7 @@
   "normal": "assets/textures/slabs_photo_normal.ktx2",
   "orm": "assets/textures/slabs_photo_orm.ktx2",
   "height": "assets/textures/slabs_photo_height.jpg",
-  "depth": 0.01,
+  "depth": 0.02,
+  "joints": 0.6,
   "meters": 4
 }

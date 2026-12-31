@@ -71,6 +71,8 @@ SMOOTH = ("cladding_photo", "metal_photo", "floor_photo", "floor_old_photo", "pl
 RELIEF = ("brick_photo", "setts_photo", "roof_tiles_photo", "rubble_photo", "paving_photo", "ballast_photo", "slabs_photo", "rock_photo", "sandstone_photo")
 # Their picture of the heights is empty. Slopes and shadows tell the heights as well.
 WITHOUT_HEIGHTS = ("sandstone_photo",)
+# Joints that are too narrow to be seen while standing. They become deeper than everything else, the surface keeps the upper half.
+DEEP_JOINTS = ("sandstone_photo", "slabs_photo")
 
 
 def to_linear(image):
@@ -149,7 +151,29 @@ def stretch(height):
     return np.clip((height - low) / (high - low), 0, 1)
 
 
+def joints_of(normal):
+    """0 to 1: long straight lines with steep sides."""
+    steps = np.fft.fftfreq(1024)
+    right, down = np.meshgrid(steps, steps)
+    steep = np.fft.fft2(np.hypot(normal[..., 0], normal[..., 1]))
+
+    def soft(wide, high):
+        return np.fft.ifft2(steep * np.exp(-2 * np.pi ** 2 * ((right * wide) ** 2 + (down * high) ** 2))).real
+
+    lines = [soft(22, 2.5) - soft(22, 10), soft(2.5, 22) - soft(10, 22)]
+    share = np.clip((np.maximum(*[line / line.std() for line in lines]) - 2.2) / 1.6, 0, 1)
+    return share * share * (3 - 2 * share)
+
+
 def heights_of(files, name):
+    height = plain_heights_of(files, name)
+    if name in DEEP_JOINTS:
+        normal = np.asarray(Image.open(files["nor_gl"]).convert("RGB").resize((1024, 1024), Image.BOX), dtype=float) / 127.5 - 1
+        height = (0.5 + 0.5 * height) * (1 - joints_of(normal))
+    return height
+
+
+def plain_heights_of(files, name):
     if name not in WITHOUT_HEIGHTS:
         return stretch(np.asarray(Image.open(files["displacement"]).convert("L").resize((1024, 1024), Image.BOX), dtype=float) / 255)
 

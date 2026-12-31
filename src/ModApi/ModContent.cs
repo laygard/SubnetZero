@@ -215,6 +215,9 @@ public sealed record MaterialInfo
     /// <summary>Meters between black and white in <see cref="Height"/>.</summary>
     public float Depth { get; init; } = 0.02f;
 
+    /// <summary>0 to 1: how dark the lower half of the heights is, for joints between stones.</summary>
+    public float Joints { get; init; }
+
     /// <summary>
     /// A sheet with pictures for painted parts of a map model, such as "wear". The model says with its texture coordinates which part of it is shown,
     /// and transparent places stay free.
@@ -759,6 +762,11 @@ public sealed class ModContent
             if (!(material.Depth is >= 0 and <= 0.2f))
             {
                 throw new ModException($"{material.Id}: 'depth' must be between 0 and 0.2");
+            }
+
+            if (!(material.Joints is >= 0 and <= 1))
+            {
+                throw new ModException($"{material.Id}: 'joints' must be between 0 and 1");
             }
 
             string[] kinds = Enum.GetNames<SurfaceKind>().Select(name => name.ToLowerInvariant()).ToArray();
