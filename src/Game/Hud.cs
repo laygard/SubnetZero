@@ -186,7 +186,8 @@ public sealed partial class Hud : Control
 
     /// <param name="ghost">Null while the player is alive or has just died.</param>
     /// <param name="fullMenu">A menu for which the game stops, so nothing else has to be seen.</param>
-    public void ShowState(GameClient client, string hostInfo, bool showScore, in HudView view, bool menuOpen, bool fullMenu, GhostState? ghost, KillCamState? killCam = null)
+    /// <param name="highMenu">A menu that begins right below the score.</param>
+    public void ShowState(GameClient client, string hostInfo, bool showScore, in HudView view, bool menuOpen, bool fullMenu, bool highMenu, GhostState? ghost, KillCamState? killCam = null)
     {
         bool connected = client.Status == ClientStatus.Connected;
         bool playing = connected && client.Match.Phase == MatchPhase.Running;
@@ -198,8 +199,15 @@ public sealed partial class Hud : Control
         bool table = connected && (showScore || !playing) && !menuOpen && killCam is null;
         m_Score.Visible = table;
         m_Match.Shown = connected && killCam is null;
+        if (killCam is not null)
+        {
+            // The bar of the replay stands in the same place, so there is no time to fade.
+            m_Match.Vanish();
+        }
+
         m_KillCam.Shown = connected && killCam is not null && !menuOpen;
-        m_Feed.Shown = killCam is null;
+        // It would shine through the values of the weapon.
+        m_Feed.Shown = killCam is null && !highMenu;
         m_Streak.Shown = playing && killCam is null && !table && !menuOpen;
         if (!connected)
         {
@@ -225,7 +233,7 @@ public sealed partial class Hud : Control
         m_ModLines.Text = menuOpen || !playing ? "" : string.Join('\n', m_ModTexts.Values);
         m_ModLines.Visible = m_ModLines.Text.Length > 0;
         m_Controls.Text = m_ControlsLeft > 0 && playing && client.Alive && !client.State.Effects.Unarmed && !menuOpen ? Loca.Text(ControlsKey(client)) : "";
-        m_Match.Show(client);
+        m_Match.Show(client, highMenu);
         ShowOwn(client, view, playing && killCam is null, menuOpen, ghost);
 
         if (killCam is KillCamState replay)

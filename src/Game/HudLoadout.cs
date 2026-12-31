@@ -47,7 +47,7 @@ public sealed partial class HudLoadout : HudPart
         Place(LayoutPreset.BottomRight, new Vector2(-28 - PartWidth, -28 - PartHeight), new Vector2(PartWidth, PartHeight));
         const float left = PartWidth - AmmoWidth;
         const float top = PartHeight - Tall;
-        m_Name = AddText(17, left + 20, top + 9, color: Colors.White);
+        m_Name = AddText(17, left + 20, top + 7, color: Colors.White);
         m_Mode = AddText(14, left + 20, top + 34, color: Colors.White);
         m_Magazine = AddText(52, PartWidth - 112, top + 29, HorizontalAlignment.Right, Colors.White);
         m_Reserve = AddText(28, PartWidth - 22, top + 51, HorizontalAlignment.Right, HudTheme.Dim);

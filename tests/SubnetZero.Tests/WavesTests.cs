@@ -196,6 +196,17 @@ internal static class WavesTests
     }
 
     [Test]
+    public static void AllHelpersAreThereBeforeTheFirstWave()
+    {
+        using var match = new TestMatch(TestMatch.Defaults with { ModeId = Mode, Bots = 0, Rules = new Dictionary<string, double> { ["waves_helpers"] = 13, ["waves_pause"] = 8 } });
+        IScriptWorld world = match.Server;
+        match.Join("A");
+        match.RunUntil(() => world.Phase == "wave", 12, "the first wave");
+        Check.That(world.Players.Count(player => player.IsBot && player.Team == 1 && player.Alive) == 6, $"{world.GetTeamScore(1)} defenders");
+        Check.That(world.GetTeamScore(2) == 16, $"{world.GetTeamScore(2)} attackers");
+    }
+
+    [Test]
     public static void TwoPlayersHoldThePlaceOverTheNetwork()
     {
         using var match = new TestMatch(TestMatch.Defaults with { ModeId = Mode, Bots = 0, Rules = new Dictionary<string, double> { ["waves_pause"] = 5, ["waves_enemies"] = 1, ["waves_return"] = 2, ["max_health"] = 1000 } });
