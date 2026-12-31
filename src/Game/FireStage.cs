@@ -16,6 +16,7 @@ namespace SubnetZero.Game;
 /// [--map-views overview,street]: places, or how many of them, from <see cref="Tour.MapViews"/>
 /// [--turning 3]: one picture of a view that turns by so many degrees each time
 /// [--compare soft_lamps=1/soft_lamps=2]: each of these places once more with other parts, without loading again
+/// [--people x,z,yaw,character,person,weapon,speed[,crouched[,turn[,fall[,1]]]]/…]: figures that have just walked to these places, weapons by their number in the list, turn in degrees per second, a fall in meters, 1 to shoot; [--film 6]: a picture of it every so many frames
 /// [--hits upscaling=0/glow=0,reflections=0]: bullets, once for each group of changed parts
 /// </summary>
 public sealed partial class FireStage(ModContent content, string folder) : Node
@@ -197,6 +198,7 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
             }
         }
 
+        await ShowPeople();
         // The places that the tours of the maps show too, but without a match. So it also works where a picture takes long.
         string map = (Value("--place") ?? "base:arena").Split(',')[0].Split(':')[1];
         string shown = Value("--map-views") ?? "";
@@ -217,12 +219,13 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
             m_World.SetGraphics(Graphics(Value("--parts")));
         }
 
-        // [--looks 1,1.6,2,4,0,2/...]: from x, y, z to x, y, z
+        // [--looks 1,1.6,2,4,0,2[,40]/...]: from x, y, z to x, y, z, and the degrees from top to bottom
         foreach ((string look, int number) in (Value("--looks") ?? "").Split('/', StringSplitOptions.RemoveEmptyEntries).Select((look, number) => (look, number)))
         {
             float[] at = [.. Numbers(look)];
             m_World.ClearField();
             m_Camera.LookAtFromPosition(new Vector3(at[0], at[1], at[2]), new Vector3(at[3], at[4], at[5]));
+            m_Camera.Fov = at.Length > 6 ? at[6] : 75;
             await Frames(2);
             await Draw($"{map}-look{number}");
         }
@@ -256,6 +259,49 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
         }
 
         GetTree().Quit();
+    }
+
+    /// <summary>Lets the figures walk for a moment, so that all of their movements have settled. They stay for the pictures after this.</summary>
+    private async Task ShowPeople()
+    {
+        const float step = 1 / 60f;
+        List<(PlayerFigure Figure, float[] Plan)> people = [.. (Value("--people") ?? "").Split('/', StringSplitOptions.RemoveEmptyEntries).Select(plan => (new PlayerFigure(m_Assets), Numbers(plan)))];
+        people.ForEach(person =>
+        {
+            person.Figure.GroundBelow = m_World.GroundBelow;
+            person.Figure.Ground = feet => feet.Y - m_World.GroundBelow(feet + (Vector3.Up * 0.3f)).Y > 0.05f ? Footing.Air : Footing.Ground;
+            m_View.AddChild(person.Figure);
+        });
+        int pictures = int.Parse(Value("--people-frames") ?? "90", System.Globalization.CultureInfo.InvariantCulture);
+        for (int i = pictures; i >= 0 && people.Count > 0; i--)
+        {
+            foreach ((PlayerFigure figure, float[] plan) in people)
+            {
+                float yaw = Mathf.DegToRad(plan[2] - ((plan.Length > 8 ? plan[8] : 0) * i * step));
+                Vector3 place = new Vector3(plan[0], 0, plan[1]) - (new Basis(Vector3.Up, Mathf.DegToRad(plan[2])) * Vector3.Forward * plan[6] * i * step);
+                place.Y = m_World.GroundBelow(new Vector3(place.X, m_Camera.Position.Y + 0.3f, place.Z)).Y;
+                // A jump from a wall that ends in the middle of the time
+                float falls = (i - (pictures / 2)) * step;
+                place.Y += plan.Length > 9 && falls > 0 ? Mathf.Min(plan[9], falls * falls * 9.81f) : 0;
+                byte character = (byte)plan[3];
+                figure.Show(
+                    new Net.PlayerSnapshot((ushort)plan[4], WorldView.ToCore(place), yaw, 0, plan.Length > 7 && plan[7] > 0, true, (byte)(character == 0 ? 1 : 2), false, (byte)plan[5]),
+                    content.Weapons, new Net.Cosmetics(character, []), null, "", false, step);
+                if (plan.Length > 10 && i % 8 == 0)
+                {
+                    figure.ShowShot(content.Weapons.All[(int)plan[5]]);
+                }
+            }
+
+            await Frames(1);
+            if (Value("--film") is string between && i % int.Parse(between, System.Globalization.CultureInfo.InvariantCulture) == 0)
+            {
+                float[] at = Numbers(Value("--looks")!.Split('/')[0]);
+                m_Camera.LookAtFromPosition(new Vector3(at[0], at[1], at[2]), new Vector3(at[3], at[4], at[5]));
+                m_Camera.Fov = at.Length > 6 ? at[6] : 75;
+                await Draw($"film-{pictures - i:000}");
+            }
+        }
     }
 
     /// <summary>The cloud of a grenade while it grows, stands and passes, then from its edge and from its middle.</summary>
@@ -374,7 +420,7 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
         CharacterLook look = content.Characters[0].LookOf(0);
         var view = new ViewModel();
         m_Camera.AddChild(view);
-        view.Equip(m_Assets, weapon, null, m_Assets.CreateModel(look.Arms, OwnArms.Prepare), look.Gloves ?? look.Arms, sharp: true);
+        view.Equip(m_Assets, weapon, null, m_Assets.CreateArms(look), look.Gloves ?? look.Arms, sharp: true);
         var state = new PlayerState { OnGround = true, ActiveSlot = 1, Primary = new WeaponSlot(number, (short)weapon.Magazine, 100) };
         async Task Hold(int frames)
         {

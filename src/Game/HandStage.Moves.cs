@@ -196,7 +196,7 @@ public sealed partial class HandStage
     {
         var view = new ViewModel();
         m_Head.AddChild(view);
-        view.Equip(m_Assets, weapon, null, m_Assets.CreateModel(look.Arms, OwnArms.Prepare), look.Gloves ?? look.Arms, sharp: pictures);
+        view.Equip(m_Assets, weapon, null, m_Assets.CreateArms(look), look.Gloves ?? look.Arms, sharp: pictures);
         view.MagazineFell += (copy, _, _, _) => copy.QueueFree();
         if (shield is null)
         {
@@ -205,7 +205,7 @@ public sealed partial class HandStage
 
         var own = new OwnShield();
         m_Head.AddChild(own);
-        own.Show(m_Assets, shield, () => m_Assets.CreateModel(look.Arms, OwnArms.Prepare));
+        own.Show(m_Assets, shield, () => m_Assets.CreateArms(look));
         return (view, own);
     }
 

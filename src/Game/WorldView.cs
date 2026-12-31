@@ -533,6 +533,7 @@ public sealed partial class WorldView : Node3D
         m_Graphics = graphics;
         WorldSurface.SetQuality(graphics[GraphicsParts.Surfaces]);
         WorldSurface.SetAging(graphics[GraphicsParts.Aging] > 0);
+        FigureSurface.SetDetail(graphics[GraphicsParts.Figures] > 0);
         m_Film.HasMood = graphics[GraphicsParts.Mood] > 0;
         m_Grass?.SetLevel(graphics[GraphicsParts.Grass]);
         if (m_Undergrowth is not null)
@@ -688,6 +689,14 @@ public sealed partial class WorldView : Node3D
         if (m_Figures.TryGetValue(playerId, out PlayerFigure? figure))
         {
             figure.ShowBlow(weapon);
+        }
+    }
+
+    public void ShowShotOf(ushort playerId, Weapon weapon)
+    {
+        if (m_Figures.TryGetValue(playerId, out PlayerFigure? figure))
+        {
+            figure.ShowShot(weapon);
         }
     }
 
@@ -1076,6 +1085,7 @@ public sealed partial class WorldView : Node3D
                 figure.Stepped += PlayStep;
                 figure.Landed += PlayLanding;
                 figure.Ground = FootingAt;
+                figure.GroundBelow = GroundBelow;
                 AddChild(figure);
             }
 
@@ -1108,6 +1118,7 @@ public sealed partial class WorldView : Node3D
             m_Self.Stepped += PlayOwnStep;
             m_Self.Landed += PlayOwnLanding;
             m_Self.Ground = FootingAt;
+            m_Self.GroundBelow = GroundBelow;
             AddChild(m_Self);
         }
 

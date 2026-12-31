@@ -991,6 +991,8 @@ public sealed partial class GameSession : Node3D
             material.AlbedoColor = team != 0 ? WorldView.TeamColor(team).Darkened(0.35f) : new Color(0.42f, 0.44f, 0.4f);
         }
 
+        m_Assets.DressFigure(arms, character.TeamMaterials, stands: false);
+
         return arms;
     }
 
@@ -1086,6 +1088,7 @@ public sealed partial class GameSession : Node3D
         ShowHandling(item.ShooterId, weapon);
         Vector3 muzzle = m_World.MuzzleOf(item.ShooterId) ?? (WorldView.ToGodot(item.Shot.Origin) + new Vector3(0, -0.15f, 0));
         m_World.ShowMuzzle(muzzle, WorldView.ToGodot(PlayerState.DirectionFromAngles(item.Shot.Yaw, item.Shot.Pitch)), weapon);
+        m_World.ShowShotOf(item.ShooterId, weapon);
         if (weapon.IsGrenade)
         {
             m_World.ShowThrow(item.ShooterId);

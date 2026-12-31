@@ -833,6 +833,8 @@
   "graphics.surfaces_help": "Tiefe Fugen, feine Körnung und abgenutzte Stellen an Wänden und Böden.",
   "graphics.aging": "Alter und Schmutz: {0}",
   "graphics.aging_help": "Regenspuren, Schmutz und Moos an Wänden und Böden im Freien.",
+  "graphics.figures": "Haut und Stoff: {0}",
+  "graphics.figures_help": "Fäden, Falten und Staub auf der Kleidung der Figuren, Poren und weiches Licht auf der Haut.",
   "graphics.mood": "Filmfarben: {0}",
   "graphics.mood_help": "Warmes Licht und kühler Schatten wie in einem Film.",
   "graphics.grass": "Gras: {0}",

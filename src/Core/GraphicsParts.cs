@@ -89,6 +89,9 @@ public static class GraphicsParts
     /// <summary>Dirt, moss and runs of rain on walls and grounds outside.</summary>
     public static readonly GraphicsPart Aging = new("aging", [0, 1, 1, 1], [Off, "common.on"]) { IsDemanding = true };
 
+    /// <summary>Threads, creases and dust on the clothes of the figures, pores and soft light on their skin.</summary>
+    public static readonly GraphicsPart Figures = new("figures", [0, 1, 1, 1], [Off, "common.on"]);
+
     public static readonly GraphicsPart Grass = new("grass", [0, 1, 2, 2], [Off, "graphics.less", "graphics.full"]) { IsDemanding = true };
     public static readonly GraphicsPart Wind = new("wind", [2, 2, 2, 2], [Off, "graphics.less", "graphics.full"]) { IsFree = true };
 
@@ -109,7 +112,7 @@ public static class GraphicsParts
         new("graphics.group_resolution", [Upscaling, Scale, Sharpness, Wires, Edges]),
         new("graphics.group_light", [Shadows, ShadowReach, ContactShadows, SoftLamps, Corners, NearLight, BouncedLight, Reflections, Haze, Glow]),
         new("graphics.group_blur", [AimBlur, MotionBlur]),
-        new("graphics.group_details", [Textures, Filter, Surfaces, Aging, Grass, Wind, Rain, Lightning, Shapes, Film, Mood]),
+        new("graphics.group_details", [Textures, Filter, Surfaces, Aging, Figures, Grass, Wind, Rain, Lightning, Shapes, Film, Mood]),
     ];
 
     public static IEnumerable<GraphicsPart> All => Groups.SelectMany(group => group.Parts);

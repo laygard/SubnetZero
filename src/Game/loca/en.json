@@ -833,6 +833,8 @@
   "graphics.surfaces_help": "Deep joints, fine grain and worn spots on walls and grounds.",
   "graphics.aging": "Age and dirt: {0}",
   "graphics.aging_help": "Runs of rain, dirt and moss on walls and grounds outside.",
+  "graphics.figures": "Skin and cloth: {0}",
+  "graphics.figures_help": "Threads, creases and dust on the clothes of the figures, pores and soft light on their skin.",
   "graphics.mood": "Film colors: {0}",
   "graphics.mood_help": "Warm light and cool shade like in a film.",
   "graphics.grass": "Grass: {0}",

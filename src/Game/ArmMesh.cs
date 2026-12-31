@@ -141,7 +141,9 @@ public sealed class ArmMesh
                 points = [.. Enumerable.Repeat(surfaces[i].FirstOrDefault() ?? Point.Empty, Corners)];
             }
 
-            result.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, Write(points));
+            Godot.Collections.Array arrays = Write(points);
+            Mesh.ArrayFormat more = FigureSurface.Remember(arrays);
+            result.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arrays, flags: more);
             result.SurfaceSetMaterial(i, mesh.SurfaceGetMaterial(i));
             result.SurfaceSetName(i, mesh.SurfaceGetName(i));
         }

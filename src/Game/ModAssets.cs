@@ -22,6 +22,7 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
     private readonly Dictionary<string, string?> m_Texts = [];
     private readonly Dictionary<string, AudioStream?> m_Sounds = [];
     private readonly Dictionary<string, int> m_LastTake = [];
+    private readonly Dictionary<(ulong Original, bool Stands), ShaderMaterial?> m_Worn = [];
     private readonly Dictionary<string, StandardMaterial3D> m_Surfaces = [];
     private readonly Dictionary<string, ShaderMaterial> m_Dyed = [];
     private readonly Dictionary<(string Id, float Wet), ShaderMaterial> m_Walls = [];
@@ -516,6 +517,52 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
         });
     }
 
+    /// <summary>The arms in front of the eyes without a skin for them, for the stages that show single things.</summary>
+    public Node3D? CreateArms(CharacterLook look)
+    {
+        Node3D? arms = CreateModel(look.Arms, OwnArms.Prepare);
+        if (arms is not null)
+        {
+            DressFigure(arms, [], stands: false);
+        }
+
+        return arms;
+    }
+
+    /// <summary>Skin and cloth of a figure or of arms, after <see cref="ApplySkin"/>. Returns the materials with these names, which only this model has.</summary>
+    /// <param name="own">What gets the color of the team.</param>
+    /// <param name="stands">False for arms without a figure.</param>
+    public List<ShaderMaterial> DressFigure(Node3D model, IReadOnlyCollection<string> own, bool stands)
+    {
+        var copies = new Dictionary<string, ShaderMaterial>();
+        ForEachSurface(model, (mesh, index, name, _) =>
+        {
+            if (mesh.GetActiveMaterial(index) is not Material worn || !FigureSurface.Knows(name))
+            {
+                return;
+            }
+
+            ShaderMaterial? material;
+            if (own.Contains(name))
+            {
+                if (!copies.TryGetValue(name, out material) && FigureSurface.Create(name, worn, stands) is ShaderMaterial copy)
+                {
+                    copies[name] = material = copy;
+                }
+            }
+            else if (!m_Worn.TryGetValue((worn.GetInstanceId(), stands), out material))
+            {
+                m_Worn[(worn.GetInstanceId(), stands)] = material = FigureSurface.Create(name, worn, stands);
+            }
+
+            if (material is not null)
+            {
+                mesh.SetSurfaceOverrideMaterial(index, material);
+            }
+        });
+        return [.. copies.Values];
+    }
+
     /// <summary>Copies the named materials, so that this one figure can have its own color.</summary>
     public static List<StandardMaterial3D> OwnMaterials(Node3D model, IReadOnlyCollection<string> names)
     {
@@ -853,6 +900,7 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
             {
                 mesh.Mesh = keepsShapes ? BoardGrain.Add(mesh.Mesh) : mesh.Mesh;
                 mesh.Mesh = bends ? SheetMetal.Refine(mesh.Mesh) : mesh.Mesh;
+                mesh.Mesh = FigureSurface.Remember(mesh.Mesh);
                 AddDistantShapes(mesh.Mesh);
             }
 
