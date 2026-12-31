@@ -44,6 +44,12 @@ internal static class DuelTests
                 }
             }
 
+            IReadOnlyDictionary<ushort, int> places = world.Bracket!.Places();
+            int rounds = world.Bracket.Duels.Max(duel => duel.Round);
+            BracketDuel final = world.Bracket.Duels.Single(duel => duel.Round == rounds);
+            Check.That(places.Count == players && places.Values.Count(place => place == 1) == 1 && places.Values.Count(place => place == 2) == 1, $"{players}: one first and one second: {string.Join(" ", places.Values.Order())}");
+            Check.That(places[world.Bracket.Players[(final.Winner == 1 ? final.First : final.Second) - 1].Id] == 1, $"{players}: the winner is on top");
+            Check.That(players < 4 || places.Values.Count(place => place == 3) == 2, $"{players}: two share the third place");
             Check.That(duels == players - 1 && losses.Count == players - 1 && losses.Values.All(count => count == 1), $"{players}: {duels} duels, {losses.Count} are out");
             world.RunUntilPhase("result", 10);
             Check.That(world.Players.First(player => player.Id == world.Winner).Name is string best && !losses.ContainsKey(best), $"{players}: the winner has never lost");

@@ -494,7 +494,11 @@ public sealed partial class Hud : Control
         // Everybody would ask why all numbers are zero.
         bool secret = client.Mode.Secret && client.Match.Phase == MatchPhase.Running;
         var text = new StringBuilder(Loca.Text(secret ? "score.header_secret" : "score.header"));
-        IEnumerable<RosterEntry> sorted = client.Roster.OrderByDescending(entry => entry.Kills).ThenBy(entry => entry.Deaths);
+        // In a tournament kills say little: duels can be drawn, and who comes far has fought more often.
+        IReadOnlyDictionary<ushort, int>? places = client.Bracket?.Places();
+        int PlaceOf(RosterEntry entry) => places is null ? 0 : places.GetValueOrDefault(entry.PlayerId, int.MaxValue);
+        string NameOf(RosterEntry entry) => places is null ? entry.Name : places.TryGetValue(entry.PlayerId, out int place) ? $"{place,2}. {TextRules.Clean(entry.Name, 23)}" : $"    {TextRules.Clean(entry.Name, 23)}";
+        IEnumerable<RosterEntry> sorted = client.Roster.OrderBy(PlaceOf).ThenByDescending(entry => entry.Kills).ThenBy(entry => entry.Deaths);
         foreach (IGrouping<byte, RosterEntry> team in sorted.GroupBy(entry => entry.Team).OrderBy(group => group.Key))
         {
             if (team.Key != 0)
@@ -505,7 +509,7 @@ public sealed partial class Hud : Control
             foreach (RosterEntry entry in team.Take(client.Session.HasTeams ? MaxRows / 2 : MaxRows))
             {
                 string mark = entry.PlayerId == client.Session.PlayerId ? ">" : " ";
-                text.Append($"\n{mark}{entry.Name,-27}{(secret ? "" : entry.Kills),5}{(secret ? "" : entry.Deaths),8}{(entry.IsBot ? Loca.Text("score.bot") : entry.PingMilliseconds.ToString()),6}");
+                text.Append($"\n{mark}{NameOf(entry),-27}{(secret ? "" : entry.Kills),5}{(secret ? "" : entry.Deaths),8}{(entry.IsBot ? Loca.Text("score.bot") : entry.PingMilliseconds.ToString()),6}");
             }
         }
 
