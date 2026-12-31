@@ -8,7 +8,7 @@ from geometry import linear, quads, unit
 from houses import gabled  # noqa: F401
 from leaf_sheet import window
 from map_kit import WOOD, mesh, random
-from plants import BARE, BARK, bush, conifer, limb, own_numbers, tree  # noqa: F401
+from plants import BARE, BARK, FOREST, bush, conifer, limb, own_numbers, tree  # noqa: F401
 
 GRASS, STUCCO, SAND, TILES, ROOF = "base:grass", "base:stucco", "base:sand", "base:tiles", "base:roof_tiles"
 # Flagstones in sand, concrete slabs, small granite setts, masonry of field stones
@@ -263,15 +263,28 @@ def cypress(x, z, y, high, near=True, core=GRASS, dense=18):
     """Slim dark tree of the hills. core: material behind the twigs, dense: how many of them there are for each meter."""
     rng = own_numbers(x, z, 8)
     radius = high * rng.uniform(0.085, 0.11)
+    if not near:
+        # A picture that turns to the eye, see cypress.py and FarTrees.cs
+        FOREST.append((x, y - 0.1, z, high * 1.04, "cypress", ((56, 72, 44), (62, 78, 48), (70, 84, 52))[int(rng.integers(0, 3))]))
+        return
     line = [(0, 0.1), (0.06, 0.55), (0.2, 0.95), (0.4, 1.0), (0.65, 0.78), (0.85, 0.42), (1.0, 0.03)]
     mesh.lathe((x, y, z), (0, 1, 0), [(0, 0.12), (high * 0.06, 0.1)], WOOD, (120, 100, 84), 6, False, exact=True)
-    dark = (74, 96, 58) if near else (84, 104, 66)
-    mesh.lathe((x, y + high * 0.05, z), (rng.uniform(-0.02, 0.02), 1, 0), [(t * high * 0.95, r * radius * (0.86 if near else 1)) for t, r in line], core, dark, 9 if near else 5, False, exact=True)
-    if not near:
-        return
-    count = round(high * dense)
-    share, turn = rng.random(count) ** 0.85, rng.uniform(0, 2 * math.pi, count)
-    around_ = np.interp(share, [t for t, _ in line], [r for _, r in line]) * radius * rng.uniform(0.85, 1.12, count)
-    way = np.stack([np.cos(turn), np.full(count, 0.5), np.sin(turn)], 1)
-    places = np.array((x, y + high * 0.05, z)) + np.stack([np.cos(turn) * around_, share * high * 0.95, np.sin(turn) * around_], 1)
-    leaf_cards(places, way * 1.6, 0.52, (92, 118, 68), rng.uniform(0.6, 1.05, count), 0.4)
+    mesh.lathe((x, y + high * 0.05, z), (rng.uniform(-0.02, 0.02), 1, 0), [(t * high * 0.95, r * radius * 0.74) for t, r in line], core, (104, 128, 80), 9, False, exact=True)
+    # Small upright sprays in bundles, as on the picture for those far away. Pictures of twigs would show leaves, which a cypress has not.
+    bundles, each = round(high * dense * 0.55), 11
+    share, turn = rng.random(bundles) ** 1.1, np.arange(bundles) * 2.4 + rng.normal(0, 0.3, bundles)
+    out = np.stack([np.cos(turn), np.zeros(bundles), np.sin(turn)], 1)
+    around_ = np.interp(share, [t for t, _ in line], [r for _, r in line]) * radius * rng.uniform(0.74, 1.02, bundles)
+    roots = np.array((x, y + high * 0.03, z)) + out * around_[:, None] + np.stack([np.zeros(bundles), share * high * 0.9, np.zeros(bundles)], 1)
+    tones = np.repeat(rng.uniform(0.62, 1.12, bundles), each)
+    out, count = np.repeat(out, each, 0), bundles * each
+    places = np.repeat(roots, each, 0) + rng.normal(0, 1, (count, 3)) * (radius * 0.12, high * 0.035, radius * 0.12)
+    ways = (0, 1, 0) + out * rng.uniform(-0.05, 0.45, (count, 1)) + rng.normal(0, 0.2, (count, 3))
+    side = np.cross(ways, out + rng.normal(0, 0.45, (count, 3)))
+    side /= np.linalg.norm(side, axis=1, keepdims=True)
+    size = rng.uniform(0.28, 0.58, (count, 1))
+    corners = np.stack([places - side * size * 0.15, places + side * size * 0.15, places + ways * size], 1)
+    normals = np.repeat(out + (0, 0.35, 0) + rng.normal(0, 0.25, (count, 3)), 3, 0)
+    normals /= np.linalg.norm(normals, axis=1, keepdims=True)
+    tints = np.repeat(np.array((150, 178, 112)) * (tones * rng.uniform(0.8, 1.15, count))[:, None], 3, 0) * np.tile((0.8, 0.8, 1.15), count)[:, None]
+    colored(core, corners.reshape(-1, 3), normals, np.arange(count * 3).reshape(-1, 3), tints)

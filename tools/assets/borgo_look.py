@@ -9,7 +9,7 @@ import map_edges as edges
 import map_kit as kit
 import stones
 import wadi_parts as parts
-from borgo_parts import BEAM, BROWN, CREAM, GREEN, HONEY, IRON, OCHRE, OLIVE, PALE, ROSE, STONE, STRIPES, TERRACOTTA, far_home, pitched, thin
+from borgo_parts import BEAM, BROWN, CREAM, GREEN, HONEY, IRON, OCHRE, OLIVE, PALE, ROSE, STONE, STRIPES, TERRACOTTA, far_home, pitched
 from map_finish import Weather, countryside, fractal, landscape, mix, tuft
 from map_plan import Walk
 from map_kit import CONCRETE, METAL, WOOD, around, ground, mesh, random, shade
@@ -187,11 +187,7 @@ def marks_of_life(plan, free):
             continue
         face, a = found
         y = floor(plan, face, a)
-        first = len(mesh.pieces)
         harbour.flowers(face, a, y, wide, high, tint)
-        thin(first, 0.5)
-        for s in (-0.12, 0.0, 0.14):
-            edges.strand([face.point(a + s * (1 - t) + s * 4 * t * wide * 0.35, y + high * 0.8 * t, 0.03 + 0.02 * math.sin(t * 9 + s * 20)) for t in np.linspace(0, 1, 9)], 0.012, WOOD, (112, 92, 72), 5)
     for a, b in (((-4.4, 5.6, 19.4), (-0.6, 5.4, 19.4)), ((-4.4, 5.4, 16.6), (-0.6, 5.7, 16.6)), ((-32.9, 5.8, 15.0), (-26.1, 5.5, 15.0)), ((0.1, 7.7, -14.6), (3.9, 7.6, -14.6)), ((-3.9, 7.6, -18.4), (-0.1, 7.4, -18.4)), ((27.1, 5.4, 18.4), (31.9, 5.3, 18.4)), ((-25.9, 6.2, 3.4), (-19.1, 6.0, 3.4))):
         laundry(np.array(a), np.array(b))
     for a, b in (((-26, 6.4, 13.4), (-33, 6.0, 12)), ((-4.6, 6.2, 21.4), (-0.4, 6.4, 21.0)), ((-5, 6.6, -2), (3, 6.2, 4.2)), ((9.2, 6.8, -3.2), (10, 6.9, 1.2)), ((-17, 5.2, 24), (-14, 5.0, 26.4)), ((4, 7.6, -23.9), (6, 7.0, -32)), ((27, 6.2, 21.5), (32, 6.0, 21.5))):
@@ -435,7 +431,13 @@ def surroundings():
         z = 54 + row * 3.0
         points = [(x, level(x, z), z) for x in np.arange(-34, 6, 2.5)]
         for p, q in zip(points, points[1:]):
-            mesh.beam(np.array(p) + (0, 0.75, 0), np.array(q) + (0, 0.75, 0), 0.7, 1.1, GRASS, shade((112, 134, 70), rng.uniform(0.8, 1.05)))
+            low, up = np.array(p), np.array(q)
+            for wire in (0.8, 1.4):
+                mesh.beam(low + (0, wire, 0), up + (0, wire, 0), 0.03, 0.03, WOOD, (150, 132, 112))
+            mesh.beam(low, low + (0, 1.7, 0), 0.07, 0.07, WOOD, (150, 132, 112))
+            count = 15
+            places = low + (up - low) * rng.random((count, 1)) + np.stack([np.zeros(count), rng.uniform(0.5, 1.5, count), rng.uniform(-0.3, 0.3, count)], 1)
+            leaf_cards(places, np.stack([rng.normal(0, 0.4, count), np.full(count, 0.5), rng.choice((-1.0, 1.0), count)], 1), 1.0, (112, 138, 70), rng.uniform(0.7, 1.05, count), 0.4, "broad")
     # Another town on a hill far away
     for i in range(46):
         turn, far = rng.uniform(0, 2 * math.pi), 34 * math.sqrt(rng.random())

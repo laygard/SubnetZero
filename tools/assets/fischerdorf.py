@@ -158,20 +158,36 @@ def balcony(face, a, y, width=2.0, tint=(52, 56, 58)):
 
 
 def flowers(face, a, y, width, height, tint=(214, 84, 150)):
-    """Climbing plant on a wall."""
-    count = round(width * height * 26)
-    share = random.random(count) ** 0.6
-    along = a + (random.random(count) - 0.5) * width * (0.25 + 0.75 * share)
-    places = np.array([face.point(p, y + s * height, random.uniform(0.02, 0.09)) for p, s in zip(along, share)])
-    facing = np.tile(face.normal * 3, (count, 1))
-    start = len(mesh.pieces)
-    green = random.random(count) < 0.55
-    leaf_cards(places[green], facing[green], 0.3, (140, 176, 98), random.uniform(0.7, 1.05, green.sum()))
-    leaf_cards(places[~green], facing[~green], 0.24, tint, random.uniform(0.8, 1.1, (~green).sum()))
-    axis = face.axis
-    for piece in mesh.pieces[start:]:
-        out = (piece["positions"][:, axis] - face.plane) * face.sign
-        piece["positions"][:, axis] = face.plane + np.clip(out, 0.01, 0.13) * face.sign
+    """Climbing plant on a wall: branching stems, shaded leaves close to the wall, and sunny ones before them. A green tint has no blossoms."""
+    first = len(mesh.pieces)
+    blooms = tint[0] > tint[1]
+
+    def spots(shares, wide):
+        # It fans out from its foot, thicker where the stems are.
+        spread = width * (0.14 + 0.36 * np.minimum(shares * 1.6, 1))
+        return a + np.clip(random.normal(0, 0.5, len(shares)), -1, 1) * spread * wide
+
+    def leaves(count, size, out, tones, light, kind, wide=1.0, low=0.0):
+        shares = low + (1 - low) * random.random(count) ** 0.75
+        places = np.array([face.point(p, y + 0.12 + s * (height - 0.2), o) for p, s, o in zip(spots(shares, wide), shares, random.uniform(*out, count))])
+        leaf_cards(places, np.tile(face.normal * 3 + (0, 0.25, 0), (count, 1)), size, tones, random.uniform(*light, count), 0.7, kind)
+
+    area = width * height
+    leaves(round(area * 7), 0.62, (0.015, 0.05), (84, 106, 62), (0.5, 0.75), "broad")
+    leaves(round(area * 9), 0.5, (0.06, 0.16), (116, 142, 78), (0.72, 1.08), "broad", 1.1)
+    if blooms:
+        leaves(round(area * 10), 0.3, (0.1, 0.2), tint, (0.72, 1.12), "bush", 1.05, 0.3)
+    for piece in mesh.pieces[first:]:
+        out = (piece["positions"][:, face.axis] - face.plane) * face.sign
+        # Within reach nothing may stand out further than the wall that stops everybody.
+        lowest = np.repeat(piece["positions"][:, 1].reshape(-1, 4).min(1), 4)
+        most = np.where(lowest < y + 2.7, 0.13, 0.26)
+        piece["positions"][:, face.axis] = face.plane + np.clip(out, 0.012, most) * face.sign
+    # Stems from one foot that part on their way up
+    for s in (-0.8, -0.25, 0.3, 0.85):
+        way = np.linspace(0, 1, 10)
+        bend = random.uniform(0, 6)
+        edges.strand([face.point(a + s * width * 0.36 * t ** 1.4 + 0.05 * math.sin(t * 8 + bend) * t, y + height * 0.82 * t, 0.02 + 0.012 * math.sin(t * 9 + bend)) for t in way], 0.015 - 0.004 * abs(s), WOOD, (112, 92, 72), 5)
 
 
 def pitched(x0, z0, x1, z1, y, tint=(255, 250, 244), wall=CREAM, over=0.32, rise=0.42):
