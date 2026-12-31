@@ -55,6 +55,9 @@ public sealed partial class WorldView
     private Vector4 m_RayShares;
     private float m_RayEven;
 
+    /// <summary>See <see cref="RayLight.RoughName"/>. Unknown at first, because the number outlives a map.</summary>
+    private bool? m_RayRough;
+
     /// <summary>Whether rays do what the bounced light of the engine does otherwise.</summary>
     private bool HasRays => m_Graphics[GraphicsParts.Rays] > 0 && m_Rays.Prepare();
 
@@ -170,6 +173,12 @@ public sealed partial class WorldView
         {
             m_RayEven = mean.Luminance;
             RenderingServer.GlobalShaderParameterSet(RayLight.EvenName, Mathf.Max(m_RayEven, 0.01f));
+        }
+
+        if (m_RayRough != isInside)
+        {
+            m_RayRough = isInside;
+            RenderingServer.GlobalShaderParameterSet(RayLight.RoughName, isInside ? 1.0f : 0.0f);
         }
 
         m_Rays.MeanLight = (mean * (isInside || m_IsNight ? LastWallLightInside : LastWallLight)) + (m_Rays.SunLight * (m_Rays.Bounces > 1 ? LastWallSunFine : LastWallSun));
