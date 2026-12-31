@@ -107,9 +107,9 @@ public sealed partial class WorldView
 
     private void PrepareRays()
     {
-        if (m_Graphics[GraphicsParts.Rays] > 0)
+        if (m_Graphics[GraphicsParts.Rays] > 0 && m_Rays.Prepare())
         {
-            m_Rays.Prepare();
+            PlainSurface.Prepare();
         }
     }
 

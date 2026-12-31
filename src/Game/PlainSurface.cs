@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 using Godot;
 
 namespace SubnetZero.Game;
@@ -12,6 +14,40 @@ namespace SubnetZero.Game;
 public static class PlainSurface
 {
     private static readonly HashSet<ulong> m_Known = [];
+    private static bool m_IsPrepared;
+
+    /// <summary>
+    /// Has the programs for the kinds of materials that the models have translated in the background. Otherwise the main thread waits for
+    /// each of them in the middle of a match, as soon as the first thing with such a material appears.
+    /// </summary>
+    public static void Prepare()
+    {
+        if (!m_IsPrepared)
+        {
+            m_IsPrepared = true;
+            Task.Run(() =>
+            {
+                foreach (StandardMaterial3D sample in ShaderPrograms.KindSamples())
+                {
+                    Prepare(sample);
+                    // What the game builds itself has colors at its corners as people choose them.
+                    if (sample.VertexColorUseAsAlbedo)
+                    {
+                        sample.VertexColorIsSrgb = true;
+                        Prepare(sample);
+                    }
+                }
+            });
+        }
+    }
+
+    private static void Prepare(StandardMaterial3D sample)
+    {
+        if (CodeFor(sample) is string code)
+        {
+            ShaderPrograms.GetLate(code).GetRid();
+        }
+    }
 
     /// <summary>Does nothing if it is not one of the materials that the models have.</summary>
     public static void Adopt(BaseMaterial3D material)
