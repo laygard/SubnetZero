@@ -10,7 +10,10 @@ public sealed partial class HudKillCam : HudPart
     private const float Bar = 64;
     private const float PlateWidth = 620;
     private const float PlateHeight = 112;
-    private const float PlateTop = 214;
+    private const float PlateBottom = 102;
+    private const float Margin = 22;
+    private const float Gap = 12;
+    private const float PictureWidth = 206;
 
     private readonly WeaponIcons m_Icons;
     private readonly Label m_Title;
@@ -66,10 +69,8 @@ public sealed partial class HudKillCam : HudPart
         m_Title.Position = new Vector2((size.X - m_Title.Size.X) / 2, (Bar - m_Title.Size.Y) / 2);
         m_Skip.Position = new Vector2(size.X - m_Skip.Size.X - 32, size.Y - ((Bar + m_Skip.Size.Y) / 2));
         Rect2 plate = PlateIn(size);
-        m_Killer.Position = plate.Position + new Vector2(22, 10);
-        m_Details.Position = plate.Position + new Vector2(22, 50);
-        m_Facts.Position = plate.Position + new Vector2(22, 76);
-        (m_Angle.Position, m_Angle.Size) = (new Vector2(plate.End.X + 12, plate.Position.Y), new Vector2(HudShotAngle.Width, PlateHeight));
+        Stack(plate.Position.X + Margin, plate.Position.Y, plate.Size.Y, m_Killer, m_Details, m_Facts);
+        (m_Angle.Position, m_Angle.Size) = (new Vector2(plate.End.X + Gap, plate.Position.Y), new Vector2(HudShotAngle.Width, plate.Size.Y));
     }
 
     public override void _Draw()
@@ -91,11 +92,19 @@ public sealed partial class HudKillCam : HudPart
         DrawStyleBox(HudTheme.Panel(m_State.KillerTeam == 0 ? HudTheme.Accent : HudTheme.TeamColor(m_State.KillerTeam)), plate);
         if (m_Picture is not null)
         {
-            HudTheme.DrawFitted(this, m_Picture, new Rect2(plate.End.X - 232, plate.Position.Y + 14, 206, PlateHeight - 28), HudTheme.Text);
+            HudTheme.DrawFitted(this, m_Picture, new Rect2(plate.End.X - PictureWidth - 26, plate.Position.Y + 14, PictureWidth, plate.Size.Y - 28), HudTheme.Text);
         }
     }
 
-    private static Rect2 PlateIn(Vector2 size) => new((size.X - PlateWidth) / 2, size.Y - PlateTop, PlateWidth, PlateHeight);
+    /// <summary>The plate grows with its text, so a long name neither runs into the picture of the weapon nor out of the plate.</summary>
+    private Rect2 PlateIn(Vector2 size)
+    {
+        float text = MathF.Max(m_Killer.GetCombinedMinimumSize().X, MathF.Max(m_Details.GetCombinedMinimumSize().X, m_Facts.GetCombinedMinimumSize().X));
+        float width = MathF.Max(PlateWidth, Margin + text + Margin + (m_Picture is null ? 0 : PictureWidth + 26));
+        float height = MathF.Max(PlateHeight, HeightOf(m_Killer, m_Details, m_Facts) + 16);
+        float right = size.X - Gap - (m_Angle.Shown ? Gap + HudShotAngle.Width : 0);
+        return new Rect2(MathF.Max(Gap, MathF.Min((size.X - width) / 2, right - width)), size.Y - PlateBottom - height, width, height);
+    }
 
     private Label Text(int size, Color color)
     {

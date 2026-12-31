@@ -26,9 +26,9 @@ public sealed partial class HudShotAngle : HudPart
 
     public HudShotAngle()
     {
-        m_Title = Text(18, HudTheme.Dim, 12);
-        m_Side = Text(22, HudTheme.Text, 38);
-        m_Rise = Text(18, HudTheme.Text, 72);
+        m_Title = Text(18, HudTheme.Dim);
+        m_Side = Text(22, HudTheme.Text);
+        m_Rise = Text(18, HudTheme.Text);
     }
 
     public void Show(in KillShot shot)
@@ -39,6 +39,12 @@ public sealed partial class HudShotAngle : HudPart
         m_Side.Text = Loca.Text(shot.Side is float side ? m_Sides[Mathf.PosMod(Mathf.RoundToInt(side / (Mathf.Pi / 4)), 8)] : degrees > 0 ? "killcam.from_above" : "killcam.from_below");
         m_Rise.Text = MathF.Abs(degrees) < LevelDegrees ? Loca.Text("killcam.level") : Loca.Text(degrees > 0 ? "killcam.above" : "killcam.below", MathF.Round(MathF.Abs(degrees)));
         QueueRedraw();
+    }
+
+    public override void _Process(double delta)
+    {
+        base._Process(delta);
+        Stack(122, 0, Size.Y, m_Title, m_Side, m_Rise);
     }
 
     public override void _Draw()
@@ -69,11 +75,10 @@ public sealed partial class HudShotAngle : HudPart
     /// <param name="angle">Clockwise from straight up.</param>
     private static Vector2 Up(float angle) => new(Mathf.Sin(angle), -Mathf.Cos(angle));
 
-    private Label Text(int size, Color color, float top)
+    private Label Text(int size, Color color)
     {
         Label label = HudTheme.CreateLabel(size, null, outline: true);
         label.SelfModulate = color;
-        label.Position = new Vector2(122, top);
         AddChild(label);
         return label;
     }

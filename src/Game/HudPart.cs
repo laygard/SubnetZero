@@ -86,6 +86,31 @@ public abstract partial class HudPart : Control
         }
     }
 
+    /// <summary>
+    /// Puts lines of text below each other, in the middle of the given height. Fonts differ from system to system in how high a line is,
+    /// so fixed places would let the lines overlap on some of them.
+    /// </summary>
+    protected static void Stack(float left, float top, float height, params ReadOnlySpan<Label> lines)
+    {
+        float at = top + ((height - HeightOf(lines)) / 2);
+        foreach (Label line in lines)
+        {
+            line.Position = new Vector2(left, at);
+            at += line.GetCombinedMinimumSize().Y;
+        }
+    }
+
+    protected static float HeightOf(params ReadOnlySpan<Label> lines)
+    {
+        float height = 0;
+        foreach (Label line in lines)
+        {
+            height += line.GetCombinedMinimumSize().Y;
+        }
+
+        return height;
+    }
+
     protected static float Approach(float value, float target, float speed, double delta) =>
         MathF.Abs(target - value) < 0.002f ? target : Mathf.Lerp(value, target, 1 - Mathf.Exp(-speed * (float)delta));
 }
