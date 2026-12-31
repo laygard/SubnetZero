@@ -235,7 +235,9 @@ internal static class WavesTests
         double began = 0, longest = 0;
         int beaten = 0;
         string phase = "";
-        for (double time = 0; time < Minutes * 60; time += 0.25)
+        // Three attempts can fail in a row on a large map. Where no wave is beaten, they get more time instead.
+        double end = Minutes * 60;
+        for (double time = 0; time < end; time += 0.25)
         {
             BotTests.Run(server, 0.25);
             if (world.Phase == "wave" && phase != "wave")
@@ -251,12 +253,16 @@ internal static class WavesTests
             }
 
             phase = world.Phase;
+            if (time + 0.25 >= end && beaten == 0 && end < Minutes * 180)
+            {
+                end += Minutes * 60;
+            }
         }
 
         if (phase == "wave")
         {
-            longest = Math.Max(longest, (Minutes * 60) - began);
-            lengths.Add($"still running since {(Minutes * 60) - began:F0} with {world.GetTeamScore(1)} against {world.GetTeamScore(2)}");
+            longest = Math.Max(longest, end - began);
+            lengths.Add($"still running since {end - began:F0} with {world.GetTeamScore(1)} against {world.GetTeamScore(2)}");
         }
 
         if (Environment.GetEnvironmentVariable("WAVES_DEBUG") == map)

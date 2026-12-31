@@ -214,6 +214,29 @@ internal static class EffectTests
     }
 
     [Test]
+    public static void ABotRightOnAPowerUpIsNoError()
+    {
+        var log = new List<string>();
+        using GameServer server = BotTests.Start(new GameSettings { ModeId = "base:team_deathmatch", MapId = "base:arena", Bots = 12, PowerUps = 14, KillLimit = 0 }, log);
+        BotTests.Run(server, 5);
+        // The script looks twice a second, so the bots get there once at every moment in between. The things float 1.05 m above their place, see power_ups.lua.
+        for (int moment = 0; moment < server.Settings.TickRate / 2; moment++)
+        {
+            BotTests.Run(server, 6);
+            List<IScriptPlayer> bots = [.. ((IScriptWorld)server).Players.Where(bot => bot.Alive)];
+            foreach ((IScriptPlayer bot, Vector3 place) in bots.Zip(server.HoveringPlaces))
+            {
+                (bot.Position, bot.Velocity, bot.Frozen) = (place - new Vector3(0, 1.05f, 0), Vector3.Zero, true);
+            }
+
+            BotTests.Run(server, 0.5 / server.Settings.TickRate);
+            bots.ForEach(bot => bot.Frozen = false);
+        }
+
+        Check.That(log.Count == 0, string.Join("\n", log.Take(5)));
+    }
+
+    [Test]
     public static void EveryPowerUpWorksAndIsShown()
     {
         var seen = new HashSet<string>();
