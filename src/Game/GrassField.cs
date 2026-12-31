@@ -211,14 +211,19 @@ public sealed partial class GrassField : Node3D
         return result;
     }
 
+    /// <summary>For <see cref="ShaderPrograms"/>.</summary>
+    public static IEnumerable<string> Programs => [Program];
+
+    private static string Program => RenderingServer.GetCurrentRenderingMethod() != "gl_compatibility"
+        ? Code.Replace("{0}", ", alpha_to_coverage").Replace("{1}", "#define SMOOTH_EDGES\n") : Code.Replace("{0}", "").Replace("{1}", "");
+
     public static GrassField Create(List<(Vector2I Chunk, float[] Clumps)> sown, Texture2D? blades)
     {
         var field = new GrassField();
-        bool smooth = RenderingServer.GetCurrentRenderingMethod() != "gl_compatibility";
         var material = new ShaderMaterial
         {
             ResourceName = "grass",
-            Shader = new Shader { Code = Code.Replace("{0}", smooth ? ", alpha_to_coverage" : "").Replace("{1}", smooth ? "#define SMOOTH_EDGES\n" : "") },
+            Shader = ShaderPrograms.Get(Program),
         };
         material.SetShaderParameter("albedo_map", blades!);
         material.SetShaderParameter("reach", Reach);

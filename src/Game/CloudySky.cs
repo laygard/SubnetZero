@@ -132,13 +132,16 @@ public static class CloudySky
         }
         """;
 
+    /// <summary>For <see cref="ShaderPrograms"/>.</summary>
+    public static System.Collections.Generic.IEnumerable<string> Programs => [Code];
+
     /// <param name="clouds">0 is a clear sky, 1 a closed one.</param>
     /// <param name="night">With a moon instead of the sun.</param>
     /// <param name="stars">0 for none and no moon either, 1 for a clear night.</param>
     /// <param name="gloom">Brightness of the clouds.</param>
     public static Sky Create(Color zenith, Color horizon, float clouds, bool night = false, float stars = 0, float gloom = 1)
     {
-        var material = new ShaderMaterial { Shader = new Shader { Code = Code } };
+        var material = new ShaderMaterial { Shader = ShaderPrograms.Get(Code) };
         material.SetShaderParameter("zenith", zenith);
         material.SetShaderParameter("horizon", horizon);
         material.SetShaderParameter("cover", clouds);

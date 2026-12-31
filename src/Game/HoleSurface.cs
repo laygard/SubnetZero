@@ -85,6 +85,9 @@ public static class HoleSurface
         }
         """;
 
+    /// <summary>For <see cref="ShaderPrograms"/>.</summary>
+    public static System.Collections.Generic.IEnumerable<string> Programs => [Code, BareCode];
+
     private static readonly System.Collections.Generic.List<ShaderMaterial> m_All = [];
     private static Shader? m_Shader;
     private static Shader? m_BareShader;
@@ -94,7 +97,7 @@ public static class HoleSurface
     /// <param name="cells">See <see cref="HolePicture.Cells"/>.</param>
     public static ShaderMaterial Create(Texture2D picture, int cells, float relief = 1)
     {
-        var material = new ShaderMaterial { Shader = m_Shader ??= new Shader { Code = Code }, RenderPriority = MarkLayer.MarkOrder };
+        var material = new ShaderMaterial { Shader = m_Shader ??= ShaderPrograms.Get(Code), RenderPriority = MarkLayer.MarkOrder };
         material.SetShaderParameter("picture", picture);
         material.SetShaderParameter("cells", cells);
         material.SetShaderParameter("relief", relief);
@@ -108,7 +111,7 @@ public static class HoleSurface
     /// <param name="bare">Red: brightness, alpha: where it is.</param>
     public static ShaderMaterial CreateBare(Texture2D picture, Texture2D bare, int cells)
     {
-        var material = new ShaderMaterial { Shader = m_BareShader ??= new Shader { Code = BareCode } };
+        var material = new ShaderMaterial { Shader = m_BareShader ??= ShaderPrograms.Get(BareCode) };
         material.SetShaderParameter("picture", picture);
         material.SetShaderParameter("bare", bare);
         material.SetShaderParameter("cells", cells);

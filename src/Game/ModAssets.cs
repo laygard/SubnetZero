@@ -853,6 +853,11 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
             large.Layers = WorldView.MovingLayer;
         }
 
+        foreach (StandardMaterial3D material in state.GetMaterials().OfType<StandardMaterial3D>())
+        {
+            ShaderPrograms.Note(material, reference);
+        }
+
         SharePictures(state);
         AddMipmaps(state);
         List<ModelPart> parts = [];

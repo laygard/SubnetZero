@@ -349,15 +349,17 @@ public sealed partial class WorldView : Node3D
             glass.GlobalPosition = eye * new Vector3(0, 0, -1);
         }
 
+        ShowEffectSamples(eye * new Vector3(0, 0, -1));
         // Until here nothing of it was drawn.
         foreach (LoadStep step in WarmUp.Run(GetViewport(), m_Environment?.Sky))
         {
             yield return step;
         }
 
+        // Some of them were over before they could be seen.
+        HideEffectSamples();
         GetViewport().Disable3D = false;
-        m_Impacts.ShowSamples(eye * new Vector3(0, 0, -1));
-        ShowFireSamples(eye * new Vector3(0, 0, -1));
+        ShowEffectSamples(eye * new Vector3(0, 0, -1));
         for (int i = 0, shown = 0; i < pictures; i++)
         {
             // The first one only has sky and light. Without a real graphics card every picture takes long, then two have to be enough.
@@ -376,6 +378,17 @@ public sealed partial class WorldView : Node3D
         samples?.QueueFree();
         damaged.QueueFree();
         glass?.QueueFree();
+        HideEffectSamples();
+    }
+
+    private void ShowEffectSamples(Vector3 place)
+    {
+        m_Impacts.ShowSamples(place);
+        ShowFireSamples(place);
+    }
+
+    private void HideEffectSamples()
+    {
         m_Impacts.HideSamples();
         HideFireSamples();
     }

@@ -454,6 +454,9 @@ public static class DamagedSurface
         }
         """;
 
+    /// <summary>For <see cref="ShaderPrograms"/>.</summary>
+    public static IEnumerable<string> Programs => [Code];
+
     private static readonly StringName m_DamageName = "damage", m_CountName = "hit_count", m_PlacesName = "hit_at", m_WaysName = "hit_way";
     private static Shader? m_Shader;
 
@@ -476,7 +479,7 @@ public static class DamagedSurface
     /// <param name="part">For a part that has broken off, which shows its inside.</param>
     public static ShaderMaterial Create(StandardMaterial3D original, DecorMaterial kind, Godot.Aabb bounds, float seed, bool part = false)
     {
-        m_Shader ??= new Shader { Code = Code };
+        m_Shader ??= ShaderPrograms.Get(Code);
         var material = new ShaderMaterial { ResourceName = original.ResourceName, Shader = m_Shader };
         foreach ((string name, Texture2D? picture) in new[]
         {

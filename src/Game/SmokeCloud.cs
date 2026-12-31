@@ -213,6 +213,12 @@ public sealed partial class SmokeCloud : Node3D
         }
         """;
 
+    private const string FarCode = Mode + ";\n" + Code;
+    private const string NearCode = Mode + ", shadows_disabled;\n" + Code;
+
+    /// <summary>For <see cref="ShaderPrograms"/>.</summary>
+    public static System.Collections.Generic.IEnumerable<string> Programs => [FarCode, NearCode, ShadowCode];
+
     /// <summary>Only for the shadow map: dense in the middle and torn at its edge.</summary>
     private const string ShadowCode = """
         shader_type spatial;
@@ -265,9 +271,9 @@ public sealed partial class SmokeCloud : Node3D
     {
         m_Radius = radius;
         m_Seconds = seconds;
-        m_Material = new ShaderMaterial { Shader = m_Shader ??= new Shader { Code = Mode + ";\n" + Code } };
-        m_NearMaterial = new ShaderMaterial { Shader = m_NearShader ??= new Shader { Code = Mode + ", shadows_disabled;\n" + Code } };
-        m_ShadowMaterial = new ShaderMaterial { Shader = m_ShadowShader ??= new Shader { Code = ShadowCode } };
+        m_Material = new ShaderMaterial { Shader = m_Shader ??= ShaderPrograms.Get(FarCode) };
+        m_NearMaterial = new ShaderMaterial { Shader = m_NearShader ??= ShaderPrograms.Get(NearCode) };
+        m_ShadowMaterial = new ShaderMaterial { Shader = m_ShadowShader ??= ShaderPrograms.Get(ShadowCode) };
         Set("billows", GD.Load<Texture3D>("res://effects/smoke_billows.png"));
         m_ShadowMaterial.SetShaderParameter("billows", GD.Load<Texture3D>("res://effects/smoke_billows.png"));
         Set("radius", radius);

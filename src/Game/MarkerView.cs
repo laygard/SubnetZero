@@ -40,6 +40,9 @@ public sealed partial class MarkerView : Node3D
         }
         """;
 
+    /// <summary>For <see cref="ShaderPrograms"/>.</summary>
+    public static IEnumerable<string> Programs => [BeamCode];
+
     private static Shader? m_BeamShader;
 
     private readonly Dictionary<string, (MeshInstance3D Node, StandardMaterial3D Material, ShaderMaterial Beam, MarkerMessage Marker)> m_Shown = [];
@@ -78,7 +81,7 @@ public sealed partial class MarkerView : Node3D
                 Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
                 CullMode = BaseMaterial3D.CullModeEnum.Disabled,
             };
-            var beam = new ShaderMaterial { Shader = m_BeamShader ??= new Shader { Code = BeamCode } };
+            var beam = new ShaderMaterial { Shader = m_BeamShader ??= ShaderPrograms.Get(BeamCode) };
             beam.SetShaderParameter("tint", color);
             var node = new MeshInstance3D
             {

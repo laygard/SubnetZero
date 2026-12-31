@@ -23,4 +23,13 @@ internal sealed class ThreadShared
 
         return thing;
     }
+
+    /// <summary>Only when no other thread uses any of it any more.</summary>
+    public void Clear()
+    {
+        lock (m_Held)
+        {
+            m_Held.Clear();
+        }
+    }
 }
