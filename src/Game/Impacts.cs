@@ -449,7 +449,7 @@ public sealed partial class Impacts : Node3D
                     continue;
                 }
 
-                SurfaceKind kind = KindAt(place, normal) ?? SurfaceKind.Wood;
+                (place, SurfaceKind kind) = Drawn(place, normal, direction, KindAt(place, normal) ?? SurfaceKind.Wood);
                 // It tears out more than it pushes in.
                 AddHole(place, normal, kind, enters ? 0.8f + (GD.Randf() * 0.3f) : 1.2f + (GD.Randf() * 0.6f), eye);
                 Burst(kind, place + (normal * 0.02f), enters ? (normal + (direction.Bounce(normal) * 0.6f)).Normalized() : direction, eye);
@@ -521,6 +521,11 @@ public sealed partial class Impacts : Node3D
         if (KindAt(point, normal) is not SurfaceKind kind)
         {
             return splash is Vector3 other ? (SurfaceKind.Water, other) : null;
+        }
+
+        if (glass is null)
+        {
+            (point, kind) = Drawn(point, normal, direction, kind);
         }
 
         WearOff(kind, point, normal, 1);
@@ -657,11 +662,11 @@ public sealed partial class Impacts : Node3D
                 continue;
             }
 
-            if (KindAt(point, normal) is SurfaceKind kind && m_Breaks.TryGetValue(kind, out MarkLayer? broken))
+            if (KindAt(point, normal) is SurfaceKind behind && Drawn(point, normal, direction, behind) is (Vector3 seen, SurfaceKind kind) && m_Breaks.TryGetValue(kind, out MarkLayer? broken))
             {
                 float share = 1.1f - (middle.DistanceTo(point) / reach * 0.7f);
-                AddFitting(broken, point, normal, Mathf.Clamp(reach * share, 0.35f, 1.6f), Tone(1) * BurntTone, kind);
-                Scatter(kind, point, normal, 5 + (int)(9 * share), reach);
+                AddFitting(broken, seen, normal, Mathf.Clamp(reach * share, 0.35f, 1.6f), Tone(1) * BurntTone, kind);
+                Scatter(kind, seen, normal, 5 + (int)(9 * share), reach);
             }
 
             AddFitting(m_Soot, point, normal, reach * 2 * (1.15f - (middle.DistanceTo(point) / reach * 0.6f)), Colors.White);
@@ -733,7 +738,7 @@ public sealed partial class Impacts : Node3D
             Vector3 aside = (direction + new Vector3(GD.Randf() - 0.5f, (GD.Randf() * 0.8f) - 0.5f, GD.Randf() - 0.5f) * 1.3f).Normalized();
             if (Surface(point, aside, 5) is (Vector3 place, Vector3 away))
             {
-                AddFitting(m_Splashes[GD.Randi() % (uint)m_Splashes.Length], place, away, (0.3f + (0.5f * GD.Randf())) * power * (level - 1) * 0.6f, BloodTone());
+                AddFitting(m_Splashes[GD.Randi() % (uint)m_Splashes.Length], Drawn(place, away, aside).Point, away, (0.3f + (0.5f * GD.Randf())) * power * (level - 1) * 0.6f, BloodTone());
             }
         }
 
@@ -742,7 +747,7 @@ public sealed partial class Impacts : Node3D
         if (Surface(point, direction, range) is (Vector3 wall, Vector3 normal))
         {
             float size = (level == 1 ? 0.3f : 0.55f) * power * (0.7f + (0.5f * point.DistanceTo(wall) / range));
-            AddFitting(m_Splashes[GD.Randi() % (uint)m_Splashes.Length], wall, normal, size, BloodTone());
+            AddFitting(m_Splashes[GD.Randi() % (uint)m_Splashes.Length], Drawn(wall, normal, direction).Point, normal, size, BloodTone());
         }
 
         if (level > 1 && Surface(point + (direction * 0.3f), Vector3.Down, 3) is (Vector3 ground, Vector3 up))
@@ -878,9 +883,32 @@ public sealed partial class Impacts : Node3D
     /// <summary>Bare metal is solid and must not stand in front of a fold, all others only color what is below.</summary>
     private static float RoomOf(SurfaceKind kind) => kind == SurfaceKind.Metal ? 0.012f : 0.05f;
 
+    /// <summary>
+    /// Doors, frames and signs are often drawn up to 20 cm in front of the wall that stops the bullets. A mark on that wall would be hidden
+    /// behind them, so it belongs where the way of the bullet meets the picture.
+    /// </summary>
+    /// <param name="direction">Where the bullet goes, or comes out.</param>
+    /// <param name="kind">Of the collision, which stays if nothing is in front of it.</param>
+    private (Vector3 Point, SurfaceKind Kind) Drawn(Vector3 point, Vector3 normal, Vector3 direction, SurfaceKind kind = SurfaceKind.Concrete)
+    {
+        const float reach = 0.24f;
+        float slope = direction.Dot(normal);
+        if (m_Surfaces is null || Mathf.Abs(slope) < 0.05f || m_Map!.BoxAt(ToCore(point)) is { Build: not BoxBuild.Wall })
+        {
+            return (point, kind);
+        }
+
+        Vector3 back = slope < 0 ? -direction : direction;
+        float range = Mathf.Min(reach / Mathf.Abs(slope), 0.6f);
+        // Not beyond another wall that the bullet came through
+        range = m_Map.FirstHit(ToCore(point + (normal * 0.02f)), ToCore(back), range) is (float distance, _) ? Mathf.Max(0, distance) : range;
+        return m_Surfaces.Front(ToCore(point), ToCore(back), range) is var (place, side, _, front) && WorldView.ToGodot(side).Dot(normal) > 0.5f
+            ? (WorldView.ToGodot(place), front) : (point, kind);
+    }
+
     /// <summary>The same place on the picture of the map, or null for things that are not part of it.</summary>
     private (Vector3 Point, Vector3 Normal, Vector3 Grain)? Seat(Vector3 point, Vector3 normal) =>
-        m_Map?.BoxAt(ToCore(point)) is not { Build: not BoxBuild.Wall } && m_Surfaces?.Rest(ToCore(point), ToCore(normal), 0.06f, 0.12f) is var (place, side, grain)
+        m_Map?.BoxAt(ToCore(point)) is not { Build: not BoxBuild.Wall } && m_Surfaces?.Rest(ToCore(point), ToCore(normal), 0.06f, 0.12f) is var (place, side, grain, _)
         && WorldView.ToGodot(side).Dot(normal) > 0.2f ? (WorldView.ToGodot(place), WorldView.ToGodot(side), WorldView.ToGodot(grain)) : null;
 
     /// <summary>Large marks get smaller until nothing of them hangs over an edge.</summary>
@@ -895,6 +923,9 @@ public sealed partial class Impacts : Node3D
             (point, normal, grain, isFlat) = (place, side, boards, kind == SurfaceKind.Metal);
         }
 
+        // What stands in front of its collision ends where its picture ends.
+        float room = RoomOf(isFlat ? SurfaceKind.Metal : SurfaceKind.Concrete);
+        isFlat |= Surface(point + (normal * 0.05f), -normal, 0.1f) is null;
         Vector3 across = Mathf.Abs(normal.Y) > 0.9f ? Vector3.Right : Vector3.Up;
         Vector3 along = normal.Cross(across);
         for (int i = 0; i < 4; i++, size *= 0.65f)
@@ -909,7 +940,7 @@ public sealed partial class Impacts : Node3D
 
         return 0;
 
-        bool Behind(Vector3 offset) => isFlat ? m_Surfaces!.Rest(ToCore(point + offset), ToCore(normal), RoomOf(SurfaceKind.Metal), RoomOf(SurfaceKind.Metal)) is not null
+        bool Behind(Vector3 offset) => isFlat ? m_Surfaces!.Rest(ToCore(point + offset), ToCore(normal), room, room) is not null
             : Surface(point + offset + (normal * 0.1f), -normal, 0.2f) is not null;
     }
 
