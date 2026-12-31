@@ -875,7 +875,10 @@
     { "kind": "wood", "center": [22, 4.65, 7.2], "size": [2.2, 0.3, 2.2] },
     { "kind": "concrete", "center": [29.5, 4.65, -18.6], "size": [2, 0.3, 2] },
     { "kind": "concrete", "center": [32, 4.65, -6.2], "size": [2, 0.3, 2] },
-    { "kind": "concrete", "center": [-16, 6.24, -12.6], "size": [1.8, 0.32, 2] }
+    { "kind": "concrete", "center": [-16, 6.24, -12.6], "size": [1.8, 0.32, 2] },
+    {"kind": "concrete", "center": [32.5, 4.65, 0], "size": [2, 0.3, 2]},
+    {"kind": "concrete", "center": [23.75, 4.65, -19], "size": [2, 0.3, 2]},
+    {"kind": "brick", "center": [20.48, 2.8, 2.2], "size": [2.4, 2.4, 0.52]}
   ],
   "spawns": [
     {"position": [-3.9, 0, 25.2], "yaw": 0, "group": "attack"},

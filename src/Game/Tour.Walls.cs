@@ -16,7 +16,16 @@ internal sealed partial class Tour
 
     private void PlanWalls(Action<string> screenshot, GameMap map)
     {
+        // Without a graphics card every picture takes long, so only those that are saved are drawn.
+        bool saves = Godot.RenderingServer.GetCurrentRenderingMethod() == "gl_compatibility";
         void Step(double seconds, Action action) => m_Steps.Enqueue((seconds, action));
+        void Picture(double seconds, string name)
+        {
+            Step(seconds, () => Godot.RenderingServer.RenderLoopEnabled = true);
+            Step(0.25, () => screenshot(name));
+            Step(0.25, () => Godot.RenderingServer.RenderLoopEnabled = !saves);
+        }
+
         int most = int.Parse(AutoTest.Argument("--walls") ?? "2", System.Globalization.CultureInfo.InvariantCulture);
         int before = int.Parse(AutoTest.Argument("--skip") ?? "0", System.Globalization.CultureInfo.InvariantCulture);
         Step(3, () =>
@@ -30,8 +39,15 @@ internal sealed partial class Tour
             {
                 main.Session.SetQuality(2);
             }
+
+            Godot.RenderingServer.RenderLoopEnabled = !saves;
         });
         List<int> chosen = [.. Enumerable.Range(0, map.Breaches.Count).GroupBy(index => (map.Breaches[index].Kind, map.Breaches[index].IsCeiling)).SelectMany(group => group.Skip(before).Take(most))];
+        if (AutoTest.Argument("--numbers") is string numbers)
+        {
+            chosen = [.. numbers.Split(',').Select(number => int.Parse(number, System.Globalization.CultureInfo.InvariantCulture))];
+        }
+
         string? kind = AutoTest.Argument("--kind");
         foreach (int index in chosen.Where(index => kind is null || map.Breaches[index].Kind.ToString().Equals(kind, StringComparison.OrdinalIgnoreCase)))
         {
@@ -43,12 +59,12 @@ internal sealed partial class Tour
             if (AutoTest.Argument("--short") is null)
             {
                 Step(1, () => Look(side));
-                Step(0.2, () => screenshot($"{name}-whole"));
+                Picture(0.2, $"{name}-whole");
                 Step(1, () => Blow(breach.Health * 0.6f));
                 Step(3, () => Look(side));
-                Step(0.2, () => screenshot($"{name}-cracked"));
+                Picture(0.2, $"{name}-cracked");
                 Step(0.15, () => Blow(breach.Health * 0.6f));
-                Step(0.2, () => screenshot($"{name}-blast"));
+                Picture(0.2, $"{name}-blast");
                 Step(4, () => Look(side));
             }
             else
@@ -57,16 +73,16 @@ internal sealed partial class Tour
                 Step(1.5, () => Look(side));
             }
 
-            Step(0.2, () => screenshot($"{name}-open"));
+            Picture(0.2, $"{name}-open");
             Step(0.5, () => Look(-side));
-            Step(0.2, () => screenshot($"{name}-back"));
+            Picture(0.2, $"{name}-back");
             if (!breach.IsCeiling && AutoTest.Argument("--close") is not null)
             {
                 // The edge and the ground from as close as a player gets
                 Step(0.3, () => Close(new System.Numerics.Vector2(-0.4f, -0.2f), new System.Numerics.Vector2(breach.HalfSize.X, 0.1f), 0.9f));
-                Step(0.2, () => screenshot($"{name}-edge"));
+                Picture(0.2, $"{name}-edge");
                 Step(0.3, () => Close(new System.Numerics.Vector2(-0.6f, 0.4f), new System.Numerics.Vector2(0, -breach.HalfSize.Y), 1.6f));
-                Step(0.2, () => screenshot($"{name}-ground"));
+                Picture(0.2, $"{name}-ground");
             }
 
             void Close(System.Numerics.Vector2 eye, System.Numerics.Vector2 aim, float far) => main.GetViewport().GetCamera3D().LookAtFromPosition(
@@ -99,10 +115,12 @@ internal sealed partial class Tour
             Godot.Vector3 middle = WorldView.ToGodot((crate.Bounds.Min + crate.Bounds.Max) / 2), way = new(2.2f, 0.5f, 0.3f);
             Step(1, () => main.GetViewport().GetCamera3D().LookAtFromPosition(middle + way, middle, Godot.Vector3.Up));
             Step(0.3, () => main.Session!.Pierce(middle + way, middle, 1.6f));
-            Step(0.3, () => screenshot("crate-in"));
+            Picture(0.3, "crate-in");
             Step(1, () => main.GetViewport().GetCamera3D().LookAtFromPosition(middle + (way * new Godot.Vector3(-1, 1, -1)), middle, Godot.Vector3.Up));
-            Step(0.3, () => screenshot("crate-out"));
+            Picture(0.3, "crate-out");
         }
+
+        Step(0.1, () => Godot.RenderingServer.RenderLoopEnabled = true);
 
         bool HasRoom(MapBox box)
         {

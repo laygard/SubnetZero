@@ -19,9 +19,12 @@ public sealed partial class GameServer
     /// <summary>The ways while everything is whole, for the next round.</summary>
     private NavGrid? m_WholeGrid;
 
+    /// <summary>Where players hide as things, nothing else may change either.</summary>
+    private bool WallsBreak => Settings.BreakableWalls && !m_Mode.StillDecor;
+
     private void BlastBreaches(Vector3 origin, float radius, int damage, Session? owner)
     {
-        if (!Settings.BreakableWalls || damage <= 0)
+        if (!WallsBreak || damage <= 0)
         {
             return;
         }
@@ -57,7 +60,7 @@ public sealed partial class GameServer
     {
         Vector3 way = to - from;
         float length = way.Length();
-        if (!Settings.BreakableWalls || length < 1e-4f)
+        if (!WallsBreak || length < 1e-4f)
         {
             return;
         }

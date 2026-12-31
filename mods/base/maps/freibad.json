@@ -496,7 +496,8 @@
     {"kind": "brick", "center": [-14.7, 1.075, 1.15], "size": [0.2, 2.15, 1.7]},
     {"kind": "brick", "center": [22.85, 1.15, -8.15], "size": [1.7, 2.3, 0.3]},
     {"kind": "concrete", "center": [-9.0, 4.38, -17.2], "size": [1.7, 0.16, 1.7]},
-    {"kind": "concrete", "center": [22.35, 3.41, -9.7], "size": [1.7, 0.22, 1.7]}
+    {"kind": "concrete", "center": [22.35, 3.41, -9.7], "size": [1.7, 0.22, 1.7]},
+    {"kind": "brick", "center": [17.9, 1.075, 14], "size": [0.2, 2.15, 1.7]}
   ],
   "scenery": [
     {"type": "base:compact", "position": [-20.5, -0.03, -27.4], "yaw": 90, "paint": "#8a3b2e"},
