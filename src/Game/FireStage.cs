@@ -16,7 +16,7 @@ namespace SubnetZero.Game;
 /// [--map-views overview,street]: places, or how many of them, from <see cref="Tour.MapViews"/>
 /// [--turning 3]: one picture of a view that turns by so many degrees each time
 /// [--compare soft_lamps=1/soft_lamps=2]: each of these places once more with other parts, without loading again
-/// [--people x,z,yaw,character,person,weapon,speed[,crouched[,turn[,fall[,1]]]]/…]: figures that have just walked to these places, weapons by their number in the list, turn in degrees per second, a fall in meters, 1 to shoot; [--film 6]: a picture of it every so many frames
+/// [--people x,z,yaw,character,person,weapon,speed[,crouched[,turn[,fall[,shoots[,pitch]]]]]/…]: figures that have just walked to these places, weapons by their number in the list, turn in degrees per second, a fall in meters, 1 to shoot, look up in degrees; [--film 6]: a picture of it every so many frames
 /// [--hits upscaling=0/glow=0,reflections=0]: bullets, once for each group of changed parts
 /// </summary>
 public sealed partial class FireStage(ModContent content, string folder) : Node
@@ -290,7 +290,7 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
                 place.Y += plan.Length > 9 && falls > 0 ? Mathf.Min(plan[9], falls * falls * 9.81f) : 0;
                 byte character = (byte)plan[3];
                 figure.Show(
-                    new Net.PlayerSnapshot((ushort)plan[4], WorldView.ToCore(place), yaw, 0, plan.Length > 7 && plan[7] > 0, true, (byte)(character == 0 ? 1 : 2), false, (byte)plan[5]),
+                    new Net.PlayerSnapshot((ushort)plan[4], WorldView.ToCore(place), yaw, plan.Length > 11 ? Mathf.DegToRad(plan[11]) : 0, plan.Length > 7 && plan[7] > 0, true, (byte)(character == 0 ? 1 : 2), false, (byte)plan[5]),
                     content.Weapons, new Net.Cosmetics(character, []), null, "", false, step);
                 if (plan.Length > 10 && i % 8 == 0)
                 {
