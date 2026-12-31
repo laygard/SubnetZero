@@ -136,6 +136,27 @@ internal static class BodyTests
     }
 
     [Test]
+    public static void MarksRestOnWhatIsDrawn()
+    {
+        var surfaces = new SurfaceMap(new Aabb(new Vector3(-10), new Vector3(10)));
+        // A fold of sheet metal 4 cm behind the box of the collision, and boards beside it that stand
+        Wall(0, 1, -0.04f, SurfaceKind.Metal, 1);
+        Wall(2, 3, 0, SurfaceKind.Wood, 0.5f);
+        Wall(4, 5, 0, SurfaceKind.Wood, 1);
+        Check.That(surfaces.Rest(new Vector3(0.5f, 1, 0), Vector3.UnitZ, 0.06f, 0.12f) is var (deep, side, _) && Vector3.Distance(deep, new Vector3(0.5f, 1, -0.04f)) < 0.001f && side.Z > 0.99f, "in the fold");
+        Check.That(surfaces.Rest(new Vector3(0.5f, 1, 0), Vector3.UnitZ, 0.012f, 0.012f) is null, "too deep");
+        Check.That(surfaces.Rest(new Vector3(1.1f, 1, 0), Vector3.UnitZ, 0.06f, 0.12f) is null, "beside the edge");
+        Check.That(surfaces.Rest(new Vector3(2.5f, 1, 0), Vector3.UnitZ, 0.06f, 0.12f) is var (_, _, up) && MathF.Abs(up.Y) > 0.99f, "boards that stand");
+        Check.That(surfaces.Rest(new Vector3(4.5f, 1, 0), Vector3.UnitZ, 0.06f, 0.12f) is var (_, _, lying) && MathF.Abs(lying.X) > 0.99f, "boards that lie");
+
+        void Wall(float left, float right, float z, SurfaceKind kind, float grain)
+        {
+            surfaces.Add(new Vector3(left, 0, z), new Vector3(right, 0, z), new Vector3(right, 2, z), kind, null, grain);
+            surfaces.Add(new Vector3(left, 0, z), new Vector3(right, 2, z), new Vector3(left, 2, z), kind, null, grain);
+        }
+    }
+
+    [Test]
     public static void TheGroundOfTheMapsIsKnown()
     {
         foreach ((string id, SurfaceKind[] expected) in new[]

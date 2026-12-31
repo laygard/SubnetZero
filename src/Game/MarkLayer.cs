@@ -53,7 +53,7 @@ public sealed partial class MarkLayer : MultiMeshInstance3D
     }
 
     /// <summary>Holes and broken places that take the color and the light of what they are in.</summary>
-    /// <param name="hasGrain">On walls the picture lies as it is, such as torn fibers. All others are turned by chance.</param>
+    /// <param name="hasGrain">The picture lies along the boards, such as torn fibers. All others are turned by chance.</param>
     /// <param name="spacing">Share of its size. A new mark replaces those that are closer, because each one would make the wall brighter and darker once more.</param>
     public MarkLayer(HolePicture picture, int capacity, double seconds, bool hasGrain = false, float spacing = 0)
         : this(HoleSurface.Create(picture.Surface, picture.Cells), capacity, seconds, 0)
@@ -108,7 +108,8 @@ public sealed partial class MarkLayer : MultiMeshInstance3D
     private double LifeSeconds => m_Stays ? m_Seconds : Math.Min(m_Seconds, m_GrowSeconds + Leftovers.MarkSeconds);
 
     /// <param name="normal">Direction the surface faces.</param>
-    public void Add(Vector3 position, Vector3 normal, float size, Color color)
+    /// <param name="grain">Which way the boards run there. Without it they lie.</param>
+    public void Add(Vector3 position, Vector3 normal, float size, Color color, Vector3? grain = null)
     {
         if (m_Spacing > 0)
         {
@@ -119,6 +120,11 @@ public sealed partial class MarkLayer : MultiMeshInstance3D
         m_Next = (m_Next + 1) % m_Marks.Length;
         // A quad looks along its positive Z axis.
         Basis basis = Basis.LookingAt(-normal, Mathf.Abs(normal.Y) > 0.9f ? Vector3.Right : Vector3.Up);
+        if (m_HasGrain && grain is Vector3 along)
+        {
+            basis = new Basis(along, normal.Cross(along), normal);
+        }
+
         basis = new Basis(normal, m_HasGrain ? ((GD.Randf() - 0.5f) * 0.12f) + (GD.Randi() % 2 * Mathf.Pi) : GD.Randf() * Mathf.Tau) * basis;
         m_Marks[index] = new Mark(new Transform3D(basis, position + (normal * (Lift + (index % Lifts * 0.0002f)))), size, color, m_Now, m_Now + LifeSeconds);
         Multimesh.VisibleInstanceCount = Math.Max(Multimesh.VisibleInstanceCount, index + 1);

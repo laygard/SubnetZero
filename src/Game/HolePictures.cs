@@ -103,10 +103,10 @@ public static class HolePictures
             nearest = Mathf.Min(nearest, far);
         }
 
-        float metal = Mathf.SmoothStep(0.012f, -0.012f, nearest - 0.10f - (0.28f * large) - (0.20f * rough));
-        float rim = Mathf.SmoothStep(0.10f, 0, nearest - 0.10f - (0.28f * large) - (0.20f * rough)) * (1 - metal);
+        float metal = Mathf.SmoothStep(0.012f, -0.012f, nearest - 0.055f - (0.22f * large) - (0.17f * rough));
+        float rim = Mathf.SmoothStep(0.10f, 0, nearest - 0.055f - (0.22f * large) - (0.17f * rough)) * (1 - metal);
         float scratch = BreakPictures.Fractal((x * 6) + (y * 60), (y * 9) - (x * 5), seed + 2);
-        return new Spot(1 - (0.12f * Mathf.Min(depth, 1)) - (0.30f * rim), -depth - (0.03f * metal), metal, 0.22f + (0.34f * scratch));
+        return new Spot(1 - (0.12f * Mathf.Min(depth, 1)) - (0.30f * rim), -depth - (0.03f * metal), metal, 0.10f + (0.24f * scratch));
     }
 
     /// <summary>Torn fibers along the grain, which runs across the picture.</summary>
