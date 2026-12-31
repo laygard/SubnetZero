@@ -25,7 +25,7 @@ STEP_LOUDNESS, LAND_LOUDNESS = -21.0, -11.5
 # Quiet hiss of the recordings must not become louder than this below the peak.
 FLOOR = 0.004
 
-GROUNDS = ("concrete", "asphalt", "stone", "gravel", "earth", "mud", "leaves", "sand", "grass", "wood", "metal", "tiles", "plastic", "water", "deep")
+GROUNDS = ("concrete", "asphalt", "stone", "gravel", "earth", "mud", "leaves", "sand", "snow", "grass", "wood", "metal", "tiles", "plastic", "water", "deep")
 
 FOLDER = ""
 READ = {}
@@ -76,7 +76,7 @@ def footfall(ground, take, rng, seconds):
     elif ground == "earth":
         add(result, low(body("dirt", 0.86), 900, 1), 0)
         add(result, body("grass", 0.9), 0, 0.35)
-    elif ground in ("gravel", "mud", "leaves", "sand", "grass"):
+    elif ground in ("gravel", "mud", "leaves", "sand", "snow", "grass"):
         add(result, body(ground), 0)
         if ground == "grass":
             result = bright(result, 5, 3800)
@@ -107,7 +107,7 @@ def footfall(ground, take, rng, seconds):
     return result
 
 
-LENGTHS = {"water": 0.6, "deep": 0.8, "leaves": 0.5, "gravel": 0.45, "sand": 0.5, "mud": 0.5, "grass": 0.42, "metal": 0.45, "tiles": 0.4}
+LENGTHS = {"water": 0.6, "deep": 0.8, "leaves": 0.5, "gravel": 0.45, "sand": 0.5, "snow": 0.5, "mud": 0.5, "grass": 0.42, "metal": 0.45, "tiles": 0.4}
 
 
 def step(ground, take):
@@ -123,7 +123,7 @@ def land(ground, take):
         foot = footfall(ground, take * 2 + i, rng, seconds)
         add(result, signal.resample_poly(foot, 100, 88), at, gain)
     # The body goes into the knees, clothes and belt follow.
-    weight = {"water": 0.35, "deep": 0.3, "sand": 0.8, "grass": 0.8, "leaves": 0.7, "mud": 0.7}.get(ground, 1.0)
+    weight = {"water": 0.35, "deep": 0.3, "sand": 0.8, "snow": 0.7, "grass": 0.8, "leaves": 0.7, "mud": 0.7}.get(ground, 1.0)
     result += weight * modes(rng, seconds, ((68, 0.050, 0.7), (104, 0.036, 0.5)), 0.002)
     result += 0.05 * grains(rng, seconds, 14, 0.06, 1200, 4200, 0.008, 0.03)
     if ground in ("water", "deep"):
