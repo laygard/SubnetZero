@@ -86,6 +86,10 @@ class Side:
         cut = tuple(round(v) for v in (max(0, area[0] - edge), max(0, area[1] - edge), min(mask.width, area[2] + edge), min(mask.height, area[3] + edge)))
         part = mask.crop(cut).filter(ImageFilter.GaussianBlur(soft * SCALE / 2))
         self.depth.paste(self._level(depth), cut[:2], part)
+        # The outer edge is bright from use, dirt stays right behind it.
+        pen, wide = ImageDraw.Draw(self.bare), max(2, round(0.00022 * SCALE))
+        pen.rounded_rectangle(tuple(v + d for v, d in zip(area, (-wide, -wide, wide, wide))), radius * SCALE + wide, outline=120, width=wide)
+        ImageDraw.Draw(self.depth).rounded_rectangle(tuple(v + d for v, d in zip(area, (wide, wide, -wide, -wide))), radius * SCALE, outline=self._level(max(depth, 0) + 0.0003), width=wide)
 
     def diamonds(self, points, pitch=0.0011, depth=0.0004, slant=0.62):
         """Checkering: two sets of cuts across each other leave small pyramids."""

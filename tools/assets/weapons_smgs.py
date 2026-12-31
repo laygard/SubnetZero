@@ -109,7 +109,7 @@ def smg_fast(m):
 def smg_silenced(m):
     """Small plastic gun with the magazine in the grip, a handle moulded in front, a stock that folds to the side and a thick sound tube."""
     axis = 0.0535
-    upper = body([S(-0.114, 0.0335, 0.0725, 0.0315, 0.0105, 0.0335, 0.0015), S(-0.107, 0.0335, 0.0752, 0.0345, 0.0115, 0.0365, 0.0015), S(0.128, 0.0335, 0.0752, 0.0345, 0.0115, 0.0365, 0.0015), S(0.146, 0.0345, 0.0725, 0.0312, 0.0105, 0.0335, 0.0015)], m["polymer"], steps=4)
+    upper = body([S(-0.114, 0.0335, 0.0725, 0.0315, 0.0105, 0.0335, 0.0015), S(-0.107, 0.0335, 0.0752, 0.0345, 0.0115, 0.0365, 0.0015), S(0.128, 0.0335, 0.0752, 0.0345, 0.0115, 0.0365, 0.0015), S(0.146, 0.0345, 0.0725, 0.0312, 0.0105, 0.0335, 0.0015)], m["metal"], steps=4)
     cut(upper, slot(0.045, 0.0625, 0.082, 0.0056, x=-0.0186, depth=0.0085), *[slot(-0.064 + i * 0.0062, 0.0555, 0.0028, 0.0225, x=side * 0.0188, depth=0.0036, r=0.0011) for side in (-1, 1) for i in range(6)])
     parts = [ejection_port(upper, 0.012, 0.06, 0.0475, 0.0632, 0.0178, m, cover=False, r=0.003, depth=0.007), box((-0.0146, 0.045, 0.0625), (0.0006, 0.08, 0.0052), m["dark"], 0.0), charging_knob(0.0725, 0.0625, 0.0135, m, -1, 0.0185)]
     # Lower half of plastic: rises towards the back, runs into the handle in front
