@@ -11,6 +11,7 @@ from mathutils.bvhtree import BVHTree
 
 import weapon_details
 import weapon_parts
+import weapon_split
 from weapon_parts import lathe, loft, move
 
 # ("screw", y, z, radius), ("ribs", count, y0, z0, y1, z1, step along y, step up, width, height)
@@ -57,6 +58,9 @@ def find(name, item, finishes):
     words = [(y, z, size * 3.4, size * 1.1) for y, z, size, *_ in (mark[1:] for mark in weapon_parts.MARKS if mark[0] == "number")]
     words += [(y / 100, z / 100, len(text) * size * 0.00038, size * 0.001) for text, y, z, size, _ in (values[1:] for values in weapon_details._PLACED.get(name, ()) if values[0] == "text")]
 
+    # What lies in the box of a part that moves would move with it, although it sits on the receiver.
+    boxes = [(what["box"], what.get("below", 9)) for what in weapon_split.MODELS.get(name, ({}, None))[0].values()]
+
     def surface(side, y, z):
         if any(abs(y - a) < long and abs(z - b) < tall for a, b, long, tall in words):
             return None
@@ -64,6 +68,8 @@ def find(name, item, finishes):
             return None
         place, normal, face, _ = tree.ray_cast(Vector((side * 0.25, y, z)), Vector((-side, 0, 0)))
         if place is None or abs(normal.x) < 0.8:
+            return None
+        if any(x0 < place.x < x1 and y0 - 0.004 < y < y1 + 0.004 and z0 - 0.004 < z < min(z1, below) + 0.004 for (x0, x1, y0, y1, z0, z1), below in boxes):
             return None
         return place, normal if normal.x * side > 0 else -normal, keys.get(mesh.materials[mesh.polygons[face].material_index].name)
 
