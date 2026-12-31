@@ -20,6 +20,9 @@ public sealed partial class RayLight : CompositorEffect
     private const int GroupSize = 8;
     private const int Rounds = 4;
 
+    /// <summary>Light in the shade is thrown back far more often than rays follow it. This makes up for it, so that the shade is as bright as without rays.</summary>
+    private const float Strength = 2.5f;
+
     private static readonly StringName m_Own = "ray_light";
     private static readonly StringName m_Forward = "forward_clustered";
     private static readonly StringName m_NormalRoughness = "normal_roughness";
@@ -346,6 +349,7 @@ public sealed partial class RayLight : CompositorEffect
             bool isLast = i == Rounds - 1;
             BitConverter.TryWriteBytes(m_Round, 1 << i);
             BitConverter.TryWriteBytes(m_Round.AsSpan(4), isLast ? 1 : 0);
+            BitConverter.TryWriteBytes(m_Round.AsSpan(8), isLast ? Strength : 1);
             Run(4 + (i * 2) + which, m_Spread, size, m_Round, Picture(0, i == 0 ? Of(m_Lights[which]) : Of(m_LightRounds[(i + 1) % 2])), Picture(1, i == 0 ? Of(m_Mirrors[which]) : Of(m_MirrorRounds[(i + 1) % 2])), Picture(2, Of(m_Places[which])), Picture(3, facing),
                 Numbers(7), Target(8, isLast ? Results.Light : Of(m_LightRounds[i % 2])), Target(9, isLast ? Results.Mirror : Of(m_MirrorRounds[i % 2])));
         }
@@ -761,7 +765,7 @@ public sealed partial class RayLight : CompositorEffect
         layout(set = 0, binding = 3) uniform sampler2D facing_picture;
         layout(rgba16f, set = 0, binding = 8) uniform restrict writeonly image2D light_result;
         layout(rgba16f, set = 0, binding = 9) uniform restrict writeonly image2D mirror_result;
-        layout(push_constant, std430) uniform Round { int wide; int is_last; int unused_1; int unused_2; } round_of;
+        layout(push_constant, std430) uniform Round { int wide; int is_last; float strength; int unused; } round_of;
 
         float roughness(ivec2 pixel) {
             float rough = texelFetch(facing_picture, pixel, 0).w;
@@ -824,7 +828,7 @@ public sealed partial class RayLight : CompositorEffect
                 }
             }
             bool is_last = round_of.is_last > 0;
-            imageStore(light_result, pixel, vec4(sum / weights, is_last ? 1.0 : light.a));
+            imageStore(light_result, pixel, vec4(sum / weights * round_of.strength, is_last ? 1.0 : light.a));
             imageStore(mirror_result, pixel, vec4(image / images, mirror.a <= 0.0 ? 0.0 : is_last ? 1.0 - smoothstep(0.35, 0.5, rough) : mirror.a));
         }
         """;
