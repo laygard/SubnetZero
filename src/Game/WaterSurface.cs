@@ -104,12 +104,15 @@ public sealed class WaterSurface
         }
         """;
 
+    /// <summary>For <see cref="ShaderPrograms"/>.</summary>
+    public static System.Collections.Generic.IEnumerable<string> Programs => [Code];
+
     private readonly Vector4[] m_Rings = new Vector4[Rings];
     private float m_Clock = 10;
     private int m_Next;
     private float m_Quiet = 10;
 
-    public ShaderMaterial Material { get; } = new() { ResourceName = Name, Shader = new Shader { Code = Code } };
+    public ShaderMaterial Material { get; } = new() { ResourceName = Name, Shader = ShaderPrograms.Get(Code) };
 
     /// <param name="strength">1 for a step, 5 for an explosion.</param>
     /// <param name="age">Seconds since it began, for pictures.</param>

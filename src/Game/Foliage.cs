@@ -148,11 +148,6 @@ public static class Foliage
         }
         """;
 
-    /// <summary>Models are prepared by several threads at once while a map loads, so nobody touches this without the lock.</summary>
-    private static readonly Dictionary<(bool Picture, bool Weeds, bool Relief), Shader> m_Shaders = [];
-    private static readonly System.Threading.Lock m_ShadersLock = new();
-    private static readonly ThreadShared m_ShadersHeld = new();
-
     public static bool Knows(string name) => name is Leaves or Fronds or Weeds;
 
     /// <param name="twigs">Picture of the leaves.</param>
@@ -181,20 +176,17 @@ public static class Foliage
         return material;
     }
 
-    private static Shader ShaderFor(bool picture, bool weeds, bool relief)
-    {
-        lock (m_ShadersLock)
-        {
-            if (!m_Shaders.TryGetValue((picture, weeds, relief), out Shader? shader))
-            {
-                // Smooth edges come from the samples of MSAA, which only the two real renderers mix by opacity.
-                bool smooth = picture && RenderingServer.GetCurrentRenderingMethod() != "gl_compatibility";
-                string spare = AutoTest.Switch("--no-leaf-shadows") ? "1.0" : "0.5";
-                string defines = (picture ? "#define PICTURE\n" : "") + (weeds ? "#define WEEDS\n" : "") + (relief ? $"#define RELIEF\n#define SHADOW_SPARE {spare}\n" : "") + (AutoTest.Switch("--no-leaves") ? "#define HIDDEN\n" : "") + (smooth ? "#define SMOOTH_EDGES\n" : "");
-                m_Shaders[(picture, weeds, relief)] = shader = m_ShadersHeld.Hold(new Shader { Code = Code.Replace("{0}", smooth ? ", alpha_to_coverage" : "").Replace("{1}", defines) });
-            }
+    /// <summary>For <see cref="ShaderPrograms"/>.</summary>
+    public static IEnumerable<string> Programs => [ProgramFor(true, false, true), ProgramFor(true, false, false), ProgramFor(true, true, false), ProgramFor(false, false, false)];
 
-            return shader;
-        }
+    private static Shader ShaderFor(bool picture, bool weeds, bool relief) => ShaderPrograms.Get(ProgramFor(picture, weeds, relief));
+
+    private static string ProgramFor(bool picture, bool weeds, bool relief)
+    {
+        // Smooth edges come from the samples of MSAA, which only the two real renderers mix by opacity.
+        bool smooth = picture && RenderingServer.GetCurrentRenderingMethod() != "gl_compatibility";
+        string spare = AutoTest.Switch("--no-leaf-shadows") ? "1.0" : "0.5";
+        string defines = (picture ? "#define PICTURE\n" : "") + (weeds ? "#define WEEDS\n" : "") + (relief ? $"#define RELIEF\n#define SHADOW_SPARE {spare}\n" : "") + (AutoTest.Switch("--no-leaves") ? "#define HIDDEN\n" : "") + (smooth ? "#define SMOOTH_EDGES\n" : "");
+        return Code.Replace("{0}", smooth ? ", alpha_to_coverage" : "").Replace("{1}", defines);
     }
 }

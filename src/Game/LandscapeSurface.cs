@@ -90,13 +90,16 @@ public static class LandscapeSurface
         }
         """;
 
+    /// <summary>For <see cref="ShaderPrograms"/>.</summary>
+    public static System.Collections.Generic.IEnumerable<string> Programs => [Code];
+
     private static Shader? m_Shader;
 
     /// <param name="ground">Grass and earth from above.</param>
     /// <param name="rock">What the steep places show.</param>
     public static ShaderMaterial Create((Texture2D? Albedo, Texture2D? Normal, MaterialInfo Info) ground, (Texture2D? Albedo, Texture2D? Normal, MaterialInfo Info) rock, Texture2D stains)
     {
-        m_Shader ??= new Shader { Code = Code };
+        m_Shader ??= ShaderPrograms.Get(Code);
         var material = new ShaderMaterial { ResourceName = Name, Shader = m_Shader };
         foreach ((string name, Texture2D? picture) in new[] { ("albedo_map", ground.Albedo), ("normal_map", ground.Normal), ("rock_albedo", rock.Albedo), ("rock_normal", rock.Normal), ("stain_map", stains) })
         {

@@ -34,6 +34,7 @@ public sealed partial class ShaderWarmUp : Node
     private static readonly List<(long Task, Semaphore Gate)> m_Abandoned = [];
     private readonly List<long> m_Holding = [];
     private Semaphore m_Gate = new();
+    private BackgroundWork? m_Shaders;
 
     /// <summary>Next to what the engine has translated, so that both disappear together.</summary>
     private const string KnownCardFile = "user://shader_cache/known_card.txt";
@@ -103,6 +104,34 @@ public sealed partial class ShaderWarmUp : Node
             Mark("knows effect " + i);
         }
 
+        // Before anything is loaded, because the main thread waits for the shader of every new material.
+        IReadOnlyCollection<LoadWork> shaders = ShaderPrograms.Prepare();
+        if (!IsNewCard)
+        {
+            ShaderPrograms.Release();
+        }
+        else
+        {
+            m_Shaders = new BackgroundWork(shaders);
+            while (!m_Shaders.IsDone)
+            {
+                Seconds = SecondsSince(start);
+                if (!m_Shaders.TryStore(out _))
+                {
+                    yield return LoadStep.Wait;
+                }
+            }
+
+            Mark("read shaders");
+            foreach (LoadStep step in WaitForThreads(start).Concat(ShaderPrograms.PrepareKinds()))
+            {
+                Seconds = SecondsSince(start);
+                yield return step;
+            }
+
+            Mark("knows shaders");
+        }
+
         Seconds = 0;
     }
 
@@ -158,6 +187,7 @@ public sealed partial class ShaderWarmUp : Node
 
         IsNewCard = false;
         Seconds = 0;
+        ShaderPrograms.Release();
         DirAccess.MakeDirRecursiveAbsolute(KnownCardFile.GetBaseDir());
         using FileAccess? file = FileAccess.Open(KnownCardFile, FileAccess.ModeFlags.Write);
         // Without it the next start only says once more that it takes longer.
@@ -165,7 +195,11 @@ public sealed partial class ShaderWarmUp : Node
     }
 
     /// <summary>Nothing may be left behind if the loading was cancelled.</summary>
-    public override void _ExitTree() => Forget();
+    public override void _ExitTree()
+    {
+        m_Shaders?.Dispose();
+        Forget();
+    }
 
     /// <summary>How much the engine wanted to translate so far.</summary>
     private static ulong Asked() => RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.PipelineCompilationsSurface)

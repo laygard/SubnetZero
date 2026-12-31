@@ -38,9 +38,12 @@ public static class CableSurface
         }
         """;
 
+    /// <summary>For <see cref="ShaderPrograms"/>.</summary>
+    public static IEnumerable<string> Programs => [Code];
+
     private static ShaderMaterial? m_Material;
 
-    public static ShaderMaterial Material => m_Material ??= new ShaderMaterial { ResourceName = Name, Shader = new Shader { Code = Code } };
+    public static ShaderMaterial Material => m_Material ??= new ShaderMaterial { ResourceName = Name, Shader = ShaderPrograms.Get(Code) };
 
     /// <summary>Runs in the background. A line can go across several shapes of a map, so all of them are looked at together.</summary>
     /// <returns>New shapes for those with cables.</returns>

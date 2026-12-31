@@ -32,11 +32,14 @@ internal static class DyedCloth
         }
         """;
 
+    /// <summary>For <see cref="ShaderPrograms"/>.</summary>
+    public static System.Collections.Generic.IEnumerable<string> Programs => [Code];
+
     private static Shader? m_Shader;
 
     public static ShaderMaterial Create(StandardMaterial3D original, MaterialInfo info)
     {
-        var material = new ShaderMaterial { ResourceName = original.ResourceName, Shader = m_Shader ??= new Shader { Code = Code } };
+        var material = new ShaderMaterial { ResourceName = original.ResourceName, Shader = m_Shader ??= ShaderPrograms.Get(Code) };
         material.SetShaderParameter("albedo_picture", original.AlbedoTexture!);
         if (original.AOTexture is Texture2D shade)
         {

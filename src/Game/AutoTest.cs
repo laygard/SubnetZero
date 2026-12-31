@@ -124,6 +124,9 @@ public sealed partial class AutoTest : Node
     }
 
     /// <summary>Leaves something out to measure what it costs. Only in tests, a player without hedges would see everybody.</summary>
+    /// <summary>It fails if a shader was not prepared.</summary>
+    internal static bool IsLoadingTest { get; } = Argument("--autotest") == "loading";
+
     internal static bool Switch(string name) => OS.GetCmdlineUserArgs() is string[] arguments && arguments.Contains("--autotest") && arguments.Contains(name);
 
     internal static string? Argument(string name)
