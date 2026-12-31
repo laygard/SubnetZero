@@ -197,7 +197,7 @@ public sealed partial class WorldView
         OmniAttenuation = 0.8f,
         ShadowEnabled = false,
         ShadowOpacity = 0,
-        ShadowBlur = 1.5f,
+        ShadowBlur = UsualBlur,
         ShadowCasterMask = AllLayers & ~(MovingLayer | ViewLayer),
     };
 

@@ -14,19 +14,24 @@ namespace SubnetZero.Game;
 public sealed partial class WorldView
 {
     /// <summary>What the area shines, compared to the lamp as a point, and how much of the point it replaces. Measured so that a room is as bright as before.</summary>
-    private const float AreaShare = 1.6f;
-    private const float PointLoss = 0.5f;
+    private const float AreaShare = 1.2f;
+    private const float PointLoss = 0.35f;
     private const float AreaShadow = 0.9f;
 
     /// <summary>Glossy floors show the area and not also the point behind it.</summary>
     private const float LampSpecular = 0.4f;
     private const float AreaSpecular = 0.5f;
 
-    /// <summary>In meters. For the lamps whose body is not known.</summary>
-    private const float UsualLampSize = 0.25f;
+    /// <summary>
+    /// For the lamps whose body is not known. A size would be more exact, but the engine then shows a ball of that size in glossy walls,
+    /// and one right next to a lamp becomes white.
+    /// </summary>
+    private const float SoftBlur = 3;
+    private const float UsualBlur = 1.5f;
 
-    private const int MostWindows = 4;
-    private const float WindowEnergy = 0.75f;
+    private const int MostWindows = 3;
+    /// <summary>"--window-light 8" tries another strength.</summary>
+    private static readonly float m_WindowEnergy = float.TryParse(AutoTest.Argument("--window-light"), System.Globalization.CultureInfo.InvariantCulture, out float energy) ? energy : 4;
     private const float WindowFadeSeconds = 0.7f;
 
     /// <summary>One for each of <see cref="m_RoomLamps"/>, or null where no body is known.</summary>
@@ -111,10 +116,10 @@ public sealed partial class WorldView
     {
         if (m_SoftLamps[index] is not AreaLight3D area)
         {
-            float size = HasSoftLamps ? UsualLampSize : 0;
-            if (m_RoomLamps[index].LightSize != size)
+            float blur = HasSoftLamps ? SoftBlur : UsualBlur;
+            if (m_RoomLamps[index].ShadowBlur != blur)
             {
-                m_RoomLamps[index].LightSize = size;
+                m_RoomLamps[index].ShadowBlur = blur;
             }
 
             return false;
@@ -165,7 +170,7 @@ public sealed partial class WorldView
             m_Windows[i] = (light, strength, share);
             // Follows the weather, lightning is seen in rooms as well.
             light.LightColor = m_Environment!.AmbientLightColor.Lerp(m_Environment.FogLightColor, 0.7f);
-            light.LightEnergy = WindowEnergy * strength * share * m_Environment.AmbientLightEnergy;
+            light.LightEnergy = m_WindowEnergy * strength * share * m_Environment.AmbientLightEnergy;
             light.Visible = share > 0;
         }
     }
