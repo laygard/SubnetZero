@@ -29,6 +29,8 @@ All from [Poly Haven](https://polyhaven.com), CC0 ([license](https://polyhaven.c
 | `mods/base/assets/textures/road_*` | [AsphaltDamageSet001](https://ambientcg.com/a/AsphaltDamageSet001) from ambientCG, CC0 ([license](https://docs.ambientcg.com/license/)) | `photo_overlays.py` |
 | `mods/base/assets/textures/sky_clouds.ktx2` | [kloofendal_48d_partly_cloudy_puresky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) | `photo_sky.py` |
 | `mods/base/assets/textures/leaves_fine_*.ktx2` | [shrub_01](https://polyhaven.com/a/shrub_01), [shrub_03](https://polyhaven.com/a/shrub_03), [shrub_04](https://polyhaven.com/a/shrub_04), [jacaranda_tree](https://polyhaven.com/a/jacaranda_tree) | `photo_twigs.py` |
+| `mods/base/assets/textures/leaves_winter_*.ktx2` | [fir_tree_01](https://polyhaven.com/a/fir_tree_01), the snow is drawn | `photo_winter.py` |
+| the boulders in `mods/base/assets/maps/skigebiet.glb` (shape only, `tools/assets/shapes/boulder.npz`) | [namaqualand_boulder_04](https://polyhaven.com/a/namaqualand_boulder_04) | `scan_shape.py` |
 | `mods/base/assets/textures/far_trees_*.ktx2` | [island_tree_01](https://polyhaven.com/a/island_tree_01), [island_tree_02](https://polyhaven.com/a/island_tree_02), [pine_tree_01](https://polyhaven.com/a/pine_tree_01), rendered from eight sides | `photo_far_trees.py` |
 | `mods/base/assets/textures/lawn_albedo.ktx2` | [grass_bermuda_01](https://polyhaven.com/a/grass_bermuda_01), [grass_medium_02](https://polyhaven.com/a/grass_medium_02) | `photo_lawn.py` |
 | `mods/base/assets/textures/boards_*.ktx2` | [brown_planks_09](https://polyhaven.com/a/brown_planks_09), the paint on them is calculated | `photo_boards.py` |

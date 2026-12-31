@@ -17,11 +17,12 @@ internal static class DecorMoveTests
     [Test]
     public static void EverythingComesToRestOnTheGround()
     {
-        var random = new Random(4);
         double longest = 0;
         List<string> slow = [];
         foreach (DecorInfo type in TestMatch.BaseContent.Decor.Where(type => type.CanMove))
         {
+            // Its own numbers, so that a new thing does not change how all others are thrown.
+            var random = new Random(type.Id.Sum(letter => letter));
             for (int i = 0; i < 6; i++)
             {
                 TumbleShape shape = type.TumbleShape;
@@ -322,7 +323,7 @@ internal static class DecorMoveTests
     [Test]
     public static void ManyThingsAtOnceDoNotHoldUpTheServer()
     {
-        foreach (string id in new[] { "base:freight_yard", "base:borgo", "base:fischerdorf", "base:pegelturm", "base:skigebiet" })
+        foreach (string id in new[] { "base:freight_yard", "base:borgo", "base:fischerdorf", "base:pegelturm", "base:skigebiet", "base:flugzeughalle" })
         {
             using var match = new TestMatch(TestMatch.Defaults with { MapId = id });
             match.Join("A");
