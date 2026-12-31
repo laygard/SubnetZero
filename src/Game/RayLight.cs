@@ -127,6 +127,8 @@ public sealed partial class RayLight : CompositorEffect
     public static readonly StringName SizeName = "ray_size";
     /// <summary>How bright the shade is without rays.</summary>
     public static readonly StringName EvenName = "ray_even";
+    /// <summary>How far rough surfaces, for which there is no ray of their own, mirror the light of the rays instead of the sky. From 0 to 1.</summary>
+    public static readonly StringName RoughName = "ray_rough";
     public static readonly StringName LightName = "ray_light";
     public static readonly StringName MirrorName = "ray_mirror";
 
@@ -135,6 +137,7 @@ public sealed partial class RayLight : CompositorEffect
         global uniform sampler2D ray_mirror : filter_linear, repeat_disable;
         global uniform vec4 ray_size;
         global uniform float ray_even;
+        global uniform float ray_rough;
 
         """;
 
@@ -155,7 +158,9 @@ public sealed partial class RayLight : CompositorEffect
         #endif
                 IRRADIANCE = vec4(ray_shine.rgb, ray_shine.a * ray_size.z);
                 vec4 ray_image = textureLod(ray_mirror, SCREEN_UV, 0.0);
-                RADIANCE = vec4(ray_image.rgb, ray_image.a * ray_size.w);
+                // Inside no sky shines on anything, so worn and smooth places of one floor must not differ in where their shine comes from.
+                float ray_whole = mix(ray_image.a, 1.0, ray_rough);
+                RADIANCE = vec4(mix(ray_shine.rgb, ray_image.rgb, ray_image.a / max(ray_whole, 0.001)), ray_whole * ray_size.w);
             }
         }
         """;
