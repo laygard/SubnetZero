@@ -18,6 +18,7 @@ namespace SubnetZero.Game;
 /// [--turning 3]: one picture of a view that turns by so many degrees each time
 /// [--compare soft_lamps=1/soft_lamps=2]: each of these places once more with other parts, without loading again
 /// [--people x,z,yaw,character,person,weapon,speed[,crouched[,turn[,fall[,shoots[,pitch]]]]]/…]: figures that have just walked to these places, weapons by their number in the list, turn in degrees per second, a fall in meters, 1 to shoot, look up in degrees; [--film 6]: a picture of it every so many frames
+/// [--flood 10.6]: how high the water stands on a map where it rises
 /// [--hits upscaling=0/glow=0,reflections=0]: bullets, once for each group of changed parts
 /// </summary>
 public sealed partial class FireStage(ModContent content, string folder) : Node
@@ -242,6 +243,11 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
             m_World.ClearField();
             m_Camera.LookAtFromPosition(new Vector3(at[0], at[1], at[2]), new Vector3(at[3], at[4], at[5]));
             m_Camera.Fov = at.Length > 6 ? at[6] : 75;
+            if (Value("--flood") is string level)
+            {
+                m_World.ShowFlood(float.Parse(level, System.Globalization.CultureInfo.InvariantCulture), WaterPhase.Still, m_Camera.Position, 0);
+            }
+
             await Frames(2);
             await Draw($"{map}-look{number}");
             foreach (string parts in Value("--compare")?.Split('/') ?? [])

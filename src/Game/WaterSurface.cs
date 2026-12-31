@@ -17,6 +17,9 @@ public sealed class WaterSurface
 
         """ + Rain.Code + """
         const int RINGS = 24;
+        // See RayLight
+        global uniform sampler2D ray_mirror : filter_linear, repeat_disable;
+        global uniform vec4 ray_size;
         uniform vec3 shallow : source_color = vec3(0.34, 0.68, 0.74);
         uniform vec3 deep : source_color = vec3(0.05, 0.25, 0.34);
         uniform float clock = 0.0;
@@ -99,6 +102,18 @@ public sealed class WaterSurface
                 // Even light is not the same in all renderers, so the color of the water shines by itself.
                 EMISSION = ALBEDO * room.rgb * glow;
                 ALBEDO *= 0.15;
+            }
+            // Real rays know what is around it. The waves bend the picture, near ones more, and most of all up and down.
+            if (ray_size.w > 0.0 && abs(VIEWPORT_SIZE.x - ray_size.x) + abs(VIEWPORT_SIZE.y - ray_size.y) < 2.5) {
+                vec2 lean = NORMAL.xy - (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xy;
+                vec2 bend = vec2(lean.x, -lean.y * 1.6) * 0.8 / (1.0 + 0.12 * length(VERTEX));
+                vec4 image = textureLod(ray_mirror, SCREEN_UV + bend, 0.0);
+                if (image.a < 1.9) {
+                    image = textureLod(ray_mirror, SCREEN_UV, 0.0);
+                }
+                if (image.a > 1.5) {
+                    RADIANCE = vec4(image.rgb, 1.0);
+                }
             }
             ALPHA = clamp(mix(mix(0.38, 0.88, flat_view), mix(0.8, 0.95, flat_view), murk) + bright * 0.18 * (1.0 - murk) + foam * 0.35 + abs(drops - 1.0) * 0.5, 0.0, 0.96);
         }

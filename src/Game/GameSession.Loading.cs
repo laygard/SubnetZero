@@ -276,6 +276,7 @@ public sealed partial class GameSession
 
         if (m_NewModel is ModAssets.MapModel model)
         {
+            m_World.HasOldThings = true;
             foreach (LoadStep step in m_World.Build(map, assets, model, m_Settings.Graphics, job))
             {
                 yield return step;
@@ -291,6 +292,8 @@ public sealed partial class GameSession
         {
             yield return step;
         }
+
+        m_World.HasOldThings = false;
 
         if (first)
         {

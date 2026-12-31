@@ -61,6 +61,13 @@ public sealed partial class WorldView
             m_LensRays.Enabled = m_LensRays.Memory.Enabled = true;
         }
 
+        // While a map is loaded there are no rays here either.
+        m_LensRays.IsHeld = m_Rays.IsHeld;
+        if (m_LensRays.IsHeld)
+        {
+            m_LensRays.Restart();
+        }
+
         ShareLensRays(m_LensRays.HasResult ? new Vector4(m_LensRaySize.X, m_LensRaySize.Y, m_RayShares.Z, m_RayShares.W) : default);
     }
 
