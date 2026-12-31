@@ -185,11 +185,15 @@ public static class ShardCutter
             Vector3 middle = WeightOf(part), size = bounds.Size;
             var shape = new ArrayMesh();
             List<int> surfaces = [];
+            List<Godot.Collections.Array> made = [];
             foreach ((int surface, Builder builder) in part)
             {
-                shape.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, ToArrays(builder, middle));
+                made.Add(ToArrays(builder, middle));
+                shape.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, made[^1]);
                 surfaces.Add(surface);
             }
+
+            RayScene.Keep(shape, index => made[index]);
 
             float share = Mathf.Max(size.X, 0.01f) * Mathf.Max(size.Y, 0.01f) * Mathf.Max(size.Z, 0.01f);
             whole += share;
