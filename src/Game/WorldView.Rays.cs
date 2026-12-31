@@ -266,7 +266,7 @@ public sealed partial class WorldView
         {
             m_Rays.Scene = new RayScene(RenderingServer.GetRenderingDevice(), m_Rays.Hit);
             HashSet<Node> walls = m_MapModel is null ? [] : [.. m_MapModel.Walls.Rings.Cast<Node>().Where(ring => ring is not null)];
-            m_Rays.Scene.Take(ModAssets.FindAll<MeshInstance3D>(m_Map!), node => node.GIMode != GeometryInstance3D.GIModeEnum.Static || walls.Contains(node) || (m_Breaks?.IsAncestorOf(node) ?? false) || (m_Things?.IsAncestorOf(node) ?? false));
+            m_Rays.Scene.Take(ModAssets.FindAll<MeshInstance3D>(m_Map!), node => node.GIMode != GeometryInstance3D.GIModeEnum.Static || node == m_Flood || walls.Contains(node) || (m_Breaks?.IsAncestorOf(node) ?? false) || (m_Things?.IsAncestorOf(node) ?? false));
             if (Loose is not null)
             {
                 m_Rays.Scene.Take(ModAssets.FindAll<MeshInstance3D>(Loose), _ => true);
