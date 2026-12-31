@@ -18,22 +18,23 @@ Alles steht unter **Optionen → Grafik**.
 | Nr. | Schritt | Erwartet |
 |:---:|---|---|
 | 5 | Fischerdorf, Karawanserei, Wadi, Güterhof, Freibad, Arena, Kraftwerk und Skigebiet am Tag ansehen | Die Sonne steht tief, an vielen Wänden wächst Efeu und am Boden liegt Laub. Gegner im Schatten sieht man noch gut |
-| 6 | In Borgo die Krüge, Töpfe und Körbe aus der Nähe ansehen | Sie sind rund, man sieht keine Ecken |
-| 7 | Beim Erstellen eines Spiels die Bilder der Maps ansehen | Auf jedem erkennt man die Map auch klein |
+| 6 | In einem Match auf Wadi die Kisten mit blauer Plane neben dem runden Turm ansehen | Keine spitzen Flächen ragen heraus, auch nicht nach einer Explosion |
+| 7 | In Borgo die Krüge, Töpfe und Körbe aus der Nähe ansehen | Sie sind rund, man sieht keine Ecken |
+| 8 | Beim Erstellen eines Spiels die Bilder der Maps ansehen | Auf jedem erkennt man die Map auch klein |
 
 ## Figuren und Waffen
 
 | Nr. | Schritt | Erwartet |
 |:---:|---|---|
-| 8 | Zu zweit spielen und die andere Figur beim Zielen von der Seite ansehen | Hals und Kopf sitzen richtig, der Kopf hängt nicht nach vorn |
-| 9 | Mit mehreren Waffen laufen, zielen und nachladen | Die Ärmel sind schmal, und beim Nachladen hängt kein Teil des Magazins in der Luft |
-| 10 | Mit beiden Scharfschützengewehren schießen und durchladen | Die Hand hält die Kugel am Riegel und bewegt sich mit ihr |
-| 11 | Sich mit eingeschalteter Kill-Cam treffen lassen | Name, Waffe und Entfernung stehen sauber untereinander |
-| 12 | Mit vollem und mit leerem Magazin nachladen | Im vollen Magazin liegen Patronen, im leeren keine |
+| 9 | Zu zweit spielen und die andere Figur beim Zielen von der Seite ansehen | Hals und Kopf sitzen richtig, der Kopf hängt nicht nach vorn |
+| 10 | Mit mehreren Waffen laufen, zielen und nachladen | Die Ärmel sind schmal, und beim Nachladen hängt kein Teil des Magazins in der Luft |
+| 11 | Mit beiden Scharfschützengewehren schießen und durchladen | Die Hand hält die Kugel am Riegel und bewegt sich mit ihr |
+| 12 | Sich mit eingeschalteter Kill-Cam treffen lassen | Name, Waffe und Entfernung stehen sauber untereinander |
+| 13 | Mit vollem und mit leerem Magazin nachladen | Im vollen Magazin liegen Patronen, im leeren keine |
 
 ## Raytracing bei Nacht und in Räumen
 
 | Nr. | Schritt | Erwartet |
 |:---:|---|---|
-| 13 | „Raytracing“ einschalten und auf Borgo bei Nacht an Laternen vorbeigehen | Wände und Boden um die Lampen nehmen ihr Licht an, nichts flackert |
-| 14 | Mit „Raytracing“ im U-Boot den Alarm auslösen und wieder abstellen | Der ganze Raum wird rot und danach wieder normal |
+| 14 | „Raytracing“ einschalten und auf Borgo bei Nacht an Laternen vorbeigehen | Wände und Boden um die Lampen nehmen ihr Licht an, nichts flackert |
+| 15 | Mit „Raytracing“ im U-Boot den Alarm auslösen und wieder abstellen | Der ganze Raum wird rot und danach wieder normal |

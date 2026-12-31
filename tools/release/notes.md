@@ -9,7 +9,7 @@
 - **Figuren und Hände**: Der Hals ist nicht mehr zu lang, die Ärmel sind schmaler, und bei den Scharfschützengewehren greift die Hand richtig an den Riegel. Beim Nachladen bleibt kein Rest des Magazins mehr in der Luft hängen
 - **Patronen in den Magazinen**: Man sieht, ob noch etwas drin ist
 - **Krüge, Töpfe und Körbe** sind rund, und die Map-Auswahl hat hellere Bilder
-- **Behoben**: Mit Raytracing stockt das Bild nicht mehr, wenn eine Wand bricht. In der Kill-Cam überlappen die Zeilen nicht mehr
+- **Behoben**: Mit Raytracing stockt das Bild nicht mehr, wenn eine Wand bricht. Auf Wadi und Borgo ragen keine spitzen Flächen mehr aus abgedeckten Kisten, und in Räumen wächst kein Gras mehr
 
 **English**
 
@@ -20,7 +20,7 @@
 - **Figures and hands**: necks are no longer too long, sleeves are slimmer, and the hand grips the bolt of the sniper rifles properly. No piece of the magazine stays in the air while reloading
 - **Cartridges in the magazines**: you can see whether something is left
 - **Jugs, pots and baskets** are round, and the choice of maps has brighter pictures
-- **Fixed**: with ray tracing the picture no longer stops for a moment when a wall breaks. The lines in the kill cam no longer overlap
+- **Fixed**: with ray tracing the picture no longer stops for a moment when a wall breaks. On Wadi and Borgo no more spikes stick out of covered crates, and no more grass grows in rooms
 
 Das erste Laden nach dem Update dauert länger, etwa eine Minute. / The first loading after the update takes longer, about a minute.
 
