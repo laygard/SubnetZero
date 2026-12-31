@@ -25,6 +25,7 @@ public sealed class LuaState
     private long m_TextLeft;
     private long m_NextTimeCheck;
     private long m_Started;
+    private TimeSpan m_PausedBefore;
     private int m_Depth;
     private bool m_Running;
 
@@ -80,6 +81,7 @@ public sealed class LuaState
         m_TextLeft = m_Limits.MemoryBytes;
         m_NextTimeCheck = m_StepsLeft - StepsBetweenTimeChecks;
         m_Started = Stopwatch.GetTimestamp();
+        m_PausedBefore = GC.GetTotalPauseDuration();
         m_Depth = 0;
         try
         {
@@ -97,6 +99,7 @@ public sealed class LuaState
     internal T WithoutTimeLimit<T>(Func<T> work)
     {
         long before = Stopwatch.GetTimestamp();
+        TimeSpan pausedBefore = GC.GetTotalPauseDuration();
         try
         {
             return work();
@@ -104,8 +107,15 @@ public sealed class LuaState
         finally
         {
             m_Started += Stopwatch.GetTimestamp() - before;
+            m_PausedBefore += GC.GetTotalPauseDuration() - pausedBefore;
         }
     }
+
+    /// <summary>
+    /// How long the script itself has been running. While .NET tidies up the memory of the whole game everything stands still,
+    /// at times for 200 ms, and a harmless script that happens to be running then must not pay for it.
+    /// </summary>
+    private TimeSpan OwnTime() => Stopwatch.GetElapsedTime(m_Started) - (GC.GetTotalPauseDuration() - m_PausedBefore);
 
     internal void Step(int count = 1)
     {
@@ -116,7 +126,7 @@ public sealed class LuaState
         }
 
         m_NextTimeCheck = m_StepsLeft - StepsBetweenTimeChecks;
-        if (m_StepsLeft < 0 || Stopwatch.GetElapsedTime(m_Started).TotalMilliseconds > m_Limits.MillisecondsPerCall)
+        if (m_StepsLeft < 0 || OwnTime().TotalMilliseconds > m_Limits.MillisecondsPerCall)
         {
             throw new LuaLimitException($"{Chunk}:{Line}: the script takes too long");
         }

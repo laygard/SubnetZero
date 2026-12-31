@@ -123,6 +123,27 @@ public static class LuaTests
     }
 
     [Test]
+    public static void TidyingUpMemoryDoesNotCountForTheScript()
+    {
+        const string Script = "print('') for i = 1, 10000 do end return true";
+        var limits = new LuaLimits(MillisecondsPerCall: 100);
+        object[] ballast = [.. Enumerable.Range(0, 200_000).Select(i => new object[] { i })];
+        var tidied = new LuaState(limits, _ =>
+        {
+            TimeSpan before = GC.GetTotalPauseDuration();
+            while ((GC.GetTotalPauseDuration() - before).TotalMilliseconds < 250)
+            {
+                GC.Collect();
+            }
+        });
+        Check.That(tidied.Run(tidied.Load(Script, "test"))[0] is true, "a script is stopped because memory was tidied up");
+        GC.KeepAlive(ballast);
+
+        var slow = new LuaState(limits, _ => System.Threading.Thread.Sleep(250));
+        Check.That(Catch(() => slow.Run(slow.Load(Script, "test"))) is LuaLimitException, "a slow script is no longer stopped");
+    }
+
+    [Test]
     public static void DeepNestingDoesNotCrashTheProcess()
     {
         string[] attacks =
