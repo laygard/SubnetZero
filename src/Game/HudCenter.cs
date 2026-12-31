@@ -53,7 +53,7 @@ public sealed partial class HudCenter : Control
     {
         m_Yaw = view.Yaw;
         m_Crosshair = active;
-        m_Scope = active && client.State.Zoomed;
+        m_Scope = active && client.State.Zoomed && !(client.ActiveWeapon.HasLens && m_Settings.Graphics[GraphicsParts.Scopes] > 0);
         m_Reload = 0;
         if (!active)
         {

@@ -127,7 +127,9 @@ Außer dem Tempo haben alle passende Werte je Klasse und können fehlen.
 "aim": { "fov": 48, "spreadFactor": 0.4, "speedFactor": 0.7, "seconds": 0.2, "sight": [0, 0.11, -0.01], "eye": 0.2, "dot": true }
 ```
 
-`fov` ist das Blickfeld (normal 62), `spreadFactor` der verbleibende Anteil der Streuung, `speedFactor` das Tempo beim Gehen. `sight` ist derselbe Punkt wie das leere Objekt im Modell und hat Vorrang, `eye` der Abstand des Auges dazu in Metern, `dot` ein Leuchtpunkt in der Optik. `"enabled": false` schaltet das Zielen ab.
+`fov` ist das Blickfeld (normal 62), `spreadFactor` der verbleibende Anteil der Streuung, `speedFactor` das Tempo beim Gehen. `sight` ist derselbe Punkt wie das leere Objekt im Modell und hat Vorrang, `eye` der Abstand des Auges dazu in Metern, `dot` ein Leuchtpunkt in der Optik. `lens` ist der Radius des Glases in Metern: Der Leuchtpunkt liegt dann weit weg auf dem Ziel und nur innerhalb des Glases. `"enabled": false` schaltet das Zielen ab.
+
+**Zielfernrohr mit echter Linse:** Eine Waffe mit `zoomFov` zeigt das vergrößerte Bild nur im Glas, wenn sie `"aim": { "lens": 0.0142 }` hat. `sight` ist dabei die Mitte des hinteren Glases und `lens` sein Radius in Metern, `eye` der Abstand des Auges. Ohne `lens` füllt das Zielfernrohr wie früher den ganzen Bildschirm.
 
 **Feuermodus:** `"fireModes": ["automatic", "burst", "single"]` legt fest, was `V` durchschaltet. Der erste gilt am Anfang. `burst` braucht `"burst"` ab 2. Ohne Liste bekommen automatische Pistolen, Maschinenpistolen, Gewehre und Schrotflinten auch Einzelfeuer.
 

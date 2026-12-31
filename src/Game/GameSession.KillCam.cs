@@ -157,7 +157,7 @@ public sealed partial class GameSession
         m_Camera.Position = WorldView.ToGodot(state.Position) + new Vector3(0, m_KillCamEye, 0);
         m_Camera.Rotation = new Vector3(Mathf.Clamp(state.Pitch, -1.56f, 1.56f), state.Yaw, 0);
         float aimFov = weapon.CanAim ? weapon.AimFov : NormalFov * 0.88f;
-        float fov = state.Zoomed ? weapon.ZoomFov : Mathf.Lerp(NormalFov, aimFov, Mathf.SmoothStep(0, 1, state.AimShare));
+        float fov = state.Zoomed && !ShowsKillerGlass(weapon) ? weapon.ZoomFov : Mathf.Lerp(NormalFov, aimFov, Mathf.SmoothStep(0, 1, state.AimShare));
         m_KillCamFov = Mathf.Lerp(m_KillCamFov, fov, Approach(28, delta));
         m_Camera.Fov = m_KillCamFov;
 
@@ -183,6 +183,8 @@ public sealed partial class GameSession
         m_World.ShowMarkers([], delta);
         m_Hud.ShowSmoke(m_World.SmokeAt(m_Camera.Position), m_World.SmokeColor);
     }
+
+    private bool ShowsKillerGlass(Weapon weapon) => weapon.HasLens && m_Settings.Graphics[GraphicsParts.Scopes] > 0;
 
     private static bool IsFlying(RemoteEntity entity) => entity.Description.Shape == "sphere";
 
@@ -211,8 +213,11 @@ public sealed partial class GameSession
         m_KillCamLook = new Vector2(state.Yaw, state.Pitch);
         ShowOwnShield(state, hidden: false, delta);
         // Sights in front of the eye would hide the victim, which is what this is about. The weapon only comes halfway up.
-        PlayerState shown = state with { AimShare = state.AimShare * KillCamAim };
+        // In the glass of a scope the victim is even larger.
+        m_ViewModel.HasRealScopes = m_Settings.Graphics[GraphicsParts.Scopes] > 0;
+        PlayerState shown = state with { AimShare = state.AimShare * (ShowsKillerGlass(weapon) ? 1 : KillCamAim) };
         m_ViewModel.Update(new ViewFrame(shown, weapon, m_Client.Session.TickRate, 0, turned, Hidden: false, m_Client.Session.Movement), delta);
+        m_World.ShowSight(m_Camera, m_ViewModel.Glass);
         m_Handling.VolumeDb = reloads && m_ViewModel.HandsSkipStep ? -80 : HandlingVolume;
     }
 
@@ -252,7 +257,7 @@ public sealed partial class GameSession
             return;
         }
 
-        bool zoomed = clip.View.Zoomed;
+        bool zoomed = clip.View.Zoomed && !m_ViewModel.ShowsGlass;
         (Vector3 muzzle, Vector3 forward) = zoomed || m_ViewModel.Model is null
             ? (m_Camera.ToGlobal(new Vector3(0, -0.1f, -0.3f)), -m_Camera.GlobalBasis.Z) : m_ViewModel.Flash(weapon, Mathf.Lerp(1, KillCamFlash, clip.View.AimShare));
         if (zoomed)
@@ -283,6 +288,6 @@ public sealed partial class GameSession
         PlayerState view = clip.View;
         return new KillCamState(
             kill.Final, kill.KillerName, kill.KillerTeam, kill.VictimName, kill.VictimTeam, kill.Weapon < m_Client.Weapons.All.Count ? m_Client.Weapons[kill.Weapon] : null,
-            kill.Headshot, kill.KillerHealth, kill.Distance, clip.Progress, view.Zoomed, Crosshair: true) { Shot = m_KillShot };
+            kill.Headshot, kill.KillerHealth, kill.Distance, clip.Progress, view.Zoomed && !m_ViewModel.ShowsGlass, Crosshair: !(view.AimShare > 0.5f && m_ViewModel.ShowsGlass)) { Shot = m_KillShot };
     }
 }

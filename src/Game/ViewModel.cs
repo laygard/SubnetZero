@@ -112,7 +112,7 @@ public sealed partial class ViewModel : Node3D
         m_CloseUp = sharp ? assets.CloseUpOf(weapon.Model) : null;
         m_ArmsCloseUp = sharp && arms is not null ? assets.CloseUpOf(armsModel) : null;
         m_Arms = arms;
-        if (weapon.CanAim && weapon.Aim?.Dot == true)
+        if (weapon.CanAim && weapon.Aim is { Dot: true, Lens: null })
         {
             m_Dot = new MeshInstance3D
             {
@@ -218,8 +218,8 @@ public sealed partial class ViewModel : Node3D
     public void Update(in ViewFrame frame, float delta)
     {
         PlayerState state = frame.State;
-        // Looking through a scope hides the weapon. Until then it moves to the eye.
-        Visible = !frame.Hidden && !state.Zoomed && frame.Weapon.Shield is null;
+        // A scope that fills the screen hides the weapon. Until then it moves to the eye.
+        Visible = !frame.Hidden && (!state.Zoomed || ShowsGlass) && frame.Weapon.Shield is null;
         if (m_Model is null || m_Shown != frame.Weapon || delta <= 0)
         {
             return;
@@ -292,7 +292,17 @@ public sealed partial class ViewModel : Node3D
     private static float EyeDistance(Weapon weapon) => weapon.Aim?.Eye ?? (weapon.HasZoom ? 0.09f : weapon.Slot == 2 ? 0.34f : 0.16f);
 
     /// <summary>0 to 1, how far the sights are at the eye. Without a weapon in the picture nothing is.</summary>
-    public float Aimed => Visible && m_Shown is { CanAim: true } ? m_Aim : 0;
+    public float Aimed => Visible && (m_Shown is { CanAim: true } || ShowsGlass) ? m_Aim : 0;
+
+    /// <summary>Whether scopes show their picture only in their glass, see <see cref="GraphicsParts.Scopes"/>.</summary>
+    public bool HasRealScopes { get; set; } = true;
+
+    /// <summary>The weapon stays in the picture while somebody looks through its scope.</summary>
+    public bool ShowsGlass => HasRealScopes && m_Shown is { HasLens: true };
+
+    /// <summary>The glass of the sight, or null if it has none or shows nothing right now.</summary>
+    public SightView? Glass => m_Model is not null && Visible && m_Shown is { Aim.Lens: float radius } weapon && (ShowsGlass || (weapon.CanAim && weapon.Aim.Dot))
+        ? new SightView(m_Model.GlobalTransform * m_Model.BodyPlace * new Transform3D(Basis.Identity, m_Model.Sight), radius, EyeDistance(weapon), weapon.ZoomFov, m_Aim) : null;
 
     /// <summary>From the eye to the sights while aiming, in meters.</summary>
     public float SightDistance => m_Shown is Weapon weapon ? EyeDistance(weapon) : 0;

@@ -301,6 +301,10 @@ public sealed record Weapon
     [JsonIgnore]
     public bool CanAim => !HasZoom && !IsGrenade && Shield is null && Slot != 3 && Aim?.Enabled != false;
 
+    /// <summary>The scope has a glass of its own, so the weapon stays in the picture while aiming.</summary>
+    [JsonIgnore]
+    public bool HasLens => HasZoom && Aim?.Lens > 0;
+
     [JsonIgnore]
     public float AimFov => Aim?.Fov ?? WeaponDefaults.AimFov(Class);
 
@@ -473,7 +477,7 @@ public sealed class WeaponCatalog
                 && weapon.HasValidFalloff
                 && weapon.Side is null or "attackers" or "defenders"
                 && weapon is { RecoilRecoveryPerSecond: > 0 and <= 100, RecoilHoldSeconds: null or (>= 0 and <= 5), RecoilRandom: null or (>= 0 and <= 2), BloomPerShot: null or (>= 0 and <= 10), BloomMax: null or (>= 0 and <= 20), Flash: null or (>= 0 and <= 5) }
-                && weapon.Aim is null or { Fov: null or (>= 10 and <= 90), SpreadFactor: null or (>= 0 and <= 1), SpeedFactor: null or (> 0 and <= 1), Seconds: null or (>= 0 and <= 2), Sight: null or { Length: 3 }, Eye: null or (>= 0.03f and <= 1) }
+                && weapon.Aim is null or { Fov: null or (>= 10 and <= 90), SpreadFactor: null or (>= 0 and <= 1), SpeedFactor: null or (> 0 and <= 1), Seconds: null or (>= 0 and <= 2), Sight: null or { Length: 3 }, Eye: null or (>= 0.03f and <= 1), Lens: null or (>= 0.003f and <= 0.1f) }
                 && (weapon.FireModes is null || (weapon.FireModes.Count > 0 && weapon.FireModes.Distinct().Count() == weapon.FireModes.Count && (weapon.Burst > 1 || !weapon.FireModes.Contains(FireMode.Burst))))
                 && weapon.Recoil.Count > 0 && weapon.Recoil.All(step => step.Length == 2);
             if (!valid)

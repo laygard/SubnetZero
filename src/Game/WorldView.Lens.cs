@@ -10,7 +10,14 @@ public sealed partial class WorldView
     private const float CalmWhileAiming = 0.7f;
 
     private readonly LensBlur m_Lens = new();
+    private readonly SightGlass m_SightGlass = new();
     private float m_AimBlur;
+
+    /// <summary>What can be seen in the glass of the own sight. Has to be called for every picture.</summary>
+    public void ShowSight(Camera3D camera, SightView? sight) =>
+        m_SightGlass.Show(camera, sight, m_Environment, m_Graphics[GraphicsParts.Upscaling] == 0 || !HasEverything ? 1 : GraphicsParts.ScaleOf(m_Graphics[GraphicsParts.Scale]));
+
+    public SightGlass SightGlass => m_SightGlass;
 
     /// <summary>Has to be called for every picture in which somebody aims.</summary>
     /// <param name="aim">0 to 1, how far the sights are at the eye.</param>

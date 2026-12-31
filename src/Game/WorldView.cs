@@ -177,7 +177,7 @@ public sealed partial class WorldView : Node3D
     {
         m_Lens.Release();
         ReleaseRays();
-        foreach (Node node in (Node[])[m_Map, m_Film, m_WaterTint, m_HandLight, m_Sun, m_Fill, m_ViewSun])
+        foreach (Node node in (Node[])[m_Map, m_Film, m_WaterTint, m_SightGlass, m_HandLight, m_Sun, m_Fill, m_ViewSun])
         {
             if (node.GetParent() is null)
             {
@@ -504,6 +504,7 @@ public sealed partial class WorldView : Node3D
         };
         SetGraphics(graphics);
         AddChild(new WorldEnvironment { Environment = m_Environment, Compositor = new Compositor { CompositorEffects = [m_Rays, m_Rays.Memory, m_Lens] } });
+        AddChild(m_SightGlass);
         AddChild(m_Sun);
         AddChild(m_Fill);
         // The Compatibility renderer would let both suns shine on everything.
