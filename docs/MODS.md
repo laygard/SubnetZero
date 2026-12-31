@@ -523,6 +523,7 @@ Oberflächen für die Quader von Maps, zum Beispiel `materials/rot.json`:
 | `sheet` | `true` für ein Bild mit Transparenz, das nach den Texturkoordinaten eines Map-Modells oder mit `overlays` auf den Boden gelegt wird |
 | `worn`, `wornShare` | Name eines zweiten Materials, das stellenweise durchkommt, etwa Ziegel unter Putz, und sein Anteil (0 bis 1, ohne Angabe 0.3). Ab mittlerer Grafik |
 | `stain` | Wie stark die Farben eines Map-Modells den Farbton des Bildes ändern, 0 bis 1, ohne Angabe 1. Die Helligkeit ändern sie immer |
+| `grain` | Feine Rauheit direkt vor den Augen, 0 für glatten Lack und blankes Metall, ohne Angabe 1 |
 | `surface` | Woraus es ist: `concrete` (Standard, auch Stein und Putz), `wood`, `metal`, `sand`, `grass`, `tiles`, `water`, `glass` oder `plastic`. Bestimmt Einschusslöcher, Splitter und Funken |
 | `steps` | Wie Schritte und Landungen klingen, wenn es genauer sein soll als `surface`: `concrete`, `asphalt`, `stone` (Pflaster, Fels), `gravel` (Kies, Schotter), `earth`, `mud`, `leaves`, `sand`, `snow`, `grass`, `wood`, `metal`, `tiles` oder `plastic`. Ohne Angabe gilt `surface`. Wasser erkennt das Spiel selbst, ab 50 cm Tiefe klingt es nach Waten |
 | `boards` | Dicke der Bretter in Metern, wenn Quader aus diesem Material hohl sind, wie Holzkisten. Kugeln gehen dann durch zwei Bretter statt durch den ganzen Quader. Standard 0: massiv |

@@ -14,8 +14,10 @@ import numpy as np
 import map_finish
 import map_kit as kit
 import uboot_command as command
+import uboot_lines as lines
 import uboot_look as look
 import uboot_parts as parts
+import uboot_torpedo as torpedoes
 from geometry import linear
 from map_kit import METAL, WHITE, Face, mesh, shade
 from map_plan import Plan
@@ -248,9 +250,9 @@ def furnish():
     # Bow
     parts.torpedo_doors(-45)
     for z in (-3.9, 0.9):
-        parts.rack(p, *at(-43.6, z, -37.4, z + 3.0, 0, 4.2))
+        torpedoes.rack(p, *at(-43.6, z, -37.4, z + 3.0, 0, 4.2))
     for z in (-7.9, 5.6):
-        parts.rack(p, *at(-43.6, z, -37.8, z + 2.3, 0, 3.4))
+        torpedoes.rack(p, *at(-43.6, z, -37.8, z + 2.3, 0, 3.4))
     tower.cabinets(*at(-31.4, 1.6, -30.4, 3.6, 0, 2.4), (150, 164, 160))
     tower.cabinets(*at(-34, 8, -31.6, 9.4, 0, 2.4), (150, 164, 160))
     parts.tanks(p, *at(-31.2, -10.4, -29.4, -8.6, 0, 2.4))
@@ -258,6 +260,7 @@ def furnish():
     # Missile hall
     for i, (x, z) in enumerate(TUBES):
         parts.tube(p, x, z, (10 if z < 0 else 20) + i // 2 + 1, HULL)
+        lines.tube_lines(x, z, 1 if z < 0 else -1, [(0, H), (H, H), (TOP, 2.72)])
     kit.steel_crate(*crate(-25.4, -0.6, -23.6, 0.5, 0, 1.1), OLIVE)
     tower.cabinets(*at(-16.4, -1.4, -14.4, 0.6, 0, 2.4), (96, 104, 114))
     kit.steel_crate(*crate(-10.6, 0.6, -8.6, 1.8, 0, 1.1), (116, 66, 48))
@@ -292,7 +295,7 @@ def furnish():
     # Control room
     for x in (9, 12.2):
         parts.periscope(p, *at(x, -1.1, x + 0.8, -0.3, H + 0.16, 2.3), TOP - 0.25)
-    parts.table(p, *at(9.6, 2, 12.4, 3.6, H), "base:crate", (196, 156, 122))
+    parts.table(p, *at(9.6, 2, 12.4, 3.6, H), parts.WOOD, (196, 156, 122))
     command.periscope_stand(p, 8.7, -2.1, 13.3, 0.5, H, [(9.4, -0.7), (12.6, -0.7)], TOP - 0.25)
     command.helm(p, *at(6.3, -2, 7.2, 0.8, H, 1.3), "+x")
     for z in (-1.3, 0.1):
@@ -326,7 +329,7 @@ def furnish():
     # Reactor
     parts.reactor(p, *at(17.6, -5.2, 21, -1.8, 0, 2.9))
     parts.reactor(p, *at(19.4, 6.6, 22.4, 9.6, 0, 5.0))
-    tower.manifold(*at(6.6, -6, 9, -4.4, 0, 2.4))
+    lines.valve_wall(p, *at(6.6, -6, 9, -4.4, 0, 2.4))
     parts.console(p, *at(7, 1, 8, 3.6, 0), "+x")
     parts.exchanger(p, *at(10.4, -5.7, 14.6, -3.7, 0, 2.3))
     parts.pump(p, *at(10.4, -2.3, 14.6, -0.5, 0, 2.2))
@@ -339,10 +342,10 @@ def furnish():
     tower.cabinets(*at(5.6, 6, 7, 7.6, 0, 2.4), (168, 176, 168))
     parts.workbench(p, *at(19, -12.8, 21.4, -11.9, H), "+z")
     # Upper deck
-    parts.table(p, *at(4.4, 3, 7, 4.6, TOP, 0.9), "base:crate", (204, 164, 128))
+    parts.table(p, *at(4.4, 3, 7, 4.6, TOP, 0.9), parts.WOOD, (204, 164, 128))
     parts.wood_cabinet(p, *at(3, 6.8, 5, 7.8, TOP, 2.0), "-z")
     parts.bed(p, *at(2, -7.6, 4.2, -5.4, TOP, 0.6))
-    parts.table(p, *at(4.8, -3.4, 6.6, -2.2, TOP, 0.8), "base:crate", (190, 146, 112))
+    parts.table(p, *at(4.8, -3.4, 6.6, -2.2, TOP, 0.8), parts.WOOD, (190, 146, 112))
     parts.wood_cabinet(p, *at(8.6, -7.8, 10.6, -7, TOP, 2.0), "+z")
     parts.periscope(p, *at(12.6, -1.1, 13.4, -0.3, TOP, 2.4), HULL - 0.25)
     parts.console(p, *at(20.8, 4.6, 21.8, 6.8, TOP), "-x")
@@ -351,7 +354,7 @@ def furnish():
     parts.periscope(p, *at(12.6, -1.1, 13.4, -0.3, HULL, 2.4), ROOF)
     parts.console(p, *at(14.6, -3.2, 16.6, -2.4, HULL), "+z")
     # Stern
-    tower.manifold(*at(26.78, -1.5, 27.22, 3.4, 0, 5.0))
+    lines.valve_wall(p, *at(26.78, -1.5, 27.22, 3.4, 0, 5.0))
     parts.turbine(p, *at(25.9, 2.95, 29.9, 7.6, 0, 5.1))
     parts.pump(p, *at(30.2, 4.5, 34.2, 7.4, 0, 2.7))
     parts.turbine(p, *at(26.6, -9.6, 33, -6.4, 0, 2.6))
@@ -366,23 +369,23 @@ def furnish():
     parts.console(p, *at(27.4, 8.4, 29.6, 9.3, H), "+z")
     parts.tanks(p, *at(31.6, 11.4, 33.6, 13, H, 2.4), (150, 60, 44))
     parts.steam(p, [(27.4, 5.0, 4.6), (27.4, 5.75, 4.6), (34.8, 5.75, 4.6)])
-    parts.steam(p, [(28.6, 5.0, 6.2), (28.6, 5.75, 6.2), (28.6, 5.75, 7.8)], 0.26)
-    parts.steam(p, [(24.2, 5.75, 3.6), (26.4, 5.75, 3.6), (26.4, 4.6, 3.6)], 0.26)
+    parts.steam(p, [(28.6, 5.0, 6.2), (28.6, 5.75, 6.2), (28.6, 5.75, 7.6), (28.6, TOP - 0.1, 7.6)], 0.26)
+    parts.steam(p, [(24.2, 5.75, 3.6), (26.4, 5.75, 3.6), (26.4, TOP - 0.1, 3.6)], 0.26)
     parts.steam(p, [(24.2, 5.72, -5.6), (34.8, 5.72, -5.6)], 0.24)
     parts.steam(p, [(24.2, 5.6, -7.0), (34.8, 5.6, -7.0)], 0.32, (150, 164, 156))
     parts.steam(p, [(33.9, 0, -3.9), (33.9, 5.72, -3.9), (33.9, 5.72, -5.6)], 0.24)
     # Reactor: coolant pipes from the vessels through the room
     parts.steam(p, [(4.2, 2.58, -3.4), (17.9, 2.58, -3.4)], 0.2)
-    parts.steam(p, [(4.2, 2.6, 5.9), (19.8, 2.6, 5.9)], 0.18, (150, 60, 44))
+    parts.steam(p, [(4.2, 2.6, 5.9), (17.0, 2.6, 5.9), (17.0, H - 0.1, 5.9)], 0.18, (150, 60, 44))
     parts.steam(p, [(8.4, 2.6, -8), (8.4, 2.6, 13)], 0.16, (92, 116, 140))
-    parts.steam(p, [(14.8, 2.6, -8), (14.8, 2.6, 11)], 0.16)
+    parts.steam(p, [(14.8, 2.6, -8), (14.8, 2.6, 11), (14.8, H - 0.1, 11)], 0.16)
     parts.pump(p, *at(17.0, 10.6, 19.6, 12.0, 0, 2.2), (150, 60, 44))
     parts.pump(p, *at(20.2, -7.8, 23.2, -6.5, 0, 2.2), (92, 116, 140))
     # Missile hall: air and hydraulics along the hull and across below the ceiling
     for z in (-6.9, 6.9):
         end = 0.8 if z < 0 else -14.6  # above the stairs heads need the room
-        parts.steam(p, [(-28.8, 8.2, z), (end, 8.2, z)], 0.24, (74, 96, 116))
-        parts.steam(p, [(-28.8, 8.75, z * 0.86), (end, 8.75, z * 0.86)], 0.16, (150, 60, 44))
+        parts.steam(p, [(-28.8, 8.2, z), (end, 8.2, z)] + ([(end, 8.2, 7.95)] if z > 0 else []), 0.24, (74, 96, 116))
+        parts.steam(p, [(-28.8, 8.75, z * 0.86), (end, 8.75, z * 0.86)] + ([(end, 8.75, 7.95)] if z > 0 else []), 0.16, (150, 60, 44))
     for x in (-26.4, -20.4, -15.4):
         parts.steam(p, [(x, 7.2, -7.8), (x, 9.15, -7.0), (x, 9.15, 7.0), (x, 7.2, 7.8)], 0.17, (170, 176, 178))
     parts.panels(p, *at(24.7, -2.4, 27.8, -1.85, H, 2.25), "-z")
@@ -413,7 +416,7 @@ def pool(x0, z0, x1, z1):
     mesh.sheet((x0 + rim, y + 0.012, z1 - rim), (1, 0, 0), (0, 0, -1), x1 - x0 - 2 * rim, z1 - z0 - 2 * rim, "base:tiles", (96, 170, 186), 0.95)
     mesh.sheet((x0 + rim, y + 0.4, z1 - rim), (1, 0, 0), (0, 0, -1), x1 - x0 - 2 * rim, z1 - z0 - 2 * rim, "water", WHITE, 0.6)
     for z in (z0 + 0.7, z0 + 1.2):
-        mesh.tube([(x1 - rim - 0.1, y + 0.05, z), (x1 - rim - 0.1, y + 0.62, z), (x1 - 0.12, y + 0.62, z), (x1 - 0.12, y + 0.5, z)], 0.022, METAL, CHROME, 12)
+        mesh.tube([(x1 - rim - 0.1, y, z), (x1 - rim - 0.1, y + 0.62, z), (x1 - 0.12, y + 0.62, z), (x1 - 0.12, y + 0.5, z)], 0.022, METAL, CHROME, 12)
 
 
 # ---------- Ceilings, pipes and light ----------
@@ -601,7 +604,7 @@ def light(path):
     text = re.sub(r'^  "light": \{.*?\},?\n', "", text, flags=re.MULTILINE)
     text = text.replace('"assets/maps/uboot.glb",\n', f'"assets/maps/uboot.glb",\n{line},\n', 1)
     if '"looks"' not in text:
-        looks = {"base:metal": "base:metal_photo", "base:floor": "base:floor_photo", "base:crate": "base:planks_photo", "wear": "base:wear_photo"}
+        looks = {"base:metal": "base:metal_photo", "base:floor": "base:floor_photo", "base:crate": "base:planks_photo", "base:tread": "base:deck_plate", "wear": "base:wear_photo"}
         text = text.replace(f"{line},\n", f'{line},\n  "looks": {json.dumps(looks)},\n', 1)
     json.loads(text)
     with open(path, "w", encoding="utf-8", newline="\n") as file:
@@ -614,10 +617,10 @@ def glowing(color, strength):
 
 
 def lacquer(pieces):
-    """Machines and cabinets have smooth paint. Only the walls and what is chrome stay rough steel."""
+    """Paint inside a boat is smooth and clean. What is chrome is bare metal."""
     for piece in pieces:
-        if piece["material"] == METAL and not np.allclose(piece["tint"][0], linear(parts.CHROME)):
-            piece["material"] = "base:enamel"
+        if piece["material"] == METAL:
+            piece["material"] = "base:bright" if np.allclose(piece["tint"][0], linear(parts.CHROME)) else "base:enamel"
 
 
 def main():
@@ -629,10 +632,7 @@ def main():
     plan.materials |= {"lamp_white": glowing([0.86, 0.94, 1.0], 3.0), "lamp_blue": glowing([0.16, 0.42, 1.0], 3.2), "lamp_red": glowing([1.0, 0.1, 0.05], 3.0), "lamp_warm": glowing([1.0, 0.76, 0.48], 2.6),
                        "screen": glowing([0.1, 0.55, 0.32], 0.8), "scope": glowing([0.75, 0.42, 0.06], 0.8)}
     for part in (hull, bow, missile_hall, starboard, port, middle, keel, upper_deck, stern, furnish, marks):
-        first = len(mesh.pieces)
         part()
-        if part is furnish:
-            lacquer(mesh.pieces[first:])
     plan.border()
     if "--plan" in sys.argv:
         from map_plan import Walk
@@ -650,6 +650,11 @@ def main():
     service()
     look.fittings(plan, ROOMS)
     look.overhead(plan, ROOMS + [(-28.8, -7.8, 0.8, 7.8, 0, H - 0.25, "missile"), (-7.6, 4.7, 0.8, 7.8, H, TOP - 0.25, "missile")])
+    if "--ends" in sys.argv:
+        import loose_ends
+        loose_ends.report(mesh, parts.every)
+        return
+    lacquer(mesh.pieces)
     plan.finish(folder, rays, large=4.0, narrow=8.0, amount=0.0, high=0.0, dark=0.62)
     light(f"{folder}/maps/uboot.json")
     breaches(f"{folder}/maps/uboot.json")

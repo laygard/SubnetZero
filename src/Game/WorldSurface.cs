@@ -434,6 +434,7 @@ public static class WorldSurface
         material.SetShaderParameter("depth", height is null ? 0 : info.Depth);
         material.SetShaderParameter("scatter", info.Scatter);
         material.SetShaderParameter("stain", info.Stain);
+        material.SetShaderParameter("grain", 0.2f * Mathf.Clamp(info.Grain, 0, 1));
         if (worn is not null)
         {
             material.SetShaderParameter("worn_share", Mathf.Clamp(info.WornShare, 0, 1));

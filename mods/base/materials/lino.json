@@ -1,0 +1,9 @@
+{
+  "id": "base:lino",
+  "albedo": "assets/textures/lino_albedo.jpg",
+  "normal": "assets/textures/lino_normal.jpg",
+  "orm": "assets/textures/lino_orm.jpg",
+  "stain": 0.9,
+  "grain": 0.2,
+  "meters": 2.4
+}

@@ -17,17 +17,21 @@ public sealed partial class WorldView
     private const float EmergencyRest = 0.1f;
     private const float EmergencyDark = 0.3f;
     private const float EmergencyBright = 1.5f;
-    private const float EmergencyAmbient = 0.5f;
+    // Red carries less light than white, so there has to be more of it to see somebody in dark clothes.
+    private static readonly (float Dark, float Bright) m_AlertAmbient = (0.65f, 1);
+    private static readonly (float Dark, float Bright) m_EmergencyAmbient = (0.5f, 0.8f);
     private const string RedMaterial = "lamp_red";
     private const string LampMaterial = "lamp_";
 
     private static readonly Color m_AlertColor = new(1, 0.2f, 0.13f);
+    private static readonly Color m_AlertShade = new(1, 0.42f, 0.34f);
     private static readonly Color m_AlertGlass = new(0.3f, 0.12f, 0.1f);
 
     // The glowing glass of the lamps, with its usual color.
     private readonly List<(MeshInstance3D Mesh, int Surface, Material? Before, StandardMaterial3D Glass, Color Usual)> m_LampGlass = [];
     private float m_Alert;
     private double m_AlertTime;
+    private (Color Color, float Sky) m_CalmShade;
 
     // How far the usual lamps are off, and which of them are left as emergency light.
     private float m_Emergency;
@@ -45,6 +49,7 @@ public sealed partial class WorldView
         if (m_Alert <= 0)
         {
             m_AlertTime = 0;
+            m_CalmShade = (m_Environment!.AmbientLightColor, m_Environment.AmbientLightSkyContribution);
             FindLampGlass();
             FindEmergencyLamps();
         }
@@ -70,7 +75,10 @@ public sealed partial class WorldView
             ShareLampLight(i);
         }
 
-        m_Environment!.AmbientLightEnergy = CalmAmbient * Mathf.Lerp(1, EmergencyAmbient, m_Emergency * m_Alert);
+        m_Environment!.AmbientLightEnergy = CalmAmbient * Mathf.Lerp(1, Mathf.Lerp(Mathf.Lerp(m_AlertAmbient.Dark, m_AlertAmbient.Bright, wave), Mathf.Lerp(m_EmergencyAmbient.Dark, m_EmergencyAmbient.Bright, wave), m_Emergency), m_Alert);
+        // Walls that no lamp reaches turn red too.
+        m_Environment.AmbientLightColor = m_CalmShade.Color.Lerp(m_AlertShade, m_Alert);
+        m_Environment.AmbientLightSkyContribution = m_CalmShade.Sky * (1 - m_Alert);
 
         foreach ((_, _, _, StandardMaterial3D glass, Color usual) in m_LampGlass)
         {

@@ -7,6 +7,7 @@ import io
 import json
 import math
 import struct
+import sys
 
 import numpy as np
 
@@ -63,6 +64,8 @@ class Mesh:
     def __init__(self):
         self.pieces = []
         self.group = "map"
+        # Ends of pipes and cables as (point, direction outwards, radius, length, piece, who built it), for loose_ends.py
+        self.ends = []
         self.weld = False  # makes large models smaller
 
     def add(self, material, positions, normals, faces, tint=WHITE, uv=None, alpha=1.0):
@@ -162,9 +165,15 @@ class Mesh:
     def rod(self, a, b, radius, material, tint=WHITE, sides=8, caps=True):
         a, b = np.asarray(a, dtype=float), np.asarray(b, dtype=float)
         self.lathe(a, b - a, [(0, radius), (np.linalg.norm(b - a), radius)], material, tint, sides, caps)
+        self.keep_ends(a, b, unit(a - b), unit(b - a), radius, np.linalg.norm(b - a))
 
-    def tube(self, points, radius, material, tint=WHITE, sides=10, bend=None, flanges=0.0):
-        """Pipe along a line with round bends. flanges is the distance between two joints."""
+    def keep_ends(self, a, b, before, after, radius, length):
+        maker = sys._getframe(2)
+        maker = f"{maker.f_code.co_name}:{maker.f_lineno} from {maker.f_back.f_code.co_name}:{maker.f_back.f_lineno}"
+        self.ends += [(a, before, radius, length, self.pieces[-1], maker), (b, after, radius, length, self.pieces[-1], maker)]
+
+    def tube(self, points, radius, material, tint=WHITE, sides=10, bend=None, flanges=0.0, caps=False):
+        """Pipe along a line with round bends. flanges is the distance between two joints. caps: closes both ends."""
         points = [np.asarray(p, dtype=float) for p in points]
         sides = round_sides(radius, sides, self.distance(points[0]))
         bend = radius * 2.5 if bend is None else bend
@@ -186,6 +195,11 @@ class Mesh:
             positions.append(point + ring * radius)
             normals.append(ring)
         self.add(material, np.concatenate(positions), np.concatenate(normals), quads(np.arange(len(way) * (sides + 1)).reshape(len(way), -1)), tint)
+        self.keep_ends(way[0], way[-1], -directions[0], directions[-1], radius, sum(np.linalg.norm(b - a) for a, b in zip(points, points[1:])))
+        for end, way_out in ((0, -directions[0]), (-1, directions[-1])) if caps else ():
+            rim = positions[end][:-1]
+            fan = np.stack([np.zeros(sides - 2, int), np.arange(sides - 2) + 1, np.arange(sides - 2) + 2], 1)
+            self.add(material, rim, np.tile(way_out, (sides, 1)), fan, tint)
         for a, b in zip(points, points[1:]) if flanges else ():
             length = np.linalg.norm(b - a)
             for distance in np.arange(flanges / 2, length - radius * 3, flanges):
