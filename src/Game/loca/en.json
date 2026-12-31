@@ -210,6 +210,7 @@
   "game.host_info": "Others join at\n{0}",
   "game.not_discoverable": "The automatic search is blocked by another program. Others must enter the address.",
   "game.reloading": "Reloading ...",
+  "alarm.button": "{key:use}: alarm on or off",
   "game.controls": "{key:buy} weapons   {key:team} team   {key:throw_grenade} grenade   {key:score} score   Esc menu",
   "game.controls_solo": "{key:buy} weapons   {key:throw_grenade} grenade   {key:score} score   Esc menu",
   "firemode.automatic": "Automatic",

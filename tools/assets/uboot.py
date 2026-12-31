@@ -330,10 +330,15 @@ def furnish():
     tower.cabinets(*at(29.6, -10, 31.4, -8.6, H, 2.4), (150, 164, 150))
     parts.console(p, *at(27.4, 8.4, 29.6, 9.3, H), "+z")
     parts.tanks(p, *at(31.6, 11.4, 33.6, 13, H, 2.4), (150, 60, 44))
-    parts.tanks(p, *at(40.6, -7.6, 43, -6.4, H, 2.1), (150, 60, 44))
-    parts.tanks(p, *at(38.4, 6.4, 40.8, 7.6, H, 2.1))
-    parts.console(p, *at(36.8, -3.4, 37.8, -1.6, H), "+x")
-    parts.console(p, *at(36.8, 2, 37.8, 3.8, H), "+x")
+    # Engine room: two diesel generators, narrow ways between them, machines up to the hull
+    parts.diesel(p, *at(36.6, -3.7, 42.9, -0.8, H))
+    parts.diesel(p, *at(36.6, 0.8, 42.9, 3.7, H))
+    parts.tanks(p, *at(37, 5.3, 39.8, 7.75, H, 2.3))
+    parts.tanks(p, *at(40, 5.3, 42.8, 7.75, H, 2.3), (150, 60, 44))
+    tower.cabinets(*at(40.4, -7.8, 43.2, -5.3, H, 2.3), (120, 144, 132))
+    parts.pump(p, *at(37, -7.7, 40.2, -5.3, H, 2.6), (92, 116, 140))
+    parts.console(p, *at(43.95, -3.4, 44.95, -1.4, H), "-x")
+    parts.console(p, *at(43.95, 1.4, 44.95, 3.4, H), "-x")
 
 
 def crate(x0, z0, x1, z1, y, tall):
@@ -476,6 +481,23 @@ def service():
     a((7, ROOF, 1.6), (22.8, ROOF, 1.6), 0.02, [steel, brass, black])
 
 
+def alarms():
+    """One button for the red alarm in every large room, at the first free place of the wall beside the middle given here."""
+    for low, high, side, wish in (((35.2, H, -8), (35.2, TOP, 8), "+x", 3.4), ((-35.2, 0, -8), (-35.2, TOP, 8), "-x", 2.6), ((-28.8, 0, -7.8), (0.8, HULL, -7.8), "+z", -12), ((-28.8, H, 7.8), (0.8, HULL, 7.8), "-z", -10),
+                                  ((4.2, H, -7.8), (17.8, TOP, -7.8), "+z", 9), ((4.2, H, -7.8), (4.2, TOP, 7.8), "+x", 4), ((4.2, 0, -8), (4.2, H - 0.25, 13), "+x", 4), ((24.2, 0, -13), (24.2, TOP, 13), "+x", 4)):
+        face, y = Face(low, high, side), low[1] + 1.3
+        start, end = sorted((face.start, face.end))
+        spots = [a for a in np.arange(start + 0.5, end - 0.5, 0.1) if look.free(plan, face, a, y, 0.25, 0.9)]
+        if not spots:
+            print("no room for an alarm button at", low, side)
+            continue
+        a = min(spots, key=lambda a: abs(face.point(a, 0, 0)[0 if side[1] == "z" else 2] - wish))
+        look.alarm_button(face, a, y)
+        place = face.point(a, y, 0.1)
+        plan.alarm_buttons.append([round(float(v), 2) for v in place])
+        plan.weak.append((face.point(a, y, 0), 0.3))
+
+
 # ---------- Marks for the game ----------
 
 def marks():
@@ -489,7 +511,7 @@ def marks():
     for i in range(3):
         for k in range(6):
             p.spawn(-40 + i * 1.9, -5 + k * 2, 270, "attack", 0)
-            p.spawn(43.6 - i * 1.9, -5 + k * 2, 90, "defend", H)
+            p.spawn(37.2 + k * 1.3, (i - 1) * 4.45, 90, "defend", H)
     for x, y, z in ((-30.5, 0, 11), (-30.6, H, -3), (-27.6, 0, 11.6), (-24.6, H, -12), (-15, H, 5), (-1.4, 0, 0), (-10.6, H, 9), (-16, 0, -10.6), (2.5, H, 5), (16.4, 0, 9.6), (7, H, -11), (16.6, H, 10),
                     (26, 0, 0), (29, H, 11), (5, TOP, -4), (22, TOP, -5)):
         p.spawn(x, z, int(math.degrees(math.atan2(x, z))) % 360, None, y)
@@ -541,6 +563,7 @@ def main():
         look.rail(low, high)
     plan.weak = [(np.array(middle), wide) for middle, wide, _ in BREACHES]
     ceilings()
+    alarms()
     lamps()
     service()
     look.fittings(plan, ROOMS)
@@ -548,6 +571,7 @@ def main():
     plan.finish(folder, rays, large=4.0, narrow=8.0, amount=0.0, high=0.0, dark=0.62)
     light(f"{folder}/maps/uboot.json")
     breaches(f"{folder}/maps/uboot.json")
+    parts.write_fine(folder, {**kit.materials(), **plan.materials})
 
 
 if __name__ == "__main__":

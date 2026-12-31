@@ -339,18 +339,14 @@ def engine_room():
     y = MAIN
     for z in (-7.2, -6.78, -6.36, 6.3, 6.72):
         room.put("locker", (44.7, y, z), WEST)
-    room.put("office_chair", (38.4, y, -2.5), WEST + 8)
-    room.put("office_chair", (38.4, y, 2.9), WEST - 8)
-    room.put("tool_chest", (38.4, y, -7.75), SOUTH)
-    room.put("tool_cart", (39.7, y, -7.6), SOUTH)
-    room.put("crate_army", (41.6, y, 7.65), 0)
-    room.put("crate_army", (41.6, y + 0.3, 7.65), 5)
-    room.put("crate_army", (42.6, y, 7.65), -4)
-    room.put("barrel", (37.8, y, 7.55), 0)
-    room.put("canister", (43.4, y, 7.75), 0)
-    room.put("canister", (43.85, y, 7.75), 6)
-    room.put("extinguisher_stand", (35.6, y, -3.6), EAST)
-    room.put("extinguisher_stand", (35.6, y, 3.6), EAST)
+    room.put("tool_chest", (43.9, y, -7.7), SOUTH)
+    room.put("tool_cart", (43.9, y, 7.6), 0)
+    room.put("crate_army", (43.3, y, 6.9), 90)
+    room.put("crate_army", (43.3, y + 0.3, 6.9), 95)
+    room.put("barrel", (35.6, y, 7.65), 0)
+    room.put("canister", (35.5, y, -7.7), 0)
+    room.put("canister", (36.0, y, -7.75), 6)
+    room.put("extinguisher_stand", (35.6, y, -4.4), EAST)
     return room
 
 

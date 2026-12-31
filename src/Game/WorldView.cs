@@ -291,6 +291,7 @@ public sealed partial class WorldView : Node3D
             // The same at every quality, a plant must not hide anybody for some players only.
             if (assets.Detail(map.Details[i]) is Node3D detail)
             {
+                assets.UseMapMaterials(detail, map, map.Light.Wet);
                 m_Map.AddChild(detail);
                 m_Swinging.Add(detail, map.Details[i]);
                 LetLightOut(detail);

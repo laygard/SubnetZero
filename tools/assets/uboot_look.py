@@ -322,6 +322,20 @@ def intercom(face, a, y, tint):
     face.tube([(a - 0.045, y - 0.12, 0.09), (a - 0.03, y - 0.34, 0.06), (a + 0.05, y - 0.3, 0.04), (a + 0.05, y - 0.15, 0.04)], 0.008, BLACK, sides=4)
 
 
+def alarm_button(face, a, y):
+    """Large red button in a box with black and yellow edges, a red lamp above it and a cable that leaves upwards."""
+    face.box(a - 0.17, y - 0.19, a + 0.17, y + 0.19, 0, 0.075, METAL, (214, 172, 40), 0.012)
+    for i in range(4):
+        for h in (y - 0.175, y + 0.145):
+            face.box(a - 0.15 + i * 0.08, h, a - 0.11 + i * 0.08, h + 0.03, 0.07, 0.077, METAL, BLACK, 0)
+    face.box(a - 0.125, y - 0.125, a + 0.125, y + 0.125, 0.07, 0.085, METAL, (226, 224, 214), 0.006)
+    turned(face.point(a, y, 0.08), face.normal, [(0, 0.075), (0.02, 0.075), (0.02, 0.04), (0.04, 0.04)], CHROME, 24)
+    turned(face.point(a, y, 0.11), face.normal, [(0, 0.066), (0.012, 0.074), (0.025, 0.066), (0.036, 0.03)], (206, 26, 20), 28)
+    face.box(a - 0.05, y + 0.22, a + 0.05, y + 0.29, 0, 0.05, METAL, GRAPHITE, 0.006)
+    face.box(a - 0.04, y + 0.23, a + 0.04, y + 0.28, 0.045, 0.085, "lamp_red", WHITE, 0.012)
+    face.tube([(a, y + 0.29, 0.03), (a, y + 0.85, 0.03)], 0.014, BLACK, sides=8)
+
+
 def cooling(face, a, y, tint):
     """Outlet of the air conditioning."""
     kit.louvre(face, a, y + 0.38, 0.62, 0.36, shade(tint, 1.15), 0)

@@ -105,7 +105,8 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("bunks", new(-16.2f, 1.65f, 10.6f), new(-26, 1.2f, 10.6f)),
             ("captain", new(10.8f, 8.05f, -1.4f), new(3, 7, -6)),
             ("tower", new(21.4f, 11.25f, -1.6f), new(10, 10.4f, 0)),
-            ("engine", new(44, 4.85f, 5.6f), new(35, 4.3f, -2)),
+            ("engine", new(36.1f, 4.85f, -0.3f), new(44, 4.3f, 1.2f)),
+            ("engine-side", new(43.4f, 4.85f, 4.9f), new(36, 4.2f, 3.6f)),
         ],
         ["freight_yard"] =
         [

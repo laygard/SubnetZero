@@ -134,6 +134,7 @@ public sealed partial class GameServer : IDisposable
         ChangeGravity();
         UpdateEffects();
         UpdateWater();
+        ShowButtonHints();
         m_Decor.Float(WaterLevel, Tick * (double)m_TickSeconds, m_Mode.StillDecor);
         m_Decor.Move(DecorSeconds, m_Map);
         ThinkBots();

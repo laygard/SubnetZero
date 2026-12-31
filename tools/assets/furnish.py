@@ -38,7 +38,7 @@ def furnish(folder, name, kinds):
     with open(path, encoding="utf-8") as file:
         data = json.load(file)
     areas = [room.area for room in ROOMS[name]]
-    details = [thing for thing in data.get("details", []) if not any(inside(area, thing["position"]) for area in areas)]
+    details = [thing for thing in data.get("details", []) if thing["model"].endswith("_machines.glb") or not any(inside(area, thing["position"]) for area in areas)]
     old = [thing for thing in data["decor"] if not any(inside(area, thing["position"]) for area in areas)]
     placer = Placer(data, kinds, name)
     placer.pieces = [(thing["type"].removeprefix("base:"), tuple(thing["position"]), thing.get("yaw", 0)) for thing in old]

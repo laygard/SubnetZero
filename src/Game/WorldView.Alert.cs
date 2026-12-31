@@ -7,7 +7,10 @@ namespace SubnetZero.Game;
 public sealed partial class WorldView
 {
     private const float AlertFadeSeconds = 0.5f;
-    private const float AlertPulsesPerSecond = 0.7f;
+    // Bright flashes above three in a second are dangerous for some people, therefore far below that.
+    private const float AlertPulsesPerSecond = 1.1f;
+    private const float AlertBright = 1.75f;
+    private const float AlertDark = 0.22f;
     private const string LampMaterial = "lamp_";
 
     private static readonly Color m_AlertColor = new(1, 0.2f, 0.13f);
@@ -17,7 +20,7 @@ public sealed partial class WorldView
     private float m_Alert;
     private double m_AlertTime;
 
-    /// <summary>Once for every picture. Changes the color and lets the light swell, but never makes it darker than usual.</summary>
+    /// <summary>Once for every picture. The lamps turn red and blink. Between two flashes enough light stays to see everybody.</summary>
     public void ShowAlert(bool on, float delta)
     {
         if (m_GameMap?.Light.RedAlert != true || (!on && m_Alert <= 0))
@@ -33,7 +36,9 @@ public sealed partial class WorldView
 
         m_AlertTime += delta;
         m_Alert = Mathf.MoveToward(m_Alert, on ? 1 : 0, delta / AlertFadeSeconds);
-        float swell = 1 + (m_Alert * (0.45f - (0.35f * Mathf.Cos((float)m_AlertTime * AlertPulsesPerSecond * Mathf.Tau))));
+        // Mostly on or off, with short soft edges like a real lamp.
+        float wave = Mathf.SmoothStep(-0.45f, 0.45f, Mathf.Sin((float)m_AlertTime * AlertPulsesPerSecond * Mathf.Tau));
+        float swell = Mathf.Lerp(1, Mathf.Lerp(AlertDark, AlertBright, wave), m_Alert);
         for (int i = 0; i < m_RoomLamps.Count; i++)
         {
             m_RoomLamps[i].LightColor = Color.FromHtml(m_GameMap.Light.Lamps[i].Color).Lerp(m_AlertColor, m_Alert);
@@ -42,7 +47,7 @@ public sealed partial class WorldView
 
         foreach ((_, _, _, StandardMaterial3D glass, Color usual) in m_LampGlass)
         {
-            glass.Emission = usual.Lerp(m_AlertColor, m_Alert);
+            glass.Emission = usual.Lerp(m_AlertColor * swell, m_Alert);
         }
 
         if (m_Alert <= 0)

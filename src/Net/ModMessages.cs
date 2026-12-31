@@ -152,6 +152,9 @@ public sealed record FieldClearedMessage : ServerMessage;
 
 /// <summary>What the water of the map does now. How high it is stands in every snapshot.</summary>
 /// <param name="Seconds">Until the next phase, 0 if none follows.</param>
+/// <summary>The red alarm of a map starts or ends, see <see cref="MapLight.RedAlert"/>.</summary>
+public sealed record AlarmMessage(bool On) : ServerMessage;
+
 public sealed record WaterMessage(WaterPhase Phase, float Seconds) : ServerMessage;
 
 /// <summary>One piece of a <see cref="KillClip"/>, which is too large for a single message.</summary>
@@ -323,6 +326,9 @@ internal static class ModMessageFormat
             case KillClipPart clip:
                 writer.Byte(43).UShort(clip.Clip).UShort(clip.Part).UShort(clip.Parts).UShort((ushort)clip.Data.Length).Bytes(clip.Data);
                 break;
+            case AlarmMessage alarm:
+                writer.Byte(90).Bool(alarm.On);
+                break;
             case WaterMessage water:
                 writer.Byte(44).Byte((byte)water.Phase).Float(water.Seconds);
                 break;
@@ -467,7 +473,7 @@ internal static class ModMessageFormat
                 message = new MarkerMessage(
                     reader.Text(), reader.Vector(), reader.Float(), TextRules.Clean(reader.Text(), 9), TextRules.Clean(reader.Text(), MaxText), TextRules.Clean(reader.Text(), MaxText)) { Player = reader.UShort() };
                 break;
-            case 72:
+            case 80:
                 message = new BracketMessage(BracketFormat.Read(ref reader));
                 break;
             case 27:
@@ -505,6 +511,9 @@ internal static class ModMessageFormat
                 }
 
                 message = new EveningAwardsMessage([.. awards.Where(award => Enum.IsDefined(award.Kind))], shown);
+                break;
+            case 90:
+                message = new AlarmMessage(reader.Bool());
                 break;
             case 44:
                 message = new WaterMessage((WaterPhase)reader.Byte(), reader.Float());

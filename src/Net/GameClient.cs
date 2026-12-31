@@ -147,6 +147,9 @@ public sealed partial class GameClient : IDisposable
     /// <summary>What the water of the map does. How high it is stands in <see cref="State"/>.</summary>
     public WaterPhase Water { get; private set; }
 
+    /// <summary>The red alarm runs, see <see cref="MapLight.RedAlert"/>.</summary>
+    public bool Alarm { get; private set; }
+
     /// <summary>Until the water does something else, 0 if it stays like this.</summary>
     public float WaterSecondsLeft => m_WaterSeconds <= 0 ? 0 : MathF.Max(0, m_WaterSeconds - (float)Stopwatch.GetElapsedTime(m_WaterTold).TotalSeconds);
 
@@ -694,6 +697,9 @@ public sealed partial class GameClient : IDisposable
                     m_Remotes.Clear();
                 }
 
+                break;
+            case AlarmMessage alarm:
+                Alarm = alarm.On;
                 break;
             case WaterMessage water:
                 (Water, m_WaterSeconds, m_WaterTold) = (water.Phase, water.Seconds, Stopwatch.GetTimestamp());

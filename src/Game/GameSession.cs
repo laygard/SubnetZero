@@ -651,7 +651,7 @@ public sealed partial class GameSession : Node3D
     {
         PlayerState state = m_Client.State;
         m_World.ShowFlood(state.WaterLevel, m_Client.Water, (GetViewport().GetCamera3D() ?? m_Camera).GlobalPosition, delta);
-        bool alert = m_Client.Phase == ChargePhase && m_Client.Map.Light.RedAlert;
+        bool alert = m_Client.Alarm && m_Client.Map.Light.RedAlert;
         m_World.ShowAlert(alert, delta);
         m_WaterSounds.SoundAlert(m_Assets!, alert);
         m_WaterSounds.Update(m_Assets!, state, m_Client.Alive, m_World.IsUnderWater, m_Client.Own.Air, m_Client.Water, delta);

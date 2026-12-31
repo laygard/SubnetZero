@@ -210,6 +210,7 @@
   "game.host_info": "Andere treten bei über\n{0}",
   "game.not_discoverable": "Die automatische Suche ist durch ein anderes Programm blockiert. Andere müssen die Adresse eingeben.",
   "game.reloading": "Lädt nach ...",
+  "alarm.button": "{key:use}: Alarm an oder aus",
   "game.controls": "{key:buy} Waffen   {key:team} Team   {key:throw_grenade} Granate   {key:score} Punkte   Esc Menü",
   "game.controls_solo": "{key:buy} Waffen   {key:throw_grenade} Granate   {key:score} Punkte   Esc Menü",
   "firemode.automatic": "Dauerfeuer",

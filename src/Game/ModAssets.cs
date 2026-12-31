@@ -340,6 +340,19 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
         return model;
     }
 
+    /// <summary>Parts of the map that stand many times are details. Where their materials have names of the map, they look like the map.</summary>
+    public void UseMapMaterials(Node3D detail, GameMap map, float wet)
+    {
+        foreach ((MeshInstance3D mesh, int index, string name, _) in SurfacesIn(detail))
+        {
+            string look = map.LookOf(name);
+            if (name.Contains(':') && content.Materials.ContainsKey(look))
+            {
+                mesh.SetSurfaceOverrideMaterial(index, Wall(look, wet));
+            }
+        }
+    }
+
     /// <summary>All copies of a model share the material it gets here.</summary>
     public static void PrepareDetail(Node3D model)
     {

@@ -1,14 +1,18 @@
 """Machines and furniture of the map "U-Boot", see uboot.py. Every part gets the box it has to fill: (low, high)."""
+import contextlib
+import json
 import math
+import re
 
 import numpy as np
 
 import map_kit as kit
-from geometry import quads
+from geometry import Mesh, quads
 from map_kit import BLACK, DARK, METAL, STEEL, WHITE, around, mesh, random, shade
 
 HULL, CHROME, SCARLET, GRAPHITE = (84, 90, 98), (206, 210, 214), (158, 36, 28), (58, 62, 68)
 SEA, IVORY, BRASS, OLIVE = (92, 124, 118), (214, 208, 188), (196, 158, 84), (104, 112, 84)
+TOP = 6.4
 WOOD, LEATHER, LINEN, NAVY = "base:crate", (110, 46, 38), (208, 208, 200), (58, 72, 104)
 
 
@@ -17,6 +21,40 @@ class Whole(kit.Face):
 
     def box(self, a0, y0, a1, y1, out0, out1, material, tint=WHITE, bevel=0.01, step=None):
         mesh.box(self.point(a0, y0, out0), self.point(a1, y1, out1), material, tint, bevel if bevel > 0.006 else 0, step)
+
+
+# Bolts, pipes and covers of machines that stand more than once. They are a model of their own, which the map lists as details.
+FINE_MODEL = "assets/details/uboot_machines.glb"
+fine_mesh, fine_places = Mesh(), []
+
+
+@contextlib.contextmanager
+def fine(name, origin, yaw=0):
+    """Everything built inside goes into the part "name" of the detail model instead of into the map. Only the first copy is kept."""
+    start = len(mesh.pieces)
+    yield
+    made = mesh.pieces[start:]
+    del mesh.pieces[start:]
+    fine_places.append({"model": FINE_MODEL, "part": name, "position": [round(float(v), 3) for v in origin], "yaw": yaw})
+    if not any(piece["group"] == name for piece in fine_mesh.pieces):
+        for piece in made:
+            fine_mesh.pieces.append(piece | {"group": name, "positions": piece["positions"] - np.array(origin, dtype=float)})
+
+
+def write_fine(folder, materials):
+    fine_mesh.weld = True
+    fine_mesh.write(f"{folder}/{FINE_MODEL}", materials, [])
+    path = f"{folder}/maps/uboot.json"
+    with open(path, encoding="utf-8") as file:
+        text = file.read()
+    others = [thing for thing in json.loads(text).get("details", []) if thing["model"] != FINE_MODEL]
+    text = re.sub(r'^  "details": \[\n.*?^  \],\n', "", text, flags=re.MULTILINE | re.DOTALL)
+    rows = ",\n".join("    " + json.dumps(thing) for thing in others + fine_places)
+    text = text.replace('  "boxes": [', f'  "details": [\n{rows}\n  ],\n  "boxes": [', 1)
+    json.loads(text)
+    with open(path, "w", encoding="utf-8", newline="\n") as file:
+        file.write(text)
+    print(f"   {fine_mesh.triangle_count()} triangles in {len({piece['group'] for piece in fine_mesh.pieces})} machines, placed {len(fine_places)} times")
 
 
 def front(low, high, side):
@@ -483,3 +521,112 @@ def sauna(plan, low, high):
         x0 = low[0] + (high[0] - low[0]) * k / count
         mesh.box((x0 + 0.012, y + 0.9, low[2]), (x0 + (high[0] - low[0]) / count - 0.012, high[1] - 0.15, high[2]), WOOD, (222, 184, 142), 0.008, 0.95)
     mesh.box((low[0], y, low[2] + 0.05), (high[0], y + 0.9, high[2]), WOOD, (190, 150, 112), 0.01, 0.95)
+
+
+# ---------- Diesel generators ----------
+
+ENGINE, MOTOR = (118, 140, 126), (204, 112, 46)
+
+
+def diesel(plan, low, high, yaw=0):
+    """V engine with fourteen cylinders and its generator along x, up to the ceiling. low, high: the skid and the exhaust."""
+    y, z, w = low[1], (low[2] + high[2]) / 2, (high[2] - low[2]) / 2
+    flip = -1 if yaw else 1
+    origin = np.array(((low[0] + high[0]) / 2, y, z))
+    half = (high[0] - low[0]) / 2
+    split = half - 2.15  # from here on to the end: the generator
+
+    def at(a, up, out):
+        return origin + (a * flip, up, out)
+
+    def block(a0, u0, o0, a1, u1, o1, tint, bevel=0.03, material=METAL):
+        p, q = at(a0, u0, o0), at(a1, u1, o1)
+        mesh.box(np.minimum(p, q), np.maximum(p, q), material, tint, bevel)
+
+    def solid(a0, u0, o0, a1, u1, o1):
+        plan.hidden(at(a0, u0, o0), at(a1, u1, o1), "round")
+
+    solid(-half, 0, -w, half, 0.36, w)
+    solid(-half, 0.3, -1.3, split + 0.1, 2.1, 1.3)
+    solid(-half + 0.2, 2.05, -0.42, split, 2.72, 0.42)
+    solid(split, 0.3, -1.12, half - 0.05, 2.1, 1.12)
+    solid(split, 2.05, -0.72, half - 0.05, 2.5, 0.72)
+    block(-half, 0, -w, half, 0.34, w, GRAPHITE, 0.02)
+    block(-half + 0.25, 0.3, -1.08, split, 1.22, 1.08, ENGINE, 0.05)
+    block(-half + 0.45, 1.2, -1.22, split - 0.1, 1.98, -0.44, shade(ENGINE, 0.92), 0.05)
+    block(-half + 0.45, 1.2, 0.44, split - 0.1, 1.98, 1.22, shade(ENGINE, 0.92), 0.05)
+    block(-half + 0.35, 1.2, -0.5, split, 1.72, 0.5, shade(ENGINE, 0.8), 0.03)
+    axis = (flip, 0, 0)
+    drum(at(-half + 0.75, 2.36, 0), axis, [(0, 0.12), (0.05, 0.27), (split + half - 1.0, 0.27), (split + half - 0.95, 0.12)], (176, 170, 158), 28)
+    drum(at(split - 0.02, 1.36, 0), axis, [(0, 0.98), (0.05, 1.04), (0.2, 1.04), (0.22, 0.9), (0.3, 0.9), (0.34, 1.09), (0.44, 1.12), (1.8, 1.12), (1.92, 1.0), (2.02, 0.62), (2.1, 0.6)], MOTOR, 48)
+    for a in (-half + 1.5, split - 0.55):
+        drum(at(a, 2.3, 0), (0, 1, 0), [(0, 0.2), (0.33, 0.2), (0.34, 0.27), (0.42, 0.27), (0.43, 0.2), (TOP - y - 2.3, 0.2)], (190, 184, 170), 24)
+
+        plan.hidden(at(a - 0.26, 2.5, -0.26), (at(a + 0.26, 0, 0)[0], TOP, z + 0.26), "canopy")
+
+    with fine("diesel", origin, yaw):
+        count = 7
+        pitch = (split + half - 0.75) / count
+        for s in (-1, 1):
+            for i in range(count):
+                a = -half + 0.55 + pitch * (i + 0.5)
+                # Door of the crankcase with its bolts
+                block(a - 0.2, 0.5, s * 1.07, a + 0.2, 1.06, s * 1.12, shade(ENGINE, 1.12), 0.035)
+                for da in (-0.165, 0.165):
+                    for up in (0.54, 0.78, 1.02):
+                        mesh.lathe(at(a + da, up, s * 1.12), (0, 0, s), [(0, 0.018), (0.02, 0.018)], METAL, CHROME, 6, exact=True)
+                drum(at(a, 0.78, s * 1.115), (0, 0, s), [(0, 0.1), (0.02, 0.1), (0.035, 0.07)], shade(ENGINE, 0.8), 20)
+                # Head: cover with nuts, handles and the injector in the middle
+                block(a - pitch * 0.44, 1.97, s * 0.5, a + pitch * 0.44, 2.12, s * 1.18, (150, 164, 152), 0.05)
+                for da in (-0.17, 0.17):
+                    mesh.lathe(at(a + da, 2.11, s * 0.84), (0, 1, 0), [(0, 0.035), (0.03, 0.035), (0.045, 0.02)], METAL, CHROME, 12)
+                mesh.lathe(at(a, 2.1, s * 0.98), (0, 1, 0), [(0, 0.055), (0.05, 0.055), (0.07, 0.03), (0.11, 0.03)], METAL, BRASS, 12)
+                # Side of the cylinder with the fuel pump below it
+                block(a - 0.19, 1.36, s * 1.2, a + 0.19, 1.86, s * 1.26, shade(ENGINE, 0.78), 0.03)
+                drum(at(a, 1.2, s * 1.2), (0, 1, 0), [(0, 0.07), (0.2, 0.07), (0.22, 0.045), (0.3, 0.045)], (170, 174, 172), 14)
+                mesh.tube([at(a, 1.5, s * 1.2), at(a, 1.62, s * 1.33), at(a + 0.02, 2.0, s * 1.33), at(a + 0.02, 2.17, s * 1.2), at(a, 2.18, s * 0.98)], 0.013, METAL, CHROME, 8)
+                # Exhaust elbow into the trunk
+                mesh.tube([at(a, 1.98, s * 0.56), at(a, 2.3, s * 0.5), at(a, 2.36, s * 0.2)], 0.078, METAL, (168, 160, 146), 14)
+                drum(at(a, 2.1, s * 0.545), (0, 1, 0), [(0, 0.11), (0.035, 0.11)], STEEL, 16)
+            for up, out, r, tint in ((1.17, 1.3, 0.028, SCARLET), (1.27, 1.29, 0.02, BRASS), (0.42, 1.2, 0.045, (74, 110, 150)), (0.42, 1.32, 0.03, CHROME)):
+                mesh.rod(at(-half + 0.35, up, s * out), at(split - 0.05, up, s * out), r, METAL, tint, 14)
+            # Rail one can hold on to and the step along the engine
+            mesh.rod(at(-half + 0.1, 0.36, s * (w - 0.06)), at(half - 0.1, 0.36, s * (w - 0.06)), 0.022, METAL, (214, 172, 48), 10)
+            # Oil filters at the front
+            for k in range(2):
+                drum(at(-half + 0.28 + k * 0.0, 0.4 + k * 0.72, s * 1.2), (0, 1, 0), [(0, 0.06), (0.03, 0.1), (0.5, 0.1), (0.52, 0.12), (0.57, 0.12), (0.6, 0.05)], (182, 60, 44) if k else (196, 190, 172), 20)
+        # Front: gear case, damper, turbocharger
+        front_axis = (-flip, 0, 0)
+        block(-half + 0.08, 0.5, -0.95, -half + 0.27, 1.95, 0.95, (150, 164, 152), 0.05)
+        for out, up, r in ((0, 0.98, 0.34), (-0.6, 1.5, 0.2), (0.6, 1.5, 0.2)):
+            c = at(-half + 0.09, up, out)
+            drum(c, front_axis, [(0, r), (0.05, r), (0.055, r * 0.82), (0.1, r * 0.8), (0.11, r * 0.4), (0.13, r * 0.36)], (180, 184, 182), 32)
+            bolts(c + np.array(front_axis) * 0.05, front_axis, r * 0.91, 10, 0.014)
+        for s in (-1, 1):
+            c = at(-half + 0.45, 2.3, s * 0.62)
+            drum(c, (0, 0, s), [(-0.2, 0.2), (-0.12, 0.33), (0.08, 0.33), (0.16, 0.25), (0.18, 0.18), (0.3, 0.18), (0.31, 0.23), (0.34, 0.23), (0.35, 0.16), (0.3, 0.05)], (188, 192, 192), 32)
+            bolts(c + (0, 0, s * 0.09), (0, 0, s), 0.29, 12, 0.014)
+            mesh.tube([c + (0, 0.2, 0), at(-half + 0.45, 2.62, s * 0.62), at(-half + 0.75, 2.62, s * 0.3), at(-half + 0.95, 2.42, s * 0.1)], 0.1, METAL, (190, 184, 170), 18)
+        for k, up in enumerate((1.72, 1.45)):
+            for i in range(3):
+                c = at(-half + 0.075, up, -0.24 + i * 0.24)
+                drum(c, front_axis, [(0, 0.085), (0.03, 0.085)], CHROME, 24)
+                drum(c, front_axis, [(0.0, 0.072), (0.034, 0.072)], IVORY, 24)
+                mesh.beam(c + np.array(front_axis) * 0.036, c + np.array(front_axis) * 0.036 + (0, 0.05 * math.cos(i + k), 0.05 * math.sin(i + k)), 0.008, 0.004, METAL, SCARLET)
+        # Generator: ribs, bolted flange, cooler on top and the box where the cables leave
+        for k in range(9):
+            drum(at(split + 0.6 + k * 0.135, 1.36, 0), axis, [(0, 1.1), (0.012, 1.14), (0.045, 1.14), (0.057, 1.1)], shade(MOTOR, 0.86), 48)
+        bolts(at(split + 0.19, 1.36, 0), axis, 0.99, 24, 0.022)
+        bolts(at(split + 1.92, 1.36, 0), axis, 0.88, 16, 0.022)
+        end = at(split + 2.08, 1.36, 0)
+        ring(end, axis, 0.44, 0.03)
+        drum(end, axis, [(0, 0.3), (0.05, 0.28), (0.07, 0.1)], CHROME, 32)
+        block(split + 0.7, 2.38, -0.5, split + 1.7, 2.6, 0.5, shade(MOTOR, 0.8), 0.03)
+        for k in range(8):
+            block(split + 0.76 + k * 0.115, 2.6, -0.42, split + 0.8 + k * 0.115, 2.625, 0.42, GRAPHITE, 0)
+        for s in (-1, 1):
+            block(split + 0.62, 0.3, s * 0.85, split + 1.75, 0.72, s * 1.2, shade(MOTOR, 0.7), 0.03)
+            block(split + 0.85, 1.05, s * 1.05, split + 1.5, 1.62, s * 1.24, GRAPHITE, 0.03)
+            for k in range(4):
+                a = split + 0.95 + k * 0.15
+                mesh.tube([at(a, 1.62, s * 1.17), at(a, 2.3, s * 1.2), at(a, 2.62, s * 1.12), at(a, 3.12, s * 1.12)], 0.03, METAL, BLACK, 12)
