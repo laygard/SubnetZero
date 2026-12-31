@@ -20,10 +20,12 @@ local STRAGGLERS, STRAGGLERS_AFTER = 3, 15 -- the last ones are marked after so 
 local LOST_TIME = 30                  -- an attacker who gets no closer for so long starts again somewhere else
 local DEFEND = 12                     -- helping bots go for attackers in the circle who are this close
 local QUIET = 45                      -- without a hit for so long somebody is in a place where nobody finds them
+local RESULT_BANNER = 60              -- seconds, stays below the result until the next match
 local HUNTERS = 0.3                   -- share of the attackers that go for the defenders instead of the place
 local FIRST_AT_ONCE = 1               -- so many more attackers than defenders are there at the same time in the first wave
 local FIRST_AFTER = 2                 -- seconds from the beginning of a wave to the first attacker
 local SOONEST, LATEST = 1.5, 4         -- seconds between two of them, half of it in the last wave
+local HELPER_SHARE = 0.5              -- a helping bot counts for the size of a wave like so much of a player
 local CALM = 4                        -- defenders in the circle recover when nobody has hit them for so many seconds
 local MOST_HEALTH = 4                 -- times the health of the first wave
 local ENDLESS = 12                    -- without a last wave, weapons and skill are at their best in this one
@@ -56,6 +58,7 @@ local next_start = 0
 local post = nil        -- the place to hold
 local held = 1          -- 1 is safe, 0 is lost
 local falling = false   -- only attackers are there
+local most_helpers = 0  -- bots that may help without taking the places of the attackers
 local places = {}
 local entries = {}   -- where attackers come from
 local starts = {}    -- the places around each of them
@@ -243,7 +246,10 @@ local function left_to_beat(leaving) return coming + #enemies(leaving) end
 local function show_post()
     if not post then return end
     local color, status = "team_1", "waves.safe"
-    if held < 1 then
+    if phase() == "wave_lost" or phase() == "result" then
+        -- The banner says why it is over. How well the place was held would contradict it.
+        status = ""
+    elseif held < 1 then
         status = "waves.held|" .. math.ceil(held * 100)
         color = held < 0.5 and "#ff5a3c" or "#ffd23f"
     end
@@ -316,9 +322,26 @@ local function make_enemy(player)
     if player:alive() then player:bench() end
 end
 
--- Everybody with a connection is a defender, and as many bots as the host wants to help.
+-- How many players the defenders are worth.
+local function strength()
+    local sum = 0
+    for _, player in ipairs(defenders()) do sum = sum + (player:is_bot() and HELPER_SHARE or 1) end
+    return sum
+end
+
+-- A server has only so many places. Attackers get all they need, or else more of them than the defenders have.
+local function count_helpers(leaving)
+    local bots = select(function(player) return player:is_bot() end, leaving)
+    local players = select(function(player) return not player:is_bot() end, leaving)
+    local room = math.max(#bots - setting("waves_at_once"), math.floor((#bots - #players - 1) / 2))
+    most_helpers = math.max(0, math.min(setting("waves_helpers"), room))
+end
+
+-- Everybody with a connection is a defender, and as many bots as the host wants to help and as there is room for.
 local function sort_sides(leaving)
-    local helpers = setting("waves_helpers")
+    -- Nobody changes sides in the middle of a wave.
+    if not fighting() then count_helpers(leaving) end
+    local helpers = most_helpers
     each(function(player)
         if player == leaving then return end
         if not player:is_bot() then
@@ -402,7 +425,7 @@ local function equip_enemy(bot)
     local damage = start + (math.max(1, start) - start) * progress()
     local health = setting("waves_health") * math.min(MOST_HEALTH, 1 + (growth() - 1) / 2)
     if bot.data.boss then
-        health = health * BOSS.health * (1 + (#defenders() - 1) * 0.5)
+        health = health * BOSS.health * (1 + math.max(0, strength() - 1) * 0.5)
         bot:set_armor(BOSS.armor)
         bot:effect("boss", { seconds = 600, size = BOSS.size, speed = BOSS.speed, damage = damage })
     else
@@ -474,7 +497,7 @@ end
 local function begin_wave()
     last_hit, falling = game.time(), false
     began, next_start = game.time(), game.time() + FIRST_AFTER
-    local players = #defenders()
+    local players = strength()
     coming = math.max(1, math.floor(setting("waves_enemies") * players * growth() + 0.5))
     local every = setting("waves_boss")
     bosses = every > 0 and wave % every == 0 and 1 + math.floor(players / 5) or 0
@@ -491,8 +514,9 @@ local function beaten()
     forget_marks()
     hide_entries()
     if not endless() and wave >= setting("waves") then
-        game.banner("waves.won|" .. wave, 6)
+        game.banner("waves.won|" .. wave, RESULT_BANNER)
         match.finish(US)
+        show_post()
         return
     end
     game.banner("waves.beaten|" .. wave, 4)
@@ -503,18 +527,20 @@ local function beaten()
     prepare()
 end
 
-local function lost(text, leaving)
+local function lost(reason, leaving)
     forget_marks()
     hide_entries()
     coming = 0
     tries = tries - 1
     if tries <= 0 then
-        game.banner("waves.over|" .. wave, 6)
+        game.banner(reason .. "_over|" .. wave, RESULT_BANNER)
         match.finish(THEM)
+        show_post()
         return
     end
     match.phase("wave_lost", setting("end_time"))
-    game.banner(text .. "|" .. tries, setting("end_time"))
+    show_post()
+    game.banner(reason .. "|" .. tries, setting("end_time"))
     each(function(player)
         player.data.back = nil
         if not is_enemy(player) then player:sound("assets/sounds/level_down.wav") end
@@ -686,7 +712,15 @@ game.every(STEP, function()
         return
     end
     if now == "break" then
-        if #defenders() == 0 then wait_for_players() end
+        if #defenders() == 0 then
+            wait_for_players()
+            return
+        end
+        -- Bots that have come in the meantime can be needed as helpers.
+        sort_sides()
+        for _, player in ipairs(defenders()) do
+            if not player:alive() then start_defender(player) end
+        end
         return
     end
     if now ~= "wave" then return end

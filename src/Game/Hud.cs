@@ -63,6 +63,7 @@ public sealed partial class Hud : Control
     private Label m_ModLines = null!;
     private Label m_Score = null!;
     private string m_BannerText = "";
+    private string m_ResultBanner = "";
     private double m_BannerLeft;
     private float m_FlashLeft;
     private double m_CoverLeft;
@@ -137,10 +138,10 @@ public sealed partial class Hud : Control
 
         m_Status = Place(15, LayoutPreset.TopLeft, new Vector2(30, 318), color: HudTheme.Dim);
         m_Host = Place(20, LayoutPreset.TopLeft, new Vector2(30, 344));
-        m_Phase = Place(22, LayoutPreset.CenterTop, new Vector2(0, 134), HorizontalAlignment.Center, HudTheme.Accent);
-        m_MarkerStatus = Place(22, LayoutPreset.CenterTop, new Vector2(0, 134), HorizontalAlignment.Center, Colors.White);
-        m_SecondStatus = Place(22, LayoutPreset.CenterTop, new Vector2(StatusGap, 134), color: Colors.White);
-        m_Banner = Place(38, LayoutPreset.CenterTop, new Vector2(0, 162), HorizontalAlignment.Center);
+        m_Phase = Place(22, LayoutPreset.CenterTop, new Vector2(0, 146), HorizontalAlignment.Center, HudTheme.Accent);
+        m_MarkerStatus = Place(22, LayoutPreset.CenterTop, new Vector2(0, 146), HorizontalAlignment.Center, Colors.White);
+        m_SecondStatus = Place(22, LayoutPreset.CenterTop, new Vector2(StatusGap, 146), color: Colors.White);
+        m_Banner = Place(38, LayoutPreset.CenterTop, new Vector2(0, 182), HorizontalAlignment.Center);
         m_Center = Place(26, LayoutPreset.Center, new Vector2(0, 120), HorizontalAlignment.Center);
         m_Controls = Place(17, LayoutPreset.CenterBottom, new Vector2(0, -212), HorizontalAlignment.Center);
         // Ends above the messages in the middle and grows upwards, so that both can be as wide as they like.
@@ -235,7 +236,7 @@ public sealed partial class Hud : Control
             m_Phase.Text = m_MarkerStatus.Text = m_Controls.Text = m_Center.Text = "";
             m_ModLines.Visible = false;
             // The result stands below the bar.
-            m_Banner.Text = !playing ? FormatResult(client) : m_BannerLeft > 0 ? m_BannerText : "";
+            m_Banner.Text = BannerText(client, playing);
             return;
         }
 
@@ -246,7 +247,7 @@ public sealed partial class Hud : Control
         // What the mode says about a place stands where its phase would be.
         ShowStatus(playing && !menuOpen && m_Phase.Text.Length == 0 ? [.. client.Markers.Where(entry => entry.Status.Length > 0).OrderBy(entry => entry.Id, StringComparer.Ordinal).Take(2)] : []);
         m_Markers.Show(client.OtherMarkers, view, playing && !table && !menuOpen);
-        m_Banner.Text = !playing ? FormatResult(client) : m_BannerLeft > 0 ? m_BannerText : "";
+        m_Banner.Text = BannerText(client, playing);
         m_Center.Text = playing && !table && !menuOpen ? CenterText(client, ghost is not null) : "";
     }
 
@@ -392,6 +393,24 @@ public sealed partial class Hud : Control
         }
 
         return m_NoticeLeft > 0 ? m_Notice : client.Alive && client.Protected ? Loca.Text("game.protected") : "";
+    }
+
+    private string BannerText(GameClient client, bool playing)
+    {
+        if (!playing)
+        {
+            m_ResultBanner = m_BannerText;
+        }
+        else if (m_ResultBanner.Length > 0)
+        {
+            // What explained the result does not belong to the next match, a new banner does.
+            m_BannerLeft = m_BannerText == m_ResultBanner ? 0 : m_BannerLeft;
+            m_ResultBanner = "";
+        }
+
+        string banner = m_BannerLeft > 0 ? m_BannerText : "";
+        // Against bots the script knows why it is over, for example that everybody is down.
+        return playing ? banner : client.Mode.BotSettings.Count > 0 && banner.Length > 0 ? $"{FormatResult(client)}\n{banner}" : FormatResult(client);
     }
 
     private static string FormatResult(GameClient client)

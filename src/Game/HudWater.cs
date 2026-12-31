@@ -20,7 +20,7 @@ public sealed partial class HudAir : HudPart
     public HudAir()
     {
         // Right below the warning of the water. Further down it would lie on the own weapon.
-        Place(LayoutPreset.CenterTop, new Vector2(-m_PartSize.X / 2, 262), m_PartSize);
+        Place(LayoutPreset.CenterTop, new Vector2(-m_PartSize.X / 2, 282), m_PartSize);
         m_Title = AddText(18, 46, 7, color: Colors.White);
     }
 
@@ -57,7 +57,7 @@ public sealed partial class HudFlood : HudPart
 
     public HudFlood()
     {
-        Place(LayoutPreset.CenterTop, new Vector2(-m_PartSize.X / 2, 214), m_PartSize);
+        Place(LayoutPreset.CenterTop, new Vector2(-m_PartSize.X / 2, 234), m_PartSize);
         m_Text = AddText(20, (m_PartSize.X / 2) + 16, 6, HorizontalAlignment.Center, Colors.White);
     }
 

@@ -59,7 +59,7 @@ internal static class WavesTests
             Check.That(world.Phase == (attempt == 1 ? "wave_lost" : "result"), $"attempt {attempt}: {world.Phase}");
         }
 
-        Check.That(world.Winner == 2 && world.Banners.Last() == "waves.over|2", world.Banners.Last());
+        Check.That(world.Winner == 2 && world.Banners.Last() == "waves.all_down_over|2", world.Banners.Last());
         Done(world);
     }
 
@@ -173,6 +173,26 @@ internal static class WavesTests
         IScriptPlayer enemy = world.Players.First(player => player.Team == 2 && player.Alive);
         Check.That(enemy.Health is 60, $"{enemy.Health}");
         Check.That(world.Players.Where(player => player.Team == 1).All(player => Vector3.Distance(player.Position, enemy.Position) > 10), "does not start next to somebody");
+    }
+
+    [Test]
+    public static void HelpersCountHalfAndLeaveRoomForAttackers()
+    {
+        var world = new FakeWorld(Mode, new() { ["waves_helpers"] = 13, ["waves_at_once"] = 12 });
+        world.Join("P0", 1);
+        // One after the other like on a real server, all of them within the break.
+        for (int i = 0; i < 15; i++)
+        {
+            world.Run(0.3);
+            world.JoinBot($"Bot {i}");
+        }
+
+        world.RunUntilPhase("wave", 25);
+        int helpers = world.Players.Count(player => player.IsBot && player.Team == 1);
+        Check.That(helpers == 6 && Bots(world).Length == 9, $"{helpers} help, {Bots(world).Length} attack");
+        Check.That(world.Players.Where(player => player.Team == 1).All(player => player.Alive), "all helpers are there");
+        Check.That(world.GetTeamScore(2) == 16, $"four for the player and two for each helper: {world.GetTeamScore(2)}");
+        Done(world);
     }
 
     [Test]

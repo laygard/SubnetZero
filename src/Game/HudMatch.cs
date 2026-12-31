@@ -10,7 +10,7 @@ namespace SubnetZero.Game;
 public sealed partial class HudMatch : HudPart
 {
     private const float PartWidth = 480;
-    private const float PartHeight = 74;
+    private const float PartHeight = 84;
     private const float Middle = PartWidth / 2;
     private const int MostLights = 8;
     private const float LightWidth = 9;
@@ -33,8 +33,8 @@ public sealed partial class HudMatch : HudPart
         m_First = AddText(38, 24, 5, color: Colors.White);
         m_Second = AddText(38, PartWidth - 24, 5, HorizontalAlignment.Right, Colors.White);
         m_Time = AddText(38, Middle, 9, HorizontalAlignment.Center, Colors.White);
-        m_FirstName = AddText(14, 24, 52, color: HudTheme.Dim);
-        m_SecondName = AddText(14, PartWidth - 24, 52, HorizontalAlignment.Right, HudTheme.Dim);
+        m_FirstName = AddText(14, 24, 58, color: HudTheme.Dim);
+        m_SecondName = AddText(14, PartWidth - 24, 58, HorizontalAlignment.Right, HudTheme.Dim);
         m_Goal = AddText(18, Middle, PartHeight + 5, HorizontalAlignment.Center, outline: true);
     }
 

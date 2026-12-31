@@ -12,7 +12,7 @@ Woher du das Spiel bekommst, steht in der [Anleitung zu Phase 1](TEST-PHASE-1.md
 | 4 | Den Kreis verlassen und Bots hineinlassen | Es piept, und der Kreis verliert Prozente. Bei 0 ist die Welle verloren und kommt noch einmal, links steht ein Versuch weniger |
 | 5 | Bis Welle 5 spielen | Ein Anführer kommt: größer, langsamer, mit Gatling und viel Leben, auch durch Wände markiert |
 | 6 | Mit einem zweiten Rechner beitreten, auch mitten in einer Welle | Ihr seid beide im Team „Ihr“, ohne Teamwahl. Es kommen mehr Bots als allein |
-| 7 | Einer von beiden fällt | Er schaut zu und kommt nach 15 Sekunden zurück. Fallen beide, ist die Welle verloren |
+| 7 | Einer von beiden fällt | Er schaut zu und kommt nach 15 Sekunden zurück. Fallen beide, ist die Welle verloren, und groß steht dort „Alle Verteidiger ausgeschaltet!“ |
 | 8 | Zu zweit mehrere Wellen spielen | Ist es zu leicht oder zu schwer? „Wellen“, „Gegner je Spieler“, „Versuche“ und „Bots auf eurer Seite“ stehen gleich vor dem Start, wie gut die Bots spielen auch |
 
 ## Regen und Gewitter
