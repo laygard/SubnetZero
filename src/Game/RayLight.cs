@@ -20,8 +20,7 @@ public sealed partial class RayLight : CompositorEffect
     private const int GroupSize = 8;
     private const int Rounds = 4;
 
-    /// <summary>Light in the shade is thrown back far more often than rays follow it. This makes up for it, so that the shade is as bright as without rays.</summary>
-    private const float Strength = 2.9f;
+    private const int MostLamps = 128;
 
     private static readonly StringName m_Own = "ray_light";
     private static readonly StringName m_Forward = "forward_clustered";
@@ -47,6 +46,8 @@ public sealed partial class RayLight : CompositorEffect
     private Rid m_Sharp;
     private Rid m_Numbers;
     private Rid m_Looks;
+    private Rid m_LampList;
+    private float m_LampsBefore;
     private Rid m_Sky;
     private Rid m_White;
     private RayScene? m_KnownWorld;
@@ -88,6 +89,18 @@ public sealed partial class RayLight : CompositorEffect
     /// <summary>For the middle of all directions, as a guess of what the last wall gets.</summary>
     public Color MeanLight { get; set; }
 
+    /// <summary>Light in the shade is thrown back far more often than rays follow it. This makes up for it, so that the shade is as bright as without rays.</summary>
+    public float Strength { get; set; } = 1;
+
+    /// <summary>What even the darkest place gets.</summary>
+    public Color Least { get; set; }
+
+    /// <summary>Lamps whose light is thrown back by walls. What they shine at directly is up to the engine.</summary>
+    public List<Lamp> Lamps { get; } = [];
+
+    /// <summary>For the glass of lamps, whose color can change at any time.</summary>
+    public Color LampTint { get; set; } = Colors.White;
+
     /// <summary>How often light is thrown back.</summary>
     public int Bounces { get; set; } = 1;
     public bool HasMirrors { get; set; }
@@ -104,10 +117,16 @@ public sealed partial class RayLight : CompositorEffect
     /// <summary>How many were calculated so far.</summary>
     public uint Pictures => m_Pictures;
 
+    /// <param name="Light">Already with its energy.</param>
+    [StructLayout(LayoutKind.Sequential)]
+    public readonly record struct Lamp(Vector3 Place, float Range, Vector3 Light, float Fading);
+
     // ---------- Materials ----------
 
     /// <summary>Global numbers for the materials: size of the picture, share of the light, share of the mirrors.</summary>
     public static readonly StringName SizeName = "ray_size";
+    /// <summary>How bright the shade is without rays.</summary>
+    public static readonly StringName EvenName = "ray_even";
     public static readonly StringName LightName = "ray_light";
     public static readonly StringName MirrorName = "ray_mirror";
 
@@ -115,6 +134,7 @@ public sealed partial class RayLight : CompositorEffect
         global uniform sampler2D ray_light : filter_linear, repeat_disable;
         global uniform sampler2D ray_mirror : filter_linear, repeat_disable;
         global uniform vec4 ray_size;
+        global uniform float ray_even;
 
         """;
 
@@ -126,6 +146,12 @@ public sealed partial class RayLight : CompositorEffect
         #ifdef CROWDED
                 // Rays go through leaves, so nobody else knows that they take the light away from each other.
                 ray_shine.rgb *= mix(1.0, 0.72, CROWDED);
+        #endif
+        #ifdef WORN
+                // Legs above sunny ground would look like the ground itself. Everybody has to stand out as well as without rays.
+                float ray_bright = dot(ray_shine.rgb, vec3(0.2126, 0.7152, 0.0722));
+                float ray_over = ray_bright / (ray_even * 1.2);
+                ray_shine.rgb = mix(vec3(ray_bright), ray_shine.rgb, 0.65) / sqrt(1.0 + ray_over * ray_over);
         #endif
                 IRRADIANCE = vec4(ray_shine.rgb, ray_shine.a * ray_size.z);
                 vec4 ray_image = textureLod(ray_mirror, SCREEN_UV, 0.0);
@@ -207,6 +233,7 @@ public sealed partial class RayLight : CompositorEffect
         m_Sharp = Own(m_Device.SamplerCreate(sharp));
         m_Numbers = Own(m_Device.UniformBufferCreate((uint)m_Bytes.Length));
         m_Looks = Own(m_Device.StorageBufferCreate(256 * 32));
+        m_LampList = Own(m_Device.StorageBufferCreate(MostLamps * 32));
         m_White = Own(CreatePicture(1, 1, [255, 255, 255, 255], RenderingDevice.DataFormat.R8G8B8A8Unorm));
         m_Sky = Own(CreatePicture(1, 1, MemoryMarshal.AsBytes<float>([1, 1, 1, 1]).ToArray(), RenderingDevice.DataFormat.R32G32B32A32Sfloat));
         return true;
@@ -343,6 +370,23 @@ public sealed partial class RayLight : CompositorEffect
         Projection lens = scene.GetCamProjection();
         // The projection already has the reversed depth and the flipped height of the graphics card.
         var eye = new Vector4(1 / lens.X.X, 1 / Mathf.Abs(lens.Y.Y), lens.Z.Z, lens.W.Z);
+        int lamps = Mathf.Min(Lamps.Count, MostLamps);
+        float shining = 0;
+        if (lamps > 0)
+        {
+            ReadOnlySpan<Lamp> list = CollectionsMarshal.AsSpan(Lamps)[..lamps];
+            foreach (Lamp lamp in list)
+            {
+                shining += lamp.Light.X + lamp.Light.Y + lamp.Light.Z;
+            }
+
+            ReadOnlySpan<byte> bytes = MemoryMarshal.AsBytes(list);
+            m_Device.BufferUpdate(m_LampList, 0, (uint)bytes.Length, bytes);
+        }
+
+        // Old light must not stay when lamps blink.
+        bool blinks = Mathf.Abs(shining - m_LampsBefore) > 0.01f * shining;
+        m_LampsBefore = shining;
         bool knows = m_Before is not null;
         Transform3D last = m_Before ?? now;
         float moved = last.Origin.DistanceTo(now.Origin) + last.Basis.Z.AngleTo(now.Basis.Z);
@@ -357,7 +401,9 @@ public sealed partial class RayLight : CompositorEffect
             Even = new Vector4(EvenLight.R, EvenLight.G, EvenLight.B, SkyLight),
             Mean = new Vector4(MeanLight.R, MeanLight.G, MeanLight.B, HasMirrors ? 1 : 0),
             // How many pictures are mixed. What is mirrored moves in another way than the surface.
-            Mix = new Vector4(knows ? 28 : 1, knows ? moved > 0.0005f ? 7 : 28 : 1, Memory.HasPicture ? 1 : 0, Coarseness),
+            Least = new Vector4(Least.R, Least.G, Least.B, 0),
+            Shine = new Vector4(LampTint.R, LampTint.G, LampTint.B, lamps),
+            Mix = new Vector4(knows ? blinks ? 8 : 28 : 1, knows ? moved > 0.0005f ? 7 : 28 : 1, Memory.HasPicture ? 1 : 0, Coarseness),
         };
         MemoryMarshal.Write(m_Bytes, in values);
         m_Device.BufferUpdate(m_Numbers, 0, (uint)m_Bytes.Length, m_Bytes);
@@ -367,7 +413,7 @@ public sealed partial class RayLight : CompositorEffect
         Rid Of(StringName name) => buffers.GetTexture(m_Own, name);
         Rid depth = buffers.GetDepthTexture(false), facing = buffers.GetTexture(m_Forward, m_NormalRoughness);
         Run(which, m_Trace, size, null, World(0, world.World), Buffer(1, world.Faces), Buffer(2, m_Looks), Picture(3, depth), Picture(4, facing), Picture(5, m_Sky, m_Smooth), Picture(6, Of(m_Memory), m_Smooth),
-            Numbers(7), Target(8, Of(m_LightRounds[0])), Target(9, Of(m_MirrorRounds[0])), Target(10, Of(m_Places[which])));
+            Numbers(7), Target(8, Of(m_LightRounds[0])), Target(9, Of(m_MirrorRounds[0])), Target(10, Of(m_Places[which])), Buffer(11, m_LampList));
         Run(2 + which, m_Gather, size, null, Picture(0, Of(m_LightRounds[0])), Picture(1, Of(m_MirrorRounds[0])), Picture(2, Of(m_Places[which])), Picture(3, Of(m_Places[other])), Picture(4, Of(m_Lights[other])), Picture(5, Of(m_Mirrors[other])),
             Numbers(7), Target(8, Of(m_Lights[which])), Target(9, Of(m_Mirrors[which])));
         for (int i = 0; i < Rounds; i++)
@@ -424,12 +470,13 @@ public sealed partial class RayLight : CompositorEffect
 
         for (int i = m_KnownLooks; i < world.Looks.Count; i++)
         {
-            (Color tint, Texture2D? picture, Color glow, float thin) = world.Looks[i];
+            (Color tint, Texture2D? picture, Color glow, float thin, bool isLamp) = world.Looks[i];
             Rid known = picture is null ? default : RenderingServer.TextureGetRdTexture(picture.GetRid(), true);
             Color color = tint.SrgbToLinear(), shine = glow.SrgbToLinear();
             var numbers = new byte[48];
             MemoryMarshal.Write(numbers, new Vector4(color.R, color.G, color.B, i));
             MemoryMarshal.Write(numbers.AsSpan(16), new Vector4(shine.R, shine.G, shine.B, thin));
+            MemoryMarshal.Write(numbers.AsSpan(32), new Vector4(isLamp ? 2 : 1, 0, 0, 0));
             Run(-1, m_Average, new Vector2I(1, 1), numbers, Picture(0, known.IsValid ? known : m_White, m_Smooth), Buffer(1, m_Looks));
         }
 
@@ -491,7 +538,7 @@ public sealed partial class RayLight : CompositorEffect
     [StructLayout(LayoutKind.Sequential)]
     private struct Values
     {
-        public Vector4 WorldX, WorldY, WorldZ, BeforeX, BeforeY, BeforeZ, Eye, EyeBefore, Sun, SunLight, Even, Mean, Mix;
+        public Vector4 WorldX, WorldY, WorldZ, BeforeX, BeforeY, BeforeZ, Eye, EyeBefore, Sun, SunLight, Even, Mean, Mix, Shine, Least;
     }
 
     // ---------- Programs ----------
@@ -514,6 +561,8 @@ public sealed partial class RayLight : CompositorEffect
             vec4 even;        // light from everywhere, and the strength of the sky
             vec4 mean;        // the guess for the last wall, and whether there are mirrors
             vec4 mixing;      // how many pictures are mixed for light and mirrors, whether there is a picture before, how coarse shapes are
+            vec4 shine;       // color of the glass of lamps, number of lamps
+            vec4 least;       // what even the darkest place gets
         } values;
 
         vec3 look_at(vec2 uv) {
@@ -553,6 +602,9 @@ public sealed partial class RayLight : CompositorEffect
         layout(rgba16f, set = 0, binding = 9) uniform restrict writeonly image2D mirror_result;
         layout(rgba16f, set = 0, binding = 10) uniform restrict writeonly image2D place_result;
 
+        struct Lamp { vec4 place; vec4 light; };   // and how far it reaches, how it fades
+        layout(set = 0, binding = 11, std430) restrict readonly buffer Lamps { Lamp lamps[]; };
+
         const float FAR = 300.0;
         const float BRIGHTEST = 6.0;
         const float ROUGHEST_MIRROR = 0.5;
@@ -579,7 +631,7 @@ public sealed partial class RayLight : CompositorEffect
             return min(textureLod(sky_picture, uv, 0.0).rgb, vec3(BRIGHTEST));
         }
 
-        struct Found { bool any; float distance; vec3 normal; vec3 color; vec3 glow; float thin; };
+        struct Found { bool any; float distance; vec3 normal; vec3 color; vec3 glow; float thin; bool is_lamp; };
 
         Found send(vec3 from, vec3 way) {
             rayQueryEXT ray;
@@ -593,6 +645,7 @@ public sealed partial class RayLight : CompositorEffect
             found.color = vec3(0.0);
             found.glow = vec3(0.0);
             found.thin = 0.0;
+            found.is_lamp = false;
             if (found.any) {
                 found.distance = rayQueryGetIntersectionTEXT(ray, true);
                 uvec2 face = faces[rayQueryGetIntersectionInstanceCustomIndexEXT(ray, true) + rayQueryGetIntersectionPrimitiveIndexEXT(ray, true)];
@@ -605,7 +658,8 @@ public sealed partial class RayLight : CompositorEffect
                 found.normal = dot(normal, way) > 0.0 ? -normal : normal;
                 Look look = looks[face.y >> 24u];
                 found.color = min(look.color.rgb * vec3(face.y & 0xFFu, (face.y >> 8u) & 0xFFu, (face.y >> 16u) & 0xFFu) / 255.0, vec3(0.85));
-                found.glow = look.glow.rgb;
+                found.glow = look.color.a > 1.5 ? look.glow.rgb * values.shine.rgb : look.glow.rgb;
+                found.is_lamp = look.color.a > 1.5;
                 found.thin = look.glow.a;
             }
             return found;
@@ -620,12 +674,50 @@ public sealed partial class RayLight : CompositorEffect
             return rayQueryGetIntersectionTypeEXT(ray, true) == gl_RayQueryCommittedIntersectionNoneEXT;
         }
 
+        // One of the lamps, the brighter it is here the more often, and only if nothing stands in front of it
+        vec3 from_lamps(vec3 at, vec3 normal) {
+            int count = int(values.shine.w);
+            float sum = 0.0;
+            float chosen_share = 0.0;
+            vec3 chosen_light = vec3(0.0);
+            vec3 chosen_way = vec3(0.0);
+            for (int i = 0; i < count; i++) {
+                vec3 way = lamps[i].place.xyz - at;
+                float distance = length(way);
+                float upright = dot(way, normal) / max(distance, 0.0001);
+                float reach = distance / lamps[i].place.w;
+                if (upright <= 0.0 || reach >= 1.0) {
+                    continue;
+                }
+                // The same as in the engine
+                float left = 1.0 - reach * reach * reach * reach;
+                vec3 light = lamps[i].light.rgb * upright * left * left * pow(max(distance, 0.1), -lamps[i].light.w);
+                float share = brightness(light);
+                sum += share;
+                if (random() * sum < share) {
+                    chosen_share = share;
+                    chosen_light = light;
+                    chosen_way = way;
+                }
+            }
+            if (chosen_share <= 0.0) {
+                return vec3(0.0);
+            }
+            // Its own body stands around it.
+            float distance = length(chosen_way);
+            rayQueryEXT ray;
+            rayQueryInitializeEXT(ray, world, gl_RayFlagsOpaqueEXT | gl_RayFlagsTerminateOnFirstHitEXT | gl_RayFlagsCullBackFacingTrianglesEXT, 0xFF, at, 0.0, chosen_way / distance, max(distance - 0.35, 0.001));
+            while (rayQueryProceedEXT(ray)) {
+            }
+            return rayQueryGetIntersectionTypeEXT(ray, true) == gl_RayQueryCommittedIntersectionNoneEXT ? chosen_light * sum / chosen_share : vec3(0.0);
+        }
+
         vec3 from_outside(vec3 way) {
             return values.even.rgb + sky_at(way) * values.even.w;
         }
 
         // What shines along a ray, from the sky or from walls that have light themselves
-        vec3 light_along(vec3 from, vec3 way, Found found) {
+        vec3 light_along(vec3 from, vec3 way, Found found, bool is_image) {
             vec3 sum = vec3(0.0);
             vec3 left = vec3(1.0);
             int bounces = int(values.sun_light.w);
@@ -634,14 +726,16 @@ public sealed partial class RayLight : CompositorEffect
                     return sum + left * from_outside(way);
                 }
                 vec3 at = from + way * found.distance + found.normal * (0.004 + found.distance * 0.0004);
-                sum += left * found.glow;
+                // The light of a lamp is known already, its glass must not add to it.
+                sum += left * (found.is_lamp && !(is_image && i == 0) ? vec3(0.0) : found.glow);
                 left *= found.color;
                 float faces_sun = dot(found.normal, values.sun.xyz);
                 // The sun shines through cloth.
                 float share = faces_sun > 0.0 ? 1.0 - found.thin : found.thin;
-                if (share > 0.0 && reaches_sun(faces_sun > 0.0 ? at : at - found.normal * (0.03 + found.distance * 0.0008))) {
+                if (share > 0.0 && values.sun_light.g > 0.0 && reaches_sun(faces_sun > 0.0 ? at : at - found.normal * (0.03 + found.distance * 0.0008))) {
                     sum += left * values.sun_light.rgb * abs(faces_sun) * share;
                 }
+                sum += left * from_lamps(at, found.normal);
                 if (i == bounces - 1) {
                     return sum + left * values.mean.rgb;
                 }
@@ -682,7 +776,7 @@ public sealed partial class RayLight : CompositorEffect
 
             vec3 way = around(normal);
             Found found = send(start, way);
-            vec3 light = min(light_along(start, way, found), vec3(BRIGHTEST));
+            vec3 light = min(light_along(start, way, found, false), vec3(BRIGHTEST));
             imageStore(light_result, pixel, vec4(light, found.distance));
             imageStore(place_result, pixel, vec4(normal, distance));
 
@@ -708,7 +802,7 @@ public sealed partial class RayLight : CompositorEffect
                     }
                 }
                 if (!known) {
-                    image = found.any ? light_along(start, way, found) : sky_at(way) * values.even.w;
+                    image = found.any ? light_along(start, way, found, true) : sky_at(way) * values.even.w;
                 }
                 mirror = vec4(min(image, vec3(BRIGHTEST * 2.0)), 1.0);
             }
@@ -855,7 +949,12 @@ public sealed partial class RayLight : CompositorEffect
                 }
             }
             bool is_last = round_of.is_last > 0;
-            imageStore(light_result, pixel, vec4(sum / weights * round_of.strength, is_last ? 1.0 : light.a));
+            vec3 result = sum / weights * round_of.strength;
+            if (is_last) {
+                // Bright light stays as it is, and what is darker comes softly to a rest there.
+                result = sqrt(result * result + values.least.rgb * values.least.rgb);
+            }
+            imageStore(light_result, pixel, vec4(result, is_last ? 1.0 : light.a));
             imageStore(mirror_result, pixel, vec4(image / images, mirror.a <= 0.0 ? 0.0 : is_last ? 1.0 - smoothstep(0.35, 0.5, rough) : mirror.a));
         }
         """;
@@ -882,7 +981,7 @@ public sealed partial class RayLight : CompositorEffect
         layout(set = 0, binding = 0) uniform sampler2D picture;
         struct Look { vec4 color; vec4 glow; };
         layout(set = 0, binding = 1, std430) restrict buffer Looks { Look looks[]; };
-        layout(push_constant, std430) uniform Values { vec4 color; vec4 glow; vec4 unused; } values;
+        layout(push_constant, std430) uniform Values { vec4 color; vec4 glow; vec4 kind; } values;
 
         void main() {
             // Not every picture has all of the smaller ones down to a single pixel.
@@ -890,7 +989,7 @@ public sealed partial class RayLight : CompositorEffect
             for (int i = 0; i < 16; i++) {
                 sum += textureLod(picture, (vec2(i & 3, i >> 2) + 0.5) / 4.0, 20.0).rgb;
             }
-            looks[int(values.color.w)] = Look(vec4(values.color.rgb * sum / 16.0, 1.0), values.glow);
+            looks[int(values.color.w)] = Look(vec4(values.color.rgb * sum / 16.0, values.kind.x), values.glow);
         }
         """;
 }

@@ -72,7 +72,7 @@ public sealed class RayScene
     private int m_BodiesSeen;
 
     /// <summary>Colors and pictures of the materials, in the order of their numbers.</summary>
-    public List<(Color Tint, Texture2D? Picture, Color Glow, float Thin)> Looks { get; } = [];
+    public List<(Color Tint, Texture2D? Picture, Color Glow, float Thin, bool IsLamp)> Looks { get; } = [];
 
     /// <summary>Two numbers for each triangle.</summary>
     public Rid Faces { get; private set; }
@@ -309,7 +309,7 @@ public sealed class RayScene
         m_Looks[id] = number = Looks.Count;
         // Awnings and washing shine when the sun is behind them.
         bool isThin = material is ShaderMaterial cloth && (cloth.Shader?.Code.Contains("BACKLIGHT", StringComparison.Ordinal) ?? false);
-        Looks.Add((tint, picture, glow, isThin ? 0.45f : 0));
+        Looks.Add((tint, picture, glow, isThin ? 0.45f : 0, material?.ResourceName.StartsWith(WorldView.LampMaterial, StringComparison.Ordinal) ?? false));
         return number;
     }
 

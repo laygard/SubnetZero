@@ -15,7 +15,7 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 
 | Thema | Entscheidung | Grund |
 |---|---|---|
-| Raytracing | Eigener Schalter, ab Werk auf jeder Stufe aus. Es ersetzt indirektes Licht, nahes Licht und Schatten in Ecken, die Spiegelungen lassen sich einzeln abschalten. Nur draußen am Tag | Godot bringt nur die Grundlage für Strahlen mit, das Licht rechnen wir selbst. Was es an Bildrate kostet, muss erst auf einer echten Grafikkarte gemessen werden. |
+| Raytracing | Eigener Schalter, ab Werk auf jeder Stufe aus. Es ersetzt indirektes Licht, nahes Licht und Schatten in Ecken, die Spiegelungen lassen sich einzeln abschalten. Drinnen und nachts werfen auch Lampen ihr Licht zurück | Godot bringt nur die Grundlage für Strahlen mit, das Licht rechnen wir selbst. Was es an Bildrate kostet, muss erst auf einer echten Grafikkarte gemessen werden. |
 | Raytracing | Auch die dunkelste Ecke behält ein Zehntel des normalen Schattenlichts | Niemand soll sich mit Raytracing schlechter sehen lassen als ohne. |
 | Alter, Stoff und Filmfarben | Drei eigene Schalter in der Grafik, ab „Mittel“ an | Geschmack und Bildrate sind verschieden, und die Bilder sollen auch ohne sie stimmen. |
 | Laub und Efeu | Stehen in der Map-Datei unter `growth` und wachsen erst beim Laden | Die Modelle der Maps müssen nicht neu gebaut werden, und eigene Maps können es auch. |

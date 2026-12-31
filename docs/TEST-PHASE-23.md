@@ -30,3 +30,10 @@ Alles steht unter **Optionen → Grafik**.
 | 10 | Mit beiden Scharfschützengewehren schießen und durchladen | Die Hand hält die Kugel am Riegel und bewegt sich mit ihr |
 | 11 | Sich mit eingeschalteter Kill-Cam treffen lassen | Name, Waffe und Entfernung stehen sauber untereinander |
 | 12 | Mit vollem und mit leerem Magazin nachladen | Im vollen Magazin liegen Patronen, im leeren keine |
+
+## Raytracing bei Nacht und in Räumen
+
+| Nr. | Schritt | Erwartet |
+|:---:|---|---|
+| 13 | „Raytracing“ einschalten und auf Borgo bei Nacht an Laternen vorbeigehen | Wände und Boden um die Lampen nehmen ihr Licht an, nichts flackert |
+| 14 | Mit „Raytracing“ im U-Boot den Alarm auslösen und wieder abstellen | Der ganze Raum wird rot und danach wieder normal |

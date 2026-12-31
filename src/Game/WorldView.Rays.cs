@@ -14,8 +14,25 @@ public sealed partial class WorldView
     /// <summary>What even the darkest corner gets of the light outside. Nobody may be hidden better than at other settings.</summary>
     private const float LeastLight = 0.1f;
 
+    /// <summary>In the dark and in rooms there is more of it: everybody without rays has the same light everywhere there.</summary>
+    private const float LeastLightInside = 0.4f;
+
+    /// <summary>See <see cref="RayLight.Least"/>. Dark walls throw back so little that nobody would be seen in front of them.</summary>
+    private const float DarkestInside = 0.75f;
+    private const float DarkestOutside = 0.45f;
+
+    /// <summary>See <see cref="RayLight.Strength"/>. By day outside, at night, and in maps without any outside. Measured so that a picture is as bright as without rays.</summary>
+    private const float DayStrength = 2.9f;
+    private static readonly float m_NightStrength = Tried("--ray-night", 1.2f);
+    private static readonly float m_InsideStrength = Tried("--ray-inside", 1.8f);
+
+    private static float Tried(string name, float usual) => float.TryParse(AutoTest.Argument(name), System.Globalization.CultureInfo.InvariantCulture, out float number) ? number : usual;
+
     /// <summary>How much of the light outside the last wall gets that a ray reaches.</summary>
     private const float LastWallLight = 0.4f;
+
+    /// <summary>In rooms and at night lamps shine from many more walls than rays can find.</summary>
+    private const float LastWallLightInside = 0.8f;
 
     /// <summary>And how much of the light of the sun, which by then was thrown back several times. After the first wall it is less, or "normal" would be brighter than "fine".</summary>
     private const float LastWallSun = 0.12f;
@@ -36,9 +53,10 @@ public sealed partial class WorldView
     private Sky? m_RaySky;
     private uint? m_SkyDue;
     private Vector4 m_RayShares;
+    private float m_RayEven;
 
     /// <summary>Whether rays do what the bounced light of the engine does otherwise.</summary>
-    private bool HasRays => m_Graphics[GraphicsParts.Rays] > 0 && !m_IsNight && m_GameMap?.Light.Indoors != true && m_Rays.Prepare();
+    private bool HasRays => m_Graphics[GraphicsParts.Rays] > 0 && m_Rays.Prepare();
 
     private readonly Queue<(MeshInstance3D Node, ulong Since)> m_NewNodes = [];
     private bool m_IsWatching;
@@ -147,8 +165,18 @@ public sealed partial class WorldView
         m_Rays.EvenLight = even * (1 - share) * energy;
         m_Rays.SkyLight = share * energy;
         m_Rays.Bounces = m_Graphics[GraphicsParts.Rays] > 1 ? 2 : 1;
-        m_Rays.MeanLight = (mean * LastWallLight) + (m_Rays.SunLight * (m_Rays.Bounces > 1 ? LastWallSunFine : LastWallSun));
-        m_Rays.SunLight *= RaySunStrength;
+        bool isInside = m_GameMap?.Light.Indoors == true;
+        if (m_RayEven != mean.Luminance)
+        {
+            m_RayEven = mean.Luminance;
+            RenderingServer.GlobalShaderParameterSet(RayLight.EvenName, Mathf.Max(m_RayEven, 0.01f));
+        }
+
+        m_Rays.MeanLight = (mean * (isInside || m_IsNight ? LastWallLightInside : LastWallLight)) + (m_Rays.SunLight * (m_Rays.Bounces > 1 ? LastWallSunFine : LastWallSun));
+        m_Rays.SunLight *= m_IsNight ? 1 : RaySunStrength;
+        m_Rays.Strength = isInside ? m_InsideStrength : m_IsNight ? m_NightStrength : DayStrength;
+        m_Rays.Least = mean * (isInside || m_IsNight ? DarkestInside : DarkestOutside);
+        ListLamps();
         m_Rays.Coarseness = GetViewport().MeshLodThreshold;
         m_Rays.HasMirrors = m_Graphics[GraphicsParts.RayMirrors] > 0;
         if (!m_Rays.Enabled)
@@ -157,7 +185,31 @@ public sealed partial class WorldView
             m_Rays.Enabled = m_Rays.Memory.Enabled = true;
         }
 
-        ShareRays(m_Rays.HasResult && m_KnowsSky ? new Vector4(m_RaySize.X, m_RaySize.Y, 1 - LeastLight, m_Rays.HasMirrors ? 1 : 0) : default);
+        ShareRays(m_Rays.HasResult && m_KnowsSky ? new Vector4(m_RaySize.X, m_RaySize.Y, 1 - (isInside || m_IsNight ? LeastLightInside : LeastLight), m_Rays.HasMirrors ? 1 : 0) : default);
+    }
+
+    /// <summary>All lamps that shine now. Near ones may share their light with an area, but walls throw back all of it.</summary>
+    private void ListLamps()
+    {
+        m_Rays.Lamps.Clear();
+        for (int i = 0; i < m_RoomLamps.Count; i++)
+        {
+            Add(m_RoomLamps[i], m_LampEnergies[i]);
+        }
+
+        if (m_IsNight && m_NightThings is not null)
+        {
+            foreach (OmniLight3D lamp in m_NightLamps)
+            {
+                Add(lamp, lamp.LightEnergy);
+            }
+        }
+
+        void Add(OmniLight3D lamp, float energy)
+        {
+            Color light = lamp.LightColor.SrgbToLinear() * energy;
+            m_Rays.Lamps.Add(new RayLight.Lamp(lamp.GlobalPosition, lamp.OmniRange, new Vector3(light.R, light.G, light.B), lamp.OmniAttenuation));
+        }
     }
 
     private Color m_SkyMean = Colors.White;
