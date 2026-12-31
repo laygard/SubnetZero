@@ -21,7 +21,7 @@ public sealed partial class WorldView
     private static readonly (float Dark, float Bright) m_AlertAmbient = (0.65f, 1);
     private static readonly (float Dark, float Bright) m_EmergencyAmbient = (0.66f, 0.9f);
     private const string RedMaterial = "lamp_red";
-    private const string LampMaterial = "lamp_";
+    internal const string LampMaterial = "lamp_";
 
     private static readonly Color m_AlertColor = new(1, 0.2f, 0.13f);
     private static readonly Color m_AlertShade = new(1, 0.42f, 0.34f);
@@ -60,6 +60,7 @@ public sealed partial class WorldView
         // Mostly on or off, with short soft edges like a real lamp.
         float wave = Mathf.SmoothStep(-0.45f, 0.45f, Mathf.Sin((float)m_AlertTime * AlertPulsesPerSecond * Mathf.Tau));
         float swell = Mathf.Lerp(1, Mathf.Lerp(AlertDark, AlertBright, wave), m_Alert);
+        m_Rays.LampTint = Colors.White.Lerp(m_AlertColor * swell, m_Alert);
         for (int i = 0; i < m_RoomLamps.Count; i++)
         {
             Color color = Color.FromHtml(m_GameMap.Light.Lamps[i].Color).Lerp(m_AlertColor, m_Alert);
@@ -118,6 +119,7 @@ public sealed partial class WorldView
     private void ForgetAlert()
     {
         m_Emergency = 0;
+        m_Rays.LampTint = Colors.White;
         m_LampGlass.Clear();
         m_Alert = 0;
     }

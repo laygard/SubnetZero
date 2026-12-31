@@ -30,6 +30,7 @@ public sealed class OwnArms
     /// The right one is further back than in reality, so that a weapon close to the body does not push the elbow out and bend the wrist.</summary>
     private static readonly Vector3 m_RightShoulder = new(0.2f, -0.27f, 0.3f);
     private static readonly Vector3 m_LeftShoulder = new(-0.21f, -0.29f, 0.06f);
+    private static readonly Vector3 m_LeftShoulderClose = new(-0.15f, -0.32f, -0.06f);
     private static readonly Vector3 m_RightPole = new(0.62f, -0.76f, 0.1f);
     private static readonly Vector3 m_LeftPole = new(-0.55f, -0.82f, 0.05f);
 
@@ -127,6 +128,9 @@ public sealed class OwnArms
 
     public bool IsStiff { get; }
 
+    /// <summary>1 while a long weapon is held close to the eyes: the upper body turns a little, and the left shoulder comes ahead and to the middle.</summary>
+    public float Closeness { get; set; }
+
     /// <summary>False for arms of mods that hold a knife like a pistol.</summary>
     public bool KnowsBlades { get; } = true;
 
@@ -172,7 +176,7 @@ public sealed class OwnArms
         if (m_Skeleton is not null)
         {
             Bend(m_RightLimb, right, eyes, m_RightShoulder, eyes.Basis * m_RightPole, forearm is Vector3 way ? eyes.Basis * way : null);
-            Bend(m_LeftLimb, left, eyes, m_LeftShoulder, eyes.Basis * m_LeftPole);
+            Bend(m_LeftLimb, left, eyes, m_LeftShoulder.Lerp(m_LeftShoulderClose, Closeness), eyes.Basis * m_LeftPole);
             return;
         }
 

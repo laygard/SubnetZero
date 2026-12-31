@@ -2,21 +2,27 @@
 
 **Deutsch**
 
-- **Raytracing**: Echte Lichtstrahlen auf der Grafikkarte. Sonnenlicht wird von Wänden und Böden zurückgeworfen, und glatte Flächen spiegeln auch, was nicht im Bild ist. Beides ist am Anfang aus und steht unter „Optionen“ und „Grafik“. Es wirkt nur draußen am Tag und braucht eine Grafikkarte, die Raytracing kann
-- **Figuren**: Kleidung mit Fäden, Falten und Staub, Haut mit weichem Licht. Die Figuren atmen, verlagern ihr Gewicht und stehen auf Treppen mit beiden Füßen auf den Stufen
-- **Borgo im Abendlicht**: tief stehende Sonne, Efeu an den Häusern und Laub in den Gassen
-- **Alter und Schmutz**: Regenspuren, Schmutz und Moos an Wänden und Böden im Freien, auf allen Maps
-- **Filmfarben**: warmes Licht und kühler Schatten. Wer das nicht mag, schaltet es unter „Grafik“ ab
-- **Echtere Technik auf den Maps**: neue Pumpen, Ventile und Filter im Pegelturm, Kräne am Güterhof und Kohlesilos am Kraftwerk. Deckung und Wege sind gleich geblieben
+- **Neues Licht auf acht Maps**: tief stehende Sonne, Efeu und Laub auch auf Fischerdorf, Karawanserei, Wadi, Güterhof, Freibad, Arena, Kraftwerk und Skigebiet
+- **Raytracing auch nachts und in Räumen**: Wände und Böden werfen auch das Licht von Lampen zurück, im U-Boot auch das rote Licht beim Alarm. Raytracing ist weiter am Anfang aus
+- **Tiefe in Wänden und Böden**: Fugen von Steinplatten und Sandstein und die Risse im Fels sind wirklich vertieft
+- **Spiegelungen in Räumen**: Auf Pegelturm und U-Boot spiegeln glatte Flächen den Raum statt des Himmels. Am Anfang aus, der Schalter heißt „Räume spiegeln“ und steht unter „Optionen“ und „Grafik“
+- **Figuren und Hände**: Der Hals ist nicht mehr zu lang, die Ärmel sind schmaler, und bei den Scharfschützengewehren greift die Hand richtig an den Riegel. Beim Nachladen bleibt kein Rest des Magazins mehr in der Luft hängen
+- **Patronen in den Magazinen**: Man sieht, ob noch etwas drin ist
+- **Krüge, Töpfe und Körbe** sind rund, und die Map-Auswahl hat hellere Bilder
+- **Behoben**: Mit Raytracing stockt das Bild nicht mehr, wenn eine Wand bricht. Auf Wadi und Borgo ragen keine spitzen Flächen mehr aus abgedeckten Kisten, und in Räumen wächst kein Gras mehr
 
 **English**
 
-- **Ray tracing**: real rays of light on the graphics card. Sunlight is thrown back by walls and grounds, and smooth surfaces also mirror what is not in the picture. Both are off at first and can be found under "Options" and "Graphics". They only work outside by day and need a graphics card that can trace rays
-- **Figures**: clothes with threads, creases and dust, skin with soft light. The figures breathe, shift their weight and stand on stairs with both feet on the steps
-- **Borgo in the evening**: a low sun, ivy on the houses and fallen leaves in the alleys
-- **Age and dirt**: runs of rain, dirt and moss on walls and grounds outside, on all maps
-- **Film colors**: warm light and cool shade. If you do not like them, turn them off under "Graphics"
-- **More real machines on the maps**: new pumps, valves and filters in the water tower, cranes at the freight yard and coal silos at the power plant. Cover and ways are the same
+- **New light on eight maps**: a low sun, ivy and fallen leaves in the fishing village, caravanserai, wadi, freight yard, lido, arena, power plant and ski resort as well
+- **Ray tracing at night and in rooms as well**: walls and grounds also throw back the light of lamps, in the submarine the red light of the alarm too. Ray tracing is still off at first
+- **Depth in walls and grounds**: the joints of slabs and sandstone and the cracks in rock are really sunk in
+- **Rooms in reflections**: in the water tower and the submarine smooth surfaces mirror the room instead of the sky. Off at first, the switch is called "Rooms in reflections" and can be found under "Options" and "Graphics"
+- **Figures and hands**: necks are no longer too long, sleeves are slimmer, and the hand grips the bolt of the sniper rifles properly. No piece of the magazine stays in the air while reloading
+- **Cartridges in the magazines**: you can see whether something is left
+- **Jugs, pots and baskets** are round, and the choice of maps has brighter pictures
+- **Fixed**: with ray tracing the picture no longer stops for a moment when a wall breaks. On Wadi and Borgo no more spikes stick out of covered crates, and no more grass grows in rooms
+
+Das erste Laden nach dem Update dauert länger, etwa eine Minute. / The first loading after the update takes longer, about a minute.
 
 ## Download
 

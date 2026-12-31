@@ -268,7 +268,8 @@ jobs:
           failed=0
           for map in ${{ matrix.maps }}; do
             mkdir -p "screenshots/${{ matrix.folder }}"
-            timeout 480 xvfb-run -a -s "-screen 0 960x540x24" godot --path src/Game --audio-driver Dummy --rendering-driver vulkan --rendering-method forward_plus --fixed-fps 60 \
+            # Without a graphics card and with an empty cache a third of the time goes into translating shaders: 400 to 480 s for the pool.
+            timeout 720 xvfb-run -a -s "-screen 0 960x540x24" godot --path src/Game --audio-driver Dummy --rendering-driver vulkan --rendering-method forward_plus --fixed-fps 60 \
               -- --fire "$PWD/screenshots/${{ matrix.folder }}" --place "base:$map,0,1.7,0,0" --quality ${{ matrix.quality }} --map-views 2 > "shots-$map.log" 2>&1 \
               || { echo "::error::$map ended with $?"; tail -n 20 "shots-$map.log"; failed=1; }
             count=$(find "screenshots/${{ matrix.folder }}" -name "$map-*.jpg" -size +20k | wc -l)

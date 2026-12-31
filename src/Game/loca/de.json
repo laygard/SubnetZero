@@ -820,7 +820,7 @@
   "graphics.bounced_light": "Indirektes Licht: {0}",
   "graphics.bounced_light_help": "Sonnenlicht wird von Wänden und Böden zurückgeworfen (SDFGI). Macht viel aus. Bei Nacht ist es immer aus. Gehört zu den teuersten Einstellungen.",
   "graphics.rays": "Raytracing: {0}",
-  "graphics.rays_help": "Echte Lichtstrahlen auf der Grafikkarte: Sonnenlicht wird von Wänden und Böden zurückgeworfen, Ecken und Unterseiten werden richtig dunkel. Ersetzt indirektes Licht, nahes Licht und Schatten in Ecken. Nur draußen am Tag und nur mit Grafikkarten, die Raytracing können.",
+  "graphics.rays_help": "Echte Lichtstrahlen auf der Grafikkarte: Wände und Böden werfen das Licht von Sonne und Lampen zurück, Ecken und Unterseiten werden richtig dunkel. Ersetzt indirektes Licht, nahes Licht und Schatten in Ecken. Nur mit Grafikkarten, die Raytracing können.",
   "graphics.room_mirrors": "Räume spiegeln: {0}",
   "graphics.room_mirrors_help": "In Pegelturm und U-Boot spiegeln glatte Böden, Rohre und Lack den ganzen Raum, auch was gerade nicht im Bild ist. Mitspieler sieht man darin nicht.",
   "graphics.ray_mirrors": "Raytracing-Spiegelungen: {0}",

@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace SubnetZero.Net;
 
@@ -27,6 +29,48 @@ public sealed record LocalNetwork(IPAddress Address, int PrefixLength)
 }
 
 /// <summary>
+/// Knows the adapters of this computer without ever making anybody wait. Usually the system answers within milliseconds,
+/// but Windows sometimes takes seconds, and neither a picture nor a tick of the server may last that long.
+/// </summary>
+public sealed class NetworkWatch(Func<IReadOnlyList<LocalNetwork>> read)
+{
+    private volatile IReadOnlyList<LocalNetwork> m_Known = [];
+    private long m_ReadAt = long.MinValue / 2;
+    private int m_IsReading;
+
+    /// <summary>One for the whole game, so a server and a search do not both ask the system.</summary>
+    public static NetworkWatch Shared { get; } = new(LanGuard.ReadLocalNetworks);
+
+    /// <summary>What was read last, nothing before the first time. Reads again in the background once it is older than this.</summary>
+    public IReadOnlyList<LocalNetwork> Get(TimeSpan oldest)
+    {
+        if (Environment.TickCount64 - Interlocked.Read(ref m_ReadAt) >= oldest.TotalMilliseconds && Interlocked.CompareExchange(ref m_IsReading, 1, 0) == 0)
+        {
+            Task.Factory.StartNew(Read, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        }
+
+        return m_Known;
+    }
+
+    private void Read()
+    {
+        try
+        {
+            m_Known = read();
+        }
+        catch (NetworkInformationException)
+        {
+            // The adapters are changing right now. What was known stays until the next time.
+        }
+        finally
+        {
+            Interlocked.Exchange(ref m_ReadAt, Environment.TickCount64);
+            Volatile.Write(ref m_IsReading, 0);
+        }
+    }
+}
+
+/// <summary>
 /// Enforces "LAN only": accepts loopback and addresses in the subnets of this computer's own
 /// network adapters. Everything else is dropped before a packet is even parsed.
 /// </summary>
@@ -37,12 +81,13 @@ public sealed class LanGuard
     private static readonly TimeSpan m_RefreshInterval = TimeSpan.FromSeconds(5);
 
     private readonly Func<IReadOnlyList<LocalNetwork>> m_ReadNetworks;
-    private IReadOnlyList<LocalNetwork> m_Networks = [];
-    private long m_NextRefresh;
 
     public LanGuard(Func<IReadOnlyList<LocalNetwork>>? readNetworks = null)
     {
-        m_ReadNetworks = readNetworks ?? ReadLocalNetworks;
+        // Adapters can change while a server runs, for example when Wi-Fi reconnects.
+        m_ReadNetworks = readNetworks ?? (() => NetworkWatch.Shared.Get(m_RefreshInterval));
+        // Whoever asks before the answer is there gets none, and asks again. Asking here makes that rare.
+        m_ReadNetworks();
     }
 
     public bool IsAllowed(IPAddress address)
@@ -62,14 +107,7 @@ public sealed class LanGuard
             return true;
         }
 
-        // Adapters can change while a server runs, for example when Wi-Fi reconnects.
-        if (Environment.TickCount64 >= m_NextRefresh)
-        {
-            m_Networks = m_ReadNetworks();
-            m_NextRefresh = Environment.TickCount64 + (long)m_RefreshInterval.TotalMilliseconds;
-        }
-
-        foreach (LocalNetwork network in m_Networks)
+        foreach (LocalNetwork network in m_ReadNetworks())
         {
             // A prefix this short is not a LAN but a misconfiguration that would admit the internet.
             if (network.PrefixLength >= WidestAllowedPrefix && network.Contains(address))
@@ -81,6 +119,7 @@ public sealed class LanGuard
         return false;
     }
 
+    /// <summary>Asks the system and waits for it. Better not on a thread that somebody waits for.</summary>
     public static IReadOnlyList<LocalNetwork> ReadLocalNetworks()
     {
         var result = new List<LocalNetwork>();

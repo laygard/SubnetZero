@@ -28,6 +28,14 @@ ray_size={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+ray_even={
+"type": "float",
+"value": 1.0
+}
+ray_rough={
+"type": "float",
+"value": 0.0
+}
 ray_light={
 "type": "sampler2D",
 "value": ""
