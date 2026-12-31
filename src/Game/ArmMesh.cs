@@ -199,8 +199,8 @@ public sealed class ArmMesh
             float share = Mathf.Lerp(rings[i].Share, rings[k].Share, place - i), radius = Mathf.Lerp(rings[i].Radius, rings[k].Radius, place - i), far = (flat - middle).Length();
             bool hem = far < radius * 0.8f && Along(point) < low + Inside;
             far = hem ? far * Hem : Mathf.Lerp(far, radius + ((far - radius) * Folds), Mathf.Clamp((1 - share) * 10, 0, 1));
-            // The cloth gets as close to the bone as the ring gets thinner, and lies all around the glove at its end.
-            Vector2 moved = (middle * share * Mathf.SmoothStep(low, low + (Inside * 4), Along(point))) + ((flat - middle).Normalized() * share * far);
+            // The cloth lies all around the bone, so that the sleeve is as straight as the arm.
+            Vector2 moved = (flat - middle).Normalized() * share * far;
             return point with { Place = point.Place + (m_Side * (moved.X - flat.X)) + (m_Up * (moved.Y - flat.Y)) };
         })];
     }

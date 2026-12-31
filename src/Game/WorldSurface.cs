@@ -156,7 +156,13 @@ public static class WorldSurface
         void grow_old(vec3 base, float far, inout vec3 color, inout float shine, inout vec3 normal, float ao, float share) {
             float upright = 1.0 - smoothstep(0.3, 0.6, abs(base.y));
             // A step away from the wall, because the roof above it reaches out over its foot.
-            float outside = under_sky(place + vec3(base.x, 0.0, base.z) * 1.1 + vec3(0.0, 0.3, 0.0));
+            vec3 aside = vec3(base.x, 0.0, base.z) * 1.1;
+            if (base.y > 0.8) {
+                // Drops fall now here, now there, so the ground below the edge of a roof has no straight border between old and clean.
+                float drift = spots(place.xz * 0.83 + 0.29) * 12.0;
+                aside.xz += vec2(cos(drift), sin(drift)) * 0.28;
+            }
+            float outside = under_sky(place + aside + vec3(0.0, 0.3, 0.0));
             if (outside * share < 0.01) {
                 return;
             }

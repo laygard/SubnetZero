@@ -44,6 +44,8 @@ def grab(point, along, palm, fingers, pads, elbow, **more):
 
 
 RIGHT_ELBOW, LEFT_ELBOW = (0.15, -0.26, -0.20), (-0.22, 0.0, -0.20)
+# Long weapons are held close to the eyes, the forearm comes from below.
+LOW_ELBOW = (-0.14, 0.02, -0.14)
 
 
 def pistol_grip(trigger=(0.0418, -0.004), y=0.002, z=-0.033, lean=17.0, elbow=RIGHT_ELBOW, **more):
@@ -68,7 +70,7 @@ def stock_wrist(trigger, y=-0.02, z=0.02, down=38.0, elbow=(0.24, -0.22, -0.10),
     return grab((0, y, z), (-0.12, math.cos(a), -math.sin(a)), (-0.93, 0.05, -0.30), HOOK, pads, elbow, trigger=trigger, **more)
 
 
-def below(y, z=None, elbow=LEFT_ELBOW, roll=0.0, slant=50.0, **more):
+def below(y, z=None, elbow=LOW_ELBOW, roll=0.0, slant=58.0, **more):
     """Second hand under a guard or a wooden stock: palm up, fingers on the right side, thumb on the left. The guard lies slanted in the hand,
     because the forearm comes from behind: slant is the turn of the fingers from the right to the front in degrees."""
     r, s = math.radians(roll), math.radians(slant)
@@ -117,7 +119,7 @@ WEAPONS = {
     "smg_silenced": {"grip": pistol_grip(lean=12), "support": front_grip(0.109, -0.018, lean=9, aside=18)},
     "smg_large": {"grip": pistol_grip(), "support": below(0.22)},
     "smg_piercing": {"grip": pistol_grip(), "support": front_grip(0.17, -0.028)},
-    "rifle_allround": {"grip": pistol_grip(), "support": below(0.262, slant=42)},
+    "rifle_allround": {"grip": pistol_grip(), "support": below(0.262)},
     "rifle_heavy": {"grip": pistol_grip(trigger=(0.0418, -0.006)), "support": below(0.29)},
     "rifle_heavy_scoped": {"grip": pistol_grip(trigger=(0.0418, -0.006)), "support": below(0.29)},
     "rifle_budget": {"grip": pistol_grip(trigger=(0.0418, -0.006)), "support": below(0.29)},
@@ -128,7 +130,7 @@ WEAPONS = {
     "sniper_light": {"grip": stock_wrist((0.0188, -0.014), y=-0.078, z=-0.006, down=14), "support": below(0.265)},
     "sniper_heavy": {"grip": pistol_grip(trigger=(0.0418, -0.01)), "support": below(0.295)},
     "sniper_auto": {"grip": pistol_grip(), "support": below(0.285)},
-    "sniper_auto_b": {"grip": pistol_grip(), "support": below(0.31, slant=42)},
+    "sniper_auto_b": {"grip": pistol_grip(), "support": below(0.31)},
     "sniper_lever": {"grip": stock_wrist((0.0188, -0.012), y=-0.05, z=0.0, down=20), "support": below(0.24)},
     "mg_light": {"grip": pistol_grip(), "support": below(0.265)},
     "mg_medium": {"grip": pistol_grip(trigger=(0.041, -0.018)), "support": front_grip(0.254, -0.036)},
@@ -272,7 +274,7 @@ def extra_grips(name, path):
         elif name in BOXES:
             result["magazine"] = ("_l", on_box(points), whole)
         elif name == "smg_large":
-            result["magazine"] = ("_l", below(0.24, elbow=(-0.24, 0.02, -0.34)), alone)
+            result["magazine"] = ("_l", below(0.24, elbow=(-0.24, 0.02, -0.34), slant=50.0), alone)
         else:
             result["magazine"] = ("_l", on_magazine(points), whole)
     bolt = parts.get("bolt")
