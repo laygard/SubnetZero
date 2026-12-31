@@ -323,21 +323,50 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
     /// <summary>A small thing for the eyes, or null if the model or its part does not exist.</summary>
     public Node3D? Detail(MapDetail detail)
     {
-        if (CreateModel(detail.Model, PrepareDetail) is not Node3D model)
+        if ((detail.Part.Length > 0 ? CreatePart(detail.Model, detail.Part) : CreateModel(detail.Model, PrepareDetail)) is not Node3D model)
         {
             return null;
         }
 
-        if (detail.Part.Length > 0)
-        {
-            foreach (MeshInstance3D other in FindAll<MeshInstance3D>(model).Where(mesh => mesh.Name != detail.Part).ToList())
-            {
-                other.Free();
-            }
-        }
-
         model.Transform = new Transform3D(new Basis(Vector3.Up, detail.Yaw) * new Basis(Vector3.Right, detail.Lean) * Basis.FromScale(new Vector3(detail.Stretch, 1, 1) * detail.Scale), WorldView.ToGodot(detail.Position));
         return model;
+    }
+
+    /// <summary>A copy of one part of a model. The part is kept by itself, so that a hundred small things do not copy the whole model a hundred times.</summary>
+    private Node3D? CreatePart(string reference, string part)
+    {
+        string key = $"{reference}#{part}";
+        if (!m_Models.TryGetValue(key, out Node3D? model))
+        {
+            model = CreateModel(reference, PrepareDetail);
+            foreach (MeshInstance3D mesh in model is null ? [] : FindAll<MeshInstance3D>(model).ToList())
+            {
+                if (mesh.Name != part)
+                {
+                    mesh.Free();
+                }
+                else if (reference.Contains("/fittings.", StringComparison.Ordinal) || reference.Contains("/wall_things.", StringComparison.Ordinal))
+                {
+                    LimitSight(mesh);
+                }
+            }
+
+            m_Models[key] = model;
+        }
+
+        return model?.Duplicate() as Node3D;
+    }
+
+    /// <summary>What hangs on walls is not drawn from where it would only be a few pixels, and flat things cast no shadow.</summary>
+    private static void LimitSight(MeshInstance3D mesh)
+    {
+        const float sightPerMeter = 60;
+        Vector3 size = mesh.GetAabb().Size;
+        mesh.VisibilityRangeEnd = Math.Clamp(size.Length() * sightPerMeter, 15, 120);
+        if (size.Z < 0.08f)
+        {
+            mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        }
     }
 
     /// <summary>All copies of a model share the material it gets here.</summary>
