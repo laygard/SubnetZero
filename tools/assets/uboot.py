@@ -378,7 +378,7 @@ def furnish():
     parts.steam(p, [(4.2, 2.58, -3.4), (17.9, 2.58, -3.4)], 0.2)
     parts.steam(p, [(4.2, 2.6, 5.9), (17.0, 2.6, 5.9), (17.0, H - 0.1, 5.9)], 0.18, (150, 60, 44))
     parts.steam(p, [(8.4, 2.6, -8), (8.4, 2.6, 13)], 0.16, (92, 116, 140))
-    parts.steam(p, [(14.8, 2.6, -8), (14.8, 2.6, 11), (14.8, H - 0.1, 11)], 0.16)
+    parts.steam(p, [(14.8, 2.6, -8), (14.8, 2.6, 10.4), (14.8, H - 0.1, 10.4)], 0.16)
     parts.pump(p, *at(17.0, 10.6, 19.6, 12.0, 0, 2.2), (150, 60, 44))
     parts.pump(p, *at(20.2, -7.8, 23.2, -6.5, 0, 2.2), (92, 116, 140))
     # Missile hall: air and hydraulics along the hull and across below the ceiling
@@ -522,7 +522,7 @@ def breaches(path):
 
 
 # Control room: what hangs between the pipes, see uboot_command.crowded_ceiling
-CEILING = [(5.4, -3.9, "boxes", True), (5.9, -0.4, "cables", True), (7.4, -0.5, "air", True), (5.5, 2.5, "boxes", True), (7.7, 2.6, "air", False), (9.9, 2.3, "boxes", False), (11.0, -0.5, "cables", True), (14.2, 0.0, "boxes", True), (15.6, -0.6, "cables", True),
+CEILING = [(5.4, -3.9, "boxes", True), (5.9, -0.4, "cables", True), (7.4, -0.5, "air", True), (5.5, 2.5, "boxes", True), (7.7, 2.6, "air", False), (9.9, 2.3, "boxes", False), (11.0, -0.5, "cables", True), (14.2, 0.0, "boxes", True), (15.78, -0.6, "cables", True),
            (12.2, 2.5, "cables", False), (14.6, 2.6, "air", False), (16.6, 2.6, "boxes", False), (9.4, -4.0, "boxes", False), (11.7, -4.1, "air", False), (12.4, -2.6, "cables", False), (9.3, -2.6, "cables", False), (16.4, -3.6, "air", True), (16.4, -6.4, "boxes", False),
            (6.2, -6.5, "cables", False), (8.6, -6.4, "air", False), (11.0, -6.5, "boxes", False), (13.6, -6.4, "cables", False), (6.6, 4.8, "cables", False), (10.2, 4.8, "boxes", False), (13.4, 4.8, "air", False), (15.8, 4.8, "cables", False)]
 

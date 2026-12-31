@@ -60,8 +60,10 @@ public static class ShaderPrograms
         "transparency=4 cull_mode=2",
         "transparency=4 vertex_color_use_as_albedo=1 metallic_texture_channel=2 roughness_texture_channel=1 texture_repeat=0",
         "transparency=4 vertex_color_use_as_albedo=1",
+        "vertex_color_use_as_albedo=1 emission_enabled=1 emission_operator=1 texture_repeat=0",
         "vertex_color_use_as_albedo=1 emission_enabled=1",
         "vertex_color_use_as_albedo=1 normal_enabled=1 texture_repeat=0",
+        "vertex_color_use_as_albedo=1 texture_repeat=0",
         "vertex_color_use_as_albedo=1",
     ];
 

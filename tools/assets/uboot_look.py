@@ -255,9 +255,15 @@ def pipes(a, b, up, rows, spread=(0, 0, 1)):
         p, q = a + spread * place - (0, r + up, 0), b + spread * place - (0, r + up, 0)
         length = float(np.linalg.norm(q - p))
         mesh.lathe(p, way, [(0, r), (length, r)], METAL, tint, 14 if r > 0.05 else 9, exact=True)
+        mesh.keep_ends(p, q, -way, way, r, length)
         for at in np.arange(1.8, length - 0.2, 3.6) if r > 0.05 else ():
             mesh.lathe(p + way * (at - 0.03), way, [(0, r), (0, r * 1.4), (0.06, r * 1.4), (0.06, r)], METAL, tint, 14, caps=False, exact=True)
         place += r + 0.025
+    # Both ends leave through a block that hangs from the ceiling
+    deep = 2 * max(r for r, _ in rows) + up + 0.015
+    for end, inwards in ((a, way), (b, -way)):
+        p, q = end - inwards * 0.01 - spread * 0.02, end + inwards * 0.05 + spread * (place + 0.005)
+        mesh.box(np.minimum(p, q) - (0, deep, 0), np.maximum(p, q), METAL, (150, 74, 52), 0)
     for d in np.arange(0.6, np.linalg.norm(b - a), 1.8):
         p = a + way * d
         size = np.abs(way) * 0.025 + np.abs(spread) * 0
