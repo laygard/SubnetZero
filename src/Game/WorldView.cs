@@ -245,6 +245,7 @@ public sealed partial class WorldView : Node3D
         var things = new ThingView(map, model.Things, fixtures, m_Swinging);
         things.Left += (_, space) => m_Impacts.Leave(new Godot.Aabb(ToGodot(space.Min), ToGodot(space.Max - space.Min)).Grow(0.05f) is var around ? new Godot.Aabb(around.Position + (Vector3.Up * 0.08f), around.Size - (Vector3.Up * 0.08f)) : default);
         things.Landed += (thing, impact) => LandLarge(thing, ToGodot(impact.Place), impact.Speed);
+        things.Settled += (fixture, change) => VehicleSettled?.Invoke(fixture, change);
         m_Map.AddChild(m_Things = things);
         BuildFlood(map, assets, model.Surfaces);
         if (model.Root is Node3D root)
@@ -870,6 +871,9 @@ public sealed partial class WorldView : Node3D
     }
 
     private ThingView? m_Things;
+
+    /// <summary>See <see cref="ThingView.Settled"/>.</summary>
+    public event Action<int, Transform3D>? VehicleSettled;
 
     /// <summary>Large things follow what the client knows.</summary>
     public void ShowThings(ThingField field, double seconds) => m_Things?.Show(field, seconds);

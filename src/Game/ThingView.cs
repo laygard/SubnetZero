@@ -20,7 +20,14 @@ public sealed partial class ThingView : Node3D
         public bool Moves { get; set; }
         public double HeardFrom { get; set; } = -1;
         public int Heard { get; set; }
+        public bool WasLeaning { get; set; }
+
+        /// <summary>Its materials before there was soot on them.</summary>
+        public List<Material?>? Clean { get; set; }
         public int Wear { get; set; }
+
+        /// <summary>A vehicle with a flat tire does not stand straight.</summary>
+        public Transform3D Lean { get; set; } = Transform3D.Identity;
     }
 
     private readonly Shown[] m_Shown;
@@ -30,6 +37,9 @@ public sealed partial class ThingView : Node3D
 
     /// <summary>It leaves the place where it was. What stuck to it there has to go. The space is where it was before.</summary>
     public event Action<MapThing, Core.Aabb>? Left;
+
+    /// <summary>A vehicle and its windows are seen a little beside where the server knows them.</summary>
+    public event Action<int, Transform3D>? Settled;
 
     /// <summary>It hits the ground or a wall.</summary>
     public event Action<MapThing, TumbleImpact>? Landed;
@@ -116,7 +126,15 @@ public sealed partial class ThingView : Node3D
             if (shown.Wear != piece.Wear)
             {
                 shown.Wear = piece.Wear;
-                m_Fixtures.ShowWear(piece);
+                if (piece.Thing.Fixture >= 0)
+                {
+                    shown.Lean = m_Fixtures.ShowWear(piece);
+                    Move(i, shown, piece);
+                }
+                else
+                {
+                    ShowSoot(shown, piece);
+                }
             }
 
             if (piece.IsMoving)
@@ -154,7 +172,63 @@ public sealed partial class ThingView : Node3D
             node.Transform = motion * home;
         }
 
+        // Only what stands on its wheels goes down with them.
+        if (thing.Fixture >= 0 && shown.Lean != Transform3D.Identity && shown.Nodes is [(Node3D model, Transform3D parked), ..])
+        {
+            bool stands = !piece.IsMoving && motion.Basis.Y.Y > 0.9f;
+            model.Transform = stands ? motion * parked * shown.Lean : motion * parked;
+            Settled?.Invoke(thing.Fixture, stands ? motion * parked * shown.Lean * (motion * parked).AffineInverse() : Transform3D.Identity);
+        }
+        else if (thing.Fixture >= 0 && shown.WasLeaning)
+        {
+            Settled?.Invoke(thing.Fixture, Transform3D.Identity);
+        }
+
+        shown.WasLeaning = shown.Lean != Transform3D.Identity;
+
         m_Fixtures.Move(index, motion, piece.WasPushed);
+    }
+
+    /// <summary>An explosion blackens a crate where it has hit it.</summary>
+    private static void ShowSoot(Shown shown, ThingPiece piece)
+    {
+        if (shown.Nodes is not [(MeshInstance3D mesh, _), ..])
+        {
+            return;
+        }
+
+        int count = mesh.Mesh.GetSurfaceCount();
+        if (piece.Hits.Count == 0)
+        {
+            for (int i = 0; shown.Clean is not null && i < count; i++)
+            {
+                mesh.SetSurfaceOverrideMaterial(i, shown.Clean[i]);
+            }
+
+            shown.Clean = null;
+            return;
+        }
+
+        if (shown.Clean is null)
+        {
+            shown.Clean = [.. Enumerable.Range(0, count).Select(mesh.GetSurfaceOverrideMaterial)];
+            for (int i = 0; i < count; i++)
+            {
+                // All crates share their materials, this one needs its own from now on.
+                if (shown.Clean[i] is ShaderMaterial shared && WorldSurface.IsLoose(shared))
+                {
+                    mesh.SetSurfaceOverrideMaterial(i, WorldSurface.Copy(shared));
+                }
+            }
+        }
+
+        for (int i = 0; i < count; i++)
+        {
+            if (mesh.GetSurfaceOverrideMaterial(i) is ShaderMaterial own && WorldSurface.IsLoose(own))
+            {
+                WorldSurface.Blacken(own, piece.Thing, piece.Hits);
+            }
+        }
     }
 
     private void Listen(Shown shown, ThingPiece piece, double seconds)

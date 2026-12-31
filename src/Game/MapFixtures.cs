@@ -22,6 +22,7 @@ public sealed partial class MapFixtures : Node3D
         public Shape Moved(Transform3D motion, bool counts) => this with { Place = motion * Home, Back = (motion * Home).AffineInverse(), Middle = motion * HomeMiddle, Counts = counts };
     }
 
+    private static readonly StringName PlateMark = "plate";
     private readonly Dictionary<int, Node3D> m_Models = [];
     private readonly Dictionary<int, (Transform3D Motion, MapThing Thing)> m_Away = [];
     private readonly IReadOnlyList<MapThing> m_Things;
@@ -31,7 +32,7 @@ public sealed partial class MapFixtures : Node3D
     /// <param name="types">All kinds of decoration, for what stands beyond the border.</param>
     public MapFixtures(GameMap map, ModAssets assets, IReadOnlyList<DecorInfo> types)
     {
-        m_Things = map.Things;
+        (m_Things, m_Fixtures) = (map.Things, map.Fixtures);
         int[] things = [.. map.Fixtures.Select((_, index) => map.Things.ToList().FindIndex(thing => thing.Fixture == index))];
         var known = new Dictionary<string, List<(Transform3D Place, TriangleMesh Mesh, (int End, SurfaceKind Kind)[] Kinds)>>();
         // In a fixed order, so that every computer writes the same numbers.
@@ -96,6 +97,7 @@ public sealed partial class MapFixtures : Node3D
             return null;
         }
 
+        sheet.SetMeta(PlateMark, true);
         model.AddChild(sheet);
         return sheet.Mesh;
     }
@@ -263,8 +265,68 @@ public sealed partial class MapFixtures : Node3D
         _ => SurfaceKind.Metal,
     };
 
-    /// <summary>Dents, soot and flat tires.</summary>
-    public void ShowWear(ThingPiece piece)
+    private sealed record Wreck(List<(MeshInstance3D Mesh, int Surface, Material? Before, ShaderMaterial Look, Transform3D ToShape)> Looks);
+
+    private readonly Dictionary<int, Wreck> m_Wrecks = [];
+    private readonly IReadOnlyList<MapFixture> m_Fixtures;
+
+    /// <summary>Dents, soot and flat tires. Returns how the vehicle stands now, compared to one with air in its tires.</summary>
+    public Transform3D ShowWear(ThingPiece piece)
     {
+        int index = piece.Thing.Fixture;
+        if (!m_Models.TryGetValue(index, out Node3D? model))
+        {
+            return Transform3D.Identity;
+        }
+
+        if (piece.Hits.Count == 0 && piece.FlatTires == 0)
+        {
+            if (m_Wrecks.Remove(index, out Wreck? old))
+            {
+                foreach ((MeshInstance3D mesh, int surface, Material? before, _, _) in old.Looks)
+                {
+                    mesh.SetSurfaceOverrideMaterial(surface, before);
+                }
+            }
+
+            return Transform3D.Identity;
+        }
+
+        DecorInfo type = m_Fixtures[index].Type;
+        List<WheelInfo> wheels = WheelInfo.Of(type);
+        if (!m_Wrecks.TryGetValue(index, out Wreck? wreck))
+        {
+            m_Wrecks[index] = wreck = new Wreck([]);
+            foreach (MeshInstance3D mesh in ModAssets.FindAll<MeshInstance3D>(model).Concat(model is MeshInstance3D self ? [self] : []).Where(mesh => mesh.Mesh is not null && !mesh.HasMeta(PlateMark)))
+            {
+                Transform3D toShape = DecorView.ToRoot(mesh, model).AffineInverse();
+                for (int i = 0; i < mesh.Mesh.GetSurfaceCount(); i++)
+                {
+                    if (WreckedSurface.Create(mesh.GetActiveMaterial(i), type, toShape, index) is ShaderMaterial look)
+                    {
+                        wreck.Looks.Add((mesh, i, mesh.GetSurfaceOverrideMaterial(i), look, toShape));
+                    }
+                }
+            }
+        }
+
+        // From the axes of the map, with the middle of its weight as origin, to the model
+        Transform3D toModel = PlaceOf(m_Fixtures[index]).AffineInverse();
+        Vector3 pivot = WorldView.ToGodot(piece.Thing.Pivot);
+        foreach ((MeshInstance3D mesh, int surface, _, ShaderMaterial look, Transform3D toShape) in wreck.Looks)
+        {
+            Transform3D way = toShape * toModel;
+            WreckedSurface.Show(look, [.. piece.Hits.Select(hit => (way * (WorldView.ToGodot(hit.At) + pivot), (way.Basis * WorldView.ToGodot(hit.Way)).Normalized(), hit.Strength))], piece.FlatTires, wheels);
+            // The glass of the lamps only breaks near an explosion.
+            bool stays = look.GetShaderParameter("gone").AsBool() && !piece.Hits.Any(hit => hit.Strength > 0.45f);
+            if (!stays)
+            {
+                mesh.SetSurfaceOverrideMaterial(surface, look);
+            }
+        }
+
+        return WreckedSurface.LeanOf(wheels, piece.FlatTires);
     }
+
+    private static Transform3D PlaceOf(MapFixture fixture) => new(new Basis(Vector3.Up, fixture.Yaw), WorldView.ToGodot(fixture.Position));
 }

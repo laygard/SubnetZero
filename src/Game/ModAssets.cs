@@ -796,6 +796,7 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
 
         // All of this happens before the shapes travel to the graphics card. Fetching them back from there would stop the picture.
         List<ImporterMesh> shapes = [];
+        bool bends = !detailed && content.Decor.Any(type => type.Solids is { Count: > 0 } && type.Model == reference);
         foreach (GltfMesh mesh in state.GetMeshes())
         {
             if (mesh.Mesh is null)
@@ -810,6 +811,7 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
             else if (!detailed)
             {
                 mesh.Mesh = keepsShapes ? BoardGrain.Add(mesh.Mesh) : mesh.Mesh;
+                mesh.Mesh = bends ? SheetMetal.Refine(mesh.Mesh) : mesh.Mesh;
                 AddDistantShapes(mesh.Mesh);
             }
 
