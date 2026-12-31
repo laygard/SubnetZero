@@ -4,6 +4,7 @@ Usage: python3 tools/assets/cells.py mods/base MAP ...
 Run it after every new build of such a map. A second run changes nothing. Parts whose name ends with "_shade" never see the sun or the
 moon, something else always lies between. So their shadow would only fall where there is one already, and the game leaves it out.
 """
+import functools
 import json
 import math
 import os
@@ -21,6 +22,8 @@ WHOLE = {"pane", "window", "clear", "decals", "markings", "wear", "scars", "wire
 OPEN = WHOLE - {"far"} | {"lamp", "led", "glow", "monitor", "daylight", "leaves", "fronds", "weeds"}
 # Things that sway or are smaller than this stay in one piece
 SOFT, LARGE = {"cloth"}, 6.0
+# Triangles with a longer edge or a larger area in meters keep their shadow in any case.
+LONGEST, LARGEST, SPACING, SUN_RADIUS = 0.8, 0.06, 0.05, 0.012
 MOON_HEIGHT = 48  # as in NightLight.cs
 KINDS = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
 WIDTHS = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
@@ -55,6 +58,21 @@ def pieces_of(positions, faces):
     return connected_components(coo_matrix((np.ones(len(ends)), (ends[:, 0], ends[:, 1])), (count, count)), False)[1][corners[:, 0]]
 
 
+@functools.lru_cache(None)
+def grid(steps):
+    """Points all over a triangle, a bit inside of its edges."""
+    a, b = np.meshgrid(np.arange(steps + 1), np.arange(steps + 1), indexing="ij")
+    inside = a + b <= steps
+    a, b = a[inside] / steps, b[inside] / steps
+    return np.column_stack([a, b, 1 - a - b]) * 0.96 + 0.04 / 3
+
+
+def reaches(tree, points, way):
+    from mathutils import Vector
+    ray = Vector(way)
+    return any(tree.ray_cast(Vector(point), ray, 200.0)[0] is None for point in points + way * 0.03)
+
+
 def lit(parts, breaches, ways):
     """For every triangle whether light of the sky could reach it."""
     import bpy  # noqa: F401  (makes mathutils available)
@@ -76,11 +94,19 @@ def lit(parts, breaches, ways):
             blockers.append(corners[facing])
         blockers = np.concatenate(blockers)
         tree = BVHTree.FromPolygons(blockers.reshape(-1, 3).tolist(), np.arange(len(blockers) * 3).reshape(-1, 3).tolist())
-        ray = Vector(way)
+        # The sun is a disc and not a point.
+        side = np.cross(way, (0, 0, 1))
+        side /= np.linalg.norm(side)
+        rim = [way + (side * math.cos(turn) + np.cross(way, side) * math.sin(turn)) * SUN_RADIUS for turn in np.arange(4) * math.pi / 2]
         for part, seen in zip(parts, results):
             corners = part["attributes"]["POSITION"][part["faces"]].astype(float)
-            for i, spots in enumerate(np.einsum("pc,tcx->tpx", POINTS, corners)):
-                seen[i] = seen[i] or any(tree.ray_cast(Vector(spot + way * 0.03), ray, 200.0)[0] is None for spot in spots)
+            longest = np.linalg.norm(corners - np.roll(corners, 1, 1), axis=2).max(1)
+            area = np.linalg.norm(np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0]), axis=1) / 2
+            # A spot of sun on a large surface is easily missed, and there are only few of those.
+            seen |= (longest > LONGEST) | (area > LARGEST)
+            for i in np.flatnonzero(~seen):
+                points = grid(max(math.ceil(longest[i] / SPACING), 2)) @ corners[i]
+                seen[i] = reaches(tree, points, way) or any(reaches(tree, POINTS @ corners[i], other) for other in rim)
     return results
 
 
