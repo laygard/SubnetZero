@@ -149,6 +149,9 @@ public sealed partial class ViewModel : Node3D
         HandsAreQuiet = false;
     }
 
+    /// <summary>The large pictures of the weapon and the arms are on, or there are none.</summary>
+    public bool IsSharp => m_CloseUp is null && m_ArmsCloseUp is null;
+
     private void ShowCloseUp()
     {
         if (m_CloseUp is not null && m_Model?.Body is Node3D body && m_CloseUp.Advance())

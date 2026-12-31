@@ -1,0 +1,136 @@
+"""Fine details of a weapon that need no triangles: engraved and painted letters, seams, pins, stamped hollows, knurling and scratches.
+
+They are drawn as flat pictures of the left, the right, the upper and the rear side. surface() in modeling.py lays them over the finished shape while baking,
+so they end up in the color, the relief and the shine of the baked pictures. Units are meters, places are those of the builders: y to the muzzle, z up.
+Red is the depth below the surface (128 is level), green is light paint, blue is bare metal, alpha is dirt.
+"""
+import math
+
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+SCALE = 12000  # dots per meter
+FONT = "Inter-Bold.otf"  # SIL Open Font License, apt: fonts-inter
+DEEPEST = 0.0006  # a full step of red, from 128 to 0
+
+
+class Side:
+    """One view of the weapon. low and high are the borders of the picture: z for the sides, x for the top.
+    Only what lies between near and far on the third axis is drawn on: x for the sides, counted from the middle, z for the top, y towards the shooter for the back."""
+
+    def __init__(self, view, y0, y1, low, high, near=0.0, far=1.0):
+        self.near, self.far = near, far
+        self.view, self.y0, self.y1, self.low, self.high = view, y0, y1, low, high
+        size = (round((y1 - y0) * SCALE), round((high - low) * SCALE))
+        self.depth, self.paint, self.bare = (Image.new("L", size, value) for value in (128, 0, 0))
+
+    def dot(self, y, v):
+        """Place in the picture. On the left side the muzzle is on the left hand of whoever looks at it."""
+        along = (self.y1 - y) if self.view == "left" else (y - self.y0)
+        # Seen from above with the muzzle on the right, the right side of the weapon is below.
+        return along * SCALE, (v - self.low if self.view == "top" else self.high - v) * SCALE
+
+    def _draw(self, layer, shape):
+        shape(ImageDraw.Draw(getattr(self, layer)))
+
+    def _level(self, depth):
+        return round(max(0, min(255, 128 - depth / DEEPEST * 128)))
+
+    def text(self, words, y, v, size, depth=0.0002, paint=0.0, turn=0, anchor="mm", font=FONT):
+        """size is the height of a capital letter. turn in degrees against the clock, as somebody sees it who looks at this side."""
+        font = ImageFont.truetype(font, max(6, round(size * SCALE / 0.73)))
+        left, top, right, bottom = font.getbbox(words, anchor=anchor)
+        half = math.ceil(max(abs(left), abs(top), abs(right), abs(bottom))) + 4
+        stamp = Image.new("L", (half * 2, half * 2), 0)
+        ImageDraw.Draw(stamp).text((half, half), words, fill=255, font=font, anchor=anchor)
+        stamp = stamp.rotate(turn, Image.BICUBIC)
+        px, py = self.dot(y, v)
+        corner = (round(px - half), round(py - half))
+        if depth:
+            self.depth.paste(self._level(depth), corner, stamp)
+        if paint:
+            self.paint.paste(round(255 * paint), corner, stamp)
+
+    def line(self, points, width, depth=0.00035, paint=0.0):
+        points = [self.dot(*p) for p in points]
+        for layer, value in (("depth", self._level(depth) if depth else None), ("paint", round(255 * paint) if paint else None)):
+            if value is not None:
+                self._draw(layer, lambda pen: pen.line(points, fill=value, width=max(1, round(width * SCALE)), joint="curve"))
+
+    def ring(self, y, v, radius, width, depth=0.0003):
+        px, py = self.dot(y, v)
+        r = radius * SCALE
+        self._draw("depth", lambda pen: pen.ellipse((px - r, py - r, px + r, py + r), outline=self._level(depth), width=max(1, round(width * SCALE))))
+
+    def disc(self, y, v, radius, depth=0.0003, paint=0.0):
+        px, py = self.dot(y, v)
+        r = radius * SCALE
+        if depth:
+            self._draw("depth", lambda pen: pen.ellipse((px - r, py - r, px + r, py + r), fill=self._level(depth)))
+        if paint:
+            self._draw("paint", lambda pen: pen.ellipse((px - r, py - r, px + r, py + r), fill=round(255 * paint)))
+
+    def pin(self, y, v, radius):
+        """End of a pushed-in pin: gap around it, turned dent in the middle."""
+        self.ring(y, v, radius + 0.00018, 0.00022, 0.0005)
+        self.ring(y, v, radius * 0.62, 0.0002, 0.00016)
+        self.disc(y, v, radius * 0.22, 0.0003)
+
+    def panel(self, y0, y1, v0, v1, radius, depth=0.0003, soft=0.0004):
+        """Pressed or milled area with round corners. A negative depth stands out."""
+        (ax, ay), (bx, by) = self.dot(y0, v0), self.dot(y1, v1)
+        mask = Image.new("L", self.depth.size, 0)
+        area = (min(ax, bx), min(ay, by), max(ax, bx), max(ay, by))
+        ImageDraw.Draw(mask).rounded_rectangle(area, radius * SCALE, fill=255)
+        edge = soft * SCALE * 2
+        cut = tuple(round(v) for v in (max(0, area[0] - edge), max(0, area[1] - edge), min(mask.width, area[2] + edge), min(mask.height, area[3] + edge)))
+        part = mask.crop(cut).filter(ImageFilter.GaussianBlur(soft * SCALE / 2))
+        self.depth.paste(self._level(depth), cut[:2], part)
+
+    def diamonds(self, points, pitch=0.0011, depth=0.0004, slant=0.62):
+        """Checkering: two sets of cuts across each other leave small pyramids."""
+        mask = Image.new("L", self.depth.size, 0)
+        corners = [self.dot(*p) for p in points]
+        ImageDraw.Draw(mask).polygon(corners, fill=255)
+        x0, y0 = (int(min(c[i] for c in corners)) for i in (0, 1))
+        x1, y1 = (int(max(c[i] for c in corners)) + 1 for i in (0, 1))
+        gy, gx = np.mgrid[y0:y1, x0:x1] / SCALE / pitch
+        cuts = [np.abs(((gx * slant + gy * sign) % 1) * 2 - 1) for sign in (1, -1)]
+        tile = 128 - (1 - np.minimum(*cuts) ** 0.8) * depth / DEEPEST * 128
+        self.depth.paste(Image.fromarray(np.clip(tile, 0, 255).astype("u1")), (x0, y0), mask.crop((x0, y0, x1, y1)))
+
+    def scratches(self, count, rng, length=(0.002, 0.016), along=0.35):
+        """Thin bright lines that come from slings, tables and other weapons."""
+        for _ in range(count):
+            y, v = rng.uniform(self.y0, self.y1), rng.uniform(self.low, self.high)
+            a, size = rng.normal(0, along), rng.uniform(*length) * rng.uniform(0.3, 1)
+            bend = rng.normal(0, 0.06)
+            points = [self.dot(y + size * t * math.cos(a + bend * t), v + size * t * math.sin(a + bend * t)) for t in (0, 0.35, 0.7, 1)]
+            strength = int(30 + 190 * rng.uniform(0, 1) ** 2.2)
+            self._draw("bare", lambda pen: pen.line(points, fill=strength, width=int(rng.choice((1, 1, 2)))))
+        for _ in range(count // 2):
+            # Dents: a bright spot, not quite round
+            px, py = self.dot(rng.uniform(self.y0, self.y1), rng.uniform(self.low, self.high))
+            r = rng.uniform(1, 4)
+            points = [(px + r * rng.uniform(0.5, 1.4) * math.cos(t), py + r * rng.uniform(0.5, 1.4) * math.sin(t)) for t in np.linspace(0, 6.28, 8)[:-1]]
+            self._draw("bare", lambda pen: pen.polygon(points, fill=int(rng.uniform(90, 230))))
+
+    def picture(self):
+        # Dirt stays where it is deeper than all around, not on the floor of a wide panel.
+        around = np.asarray(self.depth.filter(ImageFilter.BoxBlur(0.0009 * SCALE)), "i2")
+        dirt = Image.fromarray(np.clip((around - np.asarray(self.depth, "i2")) * 2.2, 0, 255).astype("u1"))
+        return Image.merge("RGBA", [self.depth.filter(ImageFilter.GaussianBlur(0.8)), self.paint.filter(ImageFilter.GaussianBlur(0.6)), self.bare, dirt.filter(ImageFilter.GaussianBlur(0.8))])
+
+
+class Etching:
+    """The four sides of one weapon. back is what the player sees above the stock: there y and v are x and z, counted from the middle."""
+
+    def __init__(self, y0, y1, z0, z1, half=0.03, wear=1.0, seed=1, top=(0.0, 1.0), back=(0.05, 0.2)):
+        self.left, self.right, self.top = Side("left", y0, y1, z0, z1), Side("right", y0, y1, z0, z1), Side("top", y0, y1, -half, half, *top)
+        self.back = Side("back", -half, half, 0.0, z1, *back)
+        rng = np.random.default_rng(seed)
+        for side in self.sides():
+            side.scratches(round((side.y1 - side.y0) * (side.high - side.low) * 5500 * wear), rng)
+
+    def sides(self):
+        return self.left, self.right, self.top, self.back

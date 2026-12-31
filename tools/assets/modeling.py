@@ -309,6 +309,22 @@ def _lay_photos(parts):
         layer.data.foreach_set("uv", values.ravel())
 
 
+# Drawings of etch.py for the weapon that is built now: view: (picture, y0, y1, low, high, near, far).
+ETCHED = {}
+
+
+def use_etching(etching):
+    """The surfaces that are made afterwards carry these fine details. None ends it."""
+    ETCHED.clear()
+    for side in etching.sides() if etching else ():
+        drawn = np.asarray(side.picture(), "f4")[::-1] / 255
+        picture = bpy.data.images.new(f"etched_{side.view}", drawn.shape[1], drawn.shape[0], is_data=True)
+        picture.alpha_mode = "CHANNEL_PACKED"
+        picture.pixels.foreach_set(drawn.ravel())
+        picture.pack()
+        ETCHED[side.view] = (picture, side.y0, side.y1, side.low, side.high, side.near, side.far)
+
+
 def surface(name, color, roughness, metallic, wear=0.0, wear_color=(0.5, 0.5, 0.5), grain=None, bump=0.0, bump_scale=600.0, pattern=None, rounding=0.0, touch=0.0):
     """Material whose values are read by the bake: base color with dirt, brighter worn edges, fine structure.
 
@@ -357,6 +373,31 @@ def surface(name, color, roughness, metallic, wear=0.0, wear_color=(0.5, 0.5, 0.
     links.new(position, fine.inputs["Vector"])
     base = tuple(color)
     height = fine.outputs[0]
+    etched = None
+    if ETCHED:
+        place, facing = nodes.new("ShaderNodeSeparateXYZ"), nodes.new("ShaderNodeSeparateXYZ")
+        links.new(position, place.inputs[0])
+        links.new(nodes.new("ShaderNodeNewGeometry").outputs["Normal"], facing.inputs[0])
+        # Everywhere else: level, no paint, not scratched
+        etched, sunk = (128 / 255, 0.0, 0.0), 0.0
+        for view, (picture, y0, y1, low, high, near, far) in ETCHED.items():
+            along = math_node("DIVIDE", math_node("SUBTRACT", y1, place.outputs[1]) if view == "left" else math_node("SUBTRACT", place.outputs[0 if view == "back" else 1], y0), y1 - y0)
+            up = math_node("DIVIDE", math_node("SUBTRACT", high, place.outputs[0]) if view == "top" else math_node("SUBTRACT", place.outputs[2], low), high - low)
+            flat = nodes.new("ShaderNodeCombineXYZ")
+            links.new(along, flat.inputs[0])
+            links.new(up, flat.inputs[1])
+            drawing = nodes.new("ShaderNodeTexImage")
+            drawing.image, drawing.extension = picture, "REPEAT"
+            links.new(flat.outputs[0], drawing.inputs[0])
+            channel, sign = {"left": (0, -1.0), "right": (0, 1.0), "top": (2, 1.0), "back": (1, -1.0)}[view]
+            looks = math_node("GREATER_THAN", math_node("MULTIPLY", facing.outputs[channel], sign), 0.72)
+            third = place.outputs[2] if view == "top" else math_node("MULTIPLY", place.outputs[1], -1.0) if view == "back" else math_node("ABSOLUTE", place.outputs[0])
+            looks = math_node("MULTIPLY", looks, math_node("MULTIPLY", math_node("GREATER_THAN", third, near), math_node("LESS_THAN", third, far)))
+            etched = blend(etched, drawing.outputs[0], looks)
+            sunk = math_node("ADD", sunk, math_node("MULTIPLY", drawing.outputs[1], looks))
+        channels = nodes.new("ShaderNodeSeparateColor")
+        links.new(etched, channels.inputs[0])
+        etched = channels.outputs
     if grain and pattern in ("rings", "checker"):
         second, scale, stretch = grain
         mapping = nodes.new("ShaderNodeMapping")
@@ -417,8 +458,8 @@ def surface(name, color, roughness, metallic, wear=0.0, wear_color=(0.5, 0.5, 0.
 
     # Edges: compare the real normal with one that is rounded off.
     soft = nodes.new("ShaderNodeBevel")
-    soft.samples = 8
-    soft.inputs["Radius"].default_value = 0.0015
+    soft.samples = 16 if ETCHED else 8
+    soft.inputs["Radius"].default_value = 0.0007 if ETCHED else 0.0015
     normal = nodes.new("ShaderNodeNewGeometry").outputs["Normal"]
     dot = nodes.new("ShaderNodeVectorMath")
     dot.operation = "DOT_PRODUCT"
@@ -441,7 +482,12 @@ def surface(name, color, roughness, metallic, wear=0.0, wear_color=(0.5, 0.5, 0.
     hair = math_node("MULTIPLY", math_node("MAXIMUM", math_node("SUBTRACT", hair.outputs[0], 0.66), 0.0), 6.0)
     hair = math_node("MULTIPLY", hair, math_node("MAXIMUM", math_node("MULTIPLY_ADD", large.outputs[0], 3.0, -1.35), 0.0))
     worn = math_node("MINIMUM", math_node("ADD", worn, math_node("MULTIPLY", hair, wear * 0.55)), 1.0)
+    if etched:
+        worn = math_node("MINIMUM", math_node("ADD", worn, math_node("MULTIPLY", etched[2], min(1.0, wear * 0.8))), 1.0)
     final = blend(base, tuple(wear_color), worn)
+    if etched:
+        # Letters filled with paint that has rubbed off here and there
+        final = blend(final, (0.62, 0.62, 0.58), math_node("MULTIPLY", etched[1], math_node("MINIMUM", math_node("MAXIMUM", math_node("MULTIPLY_ADD", scratch.outputs[0], 4.0, -1.1), 0.0), 1.0)))
 
     occlusion = nodes.new("ShaderNodeAmbientOcclusion")
     occlusion.samples = 12
@@ -451,8 +497,11 @@ def surface(name, color, roughness, metallic, wear=0.0, wear_color=(0.5, 0.5, 0.
     corner.samples = 12
     corner.inputs["Distance"].default_value = 0.006
     dirt = math_node("MULTIPLY", math_node("SUBTRACT", 1.0, corner.outputs["AO"]), math_node("MULTIPLY_ADD", large.outputs[0], 1.5, 0.05))
+    if etched:
+        # Dirt and old oil stay in what is cut in.
+        dirt = math_node("ADD", dirt, math_node("MULTIPLY", math_node("MULTIPLY", sunk, 0.8), math_node("SUBTRACT", 1.0, etched[1])))
     dirt = math_node("MINIMUM", math_node("MAXIMUM", dirt, 0.0), 0.7)
-    final = blend(final, tuple(0.35 * v + 0.022 * w for v, w in zip(color, (1.0, 0.85, 0.65))), dirt)
+    final = blend(final, tuple(0.35 * v + (0.009 * w if etched else 0.022 * w) for v, w in zip(color, (1.0, 0.92, 0.82) if etched else (1.0, 0.85, 0.65))), dirt)
     smears = node("ShaderNodeTexNoise", Scale=55.0, Detail=4.0, Roughness=0.65, Distortion=0.8)
     links.new(position, smears.inputs["Vector"])
     if touch > 0:
@@ -485,12 +534,12 @@ def surface(name, color, roughness, metallic, wear=0.0, wear_color=(0.5, 0.5, 0.
     diffuse = nodes.new("ShaderNodeBsdfDiffuse")
     bumps = nodes.new("ShaderNodeBump")
     bumps.inputs["Strength"].default_value = 1.0
-    bumps.inputs["Distance"].default_value = bump
+    bumps.inputs["Distance"].default_value = bump * 1.7 if etched and not pattern else bump
     links.new(height, bumps.inputs["Height"])
     if rounding > 0:
         # Hard edges of the model get a small radius in the normal picture.
         edges = nodes.new("ShaderNodeBevel")
-        edges.samples = 6
+        edges.samples = 16 if ETCHED else 6
         edges.inputs["Radius"].default_value = rounding
         # Thin sheets have no room for a radius. There the plain normal stays.
         side = nodes.new("ShaderNodeVectorMath")
@@ -503,7 +552,15 @@ def surface(name, color, roughness, metallic, wear=0.0, wear_color=(0.5, 0.5, 0.
         links.new(nodes.new("ShaderNodeNewGeometry").outputs["Normal"], choice.inputs[4])
         links.new(edges.outputs[0], choice.inputs[5])
         links.new(choice.outputs[1], bumps.inputs["Normal"])
-    links.new(bumps.outputs[0], diffuse.inputs["Normal"])
+    relief = bumps
+    if etched:
+        relief = nodes.new("ShaderNodeBump")
+        relief.inputs["Strength"].default_value = 1.0
+        # The whole range from black to white
+        relief.inputs["Distance"].default_value = 0.0012
+        links.new(etched[0], relief.inputs["Height"])
+        links.new(bumps.outputs[0], relief.inputs["Normal"])
+    links.new(relief.outputs[0], diffuse.inputs["Normal"])
     output = nodes.new("ShaderNodeOutputMaterial")
     image = nodes.new("ShaderNodeTexImage")
     nodes.active = image
@@ -647,7 +704,7 @@ def bake(item, name, size, unfold=True):
         bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=0.003, margin_method="FRACTION")
     else:
         bpy.ops.uv.select_all(action="SELECT")
-    bpy.ops.uv.pack_islands(margin=0.004 if unfold else 0.0012, margin_method="FRACTION", rotate=True)
+    bpy.ops.uv.pack_islands(margin=(0.0016 if size > 2048 else 0.004) if unfold else 0.0012, margin_method="FRACTION", rotate=True)
     bpy.ops.object.mode_set(mode="OBJECT")
     scene = bpy.context.scene
     scene.render.bake.margin = 6

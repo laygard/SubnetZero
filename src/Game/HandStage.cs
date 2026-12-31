@@ -12,7 +12,7 @@ namespace SubnetZero.Game;
 
 /// <summary>
 /// Shows every weapon in the own hands and in the hands of a figure: at rest, aimed and while reloading. Writes pictures and the
-/// places of all hands and parts for tools/assets/check_hands.py. Start with: godot -- --hands folder [--weapons id,id] [--character n] [--person n] [--mods id]
+/// places of all hands and parts for tools/assets/check_hands.py. Start with: godot -- --hands folder [--weapons id,id] [--character n] [--person n] [--mods id] [--close]
 /// </summary>
 public sealed partial class HandStage(ModContent content, string folder, IReadOnlyCollection<string> wanted, byte character, bool pictures, IReadOnlyList<float> shares) : Node
 {
@@ -53,7 +53,9 @@ public sealed partial class HandStage(ModContent content, string folder, IReadOn
         Directory.CreateDirectory(folder);
         for (int i = 0; i < m_Eyes.Length; i++)
         {
-            var view = new SubViewport { Size = OS.GetCmdlineUserArgs().Contains("--large") ? new Vector2I(1440, 900) : new Vector2I(480, 300), OwnWorld3D = i < 2, RenderTargetUpdateMode = pictures ? SubViewport.UpdateMode.Always : SubViewport.UpdateMode.Disabled };
+            // --close: only the view of the player, as sharp as on the screen
+            bool close = OS.GetCmdlineUserArgs().Contains("--close");
+            var view = new SubViewport { Size = close ? new Vector2I(1920, 1080) : OS.GetCmdlineUserArgs().Contains("--large") ? new Vector2I(1440, 900) : new Vector2I(480, 300), Msaa3D = close ? Viewport.Msaa.Msaa4X : Viewport.Msaa.Disabled, OwnWorld3D = i < 2, RenderTargetUpdateMode = pictures && (i == 0 || !close) ? SubViewport.UpdateMode.Always : SubViewport.UpdateMode.Disabled };
             AddChild(view);
             m_Views.Add(view);
             if (i > 1)
@@ -118,6 +120,13 @@ public sealed partial class HandStage(ModContent content, string folder, IReadOn
         view.MagazineFell += (copy, _, _, _) => copy.QueueFree();
         var figure = new PlayerFigure(m_Assets);
         m_Views[1].AddChild(figure);
+        for (ulong start = Time.GetTicksMsec(); pictures && !view.IsSharp && Time.GetTicksMsec() - start < 20_000;)
+        {
+            // The large pictures are read in the background.
+            view.Update(new ViewFrame(new PlayerState { OnGround = true, ActiveSlot = 1, Primary = new WeaponSlot(number, (short)weapon.Magazine, 100) }, weapon, TickRate, 0, Vector2.Zero, false), 1f / TickRate);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        }
+
         var cosmetics = new Cosmetics(character, []);
         foreach (float share in shares)
         {
@@ -160,7 +169,7 @@ public sealed partial class HandStage(ModContent content, string folder, IReadOn
                 RenderingServer.RenderLoopEnabled = true;
                 await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                 await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-                for (int i = 0; i < m_Views.Count; i++)
+                for (int i = 0; i < (OS.GetCmdlineUserArgs().Contains("--close") ? 1 : m_Views.Count); i++)
                 {
                     m_Views[i].GetTexture().GetImage().SaveJpg($"{folder}/{weapon.Id.Replace(':', '_')}-{Moment(share)}-{i}.jpg", 0.9f);
                 }

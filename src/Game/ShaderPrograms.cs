@@ -52,6 +52,9 @@ public static class ShaderPrograms
         "metallic_texture_channel=2 roughness_texture_channel=1 normal_enabled=1 ao_enabled=1",
         "metallic_texture_channel=2 roughness_texture_channel=1 normal_enabled=1",
         "metallic_texture_channel=2 roughness_texture_channel=1",
+        // The weapon and the arms in the own view, see CloseUp.
+        "cull_mode=2 metallic_texture_channel=2 roughness_texture_channel=1 normal_enabled=1 ao_enabled=1 texture_filter=5",
+        "metallic_texture_channel=2 roughness_texture_channel=1 normal_enabled=1 ao_enabled=1 texture_filter=5",
         "transparency=2 cull_mode=2 metallic_texture_channel=2 roughness_texture_channel=1 normal_enabled=1",
         "transparency=2 cull_mode=2 normal_enabled=1",
         "transparency=2 cull_mode=2 vertex_color_use_as_albedo=1 texture_repeat=0",

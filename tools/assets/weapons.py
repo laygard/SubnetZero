@@ -13,9 +13,11 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from modeling import *  # noqa: E402,F403
 import chambers  # noqa: E402
+import weapon_details  # noqa: E402
 import weapon_split  # noqa: E402
 import weapons_fun as fun  # noqa: E402
 import weapons_more as more  # noqa: E402
+import weapon_parts  # noqa: E402
 from weapon_parts import flat  # noqa: E402
 from weapons_heavy import mg_heavy, mg_light, mg_medium  # noqa: E402
 from weapons_pistols import pistol_auto, pistol_burst, pistol_dual, pistol_revolver, pistol_silenced, pistol_standard  # noqa: E402
@@ -154,7 +156,8 @@ def close_pictures(target, name):
             continue
         picture.filepath_raw = os.path.join(target, f"{name}_close_{kind}.jpg")
         picture.file_format = "JPEG"
-        picture.save(quality=77)
+        # The relief shows every trace of a strong compression.
+        picture.save(quality=88 if kind == "normal" and picture.size[0] > 2048 else 70 if picture.size[0] > 2048 else 77)
         picture.scale(1024, 1024)
         picture.pack()
 
@@ -175,17 +178,25 @@ def main():
         if arguments and name not in arguments:
             continue
         reset()
+        # What the player holds close to the eyes gets fine details that are drawn, and the large pictures.
+        close = builder.__module__ != fun.__name__ and (builder not in WITHOUT_LEFT_HAND or builder in (knife, machete, crowbar, axe, butter_knife, throwing_knife))
+        use_etching(None)
+        weapon_parts.DRAWN.clear()
+        if close and not shapes:
+            weapon_parts.MARKS.clear()
+            etching = weapon_details.etching(name, join(list(flat(builder(surfaces())[0]))))
+            reset()
+            use_etching(etching)
+            weapon_parts.DRAWN.append(name)
         surfaces_of_this = surfaces()
         parts, muzzle, support, *left = builder(surfaces_of_this)
         item = join(list(flat(parts)), weighted=True, clean=True)
         touched(surfaces_of_this.values(), [(0, -0.01, -0.03), support or (0, 0, -9)])
         item.name = name
         if not shapes:
-            # What the player holds close to the eyes gets the large pictures.
-            close = builder not in WITHOUT_LEFT_HAND or builder in (knife, machete, crowbar, axe, butter_knife, throwing_knife, charge)
             # The surfaces take several samples of their own, so few are enough here.
-            bpy.context.scene.cycles.samples = 6
-            bake(item, name, 2048 if close else 512)
+            bpy.context.scene.cycles.samples = 2 if close else 6
+            bake(item, name, 4096 if close else 2048 if builder is charge or builder not in WITHOUT_LEFT_HAND else 512)
         anchor("muzzle", muzzle, item)
         if builder not in WITHOUT_LEFT_HAND:
             anchor("support_hand", support, item)

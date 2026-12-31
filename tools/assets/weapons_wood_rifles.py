@@ -16,8 +16,10 @@ import bpy  # noqa: E402
 import bmesh  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 
+import weapon_details  # noqa: E402
+import weapon_parts  # noqa: E402
 import weapon_split  # noqa: E402
-from modeling import anchor, bake, export, join, keep, plate, preview, reset, show, surface, touched, triangles  # noqa: E402
+from modeling import anchor, bake, export, join, keep, plate, preview, reset, show, surface, touched, triangles, use_etching  # noqa: E402
 from weapon_parts import *  # noqa: E402,F403
 from weapons import close_pictures, surfaces  # noqa: E402
 
@@ -189,6 +191,17 @@ def main():
     path, folder, *names = arguments
     for name in names or BUILDERS:
         reset()
+        use_etching(None)
+        weapon_parts.DRAWN.clear()
+        if "--shapes" not in arguments_:
+            # First version only for the size and the places of the letters, see weapon_details.py
+            weapon_parts.MARKS.clear()
+            m = finishes(name != "rifle_heavy")
+            parts = source(os.path.abspath(path), m)
+            etching = weapon_details.etching(name, join([*parts.values(), *flat(BUILDERS[name](parts, m)[0])]))
+            reset()
+            use_etching(etching)
+            weapon_parts.DRAWN.append(name)
         m = finishes(name != "rifle_heavy")
         parts = source(os.path.abspath(path), m)
         extra, muzzle = BUILDERS[name](parts, m)
@@ -202,8 +215,8 @@ def main():
         support = (0, 0.300, 0.0095)
         touched(m.values(), [(0, -0.01, -0.03), support])
         item.name = name
-        bpy.context.scene.cycles.samples = 3 if fast else 6
-        bake(item, name, 1024 if fast else 2048)
+        bpy.context.scene.cycles.samples = 2
+        bake(item, name, 1024 if fast else 4096)
         anchor("muzzle", muzzle, item)
         anchor("support_hand", support, item)
         close_pictures(os.path.abspath(folder), name)
