@@ -68,6 +68,7 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
         {
             var decor = new DecorView();
             m_View.AddChild(decor);
+            m_World.Loose = decor;
             foreach (LoadStep _ in decor.Build(new DecorField(map, content.Decor), m_Assets, null))
             {
             }
@@ -553,6 +554,24 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
 
     private async Task Draw(string name)
     {
+        if (m_World.WantsRays)
+        {
+            // Rays need the map, and many pictures until there is no noise left.
+            while (!m_World.KnowsRayMap)
+            {
+                await Frames(1);
+            }
+
+            RenderingServer.RenderLoopEnabled = true;
+            m_View.RenderTargetUpdateMode = SubViewport.UpdateMode.Always;
+            while (!m_World.ShowsRays)
+            {
+                await Frames(1);
+            }
+
+            await Drawn(int.Parse(Value("--ray-pictures") ?? "24", System.Globalization.CultureInfo.InvariantCulture));
+        }
+
         // Time stands still, otherwise the picture would be one of a later moment.
         GetTree().Paused = true;
         m_View.RenderTargetUpdateMode = SubViewport.UpdateMode.Always;

@@ -17,6 +17,8 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Schäden an Fahrzeugen | Dellen entstehen im Shader aus der Liste der Treffer. Nur beschädigte Fahrzeuge bekommen ihn. Um Räder und Kennzeichen herum bleibt das Blech gerade | Alle sehen dieselben Dellen, und heile Fahrzeuge kosten nichts. |
 | Prop Hunt | Alles bleibt fest, auch Reifen. Es gilt `stillDecor` | Bewegung würde verraten, wer echt ist. |
 | Licht | Diese Sachen halten auf hoher Grafik kein gestreutes Licht mehr ab | Fest eingerechnet, wäre an ihrem alten Platz ein dunkler Fleck. |
+| Raytracing | Eigener Schalter, ab Werk auf jeder Stufe aus. Es ersetzt indirektes Licht, nahes Licht und Schatten in Ecken, die Spiegelungen lassen sich einzeln abschalten. Nur draußen am Tag | Godot bringt nur die Grundlage für Strahlen mit, das Licht rechnen wir selbst. Was es an Bildrate kostet, muss erst auf einer echten Grafikkarte gemessen werden. |
+| Raytracing | Auch die dunkelste Ecke behält ein Zehntel des normalen Schattenlichts | Niemand soll sich mit Raytracing schlechter sehen lassen als ohne. |
 
 ## Phase 20: Version 0.18.0
 

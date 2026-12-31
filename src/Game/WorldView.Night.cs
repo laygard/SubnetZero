@@ -73,7 +73,7 @@ public sealed partial class WorldView
     /// <summary>Bounced light replaces the even light of the shade and would leave rooms black at night, but only for those with high quality.</summary>
     private void SetBouncedLight()
     {
-        bool bounced = m_Graphics[GraphicsParts.BouncedLight] > 0 && !m_IsNight && m_GameMap?.Light.Indoors != true;
+        bool bounced = m_Graphics[GraphicsParts.BouncedLight] > 0 && m_RayShares.Z <= 0 && !m_IsNight && m_GameMap?.Light.Indoors != true;
         m_Environment!.SdfgiEnabled = bounced;
         MapLight light = LightOfNow;
         GlassMaterials.SetReflection(bounced, Color.FromHtml(light.HazeColor), Color.FromHtml(light.ZenithColor), light.Clouds);

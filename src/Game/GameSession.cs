@@ -206,6 +206,7 @@ public sealed partial class GameSession : Node3D
     {
         AddChild(m_World);
         AddChild(m_Decor);
+        m_World.Loose = m_Decor;
         AddChild(m_Shards);
         m_Decor.Ruined += piece => PlayAt(DecorView.SoundOf(piece.Type), piece.Center, DecorView.DistanceOf(piece.Type));
         m_World.VehicleSettled += (fixture, change) => m_Decor.Settle(m_Client.Decor.PanesOf(m_Client.Map, fixture), change);

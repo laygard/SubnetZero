@@ -70,6 +70,16 @@ public static class GraphicsParts
     public static readonly GraphicsPart NearLight = new("near_light", [0, 0, 1, 2], [Off, Normal, Fine]) { IsDemanding = true };
     public static readonly GraphicsPart BouncedLight = new("bounced_light", [0, 0, 1, 2], [Off, Normal, Fine]) { IsDemanding = true };
     public static readonly GraphicsPart Reflections = new("reflections", [0, 0, 1, 2], [Off, Normal, Fine]) { IsDemanding = true };
+
+    /// <summary>
+    /// Real rays on the graphics card instead of <see cref="BouncedLight"/>, <see cref="NearLight"/> and <see cref="Corners"/>. The finer
+    /// level follows the light over one more wall. Off at every quality until it has been measured.
+    /// </summary>
+    public static readonly GraphicsPart Rays = new("rays", [0, 0, 0, 0], [Off, Normal, Fine]) { IsFree = true, IsDemanding = true };
+
+    /// <summary>Mirrors of the same rays instead of <see cref="Reflections"/>. They also show what is not in the picture.</summary>
+    public static readonly GraphicsPart RayMirrors = new("ray_mirrors", [1, 1, 1, 1], [Off, "common.on"]) { IsFree = true, IsDemanding = true };
+
     public static readonly GraphicsPart Haze = new("haze", [0, 0, 1, 2], [Off, Normal, Fine]) { IsDemanding = true };
     public static readonly GraphicsPart Glow = new("glow", [0, 1, 1, 1], [Off, "common.on"]);
 
@@ -110,7 +120,7 @@ public static class GraphicsParts
     public static IReadOnlyList<GraphicsGroup> Groups { get; } =
     [
         new("graphics.group_resolution", [Upscaling, Scale, Sharpness, Wires, Edges]),
-        new("graphics.group_light", [Shadows, ShadowReach, ContactShadows, SoftLamps, Corners, NearLight, BouncedLight, Reflections, Haze, Glow]),
+        new("graphics.group_light", [Shadows, ShadowReach, ContactShadows, SoftLamps, Corners, NearLight, BouncedLight, Reflections, Rays, RayMirrors, Haze, Glow]),
         new("graphics.group_blur", [AimBlur, MotionBlur]),
         new("graphics.group_details", [Textures, Filter, Surfaces, Aging, Figures, Grass, Wind, Rain, Lightning, Shapes, Film, Mood]),
     ];

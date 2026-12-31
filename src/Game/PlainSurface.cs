@@ -1,0 +1,101 @@
+using System.Collections.Generic;
+using System.Text;
+using Godot;
+
+namespace SubnetZero.Game;
+
+/// <summary>
+/// The usual material of the engine, once more as a program of our own. The engine writes its programs itself and lets nobody change them,
+/// so the light of rays (see <see cref="RayLight"/>) could not get in there. All names are those of the engine. The material stays as
+/// it is and still sends its colors and pictures, only the graphics card calculates with this program.
+/// </summary>
+public static class PlainSurface
+{
+    private static readonly HashSet<ulong> m_Known = [];
+
+    /// <summary>Does nothing if it is not one of the materials that the models have.</summary>
+    public static void Adopt(BaseMaterial3D material)
+    {
+        if (m_Known.Add(material.GetInstanceId()) && CodeFor(material) is string code)
+        {
+            RenderingServer.MaterialSetShader(material.GetRid(), ShaderPrograms.GetLate(code).GetRid());
+        }
+    }
+
+    /// <summary>Null for everything that is rare enough to go without.</summary>
+    private static string? CodeFor(BaseMaterial3D material)
+    {
+        bool isCut = material.Transparency == BaseMaterial3D.TransparencyEnum.AlphaScissor, isSolid = material.Transparency == BaseMaterial3D.TransparencyEnum.Disabled;
+        if (material is OrmMaterial3D || (!isCut && !isSolid) || material.ShadingMode != BaseMaterial3D.ShadingModeEnum.PerPixel || material.BlendMode != BaseMaterial3D.BlendModeEnum.Mix
+            || material.BillboardMode != BaseMaterial3D.BillboardModeEnum.Disabled || material.DetailEnabled || material.HeightmapEnabled || material.RimEnabled || material.ClearcoatEnabled || material.AnisotropyEnabled
+            || material.SubsurfScatterEnabled || material.BacklightEnabled || material.RefractionEnabled || material.Grow || material.ProximityFadeEnabled || material.NoDepthTest || material.AOOnUV2 || material.EmissionOnUV2
+            || material.DistanceFadeMode != BaseMaterial3D.DistanceFadeModeEnum.Disabled || material.AlphaAntialiasingMode != BaseMaterial3D.AlphaAntiAliasing.Off || material.DisableReceiveShadows || material.UseZClipScale || material.UseFovOverride
+            || (material.Uv1Triplanar && !material.Uv1WorldTriplanar) || material.DiffuseMode is not (BaseMaterial3D.DiffuseModeEnum.Burley or BaseMaterial3D.DiffuseModeEnum.Lambert) || material.SpecularMode == BaseMaterial3D.SpecularModeEnum.Toon)
+        {
+            return null;
+        }
+
+        string filter = material.TextureFilter switch
+        {
+            BaseMaterial3D.TextureFilterEnum.Nearest => "filter_nearest",
+            BaseMaterial3D.TextureFilterEnum.Linear => "filter_linear",
+            BaseMaterial3D.TextureFilterEnum.NearestWithMipmaps => "filter_nearest_mipmap",
+            BaseMaterial3D.TextureFilterEnum.NearestWithMipmapsAnisotropic => "filter_nearest_mipmap_anisotropic",
+            BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic => "filter_linear_mipmap_anisotropic",
+            _ => "filter_linear_mipmap",
+        } + (material.TextureRepeat ? ", repeat_enable" : ", repeat_disable");
+        char rough = material.RoughnessTextureChannel switch { BaseMaterial3D.TextureChannel.Red => 'r', BaseMaterial3D.TextureChannel.Green => 'g', BaseMaterial3D.TextureChannel.Blue => 'b', _ => 'a' };
+        bool isOutside = material.Uv1Triplanar;
+        string Read(string picture) => isOutside ? $"from_outside({picture})" : $"texture({picture}, UV)";
+        var code = new StringBuilder();
+        code.Append("shader_type spatial;\nrender_mode blend_mix");
+        code.Append(material.DepthDrawMode switch { BaseMaterial3D.DepthDrawModeEnum.Always => ", depth_draw_always", BaseMaterial3D.DepthDrawModeEnum.Disabled => ", depth_draw_never", _ => ", depth_draw_opaque" });
+        code.Append(material.CullMode switch { BaseMaterial3D.CullModeEnum.Front => ", cull_front", BaseMaterial3D.CullModeEnum.Disabled => ", cull_disabled", _ => ", cull_back" });
+        code.Append(material.DiffuseMode == BaseMaterial3D.DiffuseModeEnum.Lambert ? ", diffuse_lambert" : ", diffuse_burley");
+        code.Append(material.SpecularMode == BaseMaterial3D.SpecularModeEnum.Disabled ? ", specular_disabled;\n" : ", specular_schlick_ggx;\n");
+        code.Append($"""
+            uniform vec4 albedo : source_color;
+            uniform sampler2D texture_albedo : source_color, {filter};
+            uniform float roughness;
+            uniform sampler2D texture_roughness : hint_roughness_{rough}, {filter};
+            uniform sampler2D texture_metallic : hint_default_white, {filter};
+            uniform vec4 metallic_texture_channel;
+            uniform float specular;
+            uniform float metallic;
+            uniform vec3 uv1_scale;
+            uniform vec3 uv1_offset;
+
+            """);
+        code.Append(isCut ? "uniform float alpha_scissor_threshold;\n" : "");
+        code.Append(material.NormalEnabled ? $"uniform sampler2D texture_normal : hint_roughness_normal, {filter};\nuniform float normal_scale;\n" : "");
+        code.Append(material.AOEnabled ? $"uniform sampler2D texture_ambient_occlusion : hint_default_white, {filter};\nuniform vec4 ao_texture_channel;\nuniform float ao_light_affect;\n" : "");
+        code.Append(material.EmissionEnabled ? $"uniform sampler2D texture_emission : source_color, hint_default_black, {filter};\nuniform vec4 emission : source_color;\nuniform float emission_energy;\n" : "");
+        code.Append(isOutside ? """
+            uniform float uv1_blend_sharpness;
+            varying vec3 weight;
+            varying vec3 place;
+            vec4 from_outside(sampler2D picture) {
+                return texture(picture, place.xy) * weight.z + texture(picture, place.xz) * weight.y + texture(picture, place.zy * vec2(-1.0, 1.0)) * weight.x;
+            }
+
+            """ : "");
+        code.Append("void vertex() {\n");
+        code.Append(material.VertexColorIsSrgb ? "    if (!OUTPUT_IS_SRGB) {\n        COLOR.rgb = mix(pow((COLOR.rgb + vec3(0.055)) / 1.055, vec3(2.4)), COLOR.rgb / 12.92, lessThan(COLOR.rgb, vec3(0.04045)));\n    }\n" : "");
+        code.Append(isOutside ? """
+                vec3 facing = MODEL_NORMAL_MATRIX * NORMAL;
+                TANGENT = inverse(MODEL_NORMAL_MATRIX) * normalize(vec3(0.0, 0.0, -1.0) * abs(facing.x) + vec3(1.0, 0.0, 0.0) * (abs(facing.y) + abs(facing.z)));
+                BINORMAL = inverse(MODEL_NORMAL_MATRIX) * normalize(vec3(0.0, 1.0, 0.0) * (abs(facing.x) + abs(facing.z)) + vec3(0.0, 0.0, -1.0) * abs(facing.y));
+                weight = pow(abs(facing), vec3(uv1_blend_sharpness));
+                weight /= dot(weight, vec3(1.0));
+                place = ((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz * uv1_scale + uv1_offset) * vec3(1.0, -1.0, 1.0);
+
+            """ : "    UV = UV * uv1_scale.xy + uv1_offset.xy;\n");
+        code.Append($"}}\nvoid fragment() {{\n    vec4 paint = {Read("texture_albedo")}{(material.VertexColorUseAsAlbedo ? " * COLOR" : "")};\n    ALBEDO = albedo.rgb * paint.rgb;\n");
+        code.Append($"    METALLIC = dot({Read("texture_metallic")}, metallic_texture_channel) * metallic;\n    SPECULAR = specular;\n    ROUGHNESS = {Read("texture_roughness")}.{rough} * roughness;\n");
+        code.Append(material.NormalEnabled ? $"    NORMAL_MAP = {Read("texture_normal")}.rgb;\n    NORMAL_MAP_DEPTH = normal_scale;\n" : "");
+        code.Append(material.EmissionEnabled ? $"    EMISSION = (emission.rgb {(material.EmissionOperator == BaseMaterial3D.EmissionOperatorEnum.Add ? '+' : '*')} {Read("texture_emission")}.rgb) * emission_energy;\n" : "");
+        code.Append(isCut ? "    ALPHA *= albedo.a * paint.a;\n    ALPHA_SCISSOR_THRESHOLD = alpha_scissor_threshold;\n" : "");
+        code.Append(material.AOEnabled ? $"    AO = dot({Read("texture_ambient_occlusion")}, ao_texture_channel);\n    AO_LIGHT_AFFECT = ao_light_affect;\n" : "");
+        return code.Append("}\n").ToString();
+    }
+}
