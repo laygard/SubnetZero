@@ -1,0 +1,10 @@
+{
+  "id": "base:enamel",
+  "surface": "metal",
+  "albedo": "assets/textures/enamel_albedo.jpg",
+  "normal": "assets/textures/enamel_normal.jpg",
+  "orm": "assets/textures/enamel_orm.jpg",
+  "stain": 0.8,
+  "grain": 0,
+  "meters": 2.2
+}

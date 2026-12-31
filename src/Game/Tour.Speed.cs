@@ -142,7 +142,15 @@ internal sealed partial class Tour
         }
 
         // As many players have it
-        choices.Add(("ultra-fsr2-67", new GraphicsChoice(3).With(GraphicsParts.Upscaling, 2).With(GraphicsParts.Scale, 2)));
+        GraphicsChoice usual = new GraphicsChoice(3).With(GraphicsParts.Upscaling, 2).With(GraphicsParts.Scale, 2);
+        choices.Add(("ultra-fsr2-67", usual));
+        // The blur only costs something while it is seen, or with "--lens-always".
+        foreach (GraphicsPart part in (GraphicsPart[])[GraphicsParts.SoftLamps, GraphicsParts.AimBlur, GraphicsParts.MotionBlur])
+        {
+            choices.AddRange(Enumerable.Range(0, part.Presets[3]).Select(level => ($"ultra-fsr2-67-{part.Id}-{level}", usual.With(part, level))));
+        }
+
+        choices.Add(("ultra-fsr2-67-before", usual.With(GraphicsParts.SoftLamps, 0).With(GraphicsParts.AimBlur, 0).With(GraphicsParts.MotionBlur, 0)));
 
         // What the wires of fences need below FSR 2
         choices.AddRange(((int[])[1, 2]).Select(wires => ($"high-fsr2-100-wires-{wires}", new GraphicsChoice(2).With(GraphicsParts.Wires, wires))));

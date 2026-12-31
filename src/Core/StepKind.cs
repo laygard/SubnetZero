@@ -14,6 +14,7 @@ public enum StepKind : byte
     Mud,
     Leaves,
     Sand,
+    Snow,
     Grass,
     Wood,
     Metal,

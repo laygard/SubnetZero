@@ -1,0 +1,10 @@
+{
+  "id": "base:picnic_table",
+  "nameKey": "prop.picnic_table",
+  "model": "assets/props/picnic_table.glb",
+  "size": [1.8, 0.74, 2.4],
+  "health": 130,
+  "material": "wood",
+  "floats": 0.6,
+  "kilos": 48
+}

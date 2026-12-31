@@ -1,7 +1,8 @@
 """Places the loose decoration on the maps of the base game and writes it into their files.
 
 Usage: python decor.py <folder mods/base> [map ...]
-Without names it does all maps.
+       python decor.py <folder mods/base> --more [map ...]
+Without names it does all maps. "--more" only adds the larger things of MORE to what is there, after furnish.py.
 Scenes such as a desk or a storage corner are described once and set up at a wall. Every piece is checked: it has to
 stand on something and must not touch walls, other pieces, starting points or the middle of a target area.
 The result is the same every time.
@@ -24,9 +25,11 @@ LIMIT = 214  # pieces on one map
 VEHICLES = {
     "power_plant": [("van", (21.5, 0, 17.3), 90), ("compact", (-16.1, 0, -12.5), 180), ("pickup", (16.1, 0, -14.0), 0), ("compact", (-6.1, 0, 0.4), 0, "#6e1a12"),
                     ("truck", (22.4, 0, 1.6), 90), ("forklift", (-8.25, 0, -14.1), 0), ("wreck", (-33.4, 0, 13.2), 0)],
+    "skigebiet": [("van", (38.4, 0, 24.6), 0, "#8c2f28"), ("compact", (38.4, 0, 30.6), 180, "#47586a"), ("pickup", (-38.4, 0, 31.0), 0), ("compact", (11.4, 0, 31.8), 0, "#aba590")],
     "fischerdorf": [("pickup", (-30.9, 0, 9.2), 0, "#a08a55"), ("compact", (-30.9, 0, 14.0), 180, "#b9b39c"), ("van", (-3.4, 0, 7.25), -90, "#7f9aa6"), ("moped", (11.4, 1.6, 0.58), 90)],
     "wadi": [("wreck", (-33.0, 0, -23.6), 90), ("moped", (-6.6, 0, 5.08), -90, "#1f4a60")],
     "karawanserei": [("tractor", (-26.9, 0, -28.3), -90), ("lorry", (37.4, 0, -17), 180)],
+    "flugzeughalle": [("forklift", (17.6, 0, -18.4), 90), ("pickup", (28.0, 0, 11.4), 0, "#c9b458"), ("forklift", (-26.6, 0, -15.6), 0)],
     "freight_yard": [("truck", (-9.3, 0, -26.4), 0), ("van", (22.2, 0, -30.6), 90, "#7f9aa6"), ("pickup", (-33.4, 0, -30.2), 90), ("compact", (-33.4, 0, 30.6), 90, "#6e1a12"), ("forklift", (-15.6, 0, 5.8), 0)],
 }
 
@@ -168,6 +171,15 @@ CONES = group(("cone", 0, 0.35, 0, 0), ("cone", 0.7, 0.4, 0, 30))
 SMALL = [group(("mug", 0, 0, 0, 0), ("bottle", 0.22, 0.03, 0, 0)), group(("jar_small", 0, 0, 0, 0)), group(("bottle", 0, 0, 0, 0), ("bottle", 0.12, 0.05, 0, 0))]
 RUBBISH = group(("trash_bin", 0, 0.38, 0, 0), ("carton", 0.65, 0.3, 0, -15), ("bottle", 0.45, 0.72, 0, 0))
 
+WINTER = [group(("sled", 0, 0.62, 0, 8)), group(("sled", -0.3, 0.62, 0, -6), ("cement_bag", 0.45, 0.34, 0, 0)), group(("barrel", -0.35, 0.36, 0, 0), ("pail_wood", 0.3, 0.3, 0, 20), ("spade", 0.7, 0.2, 0, 0)), group(("crate_small", -0.3, 0.32, 0, 0), ("lantern_wood", -0.3, 0.32, 0.45, 20), ("cement_bag", 0.35, 0.34, 0, 0)),
+          group(("milk_can", -0.3, 0.3, 0, 0), ("milk_can", 0.1, 0.28, 0, 40), ("basket", 0.7, 0.34, 0, 0)), group(("cement_bag", -0.35, 0.34, 0, 0), ("cement_bag", 0.25, 0.36, 0, 40), ("spade", 0.75, 0.2, 0, 0))]
+SKI_CAFE = group(("table_small", 0, 0.8, 0, 0), ("chair_painted", -0.75, 0.75, 0, -85), ("chair_painted", 0.75, 0.8, 0, 95), ("mug", 0.1, 0.75, 0.55, 0), ("mug", -0.12, 0.85, 0.55, 30))
+PICNIC = group(("picnic_table", 0, 1.35, 0, 0), ("mug", 0.2, 1.1, 0.74, 20), ("mug", -0.25, 1.7, 0.74, 80), ("bottle", 0.05, 1.5, 0.74, 0))
+
+AIRCRAFT = [group(("tool_chest", -0.3, 0.3, 0, 0), ("toolbox", -0.3, 0.3, 0.652, 10), ("oil_can", 0.35, 0.25, 0, 60)), group(("cable_drum", 0, 0.6, 0, 0), ("canister", 0.85, 0.3, 0, 15)), group(("generator", 0, 0.45, 0, 0), ("canister", 0.75, 0.3, 0, 20)),
+            group(("crate_army", 0, 0.4, 0, 0), ("crate_army", 0.05, 0.4, 0.3, 7), ("carton", 0.8, 0.36, 0, 14)), group(("hand_truck", 0, 0.45, 0, 0), ("carton", 0.75, 0.4, 0, -10)), group(("ladder", 0, 0.5, 0, 0), ("bucket", 0.8, 0.3, 0, 0)),
+            group(("tool_cart", 0, 0.5, 0, 0), ("mug", 0.2, 0.45, 0.82, 30))]
+
 # For every map: (x0, z0, x1, z1, lowest, highest) and the groups that fit there. The first area that holds a place counts.
 AREAS = {
     "switch": [
@@ -204,6 +216,15 @@ AREAS = {
         ((-26, -2, -19, 13, 1, 2), [MARKET, POTS, STORE]), ((14, -21, 34, 2, 1, 6), [POTS, TAVERN, JARS, POTS_CHAIR]), ((-36, -32, -10, -4, 3, 7), [POTS, POTS_CHAIR, TAVERN, JARS]),
         ((-36, 21, 36, 32, -1, 0.1), [barrels, POTS, TAVERN, STORE, MARKET]), ((-36, -32, 36, 32, -1, 7), [POTS, TAVERN, POTS_CHAIR, JARS, STORE]),
     ],
+    "skigebiet": [
+        ((-26, -12, -6, 10, 1, 6), [STORE]), ((-2, -8, 8, 6, 1, 3), [TOOLS]), ((13, -22.4, 34.4, 10, 1, 3), [group(("bucket", 0, 0.3, 0, 0))]),
+        ((-40, -34, 40, -22, 4, 5.5), [PICNIC, *WINTER, SKI_CAFE, PICNIC, STACK, RUBBISH, gas]), ((-40, -22, 40, 10, 1, 3), [*WINTER, storage, RUBBISH, TOOLS, barrels, STACK]),
+        ((-40, 10, 40, 34, -1, 0.2), [PICNIC, SKI_CAFE, *WINTER, RUBBISH, storage, STACK]), ((-40, -34, 40, 34, -1, 6), SMALL),
+    ],
+    "flugzeughalle": [
+        ((-30, -22, -21, 22, -1, 0.1), [lockers(3), STACK, barrels, storage, AIRCRAFT[3], EMPTY, AIRCRAFT[4], gas]), ((21, -22, 30, 22, -1, 0.1), [storage, lockers(3), AIRCRAFT[1], STACK, AIRCRAFT[4], EMPTY, barrels]),
+        ((-20.6, -22, 20.6, 22, -1, 0.1), [*AIRCRAFT, TOOLS, storage, CONES, gas, STACK]),
+    ],
     "freight_yard": [
         ((12.4, -20, 18.6, 0.6, -1, 0.1), [desk_at_wall, lockers(3), group(("water_cooler", 0, 0.25, 0, 0), ("waste_bin", 0.5, 0.25, 0, 0)), desk_at_wall, STACK]), ((-6, -3, 2, 5, 2, 3), [group(("stool", 0, 0.4, 0, 0), ("mug", 0, 0.4, 0.6, 0)), STACK]),
         ((-38, 3.4, -17, 20.6, -1, 0.1), [STACK, EMPTY, group(("trolley", 0, 0.5, 0, 0)), STACK, RUBBISH]), ((-38, -22, -15, -1.4, -1, 3), [storage, EMPTY, STACK, group(("trolley", 0, 0.5, 0, 0), ("carton", 0.8, 0.3, 0, 10)), barrels]),
@@ -214,6 +235,28 @@ AREAS = {
         ((6.4, 9.9, 14.6, 15.1, -1, 0.1), [SHED, FLOATS]), ((-17, 9, -7, 15, -1, 0.1), [CATCH]), ((-32, 6, 32, 9, -1, 0.1), [HARBOUR, CATCH, POTS, NETS]), ((-32, 9, 32, 17, -1, 0.1), [NETS, FLOATS, HARBOUR, CATCH]),
         ((-17, 1, -8, 6, 1.4, 1.8), [TAVERN]), ((-32, -6, 32, 6, 2, 2.9), SMALL), ((-32, -6, 32, 6, 1.4, 1.8), [POTS, POTS_CHAIR, POTS, MARKET]), ((-13, -25, -5, -17.8, 3, 3.4), [KIOSK, STORE]), ((-32, -26, 32, -6, 3, 3.4), [POTS, TAVERN, POTS_CHAIR, JARS, MARKET]),
     ],
+}
+
+PICNIC = group(("picnic_table", 0, 1.5, 0, 0), ("football", 1.4, 0.8, 0, 0))
+GARDEN = group(("planter_wood", 0, 0.42, 0, 0), ("watering_can", 0.75, 0.35, 0, 40), ("compost", -0.85, 0.28, 0, 6))
+PLANTER = group(("planter_wood", 0, 0.42, 0, 0), ("watering_can", -0.7, 0.35, 0, -60))
+MENU = group(("chalkboard", 0, 0.5, 0, 0))
+SEATS = group(("chair_plastic", -0.4, 0.45, 0, 12), ("chair_plastic", 0.42, 0.5, 0, -14))
+POWER = group(("generator", 0, 0.42, 0, 0))
+LUGGAGE = group(("suitcase", -0.1, 0.25, 0, 0), ("suitcase", 0.68, 0.28, 0, 14))
+KICK = group(("football", 0, 0.5, 0, 40))
+COMPOST = group(("compost", -0.38, 0.3, 0, 0), ("compost", 0.4, 0.32, 0, -8))
+MORE_KINDS = {"picnic_table", "planter_wood", "watering_can", "compost", "chalkboard", "chair_plastic", "generator", "suitcase", "football"}
+# Larger things, set up last where there is still much room: (group, how many, area as above)
+EVERYWHERE = (-60, -60, 60, 60, -3, 9)
+MORE = {
+    "borgo": [(GARDEN, 2, EVERYWHERE), (PLANTER, 3, EVERYWHERE), (MENU, 3, EVERYWHERE), (LUGGAGE, 1, EVERYWHERE), (KICK, 2, EVERYWHERE)],
+    "fischerdorf": [(GARDEN, 1, EVERYWHERE), (PLANTER, 2, EVERYWHERE), (MENU, 2, EVERYWHERE), (SEATS, 2, EVERYWHERE), (KICK, 2, EVERYWHERE)],
+    "freibad": [(PICNIC, 3, (-20, 10, 20, 29, -1, 1)), (SEATS, 4, EVERYWHERE), (MENU, 1, (3, 6, 20, 17, -1, 0.1)), (KICK, 3, EVERYWHERE), (GARDEN, 1, EVERYWHERE)],
+    "karawanserei": [(SEATS, 3, EVERYWHERE), (POWER, 2, EVERYWHERE), (LUGGAGE, 2, EVERYWHERE), (KICK, 2, EVERYWHERE)],
+    "wadi": [(SEATS, 3, EVERYWHERE), (POWER, 2, EVERYWHERE), (PLANTER, 1, EVERYWHERE), (KICK, 2, EVERYWHERE)],
+    "freight_yard": [(LUGGAGE, 3, (21, -20, 35, 20, 0.5, 2)), (POWER, 3, EVERYWHERE), (PICNIC, 1, (-14, -20, 12, 26, -1, 1)), (SEATS, 2, EVERYWHERE), (COMPOST, 2, EVERYWHERE)],
+    "pegelturm": [(POWER, 3, EVERYWHERE), (SEATS, 1, (-18, -18, 18, 18, 24, 26))],
 }
 
 
@@ -380,7 +423,10 @@ def write(path, pieces):
     basins = [[(c - s / 2, c + s / 2) for c, s in zip(pool["center"], pool["size"])] for pool in old.get("pools", [])]
     wet = [thing for thing in old.get("decor", []) if any(all(low < value < high for value, (low, high) in zip(thing["position"], basin)) for basin in basins)]
     text = re.sub(r',\n  "decor": \[.*?\n  \]', "", text, flags=re.DOTALL)
-    lines = ",\n".join(f'    {{"type": "base:{kind}", "position": {json.dumps(list(position))}, "yaw": {turn}{"".join(f', "paint": "{paint}"' for paint in more)}}}' for kind, position, turn, *more in pieces + [(thing["type"].removeprefix("base:"), thing["position"], thing["yaw"]) for thing in wet])
+    pieces = pieces + [(thing["type"].removeprefix("base:"), thing["position"], thing["yaw"]) for thing in wet]
+    # furnish.py hands over what already lies in the water, too.
+    pieces = list({(piece[0], *map(float, piece[1])): piece for piece in pieces}.values())
+    lines = ",\n".join(f'    {{"type": "base:{kind}", "position": {json.dumps(list(position))}, "yaw": {turn}{"".join(f', "paint": "{paint}"' for paint in more)}}}' for kind, position, turn, *more in pieces)
     text = text.rstrip().removesuffix("}").rstrip() + ',\n  "decor": [\n' + lines + "\n  ]\n}\n"
     json.loads(text)
     with open(path, "w", encoding="utf-8", newline="\n") as file:
@@ -405,6 +451,55 @@ def outside(folder, name, kinds):
     return path, placer
 
 
+def more(folder, name, kinds):
+    """Adds the things of MORE. What it has added before goes first, everything else stays as it is."""
+    from furnish import clear_of
+    from room_furniture import ROOMS
+    path = os.path.join(folder, "maps", f"{name}.json")
+    with open(path, encoding="utf-8") as file:
+        text = file.read()
+    data = json.loads(text)
+    rooms = [room.area for room in ROOMS.get(name, [])]
+
+    def in_room(position):
+        return any(all(a - 0.01 <= p <= b + 0.01 for a, p, b in zip(low, position, high)) for low, high in rooms)
+
+    kept = [thing for thing in data["decor"] if thing["type"].removeprefix("base:") not in MORE_KINDS or in_room(thing["position"])]
+    placer = Placer(data, kinds, name)
+    placer.rng = random.Random(name + " more")
+    placer.pieces = [(thing["type"].removeprefix("base:"), tuple(thing["position"]), thing.get("yaw", 0)) for thing in kept]
+    free = [clear_of(breach) for breach in data.get("breaches", [])]
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "decor_places", f"{name}.json"), encoding="utf-8") as file:
+        places = [place for place in json.load(file)["places"] if not in_room(place["position"])]
+    placer.rng.shuffle(places)
+    for build, wanted, (x0, z0, x1, z1, lowest, highest) in MORE[name]:
+        made = []
+        # A table for picnics stands in the open, all other places are at walls.
+        open_ground = [{"position": [x, 0, z]} for x in range(x0 + 1, x1, 3) for z in range(z0 + 1, z1, 3)] if build is PICNIC else []
+        placer.rng.shuffle(open_ground)
+        for place in open_ground or places:
+            x, y, z = place["position"]
+            if len(made) == wanted:
+                break
+            if not (x0 <= x <= x1 and z0 <= z <= z1 and lowest <= y <= highest) or any(math.hypot(x - a, z - b) < 7 for a, b in made):
+                continue
+            count = len(placer.pieces)
+            placer.spot(place, [build])
+            new = placer.pieces[count:]
+            bounds = [placer.bounds(*thing) for thing in new]
+            blocked = any(all(low[i] < b[i] and high[i] > a[i] for i in range(3)) for low, high in bounds for a, b in free)
+            if not new or new[0][0] != build.__name__ or blocked:
+                del placer.pieces[count:]
+                continue
+            made.append((x, z))
+        print(f"{name}: {build.__name__} {len(made)} of {wanted}")
+    lines = [json.dumps(thing) for thing in kept] + [json.dumps({"type": f"base:{kind}", "position": list(position), "yaw": turn}) for kind, position, turn in placer.pieces[len(kept):]]
+    text = re.sub(r',\n  "decor": \[.*?\n  \]', lambda _: ',\n  "decor": [\n    ' + ",\n    ".join(lines) + "\n  ]", text, flags=re.DOTALL)
+    json.loads(text)
+    with open(path, "w", encoding="utf-8", newline="\n") as file:
+        file.write(text)
+
+
 def main():
     folder = sys.argv[1]
     kinds = {}
@@ -412,6 +507,10 @@ def main():
         with open(os.path.join(folder, "decor", name), encoding="utf-8") as file:
             kind = json.load(file)
             kinds[kind["id"]] = kind
+    if sys.argv[2:3] == ["--more"]:
+        for name in sys.argv[3:] or MORE:
+            more(folder, name, kinds)
+        return
     plans = {
         # The arena looks the same from all four sides.
         "arena": ([(build, *turned, facing + 90 * quarter) for quarter in range(4) for build, x, z, facing in ARENA_QUARTER for turned in [[(x, z), (z, -x), (-x, -z), (-z, x)][quarter]]], 0.35),

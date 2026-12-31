@@ -21,7 +21,7 @@ from map_kit import mesh
 CELL, HALF, TALL = 0.5, 0.4, 1.8
 RUN = 5.5  # meters per second
 # Rows of the pictures of far trees: first those with leaves, then those with needles
-LEAFY, CONIFERS = 2, 2
+LEAFY, CONIFERS, CYPRESS = 2, 2, 4
 OLIVE = 0.78
 
 
@@ -31,8 +31,8 @@ def forest(trees):
     for x, y, z, size, conifer, tint in trees:
         own = plants.own_numbers(x, z, 10)
         # Pines are slender and grow far above the trees with leaves.
-        size *= 1.6 if conifer else 1
-        kind = LEAFY + int(own.integers(0, CONIFERS)) if conifer else int(own.integers(0, LEAFY))
+        size *= 1.6 if conifer is True else 1
+        kind = CYPRESS if conifer == "cypress" else LEAFY + int(own.integers(0, CONIFERS)) if conifer else int(own.integers(0, LEAFY))
         # Olives have silver leaves. As bright as the others they would be as pale as the hill behind them.
         tint = tuple(round(v * (OLIVE if kind == 1 else 1)) for v in tint)
         chosen.append(tint)
@@ -66,6 +66,9 @@ class Plan:
         self.pictures, self.materials = [], {}
         # Heights of the storeys, for a radar that shows one at a time
         self.floors = None
+        self.crawlways = False
+        # Middle of every button for the red alarm
+        self.alarm_buttons = []
         # Rising water, see docs/MODS.md
         self.water = None
 
@@ -292,6 +295,10 @@ class Plan:
         parts = [f'  "id": "base:{self.name}"', f'  "nameKey": "map.{self.name}"', f'  "model": "assets/maps/{self.name}.glb"']
         if self.floors:
             parts.append(f'  "floors": {json.dumps(self.floors)}')
+        if self.crawlways:
+            parts.append('  "crawlways": true')
+        if self.alarm_buttons:
+            parts.append(f'  "alarmButtons": {json.dumps(self.alarm_buttons)}')
         if self.water:
             parts.append(f'  "water": {json.dumps(self.water)}')
         for key, rows in (("boxes", boxes), ("spawns", spawns), ("zones", zones)):
@@ -313,9 +320,15 @@ class Plan:
             breaches = re.search(r'^  "breaches": \[\n.*?^  \],?$', old, re.MULTILINE | re.DOTALL)
             scene = re.search(r'^  "scenery": \[\n.*?^  \],$', old, re.MULTILINE | re.DOTALL)
             kept = {"scenery": scene and scene.group(0), "breaches": breaches and breaches.group(0).rstrip(","), "light": light and light.group(0).rstrip(","), "looks": looks and looks.group(0).rstrip(","), "overlays": overlays and overlays.group(0), "details": details and details.group(0), "pools": pools and pools.group(0), "decor": decor and decor.group(0)}
+            # Written anew by things.py. Until then those from before are better than none.
+            woods = re.search(r'^  "forest": \{.*?^  \]\}', old, re.MULTILINE | re.DOTALL)
+            things = re.search(r'^  "things": \[\n.*?^  \],?$', old, re.MULTILINE | re.DOTALL)
+            kept |= {"forest": woods and woods.group(0), "things": things and things.group(0).rstrip(",")}
         text = self.text()
-        if plants.FOREST:
-            text = text.replace('  "boxes": [', forest(plants.FOREST) + ',\n  "boxes": [', 1)
+        if plants.FOREST or kept.get("forest"):
+            text = text.replace('  "boxes": [', (forest(plants.FOREST) if plants.FOREST else kept["forest"]) + ',\n  "boxes": [', 1)
+        if plants.FOREST and kept.get("forest"):
+            print("   the woods on the hills are gone, run wild_woods.py")
         # The one that is put in last stands first.
         if kept.get("details"):
             text = text.replace('  "boxes": [', kept["details"] + ',\n  "boxes": [', 1)
@@ -325,6 +338,8 @@ class Plan:
             text = text.replace(f'"assets/maps/{self.name}.glb",\n', f'"assets/maps/{self.name}.glb",\n{kept["looks"]},\n')
         if kept.get("light"):
             text = text.replace(f'"assets/maps/{self.name}.glb",\n', f'"assets/maps/{self.name}.glb",\n{kept["light"]},\n')
+        if kept.get("things"):
+            text = text.replace('\n  "spawns": [', f'\n{kept["things"]},\n  "spawns": [', 1)
         if kept.get("breaches"):
             text = text.replace('\n  "spawns": [', f'\n{kept["breaches"]},\n  "spawns": [', 1)
         if kept.get("scenery"):

@@ -246,7 +246,7 @@ internal static class FlagTests
     public static void BotsStealReturnAndCapture()
     {
         int captures = 0;
-        foreach ((string map, int shop) in new[] { ("base:arena", 0), ("base:wadi", 1), ("base:fischerdorf", 0), ("base:freibad", 0), ("base:switch", 0), ("base:karawanserei", 0), ("base:power_plant", 0), ("base:pegelturm", 0), ("base:borgo", 0), ("base:freight_yard", 0) })
+        foreach ((string map, int shop) in new[] { ("base:arena", 0), ("base:wadi", 1), ("base:fischerdorf", 0), ("base:freibad", 0), ("base:switch", 0), ("base:karawanserei", 0), ("base:power_plant", 0), ("base:pegelturm", 0), ("base:borgo", 0), ("base:freight_yard", 0), ("base:skigebiet", 0), ("base:flugzeughalle", 0), ("base:uboot", 0) })
         {
             (int stolen, int blue, int red) = PlayForFlags(map, shop);
             captures += blue + red;

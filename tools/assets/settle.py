@@ -21,7 +21,7 @@ LEAST, MOST = 0.004, 0.06
 # On another thing the gap grows by as much as that one was lowered, and by the ones below it.
 STACKED = 0.16
 # These have their own place in the air or in the ground.
-KEPT = ("weed", "site_fence", "lamp", "chandelier", "coat", "painting", "clock", "garlic", "wall", "fruit_bowls")
+KEPT = ("weed", "site_fence", "lamp", "chandelier", "coat", "painting", "clock", "garlic", "wall", "fittings", "fruit_bowls")
 
 
 def turned(node):
@@ -76,6 +76,8 @@ def settle(name):
     for kind in ("details", "decor"):
         for number, thing in enumerate(data.get(kind, [])):
             info = thing
+            if thing.get("model", "").endswith("_machines.glb"):
+                continue  # parts of machines sit where they belong
             if kind == "decor":
                 with open(os.path.join(BASE, "decor", thing["type"].split(":")[1] + ".json"), encoding="utf-8") as file:
                     info = json.load(file)

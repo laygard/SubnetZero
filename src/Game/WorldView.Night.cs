@@ -44,6 +44,7 @@ public sealed partial class WorldView
     {
         LightColor = new Color(0.78f, 0.87f, 1), LightSpecular = 0, LightVolumetricFogEnergy = 0, LightBakeMode = Light3D.BakeMode.Disabled, ShadowEnabled = false, Visible = false, SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly,
     };
+    private const float NightAmbient = 1.8f;
     private bool m_IsNight;
     private GraphicsChoice m_Graphics = new(1);
 
@@ -92,8 +93,7 @@ public sealed partial class WorldView
         m_Sun.RotationDegrees = new Vector3(-night.MoonHeight, night.MoonYaw ?? light.SunYaw, 0);
         m_Sun.LightColor = Color.FromHtml(night.MoonColor);
         m_Sun.LightEnergy = night.MoonEnergy * SunStrength;
-        m_Sun.LightAngularDistance = HasSoftSun ? 0 : 0.9f;
-        m_Sun.ShadowBlur = HasSoftSun ? CloudBlur : SunBlur;
+        SetSunSoftness();
         (m_ViewSun.Rotation, m_ViewSun.LightColor) = (m_Sun.Rotation, m_Sun.LightColor);
         HoleSurface.SetSun(m_Sun.Basis.Z);
         Color haze = Color.FromHtml(night.HazeColor);
@@ -102,10 +102,11 @@ public sealed partial class WorldView
         m_Environment.AmbientLightSkyContribution = 0.1f;
         m_Environment.AmbientLightColor = new Color(0.56f, 0.65f, 0.85f);
         // The colors of the maps are darker in even light than in the sun. Less contrast keeps players visible in the shade.
-        m_Environment.AmbientLightEnergy = night.Ambient * 1.8f;
+        m_Environment.AmbientLightEnergy = night.Ambient * NightAmbient;
         m_Environment.AdjustmentContrast = 1;
         m_Environment.SsaoIntensity = NightCorners;
         m_Environment.FogLightColor = haze;
+        m_Environment.FogAerialPerspective = 0;
         m_Environment.FogDensity = 0.0016f * night.Haze;
         // Only high quality has it. It must not swallow anybody in the distance.
         m_Environment.VolumetricFogDensity = 0.003f * night.Haze;
@@ -120,6 +121,9 @@ public sealed partial class WorldView
     private void SetLampShadows(int sharpness)
     {
         m_MostLampShadows = int.TryParse(AutoTest.Argument("--lamp-shadows"), CultureInfo.InvariantCulture, out int most) ? most : sharpness switch { < 2 => 0, 2 => 3, _ => 5 };
+        m_HasLampShadows = m_MostLampShadows > 0;
+        // The areas of lamps bring their own.
+        m_MostLampShadows = Mathf.Max(m_MostLampShadows, HasSoftLamps ? 3 : 0);
         m_UntilLampChoice = 0;
     }
 
@@ -142,20 +146,20 @@ public sealed partial class WorldView
             {
                 m_LampsSince[lamp] = m_Time;
             }
-
         }
 
         for (int i = 0; i < m_RoomLamps.Count; i++)
         {
             OmniLight3D lamp = m_RoomLamps[i];
             bool wanted = m_ShadowLamps.Contains(i);
-            if (!wanted && !lamp.ShadowEnabled)
+            if (!wanted && !lamp.ShadowEnabled && m_SoftShares[i] == 0)
             {
                 continue;
             }
 
             // After a jump to another place nobody looks at the old one any more.
             bool isGone = !wanted && lamp.Position.DistanceTo(eye) > LampChoice.Reach * 1.5f;
+            wanted &= !ShowSoftLamp(i, wanted, isGone, delta) && m_HasLampShadows;
             float opacity = isGone ? 0 : Mathf.MoveToward(lamp.ShadowEnabled ? lamp.ShadowOpacity : 0, wanted ? LampShadowOpacity : 0, delta * LampShadowOpacity / LampFadeSeconds);
             if (lamp.ShadowOpacity != opacity)
             {
@@ -188,13 +192,13 @@ public sealed partial class WorldView
         Position = position,
         LightColor = Color.FromHtml(color),
         LightEnergy = energy,
-        LightSpecular = 0.4f,
+        LightSpecular = LampSpecular,
         LightVolumetricFogEnergy = 0.3f,
         OmniRange = range,
         OmniAttenuation = 0.8f,
         ShadowEnabled = false,
         ShadowOpacity = 0,
-        ShadowBlur = 1.5f,
+        ShadowBlur = UsualBlur,
         ShadowCasterMask = AllLayers & ~(MovingLayer | ViewLayer),
     };
 

@@ -133,6 +133,9 @@ public sealed partial class Main : Node
         m_Opening?.Cancel().Wait();
         BackgroundWork.StopAll();
         ExitGuard.Start();
+        // Whatever C# has thrown away but not yet returned must go back before the engine closes. Otherwise both clean up at the same time, which crashed now and then.
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
     }
 
     public override void _Process(double delta)

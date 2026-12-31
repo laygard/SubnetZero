@@ -20,6 +20,9 @@ public sealed class NavGrid
     private const float JumpCost = 3;
     private const float NarrowCost = 0.6f;
     private const float TightCost = 1.5f;
+    // Share of the length that is added for crawling. Whoever likes crawling gets some of the way for free.
+    private const float CrawlCost = 1.2f;
+    private const float CrawlShare = 0.35f;
     private const int MaxCells = 400_000;
 
     private static readonly (int X, int Z)[] m_Directions = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)];
@@ -30,10 +33,14 @@ public sealed class NavGrid
     // Places without a finger's breadth between body and wall. One can stand there, but only just get in.
     private readonly List<bool> m_Tight = [];
 
+    // Places where one only fits in crouching, on maps with crawlways.
+    private readonly List<bool> m_Low = [];
+
     // Places right beside a drop that nobody climbs back from, such as a shaft. No way may cut the corner there.
     private readonly bool[] m_Edge;
     private readonly List<(int Node, float Cost)[]> m_Links = [];
     private readonly bool[] m_Reachable;
+    private readonly List<int> m_Starts = [];
 
     // Reused for every search.
     private readonly float[] m_Costs;
@@ -46,6 +53,7 @@ public sealed class NavGrid
     {
         var boxes = new BoxFinder(map);
         FindPlaces(map, boxes);
+        HasCrawlways = m_Low.Contains(true);
         m_Edge = Enumerable.Range(0, m_Nodes.Count).Select(node => IsBesideDrop(boxes, m_Nodes[node])).ToArray();
         for (int i = 0; i < m_Nodes.Count; i++)
         {
@@ -56,14 +64,132 @@ public sealed class NavGrid
         m_From = new int[m_Nodes.Count];
         m_Visited = new int[m_Nodes.Count];
         m_Reachable = FindReachable(map.Spawns);
-        Places = Enumerable.Range(0, m_Nodes.Count).Where(i => m_Reachable[i]).Select(i => m_Nodes[i]).ToList();
+        Places = Enumerable.Range(0, m_Nodes.Count).Where(IsPlace).Select(i => m_Nodes[i]).ToList();
     }
 
-    /// <summary>Everything that can be reached from a starting point.</summary>
+    /// <summary>Everything that can be reached from a starting point and where one can stand upright.</summary>
     public IReadOnlyList<Vector3> Places { get; }
 
+    public bool HasCrawlways { get; }
+
+    /// <summary>Whether somebody only fits in crouching at a point of a crawlway.</summary>
+    public bool IsLow(Vector3 position)
+    {
+        int best = -1;
+        foreach (int node in At(position))
+        {
+            best = MathF.Abs(m_Nodes[node].Y - position.Y) < MaxClimb && (best < 0 || MathF.Abs(m_Nodes[node].Y - position.Y) < MathF.Abs(m_Nodes[best].Y - position.Y)) ? node : best;
+        }
+
+        return best >= 0 && m_Low[best];
+    }
+
+    private bool IsPlace(int node) => m_Reachable[node] && !m_Low[node];
+
+    // Whether one gets from there to a starting point. Only calculated when somebody asks.
+    private bool[]? m_Returns;
+
+    /// <summary>What a change of the map has done to the ways.</summary>
+    /// <param name="before">The ways before that.</param>
+    /// <returns>How many places are still there but out of reach, and how many one can get into but not out of.</returns>
+    public (int Lost, int Traps) CompareWith(NavGrid before)
+    {
+        bool[] returns = Returns, backBefore = before.Returns;
+        int lost = 0, traps = 0;
+        for (int i = 0; i < m_Nodes.Count; i++)
+        {
+            int old = before.SamePlace(m_Nodes[i]);
+            if (!m_Reachable[i])
+            {
+                lost += old >= 0 && before.m_Reachable[old] ? 1 : 0;
+            }
+            else if (!returns[i] && (old < 0 || !before.m_Reachable[old] || backBefore[old]))
+            {
+                traps++;
+            }
+        }
+
+        return (lost, traps);
+    }
+
+    /// <summary>False for somebody who stands where no way leads back to a starting point.</summary>
+    public bool CanReturn(Vector3 position)
+    {
+        int node = SamePlace(position);
+        return node < 0 || Returns[node];
+    }
+
+    /// <summary>The closest place from which one gets everywhere.</summary>
+    public Vector3? NearestOpenPlace(Vector3 position)
+    {
+        Vector3? best = null;
+        float closest = float.MaxValue;
+        for (int i = 0; i < m_Nodes.Count; i++)
+        {
+            float distance = Vector3.DistanceSquared(m_Nodes[i], position);
+            if (distance < closest && m_Reachable[i] && Returns[i] && !m_Tight[i] && !m_Low[i])
+            {
+                (best, closest) = (m_Nodes[i], distance);
+            }
+        }
+
+        return best;
+    }
+
+    private bool[] Returns
+    {
+        get
+        {
+            if (m_Returns is not null)
+            {
+                return m_Returns;
+            }
+
+            var back = new List<int>[m_Nodes.Count];
+            for (int i = 0; i < m_Links.Count; i++)
+            {
+                foreach ((int next, _) in m_Links[i])
+                {
+                    (back[next] ??= []).Add(i);
+                }
+            }
+
+            var returns = new bool[m_Nodes.Count];
+            // Only the first one counts, so that a starting point that is walled in is noticed.
+            var open = new Stack<int>(m_Starts.Take(1));
+            m_Starts.Take(1).ToList().ForEach(start => returns[start] = true);
+            while (open.TryPop(out int node))
+            {
+                foreach (int previous in back[node] ?? [])
+                {
+                    if (!returns[previous])
+                    {
+                        returns[previous] = true;
+                        open.Push(previous);
+                    }
+                }
+            }
+
+            return m_Returns = returns;
+        }
+    }
+
+    private int SamePlace(Vector3 position)
+    {
+        foreach (int node in At(position))
+        {
+            if (MathF.Abs(m_Nodes[node].Y - position.Y) < PlayerState.StepHeight)
+            {
+                return node;
+            }
+        }
+
+        return -1;
+    }
+
     /// <summary>Way from one point to another as a list of corners, or null if there is none.</summary>
-    public List<Vector3>? FindPath(Vector3 from, Vector3 to)
+    /// <param name="crawls">Rather through the crawlways than around them.</param>
+    public List<Vector3>? FindPath(Vector3 from, Vector3 to, bool crawls = false)
     {
         int start = Nearest(from);
         int goal = Nearest(to);
@@ -87,7 +213,7 @@ public sealed class NavGrid
 
             foreach ((int next, float cost) in m_Links[node])
             {
-                float total = m_Costs[node] + cost;
+                float total = m_Costs[node] + (crawls && m_Low[next] ? cost * CrawlShare / (1 + CrawlCost) : cost);
                 if (m_Visited[next] != m_Search || total < m_Costs[next] - 0.001f)
                 {
                     m_Visited[next] = m_Search;
@@ -132,7 +258,7 @@ public sealed class NavGrid
             }
         }
 
-        return Enumerable.Range(0, m_Nodes.Count).Where(i => m_Reachable[i])
+        return Enumerable.Range(0, m_Nodes.Count).Where(IsPlace)
             .Select(i => m_Visited[i] == m_Search ? m_Costs[i] : float.PositiveInfinity).ToList();
     }
 
@@ -260,7 +386,8 @@ public sealed class NavGrid
             foreach (float height in heights)
             {
                 var place = new Vector3(x * CellSize, height, z * CellSize);
-                if (boxes.IsFree(PlayerState.BoundsAt(place + new Vector3(0, Skin, 0), PlayerState.StandingHeight)))
+                bool stands = boxes.IsFree(PlayerState.BoundsAt(place + new Vector3(0, Skin, 0), PlayerState.StandingHeight));
+                if (stands || (map.HasCrawlways && boxes.IsFree(PlayerState.BoundsAt(place + new Vector3(0, Skin, 0), PlayerState.CrouchingHeight))))
                 {
                     if (!m_Cells.TryGetValue((x, z), out List<int>? nodes))
                     {
@@ -269,9 +396,10 @@ public sealed class NavGrid
 
                     nodes.Add(m_Nodes.Count);
                     m_Nodes.Add(place);
-                    // From above the next step, so that stairs do not count as walls.
+                    m_Low.Add(!stands);
+                    // From above the next step, so that stairs do not count as walls. In a crawlway there is no room for that.
                     var margin = new Vector3(0.05f, 0, 0.05f);
-                    Aabb body = PlayerState.BoundsAt(place + new Vector3(0, PlayerState.StepHeight + 0.02f, 0), PlayerState.CrouchingHeight);
+                    Aabb body = PlayerState.BoundsAt(place + new Vector3(0, stands ? PlayerState.StepHeight + 0.02f : Skin, 0), PlayerState.CrouchingHeight);
                     m_Tight.Add(!boxes.IsFree(new Aabb(body.Min - margin, body.Max + margin)));
                 }
             }
@@ -307,7 +435,7 @@ public sealed class NavGrid
                 }
 
                 float length = CellSize * (diagonal ? 1.4142f : 1);
-                yield return (next, (length * (1 + narrow)) + (climb > MaxClimb ? JumpCost : MathF.Abs(climb)) + (m_Tight[next] || m_Edge[next] ? TightCost : 0));
+                yield return (next, (length * (1 + narrow + (m_Low[next] ? CrawlCost : 0))) + (climb > MaxClimb ? JumpCost : MathF.Abs(climb)) + (m_Tight[next] || m_Edge[next] ? TightCost : 0));
             }
         }
     }
@@ -347,6 +475,11 @@ public sealed class NavGrid
         foreach (SpawnPoint spawn in spawns)
         {
             int node = Nearest(spawn.Position);
+            if (node >= 0)
+            {
+                m_Starts.Add(node);
+            }
+
             if (node >= 0 && !reachable[node])
             {
                 reachable[node] = true;

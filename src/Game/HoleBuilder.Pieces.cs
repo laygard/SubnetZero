@@ -364,8 +364,9 @@ internal sealed partial class HoleBuilder
         }
     }
 
+    /// <summary>Null inside of another wall too, or a scrap would stick in it far above the ground.</summary>
     private float? GroundBelow(Vector3 above) =>
-        m_Map.FirstHit(new System.Numerics.Vector3(above.X, above.Y, above.Z), -System.Numerics.Vector3.UnitY, m_Breach.IsCeiling ? 8 : (above.Y - At(new Vector2(0, m_Ground), 0).Y) + 0.6f) is (float distance, _) ? above.Y - distance : null;
+        m_Map.FirstHit(new System.Numerics.Vector3(above.X, above.Y, above.Z), -System.Numerics.Vector3.UnitY, m_Breach.IsCeiling ? 8 : (above.Y - At(new Vector2(0, m_Ground), 0).Y) + 0.6f) is (float distance, _) && distance > 0.001f ? above.Y - distance : null;
 
     /// <summary>A torn bit of sheet metal with the ribs of the wall, a jagged edge and at most one straight fold. Some lie with the paint up.</summary>
     private void AddScrap(Vector3 middle, Basis turn, float size)

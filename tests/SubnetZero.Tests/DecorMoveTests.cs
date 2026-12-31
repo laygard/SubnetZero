@@ -17,11 +17,12 @@ internal static class DecorMoveTests
     [Test]
     public static void EverythingComesToRestOnTheGround()
     {
-        var random = new Random(4);
         double longest = 0;
         List<string> slow = [];
         foreach (DecorInfo type in TestMatch.BaseContent.Decor.Where(type => type.CanMove))
         {
+            // Its own numbers, so that a new thing does not change how all others are thrown.
+            var random = new Random(type.Id.Sum(letter => letter));
             for (int i = 0; i < 6; i++)
             {
                 TumbleShape shape = type.TumbleShape;
@@ -32,7 +33,8 @@ internal static class DecorMoveTests
                 longest = Math.Max(longest, i > 0 ? Stopwatch.GetElapsedTime(started).TotalMilliseconds : 0);
                 float low = path.End.Center.Y - shape.ReachOf(path.End.Turn, Vector3.UnitY);
                 Check.That(MathF.Abs(low) < 0.03f, $"{type.Id} ends {low:0.000} m above the ground after {path.Seconds:0.0} s");
-                Check.That(!path.IsLost && path.Farthest < 14, $"{type.Id} goes {path.Farthest:0.0} m far");
+                // The fastest throw is 8.5 m/s, and after 2.2 s nothing rolls freely any more.
+                Check.That(!path.IsLost && path.Farthest < 17, $"{type.Id} goes {path.Farthest:0.0} m far");
                 // Something that lies flat: its middle is not higher than on the side it could stand on.
                 Check.That(path.End.Center.Y < (MathF.Max(shape.Size.X, MathF.Max(shape.Size.Y, shape.Size.Z)) / 2) + 0.03f, $"{type.Id} stands on a corner: {path.End} after {path.Seconds} s, {path.VelocityAt(path.Seconds - 0.05f)} {path.SpinAt(path.Seconds - 0.05f)}");
                 if (path.Seconds > 5.5f)
@@ -49,7 +51,7 @@ internal static class DecorMoveTests
     [Test]
     public static void NothingFallsThroughWallsOrFloors()
     {
-        foreach (string id in new[] { "base:karawanserei", "base:borgo", "base:freibad", "base:power_plant", "base:pegelturm" })
+        foreach (string id in new[] { "base:karawanserei", "base:borgo", "base:freibad", "base:power_plant", "base:pegelturm", "base:uboot" })
         {
             ThrowAll(TestMatch.BaseContent.Maps[id]);
         }
@@ -322,7 +324,7 @@ internal static class DecorMoveTests
     [Test]
     public static void ManyThingsAtOnceDoNotHoldUpTheServer()
     {
-        foreach (string id in new[] { "base:freight_yard", "base:borgo", "base:fischerdorf", "base:pegelturm" })
+        foreach (string id in new[] { "base:freight_yard", "base:borgo", "base:fischerdorf", "base:pegelturm", "base:skigebiet", "base:flugzeughalle", "base:uboot" })
         {
             using var match = new TestMatch(TestMatch.Defaults with { MapId = id });
             match.Join("A");

@@ -1,0 +1,9 @@
+{
+  "id": "base:epoxy",
+  "albedo": "assets/textures/epoxy_albedo.jpg",
+  "normal": "assets/textures/epoxy_normal.jpg",
+  "orm": "assets/textures/epoxy_orm.jpg",
+  "scatter": true,
+  "meters": 4,
+  "stain": 0.7
+}

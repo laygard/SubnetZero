@@ -1,0 +1,10 @@
+{
+  "id": "base:deck_plate",
+  "surface": "metal",
+  "albedo": "assets/textures/deck_plate_albedo.jpg",
+  "normal": "assets/textures/deck_plate_normal.jpg",
+  "orm": "assets/textures/deck_plate_orm.jpg",
+  "stain": 0.6,
+  "grain": 0,
+  "meters": 0.9
+}

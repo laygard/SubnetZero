@@ -437,8 +437,8 @@ def fractal(x, z, size, seed, octaves=5, rough=0.5):
     return (total / weight * 1.7).reshape(np.shape(x))
 
 
-def landscape(inner, outer, height, color, sectors=150, rings=30, power=1.9):
-    """Ground from close to the map up to the horizon. height(x, z, r) in meters, color(x, z, y, slope) as on the screen."""
+def landscape(inner, outer, height, color, sectors=150, rings=30, power=1.9, steepest=None):
+    """Ground from close to the map up to the horizon. height(x, z, r) in meters, color(x, z, y, slope) as on the screen. steepest: rise per meter that rock still stands at, what is above has fallen down."""
     turn = np.linspace(0, 2 * math.pi, sectors + 1)
     share = np.linspace(0, 1, rings) ** power
     # Close to the map the ring follows its rectangle, further out it is round.
@@ -446,6 +446,15 @@ def landscape(inner, outer, height, color, sectors=150, rings=30, power=1.9):
     radius = square[None, :] * (1 - share[:, None]) + outer * share[:, None]
     x, z = np.cos(turn) * radius, np.sin(turn) * radius
     y = height(x, z, radius)
+    if steepest:
+        # The outermost ring is left as it is, nobody sees its other side.
+        out, along = np.hypot(np.diff(x, axis=0), np.diff(z, axis=0)) * steepest, np.hypot(np.diff(x, axis=1), np.diff(z, axis=1)) * steepest
+        for _ in range(60):
+            y[1:] = np.minimum(y[1:], y[:-1] + out)
+            y[:-1] = np.minimum(y[:-1], y[1:] + out)
+            y[:, 1:] = np.minimum(y[:, 1:], y[:, :-1] + along)
+            y[:, :-1] = np.minimum(y[:, :-1], y[:, 1:] + along)
+            y[:, 0] = y[:, -1] = np.minimum(y[:, 0], y[:, -1])
     points = np.stack([x, y, z], -1)
     normal = np.cross(np.gradient(points, axis=1), np.gradient(points, axis=0))
     # The seam of the ring must not show.

@@ -126,6 +126,9 @@ public sealed record GameSettings
     /// <summary>0 = as the map is, 1 = day, 2 = night, 3 = random for each match. The server decides, so that everybody sees the same.</summary>
     public int TimeOfDay { get; init; }
 
+    /// <summary>On a map with a red alarm it never ends: the usual lamps are off, only red emergency light is left, and no button stops it.</summary>
+    public bool PermanentAlarm { get; init; }
+
     /// <summary>One of <see cref="WeatherChoice"/>. The server decides, so that everybody sees and hears the same.</summary>
     public int Weather { get; init; }
 

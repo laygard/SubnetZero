@@ -173,8 +173,11 @@ internal static class BodyTests
             ("base:karawanserei", new[] { SurfaceKind.Sand, SurfaceKind.Concrete }),
             ("base:wadi", [SurfaceKind.Sand, SurfaceKind.Concrete]),
             ("base:pegelturm", [SurfaceKind.Concrete, SurfaceKind.Tiles, SurfaceKind.Metal]),
+            ("base:uboot", [SurfaceKind.Tiles, SurfaceKind.Metal]),
             ("base:borgo", [SurfaceKind.Wood, SurfaceKind.Concrete]),
             ("base:freight_yard", [SurfaceKind.Concrete]),
+            ("base:skigebiet", [SurfaceKind.Wood, SurfaceKind.Tiles, SurfaceKind.Water]),
+            ("base:flugzeughalle", [SurfaceKind.Metal, SurfaceKind.Concrete]),
             ("base:freibad", [SurfaceKind.Grass, SurfaceKind.Tiles, SurfaceKind.Concrete, SurfaceKind.Water]),
             ("base:fischerdorf", [SurfaceKind.Wood, SurfaceKind.Concrete]),
             ("base:power_plant", [SurfaceKind.Concrete]),
@@ -210,6 +213,8 @@ internal static class BodyTests
             ("base:fischerdorf", [StepKind.Wood, StepKind.Stone]),
             ("base:power_plant", [StepKind.Concrete, StepKind.Asphalt]),
             ("base:switch", [StepKind.Plastic]),
+            ("base:skigebiet", [StepKind.Snow, StepKind.Wood, StepKind.Tiles]),
+            ("base:flugzeughalle", [StepKind.Metal, StepKind.Concrete]),
         })
         {
             GameMap map = TestMatch.BaseContent.Maps[id];
@@ -287,7 +292,7 @@ internal static class BodyTests
     [Test]
     public static void WallsOfTheMapsAreKnown()
     {
-        foreach (string id in (string[])["base:karawanserei", "base:freibad", "base:fischerdorf", "base:power_plant", "base:switch", "base:wadi", "base:pegelturm", "base:borgo", "base:freight_yard"])
+        foreach (string id in (string[])["base:karawanserei", "base:freibad", "base:fischerdorf", "base:power_plant", "base:switch", "base:wadi", "base:pegelturm", "base:borgo", "base:freight_yard", "base:skigebiet", "base:flugzeughalle", "base:uboot"])
         {
             GameMap map = TestMatch.BaseContent.Maps[id];
             SurfaceMap surfaces = Read(map);

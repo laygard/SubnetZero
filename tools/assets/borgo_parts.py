@@ -119,7 +119,7 @@ def far_home(x, z, w, d, y, h, tint, shutters, rng, foot=3.0, street=False):
                 if street:
                     face.picture_glass(look, a, level, 0.9, 1.35, (40, 46, 50), flip=flip)
                 for s in (-1, 1):
-                    face.picture("shutter", a + s * 0.79, level, 0.46, 1.35, shade(shutters, rng.uniform(0.85, 1.1)), 0.04, s > 0)
+                    face.picture("shutter", a + s * 0.79, level, 0.46, 1.35, shade(shutters, rng.uniform(0.85, 1.1)), 0.04, s * face.way < 0)
 
 
 class Town:

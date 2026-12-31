@@ -1,0 +1,9 @@
+{
+  "id": "base:kettle",
+  "nameKey": "prop.kettle",
+  "model": "assets/props/kettle.glb",
+  "size": [0.26, 0.25, 0.21],
+  "health": 20,
+  "material": "metal",
+  "kilos": 1.8
+}

@@ -33,6 +33,9 @@ public static class PaneFinder
     /// </summary>
     public static bool IsPicture(float alpha) => alpha < 0.5f;
 
+    /// <summary>Pictures without any opacity are shutters and doors. They are wood, also for bullets.</summary>
+    public static bool IsBoard(float alpha) => alpha < 0.05f;
+
     public const int MaxPanes = 6000;
 
     /// <summary>Smaller things are lamps and bottles, larger ones roofs.</summary>

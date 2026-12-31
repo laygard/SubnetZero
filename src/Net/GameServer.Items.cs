@@ -32,12 +32,14 @@ public sealed partial class GameServer
         // A new round. What was seen in the old one must not come back.
         ForgetKills();
         ResetWater();
+        SetAlarm(false);
         m_Drops.Clear();
         m_Grenades.Clear();
         m_Smokes.Clear();
         m_Projectiles.Clear();
         m_Fires.Clear();
         ResetDecor();
+        ResetThings();
         ResetBreaches();
         m_Panes.Reset();
         SendToAll(new FieldClearedMessage());
@@ -78,6 +80,7 @@ public sealed partial class GameServer
         BlastDecor(origin, radius, damage, owner, weapon);
         // Before the walls, so that a new hole does not let the same explosion through.
         BlastPanes(origin, radius, damage);
+        BlastThings(origin, radius, damage);
         BlastBreaches(origin, radius, damage, owner);
     }
 
@@ -316,6 +319,11 @@ public sealed partial class GameServer
 
         m_Scripts.Raise(held ? "UsePressed" : "UseReleased", ("player", session));
         if (!held)
+        {
+            return;
+        }
+
+        if (PressAlarm(session))
         {
             return;
         }

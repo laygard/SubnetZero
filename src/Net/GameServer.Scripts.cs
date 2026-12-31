@@ -363,6 +363,7 @@ public sealed partial class GameServer : IScriptWorld
     {
         m_PhaseName = name;
         SendToAll(new PhaseMessage(name));
+        FollowCharge(name);
         m_PhaseEndTick = seconds > 0 ? Tick + (uint)Math.Ceiling(Math.Min(seconds, 86400) * Settings.TickRate) : 0;
         // Null while the scripts are being loaded for the first time.
         m_Scripts?.Raise("PhaseChanged", ("phase", name), ("seconds", seconds));
@@ -634,6 +635,7 @@ public sealed partial class GameServer : IScriptWorld
         SendTo(session, DescribeRules());
         SendTo(session, new PhaseMessage(m_PhaseName));
         TellWater(session);
+        TellAlarm(session);
         foreach (Smoke smoke in m_Smokes.Where(smoke => smoke.EndTick > Tick))
         {
             SendTo(session, new SmokeMessage(smoke.Position, smoke.Radius, (smoke.EndTick - Tick) * m_TickSeconds));
@@ -646,6 +648,7 @@ public sealed partial class GameServer : IScriptWorld
 
         SendDecor(session);
         SendBreaches(session);
+        SendThings(session);
         SendPanes(session);
         if (m_Actions.Count > 0)
         {

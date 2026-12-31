@@ -259,9 +259,13 @@ Mit `armor` schützt sie. Ohne ist es ein einfacher Gegenstand, den Skripte mit 
 
 **Rasen aus Halmen:** `"lawn": { "picture": "assets/maps/my_lawn.png", "look": "base:lawn", "reach": 42 }` lässt auf einer Map Gras wachsen. `reach` ist die halbe Breite der Fläche in Metern, von der Mitte der Map aus. `picture` ist doppelt so breit wie hoch: Links steht für jede Stelle die Länge der Halme im Rot (255 sind 16 cm, 0 kein Gras) und die Höhe des Bodens in Grün und Blau, rechts die Farbe des Bodens. `look` ist ein Material mit `"sheet": true`, oben kurzes und unten langes Gras. Für eigene Maps schreibt `tools/assets/lawn.py` beides aus dem fertigen Modell. Das Gras ist nur ein Bild, es hält niemanden auf und ist zu kurz, um sich darin zu verstecken. Im Kompatibilitäts-Renderer fehlt es und auf niedriger Grafikstufe auch. Auf mittlerer wächst etwas weniger.
 
-**Bäume in der Ferne:** `"forest": { "look": "base:far_trees", "tints": ["#5c6e3e"], "trees": [[64.9, 13.2, -80.3, 8.4, 0, 89, 0]] }` stellt Bäume auf die Hügel weit hinter der Grenze einer Map (höchstens 2000). Jede Zeile besteht aus x, y, z, Größe in Metern (0,5 bis 60), Art (Zeile im Bild, ab 0), Drehung in Grad und Nummer der Farbe in `tints`. Es sind Bilder, die sich zum Auge drehen, deshalb gehören sie mindestens 50 m weit weg. `look` ist ein Material mit `"sheet": true`: Jede Zeile zeigt einen Baum aus acht Richtungen, `normal` enthält die Richtung der Blätter in Rot und Grün und in Blau, wie offen eine Stelle liegt. Das Bild des Spiels stammt aus `tools/assets/photo_far_trees.py`.
+**Bäume in der Ferne:** `"forest": { "look": "base:far_trees", "tints": ["#5c6e3e"], "trees": [[64.9, 13.2, -80.3, 8.4, 0, 89, 0]] }` stellt Bäume auf die Hügel weit hinter der Grenze einer Map (höchstens 6000). Jede Zeile besteht aus x, y, z, Größe in Metern (0,5 bis 60), Art (Zeile im Bild, ab 0), Drehung in Grad und Nummer der Farbe in `tints`. Es sind Bilder, die sich zum Auge drehen, deshalb gehören sie mindestens 50 m weit weg. `look` ist ein Material mit `"sheet": true`: Jede Zeile zeigt einen Baum aus acht Richtungen, `normal` enthält die Richtung der Blätter in Rot und Grün und in Blau, wie offen eine Stelle liegt. Das Bild des Spiels stammt aus `tools/assets/photo_far_trees.py`: Art 0 und 1 sind Laubbäume, 2 und 3 Kiefern, 4 ist eine Zypresse (Modell aus `cypress.py`). Wälder und Hecken legt `python3 tools/assets/wild_woods.py mods/base MAP` auf die Hügel, einzeln gesetzte Bäume bleiben dabei stehen.
 
 **Mehrere Stockwerke:** Das Radar zeigt sonst überall den tiefsten Boden. Liegen ganze Stockwerke übereinander, stehen ihre Höhen in `floors`, zum Beispiel `"floors": [0, 5, 10]`. Dann zeigt es immer das Stockwerk, auf dem man gerade ist.
+
+**Kriechgänge:** Gänge unter 1,8 m Höhe gehen nur geduckt (mindestens 1,35 m hoch, 1,2 m breit). Mit `"crawlways": true` benutzen auch Bots sie.
+
+**Alarm:** Auf Maps mit `redAlert` im Licht blinken die Lampen rot, und eine Hupe läuft, solange die Ladung tickt. `"alarmButtons": [[35.3, 4.5, 3.4]]` nennt die Mitte jedes Knopfes an der Wand, mit dem man den Alarm für alle an- und ausschaltet. Den Knopf selbst zeigt das Modell der Map. Mit der Regel `permanent_alarm` läuft der Alarm auf solchen Maps das ganze Match, nur ein Teil der Lampen bleibt als rote Notbeleuchtung an, und die Knöpfe schalten nichts ab.
 
 **Steigendes Wasser** steht in `water`. Es bedeckt immer die ganze Map, es zählt also nur die Höhe:
 
@@ -302,7 +306,27 @@ Ziegel (`brick`) brechen entlang der Fugen: eine Reihe ist 7 cm hoch, ein Ziegel
 - Auf beiden Seiten muss Boden und Platz zum Durchgehen sein. Bots finden den neuen Weg von selbst.
 - Was am Modell der Wand hängt, etwa ein Regal, bleibt in der Luft stehen. Solche Stellen besser auslassen, ebenso die Wände am Rand der Map.
 - Höchstens 200 Stellen je Map. Wände, die der Host nicht sprengen lassen will, schaltet er mit der Regel `breakable_walls` ab.
-- `--autotest walls --map meine_mod:hof --screenshots ordner` sprengt je zwei Wände jeder Art und macht Bilder davon.
+- `--autotest walls --map meine_mod:hof --screenshots ordner` sprengt je zwei Wände jeder Art und macht Bilder davon, mit `--numbers 3,7` nur die mit diesen Nummern, gezählt ab 0.
+
+**Große Sachen, die wegfliegen können,** stehen in `things`: freistehende Kisten, Säcke und Sonnenschirme. Explosionen kippen sie um und schleudern sie weg, in der nächsten Runde stehen sie wieder da. In Modi mit `stillDecor` bleiben sie fest.
+
+```json
+"things": [
+  { "kind": "crate", "center": [-8, 0.9, 8], "size": [1.8, 1.8, 1.8], "material": "wood" },
+  { "kind": "parasol", "center": [5.5, 1.4, 9.5], "size": [3, 2.8, 3], "material": "metal" }
+]
+```
+
+| Feld | Bedeutung |
+|---|---|
+| `kind` | `crate` für alles in Form eines Quaders, `parasol` für einen Sonnenschirm |
+| `center`, `size` | Der Raum, den die Sache einnimmt. Alle Quader aus `boxes`, die ganz darin liegen, gehören dazu. Alles aus dem Modell, was ganz darin liegt, fliegt mit (8 cm Spielraum) |
+| `material` | `wood`, `metal` oder `plant` (Säcke). Bestimmt Gewicht und Klang |
+
+- Höchstens 255 je Map, Fahrzeuge, Zaunfelder und Zaunfüße zählen mit. Schmutz-Bilder am Boden rund um eine Kiste verschwinden mit ihr.
+- Feste Fahrzeuge und die Felder von `site_fence.glb` erkennt das Spiel selbst, sie brauchen keinen Eintrag.
+- Eine Sache, die einen Weg versperren oder jemanden einsperren würde, fliegt weniger weit oder bleibt stehen.
+- `tools/assets/things.py` trägt die Kisten und Schirme der mitgelieferten Maps ein. Nach einem Neubau eines Modells prüft der Test `ThingsThatCanMoveAreInTheModels`, ob alles noch an seinem Platz steht.
 
 **Wetter und Tageszeit** stehen in `light`. Alle Angaben sind freiwillig:
 
@@ -323,9 +347,14 @@ Ziegel (`brick`) brechen entlang der Fugen: eine Reihe ist 7 cm hoch, ein Ziegel
 | `hazeColor`, `haze` | Farbe und Stärke des Dunstes, 0 bis 5, ohne Angabe 1 |
 | `wet` | Nasse Stellen und Pfützen am Boden, 0 (Standard) ist trocken, 1 nach starkem Regen |
 | `weather` | Was ohne andere Vorgabe des Hosts vom Himmel kommt: `dry` (Standard), `rain` oder `storm` |
+| `snow` | Für eine Map im Winter: Dort schneit es, statt zu regnen, bei `storm` als Schneesturm ohne Blitze, und der Wind ist zu hören. Die Zahl sagt, wie viele Flocken auch bei `dry` fallen, von 0.05 (einzelne) bis 1. 0 (Standard) ist eine Map mit Regen |
 | `hasWeather` | `false` für einen Ort ohne Himmel. Dort regnet es auch dann nicht, wenn der Host es will |
 | `lamps` | Bis zu 64 Lampen für Innenräume: `{ "position": [4, 2.6, 7], "color": "#ffe2b8", "energy": 1, "range": 7 }`. Sie leuchten durch Wände, `range` (1 bis 20) sollte also kurz dahinter enden |
+| `fires` | Bis zu 8 Feuer, die immer brennen, etwa im Kamin: `{ "position": [4, 2.5, 7], "radius": 0.3 }`. Sie knistern, tun aber niemandem weh. Ihr Licht kommt aus einem Eintrag in `lamps` an derselben Stelle |
+| `sounds` | Bis zu 8 Geräusche, die immer an einer Stelle zu hören sind, etwa eine Maschine: `{ "file": "base:assets/sounds/lift.ogg", "position": [3, 5, 2], "range": 18, "volume": 0.5 }`. `range` ist die Entfernung in Metern, ab der nichts mehr zu hören ist. Die Aufnahme muss ohne Sprung an ihren eigenen Anfang passen |
+| `evenShadows` | `true` gibt allen Sonnenschatten gleich weiche Kanten. Sonst werden sie weicher, je weiter weg das ist, was den Schatten wirft, und die Suche danach kostet in einer großen Halle an jeder Stelle Zeit, auch wo nie Sonne hinkommt |
 | `indoors` | `true` für eine Map, die fast ganz in einem Gebäude liegt. Dann gibt es auch bei hoher Grafik kein zurückgeworfenes Sonnenlicht, das drinnen nur dunkler macht, und alle sehen gleich viel |
+| `redAlert` | `true` für eine Map, deren Lampen rot werden, sobald eine Ladung tickt (Phase `planted` im Taktik-Modus). Dazu läuft die ganze Zeit der Alarm aus einem U-Boot. Das Glas der Lampen färbt sich mit, wenn sein Material mit `lamp_` anfängt |
 | `isNight` | `true` für eine Map, die von sich aus bei Nacht spielt |
 | `night` | Aussehen bei Nacht, siehe unten |
 
@@ -363,7 +392,7 @@ Mit `night` innerhalb von `light` passt man das an. Alle Angaben sind freiwillig
 
 Das Kraftwerk hat ein eigenes Skript, `tools/assets/power_plant.py`. Es zeigt, wie man ein Modell von Hand ausbaut, und prüft dabei, ob es zu den Quadern passt. Schilder und Markierungen zeichnet `tools/assets/decals.py`. `tools/assets/map_preview.py` macht Bilder einer Map ohne das Spiel.
 
-Freibad, Karawanserei, Fischerdorf, Wadi, Pegelturm, Borgo, Güterhof, Switch und Arena entstehen ganz aus einem Skript (`tools/assets/freibad.py`, `karawanserei.py`, `fischerdorf.py`, `wadi.py` mit `wadi_parts.py`, `pegelturm.py`, `borgo.py` und `freight_yard.py` mit ihren Dateien `_parts.py` und `_look.py`, `switch.py`, `arena.py`). Dabei beschreibt `map_plan.py` Kollision und Aussehen in einem Schritt, zum Beispiel `plan.wall(…)` mit Türen oder `plan.stairs(…)`, und berechnet Laufwege und Zeiten zu den Zielen. Mit `--plan bild.png` bekommt man in wenigen Sekunden einen Grundriss. Ränder, über die man hinwegsieht (Zäune, eingestürzte Mauern, Seile), und alles, was dahinter steht, kommen aus `map_edges.py`, Schäden wie Risse, Einschusslöcher und Rost aus `scars.py`. `edges.drop_unseen(plan)` lässt weg, was niemand sehen kann.
+Freibad, Karawanserei, Fischerdorf, Wadi, Pegelturm, Borgo, Güterhof, Skigebiet, Flugzeughalle, U-Boot, Switch und Arena entstehen ganz aus einem Skript (`tools/assets/freibad.py`, `karawanserei.py`, `fischerdorf.py`, `wadi.py` mit `wadi_parts.py`, `pegelturm.py`, `borgo.py`, `freight_yard.py`, `skigebiet.py`, `flugzeughalle.py` und `uboot.py` mit ihren Dateien `_parts.py` und `_look.py`, `switch.py`, `arena.py`). Dabei beschreibt `map_plan.py` Kollision und Aussehen in einem Schritt, zum Beispiel `plan.wall(…)` mit Türen oder `plan.stairs(…)`, und berechnet Laufwege und Zeiten zu den Zielen. Mit `--plan bild.png` bekommt man in wenigen Sekunden einen Grundriss. Ränder, über die man hinwegsieht (Zäune, eingestürzte Mauern, Seile), und alles, was dahinter steht, kommen aus `map_edges.py`, Schäden wie Risse, Einschusslöcher und Rost aus `scars.py`. `edges.drop_unseen(plan)` lässt weg, was niemand sehen kann.
 
 Den letzten Schliff gibt allen großen Maps `map_finish.py`: feinere Netze, leicht unebene Linien, abgeplatzte Kanten, Schmutz, Sandwehen und Unkraut an den Wandfüßen, eine Landschaft ohne Kachelmuster und weiches Licht in den Ecken. Die Zahl hinter dem Ordner ist die Qualität dieses Lichts, mit `0` ist ein Versuch schnell fertig. Eine große Map sollte unter 450.000 Dreiecken und 18 MB bleiben. `check_backs.py` sucht Flächen, die man nur von hinten sieht: Das Spiel zeichnet sie nicht, dort wäre ein Loch. `check_slits.py` sucht schmale Spalte zwischen zwei Teilen, durch die der Himmel scheint. Bei offenen Fensterläden meldet es auch die Lücken zwischen den Lamellen, die sind gewollt.
 
@@ -494,8 +523,9 @@ Oberflächen für die Quader von Maps, zum Beispiel `materials/rot.json`:
 | `sheet` | `true` für ein Bild mit Transparenz, das nach den Texturkoordinaten eines Map-Modells oder mit `overlays` auf den Boden gelegt wird |
 | `worn`, `wornShare` | Name eines zweiten Materials, das stellenweise durchkommt, etwa Ziegel unter Putz, und sein Anteil (0 bis 1, ohne Angabe 0.3). Ab mittlerer Grafik |
 | `stain` | Wie stark die Farben eines Map-Modells den Farbton des Bildes ändern, 0 bis 1, ohne Angabe 1. Die Helligkeit ändern sie immer |
+| `grain` | Feine Rauheit direkt vor den Augen, 0 für glatten Lack und blankes Metall, ohne Angabe 1 |
 | `surface` | Woraus es ist: `concrete` (Standard, auch Stein und Putz), `wood`, `metal`, `sand`, `grass`, `tiles`, `water`, `glass` oder `plastic`. Bestimmt Einschusslöcher, Splitter und Funken |
-| `steps` | Wie Schritte und Landungen klingen, wenn es genauer sein soll als `surface`: `concrete`, `asphalt`, `stone` (Pflaster, Fels), `gravel` (Kies, Schotter), `earth`, `mud`, `leaves`, `sand`, `grass`, `wood`, `metal`, `tiles` oder `plastic`. Ohne Angabe gilt `surface`. Wasser erkennt das Spiel selbst, ab 50 cm Tiefe klingt es nach Waten |
+| `steps` | Wie Schritte und Landungen klingen, wenn es genauer sein soll als `surface`: `concrete`, `asphalt`, `stone` (Pflaster, Fels), `gravel` (Kies, Schotter), `earth`, `mud`, `leaves`, `sand`, `snow`, `grass`, `wood`, `metal`, `tiles` oder `plastic`. Ohne Angabe gilt `surface`. Wasser erkennt das Spiel selbst, ab 50 cm Tiefe klingt es nach Waten |
 | `boards` | Dicke der Bretter in Metern, wenn Quader aus diesem Material hohl sind, wie Holzkisten. Kugeln gehen dann durch zwei Bretter statt durch den ganzen Quader. Standard 0: massiv |
 | `density` | Wie schwer Kugeln hindurchkommen, je Meter und verglichen mit einer normalen Wand. Standard 1 |
 
@@ -504,7 +534,7 @@ Für Schritte und Treffer zählt das Material im Modell der Map an genau dieser 
 Fenster gehen von allein kaputt. Das Spiel sucht im Modell der Map (glTF) flache, senkrechte Rechtecke von 18 cm bis 6 m, jede Scheibe mit eigenen Eckpunkten:
 
 - Material `window`: Fenster vor einer geschlossenen Wand. Ist es zerbrochen, sieht man einen gezeichneten dunklen Raum dahinter.
-- Ganze Fenster mit Rahmen, Vorhang und Läden dürfen als Bild auf einem Rechteck liegen, für Häuser weit hinter der Grenze. Dafür braucht die Map `"looks": { "window": "base:windows" }`, das Rechteck Texturkoordinaten auf dem Bild (Plätze in `tools/assets/window_sheet.py`) und Eckfarben mit einer Deckkraft unter 0,5. Solche Fenster zerbrechen nicht. Eine Deckkraft von 0,1 bis 0,4 legt fest, welche nachts zuerst leuchten, bei 0 bleiben sie dunkel. Mit eigenem Bild muss die Ecke oben links weiß bleiben, sie gehört dem einfachen Glas.
+- Ganze Fenster mit Rahmen, Vorhang und Läden dürfen als Bild auf einem Rechteck liegen, für Häuser weit hinter der Grenze. Dafür braucht die Map `"looks": { "window": "base:windows" }`, das Rechteck Texturkoordinaten auf dem Bild (Plätze in `tools/assets/window_sheet.py`) und Eckfarben mit einer Deckkraft unter 0,5. Solche Fenster zerbrechen nicht. Eine Deckkraft von 0,1 bis 0,4 legt fest, welche nachts zuerst leuchten, bei 0 bleiben sie dunkel und zählen für Treffer als Holz, so sind Läden und Türen gemeint. Mit eigenem Bild muss die Ecke oben links weiß bleiben, sie gehört dem einfachen Glas.
 - Material `glow`: dasselbe mit Licht im Raum. Material `daylight`: Glasbausteine, hinter denen der Himmel liegt.
 - Fenster in Häusern hinter der unsichtbaren Grenze der Map zerbrechen auch, bis 45 m weit und nur, wenn nichts davor steht.
 - Material `pane`: durchsichtiges Glas in einer echten Öffnung. Dort darf kein Quader der Kollision stehen. Schüsse gehen hindurch, und wer dagegen rennt oder springt, zerbricht die Scheibe.
@@ -759,7 +789,7 @@ end)
 | `secret` | Niemand erfährt während des Matches, wer wen getroffen hat: keine Meldungen, keine Zahlen in der Spielerliste, und auch im Netzwerk wird nichts davon verschickt |
 | `killCam` | `"death"`: Wer stirbt, sieht den Tod aus der Sicht des Schützen. `"roundEnd"`: nur der letzte Abschuss für alle, wenn alles entschieden ist. `"off"`: nie. Ohne Angabe gilt `death` in Modi mit `respawn` und sonst `roundEnd`. Mit `secret` gibt es während der Runde nie eine Wiederholung, auch wenn der Host sie einschaltet |
 | `corpses` | `false`, wenn das Skript selbst Leichen hinlegt wie in TTT. Sonst bleiben Gefallene eine Weile liegen. Das ist nur Dekoration auf jedem Rechner für sich: Skripte sehen sie nicht, und sie halten niemanden auf. `game.clear_field()` räumt sie weg |
-| `stillDecor` | `true`, wenn lose Dinge weder treiben noch umfallen noch Schäden zeigen dürfen, wie in Prop Hunt. Sachen in Becken liegen dann unbewegt an der Oberfläche |
+| `stillDecor` | `true`, wenn lose Dinge weder treiben noch umfallen noch Schäden zeigen dürfen, wie in Prop Hunt. Sachen in Becken liegen dann unbewegt an der Oberfläche, und sprengbare Wände bleiben ganz |
 | `still` | `true`: Explosionen bringen nichts zum Schwingen, weder Lampen noch Planen. Für Modi mit verkleideten Spielern, denn Bewegung verriete, was echt ist |
 | `rules` | Allgemeine Regeln, die in diesem Modus einen anderen Standard haben: `{ "respawn_time": 5 }`. Der Host kann sie weiter ändern |
 | `settings` | Zahlen, die der Host ändern kann: `{ "id": "round_time", "nameKey": "…", "default": 105, "min": 15, "max": 3600 }`. Sie erscheinen von selbst im Menü „Alle Regeln“. Die wichtigsten bekommen `"main": true` und stehen dann schon auf der letzten Seite vor dem Start, ohne diese Angabe sind es die ersten vier. Die kurze Erklärung dazu steht in der Sprachdatei unter demselben Schlüssel mit `_help` am Ende. Ohne sie bleibt die Erklärung leer. Namen der allgemeinen Regeln wie `max_health` oder `speed` sind schon vergeben. Eine Einstellung mit der Id `shop` (0 oder 1) lässt den Host wählen: Bei 1 gibt es Geld und Laden, bei 0 freie Waffenwahl. `shop`, `freeWeapons` und `drops` richten sich dann danach. Ohne eigene Einstellungen zeigt das Menü „Kills bis zum Sieg“ und „Zeit in Minuten“ |
@@ -832,7 +862,7 @@ Fertige Regelsätze liegen in `presets/`:
 { "id": "meine_mod:schnell", "nameKey": "preset.schnell", "mode": "base:tactical", "rules": { "win_rounds": 3 }, "bannedWeapons": [] }
 ```
 
-Ohne `mode` passt eine Voreinstellung zu allen Modi. `rules` nimmt die Einstellungen des Modus und die allgemeinen: `max_health`, `respawn_time`, `spawn_protection`, `friendly_fire`, `balance_teams`, `fall_damage`, `time_of_day`, `weather`, `speed`, `gravity`, `jump`, `kill_cam` (0 aus, 1 wie der Modus es will, 2 immer), `kill_cam_time`, `mod_speed` und `mod_wait`.
+Ohne `mode` passt eine Voreinstellung zu allen Modi. `rules` nimmt die Einstellungen des Modus und die allgemeinen: `max_health`, `respawn_time`, `spawn_protection`, `friendly_fire`, `balance_teams`, `fall_damage`, `time_of_day`, `permanent_alarm`, `weather`, `speed`, `gravity`, `jump`, `kill_cam` (0 aus, 1 wie der Modus es will, 2 immer), `kill_cam_time`, `mod_speed` und `mod_wait`.
 
 ### Geheimnisse
 

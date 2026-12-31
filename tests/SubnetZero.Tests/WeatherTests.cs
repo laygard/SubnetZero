@@ -69,7 +69,7 @@ internal static class WeatherTests
             foreach (Weather weather in new[] { Weather.Rain, Weather.Storm })
             {
                 MapLight light = RainLight.Of(map.Light, weather);
-                Check.That(light.Haze <= 3 && light.Ambient >= map.Light.Ambient && light.SunEnergy > 0 && light.Night!.Haze <= 2, $"{id}, {weather}: {light}");
+                Check.That(light.Haze <= 3 && light.Ambient >= map.Light.Ambient && (light.SunEnergy > 0 || map.Light.SunEnergy == 0) && light.Night!.Haze <= 2, $"{id}, {weather}: {light}");
                 Check.That(light.Lamps.SequenceEqual(map.Light.Lamps), $"{id}: the lamps stay");
             }
 

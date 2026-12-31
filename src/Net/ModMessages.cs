@@ -128,6 +128,13 @@ public sealed record DecorPushedMessage(ushort Index, uint Tick, Vector3 Velocit
     public DecorPush Push(int tickRate) => new(Index, Tick / (double)tickRate, Velocity, Spin, End, EndTurn, Duration, Afloat);
 }
 
+/// <summary>The same for one of the large things of the map, see <see cref="MapThing"/>.</summary>
+public sealed record ThingPushedMessage(DecorPushedMessage Way) : ServerMessage;
+
+/// <summary>A large thing gets a dent or loses the air of a tire.</summary>
+/// <param name="Hit">Its place is seen from the center of mass, with the thing at home.</param>
+public sealed record ThingHurtMessage(byte Index, byte FlatTires, DecorHit? Hit) : ServerMessage;
+
 /// <summary>A wall gets cracks or falls.</summary>
 /// <param name="Direction">Where the parts fly.</param>
 public sealed record BreachMessage(byte Index, byte Stage, Vector3 Direction) : ServerMessage;
@@ -149,6 +156,10 @@ public sealed record EveningAwardsMessage(IReadOnlyList<EveningAward> Awards, fl
 
 /// <summary>All smoke and fire disappears, and the decoration is complete again.</summary>
 public sealed record FieldClearedMessage : ServerMessage;
+
+/// <summary>The red alarm of a map starts or ends, see <see cref="MapLight.RedAlert"/>.</summary>
+/// <param name="Always">It goes on for the whole match, and only the emergency light is on.</param>
+public sealed record AlarmMessage(bool On, bool Always = false) : ServerMessage;
 
 /// <summary>What the water of the map does now. How high it is stands in every snapshot.</summary>
 /// <param name="Seconds">Until the next phase, 0 if none follows.</param>
@@ -271,24 +282,16 @@ internal static class ModMessageFormat
                 writer.Byte(25).Byte((byte)state.Gone.Length).Bytes(state.Gone);
                 break;
             case DecorHurtMessage hurt:
-                writer.Byte(66).UShort(hurt.Index).Byte(hurt.Damage).Byte(hurt.Hit is DecorHit one ? (byte)(one.Kind + 1) : (byte)0);
-                if (hurt.Hit is DecorHit trace)
-                {
-                    writer.Short(Small(trace.At.X * DecorHit.UnitsPerMeter)).Short(Small(trace.At.Y * DecorHit.UnitsPerMeter)).Short(Small(trace.At.Z * DecorHit.UnitsPerMeter));
-                    writer.Bytes(PackDirection(trace.Way)).Byte((byte)Math.Clamp(trace.Strength * byte.MaxValue, 0, byte.MaxValue));
-                }
-
+                WriteHit(writer.Byte(66).UShort(hurt.Index).Byte(hurt.Damage), hurt.Hit);
+                break;
+            case ThingHurtMessage bent:
+                WriteHit(writer.Byte(68).Byte(bent.Index).Byte(bent.FlatTires), bent.Hit);
                 break;
             case DecorPushedMessage pushed:
-                writer.Byte(67).UShort(pushed.Index).UInt(pushed.Tick).Vector(pushed.End);
-                writer.Short(Turn(pushed.EndTurn.X)).Short(Turn(pushed.EndTurn.Y)).Short(Turn(pushed.EndTurn.Z)).Short(Turn(pushed.EndTurn.W));
-                writer.UShort((ushort)Math.Clamp(MathF.Round(pushed.Duration * DecorPush.DurationUnits), 0, ushort.MaxValue)).Bool(pushed.Afloat);
-                if (pushed.Duration > 0)
-                {
-                    writer.Short(Small(pushed.Velocity.X * DecorPush.SpeedUnits)).Short(Small(pushed.Velocity.Y * DecorPush.SpeedUnits)).Short(Small(pushed.Velocity.Z * DecorPush.SpeedUnits));
-                    writer.Short(Small(pushed.Spin.X * DecorPush.SpeedUnits)).Short(Small(pushed.Spin.Y * DecorPush.SpeedUnits)).Short(Small(pushed.Spin.Z * DecorPush.SpeedUnits));
-                }
-
+                WritePush(writer.Byte(67), pushed);
+                break;
+            case ThingPushedMessage large:
+                WritePush(writer.Byte(69), large.Way);
                 break;
             case BreachMessage breach:
                 writer.Byte(60).Byte(breach.Index).Byte(breach.Stage).Bytes(PackDirection(breach.Direction));
@@ -322,6 +325,9 @@ internal static class ModMessageFormat
                 break;
             case KillClipPart clip:
                 writer.Byte(43).UShort(clip.Clip).UShort(clip.Part).UShort(clip.Parts).UShort((ushort)clip.Data.Length).Bytes(clip.Data);
+                break;
+            case AlarmMessage alarm:
+                writer.Byte(90).Bool(alarm.On).Bool(alarm.Always);
                 break;
             case WaterMessage water:
                 writer.Byte(44).Byte((byte)water.Phase).Float(water.Seconds);
@@ -441,15 +447,16 @@ internal static class ModMessageFormat
                 message = new DecorStateMessage(reader.Bytes(reader.Byte()));
                 break;
             case 66:
-                (ushort hurtIndex, byte hurtDamage, byte kind) = (reader.UShort(), reader.Byte(), reader.Byte());
-                message = new DecorHurtMessage(hurtIndex, hurtDamage, kind == 0 ? null : new DecorHit((DecorHitKind)Math.Min(kind - 1, (int)DecorHitKind.Blast), ReadSmall(ref reader, DecorHit.UnitsPerMeter), UnpackDirection(reader.Bytes(3)), reader.Byte() / (float)byte.MaxValue));
+                message = new DecorHurtMessage(reader.UShort(), reader.Byte(), ReadHit(ref reader));
                 break;
             case 67:
-                (ushort pushedIndex, uint tick, Vector3 end) = (reader.UShort(), reader.UInt(), reader.Vector());
-                var turn = new System.Numerics.Quaternion(reader.Short() / DecorPush.TurnUnits, reader.Short() / DecorPush.TurnUnits, reader.Short() / DecorPush.TurnUnits, reader.Short() / DecorPush.TurnUnits);
-                (float duration, bool afloat) = (reader.UShort() / DecorPush.DurationUnits, reader.Bool());
-                turn = turn.LengthSquared() > 0.5f ? System.Numerics.Quaternion.Normalize(turn) : System.Numerics.Quaternion.Identity;
-                message = new DecorPushedMessage(pushedIndex, tick, duration > 0 ? ReadSmall(ref reader, DecorPush.SpeedUnits) : default, duration > 0 ? ReadSmall(ref reader, DecorPush.SpeedUnits) : default, end, turn, duration, afloat);
+                message = ReadPush(ref reader);
+                break;
+            case 68:
+                message = new ThingHurtMessage(reader.Byte(), reader.Byte(), ReadHit(ref reader));
+                break;
+            case 69:
+                message = new ThingPushedMessage(ReadPush(ref reader));
                 break;
             case 60:
                 message = new BreachMessage(reader.Byte(), reader.Byte(), UnpackDirection(reader.Bytes(3)));
@@ -506,6 +513,9 @@ internal static class ModMessageFormat
 
                 message = new EveningAwardsMessage([.. awards.Where(award => Enum.IsDefined(award.Kind))], shown);
                 break;
+            case 90:
+                message = new AlarmMessage(reader.Bool(), reader.Bool());
+                break;
             case 44:
                 message = new WaterMessage((WaterPhase)reader.Byte(), reader.Float());
                 break;
@@ -547,6 +557,43 @@ internal static class ModMessageFormat
     private static byte PackShare(float value) => (byte)Math.Clamp((int)MathF.Round((value + 1) * 127.5f), 0, 255);
 
     private static float UnpackShare(byte value) => (value / 127.5f) - 1;
+
+    private static void WriteHit(PacketWriter writer, DecorHit? hit)
+    {
+        writer.Byte(hit is DecorHit one ? (byte)(one.Kind + 1) : (byte)0);
+        if (hit is DecorHit trace)
+        {
+            writer.Short(Small(trace.At.X * DecorHit.UnitsPerMeter)).Short(Small(trace.At.Y * DecorHit.UnitsPerMeter)).Short(Small(trace.At.Z * DecorHit.UnitsPerMeter));
+            writer.Bytes(PackDirection(trace.Way)).Byte((byte)Math.Clamp(trace.Strength * byte.MaxValue, 0, byte.MaxValue));
+        }
+    }
+
+    private static DecorHit? ReadHit(ref PacketReader reader)
+    {
+        byte kind = reader.Byte();
+        return kind == 0 ? null : new DecorHit((DecorHitKind)Math.Min(kind - 1, (int)DecorHitKind.Blast), ReadSmall(ref reader, DecorHit.UnitsPerMeter), UnpackDirection(reader.Bytes(3)), reader.Byte() / (float)byte.MaxValue);
+    }
+
+    private static void WritePush(PacketWriter writer, DecorPushedMessage pushed)
+    {
+        writer.UShort(pushed.Index).UInt(pushed.Tick).Vector(pushed.End);
+        writer.Short(Turn(pushed.EndTurn.X)).Short(Turn(pushed.EndTurn.Y)).Short(Turn(pushed.EndTurn.Z)).Short(Turn(pushed.EndTurn.W));
+        writer.UShort((ushort)Math.Clamp(MathF.Round(pushed.Duration * DecorPush.DurationUnits), 0, ushort.MaxValue)).Bool(pushed.Afloat);
+        if (pushed.Duration > 0)
+        {
+            writer.Short(Small(pushed.Velocity.X * DecorPush.SpeedUnits)).Short(Small(pushed.Velocity.Y * DecorPush.SpeedUnits)).Short(Small(pushed.Velocity.Z * DecorPush.SpeedUnits));
+            writer.Short(Small(pushed.Spin.X * DecorPush.SpeedUnits)).Short(Small(pushed.Spin.Y * DecorPush.SpeedUnits)).Short(Small(pushed.Spin.Z * DecorPush.SpeedUnits));
+        }
+    }
+
+    private static DecorPushedMessage ReadPush(ref PacketReader reader)
+    {
+        (ushort index, uint tick, Vector3 end) = (reader.UShort(), reader.UInt(), reader.Vector());
+        var turn = new System.Numerics.Quaternion(reader.Short() / DecorPush.TurnUnits, reader.Short() / DecorPush.TurnUnits, reader.Short() / DecorPush.TurnUnits, reader.Short() / DecorPush.TurnUnits);
+        (float duration, bool afloat) = (reader.UShort() / DecorPush.DurationUnits, reader.Bool());
+        turn = turn.LengthSquared() > 0.5f ? System.Numerics.Quaternion.Normalize(turn) : System.Numerics.Quaternion.Identity;
+        return new DecorPushedMessage(index, tick, duration > 0 ? ReadSmall(ref reader, DecorPush.SpeedUnits) : default, duration > 0 ? ReadSmall(ref reader, DecorPush.SpeedUnits) : default, end, turn, duration, afloat);
+    }
 
     private static short Turn(float share) => (short)Math.Clamp(MathF.Round(share * DecorPush.TurnUnits), -short.MaxValue, short.MaxValue);
 

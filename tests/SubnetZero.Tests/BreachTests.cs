@@ -151,6 +151,14 @@ internal static class BreachTests
             Check.That(player.Client.Map.Stages.Count == 0, "nothing breaks if the host does not want it");
         }
 
+        using (var match = new TestMatch(new GameSettings { MapId = "test:hall", ModeId = "base:prop_hunt" }, Content(Hall("sheet"))))
+        {
+            TestPlayer player = match.Join("A");
+            match.Server.Explode(new Vector3(2, 0.5f, 0.6f), 8.5f, 500, null);
+            match.Run(0.3);
+            Check.That(player.Client.Map.Stages.Count == 0, "nothing breaks in prop hunt");
+        }
+
         string shielded = Hall("sheet").Replace("\"breaches\"", "\"unused\": 0, \"breaches\"").Replace("\"boxes\": [", "\"boxes\": [ { \"center\": [2, 1.5, 1], \"size\": [8, 3, 0.2], \"material\": \"base:wall\" },");
         using var other = new TestMatch(new GameSettings { MapId = "test:hall" }, Content(shielded));
         TestPlayer guest = other.Join("A");
@@ -256,7 +264,7 @@ internal static class BreachTests
     [Test]
     public static void WaysThroughHolesAlwaysHaveGroundBelow()
     {
-        foreach (string id in new[] { "base:pegelturm", "base:borgo", "base:freight_yard" })
+        foreach (string id in new[] { "base:pegelturm", "base:borgo", "base:freight_yard", "base:skigebiet", "base:flugzeughalle", "base:uboot" })
         {
             GameMap whole = TestMatch.BaseContent.Maps[id];
             GameMap open = whole.WithStages([.. whole.Breaches.Select(_ => (byte)2)]);
@@ -292,7 +300,8 @@ internal static class BreachTests
                     {
                         Vector3 place = path[i - 1] + (step * share) + new Vector3(0, 0.6f, 0);
                         var body = new Vector3(PlayerState.HalfWidth, 0, PlayerState.HalfWidth);
-                        Check.That(!open.IsFree(new Aabb(place - body - new Vector3(0, 3.9f, 0), place + body)), $"{id}: ground below {place} on the way from {path[0]} to {path[^1]}");
+                        // Where a long way ends on a stair its line runs a little below the floor.
+                        Check.That(!open.IsFree(new Aabb(place - body - new Vector3(0, 3.9f, 0), place + body + new Vector3(0, 0.9f, 0))), $"{id}: ground below {place} on the way from {path[0]} to {path[^1]}");
                     }
                 }
             }

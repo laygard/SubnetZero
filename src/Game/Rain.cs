@@ -111,9 +111,10 @@ public static class Rain
     }
 
     /// <summary>The last two numbers take the ground and the water out of it, see <see cref="Without"/>.</summary>
-    public static void Set(Weather weather)
+    /// <param name="snows">Snow makes nothing wet and no rings on the water.</param>
+    public static void Set(Weather weather, bool snows)
     {
-        (float heavy, float wet) = weather switch { Weather.Rain => (0.75f, 0.78f), Weather.Storm => (1, 0.94f), _ => (0f, 0f) };
+        (float heavy, float wet) = (snows ? Weather.Dry : weather) switch { Weather.Rain => (0.75f, 0.78f), Weather.Storm => (1, 0.94f), _ => (0f, 0f) };
         RenderingServer.GlobalShaderParameterSet(m_Rain, new Vector4(heavy, wet, Without("ground") ? 1 : 0, Without("water") ? 1 : 0));
     }
 

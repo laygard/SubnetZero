@@ -286,9 +286,16 @@ public sealed partial class ViewModel : Node3D
     private Vector3 AimPosition(Weapon weapon)
     {
         Vector3 sight = m_Model!.Sight;
-        float eye = weapon.Aim?.Eye ?? (weapon.HasZoom ? 0.09f : weapon.Slot == 2 ? 0.34f : 0.16f);
-        return new Vector3(-sight.X, -sight.Y, -eye - sight.Z);
+        return new Vector3(-sight.X, -sight.Y, -EyeDistance(weapon) - sight.Z);
     }
+
+    private static float EyeDistance(Weapon weapon) => weapon.Aim?.Eye ?? (weapon.HasZoom ? 0.09f : weapon.Slot == 2 ? 0.34f : 0.16f);
+
+    /// <summary>0 to 1, how far the sights are at the eye. Without a weapon in the picture nothing is.</summary>
+    public float Aimed => Visible && m_Shown is { CanAim: true } ? m_Aim : 0;
+
+    /// <summary>From the eye to the sights while aiming, in meters.</summary>
+    public float SightDistance => m_Shown is Weapon weapon ? EyeDistance(weapon) : 0;
 
     // ---------- Moving with the body ----------
 

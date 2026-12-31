@@ -14,6 +14,11 @@ public sealed partial class WorldView
     private const float SunBlur = 1.2f;
     private const float CloudBlur = 3;
 
+    /// <summary>For <see cref="MapLight.EvenShadows"/>.</summary>
+    private const float EvenBlur = 1.6f;
+    private const float EvenNormalBias = 0.8f;
+    private const float UsualNormalBias = 2;
+
     private static readonly Color m_FlashColor = new(0.8f, 0.87f, 1);
 
     private readonly RainView m_RainView = new();
@@ -31,7 +36,13 @@ public sealed partial class WorldView
     /// <summary>Time of the server, see <see cref="Net.GameClient.WorldSeconds"/>.</summary>
     public double WorldSeconds { get; set; }
 
-    private bool HasSoftSun => m_Weather != Weather.Dry && !Rain.Without("shadows");
+    /// <summary>Above 0 on a map in winter, see <see cref="MapLight.Snow"/>.</summary>
+    private float Snow => m_GameMap?.Light.Snow ?? 0;
+
+    /// <summary>Snow falls without lightning.</summary>
+    private bool HasLightning => m_Weather == Weather.Storm && Snow == 0;
+
+    private bool HasSoftSun => m_GameMap?.Light.EvenShadows == true || (m_Weather != Weather.Dry && !Rain.Without("shadows"));
 
     /// <summary>The light of the map as the weather makes it.</summary>
     private MapLight LightOfNow => Rain.Without("sky") ? RainLight.Of(m_GameMap?.Light ?? new MapLight(), m_Weather) with { Sky = m_GameMap?.Light.Sky } : RainLight.Of(m_GameMap?.Light ?? new MapLight(), m_Weather);
@@ -45,7 +56,7 @@ public sealed partial class WorldView
         }
 
         m_Weather = weather;
-        Rain.Set(weather);
+        Rain.Set(weather, Snow > 0);
         if (m_GameMap is not null)
         {
             SetLight();
@@ -58,10 +69,13 @@ public sealed partial class WorldView
     {
         m_Cover = cover;
         Rain.SetCover(cover);
+        // The next map can lie in winter.
+        Rain.Set(m_Weather, Snow > 0);
+        ShowRain();
     }
 
     /// <summary>Drops have no color, they carry the light of the sky.</summary>
-    private void ShowRain() => m_RainView.Show(m_Weather, m_IsNight ? new Color(0.13f, 0.16f, 0.22f) : m_Weather == Weather.Storm ? new Color(0.5f, 0.54f, 0.58f) : new Color(0.62f, 0.66f, 0.69f));
+    private void ShowRain() => m_RainView.Show(m_Weather, Snow, m_IsNight ? new Color(0.13f, 0.16f, 0.22f) : m_Weather == Weather.Storm ? new Color(0.5f, 0.54f, 0.58f) : new Color(0.62f, 0.66f, 0.69f));
 
     /// <summary>After everything that sets the light of the map.</summary>
     private void KeepCalmLight()
@@ -74,16 +88,16 @@ public sealed partial class WorldView
     {
         if (m_Assets is not null)
         {
-            m_RainSounds.Update(m_Assets, m_Cover, m_Weather, Eye, WorldSeconds, Settings.RainVolume, delta);
+            m_RainSounds.Update(m_Assets, m_Cover, m_Weather, Snow, Eye, WorldSeconds, Settings.RainVolume, delta);
         }
 
-        if (m_Environment is null || (m_Weather != Weather.Storm && m_FlashLight == 0))
+        if (m_Environment is null || (!HasLightning && m_FlashLight == 0))
         {
             return;
         }
 
         Lightning flash = StormPlan.Around(WorldSeconds);
-        float light = m_Weather == Weather.Storm ? flash.At(WorldSeconds, calm: m_Graphics[GraphicsParts.Lightning] == 0) : 0;
+        float light = HasLightning ? flash.At(WorldSeconds, calm: m_Graphics[GraphicsParts.Lightning] == 0) : 0;
         light = light < 0.004f ? 0 : light;
         if (light == m_FlashLight)
         {

@@ -9,6 +9,9 @@ namespace SubnetZero.Game;
 public sealed partial class WaterSounds : Node
 {
     private const string Siren = "base:assets/sounds/siren.ogg";
+    private const float HornVolume = -15;
+    private const float HornAlwaysVolume = -20;
+    private const string Alarm = "base:assets/sounds/alarm.ogg";
     private const string Below = "base:assets/sounds/underwater.ogg";
     private const string Gasp = "base:assets/sounds/gasp.ogg";
     private const double StrokeSeconds = 0.85;
@@ -23,18 +26,22 @@ public sealed partial class WaterSounds : Node
     private static AudioEffectLowPassFilter? m_Dull;
 
     private readonly AudioStreamPlayer m_Siren = new() { VolumeDb = -7 };
+    // Quiet enough that steps and the ticking charge stay audible.
+    private readonly AudioStreamPlayer m_Horn = new() { VolumeDb = HornVolume };
     private readonly AudioStreamPlayer m_Below = new() { VolumeDb = -10 };
     private readonly AudioStreamPlayer m_Own = new() { VolumeDb = -5 };
     private double m_NextStroke;
     private double m_NextChoke;
     private float m_LeastAir = 1;
     private WaterPhase m_Phase;
+    private bool m_Alert;
 
-    public static IEnumerable<string> Files => [Siren, Below, Gasp, .. m_Strokes, .. m_Chokes];
+    public static IEnumerable<string> Files => [Siren, Alarm, Below, Gasp, .. m_Strokes, .. m_Chokes];
 
     public override void _Ready()
     {
         AddChild(m_Siren);
+        AddChild(m_Horn);
         AddChild(m_Below);
         AddChild(m_Own);
     }
@@ -92,6 +99,27 @@ public sealed partial class WaterSounds : Node
             m_NextStroke = StrokeSeconds;
             Play(m_Own, assets.AnyOf(m_Strokes));
         }
+    }
+
+    /// <summary>On a map whose lamps turn red the horn sounds again and again until the alarm is over.</summary>
+    public void SoundAlert(ModAssets assets, bool on, bool always)
+    {
+        // For a whole match it stays behind steps and shots.
+        m_Horn.VolumeDb = always ? HornAlwaysVolume : HornVolume;
+        if (on && !m_Alert)
+        {
+            if (assets.Sound(Alarm) is AudioStreamOggVorbis horn)
+            {
+                horn.Loop = true;
+                Play(m_Horn, horn);
+            }
+        }
+        else if (!on && m_Alert)
+        {
+            m_Horn.Stop();
+        }
+
+        m_Alert = on;
     }
 
     private static void Play(AudioStreamPlayer player, AudioStream? sound)

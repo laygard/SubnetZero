@@ -19,7 +19,7 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 OLD = os.path.join(HERE, "..", "..", "mods", "base", "assets", "textures")
 
-# name: (source, picture with the old average color, how much of the own color stays, how much of large stains stays, contrast, metal)
+# name: (source, picture with the old average color or that color itself, how much of the own color stays, how much of large stains stays, contrast, metal)
 SURFACES = {
     "asphalt_photo": ("worn_asphalt", "asphalt", 0.25, 0.7, 1.0, 0),
     "floor_photo": ("hangar_concrete_floor", "floor", 0.3, 0.9, 1.2, 0),
@@ -57,9 +57,15 @@ SURFACES = {
     "floor_old_photo": ("damaged_concrete_floor", "floor", 0.3, 0.9, 1.0, 0),
     "concrete_old_photo": ("concrete_wall_007", "concrete", 0.8, 0.9, 1.5, 0),
     "planks_photo": ("raw_plank_wall", "wood", 0.8, 0.8, 0.9, 0),
+    # Winter: fresh snow, what is left of it on a cleared road, and slopes seen from the air. Nothing calculated came before them.
+    "snow": ("snow_02", (228, 233, 240), 0.0, 0.5, 0.3, 0),
+    "snow_road": ("asphalt_snow", (150, 152, 156), 0.35, 0.8, 0.8, 0),
+    "snow_slopes": ("snow_field_aerial", (222, 227, 235), 0.6, 0.7, 0.45, 0),
 }
+# Snow lets light through, so its hollows are never as dark as the picture of the shadows says.
+BRIGHT_HOLLOWS = ("snow", "snow_slopes")
 # Light stones in the dark would glitter while walking: how much of what is brighter than the average stays, and how much of the relief
-CALM = {"dry_ground_photo": (0.5, 0.65), "asphalt_photo": (0.35, 0.65), "asphalt_old_photo": (0.6, 0.8), "ballast_photo": (0.6, 1.0)}
+CALM = {"snow": (1.0, 0.6), "dry_ground_photo": (0.5, 0.65), "asphalt_photo": (0.35, 0.65), "asphalt_old_photo": (0.6, 0.8), "ballast_photo": (0.6, 1.0)}
 # So smooth or so far away that half the size of the normals shows the same
 SMOOTH = ("cladding_photo", "metal_photo", "floor_photo", "floor_old_photo", "plaster_photo", "concrete_photo", "concrete_old_photo", "roof_tiles_photo", "rock_photo")
 RELIEF = ("brick_photo", "setts_photo", "roof_tiles_photo", "rubble_photo", "paving_photo", "ballast_photo")
@@ -144,7 +150,7 @@ def main():
             photo, old, own_color, stains, contrast, metal = SURFACES[name]
             files = {kind: os.path.join(source, f"polyhaven-{photo}-{kind}.jpg") for kind in ("diffuse", "nor_gl", "arm", "displacement")}
             bright, relief = CALM.get(name, (1, 1))
-            goal = to_linear(read(os.path.join(OLD, f"{old}_albedo.jpg"))).mean((0, 1))
+            goal = to_linear(np.array(old) / 255) if isinstance(old, tuple) else to_linear(read(os.path.join(OLD, f"{old}_albedo.jpg"))).mean((0, 1))
             encode(recolor(read(files["diffuse"]), goal, own_color, stains, contrast, bright), os.path.join(target, f"{name}_albedo.ktx2"), True, folder)
             normal = flatter(read(files["nor_gl"]), relief)
             if name in SMOOTH:
@@ -153,6 +159,8 @@ def main():
             # Half the size is enough for what only changes the shine.
             orm = np.asarray(Image.open(files["arm"]).convert("RGB").resize((1024, 1024), Image.BOX), dtype=float) / 255
             orm[..., 2] = metal
+            if name in BRIGHT_HOLLOWS:
+                orm[..., 0] = np.clip(orm[..., 0] / orm[..., 0].mean() * 0.94, 0, 1)
             encode(orm, os.path.join(target, f"{name}_orm.ktx2"), False, folder)
             if name in RELIEF:
                 height = np.asarray(Image.open(files["displacement"]).convert("L").resize((1024, 1024), Image.BOX), dtype=float) / 255

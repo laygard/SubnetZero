@@ -1,0 +1,9 @@
+{
+  "id": "base:microwave",
+  "nameKey": "prop.microwave",
+  "model": "assets/props/microwave.glb",
+  "size": [0.56, 0.31, 0.42],
+  "health": 45,
+  "material": "metal",
+  "kilos": 14
+}

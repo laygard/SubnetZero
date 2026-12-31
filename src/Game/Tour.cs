@@ -31,6 +31,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("lawn", new(-1.6f, 1.0f, 13.2f), new(-3.4f, 0.2f, 16.6f)),
             ("tree", new(3.6f, 1.65f, 11.4f), new(8, 4.2f, 17)),
             ("hedge", new(-15.2f, 1.65f, 13.4f), new(-20.5f, 0.7f, 17.6f)),
+            ("menu", new(-11.4f, 1.65f, 8), new(5, 0.2f, -6)),
         ],
         ["karawanserei"] =
         [
@@ -52,6 +53,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("store", new(19.3f, 1.65f, -21.2f), new(15.6f, 1.1f, -15)),
             ("store-rack", new(14.8f, 1.65f, -9.9f), new(19, 1.1f, -14)),
             ("store-window", new(9.8f, 1.65f, -15.6f), new(14.4f, 1.4f, -17.6f)),
+            ("menu", new(-1.6f, 1.65f, 0.6f), new(-5.6f, 2.9f, -8)),
         ],
         ["wadi"] =
         [
@@ -71,6 +73,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("dyer-pool", new(-11.8f, 1.65f, 13.1f), new(-7.5f, 0.8f, 18)),
             ("dyer-back", new(-6.2f, 1.65f, 19.3f), new(-11.6f, 1.3f, 14)),
             ("dyer-door", new(-14.2f, 1.65f, 12.6f), new(-12, 1.2f, 16.8f)),
+            ("menu", new(-26, 1.65f, -2.5f), new(0, 1.8f, -1.5f)),
         ],
         ["pegelturm"] =
         [
@@ -86,10 +89,66 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("laboratory", new(-9.2f, 11.65f, -9.6f), new(-15.4f, 10.7f, -16)),
             ("office", new(9.1f, 16.65f, -9.4f), new(15.2f, 15.7f, -16)),
             ("quarters", new(-9.3f, 21.65f, -13), new(-15.4f, 20.7f, -15)),
+            ("menu", new(9, 11.65f, 6.4f), new(-4, 9, -5)),
+        ],
+        ["range"] =
+        [
+            ("menu", new(-10, 1.6f, 36.4f), new(-6, 1.35f, 10)),
         ],
         ["testhall"] =
         [
+            ("menu", new(8.6f, 1.9f, -2.2f), new(-1, 1.2f, -12)),
             ("lockers", new(5.5f, 1.65f, -5.5f), new(0, 1.4f, -12)),
+        ],
+        ["skigebiet"] =
+        [
+            ("overview", new(-20, 24, 50), new(2, 5, -6)),
+            ("valley", new(-9, 1.65f, 30), new(8, 4, 8)),
+            ("piste", new(-34, 6.45f, -24), new(-33, 1, 10)),
+            ("fire", new(-16.4f, 3.65f, -0.6f), new(-24, 2.8f, -5.4f)),
+            ("hall", new(-18.8f, 6.45f, -10.4f), new(-10, 3.2f, 4)),
+            ("reception", new(-20.6f, 3.65f, 0.6f), new(-12, 3, 6.4f)),
+            ("bridge", new(-6, 6.45f, -24), new(-20, 4, -12)),
+            ("station", new(6.6f, 3.65f, 4.8f), new(-1, 3, -6)),
+            ("changing", new(26, 3.65f, -10.4f), new(19, 3, -21)),
+            ("bath", new(13, 3.65f, 9), new(32, 2.6f, -6)),
+            ("forest", new(37, 3.65f, 8), new(37, 5, -24)),
+            ("summit", new(0, 6.45f, -23), new(-8, 10, -60)),
+        ],
+        ["flugzeughalle"] =
+        [
+            ("overview", new(-19.6f, 8.6f, 6.4f), new(6, 2.4f, -3)),
+            ("wing", new(6.2f, 4.45f, -12), new(-8, 3.6f, -2)),
+            ("cabin", new(-14, 4.45f, 0), new(14, 3.9f, 0)),
+            ("below", new(-17.5f, 1.65f, 1.6f), new(4, 1.6f, -1)),
+            ("nose", new(19.6f, 1.65f, -9), new(9, 4.2f, 0)),
+            ("workshop", new(12.6f, 1.65f, 20.6f), new(-2, 1.2f, 13)),
+            ("engine", new(-9.4f, 1.65f, -12), new(-3, 1.4f, -7.4f)),
+            ("paint", new(-11.4f, 1.65f, 20), new(-18, 1.2f, 11)),
+            ("store", new(12, 1.65f, -17.4f), new(-6, 1.3f, -20)),
+            ("start", new(-28.6f, 1.65f, 9), new(-20, 3, -6)),
+        ],
+        ["uboot"] =
+        [
+            ("hall", new(-15.2f, 4.85f, 3.4f), new(-27, 4.6f, -1.5f)),
+            ("overview", new(0.5f, 5.2f, 0.3f), new(-28, 5.4f, -0.4f)),
+            ("hall-below", new(-1.2f, 1.65f, 1.4f), new(-20, 3.2f, -0.6f)),
+            ("control", new(16.9f, 4.85f, -1.8f), new(6, 4.3f, 1.4f)),
+            ("reactor", new(8.6f, 1.65f, 7.4f), new(18, 1.7f, -1)),
+            ("torpedoes", new(-36.4f, 1.65f, 5.6f), new(-45, 1.7f, -1)),
+            ("turbines", new(33.4f, 4.6f, 0.2f), new(26, 2.6f, 5)),
+            ("turbines-low", new(33.6f, 1.65f, 2.2f), new(25, 2.2f, 4.6f)),
+            ("mess", new(-18.6f, 4.85f, -10.6f), new(-28, 4.0f, -11)),
+            ("pool", new(-5, 4.85f, 9.2f), new(-16, 3.6f, 11.6f)),
+            ("bunks", new(-16.2f, 1.65f, 10.6f), new(-26, 1.2f, 10.6f)),
+            ("captain", new(10.8f, 8.05f, -1.4f), new(3, 7, -6)),
+            ("tower", new(21.4f, 11.25f, -1.6f), new(10, 10.4f, 0)),
+            ("engine", new(36.1f, 4.85f, -0.3f), new(44, 4.3f, 1.2f)),
+            ("tubes", new(-36.2f, 1.65f, 0.6f), new(-45, 1.8f, -0.8f)),
+            ("helm", new(8.7f, 5.0f, 1.3f), new(6, 4.0f, -2.6f)),
+            ("scopes", new(14.3f, 4.85f, -1.6f), new(8, 4.3f, 1.2f)),
+            ("plotting", new(8.6f, 4.85f, 6.6f), new(17, 4.2f, -3)),
+            ("engine-side", new(43.4f, 4.85f, 4.9f), new(36, 4.2f, 3.6f)),
         ],
         ["freight_yard"] =
         [
@@ -107,6 +166,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("street", new(-20, 5.5f, -31), new(-18, 2, -50)),
             ("houses", new(-39, 4, 6), new(-60, 4, -10)),
             ("fence", new(30.6f, 1.65f, 26.5f), new(33, 1.2f, 32.4f)),
+            ("menu", new(23.4f, 1.65f, 0.6f), new(28.6f, 2.2f, -14)),
         ],
         ["borgo"] =
         [
@@ -134,6 +194,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("parlour-corner", new(27.4f, 6.45f, 5.4f), new(32.6f, 5.6f, 9.4f)),
             ("valley", new(6, 1.65f, 23), new(-18, 1, 36)),
             ("houses", new(-12, 12, -20), new(-6, 9, -52)),
+            ("menu", new(-20, 4.85f, -6.4f), new(-31, 6.4f, -17)),
         ],
         ["power_plant"] =
         [
@@ -159,6 +220,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("street", new(-14, 5.5f, 29), new(-20, 2.5f, 48)),
             ("car-park", new(20, 5.5f, 31), new(25, 0.8f, 53)),
             ("container", new(35.5f, 1.9f, 23.5f), new(40.5f, 0.8f, 25.4f)),
+            ("menu", new(12, 5, 24), new(-6, 3, -6)),
         ],
         ["arena"] =
         [
@@ -174,6 +236,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("weeds", new(4.6f, 0.8f, 6.7f), new(3.1f, 0.1f, 5.1f)),
             ("street", new(6, 1.65f, -21), new(5.5f, 0.4f, -28)),
             ("container", new(23, 1.9f, 19), new(29.5f, 0.8f, 21.5f)),
+            ("menu", new(16, 6, 20), new(-3, 0, -6)),
         ],
         ["switch"] =
         [
@@ -181,6 +244,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("board", new(-9, 1.65f, 15.2f), new(9, 1.6f, -4)),
             ("site-a", new(-13.5f, 1.85f, -12.4f), new(-26, 1.2f, -20)),
             ("sockets", new(-27.5f, 1.65f, 20), new(0, 1.5f, 19.7f)),
+            ("menu", new(30, 20, 40), new(-2, -2, -4)),
         ],
         ["fischerdorf"] =
         [
@@ -209,6 +273,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("church", new(9.2f, 4.8f, -21.8f), new(2, 5, -25.2f)),
             ("church-altar", new(0.8f, 4.8f, -21.9f), new(8, 5, -25)),
             ("church-door", new(4.8f, 4.8f, -17.6f), new(5.1f, 5, -24)),
+            ("menu", new(-2, 4.85f, -13), new(18, 5, -16)),
         ],
     };
 

@@ -62,6 +62,9 @@ public sealed partial class GameSession : Node3D
     private float m_AnimalRoom;
     private float m_AnimalTilt;
     private readonly WaterSounds m_WaterSounds = new();
+
+    /// <summary>Name that the tactical mode gives the time in which a charge ticks.</summary>
+    private const string ChargePhase = "planted";
     private readonly Camera3D m_Camera = new() { Fov = 62, Near = 0.03f };
     private readonly ViewModel m_ViewModel = new();
     private readonly LooseParts m_Loose;
@@ -208,6 +211,7 @@ public sealed partial class GameSession : Node3D
         AddChild(m_Decor);
         AddChild(m_Shards);
         m_Decor.Ruined += piece => PlayAt(DecorView.SoundOf(piece.Type), piece.Center, DecorView.DistanceOf(piece.Type));
+        m_World.VehicleSettled += (fixture, change) => m_Decor.Settle(m_Client.Decor.PanesOf(m_Client.Map, fixture), change);
         m_Decor.Landed += (piece, impact) => m_World.LandThing(piece.Type, WorldView.ToGodot(impact.Place), impact.Speed);
         AddChild(m_Loose);
         AddChild(m_Camera);
@@ -639,6 +643,7 @@ public sealed partial class GameSession : Node3D
     private void ShowDecor()
     {
         m_Client.FloatDecor();
+        m_World.ShowThings(m_Client.Things, m_Client.DecorSeconds);
         m_Decor.ShowField(m_Client.Decor, m_Assets!);
         m_Decor.ShowChanges(m_Client.DecorSeconds);
         m_Shards.Stays = m_Settings.DebrisStays;
@@ -648,6 +653,9 @@ public sealed partial class GameSession : Node3D
     {
         PlayerState state = m_Client.State;
         m_World.ShowFlood(state.WaterLevel, m_Client.Water, (GetViewport().GetCamera3D() ?? m_Camera).GlobalPosition, delta);
+        bool alert = m_Client.Alarm && m_Client.Map.Light.RedAlert;
+        m_World.ShowAlert(alert, delta, m_Client.AlarmAlways);
+        m_WaterSounds.SoundAlert(m_Assets!, alert, m_Client.AlarmAlways);
         m_WaterSounds.Update(m_Assets!, state, m_Client.Alive, m_World.IsUnderWater, m_Client.Own.Air, m_Client.Water, delta);
     }
 
@@ -969,6 +977,7 @@ public sealed partial class GameSession : Node3D
         ShowOwnShield(state, hidden, delta);
         m_ViewModel.Update(new ViewFrame(state, m_Client.ActiveWeapon, m_Client.Session.TickRate, alpha, turned, hidden, m_Client.Session.Movement), delta);
         m_World.ShowBarrel(m_ViewModel.Muzzle, m_ViewModel.Heat, delta);
+        m_World.ShowAim(m_ViewModel.Aimed, m_ViewModel.SightDistance);
     }
 
     private Node3D? CreateArms(Cosmetics look, ushort playerId, byte team, out string? model)

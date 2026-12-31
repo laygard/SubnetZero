@@ -107,6 +107,9 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
 
     /// <summary>A swimmer has to dive for a way that is so far below the surface, for example through a door.</summary>
     private const float DiveMeters = 2.2f;
+    // One of so many ways leads through the crawlways of a map, if there is one near.
+    private const int CrawlChance = 4;
+    private const float CrawlAhead = 0.7f;
 
     /// <summary>Usual value. Bots shoot a little too high or low if the host changes it.</summary>
     private const float Gravity = 15;
@@ -186,6 +189,7 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
     private double m_WatchUntil;
     private float m_WatchYaw;
     private double m_CrouchUntil;
+    private bool m_Crawls;
     private double m_GrenadeUntil;
     private byte m_GrenadeSlot;
     private Vector3 m_GrenadeMiss;
@@ -239,14 +243,22 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         }
     }
 
+    /// <summary>Takes every crawlway there is, for tests.</summary>
+    public bool AlwaysCrawls { get; init; }
+
     public void SearchPath(in PlayerState state, double time)
     {
         WantsPath = false;
         m_Replan = false;
         m_NextPath = time + 0.6 + (m_Random.NextDouble() * 0.6);
+        if (m_Destination is null && m_Grid.HasCrawlways)
+        {
+            m_Crawls = AlwaysCrawls || m_Random.Next(CrawlChance) == 0;
+        }
+
         Vector3 destination = m_Destination ?? ChooseDestination(state, time);
         m_Destination = destination;
-        m_Path = m_Grid.FindPath(state.Position, destination);
+        m_Path = m_Grid.FindPath(state.Position, destination, m_Crawls);
         m_Corner = 1;
         if (m_Path is null)
         {
@@ -302,6 +314,11 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
         if (state.Swims)
         {
             command = command with { Buttons = Swim(state, command.Buttons) };
+        }
+
+        if (IsCrawlwayNear(state))
+        {
+            command = command with { Buttons = (command.Buttons | InputButtons.Crouch) & ~InputButtons.Jump };
         }
 
         return view.Blind ? command with { Buttons = command.Buttons & ~InputButtons.Fire } : command;
@@ -710,6 +727,29 @@ public sealed class BotBrain(NavGrid grid, GameMap map, WeaponCatalog weapons, B
     }
 
     // ---------- Moving ----------
+
+    /// <summary>In a crawlway, or right in front of one that the way leads into.</summary>
+    private bool IsCrawlwayNear(in PlayerState state)
+    {
+        if (!m_Grid.HasCrawlways)
+        {
+            return false;
+        }
+
+        if (m_Grid.IsLow(state.Position))
+        {
+            return true;
+        }
+
+        if (m_Path is null || m_Corner >= m_Path.Count)
+        {
+            return false;
+        }
+
+        Vector3 way = m_Path[m_Corner] - state.Position;
+        float length = new Vector2(way.X, way.Z).Length();
+        return m_Grid.IsLow(length < CrawlAhead ? m_Path[m_Corner] : state.Position + (way * (CrawlAhead / length)));
+    }
 
     /// <summary>At the surface, unless the way leads through something below it.</summary>
     private InputButtons Swim(in PlayerState state, InputButtons buttons)

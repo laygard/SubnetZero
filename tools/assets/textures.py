@@ -3,6 +3,7 @@
 Usage: python textures.py <output folder>
 Writes <name>_albedo.jpg, <name>_normal.jpg and <name>_orm.jpg (occlusion, roughness, metal), all seamless.
 """
+import math
 import os
 import sys
 
@@ -110,6 +111,21 @@ def floor(folder):
     base = base * (1 - 0.6 * cracks - 0.6 * groove)[..., None]
     height = 0.7 + 0.03 * soft + 0.05 * grain + 0.03 * fine - 0.35 * cracks - 0.6 * groove
     save(folder, "floor", base, height, 0.86 - 0.22 * stains + 0.05 * grain, depth=0.009)
+
+
+def epoxy(folder):
+    """The painted floor of a hall: smooth, light grey, with tracks of tyres and scratches."""
+    soft, fine, orange = noise(311, 1.9), noise(312, 0.5, 30), noise(313, 0.3, 90, 260)
+    dull = smoothstep(0.0, 0.8, noise(314, 1.4, 2, 120))
+    tracks = smoothstep(0.35, 0.95, noise(315, 1.2, 2, 200, (9, 0.7), 0.4)) + smoothstep(0.4, 0.95, noise(316, 1.2, 2, 200, (0.7, 9), 0.3))
+    scratch = smoothstep(0.62, 0.85, noise(317, 0.4, 20, 400, (0.4, 14), 0.9)) + smoothstep(0.62, 0.85, noise(318, 0.4, 20, 400, (0.4, 14), 2.3))
+    chips = smoothstep(0.78, 0.84, noise(319, 0.9, 12, 300)) * smoothstep(0.1, 0.5, noise(320, 1.6))
+    base = mix(color((168, 171, 170)), color((152, 155, 154)), (0.5 + 0.5 * soft)[..., None]) * (1 + 0.025 * fine)[..., None]
+    base = mix(base, color((112, 111, 107)), np.clip(0.18 * dull + 0.3 * tracks, 0, 0.6)[..., None])
+    base = mix(base, color((190, 191, 188)), np.clip(0.3 * scratch, 0, 0.4)[..., None])
+    base = mix(base, color((118, 114, 106)), chips[..., None])
+    height = 0.7 + 0.05 * soft + 0.03 * orange - 0.08 * np.clip(scratch, 0, 1) - 0.4 * chips
+    save(folder, "epoxy", base, height, np.clip(0.3 + 0.16 * dull + 0.14 * tracks + 0.16 * scratch + 0.4 * chips, 0.26, 0.9), depth=0.002, meters=4.0)
 
 
 def brick(folder):
@@ -443,6 +459,24 @@ def ballast(folder):
     save(folder, "ballast", base, height + 0.012 * fine, 0.93 - 0.05 * tone, depth=0.055, meters=2.0)
 
 
+def tread(folder):
+    """Steel plate with raised grains in both directions, as on the decks of ships."""
+    meters, count = 1.2, 40
+    x, y = np.meshgrid((np.arange(SIZE) + 0.5) / SIZE * count, (np.arange(SIZE) + 0.5) / SIZE * count)
+    column, row = np.floor(x), np.floor(y)
+    # Every other grain is turned by a quarter.
+    turn = np.where((column + row) % 2 == 0, 1, -1) * math.pi / 4
+    dx, dy = x - column - 0.5, y - row - 0.5
+    along, across = dx * np.cos(turn) + dy * np.sin(turn), -dx * np.sin(turn) + dy * np.cos(turn)
+    grain = smoothstep(1.0, 0.45, np.sqrt((along / 0.47) ** 2 + (across / 0.17) ** 2))
+    soft, fine = noise(911, 1.4, 1, 24), noise(912, 0.6, 20)
+    worn = smoothstep(0.35, 0.8, soft)
+    base = np.array((0.62, 0.63, 0.64)) * (0.86 + 0.1 * soft + 0.05 * fine)[..., None]
+    base = mix(base, np.array((0.84, 0.85, 0.86)) * np.ones_like(base), (grain * (0.35 + 0.12 * worn))[..., None])
+    base = mix(base, np.array((0.42, 0.41, 0.4)) * np.ones_like(base), ((1 - grain) * (0.3 - 0.1 * worn))[..., None])
+    save(folder, "tread", base, grain * 0.9 + 0.1 * soft, 0.5 - 0.06 * grain + 0.06 * (1 - worn), 0.3, depth=0.0022, meters=meters)
+
+
 def rubble(folder):
     """Masonry of field stones in rough layers with light, partly washed out mortar. Two and a half meters."""
     random = np.random.default_rng(201)
@@ -581,6 +615,7 @@ if __name__ == "__main__":
     os.makedirs(target, exist_ok=True)
     concrete(target)
     floor(target)
+    epoxy(target)
     brick(target)
     plaster(target)
     wood(target)
@@ -596,6 +631,7 @@ if __name__ == "__main__":
     setts(target)
     ballast(target)
     rubble(target)
+    tread(target)
     tiles(target)
     grass(target)
     roof_tiles(target)

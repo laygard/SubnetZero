@@ -451,7 +451,7 @@ def parlour():
     room.fix("carpet_red/floor", (31.3, y + 0.02, 5.6), 6, 1.35)
     room.put("low_table", (31.2, y, 5.5), 8)
     room.group((31.2, y + 0.4, 5.5), 8, ("tea_set", -0.1, 0, 0, 5), ("goblet", 0.32, 0, 0.05, 0))
-    room.put("chair_gothic", (30.2, y, 5.8), -80)
+    room.put("armchair", (30.0, y, 5.8), -80)
     room.put("bench_painted", (32.98, y, 5.7), WEST)
     room.prop("bookcase", (32.98, y, 8.4), WEST)
     for k, up in enumerate((0.352, 0.602, 0.862, 1.152, 1.502)):
@@ -472,8 +472,9 @@ def parlour():
     room.put("cabinet_painted", (26.2, y, 2.7), SOUTH)
     room.group((26.2, y + 1.0, 2.7), SOUTH, ("copper_vase", -0.32, 0, 0, 0), ("wood_bowl", 0.2, 0, 0, 0))
     room.fix("carpet_blue/floor", (19.0, y + 0.02, 8.6), 85, 1.2)
-    room.put("chest_wood", (16.68, y, 8.6), EAST)
-    room.put("chair_painted", (16.75, y, 6.6), EAST)
+    room.put("sofa_old", (16.92, y, 8.6), EAST)
+    room.put("armchair", (18.5, y, 10.55), 12)
+    room.put("chest_wood", (16.68, y, 4.6), EAST)
     room.fix("fabrics/coat_indigo", (16.42, y + 1.75, 10.6), EAST)
     return room
 
@@ -585,6 +586,7 @@ def tower_office():
     room.put("chair", (17.15, y, -10.3), 12)
     room.put("plant_tall", (17.05, y, -9.15), 200)
     room.put("water_cooler", (13.1, y, -8.75), NORTH)
+    room.put("sofa_leather", (11.0, y, -8.98), NORTH)
     room.put("waste_bin", (13.05, y, -17.3), 0)
     room.put("locker", (9.3, y, -17.3), SOUTH)
     room.put("locker", (9.72, y, -17.3), SOUTH)
@@ -606,11 +608,10 @@ def tower_quarters():
     room.light((-13.0, y + 2.3, -16.2), 5, 1.3)
     for z in (-14.5, -14.08, -13.66):
         room.put("locker", (-17.34, y, z), EAST)
-    room.put("bench_painted", (-17.3, y, -12.4), EAST)
     room.fix("fabrics/coat_indigo", (-17.58, y + 1.85, -12.7), EAST)
     room.fix("fabrics/coat_olive", (-17.58, y + 1.85, -12.0), EAST)
     room.fix("fabrics/hat", (-17.25, y + 1.8, -14.08), 30)
-    shelf(room, -17.28, y, -10.9, EAST, 1)
+    shelf(room, -17.28, y, -10.65, EAST, 1)
     room.put("tool_chest", (-17.35, y, -9.6), EAST)
     room.put("toolbox", (-17.35, y + 0.65, -9.6), EAST + 8)
     room.put("crate_army", (-11.2, y, -8.85), 2)
@@ -618,6 +619,9 @@ def tower_quarters():
     room.put("oil_can", (-11.4, y + 0.6, -8.85), 30)
     room.put("cable_drum", (-12.6, y, -9.05), 90)
     room.put("waste_bin", (-15.0, y, -17.3), 0)
+    room.put("bed_iron", (-17.1, y, -12.25), 0)
+    room.put("suitcase", (-16.3, y, -12.9), 70)
+    room.put("armchair", (-9.75, y, -17.1), SOUTH + 14)
     room.prop("clock_wall", (-13.0, y + 1.95, -17.6), SOUTH, 1.2)
     return room.rooms()
 
@@ -661,15 +665,17 @@ def yard_office():
     room.put("water_cooler", (13.2, 0, -9.45), NORTH)
     # Corner to put the feet up
     room.fix("carpet_wool/floor", (13.7, 0.02, -12.1), 3, 1.0)
-    room.put("bench_painted", (12.7, 0, -12.1), EAST)
-    room.put("low_table", (13.65, 0, -12.2), 86)
-    room.group((13.65, 0.4, -12.2), EAST, ("tea_set", 0.05, 0, 0, 10))
-    room.put("chair", (13.5, 0, -11.1), 10)
-    room.put("plant_tall", (12.9, 0, -13.35), 80)
+    room.put("sofa_leather", (12.86, 0, -12.0), EAST)
+    room.put("low_table", (13.85, 0, -12.2), 86)
+    room.group((13.85, 0.4, -12.2), EAST, ("tea_set", 0.05, 0, 0, 10))
+    room.put("chair", (14.1, 0, -11.05), 10)
+    room.put("plant_tall", (12.9, 0, -13.45), 80)
+    room.put("stove", (15.2, 0, -19.6), SOUTH)
+    room.put("kettle", (15.08, 0.86, -19.68), 200)
     room.put("table_wood", (18.2, 0, -10.0), WEST)
     set_table(room, 18.2, 0.8, -10.0, WEST, ("copper_pot", 0.3, 0, 0), ("mug", -0.05, 0.1, 0), ("mug", -0.2, -0.05, 60), ("bottle", -0.38, 0.05, 0))
     room.put("commode", (14.6, 0, -9.5), NORTH)
-    room.group((14.6, 1.03, -9.5), NORTH, ("tins", -0.25, 0, 0, 0), ("copper_pot", 0.2, 0, 0, 0))
+    room.group((14.6, 1.03, -9.5), NORTH, ("microwave", -0.15, 0, 0, 3), ("tins", 0.36, 0, 0, 0))
     for z in (-12.6, -5.0, -17.2):
         room.light((15.5, 2.79, z), 8.5, 2.6, "#f2f0e2")
     room.light((15.5, 3.2, -1.6), 6.5, 2.0, "#f2f0e2")
@@ -684,7 +690,8 @@ def signal_box():
     set_table(room, -0.9, y + 0.74, 4.32, NORTH, ("desk_lamp", -0.7, -0.1, 160), ("clipboard", -0.2, 0.12, 8), ("binders", 0.3, -0.18, 0), ("mug", 0.62, 0.1, 0), ("clock_bell", 0.75, -0.1, 0))
     room.put("office_chair", (-1.1, y, 3.4), 200)
     room.put("table_small", (-5.4, y, 0.4), EAST)
-    room.put("stool", (-5.35, y, 1.4), 0)
+    room.put("armchair", (-5.35, y, 1.55), EAST + 8)
+    room.put("kettle", (-5.4, y + 0.55, 0.4), 60)
     room.put("cabinet_painted", (1.5, y, 2.0), WEST)
     room.group((1.5, y + 1.0, 2.0), WEST, ("tea_set", 0.12, 0, 0, 5), ("cactus", -0.38, 0, 0, 0))
     room.put("chair", (-0.4, y, -2.4), 170)
@@ -798,6 +805,8 @@ def control_building():
             if (k + i) % 4 != 3:
                 room.prop("binders", (4.42, y + up, 5.2 + i * 0.4), WEST + (i - 1) * 3, 0.8 if k == 1 else 0.86)
     room.put("plant_tall", (4.1, y, 7.1), 30)
+    room.put("sofa_leather", (0.4, y, -2.24), SOUTH)
+    room.put("suitcase", (1.75, y, -2.5), SOUTH)
     room.put("table_wood", (-4.3, y, -0.2), EAST)
     set_table(room, -4.3, y + 0.8, -0.2, EAST, ("tea_set", 0.1, 0, 5), ("mug", -0.38, 0.05, 0))
     room.put("chair", (-3.5, y, -0.1), 84)
@@ -841,6 +850,7 @@ def turbine_hall():
     room.put("crate_army", (-18.62, 0.45, 3.0), 4)
     room.put("gas_bottle", (-21.0, 0, 2.6), 0)
     room.put("gas_bottle", (-21.42, 0, 2.62), 60)
+    room.put("generator", (-14.75, 0, 9.5), WEST)
     room.put("broom", (-14.55, 0, 11.4), WEST)
     # Place of the machinist on the gallery
     y = 2.8
@@ -953,6 +963,345 @@ def kiosk():
     return room
 
 
+# ---------- Ski resort ----------
+
+def hotel_hall():
+    room = Furnished("hotel hall", (-25.8, 1.9, -11.8), (-6.2, 9, 9.8))
+    y, up = 2.0, 4.8
+    # Around the fire: people have sat here with tea and wine
+    room.fix("carpet_red/floor", (-22.9, y + 0.02, -3.9), 4, 1.3)
+    room.fix("carpet_wool/floor", (-18.3, y + 0.02, -5.6), 86, 1.25)
+    room.put("low_table", (-23.0, y, -3.8), 90)
+    set_table(room, -23.0, y + 0.4, -3.8, EAST, ("tea_set", 0.05, 0.02, 8), ("mug", -0.33, 0.1, 40))
+    room.put("chair_gothic", (-24.4, y, -3.4), EAST - 8)
+    room.put("chair_gothic", (-24.05, y, -4.75), EAST + 14)
+    room.put("armchair", (-22.9, y, -5.75), SOUTH + 8)
+    room.put("low_table", (-18.4, y, -5.6), 90)
+    set_table(room, -18.4, y + 0.4, -5.6, EAST, ("wine_red", 0.1, 0.05, 0), ("goblet", -0.15, 0.08, 0), ("goblet", 0.3, -0.12, 70))
+    room.put("sofa_leather", (-17.0, y, -5.6), WEST + 2)
+    room.put("armchair", (-18.6, y, -7.1), SOUTH - 12)
+    # Two more places to sit, one on each side of the open middle
+    room.fix("carpet_teal/floor", (-12.1, y + 0.02, 0.6), 88, 1.1)
+    room.put("sofa_old", (-13.1, y, 0.6), EAST + 1)
+    room.put("low_table", (-11.9, y, 0.6), 92)
+    set_table(room, -11.9, y + 0.4, 0.6, EAST, ("books_pile", -0.3, 0, 14), ("tea_set", 0.18, 0.02, 0))
+    room.put("plant_tall", (-13.1, y, -1.2), 0)
+    room.fix("carpet_blue/floor", (-21.7, y + 0.02, 1.7), 86, 1.0)
+    room.put("sofa_old", (-20.4, y, 1.6), WEST - 1)
+    room.put("low_table", (-21.7, y, 1.6), 90)
+    set_table(room, -21.7, y + 0.4, 1.6, EAST, ("mug", 0.2, 0.05, 40), ("books_pile", -0.2, 0, 80))
+    room.put("armchair", (-23.0, y, 2.2), EAST - 14)
+    # Wood for the night
+    room.put("basket", (-19.3, y, -4.6), 0)
+    room.put("pail_wood", (-19.4, y, -3.1), 30)
+    # Corner with books at the west wall
+    room.put("bookcase", (-25.3, y, 3.3), EAST)
+    room.put("commode", (-25.33, y, -7.4), EAST)
+    set_table(room, -25.33, y + 1.03, -7.4, EAST, ("clock_bell", 0, -0.02, 0), ("candle_brass", 0.33, 0, 0), ("vase_blue", -0.33, 0, 20))
+    room.prop("painting", (-25.6, y + 1.55, 1.9), EAST, 1.5)
+    room.prop("painting", (-25.6, y + 1.7, -8.5), EAST, 1.7)
+    room.put("plant_tall", (-25.1, y, -8.9), 0)
+    # Reception: keys, papers and a bell, luggage in front of it
+    room.put("office_chair", (-14.6, y, 6.4), 170)
+    set_table(room, -13.9, y + 1.1, 4.9, NORTH, ("monitor", 0.7, 0.05, 180), ("clipboard", 0.05, -0.08, 10), ("books_pile", -0.5, 0.05, 6), ("vase_white", -1.05, 0.08, 0), ("mug", 0.3, 0.2, 60))
+    room.fix("church/flowers", (-12.95 + 0.1, y + 1.31, 4.98), 20, 0.9)
+    room.put("cabinet_painted", (-14.6, y, 9.3), NORTH)
+    set_table(room, -14.6, y + 1.005, 9.3, NORTH, ("books_row", -0.3, 0, 0), ("books_row", -0.05, 0, 0), ("lantern_wood", 0.33, 0, 0))
+    room.prop("clock_wall", (-14.6, y + 2.2, 9.6), NORTH, 1.6)
+    room.put("chest_wood", (-16.5, y, 5.0), 82)
+    room.put("chest_wood", (-16.5, y + 0.349, 5.0), 88)
+    room.put("carton", (-16.55, y, 5.85), 12)
+    room.put("suitcase", (-14.75, y, 3.95), 8)
+    room.put("suitcase", (-13.7, y, 3.8), -24)
+    room.put("suitcase", (-16.6, y, 4.05), 80)
+    room.put("chalkboard", (-19.0, y, 5.2), 160)
+    # Breakfast tables in the south west
+    for x, z, turn in ((-24.0, 6.6, 0), (-20.3, 7.6, 90), (-23.2, 8.7, 0)):
+        room.put("table_wood", (x, y, z), turn)
+    set_table(room, -24.0, y + 0.8, 6.6, NORTH, ("breakfast", 0.22, 0.12, 6), ("mug", -0.12, 0.15, 30), ("milk_jug", -0.32, -0.1, 20))
+    set_table(room, -20.3, y + 0.8, 7.6, EAST, ("bread_basket", 0.0, 0, 12), ("carafe", 0.35, 0.02, 0), ("mug", -0.3, 0.12, 80))
+    set_table(room, -23.2, y + 0.8, 8.7, NORTH, ("candle_wood", 0, 0, 0), ("goblet", 0.28, 0.1, 0), ("goblet", -0.25, -0.05, 0))
+    room.put("chair_painted", (-24.0, y, 5.75), 178)
+    room.put("chair_painted", (-24.98, y, 6.65), EAST + 5)
+    room.put("chair_painted", (-19.45, y, 7.5), WEST - 6)
+    room.put("chair_painted", (-21.15, y, 7.7), EAST + 12)
+    room.put("chair_painted", (-22.2, y, 8.75), WEST + 8)
+    # East side below the gallery: coats and boots, water
+    room.put("bench_painted", (-6.72, y, 6.4), WEST)
+    room.fix("fabrics/coat_indigo", (-6.42, y + 1.8, 6.15), WEST)
+    room.fix("fabrics/coat_olive", (-6.42, y + 1.8, 6.75), WEST, 0.95)
+    room.put("sign_stand", (-15.3, y, 8.0), 20)
+    room.put("commode", (-10.8, y, -11.25), SOUTH)
+    set_table(room, -10.8, y + 1.03, -11.25, SOUTH, ("candelabrum", 0.1, 0, 0), ("copper_jug", -0.32, 0, 40))
+    room.prop("painting", (-9.2, y + 1.6, -11.6), SOUTH, 1.5)
+    room.put("wine_barrel", (-6.9, y, -10.9), 0)
+    room.put("plant", (-16.9, y, -11.2), 0)
+    room.put("extinguisher_stand", (-6.6, y, -4.4), WEST)
+    # Gallery
+    for z, turn in ((-7.0, 90),):
+        room.put("table_small", (-7.0, up, z), turn)
+        set_table(room, -7.0, up + 0.55, z, WEST, ("books_pile", 0.08, 0, 20), ("mug", -0.2, 0.05, 0))
+    room.put("bookcase", (-15.6, up, -11.3), SOUTH)
+    room.put("armchair", (-14.2, up, -11.0), 172)
+    room.put("sofa_leather", (-9.4, up, -11.1), SOUTH)
+    room.put("bookcase", (-11.5, up, -11.3), SOUTH)
+    room.put("plant_tall", (-6.95, up, -11.1), 0)
+    room.fix("carpet_blue/floor", (-14.2, up + 0.02, -9.7), 90, 1.0)
+    room.prop("painting", (-6.4, up + 1.55, -4.6), WEST, 1.6)
+    room.fix("carpet_teal/wall", (-6.4, up + 0.5, -0.4), WEST)
+    # Iron chandeliers in the hall, lanterns below the gallery and at the walls
+    for x, z, turn in ((-15.4, -4.6, 20), (-15.4, 2.4, 50), (-22.6, 4.6, 5)):
+        room.fix("chandelier_iron", (x, 6.8, z), turn, 1.75)
+        room.light((x, 6.5, z), 12, 3.4)
+    for x, z in ((-14.6, -9.9), (-8.0, -6.6)):
+        room.fix("lamp_hanging", (x, 3.42, z), 0, 0.85)
+        room.light((x, 3.3, z), 6, 1.6)
+    for x, z, h, way in ((-25.6, -9.4, 1.75, EAST), (-25.6, 4.6, 1.75, EAST), (-19.2, 9.6, 1.75, NORTH), (-6.4, 4.4, 1.75, WEST), (-12.0, -11.6, 4.4, SOUTH), (-6.4, -8.0, 4.4, WEST)):
+        room.fix("lamp_wall", (x, y + h, z), way)
+    room.light((-9.0, 6.6, -9.8), 7, 1.7)
+    room.light((-25.0, 4.0, -9.6), 5, 1.2)
+    # The fire itself
+    room.light((-22.3, 2.9, -3.8), 5.5, 2.4, "#ff9a4a")
+    room.light((-19.1, 2.9, -3.8), 5.5, 2.4, "#ff9a4a")
+    return room
+
+
+def cable_station():
+    room = Furnished("cable car station", (-1.8, 1.9, -7.8), (7.8, 6.8, 5.8))
+    y = 2.0
+    desk_things(room, 0.5, y, -7.1, SOUTH, ("clipboard", -0.35, 0.18, 10))
+    room.put("locker", (-1.32, y, -6.9), EAST)
+    room.put("locker", (-1.32, y, -6.48), EAST)
+    room.put("tool_chest", (7.38, y, -6.6), WEST)
+    room.put("toolbox", (7.38, y + 0.652, -6.6), WEST + 8)
+    shelf(room, 7.28, y, -5.2, WEST, 0)
+    room.put("cable_drum", (6.9, y, -3.6), 0)
+    room.put("oil_can", (7.3, y, -2.7), 30)
+    room.put("spade", (7.4, y, 0.4), WEST)
+    room.put("broom", (7.4, y, 0.9), WEST)
+    room.put("bench_painted", (4.9, y, 5.25), NORTH)
+    room.put("waste_bin", (5.8, y, 5.35), 0)
+    room.put("sign_stand", (-1.1, y, 4.9), EAST + 20)
+    room.put("extinguisher_stand", (-1.38, y, 2.0), EAST)
+    room.prop("clock_wall", (3.0, y + 3.0, 5.6), NORTH, 1.9)
+    room.put("crate_plastic", (6.9, y, 5.2), 6)
+    room.put("crate_plastic", (6.92, y + 0.254, 5.2), -4)
+    for x, z in ((0.2, -5.2), (0.2, 3.4), (6.2, -5.2), (6.2, 3.4)):
+        room.fix("lamp_caged", (x, 6.0, z), 90)
+        room.light((x, 5.7, z), 8.5, 2.3, "#f2efe2")
+    return room
+
+
+def ski_changing_rooms():
+    room = Furnished("changing rooms", (13.3, 1.9, -22.1), (27.1, 8.6, -9.3))
+    y = 2.0
+    for z in (-20.6, -16.4):
+        room.put("bench_painted", (26.68, y, z), WEST)
+    room.put("towels", (26.65, y, -19.6), WEST)
+    room.put("towels", (24.8, y, -21.5), 170)
+    room.put("bench_painted", (20.4, y, -21.6), SOUTH)
+    room.put("basket_lid", (21.6, y, -21.55), 176)
+    room.put("stool", (22.2, y, -13.35), 0)
+    room.put("towels", (22.2, y + 0.6, -13.35), 100)
+    room.put("waste_bin", (26.7, y, -10.0), 0)
+    room.put("plant_tall", (26.4, y, -11.2), 0)
+    room.put("bench_painted", (14.2, y, -9.75), NORTH)
+    room.put("bucket", (18.2, y, -21.4), 0)
+    room.put("broom", (17.9, y, -20.7), WEST)
+    room.put("bottle", (21.2, y + 1.8, -14.2), 0)
+    room.fix("fabrics/hat", (22.6, y + 1.8, -14.2), 30)
+    room.fix("fabrics/coat_olive", (26.98, y + 1.8, -13.4), WEST)
+    room.fix("fabrics/coat_indigo", (26.98, y + 1.8, -14.1), WEST)
+    room.prop("clock_wall", (26.0, y + 2.5, -9.4), NORTH, 1.6)
+    room.put("extinguisher_stand", (13.7, y, -13.2), EAST)
+    for x, z in ((15.9, -12.0), (15.9, -17.6), (21.4, -11.6), (21.4, -16.4), (22.8, -20.4), (25.6, -16.4)):
+        room.fix("lamp_hanging", (x, 6.44, z), 0)
+        room.light((x, 6.3, z), 8, 2.0, "#f7ead0")
+    return room
+
+
+def outdoor_bath():
+    room = Furnished("outdoor bath", (12.3, 1.9, -9.0), (34.1, 6, 9.7))
+    y = 2.0
+    for z, turn in ((-5.9, WEST - 6), (6.6 - 11.0, WEST + 5)):
+        room.put("lounger", (32.9, y, z), turn)
+    room.put("wood_stool", (32.2, y, -7.6), 10)
+    room.put("mug", (32.2, y + 0.43, -7.6), 0)
+    for x in (27.2, 28.2):
+        room.put("lounger", (x, y, 8.5), NORTH)
+    room.put("towels", (29.1, y, 9.2), NORTH)
+    room.put("towels", (19.2, y + 1.1, -6.2), 12)
+    room.put("bottle", (20.5, y + 1.1, -6.1), 0)
+    room.put("mug", (20.7, y + 1.1, -6.3), 0)
+    room.put("basket", (13.0, y, -8.4), 0)
+    room.put("plant_tall", (12.9, y, 9.0), 0)
+    room.put("plant_tall", (33.4, y, 9.0), 0)
+    room.put("bench_painted", (19.4, y, 9.2), NORTH)
+    room.put("trash_bin", (16.4, y, 9.1), NORTH)
+    room.put("towels", (30.6, y + 1.1, -6.7), 80)
+    room.prop("clock_wall", (16.6, y + 2.9, -9.0), SOUTH, 1.9)
+    return room
+
+
+def hangar_cabin():
+    """The aircraft from inside: whoever builds it has left tools, cables and cartons."""
+    room = Furnished("cabin", (-14.9, 2.75, -1.95), (14.9, 5.35, 1.95))
+    y = 2.8
+    room.put("cable_drum", (-14.4, y, 1.2), 90)
+    room.put("carton", (-14.5, y, 0.35), 12)
+    room.put("carton_stack", (-14.4, y, -1.3), 90)
+    room.put("toolbox", (-11.2, y, 1.6), NORTH)
+    room.put("tool_cart", (-9.9, y, 1.45), NORTH)
+    room.put("canister", (-10.7, y, 1.6), 20)
+    room.put("bucket", (-8.6, y, 1.55), 0)
+    room.put("carton_stack", (-6.0, y, 1.4), NORTH)
+    room.put("carton", (-5.45, y, 1.0), 8)
+    room.put("cable_drum", (-3.0, y, -1.35), 0)
+    room.put("toolbox", (-3.0, y, 1.6), NORTH)
+    room.put("tins", (-2.3, y, 1.6), NORTH)
+    room.put("crate_army", (0.2, y, 1.5), NORTH)
+    room.put("crate_army", (0.25, y + 0.3, 1.5), NORTH + 6)
+    room.put("ladder", (-1.4, y, 1.4), NORTH)
+    room.put("carton", (1.3, y, -1.5), 14)
+    room.put("carton", (1.9, y, -1.55), -8)
+    room.put("bucket", (3.2, y, -1.6), 0)
+    # Kitchen: what is there already stands on top of it
+    room.put("carton", (9.25, y + 1.1, 1.45), 6)
+    room.put("carafe", (9.3, y + 1.1, 0.95), 30)
+    for i, z in enumerate((0.5, 0.62, 0.74)):
+        room.put("mug", (9.2 + 0.05 * (i % 2), y + 1.1, z), 40 * i)
+    room.put("toolbox", (10.3, y, -1.6), SOUTH)
+    room.put("oil_can", (13.3, y, -1.6), 40)
+    room.put("canister", (13.7, y, -1.55), 10)
+    room.put("cable_drum", (14.3, y, 0.6), 90)
+    room.put("carton", (14.3, y, -1.3), -12)
+    room.put("broom", (14.6, y, -0.6), WEST)
+    room.put("extinguisher", (14.6, y, 1.35), WEST)
+    for x in (-12.6, -7.0, -1.2, 4.9, 7.6, 10.6, 13.4):
+        if not 3.5 < x < 9:
+            room.fix("lamp_caged", (x, 5.66, 0), 90, 0.8)
+        room.light((x, 5.0, 0), 6, 1.7, "#f4f1e6")
+    return room
+
+
+def hangar_workshop():
+    """Engines are taken apart here."""
+    room = Furnished("engine workshop", (-5.95, -0.05, 9.85), (14.55, 4.6, 21.95))
+    y = 0.0
+    for z in (10.5, 10.9):
+        room.put("gas_bottle", (-5.7, y, z), 0)
+    room.put("tool_chest", (-0.9, y, 10.05), SOUTH)
+    room.put("toolbox", (-0.9, y + 0.652, 10.05), SOUTH + 8)
+    room.put("tool_cart", (-0.1, y, 16.0), EAST)
+    room.put("hand_truck", (-5.5, y, 20.9), EAST)
+    room.put("crate_army", (-3.9, y, 21.5), NORTH)
+    room.put("crate_army", (-3.9, y + 0.3, 21.5), NORTH + 5)
+    room.put("crate_army", (-3.0, y, 21.5), NORTH - 3)
+    shelf(room, -1.6, y, 21.6, NORTH, 0)
+    shelf(room, -0.6, y, 21.6, NORTH, 1)
+    room.put("stool_bar", (3.0, y, 19.05), 0)
+    room.put("waste_bin", (5.4, y, 20.0), 0)
+    room.put("cable_drum", (6.6, y, 21.3), 0)
+    room.put("generator", (8.0, y, 21.5), NORTH)
+    room.put("canister", (8.8, y, 21.6), 12)
+    room.put("canister", (9.2, y, 21.55), -8)
+    room.put("extinguisher_stand", (14.3, y, 13.2), WEST)
+    room.put("barrel", (14.2, y, 17.1), 0)
+    room.put("ladder", (10.6, y, 10.2), SOUTH)
+    room.put("oil_can", (11.5, y, 10.05), 30)
+    desk_things(room, 10.6, y, 21.4, NORTH, ("clipboard", -0.35, 0.18, 10))
+    room.prop("clock_wall", (0.6, 3.0, 9.85), SOUTH, 1.8)
+    for x, z in ((-3.4, 12.4), (-2.2, 19.0), (3.4, 12.2), (3.4, 18.6), (9.6, 12.2), (9.6, 18.6)):
+        room.fix("lamp_hanging", (x, 4.3, z), 0, 1.0)
+        room.light((x, 4.0, z), 8, 2.1, "#fbeed2")
+    return room
+
+
+def hangar_paint_shop():
+    room = Furnished("paint shop", (-19.9, -0.05, 8.45), (-10.45, 4.4, 21.95))
+    y = 0.0
+    room.put("ladder", (-10.8, y, 12.6), WEST)
+    room.put("barrel", (-18.9, y, 21.4), 0)
+    room.put("barrel", (-18.2, y, 21.5), 40)
+    room.put("bucket", (-14.4, y, 13.0), 0)
+    room.put("bucket", (-13.9, y, 13.2), 0)
+    room.put("canister", (-12.6, y, 11.2), 20)
+    for i, x in enumerate((-13.6, -12.7, -11.8)):
+        shelf(room, x, y, 21.6, NORTH, i % 2)
+    room.put("waste_bin", (-11.0, y, 16.2), 0)
+    room.put("locker", (-13.4, y, 8.72), SOUTH)
+    room.put("locker", (-12.95, y, 8.72), SOUTH)
+    room.put("locker", (-12.5, y, 8.72), SOUTH)
+    room.put("extinguisher_stand", (-10.75, y, 11.9), WEST)
+    for x in (-18.6, -15.4, -12.4):
+        for z in (10, 14):
+            room.light((x, 4.1, z), 7, 1.7, "#f3f6fa")
+    room.light((-15, 4.0, 19), 8, 1.6, "#f3f6fa")
+    return room
+
+
+def hangar_hall():
+    """Between the aircraft and the walls: what is needed for the work stands on both sides of the marked ways."""
+    room = Furnished("hall", (-20.5, -0.05, -15.9), (20.5, 4.75, 9.3))
+    y = 0.0
+    for i, x in enumerate((-13.4, -12.4)):
+        shelf(room, x, y, -15.7, SOUTH, i % 2)
+    room.put("tool_chest", (-6.6, y, -15.6), SOUTH)
+    room.put("toolbox", (-6.6, y + 0.652, -15.6), SOUTH + 8)
+    room.put("tool_cart", (-5.2, y, -15.4), SOUTH)
+    room.put("gas_bottle", (13.2, y, -15.0), 0)
+    room.put("gas_bottle", (13.2, y, -14.6), 40)
+    room.put("cable_drum", (3.2, y, -15.3), 0)
+    room.put("carton_stack", (4.6, y, -15.5), SOUTH)
+    room.put("hand_truck", (5.6, y, -15.5), SOUTH)
+    room.put("generator", (12.0, y, -15.4), SOUTH)
+    room.put("canister", (12.9, y, -15.6), 15)
+    room.put("waste_bin", (-20.2, y, -10.8), EAST)
+    room.put("bench_painted", (-20.2, y, 4.4), EAST)
+    room.put("water_cooler", (-20.3, y, 3.0), EAST)
+    room.put("locker", (-20.3, y, -12.4), EAST)
+    room.put("locker", (-20.3, y, -11.95), EAST)
+    room.put("locker", (-20.3, y, -11.5), EAST)
+    room.put("barrel", (20.1, y, -13.4), 0)
+    room.put("barrel", (20.1, y, -12.7), 30)
+    room.put("pallet", (19.8, y, -5.4), 90)
+    room.put("carton_stack", (19.8, y + 0.15, -5.4), WEST)
+    room.put("extinguisher_stand", (20.2, y, 0.2), WEST)
+    return room
+
+
+def hangar_store():
+    room = Furnished("store of parts", (-13.9, -0.05, -21.95), (13.55, 4.75, -16.45))
+    y = 0.0
+    for i, x in enumerate((-9.6, -8.6, -7.6)):
+        shelf(room, x, y, -21.6, SOUTH, i % 2)
+    room.put("trolley", (-3.4, y, -20.4), 84)
+    room.put("carton_stack", (0.6, y, -21.5), SOUTH)
+    room.put("carton", (1.4, y, -21.6), SOUTH + 9)
+    room.put("hand_truck", (-0.2, y, -21.4), SOUTH)
+    desk_things(room, 10.4, y, -21.4, SOUTH, ("binders", -0.45, -0.1, 0))
+    room.put("locker", (13.2, y, -20.6), WEST)
+    room.put("locker", (13.2, y, -20.15), WEST)
+    room.put("crate_small", (11.9, y, -16.9), NORTH)
+    room.put("crate_small", (-12.9, y, -16.9), NORTH + 6)
+    room.put("pallet", (4.6, y, -17.2), 4)
+    room.put("carton", (4.4, y + 0.15, -17.2), 14)
+    # Goods that came in and wait on their pallets, next to the wall
+    for x, turn in ((-7.0, 3), (-5.6, -4), (2.6, 90), (6.4, 2)):
+        room.put("pallet", (x, y, -17.15), turn)
+        room.put("carton_stack", (x - 0.15, y + 0.15, -17.15), turn + 90)
+    room.put("trolley", (4.6, y, -20.9), 80)
+    room.put("crate_army", (12.4, y, -21.4), SOUTH)
+    room.put("crate_army", (12.4, y + 0.3, -21.4), SOUTH + 4)
+    room.put("tires", (8.4, y, -21.3), 0)
+    room.put("cable_drum", (-13.2, y, -18.6), 90)
+    for x in (-10.6, -3.6, 3.6, 10.6):
+        for z in (-17.6, -20.7):
+            room.fix("lamp_caged", (x, 4.72, z), 90, 0.8)
+        room.light((x, 4.2, -18.8), 8, 2.2, "#f2efe2")
+    return room
+
+
 ROOMS = {
     "fischerdorf": fischerdorf(),
     "karawanserei": [weaving_mill(), storehouse(), teahouse(), pottery(), stable()],
@@ -961,5 +1310,11 @@ ROOMS = {
     "pegelturm": tower_workshop() + tower_laboratory() + tower_office() + tower_quarters(),
     "freight_yard": [yard_office(), signal_box(), packing_hall(), store_hall()],
     "power_plant": [control_building(), turbine_hall(), boiler_house()],
+    "skigebiet": [hotel_hall(), cable_station(), ski_changing_rooms(), outdoor_bath()],
+    "flugzeughalle": [hangar_cabin(), hangar_workshop(), hangar_paint_shop(), hangar_store(), hangar_hall()],
     "freibad": [changing_rooms(), pump_house(), kiosk()],
 }
+
+import uboot_rooms  # noqa: E402  (uses what stands above)
+
+ROOMS["uboot"] = uboot_rooms.submarine()

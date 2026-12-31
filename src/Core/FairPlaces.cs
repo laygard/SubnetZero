@@ -21,6 +21,7 @@ public static class FairPlaces
     private const float MostLead = 0.2f;
     private const float UnfairWeight = 4;
     private const float NarrowWeight = 2.5f;
+    private const float LeastOpen = 0.5f;
     private const float HiddenWeight = 1;
     private const float RemoteWeight = 1;
     private const float HomeWeight = 1.5f;
@@ -77,7 +78,7 @@ public static class FairPlaces
             }
 
             float[] ways = sides.Select(side => side[i]).ToArray();
-            if (!ways.All(float.IsFinite) || grid.FreeShare(place, radius) is var share && share < 0.35f)
+            if (!ways.All(float.IsFinite) || grid.FreeShare(place, radius) is var share && share < LeastOpen)
             {
                 continue;
             }

@@ -19,6 +19,32 @@ public sealed record MapLamp
     public float Range { get; init; } = 7;
 }
 
+/// <summary>A fire that burns all the time, in a fireplace or a barrel. It hurts nobody, and it needs a lamp for its light.</summary>
+public sealed record MapFire
+{
+    /// <summary>x, y and z in metres, where the flames begin.</summary>
+    public IReadOnlyList<float> Position { get; init; } = [];
+
+    /// <summary>In metres, the flames are about four times as high.</summary>
+    public float Radius { get; init; } = 0.3f;
+}
+
+/// <summary>A machine, a stream or something else that is heard all the time at one place. The recording has to fit to its own beginning.</summary>
+public sealed record MapSound
+{
+    /// <summary>The file with the id of its mod, such as "base:assets/sounds/lift.ogg".</summary>
+    public string File { get; init; } = "";
+
+    /// <summary>x, y and z in metres.</summary>
+    public IReadOnlyList<float> Position { get; init; } = [];
+
+    /// <summary>In metres, farther away nothing is heard.</summary>
+    public float Range { get; init; } = 18;
+
+    /// <summary>1 is as loud as the file.</summary>
+    public float Volume { get; init; } = 0.5f;
+}
+
 /// <summary>
 /// Weather and time of day of a map. Everything is optional.
 /// The limits keep a map from becoming so dark, bright or foggy that nobody can be seen.
@@ -26,6 +52,8 @@ public sealed record MapLamp
 public sealed record MapLight
 {
     public const int MaxLamps = 64;
+    public const int MaxFires = 8;
+    public const int MaxSounds = 8;
 
     private static readonly JsonSerializerOptions m_Options = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, RespectNullableAnnotations = true };
 
@@ -61,13 +89,30 @@ public sealed record MapLight
     /// <summary>Puddles and damp places on the ground, 0 is dry and 1 is after heavy rain.</summary>
     public float Wet { get; init; }
 
+    /// <summary>
+    /// For a map in winter: snow falls there instead of rain. The number is how much of it comes down in dry weather too, from 0.05 for single
+    /// flakes to 1. 0 is a map where it rains.
+    /// </summary>
+    public float Snow { get; init; }
+
     public IReadOnlyList<MapLamp> Lamps { get; init; } = [];
+    public IReadOnlyList<MapFire> Fires { get; init; } = [];
+    public IReadOnlyList<MapSound> Sounds { get; init; } = [];
 
     /// <summary>
     /// True for a map that lies almost completely inside of a building. Bounced light is then left out at every quality:
     /// hardly any of the sun gets in, so it would only make the rooms darker for those with high quality.
     /// </summary>
     public bool Indoors { get; init; }
+
+    /// <summary>
+    /// True if all shadows of the sun shall have equally soft edges. Otherwise they become softer with the distance to what throws them,
+    /// which the graphics card has to look for in every point, in a large hall also in all those that never see the sun.
+    /// </summary>
+    public bool EvenShadows { get; init; }
+
+    /// <summary>True if all lamps turn red and a siren sounds as soon as a charge ticks.</summary>
+    public bool RedAlert { get; init; }
 
     /// <summary>What comes from the sky unless the host wants something else.</summary>
     [JsonConverter(typeof(JsonStringEnumConverter<Weather>))]
@@ -95,7 +140,7 @@ public sealed record MapLight
         foreach ((string name, float value, float min, float max) in new[]
         {
             ("sunHeight", SunHeight, 8f, 90f), ("sunYaw", SunYaw, -360f, 360f), ("sunEnergy", SunEnergy, 0f, 3f), ("skyLight", SkyLight, 0f, 4f),
-            ("ambient", Ambient, 0.4f, 2f), ("clouds", Clouds, 0f, 1f), ("haze", Haze, 0f, 5f), ("wet", Wet, 0f, 1f),
+            ("ambient", Ambient, 0.4f, 2f), ("clouds", Clouds, 0f, 1f), ("haze", Haze, 0f, 5f), ("wet", Wet, 0f, 1f), ("snow", Snow, 0f, 1f),
         })
         {
             if (!(value >= min && value <= max))
@@ -110,6 +155,16 @@ public sealed record MapLight
             {
                 return $"'{name}' must be a color such as #ffcc88";
             }
+        }
+
+        if (Fires.Count > MaxFires || Fires.Any(fire => fire.Position.Count != 3 || !fire.Position.All(float.IsFinite) || !(fire.Radius is >= 0.1f and <= 1)))
+        {
+            return $"'fires' can be up to {MaxFires}, each with a 'position' of three numbers and a 'radius' between 0.1 and 1";
+        }
+
+        if (Sounds.Count > MaxSounds || Sounds.Any(sound => sound.Position.Count != 3 || !sound.Position.All(float.IsFinite) || !(sound.Range is >= 1 and <= 60) || !(sound.Volume is >= 0 and <= 1)))
+        {
+            return $"'sounds' can be up to {MaxSounds}, each with a 'position' of three numbers, a 'range' between 1 and 60 and a 'volume' between 0 and 1";
         }
 
         return FindProblem(Lamps) ?? (Night?.FindProblem() is string problem ? $"night: {problem}" : null);

@@ -1,0 +1,10 @@
+{
+  "id": "base:veneer",
+  "surface": "wood",
+  "albedo": "assets/textures/veneer_albedo.jpg",
+  "normal": "assets/textures/veneer_normal.jpg",
+  "orm": "assets/textures/veneer_orm.jpg",
+  "stain": 0.8,
+  "grain": 0.2,
+  "meters": 1.6
+}

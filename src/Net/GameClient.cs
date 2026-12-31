@@ -147,6 +147,12 @@ public sealed partial class GameClient : IDisposable
     /// <summary>What the water of the map does. How high it is stands in <see cref="State"/>.</summary>
     public WaterPhase Water { get; private set; }
 
+    /// <summary>The red alarm runs, see <see cref="MapLight.RedAlert"/>.</summary>
+    public bool Alarm { get; private set; }
+
+    /// <summary>True if the alarm never ends and only the emergency light is on.</summary>
+    public bool AlarmAlways { get; private set; }
+
     /// <summary>Until the water does something else, 0 if it stays like this.</summary>
     public float WaterSecondsLeft => m_WaterSeconds <= 0 ? 0 : MathF.Max(0, m_WaterSeconds - (float)Stopwatch.GetElapsedTime(m_WaterTold).TotalSeconds);
 
@@ -448,6 +454,7 @@ public sealed partial class GameClient : IDisposable
             input = input with { Buttons = InputButtons.None };
         }
 
+        MoveThings();
         PlayerMovement.Step(ref m_State, input, Map, Session.Movement, TickSeconds, WeaponHandling.SpeedFactor(m_State, Weapons));
         return WeaponHandling.Step(ref m_State, input, Weapons, Session.Movement, Session.TickRate);
     }
@@ -457,7 +464,33 @@ public sealed partial class GameClient : IDisposable
     {
         double seconds = DecorSeconds;
         Decor.Move(seconds, Map);
+        MoveThings();
         Decor.Float(m_State.WaterLevel, seconds, DecorStaysStill);
+    }
+
+    /// <summary>The large things of the map.</summary>
+    public ThingField Things => m_Things ?? throw new InvalidOperationException("Not connected yet.");
+
+    private ThingField? m_Things;
+
+    private void FollowThing(in DecorPush push)
+    {
+        Things.Follow(push, Map, m_State.WaterLevel);
+        m_Map = Map.WithPlaces(Things.Places);
+        Decor.Carry(Things, Map);
+    }
+
+    private void MoveThings()
+    {
+        if (Things.AnyMoving)
+        {
+            if (Things.Move(DecorSeconds).Count > 0)
+            {
+                m_Map = Map.WithPlaces(Things.Places);
+            }
+
+            Decor.Carry(Things, Map);
+        }
     }
 
     /// <summary>The moment that the picture shows of everything that floats or falls, on the clock of the server.</summary>
@@ -648,6 +681,7 @@ public sealed partial class GameClient : IDisposable
 
         m_Content = content;
         m_Decor = new DecorField(m_Map, content.Decor);
+        m_Things = new ThingField(m_Map);
         m_Panes = new PaneField(m_Map);
         m_State.Modifiers = MovementModifiers.None;
         if (!BuildsWorld)
@@ -690,10 +724,14 @@ public sealed partial class GameClient : IDisposable
                     // Whoever draws the world notices the change by comparing the map.
                     m_Map = map;
                     m_Decor = new DecorField(map, Content.Decor);
+                    m_Things = new ThingField(map);
                     m_Panes = new PaneField(map);
                     m_Remotes.Clear();
                 }
 
+                break;
+            case AlarmMessage alarm:
+                (Alarm, AlarmAlways) = (alarm.On, alarm.Always);
                 break;
             case WaterMessage water:
                 (Water, m_WaterSeconds, m_WaterTold) = (water.Phase, water.Seconds, Stopwatch.GetTimestamp());
@@ -790,6 +828,16 @@ public sealed partial class GameClient : IDisposable
                 }
 
                 break;
+            case ThingPushedMessage pushed:
+                FollowThing(pushed.Way.Push(Session.TickRate));
+                break;
+            case ThingHurtMessage hurt:
+                if (hurt.Index < Things.Count && Things[hurt.Index].Scar(hurt.Hit, hurt.FlatTires))
+                {
+                    m_Messages.Enqueue(message);
+                }
+
+                break;
             case BreachMessage breach:
                 if (breach.Index < Map.Breaches.Count)
                 {
@@ -817,6 +865,7 @@ public sealed partial class GameClient : IDisposable
                 Panes.Reset();
                 m_Map = Map.Original;
                 Decor.Reset();
+                Things.Reset();
                 m_Messages.Enqueue(message);
                 break;
             case KillClipPart part:

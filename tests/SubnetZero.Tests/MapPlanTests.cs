@@ -12,7 +12,7 @@ namespace SubnetZero.Tests;
 internal static class MapPlanTests
 {
     // These maps have an invisible border around the whole area. The test hall and the range only have walls.
-    private static readonly string[] m_Bordered = ["base:freibad", "base:karawanserei", "base:fischerdorf", "base:switch", "base:arena", "base:power_plant", "base:wadi", "base:pegelturm", "base:borgo", "base:freight_yard"];
+    private static readonly string[] m_Bordered = ["base:freibad", "base:karawanserei", "base:fischerdorf", "base:switch", "base:arena", "base:power_plant", "base:wadi", "base:pegelturm", "base:borgo", "base:freight_yard", "base:skigebiet", "base:flugzeughalle", "base:uboot"];
 
     private static IEnumerable<GameMap> Bordered => TestMatch.BaseContent.Maps.Values.Where(map => m_Bordered.Contains(map.Id));
 
@@ -178,7 +178,8 @@ internal static class MapPlanTests
                     last.Clear();
                 }
 
-                // Defenders may wait at a target, so only those count who stand somewhere else.
+                // Defenders may wait at a target, so only those count who stand somewhere else. Their post is up to 9 m away in both
+                // directions, so 12.7 m, they stop 2.5 m before it, and if it is in a wall they take the closest free place.
                 foreach (IScriptPlayer bot in world.Players.Where(bot => bot.Alive && phase is "live"))
                 {
                     if (!last.TryGetValue(bot.Name, out var before) || Vector3.Distance(before.Position, bot.Position) > 1)
@@ -187,7 +188,7 @@ internal static class MapPlanTests
                     }
 
                     double stands = world.Time - last[bot.Name].Since;
-                    bool atTarget = map.Zones.Any(zone => zone.Name.StartsWith("site_", StringComparison.Ordinal) && Vector3.Distance((zone.Bounds.Min + zone.Bounds.Max) / 2, bot.Position) < 14);
+                    bool atTarget = map.Zones.Any(zone => zone.Name.StartsWith("site_", StringComparison.Ordinal) && Vector3.Distance((zone.Bounds.Min + zone.Bounds.Max) / 2, bot.Position) < 17);
                     if (!atTarget)
                     {
                         attackersStood = Math.Max(attackersStood, stands);

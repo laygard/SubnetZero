@@ -40,3 +40,9 @@ Woher du das Spiel bekommst, steht in der [Anleitung zu Phase 1](TEST-PHASE-1.md
 | 17 | Die Taste 9 drücken | Die Ziffern 1 bis 5 stehen jetzt an den letzten fünf Modi |
 | 18 | Eine lange Liste öffnen, etwa die Grafik, und rollen | Ein Pfeil zeigt oben und unten, wo es weitergeht |
 | 19 | Mit 10000 Leben spielen | Die Zahl berührt den Balken nicht |
+
+## Nach 0.18.0
+
+| Nr. | Schritt | Erwartet |
+|:---:|---|---|
+| 20 | Allein mit Bots ein „1 gegen 1 (Turnier)“ zu Ende spielen und verlieren | In der Ergebnistabelle steht der Turniersieger oben, auch mit 0 Kills. Vor jedem Namen steht der Platz |

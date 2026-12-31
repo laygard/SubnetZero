@@ -1,0 +1,10 @@
+{
+  "id": "base:snow",
+  "surface": "sand",
+  "steps": "snow",
+  "albedo": "assets/textures/snow_albedo.ktx2",
+  "normal": "assets/textures/snow_normal.ktx2",
+  "orm": "assets/textures/snow_orm.ktx2",
+  "scatter": true,
+  "meters": 2.6
+}

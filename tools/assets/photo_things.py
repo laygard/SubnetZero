@@ -56,7 +56,28 @@ def export(thing, name, out):
     bpy.ops.export_scene.gltf(filepath=os.path.join(out, f"{name}.glb"), export_format="GLB", export_yup=True, export_tangents=True, export_animations=False, use_selection=True, export_image_format="JPEG", export_jpeg_quality=88)
 
 
-def thing(source, out, name, original, parts, triangles, size, box, turns, most):
+def close(made):
+    """No see-through grilles and panes: what is behind them becomes a dark color in the picture. It is cheaper, and in shadow the game draws see-through things too dark."""
+    shader = made.node_tree.nodes.get("Principled BSDF")
+    links = shader.inputs["Alpha"].links
+    if not links:
+        return
+    entry = links[0].from_node
+    while entry.type != "TEX_IMAGE":
+        entry = next(put for put in entry.inputs if put.links).links[0].from_node
+    pixels = numpy.array(entry.image.pixels[:]).reshape(-1, 4)
+    share = pixels[:, 3:] if entry.image.channels == 4 else pixels[:, :1]
+    pixels[:, :3] = pixels[:, :3] * share + 0.045 * (1 - share)
+    pixels[:, 3] = 1
+    solid = bpy.data.images.new(f"{made.name}_solid", *entry.image.size)
+    solid.pixels = pixels.ravel()
+    solid.pack()
+    made.node_tree.links.remove(links[0])
+    shader.inputs["Alpha"].default_value = 1
+    shader.inputs["Base Color"].links[0].from_node.image = solid
+
+
+def thing(source, out, name, original, parts, triangles, size, box, turns, most, solid=False):
     fresh()
     folder = os.path.join(source, original)
     bpy.ops.import_scene.gltf(filepath=os.path.join(folder, f"{original}_1k.gltf"))
@@ -64,6 +85,8 @@ def thing(source, out, name, original, parts, triangles, size, box, turns, most)
     whole = join(meshes)
     if name == "bottle":
         dark_glass(whole)
+    for made in list(bpy.data.materials) if solid else []:
+        close(made)
     for image in bpy.data.images:
         if image.size[0] > size:
             image.scale(size, size)
@@ -76,6 +99,8 @@ def thing(source, out, name, original, parts, triangles, size, box, turns, most)
     whole.data.transform(Matrix.Rotation(math.pi / 2, 4, "X") if turns == "flat" else Matrix.Rotation(turns * math.pi / 2, 4, "Z"))
     corners = numpy.array([vertex.co for vertex in whole.data.vertices])
     low, high = corners.min(0), corners.max(0)
+    if box is None:
+        box = tuple((high - low)[[0, 2, 1]])
     # Blender counts the height as the third number, the game as the second.
     scale = numpy.array((box[0], box[2], box[1])) / (high - low)
     print(name, original, before, sum(len(face.vertices) - 2 for face in whole.data.polygons), "size", (high - low).round(3), "stretched", (scale / scale.mean()).round(2), "materials", len(whole.data.materials))
