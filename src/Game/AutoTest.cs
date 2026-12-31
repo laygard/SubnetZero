@@ -55,12 +55,15 @@ public sealed partial class AutoTest : Node
         m_ScreenshotFolder = screenshotFolder;
     }
 
+    /// <summary>These begin with medium and only go up once they are playing. Without a graphics card the start alone would take minutes.</summary>
+    private bool RaisesQualityLater => m_Role is "walls" or "glass" or "blast" || Tour.MapViews.ContainsKey(m_Role);
+
     public UserSettings CreateSettings() => new()
     {
         PlayerName = m_Hosting ? "Hosti" : "Gast",
         HostName = "Autotest",
         Language = Argument("--language") ?? "de",
-        Quality = Argument("--quality") switch { "ultra" or "high" or "medium" => 1, _ => 0 },
+        Quality = Argument("--quality") switch { "high" or "ultra" when RaisesQualityLater => 1, "ultra" => 3, "high" => 2, "medium" => 1, _ => 0 },
         // For example "--graphics upscaling=2,grass=0", on top of the quality.
         GraphicsChanges = (Argument("--graphics") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(change => change.Split('=')).ToDictionary(change => change[0], change => int.Parse(change[1], System.Globalization.CultureInfo.InvariantCulture)),
         VSync = m_Role != "speed",

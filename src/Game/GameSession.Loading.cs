@@ -46,8 +46,14 @@ public sealed partial class GameSession
     /// <summary>Finished share of the work for the map, 0 to 1.</summary>
     public float LoadingProgress => m_Job?.Progress ?? (m_Entered || WaitsForPlayer ? 1 : 0);
 
-    /// <summary>The world stands, the graphics card draws it for the first time. At the very first start that takes several seconds without a new picture.</summary>
+    /// <summary>The world stands, the graphics card gets to know it.</summary>
     public bool IsPreparingGraphics { get; private set; }
+
+    /// <summary>That takes unusually long, because it has never happened on this computer before.</summary>
+    public bool TakesLonger => m_World.WarmUp.IsLong || (m_World.WarmUp.IsNewCard && !WaitsForPlayer);
+
+    /// <summary>For how long the graphics card has been at it.</summary>
+    public int PreparingSeconds => (int)m_World.WarmUp.Seconds;
 
     /// <summary>Returns true while there is nothing to play yet.</summary>
     private bool UpdateLoading(double delta)
@@ -218,6 +224,16 @@ public sealed partial class GameSession
         job.Plan(files.Sum(file => file.Weight) + WorldView.WeightOf(map) + field + WeightOfRest + (RevealingPictures * WeightPerPicture));
         yield return LoadStep.Next;
 
+        if (first)
+        {
+            // Before there is anything that the engine would have to translate once more.
+            m_World.AddLight(m_Settings.Graphics);
+            foreach (LoadStep step in m_World.WarmUp.LearnEffects(GetViewport(), m_Settings.Graphics))
+            {
+                yield return step;
+            }
+        }
+
         m_Files = new BackgroundWork(files);
         while (!m_Files.IsDone)
         {
@@ -272,12 +288,13 @@ public sealed partial class GameSession
 
         // Before the server lets the player in: nobody should be shot while the graphics card is still busy.
         LookAcross(map);
-        GetViewport().Disable3D = false;
         foreach (LoadStep step in m_World.Reveal(RevealingPictures))
         {
             job.Finish(WeightPerPicture);
             yield return step;
         }
+
+        m_World.WarmUp.RememberCard();
     }
 
     /// <summary>Vehicles that stand on the map or behind its border, and their windows. They are the largest models after the map itself.</summary>
