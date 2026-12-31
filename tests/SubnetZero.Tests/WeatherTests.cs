@@ -125,6 +125,35 @@ internal static class WeatherTests
     }
 
     [Test]
+    public static void DirtGathersAlongWalls()
+    {
+        var cover = new RainCover(new Vector2(-10, -10), new Vector2(10, 10));
+        cover.Add(new Aabb(new Vector3(-10, -1, -10), new Vector3(10, 0, 10)));
+        // A house whose roof reaches out over the street
+        cover.Add(new Aabb(new Vector3(-9, 0, -9), new Vector3(-4, 5, 9)));
+        cover.Add(new Aabb(new Vector3(-9, 5, -9), new Vector3(-3.4f, 5.2f, 9)));
+        (float Ground, float Near)[] around = cover.Surroundings();
+        (float ground, float near) = At(-3.9f);
+        Check.That(MathF.Abs(ground) < 0.01f && near > 0.6f, $"the foot of the wall lies at the street: {ground}, {near}");
+        Check.That(At(4) is (0, 0), "nothing in the open");
+
+        (float, float) At(float x) => around[((int)(10 / cover.Cell) * cover.Width) + (int)((x + 10) / cover.Cell)];
+    }
+
+    [Test]
+    public static void IvyStandsAtTheWallsOfItsMap()
+    {
+        GameMap map = TestMatch.BaseContent.Maps["base:borgo"];
+        Check.That(map.Growth is { Litter: > 0, Climbers.Count: > 0 }, "Borgo has leaves and ivy");
+        foreach (MapClimber climber in map.Growth.Climbers)
+        {
+            var outward = new Vector3(-MathF.Sin(climber.Yaw), 0, -MathF.Cos(climber.Yaw));
+            Vector3 middle = climber.Position + new Vector3(0, climber.Height * 0.6f, 0) + (outward * 0.5f);
+            Check.That(map.FirstHit(middle, -outward, 1) is (float far, _) && MathF.Abs(far - 0.5f) < 0.12f, $"a wall behind the ivy at {climber.Position}");
+        }
+    }
+
+    [Test]
     public static void MostOfEveryMapGetsWet()
     {
         foreach ((string id, GameMap map) in TestMatch.BaseContent.Maps.Where(entry => entry.Value.Light.HasWeather))

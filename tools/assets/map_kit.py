@@ -338,7 +338,7 @@ def cable_tray(face, a0, a1, y, out=0.0, cables=4):
         tint = ((52, 52, 54), (62, 60, 58), (150, 90, 40), (52, 52, 54), (70, 82, 100))[i % 5]
         d = out + 0.022 + i * 0.024
         points = [(a, y + 0.026 + 0.006 * math.sin(a * 1.7 + i), d) for a in np.linspace(a0, a1, max(2, round(abs(a1 - a0) / 2.4)))]
-        mesh.tube([face.point(*p) for p in points], 0.012, METAL, tint, sides=4, bend=None)
+        mesh.tube([face.point(*p) for p in points], 0.012, METAL, tint, sides=4, bend=0)
     for a in np.arange(a0 + 0.4, a1, 1.6):
         face.box(a - 0.02, y - 0.1, a + 0.02, y, out, out + 0.11, METAL, DARK, 0)
 
@@ -346,7 +346,7 @@ def cable_tray(face, a0, a1, y, out=0.0, cables=4):
 def wall_pipes(face, a0, a1, y, tints, radius=0.09, gap=0.28, out=0.16, flanges=4.0):
     """Row of pipes one above the other, on brackets. Only out of reach."""
     for i, tint in enumerate(tints):
-        face.tube([(a0, y + i * gap, out), (a1, y + i * gap, out)], radius, tint, sides=12, flanges=flanges)
+        face.tube([(a0, y + i * gap, out), (a1, y + i * gap, out)], radius, tint, sides=14, flanges=flanges, exact=True)
     for a in np.arange(a0 + 0.8, a1, 3.0):
         face.box(a - 0.04, y - 0.2, a + 0.04, y + gap * (len(tints) - 1) + 0.2, 0, 0.05, METAL, DARK, 0.006)
         for i in range(len(tints)):

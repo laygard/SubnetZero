@@ -11,6 +11,7 @@ import sys
 
 import numpy as np
 
+import machines
 import map_edges as edges
 import map_kit as kit
 from geometry import quads
@@ -252,31 +253,6 @@ def frames(low, high, axis, door, y):
 
 # ---------- What stands on the floors ----------
 
-def barrel_of(center, axis, reach, radius, tint, flanges=()):
-    center, axis = np.array(center, dtype=float), np.array(axis, dtype=float)
-    mesh.lathe(center - axis * reach, axis, [(0, radius), (2 * reach, radius)], METAL, tint, 24)
-    for place in flanges:
-        mesh.lathe(center + axis * (place - 0.05), axis, [(0, radius * 1.16), (0.1, radius * 1.16)], METAL, shade(tint, 0.75), 24)
-
-
-def wheel(center, axis, radius, tint=RED):
-    """Hand wheel with four spokes."""
-    center, axis = np.array(center, dtype=float), np.array(axis, dtype=float)
-    side = np.cross(axis, (0, 0, 1) if abs(axis[2]) < 0.9 else (1, 0, 0))
-    other = np.cross(axis, side)
-    points, normals = [], []
-    for a in np.linspace(0, 2 * math.pi, 17):
-        out = side * math.cos(a) + other * math.sin(a)
-        for b in np.linspace(0, 2 * math.pi, 6):
-            normals.append(out * math.cos(b) + axis * math.sin(b))
-            points.append(center + out * radius + normals[-1] * 0.028)
-    mesh.add(METAL, points, normals, quads(np.arange(17 * 6).reshape(17, 6)), tint)
-    for a in (0, math.pi / 2):
-        d = (side * math.cos(a) + other * math.sin(a)) * radius
-        mesh.rod(center - d, center + d, 0.018, METAL, tint, 5, False)
-    mesh.rod(center - axis * 0.16, center + axis * 0.05, 0.035, METAL, STEEL, 8)
-
-
 def valve(low, high):
     """Large slide valve on a plinth, with a stump of the main on both sides."""
     plan.boxes.append((low, high, "round"))
@@ -285,17 +261,7 @@ def valve(low, high):
     reach, deep = max(size[0], size[2]) / 2, min(size[0], size[2]) / 2
     mesh.box(low, (high[0], low[1] + 0.35, high[2]), CONCRETE, WORN, 0.03, 0.95)
     radius = min(deep * 0.84, 0.72)
-    center = (middle[0], low[1] + 0.4 + radius, middle[2])
-    barrel_of(center, along, reach - 0.02, radius, PIPE, (-reach + 0.08, -0.45, 0.45, reach - 0.08))
-    across = np.array((along[2], 0, along[0]))
-    half = along * 0.4 + across * (deep - 0.04)
-    top = high[1] - 0.12
-    mesh.box((middle[0] - half[0], low[1] + 0.35, middle[2] - half[2]), (middle[0] + half[0], top, middle[2] + half[2]), METAL, PUMP, 0.05, 0.95)
-    wheel((middle[0], high[1] - 0.02, middle[2]), (0, 1, 0), 0.42)
-    for face in around(np.array((middle[0] - half[0], low[1] + 0.35, middle[2] - half[2])), np.array((middle[0] + half[0], top, middle[2] + half[2]))):
-        if abs(face.normal @ across) > 0.5:
-            face.box((face.start + face.end) / 2 - 0.22, top - 0.6, (face.start + face.end) / 2 + 0.22, top - 0.3, 0, 0.02, METAL, (228, 224, 208), 0)
-            face.decal("gauge", (face.start + face.end) / 2, top - 0.9, 0.26, 0.26)
+    machines.slide_valve((middle[0], low[1] + 0.4 + radius, middle[2]), along, reach - 0.02, radius, low[1] + 0.35, high[1] - 0.02, deep - 0.05, PUMP, PIPE)
 
 
 def pump(low, high):
@@ -306,17 +272,12 @@ def pump(low, high):
     kit.frame_lines(low[0] + 0.05, low[2] + 0.05, high[0] - 0.05, high[2] - 0.05, 0.12, YELLOW, y + 0.45)
     for half, deep in ((1.35, 0.85), (0.85, 1.35), (1.13, 1.13)):
         plan.hidden((x - half, y + 0.45, z - deep), (x + half, y + 1.55, z + deep), "round")
-    mesh.lathe((x, y + 0.45, z), (0, 1, 0), [(0, 1.15), (0.12, 1.15), (0.2, 1.32), (0.85, 1.32), (1.05, 1.1), (1.1, 0.75)], METAL, PUMP, 32)
     for half, deep in ((0.75, 0.45), (0.45, 0.75), (0.62, 0.62)):
         plan.hidden((x - half, y + 1.55, z - deep), (x + half, y + 2.75, z + deep), "round")
-    mesh.lathe((x, y + 1.5, z), (0, 1, 0), [(0, 0.8), (0.12, 0.8), (0.12, 0.62), (1.0, 0.62), (1.05, 0.7), (1.15, 0.68), (1.25, 0.4)], METAL, TEAL, 28)
-    for a in np.linspace(0, 2 * math.pi, 20, endpoint=False):
-        d = np.array((math.cos(a), 0, math.sin(a)))
-        mesh.beam((x, y + 1.7, z) + d * 0.66, (x, y + 2.45, z) + d * 0.66, 0.02, 0.09, METAL, shade(TEAL, 0.85))
     for sign in (-1, 1):
         reach = (high[0] - low[0]) / 2
         plan.hidden((x + sign * 1.2, y + 0.45, z - 0.42), (x + sign * reach, y + 1.35, z + 0.42), "round")
-        barrel_of((x + sign * (reach + 1.15) / 2, y + 0.92, z), (1, 0, 0), (reach - 1.15) / 2, 0.38, PIPE, (sign * ((reach - 1.15) / 2 - 0.07),))
+    machines.volute_pump(x, z, y + 0.45, y + 2.75, PUMP, TEAL, PIPE, (high[0] - low[0]) / 2)
 
 
 def manifold(low, high):
@@ -328,15 +289,23 @@ def manifold(low, high):
     middle, thin = (low + high) / 2, min(size[0], size[2]) / 2
     way = np.eye(3)[axis]
     for y in (0.55, size[1] - 0.3):
-        barrel_of((middle[0], low[1] + y, middle[2]), way, size[axis] / 2 - 0.02, 0.24, PIPE, (-size[axis] / 2 + 0.07, size[axis] / 2 - 0.07))
+        machines.pipe((middle[0], low[1] + y, middle[2]), way, size[axis] / 2 - 0.02, 0.24, PIPE, (-size[axis] / 2 + 0.07, size[axis] / 2 - 0.07))
     count = max(2, round(size[axis] / 0.62))
     for i in range(count):
         place = middle + way * ((i + 0.5) / count - 0.5) * size[axis]
         mesh.rod((place[0], low[1] + 0.5, place[2]), (place[0], high[1] - 0.3, place[2]), 0.2, METAL, GREEN if i % 2 else PIPE, 14, False)
+        for h in (0.95,) if i % 2 else (1.75,):
+            machines.flange((place[0], low[1] + h, place[2]), (0, 1, 0), 0.2, shade(GREEN if i % 2 else PIPE, 0.86), False)
         out = np.eye(3)[2 - axis] * (thin - 0.06)
         if i % 2 == 0:
             for sign in (-1, 1):
-                wheel(np.array((place[0], low[1] + 1.35, place[2])) + out * sign, np.eye(3)[2 - axis] * sign, 0.2)
+                front = np.array((place[0], low[1] + 1.35, place[2]))
+                mesh.lathe(front, out * sign, [(0, 0.17), (0.24, 0.17), (0.24, 0.12), (thin - 0.12, 0.05)], METAL, shade(PIPE, 0.86), 18, exact=True)
+                mesh.rod(front, front + out * sign, 0.02, METAL, STEEL, 8)
+                machines.hand_wheel(front + out * sign, np.eye(3)[2 - axis] * sign, 0.2)
+        else:
+            for sign in (-1, 1):
+                machines.gauge(np.array((place[0], low[1] + 1.4, place[2])) + np.eye(3)[2 - axis] * sign * 0.25, np.eye(3)[2 - axis] * sign, 0.08, 0)
     # A plate behind it, so nobody looks or shoots through
     plate = np.eye(3)[2 - axis] * 0.03
     mesh.box(low * (1 - way) + (low + 0.05) * way + (middle - low) * np.eye(3)[2 - axis] - plate, high * (1 - way) + (high - 0.05) * way + (middle - high) * np.eye(3)[2 - axis] + plate, METAL, GREY, 0, 0.95)
@@ -372,13 +341,7 @@ def filter_tank(x, z, y):
     for a, b in zip(turn, turn[1:]):
         edge = 2.0 * math.cos((a + b) / 2)
         plan.hidden((x - edge, y, z + 2 * math.sin(a)), (x + edge, y + 3.1, z + 2 * math.sin(b)), "round")
-    mesh.lathe((x, y, z), (0, 1, 0), [(0, 1.92), (0.25, 1.92), (0.25, 1.98), (2.5, 1.98), (2.85, 1.75), (3.02, 1.2), (3.1, 0.3), (3.1, 0.02)], METAL, TEAL, 40)
-    for h in (0.35, 1.35, 2.35):
-        mesh.lathe((x, y + h, z), (0, 1, 0), [(0, 2.03), (0.08, 2.03)], METAL, shade(TEAL, 0.72), 40)
-    for a in (0.25, 1.3, 2.3, 3.4, 4.4, 5.5):
-        d = np.array((math.cos(a), 0, math.sin(a)))
-        mesh.lathe(np.array((x, y + 0.95, z)) + d * 1.9, d, [(0, 0.36), (0.12, 0.36), (0.12, 0.42), (0.19, 0.42)], METAL, PIPE, 20)
-    mesh.tube([(x, y + 3.0, z), (x, y + 4.0, z), (x + math.copysign(5.4, x), y + 4.0, z)], 0.18, METAL, PIPE, 14, flanges=1.6)
+    machines.pressure_filter(x, z, y, 3.1, TEAL, PIPE, math.copysign(1, x))
 
 
 def crates(low, high, steel=False):
@@ -469,9 +432,9 @@ def drain():
         for a in (-1.35, 1.35):
             face.box(a - 0.1, 0.5, a + 0.1, 2.3, -0.1, 0.0, METAL, shade(PUMP, 0.8), 0.02)
         mesh.lathe(face.point(0, 1.35, -0.1), face.normal, [(0, 0.62), (0.06, 0.62), (0.06, 0.7), (0.1, 0.7)], METAL, PIPE, 28)
-        wheel(face.point(0, 1.35, 0.03), face.normal, 0.38)
+        machines.hand_wheel(face.point(0, 1.35, 0.03), face.normal, 0.38)
         face.decal("warning", -0.95, 1.9, 0.3, 0.3, out=-0.07)
-    wheel((0, 2.52, 0), (0, 1, 0), 0.6)
+    machines.hand_wheel((0, 2.52, 0), (0, 1, 0), 0.6)
     # Grate: bars in a round frame, flat on the ground
     for r, tint in ((6.9, YELLOW), (4.4, DARK)):
         mesh.lathe((0, 0, 0), (0, 1, 0), [(0, r), (0.012, r), (0.012, r - 0.14)], METAL, tint, 72, False)
@@ -577,7 +540,7 @@ def risers():
                 mesh.rod((place[0], 0, place[1]), (place[0], ROOF - SLAB, place[1]), 0.12, METAL, tint, 12, False)
                 for level in range(5):
                     for y in (0.0, 1.5, 4.45):
-                        mesh.lathe((place[0], level * STOREY + y, place[1]), (0, 1, 0), [(0, 0.15), (0.08, 0.15)], METAL, shade(tint, 0.7), 12)
+                        mesh.lathe((place[0], level * STOREY + y, place[1]), (0, 1, 0), [(0, 0.15), (0.08, 0.15)], METAL, shade(tint, 0.7), 14, exact=True)
     for s in (1, -1):
         x, z = 4.55 * s, 4.55 * s
         plan.hidden((x - 0.3, 0, z - 0.3), (x + 0.3, ROOF - SLAB, z + 0.3), "round")

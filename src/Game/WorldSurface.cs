@@ -46,6 +46,8 @@ public static class WorldSurface
         uniform float drinks = 0.0;
         // 0 low, 1 medium, 2 high
         uniform int quality = 1;
+        // What years outside have done to it: 0 for things that stay clean, 1 for plaster and stone
+        uniform float aging = 0.0;
 
         varying vec3 place;
         varying vec3 facing;
@@ -142,6 +144,65 @@ public static class WorldSurface
                 sum += textureGrad(stain_map, p.xy, dx.xy, dy.xy).rgb * weight.z;
             }
             return sum;
+        }
+
+        // 0 to 1 instead of the light grey to white of the picture
+        float spots(vec2 uv) {
+            return clamp((texture(stain_map, uv).r - 0.62) * 2.63, 0.0, 1.0);
+        }
+
+        // Rain runs down walls and takes the dust along, splashes back from the street, and where it stays damp moss grows.
+        void grow_old(vec3 base, float far, inout vec3 color, inout float shine, inout vec3 normal, float ao, float share) {
+            float upright = 1.0 - smoothstep(0.3, 0.6, abs(base.y));
+            // A step away from the wall, because the roof above it reaches out over its foot.
+            float outside = under_sky(place + vec3(base.x, 0.0, base.z) * 1.1 + vec3(0.0, 0.3, 0.0));
+            if (outside * share < 0.01) {
+                return;
+            }
+            vec2 land = rain_ground(place.xz + base.xz * 0.3);
+            float amount = share * outside;
+            float grey = dot(color, vec3(0.3, 0.6, 0.1));
+            if (upright > 0.0) {
+                float along = dot(place.xz, vec2(base.z, -base.x));
+                float above = place.y - land.x;
+                // Long thin runs, each of them of another length
+                float broad = spots(vec2(along * 0.31, place.y * 0.021 + 0.37));
+                float fine = spots(vec2(along * 1.63 + 0.2, place.y * 0.047));
+                float cloud = spots(vec2(along, place.y) * 0.19 + 0.63);
+                float runs = smoothstep(0.52, 0.0, broad * 0.6 + fine * 0.4) * (0.45 + 0.55 * cloud);
+                color *= mix(vec3(1.0), vec3(0.56, 0.52, 0.46), runs * 0.7 * upright * amount);
+                // Sun and rain have bleached the rest a little.
+                color = mix(color, vec3(grey) * vec3(1.12, 1.07, 0.98), 0.24 * smoothstep(0.45, 1.0, cloud) * upright * amount);
+                // The foot: splashed with dirt, damp and green in places
+                if (above > -0.6 && above < 2.4) {
+                    float edge = 0.22 + 0.75 * spots(vec2(along * 0.43 + 0.1, 0.27)) + 0.25 * (fine - 0.5);
+                    float foot = smoothstep(edge + 0.45, edge * 0.25, above) * upright * amount;
+                    color *= mix(vec3(1.0), vec3(0.44, 0.39, 0.32), foot * 0.8);
+                    shine = mix(shine, 0.97, foot);
+                    float moss = smoothstep(0.42, 0.72, spots(vec2(along, place.y) * 0.83 + 0.11) + 0.35 * (1.0 - ao)) * smoothstep(edge * 0.8 + 0.1, 0.0, above) * upright * amount;
+                    color = mix(color, vec3(0.055, 0.072, 0.022) * (0.6 + 1.6 * grey), moss * 0.8);
+                }
+                // Old plaster and hewn stone are never quite even. In light from the side one sees that.
+                float near = 1.0 - smoothstep(12.0, 24.0, far);
+                if (near > 0.0) {
+                    vec2 at = vec2(along, place.y) * 0.29;
+                    const float step_size = 0.012;
+                    float here = texture(stain_map, at).r;
+                    vec2 slope = vec2(texture(stain_map, at + vec2(step_size, 0.0)).r - here, texture(stain_map, at + vec2(0.0, step_size)).r - here);
+                    normal -= (vec3(base.z, 0.0, -base.x) * slope.x + vec3(0.0, slope.y, 0.0)) * 1.5 * near * upright * share;
+                }
+            } else if (base.y > 0.8) {
+                // Dust, earth and moss gather in the joints and where nobody walks.
+                float edge = smoothstep(0.02, 0.42, land.y);
+                float patch = spots(place.xz * 0.37 + 0.41);
+                float finer = spots(place.xz * 1.9 + 0.17);
+                float joint = smoothstep(0.9, 0.45, ao);
+                float dirt = clamp(edge * (0.35 + 0.75 * patch) + 0.25 * joint * patch, 0.0, 1.0) * amount;
+                color *= mix(vec3(1.0), vec3(0.5, 0.44, 0.35), dirt * 0.72);
+                shine = mix(shine, 0.97, dirt);
+                float moss = smoothstep(0.62, 0.95, edge * 0.75 + patch * 0.35 + joint * 0.45 - finer * 0.3) * amount;
+                color = mix(color, vec3(0.06, 0.08, 0.024) * (0.6 + 1.6 * grey) * (0.7 + 0.6 * finer), moss * 0.85);
+            }
         }
 
         void fragment() {
@@ -258,6 +319,9 @@ public static class WorldSurface
             float shine = clamp(surface.g * rough * mix(0.86, 1.1, patches), 0.04, 1.0);
             float ao = surface.r;
             float shiny = 0.5 * mix(0.35, 1.0, ao);
+            if (aging > 0.0 && quality > 0) {
+                grow_old(base, far, color, shine, normal, ao, aging * (1.0 - surface.b * metal));
+            }
 
             // Wet ground: first dark, then a flat film of water in the lower places.
             float level_ground = smoothstep(0.86, 0.985, base.y);
@@ -447,9 +511,30 @@ public static class WorldSurface
         material.SetShaderParameter("wet", wet);
         material.SetShaderParameter("drinks", info.Kind == SurfaceKind.Grass ? 1 : 0);
         material.SetShaderParameter("quality", m_Quality);
+        material.SetMeta(m_Ages, AgingOf(info));
+        material.SetShaderParameter("aging", m_IsAging ? AgingOf(info) : 0);
         m_All.RemoveAll(entry => !entry.TryGetTarget(out ShaderMaterial? old) || !GodotObject.IsInstanceValid(old));
         m_All.Add(new System.WeakReference<ShaderMaterial>(material));
         return material;
+    }
+
+    private static readonly StringName m_Ages = "ages";
+    private static bool m_IsAging = true;
+
+    /// <summary>How much years outside show on it. Grass and sand are earth anyway, and paint and plastic can be wiped.</summary>
+    private static float AgingOf(MaterialInfo info) => info.Kind switch { SurfaceKind.Concrete => 1, SurfaceKind.Tiles => 0.5f, SurfaceKind.Wood or SurfaceKind.Metal => 0.45f, _ => 0 };
+
+    /// <summary>Dirt, moss and runs of rain on everything that stands outside.</summary>
+    public static void SetAging(bool isOn)
+    {
+        m_IsAging = isOn;
+        foreach (System.WeakReference<ShaderMaterial> entry in m_All)
+        {
+            if (entry.TryGetTarget(out ShaderMaterial? material) && GodotObject.IsInstanceValid(material) && material.HasMeta(m_Ages))
+            {
+                material.SetShaderParameter("aging", isOn ? material.GetMeta(m_Ages).AsSingle() : 0);
+            }
+        }
     }
 
     public static void PrepareGrain() => m_Grain ??= CreateGrain();

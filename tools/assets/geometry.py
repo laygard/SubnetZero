@@ -172,16 +172,16 @@ class Mesh:
         maker = f"{maker.f_code.co_name}:{maker.f_lineno} from {maker.f_back.f_code.co_name}:{maker.f_back.f_lineno}"
         self.ends += [(a, before, radius, length, self.pieces[-1], maker), (b, after, radius, length, self.pieces[-1], maker)]
 
-    def tube(self, points, radius, material, tint=WHITE, sides=10, bend=None, flanges=0.0, caps=False):
-        """Pipe along a line with round bends. flanges is the distance between two joints. caps: closes both ends."""
+    def tube(self, points, radius, material, tint=WHITE, sides=10, bend=None, flanges=0.0, caps=False, exact=False):
+        """Pipe along a line with round bends, or sharp ones for bend=0. flanges is the distance between two joints. caps: closes both ends."""
         points = [np.asarray(p, dtype=float) for p in points]
-        sides = round_sides(radius, sides, self.distance(points[0]))
+        sides = sides if exact else round_sides(radius, sides, self.distance(points[0]))
         bend = radius * 2.5 if bend is None else bend
         way = [points[0]]
         for before, here, after in zip(points, points[1:], points[2:]):
             a, b = unit(before - here), unit(after - here)
             cut = min(bend, np.linalg.norm(before - here) * 0.45, np.linalg.norm(after - here) * 0.45)
-            for t in np.linspace(0, 1, 5):
+            for t in np.linspace(0, 1, 5) if bend > 0 else (0.5,):
                 way.append((1 - t) ** 2 * (here + a * cut) + 2 * t * (1 - t) * here + t * t * (here + b * cut))
         way.append(points[-1])
         directions = [unit(b - a) for a, b in zip(way, way[1:])]
@@ -203,7 +203,7 @@ class Mesh:
         for a, b in zip(points, points[1:]) if flanges else ():
             length = np.linalg.norm(b - a)
             for distance in np.arange(flanges / 2, length - radius * 3, flanges):
-                self.lathe(a + (b - a) / length * distance, b - a, [(-0.03, radius * 1.4), (0.03, radius * 1.4)], material, tint, sides)
+                self.lathe(a + (b - a) / length * distance, b - a, [(-0.03, radius * 1.4), (0.03, radius * 1.4)], material, tint, sides, exact=exact)
 
     def beam(self, a, b, width, height, material, tint=WHITE):
         """Straight bar in any direction, for frames and trusses."""

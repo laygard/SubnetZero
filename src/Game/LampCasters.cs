@@ -122,8 +122,8 @@ public static class LampCasters
     /// <summary>Rain needs the time, too, but the walls below it stay where they are.</summary>
     private static bool IsMoving(string code) => code.Replace(Rain.Code, "", StringComparison.Ordinal).Contains("TIME", StringComparison.Ordinal);
 
-    /// <summary>For <see cref="ShaderPrograms"/>. Plants, parasols and fences with a tarp are the things that move in the wind and keep a shadow.</summary>
-    public static IEnumerable<string> Programs => Foliage.Programs.Concat(ClothSurface.Programs).Concat(TarpSurface.Programs).Where(IsMoving).Select(StillOf);
+    /// <summary>For <see cref="ShaderPrograms"/>. Plants, parasols, flags and fences with a tarp are the things that move in the wind and keep a shadow.</summary>
+    public static IEnumerable<string> Programs => Foliage.Programs.Concat(ClothSurface.Programs).Concat(TarpSurface.Programs).Concat(FlagCloth.Programs).Where(IsMoving).Select(StillOf);
 
     private static string StillOf(string code) => code.Replace("TIME", "0.0", StringComparison.Ordinal).Replace(Wind.Blasts, "", StringComparison.Ordinal);
 
@@ -136,7 +136,7 @@ public static class LampCasters
         }
 
         var copy = (ShaderMaterial)moving.Duplicate();
-        copy.Shader = ShaderPrograms.Get(StillOf(moving.Shader.Code));
+        copy.Shader = ShaderPrograms.Get(StillOf(ShaderPrograms.CodeOf(moving.Shader)));
         moving.SetMeta(StillName, copy);
         return copy;
     }

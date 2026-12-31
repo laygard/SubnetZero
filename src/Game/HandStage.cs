@@ -114,7 +114,7 @@ public sealed partial class HandStage(ModContent content, string folder, IReadOn
         CharacterLook look = content.Characters[character].LookOf(m_Person);
         var view = new ViewModel();
         m_Head.AddChild(view);
-        view.Equip(m_Assets, weapon, null, m_Assets.CreateModel(look.Arms, OwnArms.Prepare), look.Gloves ?? look.Arms, sharp: true);
+        view.Equip(m_Assets, weapon, null, m_Assets.CreateArms(look), look.Gloves ?? look.Arms, sharp: true);
         view.MagazineFell += (copy, _, _, _) => copy.QueueFree();
         var figure = new PlayerFigure(m_Assets);
         m_Views[1].AddChild(figure);

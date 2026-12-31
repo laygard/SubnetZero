@@ -68,6 +68,9 @@ public sealed partial class FigureHold : SkeletonModifier3D
     /// <summary>Only for the check of the grips: this share of a reload, whatever the time says.</summary>
     public float? FixedReload { get; set; }
 
+    /// <summary>How far a shot has thrown the weapon back.</summary>
+    public FigureLife? Life { get; init; }
+
     /// <param name="ElbowRight">Where the elbows point to: right, up, backwards.</param>
     /// <param name="Shift">Moves the weapon away from its usual place.</param>
     /// <param name="Lean">The upper body leans this far forward.</param>
@@ -178,6 +181,11 @@ public sealed partial class FigureHold : SkeletonModifier3D
         Vector3 beside = atShield is null ? Vector3.Zero : m_BesideShield.Lerp(m_PastShield, m_Raised).Lerp(m_BehindShield, free);
         var held = new Transform3D(turned, bone.Origin + (turned * (m_Shift + beside)));
         held *= new Transform3D(Basis.FromEuler(m_Moves.Turn * 0.6f), m_Moves.Place * 0.6f);
+        if (Life is { Kick: > 0 } life)
+        {
+            held *= new Transform3D(new Basis(Vector3.Right, life.Kick * 0.03f), new Vector3(0, 0, life.Kick * 0.022f));
+        }
+
         Vector3 pole = m_Style.ElbowRight;
         if (LeadsBlade && m_Right is not null)
         {

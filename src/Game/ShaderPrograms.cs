@@ -14,6 +14,7 @@ namespace SubnetZero.Game;
 public static class ShaderPrograms
 {
     private static readonly Dictionary<string, Shader> m_Shaders = [];
+    private static readonly Dictionary<ulong, string> m_Sources = [];
     private static readonly HashSet<string> m_Missed = [];
     private static readonly List<StandardMaterial3D> m_Samples = [];
     private static readonly System.Threading.Lock m_Lock = new();
@@ -28,7 +29,7 @@ public static class ShaderPrograms
     /// <summary>Each class with shaders lists them in all the forms it uses.</summary>
     private static IEnumerable<string> Known =>
     [
-        .. CableSurface.Programs, .. ClothSurface.Programs, .. CloudySky.Programs, .. DamagedSurface.Programs, .. DyedCloth.Programs, .. EffectMaterials.Programs, .. FarTrees.Programs, .. FlagCloth.Programs, .. Foliage.Programs, .. GlassMaterials.Programs, .. GrassField.Programs, .. HeatHaze.Programs, .. HoleSurface.Programs, .. LandscapeSurface.Programs, .. MarkerView.Programs, .. NumberPlates.Programs, .. PaintedSurface.Programs, .. PhotoSky.Programs, .. RainView.Programs, .. TarpSurface.Programs, .. VehiclePaint.Programs, .. WaterSurface.Programs, .. WindowSurface.Programs, .. WorldSurface.Programs, .. WreckedSurface.Programs, .. SmokeCloud.Programs, .. LampCasters.Programs,
+        .. CableSurface.Programs, .. ClothSurface.Programs, .. CloudySky.Programs, .. DamagedSurface.Programs, .. DyedCloth.Programs, .. EffectMaterials.Programs, .. FarTrees.Programs, .. FigureSurface.Programs, .. FlagCloth.Programs, .. Foliage.Programs, .. GlassMaterials.Programs, .. GrassField.Programs, .. HeatHaze.Programs, .. HoleSurface.Programs, .. LandscapeSurface.Programs, .. MarkerView.Programs, .. NumberPlates.Programs, .. PaintedSurface.Programs, .. PhotoSky.Programs, .. RainView.Programs, .. TarpSurface.Programs, .. Undergrowth.Programs, .. VehiclePaint.Programs, .. WaterSurface.Programs, .. WindowSurface.Programs, .. WorldSurface.Programs, .. WreckedSurface.Programs, .. SmokeCloud.Programs, .. LampCasters.Programs,
     ];
 
     /// <summary>
@@ -100,7 +101,8 @@ public static class ShaderPrograms
             if (!m_Shaders.TryGetValue(code, out Shader? shader))
             {
                 m_Waiting.Remove(code, out shader);
-                m_Shaders[code] = shader = m_Held.Hold(shader ?? new Shader { Code = code });
+                m_Shaders[code] = shader = m_Held.Hold(shader ?? new Shader { Code = RayLight.Receive(code) });
+                m_Sources[shader.GetInstanceId()] = code;
                 if (m_IsPrepared && !m_Listed.Contains(code))
                 {
                     Miss("shader: " + string.Join(' ', code.Split('\n').Select(line => line.Trim()).Where(line => line.Length > 0).Take(6)));
@@ -108,6 +110,25 @@ public static class ShaderPrograms
             }
 
             return shader;
+        }
+    }
+
+    /// <summary>What the shader was asked for with. Its own code has more in it as soon as the card can send rays, see <see cref="RayLight.Receive"/>.</summary>
+    public static string CodeOf(Shader shader)
+    {
+        lock (m_Lock)
+        {
+            return m_Sources.GetValueOrDefault(shader.GetInstanceId()) ?? shader.Code;
+        }
+    }
+
+    /// <summary>For a program that nobody can know before, because it depends on what the materials of mods look like.</summary>
+    public static Shader GetLate(string code)
+    {
+        lock (m_Lock)
+        {
+            m_Listed.Add(code);
+            return Get(code);
         }
     }
 
@@ -124,7 +145,7 @@ public static class ShaderPrograms
             m_Listed.UnionWith(Known);
             foreach (string code in m_Listed.Where(code => !m_Shaders.ContainsKey(code) && !m_Waiting.ContainsKey(code)).ToList())
             {
-                m_Waiting[code] = m_HeldWaiting.Hold(new Shader { Code = code });
+                m_Waiting[code] = m_HeldWaiting.Hold(new Shader { Code = RayLight.Receive(code) });
             }
 
             // Those that some material already has are first, the next picture may wait for them.
@@ -143,16 +164,22 @@ public static class ShaderPrograms
     {
         foreach (string kind in m_KnownKinds.Skip(m_Samples.Count).ToList())
         {
-            var sample = new StandardMaterial3D();
-            foreach (string[] change in kind.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(change => change.Split('=')))
-            {
-                sample.Set(change[0], int.Parse(change[1], CultureInfo.InvariantCulture));
-            }
-
+            StandardMaterial3D sample = SampleOf(kind);
             sample.GetRid();
             m_Samples.Add(sample);
             yield return LoadStep.Wait;
         }
+    }
+
+    private static StandardMaterial3D SampleOf(string kind)
+    {
+        var sample = new StandardMaterial3D();
+        foreach (string[] change in kind.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(change => change.Split('=')))
+        {
+            sample.Set(change[0], int.Parse(change[1], CultureInfo.InvariantCulture));
+        }
+
+        return sample;
     }
 
     /// <summary>

@@ -1,0 +1,302 @@
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using SubnetZero.Core;
+
+namespace SubnetZero.Game;
+
+/// <summary>Light and mirrors of real rays, see <see cref="RayLight"/>.</summary>
+public sealed partial class WorldView
+{
+    /// <summary>In seconds. Between them only things that are known already are followed.</summary>
+    private const float LookAroundTime = 1;
+
+    /// <summary>In pictures after another sky was hung up. The engine needs a few for it.</summary>
+    private const int SkyTime = 4;
+
+    /// <summary>What even the darkest corner gets of the light outside. Nobody may be hidden better than at other settings.</summary>
+    private const float LeastLight = 0.1f;
+
+    /// <summary>How much of the light outside the last wall gets that a ray reaches.</summary>
+    private const float LastWallLight = 0.4f;
+
+    /// <summary>And how much of the light of the sun, which by then was thrown back several times. After the first wall it is less, or "normal" would be brighter than "fine".</summary>
+    private const float LastWallSun = 0.12f;
+    private const float LastWallSunFine = 0.5f;
+
+    /// <summary>Stronger than real, as only the first walls are followed. Otherwise nobody would be seen in the shade of a sunny street. Rain is not affected.</summary>
+    private const float RaySunStrength = 3;
+
+    /// <summary>Furniture, crates and whatever else does not belong to the map itself. Light falls on it and is thrown back, too.</summary>
+    public Node? Loose { get; set; }
+
+    private readonly RayLight m_Rays = new();
+    private readonly Texture2Drd m_RayLightPicture = new();
+    private readonly Texture2Drd m_RayMirrorPicture = new();
+    private readonly List<(Rid Picture, int Left)> m_OldRayPictures = [];
+    private Vector2I m_RaySize;
+    private Node3D? m_RayMap;
+    private Sky? m_RaySky;
+    private float m_LookAround;
+    private uint? m_SkyDue;
+    private Vector4 m_RayShares;
+
+    /// <summary>Whether rays do what the bounced light of the engine does otherwise.</summary>
+    private bool HasRays => m_Graphics[GraphicsParts.Rays] > 0 && !m_IsNight && m_GameMap?.Light.Indoors != true && m_Rays.Prepare();
+
+    private readonly Queue<(MeshInstance3D Node, ulong Since)> m_NewNodes = [];
+    private bool m_IsWatching;
+
+    /// <summary>Whatever is hung up from now on gets a program that knows the rays, see <see cref="PlainSurface"/>.</summary>
+    private void WatchNodes()
+    {
+        if (!m_IsWatching)
+        {
+            m_IsWatching = true;
+            GetTree().NodeAdded += Meet;
+            foreach (MeshInstance3D node in ModAssets.FindAll<MeshInstance3D>(GetTree().Root))
+            {
+                m_NewNodes.Enqueue((node, Engine.GetProcessFrames()));
+            }
+        }
+
+        // Many get their materials only right after they were hung up.
+        while (m_NewNodes.TryPeek(out (MeshInstance3D Node, ulong Since) first) && Engine.GetProcessFrames() > first.Since + 2)
+        {
+            MeshInstance3D node = m_NewNodes.Dequeue().Node;
+            for (int i = 0; GodotObject.IsInstanceValid(node) && i < (node.Mesh?.GetSurfaceCount() ?? 0); i++)
+            {
+                if (node.GetActiveMaterial(i) is BaseMaterial3D material)
+                {
+                    PlainSurface.Adopt(material);
+                }
+            }
+        }
+    }
+
+    private void Meet(Node node)
+    {
+        if (node is MeshInstance3D shown)
+        {
+            m_NewNodes.Enqueue((shown, Engine.GetProcessFrames()));
+        }
+    }
+
+    private void PrepareRays()
+    {
+        if (m_Graphics[GraphicsParts.Rays] > 0)
+        {
+            m_Rays.Prepare();
+        }
+    }
+
+    private void UpdateRays(float delta)
+    {
+        for (int i = m_OldRayPictures.Count - 1; i >= 0; i--)
+        {
+            (Rid picture, int left) = m_OldRayPictures[i];
+            if (left > 0)
+            {
+                m_OldRayPictures[i] = (picture, left - 1);
+                continue;
+            }
+
+            RenderingServer.GetRenderingDevice().FreeRid(picture);
+            m_OldRayPictures.RemoveAt(i);
+        }
+
+        if (m_IsWatching)
+        {
+            WatchNodes();
+        }
+
+        bool isOn = m_Environment is not null && HasRays;
+        if (!isOn)
+        {
+            if (m_Rays.Enabled)
+            {
+                m_Rays.Enabled = m_Rays.Memory.Enabled = false;
+            }
+
+            ShareRays(default);
+            return;
+        }
+
+        WatchNodes();
+        FollowMap(delta);
+        FollowSky();
+        Vector2I size = (Vector2I)((Vector2)GetViewport().GetVisibleRect().Size * GetViewport().Scaling3DScale);
+        if (GetViewport() is Window window)
+        {
+            size = (Vector2I)((Vector2)window.Size * window.Scaling3DScale);
+        }
+
+        if (size != m_RaySize && size.X > 0 && size.Y > 0)
+        {
+            ReplaceRayPictures(size);
+        }
+
+        MapLight light = LightOfNow;
+        Color sun = m_Sun.LightColor.SrgbToLinear() * m_Sun.LightEnergy, even = m_Environment!.AmbientLightColor.SrgbToLinear();
+        float energy = m_Environment.AmbientLightEnergy, share = m_Environment.AmbientLightSkyContribution;
+        Color mean = (even * (1 - share) + (m_SkyMean * share)) * energy;
+        m_Rays.SunWay = m_Sun.GlobalBasis.Z;
+        m_Rays.SunLight = m_Sun.Visible ? sun : Colors.Black;
+        m_Rays.EvenLight = even * (1 - share) * energy;
+        m_Rays.SkyLight = share * energy;
+        m_Rays.Bounces = m_Graphics[GraphicsParts.Rays] > 1 ? 2 : 1;
+        m_Rays.MeanLight = (mean * LastWallLight) + (m_Rays.SunLight * (m_Rays.Bounces > 1 ? LastWallSunFine : LastWallSun));
+        m_Rays.SunLight *= RaySunStrength;
+        m_Rays.Coarseness = GetViewport().MeshLodThreshold;
+        m_Rays.HasMirrors = m_Graphics[GraphicsParts.RayMirrors] > 0;
+        if (!m_Rays.Enabled)
+        {
+            m_Rays.Restart();
+            m_Rays.Enabled = m_Rays.Memory.Enabled = true;
+        }
+
+        ShareRays(m_Rays.HasResult && m_KnowsSky ? new Vector4(m_RaySize.X, m_RaySize.Y, 1 - LeastLight, m_Rays.HasMirrors ? 1 : 0) : default);
+    }
+
+    private Color m_SkyMean = Colors.White;
+    private bool m_KnowsSky;
+
+    /// <summary>Whether the picture has light of rays by now. Reading the map takes a while.</summary>
+    public bool ShowsRays => m_RayShares.Z > 0;
+
+    /// <summary>Whether the graphics card has the shape of the whole map.</summary>
+    public bool KnowsRayMap => m_Rays.Scene is { IsReady: true };
+
+    /// <summary>Whether it should have some.</summary>
+    public bool WantsRays => m_Environment is not null && HasRays;
+
+    private void ShareRays(Vector4 shares)
+    {
+        if (m_RayShares != shares)
+        {
+            m_RayShares = shares;
+            RenderingServer.GlobalShaderParameterSet(RayLight.SizeName, shares);
+            SetBouncedLight();
+            LeaveToRays();
+        }
+    }
+
+    /// <summary>What the engine guesses from the picture is part of the rays: light from close by, dark corners and mirrors.</summary>
+    private void LeaveToRays()
+    {
+        bool isOn = m_RayShares.Z > 0;
+        m_Environment!.SsaoEnabled = !isOn && m_Graphics[GraphicsParts.Corners] > 0;
+        m_Environment.SsilEnabled = !isOn && m_Graphics[GraphicsParts.NearLight] > 0;
+        m_Environment.SsrEnabled = m_RayShares.W <= 0 && m_Graphics[GraphicsParts.Reflections] > 0;
+    }
+
+    private void FollowMap(float delta)
+    {
+        if (m_RayMap != m_Map)
+        {
+            m_RayMap = m_Map;
+            m_Rays.Scene?.Release();
+            m_Rays.Scene = null;
+            m_LookAround = 0;
+        }
+
+        m_LookAround -= delta;
+        if (m_Rays.Scene is not null && m_LookAround <= 0)
+        {
+            // Only broken walls and loose things add something new.
+            m_LookAround = LookAroundTime;
+            foreach (Node? node in (Node?[])[m_Breaks, Loose])
+            {
+                if (node is not null)
+                {
+                    m_Rays.Scene.Take(node, _ => true);
+                }
+            }
+        }
+
+        if (m_Rays.Scene is null)
+        {
+            m_Rays.Scene = new RayScene(RenderingServer.GetRenderingDevice(), m_Rays.Hit);
+            HashSet<Node> walls = m_MapModel is null ? [] : [.. m_MapModel.Walls.Rings.Cast<Node>().Where(ring => ring is not null)];
+            m_Rays.Scene.Take(m_Map, node => node.GIMode != GeometryInstance3D.GIModeEnum.Static || walls.Contains(node) || (m_Breaks?.IsAncestorOf(node) ?? false) || (m_Things?.IsAncestorOf(node) ?? false));
+            if (Loose is not null)
+            {
+                m_Rays.Scene.Take(Loose, _ => true);
+            }
+        }
+
+        m_Rays.Scene.Step(m_Figures.Values.Where(figure => figure.Visible).Select(figure => (figure.GlobalPosition, 1.8f)), delta);
+    }
+
+    private void FollowSky()
+    {
+        if (m_RaySky != m_Environment!.Sky)
+        {
+            m_RaySky = m_Environment.Sky;
+            m_SkyDue = m_Rays.Pictures + SkyTime;
+        }
+
+        if (m_SkyDue is not uint due || m_RaySky is null || m_Rays.Pictures < due)
+        {
+            return;
+        }
+
+        if (RenderingServer.SkyBakePanorama(m_RaySky.GetRid(), 1, false, new Vector2I(128, 64)) is not Image picture)
+        {
+            m_SkyDue = m_Rays.Pictures + SkyTime;
+            return;
+        }
+
+        m_SkyDue = null;
+        m_KnowsSky = true;
+
+        m_Rays.SetSky(picture);
+        var small = (Image)picture.Duplicate();
+        small.Resize(1, 1, Image.Interpolation.Trilinear);
+        m_SkyMean = small.GetPixel(0, 0);
+    }
+
+    private void ReplaceRayPictures(Vector2I size)
+    {
+        foreach (Rid old in (Rid[])[m_Rays.Results.Light, m_Rays.Results.Mirror])
+        {
+            if (old.IsValid)
+            {
+                m_OldRayPictures.Add((old, 3));
+            }
+        }
+
+        m_RaySize = size;
+        m_Rays.Restart();
+        m_Rays.Results = (m_Rays.CreateResult(size), m_Rays.CreateResult(size));
+        (m_RayLightPicture.TextureRdRid, m_RayMirrorPicture.TextureRdRid) = m_Rays.Results;
+        RenderingServer.GlobalShaderParameterSet(RayLight.LightName, m_RayLightPicture);
+        RenderingServer.GlobalShaderParameterSet(RayLight.MirrorName, m_RayMirrorPicture);
+    }
+
+    private void ReleaseRays()
+    {
+        (Rid light, Rid mirror) = m_Rays.Results;
+        m_Rays.Release();
+        if (m_IsWatching)
+        {
+            m_IsWatching = false;
+            GetTree().NodeAdded -= Meet;
+        }
+
+        if (m_RaySize == default)
+        {
+            return;
+        }
+
+        RenderingServer.GlobalShaderParameterSet(RayLight.SizeName, default(Vector4));
+        (m_RayLightPicture.TextureRdRid, m_RayMirrorPicture.TextureRdRid) = (default, default);
+        foreach (Rid old in (Rid[])[light, mirror, .. m_OldRayPictures.Select(old => old.Picture)])
+        {
+            RenderingServer.GetRenderingDevice().FreeRid(old);
+        }
+
+        m_OldRayPictures.Clear();
+        m_RaySize = default;
+    }
+}
