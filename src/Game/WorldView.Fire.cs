@@ -22,7 +22,7 @@ public sealed partial class WorldView
     private readonly MuzzleFlash[] m_Flashes = [.. Enumerable.Range(0, FlashesAtOnce).Select(_ => new MuzzleFlash(isOwn: false))];
     private readonly Blast[] m_Explosions = [.. Enumerable.Range(0, BlastsAtOnce).Select(_ => new Blast())];
     private readonly PuffCloud[] m_BarrelSmoke = [.. Enumerable.Range(0, BarrelsAtOnce).Select(_ => new PuffCloud(EffectMaterials.Smoke, 4, 3))];
-    private readonly PuffCloud m_OwnBarrelSmoke = new(EffectMaterials.OwnSmoke, 28, 200);
+    private readonly PuffCloud m_OwnBarrelSmoke = new(EffectMaterials.OwnSmoke, 28, 200) { Layers = ViewLayer };
     private readonly BurstPool m_PowderSparks = new(new BurstLook(new Color(1, 0.6f, 0.22f), new Vector3(0.004f, 0.05f, 0.004f), 7, 0.2f, 3, 11, 16, -6, Glow: true), 8);
     private readonly BurstPool m_BlastSparks = new(new BurstLook(new Color(1, 0.55f, 0.18f), new Vector3(0.012f, 0.24f, 0.012f), 46, 0.95f, 5, 19, 80, -13, Glow: true), 4);
     private readonly HeatHaze m_Haze = new();

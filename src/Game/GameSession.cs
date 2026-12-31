@@ -159,6 +159,12 @@ public sealed partial class GameSession : Node3D
     }
 
     /// <summary>Sounds of weapons, steps and hits that cannot be played, for automatic tests of the exported game.</summary>
+    /// <summary>See <see cref="WorldView.MissingForRays"/>.</summary>
+    public string? MissingForRays() => m_World.MissingForRays();
+
+    /// <summary>Whether light of rays is wanted and not there yet, for tests.</summary>
+    public bool WaitsForRays => m_World.WantsRays && !m_World.ShowsRays;
+
     /// <summary>Only for the pictures of the automatic tour.</summary>
     public void Pierce(Vector3 eye, Vector3 target, float behind) => m_World.Pierce(eye, target, behind);
 
@@ -260,7 +266,7 @@ public sealed partial class GameSession : Node3D
         {
             if (Input.MouseMode == Input.MouseModeEnum.Captured)
             {
-                float scale = RadiansPerPixel * m_Settings.MouseSensitivity * m_Camera.Fov / NormalFov;
+                float scale = RadiansPerPixel * m_Settings.MouseSensitivity * (m_Client.State.Zoomed ? m_Client.ActiveWeapon.ZoomFov : m_Camera.Fov) / NormalFov;
                 m_Yaw = Mathf.Wrap(m_Yaw - (motion.ScreenRelative.X * scale), -Mathf.Pi, Mathf.Pi);
                 m_Pitch = Mathf.Clamp(m_Pitch - (motion.ScreenRelative.Y * scale), -PlayerInput.MaxPitch, PlayerInput.MaxPitch);
             }
@@ -800,7 +806,7 @@ public sealed partial class GameSession : Node3D
         m_Camera.Rotation = new Vector3(Mathf.Clamp(m_Pitch + recoil.Y, -1.56f, 1.56f), m_Yaw + recoil.X, m_RollShown);
         // A scope begins with a slight approach while it comes to the eye.
         float aimFov = weapon.CanAim ? weapon.AimFov : NormalFov * 0.88f;
-        float fov = state.Zoomed ? weapon.ZoomFov : Mathf.Lerp(NormalFov, aimFov, Mathf.SmoothStep(0, 1, state.AimShare));
+        float fov = state.Zoomed && !m_ViewModel.ShowsGlass ? weapon.ZoomFov : Mathf.Lerp(NormalFov, aimFov, Mathf.SmoothStep(0, 1, state.AimShare));
         // Everything turns around the crosshair, so aiming stays honest.
         m_Drunk = Mathf.MoveToward(m_Drunk, m_Client.Effects.Any(running => running.Effect.View == "drunk") ? 1 : 0, delta * 1.5f);
         if (m_Drunk > 0)
@@ -975,10 +981,12 @@ public sealed partial class GameSession : Node3D
         }
 
         bool hidden = !m_Client.Alive || m_Disguise is not null || HidesHands;
+        m_ViewModel.HasRealScopes = m_Settings.Graphics[GraphicsParts.Scopes] > 0;
         ShowOwnShield(state, hidden, delta);
         m_ViewModel.Update(new ViewFrame(state, m_Client.ActiveWeapon, m_Client.Session.TickRate, alpha, turned, hidden, m_Client.Session.Movement), delta);
         m_World.ShowBarrel(m_ViewModel.Muzzle, m_ViewModel.Heat, delta);
         m_World.ShowAim(m_ViewModel.Aimed, m_ViewModel.SightDistance);
+        m_World.ShowSight(m_Camera, m_ViewModel.Glass);
     }
 
     private Node3D? CreateArms(Cosmetics look, ushort playerId, byte team, out string? model)
@@ -1116,7 +1124,7 @@ public sealed partial class GameSession : Node3D
         m_Roll = Mathf.Clamp(m_Roll + (((GD.Randf() * 2) - 1) * weapon.RecoilAt(1).Length() * 0.22f), -0.025f, 0.025f);
         Play(m_OwnShots[m_NextOwnShot], SoundOf(weapon));
         m_NextOwnShot = (m_NextOwnShot + 1) % m_OwnShots.Length;
-        bool zoomed = m_Client.State.Zoomed;
+        bool zoomed = m_Client.State.Zoomed && !m_ViewModel.ShowsGlass;
         (Vector3 muzzle, Vector3 forward) = zoomed || m_ViewModel.Model is null ? (m_Camera.ToGlobal(new Vector3(0, -0.1f, -0.3f)), -m_Camera.GlobalBasis.Z) : m_ViewModel.Flash(weapon);
         if (weapon.IsGrenade)
         {
@@ -1135,7 +1143,7 @@ public sealed partial class GameSession : Node3D
 
         if (m_ViewModel.Model is WeaponModel model)
         {
-            m_Loose.Eject(model, weapon.CaseKind, OwnVelocity);
+            m_Loose.Eject(model, weapon.CaseKind, OwnVelocity, m_ViewModel.Aimed);
         }
 
         IReadOnlyList<TraceResult> ends = m_Client.TraceForDisplay(shot, m_Client.Session.PlayerId);

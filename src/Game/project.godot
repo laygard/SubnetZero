@@ -4,7 +4,7 @@ config_version=5
 [application]
 
 config/name="SubnetZero"
-config/version="0.21.0"
+config/version="0.22.0"
 run/main_scene="res://Main.tscn"
 config/icon="res://icon.png"
 config/features=PackedStringArray("4.8", "C#", "Forward Plus")
@@ -41,6 +41,18 @@ ray_light={
 "value": ""
 }
 ray_mirror={
+"type": "sampler2D",
+"value": ""
+}
+ray_lens_size={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+ray_lens_light={
+"type": "sampler2D",
+"value": ""
+}
+ray_lens_mirror={
 "type": "sampler2D",
 "value": ""
 }

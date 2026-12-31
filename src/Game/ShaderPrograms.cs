@@ -174,6 +174,9 @@ public static class ShaderPrograms
         }
     }
 
+    /// <summary>A new material of each kind, for whoever writes an own program for it.</summary>
+    public static IEnumerable<StandardMaterial3D> KindSamples() => m_KnownKinds.Select(SampleOf);
+
     private static StandardMaterial3D SampleOf(string kind)
     {
         var sample = new StandardMaterial3D();

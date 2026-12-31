@@ -61,6 +61,12 @@ public sealed partial class WorldView
     /// <summary>Whether rays do what the bounced light of the engine does otherwise.</summary>
     private bool HasRays => m_Graphics[GraphicsParts.Rays] > 0 && m_Rays.Prepare();
 
+    /// <summary>
+    /// Whether everything of the map is there and can be seen. In a match it comes in over many pictures. Rays that read it before
+    /// would never hear of its walls and floors.
+    /// </summary>
+    private bool m_IsWhole;
+
     private readonly Queue<(MeshInstance3D Node, ulong Since)> m_NewNodes = [];
     private bool m_IsWatching;
 
@@ -107,9 +113,9 @@ public sealed partial class WorldView
 
     private void PrepareRays()
     {
-        if (m_Graphics[GraphicsParts.Rays] > 0)
+        if (m_Graphics[GraphicsParts.Rays] > 0 && m_Rays.Prepare())
         {
-            m_Rays.Prepare();
+            PlainSurface.Prepare();
         }
     }
 
@@ -142,6 +148,7 @@ public sealed partial class WorldView
             }
 
             ShareRays(default);
+            UpdateLensRays();
             return;
         }
 
@@ -195,6 +202,7 @@ public sealed partial class WorldView
         }
 
         ShareRays(m_Rays.HasResult && m_KnowsSky ? new Vector4(m_RaySize.X, m_RaySize.Y, 1 - (isInside || m_IsNight ? LeastLightInside : LeastLight), m_Rays.HasMirrors ? 1 : 0) : default);
+        UpdateLensRays();
     }
 
     /// <summary>All lamps that shine now. Near ones may share their light with an area, but walls throw back all of it.</summary>
@@ -230,6 +238,26 @@ public sealed partial class WorldView
     /// <summary>Whether the graphics card has the shape of the whole map.</summary>
     public bool KnowsRayMap => m_Rays.Scene is { IsReady: true };
 
+    /// <summary>What rays should meet and do not know, for tests. Null if there are none.</summary>
+    public string? MissingForRays()
+    {
+        if (!WantsRays)
+        {
+            return null;
+        }
+
+        if (m_Rays.Scene is not { IsReady: true } scene)
+        {
+            return "the rays know nothing of the map";
+        }
+
+        // A wall that has just broken is told about in a moment.
+        HashSet<MeshInstance3D> soon = [.. m_NewNodes.Select(fresh => fresh.Node)];
+        List<MeshInstance3D> missing = [.. ModAssets.FindAll<MeshInstance3D>(m_Map).Where(node => node.IsVisibleInTree() && !soon.Contains(node) && scene.Misses(node))];
+        int triangles = scene.StillTriangles;
+        return missing.Count > 0 ? $"{missing.Count} parts of the map, such as {missing[0].GetPath()} of {missing[0].GetParent().GetType().Name}" : triangles < 100 ? $"walls and floors, there are only {triangles} triangles" : null;
+    }
+
     /// <summary>Whether it should have some.</summary>
     public bool WantsRays => m_Environment is not null && HasRays;
 
@@ -264,6 +292,11 @@ public sealed partial class WorldView
 
         if (m_Rays.Scene is null)
         {
+            if (!m_IsWhole)
+            {
+                return;
+            }
+
             m_Rays.Scene = new RayScene(RenderingServer.GetRenderingDevice(), m_Rays.Hit);
             HashSet<Node> walls = m_MapModel is null ? [] : [.. m_MapModel.Walls.Rings.Cast<Node>().Where(ring => ring is not null)];
             m_Rays.Scene.Take(ModAssets.FindAll<MeshInstance3D>(m_Map!), node => node.GIMode != GeometryInstance3D.GIModeEnum.Static || walls.Contains(node) || (m_Breaks?.IsAncestorOf(node) ?? false) || (m_Things?.IsAncestorOf(node) ?? false));
@@ -311,6 +344,7 @@ public sealed partial class WorldView
         LeaveRayPictures();
         (m_RayLightPicture.TextureRdRid, m_RayMirrorPicture.TextureRdRid) = (default, default);
         (m_RaySize, m_RayMap) = (default, null);
+        PutLensRaysAway();
         m_Rays.Rest();
     }
 
@@ -339,6 +373,7 @@ public sealed partial class WorldView
 
     private void ReleaseRays()
     {
+        ReleaseLensRays();
         (Rid light, Rid mirror) = m_Rays.Results;
         m_Rays.Release();
         if (m_IsWatching)

@@ -27,7 +27,7 @@
   "spreadRunning": 1.2,
   "spreadInAir": 6,
   "look": "hidden",
-  "aim": {"eye": 0.2, "dot": true},
+  "aim": {"eye": 0.13, "dot": true, "lens": 0.0112},
   "recoilRecoveryPerSecond": 9,
   "recoil": [
     [0, 0],
