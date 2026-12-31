@@ -11,6 +11,8 @@ public sealed partial class HudMatch : HudPart
 {
     private const float PartWidth = 480;
     private const float PartHeight = 84;
+    // Without the line of the names, for menus that begin right below.
+    private const float LowHeight = 54;
     private const float Middle = PartWidth / 2;
     private const int MostLights = 8;
     private const float LightWidth = 9;
@@ -26,6 +28,7 @@ public sealed partial class HudMatch : HudPart
     private readonly Label m_Goal;
     private LivingPlayers? m_Living;
     private bool m_Teams;
+    private bool m_Low;
 
     public HudMatch()
     {
@@ -38,8 +41,10 @@ public sealed partial class HudMatch : HudPart
         m_Goal = AddText(18, Middle, PartHeight + 5, HorizontalAlignment.Center, outline: true);
     }
 
-    public void Show(GameClient client)
+    /// <param name="low">Only the numbers. The names and the goal would be behind a menu.</param>
+    public void Show(GameClient client, bool low)
     {
+        m_Low = low;
         MatchState match = client.Match;
         GameModeInfo mode = client.Mode;
         m_Teams = client.Session.HasTeams;
@@ -56,12 +61,13 @@ public sealed partial class HudMatch : HudPart
         m_SecondName.Text = open ? Loca.Text(!m_Teams ? "hud.best" : mode.TeamNames.Count == 2 ? mode.TeamNames[1] : "team.red") : "";
         m_Goal.Text = result ? Loca.Text("result.next", match.SecondsLeft) : open && match.Goal > 0 ? Loca.Text("game.goal", match.Goal) : "";
         m_Living = result ? null : LivingPlayers.Count(mode, client.Roster, client.GetRemotePlayers(), client.Session.PlayerId, client.Alive);
-        Redraw((m_Living, m_Teams));
+        m_FirstName.Visible = m_SecondName.Visible = m_Goal.Visible = !low;
+        Redraw((m_Living, m_Teams, m_Low));
     }
 
     public override void _Draw()
     {
-        DrawStyleBox(HudTheme.Panel(), new Rect2(Vector2.Zero, new Vector2(PartWidth, PartHeight)));
+        DrawStyleBox(HudTheme.Panel(), new Rect2(Vector2.Zero, new Vector2(PartWidth, m_Low ? LowHeight : PartHeight)));
         DrawRect(new Rect2(Middle - 24, 0, 48, 3), HudTheme.Accent);
         if (m_Living is not LivingPlayers living)
         {

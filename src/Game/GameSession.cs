@@ -180,6 +180,9 @@ public sealed partial class GameSession : Node3D
 
     public bool MenuOpen { get; set; }
 
+    /// <summary>The open menu leaves only a narrow stripe at the top.</summary>
+    public bool MenuIsHigh { get; set; }
+
     /// <summary>For pictures from another camera, in which the weapon and arms of the own view would hang in the air.</summary>
     public bool HidesHands { get; set; }
 
@@ -326,7 +329,7 @@ public sealed partial class GameSession : Node3D
             UpdateGame(delta);
         }
 
-        m_Hud.ShowState(m_Client, m_HostInfo, ShowScore || (HasControl && KeyInput.IsHeld(KeyIds.Score)), CurrentView(), MenuOpen, MenuOpen && !HasControl, DescribeGhost(), DescribeKillCam());
+        m_Hud.ShowState(m_Client, m_HostInfo, ShowScore || (HasControl && KeyInput.IsHeld(KeyIds.Score)), CurrentView(), MenuOpen, MenuOpen && !HasControl, MenuOpen && MenuIsHigh, DescribeGhost(), DescribeKillCam());
     }
 
     /// <summary>Tells everybody which character and skins this player has chosen.</summary>

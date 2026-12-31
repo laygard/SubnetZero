@@ -21,6 +21,10 @@ public sealed partial class Hud : Control
     private const float BlindSeconds = 0.4f;
     private const float FullArcShare = 0.4f;
     private const float StatusGap = 16;
+    private const float BannerTop = 182;
+    private const float ResultTop = 146;
+    private const float TableTop = -330;
+    private const float TableGap = 8;
     private const float SmokeCover = 0.85f;
 
     private readonly UserSettings m_Settings;
@@ -141,13 +145,13 @@ public sealed partial class Hud : Control
         m_Phase = Place(22, LayoutPreset.CenterTop, new Vector2(0, 146), HorizontalAlignment.Center, HudTheme.Accent);
         m_MarkerStatus = Place(22, LayoutPreset.CenterTop, new Vector2(0, 146), HorizontalAlignment.Center, Colors.White);
         m_SecondStatus = Place(22, LayoutPreset.CenterTop, new Vector2(StatusGap, 146), color: Colors.White);
-        m_Banner = Place(38, LayoutPreset.CenterTop, new Vector2(0, 182), HorizontalAlignment.Center);
+        m_Banner = Place(38, LayoutPreset.CenterTop, new Vector2(0, BannerTop), HorizontalAlignment.Center);
         m_Center = Place(26, LayoutPreset.Center, new Vector2(0, 120), HorizontalAlignment.Center);
         m_Controls = Place(17, LayoutPreset.CenterBottom, new Vector2(0, -212), HorizontalAlignment.Center);
         // Ends above the messages in the middle and grows upwards, so that both can be as wide as they like.
         m_ModLines = Place(20, LayoutPreset.CenterLeft, new Vector2(28, 106));
         m_ModLines.GrowVertical = GrowDirection.Begin;
-        m_Score = Place(22, LayoutPreset.Center, new Vector2(0, -330), HorizontalAlignment.Center);
+        m_Score = Place(22, LayoutPreset.Center, new Vector2(0, TableTop), HorizontalAlignment.Center);
         // The columns of the table need letters of the same width.
         m_Score.AddThemeFontOverride("font", TextMenu.MenuFont);
         m_Score.HorizontalAlignment = HorizontalAlignment.Left;
@@ -186,7 +190,8 @@ public sealed partial class Hud : Control
 
     /// <param name="ghost">Null while the player is alive or has just died.</param>
     /// <param name="fullMenu">A menu for which the game stops, so nothing else has to be seen.</param>
-    public void ShowState(GameClient client, string hostInfo, bool showScore, in HudView view, bool menuOpen, bool fullMenu, GhostState? ghost, KillCamState? killCam = null)
+    /// <param name="highMenu">A menu that begins right below the score.</param>
+    public void ShowState(GameClient client, string hostInfo, bool showScore, in HudView view, bool menuOpen, bool fullMenu, bool highMenu, GhostState? ghost, KillCamState? killCam = null)
     {
         bool connected = client.Status == ClientStatus.Connected;
         bool playing = connected && client.Match.Phase == MatchPhase.Running;
@@ -198,8 +203,19 @@ public sealed partial class Hud : Control
         bool table = connected && (showScore || !playing) && !menuOpen && killCam is null;
         m_Score.Visible = table;
         m_Match.Shown = connected && killCam is null;
+        if (killCam is not null)
+        {
+            // The bar of the replay stands in the same place, so there is no time to fade.
+            m_Match.Vanish();
+        }
+        else
+        {
+            m_KillCam.Vanish();
+        }
+
         m_KillCam.Shown = connected && killCam is not null && !menuOpen;
-        m_Feed.Shown = killCam is null;
+        // It would shine through the values of the weapon.
+        m_Feed.Shown = killCam is null && !highMenu;
         m_Streak.Shown = playing && killCam is null && !table && !menuOpen;
         if (!connected)
         {
@@ -225,7 +241,7 @@ public sealed partial class Hud : Control
         m_ModLines.Text = menuOpen || !playing ? "" : string.Join('\n', m_ModTexts.Values);
         m_ModLines.Visible = m_ModLines.Text.Length > 0;
         m_Controls.Text = m_ControlsLeft > 0 && playing && client.Alive && !client.State.Effects.Unarmed && !menuOpen ? Loca.Text(ControlsKey(client)) : "";
-        m_Match.Show(client);
+        m_Match.Show(client, highMenu);
         ShowOwn(client, view, playing && killCam is null, menuOpen, ghost);
 
         if (killCam is KillCamState replay)
@@ -236,7 +252,7 @@ public sealed partial class Hud : Control
             m_Phase.Text = m_MarkerStatus.Text = m_Controls.Text = m_Center.Text = "";
             m_ModLines.Visible = false;
             // The result stands below the bar.
-            m_Banner.Text = BannerText(client, playing);
+            ShowBannerText(client, playing);
             return;
         }
 
@@ -247,7 +263,7 @@ public sealed partial class Hud : Control
         // What the mode says about a place stands where its phase would be.
         ShowStatus(playing && !menuOpen && m_Phase.Text.Length == 0 ? [.. client.Markers.Where(entry => entry.Status.Length > 0).OrderBy(entry => entry.Id, StringComparer.Ordinal).Take(2)] : []);
         m_Markers.Show(client.OtherMarkers, view, playing && !table && !menuOpen);
-        m_Banner.Text = BannerText(client, playing);
+        ShowBannerText(client, playing);
         m_Center.Text = playing && !table && !menuOpen ? CenterText(client, ghost is not null) : "";
     }
 
@@ -393,6 +409,16 @@ public sealed partial class Hud : Control
         }
 
         return m_NoticeLeft > 0 ? m_Notice : client.Alive && client.Protected ? Loca.Text("game.protected") : "";
+    }
+
+    /// <summary>After the match nothing else stands below the score. The table begins below the text, however many lines that has.</summary>
+    private void ShowBannerText(GameClient client, bool playing)
+    {
+        m_Banner.Text = BannerText(client, playing);
+        float top = playing ? BannerTop : ResultTop;
+        m_Banner.OffsetTop = m_Banner.OffsetBottom = top;
+        float lowest = m_Banner.Text.Length > 0 ? top + m_Banner.GetCombinedMinimumSize().Y + TableGap - (m_Parts.Size.Y / 2) : TableTop;
+        m_Score.OffsetTop = m_Score.OffsetBottom = Mathf.Max(TableTop, lowest);
     }
 
     private string BannerText(GameClient client, bool playing)

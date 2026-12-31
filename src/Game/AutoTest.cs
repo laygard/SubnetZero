@@ -47,6 +47,7 @@ public sealed partial class AutoTest : Node
     private AutoTest(Main main, string role, string? screenshotFolder)
     {
         m_Role = role;
+        Protocol.PatienceForTests = double.Parse(Argument("--patience") ?? "0", System.Globalization.CultureInfo.InvariantCulture);
         // It only measures. Without a graphics card drawing would hide everything else.
         RenderingServer.RenderLoopEnabled = role != "blast" || RenderingServer.GetCurrentRenderingMethod() != "gl_compatibility";
         m_Tour = role is "tour" or "tactical" or "gungame" or "armory" or "fun" or "ttt" or "prophunt" or "infection" or "waves" or "hill" or "flag" or "effects" or "killcam" or "shield" or "grenades" or "walls" or "leftovers" or "glass" or "blast" or "damage" or "speed" or "plates" or "streaks" || Tour.MapViews.ContainsKey(role) ? new Tour(main, isShort: Argument("--short") is not null, role) : null;

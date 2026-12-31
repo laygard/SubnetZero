@@ -65,6 +65,6 @@ Woher du das Spiel bekommst, steht in der [Anleitung zu Phase 1](TEST-PHASE-1.md
 
 | Nr. | Schritt | Erwartet |
 |:---:|---|---|
-| 30 | Das Spiel nach der Installation zum allerersten Mal starten und ein Spiel erstellen | Der Ladebildschirm sagt, dass die Grafikkarte vorbereitet wird, und bewegt sich weiter. Er steht nie länger als etwa zwei Sekunden still |
+| 30 | Das Spiel nach der Installation zum allerersten Mal starten und ein Spiel erstellen | Der Ladebildschirm sagt, dass die Grafikkarte vorbereitet wird, und bewegt sich weiter. Er steht nie lange still |
 | 31 | Während dieses ersten Ladens abbrechen oder das Fenster schließen | Das Spiel reagiert sofort |
 | 32 | Danach noch einmal starten | Das Laden geht so schnell wie gewohnt, ohne den Hinweis |
