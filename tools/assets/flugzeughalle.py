@@ -10,6 +10,7 @@ import sys
 import numpy as np
 
 import map_kit as kit
+import cells
 import scars
 from flugzeughalle_cabin import divider, leaning_panels, seat_row, work_lamp
 from flugzeughalle_parts import (closed_door, leg, stencil, wheel, FILM, JIG, PLATFORM, STEEL_WHITE, bay_lamp, cabin_floor, cart_of_tools, crane, end_wall, engine, guard, hangar_door, hull, jig, nose, outer_wall, partition, pane,
@@ -407,6 +408,7 @@ def main():
     weather()
     outside()
     plan.finish(folder, samples, large=2.4, narrow=5.0, amount=0.0, high=0.0)
+    cells.cut(folder, "flugzeughalle")
 
 
 if __name__ == "__main__":

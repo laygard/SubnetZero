@@ -971,6 +971,11 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
         foreach (MeshInstance3D large in map is null ? [] : FindAll<MeshInstance3D>(model))
         {
             large.Layers = WorldView.MovingLayer;
+            // The sun never gets there, so its shadow would only fall where there is one already. Lamps have shapes of their own, see LampCasters.
+            if (large.Name.ToString().EndsWith("_shade", StringComparison.Ordinal))
+            {
+                large.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            }
         }
 
         foreach (StandardMaterial3D material in state.GetMaterials().OfType<StandardMaterial3D>())
