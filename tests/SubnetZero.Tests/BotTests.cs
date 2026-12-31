@@ -97,6 +97,40 @@ internal static class BotTests
     }
 
     [Test]
+    public static void BotsCrawlThroughLowWays()
+    {
+        GameMap map = TestMatch.BaseContent.Maps["base:uboot"];
+        var grid = new NavGrid(map);
+        Check.That(grid.HasCrawlways && grid.Places.All(place => !grid.IsLow(place)), "crawlways are no places to stand");
+        // From the missile hall below the deck to the reactor, from the foreship to the pool, and from the officers' side to the reactor
+        foreach ((Vector3 from, Vector3 to) in ((Vector3, Vector3)[])[(new(-9, 0, -1.5f), new(9.5f, 0, -7)), (new(-30.2f, 3.2f, 10.5f), new(-16, 3.2f, 10)), (new(-3.5f, 0, -11.5f), new(6.5f, 0, -7.5f))])
+        {
+            List<Vector3> path = grid.FindPath(from, to, crawls: true) ?? throw new TestFailedException($"no way from {from} to {to}");
+            Check.That(path.Any(grid.IsLow), $"from {from} to {to}: nobody crawls");
+            var brain = new BotBrain(grid, map, TestMatch.BaseContent.Weapons, BotSkill.Levels[1], 3) { Goal = new BotGoal(to, 1, false), AlwaysCrawls = true };
+            var state = new PlayerState { Position = from + new Vector3(0, 0.01f, 0), Modifiers = MovementModifiers.None };
+            WeaponHandling.Equip(ref state, TestMatch.BaseContent.Weapons, 0, 0);
+            float low = 0, time = 0;
+            for (uint i = 1; Vector3.Distance(state.Position, to) > 1.1f; i++)
+            {
+                time = i / 64f;
+                Check.That(time < 30, $"from {from}: stuck at {state.Position}, {low:F1} s crawled");
+                BotCommand command = brain.Think(new BotView(time, state, [], false));
+                if (brain.WantsPath)
+                {
+                    brain.SearchPath(state, time);
+                }
+
+                PlayerMovement.Step(ref state, new PlayerInput(i, command.Buttons, command.Yaw, command.Pitch, 0, command.Slot), map, new MovementSettings(), 1 / 64f, 0.92f);
+                low += grid.IsLow(state.Position) ? 1 / 64f : 0;
+            }
+
+            Console.WriteLine($"        {from} to {to}: {time:F1} s, {low:F1} s of it crawling");
+            Check.That(low > 1.5f, $"from {from}: only {low:F1} s in the crawlway");
+        }
+    }
+
+    [Test]
     public static void BotsFightInADeathmatch()
     {
         using GameServer server = Start(new GameSettings { Bots = 8, KillLimit = 0, TimeLimitSeconds = 0 });

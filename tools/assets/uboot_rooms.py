@@ -15,7 +15,7 @@ def torpedo_room():
     for x, turn in ((-41.6, 3), (-40.6, -4)):
         room.put("crate_army", (x, y, 7.6), turn)
     room.put("crate_army", (-41.62, y + 0.3, 7.6), -2)
-    room.put("extinguisher_stand", (-35.6, y, 6.6), WEST)
+    room.put("extinguisher_stand", (-44.6, y, 7.1), EAST)
     room.put("barrel", (-43.4, y, -7.55), 0)
     room.put("gas_bottle", (-37.4, y, -7.7), 0)
     room.put("gas_bottle", (-37.0, y, -7.7), 60)
@@ -28,8 +28,8 @@ def torpedo_room():
 
 def fore():
     room = Furnished("foreship", (-34.8, -0.1, -13), (-29.2, 6.4, 13))
-    room.put("locker", (-34.5, LOW, 6.8), EAST)
-    room.put("locker", (-34.5, LOW, 6.38), EAST)
+    room.put("locker", (-34.5, LOW, 10.2), EAST)
+    room.put("locker", (-34.5, LOW, 10.62), EAST)
     room.put("canister", (-33.5, LOW, 12.7), 4)
     room.put("canister", (-33.05, LOW, 12.7), -5)
     room.put("barrel", (-32.2, LOW, 12.55), 0)
@@ -63,7 +63,7 @@ def missile_hall():
     room.put("extinguisher_stand", (0.5, LOW, 1.6), WEST)
     room.put("cone", (-9.4, LOW, -2.6), 0)
     room.put("cone", (-7.9, LOW, -0.5), 20)
-    room.put("tool_chest", (-19.8, MAIN, -7.55), SOUTH)
+    room.put("tool_chest", (-18.8, MAIN, -7.55), SOUTH)
     room.put("extinguisher_stand", (-17.9, MAIN, -7.5), SOUTH)
     room.put("bucket", (-26.4, MAIN, -7.5), 0)
     room.put("crate_plastic", (-28.45, MAIN, -5.1), 85)
@@ -82,8 +82,8 @@ def mess():
     room.put("water_cooler", (-24.6, y, -8.45), NORTH)
     room.put("cabinet_painted", (-26.2, y, -8.5), NORTH)
     room.group((-26.2, y + 1.005, -8.5), NORTH, ("carafe", -0.3, 0, 0, 0), ("goblet", 0.0, 0, 0.05, 0), ("goblet", 0.2, 0, -0.05, 40))
-    room.prop("painting", (-23.0, y + 1.6, -8.22), NORTH, 1.6)
-    room.prop("painting", (-21.6, y + 1.6, -8.22), NORTH, 1.3)
+    room.prop("painting", (-27.6, y + 1.6, -8.22), NORTH, 1.6)
+    room.prop("painting", (-25.4, y + 1.6, -8.22), NORTH, 1.3)
     room.prop("clock_wall", (-17.64, y + 2.2, -9.6), WEST, 1.2)
     room.put("waste_bin", (-23.4, y, -8.45), 0)
     room.put("stool", (-24.6, y, -9.1 - 0.2), 20)
@@ -158,8 +158,8 @@ def stores():
     room.put("sack", (-5.7, y, 12.65), 0)
     room.put("crate_fruit", (-14.4, y, 12.7), 0)
     room.put("crate_fruit", (-14.4, y + 0.27, 12.7), 6)
-    room.put("locker", (-9.6, y, 8.5), SOUTH)
-    room.put("locker", (-9.18, y, 8.5), SOUTH)
+    room.put("locker", (-13.6, y, 8.5), SOUTH)
+    room.put("locker", (-14.02, y, 8.5), SOUTH)
     room.put("tool_chest", (-3.4, y, 9.4), EAST)
     room.put("toolbox", (-3.4, y + 0.652, 9.4), EAST - 7)
     room.put("canister", (1.4, y, 8.45), SOUTH)
@@ -187,6 +187,8 @@ def pool():
     room.put("lounger", (-6.9, y, 8.62), EAST)
     room.put("towels", (-18.6, y, 8.5), EAST)
     room.put("swim_ring", (-10.4, MAIN, 11.5), 0)
+    room.put("pail_wood", (-8.2, MAIN, 11.2), 0)
+    room.put("bottle", (-12.0, MAIN, 11.9), 0)
     room.put("bench_painted", (-13.2, y, 8.5), SOUTH)
     room.put("towels", (-11.9, y, 8.45), SOUTH)
     room.put("plant_tall", (-4.75, y, 12.4), 60)
@@ -246,8 +248,8 @@ def sonar():
     room.put("locker", (15.42, y, -12.7), SOUTH)
     room.put("carton_stack", (17.3, y, -12.6), 0)
     room.put("waste_bin", (11.6, y, -12.75), 0)
-    room.put("table_wood", (10.6, y, -8.6), NORTH)
-    set_table(room, 10.6, y + 0.8, -8.6, NORTH, ("tea_set", 0.15, 0, 5), ("mug", -0.3, 0.05, 0))
+    room.put("table_wood", (12.1, y, -8.6), NORTH)
+    set_table(room, 12.1, y + 0.8, -8.6, NORTH, ("tea_set", 0.15, 0, 5), ("mug", -0.3, 0.05, 0))
     return room
 
 
@@ -366,8 +368,7 @@ def charts():
     room.put("plant_tall", (8.4, y, 7.3), 0)
     room.put("commode", (3.4, y, 0.5), SOUTH)
     set_table(room, 3.4, y + 1.03, 0.5, SOUTH, ("clock_bell", 0, 0, 0), ("candle_brass", 0.35, 0, 0), ("mug", -0.36, 0, 0))
-    room.prop("painting", (5.4, y + 1.6, 0.22), SOUTH, 1.8)
-    room.prop("painting", (6.9, y + 1.6, 0.22), SOUTH, 1.4)
+    room.prop("painting", (1.9, y + 1.6, 0.22), SOUTH, 1.4)
     return room
 
 

@@ -414,7 +414,7 @@ def galley(plan, low, high, side):
                 drum(face.point(a + (k - 1) * 0.12, y1 - 0.12, -0.004), face.normal, [(0, 0.022), (0.03, 0.018)], BLACK, 14)
         elif i == count - 1:
             face.box(a - half * 0.7, y1 + 0.001, a + half * 0.7, y1 + 0.006, -deep + 0.1, -0.1, METAL, GRAPHITE, 0)
-            mesh.tube([face.point(a, y1, -deep + 0.07), face.point(a, y1 + 0.28, -deep + 0.07), face.point(a, y1 + 0.28, -deep + 0.25)], 0.014, METAL, CHROME, 10)
+            mesh.tube([face.point(a, y1, -deep + 0.07), face.point(a, y1 + 0.17, -deep + 0.07), face.point(a, y1 + 0.17, -deep + 0.25)], 0.014, METAL, CHROME, 10)
 
 
 def bed(plan, low, high):

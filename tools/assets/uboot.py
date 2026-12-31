@@ -22,7 +22,9 @@ from uboot_parts import CHROME, GRAPHITE, HULL as BLACK_HULL, IVORY, OLIVE, SCAR
 
 H, TOP, HULL, ROOF, LOWDUCT = 3.2, 6.4, 9.6, 12.2, 1.4
 TUBES = [(x, z) for x in (-26.4, -22.4, -18.4, -12, -8, -4) for z in (-3.4, 3.4)]
-KEEL = [(-7.4, -2.1, 3.2, -0.9), (2, -7.8, 3.2, -0.9), (3.2, -7.8, 8.8, -6.6)]
+# Places where a blast opens the wall: (middle, width along the wall, axis through it)
+BREACHES = [((-21.6, H + 1.2, -8), 1.8, 2), ((-8.4, 1.2, 8), 2.0, 2), ((9.2, H + 1.2, -8), 2.0, 2), ((24, 1.2, -0.9), 2.2, 0), ((1, 1.2, -1.1), 2.2, 0), ((5.9, TOP + 1.2, 0), 2.0, 2), ((-35, 1.2, 5.9), 1.9, 0)]
+KEEL = [(-7.4, -2.1, 3.2, -0.9), (2, -7.7, 3.2, -0.9), (3.2, -7.7, 8.8, -6.5)]
 # Rooms: (x0, z0, x1, z1, from, to, style)
 ROOMS = [
     (-45, -8, -35.2, 8, 0, TOP, "torpedo"), (-34.8, -13, -29.2, 13, 0, H - 0.25, "torpedo"), (-34.8, -13, -29.2, 0, H - 0.25, TOP, "torpedo"),
@@ -204,8 +206,9 @@ def keel():
     """Crawlway below the deck, from the missile hall to the reactor."""
     p = plan
     p.flight(-7.4, -2.1, -4.6, -0.9, "-x", -1.6, 0)
-    p.flight(6, -7.8, 8.8, -6.6, "+x", -1.6, 0)
-    for x0, z0, x1, z1 in ((-4.6, -2.1, 3.2, -0.9), (2, -7.8, 3.2, -2.1), (3.2, -7.8, 6, -6.6)):
+    p.flight(6, -7.7, 8.8, -6.5, "+x", -1.6, 0)
+    # The openings are longer than the stairs, because nobody fits below the deck with one foot on the first step.
+    for x0, z0, x1, z1 in ((-3.7, -2.1, 3.2, -0.9), (2, -7.7, 3.2, -2.1), (3.2, -7.7, 5.1, -6.5)):
         p.shape(x0, -0.2, z0, x1, 0, z1, "deck")
 
 
@@ -380,15 +383,15 @@ def ceilings():
         for a in np.arange(-27.6, 0.5, 2.4):
             busy = [(-8.6, -6.4, 0), (-16.4, -14.2, H)] if z < 0 else [(-12.4, -10.2, 0), (-16.4, -14.2, H)]
             for y0, y1, deck in ((0, H - 0.25, 0), (H, 7.3, H)):
-                if not any(p - 0.3 < a < q + 0.3 and level == deck for p, q, level in busy):
+                broken = any(axis == 2 and abs(middle[2] - z) < 0.3 and abs(middle[0] - a) < wide / 2 + 0.2 and deck <= middle[1] < deck + H for middle, wide, axis in BREACHES)
+                if not broken and not any(p - 0.3 < a < q + 0.3 and level == deck for p, q, level in busy):
                     look.rib(face, a, y0, y1, shade(BLACK_HULL, 1.2))
 
 
-    # In the engine room on the main deck one could jump against the round ceiling and the pipes.
-    for s in (-1, 1):
-        plan.hidden((35.2, H + 2.2, s * 8), (45, TOP, s * 7.65), "canopy")
-        plan.hidden((35.2, H + 2.6, s * 7.65), (45, TOP, s * 7.1), "canopy")
+    # In the engine room on the main deck one could jump against the pipes.
     plan.hidden((35.2, TOP - 0.25, -1.25), (45, TOP, -0.5), "canopy")
+    for z in (-3.4, 6.4):
+        plan.hidden((24.2, TOP - 0.34, z), (34.8, TOP, z + 0.32), "canopy")
 
 
 def lamps():
@@ -409,9 +412,9 @@ def lamps():
              (-11.4, H - 0.25, -10.4, "white", 7, 1.5), (-16, H - 0.25, -10.6, "red", 6, 1.6), (-25, H - 0.25, 10.8, "blue", 7, 2.2), (-18, H - 0.25, 10.2, "warm", 6, 1.4), (-9.6, H - 0.25, 10.4, "white", 7, 1.6), (0, H - 0.25, 10.6, "white", 7, 1.6),
              (-14, TOP, 11, "white", 8, 2.0), (-8, TOP, 11, "white", 7, 1.8), (0, TOP, 10.6, "white", 7, 1.8),
              (2.5, H - 0.25, 0, "red", 7, 2.0), (2.5, TOP - 0.25, 0, "red", 6, 1.8), (2.5, H - 0.25, 5.6, "red", 0, 0),
-             (7.4, TOP - 0.25, -3.4, "blue", 7, 2.4), (14, TOP - 0.25, -3.4, "blue", 7, 2.4), (7.4, TOP - 0.25, 3.6, "blue", 7, 2.4), (14, TOP - 0.25, 3.6, "blue", 7, 2.4), (9.5, TOP, -10.4, "blue", 7, 2.2), (15, TOP, -10.2, "blue", 6, 1.8), (8, TOP, 10.4, "white", 7, 1.6), (15.6, TOP, 9.6, "red", 0, 0),
+             (7.4, TOP - 0.25, -3.4, "blue", 7, 2.4), (14, TOP - 0.25, -3.4, "blue", 7, 2.4), (7.4, TOP - 0.25, 3.6, "blue", 7, 2.4), (12.4, TOP - 0.25, 3.6, "blue", 7, 2.4), (9.5, TOP, -10.4, "blue", 7, 2.2), (15, TOP, -10.2, "blue", 6, 1.8), (8, TOP, 10.4, "white", 7, 1.6), (15.6, TOP, 9.6, "red", 0, 0),
              (8.4, H - 0.25, 4.6, "white", 7, 1.7), (14.6, H - 0.25, 5.4, "white", 7, 1.7), (10.4, H - 0.25, -3.2, "white", 7, 1.7), (15.4, H - 0.25, -4, "red", 6, 1.7), (14.6, H - 0.25, 10, "white", 6, 1.4), (21.2, TOP, 5, "white", 9, 2.0), (21, TOP - 0.25, -5, "white", 6, 1.4), (21, TOP, -10.4, "white", 6, 1.7),
-             (6.4, HULL, 3.8, "warm", 8, 2.0), (4.4, HULL, -3.8, "warm", 7, 1.9), (9.6, HULL - 0.25, -5, "warm", 5, 1.2), (14.4, HULL - 0.25, -5.2, "blue", 7, 2.0), (21.8, HULL, -4.4, "blue", 7, 2.0), (17, HULL - 0.25, 5.6, "blue", 7, 2.0),
+             (6.4, HULL, 3.8, "warm", 8, 2.0), (4.4, HULL, -3.8, "warm", 7, 1.9), (9.6, HULL, -5, "warm", 5, 1.2), (14.4, HULL, -5.2, "blue", 7, 2.0), (21.8, HULL, -4.4, "blue", 7, 2.0), (17, HULL, 5.6, "blue", 7, 2.0),
              (11.4, ROOF, 0, "red", 7, 2.2), (19, ROOF, -1, "red", 7, 2.2),
              (29.6, TOP, 1.4, "white", 12, 2.6), (29.6, TOP, 10.6, "white", 7, 1.6), (29.6, TOP, -8.6, "white", 8, 1.9), (28, H - 0.25, -5.6, "white", 7, 1.6), (29.6, H - 0.25, 10.6, "white", 7, 1.5), (40, TOP, -3.6, "white", 9, 2.1), (40, TOP, 3.6, "white", 9, 2.1)]
     for x, y, z, color, reach, energy in rooms:
@@ -433,6 +436,23 @@ def lamps():
     for lamp in plan.lights.lamps:
         lamp["range"] = round(lamp["range"] * 1.25, 1)
         lamp["energy"] = min(4.0, round(lamp["energy"] * (1.5 if lamp["color"] == "#ff3a26" else 1.9), 2))
+
+
+def breaches(path):
+    """Writes the places where walls break into the file of the map."""
+    rows = []
+    for middle, wide, axis in BREACHES:
+        size = [wide, 2.4, wide]
+        size[axis] = 0.4
+        rows.append(f'    {{ "kind": "sheet", "center": {json.dumps([round(v, 2) for v in middle])}, "size": {json.dumps(size)} }}')
+    with open(path, encoding="utf-8") as file:
+        text = re.sub(r',\n  "breaches": \[.*?\n  \]', "", file.read(), flags=re.DOTALL).rstrip().removesuffix("}").rstrip()
+    if '"pools"' not in text:
+        text += ',\n  "pools": [\n    {"center": [-9.7, 3.39, 11.5], "size": [6.8, 0.42, 2.0]}\n  ]'
+    text += ',\n  "breaches": [\n' + ",\n".join(rows) + "\n  ]\n}\n"
+    json.loads(text)
+    with open(path, "w", encoding="utf-8", newline="\n") as file:
+        file.write(text)
 
 
 def service():
@@ -465,12 +485,13 @@ def marks():
     p.zone("buy_attack", (-40, 1.5, 0), (9.6, 3, 15))
     p.zone("buy_defend", (40, H + 1.5, 0), (9.6, 3, 15))
     p.floors = [0, H, TOP, HULL]
+    p.crawlways = True
     for i in range(3):
         for k in range(6):
             p.spawn(-40 + i * 1.9, -5 + k * 2, 270, "attack", 0)
             p.spawn(43.6 - i * 1.9, -5 + k * 2, 90, "defend", H)
     for x, y, z in ((-30.5, 0, 11), (-30.6, H, -3), (-27.6, 0, 11.6), (-24.6, H, -12), (-15, H, 5), (-1.4, 0, 0), (-10.6, H, 9), (-16, 0, -10.6), (2.5, H, 5), (16.4, 0, 9.6), (7, H, -11), (16.6, H, 10),
-                    (26, 0, 0), (29, H, 11), (5, TOP, -4), (22, TOP, 5)):
+                    (26, 0, 0), (29, H, 11), (5, TOP, -4), (22, TOP, -5)):
         p.spawn(x, z, int(math.degrees(math.atan2(x, z))) % 360, None, y)
     for name, x, y, z in (("a", 10.9, H, 0.7), ("b", 11.4, 0, 3.6)):
         kit.ground(name, x, z, 1.7, 1.7, 90, y, sheet="markings", tint=(214, 60, 44), alpha=0.85)
@@ -518,6 +539,7 @@ def main():
     look.frames(plan.openings)
     for low, high in plan.rails:
         look.rail(low, high)
+    plan.weak = [(np.array(middle), wide) for middle, wide, _ in BREACHES]
     ceilings()
     lamps()
     service()
@@ -525,6 +547,7 @@ def main():
     look.overhead(plan, ROOMS + [(-28.8, -7.8, 0.8, 7.8, 0, H - 0.25, "missile"), (-7.6, 4.7, 0.8, 7.8, H, TOP - 0.25, "missile")])
     plan.finish(folder, rays, large=4.0, narrow=8.0, amount=0.0, high=0.0, dark=0.62)
     light(f"{folder}/maps/uboot.json")
+    breaches(f"{folder}/maps/uboot.json")
 
 
 if __name__ == "__main__":

@@ -201,7 +201,7 @@ jobs:
           - { folder: medium, maps: "switch freibad", quality: 1 }
           - { folder: medium, maps: "karawanserei fischerdorf", quality: 1 }
           - { folder: medium, maps: "wadi pegelturm", quality: 1 }
-          - { folder: medium, maps: "borgo freight_yard", quality: 1 }
+          - { folder: medium, maps: "borgo freight_yard uboot", quality: 1 }
           - { folder: medium, maps: "power_plant arena", quality: 1 }
           - { folder: high, maps: "power_plant", quality: 2 }
           - { folder: high, maps: "fischerdorf", quality: 2 }

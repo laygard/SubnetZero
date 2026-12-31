@@ -49,7 +49,7 @@ internal static class DecorMoveTests
     [Test]
     public static void NothingFallsThroughWallsOrFloors()
     {
-        foreach (string id in new[] { "base:karawanserei", "base:borgo", "base:freibad", "base:power_plant", "base:pegelturm" })
+        foreach (string id in new[] { "base:karawanserei", "base:borgo", "base:freibad", "base:power_plant", "base:pegelturm", "base:uboot" })
         {
             ThrowAll(TestMatch.BaseContent.Maps[id]);
         }
@@ -322,7 +322,7 @@ internal static class DecorMoveTests
     [Test]
     public static void ManyThingsAtOnceDoNotHoldUpTheServer()
     {
-        foreach (string id in new[] { "base:freight_yard", "base:borgo", "base:fischerdorf", "base:pegelturm" })
+        foreach (string id in new[] { "base:freight_yard", "base:borgo", "base:fischerdorf", "base:pegelturm", "base:uboot" })
         {
             using var match = new TestMatch(TestMatch.Defaults with { MapId = id });
             match.Join("A");

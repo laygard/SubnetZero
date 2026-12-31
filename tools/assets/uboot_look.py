@@ -108,7 +108,8 @@ def frames(openings):
             d /= np.linalg.norm(d) + 1e-9
             for plane in (low[axis] - 0.03, high[axis] + 0.03):
                 p, m = np.zeros(3), np.zeros(3)
-                p[axis], p[1], p[along] = plane, low[1] + y, middle + a
+                # A little in front of the wall, otherwise both flicker
+                p[axis], p[1], p[along] = plane, low[1] + y - 0.006 * d[0], middle + a + 0.006 * d[1]
                 m[along], m[1] = d[1], -d[0]
                 points.append(p)
                 normals.append(m)
@@ -143,6 +144,13 @@ def cove(x0, x1, wall, y0, y1, reach, tint, ribs=2.4, plan=None):
     columns = np.linspace(x0, x1, max(2, round((x1 - x0) / 1.2) + 1))
     points = [(x, y, z) for x in columns for y, z in zip(up, across)]
     mesh.add(METAL, points, np.tile(normal, (len(columns), 1)), quads(np.arange(len(points)).reshape(len(columns), 11)), tint)
+    # Bodies in steps behind it, so that nobody jumps or shoots through
+    count = math.ceil(max(reach, y1 - y0) / 0.36)
+    for a, b in zip(np.linspace(0, math.pi / 2, count + 1), np.linspace(0, math.pi / 2, count + 1)[1:]):
+        deep = reach - reach * math.cos((a + b) / 2)
+        low, high = y0 + (y1 - y0) * math.sin(a), y0 + (y1 - y0) * math.sin(b)
+        if deep > 0.06:
+            plan.hidden((x0, low, min(wall, wall + side * deep)), (x1, high, max(wall, wall + side * deep)), "canopy")
     for x in np.arange(x0 + ribs / 2, x1, ribs) if ribs else ():
         inner = np.stack([np.zeros(11), up, across], 1) + normal * 0.09
         rows = []
@@ -161,7 +169,10 @@ def cove(x0, x1, wall, y0, y1, reach, tint, ribs=2.4, plan=None):
 
 
 def free(plan, face, along, y, half, tall):
-    """Whether a wall goes on behind this place and nothing stands in front of it."""
+    """Whether a wall goes on behind this place and nothing stands in front of it. Where a wall may break nothing hangs on it."""
+    middle = face.point(along, y, 0)
+    if any(abs(middle[1] - place[1]) < 1.6 and np.linalg.norm((middle - place)[[0, 2]]) < wide / 2 + half + 0.25 for place, wide in plan.weak):
+        return False
     for a in (along - half, along, along + half):
         for h in (y - tall, y, y + tall):
             if not solid(plan, face.point(a, h, -0.06)) or solid(plan, face.point(a, h, 0.12)):

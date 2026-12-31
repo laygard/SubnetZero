@@ -94,6 +94,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
         ["uboot"] =
         [
             ("hall", new(-15.2f, 4.85f, 3.4f), new(-27, 4.6f, -1.5f)),
+            ("overview", new(0.5f, 5.2f, 0.3f), new(-28, 5.4f, -0.4f)),
             ("hall-below", new(-1.2f, 1.65f, 1.4f), new(-20, 3.2f, -0.6f)),
             ("control", new(16.9f, 4.85f, -1.8f), new(6, 4.3f, 1.4f)),
             ("reactor", new(8.6f, 1.65f, 7.4f), new(18, 1.7f, -1)),
