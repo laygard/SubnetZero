@@ -79,6 +79,15 @@ public static class WorldSurface
             return vec3(n.x, n.y, 0.0) + vec3(0.0, 0.0, base.z) * n.z + vec3(base.x, base.y, 0.0);
         }
 
+        // How much a puddle mirrors where the eye meets the clouds in it. The engine only knows a blurred sky for that, which is the same grey
+        // everywhere, and the puddle would look like dry stone. Stronger than real water, because the pictures are not as bright as a real sky.
+        float cloud_mirror(vec3 look, vec2 lean) {
+            vec3 up = normalize(vec3(look.x, -look.y, look.z)) + vec3(lean.x, 0.0, lean.y) * 0.5;
+            vec2 at = up.xz / (max(up.y, 0.0) + 0.22);
+            float cloud = textureLod(stain_map, at * 0.16 + 0.21, 0.0).r * 0.7 + textureLod(stain_map, at * 0.43 + 0.57, 0.0).r * 0.3;
+            return mix(0.62, 1.15, smoothstep(0.74, 0.96, cloud));
+        }
+
         vec3 unpack(vec3 n) {
             vec2 xy = n.xy * 2.0 - 1.0;
             return vec3(xy, sqrt(max(0.0, 1.0 - dot(xy, xy))));
@@ -268,27 +277,32 @@ public static class WorldSurface
                 shine = mix(shine, min(shine, max(shine * 0.7, 0.72)), falls * runs);
             }
             if (water > 0.0 && level_ground > 0.0) {
-                float pool = texture(stain_map, place.xz / 19.0 + 0.13).r * 0.62 + texture(stain_map, place.xz / 6.1 + 0.71).r * 0.38;
+                // Rain gathers in more and smaller puddles than what stands there anyway.
+                float pool = mix(texture(stain_map, place.xz / 19.0 + 0.13).r, texture(stain_map, place.xz / 6.1 + 0.71).r, mix(0.38, 0.6, falls));
                 float low = 1.0 - pool + (1.0 - ao) * 0.10;
                 float damp = smoothstep(0.30 - water * 0.30, 0.42 - water * 0.30, low) * level_ground;
                 float film = smoothstep(0.37 - water * 0.30, 0.42 - water * 0.30, low) * level_ground;
+                // Puddles of rain have a clear edge, and between them it is only damp.
+                film = mix(film, smoothstep(0.415 - water * 0.30, 0.43 - water * 0.30, low) * level_ground, falls);
                 color *= mix(1.0, mix(0.55, 0.88, falls), damp);
-                // On bright stone one would not see the sky in a puddle.
-                color *= 1.0 - 0.45 * bright * falls * film;
+                // One only sees the sky in a puddle whose ground is dark.
+                color *= 1.0 - mix(0.6, 0.8, bright) * falls * film;
                 shine = mix(shine, shine * 0.55, damp * (1.0 - falls));
-                shine = mix(shine, 0.07, film);
+                shine = mix(shine, mix(0.07, 0.03, falls), film);
                 // Water reflects half as much as stone or glass.
-                shiny = mix(shiny, mix(0.24, 0.42, falls), film);
-                normal = mix(normal, base, film * 0.94);
+                shiny = mix(shiny, 0.24, film * (1.0 - falls));
+                normal = mix(normal, base, film * mix(0.94, 1.0, falls));
                 if (falls * film > 0.01) {
                     // Far away the rings are smaller than a pixel. There the water is only a little rougher.
                     float clear = 1.0 - smoothstep(9.0, 20.0, far);
                     shine = mix(shine, 0.16, falls * film * (1.0 - clear));
+                    vec3 lean = vec3(0.0);
                     if (clear > 0.0) {
-                        vec3 lean = rings(place.xz) * falls * film * clear * 0.4;
+                        lean = rings(place.xz) * falls * film * clear * 0.4;
                         normal += vec3(lean.x, 0.0, lean.y);
                         color *= ring_light(lean, place, CAMERA_POSITION_WORLD);
                     }
+                    shiny = mix(shiny, cloud_mirror(place - CAMERA_POSITION_WORLD, lean.xy), falls * film);
                 }
                 ao = mix(ao, 1.0, film);
             }
