@@ -93,6 +93,7 @@ Alle Werte stehen in den Dateien unter [`mods/base/weapons`](../mods/base/weapon
 | `cylinder`, `barrels` | Trommel eines Revolvers oder Werfers, abklappende Läufe |
 | `cover` | Deckel über dem Gurt, vorn aufgehängt. Klappt beim Nachladen mit `"reloadStyle": "belt"` auf |
 | `magazine` | Wird beim Nachladen herausgenommen und fällt zu Boden. Fehlt es, nimmt das Spiel ein einfaches Magazin |
+| `rounds` und `follower` | Unter `magazine`: die Patronen oben im Magazin und die Platte, die bei leerem Magazin hochkommt. Das Spiel zeigt immer nur eins davon. Beide dürfen fehlen. Erzeugen: `tools/assets/magazine_rounds.py` |
 | `round` | Sichtbares Geschoss, zum Beispiel der Bolzen einer Armbrust. Verschwindet mit dem Schuss |
 | `spinning` | Läufe, die sich mit `spinUpSeconds` drehen |
 
