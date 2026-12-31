@@ -32,7 +32,7 @@ public sealed partial class WorldView
 
     private void UpdateLens(float delta)
     {
-        float aim = m_Graphics[GraphicsParts.AimBlur] > 0 ? m_AimBlur : 0;
+        float aim = m_Graphics[GraphicsParts.AimBlur] > 0 ? AutoTest.Switch("--lens-always") ? 1 : m_AimBlur : 0;
         int level = m_Graphics[GraphicsParts.MotionBlur];
         bool isOn = HasEverything && (aim > 0.01f || level > 0);
         (m_Lens.Aim, m_Lens.Delta) = (aim, delta);

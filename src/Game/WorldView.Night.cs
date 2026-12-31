@@ -92,8 +92,7 @@ public sealed partial class WorldView
         m_Sun.RotationDegrees = new Vector3(-night.MoonHeight, night.MoonYaw ?? light.SunYaw, 0);
         m_Sun.LightColor = Color.FromHtml(night.MoonColor);
         m_Sun.LightEnergy = night.MoonEnergy * SunStrength;
-        m_Sun.LightAngularDistance = HasSoftSun ? 0 : 0.9f;
-        m_Sun.ShadowBlur = HasSoftSun ? CloudBlur : SunBlur;
+        SetSunSoftness();
         (m_ViewSun.Rotation, m_ViewSun.LightColor) = (m_Sun.Rotation, m_Sun.LightColor);
         HoleSurface.SetSun(m_Sun.Basis.Z);
         Color haze = Color.FromHtml(night.HazeColor);

@@ -476,10 +476,7 @@ public sealed partial class WorldView : Node3D
         m_Sun.LightEnergy = light.SunEnergy * SunStrength;
         (m_ViewSun.Rotation, m_ViewSun.LightColor) = (m_Sun.Rotation, m_Sun.LightColor);
         HoleSurface.SetSun(m_Sun.Basis.Z);
-        // A closed sky makes soft shadows. An angle would do that better, but looking for it twice in every point costs more than all of the rain.
-        bool closed = HasSoftSun;
-        m_Sun.LightAngularDistance = closed ? 0 : 0.3f + (light.Clouds * 0.5f);
-        m_Sun.ShadowBlur = closed ? CloudBlur : SunBlur;
+        SetSunSoftness();
         Color haze = Read(light.HazeColor);
         Texture2D? photo = light.Sky is null ? null : m_Assets!.Picture(light.Sky);
         m_Environment.Sky = photo is null ? CloudySky.Create(Read(light.ZenithColor), Read(light.HorizonColor), light.Clouds, gloom: m_Weather switch { Weather.Rain => 0.58f, Weather.Storm => 0.2f, _ => 1 }) : PhotoSky.Create(photo, light.SunYaw, light.SunHeight, haze, light.SkyLight);
@@ -583,16 +580,38 @@ public sealed partial class WorldView : Node3D
         RenderingServer.EnvironmentSetVolumetricFogVolumeSize(haze ? 128 : 64, haze ? 96 : 64);
     }
 
+    /// <summary>How far the engine looks around for each quality of shadows. More samples also mean a wider blur there.</summary>
+    private static readonly float[] m_FilterRadius = [1, 1.5f, 2, 2, 3, 4];
+
+    /// <summary>Makes up for the narrower blur of fewer samples.</summary>
+    private float m_SunFilterScale = 1;
+
+    /// <summary>
+    /// A closed sky makes soft shadows. An angle would do that better, but looking for it twice in every point costs more than all of the rain.
+    /// With an angle the engine does not care for the radius of the filter.
+    /// </summary>
+    private void SetSunSoftness()
+    {
+        bool closed = HasSoftSun;
+        m_Sun.LightAngularDistance = closed ? 0 : m_IsNight ? 0.9f : 0.3f + (LightOfNow.Clouds * 0.5f);
+        m_Sun.ShadowBlur = closed ? CloudBlur * m_SunFilterScale : SunBlur;
+    }
+
     /// <summary>
     /// No visible changes while walking: the shadows reach over the whole map, each stage fades into the next one,
     /// and what is left at the end fades away slowly.
     /// </summary>
     private void SetShadows(int sharpness, int reach)
     {
-        RenderingServer.DirectionalSoftShadowFilterSetQuality(sharpness switch
-        {
-            0 => RenderingServer.ShadowQuality.SoftVeryLow, 1 => RenderingServer.ShadowQuality.SoftMedium, 2 => RenderingServer.ShadowQuality.SoftHigh, _ => RenderingServer.ShadowQuality.SoftUltra,
-        });
+        int usual = sharpness switch { 0 => 1, 1 => 3, 2 => 4, _ => 5 };
+        // FSR 2 looks at many pictures in a row, and the samples are other ones in each of them. A few are as smooth there as many are here.
+        int filter = AutoTest.Argument("--sun-filter") is string number ? int.Parse(number, System.Globalization.CultureInfo.InvariantCulture)
+            : HasEverything && m_Graphics.SmoothsItself ? Mathf.Min(usual, 3) : usual;
+        RenderingServer.DirectionalSoftShadowFilterSetQuality((RenderingServer.ShadowQuality)filter);
+        // For the soft shadows of lamps, which most people see through FSR 2 as well
+        RenderingServer.PositionalSoftShadowFilterSetQuality(sharpness < 2 || m_Graphics.SmoothsItself ? RenderingServer.ShadowQuality.SoftLow : RenderingServer.ShadowQuality.SoftMedium);
+        m_SunFilterScale = m_FilterRadius[usual] / m_FilterRadius[filter];
+        SetSunSoftness();
         m_Sun.DirectionalShadowMaxDistance = reach switch { 0 => 70, 1 => 120, _ => 160 };
         m_Sun.DirectionalShadowMode = sharpness == 0 ? DirectionalLight3D.ShadowMode.Parallel2Splits : DirectionalLight3D.ShadowMode.Parallel4Splits;
         // The first stages end at about 9, 24 and 58 m, so that near shadows are as sharp as before. With only two stages the first one takes more.

@@ -24,6 +24,9 @@ public sealed partial class LensBlur : CompositorEffect
     private const float SmallestTurn = 0.002f;
     private const float SmallestStep = 0.02f;
 
+    /// <summary>To measure what it costs while the camera stands still.</summary>
+    private static readonly bool m_Always = AutoTest.Switch("--lens-always");
+
     private static readonly StringName m_Buffers = "render_buffers";
     private static readonly StringName m_Velocity = "velocity";
     private static readonly StringName m_Own = "lens_blur";
@@ -103,7 +106,7 @@ public sealed partial class LensBlur : CompositorEffect
             // The projection already has the reversed depth and the flipped height of the graphics card.
             Eye = new Vector4(1 / eye.X.X, 1 / Mathf.Abs(eye.Y.Y), eye.Z.Z, eye.W.Z),
             Strength = new Vector4(share, LongestSmear, Aim, SightDistance),
-            Picture = new Vector4(m_Pictures++ % 32, knowsMovement ? 1 : 0, 0, 0),
+            Picture = new Vector4(m_Pictures++ % 32, knowsMovement ? 1 : 0, 0, m_Always ? 1 : 0),
         };
         long list = m_Device!.ComputeListBegin();
         Dispatch(list, m_BlurSet, values, size);
@@ -141,6 +144,11 @@ public sealed partial class LensBlur : CompositorEffect
     /// <summary>How much of the way since the last picture the exposure takes.</summary>
     private float ShareOf(Transform3D before, Transform3D now)
     {
+        if (m_Always)
+        {
+            return Shutter > 0 ? 1 : 0;
+        }
+
         float step = before.Origin.DistanceTo(now.Origin), turn = before.Basis.Z.AngleTo(now.Basis.Z);
         return Shutter <= 0 || step > LongestStep || turn > WidestTurn || (step < SmallestStep && turn < SmallestTurn) ? 0 : Mathf.Min(1, Shutter / Mathf.Max(Delta, 0.001f));
     }
@@ -242,7 +250,7 @@ public sealed partial class LensBlur : CompositorEffect
             vec4 row_z;
             vec4 eye;       // half of the view at 1 m, two numbers of the projection for the depth
             vec4 strength;  // share of the movement, longest smear, aim, distance of the sights
-            vec4 picture;   // number of the picture, whether the velocity is known, whether to copy only
+            vec4 picture;   // number of the picture, whether the velocity is known, whether to copy only, whether everything moves (to measure)
         } values;
 
         // Nothing but the own hands and weapon is ever this close.
@@ -308,6 +316,9 @@ public sealed partial class LensBlur : CompositorEffect
 
             if (values.strength.x > 0.0 && distance > OWN_LONGEST) {
                 vec2 way = movement(uv, distance) * values.strength.x;
+                if (values.picture.w > 0.5) {
+                    way = vec2(0.03 / aspect, 0.0);
+                }
                 float far = length(way * vec2(aspect, 1.0));
                 way *= min(1.0, values.strength.y / max(far, 0.00001));
                 if (far * float(size.y) > 1.0) {
