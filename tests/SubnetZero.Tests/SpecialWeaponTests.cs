@@ -296,7 +296,8 @@ internal static class SpecialWeaponTests
         Hold(match, a, "base:mg_light");
         Throw(match, a, "base:grenade_decoy", 0);
         var shots = new List<DecoyMessage>();
-        match.Run(5, () =>
+        // Three pauses in a row are possible, each up to 2 s.
+        match.Run(8, () =>
         {
             while (a.Client.TryGetMessage(out ServerMessage? message))
             {
