@@ -4,6 +4,8 @@
   "albedo": "assets/textures/rock_photo_albedo.ktx2",
   "normal": "assets/textures/rock_photo_normal.ktx2",
   "orm": "assets/textures/rock_photo_orm.ktx2",
+  "height": "assets/textures/rock_photo_height.jpg",
+  "depth": 0.06,
   "scatter": true,
   "meters": 4
 }

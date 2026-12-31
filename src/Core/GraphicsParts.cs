@@ -71,6 +71,9 @@ public static class GraphicsParts
     public static readonly GraphicsPart BouncedLight = new("bounced_light", [0, 0, 1, 2], [Off, Normal, Fine]) { IsDemanding = true };
     public static readonly GraphicsPart Reflections = new("reflections", [0, 0, 1, 2], [Off, Normal, Fine]) { IsDemanding = true };
 
+    /// <summary>A picture of every room for smooth surfaces on maps that lie indoors, instead of the sky. Off at every quality until it has been measured.</summary>
+    public static readonly GraphicsPart RoomMirrors = new("room_mirrors", [0, 0, 0, 0], [Off, "common.on"]) { IsDemanding = true };
+
     /// <summary>
     /// Real rays on the graphics card instead of <see cref="BouncedLight"/>, <see cref="NearLight"/> and <see cref="Corners"/>. The finer
     /// level follows the light over one more wall. Off at every quality until it has been measured.
@@ -120,7 +123,7 @@ public static class GraphicsParts
     public static IReadOnlyList<GraphicsGroup> Groups { get; } =
     [
         new("graphics.group_resolution", [Upscaling, Scale, Sharpness, Wires, Edges]),
-        new("graphics.group_light", [Shadows, ShadowReach, ContactShadows, SoftLamps, Corners, NearLight, BouncedLight, Reflections, Rays, RayMirrors, Haze, Glow]),
+        new("graphics.group_light", [Shadows, ShadowReach, ContactShadows, SoftLamps, Corners, NearLight, BouncedLight, Reflections, RoomMirrors, Rays, RayMirrors, Haze, Glow]),
         new("graphics.group_blur", [AimBlur, MotionBlur]),
         new("graphics.group_details", [Textures, Filter, Surfaces, Aging, Figures, Grass, Wind, Rain, Lightning, Shapes, Film, Mood]),
     ];

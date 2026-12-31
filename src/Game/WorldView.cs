@@ -204,6 +204,7 @@ public sealed partial class WorldView : Node3D
         m_Map = new Node3D();
         (m_MapModel, m_NightThings) = (model, null);
         AddChild(m_Map);
+        ForgetMirrors();
         AddLight(graphics);
         UseCover(model.Cover);
         SetLight();
@@ -1479,6 +1480,7 @@ public sealed partial class WorldView : Node3D
         UpdateWindows((float)delta);
         UpdateLens((float)delta);
         UpdateRays((float)delta);
+        UpdateMirrors((float)delta);
         UpdateFire((float)delta);
         UpdateRain((float)delta);
         KeepLeftovers();

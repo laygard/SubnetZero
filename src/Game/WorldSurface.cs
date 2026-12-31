@@ -99,10 +99,10 @@ public static class WorldSurface
         }
 
         // Walks along the view into the relief until it is below the surface.
-        vec2 sink(vec2 uv, vec3 view, int axis, bool turned, vec2 dx, vec2 dy, float far, out float shade) {
+        vec2 sink(vec2 uv, vec3 view, int axis, bool turned, vec2 dx, vec2 dy, float far, float share, out float shade) {
             vec2 along = turn(flat_place(view, axis), turned);
             float into = max(abs(view[axis]), 0.18);
-            float strength = depth * (1.0 - smoothstep(9.0, 15.0, far));
+            float strength = depth * share * (1.0 - smoothstep(9.0, 15.0, far));
             float steps = mix(20.0, 8.0, clamp(far / 12.0, 0.0, 1.0));
             // view points from the eye into the scene
             vec2 way = along / into * strength * scale / steps;
@@ -229,17 +229,24 @@ public static class WorldSurface
                 vec2 dx = turn(flat_place(place_x, axis), turned) * scale;
                 vec2 dy = turn(flat_place(place_y, axis), turned) * scale;
                 float top = 1.0;
+                vec2 first = vec2(0.0);
+                vec2 second = vec2(0.0);
+                float part = 0.0;
+                bool scattered = scatter && quality > 0;
+                if (scattered) {
+                    spread(uv, first, second, part);
+                }
                 if (quality > 1 && depth > 0.0 && far < 15.0 && share > 0.5) {
-                    uv = sink(uv, view, axis, turned, dx, dy, far, top);
+                    // Scattered pictures bring their own heights along. Where two of them meet the surface is flat, or it would jump there.
+                    vec2 shift = part < 0.5 ? first : second;
+                    float deep = scattered ? smoothstep(0.0, 0.3, abs(part - 0.5)) : 1.0;
+                    uv = sink(uv + shift, view, axis, turned, dx, dy, far, deep, top) - shift;
+                    top = mix(1.0, top, deep);
                 }
                 vec3 paint;
                 vec3 orm;
                 vec3 n;
-                if (scatter && quality > 0) {
-                    vec2 first;
-                    vec2 second;
-                    float part;
-                    spread(uv, first, second, part);
+                if (scattered) {
                     // Most of the surface shows only one of them, the other one does not have to be read there.
                     if (part < 0.2 || part > 0.8) {
                         vec2 one = uv + (part < 0.5 ? first : second);
