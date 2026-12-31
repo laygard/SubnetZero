@@ -34,7 +34,10 @@ public sealed partial class GameServer
     /// <summary>Keeps bots even if nobody is there to see them.</summary>
     public bool BotsWithoutPlayers { get; set; }
 
-    /// <summary>Adds or removes at most one bot at a time, so the teams stay balanced in between.</summary>
+    // For modes that need their bots at once. All in the same tick would take too long.
+    private const int OwnBotsAtOnce = 4;
+
+    /// <summary>Adds or removes at most one bot at a time, so the teams stay balanced in between. Modes with bots of their own choose the sides themselves.</summary>
     private void ManageBots()
     {
         int players = PlayerCount;
@@ -44,7 +47,10 @@ public sealed partial class GameServer
         int bots = BotCount;
         if (bots < wanted)
         {
-            AddBot();
+            for (int i = 0; i < (m_Mode.BotSettings.Count > 0 ? Math.Min(OwnBotsAtOnce, wanted - bots) : 1); i++)
+            {
+                AddBot();
+            }
         }
         else if (bots > wanted)
         {

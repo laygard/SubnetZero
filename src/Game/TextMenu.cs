@@ -518,6 +518,9 @@ public sealed partial class TextMenu : Control
         }
     }
 
+    /// <summary>The tiles take almost the whole screen, only a narrow stripe above them stays free.</summary>
+    public bool ShowsGrid => m_Grid.IsVisibleInTree();
+
     /// <summary>The tiles instead of the list. False if the page has none or the player looks around at the same time.</summary>
     private bool ShowGrid(string title, string note)
     {

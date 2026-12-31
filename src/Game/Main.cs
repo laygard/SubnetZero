@@ -148,6 +148,7 @@ public sealed partial class Main : Node
             return;
         }
 
+        m_Session.MenuIsHigh = m_Menu.ShowsGrid;
         if (m_Session.Host?.Error is Exception error)
         {
             GD.PushError(error.ToString());
