@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 
 namespace SubnetZero.Core;
@@ -144,8 +145,8 @@ public sealed class SurfaceMap
     /// <param name="normal">Of the collision, with a length of 1.</param>
     /// <param name="ahead">How far the surface may be in front of the point.</param>
     /// <param name="behind">How far it may be behind it.</param>
-    /// <returns>Also which way the surface faces there and which way boards run, or null if there is nothing.</returns>
-    public (Vector3 Point, Vector3 Normal, Vector3 Grain)? Rest(Vector3 point, Vector3 normal, float ahead, float behind)
+    /// <returns>Also which way the surface faces there, which way boards run, and what it is made of, or null if there is nothing.</returns>
+    public (Vector3 Point, Vector3 Normal, Vector3 Grain, SurfaceKind Kind)? Rest(Vector3 point, Vector3 normal, float ahead, float behind)
     {
         Vector3 from = point + (normal * ahead);
         if (First(from, -normal, ahead + behind) is not (float distance, int number))
@@ -158,7 +159,25 @@ public sealed class SurfaceMap
         float grain = m_Grains[number];
         Vector3 along = MathF.Abs(side.Y) > 0.7f ? grain is > 0.6f and < 0.9f ? Vector3.UnitZ : Vector3.UnitX
             : grain < 0.6f ? Vector3.UnitY : Vector3.Cross(Vector3.UnitY, side);
-        return (from - (normal * distance), side, Vector3.Normalize(along - (side * Vector3.Dot(along, side))));
+        return (from - (normal * distance), side, Vector3.Normalize(along - (side * Vector3.Dot(along, side))), m_Triangles[number].Kind);
+    }
+
+    /// <summary>What a bullet meets on the picture of the map before it reaches the collision, such as a door that is drawn in front of its wall.</summary>
+    /// <param name="point">Where the collision has stopped it.</param>
+    /// <param name="back">Where it came from, with a length of 1.</param>
+    /// <param name="reach">How far to look back.</param>
+    /// <returns>Null if there is nothing, or only something too thin for a mark, such as a cable.</returns>
+    public (Vector3 Point, Vector3 Normal, Vector3 Grain, SurfaceKind Kind)? Front(Vector3 point, Vector3 back, float reach)
+    {
+        const float half = 0.05f, room = 0.04f;
+        if (Rest(point, back, reach, 0) is not (Vector3 place, Vector3 side, Vector3 grain, SurfaceKind kind) || Vector3.Dot(side, back) < 0.05f)
+        {
+            return null;
+        }
+
+        Vector3 across = Vector3.Cross(side, grain);
+        int sides = new[] { grain, -grain, across, -across }.Count(way => Rest(place + (way * half), side, room, room) is not null);
+        return sides >= 3 ? (place, side, grain, kind) : null;
     }
 
     private (float Distance, int Number)? First(Vector3 from, Vector3 direction, float range)
