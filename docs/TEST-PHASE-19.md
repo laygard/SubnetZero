@@ -65,6 +65,6 @@ Woher du das Spiel bekommst, steht in der [Anleitung zu Phase 1](TEST-PHASE-1.md
 
 | Nr. | Schritt | Erwartet |
 |:---:|---|---|
-| 30 | Das Spiel nach der Installation zum allerersten Mal starten und ein Spiel erstellen | Der Ladebildschirm sagt, dass die Grafikkarte vorbereitet wird, und bewegt sich weiter. Er steht nie lange still |
+| 30 | Das Spiel nach der Installation zum allerersten Mal starten und ein Spiel erstellen | Der Ladebildschirm sagt, dass die Grafikkarte vorbereitet wird, und bewegt sich weiter. Er steht nie lange still (gemessen auf einem Laptop mit RTX 3080, Borgo: höchstens 2,1 s am Stück, 54 s insgesamt) |
 | 31 | Während dieses ersten Ladens abbrechen oder das Fenster schließen | Das Spiel reagiert sofort |
 | 32 | Danach noch einmal starten | Das Laden geht so schnell wie gewohnt, ohne den Hinweis |
