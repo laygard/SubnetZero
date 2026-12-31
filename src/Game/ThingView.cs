@@ -75,6 +75,21 @@ public sealed partial class ThingView : Node3D
         LampCasters.PrepareWalls(this);
     }
 
+    /// <summary>A map without a model consists of simple boxes.</summary>
+    /// <param name="box">Its number in the map.</param>
+    public void TakeBox(int box, MeshInstance3D node)
+    {
+        for (int i = 0; i < m_Shown.Length; i++)
+        {
+            if (m_Map.Things[i].Boxes.Contains(box) && m_Map.Things[i].Fixture < 0)
+            {
+                node.MaterialOverride = ModAssets.OnTheShape(node.MaterialOverride);
+                LetMove(node);
+                m_Shown[i].Nodes.Add((node, node.Transform));
+            }
+        }
+    }
+
     /// <summary>A part of a fence is a detail of the map like a plant, somebody else has made it.</summary>
     /// <param name="detail">Its number in the map.</param>
     public void Take(int detail, Node3D node)
@@ -114,7 +129,13 @@ public sealed partial class ThingView : Node3D
     /// <param name="seconds">On the clock of the server.</param>
     public void Show(ThingField field, double seconds)
     {
-        for (int i = 0; i < Math.Min(field.Count, m_Shown.Length); i++)
+        if (field.Count != m_Shown.Length)
+        {
+            // The next map is loading.
+            return;
+        }
+
+        for (int i = 0; i < m_Shown.Length; i++)
         {
             Shown shown = m_Shown[i];
             ThingPiece piece = field[i];

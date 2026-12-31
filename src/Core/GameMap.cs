@@ -99,6 +99,7 @@ public readonly record struct MapTree(Vector3 Position, float Size, int Kind, fl
 public sealed class GameMap
 {
     public const int MaxOverlays = 64;
+    public const int MaxThings = 255;
 
     public const int MaxDetails = 600;
 
@@ -445,7 +446,7 @@ public sealed class GameMap
             Lawn = ReadLawn(id, document.RootElement),
             Forest = ReadForest(id, document.RootElement),
             Breaches = ReadBreaches(id, document.RootElement),
-            Things = [.. ReadThings(id, document.RootElement, boxes), .. FindFences(details)],
+            Things = Counted(id, [.. ReadThings(id, document.RootElement, boxes), .. FindFences(details)]),
             Scenery = ReadThings(document.RootElement, "scenery"),
             Floors = document.RootElement.TryGetProperty("floors", out JsonElement floors) ? [.. floors.EnumerateArray().Select(floor => floor.GetSingle()).Order()] : [],
         };
@@ -741,8 +742,12 @@ public sealed class GameMap
             throw new InvalidDataException($"Map '{Id}' has too much decoration together with the windows of its vehicles. {DecorField.MaxPieces} pieces are possible.");
         }
 
-        return new GameMap(Id, boxes, Spawns, Zones, [.. decor, .. panes], Model, NameKey, Light, Water) { Fixtures = fixtures, Looks = Looks, Overlays = Overlays, Details = Details, Lawn = Lawn, Forest = Forest, Floors = Floors, Breaches = Breaches, Scenery = Scenery, Pools = Pools, Things = things };
+        return new GameMap(Id, boxes, Spawns, Zones, [.. decor, .. panes], Model, NameKey, Light, Water) { Fixtures = fixtures, Looks = Looks, Overlays = Overlays, Details = Details, Lawn = Lawn, Forest = Forest, Floors = Floors, Breaches = Breaches, Scenery = Scenery, Pools = Pools, Things = Counted(Id, things) };
     }
+
+    /// <summary>One byte travels over the network for each of them.</summary>
+    private static List<MapThing> Counted(string id, List<MapThing> things) => things.Count <= MaxThings ? things
+        : throw new InvalidDataException($"Map '{id}' has {things.Count} movable things, vehicles and fields of a fence. {MaxThings} are possible.");
 
     public bool IsFree(in Aabb bounds)
     {

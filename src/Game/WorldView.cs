@@ -219,8 +219,10 @@ public sealed partial class WorldView : Node3D
         SetLampShadows(m_Graphics[GraphicsParts.Shadows]);
 
         yield return LoadStep.Next;
-        foreach (MapBox box in map.Boxes)
+        List<(int Box, MeshInstance3D Node)> crates = [];
+        for (int i = 0; i < map.Boxes.Count; i++)
         {
+            MapBox box = map.Boxes[i];
             if (!box.Visible)
             {
                 continue;
@@ -228,13 +230,15 @@ public sealed partial class WorldView : Node3D
 
             Vector3 min = ToGodot(box.Bounds.Min);
             Vector3 max = ToGodot(box.Bounds.Max);
-            m_Map.AddChild(new MeshInstance3D
+            var plain = new MeshInstance3D
             {
                 Mesh = new BoxMesh { Size = max - min },
                 Position = (min + max) / 2f,
                 MaterialOverride = assets.Wall(map.LookOf(box.Material), map.Light.Wet),
                 GIMode = GeometryInstance3D.GIModeEnum.Static,
-            });
+            };
+            m_Map.AddChild(plain);
+            crates.Add((i, plain));
             job.Finish(WeightPerBox);
             yield return LoadStep.Next;
         }
@@ -245,6 +249,7 @@ public sealed partial class WorldView : Node3D
         var things = new ThingView(map, model.Things, fixtures, m_Swinging);
         things.Left += (_, space) => m_Impacts.Leave(new Godot.Aabb(ToGodot(space.Min), ToGodot(space.Max - space.Min)).Grow(0.05f) is var around ? new Godot.Aabb(around.Position + (Vector3.Up * 0.08f), around.Size - (Vector3.Up * 0.08f)) : default);
         things.Landed += (thing, impact) => LandLarge(thing, ToGodot(impact.Place), impact.Speed);
+        crates.ForEach(crate => things.TakeBox(crate.Box, crate.Node));
         things.Settled += (fixture, change) => VehicleSettled?.Invoke(fixture, change);
         m_Map.AddChild(m_Things = things);
         BuildFlood(map, assets, model.Surfaces);

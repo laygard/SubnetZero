@@ -254,25 +254,30 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
                 {
                     if (!loose.TryGetValue(still, out Material? moving))
                     {
-                        loose[still] = moving = still switch
-                        {
-                            ShaderMaterial wall when WorldSurface.Is(wall) => WorldSurface.Loosen(wall),
-                            ShaderMaterial cloth when ClothSurface.Is(cloth) => ClothSurface.Loosen(cloth),
-                            StandardMaterial3D { Uv1WorldTriplanar: true } simple => OnTheShape(simple),
-                            _ => still,
-                        };
+                        loose[still] = moving = OnTheShape(still);
                     }
 
                     mesh.SetSurfaceOverrideMaterial(i, moving);
                 }
             }
         }
+    }
 
-        static StandardMaterial3D OnTheShape(StandardMaterial3D simple)
+    /// <summary>A material whose pictures are laid on from outside, but so that they stay on the thing when it moves.</summary>
+    public static Material OnTheShape(Material still)
+    {
+        switch (still)
         {
-            var copy = (StandardMaterial3D)simple.Duplicate();
-            copy.Uv1WorldTriplanar = false;
-            return copy;
+            case ShaderMaterial wall when WorldSurface.Is(wall):
+                return WorldSurface.Loosen(wall);
+            case ShaderMaterial cloth when ClothSurface.Is(cloth):
+                return ClothSurface.Loosen(cloth);
+            case StandardMaterial3D { Uv1WorldTriplanar: true } simple:
+                var copy = (StandardMaterial3D)simple.Duplicate();
+                copy.Uv1WorldTriplanar = false;
+                return copy;
+            default:
+                return still;
         }
     }
 

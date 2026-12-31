@@ -304,6 +304,26 @@ Ziegel (`brick`) brechen entlang der Fugen: eine Reihe ist 7 cm hoch, ein Ziegel
 - Höchstens 200 Stellen je Map. Wände, die der Host nicht sprengen lassen will, schaltet er mit der Regel `breakable_walls` ab.
 - `--autotest walls --map meine_mod:hof --screenshots ordner` sprengt je zwei Wände jeder Art und macht Bilder davon.
 
+**Große Sachen, die wegfliegen können,** stehen in `things`: freistehende Kisten, Säcke und Sonnenschirme. Explosionen kippen sie um und schleudern sie weg, in der nächsten Runde stehen sie wieder da. In Modi mit `stillDecor` bleiben sie fest.
+
+```json
+"things": [
+  { "kind": "crate", "center": [-8, 0.9, 8], "size": [1.8, 1.8, 1.8], "material": "wood" },
+  { "kind": "parasol", "center": [5.5, 1.4, 9.5], "size": [3, 2.8, 3], "material": "metal" }
+]
+```
+
+| Feld | Bedeutung |
+|---|---|
+| `kind` | `crate` für alles in Form eines Quaders, `parasol` für einen Sonnenschirm |
+| `center`, `size` | Der Raum, den die Sache einnimmt. Alle Quader aus `boxes`, die ganz darin liegen, gehören dazu. Alles aus dem Modell, was ganz darin liegt, fliegt mit (8 cm Spielraum) |
+| `material` | `wood`, `metal` oder `plant` (Säcke). Bestimmt Gewicht und Klang |
+
+- Höchstens 255 je Map, Fahrzeuge und Zaunfelder zählen mit.
+- Feste Fahrzeuge und die Felder von `site_fence.glb` erkennt das Spiel selbst, sie brauchen keinen Eintrag.
+- Eine Sache, die einen Weg versperren oder jemanden einsperren würde, fliegt weniger weit oder bleibt stehen.
+- `tools/assets/things.py` trägt die Kisten und Schirme der mitgelieferten Maps ein. Nach einem Neubau eines Modells prüft der Test `ThingsThatCanMoveAreInTheModels`, ob alles noch an seinem Platz steht.
+
 **Wetter und Tageszeit** stehen in `light`. Alle Angaben sind freiwillig:
 
 ```json
