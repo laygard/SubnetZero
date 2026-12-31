@@ -647,7 +647,10 @@ public sealed partial class WorldView : Node3D
     {
         bool closed = HasSoftSun;
         m_Sun.LightAngularDistance = closed ? 0 : m_IsNight ? 0.9f : 0.3f + (LightOfNow.Clouds * 0.5f);
-        m_Sun.ShadowBlur = closed ? CloudBlur * m_SunFilterScale : SunBlur;
+        bool even = m_GameMap?.Light.EvenShadows == true && m_Weather == Weather.Dry;
+        m_Sun.ShadowBlur = closed ? (even ? EvenBlur : CloudBlur) * m_SunFilterScale : SunBlur;
+        // The engine moves the place it looks at further away for a wider blur, so beams right below a roof would lie in the sun.
+        m_Sun.ShadowNormalBias = even ? EvenNormalBias : UsualNormalBias;
     }
 
     /// <summary>
