@@ -341,7 +341,7 @@ Ziegel (`brick`) brechen entlang der Fugen: eine Reihe ist 7 cm hoch, ein Ziegel
 | `sunHeight` | Höhe der Sonne in Grad, 8 bis 90, ohne Angabe 43 |
 | `sunYaw` | Richtung, in die das Licht scheint, in Grad wie bei Startpunkten, ohne Angabe -37 |
 | `sunColor`, `sunEnergy` | Farbe und Stärke (0 bis 3, ohne Angabe 1.5) der Sonne |
-| `ambient` | Helligkeit im Schatten, 0.4 bis 2, ohne Angabe 0.8 |
+| `ambient` | Helligkeit im Schatten, 0.4 bis 2, ohne Angabe 0.8. Mit gestreutem Licht (hohe Grafik) wirken erst Werte über 1.25 |
 | `zenithColor`, `horizonColor` | Himmel oben und am Rand |
 | `clouds` | 0 ist klar, 1 bedeckt, ohne Angabe 0.5 |
 | `sky` | Fotografierter Himmel für den Tag statt des berechneten, zum Beispiel `base:assets/textures/sky_clouds.ktx2`. Dazu passt `sunHeight` 47, die Richtung stellt sich nach `sunYaw`. Eigene Bilder macht `tools/assets/photo_sky.py` aus einer `.hdr`-Datei |

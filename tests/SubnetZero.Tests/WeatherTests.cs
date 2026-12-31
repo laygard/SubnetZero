@@ -154,6 +154,23 @@ internal static class WeatherTests
     }
 
     [Test]
+    public static void RoomsWithAHoleInTheRoofAreStillRooms()
+    {
+        foreach ((string id, Vector3 place, bool isRoom) in new[]
+        {
+            ("base:karawanserei", new Vector3(15.5f, 0, 4.4f), true), ("base:karawanserei", new Vector3(3.4f, -1, 21.5f), true),
+            ("base:karawanserei", new Vector3(20, 0, -1), false), ("base:karawanserei", new Vector3(-4, 0, -15), false),
+            ("base:freibad", new Vector3(-21, 0, 2), true), ("base:freibad", new Vector3(-10, 0, 9), false),
+            ("base:borgo", new Vector3(-3.9f, 0, 25.2f), false),
+        })
+        {
+            GameMap map = TestMatch.BaseContent.Maps[id];
+            RainCover cover = RainCover.Of(map);
+            Check.That(cover.IsOpen(place) && cover.IsRoom(map, place) == isRoom, $"{id} at {place}: {(isRoom ? "a room" : "outside")}");
+        }
+    }
+
+    [Test]
     public static void MostOfEveryMapGetsWet()
     {
         foreach ((string id, GameMap map) in TestMatch.BaseContent.Maps.Where(entry => entry.Value.Light.HasWeather))
