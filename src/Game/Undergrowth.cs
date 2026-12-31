@@ -166,11 +166,14 @@ public sealed partial class Undergrowth : Node3D
     /// <summary>The wind carries leaves a step below an awning or through a door, but nobody lets them lie in a room, even with a hole in its roof.</summary>
     private static bool IsOutside(GameMap map, RainCover cover, System.Numerics.Vector3 at)
     {
-        const float step = 0.9f;
-        return IsFree(at) || IsFree(at + new System.Numerics.Vector3(step, 0, 0)) || IsFree(at - new System.Numerics.Vector3(step, 0, 0))
-            || IsFree(at + new System.Numerics.Vector3(0, 0, step)) || IsFree(at - new System.Numerics.Vector3(0, 0, step));
+        const float step = 0.9f, sill = 0.3f;
+        return IsFree(at) || IsBlownFrom(System.Numerics.Vector3.UnitX) || IsBlownFrom(-System.Numerics.Vector3.UnitX)
+            || IsBlownFrom(System.Numerics.Vector3.UnitZ) || IsBlownFrom(-System.Numerics.Vector3.UnitZ);
 
         bool IsFree(System.Numerics.Vector3 place) => cover.IsOpen(place) && !cover.IsRoom(map, place);
+
+        // Not through a wall, and not over the sill of a window
+        bool IsBlownFrom(System.Numerics.Vector3 side) => IsFree(at + (side * step)) && map.FirstHit(at + (System.Numerics.Vector3.UnitY * sill), side, step) is null;
     }
 
     /// <summary>0 to 1, in soft patches of about two meters.</summary>
