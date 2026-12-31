@@ -77,6 +77,22 @@ public sealed record MapLawn(string Picture, string Look, float Reach)
     public const float Longest = 0.16f;
 }
 
+/// <summary>Ivy on the wall of a house. Only for the eyes.</summary>
+/// <param name="Position">Where it leaves the ground, on the surface of the wall.</param>
+/// <param name="Yaw">Where the wall looks, in radians like the direction of a starting point.</param>
+/// <param name="Seed">Another number makes another plant.</param>
+public sealed record MapClimber(Vector3 Position, float Yaw, float Width, float Height, int Seed);
+
+/// <summary>What wind and time bring to a map: leaves, small stones and grass in the joints, and plants on walls.</summary>
+/// <param name="Litter">0 for a clean place, 1 for an old street.</param>
+public sealed record MapGrowth(float Litter, IReadOnlyList<MapClimber> Climbers)
+{
+    /// <summary>So many fit on a map.</summary>
+    public const int Most = 32;
+
+    public static MapGrowth None { get; } = new(0, []);
+}
+
 /// <summary>Trees on the hills around a map, far beyond its border. They are pictures that turn to the eye, nothing collides with them.</summary>
 /// <param name="Look">Name of a material with "sheet": every kind of tree has a row with pictures from eight sides, see tools/assets/photo_far_trees.py.</param>
 public sealed record MapForest(string Look, IReadOnlyList<MapTree> Trees)
@@ -289,6 +305,7 @@ public sealed class GameMap
 
     /// <summary>Blades of grass on the ground, or null.</summary>
     public MapLawn? Lawn { get; private init; }
+    public MapGrowth Growth { get; private init; } = MapGrowth.None;
 
     /// <summary>Trees far away, or null.</summary>
     public MapForest? Forest { get; private init; }
@@ -444,12 +461,31 @@ public sealed class GameMap
             Overlays = overlays,
             Details = details,
             Lawn = ReadLawn(id, document.RootElement),
+            Growth = ReadGrowth(id, document.RootElement),
             Forest = ReadForest(id, document.RootElement),
             Breaches = ReadBreaches(id, document.RootElement),
             Things = Counted(id, [.. ReadThings(id, document.RootElement, boxes), .. FindFences(details)]),
             Scenery = ReadThings(document.RootElement, "scenery"),
             Floors = document.RootElement.TryGetProperty("floors", out JsonElement floors) ? [.. floors.EnumerateArray().Select(floor => floor.GetSingle()).Order()] : [],
         };
+    }
+
+    private static MapGrowth ReadGrowth(string id, JsonElement root)
+    {
+        if (!root.TryGetProperty("growth", out JsonElement growth))
+        {
+            return MapGrowth.None;
+        }
+
+        float litter = growth.TryGetProperty("litter", out JsonElement amount) ? amount.GetSingle() : 0;
+        List<MapClimber> climbers = [];
+        foreach (JsonElement climber in growth.TryGetProperty("climbers", out JsonElement all) ? all.EnumerateArray() : default)
+        {
+            climbers.Add(new MapClimber(ReadVector(climber.GetProperty("position")), climber.GetProperty("yaw").GetSingle() * MathF.PI / 180, climber.GetProperty("width").GetSingle(), climber.GetProperty("height").GetSingle(), climber.TryGetProperty("seed", out JsonElement seed) ? seed.GetInt32() : climbers.Count));
+        }
+
+        return litter is >= 0 and <= 2 && climbers.Count <= MapGrowth.Most && climbers.TrueForAll(climber => climber.Width is > 0 and <= 12 && climber.Height is > 0 and <= 12) ? new MapGrowth(litter, climbers)
+            : throw new InvalidDataException($"Map '{id}': 'litter' must be between 0 and 2, and a map can have {MapGrowth.Most} climbers of up to 12 m.");
     }
 
     private static MapLawn? ReadLawn(string id, JsonElement root)
@@ -692,7 +728,7 @@ public sealed class GameMap
         (Id, Boxes, Spawns, Zones, Decor, Model, NameKey, Light) = (original.Id, boxes, original.Spawns, original.Zones, original.Decor, original.Model, original.NameKey, original.Light);
         (EdgeMin, EdgeMax, Fixtures, Breaches) = (original.EdgeMin, original.EdgeMax, original.Fixtures, original.Breaches);
         (Water, Floors, Scenery, Pools) = (original.Water, original.Floors, original.Scenery, original.Pools);
-        (Looks, Overlays, Details, Lawn, Forest) = (original.Looks, original.Overlays, original.Details, original.Lawn, original.Forest);
+        (Looks, Overlays, Details, Lawn, Forest, Growth) = (original.Looks, original.Overlays, original.Details, original.Lawn, original.Forest, original.Growth);
         (m_Original, Stages, m_Panes, m_Outskirts) = (original, stages, original.m_Panes, original.m_Outskirts);
         (Things, Places) = (original.Things, places);
     }
@@ -701,7 +737,7 @@ public sealed class GameMap
     /// <param name="find">Boards and density of a material.</param>
     public GameMap WithMaterials(Func<string, (float Boards, float Density)> find) =>
         new(Id, [.. Boxes.Select(box => box.Build == BoxBuild.Wall && find(box.Material) is (float boards, float density) ? box with { Boards = boards, Density = density } : box)],
-            Spawns, Zones, Decor, Model, NameKey, Light, Water) { Fixtures = Fixtures, Looks = Looks, Overlays = Overlays, Details = Details, Lawn = Lawn, Forest = Forest, Floors = Floors, Breaches = Breaches, Scenery = Scenery, Pools = Pools, Things = Things };
+            Spawns, Zones, Decor, Model, NameKey, Light, Water) { Fixtures = Fixtures, Looks = Looks, Overlays = Overlays, Details = Details, Lawn = Lawn, Growth = Growth, Forest = Forest, Floors = Floors, Breaches = Breaches, Scenery = Scenery, Pools = Pools, Things = Things };
 
     /// <summary>
     /// Decoration with solid parts becomes a piece of the map: it moves to the fixtures, its parts to the boxes and its panes
@@ -758,7 +794,7 @@ public sealed class GameMap
             throw new InvalidDataException($"Map '{Id}' has too much decoration together with the windows of its vehicles. {DecorField.MaxPieces} pieces are possible.");
         }
 
-        return new GameMap(Id, boxes, Spawns, Zones, [.. decor, .. panes], Model, NameKey, Light, Water) { Fixtures = fixtures, Looks = Looks, Overlays = Overlays, Details = Details, Lawn = Lawn, Forest = Forest, Floors = Floors, Breaches = Breaches, Scenery = Scenery, Pools = Pools, Things = Counted(Id, things) };
+        return new GameMap(Id, boxes, Spawns, Zones, [.. decor, .. panes], Model, NameKey, Light, Water) { Fixtures = fixtures, Looks = Looks, Overlays = Overlays, Details = Details, Lawn = Lawn, Growth = Growth, Forest = Forest, Floors = Floors, Breaches = Breaches, Scenery = Scenery, Pools = Pools, Things = Counted(Id, things) };
     }
 
     /// <summary>One byte travels over the network for each of them.</summary>

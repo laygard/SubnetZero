@@ -147,6 +147,7 @@ public sealed partial class WorldView : Node3D
     public List<(Vector2I Chunk, float[] Clumps)> Sown { get; set; } = [];
 
     private GrassField? m_Grass;
+    private Undergrowth? m_Undergrowth;
     private readonly SwingingThings m_Swinging = new();
 
     /// <summary>False where nothing may move after an explosion, because that would show who is only disguised as a thing.</summary>
@@ -287,6 +288,14 @@ public sealed partial class WorldView : Node3D
         foreach (MapOverlay overlay in WorldSurface.IsPossible ? map.Overlays : [])
         {
             m_Map.AddChild(assets.Overlay(overlay));
+        }
+
+        m_Undergrowth = null;
+        if (Undergrowth.IsPossible && (map.Growth.Litter > 0 || map.Growth.Climbers.Count > 0))
+        {
+            m_Map.AddChild(m_Undergrowth = Undergrowth.Create(map, model.Cover));
+            m_Undergrowth.Visible = graphics[GraphicsParts.Grass] > 0;
+            yield return LoadStep.Next;
         }
 
         m_Grass = null;
@@ -523,7 +532,14 @@ public sealed partial class WorldView : Node3D
 
         m_Graphics = graphics;
         WorldSurface.SetQuality(graphics[GraphicsParts.Surfaces]);
+        WorldSurface.SetAging(graphics[GraphicsParts.Aging] > 0);
+        m_Film.HasMood = graphics[GraphicsParts.Mood] > 0;
         m_Grass?.SetLevel(graphics[GraphicsParts.Grass]);
+        if (m_Undergrowth is not null)
+        {
+            m_Undergrowth.Visible = graphics[GraphicsParts.Grass] > 0;
+        }
+
         Wind.SetLevel(graphics[GraphicsParts.Wind]);
         m_RainView.SetLevel(graphics[GraphicsParts.Rain]);
         m_Film.Visible = graphics[GraphicsParts.Film] > 0;

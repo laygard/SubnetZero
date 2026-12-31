@@ -23,6 +23,12 @@ public static class Rain
             return any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0))) ? -50.0 : textureLod(rain_cover, uv, 0.0).r;
         }
 
+        // Height of the ground around a place and how close walls are, 0 to 1. For what age does to a map, see WorldSurface.
+        vec2 rain_ground(vec2 spot) {
+            vec2 uv = (spot - rain_area.xy) * rain_area.zw;
+            return any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0))) ? vec2(-50.0, 0.0) : textureLod(rain_cover, uv, 0.0).gb;
+        }
+
         float under_sky(vec3 spot) {
             return smoothstep(-0.5, -0.2, spot.y - rain_height(spot.xz));
         }
@@ -96,13 +102,15 @@ public static class Rain
     /// <summary>For one map. Can take a moment, so it belongs behind the loading screen.</summary>
     public static void SetCover(RainCover cover)
     {
-        var halves = new Half[cover.Heights.Length];
-        for (int i = 0; i < halves.Length; i++)
+        // Red: the topmost surface, green: the ground around, blue: how close walls are
+        var halves = new Half[cover.Heights.Length * 4];
+        (float Ground, float Near)[] around = cover.Surroundings();
+        for (int i = 0; i < around.Length; i++)
         {
-            halves[i] = (Half)cover.Heights[i];
+            (halves[i * 4], halves[(i * 4) + 1], halves[(i * 4) + 2]) = ((Half)cover.Heights[i], (Half)around[i].Ground, (Half)around[i].Near);
         }
 
-        using Image image = Image.CreateFromData(cover.Width, cover.Depth, false, Image.Format.Rh, MemoryMarshal.AsBytes(halves.AsSpan()).ToArray());
+        using Image image = Image.CreateFromData(cover.Width, cover.Depth, false, Image.Format.Rgbah, MemoryMarshal.AsBytes(halves.AsSpan()).ToArray());
         ImageTexture old = m_Picture!;
         m_Picture = ImageTexture.CreateFromImage(image);
         RenderingServer.GlobalShaderParameterSet(m_Cover, m_Picture);

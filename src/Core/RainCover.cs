@@ -100,6 +100,67 @@ public sealed class RainCover
         return column < 0 || row < 0 || column >= Width || row >= Depth ? Open : m_Heights[(row * Width) + column];
     }
 
+    /// <summary>
+    /// For what age does to walls and grounds: how high the ground stands around every cell, and how closely it is surrounded by walls,
+    /// from 0 in the open to 1 in a corner. Row by row like <see cref="Heights"/>.
+    /// </summary>
+    public (float Ground, float Near)[] Surroundings()
+    {
+        // Eaves reach out over the foot of a wall, so one has to look farther than they do to find the street.
+        int reach = Math.Max(1, (int)MathF.Round(GroundReach / Cell)), near = Math.Max(1, (int)MathF.Round(NearReach / Cell));
+        float[] ground = Least(Least(m_Heights, reach, 1, 0), reach, 0, 1);
+        var walls = new float[m_Heights.Length];
+        for (int i = 0; i < walls.Length; i++)
+        {
+            walls[i] = ground[i] > Open && m_Heights[i] - ground[i] > LowestWall ? 1 : 0;
+        }
+
+        walls = Mean(Mean(walls, near, 1, 0), near, 0, 1);
+        // Steps and edges of the ground must not be seen as lines on a wall.
+        ground = Mean(Mean(ground, 1, 1, 0), 1, 0, 1);
+        var all = new (float, float)[walls.Length];
+        for (int i = 0; i < all.Length; i++)
+        {
+            all[i] = (ground[i], walls[i]);
+        }
+
+        return all;
+    }
+
+    private const float GroundReach = 1.2f;
+    private const float NearReach = 0.6f;
+    private const float LowestWall = 0.5f;
+
+    private float[] Least(float[] from, int reach, int right, int down) => Around(from, reach, right, down, float.PositiveInfinity, MathF.Min, (sum, _) => sum);
+
+    private float[] Mean(float[] from, int reach, int right, int down) => Around(from, reach, right, down, 0, (sum, value) => sum + value, (sum, count) => sum / count);
+
+    private float[] Around(float[] from, int reach, int right, int down, float start, Func<float, float, float> add, Func<float, int, float> end)
+    {
+        var to = new float[from.Length];
+        for (int z = 0; z < Depth; z++)
+        {
+            for (int x = 0; x < Width; x++)
+            {
+                float sum = start;
+                int count = 0;
+                for (int i = -reach; i <= reach; i++)
+                {
+                    int column = x + (i * right), row = z + (i * down);
+                    if (column >= 0 && row >= 0 && column < Width && row < Depth)
+                    {
+                        sum = add(sum, from[(row * Width) + column]);
+                        count++;
+                    }
+                }
+
+                to[(z * Width) + x] = end(sum, count);
+            }
+        }
+
+        return to;
+    }
+
     /// <summary>Whether rain falls on a point.</summary>
     public bool IsOpen(Vector3 point) => point.Y + Tolerance > HeightAt(point.X, point.Z);
 
