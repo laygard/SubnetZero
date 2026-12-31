@@ -2,7 +2,7 @@
 
 Usage: python -I figure_zombie.py <figure.blend> man|hiker <number> <top|-> <trousers|->
 Run it in a folder with the models from grab3d.com as sol/man.glb and sol/hiker.glb, see ASSETS.md.
-Afterwards figure_fit.py with --bare-arms for the man, figure_pictures.py and zombie_hands.py.
+Afterwards figure_fit.py with --bare-arms for the man, head_back.py, figure_pictures.py and zombie_hands.py.
 zombie: man 1 - -        zombie_2: hiker 2 - -        zombie_3: man 3 bone khaki        zombie_4: hiker 4 moss -
 """
 import os
