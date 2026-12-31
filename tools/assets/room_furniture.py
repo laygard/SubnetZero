@@ -1147,9 +1147,6 @@ def hangar_cabin():
     room.put("crate_army", (6.9, y, 1.5), NORTH)
     room.put("crate_army", (6.95, y + 0.3, 1.5), NORTH + 6)
     room.put("oil_can", (7.6, y, 1.65), 40)
-    # Seats that are already in: the first rows behind the galley
-    for x in (4.6, 7.8):
-        room.put("office_chair", (x, y, -1.4), EAST)
     room.put("toolbox", (11.0, y, -1.6), SOUTH)
     room.put("broom", (14.6, y, -0.6), WEST)
     room.put("extinguisher", (14.6, y, 1.0), WEST)

@@ -9,7 +9,9 @@ from freight_yard_parts import cuts, glazing
 from geometry import quads, unit
 from map_kit import CLADDING, CONCRETE, DARK, GALVANIZED, METAL, PLASTER, WHITE, WOOD, YELLOW, Face, around, mesh, random, shade
 
-PRIMER = ((150, 168, 96), (158, 174, 104), (142, 160, 92), (166, 178, 116))
+# As on photos of fuselages on their way to the final assembly: glossy blue green primer, yellow tape around every opening, paper over the glass
+PRIMER = ((90, 176, 160), (95, 181, 165), (86, 171, 156), (99, 185, 168))
+TAPE, PAPER, STENCIL = (226, 196, 48), (222, 226, 224), (26, 34, 34)
 BARE_METAL, FILM, LIVERY = (196, 200, 204), (120, 164, 206), (38, 72, 128)
 PAINTED = (232, 235, 238)
 JIG, PLATFORM = (52, 96, 150), (226, 172, 36)
@@ -48,7 +50,7 @@ def arc(x, a0, a1, side, inner, outer, wide, material, tint, sides="both"):
     patch(x - wide / 2, x + wide / 2, a0, a1, side, inner, material, tint, False)
 
 
-def rivets(points, normals, size=0.013, tint=(118, 128, 88)):
+def rivets(points, normals, size=0.013, tint=(58, 122, 104)):
     """Small flat heads, one for each point."""
     points, normals = np.asarray(points), np.asarray(normals)
     right = np.tile((1.0, 0.0, 0.0), (len(points), 1))
@@ -58,7 +60,7 @@ def rivets(points, normals, size=0.013, tint=(118, 128, 88)):
     mesh.add(METAL, corners.reshape(-1, 3), np.repeat(normals, 4, axis=0), faces, tint)
 
 
-def hull(x0, x1, openings, bay=1.0):
+def hull(x0, x1, openings, bay=1.0, doors=()):
     """Shell above the floor of the cabin. openings: (side, from, to, bottom, top) in metres, for doors and missing panels."""
     foot = turn_of(LOWEST)
     top = math.pi / 2
@@ -72,10 +74,10 @@ def hull(x0, x1, openings, bay=1.0):
                 if b - a < 0.02:
                     continue
                 luck = random.random()
-                tint = shade(PRIMER[int(random.integers(0, 4))], random.uniform(0.92, 1.05))
-                if luck > 0.86:
+                tint = shade(PRIMER[int(random.integers(0, 4))], random.uniform(0.97, 1.03))
+                if luck > 0.95:
                     tint = shade(BARE_METAL, random.uniform(0.9, 1.0))
-                elif luck > 0.8 and k in (1, 2):
+                elif luck > 0.92 and k in (1, 2):
                     tint = FILM
                 inside = [h for h in holes if h[0] < (a + b) / 2 < h[1]]
                 level = low
@@ -106,16 +108,17 @@ def hull(x0, x1, openings, bay=1.0):
         for angle in joints[1:-1]:
             for a, b in ((p, q) for p, q in zip(stations, stations[1:]) if q - p > 0.02):
                 if not any(h[0] - 0.01 < (a + b) / 2 < h[1] + 0.01 and h[2] < angle < h[3] for h in holes):
-                    patch(a, b, angle - 0.0025, angle + 0.0025, side, RADIUS + 0.002, METAL, (56, 62, 48))
+                    patch(a, b, angle - 0.0025, angle + 0.0025, side, RADIUS + 0.002, METAL, (34, 74, 64))
         for x in np.arange(x0 + bay * 2, x1 - 0.1, bay * 2):
             spans = [(foot, top)]
             for h in holes:
                 if h[0] - 0.01 < x < h[1] + 0.01:
                     spans = [s for p, q in spans for s in ((p, min(q, h[2])), (max(p, h[3]), q)) if s[1] - s[0] > 0.02]
             for p, q in spans:
-                patch(x - 0.006, x + 0.006, p, q, side, RADIUS + 0.002, METAL, (56, 62, 48))
-        portholes(x0, x1, holes, side)
+                patch(x - 0.006, x + 0.006, p, q, side, RADIUS + 0.002, METAL, (34, 74, 64))
+        portholes(x0, x1, holes + [(a, b, turn_of(c), turn_of(d)) for s, a, b, c, d in doors if s == side], side)
         lining(x0, x1, holes, side, bay)
+        tape_marks(x0, x1, holes, side)
         for a, b, c, d in holes:
             collar(a, b, c, d, side)
     # Thin edge below the skin, where the lower half will be joined
@@ -125,7 +128,7 @@ def hull(x0, x1, openings, bay=1.0):
 
 
 def portholes(x0, x1, holes, side):
-    """Windows of the cabin. Blue film still protects them."""
+    """Windows of the cabin: taped off outside, and with clear glass between the mats inside."""
     angle = turn_of(4.12)
     for x in np.arange(x0 + 0.8, x1 - 0.5, 0.53):
         if any(h[0] - 0.3 < x < h[1] + 0.3 and h[2] < turn_of(4.4) and h[3] > turn_of(3.8) for h in holes):
@@ -133,9 +136,46 @@ def portholes(x0, x1, holes, side):
         middle, out = on_hull(x, angle, RADIUS, side), np.array((0, math.sin(angle), side * math.cos(angle)))
         up = np.array((0, math.cos(angle), -side * math.sin(angle)))
         ring = [(math.copysign(abs(math.cos(t)) ** 0.7, math.cos(t)) * 0.125, math.copysign(abs(math.sin(t)) ** 0.7, math.sin(t)) * 0.18) for t in np.linspace(0, 2 * math.pi, 16, False)]
-        for scale, lift, tint in ((1.22, 0.004, shade(BARE_METAL, 0.8)), (1.0, 0.007, shade(FILM, random.uniform(0.85, 1.05)))):
+        for scale, lift, tint in ((1.5, 0.004, shade(TAPE, random.uniform(0.92, 1.04))), (1.12, 0.007, shade(PAPER if random.random() < 0.7 else FILM, random.uniform(0.9, 1.0)))):
             points = [middle + out * lift] + [middle + out * (lift - 0.002) + np.array((p * scale, 0, 0)) + up * q * scale for p, q in ring]
             mesh.add(METAL, points, [out] * len(points), [[0, 1 + i, 1 + (i + 1) % len(ring)] for i in range(len(ring))], tint)
+
+
+def stencil(text, x, y, high, side, tint=STENCIL):
+    """Number painted through a stencil onto the skin. x is where it begins, as one reads it."""
+    # Which of the seven strokes a digit has: top, both upper sides, middle, both lower sides, bottom
+    strokes = {"0": "1110111", "1": "0010010", "2": "1011101", "3": "1011011", "4": "0111010", "5": "1101011", "6": "1101111", "7": "1010010", "8": "1111111", "9": "1111011"}
+    wide, bold = high * 0.5, high * 0.13
+    places = ((0.16, 0.84, 1, 1), (0, 0, 0.55, 0.93), (1, 1, 0.55, 0.93), (0.16, 0.84, 0.5, 0.5), (0, 0, 0.07, 0.45), (1, 1, 0.07, 0.45), (0.16, 0.84, 0, 0))
+    for i, digit in enumerate(text):
+        for there, (a, b, low, up) in zip(strokes[digit], places):
+            if there == "1":
+                p, q = sorted(x + side * (i * high * 0.74 + share * wide + more) for share, more in ((a, -bold / 2 if a == b else 0), (b, bold / 2 if a == b else 0)))
+                c, d = (y + share * high + more for share, more in ((low, -bold / 2 if low == up else 0), (up, bold / 2 if low == up else 0)))
+                patch(p, q, turn_of(c), turn_of(d), side, RADIUS + 0.004, METAL, tint)
+
+
+def closed_door(a, b, c, d, side):
+    """Door that is in its place already: a gap all around, tape, a handle in its hollow and a small window. c and d are heights."""
+    low, high = turn_of(c), turn_of(d)
+    for p, q, m, n, lift, tint in ((a - 0.09, a - 0.02, c - 0.06, d + 0.06, 0.004, TAPE), (b + 0.02, b + 0.09, c - 0.06, d + 0.06, 0.004, TAPE), (a - 0.02, b + 0.02, d + 0.02, d + 0.08, 0.004, TAPE),
+                                   (a - 0.015, a + 0.01, c, d, 0.005, (24, 44, 40)), (b - 0.01, b + 0.015, c, d, 0.005, (24, 44, 40)), (a, b, d - 0.01, d + 0.015, 0.005, (24, 44, 40)), (a, b, c - 0.015, c + 0.01, 0.005, (24, 44, 40)),
+                                   (a + 0.12, a + 0.44, (c + d) / 2 - 0.3, (c + d) / 2 - 0.16, 0.005, (40, 84, 74)), (a + 0.15, a + 0.4, (c + d) / 2 - 0.25, (c + d) / 2 - 0.21, 0.02, BARE_METAL),
+                                   ((a + b) / 2 - 0.09, (a + b) / 2 + 0.09, (c + d) / 2 + 0.2, (c + d) / 2 + 0.46, 0.006, (34, 42, 48))):
+        patch(p, q, turn_of(m), turn_of(n), side, RADIUS + lift, METAL, tint)
+    for y in (c + 0.35, d - 0.35):
+        patch(b - 0.02, b + 0.12, turn_of(y - 0.05), turn_of(y + 0.05), side, RADIUS + 0.02, METAL, shade(BARE_METAL, 0.8))
+
+
+def tape_marks(x0, x1, holes, side):
+    """What the workers left on the skin: strips of tape, labels and cards with instructions."""
+    for _ in range(46):
+        x, y = random.uniform(x0 + 0.3, x1 - 0.6), random.uniform(2.55, 5.6)
+        angle = turn_of(y)
+        long, high, tint = ((0.3, 0.05, TAPE), (0.06, 0.22, TAPE), (0.2, 0.13, PAPER), (0.12, 0.09, (198, 74, 58)), (0.42, 0.26, TAPE), (0.34, 0.2, (58, 136, 114)))[int(random.integers(0, 6))]
+        if any(h[0] - 0.7 < x < h[1] + 0.3 and h[2] - 0.12 < angle < h[3] + 0.12 for h in holes) or 3.75 < y + high and y < 4.5:
+            continue
+        patch(x, x + long, angle, turn_of(y + high), side, RADIUS + 0.0035, METAL, shade(tint, random.uniform(0.9, 1.03)))
 
 
 def lining(x0, x1, holes, side, bay):
@@ -169,6 +209,31 @@ def lining(x0, x1, holes, side, bay):
                 spans = [s for p, q in spans for s in ((p, min(q, h[2])), (max(p, h[3]), q)) if s[1] - s[0] > 0.05]
         for p, q in spans:
             arc(x, p, q, side, INNER - 0.09, INNER + 0.02, 0.05, METAL, shade(PRIMER[0], 0.92))
+    angle = turn_of(4.12)
+    for x in np.arange(x0 + 0.8, x1 - 0.5, 0.53):
+        if any(h[0] - 0.3 < x < h[1] + 0.3 and h[2] < turn_of(4.4) and h[3] > turn_of(3.8) for h in holes):
+            continue
+        behind = INNER - (0.09 if any(p <= x <= q for p, q in finished) else 0.0)
+        middle, into, up = on_hull(x, angle, behind, side), np.array((0, -math.sin(angle), -side * math.cos(angle))), np.array((0, math.cos(angle), -side * math.sin(angle)))
+        ring = [(math.copysign(abs(math.cos(t)) ** 0.7, math.cos(t)) * 0.125, math.copysign(abs(math.sin(t)) ** 0.7, math.sin(t)) * 0.18) for t in np.linspace(0, 2 * math.pi, 16, False)]
+        for scale, lift, tint in ((1.4, 0.012, shade(PRIMER[1], 0.95) if behind == INNER else WHITE), (1.0, 0.018, (122, 168, 214))):
+            points = [middle + into * lift] + [middle + into * lift + np.array((p * scale, 0, 0)) + up * q * scale for p, q in ring]
+            mesh.add(METAL, points, [into] * len(points), [[0, 1 + i, 1 + (i + 1) % len(ring)] for i in range(len(ring))], tint)
+    # Lockers above the seats, where the cabin is further on
+    for a, b in finished:
+        for x in np.arange(a, b - 0.5, 1.12):
+            points = [(5.18, 1.62), (5.02, 1.1), (5.12, 0.94), (5.42, 0.9), (5.6, 1.1)]
+            outline = [np.array((0, y, side * z)) for y, z in points]
+            for p, q in zip(outline, outline[1:]):
+                normal = unit(np.cross((1.0, 0, 0), q - p))
+                normal = -normal if normal @ (np.array((0, 5.4, side * 1.35)) - (p + q) / 2) > 0 else normal
+                mesh.add(PLASTER, [p + (x + 0.01, 0, 0), q + (x + 0.01, 0, 0), q + (x + 1.11, 0, 0), p + (x + 1.11, 0, 0)], [normal] * 4, [[0, 1, 2], [0, 2, 3]], (236, 236, 232))
+            for end, way in ((x + 0.01, -1.0), (x + 1.11, 1.0)):
+                mesh.add(PLASTER, [o + (end, 0, 0) for o in outline], [(way, 0, 0)] * 5, [[0, 1, 2], [0, 2, 3], [0, 3, 4]], (214, 214, 210))
+            mesh.box((x + 0.46, 5.1, side * 0.93 - 0.012), (x + 0.66, 5.14, side * 0.93 + 0.012), METAL, (150, 154, 158), 0)
+    # Duct of the air conditioning, wrapped in silver foil
+    ends = [on_hull(x, math.radians(56), INNER - 0.2, side) for x in np.arange(x0 + 0.2, finished[0][0], 0.9)]
+    mesh.tube(ends, 0.085, METAL, (206, 210, 214), sides=9, bend=0.03)
     for angle in np.radians((8, 26, 44, 62, 80)):
         for a, b in zip(marks, marks[1:]):
             m = (a + b) / 2
@@ -193,23 +258,23 @@ def collar(a, b, c, d, side):
         points = np.array([[on_hull(x, angle, r, side) for x in (a, b)] for r in (INNER - 0.1, RADIUS + 0.03)])
         normal = np.array((0, math.cos(angle), -side * math.sin(angle))) * way
         mesh.add(METAL, points.reshape(-1, 3), [normal] * 4, [[0, 1, 3], [0, 3, 2]], tint)
-    # A bright rim outside
+    # Tape around it outside, so that nobody scratches the edge
     for p, q in ((a - 0.07, a), (b, b + 0.07)):
-        patch(p, q, c - 0.02, d + 0.02, side, RADIUS + 0.03, METAL, shade(BARE_METAL, 0.85))
+        patch(p, q, c - 0.02, d + 0.02, side, RADIUS + 0.03, METAL, TAPE)
     for p, q in ((c - 0.03, c), (d, d + 0.03)):
-        patch(a - 0.07, b + 0.07, p, q, side, RADIUS + 0.03, METAL, shade(BARE_METAL, 0.85))
+        patch(a - 0.07, b + 0.07, p, q, side, RADIUS + 0.03, METAL, TAPE)
 
 
 def cabin_floor(x0, x1):
     """Floor panels above cross beams, which can be seen from below."""
     for i, x in enumerate(np.arange(x0, x1 - 0.01, 1.0)):
         for z0, z1 in ((-1.98, -0.67), (-0.65, 0.65), (0.67, 1.98)):
-            tint = (176, 180, 178) if random.random() < 0.8 else (206, 196, 150)
+            tint = (176, 180, 178) if random.random() < 0.8 else (206, 170, 110)
             mesh.box((x + 0.006, 2.76, z0), (x + 0.994, 2.8, z1), METAL, shade(tint, random.uniform(0.9, 1.02)), 0, 1.0)
         mesh.box((x - 0.04, 2.44, -1.9), (x + 0.04, 2.76, 1.9), METAL, shade(PRIMER[i % 4], 0.85), 0)
     for z in (-1.3, -0.66, 0.0, 0.66, 1.3):
         mesh.box((x0, 2.58, z - 0.03), (x1, 2.72, z + 0.03), METAL, shade(PRIMER[1], 0.75), 0)
-    mesh.box((x0, 2.735, -1.9), (x1, 2.75, 1.9), METAL, (96, 104, 76), 0)
+    mesh.box((x0, 2.735, -1.9), (x1, 2.75, 1.9), METAL, (52, 104, 90), 0)
     # Rails for the seats
     for z in (-1.05, -0.45, 0.45, 1.05):
         mesh.box((x0 + 0.2, 2.795, z - 0.02), (x1 - 0.2, 2.808, z + 0.02), METAL, (120, 122, 124), 0)
@@ -247,12 +312,13 @@ def loft(sections, material, tints, floor=None):
 
 
 def nose(plan, x0, x1):
-    """Cockpit with its windows, without the lower half and without its cover."""
+    """Cockpit with its windows, whole and round down to the belly, and still without its paint."""
     long = x1 - x0
     shares = np.array((0, 0.14, 0.3, 0.46, 0.6, 0.73, 0.84, 0.92, 0.97, 1.0))
     size = np.sqrt(np.maximum(1 - shares ** 2.3, 0.0004))
     sections = [(x0 + long * s, MIDDLE_Y - 0.45 * s ** 2, RADIUS * r, RADIUS * r) for s, r in zip(shares, size)]
-    loft(sections, METAL, [shade(PRIMER[i], 1.0) for i in (0, 1, 2, 3, 1, 0)] + [(70, 74, 78)] * 4, 2.52)
+    loft(sections, METAL, [shade(PRIMER[i], 1.0) for i in (0, 0, 1, 1, 0, 0)] + [(196, 172, 118)] * 4)
+    lower_wall(x0, -1.0)
     # Six panes in front of the pilots: they form a band around the nose, and the last one is cut off at its lower corner.
     def at(turn, up, side, lift):
         """Place on the skin, by the direction as seen from the seats and the height above the middle of the hull."""
@@ -283,20 +349,90 @@ def nose(plan, x0, x1):
                         grid.append(point)
                         out.append(normal)
                 mesh.add(METAL, np.array(grid), np.array(out), quads(np.arange(30).reshape(6, 5)), tint)
-    plan.hidden((x0, 2.5, -2.25), (x0 + long * 0.4, 6.0, 2.25), "round")
-    plan.hidden((x0 + long * 0.4, 2.5, -1.9), (x0 + long * 0.8, 5.4, 1.9), "round")
-    plan.hidden((x0 + long * 0.8, 2.5, -1.3), (x1, 4.6, 1.3), "round")
+    for a, b, bottom, top, wide in ((0, 0.4, 1.55, 6.0, 2.2), (0.4, 0.8, 1.52, 5.4, 2.05), (0.8, 1, 2.3, 4.6, 1.2)):
+        plan.hidden((x0 + long * a, 2.6, -wide), (x0 + long * b, top, wide), "round")
+        plan.hidden((x0 + long * a, bottom, -wide * 0.88), (x0 + long * b, 2.6, wide * 0.88), "round")
+    # Tape along the panes, and the seam where the cockpit has been joined
+    for side in (-1, 1):
+        for share in (0.012, 0.3):
+            r = RADIUS * math.sqrt(1 - share ** 2.3) + 0.004
+            angles = np.linspace(-math.pi / 2, math.pi / 2, 25)
+            grid = np.array([[(x0 + long * share + w, MIDDLE_Y - 0.45 * share ** 2 + math.sin(t) * r, side * math.cos(t) * r) for t in angles] for w in (0, 0.03)])
+            ways = np.array([[(0, math.sin(t), side * math.cos(t)) for t in angles]] * 2)
+            mesh.add(METAL, grid.reshape(-1, 3), ways.reshape(-1, 3), quads(np.arange(50).reshape(2, 25)), (188, 200, 190))
+    nose_gear(plan, x0 + 2.1)
+
+
+def lower_wall(x, facing):
+    """The wall between a part that is whole and the middle, which still misses its lower half: ribs, holes and the ends of pipes."""
+    angles = np.linspace(math.pi - turn_of(2.5), 2 * math.pi + turn_of(2.5), 21)
+    ring = [np.array((x, MIDDLE_Y + math.sin(a) * RADIUS, math.cos(a) * RADIUS)) for a in angles]
+    mesh.add(METAL, [np.array((x, 2.5, 0.0)), *ring], [(facing, 0, 0)] * 22, [[0, i, i + 1] for i in range(1, 21)], shade(PRIMER[2], 0.8))
+    for z in (-1.3, -0.65, 0.0, 0.65, 1.3):
+        low = MIDDLE_Y - math.sqrt(RADIUS ** 2 - z * z) + 0.05
+        if low < 2.45:
+            mesh.box((x + min(0, facing * 0.07), low, z - 0.025), (x + max(0, facing * 0.07), 2.5, z + 0.025), METAL, shade(PRIMER[0], 0.9), 0)
+    for z, y, r in ((-0.95, 2.2, 0.12), (-0.32, 2.05, 0.17), (0.32, 2.0, 0.13), (0.95, 2.2, 0.09)):
+        mesh.lathe((x, y, z), (facing, 0, 0), [(0.0, r + 0.03), (0.02, r + 0.03), (0.02, r), (0.005, r), (0.005, 0.01)], METAL, TAPE if r > 0.15 else (40, 52, 50), 16)
+
+
+def wheel(x, y, z, s, r, wide):
+    """Tyre with its grooves on a bright rim. s: the side of its outer face along z."""
+    half = wide / 2
+    tyre = [(-half, r * 0.6), (-half, r * 0.9), (-half * 0.72, r * 0.985)]
+    for groove in (-0.42, 0.0, 0.42):
+        tyre += [(half * (groove - 0.09), r), (half * (groove - 0.07), r * 0.975), (half * (groove + 0.07), r * 0.975), (half * (groove + 0.09), r)]
+    tyre += [(half * 0.72, r * 0.985), (half, r * 0.9), (half, r * 0.6)]
+    mesh.lathe((x, y, z), (0, 0, s), tyre, METAL, (36, 36, 38), 30, False)
+    mesh.lathe((x, y, z), (0, 0, s), [(half * 0.96, r * 0.6), (half * 0.5, r * 0.52), (half * 0.35, r * 0.3), (half * 0.7, r * 0.26), (half * 0.75, 0.01)], METAL, (214, 216, 214), 26)
+    for k in range(9):
+        t = 2 * math.pi * k / 9
+        mesh.lathe((x + math.cos(t) * r * 0.42, y + math.sin(t) * r * 0.42, z + s * half * 0.4), (0, 0, s), [(0, r * 0.05), (0.03, r * 0.05), (0.03, 0.002)], METAL, (96, 100, 104), 6)
+    mesh.lathe((x, y, z), (0, 0, -s), [(half * 0.9, r * 0.58), (half * 0.9, 0.02)], METAL, (150, 154, 156), 20)
+
+
+def leg(x, z, bottom, top, r, lean=1.0):
+    """Leg of a landing gear: the thick cylinder, the bright piston, the scissors that keep it straight, hoses and a strut to the side."""
+    middle = bottom + (top - bottom) * 0.42
+    mesh.rod((x, middle, z), (x, top, z), r, METAL, PAINTED, 18)
+    mesh.lathe((x, middle, z), (0, 1, 0), [(-0.05, r * 0.8), (-0.05, r * 1.15), (0.03, r * 1.15), (0.03, r)], METAL, (188, 192, 194), 18)
+    mesh.rod((x, bottom, z), (x, middle, z), r * 0.66, METAL, (226, 228, 230), 16)
+    elbow = np.array((x - lean * r * 3.4, (bottom + middle) / 2 + 0.02, z))
+    for y in (bottom + 0.05, middle + 0.05):
+        for w in (-0.5, 0.5):
+            mesh.beam((x - lean * r * 0.6, y, z + w * r), elbow + (0, 0, w * r * 0.4), r * 0.35, r * 0.5, METAL, (206, 210, 210))
+    mesh.beam((x + lean * r * 0.8, middle + 0.2, z), (x + lean * (top - middle) * 0.72, top, z), r * 0.8, r * 0.7, METAL, PAINTED)
+    for w, tint in ((-0.8, (30, 32, 34)), (0.8, (30, 32, 34)), (0.2, (172, 74, 58))):
+        path = [(x - lean * r * 1.05, top - 0.05, z + w * r), (x - lean * r * 1.2, middle + 0.12, z + w * r), (x - lean * r * 2.0, (middle + bottom) / 2, z + w * r * 1.3), (x - lean * r * 0.8, bottom + 0.04, z + w * r)]
+        mesh.tube([np.array(p) for p in path], 0.012, METAL, tint, sides=5, bend=0.05)
+
+
+def nose_gear(plan, x):
+    """Two small wheels below the cockpit, both flaps open."""
+    plan.hidden((x - 0.42, 0, -0.42), (x + 0.42, 1.75, 0.42), "round")
+    plan.hidden((x - 0.85, 1.38, -0.75), (x + 0.85, 1.6, 0.75), "round")
+    leg(x, 0.0, 0.42, 1.9, 0.085)
+    mesh.rod((x, 0.4, -0.27), (x, 0.4, 0.27), 0.055, METAL, (206, 210, 210), 12)
+    for s in (-1, 1):
+        wheel(x, 0.4, s * 0.24, s, 0.4, 0.22)
+        mesh.beam((x - 0.75, 1.42, s * 0.46), (x + 0.75, 1.5, s * 0.46), 0.5, 0.025, METAL, shade(PRIMER[1], 1.0))
+    mesh.box((x - 0.8, 1.5, -0.42), (x + 0.8, 1.66, 0.42), METAL, (30, 44, 42), 0)
+    # Red pin with its flag, so that the leg cannot fold
+    mesh.box((x - 0.012, 0.62, 0.1), (x + 0.012, 1.0, 0.16), "cloth", (190, 40, 34), 0)
 
 
 def tail(plan, x0, x1):
     """The back, already painted, with its fin and both tail planes. x0 is the end."""
     long = x1 - x0
     sections = [(x1 - long * s, MIDDLE_Y + 0.75 * s, RADIUS - 1.35 * s ** 1.3, RADIUS - 1.35 * s ** 1.3) for s in np.linspace(0, 1, 8)]
-    loft(sections, METAL, [shade(PRIMER[2], 1.0), shade(PRIMER[0], 1.0)] + [PAINTED] * 6, 2.52)
+    loft(sections, METAL, [shade(PRIMER[2], 1.0), shade(PRIMER[0], 1.0)] + [PAINTED] * 6)
+    lower_wall(x1, 1.0)
     end = sections[-1]
     mesh.lathe((x0 + 0.01, end[1], 0), (-1, 0, 0), [(0, end[2]), (0.03, end[2] - 0.12), (0.03, 0.01)], METAL, (84, 88, 92), 28)
-    plan.hidden((x1 - long * 0.5, 2.5, -2.2), (x1, 6.0, 2.2), "round")
-    plan.hidden((x0, 2.6, -1.4), (x1 - long * 0.5, 5.8, 1.4), "round")
+    for a, b, bottom, top, wide in ((0, 0.25, 1.55, 6.2, 2.1), (0.25, 0.55, 2.0, 6.1, 1.85), (0.55, 1, 2.6, 5.9, 1.4)):
+        plan.hidden((x1 - long * b, 2.7, -wide), (x1 - long * a, top, wide), "round")
+        if bottom < 2.6:
+            plan.hidden((x1 - long * b, bottom, -wide * 0.88), (x1 - long * a, 2.7, wide * 0.88), "round")
     # Fin and tail planes: (place along the span, front, back)
     fin = [(5.7, x1 - 0.5, x0 + 0.5), (7.6, x1 - 1.9, x0 + 0.35), (9.9, x1 - 3.4, x0 + 0.2)]
     for k, ((s0, f0, b0), (s1, f1, b1)) in enumerate(zip(fin, fin[1:])):
@@ -348,6 +484,15 @@ def wing(plan, x0, x1, z0, z1, y, tip):
         ways = np.array([[(math.sin(t), math.cos(t), 0) for t in np.linspace(0, math.pi, 7)]] * 2)
         mesh.add(METAL, nose_line.reshape(-1, 3), ways.reshape(-1, 3), quads(np.arange(14).reshape(2, 7)), BARE_METAL)
     mesh.box((x0, y - 0.09, z0), (x0 + 0.01, y, z1), METAL, shade(PRIMER[0], 0.8), 0)
+    # Fairings of the flap tracks below the back edge, slats at the front
+    for z in np.arange(z0 + 1.1, z1 - 0.4, 2.3):
+        sections = [(x0 - 0.02 + 2.6 * s, y - 0.24 - 0.12 * math.sin(math.pi * min(1, s * 1.2)), 0.02 + 0.15 * math.sin(math.pi * s) ** 0.7, 0.015 + 0.12 * math.sin(math.pi * s) ** 0.7) for s in np.linspace(0.01, 0.99, 9)]
+        first = len(mesh.pieces)
+        loft(sections, METAL, [shade(PAINTED, 0.94)])
+        for piece in mesh.pieces[first:]:
+            piece["positions"] = piece["positions"] + (0, 0, z)
+    for z in np.arange(z0 + 0.05, z1 - 0.5, 2.7):
+        mesh.box((x1 - 0.42, y - 0.001, z + 0.02), (x1 - 0.405, y + 0.003, min(z + 2.66, z1 - 0.02)), METAL, (62, 68, 66), 0)
     # The open end shows the box of the wing with its ribs.
     z = z0 if tip < 0 else z1
     outline = [(x1 - long * s, y - u) for s, u in zip(shares, under)]
@@ -377,39 +522,95 @@ def wing(plan, x0, x1, z0, z1, y, tip):
     rivets(places, ways, 0.016, (126, 130, 122))
 
 
-def engine(low, high, axis=0):
-    """Jet engine that fills a box: the round cover, the blades of its fan, pipes and a yellow stand."""
+def engine(low, high, axis=0, bare=False):
+    """Jet engine that fills a box: the round cover, bent blades of its fan, the hot core with its pipes and a yellow stand. bare: without its cover, as it comes from the supplier."""
     low, high = np.array(low, dtype=float), np.array(high, dtype=float)
     long, across = high[axis] - low[axis], 2 - axis
     way = np.zeros(3)
     way[axis] = 1.0
-    r = min(high[across] - low[across], high[1] - low[1] - 0.25) / 2
+    r = min(high[across] - low[across], high[1] - low[1] - 0.12) / 2
     start = (low + high) / 2
     start[1], start[axis] = high[1] - r, low[axis]
-    profile = [(0, r * 0.8), (long * 0.02, r * 0.9), (long * 0.08, r * 0.98), (long * 0.2, r), (long * 0.5, r * 0.98), (long * 0.66, r * 0.88)]
-    mesh.lathe(start, way, profile[:3], METAL, BARE_METAL, 34, False)
-    mesh.lathe(start, way, profile[2:4], METAL, PAINTED, 34, False)
-    mesh.lathe(start, way, profile[3:], METAL, shade(PRIMER[3], 1.0), 34, False)
-    # Without its cover the back shows the hot part.
-    mesh.lathe(start, way, [(long * 0.66, r * 0.88), (long * 0.661, r * 0.56), (long * 0.84, r * 0.5), (long * 0.86, r * 0.56), (long * 0.9, r * 0.5), (long, r * 0.34)], METAL, (150, 128, 104), 28)
-    mesh.lathe(start, way, [(0, r * 0.8), (long * 0.1, r * 0.76)], METAL, (90, 94, 98), 34, False, True)
-    mesh.lathe(start + way * long * 0.09, way, [(0, 0.02), (0.002, r * 0.77)], METAL, (24, 26, 28), 30)
-    mesh.lathe(start + way * long * 0.02, way, [(0, 0.01), (long * 0.03, r * 0.13), (long * 0.07, r * 0.2)], METAL, (52, 56, 60), 20)
     side, up = np.zeros(3), np.array((0, 1.0, 0))
     side[across] = 1.0
-    count = 22
+
+    def around_core(share, turn, far):
+        return start + way * long * share + (side * math.cos(turn) + up * math.sin(turn)) * r * far
+
+    if bare:
+        # Only the ring around the fan, with its flanges and bolts
+        mesh.lathe(start, way, [(0, r * 0.9), (0, r * 0.99), (long * 0.02, r * 0.99), (long * 0.021, r * 0.93), (long * 0.14, r * 0.92), (long * 0.141, r * 0.99), (long * 0.165, r * 0.99), (long * 0.166, r * 0.93), (long * 0.33, r * 0.92), (long * 0.331, r), (long * 0.35, r), (long * 0.351, r * 0.6)], METAL, (150, 158, 156), 40, False)
+        mesh.lathe(start, way, [(0, r * 0.9), (long * 0.17, r * 0.88)], METAL, (112, 118, 122), 40, False, True)
+        mesh.lathe(start, way, [(long * 0.17, r * 0.935), (long * 0.32, r * 0.935)], METAL, (92, 104, 84), 40, False)
+        inlet, behind = r * 0.88, 0.35
+        for k in range(36):
+            t = 2 * math.pi * k / 36
+            mesh.lathe(around_core(0.335, t, 0.965), way, [(0.0, 0.016), (long * 0.03, 0.016), (long * 0.03, 0.002)], METAL, (96, 100, 104), 6)
+    else:
+        mesh.lathe(start, way, [(long * 0.05, r * 0.82), (long * 0.015, r * 0.835), (0, r * 0.865), (long * 0.012, r * 0.905), (long * 0.05, r * 0.95), (long * 0.1, r * 0.98)], METAL, (222, 226, 230), 44, False)
+        mesh.lathe(start, way, [(long * 0.1, r * 0.98), (long * 0.2, r), (long * 0.36, r * 0.995)], METAL, PAINTED, 44, False)
+        mesh.lathe(start, way, [(long * 0.363, r * 0.994), (long * 0.5, r * 0.97), (long * 0.62, r * 0.9)], METAL, PAINTED, 44, False)
+        for share, wide in ((0.1, 0.004), (0.36, 0.006)):
+            mesh.lathe(start, way, [(long * (share - wide), r * 1.001), (long * (share + wide), r * 1.001)], METAL, (70, 76, 80), 44, False)
+        mesh.lathe(start, way, [(long * 0.62, r * 0.9), (long * 0.621, r * 0.86), (long * 0.5, r * 0.84)], METAL, (120, 126, 130), 44)
+        mesh.lathe(start, way, [(long * 0.05, r * 0.82), (long * 0.14, r * 0.85)], METAL, (112, 118, 122), 44, False, True)
+        # Hinge line of both halves, latches below and a warning in red around the inlet
+        for t in (-math.pi / 2, math.pi / 2):
+            p = [around_core(share, t, far + 0.004) for share, far in ((0.12, 0.985), (0.2, 1.0), (0.36, 0.995), (0.5, 0.97), (0.61, 0.905))]
+            for m, n in zip(p, p[1:]):
+                mesh.beam(m, n, 0.012, 0.012, METAL, (70, 76, 80))
+        mesh.lathe(start, way, [(long * 0.215, r * 1.002), (long * 0.228, r * 1.002)], METAL, (186, 44, 38), 44, False)
+        inlet, behind = r * 0.83, 0.62
+    # Fan: every blade is twisted and swept, dark carbon with an edge of titanium
+    mesh.lathe(start + way * long * 0.17, way, [(0, 0.02), (0.002, inlet)], METAL, (18, 20, 22), 40)
+    count, steps = 20, 6
     for i in range(count):
-        t = 2 * math.pi * i / count
-        out, turn = side * math.cos(t) + up * math.sin(t), -side * math.sin(t) + up * math.cos(t)
-        root, tip = start + way * long * 0.065 + out * r * 0.18, start + way * long * 0.06 + out * r * 0.76
-        wide = 2 * math.pi * r / count
-        points = [root - turn * wide * 0.12, root + turn * wide * 0.12 + way * 0.05, tip + turn * wide * 0.42 + way * 0.06, tip - turn * wide * 0.42 - way * 0.01]
-        normal = unit(np.cross(points[1] - points[0], points[3] - points[0]))
-        normal = -normal if normal @ way > 0 else normal
-        mesh.add(METAL, points, [normal] * 4, [[0, 1, 2], [0, 2, 3]], shade((104, 110, 116), random.uniform(0.85, 1.1)))
-    for k, (share, tint) in enumerate(((0.7, (172, 74, 58)), (0.75, GALVANIZED), (0.8, (206, 176, 84)))):
-        ring = [start + way * long * (share + 0.012 * math.sin(3 * t + k)) + (side * math.cos(t) + up * math.sin(t)) * r * 0.62 for t in np.linspace(0.2, 5.6, 16)]
-        mesh.tube(ring, 0.022, METAL, tint, sides=6, bend=0.03)
+        grid, normals = [], []
+        for j in range(steps):
+            f = j / (steps - 1)
+            far, twist = 0.24 + (inlet / r - 0.25) * f, 0.35 + 0.85 * f
+            half = r * (0.075 + 0.085 * math.sin(math.pi * min(1, f * 0.8 + 0.12)))
+            t = 2 * math.pi * i / count + 0.10 * math.sin(math.pi * f) - 0.12 * f * f
+            out, turn = side * math.cos(t) + up * math.sin(t), -side * math.sin(t) + up * math.cos(t)
+            along = way * math.cos(twist) + turn * math.sin(twist)
+            middle = start + way * (long * 0.115 - r * 0.05 * math.sin(math.pi * f)) + out * r * far
+            grid.append([middle - along * half, middle - along * half * 0.86, middle, middle + along * half])
+            face = unit(np.cross(along, out))
+            normals.append([(-face if face @ way > 0 else face)] * 4)
+        grid, normals = np.array(grid), np.array(normals)
+        for m, n, tint in ((0, 2, (196, 200, 204)), (1, 4, (58, 62, 68))):
+            size = n - m
+            for way_out in (1, -1):
+                mesh.add(METAL, grid[:, m:n].reshape(-1, 3), way_out * normals[:, m:n].reshape(-1, 3), quads(np.arange(steps * size).reshape(steps, size)), shade(tint, 0.94 + 0.1 * (i % 2)))
+    # Spinner with its white spiral
+    cone = [(long * 0.03, 0.004), (long * 0.045, r * 0.07), (long * 0.08, r * 0.17), (long * 0.12, r * 0.245)]
+    mesh.lathe(start, way, cone, METAL, (40, 43, 46), 26)
+    spiral = []
+    for f in np.linspace(0.25, 0.8, 12):
+        share, far = np.interp(f, (0, 0.33, 0.66, 1), [c[0] / long for c in cone]), np.interp(f, (0, 0.33, 0.66, 1), [c[1] / r for c in cone])
+        spiral.append(around_core(share, 5.2 * f, far + 0.006))
+    mesh.tube(spiral, 0.011, METAL, WHITE, sides=5, bend=0.01)
+    # Core: compressor, burner, turbine, nozzle and its plug
+    hot = (164, 138, 108)
+    for shares, tint in ((((behind - 0.02, 0.62), (behind, 0.5), (behind + 0.05, 0.46)), (170, 174, 172)), (((behind + 0.05, 0.46), (behind + 0.12, 0.4), (0.76, 0.4)), (186, 188, 186)), (((0.76, 0.4), (0.765, 0.45), (0.78, 0.45), (0.785, 0.42), (0.86, 0.47), (0.865, 0.5), (0.88, 0.5), (0.885, 0.46)), hot), (((0.885, 0.46), (0.94, 0.42), (0.965, 0.36), (0.965, 0.34), (0.9, 0.36)), (122, 104, 88)), (((0.9, 0.22), (0.95, 0.19), (1.0, 0.03)), (138, 116, 96))):
+        mesh.lathe(start, way, [(long * p, r * q) for p, q in shares], METAL, tint, 32)
+    for share in np.arange(behind + 0.14, 0.75, 0.045):
+        mesh.lathe(start, way, [(long * share, r * 0.4), (long * share, r * 0.43), (long * (share + 0.008), r * 0.43), (long * (share + 0.008), r * 0.4)], METAL, (142, 146, 146), 32)
+    # Pipes and cables run along the core and around it, the gearbox hangs below
+    tints = ((206, 210, 212), (184, 160, 108), (150, 154, 158), (206, 176, 84), (40, 42, 46), (172, 74, 58))
+    for k in range(20):
+        turn = 2 * math.pi * k / 20 + random.uniform(-0.1, 0.1)
+        a, b = behind + random.uniform(0.02, 0.1), random.uniform(0.7, 0.86)
+        bent = random.uniform(-0.5, 0.5)
+        path = [around_core(a, turn, 0.47), around_core(a + 0.03, turn, 0.52), around_core((a + b) / 2, turn + bent * 0.3, 0.49), around_core((a + b) / 2 + 0.03, turn + bent, 0.5), around_core(b, turn + bent, 0.53), around_core(b + 0.02, turn + bent, 0.45)]
+        mesh.tube(path, random.uniform(0.01, 0.028), METAL, tints[k % 6], sides=7, bend=0.03)
+    for k in range(5):
+        share, first = behind + 0.12 + 0.065 * k, random.uniform(0, 3)
+        mesh.tube([around_core(share + 0.012 * math.sin(3 * t), t, 0.475 + 0.012 * k) for t in np.linspace(first, first + random.uniform(2.6, 5.4), 18)], 0.014 + 0.004 * (k % 3), METAL, tints[(k + 2) % 6], sides=7, bend=0.03)
+    for share, turn, size in ((behind + 0.1, -1.57, (0.16, 0.17, 0.24)), (behind + 0.2, -1.75, (0.12, 0.14, 0.17)), (behind + 0.16, -0.7, (0.1, 0.1, 0.1)), (behind + 0.13, 3.4, (0.13, 0.09, 0.12)), (behind + 0.24, 0.5, (0.11, 0.08, 0.1))):
+        p, half = around_core(share, turn, 0.54), np.array((size[0] * long * 0.4, size[1] * r, size[2] * r) if axis == 0 else (size[2] * r, size[1] * r, size[0] * long * 0.4))
+        mesh.box(p - half, p + half, METAL, (156, 162, 156), 0.015, 0.8)
+        mesh.lathe(p + way * half[axis], way, [(0, r * 0.08), (r * 0.14, r * 0.08), (r * 0.15, 0.01)], METAL, (112, 118, 120), 14)
     # Stand on wheels
     foot = low[1]
     for s in (-0.8, 0.8):
@@ -417,8 +618,8 @@ def engine(low, high, axis=0):
         a[1] = b[1] = foot + 0.2
         mesh.beam(a, b, 0.1, 0.12, METAL, YELLOW)
         for p in (a, b):
-            q = start + way * ((p - start) @ way) + side * s * r * 0.55
-            q[1] = start[1] - r * 0.62
+            q = start + way * ((p - start) @ way) + side * s * r * 0.7
+            q[1] = start[1] - r * (0.71 if p is a else 0.3)
             mesh.beam(p, q, 0.08, 0.08, METAL, YELLOW)
             mesh.lathe(p - (0, 0.1, 0) - side * 0.03, side, [(0, 0.09), (0.06, 0.09)], METAL, (34, 34, 36), 14)
     for share in (0.12, 0.5, 0.9):

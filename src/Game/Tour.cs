@@ -93,7 +93,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
         ],
         ["skigebiet"] =
         [
-            ("overview", new(-22, 36, 52), new(0, 0, -6)),
+            ("overview", new(-20, 24, 50), new(2, 5, -6)),
             ("valley", new(-9, 1.65f, 30), new(8, 4, 8)),
             ("piste", new(-34, 6.45f, -24), new(-33, 1, 10)),
             ("fire", new(-16.4f, 3.65f, -0.6f), new(-24, 2.8f, -5.4f)),

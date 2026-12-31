@@ -11,7 +11,7 @@ import numpy as np
 
 import map_kit as kit
 import scars
-from flugzeughalle_parts import (FILM, JIG, PLATFORM, STEEL_WHITE, bay_lamp, cabin_floor, cart_of_tools, crane, end_wall, engine, guard, hangar_door, hull, jig, nose, outer_wall, partition, pane,
+from flugzeughalle_parts import (closed_door, leg, stencil, wheel, FILM, JIG, PLATFORM, STEEL_WHITE, bay_lamp, cabin_floor, cart_of_tools, crane, end_wall, engine, guard, hangar_door, hull, jig, nose, outer_wall, partition, pane,
                                  platform, roof, stair_side, tail, wing, workbench)
 import map_edges as edges
 from freight_yard_parts import load, shelf, tube_lamp
@@ -124,8 +124,14 @@ def aircraft():
     # Doors reach down to the floor. The other openings wait for their sheets.
     openings = [(-1, -13.6, -12, UP, UP + 2.1), (-1, -1.6, 0.4, UP, UP + 2.1), (-1, 5.4, 6.6, UP + 1, UP + 1.7), (-1, -7.6, -6.4, UP + 1, UP + 1.7),
                 (1, 3, 5, UP, UP + 2.1), (1, 12, 13.6, UP, UP + 2.1), (1, -4.6, -3.4, UP + 1, UP + 1.7), (1, -10.6, -9.4, UP + 1, UP + 1.7)]
-    hull(x0, x1, openings)
+    # Emergency exits above the wings and doors that are in their place already
+    doors = ((-1, 2.2, 2.9, 3.35, 4.55), (1, 6.0, 6.7, 3.35, 4.55), (1, -1.9, -1.2, 3.35, 4.55), (-1, 9.2, 10.3, 2.95, 4.95), (1, -8.4, -7.3, 2.95, 4.95))
+    hull(x0, x1, openings, doors=doors)
     cabin_floor(x0, x1)
+    for side, a, b, c, d in doors:
+        closed_door(a, b, c, d, side)
+    for side, x in ((-1, 14.4), (1, 9.4), (1, -13.6), (-1, -9.0)):
+        stencil("4862", x, 3.0, 0.42, side)
     plan.hidden((x0, UP - 0.4, -2.2), (x1, UP, 2.2), "round")
     for side, z0, z1 in ((-1, -2.32, -1.9), (1, 1.9, 2.32)):
         holes = [(a, b, c, d) for s, a, b, c, d in openings if s == side]
@@ -141,11 +147,16 @@ def aircraft():
         plan.hidden((x - 0.15, UP - 0.4, -2.2), (x + 0.15, UP + 2.6, 2.2), "round")
         end_wall(x + way * 0.1, way)
     plan.hidden((-15.3, UP + 2.6, -2.2), (15.3, UP + 2.9, 2.2), "canopy")
+    # Lockers above the seats
+    for side in (-1, 1):
+        plan.hidden((3.6, 5.05, side * 0.95), (9.2, 5.4, side * 1.9), "round")
     nose(plan, 15.3, 19.9)
     tail(plan, -20.1, -15.3)
     # In the cabin: a galley that waits for its place, and seats still in their foil
     load(plan, -9, -1.8, -8, -0.3, UP, 1.1, "wood")
     galley(8.6, 0.3, 9.6, 1.8)
+    for x in (4.5, 5.4, 7.5, 8.4):
+        seats(x, -1.86, -0.38)
     # Stands below the body
     for low, high in (((-11.6, -1.4), (-9.4, 1.4)), ((9.6, -1.4), (11.8, 1.4)), ((-5.4, -1.2), (-3.6, 1.2)), ((5, -1.2), (6.8, 1.2))):
         jig(plan, low[0], low[1], high[0], high[1], 2.4)
@@ -164,27 +175,49 @@ def galley(x0, z0, x1, z1):
             face.box(a + 0.15, UP + 0.86, a + 0.34, UP + 0.9, 0.014, 0.035, METAL, (172, 74, 58), 0.004)
 
 
+def seats(x, z0, z1, wide=3):
+    """Row of seats for passengers, facing the nose: bent cushions on two legs, arm rests, belts and folded tables behind."""
+    plan.hidden((x - 0.12, UP, z0), (x + 0.5, UP + 0.5, z1), "bench")
+    plan.hidden((x - 0.3, UP, z0), (x - 0.04, UP + 1.16, z1), "bench")
+    cloth, hard = (58, 84, 128), (176, 180, 184)
+    place = (z1 - z0) / wide
+    for i in range(wide):
+        a, b = z0 + place * i + 0.035, z0 + place * (i + 1) - 0.035
+        mesh.box((x - 0.06, UP + 0.33, a), (x + 0.46, UP + 0.47, b), "cloth", cloth, 0.04, 0.3)
+        mesh.beam((x - 0.08, UP + 0.42, (a + b) / 2), (x - 0.18, UP + 0.92, (a + b) / 2), b - a, 0.11, "cloth", cloth)
+        mesh.box((x - 0.255, UP + 0.88, a + 0.02), (x - 0.13, UP + 1.15, b - 0.02), "cloth", (214, 216, 218), 0.035)
+        mesh.box((x - 0.215, UP + 0.62, a + 0.05), (x - 0.19, UP + 0.86, b - 0.05), METAL, hard, 0.006)
+        mesh.box((x - 0.2, UP + 0.46, a + 0.04), (x - 0.165, UP + 0.6, b - 0.04), "cloth", (40, 46, 58), 0.01)
+        for z in (a + 0.09, b - 0.09):
+            mesh.beam((x + 0.0, UP + 0.482, z), (x + 0.26, UP + 0.482, (a + b) / 2), 0.045, 0.008, "cloth", (150, 154, 160))
+        mesh.box((x + 0.22, UP + 0.478, (a + b) / 2 - 0.035), (x + 0.3, UP + 0.495, (a + b) / 2 + 0.035), METAL, (206, 210, 214), 0.004)
+    for i in range(wide + 1):
+        z = min(max(z0 + place * i, z0 + 0.025), z1 - 0.025)
+        mesh.box((x - 0.12, UP + 0.6, z - 0.025), (x + 0.3, UP + 0.65, z + 0.025), METAL, (52, 56, 62), 0.012)
+        mesh.box((x - 0.08, UP + 0.32, z - 0.012), (x - 0.02, UP + 0.61, z + 0.012), METAL, hard, 0)
+    for z in (z0 + place * 0.6, z1 - place * 0.6):
+        for p in (x - 0.04, x + 0.36):
+            mesh.beam((p, UP, z), (p + (0.05 if p > x else -0.03), UP + 0.33, z), 0.03, 0.04, METAL, hard)
+        mesh.box((x - 0.14, UP + 0.008, z - 0.025), (x + 0.44, UP + 0.03, z + 0.025), METAL, hard, 0)
+
+
 def undercarriage(x0, z0, x1, z1):
-    """Main landing gear on its frame: four large wheels between two beams, with a box of steel behind them."""
-    low, top = plan.hidden((x0, 0, z0), (x1, 2.4, z1), "round")
-    mesh.box((x0 + 0.5, 0.5, z0 + 0.5), (x1 - 0.5, 2.3, z1 - 0.5), METAL, (176, 184, 160), 0.02, 0.9)
-    for x in (x0 + 0.72, x1 - 0.72):
-        for z, s in ((z0 + 0.02, 1), (z1 - 0.02, -1)):
-            mesh.lathe((x, 0.7, z), (0, 0, s), [(0.03, 0.42), (0.0, 0.5), (0.0, 0.62), (0.06, 0.69), (0.38, 0.69), (0.44, 0.62), (0.44, 0.4)], METAL, (34, 34, 36), 34)
-            mesh.lathe((x, 0.7, z), (0, 0, s), [(0.07, 0.01), (0.07, 0.3), (0.03, 0.4), (0.03, 0.43)], METAL, (212, 214, 212), 26)
-            for k in range(8):
-                t = 2 * math.pi * k / 8
-                mesh.lathe((x + math.cos(t) * 0.2, 0.7 + math.sin(t) * 0.2, z + s * 0.075), (0, 0, -s), [(0, 0.028), (0.02, 0.028)], METAL, (120, 124, 128), 6)
+    """Both legs of the main landing gear on the frame they are delivered in, with the box for their hydraulics in the middle."""
+    plan.hidden((x0, 0, z0), (x1, 2.4, z1), "round")
+    mesh.box((x0 + 0.5, 0.5, z0 + 0.75), (x1 - 0.5, 2.3, z1 - 0.75), METAL, (150, 160, 158), 0.02, 0.9)
+    x = (x0 + x1) / 2
+    for z, s in ((z0, 1), (z1, -1)):
+        for w in (-0.95, 0.95):
+            leg(x + w, z + s * 0.52, 0.7, 2.3, 0.13, 1.0 if w > 0 else -1.0)
+            mesh.rod((x + w, 0.7, z + s * 0.2), (x + w, 0.7, z + s * 0.9), 0.09, METAL, (200, 204, 206), 14)
+            wheel(x + w, 0.7, z + s * 0.22, -s, 0.69, 0.4)
     for z in (z0 + 0.06, z1 - 0.2):
-        mesh.box((x0, 1.5, z), (x1, 1.68, z + 0.14), METAL, JIG, 0.01, 0.9)
-        mesh.box((x0, 2.22, z), (x1, 2.4, z + 0.14), METAL, JIG, 0.01, 0.9)
-        for x in (x0, (x0 + x1) / 2 - 0.08, x1 - 0.16):
-            mesh.box((x, 0, z), (x + 0.16, 2.4, z + 0.14), METAL, JIG, 0.01, 0.9)
+        mesh.box((x0, 2.24, z), (x1, 2.4, z + 0.14), METAL, JIG, 0.01, 0.9)
+        for x in (x0, x1 - 0.14):
+            mesh.box((x, 0, z), (x + 0.14, 2.4, z + 0.14), METAL, JIG, 0.01, 0.9)
     for x in (x0, x1 - 0.14):
-        mesh.box((x, 2.22, z0 + 0.2), (x + 0.14, 2.4, z1 - 0.2), METAL, JIG, 0.01, 0.9)
+        mesh.box((x, 2.24, z0 + 0.2), (x + 0.14, 2.4, z1 - 0.2), METAL, JIG, 0.01, 0.9)
         mesh.box((x + 0.03, 0.3, z0 + 0.2), (x + 0.11, 2.22, z1 - 0.2), METAL, (150, 156, 158), 0, 0.9)
-    mesh.rod((x0 + 0.72, 0.7, z0 + 0.3), (x0 + 0.72, 0.7, z1 - 0.3), 0.1, METAL, (200, 204, 206), 14)
-    mesh.rod((x1 - 0.72, 0.7, z0 + 0.3), (x1 - 0.72, 0.7, z1 - 0.3), 0.1, METAL, (200, 204, 206), 14)
 
 
 def wing_north():
@@ -205,7 +238,7 @@ def wing_north():
         prop(x + 0.25, -12.55)
     low, high = (-6, 0, -9.4), (-2.8, 2.28, -7.4)
     plan.hidden(low, high, "round")
-    engine(low, high)
+    engine(low, high, bare=True)
     pylon(-5.2, -3.4, -8.4)
     workbench(plan, 2, -9, 4.4, -8)
 
@@ -238,9 +271,9 @@ def wing_south():
 def workshop():
     """Target B between engines and benches."""
     workbench(plan, 6.6, 9.4, 9.4, 10.4)
-    low, high = (-3.4, 0, 14.4), (-1, 2.4, 17)
+    low, high = (-3.6, 0, 13.9), (-0.8, 2.9, 17.3)
     plan.hidden(low, high, "round")
-    engine((-3.3, 0, 14.4), (-1.1, 2.4, 17), 2)
+    engine(low, high, 2)
     load(plan, 9.6, 12.4, 10.8, 14.8, 0, 1.1, "steel")
     workbench(plan, 2, 19.4, 5, 20.4)
     shelf(plan, 12.6, 19.6, 15, 21.4)
@@ -278,9 +311,8 @@ def cover():
     load(plan, -18.6, 3, -17.6, 5.4, 0, 1.1, "steel")
     jig(plan, 15.4, -13, 17.4, -10.4)
     jig(plan, -14.4, -8.2, -12, -5.8)
-    load(plan, 15.4, 2.5, 17.4, 5.4, 0, 2.4, "wood")
-    load(plan, 15.4, 0.8, 17.4, 2.5, 0, 2.2, "wood")
-    cart_of_tools(plan, 17, -2.4, 18, 0)
+    load(plan, 15.4, 2.6, 17.4, 5.4, 0, 2.4, "wood")
+    cart_of_tools(plan, 17.8, -3.4, 18.8, -1)
     load(plan, -7.8, 4, -6.8, 6, 0, 1.1, "cartons")
 
 

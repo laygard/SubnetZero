@@ -49,7 +49,7 @@ def height(x, z, r):
     hills = 0.30 * north + 0.0009 * north ** 1.7 + side * 0.32 * (1 - 0.45 * np.clip(south / 160, 0, 1))
     hills = 190 * np.tanh(hills / 190)
     far = np.clip((r - 170) / 330, 0, 1)
-    peaks = far ** 1.3 * 235 * ridges(x, z) * np.interp(z, (-200, 100, 330, 420), (1.0, 0.75, 0.45, 0.75))
+    peaks = far ** 1.3 * 285 * ridges(x, z) * np.interp(z, (-200, 100, 330, 420), (1.0, 0.75, 0.45, 0.75))
     rough = near * (2.4 * fractal(x, z, 34, 82, 4) * np.clip(away / 60, 0.12, 1) + 0.3 * fractal(x, z, 6, 83, 2))
     return base - 0.06 + hills + peaks - 0.05 * south * (south < 200) - 10 * (south >= 200) + rough
 
@@ -75,7 +75,7 @@ def mountains():
         stone = mix((78, 76, 80), (142, 136, 134), np.clip(0.5 + 1.1 * fractal(x, z, 40, 95, 5, 0.75), 0, 1))
         return mix(base, stone, 0.92 * bare)
 
-    landscape((WIDE - 0.5, DEEP - 0.5), 760, height, color, 260, 96, 1.6)
+    landscape((WIDE - 0.5, DEEP - 0.5), 760, height, color, 320, 96, 1.6, 1.7)
     rng = np.random.default_rng(86)
     level, places = land(), []
     for _ in range(9000):
@@ -112,7 +112,7 @@ def near_forest():
         if away > 2.5 and forested(x, z) > 0.25 and all(math.hypot(x - a, z - b) > 2.2 for a, b in stood):
             size = rng.uniform(0.5, 1.9)
             stood.append((x, z))
-            rock(x, float(level(x, z)) - size * 0.3, z, (size, size * rng.uniform(0.9, 1.5), size * rng.uniform(0.7, 1.1)), rng.uniform(0, 6))
+            rock(x, float(level(x, z)) - size * 0.55, z, (size, size * rng.uniform(0.9, 1.5), size * rng.uniform(0.7, 1.1)), rng.uniform(0, 6))
     for x, z in ((-30, 37.5), (12.6, 37), (35, 38), (-6, 39)):
         bare_tree(x, z, float(level(x, z)), 7.5)
 

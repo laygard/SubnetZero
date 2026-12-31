@@ -400,7 +400,10 @@ def write(path, pieces):
     basins = [[(c - s / 2, c + s / 2) for c, s in zip(pool["center"], pool["size"])] for pool in old.get("pools", [])]
     wet = [thing for thing in old.get("decor", []) if any(all(low < value < high for value, (low, high) in zip(thing["position"], basin)) for basin in basins)]
     text = re.sub(r',\n  "decor": \[.*?\n  \]', "", text, flags=re.DOTALL)
-    lines = ",\n".join(f'    {{"type": "base:{kind}", "position": {json.dumps(list(position))}, "yaw": {turn}{"".join(f', "paint": "{paint}"' for paint in more)}}}' for kind, position, turn, *more in pieces + [(thing["type"].removeprefix("base:"), thing["position"], thing["yaw"]) for thing in wet])
+    pieces = pieces + [(thing["type"].removeprefix("base:"), thing["position"], thing["yaw"]) for thing in wet]
+    # furnish.py hands over what already lies in the water, too.
+    pieces = list({(piece[0], *map(float, piece[1])): piece for piece in pieces}.values())
+    lines = ",\n".join(f'    {{"type": "base:{kind}", "position": {json.dumps(list(position))}, "yaw": {turn}{"".join(f', "paint": "{paint}"' for paint in more)}}}' for kind, position, turn, *more in pieces)
     text = text.rstrip().removesuffix("}").rstrip() + ',\n  "decor": [\n' + lines + "\n  ]\n}\n"
     json.loads(text)
     with open(path, "w", encoding="utf-8", newline="\n") as file:
