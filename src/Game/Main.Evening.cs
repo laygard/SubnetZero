@@ -8,6 +8,9 @@ public sealed partial class Main
 {
     private const string EveningFile = "user://evening.json";
 
+    /// <summary>Not in tests: what they play or invent must never get into the numbers of real people.</summary>
+    private bool m_KeepsEvening = true;
+
     /// <summary>What the page shows. Asked once and not for every picture.</summary>
     private EveningSummary? m_Evening;
     private bool m_EveningAfterMatch;
