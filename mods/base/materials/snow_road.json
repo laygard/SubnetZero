@@ -1,0 +1,10 @@
+{
+  "id": "base:snow_road",
+  "surface": "concrete",
+  "steps": "gravel",
+  "albedo": "assets/textures/snow_road_albedo.ktx2",
+  "normal": "assets/textures/snow_road_normal.ktx2",
+  "orm": "assets/textures/snow_road_orm.ktx2",
+  "scatter": true,
+  "meters": 2.0
+}

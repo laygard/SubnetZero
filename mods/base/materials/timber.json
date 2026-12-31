@@ -1,0 +1,8 @@
+{
+  "id": "base:timber",
+  "surface": "wood",
+  "albedo": "assets/textures/planks_photo_albedo.ktx2",
+  "normal": "assets/textures/planks_photo_normal.ktx2",
+  "orm": "assets/textures/planks_photo_orm.ktx2",
+  "meters": 1.87
+}

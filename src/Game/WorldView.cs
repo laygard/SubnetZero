@@ -219,6 +219,35 @@ public sealed partial class WorldView : Node3D
 
         AddSoftLights(map, model.Lamps);
         SetLampShadows(m_Graphics[GraphicsParts.Shadows]);
+        foreach (MapFire fire in map.Light.Fires)
+        {
+            FirePatch flames = FirePatch.OfMap(fire.Radius, assets.Sound("base:assets/sounds/fire.wav"));
+            flames.Position = new Vector3(fire.Position[0], fire.Position[1], fire.Position[2]);
+            m_Map.AddChild(flames);
+        }
+
+        foreach (MapSound sound in map.Light.Sounds)
+        {
+            if (assets.Sound(sound.File) is not AudioStream recording)
+            {
+                continue;
+            }
+
+            if (recording is AudioStreamOggVorbis endless)
+            {
+                endless.Loop = true;
+            }
+
+            m_Map.AddChild(new AudioStreamPlayer3D
+            {
+                Stream = recording,
+                Position = new Vector3(sound.Position[0], sound.Position[1], sound.Position[2]),
+                MaxDistance = sound.Range,
+                UnitSize = sound.Range / 5,
+                VolumeDb = Mathf.LinearToDb(Mathf.Max(sound.Volume, 0.001f)),
+                Autoplay = true,
+            });
+        }
 
         yield return LoadStep.Next;
         List<(int Box, MeshInstance3D Node)> crates = [];
@@ -501,7 +530,7 @@ public sealed partial class WorldView : Node3D
         SetSunSoftness();
         Color haze = Read(light.HazeColor);
         Texture2D? photo = light.Sky is null ? null : m_Assets!.Picture(light.Sky);
-        m_Environment.Sky = photo is null ? CloudySky.Create(Read(light.ZenithColor), Read(light.HorizonColor), light.Clouds, gloom: m_Weather switch { Weather.Rain => 0.58f, Weather.Storm => 0.2f, _ => 1 }) : PhotoSky.Create(photo, light.SunYaw, light.SunHeight, haze, light.SkyLight);
+        m_Environment.Sky = photo is null ? CloudySky.Create(Read(light.ZenithColor), Read(light.HorizonColor), light.Clouds, gloom: Snow > 0 && m_Weather != Weather.Dry ? (m_Weather == Weather.Storm ? 0.8f : 1) : m_Weather switch { Weather.Rain => 0.58f, Weather.Storm => 0.2f, _ => 1 }) : PhotoSky.Create(photo, light.SunYaw, light.SunHeight, haze, light.SkyLight);
         m_Environment.AmbientLightColor = new Color(0.72f, 0.7f, 0.66f).Lerp(Read(light.HorizonColor), m_Weather != Weather.Dry ? 0.6f : 0.25f);
         m_Environment.AmbientLightEnergy = light.Ambient;
         m_Environment.FogLightColor = haze;

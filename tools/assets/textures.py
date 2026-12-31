@@ -112,6 +112,21 @@ def floor(folder):
     save(folder, "floor", base, height, 0.86 - 0.22 * stains + 0.05 * grain, depth=0.009)
 
 
+def epoxy(folder):
+    """The painted floor of a hall: smooth, light grey, with tracks of tyres and scratches."""
+    soft, fine, orange = noise(311, 1.9), noise(312, 0.5, 30), noise(313, 0.3, 90, 260)
+    dull = smoothstep(0.0, 0.8, noise(314, 1.4, 2, 120))
+    tracks = smoothstep(0.35, 0.95, noise(315, 1.2, 2, 200, (9, 0.7), 0.4)) + smoothstep(0.4, 0.95, noise(316, 1.2, 2, 200, (0.7, 9), 0.3))
+    scratch = smoothstep(0.62, 0.85, noise(317, 0.4, 20, 400, (0.4, 14), 0.9)) + smoothstep(0.62, 0.85, noise(318, 0.4, 20, 400, (0.4, 14), 2.3))
+    chips = smoothstep(0.78, 0.84, noise(319, 0.9, 12, 300)) * smoothstep(0.1, 0.5, noise(320, 1.6))
+    base = mix(color((168, 171, 170)), color((152, 155, 154)), (0.5 + 0.5 * soft)[..., None]) * (1 + 0.025 * fine)[..., None]
+    base = mix(base, color((112, 111, 107)), np.clip(0.18 * dull + 0.3 * tracks, 0, 0.6)[..., None])
+    base = mix(base, color((190, 191, 188)), np.clip(0.3 * scratch, 0, 0.4)[..., None])
+    base = mix(base, color((118, 114, 106)), chips[..., None])
+    height = 0.7 + 0.05 * soft + 0.03 * orange - 0.08 * np.clip(scratch, 0, 1) - 0.4 * chips
+    save(folder, "epoxy", base, height, np.clip(0.3 + 0.16 * dull + 0.14 * tracks + 0.16 * scratch + 0.4 * chips, 0.26, 0.9), depth=0.002, meters=4.0)
+
+
 def brick(folder):
     x, y = grid()
     columns, rows = 8, 26
@@ -581,6 +596,7 @@ if __name__ == "__main__":
     os.makedirs(target, exist_ok=True)
     concrete(target)
     floor(target)
+    epoxy(target)
     brick(target)
     plaster(target)
     wood(target)

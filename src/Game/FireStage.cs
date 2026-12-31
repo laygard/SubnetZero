@@ -62,15 +62,10 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
         {
         }
 
-        // With "--decor" the furniture and everything else that can break stands there too.
-        if (Array.IndexOf(OS.GetCmdlineUserArgs(), "--decor") >= 0)
-        {
-            var decor = new DecorView();
-            m_View.AddChild(decor);
-            foreach (LoadStep _ in decor.Build(new DecorField(map, content.Decor), m_Assets, null))
-            {
-            }
-        }
+        // What stands around, as it does at the start of a match
+        var things = new DecorView();
+        m_View.AddChild(things);
+        things.ShowField(new DecorField(map, content.Decor), m_Assets);
 
         float[] numbers = Numbers(string.Join(',', place.Skip(1)));
         m_Camera.Position = new Vector3(numbers[0], numbers[1], numbers[2]);

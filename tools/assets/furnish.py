@@ -38,8 +38,14 @@ def furnish(folder, name, kinds):
     with open(path, encoding="utf-8") as file:
         data = json.load(file)
     areas = [room.area for room in ROOMS[name]]
-    details = [thing for thing in data.get("details", []) if not any(inside(area, thing["position"]) for area in areas)]
-    old = [thing for thing in data["decor"] if not any(inside(area, thing["position"]) for area in areas)]
+    # Some things of an earlier run hang above their room, or settle.py has lowered them to just below its floor.
+    ours = [(model, position) for room in ROOMS[name] for model, _, position, _, _ in room.fixed] + [(kind, position) for room in ROOMS[name] for kind, position, _ in room.loose]
+
+    def is_ours(what, position):
+        return any(inside(area, position) for area in areas) or any(what == kind and all(abs(a - b) < reach for a, b, reach in zip(position, there, (0.02, 0.15, 0.02))) for kind, there in ours)
+
+    details = [thing for thing in data.get("details", []) if not is_ours(thing["model"], thing["position"])]
+    old = [thing for thing in data["decor"] if not is_ours(thing["type"].removeprefix("base:"), thing["position"])]
     placer = Placer(data, kinds, name)
     placer.pieces = [(thing["type"].removeprefix("base:"), tuple(thing["position"]), thing.get("yaw", 0)) for thing in old]
     wrong = []

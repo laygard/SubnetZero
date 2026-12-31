@@ -12,6 +12,9 @@ public sealed partial class RainSounds : Node
     private const string Heavy = "base:assets/sounds/rain_heavy.ogg";
     private const string Roof = "base:assets/sounds/rain_roof.ogg";
 
+    private const string Wind = "base:assets/sounds/wind_winter.ogg";
+    private const string Blizzard = "base:assets/sounds/wind_blizzard.ogg";
+
     /// <summary>Quiet enough that steps behind a corner are still heard.</summary>
     private const float RainDecibel = -14;
     private const float ThunderDecibel = -5;
@@ -30,9 +33,10 @@ public sealed partial class RainSounds : Node
     private float m_OpenLevel;
     private float m_RoofLevel;
     private Weather m_Weather;
+    private bool m_Snows;
     private long m_Heard = long.MinValue;
 
-    public static IEnumerable<string> Files => [Open, Heavy, Roof, .. m_Near, .. m_Far];
+    public static IEnumerable<string> Files => [Open, Heavy, Roof, Wind, Blizzard, .. m_Near, .. m_Far];
 
     public override void _Ready()
     {
@@ -41,15 +45,18 @@ public sealed partial class RainSounds : Node
         AddChild(m_Thunder);
     }
 
+    /// <param name="snow">See <see cref="MapLight.Snow"/>. Snow makes no sound, but the wind that brings it does.</param>
     /// <param name="ear">Where the picture is seen from.</param>
     /// <param name="second">See <see cref="Net.GameClient.WorldSeconds"/>.</param>
     /// <param name="volume">0 to 1, chosen by the player.</param>
-    public void Update(ModAssets assets, RainCover? cover, Weather weather, Vector3 ear, double second, float volume, float delta)
+    public void Update(ModAssets assets, RainCover? cover, Weather weather, float snow, Vector3 ear, double second, float volume, float delta)
     {
-        if (weather == Weather.Dry || cover is null)
+        bool snows = snow > 0;
+        if ((weather == Weather.Dry && !snows) || cover is null)
         {
-            if (m_Weather != Weather.Dry)
+            if (m_Weather != Weather.Dry || m_Snows)
             {
+                m_Snows = false;
                 m_Weather = Weather.Dry;
                 (m_OpenLevel, m_RoofLevel) = (0, 0);
                 foreach (AudioStreamPlayer player in (AudioStreamPlayer[])[m_OpenRain, m_RoofRain, m_Thunder])
@@ -61,11 +68,11 @@ public sealed partial class RainSounds : Node
             return;
         }
 
-        if (m_Weather != weather)
+        if (m_Weather != weather || m_Snows != snows)
         {
-            m_Weather = weather;
-            Start(m_OpenRain, assets.Sound(weather == Weather.Storm ? Heavy : Open));
-            Start(m_RoofRain, assets.Sound(Roof));
+            (m_Weather, m_Snows) = (weather, snows);
+            Start(m_OpenRain, assets.Sound(snows ? weather == Weather.Storm ? Blizzard : Wind : weather == Weather.Storm ? Heavy : Open));
+            Start(m_RoofRain, snows ? null : assets.Sound(Roof));
         }
 
         System.Numerics.Vector3 place = WorldView.ToCore(ear);
@@ -76,9 +83,9 @@ public sealed partial class RainSounds : Node
         float step = delta / FadeSeconds;
         m_OpenLevel = Mathf.MoveToward(m_OpenLevel, Mathf.Lerp(LeastInside, 1, open), step);
         m_RoofLevel = Mathf.MoveToward(m_RoofLevel, roof * (weather == Weather.Storm ? 1 : 0.7f), step);
-        SetLevel(m_OpenRain, m_OpenLevel * volume, RainDecibel);
+        SetLevel(m_OpenRain, m_OpenLevel * volume * (snows && weather == Weather.Dry ? 0.5f : 1), RainDecibel);
         SetLevel(m_RoofRain, m_RoofLevel * volume, RainDecibel);
-        if (weather == Weather.Storm)
+        if (weather == Weather.Storm && !snows)
         {
             PlayThunder(assets, second, volume * Mathf.Lerp(0.6f, 1, open));
         }
