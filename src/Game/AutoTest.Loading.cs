@@ -24,6 +24,17 @@ public sealed partial class AutoTest
     /// <summary>Never the first map again, that would not be a change and the test would wait for it without end.</summary>
     private string LoadingNextMap => Argument("--next-map") ?? (LoadingMap == "base:freibad" ? "base:wadi" : "base:freibad");
 
+    /// <summary>What the rays did not know of a map.</summary>
+    private string? m_RaysMiss;
+
+    private void CheckRays(string when)
+    {
+        if (m_Main.Session!.MissingForRays() is string missing)
+        {
+            m_RaysMiss ??= $"{when}: the rays miss {missing}";
+        }
+    }
+
     private void DriveLoading()
     {
         ulong now = Time.GetTicksUsec();
@@ -64,13 +75,15 @@ public sealed partial class AutoTest
                 BeginLoadingStep();
                 m_Main.StartHosting();
                 break;
-            case 1 when playing && HasBeenPlaying(now):
+            case 1 when playing && HasBeenPlaying(now) && !m_Main.Session!.WaitsForRays:
                 ReportGaps("start");
+                CheckRays("start");
                 m_Main.Session!.Host!.Ask(server => server.StartMap(LoadingNextMap));
                 BeginLoadingStep();
                 break;
-            case 2 when playing && HasBeenPlaying(now):
+            case 2 when playing && HasBeenPlaying(now) && !m_Main.Session!.WaitsForRays:
                 ReportGaps("change of the map");
+                CheckRays("change of the map");
                 m_LoadingStep++;
                 m_Main.Session!.Host!.Ask(server => server.StartMap(LoadingMap));
                 break;
@@ -140,7 +153,8 @@ public sealed partial class AutoTest
                 }
 
                 IReadOnlyList<string> missed = ShaderPrograms.Missed;
-                Finish(missed.Count == 0, missed.Count == 0 ? "start and change of the map measured, cancelled at every stage" : $"{missed.Count} shaders or materials are missing in {nameof(ShaderPrograms)}, see above");
+                bool complete = missed.Count == 0 && m_RaysMiss is null;
+                Finish(complete, m_RaysMiss is not null ? m_RaysMiss : complete ? "start and change of the map measured, cancelled at every stage" : $"{missed.Count} shaders or materials are missing in {nameof(ShaderPrograms)}, see above");
                 m_LoadingStep++;
                 break;
         }

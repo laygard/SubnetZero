@@ -152,7 +152,8 @@ public sealed partial class AutoTest : Node
         {
             if (m_Tour.Update(delta, Screenshot))
             {
-                Finish(true, "all pictures taken");
+                string? missing = m_Main.Session?.MissingForRays();
+                Finish(missing is null, missing is null ? "all pictures taken" : $"the rays miss {missing}");
             }
 
             return;

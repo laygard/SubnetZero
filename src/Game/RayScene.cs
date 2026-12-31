@@ -111,6 +111,17 @@ public sealed class RayScene
     /// <summary>Remembers the surfaces of a shape that was made just now, three corners for each triangle.</summary>
     public static void Keep(ArrayMesh made, List<(Vector3[] Places, Color[] Tints)> surfaces) => m_Made.AddOrUpdate(made, surfaces);
 
+    /// <summary>How much of the world never moves: walls, floors and ceilings.</summary>
+    public int StillTriangles { get; private set; }
+
+    /// <summary>How many things are in it that can move or disappear, for tests.</summary>
+    public int Pieces => m_Pieces.Count;
+
+    /// <summary>Whether something should be here and nobody has ever told about it.</summary>
+    public bool Misses(MeshInstance3D node) =>
+        node.Mesh is Mesh mesh && (node.Layers & (WorldView.WorldLayer | WorldView.MovingLayer)) != 0 && node.CastShadow != GeometryInstance3D.ShadowCastingSetting.ShadowsOnly
+        && !m_KnownNodes.Contains(node.GetInstanceId()) && Enumerable.Range(0, mesh.GetSurfaceCount()).Any(i => IsSolid(node.GetActiveMaterial(i)) || IsWaterLike(node.GetActiveMaterial(i)));
+
     /// <summary>Remembers where the surfaces of a shape can be read without asking the graphics card.</summary>
     public static void Keep(Mesh mesh, Func<int, Godot.Collections.Array> surfaces) => m_Sources.AddOrUpdate(mesh, surfaces);
 
@@ -454,6 +465,10 @@ public sealed class RayScene
                 still.Mask = Water;
                 HasWater = true;
                 m_IsWaterNext = false;
+            }
+            else
+            {
+                StillTriangles += shape.Order.Length / 3;
             }
 
             m_IsChanged = true;
