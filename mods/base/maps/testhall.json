@@ -35,6 +35,18 @@
     {"kind": "concrete", "center": [12.05, 1.2, 4.0], "size": [2.4, 2.4, 0.5]},
     {"kind": "concrete", "center": [-11.95, 1.2, -4.0], "size": [2.4, 2.4, 0.5]}
   ],
+  "things": [
+    {"kind": "crate", "center": [-8, 0.45, 6], "size": [0.9, 0.9, 0.9], "material": "wood"},
+    {"kind": "crate", "center": [8, 0.45, -6], "size": [0.9, 0.9, 0.9], "material": "wood"},
+    {"kind": "crate", "center": [-8, 0.9, 8], "size": [1.8, 1.8, 1.8], "material": "wood"},
+    {"kind": "crate", "center": [8, 0.9, -8], "size": [1.8, 1.8, 1.8], "material": "wood"},
+    {"kind": "crate", "center": [-6.6, 0.45, 8], "size": [0.9, 0.9, 1.8], "material": "wood"},
+    {"kind": "crate", "center": [6.6, 0.45, -8], "size": [0.9, 0.9, 1.8], "material": "wood"},
+    {"kind": "crate", "center": [-15, 0.45, 10], "size": [0.9, 0.9, 0.9], "material": "wood"},
+    {"kind": "crate", "center": [15, 0.45, -10], "size": [0.9, 0.9, 0.9], "material": "wood"},
+    {"kind": "crate", "center": [-3, 0.45, 2], "size": [2.7, 0.9, 0.9], "material": "wood"},
+    {"kind": "crate", "center": [3, 0.45, -2], "size": [2.7, 0.9, 0.9], "material": "wood"}
+  ],
   "spawns": [
     {"position": [-18.5, 0.01, -12.0], "yaw": -90},
     {"position": [18.5, 0.01, 12.0], "yaw": 90},

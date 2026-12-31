@@ -42,6 +42,7 @@ internal sealed partial class Tour
             .. Spread([.. map.Panes.Where(pane => !map.IsOutside(pane.Center))]).Select(pane => ("window", pane.Center + (pane.Normal * 1.2f), pane.Normal)),
             .. Spread([.. map.Breaches.Where(breach => !breach.IsCeiling)]).Select(breach => ("wall", breach.ToMap(new(0, -0.4f), breach.HalfDepth + 0.5f), System.Numerics.Vector3.Normalize(breach.ToMap(default, 1) - breach.Center))),
             .. Spread([.. Enumerable.Range(0, things.Count).Select(index => things[index]).DistinctBy(piece => piece.Type.Id)]).Select(piece => (piece.Type.Id, piece.Center + new System.Numerics.Vector3(0.5f, 0.3f, 0.5f), System.Numerics.Vector3.UnitX)),
+            .. map.Things.GroupBy(thing => thing.Kind).SelectMany(kind => Spread([.. kind])).Select(thing => (thing.Kind.ToString(), new System.Numerics.Vector3(thing.Bounds.Max.X + 0.5f, (thing.Bounds.Min.Y + thing.Bounds.Max.Y) / 2, (thing.Bounds.Min.Z + thing.Bounds.Max.Z) / 2), System.Numerics.Vector3.UnitX)),
         ];
         if (AutoTest.Argument("--at") is string at)
         {

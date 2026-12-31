@@ -595,6 +595,14 @@
     {"type": "base:van", "position": [-40.6, -0.03, 12.2], "yaw": 90, "paint": "#788660"},
     {"type": "base:compact", "position": [-30.7, -0.03, 17.4], "yaw": 90, "paint": "#3b4653"}
   ],
+  "things": [
+    {"kind": "parasol", "center": [5.5, 1.4, 9.5], "size": [3, 2.8, 3], "material": "metal"},
+    {"kind": "parasol", "center": [8.5, 1.4, 9.5], "size": [3, 2.8, 3], "material": "metal"},
+    {"kind": "parasol", "center": [20.5, 1.4, -6.5], "size": [3, 2.8, 3], "material": "metal"},
+    {"kind": "parasol", "center": [-12, 1.4, 9], "size": [3, 2.8, 3], "material": "metal"},
+    {"kind": "parasol", "center": [-19.5, 1.68, 15], "size": [3, 2.8, 3], "material": "metal"},
+    {"kind": "parasol", "center": [6, 1.4, 15], "size": [3, 2.8, 3], "material": "metal"}
+  ],
   "spawns": [
     {"position": [-22, 0, -9], "yaw": 248},
     {"position": [-22, 0, -4], "yaw": 260},

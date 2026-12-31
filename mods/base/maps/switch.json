@@ -241,6 +241,23 @@
     {"kind": "sheet", "center": [-22.55, 1.2, 17.55], "size": [2.4, 2.4, 0.3]},
     {"kind": "sheet", "center": [8.45, 1.2, 17.55], "size": [2.4, 2.4, 0.3]}
   ],
+  "things": [
+    {"kind": "crate", "center": [-28.941, 0.959, -21.301], "size": [1.518, 1.518, 1.518], "material": "wood"},
+    {"kind": "crate", "center": [-29.715, 0.86, -11.995], "size": [1.32, 1.32, 1.32], "material": "wood"},
+    {"kind": "crate", "center": [-14.598, 0.992, -21.696], "size": [1.584, 1.584, 1.584], "material": "wood"},
+    {"kind": "crate", "center": [-14.46, 0.86, -11.425], "size": [1.32, 1.32, 1.32], "material": "wood"},
+    {"kind": "crate", "center": [11.862, 0.992, -21.553], "size": [1.584, 1.584, 1.584], "material": "wood"},
+    {"kind": "crate", "center": [16.287, 0.827, -12.028], "size": [1.254, 1.254, 1.254], "material": "wood"},
+    {"kind": "crate", "center": [29.649, 0.959, -21.871], "size": [1.518, 1.518, 1.518], "material": "wood"},
+    {"kind": "crate", "center": [29.922, 0.827, -16.588], "size": [1.254, 1.254, 1.254], "material": "wood"},
+    {"kind": "crate", "center": [5.856, 0.726, -21.619], "size": [1.452, 1.452, 1.452], "material": "wood"},
+    {"kind": "crate", "center": [-8.487, 0.693, -9.682], "size": [1.386, 1.386, 1.386], "material": "wood"},
+    {"kind": "crate", "center": [-6.261, 0.759, 14.039], "size": [1.518, 1.518, 1.518], "material": "wood"},
+    {"kind": "crate", "center": [7.107, 0.627, 13.052], "size": [1.254, 1.254, 1.254], "material": "wood"},
+    {"kind": "crate", "center": [-13.887, 0.693, 12.833], "size": [1.386, 1.386, 1.386], "material": "wood"},
+    {"kind": "crate", "center": [14.97, 0.66, -0.595], "size": [1.32, 1.32, 1.32], "material": "wood"},
+    {"kind": "crate", "center": [-14.694, 2.345, -21.784], "size": [1.122, 1.122, 1.122], "material": "wood"}
+  ],
   "spawns": [
     {"position": [-6.28, 0, 18.7], "yaw": 0, "group": "attack"},
     {"position": [-6.28, 0, 20.15], "yaw": 0, "group": "attack"},

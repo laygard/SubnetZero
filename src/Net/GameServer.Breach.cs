@@ -96,6 +96,7 @@ public sealed partial class GameServer
         if (stage == (byte)BreachStage.Open)
         {
             HitWithRubble(breach, direction, attacker);
+            LoosenThings(breach.Bounds);
         }
 
         if (m_Scripts.HasHandlers("WallBroken"))
@@ -172,6 +173,7 @@ public sealed partial class GameServer
             return;
         }
 
+        GameMap before = m_Map;
         m_Map = m_Map.Original;
         if ((m_WholeGrid ?? m_Grid) is NavGrid whole)
         {
@@ -181,6 +183,7 @@ public sealed partial class GameServer
         foreach (Session session in m_Sessions.Values.Where(session => session.Alive))
         {
             StepOutOfWall(session);
+            StepAside(session, before, null);
         }
     }
 

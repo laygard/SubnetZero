@@ -208,6 +208,7 @@ public sealed partial class GameSession : Node3D
         AddChild(m_Decor);
         AddChild(m_Shards);
         m_Decor.Ruined += piece => PlayAt(DecorView.SoundOf(piece.Type), piece.Center, DecorView.DistanceOf(piece.Type));
+        m_World.VehicleSettled += (fixture, change) => m_Decor.Settle(m_Client.Decor.PanesOf(m_Client.Map, fixture), change);
         m_Decor.Landed += (piece, impact) => m_World.LandThing(piece.Type, WorldView.ToGodot(impact.Place), impact.Speed);
         AddChild(m_Loose);
         AddChild(m_Camera);
@@ -639,6 +640,7 @@ public sealed partial class GameSession : Node3D
     private void ShowDecor()
     {
         m_Client.FloatDecor();
+        m_World.ShowThings(m_Client.Things, m_Client.DecorSeconds);
         m_Decor.ShowField(m_Client.Decor, m_Assets!);
         m_Decor.ShowChanges(m_Client.DecorSeconds);
         m_Shards.Stays = m_Settings.DebrisStays;

@@ -438,6 +438,25 @@
     {"type": "base:compact", "position": [12.0, 0.0, 33.0], "yaw": -76, "paint": "#465243"},
     {"type": "base:wreck", "position": [-22.4, 0.0, 33.6], "yaw": 70}
   ],
+  "things": [
+    {"kind": "crate", "center": [-9, 0.6, -17], "size": [1.2, 1.2, 1.2], "material": "metal"},
+    {"kind": "crate", "center": [-10.3, 0.45, -17.1], "size": [0.9, 0.9, 0.9], "material": "wood"},
+    {"kind": "crate", "center": [3, 0.9, -19.5], "size": [1.8, 1.8, 1.8], "material": "wood"},
+    {"kind": "crate", "center": [1.2, 0.45, -20], "size": [0.9, 0.9, 0.9], "material": "metal"},
+    {"kind": "crate", "center": [17, 0.6, -9], "size": [1.2, 1.2, 1.2], "material": "wood"},
+    {"kind": "crate", "center": [17.1, 0.45, -10.3], "size": [0.9, 0.9, 0.9], "material": "wood"},
+    {"kind": "crate", "center": [19.5, 0.9, 3], "size": [1.8, 1.8, 1.8], "material": "metal"},
+    {"kind": "crate", "center": [20, 0.45, 1.2], "size": [0.9, 0.9, 0.9], "material": "wood"},
+    {"kind": "crate", "center": [9, 0.6, 17], "size": [1.2, 1.2, 1.2], "material": "metal"},
+    {"kind": "crate", "center": [10.3, 0.45, 17.1], "size": [0.9, 0.9, 0.9], "material": "wood"},
+    {"kind": "crate", "center": [-3, 0.9, 19.5], "size": [1.8, 1.8, 1.8], "material": "wood"},
+    {"kind": "crate", "center": [-1.2, 0.45, 20], "size": [0.9, 0.9, 0.9], "material": "wood"},
+    {"kind": "crate", "center": [-17, 0.6, 9], "size": [1.2, 1.2, 1.2], "material": "wood"},
+    {"kind": "crate", "center": [-17.1, 0.45, 10.3], "size": [0.9, 0.9, 0.9], "material": "wood"},
+    {"kind": "crate", "center": [-19.5, 0.9, -3], "size": [1.8, 1.8, 1.8], "material": "metal"},
+    {"kind": "crate", "center": [-20, 0.45, -1.2], "size": [0.9, 0.9, 0.9], "material": "wood"},
+    {"kind": "crate", "center": [0, 2.45, 0], "size": [1.2, 0.9, 1.2], "material": "metal"}
+  ],
   "spawns": [
     {"position": [-14, 0.02, -15], "yaw": 255},
     {"position": [-15.5, 0.02, -15], "yaw": 255},

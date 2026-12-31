@@ -28,7 +28,7 @@ public static class ShaderPrograms
     /// <summary>Each class with shaders lists them in all the forms it uses.</summary>
     private static IEnumerable<string> Known =>
     [
-        .. CableSurface.Programs, .. ClothSurface.Programs, .. CloudySky.Programs, .. DamagedSurface.Programs, .. DyedCloth.Programs, .. EffectMaterials.Programs, .. FarTrees.Programs, .. FlagCloth.Programs, .. Foliage.Programs, .. GlassMaterials.Programs, .. GrassField.Programs, .. HeatHaze.Programs, .. HoleSurface.Programs, .. LandscapeSurface.Programs, .. MarkerView.Programs, .. NumberPlates.Programs, .. PaintedSurface.Programs, .. PhotoSky.Programs, .. RainView.Programs, .. TarpSurface.Programs, .. VehiclePaint.Programs, .. WaterSurface.Programs, .. WindowSurface.Programs, .. WorldSurface.Programs, .. SmokeCloud.Programs, .. LampCasters.Programs,
+        .. CableSurface.Programs, .. ClothSurface.Programs, .. CloudySky.Programs, .. DamagedSurface.Programs, .. DyedCloth.Programs, .. EffectMaterials.Programs, .. FarTrees.Programs, .. FlagCloth.Programs, .. Foliage.Programs, .. GlassMaterials.Programs, .. GrassField.Programs, .. HeatHaze.Programs, .. HoleSurface.Programs, .. LandscapeSurface.Programs, .. MarkerView.Programs, .. NumberPlates.Programs, .. PaintedSurface.Programs, .. PhotoSky.Programs, .. RainView.Programs, .. TarpSurface.Programs, .. VehiclePaint.Programs, .. WaterSurface.Programs, .. WindowSurface.Programs, .. WorldSurface.Programs, .. WreckedSurface.Programs, .. SmokeCloud.Programs, .. LampCasters.Programs,
     ];
 
     /// <summary>
@@ -77,6 +77,17 @@ public static class ShaderPrograms
                 return [.. m_Missed.Order(StringComparer.Ordinal)];
             }
         }
+    }
+
+    /// <summary>Another form of a program. Every change has to fit, so nobody can edit the first one and forget the second.</summary>
+    public static string Change(string code, params (string Before, string After)[] changes)
+    {
+        foreach ((string before, string after) in changes)
+        {
+            code = code.Contains(before, StringComparison.Ordinal) ? code.Replace(before, after, StringComparison.Ordinal) : throw new InvalidOperationException($"This is not in the program: {before}");
+        }
+
+        return code;
     }
 
     /// <summary>The same code always gives the same shader, from any thread.</summary>
