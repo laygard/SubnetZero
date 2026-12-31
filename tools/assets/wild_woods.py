@@ -131,7 +131,8 @@ def grow(name, model, half, old, recipe):
         tall = rng.uniform(low, high) * (0.62 if hedge[i] and wood[i] < 0.2 else 1)
         # Crowns in a wood touch each other. Far away fewer and bigger trees look the same.
         away = math.hypot(x[i], z[i])
-        tall *= 1 + 0.35 * max(0, min(1, (away - 180) / 200))
+        # One that stands alone before the sky must not be a giant.
+        tall *= 1 + 0.35 * max(0, min(1, (away - 180) / 200)) if wood[i] > 0.5 else 1 - 0.2 * max(0, min(1, (away - 180) / 200))
         room = tall * 0.42
         spot = (int(x[i] // 8), int(z[i] // 8))
         if any(math.hypot(x[i] - a, z[i] - b) < (room + r) * 0.8 for u in (-1, 0, 1) for v in (-1, 0, 1) for a, b, r in grid.get((spot[0] + u, spot[1] + v), ())):

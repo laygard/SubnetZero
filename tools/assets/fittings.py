@@ -139,11 +139,13 @@ class Map:
         self.eyes = np.array(sorted({tuple(eye) for eye in np.asarray([e[:3] for e in eyes(data)], float).round(2).tolist()}))
         self.walls = [self.breach(b) for b in data.get("breaches", [])]
         self.taken = list(self.walls)
+        # The pieces of wall themselves: a skirting on one is a piece of its own, the game takes it away together with the wall.
+        self.pieces = [(np.array(b["center"], float) - np.array(b["size"], float) / 2, np.array(b["center"], float) + np.array(b["size"], float) / 2) for b in data.get("breaches", [])]
         # Crates and other large things that an explosion throws away carry nothing.
         self.things = [(np.array(t["center"], float) - np.array(t["size"], float) / 2 - 0.05, np.array(t["center"], float) + np.array(t["size"], float) / 2 + 0.05) for t in data.get("things", [])]
         self.taken += self.things
         self.rooms = [(room.name, np.array(room.area[0], float), np.array(room.area[1], float)) for room in ROOMS.get(name, [])]
-        self.models, self.trims = {}, {}
+        self.models, self.trims, self.ends = {}, {}, {}
         # Somebody who stands is seen at 0.5 m and at 1.65 m.
         heights = {round(float(y), 2) for y in self.eyes[:, 1]}
         self.grounds = {round(y - 0.5, 2): round(y + 1.15, 2) in heights for y in heights}
@@ -168,7 +170,7 @@ class Map:
             self.taken.append((at - (x / 2, 0, z / 2), at + (x / 2, high, z / 2)))
         for thing in details:
             path = thing["model"]
-            if "weed" in path:
+            if "weed" in path or "/plants/" in path:
                 continue
             if path not in self.models:
                 self.models[path] = sizes(os.path.join(BASE, path))
@@ -188,8 +190,25 @@ class Map:
         hit[owner] = False
         return not hit.any() and all((a >= high + 0.04).any() or (b <= low - 0.04).any() for a, b in self.taken)
 
-    def blown(self, low, high):
-        return any((low < b).all() and (high > a).all() for a, b in self.walls)
+    def cuts(self, wall, y, a, b):
+        """Where pieces of wall that can be blown up begin and end between two places along a wall."""
+        ends = []
+        for low, high in self.pieces:
+            if low[1] - 0.05 < y < high[1] + 0.05 and low[wall.axis] - 0.3 < wall.plane < high[wall.axis] + 0.3:
+                ends += [c for c in (low[wall.along], high[wall.along]) if a + 0.15 < c < b - 0.15]
+        ends = sorted(ends)
+        return [c for i, c in enumerate(ends) if i == 0 or c - ends[i - 1] > 0.15]
+
+    def goes_on(self, end, ahead, normal):
+        """Whether the bare wall continues behind the end of a strip, so that the strip would stop for no reason."""
+        axis, along = int(abs(normal).argmax()), int(abs(ahead).argmax())
+        start = end + normal * 0.07
+        a, b = np.minimum(start, end + ahead * 0.3) - 0.1, np.maximum(start, end + ahead * 0.3) + 0.1
+        corners, names = self.triangles(a, b)
+        if not len(corners) or rays(corners, along, (start - ahead * 0.05)[None], np.sign(ahead[along]))[0][0] < 0.3:
+            return False
+        far, which = rays(corners, axis, (start + ahead * 0.16)[None], -normal[axis])
+        return bool(far[0] < 0.11 and names[which[0]] in WALLS)
 
     def seen(self, spot, normal):
         """Whether somebody can stand in front of it with nothing between."""
@@ -340,11 +359,13 @@ def trim(world, walls, recipe, room):
                     continue
                 # The walls of old houses are not straight, every piece follows its part of the wall.
                 bent = np.ptp(out[0, first:i]) > 0.008
-                count = max(1, math.ceil((b - a) / (2.1 if bent else 5.2)))
-                long = (b - a) / count
-                piece = min((1, 2, 4), key=lambda n: abs(math.log(long / n)))
-                for n in range(count):
-                    c0, c1 = a + long * n, a + long * (n + 1)
+                borders = [a, *world.cuts(wall, y + 0.05, a, b), b]
+                spans = []
+                for s0, s1 in zip(borders, borders[1:]):
+                    count = max(1, math.ceil((s1 - s0) / (2.1 if bent else 5.2)))
+                    spans += [(s0 + (s1 - s0) * n / count, s0 + (s1 - s0) * (n + 1) / count) for n in range(count)]
+                for c0, c1 in spans:
+                    piece = min((1, 2, 4), key=lambda n: abs(math.log((c1 - c0) / n)))
                     o0, o1 = np.interp((c0, c1), along[first:i], out[0, first:i])
                     inner = (along > c0) & (along < c1)
                     above = max(0.0, float(np.max(out[0, inner] - np.interp(along[inner], (c0, c1), (o0, o1)), initial=0)))
@@ -357,14 +378,33 @@ def trim(world, walls, recipe, room):
                     # Neighbors touch each other along the wall.
                     slim = np.full(3, 0.02)
                     slim[wall.along] = 0.16
-                    if world.blown(low, high) or any((low + slim < h).all() and (high - slim > l).all() for l, h in world.trims.get(part, [])):
+                    if any((low + slim < h).all() and (high - slim > l).all() for l, h in world.trims.get(part, [])):
                         continue
                     world.trims.setdefault(part, []).append((low, high))
                     if part == "duct":
                         world.taken.append((low + 0.05, high - (0.05, 0, 0.05)))
                     middle = (ends[0] + ends[1]) / 2 + wall.normal * above * 0.6
+                    world.ends[tuple(round(float(p), 3) for p in middle)] = (*ends, wall.normal)
                     yield {"model": MODEL, "part": f"{part}_{piece}", "position": [round(float(p), 3) for p in middle], "yaw": round(math.degrees(math.atan2(-way[2], way[0])) % 360, 2), "scale": 1,
                            "stretch": round(float(np.linalg.norm(way)) / piece, 3)}
+
+
+def whole_ducts(world, made):
+    """Without those ducts that end in the middle of a wall, where no cable would come out."""
+    while True:
+        ducts = [thing for thing in made if thing["part"].startswith("duct")]
+        loose = []
+        for thing in ducts:
+            a, b, normal = world.ends[tuple(thing["position"])]
+            for end, other in ((a, b), (b, a)):
+                ahead = (end - other) / np.linalg.norm(end - other)
+                joined = any(np.linalg.norm(end - far) < 0.15 for rest in ducts if rest is not thing for far in world.ends[tuple(rest["position"])][:2])
+                if not joined and world.goes_on(end, np.round(ahead), normal):
+                    loose.append(thing)
+                    break
+        if not loose:
+            return made
+        made = [thing for thing in made if not any(thing is bad for bad in loose)]
 
 
 def floors(world, wall):
@@ -481,7 +521,7 @@ def fittings(name, data, kinds):
         rng = random.Random(f"{name} {room}")
         near = [w for w in walls if (w.point(w.start, w.top)[[0, 2]] <= high[[0, 2]] + 0.4).all() and (w.point(w.end, w.top)[[0, 2]] >= low[[0, 2]] - 0.4).all() and w.bottom < high[1] and w.top > low[1] + 1.5]
         for strip in STRIPS.get(room, STRIPS.get(name, ())):
-            made += trim(world, near, strip, room)
+            made += whole_ducts(world, list(trim(world, near, strip, room)))
         for recipe in KINDS.get(room, INSIDE.get(name, WORK)) if near else []:
             made += hang(world, rng, near, parts, recipe, room)
     rooms = len(made)
