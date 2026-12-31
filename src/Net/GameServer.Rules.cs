@@ -155,9 +155,10 @@ public sealed partial class GameServer
         get
         {
             float tactical = Settings.TacticalReload ? Math.Max(Settings.EmptyReloadExtra, 0.001f) : 0;
+            float time = Settings.ReloadTime / 100;
             MovementSettings usual = Settings.Movement;
-            return m_Gravity < 0 && usual.TacticalReload == tactical ? usual
-                : usual with { Gravity = usual.Gravity * (m_Gravity < 0 ? 1 : m_Gravities[m_Gravity].Factor), TacticalReload = tactical };
+            return m_Gravity < 0 && usual.TacticalReload == tactical && usual.ReloadTime == time ? usual
+                : usual with { Gravity = usual.Gravity * (m_Gravity < 0 ? 1 : m_Gravities[m_Gravity].Factor), TacticalReload = tactical, ReloadTime = time };
         }
     }
 
@@ -274,7 +275,7 @@ public sealed partial class GameServer
         foreach (Session bot in m_Sessions.Values.Where(session => session.IsBot))
         {
             m_Grid ??= new NavGrid(map);
-            bot.Brain = new BotBrain(m_Grid, map, m_Weapons, BotSkill.For(Settings.BotSkill, bot.BotNumber), m_Random.Next(1, 10000)) { HeadsOnly = Settings.HeadshotOnly, SavesRounds = Settings.TacticalReload };
+            bot.Brain = new BotBrain(m_Grid, map, m_Weapons, BotSkill.For(Settings.BotSkill, bot.BotNumber), m_Random.Next(1, 10000)) { HeadsOnly = Settings.HeadshotOnly, SavesRounds = Settings.TacticalReload, BlastFactor = BlastFactor };
         }
     }
 }

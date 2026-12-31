@@ -4,5 +4,6 @@
   "model": "assets/props/swim_ring.glb",
   "size": [0.77, 0.25, 0.77],
   "health": 15,
-  "material": "plastic"
+  "material": "plastic",
+  "floats": 0.28
 }

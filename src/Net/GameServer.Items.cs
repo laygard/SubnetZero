@@ -46,6 +46,9 @@ public sealed partial class GameServer
     public void Explode(Vector3 position, float radius, int damage, IScriptPlayer? owner) =>
         Explode(position, radius, damage, owner as Session, byte.MaxValue);
 
+    /// <summary>What the host has set for grenades and launchers. Gas bottles, charges and scripts keep their own radius.</summary>
+    private float BlastFactor => Settings.ExplosionRadius / 100;
+
     private void Explode(Vector3 position, float radius, int damage, Session? owner, byte weapon)
     {
         SendToAll(new ExplosionMessage(position, radius));
@@ -133,7 +136,7 @@ public sealed partial class GameServer
         {
             case GrenadeEffect.Explosion:
                 // Whoever has left cannot get any points for it.
-                Explode(position, info.Radius, weapon.Damage, m_Sessions.ContainsValue(grenade.Owner) ? grenade.Owner : null, grenade.Weapon);
+                Explode(position, info.Radius * BlastFactor, weapon.Damage, m_Sessions.ContainsValue(grenade.Owner) ? grenade.Owner : null, grenade.Weapon);
                 break;
             case GrenadeEffect.Flash:
                 Blind(position, info);
@@ -466,7 +469,7 @@ public sealed partial class GameServer
         if (m_Left.Remove(key, out LeftPlayer? left) && (Tick - left.Tick) * m_TickSeconds < RememberSeconds)
         {
             (session.Money, session.Kills, session.Deaths, session.Returned) = (left.Money, left.Kills, left.Deaths, true);
-            session.Team = m_Mode.HasTeams && left.Team != 0 && TeamSize(left.Team) <= TeamSize((byte)(3 - left.Team)) ? left.Team : session.Team;
+            session.Team = m_Mode.ChoosesTeams && left.Team != 0 && TeamSize(left.Team) <= TeamSize((byte)(3 - left.Team)) ? left.Team : session.Team;
         }
     }
 

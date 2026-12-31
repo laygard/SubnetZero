@@ -57,6 +57,9 @@ public sealed partial class FigureHold : SkeletonModifier3D
     /// <summary>The player reloads at the moment.</summary>
     public bool Reloading { get; set; }
 
+    /// <summary>Factor for the time of a reload, see <see cref="Core.MovementSettings.ReloadTime"/>.</summary>
+    public float ReloadTime { get; set; } = 1;
+
     public HandMoves? Moves => m_Moves;
 
     /// <summary>What the right arm strikes with a blade or a tool.</summary>
@@ -183,6 +186,12 @@ public sealed partial class FigureHold : SkeletonModifier3D
 
         skeleton.SetBoneGlobalPose(weapon, new Transform3D(held.Basis * new Basis(m_Axes), held.Origin));
         Bend(skeleton, m_Right, held, m_Moves.Right, pole);
+        if (atShield is null && LeadsBlade && BladeMoves.UsesBothArms(m_Weapon!) && m_Left is not null)
+        {
+            HoldOtherArm(skeleton, m_Left, turned * m_ClipTurn.Transposed());
+            return true;
+        }
+
         HandPose? left = atShield is null ? m_Moves.Left : HandPose.At(atShield.Moved(held.AffineInverse()), m_Moves.Left, free);
         if (left is not null)
         {
@@ -207,6 +216,17 @@ public sealed partial class FigureHold : SkeletonModifier3D
         return new Transform3D(view * weapon.Basis, wrist + (view * (weapon.Origin - arm.Wrist)));
     }
 
+    private void HoldOtherArm(Skeleton3D skeleton, Limb limb, Basis view)
+    {
+        ArmPose arm = Blow?.OtherArm ?? BladeMoves.Other(m_Weapon!, false, null);
+        Vector3 shoulder = skeleton.GetBoneGlobalPose(limb.Upper).Origin;
+        Vector3 wished = m_EyesFromShoulder + m_Lower + arm.Wrist;
+        Vector3 wrist = shoulder + (view * ArmPose.Mirror(wished)).LimitLength((limb.UpperWay.Length() + limb.LowerWay.Length()) * MostReach);
+        HandPose hand = arm.Mirrored(m_Moves!.Right);
+        var place = new Transform3D(view * hand.Place.Basis, wrist);
+        Bend(skeleton, limb, Transform3D.Identity, hand with { Place = place }, wrist - (view * ArmPose.Mirror(arm.Forearm) * limb.LowerWay.Length()) - shoulder);
+    }
+
     private void Reload(float delta)
     {
         m_Moves!.Hold();
@@ -222,9 +242,9 @@ public sealed partial class FigureHold : SkeletonModifier3D
         else
         {
             m_ReloadAge = m_ReloadAge < 0 ? 0 : m_ReloadAge + delta;
-            m_Share = FixedReload ?? Mathf.Min(1, m_ReloadAge / m_Weapon.ReloadSeconds);
+            m_Share = FixedReload ?? Mathf.Min(1, m_ReloadAge / (m_Weapon.ReloadSeconds * ReloadTime));
             // Nobody tells whether the weapon was empty, so the whole movement is shown.
-            m_Moves.Reload(m_Share, true, new Vector3(-0.2f, -0.3f, 0.12f));
+            m_Moves.Reload(m_Share, 0, new Vector3(-0.2f, -0.3f, 0.12f));
         }
 
         m_Moves.Work(1);

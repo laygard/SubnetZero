@@ -2,6 +2,20 @@
 
 Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 
+## Phase 18: Version 0.16.0
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Schwimmen: Berechnung | Eigene Formel statt Godot-Physik. Der Platz folgt nur aus Wasserstand und Uhr, nie aus dem Platz davor | Der Server läuft ohne Godot. So sehen alle dasselbe, auch wer später kommt, und über das Netz geht nichts. |
+| Schwimmen: Treffer | Der Server bewegt die Sachen mit | Sonst träfe man sie dort, wo sie früher standen. |
+| Schwimmen: Wände | Jede Sache sucht sich beim Start einen freien Platz in der Nähe und treibt nur dort. An Hindernissen steigt sie gerade nach oben, unter Decken bleibt sie hängen | Echte Zusammenstöße wären nicht mehr aus der Uhr zu berechnen. |
+| Schwimmen: Ladung | Auf Tischen und Paletten fährt alles mit, auch was sonst untergeht. Ist die Ladung zu groß, bleibt beides am Boden | Leichter zu lesen als ein Tisch, der unter seinen Tassen wegtreibt. |
+| Schwimmen: Prop Hunt | Alles bleibt stehen (`stillDecor`) | Eine treibende Kiste wäre sicher echt. |
+| Schwimmen: Schatten | Treibende Sachen werfen im Licht von Lampen keinen Schatten, in der Sonne schon | Sonst müsste die Grafikkarte die Schatten jeder Lampe in jedem Bild neu zeichnen. |
+| Fanfare | Nur das Team, das die Flagge erobert, hört sie, und jeder wählt seine unter Optionen, Allgemein. Die Gegner hören weiter den fallenden Ton. „Aus“ ist der kurze Ton von früher | Wunsch des Besitzers. Ein Punkt muss auch ohne Fanfare zu hören sein, und wer ihn gemacht hat, soll am Klang zu erkennen sein. |
+| Nachladezeit | Regel in Prozent, 50 bis 200, normal 90. Die Werte der Waffen bleiben, wie sie sind. Hände, Klang und Anzeige richten sich danach | Wunsch des Besitzers: etwas kürzer und einstellbar. Als Regel des Hosts gilt sie für alle gleich, und das Verhältnis der Waffen zueinander bleibt. |
+| Explosionsradius | Regel in Prozent, 50 bis 200, normal 100. Gilt für Splitter- und Haftgranate und für Geschosse mit `radius`, nicht für Gasflaschen, die Ladung und Skripte. Der Schaden in der Mitte bleibt | Wunsch des Besitzers. Das Bild der Explosion wächst mit, weil beide denselben Radius bekommen. Bots halten mehr Abstand, wenn er größer ist. |
+
 ## Phase 17: Version 0.15.0
 
 | Thema | Entscheidung | Grund |
@@ -110,6 +124,7 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Liegenbleibende Effekte | Hülsen, Trümmer, Scherben, Einschusslöcher und Blutflecken lassen sich einzeln abschalten, dann sind sie nur einige Sekunden zu sehen. Löcher in Wänden und Risse im Glas bleiben | Jeder stellt es für seinen Bildschirm ein. Was das Spiel verändert, muss für alle gleich sein. |
 | Durch Holz schießen | Kisten sind hohl, die Kugel verliert Schaden an zwei Brettern | Eine Kiste ist Sichtschutz, aber keine sichere Deckung. |
 | Schritte | Aufnahmen echter Stiefel, je Boden eigene, unabhängig von den Einschüssen (`steps` neben `surface`) | Pflaster, Asphalt und Kies brechen gleich, klingen aber verschieden. |
+| Kill-Cam: Schusswinkel | Eine farbige Linie zeigt den Weg der tödlichen Kugel, daneben steht aus Sicht des Opfers von oben, woher sie kam. Nur bei Kugeln, Bolzen und Wurfmessern, nicht bei Nahkampf, Explosionen und Feuer | Durch die Augen des Schützen allein sieht man den Winkel nicht. Alles wird aus dem Ausschnitt berechnet, der Server schickt nichts Neues. |
 | Kill-Cam: Entfernung und Restleben | Beides steht im Ausschnitt vom Server und gilt für den Moment des Schusses | Man sieht, wie knapp es war, und erfährt nichts über das Leben danach. |
 | Flagge: langer Gleichstand | Fällt 150 Sekunden kein Punkt, verteidigt kein Bot mehr, bis der nächste fällt | Seltener Unentschieden: in je 44 Bot-Spielen 5 statt 13. Mehr Punkte je Spiel fallen dadurch nicht. |
 | Schild: Klang | Vier Aufnahmen von schwerem Metall, tiefer gespielt als Blech | Man hört, dass der Schild gehalten hat, und verwechselt es nicht mit einem Treffer. |
@@ -126,6 +141,7 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Größe von Spielern | Ändert Figur, Trefferfläche und Augenhöhe, nicht den Platz an Wänden. Augen gehen nie durch eine Decke | Riesen passen durch jede Tür, und niemand steckt nach dem Ende fest. |
 | Schwindel | Das Bild dreht sich nur um das Fadenkreuz | Der Schuss geht immer dorthin, wohin man zielt. |
 | Zufällige Power-ups | Etwa die Hälfte zeigt ein Fragezeichen, der Server lost erst beim Einsammeln. Gut und schlecht sind gleich wahrscheinlich, lustige Flüche gibt es nur dort | Einen sichtbaren Fluch nimmt niemand freiwillig. |
+| Orte der Power-ups | Wer nicht eingesammelt wird, zieht nach 20 bis 45 Sekunden um, außer jemand steht näher als 8 m. Neue kommen zufällig, aber eher dorthin, wo gerade und kurz vorher keins war | Vorher blieben die in ruhigen Ecken das ganze Match liegen, nach 8 Minuten mit Bots je nach Map ein Viertel bis drei Viertel seit über 2 Minuten. |
 | Power-ups | Gute und schlechte haben verschiedene Käfige, nicht nur Farben | Auch bei Farbschwäche zu unterscheiden. |
 | Verrückte Treffer | Allgemeine Regel mit Voreinstellung statt eigenem Modus | Geht so in jedem Modus, auch mit Flaggen und Runden. |
 | Kill-Cam: Wer schneidet | Der Server nimmt auf, schneidet und schickt sie nur dem, der sie sehen darf. Darin steht nur, wen der Schütze ohne Wand dazwischen sehen konnte | Ein veränderter Client kann nichts herausholen, was nicht verschickt wurde. |
@@ -272,6 +288,11 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Wasser | Nur Aussehen, ohne Kollision und ohne Schwimmen | Client und Server müssen dafür nichts Neues berechnen. |
 | Figuren | Der Server legt die Figur nach der Seite fest: Angreifer sind Terroristen, Verteidiger die Anti-Terror-Einheit | Beim Seitenwechsel wechselt die Kleidung mit. Teams erkennt man an Tuch und Armbinde. |
 | Figuren in TTT und Prop Hunt | Alle sehen gleich aus | Kleidung würde die Rolle verraten. |
+| Infektion: Rollen | Zwei Teams im Kern, aber das Skript verteilt sie. Keine Teamwahl, kein Ausgleich | Sonst würde der Ausgleich Zombies zu Überlebenden machen. |
+| Infektion: erste Zombies | Einer je sechs Spieler, mit 250 statt 150 Leben. Gegen höchstens zwei Überlebende 150. Wer noch nicht dran war, wird zuerst gelost | Ausprobiert mit 2 bis 32 Bots auf allen Maps: So dauern Runden meist eine halbe bis gut zwei Minuten. |
+| Infektion: Verwandlung | Der Getroffene steht nach 3 s dort auf, wo er fiel | Die Gefahr kommt aus der eigenen Gruppe. |
+| Infektion: Beitritt in der Runde | Als Zombie | Niemand muss warten, und keiner überlebt nur, weil er spät kam. |
+| Infektion: Granaten | Überlebende wie sonst drei, Zombies keine | Wunsch „Granaten überall“, aber Zombies sollen nahe heran müssen. |
 | Statistik | Zählt der Server, sichtbar für den Host unter `Esc` → „Waffenstatistik“. Werte aus Bot-Duellen stehen in [WAFFEN.md](WAFFEN.md) | Grundlage, um Preise und Schaden nach echten Runden anzupassen. |
 
 ## Phase 8

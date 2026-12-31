@@ -143,6 +143,10 @@ public sealed partial class WorldView : Node3D
     public List<(Vector2I Chunk, float[] Clumps)> Sown { get; set; } = [];
 
     private GrassField? m_Grass;
+    private readonly SwingingThings m_Swinging = new();
+
+    /// <summary>False where nothing may move after an explosion, because that would show who is only disguised as a thing.</summary>
+    public bool FeelsBlasts { get; set; } = true;
 
     public override void _Ready()
     {
@@ -163,6 +167,18 @@ public sealed partial class WorldView : Node3D
         };
     }
 
+    /// <summary>Whoever leaves while the map still loads: what <see cref="Build"/> has not hung up yet belongs to nobody. The engine must not close over it, that crashed.</summary>
+    public override void _ExitTree()
+    {
+        foreach (Node node in (Node[])[m_Map, m_Film, m_WaterTint, m_HandLight, m_Sun, m_Fill, m_ViewSun])
+        {
+            if (node.GetParent() is null)
+            {
+                node.Free();
+            }
+        }
+    }
+
     /// <summary>What <see cref="Build"/> will take, compared to the files.</summary>
     public static double WeightOf(GameMap map) => (map.Boxes.Count(box => box.Visible) * WeightPerBox) + WeightOfModel;
 
@@ -175,6 +191,7 @@ public sealed partial class WorldView : Node3D
         m_Breaks = null;
         m_Glass = null;
         ClearField();
+        m_Swinging.Clear();
         m_Map.QueueFree();
         m_Map = new Node3D();
         (m_MapModel, m_NightThings) = (model, null);
@@ -273,6 +290,7 @@ public sealed partial class WorldView : Node3D
             if (assets.Detail(map.Details[i]) is Node3D detail)
             {
                 m_Map.AddChild(detail);
+                m_Swinging.Add(detail, map.Details[i]);
                 LetLightOut(detail);
                 if (m_RoomLamps.Any(lamp => lamp.Position.DistanceTo(detail.Position) < lamp.OmniRange + 2))
                 {
@@ -441,6 +459,7 @@ public sealed partial class WorldView : Node3D
         m_Graphics = graphics;
         WorldSurface.SetQuality(graphics[GraphicsParts.Surfaces]);
         m_Grass?.SetLevel(graphics[GraphicsParts.Grass]);
+        Wind.SetLevel(graphics[GraphicsParts.Wind]);
         m_Film.Visible = graphics[GraphicsParts.Film] > 0;
         m_Environment.SsaoEnabled = graphics[GraphicsParts.Corners] > 0;
         m_Environment.GlowEnabled = graphics[GraphicsParts.Glow] > 0;
@@ -725,6 +744,8 @@ public sealed partial class WorldView : Node3D
         m_Fires.Where(IsInstanceValid).ToList().ForEach(fire => fire.QueueFree());
         m_Fires.Clear();
         ClearFire();
+        Wind.Calm();
+        m_Swinging.Calm();
     }
 
     /// <param name="seconds">0 if the fire at this place goes out.</param>
@@ -886,7 +907,7 @@ public sealed partial class WorldView : Node3D
 
             bool friend = client.Session.HasTeams && player.Team == client.Team;
             string name = client.Roster.FirstOrDefault(entry => entry.PlayerId == player.PlayerId).Name ?? "";
-            figure.Show(player, client.Weapons, client.GetCosmetics(player.PlayerId), disguiseOf is null ? client.GetDisguise(player.PlayerId) : disguiseOf(player.PlayerId), name, friend, delta, disguiseOf is null ? client.GetSize(player.PlayerId) : player.Size);
+            figure.Show(player, client.Weapons, client.GetCosmetics(player.PlayerId), disguiseOf is null ? client.GetDisguise(player.PlayerId) : disguiseOf(player.PlayerId), name, friend, delta, disguiseOf is null ? client.GetSize(player.PlayerId) : player.Size, client.Session.Movement.ReloadTime);
             figure.Wear(disguiseOf is null ? client.GetWorn(player.PlayerId) : player.Worn);
             figure.Visible &= player.PlayerId != hidden;
             if (!player.Alive && figure.Lives && LayDown(figure, player.PlayerId, client, own: false))
@@ -917,7 +938,7 @@ public sealed partial class WorldView : Node3D
         }
 
         Cosmetics cosmetics = client.GetCosmetics(self.PlayerId);
-        m_Self?.Show(self, client.Weapons, cosmetics, client.GetDisguise(self.PlayerId), "", friend: false, delta, client.GetSize(self.PlayerId));
+        m_Self?.Show(self, client.Weapons, cosmetics, client.GetDisguise(self.PlayerId), "", friend: false, delta, client.GetSize(self.PlayerId), client.Session.Movement.ReloadTime);
         m_Self?.Wear(client.GetWorn(self.PlayerId));
         if (m_Self is not null)
         {
@@ -1229,6 +1250,8 @@ public sealed partial class WorldView : Node3D
     public override void _Process(double delta)
     {
         m_Time += delta;
+        Wind.Step((float)delta);
+        m_Swinging.Step((float)delta);
         UpdateViewLight((float)delta);
         UpdateLampShadows((float)delta);
         UpdateFire((float)delta);

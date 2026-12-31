@@ -22,7 +22,7 @@ internal static class KillCamTests
         foreach (GameModeInfo mode in content.Modes.Values)
         {
             Check.That(!KillCamRules.WhilePlaying(mode, KillCamRules.Off) && !KillCamRules.AtTheEnd(mode, KillCamRules.Off), $"{mode.Id} off");
-            Check.That(KillCamRules.WhilePlaying(mode, KillCamRules.AsMode) == mode.Respawn, $"{mode.Id}: only where everybody comes back at once");
+            Check.That(KillCamRules.WhilePlaying(mode, KillCamRules.AsMode) == (mode.Respawn && mode.KillCam != KillCamUse.RoundEnd), $"{mode.Id}: only where everybody comes back at once");
         }
 
         Check.That(KillCamRules.WhilePlaying(content.Modes["base:tactical"], KillCamRules.Always), "the host may allow it for the tactical mode");
@@ -55,6 +55,10 @@ internal static class KillCamTests
         IScriptPlayer killer = ((IScriptWorld)match.Server).Players.First(player => player.Id == clip.Killer);
         Check.That(clip.KillerHealth == killer.Health && Math.Abs(clip.Distance - Vector3.Distance(a.Client.State.Position, clip.Players.Single(player => player.Id == victim).Moments.Last(moment => moment is not null)!.Value.Position)) < 0.3f, $"{clip.KillerHealth} health, {clip.Distance} m");
         Check.That(a.Client.NextKillClip is null, "nobody else gets it");
+        PlayerSnapshot stood = clip.Players.Single(player => player.Id == victim).Moments.Last(moment => moment is { Alive: true })!.Value;
+        float expected = HitDirection.OnScreen(HitDirection.Bearing(stood.Position, a.Client.State.Position)!.Value, stood.Yaw);
+        Check.That(KillShot.Of(clip, b.Client.Weapons) is KillShot { Side: float from } line && Vector3.Distance(line.To, stood.Position + new Vector3(0, 1.2f, 0)) < 0.7f
+            && Math.Abs(MathF.IEEERemainder(from - expected, MathF.Tau)) < 0.05f && Math.Abs(line.Rise) < 0.15f, $"the line of the shot, {KillShot.Of(clip, b.Client.Weapons)}");
 
         var play = new KillClipPlayback(clip, b.Client.Weapons);
         float killAfter = (clip.KillTick - clip.FirstTick) / (float)clip.TickRate;
@@ -104,6 +108,43 @@ internal static class KillCamTests
         Check.That(none < 0.75, $"without: {none:F2} s");
         Check.That(full is > 2 and < 3.6, $"with: {full:F2} s");
         Check.That(skipped < 1, $"skipped: {skipped:F2} s");
+    }
+
+    [Test]
+    public static void TheLineOfTheShotOnlyExistsWhereSomethingFlewStraight()
+    {
+        WeaponCatalog weapons = TestMatch.BaseContent.Weapons;
+        // The victim looks to the north (-z), the killer stands behind and to the right, 6 meters above the ground.
+        var victim = new PlayerSnapshot(2, default, 0, 0, false, true, 0, false, 0, false);
+        var eye = new Vector3(6, 7, 6);
+        KillClip Clip(string weapon, uint shotTick, bool withShot = true)
+        {
+            Vector3 way = Vector3.Normalize(new Vector3(0, PlayerState.StandingHeight * 0.6f, 0) - eye);
+            var shot = new Shot(weapons.NumberOf(weapon), eye, MathF.Atan2(-way.X, -way.Z), MathF.Asin(way.Y), weapons[weapons.NumberOf(weapon)].Pellets > 1 ? 0.05f : 0, 7);
+            return new KillClip
+            {
+                Killer = 1, Victim = 2, KillerName = "A", VictimName = "B", Weapon = weapons.NumberOf(weapon), TickRate = 64, Step = 2, FirstTick = 0, KillTick = 96,
+                Views = [.. Enumerable.Repeat(new KillClipView(eye, 0, 0, false, true, false, 0, 0, 0, 0, 3), 65)],
+                Players = [new KillClipPlayer(2, null, [.. Enumerable.Range(0, 65).Select(i => (PlayerSnapshot?)(victim with { Alive = i < 48 }))])],
+                Events = withShot ? [(shotTick, new GameEvent(1, 1, shot)), (96, new GameEvent(2, 1, default, 2, 100, HitZone.Chest, true))] : [],
+            };
+        }
+
+        foreach (string weapon in new[] { "base:rifle_allround", "base:shotgun_pump", "base:crossbow", "base:throwing_knife" })
+        {
+            bool flies = weapons[weapons.NumberOf(weapon)].Projectile is not null;
+            Check.That(KillShot.Of(Clip(weapon, flies ? 40u : 96u), weapons) is KillShot { Side: float side } shot && Math.Abs(side - (MathF.PI * 0.75f)) < 0.06f
+                && shot.Rise is > 0.5f and < 0.8f && shot.To.Length() < 1.8f && shot.From == eye, $"{weapon}: {KillShot.Of(Clip(weapon, flies ? 40u : 96u), weapons)}");
+            Check.That(KillShot.Of(Clip(weapon, 96, withShot: false), weapons) is null, $"{weapon}: killed by something else");
+        }
+
+        Check.That(KillShot.Of(Clip("base:rifle_allround", 60), weapons) is null, "a shot that missed earlier");
+        foreach (Weapon weapon in weapons.All.Where(weapon => weapon.IsGrenade || weapon.Projectile is { Radius: > 0 } || (weapon.Class == WeaponClass.Melee && weapon.Projectile is null)))
+        {
+            Check.That(KillShot.Of(Clip(weapon.Id, 96), weapons) is null, weapon.Id);
+        }
+
+        Check.That(KillShot.Of(Clip("base:rifle_allround", 96) with { Weapon = byte.MaxValue }, weapons) is null, "a script");
     }
 
     [Test]

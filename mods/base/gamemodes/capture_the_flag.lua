@@ -154,7 +154,8 @@ local function capture(player)
     if setting("shop") == 1 then add_money(player, setting("flag_money")) end
     game.banner("flag.captured_" .. team .. "|" .. player:name(), 3)
     each(function(someone)
-        someone:sound(someone:team() == team and "assets/sounds/level_up.wav" or "assets/sounds/level_down.wav", 1)
+        -- Everybody hears the fanfare that he has chosen in the options instead of this one.
+        someone:sound(someone:team() == team and "assets/sounds/fanfare_royal.ogg" or "assets/sounds/level_down.wav", 1)
     end)
     if match.team_score(team) >= setting("flag_captures") then finish() end
 end

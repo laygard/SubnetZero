@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using Godot;
 
 namespace SubnetZero.Game;
@@ -22,6 +24,7 @@ public sealed class BackgroundWork : IDisposable
     private const double PatienceAtTheEnd = 8;
 
     private static readonly ConcurrentDictionary<Thread, BackgroundWork> m_Running = [];
+    private static readonly ConcurrentDictionary<Task, bool> m_Single = [];
 
     private readonly ConcurrentQueue<LoadWork> m_Waiting;
     private readonly ConcurrentQueue<(double Weight, LoadResult Result)> m_Finished = [];
@@ -67,6 +70,22 @@ public sealed class BackgroundWork : IDisposable
         DiscardFinished();
     }
 
+    /// <summary>One single thing in the background that uses the engine, such as reading a picture. The game waits for it before it closes.</summary>
+    public static Task<T> Start<T>(Func<T> work)
+    {
+        Task<T> task = Task.Run(work);
+        m_Single[task] = true;
+        task.ContinueWith(done => m_Single.TryRemove(done, out _), TaskScheduler.Default);
+        return task;
+    }
+
+    /// <inheritdoc cref="Start{T}(Func{T})"/>
+    public static Task Start(Action work) => Start(() =>
+    {
+        work();
+        return true;
+    });
+
     /// <summary>Before the game closes: the engine must not disappear while a thread still uses it.</summary>
     public static void StopAll()
     {
@@ -76,7 +95,7 @@ public sealed class BackgroundWork : IDisposable
         }
 
         ulong start = Time.GetTicksMsec();
-        while (!m_Running.IsEmpty && Time.GetTicksMsec() - start < PatienceAtTheEnd * 1000)
+        while ((!m_Running.IsEmpty || m_Single.Keys.Any(task => !task.IsCompleted)) && Time.GetTicksMsec() - start < PatienceAtTheEnd * 1000)
         {
             // They may be waiting for the graphics card, which only answers while the main thread asks it to.
             RenderingServer.ForceSync();

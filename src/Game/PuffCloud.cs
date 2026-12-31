@@ -12,9 +12,10 @@ namespace SubnetZero.Game;
 /// <param name="Delay">Seconds until it appears.</param>
 /// <param name="FadeFrom">Share of its life after which it gets thinner.</param>
 /// <param name="FadeTo">Share of its life at which nothing is left to see.</param>
+/// <param name="Even">The moving picture runs at the same speed all the time.</param>
 public sealed record Puff(
     Vector3 Place, Vector3 Speed, float Size, float Growth, float Seconds, float Start, float End, float Opacity, Color Tint,
-    float Glow = 0, float Drag = 3, float Rise = 0.3f, float Delay = 0, float FadeFrom = 0.35f, float Spin = 0, float FadeTo = 1);
+    float Glow = 0, float Drag = 3, float Rise = 0.3f, float Delay = 0, float FadeFrom = 0.35f, float Spin = 0, float FadeTo = 1, bool Even = false);
 
 /// <summary>A handful of such pictures at one place, drawn at once and from back to front.</summary>
 public sealed partial class PuffCloud : MultiMeshInstance3D
@@ -104,7 +105,7 @@ public sealed partial class PuffCloud : MultiMeshInstance3D
             float thickness = puff.Opacity * (1 - Mathf.SmoothStep(puff.FadeFrom, puff.FadeTo, share)) * (puff.Start > 0.3f || puff.Glow == 0 ? Mathf.Min(1, (one.Age + 0.02f) * 14) : 1);
             Multimesh.SetInstanceTransform(shown, new Transform3D(Basis.FromScale(Vector3.One * size), one.Place));
             Multimesh.SetInstanceColor(shown, puff.Tint);
-            Multimesh.SetInstanceCustomData(shown, new Color(Mathf.Lerp(puff.Start, puff.End, quick), one.Turn, thickness, puff.Glow));
+            Multimesh.SetInstanceCustomData(shown, new Color(Mathf.Lerp(puff.Start, puff.End, puff.Even ? share : quick), one.Turn, thickness, puff.Glow));
             shown++;
         }
 

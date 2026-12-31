@@ -30,6 +30,8 @@ public sealed partial class GrassField : Node3D
         render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_lambert, specular_schlick_ggx{0};
 
         {1}
+        """ + Wind.Code + """
+
         uniform sampler2D albedo_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
         uniform float reach = 20.0;
         uniform float thinning = 14.0;
@@ -50,7 +52,8 @@ public sealed partial class GrassField : Node3D
             float phase = dot(root.xz, vec2(1.9, 1.3));
             float gust = 0.55 + 0.45 * sin(TIME * 0.6 - dot(root.xz, vec2(0.11, 0.07)));
             vec3 moved = (MODEL_MATRIX * vec4(VERTEX * vec3(broad, grown, broad) * step(0.001, grown), 1.0)).xyz;
-            moved.xz += vec2(sin(TIME * 1.7 + phase), cos(TIME * 1.4 + phase * 0.8)) * 0.012 * gust * level * grown;
+            moved.xz += vec2(sin(TIME * 1.7 + phase), cos(TIME * 1.4 + phase * 0.8)) * 0.012 * gust * level * grown * wind.z;
+            moved.xz += blast_wind(root).xz * 0.09 * level * grown;
             VERTEX = (inverse(MODEL_MATRIX) * vec4(moved, 1.0)).xyz;
             // The upper row shows short grass, the lower one long grass.
             UV = vec2(UV.x + INSTANCE_CUSTOM.x, (UV.y + INSTANCE_CUSTOM.y) * 0.5);
@@ -215,7 +218,7 @@ public sealed partial class GrassField : Node3D
         var material = new ShaderMaterial
         {
             ResourceName = "grass",
-            Shader = new Shader { Code = Code.Replace("{0}", smooth ? ", alpha_to_coverage" : "").Replace("{1}", smooth ? "#define SMOOTH_EDGES" : "") },
+            Shader = new Shader { Code = Code.Replace("{0}", smooth ? ", alpha_to_coverage" : "").Replace("{1}", smooth ? "#define SMOOTH_EDGES\n" : "") },
         };
         material.SetShaderParameter("albedo_map", blades!);
         material.SetShaderParameter("reach", Reach);

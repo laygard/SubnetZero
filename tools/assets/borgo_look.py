@@ -56,6 +56,13 @@ def fronts(plan, town):
         x, _, z = face.point(a, 0)
         return ((np.hypot(places[:, 0] - x, places[:, 2] - z) < 2.4) & (places[:, 1] > level - 3.25) & (places[:, 1] < level + 1.5)).any()
 
+    def gallery(face, a, sill):
+        """Floor of a gallery that would lie across a window in the wall or right below it, or None."""
+        x, _, z = face.point(a, 0, 0.5)
+        beside = np.hypot(places[:, 0] - x, places[:, 2] - z) < 0.8
+        found = places[beside & (places[:, 1] > sill - 0.6) & (places[:, 1] < sill + 1.3), 1]
+        return found.max() if len(found) else None
+
     walls = [(low, high, shutters, material) for low, high, shutters, material, _ in town.houses]
     walls += [(np.array((16.0, 0, 2.0)), np.array((33.6, 7.9, 14.0)), GREEN, STUCCO), (np.array((14.0, 1.6, -17.0)), np.array((15.0, 7.4, 1.0)), GREEN, STUCCO)]
 
@@ -98,6 +105,12 @@ def fronts(plan, town):
                     window(face, a, y + 1.12, 0.85, 1.2, shutters, state != "barred", state)
                     free.take(face, a, y + 1.0, 1.9, 1.45)
                 for level in (y + 3.3, y + 5.7):
+                    stand = gallery(face, a, level + 0.1)
+                    if stand is not None:
+                        # The walls of the loggia stay plain, along the other galleries windows sit at their usual height.
+                        if stand > 5:
+                            continue
+                        level = stand + 1.02
                     if face.top - level > 1.5 and free.free(face, a, level, 1.95, 1.45, 0.5):
                         near = within_reach(face, a, level)
                         window(face, a, level + 0.1, 0.82, 1.25, shutters, False, ("shut", "barred")[i % 2] if near else None)
@@ -241,7 +254,9 @@ def gate(side):
 def parapet():
     """Balustrade on the edge of the hill, with the view over the valley."""
     z = 32.16
-    posts = [x for x in np.arange(-35.9, 36.2, 3.12) if not -14.3 < x < -8.7]
+    # It ends at both walls of the house that stands on the edge.
+    raster = np.arange(-35.9, 36.2, 3.12)
+    posts = [*(x for x in raster if x < -14.5), -14.2, -8.8, *(x for x in raster if x > -8.5)]
     turned = stones.moulded([(0, 0.09), (0.06, 0.06), (0.2, 0.115), (0.32, 0.1), (0.5, 0.05), (0.56, 0.085)], 1)
     for x in posts:
         mesh.box((x - 0.2, -0.05, z - 0.02), (x + 0.2, 1.02, z + 0.38), STUCCO, shade(STONE, random.uniform(0.9, 1.0)), 0.02, 0.7)
@@ -254,8 +269,9 @@ def parapet():
         if i % 3 == 1:
             mesh.box((p + 0.2, 0.15, z + 0.06), (q - 0.2, 0.8, z + 0.3), STUCCO, CREAM, 0, 0.9, ("-y", "+y"))
             continue
-        for k in range(7):
-            x = p + 0.2 + (q - p - 0.4) * (k + 0.5) / 7
+        count = max(1, round((q - p - 0.4) / 0.39))
+        for k in range(count):
+            x = p + 0.2 + (q - p - 0.4) * (k + 0.5) / count
             if random.random() < 0.02:
                 continue
             mesh.lathe((x, 0.2, z + 0.18), (0, 1, 0), turned, STUCCO, shade(STONE, random.uniform(0.88, 1.02)), 8, False, exact=True)

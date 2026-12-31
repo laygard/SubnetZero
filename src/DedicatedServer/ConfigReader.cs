@@ -208,7 +208,7 @@ internal sealed class ConfigReader
             Report("mapRotation", Texts.Unknown(map, content.Maps.Keys));
         }
 
-        List<string> weapons = content.Weapons.All.Select(weapon => weapon.Id).ToList();
+        List<string> weapons = content.Weapons.All.Where(weapon => !weapon.Reserved).Select(weapon => weapon.Id).ToList();
         foreach ((string setting, IReadOnlyList<string> chosen) in new[] { ("bannedWeapons", game.BannedWeapons), ("allowedWeapons", game.AllowedWeapons) })
         {
             foreach (string weapon in chosen.Where(weapon => !weapons.Contains(weapon)))

@@ -4,5 +4,6 @@
   "model": "assets/props/crate_fruit.glb",
   "size": [0.56, 0.27, 0.4],
   "health": 30,
-  "material": "wood"
+  "material": "wood",
+  "floats": 0.4
 }

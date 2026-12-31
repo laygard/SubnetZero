@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using SubnetZero.Core;
 
@@ -19,6 +20,8 @@ public sealed partial class DecorView : Node3D
     private readonly List<(DecorPiece Piece, Node3D Node)> m_Shown = [];
     private readonly List<(Node3D Node, double Left)> m_Bursts = [];
     private readonly Dictionary<string, StandardMaterial3D> m_Materials = [];
+    private static readonly StringName m_LayersName = "layers";
+    private readonly HashSet<DecorPiece> m_Afloat = [];
     private DecorField? m_Field;
     private int m_Version;
 
@@ -61,7 +64,7 @@ public sealed partial class DecorView : Node3D
 
             if (i == m_Shown.Count)
             {
-                Node3D node = Create(field[i], assets);
+                Node3D node = Create(field[i], assets, field.HasWater);
                 AddChild(node);
                 m_Shown.Add((field[i], node));
             }
@@ -70,6 +73,60 @@ public sealed partial class DecorView : Node3D
             job?.Finish(WeightPerPiece);
             yield return LoadStep.Next;
         }
+    }
+
+    /// <summary>Once for every picture, after the field has moved what floats.</summary>
+    public void ShowFloating()
+    {
+        foreach (int index in m_Field?.Floating ?? [])
+        {
+            if (index >= m_Shown.Count)
+            {
+                continue;
+            }
+
+            (DecorPiece piece, Node3D node) = m_Shown[index];
+            bool moved = m_Afloat.Contains(piece);
+            if (!piece.Afloat && !moved)
+            {
+                continue;
+            }
+
+            if (piece.Afloat != moved)
+            {
+                HoldBackLamps(node, !piece.Afloat);
+                _ = piece.Afloat ? m_Afloat.Add(piece) : m_Afloat.Remove(piece);
+            }
+
+            Place(node, piece);
+        }
+    }
+
+    /// <summary>
+    /// Whatever moves in the light of a lamp makes the engine draw the shadows of that lamp again in every picture. So things
+    /// throw no shadow there as long as they float, only in the sun.
+    /// </summary>
+    private static void HoldBackLamps(Node3D node, bool on)
+    {
+        foreach (MeshInstance3D mesh in ModAssets.FindAll<MeshInstance3D>(node))
+        {
+            if (on && mesh.HasMeta(m_LayersName))
+            {
+                mesh.Layers = mesh.GetMeta(m_LayersName).AsUInt32();
+            }
+            else if (!on)
+            {
+                mesh.SetMeta(m_LayersName, mesh.Layers);
+                mesh.Layers = mesh.Layers == WorldView.LampLayer ? 0 : WorldView.MovingLayer;
+            }
+        }
+    }
+
+    private static void Place(Node3D node, DecorPiece piece)
+    {
+        System.Numerics.Quaternion turn = piece.Rotation;
+        node.Position = WorldView.ToGodot(piece.Position) - new Vector3(0, piece.Afloat ? 0 : piece.Sink, 0);
+        node.Quaternion = new Quaternion(turn.X, turn.Y, turn.Z, turn.W);
     }
 
     /// <summary>Returns false if so much is flying around already that one more would not be noticed.</summary>
@@ -131,7 +188,7 @@ public sealed partial class DecorView : Node3D
         }
     }
 
-    private static Node3D Create(DecorPiece piece, ModAssets assets)
+    private static Node3D Create(DecorPiece piece, ModAssets assets, bool water)
     {
         Vector3 size = WorldView.ToGodot(piece.Type.Extent);
         Node3D node;
@@ -161,8 +218,16 @@ public sealed partial class DecorView : Node3D
         }
 
         LampCasters.Prepare(node);
-        node.Position = WorldView.ToGodot(piece.Position) - new Vector3(0, piece.Sink, 0);
-        node.Rotation = new Vector3(0, piece.Yaw, 0);
+        if (water && piece.Type.Floats > 0)
+        {
+            // Otherwise the light of the surroundings would always keep it at its first place.
+            foreach (MeshInstance3D mesh in ModAssets.FindAll<MeshInstance3D>(node).Where(mesh => mesh.GIMode == GeometryInstance3D.GIModeEnum.Static))
+            {
+                mesh.GIMode = GeometryInstance3D.GIModeEnum.Dynamic;
+            }
+        }
+
+        Place(node, piece);
         return node;
     }
 
@@ -225,6 +290,7 @@ public sealed partial class DecorView : Node3D
 
     private void RemoveLast()
     {
+        m_Afloat.Remove(m_Shown[^1].Piece);
         m_Shown[^1].Node.QueueFree();
         m_Shown.RemoveAt(m_Shown.Count - 1);
     }

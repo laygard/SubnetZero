@@ -7,7 +7,12 @@ namespace SubnetZero.Game;
 /// <param name="Shape">Size of one part in meters. For soft ones only X counts.</param>
 /// <param name="Soft">Dust, smoke and spray instead of solid parts.</param>
 /// <param name="Glow">Bright by itself and stretched along the way, for sparks.</param>
-public sealed record BurstLook(Color Color, Vector3 Shape, int Amount, float Seconds, float Slowest, float Fastest, float Spread, float Gravity, bool Soft = false, bool Glow = false);
+/// <param name="Wet">Round drops, longer along their way.</param>
+public sealed record BurstLook(Color Color, Vector3 Shape, int Amount, float Seconds, float Slowest, float Fastest, float Spread, float Gravity, bool Soft = false, bool Glow = false, bool Wet = false)
+{
+    /// <summary>Turned along the way it flies instead of tumbling.</summary>
+    public bool IsAlong => Glow || Wet;
+}
 
 /// <summary>
 /// A few particle nodes of one kind that are used again and again. If all are busy, the oldest one starts anew: with 32
@@ -50,11 +55,11 @@ public sealed partial class BurstPool : Node3D
                 DampingMin = look.Soft ? 1.5f : 0,
                 DampingMax = look.Soft ? 3 : 0,
                 AngleMin = 0,
-                AngleMax = look.Glow ? 0 : 360,
-                AngularVelocityMin = look.Soft || look.Glow ? 0 : -600,
-                AngularVelocityMax = look.Soft || look.Glow ? 0 : 600,
-                ParticleFlagAlignY = look.Glow,
-                ParticleFlagRotateY = !look.Soft && !look.Glow,
+                AngleMax = look.IsAlong ? 0 : 360,
+                AngularVelocityMin = look.Soft || look.IsAlong ? 0 : -600,
+                AngularVelocityMax = look.Soft || look.IsAlong ? 0 : 600,
+                ParticleFlagAlignY = look.IsAlong,
+                ParticleFlagRotateY = !look.Soft && !look.IsAlong,
                 ScaleAmountCurve = look.Soft ? m_Growing : m_Shrinking,
                 ColorRamp = colors,
                 Mesh = mesh,
@@ -112,6 +117,18 @@ public sealed partial class BurstPool : Node3D
                     AlbedoTexture = look.Shape.X >= 0.2f ? m_Dust : SmokeCloud.Puff,
                     Roughness = 1,
                 },
+            };
+        }
+
+        if (look.Wet)
+        {
+            return new SphereMesh
+            {
+                Radius = look.Shape.X / 2,
+                Height = look.Shape.Y,
+                RadialSegments = 6,
+                Rings = 3,
+                Material = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 0.15f },
             };
         }
 

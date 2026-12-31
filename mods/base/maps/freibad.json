@@ -552,6 +552,11 @@
     {"position": [3.4, 1.6, -17.2], "yaw": 169}
   ],
   "zones": [],
+  "pools": [
+    {"center": [0, -0.73, -2], "size": [18, 1.14, 8]},
+    {"center": [-5, -0.73, 4.5], "size": [8, 1.14, 5]},
+    {"center": [-9, -0.32, 13.3], "size": [7.2, 0.36, 5.4]}
+  ],
   "decor": [
     {"type": "base:table_small", "position": [19.42, 0, 8.48], "yaw": -174},
     {"type": "base:chair", "position": [18.63, 0, 8.43], "yaw": -101},
@@ -573,7 +578,7 @@
     {"type": "base:wood_stool", "position": [-12.91, 0, 11.0], "yaw": -1},
     {"type": "base:mug", "position": [-12.92, 0.43, 11.0], "yaw": -1, "sink": 0.008},
     {"type": "base:swim_ring", "position": [-14.47, 0, 10.4], "yaw": -4},
-    {"type": "base:lounger", "position": [10.59, 0, -6.0], "yaw": 0, "sink": 0.034},
+    {"type": "base:lounger", "position": [10.59, 0, -6.0], "yaw": 0, "sink": 0.033},
     {"type": "base:wood_stool", "position": [9.91, 0, -5.6], "yaw": -1},
     {"type": "base:mug", "position": [9.92, 0.43, -5.6], "yaw": -3, "sink": 0.008},
     {"type": "base:swim_ring", "position": [11.45, 0, -6.2], "yaw": -6},
@@ -613,7 +618,7 @@
     {"type": "base:bottle", "position": [9.9, 0.55, 8.85], "yaw": 0},
     {"type": "base:mug", "position": [9.68, 0.55, 8.75], "yaw": 33},
     {"type": "base:towels", "position": [-20.55, 0.28, 13.93], "yaw": -95, "sink": 0.005},
-    {"type": "base:basket", "position": [-20.45, 0.28, 14.59], "yaw": -84, "sink": 0.007},
+    {"type": "base:basket", "position": [-20.45, 0.28, 14.59], "yaw": -84, "sink": 0.006},
     {"type": "base:bottle", "position": [-20.55, 0.28, 15.03], "yaw": -98, "sink": 0.006},
     {"type": "base:towels", "position": [-18.58, 0.28, 15.75], "yaw": 7},
     {"type": "base:basket", "position": [-19.2, 0.28, 15.65], "yaw": 0},
@@ -761,10 +766,18 @@
     {"type": "base:locker", "position": [15.6, 0, -17.78], "yaw": -90},
     {"type": "base:extinguisher_stand", "position": [15.55, 0, -14.75], "yaw": -90, "sink": 0.04},
     {"type": "base:crate_fruit", "position": [15.0, 0, 14.5], "yaw": 4},
-    {"type": "base:crate_fruit", "position": [15.02, 0.27, 14.5], "yaw": -5, "sink": 0.023},
+    {"type": "base:crate_fruit", "position": [15.02, 0.27, 14.5], "yaw": -5, "sink": 0.027},
     {"type": "base:crate_plastic", "position": [13.6, 0, 11.2], "yaw": 90},
     {"type": "base:crate_plastic", "position": [13.6, 0.25, 11.2], "yaw": 84},
     {"type": "base:waste_bin", "position": [17.55, 0, 14.5], "yaw": 0},
-    {"type": "base:stool_bar", "position": [12.5, 0, 11.6], "yaw": 0}
+    {"type": "base:stool_bar", "position": [12.5, 0, 11.6], "yaw": 0},
+    {"type": "base:swim_ring", "position": [-3.6, -1.2, -2.4], "yaw": 20},
+    {"type": "base:swim_ring", "position": [1.4, -1.2, -1.2], "yaw": 140},
+    {"type": "base:swim_ring", "position": [5.2, -1.2, -3.1], "yaw": 75},
+    {"type": "base:swim_ring", "position": [-5.6, -0.6, 4.2], "yaw": 200},
+    {"type": "base:swim_ring", "position": [-3.1, -0.6, 3.6], "yaw": 310},
+    {"type": "base:swim_ring", "position": [-10.2, -0.4, 13.4], "yaw": 45},
+    {"type": "base:swim_ring", "position": [-7.6, -0.4, 12.8], "yaw": 260},
+    {"type": "base:crate_plastic", "position": [-1.6, -1.2, -3.3], "yaw": 30}
   ]
 }

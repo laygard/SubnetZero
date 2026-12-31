@@ -9,28 +9,53 @@ namespace SubnetZero.Core;
 /// <summary>One thing on the map during a match.</summary>
 public sealed class DecorPiece
 {
-    private readonly float m_Sine;
-    private readonly float m_Cosine;
     private readonly Aabb m_Shape;
+    private Quaternion m_Back;
 
     internal DecorPiece(DecorInfo type, Vector3 position, float yaw, float sink = 0)
     {
-        (Type, Position, Yaw, Sink, Health) = (type, position, yaw, sink, type.Health);
-        (m_Sine, m_Cosine) = MathF.SinCos(yaw);
+        (Type, Rest, RestYaw, Sink, Health) = (type, position, yaw, sink, type.Health);
         Vector3 size = type.Extent;
         m_Shape = new Aabb(new Vector3(-size.X / 2, 0, -size.Z / 2), new Vector3(size.X / 2, size.Y, size.Z / 2));
-        Center = position + new Vector3(0, size.Y / 2, 0);
         Radius = size.Length() / 2;
+        MoveTo(position, Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw), false);
     }
 
     public DecorInfo Type { get; }
-    public Vector3 Position { get; }
-    public float Yaw { get; }
+
+    /// <summary>Where it stands when no water moves it.</summary>
+    public Vector3 Rest { get; }
+
+    public float RestYaw { get; }
+
+    /// <summary>The middle of its lower side at this moment.</summary>
+    public Vector3 Position { get; private set; }
+
+    /// <summary>Turns directions of the model into those of the map.</summary>
+    public Quaternion Rotation { get; private set; }
+
+    /// <summary>Whether it moves with the water at this moment.</summary>
+    public bool Afloat { get; private set; }
+
+    /// <summary>The direction of its front, seen from the top.</summary>
+    public float Yaw
+    {
+        get
+        {
+            if (!Afloat)
+            {
+                return RestYaw;
+            }
+
+            Vector3 side = Vector3.Transform(Vector3.UnitX, Rotation), front = Vector3.Transform(Vector3.UnitZ, Rotation);
+            return MathF.Abs(side.Y) < 0.7f ? MathF.Atan2(-side.Z, side.X) : MathF.Atan2(front.X, front.Z);
+        }
+    }
 
     /// <summary>How much lower it is drawn. See <see cref="MapDecor.Sink"/>.</summary>
     public float Sink { get; }
 
-    public Vector3 Center { get; }
+    public Vector3 Center { get; private set; }
 
     /// <summary>Of the ball around the whole thing.</summary>
     public float Radius { get; }
@@ -52,6 +77,30 @@ public sealed class DecorPiece
     internal float Health { get; set; }
     internal List<DecorPiece> Load { get; } = [];
 
+    /// <summary>What it floats on, if it does not float by itself.</summary>
+    internal DecorPiece? Raft { get; set; }
+
+    internal FloatPlan? Plan { get; set; }
+
+    /// <summary>The space it takes at its place.</summary>
+    internal Aabb RestBounds
+    {
+        get
+        {
+            (float sine, float cosine) = MathF.SinCos(RestYaw);
+            Vector3 half = m_Shape.Max with { Y = 0 };
+            var wide = new Vector3((MathF.Abs(cosine) * half.X) + (MathF.Abs(sine) * half.Z), 0, (MathF.Abs(sine) * half.X) + (MathF.Abs(cosine) * half.Z));
+            return new Aabb(Rest - wide, Rest + wide + new Vector3(0, m_Shape.Max.Y, 0));
+        }
+    }
+
+    internal void MoveTo(Vector3 position, Quaternion rotation, bool afloat)
+    {
+        (Position, Rotation, Afloat) = (position, rotation, afloat);
+        m_Back = Quaternion.Conjugate(rotation);
+        Center = position + Vector3.Transform(new Vector3(0, m_Shape.Max.Y / 2, 0), rotation);
+    }
+
     /// <summary>Distance to the point where a ray enters the thing, 0 if it starts inside, or null if it misses.</summary>
     public float? Intersect(Vector3 origin, Vector3 direction, float margin = 0)
     {
@@ -59,14 +108,14 @@ public sealed class DecorPiece
         return grown.Intersect(ToLocal(origin - Position), ToLocal(direction))?.Near;
     }
 
-    /// <summary>Whether a point is above or below the thing, seen from the top.</summary>
+    /// <summary>Whether a point is above or below the thing at its place, seen from the top.</summary>
     internal bool Covers(Vector3 point)
     {
-        Vector3 local = ToLocal(point - Position);
+        Vector3 local = Vector3.Transform(point - Rest, Quaternion.CreateFromAxisAngle(Vector3.UnitY, -RestYaw));
         return local.X > m_Shape.Min.X && local.X < m_Shape.Max.X && local.Z > m_Shape.Min.Z && local.Z < m_Shape.Max.Z;
     }
 
-    private Vector3 ToLocal(Vector3 way) => new((way.X * m_Cosine) - (way.Z * m_Sine), way.Y, (way.X * m_Sine) + (way.Z * m_Cosine));
+    private Vector3 ToLocal(Vector3 way) => Vector3.Transform(way, m_Back);
 }
 
 /// <summary>
@@ -87,9 +136,16 @@ public sealed class DecorField
     /// <summary>Middle and radius of every piece, close together in memory, because every bullet looks at all of them.</summary>
     private readonly List<Vector4> m_Balls = [];
     private readonly int m_FromMap;
+    private readonly GameMap m_Map;
+
+    /// <summary>Everything that water can move, what carries something before its load. Null until there is water the first time.</summary>
+    private List<int>? m_Floating;
+    private readonly List<FloatPlan> m_Plans = [];
+    private List<Aabb> m_Solid = [];
 
     public DecorField(GameMap map, IReadOnlyList<DecorInfo> types)
     {
+        m_Map = map;
         Dictionary<string, DecorInfo> known = types.ToDictionary(type => type.Id);
         m_Pieces.AddRange(map.Decor.Select(entry => new DecorPiece(known[entry.Type], entry.Position, entry.Yaw, entry.Sink)));
         m_FromMap = m_Pieces.Count;
@@ -121,6 +177,8 @@ public sealed class DecorField
             }
         }
 
+        m_Floating?.RemoveAll(index => index >= m_FromMap);
+        m_Plans.RemoveAll(plan => m_Pieces.FindIndex(piece => piece.Plan == plan) >= m_FromMap);
         m_Pieces.RemoveRange(m_FromMap, m_Pieces.Count - m_FromMap);
         m_Balls.RemoveRange(m_FromMap, m_Balls.Count - m_FromMap);
         foreach (DecorPiece piece in m_Pieces)
@@ -143,6 +201,11 @@ public sealed class DecorField
         m_Pieces.Add(piece);
         m_Balls.Add(new Vector4(piece.Center, piece.Radius));
         Support(piece);
+        if (m_Floating is not null)
+        {
+            LetFloat(m_Pieces.Count - 1);
+        }
+
         Version++;
         return m_Pieces.Count - 1;
     }
@@ -161,7 +224,14 @@ public sealed class DecorField
             {
                 piece.Gone = true;
                 taken.Add(m_Pieces.IndexOf(piece));
-                piece.Load.ForEach(open.Enqueue);
+                foreach (DecorPiece other in piece.Load)
+                {
+                    // What has floated away does not stand on it any more.
+                    if (!other.Afloat || other.Raft == piece)
+                    {
+                        open.Enqueue(other);
+                    }
+                }
             }
         }
 
@@ -230,10 +300,129 @@ public sealed class DecorField
         Version++;
     }
 
+    /// <summary>Whether water can ever move something here.</summary>
+    public bool HasWater => m_Map.Water is not null || m_Map.Pools.Count > 0;
+
+    /// <summary>Numbers of the pieces that water can move. Empty before the first call of <see cref="Float"/>.</summary>
+    public IReadOnlyList<int> Floating => m_Floating ?? (IReadOnlyList<int>)[];
+
+    /// <summary>
+    /// Moves everything that floats to where it is at this moment. Server and clients do it with the same numbers.
+    /// </summary>
+    /// <param name="flood">Height of the rising water, or negative infinity.</param>
+    /// <param name="seconds">Since the server was started. Decides where things drift.</param>
+    /// <param name="still">For modes in which a moving thing would tell who is real: only basins carry things, and those never move.</param>
+    public void Float(float flood, double seconds, bool still = false)
+    {
+        if (!HasWater)
+        {
+            return;
+        }
+
+        if (m_Floating is null)
+        {
+            m_Floating = [];
+            m_Solid = [.. m_Map.Original.Boxes.Select(box => box.Bounds)];
+            // The largest ones choose their place first.
+            int[] order = [.. Enumerable.Range(0, m_FromMap).OrderByDescending(index => m_Pieces[index].Radius).ThenBy(index => index)];
+            HashSet<DecorPiece> carried = [];
+            foreach (DecorPiece piece in m_Pieces.Take(m_FromMap).Where(CanFloat))
+            {
+                Collect(piece, carried);
+            }
+
+            m_Solid.AddRange(m_Pieces.Take(m_FromMap).Where(piece => piece.Type.IsLoose && !CanFloat(piece) && !carried.Contains(piece)
+                && MathF.Min(piece.Type.Extent.X, MathF.Min(piece.Type.Extent.Y, piece.Type.Extent.Z)) > SolidMeters).Select(piece => piece.RestBounds));
+            foreach (int index in order.Where(index => !carried.Contains(m_Pieces[index])))
+            {
+                LetFloat(index);
+            }
+
+            for (int i = m_FromMap; i < m_Pieces.Count; i++)
+            {
+                LetFloat(i);
+            }
+        }
+
+        foreach (int index in m_Floating)
+        {
+            DecorPiece piece = m_Pieces[index];
+            if (piece.Plan is FloatPlan plan)
+            {
+                (Vector3 position, Quaternion turn, bool afloat) = plan.At(still ? float.NegativeInfinity : flood, seconds, still);
+                piece.MoveTo(position, turn, afloat);
+            }
+            else if (piece.Raft is DecorPiece raft)
+            {
+                Quaternion change = raft.Rotation * Quaternion.CreateFromAxisAngle(Vector3.UnitY, -raft.RestYaw);
+                piece.MoveTo(raft.Position + Vector3.Transform(piece.Rest - raft.Rest, change), change * Quaternion.CreateFromAxisAngle(Vector3.UnitY, piece.RestYaw), raft.Afloat);
+            }
+
+            m_Balls[index] = new Vector4(piece.Center, piece.Radius);
+        }
+    }
+
+    /// <summary>Thinner things do not hold back what floats.</summary>
+    private const float SolidMeters = 0.25f;
+
+    /// <summary>Something that sinks can ride on a raft of at least twice its size.</summary>
+    private const float HeavyShare = 0.5f;
+
+    private bool CanFloat(DecorPiece piece)
+    {
+        return piece.Type.Floats > 0 && !piece.Load.Any(load => IsFromMap(load) && load.Type.Floats <= 0 && Volume(load) > Volume(piece) * HeavyShare);
+
+        static float Volume(DecorPiece piece) => piece.Type.Extent.X * piece.Type.Extent.Y * piece.Type.Extent.Z;
+    }
+
+    private bool IsFromMap(DecorPiece piece) => m_Pieces.IndexOf(piece) < m_FromMap;
+
+    private static void Collect(DecorPiece piece, HashSet<DecorPiece> carried)
+    {
+        foreach (DecorPiece load in piece.Load.Where(carried.Add))
+        {
+            Collect(load, carried);
+        }
+    }
+
+    /// <summary>Decides how a piece moves, together with everything on it.</summary>
+    private void LetFloat(int index)
+    {
+        DecorPiece piece = m_Pieces[index];
+        DecorPiece? below = index < m_FromMap ? null : m_Pieces.Find(other => other.Load.Contains(piece));
+        if (below is not null && (below.Plan is not null || below.Raft is not null))
+        {
+            Ride(piece, below);
+        }
+        else if (CanFloat(piece))
+        {
+            float top = piece.Rest.Y + piece.Type.Extent.Y;
+            piece.Plan = FloatPlan.Create(piece, m_Map, m_Solid, m_Plans, MathF.Max(0, Top(piece) - top));
+            m_Plans.Add(piece.Plan);
+            m_Floating!.Add(index);
+            foreach (DecorPiece load in piece.Load.Where(IsFromMap))
+            {
+                Ride(load, piece);
+            }
+        }
+
+        float Top(DecorPiece one) => one.Load.Where(IsFromMap).Select(Top).Append(one.Rest.Y + one.Type.Extent.Y).Max();
+    }
+
+    private void Ride(DecorPiece piece, DecorPiece raft)
+    {
+        piece.Raft = raft;
+        m_Floating!.Add(m_Pieces.IndexOf(piece));
+        foreach (DecorPiece load in piece.Load.Where(IsFromMap))
+        {
+            Ride(load, piece);
+        }
+    }
+
     private void Support(DecorPiece piece)
     {
         DecorPiece? below = m_Pieces.Find(other => other != piece
-            && MathF.Abs(other.Position.Y + other.Type.Extent.Y - piece.Position.Y) < Touching && other.Covers(piece.Position));
+            && MathF.Abs(other.Rest.Y + other.Type.Extent.Y - piece.Rest.Y) < Touching && other.Covers(piece.Rest));
         below?.Load.Add(piece);
     }
 }

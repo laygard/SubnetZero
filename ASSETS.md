@@ -56,9 +56,17 @@ Shots, empty clicks and the moving parts while reloading of pistols, submachine 
 
 Pitch, strength and echo are changed, and some weapons are mixed from two recordings. The weapons of the game are invented and do not represent the recorded ones.
 
+## Fanfares
+
+`mods/base/assets/sounds/fanfare_*.ogg` are played by `tools/assets/fanfares.py` on single notes of trumpet, horn, trombone, timpani, snare and cymbals from the [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) by Versilian Studios, commit `52ceb8232052f43e60090dbdccc6eff7d0252ac2`, released as CC0 1.0 (`LICENSE` in that repository). `fanfare_stadium` also has "Crowd Cheer II" by FoolBoyMedia (https://freesound.org/s/397435/, CC0 1.0, copy in RezAIT00/rezsfx). `fanfare_retro` is calculated. The tunes are written for the game, except `fanfare_tell`: the overture to "Guillaume Tell" by Gioachino Rossini, 1829, public domain.
+
 ## Steps and landings
 
 `mods/base/assets/sounds/step_*.ogg` and `land_*.ogg` are mixed by `tools/assets/step_sounds.py` from recordings by Nox_Sound on Freesound (https://freesound.org/people/Nox_Sound/), released as CC0 1.0: numbers 490951 (hard dirty ground, wading), 530384 (gritty stones), 543685 (wood), 548384 (mud), 556002 (gravel), 556042 (grass), 558472 (rock), 564893 (wet sand) and 496420 (leaves), each at `https://freesound.org/s/<number>/`. Used were the single footfalls cut from them in https://github.com/hoffspot/conquest, commit `2d73b28ff1641c5fe14bc90f699077dbe5b1b79a`, folder `client/sounds`. The ringing of metal, the hollow sound of boards and plastic and the click of tiles are calculated and lie on top of a recording.
+
+## Announcer of the kill streaks
+
+`mods/base/assets/sounds/streak_*.ogg` is a computed voice, no recording and no copy of a real announcer. `tools/assets/announcer.py` lets it speak with [Kokoro 82M](https://huggingface.co/hexgrad/Kokoro-82M) (weights under Apache 2.0, stock voice `am_fenrir`) through [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0), makes it deeper and adds the hall. Neither the model nor the program is part of the game.
 
 ## Sounds of the world, of water, traps, signals and chickens
 
@@ -69,7 +77,7 @@ Pitch, strength and echo are changed, and some weapons are mixed from two record
 | `beep` | zerolagtime | https://freesound.org/s/144418/ | Mazzega720/irineu-mod |
 | `body_fall_*` | leonelmail | https://freesound.org/s/504626/ | webdevcody/survive-the-night-fps |
 | `body_fall_*` | Wigglesworth | https://freesound.org/s/853591/ | jaher/shadow-six |
-| `break_cardboard`, `hit`, `hurt_*`, `impact_*`, `kill`, `wall_concrete_crack`, `impact_shield_*`, `weapons/shield_shot_*` | Kenney | https://kenney.nl/assets/impact-sounds | RezAIT00/rezsfx |
+| `break_cardboard`, `headshot_*`, `hit`, `hurt_*`, `impact_*`, `kill`, `wall_concrete_crack`, `impact_shield_*`, `weapons/shield_shot_*` | Kenney | https://kenney.nl/assets/impact-sounds | RezAIT00/rezsfx |
 | `break_cardboard`, `break_plant`, `impact_grass_*` | j1987, DDT197, vibe_crc, sillygrizzlies | https://freesound.org/s/106114/ https://freesound.org/s/445788/ https://freesound.org/s/59315/ https://freesound.org/s/635053/ | webdevcody/survive-the-night-fps |
 | `break_cardboard`, `impact_grass_*`, `impact_sand_*` | worthahep88 | https://freesound.org/s/319222/ https://freesound.org/s/319229/ | birkmann/zugriff |
 | `break_ceramic`, `break_plastic`, `impact_plastic_*`, `impact_tiles_*`, `menu`, `trap_click`, `trap_spring` | rubberduck | https://opengameart.org/content/100-cc0-sfx | RezAIT00/rezsfx |
@@ -104,10 +112,17 @@ Pitch, strength and echo are changed, and some weapons are mixed from two record
 | `impact_metal_*`, `impact_shield_2` | aust_paul | https://freesound.org/s/30932/ | jaher/shadow-six |
 | `impact_sand_*` | modusmogulus | https://freesound.org/s/789388/ | StarKnightt/counter-strike-in-browser |
 | `impact_water_*` | rubberduck | https://opengameart.org/content/40-cc0-water-splash-slime-sfx | RezAIT00/rezsfx |
+| `headshot_pan`, `headshot_spring`, `headshot_giggle` | RP1312 | https://freesound.org/s/350710/ | RezAIT00/rezsfx |
+| `headshot_goose` | antique98 | https://freesound.org/s/160686/ | RezAIT00/rezsfx |
+| `headshot_cork` | Vehicle | https://opengameart.org/content/fantasy-accessory-sfx-library | RezAIT00/rezsfx |
+| `headshot_cork`, `headshot_giggle` | Reitanna | https://freesound.org/s/264152/ https://freesound.org/s/351170/ | RezAIT00/rezsfx |
+| `headshot_horn` | wildebrasje | https://freesound.org/s/126408/ | RezAIT00/rezsfx |
+| `headshot_goat` | beskhu | https://freesound.org/s/273911/ | RezAIT00/rezsfx |
 | `level_down`, `level_up`, `trap_gift` | frubu | https://freesound.org/s/161552/ | RezAIT00/rezsfx |
 | `radio` | SEF7 | https://freesound.org/s/701326/ | Warexpor/DarkwoodMP-YokWare |
 | `round_attack`, `round_defend` | germanio | https://freesound.org/s/369912/ | RezAIT00/rezsfx |
 | `round_attack`, `round_defend` | johnthewizar | https://freesound.org/s/264787/ | RezAIT00/rezsfx |
+| `zombie/groan_*`, `zombie/turn_*`, `zombie/swing_*` (with the own swing of the knife) | artisticdude | https://opengameart.org/content/zombies-sound-pack | RezAIT00/rezsfx |
 | `round_defend` | cabled_mess | https://freesound.org/s/369428/ | RezAIT00/rezsfx |
 | `scream_*` | GreatNate98 | https://freesound.org/s/353086/ | RezAIT00/rezsfx |
 | `scream_*` | AlineAudio (now tonsil5) | https://freesound.org/s/416840/ | RezAIT00/rezsfx |
@@ -121,7 +136,7 @@ Pitch, strength and echo are changed, and some weapons are mixed from two record
 | `taunt_knock` | Tombombadil1988 | https://freesound.org/s/351144/ | RezAIT00/rezsfx |
 | `taunt_whistle` | deleted_user_4389770 | https://freesound.org/s/241258/ | Mazzega720/irineu-mod |
 | `trap_alarm` | Mrtenant | https://freesound.org/s/418705/ | RezAIT00/rezsfx |
-| `trap_spring` | reelworldstudio | https://freesound.org/s/161122/ | Mazzega720/irineu-mod |
+| `trap_spring`, `headshot_spring` | reelworldstudio | https://freesound.org/s/161122/ | Mazzega720/irineu-mod |
 | `underwater` | Tim_Verberne | https://freesound.org/s/482167/ | cyberced21/project-serotonin |
 | `wall_brick_*`, `wall_brick_crack`, `wall_concrete_*` | Squirrel_404 | https://freesound.org/s/829103/ | Leonxlnx/issen |
 | `wall_brick_*`, `wall_concrete_*` | xkeril | https://freesound.org/s/703247/ | AnthonE/Gates |
@@ -150,6 +165,7 @@ Commits of the copies: https://github.com/AnthonE/Gates `907e281edcfcb2e96b323cd
 | Files | Source | Loaded from |
 |---|---|---|
 | `explosion.png`, `smoke.png`, `flames.png`, `fireball.png`, gas in `muzzle.png` | Explosion02HD, WispySmoke01, Flame02, FireBall01 and FireBall04 from [Free VFX image sequences and flipbooks](https://unity.com/blog/engine-platform/free-vfx-image-sequences-flipbooks) by Unity Technologies (Unity Labs Paris), released there under CC0 (seen 2026-12-30) | https://github.com/g0ddest/renethack, commit `9bde1b91693183640c6c5fecf904df451240a2c8`, `client/godot/art/cc0/unity-labs` |
+| `fountain.png` | computed from drops by `tools/assets/fountain_pictures.py`, no source | |
 | tongues in `muzzle.png` | muzzle_01, 03, 04 and 05 from [Particle Pack](https://kenney.nl/assets/particle-pack) by Kenney, CC0 | https://github.com/Calinou/kenney-particle-pack, commit `ab7086639ee73be31abd87feb21bf1402d4e8144` |
 
 ## Rifles after a high-poly model
@@ -180,7 +196,7 @@ The program code of MakeHuman and MPFB (GPL and AGPL) is not used and not part o
 
 ## Models made by AI
 
-These models were made with an AI and are published as CC0 1.0 by the site named here. `photo_hen.py` makes the chickens small, colors them and cuts them into the parts that move. `figure_soldier.py` and `figure_civilian.py` give the people masks, other faces and colors, `figure_gear.py` adds the hats, goggles, night vision, headset and backpack of the defenders, which are our own, `figure_fit.py` puts everything onto our skeleton, `figure_pictures.py` stores the pictures once for all. Their gloves are our own, from `figures.py`.
+These models were made with an AI and are published as CC0 1.0 by the site named here. `photo_hen.py` makes the chickens small, colors them and cuts them into the parts that move. `figure_soldier.py` and `figure_civilian.py` give the people masks, other faces and colors, `figure_gear.py` adds the hats, goggles, night vision, headset and backpack of the defenders, which are our own, `figure_fit.py` puts everything onto our skeleton, `figure_pictures.py` stores the pictures once for all. Their gloves are our own, from `figures.py`. `figure_zombie.py` makes the zombies: dead skin, wounds, blood and dirt are painted by the script, and their bare hands (`zombie_hands_*.ktx2`) come from `zombie_hands.py`.
 
 | File | Model | Source | License |
 |---|---|---|---|
@@ -188,3 +204,5 @@ These models were made with an AI and are published as CC0 1.0 by the site named
 | `characters/operator*.glb` and `operator*.ktx2`, vest in `raider.glb` and `raider_3.glb` (`raider*_vest_*.ktx2`) | Soldier (rigged), AI-made (Meshy) | https://grab3d.com/models/characters/soldier/ | CC0 1.0 |
 | `characters/raider.glb`, `raider_arms.glb`, `raider_3*.glb` with their `.ktx2`, bare arms in `operator_5*` | Man in T-Shirt and Jeans (rigged), AI-made (Meshy) | https://grab3d.com/models/characters/man-in-t-shirt/ | CC0 1.0 |
 | `characters/raider_2*.glb`, `raider_4*.glb` with their `.ktx2` | Hiker (rigged), AI-made (Meshy) | https://grab3d.com/models/characters/hiker/ | CC0 1.0 |
+| `characters/zombie.glb`, `zombie_arms.glb`, `zombie_3*.glb` with their `.ktx2` | Man in T-Shirt and Jeans (rigged), AI-made (Meshy) | https://grab3d.com/models/characters/man-in-t-shirt/ | CC0 1.0 |
+| `characters/zombie_2*.glb`, `zombie_4*.glb` with their `.ktx2` | Hiker (rigged), AI-made (Meshy) | https://grab3d.com/models/characters/hiker/ | CC0 1.0 |

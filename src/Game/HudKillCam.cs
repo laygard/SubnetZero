@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using SubnetZero.Net;
 
 namespace SubnetZero.Game;
 
@@ -17,6 +18,7 @@ public sealed partial class HudKillCam : HudPart
     private readonly Label m_Details;
     private readonly Label m_Facts;
     private readonly Label m_Skip;
+    private readonly HudShotAngle m_Angle = new();
     private KillCamState m_State;
     private Texture2D? m_Picture;
     private float m_Blink;
@@ -31,6 +33,7 @@ public sealed partial class HudKillCam : HudPart
         m_Facts = Text(18, HudTheme.Text);
         m_Skip = Text(18, HudTheme.Text);
         m_Skip.HorizontalAlignment = HorizontalAlignment.Right;
+        AddChild(m_Angle);
         TextureFilter = TextureFilterEnum.LinearWithMipmaps;
     }
 
@@ -46,6 +49,12 @@ public sealed partial class HudKillCam : HudPart
         string far = Loca.Text("killcam.distance", MathF.Max(1, MathF.Round(state.Distance)));
         m_Facts.Text = state.Health > 0 ? $"{far}   {Loca.Text("killcam.health", state.Health)}" : far;
         m_Skip.Text = Loca.Text("killcam.skip");
+        m_Angle.Shown = state.Shot is not null;
+        if (state.Shot is KillShot shot)
+        {
+            m_Angle.Show(shot);
+        }
+
         QueueRedraw();
     }
 
@@ -60,6 +69,7 @@ public sealed partial class HudKillCam : HudPart
         m_Killer.Position = plate.Position + new Vector2(22, 10);
         m_Details.Position = plate.Position + new Vector2(22, 50);
         m_Facts.Position = plate.Position + new Vector2(22, 76);
+        (m_Angle.Position, m_Angle.Size) = (new Vector2(plate.End.X + 12, plate.Position.Y), new Vector2(HudShotAngle.Width, PlateHeight));
     }
 
     public override void _Draw()

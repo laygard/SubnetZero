@@ -15,6 +15,8 @@ public static class FlagCloth
         shader_type spatial;
         render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 
+        """ + Wind.Code + """
+
         // White parts of the picture stay white.
         uniform sampler2D mask : filter_linear_mipmap_anisotropic, repeat_disable;
         uniform vec3 tint : source_color = vec3(0.5);
@@ -29,6 +31,7 @@ public static class FlagCloth
             float wave = sin(way) * 0.035 + sin(slow) * 0.055;
             VERTEX += NORMAL * wave * loose;
             VERTEX.y += sin(slow * 0.8) * 0.02 * UV.x;
+            VERTEX += to_model(blast_wind(MODEL_MATRIX[3].xyz), MODEL_MATRIX) * 0.35 * loose;
             slope = (cos(way) * 0.035 * 7.5 + cos(slow) * 0.055 * 3.1) * loose;
             NORMAL = normalize(NORMAL - TANGENT * slope);
         }

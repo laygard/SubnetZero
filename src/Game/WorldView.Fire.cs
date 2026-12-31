@@ -118,6 +118,12 @@ public sealed partial class WorldView
             return;
         }
 
+        if (FeelsBlasts)
+        {
+            Wind.Explode(position, radius);
+            m_Swinging.Explode(position, radius, (from, to) => m_GameMap?.IsFreeLine(ToCore(from), ToCore(to - from)) != false);
+        }
+
         m_Blasts.RemoveAll(old => m_Time - old.Time > HitMemory);
         m_Blasts.Add((position, radius, m_Time));
         BlastGround ground = m_Impacts.ShowExplosion(position, radius);
@@ -170,6 +176,16 @@ public sealed partial class WorldView
 
     /// <summary>For pictures of the effects.</summary>
     public Vector3 GroundBelow(Vector3 place) => m_GameMap?.FirstHit(ToCore(place), -System.Numerics.Vector3.UnitY, 30) is (float down, _) ? place + (Vector3.Down * down) : place;
+
+    /// <summary>For pictures of the effects: one bullet flies to the first wall.</summary>
+    /// <param name="way">Length 1.</param>
+    public void ShowHit(Vector3 from, Vector3 way, Weapon weapon)
+    {
+        if (m_GameMap?.FirstHit(ToCore(from), ToCore(way), 80) is (float distance, _))
+        {
+            ShowShot(from, [new TraceResult(ToCore(from + (way * distance)), 0, default, 0)], weapon, 0);
+        }
+    }
 
     private void ClearFire()
     {

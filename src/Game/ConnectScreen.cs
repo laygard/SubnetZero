@@ -398,14 +398,14 @@ public sealed partial class ConnectScreen : Control
         if (file != m_PictureOf)
         {
             m_PictureOf = file;
-            m_Reading = Task.Run(() => file is null ? null : Read(file));
+            m_Reading = BackgroundWork.Start(() => file is null ? null : Read(file));
         }
 
         if (m_View.Map != m_PlanOf)
         {
             m_PlanOf = m_View.Map;
             m_Plan.Map = null;
-            m_Drawing = m_PlanOf is GameMap plan ? Task.Run(() => MapPicture.Of(plan)) : null;
+            m_Drawing = m_PlanOf is GameMap plan ? BackgroundWork.Start(() => MapPicture.Of(plan)) : null;
         }
 
         m_Plan.ShowsSites = m_View.Mode is not null && m_View.Content is not null && UsesSites(m_View.Mode, m_View.Content);

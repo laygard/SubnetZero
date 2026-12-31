@@ -12,7 +12,11 @@ namespace SubnetZero.Game;
 /// <param name="Alpha">Share of the current tick that has already passed.</param>
 /// <param name="Look">How far the view has turned since the last frame (yaw, pitch), without the recoil.</param>
 /// <param name="Hidden">Nothing is held, for example after death or as an object.</param>
-public readonly record struct ViewFrame(PlayerState State, Weapon Weapon, int TickRate, float Alpha, Vector2 Look, bool Hidden, float Tactical = 0);
+public readonly record struct ViewFrame(PlayerState State, Weapon Weapon, int TickRate, float Alpha, Vector2 Look, bool Hidden, MovementSettings? Rules = null)
+{
+    /// <summary>How long the reload takes that is going on.</summary>
+    public float ReloadTicks => Mathf.Max(1, WeaponHandling.ReloadTicksOf(Weapon, State.Active.Magazine, Rules ?? new MovementSettings(), TickRate));
+}
 
 /// <summary>
 /// The own weapon with both arms. All movement is calculated here from the state of the player, there are no clips.
@@ -40,6 +44,8 @@ public sealed partial class ViewModel : Node3D
     private Node3D? m_Arms;
     private bool m_InFist;
     private Vector3 m_Held = m_Hip;
+    private ArmPose? m_OtherArm;
+    private Vector3 m_ArmsPlace, m_ArmsTurn;
     private ArmPose m_Arm;
     private Vector3? m_Forearm;
     private float m_Raise;
@@ -69,6 +75,9 @@ public sealed partial class ViewModel : Node3D
 
     /// <summary>The hands have finished a reload early, because a round was still in the chamber. The rest of its sound does not fit any more.</summary>
     public bool HandsAreQuiet { get; private set; }
+
+    /// <summary>The sound of the reload has a step here that the hands leave out.</summary>
+    public bool HandsSkipStep => m_Moves?.SkipsStep == true;
 
     /// <summary>Where the hands are, for the check of the grips.</summary>
     public HandMoves? Moves => m_Moves;
@@ -244,6 +253,7 @@ public sealed partial class ViewModel : Node3D
         position += m_Moves?.Place ?? Vector3.Zero;
         turn += m_Moves?.Turn ?? Vector3.Zero;
         m_Arm = BladeMoves.Rest(frame.Weapon);
+        m_OtherArm = fist && BladeMoves.UsesBothArms(frame.Weapon) ? BladeMoves.Other(frame.Weapon, false, null) : null;
         Blow(frame.Weapon, delta, ref position, ref turn);
         Throw(frame, delta, ref position, ref turn);
         Fidget(frame, delta, ref position, ref turn);
@@ -253,6 +263,7 @@ public sealed partial class ViewModel : Node3D
             Transform3D held = m_Arm.Weapon(m_Moves.Right);
             var more = Basis.FromEuler(turn);
             m_Weapon.Transform = new Transform3D(more * held.Basis, held.Origin + position);
+            (m_ArmsPlace, m_ArmsTurn) = (position, turn);
             m_Forearm = more * m_Arm.Forearm;
         }
         else
@@ -342,6 +353,7 @@ public sealed partial class ViewModel : Node3D
         if (m_InFist)
         {
             m_Arm = BladeMoves.Blow(weapon, other, share);
+            m_OtherArm = m_OtherArm is null ? null : BladeMoves.Other(weapon, other, share);
             Wobble(weapon, share, ref turn);
             return;
         }
@@ -444,10 +456,10 @@ public sealed partial class ViewModel : Node3D
             return;
         }
 
-        float total = Mathf.Max(1, WeaponHandling.ReloadTicksOf(weapon, state.Active.Magazine, frame.Tactical, frame.TickRate));
+        float total = frame.ReloadTicks;
         float now = Mathf.Clamp(1 - ((state.ReloadTicks - frame.Alpha) / total), 0, 1);
         // The pouches are below the picture, whatever the weapon does.
-        m_Moves.Reload(now, empty, Eyes * (weapon.Slot == 2 ? new Vector3(-0.12f, -0.52f, -0.2f) : new Vector3(-0.16f, -0.62f, -0.26f)));
+        m_Moves.Reload(now, empty ? 0 : Math.Max((int)state.Active.Magazine, 1), Eyes * (weapon.Slot == 2 ? new Vector3(-0.12f, -0.52f, -0.2f) : new Vector3(-0.16f, -0.62f, -0.26f)));
         HandsAreQuiet = !m_Moves.FromEmpty && now > HandMoves.QuietFrom(weapon);
     }
 
@@ -474,7 +486,7 @@ public sealed partial class ViewModel : Node3D
             return 0;
         }
 
-        float total = Mathf.Max(1, WeaponHandling.ReloadTicksOf(frame.Weapon, state.Active.Magazine, frame.Tactical, frame.TickRate));
+        float total = frame.ReloadTicks;
         return FromShield(Mathf.Clamp(1 - ((state.ReloadTicks - frame.Alpha) / total), 0, 1));
     }
 
@@ -493,6 +505,10 @@ public sealed partial class ViewModel : Node3D
         {
             Transform3D shield = m_Model!.GlobalTransform.AffineInverse() * Shield.GlobalTransform;
             left = m_Bent.IsStiff ? null : HandPose.At(Shield.Hands?.Support?.Moved(shield), left, m_AtWeapon);
+        }
+        else if (m_OtherArm is ArmPose arm)
+        {
+            left = arm.Mirrored(m_Moves.Right).Moved(Eyes * new Transform3D(Basis.FromEuler(m_ArmsTurn), m_ArmsPlace));
         }
         else if (left is not null && m_FreeHand > 0)
         {

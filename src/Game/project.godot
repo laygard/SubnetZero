@@ -4,7 +4,7 @@ config_version=5
 [application]
 
 config/name="SubnetZero"
-config/version="0.15.0"
+config/version="0.16.0"
 run/main_scene="res://Main.tscn"
 config/icon="res://icon.png"
 config/features=PackedStringArray("4.8", "C#", "Forward Plus")
@@ -21,6 +21,33 @@ window/stretch/aspect="expand"
 
 project/assembly_name="SubnetZero"
 project/solution_directory="../.."
+
+[shader_globals]
+
+wind={
+"type": "vec4",
+"value": Vector4(0.86, 0.51, 1, 0)
+}
+blast_1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+blast_2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+blast_3={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+blast_4={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+blast_reach={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 
 [rendering]
 

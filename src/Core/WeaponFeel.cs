@@ -69,6 +69,9 @@ public enum SwingStyle
     Swing,
     Chop,
     Slap,
+
+    /// <summary>Bare hands: both arms are stretched out and strike in turns.</summary>
+    Claw,
 }
 
 /// <summary>Aiming over the sights with weapons that have no scope. Everything that is missing comes from the class of the weapon.</summary>

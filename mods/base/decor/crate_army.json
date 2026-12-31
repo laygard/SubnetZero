@@ -4,5 +4,6 @@
   "model": "assets/props/crate_army.glb",
   "size": [0.816, 0.3, 0.538],
   "health": 60,
-  "material": "wood"
+  "material": "wood",
+  "floats": 0.45
 }

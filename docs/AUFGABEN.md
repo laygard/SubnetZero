@@ -69,15 +69,19 @@ Stand der Liste des Besitzers. **Ursache** ist im Code geprüft.
 | Granate sofort werfen mit `G` | Gebaut, Fallenlassen liegt jetzt auf `J` | Waffen |
 | Nur Kopftreffer | Gebaut: Regel und Voreinstellung | Regeln |
 | Taktisches Nachladen | Gebaut: Regel, normal aus | Regeln |
+| Nachladen etwas kürzer und einstellbar | Gebaut: Regel „Nachladezeit“, normal 90 % | Regeln |
+| Explosionsradius der Granaten einstellbar | Gebaut: Regel „Explosionsradius“, normal 100 % | Regeln |
 | Nacht für jede Map | Gebaut: Regel „Tageszeit“ und Voreinstellung | Regeln |
 | King of the Hill, fest und wandernd | Gebaut | Regeln |
 | Granatwerfer flacher und mit mehreren Granaten | Gebaut | Waffen |
 | Blut bis extrem | Gebaut | Grafik |
 | Hülsen bleiben liegen | Gebaut, Dauer einstellbar | Grafik |
 | Capture the Flag | Gebaut | Regeln |
+| Infektion: Getroffene werden Zombies, der letzte Überlebende gewinnt | Gebaut, mit eigenen Figuren, Klauen und Klängen | Regeln |
 | Power-ups und Flüche | Gebaut: Regel „Power-ups und Flüche“ und Voreinstellung | Regeln |
 | Verrückte Treffer: wenig Schaden, lustige Effekte | Gebaut: Regel und Voreinstellung | Regeln |
 | Kill-Cam und Schild | Gebaut | Regeln |
+| Schusswinkel in der Kill-Cam farbig | Gebaut | – |
 | Nachladeanimationen, Haltung, taktisches Nachladen | Gebaut | Waffen |
 | Fahrzeuge als Deckung, Verbindungsbildschirm, Granate mit einer Taste, Bots „Pillermann“ | Gebaut | – |
 | Zerstörbare Wände | Gebaut: Regel „Zerstörbare Wände“ | Regeln |

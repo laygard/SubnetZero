@@ -68,7 +68,7 @@ Fehler zeigt das Mod-Menü mit Datei und Grund an.
 
 Alle Werte stehen in den Dateien unter [`mods/base/weapons`](../mods/base/weapons). Am einfachsten kopierst du eine davon. `menuPosition` ist die Ziffer im Waffenmenü. `side` (`"attackers"` oder `"defenders"`) gibt die Waffe im Kaufmenü nur einer Seite, `counterpart` nennt dazu die Waffe, die die andere Seite beim Kauf einer Ausrüstung stattdessen bekommt.
 
-**Bild im Kaufmenü:** ein weißer Umriss als `.png` mit demselben Namen neben dem Modell, Lauf nach rechts. Ohne Bild fotografiert das Spiel das Modell selbst, das dauert beim ersten Öffnen einen Moment. `tools/assets/weapon_icons.py` erzeugt die Bilder.
+**Bild im Kaufmenü:** ein weißer Umriss als `.png` mit demselben Namen neben dem Modell, Lauf nach rechts, mit durchsichtigen Lücken zwischen den Teilen. Ohne Bild fotografiert das Spiel das Modell selbst, das dauert beim ersten Öffnen einen Moment. `tools/assets/weapon_icons.py` erzeugt die Bilder und muss nach jeder Änderung am Modell noch einmal laufen.
 
 **Scharfe Bilder für die eigene Hand:** Neben `waffe.glb` dürfen `waffe_close_albedo.jpg`, `waffe_close_normal.jpg` und `waffe_close_orm.jpg` liegen, mit derselben Aufteilung wie die Bilder im Modell, aber größer. Das Spiel lädt sie ab mittlerer Grafik im Hintergrund nach, und nur für die Waffe, die man gerade selbst hält. Alle drei müssen vorhanden sein. Dasselbe gilt für die Arme einer Figur (`arme_close_albedo.jpg` und so weiter neben `arme.glb`).
 
@@ -103,10 +103,11 @@ Bei den mitgelieferten Modellen trennt `tools/assets/weapon_split.py` diese Teil
 | Feld | Bedeutung |
 |---|---|
 | `cycle` | `self` (Standard), `pump`, `bolt`, `lever` oder `none`. Bei den drei mittleren kommt die Hülse erst beim Durchladen heraus |
-| `reloadStyle` | Ablauf des Nachladens: `magazine` (Standard), `shells` (Patrone für Patrone), `cylinder`, `break`, `belt`, `front`. Die Dauer bleibt immer `reloadSeconds` |
+| `reloadStyle` | Ablauf des Nachladens: `magazine` (Standard), `shells` (Patrone für Patrone), `cylinder`, `break`, `belt`, `front`. Die Dauer kommt immer aus `reloadSeconds`, mal der Regel „Nachladezeit“ (normal 90 %) |
 | `cases` | Hülsen: `none`, `pistol`, `rifle`, `large`, `shell`. Ohne Angabe nach der Klasse |
 | `flash` | Größe des Mündungsfeuers, 1 wie bei einem Gewehr, 0 für keines |
-| `swing` | Nahkampf: `stab`, `slash`, `swing`, `chop`, `slap` |
+| `swing` | Nahkampf: `stab`, `slash`, `swing`, `chop`, `slap`, `claw` (abwechselnd mit beiden leeren Händen) |
+| `reserved` | `true`: Die Waffe steht in keinem Menü und keiner Liste, nur ein Skript kann sie geben, siehe `set_loadout`. So sind die Klauen der Zombies gebaut |
 
 **Rückstoß:** `recoil` ist das Muster in Grad (rechts, oben) nach 0, 1, 2 … Schüssen. Die Ansicht wird schnell dorthin gestoßen, bleibt kurz stehen und kehrt weich zurück. Das Fadenkreuz zeigt immer, wohin der nächste Schuss geht. Waffen für einzelne Schüsse brauchen mindestens zwei Einträge, sonst haben sie keinen Rückstoß.
 
@@ -145,7 +146,7 @@ Außer dem Tempo haben alle passende Werte je Klasse und können fehlen.
 
 | `effect` | Wirkung |
 |---|---|
-| `explosion` | Schaden im Umkreis. Mit `"sticky": true` bleibt sie an der ersten Wand oder dem ersten Mitspieler hängen |
+| `explosion` | Schaden im Umkreis von `radius`, mal der Regel „Explosionsradius“ (normal 100 %). Mit `"sticky": true` bleibt sie an der ersten Wand oder dem ersten Mitspieler hängen |
 | `flash`, `smoke` | Blendet, nimmt die Sicht |
 | `fire` | Brennt `durationSeconds` lang am Boden. `damage` gilt hier je Sekunde. Rauch löscht das Feuer |
 | `decoy` | Klingt wie die Waffe des Werfers |
@@ -194,7 +195,7 @@ Die Klasse `special` erscheint im Menü zusammen mit den Nahkampfwaffen. Beispie
 |---|---|
 | `shot` | Schuss, Schlag oder Wurf |
 | `shot_far` | Schuss aus der Ferne, wird ab 35 m eingeblendet und ersetzt `shot` ab 75 m. Darf fehlen |
-| `reload` | Nachladen, ein Ton über die ganze `reloadSeconds` |
+| `reload` | Nachladen, ein Ton über die ganze `reloadSeconds`. Das Spiel passt sein Tempo an die Regel „Nachladezeit“ an |
 | `dry` | Abzug ohne Munition. Darf fehlen |
 | `spin_up`, `spin_down` | Nur mit `spinUpSeconds`: Motor vom Anlaufen bis zum Ende des Feuers, danach das Auslaufen |
 
@@ -278,6 +279,8 @@ Mit `armor` schützt sie. Ohne ist es ein einfacher Gegenstand, den Skripte mit 
 | `stay`, `drain` | In Modi mit neuem Leben: Sekunden auf der höchsten Stufe und zum Abfließen, ohne Angabe 80 und 60. Danach beginnt alles von vorn |
 
 Die Zeit beginnt mit jeder Runde neu, also mit `game.clear_field()`, und steht still, solange die Phase `waiting` läuft. Startpunkte unter Wasser benutzt das Spiel nicht. Deshalb braucht jede Ebene eigene, auch die höchste.
+
+**Becken und Meer** stehen in `pools`: `"pools": [{ "center": [0, -0.73, -2], "size": [18, 1.14, 8] }]`. Die Oberseite ist die Wasserfläche, die Unterseite liegt knapp unter dem Grund. Das Wasser selbst zeichnet das Modell der Map. In einem Becken schwimmen nur lose Sachen, Spieler nicht. Was treiben soll, steht in `decor` auf dem Grund des Beckens, das Spiel hebt es an die Oberfläche.
 
 **Zerstörbare Wände** stehen in `breaches`. An diesen Stellen öffnen Explosionen die Wand in zwei Stufen: erst Risse und ein Guckloch, dann ein Durchgang.
 
@@ -392,6 +395,7 @@ Lose Dinge wie Stühle, Kisten oder Flaschen gehen durch Schüsse, Nahkampf und 
 | `health` | So viel Schaden hält es aus (gleiche Skala wie bei Spielern), ohne Angabe 40 |
 | `material` | `wood`, `metal`, `glass`, `plastic`, `ceramic`, `cardboard` oder `plant`. Bestimmt Geräusch und Splitter |
 | `color` | Farbe der Splitter, freiwillig |
+| `floats` | Es schwimmt: Anteil der Höhe, der dabei unter Wasser liegt, 0 bis 1. Ohne Angabe geht es unter. Was mehr als 1,3-mal so hoch wie breit ist, legt sich im Wasser hin, mit `"floatsUpright": true` nicht |
 | `explosive` | Nur für Dinge, die beim Zerbrechen explodieren, zum Beispiel Gasflaschen |
 
 **Auf der Map** stehen sie in der Liste `decor`:
@@ -527,6 +531,7 @@ Brust und Arme folgen `hold_…`, alles andere der Bewegung. Fehlende Animatione
 - `arms`: Modell für die eigene Sicht mit den Objekten `right`, `left_long` und `left_short`, auf Wunsch auch `left_dual` (zweite Waffe) und `left_compact` (vorderer Griff kurzer Waffen). `right_melee` ist die Faust um einen Stiel, der längs der Waffe liegt (Platz 3). Ohne dieses Objekt gilt `right`. Schöner sind Arme mit Gelenken: ein Skelett mit den Knochen `lower_arm_r`, `hand_r`, `hand_thumb_1_r` und so weiter und zwei Oberflächen `right` und `left`. Dann greifen die Finger jede Waffe richtig. `character.py --arms-only` erzeugt sie.
 - `looks`: weitere Personen derselben Figur, zum Beispiel `[{ "model": "assets/roboter_2.glb", "arms": "assets/roboter_2_arme.glb" }]`. Welche ein Spieler bekommt, richtet sich nach seiner Nummer und ist bei allen gleich. So besteht ein Team nicht aus Zwillingen. Skelett und Animationen braucht jede Datei selbst.
 - `gloves`: andere Arme mit denselben Handschuhen, deren große Bilder (`…_close_albedo.jpg` und so weiter) diese Arme mitbenutzen. Geht auch in `looks`.
+- `reserved`: `true`, wenn niemand die Figur wählen kann und nur ein Skript sie mit `set_figure` verteilt.
 - `side`: `"attackers"` (Terroristen) oder `"defenders"` (Anti-Terror-Einheit). Weglassen, wenn die Figur zu beiden passt.
 
 **Wer welche Figur trägt,** entscheidet der Server:
@@ -535,9 +540,10 @@ Brust und Arme folgen `hold_…`, alles andere der Bewegung. Fehlende Animatione
 |---|---|
 | ohne Teams | die gewählte |
 | mit zwei Teams | die gewählte, wenn sie zur Seite passt oder keine `side` hat, sonst die erste Figur der Seite. Rot greift an, solange das Skript nichts anderes sagt: `match.attackers(1)` |
+| nach `player:set_figure("meine_mod:zombie")` im Skript | diese, vor allen anderen Regeln, bis `set_figure(nil)`. So macht es Infektion |
 | mit `"character": "base:raider"` in der Datei des Modus | alle dieselbe, damit sie nichts verrät. So machen es TTT und Prop Hunt |
 
-Am schnellsten geht es mit `tools/assets/character.py`: Das Skript erzeugt Skelett und Animationen, du tauschst nur die Form aus. Ein fertiges Modell mit eigenem Skelett bringt `figure_fit.py` auf unser Skelett, so sind die neun Personen des Grundspiels entstanden. `figures.py` baut zwei weitere Figuren mit Kleidung (`outfit.py`) über einem menschlichen Körper (`human.py`), die Bewegungen stehen in `motion.py`, der Roboter der Beispiele in `character.py`.
+Am schnellsten geht es mit `tools/assets/character.py`: Das Skript erzeugt Skelett und Animationen, du tauschst nur die Form aus. Ein fertiges Modell mit eigenem Skelett bringt `figure_fit.py` auf unser Skelett, so sind die neun Personen des Grundspiels entstanden, und die vier Zombies (`figure_zombie.py`, Hände aus `zombie_hands.py`). `figures.py` baut zwei weitere Figuren mit Kleidung (`outfit.py`) über einem menschlichen Körper (`human.py`), die Bewegungen stehen in `motion.py`, der Roboter der Beispiele in `character.py`.
 
 ## Skins
 
@@ -600,7 +606,7 @@ end)
 | `UsePressed`, `UseReleased` | `player` (Taste zum Benutzen, sonst `E`) |
 | `ZoneEntered`, `ZoneLeft` | `player`, `zone` |
 | `ActionPressed`, `ActionReleased` | `player`, `action` (vollständige Id wie `meine_mod:haken`, die auch `game.action` zurückgibt) |
-| `EntityTouched` | `entity`, `player` (leer bei Boden oder Wand) |
+| `EntityTouched` | `entity` (leer, wenn das Objekt einem anderen Mod gehört, ebenso bei `EntityAlarmed`), `player` (leer bei Boden oder Wand) |
 | `EntityAlarmed` | `entity`, `player` (leer, wenn niemand schuld war), `position` (nächster Punkt auf dem Weg der Kugel oder Mitte der Explosion), `distance`, `hit` (wahr, wenn die Kugel durch das Objekt ging oder es im Umkreis der Explosion liegt). Nur für Objekte mit `senses`. Dauerfeuer zählt höchstens viermal pro Sekunde, Treffer immer |
 | `Tick` | `time`. Läuft 64-mal pro Sekunde, meistens reicht `game.every` |
 
@@ -673,6 +679,7 @@ Objekte haben `id`, `position()`, `set_position(p)`, `velocity()`, `set_velocity
 - **Lesen:** `name()`, `team()`, `alive()`, `health()`, `kills()`, `deaths()`, `position()`, `velocity()`, `eye()`, `look()`, `on_ground()`, `crouching()`, `weapon()`
 - **Ändern:** `set_team(t)`, `set_health(h)`, `hurt(schaden, angreifer)`, `respawn()`, `add_kills(n)`, `set_position(p)`, `set_velocity(v)`, `give(waffe)`
 - **Ausrüstung und Geld:** `money()`, `set_money(n)`, `armor()`, `set_armor(n)`, `helmet()`, `set_helmet(b)`, `has_item(id)`, `give_item(id)`, `take_item(id)`, `set_shop(offen)`, `refill()` (Munition auffüllen, bei freier Waffenwahl auch die Granaten vom Start), `reset_inventory()`
+- **Rolle:** `set_loadout({ "base:zombie_claws" })` gibt ab dem nächsten Leben genau diese Waffen, ohne Granaten und ohne eigene Wahl, `set_loadout(nil)` hebt es auf. `set_figure(id)` gibt eine andere Figur, `set_figure(nil)` die normale. Beides gilt, bis das Skript es ändert, auch über den Tod hinaus.
 - **Runden:** `set_frozen(b)`, `set_spawn_group(name)`, `set_spawn_near(position)` (startet auf Maps ohne diese Gruppe in der Nähe, `nil` überall), `relocate()` (neuer Startpunkt, Ausrüstung bleibt), `bench()` (setzt aus), `using()` (hält `E`)
 - **Bewegung:** `set_movement{ speed = 1.2, gravity = 0.5, jump = 1.5, air_jumps = 1 }`. Gilt bis zum nächsten Leben.
 - **Verkleiden:** `disguised()` sagt, ob jemand gerade anders aussieht. `disguise{ model = "assets/props/kiste.glb", size = { 0.9, 0.9, 0.9 } }`. Alle sehen das Modell statt der Figur, Treffer zählen nach der Größe, der Spieler selbst sieht sich von hinten. `disguise(nil)` beendet es, ein neuer Start auch. Der Ursprung des Modells liegt am Boden.
@@ -729,14 +736,19 @@ end)
 | `grenades` | `false`: keine Granaten zu Beginn und keine Regel dafür im Menü. Ohne Angabe gibt es sie, wo Waffen frei wählbar oder käuflich sind. `true`: Das Skript verteilt sie selbst, die Zahl steht in `match.setting("grenades")` |
 | `startWeapons` | Waffen zu Beginn, wenn `freeWeapons` aus ist. Stehen für einen Platz zwei Waffen mit verschiedener `side` darin, bekommt jeder die seiner Seite |
 | `bots` | `false`, wenn Bots den Modus nicht spielen können. Der Host kann dann keine hinzufügen |
+| `teamChoice` | `false`, wenn bei zwei Teams das Skript die Spieler verteilt. Dann fragt das Spiel beim Beitreten nicht nach dem Team, niemand kann wechseln, und der Ausgleich der Teams ist aus |
+| `teamNames` | Zwei Textschlüssel für die Namen der Teams: `["infection.survivors", "infection.zombies"]`. Ohne Angabe heißen sie wie immer |
+| `playerWins` | `true`: Trotz zweier Teams gewinnt am Ende ein einzelner Spieler. `match.finish` bekommt seine `id` |
 | `character` | Alle tragen diese Figur, egal was sie gewählt haben |
 | `secret` | Niemand erfährt während des Matches, wer wen getroffen hat: keine Meldungen, keine Zahlen in der Spielerliste, und auch im Netzwerk wird nichts davon verschickt |
 | `killCam` | `"death"`: Wer stirbt, sieht den Tod aus der Sicht des Schützen. `"roundEnd"`: nur der letzte Abschuss für alle, wenn alles entschieden ist. `"off"`: nie. Ohne Angabe gilt `death` in Modi mit `respawn` und sonst `roundEnd`. Mit `secret` gibt es während der Runde nie eine Wiederholung, auch wenn der Host sie einschaltet |
 | `corpses` | `false`, wenn das Skript selbst Leichen hinlegt wie in TTT. Sonst bleiben Gefallene eine Weile liegen. Das ist nur Dekoration auf jedem Rechner für sich: Skripte sehen sie nicht, und sie halten niemanden auf. `game.clear_field()` räumt sie weg |
+| `stillDecor` | `true`, wenn nichts auf dem Wasser treiben darf, wie in Prop Hunt. Sachen in Becken liegen dann unbewegt an der Oberfläche |
+| `still` | `true`: Explosionen bringen nichts zum Schwingen, weder Lampen noch Planen. Für Modi mit verkleideten Spielern, denn Bewegung verriete, was echt ist |
 | `rules` | Allgemeine Regeln, die in diesem Modus einen anderen Standard haben: `{ "respawn_time": 5 }`. Der Host kann sie weiter ändern |
 | `settings` | Zahlen, die der Host ändern kann: `{ "id": "round_time", "nameKey": "…", "default": 105, "min": 15, "max": 3600 }`. Sie erscheinen von selbst im Menü „Alle Regeln“. Die wichtigsten bekommen `"main": true` und stehen dann schon auf der letzten Seite vor dem Start, ohne diese Angabe sind es die ersten vier. Die kurze Erklärung dazu steht in der Sprachdatei unter demselben Schlüssel mit `_help` am Ende. Ohne sie bleibt die Erklärung leer. Namen der allgemeinen Regeln wie `max_health` oder `speed` sind schon vergeben. Eine Einstellung mit der Id `shop` (0 oder 1) lässt den Host wählen: Bei 1 gibt es Geld und Laden, bei 0 freie Waffenwahl. `shop`, `freeWeapons` und `drops` richten sich dann danach. Ohne eigene Einstellungen zeigt das Menü „Kills bis zum Sieg“ und „Zeit in Minuten“ |
 
-Vorlage ist [`deathmatch.lua`](../mods/base/gamemodes/deathmatch.lua), ein Modus mit eigener Waffenreihenfolge ist [`gungame.lua`](../mods/base/gamemodes/gungame.lua), geheime Rollen, Leichen und Läden zeigt [`ttt.lua`](../mods/base/gamemodes/ttt.lua), Verkleidungen [`prop_hunt.lua`](../mods/base/gamemodes/prop_hunt.lua), markierte Stellen und Bots, die sie halten, [`king_of_the_hill.lua`](../mods/base/gamemodes/king_of_the_hill.lua), Dinge zum Tragen und Bots mit verschiedenen Aufgaben [`capture_the_flag.lua`](../mods/base/gamemodes/capture_the_flag.lua), ein ausführliches Beispiel mit Runden und Geld ist [`tactical.lua`](../mods/base/gamemodes/tactical.lua), ein kleiner eigener Modus liegt in [`example_mode`](../mods/examples/example_mode/gamemodes/hot_crate.lua).
+Vorlage ist [`deathmatch.lua`](../mods/base/gamemodes/deathmatch.lua), ein Modus mit eigener Waffenreihenfolge ist [`gungame.lua`](../mods/base/gamemodes/gungame.lua), geheime Rollen, Leichen und Läden zeigt [`ttt.lua`](../mods/base/gamemodes/ttt.lua), Verkleidungen [`prop_hunt.lua`](../mods/base/gamemodes/prop_hunt.lua), markierte Stellen und Bots, die sie halten, [`king_of_the_hill.lua`](../mods/base/gamemodes/king_of_the_hill.lua), Rollen, die im Spiel wechseln, eigene Waffen und Figuren dafür [`infection.lua`](../mods/base/gamemodes/infection.lua), Dinge zum Tragen und Bots mit verschiedenen Aufgaben [`capture_the_flag.lua`](../mods/base/gamemodes/capture_the_flag.lua), ein ausführliches Beispiel mit Runden und Geld ist [`tactical.lua`](../mods/base/gamemodes/tactical.lua), ein kleiner eigener Modus liegt in [`example_mode`](../mods/examples/example_mode/gamemodes/hot_crate.lua).
 
 ### Zeitlich begrenzte Effekte
 

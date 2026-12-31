@@ -24,6 +24,8 @@ public static class Foliage
         render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_lambert, specular_schlick_ggx{0};
 
         {1}
+        """ + Wind.Code + """
+
         #ifdef PICTURE
         uniform sampler2D albedo_map : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
         #endif
@@ -57,7 +59,8 @@ public static class Foliage
             float gust = 0.55 + 0.45 * sin(TIME * 0.6 - dot(place.xz, vec2(0.11, 0.07)));
             vec3 sway = vec3(sin(TIME * 1.3 + phase), 0.35 * sin(TIME * 1.9 + phase * 1.7), cos(TIME * 1.1 + phase * 0.8));
             vec3 tremble = vec3(sin(TIME * 5.3 + phase * 5.0), sin(TIME * 6.1 + phase * 7.0), cos(TIME * 4.7 + phase * 6.0));
-            VERTEX += (sway * 0.7 + tremble * 0.3) * gust * swing * loose;
+            VERTEX += (sway * 0.7 + tremble * 0.3) * gust * swing * loose * wind.z;
+            VERTEX += to_model(blast_wind(place), MODEL_MATRIX) * swing * 6.0 * loose;
         #ifdef RELIEF
             // Every picture has four corners of its own, one after the other. Some of them nobody misses: every second one in the
             // shadow, and a few of those that lie behind each other in a crown further away.
@@ -186,7 +189,8 @@ public static class Foliage
             {
                 // Smooth edges come from the samples of MSAA, which only the two real renderers mix by opacity.
                 bool smooth = picture && RenderingServer.GetCurrentRenderingMethod() != "gl_compatibility";
-                string defines = (picture ? "#define PICTURE\n" : "") + (weeds ? "#define WEEDS\n" : "") + (relief ? $"#define RELIEF\n#define SHADOW_SPARE {(AutoTest.Switch("--no-leaf-shadows") ? "1.0" : "0.5")}\n" : "") + (AutoTest.Switch("--no-leaves") ? "#define HIDDEN\n" : "") + (smooth ? "#define SMOOTH_EDGES\n" : "");
+                string spare = AutoTest.Switch("--no-leaf-shadows") ? "1.0" : "0.5";
+                string defines = (picture ? "#define PICTURE\n" : "") + (weeds ? "#define WEEDS\n" : "") + (relief ? $"#define RELIEF\n#define SHADOW_SPARE {spare}\n" : "") + (AutoTest.Switch("--no-leaves") ? "#define HIDDEN\n" : "") + (smooth ? "#define SMOOTH_EDGES\n" : "");
                 m_Shaders[(picture, weeds, relief)] = shader = m_ShadersHeld.Hold(new Shader { Code = Code.Replace("{0}", smooth ? ", alpha_to_coverage" : "").Replace("{1}", defines) });
             }
 

@@ -97,7 +97,11 @@ public sealed partial class Impacts : Node3D
     private readonly BurstPool m_Rubble = new(new BurstLook(new Color(0.16f, 0.15f, 0.14f), new Vector3(0.05f, 0.035f, 0.06f), 22, 1.7f, 4, 11, 65, -11), 4);
     private readonly BurstPool[] m_EarthJets = CreateJets(new Color(0.21f, 0.155f, 0.1f));
     private readonly BurstPool[] m_SandJets = CreateJets(new Color(0.66f, 0.54f, 0.36f));
-    private readonly BurstPool[] m_WaterJets = CreateJets(new Color(0.86f, 0.93f, 0.96f, 0.75f));
+    private readonly BurstPool[] m_WaterJets =
+    [
+        new(new BurstLook(new Color(0.88f, 0.94f, 0.97f), new Vector3(0.018f, 0.055f, 0.018f), 90, 1.4f, 2.5f, 8, 28, -10, Wet: true), 3),
+        new(new BurstLook(new Color(0.88f, 0.94f, 0.97f), new Vector3(0.013f, 0.035f, 0.013f), 60, 0.9f, 1.8f, 4.6f, 68, -10, Wet: true), 3),
+    ];
     private readonly BurstPool m_Ring = new(new BurstLook(new Color(0.5f, 0.47f, 0.43f, 0.3f), Vector3.One * 1.3f, 14, 1.8f, 2.5f, 6, 85, 0.1f, Soft: true), 4);
     /// <summary>Dust of broken stone that stays in the air for a while.</summary>
     private readonly BurstPool m_Cloud = new(new BurstLook(new Color(0.6f, 0.56f, 0.5f, 0.34f), Vector3.One * 1.5f, 20, 3.4f, 0.4f, 2.8f, 75, -0.12f, Soft: true), 6);

@@ -144,7 +144,7 @@ public sealed partial class PlayerFigure : Node3D
         }
     }
 
-    public void Show(in PlayerSnapshot player, WeaponCatalog weapons, Cosmetics cosmetics, DisguiseMessage? disguise, string name, bool friend, float delta, float size = 1)
+    public void Show(in PlayerSnapshot player, WeaponCatalog weapons, Cosmetics cosmetics, DisguiseMessage? disguise, string name, bool friend, float delta, float size = 1, float reloadTime = 1)
     {
         if (!player.Alive)
         {
@@ -226,7 +226,7 @@ public sealed partial class PlayerFigure : Node3D
         }
 
         ShowShield(player, weapons, delta);
-        Animate(player, m_Weapon >= 0 ? weapons[(byte)m_Weapon].Slot : 0, delta);
+        Animate(player, m_Weapon >= 0 ? weapons[(byte)m_Weapon].Slot : 0, delta, reloadTime);
 
         // Golden ratio steps give well distinguishable colors for any number of players.
         Color color = player.Team != 0 ? WorldView.TeamColor(player.Team) : Color.FromHsv(player.PlayerId * 0.618f % 1f, 0.55f, 0.8f);
@@ -435,7 +435,7 @@ public sealed partial class PlayerFigure : Node3D
         return copy;
     }
 
-    private void Animate(in PlayerSnapshot player, int slot, float delta)
+    private void Animate(in PlayerSnapshot player, int slot, float delta, float reloadTime)
     {
         bool longWeapon = slot == 1 && m_Shield is null;
         if (m_Placeholder is not null)
@@ -455,6 +455,7 @@ public sealed partial class PlayerFigure : Node3D
         if (m_Hold is not null)
         {
             m_Hold.Reloading = player.Reloading;
+            m_Hold.ReloadTime = reloadTime;
             m_Hold.Strength = m_ThrowFor <= 0 ? 1 : 0;
             m_Hold.Active = m_Role != FigureRole.Legs;
         }

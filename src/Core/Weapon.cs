@@ -140,6 +140,9 @@ public sealed record Weapon
     /// <summary>Not meant seriously. Only available in modes that allow such weapons.</summary>
     public bool Party { get; init; }
 
+    /// <summary>Only for scripts, which give it to somebody. Nobody can choose or buy it.</summary>
+    public bool Reserved { get; init; }
+
     /// <summary>"attackers" or "defenders" if only one side can buy it, null for both. Everybody can pick it up.</summary>
     public string? Side { get; init; }
 

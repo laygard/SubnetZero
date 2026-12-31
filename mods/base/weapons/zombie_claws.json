@@ -1,0 +1,36 @@
+{
+  "id": "base:zombie_claws",
+  "nameKey": "weapon.zombie_claws",
+  "model": "assets/weapons/zombie_claws.glb",
+  "class": "melee",
+  "slot": 3,
+  "reserved": true,
+  "menuPosition": 99,
+  "price": 0,
+  "killReward": 0,
+  "armorPenetration": 1,
+  "damage": 60,
+  "headMultiplier": 1.5,
+  "pellets": 1,
+  "fireRateRpm": 80,
+  "automatic": true,
+  "magazine": 0,
+  "reserve": 0,
+  "reloadSeconds": 0,
+  "range": 1.9,
+  "damageKeptPer25m": 1,
+  "penetrationMeters": 0,
+  "speedFactor": 1.0,
+  "loudness": 0.15,
+  "spreadStanding": 0,
+  "spreadRunning": 0,
+  "spreadInAir": 0,
+  "swing": "claw",
+  "recoilRecoveryPerSecond": 10,
+  "recoil": [
+    [0, 0]
+  ],
+  "sounds": {
+    "shot": ["assets/sounds/zombie/swing_1.ogg", "assets/sounds/zombie/swing_2.ogg", "assets/sounds/zombie/swing_3.ogg"]
+  }
+}

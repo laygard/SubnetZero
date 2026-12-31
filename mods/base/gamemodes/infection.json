@@ -1,0 +1,27 @@
+{
+  "id": "base:infection",
+  "nameKey": "mode.infection",
+  "descriptionKey": "mode.infection.description",
+  "teams": 2,
+  "teamChoice": false,
+  "teamNames": ["infection.survivors", "infection.zombies"],
+  "playerWins": true,
+  "respawn": true,
+  "freeWeapons": true,
+  "killCam": "roundEnd",
+  "rules": { "respawn_time": 3 },
+  "script": "gamemodes/infection.lua",
+  "settings": [
+    { "id": "rounds", "main": true, "nameKey": "setting.rounds", "default": 5, "min": 1, "max": 100 },
+    { "id": "infection_time", "main": true, "nameKey": "setting.infection_time", "default": 180, "min": 30, "max": 3600 },
+    { "id": "infection_per_zombie", "main": true, "nameKey": "setting.infection_per_zombie", "default": 6, "min": 2, "max": 32 },
+    { "id": "infection_hits", "main": true, "nameKey": "setting.infection_hits", "default": 1, "min": 1, "max": 10 },
+    { "id": "infection_prepare", "nameKey": "setting.infection_prepare", "default": 15, "min": 3, "max": 120 },
+    { "id": "end_time", "nameKey": "setting.end_time", "default": 7, "min": 1, "max": 60 },
+    { "id": "zombie_health", "nameKey": "setting.zombie_health", "default": 150, "min": 1, "max": 5000 },
+    { "id": "first_zombie_health", "nameKey": "setting.first_zombie_health", "default": 250, "min": 1, "max": 5000 },
+    { "id": "zombie_speed", "nameKey": "setting.zombie_speed", "default": 110, "min": 50, "max": 200 },
+    { "id": "infection_ammo", "nameKey": "setting.infection_ammo", "default": 60, "min": 0, "max": 600 },
+    { "id": "infection_marker", "nameKey": "setting.infection_marker", "default": 1, "min": 0, "max": 1 }
+  ]
+}

@@ -93,7 +93,7 @@ end
 
 game.on("EntityTouched", function(event)
     local player = event.player
-    if planted_at or not player or not charge or event.entity.id ~= charge.id then return end
+    if planted_at or not player or not charge or not event.entity or event.entity.id ~= charge.id then return end
     if player:team() == attackers and player:alive() then
         carry(player)
         player:notice("tactical.picked_up")

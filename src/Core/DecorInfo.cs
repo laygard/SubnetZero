@@ -111,6 +111,16 @@ public sealed record DecorInfo
 
     public BlastInfo? Explosive { get; init; }
 
+    /// <summary>Share of its height that is below the surface when it floats, or 0 if it sinks. Things that sink stay where they are.</summary>
+    public float Floats { get; init; }
+
+    /// <summary>True for something tall that does not fall over on the water, such as a stack.</summary>
+    public bool FloatsUpright { get; init; }
+
+    /// <summary>Whether it falls over once it floats, because it is taller than wide.</summary>
+    [JsonIgnore]
+    public bool LiesInWater => !FloatsUpright && Size[1] > MathF.Min(Size[0], Size[2]) * 1.3f;
+
     /// <summary>What players and bullets collide with. Only for things that stand on a map, scripts cannot add them.</summary>
     public IReadOnlyList<SolidInfo>? Solids { get; init; }
 
@@ -181,6 +191,11 @@ public sealed record DecorInfo
         if (Health is < 1 or > 100_000)
         {
             return "'health' must be between 1 and 100000";
+        }
+
+        if (!(Floats is >= 0 and <= 1) || (Floats > 0 && IsSolid))
+        {
+            return "'floats' must be between 0 and 1, and does not work together with 'solids'";
         }
 
         if (FindSolidProblem() is string wrong)

@@ -445,6 +445,9 @@ public sealed partial class GameClient : IDisposable
         return WeaponHandling.Step(ref m_State, input, Weapons, Session.Movement, Session.TickRate);
     }
 
+    /// <summary>Moves what floats to where it is in the picture. Once for every picture.</summary>
+    public void FloatDecor() => Decor.Float(m_State.WaterLevel, ViewTick() / Session.TickRate, Content.Modes[Session.ModeId].StillDecor);
+
     private double ViewTick() => Math.Max(0, (Now * Session.TickRate) + m_TickOffset - InterpolationTicks);
 
     private void SendHandshake()

@@ -4,5 +4,6 @@
   "model": "assets/props/table_long.glb",
   "size": [2.412, 0.735, 0.881],
   "health": 110,
-  "material": "wood"
+  "material": "wood",
+  "floats": 0.88
 }

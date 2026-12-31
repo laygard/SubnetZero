@@ -64,6 +64,16 @@ public interface IScriptPlayer
     /// <summary>Returns false if the weapon does not exist or there is no room.</summary>
     bool Give(string weaponId);
 
+    /// <summary>From the next equipment on only these weapons, whatever the player has chosen. Null for the usual ones.</summary>
+    void SetLoadout(IReadOnlyList<string>? weapons)
+    {
+    }
+
+    /// <summary>Looks like this character from now on. Null for the one that fits the player and the side.</summary>
+    void SetFigure(string? character)
+    {
+    }
+
     /// <summary>Back to the weapons everybody starts with, without armor and items.</summary>
     void ResetInventory();
 

@@ -249,7 +249,7 @@ public sealed partial class Main
 
     private void LeaveRules(GameClient client)
     {
-        if (client.Session.HasTeams)
+        if (client.Mode.ChoosesTeams)
         {
             m_ChoosesTeam = true;
         }

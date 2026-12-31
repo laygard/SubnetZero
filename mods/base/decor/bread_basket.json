@@ -4,5 +4,6 @@
   "model": "assets/props/bread_basket.glb",
   "size": [0.401, 0.14, 0.315],
   "health": 20,
-  "material": "wood"
+  "material": "wood",
+  "floats": 0.35
 }

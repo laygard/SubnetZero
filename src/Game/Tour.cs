@@ -23,6 +23,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
         [
             ("overview", new(24, 17, 24), new(-1, -2, -2)),
             ("pool", new(-11.4f, 1.65f, 8), new(5, 0.2f, -6)),
+            ("rings", new(-0.4f, 1.65f, 3.2f), new(-1.6f, -0.3f, -3)),
             ("kiosk", new(6.5f, 1.65f, 4.4f), new(14, 1.4f, 12)),
             ("street", new(-15, 1.65f, -12.5f), new(-23, 1.2f, -25)),
             ("meadow", new(2, 1.65f, 14), new(6, 1.2f, 30)),
@@ -118,6 +119,14 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("cellar", new(22.6f, 1.65f, 10.8f), new(31.4f, 1, 4.6f)),
             ("cellar-rack", new(29.8f, 1.65f, 9.6f), new(24.6f, 1, 11.4f)),
             ("cellar-door", new(29.7f, 1.65f, 9.8f), new(29.4f, 1.6f, 14)),
+            ("edge", new(-6.6f, 1.65f, 28.6f), new(-8.4f, 1.0f, 33)),
+            ("edge-west", new(-17, 1.65f, 28.4f), new(-14.9f, 1.0f, 33)),
+            ("loggia", new(-14.9f, 8.05f, -11.7f), new(-22, 6.2f, -12)),
+            ("loggia-south", new(-16, 8.05f, -8.6f), new(-15.8f, 7.5f, -4.5f)),
+            ("loggia-table", new(-16.6f, 8.05f, -19.2f), new(-15.6f, 5.8f, -21.4f)),
+            ("gallery", new(18.4f, 6.45f, -18.6f), new(31, 5.4f, -18)),
+            ("gallery-lane", new(19, 4.85f, -26.5f), new(19, 5.2f, -19)),
+            ("courtyard", new(18.2f, 3.25f, -1.4f), new(29, 5, -14)),
             ("passage-west", new(-4.6f, 3.25f, 9), new(-14, 3.1f, 10.1f)),
             ("passage", new(8.6f, 3.25f, 9), new(16, 3.1f, 10.1f)),
             ("parlour", new(23.6f, 6.45f, 12.6f), new(29.6f, 5.7f, 6.6f)),
@@ -181,6 +190,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("chickens", new(9.5f, 4.7f, -12), new(19, 3.1f, -14.6f)),
             ("beach", new(25, 1.65f, 9), new(36, 1, 12.5f)),
             ("cars", new(-25.6f, 1.75f, 12.6f), new(-30.2f, 0.7f, 11.6f)),
+            ("buoys", new(-18.5f, 1.65f, 16.2f), new(-11, -0.4f, 22)),
             ("van", new(-6.4f, 1.65f, 11.4f), new(-3.4f, 0.9f, 7.3f)),
             ("houses", new(-7, 11, -22), new(-12, 9, -42)),
             ("fence", new(28.6f, 3.2f, -4.2f), new(32.2f, 2.3f, -2)),
@@ -212,6 +222,8 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("water-below", 226, new(-9, 11.2f, 6), new(2, 11.4f, -4)),
             ("water-crane", 366, new(-9, 22.4f, 5.4f), new(3, 21, -3)),
             ("water-roof", 440, new(15.4f, 27.4f, 14), new(-3, 26.4f, -3)),
+            ("float-store", 74, new(-12.9f, 2.5f, -9.6f), new(-17, 1.1f, -11.6f)),
+            ("float-office", 226, new(-12.6f, 13.1f, -11.4f), new(-16.8f, 11.4f, -13.9f)),
         ],
     };
 
@@ -221,6 +233,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
         ["freibad"] = [("damage-wall", new(-11.2f, 1.6f, 2), new(-14.6f, 1.3f, 2)), ("damage-water", new(-6.5f, 1.6f, 8.6f), new(-3.5f, -0.3f, 4))],
         ["karawanserei"] = [("damage-wall", new(-1.6f, 1.6f, -3), new(-5.6f, 1.3f, -8))],
         ["switch"] = [("damage-parts", new(-7, 1.6f, 4.6f), new(-4.4f, 1.3f, 1.2f)), ("damage-crate", new(-3, 1.5f, 16.6f), new(-6.2f, 0.7f, 14))],
+        ["pegelturm"] = [("damage-drain", new(1.7f, 1.4f, 3.7f), new(0.1f, 1.65f, 1.4f))],
         ["power_plant"] = [("damage-car", new(-19.2f, 1.6f, -13.2f), new(-16.9f, 0.85f, -12.6f))],
     };
 
@@ -279,6 +292,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
                     "fun" => PlanFun,
                     "ttt" => PlanTtt,
                     "prophunt" => PlanPropHunt,
+                    "infection" => PlanInfection,
                     "hill" => PlanHill,
                     "flag" => PlanFlag,
                     "effects" => PlanEffects,
@@ -291,6 +305,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
                     "grenades" => PlanGrenades,
                     "speed" => PlanSpeed,
                     "plates" => PlanPlates,
+                    "streaks" => PlanStreaks,
                     _ when MapViews.ContainsKey(role) => PlanMap,
                     _ => Plan,
                 };
@@ -375,7 +390,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
     /// <summary>The pages with pictures, before a match is running.</summary>
     private void PlanMenus(Action<string> screenshot)
     {
-        if (role != "tour" || isShort)
+        if ((role is not ("tour" or "infection")) || isShort)
         {
             return;
         }
@@ -390,12 +405,20 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             m_MenuSteps.Enqueue((0.5, () => screenshot(name)));
         }
 
+        if (role == "infection")
+        {
+            Show("menu-modes", main.ShowModes, main.Content.Modes.Keys.ToList().IndexOf("base:infection") + 1);
+            Show("menu-settings", main.ShowHostSettings, 1);
+            return;
+        }
+
         Show("menu-main", main.ShowMainMenu, 2);
         Show("menu-create", main.ShowHostMenu, 1);
         Show("menu-create-modes", main.ShowModes, 3);
         Show("menu-create-maps", main.ShowMaps, 4);
         Show("menu-create-settings", main.ShowHostSettings, 1);
         Show("menu-rules", main.ShowFunRules, 2);
+        Show("menu-general", main.ShowOptions, 3);
         Show("menu-graphics", main.ShowGraphicOptions, 6);
         // Further down on the same page
         Show("menu-graphics-light", main.ShowGraphicOptions, 14);

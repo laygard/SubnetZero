@@ -152,7 +152,8 @@ def window(face, a, y, width=0.85, height=1.15, tint=BLUE, near=True, state=None
     out, half = 0.09, width / 2
     for p, q, r, t in ((a - half - 0.12, y - 0.02, a - half, y + height + 0.13), (a + half, y - 0.02, a + half + 0.12, y + height + 0.13), (a - half, y + height, a + half, y + height + 0.13)):
         face.box(p, q, r, t, -0.02, out, STUCCO, WHITE, 0.014 if near else 0)
-    face.box(a - half - 0.18, y - 0.1, a + half + 0.18, y, -0.02, 0.13, ROCK, STONE, 0.02 if near else 0)
+    # Not ROCK: the photo of rough stones makes ragged ends out of something this thin.
+    face.box(a - half - 0.18, y - 0.1, a + half + 0.18, y, -0.02, 0.13, STUCCO, STONE, 0.02 if near else 0)
     tint = shade(tint, random.uniform(0.85, 1.08))
     if state == "shut":
         for s in (-1, 1):

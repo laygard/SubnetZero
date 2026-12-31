@@ -4,5 +4,6 @@
   "model": "assets/props/crate_fish.glb",
   "size": [0.6, 0.22, 0.4],
   "health": 30,
-  "material": "wood"
+  "material": "wood",
+  "floats": 0.4
 }

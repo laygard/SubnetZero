@@ -43,8 +43,10 @@ public static class PaintedSurface
             return (cells[cell.y] >> (cell.x * 2)) & 3;
         }
 
-        // What has a color of its own keeps it, and the map only makes it brighter or darker.
+        // What has a color of its own keeps it, and the map only makes it brighter or darker. With MSAA the colors of the corners go on
+        // beyond the edge of a triangle and can fall below 0 there. pow() of that is no number, and glow makes a white ball of it.
         vec3 painted(vec3 paint, vec3 corner) {
+            corner = max(corner, vec3(0.0));
             float most = max(paint.r, max(paint.g, paint.b));
             float own = smoothstep(0.25, 0.5, (most - min(paint.r, min(paint.g, paint.b))) / max(most, 0.001));
             return paint * mix(corner, vec3(dot(corner, vec3(0.2126, 0.7152, 0.0722))), own);
@@ -65,7 +67,7 @@ public static class PaintedSurface
             vec3 corner = COLOR.rgb;
             #ifdef ALONE
             if (srgb_corners) {
-                corner = pow(corner, vec3(2.2));
+                corner = pow(max(corner, vec3(0.0)), vec3(2.2));
             }
             #else
             if (way_of(UV) != 1) {

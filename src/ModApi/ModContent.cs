@@ -73,6 +73,15 @@ public sealed record GameModeInfo
     /// <summary>0 for everybody against everybody, 2 for two teams.</summary>
     public int Teams { get; init; }
 
+    /// <summary>False if the script puts everybody into a team. Then nobody can choose one, and the teams are not made equal.</summary>
+    public bool TeamChoice { get; init; } = true;
+
+    /// <summary>Keys of the names of both teams, if they are more than colors.</summary>
+    public IReadOnlyList<string> TeamNames { get; init; } = [];
+
+    /// <summary>Whether a single player wins, although there are teams. The script then names the player at the end.</summary>
+    public bool PlayerWins { get; init; }
+
     /// <summary>Whether players start again by themselves after the respawn time.</summary>
     public bool Respawn { get; init; } = true;
 
@@ -96,6 +105,12 @@ public sealed record GameModeInfo
 
     /// <summary>False if the script lays down bodies of its own. Otherwise fallen players stay on the ground for a while, only as decoration.</summary>
     public bool Corpses { get; init; } = true;
+
+    /// <summary>True if loose things never drift on water, because a moving one would give away who is real.</summary>
+    public bool StillDecor { get; init; }
+
+    /// <summary>Whether explosions leave everything still. For modes with disguised players: whatever moves would show who is only a thing.</summary>
+    public bool Still { get; init; }
 
     /// <summary>Whether there are grenades. Without an answer they exist where weapons are bought or chosen freely.</summary>
     public bool? Grenades { get; init; }
@@ -163,9 +178,13 @@ public sealed record GameModeInfo
     [JsonIgnore]
     public bool HasTeams => Teams == 2;
 
+    /// <summary>Whether players have a say in which team they are.</summary>
+    [JsonIgnore]
+    public bool ChoosesTeams => HasTeams && TeamChoice;
+
     /// <summary>What nobody can use, from the rules of the mode and the choice of the host.</summary>
     public bool Bans(Weapon weapon, IEnumerable<string> banned, IEnumerable<string> allowed) =>
-        (weapon.Party && !PartyWeapons) || banned.Contains(weapon.Id) || (BannedWeapons.Contains(weapon.Id) && !allowed.Contains(weapon.Id));
+        weapon.Reserved || (weapon.Party && !PartyWeapons) || banned.Contains(weapon.Id) || (BannedWeapons.Contains(weapon.Id) && !allowed.Contains(weapon.Id));
 }
 
 /// <summary>Surface of map boxes or a replacement for a material inside a model.</summary>
@@ -254,6 +273,9 @@ public sealed record CharacterInfo
 
     /// <summary>"attackers" or "defenders" in modes with two teams, or null if the character fits both.</summary>
     public string? Side { get; init; }
+
+    /// <summary>Only for scripts, see player:set_figure. Nobody can choose it.</summary>
+    public bool Reserved { get; init; }
 
     /// <summary>Materials of the model that get the color of the team.</summary>
     public IReadOnlyList<string> TeamMaterials { get; init; } = [];
@@ -762,6 +784,11 @@ public sealed class ModContent
             if (missing is not null)
             {
                 throw new ModException($"{mode.Id}: the weapon '{missing}' does not exist");
+            }
+
+            if (mode.TeamNames.Count is not (0 or 2))
+            {
+                throw new ModException($"{mode.Id}: 'teamNames' needs a name for each of the two teams");
             }
 
             if (mode.Character is not null && Characters.All(character => character.Id != mode.Character))

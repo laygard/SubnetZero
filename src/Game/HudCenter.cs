@@ -67,7 +67,7 @@ public sealed partial class HudCenter : Control
         float spread = WeaponHandling.SpreadOf(state, weapon, client.Session.Movement);
         float pixels = Mathf.Tan(spread) / Mathf.Tan(Mathf.DegToRad(view.Fov) / 2) * Size.Y / 2;
         m_Spread = Mathf.Lerp(m_Spread, Mathf.Min(pixels, MostSpreadPixels), 0.35f);
-        m_Reload = state.ReloadTicks > 0 && weapon.ReloadSeconds > 0 ? Math.Clamp(1 - (state.ReloadTicks / (float)WeaponHandling.ReloadTicksOf(weapon, state.Active.Magazine, client.Session.Movement.TacticalReload, client.Session.TickRate)), 0.02f, 1) : 0;
+        m_Reload = state.ReloadTicks > 0 && weapon.ReloadSeconds > 0 ? Math.Clamp(1 - (state.ReloadTicks / (float)WeaponHandling.ReloadTicksOf(weapon, state.Active.Magazine, client.Session.Movement, client.Session.TickRate)), 0.02f, 1) : 0;
     }
 
     /// <summary>Where the killer has aimed.</summary>

@@ -24,6 +24,9 @@ public sealed partial class LooseParts : Node3D
     private static readonly string[] m_MagazineSounds = ["base:assets/sounds/magazine_falls_1.wav", "base:assets/sounds/magazine_falls_2.wav"];
 
     private static readonly StandardMaterial3D m_Brass = new() { AlbedoColor = new Color(0.86f, 0.62f, 0.24f), Metallic = 0.9f, Roughness = 0.3f };
+    private static readonly StandardMaterial3D m_Aluminium = new() { AlbedoColor = new Color(0.62f, 0.63f, 0.62f), Metallic = 0.85f, Roughness = 0.42f };
+    private static readonly StandardMaterial3D m_Olive = new() { AlbedoColor = new Color(0.2f, 0.24f, 0.12f), Roughness = 0.55f };
+    private static readonly StandardMaterial3D m_Gold = new() { AlbedoColor = new Color(0.8f, 0.6f, 0.2f), Metallic = 0.7f, Roughness = 0.35f };
     private static readonly StandardMaterial3D m_Plastic = new() { AlbedoColor = new Color(0.62f, 0.07f, 0.05f), Roughness = 0.5f };
 
     private static readonly Dictionary<CaseKind, Mesh> m_Meshes = new()
@@ -31,10 +34,10 @@ public sealed partial class LooseParts : Node3D
         [CaseKind.Pistol] = Tube(0.0052f, 0.0048f, 0.021f, m_Brass),
         [CaseKind.Rifle] = Tube(0.0058f, 0.0042f, 0.043f, m_Brass),
         [CaseKind.Large] = Tube(0.0072f, 0.005f, 0.06f, m_Brass),
-        [CaseKind.Shell] = Tube(0.0098f, 0.0098f, 0.062f, m_Plastic),
+        [CaseKind.Shell] = Turned(m_Plastic, (-0.031f, 0), (-0.031f, 0.0098f), (0.029f, 0.0098f), (0.0304f, 0.0091f), (0.031f, 0.0078f), (0.0296f, 0.0062f), (0.029f, 0)),
     };
 
-    private static readonly Mesh m_ShellBase = Tube(0.0104f, 0.0104f, 0.014f, m_Brass);
+    private static readonly Mesh m_ShellBase = Turned(m_Brass, (-0.0072f, 0), (-0.0072f, 0.0036f), (-0.0066f, 0.0037f), (-0.0066f, 0.011f), (-0.0052f, 0.011f), (-0.0052f, 0.0102f), (0.0074f, 0.0102f), (0.0074f, 0.0098f));
 
     private readonly Action<Vector3, IReadOnlyList<string>, float> m_Play;
     private readonly List<Loose> m_Cases = [];
@@ -80,6 +83,27 @@ public sealed partial class LooseParts : Node3D
         var foot = new MeshInstance3D { Name = "foot", Mesh = m_ShellBase, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         node.AddChild(foot);
         Dress(node, kind);
+        return node;
+    }
+
+    /// <summary>Length of a grenade for the launcher.</summary>
+    public const float GrenadeLength = 0.072f;
+
+    /// <summary>A grenade for the launcher: a case of aluminium with its rim, a body with a groove and a golden tip. It stands along Y like a cartridge.</summary>
+    public static Node3D CreateGrenade()
+    {
+        // The outlines below are those of a real one, the chambers of the launcher are a little smaller.
+        var node = new Node3D { Scale = Vector3.One * (GrenadeLength / 0.09f) };
+        foreach (Mesh mesh in new[]
+        {
+            Turned(m_Aluminium, (-0.0441f, 0), (-0.0441f, 0.0042f), (-0.045f, 0.0046f), (-0.045f, 0.0195f), (-0.0425f, 0.0195f), (-0.0425f, 0.0178f), (-0.041f, 0.0178f), (-0.039f, 0.0187f), (0.001f, 0.0187f), (0.002f, 0.0182f)),
+            Turned(m_Olive, (0.001f, 0.018f), (0.006f, 0.018f), (0.0068f, 0.0172f), (0.0088f, 0.0172f), (0.0096f, 0.018f), (0.021f, 0.018f), (0.0245f, 0.0172f), (0.0275f, 0.0156f)),
+            Turned(m_Gold, (0.0272f, 0.0158f), (0.0285f, 0.0155f), (0.033f, 0.0143f), (0.037f, 0.0124f), (0.0405f, 0.0098f), (0.043f, 0.0066f), (0.0445f, 0.0033f), (0.045f, 0)),
+        })
+        {
+            node.AddChild(new MeshInstance3D { Mesh = mesh, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        }
+
         return node;
     }
 
@@ -182,7 +206,43 @@ public sealed partial class LooseParts : Node3D
     }
 
     private static Mesh Tube(float bottom, float top, float height, Material material) =>
-        new CylinderMesh { BottomRadius = bottom, TopRadius = top, Height = height, RadialSegments = 10, Rings = 1, Material = material };
+        new CylinderMesh { BottomRadius = bottom, TopRadius = top, Height = height, RadialSegments = 20, Rings = 1, Material = material };
+
+    /// <summary>A round body around Y. Edges stay sharp where its outline bends by more than 35 degrees.</summary>
+    /// <param name="outline">Height and radius, from the lower end to the upper one.</param>
+    private static ArrayMesh Turned(Material material, params (float Height, float Radius)[] outline)
+    {
+        const int Sides = 32;
+        var tool = new SurfaceTool();
+        tool.Begin(Mesh.PrimitiveType.Triangles);
+        tool.SetMaterial(material);
+        Vector2 Normal(int i) => i < 0 || i > outline.Length - 2 ? Vector2.Zero : new Vector2(outline[i + 1].Height - outline[i].Height, outline[i].Radius - outline[i + 1].Radius).Normalized();
+        for (int i = 0; i < outline.Length - 1; i++)
+        {
+            Vector2 own = Normal(i);
+            Vector2 Soft(Vector2 other) => own.Dot(other) > 0.82f ? (own + other).Normalized() : own;
+            (Vector2 lower, Vector2 upper) = (Soft(Normal(i - 1)), Soft(Normal(i + 1)));
+            void Add(int end, int side)
+            {
+                (float sin, float cos) = MathF.SinCos(side * MathF.Tau / Sides);
+                Vector2 normal = end == 0 ? lower : upper;
+                tool.SetNormal(new Vector3(cos * normal.X, normal.Y, sin * normal.X));
+                tool.AddVertex(new Vector3(cos * outline[i + end].Radius, outline[i + end].Height, sin * outline[i + end].Radius));
+            }
+
+            for (int side = 0; side < Sides; side++)
+            {
+                Add(0, side);
+                Add(0, side + 1);
+                Add(1, side + 1);
+                Add(0, side);
+                Add(1, side + 1);
+                Add(1, side);
+            }
+        }
+
+        return tool.Commit();
+    }
 
     private static void Dress(MeshInstance3D node, CaseKind kind)
     {

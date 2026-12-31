@@ -14,7 +14,7 @@ with the program.
 
 PLAY
   Join  1 "Find game (LAN)", then the digit of the server.
-  Host  2 "Create game", then 1 "Start".
+  Host  2 "Create game", choose mode and map, then "Start".
         Allow the firewall for private networks.
 Everybody needs the same version.
 

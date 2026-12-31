@@ -49,7 +49,7 @@ public sealed partial class AutoTest : Node
         m_Role = role;
         // It only measures. Without a graphics card drawing would hide everything else.
         RenderingServer.RenderLoopEnabled = role != "blast" || RenderingServer.GetCurrentRenderingMethod() != "gl_compatibility";
-        m_Tour = role is "tour" or "tactical" or "gungame" or "armory" or "fun" or "ttt" or "prophunt" or "hill" or "flag" or "effects" or "killcam" or "shield" or "grenades" or "walls" or "leftovers" or "glass" or "blast" or "speed" or "plates" || Tour.MapViews.ContainsKey(role) ? new Tour(main, isShort: Argument("--short") is not null, role) : null;
+        m_Tour = role is "tour" or "tactical" or "gungame" or "armory" or "fun" or "ttt" or "prophunt" or "infection" or "hill" or "flag" or "effects" or "killcam" or "shield" or "grenades" or "walls" or "leftovers" or "glass" or "blast" or "speed" or "plates" or "streaks" || Tour.MapViews.ContainsKey(role) ? new Tour(main, isShort: Argument("--short") is not null, role) : null;
         m_Main = main;
         m_Hosting = role == "host";
         m_ScreenshotFolder = screenshotFolder;
@@ -64,7 +64,7 @@ public sealed partial class AutoTest : Node
         // For example "--graphics upscaling=2,grass=0", on top of the quality.
         GraphicsChanges = (Argument("--graphics") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(change => change.Split('=')).ToDictionary(change => change[0], change => int.Parse(change[1], System.Globalization.CultureInfo.InvariantCulture)),
         VSync = m_Role != "speed",
-        HostMode = m_Role == "manage" ? "base:team_deathmatch" : m_Tour is null ? "base:deathmatch" : m_Role switch { "tactical" or "armory" => "base:tactical", "gungame" => "base:gungame", "ttt" => "base:ttt", "prophunt" => "base:prop_hunt", "hill" => "base:king_of_the_hill", "flag" => "base:capture_the_flag", "killcam" or "shield" or "grenades" => "base:deathmatch", _ => "base:team_deathmatch" },
+        HostMode = m_Role == "manage" ? "base:team_deathmatch" : m_Tour is null ? "base:deathmatch" : m_Role switch { "tactical" or "armory" => "base:tactical", "gungame" => "base:gungame", "ttt" => "base:ttt", "prophunt" => "base:prop_hunt", "infection" => "base:infection", "hill" => "base:king_of_the_hill", "flag" => "base:capture_the_flag", "killcam" or "shield" or "grenades" or "streaks" => "base:deathmatch", _ => "base:team_deathmatch" },
         HostMap = m_Role == "manage" ? "base:arena" : m_Role == "loading" ? LoadingMap : m_Tour is null ? "base:testhall" : Argument("--map") ?? (Tour.MapViews.ContainsKey(m_Role) ? $"base:{m_Role}" : m_Role is "tactical" or "armory" ? "base:power_plant" : "base:arena"),
         HostRules = m_Role switch
         {
@@ -81,7 +81,7 @@ public sealed partial class AutoTest : Node
             "ttt" => new() { ["base:ttt"] = new() { Values = new() { ["prepare_time"] = 12 } } },
             _ => [],
         },
-        HostBots = m_Role switch { "blast" => 15, "tactical" => 10, "gungame" => 7, "hill" or "flag" => 9, "effects" => 6, "killcam" => 7, "loading" => 7, "mods" => 3, "manage" => 4, _ => 0 },
+        HostBots = m_Role switch { "blast" => 15, "tactical" => 10, "gungame" => 7, "hill" or "flag" => 9, "infection" => 11, "effects" => 6, "killcam" or "streaks" => 7, "loading" => 7, "mods" => 3, "manage" => 4, _ => 0 },
         HostKillLimit = m_Tour is null && m_Role is not ("mods" or "manage" or "loading") ? 1 : 30,
         // Only the host switches these on. The guest has to get everything from the host.
         Mods = m_Role == "fun" ? ["fun"] : m_Hosting || m_Tour is not null ? ["example_weapon", "example_skin", "example_character", "example_double_jump", "example_map"] : [],
@@ -188,7 +188,7 @@ public sealed partial class AutoTest : Node
         if (m_Time >= m_DoneAt)
         {
             GameClient client = m_Main.Session.Client;
-            bool complete = client.Content.Characters.Count == 3 && client.Content.Mods.Count == 6;
+            bool complete = client.Content.Characters.Count(character => !character.Reserved) == 3 && client.Content.Mods.Count == 6;
             IReadOnlyList<string> silent = m_Main.Session.FindSilentSounds();
             if (silent.Count > 0)
             {
@@ -498,6 +498,7 @@ public sealed partial class AutoTest : Node
     {
         GD.Print($"AUTOTEST {m_Role} {(passed ? "PASSED" : "FAILED")}: {message}");
         SetProcess(false);
-        GetTree().Quit(passed ? 0 : 1);
+        ExitGuard.Code = passed ? 0 : 1;
+        GetTree().Quit(ExitGuard.Code);
     }
 }

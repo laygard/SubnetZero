@@ -4,5 +4,6 @@
   "model": "assets/props/beach_chair.glb",
   "size": [0.6, 0.88, 0.88],
   "health": 40,
-  "material": "wood"
+  "material": "wood",
+  "floats": 0.45
 }

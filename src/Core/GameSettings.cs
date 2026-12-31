@@ -20,6 +20,9 @@ public sealed record MovementSettings
     /// both sides have to calculate with it in the same way. The server fills it in.
     /// </summary>
     public float TacticalReload { get; init; }
+
+    /// <summary>Factor for the time every reload takes. The server fills it in from <see cref="GameSettings.ReloadTime"/>, for the same reason.</summary>
+    public float ReloadTime { get; init; } = 1;
 }
 
 /// <summary>All rules of a match. 32 players is a default, not a technical limit.</summary>
@@ -105,6 +108,9 @@ public sealed record GameSettings
     /// <summary>Bullets only hurt at the head. Knives and explosions work as always.</summary>
     public bool HeadshotOnly { get; init; }
 
+    /// <summary>Percent of the time that the weapons themselves name for reloading. Hands and sounds follow it.</summary>
+    public float ReloadTime { get; init; } = 90;
+
     /// <summary>The rounds left in a dropped magazine are lost, and an empty weapon takes longer to reload than one with a round in the chamber.</summary>
     public bool TacticalReload { get; init; }
 
@@ -125,6 +131,9 @@ public sealed record GameSettings
 
     /// <summary>How many grenades every life begins with where weapons are free. 0 = there are none at all, also not in a shop.</summary>
     public int Grenades { get; init; } = 3;
+
+    /// <summary>Percent of the radius that exploding grenades and projectiles name themselves. What everybody sees grows with it.</summary>
+    public float ExplosionRadius { get; init; } = 100;
 
     /// <summary>Weapons nobody can get.</summary>
     public IReadOnlyList<string> BannedWeapons { get; init; } = [];
@@ -156,6 +165,7 @@ public sealed record GameSettings
             Bots = Math.Clamp(Bots, 0, Math.Clamp(MaxPlayers, 2, ushort.MaxValue)),
             BotSkill = Math.Clamp(BotSkill, 0, Core.BotSkill.Beginner),
             Grenades = Math.Clamp(Grenades, 0, 8),
+            ExplosionRadius = Math.Clamp(ExplosionRadius, 50f, 200f),
             TickRate = Math.Clamp(TickRate, 20, 128),
             SnapshotEveryTicks = Math.Clamp(SnapshotEveryTicks, 1, 8),
             MaxHealth = Math.Clamp(MaxHealth, 1, 10000),
@@ -169,6 +179,7 @@ public sealed record GameSettings
             PowerUpSeconds = Math.Clamp(PowerUpSeconds, 3f, 60f),
             FunnyHitsDamage = Math.Clamp(FunnyHitsDamage, 1f, 100f),
             FunnyHitsSeconds = Math.Clamp(FunnyHitsSeconds, 1f, 30f),
+            ReloadTime = Math.Clamp(ReloadTime, 50f, 200f),
             WaterSpeed = Math.Clamp(WaterSpeed, 25f, 400f),
             AirSeconds = Math.Clamp(AirSeconds, 3f, 60f),
             DrownSeconds = Math.Clamp(DrownSeconds, 1f, 60f),

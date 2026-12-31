@@ -4,5 +4,6 @@
   "model": "assets/props/tub_wood.glb",
   "size": [0.614, 0.35, 0.615],
   "health": 50,
-  "material": "wood"
+  "material": "wood",
+  "floats": 0.35
 }

@@ -306,6 +306,9 @@ public sealed class GameMap
     /// <summary>Water that rises during a match, or null on most maps.</summary>
     public WaterPlan? Water { get; }
 
+    /// <summary>Basins and the sea. What is loose floats on them, nobody swims there.</summary>
+    public IReadOnlyList<MapPool> Pools { get; private init; } = [];
+
     public static GameMap Parse(string id, string json)
     {
         using JsonDocument document = JsonDocument.Parse(json);
@@ -406,8 +409,25 @@ public sealed class GameMap
         }
 
         WaterPlan? water = document.RootElement.TryGetProperty("water", out JsonElement flood) ? WaterPlan.Read(id, flood) : null;
+        List<MapPool> pools = [];
+        if (document.RootElement.TryGetProperty("pools", out JsonElement basins))
+        {
+            foreach (JsonElement basin in basins.EnumerateArray())
+            {
+                Vector3 center = ReadVector(basin.GetProperty("center"));
+                Vector3 half = ReadVector(basin.GetProperty("size")) / 2f;
+                if (!(half.X > 0 && half.Y > 0 && half.Z > 0))
+                {
+                    throw new InvalidDataException($"Map '{id}' contains a pool without volume.");
+                }
+
+                pools.Add(new MapPool(new Aabb(center - half, center + half)));
+            }
+        }
+
         return new GameMap(id, boxes, spawns, zones, decor, model, nameKey, light, water)
         {
+            Pools = pools,
             Looks = looks,
             Overlays = overlays,
             Details = details,
@@ -558,7 +578,7 @@ public sealed class GameMap
     {
         (Id, Boxes, Spawns, Zones, Decor, Model, NameKey, Light) = (original.Id, boxes, original.Spawns, original.Zones, original.Decor, original.Model, original.NameKey, original.Light);
         (EdgeMin, EdgeMax, Fixtures, Breaches) = (original.EdgeMin, original.EdgeMax, original.Fixtures, original.Breaches);
-        (Water, Floors, Scenery) = (original.Water, original.Floors, original.Scenery);
+        (Water, Floors, Scenery, Pools) = (original.Water, original.Floors, original.Scenery, original.Pools);
         (Looks, Overlays, Details, Lawn, Forest) = (original.Looks, original.Overlays, original.Details, original.Lawn, original.Forest);
         (m_Original, Stages, m_Panes, m_Outskirts) = (original, stages, original.m_Panes, original.m_Outskirts);
     }
@@ -567,7 +587,7 @@ public sealed class GameMap
     /// <param name="find">Boards and density of a material.</param>
     public GameMap WithMaterials(Func<string, (float Boards, float Density)> find) =>
         new(Id, [.. Boxes.Select(box => box.Build == BoxBuild.Wall && find(box.Material) is (float boards, float density) ? box with { Boards = boards, Density = density } : box)],
-            Spawns, Zones, Decor, Model, NameKey, Light, Water) { Fixtures = Fixtures, Looks = Looks, Overlays = Overlays, Details = Details, Lawn = Lawn, Forest = Forest, Floors = Floors, Breaches = Breaches, Scenery = Scenery };
+            Spawns, Zones, Decor, Model, NameKey, Light, Water) { Fixtures = Fixtures, Looks = Looks, Overlays = Overlays, Details = Details, Lawn = Lawn, Forest = Forest, Floors = Floors, Breaches = Breaches, Scenery = Scenery, Pools = Pools };
 
     /// <summary>
     /// Decoration with solid parts becomes a piece of the map: it moves to the fixtures, its parts to the boxes and its panes
@@ -619,7 +639,7 @@ public sealed class GameMap
             throw new InvalidDataException($"Map '{Id}' has too much decoration together with the windows of its vehicles. {DecorField.MaxPieces} pieces are possible.");
         }
 
-        return new GameMap(Id, boxes, Spawns, Zones, [.. decor, .. panes], Model, NameKey, Light, Water) { Fixtures = fixtures, Looks = Looks, Overlays = Overlays, Details = Details, Lawn = Lawn, Forest = Forest, Floors = Floors, Breaches = Breaches, Scenery = Scenery };
+        return new GameMap(Id, boxes, Spawns, Zones, [.. decor, .. panes], Model, NameKey, Light, Water) { Fixtures = fixtures, Looks = Looks, Overlays = Overlays, Details = Details, Lawn = Lawn, Forest = Forest, Floors = Floors, Breaches = Breaches, Scenery = Scenery, Pools = Pools };
     }
 
     public bool IsFree(in Aabb bounds)

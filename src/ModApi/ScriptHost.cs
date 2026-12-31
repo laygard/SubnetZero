@@ -453,7 +453,7 @@ public sealed partial class ScriptHost
         Game("weapons", _ =>
         {
             LuaTable list = state.NewTable();
-            foreach (Weapon weapon in m_World.Weapons.All)
+            foreach (Weapon weapon in m_World.Weapons.All.Where(weapon => !weapon.Reserved))
             {
                 list.Add(weapon.Id);
             }
@@ -607,6 +607,20 @@ public sealed partial class ScriptHost
         });
         Method("buy", (player, arguments) => player.Buy(LuaLibrary.Text(state, arguments, 1, "buy")));
         Command("reset_inventory", (player, _) => player.ResetInventory());
+        Command("set_loadout", (player, arguments) =>
+        {
+            if (LuaLibrary.At(arguments, 1) is null)
+            {
+                player.SetLoadout(null);
+                return;
+            }
+
+            LuaTable list = LuaLibrary.Table(state, arguments, 1, "set_loadout");
+            List<string> ids = [.. Enumerable.Range(1, Math.Min(list.Length, 16)).Select(i => state.ToText(list[(double)i]))];
+            player.SetLoadout(ids.FirstOrDefault(id => m_World.Weapons.All.All(weapon => weapon.Id != id)) is string unknown ? throw state.Error($"unknown weapon '{unknown}'") : ids);
+        });
+        Command("set_figure", (player, arguments) =>
+            player.SetFigure(LuaLibrary.At(arguments, 1) is null ? null : LuaLibrary.Text(state, arguments, 1, "set_figure")));
         Command("refill", (player, _) => player.Refill());
         Command("relocate", (player, _) => player.Relocate());
         Command("bench", (player, _) => player.Bench());

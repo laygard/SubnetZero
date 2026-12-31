@@ -4,5 +4,6 @@
   "model": "assets/props/stool_rustic.glb",
   "size": [0.426, 0.438, 0.441],
   "health": 40,
-  "material": "wood"
+  "material": "wood",
+  "floats": 0.55
 }

@@ -16,7 +16,7 @@ internal static class SpecialWeaponTests
     [Test]
     public static void AllWeaponsOfTheListExist()
     {
-        List<Weapon> all = TestMatch.BaseContent.Weapons.All.ToList();
+        List<Weapon> all = TestMatch.BaseContent.Weapons.All.Where(weapon => !weapon.Reserved).ToList();
         Check.That(all.Count(weapon => !weapon.IsGrenade) == 43, $"{all.Count(weapon => !weapon.IsGrenade)} weapons");
         Check.That(all.Count(weapon => weapon.IsGrenade) == 7, "seven grenades");
         foreach (IGrouping<string, Weapon> menu in all.GroupBy(weapon => weapon.Shield is not null ? "MachineGun" : weapon.Class is WeaponClass.Special ? "Melee" : weapon.Class.ToString()))
@@ -141,7 +141,7 @@ internal static class SpecialWeaponTests
     [Test]
     public static void ABladeIsFasterThanARifle()
     {
-        List<Weapon> all = TestMatch.BaseContent.Weapons.All.ToList();
+        List<Weapon> all = TestMatch.BaseContent.Weapons.All.Where(weapon => !weapon.Reserved).ToList();
         float knife = all.Single(weapon => weapon.Id == "base:knife").SpeedFactor;
         float rifle = all.Where(weapon => weapon.Class == WeaponClass.Rifle).Average(weapon => weapon.SpeedFactor);
         Check.That(knife / rifle is > 1.12f and < 1.28f, $"{knife / rifle}");
@@ -161,6 +161,57 @@ internal static class SpecialWeaponTests
         a.Buttons = InputButtons.None;
         match.RunUntil(() => b.Client.Health < 100, 2, "hurt without a direct hit");
         Check.That(a.Client.Health == 100, "far enough away");
+    }
+
+    [Test]
+    public static void TheHostDecidesHowFarGrenadesReach()
+    {
+        foreach (int percent in new[] { 100, 50, 200 })
+        {
+            foreach ((string id, float usual) in new[] { ("base:grenade_frag", 8.5f), ("base:grenade_sticky", 5.5f), ("base:grenade_launcher", 5) }.Take(percent == 100 ? 1 : 3))
+            {
+                using var match = new TestMatch(TestMatch.Defaults with { Rules = new Dictionary<string, double> { ["explosion_radius"] = percent } });
+                (TestPlayer a, TestPlayer b) = FaceToFace(match, 7);
+                Check.That(match.Server.Describe().Match!.Changed.Any(entry => entry.Id == "explosion_radius") == (percent != 100), "whoever joins is told if it differs");
+                Check.That(a.Client.Session.Match!.ValueOf("explosion_radius") == percent, "the weapon menu knows it");
+                // To the side, otherwise it rolls to the other one.
+                a.Yaw = 0;
+                if (a.Client.Weapons.All.First(weapon => weapon.Id == id).IsGrenade)
+                {
+                    Throw(match, a, id, -1.4f);
+                }
+                else
+                {
+                    Hold(match, a, id);
+                    a.Pitch = -1.4f;
+                    match.Run(0.1);
+                    a.Buttons = InputButtons.Fire;
+                    match.Run(0.05);
+                    a.Buttons = InputButtons.None;
+                }
+
+                ExplosionMessage? blast = null;
+                match.RunUntil(() =>
+                {
+                    while (blast is null && a.Client.TryGetMessage(out ServerMessage? message))
+                    {
+                        blast = message as ExplosionMessage;
+                    }
+
+                    return blast is not null;
+                }, 5, $"{id} explodes");
+                match.Run(0.2);
+                Check.Near(blast!.Radius, usual * percent / 100, 0.001f, $"{id} with {percent} %, as everybody sees it");
+                float distance = Vector3.Distance(blast.Position, new Vector3(-17, 1, 0));
+                Check.That(distance is > 4.5f and < 9, $"{id} lies near the thrower, {distance} m away");
+                bool hurt = b.Client.Health < 100;
+                Check.That(percent == 100 || hurt == (percent == 200), $"{id} with {percent} %: {b.Client.Health} left at {distance} m");
+            }
+        }
+
+        Weapon frag = TestMatch.BaseContent.Weapons.All.First(weapon => weapon.Id == "base:grenade_frag"), fire = TestMatch.BaseContent.Weapons.All.First(weapon => weapon.Id == "base:grenade_fire");
+        Check.That(WeaponFacts.Of(frag, 2).Single(fact => fact.Key == "facts.radius").Value.StartsWith("17", StringComparison.Ordinal), "the menu shows what really counts");
+        Check.That(WeaponFacts.Of(fire, 2).SequenceEqual(WeaponFacts.Of(fire)), "fire stays as it is");
     }
 
     [Test]

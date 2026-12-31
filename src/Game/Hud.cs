@@ -47,6 +47,7 @@ public sealed partial class Hud : Control
     private HudLoadout m_Loadout = null!;
     private HudGhost m_Ghost = null!;
     private HudKillCam m_KillCam = null!;
+    private HudStreak m_Streak = null!;
     private Label m_Status = null!;
     private Label m_Host = null!;
     private Label m_Phase = null!;
@@ -126,7 +127,8 @@ public sealed partial class Hud : Control
         m_Loadout = new HudLoadout(m_Icons) { FireMode = m_FireMode };
         m_Ghost = new HudGhost();
         m_KillCam = new HudKillCam(m_Icons);
-        foreach (HudPart part in new HudPart[] { m_Radar, m_Match, m_Feed, m_Vitals, m_Effects, m_Air, m_Flood, m_Loadout, m_Ghost, m_KillCam })
+        m_Streak = new HudStreak();
+        foreach (HudPart part in new HudPart[] { m_Radar, m_Match, m_Feed, m_Vitals, m_Effects, m_Air, m_Flood, m_Loadout, m_Ghost, m_KillCam, m_Streak })
         {
             m_Parts.AddChild(part);
         }
@@ -139,7 +141,9 @@ public sealed partial class Hud : Control
         m_Banner = Place(38, LayoutPreset.CenterTop, new Vector2(0, 162), HorizontalAlignment.Center);
         m_Center = Place(26, LayoutPreset.Center, new Vector2(0, 120), HorizontalAlignment.Center);
         m_Controls = Place(17, LayoutPreset.CenterBottom, new Vector2(0, -212), HorizontalAlignment.Center);
-        m_ModLines = Place(20, LayoutPreset.CenterLeft, new Vector2(28, 60));
+        // Ends above the messages in the middle and grows upwards, so that both can be as wide as they like.
+        m_ModLines = Place(20, LayoutPreset.CenterLeft, new Vector2(28, 106));
+        m_ModLines.GrowVertical = GrowDirection.Begin;
         m_Score = Place(22, LayoutPreset.Center, new Vector2(0, -330), HorizontalAlignment.Center);
         // The columns of the table need letters of the same width.
         m_Score.AddThemeFontOverride("font", TextMenu.MenuFont);
@@ -193,6 +197,7 @@ public sealed partial class Hud : Control
         m_Match.Shown = connected && killCam is null;
         m_KillCam.Shown = connected && killCam is not null && !menuOpen;
         m_Feed.Shown = killCam is null;
+        m_Streak.Shown = playing && killCam is null && !table && !menuOpen;
         if (!connected)
         {
             m_Center.Text = m_Banner.Text = m_Phase.Text = m_MarkerStatus.Text = m_SecondStatus.Text = m_Controls.Text = "";
@@ -342,6 +347,8 @@ public sealed partial class Hud : Control
 
     public void AddKill(KillEntry kill) => m_Feed.Add(kill);
 
+    public void ShowStreak(StreakCall call) => m_Streak.Show(call);
+
     public void AddMessage(string text) => m_Feed.Add(text);
 
     public void ShowNotice(string text)
@@ -364,8 +371,10 @@ public sealed partial class Hud : Control
     }
 
     private static string ControlsKey(GameClient client) => client.Mode.Shop ? "game.controls_shop"
-        : !client.Mode.FreeWeapons ? client.Session.HasTeams ? "game.controls_fixed_teams" : "game.controls_fixed"
-        : client.Session.HasTeams ? "game.controls" : "game.controls_solo";
+        // Claws and the like come from the script, there is nothing to choose or to throw.
+        : client.State.Melee.Weapon < client.Weapons.All.Count && client.Weapons[client.State.Melee.Weapon].Reserved ? "game.controls_fixed"
+        : !client.Mode.FreeWeapons ? client.Mode.ChoosesTeams ? "game.controls_fixed_teams" : "game.controls_fixed"
+        : client.Mode.ChoosesTeams ? "game.controls" : "game.controls_solo";
 
     private string CenterText(GameClient client, bool ghost)
     {
@@ -385,7 +394,7 @@ public sealed partial class Hud : Control
             return Loca.Text("result.draw");
         }
 
-        return client.Session.HasTeams
+        return client.Session.HasTeams && !client.Mode.PlayerWins
             ? Loca.Text(winner == 1 ? "result.blue" : "result.red")
             : Loca.Text("result.player", client.Roster.FirstOrDefault(entry => entry.PlayerId == winner).Name ?? "?");
     }
@@ -401,7 +410,7 @@ public sealed partial class Hud : Control
         {
             if (team.Key != 0)
             {
-                text.Append($"\n\n{Loca.Text(team.Key == 1 ? "team.blue" : "team.red")}");
+                text.Append($"\n\n{ModeText.TeamName(client.Mode, team.Key)}");
             }
 
             foreach (RosterEntry entry in team.Take(client.Session.HasTeams ? MaxRows / 2 : MaxRows))

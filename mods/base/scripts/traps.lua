@@ -147,7 +147,7 @@ end)
 
 game.on("EntityTouched", function(event)
     local player = event.player
-    if not player or not player:alive() then return end
+    if not event.entity or not player or not player:alive() then return end
     for i, trap in ipairs(traps) do
         if trap.entity.id == event.entity.id then
             table.remove(traps, i)

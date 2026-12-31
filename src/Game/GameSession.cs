@@ -64,12 +64,22 @@ public sealed partial class GameSession : Node3D
     private readonly AudioStreamPlayer[] m_OwnShots = [.. Enumerable.Range(0, OwnShotVoices).Select(_ => new AudioStreamPlayer { VolumeDb = -6 })];
 
     // Reloading and the motor of heavy weapons. These sounds are long and end when the weapon does something else.
-    private readonly AudioStreamPlayer m_Handling = new() { VolumeDb = -4 };
+    private const float HandlingVolume = -4;
+    private readonly AudioStreamPlayer m_Handling = new() { VolumeDb = HandlingVolume };
     private static readonly string[] m_HitSounds = ["base:assets/sounds/hit.ogg"];
     private static readonly string[] m_KillSounds = ["base:assets/sounds/kill.ogg"];
     private static readonly string[] m_HurtSounds = ["base:assets/sounds/hurt_1.ogg", "base:assets/sounds/hurt_2.ogg", "base:assets/sounds/hurt_3.ogg"];
 
     private readonly AudioStreamPlayer m_Feedback = new() { MaxPolyphony = 4, VolumeDb = -8 };
+
+    // Its own player, so that the next hit does not cut off the joke.
+    private readonly AudioStreamPlayer m_Headshot = new() { MaxPolyphony = 2, VolumeDb = -8 };
+
+    // Several seconds long, and shots go on meanwhile.
+    private readonly AudioStreamPlayer m_Fanfare = new() { VolumeDb = -8 };
+
+    private readonly StreakAnnouncer m_Announcer = new();
+    private readonly KillStreaks m_Streaks = new();
     private readonly string m_HostInfo = "";
     private InputButtons m_Tapped;
     private double m_TickTime;
@@ -156,7 +166,7 @@ public sealed partial class GameSession : Node3D
     public void Wade(Vector3 place) => m_World.Wade(place);
 
     public IReadOnlyList<string> FindSilentSounds() => m_Client.Weapons.All.SelectMany(weapon => weapon.Sounds.Values.SelectMany(files => files)).Concat(WorldView.Sounds)
-        .Concat([.. m_HitSounds, .. m_KillSounds, .. m_HurtSounds, "base:assets/sounds/fire_start.ogg", "base:assets/sounds/menu.ogg"])
+        .Concat([.. m_HitSounds, .. m_KillSounds, .. HeadshotSounds.AllFiles, .. FanfareSounds.AllFiles, .. StreakAnnouncer.AllFiles, .. m_HurtSounds, "base:assets/sounds/fire_start.ogg", "base:assets/sounds/menu.ogg"])
         .Distinct().Where(file => m_Assets!.Sound(file) is not AudioStream sound || sound.GetLength() < 0.05).ToList();
 
     /// <summary>A menu of a mod wants to be shown.</summary>
@@ -179,6 +189,8 @@ public sealed partial class GameSession : Node3D
     /// <summary>Shows the score table without holding Tab, for automatic tests.</summary>
     public bool ShowScore { get; set; }
 
+    public StreakAnnouncer Announcer => m_Announcer;
+
     public List<GameEvent> ReceivedHits { get; } = [];
 
     public override void _Ready()
@@ -198,6 +210,11 @@ public sealed partial class GameSession : Node3D
 
         AddChild(m_Handling);
         AddChild(m_Feedback);
+        AddChild(m_Headshot);
+        AddChild(m_Fanfare);
+        AddChild(m_Announcer);
+        m_Announcer.SoundOf = call => m_Settings.KillStreaks == StreakAnnouncer.Voice ? m_Assets?.Sound(StreakAnnouncer.FileOf(call)) : null;
+        m_Announcer.Called += m_Hud.ShowStreak;
         var layer = new CanvasLayer();
         AddChild(layer);
         layer.AddChild(m_Hud);
@@ -416,6 +433,13 @@ public sealed partial class GameSession : Node3D
                 case MenuMessage menu:
                     MenuRequested?.Invoke(menu);
                     break;
+                case SoundMessage sound when FanfareSounds.IsFanfare(sound.File):
+                    if (m_Assets!.AnyOf(FanfareSounds.FilesOf(m_Settings.FanfareSound)) is AudioStream fanfare)
+                    {
+                        Play(m_Fanfare, fanfare);
+                    }
+
+                    break;
                 case SoundMessage sound when m_Assets!.Sound(sound.File) is AudioStream stream:
                     Play(m_Feedback, stream);
                     break;
@@ -475,6 +499,7 @@ public sealed partial class GameSession : Node3D
     private void UpdateGame(double delta)
     {
         m_World.SetNight(m_Client.IsNight);
+        m_World.FeelsBlasts = !Mode.Still;
         if (m_ShownLife != m_Client.Life)
         {
             m_ShownLife = m_Client.Life;
@@ -540,6 +565,12 @@ public sealed partial class GameSession : Node3D
             OnEvent(item);
         }
 
+        if (m_Client.Match.Phase != MatchPhase.Running)
+        {
+            m_Streaks.Reset();
+            m_Announcer.Clear();
+        }
+
         CheckWeaponChoice(delta);
         m_Client.SmoothCorrection((float)delta);
         UpdateCamera((float)delta, (float)(m_TickTime / tickSeconds));
@@ -547,7 +578,7 @@ public sealed partial class GameSession : Node3D
         m_DeadFor = m_Client.Alive ? 0 : m_DeadFor + (float)delta;
         if (UpdateKillCam((float)delta))
         {
-            m_Decor.ShowField(m_Client.Decor, m_Assets!);
+            ShowDecor();
             return;
         }
 
@@ -565,7 +596,14 @@ public sealed partial class GameSession : Node3D
         ShowOwnBody((float)delta, (float)(m_TickTime / tickSeconds));
         m_World.ShowEntities(m_Client.Entities, m_Client, (float)delta);
         m_World.ShowMarkers(m_Client.OtherMarkers, (float)delta);
+        ShowDecor();
+    }
+
+    private void ShowDecor()
+    {
+        m_Client.FloatDecor();
         m_Decor.ShowField(m_Client.Decor, m_Assets!);
+        m_Decor.ShowFloating();
     }
 
     private void ShowWater(float delta)
@@ -882,6 +920,7 @@ public sealed partial class GameSession : Node3D
         PlayFireMode(state);
         var turned = new Vector2(Mathf.Wrap(m_Yaw - m_LookBefore.X, -Mathf.Pi, Mathf.Pi), m_Pitch - m_LookBefore.Y);
         m_LookBefore = new Vector2(m_Yaw, m_Pitch);
+        m_Handling.VolumeDb = reloading && m_ViewModel.HandsSkipStep ? -80 : HandlingVolume;
         if (reloading && m_ViewModel.HandsAreQuiet && m_Handling.Playing)
         {
             // A round is still in the chamber, so nobody pulls a handle.
@@ -890,7 +929,7 @@ public sealed partial class GameSession : Node3D
 
         bool hidden = !m_Client.Alive || m_Disguise is not null || HidesHands;
         ShowOwnShield(state, hidden, delta);
-        m_ViewModel.Update(new ViewFrame(state, m_Client.ActiveWeapon, m_Client.Session.TickRate, alpha, turned, hidden, m_Client.Session.Movement.TacticalReload), delta);
+        m_ViewModel.Update(new ViewFrame(state, m_Client.ActiveWeapon, m_Client.Session.TickRate, alpha, turned, hidden, m_Client.Session.Movement), delta);
         m_World.ShowBarrel(m_ViewModel.Muzzle, m_ViewModel.Heat, delta);
     }
 
@@ -967,7 +1006,12 @@ public sealed partial class GameSession : Node3D
         if (own && m_KillCam is null)
         {
             m_Hud.ShowHitMarker(item.Killed ? HitKind.Kill : item.Zone == HitZone.Head ? HitKind.Head : item.Armored ? HitKind.Armor : HitKind.Body);
-            PlayFeedback(item.Killed ? m_KillSounds : m_HitSounds);
+            PlayHit(item);
+        }
+
+        if (item.Killed)
+        {
+            CountStreak(item);
         }
 
         if (item.VictimId == m_Client.Session.PlayerId && item.From is float bearing)
@@ -1158,6 +1202,44 @@ public sealed partial class GameSession : Node3D
         {
             m_Handling.PitchScale = 1;
             Play(m_Handling, motor);
+        }
+    }
+
+    /// <summary>What whoever hit somebody hears. A head has a sound of its own if that is wanted, and a kill still sounds like a kill.</summary>
+    private void PlayHit(in GameEvent item)
+    {
+        AudioStream? sound = item.Zone == HitZone.Head ? m_Assets!.AnyOf(HeadshotSounds.FilesOf(m_Settings.HeadshotSound)) : null;
+        if (sound is not null)
+        {
+            Play(m_Headshot, sound);
+        }
+
+        if (item.Killed || sound is null)
+        {
+            PlayFeedback(item.Killed ? m_KillSounds : m_HitSounds);
+        }
+    }
+
+    /// <summary>Only what the player has done. Teammates and oneself do not count, as in the table.</summary>
+    private void CountStreak(in GameEvent item)
+    {
+        ushort self = m_Client.Session.PlayerId;
+        if (item.VictimId == self)
+        {
+            m_Streaks.Die();
+            return;
+        }
+
+        byte team = TeamOf(self);
+        if (item.ShooterId != self || (team != 0 && team == TeamOf(item.VictimId)))
+        {
+            return;
+        }
+
+        IReadOnlyList<StreakCall> calls = m_Streaks.Kill(Time.GetTicksMsec() / 1000.0, m_Client.Alive);
+        if (m_Settings.KillStreaks != StreakAnnouncer.Off && m_KillCam is null)
+        {
+            m_Announcer.Announce(calls, m_Headshot.Playing ? m_Headshot.Stream.GetLength() - m_Headshot.GetPlaybackPosition() : 0);
         }
     }
 

@@ -94,7 +94,7 @@ public static class FarTrees
         if (m_Shader is null)
         {
             bool smooth = RenderingServer.GetCurrentRenderingMethod() != "gl_compatibility";
-            m_Shader = new Shader { Code = Code.Replace("{0}", smooth ? ", alpha_to_coverage" : "").Replace("{1}", smooth ? "#define SMOOTH_EDGES" : "") };
+            m_Shader = new Shader { Code = Code.Replace("{0}", smooth ? ", alpha_to_coverage" : "").Replace("{1}", smooth ? "#define SMOOTH_EDGES\n" : "") };
         }
 
         var material = new ShaderMaterial { ResourceName = "far trees", Shader = m_Shader };

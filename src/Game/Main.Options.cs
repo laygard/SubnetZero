@@ -25,7 +25,7 @@ public sealed partial class Main
 
     private static readonly int[] m_FrameLimits = [0, 60, 90, 120, 144, 165, 240, 360];
 
-    private void ShowOptions() => OpenOptions("options.general");
+    public void ShowOptions() => OpenOptions("options.general");
 
     private List<MenuItem> GeneralItems() =>
     [
@@ -40,9 +40,35 @@ public sealed partial class Main
             Loca.SetLanguage(m_Settings.Language);
         }),
         SlideItem("options.volume", m_Settings.Volume, 0, 1, 0.05f, Percent, value => m_Settings.Volume = value),
+        ChoiceItem("options.headshot", [.. HeadshotSounds.NameKeys.Select(key => Loca.Text(key))], HeadshotSounds.IndexOf(m_Settings.HeadshotSound), index =>
+        {
+            m_Settings.HeadshotSound = HeadshotSounds.Choices[index];
+            PlaySample(m_MenuAssets?.AnyOf(HeadshotSounds.FilesOf(m_Settings.HeadshotSound)));
+        }),
+        ChoiceItem("options.fanfare", [.. FanfareSounds.NameKeys.Select(key => Loca.Text(key))], FanfareSounds.IndexOf(m_Settings.FanfareSound), index =>
+        {
+            m_Settings.FanfareSound = FanfareSounds.Choices[index];
+            PlaySample(m_MenuAssets?.AnyOf(FanfareSounds.FilesOf(m_Settings.FanfareSound)));
+        }),
+        ChoiceItem("options.streaks", [Loca.Text("options.streaks_off"), Loca.Text("options.streaks_text"), Loca.Text("options.streaks_voice")], m_Settings.KillStreaks, index =>
+        {
+            m_Settings.KillStreaks = index;
+            PlaySample(index == StreakAnnouncer.Voice ? m_MenuAssets?.Sound(StreakAnnouncer.FileOf(StreakCall.MonsterKill)) : null);
+        }),
         SlideItem("options.sensitivity", m_Settings.MouseSensitivity, 0.1f, 5, 0.05f, value => value.ToString("0.0#"), value => m_Settings.MouseSensitivity = value),
         ChoiceItem("options.kill_cam", [Loca.Text("options.kill_cam_off"), Loca.Text("options.kill_cam_short"), Loca.Text("options.kill_cam_full")], m_Settings.KillCam, index => m_Settings.KillCam = index),
     ];
+
+    /// <summary>Whoever chooses a sound wants to hear it.</summary>
+    private void PlaySample(AudioStream? sound)
+    {
+        m_Sample.Stop();
+        if (sound is not null)
+        {
+            m_Sample.Stream = sound;
+            m_Sample.Play();
+        }
+    }
 
     public void ShowGraphicOptions() => OpenOptions("options.graphics");
 

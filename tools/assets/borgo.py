@@ -207,10 +207,13 @@ def palace():
             town.arcade(0, x0, x1, slab, -17.2, -16.9)
         else:
             town.arcade(2, z0, z1, slab, 30.31, 30.61)
-    town.balustrade(17.3, -17.08, 22.2, -16.86, GALLERY)
-    town.balustrade(23.6, -17.08, 30.3, -16.86, GALLERY)
-    town.balustrade(30.31, -16.86, 30.53, -8.6, GALLERY)
-    town.balustrade(30.31, -7.2, 30.53, 2, GALLERY)
+    town.balustrade(17.02, -17.08, 30.3, -16.86, GALLERY)
+    town.balustrade(30.31, -16.86, 30.53, 2, GALLERY)
+    # Above the stairs in the lane
+    town.balustrade(17, -20, 21, -19.78, GALLERY)
+    # Somebody who jumps up from it touches the eaves of both houses.
+    plan.hidden((16.9, 7.6, -20.3), (17.6, 8.4, -19.4), "canopy")
+    plan.hidden((20.5, 7.6, -20.3), (22.2, 8.4, -19.4), "canopy")
     for x in (19, 25.4):
         town.lamp(x, slab, -18.5)
     for z in (-11.5, -4.2):
@@ -232,16 +235,16 @@ def church_square():
     plan.wall(-14.3, -16.65, -14, -4.5, HIGH, 9.3, STUCCO, CREAM, [(-8.8, -6, 0, 2.6), (-12.9, -10.9, LOGGIA - HIGH, LOGGIA - HIGH + 2.4)], 0.02)
     town.portal(2, -8.8, -6, HIGH, HIGH + 2.6, -14.3, -14, CREAM)
     # Wall between the arcade and its stairs
-    plan.solid((-15.95, HIGH, -21.45), (-15.8, floor + 0.95, -16.65), STUCCO, CREAM, 0, skip=("-y",))
+    plan.solid((-15.95, HIGH, -21.78), (-15.8, floor + 0.95, -16.65), STUCCO, CREAM, 0, skip=("-y",))
     places = (-21.7, -18.3, -15.02, -11.56, -8.19, -4.8)
     for z in places:
         column(plan, -17.5, z, HIGH, slab, 0.24)
         column(plan, -17.6, z, floor + 0.95, 9.0, 0.13)
     for z0, z1 in zip(places, places[1:]):
         town.arcade(2, z0, z1, slab, -17.7, -17.3)
-    for z0, z1 in ((-22, -12.4), (-11.0, -4.5)):
-        town.balustrade(-17.75, z0, -17.45, z1, floor)
-    town.balustrade(-17.45, -22, -15.95, -21.78, floor)
+    # Closed all around: who wants to get down to the square jumps over it.
+    town.balustrade(-17.75, -22, -17.45, -4.5, floor)
+    town.balustrade(-17.45, -22, -15.8, -21.78, floor)
     plan.solid((-17.9, 9.0, -22), (-14, 9.3, -4.5), WOOD, (214, 184, 150), 0, 1.0)
     pitched(-17.9, -22, -14, -4.5, 9.3, (252, 240, 228), CREAM)
     plan.hidden((-14, 9.1, -22.3), (-13.6, 9.65, -4.2), "canopy")

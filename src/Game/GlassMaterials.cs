@@ -290,7 +290,7 @@ public static class GlassMaterials
         {
             string code = name == Core.PaneFinder.Daylight ? BrickCode : WindowCode;
             code = WithRoom(code);
-            result = new ShaderMaterial { Shader = new Shader { Code = cracked ? code.Replace("shader_type spatial;", "shader_type spatial;\n#define CRACKED") : code } };
+            result = new ShaderMaterial { Shader = new Shader { Code = cracked ? code.Replace("shader_type spatial;", "shader_type spatial;\n#define CRACKED\n") : code } };
             result.SetShaderParameter("lamp", name == Core.PaneFinder.Lit ? 1 : 0);
             Reflect(name, result);
             m_Sheets[(name, cracked)] = result;
@@ -351,5 +351,5 @@ public static class GlassMaterials
     };
 
     /// <summary>What is left in the frame.</summary>
-    public static ShaderMaterial Teeth => m_Teeth ??= new ShaderMaterial { Shader = new Shader { Code = ShardCode.Replace("shader_type spatial;", "shader_type spatial;\n#define STILL") } };
+    public static ShaderMaterial Teeth => m_Teeth ??= new ShaderMaterial { Shader = new Shader { Code = ShardCode.Replace("shader_type spatial;", "shader_type spatial;\n#define STILL\n") } };
 }

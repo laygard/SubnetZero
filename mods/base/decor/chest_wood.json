@@ -4,5 +4,6 @@
   "model": "assets/props/chest_wood.glb",
   "size": [0.825, 0.349, 0.408],
   "health": 60,
-  "material": "wood"
+  "material": "wood",
+  "floats": 0.5
 }

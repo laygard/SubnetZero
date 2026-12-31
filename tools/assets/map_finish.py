@@ -89,7 +89,11 @@ def cull(boxes, groups=("map",)):
             # What faces up may lie right at the lower side of a box: the ground under a wall.
             above[..., 1] = np.where((normal[:, 1:2] > 0.5) & (above[..., 1] > -0.1), 9, above[..., 1])
             depth = np.minimum(above, below).min(2)
-            inside = (((depth > least[near]) & (depth < 0.05)) | (depth > 0.16)).any(1)
+            # The way out of the box straight ahead. Where it is short, the triangle is a side that stands back in its own box and can
+            # be seen, not one that touches the next body.
+            ahead = np.where(normal[:, None] > 0, highs[near][None] - point[:, None], point[:, None] - lows[near][None])
+            leave = np.where(np.abs(normal[:, None]) > 0.5, ahead, 9).min(2)
+            inside = (((depth > least[near]) & (depth < 0.05) & (leave > 0.1)) | (depth > 0.16)).any(1)
             hidden &= inside
         if hidden.any():
             keep = faces[~hidden]
@@ -331,6 +335,9 @@ class Weather:
             for name_x, axis in ((sx, 0), (sz, 2)):
                 side = ("+" if name_x > 0 else "-") + "xz"[axis // 2]
                 face = kit.Face(np.array((x, ground, z)), np.array((x, top, z)), side)
+                # Above a door the wall goes on beyond the corner, so there is none up there.
+                beyond = (x - sx * 0.06, z + sz * 0.06) if axis == 0 else (x + sx * 0.06, z - sz * 0.06)
+                end = next((h for h in np.arange(ground + 0.3, top, 0.1) if self.is_solid(beyond[0], h, beyond[1])), top)
                 y = ground
                 while y < min(top, ground + 5) - 0.5:
                     length = min(self.random.uniform(0.8, 1.9), top - y)
@@ -341,8 +348,9 @@ class Weather:
                     if self.random.random() < 0.75:
                         # The numbers are drawn for whole corners too, so that all other places stay the same.
                         name, tone = str(self.random.choice(["edge_1", "edge_2"])), self.random.uniform(0.88, 1.0)
-                        if broken:
-                            face.decal(name, (z if axis == 0 else x) + inward * wide / 2, y + length / 2, wide, length, kit.shade(tint, tone), 1, 0.0075, flip, "wear")
+                        high = min(length, end - y)
+                        if broken and high > 0.3:
+                            face.decal(name, (z if axis == 0 else x) + inward * wide / 2, y + high / 2, wide, high, kit.shade(tint, tone), 1, 0.0075, flip, "wear")
                     y += length * self.random.uniform(0.8, 1.3)
 
     def scatter(self, name, count, sizes, tint=(255, 255, 255), alpha=0.8, sheet="wear", where=None):
