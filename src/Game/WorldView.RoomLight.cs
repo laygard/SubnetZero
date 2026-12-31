@@ -14,8 +14,8 @@ namespace SubnetZero.Game;
 public sealed partial class WorldView
 {
     /// <summary>What the area shines, compared to the lamp as a point, and how much of the point it replaces. Measured so that a room is as bright as before.</summary>
-    private const float AreaShare = 1.2f;
-    private const float PointLoss = 0.6f;
+    private const float AreaShare = 1.6f;
+    private const float PointLoss = 0.5f;
     private const float AreaShadow = 0.9f;
 
     /// <summary>Glossy floors show the area and not also the point behind it.</summary>
