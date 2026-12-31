@@ -298,7 +298,7 @@
     {"model": "assets/details/uboot_machines.glb", "part": "ceiling_boxes", "position": [9.9, 6.15, 2.3], "yaw": 0},
     {"model": "assets/details/uboot_machines.glb", "part": "ceiling_cables", "position": [11.0, 6.15, -0.5], "yaw": 90},
     {"model": "assets/details/uboot_machines.glb", "part": "ceiling_boxes", "position": [14.2, 6.15, 0.0], "yaw": 90},
-    {"model": "assets/details/uboot_machines.glb", "part": "ceiling_cables", "position": [15.6, 6.15, -0.6], "yaw": 90},
+    {"model": "assets/details/uboot_machines.glb", "part": "ceiling_cables", "position": [15.78, 6.15, -0.6], "yaw": 90},
     {"model": "assets/details/uboot_machines.glb", "part": "ceiling_cables", "position": [12.2, 6.15, 2.5], "yaw": 0},
     {"model": "assets/details/uboot_machines.glb", "part": "ceiling_air", "position": [14.6, 6.15, 2.6], "yaw": 0},
     {"model": "assets/details/uboot_machines.glb", "part": "ceiling_boxes", "position": [16.6, 6.15, 2.6], "yaw": 0},
