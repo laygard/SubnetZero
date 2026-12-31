@@ -20,6 +20,12 @@ public sealed class WaterSurface
         // See RayLight
         global uniform sampler2D ray_mirror : filter_linear, repeat_disable;
         global uniform vec4 ray_size;
+        global uniform sampler2D ray_lens_mirror : filter_linear, repeat_disable;
+        global uniform vec4 ray_lens_size;
+
+        vec4 mirrored(vec2 uv, bool in_lens) {
+            return in_lens ? textureLod(ray_lens_mirror, uv, 0.0) : textureLod(ray_mirror, uv, 0.0);
+        }
         uniform vec3 shallow : source_color = vec3(0.34, 0.68, 0.74);
         uniform vec3 deep : source_color = vec3(0.05, 0.25, 0.34);
         uniform float clock = 0.0;
@@ -104,12 +110,13 @@ public sealed class WaterSurface
                 ALBEDO *= 0.15;
             }
             // Real rays know what is around it. The waves bend the picture, near ones more, and most of all up and down.
-            if (ray_size.w > 0.0 && abs(VIEWPORT_SIZE.x - ray_size.x) + abs(VIEWPORT_SIZE.y - ray_size.y) < 2.5) {
+            bool in_lens = ray_lens_size.w > 0.0 && abs(VIEWPORT_SIZE.x - ray_lens_size.x) + abs(VIEWPORT_SIZE.y - ray_lens_size.y) < 0.5;
+            if (in_lens || (ray_size.w > 0.0 && abs(VIEWPORT_SIZE.x - ray_size.x) + abs(VIEWPORT_SIZE.y - ray_size.y) < 2.5)) {
                 vec2 lean = NORMAL.xy - (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xy;
                 vec2 bend = vec2(lean.x, -lean.y * 1.6) * 0.8 / (1.0 + 0.12 * length(VERTEX));
-                vec4 image = textureLod(ray_mirror, SCREEN_UV + bend, 0.0);
+                vec4 image = mirrored(SCREEN_UV + bend, in_lens);
                 if (image.a < 1.9) {
-                    image = textureLod(ray_mirror, SCREEN_UV, 0.0);
+                    image = mirrored(SCREEN_UV, in_lens);
                 }
                 if (image.a > 1.5) {
                     RADIANCE = vec4(image.rgb, 1.0);
