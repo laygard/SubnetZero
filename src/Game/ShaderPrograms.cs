@@ -64,6 +64,9 @@ public static class ShaderPrograms
         "vertex_color_use_as_albedo=1",
     ];
 
+    /// <summary>How many of its own shaders the engine has to write.</summary>
+    public static int Kinds => m_KnownKinds.Length;
+
     /// <summary>What was needed without being prepared, for automatic tests.</summary>
     public static IReadOnlyList<string> Missed
     {
@@ -111,7 +114,8 @@ public static class ShaderPrograms
                 m_Waiting[code] = m_HeldWaiting.Hold(new Shader { Code = code });
             }
 
-            shaders = [.. m_Listed.Select(code => m_Shaders.GetValueOrDefault(code) ?? m_Waiting[code])];
+            // Those that some material already has are first, the next picture may wait for them.
+            shaders = [.. m_Listed.OrderBy(m_Waiting.ContainsKey).Select(code => m_Shaders.GetValueOrDefault(code) ?? m_Waiting[code])];
         }
 
         return [.. shaders.Select(shader => new LoadWork(1, () =>

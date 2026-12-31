@@ -13,6 +13,9 @@ public sealed partial class GameSession
 {
     private const double WeightOfRest = 400_000;
 
+    /// <summary>On a new graphics card the shaders take nearly a third of the whole time.</summary>
+    private const double ShadersPerWorld = 0.45;
+
     /// <summary>The first pictures of a new world take longer than the others. Nobody has to see that.</summary>
     private const int HiddenPictures = 3;
 
@@ -221,17 +224,29 @@ public sealed partial class GameSession
         }
 
         double field = m_Client.Decor.Count * DecorView.WeightPerPiece;
-        job.Plan(files.Sum(file => file.Weight) + WorldView.WeightOf(map) + field + WeightOfRest + (RevealingPictures * WeightPerPicture));
+        double weightOfWorld = files.Sum(file => file.Weight) + WorldView.WeightOf(map) + field + WeightOfRest + (RevealingPictures * WeightPerPicture);
+        double weightOfShaders = first && m_World.WarmUp.IsNewCard ? weightOfWorld * ShadersPerWorld : 0;
+        job.Plan(weightOfWorld + weightOfShaders);
         yield return LoadStep.Next;
 
         if (first)
         {
             // Before there is anything that the engine would have to translate once more.
             m_World.AddLight(m_Settings.Graphics);
-            foreach (LoadStep step in m_World.WarmUp.LearnEffects(GetViewport(), m_Settings.Graphics))
+            double left = weightOfShaders;
+            void Learned(double share)
+            {
+                left -= weightOfShaders * share;
+                job.Finish(weightOfShaders * share);
+            }
+
+            foreach (LoadStep step in m_World.WarmUp.LearnEffects(GetViewport(), m_Settings.Graphics, Learned))
             {
                 yield return step;
             }
+
+            // Less was left to do if an earlier loading was cancelled.
+            job.Finish(left);
         }
 
         m_Files = new BackgroundWork(files);
