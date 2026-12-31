@@ -29,6 +29,9 @@ public sealed partial class MapFixtures : Node3D
 
     private readonly List<Shape> m_Shapes = [];
 
+    /// <summary>Shards of glass look for the ground beside the game, while things may be moving.</summary>
+    private readonly System.Threading.Lock m_Lock = new();
+
     /// <param name="types">All kinds of decoration, for what stands beyond the border.</param>
     public MapFixtures(GameMap map, ModAssets assets, IReadOnlyList<DecorInfo> types)
     {
@@ -125,6 +128,7 @@ public sealed partial class MapFixtures : Node3D
         {
             Vector3 size = WorldView.ToGodot(thing.Size);
             SurfaceKind kind = thing.Material switch { DecorMaterial.Metal => SurfaceKind.Metal, DecorMaterial.Plant => SurfaceKind.Sand, _ => SurfaceKind.Wood };
+            using var held = m_Lock.EnterScope();
             m_Shapes.Add(Shape.At(index, Transform3D.Identity, WorldView.ToGodot((thing.Bounds.Min + thing.Bounds.Max) / 2), (size.Length() / 2) + 0.3f, mesh, [(int.MaxValue, kind)], counts: false));
         }
     }
@@ -133,6 +137,7 @@ public sealed partial class MapFixtures : Node3D
     /// <param name="motion">From its place at home to where it is now.</param>
     public void Move(int index, Transform3D motion, bool away)
     {
+        using var held = m_Lock.EnterScope();
         if (away)
         {
             m_Away[index] = (motion, m_Things[index]);
@@ -154,6 +159,7 @@ public sealed partial class MapFixtures : Node3D
     /// <summary>Whether something that was moved lies at this place. Its collision only consists of steps, so its picture counts.</summary>
     public bool IsMovedAt(Vector3 place)
     {
+        using var held = m_Lock.EnterScope();
         foreach ((Transform3D motion, MapThing thing) in m_Away.Values)
         {
             if (Near(thing, motion.AffineInverse() * place, 0.3f))
@@ -168,6 +174,7 @@ public sealed partial class MapFixtures : Node3D
     /// <summary>Whether something stood here that is somewhere else now.</summary>
     public bool IsGoneFrom(Vector3 place)
     {
+        using var held = m_Lock.EnterScope();
         foreach ((_, MapThing thing) in m_Away.Values)
         {
             if (thing.Fixture < 0 && Near(thing, place, 0.04f))
@@ -196,6 +203,7 @@ public sealed partial class MapFixtures : Node3D
 
         Vector3 direction = (to - from) / length;
         (Vector3, Vector3, SurfaceKind)? result = null;
+        using var held = m_Lock.EnterScope();
         foreach (Shape shape in m_Shapes)
         {
             if (!shape.Counts)
