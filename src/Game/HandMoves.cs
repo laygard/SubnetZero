@@ -15,6 +15,9 @@ public sealed class HandMoves
 {
     /// <summary>A magazine is pulled this far out of the weapon before it goes to the side.</summary>
     private const float MostPull = 0.13f;
+
+    // How long the palm stays at the catch of the bolt, as a share of the reload.
+    private const float SlapShare = 0.02f;
     private const float RifleTravel = 0.045f;
     private const float PistolTravel = 0.03f;
 
@@ -382,11 +385,13 @@ public sealed class HandMoves
         if (!pulls)
         {
             // The flat hand hits the catch.
-            at = handle.Pose.Shifted(new Vector3(-0.055f, 0.015f, 0.01f) * Track(now, (moments.Pulled - 0.03f, 1), (moments.Pulled, 0), (moments.Home, 0), (moments.Home + 0.04f, 0.7f)));
+            at = handle.Pose.Shifted(new Vector3(-0.055f, -0.01f, 0.01f) * Track(now, (moments.Pulled - 0.03f, 1), (moments.Pulled, 0), (moments.Pulled + SlapShare, 0), (moments.Pulled + SlapShare + 0.04f, 0.8f)));
             Bump(passed(moments.Pulled), 0.8f);
         }
 
-        float letGo = moments.Home - 0.018f;
+        // After a hit the hand goes on to its place at once. Resting there it would look as if it held on to nothing.
+        float letGo = pulls ? moments.Home - 0.018f : moments.Pulled + SlapShare;
+        float free = pulls ? moments.Home + 0.01f : letGo + 0.03f;
         // The hand flies on a little when the handle slips out of it.
         // A knob in the middle sits on the top, so the hand has to lift off before it goes around the weapon.
         bool onTop = !pistol && pulls && Mathf.Abs(m_Model.Handle!.Bounds.GetCenter().X) < 0.004f;
@@ -398,16 +403,16 @@ public sealed class HandMoves
         }
         else
         {
-            Left = now < done ? last : now < letGo ? Follow(now, m_LeftAround, (done, last), (moments.PullFrom - 0.01f, at)) : Follow(now, m_LeftAround, (letGo, at), (moments.Home + 0.01f, pulls ? released : at), (0.985f, m_Support));
+            Left = now < done ? last : now < letGo ? Follow(now, m_LeftAround, (done, last), (moments.PullFrom - 0.01f, at)) : Follow(now, m_LeftAround, (letGo, at), (free, pulls ? released : at), (pulls ? 0.985f : 0.94f, m_Support));
         }
 
-        float hands = Track(now, (moments.PullFrom - 0.07f, 0), (moments.PullFrom, 1), (moments.Home, 1), (1, 0));
+        float hands = Track(now, (moments.PullFrom - 0.07f, 0), (moments.PullFrom, 1), (pulls ? moments.Home : letGo, 1), (pulls ? 1 : 0.96f, 0));
         Turn += (pistol ? new Vector3(0.1f, 0.2f, 0.1f) : onTop ? new Vector3(0.03f, -0.03f, 0.6f) : handle.Right ? new Vector3(0.04f, 0.06f, 0.3f) : new Vector3(0.05f, -0.03f, -0.2f)) * hands;
         // Turned to the left and lower, the arm to a knob on the top stays out of the view.
         Place += (onTop ? new Vector3(0.02f, -0.06f, -0.03f) : pistol ? new Vector3(-0.05f, 0.03f, 0.05f) : new Vector3(-0.02f, 0.02f, 0.02f)) * hands;
         Turn += new Vector3(0.05f, 0, 0) * pull;
         Place += new Vector3(0, 0, 0.014f) * pull;
-        Bump(passed(moments.Home), 0.8f);
+        Bump(pulls && passed(moments.Home), 0.8f);
     }
 
     /// <summary>The fingers go down with a lever, the thumb leaves the stock for it and the palm slides to the side.</summary>

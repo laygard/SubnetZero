@@ -40,6 +40,9 @@ public sealed partial class ViewModel : Node3D
     private const float CloseWrist = 0.48f;
     private const float CloseSight = 0.21f;
 
+    // Weapons far in front of the eye would otherwise be blurred almost as a whole while aiming.
+    private const float FarthestBlur = 0.34f;
+
     /// <summary>Hands that hold a weapon at a handle on top of it cannot come from below.</summary>
     private const float HighestSupport = 0.06f;
 
@@ -255,8 +258,9 @@ public sealed partial class ViewModel : Node3D
 
         bool fist = m_InFist;
         Vector3 hip = m_Held.Lerp(m_HeldClose ?? m_Held, m_Closeness);
-        Vector3 position = fist ? Vector3.Zero : hip.Lerp(AimPosition(frame.Weapon), m_Aim);
-        Vector3 turn = fist ? Vector3.Zero : m_HipTurn.Lerp(m_CloseTurn, m_Closeness) * (1 - m_Aim);
+        (Vector3 aimed, float up) = AimPlace(frame.Weapon);
+        Vector3 position = fist ? Vector3.Zero : hip.Lerp(aimed, m_Aim);
+        Vector3 turn = fist ? Vector3.Zero : m_HipTurn.Lerp(m_CloseTurn, m_Closeness).Lerp(new Vector3(up, 0, 0), m_Aim);
         Walk(state, delta, loose, ref position, ref turn);
         Sway(frame.Look, delta, loose, ref position, ref turn);
         Kick(delta, ref position, ref turn);
@@ -304,11 +308,21 @@ public sealed partial class ViewModel : Node3D
 
     private static float Approach(float speed, float delta) => 1f - Mathf.Exp(-speed * delta);
 
-    /// <summary>The point of the sights lies exactly on the axis of the camera.</summary>
-    private Vector3 AimPosition(Weapon weapon)
+    /// <summary>The point of the sights lies exactly on the axis of the camera, or with <see cref="AimInfo.Rise"/> the front one alone.</summary>
+    private (Vector3 Position, float Up) AimPlace(Weapon weapon)
     {
         Vector3 sight = m_Model!.Sight;
-        return new Vector3(-sight.X, -sight.Y, -EyeDistance(weapon) - sight.Z);
+        float rise = weapon.Aim?.Rise ?? 0;
+        if (rise <= 0)
+        {
+            return (new Vector3(-sight.X, -sight.Y, -EyeDistance(weapon) - sight.Z), 0);
+        }
+
+        // The front sight stands at the muzzle, as high as the point at the back.
+        var front = new Vector3(sight.X, sight.Y, m_Model.Muzzle.Z);
+        float distance = EyeDistance(weapon) + sight.Z - front.Z;
+        float up = Mathf.Atan(rise / distance);
+        return (new Vector3(0, 0, -distance) - (new Basis(Vector3.Right, up) * front), up);
     }
 
     private static float EyeDistance(Weapon weapon) => weapon.Aim?.Eye ?? (weapon.HasZoom ? 0.09f : weapon.Slot == 2 ? 0.34f : 0.16f);
@@ -326,8 +340,8 @@ public sealed partial class ViewModel : Node3D
     public SightView? Glass => m_Model is not null && Visible && m_Shown is { Aim.Lens: float radius } weapon && (ShowsGlass || (weapon.CanAim && weapon.Aim.Dot))
         ? new SightView(m_Model.GlobalTransform * m_Model.BodyPlace * new Transform3D(Basis.Identity, m_Model.Sight), radius, EyeDistance(weapon), weapon.ZoomFov, m_Aim) : null;
 
-    /// <summary>From the eye to the sights while aiming, in meters.</summary>
-    public float SightDistance => m_Shown is Weapon weapon ? EyeDistance(weapon) : 0;
+    /// <summary>From the eye to the sights while aiming, in meters. What is closer gets blurry, so far away sights do not count in full.</summary>
+    public float SightDistance => m_Shown is Weapon weapon ? Mathf.Min(EyeDistance(weapon), FarthestBlur) : 0;
 
     // ---------- Moving with the body ----------
 

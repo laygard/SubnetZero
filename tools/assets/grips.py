@@ -109,7 +109,7 @@ WEAPONS = {
     "pistol_auto": {"grip": pistol_grip(), "support": front_grip(0.101, -0.022, aside=7)},
     "pistol_dual": {"grip": pistol_grip(), "support": "mirror"},
     "taser": {"grip": pistol_grip(trigger=(0.047, 0.0), z=-0.028, lean=12), "support": two_hands(z=-0.042)},
-    "shotgun_pump": {"grip": stock_wrist((0.0188, -0.012), y=-0.102, z=-0.004, down=26, span=0.058, web=(0.014, -0.094, 0.026), thumb_at=np.array([-0.017, -0.108, 0.015])), "support": below(0.29)},
+    "shotgun_pump": {"grip": stock_wrist((0.0188, -0.012), y=-0.102, z=-0.004, down=26, span=0.058, web=(0.014, -0.094, 0.026), thumb_at=np.array([-0.017, -0.108, 0.015])), "support": below(0.25)},
     "shotgun_sawed": {"grip": pistol_grip(trigger=(0.006, -0.012), y=-0.085, z=-0.04, lean=22, span=None, beneath=None), "support": below(0.15)},
     "shotgun_semi": {"grip": pistol_grip(trigger=(0.0418, -0.012)), "support": below(0.265)},
     "shotgun_auto": {"grip": pistol_grip(y=-0.003), "support": below(0.285)},
@@ -242,10 +242,11 @@ def on_slide(points):
 
 
 def on_side(weapon):
-    """The flat hand hits the catch of the bolt on the left side of the receiver."""
-    hit = weapon.along((-0.2, 0.055, 0.03), (1, 0, 0))
+    """The palm hits the catch of the bolt on the left side of the receiver. The hand lies along the weapon with loose fingers and does not cover it."""
+    # Some have an opening there.
+    hit = next(point for point in (weapon.along((-0.2, 0.055, z), (1, 0, 0)) for z in (0.01, 0.02, 0.03)) if point is not None)
     pads = {"palm_front": 1.0, "palm_thumb": 0.7, "palm_heel": 0.5, "middle_1": 0.4, "index_1": 0.4}
-    return grab(hit + (0.002, 0, 0), (0.25, 0.75, 0.60), (1, -0.1, 0), FLAT, pads, (-0.26, -0.12, -0.18), reach=0.026)
+    return grab(hit + (0.002, 0, 0), (0.12, 0.96, 0.24), (1, -0.12, 0.10), [24, 0, 30, 18, 28, 0, 34, 20, 34, 0, 38, 22, 40, 0, 40, 24, 10, 0, 20, 15], pads, (-0.26, -0.16, -0.24), reach=0.026)
 
 
 def on_shell(right):
