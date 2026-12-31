@@ -175,10 +175,10 @@ def on_magazine(points, elbow=(-0.24, -0.12, -0.36)):
     slope = (above[:, 1].mean() - ring[:, 1].mean()) / 0.05 if len(above) else 0
     a = math.atan(slope)
     pads = {**{k: v for k, v in PADS.items() if k != "thumb_3"}, "thumb_3": 0.7, **FIRST, "palm_front": 1.0, "palm_thumb": 0.8, "palm_heel": 0.4}
-    short = points[:, 2].max() - low < 0.05
-    if short:
-        height, a = low + 0.002, 0
-    return grab((ring[:, 0].mean(), (ring[:, 1].min() + ring[:, 1].max()) / 2, height), (0.30, math.cos(a), -math.sin(a) + 0.12), (0.95, -0.30, 0), FIST if short else HOOK, pads, elbow, reach=0.03)
+    if points[:, 2].max() - low < 0.05:
+        # A flat one lies on the palm, otherwise the hand hides it and looks empty.
+        return {**on_foot(points), "along": (0.45, 0.75, 0.45), "palm": (0.05, -0.45, 0.88), "elbow": elbow}
+    return grab((ring[:, 0].mean(), (ring[:, 1].min() + ring[:, 1].max()) / 2, height), (0.30, math.cos(a), -math.sin(a) + 0.12), (0.95, -0.30, 0), HOOK, pads, elbow, reach=0.03)
 
 
 def on_drum(points, elbow=(-0.26, -0.06, -0.38)):
