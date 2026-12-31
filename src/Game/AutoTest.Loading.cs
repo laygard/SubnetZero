@@ -20,7 +20,9 @@ public sealed partial class AutoTest
     private int m_CancelRound;
 
     private string LoadingMap => Argument("--map") ?? "base:wadi";
-    private static string LoadingNextMap => Argument("--next-map") ?? "base:freibad";
+
+    /// <summary>Never the first map again, that would not be a change and the test would wait for it without end.</summary>
+    private string LoadingNextMap => Argument("--next-map") ?? (LoadingMap == "base:freibad" ? "base:wadi" : "base:freibad");
 
     private void DriveLoading()
     {
