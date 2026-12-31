@@ -313,9 +313,13 @@ class Plan:
             breaches = re.search(r'^  "breaches": \[\n.*?^  \],?$', old, re.MULTILINE | re.DOTALL)
             scene = re.search(r'^  "scenery": \[\n.*?^  \],$', old, re.MULTILINE | re.DOTALL)
             kept = {"scenery": scene and scene.group(0), "breaches": breaches and breaches.group(0).rstrip(","), "light": light and light.group(0).rstrip(","), "looks": looks and looks.group(0).rstrip(","), "overlays": overlays and overlays.group(0), "details": details and details.group(0), "pools": pools and pools.group(0), "decor": decor and decor.group(0)}
+            # Written anew by wild_woods.py and things.py. Until then those from before are better than none.
+            woods = re.search(r'^  "forest": \{.*?^  \]\}', old, re.MULTILINE | re.DOTALL)
+            things = re.search(r'^  "things": \[\n.*?^  \],?$', old, re.MULTILINE | re.DOTALL)
+            kept |= {"forest": woods and woods.group(0), "things": things and things.group(0).rstrip(",")}
         text = self.text()
-        if plants.FOREST:
-            text = text.replace('  "boxes": [', forest(plants.FOREST) + ',\n  "boxes": [', 1)
+        if kept.get("forest") or plants.FOREST:
+            text = text.replace('  "boxes": [', (kept.get("forest") or forest(plants.FOREST)) + ',\n  "boxes": [', 1)
         # The one that is put in last stands first.
         if kept.get("details"):
             text = text.replace('  "boxes": [', kept["details"] + ',\n  "boxes": [', 1)
@@ -325,6 +329,8 @@ class Plan:
             text = text.replace(f'"assets/maps/{self.name}.glb",\n', f'"assets/maps/{self.name}.glb",\n{kept["looks"]},\n')
         if kept.get("light"):
             text = text.replace(f'"assets/maps/{self.name}.glb",\n', f'"assets/maps/{self.name}.glb",\n{kept["light"]},\n')
+        if kept.get("things"):
+            text = text.replace('\n  "spawns": [', f'\n{kept["things"]},\n  "spawns": [', 1)
         if kept.get("breaches"):
             text = text.replace('\n  "spawns": [', f'\n{kept["breaches"]},\n  "spawns": [', 1)
         if kept.get("scenery"):

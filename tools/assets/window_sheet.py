@@ -1,6 +1,6 @@
 """Pictures of whole windows, shutters and doors for the houses around a map, that nobody can get close to. See WindowSurface.cs.
 
-Usage: python -I window_sheet.py render <folder>  (with bpy)
+Usage: python -I window_sheet.py render <folder> [names]  (with bpy)
        python window_sheet.py sheet <folder> <output folder> [preview.png]  (needs the program ktx)
 A window with its frame, panes, curtains and the shadow below the lintel takes 2 triangles as a picture instead of 18.
 The corner at the top left is plain glass, so models without texture coordinates get the look they always had.
@@ -10,6 +10,8 @@ import os
 import sys
 
 SIZE = 1024
+# The pictures are so many times finer than the numbers below. Shutters and doors are seen from close too.
+FINE = 2
 # Name: left, top, width and height on the sheet, and width and height in meters. "plain" is only a color.
 PLACES = {
     "plain": (0, 0, 128, 256, 0, 0),
@@ -39,6 +41,7 @@ def place(name, flip=False):
 # ---------- Rendering ----------
 
 STONE, FRAME, SHADE, LINEN, NEUTRAL, IRON = (0.62, 0.58, 0.5), (0.72, 0.7, 0.65), (0.5, 0.46, 0.38), (0.6, 0.57, 0.5), (0.8, 0.8, 0.8), (0.05, 0.05, 0.05)
+RUST, BRASS = (0.14, 0.11, 0.09), (0.34, 0.28, 0.18)
 
 
 class Scene:
@@ -47,17 +50,24 @@ class Scene:
     def __init__(self):
         self.parts = []
 
-    def box(self, x0, z0, x1, z1, y0, y1, color, turn=0.0, hinge=None):
+    def box(self, x0, z0, x1, z1, y0, y1, color, turn=0.0, hinge=None, grain="along", bevel=0.004):
         corners = [(x, y, z) for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)]
         if turn:
             pivot = x0 if hinge is None else hinge
             corners = [(pivot + (x - pivot) * math.cos(turn) - y * math.sin(turn), (x - pivot) * math.sin(turn) + y * math.cos(turn), z) for x, y, z in corners]
-        self.parts.append((corners, [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)], color, "solid", 0.004))
+        self.parts.append((corners, [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)], color, "across" if grain == "across" else "solid", min(bevel, (x1 - x0) * 0.3, (z1 - z0) * 0.3, abs(y1 - y0) * 0.45)))
+
+    def knob(self, x, z, radius, y, high, color):
+        """Round head that stands out by high from the plane y."""
+        count = 12
+        points = [(x + r * radius * math.cos(i * 2 * math.pi / count), y - d * high, z + r * radius * math.sin(i * 2 * math.pi / count)) for r, d in ((1, -0.2), (1, 0.5), (0.6, 1)) for i in range(count)]
+        faces = [(k * count + i, k * count + (i + 1) % count, (k + 1) * count + (i + 1) % count, (k + 1) * count + i) for k in range(2) for i in range(count)]
+        self.parts.append((points, faces + [tuple(range(2 * count, 3 * count))], color, "solid", 0))
 
     def slat(self, x0, x1, z, deep, high, color):
         """Board of a shutter, whose upper edge lies further back."""
         self.parts.append(([(x0, 0.002, z), (x1, 0.002, z), (x1, deep, z + high), (x0, deep, z + high), (x0, 0.008, z - 0.004), (x1, 0.008, z - 0.004), (x1, deep + 0.006, z + high - 0.004), (x0, deep + 0.006, z + high - 0.004)],
-                           [(0, 1, 2, 3), (4, 7, 6, 5), (0, 4, 5, 1), (3, 2, 6, 7)], color, "solid", 0))
+                           [(0, 1, 2, 3), (4, 7, 6, 5), (0, 4, 5, 1), (3, 2, 6, 7)], color, "across", 0))
 
     def cloth(self, x0, x1, z0, z1, y, folds, color, seed=0.0, gather=0.0):
         """Curtain with folds. gather: how much narrower it is at the bottom."""
@@ -140,59 +150,119 @@ def modern(kind):
     return scene
 
 
-def shutter(x0=-0.25, x1=0.25, high=1.35, scene=None):
+def screws(scene, x0, x1, z, y, count=3):
+    """Round heads of nails in a band of iron."""
+    for i in range(count):
+        x = x0 + (x1 - x0) * (i + 0.5) / count
+        scene.knob(x, z, 0.006, y, 0.005, RUST)
+
+
+def shutter(x0=-0.25, x1=0.25, high=1.35, scene=None, hinge=-1):
+    """Wing with slats that can be tilted. hinge: the side of its iron bands."""
     scene = scene or Scene()
-    for box in ((x0, 0, x0 + 0.055, high), (x1 - 0.055, 0, x1, high), (x0 + 0.055, 0, x1 - 0.055, 0.1), (x0 + 0.055, high - 0.07, x1 - 0.055, high), (x0 + 0.055, high * 0.48, x1 - 0.055, high * 0.48 + 0.07)):
-        scene.box(*box, -0.02, 0.02, NEUTRAL)
-    for low, top in ((0.1, high * 0.48), (high * 0.48 + 0.07, high - 0.07)):
-        count = round((top - low) / 0.048)
+    stile, middle = 0.05, high * 0.46
+    for a, b in ((x0, x0 + stile), (x1 - stile, x1)):
+        scene.box(a, 0, b, high, -0.02, 0.02, NEUTRAL)
+    fields = ((0.085, middle), (middle + 0.06, high - 0.065))
+    for low, top in ((0, 0.085), (middle, middle + 0.06), (high - 0.065, high)):
+        scene.box(x0 + stile, low, x1 - stile, top, -0.018, 0.018, NEUTRAL, grain="across")
+    for low, top in fields:
+        # A small moulding around each field
+        for box in ((x0 + stile, low, x0 + stile + 0.01, top), (x1 - stile - 0.01, low, x1 - stile, top)):
+            scene.box(*box, -0.01, 0.018, NEUTRAL)
+        count = round((top - low) / 0.036)
+        step = (top - low) / count
         for i in range(count):
-            scene.slat(x0 + 0.05, x1 - 0.05, low + (top - low) * i / count, 0.02, 0.046, NEUTRAL)
-    for h in (0.2, high - 0.2):
-        scene.box(x0, h - 0.02, x0 + 0.16, h + 0.02, -0.028, -0.018, IRON)
+            # No two slats hang alike.
+            lean = 0.021 + 0.004 * math.sin(i * 7.3 + low * 31)
+            scene.slat(x0 + stile + 0.006, x1 - stile - 0.006, low + step * i, lean, step * 1.12, tuple(c * (0.93 + 0.09 * math.sin(i * 12.9 + low * 57)) for c in NEUTRAL))
+        # The rod that moves them
+        scene.box((x0 + x1) / 2 - 0.007, low + 0.03, (x0 + x1) / 2 + 0.007, top - 0.03, -0.014, -0.003, NEUTRAL)
+    start, end = (x0, x0 + 0.2) if hinge < 0 else (x1 - 0.2, x1)
+    for h in (0.043, high - 0.033):
+        scene.box(start, h - 0.015, end, h + 0.015, -0.0265, -0.018, IRON)
+        scene.box(*((x0, h - 0.03, x0 + 0.02, h + 0.03) if hinge < 0 else (x1 - 0.02, h - 0.03, x1, h + 0.03)), -0.034, -0.018, IRON)
+        screws(scene, start + 0.025, end, h, -0.0265)
     return scene
 
 
 def closed():
-    scene = shutter(-0.45, -0.004, 1.25)
-    shutter(0.004, 0.45, 1.25, scene)
+    scene = shutter(-0.45, -0.003, 1.25)
+    shutter(0.003, 0.45, 1.25, scene, 1)
+    # Strip over the joint, and the bar that keeps both wings shut
+    scene.box(-0.016, 0, 0.016, 1.25, -0.03, -0.018, NEUTRAL)
+    scene.box(-0.09, 0.575, 0.09, 0.6, -0.044, -0.034, IRON)
+    for x in (-0.07, 0.07):
+        scene.box(x - 0.014, 0.56, x + 0.014, 0.615, -0.036, -0.016, IRON)
     scene.box(-0.45, -0.01, 0.45, 1.26, 0.03, 0.05, IRON)
     return scene
 
 
+def panel(scene, x0, z0, x1, z1):
+    """Field of a door: a moulding in two steps, and a raised board in the middle."""
+    for k, (edge, front) in enumerate(((0.0, 0.092), (0.014, 0.106))):
+        a, b, c, d, w = x0 + edge, z0 + edge, x1 - edge, z1 - edge, 0.014
+        for box, way in (((a, b, a + w, d), "along"), ((c - w, b, c, d), "along"), ((a + w, b, c - w, b + w), "across"), ((a + w, d - w, c - w, d), "across")):
+            scene.box(*box, front, 0.14, NEUTRAL, grain=way)
+    scene.box(x0, z0, x1, z1, 0.122, 0.14, NEUTRAL)
+    scene.box(x0 + 0.05, z0 + 0.05, x1 - 0.05, z1 - 0.05, 0.108, 0.14, NEUTRAL, bevel=0.012)
+
+
 def door(glass):
+    """Old front door with panels, hinges, a handle on its plate, a slot for letters and a worn board at the bottom."""
     scene = Scene()
-    for box in ((-0.63, 0, -0.5, 2.2), (0.5, 0, 0.63, 2.2), (-0.63, 2.2, 0.63, 2.36)):
+    for box in ((-0.63, 0, -0.5, 2.2), (0.5, 0, 0.63, 2.2)):
         scene.box(*box, -0.02, 0.3, NEUTRAL)
-    scene.box(-0.5, 0, 0.5, 2.2, 0.13, 0.15, NEUTRAL)
-    for x0, x1 in ((-0.5, -0.36), (0.36, 0.5), (-0.07, 0.07)):
-        scene.box(x0, 0, x1, 2.2, 0.1, 0.14, NEUTRAL)
-    for x0, x1 in ((-0.36, -0.07), (0.07, 0.36)):
-        for z0, z1 in ((0, 0.24), (0.86, 1.02), (2.06, 2.2)):
-            scene.box(x0, z0, x1, z1, 0.102, 0.14, NEUTRAL)
-        scene.box(x0 + 0.05, 0.3, x1 - 0.05, 0.8, 0.11, 0.14, NEUTRAL)
+    scene.box(-0.63, 2.2, 0.63, 2.36, -0.02, 0.3, NEUTRAL, grain="across")
+    # Groove around the frame
+    for box in ((-0.535, 0, -0.52, 2.215), (0.52, 0, 0.535, 2.215), (-0.535, 2.215, 0.535, 2.23)):
+        scene.box(*box, -0.03, 0.0, NEUTRAL)
+    scene.box(-0.5, 0, 0.5, 0.03, 0.02, 0.2, STONE)
+    # Behind the panes lies the dark hall.
+    scene.box(-0.496, 0.034, 0.496, 1.0 if glass else 2.196, 0.135, 0.15, NEUTRAL)
+    for x0, x1 in ((-0.496, -0.37), (0.37, 0.496), (-0.06, 0.06)):
+        scene.box(x0, 0.034, x1, 2.196, 0.1, 0.14, NEUTRAL)
+    for x0, x1 in ((-0.37, -0.06), (0.06, 0.37)):
+        for z0, z1 in ((0.034, 0.26), (0.86, 1.02), (2.07, 2.196)):
+            scene.box(x0, z0, x1, z1, 0.102, 0.14, NEUTRAL, grain="across")
+        panel(scene, x0, 0.26, x1, 0.86)
         if glass:
-            scene.glass(x0, 1.02, x1, 2.06, 0.125)
-            scene.box((x0 + x1) / 2 - 0.012, 1.02, (x0 + x1) / 2 + 0.012, 2.06, 0.112, 0.14, NEUTRAL)
+            scene.glass(x0, 1.02, x1, 2.07, 0.125)
+            for z in (1.37, 1.72):
+                scene.box(x0, z - 0.011, x1, z + 0.011, 0.108, 0.14, NEUTRAL, grain="across")
+            for box in ((x0, 1.02, x0 + 0.014, 2.07), (x1 - 0.014, 1.02, x1, 2.07), (x0, 1.02, x1, 1.034), (x0, 2.056, x1, 2.07)):
+                scene.box(*box, 0.108, 0.14, NEUTRAL)
         else:
-            scene.box(x0 + 0.05, 1.08, x1 - 0.05, 2.0, 0.11, 0.14, NEUTRAL)
-    scene.box(0.03, 1.0, 0.07, 1.16, 0.085, 0.1, IRON)
-    scene.box(-0.06, 1.08, 0.05, 1.1, 0.05, 0.07, IRON)
+            panel(scene, x0, 1.02, x1, 1.52)
+            scene.box(x0, 1.52, x1, 1.6, 0.102, 0.14, NEUTRAL, grain="across")
+            panel(scene, x0, 1.6, x1, 2.07)
+    scene.box(-0.47, 0.05, 0.47, 0.2, 0.09, 0.102, BRASS, grain="across")
+    screws(scene, -0.46, 0.46, 0.185, 0.09, 7)
+    for h in (0.4, 1.15, 1.95):
+        scene.box(-0.508, h - 0.05, -0.488, h + 0.05, 0.07, 0.1, IRON)
+    # Plate, lever and keyhole
+    scene.box(0.412, 0.95, 0.456, 1.17, 0.088, 0.1, BRASS)
+    scene.knob(0.434, 1.11, 0.014, 0.088, 0.04, BRASS)
+    scene.box(0.315, 1.1, 0.446, 1.12, 0.035, 0.05, BRASS)
+    scene.box(0.43, 0.99, 0.438, 1.02, 0.0865, 0.0885, (0.005, 0.005, 0.005))
+    if not glass:
+        scene.box(-0.13, 0.9, 0.13, 0.965, 0.09, 0.1, BRASS)
+        scene.box(-0.105, 0.915, 0.105, 0.95, 0.084, 0.092, BRASS)
     return scene
 
 
-def render(folder):
+def render(folder, only=()):
     import bpy
     os.makedirs(folder, exist_ok=True)
     for name, (_, _, wide, high, width, height) in PLACES.items():
-        if not width:
+        if not width or only and name not in only:
             continue
         built = shutter() if name == "shutter" else closed() if name == "closed" else door(name == "door_glass") if name.startswith("door") else modern(name) if name.startswith("flat") else window(name)
         bpy.ops.wm.read_factory_settings(use_empty=True)
         scene = bpy.context.scene
         scene.render.engine = "CYCLES"
         scene.cycles.device, scene.cycles.samples, scene.cycles.use_denoising = "CPU", 64, False
-        scene.render.resolution_x, scene.render.resolution_y = wide * 2, high * 2
+        scene.render.resolution_x, scene.render.resolution_y = wide * FINE * 2, high * FINE * 2
         # The pictures may be squeezed on the sheet.
         scene.render.pixel_aspect_x, scene.render.pixel_aspect_y = 1.0, 1.0
         stretch = (width / wide) / (height / high)
@@ -232,7 +302,7 @@ def render(folder):
                 nodes.remove(node)
             out, light = nodes.new("ShaderNodeOutputMaterial"), nodes.new("ShaderNodeBsdfDiffuse")
             grain, size, where, tone = nodes.new("ShaderNodeTexNoise"), nodes.new("ShaderNodeMapping"), nodes.new("ShaderNodeTexCoord"), nodes.new("ShaderNodeMapRange")
-            size.inputs["Scale"].default_value = (30, 30, 4)
+            size.inputs["Scale"].default_value = (4, 30, 30) if kind == "across" else (30, 30, 4)
             grain.inputs["Detail"].default_value = 6
             tone.inputs["To Min"].default_value, tone.inputs["To Max"].default_value = 0.72, 1.2
             tint = nodes.new("ShaderNodeVectorMath")
@@ -329,14 +399,16 @@ def sheet(folder, target, preview=None):
         image = cv2.imread(os.path.join(folder, f"{name}-{kind}.png"), cv2.IMREAD_UNCHANGED)[..., 2::-1].astype(float) / 65535
         return cv2.resize(image, size, interpolation=cv2.INTER_AREA)
 
-    color, normal, orm = np.zeros((SIZE, SIZE, 3)), np.zeros((SIZE, SIZE, 3)), np.zeros((SIZE, SIZE, 3))
+    side = SIZE * FINE
+    color, normal, orm = np.zeros((side, side, 3)), np.zeros((side, side, 3)), np.zeros((side, side, 3))
     normal[..., 2] = 1
     # Plain glass: white, because the map gives it its color
     color[...], orm[...] = 1, (1, 0.14, 0.55)
-    dust, fine = textures.noise(3101, 1.5, 4)[:SIZE, :SIZE], textures.noise(3102, 0.9, 24)[:SIZE, :SIZE]
+    dust, fine = (np.kron(textures.noise(seed, *more)[:SIZE, :SIZE], np.ones((FINE, FINE))) for seed, more in ((3101, (1.5, 4)), (3102, (0.9, 24))))
     for name, (x, y, wide, high, width, _) in PLACES.items():
         if not width:
             continue
+        x, y, wide, high = (value * FINE for value in (x, y, wide, high))
         place_ = slice(y, y + high), slice(x, x + wide)
         light, slope, seen = (load(name, kind, (wide, high)) for kind in ("color", "normal", "glass"))
         glass = np.clip(seen[..., 0], 0, 1)
@@ -367,6 +439,6 @@ def sheet(folder, target, preview=None):
 
 if __name__ == "__main__":
     if sys.argv[1] == "render":
-        render(sys.argv[2])
+        render(sys.argv[2], sys.argv[3:])
     else:
         sheet(*sys.argv[2:5])
