@@ -71,7 +71,7 @@ public static class HolePictures
     }
 
     /// <summary>Stone or metal after many hits in one place, much larger than a single hole.</summary>
-    internal static HolePicture CreateBroken(SurfaceKind kind) => kind == SurfaceKind.Metal ? Create(Battered, 801, hasMetal: true, cellSize: 256) : Create(Crushed, 701, cellSize: 256);
+    internal static HolePicture CreateBroken(SurfaceKind kind) => kind == SurfaceKind.Metal ? Create(Battered, 801, cellSize: 256) : Create(Crushed, 701, cellSize: 256);
 
     /// <summary>A shallow bowl of broken stone. Its ground is rough and a little darker, because less light gets there.</summary>
     private static Spot Crushed(float x, float y, int seed)
@@ -90,23 +90,22 @@ public static class HolePictures
         return new Spot(1 - (0.6f * crack), -0.06f * crack);
     }
 
-    /// <summary>Several dents in each other. The paint has come off in the deepest ones.</summary>
+    /// <summary>
+    /// Several shallow dents in each other. Bare metal is only around the holes themselves, because torn pieces without a hole look
+    /// like scraps of paper.
+    /// </summary>
     private static Spot Battered(float x, float y, int seed)
     {
-        float rough = BreakPictures.Fractal(x * 9, y * 9, seed) - 0.5f, large = BreakPictures.Fractal(x * 3, y * 3, seed + 1) - 0.5f;
-        float depth = 0, nearest = 9;
+        float large = BreakPictures.Fractal(x * 3, y * 3, seed + 1) - 0.5f;
+        float depth = 0;
         for (int i = 0; i < 7; i++)
         {
             (float turn, float away) = (Mathf.Tau * BreakPictures.Random(i, 1, seed), i == 0 ? 0 : 0.2f + (0.35f * BreakPictures.Random(i, 2, seed)));
-            float far = Mathf.Sqrt(Mathf.Pow(x - (away * Mathf.Cos(turn)), 2) + Mathf.Pow(y - (away * Mathf.Sin(turn)), 2)) / (0.6f + (0.6f * BreakPictures.Random(i, 3, seed)));
-            depth += Mathf.Pow(Mathf.SmoothStep(0.42f, 0.02f, far), 2) * 0.45f;
-            nearest = Mathf.Min(nearest, far);
+            float far = Mathf.Sqrt(Mathf.Pow(x - (away * Mathf.Cos(turn)), 2) + Mathf.Pow(y - (away * Mathf.Sin(turn)), 2)) / (0.7f + (0.6f * BreakPictures.Random(i, 3, seed)));
+            depth += Mathf.Pow(Mathf.SmoothStep(0.42f, 0.02f, far + (0.12f * large)), 2) * 0.055f;
         }
 
-        float metal = Mathf.SmoothStep(0.012f, -0.012f, nearest - 0.055f - (0.22f * large) - (0.17f * rough));
-        float rim = Mathf.SmoothStep(0.10f, 0, nearest - 0.055f - (0.22f * large) - (0.17f * rough)) * (1 - metal);
-        float scratch = BreakPictures.Fractal((x * 6) + (y * 60), (y * 9) - (x * 5), seed + 2);
-        return new Spot(1 - (0.12f * Mathf.Min(depth, 1)) - (0.30f * rim), -depth - (0.03f * metal), metal, 0.10f + (0.24f * scratch));
+        return new Spot(1 - (0.4f * depth), -depth);
     }
 
     /// <summary>Torn fibers along the grain, which runs across the picture.</summary>
