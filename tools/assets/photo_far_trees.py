@@ -4,6 +4,8 @@ Usage: python -I photo_far_trees.py render <model.gltf> <folder> <name> [x]  (wi
        blender -b -P photo_far_trees.py -- render ...  does the same
        x: middle of the tree to take, if several of them stand side by side in the model
        python photo_far_trees.py sheet <folder> <output folder> <name> ...  (one row for every tree, needs the program ktx)
+       python photo_far_trees.py add <folder> <output folder> <name> ...  keeps the rows of the sheet that is there and puts more below them
+The game has: island_tree_01, island_tree_02, two pines and the cypress of cypress.py.
 A tree of a million triangles is too much for a hill with hundreds of them, and from 70 m away nobody can tell it from a picture.
 The sheet holds color with outline, and the directions of the leaves as seen from the side the picture was taken from.
 """
@@ -89,7 +91,26 @@ def render(model, folder, name, only=None):
     print(name, "side", side, "high", high)
 
 
-def sheet(folder, target, *names):
+def read_sheet(path):
+    """Largest picture of a .ktx2 file in the format BC7, 0 to 1. Needs the packages texture2ddecoder and zstandard."""
+    import struct
+
+    import numpy as np
+    import texture2ddecoder
+    import zstandard
+    with open(path, "rb") as file:
+        data = file.read()
+    wide, high = struct.unpack_from("<2I", data, 20)
+    start, size, whole = struct.unpack_from("<3Q", data, 80)
+    blocks = zstandard.ZstdDecompressor().decompress(data[start:start + size], max_output_size=whole)
+    return np.frombuffer(texture2ddecoder.decode_bc7(blocks, wide, high), np.uint8).reshape(high, wide, 4)[..., [2, 1, 0, 3]] / 255
+
+
+def add(folder, target, *names):
+    sheet(folder, target, *names, old=[read_sheet(os.path.join(target, f"far_trees_{kind}.ktx2")) for kind in ("albedo", "normal")])
+
+
+def sheet(folder, target, *names, old=None):
     import tempfile
 
     import numpy as np
@@ -105,7 +126,7 @@ def sheet(folder, target, *names):
     def half(layer):
         return layer.reshape(CELL, 2, CELL, 2, -1).mean((1, 3))
 
-    colors, more = [], []
+    colors, more = ([old[0]], [old[1][..., :3]]) if old else ([], [])
     for name in names:
         views = []
         for view in range(VIEWS):
@@ -114,7 +135,7 @@ def sheet(folder, target, *names):
         # The map brings the color of the leaves, the picture says how single ones differ from it. Wood stays brown.
         paints = []
         # Needles are closer to the brown of wood than leaves.
-        needles = name.startswith("pine")
+        needles = name.startswith(("pine", "cypress"))
         soft, least = (0.4, 0.8) if needles else (1.2, 0.95)
         green = [np.clip((c[..., 1] / np.maximum(c[..., 2], 1e-4) - 1.6) / soft, 0, 1) * (c[..., 1] > c[..., 0] * least) for c, *_ in views]
         usual = np.array((1.0, 0.96, 0.44) if needles else (1.0, 1.18, 0.22))
@@ -163,4 +184,4 @@ def sheet(folder, target, *names):
 if __name__ == "__main__":
     # Inside of the program Blender everything of its own stands before the two lines.
     words = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
-    {"render": render, "sheet": sheet}[words[0]](*words[1:])
+    {"render": render, "sheet": sheet, "add": add}[words[0]](*words[1:])

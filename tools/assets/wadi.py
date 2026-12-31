@@ -773,9 +773,7 @@ def flowers(fronts):
                                               ((-29, 0, -19), (-20.5, 4.8, -6.5), "-x", -9.0, 0, 1.8, 4.4, pink), ((21, 0, -28), (21.5, 4, -13.5), "+x", -19.2, 0, 1.6, 3.6, orange), ((29, 0, 17.8), (29.5, 3, 20), "+x", 18.9, 0, 1.6, 2.8, pink), ((-5.6, -1.2, 5.5), (1, 5.9, 20), "+x", 17.8, 0, 1.7, 4.8, pink)):
         face = lay_face(low, high, side)
         harbour.flowers(face, a, y, w, h, tint)
-        # Thin stems that carry them
-        for s in (-0.12, 0.0, 0.14):
-            edges.strand([face.point(a + s * (1 - t) + s * 4 * t * w * 0.35, y + h * 0.8 * t, 0.03 + 0.02 * math.sin(t * 9 + s * 20)) for t in np.linspace(0, 1, 9)], 0.012, WOOD, (112, 92, 72), 5)
+
 
 
 # ---------- Ends of the area ----------
