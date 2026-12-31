@@ -25,6 +25,10 @@ public static class TeamPlaces
     private const float CoveredWeight = 8;
     private const float CrowdedWeight = 4;
 
+    /// <summary>A flag does not fit below something lower, for example in a door. Such a place is only taken if there is no other.</summary>
+    private const float LowRoom = 2.4f;
+    private const float LowWeight = 100;
+
     /// <summary>A fourth of the map around an end belongs to the team there, if the map says nothing else.</summary>
     private const int ShareOfStarts = 4;
 
@@ -86,6 +90,7 @@ public static class TeamPlaces
         {
             float cost = Vector3.Distance(place, middle) + ((1 - grid.FreeShare(place, radius)) * NarrowWeight);
             cost += map.IsFree(new Aabb(place + new Vector3(-0.3f, 0.1f, -0.3f), place + new Vector3(0.3f, HeadRoom, 0.3f))) ? 0 : CoveredWeight;
+            cost += map.IsFree(PlayerState.BoundsAt(place + new Vector3(0, 0.02f, 0), LowRoom)) ? 0 : LowWeight;
             return cost + (starts.Any(start => Vector3.Distance(start, place) < FromStarts) ? CrowdedWeight : 0);
         }
 

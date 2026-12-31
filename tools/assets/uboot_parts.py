@@ -865,7 +865,7 @@ def dial(face, a, y, r, turn, out=-0.02):
 
 def gauge(c, normal, up, r, turn):
     """Round instrument with a dark rim, marks and a red hand."""
-    sides = 20 if r < 0.1 else 48
+    sides = 32 if r < 0.1 else 48
     drum(c, normal, [(0, r + 0.014), (0.022, r + 0.014), (0.026, r), (0.012, r)], (44, 46, 48), sides, True)
     drum(c, normal, [(0, r), (0.014, r)], (232, 230, 216), sides, True)
     right = np.cross(up, normal)

@@ -305,7 +305,7 @@ def furnish():
     command.ballast_valves(p, *at(4.25, -7.7, 4.62, -4.9, H, 2.3), "+x")
     parts.console(p, *at(9.4, -5.8, 12, -4.9, H, 1.2), "+z")
     parts.console(p, *at(16.7, 2.4, 17.7, 5.4, H, 1.2), "-x")
-    tower.cabinets(*at(4.4, 6.4, 6.6, 7.6, H, 2.0), (82, 90, 102))
+    tower.cabinets(*at(4.4, 6.6, 5.7, 7.7, H, 2.0), (82, 90, 102))
     tower.cabinets(*at(16.2, -7.6, 17.6, -5.6, H, 2.0), (82, 90, 102))
     parts.console(p, *at(8, -12.8, 11, -11.8, H, 1.2), "+z")
     tower.cabinets(*at(12.2, -13, 14, -11.8, H, 2.0), (82, 90, 102))
@@ -376,7 +376,7 @@ def furnish():
     parts.steam(p, [(4.2, 2.6, 5.9), (19.8, 2.6, 5.9)], 0.18, (150, 60, 44))
     parts.steam(p, [(8.4, 2.6, -8), (8.4, 2.6, 13)], 0.16, (92, 116, 140))
     parts.steam(p, [(14.8, 2.6, -8), (14.8, 2.6, 11)], 0.16)
-    parts.pump(p, *at(16.4, 10.6, 19.2, 12.0, 0, 2.2), (150, 60, 44))
+    parts.pump(p, *at(17.0, 10.6, 19.6, 12.0, 0, 2.2), (150, 60, 44))
     parts.pump(p, *at(20.2, -7.8, 23.2, -6.5, 0, 2.2), (92, 116, 140))
     # Missile hall: air and hydraulics along the hull and across below the ceiling
     for z in (-6.9, 6.9):

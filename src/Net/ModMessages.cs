@@ -150,11 +150,12 @@ public sealed record EveningAwardsMessage(IReadOnlyList<EveningAward> Awards, fl
 /// <summary>All smoke and fire disappears, and the decoration is complete again.</summary>
 public sealed record FieldClearedMessage : ServerMessage;
 
-/// <summary>What the water of the map does now. How high it is stands in every snapshot.</summary>
-/// <param name="Seconds">Until the next phase, 0 if none follows.</param>
 /// <summary>The red alarm of a map starts or ends, see <see cref="MapLight.RedAlert"/>.</summary>
+/// <param name="Always">It goes on for the whole match, and only the emergency light is on.</param>
 public sealed record AlarmMessage(bool On, bool Always = false) : ServerMessage;
 
+/// <summary>What the water of the map does now. How high it is stands in every snapshot.</summary>
+/// <param name="Seconds">Until the next phase, 0 if none follows.</param>
 public sealed record WaterMessage(WaterPhase Phase, float Seconds) : ServerMessage;
 
 /// <summary>One piece of a <see cref="KillClip"/>, which is too large for a single message.</summary>
@@ -473,7 +474,7 @@ internal static class ModMessageFormat
                 message = new MarkerMessage(
                     reader.Text(), reader.Vector(), reader.Float(), TextRules.Clean(reader.Text(), 9), TextRules.Clean(reader.Text(), MaxText), TextRules.Clean(reader.Text(), MaxText)) { Player = reader.UShort() };
                 break;
-            case 80:
+            case 72:
                 message = new BracketMessage(BracketFormat.Read(ref reader));
                 break;
             case 27:
