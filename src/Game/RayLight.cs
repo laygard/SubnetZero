@@ -336,7 +336,7 @@ public sealed partial class RayLight : CompositorEffect
 
         int which = (int)(m_Pictures++ % 2), other = 1 - which;
         Rid Of(StringName name) => buffers.GetTexture(m_Own, name);
-        Rid depth = buffers.GetDepthTexture(), facing = buffers.GetTexture(m_Forward, m_NormalRoughness);
+        Rid depth = buffers.GetDepthTexture(false), facing = buffers.GetTexture(m_Forward, m_NormalRoughness);
         Run(which, m_Trace, size, null, World(0, world.World), Buffer(1, world.Faces), Buffer(2, m_Looks), Picture(3, depth), Picture(4, facing), Picture(5, m_Sky, m_Smooth), Picture(6, Of(m_Memory), m_Smooth),
             Numbers(7), Target(8, Of(m_LightRounds[0])), Target(9, Of(m_MirrorRounds[0])), Target(10, Of(m_Places[which])));
         Run(2 + which, m_Gather, size, null, Picture(0, Of(m_LightRounds[0])), Picture(1, Of(m_MirrorRounds[0])), Picture(2, Of(m_Places[which])), Picture(3, Of(m_Places[other])), Picture(4, Of(m_Lights[other])), Picture(5, Of(m_Mirrors[other])),
@@ -361,7 +361,7 @@ public sealed partial class RayLight : CompositorEffect
             return;
         }
 
-        Run(4 + (Rounds * 2), m_Remember, buffers.GetInternalSize(), null, Picture(0, buffers.GetColorTexture()), Picture(1, buffers.GetDepthTexture()), Numbers(7), Target(8, buffers.GetTexture(m_Own, m_Memory)));
+        Run(4 + (Rounds * 2), m_Remember, buffers.GetInternalSize(), null, Picture(0, buffers.GetColorTexture(false)), Picture(1, buffers.GetDepthTexture(false)), Numbers(7), Target(8, buffers.GetTexture(m_Own, m_Memory)));
         Memory.HasPicture = true;
     }
 
