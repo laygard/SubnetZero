@@ -33,6 +33,8 @@ internal static class DuelTests
                 FakeWorld.FakePlayer[] both = Alive(world);
                 Check.That(both.Length == 2 && both.All(player => player.Frozen) && !world.Bracket!.Open, $"{players}: {both.Length} of them fight");
                 Check.That(both[0].Loadout!.SequenceEqual(both[1].Loadout!) && both[0].Loadout!.Count(id => id.StartsWith("base:grenade", StringComparison.Ordinal)) == 3, string.Join(" ", both[0].Loadout!));
+                Vector3 middle = world.Markers.Single(marker => marker.Key.EndsWith("ring", StringComparison.Ordinal)).Value.Position;
+                Check.That(both.All(player => Vector3.Dot(Vector3.Normalize(new Vector3(middle.X - player.Position.X, 0, middle.Z - player.Position.Z)), PlayerState.DirectionFromAngles(player.Yaw, 0)) > 0.99f), "both look at the middle of the ring");
                 WinDuel(world, both[0]);
                 losses[both[1].Name] = losses.GetValueOrDefault(both[1].Name) + 1;
                 duels++;

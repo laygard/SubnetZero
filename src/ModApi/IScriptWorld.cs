@@ -16,7 +16,8 @@ public interface IScriptPlayer
     int Deaths { get; set; }
     Vector3 Position { get; set; }
     Vector3 Velocity { get; set; }
-    float Yaw { get; }
+    /// <summary>In radians. Players only take it over from the server at the start of a life.</summary>
+    float Yaw { get; set; }
     float Pitch { get; }
     bool OnGround { get; }
     bool Crouching { get; }

@@ -201,7 +201,6 @@ public sealed partial class Hud : Control
         m_Status.Text = Loca.Text("game.status", Engine.GetFramesPerSecond(), Math.Round(client.PingMilliseconds));
         // Only as long as somebody may still be waiting for the address. Later it is shown with the score.
         m_Host.Text = !menuOpen && (client.Roster.Count < 2 || showScore) ? hostInfo : "";
-        m_Status.Visible = !menuOpen;
         // A tournament is about who meets whom, so its tree takes the place of the table until everything is over.
         bool tree = playing && client.Bracket is not null && (showScore || client.Bracket.Open) && !menuOpen && killCam is null;
         bool table = connected && (showScore || !playing) && !tree && !menuOpen && killCam is null;
@@ -211,6 +210,8 @@ public sealed partial class Hud : Control
         }
 
         m_Bracket.Shown = tree;
+        // The tree reaches to the left edge, where both of them stand.
+        m_Status.Visible = m_Host.Visible = !menuOpen && !tree;
         m_Score.Visible = table;
         m_Match.Shown = connected && killCam is null;
         if (killCam is not null)

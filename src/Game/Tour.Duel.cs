@@ -29,8 +29,7 @@ internal sealed partial class Tour
         WaitFor(client => !client.Alive && client.Phase == "duel_over");
         Step(0.3, () => screenshot("over"));
         WaitFor(client => !client.Alive && client.Phase == "duel" && Live(client) is not null);
-        Step(2.5, () => { });
-        Step(0.2, () => screenshot("watch"));
+        Step(0.4, () => screenshot("watch"));
         Step(0.5, () => main.Session!.ShowScore = true);
         Step(0.2, () => screenshot("watch-tree"));
         Step(0.1, () => main.Session!.ShowScore = false);

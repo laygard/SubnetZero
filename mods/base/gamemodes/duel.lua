@@ -600,7 +600,10 @@ end)
 
 game.on("PlayerSpawn", function(event)
     local player = event.player
-    if player.data.start and phase() == "duel_ready" then player:set_position(player.data.start) end
+    if player.data.start and phase() == "duel_ready" then
+        player:set_position(player.data.start)
+        player:face(ring.middle)
+    end
 end)
 
 game.on("PlayerDamage", function(event)

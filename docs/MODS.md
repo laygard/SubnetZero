@@ -691,7 +691,7 @@ Objekte haben `id`, `position()`, `set_position(p)`, `velocity()`, `set_velocity
 ### Spieler
 
 - **Lesen:** `name()`, `team()`, `alive()`, `health()`, `kills()`, `deaths()`, `position()`, `velocity()`, `eye()`, `look()`, `on_ground()`, `crouching()`, `weapon()`
-- **Ändern:** `set_team(t)`, `set_health(h)`, `hurt(schaden, angreifer)`, `respawn()`, `add_kills(n)`, `set_position(p)`, `set_velocity(v)`, `give(waffe)`
+- **Ändern:** `set_team(t)`, `set_health(h)`, `hurt(schaden, angreifer)`, `respawn()`, `add_kills(n)`, `set_position(p)`, `set_velocity(v)`, `give(waffe)`, `face(p)` (Blick zu einem Punkt, wirkt bei Spielern nur in `PlayerSpawn`)
 - **Ausrüstung und Geld:** `money()`, `set_money(n)`, `armor()`, `set_armor(n)`, `helmet()`, `set_helmet(b)`, `has_item(id)`, `give_item(id)`, `take_item(id)`, `set_shop(offen)`, `refill()` (Munition auffüllen, bei freier Waffenwahl auch die Granaten vom Start), `reset_inventory()`
 - **Rolle:** `set_loadout({ "base:zombie_claws" })` gibt ab dem nächsten Leben genau diese Waffen, ohne Granaten und ohne eigene Wahl, `set_loadout(nil)` hebt es auf. `set_figure(id)` gibt eine andere Figur, `set_figure(nil)` die normale. Beides gilt, bis das Skript es ändert, auch über den Tod hinaus.
 - **Können eines Bots:** `set_skill(2)` lässt nur diesen Bot so gut spielen, mit den Zahlen von `bot_skill`. `set_skill(nil)` nimmt wieder, was der Host gewählt hat.

@@ -573,6 +573,14 @@ public sealed partial class ScriptHost
         Command("add_kills", (player, arguments) => player.Kills += Math.Clamp(Whole(arguments, "add_kills"), -10000, 10000));
         Method("position", (player, _) => ToLua(mod, player.Position));
         Command("set_position", (player, arguments) => player.Position = Vector(state, arguments, 1, "set_position"));
+        Command("face", (player, arguments) =>
+        {
+            Vector3 way = Vector(state, arguments, 1, "face") - player.Position;
+            if (MathF.Abs(way.X) + MathF.Abs(way.Z) > 0.01f)
+            {
+                player.Yaw = MathF.Atan2(-way.X, -way.Z);
+            }
+        });
         Method("effect_left", (player, arguments) => player.EffectSecondsLeft($"{mod.Id}:{LuaLibrary.Text(state, arguments, 1, "effect_left")}"));
         Method("velocity", (player, _) => ToLua(mod, player.Velocity));
         Command("set_velocity", (player, arguments) => player.Velocity = Limit(Vector(state, arguments, 1, "set_velocity"), 60));
