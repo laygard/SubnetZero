@@ -2,6 +2,18 @@
 
 Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 
+## Phase 20: Version 0.18.0
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| 1 gegen 1: Ort | Ein Ring von 25 m auf den vorhandenen Maps, für jedes Duell an einer anderen Stelle. Er wird ab 40 % der Zeit kleiner | Zwei Spieler suchen sich auf einer ganzen Map zu lange, und die anderen schauen dabei zu. Bots brauchen darin im Schnitt 5 bis 13 s je Runde. |
+| 1 gegen 1: ein Duell nach dem anderen | Nie zwei gleichzeitig | Zuschauen gehört dazu, und zwei Duelle auf einer Map stören sich. |
+| 1 gegen 1: Waffen | Beide bekommen dieselbe, jede Runde eine andere, dazu die üblichen Granaten. Eigene Wahl ist einstellbar | Es soll das Können entscheiden, und jede Runde ist anders. |
+| 1 gegen 1: Auslosung | Mitspieler treffen zuerst auf Bots. Freilose bekommen zuerst Bots | Alle sollen spielen, und die Duelle unter Freunden kommen am Schluss. |
+| 1 gegen 1: nur Bots | Wird ausgelost, solange ein Mensch da ist | Niemand will nach dem Ausscheiden Bots abwarten. |
+| 1 gegen 1: Zuschauen | Nur aus den Augen der beiden, keine freie Kamera | Alle sitzen im selben Raum, von oben sieht man zu viel. |
+| 1 gegen 1: Kommen und Gehen | Wer geht, verliert das Duell. Wer kommt, übernimmt einen frei gewordenen Platz oder spielt gegen ein Freilos, sonst wartet er auf das nächste Turnier | Der Baum bleibt gültig, und niemand wartet länger als nötig. |
+
 ## Phase 19: Version 0.17.0
 
 | Thema | Entscheidung | Grund |

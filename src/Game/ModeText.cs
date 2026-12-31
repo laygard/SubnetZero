@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using SubnetZero.Core;
 using SubnetZero.ModApi;
 using SubnetZero.Net;
@@ -14,7 +16,7 @@ public static class ModeText
         var lines = new List<string>
         {
             Loca.Text(KindOf(mode)),
-            Loca.Text(mode.Shop ? "about.shop" : mode.FreeWeapons ? "about.free_weapons" : "about.fixed_weapons"),
+            Loca.Text(mode.Shop ? "about.shop" : mode.Settings.Any(setting => setting.Choices.Count > 0 && setting.Id.EndsWith("_weapons", StringComparison.Ordinal)) ? "about.weapons_by_rule" : mode.FreeWeapons ? "about.free_weapons" : "about.fixed_weapons"),
         };
         // Waves of bots are neither of them, their mode tells it itself.
         if (mode.BotSettings.Count == 0)

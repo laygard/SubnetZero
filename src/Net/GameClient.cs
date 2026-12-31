@@ -189,6 +189,9 @@ public sealed partial class GameClient : IDisposable
     /// <summary>The same without those that the player carries around.</summary>
     public IReadOnlyCollection<MarkerMessage> OtherMarkers => Markers.Where(marker => marker.Player != Session.PlayerId).ToList();
 
+    /// <summary>The tree of a tournament, or null if the mode has none at the moment.</summary>
+    public BracketDescription? Bracket { get; private set; }
+
     /// <summary>The mode of this server, with what the host has chosen.</summary>
     public GameModeInfo Mode
     {
@@ -709,6 +712,9 @@ public sealed partial class GameClient : IDisposable
                 break;
             case MarkerMessage marker:
                 m_Markers[marker.Id] = marker;
+                break;
+            case BracketMessage tree:
+                Bracket = tree.Bracket.Duels.Count > 0 ? tree.Bracket : null;
                 break;
             case MarkerRemovedMessage removed:
                 m_Markers.Remove(removed.Id);

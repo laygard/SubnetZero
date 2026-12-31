@@ -201,6 +201,10 @@ internal sealed class FakeWorld : IScriptWorld
         return true;
     }
 
+    public BracketDescription? Bracket { get; private set; }
+
+    public void SetBracket(BracketDescription? bracket) => Bracket = bracket;
+
     public void RemoveMarker(string id) => Markers.Remove(id);
 
     public List<string> Sounds { get; } = [];

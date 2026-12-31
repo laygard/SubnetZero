@@ -54,6 +54,7 @@ public sealed partial class Hud : Control
     private HudGhost m_Ghost = null!;
     private HudKillCam m_KillCam = null!;
     private HudStreak m_Streak = null!;
+    private HudBracket m_Bracket = null!;
     private Label m_Status = null!;
     private Label m_Host = null!;
     private Label m_Phase = null!;
@@ -135,7 +136,8 @@ public sealed partial class Hud : Control
         m_Ghost = new HudGhost();
         m_KillCam = new HudKillCam(m_Icons);
         m_Streak = new HudStreak();
-        foreach (HudPart part in new HudPart[] { m_Radar, m_Match, m_Feed, m_Vitals, m_Effects, m_Air, m_Flood, m_Loadout, m_Ghost, m_KillCam, m_Streak })
+        m_Bracket = new HudBracket();
+        foreach (HudPart part in new HudPart[] { m_Radar, m_Match, m_Feed, m_Vitals, m_Effects, m_Air, m_Flood, m_Loadout, m_Ghost, m_KillCam, m_Streak, m_Bracket })
         {
             m_Parts.AddChild(part);
         }
@@ -200,7 +202,15 @@ public sealed partial class Hud : Control
         // Only as long as somebody may still be waiting for the address. Later it is shown with the score.
         m_Host.Text = !menuOpen && (client.Roster.Count < 2 || showScore) ? hostInfo : "";
         m_Status.Visible = !menuOpen;
-        bool table = connected && (showScore || !playing) && !menuOpen && killCam is null;
+        // A tournament is about who meets whom, so its tree takes the place of the table until everything is over.
+        bool tree = playing && client.Bracket is not null && (showScore || client.Bracket.Open) && !menuOpen && killCam is null;
+        bool table = connected && (showScore || !playing) && !tree && !menuOpen && killCam is null;
+        if (tree)
+        {
+            m_Bracket.Show(client.Bracket!, client.Roster, client.Session.PlayerId);
+        }
+
+        m_Bracket.Shown = tree;
         m_Score.Visible = table;
         m_Match.Shown = connected && killCam is null;
         if (killCam is not null)
@@ -216,13 +226,13 @@ public sealed partial class Hud : Control
         m_KillCam.Shown = connected && killCam is not null && !menuOpen;
         // It would shine through the values of the weapon.
         m_Feed.Shown = killCam is null && !highMenu;
-        m_Streak.Shown = playing && killCam is null && !table && !menuOpen;
+        m_Streak.Shown = playing && killCam is null && !table && !tree && !menuOpen;
         if (!connected)
         {
             m_Center.Text = m_Banner.Text = m_Phase.Text = m_MarkerStatus.Text = m_SecondStatus.Text = m_Controls.Text = "";
             m_Markers.Show([], view, false);
             m_ModLines.Visible = false;
-            m_Air.Shown = m_Flood.Shown = m_Radar.Shown = m_Effects.Shown = m_Vitals.Shown = m_Loadout.Shown = m_Ghost.Shown = m_KillCam.Shown = false;
+            m_Bracket.Shown = m_Air.Shown = m_Flood.Shown = m_Radar.Shown = m_Effects.Shown = m_Vitals.Shown = m_Loadout.Shown = m_Ghost.Shown = m_KillCam.Shown = false;
             m_Middle.Show(client, view, false);
             return;
         }
@@ -238,16 +248,16 @@ public sealed partial class Hud : Control
             m_Score.Text = FormatScore(client);
         }
 
-        m_ModLines.Text = menuOpen || !playing ? "" : string.Join('\n', m_ModTexts.Values);
+        m_ModLines.Text = menuOpen || tree || !playing ? "" : string.Join('\n', m_ModTexts.Values);
         m_ModLines.Visible = m_ModLines.Text.Length > 0;
-        m_Controls.Text = m_ControlsLeft > 0 && playing && client.Alive && !client.State.Effects.Unarmed && !menuOpen ? Loca.Text(ControlsKey(client)) : "";
+        m_Controls.Text = m_ControlsLeft > 0 && playing && client.Alive && !client.State.Effects.Unarmed && !menuOpen && !tree ? Loca.Text(ControlsKey(client)) : "";
         m_Match.Show(client, highMenu);
-        ShowOwn(client, view, playing && killCam is null, menuOpen, ghost);
+        ShowOwn(client, view, playing && killCam is null && !tree, menuOpen, ghost);
 
         if (killCam is KillCamState replay)
         {
             // Nothing of the own life may fade behind the texts of the replay.
-            foreach (HudPart part in new HudPart[] { m_Radar, m_Vitals, m_Effects, m_Air, m_Flood, m_Loadout, m_Ghost, m_Feed, m_Streak })
+            foreach (HudPart part in new HudPart[] { m_Radar, m_Vitals, m_Effects, m_Air, m_Flood, m_Loadout, m_Ghost, m_Feed, m_Streak, m_Bracket })
             {
                 part.Vanish();
             }
@@ -265,12 +275,18 @@ public sealed partial class Hud : Control
         string phase = Loca.Text($"phase.{client.Phase}");
         // A menu covers the middle of the screen, so its messages move up.
         m_Phase.Text = playing && menuOpen && m_NoticeLeft > 0 ? m_Notice
-            : !playing || m_BannerLeft > 0 || phase.StartsWith("phase.", StringComparison.Ordinal) ? "" : phase;
+            : !playing || tree || m_BannerLeft > 0 || phase.StartsWith("phase.", StringComparison.Ordinal) ? "" : phase;
         // What the mode says about a place stands where its phase would be.
-        ShowStatus(playing && !menuOpen && m_Phase.Text.Length == 0 ? [.. client.Markers.Where(entry => entry.Status.Length > 0).OrderBy(entry => entry.Id, StringComparer.Ordinal).Take(2)] : []);
-        m_Markers.Show(client.OtherMarkers, view, playing && !table && !menuOpen);
+        ShowStatus(playing && !menuOpen && !tree && m_Phase.Text.Length == 0 ? [.. client.Markers.Where(entry => entry.Status.Length > 0).OrderBy(entry => entry.Id, StringComparer.Ordinal).Take(2)] : []);
+        m_Markers.Show(client.OtherMarkers, view, playing && !table && !tree && !menuOpen);
         ShowBannerText(client, playing);
-        m_Center.Text = playing && !table && !menuOpen ? CenterText(client, ghost is not null) : "";
+        if (tree)
+        {
+            // It says the same itself.
+            m_Banner.Text = "";
+        }
+
+        m_Center.Text = playing && !table && !tree && !menuOpen ? CenterText(client, ghost is not null) : "";
     }
 
     /// <summary>One text stands in the middle, two stand side by side.</summary>

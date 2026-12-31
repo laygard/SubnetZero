@@ -582,6 +582,7 @@
   "about.rounds": "Mehrere Runden, wer ausscheidet, schaut zu",
   "about.free_weapons": "Waffen frei wählbar",
   "about.shop": "Waffen kosten Geld",
+  "about.weapons_by_rule": "Waffen je nach Einstellung",
   "about.fixed_weapons": "Der Modus bestimmt die Waffen",
   "about.no_bots": "Ohne Bots",
   "about.vest": "Fängt einen Teil des Schadens an Brust und Bauch ab.",
@@ -852,5 +853,15 @@
   "tip.drop": "{key:drop} lässt deine Waffe fallen, zum Beispiel für jemanden aus deinem Team.",
   "tip.team": "Mit {key:team} wechselst du das Team.",
   "tip.ghost": "Ausgeschieden? {key:ghost_next} zeigt den nächsten Spieler, {key:ghost_fly} die freie Kamera.",
-  "tip.mods_stay": "Einmal geladene Mods bleiben auf deinem Rechner. Beim nächsten Mal geht es schneller."
+  "tip.mods_stay": "Einmal geladene Mods bleiben auf deinem Rechner. Beim nächsten Mal geht es schneller.",
+  "bracket.title": "Turnierbaum",
+  "bracket.next": "Nächstes Duell: {0} gegen {1}",
+  "bracket.now": "Gerade: {0} gegen {1}",
+  "bracket.champion": "Turniersieger: {0}",
+  "bracket.bye": "Freilos",
+  "bracket.final": "Finale",
+  "bracket.semi": "Halbfinale",
+  "bracket.quarter": "Viertelfinale",
+  "bracket.eighth": "Achtelfinale",
+  "bracket.round": "Runde {0}"
 }

@@ -12,7 +12,7 @@
 
 Terroristen gegen Anti-Terror-Einheit: Jede Runde kaufst du Waffen, planst mit deinem Team und stürmst los. Und wenn keiner mehr planen will, gibt es die Party-Modi. Alles im eigenen Netz, ohne Konto und ohne Internet.
 
-> **Früher Prototyp.** Du kannst hosten, dich im LAN finden und alle zehn Modi spielen. Maps, Figuren und Waffen werden gerade noch verfeinert.
+> **Früher Prototyp.** Du kannst hosten, dich im LAN finden und alle elf Modi spielen. Maps, Figuren und Waffen werden gerade noch verfeinert.
 
 ## In drei Schritten im Spiel
 
@@ -22,7 +22,7 @@ Terroristen gegen Anti-Terror-Einheit: Jede Runde kaufst du Waffen, planst mit d
 
 Das Spiel ist nicht signiert, deshalb warnt Windows beim ersten Start: **Weitere Informationen**, dann **Trotzdem ausführen**. Kein Server in der Liste? Alle ins selbe Netz, kein Gäste-WLAN. Mehr steht in der [Spielanleitung](docs/SPIELANLEITUNG.md).
 
-## Zehn Modi
+## Elf Modi
 
 | | |
 |---|---|
@@ -33,6 +33,7 @@ Das Spiel ist nicht signiert, deshalb warnt Windows beim ersten Start: **Weitere
 | **Capture the Flag** | Klaut die Flagge und bringt sie heil nach Hause. Mit Bots. |
 | **Infektion** | Wer getroffen wird, wechselt zu den Zombies. Der letzte Überlebende gewinnt. Mit Bots, am besten mit vielen Leuten. |
 | **Gemeinsam gegen Bots** | Haltet zusammen eine Stellung, jede Welle wird härter. Ab 1 Spieler, auch zu zweit gut. |
+| **1 gegen 1** | Ein Turnier aus kurzen Duellen im Ring, die anderen schauen zu. Ab 2 Spielern, mit Bots. |
 | **TTT** | Wer ist Verräter? Ab 3 Spielern, ohne Bots. |
 | **Prop Hunt** | Versteck dich als Papierkorb, Stuhl oder Topfpflanze. Ab 2 Spielern, ohne Bots. |
 

@@ -582,6 +582,7 @@
   "about.rounds": "Several rounds, whoever is out watches",
   "about.free_weapons": "Choose any weapon",
   "about.shop": "Weapons cost money",
+  "about.weapons_by_rule": "Weapons depend on the settings",
   "about.fixed_weapons": "The mode decides about the weapons",
   "about.no_bots": "Without bots",
   "about.vest": "Takes a part of the damage to chest and stomach.",
@@ -852,5 +853,15 @@
   "tip.drop": "{key:drop} drops your weapon, for example for somebody in your team.",
   "tip.team": "{key:team} lets you change your team.",
   "tip.ghost": "Out of the round? {key:ghost_next} shows the next player, {key:ghost_fly} the free camera.",
-  "tip.mods_stay": "Mods stay on your computer once they are loaded. Next time it is faster."
+  "tip.mods_stay": "Mods stay on your computer once they are loaded. Next time it is faster.",
+  "bracket.title": "Tournament tree",
+  "bracket.next": "Next duel: {0} against {1}",
+  "bracket.now": "Now: {0} against {1}",
+  "bracket.champion": "Champion: {0}",
+  "bracket.bye": "No opponent",
+  "bracket.final": "Final",
+  "bracket.semi": "Semi-final",
+  "bracket.quarter": "Quarter-final",
+  "bracket.eighth": "Round of 16",
+  "bracket.round": "Round {0}"
 }

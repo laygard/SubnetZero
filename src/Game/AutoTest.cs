@@ -50,7 +50,7 @@ public sealed partial class AutoTest : Node
         Protocol.PatienceForTests = double.Parse(Argument("--patience") ?? "0", System.Globalization.CultureInfo.InvariantCulture);
         // It only measures. Without a graphics card drawing would hide everything else.
         RenderingServer.RenderLoopEnabled = role != "blast" || RenderingServer.GetCurrentRenderingMethod() != "gl_compatibility";
-        m_Tour = role is "tour" or "tactical" or "gungame" or "armory" or "fun" or "ttt" or "prophunt" or "infection" or "waves" or "hill" or "flag" or "effects" or "killcam" or "shield" or "grenades" or "walls" or "leftovers" or "glass" or "blast" or "damage" or "speed" or "plates" or "streaks" || Tour.MapViews.ContainsKey(role) ? new Tour(main, isShort: Argument("--short") is not null, role) : null;
+        m_Tour = role is "tour" or "tactical" or "gungame" or "armory" or "fun" or "ttt" or "prophunt" or "infection" or "waves" or "duel" or "hill" or "flag" or "effects" or "killcam" or "shield" or "grenades" or "walls" or "leftovers" or "glass" or "blast" or "damage" or "speed" or "plates" or "streaks" || Tour.MapViews.ContainsKey(role) ? new Tour(main, isShort: Argument("--short") is not null, role) : null;
         m_Main = main;
         m_Hosting = role == "host";
         m_ScreenshotFolder = screenshotFolder;
@@ -68,7 +68,7 @@ public sealed partial class AutoTest : Node
         // For example "--graphics upscaling=2,grass=0", on top of the quality.
         GraphicsChanges = (Argument("--graphics") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(change => change.Split('=')).ToDictionary(change => change[0], change => int.Parse(change[1], System.Globalization.CultureInfo.InvariantCulture)),
         VSync = m_Role != "speed",
-        HostMode = m_Role == "manage" ? "base:team_deathmatch" : m_Tour is null ? "base:deathmatch" : m_Role switch { "tactical" or "armory" => "base:tactical", "gungame" => "base:gungame", "ttt" => "base:ttt", "prophunt" => "base:prop_hunt", "infection" => "base:infection", "waves" => "base:waves", "hill" => "base:king_of_the_hill", "flag" => "base:capture_the_flag", "killcam" or "shield" or "grenades" or "streaks" => "base:deathmatch", _ => "base:team_deathmatch" },
+        HostMode = m_Role == "manage" ? "base:team_deathmatch" : m_Tour is null ? "base:deathmatch" : m_Role switch { "tactical" or "armory" => "base:tactical", "gungame" => "base:gungame", "ttt" => "base:ttt", "prophunt" => "base:prop_hunt", "infection" => "base:infection", "waves" => "base:waves", "duel" => "base:duel", "hill" => "base:king_of_the_hill", "flag" => "base:capture_the_flag", "killcam" or "shield" or "grenades" or "streaks" => "base:deathmatch", _ => "base:team_deathmatch" },
         HostMap = m_Role == "manage" ? "base:arena" : m_Role == "loading" ? LoadingMap : m_Tour is null ? "base:testhall" : Argument("--map") ?? (Tour.MapViews.ContainsKey(m_Role) ? $"base:{m_Role}" : m_Role is "tactical" or "armory" ? "base:power_plant" : "base:arena"),
         HostRules = m_Role switch
         {
@@ -84,13 +84,15 @@ public sealed partial class AutoTest : Node
             "shield" => new() { ["base:deathmatch"] = new() { Values = new() { ["max_health"] = 500 } } },
             // Two short waves, the second with a leader, and enough health to see both.
             "waves" => new() { ["base:waves"] = new() { Values = new() { ["waves"] = 2, ["waves_boss"] = 2, ["waves_enemies"] = 2, ["waves_helpers"] = 3, ["waves_health"] = 30, ["waves_pause"] = 30, ["max_health"] = 900 } } },
+            // Six players, so two of them have no opponent at first. Bots fight as well, otherwise there would be nothing to watch.
+            "duel" => new() { ["base:duel"] = new() { Values = new() { ["duel_wins"] = 1, ["duel_final_wins"] = 2, ["duel_bots"] = 0, ["duel_signup"] = 12, ["duel_pause"] = 12, ["duel_ready"] = 12, ["duel_reveal"] = 1 } } },
             "ttt" => new() { ["base:ttt"] = new() { Values = new() { ["prepare_time"] = 12 } } },
             _ => [],
         },
-        HostBots = m_Role switch { "blast" => 15, "tactical" => 10, "gungame" => 7, "hill" or "flag" => 9, "infection" => 11, "effects" => 6, "killcam" or "streaks" => 7, "loading" => 7, "mods" => 3, "manage" => 4, _ => 0 },
+        HostBots = m_Role switch { "blast" => 15, "tactical" => 10, "gungame" => 7, "hill" or "flag" => 9, "infection" => 11, "duel" => 5, "effects" => 6, "killcam" or "streaks" => 7, "loading" => 7, "mods" => 3, "manage" => 4, _ => 0 },
         HostKillLimit = m_Tour is null && m_Role is not ("mods" or "manage" or "loading") ? 1 : 30,
         // Only the host switches these on. The guest has to get everything from the host.
-        Mods = m_Role == "fun" ? ["fun"] : m_Role == "waves" ? [] : m_Hosting || m_Tour is not null ? ["example_weapon", "example_skin", "example_character", "example_double_jump", "example_map"] : [],
+        Mods = m_Role == "fun" ? ["fun"] : m_Role is "waves" or "duel" ? [] : m_Hosting || m_Tour is not null ? ["example_weapon", "example_skin", "example_character", "example_double_jump", "example_map"] : [],
         Primary = m_Role switch { "fun" => "fun:confetti_cannon", "manage" => "base:rifle_allround", _ => "" },
         Melee = m_Role == "fun" ? "fun:rubber_chicken" : "",
         Character = m_Hosting ? "example_character:robot" : "",

@@ -685,6 +685,7 @@ Objekte haben `id`, `position()`, `set_position(p)`, `velocity()`, `set_velocity
 - `match.teams()` ist 0 oder 2. Die Teams haben die Nummern 1 (Blau) und 2 (Rot).
 - `match.finish(sieger)` nimmt die Id eines Spielers, bei zwei Teams die Nummer des Teams, 0 heißt unentschieden.
 - `match.show_last_kill()` zeigt allen den letzten Abschuss aus der Sicht des Schützen. Ruf es auf, wenn eine Runde entschieden ist, direkt nach dem Beginn der nächsten Phase. Die Wiederholung passt sich an die Länge dieser Phase an, bis zum Ende kann niemand verletzt werden. Bei `match.finish` passiert es von selbst.
+- `match.bracket{ players = …, duels = …, open = true }` zeigt allen einen Turnierbaum, `match.bracket(nil)` nimmt ihn weg. `players` ist eine Liste aus `{ id = 3, name = "Ada" }` (Id 0, wenn jemand gegangen ist), höchstens 128. `duels` nennt alle Duelle Runde für Runde: `{ round = 1, first = 1, second = 2, first_wins = 0, second_wins = 1, winner = 0, bye = false, live = true }`. `first` und `second` sind Plätze in `players`, leer solange niemand feststeht, `winner` ist 0, 1 oder 2, `bye` ein Freilos. Die erste Runde braucht 1, 2, 4, 8 … Duelle, jede weitere halb so viele. Mit `open` liegt der Baum über dem Bild, sonst erscheint er mit der Taste für den Punktestand. Das Duell mit `live` steht oben am Bildschirm. Gesendet wird nur, was sich geändert hat. Vorlage: [`duel.lua`](../mods/base/gamemodes/duel.lua).
 - `match.phase(name, 0)` hat kein Ende. Gibt es einen Text `phase.<name>`, steht er oben am Bildschirm.
 
 ### Spieler

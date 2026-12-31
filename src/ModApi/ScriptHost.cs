@@ -500,6 +500,11 @@ public sealed partial class ScriptHost
             m_World.SetGoal(Math.Clamp(LuaLibrary.Integer(state, arguments, 0, "goal"), 0, ushort.MaxValue));
             return null;
         });
+        Match("bracket", arguments =>
+        {
+            m_World.SetBracket(LuaLibrary.At(arguments, 0) is null ? null : ReadBracket(state, LuaLibrary.Table(state, arguments, 0, "bracket")));
+            return null;
+        });
         Match("attackers", arguments =>
         {
             m_World.SetAttackers(LuaLibrary.Integer(state, arguments, 0, "attackers"));
