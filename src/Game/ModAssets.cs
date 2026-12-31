@@ -787,7 +787,11 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
             else if (!detailed)
             {
                 mesh.Mesh = keepsShapes ? BoardGrain.Add(mesh.Mesh) : mesh.Mesh;
-                AddDistantShapes(mesh.Mesh);
+                // Parts of a map that wear its materials disappear before a simpler shape would pay off, and dials have to stay round.
+                if (mesh.Mesh.GetSurfaceCount() == 0 || mesh.Mesh.GetSurfaceMaterial(0) is not Material first || !content.Materials.ContainsKey(first.ResourceName))
+                {
+                    AddDistantShapes(mesh.Mesh);
+                }
             }
 
             shapes.Add(mesh.Mesh);

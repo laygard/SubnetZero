@@ -148,6 +148,13 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
             m_Camera.LookAtFromPosition(from, to);
             await Frames(2);
             await Draw($"{map}-{name}");
+            for (int i = 1; i < int.Parse(Value("--alert") ?? "0", System.Globalization.CultureInfo.InvariantCulture); i++)
+            {
+                // The red light swells and fades, a tenth of a second from picture to picture.
+                m_World.ShowAlert(true, 0.1f);
+                await Frames(1);
+                await Draw($"{map}-{name}-alert-{i:00}");
+            }
         }
 
         foreach (float radius in Numbers(Value("--blasts")))

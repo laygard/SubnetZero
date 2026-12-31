@@ -108,6 +108,8 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("tower", new(21.4f, 11.25f, -1.6f), new(10, 10.4f, 0)),
             ("engine", new(36.1f, 4.85f, -0.3f), new(44, 4.3f, 1.2f)),
             ("tubes", new(-36.2f, 1.65f, 0.6f), new(-45, 1.8f, -0.8f)),
+            ("helm", new(8.7f, 5.0f, 1.3f), new(6, 4.0f, -2.6f)),
+            ("scopes", new(14.3f, 4.85f, -1.6f), new(8, 4.3f, 1.2f)),
             ("plotting", new(8.6f, 4.85f, 6.6f), new(17, 4.2f, -3)),
             ("engine-side", new(43.4f, 4.85f, 4.9f), new(36, 4.2f, 3.6f)),
         ],

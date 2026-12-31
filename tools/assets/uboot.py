@@ -13,8 +13,10 @@ import numpy as np
 
 import map_finish
 import map_kit as kit
+import uboot_command as command
 import uboot_look as look
 import uboot_parts as parts
+from geometry import linear
 from map_kit import METAL, WHITE, Face, mesh, shade
 from map_plan import Plan
 from uboot_look import SEA, STYLES  # noqa: F401
@@ -289,9 +291,18 @@ def furnish():
     parts.bench_press(p, *at(-2.6, 11.8, -0.6, 12.8, H))
     # Control room
     for x in (9, 12.2):
-        parts.periscope(p, *at(x, -1.1, x + 0.8, -0.3, H, 2.4), TOP - 0.25)
+        parts.periscope(p, *at(x, -1.1, x + 0.8, -0.3, H + 0.16, 2.3), TOP - 0.25)
     parts.table(p, *at(9.6, 2, 12.4, 3.6, H), "base:crate", (196, 156, 122))
-    parts.console(p, *at(6.4, -2, 7.4, 0.8, H, 1.2), "+x")
+    command.periscope_stand(p, 8.7, -2.1, 13.3, 0.5, H, [(9.4, -0.7), (12.6, -0.7)], TOP - 0.25)
+    command.helm(p, *at(6.3, -2, 7.2, 0.8, H, 1.3), "+x")
+    for z in (-1.3, 0.1):
+        command.seat(p, 7.86, z, H, "-x")
+    parts.console(p, *at(6.4, 1.9, 8.8, 2.75, H, 1.2), "+z")
+    parts.console(p, *at(13.4, 1.9, 14.25, 4.5, H, 1.2), "+x")
+    for x, z in ((7.0, 3.1), (8.2, 3.1), (14.62, 2.5), (14.62, 3.7)):
+        command.stool(p, x, z, H)
+    command.plot_table(p, 10.25, 5.3, H)
+    command.ballast_valves(p, *at(4.25, -7.7, 4.62, -4.9, H, 2.3), "+x")
     parts.console(p, *at(9.4, -5.8, 12, -4.9, H, 1.2), "+z")
     parts.console(p, *at(16.7, 2.4, 17.7, 5.4, H, 1.2), "-x")
     tower.cabinets(*at(4.4, 6.4, 6.6, 7.6, H, 2.0), (82, 90, 102))
@@ -340,7 +351,7 @@ def furnish():
     parts.periscope(p, *at(12.6, -1.1, 13.4, -0.3, HULL, 2.4), ROOF)
     parts.console(p, *at(14.6, -3.2, 16.6, -2.4, HULL), "+z")
     # Stern
-    tower.manifold(*at(26.6, -1.5, 27.4, 3.4, 0, 5.0))
+    tower.manifold(*at(26.78, -1.5, 27.22, 3.4, 0, 5.0))
     parts.turbine(p, *at(25.9, 2.95, 29.9, 7.6, 0, 5.1))
     parts.pump(p, *at(30.2, 4.5, 34.2, 7.4, 0, 2.7))
     parts.turbine(p, *at(26.6, -9.6, 33, -6.4, 0, 2.6))
@@ -507,8 +518,15 @@ def breaches(path):
         file.write(text)
 
 
+# Control room: what hangs between the pipes, see uboot_command.crowded_ceiling
+CEILING = [(5.4, -3.9, "boxes", True), (5.9, -0.4, "cables", True), (7.4, -0.5, "air", True), (5.5, 2.5, "boxes", True), (7.7, 2.6, "air", False), (9.9, 2.3, "boxes", False), (11.0, -0.5, "cables", True), (14.2, 0.0, "boxes", True), (15.6, -0.6, "cables", True),
+           (12.2, 2.5, "cables", False), (14.6, 2.6, "air", False), (16.6, 2.6, "boxes", False), (9.4, -4.0, "boxes", False), (11.7, -4.1, "air", False), (12.4, -2.6, "cables", False), (9.3, -2.6, "cables", False), (16.4, -3.6, "air", True), (16.4, -6.4, "boxes", False),
+           (6.2, -6.5, "cables", False), (8.6, -6.4, "air", False), (11.0, -6.5, "boxes", False), (13.6, -6.4, "cables", False), (6.6, 4.8, "cables", False), (10.2, 4.8, "boxes", False), (13.4, 4.8, "air", False), (15.8, 4.8, "cables", False)]
+
+
 def service():
     """Pipes and cables below the ceilings."""
+    command.crowded_ceiling(CEILING, TOP - 0.25)
     a = look.pipes
     red, steel, brass, blue = (0.09, SCARLET), (0.06, CHROME), (0.035, (196, 158, 84)), (0.075, (74, 110, 150))
     black, green = (0.03, (40, 42, 46)), (0.08, (92, 124, 104))
@@ -595,6 +613,13 @@ def glowing(color, strength):
     return {"pbrMetallicRoughness": {"baseColorFactor": [*color, 1], "metallicFactor": 0, "roughnessFactor": 0.4}, "emissiveFactor": color, "extensions": {"KHR_materials_emissive_strength": {"emissiveStrength": strength}}}
 
 
+def lacquer(pieces):
+    """Machines and cabinets have smooth paint. Only the walls and what is chrome stay rough steel."""
+    for piece in pieces:
+        if piece["material"] == METAL and not np.allclose(piece["tint"][0], linear(parts.CHROME)):
+            piece["material"] = "base:enamel"
+
+
 def main():
     folder = sys.argv[1]
     rays = int(sys.argv[2]) if len(sys.argv) > 2 and sys.argv[2].isdigit() else 32
@@ -604,7 +629,10 @@ def main():
     plan.materials |= {"lamp_white": glowing([0.86, 0.94, 1.0], 3.0), "lamp_blue": glowing([0.16, 0.42, 1.0], 3.2), "lamp_red": glowing([1.0, 0.1, 0.05], 3.0), "lamp_warm": glowing([1.0, 0.76, 0.48], 2.6),
                        "screen": glowing([0.1, 0.55, 0.32], 0.8), "scope": glowing([0.75, 0.42, 0.06], 0.8)}
     for part in (hull, bow, missile_hall, starboard, port, middle, keel, upper_deck, stern, furnish, marks):
+        first = len(mesh.pieces)
         part()
+        if part is furnish:
+            lacquer(mesh.pieces[first:])
     plan.border()
     if "--plan" in sys.argv:
         from map_plan import Walk
@@ -625,6 +653,7 @@ def main():
     plan.finish(folder, rays, large=4.0, narrow=8.0, amount=0.0, high=0.0, dark=0.62)
     light(f"{folder}/maps/uboot.json")
     breaches(f"{folder}/maps/uboot.json")
+    lacquer(parts.fine_mesh.pieces)
     parts.write_fine(folder, {**kit.materials(), **plan.materials})
 
 

@@ -225,7 +225,7 @@ def control_room():
     set_table(room, 11.0, y + 1.1, 2.8, NORTH, ("clipboard", -0.6, 0.1, 14), ("books_pile", 0.9, -0.3, 20), ("desk_lamp", -1.1, -0.4, 160), ("binders", 0.2, -0.45, 0))
     for x, z, turn in ((10.0, -4.4, 172), (11.4, -4.45, 190), (16.2, 3.2, WEST + 6), (16.2, 4.7, WEST - 8)):
         room.put("office_chair", (x, y, z), (turn + 180 + 180) % 360 - 180)
-    room.put("extinguisher_stand", (4.5, y, -6.0), EAST)
+    room.put("extinguisher_stand", (7.2, y, -7.5), SOUTH)
     room.put("locker", (7.2, y, 7.5), NORTH)
     room.put("locker", (7.62, y, 7.5), NORTH)
     return room

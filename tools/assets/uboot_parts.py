@@ -179,10 +179,10 @@ def rack(plan, low, high, tint=OLIVE):
     """Torpedoes side by side and above each other in a cradle, their noses towards the bow."""
     # Noses and tails are slimmer than the cradle
     plan.hidden(low + (0.22, 0, 0), high - (0.7, 0, 0), "round")
-    plan.hidden(low + (0, 0, 0.2), high - (0, 0, 0.2), "round")
+    plan.hidden(low + (0, 0, 0.1), high - (0, 0, 0.1), "round")
     plan.hidden(low, (high[0], low[1] + 0.2, high[2]), "round")
     y, deep, tall, long = low[1], high[2] - low[2], high[1] - low[1], high[0] - low[0]
-    count, layers = max(1, round(deep / 0.72)), max(1, int((tall - 0.3) / 0.8))
+    count, layers = max(1, round(deep / 0.72)), max(1, round((tall - 0.3) / 0.8))
     wide = deep / count
     r = min(wide / 2 - 0.045, 0.32)
     rise = (tall - 0.16) / layers
@@ -224,8 +224,8 @@ def torpedo_doors(x, y0=0.0):
                 mesh.box(c + (0, -0.12, 0.5), c + (0.12, 0.12, 0.62), METAL, GRAPHITE, 0.012)
 
 
-def console(plan, low, high, side, screens="monitor"):
-    """Desk with switches and a slanted board with screens behind it. side: where the crew sits, "-x" and so on."""
+def console(plan, low, high, side, kind="screens"):
+    """Desk with switches and a slanted board with screens behind it. side: where the crew sits, "-x" and so on. kind "helm": large dials instead of screens."""
     plan.boxes.append((low, high, "round"))
     face = front(low, high, side)
     deep = (high - low)[face.axis]
@@ -251,22 +251,48 @@ def console(plan, low, high, side, screens="monitor"):
         c = lambda u, v: face.point(a + u * half_a, top + (y1 - top) * (h + v * half_h), p + (q - p) * (h + v * half_h)) + normal * out
         mesh.add(material, [c(-1, -1), c(1, -1), c(1, 1), c(-1, 1)], np.tile(normal, (4, 1)), [[0, 1, 2], [0, 2, 3]], tint)
 
-    count = max(1, round((a1 - a0) / 0.8))
+    a0, a1 = min(a0, a1), max(a0, a1)
+    count = 2 if kind == "helm" else max(1, round((a1 - a0) / 0.8))
+    turn = round(math.degrees(math.atan2(face.normal[0], face.normal[2])))
+    up = kit.unit(np.array((0, 1.0, 0)) * (y1 - top) + face.normal * (q - p))
     for i in range(count):
         a, half = a0 + (i + 0.5) * (a1 - a0) / count, (a1 - a0) / count / 2
-        on(a, 0.56, half * 0.74, 0.36, METAL, CHROME, 0.004)
-        on(a, 0.56, half * 0.66, 0.31, "scope" if (i + round(a0)) % 3 == 0 else "screen", (255, 255, 255), 0.008)
-        for k in range(6):
-            on(a + (k - 2.5) * half * 0.25, 0.09, half * 0.07, 0.035, "led" if random.random() < 0.5 else "lamp_red" if random.random() < 0.4 else METAL, WHITE, 0.008)
-        # Keys and switches on the desk
-        for r in range(3):
-            for k in range(9):
-                b = a + (k - 4) * half * 0.17
-                d = -0.1 - r * 0.075
-                if d - 0.05 > p:
-                    face.box(b - half * 0.06, top, b + half * 0.06, top + 0.018, d - 0.05, d, METAL, ((210, 206, 190), (60, 64, 70), (180, 60, 44), (210, 206, 190))[(k * 7 + r * 3 + i) % 4], 0)
-        face.box(a - half + 0.05, y0 + 0.16, a + half - 0.05, top - 0.1, -0.03, -0.004, METAL, shade(body, 0.88), 0.008)
-        face.box(a + half - 0.14, y0 + 0.36, a + half - 0.09, y0 + 0.48, -0.01, 0.012, METAL, CHROME, 0.004)
+        look = "helm" if kind == "helm" else "round" if (i + round(a0)) % 3 == 0 else "flat"
+        rng = np.random.default_rng(len(look))
+        spot = lambda u, h: face.point(a + u * half, top + (y1 - top) * h, p + (q - p) * h) + normal * 0.004
+        with fine(f"desk_{look}_{half * 100:.0f}_{deep * 100:.0f}_{(y1 - top) * 100:.0f}", face.point(a, y0, 0), turn):
+            tall = math.hypot(y1 - top, p - q)
+            if look == "helm":
+                gauge(spot(0, 0.55), normal, up, min(0.19, tall * 0.4), 20)
+                for u, h, size, way in ((-0.45, 0.68, 0.075, -70), (-0.45, 0.3, 0.075, 60), (0.45, 0.68, 0.075, 30), (0.45, 0.3, 0.075, -100), (-0.75, 0.5, 0.1, 80), (0.75, 0.5, 0.1, -30)):
+                    gauge(spot(u, h), normal, up, min(size, tall * 0.2), way)
+            elif look == "round":
+                r = min(half * 0.62, tall * 0.38)
+                c = spot(0, 0.55)
+                drum(c, normal, [(0, r + 0.035), (0.02, r + 0.035), (0.03, r + 0.01), (0.012, r)], CHROME, 48, True)
+                mesh.lathe(c, normal, [(0, r), (0.013, r)], "scope", WHITE, 48, exact=True)
+                for k in (0.33, 0.66):
+                    ring(c + normal * 0.014, normal, r * k, 0.0025, (60, 40, 10), (33, 5))
+                for d in (up, np.cross(up, normal)):
+                    mesh.beam(c + normal * 0.0145 - d * r, c + normal * 0.0145 + d * r, 0.003, 0.001, METAL, (60, 40, 10))
+                for u, h in ((-0.82, 0.8), (-0.82, 0.35), (0.82, 0.8), (0.82, 0.35)):
+                    mesh.lathe(spot(u, h), normal, [(0, 0.026), (0.022, 0.022), (0.028, 0.014)], METAL, BLACK, 18)
+            else:
+                on(a, 0.56, half * 0.74, 0.36, METAL, CHROME, 0.004)
+                on(a, 0.56, half * 0.66, 0.31, "screen", WHITE, 0.008)
+                for u, h in ((-0.87, 0.8), (-0.87, 0.55), (0.87, 0.8), (0.87, 0.55)):
+                    mesh.lathe(spot(u, h), normal, [(0, 0.022), (0.02, 0.019), (0.025, 0.012)], METAL, BLACK, 18)
+            for k in range(6):
+                on(a + (k - 2.5) * half * 0.25, 0.09, half * 0.07, 0.035, ("led", "lamp_red", METAL)[int(rng.integers(3))], WHITE, 0.008)
+            # Keys and switches on the desk
+            for r in range(3):
+                for k in range(9):
+                    b = a + (k - 4) * half * 0.17
+                    d = -0.1 - r * 0.075
+                    if d - 0.05 > p:
+                        face.box(b - half * 0.06, top, b + half * 0.06, top + 0.018, d - 0.05, d, METAL, ((210, 206, 190), (60, 64, 70), (180, 60, 44), (210, 206, 190))[(k * 7 + r * 3) % 4], 0.0065)
+            face.box(a - half + 0.05, y0 + 0.16, a + half - 0.05, top - 0.1, -0.03, -0.004, METAL, shade(body, 0.88), 0.008)
+            face.box(a + half - 0.14, y0 + 0.36, a + half - 0.09, y0 + 0.48, -0.01, 0.012, METAL, CHROME, 0.004)
     face.tube([(a0 + 0.06, top - 0.09, 0.035), (a1 - 0.06, top - 0.09, 0.035)], 0.014, CHROME, sides=8)
 
 
@@ -343,13 +369,19 @@ def periscope(plan, low, high, top):
     drum((x, y, z), (0, 1, 0), [(0, 0.4), (0.06, 0.4), (0.12, 0.3), (0.5, 0.26)], GRAPHITE, 36)
     drum((x, y, z), (0, 1, 0), [(0.5, 0.17), (top - y, 0.17)], CHROME, 32)
     drum((x, y + 1.12, z), (0, 1, 0), [(0, 0.2), (0.05, 0.27), (0.62, 0.27), (0.68, 0.2)], GRAPHITE, 32)
-    drum((x, y + 1.16, z), (0, 1, 0), [(0, 0.28), (0.04, 0.28)], CHROME, 32)
-    drum((x, y + 1.7, z), (0, 1, 0), [(0, 0.28), (0.04, 0.28)], CHROME, 32)
-    mesh.box((x - 0.36, y + 1.42, z - 0.12), (x - 0.18, y + 1.62, z + 0.12), METAL, BLACK, 0.03)
-    drum((x - 0.34, y + 1.52, z), (-1, 0, 0), [(0, 0.075), (0.06, 0.09), (0.07, 0.06)], (30, 30, 32), 20)
-    for s in (-1, 1):
-        mesh.tube([(x, y + 1.24, z + s * 0.22), (x, y + 1.24, z + s * 0.36), (x - 0.1, y + 1.24, z + s * 0.44)], 0.024, METAL, BLACK, 12)
+    fine_periscope(x, y, z)
     drum((x, top - 0.25, z), (0, 1, 0), [(0, 0.24), (0.25, 0.34)], CHROME, 32)
+
+
+def fine_periscope(x, y, z):
+    with fine("periscope", (x, y, z)):
+        for h in (1.16, 1.7):
+            drum((x, y + h, z), (0, 1, 0), [(0, 0.28), (0.04, 0.28)], CHROME, 40)
+            bolts((x, y + h + 0.04, z), (0, 1, 0), 0.274, 12, 0.01)
+        mesh.box((x - 0.36, y + 1.42, z - 0.12), (x - 0.18, y + 1.62, z + 0.12), METAL, BLACK, 0.03)
+        drum((x - 0.34, y + 1.52, z), (-1, 0, 0), [(0, 0.075), (0.06, 0.09), (0.07, 0.06)], (30, 30, 32), 20)
+        for s in (-1, 1):
+            mesh.tube([(x, y + 1.24, z + s * 0.22), (x, y + 1.24, z + s * 0.36), (x - 0.1, y + 1.24, z + s * 0.44)], 0.024, METAL, BLACK, 12)
 
 
 def reactor(plan, low, high):
@@ -806,7 +838,7 @@ def diesel(plan, low, high, yaw=0, ceiling=TOP):
 
 # ---------- Walls full of instruments ----------
 
-CREAM, PALE = (206, 194, 152), (160, 174, 168)
+CREAM, PALE = (206, 184, 122), (160, 174, 168)
 
 
 def panels(plan, low, high, side, tint=PALE):
@@ -828,18 +860,23 @@ def panels(plan, low, high, side, tint=PALE):
 
 
 def dial(face, a, y, r, turn, out=-0.02):
-    c = face.point(a, y, out)
-    drum(c, face.normal, [(0, r + 0.014), (0.022, r + 0.014), (0.026, r), (0.012, r)], (44, 46, 48), 18 if r < 0.1 else 32, True)
-    drum(c, face.normal, [(0, r), (0.014, r)], (232, 230, 216), 18 if r < 0.1 else 32, True)
-    up, right = np.array((0, 1.0, 0)), face.right
-    for k in range(7):
-        b = math.radians(-120 + k * 40)
+    gauge(face.point(a, y, out), face.normal, np.array((0, 1.0, 0)), r, turn)
+
+
+def gauge(c, normal, up, r, turn):
+    """Round instrument with a dark rim, marks and a red hand."""
+    sides = 20 if r < 0.1 else 48
+    drum(c, normal, [(0, r + 0.014), (0.022, r + 0.014), (0.026, r), (0.012, r)], (44, 46, 48), sides, True)
+    drum(c, normal, [(0, r), (0.014, r)], (232, 230, 216), sides, True)
+    right = np.cross(up, normal)
+    for k in range(7 if r < 0.1 else 13):
+        b = math.radians(-120 + k * (40 if r < 0.1 else 20))
         d = up * math.cos(b) + right * math.sin(b)
-        mesh.beam(c + face.normal * 0.0155 + d * r * 0.76, c + face.normal * 0.0155 + d * r * 0.92, r * 0.05, 0.001, METAL, BLACK)
+        mesh.beam(c + normal * 0.0155 + d * r * 0.76, c + normal * 0.0155 + d * r * 0.92, r * 0.05, 0.001, METAL, BLACK)
     b = math.radians(turn)
     d = up * math.cos(b) + right * math.sin(b)
-    mesh.beam(c + face.normal * 0.018 - d * r * 0.2, c + face.normal * 0.018 + d * r * 0.8, r * 0.05, 0.002, METAL, SCARLET)
-    mesh.lathe(c + face.normal * 0.014, face.normal, [(0, r * 0.13), (0.008, r * 0.13)], METAL, BLACK, 12, exact=True)
+    mesh.beam(c + normal * 0.018 - d * r * 0.2, c + normal * 0.018 + d * r * 0.8, r * 0.05, 0.002, METAL, SCARLET)
+    mesh.lathe(c + normal * 0.014, normal, [(0, r * 0.13), (0.008, r * 0.13)], METAL, BLACK, 12, exact=True)
 
 
 def instruments(face, a, y, tall, half, kind, tint):
