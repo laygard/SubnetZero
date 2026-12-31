@@ -2,6 +2,16 @@
 
 Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 
+## Phase 22: Version 0.20.0
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Raytracing | Eigener Schalter, ab Werk auf jeder Stufe aus. Es ersetzt indirektes Licht, nahes Licht und Schatten in Ecken, die Spiegelungen lassen sich einzeln abschalten. Nur draußen am Tag | Godot bringt nur die Grundlage für Strahlen mit, das Licht rechnen wir selbst. Was es an Bildrate kostet, muss erst auf einer echten Grafikkarte gemessen werden. |
+| Raytracing | Auch die dunkelste Ecke behält ein Zehntel des normalen Schattenlichts | Niemand soll sich mit Raytracing schlechter sehen lassen als ohne. |
+| Alter, Stoff und Filmfarben | Drei eigene Schalter in der Grafik, ab „Mittel“ an | Geschmack und Bildrate sind verschieden, und die Bilder sollen auch ohne sie stimmen. |
+| Laub und Efeu | Stehen in der Map-Datei unter `growth` und wachsen erst beim Laden | Die Modelle der Maps müssen nicht neu gebaut werden, und eigene Maps können es auch. |
+| Pumpen, Kräne und Silos | Nur das Bild ist neu, Deckung und Wege bleiben gleich | Wer die Map kennt, findet sich sofort zurecht. |
+
 ## Phase 21: Version 0.19.0
 
 ### Große Kisten, Fahrzeuge, Sonnenschirme und Bauzäune
@@ -17,8 +27,6 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Schäden an Fahrzeugen | Dellen entstehen im Shader aus der Liste der Treffer. Nur beschädigte Fahrzeuge bekommen ihn. Um Räder und Kennzeichen herum bleibt das Blech gerade | Alle sehen dieselben Dellen, und heile Fahrzeuge kosten nichts. |
 | Prop Hunt | Alles bleibt fest, auch Reifen. Es gilt `stillDecor` | Bewegung würde verraten, wer echt ist. |
 | Licht | Diese Sachen halten auf hoher Grafik kein gestreutes Licht mehr ab | Fest eingerechnet, wäre an ihrem alten Platz ein dunkler Fleck. |
-| Raytracing | Eigener Schalter, ab Werk auf jeder Stufe aus. Es ersetzt indirektes Licht, nahes Licht und Schatten in Ecken, die Spiegelungen lassen sich einzeln abschalten. Nur draußen am Tag | Godot bringt nur die Grundlage für Strahlen mit, das Licht rechnen wir selbst. Was es an Bildrate kostet, muss erst auf einer echten Grafikkarte gemessen werden. |
-| Raytracing | Auch die dunkelste Ecke behält ein Zehntel des normalen Schattenlichts | Niemand soll sich mit Raytracing schlechter sehen lassen als ohne. |
 
 ## Phase 20: Version 0.18.0
 

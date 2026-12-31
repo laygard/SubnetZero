@@ -2,27 +2,21 @@
 
 **Deutsch**
 
-- **Drei neue Maps**: ein **U-Boot** mit drei Decks, Turm, Kriechgängen und Alarm samt rotem Blinklicht, ein **Skigebiet** mit Berghotel, Seilbahn und Außenbad im Schnee und eine **Flugzeughalle**, in der du unter, auf und in einem halb fertigen Flugzeug kämpfst
-- **Schnee**: Im Skigebiet schneit es, und Schritte klingen nach Schnee
-- **Große Sachen fliegen weg**: Kisten, Autos, Sonnenschirme und Bauzäune kippen um oder rutschen weg, wenn daneben etwas explodiert. Danach geben sie dort Deckung, wo sie liegen. In Prop Hunt bleibt alles stehen
-- **Autos**: Sie bekommen Dellen, Ruß und platte Reifen
-- **Mehr Wände zum Sprengen**: 41 neue Stellen auf zehn Maps
-- **Weicheres Licht in Räumen**: Lampen und Fenster werfen weiche Schatten
-- **Unschärfe**: Beim Zielen ist unscharf, was dicht vor dem Auge liegt, und bei schnellen Drehungen verwischt die Umgebung. Beides lässt sich unter „Optionen“ und „Grafik“ einzeln abschalten
-- **Schönere Maps**: Heizkörper, Rohre, Kabel und Leisten an den Wänden, neue Möbel wie Sofas und Öfen, dazu Wälder, Hecken und unebene Wiesen auf den Hügeln um sechs Maps. In der Ferne liegt weniger grauer Dunst
-- **Turnier**: Die Tabelle am Ende ist danach sortiert, wie weit jeder gekommen ist
+- **Raytracing**: Echte Lichtstrahlen auf der Grafikkarte. Sonnenlicht wird von Wänden und Böden zurückgeworfen, und glatte Flächen spiegeln auch, was nicht im Bild ist. Beides ist am Anfang aus und steht unter „Optionen“ und „Grafik“. Es wirkt nur draußen am Tag und braucht eine Grafikkarte, die Raytracing kann
+- **Figuren**: Kleidung mit Fäden, Falten und Staub, Haut mit weichem Licht. Die Figuren atmen, verlagern ihr Gewicht und stehen auf Treppen mit beiden Füßen auf den Stufen
+- **Borgo im Abendlicht**: tief stehende Sonne, Efeu an den Häusern und Laub in den Gassen
+- **Alter und Schmutz**: Regenspuren, Schmutz und Moos an Wänden und Böden im Freien, auf allen Maps
+- **Filmfarben**: warmes Licht und kühler Schatten. Wer das nicht mag, schaltet es unter „Grafik“ ab
+- **Echtere Technik auf den Maps**: neue Pumpen, Ventile und Filter im Pegelturm, Kräne am Güterhof und Kohlesilos am Kraftwerk. Deckung und Wege sind gleich geblieben
 
 **English**
 
-- **Three new maps**: a **submarine** with three decks, a tower, crawlways and an alarm with red flashing light, a **ski resort** with a mountain hotel, a cable car and an outdoor bath in the snow, and an **aircraft hangar** where you fight below, on top of and inside a half-built airliner
-- **Snow**: it snows in the ski resort, and steps sound like snow
-- **Large things fly away**: crates, cars, parasols and fences tip over or slide when something explodes next to them. Afterwards they give cover where they lie. In Prop Hunt everything stays in place
-- **Cars**: they get dents, soot and flat tires
-- **More walls to blow up**: 41 new places on ten maps
-- **Softer light in rooms**: lamps and windows cast soft shadows
-- **Blur**: while aiming, what is close to the eye is blurred, and the surroundings blur when you turn quickly. Both can be turned off under "Options" and "Graphics"
-- **Nicer maps**: radiators, pipes, cables and skirtings on the walls, new furniture such as sofas and stoves, and woods, hedges and uneven meadows on the hills around six maps. There is less grey haze in the distance
-- **Tournament**: the table at the end is sorted by how far everybody came
+- **Ray tracing**: real rays of light on the graphics card. Sunlight is thrown back by walls and grounds, and smooth surfaces also mirror what is not in the picture. Both are off at first and can be found under "Options" and "Graphics". They only work outside by day and need a graphics card that can trace rays
+- **Figures**: clothes with threads, creases and dust, skin with soft light. The figures breathe, shift their weight and stand on stairs with both feet on the steps
+- **Borgo in the evening**: a low sun, ivy on the houses and fallen leaves in the alleys
+- **Age and dirt**: runs of rain, dirt and moss on walls and grounds outside, on all maps
+- **Film colors**: warm light and cool shade. If you do not like them, turn them off under "Graphics"
+- **More real machines on the maps**: new pumps, valves and filters in the water tower, cranes at the freight yard and coal silos at the power plant. Cover and ways are the same
 
 ## Download
 
