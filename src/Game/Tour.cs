@@ -73,7 +73,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("dyer-pool", new(-11.8f, 1.65f, 13.1f), new(-7.5f, 0.8f, 18)),
             ("dyer-back", new(-6.2f, 1.65f, 19.3f), new(-11.6f, 1.3f, 14)),
             ("dyer-door", new(-14.2f, 1.65f, 12.6f), new(-12, 1.2f, 16.8f)),
-            ("menu", new(-26, 1.65f, -2.5f), new(0, 1.8f, -1.5f)),
+            ("menu", new(24, 2, -3), new(2, 2.4f, -4)),
         ],
         ["pegelturm"] =
         [
@@ -166,7 +166,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("street", new(-20, 5.5f, -31), new(-18, 2, -50)),
             ("houses", new(-39, 4, 6), new(-60, 4, -10)),
             ("fence", new(30.6f, 1.65f, 26.5f), new(33, 1.2f, 32.4f)),
-            ("menu", new(23.4f, 1.65f, 0.6f), new(28.6f, 2.2f, -14)),
+            ("menu", new(34, 3, 8), new(24, 2, -12)),
         ],
         ["borgo"] =
         [
@@ -220,7 +220,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("street", new(-14, 5.5f, 29), new(-20, 2.5f, 48)),
             ("car-park", new(20, 5.5f, 31), new(25, 0.8f, 53)),
             ("container", new(35.5f, 1.9f, 23.5f), new(40.5f, 0.8f, 25.4f)),
-            ("menu", new(12, 5, 24), new(-6, 3, -6)),
+            ("menu", new(-4, 2.6f, 26), new(-9, 6, -10)),
         ],
         ["arena"] =
         [
@@ -273,7 +273,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
             ("church", new(9.2f, 4.8f, -21.8f), new(2, 5, -25.2f)),
             ("church-altar", new(0.8f, 4.8f, -21.9f), new(8, 5, -25)),
             ("church-door", new(4.8f, 4.8f, -17.6f), new(5.1f, 5, -24)),
-            ("menu", new(-2, 4.85f, -13), new(18, 5, -16)),
+            ("menu", new(30, 9, 24), new(0, 3, -6)),
         ],
     };
 
