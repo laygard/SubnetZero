@@ -48,6 +48,12 @@ public sealed class RainCover
             cover.Add(box.Bounds);
         }
 
+        // Drops splash on the water, not on the ground below it.
+        foreach (MapPool pool in map.Pools)
+        {
+            cover.Add(pool.Area);
+        }
+
         return cover;
     }
 

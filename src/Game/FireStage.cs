@@ -107,6 +107,19 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
 
             await Frames(n.Length == 7 ? 150 : 2);
             await Draw($"{name}-000");
+            if (Value("--time") is string pictures)
+            {
+                int count = int.Parse(pictures, System.Globalization.CultureInfo.InvariantCulture);
+                Weather weather = (Weather)int.Parse(Value("--weather") ?? "0", System.Globalization.CultureInfo.InvariantCulture);
+                foreach (string without in (string[])["dry", "", "drops", "sky", "shadows", "ground", "water", "dry"])
+                {
+                    m_World.SetWeather(Weather.Dry);
+                    Rain.Left = [without];
+                    m_World.SetWeather(without == "dry" ? Weather.Dry : weather);
+                    await Measure($"{name} {(without == "dry" ? "dry" : without == "" ? "with everything" : $"without {without}")}", count);
+                }
+            }
+
             if (n.Length > 9)
             {
                 m_World.ShowExplosion(new Vector3(n[6], n[7], n[8]), n[9]);
@@ -220,6 +233,25 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
         GetTree().Paused = false;
         double Middle(bool shown) => times[shown].Order().ElementAt(pictures / 2);
         GD.Print(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Graphics card, {name}: {Middle(true):0.00} ms with smoke, {Middle(false):0.00} ms without"));
+    }
+
+    /// <summary>What a picture costs, with "--time 5" on average of five: dry, with rain, and without each part of the rain. Without a graphics card only good for comparing.</summary>
+    private async Task Measure(string name, int pictures)
+    {
+        Rid view = m_View.GetViewportRid();
+        RenderingServer.ViewportSetMeasureRenderTime(view, true);
+        RenderingServer.RenderLoopEnabled = true;
+        // The first ones still belong to what was before.
+        await Frames(3);
+        double sum = 0;
+        for (int i = 0; i < pictures; i++)
+        {
+            await Frames(1);
+            sum += RenderingServer.ViewportGetMeasuredRenderTimeGpu(view);
+        }
+
+        RenderingServer.RenderLoopEnabled = false;
+        GD.Print(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"TIME {name}: {sum / pictures:0.0} ms"));
     }
 
     private async Task ShowWeapon(Weapon weapon)

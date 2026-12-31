@@ -58,10 +58,10 @@ public static class RainLight
             SunColor = "#dbe3ea",
             SunEnergy = light.SunEnergy * (storm ? 0.24f : 0.34f),
             // Without a sun the shade is all the light there is.
-            Ambient = Math.Min(2, light.Ambient * (storm ? 1.2f : 1.35f)),
-            ZenithColor = storm ? "#3f4650" : "#646d77",
-            HorizonColor = storm ? "#747d86" : "#99a2a9",
-            HazeColor = storm ? "#7b848c" : "#959ea5",
+            Ambient = Math.Min(2, light.Ambient * (storm ? 1.3f : 1.35f)),
+            ZenithColor = storm ? "#262c35" : "#646d77",
+            HorizonColor = storm ? "#59626c" : "#99a2a9",
+            HazeColor = storm ? "#69727b" : "#959ea5",
             Haze = Math.Clamp(light.Haze * 2, storm ? 2.2f : 1.8f, 3),
             Night = night with
             {

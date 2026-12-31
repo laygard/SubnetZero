@@ -251,18 +251,21 @@ public static class WorldSurface
             float level_ground = smoothstep(0.86, 0.985, base.y);
             float water = wet;
             float falls = 0.0;
-            if (rain.x > 0.0) {
+            float bright = 0.0;
+            if (rain.x > 0.0 && rain.z < 0.5) {
                 // The edge below a roof is not a straight line, wind and splashes blur it.
                 vec3 spot = place + base * 0.3;
                 spot.xz += (soil.rg - 0.5) * 0.5;
                 falls = under_sky(spot);
                 water = mix(wet, max(wet, rain.y), falls);
                 // Stone and earth soak it up and get dark, paint and metal only shine.
-                float soaks = falls * smoothstep(0.12, 0.6, shine) * (1.0 - surface.b * metal);
+                float soaks = falls * smoothstep(0.1, 0.45, shine) * (1.0 - surface.b * metal);
                 float runs = mix(0.45 + 0.4 * patches, 1.0, level_ground);
                 // What is dark already hardly gets darker.
-                color *= 1.0 - mix(0.26, 0.5, smoothstep(0.08, 0.4, dot(color, vec3(0.3, 0.6, 0.1)))) * soaks * runs;
-                shine = mix(shine, max(shine * 0.5, 0.12), falls * runs);
+                bright = smoothstep(0.08, 0.4, dot(color, vec3(0.3, 0.6, 0.1)));
+                color *= 1.0 - mix(0.26, 0.56, bright) * soaks * runs;
+                // From 0.7 on the graphics card does not look for what is mirrored. That is only worth its time in the puddles.
+                shine = mix(shine, min(shine, max(shine * 0.7, 0.72)), falls * runs);
             }
             if (water > 0.0 && level_ground > 0.0) {
                 float pool = texture(stain_map, place.xz / 19.0 + 0.13).r * 0.62 + texture(stain_map, place.xz / 6.1 + 0.71).r * 0.38;
@@ -270,17 +273,19 @@ public static class WorldSurface
                 float damp = smoothstep(0.30 - water * 0.30, 0.42 - water * 0.30, low) * level_ground;
                 float film = smoothstep(0.37 - water * 0.30, 0.42 - water * 0.30, low) * level_ground;
                 color *= mix(1.0, mix(0.55, 0.88, falls), damp);
-                shine = mix(shine, shine * 0.55, damp);
+                // On bright stone one would not see the sky in a puddle.
+                color *= 1.0 - 0.45 * bright * falls * film;
+                shine = mix(shine, shine * 0.55, damp * (1.0 - falls));
                 shine = mix(shine, 0.07, film);
                 // Water reflects half as much as stone or glass.
-                shiny = mix(shiny, 0.24, film);
+                shiny = mix(shiny, mix(0.24, 0.42, falls), film);
                 normal = mix(normal, base, film * 0.94);
                 if (falls * film > 0.01) {
                     // Far away the rings are smaller than a pixel. There the water is only a little rougher.
                     float clear = 1.0 - smoothstep(9.0, 20.0, far);
                     shine = mix(shine, 0.16, falls * film * (1.0 - clear));
                     if (clear > 0.0) {
-                        vec2 lean = rings(place.xz) * falls * film * clear * 0.4;
+                        vec3 lean = rings(place.xz) * falls * film * clear * 0.4;
                         normal += vec3(lean.x, 0.0, lean.y);
                         color *= ring_light(lean, place, CAMERA_POSITION_WORLD);
                     }

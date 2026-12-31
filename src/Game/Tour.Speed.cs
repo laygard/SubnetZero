@@ -10,7 +10,8 @@ namespace SubnetZero.Game;
 /// <summary>
 /// Measures what every graphics setting costs. "--map base:freibad" chooses the place, "--views 2" how many views of it or "--views fence,road" which ones, "--parts"
 /// also takes each setting by itself, "--only high" measures only that level, and "--lamp-shadows 0" goes without the shadows of lamps in rooms.
-/// "--weather 0,1,2,0" measures everything dry, in the rain, in a storm and dry once more. Only useful with a real graphics card.
+/// "--weather 0,1,2,0" measures everything dry, in the rain, in a storm and dry once more,
+/// "--rain-parts" the rain without each of its parts. Only useful with a real graphics card.
 /// </summary>
 internal sealed partial class Tour
 {
@@ -103,6 +104,20 @@ internal sealed partial class Tour
             m_Steps.Enqueue((3, () => ChooseWeather(weather)));
             Measure($"{i + 1}-{weather.ToString().ToLowerInvariant()}-");
         }
+
+        // Which part of the rain costs how much, always compared with "with-all"
+        foreach (string part in AutoTest.Switch("--rain-parts") ? (string[])["all", "drops", "sky", "shadows", "ground", "water", "all"] : [])
+        {
+            m_Steps.Enqueue((1, () => ChooseWeather(Weather.Dry)));
+            m_Steps.Enqueue((3, () =>
+            {
+                Rain.Left = part == "all" ? [] : [part];
+                ChooseWeather(Weather.Rain);
+            }));
+            Measure(part == "all" ? "rain-with-all-" : $"rain-without-{part}-");
+        }
+
+        m_Steps.Enqueue((0, () => Rain.Left = []));
     }
 
     private void ChooseWeather(Weather weather) => main.Session!.Host!.Ask(server =>
