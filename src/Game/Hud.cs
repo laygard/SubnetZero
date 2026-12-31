@@ -39,6 +39,7 @@ public sealed partial class Hud : Control
     private readonly HudEdge m_Edge;
     private readonly HudCenter m_Middle;
     private readonly HudMarkers m_Markers;
+    private readonly HudEvening m_Evening = new();
 
     // Made again when the look changes, so every part only has to know the colors at its beginning.
     private Control m_Parts = new();
@@ -88,6 +89,9 @@ public sealed partial class Hud : Control
     /// <summary>Silhouettes of weapons, also for the menus.</summary>
     public WeaponIcons Icons => m_Icons;
 
+    /// <summary>The awards at the end of an evening.</summary>
+    public HudEvening Evening => m_Evening;
+
     /// <summary>For weapons that can fire in several ways. Null shows what the weapon does by itself.</summary>
     public string? FireMode
     {
@@ -109,6 +113,8 @@ public sealed partial class Hud : Control
 
         HudTheme.Apply(m_Settings);
         Build();
+        AddChild(m_Evening);
+        m_Evening.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         Resized += Fit;
     }
 
@@ -124,6 +130,7 @@ public sealed partial class Hud : Control
         m_Parts.QueueFree();
         m_Parts = new Control { MouseFilter = MouseFilterEnum.Ignore };
         AddChild(m_Parts);
+        MoveChild(m_Parts, m_Evening.GetParent() == this ? m_Evening.GetIndex() : -1);
         m_Radar = new HudRadar();
         m_Match = new HudMatch();
         m_Feed = new HudFeed(m_Icons) { Shown = true };
@@ -195,7 +202,8 @@ public sealed partial class Hud : Control
     {
         bool connected = client.Status == ClientStatus.Connected;
         bool playing = connected && client.Match.Phase == MatchPhase.Running;
-        m_Parts.Visible = !fullMenu;
+        m_Evening.Follow(client.Match, connected && !menuOpen && killCam is null);
+        m_Parts.Visible = !fullMenu && !m_Evening.Visible;
         m_Status.Text = Loca.Text("game.status", Engine.GetFramesPerSecond(), Math.Round(client.PingMilliseconds));
         // Only as long as somebody may still be waiting for the address. Later it is shown with the score.
         m_Host.Text = !menuOpen && (client.Roster.Count < 2 || showScore) ? hostInfo : "";

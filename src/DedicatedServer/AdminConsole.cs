@@ -48,6 +48,8 @@ internal sealed class AdminConsole
             new("map", "map [<id> [after]]", "begins a new match on this map, now or after this match", ChangeMap) { Changes = true },
             new("next", "next map", "ends the match, the next map of the rotation follows", _ => NextMap()) { Changes = true },
             new("mode", "mode [<id> [after]]", "another mode, now or after this match", ChangeMode) { Changes = true },
+            new("evening", "evening", "results and awards of all matches since the start", _ => Evening("")),
+            new("evening", "evening show|after|new", "shows them to all players now or after this match, or begins a new evening", Evening) { Changes = true },
             new("rules", "rules", "all rules with value, standard and limits", _ => Rules()),
             new("rule", "rule <name> [<value>]", "shows or changes a rule, 'default' for the standard", ChangeRule) { Changes = true },
             new("weapons", "weapons [ban|allow <id>]", "shows, forbids or allows weapons", Weapons) { Changes = true },
@@ -195,6 +197,35 @@ internal sealed class AdminConsole
             return server.PlayerCount;
         });
         m_Reply(players > 0 ? Texts.Said : Texts.NobodyHears);
+    }
+
+    private void Evening(string text)
+    {
+        switch (text)
+        {
+            case "":
+                EveningSummary summary = m_Host.Ask(server => server.SummarizeEvening());
+                Reply(summary.Rows.Count == 0 ? [Texts.EveningEmpty] : [Texts.EveningLine(summary), .. summary.Rows.Select(Texts.EveningRowLine), .. summary.Awards.Select(Texts.AwardLine)]);
+                break;
+            case "show":
+                m_Reply(m_Host.Ask(server => server.ShowEvening(afterMatch: false)) ? Texts.EveningShown : Texts.EveningEmpty);
+                break;
+            case "after":
+                m_Host.Ask(server => server.ShowEvening(afterMatch: true));
+                m_Reply(Texts.EveningAfter);
+                break;
+            case "new":
+                m_Host.Ask(server =>
+                {
+                    server.Evening.Reset();
+                    return true;
+                });
+                m_Reply(Texts.EveningNew);
+                break;
+            default:
+                Need(false, "evening [show|after|new]");
+                break;
+        }
     }
 
     private void ChangeMap(string text)

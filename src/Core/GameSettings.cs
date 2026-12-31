@@ -61,6 +61,9 @@ public sealed record GameSettings
     public IReadOnlyDictionary<string, double> Rules { get; init; } = new Dictionary<string, double>();
 
     public float ResultSeconds { get; init; } = 10f;
+
+    /// <summary>How long the awards of the evening are shown. After a match the next one waits for that.</summary>
+    public float EveningSeconds { get; init; } = 60f;
     public bool FriendlyFire { get; init; }
 
     /// <summary>Teams that differ by two or more are made equal again, and nobody can choose the larger one.</summary>
@@ -176,6 +179,7 @@ public sealed record GameSettings
             KillLimit = Math.Clamp(KillLimit, 0, 10000),
             TimeLimitSeconds = Math.Clamp(TimeLimitSeconds, 0, 24 * 60 * 60),
             ResultSeconds = Math.Clamp(ResultSeconds, 1f, 120f),
+            EveningSeconds = Math.Clamp(EveningSeconds, 15f, 600f),
             GravityChangeSeconds = Math.Clamp(GravityChangeSeconds, 0f, 600f),
             Traps = Math.Clamp(Traps, 0, 40),
             PowerUps = Math.Clamp(PowerUps, 0, 40),

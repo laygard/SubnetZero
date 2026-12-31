@@ -195,6 +195,7 @@ public sealed partial class GameServer
             }
         }
 
+        TallyOf(attacker)?.Add(Deed.Broken, broken.Count);
         // Last, because a script may do anything now, even start a new match.
         if (m_Scripts.HasHandlers("DecorBroken"))
         {

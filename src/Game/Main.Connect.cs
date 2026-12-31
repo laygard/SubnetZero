@@ -102,8 +102,10 @@ public sealed partial class Main
         m_Settings.Save();
         StopSearch();
         (GameSettings settings, ModContent content, List<string> trusted) = (HostSettings(), m_Content!, [.. m_Settings.TrustedLibraries.Keys]);
+        string eveningFile = ProjectSettings.GlobalizePath(EveningFile);
         m_Destination = new Destination("", m_Settings.HostName, settings.MapId, settings.ModeId, MaxPlayers: settings.MaxPlayers, IsOwn: true);
-        Open(new Opening(null, m_HostPassword, Task.Run(() => ServerHost.Start(settings, content, log: text => GD.Print(text), trustedLibraries: trusted)), null));
+        Open(new Opening(null, m_HostPassword, Task.Run(() => ServerHost.Start(settings, content, log: text => GD.Print(text), trustedLibraries: trusted,
+            evening: new Evening(eveningFile, text => GD.Print(text)))), null));
     }
 
     /// <summary>The server goes on with other mods.</summary>

@@ -2,6 +2,16 @@
 
 Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 
+## Phase 20: Version 0.18.0
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Auszeichnungen des Abends, Zählung | Auf dem Server (`Evening`), über alle Matches, Maps und Modi. Beim Host liegt der Stand in `evening.json`, nach 6 Stunden Pause beginnt ein neuer Abend | Ein Wechsel des Modus startet den Server neu, und auch nach einem Neustart des Spiels soll nichts fehlen. |
+| Auszeichnungen, wer zählt | Nur Menschen, wiedererkannt an derselben Kennung wie nach einer verlorenen Verbindung | Titel für Bots interessieren niemanden, und ein neuer Name ändert nichts. |
+| Auszeichnungen, Vergabe | Ein Titel geht immer an den höchsten Wert. Erst bekommt jeder einen, dann gibt es zweite, höchstens 12. Wer nichts hat, bekommt „Dabei sein ist alles“ | Alle sollen vorkommen, ohne dass ein Titel gelogen ist. |
+| Auszeichnungen, Zeitpunkt | Der Host zeigt sie, sofort oder nach dem laufenden Match. Dann wartet das nächste Match `EveningSeconds` (60 s) | Nur der Host weiß, wann der Abend zu Ende ist. |
+| Auszeichnungen in geheimen Modi | Das laufende Match zählt erst an seinem Ende mit | Sonst verriete die Tabelle, wer in TTT getötet hat. |
+
 ## Phase 19: Version 0.17.0
 
 | Thema | Entscheidung | Grund |

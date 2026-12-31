@@ -23,6 +23,7 @@ public sealed partial class ServerHost : IDisposable
     private readonly LanDiscoveryResponder? m_Discovery;
     private readonly Thread m_Thread;
     private readonly Action<string>? m_Log;
+    private readonly Evening m_Evening;
     private readonly HashSet<string> m_TrustedLibraries;
     private volatile Running m_Running;
     private volatile Plan? m_Next;
@@ -30,9 +31,10 @@ public sealed partial class ServerHost : IDisposable
     private volatile ServerStatus m_Status = new(0, 0, 0, 0, 0);
     private volatile Exception? m_Error;
 
-    private ServerHost(Running running, HashSet<string> trustedLibraries, Action<string>? log)
+    private ServerHost(Running running, HashSet<string> trustedLibraries, Evening evening, Action<string>? log)
     {
         m_Running = running;
+        m_Evening = evening;
         Port = running.Server.Port;
         m_TrustedLibraries = trustedLibraries;
         m_Log = log;
@@ -100,12 +102,14 @@ public sealed partial class ServerHost : IDisposable
     }
 
     /// <param name="trustedLibraries">Checksums of C# libraries the user has agreed to.</param>
+    /// <param name="evening">What was counted before, for the awards. Null begins a new evening.</param>
     /// <exception cref="ModException">The map or mode does not exist.</exception>
     /// <exception cref="SocketException">No free port.</exception>
-    public static ServerHost Start(GameSettings settings, ModContent content, int port = Protocol.DefaultGamePort, Action<string>? log = null, IEnumerable<string>? trustedLibraries = null)
+    public static ServerHost Start(GameSettings settings, ModContent content, int port = Protocol.DefaultGamePort, Action<string>? log = null, IEnumerable<string>? trustedLibraries = null, Evening? evening = null)
     {
         HashSet<string> trusted = [.. trustedLibraries ?? []];
-        var host = new ServerHost(Open(new Plan(content, BlockPlan.Create(content), settings, false), port, port == 0 ? AnyPortAttempts : PortAttempts, 0, trusted, log), trusted, log);
+        evening ??= new Evening();
+        var host = new ServerHost(Open(new Plan(content, BlockPlan.Create(content), settings, false), port, port == 0 ? AnyPortAttempts : PortAttempts, 0, trusted, evening, log), trusted, evening, log);
         host.m_Thread.Start();
         return host;
     }
@@ -119,14 +123,14 @@ public sealed partial class ServerHost : IDisposable
     /// <summary>The host may have chosen another speed under the rules.</summary>
     private static double ModSpeed(GameSettings settings) => CommonRules.Apply(settings, settings.Rules).ModMegabytesPerSecond;
 
-    private static Running Open(Plan plan, int port, int attempts, int expectedPlayers, HashSet<string> trusted, Action<string>? log)
+    private static Running Open(Plan plan, int port, int attempts, int expectedPlayers, HashSet<string> trusted, Evening evening, Action<string>? log)
     {
         var tokens = new ConcurrentDictionary<ulong, bool>();
         (UdpDatagramSocket socket, ModFileServer files) = OpenSockets(plan, port, attempts, tokens);
         var libraries = new CSharpLoader();
         try
         {
-            var server = new GameServer(plan.Settings, plan.Content, socket, new LanGuard(), log, tokens, LoadLibraries(plan.Content, libraries, trusted)) { ExpectedPlayers = expectedPlayers };
+            var server = new GameServer(plan.Settings, plan.Content, socket, new LanGuard(), log, tokens, LoadLibraries(plan.Content, libraries, trusted)) { ExpectedPlayers = expectedPlayers, Evening = evening };
             return new Running(server, files, libraries);
         }
         catch
@@ -170,7 +174,7 @@ public sealed partial class ServerHost : IDisposable
         {
             try
             {
-                m_Running = Open(plan, Port, 1, players, m_TrustedLibraries, m_Log);
+                m_Running = Open(plan, Port, 1, players, m_TrustedLibraries, m_Evening, m_Log);
                 return;
             }
             catch (SocketException) when (attempt < 40 && !m_Stop)

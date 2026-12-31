@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using System.Text;
 using SubnetZero.Core;
 
 namespace SubnetZero.Net;
@@ -136,6 +137,11 @@ public sealed record PaneMessage(ushort Index, PaneStage Stage, System.Numerics.
 
 /// <summary>All glass that is damaged, for guests who come late. See <see cref="PaneField.Describe"/>.</summary>
 public sealed record PaneStateMessage(byte[] Stages) : ServerMessage;
+
+/// <summary>The table of a whole evening. The awards follow right behind it.</summary>
+public sealed record EveningMessage(int Matches, int Minutes, IReadOnlyList<EveningRow> Rows) : ServerMessage;
+
+public sealed record EveningAwardsMessage(IReadOnlyList<EveningAward> Awards, float Seconds) : ServerMessage;
 
 /// <summary>All smoke and fire disappears, and the decoration is complete again.</summary>
 public sealed record FieldClearedMessage : ServerMessage;
@@ -313,6 +319,16 @@ internal static class ModMessageFormat
             case WaterMessage water:
                 writer.Byte(44).Byte((byte)water.Phase).Float(water.Seconds);
                 break;
+            case EveningMessage evening:
+                writer.Byte(70).UShort((ushort)Math.Min(evening.Matches, ushort.MaxValue)).UShort((ushort)Math.Min(evening.Minutes, ushort.MaxValue));
+                WriteFitting(writer, evening.Rows, row => 1 + Encoding.UTF8.GetByteCount(row.Name) + 8,
+                    row => writer.Text(row.Name).UShort(row.Matches).UShort(row.Wins).UShort(row.Kills).UShort(row.Deaths));
+                break;
+            case EveningAwardsMessage awards:
+                writer.Byte(71).Float(awards.Seconds);
+                WriteFitting(writer, awards.Awards, award => 7 + Encoding.UTF8.GetByteCount(award.Name) + Encoding.UTF8.GetByteCount(award.Other),
+                    award => writer.Byte((byte)award.Kind).Text(award.Name).Text(award.Other).Int(award.Value));
+                break;
             case ChatMessage chat:
                 writer.Byte(17).Text(Short(chat.Text));
                 break;
@@ -460,12 +476,44 @@ internal static class ModMessageFormat
             case 43:
                 message = new KillClipPart(reader.UShort(), reader.UShort(), reader.UShort(), reader.Bytes(reader.UShort()));
                 break;
+            case 70:
+                (int matches, int minutes) = (reader.UShort(), reader.UShort());
+                var rows = new EveningRow[reader.Byte()];
+                for (int i = 0; i < rows.Length; i++)
+                {
+                    rows[i] = new EveningRow(TextRules.Clean(reader.Text(), MaxText), reader.UShort(), reader.UShort(), reader.UShort(), reader.UShort());
+                }
+
+                message = new EveningMessage(matches, minutes, rows);
+                break;
+            case 71:
+                float shown = reader.Float();
+                var awards = new EveningAward[reader.Byte()];
+                for (int i = 0; i < awards.Length; i++)
+                {
+                    awards[i] = new EveningAward((AwardKind)reader.Byte(), TextRules.Clean(reader.Text(), MaxText), TextRules.Clean(reader.Text(), MaxText), reader.Int());
+                }
+
+                message = new EveningAwardsMessage([.. awards.Where(award => Enum.IsDefined(award.Kind))], shown);
+                break;
             case 44:
                 message = new WaterMessage((WaterPhase)reader.Byte(), reader.Float());
                 break;
         }
 
         return reader.Failed ? null : message;
+    }
+
+    /// <summary>As many as one message can carry. Only names of many bytes for each letter can need more.</summary>
+    private static void WriteFitting<T>(PacketWriter writer, IReadOnlyList<T> entries, Func<T, int> sizeOf, Action<T> write)
+    {
+        int room = ReliableStream.MaxMessageSize - writer.Length - 1;
+        T[] fitting = [.. entries.TakeWhile(entry => (room -= sizeOf(entry)) >= 0)];
+        writer.Byte((byte)fitting.Length);
+        foreach (T entry in fitting)
+        {
+            write(entry);
+        }
     }
 
     public static PacketWriter Write(PacketWriter writer, Cosmetics cosmetics)

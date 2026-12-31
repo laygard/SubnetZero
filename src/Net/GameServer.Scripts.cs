@@ -70,8 +70,10 @@ public sealed partial class GameServer : IScriptWorld
         m_Phase = MatchPhase.Result;
         m_Winner = winner;
         BeginPhase("result", Settings.ResultSeconds);
+        CountMatch(winner);
         m_Scripts.Raise("MatchEnd", ("winner", winner));
         ShowLastKill();
+        TellEvening();
     }
 
     public void Restart()
@@ -83,6 +85,8 @@ public sealed partial class GameServer : IScriptWorld
             return;
         }
 
+        // Usually nothing is left, except when the host has ended the match early.
+        Evening.CloseMatch();
         ForgetKills();
         m_Phase = MatchPhase.Running;
         m_Winner = 0;

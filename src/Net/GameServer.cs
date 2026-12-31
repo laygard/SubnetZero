@@ -187,6 +187,7 @@ public sealed partial class GameServer : IDisposable
 
     public void Dispose()
     {
+        Evening.CloseMatch();
         m_Writer.Begin(PacketType.ServerClosing).Bool(ReloadRequested);
         // Repeated, because there is nobody left to resend it later.
         for (int i = 0; i < 3; i++)
@@ -416,7 +417,9 @@ public sealed partial class GameServer : IDisposable
             }
 
             float speedFactor = WeaponHandling.SpeedFactor(session.State, m_Weapons);
+            System.Numerics.Vector3 before = session.State.Position;
             PlayerMovement.Step(ref session.State, input, m_Map, Movement, m_TickSeconds, speedFactor);
+            NoteStep(session, before);
             if (session.State.OnGround && falling < -SafeFallSpeed && Settings.FallDamage > 0)
             {
                 Damage(session, null, (int)MathF.Ceiling((-falling - SafeFallSpeed) * DamagePerSpeed * Settings.FallDamage), byte.MaxValue, HitZone.Legs);
@@ -491,6 +494,7 @@ public sealed partial class GameServer : IDisposable
         }
 
         CountShot(shot.Weapon);
+        NoteShot(shooter, weapon);
         if (weapon.Projectile is not null)
         {
             Launch(shooter, shot, weapon);
@@ -586,6 +590,7 @@ public sealed partial class GameServer : IDisposable
         }
 
         CountHit(weapon, victim, attacker, Math.Min(points, victim.Health), zone);
+        NoteHit(weapon, victim, attacker);
         victim.Health -= points;
         bool killed = victim.Health <= 0;
         AddEvent(new GameEvent(m_NextEventId++, attacker?.PlayerId ?? 0, new Shot { Weapon = weapon }, victim.PlayerId, (ushort)points, zone, killed,
@@ -712,6 +717,8 @@ public sealed partial class GameServer : IDisposable
         {
             killer!.Kills = Increment(killer.Kills);
         }
+
+        NoteDeath(session, killer, weaponId, zone, enemy);
 
         if (m_Mode.Drops)
         {
@@ -1158,6 +1165,9 @@ public sealed partial class GameServer : IDisposable
         public BotGoal? DryGoal;
         public readonly List<Session> Seen = [];
         public ulong PlayerKey;
+
+        /// <summary>Under which this person is counted, see <see cref="Net.Evening"/>.</summary>
+        public string? EveningKey;
         public bool Returned;
         public int Armor;
         public bool Helmet;

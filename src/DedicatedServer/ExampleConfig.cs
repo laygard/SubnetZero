@@ -44,6 +44,7 @@ internal static class ExampleConfig
             (nameof(GameSettings.KillLimit), "The match ends with so many kills. 0 for no limit."),
             (nameof(GameSettings.TimeLimitSeconds), "0 for no limit."),
             (nameof(GameSettings.ResultSeconds), "How long the result is shown."),
+            (nameof(GameSettings.EveningSeconds), "How long the awards of the evening are shown."),
             (nameof(GameSettings.MaxHealth), ""),
             (nameof(GameSettings.RespawnSeconds), ""),
             (nameof(GameSettings.SpawnProtectionSeconds), ""),
