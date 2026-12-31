@@ -24,7 +24,7 @@
   "spreadStanding": 3.2,
   "spreadRunning": 3.8,
   "spreadInAir": 5,
-  "aim": {"eye": 0.3},
+  "aim": {"eye": 0.36, "rise": 0.035},
   "cycle": "pump",
   "reloadStyle": "shells",
   "recoilRecoveryPerSecond": 5,

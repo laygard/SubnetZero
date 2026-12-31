@@ -271,7 +271,7 @@ public sealed partial class GameSession
 
         if (m_ViewModel.Model is WeaponModel model)
         {
-            m_Loose.Eject(model, weapon.CaseKind, WorldView.ToGodot(clip.View.Velocity));
+            m_Loose.Eject(model, weapon.CaseKind, WorldView.ToGodot(clip.View.Velocity), m_ViewModel.Aimed);
         }
 
         m_World.ShowShot(muzzle, m_Client.TraceForDisplay(item.Shot, item.ShooterId, players, clip.DisguiseOf), weapon, item.Shot.Seed);

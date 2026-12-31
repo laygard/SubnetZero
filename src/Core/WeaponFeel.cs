@@ -100,6 +100,12 @@ public sealed record AimInfo
     /// <summary>Meters between the eye and this point.</summary>
     public float? Eye { get; init; }
 
+    /// <summary>
+    /// Meters the eye looks down on this point from above. The muzzle comes up a little, so the front sight still lies in the middle.
+    /// For weapons with only a bead at the front, whose receiver would otherwise hide it.
+    /// </summary>
+    public float Rise { get; init; }
+
     /// <summary>A glowing point in the middle of the optic.</summary>
     public bool Dot { get; init; }
 

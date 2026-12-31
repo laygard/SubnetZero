@@ -1143,7 +1143,7 @@ public sealed partial class GameSession : Node3D
 
         if (m_ViewModel.Model is WeaponModel model)
         {
-            m_Loose.Eject(model, weapon.CaseKind, OwnVelocity);
+            m_Loose.Eject(model, weapon.CaseKind, OwnVelocity, m_ViewModel.Aimed);
         }
 
         IReadOnlyList<TraceResult> ends = m_Client.TraceForDisplay(shot, m_Client.Session.PlayerId);

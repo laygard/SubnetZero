@@ -25,7 +25,7 @@
   "spreadStanding": 0.25,
   "spreadRunning": 3,
   "spreadInAir": 8,
-  "aim": {"eye": 0.3},
+  "aim": {"eye": 0.42},
   "recoilRecoveryPerSecond": 7.5,
   "recoil": [
     [0, 0],
