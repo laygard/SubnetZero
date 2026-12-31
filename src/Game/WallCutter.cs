@@ -496,6 +496,7 @@ public static class WallCutter
     internal static ArrayMesh Join(IEnumerable<Piece> pieces)
     {
         var mesh = new ArrayMesh();
+        List<Godot.Collections.Array> surfaces = [];
         foreach (Piece piece in pieces.Where(piece => piece.Triangles.Count > 0))
         {
             var arrays = new Godot.Collections.Array();
@@ -507,8 +508,10 @@ public static class WallCutter
             arrays[(int)Mesh.ArrayType.TexUV] = piece.Triangles.Select(corner => corner.Uv).ToArray();
             mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
             mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, piece.Material);
+            surfaces.Add(arrays);
         }
 
+        RayScene.Keep(mesh, surface => surfaces[surface]);
         return mesh;
     }
 }
