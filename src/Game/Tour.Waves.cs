@@ -65,6 +65,10 @@ internal sealed partial class Tour
         Step(0.1, () => m_WaitForPhase = "result");
         Step(0.5, () => { });
         Step(0.2, () => screenshot("end"));
+        // Skips the last kill if it still runs, then the table stands below both lines.
+        Step(0.2, () => m_Buttons = InputButtons.Jump);
+        Step(0.8, () => m_Buttons = InputButtons.None);
+        Step(0.2, () => screenshot("table"));
         // The reason of the result must be gone in the next match.
         Step(0.1, () => m_WaitForPhase = "break");
         Step(1, () => { });
