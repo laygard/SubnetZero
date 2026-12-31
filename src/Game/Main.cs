@@ -108,6 +108,7 @@ public sealed partial class Main : Node
             m_Settings.FixLoadouts();
             Loca.SetLanguage(m_Settings.Language);
             SkipsQuestions = !test.AnswersQuestions;
+            m_KeepsEvening = false;
             AddChild(test);
         }
 
