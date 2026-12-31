@@ -13,7 +13,7 @@ namespace SubnetZero.Game;
 /// Shows muzzle flashes, explosions and burning ground on a map, moment by moment, without a match. Start with:
 /// godot --fixed-fps 60 -- --fire folder --place map,x,y,z,yaw [--weapons id,id] [--blasts 8.5,5,0] [--burning 3.4] [--smokes 3.6 [--measure 1]] [--quality 0-3] [--size 960,540] [--parts glow=0]
 /// [--calm 3] [--weather 1|2] [--flash 3] [--moments 9,36] [--views "from x,y,z,to x,y,z,explosion x,y,z,radius,frames…;…"], a single number instead of an explosion: so many bullet holes
-/// [--map-views overview,street]: places from <see cref="Tour.MapViews"/>
+/// [--map-views overview,street]: places, or how many of them, from <see cref="Tour.MapViews"/>
 /// [--hits upscaling=0/glow=0,reflections=0]: bullets, once for each group of changed parts
 /// </summary>
 public sealed partial class FireStage(ModContent content, string folder) : Node
@@ -136,13 +136,13 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
 
         // The places that the tours of the maps show too, but without a match. So it also works where a picture takes long.
         string map = (Value("--place") ?? "base:arena").Split(',')[0].Split(':')[1];
-        foreach (string wanted in Value("--map-views")?.Split(',') ?? [])
+        string shown = Value("--map-views") ?? "";
+        foreach ((string name, Vector3 from, Vector3 to) in shown == "" ? [] : int.TryParse(shown, out int first) ? Tour.MapViews[map].Take(first) : Tour.MapViews[map].Where(view => shown.Split(',').Contains(view.Name)))
         {
-            (_, Vector3 from, Vector3 to) = Tour.MapViews[map].Single(view => view.Name == wanted);
             m_World.ClearField();
             m_Camera.LookAtFromPosition(from, to);
             await Frames(2);
-            await Draw($"{map}-{wanted}");
+            await Draw($"{map}-{name}");
         }
 
         foreach (float radius in Numbers(Value("--blasts")))

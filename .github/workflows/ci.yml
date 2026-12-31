@@ -131,29 +131,33 @@ jobs:
         with:
           name: example_streak
           path: examples/example_streak/bin/example_streak
+      - name: Install what draws without a graphics card
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri > /dev/null
       - name: Screenshots with software rendering
-        continue-on-error: true
         timeout-minutes: 12
         env:
           # Without a graphics card every look at a BC7 picture is calculated, one frame takes minutes. Without the extension Godot unpacks them first.
           MESA_EXTENSION_OVERRIDE: "-GL_ARB_texture_compression_bptc -GL_EXT_texture_compression_bptc"
         run: |
           set -uo pipefail
-          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri > /dev/null
           mkdir -p screenshots
+          jobs=()
+          failed=0
           for role in host join; do
             # Separate user folders: two instances must not write the same shader cache at the same time.
             XDG_DATA_HOME="$RUNNER_TEMP/$role" timeout 200 xvfb-run -a -s "-screen 0 960x540x24" godot --path src/Game --audio-driver Dummy \
               --rendering-method gl_compatibility --windowed --resolution 960x540 \
-              -- --autotest $role --screenshots "$PWD/screenshots" > shots-$role.log 2>&1 &
+              -- --autotest $role --screenshots "$PWD/screenshots" > shots-$role.log 2>&1 & jobs+=($!)
           done
-          wait
+          for job in "${jobs[@]}"; do wait "$job" || failed=1; done
           XDG_DATA_HOME="$RUNNER_TEMP/shots-mods" timeout 200 xvfb-run -a -s "-screen 0 960x540x24" godot --path src/Game --audio-driver Dummy \
             --rendering-method gl_compatibility --windowed --resolution 960x540 \
-            -- --autotest mods --code-mod "$PWD/examples/example_streak/bin/example_streak" --screenshots "$PWD/screenshots" > shots-mods.log 2>&1
+            -- --autotest mods --code-mod "$PWD/examples/example_streak/bin/example_streak" --screenshots "$PWD/screenshots" > shots-mods.log 2>&1 || failed=1
           grep -hE -A2 "AUTOTEST|screenshot|layout|ERROR" shots-*.log
+          exit $failed
       # A shader with a mistake is drawn in white and nothing else fails.
       - name: Every shader can be translated
+        if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
           ls shots-*.log
@@ -188,30 +192,28 @@ jobs:
 
   # The game as players see it, calculated without a graphics card. Several small jobs, so that nobody waits long.
   real-pictures:
-    name: Pictures (${{ matrix.folder }}, ${{ matrix.roles }})
+    name: Pictures (${{ matrix.folder }}, ${{ matrix.maps || matrix.roles }})
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { folder: forward, quality: medium, roles: "switch freibad", with: "--rendering-driver vulkan --rendering-method forward_plus" }
-          - { folder: forward, quality: medium, roles: "karawanserei fischerdorf", with: "--rendering-driver vulkan --rendering-method forward_plus" }
-          - { folder: forward, quality: medium, roles: "wadi pegelturm", with: "--rendering-driver vulkan --rendering-method forward_plus" }
-          - { folder: forward, quality: medium, roles: "borgo freight_yard", with: "--rendering-driver vulkan --rendering-method forward_plus" }
-          - { folder: forward, quality: medium, roles: "power_plant arena", with: "--rendering-driver vulkan --rendering-method forward_plus" }
-          - { folder: forward, quality: medium, roles: "prophunt hill", with: "--rendering-driver vulkan --rendering-method forward_plus" }
-          - { folder: forward, quality: medium, roles: "manage", with: "--rendering-driver vulkan --rendering-method forward_plus" }
-          - { folder: forward, quality: medium, roles: "flag effects", with: "--rendering-driver vulkan --rendering-method forward_plus" }
-          - { folder: high, quality: high, roles: "power_plant", with: "--rendering-driver vulkan --rendering-method forward_plus" }
-          - { folder: high, quality: high, roles: "fischerdorf", with: "--rendering-driver vulkan --rendering-method forward_plus" }
-          - { folder: high, quality: high, roles: "freibad", with: "--rendering-driver vulkan --rendering-method forward_plus" }
-          - { folder: high, quality: high, roles: "karawanserei", with: "--rendering-driver vulkan --rendering-method forward_plus" }
-          # The simple renderer for old computers
-          - { folder: ., quality: low, roles: "tour tactical", with: "--rendering-method gl_compatibility" }
-          - { folder: ., quality: low, roles: "gungame armory", with: "--rendering-method gl_compatibility" }
-          - { folder: ., quality: low, roles: "ttt prophunt", with: "--rendering-method gl_compatibility" }
-          - { folder: ., quality: low, roles: "fun freibad", with: "--rendering-method gl_compatibility" }
+          # The real renderer. One picture takes many seconds, so no match runs and every map shows two places. What moves is only in the simple pictures below.
+          - { folder: medium, maps: "switch freibad", quality: 1 }
+          - { folder: medium, maps: "karawanserei fischerdorf", quality: 1 }
+          - { folder: medium, maps: "wadi pegelturm", quality: 1 }
+          - { folder: medium, maps: "borgo freight_yard", quality: 1 }
+          - { folder: medium, maps: "power_plant arena", quality: 1 }
+          - { folder: high, maps: "power_plant", quality: 2 }
+          - { folder: high, maps: "fischerdorf", quality: 2 }
+          - { folder: high, maps: "freibad", quality: 2 }
+          - { folder: high, maps: "karawanserei", quality: 2 }
+          # The simple renderer for old computers, with whole matches
+          - { folder: low, roles: "tour tactical" }
+          - { folder: low, roles: "gungame armory" }
+          - { folder: low, roles: "ttt prophunt" }
+          - { folder: low, roles: "fun freibad" }
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
@@ -255,32 +257,53 @@ jobs:
         run: |
           dotnet build src/Game/SubnetZero.csproj
           godot --headless --path src/Game --import
-      - name: Take pictures
-        continue-on-error: true
+      - name: Install what draws without a graphics card
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri mesa-vulkan-drivers > /dev/null
+      # A picture that is missing makes the job red.
+      - name: Take pictures of maps
+        if: matrix.maps
+        run: |
+          set -uo pipefail
+          failed=0
+          for map in ${{ matrix.maps }}; do
+            mkdir -p "screenshots/${{ matrix.folder }}"
+            timeout 480 xvfb-run -a -s "-screen 0 960x540x24" godot --path src/Game --audio-driver Dummy --rendering-driver vulkan --rendering-method forward_plus --fixed-fps 60 \
+              -- --fire "$PWD/screenshots/${{ matrix.folder }}" --place "base:$map,0,1.7,0,0" --quality ${{ matrix.quality }} --map-views 2 > "shots-$map.log" 2>&1 \
+              || { echo "::error::$map ended with $?"; tail -n 20 "shots-$map.log"; failed=1; }
+            count=$(find "screenshots/${{ matrix.folder }}" -name "$map-*.jpg" -size +20k | wc -l)
+            echo "$map: $count of 2 pictures"
+            [ "$count" = 2 ] || { echo "::error::$map has $count of 2 pictures"; failed=1; }
+          done
+          exit $failed
+      - name: Take pictures of matches
+        if: matrix.roles
         env:
           # Without a graphics card every look at a BC7 picture is calculated, one frame takes minutes. Without the extension Godot unpacks them first.
           MESA_EXTENSION_OVERRIDE: "-GL_ARB_texture_compression_bptc -GL_EXT_texture_compression_bptc"
         run: |
           set -uo pipefail
-          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri mesa-vulkan-drivers > /dev/null
-          mkdir -p screenshots/${{ matrix.folder }}
+          failed=0
+          mkdir -p "screenshots/${{ matrix.folder }}"
           for role in ${{ matrix.roles }}; do
-            XDG_DATA_HOME="$RUNNER_TEMP/$role" timeout 420 xvfb-run -a -s "-screen 0 960x540x24" godot --path src/Game --audio-driver Dummy \
-              ${{ matrix.with }} --windowed --resolution 960x540 \
-              -- --autotest $role --quality ${{ matrix.quality }} --screenshots "$PWD/screenshots/${{ matrix.folder }}" > shots-$role.log 2>&1 || tail -n 5 shots-$role.log
+            XDG_DATA_HOME="$RUNNER_TEMP/$role" timeout 660 xvfb-run -a -s "-screen 0 960x540x24" godot --path src/Game --audio-driver Dummy --rendering-method gl_compatibility --windowed --resolution 960x540 \
+              -- --autotest "$role" --quality low --patience 120 --screenshots "$PWD/screenshots/${{ matrix.folder }}" > "shots-$role.log" 2>&1 \
+              || { echo "::error::$role ended with $?"; tail -n 20 "shots-$role.log"; failed=1; }
           done
-          grep -hE -A3 "Vulkan|AUTOTEST|screenshot|ERROR" shots-*.log
+          grep -hE -A3 "AUTOTEST|screenshot|ERROR" shots-*.log
+          exit $failed
       # A shader with a mistake is drawn in white and nothing else fails.
       - name: Every shader can be translated
+        if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
           ls shots-*.log
           ! grep -h -B 2 -A 3 "SHADER ERROR" shots-*.log
       - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
         with:
           name: screenshots-${{ strategy.job-index }}
           path: screenshots
-          if-no-files-found: warn
+          if-no-files-found: error
 
   # Keeps only the newest pictures in a separate branch, so they can be linked and viewed without a download.
   publish-screenshots:
