@@ -159,6 +159,12 @@ public sealed partial class GameSession : Node3D
     }
 
     /// <summary>Sounds of weapons, steps and hits that cannot be played, for automatic tests of the exported game.</summary>
+    /// <summary>See <see cref="WorldView.MissingForRays"/>.</summary>
+    public string? MissingForRays() => m_World.MissingForRays();
+
+    /// <summary>Whether light of rays is wanted and not there yet, for tests.</summary>
+    public bool WaitsForRays => m_World.WantsRays && !m_World.ShowsRays;
+
     /// <summary>Only for the pictures of the automatic tour.</summary>
     public void Pierce(Vector3 eye, Vector3 target, float behind) => m_World.Pierce(eye, target, behind);
 
