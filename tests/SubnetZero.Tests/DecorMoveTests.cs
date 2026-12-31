@@ -34,7 +34,7 @@ internal static class DecorMoveTests
                 Check.That(MathF.Abs(low) < 0.03f, $"{type.Id} ends {low:0.000} m above the ground after {path.Seconds:0.0} s");
                 Check.That(!path.IsLost && path.Farthest < 14, $"{type.Id} goes {path.Farthest:0.0} m far");
                 // Something that lies flat: its middle is not higher than on the side it could stand on.
-                Check.That(path.End.Center.Y < (MathF.Max(shape.Size.X, MathF.Max(shape.Size.Y, shape.Size.Z)) / 2) + 0.03f, $"{type.Id} stands on a corner");
+                Check.That(path.End.Center.Y < (MathF.Max(shape.Size.X, MathF.Max(shape.Size.Y, shape.Size.Z)) / 2) + 0.03f, $"{type.Id} stands on a corner: {path.End} after {path.Seconds} s, {path.VelocityAt(path.Seconds - 0.05f)} {path.SpinAt(path.Seconds - 0.05f)}");
                 if (path.Seconds > 5.5f)
                 {
                     slow.Add(type.Id);
@@ -59,7 +59,7 @@ internal static class DecorMoveTests
     {
         var field = new DecorField(map, TestMatch.BaseContent.Decor);
         var random = new Random(7);
-        int inside = 0, lost = 0, count = 0;
+        int inside = 0, lost = 0, count = 0, deep = 0;
         double time = 0;
         for (int i = 0; i < field.Count; i++)
         {
@@ -79,6 +79,13 @@ internal static class DecorMoveTests
             time += Stopwatch.GetElapsedTime(started).TotalMilliseconds;
             lost += path.IsLost ? 1 : 0;
             Vector3 end = push.End;
+            (float sunk, Aabb ground) = SunkIn(map, field[i].Type.TumbleShape, end, push.EndTurn);
+            if (sunk > 0.04f && !path.IsAfloat)
+            {
+                deep++;
+                Console.WriteLine($"        {field[i].Type.Id} from {field[i].Home} is {sunk:0.00} m deep at {end} in {ground.Min} {ground.Max} after {path.Seconds:0.0} s, pushed by {push.Velocity}");
+            }
+
             if (map.Boxes.FirstOrDefault(box => box.Bounds.Overlaps(new Aabb(end - new Vector3(0.01f), end + new Vector3(0.01f)))) is MapBox wall)
             {
                 inside++;
@@ -86,8 +93,77 @@ internal static class DecorMoveTests
             }
         }
 
-        Console.WriteLine($"        {map.Id}: {count} things thrown, {lost} lost, {inside} with their middle in a wall, {time / count:0.00} ms for each");
-        Check.That(count > 100 && lost == 0 && inside == 0, $"{map.Id}: {lost} lost and {inside} inside of a wall");
+        Console.WriteLine($"        {map.Id}: {count} things thrown, {lost} lost, {inside} with their middle in a wall, {deep} with a corner in one, {time / count:0.00} ms for each");
+        Check.That(count > 100 && lost == 0 && inside == 0 && deep < 4, $"{map.Id}: {lost} lost, {inside} inside of a wall and {deep} with a corner in one");
+    }
+
+    /// <summary>How far the lowest corner is in the map, and where. Only what looks out at the top counts, as something that lies in the ground does.</summary>
+    private static (float Depth, Aabb Where) SunkIn(GameMap map, TumbleShape shape, Vector3 center, Quaternion turn)
+    {
+        (float Depth, Aabb Where) worst = default;
+        for (int x = -1; x <= 1; x++)
+        {
+            for (int y = -1; y <= 1; y++)
+            {
+                for (int z = -1; z <= 1; z++)
+                {
+                    // Something round has no corners on its two rims.
+                    Vector3 local = new Vector3(x, y, z);
+                    float across = shape.Round < 0 ? 1 : new Vector2(local[(shape.Round + 1) % 3], local[(shape.Round + 2) % 3]).Length();
+                    float along = shape.Round < 0 ? 0 : local[shape.Round];
+                    local /= MathF.Max(1, across);
+                    if (shape.Round >= 0)
+                    {
+                        local[shape.Round] = along;
+                    }
+
+                    Vector3 place = center + Vector3.Transform(local * shape.Size / 2, turn);
+                    foreach (MapBox box in map.Boxes)
+                    {
+                        Vector3 low = place - box.Bounds.Min, high = box.Bounds.Max - place;
+                        float depth = MathF.Min(MathF.Min(MathF.Min(low.X, low.Y), low.Z), MathF.Min(MathF.Min(high.X, high.Y), high.Z));
+                        if (depth > worst.Depth)
+                        {
+                            worst = (depth, box.Bounds);
+                        }
+                    }
+                }
+            }
+        }
+
+        return worst;
+    }
+
+    [Test]
+    public static void OnAStaircaseNothingLiesInTheSteps()
+    {
+        // Every step reaches down to the ground, as in the maps.
+        TumbleObstacle[] stairs = [.. m_Floor, .. Enumerable.Range(0, 12).Select(i => TumbleObstacle.Of(new Aabb(new Vector3(i * 0.3f, -0.1f, -1), new Vector3(6, 0.2f + (i * 0.2f), 1))))];
+        var random = new Random(3);
+        float deepest = 0;
+        foreach (string id in new[] { "base:candelabrum", "base:lounger", "base:chair", "base:crate_small", "base:locker", "base:hand_truck" })
+        {
+            TumbleShape shape = Type(id).TumbleShape;
+            for (int i = 0; i < 20; i++)
+            {
+                Quaternion turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, random.NextSingle() * 6);
+                TumblePath path = Tumble.Run(shape, new Vector3(2.5f, 3.5f, 0), turn, new Vector3(random.NextSingle() - 0.5f, 0, random.NextSingle() - 0.5f), new Vector3(random.NextSingle() - 0.5f, 0, random.NextSingle() - 0.5f) * 6, stairs);
+                Quaternion back = Quaternion.Conjugate(path.End.Turn);
+                for (int stair = 0; stair < 12; stair++)
+                {
+                    for (float z = -1; z <= 1; z += 0.02f)
+                    {
+                        // The edge of a step, seen from the thing
+                        Vector3 inside = (shape.Size / 2) - Vector3.Abs(Vector3.Transform(new Vector3(stair * 0.3f, 0.2f + (stair * 0.2f), z) - path.End.Center, back));
+                        float depth = MathF.Min(inside.X, MathF.Min(inside.Y, inside.Z));
+                        deepest = MathF.Max(deepest, depth);
+                    }
+                }
+            }
+        }
+
+        Console.WriteLine($"        the deepest edge of a step is {deepest:0.000} m in a thing");
+        Check.That(deepest < 0.04f, $"an edge of a step is {deepest:0.00} m in a thing");
     }
 
     [Test]
@@ -157,6 +233,42 @@ internal static class DecorMoveTests
         foreach (DecorField field in new[] { match.Server.DecorPieces, first.Client.Decor, late.Client.Decor })
         {
             Check.That(Enumerable.Range(0, 30).All(i => !field[i].WasPushed && !field[i].Gone && field[i].Damage == 0 && field[i].Hits.Count == 0 && Vector3.Distance(field[i].Position, field[i].Home) < 0.001f), "a new round begins with everything whole and at its place");
+        }
+    }
+
+    [Test]
+    public static void TheNextRoundBeginsWithEverythingAtItsPlace()
+    {
+        string[] types = ["base:barrel", "base:chair", "base:mug", "base:crate_small", "base:locker"];
+        using TestMatch match = Start(
+            Enumerable.Range(0, 20).Select(i => Thing(types[i % 5], -10 + i, 0, 8, i * 31)),
+            new GameSettings { ModeId = "base:tactical", Rules = new Dictionary<string, double> { ["prepare_time"] = 1, ["end_time"] = 1 } });
+        TestPlayer[] players = [match.Join("A", waits: true), match.Join("B", waits: true)];
+        var world = (IScriptWorld)match.Server;
+        DecorField[] fields = [match.Server.DecorPieces, players[0].Client.Decor, players[1].Client.Decor];
+        match.RunUntil(() => world.Phase == "live", 20, "a round");
+        for (int i = -8; i <= 8; i += 4)
+        {
+            world.Explode(new Vector3(i, 0.3f, 7), 5, 60, null);
+        }
+
+        match.Run(0.4);
+        players[0].Client.FloatDecor();
+        players[1].Client.FloatDecor();
+        Check.That(fields.All(field => Enumerable.Range(0, 20).Count(i => field[i].WasPushed || field[i].Gone) > 10), "the round has left its traces everywhere");
+        // Some of it is still in the air when the round ends.
+        world.Players[0].Hurt(1000, null);
+        match.RunUntil(() => world.Decor.All(piece => !piece.Broken) && Enumerable.Range(0, 20).All(i => !match.Server.DecorPieces[i].WasPushed), 20, "the next round");
+        match.Run(1.5);
+        players[0].Client.FloatDecor();
+        players[1].Client.FloatDecor();
+        foreach (DecorField field in fields)
+        {
+            for (int i = 0; i < 20; i++)
+            {
+                DecorPiece piece = field[i];
+                Check.That(!piece.Gone && !piece.WasPushed && piece.Hits.Count == 0 && piece.Damage == 0 && Vector3.Distance(piece.Position, piece.Home) < 0.001f, $"{piece.Type.Id} is whole and at its place");
+            }
         }
     }
 

@@ -8,7 +8,8 @@ namespace SubnetZero.Core;
 /// <param name="Size">Wide, high and deep in meters.</param>
 /// <param name="Round">The axis it is round about: 0, 1 or 2, or -1 for a box.</param>
 /// <param name="Bounce">Share of the speed that is left after it has hit the ground.</param>
-public readonly record struct TumbleShape(Vector3 Size, int Round, float Kilos, float Bounce)
+/// <param name="Tips">For something that is no box: the points that stick out the most, seen from where it turns about.</param>
+public readonly record struct TumbleShape(Vector3 Size, int Round, float Kilos, float Bounce, Vector3[]? Tips = null)
 {
     /// <summary>What turns it about the axes of its model, one divided by the moment of inertia.</summary>
     public Vector3 EaseOfTurning
@@ -33,6 +34,17 @@ public readonly record struct TumbleShape(Vector3 Size, int Round, float Kilos, 
     public float ReachOf(Quaternion turn, Vector3 way)
     {
         Vector3 local = Vector3.Transform(way, Quaternion.Conjugate(turn)), half = Size / 2;
+        if (Tips is not null)
+        {
+            float most = 0;
+            foreach (Vector3 tip in Tips)
+            {
+                most = MathF.Max(most, Vector3.Dot(tip, local));
+            }
+
+            return most;
+        }
+
         if (Round < 0)
         {
             return Vector3.Dot(Vector3.Abs(local), half);
@@ -129,14 +141,22 @@ public static class Tumble
 
     /// <summary>So long something drifts on the water before the water alone moves it.</summary>
     private const float AfloatSeconds = 0.7f;
-    private const int MostContacts = 24;
+    private const int MostContacts = 32;
     private const float SearchStep = 0.4f;
+
+    /// <summary>From this half length on, an edge also touches with its middle.</summary>
+    private const float EdgeMeters = 0.15f;
+
+    /// <summary>What only balances gets a small push. Its middle has to be this far inside of what it stands on, and more if it is high.</summary>
+    private const float SafeMeters = 0.002f, SafeShare = 0.06f;
+    private const float NudgeSpin = 1.1f;
+    private const int MostNudges = 5;
 
     private struct Contact
     {
         public Vector3 Arm, Normal, Side;
         public float Depth, Bounce, Pressed, Dragged;
-        public int Piece;
+        public int Piece, Point;
     }
 
     /// <param name="water">Height of the surface at a place, or negative infinity.</param>
@@ -152,14 +172,19 @@ public static class Tumble
             lowest = MathF.Min(lowest, obstacle.Center.Y - obstacle.Half.Length());
         }
 
+        foreach (Vector3 tip in shape.Tips ?? [])
+        {
+            radius = MathF.Max(radius, tip.Length());
+        }
+
         lowest = MathF.Min(lowest, center.Y) - LostMeters;
         Vector3[] outline = OutlineOf(shape);
-        Span<Vector3> points = stackalloc Vector3[outline.Length + 12];
+        Span<Vector3> points = stackalloc Vector3[outline.Length + 18];
         Span<Contact> contacts = stackalloc Contact[MostContacts];
         // Only what is close, looked up again whenever it has moved a bit.
         List<TumbleObstacle> near = new(16);
         var searched = new Vector3(float.PositiveInfinity);
-        int still = 0;
+        int still = 0, nudges = 0;
         float lastImpact = -1, wet = 0;
         for (int step = 1; step <= MostSteps; step++)
         {
@@ -240,9 +265,22 @@ public static class Tumble
                     normal = straight ? normal : Vector3.Transform(normal, obstacle.Turn);
                     float towards = Vector3.Dot(speed, normal);
                     Vector3 along = speed - (normal * towards);
-                    contacts[count++] = new Contact
+                    // The steps of a staircase are boxes inside of each other. Only the one it is deepest in counts.
+                    int number = 0;
+                    while (number < count && (contacts[number].Point != i || Vector3.Dot(contacts[number].Normal, normal) < 0.99f))
                     {
-                        Arm = points[i], Normal = normal, Depth = depth[axis], Piece = obstacle.Piece,
+                        number++;
+                    }
+
+                    if (number < count && contacts[number].Depth >= depth[axis])
+                    {
+                        continue;
+                    }
+
+                    count = Math.Max(count, number + 1);
+                    contacts[number] = new Contact
+                    {
+                        Arm = points[i], Normal = normal, Depth = depth[axis], Piece = obstacle.Piece, Point = i,
                         Side = along.LengthSquared() > 1e-8f ? Vector3.Normalize(along) : Vector3.Zero,
                         Bounce = towards < -LeastBounce ? -towards * shape.Bounce : 0,
                     };
@@ -251,6 +289,14 @@ public static class Tumble
                         lastImpact = seconds;
                         path.Hits.Add(new TumbleImpact(seconds, -towards, center + points[i]));
                     }
+                }
+            }
+
+            for (int i = 0; i < near.Count && shape.Tips is null; i++)
+            {
+                if (near[i].Piece < 0 && near[i].Turn.IsIdentity)
+                {
+                    count = TouchEdges(shape, turn, near[i], center, velocity, spin, contacts, count);
                 }
             }
 
@@ -273,12 +319,18 @@ public static class Tumble
                 }
             }
 
-            // Out of the ground, only as far as the deepest corner.
+            // Out of the ground, only as far as the deepest corner. If it is squeezed, the map comes before other things and the ground before all.
             Vector3 lift = Vector3.Zero;
-            for (int i = 0; i < count; i++)
+            for (int rank = 0; rank < 3; rank++)
             {
-                float missing = contacts[i].Depth - Slack - Vector3.Dot(lift, contacts[i].Normal);
-                lift += missing > 0 ? contacts[i].Normal * missing : Vector3.Zero;
+                for (int i = 0; i < count; i++)
+                {
+                    if ((contacts[i].Piece >= 0 ? 0 : contacts[i].Normal.Y < 0.7f ? 1 : 2) == rank)
+                    {
+                        float missing = contacts[i].Depth - Slack - Vector3.Dot(lift, contacts[i].Normal);
+                        lift += missing > 0 ? contacts[i].Normal * missing : Vector3.Zero;
+                    }
+                }
             }
 
             Vector3 next = center + (velocity * Step) + (lift * 0.4f);
@@ -301,6 +353,14 @@ public static class Tumble
             }
 
             still = count > 0 && velocity.LengthSquared() < StillSpeed * StillSpeed && spin.LengthSquared() < StillSpin * StillSpin ? still + 1 : 0;
+            if (still >= StillSteps && nudges < MostNudges && WayItTips(shape, turn, contacts[..count]) is Vector3 tips)
+            {
+                // It only balances. Nothing stays like that.
+                Vector3 turns = Vector3.Cross(Vector3.UnitY, tips) * (NudgeSpin / MathF.Sqrt(radius));
+                (spin, velocity) = (spin + turns, velocity + (tips * (turns.Length() * shape.ReachOf(turn, -Vector3.UnitY))));
+                (still, nudges) = (0, nudges + 1);
+            }
+
             if (still >= StillSteps || step == MostSteps)
             {
                 float strongest = 0;
@@ -331,6 +391,143 @@ public static class Tumble
         }
 
         Vector3 Ease(Vector3 twist) => Vector3.Transform(Vector3.Transform(twist, Quaternion.Conjugate(turn)) * ease, turn);
+    }
+
+    /// <summary>
+    /// The edges of a wall, a step or a table that press into a side of the thing, where none of its own corners are. Only the upper edges and
+    /// those that stand upright.
+    /// </summary>
+    private static int TouchEdges(in TumbleShape shape, Quaternion turn, in TumbleObstacle obstacle, Vector3 center, Vector3 velocity, Vector3 spin, Span<Contact> contacts, int count)
+    {
+        Quaternion back = Quaternion.Conjugate(turn);
+        Vector3 half = shape.Size / 2, reach = new(shape.ReachOf(turn, Vector3.UnitX), shape.ReachOf(turn, Vector3.UnitY), shape.ReachOf(turn, Vector3.UnitZ));
+        Vector3 high = obstacle.Center + obstacle.Half - center, low = obstacle.Center - obstacle.Half - center;
+        for (int edge = 0; edge < 8 && count < contacts.Length; edge++)
+        {
+            Vector3 head = high, tail;
+            if (edge < 4)
+            {
+                (head.X, head.Z) = ((edge & 1) == 0 ? low.X : high.X, (edge & 2) == 0 ? low.Z : high.Z);
+                tail = head with { Y = low.Y };
+            }
+            else
+            {
+                int along = edge < 6 ? 0 : 2;
+                head[2 - along] = (edge & 1) == 0 ? low[2 - along] : high[2 - along];
+                tail = head;
+                tail[along] = low[along];
+            }
+
+            // Most of them are not even near.
+            Vector3 least = Vector3.Min(head, tail), most = Vector3.Max(head, tail);
+            if (least.X > reach.X || least.Y > reach.Y || least.Z > reach.Z || most.X < -reach.X || most.Y < -reach.Y || most.Z < -reach.Z)
+            {
+                continue;
+            }
+
+            // The part of it that is inside of the box
+            Vector3 start = Vector3.Transform(head, back), way = Vector3.Transform(tail, back) - start;
+            float enters = 0, leaves = 1;
+            for (int axis = 0; axis < 3; axis++)
+            {
+                if (MathF.Abs(way[axis]) < 1e-6f)
+                {
+                    leaves = MathF.Abs(start[axis]) < half[axis] ? leaves : -1;
+                    continue;
+                }
+
+                float one = (-half[axis] - start[axis]) / way[axis], two = (half[axis] - start[axis]) / way[axis];
+                (enters, leaves) = (MathF.Max(enters, MathF.Min(one, two)), MathF.Min(leaves, MathF.Max(one, two)));
+            }
+
+            if (leaves <= enters)
+            {
+                continue;
+            }
+
+            Vector3 place = start + (way * ((enters + leaves) / 2)), normal = Vector3.Zero;
+            float depth;
+            if (shape.Round >= 0)
+            {
+                Vector3 aside = place;
+                aside[shape.Round] = 0;
+                float wide = aside.Length(), end = half[shape.Round] - MathF.Abs(place[shape.Round]);
+                depth = half[(shape.Round + 1) % 3] - wide;
+                normal = wide > 1e-4f ? -aside / wide : Vector3.Zero;
+                if (end < depth)
+                {
+                    (depth, normal) = (end, Vector3.Zero);
+                    normal[shape.Round] = -MathF.Sign(place[shape.Round]);
+                }
+            }
+            else
+            {
+                Vector3 inside = half - Vector3.Abs(place);
+                int axis = inside.X < inside.Y && inside.X < inside.Z ? 0 : inside.Y < inside.Z ? 1 : 2;
+                depth = inside[axis];
+                normal[axis] = -MathF.Sign(place[axis]);
+            }
+
+            if (depth <= 0 || normal == Vector3.Zero)
+            {
+                continue;
+            }
+
+            (place, normal) = (Vector3.Transform(place, turn), Vector3.Transform(normal, turn));
+            Vector3 speed = velocity + Vector3.Cross(spin, place);
+            float towards = Vector3.Dot(speed, normal);
+            Vector3 slides = speed - (normal * towards);
+            contacts[count++] = new Contact
+            {
+                Arm = place, Normal = normal, Depth = depth, Piece = -1, Point = -1,
+                Side = slides.LengthSquared() > 1e-8f ? Vector3.Normalize(slides) : Vector3.Zero,
+                Bounce = towards < -LeastBounce ? -towards * shape.Bounce : 0,
+            };
+        }
+
+        return count;
+    }
+
+    /// <summary>The direction in which its middle is not above what it stands on, or null if it stands or leans safely.</summary>
+    private static Vector3? WayItTips(in TumbleShape shape, Quaternion turn, ReadOnlySpan<Contact> contacts)
+    {
+        if (shape.Round >= 0)
+        {
+            Vector3 axis = Vector3.Zero;
+            axis[shape.Round] = 1;
+            if (MathF.Abs(Vector3.Transform(axis, turn).Y) < 0.3f)
+            {
+                return null;
+            }
+        }
+
+        foreach (Contact contact in contacts)
+        {
+            if (contact.Normal.Y < 0.7f)
+            {
+                return null;
+            }
+        }
+
+        const int ways = 12;
+        (float Least, Vector3 Way) worst = (float.MaxValue, default);
+        for (int i = 0; i < ways; i++)
+        {
+            (float sine, float cosine) = MathF.SinCos(i * MathF.Tau / ways);
+            var way = new Vector3(cosine, 0, sine);
+            float most = float.MinValue;
+            foreach (Contact contact in contacts)
+            {
+                most = MathF.Max(most, Vector3.Dot(contact.Arm, way));
+            }
+
+            if (most < worst.Least)
+            {
+                worst = (most, way);
+            }
+        }
+
+        return worst.Least < SafeMeters + (SafeShare * shape.ReachOf(turn, -Vector3.UnitY)) ? worst.Way : null;
     }
 
     /// <summary>However hard it is squeezed, the middle of a thing never enters a part of the map.</summary>
@@ -365,6 +562,11 @@ public static class Tumble
     /// <summary>Points of a box that can touch something: the corners and, if it is large, some between them.</summary>
     private static Vector3[] OutlineOf(in TumbleShape shape)
     {
+        if (shape.Tips is not null)
+        {
+            return shape.Tips;
+        }
+
         if (shape.Round >= 0)
         {
             return [];
@@ -378,7 +580,7 @@ public static class Tumble
             {
                 for (int z = -1; z <= 1; z++)
                 {
-                    if ((x != 0 || half.X > 0.3f) && (y != 0 || half.Y > 0.3f) && (z != 0 || half.Z > 0.3f) && (x != 0 || y != 0 || z != 0))
+                    if ((x != 0 || half.X > EdgeMeters) && (y != 0 || half.Y > EdgeMeters) && (z != 0 || half.Z > EdgeMeters) && (x != 0 || y != 0 || z != 0))
                     {
                         points.Add(new Vector3(x, y, z) * half);
                     }
@@ -427,6 +629,11 @@ public static class Tumble
             points[count++] = (axis * half) - rim;
             points[count++] = (axis * -half) + rim;
             points[count++] = (axis * -half) - rim;
+            if (half > EdgeMeters)
+            {
+                points[count++] = rim;
+                points[count++] = -rim;
+            }
         }
 
         return count;

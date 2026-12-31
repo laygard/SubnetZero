@@ -18,6 +18,7 @@ public static class DamagedSurface
 
         const int WOOD = 0;
         const int METAL = 1;
+        const int GLASS = 2;
         const int PLASTIC = 3;
         const int CERAMIC = 4;
         const int CARDBOARD = 5;
@@ -88,7 +89,9 @@ public static class DamagedSurface
             float size = min(size_of_all(), 0.6);
             float amount = smoothstep(0.35, 1.0, damage) * size * (kind == METAL ? 0.17 : 0.22);
             vec3 wide = p / size * 1.7 + seed;
-            vec3 way = -out_side * amount * (0.25 + 0.75 * noise(wide + 7.1));
+            // The inside of a can has to give way as far as its outside, or it would come through.
+            vec3 inward = -out_side / max(length(out_side), 0.4);
+            vec3 way = inward * amount * (0.25 + 0.75 * noise(wide + 7.1));
             way += (vec3(noise(wide + 3.7), noise(wide + 11.9), noise(wide + 23.3)) - 0.5) * amount * 0.9;
             for (int i = 0; i < hit_count; i++) {
                 if (hit_way[i].w > 1.5) {
@@ -106,6 +109,13 @@ public static class DamagedSurface
             place = VERTEX;
             facing = NORMAL;
             VERTEX += crumple(VERTEX);
+            if (kind == METAL && damage > 0.35) {
+                // The inner side of a can keeps away from the outer one, or it would come through where the triangles are large.
+                vec3 round_about = (place - middle) / max(half_size, vec3(0.02));
+                round_about.y = 0.0;
+                float inner = smoothstep(0.1, 0.5, -dot(NORMAL, normalize(round_about + vec3(0.0001))));
+                VERTEX -= round_about * inner * smoothstep(0.35, 1.0, damage) * min(size_of_all(), 0.6) * 0.09;
+            }
         }
 
         void fragment() {
@@ -178,7 +188,8 @@ public static class DamagedSurface
                     if (ragged < radius * straight) {
                         discard;
                     }
-                    bare = max(bare, (1.0 - smoothstep(radius * 1.9, radius * 2.4 * reach, ragged + (fine - 0.5) * 0.008)) * straight);
+                    bare = max(bare, (1.0 - smoothstep(radius * 1.35, radius * 1.8 * reach, ragged + (fine - 0.5) * 0.005)) * straight);
+                    dark = max(dark, (1.0 - smoothstep(radius, radius * 1.25, ragged)) * straight * 0.8);
                     float dent = radius * 6.0 * small;
                     slope += outward * (leaves ? -1.0 : 1.0) * exp(-distance * distance / (dent * dent)) * distance / dent * 1.5 * straight;
                 } else if (kind == WOOD) {
@@ -204,6 +215,24 @@ public static class DamagedSurface
                     float ray = abs(fract(bent / 6.2832 * rays) - 0.5) / rays * 6.2832 * distance;
                     float far = hole + (0.03 + 0.1 * hash(vec3(number, float(i), seed))) * (0.5 + strength) * small * 1.4;
                     dark = max(dark, (1.0 - smoothstep(0.0006, 0.0018, ray)) * (1.0 - smoothstep(far * 0.7, far, distance)) * straight * 0.85);
+                } else if (kind == GLASS) {
+                    float hole = radius * 0.5;
+                    if (distance * (1.0 + 0.5 * noise(outward * 6.0 + float(i) + seed)) < hole * straight) {
+                        discard;
+                    }
+                    bare = max(bare, (1.0 - smoothstep(hole * 1.1, hole * 1.7, distance + (fine - 0.5) * 0.004)) * straight * 0.7);
+                    // Only what is smooth is glass. The case around a screen just has a hole.
+                    float smooth_here = 1.0 - smoothstep(0.3, 0.5, rough_here);
+                    vec3 one = normalize(cross(way, vec3(0.31, 0.9, 0.3)));
+                    float bent = atan(dot(aside, one), dot(aside, cross(way, one))) + (noise(place * 30.0 + seed) - 0.5) * 0.35;
+                    float number = floor(bent / 6.2832 * 11.0);
+                    float ray = abs(fract(bent / 6.2832 * 11.0) - 0.5) / 11.0 * 6.2832 * distance;
+                    float far = (0.06 + 0.22 * hash(vec3(number, float(i), seed))) * small;
+                    float line = (1.0 - smoothstep(0.0003, 0.0012, ray)) * (1.0 - smoothstep(far * 0.6, far, distance));
+                    // Two rings around it, broken between the rays
+                    float ring = abs(distance - (0.022 + 0.012 * hash(vec3(number, seed, 1.0))) * small) + step(0.6, hash(vec3(number, seed, 5.0)));
+                    line = max(line, 1.0 - smoothstep(0.0003, 0.0012, ring));
+                    bare = max(bare, line * straight * smooth_here * 0.8);
                 } else if (kind == CARDBOARD) {
                     if (ragged + (fine - 0.5) * 0.006 < radius * straight) {
                         discard;
@@ -312,7 +341,13 @@ public static class DamagedSurface
 
             bare *= kind == PLANT ? 0.5 : 1.0;
             vec3 under = raw * (0.8 + 0.35 * fine);
-            float under_rough = kind == METAL ? 0.38 : 0.85;
+            if (kind == METAL) {
+                // Zinc and copper have no paint that could come off.
+                under = mix(under, paint * (0.85 + 0.4 * fine), smoothstep(0.4, 0.8, metal_here));
+            } else if (kind == GLASS) {
+                under = mix(paint, under, 0.55);
+            }
+            float under_rough = kind == METAL ? 0.38 : kind == GLASS ? 0.5 : 0.85;
             float under_metal = kind == METAL ? 0.9 : 0.0;
             if (raw_inside && !FRONT_FACING) {
                 bare = 1.0;
@@ -320,6 +355,10 @@ public static class DamagedSurface
             color.rgb = mix(color.rgb, under, clamp(bare, 0.0, 1.0));
             rough_here = mix(rough_here, under_rough, bare);
             metal_here = mix(metal_here, under_metal, bare);
+            if (!raw_inside && !FRONT_FACING && kind == METAL) {
+                // Through a hole one looks into the dark.
+                dark = max(dark, 0.65);
+            }
             color.rgb *= 1.0 - 0.88 * dark;
             soot = clamp(soot * 0.94, 0.0, 0.94);
             color.rgb = mix(color.rgb, vec3(0.016, 0.014, 0.013) + paint * 0.03, soot);

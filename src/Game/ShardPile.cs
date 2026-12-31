@@ -23,10 +23,10 @@ public sealed partial class ShardPile : Node3D
     /// <summary>Shards of a cup are not seen from farther away than this many times their size.</summary>
     private const float SeenSizes = 260;
     private const float SearchMeters = 5;
+    private const float LiftMeters = 0.004f;
 
     /// <param name="Lying">How far it has to sink until nobody sees it.</param>
-    /// <param name="Gap">So much lower lies its real shape than the box that was calculated.</param>
-    private sealed record Flying(MeshInstance3D Node, TumblePath Path, float Lying, float Gap)
+    private sealed record Flying(MeshInstance3D Node, TumblePath Path, float Lying)
     {
         public float Age { get; set; }
         public bool Rests { get; set; }
@@ -34,7 +34,7 @@ public sealed partial class ShardPile : Node3D
         public Vector3 End { get; set; }
     }
 
-    private sealed record Batch(DecorInfo Type, List<(ShardCutter.Shard Shard, TumblePath Path, float Gap)> Parts)
+    private sealed record Batch(DecorInfo Type, List<(ShardCutter.Shard Shard, TumblePath Path)> Parts)
     {
         public int Shown { get; set; }
         public float Age { get; set; }
@@ -76,7 +76,7 @@ public sealed partial class ShardPile : Node3D
             var reach = new System.Numerics.Vector3(SearchMeters, 0, SearchMeters);
             var around = new SubnetZero.Core.Aabb(center - reach - new System.Numerics.Vector3(0, 200, 0), center + reach + new System.Numerics.Vector3(0, 3, 0));
             List<TumbleObstacle> solid = [.. map.Boxes.Where(box => box.Bounds.Overlaps(around)).Select(box => TumbleObstacle.Of(box.Bounds))];
-            List<(ShardCutter.Shard, TumblePath, float)> parts = [];
+            List<(ShardCutter.Shard, TumblePath)> parts = [];
             float kilos = MathF.Max(type.TumbleShape.Kilos, 0.1f);
             foreach (ShardCutter.Shard shard in shards)
             {
@@ -86,11 +86,8 @@ public sealed partial class ShardPile : Node3D
                 float speed = 0.5f + (1.3f * Next()) + (strength * (1.5f + (2.5f * Next())));
                 System.Numerics.Vector3 flies = velocity + (away * speed) + (way * ((0.4f + (3.2f * strength)) * (0.5f + Next()))) + new System.Numerics.Vector3(0, 0.3f + (strength * 1.6f * Next()), 0);
                 System.Numerics.Vector3 spin = new System.Numerics.Vector3(Next() - 0.5f, Next() - 0.5f, Next() - 0.5f) * (7 + (18 * strength));
-                var shape = new TumbleShape(System.Numerics.Vector3.Max(WorldView.ToCore(shard.Size), new System.Numerics.Vector3(0.03f)), -1, MathF.Max(0.02f, kilos * shard.Share), type.TumbleShape.Bounce);
-                TumblePath path = Tumble.Run(shape, place, turn, flies, spin, solid);
-                Quaternion lies = ToGodot(path.End.Turn);
-                float gap = shape.ReachOf(path.End.Turn, System.Numerics.Vector3.UnitY) + shard.Tips.Min(tip => (lies * tip).Y);
-                parts.Add((shard, path, Mathf.Max(0, gap)));
+                var shape = new TumbleShape(System.Numerics.Vector3.Max(WorldView.ToCore(shard.Size), new System.Numerics.Vector3(0.03f)), -1, MathF.Max(0.02f, kilos * shard.Share), type.TumbleShape.Bounce, [.. shard.Tips.Select(tip => WorldView.ToCore(tip))]);
+                parts.Add((shard, Tumble.Run(shape, place, turn, flies, spin, solid)));
             }
 
             return new Batch(type, parts);
@@ -134,8 +131,8 @@ public sealed partial class ShardPile : Node3D
             batch.Age += (float)delta;
             for (; batch.Shown < batch.Parts.Count && left > 0; left--, batch.Shown++)
             {
-                (ShardCutter.Shard shard, TumblePath path, float gap) = batch.Parts[batch.Shown];
-                Add(batch.Type, shard, path, gap, batch.Age);
+                (ShardCutter.Shard shard, TumblePath path) = batch.Parts[batch.Shown];
+                Add(batch.Type, shard, path, batch.Age);
             }
 
             if (batch.Shown == batch.Parts.Count)
@@ -189,14 +186,14 @@ public sealed partial class ShardPile : Node3D
     private static void Place(Flying part)
     {
         (System.Numerics.Vector3 center, System.Numerics.Quaternion turn) = part.Path.At(part.Age);
-        // Within the last moments, when it only settles
-        part.Node.Position = WorldView.ToGodot(center) + (Vector3.Down * part.Gap * Mathf.SmoothStep(0, 1, Mathf.Clamp(1 - ((part.Path.Seconds - part.Age) / 0.3f), 0, 1)));
+        // A flat one would lie exactly in the ground.
+        part.Node.Position = WorldView.ToGodot(center) + (Vector3.Up * LiftMeters);
         part.Node.Quaternion = ToGodot(turn);
     }
 
     private static Quaternion ToGodot(System.Numerics.Quaternion turn) => new Quaternion(turn.X, turn.Y, turn.Z, turn.W).Normalized();
 
-    private void Add(DecorInfo type, ShardCutter.Shard shard, TumblePath path, float gap, float age)
+    private void Add(DecorInfo type, ShardCutter.Shard shard, TumblePath path, float age)
     {
         if (m_Parts.Count >= Most)
         {
@@ -218,7 +215,7 @@ public sealed partial class ShardPile : Node3D
         }
 
         AddChild(node);
-        var part = new Flying(node, path, size, gap) { Age = age };
+        var part = new Flying(node, path, size) { Age = age };
         Place(part);
         m_Parts.Add(part);
     }

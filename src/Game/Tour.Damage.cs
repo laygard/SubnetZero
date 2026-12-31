@@ -9,7 +9,7 @@ namespace SubnetZero.Game;
 /// <summary>Loose things in a row: with holes, badly damaged, while they break and what is left. Then a grenade in the middle of a group.</summary>
 internal sealed partial class Tour
 {
-    // --things barrel,crate shows others, --rows 2 more than the first row, --blast yes only the grenade, --at x,y,z,x,y,z a grenade on any map and the camera.
+    // --things barrel,crate shows others, --yaw 200 turns them, --blast yes only the grenade, --at x,y,z,x,y,z a grenade on any map and the camera.
     private static readonly Vector3 Pit = new(-1, 0, 6);
 
     private void PlanDamage(Action<string> screenshot)
@@ -43,6 +43,7 @@ internal sealed partial class Tour
         }
 
         int number = 0;
+        float yaw = float.Parse(AutoTest.Argument("--yaw") ?? "20", System.Globalization.CultureInfo.InvariantCulture);
         bool blast = AutoTest.Argument("--blast") is not null;
         foreach (string[] row in blast ? [] : all.Chunk(5))
         {
@@ -52,7 +53,7 @@ internal sealed partial class Tour
             Vector3 PlaceOf(int column) => new((column - ((row.Length - 1) / 2f)) * gap, 0, z);
             Step(0.3, () =>
             {
-                ids = Ask(server => row.Select((type, column) => server.AddDecor($"base:{type}", PlaceOf(column), 20) ?? -1).ToList());
+                ids = Ask(server => row.Select((type, column) => server.AddDecor($"base:{type}", PlaceOf(column), yaw) ?? -1).ToList());
                 Look(new Vector3(0.3f, 1.25f, z + 3.6f), new Vector3(0, 0.4f, z));
             });
             Step(0.8, () => Shoot(3, 0.35f));
@@ -75,9 +76,12 @@ internal sealed partial class Tour
             }));
             Step(0.4, () => screenshot($"{name}-5-breaks"));
             Step(3.5, () => screenshot($"{name}-6-parts"));
+            Step(0.3, () => Look(new Vector3(gap * 1.4f, 1.6f, z + 2.6f), new Vector3(gap * 1.2f, 0.1f, z - 0.4f)));
+            Step(1, () => screenshot($"{name}-7-parts"));
             Step(0.2, () => Ask(server =>
             {
-                ids.ForEach(id => server.BreakDecor(id, Vector3.UnitY, null));
+                // Not broken, or metal would fall to pieces here and only here.
+                ids.ForEach(id => server.RemoveDecor(id));
                 return true;
             }));
 
@@ -88,6 +92,8 @@ internal sealed partial class Tour
                 {
                     DecorInfo type = server.DecorPieces[ids[i]].Type;
                     float points = MathF.Max(0.1f, type.Health * (share - server.DecorPieces[ids[i]].Damage) / count);
+                    // No bullet is so weak that a bottle survives it.
+                    points = type.Kind == DecorMaterial.Glass && type.Extent.X < 0.2f ? type.Health : points;
                     for (int shot = 0; shot < count; shot++)
                     {
                         Vector3 aim = PlaceOf(i) + new Vector3((((shot * 7) + i) % 5 * 0.2f * type.Extent.X) - (0.4f * type.Extent.X), type.Extent.Y * (0.25f + (0.13f * (((shot * 3) + i + count) % 5))), 0.2f) * new Vector3(0.7f, 1, 1);
