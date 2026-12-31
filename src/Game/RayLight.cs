@@ -21,7 +21,7 @@ public sealed partial class RayLight : CompositorEffect
     private const int Rounds = 4;
 
     /// <summary>Light in the shade is thrown back far more often than rays follow it. This makes up for it, so that the shade is as bright as without rays.</summary>
-    private const float Strength = 2.5f;
+    private const float Strength = 2.9f;
 
     private static readonly StringName m_Own = "ray_light";
     private static readonly StringName m_Forward = "forward_clustered";

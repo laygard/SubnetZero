@@ -27,5 +27,5 @@ Alles steht unter **Optionen → Grafik**.
 | 7 | „Alter und Schmutz“, „Haut und Stoff“ und „Filmfarben“ einzeln aus- und wieder einschalten | Jeder Schalter wirkt sofort, das Spiel läuft weiter |
 | 8 | Auf Borgo und in der Testhalle „Raytracing“ einschalten | Draußen am Tag wird das Licht weicher, Ecken werden dunkler. Nichts flackert, und nichts stürzt ab |
 | 9 | Dazu „Raytracing-Spiegelungen“ einschalten und eine Pfütze oder Scheibe ansehen | Man sieht darin auch, was hinter einem liegt |
-| 10 | Mit Raytracing die Map wechseln, Sachen kaputt machen und das Spiel beenden | Alles läuft wie ohne, nur die Bildrate ist niedriger |
+| 10 | Mit Raytracing die Map wechseln, Sachen kaputt machen und das Spiel beenden | Alles läuft wie ohne, die Bildrate ist auf einer schnellen Karte nicht niedriger als ohne |
 | 11 | Mit einer Grafikkarte ohne Raytracing starten | Das Spiel läuft, der Schalter ändert nichts |
