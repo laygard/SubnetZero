@@ -61,7 +61,15 @@ public static class PaintedSurface
         uniform sampler2D albedo_map : source_color, filter_linear_mipmap_anisotropic, repeat_disable, hint_default_white;
         uniform bool srgb_corners = false;
 
-        """ + Cells + """
+        """ + Cells + Rain.Code + """
+        varying vec3 place;
+        varying float level_ground;
+
+        void vertex() {
+            place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+            level_ground = smoothstep(0.8, 0.95, normalize(mat3(MODEL_MATRIX) * NORMAL).y);
+        }
+
         void fragment() {
             vec4 paint = texture(albedo_map, UV);
             vec3 corner = COLOR.rgb;
@@ -82,6 +90,10 @@ public static class PaintedSurface
             share *= min(1.0, 1.45 / max(max(share.r, share.g), max(share.b, 0.001)));
             // Far away there is haze in front of the wall, and it stays bright.
             float clear = exp(-max(0.0, length(VERTEX) - 20.0) / 160.0);
+            // They would lie on top of the mirror of a puddle like a dull film, and wet ground is dark by itself.
+            if (rain.x > 0.0 && level_ground > 0.0) {
+                clear *= 1.0 - 0.75 * level_ground * under_sky(place + vec3(0.0, 0.3, 0.0));
+            }
             ALBEDO = mix(vec3(1.0), max(share, vec3(0.08)), paint.a * COLOR.a * clear);
         }
         """;
